@@ -1,0 +1,27 @@
+===== seed 56434 (från dygn 0.0, 35 dygn)
+--- start: dygn 0.0, folk 5, gäster nu 0 (silver )
+  silver: bybor med silver 0/5, summa hos bybor 0, i byn totalt 0
+  värld: rader 68, med silver 0, summa 0, största 0 | gruvor [732:300 733:300] tomma 0 | gruvfärder nu 0
+  anställningar: 0 (åt företag 0)
+--- efter 10 dygn: dygn 10.0, folk 9, gäster nu 0 (silver )
+  silver: bybor med silver 0/9, summa hos bybor 0, i byn totalt 0
+  värld: rader 67, med silver 0, summa 0, största 0 | gruvor [732:300 733:300] tomma 0 | gruvfärder nu 0
+  anställningar: 1 (åt företag 0)
+--- efter 20 dygn: dygn 20.0, folk 9, gäster nu 0 (silver )
+  silver: bybor med silver 0/9, summa hos bybor 0, i byn totalt 0
+  värld: rader 68, med silver 0, summa 0, största 0 | gruvor [732:300 733:300] tomma 0 | gruvfärder nu 0
+  anställningar: 2 (åt företag 0)
+--- efter 35 dygn: dygn 35.0, folk 11, gäster nu 0 (silver )
+  silver: bybor med silver 0/11, summa hos bybor 0, i byn totalt 0
+  värld: rader 71, med silver 0, summa 0, största 0 | gruvor [732:300 733:300] tomma 0 | gruvfärder nu 0
+  #1 ag 8 [affar,stall,servering] start d20.6 hus klart diskar 1 öppna [stall] sålt {} perVara {} vinst 0.0 resultat -3.32 pris {} kö 0 hylla [] salu 1795467601500
+  #2 ag 0 [nattlogi] start d21.6 hus klart diskar 1 öppna [] sålt {} perVara {} vinst 0.0 resultat -2.13 pris {} kö 0 hylla [] salu -
+  #3 ag 4 [nattlogi,affar] start d32.6 hus klart diskar 0 öppna [] sålt {} perVara {} vinst 0.0 resultat -2.54 pris {} kö 0 hylla [] salu -
+  anställningar: 2 (åt företag 0)
+  räknare (ökning på 35 dygn): foretagStart 3, foretagUtok 3, foretagTillSalu 2, foretagSaltHelt 1, foretagsgast 4, marknad 2, kopGranne 14, lonVaror 74, lonAvrundad 9, lonBetald 10, handelByten 14, handelBesok 21, egnaByten 54, riddjurUtanFoder 1
+  sålt per verksamhet (ökning): 
+  start per verksamhet (ökning): anstalld_bygghjalp 8, anstalld_undervisning 44, foretagStart_affar 1, foretagStart_nattlogi 2, foretagUtok_stall 1, foretagUtok_servering 1, foretagsgast_vanlig 4, foretagUtok_affar 1
+  köp vid disken: bybor 0 (0.00/dygn) {}, med silver 0, silver betalt 0; gäster 0 (0.00/dygn) {}, med silver 0, silver betalt 0
+  timmar bybor (riktig tid i timmar): sova 1146, vila 1142, samtal 889, leka 848, beratta 580, vakt 346, promenad 278, jakt 245, varma 206, bygga 194, samla 173, strand 157, toa 123, lyssna 99, maltid 98, klyva 92, sport 91, hugga 86, forsok 79, stubbe 62, gomma 52, bara 46
+  handelstimmar: betjana 0.0, stallaFram 0.0, stada 0.0, koaDisk 0.0, marknad 1.5, bytHos 1.1
+  ägarnas timmar: beratta 59, samtal 51, vila 50, jakt 31, vakt 28, sova 20, varma 18, sport 12, forsok 9, bygga 8, klyva 8, strand 8, promenad 8, lyssna 7

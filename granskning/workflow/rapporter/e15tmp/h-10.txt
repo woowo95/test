@@ -1,0 +1,24 @@
+===== seed 80191 (från dygn 0.0, 35 dygn)
+--- start: dygn 0.0, folk 5, gäster nu 0 (silver )
+  silver: bybor med silver 0/5, summa hos bybor 0, i byn totalt 0
+  värld: rader 51, med silver 0, summa 0, största 0 | gruvor [870:300 871:300] tomma 0 | gruvfärder nu 0
+  anställningar: 0 (åt företag 0)
+--- efter 10 dygn: dygn 10.0, folk 8, gäster nu 0 (silver )
+  silver: bybor med silver 0/8, summa hos bybor 0, i byn totalt 0
+  värld: rader 58, med silver 0, summa 0, största 0 | gruvor [870:300 871:300] tomma 0 | gruvfärder nu 0
+  anställningar: 1 (åt företag 0)
+--- efter 20 dygn: dygn 20.0, folk 4, gäster nu 0 (silver )
+  silver: bybor med silver 0/4, summa hos bybor 0, i byn totalt 0
+  värld: rader 61, med silver 0, summa 0, största 0 | gruvor [870:300 871:300] tomma 0 | gruvfärder nu 0
+  anställningar: 1 (åt företag 0)
+--- efter 35 dygn: dygn 35.0, folk 3, gäster nu 0 (silver )
+  silver: bybor med silver 0/3, summa hos bybor 0, i byn totalt 0
+  värld: rader 66, med silver 0, summa 0, största 0 | gruvor [870:300 871:300] tomma 0 | gruvfärder nu 0
+  anställningar: 0 (åt företag 0)
+  räknare (ökning på 35 dygn): kopGranne 6, lonVaror 83, lonAvrundad 5, lonBetald 5, handelByten 20, handelBesok 26, egnaByten 44
+  sålt per verksamhet (ökning): 
+  start per verksamhet (ökning): anstalld_bygghjalp 8, anstalld_undervisning 11
+  köp vid disken: bybor 0 (0.00/dygn) {}, med silver 0, silver betalt 0; gäster 0 (0.00/dygn) {}, med silver 0, silver betalt 0
+  timmar bybor (riktig tid i timmar): sova 853, vila 569, leka 394, vakt 329, samtal 280, beratta 264, promenad 135, varma 125, bygga 124, strand 101, samla 98, jakt 88, fiske 73, toa 61, klyva 56, sport 30, dricka 28, tanda 24, odla 24, bada 23, forsok 22, ata 18
+  handelstimmar: betjana 0.0, stallaFram 0.0, stada 0.0, koaDisk 0.0, marknad 0.0, bytHos 7.8
+  ägarnas timmar: 

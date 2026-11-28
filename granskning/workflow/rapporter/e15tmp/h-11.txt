@@ -1,0 +1,25 @@
+===== seed 88110 (från dygn 0.0, 35 dygn)
+--- start: dygn 0.0, folk 5, gäster nu 0 (silver )
+  silver: bybor med silver 0/5, summa hos bybor 0, i byn totalt 0
+  värld: rader 72, med silver 0, summa 0, största 0 | gruvor [946:300 947:300] tomma 0 | gruvfärder nu 0
+  anställningar: 0 (åt företag 0)
+--- efter 10 dygn: dygn 10.0, folk 12, gäster nu 0 (silver )
+  silver: bybor med silver 0/12, summa hos bybor 0, i byn totalt 0
+  värld: rader 74, med silver 0, summa 0, största 0 | gruvor [946:300 947:300] tomma 0 | gruvfärder nu 0
+  anställningar: 1 (åt företag 0)
+--- efter 20 dygn: dygn 20.0, folk 12, gäster nu 0 (silver )
+  silver: bybor med silver 0/12, summa hos bybor 0, i byn totalt 0
+  värld: rader 85, med silver 0, summa 0, största 0 | gruvor [946:300 947:300] tomma 0 | gruvfärder nu 0
+  anställningar: 2 (åt företag 0)
+--- efter 35 dygn: dygn 35.0, folk 9, gäster nu 0 (silver )
+  silver: bybor med silver 0/9, summa hos bybor 0, i byn totalt 0
+  värld: rader 81, med silver 0, summa 0, största 0 | gruvor [946:300 947:300] tomma 0 | gruvfärder nu 0
+  #1 ag 5 [affar,servering,nattlogi] start d26.6 hus klart diskar 1 öppna [affar,nattlogi] sålt {} perVara {} vinst 0.0 resultat -3.22 pris {"affar:grenar":0.85} kö 0 hylla [] salu 1795467601500
+  anställningar: 2 (åt företag 0)
+  räknare (ökning på 35 dygn): foretagStart 1, foretagUtok 2, foretagTillSalu 1, stalltFram 1, marknad 1, kopGranne 16, lonVaror 33, lonAvrundad 8, lonBetald 8, handelByten 6, handelBesok 11, egnaByten 43
+  sålt per verksamhet (ökning): 
+  start per verksamhet (ökning): anstalld_bygghjalp 10, anstalld_undervisning 45, foretagStart_affar 1, foretagUtok_servering 1, foretagUtok_nattlogi 1
+  köp vid disken: bybor 0 (0.00/dygn) {}, med silver 0, silver betalt 0; gäster 0 (0.00/dygn) {}, med silver 0, silver betalt 0
+  timmar bybor (riktig tid i timmar): sova 1321, vila 1215, samtal 1032, leka 1005, beratta 416, promenad 364, vakt 346, varma 335, sport 230, strand 218, fiske 203, samla 181, jakt 169, forsok 141, bygga 139, toa 132, lyssna 127, forsvar 71, dricka 66, klyva 65, stubbe 43, hugga 42
+  handelstimmar: betjana 0.0, stallaFram 0.0, stada 0.0, koaDisk 0.0, marknad 0.8, bytHos 2.0
+  ägarnas timmar: vila 61, samtal 32, varma 21, jakt 12, sport 7, forsok 7, forsvar 6, hjalpaRovare 5, bygga 5, toa 4, gomma 4, strand 4, lyssna 3, promenad 3
