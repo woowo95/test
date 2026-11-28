@@ -2482,6 +2482,7 @@ SCENARIER.tradhus = {
   },
 };
 SCENARIER.byggstar = {
+  lang: true,
   text: 'Steg 9.2.90: den som bygger en vägg står på rutan intill väggen, inte på den eller två rutor bort, och arbetar där',
   kor: () => {
     const s = createState(3, START); byggare(s);
