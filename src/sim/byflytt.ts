@@ -18,6 +18,7 @@
 // (raden.kvar): silvret, och en del av rikedomen (RUIN.kvar) som saker byn kunde göra, valda med världens slump efter
 // grundvärdet. Maten ruttnar. Världens krönika får raden Gått under, och huvudbyn förlorar sin förbindelse med byn.
 import { balans } from './balans';
+import { fardRisk } from './fardresa';
 import { mots, nyttSlaktband, relation, grundlage } from './byrel';
 import { emigrationRate, hungerFlyttAv, LIV, matGottAv } from './liv';
 import { barkraft, lever, matDygn, styrkaMal } from './rad';
@@ -113,14 +114,16 @@ export function byFlyttVikt(vl: Varlden, v: VarldMark | undefined, r: VarldRad, 
   return tr * (1 + rel / 100) / 2 / (1 + dygn / FLYTT.narDygn);
 }
 // byarna inom räckhåll från raden, med vikten för den som flyttar dit
-export function flyttMal(vl: Varlden, v: VarldMark | undefined, r: VarldRad, d = radDelar(r)): { r: VarldRad; dygn: number; vikt: number }[] {
+// s: med den ges vikten gånger andelen som väntas komma fram utan att törsta ihjäl (fardRisk, Alla resor i ett system); maten
+// tar de med sig ur byn de lämnar
+export function flyttMal(vl: Varlden, v: VarldMark | undefined, r: VarldRad, d = radDelar(r), s?: State): { r: VarldRad; dygn: number; vikt: number }[] {
   const ut: { r: VarldRad; dygn: number; vikt: number }[] = [];
   for (const g of hemPlats(vl, r)?.grannar ?? []) {
     if (g.dygn > FLYTT.dygn) continue;
     const p = varldPlatsNr(vl, g.nr), m = radNr(vl, p?.by);
     if (!m || m.nr === r.nr || !BYSORTER[m.sort].folk || (m.tal.folk <= 0 && m.nr !== vl.huvud)) continue;
     if (m.nr === vl.huvud && !r.syn) continue; // till huvudbyn flyttar den som har en förbindelse dit
-    const vikt = byFlyttVikt(vl, v, r, m, g.dygn);
+    const vikt = byFlyttVikt(vl, v, r, m, g.dygn) * (s && p ? 1 - fardRisk(s, vl, r, p, 1, { hem: false, mat: false }).dod : 1);
     if (vikt > 0) ut.push({ r: m, dygn: g.dygn, vikt });
   }
   // rövarlägren inom räckhåll (lägrets grannät går till byarna omkring), för den som flyttar för hunger, missnöje eller är utvisad
@@ -215,7 +218,7 @@ export function radFlytt(s: State, vl: Varlden, r: VarldRad, n: number) {
     if (nyBy(s, vl, r, ant, periodSlut(vl, 'timme', n))) return;
     r.tal.folk += ant; // ingen ledig plats inom räckhåll: de flyttar till en by
   }
-  const mal = flyttMal(vl, varldMark(s), r);
+  const mal = flyttMal(vl, varldMark(s), r, undefined, s);
   const sum = mal.reduce((a, m) => a + m.vikt, 0);
   if (!sum) return; // ingen by inom räckhåll: de stannar
   let x = varldSlump(vl, r.nr, n, A.mal) * sum, val = mal[mal.length - 1];

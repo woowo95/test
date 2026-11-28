@@ -9,7 +9,7 @@ import type { Person, State } from './typer';
 import { SEC, useMap } from './typer';
 import { balans } from './balans';
 import { BESOKET, gastAv, gastGar, nyttGastId } from './gast';
-import { GASTVARD } from './gastvardag';
+import { gastSack } from './gastvardag';
 import { skrivVanor } from './vanor';
 import { kantMotBy } from './grannbyar';
 import { eldPlats } from './karta';
@@ -50,7 +50,7 @@ export function besokIn(s: State, sl: Sallskap) {
     for (const f of BESOKET) (g as unknown as Record<string, unknown>)[f] = undefined;
     g.ute = undefined; g.dodVag = undefined;
     g.id = nyttGastId(b); g.x = kant.x; g.y = kant.y;
-    g.gast = { sort: 'besok', hemRad: vl.huvud, fas: 'kommer', mat: per, vatten: GASTVARD.sack, ...(sl.hjalp ? { hjalp: 1 as const } : {}) };
+    g.gast = { sort: 'besok', hemRad: vl.huvud, fas: 'kommer', mat: per, vatten: gastSack(), ...(sl.hjalp ? { hjalp: 1 as const } : {}) };
     b.people.push(g);
     // det hen bär följer med som gästens ting
     for (const t of s.ting ?? []) if (t.bar === p.id) (b.gastTing ??= []).push({ ...JSON.parse(JSON.stringify(t)), agare: g.id, bar: g.id });

@@ -30,7 +30,7 @@ import { varldMark } from './varlden';
 import type { VarldPlats } from './landmarken';
 import { radKanner } from './ort';
 import { silverKvar } from './gruva';
-import { gruvPlanFor, klunkarPerSack, RESA, sallskapNu, silverPlan, tomGruva, vagDygn } from './resa';
+import { gruvPlanFor, klunkarPerSack, margAv, RESA, sallskapNu, silverPlan, tomGruva, vagDygn } from './resa';
 import { anfallUtfall, BYANFALL, enhet, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
 import { varldHandelse } from './varldkronika';
 import { flockKrok } from './rovare';
@@ -45,7 +45,7 @@ import { RECEPT } from './recept';
 import { HANDEL, HANDLARSORTER, HANDLARVAROR, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
 import type { TamArtId } from './tamdjur';
 import { gaLangs, orkFart, type Gang, type ResBehov } from './resa';
-import { FARDKROK, fardBehov, fardLetaFart, packaFard, packaUr } from './fardresa';
+import { FARDKROK, fardBehov, fardLetaFart, fardRisk, packaFard, packaUr } from './fardresa';
 import { snoPaMarken } from './vader';
 import { isLight } from './tid';
 import { vagMellan } from './vagval';
@@ -287,25 +287,39 @@ export const byCtx = (s: State, vl: Varlden, r: VarldRad, mot: VarldRad, t = s.n
   return { s, vl, r, mot, rel: relation(vl, r.nr, mot.nr) ?? 0, led: l ? fastEgenskaper(l) : undefined, krig: (r.tro?.krig ?? 50) / 100, t };
 };
 // det byn r väljer i perioden n: handlingen och grannen med högst poäng (med slumpens lilla del), eller inget
+// en handling som skickar en färd väger också det färden väntas kosta i törst och hunger, som huvudbyns resor (fardRisk i
+// fardresa.ts, Alla resor i ett system): färdens folk, målet och tiden nere, med ledarens marginal. Bara när poängen annars bär
+const FARD_N: Partial<Record<ByHandlingId, (c: ByCtx) => number>> = {
+  gava: () => BYHANDLING.barare, handel: () => BYHANDLING.barare, uppdrag: () => BYHANDLING.barare, gruva: () => BYHANDLING.barare,
+  besked: () => 1, plundra: c => c.r.nr === c.vl.huvud ? 0 : flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot),
+};
+function medFard(c: ByCtx, id: ByHandlingId, p: number) {
+  const nf = FARD_N[id];
+  if (p <= 0 || !nf || c.r.nr === c.vl.huvud) return p;
+  const n = nf(c), mal = id === 'gruva' ? c.gruva : byPlats(c.vl, c.mot.nr) ?? varldPlatsNr(c.vl, c.mot.nr);
+  if (!n || !mal) return p;
+  const marg = c.led ? margAv(c.led.flit, c.led.mod) : RESA.margMitt, nere = id === 'gruva' ? gruvAffar(c)?.nere ?? 0 : 0;
+  return p - fardRisk(c.s, c.vl, c.r, mal, n, { nere, marg }).kost / BYHANDLING.skala;
+}
 export function byVal(s: State, vl: Varlden, r: VarldRad, n: number): { id: ByHandlingId; c: ByCtx; poang: number } | undefined {
   let bast: { id: ByHandlingId; c: ByCtx; poang: number } | undefined;
   const gr = radGrannar(vl, r), t = periodSlut(vl, 'dygn', n);
   for (let i = 0; i < gr.length; i++) {
     const c = byCtx(s, vl, r, gr[i], t);
     BYHANDLING_IDS.forEach((id, j) => {
-      const p = DEF[id].poang(c) + (varldSlump(vl, r.nr, n, 0x4248 + i * 64 + j) - 0.5) * 2 * BYHANDLING.slump;
+      const p = medFard(c, id, DEF[id].poang(c) + (varldSlump(vl, r.nr, n, 0x4248 + i * 64 + j) - 0.5) * 2 * BYHANDLING.slump);
       if (p > 0 && (!bast || p > bast.poang)) bast = { id, c, poang: p };
     });
   }
   // ruinerna i grannätet: bara uppdraget (steg 11.8.9)
   const ruiner = (byPlats(vl, r.nr)?.grannar ?? []).map(g => varldPlatsNr(vl, g.nr)).map(q => q && ruinRad(vl, q.nr)).filter((x): x is VarldRad => !!x);
   ruiner.forEach((m, i) => {
-    const c = byCtx(s, vl, r, m, t), p = DEF.uppdrag.poang(c) + (varldSlump(vl, r.nr, n, 0x5255 + i) - 0.5) * 2 * BYHANDLING.slump;
+    const c = byCtx(s, vl, r, m, t), p = medFard(c, 'uppdrag', DEF.uppdrag.poang(c) + (varldSlump(vl, r.nr, n, 0x5255 + i) - 0.5) * 2 * BYHANDLING.slump);
     if (p > 0 && (!bast || p > bast.poang)) bast = { id: 'uppdrag', c, poang: p };
   });
   // silvergruvorna byn känner: bara gruvfärden (steg 15.1.28)
   kandaGruvor(vl, r).forEach((q, i) => {
-    const c = { ...byCtx(s, vl, r, r, t), gruva: q }, p = DEF.gruva.poang(c) + (varldSlump(vl, r.nr, n, 0x4752 + i) - 0.5) * 2 * BYHANDLING.slump;
+    const c = { ...byCtx(s, vl, r, r, t), gruva: q }, p = medFard(c, 'gruva', DEF.gruva.poang(c) + (varldSlump(vl, r.nr, n, 0x4752 + i) - 0.5) * 2 * BYHANDLING.slump);
     if (p > 0 && (!bast || p > bast.poang)) bast = { id: 'gruva', c, poang: p };
   });
   return bast;

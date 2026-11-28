@@ -21,7 +21,7 @@ import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import { SLAKTAD } from './boskap';
 import { tamArt } from './tamdjur';
-import { behovSteg, FARDVAG, fullaKlunkar, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, packVatten, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { behovSteg, drickPerResenar, FARDVAG, fullaKlunkar, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, packVatten, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD } from './varldmark';
@@ -67,6 +67,30 @@ export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   f.pack = { ...pm.tar }; if (vatten) f.pack.vattensack = vatten; if (talt) f.pack.talt = talt; if (foder) f.pack.torrgras = foder;
   f.behov = { matt: 1, vatska: 1, ork: 1, fulla: fullaKlunkar(f.pack), foder: 0 };
   count(s, 'fard packade mat', mat);
+}
+// ---------- vad en färd väntas kosta i törst och hunger (Alla resor i ett system: som huvudbyns sällskap i letaVal och 15.1.93) ----------
+// Byn r väger en färd med n personer till platsen mal: den längsta sträckan utan vatten (dit och, när målet saknar vatten, den
+// sista biten tillbaka med tiden nere) räknas med ledarens marginal, mot det vattnet räcker: vätskan när de går och klunkarna
+// i säckarna byn kan packa (inga utan tekniken). Timmarna utan vatten kostar resenärerna som i letaVal: efter TORST.tomTim timmar
+// törstar de ihjäl, och en död kostar RESA.lamnaKost. Den mat som håller till dagen den äts (packaMat) mot det de äter på
+// dygnen dit och hem: dagarna utan mat kostar RESA.hungerKost per resenär och dygn, och svälten ihjäl lika mycket som törsten.
+// Svarar med kostnaden i grundvärde och andelen av dem som väntas dö.
+export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y: number }, n: number, o: { nere?: number; hem?: boolean; marg?: number; mat?: false } = {}): { kost: number; dod: number } {
+  const v = varldMark(s), a = byPlats(vl, r.nr);
+  if (!v || !a || n <= 0) return { kost: 0, dod: 0 };
+  const vd = vagDygn(s, a.y * v.w + a.x, mal.y * v.w + mal.x);
+  if (!vd) return { kost: 0, dod: 0 };
+  const hem = o.hem ?? true, nere = o.nere ?? 0, marg = o.marg ?? RESA.margMitt; // färdfolket är friska vuxna i farten 1
+  const torr = Math.max(vd.torr, hem && vd.slut > 0 ? 2 * vd.slut + nere : 0) * marg, d = drickPerResenar();
+  const sackar = r.tek.includes('vattensack') ? Math.min(packVatten(n, torr), n * RESA.sackar) : 0;
+  const racker = 1 / (d * (1 - TORST.torstig)) + Math.floor(sackar * klunkarPerSack() / n) / d; // dygn vätskan och klunkarna räcker
+  const utanVatten = Math.max(0, torr - racker) * 24, dodT = Math.min(1, utanVatten / TORST.tomTim);
+  const dygn = (hem ? 2 : 1) * vd.dygn + nere, vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
+  const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h;
+  const saknas = o.mat === false ? 0 : packaMat(s, n, vill, k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0).saknas, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)
+  const dodM = Math.min(1, Math.max(0, utanMat * 24 - KROPP.svaltTim) / KROPP.svaltTim);
+  const dod = Math.min(1, dodT + dodM);
+  return { kost: n * (RESA.lamnaKost * dod + RESA.hungerKost * utanMat), dod };
 }
 // det som inte gått åt kommer hem (eller med de som flyttar): maten och höet, inte säckarna och tälten
 export function packaUr(r: VarldRad | undefined, f: RadFard) {
