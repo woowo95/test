@@ -60,7 +60,8 @@ const DELAR = [
   { id: 'vard', text: `Din del: VÅRDEN, OLYCKORNA OCH DÖDEN. Förra testet: ${R}/vardtest-73a4455.md. Skada personer i sparade byar som förra gången (en skråma 0,02, ett medelsår 0,3, ett stort 0,6) och följ blodet, vården och infektionen. Räkna i de sparade byarna stegade framåt hur många som dör och av vad (strid, blod, infektion, olycka, sjukdom, barn, ålder, svält, kyla). npm run vard ska gå att köra. Stegen: 15.1.101–15.1.113 (trycket, förbandet, levringen, en behandling i taget, infektionen, kroppens motstånd, dödsorsaken, vården kan misslyckas, ingen tärningsolycka, barnadödligheten, olyckorna dubbelt så vanliga). Björns mål: allvarliga skador och död ska vara möjliga och märkas, olyckorna dubbelt så vanliga, men byarna ska inte dö ut av det. Säg särskilt om något pekar mot att för många dör, eftersom det hör till fasens Balans.` },
 ]
 
-const resultat = await pipeline(DELAR,
+const KVAR = DELAR.filter(d => d.id === 'strid' || d.id === 'affar')  // djuren och vården körs i egna chattar
+const resultat = await pipeline(KVAR,
   d => agent(`${BAKGRUND}\n\n${d.text}`, { label: `testa:${d.id}`, phase: 'Testa', schema: SCHEMA }),
   (r, d) => {
     if (!r) return null
