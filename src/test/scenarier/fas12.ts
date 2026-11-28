@@ -1062,6 +1062,7 @@ SCENARIER.barnhjalp = {
     const prov = (ved: number) => {
       const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); tandOchFlinta(s);
       setFood(s, 3000); SIM.setAmount(s, 'ved', ved);
+      if (!ved) SIM.setAmount(s, 'grenar', Math.ceil(SIM.materialBuffert(s, 'grenar') - 1e-9)); // när veden är slut är grenarna det byn eldar med: de räknas i sitt eget tak (steg 15.1.45), så att 60 grenar räcker länge
       const barn = nyInvanare(s, 'k', SIM.ALDER.vuxen - 2);
       const varv: string[] = [];
       for (let i = 0; i < 200; i++) {

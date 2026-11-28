@@ -143,6 +143,9 @@ SCENARIER.vaktvarm = {
 
 SCENARIER.byggblir = {
   text: 'Steg 15.1.43: bygget som påbörjas blir byggt. Stationen påbörjas på sin plats när hämtningen börjar, så att platsen ligger fast, och det som lagts vid bygget hör till det och bärs inte tillbaka till förrådet, också när den som bygger avbryts. En slöjdbänk som påbörjas blir byggd utan att materialet bärs hem igen',
+  // scenariot prövar bygget, inte vad som avbryter det: ingen ropar till en match (den som följer med lämnar bygget, och en påbörjad
+  // station väger i projektvalet som en ny, så hen tar inte upp den igen under de tre timmarna)
+  env: { BALANS: 'sport.vikt=0' },
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 8); medHus(s); tandEld(s); byggare(s, 16);
     const v = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
