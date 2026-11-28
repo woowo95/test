@@ -4,7 +4,7 @@ import { han } from './ord';
 import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
-import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, takeLimit, use, put } from './lager';
+import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, takeLimit, use, put } from './lager';
 import { forbrukat, materialBuffert, overOchUnder, tandBuffert } from './forradsmal';
 import { Behov, getable, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
@@ -117,8 +117,10 @@ const kanTeknik = (p: Person, id: string) => (p.tek?.[id] ?? 0) >= 1;
 export const igniterOf = (s: State, p?: Person) => {
   for (let i = IGNITERS.length - 1; i >= 0; i--) {
     const ig = IGNITERS[i];
-    if (!SAKER[ig.id]?.redskap) { if (amountOf(s, ig.id) + iBordan(p, ig.id) >= 1) return ig; continue; } // med det hen bär dit (steg 11.1.75)
-    if (ig.med && amountOf(s, ig.med) + iBordan(p, ig.med) < 1) continue; // eldstålet utan flinta att slå mot (steg 12.2.12)
+    // flintan räknas som resten av tändningen (canLight): för p det hen kan få tag på (getable, med det hen bär dit, steg 11.1.75), annars byns
+    const har = (k: string) => p ? getable(s, p, k) : amountOf(s, k);
+    if (!SAKER[ig.id]?.redskap) { if (har(ig.id) >= 1) return ig; continue; }
+    if (ig.med && har(ig.med) < 1) continue; // eldstålet utan flinta att slå mot (steg 12.2.12)
     if (nTools(s, ig.id) >= 1 && (p ? kanTeknik(p, ig.tek ?? ig.id) : living(s).some(q => kanTeknik(q, ig.tek ?? ig.id)))) return ig;
   }
   return undefined;
@@ -536,7 +538,7 @@ export function tandaVal(s: State, p: Person): { spot: { x: number; y: number };
   const ppl = living(s), vc = byFryser(ppl);
   for (const f of eldarFor(s, p)) {
     const h = hearthOf(f);
-    if (f.lit || emberOn(s, f) || (f.want ?? 0) < h.maxFuel * ELD.tandVill || eldIVatten(s, f) || !skots(s, f) || ppl.some(q => q.task?.act === 'tanda' && (q.task.ref ?? s.fire.id) === f.id)) continue;
+    if (f.lit || emberOn(s, f) || (f.want ?? 0) < h.maxFuel * ELD.tandVill || eldIVatten(s, f) || !skots(s, f) || ppl.some(q => q !== p && q.task?.act === 'tanda' && (q.task.ref ?? s.fire.id) === f.id && iHelaForradet(() => canLight(s, q, f)))) continue; // en annan tänder redan, om hen kan
     const w = fireWish(s, p, vc, f, sitterVid(s, p, f));
     if (w.v < h.maxFuel * ELD.tandKandidat || !kanTanda(s, p, f)) continue;
     const sa = tandSatt(s, p, f);
