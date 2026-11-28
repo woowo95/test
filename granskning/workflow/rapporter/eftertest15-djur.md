@@ -12,7 +12,7 @@ Skript: `skript/e15djur/` (zz_djur.ts inspelningen, ana.py sammanställningen, z
 
 Mycket har blivit bättre sedan förra testet. Ett fällt rådjur är nu värt 19 och ett vildsvin 31 (förra gången 1,35 för allt vilt), rådjuren blir färre där byn jagar (1511: medianen 6 i början och 2 i slutet efter 13 fällda), vargbetten infekteras som andra sår (6 av 137 bett mot 60 % förut), vargarna stjäl efter vikt (24 kg på 6 stölder), krubborna står i fähus (2 och 1 i stället för 54 och 14), fåren klipps (7 och 6 gånger mot 0), bybor äger egna djur (upp till 4 samtidigt mot 0) och djurskötseln övas (högst 1,17 mot 0,28). I ett eget försök tar en hungrig vargflock ett får som står ute i 9 av 24 försök (0 förut).
 
-Men boskapen fungerar fortfarande inte som en flock. Inga ungar föds i någon av byarna: varje art köps en gång, och i by 4634 ägs varje djur av en egen person och är ensamt av sin art. Hagen som räknar vattnet (15.1.144) har gett ett nytt, allvarligt fel: när vattnet i hon tar slut räknas hagen som nedbetad, en ny torr hage märks ut, djuren får inte flytta dit eftersom den saknar vatten, och så om igen. By 4634 fick 17 hagar på fyra dygn, fyra av sex djur dog av törst och byn hade inga djur alls från dygn 19 till 45. Hararna blir fortfarande aldrig färre (ingen grupp hade färre harar än när den kom, i någon av 8640 bilder), fiskarna byter aldrig plats (fiskeByter 0) och vakthunden skyddar inte djuren i en riktig by, eftersom den följer sin ägare. Jägaren letar fortfarande inne i byn: 15.1.130 är inte byggt, och sökvändorna per försök har ökat (55 och 96 mot 39 och 86).
+Men boskapen fungerar fortfarande inte som en flock. Inga ungar föds i någon av byarna. Djuren föder bara på våren, en riktig vecka av fyra, och ett köpt djur slaktas som gammalt efter 7–10 dygn, alltså före nästa vår. Varje art köps en gång, och i by 4634 ägs varje djur av en egen person och är ensamt av sin art. Hagen som räknar vattnet (15.1.144) har gett ett nytt, allvarligt fel: när vattnet i hon tar slut räknas hagen som nedbetad, en ny torr hage märks ut, djuren får inte flytta dit eftersom den saknar vatten, och så om igen. By 4634 fick 17 hagar på fyra dygn, fyra av sex djur dog av törst och byn hade inga djur alls från dygn 19 till 45. Ingen kunde fylla vattenhoarna: byn hade sålt sina krukor till handlaren innan den fick djur. Hararna blir fortfarande aldrig färre (ingen grupp hade färre harar än när den kom, i någon av 8640 bilder), fiskarna byter aldrig plats (fiskeByter 0; skeptikern fann att reservvägen i platsFor väljer den närmaste strandrutan utan att se på rikedomen) och vakthunden skyddar inte djuren i en riktig by, eftersom den följer sin ägare. Jägaren letar fortfarande inne i byn: 15.1.130 är inte byggt, och sökvändorna per försök har ökat (55 och 96 mot 39 och 86).
 
 ## Känslan för en spelare
 
@@ -108,7 +108,129 @@ Alla siffror är ur inspelningarna om inget annat står. Tid i riktig tid; en ri
 
 ## Felen
 
-FELEN
+Skeptikern (en underagent) läste koden och mätte med egna skript på 4634-10, 4634-40 och de sparade byarna. Domarna står under varje fel.
+
+### Fel 1. Hagarna blir fler och djuren törstar ihjäl (15.1.144)
+- **Beskrivning:** I by 4634 leds fyra djur (oxe, får, ko och häst) in i hage 1 (4 × 4 rutor) vid dygn 8,25. Vattnet i hon tar slut vid dygn 8,75, och då räknas hagen som nedbetad. En ny hage utan vatten märks ut. Den får hageDygn Infinity så länge den står tom, men djuren flyttas aldrig dit, eftersom en hage utan ho har 0 vattendygn. Så märks nästa hage ut. Resultatet blev 17 hagar (hageKlar 37, 560 staketrutor) och 12 vattenhoar, men hoFylld 0. Oxen och fåret dog av törst vid dygn 10, och fyra av sex köpta djur dog av törst. Från dygn 19 till 45 hade byn inga djur.
+- **Orsak:** hage.ts:90–94 (hageDygn = min(bete, vatten); vattenDygn 0 utan ho eller med tom ho, vattenho.ts:37), nedbetad hage.ts:98, nyHageBehov hage.ts:113–118 och malHage hage.ts:100 (kräver hageDygn > 2 × flyttDygn).
+- **Allvar:** fel.
+- **Lösning (efter skeptikern):**
+  1. Kärlen: `spare` i behov.ts:549 räknar byns behov av att bära vatten, inte bara personens egen vana. Ett kärl (vattensäck, lerkruka_mellan) är inte över så länge byn har vattenhoar, eller vill ha betesdjur, och färre kärl än hoarna.
+  2. Valet av ho i `hoVal` (djurtorst.ts:56): poängen = TORST.hamtaDjur × (1 − vatten / HO.rymmer) × de djur som ska dricka ur hon, alltså djuren i hagen plus de djur som malHage skulle flytta dit. I dag räknas bara drickerUr.
+  3. Vattnet i `malHage` och `vallaVal`: en färdig ho räknas som HO.rymmer / förbrukningen när någon i byn har vattenKarl, annars som vattnet som finns.
+  4. Om Björn säger ja: nedbetad och nyHageBehov räknar bara betesdygnen. Vattnet hör till hon.
+  - Inga nya balanstal.
+- **Skeptikern:**
+  - **Håller:** delvis. Kedjan stämmer: på 4634-10 i 6 dygn gick hagarna från 1 till 4, hons vatten från 1 till 0 och hageDygn från 0,2 till 0. Men orsaken är också att byn sålde bort sina kärl. 4634 har ingen vattensäck, bara fem mellanstora lerkrukor: tre gick till handlaren vid dygn 0,63–0,79, en byttes bort och en sprack. Från dygn 5,3 hade ingen ett kärl, så fyllaHo var omöjlig. `spare` (behov.ts:549) räknar krukan som över, eftersom ingen har en vana för vatten innan byn har djur.
+  - Dessutom blir det en låsning: hon i en tom hage fylls aldrig (drickerUr är 0), och djuren flyttas aldrig till en hage med tom ho. I 1511 fanns kärl (hoFylld 73), därför syns felet inte där.
+  - **Gaffatejp:** nej. Men min första lösning (en färdig ho räknas som full) räcker inte i 4634, där ingen kunde fylla den.
+  - **Balans:** nej.
+  - **Björn:** ja. Steg 15.1.144 säger hageDygn = min(bete, vatten), men inte om nedbetad och nyHageBehov ska räkna vattnet. Punkt 4 ändrar alltså det dokumentet beskriver, och Björn avgör.
+
+### Fel 2. Inga par och inga ungar (15.1.143, 15.1.164)
+- **Beskrivning:** Ingen unge föddes på 60 dygn (25 och 35 dygn, 60 år i spelet). By 1511 hade ett ko-par (en hona och en hane) från dygn 7,4 till 15, utan kalv. Där slaktades 8 djur som gamla. I 4634 köptes 6 djur av 5 arter, alla ägda av en bybo, och aldrig två av samma art samtidigt. djurMal (boskap.ts:50) blir 2 bara när en hel hage finns och höet nu räcker till paret. I 4634-25 föll höet från 48 till 0 på 4 dygn, mot behovet 35.
+- **Orsak (efter skeptikern):**
+  - `foda` körs bara när kalender(s).ai === VAR (boskap.ts:76). En tidsålder är en riktig vecka, så djuren föder bara en vecka av fyra.
+  - Räknat från 1511-10 var dygn 0–2 vår, 3–9 sommar, 10–16 höst, 17–23 istid och 24–30 vår igen. Ko-paret fanns bara på sommaren och hösten.
+  - Ett köpt djur kommer i åldern `vuxen` och slaktas som gammalt vid 80 % av livet (SLAKTDJUR.kvarLiv 0,2, boskap.ts:219). Det ger kon ungefär 10 dygn i byn, fåret 7 och geten 8,6, så paret slaktas före nästa vår.
+  - Under vårdygnen 0–2 i 1511 fanns ingen hage och ingen hane, och djurMal var 1 för alla arter.
+- **Allvar:** fel.
+- **Lösning (efter skeptikern):** slaktvalet (slaktOrsak och behallVarde, boskap.ts:199–219) väger ett par som når nästa vår mot värdet av ungarna, i stället för den fasta gränsen 'gammal'. Konkret: `gammal` gäller när tamAlder > a.liv × (1 − kvarLiv) och det inte finns en vår kvar inom djurets liv, där en hona med en vuxen hane i byn räknar ungens värde (tamArt.varde × BOSKAP.fodd × vårens längd) i behallVarde. Bredvid det räknar djurMal höet som byn väntas ha vid istiden (hoAv plus det ängarna ger vid slåttern), i stället för höet just nu.
+- **Skeptikern:**
+  - **Håller:** delvis. Inga ungar stämmer, men orsaken är kalendern och slakten, inte djurMal eller höet.
+  - **Gaffatejp:** nej.
+  - **Balans:** delvis. SLAKTDJUR.kvarLiv (0,2 → lägre) och BOSKAP.fodd är balanstal. Ett annat sätt är att handlaren säljer djur yngre än `vuxen`.
+  - **Björn:** ja. Ska djuren föda bara i vår-åldern, en riktig vecka av fyra, när köpta djur bara lever 7–10 dygn i byn? Hur länge ska ett köpt djur leva?
+
+### Fel 3. Fiskaren byter aldrig plats (15.1.132)
+- **Beskrivning:** fiskeByter var 0 i båda inspelningarna och under 4 dygn i 4634-40. I 4634-40 var tomtFor sant i 170 av 546 prov, men rikedomen där de fiskade var 0,12 i median, mot 1,07 längs stranden inom 40 rutor. Napp per försök var 1,4–1,6 %. Stegets mål är rikedom över 0,5 och napp 5–15 %.
+- **Orsak (efter skeptikern):**
+  - Fiskarna stod på en ruta med rikedom 0,072–0,078, 23,8 rutor från byns mitt. Inom 6 rutor gav stranden upp till 1,90.
+  - spotFor gav samma ruta varje gång (avstånd 0,0). Alla 80 strandrutor i dagrutan hade utanforByn under VAL.narAvst (4), eller låg i ett hus (13 st). Kandidaterna blev därför 0 (val.ts:384–391).
+  - Då tog reserven nearestWanted(s, want, 0) över (val.ts:409/419). Den väljer den närmaste strandrutan och ser inte på rikedomen.
+  - Kollen i steg.ts:1195–1201 sätter då tk.until = s.now, och fiskaren börjar om på samma plats.
+  - bestKnown var 0, så andra halvan av tomtFor gällde aldrig.
+- **Allvar:** fel.
+- **Lösning:** i platsFor (val.ts) hämtas kandidaterna för plats 'strand' med det nya balanstalet VAL.narAvstStrand 0. I dag gäller VAL.narAvst 4 underförstått, och det går att fiska vid stranden också inne i byn. Reserven nearestWanted byts mot pickSpot över de strandrutor den hittar, så att rikedomen väger.
+- **Skeptikern:**
+  - **Håller:** ja, men orsaken är reservvägen, inte minnet.
+  - **Gaffatejp:** nej.
+  - **Balans:** nej.
+  - **Björn:** nej.
+
+### Fel 4. Hararna minskar inte (15.1.129)
+- **Beskrivning:** Ingen grupp hade färre harar än när den kom, i 3600 bilder (1511, 61 fällda harar) och 5040 (4634, 29 fällda). Synliga harar var 15–16 i median, som förra gången (16). 8 harar tagna ur viltlagret vid en grupps mitt gör en grupp på 6 till 6, 6, 5, 5, 5, 5, 4, 4, 4.
+- **Orsak:**
+  - takeFrom (fynd.ts:613–619) sprider uttaget över kärnan med reach 3 och massan amount × (r + 1) / full ≈ 1,33 rutor. grupperOf (djur.ts:151–169) räknar n = round(n0 × har/kan) över ett fönster på 25 rutor (kollR 2). En fälld hare flyttar alltså n bara ungefär 0,3.
+  - Var 12:e riktiga timme (KANINER.livTim, ett halvt år i spelet) dyker gruppen upp på en ny plats, med ett nytt n0 ur en hash (djur.ts:98). Inget minns hur många som fällts.
+- **Allvar:** fel.
+- **Lösning (efter skeptikern):** hararna läggs i beståndet som finns för flockarterna (steg 15.1.169, djur.ts:355–370, s.vilt):
+  - n0 = round(storlek × viltBestand(s, 'kanin')).
+  - Ett fällt djur tas bort ur gruppen (s.djurDoda) och sänker beståndet med ett djur av artens alla.
+  - Beståndet växer tillbaka med VILT.vaxer och VILT.invandrar per tid, genom viltets rad i TAKTER.
+  - Då gäller samma regler för alla vilda arter. Viltlagret (FYND.jakt) avgör fortfarande var grupperna dyker upp.
+- **Skeptikern:**
+  - **Håller:** ja, enligt koden. Mina takeFrom-siffror stämmer med räkningen.
+  - **Gaffatejp:** nej. Min första lösning (en hare tar gruppens andel ur fönstret) vore en egen väg för hararna, och den nollställs ändå vid varje flytt.
+  - **Balans:** nej.
+  - **Björn:** nej, eftersom stegets text säger att hararna jagas ut.
+
+### Fel 5. Vakthunden skyddar inte djuren i en riktig by (15.1.168)
+- **Beskrivning:** En hungrig flock på fyra (hunger 0,9) startade 22 rutor från ett får som stod ute. Med en lojal hund (lojal 0,9) togs 6 av 12 får, utan hund 5 av 12 (byarna 1511-35 och 4634-40, högst tre riktiga timmar, ungefär 45 dagar i spelet). När fåret togs stod hunden 39–52 rutor bort i 4 av 5 fall.
+- **Orsak (efter skeptikern):**
+  - vaktat (tamdjur.ts:250) skyddar inom VAKTHUND.skrammer × VARG.vaken = 2 × 5 = 10 rutor.
+  - Hunden håller sig inom HUND.folj (2 rutor) från ägaren. Skallet hörs inom 32 rutor men väcker bara ägaren.
+  - Vargarnas mål räknas inte heller lika: nyttMal (varg.ts:207) siktar på tamdjur som bara har vakna människor inom 5 rutor och bortser från hunden. tamBytet (varg.ts:570) och kollen på varg.ts:415 räknar med hunden genom vaktat.
+- **Allvar:** fel.
+- **Lösning:**
+  - Hundens plats väljs av en poäng: följa ägaren (lojaliteten) mot att stanna vid obevakade djur (deras värde gånger faran, alltså vargspår och rykten inom VAKTHUND.hor).
+  - nyttMal använder vaktat(s, d.x, d.y, VARG.vaken, folk) som tamBytet.
+  - Att låta hunden alltid stanna hos fåret vore gaffatejp.
+- **Skeptikern:**
+  - **Håller:** ja.
+  - **Gaffatejp:** nej, med poängen. "Hunden stannar hos fåret" vore gaffatejp.
+  - **Balans:** nej.
+  - **Björn:** ja. Ska en vakthund vakta flocken eller följa sin ägare?
+
+### Fel 6. Grannätet i sparade världar rättas inte (15.1.142)
+- **Beskrivning:** De sparade byarna har kvar det enkelriktade grannätet:
+
+  | By | Huvudbyn finns hos | Ensidiga länkar |
+  |---|---|---|
+  | 1-10 | 0 grannar | 40 |
+  | 1511-10 | 6 grannar | 40 |
+  | 4634-10 | 6 grannar | 56 |
+
+  En ny värld har 0 ensidiga länkar. Björns sparade by får alltså aldrig vägen tillbaka, och testbyarna får den först med nytt facit.
+- **Orsak:** grannarBada anropas bara i laggGrannat (grannat.ts:31) och nyaGrannar (grannat.ts:50). Ingen rad i uppgraderingarna (varld.ts, migrate på rad 321) anropar den, och sparningarna har redan version 70.
+- **Allvar:** fel.
+- **Lösning:** en ny rad i UPPGRADERINGAR (varld.ts, omkring rad 320): `[71, 'grannätet åt båda hållen (steg 15.1.142)', s => { if (s.varld) grannarBada(s.varld); }]`.
+- **Skeptikern:**
+  - **Håller:** ja. Med grannarBada på de sparade byarna:
+
+    | By | Ensidiga länkar efter | Huvudbyn finns hos |
+    |---|---|---|
+    | 1-10 | 0 | 6 grannar |
+    | 1511-10 | 0 | – |
+    | 4634-10 | 0 | 7 grannar |
+
+  - **Gaffatejp:** nej.
+  - **Balans:** nej.
+  - **Björn:** nej.
+
+### Fel 7. En köpt oxe blir hona
+- **Beskrivning:** I 1511 fanns en oxe som var hona (dygn 2,6). nyttTamdjur sätter könet slumpvis (tamdjur.ts:84), och kopta ger det kön arten saknar (boskap.ts:98).
+- **Allvar:** småsak. Oxen föder aldrig, men behallVarde dubblar värdet för en hona (boskap.ts:201), och texten blir fel.
+- **Lösning:** fältet `kon: 'hane'` i oxens rad i TAMDJUR (tamdjur.ts:41). nyttTamdjur sätter då hona = false, och kopta hoppar över den.
+- **Skeptikern:**
+  - **Håller:** ja.
+  - **Gaffatejp:** nej.
+  - **Balans:** nej.
+  - **Björn:** nej.
+
+### Mindre, inte prövat av skeptikern
+- Hage 1 i 4634 är 4 × 4 rutor för fyra djur. hageSida räknas på betesTal när hagen märks ut, alltså innan djuren kommit (bilden). Ingen ny mätning.
+- Jägarens sökvändor per försök har ökat från 39 och 86 till 55 och 96. Det hör till 15.1.130, som inte är byggt, och tas därför inte med som fel.
 
 ## Bilder
 
