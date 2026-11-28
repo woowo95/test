@@ -741,6 +741,23 @@ export const orkFart = (sl: { behov?: ResBehov }, ork?: number) => {
   const o = ork ?? sl.behov?.ork ?? 1;
   return o >= RESA.orkFartFran ? 1 : RESA.orkFartMin + (1 - RESA.orkFartMin) * Math.max(0, o) / RESA.orkFartFran;
 };
+// den väntade farten efter orken (Alla resor i ett system): orken räknas fram timme för timme som på vägen (behovSteg), med den
+// väntade temperaturen och utan tak för den del (utan) som inte ryms i tälten, och farten är snittet av orkFart under dagens
+// timmar i gång. En långsammare resa tar längre tid, så det räknas två gånger, med den första farten
+export function vantadOrkFart(s: State, t0: number, dygn: number, utan: number) {
+  let fart = 1;
+  for (let varv = 0; varv < 2; varv++) {
+    let ork = 1, sum = 0, n = 0;
+    const tim = Math.ceil(Math.min(RESA.hallerMax, dygn / fart) * 24);
+    for (let h = 0; h < tim; h++) {
+      const t = t0 + h * HOUR, dag = isLight(t);
+      ork = clamp(ork + (dag ? -RESA.orkGang : RESA.orkVila - utan * Math.max(0, RESA.koldFran - vantadTemp(s, t)) * RESA.orkKold), 0, 1);
+      if (dag) { sum += orkFart({}, ork); n++; }
+    }
+    fart = n ? sum / n : 1;
+  }
+  return fart;
+}
 // tappet i ork per timme en natt utan tak, för hela gruppen (tälten skyddar fyra var)
 export const nattTapp = (s: State, sl: Sallskap, t = s.now) => nattTappFor(s, resenarer(s, sl).length, sl.pack, t);
 export function nattTappFor(s: State, n: number, pack: Record<string, number>, t = s.now) {
