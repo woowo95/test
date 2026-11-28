@@ -176,3 +176,30 @@ SCENARIER.resmat = {
     ];
   },
 };
+
+SCENARIER.radhallbar = {
+  text: 'Steg 15.1.95: mat som håller i världens byar. En del av radens mat håller när byn kan torka, röka eller syra, och det är den radens färder packar; en färd lång nog som bara har färsk mat packar det som håller till dagen det äts. Det radens färder saknar blir samma behov som i huvudbyn och lägger mer av radens arbete på maten som håller, i hela portioner',
+  kor: () => {
+    const x = radFard(testBy(3), { min: 2 })!, { s, vl, r } = x;
+    // utan teknikerna blir inget mat som håller; med torkställningen blir en del det
+    const prov = (tek: string[], behov: number) => {
+      const q = { ...r, tek, tal: { ...r.tal, mat: 300 }, hallbar: undefined, resMat: behov ? [[s.now, behov]] as [number, number][] : undefined };
+      for (let n = 0; n < 48; n++) SIM.radHallbar(vl, q, n, s.now);
+      return q.hallbar ?? 0;
+    };
+    const utan = prov([], 0), med = prov(['tork'], 0), behov = prov(['tork'], 100);
+    // en färd från en by med bara färsk mat: den packar det som håller, och det som saknas blir radens behov
+    const y = radFard(testBy(3), { min: 2 })!; delete y.r.hallbar; delete y.r.resMat;
+    const f2: SIM.RadFard = { id: 99991, fran: y.r.nr, till: y.f.till, g: 'mat', n: 0, t0: y.s.now, t1: y.s.now + SIM.DAY, besked: 'besked', folk: ['D', 'E'] };
+    (y.vl.farder ??= []).push(f2); SIM.packaFard(y.s, y.vl, f2, SIM.fardFart(y.s));
+    const farsk = { ...f2.pack }, saknas = SIM.radResMat(y.r, y.s.now);
+    // och från en by med mat som håller: torkat kött
+    y.r.hallbar = 100; const f3: SIM.RadFard = { ...f2, id: 99992 }; (y.vl.farder ??= []).push(f3); SIM.packaFard(y.s, y.vl, f3, SIM.fardFart(y.s));
+    return [
+      [`utan torkning, rökning och syrning håller inget (${utan}); med torkställningen ${med} av 300 portioner`, utan === 0 && med > 0 && med <= Math.ceil(300 * SIM.RAD.hallbarDel) && Number.isInteger(med)],
+      [`färdernas behov lägger mer av arbetet på maten som håller (${behov} mot ${med})`, behov > med],
+      [`en färd utan mat som håller packar färskt kött för de första dagarna (${JSON.stringify(farsk)}), och det som saknas blir radens behov (${saknas})`, (farsk.kott ?? 0) > 0 && !farsk.torrkott && saknas > 0],
+      [`med mat som håller packar färden torkat kött (${JSON.stringify(f3.pack)})`, (f3.pack?.torrkott ?? 0) > 0],
+    ];
+  },
+};

@@ -17,10 +17,11 @@ import { radDoda } from './rad';
 import { radTaUr, radTar } from './priser';
 import { DJUR } from './redskap';
 import { viktOf } from './saker';
+import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import { SLAKTAD } from './boskap';
 import { tamArt } from './tamdjur';
-import { behovSteg, FARDVAG, fullaKlunkar, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, packVatten, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { behovSteg, FARDVAG, fullaKlunkar, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, packVatten, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD } from './varldmark';
@@ -53,19 +54,24 @@ export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   const kan = (k: string) => r.tek.includes(k), vV = viktOf('vattensack'), vT = viktOf('talt');
   let bar = n * (RESA.hander + (kan('ryggsack') ? RESA.rygg : 0)) - (f.last?.varor ?? []).reduce((x, w) => x + w.n, 0); // handlarens varor tar plats
   const vatten = kan('vattensack') ? Math.min(packVatten(n, torr), Math.floor(Math.max(0, bar) / vV + 1e-9)) : 0; bar -= vatten * vV;
-  const mat = Math.max(0, Math.min(Math.ceil(n * matPerResenar() * dygn * marg - 1e-9), Math.floor(r.tal.mat), Math.floor(Math.max(0, bar)))); bar -= mat;
+  // maten (steg 15.1.95): det som håller av radens mat är torkat kött, resten färskt kött; varje portion ska hålla till dagen den
+  // äts (packaMat, steg 15.1.93), och det som saknas av mat som håller är radens behov
+  const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h, vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
+  const pm = packaMat(s, n, Math.max(0, Math.min(vill, Math.floor(Math.max(0, bar)))), k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0, f.t0);
+  const mat = (pm.tar.torrkott ?? 0) + (pm.tar.kott ?? 0); bar -= mat;
+  if (pm.saknas > 0 && vill <= Math.floor(Math.max(0, bar + mat))) (r.resMat ??= []).push([f.t0, pm.saknas]);
   const talt = kan('talt') && harNatt(f.t0, dygn) ? Math.max(0, Math.min(Math.ceil(n / RESA.talt), Math.floor(Math.max(0, bar) / vT + 1e-9))) : 0;
   const foder = djurAv(f) ? Math.ceil(RESA.foderPerDygn * 2 * vd.utanBete - 1e-9) : 0;
-  radTaUr(r, 'mat', mat);
+  radTaUr(r, 'mat', mat); if (pm.tar.torrkott) { r.hallbar = Math.max(0, (r.hallbar ?? 0) - pm.tar.torrkott); if (!r.hallbar) delete r.hallbar; }
   if (foder) radTar(r, 'torrgras', -foder);
-  f.pack = {}; if (mat) f.pack.torrkott = mat; if (vatten) f.pack.vattensack = vatten; if (talt) f.pack.talt = talt; if (foder) f.pack.torrgras = foder;
+  f.pack = { ...pm.tar }; if (vatten) f.pack.vattensack = vatten; if (talt) f.pack.talt = talt; if (foder) f.pack.torrgras = foder;
   f.behov = { matt: 1, vatska: 1, ork: 1, fulla: fullaKlunkar(f.pack), foder: 0 };
   count(s, 'fard packade mat', mat);
 }
 // det som inte gått åt kommer hem (eller med de som flyttar): maten och höet, inte säckarna och tälten
 export function packaUr(r: VarldRad | undefined, f: RadFard) {
   if (!r || !f.pack) return;
-  for (const [k, n] of Object.entries(f.pack)) if (k !== 'vattensack' && k !== 'talt' && n >= 1) radTar(r, k, Math.floor(n));
+  for (const [k, n] of Object.entries(f.pack)) if (k !== 'vattensack' && k !== 'talt' && n >= 1) { radTar(r, k, Math.floor(n)); if (arHallbar(k)) r.hallbar = (r.hallbar ?? 0) + Math.floor(n); } // det torkade håller också hemma (steg 15.1.95)
   f.pack = {};
 }
 // en bit av vägen (dt ms): behoven, kroppen och letandet när maten tagit slut. Svarar false när ingen i färden lever
