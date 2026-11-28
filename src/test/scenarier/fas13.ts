@@ -2403,7 +2403,9 @@ SCENARIER.gangsyns = {
     const alla = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], dag = alla.map(i => prov(11, i)), natt = alla.map(i => prov(1, i)), n = (l: typeof dag) => l.filter(x => x.fore).length, visa = (l: typeof dag) => l.map(x => x.sedd === undefined ? 'aldrig' : `${x.sedd.toFixed(1)} min${x.fore ? ' på vägen' : x.vid ? ' vid rastplatsen' : ' vid anfallet'}`).join(', ');
     return [
       [`på dagen ses gänget oftast innan det anfaller (${visa(dag)})`, dag.filter(x => x.vid).length >= 6],
-      [`på natten ungefär lika ofta, för facklan syns (steg B.64) (${n(natt)} mot ${n(dag)}: ${visa(natt)})`, Math.abs(n(natt) - n(dag)) <= 3 && natt.every(x => x.sedd !== undefined)],
+      // facklan syns lika långt som gänget på dagen (ROVARE.fackelSer), och på natten ser nattvakten dessutom längre än andra (ROVARE.vaktSer,
+      // steg 10.2.97): natten är aldrig sämre än dagen, men oftast bättre (med 30 byar 27–29 mot 18 på vägen)
+      [`på natten minst lika ofta, för facklan syns (steg B.64) (${n(natt)} mot ${n(dag)}: ${visa(natt)})`, n(natt) >= n(dag) - 3 && natt.every(x => x.sedd !== undefined)],
       [`larmet går (${dag.map(x => x.larm).join(', ')} vet)`, dag.filter(x => x.vid).every(x => x.larm > 0)],
     ];
   },
