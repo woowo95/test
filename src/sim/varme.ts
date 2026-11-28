@@ -65,7 +65,7 @@ const rumRad = (l: VarmeLage, rum: Rum, badd?: number): VarmeSatt | undefined =>
   const at = { x: t % W + 0.5, y: Math.floor(t / W) + 0.5 }, inne = roomAt(s, p.x, p.y)?.id === rum.id;
   const m = inne ? inRum : new Map(inRum).set(rum.id, (inRum.get(rum.id) ?? 0) + 1);
   return {
-    satt: badd !== undefined ? 'badd' : 'samling', g: l.snitt(l.tid(at.x, at.y), l.takt(varmeKrok.delar(s, p, at, m)), l.H),
+    satt: badd !== undefined ? 'badd' : 'samling', g: inne ? l.har : l.snitt(l.tid(at.x, at.y), l.takt(varmeKrok.delar(s, p, at, m)), l.H), // den som redan är inne stannar: värmen där hen är
     gor: h => { h.v.spot = badd !== undefined ? at : h.iRum(rum); return h.satt(badd !== undefined ? 'vila' : 'varma', `${h.why} och går in i ${badd !== undefined ? 'huset' : 'samlingshuset'}`); },
   };
 };
@@ -129,7 +129,9 @@ export function varmeSatt(s: State, p: Person): { har: number; H: number; satt: 
   // en eld som tänds eller får ved efter t timmar: med bränslet då, och efter det fyller byn på den. fran: där man går till elden från
   const ny = (f: Fire, t: number, bransle: number, varar = H, fran: { x: number; y: number } = p) => { const v = vidEld(f, eldStyrka(bransle, hearthOf(f))); return snitt(t + tid(v.at.x, v.at.y, fran), v.r, varar); };
   const l: VarmeLage = { s, p, har, H, inRum, vuxen: ageOf(p, s.now) >= ALDER.vuxen, takt, tid, snitt, vidEld, ny };
-  const ut = VARMA.flatMap(r => r.satt(l)).filter((x): x is VarmeSatt => !!x && x.g >= har);
+  // ett sätt är med när det gör hen varmare än att stanna, eller när hen redan blir varmare där hen är och sitter kvar. Det kalla huset
+  // utan eld som hen redan är i värmer inte: då finns inget sätt, och nöden går vidare till de andra behoven (Nivåerna i fast ordning)
+  const ut = VARMA.flatMap(r => r.satt(l)).filter((x): x is VarmeSatt => !!x && (x.g > har || x.g >= har && har > 0));
   return { har, H, satt: ut.sort((a, b) => b.g - a.g) };
 }
 
