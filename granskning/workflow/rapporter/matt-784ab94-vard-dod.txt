@@ -1,0 +1,31 @@
+1-20.json.gz       20 dygn folk 10->5 (min 5, max 10) döda 4: {'av ålderdom': 1, 'av blodförlust': 3}
+    {'olyckor': 1, 'skador': 1761, 'sar tryckta': 11, 'forband': 13, 'vard': 10, 'vard av andra': 3, 'doda': 4, 'bistick': 14, 'avsnort': 1, 'avsnorningLossad': 1, 'svimmat': 4, 'infektioner': 3, 'infektioner_bett': 1, 'infektioner botade': 3, 'forbandMossaRemsa': 6, 'infektioner_skarsar': 2}
+    farliga arbetstimmar {'falla': 0.8, 'hugga': 0.4, 'jakt': 21.7, 'kniv': 0.5, 'slakta': 5.8, 'rensa': 0.5}
+1-5.json.gz        20 dygn folk 7->10 (min 7, max 12) döda 3: {'av ålderdom': 1, 'av blodförlust': 1, 'under en jakt': 1}
+    {'olyckor': 1, 'skador': 351, 'sar tryckta': 6, 'forband': 6, 'vard': 4, 'vard av andra': 1, 'fodda': 7, 'förfrysningar': 1, 'bistick': 59, 'forbandMossaRemsa': 4, 'svimmat': 1, 'doda': 3}
+    farliga arbetstimmar {'falla': 8.5, 'hugga': 17.3, 'jakt': 26.1, 'kniv': 0.4, 'slakta': 4.8, 'rensa': 2.8}
+1511-20.json.gz    20 dygn folk 12->10 (min 7, max 13) döda 4: {'av törst': 2, 'av ålderdom': 1, 'av svampförgiftning': 1}
+    {'skador': 985, 'vard': 24, 'vard av andra': 10, 'fodda': 4, 'doda': 4, 'bistick': 51, 'olyckor': 4, 'sar tryckta': 13, 'forband': 13, 'benSatt': 2, 'forbandBytt': 1, 'infektioner': 4, 'infektioner_bett': 3, 'infektioner botade': 4, 'förfrysningar': 1, 'infektioner_skarsar': 1, 'forbandMossaRemsa': 1}
+    farliga arbetstimmar {'mjolka': 0.8, 'hugga': 29.9, 'falla': 14, 'jakt': 30.8, 'slakta': 14.3, 'kniv': 0.9, 'mata': 26.7, 'rensa': 0.5}
+1511-5.json.gz     20 dygn folk 12->14 (min 11, max 17) döda 4: {'av blodförlust': 1, 'i barnsäng': 1, 'av magsjuka': 2}
+    {'skador': 243, 'vard': 18, 'vard av andra': 7, 'fodda': 11, 'doda': 4, 'sar tryckta': 15, 'forband': 10, 'forbandMossaRemsa': 4, 'benSattFel': 2, 'vardFel_satta': 2, 'bistick': 231, 'infektioner': 5, 'infektioner_klos': 4, 'infektioner botade': 5, 'infektioner_bett': 1, 'svimmat': 1, 'olyckor': 1, 'forbandBytt': 1}
+    farliga arbetstimmar {'hugga': 45.1, 'falla': 18.9, 'kniv': 0.8, 'mjolka': 2.1, 'slakta': 5.3, 'jakt': 15.3, 'rensa': 3.3, 'klippa': 1.2, 'valla': 0.7}
+4634-20.json.gz    20 dygn folk 13->10 (min 8, max 13) döda 3: {'av ålderdom': 2, 'av svält': 1}
+    {'skador': 2324, 'sar tryckta': 13, 'forband': 12, 'vard': 11, 'olyckor': 1, 'forbandBytt': 1, 'vard av andra': 5, 'fodda': 1, 'doda': 3, 'förfrysningar': 4, 'men': 1, 'bistick': 45, 'benSattFel': 3, 'vardFel_satta': 3, 'benSatt': 1, 'svimmat': 1, 'infektioner': 2, 'infektioner_bett': 2, 'infektioner botade': 2}
+    farliga arbetstimmar {'hugga': 20.5, 'falla': 6.3, 'kniv': 1.1, 'jakt': 12.4, 'mata': 0.6, 'valla': 1.3, 'mjolka': 0.2, 'slakta': 5, 'rensa': 0.7, 'klippa': 0.4}
+4634-5.json.gz     20 dygn folk 8->11 (min 7, max 12) döda 2: {'av blodförlust efter ett slagsmål': 1, 'av svampförgiftning': 1}
+    {'skador': 1236, 'sar tryckta': 43, 'forband': 2, 'vard': 41, 'olyckor': 2, 'vard av andra': 33, 'fodda': 3, 'doda': 2, 'förfrysningar': 2, 'benSattFel': 2, 'vardFel_satta': 2, 'svimmat': 1, 'bistick': 114, 'infektioner': 1, 'infektioner_skarsar': 1, 'infektioner botade': 1}
+    farliga arbetstimmar {'falla': 2.5, 'hugga': 5.1, 'kniv': 1.1, 'jakt': 18.9, 'mata': 1.2}
+
+TOTALT 120 byår; döda 20
+    5  av ålderdom
+    5  av blodförlust
+    2  av törst
+    2  av svampförgiftning
+    2  av magsjuka
+    1  under en jakt
+    1  i barnsäng
+    1  av svält
+    1  av blodförlust efter ett slagsmål
+räknare {'olyckor': 10, 'skador': 6900, 'sar tryckta': 101, 'forband': 56, 'vard': 108, 'vard av andra': 59, 'doda': 20, 'bistick': 514, 'avsnort': 1, 'avsnorningLossad': 1, 'svimmat': 8, 'infektioner': 15, 'infektioner_bett': 7, 'infektioner botade': 15, 'forbandMossaRemsa': 15, 'infektioner_skarsar': 4, 'fodda': 26, 'förfrysningar': 8, 'benSatt': 3, 'forbandBytt': 3, 'benSattFel': 7, 'vardFel_satta': 7, 'infektioner_klos': 4, 'men': 1}
+farliga timmar {'falla': 51.0, 'hugga': 118.3, 'jakt': 125.2, 'kniv': 4.8, 'slakta': 35.2, 'rensa': 7.8, 'mjolka': 3.1, 'mata': 28.5, 'klippa': 1.6, 'valla': 2.0} summa 377.5
