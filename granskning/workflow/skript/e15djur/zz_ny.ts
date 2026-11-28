@@ -1,0 +1,12 @@
+import './utc';
+import '../sim';
+import { createState } from '../sim/varld';
+import { medVarld } from '../sim/varlden';
+const s = createState(1, Date.UTC(2026,0,1)); const vl = medVarld(s);
+const byar = (vl.platser ?? []).filter(q => q.k === 'by');
+console.log('ny by 1: huvudbyn hos', byar.filter(q => q.grannar?.some(g => g.nr === vl.huvud)).length, 'ensidiga', byar.reduce((n, p) => n + (p.grannar ?? []).filter(g => !byar.find(q => q.nr === g.nr)?.grannar?.some(x => x.nr === p.nr)).length, 0));
+const hp = byar.find(q => q.nr === vl.huvud);
+console.log('huvud', vl.huvud, 'finns som plats', !!hp, 'egna grannar', hp?.grannar?.length, 'byar', byar.length, 'nr', byar.slice(0,5).map(b=>b.nr), JSON.stringify(Object.keys(vl)).slice(0,300));
+import { byPlats } from '../sim/landmarken';
+const hpl = byPlats(vl, vl.huvud)!;
+console.log('huvudplats', hpl.nr, 'egna', hpl.grannar?.length, 'hos', byar.filter(q => q.grannar?.some(g => g.nr === hpl.nr)).length);
