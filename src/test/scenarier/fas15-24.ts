@@ -92,3 +92,51 @@ SCENARIER.barnjakt = {
     ];
   },
 };
+
+SCENARIER.avel = {
+  text: 'Steg 15.1.225: slakten väger ungarna. Ett köpt fårpar i en by med hage och hö är värt mer levande när det kan nå nästa vår: det slaktas inte som gammalt före våren och får ungar',
+  kor: () => {
+    // en by med en hage och vatten där, i istiden några dygn före våren
+    let s: SIM.State | undefined, h: SIM.Hage | undefined;
+    for (let seed = 3; seed < 40 && !s; seed++) {
+      const b = SIM.createState(seed, START); klockan(b, 8);
+      // sista dagen av hösttiden: våren börjar om drygt sju dygn, när de köpta fåren (ett år gamla) är över åtta år och gamla
+      for (let i = 0; i < 60 && !(SIM.kalender(b).ai === 3 && SIM.kalender(b).dag === SIM.kalender(b).av); i++) b.now += SIM.DAY;
+      if (SIM.kalender(b).ai !== 3) continue;
+      const p = SIM.living(b).find(r => SIM.ageOf(r, b.now) >= SIM.ALDER.vuxen)!;
+      for (const q of SIM.living(b)) (q.tek ??= {}).staket = 1;
+      SIM.setAmount(b, 'levfar', 1); SIM.stepBoskap(b); // hagen märks ut när byn har betesdjur
+      SIM.setAmount(b, 'grenar', 400); SIM.setAmount(b, 'rep', 4);
+      const mat = SIM.hageUppgift(b, p); if (mat?.ref === -1) SIM.hageKlar(b, p, -1);
+      for (let v = SIM.hageVal(b, p), n = 0; v && n < 200; v = SIM.hageVal(b, p), n++) SIM.hageKlar(b, p, v.i);
+      const hg = SIM.hagarOf(b)[0];
+      if (!hg || !SIM.hageHel(b, hg)) continue;
+      const ho = SIM.hageVidVatten(b, hg) ? undefined : SIM.siteHo(b);
+      if (ho) { b.stationer = [...(b.stationer ?? []), { id: b.nextStation = (b.nextStation ?? 0) + 1, k: 'vattenho', x: ho.x, y: ho.y, kvar: 0, vatten: SIM.HO.rymmer } as unknown as SIM.Station]; SIM.touch(b); }
+      SIM.setAmount(b, 'levfar', 1); SIM.stepBoskap(b); // paret: det andra fåret har det kön som fattas
+      s = b; h = hg;
+    }
+    if (!s || !h) return [['en by med en hage sista dagen av hösten', false]];
+    const far = SIM.tamdjurOf(s).filter(d => d.art === 'far'), par = far.length === 2 && SIM.arHona(far[0]) !== SIM.arHona(far[1]);
+    for (const d of far) d.hage = h.id;
+    const kopAlder = far.map(d => Math.round(SIM.tamAlder(s!, d))).join(' och '), gamla: string[] = [];
+    let varAlder = 0, uv = 0;
+    let ungar = 0, varen = false;
+    const ids = new Set(far.map(d => d.id));
+    for (let i = 0; i < 24 * 30 && !(varen && SIM.kalender(s).ai !== 1); i++) {
+      s.now += SIM.HOUR;
+      if (SIM.kalender(s).ai === 1 && !varen) { varen = true; varAlder = SIM.tamAlder(s, far[0]); uv = SIM.avelVarde(s, far[0]).ung; }
+      for (const d of SIM.tamdjurOf(s)) { d.hunger = 0; d.torstTim = 0; d.torst = 0; }
+      SIM.setAmount(s, 'torrgras', 60); s.stationer?.forEach(t => { if (t.k === 'vattenho') (t as { vatten?: number }).vatten = SIM.HO.rymmer; });
+      if (!varen) for (const d of SIM.tamdjurOf(s)) if (ids.has(d.id)) { const o = SIM.slaktOrsak(s, d); if (o) gamla.push(o); }
+      SIM.stepBoskap(s, 3600); SIM.stepTamdjur(s, 3600); // ungarna föds, och det gamla djuret kan dö av ålder
+      for (const d of SIM.tamdjurOf(s)) d.hunger = 0;
+      ungar = SIM.tamdjurOf(s).filter(d => d.art === 'far' && !ids.has(d.id)).length;
+    }
+    return [
+      [`ett köpt par (${far.map(d => SIM.arHona(d) ? 'tacka' : 'bagge').join(' och ')}, ${kopAlder} år när de köptes)`, par],
+      [`paret är gamla när våren kommer (${SIM.kortTal(varAlder)} år, gamla från ${SIM.kortTal(SIM.tamArt('far').liv * (1 - SIM.SLAKTDJUR.kvarLiv))}) men slaktas inte före våren (${gamla.length ? [...new Set(gamla)].join(', ') : 'inget skäl'}): ungarna är värda ${SIM.kortTal(uv)}`, varAlder > SIM.tamArt('far').liv * (1 - SIM.SLAKTDJUR.kvarLiv) && gamla.length === 0],
+      [`och får ungar på våren (${ungar})`, ungar >= 1],
+    ];
+  },
+};

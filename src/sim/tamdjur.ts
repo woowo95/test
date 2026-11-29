@@ -108,6 +108,9 @@ export function tamDor(s: State, d: Tamdjur, orsak: string) {
 // det djuret äter som också är mat åt människorna (hundens kött) ges inte när byn svälter, efter samma mått som valet av aktivitet (steg 10.2.1)
 export const foderFor = (s: State, p: Person, d: Tamdjur) => { const svalt = farorNu(s).svalt; return tamArt(d.art).foder.find(k => getable(s, p, k) >= 1 && !(svalt && isFood(k))); };
 
+// det gamla djuret (över GAMMAL_FRAN av livet) dör av ålder med chansen dorAvAlderTim i timmen (steg 15.1.225 läser den)
+export const GAMMAL_FRAN = 0.8;
+export const dorAvAlderTim = (a: TamArt) => 1 / (a.liv * 0.4 * 24);
 // en timme för djuren: hungern växer, det svultna och det gamla dör. dt: sekunderna sedan sist (steg 12.1.107)
 export function stepTamdjur(s: State, dt = 3600) {
   const tim = dt / 3600;
@@ -116,7 +119,7 @@ export function stepTamdjur(s: State, dt = 3600) {
     d.svalt = d.hunger >= 1 ? (d.svalt ?? 0) + tim : 0;
     if (d.svalt >= TAM.svaltTim * tamEg(d).talighet) { tamDor(s, d, 'svalt'); continue; } // det tåliga djuret tål svälten längre (steg 10.10.29)
     const a = tamArt(d.art), alder = tamAlder(s, d);
-    if (alder > a.liv * 0.8 && chansPer(s, 1 / (a.liv * 0.4 * 24), 3600, dt, 'tamdjur')) { tamDor(s, d, 'alder'); continue; }
+    if (alder > a.liv * GAMMAL_FRAN && chansPer(s, dorAvAlderTim(a), 3600, dt, 'tamdjur')) { tamDor(s, d, 'alder'); continue; }
     if (d.art === 'hund') stepHund(s, d, tim);
   }
 }
