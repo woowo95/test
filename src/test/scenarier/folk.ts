@@ -187,16 +187,23 @@ SCENARIER.liv = {
   // varje mor dör i barnsäng (annars några procent, FORLOPP i forlossning.ts), och paret blir gravida inom någon timme i stället för inom ett par dygn
   env: { BALANS: 'forlossning.morRisk=10000,steg.chans=30' },
   kor: () => {
-    const s = createState(9, START);
-    for (const p of living(s)) p.partner = undefined; // inga andra par
-    const m = nyInvanare(s, 'm', 26), w = nyInvanare(s, 'k', 24);
-    m.partner = w.id; w.partner = m.id;
-    let gravidMed: number | undefined, efter: string | undefined, steg = 0;
-    for (; steg < 3 * STEG_DYGN && w.died === undefined; steg++) {
-      step(s, BEAT);
-      if (gravidMed === undefined && w.pregnantSince !== undefined) gravidMed = w.pregnantBy;
-      if (w.died !== undefined) efter = w.task ? `${w.task.act} (${w.task.why ?? ''})` : '';
-    }
+    // födseln prövas: dör modern av något annat innan barnet fötts (en olycka på jakten), prövas nästa by
+    const prova = (fro: number) => {
+      const s = createState(fro, START);
+      for (const p of living(s)) p.partner = undefined; // inga andra par
+      const m = nyInvanare(s, 'm', 26), w = nyInvanare(s, 'k', 24);
+      m.partner = w.id; w.partner = m.id;
+      let gravidMed: number | undefined, efter: string | undefined, steg = 0;
+      for (; steg < 3 * STEG_DYGN && w.died === undefined; steg++) {
+        step(s, BEAT);
+        if (gravidMed === undefined && w.pregnantSince !== undefined) gravidMed = w.pregnantBy;
+        if (w.died !== undefined) efter = w.task ? `${w.task.act} (${w.task.why ?? ''})` : '';
+      }
+      return { s, m, w, gravidMed, efter, steg };
+    };
+    let f = prova(9);
+    for (let fro = 10; fro < 14 && f.w.died !== undefined && f.w.cause !== 'i barnsäng'; fro++) f = prova(fro);
+    const { s, m, w, gravidMed, efter, steg } = f;
     const barn = s.people.find(c => c.mother === w.id);
     // hon blev gravid med en, och har en annan partner när barnet föds
     const w2 = nyInvanare(s, 'k', 25), m1 = nyInvanare(s, 'm', 27), m2 = nyInvanare(s, 'm', 29);

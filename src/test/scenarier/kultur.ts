@@ -1807,8 +1807,9 @@ SCENARIER.stengrav = {
     klockan(s, 9); tandEld(s); setFood(s, 400); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'huggen_sten', 2);
     for (const q of SIM.living(s)) if (q !== d) SIM.handelse(s, d, 'bjorndodare', undefined, undefined, q, 2);
     const g = begrav(s, a.v[0], d), forst = SIM.vardFor(s, g);
-    // i en rik by vilar folk mycket, och vården tävlar med de andra raderna på Förbättra: den kan dröja några dygn
-    let h = 0; while (!g.vard && h < 96 * 12) { kor(s, 1 / 12); h++; }
+    // i en rik by vilar folk mycket, och vården tävlar med de andra raderna på Förbättra: den kan dröja några dygn (80 timmar före
+    // 01d134c och 129 efter, med samma val; upp till åtta dygn)
+    let h = 0; while (!g.vard && h < 192 * 12) { kor(s, 1 / 12); h++; }
     const sten = SIM.amountOf(s, 'huggen_sten');
     // en tro med tyngd för bud av storlek 2 som kan hugga sten: stensättningen går före stockramen, skeppssättningen före gravhögen
     const c = medTro(6, 2); c.tr.natur = 50; c.tr.sk = { ...c.tr.sk, oppen: 90, livet: 90, fest: 20 };
@@ -2934,7 +2935,7 @@ SCENARIER.strid8 = {
     const sk = SIM.newTing(s, 'skold', 1, p.id); sk.hos = p.id;
     const hs = SIM.personKampe(s, p, 1, 0, 1, 1).skold;
     SIM.newTing(s, 'bage', 1, p.id); const utanPilar = SIM.personKampe(s, p, 1, 0, 1, 1).vapen !== 'bage';
-    SIM.setAmount(s, 'pilar', 8); const medPilar = SIM.personKampe(s, p, 1, 0, 1, 1).vapen;
+    p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } }; const medPilar = SIM.personKampe(s, p, 1, 0, 1, 1).vapen; // pilarna hen bär (Person.ammo, s151-fix1c): pilarna i förrådet skjuter hen inte med
     // skölden i en strid: många slag, färre träffar
     const kamp = (skold: boolean) => { let tr = 0; for (let i = 0; i < 60; i++) { const a = { id: 1, namn: 'A', sida: 0 as const, st: { styrka: 12, uthallighet: 14, mod: 15, smidighet: 10, skicklighet: 12 }, vapen: 'kniv' as const, klader: [], fart: 1, x: 3, y: 3 }, b = { ...a, id: 2, namn: 'B', sida: 1 as const, x: 4, skold }; const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 8, h: 8, kampar: [a, b] }, i * 31 + 7)); tr += st.logg.filter(r => r.a === 1 && r.h === 'traff').length; } return tr; };
     const k0 = kamp(false), k1 = kamp(true);

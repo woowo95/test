@@ -1062,6 +1062,7 @@ SCENARIER.barnhjalp = {
     const prov = (ved: number) => {
       const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); tandOchFlinta(s);
       setFood(s, 3000); SIM.setAmount(s, 'ved', ved);
+      if (!ved) SIM.setAmount(s, 'grenar', Math.ceil(SIM.materialBuffert(s, 'grenar') - 1e-9)); // när veden är slut är grenarna det byn eldar med: de räknas i sitt eget tak (steg 15.1.45), så att 60 grenar räcker länge
       const barn = nyInvanare(s, 'k', SIM.ALDER.vuxen - 2);
       const varv: string[] = [];
       for (let i = 0; i < 200; i++) {
@@ -1277,7 +1278,7 @@ SCENARIER.barretur = {
 
 // steg 12.1.52: grenarna växer inte över taket
 SCENARIER.grenartak = {
-  text: 'Grenarna över taket (steg 12.1.52): grenarna som inte behövs till tändningen eldas före veden, bränsle som inte fick plats på elden går tillbaka som ved och inte som grenar, och grenarna från en stam lämnas allt mer på marken ju mer byn har över taket (steg 13.8.4)',
+  text: 'Grenarna över taket (steg 12.1.52): grenarna som inte behövs till tändningen eldas före veden, bränsle som inte fick plats på elden går tillbaka som ved och inte som grenar, och grenarna från en stam lämnas allt mer på marken ju mer byn har över taket (steg 13.8.4), också när veden fattas: grenarna följer materialtaket också som bränsle (steg 15.1.45)',
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 10); tandEld(s);
     const tak = SIM.materialTak(s, 'grenar'), buf = SIM.tandBuffert(s, 'grenar');
@@ -1306,7 +1307,7 @@ SCENARIER.grenartak = {
       [`vid bufferten tas veden (grenar ${g2}, ved ${v2})`, g2 === Math.ceil(buf) && v2 < 200],
       [`grenarna som lämnas stannar på stammen (${forst.grenar} tagna, ${grenKvar} kvar) och blir en hög på rutan när veden är slut (${sist.kvar} kvar, ${hog} på marken)`, forst.grenar === 0 && grenKvar === 9 && sist.done && sist.kvar === 9 && hog === 9],
       [`det som inte fick plats går tillbaka som ${tillbaka}`, tillbaka === '2 ved och 1 grenar'],
-      [`grenarna från stammen (steg 13.8.4): en mindre del följer med vid dubbla taket (${lamnas.toFixed(2)}), alla när de fattas (${tas}) och när veden fattas (${vedBrist}; grenarna räcker själva ${vedDygn.toFixed(1)} dygn)`, lamnas > 0 && lamnas < 0.5 && tas === 1 && vedBrist === 1],
+      [`grenarna från stammen (steg 13.8.4): en mindre del följer med vid dubbla taket (${lamnas.toFixed(2)}), alla när de fattas (${tas}), och när veden fattas följer de samma tak (${vedBrist}; grenarna räcker själva ${vedDygn.toFixed(1)} dygn, steg 15.1.45)`, lamnas > 0 && lamnas < 0.5 && tas === 1 && Math.abs(vedBrist - lamnas) < 1e-9],
     ];
   },
 };
