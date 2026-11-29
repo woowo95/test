@@ -46,7 +46,7 @@ export const BRYGD_LIST = Object.keys(BRYGD) as BrygdId[];
 
 export const karen = (s: State) => stationerOf(s).filter(t => t.k === 'bryggkar' && isKlar(t));
 // det p kan göra vid karen: hälla upp en klar sats (när en ledig stor kruka finns) eller lägga en ny sats i ett tomt kar
-export function bryggVal(s: State, p: Person): { act: 'brygga' | 'tappa' | 'malta' | 'branna'; kar: Station; v: BrygdId } | undefined {
+export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): { act: 'brygga' | 'tappa' | 'malta' | 'branna'; kar: Station; v: BrygdId } | undefined {
   for (const kar of karen(s)) {
     const sats = kar.sats;
     if (kar.bran && kar.bran.kvar <= 0 && ledigFor(s, 'sprit')) return { act: 'tappa', kar, v: 'sprit' }; // spriten i brännpannan (steg 10.7.26)
@@ -59,7 +59,7 @@ export function bryggVal(s: State, p: Person): { act: 'brygga' | 'tappa' | 'malt
     if (kar.sats) continue;
     for (const v of vilka) {
       const d = BRYGD[v];
-      if (d.vatten && !harReceptVatten(s)) continue;
+      if (d.vatten && !harReceptVatten(s) && !opt?.utanVatten) continue; // utanVatten: brygger hen om vattnet fanns (steg 15.1.214)
       // det som också är mat (bären) har sitt värde som mat i förrådsmålen (steg 10.2.1): det bryggs bara av när maten räcker
       // över bufferten, så att vinet ärver bristen på mat
       if (Object.entries(d.av).every(([k, n]) => getable(s, p, k) >= n && !(isFood(k) && foodDays(s) < buffert(s, 'mat')))) return { act: 'brygga', kar, v };
@@ -194,3 +194,7 @@ export function vatskaUr(k: string): Ur | undefined {
 }
 import type { Ur } from './varde';
 import { TILLVERKA } from './tillverka';
+
+// vattnet till bryggningen (steg 15.1.214): karet hämtar vatten när en sats med vatten skulle bryggas om vattnet fanns
+import { receptVattenKrok } from './torst';
+receptVattenKrok.vill.push((s, p) => { const b = bryggVal(s, p, { utanVatten: true }); return b?.act === 'brygga' && !!BRYGD[b.v].vatten; });

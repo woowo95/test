@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 26 (steg 15.1.210–15.1.216 och 15.1.229).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, tandEld, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, medBank, tandEld, testBy } from './hjalp';
 
 SCENARIER.utsadesbruk = {
   lang: true,
@@ -51,6 +51,29 @@ SCENARIER.matandel = {
     return [
       [`med andelen 0,06 samlar färre för byn (${lite.mat} val) än när allt går till byn (${allt.mat})`, lite.mat < allt.mat],
       [`de andra valen är annat arbete (${lite.annat} val)`, lite.annat > 0],
+    ];
+  },
+};
+
+SCENARIER.receptvatten = {
+  lang: true,
+  text: 'Steg 15.1.214: vatten hämtas till alla recept som tar vatten. En by med ett bryggkar, bär och en som kan vinet hämtar vatten och brygger',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 9); tandEld(s); SIM.setAmount(s, 'ved', 100);
+    const vuxna = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
+    for (const q of vuxna) q.tek = { bryggkar: 1 }; // inget annat recept med vatten (krukan skulle koka vatten)
+    const kar = medBank(s, 'bryggkar');
+    SIM.setAmount(s, 'bar', 30); SIM.setAmount(s, 'torrkott', 400); // maten räcker över bufferten, så bären får bryggas
+    const sack = SIM.addTool(s, 'vattensack', vuxna[0]!); sack.hos = undefined; // en tom vattensäck
+    const p = vuxna[0]!, fore = SIM.bryggVal(s, p), med = SIM.vattenVal(s, p, 'odla');
+    const krokar = SIM.receptVattenKrok.vill.splice(0), utan = SIM.vattenVal(s, p, 'odla'); SIM.receptVattenKrok.vill.push(...krokar);
+    kor(s, 30);
+    const fyllt = s.stat?.['sack fylld'] ?? 0, brygt = s.stat?.brygt_vin ?? 0;
+    return [
+      [`utan vatten brygger ingen (${fore?.act ?? 'inget'}), men bryggningen vill ha vatten: ${med?.why ?? 'inget'}`, fore?.act !== 'brygga' && !!med],
+      [`utan bryggningens fråga hämtas inget vatten (${utan?.why ?? 'inget'})`, !utan],
+      [`någon fyller säcken (${fyllt} gånger)`, fyllt > 0],
+      [`vinet bryggs (${brygt} satser, ${kar.sats?.v ?? 'ingen sats'} i karet)`, brygt > 0],
     ];
   },
 };

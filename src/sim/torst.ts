@@ -260,10 +260,13 @@ const torrtFalt = (s: State, p: Person) => faltOf(s).find(f => (f.agare === p.id
 // örtköket behöver vatten (steg 7.6.6): ingen säck står fylld, ingen fyller en, och byn vill ha något som kokas med vatten och som
 // någon kan göra. ref = FYLL i uppgiften: säcken fylls och blir stående fylld
 const FYLL = 0;
-const villFylla = (s: State, p: Person) => !fylldSack(s) && enTillDar(s, 'vatten', p, t => !t.falt && !t.ho && t.ref === FYLL, -1) && TILLVERKA_LIST.some(k => {
+// de andra recepten som tar vatten (steg 15.1.214): bryggningen, bakningen och färgningen svarar ja när de skulle göras om vattnet
+// fanns. Varje fil lägger sin fråga här, så att vattnet hämtas till alla recept som tar vatten
+export const receptVattenKrok: { vill: ((s: State, p: Person) => boolean)[] } = { vill: [] };
+const villFylla = (s: State, p: Person) => !fylldSack(s) && enTillDar(s, 'vatten', p, t => !t.falt && !t.ho && t.ref === FYLL, -1) && (TILLVERKA_LIST.some(k => {
   const d = TILLVERKA[k];
   return d.vatten && amountOf(s, d.ger) < tillverkVill(s, d) && kanGoras(s, d.act) && living(s).some(q => knows(q, d.tek)) && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n);
-});
+}) || receptVattenKrok.vill.some(f => f(s, p)));
 // det som väljs (val.ts): den närmaste som behöver vatten och som ingen annan redan hämtar åt, och vattnet att fylla säcken vid
 // det kärl p bär vatten i (steg 9.4.12): vattensäcken, eller annars en mellanstor lerkruka som i säcken
 export const vattenKarl = (s: State, p: Person) => freeTools(s, p, 'vattensack') >= 1 ? 'vattensack' : freeTools(s, p, 'lerkruka_mellan') >= 1 ? 'lerkruka_mellan' : undefined;
