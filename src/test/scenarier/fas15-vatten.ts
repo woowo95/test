@@ -203,3 +203,28 @@ SCENARIER.radhallbar = {
     ];
   },
 };
+
+SCENARIER.vattenvag = {
+  text: 'Steg 15.1.217: vägen går förbi vatten. Vägvalet för alla färder väger lite vatten längs vägen: en ruta långt från vatten väger lite mer, så att vägen hellre går förbi bäckar och sjöar när en sträcka annars blir för torr. Vattnet väger lite mot vägens längd, så omvägarna blir små, och vägens kostnad (restiden) är gångens. En färd utan vattensäck över en torr slätt går en kort omväg förbi en sjö och törstar inte ihjäl, och med en vattensäck går den nästan raka vägen',
+  kor: () => {
+    const s = SIM.cloneState(testBy(3)), vl = s.varld!, v = SIM.varldMark(s)!, w = v.w;
+    // en torr slätt, tolv rutor bred (ett och ett halvt dygns gång), med en liten sjö tre rutor norr om mitten av den raka vägen
+    const y0 = Math.floor(v.h / 2), x0 = Math.floor(w / 2) - 6, slatt = SIM.MARK_IDS.indexOf('slatt'), sjo = SIM.MARK_IDS.indexOf('sjo');
+    for (let y = y0 - 10; y <= y0 + 10; y++) for (let x = x0 - 4; x <= x0 + 28; x++) { v.mark[y * w + x] = slatt; v.flod[y * w + x] = 0; }
+    for (let y = y0 - 4; y <= y0 - 3; y++) for (let x = x0 + 5; x <= x0 + 7; x++) v.mark[y * w + x] = sjo;
+    vl.platser = (vl.platser ?? []).filter(p => Math.abs(p.y - y0) > 12 || p.x < x0 - 6 || p.x > x0 + 30); // inga byar eller platser på slätten
+    vl.ledVer = (vl.ledVer ?? 0) + 1; vl.vagar = [];
+    const a = y0 * w + x0, b = y0 * w + x0 + 12;
+    const vag = SIM.billigasteVag(vl, v, a, b, 'fots')!, rak = 12;
+    const vd = SIM.vagDygn(s, a, b)!, utanSack = 1 / (SIM.drickPerResenar() * (1 - SIM.TORST.torstig)) + SIM.TORST.tomTim / 24; // det en resenär utan säck klarar utan vatten
+    // den raka vägen längs slätten, som vägen gått utan vattnets vikt
+    const rakVag = { rutor: Array.from({ length: rak + 1 }, (_, i) => a + i), kostnad: rak };
+    const torrRak = (() => { let t = 0, m = 0; for (const i of rakVag.rutor.slice(1)) { const x = i % w, y = Math.floor(i / w); const vid = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => v.mark[(y + dy!) * w + x + dx!] === sjo); t = vid ? 0 : t + 1 / SIM.VARLD.gangPerDygn; m = Math.max(m, t); } return m; })();
+    return [
+      [`den raka vägen är torr i ${torrRak.toFixed(2)} dygn, mer än en resenär utan säck klarar (${utanSack.toFixed(2)})`, torrRak > utanSack],
+      [`vägvalet går förbi sjön: den längsta torra sträckan är ${vd.torr.toFixed(2)} dygn, som en resenär utan säck klarar`, vd.torr < utanSack],
+      [`omvägen är liten: ${vag.rutor.length - 1} steg mot ${rak} raka, och restiden är gångens (${vag.kostnad.toFixed(1)} mot ${rakVag.kostnad.toFixed(1)})`, vag.kostnad <= rakVag.kostnad * 1.25 && Math.abs(vd.dygn - vag.kostnad / SIM.VARLD.gangPerDygn) < 0.05],
+      [`med en vattensäck räcker vattnet ändå för den nästan raka vägen (${(8 / SIM.drickPerResenar()).toFixed(1)} dygn i säcken)`, 8 / SIM.drickPerResenar() > torrRak],
+    ];
+  },
+};

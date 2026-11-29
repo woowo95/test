@@ -3,16 +3,22 @@
 // på en ruta kostar det rutKostnad säger (marken, platserna där och floden, landmarken.ts); snett kostar det √2 gånger så mycket,
 // och man går inte snett förbi ett hörn man inte kommer fram genom. Vägen räknas med A* och sparas som en del av världen
 // (vl.vagar), så att samma resa inte räknas om; när en ruta byter klass räknas den om (leder.ts, steg 11.5.1).
-import { Fardsatt, VarldMark } from './varldmark';
+import { Fardsatt, MARK_IDS, VARLDMARK, VarldMark } from './varldmark';
 import { Varlden } from './varlden';
 import { rutKostnad } from './landmarken';
 import { LEDER, LED_IDS, ledFart } from './leder';
 import { balans } from './balans';
 import { DAY } from './typer';
+import { VARLD } from './varldmark';
 
 export const VAGVAL = balans('vagval', {
   glomDygn: 10, // en sparad väg som ingen gått på så länge glöms (steg 12.1.11; tio dygn, tio år i spelet), och räknas igen när någon går den
+  // vattnet längs vägen (steg 15.1.217): när vägen gått längre än torrDygn dygn sedan det senaste vattnet väger varje ruta så här
+  // mycket mer i vägvalet (inte i gången)
+  vatten: 0.5, torrDygn: 0.5,
 });
+// vattnets version i vägvalet: när den ändras räknas de sparade vägarna om en gång (vattenOm)
+const VATTEN_VER = 1;
 // steg: vagRutor packar upp; b: när vägen senast gicks (saknas den: t, när den räknades)
 export interface VarldVag { fran: number; till: number; fs: Fardsatt; steg: string; kostnad: number; t: number; b?: number }
 
@@ -32,14 +38,41 @@ export function kostnader(vl: Varlden, v: VarldMark, fs: Fardsatt): Float32Array
   return k;
 }
 
+// vägvalets kostnad (steg 15.1.217, Flera samhällen: Lederna): sökningen minns hur länge vägen gått sedan det senaste vattnet
+// (en ruta vid en flod, en sjö eller en myr; havet är salt), i steg om en ruta på slätten, och när det är längre än
+// VAGVAL.torrDygn kostar varje ruta 1 + VAGVAL.vatten gånger sin gångkostnad. Vägen går då hellre förbi vatten när en sträcka
+// annars blir för torr, och gör bara små omvägar. Vägens kostnad, som restiden räknas ur, är gångens (gangKostnad)
+const vattenCache = new WeakMap<VarldMark, Uint8Array>();
+function vattenVid(v: VarldMark): Uint8Array {
+  let t = vattenCache.get(v);
+  if (t) return t;
+  const n = v.w * v.h, vat = (i: number) => !!v.flod[i] || VARLDMARK[MARK_IDS[v.mark[i]]].vatten;
+  t = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i % v.w, y = Math.floor(i / v.w);
+    if (vat(i) || GRANNAR.some(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < v.w && ny < v.h && vat(ny * v.w + nx); })) t[i] = 1;
+  }
+  vattenCache.set(v, t);
+  return t;
+}
+// torrhetens steg: 0 vid vatten, och sista steget är torrare än VAGVAL.torrDygn
+const torrSteg = () => Math.max(1, Math.ceil(VAGVAL.torrDygn * VARLD.gangPerDygn)) + 1;
+// gångens kostnad längs rutorna (snett √2)
+function gangKostnad(k: Float32Array, rutor: number[], w: number) {
+  let c = 0;
+  for (let n = 1; n < rutor.length; n++) { const a = rutor[n - 1], b = rutor[n]; c += k[b] * (a % w !== b % w && Math.floor(a / w) !== Math.floor(b / w) ? S2 : 1); }
+  return c;
+}
 const S2 = Math.SQRT2;
 const maxFart = () => Math.max(...LED_IDS.map(id => LEDER[id].fart));
 const GRANNAR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, S2], [1, -1, S2], [-1, 1, S2], [-1, -1, S2]] as const;
 
-// sökningen på rutnätet (A* med en uppskattning, Dijkstra utan): ett tryck för varje ruta när den är klar, som kan stoppa
-function sok(k: Float32Array, w: number, h: number, a: number, est: (i: number) => number, klar: (i: number) => boolean) {
-  const g = new Float64Array(w * h).fill(Infinity), fran = new Int32Array(w * h).fill(-1), sett = new Uint8Array(w * h);
-  const hf: number[] = [], hi: number[] = []; // en binär hög med (f, ruta)
+// sökningen på rutnätet (A* med en uppskattning, Dijkstra utan): ett tryck för varje ruta när den är klar, som kan stoppa. Ett
+// läge är en ruta och hur torr vägen dit är (torrSteg steg, vattenVid), så att en torr sträcka kostar mer (steg 15.1.217)
+function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, est: (i: number) => number, klar: (i: number, li: number) => boolean) {
+  const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten;
+  const g = new Float64Array(w * h * NB).fill(Infinity), fran = new Int32Array(w * h * NB).fill(-1), sett = new Uint8Array(w * h * NB);
+  const hf: number[] = [], hi: number[] = []; // en binär hög med (f, läge)
   const upp = (f: number, i: number) => {
     let n = hf.length; hf.push(f); hi.push(i);
     while (n > 0) { const p = (n - 1) >> 1; if (hf[p] <= f) break; hf[n] = hf[p]; hi[n] = hi[p]; n = p; }
@@ -54,26 +87,30 @@ function sok(k: Float32Array, w: number, h: number, a: number, est: (i: number) 
     }
     return i;
   };
-  g[a] = 0; upp(est(a), a);
+  const a0 = a * NB; g[a0] = 0; upp(est(a), a0);
+  let mal = -1;
   while (hf.length) {
-    const i = ta();
-    if (sett[i]) continue;
-    sett[i] = 1;
-    if (klar(i)) break;
+    const li = ta();
+    if (sett[li]) continue;
+    sett[li] = 1;
+    const i = Math.floor(li / NB), b = li - i * NB;
+    if (klar(i, li)) { mal = li; break; }
     const x = i % w, y = Math.floor(i / w);
     for (const [dx, dy, f] of GRANNAR) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const j = ny * w + nx;
-      if (sett[j] || !isFinite(k[j])) continue;
+      if (!isFinite(k[j])) continue;
       if (dx && dy && (!isFinite(k[y * w + nx]) || !isFinite(k[ny * w + x]))) continue; // inte snett förbi ett hörn
-      const ng = g[i] + k[j] * f;
-      if (ng < g[j]) { g[j] = ng; fran[j] = i; upp(ng + est(j), j); }
+      const steg = k[j] * f, nb = vat[j] ? 0 : Math.min(sist, b + Math.max(1, Math.round(steg))), lj = j * NB + nb;
+      if (sett[lj]) continue;
+      const ng = g[li] + steg * (nb === sist ? extra : 1);
+      if (ng < g[lj]) { g[lj] = ng; fran[lj] = li; upp(ng + est(j), lj); }
     }
   }
-  return { g, fran };
+  return { g, fran, NB, mal };
 }
-const spara = (fran: Int32Array, b: number) => { const r: number[] = []; for (let i = b; i !== -1; i = fran[i]) r.push(i); return r.reverse(); };
+const spara = (fran: Int32Array, b: number, NB: number) => { const r: number[] = []; for (let i = b; i !== -1; i = fran[i]) r.push(Math.floor(i / NB)); return r.reverse(); };
 
 // den billigaste vägen från ruta a till ruta b (index i rutnätet), eller undefined om färdsättet inte kommer fram
 export function billigasteVag(vl: Varlden, v: VarldMark, a: number, b: number, fs: Fardsatt): { rutor: number[]; kostnad: number } | undefined {
@@ -83,14 +120,16 @@ export function billigasteVag(vl: Varlden, v: VarldMark, a: number, b: number, f
   const bx = b % w, by = Math.floor(b / w);
   const mf = maxFart(); // en gång per sökning (steg 12.1.104)
   const est = (i: number) => { const dx = Math.abs(i % w - bx), dy = Math.abs(Math.floor(i / w) - by); return (Math.max(dx, dy) + (S2 - 1) * Math.min(dx, dy)) / mf; }; // ingen ruta kostar under 1 delat med den snabbaste leden
-  const { g, fran } = sok(k, w, v.h, a, est, i => i === b);
-  return isFinite(g[b]) ? { rutor: spara(fran, b), kostnad: g[b] } : undefined;
+  const { fran, NB, mal } = sok(k, vattenVid(v), w, v.h, a, est, i => i === b);
+  if (mal < 0) return undefined;
+  const rutor = spara(fran, mal, NB);
+  return { rutor, kostnad: gangKostnad(k, rutor, w) };
 }
 // de närmaste av målen räknat i vägens kostnad, högst antal, med vägarna (Dijkstra från a)
 export function narmasteMal(vl: Varlden, v: VarldMark, a: number, mal: Set<number>, antal: number, fs: Fardsatt): { till: number; rutor: number[]; kostnad: number }[] {
-  const k = kostnader(vl, v, fs), funna: number[] = [];
-  const { g, fran } = sok(k, v.w, v.h, a, () => 0, i => { if (i !== a && mal.has(i)) funna.push(i); return funna.length >= antal; });
-  return funna.map(i => ({ till: i, rutor: spara(fran, i), kostnad: g[i] }));
+  const k = kostnader(vl, v, fs), funna: [number, number][] = [], sedda = new Set<number>(); // målet och läget där det nåddes först
+  const { fran, NB } = sok(k, vattenVid(v), v.w, v.h, a, () => 0, (i, li) => { if (i !== a && mal.has(i) && !sedda.has(i)) { sedda.add(i); funna.push([i, li]); } return funna.length >= antal; }); // de närmaste i vägvalets kostnad (med vattnet)
+  return funna.map(([i, li]) => { const rutor = spara(fran, li, NB); return { till: i, rutor, kostnad: gangKostnad(k, rutor, v.w) }; }).sort((x, y) => x.kostnad - y.kostnad || x.till - y.till); // i ordning efter vägens kostnad (restiden)
 }
 
 // en väg sparas som startrutan och en riktning per steg (en siffra 0–7 i GRANNAR), så att den tar lite plats i sparfilen
@@ -119,6 +158,7 @@ export function sparadVag(vl: Varlden, fs: Fardsatt, a: number, b: number): Varl
 
 // vägen mellan två rutor med ett färdsätt: den sparade, annars räknas den och sparas i världen
 export function vagMellan(vl: Varlden, v: VarldMark, a: number, b: number, fs: Fardsatt, nu: number): VarldVag | undefined {
+  vattenOm(vl, v);
   const sparad = sparadVag(vl, fs, a, b);
   if (sparad) { if (nu > (sparad.b ?? sparad.t)) sparad.b = nu; return sparad; }
   const r = billigasteVag(vl, v, a, b, fs);
@@ -128,6 +168,12 @@ export function vagMellan(vl: Varlden, v: VarldMark, a: number, b: number, fs: F
   return vag;
 }
 
+// de sparade vägarna räknas om en gång när vattnets vikt i vägvalet ändrats (en värld som sparats före steg 15.1.217)
+export function vattenOm(vl: Varlden, v: VarldMark) {
+  if (vl.vagVatten === VATTEN_VER) return;
+  vl.vagVatten = VATTEN_VER;
+  for (const vag of vl.vagar ?? []) { const r = billigasteVag(vl, v, vag.fran, vag.till, vag.fs); if (r) { vag.steg = packaVag(r.rutor, v.w); vag.kostnad = Math.round(r.kostnad * 1000) / 1000; } }
+}
 // vägarna som ingen gått på sedan VAGVAL.glomDygn glöms (steg 12.1.11): världen minns bara de vägar som används. En glömd väg
 // räknas med fågelvägen i valet av resa tills någon går den igen. Listan byts mot en ny, så att uppslagningen per par byggs om
 export function glomVagar(vl: Varlden, t: number) {
