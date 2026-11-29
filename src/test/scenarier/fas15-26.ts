@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 26 (steg 15.1.210–15.1.216 och 15.1.229).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, medBank, tandEld, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, medBank, medVatska, tandEld, testBy } from './hjalp';
 
 SCENARIER.utsadesbruk = {
   lang: true,
@@ -74,6 +74,30 @@ SCENARIER.receptvatten = {
       [`utan bryggningens fråga hämtas inget vatten (${utan?.why ?? 'inget'})`, !utan],
       [`någon fyller säcken (${fyllt} gånger)`, fyllt > 0],
       [`vinet bryggs (${brygt} satser, ${kar.sats?.v ?? 'ingen sats'} i karet)`, brygt > 0],
+    ];
+  },
+};
+
+SCENARIER.bryggbrist = {
+  text: 'Steg 15.1.215: bryggningens poäng på Förbättra följer bristen: VAL.forbBrygga × brist × brus, där bristen är 1 − det byn har av drycken mot det den vill ha. Utan vin är bristen hel, med vin nära målet liten, och att tappa en klar sats är hela bristen',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 9);
+    const p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    p.tek = { ...(p.tek ?? {}), bryggkar: 1, kruka: 1 };
+    const kar = medBank(s, 'bryggkar');
+    SIM.setAmount(s, 'bar', 30); SIM.setAmount(s, 'torrkott', 400);
+    medVatska(s, p, 'vattensack', 'vatten', 1);
+    const b0 = SIM.bryggVal(s, p), tom = b0 ? SIM.bryggBrist(s, b0) : -1;
+    const mal = SIM.villHaAv(s, 'vin' as SIM.Materialslag);
+    medVatska(s, p, 'lerkruka_stor', 'vin', mal); // så mycket vin som byn vill ha
+    const nara = SIM.bryggBrist(s, { act: 'brygga', kar, v: 'vin' }), b1 = SIM.bryggVal(s, p);
+    kar.sats = { v: 'vin', n: 5, jas: 0, dygn: 3, klar: 1 };
+    const ny = SIM.addTool(s, 'lerkruka_stor', p); ny.hos = undefined; // en tom kruka att tappa i
+    const b2 = SIM.bryggVal(s, p), tappa = b2 ? SIM.bryggBrist(s, b2) : -1;
+    return [
+      [`utan vin brygger byn med hela bristen (${b0?.act}, ${SIM.kortTal(tom)})`, b0?.act === 'brygga' && tom === 1],
+      [`med så mycket vin som byn vill ha (${SIM.vatskaAv(s, 'vin')} av ${mal}) är bristen noll (${SIM.kortTal(nara)}), och inget vin bryggs (${b1?.act ?? 'inget'})`, nara === 0 && b1?.act !== 'brygga'],
+      [`att tappa en klar sats är hela bristen (${b2?.act}, ${SIM.kortTal(tappa)})`, b2?.act !== 'tappa' || tappa === 1],
     ];
   },
 };
