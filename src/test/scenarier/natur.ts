@@ -2033,7 +2033,8 @@ SCENARIER.kaninbyn = {
     delete (s as State & { _sedda?: Set<string> })._sedda;
     // en som går förbi en grupp får den att flytta; en jägare som smyger gör det inte
     const prov = (jagare: boolean) => {
-      const t = cloneState(s), g = SIM.grupperOf(t).find(q => q.n > 0)!, p = living(t)[0];
+      const t = cloneState(s); (t.vilt ??= {}).kanin = { b: 1 }; // hararna kan vara utjagade efter tre dygn (steg 15.1.200): ett fullt bestånd för provet
+      const g = SIM.grupperOf(t).find(q => q.n > 0)!, p = living(t)[0];
       p.x = g.x + 1.5; p.y = g.y; if (jagare) p.task = { act: 'jakt', phase: 'do', tx: g.x, ty: g.y, until: t.now + HOUR, carry: 0 } as SIM.Task; else p.task = undefined;
       SIM.djurSteg(t);
       t.now += 3 * SIM.SEC;
