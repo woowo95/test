@@ -5,6 +5,7 @@ import { husPa } from './byggnader';
 import { SCENARIER, klockan, kor, testBy } from './hjalp';
 
 SCENARIER.toafrys = {
+  lang: true,
   text: 'Steg 15.1.181: toan är ett av de farliga behoven. Den som fryser farligt med full toa i ett hus i istiden byter inte uppgift i varje slag, och går på toa när hen blivit varm',
   kor: () => {
     // en vuxen i ett hus mitt i istiden, kall och med full toa; med eller utan en eld som brinner

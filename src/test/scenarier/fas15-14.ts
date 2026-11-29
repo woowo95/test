@@ -11,6 +11,7 @@ function fanga(s: SIM.State, p: SIM.Person, d: { id: number; x: number; y: numbe
 }
 
 SCENARIER.harutjakt = {
+  lang: true,
   text: 'Steg 15.1.129 och 15.1.200: hararna jagas ut. Hararna ligger i ett bestånd som flockarterna: en fälld hare är borta ur gruppen och räknas en gång, en by som fäller tio harar i ett område har färre synliga harar där ett dygn senare än en by som inte jagar, och beståndet växer tillbaka',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10);

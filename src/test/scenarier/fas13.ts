@@ -2516,6 +2516,7 @@ SCENARIER.overraskning = {
 };
 
 SCENARIER.hjalpare = {
+  lang: true,
   text: 'Steg B.14: hjälparna står bakom kämparnas rad, inte framför den eller i ringen runt förrådet, och en rövare följer inte den som springer undan länge',
   kor: () => {
     const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
@@ -2606,6 +2607,7 @@ SCENARIER.rastvag = {
 };
 
 SCENARIER.samlad = {
+  lang: true,
   text: 'Steg B.17: sex bybor som kommer till förrådet vid olika tider möter gänget tillsammans, och den som kommer till en strid som pågår går med i den',
   kor: () => {
     const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
@@ -3127,6 +3129,7 @@ SCENARIER.omringad = {
 };
 
 SCENARIER.lugnefter = {
+  lang: true,
   text: 'Steg B.46: ett larm räknas bara medan det är färskt, också varglarmet, och när det sista gänget lämnat kartan är byn tillbaka i sitt inom fem minuter',
   kor: () => {
     const s = rovarBy(11), f = rovarGang(s, 3, landVid(s, 30)!); ettGang(s, f); f.vantat = true; f.till = s.now + 20 * SIM.MIN;
@@ -3146,6 +3149,7 @@ SCENARIER.lugnefter = {
 };
 
 SCENARIER.ettlarm = {
+  lang: true,
   text: 'Steg B.51: var och en varnar högst en gång för samma gäng, också när det går till anfall, när striden börjar och när det bär hem; ett gäng till är ett nytt larm',
   kor: () => {
     const s = rovarBy(11), f = rovarGang(s, 5, landVid(s, 30)!); ettGang(s, f); f.vantat = true; f.till = s.now + 2 * SIM.MIN;
@@ -3302,6 +3306,7 @@ SCENARIER.undanhot = {
 };
 
 SCENARIER.egenplats = {
+  lang: true,
   text: 'Steg B.49: var och en på sin plats: fem rövare som plundrar står på fem olika rutor, och raden står på fri mark mellan gänget och det som försvaras, var och en i sin ruta, inte i ett hus eller på lagret',
   kor: () => {
     const s = rovarBy(11), m = SIM.malet(s), f = rovarGang(s, 5, landVid(s, 30)!); ettGang(s, f); f.vantat = true; f.anfaller = true; f.test = false;
@@ -3383,6 +3388,7 @@ SCENARIER.gralmod = {
 };
 
 SCENARIER.rovarhus = {
+  lang: true,
   text: 'Steg B.58: plundringen i ett hus: rövarna ställer sig på golvet och vid väggarna efter samma regel som gången, och den som inte får en egen ruta intill tar från närmaste lediga: alla tar något, ingen står kvar i samma ruta och gänget går inom några minuter',
   kor: () => {
     const rader: string[] = []; let alla = true, fast = true, gick = true;

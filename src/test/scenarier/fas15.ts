@@ -30,6 +30,7 @@ SCENARIER.matskal = {
 };
 
 SCENARIER.stentur = {
+  lang: true,
   text: 'Steg 15.1.2: turen efter sten och flinta får sitt mål ur det som saknas. En by som saknar stenar men har flinta skickar ingen efter flinta, och turerna till stenarna är få och hela: de lämnas inte efter en eller två minuter',
   kor: () => {
     // en testby som saknar några stenar men har flinta över (som i spelgranskningen: lite byggsten fattas)

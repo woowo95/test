@@ -2765,6 +2765,7 @@ SCENARIER.fardruta = {
   },
 };
 SCENARIER.handelsfard = {
+  lang: true,
   text: 'Handelsfärden mellan två byar (steg 11.6.6): en by med överflöd skickar en färd till den granne där gruppen är dyrast när resan är dragen; lasten lämnar byn när färden går, mottagaren får den och betalar när den kommer fram, och betalningen kommer hem, allt i hela tal',
   kor: () => {
     const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
@@ -3059,6 +3060,7 @@ SCENARIER.flyttare = {
 };
 
 SCENARIER.bygava = {
+  lang: true,
   text: 'Gåvan (steg 11.6.14): en by ger en granne det den har mest över, i hela saker, för att höja relationen; gåvan bärs dit som en färd och läggs i mottagarens förråd, och mottagarens syn höjs efter värdet (i tiotal, i hela tal och lägst 1). Huvudbyns gåvor går med sändebudet',
   kor: () => {
     const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
@@ -3377,6 +3379,7 @@ SCENARIER.vagran = {
 };
 
 SCENARIER.bykrig = {
+  lang: true,
   text: 'Kriget mellan två byar (steg 11.6.22 och 12.1.114): en by går i krig mot en granne den ser långt ner på och redan gett ett ovänligt besked, när relationen sjunkit vidare, mer med en aggressiv ledare; i krig handlar byarna inte med varandra och vill plundra varandra fullt ut, och freden kommer när tröttheten väger mer än fejden. Läget står i registret BYLAGEN',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
@@ -3448,6 +3451,7 @@ SCENARIER.bykrig = {
 };
 
 SCENARIER.sandebud = {
+  lang: true,
   text: 'Sändebudet (steg 11.6.23): staten eller kyrkan i huvudbyn sänder en bybo med ett vänligt (+3) eller ovänligt (−6) besked till en granne, med eller utan gåva; beskedet verkar först när budet kommit fram. Grannbyarnas bud kommer ur världens kö som gäster och verkar efter samtalet med ledaren. Raden besked i BYHANDLINGAR, RESMAL.sandebud, GASTSORTER.sandebud',
   kor: () => {
     const s0 = utanFarder(SIM.cloneState(testBy(3))), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!;

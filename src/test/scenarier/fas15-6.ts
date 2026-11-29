@@ -90,6 +90,7 @@ SCENARIER.gomplats = {
 };
 
 SCENARIER.flyktvard = {
+  lang: true,
   text: 'Steg 15.1.60: den som flytt vårdar sig inte intill fienden. Med ett rövarlarm väljer den som vårdar sig själv den tryggaste platsen (där hen står, en bit bort, vid elden eller i sängen), med faran mätt som för de gömda, och den som flytt med ett sår vårdar sig längre från rövarna än hen stod när hen flydde',
   kor: () => {
     const s = rovarBy(11), e = SIM.eldPlats(s), f = rovarGang(s, 2, SIM.freeNear(s, e.x + 24, e.y), { anfaller: true }); ettGang(s, f); f.sedd = s.now;

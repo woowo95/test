@@ -183,6 +183,7 @@ SCENARIER.samtal = {
 };
 
 SCENARIER.liv = {
+  lang: true,
   text: 'Födsel och åldrande: ett par får ett barn med rätt mor och far, barnets far är den hon blev gravid med, en mor som dör i barnsäng gör inget mer, och styrkan växer upp i åren och avtar på äldre dagar (att trängsel leder till flytt prövas i utflyttning)',
   // varje mor dör i barnsäng (annars några procent, FORLOPP i forlossning.ts), och paret blir gravida inom någon timme i stället för inom ett par dygn
   env: { BALANS: 'forlossning.morRisk=10000,steg.chans=30' },
