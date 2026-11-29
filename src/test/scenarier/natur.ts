@@ -15,6 +15,7 @@ const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer:
   (s.vargar ??= []).push(f); return f;
 };
 SCENARIER.djur = {
+  lang: true,
   text: 'Kaniner syns där det finns vilt, skuttar omkring och hoppar undan folk. Jakt fångar hela kaniner som bärs hem hela och äts som de är; med flintkniv slaktas de till mer kött, ben, skinn och senor',
   kor: () => {
     const s = createState(6, START);

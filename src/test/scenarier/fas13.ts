@@ -3072,6 +3072,7 @@ const ettGang = (s: SIM.State, f: SIM.Rovarflock) => { if (s.rovareFler?.length)
 const vuxnaI = (s: SIM.State) => SIM.living(s).filter(p => !p.gast && SIM.vuxenKan(s, p));
 
 SCENARIER.rastland = {
+  lang: true,
   text: 'Steg B.43: rövarna väljer platserna på rastplatsen på land, och den som står på isen går därifrån i stället för att försvinna: ett gäng med rastplatsen vid en frusen sjö har lika många rövare när anfallet börjar som när det kom fram',
   kor: () => {
     const s = rovarBy(11), vt = SIM.vattenNu(s), T = (x: number, y: number) => SIM.inMap(x, y) && vt[Math.floor(y) * SIM.W + Math.floor(x)] === SIM.T.Vatten;

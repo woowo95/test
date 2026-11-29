@@ -121,6 +121,7 @@ SCENARIER.bortafalt = {
 };
 
 SCENARIER.borta = {
+  lang: true,
   text: 'Borta från byn, genomgången (steg 11.2.4): den som är borta äter, dricker, röstar, smittas och väljs inte i byn, ingen finns på två ställen, och byn grundas inte om när alla är borta',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), folk = SIM.living(s).sort((a, b) => a.id - b.id);
