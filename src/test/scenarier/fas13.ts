@@ -1976,7 +1976,7 @@ SCENARIER.kunnande = {
     const q = (p: SIM.Person) => { let n = 0; for (let i = 0; i < 200; i++) n += rullaKvalitet(s, p, 0, 'smide', kunnaVikt('smida')); return n / 200; };
     const qs = q(smed), qn = q(ny);
     // ett projekt där skickligheten betyder mycket: det skickliga ser mer värde per timme
-    const svar = PROJEKT_LIST.find(k => { const a = PROJEKT[k].arbete; return a && kunnaVikt(a.act, a.k) >= 0.5 && PROJEKT[k].kostnad(s) > a.min / 60 * SIM.ARBETE; });
+    const svar = PROJEKT_LIST.find(k => { const a = PROJEKT[k].arbete; return a && kunnaVikt(a.act, a.k) >= 0.5 && PROJEKT[k].kostnad(s) > a.min / 60 * SIM.ARBETE && personVarde(s, k, [smed], 1, smed) > 0; }); // ett projekt byn vill ha (saltningen vill byn bara ha när fisken är över, steg 15.1.208)
     const vs = svar ? personVarde(s, svar, [smed], 1, smed) : 0, vn = svar ? personVarde(s, svar, [ny], 1, ny) : 0;
     return [
       [`smeden smider fortare än nybörjaren (${fs.toFixed(2)} mot ${fn.toFixed(2)} gånger receptets fart)`, fs > 1.5 && fn < 0.85],

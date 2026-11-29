@@ -60,6 +60,7 @@ SCENARIER.rimligt = {
     const egna = (v: string) => larm(v).filter(l => l.vem === p.name); // bara den utplanterade; byns egna kan också larma
     const skal = egna('skal').length === 1 && egna('skal')[0].by === 7, handling = egna('handling').length === 1;
     // det som stämmer: byn behöver mat och samlar, utan larm
+    s.delning = { ...s.delning, andel: 1 }; // allt går till byn (i den sparade testbyn kan familjerna behålla allt, och då behöver byn ingen mat)
     const n0 = egna('skal').length + egna('handling').length; p.task = uppgift('samla', 'Byn behöver mat, förrådet räcker 0 dygn'); r.prov(60);
     const tyst = egna('skal').length + egna('handling').length === n0;
     // fram och tillbaka mellan två handlingar

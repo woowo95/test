@@ -2452,7 +2452,8 @@ SCENARIER.gomma = {
     for (const x of folk) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.blod = 1; }
     const v = SIM.varldMark(s)!, vag = SIM.vagMellan(s.varld!, v, hb.y * v.w + hb.x, mal.y * v.w + mal.x, 'fots', s.now)!;
     sl.skede = 'ute'; sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg };
-    const r = SIM.vagenRutor(s, sl); sl.pos = Math.floor((r.length - 1) * 0.3); sl.ruta = r[sl.pos]; sl.gang = 0;
+    const r = SIM.vagenRutor(s, sl), fri = (j: number) => !SIM.hinder(s.varld!, v, 'gomma', r[j]! % v.w, Math.floor(r[j]! / v.w)); // där en gömma får ligga (vägen går förbi vatten och platser sedan steg 15.1.217)
+    sl.pos = Math.floor((r.length - 1) * 0.3); while (sl.pos < r.length - 1 && !fri(sl.pos)) sl.pos++; sl.ruta = r[sl.pos]; sl.gang = 0;
     sl.pack = { brod: 6, vattensack: 4, yxa: 3 }; sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 4, foder: 0 };
     const lage = { ...SIM.utvagLage(s, sl)!, slapp: { yxa: 3 }, slappVarde: 3 * SIM.grundvarde('yxa') };
     SIM.UTVAGAR.slappa!.gor(s, sl, lage, s.now);
