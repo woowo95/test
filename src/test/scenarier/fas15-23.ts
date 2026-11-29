@@ -77,3 +77,38 @@ SCENARIER.utsliten = {
     ];
   },
 };
+
+SCENARIER.naringtakt = {
+  text: 'Steg 15.1.209: hur fort näringen sjunker beror på vad personen gör. Varje värde sjunker med sjunker(k) × h × (1 + Σ f): tungt arbete tar energi och protein, kylan energi och fett, läkningen protein och vitaminer, och graviditeten och amningen allt. Byborna och gästerna räknas likadant',
+  kor: () => {
+    const s = SIM.createState(3, START), [p] = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen && r.sex === 'k');
+    const B = SIM.NARINGBAL, K = SIM.KROPP;
+    const fall = (f: (q: SIM.Person) => void) => {
+      const q: SIM.Person = { ...p, id: 31000, naring: Object.fromEntries(SIM.NARINGAR.map(k => [k, 1])) as Record<SIM.Naring, number>, hunger: 1, warm: 1, sjuk: undefined, skador: undefined, pregnantSince: undefined, lastBirth: undefined, task: undefined };
+      f(q);
+      const v = SIM.naringVillkor(q, s.now);
+      SIM.naringSjunker(q, 1, K.hungerTim, v);
+      return Object.fromEntries(SIM.NARINGAR.map(k => [k, (1 - q.naring![k]) / SIM.sjunker(k, K.hungerTim)])) as Record<SIM.Naring, number>; // gånger den vanliga takten
+    };
+    const lika = (r: Record<SIM.Naring, number>, fort: SIM.Naring[], f: number) => SIM.NARINGAR.every(k => Math.abs(r[k] - (fort.includes(k) ? 1 + f : 1)) < 1e-6);
+    const vila = fall(() => {});
+    const tung = (Object.keys(SIM.ACTS) as SIM.Act[]).find(a => SIM.ACTS[a].tungt)!;
+    const arbetar = fall(q => { q.task = { act: tung, phase: 'do', tx: q.x, ty: q.y } as SIM.Task; });
+    const kall = fall(q => { q.warm = 0; });
+    const sjuk = fall(q => { q.skador = [{ d: 'armV', k: 'skarsar', g: 0.3, b: 0, g0: 0.3 }]; });
+    const gravid = fall(q => { q.pregnantSince = s.now; });
+    const ammar = fall(q => { q.lastBirth = s.now - B.ammaTim / 2 * SIM.HOUR; }), slutat = fall(q => { q.lastBirth = s.now - B.ammaTim * 2 * SIM.HOUR; });
+    const vagrar = SIM.NARINGFAKTORER.map(f => `${f.v} ${f.varden.join('/')} ${f.tal()}`).join(', ');
+    const visa = (r: Record<SIM.Naring, number>) => SIM.NARINGAR.map(k => r[k].toFixed(2)).join(' ');
+    return [
+      [`faktorerna står i registret (${vagrar})`, SIM.NARINGFAKTORER.length === 5 && B.arbete === 0.3 && B.kyla === 0.3 && B.lakning === 0.3 && B.gravid === 0.3],
+      [`den som vilar varm sjunker som vanligt (${visa(vila)})`, lika(vila, [], 0)],
+      [`den som arbetar tungt (${tung}) tappar energi och protein 1,3 gånger fortare (${visa(arbetar)})`, lika(arbetar, ['energi', 'protein'], B.arbete)],
+      [`den som fryser helt tappar energi och fett 1,3 gånger fortare (${visa(kall)})`, lika(kall, ['energi', 'fett'], B.kyla)],
+      [`den som har ett öppet sår tappar protein och vitaminer fortare (${visa(sjuk)})`, lika(sjuk, ['protein', 'vitamin'], B.lakning)],
+      [`den som väntar barn tappar allt fortare (${visa(gravid)})`, lika(gravid, SIM.NARINGAR, B.gravid)],
+      [`den som ammar tappar allt fortare, och efter ammaTim som vanligt (${visa(ammar)} / ${visa(slutat)})`, lika(ammar, SIM.NARINGAR, B.gravid) && lika(slutat, [], 0)],
+      [`barnen äter fortfarande 0,7 av en vuxens mat (KROPP.hungerBarn ${K.hungerBarn})`, K.hungerBarn === 0.7],
+    ];
+  },
+};

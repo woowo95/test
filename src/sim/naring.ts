@@ -25,6 +25,12 @@ export const NARINGBAL = balans('naring', {
   yrsel: 0.25, // mineraler: gången så mycket långsammare vid full brist (yrsel) ...
   kramp: 0.15, // ... och arbetet (kramp)
   svett: 1, // mineraler sjunker så mycket fortare för den som är för varm och arbetar tungt (man tappar salt)
+  // hur fort värdena sjunker beror på vad personen gör (steg 15.1.209, Värdena sjunker olika fort): faktorerna i NARINGFAKTORER
+  arbete: 0.3, // energi och protein för den som arbetar tungt
+  kyla: 0.3, // energi och fett för den som fryser, gånger hur mycket hen fryser
+  lakning: 0.3, // protein och vitaminer för den som är sjuk eller har öppna sår
+  gravid: 0.3, // alla värden under graviditeten och amningen
+  ammaTim: 24, // timmar efter födseln som modern ammar (ett barn under 1 år, Bärselen)
   minns: 24, // timmar man minns att någon längtar efter något
   onskan: 0.5, // så mycket mer värt det är att hämta mat som har det man själv eller någon man pratat med längtar efter
   tanke: 0.06, // humöret för den som längtar efter något
@@ -62,11 +68,22 @@ export function naringOf(p: Person) {
 }
 // hur mycket värdet k sjunker i timmen för en vuxen (fliken Hälsa visar det)
 export const sjunker = (k: Naring, hungerTim: number) => DEF[k].takt * TAKT / hungerTim;
-// h timmar av hunger (needsStep i steg.ts; barnen blir hungriga långsammare): varje värde sjunker i sin takt
-// svett = den som är för varm och arbetar tungt tappar mineraler fortare
-export function naringSjunker(p: Person, h: number, hungerTim: number, svett = false) {
+// det som får värdena att sjunka fortare (steg 15.1.209): villkoren räknas i steg.ts (naringVillkor), 0–1
+export interface NaringVillkor { arbete?: number; svett?: number; kyla?: number; lakning?: number; gravid?: number }
+// registret över faktorerna: villkoret, värdena det gäller och balanstalet. Varje värde sjunker med sjunker(k) × h × (1 + Σ f)
+export const NARINGFAKTORER: { v: keyof NaringVillkor; namn: string; varden: readonly Naring[]; tal: () => number }[] = [
+  { v: 'arbete', namn: 'Arbetar tungt', varden: ['energi', 'protein'], tal: () => NARINGBAL.arbete },
+  { v: 'svett', namn: 'Tappar salt: arbetar hårt i värmen', varden: ['mineral'], tal: () => NARINGBAL.svett }, // för varm och arbetar tungt: man tappar salt (steg 2.6.2)
+  { v: 'kyla', namn: 'Fryser', varden: ['energi', 'fett'], tal: () => NARINGBAL.kyla },
+  { v: 'lakning', namn: 'Kroppen läker', varden: ['protein', 'vitamin'], tal: () => NARINGBAL.lakning },
+  { v: 'gravid', namn: 'Väntar barn eller ammar', varden: ['energi', 'protein', 'fett', 'vitamin', 'mineral'], tal: () => NARINGBAL.gravid },
+];
+// hur mycket fortare k sjunker under villkoren: 1 + Σ f (fliken Hälsa kan visa det)
+export const naringFaktor = (k: Naring, v: NaringVillkor = {}) => NARINGFAKTORER.reduce((a, f) => a + (f.varden.includes(k) ? f.tal() * (v[f.v] ?? 0) : 0), 1);
+// h timmar av hunger (needsStep i steg.ts; barnen blir hungriga långsammare): varje värde sjunker i sin takt, fortare under villkoren
+export function naringSjunker(p: Person, h: number, hungerTim: number, villkor: NaringVillkor = {}) {
   const n = naringOf(p);
-  for (const k of NARINGAR) n[k] = clamp(n[k] - h * sjunker(k, hungerTim) * (svett && k === 'mineral' ? 1 + NARINGBAL.svett : 1), 0, 1);
+  for (const k of NARINGAR) n[k] = clamp(n[k] - h * sjunker(k, hungerTim) * naringFaktor(k, villkor), 0, 1);
   p.hunger = mattnad(n);
 }
 // vad en hel portion av maten k fyller i varje värde, skalat så att den höjer mättnaden med 1 (eat i behov.ts gör det till 0,55)
