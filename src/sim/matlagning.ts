@@ -294,6 +294,9 @@ export interface KokRecept { id: string; huvud: string; andra: string; smak?: st
 // det som kan kokas nu, av det p kan ta (eller byn har): huvudingrediensen med högst poäng (ravaraPoang, steg 10.2.37), en
 // råvara ur en annan grupp (helst stärkelse), och smaken om den finns. I ett kärl som tar flera satser (järngrytan, steg 12.5.5)
 // kokas så många satser som råvarorna räcker till
+// den av råvarorna vars huvud (INGREDIENSER) kommer först i RATT_HUVUD_LIST (kött, fisk, säd, rot, svamp, bär): den rätten heter efter
+const huvudPlats = (k: string) => { const i = (RATT_HUVUD_LIST as string[]).indexOf(INGREDIENSER[k]?.huvud ?? ''); return i < 0 ? Infinity : i; };
+const rattHuvudForst = (ks: string[]) => ks.reduce((a, b) => huvudPlats(b) < huvudPlats(a) ? b : a);
 export function kokRecept(s: State, p?: Person): KokRecept | undefined {
   const t = ledigKruka(s);
   for (let m = t ? KOKKARL[t.k].satser : 1; m >= 1; m--) { const r = kokReceptAv(s, p, m); if (r) return r; }
@@ -303,11 +306,13 @@ function kokReceptAv(s: State, p: Person | undefined, m: number): KokRecept | un
   const tar = (k: string) => (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k), har = (k: string, n: number) => tar(k) >= n * m;
   const huvuden = Object.keys(INGREDIENSER).filter(k => INGREDIENSER[k].huvud && iKrukan(k) && har(k, RATT.huvud) && !(p && matAvstar(s, p, k)) /* den troende kocken lagar inte det tron förbjuder (steg 10.3.16) */ && (RATT_HUVUD_LIST as string[]).includes(INGREDIENSER[k].huvud!))
     .map(k => ({ k, v: ravaraPoang(s, k, tar(k)) })).sort((a, b) => b.v - a.v);
-  for (const { k: huvud } of huvuden) {
-    const hh = INGREDIENSER[huvud].huvud as RattHuvud;
-    const g0 = grupperAv(huvud), andra = Object.keys(INGREDIENSER).filter(k => k !== huvud && iKrukan(k) && grupperAv(k).some(g => !g0.includes(g)) && har(k, RATT.andra))
+  for (const { k: forst } of huvuden) {
+    const g1 = grupperAv(forst), andra1 = Object.keys(INGREDIENSER).filter(k => k !== forst && iKrukan(k) && grupperAv(k).some(g => !g1.includes(g)) && har(k, RATT.andra))
       .sort((a, b) => (grupperAv(b).includes('starkelse') ? 1 : 0) - (grupperAv(a).includes('starkelse') ? 1 : 0))[0];
-    if (!andra) continue;
+    if (!andra1) continue;
+    // rätten heter efter den av de valda råvarorna som kommer först i RATT_HUVUD_LIST (steg 15.1.205): rötter och kött blir köttgryta
+    const [huvud, andra] = rattHuvudForst([forst, andra1]) === andra1 ? [andra1, forst] : [forst, andra1];
+    const hh = INGREDIENSER[huvud].huvud as RattHuvud, g0 = grupperAv(huvud);
     const smak = RATT_SMAK.find(k => har(k, RATT.smak));
     const grupper = new Set([...g0, ...grupperAv(andra), ...(smak ? grupperAv(smak) : [])]), niva = nivaAvGrupper(grupper);
     if (niva !== 'lagad' && niva !== 'fin') continue;
@@ -499,7 +504,7 @@ export function festRecept(s: State, p?: Person): FestRecept | undefined {
     }
     if (andra.length < 2 || grupper.size < GROP.grupper) continue;
     const av: [string, number][] = [[huvud, RATT.huvud * g], ...andra.map(k => [k, RATT.andra * g] as [string, number]), [smak, RATT.smak * g]];
-    return { id: rattId(INGREDIENSER[huvud].huvud as RattHuvud, 'grop', 'fest', hallerMedel(av)), av };
+    return { id: rattId(INGREDIENSER[rattHuvudForst([huvud, ...andra])].huvud as RattHuvud, 'grop', 'fest', hallerMedel(av)), av };
   }
   return undefined;
 }

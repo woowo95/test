@@ -837,6 +837,9 @@ SCENARIER.kokning = {
     const merHalvt = kanKoka(s, p);
     setAmount(s, gryta, Math.ceil(SIM.matPerDygn(s) * SIM.KOK.dygn) + 1);
     const nogHela = !kanKoka(s, p);
+    // rättens namn efter dokumentets ordning (steg 15.1.205): rötter som väger mer än köttet blir ändå en köttgryta
+    setMat(s, {}); setAmount(s, 'kott', 2); setAmount(s, 'rotter', 30); setAmount(s, 'rolleka', SIM.utsade(s, 'rolleka'));
+    const rk = kokRecept(s, p), rkNamn = rk ? SAKER[rk.id]!.namn : 'inget';
     return [
       [`grilla och koka är rader i TILLAGNING (${Object.keys(TILLAGNING).join(', ')})`, !!TILLAGNING.grilla && !!TILLAGNING.koka],
       [`av fisk, rötter och rölleka blir det ${namn || 'inget'}`, namn === 'Fiskgryta · Fin'],
@@ -844,6 +847,7 @@ SCENARIER.kokning = {
       [`kocken gör annat medan grytan sjuder (${akt})`, annat],
       [`grytan är inte klar efter ${SIM.KATEGORIER.gryta.passiv - 1} minuter på elden (${inteAn ? 'står kvar' : 'klar'}) men efter ${SIM.KATEGORIER.gryta.passiv}`, inteAn && !kr.kok],
       [`utan eld kokar den inte (${vantar ? 'står kvar' : 'klar'}), och med eld blir den fyra portioner i förrådet (${klar ? 'ja' : 'nej'})`, vantar && klar],
+      [`av rötter och kött blir det ${rkNamn} (huvud ${rk?.huvud}, ${rk?.andra} som den andra)`, rkNamn.startsWith('Köttgryta') && rk?.huvud === 'kott' && rk?.andra === 'rotter'],
       [`med rätter för ett halvt dygn (${halvt} portioner, ätordningen ${SAKER[gryta]?.mat}) lagar byn mer (${merHalvt ? 'ja' : 'nej'}), men inte med ett helt dygns (${nogHela ? 'nej' : 'ja'})`, merHalvt && nogHela],
     ];
   },
