@@ -124,3 +124,25 @@ SCENARIER.forsokbrist = {
     ];
   },
 };
+
+SCENARIER.dryckvin = {
+  text: 'Steg 15.1.229: vin och öl mot törsten. De har ett värde mot törsten som är lägre än vattnets: en törstig hemma dricker vin när det finns och vattnet saknas, eller när smaken drar, men tar vattnet först, och den som följer Inget rus dricker inget vin',
+  kor: () => {
+    const s = SIM.createState(61, START); klockan(s, 12);
+    const folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), p = folk[0]!, q = folk[1]!;
+    SIM.grunda(s, q, 'blixt');
+    const tr = SIM.troOf(s, q.tro!)!; tr.bud = [{ id: 'ingetRus', t: s.now }]; q.troStyrka = 80; p.tro = undefined;
+    medVatska(s, p, 'lerkruka_stor', 'vin', 5);
+    const bara = SIM.dryckFor(s, p), bud = SIM.dryckFor(s, q);
+    p.torst = 0.2; const vin0 = SIM.vatskaAv(s, 'vin'); SIM.drickHemma(s, p); const drack = vin0 - SIM.vatskaAv(s, 'vin');
+    const kr = medVatska(s, p, 'lerkruka_mellan', 'vatten', 3);
+    const medVatten = SIM.dryckFor(s, p);
+    p.smak = { ...(p.smak ?? {}), 'm:vin': 1 }; const smak = SIM.dryckFor(s, p);
+    return [
+      [`vin och öl har ett värde mot törsten under vattnets (${SIM.dryckAv('vin')?.torst}, ${SIM.dryckAv('ol')?.torst} mot ${SIM.dryckAv('vatten')?.torst})`, (SIM.dryckAv('vin')?.torst ?? 9) < SIM.dryckAv('vatten')!.torst! && (SIM.dryckAv('ol')?.torst ?? 9) < SIM.dryckAv('vatten')!.torst!],
+      [`utan vatten väljer den törstige vinet (${bara}) och dricker (${drack} del), och törsten släcks (${SIM.kortTal(p.torst)})`, bara === 'vin' && drack === 1 && p.torst > 0.2],
+      [`den som följer Inget rus tar inget vin (${bud ?? 'inget'})`, bud !== 'vin'],
+      [`med vatten i en kruka tas vattnet först (${medVatten}), men den som gillar vin tar vinet (${smak})`, medVatten === 'vatten' && smak === 'vin' && !!kr],
+    ];
+  },
+};
