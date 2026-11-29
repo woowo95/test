@@ -211,12 +211,12 @@ SCENARIER.barnsjuk = {
       for (let i = 0; i < n; i++) {
         const p: SIM.Person = { ...mall, id: 23000 + i, rngs: undefined, born: s.now - alder * SIM.DAY, sjuk: undefined, immun: undefined, naring: undefined, hunger: 1, warm: 1 };
         const t0 = s.now; SIM.insjukna(s, p, 'lunginflammation');
-        for (let tid = 0; p.sjuk && tid < 40 * SIM.DAY; ) { s.now += 600e3; tid += 600e3; if (SIM.sjukSteg(s, p, 600, (tid / 3600e3) % 24 < 8, false)) { dog++; break; } }
+        for (let tid = 0; p.sjuk && tid < 40 * SIM.DAY; ) { s.now += 600e3; tid += 600e3; p.born = s.now - alder * SIM.DAY; /* hen åldras inte under sjukdomen (ett dygn är ett år) */ if (SIM.sjukSteg(s, p, 600, (tid / 3600e3 + i * 7) % 24 < 8, false)) { dog++; break; } }
         s.now = t0;
       }
       return dog / n;
     };
-    const barn = prov(SIM.ALDER.smabarn, 200), vuxna = prov(30, 200); // ett barn som är lika farligt sjukt som en vuxen (SJUKDOMAR.dod), och skillnaden är motståndet
+    const barn = prov(SIM.ALDER.smabarn, 200), vuxna = prov(30, 200); // barnet dör i tabellens barnandel (SJUKDOMAR.dod, steg 15.1.196), och barnMot gör sjukdomen längre
     const K = SIM.KROPP, risk = (a: number) => K.dodBas + K.dodAlder * Math.exp(K.dodTakt * a) + K.dodBarn; // tärningen per dygn för ett litet barn
     return [
       [`ett treårigt barn med lunginflammation dör oftare än en vuxen (${Math.round(barn * 100)} % mot ${Math.round(vuxna * 100)} %)`, barn > vuxna * 2 && barn > 0.05],
