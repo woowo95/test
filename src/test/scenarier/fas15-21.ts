@@ -92,3 +92,24 @@ SCENARIER.vaktbyte = {
     ];
   },
 };
+
+SCENARIER.hundvakt = {
+  text: 'Steg 15.1.226: vakthunden väger var den behövs. En poäng avgör var hunden står: att följa ägaren väger lojaliteten, och att stanna vid djuren väger faran efter vargspåren hunden vädrar och rykten om vargar. Med vargspår nära hagen stannar hunden vid fåren, och utan dem går den med ägaren',
+  kor: () => {
+    const prov = (vargar: boolean) => {
+      const s = SIM.createState(3, START); klockan(s, 12);
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, c = SIM.bynsMitt(s);
+      const far = SIM.nyttTamdjur(s, 'far', c.x + 12, c.y), hund = SIM.nyttTamdjur(s, 'hund', far.x + 1, far.y, p.id); hund.lojal = 0.9;
+      Object.assign(p, SIM.freeNear(s, c.x - 10, c.y)); // ägaren är på andra sidan byn
+      if (vargar) (s.vargar ??= []).push({ id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: far.x + 15, y: far.y, mx: far.x + 15, my: far.y, gar: s.now + 48 * SIM.HOUR, hunger: 0.2, gor: 'stryker' } as SIM.Vargflock);
+      let vidFar = 0, vidAgare = 0;
+      for (let i = 0; i < 60; i++) { SIM.stepHund(s, hund, 1 / 6); if (Math.hypot(hund.x - far.x, hund.y - far.y) < 2) vidFar++; if (Math.hypot(hund.x - p.x, hund.y - p.y) <= SIM.HUND.folj + 0.01) vidAgare++; }
+      return { vidFar, vidAgare, fara: SIM.hundFara(s, far) };
+    };
+    const med = prov(true), utan = prov(false);
+    return [
+      [`med vargspår nära hagen (faran ${med.fara.toFixed(2)}) stannar hunden vid fåret (${med.vidFar} av 60 gånger, hos ägaren ${med.vidAgare})`, med.vidFar >= 55],
+      [`utan vargspår (faran ${utan.fara.toFixed(2)}) går hunden med ägaren (${utan.vidAgare} av 60 gånger, vid fåret ${utan.vidFar})`, utan.vidAgare >= 40 && utan.vidFar <= 5],
+    ];
+  },
+};
