@@ -3286,6 +3286,7 @@ SCENARIER.varldsanfall = {
     const flockar = (q: SIM.State): SIM.Rovarflock[] => [q.rovare, ...(q.rovareFler ?? [])].filter((x): x is SIM.Rovarflock => !!x);
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.syn && SIM.byPlats(vl, x.nr)?.grannar?.some(g => g.nr === SIM.byPlats(vl, vl.huvud!)?.nr))!;
     r.tal.folk = 40; r.tal.styrka = 20;
+    vl.farder = (vl.farder ?? []).filter(x => x.fran !== r.nr); // grannens färder är hemma, så att de vuxna kan gå (de som är ute räknas bort, steg 15.1.73)
     const c = SIM.byCtx(s, vl, r, h);
     c.rel = -80; c.led = { ...(c.led ?? {} as Record<SIM.Stat, number>), aggression: 19 }; c.krig = 1;
     const sty = h.tal.styrka; h.tal.styrka = 2; const pSvag = SIM.BYHANDLINGAR.plundra.poang(c); h.tal.styrka = 40; const pStark = SIM.BYHANDLINGAR.plundra.poang(c); h.tal.styrka = sty;
