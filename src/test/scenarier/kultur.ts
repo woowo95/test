@@ -2597,7 +2597,7 @@ SCENARIER.orena = {
     const bara = !b.saker && b.ting?.length === 2, igen = !SIM.avrustaVal(s, q);
     const annan = v[2]; annan.tro = undefined; avrusta(annan);
     return [
-      [`utan bud tas vapen och plagg hem med sin kvalitet (${nya.map(t => `${t.k} ${t.c.toFixed(1)}`).join(', ')})`, allt],
+      [`utan bud tas vapen och plagg hem med sin kvalitet, och de blir byns (${nya.map(t => `${t.k} ${t.c.toFixed(1)} ägs av ${t.agare}`).join(', ')})`, allt && nya.every(t => t.agare === SIM.BYN)],
       ['med budet tar den troende bara bytet och rör inte fiendens saker', bara && igen],
       ['en som inte tror tar resten', !b.ting],
     ];
