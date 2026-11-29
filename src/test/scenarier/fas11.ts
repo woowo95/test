@@ -2884,16 +2884,18 @@ SCENARIER.handlarlast = {
     h.varor.push({ k: 'ved', n: 5 });
     korTills(s, () => !s.handlare, 3 * 86400);
     const hem = vl.farder!.find(x => x.id === f.id)!;
-    const ved0 = SIM.radHar(r, SIM.gruppAv('ved')!), s1 = r.tal.silver, bar = hem?.silver ?? -1;
+    // det hen bär hem (det köpta kan hen ha sålt vidare till byn under besöket) läggs i radens förråd
+    const hemG = [...new Set((hem?.hem ?? []).map(w => SIM.gruppAv(w.k)).filter((g): g is SIM.VarugruppId => !!g))];
+    const har1 = Object.fromEntries(hemG.map(g => [g, SIM.radHar(r, g)])), s1 = r.tal.silver, bar = hem?.silver ?? -1;
     if (hem) SIM.KOHANDELSER.fardHem(s, vl, fardPost(vl, f, 'fardHem')!);
-    const hemma = !!hem && r.tal.silver === s1 + bar && SIM.radHar(r, SIM.gruppAv('ved')!) > ved0;
+    const hemma = !!hem && hemG.length > 0 && r.tal.silver === s1 + bar && hemG.every(g => SIM.radHar(r, g) > har1[g]!);
     return [
       [`lasten är sådant byns tekniker kan göra (${lastText})`, kan],
       [`lasten och ${last?.silver} silver dras ur raden när hen går`, dragit],
       ['lasten är hela saker', hela],
       ['en by utan något över ger ingen last', fattig],
       ['hen har lasten i huvudbyn', samma],
-      [`det hen har kvar och köpt går hem till raden (${bar} silver)`, hemma],
+      [`det hen har kvar och köpt går hem till raden (${bar} silver, ${hemG.join(', ')})`, hemma],
     ];
   },
 };
