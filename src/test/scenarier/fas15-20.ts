@@ -15,12 +15,17 @@ SCENARIER.toafrys = {
       const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.roomAt(s, q.x, q.y))!;
       Object.assign(p, { warm: SIM.KROPP.farligt - 0.15, toa: SIM.KROPP.toaAvbryt - 0.03, hunger: 0.9, torst: 0.9, rest: 0.6, health: 1 });
       p.task = undefined; SIM.chooseTask(s, p);
-      const t0 = s.now; let tio = 0, timme = 0, forra: SIM.Task | undefined = p.task, varm: number | undefined, toa: number | undefined;
+      p.thoughts = p.thoughts.filter(t => t.k !== 'kissade');
+      const t0 = s.now; let toa0 = p.toa, tio = 0, timme = 0, forra: SIM.Task | undefined = p.task, varm: number | undefined, toa: number | undefined;
       const akt = [p.task!.act as string];
       kor(s, 2, b => {
         if (p.task !== forra) { forra = p.task; if (b.now - t0 <= 10 * SIM.MIN) tio++; if (b.now - t0 <= SIM.HOUR) timme++; akt.push(`${p.task?.act} ${Math.round((b.now - t0) / SIM.MIN)} min`); }
         if (varm === undefined && p.warm >= SIM.KROPP.farligt) varm = b.now;
-        if (toa === undefined && p.task?.act === 'toa') toa = b.now;
+        // på toa: uppgiften toa när testet tittar, eller en tur dit som var kortare än testernas fem minuter per anrop (kor): nöden
+        // har tömts utan att hen kissat på sig (tanken kissade)
+        const gick = p.toa > toa0 + 0.5 && !p.thoughts.some(t => t.k === 'kissade');
+        if (toa === undefined && (p.task?.act === 'toa' || gick)) toa = b.now;
+        toa0 = p.toa;
       });
       return { tio, timme, varm: varm === undefined ? undefined : (varm - t0) / SIM.MIN, toa: toa === undefined ? undefined : (toa - t0) / SIM.MIN, akt: akt.slice(0, 6).join(', ') };
     };

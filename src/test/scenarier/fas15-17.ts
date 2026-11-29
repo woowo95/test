@@ -175,6 +175,8 @@ SCENARIER.hovarde = {
       const mat = SIM.hageUppgift(b, p); if (mat?.ref === -1) SIM.hageKlar(b, p, -1);
       for (let v = SIM.hageVal(b, p), n = 0; v && n < 200; v = SIM.hageVal(b, p), n++) SIM.hageKlar(b, p, v.i);
       const h = SIM.hagarOf(b)[0];
+      // hagen har ingen ho: en sparad testby kan redan ha byggt en där (vattenhon prövas från en hage utan)
+      if (h) { b.stationer = SIM.stationerOf(b).filter(t => !(t.k === 'vattenho' && t.x >= h.x && t.x < h.x + h.w && t.y >= h.y && t.y < h.y + h.h)); SIM.touch(b); }
       if (h) for (const d of SIM.tamdjurOf(b)) if (SIM.tamArt(d.art).bete) { d.hage = h.id; d.x = h.x + 1.5; d.y = h.y + 1.5; }
       return { b, h };
     };
@@ -190,7 +192,8 @@ SCENARIER.hovarde = {
     // skäran
     const s = hageBy().b, c = SIM.bynsMitt(s);
     s.angar = [{ id: 1, x: Math.floor(c.x) + 8, y: Math.floor(c.y) + 8, w: 4, h: 4 }]; SIM.setAmount(s, 'torrgras', 0);
-    s.ting = SIM.tingOf(s).filter(t => !SIM.GORS.skara?.includes(t.k)); SIM.setAmount(s, 'flinta', Math.max(SIM.amountOf(s, 'flinta'), 4));
+    // ingen skära och ingen lie (järnsaken i samma grupp, som en sparad testby kan ha köpt)
+    s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'skara'); SIM.setAmount(s, 'flinta', Math.max(SIM.amountOf(s, 'flinta'), 4));
     for (const q of SIM.living(s)) (q.tek ??= {}).kniv = 1;
     const p1 = plats(s, 'skara'), spel = SIM.hoFattas(s);
     let st = 0;

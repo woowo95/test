@@ -94,7 +94,8 @@ SCENARIER.anfallminne = {
 
 SCENARIER.karavanrest = {
   text: 'Steg 15.1.75: när rövarna vinner över ett sällskap på vägen stannar det av varorna de inte orkar bära kvar på platsen som en karavanrest, i hela saker; den som minns den väger den som ett uppdrag (Den plundrade karavanen), och den som kommer dit tar det som ryms',
-  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,vagran.krav=100000,vagran.sarVarde=0' }, // sällskapet slåss hellre än betalar: provet gäller det som blir kvar
+  // sällskapet slåss hellre än betalar, och flykten lyckas aldrig (annars avgör slumpen om sällskapet kommer undan): provet gäller det som blir kvar
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,vagran.krav=100000,vagran.sarVarde=0,vagran.fly=0' },
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 20 && SIM.ageOf(q, s.now) < 50 && SIM.kanGa(q));
     const hb = SIM.byPlats(vl, vl.huvud!)!, v = SIM.varldMark(s)!;

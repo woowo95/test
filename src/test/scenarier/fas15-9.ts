@@ -7,7 +7,8 @@ import { START } from '../kor';
 SCENARIER.affarstyrka = {
   text: 'Steg 15.1.96: affären byggs på det ägaren kan. En skicklig hantverkare som kan göra vattensäckar av skinnen i byn (det alla saknar) öppnar en affär som säljer dem och heter efter dem, och en bybo som varken har något över eller kan göra något öppnar ingen',
   kor: () => {
-    const s = SIM.cloneState(testBy(25)); s.foretag = [];
+    // en by med kunder nog att bära en affär (minst sex vuxna), utan företag och utan det byn lärt sig av ett som stängts (stangning.ts)
+    const s = SIM.cloneState(testBy(25, b => SIM.living(b).filter(x => !x.gast && SIM.ageOf(x, b.now) >= SIM.ALDER.vuxen).length >= 6)); s.foretag = []; s.foretagLart = undefined;
     const K = 'vattensack', tek = SIM.SAKER[K]!.skaffa!.tek!;
     const vux = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     const p = vux[0]!, q = vux.find(x => x !== p && !SIM.familjOf(s, p.id).includes(x))!;
@@ -23,7 +24,8 @@ SCENARIER.affarstyrka = {
     const varor = SIM.VERKSAMHETER.affar.varor(s, p.id), ingen = SIM.VERKSAMHETER.affar.varor(s, q.id).filter(k => !SIM.personPart(s, q).over([]).some(w => w.k === k));
     const pp = SIM.startPoang(s, p.id, ['affar']).poang;
     // den andra: inget över och inget hen kan göra
-    const qOver = () => { s.ting = (s.ting ?? []).filter(t => t.agare !== q.id); for (const a of s.stackar ?? []) if (a.ag?.[q.id]) delete a.ag[q.id]; SIM.laggIn(s, 'silver', 400, q.id); };
+    // (och kan ingen teknik: en testby kan ha lärt hen att göra något byborna saknar, som bältet av rep)
+    const qOver = () => { q.tek = {}; s.ting = (s.ting ?? []).filter(t => t.agare !== q.id); for (const a of s.stackar ?? []) if (a.ag?.[q.id]) delete a.ag[q.id]; SIM.laggIn(s, 'silver', 400, q.id); };
     qOver(); const qVaror = SIM.VERKSAMHETER.affar.varor(s, q.id), qp = SIM.startPoang(s, q.id, ['affar']).poang;
     p.skill[sk] = 0; const osk = SIM.startPoang(s, p.id, ['affar']).poang; p.skill[sk] = 16;
     const f = SIM.starta(s, p.id, ['affar']);
@@ -127,8 +129,11 @@ SCENARIER.affarkropp = {
     klockan(s, 11);
     // förrådet i ordning, så att inget behöver bäras in eller sorteras före affären: en hage över materiallagret gör att det som
     // ligger där inte räknas som lagrat (steg 15.1.148), och silvret som scenarierna lagt in ligger i matförrådet
-    s.hagar = []; SIM.touch(s); SIM.changed(s);
+    // (och inga slåtterängar: en testby med äng slår gräset i slåttertiden, och provet gäller kroppen mot affären)
+    s.hagar = []; s.angar = []; SIM.touch(s); SIM.changed(s);
     for (const a of s.stackar ?? []) if (a.k === 'silver') { const d = SIM.dropSpot(s, 'silver'); a.x = Math.floor(d.x); a.y = Math.floor(d.y); SIM.touch(s); SIM.changed(s); }
+    // och det som ligger på marken utanför lagret i den sparade testbyn (grenar och annat som väntar på att bäras in) är borta
+    s.stackar = (s.stackar ?? []).filter(a => SIM.isStored(s, a.x, a.y)); SIM.touch(s); SIM.changed(s);
     for (const q of s.people) q.task = undefined;
     // bara ägaren har mat, och den ligger på varubordet: de andra saknar den
     const { fin } = { fin: SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')! };
@@ -146,7 +151,8 @@ SCENARIER.affarkropp = {
     k.task = { act: 'koaDisk', phase: 'do', tx: ko.spot.x, ty: ko.spot.y, until: s.now + ko.dur, carry: 0, ref: f.id, why: ko.why };
     const val = (q: SIM.Person) => { SIM.chooseTask(s, q); const tk = (q as { task?: SIM.Task }).task, a = tk?.act ?? 'inget'; skal.push(`${a}: ${tk?.why ?? ''}`); q.task = undefined; return a; }, skal: string[] = [];
     // ägaren: byn har mat för en tid, så att försörjningen inte brådskar
-    SIM.setAmount(s, 'rotter', 300); SIM.setAmount(s, 'ved', 200);
+    // (och stenar i förrådet: med gott om ved vill byn ha en lägereld till, och stenarna till den ska inte behöva samlas först)
+    SIM.setAmount(s, 'rotter', 300); SIM.setAmount(s, 'ved', 200); SIM.setAmount(s, 'sten', Math.max(SIM.amountOf(s, 'sten'), 40));
     kropp(p); p.hunger = 0.05; const hungrig = val(p);
     kropp(p); const matt = val(p);
     SIM.setAmount(s, 'rotter', 0);

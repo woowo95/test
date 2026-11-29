@@ -9,7 +9,9 @@ SCENARIER.krubbor = {
   kor: () => {
     const { s, f, r } = foretagBy(['servering']), W = SIM.W;
     for (const q of SIM.living(s)) { q.task = undefined; (q.tek ??= {}).snickarbank = 1; }
-    s.stationer = (s.stationer ?? []).filter(q => !SIM.stationDef(q.k)?.fahus); SIM.touch(s); // inga krubbor i byn
+    // inga krubbor utanför fähusen (en sparad testby kan ha ett fähus med sin krubba, och det ska inte sakna en: provet gäller stallets rum)
+    const iFahus = (q: SIM.Station) => SIM.husById(s, SIM.stationRum(s, q)?.hus)?.fn === 'fahus';
+    s.stationer = (s.stationer ?? []).filter(q => !SIM.stationDef(q.k)?.fahus || iFahus(q)); SIM.touch(s);
     SIM.utoka(s, f, ['stall']);
     const forst = SIM.stationSite(s, 'krubba'), iRummet = !!forst && r.tiles.includes(forst.y * W + forst.x);
     // rummet fylls med diskar tills krubban inte får plats

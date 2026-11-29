@@ -191,8 +191,13 @@ SCENARIER.gralflod = {
     for (let i = 0; i < 300; i++) { satt([-90, 0, 0]); SIM.VAGHANDELSER.gral!.gor(x.s, x.sl, x.s.now); const o = [SIM.getRel(x.s, a!, b!).op, SIM.getRel(x.s, a!, c!).op, SIM.getRel(x.s, b!, c!).op]; if (o[0] < -90) ab++; if (!(o[0] < -90 || o[1] < 0 || o[2] < 0)) sjonk = false; fall++; }
     const ensam = paVagen(s0, [ids[0]!], mal), ensamRisk = SIM.vagRisk(ensam.s, ensam.sl, 'gral');
     // översvämningen: en flod på nästa ruta längs vägen
+    // på en ruta där vägen svänger, så att det finns en grannruta att gå runt genom: där vägen går rakt snett finns ingen ruta
+    // bredvid både den förra och nästa (flodVal), och en ny testby kan ha just en sådan bit först
     const f = paVagen(s0, ids, mal), w = SIM.varldMark(f.s)!, r = SIM.vagenRutor(f.s, f.sl);
-    f.sl.pos = 1; f.sl.ruta = r[1]; const j = 2; w.flod[r[j]!] = 1;
+    const nara = (a: number, b: number) => Math.max(Math.abs(a % w.w - b % w.w), Math.abs(Math.floor(a / w.w) - Math.floor(b / w.w))) <= 1;
+    const runt = (q: number) => [-1, 0, 1].some(dy => [-1, 0, 1].some(dx => (dx || dy) && nara(r[q]! + dy * w.w + dx, r[q - 1]!) && nara(r[q]! + dy * w.w + dx, r[q + 1]!)));
+    let j = 2; while (j < r.length - 2 && !runt(j) && !w.flod[r[j]!]) j++;
+    f.sl.pos = j - 1; f.sl.ruta = r[j - 1]; w.flod[r[j]!] = 1;
     // en tid med regn och utan snö, och en torr tid utan snö
     const tider = [...Array(24 * 200).keys()].map(h => f.s.now + h * SIM.HOUR);
     const risk = (t: number) => { const n0 = f.s.now; f.s.now = t; const v = SIM.vagRisk(f.s, f.sl, 'oversvamning'); f.s.now = n0; return v; };
