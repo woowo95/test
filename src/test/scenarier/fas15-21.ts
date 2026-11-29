@@ -34,3 +34,26 @@ SCENARIER.klorskydd = {
     ];
   },
 };
+
+SCENARIER.mittenstrid = {
+  text: 'Steg 15.1.220: ringbrynjan i mittenstriden. Målet att slagen tar rent genom ringbrynjan (ett sår på minst 0,2 på en del brynjan täcker) högst 0,3 % av träffarna går före stridens längd, så striden får bli kortare; längden skrivs bara som information',
+  kor: () => {
+    // en strid mitt i byn: två bybor i ringbrynja mot två rövare med vapnen rövarna har, till slutet
+    const VAP: SIM.Vapen[] = ['kniv', 'yxa', 'flintspjut', 'jarnspjut', 'svard', 'jarnyxa', 'jarnkniv'];
+    let genom = 0, alla = 0, sek = 0, n = 0;
+    for (let i = 0; i < 60; i++) {
+      const v = VAP[i % VAP.length], br = ['ringbrynja_jarn'];
+      const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 10, kampar: [
+        kampe(1, 0, 'yxa', 8, 4, { klader: br }, { mod: 18 }), kampe(2, 0, 'yxa', 8, 6, { klader: br }, { mod: 18 }),
+        kampe(3, 1, v, 11, 4, {}, { mod: 18 }), kampe(4, 1, v, 11, 6, {}, { mod: 18 }),
+      ] }, i * 7919 + 17));
+      for (const r of st.logg) if ((r.b === 1 || r.b === 2) && r.sl && (r.h === 'traff' || r.h === 'tog') && r.d && SIM.SKYDD.ringbrynja_jarn!.delar.includes(r.d)) { alla++; if (r.h === 'traff' && (r.g ?? 0) >= 0.2) genom++; }
+      sek += st.t; n++;
+    }
+    const andel = genom / Math.max(1, alla);
+    return [
+      [`slagen tar rent genom brynjan i ${(100 * andel).toFixed(2)} % av träffarna på den (${genom} av ${alla}), högst 0,3 %`, alla > 200 && andel <= 0.003],
+      [`striden varar i snitt ${(sek / Math.max(1, n)).toFixed(0)} s (bara information: längden är inget krav)`, true],
+    ];
+  },
+};
