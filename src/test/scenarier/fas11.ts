@@ -3945,11 +3945,11 @@ SCENARIER.uppdragminne = {
     p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
     const q = narmasteBy(vl, hem);
     SIM.larOrt(s, p, q.nr, SIM.O_KANT, 1);
-    const u = utlysFor(s, p, 'hjalp', q, 30);
+    const u = utlysFor(s, p, 'hjalp', q, 100); // belöningen är värd mer än att se en ny plats i testbyns värld
     const sl = SIM.samlaResa(s, p, SIM.resaPlan(s, p, 99, 99)!)!;
     const silver0 = sl.pack.silver ?? 0;
     SIM.uppdragFram(s, sl, s.now); SIM.hjalpSlut(s, sl, s.now); // hjälpen avgörs när sällskapet vänder (steg 11.13.23)
-    const klart = sl.utfall?.hur === 'klart' && (sl.pack.silver ?? 0) - silver0 === 30 && !SIM.uppdragNr(vl, u.id);
+    const klart = sl.utfall?.hur === 'klart' && (sl.pack.silver ?? 0) - silver0 === 100 && !SIM.uppdragNr(vl, u.id);
     const dag = sl.dagbok.some(d => d[2] === 'uppdrag');
     // ett andra sällskap som kommer sent finner inget
     const sl2 = { ...sl, pack: {}, dagbok: [], utfall: undefined } as SIM.Sallskap;
@@ -3963,7 +3963,7 @@ SCENARIER.uppdragminne = {
     const sl3 = { ...sl, mal: SIM.byPlats(vl, r.nr)!.nr, uppdrag: undefined, pack: {}, dagbok: [], utfall: undefined } as SIM.Sallskap;
     SIM.uppdragFram(s, sl3, s.now + SIM.HOUR);
     return [
-      [`hjälpen ges framme och belöningen (30 silver) läggs i packningen; uppdraget är borta`, klart],
+      [`hjälpen ges framme och belöningen (100 silver) läggs i packningen; uppdraget är borta`, klart],
       ['det står i dagboken', dag],
       [`den som kommer sent finner inget (${sl2.utfall?.hur})`, sl2.utfall?.hur === 'tomt'],
       [`hemma berättas det i krönikan: "${krn?.[1] ?? ''}"`, !!krn && (s.stat?.['uppdrag berättat'] ?? 0) > log0],
@@ -4150,7 +4150,7 @@ SCENARIER.uppdragrykte = {
     p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
     const q = narmasteBy(vl, hem);
     SIM.larOrt(s, p, q.nr, SIM.O_KANT, 1);
-    utlysFor(s, p, 'hjalp', q, 30);
+    utlysFor(s, p, 'hjalp', q, 100); // belöningen är värd mer än att se en ny plats i testbyns värld
     const sl = SIM.samlaResa(s, p, SIM.resaPlan(s, p, 99, 99)!)!;
     SIM.uppdragFram(s, sl, s.now); SIM.hjalpSlut(s, sl, s.now);
     // en bybo hemma står bredvid när sällskapet kommer hem
