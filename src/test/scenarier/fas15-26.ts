@@ -101,3 +101,26 @@ SCENARIER.bryggbrist = {
     ];
   },
 };
+
+SCENARIER.forsokbrist = {
+  lang: true,
+  text: 'Steg 15.1.216: materialet till ett öppet försök räknas som projektets brist. En by med en grill, inget rep och en kock med matlagning 4 skaffar rep och prövar torkställningen',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 8); tandEld(s); SIM.setAmount(s, 'ved', 150); SIM.setAmount(s, 'torrkott', 300);
+    const vuxna = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
+    for (const q of vuxna) q.tek = { ...(q.tek ?? {}), rep: 1, grill: 1 };
+    medBank(s, 'grill');
+    SIM.setAmount(s, 'rep', 0);
+    const kock = vuxna[0]!; kock.skill.matlagning = 4;
+    SIM.projektSaknarRakna(s);
+    const saknas = s.projektSaknar?.rep, kanFore = !!SIM.forsokVal(s, kock);
+    let rep = 0, forsok = 0;
+    kor(s, 48, b => { rep = Math.max(rep, SIM.amountOf(b, 'rep')); if (SIM.living(b).some(q => q.task?.act === 'forsok' && q.task.tool === 'tork')) forsok++; });
+    const tankt = SIM.living(s).some(q => (q.tek?.tork ?? 0) > 0), tim = s.stat?.forsokTim ?? 0, gjorda = s.stat?.forsok_tork ?? 0;
+    return [
+      [`repet till försöket är projektens brist (${saknas ? `${saknas.n} rep, bristen ${SIM.kortTal(saknas.b)}` : 'inget'}), och utan rep kan ingen pröva (${kanFore ? 'kan' : 'kan inte'})`, !!saknas && saknas.n >= 1 && !kanFore],
+      [`byn skaffar rep (som mest ${rep})`, rep >= 1],
+      [`någon prövar torkställningen (${forsok} slag, ${gjorda} försök, ${SIM.kortTal(tim)} timmar) och kommer närmare den (${tankt ? 'ja' : 'nej'})`, forsok > 0 && tankt],
+    ];
+  },
+};

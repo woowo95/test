@@ -1,6 +1,6 @@
 import { han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
-import { eldForst, narmasteEld } from './eld';
+import { eldForst, narmasteEld, woodDays } from './eld';
 import { eldKan } from './stationseld';
 import { LERA, leraBrist, leraPlats } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
@@ -33,7 +33,8 @@ import { BUDGET, budgetAndel, budgetNu } from './budget';
 import { FALLOR, fallPlats, fallorAv, mjardarVill } from './fisk';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT } from './recept';
-import { knows } from './teknik';
+import { forsokSaknar, knows } from './teknik';
+import { foodDays } from './ekonomi';
 import { STATION, redskapVidAct, kanGoras, stationSomFattas, stationDef, stationFlyttVal, stationFor, verktygVid, vidStation } from './stationer';
 import { bedTile, soverIBadd } from './byggnader';
 import { LJUS, LJUSSORTER, UPPSATT, friFackla, friLjus, ljusPlatser, morkStalle, tommaLampor } from './ljus';
@@ -435,6 +436,8 @@ export function projektSaknarRakna(s: State) {
     if (B.mat || budgetAndel(s, del.id) <= 0) continue;
     for (const [q, n] of Object.entries(B.saknar(s))) lagg(q, Math.floor(n + 1e-9), 1, true);
   }
+  // materialet till ett försök som väntar på det (steg 15.1.216): en av varje sak som går åt, med försökets värde
+  for (const f of forsokSaknar(s, foodDays(s), woodDays(s))) for (const q of f.k) lagg(q, 1, f.b);
   for (const k in m) m[k].n = Math.max(0, m[k].beh + (m[k].bud ?? 0) - bynsDel(s, k));
   s.projektSaknar = Object.keys(m).length ? m : undefined;
 }
