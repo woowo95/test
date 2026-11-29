@@ -194,8 +194,9 @@ SCENARIER.marknadvinst = {
     SIM.marknadDygn(s); const m = s.marknad as SIM.Marknad | undefined, liten = !!m;
     if (m) { s.now = m.t + SIM.HOUR; m.lust[b.id] = 30; } // en stor vinst för den som saknar
     const vikt = SIM.marknadVikt(s, b);
-    // en stor by där ingen saknar något
-    const t = SIM.cloneState(testBy(25)); t.marknad = undefined; t.foretag = [];
+    // en stor by där ingen saknar något: den yngsta testbyn med minst fem vuxna hemma
+    const stor5 = (b: SIM.State) => SIM.living(b).filter(q => !q.gast && SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen).length >= 5;
+    const t = SIM.cloneState(testBy(25, stor5)); t.marknad = undefined; t.foretag = [];
     const stora = SIM.living(t).filter(q => !q.gast && SIM.ageOf(q, t.now) >= SIM.ALDER.vuxen).length;
     for (const q of SIM.living(t)) q.bruk = { t: Math.floor(t.now / SIM.HOUR), k: [] };
     SIM.marknadDygn(t); const stor = !!t.marknad;
