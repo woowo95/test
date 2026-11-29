@@ -43,6 +43,7 @@ import { findL } from './minne';
 import { BYSORTER, radNr, type VarldRad } from './radtal';
 import { byPaslag, gruppAv, radHar, radPaslag, radPrisAndras, radTar } from './priser';
 import { rnd } from './slump';
+import { varldSlump } from './varldslag';
 import { DAY } from './typer';
 import { kanGa } from './halsa';
 import { SEC } from './typer';
@@ -1786,6 +1787,14 @@ export interface VagHandelseDef { namn: string; dygn: number; fardighet?: Skill;
 // en färd från en by i världen som går genom vägens händelser (steg 15.1.87): fardresa.ts sätter krokarna (den importerar resa.ts)
 export const FARDVAG: { dor?: (s: State, sl: Sallskap, n: number, orsak: Dodsorsak, t: number) => void; skadad?: (s: State, sl: Sallskap, n: number) => void } = {};
 // så många som går: färdens folk, eller sällskapets levande resenärer
+// slumpen på vägen: ett sällskap ur huvudbyn drar byns, och en färd ur världen (fardAv) världens, i ordning per färd, så att världen
+// inte rör byns slump (steg 11.2.17)
+export function resRnd(s: State, sl: Sallskap) {
+  const vl = s.varld, f = sl.fardAv && vl?.farder?.find(x => x.id === sl.fardAv!.id);
+  if (!vl || !f) return rnd(s, 'resa');
+  f.rn = (f.rn ?? 0) + 1;
+  return varldSlump(vl, f.id, f.rn, 0x52455341);
+}
 export const folkPaVagen = (s: State, sl: Sallskap) => sl.fardAv ? sl.fardAv.n : resenarer(s, sl).length;
 // färdfolkets färdigheter är i mitten, som deras samlare (steg 15.1.86)
 const FARD_FARDIGHET = 10;
@@ -1822,7 +1831,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
       const saker = Object.keys(sl.pack).filter(k => !FOOD.includes(k) && (sl.pack[k] ?? 0) >= 1).sort();
       const alla = saker.reduce((a, k) => a + Math.floor(sl.pack[k]!), 0);
       if (!alla) return;
-      let x = Math.floor(rnd(s, 'resa') * alla), k = saker[0]!;
+      let x = Math.floor(resRnd(s, sl) * alla), k = saker[0]!;
       for (const q of saker) { x -= Math.floor(sl.pack[q]!); if (x < 0) { k = q; break; } }
       tappa(sl, k, 1); count(s, 'resa tappade');
       dagbok(s, sl, 'tappad', `Tappade ${SAKER[k]?.namn.toLowerCase() ?? k} på vägen.`, t);
@@ -1834,7 +1843,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     gor: (s, sl, t) => {
       const folk = resenarer(s, sl).filter(p => !p.sjuk);
       if (!folk.length) return;
-      const p = folk[Math.floor(rnd(s, 'resa') * folk.length)]!, k: SjukId = temperature(s, t) < RESA.koldFran ? 'forkylning' : 'magsjuka';
+      const p = folk[Math.floor(resRnd(s, sl) * folk.length)]!, k: SjukId = temperature(s, t) < RESA.koldFran ? 'forkylning' : 'magsjuka';
       if (!insjukna(s, p, k, 'på resan')) return;
       p.sjuk!.tecken = s.now; p.sjuk!.st = 0; // på vägen märks det genast, och byn hemma vet inget om det (ingen smitta dit)
       count(s, 'resa sjuk');
@@ -1845,7 +1854,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
       const k: SjukId = temperature(s, t) < RESA.koldFran ? 'forkylning' : 'magsjuka';
       count(s, 'resa sjuk');
       dagbok(s, sl, 'skada', `En av dem blev sjuk: ${k === 'forkylning' ? 'förkyld i kylan' : 'ont i magen av maten och vattnet'}.`, t);
-      if (rnd(s, 'resa') < SJUKDOMAR[k].dod.vuxen) FARDVAG.dor?.(s, sl, 1, SJUK_DOD[k], t);
+      if (resRnd(s, sl) < SJUKDOMAR[k].dod.vuxen) FARDVAG.dor?.(s, sl, 1, SJUK_DOD[k], t);
     },
   },
   olycka: {
@@ -1854,7 +1863,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     gor: (s, sl, t) => {
       const folk = resenarer(s, sl);
       if (!folk.length) return;
-      const p = folk[Math.floor(rnd(s, 'resa') * folk.length)]!;
+      const p = folk[Math.floor(resRnd(s, sl) * folk.length)]!;
       olycka(s, sl, p, t, [...BEN, ...FOTTER, ...ARMAR], 'på resan', 'resa olycka', `${p.name} föll och skadade sig.`);
     },
     // en av färdfolket skadar sig: armarna och benen, som för sällskapet, där en olycka inte dödar
@@ -1876,7 +1885,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     gor: (s, sl, t) => {
       sl.forlorat = (sl.forlorat ?? 0) + RESA.viltTim;
       const chans = RESA.viltMin + (1 - RESA.viltMin) * basta(s, sl, 'jakt') / 20;
-      if (rnd(s, 'resa') < chans) {
+      if (resRnd(s, sl) < chans) {
         sl.pack.kott = (sl.pack.kott ?? 0) + RESA.viltKott; count(s, 'resa fällde vilt');
         dagbok(s, sl, 'vilt', `Fick syn på vilt och fällde det; ${antal(RESA.viltKott, 'kott')} i packningen.`, t);
       } else dagbok(s, sl, 'vilt', 'Fick syn på vilt, men det kom undan.', t);
@@ -1895,10 +1904,10 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     gor: (s, sl, t) => {
       const par = folkPar(resenarer(s, sl)), vikt = par.map(([x, y]) => 1 + RESA.gralOvan * ovan(s, x, y)), tot = vikt.reduce((a, v) => a + v, 0);
       if (!par.length) return;
-      let u = rnd(s, 'resa') * tot, i = 0;
+      let u = resRnd(s, sl) * tot, i = 0;
       while (i < par.length - 1 && (u -= vikt[i]!) >= 0) i++;
       const [x, y] = par[i]!, r = getRel(s, x, y);
-      r.op = clamp(r.op - SAMTAL.gralOp - rnd(s, 'resa') * SAMTAL.gralSpann, -100, 100);
+      r.op = clamp(r.op - SAMTAL.gralOp - resRnd(s, sl) * SAMTAL.gralSpann, -100, 100);
       minnsRel(s, x, y, 'gral');
       tanke(x, 'gralade', t, { namn: y.name, v: -SAMTAL.gralTankeEgen, tid: SAMTAL.gralTim * HOUR });
       tanke(y, 'gralAndra', t, { namn: x.name, v: -SAMTAL.gralTankeAndra, tid: SAMTAL.gralTim * HOUR });
@@ -1969,7 +1978,7 @@ export function vagRisk(s: State, sl: Sallskap, id: string, t = s.now) {
 export function vagHandelser(s: State, sl: Sallskap, t: number, dt: number) {
   for (const id of vagHandelseIds()) {
     const p = 1 - Math.exp(-vagRisk(s, sl, id, t) * dt / DAY);
-    if (rnd(s, 'resa') < p) { const h = VAGHANDELSER[id]!; (sl.fardAv && h.fard ? h.fard : h.gor)(s, sl, t); count(s, `resa ${VAGHANDELSER[id]!.namn.toLowerCase()}`); resHandelse(s, sl, id); }
+    if (resRnd(s, sl) < p) { const h = VAGHANDELSER[id]!; (sl.fardAv && h.fard ? h.fard : h.gor)(s, sl, t); count(s, `resa ${VAGHANDELSER[id]!.namn.toLowerCase()}`); resHandelse(s, sl, id); }
   }
 }
 

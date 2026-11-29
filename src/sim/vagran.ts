@@ -14,14 +14,13 @@ import { flockKraft, flockStorlek, BYANFALL, radUtrustning, radVarde } from './r
 import { VarldRad } from './radtal';
 import { radDoda } from './rad';
 import { radTar } from './priser';
-import { folkPaVagen, dagbok, dorPaVagen, FARDVAG, GOMMAKROK, resenarer, saljbar, Sallskap, tappa, VAGHANDELSER } from './resa';
+import { folkPaVagen, resRnd, dagbok, dorPaVagen, FARDVAG, GOMMAKROK, resenarer, saljbar, Sallskap, tappa, VAGHANDELSER } from './resa';
 import { radNr } from './radtal';
 import { varldHandelse } from './varldkronika';
 import { FOOD } from './saker';
 import { grundvarde } from './varde';
 import { varldMark } from './varlden';
 import { ledKlass } from './leder';
-import { rnd } from './slump';
 import { KROPPSDELAR, forlora, kanGa, skada } from './halsa';
 import { STRIDSLAG } from './efterstrid';
 import { Kampe, StridVarld, Uppstallning, djurKampe, nyStrid, personKampe, stridTillSlut, stridsvarde, stridsvardeAv } from './strid';
@@ -107,7 +106,7 @@ export function vagStrid(s: State, sl: Sallskap, fiender: Uppstallning['kampar']
   // en färd från en by i världen: dess folk med byns utrustning, som rövarna med lägrets (steg 15.1.87)
   const fardfolk = sl.fardAv && r ? Array.from({ length: sl.fardAv.n }, (_, i) => ({ ...rovarKampe(r), namn: 'Färdfolk', gast: undefined, sida: 0 as const, id: i + 1, x: 4, y: 3 + i })) : [];
   const kampar = [...folk.map((p, i) => personKampe(s, p, i + 1, 0, 4, 3 + i)), ...fardfolk, ...fiender.map((k, j) => ({ ...k, id: 1000 + j, x: 16, y: 3 + j }))];
-  const st = nyStrid({ avsikt: 'skada', w: 20, h: Math.max(10, kampar.length + 4), kampar }, Math.floor(rnd(s, 'resa') * 2 ** 31));
+  const st = nyStrid({ avsikt: 'skada', w: 20, h: Math.max(10, kampar.length + 4), kampar }, Math.floor(resRnd(s, sl) * 2 ** 31));
   const person = (k: Kampe): Person | undefined => k.pid !== undefined ? folk.find(p => p.id === k.pid) : undefined;
   const sl0 = STRIDSLAG[slag];
   const v: StridVarld = {
@@ -145,7 +144,7 @@ VAGHANDELSER.ran = {
   gor: (s, sl, t) => {
     const nara = lagerNara(s, sl);
     if (!nara.length || !folkPaVagen(s, sl)) return;
-    let x = rnd(s, 'resa') * nara.reduce((a, q) => a + q[1], 0), L = nara[0][0];
+    let x = resRnd(s, sl) * nara.reduce((a, q) => a + q[1], 0), L = nara[0][0];
     for (const [r, f] of nara) { x -= f; if (x <= 0) { L = r; break; } }
     const n = Math.min(L.tal.folk, Math.max(BYANFALL.minst, flockStorlek(L)));
     if (n <= 0) return;
@@ -158,7 +157,7 @@ VAGHANDELSER.ran = {
       dagbok(s, sl, 'ran', `${stor(heltOrd(n))} rövare från ${L.namn} stoppade sällskapet. De betalade ${tog.length ? lista(tog) : 'inget, för de hade inget'} och fick gå.`, t);
       return;
     }
-    if (val === 'fly' && rnd(s, 'resa') < flyChans(s, sl)) {
+    if (val === 'fly' && resRnd(s, sl) < flyChans(s, sl)) {
       sl.forlorat = (sl.forlorat ?? 0) + VAGRAN.flyTim;
       dagbok(s, sl, 'ran', `${stor(heltOrd(n))} rövare från ${L.namn} kom emot sällskapet. De flydde och kom undan, men förlorade ${VAGRAN.flyTim} timmar.`, t);
       return;
@@ -181,7 +180,7 @@ VAGHANDELSER.rovdjur = {
   risk: (s, sl) => { const vl = s.varld; return (vl && sl.ruta !== undefined && ledKlass(vl, sl.ruta) === 'obanad' ? VAGRAN.vargObanad : 1) * (iIstiden(ageIndex(s)) ? VAGRAN.vargIstid : 1); },
   gor: (s, sl, t) => {
     if (!folkPaVagen(s, sl)) return;
-    const n = Math.round(VAGRAN.vargar[0] + rnd(s, 'resa') * (VAGRAN.vargar[1] - VAGRAN.vargar[0]));
+    const n = Math.round(VAGRAN.vargar[0] + resRnd(s, sl) * (VAGRAN.vargar[1] - VAGRAN.vargar[0]));
     const mat = Object.keys(sl.pack).filter(k => FOOD.includes(k)).reduce((a, k) => a + Math.floor(sl.pack[k] ?? 0), 0);
     const krav = n * VAGRAN.vargMat, val = basta({ ...vagValen(s, sl, flockKraft(n, vargVarde()), krav * 2), ...(mat < krav ? { betala: Infinity } : {}) });
     count(s, 'resa rovdjur'); count(s, `resa rovdjur ${val}`);
@@ -191,7 +190,7 @@ VAGHANDELSER.rovdjur = {
       dagbok(s, sl, 'ran', `${stor(heltOrd(n))} vargar följde sällskapet. De kastade ${lista(tog)} åt dem och kom undan.`, t);
       return;
     }
-    if (val === 'fly' && rnd(s, 'resa') < flyChans(s, sl)) {
+    if (val === 'fly' && resRnd(s, sl) < flyChans(s, sl)) {
       sl.forlorat = (sl.forlorat ?? 0) + VAGRAN.flyTim;
       dagbok(s, sl, 'ran', `${stor(heltOrd(n))} vargar kom emot sällskapet. De tog en omväg och förlorade ${VAGRAN.flyTim} timmar.`, t);
       return;
