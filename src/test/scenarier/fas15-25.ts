@@ -46,3 +46,18 @@ SCENARIER.overskottval = {
     ];
   },
 };
+
+SCENARIER.agg = {
+  text: 'Steg 15.1.227: råa ägg är ofarliga. Ägget är inte rått kött eller rå fisk (inget ra i SAKER), så den som äter ett rått ägg får ingen tanke "Åt rått" och blir inte matförgiftad; den som äter rå fisk kan bli det',
+  kor: () => {
+    const { MAT, setAmount } = SIM;
+    const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    const ata = (k: string) => { let tanke = 0, sjuk = 0; s.stat = {}; for (let i = 0; i < 200; i++) { setMat(s, {}); setAmount(s, k, 4); p.hunger = 0.2; p.sjuk = undefined; p.thoughts = []; MAT.anvand(s, p); if (p.thoughts.some(t => t.text === 'Åt rått')) tanke++; } sjuk = (s.stat.matforgiftad as number) ?? 0; return { tanke, sjuk, ratt: (s.stat.rattAtit as number) ?? 0 }; };
+    const agg = ata('agg'), fisk = ata('fisk');
+    return [
+      [`ägget är inte rått kött (ra: ${SIM.SAKER.agg!.ra ?? 'nej'})`, !SIM.SAKER.agg!.ra],
+      [`200 råa ägg: ${agg.tanke} dåliga tankar, ${agg.sjuk} matförgiftningar, ${agg.ratt} rått ätet`, agg.tanke === 0 && agg.sjuk === 0 && agg.ratt === 0],
+      [`200 råa fiskar: ${fisk.tanke} dåliga tankar, ${fisk.sjuk} matförgiftningar`, fisk.tanke > 0 && fisk.sjuk > 0],
+    ];
+  },
+};
