@@ -134,7 +134,9 @@ SCENARIER.stenkast = {
     const z = SIM.zoneOf(s)!, iForradet = (x: number, y: number) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
     let bar = 0, stenKampe = 0, kast = 0; const sedda = new Set<number>();
     const ligger0 = s.stat?.kastLigger ?? 0;
+    let vidStart: { namn: string; n: number }[] | undefined; // de som gjort sig redo, och hur många stenar de har när striden börjar (steg 15.1.189)
     korTills(s, () => !s.rovare && !SIM.kartStrider(s).length, 900, () => {
+      if (!vidStart && SIM.kartStrider(s).length) vidStart = SIM.living(s).filter(p => !p.gast && (p.task?.act === 'forsvarRovare' || p.task?.act === 'hjalpaRovare' || p.task?.act === 'strid')).map(p => ({ namn: p.name, n: p.ammo?.sten?.n ?? 0 }));
       for (const p of SIM.living(s)) if (!p.gast && (p.ammo?.sten?.n ?? 0) >= 1) bar = Math.max(bar, p.ammo!.sten!.n);
       for (const g of SIM.kartStrider(s)) for (const k of g.st.kampar) if (k.sida === 0 && !k.gast && !sedda.has(k.id * 1000 + g.id)) { sedda.add(k.id * 1000 + g.id); if (k.vapen === 'sten') stenKampe++; }
       for (const g of SIM.kartStrider(s)) kast = Math.max(kast, g.st.logg.filter(r => r.kast && r.v === 'sten').length);
@@ -144,6 +146,7 @@ SCENARIER.stenkast = {
       [`en bybo utan vapen bär stenar ur förrådet (som mest ${bar}, kast.skott ${SIM.VAPEN.sten.kast.skott})`, bar >= 1 && bar <= SIM.VAPEN.sten.kast.skott],
       [`... och går in i striden med stenen som vapen (${stenKampe} kämpar)`, stenKampe > 0],
       [`stenarna kastas (som mest ${kast} kast i en strid)`, kast > 0],
+      [`alla som gjort sig redo har stenar när striden börjar (steg 15.1.189: ${(vidStart ?? []).map(x => `${x.namn} ${x.n}`).join(', ') || 'ingen'})`, !!vidStart && vidStart.length >= 4 && vidStart.every(x => x.n >= 1)],
       [`de kastade stenarna ligger på marken efter striden (${ligger} landade, ${ute} stenar utanför förrådet)`, ligger > 0 && ute > 0],
     ];
   },

@@ -34,11 +34,13 @@ export function dygnsResultat(s: State, f: Foretag, vinst: number, kunder: numbe
 }
 const ryktesVarde = (s: State, f: Foretag) => 1 + STANG.rykte * Math.max(0, ryktet(s, f) ?? 0);
 export const foretagPris = (s: State, f: Foretag, h: Hus) => husPris(s, h) * ryktesVarde(s, f);
-// köparens högsta: det företaget ger tills huset är betalt, aldrig mer än familjen äger. Köparen räknar utan det här företaget
+// köparens högsta: det företaget ger tills huset är betalt, aldrig mer än familjen äger. Köparen räknar utan det här företaget.
+// Ett företag som är till salu och prövats (öppet längre än STANG.prova) räknas med det det självt sålt (steg 15.1.194)
+export const provat = (s: State, f: Foretag) => f.salu !== undefined && f.oppnat !== undefined && s.now - f.oppnat >= STANG.prova * DAY;
 export function foretagHogst(s: State, f: Foretag, ag: number): number {
-  const alla = s.foretag;
+  const alla = s.foretag, prov = provat(s, f) ? f : undefined;
   s.foretag = foretagOf(s).filter(q => q !== f);
-  try { return kopPris(s, ag, Math.max(0, startPoang(s, ag, f.verk, 0).poang) * FORETAG.ar * ryktesVarde(s, f) / PLAN.kopMax); } finally { s.foretag = alla; }
+  try { return kopPris(s, ag, Math.max(0, startPoang(s, ag, f.verk, 0, undefined, prov).poang) * FORETAG.ar * ryktesVarde(s, f) / PLAN.kopMax); } finally { s.foretag = alla; }
 }
 // den som vill köpa: kan starta ett företag, och vinner på just det här
 export function foretagKopare(s: State, f: Foretag, h: Hus): Person | undefined {

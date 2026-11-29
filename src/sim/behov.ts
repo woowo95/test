@@ -26,6 +26,7 @@ import { kroppensMat, matPerDygn } from './ekonomi';
 import { FORRADSMAL, REDSKAPMAL, arMaterial, buffert, eldReserv, villHaAv } from './forradsmal';
 import { balans } from './balans';
 import { RELT, arBast, arRivaler, minnsGava } from './relationer';
+import { matGavaKrok as egendomKrok } from './egendom';
 import { dampning, handelse, smakMat, RYKTE } from './rykten';
 import { VED, vedPerDygn } from './eld';
 import { BYTE, Part, Vara, vidLura, byteKlart, nyssBytt, flytta, gavaKlar, varorText, vardeOf, vardeAv, kartOf, gerVarde } from './byte';
@@ -33,6 +34,7 @@ import { bynKanner, kannerOrt } from './ort';
 import { SJUK, insjukna } from './sjukdom';
 import { smutsigtAtit } from './smuts';
 import { budHindrar } from './kyrka';
+import { VATTENKARL, bynsKarl, karlBehov } from './vattenho';
 
 // ---------- behovsstegen ----------
 // När någon behöver något går hen stegen i ordning: först sitt eget, sedan ett byte med någon i närheten (byten nedan),
@@ -111,7 +113,8 @@ function eat(s: State, p: Person, fran?: Person) {
   ratt(s, p, per, full); // rått kött och rå fisk (matlagning.ts, steg 2.8.1), av det som åts innan det skalas till mättnad
   for (const k in per) per[k] *= f;
   for (const k in per) { heligtBrutet(s, p, SAK_ART[k]); matBrutet(s, p, k); } // den svältande åt det heliga djurets kött (steg 10.3.15)
-  ata(p, per); smakMat(s, p, per); maltidTanke(s, p, per); eatPoison(s, p); count(s, 'atit', portion); // portioner som ätits (foodDays i ekonomi.ts mäts mot det)
+  let v = 0; for (const k in per) { const r = rattInfo(k); v = Math.max(v, (r && (KATEGORIER[r.kat] as { varm?: number }).varm) || 0); }
+  ata(p, per); varm(p, v); smakMat(s, p, per); maltidTanke(s, p, per); eatPoison(s, p); count(s, 'atit', portion); // portioner som ätits (foodDays i ekonomi.ts mäts mot det)
   if (q < ATA.halvSkick) tanke(p, 'daligMat', now);
   if (portion > 0 && vidBordet(p)) {
     tanke(p, 'vidBordet', now, { v: KROPP.bordGlad * kvEffekt(bordVid(s, p)) * moblerKrok.sittGlad(s, p), tid: KROPP.bordGladTim * HOUR }); count(s, 'bordMal'); // och bättre på en stol (steg 12.4.4)
@@ -266,6 +269,8 @@ export const setRanStrid = (f: typeof ranStrid) => { ranStrid = f; };
 const desperat = (s: State, p: Person, b: Behov) => { const emp = stat(p, 'empati', s.now); return emp < DELA.stjalAldrig && b.fara(s, p) > emp / DELA.stjalAldrig; };
 // så hungrig att p stjäl mat (boskapsstölden, steg 9.8.12: den svältande slaktar någon annans djur)
 export const desperatMat = (s: State, p: Person) => desperat(s, p, MAT);
+// det p äter av familjens i förrådet är en gåva från g (steg 15.1.228), som materialet som ges (takeMaterial1)
+egendomKrok.f = (s, g, p, _k, n) => { const r = getRel(s, p, g); r.op = clamp(r.op + 1, -100, 100); minnsGava(s, g, p); count(s, 'gava_familjemat', n); };
 export const isFamily = (g: Person, m: Person) => isParent(g, m) || g.partner === m.id || isKin(g, m) || arBast(g, m); // den bästa vännen delar man med som med släkt (steg 3.1.1)
 // g är vaken (familjen kan man väcka) och så nära m att m kan be g om något (familjen längre bort)
 const narvarande = (g: Person, m: Person) => { const fam = isFamily(g, m); return (g.task?.act !== 'sova' || fam) && Math.hypot(g.x - m.x, g.y - m.y) <= (fam ? DELA.fragaFamilj : DELA.fragaR); };
@@ -555,6 +560,7 @@ const ensam = (s: State, k: string) => kravs(k) && tingOf(s).filter(t => t.k ===
 // Det i bäst skick, och av dem det första bland tingen
 function spare(s: State, p: Person, k: string, tot = habitTotal(p)) {
   if ((habitShare(p, actsOf(k), tot) >= 0.03 || ensam(s, k)) && ownedKind(s, p, k) < 2) return;
+  if (VATTENKARL.includes(k) && bynsKarl(s) <= karlBehov(s)) return; // byn behöver kärlen till djurens vatten (steg 15.1.198)
   const iHanden = usesTool(p.task) === k;
   let best: Ting | undefined;
   for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && !(t.hos === p.id && iHanden) && t.bar === undefined && (!best || t.c > best.c)) best = t;
@@ -649,9 +655,16 @@ export const BRUK_MATERIAL: BrukRad = {
   behall: (s, p, k) => { let n = 0; for (const av of egnaRecept(s, p)) n = Math.max(n, av[k] ?? 0); return n; },
   kandidater: (s, p) => { const k = new Set<string>(); for (const av of egnaRecept(s, p)) for (const m in av) if ((arMaterial(m) || brukAv(m) === BRUK_MATERIAL) && mayTake(s, p, m) < av[m] - 1e-9) k.add(m); return k; },
 };
+// utsädet (steg 15.1.210): fröna till fälten. Var och en behåller det familjens fält behöver (utsadeBehall i odling.ts), så att
+// ingen betalar med utsädet. Ingen saknar det i ett byte; det som fattas plockas (froBrist). Fröna som är mat (löken, kornet)
+// tas av matens rad före den här
+export const BRUK_UTSADE: BrukRad = {
+  id: 'utsade', namn: 'utsäde', ar: k => utsadeKrok.ar(k), saknar: () => 0,
+  behall: (s, p, k) => utsadeKrok.behall(s, p, k), kandidater: () => [],
+};
 // det övriga: ingen saknar det, och ingen behöver behålla det
 export const BRUK_OVRIGT: BrukRad = { id: 'ovrigt', namn: 'saker', ar: () => true, saknar: () => 0, behall: () => 0, kandidater: () => [] };
-export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_OVRIGT];
+export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_OVRIGT];
 const brukMinne = new Map<string, BrukRad>();
 export const brukAv = (k: string) => { let r = brukMinne.get(k); if (!r) brukMinne.set(k, r = BRUK.find(q => q.ar(k))!); return r; };
 // vakten för skickligheten (steg 13.9.10): varje sak har sin rad i BRUK, och det som går åt i ett recept är ett material, ett
@@ -1054,7 +1067,8 @@ export function genomfor(s: State, M: Part, G: Part, fatt: Vara[], betal: Vara[]
 // den som är skickligare lurar ibland den andra i ett byte M och G gått med på (handlaren, steg 4.5.7.4): betal kan ändras
 export const luraI = (s: State, M: Part, G: Part, betal: Vara[], utom: readonly string[], ger: number, fatt: Vara[] = []) => lura(s, M, G, betal, betalVaror(M, G, utom), ger, fatt);
 import { foodDays } from './ekonomi';
-import { MALTIDSNIVA, RATT, VARIATION, basta, maltidsNiva, proteinAv, rattInfo, smakSak } from './ratter';
+import { KATEGORIER, MALTIDSNIVA, RATT, VARIATION, basta, maltidsNiva, proteinAv, rattInfo, smakSak } from './ratter';
+import { varm } from './varme';
 import { ROK, ROKAS, STEK, kockGlad } from './matlagning';
 import { smakFinMaltid } from './rykten';
 import { specialTanke } from './special';

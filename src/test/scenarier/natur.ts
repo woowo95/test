@@ -214,8 +214,9 @@ SCENARIER.kaniner = {
     const g0 = gs[0], vidGrupp = richness(s, 'jakt', g0.x, g0.y), langtBort = tom < 0 ? 0 : richness(s, 'jakt', tom % W + 0.5, Math.floor(tom / W) + 0.5);
     // en grupp som jagas krymper och tar slut, och kommer tillbaka på en ny plats när dess tid är slut
     const k = g0.id % KANINER.grupper, n0 = g0.n;
-    for (let i = 0; i < 200 && grupperOf(s).find(g => g.id === g0.id)!.n > 0; i++) takeFrom(s, 'jakt', g0.x + (i % 5) - 2, g0.y + Math.floor(i / 5) % 5 - 2, 0.5); // jägare runt om gruppen
-    const efter = grupperOf(s).find(g => g.id === g0.id)!.n;
+    const synsIGruppen = () => djurOf(s, s.now, []).filter(d => d.grupp === g0.id);
+    for (let i = 0; i < 20 && synsIGruppen().length; i++) SIM.dodaDjur(s, synsIGruppen()[0].id); // jägarna fäller gruppens harar (steg 15.1.200)
+    const efter = synsIGruppen().length;
     let ny: { id: number; x: number; y: number; n: number } | undefined;
     for (let h = 0; h < 24 && !ny; h++) { s.now += HOUR; ny = grupperOf(s).find(g => g.id % KANINER.grupper === k && g.id !== g0.id); }
     const flyttad = ny ? Math.hypot(ny.x - g0.x, ny.y - g0.y) : 0;
@@ -227,7 +228,7 @@ SCENARIER.kaniner = {
       [`grupperna rör sig mot bättre platser på kartan (${battre} timmar lika bra eller bättre, ${samre} sämre)`, battre > samre * 3],
       [`jakten ger mycket mer nära en grupp (${vidGrupp.toFixed(2)}) än på en rik plats långt från grupperna (${langtBort.toFixed(2)})`, tom >= 0 && vidGrupp > langtBort * 3],
       [`en jagad grupp krymper (${n0} → ${efter} kaniner)`, efter === 0 && n0 > 0],
-      [`och kommer tillbaka på en ny plats (${flyttad.toFixed(0)} rutor bort, ${ny?.n ?? 0} kaniner)`, !!ny && flyttad > 5 && ny.n >= KANINER.storlek[0]],
+      [`och kommer tillbaka på en ny plats (${flyttad.toFixed(0)} rutor bort, ${ny?.n ?? 0} kaniner ur det mindre beståndet)`, !!ny && flyttad > 5 && ny.n >= 1],
     ];
   },
 };
@@ -1634,10 +1635,12 @@ SCENARIER.odling = {
     const art = artI >= 0 ? SIM.froFynd(s, p, plats(artI), 3600) : {};
     // byn vill ha frön till ett minsta fält för varje familj som kan odla och saknar fält (steg 3.10.23.3; innan någon kan odla
     // alla familjer). När byn har nog tar man inga fler, men plockandet räknas och man tänker på odling
-    const fam = SIM.fronFamiljer(s), vill = [...new Set(Object.values(SIM.GRODOR).map(g => g.fro))].reduce((a, k) => a + SIM.utsade(s, k), 0); // utsädet (steg 10.2.32)
-    setAmount(s, 'rovfron', vill - 1);
+    // utsädet (steg 10.2.32) räknas per sort, och bristen är den största över sorterna (steg 15.1.210)
+    const fam = SIM.fronFamiljer(s), sorter = SIM.FALTFRO.filter(k => SIM.utsade(s, k) > 0), vill = sorter.reduce((a, k) => a + SIM.utsade(s, k), 0);
+    for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
+    if (sorter[0]) setAmount(s, sorter[0], SIM.utsade(s, sorter[0]) - 1);
     const fattas = summa(SIM.froFynd(s, p, tk, 600), ['rovfron', 'artfron']) > 0;
-    setAmount(s, 'rovfron', vill);
+    for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
     p.tek = {};
     const vild0 = s.stat?.vildgrodor ?? 0, nog = Object.keys(SIM.froFynd(s, p, tk, 3600)).length, raknat = (s.stat?.vildgrodor ?? 0) > vild0, tankt = (p.tek?.odling ?? 0) > 0;
     // tekniken: vanligt samlande ger ingen tanke på odling, bara plockandet, och ju fler frön byn plockat, desto fortare
@@ -2032,7 +2035,8 @@ SCENARIER.kaninbyn = {
     delete (s as State & { _sedda?: Set<string> })._sedda;
     // en som går förbi en grupp får den att flytta; en jägare som smyger gör det inte
     const prov = (jagare: boolean) => {
-      const t = cloneState(s), g = SIM.grupperOf(t).find(q => q.n > 0)!, p = living(t)[0];
+      const t = cloneState(s); (t.vilt ??= {}).kanin = { b: 1 }; // hararna kan vara utjagade efter tre dygn (steg 15.1.200): ett fullt bestånd för provet
+      const g = SIM.grupperOf(t).find(q => q.n > 0)!, p = living(t)[0];
       p.x = g.x + 1.5; p.y = g.y; if (jagare) p.task = { act: 'jakt', phase: 'do', tx: g.x, ty: g.y, until: t.now + HOUR, carry: 0 } as SIM.Task; else p.task = undefined;
       SIM.djurSteg(t);
       t.now += 3 * SIM.SEC;

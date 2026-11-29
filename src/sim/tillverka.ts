@@ -4,7 +4,8 @@ import { GARVHUD, SALTKOTT, garvAct } from './handlingar';
 
 // ---------- tillverkningen vid stationerna (steg 7.5–7.7) ----------
 // Det som görs av material vid en station och läggs i förrådet, utan att vara ett redskap eller plagg: en rad per sak. Varje rad
-// blir ett projekt (projekt.ts) och en handling (handlingar.ts, station i stationer.ts). vill = så många byn vill ha i förrådet.
+// blir ett projekt (projekt.ts) och en handling (handlingar.ts, station i stationer.ts). vill = så många byn vill ha i förrådet
+// (0 när förrådsmålet räknas i TILLVERKVILL, forradsmal.ts: det syrade och det saltade, steg 15.1.208).
 // Tjäran skyddar trä (13.5.1) och limmet går åt i recepten (13.5.2); byn vill ha det som förbrukningen säger. vatten = vattnet tas ur en fylld vattensäck,
 // som töms men finns kvar (steg 7.6.6, torst.ts). verktyg = redskapet man arbetar med (sländan, steg 7.7.8).
 // vatska = en vätska som går åt, ur byns behållare (mjölken till osten, steg 12.4.7); kruka = en ledig behållare av den sorten där det sjuder (osten)
@@ -16,12 +17,12 @@ export const TILLVERKA: Record<string, TillverkDef> = {
   skara_lin: { act: 'skara_lin', ger: 'remsa', n: 2, av: RECEPT.remsa_lin.av!, min: RECEPT.remsa_lin.min, tek: 'kniv', vill: 4, text: 'Skär remsor av lintyg till förband.', forsta: '{namn} skar byns första remsor av lin.' }, // går först när byn har lintyg
   koka_vatten: { act: 'koka_vatten', ger: 'kokt', n: 1, av: {}, min: 2, tek: 'kruka', vill: 4, vatten: true, eld: true, text: 'Kokar vatten i en lerkruka.', forsta: '{namn} kokade vatten för första gången, så att det blev rent.' }, // steg 9.5.25
   mala_korn: { act: 'mala_korn', ger: 'mjol', n: RECEPT.mjol.ger!, av: RECEPT.mjol.av!, min: RECEPT.mjol.min, tek: 'kvarnsten', vill: 8, text: 'Mal korn till mjöl vid kvarnstenen.', forsta: '{namn} malde byns första mjöl.' }, // steg 9.6.22
-  salta_fisk: { act: 'salta_fisk', ger: 'saltfisk', n: RECEPT.saltfisk.ger!, av: RECEPT.saltfisk.av!, min: RECEPT.saltfisk.min, tek: 'tork', vill: 8, text: 'Saltar in fisk så att den håller.', forsta: '{namn} saltade in byns första fisk.' }, // saltet (steg 9.6.19)
+  salta_fisk: { act: 'salta_fisk', ger: 'saltfisk', n: RECEPT.saltfisk.ger!, av: RECEPT.saltfisk.av!, min: RECEPT.saltfisk.min, tek: 'tork', vill: 0, text: 'Saltar in fisk så att den håller.', forsta: '{namn} saltade in byns första fisk.' }, // saltet (steg 9.6.19)
   // varje köttslag saltas till samma saltade kött (steg 10.3.14); svinet före kon, som raderna alltid stått (projekten tar den första
   // vid lika värde)
   ...Object.fromEntries((['kott', 'vargkott', 'radjurkott', 'farkott', 'getkott', 'svinkott', 'kokott', 'fagelkott', 'bjornkott'] as const).map(k => [`salta_${k}`, {
     act: `salta_${k}` as Act, ger: 'saltkott', n: RECEPT.saltkott.ger!, av: { [k]: RECEPT.saltkott.av!.kott, salt: RECEPT.saltkott.av!.salt }, min: RECEPT.saltkott.min, // receptet med köttslaget i stället för kött (steg 12.1.107)
-    tek: 'tork', vill: 8, text: `Saltar in ${SALTKOTT[k]} så att det håller.`, forsta: `{namn} saltade in byns första ${SALTKOTT[k]}.`,
+    tek: 'tork', vill: 0, text: `Saltar in ${SALTKOTT[k]} så att det håller.`, forsta: `{namn} saltade in byns första ${SALTKOTT[k]}.`,
   }])),
   krossa_saft: { act: 'krossa_saft', ger: 'saft', n: 5, av: {}, eller: { av: ['bar', 'appel'], n: 10 }, min: 3, tek: 'kruka', vill: 5, text: 'Krossar bär eller äpplen till saft i en mellanstor lerkruka.', forsta: '{namn} krossade byns första saft.' }, // steg 9.6.9; av bär eller äpplen, det byn har mest av (steg 13.6.3)
   koka_buljong: { act: 'koka_buljong', ger: 'buljong', n: 4, av: { ben: 2 }, eller: { av: ['svamp', 'kal'], n: 1 }, min: 3, tek: 'kruka', vill: 1, vatten: true, eld: true, sjud: 15, text: 'Lägger ben och svamp eller kål med vatten i en lerkruka som får sjuda på elden.', forsta: '{namn} satte byns första buljong att sjuda på elden.' }, // steg 10.7.24

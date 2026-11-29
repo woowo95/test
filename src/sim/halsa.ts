@@ -856,7 +856,7 @@ function sjalvPlats(s: State, p: Person) {
   const e = eldPlats(s), bed = bedFor(s, p), platser = [har, freeNear(s, e.x + 0.5, e.y + 1.6), ...(bed ? [bed] : [])];
   for (let i = 0; i < 8; i++) platser.push(freeNear(s, p.x + Math.cos(i * Math.PI / 4) * HALSA.vardBort, p.y + Math.sin(i * Math.PI / 4) * HALSA.vardBort));
   let bast = har, bd = Infinity;
-  for (const at of platser) { const d = Math.hypot(at.x - p.x, at.y - p.y) + LARMROLL.hotVikt * hotKrok.plats(s, p, at.x, at.y); if (d < bd) { bd = d; bast = at; } }
+  for (const at of platser) { const d = Math.hypot(at.x - p.x, at.y - p.y) + LARMROLL.hotVikt * Math.max(hotKrok.plats(s, p, at.x, at.y), hotKrok.vag(s, p, at.x, at.y)); if (d < bd) { bd = d; bast = at; } } // faran på platsen och på vägen dit, som för de gömda (steg 15.1.190)
   return { x: bast.x, y: bast.y };
 }
 export function vardVal(s: State, p: Person, sjalv: boolean): { spot: { x: number; y: number }; ref: number; why: string; stanna?: boolean } | undefined {

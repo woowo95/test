@@ -104,12 +104,12 @@ export const TILLAGNING = {
 export const KATEGORIER = {
   grillat: { namn: 'grillat', tecken: '🔥', passiv: 0 },
   gryta: { namn: 'gryta', tecken: '🏺', passiv: 10 },
-  soppa: { namn: 'soppa', tecken: '🍽', passiv: 15 },
+  soppa: { namn: 'soppa', tecken: '🍽', passiv: 15, varm: 0 as number }, // soppan värmer den som fryser som teet: TE.varm, satt i vatskor.ts (steg 15.1.206)
   grot: { namn: 'gröt', tecken: '🍽', passiv: 5 },
   stek: { namn: 'stek', tecken: '🔥', passiv: 0 }, // på stekhällen (steg 9.6.21)
   brod: { namn: 'bröd', tecken: '🍽', passiv: 25, ett: true },
   grop: { namn: 'gropbakat', tecken: '🔥', passiv: 30 }, // i kokgropen med heta stenar (steg 10.7.28): bara på nivån Fest // degen jäser 20 minuter och gräddas 5 i bakugnen (steg 9.6.23)
-} satisfies Record<string, { namn: string; tecken: string; passiv: number; ett?: true }>;
+} satisfies Record<string, { namn: string; tecken: string; passiv: number; ett?: true; varm?: number }>;
 export type Kategori = keyof typeof KATEGORIER;
 // huvudingredienserna (den som byn har mest av i värde väljs först, ravaraPoang i matlagning.ts, steg 10.2.37) och kategorierna de kan bli i krukan (den första när rätten har stärkelse,
 // annars den sista)
@@ -167,7 +167,8 @@ export function rattSaker(): Record<string, SakDef> {
 }
 export const RATT_SAKER = Object.keys(rattSaker());
 // utsädet som sparas av fröet k (steg 10.2.32): det fälten byn har och planerar behöver (utsade i odling.ts, satt där)
-export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0 };
+// behall: det p behåller av fröet till familjens fält, ar: fröet sås på fälten (BRUK_UTSADE i behov.ts, steg 15.1.210)
+export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0, behall: (_s: import('./typer').State, _p: import('./typer').Person, _k: string) => 0, ar: (_k: string) => false };
 // festmåltiden (steg 10.7.28): kult.ts säger om en ritual med mat väntar (eller pågår), och matlagning.ts öppnar kokgropen vid
 // ritualens måltid och ger var och en som är med en portion. servera svarar med dem som åt ur gropen
 export const festKrok = {

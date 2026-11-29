@@ -34,6 +34,8 @@ export const varmeKrok: { delar: (s: State, p: Person, at: { x: number; y: numbe
   delar: () => ({ heat: 0, kyla: 0, mild: 0, hetta: 0, kladHetta: 0, klad: 0 }),
 };
 // örtteet som ett sätt att bli varm (vatskor.ts sätter kroken): kan p dricka te nu, och hur mycket varmare det gör
+// det varma man dricker eller äter (teet, buljongen, soppan, steg 15.1.206) värmer bara den som fryser
+export function varm(p: Person, v: number | undefined) { if (v && p.warm < KROPP.fryser) p.warm = Math.min(1, p.warm + v); }
 export const teVarme = { kan: (_s: State, _p: Person) => false, varm: 0 };
 
 // det valet behöver för att göra ett sätt (val.ts fyller i det): uppdraget v, skälet, och valets egna sätt att sätta det

@@ -14,7 +14,7 @@ import { desperatMat, getable, levKrok } from './behov';
 import { chansPer } from './slump';
 import { amountOf, changed, ownsAmount, put, stacksOf, tidy } from './lager';
 import { kanGoras } from './stationer';
-import { DAY, Person, State } from './typer';
+import { DAY, HOUR, Person, State } from './typer';
 import { HOST, iIstiden, isLight, kalender, VAR } from './tid';
 import { VINTER, hoAv, hoRacker } from './slatter';
 import { HONS, honsOf } from './hons';
@@ -22,7 +22,7 @@ import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor } from './vatskor';
-import { TAMDJUR, TamArtId, Tamdjur, arHona, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
+import { GAMMAL_FRAN, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
 
 export const BOSKAP = balans('boskap', {
   fodd: 1 / 60, // chansen i timmen på våren att en vuxen hona som inte är hungrig får ett ungt (ungefär ett vart tredje dygn)
@@ -95,7 +95,7 @@ function kopta(s: State) {
       if (agare !== undefined) ag[agare] -= 1;
       const d = nyttTamdjur(s, art, a.x + 0.5, a.y + 0.5, agare, fangad ? s.now : s.now - tamArt(art).vuxen * DAY);
       const andra = tamdjurOf(s).filter(q => q !== d && q.art === art), honor = andra.some(hona), hanar = andra.some(q => !hona(q));
-      if (!fangad && honor !== hanar) d.hona = !honor; // det köpta djuret har det kön som arten saknar i byn (steg 15.1.143)
+      if (!fangad && !tamArt(art).kon && honor !== hanar) d.hona = !honor; // det köpta djuret har det kön som arten saknar i byn (steg 15.1.143)
       d.ull = 1; a.n -= 1; n++;
       count(s, fangad ? 'boskapFangad' : 'boskapKopt');
       const q = agare !== undefined ? byId(s, agare) : undefined;
@@ -204,6 +204,26 @@ export function behallVarde(s: State, d: Tamdjur) {
 // räcker eller på hösten när höet inte räcker över istiden slaktas det som är minst värt att behålla, ett i taget; och det
 // gamla, när mindre än SLAKTDJUR.kvarLiv av livet är kvar
 // p = den som slaktar: någon annans djur slaktar bara den som är så hungrig att hen stjäl (boskapsstöld, steg 9.8.12)
+// avelns värde (steg 15.1.225): ungarna djuret väntas få under nästa vår (eller den vår som pågår), räknat med chansen att det
+// dör av ålder innan dess (dorAvAlderTim), gånger den levande varans grundvärde, och chansen att det dör innan våren är slut, så
+// att köttet går förlorat om det inte slaktas nu. Honan får ungar med chansen BOSKAP.fodd i timmen; hanen räknas med sin del av
+// honorna. Utan någon av det andra könet i arten, eller för en art som inte får ungar, är ungarnas värde 0
+export function avelVarde(s: State, d: Tamdjur): { ung: number; dor: number } {
+  const a = tamArt(d.art);
+  if (!a.unge || !a.lev) return { ung: 0, dor: 0 };
+  const arten = tamdjurOf(s).filter(q => q.art === d.art), andra = arten.filter(q => hona(q) !== hona(d)), samma = arten.filter(q => hona(q) === hona(d)).length;
+  if (!andra.length) return { ung: 0, dor: 0 };
+  let k = kalender(s), t = s.now;
+  for (let i = 0; i < 4 && k.ai !== VAR; i++) { t = k.slut; k = kalender(s, t); }
+  if (k.ai !== VAR) return { ung: 0, dor: 0 };
+  // timmarna från nu till vårens början (t0) och slut (t1), och från nu tills djuret är gammalt och kan dö av ålder (tg)
+  const t0 = Math.max(0, Math.max(t, d.born + a.vuxen * DAY) - s.now) / HOUR, t1 = (k.slut - s.now) / HOUR, tg = Math.max(0, d.born + a.liv * GAMMAL_FRAN * DAY - s.now) / HOUR, r = dorAvAlderTim(a);
+  const lever = (x: number) => Math.exp(-r * Math.max(0, x - tg)); // chansen att djuret lever om x timmar
+  // ungarna: fodd gånger chansen att leva, över vårens timmar (före tg lever det säkert)
+  const ig = (x: number) => x <= tg ? x : tg + (1 - Math.exp(-r * (x - tg))) / r;
+  const ungar = t1 > t0 ? BOSKAP.fodd * (ig(t1) - ig(t0)) : 0, per = hona(d) ? 1 : andra.length / Math.max(1, samma);
+  return { ung: ungar * per * grundvarde(a.lev), dor: 1 - lever(t1) };
+}
 // det minst värda att behålla av arten (de som slaktas), det första vid lika; värdet räknas en gång per djur (steg 12.1.104)
 function minstVart(s: State, art: Tamdjur['art']) {
   const arten = tamdjurOf(s).filter(q => q.art === art && SLAKTAD[q.art]);
@@ -216,7 +236,8 @@ export function slaktOrsak(s: State, d: Tamdjur, p?: Person, minst?: Map<string,
   const a = tamArt(d.art);
   if (!SLAKTAD[d.art] || spand(s, d.id)) return undefined; // inte dragdjuret som drar släden (steg 10.10.3)
   if (p && d.agare !== undefined && d.agare !== p.id) return desperatMat(s, p) ? 'stold' : undefined;
-  if (tamAlder(s, d) > a.liv * (1 - SLAKTDJUR.kvarLiv)) return 'gammal';
+  // det gamla djuret som kan få ungar nästa vår är värt mer levande när ungarna är värda mer än köttet det kan dö ifrån (steg 15.1.225)
+  if (tamAlder(s, d) > a.liv * (1 - SLAKTDJUR.kvarLiv)) { const av = avelVarde(s, d); if (!(av.ung > grundvarde(SLAKTAD[d.art]) * av.dor)) return 'gammal'; }
   let mv = minst?.get(d.art);
   if (!mv) { mv = minstVart(s, d.art); minst?.set(d.art, mv); }
   if (a.unge && mv.n < 2) return undefined; // ett par blir kvar av den art som får ungar (grisen får inga, steg 10.10.13)
@@ -259,3 +280,4 @@ import { tanke } from './tankar';
 // mjölkens värde (steg 15.1.34, varde.ts): arbetet att mjölka en get, delat på mjölken den ger
 export const mjolkUr = (k: string): Ur | undefined => k === 'mjolk' ? { av: {}, min: BOSKAP.mjolkMin, ger: tamArt('get').mjolk! } : undefined;
 import type { Ur } from './varde';
+import { grundvarde } from './varde';

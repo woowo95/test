@@ -4,7 +4,7 @@
 // behållaren blir kvar hos den som bar den), och regnet fyller den per tid (hoRegn, en rad i TAKTER): arbetet mot nästa hela
 // vatten är t.regn. Hon har ingen egen teknik: den som kan sätta staket kan hugga ur den
 import { balans } from './balans';
-import { Ting } from './agande';
+import { Ting, tingOf } from './agande';
 import { getMap } from './karta';
 import { Station, isKlar, ledig, stationerOf } from './stationer';
 import { Hage, betesdjurOf, hageHel, hageKrok, hagarOf } from './hage';
@@ -19,6 +19,11 @@ export const HO = balans('vattenho', {
   rymmer: 20, // så mycket vatten hon rymmer
   regnTim: 2, // så många vatten i timmen fyller regnet hon med, när det regnar som mest
 });
+// kärlen som vatten bärs i till hon (vattenKarl i torst.ts), och hur många byn har (steg 15.1.198)
+export const VATTENKARL: readonly string[] = ['vattensack', 'lerkruka_mellan'];
+export const bynsKarl = (s: State) => tingOf(s).filter(t => VATTENKARL.includes(t.k)).length;
+// så många kärl byn behöver (steg 15.1.198): ett per vattenho, och ett när byn vill ha betesdjur men ännu inte har någon ho
+export const karlBehov = (s: State) => { const n = hoarOf(s).length; return n || hageKrok.vill(s) ? Math.max(1, n) : 0; };
 // når hagen vattnet: står någon ruta i den intill sjön eller ån?
 export function hageVidVatten(s: State, h: Hage) {
   const t = getMap(s.seed).tiles;
@@ -34,7 +39,8 @@ export const hoI = (s: State, h: Hage) => hoarOf(s).find(t => iHagen(h, t.x, t.y
 const behoverHo = (s: State) => hagarOf(s).filter(h => (tamdjurOf(s).some(d => d.hage === h.id) || hageHel(s, h) && betesdjurOf(s).length > 0) && !hageVidVatten(s, h));
 // hur många dygn vattnet i hagen räcker för djur som dricker så mycket (hageDygn i hage.ts): hela tiden vid vattnet, hons vatten
 // delat med det djuren dricker per dygn om hon står färdig, och annars inget
-hageKrok.vattenDygn = (s, h, dricker) => { if (hageVidVatten(s, h)) return Infinity; const ho = hoI(s, h); if (!ho || !isKlar(ho)) return 0; return dricker > 0 ? (ho.vatten ?? 0) / (dricker * 24 / TAM.torstTim) : Infinity; };
+// En färdig ho räknas som full när någon i byn har ett kärl att fylla den med, eftersom den fylls när djuren dricker ur den (steg 15.1.198)
+hageKrok.vattenDygn = (s, h, dricker) => { if (hageVidVatten(s, h)) return Infinity; const ho = hoI(s, h); if (!ho || !isKlar(ho)) return 0; const v = bynsKarl(s) > 0 ? HO.rymmer : ho.vatten ?? 0; return dricker > 0 ? v / (dricker * 24 / TAM.torstTim) : Infinity; };
 const utanHo = (s: State) => behoverHo(s).filter(h => !hoI(s, h));
 // en ho i varje hage med djur som inte når vattnet (stationBrist i forradsmal.ts)
 // det som står på spel när en hage saknar ho (steg 15.1.165, SPEL i projekt.ts): djurens värde, gånger hur törstiga de är:

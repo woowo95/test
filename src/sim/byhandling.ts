@@ -514,12 +514,18 @@ FARDKROK.vand = (s, vl, f, t) => {
   f.gar = 'hem'; f.vg = { ...f.vg, ruta: a, vag: { fran: vag.fran, till: vag.till, steg: vag.steg }, pos: 0, gang: 0 };
 };
 // de som flyttar ger sig av (byflytt.ts): en färd med n personer, som kommer fram när den gått dit
-export function skickaFlytt(s: State, vl: Varlden, fran: number, till: number, n: number, t0: number, dygn: number) {
+// bar: det de bär (steg 15.1.192): silvret i f.silver och resten i f.hem, och framme läggs det i målets förråd (KOHANDELSER.flytt)
+export function skickaFlytt(s: State, vl: Varlden, fran: number, till: number, n: number, t0: number, dygn: number, bar?: Record<string, number>) {
   const f: RadFard = { id: fardNr(vl), fran, till, g: 'mat', n: 0, t0, t1: t0 + dygn * DAY, flytt: n };
+  if (bar?.silver) f.silver = bar.silver;
+  const hem = Object.entries(bar ?? {}).filter(([k, m]) => k !== 'silver' && m >= 1).map(([k, m]) => ({ k, n: m }));
+  if (hem.length) f.hem = hem;
   (vl.farder ??= []).push(f);
   packaFard(s, vl, f, fardFart(s)); // maten för vägen, ur byn de lämnar (steg 15.1.86)
-  if (!gaUt(s, vl, f, fran, till, 'ut')) { vl.farder = vl.farder.filter(x => x !== f); laggIKo(vl, f.t1, 'flytt', { sak: till, data: { fran, n } }); } // utan väg: som förut
+  if (!gaUt(s, vl, f, fran, till, 'ut')) { vl.farder = vl.farder.filter(x => x !== f); laggIKo(vl, f.t1, 'flytt', { sak: till, data: { fran, n, ...flyttData(f) } }); } // utan väg: som förut
 }
+// det flyttfärden bär, som data i kön (KOHANDELSER.flytt i byflytt.ts)
+const flyttData = (f: RadFard) => { const d: Record<string, number> = {}; if (f.silver) d['bar:silver'] = f.silver; for (const w of f.hem ?? []) d['bar:' + w.k] = (d['bar:' + w.k] ?? 0) + w.n; return d; };
 // gåvan: det byn r har över (högst BYHANDLING.gava i grundvärde, i hela enheter) som mottagaren mot behöver mest, efter
 // mottagarens pris med det den redan har och det som redan är på väg dit (steg 15.1.73); huvudbyn har ingen rad att se i
 function gavaGrupp(s: State, vl: Varlden, r: VarldRad, mot: VarldRad): { g: VarugruppId; n: number } | undefined {
@@ -642,7 +648,7 @@ function flyttFram(s: State, vl: Varlden, f: RadFard, t: number) {
   vl.farder = (vl.farder ?? []).filter(x => x !== f);
   packaUr(f.till === vl.huvud ? undefined : radNr(vl, f.till) ?? radNr(vl, f.fran), f); // det som blev över har de med sig (steg 15.1.86); till huvudbyn kommer de som främlingar och äter upp det på vägen
   fardSlut(s, 'flytt', (t - f.t0) / DAY); // (steg 15.1.84)
-  KOHANDELSER.flytt?.(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt! } });
+  KOHANDELSER.flytt?.(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt!, ...flyttData(f) } });
 }
 // sändebudet kommer fram: till huvudbyn går budet in som en gäst (liv.ts, efter samtalet), annars verkar beskedet genast hos
 // mottagaren; finns mottagaren inte längre ändrar det inget

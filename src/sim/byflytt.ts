@@ -44,6 +44,8 @@ import { och, tal } from './ord';
 import { kronika } from './historik';
 import type { State } from './typer';
 import { skickaFlytt } from './byhandling';
+import { radTar } from './priser';
+import { isFood } from './saker';
 
 export const FLYTT = balans('flytt', {
   dygn: 3, // byarna i grannätet så här många dygns gång bort (år i spelet) eller närmare är inom räckhåll
@@ -231,12 +233,22 @@ export function radFlytt(s: State, vl: Varlden, r: VarldRad, n: number) {
 
 // de som lämnar huvudbyn (emigrate i liv.ts) väljer en by i världen på samma sätt och kommer fram efter restiden; slumpen är
 // världens (huvudbyns nummer och tiden). o: varför de går (steg B.68): de kan slå läger som rövare eller söka sig till ett
+// det de som flyttar bär läggs i radens förråd, silvret i radens silver (steg 15.1.192); utanMat: maten har raden redan fått
+// (matMed). Är målet huvudbyn eller inte längre en by blir det kvar i byn (laggTillbaka)
+type Packat = Record<string, number>;
+export function barTill(s: State, vl: Varlden, r: VarldRad | undefined, bar: Packat | undefined, utanMat = false) {
+  if (!bar) return;
+  if (!r || r.nr === vl.huvud) { radKrok.tillbaka(s, bar); return; }
+  for (const k in bar) if (!(utanMat && isFood(k))) radTar(r, k, bar[k]);
+}
+radKrok.last = (r, bar) => { for (const k in bar) radTar(r, k, bar[k]); };
 radKrok.utflytt = (s, n, o) => {
   const vl = s.varld, h = vl?.rader?.find(r => r.nr === vl.huvud);
   if (!vl || !h || n <= 0) return;
   const d = o?.delar ?? radDelar(h), tid = Math.floor(s.now / 1000), skal = lagerSkal(d);
   if (o && varldSlump(vl, h.nr, tid, A.lager) < lagerChans(h, d)) {
     const ny = nyttLager(s, vl, h, n, s.now, skal, Math.floor(o.mat));
+    if (ny) barTill(s, vl, ny, o.bar, true); // maten har lägret redan (matMed)
     if (ny) { // krönikan säger varför, med skälet till att hen gick (B.42)
       const p = o.med[0], barn = o.med.filter(q => ageOf(q, s.now) < ALDER.vuxen).length;
       const vem = och(o.med.filter(q => ageOf(q, s.now) >= ALDER.vuxen).map(q => q.name)) + (barn ? ` med ${barn === 1 ? 'ett barn' : `${tal(barn)} barn`}` : '');
@@ -246,12 +258,12 @@ radKrok.utflytt = (s, n, o) => {
     }
   }
   const mal = flyttMal(vl, varldMark(s), h, d).filter(m => m.r.nr !== vl.huvud), sum = mal.reduce((a, m) => a + m.vikt, 0);
-  if (!sum) return; // ingen by inom räckhåll: de söker lyckan längre bort
+  if (!sum) { if (o?.bar) radKrok.tillbaka(s, o.bar); return; } // ingen by inom räckhåll: de söker lyckan längre bort, och det de packat blir kvar (steg 15.1.192)
   let x = varldSlump(vl, h.nr, tid, A.ut) * sum, val = mal[mal.length - 1];
   for (const m of mal) { x -= m.vikt; if (x < 0) { val = m; break; } }
   if (val.r.sort === 'rovarlager') { lagerProv.kom?.(vl, val.r, h, n, skal); count(s, 'tillLager', n); }
   mots(vl, h.nr, val.r.nr);
-  skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn); // de går dit som en färd (steg 15.1.85)
+  skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn, o?.bar); // de går dit som en färd (steg 15.1.85), med det de bär (steg 15.1.192)
 };
 // nybyggarna till huvudbyn (immigrate i liv.ts) kommer ur en by i grannätet inom räckhåll som har fler än de n som går, oftare
 // ur en by nära (steg 11.6.13); finns ingen sådan by kommer ingen
@@ -273,12 +285,15 @@ radKrok.nybyggare = (s, n) => {
   return val.r;
 };
 // de som flyttade kommer fram: till en by i världen läggs de till folket, till huvudbyn kommer var och en som en främling
-KOHANDELSER.flytt = (_s, vl, p) => {
+// det de bär (steg 15.1.192) står i data som 'bar:' och sakens id
+KOHANDELSER.flytt = (s, vl, p) => {
   const fran = p.data!.fran, n = p.data!.n, m = radNr(vl, p.sak!);
+  const bar: Packat = {};
+  for (const k in p.data) if (k.startsWith('bar:')) bar[k.slice(4)] = p.data[k];
   nyttSlaktband(vl, fran, p.sak!);
-  if (p.sak === vl.huvud) { for (let i = 0; i < n; i++) (vl.tillHuvud ??= []).push(fran); return; }
-  if (m && BYSORTER[m.sort].folk) m.tal.folk += n;
-  else { const hem = radNr(vl, fran); if (hem) hem.tal.folk += n; } // byn finns inte längre: de går hem igen
+  if (p.sak === vl.huvud) { for (let i = 0; i < n; i++) (vl.tillHuvud ??= []).push(fran); barTill(s, vl, undefined, bar); return; }
+  if (m && BYSORTER[m.sort].folk) { m.tal.folk += n; barTill(s, vl, m, bar); }
+  else { const hem = radNr(vl, fran); if (hem) hem.tal.folk += n; barTill(s, vl, hem, bar); } // byn finns inte längre: de går hem igen
 };
 
 // saker som kan finnas kvar i en ruin: det byn kunde göra och som har ett värde

@@ -87,21 +87,23 @@ export function hageBete(s: State, h: Hage) {
 }
 // hur många dygn betet räcker för djuren som går där (utan återväxt)
 // och vattnet (steg 15.1.144): räcker vattnet kortare än betet är det vattnet som avgör
-export function hageDygn(s: State, h: Hage, extra = 0) {
+// baraBete: bara betet, utan vattnet (nedbetad och nyHageBehov: vattnet hör till hon, som fylls, steg 15.1.198)
+export function hageDygn(s: State, h: Hage, extra = 0, baraBete = false) {
   const ds = djurIHagen(s, h), n = atarSom(ds) + extra;
   if (!n) return Infinity;
-  return Math.min(hageMat(s, h) / (n * TAM.hungerTim * 24), hageKrok.vattenDygn(s, h, ds.reduce((a, d) => a + (tamArt(d.art).dricker ?? 0), 0) + extra));
+  const bete = hageMat(s, h) / (n * TAM.hungerTim * 24);
+  return baraBete ? bete : Math.min(bete, hageKrok.vattenDygn(s, h, ds.reduce((a, d) => a + (tamArt(d.art).dricker ?? 0), 0) + extra));
 }
 // hur mycket hunger betet i hagen stillar
 export function hageMat(s: State, h: Hage) { const b = hageBete(s, h); return b.gras / HAGE.bett * HAGE.grasMat + b.buskar * HAGE.buskMat + b.unga * HAGE.tradMat; }
 // en hage med djur vars bete snart är slut (steg 9.8.6)
-export const nedbetad = (s: State, h: Hage) => djurIHagen(s, h).length > 0 && hageDygn(s, h) < HAGE.flyttDygn;
+export const nedbetad = (s: State, h: Hage) => djurIHagen(s, h).length > 0 && hageDygn(s, h, 0, true) < HAGE.flyttDygn;
 // den hela hagen (inte fran) där n djur till har bete längst, om betet där räcker minst dubbelt så länge som flyttDygn
-export function malHage(s: State, n: number, fran?: Hage) {
+export function malHage(s: State, n: number, fran?: Hage, baraBete = false) {
   let b: Hage | undefined, bd = HAGE.flyttDygn * 2;
   for (const h of hagarOf(s)) {
     if (h === fran || !hageHel(s, h)) continue;
-    const d = hageDygn(s, h, n);
+    const d = hageDygn(s, h, n, baraBete);
     if (d > bd) { b = h; bd = d; }
   }
   return b;
@@ -116,7 +118,7 @@ export function nyHageBehov(s: State) {
   if (!betesdjurOf(s).length && !villBetesdjur(s)) return false; // hagen märks ut för de djur byn vill ha, innan de kommer (steg 15.1.143)
   const hs = hagarOf(s);
   if (hs.some(h => !hageHel(s, h))) return false;
-  return !hs.length || hs.some(h => nedbetad(s, h) && !malHage(s, djurIHagen(s, h).length, h));
+  return !hs.length || hs.some(h => nedbetad(s, h) && !malHage(s, djurIHagen(s, h).length, h, true)); // bara betet (steg 15.1.198)
 }
 // projektets brist (raden hage i PROJEKT): staket att sätta, eller djur som behöver en ny hage, när någon kan sätta staket
 export const hageBrist = (s: State) => (betesdjurOf(s).length || villBetesdjur(s)) && living(s).some(p => knows(p, 'staket')) && (hagarOf(s).some(h => !hageHel(s, h)) || nyHageBehov(s)) ? 1 : 0;

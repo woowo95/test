@@ -19,10 +19,11 @@ import { DJUR, KANIN } from './redskap';
 import { avst, clamp, rnd } from './slump';
 import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, Uppstallning, ammoHar, chansMot, djurKampe, kastat, efterKampen, nyStrid, skottLandar, slump, traffa } from './strid';
 import { isLight } from './tid';
-import { HOUR, Jaktforsok, Person, SEC, State, T, Task, W, inMap } from './typer';
-import { takeFrom, viltStart } from './fynd';
+import { H, HOUR, Jaktforsok, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { getMap, hash } from './karta';
-import { motgangNu } from './motgang';
+import { KAMPAR, type KampeSortId } from './kampar';
+import { trorOm } from './minne';
+import { kroppFart } from './gang';
 import { snoPaMarken, vaderNu } from './vader';
 import { wearTool } from './agande';
 import { tecken } from './religion';
@@ -41,7 +42,6 @@ export const JAKT = balans('jakt', {
   smygSek: 120, // ett försök: så många sekunder att leta upp en kanin och smyga sig fram
   letaR: 30, // finns ingen kanin nära jaktplatsen går jägaren till den närmaste gruppen inom så här många rutor ...
   letaMin: 8, letaMax: 16, // ... och ser hen ingen letar hen vidare: till en ruta så här långt bort där viltkartan är hög (steg 3.10.3) ...
-  letaHem: 45, // ... men inte längre än så här från byn ...
   letaSlump: 0.5, // ... med så här mycket slump i valet, så att jägarna inte går till samma ruta
   upptack: 3, // så långt (rutor) en kanin med medelskygghet ser den som smyger på öppen mark i dagsljus ...
   skygg: 0.6, // ... gånger 1 − skygg/2 + skygg × kaninens skygghet (0–1) ...
@@ -61,6 +61,7 @@ export const JAKT = balans('jakt', {
   bett: 0.15, bettGrad: 0.06, // den som griper en kanin med händerna blir biten med den här chansen och graden
   bytesNara: 4, // bytets värde i valet delas med 1 + avståndet (rutor) delat med detta (steg 10.2.37)
   fly: 6, // så långt (rutor) flyr gruppen bort från jägaren när den skräms (steg 4.5.4.1), och då får jägaren smyga sig nära igen
+  fara: 3, // bytets värde minskar med så här mycket gånger faran: chansen att det vänder sig mot jägaren gånger (djurets styrka / jägarens)² (steg 15.1.223)
 });
 // motvinden (steg 6.6.7): djuren känner lukten av jägaren när vinden blåser från hen mot dem och ser hen då på längre håll,
 // i motvind på kortare; ju hårdare det blåser, desto större skillnad. Den som kan det (kunskapen motvind) går runt och
@@ -117,26 +118,29 @@ function skram(s: State, g: number) {
 }
 const TERR = { hog: JAKT.hog, ung: JAKT.ung, buske: JAKT.ung, skog: JAKT.skog, kort: 1, bar: JAKT.bar };
 
-// var jägaren letar när hen inte ser några kaniner (steg 3.10.3): den ruta letaMin–letaMax rutor bort där viltkartan (som
-// kaningrupperna väljer plats efter, fynd.ts) är högst, med lite slump, inte i vattnet, i husen eller för långt från byn.
-// Varannan ruta prövas (ringen räknas en gång). Ingen ruta: hen står kvar och spanar
-const LETA_RING: { dx: number; dy: number }[] = [];
-for (let dy = -JAKT.letaMax; dy <= JAKT.letaMax; dy += 2) for (let dx = -JAKT.letaMax; dx <= JAKT.letaMax; dx += 2) {
-  const d = Math.hypot(dx, dy);
-  if (d >= JAKT.letaMin && d <= JAKT.letaMax) LETA_RING.push({ dx, dy });
-}
+// var jägaren letar när hen inte ser några kaniner (steg 3.10.3): den ruta letaMin–letaMax rutor bort som ger mest per tid, efter
+// det hen tror finns där (det hen sett och minns om viltet, och annars det marken lovar: trorOm i minne.ts) delat med vägen dit,
+// vägen hem till byn och tiden för ett försök, med lite slump, inte i vattnet eller i husen. Så letar hen så långt det lönar sig:
+// långt bort när det hen minns nära byn är tomt, och nära när det finns harar där (steg 15.1.221).
+// Ser hen inget att hoppas på i ringen letar hen i en dubbelt så vid ring, och så vidare över kartan. I den första ringen prövas
+// varannan ruta, i de vidare glesare (ringarna räknas en gång). Ingen ruta: hen står kvar och spanar
+const LETA_RINGAR: { dx: number; dy: number; d: number }[][] = [];
+const letaRing = (k: number) => LETA_RINGAR[k] ??= (() => {
+  const r0 = k ? JAKT.letaMax * 2 ** (k - 1) : JAKT.letaMin, r1 = JAKT.letaMax * 2 ** k, st = 2 * 2 ** k, ut: { dx: number; dy: number; d: number }[] = [];
+  for (let dy = -r1; dy <= r1; dy += st) for (let dx = -r1; dx <= r1; dx += st) { const d = Math.hypot(dx, dy); if (d >= r0 && d <= r1) ut.push({ dx, dy, d }); }
+  return ut;
+})();
 function letaPlats(s: State, p: Person) {
-  const v = viltStart(s, s.now, motgangNu(s)?.id === 'torka'), tiles = getMap(s.seed).tiles, salt = Math.floor(rnd(s, 'arbete', p) * 1e9);
+  const tror = trorOm(s, p, 'jakt'), tiles = getMap(s.seed).tiles, salt = Math.floor(rnd(s, 'arbete', p) * 1e9), fart = Math.max(1e-6, kroppFart(p, s.now));
   const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
   let b: { x: number; y: number } | undefined, bv = 0;
-  for (const { dx, dy } of LETA_RING) {
+  for (let k = 0; !b && JAKT.letaMax * 2 ** (k - 1) < Math.max(W, H); k++) for (const { dx, dy, d } of letaRing(k)) {
     const x = x0 + dx, y = y0 + dy;
-    if (!inMap(x, y)) continue;
-    const i = y * W + x;
-    if (!(v[i] > bv)) continue;
-    // poängen först (den är billig och avgör de flesta rutor), sedan de dyra villkoren; alla är rena, så valet blir detsamma
-    const sc = v[i] * (1 - JAKT.letaSlump * hash(salt, x, y));
-    if (sc > bv && tiles[i] !== T.Vatten && !(utanforByn(s, x, y) > JAKT.letaHem) && !blocked(s, x + 0.5, y + 0.5)) { bv = sc; b = { x: x + 0.5, y: y + 0.5 }; }
+    if (!inMap(x, y) || tiles[y * W + x] === T.Vatten) continue;
+    const v = tror(x, y);
+    if (!(v > 0)) continue;
+    const sc = v * (1 - JAKT.letaSlump * hash(salt, x, y)) / ((d + utanforByn(s, x, y)) / fart + JAKT.smygSek);
+    if (sc > bv && !blocked(s, x + 0.5, y + 0.5)) { bv = sc; b = { x: x + 0.5, y: y + 0.5 }; }
   }
   return b;
 }
@@ -158,7 +162,10 @@ export function jaktForsok(s: State, p: Person, tk: Task, t = s.now): number {
     const dd = Math.hypot(d.x - tk.tx, d.y - tk.ty);
     if (dd >= r || heligtAvstar(s, p, d.art, svalt)) return; // det heliga djuret jagas inte, utom i svält (steg 10.3.15)
     // det fällda djurets värde, ur artens rad i DJUR: en hare är DJUR.kanin.mat fällt vilt (steg 15.1.131)
-    const rad = (DJUR as Record<string, { sak: string }>)[d.art], v = grundvarde(rad?.sak ?? 'vilt') * (d.art === 'kanin' ? DJUR.kanin.mat : 1) / (1 + dd / JAKT.bytesNara);
+    // faran (steg 15.1.223): ett djur som kan vända sig mot jägaren (anfall i FLOCKARTER) är mindre värt att jaga ju starkare det är
+    // mot jägaren, i kvadrat, så att den svage (barnet, den gamle) sällan går mot vildsvinet. Ingen åldersgräns: det är kroppen
+    const fl = FLOCKARTER[d.art], fara = fl?.tal.anfall ? fl.tal.anfall * (KAMPAR[d.art as KampeSortId].kropp!.styrka / Math.max(1, stat(p, 'styrka', s.now))) ** 2 : 0;
+    const rad = (DJUR as Record<string, { sak: string }>)[d.art], v = grundvarde(rad?.sak ?? 'vilt') * (d.art === 'kanin' ? DJUR.kanin.mat : 1) / (1 + dd / JAKT.bytesNara) * Math.max(0, 1 - JAKT.fara * fara);
     if (v > bv) { bv = v; m = d; }
   };
   for (const d of dj) prova(d, md);
@@ -295,10 +302,9 @@ export function jaktKlar(s: State, p: Person, tk: Task) {
   } else if (f.ut === 'fangad') {
     count(s, 'jaktFangst'); gjort(s, p, 'kanin');
     if (f.hand) tecken(s, p, 'jakt'); // en hare med bara händerna: det oförklarliga (steg 4.1.2.1)
-    dodaDjur(s, f.id);
+    dodaDjur(s, f.id); // haren är borta ur gruppen, och beståndet minskar (steg 15.1.200)
     if (forstaGang(s, 'kaniner')) log(s, `${p.name} fångade byns första hare och bar hem den hel.`, 'world', [p.id]);
     tk.carry += KANIN;
-    takeFrom(s, 'jakt', f.x, f.y, DJUR.kanin.mat); // haren är borta ur gruppen tills den växt tillbaka (steg 15.1.129)
     blodas(s, f.x, f.y, 'jakt', 1); // där kaninen fångades
     ovning(p, f.kast > 0 ? 'traff' : 'narstrid', SLAGSMAL.jakt); // träffsäkerheten eller närstriden (strid.ts)
     if (f.hand && r() < JAKT.bett) { count(s, 'jaktBett'); skada(s, p, r() < 0.5 ? 'handH' : 'handV', 'bett', JAKT.bettGrad, 'jakt', 'när hen grep en hare'); }

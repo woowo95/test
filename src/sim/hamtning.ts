@@ -37,7 +37,7 @@ import { SKRIFT } from './skriftTal';
 import { resaHamtas } from './resa';
 import { fargaHamtas } from './farg';
 
-export interface Hamtas { av: (s: State, p: Person, tk: Task) => Record<string, number> | undefined; borja?: (s: State, p: Person, tk: Task) => void; /* när hämtningen börjar (stationen påbörjas, steg 15.1.43) */ byns?: boolean; fran?: (s: State, p: Person, tk: Task) => Fran } // fran = den som äger det (en tro, steg 10.3.19), för alla slag eller per slag
+export interface Hamtas { av: (s: State, p: Person, tk: Task) => Record<string, number> | undefined; borja?: (s: State, p: Person, tk: Task) => void; /* när hämtningen börjar (stationen påbörjas, steg 15.1.43) */ byns?: boolean; fran?: (s: State, p: Person, tk: Task) => Fran; direkt?: true } // direkt = hämtningen börjar när uppgiften väljs, inte när hen är framme (larmet: platsen i raden flyttas medan hen går, steg 15.1.189) // fran = den som äger det (en tro, steg 10.3.19), för alla slag eller per slag
 // vems det som hämtas är: en ägare för allt, eller per slag en ägare och hur många av dem som är hens (resten tas som vanligt)
 export type Fran = number | Record<string, [number, number]> | undefined;
 // ägaren att leta efter i stackarna: den vars del av slaget k ännu inte hämtats
@@ -103,7 +103,7 @@ HAMTAS.fiske = { av: (s, p): Record<string, number> | undefined => mayTake(s, p,
 
 // det man kastar och skjuter när larmet gått (steg 15.1.69, vakt.ts): pilarna till bågen, stenarna till slungan, och stenarna att
 // kasta för den som inget vapen fick, av byns först. Väl framme tar hen dem i handen (ammoIHanden)
-HAMTAS.forsvarRovare = { av: (s, p) => ammoVidLarm(s, p), byns: true };
+HAMTAS.forsvarRovare = { av: (s, p) => ammoVidLarm(s, p), byns: true, direkt: true }; // hämtas genast när larmet går (steg 15.1.189)
 HAMTAS.hjalpaRovare = HAMTAS.forsvarRovare; HAMTAS.forsvar = HAMTAS.forsvarRovare;
 // jägaren med båge eller slunga tar med sig pilarna eller stenarna, som allt man bär till ett arbete (steg 15.1.133); det som blir
 // kvar bärs hem med bördan
@@ -136,6 +136,8 @@ function saknas(s: State, p: Person, av: Record<string, number>) {
   iRackhall(p.x, p.y, () => { for (const [k, n] of Object.entries(av)) { const a = tk && agareAv(fran, k, tk), v = Math.max(n - getable(s, p, k) - (tk?.hamtad ? 0 : tk?.items?.[k] ?? 0), a === undefined ? 0 : (typeof fran === 'object' ? fran[k]![1] : n) - ownsId(s, a, k) - (tk?.ag?.[k]?.[a] ?? 0)); if (v > 1e-9) ut[k] = v; } });
   return ut;
 }
+// när uppgiften väljs: det som hämtas direkt (Hamtas.direkt) hämtas genast, så att platsen (tk.site) kan flytta medan hen går (steg 15.1.189)
+export const hamtaDirekt = (s: State, p: Person, tk: Task) => { if (hamtasFor(tk.act)?.direkt) hamtaForst(s, p, tk); };
 // framme vid arbetet: ligger materialet inte inom räckhåll går hen först till förrådet. Svarar true när hen gick dit
 export const hamtaForst = (s: State, p: Person, tk: Task) => iHelaForradet(() => hamtaForstNu(s, p, tk), tk.site ? undefined : p); // det som redan bars hit räknas
 function hamtaForstNu(s: State, p: Person, tk: Task) {

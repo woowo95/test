@@ -97,13 +97,15 @@ SCENARIER.foretag = {
     s.foretag = []; s.foretagLart = undefined; // inga företag, och inget byn lärt sig av ett som stängts (stangning.ts) i den sparade byn
     const vux = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     const fin = SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!;
+    // den goda maten är ägarens: kunderna har ingen hemma (den som har fin mat hemma vinner inget på att äta ute, VERKSAMHETER.servering.noje)
+    const utanFinMat = (b: SIM.State) => { for (const k of SIM.FOOD) if (SIM.maltidsNiva(k) === 'fin') SIM.setAmount(b, k, 0); };
     // ägaren är den som det lönar sig mest för när maten och kunderna finns (prövat i en kopia av byn)
-    const prov = SIM.cloneState(s); for (const q of vux) SIM.laggIn(prov, 'silver', 200, q.id);
+    const prov = SIM.cloneState(s); utanFinMat(prov); for (const q of vux) SIM.laggIn(prov, 'silver', 200, q.id);
     const kan = (q: typeof vux[number]) => { const c = SIM.cloneState(prov); SIM.laggIn(c, fin, 400, q.id); return SIM.startPoang(c, q.id, ['servering']).poang; };
     const p = [...vux].map(q => ({ q, v: kan(q) })).sort((x, y) => y.v - x.v)[0].q, arvinge = vux.find(q => q !== p)!;
     const spara = JSON.stringify(s.foretag), utan = SIM.startPoang(s, p.id, ['servering']);
     // gott om mat som är god nog, och kunder som kan betala
-    SIM.laggIn(s, fin, 400, p.id);
+    utanFinMat(s); SIM.laggIn(s, fin, 400, p.id);
     for (const q of vux) SIM.laggIn(s, 'silver', 200, q.id);
     const med = SIM.startPoang(s, p.id, ['servering']), b = SIM.bastaStart(s);
     const hi = SIM.efterfragan(s, 'servering', p.id);
@@ -175,6 +177,9 @@ SCENARIER.anstalld = {
   },
 };
 
+// lagerplatserna utom de som täcker någon ruta i rummet r: ett förrådshus har sin lagerplats från innerväggen (husKlar), så hörnet
+// behöver inte vara en golvruta i rummet
+const utanLagerplats = (s: SIM.State, r: SIM.Rum) => (s.lagren ?? []).filter(z => !r.tiles.some(t => { const x = t % SIM.W, y = Math.floor(t / SIM.W); return x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h; }));
 // en by med ett företag: ett hus med disk och bord (också för de andra scenarierna)
 export function foretagBy(verk = ['servering'], silver = 60) {
   // en by med minst tio vuxna och ett hus som rymmer disken och bordet
@@ -185,12 +190,13 @@ export function foretagBy(verk = ['servering'], silver = 60) {
   const h = SIM.husById(s, r.hus)!, i = new Set(r.tiles);
   h.fn = 'naringshus' as never; h.ag = p.id;
   s.stationer = s.stationer!.filter(t => !i.has(t.y * W + t.x));
-  s.lagren = (s.lagren ?? []).filter(z => !i.has(z.y * W + z.x));
+  s.lagren = utanLagerplats(s, r);
   s.stackar = (s.stackar ?? []).filter(a => !i.has(Math.floor(a.y) * W + Math.floor(a.x)));
   // golvet är städat: den sparade byn kan ha blod och toa-fläckar i rummet, och det enkla rummet är det scenarierna prövar (städningen prövas i stada)
   s.flackar = (s.flackar ?? []).filter(q => !i.has(q.i)); s.blod = (s.blod ?? []).filter(b => !i.has(Math.floor(b.y) * W + Math.floor(b.x)));
   const stall = (k: string, x: number, y: number) => { const t = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x, y, kvar: 0, inne: 1 } as unknown as SIM.Station; s.stationer!.push(t); SIM.touch(s); return t; };
-  const ok = (x: number, y: number) => [0, 1].every(d => i.has(y * W + x + d));
+  // två rutor bredvid varandra i rummet, inte i ingången och så att golvet fortfarande nås från dörren (som för en station i spelet, golvNas)
+  const ok = (x: number, y: number) => [0, 1].every(d => i.has(y * W + x + d)) && SIM.golvNas(s, r, [y * W + x, y * W + x + 1]);
   const d0 = r.tiles.find(t => ok(t % W, Math.floor(t / W)) && i.has(t + W) && i.has(t + W + 1))!;
   const disk = stall('disk', d0 % W, Math.floor(d0 / W));
   const b0 = [...r.tiles].reverse().find(t => ok(t % W, Math.floor(t / W)) && (Math.floor(t / W) > disk.y + 2 || Math.abs(t % W - disk.x) > 2))!;
@@ -198,7 +204,8 @@ export function foretagBy(verk = ['servering'], silver = 60) {
   const fin = SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!;
   SIM.laggIn(s, fin, 300, p.id);
   for (const q of vux) if (q !== p) SIM.laggIn(s, 'silver', silver, q.id);
-  s.foretag = []; const f = SIM.starta(s, p.id, verk); SIM.foretagTimme(s); SIM.finhetTimme(s);
+  // inga andra företag, och inget byn lärt sig av ett som stängts (stangning.ts) i den sparade byn
+  s.foretag = []; s.foretagLart = undefined; const f = SIM.starta(s, p.id, verk); SIM.foretagTimme(s); SIM.finhetTimme(s);
   return { s, p, f, h, r, disk, fin, vux: vux.filter(q => q !== p && !SIM.familjOf(s, p.id).includes(q)) };
 }
 
@@ -313,7 +320,7 @@ export function tvaForetag() {
   const h2 = SIM.husById(s, r2.hus)!, i = new Set(r2.tiles);
   h2.fn = 'naringshus' as never; h2.ag = p2.id;
   s.stationer = s.stationer!.filter(t => !i.has(t.y * W + t.x));
-  s.lagren = (s.lagren ?? []).filter(z => !i.has(z.y * W + z.x));
+  s.lagren = utanLagerplats(s, r2);
   s.stackar = (s.stackar ?? []).filter(a => !i.has(Math.floor(a.y) * W + Math.floor(a.x)));
   const f2 = SIM.starta(s, p2.id, ['servering']); SIM.touch(s); SIM.foretagTimme(s);
   for (const k of ['disk', 'bord']) { const t = SIM.stationSite(s, k); if (t && i.has(t.y * W + t.x)) { s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: t.x, y: t.y, rot: t.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s); } }
@@ -577,7 +584,7 @@ SCENARIER.marknad = {
       [`den öppnar ${m && (SIM.hourOf(m.t)).toFixed(1)} på byns mitt`, !!m && Math.abs(SIM.hourOf(m.t) - SIM.MARKNAD.oppnar) < 0.01],
       [`ingen går dit innan (${v0}), men när den är öppen (${v1.toFixed(2)})`, v0 === 0 && v1 > 0 && !!vv],
       [`den som kommer först och står ensam byter inget (${mat0} → ${ensam}), men när nästa kommer fram tio minuter senare byter de (${framme} benspadar)`, ensam === mat0 && framme > mat0],
-      [`där byter man (${mat0} → ${mat1} benspadar, ${m?.byten} byten), och ärendet är gjort (${v2})`, mat1 > mat0 && (m?.byten ?? 0) >= 1 && v2 === 0],
+      [`där byter man (${mat0} → ${mat1} benspadar, ${m?.byten} byten), och lusten minskar med det som byttes (${v1.toFixed(2)} → ${v2.toFixed(2)}, steg 15.1.191)`, mat1 > mat0 && (m?.byten ?? 0) >= 1 && v2 < v1 && Math.abs(v2 - v1 * Math.max(0, 1 - (b.task?.prog ?? 0) / SIM.MARKNAD.byten)) < 1e-9],
       ['på kvällen är den slut', stangd],
     ];
   },

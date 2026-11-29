@@ -1,0 +1,149 @@
+// Scenarier för fas 15, grupp 26 (steg 15.1.210–15.1.216 och 15.1.229).
+import * as SIM from '../../sim';
+import { START } from '../kor';
+import { SCENARIER, klockan, kor, medBank, medVatska, tandEld, testBy } from './hjalp';
+
+SCENARIER.utsadesbruk = {
+  lang: true,
+  text: 'Steg 15.1.210: utsädet räcker till ett fält och säljs inte. Fröna till fälten har sin rad i BRUK, och en familj utan fält behåller ett minsta fält av sin sort. En familj med 16 ärtfrön byter inte bort dem och lägger ett fält',
+  kor: () => {
+    const s = SIM.createState(6, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 7); tandEld(s);
+    for (const q of SIM.living(s)) q.tek = { ...q.tek, odling: 1 };
+    for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    SIM.put(s, 'artfron', 16, { [p.id]: 16 });
+    const rad = SIM.brukAv('artfron').id, behall = SIM.utsadeBehall(s, p, 'artfron'), betalar = SIM.payable(s, p, []).some(v => v.k === 'artfron');
+    const vill = SIM.utsade(s, 'artfron'), krukan = SIM.utsade(s, 'rolleka'), brist = SIM.froBrist(s);
+    const fam = SIM.familjOf(s, p.id).map(q => q.id); // familjen räknas från början: den som äger fröna kan dö under de två dygnen
+    kor(s, 48);
+    const falt = SIM.faltOf(s).find(f => fam.includes(f.agare!));
+    return [
+      [`ärtfröna har raden utsäde i BRUK (${rad})`, rad === 'utsade'],
+      [`familjen behåller ett minsta fält av ärtfrön (${behall} av ${SIM.ODLING.faltMin})`, behall === SIM.ODLING.faltMin * SIM.ODLING.froPerRuta],
+      ['ärtfröna finns inte bland det familjen kan betala med', !betalar],
+      [`byns utsäde av ärtfrön är ett minsta fält per familj utan fält (${vill}), och krukans frön sparas inte (${krukan})`, vill >= SIM.ODLING.faltMin && krukan === 0],
+      [`bristen är den största över sorterna, och familjens ärtfrön räknas (${SIM.kortTal(brist)})`, brist >= 0 && brist < 1],
+      [`familjen lägger ett fält (${falt ? `${falt.n} rutor ${falt.groda}` : 'inget'})`, !!falt],
+    ];
+  },
+};
+
+SCENARIER.matandel = {
+  text: 'Steg 15.1.211: byns rad för mat vägs efter hur stor del av fångsten som går till byn (wFood = wBy × andelen + wEgen × resten). I en by med fulla familjeförråd samlar färre för byn när andelen är 0,06 än när allt går till byn, och de andra tar projekt',
+  kor: () => {
+    const by = (andel: number) => {
+      const s = SIM.cloneState(testBy(10)); klockan(s, 10);
+      const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen && !p.gast);
+      for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); // byn äger nästan ingen mat (som i 4634, där byn ägde 1 %) ...
+      for (const p of vuxna) SIM.put(s, 'torrkott', 150, { [p.id]: 150 }); // ... och familjernas förråd är fulla
+      SIM.put(s, 'torrkott', 2);
+      for (const a of SIM.stacksOf(s)) if (!SIM.isStored(s, a.x, a.y)) a.n = 0; // inget ligger bredvid lagret och väntar
+      SIM.touch(s); s.delning = { andel };
+      let mat = 0, annat = 0;
+      for (let i = 0; i < 5; i++) for (const p of vuxna) {
+        Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined;
+        SIM.tidyTools(s); SIM.chooseTask(s, p);
+        const tk = p.task as SIM.Task | undefined;
+        if (/^(Byn behöver mat|Mer mat till förrådet)/.test(tk?.why ?? '')) mat++; else if (tk) annat++;
+      }
+      return { mat, annat };
+    };
+    const lite = by(0.06), allt = by(1);
+    return [
+      [`med andelen 0,06 samlar färre för byn (${lite.mat} val) än när allt går till byn (${allt.mat})`, lite.mat < allt.mat],
+      [`de andra valen är annat arbete (${lite.annat} val)`, lite.annat > 0],
+    ];
+  },
+};
+
+SCENARIER.receptvatten = {
+  lang: true,
+  text: 'Steg 15.1.214: vatten hämtas till alla recept som tar vatten. En by med ett bryggkar, bär och en som kan vinet hämtar vatten och brygger',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 9); tandEld(s); SIM.setAmount(s, 'ved', 100);
+    const vuxna = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
+    for (const q of vuxna) q.tek = { bryggkar: 1 }; // inget annat recept med vatten (krukan skulle koka vatten)
+    const kar = medBank(s, 'bryggkar');
+    SIM.setAmount(s, 'bar', 30); SIM.setAmount(s, 'torrkott', 400); // maten räcker över bufferten, så bären får bryggas
+    const sack = SIM.addTool(s, 'vattensack', vuxna[0]!); sack.hos = undefined; // en tom vattensäck
+    const p = vuxna[0]!, fore = SIM.bryggVal(s, p), med = SIM.vattenVal(s, p, 'odla');
+    const krokar = SIM.receptVattenKrok.vill.splice(0), utan = SIM.vattenVal(s, p, 'odla'); SIM.receptVattenKrok.vill.push(...krokar);
+    kor(s, 30);
+    const fyllt = s.stat?.['sack fylld'] ?? 0, brygt = s.stat?.brygt_vin ?? 0;
+    return [
+      [`utan vatten brygger ingen (${fore?.act ?? 'inget'}), men bryggningen vill ha vatten: ${med?.why ?? 'inget'}`, fore?.act !== 'brygga' && !!med],
+      [`utan bryggningens fråga hämtas inget vatten (${utan?.why ?? 'inget'})`, !utan],
+      [`någon fyller säcken (${fyllt} gånger)`, fyllt > 0],
+      [`vinet bryggs (${brygt} satser, ${kar.sats?.v ?? 'ingen sats'} i karet)`, brygt > 0],
+    ];
+  },
+};
+
+SCENARIER.bryggbrist = {
+  text: 'Steg 15.1.215: bryggningens poäng på Förbättra följer bristen: VAL.forbBrygga × brist × brus, där bristen är 1 − det byn har av drycken mot det den vill ha. Utan vin är bristen hel, med vin nära målet liten, och att tappa en klar sats är hela bristen',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 9);
+    const p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    p.tek = { ...(p.tek ?? {}), bryggkar: 1, kruka: 1 };
+    const kar = medBank(s, 'bryggkar');
+    SIM.setAmount(s, 'bar', 30); SIM.setAmount(s, 'torrkott', 400);
+    medVatska(s, p, 'vattensack', 'vatten', 1);
+    const b0 = SIM.bryggVal(s, p), tom = b0 ? SIM.bryggBrist(s, b0) : -1;
+    const mal = SIM.villHaAv(s, 'vin' as SIM.Materialslag);
+    medVatska(s, p, 'lerkruka_stor', 'vin', mal); // så mycket vin som byn vill ha
+    const nara = SIM.bryggBrist(s, { act: 'brygga', kar, v: 'vin' }), b1 = SIM.bryggVal(s, p);
+    kar.sats = { v: 'vin', n: 5, jas: 0, dygn: 3, klar: 1 };
+    const ny = SIM.addTool(s, 'lerkruka_stor', p); ny.hos = undefined; // en tom kruka att tappa i
+    const b2 = SIM.bryggVal(s, p), tappa = b2 ? SIM.bryggBrist(s, b2) : -1;
+    return [
+      [`utan vin brygger byn med hela bristen (${b0?.act}, ${SIM.kortTal(tom)})`, b0?.act === 'brygga' && tom === 1],
+      [`med så mycket vin som byn vill ha (${SIM.vatskaAv(s, 'vin')} av ${mal}) är bristen noll (${SIM.kortTal(nara)}), och inget vin bryggs (${b1?.act ?? 'inget'})`, nara === 0 && b1?.act !== 'brygga'],
+      [`att tappa en klar sats är hela bristen (${b2?.act}, ${SIM.kortTal(tappa)})`, b2?.act !== 'tappa' || tappa === 1],
+    ];
+  },
+};
+
+SCENARIER.forsokbrist = {
+  lang: true,
+  text: 'Steg 15.1.216: materialet till ett öppet försök räknas som projektets brist. En by med en grill, inget rep och en kock med matlagning 4 skaffar rep och prövar torkställningen',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 8); tandEld(s); SIM.setAmount(s, 'ved', 150); SIM.setAmount(s, 'torrkott', 300);
+    const vuxna = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
+    for (const q of vuxna) q.tek = { ...(q.tek ?? {}), rep: 1, grill: 1 };
+    medBank(s, 'grill');
+    SIM.setAmount(s, 'rep', 0);
+    const kock = vuxna[0]!; kock.skill.matlagning = 4;
+    SIM.projektSaknarRakna(s);
+    const saknas = s.projektSaknar?.rep, kanFore = !!SIM.forsokVal(s, kock);
+    let rep = 0, forsok = 0;
+    kor(s, 48, b => { rep = Math.max(rep, SIM.amountOf(b, 'rep')); if (SIM.living(b).some(q => q.task?.act === 'forsok' && q.task.tool === 'tork')) forsok++; });
+    const tankt = SIM.living(s).some(q => (q.tek?.tork ?? 0) > 0), tim = s.stat?.forsokTim ?? 0, gjorda = s.stat?.forsok_tork ?? 0;
+    return [
+      [`repet till försöket är projektens brist (${saknas ? `${saknas.n} rep, bristen ${SIM.kortTal(saknas.b)}` : 'inget'}), och utan rep kan ingen pröva (${kanFore ? 'kan' : 'kan inte'})`, !!saknas && saknas.n >= 1 && !kanFore],
+      [`byn skaffar rep (som mest ${rep})`, rep >= 1],
+      [`någon prövar torkställningen (${forsok} slag, ${gjorda} försök, ${SIM.kortTal(tim)} timmar) och kommer närmare den (${tankt ? 'ja' : 'nej'})`, forsok > 0 && tankt],
+    ];
+  },
+};
+
+SCENARIER.dryckvin = {
+  text: 'Steg 15.1.229: vin och öl mot törsten. De har ett värde mot törsten som är lägre än vattnets: en törstig hemma dricker vin när det finns och vattnet saknas, eller när smaken drar, men tar vattnet först, och den som följer Inget rus dricker inget vin',
+  kor: () => {
+    const s = SIM.createState(61, START); klockan(s, 12);
+    const folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), p = folk[0]!, q = folk[1]!;
+    SIM.grunda(s, q, 'blixt');
+    const tr = SIM.troOf(s, q.tro!)!; tr.bud = [{ id: 'ingetRus', t: s.now }]; q.troStyrka = 80; p.tro = undefined;
+    medVatska(s, p, 'lerkruka_stor', 'vin', 5);
+    const bara = SIM.dryckFor(s, p), bud = SIM.dryckFor(s, q);
+    p.torst = 0.2; const vin0 = SIM.vatskaAv(s, 'vin'); SIM.drickHemma(s, p); const drack = vin0 - SIM.vatskaAv(s, 'vin');
+    const kr = medVatska(s, p, 'lerkruka_mellan', 'vatten', 3);
+    const medVatten = SIM.dryckFor(s, p);
+    p.smak = { ...(p.smak ?? {}), 'm:vin': 1 }; const smak = SIM.dryckFor(s, p);
+    return [
+      [`vin och öl har ett värde mot törsten under vattnets (${SIM.dryckAv('vin')?.torst}, ${SIM.dryckAv('ol')?.torst} mot ${SIM.dryckAv('vatten')?.torst})`, (SIM.dryckAv('vin')?.torst ?? 9) < SIM.dryckAv('vatten')!.torst! && (SIM.dryckAv('ol')?.torst ?? 9) < SIM.dryckAv('vatten')!.torst!],
+      [`utan vatten väljer den törstige vinet (${bara}) och dricker (${drack} del), och törsten släcks (${SIM.kortTal(p.torst)})`, bara === 'vin' && drack === 1 && p.torst > 0.2],
+      [`den som följer Inget rus tar inget vin (${bud ?? 'inget'})`, bud !== 'vin'],
+      [`med vatten i en kruka tas vattnet först (${medVatten}), men den som gillar vin tar vinet (${smak})`, medVatten === 'vatten' && smak === 'vin' && !!kr],
+    ];
+  },
+};

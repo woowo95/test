@@ -39,7 +39,7 @@ import { blodFaktor, GADELAR, HALSA, KROPPSDELAR, Kroppsdel, SKADOR, SkadaTyp, s
 import { djurStrid, kampeSort } from './kampar';
 export type { DjurStrid } from './kampar';
 import { KLAD_SLAG, SAKER, sakNamn } from './saker';
-import { kladSkyddStrid, kladTung } from './klader';
+import { kladSkyddStrid, kladTung, type Slag } from './klader';
 import { clamp, rnd } from './slump';
 import { REL, byId, count, getRel, log, ovning, relKey, stat } from './folk';
 import { minnsRel } from './relationer';
@@ -242,13 +242,13 @@ export const MANNISKOVAPEN = VAPEN_LIST.filter(v => v === 'hand' || SAKER[v]);
 
 // ---------- slagen: vad ett vapen gör med kroppen ----------
 // skada = skadan i SKADOR efter graden (den första vars gräns graden når, från slutet)
-type Slag = 'hugg' | 'stick' | 'slag' | 'bett' | 'riv';
-const SLAGEN: Record<Slag, { namn: string; skada: [number, SkadaTyp][] }> = {
+// skyddSom = slaget kläderna tar emot som (klorna skyddas som ett hugg, steg 15.1.177)
+const SLAGEN: Record<Slag, { namn: string; skada: [number, SkadaTyp][]; skyddSom?: Slag }> = {
   hugg: { namn: 'Hugg', skada: [[0, 'skarsar']] },
   stick: { namn: 'Stick', skada: [[0, 'skarsar'], [0.35, 'sticksar']] }, // ett djupt stick blöder mer (steg 3.7.2)
   slag: { namn: 'Slag', skada: [[0, 'blamarke'], [0.3, 'krossar'], [0.65, 'benbrott']] },
   bett: { namn: 'Bett', skada: [[0, 'bett']] },
-  riv: { namn: 'Riv', skada: [[0, 'klos']] }, // klorna river (björnen, steg 9.5.13; hunden och katten senare)
+  riv: { namn: 'Riv', skada: [[0, 'klos']], skyddSom: 'hugg' }, // klorna river (björnen, steg 9.5.13; hunden och katten senare)
 };
 // ett hårt slag mot huvudet blir hjärnskakning (steg 3.7.2)
 const skadaAv = (sl: Slag, g: number, d: Kroppsdel): SkadaTyp => {
@@ -878,7 +878,7 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   if (TRAFFDEL_PROV.del) d = TRAFFDEL_PROV.del; // scenarierna prövar en träff på en viss del
   let g = skada0 * (1 + (a.st.styrka - 10) * STRID.styrka) * (1 - STRID.slump / 2 + slump(st) * STRID.slump);
   let kl: string | undefined;
-  for (const c of b.klader) { const sk = SKYDD[c]; if (sk?.delar.includes(d)) { g *= 1 - (sk.tar[sl] ?? 0); kl = c; } }
+  for (const c of b.klader) { const sk = SKYDD[c]; if (sk?.delar.includes(d)) { const t = sk.tar[SLAGEN[sl].skyddSom ?? sl] ?? 0; g *= 1 - t; if (t > 0) kl = c; } } // plagget tog slaget bara om det skyddar mot det (steg 15.1.177)
   g *= 1 - sortAv(b).skydd; // päls och hud (KAMPAR)
   g = Math.min(1, g);
   // brottningen: slaget gör lika ont som annars, men såret blir litet (steg 9.2.92 och B.63)

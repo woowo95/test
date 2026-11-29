@@ -11,7 +11,8 @@ import { balans } from './balans';
 import { KROPP, count, forstaGang, log } from './folk';
 import { isSick, SJUK } from './sjukdom';
 import { HALSA, hemma, salvaKrok, teKrok, vattenKrok } from './halsa';
-import { teVarme } from './varme';
+import { teVarme, varm } from './varme';
+import { KATEGORIER } from './ratter';
 
 // örtteet (steg 9.5.8, Hälsosystemet i detalj: Teet och salvan): den som fryser eller är sjuk och är i byn dricker en del ur en
 // kruka med te. Det värmer, och den sjuke står emot bättre en stund (SJUK.lakeort i sjukdom.ts), mer ju bättre teet är, men
@@ -28,7 +29,7 @@ const kanTe = (s: State, p: Person) => (p.te?.till ?? 0) <= s.now && hemma(s, p)
 teKrok.vill = (s, p) => kanTe(s, p) && (isSick(p, s.now) || (p.skador ?? []).some(w => w.inf !== undefined));
 teKrok.drick = (s, p) => drickTe(s, p);
 teKrok.faktor = (s, p) => teFaktor(s, p, SJUK.lakeort); // teet ger motståndet mot infektionen ett tillskott (steg 15.1.106)
-teVarme.kan = kanTe; teVarme.varm = TE.varm;
+teVarme.kan = kanTe; teVarme.varm = TE.varm; KATEGORIER.soppa.varm = TE.varm; // soppan värmer som teet (steg 15.1.206)
 export function drickTe(s: State, p: Person) {
   const k = medVatska(s, 'te');
   if (!k) return;
@@ -62,6 +63,7 @@ export const DRYCK = balans('dryck', {
   vinKvall: 1.1, olKvall: 1, // hur gärna man tar vin och öl på kvällen (steg 10.7.23)
   spritKvall: 0.8, spritSlacker: 0.1, // spriten är minst eftertraktad på kvällen och släcker nästan ingen törst (steg 10.7.26)
   mjodKvall: 1.1, // mjödet är på kvällen lika eftertraktat som vinet (steg 10.7.25)
+  vinVarde: 0.6, olVarde: 0.7, // vin och öl mot törsten (steg 15.1.229): lägre än vattnet, så att de dricks när vattnet saknas eller smaken drar
   svagVarde: 1.05, buljongVarde: 0.95, buljongSlacker: 0.5, // svagdrickan och buljongen (steg 10.7.24)
   varmDrar: 0.3, // så mycket mer man vill ha en dryck som värmer när man fryser
 });
@@ -77,8 +79,8 @@ export const VATSKOR = {
   salva: { namn: 'Salva', farg: 0x647025, i: ['naverask', 'lerkruka_liten'] },
   benlim: { namn: 'Benlim', farg: 0xbdb39b, i: ['naverask', 'lerkruka_liten'] },
   kokt: { namn: 'Kokat vatten', farg: 0x8a9c9e, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'], dryck: { slacker: 1, ren: true, torst: DRYCK.koktVarde, stat: 'koktDrucket' }, sar: 'kokt' }, // kokat i en lerkruka (steg 9.5.25): rent, till såren och att dricka
-  vin: { namn: 'Vin', farg: 0x521100, i: ['lerkruka_stor', 'tunna'], haller: 40, dryck: { slacker: DRYCK.vinSlacker, kvall: DRYCK.vinKvall, alkohol: 0.35, stat: 'drack_vin' } }, // vinet (steg 9.6.12, brygg.ts): i stora krukor, blir bättre med tiden
-  ol: { namn: 'Öl', farg: 0x906f0f, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, kvall: DRYCK.olKvall, alkohol: 0.25, stat: 'drack_ol' } }, // ölet (steg 9.6.13, brygg.ts): i stora krukor, håller sex dygn
+  vin: { namn: 'Vin', farg: 0x521100, i: ['lerkruka_stor', 'tunna'], haller: 40, dryck: { slacker: DRYCK.vinSlacker, torst: DRYCK.vinVarde, kvall: DRYCK.vinKvall, alkohol: 0.35, stat: 'drack_vin' } }, // vinet (steg 9.6.12, brygg.ts): i stora krukor, blir bättre med tiden
+  ol: { namn: 'Öl', farg: 0x906f0f, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, torst: DRYCK.olVarde, kvall: DRYCK.olKvall, alkohol: 0.25, stat: 'drack_ol' } }, // ölet (steg 9.6.13, brygg.ts): i stora krukor, håller sex dygn
   saft: { namn: 'Saft', farg: 0x742a01, i: ['lerkruka_mellan'], haller: 2, dryck: { slacker: DRYCK.slacker, torst: DRYCK.saftVarde, tanke: ['Drack saft', DRYCK.saftGlad, DRYCK.saftTim], stat: 'saftDrucken', forsta: '{namn} drack byns första saft.' } }, // bär krossade i en mellanstor kruka (steg 9.6.9): den första drycken, håller två dygn
   mjolk: { namn: 'Mjölk', farg: 0xbdb39b, i: ['lerkruka_liten', 'lerkruka_mellan'], haller: 1, dryck: { slacker: DRYCK.slacker, torst: DRYCK.mjolkVarde, mat: { protein: DRYCK.mjolkProtein, fett: DRYCK.mjolkFett }, stat: 'mjolkDrucken', forsta: '{namn} drack byns första getmjölk.' } }, // getmjölken (steg 9.8.8, boskap.ts): håller ett dygn
   black: { namn: 'Bläck', farg: 0x24201d, i: ['lerkruka_liten'] }, // sot av kol och vatten (steg 10.6.4): en liten kruka räcker till 2 blad
@@ -157,7 +159,7 @@ export function drickHemma(s: State, p: Person, k?: string) {
 // det en del av drycken gör med den som dricker
 function drack(s: State, p: Person, v: VatskaId, d: DryckDef) {
   p.torst = Math.min(1, p.torst + d.slacker);
-  if (d.varm && p.warm < KROPP.fryser) p.warm = Math.min(1, p.warm + d.varm);
+  varm(p, d.varm);
   if (d.mat) { const n = naringOf(p); n.protein = Math.min(1, n.protein + (d.mat.protein ?? 0)); n.fett = Math.min(1, n.fett + (d.mat.fett ?? 0)); p.hunger = mattnad(n); }
   if (d.tanke) tanke(p, 'dryck', s.now, { text: d.tanke[0], v: d.tanke[1], tid: d.tanke[2] * HOUR });
   count(s, d.stat); specialTanke(s, p, { [v]: 1 }); // byns egen dryck (steg 10.7.29)

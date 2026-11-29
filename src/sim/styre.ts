@@ -495,8 +495,8 @@ export function utvisa(s: State, q: Person, av: Person, varfor: string) {
 function drivUt(s: State, q: Person) {
   sattFlyttSkal(s, q);
   const mat = foodOf(s);
-  leave(s, q);
-  radKrok.utflytt(s, 1, { delar: { hunger: 0, fredlos: true }, mat: mat - foodOf(s), med: [q] });
+  const bar = leave(s, q);
+  radKrok.utflytt(s, 1, { delar: { hunger: 0, fredlos: true }, mat: mat - foodOf(s), med: [q], bar }); // med det hen bär (steg 15.1.192)
 }
 export function slutarStyre(s: State, varfor: string) {
   const st = s.styre!, h = st.historia[st.historia.length - 1], l = byId(s, st.ledare!);

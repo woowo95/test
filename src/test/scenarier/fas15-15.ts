@@ -99,7 +99,7 @@ SCENARIER.stampar = {
 };
 
 SCENARIER.hagvatten = {
-  text: 'Steg 15.1.144: hagen räknar vattnet. Ett löst får som dricker vid sjön vallas inte in i en hel hage som inte når vattnet och saknar ho; byn vill ha en ho där så snart den har betesdjur, och när hon står klar med vatten leds fåret in. Platsen för en ny hage väljs närmare vattnet',
+  text: 'Steg 15.1.144 och 15.1.198: hagen räknar vattnet. Ett löst får som dricker vid sjön vallas inte in i en hel hage som inte når vattnet och saknar ho; byn vill ha en ho där så snart den har betesdjur, och när hon står klar med vatten leds fåret in. Platsen för en ny hage väljs närmare vattnet. En by med två krukor och en hage med tom ho fyller hon inom en timme, märker inte ut en ny hage och mister inget djur av törst',
   kor: () => {
     let b: ReturnType<typeof medHage>;
     for (let i = 0; i < 6; i++) { b = medHage(1, i); if (!b || !SIM.hageVidVatten(b.s, b.h)) break; }
@@ -113,7 +113,26 @@ SCENARIER.hagvatten = {
     const n = SIM.hageSida(s), land = SIM.djupOf(s.seed).land, avst = (at?: { x: number; y: number }) => at ? land[at.y * SIM.W + at.x] : Infinity;
     const utanVikt = avst(SIM.faltSite(s, n, n * n)), medVikt = avst(SIM.faltSite(s, n, n * n, false, SIM.HAGE.vattenVikt));
     const blot = SIM.hageDygn(s, h, 1), efter = SIM.vallaVal(s, p); if (efter) SIM.vallaKlar(s, p, efter.id);
+    // steg 15.1.198: en by med två krukor, en hage med tom ho och fyra djur: hon fylls inom en timme, ingen ny hage märks ut och
+    // inget djur dör av törst på ett dygn
+    let c: ReturnType<typeof medHage>;
+    for (let i = 0; i < 6; i++) { c = medHage(4, i); if (!c || !SIM.hageVidVatten(c.s, c.h)) break; }
+    const k = c && !SIM.hageVidVatten(c.s, c.h) ? c.s : undefined, kh = c?.h, kp = k && SIM.siteHo(k);
+    let fylldEfter = -1, nyaHagar = 0, torstDoda = 0, salda = 0;
+    if (k && kh && kp && c) {
+      k.stationer = [...(k.stationer ?? []), { id: k.nextStation = (k.nextStation ?? 0) + 1, k: 'vattenho', x: kp.x, y: kp.y, kvar: 0, vatten: 0 } as unknown as SIM.Station]; SIM.touch(k);
+      for (let i = 0; i < 2; i++) SIM.addTool(k, 'lerkruka_mellan', c.p);
+      SIM.setAmount(k, 'torrgras', 60); tandEld(k);
+      for (const d of SIM.tamdjurOf(k)) { d.hage = kh.id; d.torst = 1; }
+      const t0 = k.now, h0 = SIM.hagarOf(k).length, d0 = k.stat?.tamDog_torst ?? 0, f0 = k.stat?.hoFylld ?? 0;
+      kor(k, 24, b => { if (fylldEfter < 0 && (b.stat?.hoFylld ?? 0) > f0) fylldEfter = (b.now - t0) / SIM.MIN; });
+      nyaHagar = SIM.hagarOf(k).length - h0; torstDoda = (k.stat?.tamDog_torst ?? 0) - d0;
+      salda = 2 - SIM.tingOf(k).filter(q => q.k === 'lerkruka_mellan').length;
+    }
     return [
+      [`en by med två krukor och en hage med tom ho och fyra djur (${k ? SIM.tamdjurOf(k).length : 0} djur)`, !!k && !!kp],
+      [`hon fylls inom en timme (${fylldEfter < 0 ? 'aldrig' : `efter ${Math.round(fylldEfter)} min`})`, fylldEfter >= 0 && fylldEfter <= 60],
+      [`ingen ny hage märks ut på ett dygn (${nyaHagar}) och inget djur dör av törst (${torstDoda}); krukorna är kvar (${salda} borta)`, nyaHagar === 0 && torstDoda === 0 && salda === 0],
       [`utan ho räcker hagen inga dygn för fåret (${SIM.kortTal(torr)})`, torr === 0],
       [`fåret vallas inte in (${fore ? 'valt' : 'inte valt'}, ${inne ? 'inne' : 'löst'})`, !fore && !inne],
       [`byn vill ha en ho i hagen innan djuren står där (brist ${brist})`, brist > 0],
