@@ -1,5 +1,8 @@
 // Scenarier för fas 15, grupp 22 (steg 15.1.191–15.1.194 och 15.1.202).
 import * as SIM from '../../sim';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 import { SCENARIER, testBy } from './hjalp';
 import { flyttaUt } from '../../sim/humor';
 import { fardFramme } from '../../sim/byhandling';
@@ -103,6 +106,30 @@ SCENARIER.foretagkop = {
     return [
       [`ett företag som inte sålt något på tio dygn får inget bud (högst ${tomt.toFixed(0)} mot ${otankt.toFixed(0)} utan prov, köpare ${bud?.name ?? "ingen"})`, tomt === 0 && !bud && otankt > 0],
       [`det som inte prövats räknas med byns tänkta efterfrågan (${otankt.toFixed(0)}), och det som sålt räknas med det, högst den tänkta (${salde.toFixed(0)})`, salde >= tomt && Math.abs(salde - otankt) < 1e-6],
+    ];
+  },
+};
+
+// länkarna i grannätet som bara går åt ena hållet
+function ensidiga(vl: SIM.Varlden | undefined) {
+  const byar = new Map((vl?.platser ?? []).filter(q => q.k === 'by').map(q => [q.nr, q] as const));
+  let n = 0;
+  for (const p of byar.values()) for (const g of p.grannar ?? []) { const q = byar.get(g.nr); if (q && !q.grannar?.some(x => x.nr === p.nr)) n++; }
+  return n;
+}
+SCENARIER.grannatspar = {
+  text: 'Steg 15.1.202: grannätet åt båda hållen gäller också sparade världar. En sparad by (1511-10) vars grannät bara går åt ena hållet har inga ensidiga länkar efter att den lästs in',
+  kor: () => {
+    const fil = fileURLToPath(new URL('../../../test/facit-byar/1511-10.json.gz', import.meta.url));
+    const ra = JSON.parse(gunzipSync(readFileSync(fil)).toString('utf8')) as SIM.State, v = ra.v ?? 1;
+    // som en värld sparad före steg 15.1.142: länkarna baklänges finns inte, och byn är sparad före uppgraderingen
+    for (const q of ra.varld?.platser ?? []) if (q.grannar) q.grannar = q.grannar.filter(g => !g.bak);
+    ra.v = Math.min(v, 71);
+    const fore = ensidiga(ra.varld);
+    const s = SIM.migrate(ra), efter = ensidiga(s.varld), byar = (s.varld?.platser ?? []).filter(q => q.k === 'by').length;
+    return [
+      [`den sparade världen har byar i grannätet (${byar}; ${fore} ensidiga länkar när den sparades)`, byar > 1 && fore > 0],
+      [`efter inläsningen är inga länkar ensidiga (${efter})`, efter === 0],
     ];
   },
 };
