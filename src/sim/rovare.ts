@@ -1046,7 +1046,8 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
     tk.why = why;
     // den som hämtar stenar eller pilar (tk.hamta) går till stacken först: då flyttas platsen hen sedan går till (tk.site), inte vägen (steg 15.1.189)
     const hamtar = !!(tk.hamta && tk.site), dx0 = hamtar ? tk.site!.x : tk.tx, dy0 = hamtar ? tk.site!.y : tk.ty;
-    if (Math.hypot(dx0 - m.x, dy0 - m.y) > 1.5) { const at = strid || mot && !vantar ? freeNear(s, m.x, m.y) : radRuta(s, m.x, m.y, star); /* man går dit på land, aldrig ut i vattnet */ if (Math.hypot(dx0 - at.x, dy0 - at.y) > 0.6) { if (!hamtar) { tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined; } else tk.site = { x: at.x, y: at.y }; } }
+    const tagen = star.has(tileOf(dx0, dy0)); // någon före i raden står redan på rutan: en ny väljs, också den bredvid (steg B.49)
+    if (Math.hypot(dx0 - m.x, dy0 - m.y) > 1.5 || tagen) { const at = strid || mot && !vantar ? freeNear(s, m.x, m.y) : radRuta(s, m.x, m.y, star); /* man går dit på land, aldrig ut i vattnet */ if (Math.hypot(dx0 - at.x, dy0 - at.y) > 0.6 || tagen && tileOf(at.x, at.y) !== tileOf(dx0, dy0)) { if (!hamtar) { tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined; } else tk.site = { x: at.x, y: at.y }; } }
     star.add(hamtar ? tileOf(tk.site!.x, tk.site!.y) : tileOf(tk.tx, tk.ty));
   });
   // hjälparna följer raden och står kvar bakom den (steg B.14)
