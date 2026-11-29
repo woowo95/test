@@ -21,6 +21,7 @@ import { KAST, SLAGSMAL, STRID, VAPEN, Vapen, Uppstallning, ammoHar, chansMot, d
 import { isLight } from './tid';
 import { H, HOUR, Jaktforsok, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { getMap, hash } from './karta';
+import { KAMPAR, type KampeSortId } from './kampar';
 import { trorOm } from './minne';
 import { kroppFart } from './gang';
 import { snoPaMarken, vaderNu } from './vader';
@@ -60,6 +61,7 @@ export const JAKT = balans('jakt', {
   bett: 0.15, bettGrad: 0.06, // den som griper en kanin med händerna blir biten med den här chansen och graden
   bytesNara: 4, // bytets värde i valet delas med 1 + avståndet (rutor) delat med detta (steg 10.2.37)
   fly: 6, // så långt (rutor) flyr gruppen bort från jägaren när den skräms (steg 4.5.4.1), och då får jägaren smyga sig nära igen
+  fara: 3, // bytets värde minskar med så här mycket gånger faran: chansen att det vänder sig mot jägaren gånger (djurets styrka / jägarens)² (steg 15.1.223)
 });
 // motvinden (steg 6.6.7): djuren känner lukten av jägaren när vinden blåser från hen mot dem och ser hen då på längre håll,
 // i motvind på kortare; ju hårdare det blåser, desto större skillnad. Den som kan det (kunskapen motvind) går runt och
@@ -160,7 +162,10 @@ export function jaktForsok(s: State, p: Person, tk: Task, t = s.now): number {
     const dd = Math.hypot(d.x - tk.tx, d.y - tk.ty);
     if (dd >= r || heligtAvstar(s, p, d.art, svalt)) return; // det heliga djuret jagas inte, utom i svält (steg 10.3.15)
     // det fällda djurets värde, ur artens rad i DJUR: en hare är DJUR.kanin.mat fällt vilt (steg 15.1.131)
-    const rad = (DJUR as Record<string, { sak: string }>)[d.art], v = grundvarde(rad?.sak ?? 'vilt') * (d.art === 'kanin' ? DJUR.kanin.mat : 1) / (1 + dd / JAKT.bytesNara);
+    // faran (steg 15.1.223): ett djur som kan vända sig mot jägaren (anfall i FLOCKARTER) är mindre värt att jaga ju starkare det är
+    // mot jägaren, i kvadrat, så att den svage (barnet, den gamle) sällan går mot vildsvinet. Ingen åldersgräns: det är kroppen
+    const fl = FLOCKARTER[d.art], fara = fl?.tal.anfall ? fl.tal.anfall * (KAMPAR[d.art as KampeSortId].kropp!.styrka / Math.max(1, stat(p, 'styrka', s.now))) ** 2 : 0;
+    const rad = (DJUR as Record<string, { sak: string }>)[d.art], v = grundvarde(rad?.sak ?? 'vilt') * (d.art === 'kanin' ? DJUR.kanin.mat : 1) / (1 + dd / JAKT.bytesNara) * Math.max(0, 1 - JAKT.fara * fara);
     if (v > bv) { bv = v; m = d; }
   };
   for (const d of dj) prova(d, md);

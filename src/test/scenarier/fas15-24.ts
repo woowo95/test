@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 24 (stegen 15.1.198–15.1.225).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, tandEld, testBy } from './hjalp';
+import { SCENARIER, jaktFran, klockan, tandEld, testBy } from './hjalp';
 
 SCENARIER.oxkon = {
   text: 'Steg 15.1.203: oxen är alltid en hane. Oxar som kommer till byn, köpta eller nya, är hanar, också när byn redan har en oxe, och en oxe i en gammal sparfil som stod som hona räknas som hane',
@@ -50,6 +50,45 @@ SCENARIER.jaktlangt = {
     return [
       [`i ${langt.seed} ligger grupperna långt bort (${naraGrupper.sort((x, y) => x - y).join(', ')} rutor), och jägaren gör ett försök ${a.forsok < 0 ? 'aldrig' : `${Math.round(a.forsok)} rutor från byn`} (hen letade som längst ${Math.round(a.langst)} rutor bort)`, a.forsok > 45],
       [`i en by med harar nära (${gN.sort((x, y) => x - y).join(', ')} rutor) gör jägaren ett försök ${b.forsok < 0 ? 'aldrig' : `${Math.round(b.forsok)} rutor från byn`} och letade som längst ${Math.round(b.langst)} rutor bort`, b.forsok >= 0 && b.forsok < 40 && b.langst < 40],
+    ];
+  },
+};
+
+SCENARIER.barnjakt = {
+  text: 'Steg 15.1.223: barnen och de farliga djuren. Barn kan jaga, men faran väger tyngre i ett barns val, eftersom barnet är svagare: barn på 11 och 12 år jagar haren, men sällan vildsvinet som en vuxen går mot',
+  kor: () => {
+    const s0 = SIM.createState(6, START); klockan(s0, 10);
+    const p0 = SIM.living(s0).find(q => SIM.ageOf(q, s0.now) >= SIM.ALDER.vuxen)!, tiles = SIM.getMap(s0.seed).tiles;
+    // platser med en hare och ett vildsvin inom räckhåll (haren 2–5 rutor bort, vildsvinet 4–12)
+    const platser: { t: number; x: number; y: number }[] = [];
+    for (let i = 0; i < 2000 && platser.length < 12; i++) {
+      const t = s0.now + i * SIM.HOUR / 4, hararna = SIM.djurOf(s0, t, []), svin = SIM.flockOf(s0, SIM.FLOCKARTER.vildsvin, t, []);
+      for (const v of svin) {
+        const h = hararna.find(q => { const d = Math.hypot(q.x - v.x, q.y - v.y); return d > 4 && d < 9; });
+        if (!h) continue;
+        const x = h.x + (v.x - h.x) * 0.35, y = h.y + (v.y - h.y) * 0.35;
+        if (SIM.inMap(Math.floor(x), Math.floor(y)) && tiles[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && !SIM.blocked(s0, x, y)) { platser.push({ t, x, y }); break; }
+      }
+    }
+    // jägaren i en ålder: vad hen väljer på var och en av platserna
+    const val = (alder: number) => {
+      const r = { svin: 0, hare: 0, annat: 0 };
+      for (const pl of platser) {
+        const s = SIM.cloneState(s0); s.now = pl.t;
+        const p = SIM.byId(s, p0.id)!; p.born = s.now - alder * SIM.DAY; p.x = pl.x; p.y = pl.y;
+        const tk = jaktFran(s, p, 'flintspjut', pl); SIM.jaktForsok(s, p, tk);
+        const art = tk.jf ? SIM.flockArtAv(tk.jf.id)?.art ?? (SIM.arFagel(tk.jf.id) ? 'fagel' : 'hare') : 'inget';
+        if (art === 'vildsvin') r.svin++; else if (art === 'hare') r.hare++; else r.annat++;
+      }
+      return r;
+    };
+    const vuxen = val(30), barn11 = val(11), barn12 = val(12), n = platser.length;
+    const t = (r: { svin: number; hare: number; annat: number }) => `${r.svin} vildsvin, ${r.hare} harar, ${r.annat} annat`;
+    return [
+      [`${n} platser med en hare och ett vildsvin inom räckhåll`, n >= 6],
+      [`en vuxen går ofta mot vildsvinet (${t(vuxen)})`, vuxen.svin >= n / 2],
+      [`barn på 11 och 12 år jagar haren (${t(barn11)}; ${t(barn12)})`, barn11.hare + barn12.hare >= n],
+      [`och går sällan mot vildsvinet`, barn11.svin + barn12.svin <= Math.max(1, (vuxen.svin * 2) / 4)],
     ];
   },
 };
