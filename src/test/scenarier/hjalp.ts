@@ -83,6 +83,9 @@ export const testBy = (minDygn: number, villkor?: (s: State) => boolean): State 
   for (const f of filer) { const b = lasBy(dir + f![0]); if (folk(b) && (!villkor || villkor(b))) return b; }
   return korBy(1, minDygn).s;
 };
+// världen utan färder på vägen: testbyarna sparas mitt i livet, och en by kan ha de flesta av sitt folk ute på färder; proven för
+// en färd räknar med en by som kan skicka folk (de som var ute räknas som hemma igen)
+export const utanFarder = (s: State): State => { const vl = s.varld; if (vl) { vl.farder = (vl.farder ?? []).filter(f => f.flytt); if (vl.ko) vl.ko = vl.ko.filter(q => q.typ !== 'fardFram' && q.typ !== 'fardHem' && q.typ !== 'gruvUpp'); } return s; };
 // testbyn efter minDygn med världen dygn fram i tiden: räknas en gång per process och delas av scenarierna (en kopia var)
 const VARLDAR = new Map<string, State>();
 export const varldEfter = (minDygn: number, dygn: number): State => {

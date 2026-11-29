@@ -101,7 +101,7 @@ import { projektSaknarRakna } from './projekt';
 import { handelSteg, handlarVantarTimme, handlaKlar, handelsMalRakna, handelsTill, handlarPlats, handlarTornado, pratMedHandlare } from './handel';
 import { vaktSteg } from './vakt';
 import { JAKT, jaktBar, jaktFallt, jaktForsok, jaktKlar } from './jakt';
-import { bristSteg, frysFaktor, naringSjunker, skorbjugg, trottFaktor } from './naring';
+import { NARINGBAL, bristSteg, frysFaktor, naringSjunker, skorbjugg, trottFaktor, type NaringVillkor } from './naring';
 import { stepByggnader } from './byggnader';
 import { BYN, sumOf } from './egendom';
 import { vaggRensa, husKlart, avail, takeForHouse, bitFri, buildJob, finishDorr, needOf, noteKom, siteOf, wearBuild, workOn } from './bygg';
@@ -135,7 +135,7 @@ import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudH
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
 import { LARM, handelse, larma } from './rykten';
-import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, hemma, lakerFullt, lamnaAv, vardKlar, vardMal } from './halsa';
+import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, harOppnaSar, hemma, lakerFullt, lamnaAv, vardKlar, vardMal } from './halsa';
 import { bordPlats, fullBorda, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ryggKorg, ryms, slitRygg, stepKlader } from './utrustning';
 import { dragdjurBredvid, fartI, fordonI, rymsI } from './fordon';
 import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
@@ -779,11 +779,23 @@ export function nyVarme(w: number, v: ReturnType<typeof varmeDelar>, dt: number)
   if (r.under) return clamp(w + dt * r.netto, 0, 1);
   return clamp(w + dt * (v.hetta + r.netto) - r.svalnar, 0, KROPP.maxVarm);
 }
+// det som får näringen att sjunka fortare (steg 15.1.209, NARINGFAKTORER i naring.ts): tungt arbete, kylan, läkningen och
+// graviditeten och amningen. Gästerna räknas likadant (gastvardag.ts)
+export function naringVillkor(p: Person, now: number, vs = viloSlag(p)): NaringVillkor {
+  const arbete = vs === 'restArbete';
+  return {
+    arbete: arbete ? 1 : 0,
+    svett: arbete && p.warm > KROPP.forVarm ? 1 : 0,
+    kyla: clamp((KROPP.fryser - p.warm) / KROPP.fryser, 0, 1),
+    lakning: isSick(p, now) || harOppnaSar(p) ? 1 : 0,
+    gravid: p.pregnantSince !== undefined || p.lastBirth !== undefined && now - p.lastBirth < NARINGBAL.ammaTim * HOUR ? 1 : 0,
+  };
+}
 function needsStep(s: State, p: Person, a: number, dtSec: number, coldRate: number, inRum: Map<number, number>, temp: number) {
   const now = s.now;
   const vs = viloSlag(p);
   // mättnaden är en sammanfattning av näringen (steg 2.6.1); den som är för varm och arbetar tungt tappar salt (steg 2.6.2)
-  naringSjunker(p, dtSec / HOUR_S * (a < ALDER.matBarn ? KROPP.hungerBarn : 1), KROPP.hungerTim, vs === 'restArbete' && p.warm > KROPP.forVarm);
+  naringSjunker(p, dtSec / HOUR_S * (a < ALDER.matBarn ? KROPP.hungerBarn : 1), KROPP.hungerTim, naringVillkor(p, now, vs)); // fortare efter vad hen gör (steg 15.1.209)
   bristSteg(p, now);
   const vt = vilaTim(p, vs, a), kudde = tillbehorVila(s, p); // den som sover på en kudde vilar fortare (steg 13.3.1)
   p.rest = clamp(p.rest + dtSec / HOUR_S * vt * (vt > 0 ? kudde : 1), 0, 1);
@@ -847,7 +859,7 @@ function healthStep(s: State, p: Person, a: number, ai: number, dtSec: number) {
   // kroppen som slits ut (Gompertz, per år = per dygn). Olyckorna kommer bara ur OLYCKOR och OLYCKOR_LAGE (halsa.ts), så den här
   // döden är ålderdom, och för de små en barnsjukdom (steg 15.1.111, Döden)
   const q = KROPP.dodBas + KROPP.dodAlder * Math.exp(KROPP.dodTakt * a) + (a < ALDER.barnsjuk ? KROPP.dodBarn : 0);
-  if (chance(s, q / 86400, dtSec, 'halsa', p)) { die(s, p, a < ALDER.barnsjuk ? 'barnsjukdom' : 'alderdom'); return true; }
+  if (chance(s, q / 86400, dtSec, 'halsa', p)) { die(s, p, a < ALDER.barnsjuk ? 'barnsjukdom' : a < ALDER.alderdom ? 'utsliten' : 'alderdom'); return true; } // före 60 när kroppen gav upp (steg 15.1.224)
   const dod = halsaSteg(s, p, dtSec); // kroppen: olyckor i farligt arbete, blödning och läkning (steg 2.5.1)
   if (dod) { die(s, p, dod); if (dod === 'bistick') binDod(s, p); fearPlace(s, p, DODSORSAKER[dod].text); return true; }
   return false;

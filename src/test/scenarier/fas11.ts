@@ -1,12 +1,13 @@
 // Scenarier för fas 11: världen.
 import * as SIM from '../../sim';
 import { fardPost, flyttFramNu, flyttPoster } from './fas15-11';
-import { medVatska, nyInvanare, SCENARIER, varldEfter, klockan, kor, korTills, medHus, packatSomISpelet, rovarGang, setItems, testBy, friskaVuxna, naraGranne, utanWebblasare } from './hjalp';
+import { medVatska, nyInvanare, SCENARIER, varldEfter, klockan, kor, korTills, medHus, packatSomISpelet, rovarGang, setItems, testBy, utanFarder, friskaVuxna, naraGranne, utanWebblasare } from './hjalp';
 import { START } from '../kor';
 import { farg, iPaletten } from '../../palett';
 import { lasBy, minnesBas, sparaBy } from '../../ui/lagring';
 import { readFileSync } from 'node:fs';
 import * as VB from '../../ui/varldbild';
+import { grundPergament, ritaPergament } from '../../ui/pergament';
 import { createHash } from 'node:crypto';
 import { kanonisk } from '../pool';
 import { setByn, ui, gaIn, gaHem, huvud, hem } from '../../ui/lage';
@@ -1472,7 +1473,7 @@ SCENARIER.bynvet = {
 };
 
 SCENARIER.kartlager = {
-  text: 'Två lager på världskartan (steg 11.4.7, bynsKarta i ort.ts och ritaVarld i ui/varldbild.ts): det byn känner ritas tydligt, ryktena som grå områden och resten blekt, och en hemlig plats syns först när byn har ett rykte om den',
+  text: 'Två lager på världskartan (steg 11.4.7, bynsKarta i ort.ts och ritaPergament i ui/pergament.ts, steg 15.1.187): det byn känner ritas tydligt, ryktena som grå områden och resten blekt, och en hemlig plats syns först när byn har ett rykte om den',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, v = SIM.varldMark(s)!, K = VB.VK, [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const langt = vl.platser!.filter(x => x.by !== vl.huvud && !SIM.iNaromradet(s, x.nr) && !(SIM.LANDMARKEN[x.k] as SIM.LandmarkDef).folk), kand = langt[0]!, rykt = langt.find(x => Math.hypot(x.x - kand.x, x.y - kand.y) > 4)!;
@@ -1486,11 +1487,13 @@ SCENARIER.kartlager = {
     const lag = (x: number, y: number) => VB.lager(kn, kSet, v.w, x, y);
     const o = kn.rykten.find(r => r.nr === rykt.nr);
     // ritat: en blek ruta har det ljusa mönstret, en känd ruta inte
-    const bild = VB.ritaVarld(vl, v, kn), utan = VB.ritaVarld(vl, v);
+    const bild = ritaPergament(vl, v, kn), utan = ritaPergament(vl, v); // världskartan är pergamentkartan (steg 15.1.187)
     const px = (bb: typeof bild, x: number, y: number) => { const i = (y * bb.w + x) * 4; return `${bb.data[i]},${bb.data[i + 1]},${bb.data[i + 2]}`; };
     const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
     let blek = -1, bx = 0, by = 0;
-    for (let y = 0; y < v.h && blek < 0; y++) for (let x = 0; x < v.w; x++) if (lag(x, y) === 'blek' && !vl.platser!.some(q => q.x === x && q.y === y)) { blek = 1; bx = x; by = y; break; }
+    // en blek ruta där utsmyckningen över platserna (runbandet, kompassrosen, stämpeln) inte ritar: där är kartan utan lager som grunden (steg 15.1.187)
+    const grund = grundPergament(v).b, fri = (x: number, y: number) => px(utan, x * K, y * K) === px(grund, x * K, y * K);
+    for (let y = 0; y < v.h && blek < 0; y++) for (let x = 0; x < v.w; x++) if (lag(x, y) === 'blek' && !vl.platser!.some(q => q.x === x && q.y === y) && fri(x, y)) { blek = 1; bx = x; by = y; break; }
     const gomSynsFore = !VB.rutaText(vl, v, gom.x, gom.y, kn).includes('Gömma') && !SIM.syns(kn, gom); // kn frågar byn när den används
     SIM.larOrt(s, b!, gom.nr, SIM.O_RYKTE, 1); SIM.raknaBynVet(s);
     const kn2 = SIM.bynsKarta(s)!;
@@ -1687,7 +1690,9 @@ SCENARIER.hortkronika = {
 SCENARIER.leder = {
   text: 'Lederna (steg 11.5.1, leder.ts): många färder ger en stig som är billigare att gå och ritas på världskartan, vägarna genom den räknas om, och en led som ingen går växer igen',
   kor: () => {
-    const s = SIM.cloneState(testBy(3)), vl = s.varld!, v = SIM.varldMark(s)!;
+    const s = utanFarder(SIM.cloneState(testBy(3))), vl = s.varld!, v = SIM.varldMark(s)!;
+    // stigarna som testbyns färder trampat växer igen först, så att vägen börjar på obanad mark
+    SIM.raknaLeder(vl, v, s.now + 400 * SIM.DAY);
     const hb = SIM.byPlats(vl, vl.huvud!)!, g = hb.grannar![0]!, gp = vl.platser!.find(q => q.nr === g.nr)!;
     const a = hb.y * v.w + hb.x, b = gp.y * v.w + gp.x;
     const vag = SIM.vagMellan(vl, v, a, b, 'fots', s.now)!, rutor = SIM.vagRutor(vag, v.w), k0 = vag.kostnad, ver0 = vl.ledVer ?? 0;
@@ -2759,7 +2764,7 @@ SCENARIER.fardruta = {
 SCENARIER.handelsfard = {
   text: 'Handelsfärden mellan två byar (steg 11.6.6): en by med överflöd skickar en färd till den granne där gruppen är dyrast när resan är dragen; lasten lämnar byn när färden går, mottagaren får den och betalar när den kommer fram, och betalningen kommer hem, allt i hela tal',
   kor: () => {
-    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
     const r = vl.rader!.find(x => SIM.lever(vl, x) && SIM.radGrannar(vl, x).filter(g => g.nr !== vl.huvud).length >= 2)!;
     const gr = SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud), dyr = gr[0], billig = gr[1];
     for (const g of gr) SIM.mots(vl, r.nr, g.nr);
@@ -3050,7 +3055,7 @@ SCENARIER.flyttare = {
 SCENARIER.bygava = {
   text: 'Gåvan (steg 11.6.14): en by ger en granne det den har mest över, i hela saker, för att höja relationen; gåvan bärs dit som en färd och läggs i mottagarens förråd, och mottagarens syn höjs efter värdet (i tiotal, i hela tal och lägst 1). Huvudbyns gåvor går med sändebudet',
   kor: () => {
-    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud))!;
     const mot = SIM.radGrannar(vl, r).find(g => g.nr !== vl.huvud)!;
     SIM.mots(vl, r.nr, mot.nr);
@@ -3099,7 +3104,7 @@ SCENARIER.bygava = {
 SCENARIER.radanfall = {
   text: 'Anfall mellan två rader (steg 11.6.16): en flock ur byns styrka anfaller en granne den ser ner på; när den kommer fram avgörs anfallet av antal och utrustning mot försvararnas antal, utrustning och skydd, med utfallet i hela döda och hela saker som de överlevande bär hem',
   kor: () => {
-    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!;
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud))!;
     const mot = SIM.radGrannar(vl, r).find(g => g.nr !== vl.huvud)!;
     SIM.mots(vl, r.nr, mot.nr);
@@ -3438,7 +3443,7 @@ SCENARIER.bykrig = {
 SCENARIER.sandebud = {
   text: 'Sändebudet (steg 11.6.23): staten eller kyrkan i huvudbyn sänder en bybo med ett vänligt (+3) eller ovänligt (−6) besked till en granne, med eller utan gåva; beskedet verkar först när budet kommit fram. Grannbyarnas bud kommer ur världens kö som gäster och verkar efter samtalet med ledaren. Raden besked i BYHANDLINGAR, RESMAL.sandebud, GASTSORTER.sandebud',
   kor: () => {
-    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!;
+    const s0 = utanFarder(SIM.cloneState(testBy(3))), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!;
     const mal = grannby(vl0, hb, 0, r => !!r.syn);
     const rnr = mal.by!;
     const bud = (ton: SIM.BeskedTon | undefined, pack: Record<string, number> = { brod: 2 }) => {
@@ -4100,7 +4105,7 @@ SCENARIER.utfarder = {
 };
 
 SCENARIER.uppdragflik = {
-  text: 'Uppdragen i gränssnittet (steg 11.8.16, bynsUppdrag i uppdrag.ts, delen Uppdragen i Omvärlden och märket i ui/varldbild.ts): det byn känner till, vem som utlyst, belöningen och hur gammal uppgiften är, och ett märke på världskartan där uppdraget är',
+  text: 'Uppdragen i gränssnittet (steg 11.8.16, bynsUppdrag i uppdrag.ts, delen Uppdragen i Omvärlden och märket på pergamentkartan, ui/pergament.ts): det byn känner till, vem som utlyst, belöningen och hur gammal uppgiften är, och ett märke på världskartan där uppdraget är',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!, v = SIM.varldMark(s)!;
     for (const p of s.people) p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
@@ -4113,7 +4118,7 @@ SCENARIER.uppdragflik = {
     const lista = SIM.bynsUppdrag(s), b = lista[0];
     utanWebblasare(); setByn(s); ui.omvDel = 'uppdrag';
     const html = grannarFlik.html();
-    const utan = VB.ritaVarld(vl, v, SIM.bynsKarta(s)), med = VB.ritaVarld(vl, v, SIM.bynsKarta(s), [q.nr]);
+    const utan = ritaPergament(vl, v, SIM.bynsKarta(s)), med = ritaPergament(vl, v, SIM.bynsKarta(s), [q.nr]); // pergamentkartan (steg 15.1.187)
     let skiljer = 0, utanfor = 0;
     for (let i = 0; i < utan.data.length; i += 4) if (utan.data[i] !== med.data[i] || utan.data[i + 1] !== med.data[i + 1] || utan.data[i + 2] !== med.data[i + 2]) {
       const x = Math.floor((i / 4) % utan.w / VB.VK), y = Math.floor(i / 4 / utan.w / VB.VK);
@@ -4326,10 +4331,12 @@ SCENARIER.bro = {
   },
 };
 
+// en by med en silvergruva som två bärare hinner till och hem från (de sparade testbyarna kan ha den närmaste gruvan en vecka bort)
+const naraGruva = (b: SIM.State) => { const vl = b.varld, v = vl && SIM.varldMark(b), hem = vl && SIM.byPlats(vl, vl.huvud!); return !!v && !!hem && (vl!.platser ?? []).some(q => q.k === 'silvergruva' && (SIM.vagDygn(b, hem.y * v.w + hem.x, q.y * v.w + q.x)?.dygn ?? Infinity) <= 4); };
 SCENARIER.silvergruva = {
   text: 'Silvergruvan (steg 11.10.1, gruva.ts och RESMAL.hamta i resa.ts): silvergruvorna ligger i bergen i världen; ett sällskap som hämtar silver väljer i packskedet den tid nere som ger mest silver per dygn borta, bryter silver i hela saker så länge det ryms, kan skada sig i gruvan och delar silvret hemma',
   kor: () => {
-    const s = SIM.cloneState(testBy(3, naraGranne)), vl = s.varld!, v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!;
+    const s = utanFarder(SIM.cloneState(testBy(3, b => naraGranne(b) && naraGruva(b)))), vl = s.varld!, v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!;
     const gruvor = (vl.platser ?? []).filter(q => q.k === 'silvergruva');
     const iBerg = gruvor.every(q => SIM.MARK_IDS[v.mark[q.y * v.w + q.x]] === 'berg');
     // planen: mer bärförmåga ger mer silver, en längre väg en längre tid nere, och resan slår arbetet hemma

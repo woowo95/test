@@ -104,12 +104,12 @@ const MEDHAVT: Record<string, number> = { rotter: LIV.medhavd };
 // gud = gudens område som döden hör till (steg 4.1.5); de andra dödsfallen hör till Döden
 // foljd (steg 13.9.3): upplevelsen de levande får av dödsfallet, när foljdNar gäller (en följd som drar en sed tillbaka, foljder i SEDER)
 // efter (steg 15.1.108): texten efter sättet när den som dog av blodförlust eller kallbrand fick såret så ("efter rövarnas anfall");
-// då tas följden, guden, sorgen och räknaren från orsaken
+// då tas följden, guden, sorgen och räknaren från orsaken. Varje orsak som kan stå som ett sårs o har efter (steg 15.1.197; vakten i kor.ts)
 interface DodDef { text: string; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string }
 const DOD = {
   svalt: { text: 'av svält', gud: 'skord', sorg: true, foljd: 'svaltVidSkog', foljdNar: s => foljdKrok.skogNara(s) && foljdKrok.viltNara(s) }, // med vilt och skog nära: mot det odlade (steg 15.1.159)
   kyla: { text: 'av kyla', gud: 'vintern', sorg: true, foljd: 'frosIhjal', foljdNar: s => amountOf(s, 'ved') >= 1 }, // medan andra hade ved
-  jakt: { text: 'under en jakt', gud: 'jakt' },
+  jakt: { text: 'under en jakt', gud: 'jakt', efter: 'efter en strid med ett vildsvin' }, // jaktens sår kommer ur striden med bytet (steg 15.1.197)
   torst: { text: 'av törst' }, // steg 2.4.1
   blod: { text: 'av blodförlust' }, // steg 2.5.1
   kallbrand: { text: 'av kallbrand' }, // steg 2.5.2
@@ -119,15 +119,16 @@ const DOD = {
   magsjuka: { text: 'av magsjuka' }, matforgiftning: { text: 'av matförgiftning' }, forkylning: { text: 'av förkylning' }, // sjukdomarna (steg 9.5.1, sjukdom.ts): dödsorsaken heter som raden
   lunginflammation: { text: 'av lunginflammation' }, massling: { text: 'av mässlingen', sorg: true }, koppor: { text: 'av kopporna', sorg: true },
   alderdom: { text: 'av ålderdom' },
+  utsliten: { text: 'när kroppen gav upp' }, // kroppen som slits ut före ALDER.alderdom (steg 15.1.224)
   barnsjukdom: { text: 'av en barnsjukdom' },
-  olycka: { text: 'i en olycka' },
-  drunkning: { text: 'under isen', gud: 'vintern', sorg: true }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)
+  olycka: { text: 'i en olycka', efter: 'efter en olycka' },
+  drunkning: { text: 'under isen', gud: 'vintern', sorg: true, efter: 'efter fallet genom isen' }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)
   barnsang: { text: 'i barnsäng', gud: 'atten' },
   varg: { text: 'av vargar', gud: 'jakt', sorg: true, efter: 'efter vargarnas bett' }, // steg 3.7.1 (varg.ts)
-  bjorn: { text: 'av en björn', gud: 'jakt', sorg: true }, // steg 6.6.5 (bjorn.ts)
-  tornado: { text: 'i en tornado', gud: 'aska' }, // steg 3.8.4 (tornado.ts)
-  brand: { text: 'i en eldsvåda', gud: 'elden' },
-  bistick: { text: 'av bistick' }, // steg 10.10.22 (halsa.ts binStick) // steg 3.8.5 (brand.ts)
+  bjorn: { text: 'av en björn', gud: 'jakt', sorg: true, efter: 'efter björnens anfall' }, // steg 6.6.5 (bjorn.ts)
+  tornado: { text: 'i en tornado', gud: 'aska', efter: 'efter tornadon' }, // steg 3.8.4 (tornado.ts)
+  brand: { text: 'i en eldsvåda', gud: 'elden', efter: 'efter eldsvådan' },
+  bistick: { text: 'av bistick', efter: 'efter bisticken' }, // steg 10.10.22 (halsa.ts binStick) // steg 3.8.5 (brand.ts)
   rovare: { text: 'av rövare', gud: 'kriget', sorg: true, foljd: 'stupade', efter: 'efter rövarnas anfall' }, // steg 4.4.5 (rovare.ts)
   avrattad: { text: 'för sitt brott', gud: 'kriget' }, // dödsstraffet (steg 8.4.8)
   drap: { text: 'av våld', gud: 'kriget', efter: 'efter ett slagsmål', foljd: 'stupade' }, // den som dör på kartan i en strid utan ett STRIDSLAG dör av drap (kartstrid.ts, steg 15.1.123)

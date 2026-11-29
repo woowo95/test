@@ -902,7 +902,7 @@ const MDEF = {
     'En tystnad föll över byn: {helt} dog {orsak}, {alder} år gammal.',
     { t: 'Elden brann lågt den kvällen. {helt} hade dött {orsak}, {alder} år gammal.', om: f => f.eld === true && f.natt === true && !f.borta },
     '{helt} dog {orsak}. {Hen} hann bli {alder} år.',
-    { t: '{partner} vakade hos {helt} till slutet. {Hen} dog {orsak}, {alder} år gammal.', om: f => !!f.partner && !f.borta && ['alderdom', 'sjukdom', 'magsjuka', 'matforgiftning', 'forkylning', 'lunginflammation', 'massling', 'koppor', 'barnsjukdom', 'kallbrand', 'skorbjugg', 'svalt', 'torst', 'blod'].includes(f.orsakId as string) },
+    { t: '{partner} vakade hos {helt} till slutet. {Hen} dog {orsak}, {alder} år gammal.', om: f => !!f.partner && !f.borta && ['alderdom', 'utsliten', 'sjukdom', 'magsjuka', 'matforgiftning', 'forkylning', 'lunginflammation', 'massling', 'koppor', 'barnsjukdom', 'kallbrand', 'skorbjugg', 'svalt', 'torst', 'blod'].includes(f.orsakId as string) },
     { t: '{helt} dog {orsak}, {alder} år gammal, och lämnade {barnOrd} barn efter sig.', om: f => (f.barn as number) > 1 },
     { t: 'Snön föll när {helt} dog {orsak}. {Hen} blev {alder} år.', om: f => f.sno === true && !f.borta },
     { t: 'Mitt i natten dog {helt} {orsak}, {alder} år gammal.', om: f => f.natt === true && !f.borta },

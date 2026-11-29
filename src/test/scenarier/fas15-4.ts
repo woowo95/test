@@ -4,6 +4,7 @@ import { START } from '../kor';
 import { carryTxt } from '../../ui/hjalp';
 import { setByn } from '../../ui/lage';
 import { SCENARIER, utanWebblasare, byggare, klockan, kor, medHus, setMat, tandEld, nyInvanare, rikBy, styreTimme, tandOchFlinta, tomtForrad, treVuxna, vidForradet } from './hjalp';
+import { paborjadVager } from './fas15-27';
 
 SCENARIER.domsjalv = {
   text: 'Steg 15.1.38: ledaren som dömer för det hen själv förlorat. Loggen, krönikan och notisen säger "av henne själv" eller "av honom själv" när den drabbade är ledaren, som rättegångens rad redan gör',
@@ -142,9 +143,9 @@ SCENARIER.vaktvarm = {
 };
 
 SCENARIER.byggblir = {
-  text: 'Steg 15.1.43: bygget som påbörjas blir byggt. Stationen påbörjas på sin plats när hämtningen börjar, så att platsen ligger fast, och det som lagts vid bygget hör till det och bärs inte tillbaka till förrådet, också när den som bygger avbryts. En slöjdbänk som påbörjas blir byggd utan att materialet bärs hem igen',
+  text: 'Steg 15.1.43: bygget som påbörjas blir byggt. Stationen påbörjas på sin plats när hämtningen börjar, så att platsen ligger fast, och det som lagts vid bygget hör till det och bärs inte tillbaka till förrådet, också när den som bygger avbryts. En slöjdbänk som påbörjas blir byggd utan att materialet bärs hem igen. Den påbörjade stationen väger mer (steg 15.1.218): det som redan lagts ner kostar inget i projektvalet, så en slöjdbänk med materialet framme görs klar före ett nytt projekt som var lika mycket värt',
   // scenariot prövar bygget, inte vad som avbryter det: ingen ropar till en match (den som följer med lämnar bygget, och en påbörjad
-  // station väger i projektvalet som en ny, så hen tar inte upp den igen under de tre timmarna)
+  // station väger mer i projektvalet, steg 15.1.218, men scenariot ställer själv tillbaka den som byggde)
   env: { BALANS: 'sport.vikt=0' },
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 8); medHus(s); tandEld(s); byggare(s, 16);
@@ -182,6 +183,7 @@ SCENARIER.byggblir = {
       [`den som byggde kan bygga vidare med det som ligger vid bygget (${kan ? 'ja' : 'nej'})`, kan],
       [`den som byggde avbröts när virket låg vid bygget (${avbruten ? 'ja' : 'nej'})`, avbruten],
       [`inget bars från bygget till förrådet medan det väntade på materialet (${bort.size} gånger)`, bort.size === 0],
+      ...paborjadVager(), // den påbörjade stationen väger mer (steg 15.1.218)
     ];
   },
 };

@@ -1299,6 +1299,17 @@ function vidBygget(s: State, t: Station, m: string) {
   for (const a of stacksOf(s)) if (a.k === m && !isStored(s, a.x, a.y) && Math.hypot(a.x + 0.5 - v.x, a.y + 0.5 - v.y) <= LAGER.rackvidd + 0.5) n += a.n;
   return n;
 }
+// det som är kvar av en påbörjad station av sorten k som p kan bygga vidare på (steg 15.1.218): materialet som inte är taget och inte
+// ligger vid bygget, och arbetet kvar i minuter. Det som redan lagts ner kostar inget mer, så projektvalet (projekt.ts) räknar bara resten
+export function stationKvar(s: State, k: string, p?: Person): { av: Record<string, number>; min: number } | undefined {
+  const t = halvbyggd(s, k, p), d = stationDef(k);
+  if (!t || !d) return undefined;
+  const av: Record<string, number> = {}, lagg = (r: Record<string, number> | undefined) => { for (const [m, n] of Object.entries(r ?? {})) av[m] = (av[m] ?? 0) + n; };
+  if (d.delar && t.delar?.length) d.delar.forEach((q, i) => { if ((t.delar![i].kvar ?? 0) > 0 && !t.delar![i].mat) lagg(q.av); });
+  else if (t.utanMat) lagg(d.av);
+  for (const m in av) av[m] = Math.max(0, av[m] - vidBygget(s, t, m));
+  return { av, min: t.kvar / MIN };
+}
 export function kanBygga(s: State, p: Person, k: StationSlag) {
   const d: StationDef = STATIONER[k];
   if (d.tro) return kanByggaTro(s, p, k);

@@ -16,6 +16,7 @@ import { gastLever } from '../sim/gast';
 import { radVakt } from '../sim/rad';
 import { LAGERKOLL, lagerVakt } from '../sim/lager';
 import { kronikaKat } from '../sim/historik';
+import { DODSORSAKER } from '../sim/liv';
 import { gangLangsam, gangVakt } from '../sim/gang';
 import { kollaText, konI, titta } from './textkoll';
 export const BEAT = 300; // fem minuter i spelet per anrop av step i testerna; simuleringen tar så många slag (KLOCKA.slag) som ryms
@@ -170,6 +171,8 @@ function vakta(s: State, larm: Larm, timme: boolean) {
   // krönikans kategorier (steg 12.1.137): varje rad i krönikan har ett slag med en kategori i KRONIKA_KAT, så att ingen rad
   // hamnar utanför filtren. Raderna läggs i tidsordning, så de sista några prövas igen varje timme
   kronikaVakt(s, larm);
+  // varje orsak som står som ett sårs o har efter, så att dödsorsaken säger vad som hände (steg 15.1.197)
+  for (const p of s.people) if (alive(p)) for (const w of p.skador ?? []) if (w.o && !DODSORSAKER[w.o].efter) larm('sårets orsak utan efter', () => `${p.name}: ${w.k} av ${w.o}`);
   // en gång i timmen: ägare, redskap, stackar och hus
   for (const f of lagerVakt(s)) larm('förrådets minne', () => f); // stackarna per slag, rutnätet och summorna (steg 12.1.186)
   const ids = new Set<number>();

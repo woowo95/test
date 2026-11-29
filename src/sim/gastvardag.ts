@@ -15,7 +15,7 @@ import { ACTS } from './handlingar';
 import { KROPP, ageOf, count, log } from './folk';
 import { ata, naringSjunker } from './naring';
 import { TORST, gastSackKrok, torstSteg } from './torst';
-import { halsaLage } from './steg';
+import { halsaLage, naringVillkor } from './steg';
 import { forkylning, insjukna, sjukSteg } from './sjukdom';
 import { ageIndex } from './tid';
 import { nyKvarleva } from './kvarlevor';
@@ -104,7 +104,7 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     const g = p.gast!, a = ageOf(p, now);
     g.mat ??= GASTVARD.matsack;
     // behoven
-    naringSjunker(p, h, KROPP.hungerTim);
+    naringSjunker(p, h, KROPP.hungerTim, naringVillkor(p, now)); // som byborna (steg 15.1.209)
     if (p.hunger < GASTVARD.atUnder && g.mat >= 1) { g.mat--; ata(p, { torrmort: GASTVARD.portion / 2, rotter: GASTVARD.portion / 2 }); count(s, 'gast at'); }
     torstSteg(s, p, a, dtSec);
     g.vatten ??= gastSack();

@@ -37,7 +37,7 @@ export interface SjukDef {
   smitta: number; // hur starkt den smittar (0 = inte alls), prövas varje timme hos dem nära (9.5.3)
   inkubation: [number, number]; // dygn sjuk utan tecken
   langd: [number, number]; // dygn tills en frisk, vilad vuxen blivit frisk
-  dod: { barn: number; vuxen: number; gammal: number }; // så stor del dör utan vård (små barn under ALDER.smabarn, gamla över ALDER.gammal)
+  dod: { barn: number; vuxen: number; gammal: number }; // så stor del dör utan vård (barn under ALDER.barnsjuk, steg 15.1.196; gamla över ALDER.gammal)
   stadier: SjukStadium[];
   foljd: { feber?: number; hosta?: number; diarre?: number }; // följderna (9.5.4): feber sänker medvetandet, hosta orken, diarré ökar törsten
   vard: string[]; // det som hjälper (vården, 9.5.29 och 9.5.33)
@@ -124,9 +124,10 @@ const mellan = ([a, b]: [number, number], r: number) => a + (b - a) * r;
 // farligheten för p: f så att slumpfaktorn gånger f är större än motståndets vanliga takt för radens andel (dod), när
 // slumpfaktorn är jämnt fördelad kring 1
 function farlighet(d: SjukDef, p: Person, now: number) {
-  const a = ageOf(p, now), dod = a < ALDER.smabarn ? d.dod.barn : a >= ALDER.gammal ? d.dod.gammal : d.dod.vuxen;
-  // motståndet växer i snitt så här mycket fortare för den som sover en tredjedel av dygnet, som man brukar
-  const vanligt = 1 + (SJUK.vila - 1) / 3;
+  const a = ageOf(p, now), dod = a < ALDER.barnsjuk ? d.dod.barn : a >= ALDER.gammal ? d.dod.gammal : d.dod.vuxen;
+  // motståndet växer i snitt så här mycket fortare för den som sover en tredjedel av dygnet, som man brukar, och långsammare
+  // för barnet (SJUK.barnMot i sjukSteg): tabellens andel gäller då av sig själv, och barnMot gör bara sjukdomen längre (steg 15.1.196)
+  const vanligt = (1 + (SJUK.vila - 1) / 3) * (a < ALDER.barnsjuk ? SJUK.barnMot : 1);
   return vanligt * (dod <= 0 ? 1 - SJUK.spann - 0.15 : 1 / (1 + SJUK.spann - 2 * SJUK.spann * clamp(dod, 0, 1)));
 }
 

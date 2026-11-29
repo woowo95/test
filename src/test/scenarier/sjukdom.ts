@@ -5,14 +5,14 @@ import { START } from '../kor';
 import { SCENARIER, kor, vardPa } from './hjalp';
 
 SCENARIER.sjukdom = {
-  text: 'Steg 9.5.1–9.5.2 och 10.10.12: varje sjukdom är en rad i SJUKDOMAR med orsak, smitta, inkubation, längd, stadier, följder, vård, dödlighet per ålder och immunitet. Sjukdomen och motståndet växer båda; vinner sjukdomen dör man av den, annars blir man frisk, och immun efter mässlingen och kopporna. Den som förlorar mot förkylningen får lunginflammation i stället för att dö',
+  text: 'Steg 9.5.1–9.5.2 och 10.10.12: varje sjukdom är en rad i SJUKDOMAR med orsak, smitta, inkubation, längd, stadier, följder, vård, dödlighet per ålder (barn under fem som små barn, steg 15.1.196) och immunitet. Sjukdomen och motståndet växer båda; vinner sjukdomen dör man av den, annars blir man frisk, och immun efter mässlingen och kopporna. Den som förlorar mot förkylningen får lunginflammation i stället för att dö',
   kor: () => {
     const { SJUKDOMAR, SJUK_IDS, insjukna, sjukSteg, isSick, sjukText } = SIM;
     const s = createState(3, START), s0 = s, mall = living(s).find(p => SIM.ageOf(p, s.now) >= 20 && SIM.ageOf(p, s.now) < 40)!;
     const ratt = SJUK_IDS.length === 7 && SJUK_IDS.every(k => { const d = SJUKDOMAR[k]; return d.namn && d.orsak.length && d.inkubation[1] >= d.inkubation[0] && d.langd[1] >= d.langd[0] && d.stadier.length && d.vard.length && 'barn' in d.dod; });
     // en person av en viss ålder, mätt, varm och utvilad, som går igenom sjukdomen: sover en tredjedel av dygnet, annars vilar hen
     // naring: näringsvärdena (steg 15.1.107), annars alla fulla
-    const prov = (k: SIM.SjukId, alder: number, n: number, naring?: Partial<Record<SIM.Naring, number>>, b?: SIM.State) => {
+    const prov = (k: SIM.SjukId, alder: number, n: number, naring?: Partial<Record<SIM.Naring, number>>, b?: SIM.State, sammaAlder = false) => { // sammaAlder: hen åldras inte under sjukdomen (ett dygn är ett år), och var och en insjuknar vid en annan tid på dygnet
       const s = b ?? s0;
       let dog = 0, frisk = 0, dygn = 0;
       for (let i = 0; i < n; i++) {
@@ -21,7 +21,7 @@ SCENARIER.sjukdom = {
         const t0 = s.now;
         insjukna(s, p, k);
         let tid = 0;
-        while (p.sjuk && tid < 40 * DAY) { s.now += 600e3; tid += 600e3; if (sjukSteg(s, p, 600, (tid / 3600e3) % 24 < 8, false)) { dog++; break; } }
+        while (p.sjuk && tid < 40 * DAY) { s.now += 600e3; tid += 600e3; if (sammaAlder) p.born = s.now - alder * DAY; if (sjukSteg(s, p, 600, (tid / 3600e3 + (sammaAlder ? i * 7 : 0)) % 24 < 8, false)) { dog++; break; } }
         if (!p.sjuk && !(dog > 0 && i === dog - 1)) { frisk++; dygn += (s.now - t0) / DAY; }
         s.now = t0;
       }
@@ -49,6 +49,8 @@ SCENARIER.sjukdom = {
     const lika = SIM.cloneState(s); // samma slump för den mätta och den hungriga
     const lungMatt = prov('lunginflammation', 30, 300, undefined, SIM.cloneState(lika)), lungUtan = prov('lunginflammation', 30, 300, { protein: 0 });
     const lungHungrig = prov('lunginflammation', 30, 300, { energi: 0.05, fett: 0.05, mineral: 0.05, protein: 0.2, vitamin: 0.2 }, SIM.cloneState(lika));
+    // barnens svaghet räknas på ett ställe (steg 15.1.196): 300 välnärda tvååringar dör i tabellens andel
+    const barnen = SJUK_IDS.filter(k => !SJUKDOMAR[k].blir).map(k => ({ k, vill: SJUKDOMAR[k].dod.barn, fick: prov(k, 2, 300, undefined, SIM.cloneState(lika), true).dog }));
     // inkubationen döljer sjukdomen, och stadiet står i kortet
     const q: Person = { ...mall, id: 9999, sjuk: undefined, immun: undefined };
     insjukna(s, q, 'massling');
@@ -67,6 +69,7 @@ SCENARIER.sjukdom = {
       [`hungern spelar ingen roll när protein och vitaminer är minst 0,2 (${(lungHungrig.dog * 100).toFixed(1)} % mot ${(lungMatt.dog * 100).toFixed(1)} %)`, lungHungrig.dog === lungMatt.dog],
       [`av 40 förkylda som fryser och arbetar får en del lunginflammation (${kall.lung}), av 40 som vilar varma ingen (${varm.lung}), och ingen dör av förkylning (${kall.dodFork + varm.dodFork})`, kall.lung > 0 && kall.lung < 40 && varm.lung === 0 && kall.dodFork + varm.dodFork === 0],
       [`notisen säger att hen fått lunginflammation efter förkylningen (${lungNotis ? 'ja' : 'nej'})`, lungNotis],
+      ...barnen.map(b => [`300 välnärda tvååringar dör i ${SJUKDOMAR[b.k].namn.toLowerCase()} i tabellens andel ± 5 procentenheter (${(b.fick * 100).toFixed(1)} % mot ${Math.round(b.vill * 100)} %)`, Math.abs(b.fick - b.vill) <= 0.05] as [string, boolean]),
       ['inkubationen döljer sjukdomen, och kortet säger stadiet', dold && text],
       ['den som haft mässlingen blir inte sjuk i den igen', immun],
     ];

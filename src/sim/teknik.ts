@@ -50,7 +50,7 @@ export interface Tek {
   // det episka ögonblicket (steg 4.2.1.3): raden i krönikan när den första i byn kommer på den, med {namn} och {hen}
   episk?: string;
   // vad tekniken betyder för en by i världen (steg 11.3.1, rad.ts): andelen mer bärkraft, förvaring, styrka och rikedom
-  rad?: Partial<Record<'barkraft' | 'forvaring' | 'styrka' | 'rikedom', number>>;
+  rad?: Partial<Record<'barkraft' | 'forvaring' | 'styrka' | 'rikedom' | 'varme', number>>; // varme: skyddet mot kylan i istiden (steg 15.1.77)
 }
 // trädet på bredden (steg 2.12.7, Björn efter v115): grillen efter slaktbänken, torkställningen efter grillen, hyllor och
 // kistor efter bordet, metspöet efter träspjutet, skinndörren och skinnfällen efter skinnkläderna
@@ -96,7 +96,7 @@ export const TEKNIK: Tek[] = [
   { id: 'sadesodling', rad: {barkraft:0.3}, namn: 'Sädesodling', text: 'Korn från handlarna som sås på fältet, och en del av skörden sparas till nästa sådd.', effekt: 'Byn kan odla korn.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 1000, nar: 'När byn får sitt första korn av handlarna' }, // steg 9.6.11
   { id: 'lin', namn: 'Lin', text: 'Linfrön som sås på fälten, och skörden rötas innan den kan spinnas.', effekt: 'Byn kan odla lin.', omr: ['odla'], krav: ['odling'], niva: 2, tid: 6 },
   { id: 'slanda', namn: 'Slända', text: 'En pinne med en tyngd som snurrar linet till tråd.', effekt: 'Med sländan spinner man lintråd var som helst.', omr: ['hantverk'], krav: ['lin'], niva: 3, tid: 6 },
-  { id: 'vavstol', rad: {rikedom:0.15}, namn: 'Vävstol', text: 'En ram med vävtyngder av sten.', effekt: 'Vid vävstolen vävs tråden till lintyg.', omr: ['hantverk'], krav: ['slanda'], niva: 4, tid: 6, forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur man väver tyg' }, episk: '{namn} band ihop en ram med tyngder av sten och vävde det första tyget.' },
+  { id: 'vavstol', rad: {rikedom:0.15,varme:0.1}, namn: 'Vävstol', text: 'En ram med vävtyngder av sten.', effekt: 'Vid vävstolen vävs tråden till lintyg.', omr: ['hantverk'], krav: ['slanda'], niva: 4, tid: 6, forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur man väver tyg' }, episk: '{namn} band ihop en ram med tyngder av sten och vävde det första tyget.' },
   { id: 'fangstbank', namn: 'Fångstbänk', text: 'En bänk för fällor och burar.', effekt: 'Byn kan bygga en fångstbänk, där mjärdar och fällor görs.',
     omr: ['fiske', 'jakt'], krav: ['flatarbank', 'rep'], niva: 3, tid: 6 },
   { id: 'mjarde', rad: {barkraft:0.1}, namn: 'Mjärde', text: 'En flätad korg som fisken simmar in i men inte ut ur.', effekt: 'Mjärden sätts ut i vattnet och fångar fisk medan ingen är där.',
@@ -112,7 +112,7 @@ export const TEKNIK: Tek[] = [
     omr: ['fiske'], krav: ['rep', 'fiskespjut'], niva: 2, tid: 4 },
   { id: 'kniv', rad: {styrka:0.05,rikedom:0.1}, namn: 'Flintkniv', text: 'En vass flintskärva med ett skaft av trä.', effekt: 'Med kniv slaktas vilt till mer kött, ben, skinn och senor.',
     omr: ['jakt', 'hantverk'], krav: [], niva: 1, tid: 3 },
-  { id: 'timmervagg', rad: {rikedom:0.3}, namn: 'Timmerhus', text: 'Stockar som huggs till och läggs på varandra till en vägg, och trä som läggs som golv.', effekt: 'Byn kan bygga hus att sova i, med väggar och golv av trä.',
+  { id: 'timmervagg', rad: {rikedom:0.3,varme:0.35}, namn: 'Timmerhus', text: 'Stockar som huggs till och läggs på varandra till en vägg, och trä som läggs som golv.', effekt: 'Byn kan bygga hus att sova i, med väggar och golv av trä.',
     omr: ['ved', 'falla', 'hugga', 'hantverk'], krav: ['yxa'], niva: 2, tid: 4 },
   // stationerna och möblerna är tekniker som byn måste komma på innan de kan byggas (steg 2.2.11); tekniken har samma id
   // som stationen i STATIONER (stationer.ts) och receptet är stationens material
@@ -120,7 +120,7 @@ export const TEKNIK: Tek[] = [
     omr: ['jakt', 'hantverk'], krav: ['kniv'], niva: 2, tid: 12 },
   { id: 'flatarbank', namn: 'Slöjdbänk', text: 'Två plankor på ben, med två stolpar och ett rep spänt emellan.', effekt: 'Vid bänken tvinnas rep dubbelt så fort, enkla redskap görs lite fortare, och korgar flätas bara där.',
     omr: ['hantverk'], krav: ['rep'], niva: 2, tid: 1 },
-  { id: 'halmbadd', namn: 'Halmbädd', text: 'Hö som bäddas på en ram av grenar på golvet i huset.', effekt: 'Den som sover i en halmbädd vilar upp sig fortare.',
+  { id: 'halmbadd', rad: {varme:0.1}, namn: 'Halmbädd', text: 'Hö som bäddas på en ram av grenar på golvet i huset.', effekt: 'Den som sover i en halmbädd vilar upp sig fortare.',
     omr: ['hantverk', 'bygga'], krav: ['timmervagg'], niva: 3, tid: 4 },
   // borden (steg 2.2.15): en teknik för alla tre storlekarna, med samma id som det minsta (bord i STATIONER)
   { id: 'bord', namn: 'Bord', text: 'Kluvna stockar på ben, med stubbar att sitta på runt omkring.', effekt: 'Vid bordet äter man tillsammans, blir glad av det och samtalar.',
@@ -129,22 +129,22 @@ export const TEKNIK: Tek[] = [
   { id: 'hylla', rad: {forvaring:0.25}, namn: 'Hyllor och kistor', text: 'Hyllor och ställ av trä och rep i förrådshuset, och kistor i sovrummet för egna redskap och kläder.', effekt: 'På hyllan ryms fler högar. I kistan slits det som under tak.',
     omr: ['hantverk'], krav: ['rep', 'bord'], niva: 4, tid: 3.3, forsok: { vid: ['bord', 'bord2', 'bord3', 'flatarbank'], skill: 'hantverk', vad: 'hur man bygger hyllor och kistor' }, episk: '{Namn} hade byggt och rivit om och om igen vid bordet. Till sist stod den första hyllan, och den höll.' },
   // tillbehören till möblerna (TILLBEHOR i stationer.ts, steg 2.2.14) har också samma id som raden där
-  { id: 'skinnfall', namn: 'Skinnfäll', text: 'Skinn som sys ihop till ett täcke och läggs i halmbädden.', effekt: 'Den som sover under en skinnfäll fryser mindre.',
+  { id: 'skinnfall', rad: {varme:0.1}, namn: 'Skinnfäll', text: 'Skinn som sys ihop till ett täcke och läggs i halmbädden.', effekt: 'Den som sover under en skinnfäll fryser mindre.',
     omr: ['hantverk', 'jakt'], krav: ['halmbadd', 'skinnklader'], niva: 5, tid: 16, forsok: { vid: ['halmbadd', 'flatarbank'], skill: 'somnad', vad: 'hur man syr en skinnfäll' }, episk: 'Natt efter natt sydde {namn} skinn mot skinn, tills den första fällen var varm nog att sova under.' },
   // dörrarna (DORRAR i byggnad.ts, steg 2.2.16) har också samma id som raden där
-  { id: 'skinndorr', namn: 'Skinndörr', text: 'En hud som hängs i dörröppningen.', effekt: 'Huset släpper ut mindre värme genom dörren.',
+  { id: 'skinndorr', rad: {varme:0.1}, namn: 'Skinndörr', text: 'En hud som hängs i dörröppningen.', effekt: 'Huset släpper ut mindre värme genom dörren.',
     omr: ['bygga', 'hantverk'], krav: ['timmervagg', 'skinnklader'], niva: 5, tid: 6.7, forsok: { vid: ['flatarbank'], skill: 'hantverk', vad: 'hur man gör en dörr av skinn' }, episk: '{Namn} hängde hud efter hud i dörröppningen innan {hen} fick den att sluta tätt. Den kvällen stannade värmen kvar i huset.' },
-  { id: 'tradorr', namn: 'Trädörr', text: 'Kluvna bräder som surras ihop med rep och hängs i dörröppningen.', effekt: 'Huset håller värmen bättre, och dörren stängs när någon gömmer sig för vargarna.',
+  { id: 'tradorr', rad: {varme:0.05}, namn: 'Trädörr', text: 'Kluvna bräder som surras ihop med rep och hängs i dörröppningen.', effekt: 'Huset håller värmen bättre, och dörren stängs när någon gömmer sig för vargarna.',
     omr: ['bygga', 'hantverk'], krav: ['timmervagg', 'rep', 'klyvplats'], niva: 3, tid: 4 },
   // kläderna (steg 2.3.2): bensylen slipas av ett ben och läggs vid slöjdbänken, och med den sys kläderna där
   { id: 'bensyl', namn: 'Bensyl', text: 'Ett vasst ben som slipas mot en sten eller en flinta.', effekt: 'Med bensylen vid slöjdbänken kan man sy skinn.',
     omr: ['hantverk'], krav: ['flatarbank', 'kniv'], niva: 3, tid: 4.2 },
-  { id: 'skinnklader', namn: 'Skinnkläder', text: 'Skinn som sys ihop med rep av senor till en rock och ett par skor.', effekt: 'Den som har kläderna på sig fryser mindre.',
+  { id: 'skinnklader', rad: {varme:0.3}, namn: 'Skinnkläder', text: 'Skinn som sys ihop med rep av senor till en rock och ett par skor.', effekt: 'Den som har kläderna på sig fryser mindre.',
     omr: ['hantverk', 'jakt'], krav: ['bensyl'], niva: 4, tid: 14, forsok: { vid: ['flatarbank'], skill: 'somnad', vad: 'hur man syr kläder av skinn' }, episk: 'Efter många förstörda skinn vid slöjdbänken drog {namn} på sig den första rock som byn hade sett.' },
   // vattensäcken (steg 2.10.1): sys av skinn som kläderna. Man kommer på den när man ger vatten åt den som inte kan gå
   { id: 'fackla', namn: 'Fackla', text: 'En käpp som klyvs i toppen, med torrt gräs och talg i klykan.', effekt: 'Den som går ut i mörkret tänder en fackla vid elden och ser vart den går.',
     omr: ['jakt', 'hantverk'], krav: ['slaktbank'], niva: 3, tid: 4 },
-  { id: 'talt', namn: 'Tält', text: 'Fyra skinn sydda ihop och spända över grenar, bundna med rep.', effekt: 'På resorna sover fyra under tältet en natt i regn, snö och köld och tappar ingen ork.',
+  { id: 'talt', rad: {varme:0.1}, namn: 'Tält', text: 'Fyra skinn sydda ihop och spända över grenar, bundna med rep.', effekt: 'På resorna sover fyra under tältet en natt i regn, snö och köld och tappar ingen ork.',
     omr: ['hantverk'], krav: ['skinnklader', 'ryggsack'], niva: 6, tid: 6, forsok: { vid: ['flatarbank'], skill: 'somnad', vad: 'hur man syr ett tält som håller vinden ute' }, episk: 'Vinden slet tältet av grenarna natt efter natt. Men {namn} sydde och spände om det tills det stod, och {hen} sov torr i regnet.' }, // steg 11.11.1
   { id: 'vattensack', namn: 'Vattensäck', text: 'Ett skinn som sys ihop till en säck och knyts med rep.', effekt: 'Man kan bära vatten till den som inte kan gå till vattnet.',
     omr: ['hantverk', 'dricka', 'varda'], krav: ['skinnklader'], niva: 5, tid: 5.4, forsok: { vid: ['flatarbank'], skill: 'somnad', vad: 'hur man syr en säck som håller vatten' }, episk: 'Vattnet rann ut genom varje söm {namn} sydde. Men till sist höll säcken tätt, och {hen} bar vatten utan att spilla en droppe.' },
@@ -235,7 +235,7 @@ export const TEKNIK: Tek[] = [
   { id: 'brunn', namn: 'Brunn', text: 'Ett hål som grävs ner till grundvattnet och sätts med huggen sten, med ett vindspel av virke och rep.', effekt: 'Byn gräver en brunn, där man dricker och hämtar vatten som inte fryser och inte sinar i torkan.', omr: ['hantverk', 'bygga'], krav: ['benspade', 'stenhuggarplats'], niva: 4, tid: 8, forsok: { vid: ['stenhuggarplats'], skill: 'hantverk', vad: 'hur man gräver ner till vattnet' }, episk: '{namn} grävde tills vattnet sipprade fram och satte väggarna med sten.' }, // steg 12.4.8 (torst.ts)
   { id: 'utedass', namn: 'Utedass', text: 'En grop med väggar och tak av plankor, där man sitter i lä och för sig själv.', effekt: 'Utedasset töms till komposten och står kvar, smutsar mindre och får stå närmare husen än latrinen.', omr: ['toa', 'bygga'], krav: ['latrin', 'klyvplats'], niva: 5, tid: 8, forsok: { vid: ['klyvplats'], skill: 'hantverk', vad: 'hur man bygger väggar kring latrinen' }, episk: '{namn} byggde väggar och tak över gropen, och byn fick sitta i lä.' }, // steg 12.4.9 (mobler.ts)
   { id: 'sjukstuga', namn: 'Sjukstuga', text: 'Ett rum för den som är sjuk eller skadad: bäddar, värme och en hylla för salvan och förbanden.', effekt: 'Den sjuke och den skadade går före de friska till bäddarna i sjukstugan och läker lite fortare där, och i ett rum för sig smittas färre.', omr: ['varda', 'hantverk'], krav: ['halmbadd', 'orte'], niva: 5, tid: 8, forsok: { vid: ['halmbadd'], skill: 'lakekonst', vad: 'hur den sjuke ska vila' }, episk: '{namn} bäddade en säng åt den sjuke i ett rum för sig, och den sjuke blev bättre.' }, // steg 12.4.10 (mobler.ts)
-  { id: 'fyrfat', namn: 'Fyrfat', text: 'Ett grunt fat av bränd lera, fyllt med glödande kol.', effekt: 'Ett fyrfat med kol värmer ett litet rum utan härd i ett dygn, och det gnistrar nästan inte.', omr: ['hantverk'], krav: ['kruka'], niva: 4, tid: 6, forsok: { vid: [], skill: 'hantverk', vad: 'hur glöden kan värma ett rum' }, episk: '{namn} lade glödande kol i ett fat av lera, och rummet blev varmt utan eld.' }, // steg 12.4.11 (mobler.ts)
+  { id: 'fyrfat', rad: {varme:0.05}, namn: 'Fyrfat', text: 'Ett grunt fat av bränd lera, fyllt med glödande kol.', effekt: 'Ett fyrfat med kol värmer ett litet rum utan härd i ett dygn, och det gnistrar nästan inte.', omr: ['hantverk'], krav: ['kruka'], niva: 4, tid: 6, forsok: { vid: [], skill: 'hantverk', vad: 'hur glöden kan värma ett rum' }, episk: '{namn} lade glödande kol i ett fat av lera, och rummet blev varmt utan eld.' }, // steg 12.4.11 (mobler.ts)
 ];
 for (const t of TEKNIK) TEKNAMN[t.namn.toLowerCase()] = t.id; // ordlagret hittar verbet efter namnet (ord.ts)
 export const TEK = Object.fromEntries(TEKNIK.map(t => [t.id, t])) as Record<string, Tek>;

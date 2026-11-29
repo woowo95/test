@@ -110,7 +110,7 @@ export const ALDER = balans('alder', {
   // vuxna och gamla
   flirtSkillnad: 18, // två som flirtar är mindre än så här många år från varandra
   aldre: 50, // över detta väger ens röst i sederna mest
-  alderdom: 55, // över detta räknas döden som ålderdom, annars som olycka
+  alderdom: 60, // från detta är den utslitna kroppens död ålderdom, före det dog man när kroppen gav upp (steg 15.1.224)
   gammal: 60, // över detta orkar man mindre i arbetet (EKONOMI.gammalArbete)
   gangGammal: 65, // över detta går man långsammare
   trottGammal: 55, // över detta tröttnar man fortare (KROPP.gammalTrott, steg 13.8.11), och sover när man är trött som alla andra
