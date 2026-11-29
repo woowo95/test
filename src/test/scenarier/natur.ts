@@ -2880,7 +2880,9 @@ SCENARIER.faltvikt = {
     p.skill.odling = 0; const oskicklig = varde();
     p.skill.odling = 30; const skicklig = varde();
     p.skill.odling = fore;
-    // skäran och lien röjer fortare, och då är ett fält till värt mer
+    // skäran och lien röjer fortare, och då är ett fält till värt mer: först utan de skäror och liar byn redan har
+    const rojning = new Set(['skara', 'lie'].flatMap(k => SIM.toolsOf(s, k)));
+    s.ting = SIM.tingOf(s).filter(t => !rojning.has(t));
     const utan = SIM.faltFart(s, p);
     SIM.addTool(s, 'skara', p); const skara = SIM.faltFart(s, p), rSkara = SIM.rojRedskap(s, p)?.k;
     SIM.addTool(s, 'lie', p); const lie = SIM.faltFart(s, p), rLie = SIM.rojRedskap(s, p)?.k;
