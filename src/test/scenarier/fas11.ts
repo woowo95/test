@@ -4053,6 +4053,7 @@ SCENARIER.kartmarke = {
     const [p, q] = v as [SIM.Person, SIM.Person];
     for (const r of v) { r.sorg = []; r.bedrift = undefined; r.intryck = []; r.lardomar = []; }
     s.ting = SIM.tingOf(s).filter(t => !t.skrift && !t.delar && t.k !== 'bok');
+    if (s.styre) s.styre.lagar = []; // utan skrifterna vill den som skriver skriva ner byns lagar först (lagLust i skrift.ts); här prövas kartan
     const nr = hb.grannar!.find(g => varldBy(g.nr))!.nr;
     function varldBy(n: number) { return SIM.varldPlatsNr(vl, n)?.k === 'by'; }
     SIM.larOrt(s, p, nr, SIM.O_BESOKT, 1, { t: s.now - SIM.DAY });
