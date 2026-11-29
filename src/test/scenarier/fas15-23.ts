@@ -59,3 +59,21 @@ SCENARIER.sarefter = {
     ];
   },
 };
+
+SCENARIER.utsliten = {
+  text: 'Steg 15.1.224: döden före 60. När kroppen slits ut före 60 år står det "när kroppen gav upp", och från 60 "av ålderdom"',
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,kropp.dodAlder=50' }, // tärningen slår genast
+  kor: () => {
+    const s = SIM.createState(4, START), [a, b] = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    a.born = s.now - 45 * SIM.DAY; b.born = s.now - 65 * SIM.DAY;
+    SIM.HALSA_PROV.grov = true;
+    kor(s, 1);
+    SIM.HALSA_PROV.grov = false;
+    const text = (p: SIM.Person) => p.died !== undefined ? `${Math.floor(SIM.ageOf(p, p.died))} år ${p.cause}` : 'lever';
+    return [
+      [`den som var 45 dog när kroppen gav upp (${text(a)})`, a.cause === 'när kroppen gav upp' && SIM.ageOf(a, a.died!) < 60],
+      [`den som var 65 dog av ålderdom (${text(b)})`, b.cause === 'av ålderdom'],
+      [`ALDER.alderdom är 60 (${SIM.ALDER.alderdom})`, SIM.ALDER.alderdom === 60],
+    ];
+  },
+};

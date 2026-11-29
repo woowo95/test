@@ -119,6 +119,7 @@ const DOD = {
   magsjuka: { text: 'av magsjuka' }, matforgiftning: { text: 'av matförgiftning' }, forkylning: { text: 'av förkylning' }, // sjukdomarna (steg 9.5.1, sjukdom.ts): dödsorsaken heter som raden
   lunginflammation: { text: 'av lunginflammation' }, massling: { text: 'av mässlingen', sorg: true }, koppor: { text: 'av kopporna', sorg: true },
   alderdom: { text: 'av ålderdom' },
+  utsliten: { text: 'när kroppen gav upp' }, // kroppen som slits ut före ALDER.alderdom (steg 15.1.224)
   barnsjukdom: { text: 'av en barnsjukdom' },
   olycka: { text: 'i en olycka', efter: 'efter en olycka' },
   drunkning: { text: 'under isen', gud: 'vintern', sorg: true, efter: 'efter fallet genom isen' }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)

@@ -193,8 +193,8 @@ SCENARIER.aldersdod = {
     const doda = s.people.filter(p => p.died !== undefined), orsaker = [...new Set(doda.map(p => p.cause))];
     return [
       [`KROPP.dodBas är 0 (${SIM.KROPP.dodBas})`, SIM.KROPP.dodBas === 0],
-      [`de som dog av tärningen dog av ålderdom eller en barnsjukdom (${doda.length} döda: ${orsaker.join(', ')})`, doda.length > 0 && doda.every(p => p.cause === SIM.DODSORSAKER.alderdom.text || p.cause === SIM.DODSORSAKER.barnsjukdom.text)],
-      [`de vuxna dog av ålderdom (${doda.filter(p => SIM.ageOf(p, p.died!) >= SIM.ALDER.barnsjuk).map(p => p.cause).join(', ')})`, doda.filter(p => SIM.ageOf(p, p.died!) >= SIM.ALDER.barnsjuk).every(p => p.cause === SIM.DODSORSAKER.alderdom.text)],
+      [`de som dog av tärningen dog av ålderdom, när kroppen gav upp eller av en barnsjukdom (${doda.length} döda: ${orsaker.join(', ')})`, doda.length > 0 && doda.every(p => [SIM.DODSORSAKER.alderdom.text, SIM.DODSORSAKER.utsliten.text, SIM.DODSORSAKER.barnsjukdom.text].includes(p.cause!))],
+      [`de vuxna dog av ålderdom från 60 år och annars när kroppen gav upp (steg 15.1.224; ${doda.filter(p => SIM.ageOf(p, p.died!) >= SIM.ALDER.barnsjuk).map(p => `${Math.floor(SIM.ageOf(p, p.died!))} år ${p.cause}`).join(', ')})`, doda.filter(p => SIM.ageOf(p, p.died!) >= SIM.ALDER.barnsjuk).every(p => p.cause === (SIM.ageOf(p, p.died!) >= SIM.ALDER.alderdom ? SIM.DODSORSAKER.alderdom : SIM.DODSORSAKER.utsliten).text)],
       [`ingen dog i en olycka (${doda.filter(p => p.cause === SIM.DODSORSAKER.olycka.text).length})`, !doda.some(p => p.cause === SIM.DODSORSAKER.olycka.text)],
       [`ingen plats blev fruktad (${fara() - fara0} nya)`, fara() === fara0],
     ];
