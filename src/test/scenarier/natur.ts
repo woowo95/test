@@ -2454,7 +2454,7 @@ SCENARIER.ran = {
 SCENARIER.arbete = {
   text: 'Arbetet som syns (steg 3.10.3): jägaren som ser en grupp kaniner går dit, och den som inte ser någon letar dit viltkartan säger att de brukar vara. Jobben har en undertext och bänkarna ett verb, ingen går avsides på toa vid ett bord eller en bänk, fiskrensaren står vid slaktbänken och den som äter vid bordet har maten framför sig',
   kor: () => {
-    const { JAKT, jaktForsok, underText, taskText, verbOf, viltStart, spotFor, vidStation, needLadder, bordVid, STATIONER, ACTS, FOOD } = SIM;
+    const { JAKT, jaktForsok, underText, taskText, verbOf, spotFor, vidStation, needLadder, bordVid, STATIONER, ACTS, FOOD } = SIM;
     const s0 = createState(6, START); klockan(s0); tandEld(s0);
     const p0 = living(s0).find(q => ageOf(q, s0.now) >= 16)!;
     const jakt = (s: State, x: number, y: number) => ({ act: 'jakt', phase: 'do', tx: x, ty: y, until: s.now + 2 * HOUR, carry: 0, dark: !SIM.isLight(s.now) }) as SIM.Task;
@@ -2476,12 +2476,13 @@ SCENARIER.arbete = {
     for (let i = 0; i < 9 && djurOf(s).length; i++) s.djurDoda = [...(s.djurDoda ?? []), ...djurOf(s).map(d => ({ id: d.id, t: s.now }))];
     const c = bynsMitt(s), tk = jakt(s, c.x + 0.5, c.y + 0.5); Object.assign(p, { x: tk.tx, y: tk.ty });
     const r3 = jaktForsok(s, p, tk), d3 = Math.hypot(tk.tx - p.x, tk.ty - p.y);
-    const v = viltStart(s, s.now), vi = Math.floor(tk.ty) * W + Math.floor(tk.tx);
+    // det jägaren väntas få per tid dit (steg 15.1.221): viltet delat med vägen dit i hens fart och tiden att smyga
+    const fart = Math.max(1e-6, SIM.kroppFart(p, s.now)), perTid = (d: number) => d / fart + JAKT.smygSek, tror = SIM.trorOm(s, p, 'jakt');
     let hogre = 0, alla = 0;
     for (let dy = -JAKT.letaMax; dy <= JAKT.letaMax; dy++) for (let dx = -JAKT.letaMax; dx <= JAKT.letaMax; dx++) {
       const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + dy, d = Math.hypot(dx, dy);
       if (d < JAKT.letaMin || d > JAKT.letaMax || x < 0 || y < 0 || x >= W || y >= H || getMap(s.seed).tiles[y * W + x] === T.Vatten) continue;
-      alla++; if (v[y * W + x] > v[vi]) hogre++;
+      alla++; if (tror(x, y) / perTid(d) > 2 * tror(Math.floor(tk.tx), Math.floor(tk.ty)) / perTid(d3)) hogre++; // slumpen i valet tar högst hälften (JAKT.letaSlump)
     }
     const under3 = underText(tk);
     p.task = tk; p.hunger = 1; p.torst = 1; p.rest = 1; const x0 = p.x, y0 = p.y;
@@ -2509,7 +2510,7 @@ SCENARIER.arbete = {
     return [
       [`nära en kanin smyger jägaren (${r1}, ${underText(nara)})`, r1 === 0 && !!nara.jf && nara.leta === undefined && underText(nara) === 'smyger på byte'],
       [`ser hen en grupp längre bort går hen dit (${r2}, ${underText(bort)})`, gx >= 0 && r2 === -2 && bort.leta === 'grupp' && bort.phase === 'go' && underText(bort) === 'går mot hararna'],
-      [`ser hen ingen letar hen ${d3.toFixed(1)} rutor bort (${under3}), dit viltkartan är högre än på ${alla - hogre} av ${alla} rutor`, r3 === -2 && tk.leta === 'karta' && under3 === 'letar efter byte' && d3 >= JAKT.letaMin - 1 && d3 <= JAKT.letaMax + 1 && hogre < alla * 0.15],
+      [`ser hen ingen letar hen ${d3.toFixed(1)} rutor bort (${under3}), dit hen tror att det ger mest per tid (bara ${hogre} av ${alla} rutor ger mer än dubbelt så mycket)`, r3 === -2 && tk.leta === 'karta' && under3 === 'letar efter byte' && d3 >= JAKT.letaMin - 1 && d3 <= JAKT.letaMax + 1 && hogre < alla * 0.05],
       [`... och fortsätter leta (${soker} gånger på 1,5 timmar, gick ${gick.toFixed(1)} rutor)`, soker >= 2 && gick >= JAKT.letaMin],
       [`ingen går avsides på toa bredvid ett bord eller en bänk (${vidBank} av 300)`, !!bord && vidBank === 0],
       [`fiskrensaren står vid slaktbänken (${langt} av 50 längre bort)`, langt === 0],
