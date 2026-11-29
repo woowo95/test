@@ -577,7 +577,7 @@ SCENARIER.marknad = {
       [`den öppnar ${m && (SIM.hourOf(m.t)).toFixed(1)} på byns mitt`, !!m && Math.abs(SIM.hourOf(m.t) - SIM.MARKNAD.oppnar) < 0.01],
       [`ingen går dit innan (${v0}), men när den är öppen (${v1.toFixed(2)})`, v0 === 0 && v1 > 0 && !!vv],
       [`den som kommer först och står ensam byter inget (${mat0} → ${ensam}), men när nästa kommer fram tio minuter senare byter de (${framme} benspadar)`, ensam === mat0 && framme > mat0],
-      [`där byter man (${mat0} → ${mat1} benspadar, ${m?.byten} byten), och ärendet är gjort (${v2})`, mat1 > mat0 && (m?.byten ?? 0) >= 1 && v2 === 0],
+      [`där byter man (${mat0} → ${mat1} benspadar, ${m?.byten} byten), och lusten minskar med det som byttes (${v1.toFixed(2)} → ${v2.toFixed(2)}, steg 15.1.191)`, mat1 > mat0 && (m?.byten ?? 0) >= 1 && v2 < v1 && Math.abs(v2 - v1 * Math.max(0, 1 - (b.task?.prog ?? 0) / SIM.MARKNAD.byten)) < 1e-9],
       ['på kvällen är den slut', stangd],
     ];
   },
