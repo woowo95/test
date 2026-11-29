@@ -249,15 +249,20 @@ export function starta(s: State, ag: number, verk: string[]): Foretag {
 // företaget som saknar hus får ägarens lediga; annars vill byggsystemet ha ett (naringshus)
 // Huset rymmer stationerna verksamheterna behöver (steg 15.1.15): ett hus som är för litet byggs ut (Akut.hus)
 const vem = (s: State, f: Foretag) => (tr => tr ? { tro: tr.id } : f.ag > 0 ? { ag: f.ag } : {})(troAvAgare(s, f.ag));
+// Alla företag med en företagare vägs mot varandra (steg 15.1.193): det som saknar mest plats, utan hus eller i ett för litet, kommer
+// först, så att ett företag utan hus inte står i vägen för de andras utbyggnad. Ett hus som inte står klart har inget golv att mäta än
 foretagKrok.akut = s => {
-  const f = foretagOf(s).find(q => q.hus === undefined && foretagare(s, q.ag));
-  if (f) return { v: FORETAG.akut, plats: foretagPlats(f.verk), ...vem(s, f) };
+  let bast: { q: Foretag; plats: number } | undefined;
   for (const q of foretagOf(s)) {
-    if (q.hus === undefined || !foretagare(s, q.ag)) continue;
-    const golv = foretagGolv(s, q), behov = foretagPlats(q.verk);
-    if (golv > 0 && behov > golv) return { v: FORETAG.akut, plats: behov - golv, hus: q.hus, ...vem(s, q) };
+    if (!foretagare(s, q.ag)) continue;
+    const golv = q.hus === undefined ? 0 : foretagGolv(s, q);
+    if (q.hus !== undefined && golv <= 0) continue;
+    const plats = foretagPlats(q.verk) - golv;
+    if (plats > 0 && (!bast || plats > bast.plats)) bast = { q, plats };
   }
-  return { v: 0, plats: 0 };
+  if (!bast) return { v: 0, plats: 0 };
+  const { q, plats } = bast;
+  return { v: FORETAG.akut, plats, ...q.hus !== undefined ? { hus: q.hus } : {}, ...vem(s, q) };
 };
 foretagKrok.namn = (s, a: Akut) => foretagOf(s).find(q => a.hus !== undefined ? q.hus === a.hus : q.hus === undefined && (a.tro !== undefined ? q.ag === kyrkaId(a.tro) : q.ag === (a.ag ?? BYN)))?.namn ?? 'Företaget';
 export const foretagRum = (s: State, f: Foretag): Rum[] => f.hus === undefined || !husById(s, f.hus)?.klar ? [] : gridOf(s).rooms.filter(r => r.hus === f.hus && r.tiles.length);

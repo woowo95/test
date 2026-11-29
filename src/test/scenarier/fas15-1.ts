@@ -42,7 +42,8 @@ SCENARIER.foretagshus = {
     for (let i = 0; i < 3 && h2?.ut; i++) byggKlart(s, h2); // den nya delen, sedan den gamla väggen
     SIM.touch(s); SIM.changed(s);
     const golv2 = SIM.foretagGolv(s, f), kr = stallDit(s, 'krubba');
-    return [
+    const oppet = SIM.oppna(s, f);
+    const ut: [string, boolean][] = [
       [`ytan räknas ur disken, bordet och bädden (${plats} rutor, var 9)`, plats === 1 + 3 * 4],
       [`huset som planeras får den ytan (${a.plats} rutor, ägare ${a.ag === p.id})`, a.plats === plats && a.ag === p.id],
       [`huset blir företagets och rymmer den (${golv} rutor)`, f.hus === h?.id && golv >= plats],
@@ -50,7 +51,25 @@ SCENARIER.foretagshus = {
       [`inget mer byggs när allt ryms (${klarAkut.v})`, klarAkut.v === 0],
       [`att lägga till stallet kostar krubban och utbyggnaden (${kostar.toFixed(0)} mot krubban ${sak.toFixed(0)})`, kostar > sak],
       [`stallet gör huset för litet: det byggs ut (${b.plats} rutor till i hus ${b.hus})`, b.v > 0 && b.hus === f.hus && golv2 > golv],
-      [`efter utbyggnaden ryms krubban (${golv2} rutor, krubban i rummet: ${iRum(kr)})`, golv2 >= SIM.foretagPlats(f.verk) && iRum(kr)],
+      [`efter utbyggnaden ryms krubban (${golv2} rutor, krubban i rummet: ${iRum(kr)})`, golv2 >= SIM.foretagPlats(['servering', 'nattlogi', 'stall']) && iRum(kr)],
+    ];
+    // ett annat företag saknar hus, och det första växer ur sitt igen (steg 15.1.193): det som saknar mest plats kommer först, så att
+    // företaget utan hus inte står i vägen för utbyggnaden
+    const q2 = SIM.living(s).find(q => q !== p && !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !SIM.foretagOf(s).some(x => x.ag === q.id))!;
+    const f2 = SIM.starta(s, q2.id, ['affar']);
+    SIM.utoka(s, f, ['dryck', 'affar', 'djurhandel'].filter(v => !f.verk.includes(v)));
+    // företaget flyttar till ett litet hus i byn (som om det köpts), så att det saknar mer plats än det andra behöver
+    const litet = SIM.housesOf(s).find(h => h.klar && h.id !== f.hus && h.fn !== 'naringshus' && h.tro === undefined && !SIM.foretagOf(s).some(x => x.hus === h.id) && (n => n >= 4 && n <= 8)(SIM.gridOf(s).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0)));
+    if (litet) { f.hus = litet.id; SIM.touch(s); SIM.changed(s); }
+    const golv2b = SIM.foretagGolv(s, f), brist = SIM.foretagPlats(f.verk) - SIM.foretagGolv(s, f), c = SIM.foretagKrok.akut(s);
+    const h3 = SIM.planeraHus(s, 'naringshus', c);
+    for (let i = 0; i < 3 && h3?.ut; i++) byggKlart(s, h3);
+    SIM.touch(s); SIM.changed(s);
+    const golv3 = SIM.foretagGolv(s, f), d = SIM.foretagKrok.akut(s);
+    return [...ut,
+      [`serveringen är öppen när bord och disk finns (${oppet.join(', ')}, steg 15.1.193)`, oppet.includes('servering')],
+      [`med ett annat företag utan hus byggs det för lilla huset ut först (brist ${brist} mot ${SIM.foretagPlats(f2.verk)}; hus ${c.hus}, ${golv2b} → ${golv3} rutor)`, brist > SIM.foretagPlats(f2.verk) && c.v > 0 && c.hus === f.hus && golv3 > golv2b],
+      [`sedan kommer det som saknar mest plats (${d.plats} rutor, ${d.hus === undefined ? 'företaget utan hus' : 'utbyggnaden'}; företaget utan hus saknar ${SIM.foretagPlats(f2.verk)}, det andra ${SIM.foretagPlats(f.verk) - golv3})`, d.v > 0 && d.plats === Math.max(SIM.foretagPlats(f2.verk), SIM.foretagPlats(f.verk) - golv3) && (d.hus === undefined ? d.ag === q2.id : d.hus === f.hus)],
     ];
   },
 };
