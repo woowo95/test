@@ -1151,6 +1151,7 @@ function valjTask(s: State, p: Person) {
   balteForband(s, p, p.task.act);
   hamtaDirekt(s, p, p.task); // stenarna och pilarna vid larmet hämtas genast (steg 15.1.189)
   if (!light && p.guardDay === vaktDygn(s) && gattIn(s, p)) nattVakter(s); // vakten som fryser går in: en ny tar posten (steg 15.1.222)
+  if (p.task.act === 'vakt') tarPassetIgen(s, p); // den som gick in är varm och står på posten igen: den som tog posten efter hen lämnar den
   if (ACTS[v.act].plats === 'station') { const st = stationFor(s, v.act, p); if (st && Math.hypot(sp.x - vidStation(st).x, sp.y - vidStation(st).y) < 2) stationBrukad(s, st); } // hur mycket stationen används (steg 9.4.8)
   if (v.act === 'samtal' && !v.spot) samtalMed(s, p); // fram till den man vill prata med (steg 4.5.6.7)
   const k = usesTool(p.task);
@@ -1779,6 +1780,9 @@ vaktKrok.over = (s, p) => {
   const b = p.vaktFor !== undefined ? living(s).find(q => q.id === p.vaktFor) : undefined;
   return !!b && b.guardDay === p.guardDay && b.task?.act === 'vakt';
 };
+function tarPassetIgen(s: State, p: Person) {
+  for (const o of living(s)) if (o !== p && o.vaktFor === p.id && o.guardDay === p.guardDay) { o.guardDay = o.vaktFor = undefined; if (o.task?.act === 'vakt') avbryt(s, o); }
+}
 function vaktVal(s: State, p: Person, v: Val, a: number) {
   const guardDay = vaktDygn(s);
   if (vaktKrok.over(s, p)) p.guardDay = p.vaktFor = undefined; // den hen tog posten efter står där igen (steg 15.1.222)
