@@ -21,7 +21,7 @@ import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import { SLAKTAD } from './boskap';
 import { tamArt } from './tamdjur';
-import { behovSteg, sackarFor, vattenLangsVagen, vantadOrkFart, FARDVAG, fullaKlunkar, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { behovSteg, sackarFor, vagForlustLangs, vattenLangsVagen, vantadOrkFart, FARDVAG, fullaKlunkar, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD } from './varldmark';
@@ -53,13 +53,15 @@ export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   // dygnen dit och hem (de som flyttar går bara dit) och tiden nere i gruvan; den längsta torra sträckan som i packbehov
   // farten är också den väntade orken på vägen, med tälten när byn kan sy dem (vantadOrkFart)
   const kan = (k: string) => r.tek.includes(k), vV = viktOf('vattensack'), vT = viktOf('talt'), hem = !f.flytt;
-  fart *= vantadOrkFart(s, f.t0, (hem ? 2 : 1) * vd.dygn / fart, kan('talt') ? 0 : 1);
+  const fart0 = fart, utanTak = kan('talt') ? 0 : 1; // farten utan orken: orken räknas i vattenLangsVagen
+  fart *= vantadOrkFart(s, f.t0, (hem ? 2 : 1) * vd.dygn / fart, utanTak);
   const nere = f.gruva ? f.nere ?? 0 : 0, dygn = (hem ? 2 : 1) * vd.dygn / fart + nere, torr = Math.max(vd.torr, hem && vd.slut > 0 ? 2 * vd.slut + nere * fart : 0) / fart;
   let bar = n * (RESA.hander + (kan('ryggsack') ? RESA.rygg : 0)) - (f.last?.varor ?? []).reduce((x, w) => x + w.n, 0); // handlarens varor tar plats
   // vattensäckarna: så många att resan inte ger någon skada av törst, i klocktid med nätterna (sackarFor i resa.ts), i färdens
   // fart delad med ledarens marginal; void torr: den längsta torra sträckan räknas inte längre för sig
   void torr;
-  const vatten = kan('vattensack') ? sackarFor(s, { rutor: vd.rutor, t0: f.t0, fart: fart / marg, n, stanna: nere * 24, hem }, Math.floor(Math.max(0, bar) / vV + 1e-9)) : 0; bar -= vatten * vV;
+  const fl = vagForlustLangs(s, vd.rutor, n), matPlan = Math.ceil(n * matPerResenar() * ((hem ? 2 : 1) * vd.dygn / fart + nere) * marg - 1e-9);
+  const vatten = kan('vattensack') ? sackarFor(s, { rutor: vd.rutor, t0: f.t0, fart: fart0 / marg, n, stanna: nere * 24, hem, mat: matPlan, utan: utanTak, forlust: fl.tim, matForlust: fl.mat }, Math.floor(Math.max(0, bar) / vV + 1e-9)) : 0; bar -= vatten * vV;
   // maten (steg 15.1.95): det som håller av radens mat är torkat kött, resten färskt kött; varje portion ska hålla till dagen den
   // äts (packaMat, steg 15.1.93), och det som saknas av mat som håller är radens behov
   const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h, vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
@@ -89,17 +91,17 @@ export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y
   // färdfolket är friska vuxna; farten är snön och den väntade orken på vägen, med tälten när byn kan sy dem
   const hem = o.hem ?? true, nere = o.nere ?? 0, marg = o.marg ?? RESA.margMitt, sno = snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1;
   const fart = sno * vantadOrkFart(s, s.now, (hem ? 2 : 1) * vd.dygn / sno, r.tek.includes('talt') ? 0 : 1);
-  // törsten: resan i klocktid med nätterna och de säckar byn kan packa (vattenLangsVagen), i farten delad med marginalen; skadan
-  // av alla torra timmar räknas ihop mot läkningen, och den är andelen som väntas dö
-  const vo = { rutor: vd.rutor, t0: s.now, fart: fart / marg, n, stanna: nere * 24, hem };
-  const sackar = r.tek.includes('vattensack') ? sackarFor(s, vo) : 0, dodT = vattenLangsVagen(s, { ...vo, klunkar: sackar * klunkarPerSack() }).skada;
   // maten: det de äter på dygnen dit och hem, och högst det de bär när säckarna är packade (som packaFard)
+  const tak = r.tek.includes('talt') ? 0 : 1, fl = vagForlustLangs(s, vd.rutor, n);
   const dygn = (hem ? 2 : 1) * vd.dygn / fart + nere, vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
+  const vo0 = { rutor: vd.rutor, t0: s.now, fart: sno / marg, n, stanna: nere * 24, hem, utan: tak, forlust: fl.tim, matForlust: fl.mat };
+  const sackar = r.tek.includes('vattensack') ? sackarFor(s, { ...vo0, mat: vill }) : 0;
   const bar = Math.max(0, Math.floor(n * (RESA.hander + (r.tek.includes('ryggsack') ? RESA.rygg : 0)) - sackar * viktOf('vattensack')));
   const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h;
   const saknas = o.mat === false ? 0 : vill - Math.min(vill, bar) + packaMat(s, n, Math.min(vill, bar), k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0).saknas, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)
-  const dodM = Math.min(1, Math.max(0, utanMat * 24 - KROPP.svaltTim) / KROPP.svaltTim);
-  const dod = Math.min(1, dodT + dodM);
+  // törsten och svälten: resan i klocktid med nätterna, orken, vägens väntade förluster, säckarna och maten (vattenLangsVagen); skadan
+  // av alla torra och hungriga timmar räknas ihop mot läkningen, och den är andelen som väntas dö
+  const dod = vattenLangsVagen(s, { ...vo0, klunkar: sackar * klunkarPerSack(), mat: o.mat === false ? undefined : vill - saknas }).skada;
   return { kost: n * (RESA.lamnaKost * dod + RESA.hungerKost * utanMat), dod };
 }
 // det som inte gått åt kommer hem (eller med de som flyttar): maten och höet, inte säckarna och tälten

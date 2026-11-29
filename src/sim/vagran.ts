@@ -140,7 +140,7 @@ export function rovarKampe(L: VarldRad): Uppstallning['kampar'][number] {
 const vargVarde = () => stridsvardeAv(djurKampe('varg', 0, 1, 0, 0));
 
 VAGHANDELSER.ran = {
-  namn: 'Rån', dygn: VAGRAN.dygn,
+  namn: 'Rån', dygn: VAGRAN.dygn, tim: () => VAGRAN.flyTim,
   risk: (s, sl) => lagerNara(s, sl).reduce((a, x) => a + x[1], 0),
   gor: (s, sl, t) => {
     const nara = lagerNara(s, sl);
@@ -177,7 +177,7 @@ VAGHANDELSER.ran = {
 };
 
 VAGHANDELSER.rovdjur = {
-  namn: 'Rovdjur', dygn: VAGRAN.varg,
+  namn: 'Rovdjur', dygn: VAGRAN.varg, tim: () => VAGRAN.flyTim, matTar: () => (VAGRAN.vargar[0] + VAGRAN.vargar[1]) / 2 * VAGRAN.vargMat,
   risk: (s, sl) => { const vl = s.varld; return (vl && sl.ruta !== undefined && ledKlass(vl, sl.ruta) === 'obanad' ? VAGRAN.vargObanad : 1) * (iIstiden(ageIndex(s)) ? VAGRAN.vargIstid : 1); },
   gor: (s, sl, t) => {
     if (!folkPaVagen(s, sl)) return;
