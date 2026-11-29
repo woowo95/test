@@ -30,7 +30,7 @@ import { varldMark } from './varlden';
 import type { VarldPlats } from './landmarken';
 import { radKanner } from './ort';
 import { silverKvar } from './gruva';
-import { gruvPlanFor, RESA, sallskapNu, silverPlan, tomGruva } from './resa';
+import { gruvPlanFor, klunkarPerSack, margAv, RESA, sallskapNu, silverPlan, tomGruva, vagDygn } from './resa';
 import { anfallUtfall, BYANFALL, enhet, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
 import { varldHandelse } from './varldkronika';
 import { flockKrok } from './rovare';
@@ -44,7 +44,8 @@ import { ageIndex, iIstiden } from './tid';
 import { RECEPT } from './recept';
 import { HANDEL, HANDLARSORTER, HANDLARVAROR, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
 import type { TamArtId } from './tamdjur';
-import { gaLangs, type Gang } from './resa';
+import { gaLangs, orkFart, type Gang, type ResBehov } from './resa';
+import { FARDKROK, fardBehov, fardLetaFart, fardRisk, packaFard, packaUr } from './fardresa';
 import { snoPaMarken } from './vader';
 import { isLight } from './tid';
 import { vagMellan } from './vagval';
@@ -217,7 +218,10 @@ function gruvAffar(c: ByCtx): { silver: number; nere: number; dygn: number } | u
   if (!q || r.nr === vl.huvud || r.tal.folk < BYHANDLING.barare * 2 || vl.farder?.some(f => f.fran === r.nr && f.gruva)) return undefined;
   const dygn = gruvRestid(s, vl, r, q);
   if (dygn === undefined) return undefined;
-  const plan = silverPlan(BYHANDLING.barare, BYHANDLING.barare * RESA.hander, dygn, RESA.margMitt);
+  // vattnet (steg 15.1.86): saknar gruvan vatten räcker tiden nere så länge som säckarna, högst två per bärare, när byn kan sy dem
+  const v = varldMark(s), h = byPlats(vl, r.nr), vd = v && h ? vagDygn(s, h.y * v.w + h.x, q.y * v.w + q.x) : undefined;
+  const sackar = r.tek.includes('vattensack') ? BYHANDLING.barare * RESA.sackar : 0;
+  const plan = silverPlan(BYHANDLING.barare, BYHANDLING.barare * RESA.hander - sackar * viktOf('vattensack'), dygn, RESA.margMitt, 'silvergruva', vd?.slut ?? 0, sackar * klunkarPerSack());
   const kvar = Math.floor(silverKvar(q) - gruvVantat(s, vl, q) + 1e-9), silver = Math.min(plan?.silver ?? 0, kvar);
   return plan && silver >= 1 ? { silver, nere: plan.nere, dygn } : undefined;
 }
@@ -283,25 +287,39 @@ export const byCtx = (s: State, vl: Varlden, r: VarldRad, mot: VarldRad, t = s.n
   return { s, vl, r, mot, rel: relation(vl, r.nr, mot.nr) ?? 0, led: l ? fastEgenskaper(l) : undefined, krig: (r.tro?.krig ?? 50) / 100, t };
 };
 // det byn r väljer i perioden n: handlingen och grannen med högst poäng (med slumpens lilla del), eller inget
+// en handling som skickar en färd väger också det färden väntas kosta i törst och hunger, som huvudbyns resor (fardRisk i
+// fardresa.ts, Alla resor i ett system): färdens folk, målet och tiden nere, med ledarens marginal. Bara när poängen annars bär
+const FARD_N: Partial<Record<ByHandlingId, (c: ByCtx) => number>> = {
+  gava: () => BYHANDLING.barare, handel: () => BYHANDLING.barare, uppdrag: () => BYHANDLING.barare, gruva: () => BYHANDLING.barare,
+  besked: () => 1, plundra: c => c.r.nr === c.vl.huvud ? 0 : flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot),
+};
+function medFard(c: ByCtx, id: ByHandlingId, p: number) {
+  const nf = FARD_N[id];
+  if (p <= 0 || !nf || c.r.nr === c.vl.huvud) return p;
+  const n = nf(c), mal = id === 'gruva' ? c.gruva : byPlats(c.vl, c.mot.nr) ?? varldPlatsNr(c.vl, c.mot.nr);
+  if (!n || !mal) return p;
+  const marg = c.led ? margAv(c.led.flit, c.led.mod) : RESA.margMitt, nere = id === 'gruva' ? gruvAffar(c)?.nere ?? 0 : 0;
+  return p - fardRisk(c.s, c.vl, c.r, mal, n, { nere, marg }).kost / BYHANDLING.skala;
+}
 export function byVal(s: State, vl: Varlden, r: VarldRad, n: number): { id: ByHandlingId; c: ByCtx; poang: number } | undefined {
   let bast: { id: ByHandlingId; c: ByCtx; poang: number } | undefined;
   const gr = radGrannar(vl, r), t = periodSlut(vl, 'dygn', n);
   for (let i = 0; i < gr.length; i++) {
     const c = byCtx(s, vl, r, gr[i], t);
     BYHANDLING_IDS.forEach((id, j) => {
-      const p = DEF[id].poang(c) + (varldSlump(vl, r.nr, n, 0x4248 + i * 64 + j) - 0.5) * 2 * BYHANDLING.slump;
+      const p = medFard(c, id, DEF[id].poang(c) + (varldSlump(vl, r.nr, n, 0x4248 + i * 64 + j) - 0.5) * 2 * BYHANDLING.slump);
       if (p > 0 && (!bast || p > bast.poang)) bast = { id, c, poang: p };
     });
   }
   // ruinerna i grannätet: bara uppdraget (steg 11.8.9)
   const ruiner = (byPlats(vl, r.nr)?.grannar ?? []).map(g => varldPlatsNr(vl, g.nr)).map(q => q && ruinRad(vl, q.nr)).filter((x): x is VarldRad => !!x);
   ruiner.forEach((m, i) => {
-    const c = byCtx(s, vl, r, m, t), p = DEF.uppdrag.poang(c) + (varldSlump(vl, r.nr, n, 0x5255 + i) - 0.5) * 2 * BYHANDLING.slump;
+    const c = byCtx(s, vl, r, m, t), p = medFard(c, 'uppdrag', DEF.uppdrag.poang(c) + (varldSlump(vl, r.nr, n, 0x5255 + i) - 0.5) * 2 * BYHANDLING.slump);
     if (p > 0 && (!bast || p > bast.poang)) bast = { id: 'uppdrag', c, poang: p };
   });
   // silvergruvorna byn känner: bara gruvfärden (steg 15.1.28)
   kandaGruvor(vl, r).forEach((q, i) => {
-    const c = { ...byCtx(s, vl, r, r, t), gruva: q }, p = DEF.gruva.poang(c) + (varldSlump(vl, r.nr, n, 0x4752 + i) - 0.5) * 2 * BYHANDLING.slump;
+    const c = { ...byCtx(s, vl, r, r, t), gruva: q }, p = medFard(c, 'gruva', DEF.gruva.poang(c) + (varldSlump(vl, r.nr, n, 0x4752 + i) - 0.5) * 2 * BYHANDLING.slump);
     if (p > 0 && (!bast || p > bast.poang)) bast = { id: 'gruva', c, poang: p };
   });
   return bast;
@@ -323,7 +341,7 @@ export function byarnasHandlingar(s: State, vl: Varlden, n: number) {
 // mottagaren betalar med silver och, när silvret inte räcker, med det den själv har mest överflöd av. Betalningen bärs hem och
 // läggs i byns förråd när färden kommer hem. Färden trampar vägen åt båda håll och syns på världskartan. Huvudbyn som mål kommer
 // med handlaren (11.6.8).
-export interface RadFard { gruva?: true; vant?: number; nere?: number; /* gruvfärden (steg 15.1.28): till är gruvans plats, vant det väntade silvret och nere dygnen i gruvan */ uppdrag?: number; /* uppdraget färden går mot (steg 11.8.9) */ besked?: BeskedTon; /* sändebudets besked (steg 11.6.23) */ gava?: true; anfall?: number; byte?: Partial<Record<VarugruppId, number>>; id: number; fran: number; till: number; g: VarugruppId; n: number; t0: number; t1: number; t2?: number; silver?: number; h?: VarugruppId; hn?: number; handlare?: true; last?: HandlarLast; hem?: HVara[]; mott?: string[]; folk?: string[] /* namnen på dem som går (steg B.39, fardfolk.ts) */; flytt?: number /* de som flyttar (steg 15.1.85) */; gar?: 'ut' | 'hem' /* färden går dit eller hem (steg 15.1.85) */; vg?: Gang /* gången längs vägen, som huvudbyns sällskap (steg 15.1.85) */ } // mott: de sällskap färden mött på vägen (steg 11.6.12) // last: handlarens varor och silver på väg till huvudbyn; hem: det hen bär hem (steg 11.6.9) // handlare: färden är en handlare som går till huvudbyn (steg 11.6.8)
+export interface RadFard { gruva?: true; vant?: number; nere?: number; /* gruvfärden (steg 15.1.28): till är gruvans plats, vant det väntade silvret och nere dygnen i gruvan */ uppdrag?: number; /* uppdraget färden går mot (steg 11.8.9) */ besked?: BeskedTon; /* sändebudets besked (steg 11.6.23) */ gava?: true; anfall?: number; byte?: Partial<Record<VarugruppId, number>>; id: number; fran: number; till: number; g: VarugruppId; n: number; t0: number; t1: number; t2?: number; silver?: number; h?: VarugruppId; hn?: number; handlare?: true; last?: HandlarLast; hem?: HVara[]; mott?: string[]; folk?: string[] /* namnen på dem som går (steg B.39, fardfolk.ts) */; flytt?: number /* de som flyttar (steg 15.1.85) */; gar?: 'ut' | 'hem' /* färden går dit eller hem (steg 15.1.85) */; vg?: Gang /* gången längs vägen, som huvudbyns sällskap (steg 15.1.85) */; pack?: Record<string, number>; behov?: ResBehov; matNasta?: number; halsa?: number; letaHel?: number; letaArb?: number /* packningen, behoven, maten som tar slut, hälsan och letandet (steg 15.1.86, fardresa.ts) */; dagbok?: [number, string, import('./resa').DagbokId?][] /* det som hänt på vägen (steg 15.1.87) */; skick?: Record<string, [number, number]> /* matens skick i packningen (steg 15.1.93) */; } // mott: de sällskap färden mött på vägen (steg 11.6.12) // last: handlarens varor och silver på väg till huvudbyn; hem: det hen bär hem (steg 11.6.9) // handlare: färden är en handlare som går till huvudbyn (steg 11.6.8)
 // tonen i beskedet och dess poäng: det vänliga eller det ovänliga, det som lönar sig mest (huvudbyns stat och kyrka väljer
 // likadant, sandebud.ts)
 // fejden (steg 12.1.114): ju längre ner byn ser på grannen under beskedRel, desto mindre vill den vara vänlig (gåvan och det
@@ -441,6 +459,7 @@ function skicka(s: State, vl: Varlden, f: RadFard, tyngd: number) {
   f.t0 += d; f.t1 += d;
   (vl.farder ??= []).push(f);
   namnFolk(vl, f, f.handlare ? f.last?.folk ?? 1 : tyngd);
+  packaFard(s, vl, f, fardFart(s)); // maten, vattnet, tälten och fodret ur byns förråd (steg 15.1.86)
   if (!gaUt(s, vl, f, f.fran, f.till, 'ut')) { trampaFardDit(s, f, sallskapTyngd(tyngd), f.t0); laggIKo(vl, f.t1, 'fardFram', { sak: f.id }); } // utan väg: som förut, vid den väntade tiden
 }
 // färden vänder hem från målet; den går lika fort som dit
@@ -454,7 +473,7 @@ function vandHem(s: State, vl: Varlden, f: RadFard, tyngd: number) {
 // fart (en frisk vuxen 1, i snö RESA.snoFart), och rastar på natten. Den kommer fram när gången når målet, inte vid en uträknad
 // tid. Varje timme i världen (PERIODRADER) går färderna i bitar om tio minuter, som sällskapen (TAKTER), från tiden de gav sig av
 const platsFor = (vl: Varlden, nr: number) => byPlats(vl, nr) ?? varldPlatsNr(vl, nr);
-function gaUt(s: State, vl: Varlden, f: RadFard, fran: number, till: number, gar: 'ut' | 'hem'): boolean {
+export function gaUt(s: State, vl: Varlden, f: RadFard, fran: number, till: number, gar: 'ut' | 'hem'): boolean {
   const v = varldMark(s), a = platsFor(vl, fran), b = platsFor(vl, till);
   if (!v || !a || !b) return false;
   const i = a.y * v.w + a.x, j = b.y * v.w + b.x, vag = i === j ? undefined : vagMellan(vl, v, i, j, 'fots', s.now);
@@ -463,20 +482,37 @@ function gaUt(s: State, vl: Varlden, f: RadFard, fran: number, till: number, gar
   return true;
 }
 // färdens fart: färdfolket är friska vuxna (1); snön bromsar som för sällskapet
-export const fardFart = (s: State) => snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1;
+export const fardFart = (s: State, f?: RadFard) => (snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1) * (f ? orkFart(f) : 1); // orken som sällskapets (steg 15.1.86)
 const fardTyngd = (f: RadFard) => sallskapTyngd(fardAntal(f, BYHANDLING.barare), f.last?.djur && !f.last.vagnar ? 1 : 0, f.last?.vagnar ?? 0);
 export function farderGar(s: State, vl: Varlden, n: number) {
   const tb = periodSlut(vl, 'timme', n), bit = 600 * SEC;
   for (const f of [...vl.farder ?? []]) {
+    if (f.gruva && !f.gar && f.vg) { // nere i gruvan: de äter och dricker som sällskapet framme (steg 15.1.86)
+      for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && !f.gar; t += bit) if (!fardBehov(s, vl, f, t, bit, true)) break;
+      continue;
+    }
     if (!f.gar || !f.vg) continue;
     for (let t = tb - PERIODER.timme.sek * SEC + bit; t <= tb + 1e-6 && f.gar && f.vg; t += bit) {
-      if (t <= f.t0 || !isLight(t)) continue; // har inte gett sig av, eller natt: rastar
-      if (!gaLangs(s, f.vg, 'fots', fardFart(s), fardTyngd(f), t, bit)) continue;
+      if (t <= f.t0) continue; // har inte gett sig av
+      if (!fardBehov(s, vl, f, t, bit)) break; // de äter, dricker och rastar som sällskapet (steg 15.1.86); alla dog
+      if (!isLight(t)) continue; // natt: rastar
+      if (!gaLangs(s, f.vg, 'fots', fardFart(s, f) * fardLetaFart(f, t), fardTyngd(f), t, bit)) continue;
       if (f.gar === 'ut') fardFramme(s, vl, f, t);
       else { f.gar = undefined; fardHemma(s, vl, f, t); }
     }
   }
 }
+// maten tog slut och ledaren vände (MATSLUT, fardresa.ts): färden går hem härifrån med det den bär
+FARDKROK.vand = (s, vl, f, t) => {
+  if (f.gar !== 'ut' || !f.vg) return;
+  const v = varldMark(s), a = f.vg.ruta, b = platsFor(vl, f.fran);
+  if (!v || a === undefined || !b) return;
+  const vag = a === b.y * v.w + b.x ? undefined : vagMellan(vl, v, a, b.y * v.w + b.x, 'fots', t);
+  if (f.n > 0 && !f.anfall) { f.h = f.g; f.hn = f.n; f.n = 0; } // lasten bärs hem igen
+  f.t1 = t; f.t2 = t + (t - f.t0);
+  if (!vag) { fardHemma(s, vl, f, t); return; }
+  f.gar = 'hem'; f.vg = { ...f.vg, ruta: a, vag: { fran: vag.fran, till: vag.till, steg: vag.steg }, pos: 0, gang: 0 };
+};
 // de som flyttar ger sig av (byflytt.ts): en färd med n personer, som kommer fram när den gått dit
 // bar: det de bär (steg 15.1.192): silvret i f.silver och resten i f.hem, och framme läggs det i målets förråd (KOHANDELSER.flytt)
 export function skickaFlytt(s: State, vl: Varlden, fran: number, till: number, n: number, t0: number, dygn: number, bar?: Record<string, number>) {
@@ -485,6 +521,7 @@ export function skickaFlytt(s: State, vl: Varlden, fran: number, till: number, n
   const hem = Object.entries(bar ?? {}).filter(([k, m]) => k !== 'silver' && m >= 1).map(([k, m]) => ({ k, n: m }));
   if (hem.length) f.hem = hem;
   (vl.farder ??= []).push(f);
+  packaFard(s, vl, f, fardFart(s)); // maten för vägen, ur byn de lämnar (steg 15.1.86)
   if (!gaUt(s, vl, f, fran, till, 'ut')) { vl.farder = vl.farder.filter(x => x !== f); laggIKo(vl, f.t1, 'flytt', { sak: till, data: { fran, n, ...flyttData(f) } }); } // utan väg: som förut
 }
 // det flyttfärden bär, som data i kön (KOHANDELSER.flytt i byflytt.ts)
@@ -609,6 +646,7 @@ KOHANDELSER.gruvUpp = (s, vl, p) => { const f = vl.farder?.find(x => x.id === p.
 // de som flyttade kommer fram (som KOHANDELSER.flytt i byflytt.ts): färden är slut
 function flyttFram(s: State, vl: Varlden, f: RadFard, t: number) {
   vl.farder = (vl.farder ?? []).filter(x => x !== f);
+  packaUr(f.till === vl.huvud ? undefined : radNr(vl, f.till) ?? radNr(vl, f.fran), f); // det som blev över har de med sig (steg 15.1.86); till huvudbyn kommer de som främlingar och äter upp det på vägen
   fardSlut(s, 'flytt', (t - f.t0) / DAY); // (steg 15.1.84)
   KOHANDELSER.flytt?.(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt!, ...flyttData(f) } });
 }
@@ -627,6 +665,7 @@ export function fardHemma(s: State, vl: Varlden, f: RadFard, t: number) {
   if (i < 0) return;
   const r = radNr(vl, f.fran);
   vl.farder!.splice(i, 1);
+  packaUr(r && r.tal.folk > 0 ? r : undefined, f); // det som inte gått åt kommer hem (steg 15.1.86)
   fardSlut(s, fardSort(f), (p.t - f.t0) / DAY); // (steg 15.1.84)
   if (!r || !BYSORTER[r.sort].folk || r.tal.folk <= 0) return;
   r.tal.silver += f.silver ?? 0;

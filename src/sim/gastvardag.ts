@@ -4,6 +4,7 @@
 // egna handlingar (gå till byn, vänta, handla vid filten, plundra, fly, gå hem) är rader i handlingsregistret med sorten som
 // krav (ACTS[act].gast); gastAkt sätter den som passar det sorten gör just nu. Allt dras ur gästens egna slumpföljder (p.rngs),
 // aldrig byns, så att byn utvecklas likadant vare sig en gäst kommer eller inte, så länge gästen inte behöver något av byn
+import { SAKER } from './saker';
 import { rovarFlockar } from './rovare';
 import type { Act, Person, State } from './typer';
 import { H, HOUR, HOUR_S, T, W } from './typer';
@@ -27,8 +28,7 @@ export const GASTVARD = balans('gastvard', {
   matsack: 6, // portionerna i packningen när gästen kommer
   atUnder: 0.45, // gästen äter när mättnaden är under detta
   portion: 0.4, // så mycket en portion höjer mättnaden
-  drickUnder: 0.4, // och dricker ur vattensäcken under detta ...
-  sack: 4, // ... som rymmer så här många klunkar och fylls när gästen går förbi vattnet (steg 10.2.35)
+  drickUnder: 0.4, // och dricker ur vattensäcken under detta; säcken rymmer klunkarna i SAKER.vattensack och fylls när gästen går förbi vattnet (steg 10.2.35)
   sackNara: 1.5, // så nära vattnet (rutor) fyller gästen säcken
   sovUnder: 0.35, // somnar när vilan är under detta, om ingen handlar
   vaken: 0.95, // och vaknar när den är så här hög
@@ -37,7 +37,9 @@ export const GASTVARD = balans('gastvard', {
   klad: 0.85, // så mycket av kylan gästens reskläder tar (gästen är klädd för vägen)
 });
 
-gastSackKrok.fyll = q => { if (q.gast) q.gast.vatten = GASTVARD.sack; }; // vattnet som byborna bär till gästen (torst.ts, steg 12.1.228)
+// klunkarna i gästens vattensäck: samma säck som byns
+export const gastSack = () => SAKER.vattensack!.klunkar ?? 1;
+gastSackKrok.fyll = q => { if (q.gast) q.gast.vatten = gastSack(); }; // vattnet som byborna bär till gästen (torst.ts, steg 12.1.228)
 
 // får p göra handlingen? Gästernas handlingar kräver sorten, och byborna gör dem aldrig
 export function kanGora(p: Person, act: Act) {
@@ -105,8 +107,8 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     naringSjunker(p, h, KROPP.hungerTim, naringVillkor(p, now)); // som byborna (steg 15.1.209)
     if (p.hunger < GASTVARD.atUnder && g.mat >= 1) { g.mat--; ata(p, { torrmort: GASTVARD.portion / 2, rotter: GASTVARD.portion / 2 }); count(s, 'gast at'); }
     torstSteg(s, p, a, dtSec);
-    g.vatten ??= GASTVARD.sack;
-    if (g.vatten < GASTVARD.sack && vidVattnet(s, p)) g.vatten = GASTVARD.sack; // säcken fylls när gästen går förbi vattnet
+    g.vatten ??= gastSack();
+    if (g.vatten < gastSack() && vidVattnet(s, p)) g.vatten = gastSack(); // säcken fylls när gästen går förbi vattnet
     if (p.torst < GASTVARD.drickUnder && g.vatten >= 1) { g.vatten--; p.torst = 1; count(s, 'gast drack'); }
     p.warm = varme(p);
     p.social = clamp(p.social - dtSec / (KROPP.socialTim * HOUR_S), 0, 1);

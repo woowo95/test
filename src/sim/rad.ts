@@ -42,6 +42,9 @@ import { DAY, State } from './typer';
 import { RADPRIS, radRikedomUr, radVaror, radVill, VARUGRUPP_IDS, markGrupp } from './priser';
 
 export const RAD = balans('rad', {
+  // maten som håller (steg 15.1.95): så stor del av maten håller i en by som kan torka, röka eller syra, och så många portioner
+  // per person och timme (ungefär 15 dagar i spelet) gör var och en av teknikerna till mat som håller, upp till målet
+  hallbarDel: 0.2, hallbarPerTim: 0.1,
   // bärkraften (steg 11.3.1)
   flod: 1, // en flodruta runt platsen föder så många till
   grundUtan: 15, // grundtalet för en by utan plats i världen
@@ -119,12 +122,15 @@ export const lever = (vl: Varlden, r: VarldRad) => r.nr !== vl.huvud && BYSORTER
 export const matDygn = (r: VarldRad) => r.tal.folk ? r.tal.mat / (r.tal.folk * portionerPerDygn()) : 0;
 export const forradTak = (r: VarldRad) => Math.round(r.tal.folk * portionerPerDygn() * RAD.forvaringDygn * (1 + tekTillskott(r, 'forvaring')));
 // ärendena i världens slump för raden
-const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, kyla: 7, rikDel: 32 };
+const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, kyla: 7, rikDel: 32, hallbar: 33 };
 
 // en timme (ungefär 15 dagar i spelet) för raden: maten, svälten, födda och döda
+// de av radens folk som är ute på en färd med egen packning och äter ur den (steg 15.1.86); de som flyttar är redan dragna ur
+// folket, och färdens folk är namnen på dem som går (fardfolk.ts)
+const utePackat = (vl: Varlden, nr: number) => (vl.farder ?? []).reduce((a, f) => a + (f.fran === nr && f.pack && !f.flytt ? f.folk?.length ?? f.anfall ?? 1 : 0), 0);
 export function radMat(s: State, vl: Varlden, r: VarldRad, n: number) {
   const v = varldMark(s), t = periodSlut(vl, 'timme', n), folk = r.tal.folk, P = portionerPerDygn() / 24;
-  const behov = folk * P, tr = folk / Math.max(1, barkraft(v, r));
+  const behov = Math.max(0, folk - utePackat(vl, r.nr)) * P, tr = folk / Math.max(1, barkraft(v, r)); // de som äter hemma
   // i istiden skaffar de en bråkdel av överskottet, men bristen över bärkraften blir inte mindre (steg 15.1.77)
   const istid = iIstiden(ageIndex(s, t - 1));
   const skaffar = BYSORTER[r.sort].egenMat ? behov * Math.max(0, 1 + RAD.overskott * (istid && tr < 1 ? RAD.istid : 1) * (1 - tr)) : 0;
@@ -143,8 +149,26 @@ export function radMat(s: State, vl: Varlden, r: VarldRad, n: number) {
   if (istid) doda += antalUr((folk - Math.min(folk, doda)) * RAD.kyla / 24 * Math.max(0, 1 - RAD.kylaGrund - tekTillskott(r, 'varme')), varldSlump(vl, r.nr, n, A.kyla));
   r.tal.folk = Math.max(0, folk - Math.min(folk, doda) + fodda);
   r.tal.mat = Math.min(mat, forradTak(r));
+  radHallbar(vl, r, n, t);
   radRikedom(s, vl, r, n, mat === 0);
   r.t = t;
+}
+// ---------- maten som håller i världens byar (steg 15.1.95, Mat, matlagning och dryck: Resornas mat) ----------
+// En del av radens mat håller (r.hallbar, i hela portioner, aldrig mer än maten): det är den radens färder packar. Målet är
+// RAD.hallbarDel av maten plus det radens färder saknade det senaste dygnet (r.resMat, som byns behov i huvudbyn), och mot det
+// gör var och en av teknikerna för torkning, rökning och syrning RAD.hallbarPerTim portioner per person och timme till mat som
+// håller. Det som äts tas av den färska maten först.
+export const HALLBAR_TEK = ['tork', 'rokeri', 'syrning'];
+export function radResMat(r: VarldRad, t: number) { let m = 0; for (const [u, n] of r.resMat ?? []) if (u > t - DAY) m = Math.max(m, n); return m; }
+export function radHallbar(vl: Varlden, r: VarldRad, n: number, t: number) {
+  if (r.resMat) { r.resMat = r.resMat.filter(([u]) => u > t - DAY); if (!r.resMat.length) delete r.resMat; }
+  let h = Math.min(r.hallbar ?? 0, Math.floor(r.tal.mat));
+  const kan = HALLBAR_TEK.filter(k => r.tek.includes(k)).length;
+  if (kan) {
+    const mal = Math.min(Math.floor(r.tal.mat), Math.ceil(r.tal.mat * RAD.hallbarDel + radResMat(r, t)));
+    if (mal > h) h = Math.min(mal, h + antalUr(r.tal.folk * RAD.hallbarPerTim * kan, varldSlump(vl, r.nr, n, A.hallbar)));
+  }
+  if (h > 0) r.hallbar = h; else delete r.hallbar;
 }
 // huvudbyns förbindelse med byn följer raden, när alla världens rader räknat
 EFTERSTEG.push((_s, vl) => { for (const r of vl.rader ?? []) if (r.syn) { r.syn.folk = r.tal.folk; r.syn.styrka = r.tal.styrka; r.syn.resurser = r.tal.rikedom; } });

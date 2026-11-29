@@ -1860,7 +1860,7 @@ SCENARIER.vagbehov = {
       [`en dag i gång sänker orken (${gang.sl.behov!.ork.toFixed(2)})`, gang.sl.behov!.ork < 0.6],
       [`ett trött sällskap går långsammare (fart ${fartTrott.toFixed(2)} mot ${fartUtvilad.toFixed(2)})`, fartTrott < fartUtvilad && fartTrott >= SIM.RESA.orkFartMin],
       [`maten går åt i hela saker, fisken (håller kortast) före brödet (kvar: ${JSON.stringify(p)})`, hel && !p.fisk && (p.brod ?? 0) < 10 && fiskForst.every(x => x)],
-      [`vattnet ur säckarna på den torra sträckan (${lang.sl.behov!.fulla} fulla kvar av 16)`, lang.sl.behov!.fulla < 16 && (lang.s.stat?.['resa dricker ur säcken'] ?? 0) >= 1],
+      [`vattnet ur säckarna på den torra sträckan (${lang.sl.behov!.fulla} klunkar kvar av ${16 * SIM.klunkarPerSack()})`, lang.sl.behov!.fulla < 16 * SIM.klunkarPerSack() && (lang.s.stat?.['resa dricker ur säcken'] ?? 0) >= 1],
       [`hästen äter hö där den inte kan beta (${p.torrgras ?? 0} kvar av 6)`, (p.torrgras ?? 0) <= 2],
       [`mättnaden hålls uppe av maten (${lang.sl.behov!.matt.toFixed(2)})`, lang.sl.behov!.matt > 0.3],
     ];
@@ -2402,6 +2402,7 @@ SCENARIER.utvagar = {
     bar.sk.skador = undefined; bar.sk.men = []; kor(bar, 1); const gar = !bar.sl.buren;
     // släppa: en tung last, och det släppta blir en gömma
     const tung = ny(2, { pack: { sten: 30 } }); tung.sk.skador = undefined; tung.sl.pack.brod = 6;
+    { const vw = SIM.varldMark(tung.s)!, fri = SIM.vagenRutor(tung.s, tung.sl).find(i => !SIM.hinder(tung.s.varld!, vw, 'gomma', i % vw.w, Math.floor(i / vw.w))); if (fri !== undefined) tung.sl.ruta = fri; } // där en gömma får ligga (vägen går förbi vatten och platser sedan steg 15.1.217)
     const lage = SIM.utvagLage(tung.s, tung.sl)!;
     SIM.UTVAGAR.slappa!.gor(tung.s, tung.sl, lage, tung.s.now);
     const gm = (tung.s.varld!.platser ?? []).filter(p => p.k === 'gomma'), vt = SIM.varldMark(tung.s)!;
@@ -2768,6 +2769,7 @@ SCENARIER.handelsfard = {
     const gr = SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud), dyr = gr[0], billig = gr[1];
     for (const g of gr) SIM.mots(vl, r.nr, g.nr);
     r.tal.folk = Math.max(r.tal.folk, 20);
+    for (const k of ['vattensack', 'ryggsack', 'tork']) if (!r.tek.includes(k)) r.tek.push(k); r.tal.mat = Math.max(r.tal.mat, 200); r.hallbar = r.tal.mat; // vatten och mat som håller för vägen: färden väger annars törsten och hungern (steg 15.1.86)
     SIM.radVaror(r); SIM.radVaror(dyr); SIM.radVaror(billig);
     // byn har precis det den vill ha av allt utom virket, som den har dubbelt så mycket av som den vill; grannen dyr har inget
     // virke men silver, och grannen billig har tre gånger så mycket
@@ -3128,9 +3130,9 @@ SCENARIER.radanfall = {
     const tagit = Object.values(f.byte ?? {}).reduce((a, x) => a + (x ?? 0), 0);
     const hela = [dodaA, dodaF, ...Object.values(f.byte ?? {})].every(x => Number.isInteger(x));
     const rel1 = SIM.relation(vl, mot.nr, r.nr) ?? 0;
-    const matFore = mat0 - mot.tal.mat, rM0 = r.tal.mat;
+    const matFore = mat0 - mot.tal.mat, rM0 = r.tal.mat, packat = SIM.FOOD.reduce((a, k) => a + Math.floor(f.pack?.[k] ?? 0), 0); // maten flocken packat och inte ätit kommer också hem (steg 15.1.86)
     SIM.KOHANDELSER.fardHem(s, vl, fardPost(vl, f, 'fardHem')!);
-    const hem = r.tal.mat - rM0 === (f.byte?.mat ?? 0) && matFore === (f.byte?.mat ?? 0);
+    const hem = r.tal.mat - rM0 === (f.byte?.mat ?? 0) + packat && matFore === (f.byte?.mat ?? 0);
     const kron = (vl.kronika ?? []).some(h => h.k === 'rad' && h.by === r.nr && h.mot === mot.nr);
     // samma anfall ger samma utfall, och många anfall: förlorarna dör mer
     let vinst = 0, dA = 0, dF = 0;
@@ -4181,6 +4183,7 @@ SCENARIER.turne = {
     const r = SIM.radNr(vl, q.by!)!;
     SIM.larOrt(s, p, q.nr, SIM.O_BESOKT, 1); // (hen har varit där: annars kan resan dit vara för att se platsen)
     r.syn!.inst = 40; r.tal.silver = Math.max(r.tal.silver, 100);
+    SIM.laggIn(s, 'torrkott', 40, SIM.BYN); // mat som håller för resan (steg 15.1.93: annars väger dagarna utan mat mot resan)
     const okand = SIM.turneKraft(s, p);
     // hen blir skicklig och känd: skaldskapen och tävlingen som hela byn sett
     p.skill.skaldskap = 20;
