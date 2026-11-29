@@ -13,10 +13,13 @@ import { VARLD } from './varldmark';
 
 export const VAGVAL = balans('vagval', {
   glomDygn: 10, // en sparad väg som ingen gått på så länge glöms (steg 12.1.11; tio dygn, tio år i spelet), och räknas igen när någon går den
-  // vattnet längs vägen (steg 15.1.217): när vägen gått längre än torrDygn dygn sedan det senaste vattnet väger varje ruta så här
-  // mycket mer i vägvalet (inte i gången)
-  vatten: 0.5, torrDygn: 0.5,
+  // vattnet längs vägen (steg 15.1.217): när vägen gått längre än vätskan räcker sedan det senaste vattnet (VATTENKROK) väger
+  // varje ruta så här mycket mer i vägvalet (inte i gången)
+  vatten: 0.5,
 });
+// hur länge vätskan räcker utan säck, i klocktid (dygn): kroppens törst på dagen och den långsammare i nattens sömn (resa.ts sätter
+// den, så att vägvalet inte importerar törsten)
+export const VATTENKROK: { dygn?: () => number } = {};
 // vattnets version i vägvalet: när den ändras räknas de sparade vägarna om en gång (vattenOm)
 const VATTEN_VER = 1;
 // steg: vagRutor packar upp; b: när vägen senast gicks (saknas den: t, när den räknades)
@@ -40,7 +43,7 @@ export function kostnader(vl: Varlden, v: VarldMark, fs: Fardsatt): Float32Array
 
 // vägvalets kostnad (steg 15.1.217, Flera samhällen: Lederna): sökningen minns hur länge vägen gått sedan det senaste vattnet
 // (en ruta vid en flod, en sjö eller en myr; havet är salt), i steg om en ruta på slätten, och när det är längre än
-// VAGVAL.torrDygn kostar varje ruta 1 + VAGVAL.vatten gånger sin gångkostnad. Vägen går då hellre förbi vatten när en sträcka
+// vätskan räcker (VATTENKROK, i klocktid) kostar varje ruta 1 + VAGVAL.vatten gånger sin gångkostnad. Vägen går då hellre förbi vatten när en sträcka
 // annars blir för torr, och gör bara små omvägar. Vägens kostnad, som restiden räknas ur, är gångens (gangKostnad)
 const vattenCache = new WeakMap<VarldMark, Uint8Array>();
 function vattenVid(v: VarldMark): Uint8Array {
@@ -55,8 +58,9 @@ function vattenVid(v: VarldMark): Uint8Array {
   vattenCache.set(v, t);
   return t;
 }
-// torrhetens steg: 0 vid vatten, och sista steget är torrare än VAGVAL.torrDygn
-const torrSteg = () => Math.max(1, Math.ceil(VAGVAL.torrDygn * VARLD.gangPerDygn)) + 1;
+// torrhetens steg: 0 vid vatten, och sista steget är torrare än vätskan räcker. Rutornas kostnad delad med VARLD.gangPerDygn är
+// klocktid, eftersom gången per dygn är det en resenär går på dagen med nattens rast
+const torrSteg = () => Math.max(1, Math.ceil((VATTENKROK.dygn?.() ?? 0.5) * VARLD.gangPerDygn)) + 1;
 // gångens kostnad längs rutorna (snett √2)
 function gangKostnad(k: Float32Array, rutor: number[], w: number) {
   let c = 0;
