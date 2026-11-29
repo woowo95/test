@@ -225,6 +225,14 @@ export function stepHund(s: State, d: Tamdjur, tim = 1) {
     } else hundRymmer(s, d, `${p.name} tog inte hand om sin hund.`);
     return;
   }
+  // var hunden står avgörs av en poäng (steg 15.1.226): att följa ägaren väger lojaliteten, och att stanna vid djuren väger faran för
+  // det djur som är i störst fara (hundFara). En vakthund som väger faran högre ställer sig vid djuret
+  const fara = l >= VAKTHUND.lojal ? tamUte(s).filter(t => t.art !== 'hund').map(t => ({ t, f: hundFara(s, t) })).reduce<{ t: Tamdjur; f: number } | undefined>((a, b) => b.f > (a?.f ?? 0) ? b : a, undefined) : undefined;
+  if (fara && VAKTHUND.stanna * fara.f > l) {
+    if (Math.hypot(d.x - fara.t.x, d.y - fara.t.y) > 1.5) { const hx = fara.t.x + 1, hy = fara.t.y + 0.5; if (inMap(Math.floor(hx), Math.floor(hy)) && !blocked(s, hx, hy)) { d.x = hx; d.y = hy; } else { d.x = fara.t.x; d.y = fara.t.y; } }
+    count(s, 'hundVaktarDjur');
+    return;
+  }
   // följer ägaren så ofta som lojaliteten säger, annars stannar den där den är
   if (rnd(s, 'tamdjur') < l) {
     const v = rnd(s, 'tamdjur') * Math.PI * 2, r = rnd(s, 'tamdjur') * HUND.folj;
@@ -242,7 +250,20 @@ export const VAKTHUND = balans('vakthund', {
   lojal: 0.6, // hunden vaktar när lojaliteten är minst så här stor
   hor: 32, // hunden hör och vädrar faran inom så här många rutor, dag som natt
   skrammer: 2, // en vakthund skrämmer rovdjuret på så här många gånger avståndet där en vaken människa gör det (steg 15.1.168)
+  stanna: 2, // att stanna vid djuren väger faran (0–1) gånger så här mycket mot lojaliteten, som väger att följa ägaren (steg 15.1.226)
+  rykte: 0.5, // en flock som byn sett väger så här mycket till i faran, inom tre gånger hor från djuret (rykten om vargar, steg 15.1.226)
 });
+// faran för djuret t (0–1 och lite till): vargspåren hunden vädrar (en flock inom VAKTHUND.hor, mer ju närmare) och rykten om vargar
+// (en flock som byn sett, VAKTHUND.rykte inom tre gånger hor) (steg 15.1.226)
+export function hundFara(s: State, t: Tamdjur) {
+  let f = 0;
+  for (const v of s.vargar ?? []) {
+    if (!v.vargar.length) continue;
+    const a = Math.hypot(v.x - t.x, v.y - t.y);
+    f = Math.max(f, Math.max(0, 1 - a / VAKTHUND.hor) + (v.sedd !== undefined ? VAKTHUND.rykte * Math.max(0, 1 - a / (3 * VAKTHUND.hor)) : 0));
+  }
+  return f;
+}
 // de vakthundar som vaktar nu: lojala nog, ute och med en ägare som lever
 export const vakthundar = (s: State) => tamdjurOf(s).filter(d => d.art === 'hund' && (d.lojal ?? HUND.start) >= VAKTHUND.lojal && d.fahus === undefined && d.agare !== undefined && byId(s, d.agare)?.died === undefined);
 // platsen (x, y) är vaktad för ett rovdjur (steg 9.8.12, 15.1.166 och 15.1.168): någon vaken är inom R rutor, eller en vakthund

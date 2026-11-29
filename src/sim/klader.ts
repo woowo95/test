@@ -43,7 +43,8 @@ export const KLADER = balans('klader', {
 // platserna på kroppen där den som saknar plagg känner sig naken (stepNaken i steg.ts): skjortan och rocken klär överkroppen
 export const NAKEN_PLATS: Record<string, string> = { fotter: 'fotter', ben: 'ben', inre: 'kropp', yttre: 'kropp' };
 export type MaterialSlag = 'skinn' | 'lader' | 'tyg' | 'ull' | 'flatat' | 'smycke' | 'metall' | 'halm'; // halm: hattens hö (steg 12.1.34) // metall: järnet i hjälmen och brynjan (steg 12.2.9) // ull: ylletyget (steg 9.8.14), som tyget men också till kappan, manteln och sjalen
-type Skadeslag = 'hugg' | 'stick' | 'slag' | 'bett';
+// slagen ett vapen kan göra mot kroppen (SLAGEN i strid.ts); kläderna skyddar mot dem (steg 15.1.177: riv skyddas som hugg, SLAGEN.skyddSom)
+export type Slag = 'hugg' | 'stick' | 'slag' | 'bett' | 'riv';
 // ett plagg. namn = hur plagget börjar ("Rock" i "Rock av vargskinn"), ord = i en mening ("en rock", "ett par skor"),
 // plats = platsen på kroppen, mangd = bitar material, med = det mer plagget görs med (hela
 // saker), varme = så stor del mindre kyla av ett kaninskinn, dygn = hur många dygn (år i spelet) det håller på kroppen, vikt =
@@ -58,7 +59,7 @@ interface PlaggDef {
   gravgava?: true; // får följa den döda i graven och läggas på den vid ett besök (SakDef, steg 13.1.6)
   // ocksa = fler platser plagget täcker (barnkläderna, steg 13.2.4)
   krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; tung?: true; snoTar?: number; // snoTar = så stor del av det snön bromsar som plagget tar bort (snöskorna, steg 7.7.3; snoFart i gang.ts)
-  skydd?: { delar: Kroppsdel[]; tar: Partial<Record<Skadeslag, number>> };
+  skydd?: { delar: Kroppsdel[]; tar: Partial<Record<Slag, number>> };
   station?: string; // stationen där plagget görs, när det inte görs vid slöjdbänken (hjälmen och brynjan smids i smedjan, steg 12.2.9)
   forsta: string; fame?: string; // loggen första gången ({namn} = den som gjorde det, {plagg} = plaggets namn i en mening) och det hen minns för
 }
@@ -183,7 +184,7 @@ export function kladSkyddStrid(k: string) {
   const r = kladAv(k), sk = r && (PLAGG[r.plagg] as PlaggDef).skydd;
   if (!r || !sk) return undefined;
   const f = KLADMATERIAL[r.mat].skydd;
-  return { delar: sk.delar, tar: Object.fromEntries(Object.entries(sk.tar).map(([sl, v]) => [sl, Math.min(KLADER.skyddTak, v! * f)])) as Partial<Record<Skadeslag, number>> };
+  return { delar: sk.delar, tar: Object.fromEntries(Object.entries(sk.tar).map(([sl, v]) => [sl, Math.min(KLADER.skyddTak, v! * f)])) as Partial<Record<Slag, number>> };
 }
 // saken i förrådet som plagget k görs av (rocken av vargskinn: vargskinnet)
 export const materialSak = (k: string) => { const r = kladAv(k); return r && KLADMATERIAL[r.mat].sak; };

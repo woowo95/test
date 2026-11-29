@@ -108,7 +108,30 @@ SCENARIER.flyktvard = {
       if (p.task?.act === 'varda' && p.task.phase !== 'go') vid = { x: p.x, y: p.y };
     });
     vid ??= { x: p.x, y: p.y };
+    // steg 15.1.190: den som flytt med striden mellan sig och en trygg plats (sängen i huset, där väggarna dämpar faran) går inte förbi rövarna dit
+    const bakom = (() => {
+      // hens säng står i ett hus (där väggarna dämpar faran), och rövarna står mellan hen och huset
+      const s = rovarBy(11), e = SIM.eldPlats(s), g = SIM.groundOf(s), hx = e.x - 14, hy = e.y - 3;
+      for (let yy = hy - 1; yy < hy + 8; yy++) for (let xx = hx - 1; xx < hx + 8; xx++) g.trees[yy * SIM.W + xx] = 0;
+      husPa(s, hx, hy, 6, 6, true);
+      const p = vuxnaI(s).find(q => { const b = SIM.bedFor(s, q); return b && SIM.roomAt(s, Math.floor(b.x), Math.floor(b.y)); })!, bed = SIM.bedFor(s, p)!;
+      const f = rovarGang(s, 2, SIM.freeNear(s, bed.x + 6, bed.y), { anfaller: true }); ettGang(s, f); f.sedd = s.now;
+      const rov = SIM.rovarna(s, f).map(r => ({ r, x: r.x, y: r.y })), A = SIM.STRID.hjalpAvst;
+      const fran = SIM.freeNear(s, rov[0].x + A + 1, rov[0].y);
+      const sov = () => { for (const q of SIM.living(s)) if (!q.gast && q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov' } as SIM.Task; };
+      sov(); Object.assign(p, fran); p.task = undefined; p.gavSig = s.now;
+      p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1, om: [f.id] } };
+      p.skador = [{ d: 'armV', k: 'skarsar', g: 0.5, b: 1 }];
+      const nara = (at: { x: number; y: number }) => Math.min(...SIM.rovarna(s, f).map(r => Math.hypot(r.x - at.x, r.y - at.y)));
+      const d0 = nara(p); let minst = d0, gick = false;
+      korTills(s, () => !(p.skador ?? []).some(w => w.b > 0) || p.task?.act === 'varda' && p.task.phase !== 'go', 300, () => {
+        ettGang(s, f); for (const o of rov) { o.r.x = o.x; o.r.y = o.y; } sov();
+        if (p.task?.act === 'varda') { gick = true; minst = Math.min(minst, nara(p)); }
+      });
+      return { d0, minst, gick, A };
+    })();
     return [
+      [`steg 15.1.190: med rövarna mellan sig och sängen i huset går hen till vården (${bakom.gick ? 'ja' : 'nej'}) och kommer på vägen aldrig närmare en rövare än ${bakom.A} rutor (som närmast ${bakom.minst.toFixed(1)}, från ${bakom.d0.toFixed(1)})`, bakom.gick && bakom.minst >= bakom.A],
       [`hen vårdar sig själv (${v?.why ?? 'inget'})`, !!v && v.ref === p.id],
       [`platsen hen väljer ligger längre från rövarna (${v ? nara(v.spot).toFixed(1) : '-'} rutor) än där hen stod (${d0.toFixed(1)})`, !!v && nara(v.spot) > d0 + 3],
       [`hen vårdar sig där, längre från rövarna (${nara(vid).toFixed(1)} rutor, såret ${(p.skador ?? []).some(w => w.b > 0) ? 'blöder' : 'blöder inte'})`, nara(vid) > d0 + 3],

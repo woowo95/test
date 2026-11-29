@@ -1044,15 +1044,18 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
     // platsen i raden: ROVARE.radFram rutor från målet mot gänget, och var och en ROVARE.radIsar rutor från den förra, åt sidan
     else if (!mot) m = { x: mitten.x - uy * sida, y: mitten.y + ux * sida };
     tk.why = why;
-    if (Math.hypot(tk.tx - m.x, tk.ty - m.y) > 1.5) { const at = strid || mot && !vantar ? freeNear(s, m.x, m.y) : radRuta(s, m.x, m.y, star); /* man går dit på land, aldrig ut i vattnet */ if (Math.hypot(tk.tx - at.x, tk.ty - at.y) > 0.6) { tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined; } }
-    star.add(tileOf(tk.tx, tk.ty));
+    // den som hämtar stenar eller pilar (tk.hamta) går till stacken först: då flyttas platsen hen sedan går till (tk.site), inte vägen (steg 15.1.189)
+    const hamtar = !!(tk.hamta && tk.site), dx0 = hamtar ? tk.site!.x : tk.tx, dy0 = hamtar ? tk.site!.y : tk.ty;
+    if (Math.hypot(dx0 - m.x, dy0 - m.y) > 1.5) { const at = strid || mot && !vantar ? freeNear(s, m.x, m.y) : radRuta(s, m.x, m.y, star); /* man går dit på land, aldrig ut i vattnet */ if (Math.hypot(dx0 - at.x, dy0 - at.y) > 0.6) { if (!hamtar) { tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined; } else tk.site = { x: at.x, y: at.y }; } }
+    star.add(hamtar ? tileOf(tk.site!.x, tk.site!.y) : tileOf(tk.tx, tk.ty));
   });
   // hjälparna följer raden och står kvar bakom den (steg B.14)
   const hj = folk.filter(q => alive(q) && vaken(q) && q.task?.act === 'hjalpaRovare' && !!q.larm?.rovare && narmasteFlock(s, q) === f), mitt = hj.length ? radMitt(s, f, folk, true) : undefined;
   if (mitt && f.gor !== 'flyr') for (const q of hj) {
-    const tk = q.task!, dx = tk.tx - mitt.x, dy = tk.ty - mitt.y, langs = -(dx * mitt.ux + dy * mitt.uy); // rutor bakom raden
+    const tk = q.task!, hamtar = !!(tk.hamta && tk.site), dx = (hamtar ? tk.site!.x : tk.tx) - mitt.x, dy = (hamtar ? tk.site!.y : tk.ty) - mitt.y, langs = -(dx * mitt.ux + dy * mitt.uy); // rutor bakom raden
     if (Math.abs(langs - ROVARE.bakom) <= ROVARE.radFlytt && Math.hypot(dx, dy) < ROVARE.bakom + ROVARE.radFlytt + hj.length * ROVARE.radIsar) continue;
     const at = radPlats(s, q, f, ROVARE.bakom, folk);
+    if (hamtar) { tk.site = { x: at.x, y: at.y }; continue; } // den som hämtar stenar går till stacken först, och platsen flyttas (steg 15.1.189)
     tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.path = undefined; tk.pk = undefined;
   }
   // hämnden som letat igenom alla hus utan att hitta den de söker ger sig av (letaSteg, steg 8.8.5)

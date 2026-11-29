@@ -75,7 +75,7 @@ import { FOR_SIG, arHem, forSig, homeless, husIText, samlingRum, varmareInne } f
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
-import { hamtaForst } from './hamtning';
+import { hamtaDirekt, hamtaForst } from './hamtning';
 import { duty, dygn, habitShare, habitTotal } from './seder';
 import { clamp, pick, pickNarmaste, r3, rnd } from './slump';
 import { samtalMed } from './samtal';
@@ -214,6 +214,7 @@ export const VAL = balans('val', {
   vaktByte: 7, // nattens vakt byts klockan 7 (timmar)
   vaktLon: 8, // den som byn anställt som vakt går före, så här mycket mod
   vaktSlump: 8, // vakten är den modigaste med så här mycket slump (i mod)
+  vaktFryser: 8, // den som fryser är så här mycket mindre modig när vakten väljs (steg 15.1.222)
   vaktPer: 10, vaktVarg: 1, vaktRovare: 2, vaktVarsel: 0.6, vaktPabud: 0.4, // antalet vakter (steg 10.1.20, 13.8.14): en per vaktPer som sover, och det som läggs till när vargar setts, strax efter ett rövaranfall, vid ett varsel och efter påbudet (−1 till 1)
   berattaAlder: 50, berattaBonus: 6, berattaDiv: 40, // berättande: (färdigheten + Bonus över Alder) / Div
   nattHantDiv: 70, // handarbete: (hantverk + flit) / Div
@@ -1134,6 +1135,8 @@ function valjTask(s: State, p: Person) {
   if (vidE) v.why = eldOrd(s, v.why, sp.x, sp.y);
   p.task = { act: v.act, phase: 'go', tx: sp.x, ty: sp.y, until: s.now + v.dur + (startsOnArrival(v.act) ? GA_TID : 0), ...(farligaBehov(p) ? { nod: farligaBehov(p) } : {}), ...(vidE ? { eldText: true as const } : {}), ...(ACTS[v.act].framme ? { arbTid: v.dur } : {}), carry: 0, why: v.why, ...(v.paus && v.act === 'vila' ? { paus: true as const } : {}), dark: !light, ref: v.ref, tool: v.tool, site: v.site, sok: v.sok, tandmat: v.tandmat, fron: v.fron, hot: v.hot, falt: v.falt, sno: v.sno, ho: v.ho, gava: v.gava, skal: v.skal, hamtar: v.hamtar, lon: v.lon, brand: v.brand, kalla: v.kalla, stanna: v.stanna, eldFor: v.eldFor, pass: v.pass !== undefined ? s.now + v.pass : undefined };
   balteForband(s, p, p.task.act);
+  hamtaDirekt(s, p, p.task); // stenarna och pilarna vid larmet hämtas genast (steg 15.1.189)
+  if (!light && p.guardDay === vaktDygn(s) && gattIn(s, p)) nattVakter(s); // vakten som fryser går in: en ny tar posten (steg 15.1.222)
   if (ACTS[v.act].plats === 'station') { const st = stationFor(s, v.act, p); if (st && Math.hypot(sp.x - vidStation(st).x, sp.y - vidStation(st).y) < 2) stationBrukad(s, st); } // hur mycket stationen används (steg 9.4.8)
   if (v.act === 'samtal' && !v.spot) samtalMed(s, p); // fram till den man vill prata med (steg 4.5.6.7)
   const k = usesTool(p.task);
@@ -1729,25 +1732,41 @@ export function vaktHot(s: State) {
 // nattens vakter: de modigaste av de vuxna som orkar, med lite slump, byts varje natt
 // ledig: den som inte håller på med något, eller bara vilar eller sover (nattens vakter väljs bland dem; den som lyssnar på ett kväde eller arbetar är inte ledig)
 const ledig = (q: Person) => !q.task || q.task.paus || ACTS[q.task.act].slag === 'vila';
-function vaktVal(s: State, p: Person, v: Val, a: number) {
-  const now = s.now;
-  const guardDay = yearNo(s, now - VAL.vaktByte * HOUR); // vaktdygnet är kalenderns dygn, förskjutet så att det byts kl. 7
-  if (guardDay !== s.lastGuardDay) {
-    // välj nattens vakter bland de vuxna som orkar (den sjuka, svaga eller skadade sover), byts varje natt
-    const adults = living(s).filter(q => kanSlass(s, q) && !vilaHellre(q) && q.task?.act !== 'strid' && !skams(q, now) && (q === p || ledig(q))); // inte den som slåss (strid.ts) eller skäms
-    if (adults.length) {
-      s.lastGuardDay = guardDay;
-      // ett slumptal per vuxen i byns ordning, sedan de högsta (inte i sorteringens jämförelser: deras antal beror på webbläsaren)
-      const n = clamp(Math.round(vaktHot(s)), 1, Math.max(1, Math.ceil(adults.length / 2)));
-      const nyckel = adults.map(q => ({ q, k: q.pot.mod + (anstByn(q, 'vakt') ? VAL.vaktLon : 0) + rnd(s, 'val') * VAL.vaktSlump }));
-      for (let i = 0; i < n; i++) {
-        let g: typeof nyckel[number] | undefined;
-        for (const x of nyckel) if (x.q.guardDay !== guardDay && (!g || x.k > g.k)) g = x;
-        if (!g) break;
-        avbryt(s, g.q); g.q.guardDay = guardDay; // det vakten bar läggs ner där hen står
-      }
-    }
+const vaktDygn = (s: State) => yearNo(s, s.now - VAL.vaktByte * HOUR); // vaktdygnet är kalenderns dygn, förskjutet så att det byts kl. 7
+// väljer vakter tills så många som natten behöver står på posten (steg 15.1.222): när någon väljer vid vaktens rad (först vid nattens
+// början), och när en vakt fryser och går in (valjTask). Den som fryser räknas inte som på posten och har lägre poäng för passet (VAL.vaktFryser); hen tar passet igen när hen är varm
+const vaktKan = (s: State, q: Person, guardDay: number, p?: Person) => kanSlass(s, q) && !vilaHellre(q) && q.task?.act !== 'strid' && !skams(q, s.now) && (q === p || ledig(q) || q.guardDay === guardDay);
+// så många vakter natten behöver bland de vuxna som orkar (den sjuka, svaga eller skadade sover), inte den som slåss (strid.ts) eller skäms
+const vaktAntal = (s: State, adults: Person[]) => clamp(Math.round(vaktHot(s)), 1, Math.max(1, Math.ceil(adults.length / 2)));
+// den som gått in: hen har passet men fryser och har valt något annat än posten (värmen)
+const gattIn = (s: State, q: Person) => !!q.task && q.task.act !== 'vakt' && vaktKrok.fryser(s, q);
+const vaktNyckel = (q: Person) => q.pot.mod + (anstByn(q, 'vakt') ? VAL.vaktLon : 0);
+export function nattVakter(s: State, p?: Person) {
+  const guardDay = vaktDygn(s), adults = living(s).filter(q => vaktKan(s, q, guardDay, p));
+  if (!adults.length) return;
+  s.lastGuardDay = guardDay;
+  const borta = living(s).filter(q => q.guardDay === guardDay && gattIn(s, q));
+  const fler = vaktAntal(s, adults) - living(s).filter(q => q.guardDay === guardDay && !gattIn(s, q)).length, nya = adults.filter(q => q.guardDay !== guardDay);
+  if (fler <= 0 || !nya.length) return;
+  // ett slumptal per vuxen i byns ordning, sedan de högsta (inte i sorteringens jämförelser: deras antal beror på webbläsaren)
+  const nyckel = nya.map(q => ({ q, k: vaktNyckel(q) + rnd(s, 'val') * VAL.vaktSlump - (vaktKrok.fryser(s, q) ? VAL.vaktFryser : 0) }));
+  for (let i = 0; i < fler; i++) {
+    let g: typeof nyckel[number] | undefined;
+    for (const x of nyckel) if (x.q.guardDay !== guardDay && (!g || x.k > g.k)) g = x;
+    if (!g) break;
+    avbryt(s, g.q); g.q.guardDay = guardDay; // det vakten bar läggs ner där hen står
+    g.q.vaktFor = borta.find(b => !living(s).some(o => o.vaktFor === b.id && o.guardDay === guardDay))?.id; // den hen tar posten efter
   }
+}
+// den som gick in tar passet igen när hen är varm (steg 15.1.222): står vakten p tog posten efter på posten igen, lämnar p passet
+vaktKrok.over = (s, p) => {
+  const b = p.vaktFor !== undefined ? living(s).find(q => q.id === p.vaktFor) : undefined;
+  return !!b && b.guardDay === p.guardDay && b.task?.act === 'vakt';
+};
+function vaktVal(s: State, p: Person, v: Val, a: number) {
+  const guardDay = vaktDygn(s);
+  if (vaktKrok.over(s, p)) p.guardDay = p.vaktFor = undefined; // den hen tog posten efter står där igen (steg 15.1.222)
+  nattVakter(s, p); // fattas en vakt på posten väljs en bland de lediga, också den som väljer nu (steg 15.1.222)
   return p.guardDay === guardDay && a >= ALDER.vaktFran && set(v, 'vakt', 'Håller vakt i natt');
 }
 import { BAK, GROP, KOK, ROKAS, STEK, bakugnen as SIM_bakugn, kanBaka, kanGropa, kanKoka, kanSteka, tomGrop } from './matlagning';

@@ -212,7 +212,9 @@ SCENARIER.vakt = {
   text: 'Nattvakten: varje natt håller en vuxen mellan 16 och 60 år vakt, den modigaste med lite slump bland dem som är lediga (vilar, sover eller inte gör något). Passet är ett pågående arbete som bara Fara och Nöd avbryter. Antalet vakter följer hotet (steg 10.1.20): fler när vargar setts och strax efter ett rövaranfall',
   kor: () => {
     const s = createState(2, START), natter = new Map<number, Set<number>>(), aldrar: number[] = [], sjuka = new Map<number, string>();
+    let over = 0, nattSlag = 0; // slagen på natten då fler står på posten än natten behöver (vid bytet, när en vakt som gått in tar passet igen, steg 15.1.222)
     kor(s, 3 * 24, q => {
+      if (!isLight(q.now)) { nattSlag++; if (living(q).filter(p => p.task?.act === 'vakt').length > Math.max(1, Math.round(SIM.vaktHot(q)))) over++; }
       for (const p of living(q)) if (p.task?.act === 'vakt') {
         const n = natter.get(p.guardDay ?? -1) ?? new Set<number>(); n.add(p.id); natter.set(p.guardDay ?? -1, n); aldrar.push(ageOf(p, q.now));
       }
@@ -245,7 +247,7 @@ SCENARIER.vakt = {
     const lugn = antal(() => undefined), medVarg = antal(h => { h.vargar = [{ id: 1, vargar: [1, 2, 3], x: 5, y: 5, mx: 5, my: 5, gar: h.now, hunger: 0.5, gor: 'stryker', sedd: h.now } as SIM.Vargflock]; }), efterRan = antal(h => { h.rovarVila = h.now; });
     return [
       [`en lugn natt vaktar ${lugn.n} (hotet ${lugn.hot.toFixed(1)}), när vargar setts ${medVarg.n} (${medVarg.hot.toFixed(1)}) och strax efter ett rövaranfall ${efterRan.n} (${efterRan.hot.toFixed(1)})`, lugn.n === 1 && medVarg.hot > lugn.hot && medVarg.n >= lugn.n && efterRan.n > lugn.n],
-      [`${natter.size} nätter under tre dygn (tre år i spelet) hade en vakt, och aldrig mer än en (${[...natter.values()].map(n => n.size).join(', ')}${sjuka.size ? `; ${[...sjuka.keys()].filter(d => !natter.has(d)).length} natt med en sjuk vakt` : ''})`, natter.size + [...sjuka.keys()].filter(d => !natter.has(d)).length >= 3 && [...natter.values()].every(n => n.size === 1)],
+      [`${natter.size} nätter under tre dygn (tre år i spelet) hade en vakt, och fler på posten än natten behöver bara en kort stund vid bytet (${over} av ${nattSlag} slag på natten; vakter per natt ${[...natter.values()].map(n => n.size).join(', ')}, fler när en vakt frös och en ny tog posten, steg 15.1.222${sjuka.size ? `; ${[...sjuka.keys()].filter(d => !natter.has(d)).length} natt med en sjuk vakt` : ''})`, natter.size + [...sjuka.keys()].filter(d => !natter.has(d)).length >= 3 && over <= nattSlag * 0.02],
       [`vakterna var mellan ${Math.min(...aldrar).toFixed(0)} och ${Math.max(...aldrar).toFixed(0)} år`, aldrar.length > 0 && aldrar.every(a => a >= SIM.ALDER.vaktFran && a < SIM.ALDER.vaktTill)],
       [`i natt (${isLight(q.now) ? 'ljust' : 'mörkt'}) utsågs ${g!.name}, som vilade, när ${p!.name} valde (${pAkt}), och slutade vila; ${h!.name}, som är modigare men bar grenar, utsågs inte${utsedd ? '' : ` (${g!.name}: vaktdag ${g!.guardDay} mot ${q.lastGuardDay}, ${akt(g!) ?? 'inget'})`}${upptagen ? '' : ` (${h!.name}: vaktdag ${h!.guardDay}, ${akt(h!) ?? 'inget'})`}`, !isLight(q.now) && utsedd && upptagen],
       [`${g!.name} väljer sedan att hålla vakt (${vaktar})`, vaktar === 'vakt'],
