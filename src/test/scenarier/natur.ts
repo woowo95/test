@@ -214,8 +214,9 @@ SCENARIER.kaniner = {
     const g0 = gs[0], vidGrupp = richness(s, 'jakt', g0.x, g0.y), langtBort = tom < 0 ? 0 : richness(s, 'jakt', tom % W + 0.5, Math.floor(tom / W) + 0.5);
     // en grupp som jagas krymper och tar slut, och kommer tillbaka på en ny plats när dess tid är slut
     const k = g0.id % KANINER.grupper, n0 = g0.n;
-    for (let i = 0; i < 200 && grupperOf(s).find(g => g.id === g0.id)!.n > 0; i++) takeFrom(s, 'jakt', g0.x + (i % 5) - 2, g0.y + Math.floor(i / 5) % 5 - 2, 0.5); // jägare runt om gruppen
-    const efter = grupperOf(s).find(g => g.id === g0.id)!.n;
+    const synsIGruppen = () => djurOf(s, s.now, []).filter(d => d.grupp === g0.id);
+    for (let i = 0; i < 20 && synsIGruppen().length; i++) SIM.dodaDjur(s, synsIGruppen()[0].id); // jägarna fäller gruppens harar (steg 15.1.200)
+    const efter = synsIGruppen().length;
     let ny: { id: number; x: number; y: number; n: number } | undefined;
     for (let h = 0; h < 24 && !ny; h++) { s.now += HOUR; ny = grupperOf(s).find(g => g.id % KANINER.grupper === k && g.id !== g0.id); }
     const flyttad = ny ? Math.hypot(ny.x - g0.x, ny.y - g0.y) : 0;
@@ -227,7 +228,7 @@ SCENARIER.kaniner = {
       [`grupperna rör sig mot bättre platser på kartan (${battre} timmar lika bra eller bättre, ${samre} sämre)`, battre > samre * 3],
       [`jakten ger mycket mer nära en grupp (${vidGrupp.toFixed(2)}) än på en rik plats långt från grupperna (${langtBort.toFixed(2)})`, tom >= 0 && vidGrupp > langtBort * 3],
       [`en jagad grupp krymper (${n0} → ${efter} kaniner)`, efter === 0 && n0 > 0],
-      [`och kommer tillbaka på en ny plats (${flyttad.toFixed(0)} rutor bort, ${ny?.n ?? 0} kaniner)`, !!ny && flyttad > 5 && ny.n >= KANINER.storlek[0]],
+      [`och kommer tillbaka på en ny plats (${flyttad.toFixed(0)} rutor bort, ${ny?.n ?? 0} kaniner ur det mindre beståndet)`, !!ny && flyttad > 5 && ny.n >= 1],
     ];
   },
 };

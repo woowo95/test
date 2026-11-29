@@ -11,29 +11,32 @@ function fanga(s: SIM.State, p: SIM.Person, d: { id: number; x: number; y: numbe
 }
 
 SCENARIER.harutjakt = {
-  text: 'Steg 15.1.129: hararna jagas ut. En grupp som jagats fem gånger har färre harar än en orörd grupp på samma plats, en dödad hare räknas en gång, och gruppen har fler igen efter återväxten',
+  text: 'Steg 15.1.129 och 15.1.200: hararna jagas ut. Hararna ligger i ett bestånd som flockarterna: en fälld hare är borta ur gruppen och räknas en gång, en by som fäller tio harar i ett område har färre synliga harar där ett dygn senare än en by som inte jagar, och beståndet växer tillbaka',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10);
     const g0 = SIM.grupperOf(s).sort((a, b) => b.n - a.n)[0]!, orord = SIM.cloneState(s), p = SIM.living(s)[0]!;
     const syns = (b: SIM.State) => SIM.djurOf(b, b.now, []).filter(d => d.grupp === g0.id).length;
-    const fore = syns(s);
-    let fangade = 0;
-    for (let i = 0; i < 5; i++) {
-      const d = SIM.djurOf(s, s.now, []).find(q => q.grupp === g0.id);
-      if (!d) break;
+    const fore = syns(s), R = 40;
+    const iOmradet = (b: SIM.State) => SIM.djurOf(b, b.now, []).filter(d => Math.hypot(d.x - g0.x, d.y - g0.y) < R).length;
+    // tio harar fälls i området kring den största gruppen, de närmaste först (en ny grupp kan komma dit medan de jagas)
+    let fangade = 0, iGruppen = 0;
+    for (let i = 0; i < 400 && fangade < 10; i++) {
+      const d = SIM.djurOf(s, s.now, []).filter(q => Math.hypot(q.x - g0.x, q.y - g0.y) < R).sort((a, b) => Math.hypot(a.x - g0.x, a.y - g0.y) - Math.hypot(b.x - g0.x, b.y - g0.y))[0];
+      if (!d) { s.now += SIM.HOUR; SIM.viltSteg(s, 3600); continue; }
       fanga(s, p, d); fangade++;
+      if (d.grupp === g0.id) iGruppen++;
     }
-    const grupp = (b: SIM.State, t = b.now) => SIM.grupperOf(b, t).find(g => g.id === g0.id);
-    const n = grupp(s)!.n, nOrord = grupp(orord)!.n, synsNu = syns(s);
-    // återväxten: lagret växer tillbaka (FYND.jakt.uttag.regrow), och gruppen räknas som den var på platsen
-    const t0 = s.now;
-    SIM.growFynd(s, 600, 2);
-    const nAter = grupp(s, t0)!.n;
+    const synsNu = iGruppen && SIM.grupperOf(s).some(g => g.id === g0.id) ? syns(s) : -1, gNu = SIM.grupperOf(s).find(g => g.id === g0.id);
+    const b0 = SIM.viltBestand(s, 'kanin'), ater = SIM.cloneState(s);
+    for (let h = 0; h < 48; h++) { ater.now += SIM.HOUR; SIM.viltSteg(ater, 3600); } // återväxten utan jägare, två dygn
+    // ett dygn senare, i båda byarna
+    for (const b of [s, orord]) kor(b, 24);
+    const jagad = iOmradet(s), orordN = iOmradet(orord), b1 = SIM.viltBestand(ater, 'kanin');
     return [
-      [`gruppen hade ${g0.n} harar (${fore} syns), och ${fangade} fångades`, fangade >= Math.min(5, g0.n) && fore === g0.n],
-      [`den jagade gruppen har färre harar (${n}) än den orörda (${nOrord})`, n < nOrord],
-      [`en dödad hare räknas en gång: ${synsNu} syns, och lagret säger ${n}`, synsNu === Math.min(n, g0.n0 - fangade) && synsNu <= g0.n - Math.min(fangade, g0.n) + 1],
-      [`gruppen har fler igen efter återväxten (${n} → ${nAter})`, nAter > n],
+      [`gruppen hade ${g0.n} harar (${fore} syns); ${fangade} fälldes i området, ${iGruppen} ur gruppen`, fangade === 10 && fore === g0.n],
+      [`en fälld hare räknas en gång: ${synsNu < 0 ? 'gruppen har flyttat' : `${synsNu} syns av gruppens ${gNu?.n}`}`, synsNu < 0 || synsNu === Math.max(0, (gNu?.n ?? 0) - iGruppen)],
+      [`ett dygn senare syns ${jagad} harar i området i den jagade byn och ${orordN} i den orörda`, jagad < orordN],
+      [`beståndet sjönk (${b0.toFixed(2)}) och växer tillbaka (${b1.toFixed(2)} två dygn senare utan jägare)`, b0 < 0.6 && b1 > b0],
     ];
   },
 };
