@@ -5,7 +5,7 @@ import { gen } from './ord';
 // djuret som går löst), och vattenhon i hagen. Ett djur som inte får vatten ger ingen mjölk (boskap.ts) och dör efter
 // TAM.torstDod timmar gånger sin tålighet. Att fylla hon är ett arbete bredvid fodringen (hoVal, raden fyllaHo i val.ts)
 import { TAM, Tamdjur, tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
-import { Hage, hageById } from './hage';
+import { Hage, hageById, malHage, nedbetad } from './hage';
 import { HO, hageVidVatten, hoFyll, hoI, hoarOf } from './vattenho';
 import { snoPaMarken } from './vader';
 import { TORST, drickPlats, hoKrok, vattenKarl } from './torst';
@@ -41,8 +41,14 @@ export function djurTorstSteg(s: State, dt: number) {
     }
   }
 }
-// hur många djur som dricker ur hon: djuren i hagen
-const drickerUr = (s: State, t: Station) => tamdjurOf(s).filter(d => { const h = hageById(s, d.hage); return h && hoI(s, h) === t; }).length;
+// hur många djur som ska dricka ur hon: djuren i hagen, och de djur som flyttas dit från en nedbetad hage (malHage, steg 15.1.198)
+function drickerUr(s: State, t: Station) {
+  let n = 0;
+  const per = new Map<Hage, number>();
+  for (const d of tamdjurOf(s)) { const h = hageById(s, d.hage); if (!h) continue; if (hoI(s, h) === t) n++; per.set(h, (per.get(h) ?? 0) + 1); }
+  for (const [h, m] of per) if (hoI(s, h) !== t && nedbetad(s, h)) { const dit = malHage(s, m, h); if (dit && hoI(s, dit) === t) n += m; }
+  return n;
+}
 // vattenhon som p fyller (raden fyllaHo i val.ts): den med störst poäng, TORST.hamtaDjur gånger hur tom hon är och hur många
 // djur som dricker ur den, där det kärl p bär får plats och ingen annan redan bär vatten dit. Och vattnet att fylla kärlet vid
 export function hoVal(s: State, p: Person): { spot: { x: number; y: number }; ref: number; karl: string } | undefined {
