@@ -8,7 +8,8 @@ import { BYHANDLING, byTecken, fardRuta, RadFard, byFlikar, PlatsRuta, Sallskap,
 import { farg } from '../palett';
 import { gaIn, huvud, s } from './lage';
 import { durTxt, ejLig, esc, omUngefar } from './hjalp';
-import { TECKEN, TECKENPAL, VK, fardTecken, kandaRutor, huvudbynsPlats, Vy, begransa, dra, helaKartan, namnPaKartan, namnUtanKrock, NAMNZOOM, ritaVarld, rutaText, rutaVid, zooma, ZOOM_MAX, zoomMin } from './varldbild';
+import { ritaPergament } from './pergament';
+import { TECKEN, TECKENPAL, VK, fardTecken, kandaRutor, huvudbynsPlats, Vy, begransa, dra, helaKartan, namnPaKartan, namnUtanKrock, NAMNZOOM, rutaText, rutaVid, zooma, ZOOM_MAX, zoomMin } from './varldbild';
 import { bildDuk } from './bildduk';
 
 const stil = document.createElement('style');
@@ -80,7 +81,7 @@ function bilden() {
   const byar = new Map((vl.platser ?? []).filter(p => p.k === 'by').map(p => [p.nr, byTecken(s!, p.nr)] as const)); // byarnas tecken (steg 15.1.80)
   const bys = [...byar.values()].map(b => `${b.tecken}${b.hallning ?? ''}${b.krig ? 'k' : ''}`).join(',');
   if (!bild || bildFor !== vl || bildPlatser !== n || bildVet !== vet || bildLed !== led || bildMark !== mks || bildByar !== bys) { // och när en led bytt klass (steg 11.5.1) // och när det byn vet räknats om (steg 11.4.7)
-    const b = ritaVarld(vl, v, bynsKarta(s!), mk, byar);
+    const b = ritaPergament(vl, v, bynsKarta(s!), mk, byar); // världskartan är pergamentkartan (steg 15.1.187)
     bild = document.createElement('canvas'); bild.width = b.w; bild.height = b.h;
     const g = bild.getContext('2d')!, id = g.createImageData(b.w, b.h);
     id.data.set(b.data); g.putImageData(id, 0, 0);

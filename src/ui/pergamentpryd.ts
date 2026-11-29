@@ -54,9 +54,9 @@ const RUNOR = [
 ];
 const SKEPP = ['....o....', '...oao...', '..oaaao..', '....o....', 'oo..o..oo', '.oooooo..'];
 
-interface Hav { W: number; H: number; hav: Uint8Array; avst: Uint16Array; djup: [number, number][]; ros?: [number, number] }
+export interface Hav { W: number; H: number; hav: Uint8Array; avst: Uint16Array; djup: [number, number][]; ros?: [number, number] }
 // havet på det grova rutnätet: var det är hav, avståndet till land, och de två djupaste ställena långt från varandra
-function havet(v: VarldMark): Hav {
+export function havet(v: VarldMark): Hav {
   const W = v.w * 2, H = v.h * 2, N = W * H, hav = new Uint8Array(N), avst = new Uint16Array(N).fill(65535), ko: number[] = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, m = MARK_IDS[v.mark[(y >> 1) * v.w + (x >> 1)]];
@@ -91,8 +91,9 @@ function friHavsplats(V: Hav, d: number, px: number, py: number, undan: [number,
 const rosPlats = (V: Hav) => V.ros ??= friHavsplats(V, ROS + 4, V.W * 0.2, V.H * 0.22);
 
 // utsmyckningen under platserna: det runda gradnätet i havet, havsormen och skeppet
-export function prydUnder(v: VarldMark, satt: Satt) {
-  const V = havet(v), blk = blockare(satt), BLACK = F('kol', 1);
+// V: havet, som pergamentets grund räknar en gång (steg 15.1.187)
+export function prydUnder(v: VarldMark, satt: Satt, V: Hav = havet(v)) {
+  const blk = blockare(satt), BLACK = F('kol', 1);
   const [cx, cy] = rosPlats(V), inne = (x: number, y: number) => x >= RAM && y >= RAM && x < V.W - RAM && y < V.H - RAM;
   const nat = (x: number, y: number) => { if (inne(x, y) && V.hav[y * V.W + x] === 1) blk(x, y, F('jord', 1)); };
   const maxR = Math.hypot(Math.max(cx, V.W - cx), Math.max(cy, V.H - cy));
@@ -109,8 +110,8 @@ export function prydUnder(v: VarldMark, satt: Satt) {
   for (const [x, y] of V.djup.slice(1)) glyf(blk, SKEPP, { o: BLACK, a: F('ben', 3) }, x, y);
 }
 // utsmyckningen över platserna: kompassrosen, stämpeln och runbandet runt kanten
-export function prydOver(v: VarldMark, satt: Satt) {
-  const V = havet(v), blk = blockare(satt);
+export function prydOver(v: VarldMark, satt: Satt, V: Hav = havet(v)) {
+  const blk = blockare(satt);
   kompassros(V, blk); stampel(V, v.fro, blk); runband(V, v.fro, blk);
 }
 

@@ -1,7 +1,9 @@
 // Scenarier för fas 15, grupp 27 (steg 15.1.77, 15.1.187, 15.1.218 och 15.1.219).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { byggare, klockan, medHus, tandEld } from './hjalp';
+import { readFileSync } from 'node:fs';
+import { grundPergament, ritaPergament } from '../../ui/pergament';
+import { SCENARIER, byggare, klockan, medHus, tandEld, testBy } from './hjalp';
 
 // den påbörjade stationen väger mer (steg 15.1.218): en slöjdbänk med materialet framme görs klar före ett nytt projekt som var
 // lika mycket värt innan den påbörjades. Kontrollerna läggs i scenariot byggblir (fas15-4.ts)
@@ -33,3 +35,21 @@ export function paborjadVager(): [string, boolean][] {
   ];
 }
 
+// pergamentkartan visas i spelet (steg 15.1.187): världskartan ritar ritaPergament, och pergamentets grund (vattnet, floderna,
+// marktecknen och utsmyckningen under platserna) ritas en gång per värld
+SCENARIER.pergamentkarta = {
+  text: 'Steg 15.1.187: världskartan i spelet är pergamentkartan (ritaPergament i ui/pergament.ts), utan färgkartan. Grunden (vattnet, floderna, marktecknen och utsmyckningen under platserna) ritas en gång per värld och havet räknas en gång, och kartan med platserna och lederna ritas ovanpå en kopia av den',
+  kor: () => {
+    const s = SIM.cloneState(testBy(3)), vl = s.varld!, v = SIM.varldMark(s)!;
+    const kod = readFileSync(new URL('../../ui/varldskarta.ts', import.meta.url), 'utf8');
+    const g1 = grundPergament(v), t0 = performance.now(), b1 = ritaPergament(vl, v, SIM.bynsKarta(s)), t1 = performance.now(), b2 = ritaPergament(vl, v, SIM.bynsKarta(s)), g2 = grundPergament(v);
+    const lika = b1.data.length === b2.data.length && b1.data.every((x, i) => x === b2.data[i]);
+    const egen = b1.data !== g1.b.data && b1.data.some((x, i) => x !== g1.b.data[i]); // platserna och ramen ritas på en kopia
+    return [
+      ['världskartan i spelet ritar pergamentkartan och inte färgkartan', kod.includes('ritaPergament(') && !/ritaVarld\(/.test(kod)],
+      ['grunden ritas en gång per värld (samma grund och samma hav båda gångerna)', g1 === g2 && g1.V === g2.V],
+      [`två bilder av samma värld är lika (${(t1 - t0).toFixed(0)} ms för en bild ovanpå grunden)`, lika],
+      ['platserna och huvudbyns ram ritas på en kopia av grunden, som inte ändras', egen && g1.b.data.length === b1.data.length],
+    ];
+  },
+};

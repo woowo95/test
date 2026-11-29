@@ -3,6 +3,7 @@ import * as SIM from '../../sim';
 import { fardPost } from './fas15-11';
 import { SCENARIER, testBy, varldEfter } from './hjalp';
 import * as VB from '../../ui/varldbild';
+import { ritaPergament } from '../../ui/pergament';
 import { readFileSync } from 'node:fs';
 
 // byn har precis det den vill ha av allt
@@ -229,7 +230,7 @@ SCENARIER.bytecken = {
     const krig = SIM.byTecken(s, p.nr).krig;
     // bilden: byn ritas med sitt tecken och sina märken
     const byar = new Map([[p.nr, { tecken: 'hus3', hallning: 'ovan' as const, krig: true }]]);
-    const b = VB.ritaVarld(vl, v, undefined, [], byar), b0 = VB.ritaVarld(vl, v, undefined, []);
+    const b = ritaPergament(vl, v, undefined, [], byar), b0 = ritaPergament(vl, v, undefined, []); // världskartan är pergamentkartan (steg 15.1.187)
     let skiljer = 0;
     for (let y = 0; y < VB.VK; y++) for (let x = 0; x < VB.VK; x++) { const i = ((p.y * VB.VK + y) * b.w + p.x * VB.VK + x) * 4; if (b.data[i] !== b0.data[i] || b.data[i + 1] !== b0.data[i + 1]) skiljer++; }
     const form = ['hus2', 'hus3', 'van', 'ovan', 'krig'].every(k => VB.TECKEN[k]?.length === VB.VK && VB.TECKEN[k]!.every(rr => rr.length === VB.VK && [...rr].every(c => c === '.' || c in VB.TECKENPAL)));
