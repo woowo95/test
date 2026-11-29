@@ -1579,7 +1579,9 @@ SCENARIER.radort = {
     const ggAv = (e: SIM.VarldPlats, g: { nr: number }) => SIM.varldPlatsNr(vl, g.nr)!.grannar!.map(y => y.nr).find(n => n !== e.nr && !e.grannar!.some(x => x.nr === n));
     const r = vl.rader!.find(x => { const e = SIM.byPlats(vl, x.nr); return SIM.lever(vl, x) && (e?.grannar?.length ?? 0) > 1 && ggAv(e!, e!.grannar![0]!) !== undefined; })!, egen = SIM.byPlats(vl, r.nr)!;
     const g = egen.grannar![0]!, gg = ggAv(egen, g);
-    const langt = vl.platser!.find(q => q.nr !== egen.nr && !egen.grannar!.some(x => x.nr === q.nr) && !egen.grannar!.some(x => SIM.varldPlatsNr(vl, x.nr)?.grannar?.some(y => y.nr === q.nr)))!;
+    // långt borta: utanför grannätet och grannarnas grannät, och längre än närområdet (ORT.narDygn, steg 15.1.28) från byn och grannarna
+    const narO = (q: SIM.VarldPlats, h?: { x: number; y: number }) => !!h && Math.hypot(q.x - h.x, q.y - h.y) <= SIM.ORT.narDygn * SIM.VARLD.gangPerDygn;
+    const langt = vl.platser!.find(q => q.nr !== egen.nr && !egen.grannar!.some(x => x.nr === q.nr) && !egen.grannar!.some(x => SIM.varldPlatsNr(vl, x.nr)?.grannar?.some(y => y.nr === q.nr)) && !narO(q, egen) && !egen.grannar!.some(x => narO(q, SIM.varldPlatsNr(vl, x.nr))))!;
     const fore = SIM.radKanner(vl, r, langt.nr);
     SIM.radBesoker(vl, r.nr, langt.nr); SIM.radBesoker(vl, r.nr, langt.nr);
     // en handlare från en grannby besöker huvudbyn
