@@ -102,11 +102,13 @@ SCENARIER.losen = {
     const r = SIM.gastAv(s, f.folk[0])!; SIM.geUpp(s, r);
     SIM.satt(s, r, SIM.fangelseLedigt(s)!, 'Tagen i scenariot'); r.gast!.tagen = s.now - SIM.DAY - 1;
     const rad = s.varld!.rader!.find(x => x.nr === klan.rad)!; rad.tal.silver = 0; // hembyn har inget silver
-    const varor0 = { ...SIM.radVaror(rad) }, silver0 = SIM.amountOf(s, 'silver');
+    const silver0 = SIM.amountOf(s, 'silver');
     SIM.fangeOde(s); if (r.gast!.losen) r.gast!.losen.t = s.now;
     let bud: SIM.Person | undefined, bar: { k: string; n: number }[] = [];
-    korTills(s, () => !r.fange, 8 * 3600, () => { if (!bud) { bud = s.people.find(q => q.gast?.losenFor === r.id); bar = (bud?.gast?.gava ?? []).map(w => ({ ...w })); } });
-    const varde = bar.reduce((a, w) => a + w.n * SIM.grundvarde(w.k), 0), varor1 = SIM.radVaror(rad);
+    // hembyns varor just före och just efter slaget då sändebudet skickades: världen lever under tiden, och byn får och gör av med varor
+    let varor0 = { ...SIM.radVaror(rad) }, varor1 = varor0;
+    korTills(s, () => !r.fange, 8 * 3600, () => { if (!bud) { bud = s.people.find(q => q.gast?.losenFor === r.id); bar = (bud?.gast?.gava ?? []).map(w => ({ ...w })); if (bud) varor1 = { ...SIM.radVaror(rad) }; else varor0 = { ...SIM.radVaror(rad) }; } });
+    const varde = bar.reduce((a, w) => a + w.n * SIM.grundvarde(w.k), 0);
     const drogs = SIM.VARUGRUPP_IDS.reduce((a, g) => a + ((varor0[g] ?? 0) - (varor1[g] ?? 0)), 0);
     const fick = bar.every(w => SIM.amountOf(s, w.k) >= w.n);
     const text = s.log.find(l => l.text.includes('i lösen för'))?.text ?? '';
