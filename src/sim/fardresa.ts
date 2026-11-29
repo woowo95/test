@@ -93,9 +93,11 @@ export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y
   // av alla torra timmar räknas ihop mot läkningen, och den är andelen som väntas dö
   const vo = { rutor: vd.rutor, t0: s.now, fart: fart / marg, n, stanna: nere * 24, hem };
   const sackar = r.tek.includes('vattensack') ? sackarFor(s, vo) : 0, dodT = vattenLangsVagen(s, { ...vo, klunkar: sackar * klunkarPerSack() }).skada;
+  // maten: det de äter på dygnen dit och hem, och högst det de bär när säckarna är packade (som packaFard)
   const dygn = (hem ? 2 : 1) * vd.dygn / fart + nere, vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
+  const bar = Math.max(0, Math.floor(n * (RESA.hander + (r.tek.includes('ryggsack') ? RESA.rygg : 0)) - sackar * viktOf('vattensack')));
   const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h;
-  const saknas = o.mat === false ? 0 : packaMat(s, n, vill, k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0).saknas, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)
+  const saknas = o.mat === false ? 0 : vill - Math.min(vill, bar) + packaMat(s, n, Math.min(vill, bar), k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0).saknas, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)
   const dodM = Math.min(1, Math.max(0, utanMat * 24 - KROPP.svaltTim) / KROPP.svaltTim);
   const dod = Math.min(1, dodT + dodM);
   return { kost: n * (RESA.lamnaKost * dod + RESA.hungerKost * utanMat), dod };

@@ -2769,6 +2769,7 @@ SCENARIER.handelsfard = {
     const gr = SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud), dyr = gr[0], billig = gr[1];
     for (const g of gr) SIM.mots(vl, r.nr, g.nr);
     r.tal.folk = Math.max(r.tal.folk, 20);
+    for (const k of ['vattensack', 'ryggsack', 'tork']) if (!r.tek.includes(k)) r.tek.push(k); r.tal.mat = Math.max(r.tal.mat, 200); r.hallbar = r.tal.mat; // vatten och mat som håller för vägen: färden väger annars törsten och hungern (steg 15.1.86)
     SIM.radVaror(r); SIM.radVaror(dyr); SIM.radVaror(billig);
     // byn har precis det den vill ha av allt utom virket, som den har dubbelt så mycket av som den vill; grannen dyr har inget
     // virke men silver, och grannen billig har tre gånger så mycket

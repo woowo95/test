@@ -129,12 +129,12 @@ SCENARIER.letaresa = {
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, v = SIM.varldMark(s0)!, hb = SIM.byPlats(vl0, vl0.huvud!)!;
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
-    // den längsta vägen till en plats ett och ett halvt till sex dygn bort med vatten längs vägen och mark som ger mat (i snitt
+    // den längsta vägen till en plats ett och ett halvt till tre dygn bort med vatten längs vägen och mark som ger mat (i snitt
     // minst som slätten), så att letandet hinner ge något; sällskapet går på hösten
     const mal = (vl0.platser ?? []).map(q => ({ q, vd: q.nr === hb.nr ? undefined : SIM.vagDygn(s0, hb.y * v.w + hb.x, q.y * v.w + q.x) }))
-      .filter(({ vd }) => !!vd && vd.dygn >= 1.5 && vd.dygn <= 6 && vd.torr <= 1 && vd.rutor.reduce((a, i) => a + SIM.VARLDMARK[SIM.MARK_IDS[v.mark[i]]].leta, 0) / vd.rutor.length >= 0.5)
-      .sort((a, b) => b.vd!.dygn - a.vd!.dygn)[0]!.q;
-    const sommar = (x: { s: SIM.State }) => { for (let d = 0; d < 1600 && (SIM.ageIndex(x.s, x.s.now) !== 3 || SIM.temperature(x.s, x.s.now) < SIM.RESA.fyndVarm + 3); d++) x.s.now += SIM.DAY / 4; };
+      .filter(({ vd }) => !!vd && vd.dygn >= 1.5 && vd.dygn <= 3 && vd.torr <= 1 && vd.rutor.reduce((a, i) => a + SIM.VARLDMARK[SIM.MARK_IDS[v.mark[i]]].leta, 0) / vd.rutor.length >= 0.5)
+      .sort((a, b) => b.vd!.dygn - a.vd!.dygn)[0]!.q; // den längsta av dem
+    const sommar = (x: { s: SIM.State }) => { for (let d = 0; d < 1600 && (SIM.ageIndex(x.s, x.s.now) !== 3 || SIM.temperature(x.s, x.s.now) < SIM.RESA.fyndVarm + 8); d++) x.s.now += SIM.DAY / 4; }; // en varm höstdag: fyndet håller i sig de närmaste dygnen
     const resa = (ids: number[], pack: Record<string, number>, leta: boolean | 'hela') => {
       const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x);
       const w = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) w.mark[i] = SIM.MARK_IDS.indexOf('skog'); // skog längs hela vägen, där letandet ger mest (och inget vatten: säckarna räcker)
@@ -154,7 +154,7 @@ SCENARIER.letaresa = {
     // fyra utan mat som letar hela dagen: letandet ger mindre än de äter
     const fyra = resa(vuxna.slice(0, 4).map(p => p.id), {}, 'hela');
     // utan vattensäckar letar ledaren mindre: den torra sträckan tar längre tid
-    const torr = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); x.folk[0]!.skill.samla = 20; x.sl.pack = { ...lite }; return x; })(), vat = SIM.cloneState(torr.s);
+    const torr = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { ...lite }; return x; })(), vat = SIM.cloneState(torr.s);
     const vsl = vat.varld!.sallskap!.find(q => q.id === torr.sl.id)!; vsl.pack.vattensack = 8;
     const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat, vsl)[0]!.a;
     const perDygn = fyra.hittat / Math.max(1e-9, fyra.dygn), ater = 4 * SIM.matPerResenar();
