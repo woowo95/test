@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 14 (steg 15.1.129–15.1.140).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, jaktFran, klockan, kor, tandEld } from './hjalp';
+import { SCENARIER, jaktFran, klockan, kor, tandEld, testBy } from './hjalp';
 
 // en jägare fångar haren d (som jaktKlar gör när försöket slutar med en fångst)
 function fanga(s: SIM.State, p: SIM.Person, d: { id: number; x: number; y: number }) {
@@ -75,7 +75,7 @@ SCENARIER.jaktval = {
 
 SCENARIER.fiskbyte = {
   lang: true,
-  text: 'Steg 15.1.132: fiskaren lämnar en utfiskad plats. En fiskare vid en tömd plats går till en annan inom en timme i spelet. I en by fiskar de där rikedomen är över 0,5, med 5–15 % napp per försök, och byter plats',
+  text: 'Steg 15.1.132: fiskaren lämnar en utfiskad plats. En fiskare vid en tömd plats går till en annan inom en timme i spelet. I en by fiskar de där rikedomen är över 0,5, med 5–15 % napp per försök, och byter plats. I 4634, där stranden ligger nära byn, fiskar de vid en rik strand (steg 15.1.199)',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 9); tandEld(s);
     const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
@@ -97,7 +97,18 @@ SCENARIER.fiskbyte = {
     kor(b, 72, v => { for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do' && Math.floor(v.now / SIM.SEC) % 60 === 0) rik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty)); });
     const d = (k: string) => (b.stat?.[k] ?? 0) - (a0[k] ?? 0), napp = d('fiskeNapp') / Math.max(1, d('fiskeForsok'));
     const med = rik.length ? [...rik].sort((x, y) => x - y)[Math.floor(rik.length / 2)] : 0;
+    // i testbyn 4634, där alla strandrutor låg nära byn (steg 15.1.199): rikedomen där de fiskar det första dygnet, och platsbytena på två
+    const t = testBy(35, v => v.seed === 4634), ts0 = { ...(t.stat ?? {}) }, tStart = t.now, trik: number[] = [];
+    let tByt1 = 0;
+    kor(t, 48, v => {
+      if (v.now - tStart >= SIM.DAY) return;
+      tByt1 = (v.stat?.fiskeByter ?? 0) - (ts0.fiskeByter ?? 0);
+      for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do' && Math.floor(v.now / SIM.SEC) % 60 === 0) trik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty));
+    });
+    const tByt = (t.stat?.fiskeByter ?? 0) - (ts0.fiskeByter ?? 0), tmed = trik.length ? [...trik].sort((x, y) => x - y)[Math.floor(trik.length / 2)] : 0;
     return [
+      [`i ${t.seed} fiskar de där rikedomen är ${tmed.toFixed(2)} det första dygnet (${trik.length} prov)`, trik.length > 0 && tmed > 0.5],
+      [`i ${t.seed} byter fiskaren plats (${tByt1} gånger det första dygnet, ${tByt} på två)`, tByt >= 1],
       [`fiskaren lämnar den tömda platsen (${rik0.toFixed(2)}) inom en timme (${bytte < 0 ? (p.task === tk ? 'stannade' : 'slutade fiska') : Math.round(bytte / SIM.MIN) + ' min'}) för en rikare (${rikNy.toFixed(2)})`, bytte >= 0 && bytte <= SIM.HOUR && rikNy > rik0],
       [`i byn fiskar de där rikedomen är ${med.toFixed(2)} (medianen av ${rik.length} prov)`, rik.length > 0 && med > 0.5],
       [`napp per försök: ${(napp * 100).toFixed(1)} % (${d('fiskeNapp')} av ${d('fiskeForsok')})`, napp >= 0.05 && napp <= 0.15],
