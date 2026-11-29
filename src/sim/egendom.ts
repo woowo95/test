@@ -7,8 +7,9 @@ import { REL, alive, byId, getRel, isKin } from './folk';
 // resten av stacken är byns. Hur mycket var och en äger i förrådet räknas fram ur stackarna. Redskapen har sina ägare på
 // tingen (agande.ts).
 // När något tas ur förrådet räknas det av från ägarna. Till sig själv (äta, tillverka) tar man sitt eget först, sedan
-// byns. Familjen har inget gemensamt förråd. Maten tar man bara av sitt eget och byns (andras mat får man som gåva eller
-// stjäl, behov.ts). Till byns eld och hus tas byns först, sedan sitt eget, familjens och andras.
+// familjens (partnern och släkten) och byns (steg 15.1.228). Maten tar man av sitt eget, familjens och byns; det man äter av
+// familjens är en gåva (takeFood i lager.ts), och andras mat får man som gåva eller stjäl (behov.ts). Till byns eld och hus
+// tas byns först, sedan sitt eget, familjens och andras.
 // Det som försvinner av sig självt (ruttnar, multnar, slits) minskar allas delar lika mycket, eftersom det försvinner ur
 // stacken. Det som kommer till utan att någon skaffat det är byns. När någon dör eller flyttar blir delen byns.
 // Det som bärs har ägarna med sig (task.ag), också när bördan läggs ner på marken.
@@ -28,6 +29,8 @@ export function lends(s: State, owner: number, p: Person) {
   return o.partner === p.id || isKin(o, p) || getRel(s, o, p).op > REL.osams;
 }
 
+// det p äter av en annans i familjen är en gåva från den (steg 15.1.228, takeFood i lager.ts; satt i behov.ts)
+export const matGavaKrok: { f: (s: State, g: Person, p: Person, k: string, n: number) => void } = { f: () => {} };
 // n av ett slag ska tas av p ur andelarna shares (byns del under BYN). common = till byns eld eller hus.
 // fran = det tas av den personens (stöld). Ger hur mycket som tas av varje ägare, i den ordning man tar
 export function takeOrder(s: State, p: Person | undefined, shares: Del, n: number, common = false, fran?: number): [number, number][] {
@@ -35,8 +38,8 @@ export function takeOrder(s: State, p: Person | undefined, shares: Del, n: numbe
     if (o === fran) return -1;
     const q = o === BYN ? undefined : byId(s, o);
     const kin = !!p && !!q && (q.partner === p.id || isKin(q, p));
-    const r = o === BYN ? 0 : p && o === p.id ? 1 : kin ? 2 : 3;
-    return common || r >= 2 ? r : 1 - r; // till sig själv: eget, byns, familjens, andras
+    // till byns eld och hus: byns, eget, familjens, andras; till sig själv: eget, familjens, byns, andras (Eget i förrådet, steg 15.1.228)
+    return common ? (o === BYN ? 0 : p && o === p.id ? 1 : kin ? 2 : 3) : (p && o === p.id ? 0 : kin ? 1 : o === BYN ? 2 : 3);
   };
   const out: [number, number][] = [];
   for (const o of Object.keys(shares).map(Number).sort((a, b) => rank(a) - rank(b) || a - b)) {

@@ -11,7 +11,8 @@ import { balans } from './balans';
 import { KROPP, count, forstaGang, log } from './folk';
 import { isSick, SJUK } from './sjukdom';
 import { HALSA, hemma, salvaKrok, teKrok, vattenKrok } from './halsa';
-import { teVarme } from './varme';
+import { teVarme, varm } from './varme';
+import { KATEGORIER } from './ratter';
 
 // örtteet (steg 9.5.8, Hälsosystemet i detalj: Teet och salvan): den som fryser eller är sjuk och är i byn dricker en del ur en
 // kruka med te. Det värmer, och den sjuke står emot bättre en stund (SJUK.lakeort i sjukdom.ts), mer ju bättre teet är, men
@@ -28,7 +29,7 @@ const kanTe = (s: State, p: Person) => (p.te?.till ?? 0) <= s.now && hemma(s, p)
 teKrok.vill = (s, p) => kanTe(s, p) && (isSick(p, s.now) || (p.skador ?? []).some(w => w.inf !== undefined));
 teKrok.drick = (s, p) => drickTe(s, p);
 teKrok.faktor = (s, p) => teFaktor(s, p, SJUK.lakeort); // teet ger motståndet mot infektionen ett tillskott (steg 15.1.106)
-teVarme.kan = kanTe; teVarme.varm = TE.varm;
+teVarme.kan = kanTe; teVarme.varm = TE.varm; KATEGORIER.soppa.varm = TE.varm; // soppan värmer som teet (steg 15.1.206)
 export function drickTe(s: State, p: Person) {
   const k = medVatska(s, 'te');
   if (!k) return;
@@ -157,7 +158,7 @@ export function drickHemma(s: State, p: Person, k?: string) {
 // det en del av drycken gör med den som dricker
 function drack(s: State, p: Person, v: VatskaId, d: DryckDef) {
   p.torst = Math.min(1, p.torst + d.slacker);
-  if (d.varm && p.warm < KROPP.fryser) p.warm = Math.min(1, p.warm + d.varm);
+  varm(p, d.varm);
   if (d.mat) { const n = naringOf(p); n.protein = Math.min(1, n.protein + (d.mat.protein ?? 0)); n.fett = Math.min(1, n.fett + (d.mat.fett ?? 0)); p.hunger = mattnad(n); }
   if (d.tanke) tanke(p, 'dryck', s.now, { text: d.tanke[0], v: d.tanke[1], tid: d.tanke[2] * HOUR });
   count(s, d.stat); specialTanke(s, p, { [v]: 1 }); // byns egen dryck (steg 10.7.29)
