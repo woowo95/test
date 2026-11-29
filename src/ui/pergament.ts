@@ -11,7 +11,8 @@ import { farg } from '../palett';
 import { VK, VarldBild, ritaTecken, lager, huvudbynsPlats, RYKTFARG, BLEKFARG, RAMFARG, LEDFARG } from './varldbild';
 import { ledKlass } from '../sim';
 import { rgb255 } from './pixel';
-import { prydOver, prydUnder, ritaPlatstecken } from './pergamentpryd';
+import { Hav, havet, prydOver, prydUnder, ritaPlatstecken } from './pergamentpryd';
+import type { ByTecken } from '../sim';
 
 // ett tecken: rader där o = bläck, a = fyllning, b = ljus sida, c = skuggsida (punkt = inget)
 type Glyf = string[];
@@ -54,13 +55,18 @@ function brus(fro: number, x: number, y: number, s: number, salt: number) {
   return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 }
 
-export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?: number[]): VarldBild {
+const sattI = (b: VarldBild) => (x: number, y: number, c: number[]) => {
+  if (x < 0 || y < 0 || x >= b.w || y >= b.h) return;
+  const i = (y * b.w + x) * 4; b.data[i] = c[0]; b.data[i + 1] = c[1]; b.data[i + 2] = c[2]; b.data[i + 3] = 255;
+};
+// pergamentets grund (steg 15.1.187): vattnet, floderna, marktecknen och utsmyckningen under platserna. Den ändras inte när
+// platserna, lederna eller det byn vet ändras, så den ritas en gång per värld och havet räknas en gång för båda utsmyckningarna
+const GRUND = new WeakMap<VarldMark, { b: VarldBild; V: Hav }>();
+export function grundPergament(v: VarldMark): { b: VarldBild; V: Hav } {
+  const g = GRUND.get(v);
+  if (g) return g;
   const W = v.w * VK, H = v.h * VK, N = W * H;
-  const b: VarldBild = { w: W, h: H, data: new Uint8ClampedArray(N * 4) };
-  const satt = (x: number, y: number, c: number[]) => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = (y * W + x) * 4; b.data[i] = c[0]; b.data[i + 1] = c[1]; b.data[i + 2] = c[2]; b.data[i + 3] = 255;
-  };
+  const b: VarldBild = { w: W, h: H, data: new Uint8ClampedArray(N * 4) }, satt = sattI(b);
   const mk = (rx: number, ry: number) => v.mark[Math.max(0, Math.min(v.h - 1, ry)) * v.w + Math.max(0, Math.min(v.w - 1, rx))];
   const land = (rx: number, ry: number) => VARLDMARK[MARK_IDS[mk(rx, ry)]].land ? 1 : 0;
   // landet punkt för punkt: rutornas land (1) och vatten (0) vägs mellan rutornas mitt, och bruset flyttar kusten lite
@@ -144,7 +150,17 @@ export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?
     if (p.streck) for (let k = -3; k <= 3; k++) if (arLand[(cy + 2) * W + cx + k]) satt(cx + k + 2, cy + 2, C.ve); // myrens vattenstreck under tuvan
     gl.forEach((r, dy) => [...r].forEach((ch, dx) => { const f = p.farg![ch]; if (f) satt(x0 + dx, y0 + dy, rgb(farg(...f))); }));
   }
-  prydUnder(v, satt); // det runda gradnätet, havsormen och skeppet (steg 13.1.2)
+  const V = havet(v);
+  prydUnder(v, satt, V); // det runda gradnätet, havsormen och skeppet (steg 13.1.2)
+  const ny = { b, V }; GRUND.set(v, ny);
+  return ny;
+}
+
+// världskartan på pergament: en kopia av grunden med lederna, platsernas tecken, lagren, märkena, huvudbyns ram och utsmyckningen
+// över platserna. byar: byarnas tecken (steg 15.1.80): en större by ritas med sitt tecken, och hållningen och kriget som märken
+export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?: number[], byar?: Map<number, ByTecken>): VarldBild {
+  const g = grundPergament(v), fm = VK / 2;
+  const b: VarldBild = { w: g.b.w, h: g.b.h, data: new Uint8ClampedArray(g.b.data) }, satt = sattI(b);
   // lederna som streckade bläcklinjer, platserna med sina bläcktecken (steg 13.1.2), lagren och huvudbyns ram som på den vanliga kartan
   if (vl.leder) for (const k of Object.keys(vl.leder)) {
     const i = +k, ki = ledKlass(vl, i); if (ki === 'obanad') continue;
@@ -155,7 +171,14 @@ export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?
       for (let t = 0; t <= n; t++) if (t % 4 < 2) satt(Math.round(ax + (bx - ax) * t / n), Math.round(ay + (by - ay) * t / n), rgb(LEDFARG.led));
     }
   }
-  for (const p of vl.platser ?? []) if (syns(kn, p) && !ritaPlatstecken(satt, p.k, p.x, p.y)) ritaTecken(b, LANDMARKEN[p.k].tecken, p.x, p.y);
+  for (const p of vl.platser ?? []) {
+    if (!syns(kn, p)) continue;
+    const bt = byar?.get(p.nr), stor = bt && bt.tecken !== LANDMARKEN[p.k].tecken;
+    if (stor) ritaTecken(b, bt.tecken, p.x, p.y);
+    else if (!ritaPlatstecken(satt, p.k, p.x, p.y)) ritaTecken(b, LANDMARKEN[p.k].tecken, p.x, p.y);
+    if (bt?.hallning) ritaTecken(b, bt.hallning, p.x, p.y);
+    if (bt?.krig) ritaTecken(b, 'krig', p.x, p.y);
+  }
   if (kn) {
     const kand = new Set((vl.platser ?? []).filter(p => (kn.niva(p.nr) ?? -1) >= O_KANT).map(p => p.y * v.w + p.x)), rc = rgb(RYKTFARG), bc = rgb(BLEKFARG);
     for (let ry = 0; ry < v.h; ry++) for (let rx = 0; rx < v.w; rx++) {
@@ -167,6 +190,6 @@ export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?
   for (const nr of marken ?? []) { const p = vl.platser?.find(q => q.nr === nr); if (p) ritaTecken(b, 'uppdrag', p.x, p.y); }
   const hb = huvudbynsPlats(vl);
   if (hb) { const rc = rgb(RAMFARG); for (let i = 0; i < VK; i++) for (const [x, y] of [[i, 0], [i, VK - 1], [0, i], [VK - 1, i]]) satt(hb.x * VK + x, hb.y * VK + y, rc); }
-  prydOver(v, satt); // kompassrosen, stämpeln och runbandet runt kanten (steg 13.1.2)
+  prydOver(v, satt, g.V); // kompassrosen, stämpeln och runbandet runt kanten (steg 13.1.2)
   return b;
 }

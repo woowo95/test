@@ -7,6 +7,7 @@ import { farg, iPaletten } from '../../palett';
 import { lasBy, minnesBas, sparaBy } from '../../ui/lagring';
 import { readFileSync } from 'node:fs';
 import * as VB from '../../ui/varldbild';
+import { grundPergament, ritaPergament } from '../../ui/pergament';
 import { createHash } from 'node:crypto';
 import { kanonisk } from '../pool';
 import { setByn, ui, gaIn, gaHem, huvud, hem } from '../../ui/lage';
@@ -1472,7 +1473,7 @@ SCENARIER.bynvet = {
 };
 
 SCENARIER.kartlager = {
-  text: 'Två lager på världskartan (steg 11.4.7, bynsKarta i ort.ts och ritaVarld i ui/varldbild.ts): det byn känner ritas tydligt, ryktena som grå områden och resten blekt, och en hemlig plats syns först när byn har ett rykte om den',
+  text: 'Två lager på världskartan (steg 11.4.7, bynsKarta i ort.ts och ritaPergament i ui/pergament.ts, steg 15.1.187): det byn känner ritas tydligt, ryktena som grå områden och resten blekt, och en hemlig plats syns först när byn har ett rykte om den',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, v = SIM.varldMark(s)!, K = VB.VK, [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const langt = vl.platser!.filter(x => x.by !== vl.huvud && !SIM.iNaromradet(s, x.nr) && !(SIM.LANDMARKEN[x.k] as SIM.LandmarkDef).folk), kand = langt[0]!, rykt = langt.find(x => Math.hypot(x.x - kand.x, x.y - kand.y) > 4)!;
@@ -1486,11 +1487,13 @@ SCENARIER.kartlager = {
     const lag = (x: number, y: number) => VB.lager(kn, kSet, v.w, x, y);
     const o = kn.rykten.find(r => r.nr === rykt.nr);
     // ritat: en blek ruta har det ljusa mönstret, en känd ruta inte
-    const bild = VB.ritaVarld(vl, v, kn), utan = VB.ritaVarld(vl, v);
+    const bild = ritaPergament(vl, v, kn), utan = ritaPergament(vl, v); // världskartan är pergamentkartan (steg 15.1.187)
     const px = (bb: typeof bild, x: number, y: number) => { const i = (y * bb.w + x) * 4; return `${bb.data[i]},${bb.data[i + 1]},${bb.data[i + 2]}`; };
     const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
     let blek = -1, bx = 0, by = 0;
-    for (let y = 0; y < v.h && blek < 0; y++) for (let x = 0; x < v.w; x++) if (lag(x, y) === 'blek' && !vl.platser!.some(q => q.x === x && q.y === y)) { blek = 1; bx = x; by = y; break; }
+    // en blek ruta där utsmyckningen över platserna (runbandet, kompassrosen, stämpeln) inte ritar: där är kartan utan lager som grunden (steg 15.1.187)
+    const grund = grundPergament(v).b, fri = (x: number, y: number) => px(utan, x * K, y * K) === px(grund, x * K, y * K);
+    for (let y = 0; y < v.h && blek < 0; y++) for (let x = 0; x < v.w; x++) if (lag(x, y) === 'blek' && !vl.platser!.some(q => q.x === x && q.y === y) && fri(x, y)) { blek = 1; bx = x; by = y; break; }
     const gomSynsFore = !VB.rutaText(vl, v, gom.x, gom.y, kn).includes('Gömma') && !SIM.syns(kn, gom); // kn frågar byn när den används
     SIM.larOrt(s, b!, gom.nr, SIM.O_RYKTE, 1); SIM.raknaBynVet(s);
     const kn2 = SIM.bynsKarta(s)!;
@@ -4099,7 +4102,7 @@ SCENARIER.utfarder = {
 };
 
 SCENARIER.uppdragflik = {
-  text: 'Uppdragen i gränssnittet (steg 11.8.16, bynsUppdrag i uppdrag.ts, delen Uppdragen i Omvärlden och märket i ui/varldbild.ts): det byn känner till, vem som utlyst, belöningen och hur gammal uppgiften är, och ett märke på världskartan där uppdraget är',
+  text: 'Uppdragen i gränssnittet (steg 11.8.16, bynsUppdrag i uppdrag.ts, delen Uppdragen i Omvärlden och märket på pergamentkartan, ui/pergament.ts): det byn känner till, vem som utlyst, belöningen och hur gammal uppgiften är, och ett märke på världskartan där uppdraget är',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!, v = SIM.varldMark(s)!;
     for (const p of s.people) p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
@@ -4112,7 +4115,7 @@ SCENARIER.uppdragflik = {
     const lista = SIM.bynsUppdrag(s), b = lista[0];
     utanWebblasare(); setByn(s); ui.omvDel = 'uppdrag';
     const html = grannarFlik.html();
-    const utan = VB.ritaVarld(vl, v, SIM.bynsKarta(s)), med = VB.ritaVarld(vl, v, SIM.bynsKarta(s), [q.nr]);
+    const utan = ritaPergament(vl, v, SIM.bynsKarta(s)), med = ritaPergament(vl, v, SIM.bynsKarta(s), [q.nr]); // pergamentkartan (steg 15.1.187)
     let skiljer = 0, utanfor = 0;
     for (let i = 0; i < utan.data.length; i += 4) if (utan.data[i] !== med.data[i] || utan.data[i + 1] !== med.data[i + 1] || utan.data[i + 2] !== med.data[i + 2]) {
       const x = Math.floor((i / 4) % utan.w / VB.VK), y = Math.floor(i / 4 / utan.w / VB.VK);
