@@ -95,7 +95,7 @@ function kopta(s: State) {
       if (agare !== undefined) ag[agare] -= 1;
       const d = nyttTamdjur(s, art, a.x + 0.5, a.y + 0.5, agare, fangad ? s.now : s.now - tamArt(art).vuxen * DAY);
       const andra = tamdjurOf(s).filter(q => q !== d && q.art === art), honor = andra.some(hona), hanar = andra.some(q => !hona(q));
-      if (!fangad && honor !== hanar) d.hona = !honor; // det köpta djuret har det kön som arten saknar i byn (steg 15.1.143)
+      if (!fangad && !tamArt(art).kon && honor !== hanar) d.hona = !honor; // det köpta djuret har det kön som arten saknar i byn (steg 15.1.143)
       d.ull = 1; a.n -= 1; n++;
       count(s, fangad ? 'boskapFangad' : 'boskapKopt');
       const q = agare !== undefined ? byId(s, agare) : undefined;
