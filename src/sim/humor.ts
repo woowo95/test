@@ -1,4 +1,4 @@
-import { amountOf } from './lager';
+import { amountOf, foodOf } from './lager';
 import { personHand, satHumor } from './personlogg';
 import { ALDER, ageOf, count, franMitt, getRel, isParent, livet, living, log, relKey, stat } from './folk';
 import { Kroppsdel, SkadaTyp, halsa, skada } from './halsa';
@@ -241,9 +241,10 @@ export function flyttaUt(s: State, p: Person) {
   const barn = folk.filter(c => isParent(p, c) && ageOf(c, now) < ALDER.vuxen && !folk.some(o => o !== p && isParent(o, c)));
   sattFlyttSkal(s, p); // innan utbrottet, vars tankar är följden (B.42)
   utbrottBorjar(s, p, 'flytta');
-  leave(s, p, ...barn);
+  const mat = foodOf(s), bar = leave(s, p, ...barn);
   flyttRad(s, [p, ...barn], 1, 'utan att stå ut längre', { logg: false });
   count(s, 'utvandrade', 1 + barn.length);
+  radKrok.utflytt(s, 1 + barn.length, { mat: mat - foodOf(s), med: [p, ...barn], bar }); // de går till en by i världen med det de bär, som emigrate (steg 15.1.192)
   return true;
 }
 
@@ -339,3 +340,4 @@ satHumor(moodOf); // personens händelser minns humöret (steg 9.2.108)
 import { RUS, kanSupa, rusAv, supa } from './rus';
 import { angerText, angerTim, angra } from './skuld';
 import { tanke } from './tankar';
+import { radKrok } from './radtal';

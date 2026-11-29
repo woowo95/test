@@ -11,11 +11,12 @@ import { antal, iMening } from './ord';
 // (steg 2.12.5). Den som inte vill ha sitt kan längre fram byta bort, sälja eller riva det (steg 7.2.5).
 // Den som flyttar tar med sig så mycket av sitt eget som hen orkar bära, det mest värda för vikten först; resten blir byns.
 import { husNytt } from './byggnad';
-import { tingOf } from './agande';
+import { tingOf, type Ting } from './agande';
+const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i
 import { count, isKin, isParent, living, log } from './folk';
 import { kronika } from './historik';
-import { capacity, carryOff, helt, ownedAll, ownMove, passOn } from './lager';
-import { sakNamn, tingNamn, viktOf } from './saker';
+import { capacity, carryOff, helt, ownedAll, ownMove, passOn, put } from './lager';
+import { SAKER, sakNamn, tingNamn, viktOf } from './saker';
 import { grundvarde, husVarde, tingVarde, varuVarde } from './varde';
 import { housesOf } from './byggnad';
 import { husNamn } from './byggnader';
@@ -96,8 +97,13 @@ export function inherit(s: State, p: Person) {
 }
 
 // p flyttar: hen tar med sig det mest värda för vikten av sitt eget, så mycket hen orkar bära (redskapen efter vad de
-// väger, viktOf i saker.ts, sedan steg 2.3.1). Anropas innan resten blir byns (releaseOwner)
-export function packUp(s: State, p: Person) {
+// väger, viktOf i saker.ts, sedan steg 2.3.1). Anropas innan resten blir byns (releaseOwner). Ger det hen packat (steg 15.1.192),
+// så att det följer med dit hen flyttar; tingen själva hålls i PACKADE_TING, så att de kan läggas tillbaka (laggTillbaka)
+export type Packat = Record<string, number>;
+const PACKADE_TING = new WeakMap<Packat, Ting[]>();
+export function packUp(s: State, p: Person): Packat {
+  const ut: Packat = {}, ting: Ting[] = [];
+  PACKADE_TING.set(ut, ting);
   let kvar = capacity(s, p);
   const eget = ownedAll(s, p.id);
   const saker = [
@@ -108,11 +114,31 @@ export function packUp(s: State, p: Person) {
     if (kvar <= 1e-9) break;
     if (x.ting !== undefined) {
       if (kvar < x.bord - 1e-9) continue;
+      const t = tingOf(s).find(q => q.id === x.ting);
+      if (t) ting.push(t);
       s.ting = tingOf(s).filter(t => t.id !== x.ting); kvar -= x.bord;
+      ut[x.k] = (ut[x.k] ?? 0) + 1;
     } else {
       const n = helt(Math.min(x.n, kvar / x.bord)); // bara hela saker: det som inte ryms tar inget av bärförmågan
       if (n < 1) continue;
       carryOff(s, p.id, x.k, n); kvar -= n * x.bord;
+      ut[x.k] = (ut[x.k] ?? 0) + n;
     }
   }
+  return ut;
+}
+// det flera packat, tillsammans
+export function packatSumma(alla: Packat[]): Packat {
+  const ut: Packat = {}, ting: Ting[] = [];
+  for (const a of alla) { for (const k in a) ut[k] = (ut[k] ?? 0) + a[k]; ting.push(...PACKADE_TING.get(a) ?? []); }
+  PACKADE_TING.set(ut, ting);
+  return ut;
+}
+// de som flyttade har inget mål (steg 15.1.192): det packade blir kvar i byn, och det är byns
+export function laggTillbaka(s: State, bar: Packat) {
+  const ting = PACKADE_TING.get(bar) ?? [];
+  for (const t of ting) { t.agare = BYN; t.hos = t.bar = t.krok = t.lass = undefined; tingOf(s).push(t); }
+  const tk = new Set(ting.map(t => t.k));
+  for (const k in bar) if (!tk.has(k) && bar[k] >= 1 && !SAKER[k]?.redskap && !SAKER[k]?.klad) put(s, k, bar[k]); // ett ting utan sin förteckning (en färd som vänt hem) läggs inte i en stack
+  PACKADE_TING.delete(bar);
 }

@@ -101,7 +101,7 @@ export function nyGrannby(s: State, folk: number, inst: number, o: { namn?: stri
 
 // en familj flyttar ur en mycket stor by (emigrate i liv.ts, steg 4.4.4.1): de grundar en ny by i världen, uppkallad efter den
 // första av grundarna, som tycker om byn de kom ifrån. De som flyttade är byns namngivna personer
-export function utbrytning(s: State, grupp: Person[], pop: number) {
+export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<string, number>) {
   if (pop < KLAN.utbrytFran || grupp.length < 2) return undefined;
   const vuxna = grupp.filter(p => ageOf(p, s.now) >= ALDER.vuxen), forst = vuxna[0] ?? grupp[0];
   const namn = `${forst.name}${/[sxz]$/.test(forst.name) ? '' : 's'} folk`;
@@ -111,6 +111,7 @@ export function utbrytning(s: State, grupp: Person[], pop: number) {
   k.styrka = Math.max(1, vuxna.length);
   const r = s.varld?.rader?.find(x => x.nr === k.rad);
   if (r) { r.grundad = s.now; r.fran = s.varld!.huvud; r.tal.styrka = k.styrka; varldHandelse(s.varld!, 'delad', s.now, { by: s.varld!.huvud, mot: r.nr }); }
+  if (r && bar) radKrok.last(r, bar); // det de bar följer med till den nya byn (steg 15.1.192)
   count(s, 'utbrytning');
   const text = `${namn} är en ny by vid ${k.hem}: ${grupp.map(p => p.name).join(', ')} som lämnade byn.${forst.flyttSkal?.text ? ` ${forst.flyttSkal.text}` : ''}`; // skälet (B.42)
   log(s, text, 'world', grupp.map(p => p.id)); notis(s, 'utflytt', text, grupp.map(p => p.id));
