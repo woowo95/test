@@ -10,7 +10,7 @@ import { balans } from './balans';
 import { nyttSlaktband } from './byrel';
 import { ALDER, ageOf, count, isKin, isParent, living, log, newPerson, startSkills } from './folk';
 import { Klan, klanerOf, narhet } from './klaner';
-import { leave } from './liv';
+import { flyttLast, leave } from './liv';
 import { notis } from './notiser';
 import { kronika } from './historik';
 import { startSmak } from './rykten';
@@ -44,8 +44,9 @@ export function giftermal(s: State, p: Person, k: Klan, ut = rnd(s, 'gift') < GI
   count(s, 'giftermal');
   if (ut) { // bybon flyttar dit, med sina barn
     const med = [p, ...living(s).filter(c => isParent(p, c) && ageOf(c, s.now) < ALDER.vuxen)];
-    leave(s, ...med);
+    const bar = leave(s, ...med);
     r.tal.folk += med.length;
+    flyttLast(r, bar); // det de bär följer med (steg 15.1.192)
     const text = `${p.name} gifte sig med någon i ${k.namn} och flyttade dit${med.length > 1 ? ` med ${med.length === 2 ? 'ett barn' : `${tal(med.length - 1)} barn`}` : ''}.`;
     log(s, text, 'move', med.map(q => q.id)); notis(s, 'utflytt', text, med.map(q => q.id)); kronika(s, text, 'utflytt');
     count(s, 'giftUt', med.length);

@@ -19,14 +19,14 @@ import { foodDays } from './ekonomi';
 import { foodOf } from './lager';
 import { ageIndex, foreIstiden, kallTid, kalender } from './tid';
 import { amountOf, avbryt, put, releaseOwner } from './lager';
-import { inherit, packUp } from './arv';
+import { inherit, laggTillbaka, packatSumma, packUp, type Packat } from './arv';
 import { balans } from './balans';
 import { RELT } from './relationer';
 import { rykteDod, startSmak, handelse } from './rykten';
 import { tecken, GudOmr, gudHandelse, inflyttadTro } from './religion';
 import { TEK, TEKNIK, knows, kunskapDod } from './teknik';
 import { KLAN, klanById, klanerOf, narhet, type Klan } from './klaner';
-import { radKrok, type FlyttDelar } from './radtal';
+import { radKrok, type FlyttDelar, type VarldRad } from './radtal';
 import { BYREL, byHandelse, gavaRel, klanHandelse } from './byrel';
 import { kantMot, utbrytning } from './grannbyar';
 import { handlarenDog, prisIPrat } from './handel';
@@ -451,14 +451,18 @@ function refound(s: State) {
 
 // de i med lämnar byn tillsammans: bördan läggs ner först, sedan packar var och en det hen orkar bära av allt hen äger (arv.ts)
 // och resten blir byns. Den som blir kvar släpper sin partner, som när någon dör; ett par som flyttar tillsammans är kvar som par
-export function leave(s: State, ...med: Person[]) {
-  for (const p of med) { avbryt(s, p); p.left = s.now; p.skatteskuld = undefined; packUp(s, p); releaseOwner(s, p.id); } // skulden stryks när hen flyttar (steg 10.5.5)
+export function leave(s: State, ...med: Person[]): Packat {
+  const bar: Packat[] = [];
+  for (const p of med) { avbryt(s, p); p.left = s.now; p.skatteskuld = undefined; bar.push(packUp(s, p)); releaseOwner(s, p.id); } // skulden stryks när hen flyttar (steg 10.5.5)
   for (const q of living(s)) {
     const p = med.find(x => x.id === q.partner);
     if (p) { q.partner = undefined; tanke(q, 'saknarFlytt', s.now, { namn: p.name, v: LIV.saknarFlytt, tid: LIV.saknarFlyttDygn * DAY }); }
   }
   for (const q of s.people) if (alive(q) && !paKartan(q) && med.some(x => x.id === q.partner)) q.partner = undefined; // också den som är på resa
+  return packatSumma(bar); // det de bär följer med dit de flyttar (steg 15.1.192)
 }
+export const flyttLast = (r: VarldRad, bar: Packat) => radKrok.last(r, bar); // det de bär läggs i radens förråd (byflytt.ts)
+radKrok.tillbaka = laggTillbaka; // de som flyttar utan mål lämnar det de packat i byn (steg 15.1.192)
 
 type FlyttSkal = BynsSkal;
 // de som flyttade räknas, och deras vänner saknar dem
@@ -475,11 +479,11 @@ function emigrate(s: State, skal: FlyttSkal, delar: FlyttDelar) {
   const vuxna = b ? [a, b] : [a], med = [...vuxna, ...barn(...vuxna)];
   for (const p of vuxna) sattFlyttSkal(s, p, skal);
   const mat = foodOf(s);
-  leave(s, ...med);
-  const ny = b && utbrytning(s, med, folk.length); // ur en mycket stor by blir de en ny by i världen (steg 4.4.4.1, grannbyar.ts)
+  const bar = leave(s, ...med);
+  const ny = b && utbrytning(s, med, folk.length, bar); // ur en mycket stor by blir de en ny by i världen (steg 4.4.4.1, grannbyar.ts)
   if (!ny) flyttRad(s, med, vuxna.length, b ? 'för att grunda en egen boplats' : 'för att söka lyckan på annat håll');
   utflyttade(s, med);
-  if (!ny) radKrok.utflytt(s, med.length, { delar, mat: mat - foodOf(s), med }); // annars går de till en by i världen (byflytt.ts, steg 11.3.5)
+  if (!ny) radKrok.utflytt(s, med.length, { delar, mat: mat - foodOf(s), med, bar }); // annars går de till en by i världen (byflytt.ts, steg 11.3.5)
 }
 
 // sorgen i stadier (steg 9.2.33): q förlorade p. Först förlusten, och sorgTimme byter till sorgen och saknaden

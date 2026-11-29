@@ -25,6 +25,7 @@ import { laggGruvor } from './gruva';
 import { varldMark } from './varlden';
 import { tanke, tankeNyckel } from './tankar';
 import { ACTS } from './handlingar';
+import { grannarBada } from './grannat';
 
 // ---------- skapa värld ----------
 // storlek: kartans storlek, för testerna av äldre byar (en ny by får KARTA.bredd × KARTA.hojd, kartflytt.ts)
@@ -319,6 +320,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [71, 'stenarna i handen (Person.stenar, steg 15.1.69) blir ett slag bland det man har att kasta och skjuta (Person.ammo), som pilarna', s => {
     for (const p of s.people) { const q = p as Person & { stenar?: { n: number; ag: Record<number, number> } }; if (q.stenar) { (p.ammo ??= {}).sten = q.stenar; delete q.stenar; } }
   }],
+  [72, 'grannätet åt båda hållen (steg 15.1.142): en sparad värld får vägen tillbaka till varje granne (steg 15.1.202)', s => { if (s.varld) grannarBada(s.varld); }],
 ];
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }

@@ -131,7 +131,8 @@ export const gastFlode: ((s: State, pris: number) => number)[] = []; // de som k
 // det kunderna skulle ge per dygn utöver varans värde om de kunde köpa verksamheten v av ag: antalet kunder och vinsten
 // ett företag har öppnat: det har sitt hus och en disk i rummet (steg 15.1.13)
 const harDisk = (s: State, f: Foretag) => { const rum = foretagRum(s, f); return rum.length > 0 && stationerOf(s).some(t => t.k === 'disk' && isKlar(t) && rum.includes(stationRum(s, t)!)); };
-export function efterfragan(s: State, v: string, ag: number, utan?: Foretag): { kunder: number; vinst: number; perVara: Record<string, number>; vinstVara: Record<string, number> } {
+// prov: ett företag som prövats (steg 15.1.194): efterfrågan är det det självt sålt, inte den tänkta
+export function efterfragan(s: State, v: string, ag: number, utan?: Foretag, prov?: Foretag): { kunder: number; vinst: number; perVara: Record<string, number>; vinstVara: Record<string, number> } {
   const V = VERKSAMHETER[v], varor = V.varor(s, ag), fam = familjOf(s, ag), perVara: Record<string, number> = {}, vinstVara: Record<string, number> = {};
   if (!varor.length) return { kunder: 0, vinst: 0, perVara, vinstVara };
   // ägarens familj köper inte av hen (som i kassan, steg 15.1.12); affären räknas per vara, de andra efter den bästa
@@ -164,6 +165,10 @@ export function efterfragan(s: State, v: string, ag: number, utan?: Foretag): { 
       if (tot > 0 && d > 0) for (const k in perVara) { vinstVara[k] *= 1 - d / tot; perVara[k] *= 1 - d / tot; }
     }
   }
+  if (prov) { // den tänkta efterfrågan gäller bara ett företag som inte prövats: det som prövats säljer det det sålt per dygn (f.salt)
+    const e = Object.values(perVara).reduce((a, n) => a + n, 0), del = e > 0 ? Math.min(1, (prov.salt?.[v] ?? 0) * FORETAG.minne / e) : 0;
+    for (const k in perVara) { perVara[k] *= del; vinstVara[k] *= del; }
+  }
   return { kunder: Object.values(perVara).reduce((a, n) => a + n, 0), vinst: Object.values(vinstVara).reduce((a, n) => a + n, 0), perVara, vinstVara };
 }
 // det företaget väntar sig när verksamheterna verk tas upp (steg 15.1.13): per verksamhet, och för affären per vara
@@ -174,12 +179,12 @@ function vantas(s: State, ag: number, verk: string[]) {
 }
 export interface Forsok { ag: number; verk: string[]; poang: number; kunder: number }
 // vad det är värt för ag att starta verksamheterna verk: vinsten per dygn minus arbetet och huset
-export function startPoang(s: State, ag: number, verk: string[], kostar = husKostnad(foretagPlats(verk)), utan?: Foretag): Forsok {
+export function startPoang(s: State, ag: number, verk: string[], kostar = husKostnad(foretagPlats(verk)), utan?: Foretag, prov?: Foretag): Forsok {
   const p = foretagare(s, ag);
   if (!p) return { ag, verk, poang: 0, kunder: 0 };
   let kunder = 0, ut = -kostar / FORETAG.ar;
   for (const v of verk) {
-    const e = efterfragan(s, v, ag, utan), V = VERKSAMHETER[v], tim = FORETAG.timKund * egetVarde(s, p);
+    const e = efterfragan(s, v, ag, utan, prov), V = VERKSAMHETER[v], tim = FORETAG.timKund * egetVarde(s, p);
     kunder += e.kunder;
     if (!V.hylla || ag <= 0) { ut += e.vinst * V.kunnande(p) - e.kunder * tim; continue; }
     // affären per vara (steg 15.1.96): kunnandet i varans arbete, och det som inte finns över kostar ägarens tid att göra
@@ -249,15 +254,20 @@ export function starta(s: State, ag: number, verk: string[]): Foretag {
 // företaget som saknar hus får ägarens lediga; annars vill byggsystemet ha ett (naringshus)
 // Huset rymmer stationerna verksamheterna behöver (steg 15.1.15): ett hus som är för litet byggs ut (Akut.hus)
 const vem = (s: State, f: Foretag) => (tr => tr ? { tro: tr.id } : f.ag > 0 ? { ag: f.ag } : {})(troAvAgare(s, f.ag));
+// Alla företag med en företagare vägs mot varandra (steg 15.1.193): det som saknar mest plats, utan hus eller i ett för litet, kommer
+// först, så att ett företag utan hus inte står i vägen för de andras utbyggnad. Ett hus som inte står klart har inget golv att mäta än
 foretagKrok.akut = s => {
-  const f = foretagOf(s).find(q => q.hus === undefined && foretagare(s, q.ag));
-  if (f) return { v: FORETAG.akut, plats: foretagPlats(f.verk), ...vem(s, f) };
+  let bast: { q: Foretag; plats: number } | undefined;
   for (const q of foretagOf(s)) {
-    if (q.hus === undefined || !foretagare(s, q.ag)) continue;
-    const golv = foretagGolv(s, q), behov = foretagPlats(q.verk);
-    if (golv > 0 && behov > golv) return { v: FORETAG.akut, plats: behov - golv, hus: q.hus, ...vem(s, q) };
+    if (!foretagare(s, q.ag)) continue;
+    const golv = q.hus === undefined ? 0 : foretagGolv(s, q);
+    if (q.hus !== undefined && golv <= 0) continue;
+    const plats = foretagPlats(q.verk) - golv;
+    if (plats > 0 && (!bast || plats > bast.plats)) bast = { q, plats };
   }
-  return { v: 0, plats: 0 };
+  if (!bast) return { v: 0, plats: 0 };
+  const { q, plats } = bast;
+  return { v: FORETAG.akut, plats, ...q.hus !== undefined ? { hus: q.hus } : {}, ...vem(s, q) };
 };
 foretagKrok.namn = (s, a: Akut) => foretagOf(s).find(q => a.hus !== undefined ? q.hus === a.hus : q.hus === undefined && (a.tro !== undefined ? q.ag === kyrkaId(a.tro) : q.ag === (a.ag ?? BYN)))?.namn ?? 'Företaget';
 export const foretagRum = (s: State, f: Foretag): Rum[] => f.hus === undefined || !husById(s, f.hus)?.klar ? [] : gridOf(s).rooms.filter(r => r.hus === f.hus && r.tiles.length);

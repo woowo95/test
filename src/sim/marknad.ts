@@ -70,7 +70,8 @@ export function marknadByt(s: State, p: Person, t?: Task) {
   iHelaForradet(() => {
     for (const g of paMarknaden(s, m)) {
       if (g === p) continue;
-      while (kvar > 0 && bytenMellan(s, p, g) === 'byte') { kvar--; m.byten++; count(s, 'marknadByte'); }
+      // ett byte är ett byte för båda (steg 15.1.191): det räknas också på motpartens besök
+      while (kvar > 0 && bytenMellan(s, p, g) === 'byte') { kvar--; m.byten++; count(s, 'marknadByte'); if (g.task) g.task.prog = (g.task.prog ?? 0) + 1; }
     }
   });
   if (t) t.prog = MARKNAD.byten - kvar;
@@ -80,6 +81,7 @@ export function marknadKlar(s: State, p: Person, t?: Task) {
   const m = marknadOppen(s);
   if (!m) return;
   marknadByt(s, p, t);
-  m.lust[p.id] = 0; // hen har gjort sina ärenden
+  // lusten minskar med det som byttes (steg 15.1.191): den som inte fått byta har kvar sin lust och kan komma tillbaka medan marknaden står
+  m.lust[p.id] = Math.max(0, (m.lust[p.id] ?? 0) * (1 - (t?.prog ?? 0) / MARKNAD.byten));
   if (t?.prog) count(s, 'marknadBesok');
 }
