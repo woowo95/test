@@ -205,7 +205,7 @@ function nyttMal(s: State, f: Vargflock, bort?: { x: number; y: number }) {
     const folk = living(s).filter(vaken);
     const mal: { x: number; y: number }[] = [
       ...grupperOf(s).filter(q => q.n > 0 && Math.hypot(q.x - ex, q.y - ey) > VARG.eldR * VARG.kaninEld),
-      ...(drasTillByn(s, f) ? tamUte(s).filter(d => !folk.some(q => avst(q, d) < VARG.vaken)) : []),
+      ...(drasTillByn(s, f) ? tamUte(s).filter(d => !vaktat(s, d.x, d.y, VARG.vaken, folk)) : []), // de vakna och vakthunden, som tamBytet (steg 15.1.201)
     ];
     const g = mal.sort((a, b) => avst(a, f) - avst(b, f))[0];
     if (g && avst(g, f) < VARG.vandra * 2) { f.mx = g.x; f.my = g.y; return; }
