@@ -985,8 +985,9 @@ SCENARIER.skogsrojning = {
     const p = living(s).find(q => q !== agare && ageOf(q, s.now) >= 18)!;
     addTool(s, 'yxa', p);
     const forst = treeSpot(s, new Set(), p), forstOk = !!forst && SIM.skaRojas(s).includes(tileOf(forst.x, forst.y));
-    // byn har mat, så att den med yxa inte måste jaga för egen räkning (det prövas inte här)
-    put(s, 'bar', 150);
+    // byn och hens familj har mat, så att den med yxa inte måste jaga för egen räkning (det prövas inte här): byn delar inte allt
+    // (s.delning.andel under 1), och då vill familjen ha en egen buffert av det den äger (raden egenMat i val.ts)
+    put(s, 'bar', 150); put(s, 'bar', 30, { [p.id]: 30 });
     // bristen följer det som är kvar (steg 12.1.174): de flesta träden fälls först, de sista när de väger mer än annat
     kor(s, 12);
     const kvar12 = [...lagerRutor, ...faltRutor].filter(i => g.trees[i] >= FOREST).length;
