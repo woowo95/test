@@ -3260,9 +3260,9 @@ SCENARIER.matbud = {
     const svalt = SIM.farorNu(s).svalt, m2 = SIM.takeFood(s, 1, p).per; for (const k in m2) SIM.matBrutet(s, p, k);
     const at = svalt && (m2.abborre ?? 0) > 0 && (p.skuld ?? 0) > skuld0;
     // kocken: den troende lagar inte fisken
-    setFood(s, 0); SIM.setAmount(s, 'abborre', 20); SIM.setAmount(s, 'rotter', 20);
+    setFood(s, 0); SIM.setAmount(s, 'abborre', 20); SIM.setAmount(s, 'rotter', 20); SIM.setAmount(s, 'bar', 20);
     const annat = SIM.kokRecept(s, p), ickeTroende = SIM.kokRecept(s, q);
-    const kock = ickeTroende?.hh === 'fisk' && !!annat && annat.hh !== 'fisk';
+    const kock = ickeTroende?.hh === 'fisk' && !!annat && annat.hh !== 'fisk' && ![annat.huvud, annat.andra, annat.smak].includes('abborre');
     // högtiden: budets ingrediens först
     tr.bud.push({ id: 'matKrav', v: 'bar', t: s.now });
     satKyrka(s, tr, { kott: 20, bar: 20 });
