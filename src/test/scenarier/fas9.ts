@@ -831,6 +831,12 @@ SCENARIER.kokning = {
     s.fire.lit = true; stepKok(s, (SIM.KATEGORIER.gryta.passiv - 1) * 60); const inteAn = !!kr.kok; // grytan sjuder 10 minuter (steg 12.1.63)
     stepKok(s, 60);
     const klar = !kr.kok && amountOf(s, rattId('fisk', 'gryta', 'fin')) === 4;
+    // förrådsmålet räknas i portioner (steg 15.1.204): rätter för ett halvt dygn räcker inte, oavsett ätordningen (mat)
+    const halvt = Math.ceil(SIM.matPerDygn(s) / 2), gryta = rattId('fisk', 'gryta', 'fin');
+    setAmount(s, gryta, halvt); setAmount(s, 'fisk', 4); setAmount(s, 'rotter', 4); setAmount(s, 'rolleka', ro); p.task = undefined;
+    const merHalvt = kanKoka(s, p);
+    setAmount(s, gryta, Math.ceil(SIM.matPerDygn(s) * SIM.KOK.dygn) + 1);
+    const nogHela = !kanKoka(s, p);
     return [
       [`grilla och koka är rader i TILLAGNING (${Object.keys(TILLAGNING).join(', ')})`, !!TILLAGNING.grilla && !!TILLAGNING.koka],
       [`av fisk, rötter och rölleka blir det ${namn || 'inget'}`, namn === 'Fiskgryta · Fin'],
@@ -838,6 +844,7 @@ SCENARIER.kokning = {
       [`kocken gör annat medan grytan sjuder (${akt})`, annat],
       [`grytan är inte klar efter ${SIM.KATEGORIER.gryta.passiv - 1} minuter på elden (${inteAn ? 'står kvar' : 'klar'}) men efter ${SIM.KATEGORIER.gryta.passiv}`, inteAn && !kr.kok],
       [`utan eld kokar den inte (${vantar ? 'står kvar' : 'klar'}), och med eld blir den fyra portioner i förrådet (${klar ? 'ja' : 'nej'})`, vantar && klar],
+      [`med rätter för ett halvt dygn (${halvt} portioner, ätordningen ${SAKER[gryta]?.mat}) lagar byn mer (${merHalvt ? 'ja' : 'nej'}), men inte med ett helt dygns (${nogHela ? 'nej' : 'ja'})`, merHalvt && nogHela],
     ];
   },
 };

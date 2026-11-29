@@ -192,11 +192,11 @@ const overAv = (s: State, ra: string, overMat: number) => ejMat(ra) ? amountOf(s
 const ratOver = (s: State, k: TorkSlag = 'tork') => ratOverAv(s, TORK_RAD[k]().map(r => r.ra));
 // samma överskott för vilka råvaror som helst (syrningen av kål och fisk, steg 13.6.2)
 export function ratOverAv(s: State, ravaror: readonly string[]) {
-  let n = 0, mat = 0, haller = Infinity;
-  for (const ra of ravaror) { const r = { ra }, a = amountOf(s, r.ra); if (a < 1 || ejMat(r.ra)) continue; n += a; mat += a * (SAKER[r.ra]?.mat ?? 1); haller = Math.min(haller, SAKER[r.ra]?.haller ?? 1); }
+  let n = 0, haller = Infinity; // i portioner: matPerDygn räknar portioner (steg 15.1.204)
+  for (const ra of ravaror) { const a = amountOf(s, ra); if (a < 1 || ejMat(ra)) continue; n += a; haller = Math.min(haller, SAKER[ra]?.haller ?? 1); }
   if (!n) return 0;
   const spara = torkVinter(s) ? 0 : matPerDygn(s) * (haller === Infinity ? 1 : haller);
-  return Math.max(0, Math.floor((mat - spara) / (mat / n)));
+  return Math.max(0, Math.floor(n - spara + 1e-9));
 }
 // det som hämtas till torkställningen eller rökeriet (HAMTAS, hamtning.ts): det råa som får plats och hinns hängas upp i passet
 export function torkHamtas(s: State, tk: Task, k: TorkSlag = 'tork') {
@@ -211,7 +211,7 @@ export function torkHamtas(s: State, tk: Task, k: TorkSlag = 'tork') {
 function torkVinter(s: State) {
   if (!kallTid(ageIndex(s))) return false;
   let torr = 0; // det torkade, rökta och syrade (steg 13.6.2): den mat som håller så länge något får hålla i lagret
-  for (const r of [...TORKAS, ...ROKAS, ...SYRAS]) if (SAKER[r.blir]?.mat) torr += amountOf(s, r.blir) * SAKER[r.blir]!.mat!;
+  for (const r of [...TORKAS, ...ROKAS, ...SYRAS]) if (SAKER[r.blir]?.mat) torr += amountOf(s, r.blir); // portioner (steg 15.1.204)
   return torr < matPerDygn(s) * TORK.vinterDygn;
 }
 // arbetet som väntar vid ställningarna: det som är klart att ta ner, och det råa som ska upp och får plats. fri = platsen
@@ -342,7 +342,7 @@ export const SYRAS: readonly Ratt[] = [{ ra: 'kal', blir: 'surkal' }, { ra: 'fis
 // så många byn vill ha av det syrade blir (forradsmal.ts): det som finns och syras, och en hel kruka till för varje kruka av råvaran som finns över
 export const syraVill = (s: State, blir: string, n: number) => { const r = SYRAS.find(q => q.blir === blir)!; return amountOf(s, blir) + iKrukorna(s, blir) + Math.floor(ratOverAv(s, [r.ra]) / n) * n; };
 // rätterna i förrådet och i krukorna, i mat (steg 10.2.11): mot det byn äter
-const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k) * (SAKER[k]?.mat ?? 1), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
+const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
 // p kan laga mat: kan krukan, elden brinner, en ledig kruka, något att koka, byn har för få rätter och ingen annan lagar mat
 export const kanKoka = (s: State, p: Person) => knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s) && ratterBehovs(s) && enTill(s, 'koka_mat', p) && !!kokRecept(s, p);
@@ -444,7 +444,7 @@ export const BAK = balans('bak', {
 });
 bakKrok.passivTim = () => KATEGORIER.brod.passiv / 60; // ugnens eld ska brinna medan degen gräddas (stationseld.ts)
 export const bakugnen = (s: State) => stationerOf(s).find(t => t.k === 'bakugn' && isKlar(t) && !t.deg);
-export const kanBaka = (s: State, p: Person) => knows(p, 'bakugn') && !!bakugnen(s) && amountOf(s, 'brod') * (SAKER.brod?.mat ?? 1) < matPerDygn(s) * BAK.dygn && !!stationFor(s, 'baka', p) && getable(s, p, 'mjol') >= BAK.mjol && (getable(s, p, 'ved') >= BAK.ved || stationBrinner(bakugnen(s))) && harReceptVatten(s);
+export const kanBaka = (s: State, p: Person) => knows(p, 'bakugn') && !!bakugnen(s) && amountOf(s, 'brod') < matPerDygn(s) * BAK.dygn && !!stationFor(s, 'baka', p) && getable(s, p, 'mjol') >= BAK.mjol && (getable(s, p, 'ved') >= BAK.ved || stationBrinner(bakugnen(s))) && harReceptVatten(s);
 export function bakaKlar(s: State, p: Person) {
   const t = bakugnen(s);
   if (!t || !harReceptVatten(s) || getable(s, p, 'mjol') < BAK.mjol) return;
