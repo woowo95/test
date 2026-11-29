@@ -1,6 +1,7 @@
 // Scenarier för fas 15, grupp 21 av system 15.1 (klorna mot kläderna, stenarna vid larmet, vårdplatsen, vargarna och hunden, vakten som fryser, ringbrynjan i mittenstriden).
 import * as SIM from '../../sim';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, klockan, kor, rovarGang, tandOchFlinta } from './hjalp';
+import { START } from '../kor';
 
 type K = SIM.Uppstallning['kampar'][number];
 // en kämpe i arenan
@@ -54,6 +55,40 @@ SCENARIER.mittenstrid = {
     return [
       [`slagen tar rent genom brynjan i ${(100 * andel).toFixed(2)} % av träffarna på den (${genom} av ${alla}), högst 0,3 %`, alla > 200 && andel <= 0.003],
       [`striden varar i snitt ${(sek / Math.max(1, n)).toFixed(0)} s (bara information: längden är inget krav)`, true],
+    ];
+  },
+};
+
+SCENARIER.vaktbyte = {
+  text: 'Steg 15.1.222: en ny vakt när vakten fryser. När nattens enda vakt fryser och går in väljs en ny vakt bland de lediga, så byn står inte utan vakt; den som gick in tar passet igen när hen är varm, och rövarna syns innan de anfaller',
+  kor: () => {
+    const s = SIM.createState(5, START); s.kal = SIM.nyKalender(s.now, SIM.HOST); klockan(s, 23); // en kall höstnatt
+    Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined, ring: true }); tandOchFlinta(s); SIM.setAmount(s, 'ved', 40);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!, e = SIM.eldPlats(s);
+    for (const q of SIM.living(s)) if (q !== p) { Object.assign(q, { warm: 1, rest: 0.3 }); q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 7 * SIM.HOUR, carry: 0, dark: true, why: 'Sover' }; } // de andra sover: de är lediga
+    Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5, hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, health: 1, warm: SIM.KROPP.kallt - 0.03 });
+    p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 6 * SIM.HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' };
+    p.guardDay = s.lastGuardDay = SIM.yearNo(s, s.now - SIM.VAL.vaktByte * SIM.HOUR); // nattens enda vakt
+    for (const q of vuxna) if (q !== p) q.guardDay = undefined;
+    const dag = p.guardDay;
+    let gick: number | undefined, ny: SIM.Person | undefined, utan = 0, tillbaka = false;
+    kor(s, 3, () => {
+      const pa = SIM.living(s).filter(q => q.task?.act === 'vakt');
+      if (gick === undefined && p.task?.act !== 'vakt') gick = s.now;
+      if (gick !== undefined && !ny) ny = SIM.living(s).find(q => q !== p && q.guardDay === dag);
+      if (gick !== undefined && s.now - gick > 10 * SIM.MIN && !pa.length) utan++; // minuter utan vakt efter bytet
+      if (gick !== undefined && p.task?.act === 'vakt' && s.now - gick > SIM.MIN) tillbaka = true;
+    });
+    // rövarna kommer medan den nya vakten går: de syns innan de anfaller
+    const z = SIM.zoneOf(s)!, f = rovarGang(s, 2, { x: Math.min(SIM.W - 3, z.x + z.w + 25), y: z.y + z.h / 2 });
+    let sedd: number | undefined, anfall: number | undefined;
+    kor(s, 3, () => { if (sedd === undefined && f.sedd !== undefined) sedd = s.now; if (anfall === undefined && f.anfaller) anfall = s.now; });
+    return [
+      [`den första vakten fryser och går in (${gick !== undefined ? 'ja' : 'nej'})`, gick !== undefined],
+      [`en ny vakt väljs bland de lediga (${ny?.name ?? 'ingen'})`, !!ny],
+      [`byn står inte utan vakt efter bytet (${utan} slag utan vakt)`, utan === 0],
+      [`den som gick in tar passet igen när hen är varm (${tillbaka ? 'ja' : 'nej'})`, tillbaka],
+      [`rövarna syns innan de anfaller (sedda ${sedd !== undefined ? 'ja' : 'nej'}, anfall ${anfall !== undefined ? 'ja' : 'nej'})`, sedd !== undefined && (anfall === undefined || sedd <= anfall)],
     ];
   },
 };
