@@ -3,6 +3,7 @@ import * as SIM from '../../sim';
 import { SCENARIER, testBy } from './hjalp';
 import { flyttaUt } from '../../sim/humor';
 import { fardFramme } from '../../sim/byhandling';
+import { foretagBy } from './fas14';
 
 // två vuxna i en testby: a har benspadar över, och b saknar en
 function marknadsPar() {
@@ -83,6 +84,25 @@ SCENARIER.utflyttsilver = {
       [`framme ligger silvret i målets förråd (+${a.iMal}), och summan är densamma (${a.framme})`, a.iMal === a.fs && a.framme === a.fore],
       [`utan mål: ingen flyttfärd (${b.farder}), och silvret blir kvar i byn (${b.iByn >= 0 ? '+' : ''}${b.iByn})`, !b.f && b.iByn === 0],
       [`silvret i världen är detsamma utan mål (${b.fore} → ${b.efter})`, b.fore === b.efter],
+    ];
+  },
+};
+
+SCENARIER.foretagkop = {
+  text: 'Steg 15.1.194: den som köper ett företag ser vad just det företaget sålt. Ett företag som varit öppet i tio dygn utan att sälja något får inget bud, fast byn tänker sig kunder; samma företag med det det sålt räknas med det',
+  kor: () => {
+    const { s, f, h } = foretagBy(['servering'], 400);
+    f.salu = s.now; f.resultat = -1;
+    const kopare = SIM.living(s).filter(q => !q.gast && q.id !== f.ag && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !SIM.foretagOf(s).some(x => x.ag === q.id));
+    const hogst = () => Math.max(0, ...kopare.map(q => SIM.foretagHogst(s, f, q.id)));
+    const otankt = hogst(); // inte prövat: byns tänkta efterfrågan
+    f.oppnat = s.now - 10 * SIM.DAY; f.salt = {}; // öppet i tio dygn (tio år i spelet) utan att sälja något
+    const tomt = hogst(), bud = SIM.foretagKopare(s, f, h);
+    f.salt = { servering: 1000 }; // samma företag, som sålt mer än byn tänker sig
+    const salde = hogst();
+    return [
+      [`ett företag som inte sålt något på tio dygn får inget bud (högst ${tomt.toFixed(0)} mot ${otankt.toFixed(0)} utan prov, köpare ${bud?.name ?? "ingen"})`, tomt === 0 && !bud && otankt > 0],
+      [`det som inte prövats räknas med byns tänkta efterfrågan (${otankt.toFixed(0)}), och det som sålt räknas med det, högst den tänkta (${salde.toFixed(0)})`, salde >= tomt && Math.abs(salde - otankt) < 1e-6],
     ];
   },
 };
