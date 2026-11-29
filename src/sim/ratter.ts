@@ -167,7 +167,8 @@ export function rattSaker(): Record<string, SakDef> {
 }
 export const RATT_SAKER = Object.keys(rattSaker());
 // utsädet som sparas av fröet k (steg 10.2.32): det fälten byn har och planerar behöver (utsade i odling.ts, satt där)
-export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0 };
+// behall: det p behåller av fröet till familjens fält, ar: fröet sås på fälten (BRUK_UTSADE i behov.ts, steg 15.1.210)
+export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0, behall: (_s: import('./typer').State, _p: import('./typer').Person, _k: string) => 0, ar: (_k: string) => false };
 // festmåltiden (steg 10.7.28): kult.ts säger om en ritual med mat väntar (eller pågår), och matlagning.ts öppnar kokgropen vid
 // ritualens måltid och ger var och en som är med en portion. servera svarar med dem som åt ur gropen
 export const festKrok = {
