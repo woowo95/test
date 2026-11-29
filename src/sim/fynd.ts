@@ -340,6 +340,10 @@ export const skyggOf = (s: State) => bortaOf(s, skygghet, FANGST.skyggIn, FANGST
 // de vilda grödorna växer inte heller nära byn eller där folk går, men närmare än viltet (steg 2.10.12)
 const orort = tvaDelar<{ dag: number; v: Float32Array }>();
 export const orortOf = (s: State) => bortaOf(s, orort, FANGST.vildIn, FANGST.vildR);
+// kartorna för dygnet räknas ur marken som den var när de först frågades, så de följer med överlämningen (steg 12.1.248)
+for (const [namn, c2] of [['skygghet', skygghet], ['orort', orort]] as const) {
+  TIMMINNEN[namn] = { ut: s => { const c = c2.sim.get(s); return c && { dag: c.dag, v: binUt(c.v) }; }, in: (s, v) => { const o = v as { dag: number; v: string }; c2.sim.set(s, { dag: o.dag, v: binIn(o.v, Float32Array) }); } };
+}
 // 0 närmare lägret än inne, 1 från inne + r, och mindre där marken runt omkring är nött
 function bortaOf(s: State, c2: typeof skygghet, inne: number, r: number) {
   const dag = Math.floor(s.now / DAY);
