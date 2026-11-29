@@ -3574,6 +3574,7 @@ SCENARIER.kartkvalitet = {
     // hela kedjan: en ritare utan färdighet och en mästare ritar många kartor
     for (const r of v) { r.sorg = []; r.bedrift = undefined; r.intryck = []; }
     s.ting = SIM.tingOf(s).filter(t => !t.skrift && !t.delar);
+    if (s.styre) s.styre.lagar = []; // utan skrifterna vill den som skriver skriva ner byns lagar först (lagLust i skrift.ts); här prövas kartan
     while (SIM.lightLevel(s.now) < 1) s.now += SIM.HOUR;
     const kr = SIM.addTool(s, 'lerkruka_liten', p); kr.hos = undefined;
     const rykten = (r: SIM.Person, skill: number) => {
