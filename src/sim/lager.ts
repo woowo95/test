@@ -147,13 +147,19 @@ export function taUrStack(s: State, a: Stack, n: number, ag: number, t: Task) {
   cleanDel(s, a);
 }
 export const rymdPa = (s: State, x: number, y: number, k: string) => rymd(s, x, y, k);
-// bördan ställs på rutan (x, y), om den är ledig
+// bördan ställs på rutan (x, y), om den är ledig eller en hög av samma slag där har plats för den (som högarna i förrådet, rymd):
+// den läggs då i högen, med kvaliteten vägd och varje ägares del
 export function stallPaRutan(s: State, t: Task, x: number, y: number) {
-  if (things(s).some(a => a.x === x && a.y === y && a.n > 1e-6)) return false;
+  const all = loadOf(t), slag = Object.keys(all).filter(k => all[k] > 1e-9), pa = things(s).filter(a => a.x === x && a.y === y && a.n > 1e-6);
+  const hog = pa.length === 1 && !t.ting?.length && slag.length === 1 && pa[0].k === slag[0] ? stacksOf(s).find(a => a === pa[0]) : undefined;
+  if (pa.length && !(hog && hog.n + all[slag[0]] <= rymd(s, x, y, hog.k) + 1e-9)) return false;
   for (const id of t.ting ?? []) { const g = tingOf(s).find(q => q.id === id); if (g) { g.lass = undefined; g.x = x; g.y = y; } }
   t.ting = undefined;
-  const all = loadOf(t);
-  for (const k in all) if (all[k] > 1e-9) stacksOf(s).push({ k, n: all[k], c: t.cond?.[k] ?? 1, x, y, ag: t.ag?.[k] });
+  if (hog) {
+    const k = hog.k, n = all[k], ag = t.ag?.[k];
+    hog.c = (hog.c * hog.n + (t.cond?.[k] ?? 1) * n) / (hog.n + n); hog.n += n;
+    if (ag) { const h = hog.ag ??= {}; for (const o in ag) h[+o] = (h[+o] ?? 0) + ag[+o]!; }
+  } else for (const k of slag) stacksOf(s).push({ k, n: all[k], c: t.cond?.[k] ?? 1, x, y, ag: t.ag?.[k] });
   tomBorda(t); changed(s);
   return true;
 }

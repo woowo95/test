@@ -50,7 +50,23 @@ export function vilMangd(s: State, p: Person, k: string): number {
   return Math.ceil(r.saknar(s, p, k) - 1e-9);
 }
 // ---------- att ställa fram ----------
-const ledigRuta = (s: State, f: Foretag) => { const upp = new Set(stacksOf(s).filter(a => a.n > 1e-6).map(a => a.y * W + a.x)); for (const t of tingOf(s)) if (t.x !== undefined && t.hos === undefined) upp.add(t.y! * W + t.x); for (const q of living(s)) if (q.task?.act === 'stallaFram') upp.add(Math.floor(q.task.ty) * W + Math.floor(q.task.tx)); return rutor(s, f).find(q => !upp.has(q.y * W + q.x)); };
+// en ruta på varubordet att ställa varan k på: en ledig, eller en där ägarens hög av samma slag har plats för mer (som högarna i
+// förrådet, rymd i lager.ts); högen fylls på före en ny ruta. Den ruta någon annan ska bära tillbaka från räknas som upptagen, och
+// var och en som är på väg med en vara som inte fyller på en hög tar en av de lediga rutorna (i samma ordning som här)
+const ledigRuta = (s: State, f: Foretag, k?: string, utom?: Task) => {
+  const upp = new Set(stacksOf(s).filter(a => a.n > 1e-6).map(a => a.y * W + a.x)); for (const t of tingOf(s)) if (t.x !== undefined && t.hos === undefined) upp.add(t.y! * W + t.x);
+  const andra = new Set<number>(); for (const q of living(s)) if (q.task?.act === 'stallaFram') andra.add(Math.floor(q.task.ty) * W + Math.floor(q.task.tx));
+  const rs = rutor(s, f).filter(q => !andra.has(q.y * W + q.x)), pafyll = (k2: string) => rs.find(q => platsFor(s, f, q.x, q.y, k2) >= 1 && upp.has(q.y * W + q.x));
+  const vag = living(s).filter(q => q.task !== utom && q.task?.act === 'stallaFram' && q.task.ref === f.id && !q.task.tillbaka && !(q.task.tool && !q.task.ting?.length && pafyll(q.task.tool))).length;
+  return (k === undefined ? undefined : pafyll(k)) ?? rs.filter(q => !upp.has(q.y * W + q.x))[vag];
+};
+// så många till av k som ryms på rutan (x, y) av varubordet: hela rymden när den är ledig, det som är kvar när ägarens hög av k
+// ligger där, och inget när något annat ligger där
+const platsFor = (s: State, f: Foretag, x: number, y: number, k: string) => {
+  const har = stacksOf(s).filter(a => a.x === x && a.y === y && a.n > 1e-6);
+  if (tingOf(s).some(t => t.x === x && t.y === y && t.hos === undefined) || har.some(a => a.k !== k || arAgd(a, f.ag) < a.n - 1e-6)) return 0;
+  return Math.floor(rymdPa(s, x, y, k) - har.reduce((n, a) => n + a.n, 0) + 1e-9);
+};
 // hur gärna byborna vill ha slaget: de som saknar det gånger värdet
 export function efterfragat(s: State, ag: number): Map<string, number> {
   const m = new Map<string, number>();
@@ -64,32 +80,61 @@ const BEHOVEN: string[] = [MAT.id, VED.id]; // deras nyckel är behovets
 const lust = (m: Map<string, number>, k: string) => (m.get(k) ?? (MAT.slag.includes(k) ? m.get(MAT.id) : VED.slag.includes(k) ? m.get(VED.id) : undefined) ?? 0) * grundvarde(k);
 // hur mycket n av varan k väntas ge på varubordet (steg 15.1.99): kunderna per dygn, det som sålts av den och de som saknar
 // den, upp till n, gånger det ägaren får över det varan är värd för hen
-export function hyllVarde(s: State, f: Foretag, G: Part, m: Map<string, number>, k: string, n: number, framme = 0) {
-  const gv = grundvarde(k), kunder = Math.max(0, (f.saltVara?.[k] ?? 0) * FORETAG.minne + (gv > 0 ? lust(m, k) / gv : 0) - framme);
+export function hyllVarde(s: State, f: Foretag, G: Part, m: Map<string, number>, k: string, n: number) {
+  const gv = grundvarde(k), kunder = Math.max(0, (f.saltVara?.[k] ?? 0) * FORETAG.minne + (gv > 0 ? lust(m, k) / gv : 0));
   return Math.min(n, kunder) * Math.max(0, prisAv(s, f, 'affar', k, G) - gv * G.varde(k));
 }
-// varje plats på varubordet till den vara som väntas ge mest (steg 15.1.99): det ägaren har över, och det som redan ligger
-// framme räknas av från de kunder varan väntar. Är varubordet fullt och ger det som ligger där mindre än det bästa som väntar,
-// bärs det tillbaka till förrådet (tillbaka). v = det varan väntas ge
-export function attStalla(s: State, f: Foretag, utanRuta = false): (HyllVara & { v: number }) | undefined {
+// hela varubordets värde: varje slag som ligger framme (n per slag, över alla rutor) med hyllVarde. Det är samma mått för en hög
+// i förrådet och samma hög framme, så att det som just ställts fram inte genast är det sämsta
+const bordVarde = (s: State, f: Foretag, G: Part, m: Map<string, number>, N: Map<string, number>) => { let v = 0; for (const [k, n] of N) v += hyllVarde(s, f, G, m, k, n); return v; };
+const med = (N: Map<string, number>, k: string, n: number) => { const M = new Map(N); M.set(k, (M.get(k) ?? 0) + n); return M; };
+// varje plats på varubordet till det som höjer bordets värde mest (steg 15.1.99): en hög i förrådet räknas med så mycket som
+// stallaKlar flyttar (det ägaren har över och äger i högen, det som ryms på rutan och, för den som bär, i händerna), och det som
+// redan ligger framme eller bärs dit räknas med i bordet. Är varubordet fullt bärs det tillbaka till förrådet (tillbaka) som,
+// bytt mot det bästa som väntar, ger ett bord som är värt mer än nu. v = så mycket mer bordet väntas ge
+export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person): (HyllVara & { v: number }) | undefined {
   const G: Part | undefined = saljPart(s, f);
   if (!G) return undefined;
-  const m = efterfragat(s, f.ag), fram = hyllan(s, f), r = new Set(rutor(s, f).map(q => q.y * W + q.x)), framN = (k: string) => fram.reduce((n, h) => n + (h.k === k ? h.n : 0), 0);
-  let bast: (HyllVara & { v: number }) | undefined;
+  const m = efterfragat(s, f.ag), fram = hyllan(s, f), r = new Set(rutor(s, f).map(q => q.y * W + q.x));
+  // bordet nu: det som ligger framme och det andra är på väg att ställa fram (steg 15.1.154)
+  let N = new Map<string, number>();
+  for (const h of fram) N = med(N, h.k, h.n);
+  // (den som ännu inte tagit sin hög räknas med högen hen går till, och den högen väntar inte på fler)
+  const tas = new Set<number>();
+  for (const q of living(s)) {
+    const t = q.task;
+    if (q === p || t?.act !== 'stallaFram' || t.ref !== f.id || t.tillbaka || r.has(Math.floor(t.ty) * W + Math.floor(t.tx))) continue;
+    if (t.items && Object.keys(t.items).length) { for (const [k, n] of Object.entries(t.items)) N = med(N, k, Math.floor(n + 1e-9)); continue; }
+    const a = stacksOf(s).find(q2 => q2.x === Math.floor(t.tx) && q2.y === Math.floor(t.ty) && q2.k === t.tool);
+    if (a) { tas.add(a.y * W + a.x); N = med(N, a.k, Math.floor(arAgd(a, f.ag) + 1e-9)); }
+  }
+  const nu = bordVarde(s, f, G, m, N), rym = p && ryms(s, p);
+  // det som väntar i förrådet, och hur mycket av det som skulle flyttas när rutan rymmer rum till (det ägaren har över och äger i
+  // högen, och för den som bär det som ryms i händerna)
+  const vantar: (HyllVara & { tal: (rum: number) => number })[] = [];
   for (const w of G.over([])) {
     if (w.k === 'silver' || w.n < 1) continue;
-    if (w.t) { const v = hyllVarde(s, f, G, m, w.k, 1, framN(w.k)); if (v <= (bast?.v ?? 0)) continue; const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && !r.has(q.y! * W + q.x!)); if (t) bast = { k: w.k, n: 1, x: t.x!, y: t.y!, t, v }; continue; }
+    if (w.t) { const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && !r.has(q.y! * W + q.x!)); if (t) vantar.push({ k: w.k, n: 1, x: t.x!, y: t.y!, t, tal: () => 1 }); continue; }
     if (isTool(w.k)) continue;
-    const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1);
+    const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && !tas.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1);
     if (!a) continue;
-    const n = Math.min(Math.floor(w.n), Math.floor(arAgd(a, f.ag) + 1e-9)), v = hyllVarde(s, f, G, m, w.k, n, framN(w.k));
-    if (v > (bast?.v ?? 0)) bast = { k: w.k, n, x: a.x, y: a.y, v };
+    const n0 = Math.min(Math.floor(w.n + 1e-9), Math.floor(arAgd(a, f.ag) + 1e-9));
+    vantar.push({ k: w.k, n: n0, x: a.x, y: a.y, tal: rum => { const n = Math.min(n0, Math.floor(rum + 1e-9)); if (!rym) return n; let b = 0; while (b < n && rym({ [w.k]: (b + 1) * viktOf(w.k) })) b++; return b; } });
   }
-  if (!bast || utanRuta || ledigRuta(s, f)) return bast;
-  // fullt: det som ger minst bärs tillbaka, när det ger mindre än det bästa som väntar
-  let samst: (HyllVara & { v: number }) | undefined;
-  for (const h of fram) { const v = hyllVarde(s, f, G, m, h.k, h.n, framN(h.k) - h.n); if (!samst || v < samst.v) samst = { ...h, v }; }
-  return samst && samst.v < bast.v ? { ...samst, tillbaka: true, v: bast.v - samst.v } : undefined;
+  let bast: (HyllVara & { v: number }) | undefined;
+  const battre = (h: HyllVara, N2: Map<string, number>) => { const v = bordVarde(s, f, G, m, N2) - nu; if (v > (bast?.v ?? 0)) bast = { ...h, v }; };
+  // en plats på bordet för varan: en ledig ruta eller ägarens hög av samma slag med plats (utanRuta: som om bordet hade plats)
+  for (const c of vantar) {
+    const till = utanRuta ? undefined : ledigRuta(s, f, c.t ? undefined : c.k, p?.task), n = utanRuta ? c.n : till ? c.tal(c.t ? 1 : platsFor(s, f, till.x, till.y, c.k)) : 0;
+    if (n >= 1) battre({ k: c.k, n, x: c.x, y: c.y, ...(c.t ? { t: c.t } : {}) }, med(N, c.k, n));
+  }
+  if (utanRuta) return bast;
+  // och högen framme som bärs tillbaka för att ge plats åt det som väntar, när bordet efter bytet är värt mer än nu
+  for (const h of fram) {
+    const utan = med(N, h.k, -h.n);
+    for (const c of vantar) { const n = c.tal(c.t ? 1 : rymdPa(s, h.x, h.y, c.k)); if (n >= 1) battre({ ...h, tillbaka: true }, med(utan, c.k, n)); }
+  }
+  return bast;
 }
 // så många varor till som går att ställa fram: det ägaren har över som efterfrågas och inte ligger framme, högst de lediga rutorna
 function kvarAttStalla(s: State, f: Foretag): number {
@@ -112,7 +157,7 @@ export function stallaVal(s: State, p: Person): { f: Foretag; h: HyllVara; sc: n
     if (g <= 0) continue;
     // det som återstår delat med dem som redan ställer fram (steg 15.1.154): en till hjälper när det är mycket
     const andra = living(s).filter(q => q !== p && q.task?.act === 'stallaFram' && q.task.ref === f.id).length;
-    const h = attStalla(s, f), kvar = andra ? kvarAttStalla(s, f) : 1;
+    const h = attStalla(s, f, false, p), kvar = andra ? kvarAttStalla(s, f) : 1;
     if (h) { const sc = g * AFFAR.vikt * h.v * Math.min(1, kvar / (andra + 1)); if (sc > (bast?.sc ?? 0)) bast = { f, h, sc }; }
   }
   return bast;
@@ -121,14 +166,13 @@ export function stallaVal(s: State, p: Person): { f: Foretag; h: HyllVara; sc: n
 export function stallaKlar(s: State, p: Person, t: Task) {
   const f = foretagOf(s).find(q => q.id === t.ref), x = Math.floor(t.tx), y = Math.floor(t.ty);
   if (f && rutor(s, f).some(q => q.x === x && q.y === y)) return tillbakaKlar(s, p, t, f, x, y); // från varubordet till förrådet (steg 15.1.99)
-  const till = f && ledigRutaFor(s, f, p);
-  if (!f || !till) return;
+  if (!f) return;
   const g = lying(s).find(q => q.x === x && q.y === y && q.k === t.tool && q.agare === f.ag);
-  if (g) { g.x = g.y = undefined; g.lass = p.id; (t.ting ??= []).push(g.id); changed(s); return; }
-  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool);
-  if (!a) return;
+  if (g) { if (!ledigRutaFor(s, f, p)) return; g.x = g.y = undefined; g.lass = p.id; (t.ting ??= []).push(g.id); changed(s); return; }
+  const a = stacksOf(s).find(q => q.x === x && q.y === y && q.k === t.tool), till = a && ledigRutaFor(s, f, p, a.k);
+  if (!a || !till) return;
   const over = iHelaForradet(() => saljPart(s, f)?.over([]).find(w => w.k === a.k && !w.t)?.n ?? 0), // på hela förrådet, som när arbetet valdes (steg 15.1.14)
-    max = Math.min(Math.floor(arAgd(a, f.ag) + 1e-9), Math.floor(over + 1e-9), rymdPa(s, till.x, till.y, a.k)), r = ryms(s, p);
+    max = Math.min(Math.floor(arAgd(a, f.ag) + 1e-9), Math.floor(over + 1e-9), platsFor(s, f, till.x, till.y, a.k)), r = ryms(s, p);
   let n = 0;
   while (n < max && r({ [a.k]: (n + 1) * viktOf(a.k) })) n++;
   if (n > 0) { taUrStack(s, a, n, f.ag, t); tidy(s); }
@@ -145,9 +189,9 @@ function tillbakaKlar(s: State, p: Person, t: Task, f: Foretag, x: number, y: nu
   while (n < max && r({ [a.k]: (n + 1) * viktOf(a.k) })) n++;
   if (n > 0) { taUrStack(s, a, n, f.ag, t); tidy(s); count(s, 'burenTillbaka'); }
 }
-const ledigRutaFor = (s: State, f: Foretag, p: Person) => { const t = p.task; p.task = undefined; try { return ledigRuta(s, f); } finally { p.task = t; } };
+const ledigRutaFor = (s: State, f: Foretag, p: Person, k?: string) => { const t = p.task; p.task = undefined; try { return ledigRuta(s, f, k); } finally { p.task = t; } };
 // dit det ska (backSpot i lager.ts); är det fullt bärs det till förrådet
-besokLager.till.stallaFram = (s, t) => { if (t.tillbaka) return undefined; const f = foretagOf(s).find(q => q.id === t.ref), r = f && ledigRuta(s, f); return r && { x: r.x + 0.5, y: r.y + 0.5 }; };
+besokLager.till.stallaFram = (s, t) => { if (t.tillbaka) return undefined; const f = foretagOf(s).find(q => q.id === t.ref), r = f && ledigRuta(s, f, t.ting?.length ? undefined : t.tool, t); return r && { x: r.x + 0.5, y: r.y + 0.5 }; };
 // framme vid varubordet (LAMNA i steg.ts)
 export function stallaFramme(s: State, t: Task) {
   const f = foretagOf(s).find(q => q.id === t.ref), at = { x: Math.floor(t.tx), y: Math.floor(t.ty) };
