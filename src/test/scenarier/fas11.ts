@@ -4351,7 +4351,8 @@ SCENARIER.silvergruva = {
     // ett sällskap vid gruvan
     const g = gruvor.sort((a, b) => Math.hypot(a.x - hem.x, a.y - hem.y) - Math.hypot(b.x - hem.x, b.y - hem.y)).find(q => SIM.vagDygn(s, hem.y * v.w + hem.x, q.y * v.w + q.x));
     const [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.ageOf(q, s.now) < 50 && SIM.kanGa(q));
-    const vattna = (x: SIM.State) => { const w = SIM.varldMark(x)!; for (const i of SIM.vagDygn(x, hem.y * w.w + hem.x, g!.y * w.w + g!.x)!.rutor) w.flod[i] = w.flod[i] || 1; }; // bäckar längs vägen och vid gruvan: utan vatten törstar de som bryter (steg 15.1.89) och vattnet tar bärförmågan (15.1.88); här prövas gruvan
+    const vagR = SIM.vagDygn(s, hem.y * v.w + hem.x, g!.y * v.w + g!.x)!.rutor; // vägen räknas i byn före kopian, så att kopians vatten räknas med bäckarna (vattnet minns marken per värld)
+    const vattna = (x: SIM.State) => { const w = SIM.varldMark(x)!; for (const i of vagR) w.flod[i] = w.flod[i] || 1; }; // bäckar längs vägen och vid gruvan: utan vatten törstar de som bryter (steg 15.1.89) och vattnet tar bärförmågan (15.1.88); här prövas gruvan
     const ny = (nere?: number) => {
       const s2 = SIM.cloneState(s); vattna(s2);
       const sl = SIM.nyttSallskap(s2, s2.people.find(q => q.id === a!.id)!, g!.nr, 'hamta')!;

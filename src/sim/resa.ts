@@ -32,7 +32,7 @@ import { viktOf } from './saker';
 import { grundvarde } from './varde';
 import { GRUVSAK, SILVER, laggGruvor, silverKvar } from './gruva';
 import { VARLD, VARLDMARK, MARK_IDS, VarldMark } from './varldmark';
-import { kostnader, sparadVag, vagMellan, vagRutor, VarldVag, VATTENKROK } from './vagval';
+import { kostnader, sparadVag, vagMellan, vagRutor, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
 import { delFel, GADELAR } from './halsa';
 import { snoPaMarken } from './vader';
 import { ledKlass, sallskapTyngd, trampa } from './leder';
@@ -196,9 +196,11 @@ export interface VattenResa { rutor: number[]; t0: number; fart: number; n: numb
 export function vattenLangsVagen(s: State, o: VattenResa): { skada: number; utanTim: number } {
   const vl = s.varld, v = varldMark(s);
   if (!vl || !v || o.rutor.length < 1 || o.n <= 0) return { skada: 0, utanTim: 0 };
-  const k = kostnader(vl, v, o.fs ?? 'fots'), vid = o.rutor.map(i => rutaVid(s, i).vatten);
-  const steg = (i: number) => isFinite(k[o.rutor[i]!]!) ? k[o.rutor[i]!]! : 1;
-  const ordning: number[] = [...o.rutor.keys()], tillbaka = o.hem ? [...ordning].reverse() : [];
+  const k = kostnader(vl, v, o.fs ?? 'fots'), vidM = new Map<number, boolean>(), vid = (i: number) => { let x = vidM.get(i); if (x === undefined) vidM.set(i, x = rutaVid(s, i).vatten); return x; };
+  const steg = (i: number) => isFinite(k[i]!) ? k[i]! : 1;
+  // vägen hem är den vägvalet ger från målet, som resan själv tar när den vänder (satVag och vandHem), inte samma väg baklänges
+  const fran = o.rutor[0]!, mal = o.rutor[o.rutor.length - 1]!, hemVag = o.hem && fran !== mal ? vagMellan(vl, v, mal, fran, o.fs ?? 'fots', o.t0) : undefined;
+  const tillbaka = o.hem ? (hemVag ? vagRutor(hemVag, v.w) : [...o.rutor].reverse()) : [];
   // farten är sällskapets utan orken, gånger orkFart av orken som räknas här, och de timmar vägens händelser väntas ta (stå still)
   const per = VARLD.gangPerDygn / RESA.dagTim * Math.max(0.05, o.fart) * Math.max(0.1, 1 - (o.forlust ?? 0) / RESA.dagTim);
   let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, t = o.t0, ork = o.ork ?? 1, matt = 1, mat = o.mat ?? Infinity;
@@ -222,11 +224,11 @@ export function vattenLangsVagen(s: State, o: VattenResa): { skada: number; utan
     let j = 0, gang = 0;
     for (let h = 0; j < l.length - 1 && h < RESA.hallerMax * 24 && halsa > 0; h++) {
       if (isLight(t)) { gang += per * orkFart({}, ork); while (j < l.length - 1 && gang >= steg(l[j + 1]!) - 1e-9) { gang -= steg(l[j + 1]!); j++; } }
-      timme(vid[l[j]!]!, true);
+      timme(vid(l[j]!), true);
     }
   };
-  ga(ordning);
-  for (let h = 0; h < (o.stanna ?? 0) && halsa > 0; h++) timme(vid[o.rutor.length - 1]!, false);
+  ga(o.rutor);
+  for (let h = 0; h < (o.stanna ?? 0) && halsa > 0; h++) timme(vid(mal), false);
   if (o.hem) ga(tillbaka);
   return { skada: clamp(1 - minH, 0, 1), utanTim: utan };
 }
@@ -347,15 +349,9 @@ export function margAv(flit: number, mod: number) {
   return x >= 0 ? RESA.margMitt + x * (RESA.margForsiktig - RESA.margMitt) : RESA.margMitt + x * (RESA.margMitt - RESA.margModig);
 }
 // finns det vatten på eller bredvid rutan (en flod, en sjö, en myr; havet är salt)
-function vattenVid(v: VarldMark, i: number) {
-  if (v.flod[i] || VARLDMARK[MARK_IDS[v.mark[i]]].vatten) return true;
-  const x = i % v.w, y = Math.floor(i / v.w);
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const nx = x + dx, ny = y + dy;
-    if (nx >= 0 && ny >= 0 && nx < v.w && ny < v.h && MARK_IDS[v.mark[ny * v.w + nx]] === 'sjo') return true;
-  }
-  return false;
-}
+// vatten vid rutan i: en ruta vid en flod, en sjö eller en myr (havet är salt), samma som i vägvalet (vattenVid i vagval.ts,
+// Flera samhällen: Packningen, där vatten finns vid sjöar och floder)
+const vattenVid = (v: VarldMark, i: number) => vattenVidRutor(v)[i] === 1;
 // vägen dit räknad i dygn: hela sträckan, den längsta sträckan utan vatten och dygnen där djuren inte kan beta (i en frisk
 // vuxens gångfart; farten kommer i steg 11.5.7)
 export interface VagDygn { rutor: number[]; dygn: number; torr: number; utanBete: number; slut: number } // slut: sträckan utan vatten fram till målet (0 när det finns vatten där), steg 15.1.88

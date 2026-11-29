@@ -137,7 +137,7 @@ SCENARIER.letaresa = {
     const sommar = (x: { s: SIM.State }) => { for (let d = 0; d < 1600 && (SIM.ageIndex(x.s, x.s.now) !== 3 || SIM.temperature(x.s, x.s.now) < SIM.RESA.fyndVarm + 8); d++) x.s.now += SIM.DAY / 4; }; // en varm höstdag: fyndet håller i sig de närmaste dygnen
     const resa = (ids: number[], pack: Record<string, number>, leta: boolean | 'hela') => {
       const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x);
-      const w = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) w.mark[i] = SIM.MARK_IDS.indexOf('skog'); // skog längs hela vägen, där letandet ger mest (och inget vatten: säckarna räcker)
+      const w = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) w.mark[i] = SIM.MARK_IDS.indexOf('skog'); SIM.markAndrad(w); // skog längs hela vägen, där letandet ger mest (och inget vatten: säckarna räcker)
       for (const p of x.folk) { p.pot = { ...p.pot, flit: 10, mod: 10 }; p.skill.samla = 20; } // skickliga samlare
       x.sl.pack = { ...pack, vattensack: Math.ceil(24 / SIM.klunkarPerSack()) * ids.length, ved: Math.ceil(16 * ids.length / SIM.viktOf('ved')) }; // vatten nog för sju dygn, 24 klunkar var (här prövas maten), och en last som tynger, så att resan tar några dygn
       const t0 = x.s.now;
@@ -149,12 +149,12 @@ SCENARIER.letaresa = {
     };
     const ids = [vuxna[0]!.id]; // en ensam: för den drygar letandet ut packningen
     const behov = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); return SIM.packbehov(x.s, x.sl)!.mat; })();
-    const lite = { torrkott: Math.ceil(behov * 0.4) }; // för lite mat för hela resan
+    const lite = { torrkott: Math.ceil(behov * 0.6) }; // för lite mat för hela resan
     const med = resa(ids, lite, true), utan = resa(ids, lite, false);
     // fyra utan mat som letar hela dagen: letandet ger mindre än de äter
     const fyra = resa(vuxna.slice(0, 4).map(p => p.id), {}, 'hela');
     // utan vattensäckar letar ledaren mindre: den torra sträckan tar längre tid
-    const torr = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { ...lite }; return x; })(), vat = SIM.cloneState(torr.s);
+    const torr = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { ...lite }; return x; })(), vat = SIM.cloneState(torr.s);
     const vsl = vat.varld!.sallskap!.find(q => q.id === torr.sl.id)!; vsl.pack.vattensack = 8;
     const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat, vsl)[0]!.a;
     const perDygn = fyra.hittat / Math.max(1e-9, fyra.dygn), ater = 4 * SIM.matPerResenar();
