@@ -19,3 +19,30 @@ SCENARIER.soppvarm = {
     ];
   },
 };
+
+SCENARIER.overskottval = {
+  text: 'Steg 15.1.208: överskottet väljer mellan torkning, rökning, saltning och syrning efter värdet per arbetsminut (overskottTill). En by med fisköverskott, en torkställning och salt saltar i hela recept och torkar resten, och saltar inget när fisken hinner ätas',
+  kor: () => {
+    const { overskottTill, sparFordelning, TILLVERKA, tillverkVill, grundvarde, RECEPT, TORK } = SIM;
+    const s = SIM.createState(1, START), folk = SIM.living(s);
+    for (const p of folk) p.tek = { ...(p.tek ?? {}), tork: 1 };
+    (s.stationer ??= []).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'tork', x: 5, y: 5, kvar: 0 } as SIM.Station); SIM.touch(s);
+    setMat(s, { fisk: 60 }); SIM.setAmount(s, 'salt', 2);
+    const f = sparFordelning(s), salt = overskottTill(s, 'salt', ['fisk']), tork = overskottTill(s, 'tork', ['fisk']);
+    const vSalt = (grundvarde('saltfisk') - grundvarde('fisk')) / (RECEPT.saltfisk.min / RECEPT.saltfisk.ger!), vTork = (grundvarde('torrfisk') - grundvarde('fisk')) / (2 * 60 / TORK.timme);
+    const vill = tillverkVill(s, TILLVERKA.salta_fisk);
+    // utan salt torkas allt som får plats
+    SIM.setAmount(s, 'salt', 0);
+    const utanSalt = overskottTill(s, 'tork', ['fisk']), utanSaltSalt = overskottTill(s, 'salt', ['fisk']);
+    // fisken hinner ätas: inget överskott, inget saltas
+    SIM.setAmount(s, 'salt', 2); setMat(s, { fisk: Math.floor(SIM.matPerDygn(s) * (SIM.SAKER.fisk!.haller ?? 1)) });
+    const lite = overskottTill(s, 'salt', ['fisk']), villLite = tillverkVill(s, TILLVERKA.salta_fisk);
+    return [
+      [`saltningen ger mer per arbetsminut (${vSalt.toFixed(2)}) än torkningen (${vTork.toFixed(2)})`, vSalt > vTork],
+      [`med 2 salt saltas två hela recept (${salt} fisk), och resten torkas så långt ställningen räcker (${tork} av ${TORK.rymd})`, salt === 2 * RECEPT.saltfisk.ger! && tork === TORK.rymd && !(f.syra.fisk)],
+      [`byn vill ha ${vill} saltfisk (det som saltas)`, vill === salt],
+      [`utan salt saltas inget (${utanSaltSalt}) och ställningen fylls (${utanSalt})`, utanSaltSalt === 0 && utanSalt === TORK.rymd],
+      [`när fisken hinner ätas saltas inget (${lite}) och byn vill inte ha saltfisk (${villLite})`, lite === 0 && villLite === 0],
+    ];
+  },
+};
