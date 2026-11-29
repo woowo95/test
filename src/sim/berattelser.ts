@@ -3199,7 +3199,7 @@ export function loggBer(s: State, mall: MallId, nyckel: number, f: Fyllning, kin
 // fälten för den som lärt sig något (l_lart)
 export const larFalt = (s: State, p: Person): Fyllning => ({ namn: p.name, hen: han(p), honom: honom(p), ung: ageOf(p, s.now) < ALDER.vuxen });
 // fälten för en person: namnet, namnet byn gav och hen
-export const personFalt = (p: Person): Fyllning => ({ namn: p.name, helt: heltNamn(p), hen: han(p), honom: honom(p) });
+export const personFalt = (p: Person): Fyllning => ({ namn: p.name, helt: heltNamn(p), hen: han(p), honom: honom(p), hans: hans(p) });
 
 // ---------- mästerverken och de usla sakerna (steg 3.9.4) ----------
 // När ett mästerverk eller en usel sak blir klar sparas det som berättelsen behöver: görarens humör, årstiden, vädret,
