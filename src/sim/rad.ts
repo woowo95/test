@@ -10,7 +10,8 @@
 //
 // Maten, födda och döda (steg 11.3.2) räknas en gång i timmen (ungefär 15 dagar i spelet). De arbetsföra skaffar ett överskott
 // över behovet vid låg trängsel (RAD.overskott), som sjunker mot noll när folket når bärkraften och blir brist över den;
-// i istiden är överskottet och bristen en bråkdel (RAD.istid). Det som blir över läggs undan upp till förvaringens tak (RAD.forvaringDygn dygns mat,
+// i istiden är överskottet en bråkdel (RAD.istid), men bristen lika stor, och kylan tar en del av folket efter hur väl byn skyddar
+// sig (RAD.kyla, elden och teknikernas kolumn varme, steg 15.1.77). Det som blir över läggs undan upp till förvaringens tak (RAD.forvaringDygn dygns mat,
 // mer med teknikerna). Tar maten slut dör en del av dem som blir utan (RAD.svaltDod), och världens krönika får raden Svält.
 // Födda räknas med huvudbyns regler för lusten till barn, maten och trängseln (fodVilja och fodslarPerAr i steg.ts, barnMatAv i
 // liv.ts), och döda av ålder och olyckor med RAD.dod. Allt blir hela tal ur det väntade antalet (antalUr).
@@ -46,7 +47,11 @@ export const RAD = balans('rad', {
   grundUtan: 15, // grundtalet för en by utan plats i världen
   // maten, födda och döda (steg 11.3.2)
   overskott: 1.5, // så mycket mer än behovet skaffar de vid låg trängsel; noll när folket når bärkraften
-  istid: 0.3, // i istiden är överskottet (och bristen över bärkraften) så stor del
+  istid: 0.3, // i istiden är överskottet så stor del; bristen över bärkraften är lika stor som annars (steg 15.1.77: tecknet rättat)
+  // kylan i istiden (steg 15.1.77): så stor del av folket dör per dygn (ett år i spelet) av kylan i en by utan skydd. Skyddet är
+  // elden, som alla byar har (kylaGrund), och teknikernas kolumn varme (husen, kläderna, fällarna, dörrarna); når det 1 dör ingen
+  kyla: 0.02,
+  kylaGrund: 0.5,
   forvaringDygn: 60, // så många dygns mat (år i spelet) får plats i förrådet, gånger 1 + teknikernas förvaring
   svaltDod: 0.1, // så stor del av dem som blir utan mat en timme (ungefär 15 dagar i spelet) dör
   modrar: 0.2, // så stor del av folket är kvinnor som kan få barn och har en partner
@@ -76,7 +81,7 @@ export const RAD = balans('rad', {
   troDygn: 0.2, // ... så stor del av vägen per dygn; en annan tro utan en vänlig granne som delar den går lika fort mot noll
 });
 
-export type RadKolumn = 'barkraft' | 'forvaring' | 'styrka' | 'rikedom';
+export type RadKolumn = 'barkraft' | 'forvaring' | 'styrka' | 'rikedom' | 'varme';
 // teknikernas tillskott i en kolumn: summan av andelarna för det byn kan (0 = inget)
 // (räknas en gång per lista: raden får en ny lista när teknikerna ändras)
 const tillskott = new WeakMap<string[], Partial<Record<RadKolumn, number>>>();
@@ -114,13 +119,15 @@ export const lever = (vl: Varlden, r: VarldRad) => r.nr !== vl.huvud && BYSORTER
 export const matDygn = (r: VarldRad) => r.tal.folk ? r.tal.mat / (r.tal.folk * portionerPerDygn()) : 0;
 export const forradTak = (r: VarldRad) => Math.round(r.tal.folk * portionerPerDygn() * RAD.forvaringDygn * (1 + tekTillskott(r, 'forvaring')));
 // ärendena i världens slump för raden
-const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, rikDel: 32 };
+const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, kyla: 7, rikDel: 32 };
 
 // en timme (ungefär 15 dagar i spelet) för raden: maten, svälten, födda och döda
 export function radMat(s: State, vl: Varlden, r: VarldRad, n: number) {
   const v = varldMark(s), t = periodSlut(vl, 'timme', n), folk = r.tal.folk, P = portionerPerDygn() / 24;
   const behov = folk * P, tr = folk / Math.max(1, barkraft(v, r));
-  const skaffar = BYSORTER[r.sort].egenMat ? behov * Math.max(0, 1 + RAD.overskott * (iIstiden(ageIndex(s, t - 1)) ? RAD.istid : 1) * (1 - tr)) : 0;
+  // i istiden skaffar de en bråkdel av överskottet, men bristen över bärkraften blir inte mindre (steg 15.1.77)
+  const istid = iIstiden(ageIndex(s, t - 1));
+  const skaffar = BYSORTER[r.sort].egenMat ? behov * Math.max(0, 1 + RAD.overskott * (istid && tr < 1 ? RAD.istid : 1) * (1 - tr)) : 0;
   let mat = r.tal.mat + antalUr(skaffar - behov, varldSlump(vl, r.nr, n, A.mat));
   let doda = 0;
   if (mat < 0) { // de som blir utan: en del dör
@@ -132,6 +139,8 @@ export function radMat(s: State, vl: Varlden, r: VarldRad, n: number) {
   const dygnMat = folk ? mat / (folk * portionerPerDygn()) : 0;
   const fodda = BYSORTER[r.sort].barn ? antalUr(folk * RAD.modrar * fodslarPerAr(fodVilja(folk, dygnMat, barnMatAv(matGottAv(dygnMat), folk), 0)) / 24, varldSlump(vl, r.nr, n, A.fodda)) : 0;
   doda += antalUr((folk - doda) * RAD.dod / 24, varldSlump(vl, r.nr, n, A.doda));
+  // kylan i istiden (steg 15.1.77): en del dör efter hur väl byn skyddar sig, elden och teknikernas värme
+  if (istid) doda += antalUr((folk - Math.min(folk, doda)) * RAD.kyla / 24 * Math.max(0, 1 - RAD.kylaGrund - tekTillskott(r, 'varme')), varldSlump(vl, r.nr, n, A.kyla));
   r.tal.folk = Math.max(0, folk - Math.min(folk, doda) + fodda);
   r.tal.mat = Math.min(mat, forradTak(r));
   radRikedom(s, vl, r, n, mat === 0);

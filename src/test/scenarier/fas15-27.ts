@@ -53,3 +53,38 @@ SCENARIER.pergamentkarta = {
     ];
   },
 };
+
+// istiden i världens byar (steg 15.1.77): kylan tar en del av folket efter hur väl byn skyddar sig (RAD.kyla, elden och teknikernas
+// kolumn varme), och i istiden blir bristen över bärkraften inte mindre (tecknet i RAD.istid)
+SCENARIER.radkyla = {
+  text: 'Steg 15.1.77: i istiden förlorar byarna i världen folk av kylan efter hur de skyddar sig: en by med bara elden förlorar fler än samma by med timmerhus, skinnkläder, fällar och bäddar, som inte förlorar någon av kylan. Överskottet är en bråkdel i istiden, men bristen i en trång by är lika stor som annars',
+  kor: () => {
+    const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
+    s.now += SIM.HOUR; SIM.varldSteg(s); // världens perioder börjar räknas
+    const r = vl.rader!.filter(q => SIM.lever(vl, q))[0];
+    const istid = (n: number) => SIM.iIstiden(SIM.ageIndex(s, SIM.periodSlut(vl, 'timme', n) - 1));
+    let n0 = 0; while (!istid(n0) && n0 < 60 * 24) n0++; // den första timmen i istiden
+    let n1 = n0; while (istid(n1) && n1 < n0 + 60 * 24) n1++; // istidens slut
+    const varmTek = ['timmervagg', 'skinnklader', 'skinnfall', 'halmbadd', 'skinndorr'];
+    // samma by genom istiden, med bara elden och med husen och kläderna (samma slump i båda)
+    const genom = (tek: string[]) => {
+      const q: SIM.VarldRad = JSON.parse(JSON.stringify(r)); q.tek = [...q.tek, ...tek];
+      q.tal.folk = 60; q.tal.mat = SIM.forradTak(q);
+      for (let n = n0; n < n1; n++) SIM.radMat(s, vl, q, n);
+      return q.tal.folk;
+    };
+    const kall = genom([]), varm = genom(varmTek);
+    const skydd = SIM.tekTillskott({ ...r, tek: [...r.tek, ...varmTek] }, 'varme');
+    // en timme i istiden och en utanför: maten som skaffas mot behovet i en trång by och i en by med plats
+    const timme = (n: number, gr: number) => { const q: SIM.VarldRad = JSON.parse(JSON.stringify(r)); q.tal.folk = Math.round(SIM.barkraft(v, q) * gr); const m0 = q.tal.mat = Math.round(SIM.forradTak(q) / 2); SIM.radMat(s, vl, q, n); return q.tal.mat - m0; };
+    const ute = n0 > 0 ? n0 - 1 : n1;
+    const trangIs = timme(n0, 3), trangUte = timme(ute, 3), glesIs = timme(n0, 0.3), glesUte = timme(ute, 0.3);
+    return [
+      [`istiden varar ${((n1 - n0) / 24).toFixed(1)} dygn (timme ${n0}–${n1})`, n1 - n0 >= 24],
+      [`med bara elden förlorar byn folk i istiden (60 → ${kall})`, kall < 60],
+      [`med timmerhus, skinnkläder, fällar, bäddar och dörrar (skyddet ${SIM.RAD.kylaGrund} + ${skydd.toFixed(2)}) förlorar den färre (60 → ${varm})`, varm > kall],
+      [`i istiden är bristen i en trång by inte mindre än annars (${trangIs} mot ${trangUte} mat på en timme)`, trangIs <= trangUte + 1],
+      [`i istiden skaffar en by med plats mindre överskott (${glesIs} mot ${glesUte})`, glesIs < glesUte],
+    ];
+  },
+};
