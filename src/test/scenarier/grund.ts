@@ -76,6 +76,7 @@ SCENARIER.yxa = {
   lang: true,
   text: 'Byn har en yxa: träd fälls, stammarna huggs till ved och det växer gräs där träden stod',
   kor: () => {
+    const VED_KVAR = 2;
     const s = createState(15, START); // by 15 sedan 10.9: i by 13 och 14 gick stigarna rakt över de första fällplatserna nära lägret, så mest bar jord
     setAmount(s, 'yxa', 1);
     tandEld(s); // elden brinner: annars hänger provet på när flintan råkar lyckas (ungefär vart femtionde försök)
@@ -89,7 +90,10 @@ SCENARIER.yxa = {
     const sedan = new Map<number, number>(), vind = new Set<number>();
     let vf = s.stat?.vindfall ?? 0;
     const sista = new Map<number, number>(); // när någon senast stod på en ruta där ett träd fällts: där trampas gräset (barnen leker på gläntan)
+    // byn behöver ved hela tiden (det mesta tas ur förrådet), så att träden fälls också längre bort än stråken: utan brist
+    // fäller byn bara när någon försöker komma på något, och de få träden står där alla går
     kor(s, 14 * 24, s => { // 14 dygn: gräset behöver nästan fem dygn orört för att växa upp
+      if (amountOf(s, 'ved') > VED_KVAR) setAmount(s, 'ved', VED_KVAR);
       for (const p of living(s)) { const i = tileOf(p.x, p.y); if (fallda.has(i)) sista.set(i, s.now); } // senast någon stod på rutan
       ved = Math.max(ved, amountOf(s, 'ved')); for (const i of skaRojas(s)) rojs.add(i);
       const blaste = (s.stat?.vindfall ?? 0) > vf; vf = s.stat?.vindfall ?? 0;
