@@ -129,7 +129,8 @@ SCENARIER.ruttenresa = {
     // färsk fisk i packningen två dygn, i sommarvärme och i frost
     const ett = (varm: boolean) => {
       const x = SIM.cloneState(s);
-      for (let d = 0; d < 1600 && (varm ? SIM.temperature(x, x.now) < 20 : SIM.temperature(x, x.now) > -3); d++) x.now += SIM.DAY / 8;
+      const ok = (t: number) => varm ? SIM.temperature(x, t) >= 20 : Array.from({ length: 49 }, (_, h) => SIM.temperature(x, t + h * SIM.HOUR)).every(c => c <= 0); // i frost hela de två dygnen
+      for (let d = 0; d < 1600 && !ok(x.now); d++) x.now += SIM.DAY / 8;
       const h: SIM.BehovHall = { pack: { fisk: 40 }, behov: { matt: 1, vatska: 1, ork: 1, fulla: 0, foder: 0 } };
       const t0 = x.now, temp = SIM.temperature(x, t0);
       for (let m = 0; m < 2 * 24 * 6; m++) { x.now += 10 * SIM.MIN; SIM.behovSteg(x, h, { n: 0, framme: true, djur: 0, matslut: () => {} }, x.now, 10 * SIM.MIN); }
@@ -189,7 +190,7 @@ SCENARIER.radhallbar = {
     };
     const utan = prov([], 0), med = prov(['tork'], 0), behov = prov(['tork'], 100);
     // en färd från en by med bara färsk mat: den packar det som håller, och det som saknas blir radens behov
-    const y = radFard(testBy(3), { min: 2 })!; delete y.r.hallbar; delete y.r.resMat;
+    const y = radFard(testBy(3), { min: 3 })!; delete y.r.hallbar; delete y.r.resMat; // en färd på några dygn, där färskt kött inte håller hela vägen
     const f2: SIM.RadFard = { id: 99991, fran: y.r.nr, till: y.f.till, g: 'mat', n: 0, t0: y.s.now, t1: y.s.now + SIM.DAY, besked: 'besked', folk: ['D', 'E'] };
     (y.vl.farder ??= []).push(f2); SIM.packaFard(y.s, y.vl, f2, SIM.fardFart(y.s));
     const farsk = { ...f2.pack }, saknas = SIM.radResMat(y.r, y.s.now);

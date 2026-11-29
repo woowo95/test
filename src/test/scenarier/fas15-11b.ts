@@ -43,8 +43,9 @@ SCENARIER.serlangs = {
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!.nr;
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
-    const resa = (jakt: number) => {
+    const resa = (jakt: number, k = 0) => {
       const x = paVagen(s0, [vuxna[0]!.id, vuxna[1]!.id], mal), s = x.s, vl = s.varld!, v = SIM.varldMark(s)!, r = SIM.vagenRutor(s, x.sl);
+      s.now += k * 3 * SIM.HOUR; // resan börjar vid olika tider, så att chansen prövas med olika slumptal
       for (const p of x.folk) p.skill.jakt = jakt;
       x.sl.pack = {}; x.sl.letaNasta = Infinity;
       // en gömma bredvid vägen (hemlig), och landmärkena som ligger på eller bredvid den
@@ -56,11 +57,13 @@ SCENARIER.serlangs = {
       const vet = [...nara].filter(nr => (SIM.findL(x.folk[0]!, 'ort', nr)?.v ?? -1) >= SIM.O_KANT).length;
       return { nara: nara.size, visste, vet, gomma: (SIM.findL(x.folk[0]!, 'ort', g.nr)?.v ?? -1) >= SIM.O_KANT, skede: x.sl.skede };
     };
-    const sparare = resa(20), utan = resa(0);
+    // att se det hemliga är en chans per tid: åtta resor med spåraren och åtta utan
+    const med = Array.from({ length: 8 }, (_, k) => resa(20, k)), sparare = med[0]!, utan8 = Array.from({ length: 8 }, (_, k) => resa(0, k));
+    const sag = med.filter(x => x.gomma).length, sagUtan = utan8.filter(x => x.gomma).length;
     return [
       [`resenärerna vet var landmärkena längs vägen ligger (${sparare.vet} av ${sparare.nara}, förut ${sparare.visste}; ${sparare.skede})`, sparare.nara > 0 && sparare.vet === sparare.nara && sparare.vet > sparare.visste],
-      [`den bästa spåraren fick syn på gömman bredvid vägen`, sparare.gomma],
-      [`utan spårare syns den inte`, !utan.gomma],
+      [`den bästa spåraren fick syn på gömman bredvid vägen (${sag} av 8 resor)`, sag > 0],
+      [`utan spårare syns den inte (${sagUtan} av 8)`, sagUtan === 0],
     ];
   },
 };

@@ -2397,6 +2397,7 @@ SCENARIER.utvagar = {
     bar.sk.skador = undefined; bar.sk.men = []; kor(bar, 1); const gar = !bar.sl.buren;
     // släppa: en tung last, och det släppta blir en gömma
     const tung = ny(2, { pack: { sten: 30 } }); tung.sk.skador = undefined; tung.sl.pack.brod = 6;
+    { const vw = SIM.varldMark(tung.s)!, fri = SIM.vagenRutor(tung.s, tung.sl).find(i => !SIM.hinder(tung.s.varld!, vw, 'gomma', i % vw.w, Math.floor(i / vw.w))); if (fri !== undefined) tung.sl.ruta = fri; } // där en gömma får ligga (vägen går förbi vatten och platser sedan steg 15.1.217)
     const lage = SIM.utvagLage(tung.s, tung.sl)!;
     SIM.UTVAGAR.slappa!.gor(tung.s, tung.sl, lage, tung.s.now);
     const gm = (tung.s.varld!.platser ?? []).filter(p => p.k === 'gomma'), vt = SIM.varldMark(tung.s)!;
