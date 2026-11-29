@@ -21,7 +21,7 @@ import { tamEg } from './tamdjur';
 import { SAKER } from './saker';
 import { PLATS } from './plats';
 import { ledig, stationerOf, storlekAv } from './stationer';
-import { amountOf, gain, iHelaForradet } from './lager';
+import { amountOf, gain, iHelaForradet, ownsAmount } from './lager';
 import { temperature, vaxtFaktor } from './vader';
 import { TORKA } from './torka';
 import { TILLVERKA } from './tillverka';
@@ -770,22 +770,69 @@ export function fronFamiljer(s: State) {
   famCache.set(s, { key, n });
   return n;
 }
-// utsädet (steg 10.2.32): fröna av sorten k till fälten byn har och planerar. Varje fält sås om med sin gröda, och varje familj
-// som saknar fält får ett minsta fält, delat på frösorterna. Det sparas (går inte i krukan, brygden eller kvarnen) och plockas
-// tills byn har det
+// fröna som sås på fälten (steg 15.1.210): sorterna med plats 'falt'. Krukornas och lådornas frön sparas inte till sådden
+export const FALTFRO = [...new Set((Object.values(GRODOR) as GrodaDef[]).filter(g => (g.plats ?? 'falt') === 'falt').map(g => g.fro))];
+const FALTFRO_SET = new Set(FALTFRO);
+const VILD_GRODOR = new Set<string>(Object.values(VILDA).map(v => v.groda));
+// familjens sort (steg 15.1.210): den sort i grodorNu som familjen äger flest frön av, annars den som växer vilt. En gång i timmen
+// per person (regel 4)
+const sortCache = new WeakMap<State, { key: number; gr: GrodaSlag[]; m: Map<number, string | undefined> }>();
+export function familjSort(s: State, p: Person): string | undefined {
+  const key = Math.floor(s.now / HOUR);
+  let c = sortCache.get(s);
+  if (!c || c.key !== key) sortCache.set(s, c = { key, gr: grodorNu(s), m: new Map() });
+  if (c.m.has(p.id)) return c.m.get(p.id);
+  const fam = familjOf(s, p.id);
+  let best: string | undefined, bn = 0;
+  for (const g of c.gr) { const k = GRODOR[g].fro, n = fam.reduce((a, q) => a + ownsAmount(s, q, k), 0); if (n > bn) { bn = n; best = k; } }
+  if (!best) { const g = c.gr.find(q => VILD_GRODOR.has(q)); best = g ? GRODOR[g].fro : undefined; }
+  c.m.set(p.id, best);
+  return best;
+}
+// rutorna med fröet k på fälten som ägs av någon i fam
+const rutorMed = (s: State, k: string, fam?: Person[]) => { let n = 0; for (const f of faltOf(s)) if (f.groda && GRODOR[f.groda].fro === k && (!fam || fam.some(q => q.id === f.agare))) n += f.n; return n; };
+// det p behåller av fröet k (BRUK_UTSADE, steg 15.1.210): rutorna med k på familjens fält, och för en familj utan fält ett minsta
+// fält av familjens sort, minus det de andra i familjen äger
+export function utsadeBehall(s: State, p: Person, k: string) {
+  if (!FALTFRO_SET.has(k)) return 0;
+  const fam = familjOf(s, p.id);
+  let rutor = rutorMed(s, k, fam);
+  if (!fam.some(q => faltOf(s).some(f => f.agare === q.id)) && familjSort(s, p) === k) rutor += ODLING.faltMin;
+  let andra = 0;
+  for (const q of fam) if (q !== p) andra += ownsAmount(s, q, k);
+  return Math.max(0, Math.ceil(rutor * ODLING.froPerRuta - andra));
+}
+// familjerna utan fält per sort (som fronFamiljer), en gång i timmen
+const famSortCache = new WeakMap<State, { key: number; m: Map<string, number> }>();
+function famUtanFalt(s: State) {
+  const key = Math.floor(s.now / HOUR), c = famSortCache.get(s);
+  if (c && c.key === key) return c.m;
+  const vuxna = vuxnaOf(s), kan = vuxna.some(p => knows(p, 'odling')), sedda = new Set<number>(), m = new Map<string, number>();
+  for (const p of vuxna) {
+    if (sedda.has(p.id) || (kan && !knows(p, 'odling'))) continue;
+    for (const q of familjOf(s, p.id)) sedda.add(q.id);
+    if (faltOf(s).some(f => f.agare === p.id) || familjFalt(s, p)) continue;
+    const k = familjSort(s, p);
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  famSortCache.set(s, { key, m });
+  return m;
+}
+// utsädet (steg 10.2.32, 15.1.210): fröna av sorten k till fälten byn har och planerar. Varje fält sås om med sin gröda, och varje
+// familj som saknar fält får ett minsta fält av sin sort (familjSort). Det sparas (går inte i krukan, brygden eller kvarnen) och
+// plockas tills byn har det. Bara fältens frön
 export function utsade(s: State, k: string) {
-  if (!FROSORTER.includes(k)) return 0; // bara frön sparas till sådden
-  let rutor = 0;
-  for (const f of faltOf(s)) if (f.groda && GRODOR[f.groda].fro === k) rutor += f.n;
-  return Math.ceil((rutor + fronFamiljer(s) * ODLING.faltMin / FROSORTER.length) * ODLING.froPerRuta);
+  if (!FALTFRO_SET.has(k)) return 0;
+  return Math.ceil((rutorMed(s, k) + (famUtanFalt(s).get(k) ?? 0) * ODLING.faltMin) * ODLING.froPerRuta);
 }
 // har byn nog frön till utsädet, med dem som bärs (bar)
 function fronNog(s: State, bar?: Partial<Record<string, number>>) { return froBrist(s, bar) <= 0; }
-// hur mycket av utsädet som fattas, 0 till 1 (steg 13.8.6): fröna har ingen buffert utan följer vad fälten och familjernas fält saknar
+// hur mycket av utsädet som fattas, 0 till 1 (steg 13.8.6, 15.1.210): den största bristen över sorterna. Fröna har ingen buffert
+// utan följer vad fälten och familjernas fält saknar
 export function froBrist(s: State, bar?: Partial<Record<string, number>>) {
-  let har = 0, vill = 0;
-  for (const k of FROSORTER) { har += amountOf(s, k) + (bar?.[k] ?? 0); vill += utsade(s, k); }
-  return vill > 0 ? Math.max(0, 1 - har / vill) : 0;
+  let b = 0;
+  for (const k of FALTFRO) { const vill = utsade(s, k); if (vill > 0) b = Math.max(b, 1 - (amountOf(s, k) + (bar?.[k] ?? 0)) / vill); }
+  return Math.max(0, b);
 }
 
 // var man plockar vilda frön med flit (val.ts, steg 2.10.11): den rikaste rutan med vilda grödor inom en halv dags gång,
@@ -1002,7 +1049,7 @@ function vaxtsjukdom(s: State, f: Falt, dt: number) {
   }
   if (dod.size) forlorad(s, f, 'sjukdom', dod);
 }
-utsadeKrok.av = utsade;
+utsadeKrok.av = utsade; utsadeKrok.behall = utsadeBehall; utsadeKrok.ar = k => FALTFRO_SET.has(k);
 import { paMyr } from './myr'; // inget fält på myren (steg 12.1.1)
 import { TANKELAGE } from './tankelage';
 import { tanke } from './tankar';

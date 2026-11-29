@@ -1635,10 +1635,12 @@ SCENARIER.odling = {
     const art = artI >= 0 ? SIM.froFynd(s, p, plats(artI), 3600) : {};
     // byn vill ha frön till ett minsta fält för varje familj som kan odla och saknar fält (steg 3.10.23.3; innan någon kan odla
     // alla familjer). När byn har nog tar man inga fler, men plockandet räknas och man tänker på odling
-    const fam = SIM.fronFamiljer(s), vill = [...new Set(Object.values(SIM.GRODOR).map(g => g.fro))].reduce((a, k) => a + SIM.utsade(s, k), 0); // utsädet (steg 10.2.32)
-    setAmount(s, 'rovfron', vill - 1);
+    // utsädet (steg 10.2.32) räknas per sort, och bristen är den största över sorterna (steg 15.1.210)
+    const fam = SIM.fronFamiljer(s), sorter = SIM.FALTFRO.filter(k => SIM.utsade(s, k) > 0), vill = sorter.reduce((a, k) => a + SIM.utsade(s, k), 0);
+    for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
+    if (sorter[0]) setAmount(s, sorter[0], SIM.utsade(s, sorter[0]) - 1);
     const fattas = summa(SIM.froFynd(s, p, tk, 600), ['rovfron', 'artfron']) > 0;
-    setAmount(s, 'rovfron', vill);
+    for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
     p.tek = {};
     const vild0 = s.stat?.vildgrodor ?? 0, nog = Object.keys(SIM.froFynd(s, p, tk, 3600)).length, raknat = (s.stat?.vildgrodor ?? 0) > vild0, tankt = (p.tek?.odling ?? 0) > 0;
     // tekniken: vanligt samlande ger ingen tanke på odling, bara plockandet, och ju fler frön byn plockat, desto fortare

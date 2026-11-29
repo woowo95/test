@@ -98,8 +98,8 @@ function badbart(s: State, p: Person): Badbart[] {
 // det bästa badet p kan ge ett av sina plagg eller sina mattor nu: det som badas, färgen i badet, färgen det får och poängen
 // (raden farga i FORBATTRA, val.ts). Bara den vuxna som kan Färgning, med ett örtkök, vatten och en ledig kruka. Mattan ger
 // inget anseende; den bärs till örtköket och badas hel, med samma växter som ett plagg
-export function fargVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, 'fargning') || !stationFor(s, 'farga', p) || !harReceptVatten(s) || !ledigKruka(s)) return undefined;
+export function fargVal(s: State, p: Person, utanVatten = false) {
+  if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, 'fargning') || !stationFor(s, 'farga', p) || !(utanVatten || harReceptVatten(s)) || !ledigKruka(s)) return undefined; // utanVatten: färgar hen om vattnet fanns (steg 15.1.214)
   const saker = badbart(s, p);
   if (!saker.length) return undefined;
   const hunger = clamp(1 - foodDaysAll(s) / Math.max(1e-9, buffert(s, 'mat')), 0, 1);
@@ -250,3 +250,7 @@ export function stepFargsmak(s: State, h = 1) {
     if (tf) fargSmaka(p, tf, FSMAK.tro * (p.troStyrka ?? 0) / 100 * (arPrast(s, p) ? FSMAK.prast : 1) * h);
   }
 }
+
+// vattnet till färgningen (steg 15.1.214)
+import { receptVattenKrok } from './torst';
+receptVattenKrok.vill.push((s, p) => !!fargVal(s, p, true));

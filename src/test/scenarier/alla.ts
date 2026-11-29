@@ -31,6 +31,7 @@ import './fas15-21';
 import './fas15-24';
 import './fas15-25';
 import './fas15-22';
+import './fas15-26';
 import './fas15-20';
 import './fas15-18';
 import './fas15-19';

@@ -500,7 +500,7 @@ export const BAK = balans('bak', {
 });
 bakKrok.passivTim = () => KATEGORIER.brod.passiv / 60; // ugnens eld ska brinna medan degen gräddas (stationseld.ts)
 export const bakugnen = (s: State) => stationerOf(s).find(t => t.k === 'bakugn' && isKlar(t) && !t.deg);
-export const kanBaka = (s: State, p: Person) => knows(p, 'bakugn') && !!bakugnen(s) && amountOf(s, 'brod') < matPerDygn(s) * BAK.dygn && !!stationFor(s, 'baka', p) && getable(s, p, 'mjol') >= BAK.mjol && (getable(s, p, 'ved') >= BAK.ved || stationBrinner(bakugnen(s))) && harReceptVatten(s);
+export const kanBaka = (s: State, p: Person, utanVatten = false) => knows(p, 'bakugn') && !!bakugnen(s) && amountOf(s, 'brod') < matPerDygn(s) * BAK.dygn && !!stationFor(s, 'baka', p) && getable(s, p, 'mjol') >= BAK.mjol && (getable(s, p, 'ved') >= BAK.ved || stationBrinner(bakugnen(s))) && (utanVatten || harReceptVatten(s)); // utanVatten: bakar hen om vattnet fanns (steg 15.1.214)
 export function bakaKlar(s: State, p: Person) {
   const t = bakugnen(s);
   if (!t || !harReceptVatten(s) || getable(s, p, 'mjol') < BAK.mjol) return;
@@ -634,3 +634,7 @@ export function rattUr(id: string): Ur | undefined {
 }
 import { Ur, VARDE } from './varde';
 import { TILLAGNING, rattInfo, smakSak } from './ratter';
+
+// vattnet till bakningen (steg 15.1.214)
+import { receptVattenKrok } from './torst';
+receptVattenKrok.vill.push((s, p) => kanBaka(s, p, true));

@@ -5,7 +5,7 @@ import { BERATT, delade, fyll, kronikaBer, larFalt, loggBer, personFalt } from '
 import { kronika } from './historik';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, stat, paKartan } from './folk';
 import { rnd } from './slump';
-import { amountOf, harTillHands, use } from './lager';
+import { amountOf, harTillHands, iHelaForradet, use } from './lager';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, MATERIAL } from './byggnad';
@@ -277,7 +277,8 @@ export const knows = (p: Person, id: string) => (p.tek?.[id] ?? 0) >= 1;
 // finns saken i byn: ett redskap räknas om det finns, hur slitet det än är; annat räknas i mängd
 // det som finns nära byn räknas också som till hands (naraByn i fynd.ts, steg 10.2.40): höet och kvistarna på marken, leran att
 // gräva och virket ur en fälld stam plockas eller görs först när någon behöver dem, så annars kom ingen på repet eller lerkrukan
-export const harSak = (s: State, k: string) => isTool(k) ? tingOf(s).some(q => q.k === k) : amountOf(s, k) >= TEKTAL.materialMin || naraByn(s, k);
+// i hela byns förråd, också när frågan ställs inom räckhåll medan någon arbetar (försöket och tankarna i arbetet, steg 15.1.216)
+export const harSak = (s: State, k: string) => isTool(k) ? tingOf(s).some(q => q.k === k) : iHelaForradet(() => amountOf(s, k)) >= TEKTAL.materialMin || naraByn(s, k);
 // det som måste finnas i byn för att man ska komma på tekniken: en av sakerna i varje grupp. Det räknas ur receptet
 // (steg 2.12.5): det som har samma id som tekniken (en sak, station, ett tillbehör eller en dörr), annars det första
 // redskapet eller väggmaterialet som tekniken ger. Varje sak i receptet är en grupp, och verktygen (ett av dem räcker) en
@@ -382,6 +383,19 @@ const stationForsok = (s: State, t: Tek) => stationerOf(s).find(q => t.forsok!.v
 const forbrukas = (t: Tek) => Object.keys(recept(t.id)?.av ?? {}).filter(k => !isTool(k));
 const kanForsoka = (s: State, p: Person, t: Tek) => !!t.forsok && !t.nar && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && hasMaterial(s, t) && oppen(s, t)
   && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill && (t.tidigast ?? []).every(k => (s.stat?.[k.stat] ?? 0) >= k.n) && (r => !r.length || r.some(k => amountOf(s, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
+// försöken som väntar på materialet (steg 15.1.216): tekniker som någon i byn kunde pröva (canThink, oppen och färdigheten) men där
+// materialet saknas (hasMaterial). Det som går åt räknas som projektens brist (projektSaknarRakna i projekt.ts), med försökets
+// värde: den nyfiknaste som kunde pröva, som i valet (forsokChans), högst 1
+export function forsokSaknar(s: State, matDygn: number, vedDygn: number): { k: string[]; b: number }[] {
+  const ut: { k: string[]; b: number }[] = [];
+  for (const t of TEKNIK) {
+    if (!t.forsok || t.nar || !oppen(s, t) || hasMaterial(s, t)) continue;
+    let b = 0;
+    for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill) b = Math.max(b, forsokChans(s, p, matDygn, vedDygn) / TEKTAL.forsokChans);
+    if (b > 0) ut.push({ k: forbrukas(t), b: Math.min(1, b) });
+  }
+  return ut;
+}
 // hur ofta (steg 4.2.1.2): sedvanan mot nya sätt (seden nyfikenhet, Förnyelse – Tradition) och personens nyfikenhet. Bara när
 // byn har ett överskott av mat och ved (matDygn, vedDygn); farorna avgörs i valet (val.ts), där de går före
 // överskottet (steg 10.2.43): 0 utan mat och ved, 1 när maten räcker TROSKEL.forsokMat dygn och veden TROSKEL.forsokVed, däremellan efter det som räcker kortast
