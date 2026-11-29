@@ -141,7 +141,7 @@ SCENARIER.dodsorsak = {
       [`räknaren dog av rövare (${st['dog av rövare'] ?? 0}) och dog av blodförlust (${st['dog av blodförlust'] ?? 0}) räknar hen`, (st['dog av rövare'] ?? 0) === 1 && (st['dog av blodförlust'] ?? 0) >= 1],
       [`de levande fick upplevelsen att ha mist någon i en strid (${stupade})`, stupade > 0],
       [`kallbranden i vargbettet: dog ${q.cause}`, satt2 === 'kallbrand' && q.cause === 'av kallbrand efter vargarnas bett'],
-      [`såret ur en olycka: dog ${o.cause}`, satt3 === 'blod' && o.cause === 'av blodförlust'],
+      [`såret ur en olycka: dog ${o.cause}`, satt3 === 'blod' && o.cause === 'av blodförlust efter en olycka'], // steg 15.1.197
     ];
   },
 };

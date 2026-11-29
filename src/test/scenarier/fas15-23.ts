@@ -33,3 +33,29 @@ SCENARIER.storsar = {
     ];
   },
 };
+
+SCENARIER.sarefter = {
+  text: 'Steg 15.1.197: dödsorsaken säger vad som hände också efter björnen, jakten och olyckan: den som förblöder av ett sår från björnen dog "av blodförlust efter björnens anfall", från ett vildsvin "efter en strid med ett vildsvin" och från en olycka "efter en olycka". Varje orsak som kan stå som ett sårs o har efter (vakten i testerna)',
+  kor: () => {
+    const prov = (o: SIM.Dodsorsak) => {
+      const s = SIM.createState(6, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= 20)!;
+      SIM.HALSA_PROV.grov = true;
+      SIM.skada(s, p, 'benV', 'sticksar', 0.95, o, 'i ett prov', true);
+      SIM.HALSA_PROV.grov = false;
+      let satt: SIM.Dodsorsak | undefined;
+      for (let m = 0; m < 48 * 60 && !satt; m++) { s.now += 60e3; satt = SIM.halsaSteg(s, p, 60); }
+      if (satt) SIM.die(s, p, satt);
+      return p.cause ?? '(lever)';
+    };
+    const bjorn = prov('bjorn'), jakt = prov('jakt'), olycka = prov('olycka');
+    // orsakerna som kan stå som ett sårs o: de som skada() får (strid, brand, tornado, resan, olyckorna, jakten)
+    const kan: SIM.Dodsorsak[] = ['drap', 'rovare', 'varg', 'bjorn', 'jakt', 'olycka', 'brand', 'tornado', 'bistick', 'drunkning'];
+    const utan = kan.filter(k => !SIM.DODSORSAKER[k].efter);
+    return [
+      [`björnens sår: dog ${bjorn}`, bjorn === 'av blodförlust efter björnens anfall'],
+      [`vildsvinets sår: dog ${jakt}`, jakt === 'av blodförlust efter en strid med ett vildsvin'],
+      [`olyckans sår: dog ${olycka}`, olycka === 'av blodförlust efter en olycka'],
+      [`alla orsaker som kan stå som ett sårs o har efter (${utan.join(', ') || 'alla'})`, !utan.length],
+    ];
+  },
+};
