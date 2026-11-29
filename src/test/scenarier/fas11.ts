@@ -1579,7 +1579,9 @@ SCENARIER.radort = {
     const ggAv = (e: SIM.VarldPlats, g: { nr: number }) => SIM.varldPlatsNr(vl, g.nr)!.grannar!.map(y => y.nr).find(n => n !== e.nr && !e.grannar!.some(x => x.nr === n));
     const r = vl.rader!.find(x => { const e = SIM.byPlats(vl, x.nr); return SIM.lever(vl, x) && (e?.grannar?.length ?? 0) > 1 && ggAv(e!, e!.grannar![0]!) !== undefined; })!, egen = SIM.byPlats(vl, r.nr)!;
     const g = egen.grannar![0]!, gg = ggAv(egen, g);
-    const langt = vl.platser!.find(q => q.nr !== egen.nr && !egen.grannar!.some(x => x.nr === q.nr) && !egen.grannar!.some(x => SIM.varldPlatsNr(vl, x.nr)?.grannar?.some(y => y.nr === q.nr)))!;
+    // långt borta: utanför grannätet och grannarnas grannät, och längre än närområdet (ORT.narDygn, steg 15.1.28) från byn och grannarna
+    const narO = (q: SIM.VarldPlats, h?: { x: number; y: number }) => !!h && Math.hypot(q.x - h.x, q.y - h.y) <= SIM.ORT.narDygn * SIM.VARLD.gangPerDygn;
+    const langt = vl.platser!.find(q => q.nr !== egen.nr && !egen.grannar!.some(x => x.nr === q.nr) && !egen.grannar!.some(x => SIM.varldPlatsNr(vl, x.nr)?.grannar?.some(y => y.nr === q.nr)) && !narO(q, egen) && !egen.grannar!.some(x => narO(q, SIM.varldPlatsNr(vl, x.nr))))!;
     const fore = SIM.radKanner(vl, r, langt.nr);
     SIM.radBesoker(vl, r.nr, langt.nr); SIM.radBesoker(vl, r.nr, langt.nr);
     // en handlare från en grannby besöker huvudbyn
@@ -2882,16 +2884,18 @@ SCENARIER.handlarlast = {
     h.varor.push({ k: 'ved', n: 5 });
     korTills(s, () => !s.handlare, 3 * 86400);
     const hem = vl.farder!.find(x => x.id === f.id)!;
-    const ved0 = SIM.radHar(r, SIM.gruppAv('ved')!), s1 = r.tal.silver, bar = hem?.silver ?? -1;
+    // det hen bär hem (det köpta kan hen ha sålt vidare till byn under besöket) läggs i radens förråd
+    const hemG = [...new Set((hem?.hem ?? []).map(w => SIM.gruppAv(w.k)).filter((g): g is SIM.VarugruppId => !!g))];
+    const har1 = Object.fromEntries(hemG.map(g => [g, SIM.radHar(r, g)])), s1 = r.tal.silver, bar = hem?.silver ?? -1;
     if (hem) SIM.KOHANDELSER.fardHem(s, vl, fardPost(vl, f, 'fardHem')!);
-    const hemma = !!hem && r.tal.silver === s1 + bar && SIM.radHar(r, SIM.gruppAv('ved')!) > ved0;
+    const hemma = !!hem && hemG.length > 0 && r.tal.silver === s1 + bar && hemG.every(g => SIM.radHar(r, g) > har1[g]!);
     return [
       [`lasten är sådant byns tekniker kan göra (${lastText})`, kan],
       [`lasten och ${last?.silver} silver dras ur raden när hen går`, dragit],
       ['lasten är hela saker', hela],
       ['en by utan något över ger ingen last', fattig],
       ['hen har lasten i huvudbyn', samma],
-      [`det hen har kvar och köpt går hem till raden (${bar} silver)`, hemma],
+      [`det hen har kvar och köpt går hem till raden (${bar} silver, ${hemG.join(', ')})`, hemma],
     ];
   },
 };
@@ -3286,6 +3290,7 @@ SCENARIER.varldsanfall = {
     const flockar = (q: SIM.State): SIM.Rovarflock[] => [q.rovare, ...(q.rovareFler ?? [])].filter((x): x is SIM.Rovarflock => !!x);
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.syn && SIM.byPlats(vl, x.nr)?.grannar?.some(g => g.nr === SIM.byPlats(vl, vl.huvud!)?.nr))!;
     r.tal.folk = 40; r.tal.styrka = 20;
+    vl.farder = (vl.farder ?? []).filter(x => x.fran !== r.nr); // grannens färder är hemma, så att de vuxna kan gå (de som är ute räknas bort, steg 15.1.73)
     const c = SIM.byCtx(s, vl, r, h);
     c.rel = -80; c.led = { ...(c.led ?? {} as Record<SIM.Stat, number>), aggression: 19 }; c.krig = 1;
     const sty = h.tal.styrka; h.tal.styrka = 2; const pSvag = SIM.BYHANDLINGAR.plundra.poang(c); h.tal.styrka = 40; const pStark = SIM.BYHANDLINGAR.plundra.poang(c); h.tal.styrka = sty;
@@ -3571,6 +3576,7 @@ SCENARIER.kartkvalitet = {
     // hela kedjan: en ritare utan färdighet och en mästare ritar många kartor
     for (const r of v) { r.sorg = []; r.bedrift = undefined; r.intryck = []; }
     s.ting = SIM.tingOf(s).filter(t => !t.skrift && !t.delar);
+    if (s.styre) s.styre.lagar = []; // utan skrifterna vill den som skriver skriva ner byns lagar först (lagLust i skrift.ts); här prövas kartan
     while (SIM.lightLevel(s.now) < 1) s.now += SIM.HOUR;
     const kr = SIM.addTool(s, 'lerkruka_liten', p); kr.hos = undefined;
     const rykten = (r: SIM.Person, skill: number) => {
@@ -3942,11 +3948,11 @@ SCENARIER.uppdragminne = {
     p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
     const q = narmasteBy(vl, hem);
     SIM.larOrt(s, p, q.nr, SIM.O_KANT, 1);
-    const u = utlysFor(s, p, 'hjalp', q, 30);
+    const u = utlysFor(s, p, 'hjalp', q, 100); // belöningen är värd mer än att se en ny plats i testbyns värld
     const sl = SIM.samlaResa(s, p, SIM.resaPlan(s, p, 99, 99)!)!;
     const silver0 = sl.pack.silver ?? 0;
     SIM.uppdragFram(s, sl, s.now); SIM.hjalpSlut(s, sl, s.now); // hjälpen avgörs när sällskapet vänder (steg 11.13.23)
-    const klart = sl.utfall?.hur === 'klart' && (sl.pack.silver ?? 0) - silver0 === 30 && !SIM.uppdragNr(vl, u.id);
+    const klart = sl.utfall?.hur === 'klart' && (sl.pack.silver ?? 0) - silver0 === 100 && !SIM.uppdragNr(vl, u.id);
     const dag = sl.dagbok.some(d => d[2] === 'uppdrag');
     // ett andra sällskap som kommer sent finner inget
     const sl2 = { ...sl, pack: {}, dagbok: [], utfall: undefined } as SIM.Sallskap;
@@ -3960,7 +3966,7 @@ SCENARIER.uppdragminne = {
     const sl3 = { ...sl, mal: SIM.byPlats(vl, r.nr)!.nr, uppdrag: undefined, pack: {}, dagbok: [], utfall: undefined } as SIM.Sallskap;
     SIM.uppdragFram(s, sl3, s.now + SIM.HOUR);
     return [
-      [`hjälpen ges framme och belöningen (30 silver) läggs i packningen; uppdraget är borta`, klart],
+      [`hjälpen ges framme och belöningen (100 silver) läggs i packningen; uppdraget är borta`, klart],
       ['det står i dagboken', dag],
       [`den som kommer sent finner inget (${sl2.utfall?.hur})`, sl2.utfall?.hur === 'tomt'],
       [`hemma berättas det i krönikan: "${krn?.[1] ?? ''}"`, !!krn && (s.stat?.['uppdrag berättat'] ?? 0) > log0],
@@ -4147,7 +4153,7 @@ SCENARIER.uppdragrykte = {
     p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
     const q = narmasteBy(vl, hem);
     SIM.larOrt(s, p, q.nr, SIM.O_KANT, 1);
-    utlysFor(s, p, 'hjalp', q, 30);
+    utlysFor(s, p, 'hjalp', q, 100); // belöningen är värd mer än att se en ny plats i testbyns värld
     const sl = SIM.samlaResa(s, p, SIM.resaPlan(s, p, 99, 99)!)!;
     SIM.uppdragFram(s, sl, s.now); SIM.hjalpSlut(s, sl, s.now);
     // en bybo hemma står bredvid när sällskapet kommer hem
@@ -4348,7 +4354,8 @@ SCENARIER.silvergruva = {
     // ett sällskap vid gruvan
     const g = gruvor.sort((a, b) => Math.hypot(a.x - hem.x, a.y - hem.y) - Math.hypot(b.x - hem.x, b.y - hem.y)).find(q => SIM.vagDygn(s, hem.y * v.w + hem.x, q.y * v.w + q.x));
     const [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.ageOf(q, s.now) < 50 && SIM.kanGa(q));
-    const vattna = (x: SIM.State) => { const w = SIM.varldMark(x)!; for (const i of SIM.vagDygn(x, hem.y * w.w + hem.x, g!.y * w.w + g!.x)!.rutor) w.flod[i] = w.flod[i] || 1; }; // bäckar längs vägen och vid gruvan: utan vatten törstar de som bryter (steg 15.1.89) och vattnet tar bärförmågan (15.1.88); här prövas gruvan
+    const vagR = SIM.vagDygn(s, hem.y * v.w + hem.x, g!.y * v.w + g!.x)!.rutor; // vägen räknas i byn före kopian, så att kopians vatten räknas med bäckarna (vattnet minns marken per värld)
+    const vattna = (x: SIM.State) => { const w = SIM.varldMark(x)!; for (const i of vagR) w.flod[i] = w.flod[i] || 1; }; // bäckar längs vägen och vid gruvan: utan vatten törstar de som bryter (steg 15.1.89) och vattnet tar bärförmågan (15.1.88); här prövas gruvan
     const ny = (nere?: number) => {
       const s2 = SIM.cloneState(s); vattna(s2);
       const sl = SIM.nyttSallskap(s2, s2.people.find(q => q.id === a!.id)!, g!.nr, 'hamta')!;

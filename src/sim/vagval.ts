@@ -45,8 +45,12 @@ export function kostnader(vl: Varlden, v: VarldMark, fs: Fardsatt): Float32Array
 // (en ruta vid en flod, en sjö eller en myr; havet är salt), i steg om en ruta på slätten, och när det är längre än
 // vätskan räcker (VATTENKROK, i klocktid) kostar varje ruta 1 + VAGVAL.vatten gånger sin gångkostnad. Vägen går då hellre förbi vatten när en sträcka
 // annars blir för torr, och gör bara små omvägar. Vägens kostnad, som restiden räknas ur, är gångens (gangKostnad)
+// Samma vatten gäller för alla resor (resa.ts dricker där: rutaVid och vattenVid där), så att vägen som valts förbi vattnet
+// också är den där resenärerna dricker
 const vattenCache = new WeakMap<VarldMark, Uint8Array>();
-function vattenVid(v: VarldMark): Uint8Array {
+// marken i världen ändras inte i spelet; ett prov som ändrar den säger det, så att vattnet räknas om
+export const markAndrad = (v: VarldMark) => { vattenCache.delete(v); };
+export function vattenVid(v: VarldMark): Uint8Array {
   let t = vattenCache.get(v);
   if (t) return t;
   const n = v.w * v.h, vat = (i: number) => !!v.flod[i] || VARLDMARK[MARK_IDS[v.mark[i]]].vatten;
