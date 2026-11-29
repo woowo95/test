@@ -231,7 +231,7 @@ const mulberry = (frö: number) => () => { frö = (frö + 0x6D2B79F5) | 0; let t
 
 // vakarna (steg 13.1.15): ett hål i isen börjar om från 0 cm och fryser igen som resten av sjön
 SCENARIER.vak = {
-  text: 'Vakarna (steg 13.1.15, is.ts): ett hål som huggits upp är en vak där isen börjar om från 0 cm och växer igen som resten av sjön; den som har en yxa men ingen isborr når vattnet genom vaken när sjöns is är 40 cm, och vaken är borta när isen går upp',
+  text: 'Vakarna (steg 13.1.15, is.ts): ett hål som huggits upp är en vak där isen börjar om från 0 cm och växer igen som resten av sjön; den som har en yxa men ingen isborr når vattnet genom vaken när sjöns is är 40 cm, en vak som ingen hugger i fryser igen till en del av isens tjocklek runt omkring och är borta, medan en vak som används hålls öppen (steg 15.1.219), och vaken är borta när isen går upp',
   kor: () => {
     const s = SIM.createState(1, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
     SIM.addTool(s, 'yxa', p);
@@ -251,6 +251,14 @@ SCENARIER.vak = {
     s.now = Date.parse('2027-01-10T08:00:00+01:00'); s.is = { vatten: 0, cm: 5, vakar: [{ x: plats.x, y: plats.y, cm: 0 }] } as typeof s.is;
     let igen: number | undefined;
     for (let h = 1; h <= 6 * 24 && igen === undefined; h++) { s.now += SIM.HOUR; SIM.stepIs(s, 1); if (!s.is!.vakar) igen = h; }
+    // en vak i tjock is fryser igen när ingen hugger i den, och en vak som används hålls öppen (steg 15.1.219)
+    const tjock = (hugg: boolean) => {
+      s.now = Date.parse('2027-01-10T08:00:00+01:00'); s.is = { vatten: 0, cm: 40, vakar: [{ x: plats.x, y: plats.y, cm: 0 }] } as typeof s.is;
+      let h = 1;
+      for (; h <= 5 * 24 && s.is!.vakar; h++) { s.now += SIM.HOUR; SIM.stepIs(s, 1); if (hugg && h % 12 === 0) SIM.halGjort(s, p, plats.x, plats.y); }
+      return { h, kvar: !!s.is!.vakar, sjo: s.is!.cm };
+    };
+    const ensam = tjock(false), anvand = tjock(true);
     s.is!.cm = 0.01; s.is!.vatten = 0; s.now = Date.parse('2027-05-15T12:00:00+02:00'); SIM.stepIs(s, 24);
     return [
       [`utan vak och utan isborr når yxan inte genom 40 cm is (${utanVak.val ?? 'inget'}, vatten ${utanVak.na})`, !utanVak.val && !utanVak.na && !utanVak.spot],
@@ -258,6 +266,8 @@ SCENARIER.vak = {
       [`genom den nyss huggna vaken når hen vattnet utan att hugga (${medVak.val ?? 'inget hål behövs'}, ${medVak.min} minuter, platsen ${medVak.spot ? `${medVak.spot.x},${medVak.spot.y}` : 'ingen'})`, !medVak.val && medVak.na && !!medVak.spot && Math.hypot(medVak.spot.x - plats.x, medVak.spot.y - plats.y) <= SIM.IS.vakNara && medVak.min === 0],
       [`i kylan växer vaken från ${fore} till ${efter.toFixed(2)} cm, fortare än sjön (${sjoVaxt.toFixed(2)} cm), och blir inte tjockare än sjön`, kallt && efter > fore && efter - fore > sjoVaxt && efter <= s.is!.cm + 50],
       [`vaken som höggs i tunn is har frusit igen efter ${igen === undefined ? 'mer än sex dygn' : `${(igen / 24).toFixed(1)} dygn`} i istiden`, igen !== undefined && igen <= 6 * 24],
+      [`en vak i 40 cm is som ingen hugger i har frusit igen efter ${ensam.kvar ? 'mer än fem dygn' : `${(ensam.h / 24).toFixed(1)} dygn`} (sjön ${ensam.sjo.toFixed(1)} cm)`, !ensam.kvar],
+      [`en vak som det huggs i två gånger om dygnet hålls öppen hela istiden (fem dygn) (${anvand.kvar ? 'öppen' : `frös efter ${(anvand.h / 24).toFixed(1)} dygn`})`, anvand.kvar],
       [`när isen gått upp finns ingen vak kvar (${s.is!.cm} cm, ${s.is!.vakar?.length ?? 0} vakar)`, s.is!.cm === 0 && !s.is!.vakar],
     ];
   },
