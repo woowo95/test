@@ -61,3 +61,26 @@ SCENARIER.agg = {
     ];
   },
 };
+
+SCENARIER.familjemat = {
+  text: 'Steg 15.1.228: familjens mat före byns. Den som äter tar sitt eget först, sedan familjens och sedan byns (takeOrder, som Eget i förrådet säger), och det ett barn äter av förälderns mat är en gåva. En som inte är familj äter inte av den',
+  kor: () => {
+    const { MAT, setAmount, put, ownsAmount } = SIM;
+    const s = SIM.createState(1, START), folk = SIM.living(s);
+    const barn = folk.find(p => p.mother !== undefined && folk.some(q => q.id === p.mother))!, mor = folk.find(q => q.id === barn.mother)!;
+    const annan = folk.find(q => q !== barn && q !== mor && q.partner !== mor.id && !SIM.isKin(q, mor) && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const ata = (p: SIM.Person) => { setMat(s, {}); setAmount(s, 'rotter', 10); put(s, 'kott', 4, { [mor.id]: 4 }); s.stat = {}; p.hunger = 0.2; MAT.anvand(s, p); return { kott: 4 - SIM.amountOf(s, 'kott'), rot: 10 - SIM.amountOf(s, 'rotter'), morsKott: ownsAmount(s, mor, 'kott') }; };
+    const op0 = SIM.getRel(s, barn, mor).op;
+    const b = ata(barn), gava = (s.stat?.gava_familjemat as number) ?? 0, op1 = SIM.getRel(s, barn, mor).op;
+    const a = ata(annan);
+    // ordningen: eget, familjens, byns, andras (till sig själv), och byns först till byns eld och hus
+    const ordn = SIM.takeOrder(s, barn, { [SIM.BYN]: 5, [mor.id]: 5, [barn.id]: 5, [annan.id]: 5 }, 20).map(([o]) => o === SIM.BYN ? 'byn' : o === barn.id ? 'eget' : o === mor.id ? 'familj' : 'andra');
+    const gem = SIM.takeOrder(s, barn, { [SIM.BYN]: 5, [mor.id]: 5, [barn.id]: 5 }, 15, true).map(([o]) => o === SIM.BYN ? 'byn' : o === barn.id ? 'eget' : 'familj');
+    return [
+      [`barnet äter förälderns kött (${b.kott.toFixed(2)}) i stället för byns rötter (${b.rot.toFixed(2)})`, b.kott > 0 && b.rot === 0],
+      [`det räknas som en gåva (${gava.toFixed(2)}), och barnet tycker bättre om föräldern (${op0} → ${op1})`, gava > 0 && op1 > op0],
+      [`en som inte är familj äter byns rötter (${a.rot.toFixed(2)}) och inte förälderns kött (${a.kott.toFixed(2)})`, a.kott === 0 && a.rot > 0],
+      [`till sig själv: ${ordn.join(', ')}; till byn: ${gem.join(', ')}`, ordn.join() === 'eget,familj,byn,andra' && gem.join() === 'byn,eget,familj'],
+    ];
+  },
+};

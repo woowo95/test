@@ -11,14 +11,14 @@ import { baraForvar, delarAv, forvarAt, isKlar, nastaAv, sittAt, stationAt, stat
 import { eldDef } from './stationseld';
 import { faltAt } from './odling';
 import { ruttSmuts } from './smuts';
-import { ALDER, KROPP, alive, byId, count, isSick, living, stat, ageOf, log } from './folk';
+import { ALDER, KROPP, alive, byId, count, isKin, isSick, living, stat, ageOf, log } from './folk';
 import { matOrdning } from './naring';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { MATERIAL, bitAt, blocked, isWall, lagretsMitt, roofed } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
-import { BYN, Del, addDel, kyrkaId, sumOf, takeOrder } from './egendom';
+import { BYN, Del, addDel, kyrkaId, matGavaKrok, sumOf, takeOrder } from './egendom';
 import { FOOD, SAKER, SAK_LIST, isFood, isTool, rutaOf, sakNamn, viktOf, iSlag } from './saker';
 import { balans } from './balans';
 import { flodHotad, iVattnetNu, narmasteLand, underMinnet } from './sjo';
@@ -973,14 +973,25 @@ function ordning(s: State, p: Person) {
   for (const k of o) (skickAv(s, k) < krav ? skamd : bra).push(k);
   return skamd.length ? [...bra, ...skamd] : o;
 }
-export const forstaMat = (s: State, p: Person) => ordning(s, p).find(k => mayTake(s, p, k) >= 1 && ataKan(s, p, k));
+// familjens del av slaget k som p får ta till sig själv (steg 15.1.228): partnerns och släktens, i samma krets som takeOrder
+export function familjens(s: State, p: Person, k: string) {
+  const d = agOf(s, k); let n = 0;
+  if (d) for (const o in d) { const q = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (q && alive(q) && (q.partner === p.id || isKin(q, p))) n += d[o]; }
+  return n;
+}
+// den mat p får äta: sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228)
+const matKan = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
+export const forstaMat = (s: State, p: Person) => ordning(s, p).find(k => matKan(s, p, k) >= 1 && ataKan(s, p, k));
 export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
   for (const k of p ? ordning(s, p) : FOOD) {
     if (n - got <= 1e-12) break;
     if (p && !ataKan(s, p, k)) continue;
-    const hand = fran ? 0 : iBordan(p, k), v = Math.min(n - got, amountOf(s, k) + hand, takeLimit(s, k, p, fran) + hand); // med det hen bär (steg 11.1.77)
-    if (v > 1e-12) { const r = takeOwn(s, k, v, p, false, fran?.id); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n; }
+    const hand = fran ? 0 : iBordan(p, k), v = Math.min(n - got, amountOf(s, k) + hand, (p && !fran ? matKan(s, p, k) : takeLimit(s, k, p, fran)) + hand); // med det hen bär (steg 11.1.77)
+    if (v > 1e-12) {
+      const r = takeOwn(s, k, v, p, false, fran?.id); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
+      if (p && !fran) for (const o in r.ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && r.ag[o] > 1e-9) matGavaKrok.f(s, g, p, k, r.ag[o]); } // familjens mat (steg 15.1.228)
+    }
     if (p && !fran && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
       if (n - got <= 1e-12) break;
       const m = Math.min(n - got, ownsId(s, o, k));

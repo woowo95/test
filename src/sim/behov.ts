@@ -26,6 +26,7 @@ import { kroppensMat, matPerDygn } from './ekonomi';
 import { FORRADSMAL, REDSKAPMAL, arMaterial, buffert, eldReserv, villHaAv } from './forradsmal';
 import { balans } from './balans';
 import { RELT, arBast, arRivaler, minnsGava } from './relationer';
+import { matGavaKrok as egendomKrok } from './egendom';
 import { dampning, handelse, smakMat, RYKTE } from './rykten';
 import { VED, vedPerDygn } from './eld';
 import { BYTE, Part, Vara, vidLura, byteKlart, nyssBytt, flytta, gavaKlar, varorText, vardeOf, vardeAv, kartOf, gerVarde } from './byte';
@@ -267,6 +268,8 @@ export const setRanStrid = (f: typeof ranStrid) => { ranStrid = f; };
 const desperat = (s: State, p: Person, b: Behov) => { const emp = stat(p, 'empati', s.now); return emp < DELA.stjalAldrig && b.fara(s, p) > emp / DELA.stjalAldrig; };
 // så hungrig att p stjäl mat (boskapsstölden, steg 9.8.12: den svältande slaktar någon annans djur)
 export const desperatMat = (s: State, p: Person) => desperat(s, p, MAT);
+// det p äter av familjens i förrådet är en gåva från g (steg 15.1.228), som materialet som ges (takeMaterial1)
+egendomKrok.f = (s, g, p, _k, n) => { const r = getRel(s, p, g); r.op = clamp(r.op + 1, -100, 100); minnsGava(s, g, p); count(s, 'gava_familjemat', n); };
 export const isFamily = (g: Person, m: Person) => isParent(g, m) || g.partner === m.id || isKin(g, m) || arBast(g, m); // den bästa vännen delar man med som med släkt (steg 3.1.1)
 // g är vaken (familjen kan man väcka) och så nära m att m kan be g om något (familjen längre bort)
 const narvarande = (g: Person, m: Person) => { const fam = isFamily(g, m); return (g.task?.act !== 'sova' || fam) && Math.hypot(g.x - m.x, g.y - m.y) <= (fam ? DELA.fragaFamilj : DELA.fragaR); };
