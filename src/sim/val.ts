@@ -125,6 +125,7 @@ export const VAL = balans('val', {
   sokForst: 8, // nearestWanted söker först så många rutor runt byns område, sedan dubbelt så många (steg 6.2.21)
   narAvst: 4, // arbetsplatser ligger minst så många rutor från lägret ...
   narAvstAng: 5, // ... på ängen och avsides minst så många
+  narAvstStrand: 0, // ... och vid stranden: man kan fiska vid stranden inne i byn (steg 15.1.199)
   langtAvsides: 9, // ... och avsides högst så långt
   narmaste: 6, // utan särskild resurs väljs bland så många av de närmaste platserna
   gangMin: 0.7, gangSpann: 0.3, // en promenad går så här stor del av sträckan
@@ -382,7 +383,7 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   };
   // arbetsplatser räknas från byns läger (eld och lagerplatser), inte bara från elden
   const cands: { x: number; y: number; d: number; ruta?: FyndId }[] = [], mid = bynsMitt(s);
-  const min = plats === 'ang' || plats === 'avsides' ? VAL.narAvstAng : VAL.narAvst, max = plats === 'avsides' ? VAL.langtAvsides : Infinity;
+  const min = plats === 'ang' || plats === 'avsides' ? VAL.narAvstAng : plats === 'strand' ? VAL.narAvstStrand : VAL.narAvst, max = plats === 'avsides' ? VAL.langtAvsides : Infinity;
   for (let i = 0; i < VAL.provar; i++) {
     const x = Math.floor(mid.x + (rnd(s, 'val', p) - 0.5) * (2 * PLATS.dagX)), y = Math.floor(mid.y + (rnd(s, 'val', p) - 0.5) * (2 * PLATS.dagY));
     if (!inMap(x, y)) continue;
@@ -403,7 +404,12 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   cands.sort((a, b) => a.d - b.d);
   // mat: gå dit det finns mest att hämta, inte för långt bort; annars en av de närmaste platserna
   // avsides (toa): en plats var som helst mellan narAvstAng och langtAvsides, så att högarna inte bildar en ring (steg 3.6.7)
-  const c = (d.resurs ? pickSpot(s, p, d.resurs, cands, d.resurs === 'samla' ? turFor(s, p) : undefined) : plats === 'avsides' && cands.length ? cands[Math.floor(rnd(s, 'val', p) * cands.length)] : pickNarmaste(s, cands, VAL.narmaste, 'val', p)) ?? nearestWanted(s, want, plats === 'avsides' ? min : 0) ?? { x: mid.x, y: mid.y };
+  // inga platser bland de slumpade: rutorna som nearestWanted hittar, och den som söker en resurs väljer bland dem efter
+  // rikedomen som annars (steg 15.1.199)
+  const nara: { x: number; y: number; d: number }[] = [], tur = d.resurs === 'samla' ? turFor(s, p) : undefined;
+  const c = (d.resurs ? pickSpot(s, p, d.resurs, cands, tur) : plats === 'avsides' && cands.length ? cands[Math.floor(rnd(s, 'val', p) * cands.length)] : pickNarmaste(s, cands, VAL.narmaste, 'val', p))
+    ?? (d.resurs ? nearestWanted(s, want, 0, nara) && pickSpot(s, p, d.resurs, nara, tur) : undefined)
+    ?? nearestWanted(s, want, plats === 'avsides' ? min : 0) ?? { x: mid.x, y: mid.y };
   return { x: c.x + 0.5, y: c.y + 0.5 };
 }
 // samlarens tur (steg 12.1.187, turPerTimme i minne.ts): så många saker hen bär hem och hur fort hen går
@@ -417,16 +423,21 @@ function vidBanken(s: State, x: number, y: number) {
 // ingen plats hittades i närheten: den närmaste rutan som passar, var den än ligger
 // Sökningen börjar runt byns område och växer tills det bästa svaret ligger närmare än allt utanför rutan (steg 6.2.21):
 // en ruta r rutor utanför områdets rektangel ligger minst r − kant från byn. Samma svar som en sökning över hela kartan
-function nearestWanted(s: State, want: (t: number, x: number, y: number) => boolean, min = 0) {
+// alla = fylls med de rutor som passar i det sökta området (högst VAL.provar, de närmaste), så att den som söker en resurs kan
+// välja bland dem (steg 15.1.199)
+function nearestWanted(s: State, want: (t: number, x: number, y: number) => boolean, min = 0, alla?: { x: number; y: number; d: number }[]) {
   const m = getMap(s.seed), lager = bynsAvstand(s), o = omrade(s);
   for (let r = VAL.sokForst; ; r *= 2) {
     const x0 = Math.max(0, o.x0 - r), y0 = Math.max(0, o.y0 - r), x1 = Math.min(W - 1, o.x1 + r), y1 = Math.min(H - 1, o.y1 + r);
     let best: { x: number; y: number } | undefined, bd = Infinity;
+    if (alla) alla.length = 0;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * W + x, d = lager.at(i);
-      if (d < min || d >= bd || !want(m.tiles[i], x, y)) continue; // inte närmare lägret än min (toa: inte mitt i byn, steg 3.10.3)
-      bd = d; best = { x, y };
+      if (d < min || (!alla && d >= bd) || !want(m.tiles[i], x, y)) continue; // inte närmare lägret än min (toa: inte mitt i byn, steg 3.10.3)
+      alla?.push({ x, y, d });
+      if (d < bd) { bd = d; best = { x, y }; }
     }
+    if (alla && alla.length > VAL.provar) { alla.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x); alla.length = VAL.provar; }
     const hela = x0 === 0 && y0 === 0 && x1 === W - 1 && y1 === H - 1;
     if (hela || best && bd < r - OMRADE.kant) return best;
   }

@@ -33,6 +33,7 @@ import { bynKanner, kannerOrt } from './ort';
 import { SJUK, insjukna } from './sjukdom';
 import { smutsigtAtit } from './smuts';
 import { budHindrar } from './kyrka';
+import { VATTENKARL, bynsKarl, karlBehov } from './vattenho';
 
 // ---------- behovsstegen ----------
 // När någon behöver något går hen stegen i ordning: först sitt eget, sedan ett byte med någon i närheten (byten nedan),
@@ -555,6 +556,7 @@ const ensam = (s: State, k: string) => kravs(k) && tingOf(s).filter(t => t.k ===
 // Det i bäst skick, och av dem det första bland tingen
 function spare(s: State, p: Person, k: string, tot = habitTotal(p)) {
   if ((habitShare(p, actsOf(k), tot) >= 0.03 || ensam(s, k)) && ownedKind(s, p, k) < 2) return;
+  if (VATTENKARL.includes(k) && bynsKarl(s) <= karlBehov(s)) return; // byn behöver kärlen till djurens vatten (steg 15.1.198)
   const iHanden = usesTool(p.task) === k;
   let best: Ting | undefined;
   for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && !(t.hos === p.id && iHanden) && t.bar === undefined && (!best || t.c > best.c)) best = t;

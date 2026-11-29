@@ -31,7 +31,7 @@ import { kronikaBer } from './berattelser';
 // dricker = så många hela vatten djuret dricker var TAM.torstTim timme (steg 10.10.31); tal, mod och tam = artens tålighet, mod (0–1) och tamhet, som individen får sina egna kring (tamEg, steg 10.10.29);
 // pals = så stor del av binas stick som når igenom pälsen (steg 10.10.27);
 // ute = går lös i byn utan hage och fähus, så att vargen och rövarna kan ta det; fangas = det levande bytet ur en fälla som blir ett ungt djur av arten (grisen, steg 10.10.13)
-export interface TamArt { namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde: number; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number } // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
+export interface TamArt { namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde: number; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
 export const TAMDJUR = {
   hund: { namn: 'Hund', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, varde: 30, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
   far: { namn: 'Får', ord: ['ett', 'får', 'får', 'fåret'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 10, vuxen: 1, varde: 25, ikon: 'radjur', ater: 1, pals: 0.15, dricker: 1, tal: 1, mod: 0.3, tam: 1, ull: 2, unge: 'ett lamm', lev: 'levfar', spark: 0.2 },
@@ -39,7 +39,7 @@ export const TAMDJUR = {
   // kon (steg 10.10.1): äter som två får, ger mest mjölk och mest slakt, och lever längst
   ko: { namn: 'Ko', ord: ['en', 'ko', 'kor', 'kon'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, varde: 60, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1, mod: 0.5, tam: 1, mjolk: 4, unge: 'en kalv', lev: 'levko', spark: 1 },
   // dragdjuren (steg 10.10.3): oxen är billigare, starkare och långsammare och får inga ungar; hästen är dyrare och snabbare, får föl och slaktas inte
-  oxe: { namn: 'Oxe', ord: ['en', 'oxe', 'oxar', 'oxen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, varde: 50, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, lev: 'levoxe', styrka: 4, snabb: 0.7, spark: 1.2 },
+  oxe: { namn: 'Oxe', ord: ['en', 'oxe', 'oxar', 'oxen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, varde: 50, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, lev: 'levoxe', styrka: 4, snabb: 0.7, spark: 1.2, kon: 'hane' },
   // grisen (steg 10.10.13): kultingen fångas i buren och går lös i byn; ägaren ger den rester från slakten och skörden, och rötter när de inte räcker. Inga ungar
   gris: { namn: 'Gris', ord: ['en', 'gris', 'grisar', 'grisen'], foder: ['slaktrens', 'vaxtrest', 'rotter'], liv: 10, vuxen: 1, varde: 30, ikon: 'vildsvin', ater: 1, pals: 0.8, dricker: 1, tal: 1, mod: 0.6, tam: 0.7, ute: true, fangas: 'kulting', spark: 0.5 },
   hast: { namn: 'Häst', ord: ['en', 'häst', 'hästar', 'hästen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 20, vuxen: 3, varde: 80, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 0.9, mod: 0.4, tam: 0.8, unge: 'ett föl', lev: 'levhast', styrka: 3, snabb: 1, rids: true, spark: 1.2 },
@@ -73,7 +73,7 @@ export function tamEg(d: Pick<Tamdjur, 'art'> & { id?: number }): Egenskaper {
 }
 export const tamdjurOf = (s: State) => (s.tamdjur ??= []).filter(d => d.dog === undefined && d.ute === undefined); // ute: med ett sällskap på resa (steg 11.5.5, resa.ts)
 export const tamAlder = (s: State, d: Tamdjur) => (s.now - d.born) / DAY;
-export const arHona = (d: Tamdjur) => d.hona ?? d.id % 2 === 0; // äldre sparfiler: varannan efter id
+export const arHona = (d: Tamdjur) => { const k = tamArt(d.art).kon; return k ? k === 'hona' : d.hona ?? d.id % 2 === 0; }; // artens fasta kön (steg 15.1.203); äldre sparfiler: varannan efter id
 export const tamNamn = (d: Tamdjur) => tamArt(d.art).namn;
 // ett nytt djur av arten, fött nu (eller born), ägt av agare
 export function nyttTamdjur(s: State, art: TamArtId, x: number, y: number, agare?: number, born = s.now): Tamdjur {
@@ -81,7 +81,7 @@ export function nyttTamdjur(s: State, art: TamArtId, x: number, y: number, agare
   // slumpas ur byn och id:t (steg 10.2.42), utan att dra ur någon slumpföljd
   const l = (s.tamdjur ??= []), id = TAM_ID0 + Math.max(s.nextTam ?? 0, l.reduce((m, d) => Math.max(m, d.id - TAM_ID0 + 1), 0));
   s.nextTam = id - TAM_ID0 + 1;
-  const d: Tamdjur = { id, art, born, hunger: 0, x, y, agare, hona: hash3(s.seed, id, 0x7a6d) < 0.5 };
+  const kon = tamArt(art).kon, d: Tamdjur = { id, art, born, hunger: 0, x, y, agare, hona: kon ? kon === 'hona' : hash3(s.seed, id, 0x7a6d) < 0.5 }; // en art med fast kön (oxen, steg 15.1.203)
   l.push(d); count(s, `tam_${art}`);
   if (forstaGang(s, 'forstaTamdjur')) { // byns första tamdjur: krönikan (steg 12.1.135) och notisen (steg 12.1.137)
     const a = tamArt(art), q = agare !== undefined ? byId(s, agare) : undefined;
@@ -108,6 +108,9 @@ export function tamDor(s: State, d: Tamdjur, orsak: string) {
 // det djuret äter som också är mat åt människorna (hundens kött) ges inte när byn svälter, efter samma mått som valet av aktivitet (steg 10.2.1)
 export const foderFor = (s: State, p: Person, d: Tamdjur) => { const svalt = farorNu(s).svalt; return tamArt(d.art).foder.find(k => getable(s, p, k) >= 1 && !(svalt && isFood(k))); };
 
+// det gamla djuret (över GAMMAL_FRAN av livet) dör av ålder med chansen dorAvAlderTim i timmen (steg 15.1.225 läser den)
+export const GAMMAL_FRAN = 0.8;
+export const dorAvAlderTim = (a: TamArt) => 1 / (a.liv * 0.4 * 24);
 // en timme för djuren: hungern växer, det svultna och det gamla dör. dt: sekunderna sedan sist (steg 12.1.107)
 export function stepTamdjur(s: State, dt = 3600) {
   const tim = dt / 3600;
@@ -116,7 +119,7 @@ export function stepTamdjur(s: State, dt = 3600) {
     d.svalt = d.hunger >= 1 ? (d.svalt ?? 0) + tim : 0;
     if (d.svalt >= TAM.svaltTim * tamEg(d).talighet) { tamDor(s, d, 'svalt'); continue; } // det tåliga djuret tål svälten längre (steg 10.10.29)
     const a = tamArt(d.art), alder = tamAlder(s, d);
-    if (alder > a.liv * 0.8 && chansPer(s, 1 / (a.liv * 0.4 * 24), 3600, dt, 'tamdjur')) { tamDor(s, d, 'alder'); continue; }
+    if (alder > a.liv * GAMMAL_FRAN && chansPer(s, dorAvAlderTim(a), 3600, dt, 'tamdjur')) { tamDor(s, d, 'alder'); continue; }
     if (d.art === 'hund') stepHund(s, d, tim);
   }
 }
