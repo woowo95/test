@@ -30,6 +30,11 @@ export const GRAFER: Record<string, Graf> = { // i den ordning de står i Byns t
   resor: { namn: 'Resor', serier: [{ tal: 'resor', farg: 'skiffer' }], enhet: 'st', forkl: 'Hur många sällskap som rest ut i världen och kommit hem sedan byns början.' },
   bocker: { namn: 'Böcker', serier: [{ tal: 'bocker', farg: 'senap' }], enhet: 'st', forkl: 'Hur många böcker byn börjat skriva sedan dess början.' },
   jarn: { namn: 'Järn och kol', serier: [{ namn: 'Järn per år', farg: 'rost', punkter: () => historikPerAr(s, 'jarn') }, { namn: 'Kol per år', farg: 'skiffer', punkter: () => historikPerAr(s, 'kol') }], enhet: 'st', forkl: 'Hur mycket järn som blåsts i blästerugnen och hur mycket kol som kolats i milan det senaste året.' }, // steg 13.1.13
+  // fyra grafer till (steg 15.2.6): när byn fick sitt järn och sin första krog
+  jarnGjort: { namn: 'Järn', serier: [{ tal: 'jarnGjort', farg: 'rost' }], enhet: 'st', forkl: 'Hur mycket järn byn fått fram sedan dess början: blåst i blästerugnen och smitt om av skrot.' },
+  torv: { namn: 'Torv', serier: [{ tal: 'torv', farg: 'jord' }], enhet: 'st', forkl: 'Hur mycket torv som grävts i myren sedan byns början.' },
+  foretag: { namn: 'Företag', serier: [{ tal: 'foretag', farg: 'skiffer' }], enhet: 'st', forkl: 'Hur många företag det finns i byn: krogar, affärer och verkstäder som säljer till de andra.' },
+  foretagSalt: { namn: 'Sålt i företagen', serier: [{ namn: 'Sålt per år', farg: 'senap', punkter: () => historikPerAr(s, 'foretagSalt') }], enhet: 'st', forkl: 'Hur mycket företagen sålt det senaste året.' },
   matlagning: { namn: 'Matlagningen', serier: [{ tal: 'grillat', farg: 'senap' }, { tal: 'brant', farg: 'rost' }], enhet: 'st', forkl: 'Hur mycket mat som grillas och hur mycket som bränns vid elden. En ovan kock bränner mer, och den som lagat mat länge bränner mindre.' }, // det som grillats och bränts (steg 9.2.62)
 };
 

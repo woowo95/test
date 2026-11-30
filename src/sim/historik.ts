@@ -52,6 +52,12 @@ export const HISTORIK_TAL: { id: string; namn: string; hur: 'snitt' | 'sist'; va
   // järnet (steg 13.1.13): järnet som blåsts och kolet som kolats sedan byns början, ur byns statistik när en bränning töms
   { id: 'jarn', namn: 'Järn sedan byns början', hur: 'sist', varde: s => (s.stat?.brant_jarn as number) ?? 0 },
   { id: 'kol', namn: 'Kol sedan byns början', hur: 'sist', varde: s => (s.stat?.brant_kol as number) ?? 0 },
+  // fyra tal till (steg 15.2.6): järnet byn fått fram (blåst och omsmitt) och torven som grävts sedan byns början, hur många
+  // företag det finns just nu och det företagen sålt sedan byns början (grafen visar det per dygn), ur byns statistik när det händer
+  { id: 'jarnGjort', namn: 'Järn gjort sedan byns början', hur: 'sist', varde: s => ((s.stat?.brant_jarn as number) ?? 0) + ((s.stat?.jarnOmsmitt as number) ?? 0) },
+  { id: 'torv', namn: 'Torv grävd sedan byns början', hur: 'sist', varde: s => (s.stat?.torvGravd as number) ?? 0 },
+  { id: 'foretag', namn: 'Företag', hur: 'snitt', varde: s => s.foretag?.length ?? 0 },
+  { id: 'foretagSalt', namn: 'Sålt i företagen sedan byns början', hur: 'sist', varde: s => (s.stat?.foretagSalt as number) ?? 0 }, // foretagSalt räknas av forstaGang vid varje köp (kassa.ts)
 ];
 
 const ny = (): Historik => ({ tal: HISTORIK_TAL.map(t => t.id), tim: [], dygn: [], kronika: [] });

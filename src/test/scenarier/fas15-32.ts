@@ -1,8 +1,11 @@
 // Scenarier för fas 15, grupp 32 (steg 15.2.1–15.2.4 och 15.2.6).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, medBank, nyInvanare } from './hjalp';
+import { SCENARIER, klockan, medBank, nyInvanare, utanWebblasare } from './hjalp';
 import { myrBy } from './fas12';
+import { foretagBy } from './fas14';
+import { GRAFER, grafHtml } from '../../ui/graf';
+import { setByn } from '../../ui/lage';
 
 // de ämnen två personer pratar om under så många minuter i följd (samtalAmne väljer bland det som passar läget)
 function amnenFor(s: SIM.State, a: SIM.Person, b: SIM.Person, min = 240) {
@@ -158,6 +161,52 @@ SCENARIER.avvikarrad = {
       [`den som bara talat en gång får ingen rad (${kort.avvik?.n ?? 0} gång)`, kort.avvik?.n === 1 && !rader().some(r => r[1].includes(kort.name))],
       ['raden hör till Styre', !!SIM.KRONIKA_KAT.find(c => c.id === 'styre')?.slag.includes('k_avvikare')],
       ['mallen har åtta varianter', (SIM.BERATTELSER as Record<string, unknown[]>).k_avvikare!.length >= 8],
+    ];
+  },
+};
+
+// fyra nya tal i historiken (steg 15.2.6)
+SCENARIER.historiktal = {
+  lang: true,
+  text: 'Steg 15.2.6: fyra nya tal i historiken med var sin graf i Byns tal: järnet byn gjort (blåst och omsmitt) och torven som grävts sedan byns början, antalet företag just nu och det företagen sålt per dygn (ett år i spelet), ur byns statistik när det händer',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.createState(1, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    klockan(s, 10); Object.assign((p.tek ??= {}), { blasterugn: 1, smedja: 1 });
+    const serie = (id: string) => SIM.historikSerie(s, id).at(-1)?.[1];
+    SIM.historikSteg(s); const jarn0 = serie('jarnGjort'), torv0 = serie('torv');
+    // en blåsning som gav sex järn och ett omsmide av skrot
+    const ugn = medBank(s, 'blasterugn'), d = SIM.BRANNINGAR.blasterugn;
+    SIM.setStock(s, { malm: d.in.malm, kol: d.in.kol });
+    const tk = () => ({ act: 'blasa', phase: 'do', tx: ugn.x, ty: ugn.y, until: s.now, carry: 0, why: '', ref: ugn.id } as SIM.Task);
+    SIM.branningKlar(s, p, tk()); const b = SIM.branningI(s, ugn)!; b.sedd = 7; s.now = b.slut; SIM.branningKlar(s, p, tk());
+    const sm = medBank(s, 'smedja'); SIM.setStock(s, { jarnskrot: SIM.JARNSAK.omSkrot, kol: 4 });
+    const om = { act: 'smida', phase: 'do', tx: sm.x, ty: sm.y, until: s.now, carry: 0, why: '', tool: 'jarn', ref: sm.id } as SIM.Task;
+    p.task = om; SIM.smidaKlar(s, p, om); p.task = undefined;
+    // en tur torv
+    SIM.torvGravd(s, p, { act: 'torv', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' } as SIM.Task);
+    s.now += SIM.HOUR; SIM.historikSteg(s);
+    const jarn1 = serie('jarnGjort'), torv1 = serie('torv');
+    // företagen: en by med ett företag som säljer
+    const fb = foretagBy(), fs = fb.s;
+    for (const q of fb.vux) { q.hunger = 0.25; q.task = undefined; }
+    fb.p.task = undefined; fb.p.hunger = 1;
+    const salt = () => (fs.stat?.foretagSalt ?? 0) as number, salt0 = salt();
+    SIM.historikSteg(fs); const saltH0 = SIM.historikSerie(fs, 'foretagSalt').at(-1)?.[1] ?? 0;
+    for (let j = 0; j < 3600 && salt() < salt0 + 1; j++) { fs.now += 2000; SIM.step(fs, 2); }
+    SIM.historikSteg(fs);
+    const antal = SIM.historikSerie(fs, 'foretag').at(-1)?.[1], saltH = SIM.historikSerie(fs, 'foretagSalt').at(-1)?.[1];
+    const perAr = SIM.historikPerAr(fs, 'foretagSalt').at(-1)?.[1];
+    setByn(s);
+    const graf = ['jarnGjort', 'torv', 'foretag', 'foretagSalt'].every(k => !!GRAFER[k] && grafHtml(k).includes(GRAFER[k]!.namn));
+    const rad = ['jarnGjort', 'torv', 'foretag', 'foretagSalt'].every(k => SIM.HISTORIK_TAL.some(t => t.id === k));
+    return [
+      [`järnet byn gjort: ${jarn0} före, ${jarn1} efter en blåsning med sex järn och ett omsmide`, jarn0 === 0 && jarn1 === d.ut.jarn + 1],
+      [`torven: ${torv0} före, ${torv1} efter en tur (${SIM.TORV.perTur} torv)`, torv0 === 0 && torv1 === SIM.TORV.perTur],
+      [`företagen just nu i historiken (${antal}, ${SIM.foretagOf(fs).length} i byn)`, antal === SIM.foretagOf(fs).length && (antal ?? 0) >= 1],
+      [`det företagen sålt: ${saltH0} före och ${saltH} efter ${salt() - salt0} köp, ${perAr} det senaste året`, (saltH ?? 0) - saltH0 === salt() - salt0 && salt() - salt0 >= 1 && (perAr ?? 0) >= 1],
+      ['talen är rader i HISTORIK_TAL', rad],
+      ['graferna finns i Byns tal och ritas', graf],
     ];
   },
 };

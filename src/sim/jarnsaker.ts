@@ -98,6 +98,7 @@ function omsmidKlar(s: State, p: Person) {
   if (getable(s, p, 'jarnskrot') < JARNSAK.omSkrot) return;
   const ag = takeMaterial(s, p, 'jarnskrot', JARNSAK.omSkrot), agare = Object.keys(ag).sort((a, b) => ag[b] - ag[a])[0];
   put(s, 'jarn', 1, agare !== undefined ? { [agare]: 1 } : undefined);
+  count(s, 'jarnOmsmitt'); // järnet som smitts om, i historikens tal för järnet byn gjort (steg 15.2.6)
   if (forstaGang(s, 'omsmitt')) log(s, `${p.name} smidde om järnskrot till nytt järn.`, 'world', [p.id]);
 }
 // skrotets värde (steg 15.1.35, varde.ts): järnet det smids om till minus arbetet att smida om det, delat på skrotet som går åt.
