@@ -12,6 +12,7 @@ import { hourOf } from './tid';
 import { freeNear } from './byggnad';
 import { bynsMitt } from './omrade';
 import { iHelaForradet } from './lager';
+import { notis } from './notiser';
 
 export const MARKNAD = balans('marknad', {
   minst: 3, // vinsten per vuxen (i silver) som gör marknaden värd att kalla till
@@ -49,7 +50,8 @@ export function marknadDygn(s: State) {
   const t = s.now + ((MARKNAD.oppnar - hourOf(s.now) + 24) % 24 || 24) * HOUR, q = freeNear(s, m.x + 0.5, m.y + 0.5);
   s.marknad = { x: q.x, y: q.y, t, slut: t + MARKNAD.timmar * HOUR, lust: Object.fromEntries(l), byten: 0 };
   count(s, 'marknad');
-  log(s, `${vem.name} kallade till marknad på ${s.torg ? 'torget' : 'platsen mitt i byn'}.`, 'world', [vem.id]);
+  const tx = `${vem.name} kallade till marknad på ${s.torg ? 'torget' : 'platsen mitt i byn'}.`;
+  log(s, tx, 'world', [vem.id]); notis(s, 'marknad', tx, [vem.id], q); // (steg 15.2.7)
 }
 // lusten att gå dit nu (FRITID)
 export const marknadVikt = (s: State, p: Person) => { const m = marknadOppen(s); return m ? (m.lust[p.id] ?? 0) * MARKNAD.vikt : 0; };

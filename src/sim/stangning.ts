@@ -16,6 +16,7 @@ import { egetVarde } from './dagsarbete';
 import { BYN } from './egendom';
 import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, saltAv, sortNamn, startPoang } from './foretag';
 import { ryktet } from './foretagsrykte';
+import { notis } from './notiser';
 
 export const STANG = balans('stangning', {
   minne: 0.3, // så mycket av vinsten räknas från det senaste dygnet (ett år i spelet)
@@ -74,7 +75,7 @@ export function saljForetag(s: State, f: Foretag, h: Hus, kop: Person, bud?: Per
   f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.oppnat = undefined;
   count(s, 'foretagSaltHelt');
   const tx = `${kop.name} köpte ${/^Byns /.test(gammal) ? 'b' + gammal.slice(1) : gammal}.`; // liten bokstav mitt i meningen (steg 15.1.118)
-  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronika(s, tx, 'byte');
+  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronika(s, tx, 'byte'); notis(s, 'foretagStanger', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7)
   return true;
 }
 export function stangForetag(s: State, f: Foretag) {
@@ -83,6 +84,7 @@ export function stangForetag(s: State, f: Foretag) {
   lar(s, f);
   s.foretag = foretagOf(s).filter(q => q !== f);
   count(s, 'foretagStangt'); log(s, `${f.namn} stängde: det lönade sig inte.`, 'world', p ? [p.id] : []); kronika(s, `${f.namn} stängde.`, 'byte');
+  notis(s, 'foretagStanger', `${f.namn} stängde: det lönade sig inte.`, p ? [p.id] : [], h); // (steg 15.2.7)
   if (h && h.tro === undefined) bytFn(s, h, h.ag === undefined || f.ag === BYN ? 'sovsal' : 'familjehus');
 }
 // en gång per dygn: vinsten jämförs, och det som är till salu för länge stängs
@@ -95,7 +97,11 @@ dygnet.push(s => {
     const r = dygnsResultat(s, f, vinst - b.vinst, kunder - b.kunder);
     f.bok = { vinst: vinst * (1 - FORETAG.minne), kunder: kunder * (1 - FORETAG.minne) }; // foretagDygn låter vinsten blekna med FORETAG.minne efter dygnet-raderna, så boken räknar med samma förfall
     f.resultat = f.resultat === undefined ? r : f.resultat + (r - f.resultat) * STANG.minne;
-    f.oppnat ??= s.now;
+    if (f.oppnat === undefined) { // företaget har sitt hus och öppnar (steg 15.2.7)
+      f.oppnat = s.now;
+      const q = foretagare(s, f.ag);
+      notis(s, 'foretagOppnar', `${f.namn} har öppnat.`, q ? [q.id] : [], h);
+    }
     if (s.now - f.oppnat < STANG.prova * DAY || f.resultat >= 0) { f.salu = undefined; continue; }
     if (f.salu === undefined) { f.salu = s.now; count(s, 'foretagTillSalu'); log(s, `${f.namn} är till salu.`, 'world', []); }
     else if (s.now - f.salu >= STANG.vanta * DAY) stangForetag(s, f);

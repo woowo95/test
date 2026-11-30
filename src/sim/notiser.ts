@@ -72,6 +72,12 @@ export const NOTISER: Record<string, { slag: NotisSlag; rubrik: string; vikt: nu
   tro: { slag: 'folk', rubrik: 'En ny tro', vikt: 2 }, // en tro grundades i byn (religion.ts)
   skord: { slag: 'framsteg', rubrik: 'Den första skörden', vikt: 2 }, // byn skördade sitt första fält (odling.ts)
   tamdjur: { slag: 'framsteg', rubrik: 'Det första tamdjuret', vikt: 2 }, // byn fick sitt första tamdjur (tamdjur.ts)
+  // steg 15.2.7
+  sed: { slag: 'folk', rubrik: 'En sed har vänt', vikt: 2 }, // vågen i en sed slog över till den andra sidan (seder.ts)
+  troskala: { slag: 'folk', rubrik: 'Tron har vänt', vikt: 2 }, // en av trons skalor slog över till den andra sidan (religion.ts)
+  foretagOppnar: { slag: 'handel', rubrik: 'Ett nytt företag', vikt: 2 }, // företaget har sitt hus och öppnar (stangning.ts)
+  foretagStanger: { slag: 'handel', rubrik: 'Ett företag stängde', vikt: 2 }, // stängt eller sålt (stangning.ts)
+  marknad: { slag: 'handel', rubrik: 'Marknad', vikt: 1 }, // någon kallade till marknad (marknad.ts)
 };
 export const NOTIS = {
   max: 300, // högst så många notiser sparas; den äldsta lästa (annars den äldsta) tas bort när det blir fler

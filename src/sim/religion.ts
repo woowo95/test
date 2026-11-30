@@ -6,7 +6,7 @@ import { troshusKlart } from './troshus';
 import { DAY, HOUR, Person, Rel, State } from './typer';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, count, isParent, living, log, relKey, stat } from './folk';
-import { influence } from './seder';
+import { influence, vagSida } from './seder';
 import { UPPV, formas, upplev } from './uppvaxt';
 import { yearNo } from './tid';
 import { kronika } from './historik';
@@ -184,6 +184,18 @@ export function troUpplev(s: State, p: Person, k: string, w = 1) {
     const ny = clamp(v + d * TRO.skalaSteg * w * (p.troStyrka ?? 0) / 100 / n * TRO.skalaBy, 0, 100);
     if (id === 'natur' || id === 'manga') tr[id] = ny; else tr.sk![id] = ny;
     count(s, 'skalaFlytt');
+    skalaSida(s, tr, id);
+  }
+}
+// en av trons skalor har slagit över till den andra sidan (steg 15.2.7), som vågen i sederna: en notis under Folket
+function skalaSida(s: State, tr: Tro, id: SkalaId) {
+  const sida = vagSida(((skalaV(tr, id) ?? 50) - 50) / 50);
+  if (!sida) return;
+  const fore = (tr.sida ??= {})[id];
+  tr.sida[id] = sida;
+  if (fore && fore !== sida) {
+    const d = SDEF[id], ny = d.namn[sida > 0 ? 1 : 0], gammal = d.namn[sida > 0 ? 0 : 1];
+    notis(s, 'troskala', `${troNamn(tr)} har slagit över från ${gammal} till ${ny}.`, troende(s, tr).slice(0, 3).map(p => p.id));
   }
 }
 // skalan låses upp: varje tro får ett värde. Drar ur följden 'tro' hos grundaren eller den första som tror
@@ -323,6 +335,7 @@ export const teckenText = (k: TeckenTyp, om?: string) => TDEF[k].text.replace('{
 // som trodde dog. ar: året den kom. namn, sym och ber (berättelsen om hur den började) får den när TRO.namn tror (steg 4.1.2.3).
 // sk: värdet på de skalor som låsts upp efter de två första, gudar: trons gudar (steg 4.1.5)
 export interface Tro { hogtidDag?: number; // dygnet då högtiden hölls: också en helig dag (steg 10.3.16)
+  sida?: Partial<Record<SkalaId, -1 | 1>>; // sidan varje skala senast lutade åt (steg 15.2.7)
   bud?: import('./kyrka').AntagetBud[]; plan?: import('./troshus').TrosPlan; planRutor?: number; /* planen för trons hus och dess golvrutor (steg 10.3.18) */ planVuxna?: number; planNej?: Record<string, { pa: number; golv: number }>; /* de vuxna troende när storleken avgjordes, och en möbel som fick nej: skalans sida och husets golvrutor då (steg 10.3.21) */ roster?: import('./rost').Omrostning[]; nedrostat?: Record<string, number>; // trons omröstningar, och det som röstats ned och vilar (steg 10.3.2)
   skrift?: boolean; /* tron har en helig skrift (steg 10.6.3, skrift.ts), räknat en gång i timmen */ forrad?: Record<string, number>; /* bara i äldre sparfiler (före steg 10.3.17) */ framPris?: string; /* det kyrkan lagt undan för ett framträdande (steg 10.7.18) */ hov?: { x: number; y: number; prog: number; klar?: number }; tempel?: { x: number; y: number; prog: number; klar?: number }; /* hov, tempel och gudabild bara i äldre sparfiler (före steg 10.3.19) */ fodda?: number; offrad?: number; gudabild?: number; helgon?: { id: number; namn: string; t: number; krönika: string; myt: string }[]; kvade?: { t: number; text: string; av: number; larjunge?: number }; x?: number; y?: number; prast?: number; hogtid?: number; heligKand?: { x: number; y: number; t: number; om: string }[]; brollop?: number; fodd?: number; vuxen?: number; leddBon?: number; myrOffer?: number; /* när offret i myren senast lades i kön (steg 12.1.5) */ profeter?: number[]; gravSlag?: 'helig' | 'vatten' | 'bryn' | 'by'; /* bara i äldre sparfiler (före steg 10.4.6) */ id: number; grundare: number; gnamn: string; t: number; k: TeckenTyp; om?: string; bakom: string; vill: string; svek: string; natur: number; manga: number; bekr: number; slut?: number; ar: number; namn?: string; sym?: string; ber?: string; sk?: Partial<Record<SkalaId, number>>; gudar?: Gud[] }
 export const troOf = (s: State, id: number | undefined) => id === undefined ? undefined : s.tron?.find(t => t.id === id);

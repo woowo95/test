@@ -1,4 +1,4 @@
-import { MAKT_SEDER, SEDER, SED_LIST, type Sed, ageOf, byId, roster, sedDrag, sedLaggning, sedOppen, upplevelseKort, yrkeNamn } from '../../sim';
+import { MAKT_SEDER, SEDER, SED_LIST, SED_VIKTER, type Sed, ageOf, byId, roster, sedDrag, sedLaggning, sedOppen, upplevelseKort, yrkeNamn } from '../../sim';
 import { tecknet } from '../../ikoner';
 import { esc, fallUt, hjalpKnapp, hjalpOppen, hjalpText, pLink, mittStapel } from '../hjalp';
 import { s } from '../lage';
@@ -21,7 +21,7 @@ export const seder: Flik = {
 
 // en sed som köpmansvåg (steg 5.3.3.3, ritad som i bildstilen sedan steg 6.9.9): varje steg från mitten är en vikt i skålen på
 // den sidan, högst VIKTER, och den tunga skålen sjunker. Orden står vid ändarna, stora nog att väga upp vågen
-const VIKTER = 5;
+const VIKTER = SED_VIKTER; // samma gräns som notisen när vågen slår över (vagSida i sim/seder.ts)
 // långa ord delas vid sammansättningen med ett mjukt bindestreck, som i skissen (Själv-försörjning)
 const bryt = (o: string) => o.replace(/^(Själv|Samman)(?=\S{6})/, '$1&shy;');
 // ingen pil vid vågen (steg 12.1.28): vart seden är på väg syns på raderna under den

@@ -549,7 +549,7 @@ export interface Stock { id: number; x: number; y: number; ved: number; grenar: 
 // ---------- seder ----------
 // Byns gemensamma värderingar, -1..1. Registret (SEDER) står i seder.ts.
 // v = sederna nu, ev = tillskott från händelser (bleknar), at = senaste omräkning
-export interface Seder { v: Record<import('./seder').Sed, number>; at?: number } // händelserna som flyttade byns seder direkt (ev, log) togs bort i steg 4.5.4.9
+export interface Seder { v: Record<import('./seder').Sed, number>; at?: number; sida?: Partial<Record<import('./seder').Sed, -1 | 1>> /* sidan vågen senast lutade åt (steg 15.2.7) */ } // händelserna som flyttade byns seder direkt (ev, log) togs bort i steg 4.5.4.9
 
 // ---------- eldstäder och tänddon ----------
 // Eldstäderna som finns: lägerelden och härden i huset (steg 7.5.3). Välbehaget och vilan vid elden räknas ur eldstaden för den eld

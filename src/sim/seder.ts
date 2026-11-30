@@ -14,6 +14,7 @@ import { andlighet } from './religion';
 import { UpplevelseTyp, upplevelseSed } from './uppvaxt';
 import { INTRYCK, intryckStyrka } from './rykten';
 import { byId } from './folk';
+import { notis } from './notiser';
 
 // ---------- balanstal (regel 8) ----------
 // Sederna (arbete, gemenskap, barn, nyfikenhet, försiktighet, rang, från -1 till 1) rör sig långsamt mot det invånarna drar åt:
@@ -71,6 +72,10 @@ export const SED = balans('seder', {
 
 // ---------- seder ----------
 const dev = (v: number) => (v - SED.mitt) / SED.spann;
+// vågen (fliken Seder, steg 5.3.3.3): varje femtedel från mitten är en vikt i skålen på den sidan. vagSida är sidan vågen lutar
+// åt, 0 i jämvikt (mindre än en vikt), för en sed från -1 till 1 och en av trons skalor räknad från mitten (steg 15.2.7)
+export const SED_VIKTER = 5;
+export const vagSida = (v: number): -1 | 0 | 1 => Math.round(Math.abs(v) * SED_VIKTER) < 1 ? 0 : v < 0 ? -1 : 1;
 // En sed per rad: namnen åt båda hållen och vad den gör (fliken Seder), och åt vilket håll en person drar seden efter
 // sin personlighet (q = egenskaperna, barn = personen är förälder). Alla börjar på 0. Ordningen sparas, så nya seder läggs sist
 // foljder (steg 13.9.3, 15.1.159): upplevelserna (nycklar i UPPLEVELSER i uppvaxt.ts) som en by längt ut åt ett håll får av det den gör, och som drar seden tillbaka (åt båda hållen där det behövs)
@@ -244,6 +249,18 @@ export function sederTarget(s: State): Record<Sed, number> {
   for (const k of SED_LIST) t[k] = sedOppen(s, k) ? clamp(t[k] * SED.snittVikt, -1, 1) : 0;
   return t;
 }
+// vågen i seden k har slagit över till den andra sidan (steg 15.2.7): en notis under Folket. Sidan sparas när vågen lutar,
+// så att en våg som står i jämvikt en tid och sedan lutar åt samma håll igen inte ger någon notis
+function sedSida(s: State, k: Sed) {
+  const sida = vagSida(s.seder.v[k] ?? 0);
+  if (!sida) return;
+  const fore = (s.seder.sida ??= {})[k];
+  s.seder.sida[k] = sida;
+  if (fore && fore !== sida) {
+    const d = SEDER[k], ny = sida > 0 ? d.pos : d.neg, gammal = sida > 0 ? d.neg : d.pos;
+    notis(s, 'sed', `Vågen i byns seder har slagit över från ${gammal} till ${ny}.`);
+  }
+}
 // sederna rör sig långsamt mot det invånarna drar mot
 export function stepSeder(s: State) {
   const sd = s.seder, dt = s.now - (sd.at ?? s.now);
@@ -251,6 +268,7 @@ export function stepSeder(s: State) {
   if (dt <= 0) return;
   const t = sederTarget(s), f = 1 - Math.exp(-dt / (SED.rorDygn * DAY));
   for (const k of SED_LIST) sd.v[k] = (sd.v[k] ?? 0) + (t[k] - (sd.v[k] ?? 0)) * f;
+  for (const k of SED_LIST) sedSida(s, k);
   // var och en tar av byns sed: barnen mycket under uppväxten, de vuxna lite (steg 13.9.2)
   const fb = 1 - Math.exp(-dt / (SED.arvBarn * DAY)), fv = 1 - Math.exp(-dt / (SED.arvVuxen * DAY));
   for (const p of living(s)) {
