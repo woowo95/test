@@ -509,7 +509,7 @@ export function slutarStyre(s: State, varfor: string) {
 
 // ---------- straffen ----------
 // straffen (steg 8.4.8), från mildast till hårdast. verb och efter: dåtiden delad, så att den dömde står mellan dem i krönikan ("dömde Omka till böter", steg 15.1.117). Numren är de som rättegångarna sparar. Kräver = det som måste finnas i byn
-const STOLD = new Set<string>(['stold', 'stoldLindrig', 'gravstold', 'boskapsstold']); // stölderna, för följden när tinget är milt (steg 15.1.159)
+const STOLD = new Set<string>(['stold', 'stoldLindrig', 'gravstold', 'boskapsstold', 'ran']); // stölderna, för följden när tinget är milt (steg 15.1.159)
 export const STRAFF_REG = [
   { id: 0, namn: 'Tillrättavisning', da: 'tillrättavisade', inf: 'få höra hur fel det var', nu: 'tillrättavisar' },
   { id: 1, namn: 'Skam', da: 'skämde ut', inf: 'skämmas ut inför alla', nu: 'skämmer ut' },
@@ -525,7 +525,10 @@ export const STRAFF_REG = [
 satHardStraff(steg => STRAFF_REG.some(r => r.id === steg && 'hard' in r && r.hard));
 // straffet har en egen rad i krönikan och en egen notis när det verkställs (utvisningen och döden), i stället för domens (steg 12.1.253)
 export const straffEgenRad = (steg: number) => STRAFF_REG.some(r => r.id === steg && 'egenRad' in r && r.egenRad);
-const BROTT = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1)
+const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1)
+// ett brott är det som ledaren dömer av sig själv och allt som en rad i LAGAR säger bryter mot den (rånen, boskapsstölden, steg 15.3.8)
+let brottSet: Set<HandelseTyp> | undefined;
+const BROTT = { has: (h: HandelseTyp) => (brottSet ??= new Set([...BROTT_GRUND, ...Object.values(LAGAR).flatMap(d => d.brott ?? [])])).has(h) };
 // straffets steg (0 till 3, eller Fängelse 9 när byn har ett med ledig plats) för vikten v gånger hårdheten
 function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   if (h === 'drap' && rang >= STR.utvisRang && v >= STR.utvis) return 3;

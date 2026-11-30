@@ -1,0 +1,46 @@
+// Scenarier för fas 15, grupp 44: rånen och luranden i lagarna, lotten om vem som lägger fram och rösten (steg 15.3.8–15.4.13).
+import * as SIM from '../../sim';
+import { START } from '../kor';
+import { SCENARIER, klockan, styreTimme } from './hjalp';
+
+// en by med en ledare som kan ledarskap och lagar (som medLedare i kultur.ts)
+const medLedare = (seed = 6) => {
+  const s = SIM.createState(seed, START), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), l = v[0]!;
+  for (const p of v) { (p.tek ??= {}).ledarskap = 1; p.tek.lag = 1; }
+  s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: ['rang'], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, pabud: {} as never };
+  return { s, v, l };
+};
+const kvall = (s: SIM.State) => { s.now = s.now - (s.now % SIM.DAY) + 20 * SIM.HOUR; };
+// ledaren l har sett q göra h mot d; tinget på kvällen dömer. Svarar rättegången
+function domFor(s: SIM.State, l: SIM.Person, q: SIM.Person, d: SIM.Person | undefined, h: SIM.HandelseTyp, sak = 'en yxa') {
+  s.styre!.ratt = []; s.styre!.domt = [];
+  (l.intryck ??= []).push({ om: q.id, namn: q.name, k: SIM.HANDELSER[h].i, v: 1, c: 1, t: s.now, bev: [{ h, t: s.now, ...(d ? { mot: d.id, motNamn: d.name } : {}), sak, sett: true }] });
+  kvall(s);
+  for (let i = 0; i < 6 && !s.styre!.ratt?.length; i++) styreTimme(s);
+  return s.styre!.ratt?.[0];
+}
+
+SCENARIER.ranlag = {
+  env: { BALANS: 'lag.bas=2' }, // lagen efterlevs alltid: här prövas domen
+  text: 'Steg 15.3.8: lagen mot stöld känner också igen rån med våld och gravrån. Flera rån väcker lagen fast ingen stulit, och ledaren dömer rånen efter lagen, ett steg hårdare än en stöld',
+  kor: () => {
+    // flera rån och inga stölder väcker lagen
+    const a = medLedare(); a.s.seder.v.rang = 1; a.l.pot.empati = 16;
+    (a.s.stat ??= {}).rykte_ran = 6;
+    const forslag = SIM.TAS_UPP.find(r => r.id === 'nylag')!.lista(a.s, a.l).find(f => f.fr.d.id === 'stoldforbud');
+    for (let i = 0; i < 8 && !SIM.lagGaller(a.s, 'stoldforbud'); i++) SIM.tasUppKvall(a.s);
+    // domen: en stöld, ett rån och ett gravrån under lagen
+    const { s, v, l } = medLedare(), q = v[1]!, d = v[2]!;
+    klockan(s); s.seder.v.rang = 1;
+    s.styre!.lagar = [{ id: 'stoldforbud', t: s.now, straff: 4, av: l.id, om: '' }];
+    const stold = domFor(s, l, q, d, 'stold'), ran = domFor(s, l, q, d, 'ran'), grav = domFor(s, l, q, undefined, 'gravran', 'Ask');
+    const namn = (r?: { steg: number }) => r ? SIM.STRAFF_NAMN[r.steg] : 'ingen dom';
+    const hardare = (r?: { steg: number }) => !!r && !!stold && SIM.straffSteg(s, stold.steg, 1) === r.steg;
+    return [
+      [`flera rån väcker lagen mot stöld (prioritet ${forslag?.prio.toFixed(2) ?? '-'}), och den stiftas`, (forslag?.prio ?? 0) >= SIM.LAG.troskel && SIM.lagGaller(a.s, 'stoldforbud')],
+      [`stölden döms efter lagen (${namn(stold)})`, stold?.steg === 4],
+      [`rånet döms efter lagen, ett steg hårdare (${namn(ran)})`, hardare(ran)],
+      [`gravrånet döms efter lagen, ett steg hårdare (${namn(grav)})`, hardare(grav)],
+    ];
+  },
+};
