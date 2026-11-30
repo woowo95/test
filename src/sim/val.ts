@@ -13,7 +13,7 @@ import { flintaTillVerktyg } from './redskap';
 import { VATSKOR, type VatskaId, ar_vatska, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
 import { budHindrar } from './kyrka';
 import { RUS, kvallsDryck, kvallsVikt, rusAv } from './rus';
-import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, type RusmedelId } from './syner';
+import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, synPabud, type RusmedelId } from './syner';
 import { forbrukat, lagerPabud } from './forradsmal';
 import { grundvarde } from './varde';
 import { narStridVal } from './kartstrid';
@@ -1831,3 +1831,4 @@ import { BOSKAP, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from '.
 import { TORV, torvHellre } from './torv';
 import { BRANNINGAR, attTomma, branningUppgift, branningsStationer, passaUppgift, passaVal, passaVikt } from './brann';
 import { LIE_FART } from './jarnsaker';
+synPabud.f = (s, p) => pabudPoang(s, p, 'rusmedel'); // påbudet Rusmedel säger inte om raden rusmedel i FRITID (steg 15.6.5)

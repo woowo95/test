@@ -91,6 +91,9 @@ export const LAGAR: Record<string, LagDef> = {
   arbetsplikt: { namn: 'Arbetsplikt', sym: '📜', text: 'Den som kan arbeta ska arbeta', straff: 0, om: 'en vinter med svält', prio: s => clamp(antal(s, 'dog av svält') / 2, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.flit), why: dev(p.pot.flit) > 0 ? 'Arbetar ändå' : 'Vill bestämma sin tid själv' }) },
   matdelning: { namn: 'Förrådet delas lika', sym: '📜', text: 'Det man skaffar går till byn', straff: 1, om: 'en vinter med svält', prio: s => clamp(antal(s, 'dog av svält') / 3, 0, 1) * (1 + (s.seder.v.gemenskap ?? 0)) / 2, rost: (s, p) => { const rik = rikPaMat(s, p); return { v: dev(p.pot.empati) * 0.5 + (s.seder.v.gemenskap ?? 0) * 0.5 - (rik ? LAG.rikEmot : 0), why: rik ? 'Vill behålla det hen skaffat' : 'Vill att alla får äta' }; } },
   skogsfred: { namn: 'Inte fälla träd nära byn', sym: '🌲', text: `Ingen fäller träd inom ${LAG_SKOG} rutor från byn`, straff: 0, om: 'att skogen tog slut nära byn', prio: s => clamp((s.fallda ?? 0) / 120, 0, 1) * clamp(1 - (s.seder.v.natur ?? 0), 0, 1), rost: (s, p) => ({ v: -(s.seder.v.natur ?? 0) * 0.5 + (p.tag === 'Trähuggare' ? -0.5 : 0.05), why: p.tag === 'Trähuggare' ? 'Hugger trä och vill ha det nära' : 'Vill ha skogen kvar' }) },
+  // rusförbudet (steg 15.6.5, syner.ts): en sträng by förbjuder flugsvampen och bolmörten när ruset syns i byn; synriten är fri
+  rusforbud: { namn: 'Förbud mot rus', sym: '🍄', text: 'Den som tar flugsvamp eller bolmört straffas', straff: 1, brott: ['rus'], om: 'ruset i byn', kan: s => sedOppen(s, 'rus'),
+    prio: s => clamp(s.seder.v.rus ?? 0, 0, 1) * clamp(antal(s, 'rykte_rus') / 4, 0, 1), rost: (s, p) => ({ v: clamp(drarSed(s, p, 'rus'), -1, 1), why: drarSed(s, p, 'rus') > 0 ? 'Vill inte ha ruset i byn' : 'Vill få ta det själv' }) },
   // skatt före silvret (steg 8.4.17); en skatt på rikedomen (steg 10.5.3, skatt.ts)
   skatt: { namn: 'Skatt', sym: '📜', text: 'Varje vuxen betalar varje år en del av det hen äger till byns förråd', straff: 4, om: 'att förrådet var tomt', prio: s => clamp(living(s).length / 30, 0, 1) * clamp(1 - (s.delning?.andel ?? 1) * 2, 0, 1), rost: (s, p) => ({ v: (s.seder.v.gemenskap ?? 0) * 0.5 + dev(p.pot.empati) * 0.5 - 0.1, why: 'Tycker att alla ska bidra' }) },
   dagsverke: { namn: 'Dagsverken på byns byggen', sym: '📜', text: 'De vuxna hjälper till på byns byggen', straff: 0, om: 'att byggena stod stilla', prio: s => clamp((s.byggen?.filter(b => b.b < 1).length ?? 0) / 60, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.5 + (s.seder.v.arbete ?? 0) * 0.5, why: 'Vill ha husen klara' }) },
@@ -281,3 +284,5 @@ FRAGOR.skuld = {
 };
 
 }
+import { drarSed } from './seder';
+import { sedOppen } from './styre';

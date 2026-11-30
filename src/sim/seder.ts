@@ -25,6 +25,7 @@ export const SED = balans('seder', {
   fortInt: 0.5, fortBarn: 0.15, fortBarnlos: 0.05, // Förtjänst: intelligensen drar åt Förtjänst, barn åt Härkomst och barnlöshet åt Förtjänst
   krigAggr: 0.7, krigMod: 0.3, krigEmp: 0.5, // Krig: aggressionen och modet drar åt Krig, empatin åt Fred
   naturFlit: 0.5, naturEmp: 0.5, // Bruka: fliten drar åt Bruka, empatin åt Värna
+  rusFlit: 0.5, rusNyfiken: 0.5, // Droger och rus (steg 15.6.5): fliten drar åt Sträng, nyfikenheten åt Fri
   pratDra: 0.5, pratEmp: 0.5, // Pratsamhet: nyfikenheten och karisman drar åt Pratsamhet, empatin åt Förtegenhet
   varnaFran: -0.2, varnaTanke: 0.05, // den som drar mer åt Värna än så här blir ledsen, så här mycket per steg
   mitt: 10, // en vanlig människas egenskap (egenskaper går från 1 till 20) ...
@@ -100,6 +101,9 @@ const DEF = {
   rang: { pos: 'Envälde', neg: 'Folkstyre', effect: 'Hur mycket ledaren bestämmer: ledarens vikt i sederna och påbuden, och hur hårt ledaren straffar.', dra: q => (dev(q.mod) - dev(q.empati)) * SED.rangDra },
   // steg 10.8.6: låst tills byn berättat RYKTE.pratOppna dåliga rykten (rykten.ts). Den nyfikna och karismatiska drar åt Pratsamhet, den empatiska åt Förtegenhet
   prat: { foljder: ['lognOmMig'], pos: 'Pratsamhet', neg: 'Förtegenhet', effect: 'Hur fritt man talar om andra: i en pratsam by berättas rykten oftare och skvallret väger mindre, i en förtegen by tvärtom.', dra: q => (dev(q.nyfikenhet) + dev(q.karisma)) * SED.pratDra - dev(q.empati) * SED.pratEmp },
+  // Droger och rus (steg 15.6.5, syner.ts): låst tills byn tagit sitt första rusmedel (flugsvamp eller bolmört). Den som sett någon
+  // bli beroende drar åt Sträng, och synerna drar åt Fri
+  rus: { foljder: ['sagBeroende', 'syn'], pos: 'Sträng', neg: 'Fri', effect: 'Hur byn ser på ruset: i en fri by tar man flugsvamp och bolmört på kvällen och vid festen, i en sträng by mindre, och där läggs en lag eller ett påbud fram mot dem.', dra: q => dev(q.flit) * SED.rusFlit - dev(q.nyfikenhet) * SED.rusNyfiken },
 } satisfies Record<string, SedDef>;
 export type Sed = keyof typeof DEF;
 export const SEDER: Record<Sed, SedDef> = DEF;

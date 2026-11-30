@@ -45,7 +45,7 @@ import { askaSteg, brandHetta, blixtTimme, brandSteg, snoSmalt, brinnerSteg, hja
 import { berattelse, loggBer, stepBerattelser } from './berattelser';
 import { UTBROTT_ACTS, moodOf, stepHumor, utbrottKlar } from './humor';
 import { glomRykten, stepRykten } from './rykten';
-import { STR, kvallForeStyret, stepStyre, styretsKvall } from './styre';
+import { STR, kvallForeStyret, pabudBrott, stepStyre, styretsKvall } from './styre';
 import { bildKrok, gralBlirSlagsmal, kartStridBorja, lekSteg, kartStridSteg, nastaSteg, serStriden } from './kartstrid';
 import { sportKlar, sportSteg } from './sport';
 import { lyssnaSteg, upptradaKlar, upptradaSteg } from './framtradande';
@@ -332,7 +332,7 @@ for (const art of DJURARTER) MEDAN[art.act] ??= (s, p, _t, dtSec) => {
   if (!a) { if (p.task) p.task.until = s.now; return; }
   bearbeta(s, p, a, dtSec / HOUR_S);
 };
-MEDAN.rusa = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; if (t.tool) taRusmedel(s, p, t.tool as RusmedelId); } }; // rusmedlet på kvällen (steg 15.6.3, syner.ts), som drycken
+MEDAN.rusa = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; if (t.tool && taRusmedel(s, p, t.tool as RusmedelId)) pabudBrott(s, p, 'rusmedel'); } }; // och den som tar det bryter mot påbudet Rusmedel (steg 15.6.5) // rusmedlet på kvällen (steg 15.6.3, syner.ts), som drycken
 MEDAN.grilla = (s, p, _t, dtSec) => grilla(s, p, dtSec / HOUR_S); // grillen över elden (matlagning.ts)
 KLAR.koka_mat = (s, p) => kokaKlar(s, p); KLAR.gropa = (s, p, t) => gropKlar(s, p, t.ref); // kokgropen (steg 10.7.28)
 KLAR.sopor = (s, p) => soporKlar(s, p);

@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 48: rus och syner (steg 15.6.1–15.6.7).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, klockan, nyInvanare, styreTimme } from './hjalp';
 import type { Person, State } from '../../sim';
 
 // p tar rusmedlet n gånger, från början varje gång (frisk, nykter och med kunskapen kan): svarar med hur ofta hen förgiftades
@@ -182,6 +182,59 @@ SCENARIER.synrit = {
       [`prästen tar flugsvampen i riten (${tog ? 'ja' : 'nej'}) och ser motgången som kommer (${pr.varsel?.k ?? 'inget'})`, tog && sag],
       [`budet Inget rus står i samma grupp (${SIM.BUD.synrit.grupp})`, grupp],
       [`den som följer Inget rus tar inget på kvällen (${forbjudet ? 'inget' : 'tar'}), den utan tro tar (${utanTro ?? 'inget'})`, forbjudet && utanTro === 'flugsvamp'],
+    ];
+  },
+};
+
+SCENARIER.ruslag = {
+  text: 'Steg 15.6.5: seden Droger och rus, lagen och påbudet. Seden låses upp när byn tagit sitt första rusmedel. I en fri by tas svampen oftare, mest på festen; i en sträng by läggs lagen Förbud mot rus fram, den som setts ta svampen döms, och prästen får ta den i synriten utan att det är ett brott. Påbudet Rusmedel säger inte om raden rusmedel i FRITID',
+  kor: () => {
+    const t = SIM.createState(11, START);
+    klockan(t, 11);
+    for (const [x, a] of [['m', 33], ['k', 29], ['m', 26], ['k', 31]] as const) nyInvanare(t, x, a);
+    const vuxna = SIM.living(t).filter(p => SIM.ageOf(p, t.now) >= SIM.ALDER.vuxen), [l, tar, pr] = vuxna;
+    (l!.tek ??= {}).ledarskap = 1;
+    for (const q of vuxna) if (q !== l) SIM.getRel(t, l!, q).op = 40;
+    styreTimme(t);
+    const lastFore = SIM.sedOppen(t, 'rus');
+    SIM.setAmount(t, 'torrflugsvamp', 20);
+    Object.assign(tar!, { kunskap: { flugsvamp: { v: 1, t: t.now } } }); SIM.taRusmedel(t, tar!, 'flugsvamp'); tar!.syn = undefined;
+    styreTimme(t); const oppen = SIM.sedOppen(t, 'rus');
+    // fri mot sträng: vikten på kvällen, och på festdagen i den fria byn
+    const vikt = (v: number, fest: boolean) => { t.seder.v.rus = v; t.fest = fest ? { tro: 1, namn: 'Gillet', dag: SIM.dagNr(t.now), x: 0, y: 0, at: t.now, fram: [], vann: {} } : undefined; return SIM.rusmedelVikt(t, tar!); };
+    const fri = vikt(-0.8, false), friFest = vikt(-0.8, true), strang = vikt(0.8, false), strangFest = vikt(0.8, true);
+    t.fest = undefined;
+    // den sträng byn: lagen väcks av ruset som syns
+    t.seder.v.rus = 0.8; (t.stat ??= {}).rykte_rus = 6;
+    const prio = SIM.LAGAR.rusforbud.prio(t), prioFri = (() => { t.seder.v.rus = -0.8; const v = SIM.LAGAR.rusforbud.prio(t); t.seder.v.rus = 0.8; return v; })();
+    // den som setts ta svampen döms när lagen gäller
+    let forsok = 0;
+    for (; forsok < 10 && !(t.stat?.straff ?? 0); forsok++) {
+      t.now += SIM.DAY; klockan(t, 11);
+      t.styre!.lagar = [{ id: 'rusforbud', t: t.now - SIM.DAY, straff: 1, av: l!.id, om: '' } as never];
+      for (const q of vuxna) { q.x = l!.x + 1; q.y = l!.y; }
+      SIM.setAmount(t, 'torrflugsvamp', 20); tar!.syn = undefined; tar!.sjuk = undefined;
+      SIM.taRusmedel(t, tar!, 'flugsvamp');
+      klockan(t, SIM.STR.timme); styreTimme(t);
+    }
+    const domd = (t.stat?.straff ?? 0) > 0 && (t.styre?.ratt ?? []).some(r => r.om === tar!.id && r.b.h === 'rus');
+    // i riten är det inget brott: prästen tar det utan att någon ser ett rus
+    const fore = t.stat?.rykte_rus ?? 0;
+    t.tron = [{ id: 1, grundare: pr!.id, gnamn: pr!.name, t: t.now - SIM.TYNGD.alderDygn * SIM.DAY, ar: 1, k: 'svampsyn', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: t.now, x: 0, y: 0, namn: 'Synernas tro', prast: pr!.id, bud: [{ id: 'synrit', t: t.now }] }];
+    for (const q of vuxna) q.tro = 1;
+    SIM.synritSlut(t, t.tron[0]!, vuxna, pr);
+    const ritFri = (t.stat?.rykte_rus ?? 0) === fore && (t.stat?.synrit ?? 0) > 0;
+    // påbudet: det säger inte om raden rusmedel, och den som lyder tar det mer sällan
+    const utanPabud = SIM.rusmedelVikt(t, tar!);
+    t.styre!.pabud = { ...(t.styre!.pabud ?? {}), rus: 1 } as never; t.styre!.lyder = 1;
+    const medPabud = SIM.rusmedelVikt(t, tar!);
+    return [
+      [`seden är låst tills byn tagit sitt första rusmedel (före ${lastFore ? 'öppen' : 'låst'}, efter ${oppen ? 'öppen' : 'låst'})`, !lastFore && oppen],
+      [`i en fri by tas det oftare (vikten ${SIM.kortTal(fri * 100)} mot ${SIM.kortTal(strang * 100)} i en sträng), mest på festen (${SIM.kortTal(friFest * 100)}, i den stränga ${SIM.kortTal(strangFest * 100)})`, fri > strang && friFest > fri * 2 && strangFest === strang],
+      [`lagen väcks i den stränga byn (${SIM.kortTal(prio)}) men inte i den fria (${SIM.kortTal(prioFri)})`, prio > 0.5 && prioFri === 0],
+      [`den som setts ta svampen döms (${forsok} försök, ${t.stat?.straff ?? 0} straff, ${t.stat?.lag_ej_efterlevd ?? 0} ej efterlevd)`, domd],
+      [`prästen tar det i synriten utan att det blir ett brott (${ritFri ? 'ja' : 'nej'})`, ritFri],
+      [`påbudet Rusmedel gör lusten mindre för den som lyder (${SIM.kortTal(medPabud * 100)} mot ${SIM.kortTal(utanPabud * 100)})`, medPabud < utanPabud * 0.9],
     ];
   },
 };

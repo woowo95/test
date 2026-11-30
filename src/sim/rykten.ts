@@ -276,6 +276,7 @@ const HDEF = {
   utstott: { i: 'gudlos', vikt: 0.4, text: 'stöttes ut ur tron' },
   utanTro: { i: 'gudlos', vikt: 0.1, text: 'höll sig borta från tron' }, // steg 12.1.173
   full: { i: 'suput', vikt: 0.15, text: 'var full igen' },
+  rus: { i: 'suput', vikt: 0.1, text: 'tog {sak}' }, // flugsvampen eller bolmörten (steg 15.6.5, syner.ts): ett brott där lagen förbjuder det
   lurade: { i: 'lurendrejare', vikt: 0.5, text: 'lurade {om} i ett byte' },
   braPris: { i: 'hederlig', vikt: 0.1, text: 'gav {om} ett bra pris' },
   reste: { i: 'vittberest', vikt: 0.4, text: 'kom hem efter en lång resa', prestation: true },

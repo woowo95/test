@@ -44,6 +44,7 @@ export const SYN = balans('syner', {
   // kvällen (steg 15.6.3): vikten för raden rusmedel i FRITID (val.ts), gånger lusten till rus (rusLust i rus.ts)
   kvall: 0.04,
   taMin: 10, // så många minuter sitter man vid elden när man tar det
+  fest: 3, // på festdagen tar man det så här många gånger oftare i en helt fri by (steg 15.6.5)
   // synriten (steg 15.6.4): budet Rusmedlet är heligt
   ritDygn: 3, // synriten hålls så här många dygn isär
   ritSer: 4, // den som tar rusmedlet i riten ser en motgång som kommer inom så här många dygn ...
@@ -57,6 +58,7 @@ export const BER = balans('beroende', {
   abst: -0.25, // tanken under abstinensen (förnyas i takten)
   abstFaktor: 0.85, // gången och händigheten gånger detta under abstinensen (rusFaktor i rus.ts)
   abstHalsa: 0.002, // och hälsan sjunker så här mycket i timmen
+  ser: 8, // de inom så här många rutor ser någon bli beroende (upplevelsen sagBeroende, steg 15.6.5)
   lust: 1.5, // lusten till rus (rusLust i rus.ts) växer med så här mycket gånger det starkaste beroendet, för den som är beroende
 });
 // en rad per sak man kan bli beroende av: latt = så mycket beroendet växer per hel dos (en dos alkohol räknas efter hur stark
@@ -122,6 +124,7 @@ export function taRusmedel(s: State, p: Person, id: RusmedelId, rit = false): { 
   const glad = rnd(s, 'halsa', p) < clamp(SYN.gladBas + SYN.gladHumor * (moodOf(p, s.now) - 0.5), 0, 1);
   tanke(p, glad ? 'synGlad' : 'synRadd', s.now, { vad: r.bf, v: glad ? SYN.humor : -SYN.humor, tid: SYN.humorTim * HOUR });
   count(s, 'rus_' + id); if (ra) count(s, 'rus_' + id + '_ra');
+  if (!rit) handelse(s, p, 'rus', undefined, r.bf); // de som ser det minns det, och där lagen förbjuder det är det ett brott (steg 15.6.5); riten är fri
   if (r.kunskap) useK(p, r.kunskap, s.now);
   dos(s, p, id, r.syn); // beroendet (steg 15.6.7)
   if (forstaGang(s, 'rus_' + id)) log(s, `${p.name} tog byns första ${(ra ? 'råa ' : '') + r.namn.toLowerCase()}.`, 'world', [p.id]);
@@ -162,7 +165,10 @@ export function dos(s: State, p: Person, k: BeroendeId, styrka: number) {
   const e = ((p.ber ??= {})[k] ??= { v: 0, t: s.now }), fore = e.v;
   e.v = Math.min(1, e.v + BEROENDE[k].latt * styrka); e.t = s.now;
   if (p.abst) { p.abst = undefined; count(s, 'abstinensSlut'); }
-  if (fore < BER.grans && e.v >= BER.grans) { count(s, 'beroende'); count(s, 'beroende_' + k); log(s, `${p.name} har blivit beroende av ${BEROENDE[k].namn}.`, 'world', [p.id]); }
+  if (fore < BER.grans && e.v >= BER.grans) {
+    count(s, 'beroende'); count(s, 'beroende_' + k); log(s, `${p.name} har blivit beroende av ${BEROENDE[k].namn}.`, 'world', [p.id]);
+    for (const q of living(s)) if (q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= BER.ser) upplev(s, q, 'sagBeroende', p.name); // de som ser det drar åt Sträng (seden Droger och rus, steg 15.6.5)
+  }
 }
 export const beroendeAv = (p: Person) => { let m = 0; for (const k in p.ber ?? {}) m = Math.max(m, p.ber![k]!.v); return m; };
 export const arBeroende = (p: Person, k?: BeroendeId) => k ? (p.ber?.[k]?.v ?? 0) >= BER.grans : beroendeAv(p) >= BER.grans;
@@ -193,7 +199,9 @@ export function rusmedelVal(s: State, p: Person, hemma: boolean): RusmedelId | u
   if (!hemma || isLight(s.now) || ageOf(p, s.now) < ALDER.vuxen || synAv(p) > 0 || ingetRus(s, p)) return undefined;
   return RUSMEDEL_IDS.find(id => harRusmedel(s, p, id));
 }
-export const rusmedelVikt = (s: State, p: Person) => SYN.kvall * rusLust(s, p);
+// på festdagen tar man det oftare i en fri by (seden Droger och rus, steg 15.6.5), och ett påbud mot det gör lusten mindre för den som lyder
+export const rusmedelVikt = (s: State, p: Person) => SYN.kvall * rusLust(s, p) * (festNu(s) ? 1 + SYN.fest * Math.max(0, -(s.seder.v.rus ?? 0)) : 1) * synPabud.f(s, p);
+export const synPabud = { f: (_s: State, _p: Person) => 1 }; // pabudPoang för raden rusmedel (val.ts sätter kroken)
 // där p tar rusmedlet: vid den närmaste stacken av saken, eller vid krukan med vätskan
 export function rusmedelPlats(s: State, p: Person, id: RusmedelId): { x: number; y: number } | undefined {
   const r = rad(id), k = rusmedelFor(s, p, id);
@@ -205,3 +213,5 @@ export function rusmedelPlats(s: State, p: Person, id: RusmedelId): { x: number;
 }
 import { andlighet } from './religion';
 import { synVarsel } from './motgang';
+import { handelse } from './rykten';
+import { festNu } from './kultlatt';

@@ -34,6 +34,7 @@ export const RUS = balans('rus', {
   lustHumor: 0.6, // den som mår dåligt (humöret 0) dricker så här mycket hellre, den som mår bra (1) så här mycket mindre
   lustVana: 0.8, vanaFull: 3, // vanan: det man supit (p.supit, glöms med supit i timmen), full vid vanaFull, ger så här mycket mer lust
   lustSed: 0.4, // byns sed Plikt drar ner lusten så här mycket (Lättja upp)
+  lustRus: 0.5, // och byns sed Droger och rus (steg 15.6.5): Sträng drar ner lusten så här mycket, Fri upp
   lustUpp: 0.15, // per poäng i uppväxten (upplevelsen Såg en förälder supa, ±2)
   lustMin: 0.2, lustMax: 3,
   mest: 0.8, // ... och inte redan är så här full
@@ -103,7 +104,7 @@ export function rusLust(s: State, p: Person) {
   const humor = (0.5 - moodOf(p, s.now)) * 2, vana = Math.min(1, (p.supit ?? 0) / RUS.vanaFull), sed = s.seder?.v.arbete ?? 0;
   const upp = (p.upp ?? []).reduce((a, u) => a + (u.rus ?? 0), 0);
   const ber = beroendeAv(p) >= BER.grans ? BER.lust * beroendeAv(p) : 0; // den beroende längtar (steg 15.6.7, syner.ts)
-  return clamp(1 + RUS.lustHumor * humor + RUS.lustVana * vana - RUS.lustSed * sed + RUS.lustUpp * upp + ber, RUS.lustMin, RUS.lustMax);
+  return clamp(1 + RUS.lustHumor * humor + RUS.lustVana * vana - RUS.lustSed * sed - RUS.lustRus * (s.seder?.v.rus ?? 0) + RUS.lustUpp * upp + ber, RUS.lustMin, RUS.lustMax);
 }
 // supandet (utbrottet supa i humor.ts): den som mår dåligt super sig full när byn har något att dricka, det starkaste först
 const starkast = (s: State) => alkoholKrok.drycker().filter(k => alkoholKrok.finns(s, k)).sort((a, b) => alkoholKrok.alkohol(b) - alkoholKrok.alkohol(a))[0];
