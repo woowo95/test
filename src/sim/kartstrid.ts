@@ -316,7 +316,7 @@ function skiljSteg(s: State, g: KartStrid) {
 // stridens rapport sparas: när, vad den gällde, vem som vann och hur många som var med. De äldsta faller bort (SLAGSMAL.rapporter)
 function rapport(s: State, g: KartStrid, vinnare: 0 | 1 | -1) {
   const l = s.stridRapporter ??= [];
-  l.push({ t: s.now, orsak: g.orsak, vinnare, n: g.st.kampar.length });
+  l.push({ t: s.now, orsak: g.orsak, vinnare, n: g.st.kampar.length, ...lekAv(g.st.avsikt) ? { lek: 1 as const } : {} });
   if (l.length > SLAGSMAL.rapporter) l.splice(0, l.length - SLAGSMAL.rapporter);
 }
 // striden är slut: rapporten, räknarna, och striden tas bort från kartan
