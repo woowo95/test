@@ -120,17 +120,18 @@ export function platserUpphor(vl: Varlden, nu: number) {
 
 // vad det kostar att gå in på rutan med ett färdsätt, med platserna där (Infinity: det kommer inte fram); med extra som om en
 // plats av den sorten också låg där (en by som väger om den ska bygga en bro, platsbygge.ts)
-export function rutKostnad(vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, extra?: LandmarkId): number {
+// frusen: marken som i istiden (steg 11.11.8), eller som den blir när färden väntas gå där (kostnaderVid i resa.ts, steg 15.2.14)
+export function rutKostnad(vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, extra?: LandmarkId, frusen = !!vl.frusen): number {
   const x = i % v.w, y = Math.floor(i / v.w), pl0 = varldPlatserPa(vl, x, y), pl: readonly { k: LandmarkId }[] = extra ? [...pl0, { k: extra }] : pl0;
   let m = MARK_IDS[v.mark[i]];
   for (const p of pl) m = def(p.k).blir?.[m] ?? m;
-  if (vl.frusen && (VARLDMARK[m] as MarkDef).frys) m = 'slatt'; // den frusna marken i istiden (steg 11.11.8)
+  if (frusen && (VARLDMARK[m] as MarkDef).frys) m = 'slatt'; // den frusna marken i istiden (steg 11.11.8)
   const r = VARLDMARK[m];
   if (!(r.fram as readonly Fardsatt[]).includes(fs)) return Infinity;
   let k: number = r.kostnad;
   for (const p of pl) k = Math.min(k, def(p.k).kostnad?.[m] ?? k);
   const f = v.flod[i];
-  if (!f || vl.frusen || pl.some(p => def(p.k).flodFri)) return k; // floden är frusen i istiden (steg 11.11.8)
+  if (!f || frusen || pl.some(p => def(p.k).flodFri)) return k; // floden är frusen i istiden (steg 11.11.8)
   if (f === FLOD_NEDRE && fs === 'vagn') return Infinity; // vagnen kommer inte över det breda loppet utan bro
   return k + (f === FLOD_OVRE ? VARLD.flodOvre : VARLD.flodNedre);
 }

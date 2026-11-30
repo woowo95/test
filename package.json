@@ -42,6 +42,7 @@
     "svavar": "tsx src/test/svavar.ts",
     "radhandel": "tsx src/test/radhandel.ts",
     "resor": "tsx src/test/resor.ts",
+    "fardrisk": "tsx src/test/fardrisk.ts",
     "radanfall": "tsx src/test/radanfall.ts",
     "dynamik": "tsx src/test/dynamik.ts"
   },

@@ -1,6 +1,6 @@
 // Scenarier för fas 15, grupp 36 (steg 15.1.164 och 15.2.14).
 import * as SIM from '../../sim';
-import { SCENARIER, rikBy, tandEld } from './hjalp';
+import { SCENARIER, rikBy, tandEld, testBy } from './hjalp';
 import { START } from '../kor';
 
 // en by med två vuxna som inte är osams, a som väver (behöver ull) och b, utan ull och utan djur
@@ -43,6 +43,33 @@ SCENARIER.djurbyte = {
       [`grannen som själv behöver ullen behåller sitt får (${tre.a} och ${tre.b})`, tre.a === 0 && tre.b === 1],
       [`byn med tre får säljer ett (${fyra.a}, byn ${fyra.byn}, ${fyra.st})`, fyra.a === 1 && fyra.byn === 2 && fyra.st === 1],
       [`byn med ett par säljer inget (${fem.a}, byn ${fem.byn})`, fem.a === 0 && fem.byn === 2],
+    ];
+  },
+};
+
+SCENARIER.fardrisk = {
+  text: 'Steg 15.2.14: beräkningen av resan räknar som resan går. Floden är frusen bara i istiden, och den som går när isen gått tar längre tid; natten är kallare än dagen och regnet väntas; vargarnas mat tas på en gång, så att den ensamma med knapp mat väntas kunna dö; och den som hungrar längre än kroppen klarar väntas dö',
+  kor: () => {
+    const s = SIM.cloneState(testBy(1)), vl = s.varld!, v = SIM.varldMark(s)!;
+    const i = [...v.flod.keys()].find(j => v.flod[j] && isFinite(SIM.kostnader(vl, v, 'fots', false)[j]!))!;
+    const fr = SIM.kostnader(vl, v, 'fots', true)[i]!, tin = SIM.kostnader(vl, v, 'fots', false)[i]!;
+    // istidens sista timme och tre dygn in i den
+    let slut = s.now; for (let t = s.now; t < s.now + 60 * SIM.DAY; t += SIM.HOUR) if (SIM.iIstiden(SIM.ageIndex(s, t)) && !SIM.iIstiden(SIM.ageIndex(s, t + SIM.HOUR))) { slut = t; break; }
+    const rutor = [i, i, i, i, i, i, i, i], resa = (t0: number) => SIM.vattenLangsVagen(s, { rutor, t0, fart: 1, n: 1, klunkar: 1e6, utan: 0 }).tim;
+    const isen = resa(slut - 3 * SIM.DAY), tinar = resa(slut - SIM.HOUR);
+    const natt = Math.floor(s.now / SIM.DAY) * SIM.DAY + 3 * SIM.HOUR, dag = natt + 12 * SIM.HOUR, regn = SIM.vantadRegn(s, dag);
+    // en ensam med mat för resan och lite till: utan vägens händelser ingen skada, med vargarna en väntad död
+    const slatt = [...v.mark.keys()].find(j => !v.flod[j] && SIM.kostnader(vl, v, 'fots', false)[j]! <= 1 + 1e-9)!, langt = Array(30).fill(slatt) as number[];
+    const o = { rutor: langt, t0: s.now, fart: 1, n: 1, klunkar: 1e6, utan: 0, hem: false, matHall: [[14, 60]] as [number, number][] };
+    const utan = SIM.vattenLangsVagen(s, o), med = SIM.vagSkada(s, o, { per: [{ id: 'rovdjur', dygn: 0.3, tim: 0, mat: 6, sak: 0 }] });
+    const l = { n: 1, kvar: 2, hem: 2, hk: 5, varde: 0, leta: 0 } as SIM.MatLage;
+    return [
+      [`floden kostar mindre när den är frusen (${fr} mot ${tin})`, fr < tin],
+      [`den som går när isen går tar längre tid än på isen (${tinar} mot ${isen} timmar)`, tinar > isen],
+      [`natten väntas kallare än dagen (${SIM.vantadTemp(s, natt).toFixed(1)} mot ${SIM.vantadTemp(s, dag).toFixed(1)}), och lite regn väntas (${regn.toFixed(3)})`, SIM.vantadTemp(s, natt) < SIM.vantadTemp(s, dag) - 1 && regn > 0 && regn < 1],
+      [`utan händelser räcker maten (${utan.skada}, ${(utan.tim / 24).toFixed(1)} dygn), med vargarna väntas en död (${med.toFixed(2)})`, utan.skada === 0 && med > 0.05],
+      [`sex timmar utan mat skadar inte (${SIM.svaltDod(0.25)}), ett halvt dygn skadar (${SIM.svaltDod(0.5).toFixed(2)}) och två dygn dödar (${SIM.svaltDod(2)})`, SIM.svaltDod(0.25) === 0 && SIM.svaltDod(0.5) > 0 && SIM.svaltDod(0.5) < 1 && SIM.svaltDod(2) === 1],
+      [`att hungra två dygn kostar döden, inte bara hungern (${SIM.MATSLUT.hungra!.sc(l)})`, SIM.MATSLUT.hungra!.sc(l) <= -(2 * 5 + SIM.RESA.lamnaKost) + 1e-9],
     ];
   },
 };

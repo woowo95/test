@@ -83,11 +83,27 @@ export function temperature(s: State, t = s.now) {
   const weather = VADER.vaderStor * Math.sin(t / (VADER.vaderStorTim * HOUR) * 2 * Math.PI + p) + VADER.vaderMellan * Math.sin(t / (VADER.vaderMellanTim * HOUR) * 2 * Math.PI + p * 3.1) + VADER.vaderLiten * Math.sin(t / (VADER.vaderLitenTim * HOUR) * 2 * Math.PI + p * 7.7);
   return base + sun + weather;
 }
-// den väntade temperaturen vid t: årstidens (med en hård vinter), utan solen över dygnet och vädret; den som packar för en resa
-// räknar med den (steg 15.1.93, resa.ts)
+// den väntade temperaturen vid t: årstidens (med en hård vinter) och solen över dygnet, utan vädret, som ingen vet i förväg; den
+// som packar för en resa räknar med den (steg 15.1.93, resa.ts), och natten är kallare än dagen också i beräkningen (steg 15.2.14)
 export function vantadTemp(s: State, t = s.now) {
   const c = yearPos(s, t), i = Math.floor(c), g = glid(c - i), a = VADER.medel[i], b = VADER.medel[(i + 1) % 4];
-  return a + (b - a) * g - hardKyla(s, t, i, g);
+  return a + (b - a) * g - hardKyla(s, t, i, g) + VADER.sol * Math.cos((hourOf(t) - VADER.solTopp) / 24 * Math.PI * 2);
+}
+// den väntade nederbörden vid t (0–1, som nb i vaderNu): snittet av regnMangd över fuktens vågor, med årstidens regngräns och en
+// hård vinter, utan torkan och floden som ingen vet i förväg (steg 15.2.14). Vågorna är jämnt fördelade mellan sina två
+// slumptal, som i vag
+const regnMinne = new Map<number, number>();
+export function vantadRegn(s: State, t = s.now) {
+  const g = VADER.regnFran[kalender(s, t).ai] - MOTGANG.hardSno * hardVinter(s, t);
+  let e = regnMinne.get(g);
+  if (e === undefined) {
+    const N = 12, v: number[] = [];
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) for (let f = 0; f < N; f++) { const x = (f + 0.5) / N, h = x * x * (3 - 2 * x); v.push((a + 0.5) / N + ((b + 0.5) / N - (a + 0.5) / N) * h); }
+    let sum = 0, n = 0;
+    for (let i = 0; i < v.length; i += 7) for (let j = 0; j < v.length; j += 7) { sum += regnMangd((1 - VADER.fuktLiten) * v[i]! + VADER.fuktLiten * v[j]!, g); n++; }
+    regnMinne.set(g, e = sum / n);
+  }
+  return e;
 }
 // hur långt temperaturen glidit mot nästa tidsålder (0–1), q = del av tidsåldern som gått
 const glid = (q: number) => { const f = clamp((q - VADER.glidFran) / VADER.glidSpann, 0, 1); return f * f * (3 - 2 * f); };
