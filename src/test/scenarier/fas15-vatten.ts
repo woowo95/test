@@ -1,7 +1,7 @@
 // Scenarier för vattnet på resorna och resten av resorna i världen (fas 15, system 15.1: steg 15.1.86, 15.1.87, 15.1.91,
 // 15.1.93–15.1.95).
 import * as SIM from '../../sim';
-import { SCENARIER, testBy } from './hjalp';
+import { SCENARIER, testBy, utanFarder } from './hjalp';
 import { paVagen, utanHandelser } from './fas15-11';
 
 // en färd från en by i världen (inte huvudbyns rad) till en granne, som packat och gett sig av; byn har mat nog och kan sy
@@ -44,7 +44,7 @@ function fardHem(x: NonNullable<ReturnType<typeof radFard>>, dygn = 20) {
 SCENARIER.fardpack = {
   text: 'Steg 15.1.86: packningen och behoven för alla resor. En färd från en by i världen packar mat, vatten och tält ur byns förråd med samma packbehov som huvudbyns sällskap, i hela saker (vattensäckarna med åtta klunkar var, högst två per resenär), och äter, dricker och rastar på vägen som sällskapet. Det som inte går åt kommer hem till byns förråd. En färd som packat för lite får slut på maten och väljer som huvudbyns sällskap',
   kor: () => {
-    const s0 = testBy(3), x = radFard(s0)!, st0 = { ...x.s.stat ?? {} };
+    const s0 = utanFarder(SIM.cloneState(testBy(3))), x = radFard(s0)!, st0 = { ...x.s.stat ?? {} }; // testbyns andra färder på vägen tas bort: det som räknas är den här färden
     const pack = { ...x.f.pack }, mat = SIM.FOOD.reduce((a, k) => a + (pack[k] ?? 0), 0), tog = x.fore - x.r.tal.mat;
     const hela = Object.values(pack).every(n => Number.isInteger(n));
     const h = fardHem(x), st = (k: string) => (x.s.stat?.[k] ?? 0) - (st0[k] ?? 0);
