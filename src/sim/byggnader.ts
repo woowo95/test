@@ -1,3 +1,4 @@
+import { pabudGanger } from './styre';
 import { antal, iMening, stor, husIMening } from './ord';
 import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
@@ -172,7 +173,7 @@ export const BYGGNADER = {
       const n = living(s).length;
       for (const tr of s.tron ?? []) {
         if (tr.slut !== undefined || !planKlar(s, tr)) continue;
-        const plats = (tr.planRutor ?? planRutor(s, tr, tr.plan?.storlek ?? 'lagom')) - troshusGolv(s, tr), v = n ? vuxnaTroende(s, tr).length / n : 0;
+        const plats = (tr.planRutor ?? planRutor(s, tr, tr.plan?.storlek ?? 'lagom')) - troshusGolv(s, tr), v = (n ? vuxnaTroende(s, tr).length / n : 0) * pabudGanger(s, 'hov', 1); // påbudet Bygg hov (steg 15.4.4)
         if (plats > 0 && v > bast.v) bast = { v, plats, tro: tr.id };
       }
       return bast;

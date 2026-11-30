@@ -1,11 +1,11 @@
 // Scenarier för fas 15, grupp 43: ämbetena och påbuden (system 15.4).
 import * as SIM from '../../sim';
 import type { Person, State } from '../../sim';
-import { SCENARIER, setMat, testBy } from './hjalp';
+import { SCENARIER, setMat, tandEld, testBy } from './hjalp';
 
 // en by med en ledare och påbud, och med seden Allmogen – Envälde satt
-export function styrdBy(rang = -0.5, dygn = 20): { s: State; l: Person; vuxna: Person[] } {
-  const s = SIM.cloneState(testBy(dygn));
+export function styrdBy(rang = -0.5, dygn = 20, villkor?: (b: State) => boolean): { s: State; l: Person; vuxna: Person[] } {
+  const s = SIM.cloneState(testBy(dygn, villkor));
   const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen && !p.gast);
   const st = SIM.styreAv(s), l = SIM.ledareOf(s) ?? vuxna[0]!;
   st.ledare = l.id; st.sedan ??= s.now; st.pabud ??= {}; st.fragor = []; st.nedrostat = {};
@@ -147,6 +147,50 @@ SCENARIER.forvaltare = {
       [`med 12 dygns mat läggs det fram att den hävs (${havNamn || 'inget'})`, hav[0]?.fr.d.ranson === 0 && havNamn === 'Häv ransoneringen'],
       [`vid Handel stängd är lusten att handla mindre, minst hos de plikttrogna (${ff.map(x => SIM.kortTal(x.f)).join(', ')})`, ok],
       [`vid Handel öppen är den större (${SIM.kortTal(oppen)})`, oppen > 1],
+    ];
+  },
+};
+
+SCENARIER.overstepraest = {
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,tyngd.s4=0' }, // tron rymmer kyrkskatten i provet
+  text: 'Steg 15.4.4: översteprästens påbud. Vid mer kyrkskatt får kyrkans förråd hela saker och resten är arbetet mot nästa, färre arbetar på helgdagen (de troende mest), och de mätta vuxna äter senare på fastan medan de hungriga äter ändå',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    // en tro med en präst, som hälften av de vuxna har
+    const pr = vuxna.find(p => p !== l)!;
+    SIM.grunda(s, pr, 'blixt');
+    const tr = SIM.troOf(s, pr.tro!)!;
+    tr.bud = [{ id: 'prast', t: s.now }]; tr.prast = pr.id;
+    vuxna.forEach((p, i) => { if (i % 2 === 0 || p === pr) { p.tro = tr.id; p.troStyrka = 80; } else p.tro = undefined; });
+    const st = SIM.styreAv(s), op = SIM.overstePrast(s)!;
+    st.lyder = SIM.byLyder(s);
+    // kyrkskatten: lagen gäller och påbudet står på Mer
+    st.lagar = (st.lagar ?? []).filter(x => x.id !== 'ejKyrkskatt'); // testbyn har förbjudit kyrkskatten
+    st.lagar.push({ id: 'kyrkskatt', t: s.now, straff: 0, av: l.id, om: '' });
+    st.pabud!.kyrkskatt = 0.5; SIM.setAmount(s, 'ved', 2000); tandEld(s); // skatten tas ur ett överskott av ved, efter hur fort elden bränner
+    const fore = SIM.kyrkansAv(s, tr, 'ved');
+    for (let i = 0; i < 3; i++) { s.now = s.now - (s.now % SIM.DAY) + SIM.DAY + SIM.KYRKA_TIMME * SIM.HOUR; SIM.kyrkaDygn(s); }
+    const fick = SIM.kyrkansAv(s, tr, 'ved') - fore, ved = SIM.ownedStock(s, SIM.kyrkaId(tr.id)).ved ?? 0;
+    // helgdagen: en dag då påbudet gäller
+    st.pabud!.helgdag = 1;
+    for (let i = 0; i < 8 && !SIM.pabudDagNu(s, 'helgdag'); i++) s.now += SIM.DAY;
+    const helg = SIM.pabudDagNu(s, 'helgdag') && op === pr, troende = vuxna.find(p => p.tro !== undefined)!, otro = vuxna.find(p => p.tro === undefined);
+    const arb = { id: 'prov', niva: 6 }, fri = { id: 'prov', niva: 8, vila: true as const };
+    const ft = SIM.pabudPoang(s, troende, 'prov', arb), fo = otro ? SIM.pabudPoang(s, otro, 'prov', arb) : 1, ff = SIM.pabudPoang(s, troende, 'prov', fri);
+    st.pabud!.helgdag = 0;
+    // fastan
+    st.pabud!.fasta = 1;
+    for (let i = 0; i < 8 && !SIM.pabudDagNu(s, 'fasta'); i++) s.now += SIM.DAY;
+    const fasta = SIM.pabudDagNu(s, 'fasta'), g = SIM.ransonGrans(s, troende);
+    troende.hunger = SIM.KROPP.hungrig * (1 + g) / 2; const vantar = !SIM.MAT.behover(s, troende);
+    troende.hunger = SIM.KROPP.hungrig * 0.3; const ater = SIM.MAT.behover(s, troende);
+    return [
+      [`kyrkan fick ${fick} hela ved på tre dygn, och resten är arbetet mot nästa (${SIM.kortTal(tr.skattRest ?? 0)})`, fick > 0 && Number.isInteger(ved)],
+      [`det finns en helgdag (${helg})`, helg],
+      [`på helgdagen är arbetet mindre lockande för den troende (${SIM.kortTal(ft)}) än för den som inte tror (${SIM.kortTal(fo)}), och fritiden mer (${SIM.kortTal(ff)})`, ft < 1 && ft <= fo && ff > 1],
+      [`det finns en fastedag (${fasta}), och den troende väntar till ${SIM.kortTal(g * 100)} % av gränsen`, fasta && g < 0.7],
+      ['den mätta troende väntar med att äta på fastan', vantar],
+      ['den hungriga äter ändå', ater],
     ];
   },
 };

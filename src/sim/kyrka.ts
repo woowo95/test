@@ -31,7 +31,7 @@ import { heligVarde, heligtDjurAv, heligtDjurVarde, satHeligtDjur, satMatBud, in
 import { INGREDIENSER, RATT_HUVUD, type RattHuvud, rattInfo } from './ratter';
 import { DJURARTER } from './redskap';
 import { bedFor } from './bygg';
-import { ledareOf } from './styre';
+import { ledareOf, pabudGanger } from './styre';
 import { upplev } from './uppvaxt';
 import { TROSHUS, altaret, troshusForslag, troshusRegister, troshusSaknar, vuxnaTroende } from './troshus';
 import { drickAlkohol } from './rus';
@@ -367,7 +367,7 @@ export const kyrkanTar = (s: State, tr: Tro, k: string, n: number) => kyrkansAv(
 function offerTimme(s: State, tr: Tro, folk: Person[], h = 1) {
   let saknar: Record<string, number> | undefined;
   for (const p of folk) {
-    if (andlighet(s, p) < KYRKA.offerAnde || rnd(s, 'tro', p) >= chansTid(KYRKA.offerChans, 1, h)) continue;
+    if (andlighet(s, p) < KYRKA.offerAnde || rnd(s, 'tro', p) >= chansTid(KYRKA.offerChans * Math.max(0, pabudGanger(s, 'offer', 1)), 1, h)) continue; // påbudet Offer (steg 15.4.4)
     const k = [...Object.keys(saknar ??= troshusSaknar(s, tr)), 'ved', 'grenar', 'sten', 'bar', 'rep'].find(q => ownsAmount(s, p, q) >= 1); // helst det trons hus saknar (steg 10.3.19)
     if (!k) continue;
     gavaIn(s, tr, k, 1, p); count(s, 'kyrka_gava');
@@ -379,8 +379,10 @@ function skattDygn(s: State) {
   if (!lagGaller(s, 'kyrkskatt') || lagGaller(s, 'ejKyrkskatt')) return;
   for (const tr of s.tron ?? []) {
     if (tr.slut !== undefined || !rymsBud(s, tr, 4)) continue;
-    const n = Math.ceil(troende(s, tr).length / 5) * KYRKA.skatt, k = woodDays(s) - n / (hearthOf(s.fire).burn * 24) >= TROSKEL.forsokVed ? 'ved' : undefined; // bara ur ett överskott av ved, efter hur länge den räcker (steg 10.2.43)
-    if (k) { gavaIn(s, tr, k, n); count(s, 'kyrkskatt'); }
+    // påbudet Kyrkskatten (steg 15.4.4) gör delen 1 + påbudet gånger så stor; det som inte blir en hel sak är arbetet mot nästa
+    const del = Math.ceil(troende(s, tr).length / 5) * KYRKA.skatt * Math.max(0, pabudGanger(s, 'kyrkskatt', 1)) + (tr.skattRest ?? 0), n = Math.floor(del + 1e-9);
+    const k = n > 0 && woodDays(s) - n / (hearthOf(s.fire).burn * 24) >= TROSKEL.forsokVed ? 'ved' : undefined; // bara ur ett överskott av ved, efter hur länge den räcker (steg 10.2.43)
+    if (k) { gavaIn(s, tr, k, n); count(s, 'kyrkskatt'); tr.skattRest = del - n > 1e-9 ? del - n : undefined; }
   }
 }
 // vad förrådet går till (steg 8.6.4 och 10.7.18): kyrkans utgifter är rader i ett register. Varje rad har sitt villkor och sin
