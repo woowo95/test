@@ -896,6 +896,7 @@ SCENARIER.sjukhus = {
 };
 
 SCENARIER.eldflytt = {
+  lang: true,
   text: 'Elden flyttas när byn vuxit ifrån den (husens och lagrets mitt mer än ELDFLYTT.vuxit rutor bort) och när ett hus behöver platsen där elden står: den släcks, stenarna i ringen bärs dit, grillen följer med och elden tänds där igen med flinta',
   kor: () => {
     // byn har vuxit: tre färdiga hus 12–20 rutor från elden, alla åt samma håll

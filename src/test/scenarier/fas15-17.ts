@@ -163,6 +163,7 @@ SCENARIER.stallfoder = {
 };
 
 SCENARIER.hovarde = {
+  lang: true,
   text: 'Steg 15.1.165: vattenhon och skäran väger det som står på spel. Projektet ärver värdet av det som hänger på det (spel i ProjektDef, registret SPEL i projekt.ts): vattenhon djuren som väntar på vatten, mer ju törstigare de är, och skäran betesdjuren som inte klarar vintern utan höet som saknas. En by med törstiga får i en hage utan vatten bygger vattenhon inom ett dygn, och en by med äng och för lite hö gör en skära',
   kor: () => {
     // en testby med får i en hage som inte når vattnet (som hageUtanVatten i fas10.ts, men i en by med alla sina projekt)
@@ -231,6 +232,7 @@ SCENARIER.affarruta = {
 };
 
 SCENARIER.jaktsamling = {
+  lang: true,
   text: 'Steg 15.1.167: jägarna samlas före djuret, om det behövs. Mätningen: hur ofta den som kallar till jakt möter djuret ensam, mot vargflocken och mot björnen. Den som kallar går före, men väntar vid djuret in de andra (jaktSamlas, VARG.samlasTim och BJORNJAKT.samlasTim), och flocken anfaller inte den som har jägare nära. Den som kallar möter djuret ensam i högst en av tio jakter. Mätt i steget: ingen av åtta vargjakter och ingen av tio björnjakter, så inget byggdes',
   kor: () => {
     // den första striden med djuret: hur många människor som var med, och om den som kallade var ensam

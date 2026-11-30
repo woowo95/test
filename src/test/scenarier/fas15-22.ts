@@ -118,9 +118,9 @@ function ensidiga(vl: SIM.Varlden | undefined) {
   return n;
 }
 SCENARIER.grannatspar = {
-  text: 'Steg 15.1.202: grannätet åt båda hållen gäller också sparade världar. En sparad by (1511-10) vars grannät bara går åt ena hållet har inga ensidiga länkar efter att den lästs in',
+  text: 'Steg 15.1.202: grannätet åt båda hållen gäller också sparade världar. En sparad by (1511-15) vars grannät bara går åt ena hållet har inga ensidiga länkar efter att den lästs in',
   kor: () => {
-    const fil = fileURLToPath(new URL('../../../test/facit-byar/1511-10.json.gz', import.meta.url));
+    const fil = fileURLToPath(new URL('../../../test/facit-byar/1511-15.json.gz', import.meta.url));
     const ra = JSON.parse(gunzipSync(readFileSync(fil)).toString('utf8')) as SIM.State, v = ra.v ?? 1;
     // som en värld sparad före steg 15.1.142: länkarna baklänges finns inte, och byn är sparad före uppgraderingen
     for (const q of ra.varld?.platser ?? []) if (q.grannar) q.grannar = q.grannar.filter(g => !g.bak);
