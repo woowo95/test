@@ -42,7 +42,6 @@ export const KANINER = balans('djur', {
   hopp: 3, // ... så långt (rutor) hoppar den ...
   hoppMax: 2, // ... och högst så här många hopp i rad
   narvR: 5, // så långt (rutor) från gruppen jakten ger något
-  narvBas: 0.4, // fångsten långt från grupperna (en och annan kanin för sig själv), mot kartan ensam
   narvK: 1.6, // så mycket mer det ger mitt i en full grupp
   folkR: 4, // en grupp flyttar bort när någon kommer så här nära gruppens mitt (steg 6.6.8) ...
   folkFly: 5, // ... så här långt (rutor) ...
@@ -159,7 +158,8 @@ export function grupperOf(s: State, t = s.now, bara?: (x: number, y: number) => 
   }
   return ut;
 }
-// hur mycket jakten ger på rutan, mot kartan: narvBas långt från alla grupper, narvBas + narvK mitt i en full grupp.
+// hur mycket jakten ger på rutan, mot kartan: hararna lever bara i grupper, så långt från alla grupper ingenting och narvK
+// mitt i en full grupp.
 // Räknas om varje timme (av gränssnittet i en egen del, typer.ts)
 const narv = tvaDelar<{ key: string; v: Float32Array }>();
 function narvaroAt(s: State, i: number) {
@@ -167,7 +167,7 @@ function narvaroAt(s: State, i: number) {
   let c = narv.sim.get(s);
   if (visning.pa && c?.key !== key) c = narv.bild.get(s);
   if (!c || c.key !== key) {
-    const v = new Float32Array(W * H).fill(KANINER.narvBas);
+    const v = new Float32Array(W * H);
     for (const g of grupperOf(s)) {
       if (g.n <= 0) continue;
       const w = KANINER.narvK * g.n / KANINER.storlek[1];
