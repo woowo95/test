@@ -32,8 +32,11 @@ SCENARIER.ranlag = {
     const { s, v, l } = medLedare(), q = v[1]!, d = v[2]!;
     klockan(s); s.seder.v.rang = 1;
     const utanLag = domFor(s, l, q, d, 'ran'); // utan lagen är rånet inget brott som ledaren dömer
-    s.styre!.lagar = [{ id: 'stoldforbud', t: s.now, straff: 4, av: l.id, om: '' }];
-    const stold = domFor(s, l, q, d, 'stold'), ran = domFor(s, l, q, d, 'ran'), grav = domFor(s, l, q, undefined, 'gravran', 'Ask');
+    // lagen med Böter före varje dom: kvällens omröstning kan annars ha ändrat straffet i lagen (FRAGOR.lagstraff) mellan domarna
+    const lagen = () => { s.styre!.lagar = [{ id: 'stoldforbud', t: s.now, straff: 4, av: l.id, om: '' }]; };
+    lagen(); const stold = domFor(s, l, q, d, 'stold');
+    lagen(); const ran = domFor(s, l, q, d, 'ran');
+    lagen(); const grav = domFor(s, l, q, undefined, 'gravran', 'Ask');
     const namn = (r?: { steg: number }) => r ? SIM.STRAFF_NAMN[r.steg] : 'ingen dom';
     const hardare = (r?: { steg: number }) => !!r && !!stold && SIM.straffSteg(s, stold.steg, 1) === r.steg;
     return [

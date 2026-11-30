@@ -1090,7 +1090,7 @@ function vinnare(c: Ctx, rader: Arbete[]): Arbete[] {
   const ut: { r: Arbete; x: number }[] = [];
   let ledig = false;
   for (const r of rader) {
-    const sc = r.poang!(c) * pabudPoang(c.s, c.p, r.id); // påbuden (steg 15.4.3)
+    const sc = r.poang!(c) * pabudPoang(c.s, c.p, r.id, r); // påbuden (steg 15.4.3)
     if (!(sc > 0)) continue;
     const full = r.full?.(c) ?? false;
     if (!full) ledig = true;

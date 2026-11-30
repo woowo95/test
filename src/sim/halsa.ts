@@ -45,7 +45,7 @@ import { GANG } from './gang';
 import { blodDroppar, blodas } from './blod';
 import { lakFaktor, styrkaFaktor, yrselFaktor } from './naring';
 import type { Dodsorsak } from './liv';
-import { ledareOf } from './styre';
+import { ambete, ledareOf, vardGrupp } from './styre';
 import { notis } from './notiser';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
@@ -541,7 +541,7 @@ export function forlora(s: State, p: Person, d: Kroppsdel, hur: string) {
 export function botad(s: State, p: Person) {
   const v = p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY ? byId(s, p.vardadAv.id) : undefined;
   p.vardadAv = undefined;
-  if (v && alive(v)) handelse(s, v, 'botade', p);
+  if (v && alive(v)) { handelse(s, v, 'botade', p); if (s.styre?.ministrar?.lakekunnig === v.id) ambete(s, 'lakekunnig', 'vardFrisk', vittnen(s, v, p), p); } // den läkekunniges ämbete (steg 15.4.9)
 }
 // om kroppsdelen används nu (steg B.36): benen och fötterna när hen går, och armarna och händerna i ett arbete och i striden
 const delAnvands = (p: Person, d: Kroppsdel) => { const t = p.task; return !!t && (GADELAR.includes(d) ? t.phase !== 'do' || t.act === 'strid' : t.phase === 'do' && (t.act === 'strid' || ACTS[t.act].arbete !== undefined)); };
@@ -915,6 +915,14 @@ export function vardRatt(s: State, p: Person, q: Person) {
   if (r > 0 && l && (q === l || slakt(l, q))) x *= 1 + r * (VARDRATT.ledare - 1);
   if (b > 0 && ageOf(q, s.now) < ALDER.vuxen) x *= 1 + b * (VARDRATT.barn - 1);
   if (p.anst?.arb === 'vard' && p.anst.mal === q.id) x *= 1 + p.anst.w; // den man är anställd att vårda (steg 14.1.4)
+  // Vårdordningen och Sjuka gäster (steg 15.4.6): gruppens tal, utöver det sederna ger
+  if (s.styre) {
+    if (ageOf(q, s.now) < ALDER.vuxen) x *= vardGrupp(s, 'vard_barn');
+    if (q.skador?.some(w => w.o === 'rovare' || w.o === 'varg' || w.o === 'bjorn')) x *= vardGrupp(s, 'vard_kampe');
+    if (l && (q === l || slakt(l, q))) x *= vardGrupp(s, 'vard_ledare');
+    if (q !== p && slakt(p, q)) x *= vardGrupp(s, 'vard_familj');
+    if (q.gast) x *= vardGrupp(s, 'sjukgast');
+  }
   return Math.max(0.1, x);
 }
 // på väg till den skadade, som kanske har flyttat sig (walk i steg.ts). Den som vårdar sig själv går till platsen hen valt
@@ -995,4 +1003,4 @@ export const forbandGammalt = (s: State, w: Skada) => !!w.f && w.fT !== undefine
 export const FORBAND_NAMN = ['', 'förband av mossa', 'förband', 'förband av mossa och remsa'];
 import { rusFaktor } from './rus';
 import { tanke } from './tankar';
-import { RYKTE, handelse } from './rykten';
+import { RYKTE, handelse, vittnen } from './rykten';

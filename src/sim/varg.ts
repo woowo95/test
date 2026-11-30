@@ -705,6 +705,7 @@ function vargSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   if (!folk.length) { efterSegern(s, f, alla, vinnare); return; } // alla som slogs är döda
   // folket: såren sitter redan på dem (STRIDSLAG.varg); här det som hör till slutet
   const bar = new Set<Person>(), svara: string[] = [];
+  if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)
   folk.forEach(p => {
     const k = kampeAv(p);
     if (!k) return;
@@ -757,6 +758,7 @@ export function vargSteg(s: State, dtSec: number) {
   if (!s.vargar.length) s.vargar = undefined;
 }
 import { VALP, hundSkaller, tamArt, tamDor, tamUte, vaktat, vargValp } from './tamdjur';
+import { ambeteStrid, ledareOf } from './styre';
 // slaget hålls kort medan vargarna är på kartan (klocka.ts, steg 10.2.14)
 SLAGHINDER.push(s => s.vargar?.length ? KLOCKA.slag : undefined);
 // vargar och bybor som kan nå varandra under ett slag, plus synhållet, eller en flock som anfaller: byn går i korta steg (steg 10.2.18)

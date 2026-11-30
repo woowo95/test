@@ -122,6 +122,7 @@ export interface ProjektDef {
   namn: string; vikt: number;
   skal?: string; // skälet när namnet är en handling eller inte passar efter "Byn saknar" (steg 12.1.50): "Stubbar står där något ska byggas"
   vapen?: true; // ett vapen, en sköld eller en rustning (Vapenandelen, steg 15.4.2)
+  station?: true; // en station eller möbel (Byggordningen, steg 15.4.7)
   motKyla?: true; // skyddar mot kylan (plaggen som värmer, steg 10.2.71): väger mer ju kallare det är, och kylan som fara stoppar det inte
   brist(s: State): number; kostnad(s: State): number;
   kvar?(s: State, p?: Person): { av: Record<string, number>; min: number } | undefined; // det som är kvar av ett påbörjat projekt (steg 15.1.218): bara det kostar
@@ -173,6 +174,7 @@ const station = (k: StationSlag): ProjektDef => {
   const d: StationDef = STATIONER[k];
   return {
     namn: d.namn, vikt: viktAv(k, d.smak ? viktAv(d.smak, 1) : 1), // alla mattor väger som en (steg 10.7.6)
+    station: true, // Byggordningen (steg 15.4.7)
     // familjens företag saknar sin disk eller sitt varubord (steg 14.1.6, 14.1.8): det är ägarens egen förtjänst som står på spel
     // någon i familjen sover under tak utan en bädd, eller p vill ha en egen kista (steg 2.10.18): den byggs också som pyssel på fritiden
     egen: d.disk ? (s, fam) => foretagBord.diskEgen(s, fam) : d.vara ? (s, fam) => foretagBord.varuEgen(s, fam) : d.sover && !d.ersatter ? (s, fam) => utanEgenBadd(s, fam) : d.forvar?.privat ? (s, _fam, p) => p && villKista(s, p) ? 1 : 0 : undefined,
@@ -455,7 +457,7 @@ export function laggTillProjekt(rader: Record<string, ProjektDef>) { for (const 
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-const viktNu = (s: State, d: ProjektDef) => d.vikt * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+const viktNu = (s: State, d: ProjektDef) => d.vikt * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
 export const projektVarde = (s: State, k: string) => { const d = PROJEKT[k]; return viktNu(s, d) * d.brist(s) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d)); };
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns

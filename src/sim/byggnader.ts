@@ -1,3 +1,4 @@
+import { PAB, pabudGanger } from './styre';
 import { antal, iMening, stor, husIMening } from './ord';
 import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
@@ -98,7 +99,7 @@ export const BYGGNADER = {
   forrad: {
     namn: 'Förrådshus', ikon: '📦', behov: 'Maten ruttnar eller förrådet är fullt: under tak ruttnar och slits det mindre', fara: false, vikt: 2, lager: true,
     // en tom sovsal någon annanstans tar inte bort behovet (steg 12.1.18)
-    akut: s => forradBehov(s),
+    akut: s => { const a = forradBehov(s); return { ...a, v: a.v * pabudGanger(s, 'bygg_forrad', PAB.byggSort) }; }, // Byggordningen (steg 15.4.7)
     namnFor: (_s, _w, _h, same) => same ? `Förrådshus ${same + 1}` : 'Förrådshuset',
   },
   familjehus: {
@@ -183,7 +184,7 @@ export const BYGGNADER = {
       const n = living(s).length;
       for (const tr of s.tron ?? []) {
         if (tr.slut !== undefined || !planKlar(s, tr)) continue;
-        const plats = (tr.planRutor ?? planRutor(s, tr, tr.plan?.storlek ?? 'lagom')) - troshusGolv(s, tr), v = n ? vuxnaTroende(s, tr).length / n : 0;
+        const plats = (tr.planRutor ?? planRutor(s, tr, tr.plan?.storlek ?? 'lagom')) - troshusGolv(s, tr), v = (n ? vuxnaTroende(s, tr).length / n : 0) * pabudGanger(s, 'hov', 1); // påbudet Bygg hov (steg 15.4.4)
         if (plats > 0 && v > bast.v) bast = { v, plats, tro: tr.id };
       }
       return bast;

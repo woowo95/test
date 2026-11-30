@@ -34,6 +34,7 @@ import { H, HOUR, MIN, Person, SEC, State, Task, W } from './typer';
 import { hundSkaller } from './tamdjur';
 import { bynsMitt, utanforByn } from './omrade';
 import { tanke } from './tankar';
+import { ambeteStrid, ledareOf } from './styre';
 
 export const BJORNMOTE = balans('bjornmote', {
   nara: 2.5, // så nära (rutor) man ska komma björnen för att överraska den ...
@@ -252,6 +253,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   const svara: string[] = [];
   let bar = false;
   if (!folk.length) { if (!falld && alla[0]) bjornGarUndan(s, alla[0].x, alla[0].y); return; } // alla som slogs är döda
+  if (vinnare !== -1) { ambeteStrid(s, vinnare === 0, folk); if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; } // hersirens ämbete, och en vunnen strid i ledarens framgång (steg 15.4.9)
   folk.forEach(p => {
     const k = kampeAv(p);
     if (!k) return;
