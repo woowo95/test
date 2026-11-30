@@ -33,7 +33,7 @@ import { lista, och } from './ord';
 import { handelse, larma } from './rykten';
 import { clamp, rnd } from './slump';
 import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, STRID, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass } from './strid';
-import { ledareOf } from './styre';
+import { ledareOf, pabudBrott, pabudPoang } from './styre';
 import { larmRollNu } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
 import { upplev } from './uppvaxt';
@@ -403,7 +403,7 @@ export function gralBlirSlagsmal(s: State, a: Person, b: Person) {
   // åldern och storleken (steg 12.1.47): den större slåss ogärna med den mindre, och en vuxen mycket ogärna med ett barn
   const vaxt = (q: Person) => clamp(ageOf(q, s.now) / ALDER.vuxen, 0, 1), va = vaxt(a), vb = vaxt(b);
   const storlek = (Math.min(va, vb) / Math.max(va, vb, 1e-9)) ** SLAGSMAL.storlek;
-  const dras = rnd(s, 'strid', a), vilja = SLAGSMAL.gral * (1 + SLAGSMAL.gralTorst * blodtorst(s, a)) * storlek;
+  const dras = rnd(s, 'strid', a), vilja = SLAGSMAL.gral * (1 + SLAGSMAL.gralTorst * blodtorst(s, a)) * storlek * pabudPoang(s, a, 'gralSlagsmal'); // Förbud mot fejd (steg 15.4.5)
   if (dras >= vilja) return;
   // modet och hotet (steg B.53): den som skulle dra sig undan börjar inte slåss
   const vagar = vagarSlass({ avsikt: 'slagsmal', w: W, h: H, kampar: [a, b].map((p, i) => ({ ...personKampe(s, p, i + 1, i as 0 | 1, p.x, p.y) })) });
@@ -412,6 +412,7 @@ export function gralBlirSlagsmal(s: State, a: Person, b: Person) {
   // ett litet barn slåss inte på kartan: det gråter i stället
   const liten = [a, b].find(q => ageOf(q, s.now) < SLAGSMAL.smaBarn);
   if (liten) { tanke(liten, 'gratGral', s.now, { v: -SLAGSMAL.grat, tid: SLAGSMAL.gratTim * HOUR }); count(s, 'gralGrat'); return; }
+  pabudBrott(s, a, 'gralSlagsmal'); // trots Förbud mot fejd (steg 15.4.5)
   kartStridBorja(s, 'slagsmal', [[a], [b]], 'efter ett gräl');
   handelse(s, a, 'sla', b); // den som började slagsmålet slog först
 }

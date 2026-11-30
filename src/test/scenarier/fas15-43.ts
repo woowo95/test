@@ -194,3 +194,36 @@ SCENARIER.overstepraest = {
     ];
   },
 };
+
+SCENARIER.domare = {
+  text: 'Steg 15.4.5: domarens påbud. En ny lag får ett hårdare straff vid Hårdare medan de gamla behåller sitt, ett ja till Amnesti ger de straffade rösten tillbaka, och vid Förbjuden blir färre gräl slagsmål och holmgången väger mindre i tinget',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    const st = SIM.styreAv(s), d = vuxna.find(p => p !== l)!;
+    st.ministrar = { domare: d.id }; s.seder.v.fejd = 0;
+    st.lagar = [{ id: 'stoldforbud', t: s.now, straff: SIM.LAGAR.stoldforbud.straff, av: l.id, om: '' }];
+    st.pabud!.hardhet = 1;
+    SIM.FRAGOR.nylag.gor(s, { id: 'slagsmalforbud' }, d);
+    const ny = st.lagar.find(x => x.id === 'slagsmalforbud')!.straff, gammal = st.lagar.find(x => x.id === 'stoldforbud')!.straff;
+    st.pabud!.hardhet = 0;
+    // Amnesti
+    const q = vuxna.find(p => p !== l && p !== d)!; q.utanRost = true; q.straffad = true;
+    const utan = SIM.utanRost(s, q);
+    d.pot.empati = 16; d.pot.aggression = 8;
+    const fram = SIM.TAS_UPP.find(r => r.id === 'amnesti')!.lista(s, d);
+    SIM.FRAGOR.amnesti.gor(s, {}, d);
+    const med = !SIM.utanRost(s, q);
+    // Förbud mot fejd
+    st.lyder = 0.6;
+    const gral = (v: number) => { st.pabud!.fejdforbud = v; return SIM.pabudPoang(s, q, 'gralSlagsmal'); };
+    const g0 = gral(0), g5 = gral(0.5), g1 = gral(1), h5 = (st.pabud!.fejdforbud = 0.5, SIM.holmVikt(s)), h1 = (st.pabud!.fejdforbud = 1, SIM.holmVikt(s));
+    return [
+      [`den nya lagen får ett hårdare straff (${SIM.STRAFF_NAMN[ny]}, raden säger ${SIM.STRAFF_NAMN[SIM.LAGAR.slagsmalforbud.straff]})`, SIM.STRAFF_NAMN[ny] !== SIM.STRAFF_NAMN[SIM.LAGAR.slagsmalforbud.straff] && SIM.straffSteg(s, SIM.LAGAR.slagsmalforbud.straff, 1) === ny],
+      [`den gamla lagen behåller sitt straff (${SIM.STRAFF_NAMN[gammal]})`, gammal === SIM.LAGAR.stoldforbud.straff],
+      [`domaren lägger fram Amnesti (${fram.length})`, fram.length === 1],
+      [`den straffade fick tillbaka rösten (före: utan röst ${utan})`, utan && med && !q.straffad],
+      [`gräl blir mer sällan slagsmål med förbudet (${SIM.kortTal(g0)}, ${SIM.kortTal(g5)}, ${SIM.kortTal(g1)})`, g0 === 1 && g5 < 1 && g1 <= g5],
+      [`holmgången väger mindre mot Förbjuden, efter hur mycket byn följer påbudet (${SIM.kortTal(h5)} vid Bara holmgång, ${SIM.kortTal(h1)} vid Förbjuden)`, h5 === 1 && h1 < h5],
+    ];
+  },
+};

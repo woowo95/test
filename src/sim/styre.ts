@@ -115,6 +115,7 @@ export const PAB = balans('pabud', {
   // (fullt för de troende, gånger lydnaden för de andra); på fastedagen säger påbudet inte om att äta innan mättnaden sjunkit till
   // 1 − fasta av den vanliga gränsen. helgDagar och fastaDagar: dagarna i veckan (efter trons dag) för den första och den andra dagen
   helgArbete: 0.5, fasta: 0.5,
+  holmFran: 0.5, // Förbud mot fejd: från Tillåten till så här säger påbudet inte om slagsmålen, och därifrån till Förbjuden sjunker holmgångens vikt till noll (steg 15.4.5)
 });
 export const FORM = balans('form', {
   starkt: 0.7, lut: 0.25, mitt: 0.1, // gränserna mellan styrelseformerna, i sederna (steg 8.3.7)
@@ -268,6 +269,14 @@ const PDEF = {
   hov: { namn: 'Bygg hov', text: 'Om byn ska bygga trons hus', min: 0, lagen: ['Nej', 'Ja'], fram: ['overstePrast'], kostnad: 2,
     kan: (s: State): boolean => (s.tron ?? []).some(tr => tr.slut === undefined && planKlar(s, tr)), asikt: (s: State, l: Person): number => drarSed(s, l, 'andlig') > 0.3 ? 1 : 0,
     verkan: { text: 'Gånger så akut är trons hus', tal: (s: State): number => pabudGanger(s, 'hov', 1) } },
+  // domarens påbud (steg 15.4.5): Straffens hårdhet flyttar straffet ett steg när en lag stiftas eller ändras (lagar.ts), och Förbud
+  // mot fejd säger allt starkare inte om att ett gräl blir slagsmål upp till Bara holmgång; därifrån sjunker holmgångens vikt i tinget
+  hardhet: { namn: 'Straffens hårdhet', text: 'Hur hårda straff de nya lagarna får', lagen: ['Mildare', 'Som lagen säger', 'Hårdare'], fram: ['domare'], allvar: 0.5,
+    brist: (s: State): number => bynsIntryck(s, false),
+    verkan: { text: 'Steg hårdare straff i en ny lag', tal: (s: State): number => hardhetSteg(s) } },
+  fejdforbud: { namn: 'Förbud mot fejd', text: 'Om gräl får bli slagsmål och tvister avgöras med holmgång', min: 0, lagen: ['Tillåten', 'Bara holmgång', 'Förbjuden'], fram: ['domare'], kostnad: 1, hav: 'Häv förbudet mot fejd',
+    asikt: (s: State, l: Person): number => clamp(-drarSed(s, l, 'fejd'), 0, 1), forbjuder: { rader: ['gralSlagsmal'], styrka: v => clamp(v / PAB.holmFran, 0, 1) },
+    verkan: { text: 'Holmgångens vikt i tinget', hall: -1, tal: (s: State): number => holmVikt(s) } },
   // hånet (steg 4.3.2.3, framtradande.ts): en ledare med låg empati förbjuder att man hånar hen när man uppträder
   han: { namn: 'Hån mot ledaren', /* steg 11.1.29 */ text: 'Om den som uppträder får håna ledaren', asikt: (s, l) => clamp((stat(l, 'empati', s.now) - PAB.hanEmp) / PAB.hanDiv, -1, 1), allvar: 1, verkan: { text: 'Chansen att den som uppträder hånar ledaren', tal: (s: State): number => hanTillat(s) } },
   // tystnaden (steg 10.4.10): en person, levande eller död, som inte ska nämnas
@@ -393,6 +402,11 @@ function fastaTro(s: State) {
   st.fastaDag = d;
   for (const p of living(s)) if (p.tro !== undefined && ageOf(p, s.now) >= ALDER.vuxen) p.troStyrka = Math.min(100, (p.troStyrka ?? 0) + KYRKA.kravTro);
 }
+// ---------- domarens påbud (steg 15.4.5) ----------
+// steget Straffens hårdhet flyttar straffet i en ny eller ändrad lag: −1, 0 eller 1
+export const hardhetSteg = (s: State) => Math.round(clamp(pabud(s, 'hardhet'), -1, 1));
+// holmgångens vikt när tinget avgör en tvist: 1 upp till Bara holmgång, sedan ner till 0 vid Förbjuden
+export const holmVikt = (s: State) => 1 - clamp((pabud(s, 'fejdforbud') - PAB.holmFran) / (1 - PAB.holmFran), 0, 1);
 // den som äter över den gräns påbudet säger bryter mot det
 export const atBrott = (s: State, p: Person, hungrig: number) => { if (s.styre && ((p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) || (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * (1 - PAB.fasta)))) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); } };
 // p gör det ett påbud säger inte om: tanken Bröt mot påbudet. Svarar med påbudet, eller undefined
@@ -409,12 +423,14 @@ export function ransonBrist(s: State) {
 }
 // intrycken tjuv och våldsam om gäster och handlare i byn (bristen för Handel och Gäster och främlingar): summan av de vuxnas
 // intryck, delat med de vuxna
-export function gastIntryck(s: State) {
+export const gastIntryck = (s: State) => bynsIntryck(s, true);
+// ... om gäster och handlare (gast) eller om byns egna (bristen för Straffens hårdhet, steg 15.4.5)
+export function bynsIntryck(s: State, gast: boolean) {
   let n = 0, v = 0;
   for (const p of living(s)) {
     if (p.gast || ageOf(p, s.now) < ALDER.vuxen) continue;
     n++;
-    for (const e of p.intryck ?? []) if ((e.k === 'tjuv' || e.k === 'valdsam') && byId(s, e.om)?.gast) v += e.v * (e.c ?? 1);
+    for (const e of p.intryck ?? []) if ((e.k === 'tjuv' || e.k === 'valdsam') && !!byId(s, e.om)?.gast === gast) v += e.v * (e.c ?? 1);
   }
   return n ? clamp(v / n, 0, 1) : 0;
 }
@@ -757,7 +773,7 @@ function doma(s: State, l: Person) {
     // tinget (steg 8.4.7): vid Allmoge avgör byn skulden i en omröstning. Vid Fejd kan den anklagade kräva holmgång med den drabbade: den som vinner har rätt
     const drabbad = b.mot !== undefined ? byId(s, b.mot) : undefined;
     const utanHolm = st.utanHolm?.includes(`${id}:${b.h}:${Math.round(b.t)}`); // förlorade holmgången om det här
-    if (lag && !utanHolm && !budHindrar(s, q, 'ingenStrid') && (s.seder.v.fejd ?? 0) >= STR.holmgang && drabbad && alive(drabbad) && drabbad !== q && ageOf(drabbad, now) >= ALDER.vuxen && q.task?.act !== 'strid' && drabbad.task?.act !== 'strid') {
+    if (lag && !utanHolm && !budHindrar(s, q, 'ingenStrid') && (s.seder.v.fejd ?? 0) * holmVikt(s) >= STR.holmgang && drabbad /* Förbud mot fejd (steg 15.4.5) */ && alive(drabbad) && drabbad !== q && ageOf(drabbad, now) >= ALDER.vuxen && q.task?.act !== 'strid' && drabbad.task?.act !== 'strid') {
       // holmgången sker på kartan och tar tid (steg 10.1.7): vinner den anklagade är saken avgjord; förlorar hen döms hen på
       // nästa ting utan ny holmgång (EFTER.holmgang)
       kartStridBorja(s, 'skada', [[q], [drabbad]], 'en holmgång', { typ: 'holmgang', q: q.id, brott: b.h, t: Math.round(b.t) });
