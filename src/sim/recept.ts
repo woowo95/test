@@ -87,6 +87,7 @@ const DEF = {
   bur: { var: 'sak', av: { grenar: 4, rep: 2 }, min: 4, slag: 'liten', tek: 'bur' }, // buren (steg 10.10.13)
   ridsadel: { var: 'sak', av: { skinn: 2, rep: 2 }, min: 5, slag: 'stor', tek: 'ridning' }, // ridsadeln (steg 11.11.4): sys vid slöjdbänken
   packsadel: { var: 'sak', av: { skinn: 3, rep: 2, grenar: 2 }, min: 5, slag: 'stor', tek: 'ryggsack' }, // packsadeln (steg 11.11.3): sys vid slöjdbänken
+  baner: { var: 'sak', av: { ylle: 2, virke: 1 }, min: 5, slag: 'stor', tek: 'vavstol' }, // banret (steg 15.5.12): byns flagga vävd av ylle och satt på en stång, vid vävstolen
   talt: { var: 'sak', av: { skinn: 4, grenar: 4, rep: 2 }, min: 5, slag: 'stor', tek: 'talt' }, // tältet (steg 11.11.1): sys vid slöjdbänken
   grop: { var: 'sak', av: {}, min: 5, slag: 'stor', tek: 'grop', verktyg: { benspade: 'benspaden' } }, // grävs på plats i skogen och täcks med grenar som bryts där (steg 10.2.84)
   byxor: { var: 'plagg', mangd: 2, av: { rep: 1 }, min: 5 },

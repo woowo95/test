@@ -1,6 +1,6 @@
 // Scenarier för fas 15, grupp 47 (byns flagga, banret, banret som byte och merkesmannen, steg 15.5.11–15.5.14).
 import * as SIM from '../../sim';
-import { SCENARIER, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, medBank, testBy } from './hjalp';
 import { readFileSync } from 'node:fs';
 import { FK, FLAGGMOTIV, flaggPal, flaggRader } from '../../ui/flaggbild';
 import { ritaPergament } from '../../ui/pergament';
@@ -48,6 +48,41 @@ SCENARIER.flagga = {
       [`varje flagga är 16 × 16 punkter i paletten (${alla.length} flaggor), formerna skiljer sig och varje motiv har en platshållare`, form && formBild.size === Object.keys(SIM.FLAGGDELAR.form).length && motivOk],
       [`flaggan ritas vid byn på världskartan (${skiljer} punkter)`, skiljer >= 40],
       ['kartan ritar flaggan över färderna och sällskapen och i byns ruta', /radensFlagga\(s, f\.fran\)/.test(kod) && /byFlagga\(s\); g\.drawImage\(flaggBild/.test(kod) && /class="vkFlagga"/.test(kod)],
+    ];
+  },
+};
+
+// en testby med en vävstol, någon som kan väva och ylle och virke till ett baner; hotad: tre strider de senaste dygnen och Fejd
+export const banerBy = (hotad: boolean) => {
+  const s = SIM.cloneState(testBy(10)); klockan(s, 9);
+  if (!SIM.stationerOf(s).some(t => t.k === 'vavstol' && SIM.isKlar(t))) medBank(s, 'vavstol');
+  for (const p of SIM.living(s)) if (SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) (p.tek ??= {}).vavstol = 1;
+  s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga;
+  SIM.setAmount(s, 'ylle', Math.max(SIM.amountOf(s, 'ylle'), 6)); SIM.setAmount(s, 'virke', Math.max(SIM.amountOf(s, 'virke'), 10));
+  s.stridRapporter = hotad ? [0, 1, 2].map(i => ({ t: s.now - i * SIM.HOUR, orsak: 'rovare', n: 4 })) : [];
+  s.seder.v.fejd = hotad ? 1 : -0.5;
+  if (!hotad) { s.vargar = []; delete s.rovare; delete s.bjornJakt; } // inga rovdjur eller rövare nära
+  return s;
+};
+SCENARIER.baner = {
+  lang: true,
+  text: 'Steg 15.5.12: banret är byns flagga som en sak, vävd av ylle vid vävstolen och satt på en stång, ägt av byn, med ett värde i projekten som växer med hotet och seden Fejd. En hotad by med vävstol och ylle väver ett baner, och en fridfull by väver det sällan',
+  kor: () => {
+    const h = banerBy(true), f = banerBy(false);
+    const vh = SIM.projektVarde(h, 'baner'), vf = SIM.projektVarde(f, 'baner');
+    // tre dygn (tre år i spelet) med hotet kvar: striderna flyttas med klockan
+    const halla = (s: SIM.State) => { if (s.stridRapporter?.length) for (const r of s.stridRapporter) r.t = Math.max(r.t, s.now - SIM.HOUR); };
+    kor(h, 72, halla); kor(f, 72);
+    const bh = SIM.banerOf(h), bf = SIM.banerOf(f), b = bh[0];
+    const r = SIM.RECEPT.baner, d = SIM.SAKER.baner!;
+    const ls = SIM.stationerOf(h).find(t => t.k === 'hogsate');
+    return [
+      [`receptet: ylle och en stång av virke vid vävstolen (${Object.entries(r.av ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')}, ${r.min} minuter)`, !!r.av?.ylle && !!r.av?.virke && r.min <= 5 && SIM.stationDef('vavstol')!.bara!.includes('baner') && !!d.redskap],
+      [`värdet i projekten växer med hotet och Fejd (${vh.toFixed(3)} mot ${vf.toFixed(3)})`, vh > 3 * vf],
+      [`den hotade byn vävde ett baner på tre dygn (${bh.length})`, bh.length >= 1],
+      [`den fridfulla byn vävde inget (${bf.length})`, bf.length === 0],
+      [`banret ägs av byn och bär flaggan (${b?.flagga ? SIM.flaggText(b.flagga) : 'ingen'}), som blir byns`, !!b && b.agare === SIM.BYN && !!b.flagga && SIM.flaggNyckel(SIM.byFlagga(h)) === SIM.flaggNyckel(b.flagga)],
+      [`banret hänger vid högsätet i långhuset när det finns (${ls ? (b?.vid === ls.id ? 'där' : `vid ${b?.vid}`) : 'inget högsäte'})`, !ls || b?.vid === ls.id],
     ];
   },
 };
