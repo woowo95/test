@@ -102,6 +102,8 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   valdsam: { namn: [['Knytnäven', 'Knytnäven'], ['den vilde', 'den vilda'], ['Slagskämpen', 'Slagskämpen'], ['den hårde', 'den hårda']] },
   tjuv: { namn: [['Tjuven', 'Tjuven'], ['Långfinger', 'Långfinger'], ['den snatige', 'den snatiga'], ['Räven', 'Räven']] },
   elak: { namn: [['den elake', 'den elaka'], ['Taggen', 'Taggen'], ['den bittre', 'den bittra'], ['Nässlan', 'Nässlan']] },
+  hirdman: { namn: [['Hirdmannen', 'Sköldmön'], ['Edsvurne', 'Edsvurna'], ['Spjutbäraren', 'Spjutbärerskan'], ['den trogne', 'den trogna']] }, // steg 15.5.5
+  edsbrytare: { namn: [['Edsbrytaren', 'Edsbryterskan'], ['den trolöse', 'den trolösa'], ['Vändkappan', 'Vändkappan'], ['Svikaren', 'Svikerskan']] },
   logn: { namn: [['Lögnaren', 'Lögnerskan'], ['Silvertunga', 'Silvertunga'], ['den falske', 'den falska'], ['Skrönan', 'Skrönan']] },
   klapare: { namn: [['Klåparen', 'Klåparen'], ['Tummen', 'Tummen'], ['den klumpige', 'den klumpiga'], ['Spillan', 'Spillan']] },
   lat: { namn: [['den late', 'den lata'], ['Sömntuta', 'Sömntuta'], ['Solsittaren', 'Solsitterskan'], ['den tröge', 'den tröga']] },

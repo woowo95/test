@@ -235,6 +235,11 @@ const PDEF = {
   hirdhus: { namn: 'Bygg hirdhus', text: 'Om byn ska bygga ett hirdhus', min: 0, lagen: ['Nej', 'Ja'], fram: ['hersir'],
     kan: (s: State): boolean => harStation(s, 'docka'), // hirdhuset byggs runt en träningsdocka (steg 15.5.3)
     brist: (s: State): number => byHotKrok.f(s) * ickeKrigare(s), verkan: { text: 'Gånger så akut är hirdhuset', tal: (s: State): number => pabudGanger(s, 'hirdhus', 1) } },
+  // hirden (steg 15.5.5, hird.ts): hur mycket av matens överskott byn lägger på hirden. Hersiren vill ha mer när hotet är stort och med
+  // seden Fejd, och mindre när maten är knapp (bristen)
+  hird: { namn: 'Ta upp i hirden', text: 'Hur mycket av matens överskott byn lägger på hirden', min: 0, lagen: ['Ingen', 'Liten', 'Stor'], fram: ['hersir'], allvar: 0.6, kostnad: 2, hav: 'Häv hirden',
+    kan: (s: State): boolean => !!s.styre?.ministrar?.hersir,
+    brist: (s: State): number => clamp(byHotKrok.f(s) * (1 + Math.max(0, s.seder.v.fejd ?? 0)) - hirdKnapp.f(s), 0, 1), verkan: { text: 'Hur många som är med i hirden', tal: (s: State): number => living(s).filter(p => !!p.hird).length } },
   // förvaltarens påbud (steg 15.4.3): Ransonering säger inte om att äta innan gränsen (behov.ts), Handel under noll inte om handeln
   ranson: { namn: 'Ransonering', text: 'Hur länge man väntar innan man äter', min: 0, lagen: ['Ingen', 'Lätt', 'Sträng'], fram: ['forvaltare'], allvar: 1, kostnad: 3, hav: 'Häv ransoneringen',
     brist: (s: State): number => ransonBrist(s), forbjuder: { rader: ['ata', 'maltid'], grans: true },
@@ -306,6 +311,8 @@ export function pabudAsikt(s: State, p: Person, k: Pabud, om?: number) {
   return clamp(v, pabudMin(d), 1);
 }
 // hur mycket ett påbud ändrar talet där det verkar: 1 + faktor × påbudet (Påbudens lägen och verkan)
+// hur knapp maten är, 0 till 1 (hird.ts sätter kroken): hersiren vill lägga mindre på hirden då
+export const hirdKnapp = { f: (_s: State) => 0 };
 export const pabudGanger = (s: State, k: Pabud, faktor: number) => 1 + faktor * pabud(s, k);
 // ---------- Påbud som säger inte (steg 15.4.3) ----------
 // styrkan: hur långt påbudet står åt det håll som säger inte, från 0 till 1 (från 0: talet; från −1: under noll)
