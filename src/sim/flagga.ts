@@ -1,0 +1,127 @@
+// ---------- byns flagga (steg 15.5.11, Striden i detalj: Byns flagga i fliken Människan) ----------
+// Varje by har en flagga som syns. Flaggan sätts ihop av delar i registret FLAGGDELAR: formen, kanten, fältet och motivet;
+// en ny del är en ny rad. Delarna väljs ur byns frö och historia (hash3, ingen slumpföljd dras), så två byar får sällan samma
+// flagga och samma by får samma flagga i spelet och i ikappräkningen. Motivet väljs ur det byn minns och tror: djuret byn
+// fällt, gudens djur i tron eller grundarens binamn, och annars ur fröet. Färgerna är de färger byn kan färga med (de färger
+// byn färgat i, statistiken fargat_<färg> i farg.ts), så en by utan färgning har en ofärgad flagga.
+// Byns flagga är s.flagga när banret vävts (steg 15.5.12: banret vävs med flaggan som den ser ut då), annars räknas den nu.
+// Byarna i världen får sin flagga på samma sätt ur världens frö och radens nummer, tron och kunskapen (radFlagga).
+// Bilden (16 punkter per ruta, platshållare tills Björn valt i bildstilen) ritas i ui/flaggbild.ts.
+import type { State } from './typer';
+import type { Varlden } from './varlden';
+import type { VarldRad } from './radtal';
+import { hash3 } from './slump';
+import { FARG_LIST, FARGER, type FargId } from './farg';
+import { gudarOf, troOf, type GudOmr } from './religion';
+import type { IntryckTyp } from './rykten';
+import { alive } from './folk';
+
+// en del: namnet, och för motiven det i byns minne och tro som kan ge motivet
+export interface FlaggDel { namn: string }
+export interface MotivDel extends FlaggDel {
+  fallt?: (s: State) => boolean; // byn har fällt djuret
+  gud?: GudOmr[]; // en gud med det här området i byns största tro
+  binamn?: IntryckTyp[]; // grundarens binamn
+  ord?: string[]; // ord i trons namn (byarna i världen, som bara har trons namn)
+}
+export const FLAGGDELAR = {
+  form: {
+    trekant: { namn: 'Trekant' },
+    kvarts: { namn: 'Kvarts cirkel' },
+    vimpel: { namn: 'Smal vimpel' },
+  } as Record<string, FlaggDel>,
+  kant: {
+    rak: { namn: 'Rak' },
+    flikar: { namn: 'Med flikar' },
+    fransar: { namn: 'Med fransar' },
+  } as Record<string, FlaggDel>,
+  falt: {
+    en: { namn: 'En färg' },
+    langs: { namn: 'Delad på längden' },
+    tvars: { namn: 'Delad på tvären' },
+    snett: { namn: 'Delad snett' },
+  } as Record<string, FlaggDel>,
+  motiv: {
+    korp: { namn: 'Korp', gud: ['doden', 'kriget'], ord: ['Korp', 'Död', 'Natt'] },
+    varg: { namn: 'Varg', gud: ['jakt'], binamn: ['vargdodare'], ord: ['Varg', 'Ulv'] },
+    bjorn: { namn: 'Björn', fallt: s => s.bjornFalld !== undefined || (s.stat?.bjornDodadIStrid ?? 0) > 0, gud: ['atten'], binamn: ['bjorndodare'], ord: ['Björn'] },
+    orm: { namn: 'Orm', ord: ['Orm'] },
+    orn: { namn: 'Örn', gud: ['aska'], ord: ['Örn', 'Sky', 'Åsk'] },
+    hjort: { namn: 'Hjort', gud: ['jakt'], ord: ['Hjort', 'Jakt'] },
+    skepp: { namn: 'Skepp', gud: ['sjon'], ord: ['Sjö', 'Våg', 'Djup'] },
+    yxa: { namn: 'Yxa', gud: ['kriget', 'hantverk'], binamn: ['stark'], ord: ['Yx', 'Strid', 'Hugg'] },
+    sol: { namn: 'Sol', gud: ['solen', 'elden'], ord: ['Sol', 'Ljus', 'Eld'] },
+    trad: { namn: 'Träd', gud: ['skord'], ord: ['Träd', 'Ask', 'Ek'] },
+    runa: { namn: 'Runa', ord: ['Run'] },
+  } as Record<string, MotivDel>,
+};
+export type FlaggDelSlag = keyof typeof FLAGGDELAR;
+// en flagga: delarna och färgerna (undefined = ofärgad ylle)
+export interface Flagga { form: string; kant: string; falt: string; motiv: string; f1?: FargId; f2?: FargId }
+
+const valj = <T>(l: readonly T[], h: number): T => l[Math.min(l.length - 1, Math.floor(h * l.length))];
+const delar = (k: FlaggDelSlag) => Object.keys(FLAGGDELAR[k]);
+const MOTIV = FLAGGDELAR.motiv;
+
+// delarna ur fröet a och b, med motivet ur kandidaterna (det byn minns och tror) och färgerna byn kan färga med
+function satt(a: number, b: number, kand: string[], farger: FargId[]): Flagga {
+  const h = (i: number) => hash3(a, b, i, 0x0f1a66a);
+  const motiv = valj(kand.length ? kand : delar('motiv'), h(4));
+  const fl = farger.length ? farger : [undefined];
+  const f1 = valj(fl, h(5)), rest = fl.filter(f => f !== f1), f2 = rest.length ? valj(rest, h(6)) : undefined;
+  // en enda färg (eller ingen) ger ett fält i en färg, med två är det delat
+  const falt = f2 === undefined && f1 !== undefined ? 'en' : valj(delar('falt'), h(3));
+  return { form: valj(delar('form'), h(1)), kant: valj(delar('kant'), h(2)), falt, motiv, ...f1 ? { f1 } : {}, ...f2 ? { f2 } : {} };
+}
+
+// motiven ur huvudbyns minne och tro: djuret byn fällt, gudarna i byns största tro och grundarens binamn
+export function flaggMotiv(s: State): string[] {
+  const folk = s.people.filter(alive), n = new Map<number, number>();
+  for (const p of folk) if (p.tro !== undefined) n.set(p.tro, (n.get(p.tro) ?? 0) + 1);
+  const storst = [...n].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0], tr = storst && troOf(s, storst[0]);
+  const omr = new Set<string>(tr ? gudarOf(tr).flatMap(g => g.omr) : []);
+  const grundare = s.people.filter(p => p.grundare).sort((x, y) => x.id - y.id)[0];
+  const ut: string[] = [];
+  for (const [k, d] of Object.entries(MOTIV)) {
+    if (d.fallt?.(s) || d.gud?.some(g => omr.has(g)) || (grundare?.binamn && d.binamn?.includes(grundare.binamn.k))) ut.push(k);
+  }
+  return ut;
+}
+// färgerna huvudbyn kan färga med: de byn färgat i
+export const flaggFarger = (s: State): FargId[] => FARG_LIST.filter(f => (s.stat?.['fargat_' + f] ?? 0) > 0);
+// huvudbyns flagga nu (utan banret)
+export const flaggaNu = (s: State): Flagga => satt(s.seed, 0x5eed, flaggMotiv(s), flaggFarger(s));
+// huvudbyns flagga: den på banret som vävts senast, annars som den skulle vävas nu
+export const byFlagga = (s: State): Flagga => s.flagga ?? flaggaNu(s);
+
+// färgerna en by i världen kan färga med: kan den Färgning, de färger som har ett eget bad
+const BADFARGER = FARG_LIST.filter(f => (FARGER as Record<string, { av?: unknown }>)[f].av);
+// en by i världens flagga, ur världens frö och radens nummer, och motivet ur orden i trons namn (raden minns inget mer)
+export function radFlagga(vl: Varlden, r: VarldRad): Flagga {
+  const kand = r.tro ? Object.entries(MOTIV).filter(([, d]) => d.ord?.some(o => r.tro!.namn.includes(o))).map(([k]) => k) : [];
+  const farger = r.tek.includes('fargning') ? BADFARGER : [];
+  return satt(vl.fro, r.nr, kand, farger);
+}
+// flaggan för världsplatsen nr: huvudbyns egen, annars radens
+export function platsFlagga(s: State, nr: number): Flagga | undefined {
+  const vl = s.varld, p = vl?.platser?.find(q => q.nr === nr);
+  if (!vl || p?.by === undefined) return undefined;
+  if (p.by === vl.huvud) return byFlagga(s);
+  const r = vl.rader?.find(x => x.nr === p.by);
+  return r ? radFlagga(vl, r) : undefined;
+}
+// flaggan för radens nummer (färderna bär sin bys flagga)
+export function radensFlagga(s: State, nr: number): Flagga | undefined {
+  const vl = s.varld;
+  if (!vl) return undefined;
+  if (nr === vl.huvud) return byFlagga(s);
+  const r = vl.rader?.find(x => x.nr === nr);
+  return r ? radFlagga(vl, r) : undefined;
+}
+// en nyckel för flaggan (bilden sparas per flagga)
+export const flaggNyckel = (f: Flagga) => `${f.form}.${f.kant}.${f.falt}.${f.motiv}.${f.f1 ?? ''}.${f.f2 ?? ''}`;
+// flaggan i ord: "Björn på rött och blått"
+export function flaggText(f: Flagga): string {
+  const fn = (x?: FargId) => x ? FARGER[x].namn.toLowerCase() : 'ofärgat';
+  return `${MOTIV[f.motiv]?.namn ?? f.motiv} på ${fn(f.f1)}${f.f2 ? ` och ${fn(f.f2)}` : ''}, ${FLAGGDELAR.form[f.form]?.namn.toLowerCase()}`;
+}

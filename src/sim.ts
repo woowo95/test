@@ -250,3 +250,4 @@ export * from './sim/nyvarld';
 export * from './sim/mobler';
 export * from './sim/tunna';
 export * from './sim/kunna';
+export * from './sim/flagga';

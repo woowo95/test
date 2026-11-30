@@ -13,6 +13,8 @@ import { ledKlass } from '../sim';
 import { rgb255 } from './pixel';
 import { Hav, havet, prydOver, prydUnder, ritaPlatstecken } from './pergamentpryd';
 import type { ByTecken } from '../sim';
+import type { Flagga } from '../sim';
+import { ritaFlagga, FLAGG_DX, FLAGG_DY } from './flaggbild';
 
 // ett tecken: rader där o = bläck, a = fyllning, b = ljus sida, c = skuggsida (punkt = inget)
 type Glyf = string[];
@@ -158,7 +160,8 @@ export function grundPergament(v: VarldMark): { b: VarldBild; V: Hav } {
 
 // världskartan på pergament: en kopia av grunden med lederna, platsernas tecken, lagren, märkena, huvudbyns ram och utsmyckningen
 // över platserna. byar: byarnas tecken (steg 15.1.80): en större by ritas med sitt tecken, och hållningen och kriget som märken
-export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?: number[], byar?: Map<number, ByTecken>): VarldBild {
+// flaggor: byarnas flaggor per platsens nummer (steg 15.5.11), ritade snett ovanför byns tecken
+export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?: number[], byar?: Map<number, ByTecken>, flaggor?: Map<number, Flagga>): VarldBild {
   const g = grundPergament(v), fm = VK / 2;
   const b: VarldBild = { w: g.b.w, h: g.b.h, data: new Uint8ClampedArray(g.b.data) }, satt = sattI(b);
   // lederna som streckade bläcklinjer, platserna med sina bläcktecken (steg 13.1.2), lagren och huvudbyns ram som på den vanliga kartan
@@ -178,6 +181,8 @@ export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?
     else if (!ritaPlatstecken(satt, p.k, p.x, p.y)) ritaTecken(b, LANDMARKEN[p.k].tecken, p.x, p.y);
     if (bt?.hallning) ritaTecken(b, bt.hallning, p.x, p.y);
     if (bt?.krig) ritaTecken(b, 'krig', p.x, p.y);
+    const fl = flaggor?.get(p.nr);
+    if (fl) ritaFlagga(b, fl, p.x * VK + FLAGG_DX, p.y * VK + FLAGG_DY);
   }
   if (kn) {
     const kand = new Set((vl.platser ?? []).filter(p => (kn.niva(p.nr) ?? -1) >= O_KANT).map(p => p.y * v.w + p.x)), rc = rgb(RYKTFARG), bc = rgb(BLEKFARG);
