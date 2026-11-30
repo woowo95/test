@@ -64,3 +64,24 @@ SCENARIER.foretagsminne = {
     ];
   },
 };
+
+// färgen man tycker om syns i humöret (steg 15.3.3): tanken för en gillad färg är en rad i TANKAR, och en ogillad ger en dålig
+SCENARIER.fargtanke = {
+  text: 'Steg 15.3.3: den som bär en färg hen tycker om får tanken barFarg i TANKAR, och den som måste bära en färg hen ogillar (smaken under noll, FARGSMAK) får en liten dålig tanke, Har på sig en färg hen ogillar',
+  kor: () => {
+    const s = SIM.createState(5, START);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= 20)!;
+    for (const t of SIM.tingOf(s)) if (t.bar === p.id) t.bar = undefined;
+    const r = SIM.KLADER_AV.find(x => x.plagg === 'byxor')!, t = SIM.addTool(s, r.k, p); t.bar = p.id; t.farg = 'rott';
+    const kor = () => { p.thoughts = []; SIM.TAKTER.find(x => x.namn === 'stepNaken')!.fn(s, 3600, undefined as never); return (p.thoughts ?? []).filter(x => /färg/.test(x.text)).map(x => `${x.text} ${x.v.toFixed(3)}`).join(', '); };
+    p.smak = { ...p.smak ?? {}, 'f:rott': 0.8 }; const gillar = kor();
+    p.smak['f:rott'] = -0.8; const ogillar = kor();
+    delete p.smak['f:rott']; const inget = kor();
+    return [
+      ['tanken för en gillad färg är en rad i TANKAR', !!SIM.TANKAR.barFarg && !!SIM.TANKAR.barOgilladFarg],
+      [`gillar rött: ${gillar || 'ingen tanke'}`, /tycker om [0-9.]+$/.test(gillar) && !/ogillar/.test(gillar)],
+      [`ogillar rött: ${ogillar || 'ingen tanke'}`, /ogillar -[0-9.]+$/.test(ogillar) && Math.abs(parseFloat(ogillar.split(' ').pop()!) + SIM.FARG.tanke * 0.8) < 1e-3],
+      [`ingen smak: ${inget || 'ingen tanke'}`, !inget],
+    ];
+  },
+};

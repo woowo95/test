@@ -35,6 +35,7 @@ export const TANKAR = {
   forloradeDel: rad({ text: (a: { del: string }) => `Förlorade ${a.del}`, v: -0.3, tid: 3 * DAY, nar: 'miste en kroppsdel (halsa.ts)' }),
   naken: rad({ text: 'Är naken', tid: 2 * HOUR, nar: 'har inga kläder alls (steg.ts)' }),
   barFarg: rad({ text: 'Har på sig en färg hen tycker om', tid: 2 * HOUR, nar: 'har på sig ett plagg i en färg hen tycker om (farg.ts, steg 13.3.2)' }),
+  barOgilladFarg: rad({ text: 'Har på sig en färg hen ogillar', tid: 2 * HOUR, nar: 'har på sig ett plagg i en färg hen ogillar (FARGSMAK i farg.ts, steg 15.3.3)' }),
   nakenDel: rad({ text: (a: { delar: string }) => `Har inget på ${a.delar}`, tid: 2 * HOUR, nar: 'saknar plagg på en del av kroppen (steg.ts)' }),
   svampGift: rad({ text: 'Blev förgiftad av en svamp', nar: 'åt en giftig svamp (fynd.ts)' }),
   // ---- vilan och fritiden

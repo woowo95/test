@@ -33,7 +33,7 @@ import { personHand } from './personlogg';
 export const FARG = balans('farg', {
   min: 3, // ett bad tar så här många minuter (Arbetstider: en liten sak)
   ans: 0.03, // ett färgat plagg ger så här mycket anseende gånger 1 + byns smak för färgen (rykten.ts)
-  tanke: 0.02, // den som bär en färg hen tycker om får en så här stor tanke, gånger smaken
+  tanke: 0.02, // den som bär en färg hen tycker om får en så här stor tanke, gånger smaken, och den som bär en hen ogillar en lika stor dålig (steg 15.3.3)
   vSmak: 1, // i valet: smaken för färgen ...
   vAns: 10, // ... anseendet (FARG.ans gånger detta) ...
   vVarde: 0.5, // ... och värdet färgen lägger på plagget, som en del av plaggets eget värde ...
@@ -145,6 +145,8 @@ export function fargaKlar(s: State, p: Person, tk: Task) {
 }
 // färgerna p har på sig och tycker om: den största smaken (för tanken i steg.ts)
 export function barGillad(p: Person, pa: Ting[]) { let v = 0; for (const t of pa) if (t.farg) v = Math.max(v, fargSmak(p, t.farg)); return v; }
+// ... och den färg hen ogillar mest (negativ, steg 15.3.3)
+export function barOgillad(p: Person, pa: Ting[]) { let v = 0; for (const t of pa) if (t.farg) v = Math.min(v, fargSmak(p, t.farg)); return v; }
 
 // ---------- var smaken för en färg kommer ifrån (steg 13.3.5, Färgade kläder och mode i fliken Människan) ----------
 // Smaken för en färg ligger i p.smak med 'f:' före och bleknar inte av sig själv. När smaken för en färg växer sjunker hens

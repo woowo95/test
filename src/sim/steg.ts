@@ -1309,6 +1309,8 @@ function stepNaken(s: State) {
     else if (saknas.length) tanke(p, 'nakenDel', s.now, { delar: och(saknas.map(d => NAKEN_DELAR[d]!)), v: KLADER.nakenDel * saknas.length });
     const gillar = farg.has(p.id) ? barGillad(p, farg.get(p.id)!) : 0; // en färg hen tycker om (steg 13.3.2)
     if (gillar > 0) tanke(p, 'barFarg', s.now, { v: FARG.tanke * gillar });
+    const ogillar = farg.has(p.id) ? barOgillad(p, farg.get(p.id)!) : 0; // en färg hen ogillar (steg 15.3.3)
+    if (ogillar < 0) tanke(p, 'barOgilladFarg', s.now, { v: FARG.tanke * ogillar });
   }
 }
 export const RUNDA = balans('runda', {
@@ -1931,7 +1933,7 @@ import { mataKlar, stepTamdjur } from './tamdjur';
 import { hageKlar, stepHagar, vallaKlar } from './hage';
 import { avlivaKlar, klippKlar, mjolkUr, mjolkaKlar, stepBoskap } from './boskap';
 import { tatKlar } from './tatuering';
-import { barGillad, fargaKlar, FARG, stepFargsmak } from './farg';
+import { barGillad, barOgillad, fargaKlar, FARG, stepFargsmak } from './farg';
 import { tjaraKlar } from './tjara';
 import { stadaKlar } from './stada';
 import { betjanaKlar, kassaTakt, koaKlar } from './kassa';
