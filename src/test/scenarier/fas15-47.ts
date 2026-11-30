@@ -72,7 +72,11 @@ SCENARIER.baner = {
     const vh = SIM.projektVarde(h, 'baner'), vf = SIM.projektVarde(f, 'baner');
     // tre dygn (tre år i spelet) med hotet kvar: striderna flyttas med klockan
     const halla = (s: SIM.State) => { if (s.stridRapporter?.length) for (const r of s.stridRapporter) r.t = Math.max(r.t, s.now - SIM.HOUR); };
-    kor(h, 72, halla); kor(f, 72);
+    // den fridfulla byn förblir fridfull: inget slagsmål efter ett gräl under provet, men brottningen och leken får vara kvar,
+    // eftersom de inget hot är (hotNu)
+    let lekar = 0;
+    const fred = (s: SIM.State) => { if (s.stridRapporter?.length) { s.stridRapporter = s.stridRapporter.filter(r => r.lek); lekar = s.stridRapporter.length; } };
+    kor(h, 72, halla); kor(f, 72, fred);
     const bh = SIM.banerOf(h), bf = SIM.banerOf(f), b = bh[0];
     const r = SIM.RECEPT.baner, d = SIM.SAKER.baner!;
     const ls = SIM.stationerOf(h).find(t => t.k === 'hogsate' || t.k === 'vapenstall');
@@ -80,7 +84,7 @@ SCENARIER.baner = {
       [`receptet: ylle och en stång av virke vid vävstolen (${Object.entries(r.av ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')}, ${r.min} minuter)`, !!r.av?.ylle && !!r.av?.virke && r.min <= 5 && SIM.stationDef('vavstol')!.bara!.includes('baner') && !!d.redskap],
       [`värdet i projekten växer med hotet och Fejd (${vh.toFixed(3)} mot ${vf.toFixed(3)})`, vh > 3 * vf],
       [`den hotade byn vävde ett baner på tre dygn (${bh.length})`, bh.length >= 1],
-      [`den fridfulla byn vävde inget (${bf.length})`, bf.length === 0],
+      [`den fridfulla byn vävde inget (${bf.length}), fast den brottades (${lekar} lekar och brottningar)`, bf.length === 0],
       [`banret ägs av byn och bär flaggan (${b?.flagga ? SIM.flaggText(b.flagga) : 'ingen'}), som blir byns`, !!b && b.agare === SIM.BYN && !!b.flagga && SIM.flaggNyckel(SIM.byFlagga(h)) === SIM.flaggNyckel(b.flagga)],
       [`banret hänger vid högsätet i långhuset eller vapenstället i hirdhuset när de finns (${ls ? (SIM.stationerOf(h).find(t => t.id === b?.vid)?.k ?? `vid ${b?.vid}`) : 'inget av dem'})`, !ls || ['hogsate', 'vapenstall'].includes(SIM.stationerOf(h).find(t => t.id === b?.vid)?.k ?? '')],
       ['högsätet och vapenstället har plats för banret', !!SIM.stationDef('hogsate')!.vid?.baner && !!SIM.stationDef('vapenstall')!.vid?.baner],

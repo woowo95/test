@@ -275,9 +275,9 @@ export const flintaKrok = { verktyg: (_s: State) => 0 };
 // kolet som eldarna som bränner kol vill ha (ässjan, fyrfaten), satt där de finns (steg 13.8.6)
 export const kolKrok = { eldar: (_s: State) => 0, branning: (_s: State) => 0 };
 const ortkokKan = (s: State) => living(s).some(p => (p.tek?.ortkok ?? 0) >= 1); // någon kan koka i örtköket (steg 9.4.14)
-// hoten byn mött (steg 10.2.75): strider de senaste VILLTAL.hotDygn dygnen, och rövare, vargar eller björnen nära nu (0 till 1)
+// hoten byn mött (steg 10.2.75): strider de senaste VILLTAL.hotDygn dygnen (inte leken och brottningen, som inget hot är), och rövare, vargar eller björnen nära nu (0 till 1)
 export function hotNu(s: State) {
-  const strider = (s.stridRapporter ?? []).filter(r => s.now - r.t < VILLTAL.hotDygn * DAY).length;
+  const strider = (s.stridRapporter ?? []).filter(r => !r.lek && s.now - r.t < VILLTAL.hotDygn * DAY).length;
   return Math.min(1, strider / VILLTAL.hotStrider + (s.rovare ? 0.5 : 0) + (s.vargar?.length ? 0.3 : 0) + (s.bjornJakt && s.now - s.bjornJakt.sedd < VILLTAL.hotDygn * DAY ? 0.3 : 0)); // björnen sedd på sistone
 }
 // vapnen och rustningen växer med de vuxna och hoten (steg 10.2.75): bas i fred och upp till bas + hot vid fullt hot, andelar av de vuxna
