@@ -138,21 +138,24 @@
       [oval(14, 7, 3, 1.5), 'ben3'], [oval(13, 6.4, 1.2, 0.8), 'ben2'], [linje(5, 8.6, 6.6, 12, 0.6), 'jord0'], [linje(11, 10, 12, 13, 0.6), 'jord0']]),
   ]);
 
-  const PIL = (x0, y0, x1, y1, spets, lang = 4) => { const d = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / d, uy = (y1 - y0) / d; return [
-    [linje(x0, y0, x1, y1, 0.55), 'jord2'],
-    [linje(x0, y0, x0 + ux * 3.2, y0 + uy * 3.2, 1.3), spets === 'smal' ? 'ben2' : 'rost2'], [linje(x0, y0, x0 + ux * 3.2, y0 + uy * 3.2, 0.5), 'jord1'],
-    [linje(x1 - ux * lang, y1 - uy * lang, x1 - ux * lang * 0.6, y1 - uy * lang * 0.6, spets === 'bred' ? 1.9 : 0.9), 'skiffer1'],
-    [linje(x1 - ux * lang, y1 - uy * lang, x1, y1, spets === 'bred' ? 1 : 0.8), 'skiffer2'], [linje(x1 - ux * 2, y1 - uy * 2, x1, y1, 0.5), 'skiffer3']]; };
-  // varje version visas till höger om de godkända pilarna med flinta (bilder/pilar.json), med fötterna på samma rad
-  const MED_FLINTA = v => { const F = () => BILDFILER.pilar, w = 15 + 4 + v.w, h = Math.max(21 + 4, v.h);
-    return { text: v.text + ' Till vänster pilarna med flinta.', w, h, rita: (B, P) => { lagdHex(B, P, F(), 2, h - 2 - 21); v.rita(flyttad(B, 17, h - v.h), P); } }; };
-  KORT('f13_jarnpilar', 'Järnpilarna', 'Steg 13.4.2: pilar med spetsar av järn, som skadar mer än pilarna med flinta. Ligger snett, som det som hålls i handen. Varje version bredvid pilarna med flinta som finns i spelet.', [
-    bild('En knippa av tre i solfjäder, med breda blad av ljust järn.', 22, 23, [...PIL(1, 15, 5, 1, 'bred'), ...PIL(6, 20, 21, 15, 'bred'), ...PIL(3, 18, 16, 5, 'bred')]),
-    bild('En enda lång pil med en smal nål till spets, som går genom en brynja.', 18, 18, PIL(2, 16, 16, 2, 'smal', 6)),
-    bild('Ett tätt knippe, ombundet med snöre, med spetsarna åt samma håll.', 18, 18, [
-      ...PIL(1, 13, 11, 1, 'smal'), ...PIL(5, 17, 17, 6, 'smal'), ...PIL(3, 15, 15, 3, 'smal'), [linje(6.5, 8, 10.5, 12, 1), 'ben1'], [linje(6.5, 7.6, 10, 11.1, 0.5), 'ben3']]),
-  ].map(MED_FLINTA));
-
+  // en pil står upprätt som pilarna med flinta i spelet (bilder/pilar.json): spetsen överst, skaftet och fjädrarna nederst.
+  // Kartbilden är en enda pil; knippet blir bara stacken i förrådet. Tecknen: k kontur, t skaftet, G F och w W fjädrarna,
+  // r skåran, n m l flintan och 3 2 1 järnet
+  const PILTON = { k: 'kol0', t: 'jord2', r: 'jord0', G: 'rost2', F: 'rost1', w: 'ben3', W: 'ben2', n: 'kol3', m: 'kol2', l: 'kol1', 3: 'skiffer3', 2: 'skiffer2', 1: 'skiffer1' };
+  const SKAFT = n => Array(n).fill('..ktk..');
+  const FJADER = ['.kGtFk.', 'kGGtFFk', 'kGGtFFk', 'kGktkFk', '.kkrkk.', '...k...'];
+  const FLINTPIL = ['...k...', '..knk..', '.knmlk.', '.knmlk.', 'knmmllk', '.kkkkk.', ...SKAFT(8), ...FJADER];
+  const lagdPil = (B, P, rader, x0, y0) => rader.forEach((s, y) => [...s].forEach((c, x) => { if (PILTON[c]) B.satt(x0 + x, y0 + y, tonAv(P, PILTON[c])); }));
+  const ENPIL = (text, rader) => { const h = 4 + Math.max(rader.length, FLINTPIL.length);
+    return { text: text + ' Till vänster pilen med flinta, också den en enda pil.', w: 22, h, rita: (B, P) => {
+      lagdPil(B, P, FLINTPIL, 2, h - 2 - FLINTPIL.length); lagdPil(B, P, rader, 16 - (rader[0].length - 1) / 2, h - 2 - rader.length); } }; };
+  KORT('f13_jarnpilar', 'Järnpilarna', 'Steg 13.4.2: pilar med spetsar av järn, som skadar mer än pilarna med flinta. Varje version är en enda pil som står som pilarna i spelet, med spetsen uppåt; knippet med flera pilar blir bara stacken i förrådet. Bredvid står pilen med flinta, också den som en enda pil (kortet Pilen med flinta). Din kommentar förra gången: ”nej. Dem ser inte snygga ut. och flintapilarna borde bara visas som en pil när det inte ligger i en stack”', [
+    ENPIL('Ett brett blad som ett löv, ljust på vänster sida, med en holk runt skaftet.', ['...k...', '..k3k..', '.k321k.', 'k33211k', 'k32211k', '.k321k.', '..k2k..', '..k1k..', ...SKAFT(6), ...FJADER]),
+    ENPIL('En lång smal nål med en krage nederst, som går genom en brynja, och längre fjädrar.', ['...k...', '..k3k..', '..k3k..', '..k2k..', '..k2k..', '..k2k..', '..k2k..', '.k111k.', ...SKAFT(6), '.kGtFk.', 'kGGtFFk', 'kGGtFFk', 'kGGtFFk', 'kGktkFk', '.kkrkk.', '...k...']),
+    ENPIL('En bred spets med långa hullingar som pekar bakåt, och vita fjädrar.', ['....k....', '...k3k...', '..k332k..', '.k32221k.', 'k32k2k21k', 'kk.k1k.kk', ...[...SKAFT(8), '.kwtWk.', 'kwwtWWk', 'kwwtWWk', 'kwktkWk', '.kkrkk.', '...k...'].map(r => '.' + r + '.')]),
+  ]);
+  VAL.push({ id: 'f13_flintpil', namn: 'Pilen med flinta', typ: 'janej', slag: [], vad: 'Pilarna med flinta: kartbilden blir en enda pil med spetsen uppåt, som järnpilarna, och knippet med tre pilar blir bara stacken i förrådet. Spetsen, skaftet och de röda fjädrarna är som i dag. Din kommentar på järnpilarna: ”flintapilarna borde bara visas som en pil när det inte ligger i en stack”', versioner: [
+    { text: 'En pil med en spets av slagen flinta, ur knippet som finns i spelet.', w: 11, h: 4 + FLINTPIL.length, rita: (B, P) => lagdPil(B, P, FLINTPIL, 2, 2) }] });
   const STR = [[2, 8, 8, 5], [5, 10, 12, 8], [7, 5, 14, 8], [3, 10, 9, 8], [9, 10, 15, 10], [6, 7, 11, 5], [4, 6, 10, 10]];
   // surkålen ligger kvar i krukan den syrats i (steg 13.10.44): spelets stora lerkruka, oförändrad, med kålen i mynningen
   KORT('f13_surkal', 'Surkålen', 'Steg 13.6.2: strimlad kål som syrats i en stor lerkruka och ligger kvar i den. Ett blekt gulgrönt, som skiljer den från den färska kålen. Krukan är spelets stora lerkruka, oförändrad; bara mynningen är ny.', [
@@ -220,34 +223,61 @@
       const bx = ax + (spegla ? Math.round(dw * 0.3) : Math.round(dw * 0.15)), by = fot - Math.round(dh * 0.55);
       streck(B, P, fram[0], fot - v.h + 1 + fram[1], bx, by, 'jord1');
     }) }; };
-  KORT('f13_plog', 'Plogen', 'Steg 13.7.2: plogen dras av oxen eller hästen och gräver upp fältet fortare än spaden. Bilden visar den när den dras åt höger, där djuret går; vänster hålls av den som plöjer. Varje plog visas förspänd bakom oxen och hästen.', [
-    bild('En krokig årder av en enda böjd stock, med ett handtag bak och en spets av järn i jorden.', 42, 22, [
-      [bage([[10, 15], [16, 4], [40, 8]], 1.6, 1.1), (x, y) => y < 9 ? 'jord3' : 'jord2'], [linje(3, 1, 11, 16, 1.2), 'jord2'], [linje(1, 2, 5, 1, 1), 'jord3'], [linje(9, 15, 20, 19, 1.9), 'jord1'], [linje(16, 17.6, 23, 20, 1.2), 'skiffer2'], [linje(17, 17, 22, 19, 0.5), 'skiffer3']]),
-    bild('En tung plog med hjul fram, en rak ås och ett brett skär som vänder jorden.', 42, 24, [
-      [linje(8, 10, 41, 10, 1.4), 'jord2'], [linje(8, 9, 41, 9, 0.5), 'jord3'], [linje(1, 2, 12, 15, 1.2), 'jord2'], [linje(5, 1, 14, 12, 1), 'jord3'],
-      [(x, y) => y >= 12 && y <= 20 && x >= 11 && x <= 24 - (y - 12) * 0.2 && x >= 11 + (20 - y) * 0.3, (x, y) => y < 14 ? 'jord2' : 'jord1'], [linje(14, 20, 25, 20, 1.2), 'skiffer2'], [linje(23, 11, 25, 18, 0.9), 'skiffer1'],
-      [oval(33, 15, 5.8, 5.8), 'jord1'], [oval(33, 15, 4, 4), null], [linje(33, 10, 33, 20, 0.7), 'jord2'], [linje(28, 15, 38, 15, 0.7), 'jord2'], [oval(33, 15, 1.3, 1.3), 'kol1'], [linje(32, 7, 36, 10, 0.8), 'jord2']]),
-    bild('En lätt plog sedd snett uppifrån: två skaklar som djuret går mellan, en krok på tvären och två handtag.', 42, 22, [
-      [linje(18, 5, 41, 3, 0.9), 'jord3'], [linje(18, 16, 41, 18, 0.9), 'jord2'], [linje(18, 4, 18, 17, 1.4), 'jord1'], [linje(18, 10.5, 8, 10.5, 1.5), 'jord2'],
-      [linje(1, 5, 9, 9, 1), 'jord3'], [linje(1, 16, 9, 12, 1), 'jord2'], [(x, y) => x >= 10 && x <= 17 && Math.abs(y - 10.5) <= (x - 9) * 0.5, 'skiffer1'], [linje(11, 10, 17, 10, 0.5), 'skiffer3'], [linje(17, 8, 17, 13, 0.5), 'skiffer2']]),
-  ].map((v, n) => SPANN(v, [[42, 10], [43, 11], [43, 5]][n])));
+  KORT('f13_plog', 'Plogen', 'Steg 13.7.2: plogen dras av oxen eller hästen och gräver upp fältet fortare än spaden. Bilden visar den när den dras åt höger, där djuret går; vänster hålls av den som plöjer. Varje plog visas förspänd bakom oxen och hästen. Tre helt nya plogar, ritade bara utifrån texten. Din kommentar förra gången: ”det ser inte alls bra ut gör om alla utan förlaga”', [
+    bild('Ett krokårder: åsen är en enda krokig stam som böjer ner i en kort fot med en järnspets som rispar jorden, och bak en stör att hålla i med ett tvärhandtag.', 42, 22, [
+      [linje(4, 2, 9, 18, 1), 'jord2'], [linje(1, 2, 7, 1, 0.8), 'jord3'],
+      [bage([[9, 17], [15, 8], [40, 7]], 1.6, 1), (x, y) => y < 8 ? 'jord3' : 'jord2'],
+      [linje(8, 18, 16, 20, 1.3), 'jord1'], [linje(15, 19.6, 21, 20.6, 0.9), 'skiffer2'], [linje(16, 19.2, 20, 19.8, 0.4), 'skiffer3'],
+      [oval(24, 20.5, 1.6, 0.9), 'jord0']]),
+    bild('Ett sulårder: en lång plan sula som glider längs fårans botten med en järnbill fram, ett handtag snett bakåt och åsen fäst mitt på sulan, stöttad av en pinne.', 42, 22, [
+      [linje(5, 19, 24, 19, 1.3), (x, y) => y < 19 ? 'jord3' : 'jord1'],
+      [(x, y) => x >= 23 && x <= 29 && Math.abs(y - 19) <= 1.6 - (x - 23) * 0.25, (x, y) => y < 19 ? 'skiffer3' : 'skiffer1'],
+      [linje(6, 18, 1, 3, 1.1), 'jord3'], [oval(1.4, 2.4, 1.3, 1.1), 'jord2'],
+      [linje(11, 18, 40, 9, 1.2), 'jord2'], [linje(12, 16.6, 39, 8.2, 0.4), 'jord3'],
+      [linje(19, 18, 19, 13.4, 0.8), 'jord1']]),
+    bild('En plog med vändskiva: en rak ås högt upp, två handtag bak, och under åsen ett järnskär med en böjd bräda bakom som vänder upp torven i en vält.', 42, 22, [
+      [linje(1, 3, 12, 15, 0.9), 'jord1'], [linje(4, 1, 15, 14, 1), 'jord3'], [linje(2, 7, 7, 6, 0.6), 'jord2'],
+      [linje(12, 8, 40, 8, 1.3), (x, y) => y < 8 ? 'jord3' : 'jord2'],
+      [linje(18, 8, 18, 17, 1), 'jord2'],
+      [bage([[11, 19], [14, 13], [21, 12]], 2, 1.2), (x, y) => x + y < 28 ? 'jord3' : 'jord1'],
+      [(x, y) => y >= 17.5 && y <= 20.5 && x >= 13 && x <= 26 - (20.5 - y) * 1.5, (x, y) => y < 19 ? 'skiffer3' : 'skiffer1'],
+      [oval(30, 19.5, 2.4, 1.3), 'jord0'], [oval(34, 20, 1.2, 0.8), 'jord0']]),
+  ].map((v, n) => SPANN(v, [[42, 9], [42, 11], [42, 10]][n])));
   // ciderns färg (steg 13.4.1): spelets stora lerkruka, oförändrad (Björn: "krukan ska vara exakt den krukan som finns i spelet
   // redan"), som ölet och vinet i spelet: bara mynningens fyra punkter är cidern, ljust gulgrön utan ölets skum
   VAL.push({ id: 'f13_cider', namn: 'Ciderns färg', typ: 'janej', slag: [], vad: 'Steg 13.4.1: cidern är gulgrön, ljusare och grönare än ölet, så att de skiljs åt i krukor och horn. Krukan är spelets stora lerkruka, exakt som den är; bara cidern i mynningen är ny.', versioner: [KRUKA('Spelets stora lerkruka med cidern i mynningen: ljust gulgrön, utan ölets skum.', ['senap3', 'oliv3', 'oliv3', 'oliv2'])] });
 
-  // spjälan (steg B.36): benet stort till vänster och kolonisten i kartans storlek till höger, med spjälan på samma ben
-  const FIGUR = [[oval(34, 7, 3.2, 3.4), 'rost3'], [oval(34, 5.2, 3.4, 2.4), 'jord1'], [(x, y) => x >= 30 && x <= 38 && y >= 11 && y <= 18, (x, y) => x < 32 ? 'ben0' : 'ben1'], [linje(29.4, 12, 29.4, 18, 0.7), 'rost3'], [linje(38.6, 12, 38.6, 18, 0.7), 'rost3'], [linje(32, 19, 32, 25, 0.9), 'jord0'], [linje(36, 19, 36, 25, 0.9), 'jord0']];
-  const BEN = [[linje(9, 1, 9, 24, 3.6), 'rost3'], [linje(7, 1, 7, 24, 0.8), 'rost2'], [oval(11, 26, 5, 2.2), 'jord0']];
-  KORT('f13_spjala', 'Spjälan', 'Steg B.36: spjälan på ett brutet ben eller en bruten arm, av två grenar och en remsa. Den ritas på delen på kartan så länge den sitter på.', [
-    bild('Två raka pinnar, en på var sida, och tre lindor av remsan.', 44, 30, [...BEN, ...FIGUR,
-      [linje(4.5, 4, 4.5, 23, 1), 'jord2'], [linje(13.5, 4, 13.5, 23, 1), 'jord2'], ...[7, 13, 20].flatMap(y => [[linje(4, y, 14, y, 1), 'ben3'], [linje(5, y + 1.4, 13, y + 1.4, 0.4), 'ben1']]),
-      [linje(38, 19, 38, 25, 0.5), 'jord3'], [linje(34.6, 19, 34.6, 25, 0.5), 'jord3'], [linje(34.6, 22, 38, 22, 0.5), 'ben3']]),
-    bild('Grenarna tätt lindade med remsan ända från foten till knäet; bara ändarna sticker ut.', 44, 30, [...BEN, ...FIGUR,
-      [linje(4.5, 2, 4.5, 25, 0.9), 'jord2'], [linje(13.5, 2, 13.5, 25, 0.9), 'jord2'], [(x, y) => x >= 4 && x <= 14 && y >= 6 && y <= 21, (x, y) => (x + y * 2) % 5 < 1 ? 'ben0' : (x + y * 2) % 5 < 3 ? 'ben2' : 'ben3'],
-      [(x, y) => x >= 35 && x <= 37 && y >= 20 && y <= 24, (_x, y) => y % 2 ? 'ben3' : 'ben2'], [linje(36, 18.6, 36, 19, 0.4), 'jord3']]),
-    bild('Ett galler av kluvna grenar runt hela benet, knutet i kors mitt på.', 44, 30, [...BEN, ...FIGUR,
-      ...[4.5, 7.5, 10.5, 13.5].map((x, i) => [linje(x, 4, x, 22, 0.9), i % 2 ? 'jord3' : 'jord2']), [linje(4, 9, 14, 17, 0.8), 'ben3'], [linje(14, 9, 4, 17, 0.8), 'ben3'], [oval(9, 13, 1.6, 1.6), 'ben2'],
-      [linje(35, 19, 35, 25, 0.4), 'jord3'], [linje(37, 19, 37, 25, 0.4), 'jord2'], [linje(35, 21, 37, 23, 0.4), 'ben3'], [linje(37, 21, 35, 23, 0.4), 'ben3']]),
+  // spjälan (steg B.36) på spelets egen kartfigur (window.BYBO, samma som blodet): överst på underbenet, under på underarmen,
+  // framifrån, från sidan och bakifrån, i spelets storlek till vänster och dubbelt så stor till höger. LEM är delens punkter
+  // på figuren (14 × 20): x0, x1, y0, y1 för underbenet och underarmen i varje riktning
+  const LEM = { ben: { fram: [8, 9, 16, 18], sida: [6, 7, 15, 18], bak: [4, 5, 16, 18] }, arm: { fram: [11, 11, 10, 14], sida: [6, 6, 10, 14], bak: [2, 2, 10, 14] } };
+  const SPJ = (text, lagg) => ({ text, w: 146, h: 94, rita: (B, P) => {
+    if (!window.BYBO) return;
+    const gras = P.i('oliv', 2); for (let y = 0; y < 94; y++) for (let x = 0; x < 146; x++) B.satt(x, y, gras);
+    ['ben', 'arm'].forEach((lem, rad) => ['fram', 'sida', 'bak'].forEach((rikt, n) => {
+      const F = window.BYBO(22, rikt, 'sta', 'hanga', null, { rock: 'harskinn' }), m = new Map();
+      lagg(LEM[lem][rikt], rikt, (x, y, t) => m.set(x + ',' + y, t));
+      const yo = 4 + rad * 46;
+      for (const [s, x0, y0] of [[1, 4 + n * 16, yo + F.h], [2, 54 + n * 30, yo]]) {
+        for (let x = 2; x < F.w - 2; x++) for (let k = 0; k < s; k++) for (let j = 0; j < s; j++) B.morka(x0 + x * s + k, y0 + F.h * s + j);
+        for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) {
+          const t = m.get(x + ',' + y), c = t ? tonAv(P, t) : F.px[y * F.w + x];
+          if (c === undefined || c < 0) continue;
+          for (let k = 0; k < s; k++) for (let j = 0; j < s; j++) B.satt(x0 + x * s + k, y0 + y * s + j, c);
+        }
+      }
+    }));
+  } });
+  KORT('f13_spjala', 'Spjälan', 'Steg B.36: spjälan på ett brutet ben eller en bruten arm, av två grenar och en remsa. Den ritas på delen på kartan så länge den sitter på. Här på spelets egen kolonist: överst på underbenet, under på underarmen, framifrån, från sidan och bakifrån, i spelets storlek och dubbelt så stor. Din kommentar förra gången: ”dethär känns helt bortkopplat från hur det ser ut i spelet. Karaktären och kroppdelen finns inte i spelet”', [
+    SPJ('Två ljusa pinnar längs var sin sida av benet eller armen, bundna med ett ljust band på mitten.', ([x0, x1, y0, y1], _r, s) => {
+      for (let y = y0 - 1; y <= y1; y++) { s(x0 - 1, y, 'ben1'); s(x1 + 1, y, 'ben1'); }
+      const mitt = Math.round((y0 + y1) / 2); for (let x = x0 - 1; x <= x1 + 1; x++) s(x, mitt, 'ben3'); }),
+    SPJ('Lindat: remsan virad tätt runt hela underbenet eller underarmen, så att den blir tjockare och ljus, och pinnarnas ändar sticker upp ovanför.', ([x0, x1, y0, y1], _r, s) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) s(x, y, x === x0 - 1 || x === x1 + 1 ? 'ben1' : y % 2 ? 'ben3' : 'ben2');
+      s(x0 - 1, y0 - 1, 'jord2'); s(x1 + 1, y0 - 1, 'jord2'); }),
+    SPJ('En enda bred pinne av skalad gren framför, bunden med två mörka läderremmar; bakifrån syns bara remmarna.', ([x0, x1, y0, y1], r, s) => {
+      if (r !== 'bak') for (let y = y0 - 1; y <= y1; y++) { s(x0, y, 'senap3'); if (x1 > x0) s(x1, y, 'senap2'); }
+      for (const y of [y0, y1]) for (let x = x0 - 1; x <= x1 + 1; x++) s(x, y, 'jord0'); }),
   ]);
 })();
 
@@ -292,26 +322,42 @@
   // en droppe: en rund klick med radien r
   const i = (x, y, l) => l.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r);
   const strimma = (x, y, l) => l.some(([sx, y0, y1, b]) => y >= y0 && y <= y1 && Math.abs(x - sx - Math.sin(y * 0.4) * 0.8) <= b);
-  VAL.push({ id: 'f13_blod2', namn: 'Blodig (steg 2)', typ: 'tre', slag: ['manniska'], vad: 'Steg B.67: blodet på den som blött en hel del, på ansiktet och kläderna. I spelet är det nu spridda fläckar (platshållare). Porträttet till vänster, figuren på kartan till höger: framifrån, från sidan och bakifrån.', versioner: [
-    BILD('Blodet rinner: från ett sår i hårfästet i strimmor ner över ansiktet, och en våt fläck som runnit ner på bröstet.',
-      (x, y) => strimma(x, y, [[22, 15, 44, 1], [25, 13, 33, 1.4], [28, 14, 25, 0.7], [27, 33, 46, 0.6]]) ? (slump(x, y) < 0.3 ? 0 : 1) : y >= 46 && Math.hypot((x - 26) * 1.1, (y - 49) * 0.8) < 8 - slump(x, 0) * 2 || strimma(x, y, [[21, 52, 60, 1], [27, 52, 61, 1.2], [31, 52, 57, 0.6]]) ? 1 : undefined,
-      (dx, y, r) => r === 'bak' ? (dx < 0 && dx > -3 && y < 4 ? 1 : undefined) : y <= 8 && dx >= -3 && dx <= -2 ? 1 : y > 8 && y < 16 && Math.abs(dx + 1.5) < 2.2 ? (y % 3 ? 1 : 0) : undefined),
-    BILD('Blodet har stänkt: droppar i en båge snett över ansiktet och bröstet, stora och små.',
-      (x, y) => i(x, y, [[18, 20, 1.6], [23, 24, 2.2], [27, 35, 1.6], [33, 33, 1.3], [36, 38, 2.4], [41, 35, 1.1], [42, 42, 1.4], [21, 30, 0.8], [30, 22, 0.9], [38, 22, 0.8], [46, 51, 3], [40, 55, 1.8], [51, 56, 2.2], [35, 52, 1.2], [44, 60, 1.5], [28, 57, 1.4], [54, 50, 1], [20, 54, 0.9]]) ? (slump(x, y) < 0.35 ? 0 : 1) : undefined,
-      (dx, y, r) => slump(Math.round(dx) + (r === 'bak' ? 40 : 7), y) < (r === 'bak' ? 0.05 : 0.17) ? (slump(y, dx) < 0.4 ? 0 : 1) : undefined),
-    BILD('Blodet är utsmetat: hen har torkat sig med handen, i breda drag över pannan och kinden och på bröstet.',
-      (x, y) => { const d = [[20, 18, 44, 20], [19, 34, 34, 40], [22, 38, 36, 44], [16, 50, 40, 54], [20, 54, 46, 58], [15, 57, 34, 61]].some(([x0, y0, x1, y1]) => { const t = (x - x0) / (x1 - x0); return t >= 0 && t <= 1 && Math.abs(y - (y0 + (y1 - y0) * t)) < 1.8 * (1 - t * 0.5) && slump(x >> 1, Math.round(y - (y1 - y0) * t)) > t * 0.55; }); return d ? ((x + y) % 4 ? 1 : 0) : undefined; },
-      (dx, y, r) => r === 'bak' ? undefined : y === 3 && dx < 2 ? 1 : (y === 6 && dx > -3 && dx < 1) ? 1 : (y === 11 || y === 13) && Math.abs(dx) < 4 - (y - 11) ? 1 : y === 15 && dx > -2 && dx < 3 ? 0 : undefined),
+  // figuren på kartan: stänket ur version 2 (Björn: "Blodet ser bra ut på minigubben i version 2")
+  const K2 = (dx, y, r) => slump(Math.round(dx) + (r === 'bak' ? 40 : 7), y) < (r === 'bak' ? 0.05 : 0.17) ? (slump(y, dx) < 0.4 ? 0 : 1) : undefined;
+  const rinner = (x, y) => slump(x, y) < 0.3 ? 0 : 1;
+  const P1 = (x, y) => strimma(x, y, [[22, 15, 44, 1], [25, 13, 33, 1.4], [28, 14, 25, 0.7], [27, 33, 46, 0.6]]) ? rinner(x, y) : y >= 46 && Math.hypot((x - 26) * 1.1, (y - 49) * 0.8) < 8 - slump(x, 0) * 2 || strimma(x, y, [[21, 52, 60, 1], [27, 52, 61, 1.2], [31, 52, 57, 0.6]]) ? 1 : undefined;
+  const P2 = (x, y) => i(x, y, [[18, 20, 1.6], [23, 24, 2.2], [27, 35, 1.6], [33, 33, 1.3], [36, 38, 2.4], [41, 35, 1.1], [42, 42, 1.4], [21, 30, 0.8], [30, 22, 0.9], [38, 22, 0.8], [46, 51, 3], [40, 55, 1.8], [51, 56, 2.2], [35, 52, 1.2], [44, 60, 1.5], [28, 57, 1.4], [54, 50, 1], [20, 54, 0.9]]) ? (slump(x, y) < 0.35 ? 0 : 1) : undefined;
+  const KOM2 = ' Din kommentar förra gången: ”1 och 2 är bra i porträttet men inte på minigubben. Gör också fler versioner vi kan lägga in. Blodet ser bra ut på minigubben i version 2 men inte porträttet”. Alla versioner har nu stänket ur version 2 på figuren; porträtten 1 och 2 är kvar och tre nya har kommit till.';
+  VAL.push({ id: 'f13_blod2', namn: 'Blodig (steg 2)', typ: 'tre', slag: ['manniska'], vad: 'Steg B.67: blodet på den som blött en hel del, på ansiktet och kläderna. I spelet är det nu spridda fläckar (platshållare). Porträttet till vänster, figuren på kartan till höger: framifrån, från sidan och bakifrån.' + KOM2, versioner: [
+    BILD('Porträttet ur version 1: blodet rinner från ett sår i hårfästet i strimmor ner över ansiktet, och en våt fläck har runnit ner på bröstet. Figuren med stänket.', P1, K2),
+    BILD('Porträttet ur version 2: blodet har stänkt i droppar i en båge snett över ansiktet och bröstet. Figuren med stänket.', P2, K2),
+    BILD('Ett sår i ögonbrynet: ett kort rött jack, och en strimma som rinner förbi ögat ner till käken; några droppar på bröstet. Figuren med stänket.',
+      (x, y) => y >= 21 && y <= 25 && x >= 37 && x <= 44 && Math.abs(y - 23 - (x - 40) * 0.2) < 1.1 ? (slump(x, y) < 0.4 ? 0 : 1) : strimma(x, y, [[43, 24, 44, 0.9], [40, 24, 26, 0.5]]) ? rinner(x, y) : i(x, y, [[43, 48, 1.1], [41, 53, 1.3], [46, 56, 1.6], [38, 58, 1]]) ? 1 : undefined, K2),
+    BILD('Näsblod: två strimmor ur näsan över munnen och hakan, och små droppar som fallit på bröstet. Figuren med stänket.',
+      (x, y) => strimma(x, y, [[30.5, 37, 47, 0.8], [33.5, 37, 43, 0.6]]) ? rinner(x, y) : y >= 40 && y <= 41 && x >= 29 && x <= 35 ? 1 : i(x, y, [[31, 50, 1], [29, 54, 1.4], [34, 57, 1.1], [27, 60, 0.9]]) ? 1 : undefined, K2),
+    BILD('Ett sår ovanför örat: blodet har runnit nedför sidan av huvudet och halsen och gjort en fläck på axeln. Figuren med stänket.',
+      (x, y) => i(x, y, [[17, 24, 2]]) ? (slump(x, y) < 0.5 ? 0 : 1) : strimma(x, y, [[16.5, 25, 42, 1], [19, 42, 50, 0.7]]) ? rinner(x, y) : y >= 51 && Math.hypot((x - 18) * 0.8, (y - 56) * 1.1) < 4.5 - slump(x, 1) * 1.5 ? 1 : undefined, K2),
   ] });
-  VAL.push({ id: 'f13_blod3', namn: 'Genomblodig (steg 3)', typ: 'tre', slag: ['manniska'], vad: 'Steg B.67: den som blött mycket är genomblodig, så att det syns på avstånd. I spelet är det nu fläckar över nästan hela figuren (platshållare). Porträttet till vänster, figuren på kartan till höger: framifrån, från sidan och bakifrån.', versioner: [
-    BILD('Halva ansiktet och hela bröstet är täckt, och blodet rinner i trådar nedför kläderna.',
-      (x, y) => { const kant = 31 + Math.sin(y * 0.6) * 1.6; if (y < 47) return x < kant ? (slump(x >> 1, y >> 2) < 0.25 ? 0 : slump(x, y) < 0.07 ? 2 : 1) : undefined; const djup = 55 + slump(x >> 1, 3) * 9; return y < djup && x > 12 && x < 52 ? (slump(x >> 1, y >> 2) < 0.35 ? 0 : 1) : undefined; },
-      (dx, y, r, h) => r === 'bak' ? (dx < 0 && y < 6 || y > 7 && y < 11 + slump(dx, 1) * 4 ? 1 : undefined) : (y < 8 ? dx < 0.5 : y < 12 + slump(Math.round(dx), 2) * (h - 14)) ? (slump(dx, y) < 0.3 ? 0 : 1) : undefined),
-    BILD('Dränkt: hela hen är röd, håret, ansiktet och kläderna, och bara ögonen är fria. Blanka ljusa strimmor där det är vått.',
-      (x, y) => slump(x, y) < 0.05 && y > 14 ? undefined : (x + (y >> 1)) % 9 === 0 && slump(x >> 1, y >> 2) < 0.55 ? 2 : slump(x >> 1, y >> 1) < 0.3 ? 0 : 1,
-      (dx, y) => slump(Math.round(dx), y) < 0.08 ? undefined : slump(Math.round(dx) + 3, y) < 0.14 ? 2 : slump(y, Math.round(dx)) < 0.32 ? 0 : 1),
-    BILD('Levrat: tjocka mörka kakor med nästan svart kant i håret, på kinden och över bröstet, och huden lyser fram mellan dem.',
-      (x, y) => { let d = 9; for (const [cx, cy, r] of [[22, 13, 7], [38, 11, 6], [20, 36, 7], [40, 40, 5], [33, 23, 3], [22, 53, 9], [41, 54, 9], [31, 60, 6], [53, 59, 5]]) d = Math.min(d, Math.hypot(x - cx, y - cy) - r - (slump(x >> 1, y >> 1) - 0.5) * 2); return d < -1.4 ? (slump(x >> 1, y) < 0.25 ? 2 : 1) : d < 0.4 ? 0 : undefined; },
-      (dx, y, r) => { const v = slump(Math.floor((dx + 20) / 3), Math.floor((y + (r === 'bak' ? 1 : 0)) / 3)); return v < 0.62 ? ((Math.round(dx + 20) % 3 === 0 || y % 3 === 0) ? 0 : 1) : undefined; }),
+  // steg 3, måttligt (Björn: "för överdrivet"): tydligt mer än steg 2, men huden och kläderna syns mest
+  const ruta = (d, y, l) => l.some(([a, b, c, e]) => d >= a && d <= b && y >= c && y <= e);
+  VAL.push({ id: 'f13_blod3', namn: 'Genomblodig (steg 3)', typ: 'tre', slag: ['manniska'], vad: 'Steg B.67: den som blött mycket, så att det syns på avstånd. Tydligt mer än steg 2, men inte dränkt: större fläckar och blod som runnit på några ställen, och huden och kläderna syns mest. I spelet är det nu fläckar över nästan hela figuren (platshållare). Porträttet till vänster, figuren på kartan till höger: framifrån, från sidan och bakifrån. Din kommentar förra gången: ”för överdrivet”', versioner: [
+    BILD('Ett sår i huvudet: blodet har täckt ena sidan av pannan, runnit i strimmor nedför kinden och gjort en stor fläck på bröstet.',
+      (x, y) => { if (x >= 17 && x <= 31 && y >= 13 && y < 20 + slump(x >> 1, 1) * 3) return slump(x >> 1, y >> 1) < 0.25 ? 0 : 1;
+        if (strimma(x, y, [[19, 20, 44, 1], [23.5, 21, 38, 0.8], [28, 21, 26, 0.6]])) return rinner(x, y);
+        if (y >= 48 && Math.hypot((x - 24) * 0.9, (y - 55) * 1.1) < 7.5 - slump(x >> 1, y >> 2) * 2.5) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
+        if (strimma(x, y, [[20, 58, 63, 0.8], [27, 59, 63, 0.9]])) return 0; },
+      (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return ruta(d, y, [[-3, -1, 1, 3]]) ? 1 : K2(dx, y, r);
+        if (ruta(d, y, r === 'sida' ? [[-2, -1, 1, 3], [-1, 0, 7, 10]] : [[-3, -2, 1, 4], [-4, -1, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }),
+    BILD('Blod ur näsan och munnen: den nedre delen av ansiktet är röd, och blodet har runnit i en lång fläck nedför bröstet.',
+      (x, y) => { if (y >= 38 + slump(x, 2) * 3 && y <= 47 && Math.abs(x - 32) < 6 - (y - 38) * 0.15) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
+        if (y >= 50 && Math.abs(x - 32 - Math.sin(y * 0.5)) < 7 - (y - 50) * 0.35 + slump(x >> 1, y >> 2) * 2) return slump(x >> 1, y >> 1) < 0.35 ? 0 : 1;
+        if (strimma(x, y, [[29, 47, 52, 0.6], [35, 47, 50, 0.6]])) return 1; },
+      (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return K2(dx, y, r);
+        if (ruta(d, y, r === 'sida' ? [[0, 1, 4, 4], [0, 1, 7, 11]] : [[-1, 0, 4, 5], [-2, 1, 7, 10], [-1, 0, 11, 12]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }),
+    BILD('Ett sår i axeln: blodet har gjort axeln och överarmen röda och runnit i strimmor nedåt, och hen har torkat sig så att det är utsmetat på kinden.',
+      (x, y) => { if (y >= 49 && Math.hypot((x - 46) * 0.85, y - 55) < 8 - slump(x >> 1, y >> 1) * 3) return slump(x >> 1, y >> 1) < 0.35 ? 0 : 1;
+        if (strimma(x, y, [[41, 56, 63, 0.9], [50, 58, 63, 1]])) return 1;
+        const t = (x - 39) / 7; if (t >= 0 && t <= 1 && Math.abs(y - (37 + t * 3)) < 1.2 * (1 - t * 0.6) && slump(x, y) > t * 0.5) return 1; },
+      (dx, y, r) => { const d = Math.round(dx); if (ruta(d, y, r === 'bak' ? [[-5, -2, 7, 10]] : r === 'sida' ? [[0, 1, 7, 10]] : [[2, 5, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }),
   ] });
 })();
