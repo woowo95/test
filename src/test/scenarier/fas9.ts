@@ -2320,7 +2320,7 @@ SCENARIER.hamla = {
 SCENARIER.fangstgrop = {
   text: 'Steg 10.2.84: fångstgropen grävs på plats. Den görs inte vid fångstbänken: den som har benspaden går ut i skogen där viltkartan säger att viltet går, gräver gropen där och täcker den med grenar, och gropen ligger kvar på kartan och fångar rådjur',
   kor: () => {
-    const { PROJEKT, STATIONER, KLAR_FOR, addTool, mjardarOf, stepMjardar, richness, iByn, amountOf, vittja } = SIM;
+    const { PROJEKT, STATIONER, KLAR_FOR, addTool, mjardarOf, stepMjardar, iByn, amountOf, vittja } = SIM;
     const s = createState(4, START); klockan(s, 10);
     const p = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)[0]!;
     p.tek = { ...(p.tek ?? {}), grop: 1, fangstbank: 1, benspade: 1 };
@@ -2331,7 +2331,7 @@ SCENARIER.fangstgrop = {
     const u = PROJEKT.grop.uppgift(s, p);
     const at = u?.spot, x = at ? Math.floor(at.x) : -1, y = at ? Math.floor(at.y) : -1;
     const ute = !!at && !iByn(s, x, y) && Math.hypot(at.x - p.x, at.y - p.y) >= SIM.MJARDE.skogUt;
-    const rik = at ? richness(s, 'jakt', x, y) : 0;
+    const rik = at ? SIM.radjurNara(s, x, y) : 0; // gropen grävs där rådjuren går (steg 13.4.3)
     const t: SIM.Task = { act: 'grop', phase: 'do', tx: at?.x ?? p.x, ty: at?.y ?? p.y, until: s.now, carry: 0, why: '' };
     KLAR_FOR.grop!(s, p, t, 0);
     const g = mjardarOf(s).find(m => m.k === 'grop');
@@ -2342,7 +2342,7 @@ SCENARIER.fangstgrop = {
     return [
       ['fångstbänken gör ingen grop längre', inteBank],
       [`utan benspade grävs ingen grop (${utan ? 'grävs' : 'nej'}), med spaden ja (${med ? 'ja' : 'nej'})`, !utan && med],
-      [`gropen grävs med benspaden i skogen, utanför byn, där det finns vilt (${u?.tool ?? 'inget redskap'}, vilt ${rik.toFixed(2)})`, u?.act === 'grop' && u.tool === 'benspade' && ute && rik > 0],
+      [`gropen grävs med benspaden i skogen, utanför byn, där det finns vilt (${u?.tool ?? 'inget redskap'}, rådjur nära: ${rik})`, u?.act === 'grop' && u.tool === 'benspade' && ute && rik > 0],
       ['gropen ligger där den grävdes', dar],
       [`gropen fångar ett rådjur, som den som vittjar får (${amountOf(s, 'radjur')})`, fangat && amountOf(s, 'radjur') >= 1],
     ];
