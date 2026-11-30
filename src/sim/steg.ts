@@ -82,7 +82,7 @@ import { RELT, stepRelationer } from './relationer';
 import { MINNE, turKrok, areaOf, fearPlace, forget, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
-import { HOST, VAR, ageIndex, hourOf, isLight } from './tid';
+import { HOST, SOMMAR, VAR, ageIndex, hourOf, isLight } from './tid';
 import { ACTS, toolRow } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
@@ -1920,9 +1920,10 @@ const VILDA_ORTER: { k: VildOrt; vill?: (s: State) => boolean; stat?: string; ar
   { k: 'rolleka', stat: 'samlat_rolleka' },
   { k: 'blomma', vill: s => blommaVill(s) > amountOf(s, 'blomma') },
   { k: 'mara', vill: s => underBuffert(s, 'mara') },
+  { k: 'bolmort', ar: [SOMMAR, HOST], vill: s => underBuffert(s, 'bolmort'), stat: 'samlat_bolmort' }, // bolmörten nära husen (steg 15.6.2)
   { k: 'flugsvamp', ar: [HOST], vill: s => underBuffert(s, 'flugsvamp', amountOf(s, 'torrflugsvamp')), stat: 'samlat_flugsvamp' }, // flugsvampen på hösten när byn vill ha den (steg 15.6.1), den torkade inräknad
 ];
-type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'flugsvamp';
+type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'flugsvamp' | 'bolmort';
 function vildNara(s: State, k: VildOrt, x: number, y: number, ar = VAXTAR) {
   if (!ar.includes(ageIndex(s))) return undefined;
   let best: { x: number; y: number; v: number } | undefined;

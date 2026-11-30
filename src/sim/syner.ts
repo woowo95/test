@@ -14,6 +14,8 @@ import { forbrukat } from './forradsmal';
 import { insjukna } from './sjukdom';
 import { tanke } from './tankar';
 import { FANGST } from './fynd';
+type VatskaId = import('./vatskor').VatskaId;
+import type { SjukId } from './sjukdom';
 
 export const SYN = balans('syner', {
   sjunker: 0.2, // så mycket av synernas rus går över i timmen
@@ -32,30 +34,39 @@ export const SYN = balans('syner', {
 });
 
 // ---------- registret över rusmedlen ----------
-// saker = det som tas, det bästa först (den torkade svampen före den råa); ra = saken som är giftig rå (den tas bara av den som
-// inte vet bättre); syn = så mycket rus en dos ger; kunskap = lärdomen som gör den ofarlig
-export interface Rusmedel { namn: string; saker: readonly string[]; ra?: string; syn: number; kunskap?: string; mal: string }
+// saker = det som tas, det bästa först (den torkade svampen före den råa); vatska = vätskan det tas ur (bolmörtsdrycken, en del i
+// taget); ra = saken som är giftig rå (den tas bara av den som inte vet bättre); syn = så mycket rus en dos ger; kunskap = lärdomen
+// som gör den ofarlig (SYN.torrGift och kanGift); gift = chansen att en dos förgiftar, för det utan kunskap; sjuk = förgiftningen;
+// mal = förrådsmålet som följer förbrukningen
+export interface Rusmedel { namn: string; bf: string; saker?: readonly string[]; vatska?: VatskaId; ra?: string; syn: number; kunskap?: string; gift?: number; sjuk: SjukId; mal: string }
 export const RUSMEDEL = {
-  flugsvamp: { namn: 'Flugsvamp', saker: ['torrflugsvamp', 'flugsvamp'], ra: 'flugsvamp', syn: 0.6, kunskap: 'flugsvamp', mal: 'flugsvamp' },
+  flugsvamp: { namn: 'Flugsvamp', bf: 'flugsvamp', saker: ['torrflugsvamp', 'flugsvamp'], ra: 'flugsvamp', syn: 0.6, kunskap: 'flugsvamp', sjuk: 'svampforgiftning', mal: 'flugsvamp' },
+  // bolmörten (steg 15.6.2): kraftiga syner, och farlig i för stor mängd (SYN.forMycket)
+  bolmort: { namn: 'Bolmörtsdryck', bf: 'bolmört', vatska: 'bolmortsdryck', syn: 0.9, gift: 0.03, sjuk: 'bolmortforgiftning', mal: 'bolmortsdryck' },
 } satisfies Record<string, Rusmedel>;
 export type RusmedelId = keyof typeof RUSMEDEL;
 export const RUSMEDEL_IDS = Object.keys(RUSMEDEL) as RusmedelId[];
 const rad = (id: RusmedelId): Rusmedel => RUSMEDEL[id];
+// vätskorna i krukorna (vatskor.ts sätter kroken, så att den här filen inte laddar vatskor.ts i en ring, som alkoholKrok i rus.ts)
+export const synVatska = { av: (_s: State, _v: VatskaId) => 0, ta: (_s: State, _v: VatskaId) => {} };
 
 export const synAv = (p: Person) => p.syn ?? 0;
-// det p skulle ta av rusmedlet id: den första saken p får ta (inte stjäla); den råa bara för den som inte vet att den är giftig
+// det p skulle ta av rusmedlet id: den första saken p får ta (inte stjäla), eller vätskan; den råa bara för den som inte vet att den är giftig
 export function rusmedelFor(s: State, p: Person, id: RusmedelId): string | undefined {
   const r = rad(id), vet = r.kunskap ? kn(p, r.kunskap) >= SYN.kand : false;
-  return r.saker.find(k => (k !== r.ra || !vet) && mayTake(s, p, k) >= 1);
+  if (r.vatska) return synVatska.av(s, r.vatska) >= 1 ? r.vatska : undefined;
+  return r.saker?.find(k => (k !== r.ra || !vet) && mayTake(s, p, k) >= 1);
 }
 export const harRusmedel = (s: State, p: Person, id: RusmedelId) => !!rusmedelFor(s, p, id);
 // p tar en dos av rusmedlet id: svarar med det som hände, eller undefined om det inte fanns något att ta
 export function taRusmedel(s: State, p: Person, id: RusmedelId): { k: string; gift: boolean } | undefined {
   const r = rad(id), k = rusmedelFor(s, p, id);
   if (!k) return undefined;
-  use(s, p, k, 1); forbrukat(s, r.mal, 1); // förbrukningen ger förrådsmålet (forradsmal.ts)
+  if (r.vatska) synVatska.ta(s, r.vatska); // vätskan räknas som förbrukad där (vatskaKrok)
+  else { use(s, p, k, 1); forbrukat(s, r.mal, 1); } // förbrukningen ger förrådsmålet (forradsmal.ts)
   const ra = k === r.ra, kan = r.kunskap ? kn(p, r.kunskap) : 1, forMycket = synAv(p) >= SYN.forMycket;
-  const chans = clamp((ra ? SYN.raGift : SYN.torrGift + (SYN.kanGift - SYN.torrGift) * kan) + (forMycket ? SYN.forMycketGift : 0), 0, 1);
+  const bas = ra ? SYN.raGift : r.kunskap ? SYN.torrGift + (SYN.kanGift - SYN.torrGift) * kan : r.gift ?? 0;
+  const chans = clamp(bas + (forMycket ? SYN.forMycketGift : 0), 0, 1);
   p.syn = Math.min(SYN.max, synAv(p) + r.syn * (ra ? 0.5 : 1));
   count(s, 'rus_' + id); if (ra) count(s, 'rus_' + id + '_ra');
   if (r.kunskap) useK(p, r.kunskap, s.now);
@@ -64,15 +75,16 @@ export function taRusmedel(s: State, p: Person, id: RusmedelId): { k: string; gi
   if (gift) forgiftad(s, p, r, ra);
   return { k, gift };
 }
-// p blev förgiftad av rusmedlet: svampförgiftningen (sjukdom.ts), och p lär sig hur det görs ofarligt
+// p blev förgiftad av rusmedlet: förgiftningen i sjukdom.ts (svampförgiftningen med den som förr, fynd.ts), och p lär sig hur det görs ofarligt
 function forgiftad(s: State, p: Person, r: Rusmedel, ra: boolean) {
   count(s, 'rusGift'); count(s, 'rusGift_' + r.mal);
-  insjukna(s, p, 'svampforgiftning');
-  p.poisonUntil = s.now + (FANGST.giftSjukMin + rnd(s, 'halsa', p) * FANGST.giftSjukSpann) * HOUR; p.sickWhy = `Förgiftad av ${r.namn.toLowerCase()}`;
+  insjukna(s, p, r.sjuk);
+  if (r.sjuk === 'svampforgiftning') p.poisonUntil = s.now + (FANGST.giftSjukMin + rnd(s, 'halsa', p) * FANGST.giftSjukSpann) * HOUR;
+  p.sickWhy = `Förgiftad av ${r.bf}`;
   p.health = clamp(p.health - SYN.giftHalsa, 0, 1);
-  tanke(p, 'svampGift', s.now, { v: FANGST.giftTanke, tid: FANGST.giftTankeDygn * DAY });
+  tanke(p, 'rusGift', s.now, { vad: r.bf, v: FANGST.giftTanke, tid: FANGST.giftTankeDygn * DAY });
   if (r.kunskap) learnK(p, r.kunskap, SYN.lar, s.now);
-  log(s, `${p.name} blev förgiftad av ${ra ? 'rå ' : ''}${r.namn.toLowerCase()}.`, 'world', [p.id]);
+  log(s, `${p.name} blev förgiftad av ${ra ? 'rå ' : ''}${r.bf}.`, 'world', [p.id]);
 }
 // raden syner i TAKTER (steg.ts): ruset går över, räknat per tid
 export function synerSteg(s: State, dtSec: number) {

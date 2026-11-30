@@ -8,7 +8,7 @@ import type { Person, State } from '../../sim';
 function prova(s: State, p: Person, id: SIM.RusmedelId, k: string, kan: number, n: number) {
   let gift = 0, syn = 0;
   for (let i = 0; i < n; i++) {
-    Object.assign(p, { sjuk: undefined, syn: undefined, health: 1, poisonUntil: undefined, kunskap: kan ? { [SIM.RUSMEDEL[id].kunskap!]: { v: kan, t: s.now } } : undefined });
+    Object.assign(p, { sjuk: undefined, syn: undefined, health: 1, poisonUntil: undefined, kunskap: kan ? { [(SIM.RUSMEDEL[id] as SIM.Rusmedel).kunskap!]: { v: kan, t: s.now } } : undefined });
     SIM.setAmount(s, 'torrflugsvamp', k === 'torrflugsvamp' ? 5 : 0); SIM.setAmount(s, 'flugsvamp', k === 'flugsvamp' ? 5 : 0);
     const r = SIM.taRusmedel(s, p, id);
     if (r?.gift) gift++;
@@ -44,6 +44,36 @@ SCENARIER.flugsvamp = {
       [`den förgiftade lär sig (kunskapen ${SIM.kortTal(larde)})`, larde > 0],
       [`den som kan tar inte den råa (${kunnigRa ?? 'inget'})`, kunnigRa === undefined],
       [`ruset sänker förmågorna (${SIM.kortTal(faktor)})`, faktor < 0.8],
+    ];
+  },
+};
+
+SCENARIER.bolmort = {
+  text: 'Steg 15.6.2: bolmörten växer på öppen mark nära husen på sommaren, samlas eller odlas i krukan, och fröna kokas i örtköket till en dryck i en lerkruka eller läggs i ölet. Den ger kraftiga syner och är farlig i för stor mängd',
+  kor: () => {
+    const s = SIM.createState(6, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const sommar = SIM.cloneState(s); for (let i = 0; i < 40 && SIM.ageIndex(sommar) !== SIM.SOMMAR; i++) sommar.now += SIM.DAY;
+    const e = SIM.eldPlats(s); let nara = 0, langt = 0;
+    for (let i = 0; i < SIM.W * SIM.H; i++) if (SIM.vaxerAt(sommar, 'bolmort', i) > 0) { if (Math.hypot(i % SIM.W - e.x, Math.floor(i / SIM.W) - e.y) <= SIM.FANGST.bolmortR) nara++; else langt++; }
+    // kokningen i örtköket: utan en liten lerkruka ingen dryck, med en hamnar drycken i den
+    const koka = () => { SIM.setAmount(s, 'bolmort', 4); const sack = SIM.addTool(s, 'vattensack', p); sack.hos = undefined; SIM.fyllVatska(s, 'vatten', 5, sack); SIM.KLAR_FOR.koka_bolmort!(s, p, { act: 'koka_bolmort', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' }, 0); };
+    koka(); const utan = SIM.vatskaAv(s, 'bolmortsdryck');
+    const k = SIM.addTool(s, 'lerkruka_liten', p); k.hos = undefined; koka();
+    const med = k.inne?.v === 'bolmortsdryck' ? k.inne.n : 0, kvar = SIM.amountOf(s, 'bolmort');
+    // en dos ger kraftiga syner, och den andra på en gång förgiftar oftare
+    const dos = (n: number) => { let gift = 0; for (let i = 0; i < 40; i++) { Object.assign(p, { sjuk: undefined, syn: undefined, health: 1 }); for (let j = 0; j < n; j++) { SIM.fyllVatska(s, 'bolmortsdryck', 1, k); const r = SIM.taRusmedel(s, p, 'bolmort'); if (j === n - 1 && r?.gift) gift++; } } return gift / 40; };
+    const en = dos(1), syn1 = SIM.synAv(p), tva = dos(2);
+    // ölet med bolmört ger syner utöver ruset
+    Object.assign(p, { syn: undefined, rus: undefined }); const kar = SIM.addTool(s, 'lerkruka_stor', p); kar.hos = undefined; SIM.fyllVatska(s, 'bolmortsol', 2, kar);
+    SIM.drickAlkohol(s, p, 'bolmortsol');
+    return [
+      [`bolmörten växer nära byn på sommaren (${nara} rutor) och inte långt bort (${langt})`, nara > 5 && langt === 0],
+      [`den odlas i krukan som röllekan`, (SIM.GRODOR as Record<string, SIM.GrodaDef>).bolmort?.plats === 'kruka'],
+      [`den kokas i örtköket (${SIM.STATIONER.ortkok.gor.includes('koka_bolmort') ? 'ja' : 'nej'})`, SIM.STATIONER.ortkok.gor.includes('koka_bolmort')],
+      [`utan en ledig liten lerkruka blir ingen dryck (${utan}), med en hamnar drycken i den (${med}) och två bolmörter går åt (${kvar} kvar av 4)`, utan === 0 && med === 1 && kvar === 2],
+      [`en dos ger kraftiga syner (${SIM.kortTal(syn1)}) och förgiftar sällan (${SIM.kortTal(en * 100)} %)`, syn1 >= 0.8 && en < 0.15],
+      [`två doser på en gång förgiftar oftare (${SIM.kortTal(tva * 100)} %)`, tva > en + 0.2],
+      [`bolmörtsölet bryggs i karet och ger både rus och syner (rus ${SIM.kortTal(SIM.rusAv(p))}, syner ${SIM.kortTal(SIM.synAv(p))})`, !!SIM.BRYGD.bolmortsol && SIM.rusAv(p) > 0 && SIM.synAv(p) > 0],
     ];
   },
 };

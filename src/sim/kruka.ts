@@ -178,7 +178,7 @@ export function ortPlockaKlar(s: State, p: Person, ref?: number) {
   const g = t.vaxt.g as GrodaSlag;
   put(s, GRODOR[g].sak, ORTKRUKA.plock, { [p.id]: ORTKRUKA.plock });
   t.vaxt.v = ORTKRUKA.ater; ovning(p, 'odling', ORTKRUKA.ovning);
-  if (forstaGang(s, 'ortKruka')) log(s, `${p.name} plockade röllekan som växer i ${hans(p)} lerkruka.`, 'world', [p.id]);
+  if (forstaGang(s, 'ortKruka')) log(s, `${p.name} plockade ${(GRODOR[g] as GrodaDef).bf ?? GRODOR[g].namn.toLowerCase()} som växer i ${hans(p)} lerkruka.`, 'world', [p.id]);
 }
 // ... och sätter ett frö i en ledig kruka (Förbättra, bredvid staketet): den växt som väger mest av dem hen har frö till (steg 10.7.3)
 export function ortSattaVal(s: State, p: Person) {
@@ -192,7 +192,7 @@ export function ortSattaKlar(s: State, p: Person, ref?: number) {
   const { t, g } = v;
   takeMaterial(s, p, GRODOR[g].fro, 1);
   t.vaxt = { g, v: 0 }; count(s, g === 'blomma' ? 'blommaSatt' : 'ortSatt'); ovning(p, 'odling', ORTKRUKA.ovning);
-  if (g === 'blomma' ? forstaGang(s, 'blommaSatt') : forstaGang(s, 'ortSatt')) log(s, `${p.name} satte ${g === 'blomma' ? 'en blomma' : 'en rölleka'} i en lerkruka vid huset.`, 'world', [p.id]);
+  if (g === 'blomma' ? forstaGang(s, 'blommaSatt') : forstaGang(s, 'ortSatt')) log(s, `${p.name} satte ${g === 'blomma' ? 'en blomma' : 'en ' + GRODOR[g].namn.toLowerCase()} i en lerkruka vid huset.`, 'world', [p.id]);
 }
 import { GRODOR, GrodaDef, GrodaSlag, ODLING } from './odling';
 import { roomAt } from './byggnad';

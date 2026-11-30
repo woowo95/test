@@ -4316,3 +4316,23 @@ PIX.torrflugsvamp = [
   '................',
   '................',
 ];
+// bolmörten (steg 15.6.2, platshållare i bildstilens palett, 16 punkter): en grågrön planta med bleka blommor med mörka ådror
+PAL.bolmort = { o: '#24201d', g: '#647025', G: '#898b4c', y: '#d8b25f', p: '#742a01', z: 'rgba(36,32,29,.30)' };
+PIX.bolmort = [
+  '................',
+  '......oyyo......',
+  '.....oypyyo.....',
+  '..oyyooyyo......',
+  '.oyppyoGgo.oyyo.',
+  '.oyyyo.oGooypyo.',
+  '..ooo.oGGgooyyo.',
+  '.....oGgGGo.oo..',
+  '..oGGoogGo......',
+  '.oGgGGoGgooGGo..',
+  '..ooGGoGgoGgGGo.',
+  '....oooGgoGGoo..',
+  '.......Ggoo.....',
+  '.......GgO......'.replace('O', 'o'),
+  '.....zzoozz.....',
+  '................',
+];

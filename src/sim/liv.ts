@@ -114,6 +114,7 @@ const DOD = {
   blod: { text: 'av blodförlust' }, // steg 2.5.1
   kallbrand: { text: 'av kallbrand' }, // steg 2.5.2
   svamp: { text: 'av svampförgiftning' },
+  bolmort: { text: 'av bolmörtsförgiftning' }, // för mycket bolmört (steg 15.6.2, syner.ts)
   skorbjugg: { text: 'av skörbjugg' }, // brist på vitaminer (steg 2.6.2)
   sjukdom: { text: 'av sjukdom' },
   magsjuka: { text: 'av magsjuka' }, matforgiftning: { text: 'av matförgiftning' }, forkylning: { text: 'av förkylning' }, // sjukdomarna (steg 9.5.1, sjukdom.ts): dödsorsaken heter som raden
