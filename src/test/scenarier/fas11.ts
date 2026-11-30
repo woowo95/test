@@ -877,6 +877,7 @@ SCENARIER.radrikedom = {
 
 SCENARIER.byrelation = {
   text: 'Relationen mellan två byar (steg 11.3.4, byrel.ts): ett tal åt varje håll för par som mött varandra, grundläget ur tro och släktband, glömskan mot grundläget och registret BYHANDELSER',
+  env: { BALANS: 'byanfall.skicka=0' }, // inga anfall skickas: provet mäter glömskan, och den krigiska byn c skulle annars plundra b igen (radanfall prövas i radanfall och varldsanfall)
   kor: () => {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
     const [a, b, c] = vl.rader!.filter(r => SIM.lever(vl, r));
