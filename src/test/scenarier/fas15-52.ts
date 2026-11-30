@@ -96,3 +96,44 @@ SCENARIER.dodavsikt = {
     ];
   },
 };
+
+SCENARIER.djurflykt = {
+  text: 'Steg B.25: djuren har inget stridsmod. Varje art i djurens stridsregister (KAMPAR.fly) har tiden tills den flyr när den är hel och när den är svårt skadad, hur långt den följer efter den som flyr och hur länge den slår den som ligger. Haren flyr direkt, björnen flyr inte och släpper den som kommit sex rutor bort (tolv för honan med ungar), vargen biter den som ligger och vargflocken flyr fortare när hälften är borta',
+  kor: () => {
+    const djur = (art: string, vapen: SIM.Vapen, o: Partial<K> = {}) => mk(2, 1, vapen, { djur: art, namn: art, ...o }, SIM.KAMPAR[art as keyof typeof SIM.KAMPAR].kropp!);
+    // haren flyr direkt
+    const hs = SIM.nyStrid({ avsikt: 'doda', w: 20, h: 14, kampar: [mk(1, 0, 'kniv'), djur('kanin', 'bett')] }, 3); SIM.stridSteg(hs);
+    const haren = hs.kampar[1].lage;
+    // björnen flyr inte: hel, och utan mod kvar, står den kvar en minut
+    const bs = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [mk(1, 0, 'hand', { x: 2 }), djur('bjorn', 'bjornram', { x: 18 })] }, 3), bj = bs.kampar[1];
+    bj.modNu = -1; for (let i = 0; i < 240; i++) SIM.stridSteg(bs);
+    // björnen och den som flyr: följer den efter tre, sju och tretton rutor från där hen vände?
+    const folj = (rutor: number, ungar?: true) => {
+      const st = SIM.nyStrid({ avsikt: 'skada', w: 40, h: 14, kampar: [mk(1, 0, 'kniv', { x: 5 }), djur('bjorn', 'bjornram', { x: 3, ...(ungar ? { ungar } : {}) })] }, 3), [p, b] = st.kampar;
+      p.lage = 'flykt'; p.flyFran = { x: 5, y: 7 }; p.x = 5 + rutor;
+      return SIM.foljerEfter(st, b, p);
+    };
+    // vargen biter den som ligger
+    const vs = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [mk(1, 0, 'kniv', { x: 9 }), djur('varg', 'vargbett', { x: 10 })] }, 9), [liggande] = vs.kampar;
+    liggande.lage = 'nere'; liggande.fallT = 0;
+    for (let i = 0; i < 80; i++) SIM.stridSteg(vs);
+    const bett = vs.logg.filter(r => r.a === 2 && r.b === 1 && r.sl).length;
+    // vargflocken: fyra vargar, och sedan två borta
+    const fs = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [mk(1, 0, 'kniv'), ...[2, 3, 4, 5].map(id => ({ ...djur('varg', 'vargbett'), id, y: id + 3 }))] }, 3), v = fs.kampar[1];
+    v.skador.push({ d: 'bal', k: 'bett', g: 0.6, ny: 0 });
+    const hel = SIM.flyTid(fs, v); fs.kampar[3].lage = 'borta'; fs.kampar[4].lage = 'borta'; const halv = SIM.flyTid(fs, v);
+    // vildsvinet vänder sig mot den som skadade det
+    const ss = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [mk(1, 0, 'kniv', { y: 5 }), mk(3, 0, 'kniv', { y: 9 }), djur('vildsvin', 'betar')] }, 3);
+    SIM.traffa(ss, ss.kampar[1], ss.kampar[2], 0.2, 'stick');
+    return [
+      [`haren flyr direkt (${haren})`, haren === 'flykt'],
+      [`björnen flyr inte: hel och utan stridsmod står den kvar efter en minut (${bj.lage}; flyr i snitt efter ${SIM.flyTid(SIM.nyStrid({ avsikt: 'skada', w: 9, h: 9, kampar: [djur('bjorn', 'bjornram')] }, 1), SIM.nyStrid({ avsikt: 'skada', w: 9, h: 9, kampar: [djur('bjorn', 'bjornram')] }, 1).kampar[0])} s när den är hel)`, bj.lage === 'strid'],
+      [`björnen följer den som flyr tre rutor men släpper hen vid sju (${folj(3)}, ${folj(7)})`, folj(3) && !folj(7)],
+      [`honan med ungar följer efter sju rutor men släpper vid tretton (${folj(7, true)}, ${folj(13, true)})`, folj(7, true) && !folj(13, true)],
+      [`vargen biter den som ligger (${bett} anfall på 20 sekunder)`, bett > 0],
+      [`vargflocken flyr på halva tiden när hälften är borta (${hel.toFixed(1)} s mot ${halv.toFixed(1)} s)`, Math.abs(halv - hel / 2) < 0.01],
+      [`vildsvinet vänder sig mot den som skadade det (${ss.kampar[2].vand})`, ss.kampar[2].vand === 3],
+      ['människan har ingen rad (hon har modet och avsikten)', !SIM.KAMPAR.manniska.fly],
+    ];
+  },
+};
