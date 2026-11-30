@@ -1,6 +1,6 @@
 import { husById } from './byggnad';
 import { HUS, bedTile, sjukKrok, sovplatser } from './byggnader';
-import { Hus, MATERIAL, Rum, gridOf } from './byggnad';
+import { Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
 import { balans } from './balans';
 import { brasorOf } from './brasor';
 import { eldPlats } from './karta';
@@ -37,6 +37,7 @@ export const RUM = balans('rum', {
   ljusMin: 0.5, // ljuset inne som räknas som ljust när det är mörkt ute
   plusLjust: 0.04, // tanken för den som sover eller äter i ett varmt och ljust rum
   plusEget: 0.06, // så mycket bättre man vilar i ett eget rum
+  plusLast: 0.03, // tanken för den som sover i ett rum med en låst dörr (steg 15.3.4)
 });
 
 // det som står i rummet, räknat en gång per rum
@@ -97,13 +98,16 @@ export const RUM_MINUS: RumMinus[] = [
 // taggar som passar bra ihop ger ett plus (steg 12.1.143), på samma sätt som RUM_MINUS. krav frågar taggarna (t) och om det är ljust
 // inne när det är mörkt ute (ljust); vila = så mycket bättre man vilar där, tanke = den goda tanken hos den som sover eller äter där.
 // Villkoren läser RUMSTYPER (slag), inte en fast lista, så att en ny tagg räknas med av sig själv. Pyntet räknas i rummets finhet (steg 14.1.1)
-export interface RumPlus { id: string; namn: string; ikon: string; om: string; krav: (t: Set<string>, ljust: boolean) => boolean; vila?: number; tanke?: number }
+// sov: tanken bara för den som sover där, inte den som äter (steg 15.3.4). i = det rummet har som inte är en tagg: en låst dörr
+export interface RumPlus { id: string; namn: string; ikon: string; om: string; krav: (t: Set<string>, ljust: boolean, i?: { last: boolean }) => boolean; vila?: number; tanke?: number; sov?: true }
 export const RUM_PLUS: RumPlus[] = [
   { id: 'ljust', namn: 'Varmt och ljust', ikon: 'lagereld', om: 'Ett varmt rum med ljus inne när det är mörkt ute', krav: (t, ljust) => t.has('varmt') && ljust, get tanke() { return RUM.plusLjust; } },
   // ett sovrum som inte delas med någon annan funktion: ingen annan grundtagg i RUMSTYPER
+  // tryggt bakom en låst dörr (steg 15.3.4): en dörr i rummets väggar är låst (last i DORRAR)
+  { id: 'last', namn: 'Låst dörr', ikon: 'lasdorr', om: 'Ett rum med en låst dörr, där man sover tryggt', krav: (_t, _l, i) => !!i?.last, get tanke() { return RUM.plusLast; }, sov: true },
   { id: 'eget', namn: 'Eget rum', ikon: '🛏️', om: 'Ett sovrum som inte delas med någon annan funktion', krav: t => t.has('sovrum') && [...t].every(k => k === 'sovrum' || TYPER[k]?.slag !== 'grund'), get vila() { return RUM.plusEget; } },
 ];
-const PLUS_TANKE: Record<string, string> = { ljust: 'Varmt och ljust inne', eget: 'Har ett eget rum' };
+const PLUS_TANKE: Record<string, string> = { ljust: 'Varmt och ljust inne', eget: 'Har ett eget rum', last: 'Sov tryggt bakom en låst dörr' };
 export const rumPlusTanke = (id: string) => PLUS_TANKE[id] ?? id;
 
 // en station hör till rummet när någon av dess rutor ligger i det (rummets ruta och finheten räknar likadant)
@@ -188,7 +192,8 @@ export function rumPlusTimme(s: State) {
     const t = rumTaggar(s, r) as Set<string>;
     let ljust = false;
     if (!isLight(s.now) && t.has('varmt')) for (const i of r.tiles) if (ljusAt(s, i % W + 0.5, Math.floor(i / W) + 0.5) >= RUM.ljusMin) { ljust = true; break; }
-    const l = RUM_PLUS.filter(p => p.krav(t, ljust)).map(p => p.id);
+    const g = gridOf(s), last = r.walls.some(w => { const b = g.at.get(w); return b?.k === 'oppning' && !!dorrDef(b.dorr)?.last; });
+    const l = RUM_PLUS.filter(p => p.krav(t, ljust, { last })).map(p => p.id);
     if (l.length) m[rumNyckel(r)] = l;
   }
   s.rumPlus = m;

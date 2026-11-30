@@ -819,7 +819,7 @@ function needsStep(s: State, p: Person, a: number, dtSec: number, coldRate: numb
   }
   p.rest = clamp(p.rest + dtSec / HOUR_S * sittVila(s, p), 0, 1); // den som sitter på en pall eller stol vilar mer (steg 12.4.4)
   // rummens plus (steg 12.1.143): en god tanke hos den som sover eller äter i ett rum där taggarna passar bra ihop
-  if (v.rum && (tak && p.task!.act === 'sova' || vidBordet(p))) for (const m of rumPlus(s, v.rum)) if (m.tanke) tanke(p, 'rumPlus', now, { text: rumPlusTanke(m.id), v: m.tanke });
+  if (v.rum && (tak && p.task!.act === 'sova' || vidBordet(p))) for (const m of rumPlus(s, v.rum)) if (m.tanke && (!m.sov || p.task!.act === 'sova')) tanke(p, 'rumPlus', now, { text: rumPlusTanke(m.id), v: m.tanke });
   if (v.rum && (tak && p.task!.act === 'sova' || vidBordet(p))) forvantanTanke(s, p, v.rum); // steg 14.1.3
   if (heat > KROPP.eldNara) { // välbehaget ur eldstaden för den eld som värmer mest (steg 10.2.109)
     const fh = varmasteHard(s, p.x, p.y);

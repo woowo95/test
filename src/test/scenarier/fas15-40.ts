@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 40 (steg 15.3.1–15.3.6).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, testBy } from './hjalp';
 import { foretagBy } from './fas14';
 
 // barnet vid hantverket (steg 15.3.1): kolmilan, vävstolen, sömnaden och färgbaden, som smedjan
@@ -82,6 +82,40 @@ SCENARIER.fargtanke = {
       [`gillar rött: ${gillar || 'ingen tanke'}`, /tycker om [0-9.]+$/.test(gillar) && !/ogillar/.test(gillar)],
       [`ogillar rött: ${ogillar || 'ingen tanke'}`, /ogillar -[0-9.]+$/.test(ogillar) && Math.abs(parseFloat(ogillar.split(' ').pop()!) + SIM.FARG.tanke * 0.8) < 1e-3],
       [`ingen smak: ${inget || 'ingen tanke'}`, !inget],
+    ];
+  },
+};
+
+// tryggt bakom en låst dörr (steg 15.3.4): pluset Låst dörr i RUM_PLUS ger en liten god tanke hos den som sover där
+SCENARIER.lastdorr = {
+  text: 'Steg 15.3.4: ett rum med en låst dörr får pluset Låst dörr i RUM_PLUS, och den som sover där får en liten god tanke, som i ett ljust rum; den som bara äter där får den inte. Ett rum utan låst dörr har inget plus',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25)), g = SIM.gridOf(s);
+    const oppning = (r: SIM.Rum) => r.walls.map(w => g.at.get(w)).find(b => b?.k === 'oppning');
+    const rum = g.rooms.filter(r => r.tiles.length >= 4 && r.hus !== undefined && oppning(r));
+    const r = rum[0]!, b = oppning(r)!;
+    // inga andra låsta dörrar i byn
+    for (const x of SIM.bitsOf(s)) if (x.k === 'oppning' && SIM.dorrDef(x.dorr)?.last) x.dorr = 'tradorr';
+    SIM.touch(s); SIM.rumPlusTimme(s);
+    const fore = SIM.rumPlus(s, SIM.gridOf(s).rooms.find(x => x.tiles.includes(r.tiles[0]))!).some(m => m.id === 'last');
+    b.dorr = 'lasdorr'; SIM.touch(s); SIM.rumPlusTimme(s);
+    const r2 = SIM.gridOf(s).rooms.find(x => x.tiles.includes(r.tiles[0]))!;
+    const pl = SIM.rumPlus(s, r2), last = pl.find(m => m.id === 'last');
+    const andra = SIM.gridOf(s).rooms.filter(x => x !== r2 && x.tiles.length && !x.walls.some(w => { const y = SIM.gridOf(s).at.get(w); return y?.k === 'oppning' && SIM.dorrDef(y.dorr)?.last; }));
+    const utan = andra.every(x => !SIM.rumPlus(s, x).some(m => m.id === 'last'));
+    // någon sover i rummet: tanken kommer
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !q.gast)!, t = r2.tiles[0];
+    for (const q of SIM.living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 8 * SIM.HOUR, carry: 0 };
+    p.x = t % SIM.W + 0.5; p.y = Math.floor(t / SIM.W) + 0.5; p.rest = 0.3;
+    p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 8 * SIM.HOUR, carry: 0 }; p.thoughts = [];
+    for (let i = 0; i < 30; i++) { SIM.step(s, 2); p.x = t % SIM.W + 0.5; p.y = Math.floor(t / SIM.W) + 0.5; if (p.task?.act !== 'sova') p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 8 * SIM.HOUR, carry: 0 }; }
+    const tanke = p.thoughts.find(x => x.text === SIM.rumPlusTanke('last'));
+    return [
+      ['utan lås har rummet inget plus för dörren', !fore],
+      [`med en låst dörr: ${pl.map(m => m.namn).join(', ') || 'inget plus'}`, !!last && (last.tanke ?? 0) > 0],
+      ['pluset gäller den som sover, inte den som äter', !!last?.sov],
+      [`rummen utan låst dörr har inget sådant plus (${andra.length} rum)`, utan],
+      [`den som sover där tänker: ${tanke ? `${tanke.text} ${tanke.v.toFixed(3)}` : 'ingen tanke'}`, !!tanke && tanke.v > 0],
     ];
   },
 };
