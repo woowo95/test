@@ -40,7 +40,7 @@ import { groundOf, isForest, tileOf } from './mark';
 import { findPath, markFart } from './vag';
 import { GANG } from './gang';
 import { Grav, kvarlevor } from './kvarlevor';
-import { RADER, hamndKlar, huggDorr, iFarten, klanMinns, overtygelse, radSeger, svarTrohet, tandaHus } from './rader';
+import { RADER, skalIStriden, hamndKlar, huggDorr, iFarten, klanMinns, overtygelse, radSeger, svarTrohet, tandaHus } from './rader';
 import { bjornarOf } from './djur';
 import { bjornStrid } from './bjorn';
 import { tingOf, type Ting } from './agande';
@@ -1267,6 +1267,8 @@ gastKrok.dod = (s, r, av) => {
 };
 gastKrok.spara = (s, r, t) => spara(s, r, t ?? s.now);
 gastKrok.ger = (s, r, avsikt) => { if (avsikt === 'kuva') geUpp(s, r); };
+// rövarens avsikt i striden och det som står på spel kommer ur gängets skäl (SKAL i rader.ts, steg B.23 och B.24)
+gastKrok.kampe = (s, _r, e) => skalIStriden(rovarFlockar(s).find(f => f.id === e.flock)?.skal);
 // rövare och bybor som kan nå varandra under ett slag, plus synhållet: då går byn i korta steg (FAROR i efterstrid.ts, kanNa i klocka.ts)
 // (också medan byn vet om ett gäng som väntar: larmet går led för led och budbäraren springer, och det ska inte ta fem minuter per led)
 FAROR.push(s => rovarFlockar(s).some(f => f.folk.length > 0 && (!!f.anfaller || (f.sedd !== undefined && !f.klar) || rovarna(s, f).some(r => living(s).some(q => kanNa(avst(q, r), GANG.fart, GANG.fart))))));

@@ -319,8 +319,10 @@ export function stridsvarde(s: State, p: Person, vapen?: Vapen): number {
 }
 
 // ---------- avsikten (registret) ----------
-// vapen = man slåss med vapen (annars med händerna), nere = man slår den som ligger, slut = vad som avslutar striden för
-// den drabbade: 'skada' vid första skadan av graden STRID.lek, 'ge' att man ger upp när modet tar slut, 'fly' att man flyr
+// vapen = man slåss med vapen (annars med händerna), nere = man slår den som ligger, modSlut = vad den som möter den som har avsikten
+// gör när modet tar slut (steg B.24): 'ge' att man ger upp, 'fly' att man flyr. Mot den som vill döda går det inte att ge upp, för det
+// hjälper inte, och mot den som vill kuva ger man upp. Avsikten ligger per kämpe (Kampe.avsikt; utan den stridens), så att rövarnas
+// skäl ger dem sin avsikt (SKAL i rader.ts) och ett nytt skäl är en ny rad där
 // gor = hur man slåss, början på skälet under striden (steg 15.1.39)
 // stridsvanan (steg 15.5.4, Striden i detalj: Stridsvanan): ett tal per person från 0 till 1 som lärs av fara. Varje strid ger vana efter
 // hur farlig den är (kolumnen vana i AVSIKTER), gånger det som återstår upp till 1. Träningen ger vana upp mot traningTak (trana.ts),
@@ -344,14 +346,14 @@ export const STRIDSPEL = {
   byte: { namn: 'Har kommit för ett byte', fall: () => SPELTAL.byte },
 } satisfies Record<string, { namn: string; fall: () => number }>;
 export type Spel = keyof typeof STRIDSPEL;
-interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true; kuva?: true } // kuva = sidan som börjar (sida 0) vill ta fångar: den som möter den ger upp när modet tar slut (steg 11.12.6) // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
+interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true } // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
 export const AVSIKTER = {
   lek: { get vana() { return VANA.lek; }, gor: 'Brottas på lek', namn: 'Lek', text: 'Man brottas och slår på skoj och slutar vid första riktiga smärta.', vapen: false, nere: false, modSlut: 'ge', lek: true },
   brottning: { get vana() { return VANA.lek; }, gor: 'Brottas', namn: 'Brottning', text: 'Två brottas för sportens skull utan vapen. Slagen är svaga och den som känner smärta ger sig; en skada är ovanlig.', vapen: false, nere: false, modSlut: 'ge', lek: true, sport: true },
   slagsmal: { get vana() { return VANA.slagsmal; }, gor: 'Slåss', namn: 'Slagsmål', text: 'Med händerna tills den ena ger upp eller ligger.', vapen: false, nere: false, modSlut: 'ge' },
   skada: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Skada', text: 'Med vapen tills den andra ligger, flyr eller ger upp.', vapen: true, nere: false, modSlut: 'fly' },
-  kuva: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Kuva', text: 'Med vapen för att ta fångar. Den som möter den som kuvar ger upp när modet tar slut i stället för att fly; den som kuvar flyr som vid Skada.', vapen: true, nere: false, modSlut: 'fly', kuva: true },
-  doda: { get vana() { return VANA.doda; }, gor: 'Slåss', namn: 'Döda', text: 'Med vapen, och den som ligger slås ihjäl.', vapen: true, nere: true, modSlut: 'fly' },
+  kuva: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Kuva', text: 'Med vapen för att ta fångar eller få den andra att ge sig. Den som möter den som kuvar ger upp när modet tar slut i stället för att fly.', vapen: true, nere: false, modSlut: 'ge' }, // steg 11.12.6
+  doda: { get vana() { return VANA.doda; }, gor: 'Slåss', namn: 'Döda', text: 'Med vapen, och den som ligger slås ihjäl. Den som möter den kan inte ge upp, bara fly eller slåss tills hen faller.', vapen: true, nere: true, modSlut: 'fly' },
 } satisfies Record<string, AvsiktDef>;
 export type Avsikt = keyof typeof AVSIKTER;
 const AVS: Record<Avsikt, AvsiktDef> = AVSIKTER;
@@ -425,6 +427,7 @@ export interface Kampe {
   balans?: number; // sekunder kvar som hen har tappat balansen efter en sköldstöt och inte kan parera eller ducka (steg 15.5.7)
   kan?: Record<string, number>; // de svåra slagen hen kan (ANFALL med svar), 0–1 (steg 15.5.6)
   pil?: string; // pilarna hen skjuter, de bästa byn har (PILSLAG, steg 13.4.2)
+  avsikt?: Avsikt; // kämpens egen avsikt, om den är en annan än stridens (steg B.24: rövarnas skäl ger den)
   spel?: Spel; // det som står på spel för hen (STRIDSPEL, steg B.23)
   dov?: number; // bärsärkagången (steg 15.6.6, syner.ts): smärtan gånger detta, för den som tagit ett rusmedel
   kv?: Record<string, number>; // vapnens kvalitet som gånger skadan (STRID.kvSkada): en fin kniv skadar mycket mer än en usel (steg 12.2.6)
@@ -555,7 +558,8 @@ const nodAv = (v: Kampe) => clamp((blodSek(v) > 0 ? 0.5 : 0) + (1 - v.blod) + Ma
 // målet: den närmaste fienden som går att slå (den som ligger eller flyr bara om avsikten är att döda)
 // slår k den som ligger eller flyr? När avsikten är att döda, och den blodtörstiga också annars (steg 15.1.67: samma gräns som i
 // slagsmålet, STRID.ruser), men aldrig i leken
-const slarNere = (st: Strid, k: Kampe) => AVS[st.avsikt].nere || (!AVS[st.avsikt].lek && (k.st.torst ?? 0) >= STRID.ruser);
+export const avsiktAv = (st: Strid, k: Kampe) => AVS[k.avsikt ?? st.avsikt]; // kämpens avsikt (steg B.24)
+const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsikt].lek && (k.st.torst ?? 0) >= STRID.ruser);
 function valjMal(st: Strid, k: Kampe) {
   if (k.jagar !== undefined) { const m = st.kampar.find(o => o.pid === k.jagar && iStrid(o)); if (m) return m; }
   const nere = slarNere(st, k);
@@ -1274,6 +1278,14 @@ function kastaMot(st: Strid, k: Kampe, m: Kampe, snabbt?: true): boolean {
   return true;
 }
 
+// när modet tar slut (steg B.24): ger k upp eller flyr? Efter vad motståndaren vill (AVSIKTER.modSlut): mot den som vill döda hjälper det
+// inte att ge upp, och mot ett djur går det inte (KAMPAR.gerTill). Motståndaren är den som har k som mål, annars den närmaste som står
+export function gerUpp(st: Strid, k: Kampe) {
+  let f: Kampe | undefined, fd = Infinity;
+  for (const o of st.kampar) if (o.sida !== k.sida && iStrid(o) && !o.hjalp) { const d = dist(o, k) - (o.mal === k.id ? 1e6 : 0); if (d < fd) { fd = d; f = o; } }
+  if (!f) return AVS[st.avsikt].modSlut === 'ge';
+  return sortAv(f).gerTill && avsiktAv(st, f).modSlut === 'ge';
+}
 // ett tidssteg (STRID.tick sekunder på klockan, samma i striden)
 export function stridSteg(st: Strid) {
   if (st.slut) return;
@@ -1304,7 +1316,7 @@ export function stridSteg(st: Strid) {
     if (k.overraskad && (k.overraskad -= dt) > 0) continue; // har inte märkt något än (steg B.30)
     k.overraskad = undefined;
     const mod = avs.lek ? k.modNu : modMed(k, hot); // leken följer inte hotet
-    const ger = avs.modSlut === 'ge' || (avs.kuva && k.sida === 1); // den som möter den som kuvar ger upp (steg 11.12.6)
+    const ger = gerUpp(st, k); // efter vad motståndaren vill (steg B.24)
     if (!avs.lek && !slagits && sortAv(k).avstar && mod < STRID.avsta) { falla(st, k, ger ? 'ger' : 'flykt', 'avstar'); continue; } // drar sig undan utan strid
     if (mod <= 0) { falla(st, k, ger ? 'ger' : 'flykt'); continue; }
     if (k.vant > 0) k.vant -= dt; else if (k.oppning) k.oppning = Math.max(0, k.oppning - dt);
@@ -1361,7 +1373,7 @@ export function stridSteg(st: Strid) {
       if (st.halt && slump(st) < STRID.halka * st.halt * dt) { omkull(st, k); continue; } // på hal mark
     }
     // den som ligger: i ett slagsmål låter den som inte är blodtörstig hen resa sig, de andra rusar fram (steg 3.7.8)
-    if (m.ligger && !avs.nere && (avs.lek || (!avs.vapen && (k.st.torst ?? 0) < STRID.ruser))) {
+    if (m.ligger && !avsiktAv(st, k).nere && (avs.lek || (!avs.vapen && (k.st.torst ?? 0) < STRID.ruser))) {
       if (k.later !== m.id) { k.later = m.id; st.logg.push({ t: st.t, h: 'later', a: k.id, b: m.id }); }
       continue;
     }
@@ -1776,7 +1788,7 @@ export function efterStrid(s: State, st: Strid, k: Kampe, p: Person, mot: Person
   if (!lek && k.dov !== undefined && k.traffar > 0 && mot[0]) { handelse(s, p, 'barsarkagang', mot[0]); count(s, 'barsarkagang'); }
   // bärsärken (steg 15.3.16): den som träffade någon som redan låg eller flydde, utan att striden gällde livet, slogs vidare när
   // motståndaren gett upp. De som såg det får intrycket bärsärk
-  if (!lek && !AVS[st.avsikt].nere) {
+  if (!lek && !avsiktAv(st, k).nere) {
     const nere = new Set<number>();
     for (const r of st.logg) if ((r.h === 'traff' || r.h === 'hugg') && r.a === k.id && r.b !== undefined && !nere.has(r.b)) {
       const o = st.kampar.find(x => x.id === r.b);

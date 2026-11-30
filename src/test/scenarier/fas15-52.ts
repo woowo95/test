@@ -73,3 +73,26 @@ SCENARIER.modgrad = {
     ];
   },
 };
+
+SCENARIER.dodavsikt = {
+  text: 'Steg B.24: avsikten ligger per kämpe, och rövarnas skäl ger den genom en rad i deras register (hämnden vill döda, plundringen kuva). Mot den som vill döda går det inte att ge upp, och inte heller mot ett djur: den rädda flyr. Mot en plundring som vill kuva ger den rädda upp',
+  kor: () => {
+    // en rädd bybo (modet slut) mot en motståndare: ger hen upp eller flyr?
+    const slut = (mot: Partial<K>, avsikt: SIM.Avsikt = 'skada') => {
+      const st = SIM.nyStrid({ avsikt, w: 20, h: 14, kampar: [mk(1, 0, 'kniv'), mk(2, 1, 'kniv', mot)] }, 5);
+      st.kampar[0].modNu = -1; SIM.stridSteg(st);
+      return st.kampar[0].lage;
+    };
+    const hamnd = slut({ avsikt: 'doda' }), plundring = slut({ avsikt: 'kuva' }), skada = slut({}), varg = slut({ djur: 'varg', vapen: 'vargbett' }, 'slagsmal'), slagsmal = slut({}, 'slagsmal');
+    // på kartan: gängets skäl ger rövarnas avsikt
+    const s = SIM.createState(1, 0), rov = SIM.STRIDSLAG.rovare.kampe!, gast = { gast: true } as unknown as SIM.Person;
+    const med = (skal?: SIM.RadSkal) => { s.rovare = { id: 3, skal, folk: [] } as unknown as SIM.Rovarflock; return rov(s, gast, { typ: 'rovare', flock: 3 }); };
+    return [
+      [`mot en hämndräd som vill döda ger ingen upp: den rädda flyr (${hamnd})`, hamnd === 'flykt'],
+      [`mot en plundring som vill kuva ger den rädda upp (${plundring})`, plundring === 'ger'],
+      [`mot den som vill skada flyr hen som förut (${skada}), och i ett slagsmål ger hen upp (${slagsmal})`, skada === 'flykt' && slagsmal === 'ger'],
+      [`mot ett djur går det inte att ge upp, inte ens i ett slagsmål (${varg})`, varg === 'flykt'],
+      [`rövarnas skäl ger avsikten: hämnd ${med('hamnd').avsikt}, plundring ${med('plundra').avsikt}, heligt krig ${med('heligt').avsikt}, utan skäl ${med().avsikt}`, med('hamnd').avsikt === 'doda' && med('plundra').avsikt === 'kuva' && med().avsikt === 'kuva' && !!SIM.AVSIKTER[med('heligt').avsikt!]],
+    ];
+  },
+};

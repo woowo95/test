@@ -456,4 +456,4 @@ export function djurIKartStrid(s: State, art: string, id?: number) {
   for (const g of kartStrider(s)) { const d = g.djur?.find(q => q.art === art && (id === undefined || q.id === id)); if (d) return { g, k: g.st.kampar.find(k => k.id === d.k)! }; }
   return undefined;
 }
-STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (_s, p) => ({ spel: p.gast ? 'byte' : 'hem' }) }; // byborna försvarar sitt hem, rövarna har kommit för ett byte (steg B.23)
+STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (s, p, e) => p.gast ? gastKrok.kampe?.(s, p, e) ?? { spel: 'byte' } : { spel: 'hem' } }; // byborna försvarar sitt hem (steg B.23), och rövarnas skäl ger deras avsikt (steg B.24, rovare.ts)

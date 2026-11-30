@@ -4836,10 +4836,11 @@ SCENARIER.vintervag = {
 SCENARIER.fangar = {
   text: 'Fångar tas (steg 11.12.6, avsikten kuva i strid.ts och geUpp, tasTillFange och fangeSteg i rovare.ts): när fängelset har ledig plats och seden lutar mot Förlikning slåss byn för att kuva, och rövarna ger upp i stället för att fly. Den som gett upp lägger ner vapnen och det hen bär, som blir byns, och när byn vunnit går hen till fängelset och sitter där. Utan fängelse slåss byn för att skada och tar ingen, och en bybo som tappar modet flyr som förut',
   kor: () => {
-    // i arenan: den som möter den som kuvar ger upp, den som kuvar flyr när modet tar slut
+    // i arenan: den som möter den som kuvar ger upp, den som kuvar flyr när modet tar slut. Rövaren har sin egen avsikt, att skada (steg B.24:
+    // gängets skäl ger den)
     const a = SIM.createState(6, START), [p0, p1] = SIM.living(a).filter(q => SIM.ageOf(q, a.now) >= SIM.ALDER.vuxen) as [SIM.Person, SIM.Person];
     const arena = (avsikt: SIM.Avsikt, svag: 0 | 1) => {
-      const k = [SIM.personKampe(a, p0, 1, 0, 3, 4), SIM.personKampe(a, p1, 2, 1, 5, 4)];
+      const k = [SIM.personKampe(a, p0, 1, 0, 3, 4), { ...SIM.personKampe(a, p1, 2, 1, 5, 4), avsikt: 'skada' as const }];
       const st0 = SIM.nyStrid({ avsikt, w: 10, h: 8, kampar: k }, 7); st0.kampar[svag].modNu = 0.001; // den svaga har inget mod kvar
       const st = SIM.stridTillSlut(st0);
       return st.kampar[svag].lage;
