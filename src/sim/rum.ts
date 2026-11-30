@@ -42,7 +42,7 @@ export const RUM = balans('rum', {
 // det som står i rummet, räknat en gång per rum
 export interface RumInfo {
   rutor: number; sov: number; folk: number; bord: number; eld: number; arbete: number; forvar: number; scen: number;
-  tork: number; pynt: number; smuts: number; slakt: number; krubba: number; kok: number; bara: Set<string>; vara?: number; smedja?: number; ovning?: number; /* träningsdockor och bågmål (steg 15.5.1) */ skap?: number; badd?: number; sjukTek?: boolean;
+  tork: number; pynt: number; smuts: number; slakt: number; krubba: number; kok: number; bara: Set<string>; vara?: number; smedja?: number; ovning?: number; /* träningsdockor och bågmål (steg 15.5.1) */ vapen?: number; /* vapenställ och rustningsställ (steg 15.5.3) */ skap?: number; badd?: number; sjukTek?: boolean;
 }
 export type RumSlag = 'grund' | 'egenskap' | 'kombination';
 export interface RumsTyp {
@@ -64,6 +64,7 @@ export const RUMSTYPER = {
   fahus: { namn: 'Fähus', ikon: 'krubba', slag: 'grund', om: 'Här står en krubba med hö, och här står djuren i istiden', krav: i => i.krubba >= 1 }, // steg 10.2.88
   torkhus: { namn: 'Torkhus', ikon: 'tork', slag: 'grund', om: 'En torkställning under tak', krav: i => i.tork >= 1 },
   smedja: { namn: 'Smedja', ikon: 'smedja', slag: 'grund', om: 'Här står en ässja och ett städ', krav: i => (i.smedja ?? 0) >= 1 }, // steg 12.2.4 (smedja.ts)
+  ovningssal: { namn: 'Övningssal', ikon: 'docka', slag: 'grund', om: 'Här står en träningsdocka, där man tränar under tak', krav: i => (i.ovning ?? 0) >= 1 }, // steg 15.5.3
   varmt: { namn: 'Varmt', ikon: 'lagereld', slag: 'egenskap', om: 'Härden värmer rummet', krav: i => i.eld >= 1 },
   prytt: { namn: 'Prytt', ikon: 'kruka', slag: 'egenskap', om: 'Minst tre saker pryder rummet', krav: i => i.pynt >= RUM.pryttMin },
   trangt: { namn: 'Trångt', ikon: '👥', slag: 'egenskap', om: 'Fler sover här än ytan räcker till', krav: i => i.folk > i.sov },
@@ -75,6 +76,8 @@ export const RUMSTYPER = {
   // sjukstugan (steg 13.1.14, mobler.ts): bäddar i ett varmt rum med en hylla eller kista för salvan, förbanden och teet, när byn
   // kan tekniken. Kravet frågar bara det som står i rummet (inte vem som sover där), så att valet av sovplats kan fråga det
   sjukstuga: { namn: 'Sjukstuga', ikon: 'sjukbadd', slag: 'kombination', om: 'Bäddar i ett varmt rum med en hylla eller kista för salvan och förbanden. Här vilar de sjuka och skadade och läker fortare', krav: i => sjukstugaKrav(i), delar: ['sovrum', 'sovsal', 'varmt'] },
+  // hirdhuset (steg 15.5.3, Striden i detalj: Hären): en träningsdocka och ett vapenställ i ett rum där ingen sover
+  hirdhus: { namn: 'Hirdhus', ikon: 'docka', slag: 'kombination', om: 'En träningsdocka och ett vapenställ, och ingen sover här. Här tränar hirden och här står byns vapen', krav: (i, t) => t.has('ovningssal') && (i.vapen ?? 0) >= 1 && i.sov === 0, delar: ['ovningssal', 'forrad'] },
   gillesal: { namn: 'Gillesal', ikon: 'scen', slag: 'kombination', om: 'En samlingssal med en scen', krav: (_i, t) => t.has('samlingssal') && t.has('scensal'), delar: ['samlingssal', 'scensal'] },
 } satisfies Record<string, RumsTyp>;
 export type RumTagg = keyof typeof RUMSTYPER;

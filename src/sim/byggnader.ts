@@ -17,7 +17,7 @@ import { Person, State } from './typer';
 import { balans } from './balans';
 import { flodBlot } from './sjo';
 import { rutaOf } from './saker';
-import { forvarAt, inneUtanPlats, isKlar, stationDef, stationRum, stationRutor, stationerOf, storlek } from './stationer';
+import { forvarAt, inneUtanPlats, isKlar, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
 import { SJUKDOMAR } from './sjukdom';
 import { kn } from './kunskap';
 import { fahusAkut } from './slatter';
@@ -57,6 +57,7 @@ export const HUS = balans('hus', {
   salAkut: 0.3, // hur akut det är med en samlingssal när byn har en scen (0 till 1, steg 7.2.7) ...
   salMin: 8, // ... och så många rutor den har minst
   verkstadHyllor: 2, // en lagerplats med det stationerna använder för så här många stationer i verkstaden (steg 7.2.9)
+  hirdAkut: 0.2, hirdPabud: 0.6, // hur akut hirdhuset är när en träningsdocka står ute, och så mycket mer med hersirens påbud Bygg hirdhus (steg 15.5.3)
   verkstadAkut: 0.5, // hur akut det är att få plats inne för en station som inte får plats i något hus (0 till 1, steg 2.2.17) ...
   verkstadExtra: 2, // ... och så här många golvrutor fler än stationen, golvet framför den och rutan innanför dörren (verkstadPlats)
 });
@@ -78,7 +79,9 @@ export interface Byggnad {
   fara: boolean; // behovet är en fara (kylan): går före all bekvämlighet
   vikt: number; // hur viktigt behovet är bland dem som är lika farliga
   sover?: boolean; // man sover här
-  omkring?: boolean; // huset byggs runt det som redan står, torkställningarna eller vedhögarna (steg 9.2.137)
+  // huset byggs runt det som redan står ute, torkställningarna, vedhögarnas lagerplatser eller träningsdockan (steg 9.2.137, 15.5.3):
+  // rutorna som ska under tak. Byggplanens åtgärd Hus runt (omkringA i byggplan.ts) frågar raden
+  omkring?: (s: State) => { x: number; y: number; w: number; h: number }[];
   lager?: boolean; // golvet är en lagerplats under tak: det som ligger där ruttnar och slits mindre (LAGER.inne i lager.ts)
   akut?: (s: State) => Akut; // saknas: byn planerar inga nya hus för det
   namnFor?: (s: State, w: number, h: number, same: number, a: Akut) => string; // det nya husets namn
@@ -124,14 +127,22 @@ export const BYGGNADER = {
   // torkhuset och vedboden (steg 7.3.5, 7.3.6 och 9.2.137): vanliga hus med timmerväggar, en dörr och jordgolv runt det som redan
   // står ute, torkställningarna eller vedhögarna. Byggs av Byggplanens åtgärd omkring (byggplan.ts)
   torkhus: {
-    namn: 'Torkhus', ikon: 'tork', behov: 'Under tak torkar maten i alla väder', fara: false, vikt: 0.8, omkring: true,
+    namn: 'Torkhus', ikon: 'tork', behov: 'Under tak torkar maten i alla väder', fara: false, vikt: 0.8, omkring: s => torkUte(s).map(rutorAv),
     akut: s => torkUte(s).length ? { v: omkringAkut(torkForlust(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Torkhus ${same + 1}` : 'Torkhuset',
   },
   vedbod: {
-    namn: 'Vedbod', ikon: 'ved', behov: 'Under tak blir veden aldrig blöt och torkar fortare', fara: false, vikt: 0.8, omkring: true,
+    namn: 'Vedbod', ikon: 'ved', behov: 'Under tak blir veden aldrig blöt och torkar fortare', fara: false, vikt: 0.8,
+    omkring: s => zonesOf(s).filter(z => z.hus === undefined && vedUte(s).some(a => a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
     akut: s => vedUte(s).length ? { v: omkringAkut(vedForlust(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Vedbod ${same + 1}` : 'Vedboden',
+  },
+  // hirdhuset (steg 15.5.3, Striden i detalj: Hären): ett rum med en träningsdocka, ett vapenställ och ett rustningsställ, där ingen
+  // sover. Det byggs runt en docka som står ute, som torkhuset runt torkställningarna, och hersirens påbud Bygg hirdhus gör det mer akut
+  hirdhus: {
+    namn: 'Hirdhus', ikon: 'docka', behov: 'Under tak tränar man i alla väder, och där förvaras byns vapen och rustningar', fara: false, vikt: 0.8, omkring: s => dockaUte(s).map(t => ({ x: t.x - 1, y: t.y - 1, w: 3, h: 3 })), // dockan med golv runt om, där vapenstället och rustningsstället får stå
+    akut: s => dockaUte(s).length && !housesOf(s).some(h => h.fn === 'hirdhus' && h.klar) ? { v: Math.min(1, HUS.hirdAkut + HUS.hirdPabud * hirdKrok.pabud(s)), plats: 0 } : { v: 0, plats: 0 },
+    namnFor: (_s, _w, _h, same) => same ? `Hirdhus ${same + 1}` : 'Hirdhuset',
   },
   // fähuset (steg 9.8.9, slatter.ts): djuren står där i istiden och fryser inte. Byggs när byn har betesdjur som inte får plats
   fahus: {
@@ -191,6 +202,11 @@ function vedForlust(s: State) {
 }
 const omkringAkut = (forlust: number) => Math.min(1, forlust * HUS.omkringDygn / HUS.omkringKostnad);
 export const torkUte = (s: State) => stationerOf(s).filter(t => t.k === 'tork' && isKlar(t) && !roofed(s, t.x, t.y));
+const rutorAv = (t: { x: number; y: number; k: string }) => ({ x: t.x, y: t.y, w: storlekAv(t).w, h: storlekAv(t).h });
+// träningsdockorna som står ute (steg 15.5.3): hirdhuset byggs runt dem
+export const dockaUte = (s: State) => stationerOf(s).filter(t => t.k === 'docka' && isKlar(t) && !roofed(s, t.x, t.y));
+// hersirens påbud Bygg hirdhus, 0 till 1 (steg 15.4.2; sätts när påbudet finns)
+export const hirdKrok = { pabud: (_s: State) => 0 };
 export const vedUte = (s: State) => stacksOf(s).filter(a => a.k === 'ved' && zoneAt(s, a.x, a.y) >= 0 && !roofed(s, a.x, a.y));
 export type Fn = keyof typeof BYGGNADER;
 export const FN = Object.keys(BYGGNADER) as Fn[];
