@@ -204,8 +204,9 @@ export function foretagBy(verk = ['servering'], silver = 60) {
   const fin = SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!;
   SIM.laggIn(s, fin, 300, p.id);
   for (const q of vux) if (q !== p) SIM.laggIn(s, 'silver', silver, q.id);
-  // inga andra företag, och inget byn lärt sig av ett som stängts (stangning.ts) i den sparade byn
-  s.foretag = []; s.foretagLart = undefined; const f = SIM.starta(s, p.id, verk); SIM.foretagTimme(s); SIM.finhetTimme(s);
+  // inga andra företag, inget byn lärt sig av ett som stängts (stangning.ts) och ingen företagsstatistik i den sparade byn: den första
+  // kunden i scenariot är byns första (forstaGang)
+  s.foretag = []; s.foretagLart = undefined; for (const k in s.stat ?? {}) if (k.startsWith('foretag')) delete s.stat![k]; const f = SIM.starta(s, p.id, verk); SIM.foretagTimme(s); SIM.finhetTimme(s);
   return { s, p, f, h, r, disk, fin, vux: vux.filter(q => q !== p && !SIM.familjOf(s, p.id).includes(q)) };
 }
 

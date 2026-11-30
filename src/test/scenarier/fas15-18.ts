@@ -8,7 +8,10 @@ import { foretagBy } from './fas14';
 SCENARIER.forstagang = {
   text: 'Steg 15.1.171: statistiken räknas en gång. Den första kunden vid disken ger raden i loggen en gång, och foretagSalt är lika med antalet köp',
   kor: () => {
-    const { s, p, f, vux } = foretagBy();
+    const { s, p, f, fin, vux } = foretagBy();
+    // de hungriga har ingen egen mat: den sparade byn kan ha förråden fulla, och då äter de hemma och köper inget. Det scenariot
+    // prövar är räkningen av köpen
+    for (const k of SIM.FOOD) if (k !== fin) SIM.setAmount(s, k, 0);
     for (const q of vux) { q.hunger = 0.25; q.task = undefined; }
     p.task = undefined; p.hunger = 1;
     const salt = () => Object.values(f.salt ?? {}).reduce((a, b) => a + b, 0);
