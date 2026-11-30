@@ -19,7 +19,10 @@ import { eldKan } from './stationseld';
 import { laggTillProjekt } from './projekt';
 import { villAv } from './forradsmal';
 import { grundvarde } from './varde';
-import { nyKvalitet } from './kvalitet';
+import { MASTERVERK, kvOf, nyKvalitet } from './kvalitet';
+import { gudHandelse, tecken } from './religion';
+import { enEtt } from './ord';
+import { vittnen } from './rykten';
 import { clamp } from './slump';
 
 export const JARNSAK = balans('jarnsak', {
@@ -55,6 +58,7 @@ export const kanSmida = (s: State, p: Person, k: string) => ageOf(p, s.now) >= A
 export const jarnBrist = (s: State, k: string) => { if (JARNSAKER[k].forrad) return 0; const g = JARNSAKER[k].grupp, v = villAv(s, g); return v > 0 ? clamp((v - nTools(s, k)) / v, 0, 1) : 0; };
 // det som hämtas till städet (HAMTAS i hamtning.ts): materialet i receptet
 export const smidaHamtas = (tk: Task) => tk.tool === 'jarn' ? { jarnskrot: JARNSAK.omSkrot } : tk.tool && JARNSAKER[tk.tool] ? { ...receptAv(tk.tool) } : undefined;
+const en = (k: string) => `${enEtt(k)} ${SAKER[k]!.namn.toLowerCase()}`; // "en järnyxa"
 // smidet är klart (KLAR i steg.ts): materialet tas, och saken blir p:s, med en kvalitet efter smedjan
 export function smidaKlar(s: State, p: Person, tk: Task) {
   if (tk.tool === 'jarn') { omsmidKlar(s, p); return; }
@@ -66,9 +70,11 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
   for (let i = 0; i < (d.forrad ? 0 : SAKER[k]!.skaffa!.ger ?? 1); i++) { // 1 järn ger 2 järnnålar (steg 12.5.3)
     const t = addTool(s, k, p); t.av = p.id; t.gjord = s.now;
     nyKvalitet(s, p, t, q, SAKER[k]!.namn.toLowerCase(), 'smide', kunnaVikt(p.task?.act ?? 'smida', k)); // det smidda med smidet (steg 13.9.7, 13.9.8)
+    if (kvOf(t) >= MASTERVERK) for (const m of [p, ...vittnen(s, p)]) tecken(s, m, 'jarnsak', en(k)); // järnsaken av högsta kvalitet är ett tecken (steg 15.3.7)
     nyttVid(s, t); // sågen läggs vid klyvplatsen om dess plats står tom, och blir byns (steg 12.5.1)
   }
   livet(s, p, 'jarn', true); // hen har något nytt av järn att tala om (steg 15.2.1)
+  if (forstaGang(s, 'smittForsta')) gudHandelse(s, ['hantverk', 'elden'], `${en(k)} som ${p.name} smidde, den första i byn`); // den första smidda saken bekräftar hantverkets eller eldens gud (steg 15.3.7)
   if (forstaGang(s, 'smitt_' + k)) {
     log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]);
     if (k === 'jarnyxa') kronikaBer(s, 'k_forstaJarnyxa', p.id, personFalt(p)); // byns första järnyxa står i krönikan (steg 15.2.2)

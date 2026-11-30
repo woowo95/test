@@ -14,7 +14,7 @@ const stor = (t: string) => t[0].toUpperCase() + t.slice(1);
 // (raden kolmila i ARBETEN, val.ts)
 import { balans } from './balans';
 import { kronikaBer, personFalt } from './berattelser';
-import { tecken } from './religion';
+import { gudHandelse, tecken } from './religion';
 import { ALDER, ageOf, alive, byId, count, forstaGang, livet, log, annanGor } from './folk';
 import { hourOf, isLight } from './tid';
 import { HOUR, Person, State, Task } from './typer';
@@ -126,7 +126,7 @@ export function branningKlar(s: State, p: Person, tk: Task) {
   const jarn = id === 'blasterugn' && (ut.jarn ?? 0) >= 1;
   if (jarn) tecken(s, p, 'jarn'); // det glödande järnet är ett tecken (steg 13.1.9)
   const forsta = jarn && forstaGang(s, 'forstaJarn');
-  if (forsta) kronikaBer(s, 'k_forstaJarn', p.id, personFalt(p)); // (steg 13.1.8)
+  if (forsta) { kronikaBer(s, 'k_forstaJarn', p.id, personFalt(p)); gudHandelse(s, ['hantverk', 'elden'], 'det första järnet ur ugnen'); } // (steg 13.1.8); det bekräftar hantverkets eller eldens gud (steg 15.3.7)
   // en blåsning som misslyckades för att ingen såg till ugnen (steg 15.2.2)
   if (id === 'blasterugn' && b.miss && d.ut.jarn - (ut.jarn ?? 0) >= BRANN.misslyckad * d.ut.jarn) {
     const fick = Math.floor(ut.jarn ?? 0);
