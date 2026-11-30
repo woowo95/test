@@ -1,0 +1,7 @@
+Du är en av sju testchattar för fas 15 i Samhällssimulatorn (CLAUDE.md: "De långa testerna i sju chattar"). Svara på svenska. Ändra ingen kod och committa inget.
+
+1. git fetch origin varld && git checkout edeafa94 && npm install
+2. Kör: npm run scenario -- --del 3/4
+   (Kör i bakgrunden med lång tidsgräns och vänta på att det blir klart; det kan ta upp till ett par timmar datortid. Avbryt inte för att det tar tid.)
+3. Skicka resultatet med send_message (verktyget i Claude Code Remote) till session_id session_01YZ5BLJfMpPjRqTDbPqGv7q: kommandot, hur lång tid det tog (datorns tid), och för allt som är rött: namnet och de röda raderna (✗-raderna, ANNAN UTVECKLING, vaktlarm eller krascher med felmeddelandet och stacken). Skriv också varningarna om scenarier som bör märkas lang. Är allt grönt, säg det. För balansen: hela sammanfattningen (median, sämst, bäst, utdöda byar, svält) och om någon av gränserna i CLAUDE.md bryts.
+Spara inget facit.
