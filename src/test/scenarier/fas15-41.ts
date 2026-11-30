@@ -1,6 +1,6 @@
 // Scenarier för fas 15, grupp 41 (steg 15.3.7–15.3.13).
 import * as SIM from '../../sim';
-import { START } from '../kor';
+import { BEAT, START } from '../kor';
 import { SCENARIER, klockan, medBank, nyInvanare, testBy } from './hjalp';
 
 // en tro med namn och en gud för området omr, bekräftad för länge sedan
@@ -93,6 +93,65 @@ SCENARIER.metall = {
       [`järnet är billigare i byn på myren (${f(pa)} mot ${f(pb)} på slätten)`, pa < pb],
       [`men inte flintan (${f(flA)} mot ${f(flB)})`, Math.abs(flA - flB) < 1e-9],
       [`byn på myren gör mer i gruppen Metall (${f(ga)} mot ${f(gb)})`, ga > gb],
+    ];
+  },
+};
+
+// fas 13:s saker i handeln (steg 15.3.11)
+const slump = (frö: number) => () => { frö = (frö + 0x6D2B79F5) | 0; let t = Math.imul(frö ^ (frö >>> 15), 1 | frö); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+SCENARIER.nyavaror = {
+  text: 'Steg 15.3.11: läder, stövlar, färgade plagg, cider i en stor kruka och surkål är rader i HANDLARVAROR och har pris i en varugrupp; en by som kan göra dem skickar dem med sin handlare, en by utan teknikerna inte, plagget har sin färg och krukan är full, och färgen och cidern räknas i värdet och följer med i bytet',
+  kor: () => {
+    const nya = ['lader', 'stovlar_lader', 'skjorta_lintyg', 'tunika_lintyg', 'sjal_ylle', 'lerkruka_stor', 'surkal'];
+    const rader = nya.every(k => SIM.HANDLARVAROR.some(v => v.k === k)), grupper = nya.every(k => SIM.gruppAv(k));
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!, r = vl.rader!.find(x => x.nr !== vl.huvud && SIM.lever(vl, x))!;
+    const sett = new Set<string>(), fel: string[] = []; let farg = 0, cider = 0;
+    const kan = ['garvning', 'fargning', 'bryggkar', 'syrning', 'skinnklader', 'vavstol', 'kruka'];
+    for (let i = 0; i < 400; i++) {
+      const rr = { ...r, tek: [...new Set([...r.tek, ...kan])], varor: undefined, hus: undefined, tal: { ...r.tal, rikedom: 1e5, silver: 50 } } as SIM.VarldRad;
+      for (const w of SIM.packaRad(rr, slump(i + 1), () => 1e5).varor) {
+        if (!nya.includes(w.k)) continue;
+        sett.add(w.k);
+        if (/lintyg|ylle/.test(w.k)) { if (w.farg && SIM.FARG_LIST.includes(w.farg as SIM.FargId)) farg++; else fel.push(`${w.k} utan färg`); }
+        if (w.k === 'lerkruka_stor') { if (w.inne?.v === 'cider' && w.inne.n === SIM.karRymmer({ k: w.k } as SIM.Ting)) cider++; else fel.push('krukan är inte full av cider'); }
+      }
+    }
+    let utan = 0;
+    for (let i = 0; i < 200; i++) {
+      const rr = { ...r, tek: r.tek.filter(t => !kan.includes(t)), varor: undefined, hus: undefined, tal: { ...r.tal, rikedom: 1e5, silver: 50 } } as SIM.VarldRad;
+      utan += SIM.packaRad(rr, slump(i + 1), () => 1e5).varor.filter(w => nya.includes(w.k)).length;
+    }
+    // värdet: den färgade tunikan och den fulla krukan är värda mer än utan
+    const tom = SIM.vardeOf({ k: 'lerkruka_stor', n: 1 }), full = SIM.vardeOf({ k: 'lerkruka_stor', n: 1, inne: { v: 'cider', n: 4 } });
+    const vit = SIM.vardeOf({ k: 'tunika_lintyg', n: 1 }), bla = SIM.vardeOf({ k: 'tunika_lintyg', n: 1, farg: 'blatt' });
+    // bytet: en bybo köper en blå tunika och en kruka cider av handlaren och får dem som de var, och säljer dem tillbaka
+    const b = SIM.createState(6, START); SIM.handlarFram(b, (SIM.handlarKlan(b) ?? SIM.handlarKlan(b, true))!.klan.rad!);
+    for (let i = 0; i < 60 && !b.handlare; i++) SIM.step(b, BEAT);
+    const h = b.handlare, p = SIM.living(b).find(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen)!;
+    let kopt = false, salt = false;
+    if (h) {
+      SIM.put(b, 'silver', 2000, { [p.id]: 2000 });
+      const varor = [{ k: 'tunika_lintyg', n: 1, q: 2, farg: 'blatt' }, { k: 'lerkruka_stor', n: 1, q: 2, inne: { v: 'cider' as SIM.VatskaId, n: 4 } }];
+      const sarskilda = () => h.varor.filter(w => w.farg === 'blatt' || w.inne?.v === 'cider').length;
+      h.varor.push(...varor.map(w => ({ ...w, inne: w.inne && { ...w.inne } })));
+      const fore = sarskilda();
+      SIM.genomfor(b, SIM.personPart(b, p, true), SIM.handlarPart(b, h), varor, [{ k: 'silver', n: 300 }], 'handel'); // p får varorna och ger silvret
+      const tun = SIM.tingOf(b).find(t => t.agare === p.id && t.k === 'tunika_lintyg' && t.farg === 'blatt'), kr = SIM.tingOf(b).find(t => t.agare === p.id && t.k === 'lerkruka_stor' && t.inne?.v === 'cider' && t.inne.n === 4);
+      kopt = !!tun && !!kr && sarskilda() === fore - 2;
+      if (tun && kr) {
+        SIM.genomfor(b, SIM.handlarPart(b, h), SIM.personPart(b, p, true), [{ k: tun.k, n: 1, t: tun }, { k: kr.k, n: 1, t: kr }], [{ k: 'silver', n: 1 }], 'handel');
+        salt = sarskilda() === fore && !SIM.tingOf(b).includes(tun) && !SIM.tingOf(b).includes(kr);
+      }
+    }
+    const f = (x: number) => x.toFixed(1);
+    return [
+      [`raderna finns i HANDLARVAROR (${rader}) och har en varugrupp, så att grannbyarna har ett pris (${grupper})`, rader && grupper],
+      [`en by som kan göra dem skickar alla med sin handlare (${[...sett].join(', ')})`, sett.size === nya.length],
+      [`plaggen har en färg (${farg}) och krukan är full av cider (${cider})${fel.length ? `: ${fel.slice(0, 3).join(', ')}` : ''}`, farg > 0 && cider > 0 && !fel.length],
+      [`en by utan teknikerna skickar inga (${utan})`, utan === 0],
+      [`den fulla krukan är värd mer än den tomma (${f(full)} mot ${f(tom)}) och den blå tunikan mer än den ofärgade (${f(bla)} mot ${f(vit)})`, full > tom && bla > vit],
+      [`den som köper den blå tunikan och krukan med cider får dem som de var (${kopt})`, kopt],
+      [`och handlaren som köper dem tillbaka har dem så (${salt})`, salt],
     ];
   },
 };

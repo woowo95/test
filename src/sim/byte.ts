@@ -9,7 +9,7 @@ import { ownMove, zoneAt } from './lager';
 import { bitAt, blocked } from './byggnad';
 import { stationAt } from './stationer';
 import { W, H, inMap } from './typer';
-import { grundvarde, kartVarde } from './varde';
+import { grundvarde, kartVarde, vardeKrok } from './varde';
 import type { Skrift } from './skrift';
 import { kvVarde } from './kvalitet';
 import { kronika } from './historik';
@@ -43,7 +43,7 @@ export const BYTE = balans('byte', {
   bakom: 1,
 });
 
-export interface Vara { k: string; n: number; t?: Ting; nr?: number; q?: number; hus?: number; varde?: number; skrift?: Skrift } // nr = redskapets ordningstal i gruppen när byn bjuder ut flera (1 = det första som lämnar byn, steg 12.1.201) // skrift = kartan på handlarens blad (steg 11.7.5) // hus = huset som byts (k = 'hus', en symbol på filten, steg 7.2.12), varde = vad det är värt i bytet
+export interface Vara { k: string; n: number; t?: Ting; nr?: number; q?: number; hus?: number; varde?: number; skrift?: Skrift; farg?: string; inne?: Ting['inne'] } // farg och inne = plaggets färg och vätskan i behållaren hos handlaren, som inte är ett ting i byn än (steg 15.3.11) // nr = redskapets ordningstal i gruppen när byn bjuder ut flera (1 = det första som lämnar byn, steg 12.1.201) // skrift = kartan på handlarens blad (steg 11.7.5) // hus = huset som byts (k = 'hus', en symbol på filten, steg 7.2.12), varde = vad det är värt i bytet
 // // q = kvaliteten på handlarens redskap, som inte är ett ting i byn än
 // en part i ett byte. id = personens id, BYN för byn och ett negativt tal för handlaren. p = personen (bybon eller ingen)
 export interface Part {
@@ -60,7 +60,9 @@ export interface Part {
   handel?: number; // färdigheten Handel hos den som förhandlar (steg 4.4.1.4; bybon, den som handlar för byn, handlaren)
   rymmer?(): number; // så många kg till kan parten ta emot (handlarens packning); saknas = hur mycket som helst
 }
-export const vardeOf = (v: Vara) => { const k = kartOf(v); return v.varde ?? (k ? kartVarde(k) * (v.t?.c ?? 1) : grundvarde(v.k) * (v.t ? v.t.c * kvVarde(v.t) : 1)); };
+// färgen på plagget och vätskan i behållaren räknas med, som i tingets värde (tingVarde), för ett ting i byn och för handlarens vara (steg 15.3.11)
+const tillagg = (v: Vara) => { const f = v.t?.farg ?? v.farg, i = v.t?.inne ?? v.inne, c = v.t?.c ?? 1; return (f ? vardeKrok.farg({ farg: f, c } as Ting) : 0) + (i ? i.n * grundvarde(i.v) + vardeKrok.inne({ k: v.k, c, inne: i } as Ting) : 0); };
+export const vardeOf = (v: Vara) => { const k = kartOf(v); return v.varde ?? (k ? kartVarde(k) * (v.t?.c ?? 1) : grundvarde(v.k) * (v.t ? v.t.c * kvVarde(v.t) : 1) + tillagg(v)); };
 // kartan i en vara (steg 11.7.5): ett blad med platser, i byn eller i handlarens packning
 export const kartOf = (v: Vara) => v.skrift?.platser ? v.skrift : v.t?.skrift?.platser ? v.t.skrift : undefined;
 // vad varan är värd för parten P: grundvärdet gånger behovet, och en karta platserna. Köparen (kop) räknar bara de platser hen
