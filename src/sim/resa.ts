@@ -386,7 +386,8 @@ export interface VagDygn { rutor: number[]; dygn: number; torr: number; utanBete
 // kostnaderna på rutorna som de är vid t: den frusna marken i istiden och den tinade efter (steg 15.2.14). En resa som ger sig av
 // på isen och kommer fram när den gått räknar varje ruta med marken som den är när den väntas gå där, som gången gör (gaLangs)
 export const kostnaderVid = (s: State, vl: Varlden, v: VarldMark, fs: Fardsatt, t: number) => kostnader(vl, v, fs, iIstiden(ageIndex(s, t)));
-// dygnen är gången längs rutorna från t0 (s.now om inget anges), med varje ruta som den är när den väntas gås (kostnaderVid)
+// dygnen är gångens kostnad längs rutorna (snett √2, som vägvalet) från t0 (s.now om inget anges), med varje ruta som den är
+// när den väntas gås (kostnaderVid)
 export function vagDygn(s: State, fran: number, till: number, fs: Fardsatt = 'fots', t0 = s.now): VagDygn | undefined {
   const vl = s.varld, v = varldMark(s);
   if (!vl || !v) return undefined;
@@ -395,7 +396,8 @@ export function vagDygn(s: State, fran: number, till: number, fs: Fardsatt = 'fo
   const rutor = vagRutor(vag, v.w);
   let torr = 0, hit = 0, utanBete = 0, dygn = 0;
   for (let n = 1; n < rutor.length; n++) {
-    const i = rutor[n], k = kostnaderVid(s, vl, v, fs, t0 + dygn * DAY)[i]!, d = (isFinite(k) ? k : 1) / VARLD.gangPerDygn, by = varldPlatserPa(vl, i % v.w, Math.floor(i / v.w)).some(p => p.k === 'by');
+    const i = rutor[n], j = rutor[n - 1], snett = i % v.w !== j % v.w && Math.floor(i / v.w) !== Math.floor(j / v.w); // snett √2, som gångens kostnad i vägvalet
+    const k = kostnaderVid(s, vl, v, fs, t0 + dygn * DAY)[i]!, d = (isFinite(k) ? k : 1) * (snett ? Math.SQRT2 : 1) / VARLD.gangPerDygn, by = varldPlatserPa(vl, i % v.w, Math.floor(i / v.w)).some(p => p.k === 'by');
     dygn += d;
     hit = vattenVid(v, i) || by ? 0 : hit + d; torr = Math.max(torr, hit); // i en by finns vatten, som på vägen (rutaNu, steg 15.1.88)
     if (!VARLDMARK[MARK_IDS[v.mark[i]]].bete && !by) utanBete += d;
