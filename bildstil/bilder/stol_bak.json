@@ -24,7 +24,7 @@
   "EGFE......EGFE",
   "EEEE......EEEE"
  ],
- "ritad": 2,
+ "ritad": 3,
  "av": "för hand (programmeringschatten), API-krediterna slut",
  "pal": {
   "E": "#3f2415",
@@ -38,17 +38,18 @@
  },
  "versioner": [
   {
-   "ide": "Den valda stolen sedd bakifrån: ryggbrädans släta baksida överst, fårfällen på sitsen syns mellan de två bakre stolparna, sitsens bakre kant och de två raka bakbenen som skymmer frambenen.",
+   "ide": "Bakifrån: ryggbrädans baksida över hela bredden med en tvärslå, stolparna under den och fällen på sitsen mellan och utanför stolparna, sitsens bakre kant och de två bakre benen.",
    "rader": [
     ".EEEEEEEEEEEE.",
     ".EGGFGGGFGGFE.",
-    ".EGFGGFGGFGFE.",
-    ".EGGGFGGFGFFE.",
+    ".EHHHHHHHHHFE.",
+    ".EGGFGGGFGGFE.",
     ".EEEEEEEEEEEE.",
-    "..EGEpqqpEFE..",
-    "..EGEqwqqEFE..",
-    "..EGEppqoEFE..",
-    ".EEGEEEEEEFEE.",
+    ".EEGEqwqqEFEE.",
+    "EqEGEwqqpEFEoE",
+    "EpEGEqpqpEFEoE",
+    ".EEGEppqoEFEE.",
+    "EEEEEEEEEEEEEE",
     "EHGGHGGFGGGFFE",
     "EFGGFGGFGFFFFE",
     ".EEEEEEEEEEEE.",
@@ -58,11 +59,87 @@
     "..EGE....EFE..",
     "..EGE....EFE..",
     "..EGE....EFE..",
+    "..EEE....EEE.."
+   ],
+   "om": "Ritad för hand efter stolen framifrån och från sidan."
+  },
+  {
+   "ide": "Bakifrån med stolparna närmast: de bakre stolparna går hela vägen upp förbi brädan med en knopp överst, och brädan syns bakom dem; fällen på sitsen under.",
+   "rader": [
+    "..EEE....EEE..",
+    "EEEHEEEEEEHEEE",
+    "EGEGEGGFGEFEFE",
+    "EHEGEHHHHEFEHE",
+    "EGEGEGGFGEFEFE",
+    "EEEGEEEEEEFEEE",
+    ".EEGEqwqqEFEE.",
+    "EqEGEwqqpEFEoE",
+    "EpEGEqpqpEFEoE",
+    "EEEEEEEEEEEEEE",
+    "EHGGHGGFGGGFFE",
+    "EFGGFGGFGFFFFE",
+    ".EEEEEEEEEEEE.",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
     "..EGE....EFE..",
     "..EEE....EEE.."
    ],
-   "om": "Ritad för hand: Den valda stolen sedd bakifrån: ryggbrädans släta baksida överst, fårfällen på sitsen syns mellan de två bakre stolparna, sitsens bakre kant och de två raka bakbenen som skymmer frambenen."
+   "om": "Ritad för hand efter stolen framifrån och från sidan."
+  },
+  {
+   "ide": "Bakifrån med fällen slängd över ryggbrädan, så att den hänger ner över baksidan, och sitsens fäll under.",
+   "rader": [
+    ".EEEEEEEEEEEE.",
+    "EqwqqwqqpqqpoE",
+    "EwqqpqqpqpqooE",
+    "EqqpqppqpqpooE",
+    ".EqpoEpqoEpoE.",
+    ".EEGEEEEEEFEE.",
+    ".EEGEqwqqEFEE.",
+    "EqEGEwqqpEFEoE",
+    "EpEGEqpqpEFEoE",
+    "EEEEEEEEEEEEEE",
+    "EHGGHGGFGGGFFE",
+    "EFGGFGGFGFFFFE",
+    ".EEEEEEEEEEEE.",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EGE....EFE..",
+    "..EEE....EEE.."
+   ],
+   "om": "Ritad för hand efter stolen framifrån och från sidan."
   }
  ],
- "kommentar": "samma stol som den valda (v1), sedd bakifrån"
+ "kommentar": "ja till första och andra. Stolen bakifrån ser inte bra ut",
+ "forra": {
+  "ritad": 2,
+  "rader": [
+   ".EEEEEEEEEEEE.",
+   ".EGGFGGGFGGFE.",
+   ".EGFGGFGGFGFE.",
+   ".EGGGFGGFGFFE.",
+   ".EEEEEEEEEEEE.",
+   "..EGEpqqpEFE..",
+   "..EGEqwqqEFE..",
+   "..EGEppqoEFE..",
+   ".EEGEEEEEEFEE.",
+   "EHGGHGGFGGGFFE",
+   "EFGGFGGFGFFFFE",
+   ".EEEEEEEEEEEE.",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EEE....EEE.."
+  ]
+ }
 }
