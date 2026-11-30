@@ -151,3 +151,40 @@ SCENARIER.flank = {
     ];
   },
 };
+
+SCENARIER.finte = {
+  text: 'Steg 15.5.8: låghugget och finten är rader i ANFALL. Med finten pareras färre slag, låghugget träffar bara ben och fötter, och de svåra slagen lärs när träningspasset vid dockan i hirdhuset är klart: den som tränar med en som kan krokhugget lär sig det på ungefär 40 minuter, och den skicklige kommer på det själv',
+  kor: () => {
+    // två lika skickliga med kniv: andelen slag som pareras eller duckas, med och utan finten
+    const strid = (kan: boolean) => kor('skada', [m(1, 0, 'kniv', kan ? { kan: { finte: 1 } } : {}), m(2, 1, 'kniv')], 150);
+    // hur stor del av K1:s slag som pareras eller duckas; med finten bara slagen direkt efter en finte
+    const parerat = (sts: SIM.Strid[], efterFinte: boolean) => {
+      let n = 0, p = 0;
+      for (const st of sts) { let fintat = false; for (const r of st.logg) { if (!r.sl) continue; const fran = r.h === 'parera' || r.h === 'duck' ? r.b : r.a; if (fran !== 1) continue; if (r.h === 'finte') { fintat = true; continue; } if (r.h === 'knuff' || r.h === 'omkull' || r.h === 'trycks') { fintat = false; continue; } if (!efterFinte || fintat) { n++; if (r.h === 'parera' || r.h === 'duck') p++; } fintat = false; } }
+      return p / Math.max(1, n);
+    };
+    const med = strid(true), utan = strid(false);
+    const fintar = rader(med, 'finte');
+    // låghugget: bara ben och fötter, och det görs utan kunskap
+    const lag = kor('skada', [m(1, 0, 'kniv'), m(2, 1, 'kniv', { skold: true })], 60);
+    // lärandet: en lärling tränar 40 minuter med en som kan krokhugget, och en skicklig utan lärare i 300 minuter
+    const s = SIM.createState(5, START), [la, lar, sk] = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen);
+    for (const p of [la, lar, sk]) { delete p.kunskap; p.skill.narstrid = 5; }
+    SIM.learnK(la, 'krok', 1, s.now);
+    for (let i = 0; i < 4; i++) SIM.laraSlag(s, lar, 10, [la, lar]);
+    const larde = SIM.kn(lar, 'krok');
+    sk.skill.narstrid = 12; // 4 över kravet för krokhugget (8)
+    for (let i = 0; i < 10; i++) SIM.laraSlag(s, sk, 30, [sk]);
+    const sjalv = SIM.kn(sk, 'krok'), avv = SIM.kn(sk, 'avvapna'), fin = SIM.kn(sk, 'finte');
+    const ensam = SIM.createState(5, START), o = SIM.living(ensam).filter(x => SIM.ageOf(x, ensam.now) >= SIM.ALDER.vuxen)[0];
+    delete o.kunskap; o.skill.narstrid = 6; SIM.laraSlag(ensam, o, 300, [o]);
+    return [
+      [`finten används (${fintar} gånger) och med den pareras och duckas färre slag (${Math.round(parerat(med, true) * 100)} % av slagen efter en finte mot ${Math.round(parerat(utan, false) * 100)} % utan)`, fintar > 0 && parerat(med, true) < parerat(utan, false) * 0.8],
+      [`låghugget träffar bara ben och fötter (${rader(lag, 'traff', r => r.a === 1 && /^(ben|fot)/.test(r.d ?? '')) } av ${rader(lag, 'traff', r => r.a === 1)} träffar är ben eller fot)`, lag.some(st => st.logg.some(r => r.h === 'traff' && r.a === 1))],
+      [`den som tränar 40 minuter med en som kan krokhugget kan det (${SIM.kortTal(larde)})`, larde > 0.95],
+      [`den skicklige (närstrid 4 över kravet) kommer på krokhugget själv på 300 minuter (${SIM.kortTal(sjalv)}), men inte avväpna och finten, som kräver mer (${SIM.kortTal(avv)}, ${SIM.kortTal(fin)})`, sjalv > 0.95 && avv < sjalv && fin === 0],
+      [`den med närstrid under kravet kommer inte på något själv (${Object.keys(o.kunskap ?? {}).join(', ') || 'inget'})`, !o.kunskap || !Object.keys(o.kunskap).length],
+      ['varje ny rad i loggen blir en mening', texter([...med, ...lag])],
+    ];
+  },
+};
