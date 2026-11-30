@@ -296,7 +296,7 @@ const OVNING = balans('ovning', {
   tak: 20, // ... och färdigheten blir aldrig högre än så här
 });
 // en färdighet som en upplevelse gjort lättare lärs fortare (UPP_LAR i typer.ts, som uppvaxt.ts fyller ur UPPLEVELSER, steg 13.1.7)
-export function ovning(p: Person, k: Skill, vinst: number) { const lar = p.upp?.some(u => UPP_LAR.k[u.k] === k) ? UPP_LAR.fart : 1; p.skill[k] = clamp(p.skill[k] + vinst * lar * (1 - p.skill[k] / OVNING.mjuk), 0, OVNING.tak); }
+export function ovning(p: Person, k: Skill, vinst: number) { if (!(p.ovade ??= []).includes(k)) p.ovade.push(k); const lar = p.upp?.some(u => UPP_LAR.k[u.k] === k) ? UPP_LAR.fart : 1; p.skill[k] = clamp(p.skill[k] + vinst * lar * (1 - p.skill[k] / OVNING.mjuk), 0, OVNING.tak); }
 
 // Egenskaperna (steg 2.3.11): utpräglade personligheter. En egenskap slumpas med tyngd i ändarna, så att de flesta är
 // tydligt låga eller höga i något och en helt balanserad person är ovanlig. Ett barn får varje egenskap från en av
@@ -334,7 +334,7 @@ export const namnUr = (sex: 'm' | 'k', r: () => number) => { const p = <X>(l: X[
 // valfritt fält tas bort med p.f = undefined, aldrig med delete (som gör om personen till en ordbok). Ett nytt fält i
 // Person-typen får en rad här; vakten i testerna (formVakt) larmar annars
 export const MALL: Record<keyof Person, undefined> = {
-  ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, krycka: undefined, forbandMed: undefined, ropT: undefined, rus: undefined,
+  ovade: undefined, naraDod: undefined, ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, krycka: undefined, forbandMed: undefined, ropT: undefined, rus: undefined,
   supit: undefined, fylla: undefined, bak: undefined, protMinne: undefined, hn: undefined, hnBlodat: undefined,
   gift: undefined, blodNotis: undefined, bedrift: undefined, sorg: undefined, tat: undefined, tatV: undefined,
   gravBesok: undefined, paminnd: undefined, pratArbete: undefined, id: undefined, name: undefined, sex: undefined, uppkallad: undefined,
