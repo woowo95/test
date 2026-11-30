@@ -29,7 +29,7 @@ import { ambeteKrok, sattFlyttSkal } from './flyttskal';
 import { kronika } from './historik';
 import { Sed, drarSed, duty, influence } from './seder';
 import { knows } from './teknik';
-import { Bevis, HANDELSER, HandelseTyp, allmant, anseende, asiktOm, handelse, ryktbarhet, vittnen } from './rykten';
+import { Bevis, HANDELSER, HandelseTyp, INTRYCK, allmant, anseende, asiktOm, handelse, ryktbarhet, styrka, vittnen } from './rykten';
 import { ISTID, ageIndex, dygnKvarAvIstid, dygnTillIstid, hourOf, isLight, kallTid } from './tid';
 import { foodDays } from './ekonomi';
 import { temperature, vaderNu } from './vader';
@@ -458,6 +458,40 @@ export const karantanBrist = (s: State) => { const f = living(s).filter(p => !p.
 export const rivTid = (s: State) => 1 - PAB.rivTid * Math.max(0, pabud(s, 'riv'));
 // bristen för Riv det förfallna: andelen hus som står tomma eller har rasat väggar
 export const forfallAndel = (s: State) => { const h = housesOf(s); return h.length ? h.filter(x => x.tom !== undefined || bitsOf(s).some(b => b.hus === x.id && b.k === 'vagg' && b.b < 1 && x.varKlar !== undefined)).length / h.length : 0; };
+// ---------- förtroendet i ämbetet (steg 15.4.9) ----------
+// det som går bra eller dåligt i ministerns fält (post) blir händelsen h hos dem i till, med fältet i beviset (om: den det gällde, sak: saken)
+export function ambete(s: State, post: string, h: HandelseTyp, till: readonly Person[], om?: Person, sak?: string) {
+  const m = byId(s, s.styre?.ministrar?.[post]);
+  if (!m || !alive(m)) return;
+  const b: Bevis = { h, t: s.now, falt: post, ...(om ? { mot: om.id, motNamn: om.name } : {}), ...(sak ? { sak } : {}) };
+  allmant(s, m, b, 1, till.filter(q => q !== m && !q.gast && alive(q) && ageOf(q, s.now) >= ALDER.vuxen));
+  count(s, 'ambete_' + h);
+}
+const vuxnaIByn = (s: State) => living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen);
+// en strid mot djur eller rövare (hersiren): de som var med och de som såg den minns utgången
+export function ambeteStrid(s: State, vann: boolean, deltog: readonly Person[]) {
+  const sett = new Set<Person>(deltog);
+  for (const p of deltog) for (const q of vittnen(s, p)) sett.add(q);
+  ambete(s, 'hersir', vann ? 'seger' : 'nederlag', [...sett]);
+}
+// p:s förtroende för ministern m: hens egna intryck som räknas i förtroendet, de goda minus de dåliga
+export function fortroende(_s: State, p: Person, m: Person) {
+  let v = 0;
+  for (const e of p.intryck ?? []) if (e.om === m.id) { const f = INTRYCK[e.k].fortroende; if (f) v += f * styrka(e); }
+  return v;
+}
+// byns förtroende för m (fliken Styre): medelvärdet av de vuxnas, och de starkaste skälen
+export function bynsFortroende(s: State, m: Person) {
+  const v = vuxnaIByn(s).filter(q => q !== m), skal = new Map<string, number>();
+  let sum = 0;
+  for (const q of v) {
+    sum += fortroende(s, q, m);
+    for (const e of q.intryck ?? []) if (e.om === m.id && INTRYCK[e.k].fortroende) for (const b of e.bev ?? []) { const t = HANDELSER[b.h].text.replace('{om}', b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något'); skal.set(t, (skal.get(t) ?? 0) + styrka(e)); }
+  }
+  return { v: v.length ? sum / v.length : 0, skal: [...skal.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
+}
+// en gäst eller främling stjäl eller rånar (talsmannen): rykten.ts frågar kroken vid varje händelse (satt i steg.ts)
+export const gastStal = (s: State, p: Person, h: HandelseTyp, offer?: Person) => { if (p.gast && (h === 'stold' || h === 'stoldLindrig' || h === 'ran' || h === 'ranVald')) ambete(s, 'talsman', 'gastStal', vittnen(s, p, offer), p); };
 // den som äter över den gräns påbudet säger bryter mot det
 export const atBrott = (s: State, p: Person, hungrig: number) => { if (s.styre && ((p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) || (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * (1 - PAB.fasta)))) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); } };
 // p gör det ett påbud säger inte om: tanken Bröt mot påbudet. Svarar med påbudet, eller undefined
@@ -878,6 +912,7 @@ function doma(s: State, l: Person) {
         if (rel) { rel.op = clamp(rel.op - (f === q ? STR.straffadOp : STR.familjOp), -100, 100); r.van++; }
       }
     } else handelse(s, l, 'dom', q);
+    ambete(s, 'domare', orattvist ? 'domFel' : 'domRatt', vittnen(s, l, q), q); // tinget är domarens fält (steg 15.4.9)
   }
   if (domt.length > 200) domt.splice(0, domt.length - 200);
   if (ratt.length > STR.sparas) ratt.splice(0, ratt.length - STR.sparas);
@@ -946,7 +981,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   if (st?.ledare !== undefined) {
     const l = byId(s, st.ledare);
     if (!l || !alive(l)) slutarStyre(s, l?.left !== undefined ? 'lämnade byn' : 'dog');
-    else if (st.ai === ISTID && ai !== ISTID) { st.vintrar = (st.vintrar ?? 0) + 1; ledarensVinter(s, l, st); missnojeLatt(s); if (nodDod(s) === (st.dogVinter ?? 0)) for (const q of vuxnaOf(s)) tecken(s, q, 'ingenDog'); st.dogVinter = nodDod(s); } // vintern där ingen dog (steg 8.5.18)
+    else if (st.ai === ISTID && ai !== ISTID) { st.vintrar = (st.vintrar ?? 0) + 1; ledarensVinter(s, l, st); missnojeLatt(s); if (nodDod(s) === (st.dogVinter ?? 0)) { for (const q of vuxnaOf(s)) tecken(s, q, 'ingenDog'); ambete(s, 'forvaltare', 'utanSvalt', vuxnaOf(s)); } st.dogVinter = nodDod(s); } // vintern där ingen dog (steg 8.5.18)
   }
   if (st) st.ai = ai;
   if (s.styre?.ledare === undefined) valj(s);

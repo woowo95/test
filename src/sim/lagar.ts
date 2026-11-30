@@ -6,10 +6,10 @@ import { byId } from './folk';
 import { notis } from './notiser';
 import { balans } from './balans';
 import { clamp } from './slump';
-import { ALDER, ageOf, count, living, log, relKey } from './folk';
+import { ALDER, ageOf, alive, count, living, log, relKey } from './folk';
 import { kronika } from './historik';
-import { FRAGOR, ROST, Fraga, rostaOm, vikter } from './rost';
-import { PAB, PABUD, PABUD_FRAGOR, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
+import { FRAGOR, MINISTRAR, ROST, Fraga, rostaOm, vikter } from './rost';
+import { PAB, PABUD, PABUD_FRAGOR, fortroende, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
 import { fangelseLedigt } from './fangelse';
 import { knows } from './teknik';
 import { klanerOf } from './klaner';
@@ -163,6 +163,15 @@ export interface LagForslag { fr: Fraga; prio: number; varfor: string }
 // den som är straffad nu: utan röst, utan vård, i samhällstjänst eller straffad hårt (Amnesti, steg 15.4.5)
 export const straffadNu = (s: State, p: Person) => !!p.straffad || !!p.utanRost || (p.utanVard ?? 0) > s.now || (p.tjanst ?? 0) > s.now;
 export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[] = [
+  // posten prövas (steg 15.4.9): den i styret som har lågt förtroende för en minister lägger fram det, med sin misstro som prioritet
+  { id: 'provning', lista: (s, p) => Object.entries(s.styre?.ministrar ?? {}).flatMap(([post, id]) => {
+    const m = byId(s, id), def = MINISTRAR[post];
+    if (!m || !alive(m) || m === p || !def) return [];
+    const mis = Math.min(1, -fortroende(s, p, m));
+    if (mis <= 0) return [];
+    const k = def.vem(s, m);
+    return k ? [{ fr: { f: 'provning', d: { post, id: m.id, namn: m.name, kand: k.id, kandNamn: k.name }, fram: p.id }, prio: mis, varfor: `${p.name} litar inte på ${m.name} som ${def.namn.toLowerCase()}` }] : [];
+  }) },
   // Fred med en granne (steg 15.4.8): talsmannen, för den klan som ser sämst på byn och som byn inte redan slutit fred med
   { id: 'fred', lista: (s, p) => {
     if (s.styre?.ministrar?.talsman !== p.id || FRAGOR.fred.rost(s, p, {}).v <= 0) return [];

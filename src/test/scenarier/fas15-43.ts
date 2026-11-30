@@ -325,3 +325,38 @@ SCENARIER.talsman = {
     ];
   },
 };
+
+SCENARIER.fortroende = {
+  text: 'Steg 15.4.9: förtroendet i ämbetet. En hersir som förlorar två strider mot rövare prövas och byts vid Allmogen, en som vinner prövas inte, de som såg nederlaget röstar oftare för ett byte, och två döda av svält prövar förvaltaren',
+  kor: () => {
+    const bas = styrdBy(-0.6);
+    const hersirBy = (vann: boolean) => {
+      const s = SIM.cloneState(bas.s), vuxna = bas.vuxna.map(p => SIM.byId(s, p.id)!), l = SIM.ledareOf(s)!;
+      const st = SIM.styreAv(s), h = vuxna.find(p => p !== l)!;
+      st.ministrar = { hersir: h.id };
+      for (const r of Object.values(s.rels)) r.op = 0; // alla tycker lika om varandra: det enda som skiljer är vad de såg
+      const sett = vuxna.filter((p, i) => p !== h && i < vuxna.length - 2), ejSett = vuxna.filter(p => p !== h && !sett.includes(p));
+      for (let i = 0; i < 2; i++) SIM.ambeteStrid(s, vann, sett);
+      const fram = sett.flatMap(p => SIM.TAS_UPP.find(r => r.id === 'provning')!.lista(s, p)).filter(f => f.fr.d.post === 'hersir');
+      st.nedrostat = {}; st.fragor = [];
+      let o: SIM.Omrostning | undefined;
+      if (fram.length) { const b = fram.sort((a, c) => c.prio - a.prio)[0]!; SIM.rostaOm(s, b.fr); o = st.roster?.at(-1); }
+      const andel = (g: Person[]) => { const r = o?.roster.filter(x => g.some(p => p.id === x.id)) ?? []; return r.length ? r.filter(x => x.ja).length / r.length : 0; };
+      return { s, h, fram, o, byttes: st.ministrar.hersir !== h.id, sett: andel(sett), ejSett: andel(ejSett), f: SIM.fortroende(s, sett[0]!, h), sym: SIM.bynsFortroende(s, h) };
+    };
+    const forlust = hersirBy(false), seger = hersirBy(true);
+    // förvaltaren och svälten
+    const s = SIM.cloneState(bas.s), l = SIM.ledareOf(s)!, f = bas.vuxna.map(p => SIM.byId(s, p.id)!).find(p => p !== l)!;
+    SIM.styreAv(s).ministrar = { forvaltare: f.id };
+    const dod = SIM.living(s).filter(p => p !== f && p !== l).slice(0, 2);
+    for (const d of dod) SIM.ambete(s, 'forvaltare', 'svalt', SIM.living(s), d);
+    const svalt = SIM.living(s).filter(p => p !== f).flatMap(p => SIM.TAS_UPP.find(r => r.id === 'provning')!.lista(s, p)).filter(x => x.fr.d.post === 'forvaltare');
+    return [
+      [`efter två förluster litar den som såg det inte på hersiren (${SIM.kortTal(forlust.f)}; byn: ${SIM.kortTal(forlust.sym.v)}, ${forlust.sym.skal.join(', ')})`, forlust.f < -0.25],
+      [`posten prövas (${forlust.fram.length} vill), och hersiren byts (${forlust.o?.namn ?? 'ingen omröstning'}: ${forlust.o?.gick ? 'ja' : 'nej'})`, forlust.fram.length > 0 && forlust.byttes],
+      [`de som såg nederlaget röstar oftare för ett byte (${SIM.kortTal(forlust.sett * 100)} % mot ${SIM.kortTal(forlust.ejSett * 100)} %)`, forlust.sett > forlust.ejSett],
+      [`en hersir som vinner prövas inte (${seger.fram.length})`, seger.fram.length === 0 && !seger.byttes],
+      [`två döda av svält prövar förvaltaren (${svalt.length} vill)`, svalt.length > 0],
+    ];
+  },
+};

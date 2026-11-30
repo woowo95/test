@@ -1,4 +1,4 @@
-import { BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
+import { BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, bynsFortroende, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
 import { iconImg } from '../../ikoner';
 import { bar, delRad, esc, fallUt, flikLank, hjalpKnapp, hjalpText, num, pLink } from '../hjalp';
 import { s, ui } from '../lage';
@@ -139,8 +139,14 @@ function budgetDelar() {
 // ministrarna (steg 8.3.8): en rad per post
 // ledaren och ministrarna (steg 12.1.26): tre delar per rad i listan ledarlista, namnet, rollen och vad den gör, och texten
 // bryts i stället för att klippas
+// förtroendet i ämbetet (steg 15.4.9): en symbol i tre lägen efter byns medelvärde, och de starkaste skälen vid ett tryck
+const FORTROENDE_LAGE: [number, string, string][] = [[-0.1, '👎', 'Byn litar inte på ministern'], [0.1, '✋', 'Byn är tveksam till ministern'], [Infinity, '👍', 'Byn litar på ministern']];
+function fortroendeSym(q: Parameters<typeof bynsFortroende>[1]) {
+  const f = bynsFortroende(s, q), l = FORTROENDE_LAGE.find(x => f.v < x[0])!;
+  return `<span class="small" title="${esc(`${l[2]}.${f.skal.length ? ` ${f.skal.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}.` : ''}`)}">${l[1]}</span>`;
+}
 function ministrar() {
-  return Object.entries(s.styre?.ministrar ?? {}).map(([id, pid]) => { const q = byId(s, pid); return q ? `<li>${pLink(q)}<span class="muted">${esc(MINISTRAR[id]?.namn ?? id)}</span><span class="muted small" title="${esc(MINISTRAR[id]?.om ?? '')}">${esc(MINISTRAR[id]?.kort ?? '')}</span></li>` : ''; }).join('');
+  return Object.entries(s.styre?.ministrar ?? {}).map(([id, pid]) => { const q = byId(s, pid); return q ? `<li>${pLink(q)}<span class="muted">${esc(MINISTRAR[id]?.namn ?? id)} ${fortroendeSym(q)}</span><span class="muted small" title="${esc(MINISTRAR[id]?.om ?? '')}">${esc(MINISTRAR[id]?.kort ?? '')}</span></li>` : ''; }).join('');
 }
 // omröstningarna (steg 8.3.3): frågan, vem som la fram den och utfallet. Ett tryck visar varje röst som en symbol med vikten och varför
 // trons krets visar sina egna i fliken Religion (steg 10.3.2)

@@ -45,7 +45,7 @@ import { GANG } from './gang';
 import { blodDroppar, blodas } from './blod';
 import { lakFaktor, styrkaFaktor, yrselFaktor } from './naring';
 import type { Dodsorsak } from './liv';
-import { ledareOf, vardGrupp } from './styre';
+import { ambete, ledareOf, vardGrupp } from './styre';
 import { notis } from './notiser';
 import { tingOf } from './agande';
 import { SAKER } from './saker';
@@ -541,7 +541,7 @@ export function forlora(s: State, p: Person, d: Kroppsdel, hur: string) {
 export function botad(s: State, p: Person) {
   const v = p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY ? byId(s, p.vardadAv.id) : undefined;
   p.vardadAv = undefined;
-  if (v && alive(v)) handelse(s, v, 'botade', p);
+  if (v && alive(v)) { handelse(s, v, 'botade', p); if (s.styre?.ministrar?.lakekunnig === v.id) ambete(s, 'lakekunnig', 'vardFrisk', vittnen(s, v, p), p); } // den läkekunniges ämbete (steg 15.4.9)
 }
 // om kroppsdelen används nu (steg B.36): benen och fötterna när hen går, och armarna och händerna i ett arbete och i striden
 const delAnvands = (p: Person, d: Kroppsdel) => { const t = p.task; return !!t && (GADELAR.includes(d) ? t.phase !== 'do' || t.act === 'strid' : t.phase === 'do' && (t.act === 'strid' || ACTS[t.act].arbete !== undefined)); };
@@ -1003,3 +1003,4 @@ export const FORBAND_NAMN = ['', 'förband av mossa', 'förband', 'förband av m
 import { rusFaktor } from './rus';
 import { tanke } from './tankar';
 import { handelse } from './rykten';
+import { vittnen } from './rykten';

@@ -47,7 +47,8 @@ import { forlossRisk } from './forlossning';
 import { tanke, tankeText } from './tankar';
 import { HALSA, sarDod, sarOrsak } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
-import { PAB, pabud, pabudBrott, pabudPoang } from './styre';
+import { vittnen } from './rykten';
+import { PAB, ambete, pabud, pabudBrott, pabudPoang } from './styre';
 import { isSick } from './sjukdom';
 
 // ---------- balanstal (regel 8) ----------
@@ -170,7 +171,8 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const sar = efterK === 'olycka' ? sarDod(p, orsak) : undefined, narA = sar ? sar.a : akt, narRef = sar ? sar.ar : p.task?.ref, narV = (orsak === 'olycka' || !!sar) ? narAkt(s, narA, narRef) : undefined, narTxt = narV ? `när ${hen(p)} ${narV}` : undefined; // krönikan säger vad hen gjorde, i {orsak} och {nar}; vid döden av ett sår: det hen gjorde när olyckan hände (steg 15.2.3)
   avbryt(s, p); // bördan läggs ner medan hen ännu lever, så att den ärvs
   p.died = s.now; p.cause = cause;
-  if (p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY && (p.sjuk || p.skador?.length)) { const v = byId(s, p.vardadAv.id); if (v && alive(v)) handelse(s, v, 'vardDog', p); } // dog i någons vård (steg 12.1.134)
+  if (p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY && (p.sjuk || p.skador?.length)) { const v = byId(s, p.vardadAv.id); if (v && alive(v)) { handelse(s, v, 'vardDog', p); if (s.styre?.ministrar?.lakekunnig === v.id) ambete(s, 'lakekunnig', 'vardDodde', vittnen(s, v, p), p); } } // dog i någons vård (steg 12.1.134), och den läkekunniges ämbete (steg 15.4.9)
+  if (orsak === 'svalt' && !p.gast) ambete(s, 'forvaltare', 'svalt', living(s), p); // förrådet är byns: alla vuxna får veta (steg 15.4.9)
   if (p.gast?.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare); // handlaren som dör (i en brand, ett slagsmål) avslutar besöket, som i gastDor
   raddAkt(s, p, akt); // de som såg det blir rädda för det hen gjorde (steg 8.4.10)
   if (p.gjort) p.gjort.t = {}; // de döda gör inget mer det senaste dygnet (steg 3.10.6)

@@ -54,6 +54,7 @@ import { allaBarn } from './uppvaxt';
 import { kronikaBer } from './berattelser';
 import { glesPlats } from './trangsel';
 import { radNr, type VarldRad } from './radtal';
+import { ambeteStrid } from './styre';
 
 // ---------- rövarflocken (steg 4.4.5, Striden på kartan i designdokumentet) ----------
 // När världen skickar dem (radanfall.ts, steg 11.6.20) kommer ett gäng rövare: folk från en grannklan som inte
@@ -1219,6 +1220,7 @@ EFTER.rovare = (s, e, vinnare, strid) => {
   if (harSlagits(st)) { log(s, text, 'world', ids); notis(s, 'strid', text, ids, plats); kronika(s, text, 'rovare'); } // (utan ett slag är det ingen strid att skriva om, steg B.18)
   if (f && vinnare === 0) for (const r of rovarna(s, f)) gr(r).flytt = true; // den slagna flocken flyr
   if (vinnare === 1 && harSlagits(st)) missnojeMotgang(s, MISS.forlust); // rövarna vann: ledaren bär missnöjet (steg 15.1.161)
+  if (vinnare !== -1 && harSlagits(st)) ambeteStrid(s, vinnare === 0, bybor.map(b => b.k.pid !== undefined ? byId(s, b.k.pid) : undefined).filter((q): q is Person => !!q)); // hersirens ämbete (steg 15.4.9)
   if (vinnare === 0 && s.styre && ledareOf(s)) s.styre.vunna = (s.styre.vunna ?? 0) + 1; // byn slog tillbaka rövarna: en vunnen strid i ledarens framgång (steg 8.3.9, fynd 456)
   if (vinnare === 1 && f) forloradMot(s, f); // och en förlorad (steg 15.1.128)
   if (vinnare === 0) allaBarn(s, 'rovareBort'); // barnen som såg det (steg 12.1.133)

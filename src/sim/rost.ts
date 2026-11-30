@@ -12,7 +12,7 @@ import { kronika } from './historik';
 import { ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
-import { PABUD, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
+import { PABUD, fortroende, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
 import { notis } from './notiser';
 import { kartStridBorja, stridPagar } from './kartstrid';
 import { EFTER } from './efterstrid';
@@ -29,6 +29,7 @@ export const ROST = balans('rost', {
   domareLagar: 2, // domaren väljs när byn har så många lagar
   forvaltareRik: 800, // förvaltaren väljs när byn är så här rik
   byggHus: 4, // byggmästaren väljs när byn har så här många hus (steg 15.4.7)
+  provTycke: 0.3, provKvar: 0.05, // när posten prövas (steg 15.4.9): vad man tycker om de två väger så här mycket, och man vill hellre att ministern sitter kvar
   lakeSkill: 6, // den läkekunnige väljs när någon har minst så här i läkekonsten (steg 15.4.6)
   frakSatt: 0.7, // så stort stöd har den fraktionen satt på platsen, när den tog makten
   sparas: 14, // så många omröstningar sparas
@@ -174,6 +175,27 @@ export const FRAGOR: Record<string, FragaDef> = {
     rost: (s, p, d) => { const q = byId(s, d.id as number), op = q ? (s.rels[relKey(p.id, q.id)]?.op ?? 0) / 100 : 0; return { v: op + 0.1, why: op < 0 ? `Tycker inte om ${d.namn}` : `Litar på ${d.namn}` }; },
     gor: (s, d) => { (styreAv(s).ministrar ??= {})[d.post as string] = d.id as number; log(s, `${d.namn} blev byns ${MINISTRAR[d.post as string].namn.toLowerCase()}.`, 'world', [d.id as number]); },
   },
+  // förtroendet i ämbetet (steg 15.4.9): posten prövas. Var och en röstar efter sitt förtroende för den som sitter och lite efter vad
+  // hen tycker om de två; ett ja ger kandidaten posten
+  provning: {
+    namn: (_s, d) => `Pröva posten: ${MINISTRAR[d.post as string]?.namn ?? d.post} (${d.namn} mot ${d.kandNamn})`, om: () => 'Byn avgör om ministern ska sitta kvar', krets: 'byn',
+    rost: (s, p, d) => {
+      const m = byId(s, d.id as number), k = byId(s, d.kand as number);
+      if (!m || !k) return { v: -1, why: 'Tycker att det är bra som det är' };
+      if (p === m) return { v: -1, why: 'Vill behålla sin post' };
+      const f = fortroende(s, p, m), op = ((s.rels[relKey(p.id, k.id)]?.op ?? 0) - (s.rels[relKey(p.id, m.id)]?.op ?? 0)) / 100;
+      const v = -f + ROST.provTycke * op - ROST.provKvar;
+      return { v, why: f < 0 ? `Litar inte på ${d.namn} i ämbetet` : v > 0 ? `Tycker bättre om ${d.kandNamn}` : `Litar på ${d.namn}` };
+    },
+    gor: (s, d) => {
+      const st = styreAv(s), m = byId(s, d.id as number), k = byId(s, d.kand as number);
+      if (!k || !alive(k)) return;
+      (st.ministrar ??= {})[d.post as string] = k.id; count(s, 'provning_byte');
+      if (m && alive(m)) tanke(m, 'forloradePost', s.now);
+      const t = `Byn gav posten som ${MINISTRAR[d.post as string].namn.toLowerCase()} till ${k.name} i stället för ${d.namn}.`;
+      log(s, t, 'world', [k.id, ...(m ? [m.id] : [])]); kronika(s, t, 'ledare');
+    },
+  },
   // förbudet mot hån (steg 8.3.13)
   hanforbud: {
     namn: () => 'Förbud mot framträdanden som hånar styret', krets: 'byn',
@@ -225,16 +247,16 @@ export function rostKvall(s: State) {
   }
 }
 // ---------- ministrarna (steg 8.3.8) ----------
-export interface MinisterDef { namn: string; kort: string; om: string; nar(s: State): boolean; vem(s: State): Person | undefined; sektion(s: State): number } // vilka påbud posten lägger fram står på påbudets rad (fram, steg 15.4.1)
-const basta = (s: State, f: (p: Person) => number) => { let b: Person | undefined, bv = -Infinity; for (const p of living(s)) if (vuxenRost(s, p) && f(p) > bv) { bv = f(p); b = p; } return b; };
+export interface MinisterDef { namn: string; kort: string; om: string; nar(s: State): boolean; vem(s: State, utom?: Person): Person | undefined; sektion(s: State): number } // vem: den som blir minister, bland de andra än utom (kandidaten när posten prövas, steg 15.4.9) // vilka påbud posten lägger fram står på påbudets rad (fram, steg 15.4.1)
+const basta = (s: State, f: (p: Person) => number, utom?: Person) => { let b: Person | undefined, bv = -Infinity; for (const p of living(s)) if (p !== utom && !p.gast && vuxenRost(s, p) && f(p) > bv) { bv = f(p); b = p; } return b; };
 export const MINISTRAR: Record<string, MinisterDef> = {
-  overstePrast: { namn: 'Överstepräst', kort: 'leder tron', om: 'Den främsta prästen i byns största tro. Talar för de troende i styret.', nar: s => !!overstePrast(s), vem: s => overstePrast(s), sektion: s => living(s).filter(p => p.tro !== undefined).length / 3 }, // steg 8.6.16
-  hersir: { namn: 'Hersir', kort: 'leder striderna', om: 'Ministern för striden, vald när byn har stridit ofta. Den skickligaste kämpen leder vargjakterna och försvaret, och lägger fram vaktplikten, vapenandelen och mönstringen.', nar: s => (s.stat?.vargjakt ?? 0) + (s.stat?.vargstrid ?? 0) + (s.stat?.rovarstrid ?? 0) >= ROST.krigStrider && krigare(s).length >= ROST.krigKrigare, vem: s => basta(s, p => p.skill.narstrid + p.pot.mod / 4), sektion: s => krigare(s).length }, // steg 15.4.2 (förr Krigshövding; titeln står kvar i TITLAR)
-  domare: { namn: 'Domare', kort: 'dömer på tinget', om: 'Väljs när byn har lagar. Den klokaste avgör skuld och straff.', nar: s => (s.styre?.lagar?.length ?? 0) >= ROST.domareLagar, vem: s => basta(s, p => p.pot.intelligens + p.pot.empati / 2), sektion: () => 1 }, // steg 8.4.16
-  lakekunnig: { namn: 'Läkekunnig', kort: 'sköter vården', om: 'Den skickligaste i läkekonsten, vald när någon i byn kan läkekonsten. Lägger fram läkemedlen, vårdordningen och karantänen.', nar: s => living(s).some(p => p.skill.lakekonst >= ROST.lakeSkill), vem: s => basta(s, p => p.skill.lakekonst + p.pot.intelligens / 4), sektion: s => living(s).length / 5 }, // steg 15.4.6
-  byggmastare: { namn: 'Byggmästare', kort: 'leder byggena', om: 'Den skickligaste i hantverket, vald när byn har många hus. Lägger fram byggordningen och rivningen.', nar: s => (s.hus?.length ?? 0) >= ROST.byggHus, vem: s => basta(s, p => p.skill.hantverk + p.pot.intelligens / 4), sektion: s => (s.hus?.length ?? 0) / 2 }, // steg 15.4.7
-  talsman: { namn: 'Talsman', kort: 'talar för byn utåt', om: 'Ministern för grannarna och främlingarna, vald när byn har grannar. Lägger fram påbudet om gäster och främlingar och freden med en granne.', nar: s => klanerOf(s).length > 0 || (s.stat?.framlingKommer ?? 0) > 0, vem: s => basta(s, p => stat(p, 'karisma', s.now) + p.skill.handel / 2), sektion: s => klanerOf(s).length }, // steg 15.4.8
-  forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: s => basta(s, p => p.pot.intelligens + p.skill.handel / 2), sektion: s => living(s).length / 4 },
+  overstePrast: { namn: 'Överstepräst', kort: 'leder tron', om: 'Den främsta prästen i byns största tro. Talar för de troende i styret.', nar: s => !!overstePrast(s), vem: (s, utom) => utom ? undefined : overstePrast(s), sektion: s => living(s).filter(p => p.tro !== undefined).length / 3 }, // steg 8.6.16
+  hersir: { namn: 'Hersir', kort: 'leder striderna', om: 'Ministern för striden, vald när byn har stridit ofta. Den skickligaste kämpen leder vargjakterna och försvaret, och lägger fram vaktplikten, vapenandelen och mönstringen.', nar: s => (s.stat?.vargjakt ?? 0) + (s.stat?.vargstrid ?? 0) + (s.stat?.rovarstrid ?? 0) >= ROST.krigStrider && krigare(s).length >= ROST.krigKrigare, vem: (s, utom) => basta(s, p => p.skill.narstrid + p.pot.mod / 4, utom), sektion: s => krigare(s).length }, // steg 15.4.2 (förr Krigshövding; titeln står kvar i TITLAR)
+  domare: { namn: 'Domare', kort: 'dömer på tinget', om: 'Väljs när byn har lagar. Den klokaste avgör skuld och straff.', nar: s => (s.styre?.lagar?.length ?? 0) >= ROST.domareLagar, vem: (s, utom) => basta(s, p => p.pot.intelligens + p.pot.empati / 2, utom), sektion: () => 1 }, // steg 8.4.16
+  lakekunnig: { namn: 'Läkekunnig', kort: 'sköter vården', om: 'Den skickligaste i läkekonsten, vald när någon i byn kan läkekonsten. Lägger fram läkemedlen, vårdordningen och karantänen.', nar: s => living(s).some(p => p.skill.lakekonst >= ROST.lakeSkill), vem: (s, utom) => basta(s, p => p.skill.lakekonst + p.pot.intelligens / 4, utom), sektion: s => living(s).length / 5 }, // steg 15.4.6
+  byggmastare: { namn: 'Byggmästare', kort: 'leder byggena', om: 'Den skickligaste i hantverket, vald när byn har många hus. Lägger fram byggordningen och rivningen.', nar: s => (s.hus?.length ?? 0) >= ROST.byggHus, vem: (s, utom) => basta(s, p => p.skill.hantverk + p.pot.intelligens / 4, utom), sektion: s => (s.hus?.length ?? 0) / 2 }, // steg 15.4.7
+  talsman: { namn: 'Talsman', kort: 'talar för byn utåt', om: 'Ministern för grannarna och främlingarna, vald när byn har grannar. Lägger fram påbudet om gäster och främlingar och freden med en granne.', nar: s => klanerOf(s).length > 0 || (s.stat?.framlingKommer ?? 0) > 0, vem: (s, utom) => basta(s, p => stat(p, 'karisma', s.now) + p.skill.handel / 2, utom), sektion: s => klanerOf(s).length }, // steg 15.4.8
+  forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: (s, utom) => basta(s, p => p.pot.intelligens + p.skill.handel / 2, utom), sektion: s => living(s).length / 4 },
 };
 // posterna ses över varje årstid, som titeln. Vid Envälde utser ledaren, annars väljer byn
 export function seOverMinistrar(s: State) {

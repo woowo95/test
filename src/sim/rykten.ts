@@ -120,7 +120,7 @@ export const RYKTE = balans('rykte', {
 // vikt = hur mycket intrycket väger i anseendet och ryktbarheten (steg 4.5.3.7), 1 om inget står
 // sed = vilken sed minnet av en död drar mot (steg 10.4.9), med upplevelsernas skala: 1 lite, 2 tydligt, minus är sedens andra sida
 // dampar = de val intrycket dämpar och hur mycket (steg 10.8.4): talet gånger intryckets styrka, och beteende = vad det betyder
-interface IntryckDef { namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string }
+interface IntryckDef { namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string; fortroende?: 1 | -1 } // fortroende: intrycket räknas i förtroendet för en minister, åt det hållet (steg 15.4.9)
 // vardag = ett vardagsintryck som man ser hos den man är nära (vardagIntryck), i gruppen arbetet, ägandet eller tiggeriet: det
 // närmar sig det man ser och glöms när personen dör (steg 12.1.65)
 type Vardag = 'arbete' | 'agande' | 'tigger';
@@ -170,6 +170,9 @@ const IDEF = {
   djurvan: { namn: 'bra med djur', tecken: 1, op: 4, sym: '🐾', betyder: 'Sköter djuren väl.' },
   fangelsekund: { namn: 'fängelsekund', tecken: -1, op: -10, sym: '🔒', som: 'en fängelsekund', betyder: 'Har suttit i fängelse.' },
   forutseende: { namn: 'förutseende', tecken: 1, op: 8, sym: '{sym_oga}', sed: { forsiktighet: 2 }, betyder: 'Har som ledare tagit byn väl genom vintern.' }, // steg 10.4.9 (symbolen är en platshållare)
+  // förtroendet i ämbetet (steg 15.4.9, styre.ts): det som går bra och dåligt i en ministers fält (symbolerna är platshållare)
+  duglig: { namn: 'duglig', tecken: 1, op: 5, sym: '👍', fortroende: 1, betyder: 'Har skött sitt ämbete väl.' },
+  oduglig: { namn: 'oduglig', tecken: -1, op: -8, sym: '👎', fortroende: -1, betyder: 'Har skött sitt ämbete illa.' },
   marknadsvard: { namn: 'god värd', tecken: 1, op: 6, sym: '🤝', sed: { gemenskap: 1 }, som: 'en god värd', betyder: 'Har kallat till en marknad som drog folk från grannbyarna.' }, // steg 15.2.8 (symbolen är en platshållare)
 } satisfies Record<string, IntryckDef>;
 export type IntryckTyp = keyof typeof IDEF;
@@ -253,6 +256,18 @@ const HDEF = {
   slackte: { i: 'brandslackare', vikt: 0.4, text: 'var med och släckte branden', prestation: true },
   skotteDjur: { i: 'djurvan', vikt: 0.03, text: 'skötte {sak} väl' },
   satt: { i: 'fangelsekund', vikt: 0.6, text: 'satt i fängelset' },
+  // ämbetena (steg 15.4.9, ambete i styre.ts): fältet står i beviset
+  seger: { i: 'duglig', vikt: 0.3, text: 'ledde byn till seger' },
+  nederlag: { i: 'oduglig', vikt: 0.5, text: 'ledde byn till nederlag' },
+  svalt: { i: 'oduglig', vikt: 0.6, text: 'lät {om} dö av svält' },
+  utanSvalt: { i: 'duglig', vikt: 0.3, text: 'tog byn genom istiden utan att någon svalt' },
+  vardFrisk: { i: 'duglig', vikt: 0.1, text: 'vårdade {om} till hälsa' },
+  vardDodde: { i: 'oduglig', vikt: 0.3, text: 'vårdade {om}, som dog' },
+  domRatt: { i: 'duglig', vikt: 0.15, text: 'dömde {om} rättvist' },
+  domFel: { i: 'oduglig', vikt: 0.3, text: 'dömde {om} orättvist' },
+  husKlart: { i: 'duglig', vikt: 0.1, text: 'fick {sak} klart' },
+  husRasade: { i: 'oduglig', vikt: 0.3, text: 'lät {sak} rasa' },
+  gastStal: { i: 'oduglig', vikt: 0.3, text: 'släppte in {om}, som stal' },
   marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true }, // steg 15.2.8 (marknadsgast.ts)
 } satisfies Record<string, HandelseDef>;
 export type HandelseTyp = keyof typeof HDEF;
@@ -260,12 +275,12 @@ export const HANDELSER: Record<HandelseTyp, HandelseDef> = HDEF;
 
 // ---------- data ----------
 // ett bevis: händelsen, när, vem den gällde (mot, och namnet ifall hen glömts), saken, om man såg det själv (sett) och om det är påhittat
-export interface Bevis { h: HandelseTyp; t: number; mot?: number; motNamn?: string; sak?: string; sett?: true; falsk?: true }
+export interface Bevis { h: HandelseTyp; t: number; mot?: number; motNamn?: string; sak?: string; sett?: true; falsk?: true; falt?: string } // falt: ministerns post (steg 15.4.9)
 // ett intryck om en annan: om = vem (och namnet, som finns kvar när hen glömts), k = intrycket, v = styrka, c = säkerhet,
 // t = senast stärkt, src = av vem man hörde det (saknas = såg det själv), led = led från den som såg det, bev = bevisen
 export interface Intryck { om: number; namn: string; k: IntryckTyp; v: number; c: number; t: number; src?: number; led?: number; bev?: Bevis[] }
 
-const styrka = (e: Intryck) => e.v * e.c;
+export const styrka = (e: Intryck) => e.v * e.c;
 const bevVikt = (b: Bevis) => HANDELSER[b.h].vikt * (b.falsk ? RYKTE.falskVikt : 1);
 export const intryckOm = (p: Person, om: number, k?: IntryckTyp) => p.intryck?.find(e => e.om === om && (k === undefined || e.k === k));
 
@@ -329,8 +344,11 @@ export function vittnen(s: State, p: Person, offer?: Person) {
 }
 // p gjorde händelsen h mot offer (eller med saken sak): de som såg det får intrycket. Den det gällde har redan fått sin ändring
 // i relationen (utanOp), och en rival eller den med låg empati blir avundsjuk på en prestation. ganger = vikten gånger så mycket
+// kroken för ämbetena (steg 15.4.9, styre.ts): det som händer kan också gälla en ministers fält
+export const handelseKrok: { f?: (s: State, p: Person, h: HandelseTyp, offer?: Person) => void } = {};
 export function handelse(s: State, p: Person, h: HandelseTyp, offer?: Person, sak?: string, bara?: Person, ganger = 1) {
   const d = HANDELSER[h];
+  handelseKrok.f?.(s, p, h, offer);
   if (offer && !bara) fargKrok.handelse(s, p, h, offer); // offret minns färgen den våldsamme bar (steg 13.3.5)
   const b: Bevis = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}), sett: true };
   count(s, 'rykte_' + h);
