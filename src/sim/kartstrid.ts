@@ -158,10 +158,12 @@ function overraskad(s: State, p: Person, efter: Efter | undefined): { overraskad
 export const STRIDSTART: ((s: State, avsikt: Avsikt, sidor: [Person[], Person[]], efter?: Efter) => void)[] = [];
 export const STRIDLOGG: Partial<Record<string, (s: State, g: KartStrid, r: Strid['logg'][number]) => void>> = {};
 export const STRIDSLUT: ((s: State, g: KartStrid) => void)[] = [];
+// det stridens slag ger var och en som slåss (STRIDSLAG.kampe): vad som står på spel (steg B.23) och avsikten (steg B.24)
+const slagGer = (s: State, p: Person, efter?: Efter) => (efter && STRIDSLAG[efter.typ]?.kampe?.(s, p, efter)) ?? {};
 export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Person[]], orsak: string, efter?: Efter, djur: DjurMed[] = []): KartStrid {
   for (const f of STRIDSTART) f(s, avsikt, sidor, efter);
   const lek = lekAv(avsikt), sport = sportAv(avsikt);
-  const kampar: Uppstallning['kampar'] = sidor.flatMap((sida, sd) => sida.map(p => ({ ...personKampe(s, p, 0, sd as 0 | 1, p.x, p.y), ...flyMal(s, p), ...overraskad(s, p, efter) })));
+  const kampar: Uppstallning['kampar'] = sidor.flatMap((sida, sd) => sida.map(p => ({ ...personKampe(s, p, 0, sd as 0 | 1, p.x, p.y), ...flyMal(s, p), ...overraskad(s, p, efter), ...slagGer(s, p, efter) })));
   for (const d of djur) { const [fly, ...andra] = kanterna(d.k.x, d.k.y); kampar.push({ ...d.k, fly: d.k.fly ?? fly, flyAndra: d.k.fly ? undefined : andra }); } // djuren (steg 10.1.17): de flyr mot kartans kant
   kampar.forEach((k, i) => { k.id = i + 1; });
   foljet(s, kampar);
@@ -182,7 +184,7 @@ export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hja
   if (g.st.slut || g.st.kampar.some(k => k.pid === p.id && !g.fri?.includes(p.id))) return;
   if (g.fri?.includes(p.id)) return; // den som lämnat striden går inte in i den igen
   const id = Math.max(0, ...g.st.kampar.map(k => k.id)) + 1;
-  laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...(hjalp ? { hjalp } : {}) });
+  laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}) });
   if (g.efter && !hjalp) MED[g.efter.typ]?.(s, g.efter, g.st.kampar[g.st.kampar.length - 1], p); // det stridens slag ger den som kommer senare (steg 12.1.58)
   avbryt(s, p); stridsUppgift(s, p, hjalp ? `Hjälper de fallna (${g.orsak})` : stridSkal(g, p));
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');
@@ -454,4 +456,4 @@ export function djurIKartStrid(s: State, art: string, id?: number) {
   for (const g of kartStrider(s)) { const d = g.djur?.find(q => q.art === art && (id === undefined || q.id === id)); if (d) return { g, k: g.st.kampar.find(k => k.id === d.k)! }; }
   return undefined;
 }
-STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare') };
+STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (_s, p) => ({ spel: p.gast ? 'byte' : 'hem' }) }; // byborna försvarar sitt hem, rövarna har kommit för ett byte (steg B.23)

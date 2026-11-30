@@ -130,7 +130,7 @@ export const STRID = balans('strid', {
   modMod: 0.6,
   modSkada: 3, // stridsmodet sjunker så här mycket gånger den del av ett sår som är djupare än en skråma (HALSA.skrama, steg B.65) ...
   modFeg: 0.5, // ... gånger 1 + modFeg × (10 − modet) / 10, högst modFeg åt vardera hållet (steg 9.2.116)
-  modVan: 0.05, // ... och så här mycket när en vän faller
+  modVan: 0.05, // ... och så här mycket när en vän faller eller flyr (steg B.23)
   lek: 0.2, // i lek slutar striden vid första skada av den här graden
   brottning: 0.3, // i brottningen (steg 9.2.92) är slagen så här starka mot i ett slagsmål med händerna, men ingen dör och slag under STRID.lek blir inga sår och den som känner smärta ger sig
   utsatt: 1.5, // chansen att träffa den som ligger eller flyr, gånger detta
@@ -185,7 +185,8 @@ export const STRID = balans('strid', {
   plocka: 0.6, // sekunder det tar att böja sig ner och ta upp det
   ruser: 0.35, // den som har så här mycket blodtörst rusar fram mot den som ligger i ett slagsmål (de andra låter hen resa sig)
   // hotet (steg 3.7.9)
-  hot: 0.2, // stridsmodet ändras så här mycket gånger (sidans andel av styrkan − ½) × 2: −hot ensam mot en övermakt ...
+  hot: 0.2, // stridsmodet ändras så här mycket gånger (den egna sidans andel av styrkan nära en själv − ½) × 2: −hot ensam mot en övermakt ...
+  hotNara: 6, // ... räknat bland dem som står inom så här många rutor (steg B.23: underläget nära en själv)
   framst: 0.3, // ... och så här mycket gånger (de främstas stridsmod − ½), de två som står närmast fienden
   avsta: 0.2, // före första slaget drar sig den undan vars stridsmod med hotet är under så här mycket
   tyckeSkick: 2, // tycket för vapnet (steg 3.7.10, -1 till 1) ger så här mycket skicklighet med det ...
@@ -331,6 +332,18 @@ export const VANA = balans('vana', {
   mod: 0.2, // vanan gånger detta läggs till stridsmodet i början av striden ...
   fall: 0.4, // ... och varje modfall (skador, vänner som faller och de som ger upp) blir 1 − fall × vanan gånger så stort
 });
+// vad som står på spel (steg B.23, Modet hos människor): den som försvarar sitt hem, sina barn och sin mat står kvar längre än den
+// som kommit för ett byte, så rövare flyr oftare av sig själva. Varje modfall (sår, vänner som faller eller flyr, de som ger upp) blir
+// fall gånger så stort; den som inte har någon rad har 1. Stridens slag sätter raden för var och en (STRIDSLAG.kampe i efterstrid.ts)
+export const SPELTAL = balans('spel', {
+  hem: 0.7, // den som försvarar sitt hem tappar så här stor del av modet
+  byte: 1, // den som kommit för ett byte
+});
+export const STRIDSPEL = {
+  hem: { namn: 'Försvarar sitt hem', fall: () => SPELTAL.hem },
+  byte: { namn: 'Har kommit för ett byte', fall: () => SPELTAL.byte },
+} satisfies Record<string, { namn: string; fall: () => number }>;
+export type Spel = keyof typeof STRIDSPEL;
 interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true; kuva?: true } // kuva = sidan som börjar (sida 0) vill ta fångar: den som möter den ger upp när modet tar slut (steg 11.12.6) // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
 export const AVSIKTER = {
   lek: { get vana() { return VANA.lek; }, gor: 'Brottas på lek', namn: 'Lek', text: 'Man brottas och slår på skoj och slutar vid första riktiga smärta.', vapen: false, nere: false, modSlut: 'ge', lek: true },
@@ -412,6 +425,7 @@ export interface Kampe {
   balans?: number; // sekunder kvar som hen har tappat balansen efter en sköldstöt och inte kan parera eller ducka (steg 15.5.7)
   kan?: Record<string, number>; // de svåra slagen hen kan (ANFALL med svar), 0–1 (steg 15.5.6)
   pil?: string; // pilarna hen skjuter, de bästa byn har (PILSLAG, steg 13.4.2)
+  spel?: Spel; // det som står på spel för hen (STRIDSPEL, steg B.23)
   dov?: number; // bärsärkagången (steg 15.6.6, syner.ts): smärtan gånger detta, för den som tagit ett rusmedel
   kv?: Record<string, number>; // vapnens kvalitet som gånger skadan (STRID.kvSkada): en fin kniv skadar mycket mer än en usel (steg 12.2.6)
   id: number; namn: string; sida: 0 | 1; pid?: number; djur?: string; // pid = personen i byn, djur = sorten i KAMPAR (kampar.ts); utan den en människa
@@ -466,8 +480,9 @@ const kampeAv = (k: Uppstallning['kampar'][number]): Kampe => ({
   ...k, st: { ...k.st }, klader: [...k.klader], skador: [], blod: k.blod0 ?? 1, // den som redan blöder går in i striden med det blod hen har kvar
   modNu: clamp(STRID.modStart + (k.st.mod / 20) * STRID.modMod + (k.st.torst ?? 0) * STRID.torst + (k.st.vana ?? 0) * VANA.mod /* den vane börjar med mer mod (steg 15.5.4) */, 0.05, 1), lage: 'strid', vant: 0, slag: 0, traffar: 0, gjort: 0,
 });
-// den vane tappar mindre mod av skador, av vänner som faller och av dem som ger upp (steg 15.5.4)
-const vanFall = (k: Kampe) => 1 - VANA.fall * (k.st.vana ?? 0);
+// hur stort ett modfall blir för k (steg B.23): den vane tappar mindre (steg 15.5.4), den modiga mindre och den räddhågade mer (steg 9.2.116),
+// och den som har mycket på spel mindre (STRIDSPEL). Samma för såren, vännerna som faller eller flyr och dem som ger upp
+const modFall = (k: Kampe) => (1 - VANA.fall * (k.st.vana ?? 0)) * clamp(1 + STRID.modFeg * (10 - k.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg) * (k.spel ? STRIDSPEL[k.spel].fall() : 1);
 export function nyStrid(u: Uppstallning, fro: number): Strid {
   const kampar: Kampe[] = u.kampar.map(kampeAv);
   const st: Strid = { avsikt: u.avsikt, t: 0, w: u.w, h: u.h, r: fro | 0, vind: u.vind ?? 0, dimma: u.dimma ?? 0, halt: u.halt ?? 0, marken: [], kampar, logg: [{ t: 0, h: 'borjar' }] };
@@ -799,12 +814,12 @@ function falla(st: Strid, k: Kampe, h: 'nere' | 'dod' | 'ger' | 'flykt', rad: Ha
   k.bar = undefined; // den som bar någon släpper hen (steg 12.1.87)
   if (h === 'nere' || h === 'flykt') k.fallT ??= st.t; // när hen föll eller vände (hur länge en sort följer efter: KAMPAR.forfoljer)
   k.lage = h; k.mal = undefined; k.ligger = undefined; k.bocker = undefined;
-  if (h === 'ger') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.smitta * vanFall(v); // varje bybo som gett upp sänker de andras mod (steg 8.8.8)
+  if (h === 'ger') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.smitta * modFall(v); // varje bybo som gett upp sänker de andras mod (steg 8.8.8)
   st.logg.push({ t: st.t, h: rad, a: k.id });
   varld?.fall?.(k, h); // på kartan är den som dör död direkt (steg 10.1.4)
-  // när en faller sjunker modet hos de andra på samma sida; i en flock också när en varg flyr svårt skadad (steg 3.7.1)
+  // när en faller eller flyr sjunker modet hos de andra på samma sida (steg 3.7.1 och B.23)
   const mg = modRad(k); // den som gav mod (MODGIVARE, steg 15.5.10)
-  if (h === 'nere' || h === 'dod' || (h === 'flykt' && sortAv(k).flock)) for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= (STRID.modVan + (mg ? mg.faller() : 0) + (sortAv(k).flock ? STRID.flock : 0)) * vanFall(v);
+  if (h === 'nere' || h === 'dod' || h === 'flykt') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= (STRID.modVan + (mg && h !== 'flykt' ? mg.faller() : 0) + (sortAv(k).flock ? STRID.flock : 0)) * modFall(v);
   if (mg?.h && (h === 'nere' || h === 'dod') && !AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: mg.h, a: k.id }); // steg 3.7.12
   if (k.baner !== undefined && h !== 'flykt') tappaBaner(st, k, mg?.h !== 'banerFaller'); // den som faller eller ger upp tappar banret; den som flyr tar det med sig (steg 15.5.13)
 }
@@ -1046,7 +1061,7 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   if (gammalt) { gammalt.g = Math.min(1, gammalt.g + g); if (sport) gammalt.ont = Math.min(1, (gammalt.ont ?? 0) + ont); gammalt.ny = sar.ny; } else b.skador.push(sar);
   if (!sport) b.blod -= SKADOR[k].blod * g * STRID.blodSlag;
   const dogAvSaret = !!varld?.skada?.(b, sar, a); // på kartan sitter såret på personen direkt (steg 10.1.4)
-  b.modNu -= vanFall(b) * STRID.modSkada * (modSar(efter, sport || AVS[st.avsikt].lek) - modSar(forr, sport || AVS[st.avsikt].lek)) * clamp(1 + STRID.modFeg * (10 - b.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg); // den modiga ger upp långsammare (steg 9.2.116)
+  b.modNu -= modFall(b) * STRID.modSkada * (modSar(efter, sport || AVS[st.avsikt].lek) - modSar(forr, sport || AVS[st.avsikt].lek)); // efter hur mycket djupare än en skråma såret blev (steg B.23)
   a.gjort += g;
   st.logg.push({ t: st.t, h: 'traff', a: a.id, b: b.id, d, k, g, v: a.vapen, kl, kast: kf });
   if (fast) st.logg.push({ t: st.t, h: 'fastnar', a: b.id, d, v: a.vapen });
@@ -1149,18 +1164,17 @@ function plocka(st: Strid, k: Kampe) {
 
 // hotet (steg 3.7.9): kämpens styrka i striden, och stridsmodet med sidans styrka mot motståndarnas och de främstas mod
 const kraft = (k: Kampe) => kraftFrisk(k.st, VAP[k.vapen].skada) * Math.max(0.2, 1 - smartaAv(k)) * (k.ligger ? 0.5 : 1);
-function hotet(st: Strid): { andel: [number, number]; framst: [number, number]; ger: Ger[] } {
-  const kr = [0, 0], fr: [number, number] = [0.5, 0.5], ger: Ger[] = [];
+function hotet(st: Strid): { kraft: [Kampe, number][]; framst: [number, number]; ger: Ger[] } {
+  const kr: [Kampe, number][] = [], fr: [number, number] = [0.5, 0.5], ger: Ger[] = [];
   for (const k of st.kampar) if (iStrid(k)) for (const id of MODGIVARE_LIST) { const r = MG[id]; if (r.ar(k)) ger.push({ k, mod: r.mod(k), rack: r.rack?.(), sjalv: r.sjalv }); } // de som ger mod och står kvar (steg 15.5.10)
-  for (const k of st.kampar) if (iStrid(k)) kr[k.sida] += kraft(k);
+  for (const k of st.kampar) if (iStrid(k)) kr.push([k, kraft(k)]);
   for (const sd of [0, 1] as const) {
     const egna = st.kampar.filter(k => k.sida === sd && iStrid(k)), fi = st.kampar.filter(k => k.sida !== sd && iStrid(k));
     if (!egna.length || !fi.length) continue;
     const nara = egna.map(k => ({ k, d: Math.min(...fi.map(f => dist(k, f))) })).sort((a, b) => a.d - b.d).slice(0, 2);
     fr[sd] = nara.reduce((a, x) => a + x.k.modNu, 0) / nara.length;
   }
-  const sum = kr[0] + kr[1] || 1;
-  return { andel: [kr[0] / sum, kr[1] / sum], framst: fr, ger };
+  return { kraft: kr, framst: fr, ger };
 }
 // modet från dem som ger mod (MODGIVARE): från den som ger mest av dem på k:s sida som når k; de läggs inte ihop
 function modFran(k: Kampe, ger: Ger[]) {
@@ -1168,7 +1182,13 @@ function modFran(k: Kampe, ger: Ger[]) {
   for (const g of ger) if (g.k.sida === k.sida && g.mod > b && (g.k === k ? g.sjalv || g.rack === undefined : g.rack === undefined || dist(g.k, k) <= g.rack)) b = g.mod;
   return b;
 }
-const modMed = (k: Kampe, h: ReturnType<typeof hotet>) => k.modNu + STRID.hot * (h.andel[k.sida] - 0.5) * 2 + STRID.framst * (h.framst[k.sida] - 0.5) + modFran(k, h.ger);
+// underläget nära en själv (steg B.23): den egna sidans andel av styrkan bland dem som står inom STRID.hotNara rutor; utan fiender där ½
+function andelNara(k: Kampe, h: ReturnType<typeof hotet>) {
+  let eg = 0, fi = 0;
+  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v; }
+  return fi > 0 ? eg / (eg + fi) : 0.5;
+}
+const modMed = (k: Kampe, h: ReturnType<typeof hotet>) => k.modNu + STRID.hot * (andelNara(k, h) - 0.5) * 2 + STRID.framst * (h.framst[k.sida] - 0.5) + modFran(k, h.ger);
 
 // ---------- de som ger mod (steg 15.5.10, Striden i detalj: Hären) ----------
 // En rad per slags kämpe som ger mod till dem på sin sida: ar = om kämpen är det, mod = hur mycket, rack = hur långt det når
