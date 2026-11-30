@@ -62,8 +62,9 @@ SCENARIER.packresa = {
     const kropp = SIM.kroppensMat(a!, s0.now);
     x!.sl.pack = { brod: pb!.mat, vattensack: pb!.vatten };
     let minMatt = 1, minVatska = 1;
+    const st0 = { ...x!.s.stat }; // byns statistik räknar också de resor testbyn redan gjort: det som räknas är den här resan
     utanHandelser(() => gaHem(x!, 20, () => { minMatt = Math.min(minMatt, x!.sl.behov?.matt ?? 1); minVatska = Math.min(minVatska, x!.sl.behov?.vatska ?? 1); }));
-    const st = (k: string) => x!.s.stat?.[k] ?? 0, mat = (d: number) => Math.ceil(2 * SIM.matPerResenar() * d * 1.25 - 1e-9);
+    const st = (k: string) => (x!.s.stat?.[k] ?? 0) - (st0[k] ?? 0), mat = (d: number) => Math.ceil(2 * SIM.matPerResenar() * d * 1.25 - 1e-9);
     return [
       [`en vuxen äter ${SIM.matPerResenar().toFixed(2)} portioner per dygn på vägen, som kroppen i byn (${kropp.toFixed(2)})`, Math.abs(SIM.matPerResenar() - kropp) < 1e-9 && SIM.matPerResenar() > 1.8 && SIM.matPerResenar() < 2.2],
       [`två resenärer i ${pb!.dygn} dygn med marginalen 1,25 tar ${pb!.mat} portioner`, pb!.mat >= mat(pb!.dygn - 0.01) && pb!.mat <= mat(pb!.dygn + 0.01)],
@@ -139,13 +140,13 @@ SCENARIER.letaresa = {
       const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x);
       const w = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) w.mark[i] = SIM.MARK_IDS.indexOf('skog'); SIM.markAndrad(w); // skog längs hela vägen, där letandet ger mest (och inget vatten: säckarna räcker)
       for (const p of x.folk) { p.pot = { ...p.pot, flit: 10, mod: 10 }; p.skill.samla = 20; } // skickliga samlare
-      x.sl.pack = { ...pack, vattensack: Math.ceil(24 / SIM.klunkarPerSack()) * ids.length, ved: Math.ceil(16 * ids.length / SIM.viktOf('ved')) }; // vatten nog för sju dygn, 24 klunkar var (här prövas maten), och en last som tynger, så att resan tar några dygn
-      const t0 = x.s.now;
+      x.sl.pack = { ...pack, vattensack: Math.ceil(24 / SIM.klunkarPerSack()) * ids.length, ved: Math.ceil(16 * ids.length / SIM.viktOf('ved')), talt: Math.ceil(ids.length / SIM.RESA.talt) }; // vatten nog för sju dygn, 24 klunkar var (här prövas maten), en last som tynger, så att resan tar några dygn, och tält, så att de kalla nätterna inte tar orken (här prövas letandet, inte kylan)
+      const t0 = x.s.now, st0 = { ...x.s.stat }; // byns statistik räknar också de resor testbyn redan gjort
       let framme = 0, matFramme = 0; // maten just innan de kom fram (framme blir de gäster på platsens karta och lämnar maten där)
       if (!leta) x.sl.letaNasta = Infinity; // ledaren väger aldrig att leta
       if (leta === 'hela') { x.sl.letaNasta = Infinity; x.sl.letaHel = Infinity; } // sällskapet letar hela dagen
       utanHandelser(() => gaHem(x, 30, () => { if (x.sl.skede === 'ute') matFramme = SIM.FOOD.reduce((a, k) => a + Math.floor(x.sl.pack[k] ?? 0), 0); else if (!framme && x.sl.skede === 'framme') framme = (x.s.now - t0) / SIM.DAY; }));
-      return { x, framme, matFramme, hittat: x.s.stat?.['resa letade fram'] ?? 0, utanMat: x.s.stat?.['resa utan mat'] ?? 0, dygn: (x.s.now - t0) / SIM.DAY };
+      return { x, framme, matFramme, hittat: (x.s.stat?.['resa letade fram'] ?? 0) - (st0['resa letade fram'] ?? 0), utanMat: (x.s.stat?.['resa utan mat'] ?? 0) - (st0['resa utan mat'] ?? 0), dygn: (x.s.now - t0) / SIM.DAY };
     };
     const ids = [vuxna[0]!.id]; // en ensam: för den drygar letandet ut packningen
     const behov = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); return SIM.packbehov(x.s, x.sl)!.mat; })();
@@ -162,7 +163,7 @@ SCENARIER.letaresa = {
     const bast = SIM.RESA.dagTim * SIM.RESA.letaPerTim * SIM.VARLDMARK.skog.leta * Math.max(...SIM.RESA.letaTid) * (1 + SIM.RESA.fardSank);
     const hela = Object.values(med.x.sl.pack).every(n => Number.isInteger(n));
     return [
-      [`ledaren lät sällskapet leta (${med.hittat} portioner hittade); det som inte letar hittar inget (${utan.hittat})`, med.hittat > 0 && utan.hittat === 0],
+      [`ledaren lät sällskapet leta (${med.hittat} portioner hittade, ${behov} behövs, ${JSON.stringify(lite)} packat); det som inte letar hittar inget (${utan.hittat})`, med.hittat > 0 && utan.hittat === 0],
       [`den som letar kommer fram senare (${med.framme.toFixed(2)} mot ${utan.framme.toFixed(2)} dygn)`, med.framme > utan.framme + 0.05 && utan.framme > 0],
       [`och med mer mat kvar (${med.matFramme} mot ${utan.matFramme} portioner framme)`, med.matFramme > utan.matFramme],
       [`utan vattensäckar letar sällskapet mindre (${aUtan} av dagen mot ${aMed} med)`, aUtan < aMed && SIM.torrKvar(torr.s, torr.sl) > 0],
