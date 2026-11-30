@@ -335,6 +335,9 @@ SCENARIER.konkurrens = {
     const { s, p, f, f2, r, r2, vux } = tvaForetag(), oppna = [f, f2].map(x => SIM.oppna(s, x).includes('servering'));
     const nyckel = (x: typeof r) => SIM.rumNyckel(x);
     const satt = (a: number, b: number) => { s.finhet = { ...s.finhet, [nyckel(r)]: a, [nyckel(r2)]: b }; };
+    // kunderna har ingen egen mat över (den sparade byn kan ha gett dem mycket, och då är en måltid värd hälften för alla)
+    const ids = new Set(vux.map(q => String(q.id)));
+    s.stackar = (s.stackar ?? []).map(a => a.ag && SIM.FOOD.includes(a.k) ? { ...a, ag: Object.fromEntries(Object.entries(a.ag).filter(([id]) => !ids.has(id))) } : a);
     for (const q of vux) { q.finForv = 0.3; q.hunger = 0.4; }
     // hälften står nära var disk, så att avståndet inte avgör allt
     const d1 = SIM.diskarAv(s, f)[0], d2 = SIM.diskarAv(s, f2)[0];
@@ -346,9 +349,6 @@ SCENARIER.konkurrens = {
     satt(0.9, 0.1); f.pris = { servering: 1 }; const fint = [val(f), val(f2)];
     // den kräsne går till det fina och dyra, den som inte väntar sig något till det billiga
     satt(0.95, 0.15); f.pris = { servering: 2 }; f2.pris = { servering: 0.8 }; // priset är i silver (steg 15.1.17) och rätterna har sitt värde ur ingredienserna (steg 15.1.33): med 3 blir det fina för dyrt för alla, med 1,3 för billigt; 1,6–2 ger var sina kunder
-    // kunderna har ingen egen mat över (den sparade byn kan ha gett dem mycket, och då är en måltid värd hälften för alla)
-    const ids = new Set(vux.map(q => String(q.id)));
-    s.stackar = (s.stackar ?? []).map(a => a.ag && SIM.FOOD.includes(a.k) ? { ...a, ag: Object.fromEntries(Object.entries(a.ag).filter(([id]) => !ids.has(id))) } : a);
     vux.forEach((q, i) => { q.finForv = i % 2 ? 0.55 : 0.05; });
     const nisch = [val(f), val(f2)];
     // priset: köper alla går det upp, avstår alla går det ner

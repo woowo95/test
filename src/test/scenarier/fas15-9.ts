@@ -51,6 +51,9 @@ SCENARIER.affarmal = {
     if (!g) return [['ägaren kan göra något redskap', false]];
     const k = SIM.GORS[g]!.find(q => SIM.canMake(s, p, q))!, aldrig = Object.keys(SIM.GORS).find(x => x !== g)!;
     for (const t of s.ting ?? []) if (t.agare === p.id && SIM.GORS[g]!.includes(t.k)) t.agare = undefined as never; // ägaren har inga av dem själv
+    // familjen har redan det den själv behöver av det som görs (en i familjen äger det, inte ägaren): den sparade byn kan ha lämnat
+    // familjen utan nål eller skor, och då går det egna behovet före affären. Det scenariot prövar är det affären sålt
+    for (const x of SIM.PROJEKT_LIST) if (SIM.GORS[x] && SIM.personVarde(s, x, fam, 0, p) > 0) for (const q of fam) SIM.newTing(s, SIM.GORS[x]![0]!, 1, q === p ? fam.find(y => y !== p)?.id ?? p.id : q.id);
     f.saltVara = {};
     const utanMal = SIM.foretagMal(s, p.id, k), utanV = SIM.personVarde(s, g, fam, 0, p), utanVill = SIM.wantsTool(s, p, g);
     f.saltVara = { [k]: 4 };
@@ -61,7 +64,7 @@ SCENARIER.affarmal = {
       [`det sålda ger ägaren ett mål (${mal} ${k})`, mal >= 1],
       [`en vara som aldrig sålt får inget mål (${aldrigMal})`, aldrigMal === 0],
       [`projektet är värt mer för ägaren (${utanV.toFixed(3)} → ${medV.toFixed(3)})`, medV > utanV],
-      [`ägaren vill göra ${k} när den säljer (${utanVill ? 'ville förut också' : 'ville inte förut'})`, medVill],
+      [`ägaren vill göra ${k} (${g}) när den säljer (${utanVill ? 'ville förut också' : 'ville inte förut'})`, medVill],
       [`ägarens eget projekt är det (${b?.k ?? 'inget'})`, b?.k === g],
     ];
   },
@@ -145,7 +148,8 @@ SCENARIER.affarkropp = {
     const kropp = (q: SIM.Person) => { Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); q.bruk = undefined; q.task = undefined; };
     const kund = (q: SIM.Person) => { kropp(q); q.hunger = 0.3; }; // kunderna är lite hungriga och har ingen egen mat
     for (const q of vux) { SIM.laggIn(s, 'silver', 60, q.id); kund(q); }
-    const kunder = vux.filter(q => SIM.erbjudandet(s, q, 'affar')), k = kunder[0], c = kunder[1];
+    // (och friska: testbyn kan ha sparats mitt i en farsot, och den sjuka ligger för sig, vad hen än vill köpa)
+    const kunder = vux.filter(q => !SIM.isSick(q, s.now) && SIM.erbjudandet(s, q, 'affar')), k = kunder[0], c = kunder[1];
     if (!k || !c) return [[`två kunder vill köpa mat (${kunder.length})`, false]];
     const e = SIM.erbjudandet(s, k, 'affar')!, ko = SIM.stallIKo(s, k, e);
     k.task = { act: 'koaDisk', phase: 'do', tx: ko.spot.x, ty: ko.spot.y, until: s.now + ko.dur, carry: 0, ref: f.id, why: ko.why };
@@ -164,7 +168,7 @@ SCENARIER.affarkropp = {
       [`den hungriga ägaren äter först (${hungrig}) fast en kund väntar vid disken`, hungrig !== 'betjana'],
       [`och betjänar när hen ätit (${skal[1]})`, matt === 'betjana'],
       [`kunden som fryser värmer sig först (${fryser})`, fryser !== 'koaDisk'],
-      [`och handlar när hen är varm (${varm})`, varm === 'koaDisk' || varm === 'bytHos'],
+      [`och handlar när hen är varm (${varm}; ${skal[3]})`, varm === 'koaDisk' || varm === 'bytHos'],
     ];
   },
 };
