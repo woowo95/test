@@ -183,7 +183,7 @@ export function hamtat(s: State, p: Person, tk: Task) {
       // bara hela saker bärs, för varje ägare: en ägares del av en sak (påbörjad) blir kvar som påbörjad
       // det som är en annan ägares (kyrkans mat vid högtiden) tas av hens, resten som vanligt
       const fk = agareAv(fran, k, tk), nf = fk === undefined ? 0 : typeof fran === 'object' ? Math.min(v, Math.ceil(fran[k]![1] - (tk.ag?.[k]?.[fk] ?? 0) - 1e-9)) : v;
-      const had = tk.items?.[k] ?? 0, ut: Uttag = { blot: 0 };
+      const had = tk.items?.[k] ?? 0, ut: Uttag = { blot: 0, hela: true };
       const a = nf > 0 ? use(s, p, k, nf, true, fk, ut) : {}, b = v - sumOf(a) > 1e-9 && (typeof fran === 'object' || fk === undefined) ? takeMaterial(s, p, k, v - sumOf(a), byns, undefined, ut) : {};
       const d = helaAv(s, k, { ...a, ...Object.fromEntries(Object.entries(b).map(([o, x]) => [o, x + (a[+o] ?? 0)])) }), g = sumOf(d);
       if (g <= 1e-9) continue;

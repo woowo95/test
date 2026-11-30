@@ -478,7 +478,7 @@ function takeMaterial1(s: State, p: Person, k: string, n: number, common = false
   const forst = use(s, p, k, egen, common, undefined, ut);
   addDel(ag, forst); not('familj', forst);
   if ((ag[p.id] ?? 0) > 1e-9) noticeTheft(s, p, k);
-  let rest = n - egen;
+  let rest = n - sumOf(forst); // det som togs: i hela saker (Uttag.hela) kan det vara mindre än det hen fick ta
   // be den i närheten som har och helst ger (familjen kan man väcka)
   // (det man ber om räknas som minst en hel sak: ett arbete tar materialet lite i taget, och viljan att ge ska inte bero på
   // hur stor bit som tas i ett slag, steg 10.2.15)
