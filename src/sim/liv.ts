@@ -47,6 +47,8 @@ import { forlossRisk } from './forlossning';
 import { tanke, tankeText } from './tankar';
 import { HALSA, sarDod, sarOrsak } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
+import { pabudPoang } from './styre';
+import { isSick } from './sjukdom';
 
 // ---------- balanstal (regel 8) ----------
 // Befolkningen regleras av naturen, inte av ett fast tak: en trång by får färre barn och fler som flyttar, en liten by lockar
@@ -399,7 +401,7 @@ budKrok.blirBybo = (s, p, k) => {
 export function framlingBeslut(s: State, p: Person) {
   const g = p.gast!, k = klanById(s, g.klan);
   if (!k) { g.fas = 'gar'; return undefined; }
-  const tek = g.tek, v = taEmotVilja(s, k, tek);
+  const tek = g.tek, l0 = ledarenNu(s), v = taEmotVilja(s, k, tek) * (l0 && isSick(p, s.now) ? pabudPoang(s, l0, 'sjukFramling') : 1); // Sjuka gäster (steg 15.4.6)
   const ja = g.ja ?? rnd(s, 'klan') < v;
   const l = ledarenNu(s), vem = l ? l.name : 'Byn', tekNamn = tek && TEK[tek] ? goraUtan(TEK[tek]!) : ''; // ett verb efter kunde (steg 15.1.118)
   if (!ja) {

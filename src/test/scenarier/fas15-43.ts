@@ -227,3 +227,42 @@ SCENARIER.domare = {
     ];
   },
 };
+
+SCENARIER.lakekunnig = {
+  text: 'Steg 15.4.6: den läkekunniges påbud. Med sjuka och sårade läggs fler förband i förrådet fram, barnen vårdas först när barnens tal är högt, 3 av 12 sjuka i en smittsam sjukdom ger Karantän och smittan nära en sjuk minskar medan vården går som förut, och när alla är friska läggs det fram att den hävs',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    const st = SIM.styreAv(s), lk = lagomForsiktig(s, vuxna.filter(p => p !== l));
+    st.ministrar = { lakekunnig: lk.id }; st.lyder = 0.6;
+    for (const k of SIM.PABUD_LIST) st.pabud![k] = 0;
+    for (const p of SIM.living(s)) p.sjuk = undefined; // ingen är sjuk från början
+    const folk = SIM.living(s).filter(p => !p.gast), n = Math.max(1, Math.round(folk.length * 3 / 12));
+    const sjuka = folk.filter(p => p !== lk).slice(0, n);
+    for (const p of sjuka) { SIM.insjukna(s, p, 'forkylning'); p.sjuk!.tecken = s.now; }
+    const kar = SIM.karantanBrist(s), lb = SIM.lakeBrist(s);
+    const forslag = pabudLista(s, lk), karFram = forslag.find(f => f.fr.d.k === 'karantan'), lakFram = forslag.find(f => f.fr.d.k === 'lakemedel' && typeof f.fr.d.lager_mossa === 'number');
+    // barnen först
+    const barn = SIM.living(s).find(p => SIM.ageOf(p, s.now) < SIM.ALDER.vuxen), vardare = vuxna.find(p => p !== lk && p !== barn)!;
+    const rattBarn = (v: number) => { st.pabud!.vard_barn = v; return barn ? SIM.vardRatt(s, vardare, barn) : 0; };
+    const b0 = rattBarn(0), b1 = rattBarn(1); st.pabud!.vard_barn = 0;
+    // Karantän: smittan nära en sjuk minskar, vården som förut
+    const frisk = vuxna.find(p => !p.sjuk && p !== lk)!, sjuk = sjuka[0]!;
+    const smitta = (v: number) => { st.pabud!.karantan = v; return SIM.pabudPoang(s, frisk, 'smittNara'); };
+    const vard = (v: number) => { st.pabud!.karantan = v; return SIM.vardRatt(s, frisk, sjuk); };
+    const s0 = smitta(0), s1 = smitta(1), v0 = vard(0), v1 = vard(1);
+    // alla friska: den läkekunnige lägger fram att karantänen hävs
+    st.pabud!.karantan = 0.5;
+    for (const p of SIM.living(s)) p.sjuk = undefined;
+    const hav = pabudLista(s, lk).find(f => f.fr.d.k === 'karantan'), havNamn = hav ? SIM.FRAGOR.pabud.namn(s, hav.fr.d) : '';
+    return [
+      [`${n} av ${folk.length} sjuka: bristen för Karantän ${SIM.kortTal(kar)} och för Läkemedlen ${SIM.kortTal(lb)}`, kar >= 0.99 && lb > 0.5],
+      [`den läkekunnige lägger fram Karantän (${karFram?.fr.d.karantan ?? 'inget'})`, (karFram?.fr.d.karantan as number ?? 0) >= 0.5],
+      [`och fler förband i förrådet (mossa ${lakFram?.fr.d.lager_mossa ?? 'inget'})`, (lakFram?.fr.d.lager_mossa as number ?? -1) > 0],
+      [`barnen vårdas före de andra när barnens tal är högt (${SIM.kortTal(b0)} mot ${SIM.kortTal(b1)})`, !barn || b1 > b0],
+      [`med Karantän håller sig den friska undan (${SIM.kortTal(s0)} mot ${SIM.kortTal(s1)})`, s0 === 1 && s1 < 1],
+      [`vården går som förut (${SIM.kortTal(v0)} och ${SIM.kortTal(v1)})`, v0 === v1],
+      [`när alla är friska läggs det fram att den hävs (${havNamn || 'inget'})`, hav?.fr.d.karantan === 0 && havNamn === 'Häv karantänen'],
+      ['posten Läkekunnig finns i MINISTRAR', !!SIM.MINISTRAR.lakekunnig],
+    ];
+  },
+};

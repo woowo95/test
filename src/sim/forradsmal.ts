@@ -28,7 +28,7 @@ import { allows, amountOf as iForradet, iHelaForradet, ownsId, rymd, zonesOf } f
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
 const amountOf = (s: State, k: string) => iHelaForradet(() => (ERSATT[k] ?? []).reduce((n, q) => n + iForradet(s, q), iForradet(s, k)));
-import { Pabud, lagerAsikt, legitimitet, nyttPabud, pabud } from './styre';
+import { Pabud, lagerAsikt, lakeBrist, legitimitet, nyttPabud, pabud } from './styre';
 import { ALDER, ageOf, living } from './folk';
 import { TORST } from './torst';
 import { harMyr } from './myr';
@@ -220,7 +220,10 @@ function byggenVantar(s: State, k: string) { let n = 0; for (const t of statione
 // påbudet Förråden för materialet k (steg 13.8.15): över noll ett lager som växer med talet, hela saker; under noll inget
 export const lagerAv = (k: string, v: number) => v > 0 ? Math.ceil(v * FORRAD.lager * (SAKER[k]?.stack ?? 1) - 1e-9) : 0;
 // talen i påbudet Förråden, ett per material (styre.ts), läggs till när alla filer är lästa (lagerPabud i val.ts)
-export const lagerPabud = () => { for (const k of Object.keys(MATERIALMAL)) nyttPabud(`lager_${k}`, { grupp: 'forrad', namn: SAKER[k]?.namn ?? k, text: `Hur stort lager byn har av ${(SAKER[k]?.namn ?? k).toLowerCase()}`, sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: `${SAKER[k]?.namn ?? k} i lager`, tal: (s: State): number => lagerAv(k, pabud(s, `lager_${k}`)) } }); };
+// förbanden och salvan är den läkekunniges påbud Läkemedlen (steg 15.4.6), med bristen ur de sjuka och sårade
+const LAKEMEDEL = new Set(['mossa', 'salva']);
+export const lagerPabud = () => { for (const k of Object.keys(MATERIALMAL)) nyttPabud(`lager_${k}`, { grupp: LAKEMEDEL.has(k) ? 'lakemedel' : 'forrad', namn: SAKER[k]?.namn ?? k, text: `Hur stort lager byn har av ${(SAKER[k]?.namn ?? k).toLowerCase()}`, sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: LAKEMEDEL.has(k) ? 0.6 : 1,
+  ...LAKEMEDEL.has(k) ? { fram: ['lakekunnig'], kostnad: 1, brist: (s: State): number => lakeBrist(s) } : {}, verkan: { text: `${SAKER[k]?.namn ?? k} i lager`, tal: (s: State): number => lagerAv(k, pabud(s, `lager_${k}`)) } }); };
 export function materialTak(s: State, k: Materialslag) { return takOch(s, k).tak; }
 // taket och bufferten för slaget k: bufferten, och högst FORRAD.materialMatt gånger den eller det platsen rymmer. Taket är
 // alltid minst en hel sak, också när bufferten är 0: det första av ett material (repet, kolet) läggs i lagret och räknas, kan
