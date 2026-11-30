@@ -1,3 +1,5 @@
+import { PAB, pabudGanger } from './styre';
+import { arVapen } from './lagervapen';
 import { han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
 import { eldForst, narmasteEld, woodDays } from './eld';
@@ -119,6 +121,7 @@ export interface ProjektFara { kyla: boolean; gras: number }
 export interface ProjektDef {
   namn: string; vikt: number;
   skal?: string; // skälet när namnet är en handling eller inte passar efter "Byn saknar" (steg 12.1.50): "Stubbar står där något ska byggas"
+  vapen?: true; // ett vapen, en sköld eller en rustning (Vapenandelen, steg 15.4.2)
   motKyla?: true; // skyddar mot kylan (plaggen som värmer, steg 10.2.71): väger mer ju kallare det är, och kylan som fara stoppar det inte
   brist(s: State): number; kostnad(s: State): number;
   kvar?(s: State, p?: Person): { av: Record<string, number>; min: number } | undefined; // det som är kvar av ett påbörjat projekt (steg 15.1.218): bara det kostar
@@ -143,7 +146,7 @@ const redskap = (g: string): ProjektDef => {
   const k = GORS[g].reduce((a, b) => grundvarde(b) < grundvarde(a) ? b : a); // det billigaste slaget räknas i kostnaden
   return {
     // ett plagg som klär en kroppsdel som annars är naken väger också för tanken det tar bort (KLADER.humorVarde, steg 10.2.72)
-    namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: ((PROJEKT_TAL as Record<string, number>)[g] ?? 1) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
+    namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: ((PROJEKT_TAL as Record<string, number>)[g] ?? 1) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
     // under bufferten: hur stor del som saknas. Över den, upp till taket (steg 10.2.74): ett till är värt mindre ju närmare taket,
     // och det som kan ersättas av ett bättre är också värt något; vägs med poäng mot att fylla förråden
     brist: s => {
@@ -451,7 +454,8 @@ export function laggTillProjekt(rader: Record<string, ProjektDef>) { for (const 
 // det som skyddar mot kylan väger mer ju kallare det är (steg 10.2.71, KLADER.kylaVikt)
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
-const viktNu = (s: State, d: ProjektDef) => d.vikt * kylFaktor(s, d) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+// vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
+const viktNu = (s: State, d: ProjektDef) => d.vikt * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
 export const projektVarde = (s: State, k: string) => { const d = PROJEKT[k]; return viktNu(s, d) * d.brist(s) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d)); };
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns

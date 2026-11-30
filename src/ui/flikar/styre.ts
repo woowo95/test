@@ -1,4 +1,4 @@
-import { BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
+import { BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
 import { iconImg } from '../../ikoner';
 import { bar, delRad, esc, fallUt, flikLank, hjalpKnapp, hjalpText, num, pLink } from '../hjalp';
 import { s, ui } from '../lage';
@@ -83,7 +83,11 @@ const VARDE: Partial<Record<Pabud, (v: number) => string>> = {
 };
 // ett materials lager (steg 13.8.15): så många i lager, eller inget
 const materialVarde = (k: Pabud, v: number) => { const n = lagerAv(k.slice(6), v); return n ? `${n} i lager` : 'inget lager'; };
-const varde = (k: Pabud, v: number) => (VARDE[k] ?? (x => materialVarde(k, x)))(v);
+// ett påbud med lägen (steg 15.4.1) säger lägets namn; de äldre påbuden sitt värde i ord
+const varde = (k: Pabud, v: number) => { const l = pabudLage(PABUD[k], v); return l ? l.toLowerCase() : (VARDE[k] ?? (x => materialVarde(k, x)))(v); };
+// läget som en symbol (steg 15.4.1): en stapel över skalan, med namnet och verkan bakom ett tryck
+const lageSym = (k: Pabud, v: number) => { const d = PABUD[k], m = pabudMin(d), andel = (v - m) / (1 - m), ver = d.verkan ? ` ${d.verkan.text}: ${num(d.verkan.tal(s))}.` : '';
+  return `<span class="pabudlage" title="${esc(`${d.namn}: ${varde(k, v)}.${ver}`)}">${bar(andel)}</span>`; };
 // lagar och påbud ser likadana ut (steg 11.1.29): kort i en och samma lista, med namnet, vad det säger med sitt tal och ett litet
 // ord om det är en lag eller ett påbud. Ett tryck fäller ut resten: straffet och vem som lade fram lagen, och vad ledaren vill mot
 // vad byn själv vill för påbudet
@@ -98,8 +102,8 @@ export function pabudKort() {
     const tal = f.tal.map(k => { const d = PABUD[k], egen = d.sed ? s.seder.v[d.sed] : 0; return { k, d, egen, led: st.pabud![k] ?? egen, nu: pabud(s, k) }; })
       .filter(x => varde(x.k, x.nu) !== varde(x.k, x.egen));
     if (!tal.length) return '';
-    const sager = tal.map(x => `${esc(f.tal.length > 1 ? x.d.namn : x.d.text)}: <b>${esc(varde(x.k, x.nu))}</b>`).join('<br>');
-    const mer = tal.map(x => `${f.tal.length > 1 ? `${esc(x.d.namn)}: ` : ''}${esc(l.name)} vill ${esc(varde(x.k, x.led))}, byn själv ${esc(varde(x.k, x.egen))}.`).join(' ');
+    const sager = tal.map(x => `${lageSym(x.k, x.nu)} ${esc(f.tal.length > 1 ? x.d.namn : x.d.text)}: <b>${esc(varde(x.k, x.nu))}</b>`).join('<br>');
+    const mer = tal.map(x => `${f.tal.length > 1 ? `${esc(x.d.namn)}: ` : ''}${esc(l.name)} vill ${esc(varde(x.k, x.led))}, byn själv ${esc(varde(x.k, x.egen))}.${x.d.verkan ? ` ${esc(x.d.verkan.text)}: ${esc(num(x.d.verkan.tal(s)))}.` : ''}`).join(' ');
     return kort(`kort-pabud-${f.id}`, f.namn, 'påbud', f.tal.length > 1 ? `${esc(f.text)}<br>${sager}` : sager, `${mer} Byn följer påbudet så mycket som den lyssnar på ledaren.`);
   }).join('');
   return kortlista || '<li class="small muted lagkort">Inga påbud just nu.</li>';

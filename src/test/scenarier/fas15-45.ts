@@ -26,6 +26,11 @@ SCENARIER.ovning = {
     p.skill.narstrid = 5; p.upp = undefined;
     tranaTimmar(s, p, docka, 10);
     const efter10 = p.skill.narstrid;
+    // med en skickligare hersir inom 5 rutor växer färdigheten fortare
+    const r = vuxna[2]!, h = vuxna[3] ?? vuxna[1]!; r.skill.narstrid = 5; r.upp = undefined; h.skill.narstrid = 15;
+    (s.styre ??= {} as SIM.State['styre'] & object).ministrar = { hersir: h.id }; h.x = r.x + 2; h.y = r.y;
+    tranaTimmar(s, r, docka, 10);
+    const medHersir = r.skill.narstrid; s.styre!.ministrar = {};
     // vid bågmålet: pilarna går förlorade i hela pilar, 0,4 per timme
     const q = vuxna[1]!, bage = SIM.addTool(s, 'bage', q); bage.hos = q.id;
     SIM.setAmount(s, 'pilar', 10);
@@ -45,6 +50,7 @@ SCENARIER.ovning = {
     const tim = b.stat?.tranaTim ?? 0, ns1 = SIM.living(b).reduce((a, r) => a + r.skill.narstrid, 0);
     return [
       [`Närstrid 5 blir ungefär 7 efter 10 timmar vid dockan (${efter10.toFixed(2)})`, efter10 > 6.5 && efter10 < 7.3],
+      [`med en skickligare hersir inom 5 rutor växer närstriden fortare (${efter10.toFixed(2)} → ${medHersir.toFixed(2)})`, medHersir > efter10 + 0.3],
       [`träffsäkerheten växer vid bågmålet (${traff0.toFixed(2)} → ${q.skill.traff.toFixed(2)})`, q.skill.traff > traff0 + 1],
       [`pilarna minskar i hela pilar, 4 av 10 på 10 timmar (${pilar} kvar)`, pilar === 6 && Number.isInteger(pilar)],
       [`dockan räknas som en övningsplats, inte en arbetsbänk (övning ${iDocka.ovning ?? 0}, arbete ${iDocka.arbete})`, (iDocka.ovning ?? 0) === 1 && iDocka.arbete === 0],
@@ -78,19 +84,19 @@ SCENARIER.hirdhus = {
     // med påbudet Bygg hirdhus är hirdhuset mer akut, och Byggplanen bygger det runt dockan som står ute
     const b = SIM.createState(7, START); klockan(b, 10); tandEld(b); medHus(b); const d = medBank(b, 'docka');
     const akutUtan = SIM.BYGGNADER.hirdhus.akut(b).v;
-    const forr = SIM.hirdKrok.pabud; SIM.hirdKrok.pabud = () => 1;
+    const forr = SIM.hirdKrok.ganger; SIM.hirdKrok.ganger = () => 2;
     const akutMed = SIM.BYGGNADER.hirdhus.akut(b).v;
     let hh: SIM.Hus | undefined;
     for (let i = 0; i < 6 && !hh; i++) { byggare(b); b.byggSok = undefined; SIM.planBuild(b); hh = SIM.housesOf(b).find(q => q.fn === 'hirdhus'); if (!hh) byggKlart(b); }
     if (hh) byggKlart(b, hh);
-    SIM.hirdKrok.pabud = forr;
+    SIM.hirdKrok.ganger = forr;
     const runt = !!hh && SIM.roofed(b, d.x, d.y);
     return [
       [`dockan och vapenstället där ingen sover ger taggen Hirdhus (${[...tagg].join(', ')})`, tagg.has('hirdhus') && tagg.has('ovningssal')],
       [`inget minus för råttor (${minus.join(', ') || 'inga minus'})`, !minus.some(m => /Råttor/.test(m))],
       [`i torrt väder tränar man vid dockan ute, som ligger närmast (${torr?.id === ute.id ? 'ute' : 'inne'})`, torr?.id === ute.id],
       [`i regnet tränar man vid dockan inne (${regn?.id === inne.id ? 'inne' : 'ute'})`, regn?.id === inne.id],
-      [`påbudet Bygg hirdhus gör hirdhuset mer akut (${akutUtan.toFixed(2)} → ${akutMed.toFixed(2)})`, akutMed > akutUtan + 0.3],
+      [`påbudet Bygg hirdhus gör hirdhuset mer akut (${akutUtan.toFixed(2)} → ${akutMed.toFixed(2)})`, akutMed > akutUtan + 0.25],
       [`med påbudet byggs hirdhuset runt dockan (${hh ? `${hh.w}×${hh.h}` : 'inget'}, dockan under tak: ${runt ? 'ja' : 'nej'})`, runt],
     ];
   },

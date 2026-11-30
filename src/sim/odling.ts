@@ -26,7 +26,7 @@ import { temperature, vaxtFaktor } from './vader';
 import { TORKA } from './torka';
 import { TILLVERKA } from './tillverka';
 import { iVattnetNu } from './sjo';
-import { ISTID, iIstiden, isLight, kalender } from './tid';
+import { dygnTillIstid, iIstiden, isLight, kalender } from './tid';
 import { tecken } from './religion';
 import { forstaSkorden } from './kyrka';
 import { BIN, pollinerad } from './bin';
@@ -214,12 +214,6 @@ export function sammanfatta(f: Falt) {
   f.kvar = minPer(f.steg);
 }
 
-// dygn tills istiden börjar (0 i istiden)
-function dygnTillIstid(s: State) {
-  const k = kalender(s);
-  if (iIstiden(k.ai)) return 0;
-  return (k.slut - s.now) / DAY + ((ISTID - k.ai - 1 + 8) % 4) * 7;
-}
 // grödorna som kan sås nu, den bästa först: de som hinner mogna före istiden med marginal efter frosttåligheten
 // Vilken gröda som sås avgörs av en poäng över alla rader i GRODOR (steg 9.6.11): skörden per ruta gånger grundvärdet och hur
 // mycket byn saknar av den, för de grödor som hinner mogna före istiden (med större marginal för den som tål mindre frost) och som någon kan odla

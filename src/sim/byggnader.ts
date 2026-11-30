@@ -57,7 +57,7 @@ export const HUS = balans('hus', {
   salAkut: 0.3, // hur akut det är med en samlingssal när byn har en scen (0 till 1, steg 7.2.7) ...
   salMin: 8, // ... och så många rutor den har minst
   verkstadHyllor: 2, // en lagerplats med det stationerna använder för så här många stationer i verkstaden (steg 7.2.9)
-  hirdAkut: 0.2, hirdPabud: 0.6, // hur akut hirdhuset är när en träningsdocka står ute, och så mycket mer med hersirens påbud Bygg hirdhus (steg 15.5.3)
+  hirdAkut: 0.3, // hur akut hirdhuset är när en träningsdocka står ute, gånger hersirens påbud Bygg hirdhus (steg 15.5.3)
   verkstadAkut: 0.5, // hur akut det är att få plats inne för en station som inte får plats i något hus (0 till 1, steg 2.2.17) ...
   verkstadExtra: 2, // ... och så här många golvrutor fler än stationen, golvet framför den och rutan innanför dörren (verkstadPlats)
 });
@@ -141,7 +141,7 @@ export const BYGGNADER = {
   // sover. Det byggs runt en docka som står ute, som torkhuset runt torkställningarna, och hersirens påbud Bygg hirdhus gör det mer akut
   hirdhus: {
     namn: 'Hirdhus', ikon: 'docka', behov: 'Under tak tränar man i alla väder, och där förvaras byns vapen och rustningar', fara: false, vikt: 0.8, omkring: s => dockaUte(s).map(t => ({ x: t.x - 1, y: t.y - 1, w: 3, h: 3 })), // dockan med golv runt om, där vapenstället och rustningsstället får stå
-    akut: s => dockaUte(s).length && !housesOf(s).some(h => h.fn === 'hirdhus' && h.klar) ? { v: Math.min(1, HUS.hirdAkut + HUS.hirdPabud * hirdKrok.pabud(s)), plats: 0 } : { v: 0, plats: 0 },
+    akut: s => dockaUte(s).length && !housesOf(s).some(h => h.fn === 'hirdhus' && h.klar) ? { v: Math.min(1, HUS.hirdAkut * hirdKrok.ganger(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Hirdhus ${same + 1}` : 'Hirdhuset',
   },
   // fähuset (steg 9.8.9, slatter.ts): djuren står där i istiden och fryser inte. Byggs när byn har betesdjur som inte får plats
@@ -205,8 +205,8 @@ export const torkUte = (s: State) => stationerOf(s).filter(t => t.k === 'tork' &
 const rutorAv = (t: { x: number; y: number; k: string }) => ({ x: t.x, y: t.y, w: storlekAv(t).w, h: storlekAv(t).h });
 // träningsdockorna som står ute (steg 15.5.3): hirdhuset byggs runt dem
 export const dockaUte = (s: State) => stationerOf(s).filter(t => t.k === 'docka' && isKlar(t) && !roofed(s, t.x, t.y));
-// hersirens påbud Bygg hirdhus, 0 till 1 (steg 15.4.2; sätts när påbudet finns)
-export const hirdKrok = { pabud: (_s: State) => 0 };
+// hur många gånger så akut hirdhuset är med hersirens påbud Bygg hirdhus (steg 15.4.2; trana.ts sätter kroken)
+export const hirdKrok = { ganger: (_s: State) => 1 };
 export const vedUte = (s: State) => stacksOf(s).filter(a => a.k === 'ved' && zoneAt(s, a.x, a.y) >= 0 && !roofed(s, a.x, a.y));
 export type Fn = keyof typeof BYGGNADER;
 export const FN = Object.keys(BYGGNADER) as Fn[];
