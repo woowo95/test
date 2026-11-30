@@ -405,10 +405,13 @@ export const stackOf = (k: string) => STACK[k] ?? STACK_STD;
 export const rutaOf = (k: string) => RUTA[k] ?? STACK_STD;
 export { KOTTSLAG } from './recept';
 export const FOOD = SAK_LIST.filter(k => SAKER[k]!.mat !== undefined).sort((a, b) => SAKER[a]!.mat! - SAKER[b]!.mat!) as string[]; // i den ordning de äts
-export const isFood = (k: string) => SAKER[k]?.mat !== undefined;
-export const isTool = (k: string) => !!SAKER[k]?.redskap;
+// mat, redskap och grupp slås upp i mängder som byggs ur registret en gång: frågorna ställs miljontals gånger (steg 15.1.231)
+const MAT_SET = new Set<string>(FOOD), REDSKAP_SET = new Set<string>(SAK_LIST.filter(k => !!SAKER[k]!.redskap));
+const GRUPP = new Map<string, string>(SAK_LIST.flatMap(k => SAKER[k]!.grupp !== undefined ? [[k, SAKER[k]!.grupp!] as [string, string]] : []));
+export const isFood = (k: string) => MAT_SET.has(k);
+export const isTool = (k: string) => REDSKAP_SET.has(k);
 export const REDSKAP_SLAG = SAK_LIST.filter(isTool); // alla redskapsslag, i registrets ordning
-export const gruppOf = (k: string) => SAKER[k]?.grupp ?? k;
+export const gruppOf = (k: string) => GRUPP.get(k) ?? k;
 // redskapens grupper (steg 12.2.5, Järnet: Järnsakerna): yxorna, knivarna och skärorna. Den som frågar efter gruppens namn
 // (yxa, kniv, skara) får vilken sak som helst i gruppen (sakerna med grupp eller id lika med namnet), den bästa först
 // (GORS i redskap.ts). Spjuten är en grupp sedan förut och frågas efter med sina slag (SPJUT i redskap.ts)

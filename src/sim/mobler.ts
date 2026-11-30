@@ -203,7 +203,7 @@ export const iDass = (s: State, p: Person) => p.task?.act === 'toa' && p.task.ph
 export const sjukBehov = (s: State, p: Person) => (p.skador ?? []).reduce((a, w) => a + w.g * ((SKADOR as Record<string, { lakTim: number }>)[w.k]?.lakTim ?? 0), 0) * (1 - 1 / STATION.sjukLak) + (isSick(p, s.now) ? STATION.sjukSmitta : 0);
 export const villSjukbadd = (s: State, p: Person) => sjukBehov(s, p) > STATION.sjukVinst;
 // rummen som är sjukstugor, och bäddarna i dem
-const arStuga = (s: State, r: Rum) => sjukstugaKrav(rumInfo(s, r, true));
+const arStuga = (s: State, r: Rum) => sjukstugaKrav(rumInfo(s, r, true, true)); // kraven gäller bäddarna, elden och skåpen, inte förrådet
 const stugor = (s: State) => gridOf(s).rooms.filter(r => r.tiles.length && arStuga(s, r));
 const baddarI = (s: State, r: Rum) => { const sov = stationRutor(s).sov; return r.tiles.filter(i => sov.has(i)); };
 export const sjukBaddar = (s: State) => stugor(s).flatMap(r => baddarI(s, r));

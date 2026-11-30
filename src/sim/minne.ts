@@ -276,10 +276,13 @@ export const radslaVid = (s: State, p: Person, x: number, y: number) => fear(s, 
 // osedda: för den som frågar om många rutor hen inte ser, på en gång och utan att något i byn ändras emellan (nastaMal i steg.ts).
 // Det som är detsamma för hela lärdomsområdet (lärdomen, vad den hoppas på, områdets värde och rädslan) räknas då en gång per
 // område, och årstiden och mönstrens snitt en gång; svaret är exakt detsamma som utan
-export function trorOm(s: State, p: Person, k: Lager, lage?: 'osedda') {
+export function trorOm(s: State, p: Person, k: Lager, lage?: 'osedda'): (x: number, y: number) => number {
   const sight = sightOf(s, p), u = trustUnknown(s, p), syns = lage ? synsFor(s, k) : (i: number) => synsOf(s, k, i);
   const kind = k === 'samla' || k === 'jakt' || k === 'fiske' ? k : undefined;
-  if (!kind || !lage) return (x: number, y: number) => kind ? perceive(s, p, kind, x, y, sight, u, syns) : richness(s, k, x + 0.5, y + 0.5) - fear(s, p, areaOf(x, y));
+  if (!kind) return (x: number, y: number) => richness(s, k, x + 0.5, y + 0.5) - fear(s, p, areaOf(x, y));
+  // utan lage (jägaren som letar, letaPlats i jakt.ts): det hen ser som det är, som i perceive, och resten som osedda nedan,
+  // som ger samma tal men räknar lärdomen och områdets värde en gång per område
+  if (!lage) { const os = trorOm(s, p, k, 'osedda'); return (x: number, y: number) => sees(s, p, x, y, sight) ? richness(s, kind, x + 0.5, y + 0.5) - fear(s, p, areaOf(x, y)) : os(x, y); }
   // per område: a = det lärdomen hoppas på gånger säkerheten, den = områdets värde (minst synsMin), b = 1 − säkerheten (utan lärdom: l falskt)
   type Omr = { l: boolean; a: number; den: number; b: number; fear: number };
   const omr = new Map<number, Omr>(), land = !FYND[lagren(kind)[0]].vatten;
