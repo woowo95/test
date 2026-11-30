@@ -526,9 +526,8 @@ satHardStraff(steg => STRAFF_REG.some(r => r.id === steg && 'hard' in r && r.har
 // straffet har en egen rad i krönikan och en egen notis när det verkställs (utvisningen och döden), i stället för domens (steg 12.1.253)
 export const straffEgenRad = (steg: number) => STRAFF_REG.some(r => r.id === steg && 'egenRad' in r && r.egenRad);
 const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1)
-// ett brott är det som ledaren dömer av sig själv och allt som en rad i LAGAR säger bryter mot den (rånen, boskapsstölden, steg 15.3.8)
-let brottSet: Set<HandelseTyp> | undefined;
-const BROTT = { has: (h: HandelseTyp) => (brottSet ??= new Set([...BROTT_GRUND, ...Object.values(LAGAR).flatMap(d => d.brott ?? [])])).has(h) };
+// ett brott är det som ledaren dömer av sig själv och det som en gällande lag säger bryter mot den (rånen, luranden, boskapsstölden, steg 15.3.8)
+const erBrott = (s: State, h: HandelseTyp) => BROTT_GRUND.has(h) || !!lagForBrott(s, h);
 // straffets steg (0 till 3, eller Fängelse 9 när byn har ett med ledig plats) för vikten v gånger hårdheten
 function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   if (h === 'drap' && rang >= STR.utvisRang && v >= STR.utvis) return 3;
@@ -551,7 +550,7 @@ function doma(s: State, l: Person) {
   // det värsta som var och en gjort, det ledaren sett eller hört de senaste dygnen
   const fall = new Map<number, Bevis>();
   for (const e of l.intryck ?? []) for (const b of e.bev ?? []) {
-    if (!BROTT.has(b.h) || now - b.t > STR.dygn * DAY || domt.includes(`${e.om}:${b.h}:${Math.round(b.t)}`)) continue;
+    if (!erBrott(s, b.h) || now - b.t > STR.dygn * DAY || domt.includes(`${e.om}:${b.h}:${Math.round(b.t)}`)) continue;
     const q = byId(s, e.om);
     if (!q || !alive(q) || ageOf(q, now) < ALDER.vuxen) continue; // barn straffas inte
     const f = fall.get(e.om);
@@ -564,7 +563,7 @@ function doma(s: State, l: Person) {
   for (const [id, b] of fall) {
     const q = byId(s, id);
     if (!q || !alive(q)) continue; // dog i en holmgång tidigare i kvällens ting
-    for (const e of l.intryck ?? []) if (e.om === id) for (const x of e.bev ?? []) if (BROTT.has(x.h)) domt.push(`${id}:${x.h}:${Math.round(x.t)}`);
+    for (const e of l.intryck ?? []) if (e.om === id) for (const x of e.bev ?? []) if (erBrott(s, x.h)) domt.push(`${id}:${x.h}:${Math.round(x.t)}`);
     const nara = l.partner === id || isKin(l, q) || (s.rels[relKey(l.id, id)]?.op ?? 0) > REL.van;
     // lagen (steg 8.4.2): straffet står i lagen och blir likadant varje gång. Den efterlevs inte alltid (steg 8.4.9)
     const lag = lagForBrott(s, b.h);
