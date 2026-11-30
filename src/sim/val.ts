@@ -1010,7 +1010,8 @@ export const ARBETEN: readonly Arbete[] = [
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
-  { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wFood * d.rad.mat.sc : 0; },
+  // raden väger efter den del av fångsten som går till familjen: wEgen gånger det byn inte delar (s.delning.andel)
+  { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.mat.sc : 0; },
     prova: c => { const d = dag(c); arbeta(c, d.rad.mat.act, `Behöver egen mat, har för ${dygn(d.egen)}`); return true; } },
   // skaffar genom byte (steg 14.1.15, kopbuffert.ts): samma behov som samlandet, gånger vad en timme köpande ger mot en timme samlande
   // affärsarbetet och kundens köp vägs mot det andra arbetet under Försörjning (steg 15.1.100): kroppens behov går före, och kön och väntetiden ger poängen
