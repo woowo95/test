@@ -8,11 +8,10 @@
 // poängen för att träna och vakta, och i en strid om makten väljer varje hirdman sida (hirdSida, rost.ts)
 import { balans } from './balans';
 import { ALDER, ageOf, count, getRel, isParent, living, log, stat } from './folk';
-import { foodDays } from './ekonomi';
 import { handelse } from './rykten';
 import { hirdKnapp, pabud, type Pabud } from './styre';
 import { hersirNu } from './trana';
-import { matTal } from './val';
+import { hirdStridKrok } from './rost';
 import { habitShare } from './seder';
 import { Act, Person, State } from './typer';
 import { DAY } from './typer';
@@ -31,14 +30,16 @@ export const HIRD = balans('hird', {
   kamp: 20, // hersiren värderar stridsvanan så här mycket mot färdigheterna
 });
 // hur stor del av överskottet byn vill lägga på hirden: påbudet Ta upp i hirden (0 Ingen, ½ Liten, 1 Stor)
+// byns del av maten och målet Matlager i dygn (val.ts sätter kroken: matTal)
+export const hirdMatKrok = { tal: (_s: State) => ({ fdBy: 0, malBy: 0 }) };
 export const hirdAndel = (s: State) => Math.max(0, pabud(s, 'hird' as Pabud));
 // byns mat över målet Matlager, i persondygn
 export function hirdOverskott(s: State) {
-  const n = living(s).filter(p => !p.gast).length, { fdBy, malBy } = matTal(s, foodDays(s));
+  const n = living(s).filter(p => !p.gast).length, { fdBy, malBy } = hirdMatKrok.tal(s);
   return Math.max(0, fdBy - malBy) * n;
 }
 // hur knapp maten är (påbudet Ta upp i hirden, styre.ts): byns del av maten under målet Matlager
-hirdKnapp.f = s => { const { fdBy, malBy } = matTal(s, foodDays(s)); return malBy > 0 ? Math.max(0, 1 - fdBy / malBy) : 0; };
+hirdKnapp.f = s => { const { fdBy, malBy } = hirdMatKrok.tal(s); return malBy > 0 ? Math.max(0, 1 - fdBy / malBy) : 0; };
 export const hirdmannen = (s: State) => living(s).filter(p => !!p.hird);
 // matens värde för den som är med (eller den som tas upp som en till): överskottet gånger påbudet mot det hirden äter på horisonten
 export function matVarde(s: State, antal: number) {
@@ -95,3 +96,5 @@ export function hirdMedHersir(s: State, p: Person, h: Person, l: Person) {
 // den som går emot sin hersir får intrycket edsbrytare
 export function brytEd(s: State, p: Person, h: Person) { handelse(s, p, 'brotEd', h); count(s, 'edsbrott'); p.hird = undefined; }
 export const hirdDagar = (s: State, p: Person) => p.hird ? (s.now - p.hird.t) / DAY : 0;
+
+hirdStridKrok.hersir = hersirNu; hirdStridKrok.med = hirdMedHersir; hirdStridKrok.bryt = brytEd;

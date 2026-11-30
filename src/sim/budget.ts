@@ -88,6 +88,13 @@ export const BUDGET: Record<string, BudgetDef> = {
     mat: { vem: () => true, behov: s => ater(s, () => true) },
     vill: (s, p) => fjardedel(0.5 + 0.5 * lutning(s, p)),
   },
+  // hirden (steg 15.5.5, hird.ts): med skattelagen har hirden en egen matdel
+  hirden: {
+    namn: 'Mat till hirden', sym: '⚔️', text: 'Mat ur byns förråd till dem som svurit hersiren trohet',
+    finns: s => lagGaller(s, 'skatt') && living(s).some(p => !!p.hird), saknar: () => ({}),
+    mat: { vem: (_s, p) => !!p.hird, behov: s => ater(s, p => !!p.hird) },
+    vill: (s, p) => p.hird || s.styre?.ministrar?.hersir === p.id ? 1 : fjardedel(0.25 + 0.25 * Math.max(0, s.seder.v.fejd ?? 0)),
+  },
   gastabud: {
     namn: 'Gästabud', sym: '🍖', text: 'Ett gästabud där alla äter ur byns förråd, det år delen fått nog med mat',
     finns: () => true, saknar: () => ({}),

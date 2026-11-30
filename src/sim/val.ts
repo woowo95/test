@@ -1,3 +1,4 @@
+import { HIRD, hirdMatKrok } from './hird';
 import { TRANA, tranaFull, tranaLust, tranaPass, tranaStationer, tranaVal } from './trana';
 import { FANG, besokVal, fangar, fangeVal, fangvaktFull, fangvaktPlats, fangvaktPoang, matTillFange, stoppaVal } from './fangelse';
 import { kunnaFart } from './kunna';
@@ -1036,7 +1037,7 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const at = fangvaktPlats(c.s); if (!at) return false; set(c.v, 'fangvakt', 'Vaktar fängelset'); c.v.spot = at; c.v.dur = FANG.vaktPass * MIN; taVapen(c.s, c.p); return true; } },
   // träningen (steg 15.5.1, trana.ts): vid träningsdockan eller bågmålet, med poäng av hotet, seden Fejd och påbudet Mönstring.
   // Hur många som tränar följer platserna vid stationerna (full), med samma mjuka tak som annat arbete
-  { id: 'trana', niva: 6, nar: 'dag', minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) : 0,
+  { id: 'trana', niva: 6, nar: 'dag', minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) * (c.p.hird ? 1 + HIRD.plikt : 1) : 0, // hirdmannens plikt (steg 15.5.5)
     full: c => tranaFull(c.s, c.p),
     prova: c => { const t = tranaVal(c.s, c.p); if (!t) return false; set(c.v, 'trana', t.sk === 'traff' ? 'Tränar träffsäkerhet vid bågmålet' : 'Tränar närstrid vid dockan'); c.v.spot = t.spot; c.v.dur = tranaPass(c.s, c.p); c.v.ref = t.t.id; if (t.sk === 'traff') c.v.tool = 'bage'; else taVapen(c.s, c.p); return true; } },
   // 7 Tak: att bygga åt den som saknar sovplats och laga det som är slitet. När bygget har sina arbetare går man vidare
@@ -1377,6 +1378,7 @@ export function materialKvar(s: State, k: Materialslag, pavag = 0) {
   return har <= b ? 1 : mjuktTak(har, b, Math.max(b + 1, materialTak(s, k)), 1, V.minMatt / V.min);
 }
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel)
+hirdMatKrok.tal = s => matTal(s, foodDays(s)); // hirdens överskott (hird.ts, steg 15.5.5)
 export const matTal = (s: State, fd: number, mer = 0) => ({ fdBy: fd * bynsMatAndel(s), malBy: buffert(s, 'mat', mer) * (s.delning?.andel ?? 1) });
 function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: number, fara: Faror) {
   // en försiktig by vill ha större förråd, och ledarens påbud drar åt sitt håll (steg 3.5.2, styre.ts)
@@ -1787,7 +1789,7 @@ const vaktKan = (s: State, q: Person, guardDay: number, p?: Person) => kanSlass(
 const vaktAntal = (s: State, adults: Person[]) => clamp(Math.round(vaktHot(s)), 1, Math.max(1, Math.ceil(adults.length / 2)));
 // den som gått in: hen har passet men fryser och har valt något annat än posten (värmen)
 const gattIn = (s: State, q: Person) => !!q.task && q.task.act !== 'vakt' && vaktKrok.fryser(s, q);
-const vaktNyckel = (q: Person) => q.pot.mod + (anstByn(q, 'vakt') ? VAL.vaktLon : 0);
+const vaktNyckel = (q: Person) => q.pot.mod + (anstByn(q, 'vakt') ? VAL.vaktLon : 0) + (q.hird ? HIRD.vakt : 0); // hirdmannens plikt (steg 15.5.5)
 export function nattVakter(s: State, p?: Person) {
   const guardDay = vaktDygn(s), adults = living(s).filter(q => vaktKan(s, q, guardDay, p));
   if (!adults.length) return;

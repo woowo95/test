@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 45 (system 15.5: träningen, vapenstället, hirdhuset, stridsvanan och hirden).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggKlart, byggare, klockan, kor, korTills, medBank, medHus, rovarGang, setMat, tandEld, tandOchFlinta } from './hjalp';
+import { SCENARIER, nyInvanare, byggKlart, byggare, klockan, kor, korTills, medBank, medHus, rovarGang, setMat, tandEld, tandOchFlinta } from './hjalp';
 
 type Rum = SIM.Rum;
 // ett rum på stationens rutor, för att se vad stationen räknas som i rummet
@@ -193,6 +193,82 @@ SCENARIER.vapenstall = {
       [`byns spjut i vapenstället: inget i handen direkt (${a.iHanden ? 'i handen' : 'inte i handen'}), hen går dit (${a.narmast.toFixed(1)} rutor som närmast) och tar det (${a.fick ? 'ja' : 'nej'})`, a.forst && !a.iHanden && a.narmast < 2.6 && a.fick],
       [`det egna spjutet hemma: hen går hem (${b.narmast.toFixed(1)} rutor) och tar det (${b.fick ? 'ja' : 'nej'})`, b.forst && !b.iHanden && b.narmast < 2.6 && b.fick],
       [`ett svärd långt bort väger mindre än ett spjut nära (${langt}), och nära tas svärdet (${nara})`, langt === 'flintspjut' && nara === 'svard'],
+    ];
+  },
+};
+
+SCENARIER.hird = {
+  text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll',
+  kor: () => {
+    // en by med en hersir, påbudet Stor och mycket mat över målet
+    const ny = (pab: number, mat: number) => {
+      const s = SIM.createState(8, START); klockan(s, 21); tandEld(s); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s);
+      for (let i = 0; i < 5; i++) nyInvanare(s, i % 2 ? 'k' : 'm', 24 + i * 3);
+      setMat(s, { torrkott: mat }); SIM.changed(s);
+      const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen).sort((a, b) => a.id - b.id);
+      const h = vuxna[0]!, l = vuxna[1]!;
+      const st = (s.styre ??= {} as NonNullable<SIM.State['styre']>);
+      st.ledare = l.id; st.ministrar = { hersir: h.id }; st.pabud = { ...(st.pabud ?? {}), hird: pab } as NonNullable<SIM.State['styre']>['pabud'];
+      for (const p of vuxna) { p.hunger = 0.9; p.habit = {}; }
+      return { s, h, l, vuxna };
+    };
+    const rik = ny(1, 3000); SIM.hirdDygn(rik.s);
+    const medRik = SIM.hirdmannen(rik.s).length, andel = SIM.hirdAndel(rik.s);
+    // små barn och ett arbete man trivs med ger lägre värde
+    const p0 = rik.vuxna.find(p => !p.hird && p !== rik.h) ?? rik.vuxna[2]!;
+    const bas = SIM.hirdVarde(rik.s, p0, rik.h, 1, false);
+    p0.habit = { fiske: 10 };
+    const trivs = SIM.hirdVarde(rik.s, p0, rik.h, 1, false); p0.habit = {};
+    // Ingen, och utan överskott
+    const ingen = ny(0, 3000); SIM.hirdDygn(ingen.s);
+    const tom = ny(1, 0); SIM.hirdDygn(tom.s);
+    // förrådet töms: hirdmännen lämnar
+    setMat(rik.s, {}); SIM.changed(rik.s); SIM.hirdDygn(rik.s);
+    const efterTomt = SIM.hirdmannen(rik.s).length;
+    // ovän med hersiren: lämnar
+    const ov = ny(1, 600); SIM.hirdDygn(ov.s);
+    for (let m = 600; m > 0 && SIM.matVarde(ov.s, SIM.hirdmannen(ov.s).length) > -0.4; m -= 5) { setMat(ov.s, { torrkott: m }); SIM.changed(ov.s); } // maten räcker knappt: eden och relationen avgör
+    const ovan = SIM.hirdmannen(ov.s)[0];
+    let ovanV = 0; if (ovan) { SIM.getRel(ov.s, ovan, ov.h).op = -100; ovanV = SIM.hirdVarde(ov.s, ovan, ov.h, SIM.hirdmannen(ov.s).length, true); SIM.hirdDygn(ov.s); }
+    // hirdmännen tränar och vaktar mer: plikten i valet av vakt, och i poängen för att träna
+    const v = ny(1, 3000); SIM.hirdDygn(v.s); medBank(v.s, 'docka'); klockan(v.s, 10); v.s.seder.v.fejd = 1; v.s.delning = { andel: 1 }; // byn delar allt: ingen behöver egen mat
+    const hm = SIM.hirdmannen(v.s), ej = v.vuxna.filter(p => !p.hird && p !== v.h);
+    const valda: Record<string, number> = {}; const andelTrana = (folk: SIM.Person[]) => { let n = 0, t = 0; for (let i = 0; i < 20; i++) for (const p of folk) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; SIM.chooseTask(v.s, p); t++; const a = (p as { task?: SIM.Task }).task?.act ?? '-'; valda[a] = (valda[a] ?? 0) + 1; if (a === 'trana') n++; } return n / Math.max(1, t); };
+    const tranaHird = andelTrana(hm), tranaEj = andelTrana(ej), lustV = SIM.tranaLust(v.s), stv = SIM.tranaStationer(v.s).length;
+    // en hungrig hirdman skaffar mat: plikten förbjuder inget annat arbete
+    const hun = hm[0]; let hungrigGor = '';
+    if (hun) { setMat(v.s, {}); Object.assign(hun, { hunger: 0.1, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); hun.task = undefined; SIM.chooseTask(v.s, hun); hungrigGor = (hun as { task?: SIM.Task }).task?.act ?? ''; setMat(v.s, { torrkott: 3000 }); }
+    klockan(v.s, 23); for (const p of v.vuxna) { p.task = undefined; p.guardDay = undefined; } SIM.nattVakter(v.s);
+    const vakter = v.vuxna.filter(p => p.guardDay !== undefined), hirdVakt = vakter.filter(p => p.hird).length;
+    // ledarstriden: hirdmannen står med hersiren när eden och det hen tycker om hersiren väger mer än det hen tycker om den andra
+    const ls = ny(1, 3000); SIM.hirdDygn(ls.s);
+    const [a, b] = SIM.hirdmannen(ls.s), andra = ls.vuxna.find(p => p !== ls.h && p !== ls.l && !p.hird)!;
+    let medH = false, emot = false, edsb = false;
+    if (a && b) {
+      SIM.getRel(ls.s, a, ls.h).op = 30; SIM.getRel(ls.s, a, andra).op = 0;
+      SIM.getRel(ls.s, b, ls.h).op = -80; SIM.getRel(ls.s, b, andra).op = 90;
+      medH = SIM.hirdMedHersir(ls.s, a, ls.h, andra); emot = !SIM.hirdMedHersir(ls.s, b, ls.h, andra);
+      SIM.brytEd(ls.s, b, ls.h); edsb = !!ls.h.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare') || SIM.living(ls.s).some(q => q.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare'));
+    }
+    // hersiren dör: eden är borta, och nästa hersir har bara dem vars värde ändå är över noll
+    const d = ny(1, 900); SIM.hirdDygn(d.s);
+    const fore = SIM.hirdmannen(d.s);
+    const nasta = d.vuxna.find(p => !p.hird && p !== d.h)!;
+    d.h.health = 0; d.h.died = d.s.now; d.s.styre!.ministrar = { hersir: nasta.id };
+    for (const [i, p] of fore.entries()) SIM.getRel(d.s, p, nasta).op = i === 0 ? -100 : 60;
+    SIM.hirdDygn(d.s);
+    const stannar = fore.filter(p => p.hird), utanEd = stannar.every(p => p.hird!.ed !== d.h.id);
+    return [
+      [`med påbudet Stor och mycket mat tas några upp (${medRik} av ${rik.vuxna.length - 1}, påbudet ${andel.toFixed(2)})`, medRik >= 1 && medRik < rik.vuxna.length - 1],
+      [`den som trivs med sitt arbete har lägre värde (${bas.toFixed(2)} → ${trivs.toFixed(2)})`, trivs < bas],
+      [`med påbudet Ingen tas ingen upp (${SIM.hirdmannen(ingen.s).length}), och utan överskott inte heller (${SIM.hirdmannen(tom.s).length})`, SIM.hirdmannen(ingen.s).length === 0 && SIM.hirdmannen(tom.s).length === 0],
+      [`när förrådet töms lämnar hirdmän (${medRik} → ${efterTomt})`, efterTomt < medRik],
+      [`den som blir ovän med hersiren lämnar (${ovan ? (ovan.hird ? 'stannade' : 'lämnade') : 'ingen med'}, värdet ${ovanV.toFixed(2)}, maten ${SIM.matVarde(ov.s, 1).toFixed(2)})`, !!ovan && !ovan.hird],
+      [`hirdmännen tränar mer (${(tranaHird * 100).toFixed(0)} % mot ${(tranaEj * 100).toFixed(0)} %, lusten ${lustV.toFixed(2)}, ${stv} station)`, hm.length > 0 && tranaHird > tranaEj],
+      [`en hungrig hirdman skaffar mat i stället för att träna (${hungrigGor})`, !!hungrigGor && hungrigGor !== 'trana' && hungrigGor !== 'vakt'],
+      [`hirdmännen väljs först till nattens vakt (${hirdVakt} av ${vakter.length})`, vakter.length > 0 && hirdVakt === Math.min(vakter.length, hm.length)],
+      [`i en ledarstrid står den som tycker om hersiren med hen, och den som går emot blir edsbrytare (${medH}, ${emot}, ${edsb})`, medH && emot && edsb],
+      [`när hersiren dör finns ingen ed kvar, och bara de vars värde är över noll stannar hos nästa (${fore.length} → ${stannar.length})`, fore.length >= 2 && stannar.length >= 1 && stannar.length < fore.length && utanEd],
     ];
   },
 };

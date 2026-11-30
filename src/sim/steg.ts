@@ -1,6 +1,7 @@
 import { tranaKlar, tranaSteg, tranaTakt } from './trana';
 import { vanaBleknar } from './strid';
 import { bokadeVapen } from './vakt';
+import { hirdDygn } from './hird';
 import { SKATT, skattDygn, skattRegister } from './skatt';
 import { ovaKrok } from './kunna';
 import { varmeKrok } from './varme';
@@ -541,6 +542,7 @@ export const TAKTER: Takt[] = [
   { namn: 'kvällen före styret', sek: 86400, fas: STR.timme / 24, fn: s => { kvallForeStyret(s); } }, // trons krets och dopet (styre.ts)
   { namn: 'stepStyre', sek: 3600, fn: (s, dt) => { stepStyre(s, dt / HOUR_S); } },
   { namn: 'styrets kväll', sek: 86400, fas: STR.timme / 24, fn: s => { styretsKvall(s); } }, // domen, omröstningen och det som tas upp (styre.ts)
+  { namn: 'hirden', sek: 86400, fas: STR.timme / 24, fn: s => { hirdDygn(s); } }, // efter kvällens omröstning går man med i hirden eller lämnar den (hird.ts, steg 15.5.5)
   { namn: 'rotStumps', sek: 3600, fn: s => { rotStumps(s); } },
   { namn: 'tidyStore', sek: 3600, fn: s => { tidyStore(s); } },
   { namn: 'vaggRensa', sek: 3600, fn: s => { vaggRensa(s); } },
