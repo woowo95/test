@@ -3384,7 +3384,8 @@ SCENARIER.rovarperson = {
     const somBybo = kampar.length === 4 && Math.abs(kampar[0].st.styrka - SIM.stat(r0, 'styrka', s.now)) < 1e-9 && kampar[0].st.skicklighet === 5 + r0.skill.narstrid / 2 && kampar[0].vapen === (SIM.gastVapen(s, r0) ?? 'hand');
     korTills(s, () => !!strid.st.slut, 900);
     const doda = s.stat?.rovarDoda ?? 0, kvar = SIM.rovarna(s, f).length;
-    const fallna = doda >= 1 && kvar + doda === 4 && f.folk.length === kvar && s.people.filter(p => p.gast?.sort === 'rovare').length === kvar;
+    const gav = s.stat?.upp_rovareBort ?? 0; // den som ger upp får gå (upp_rovareBort), och lämnar flocken
+    const fallna = doda >= 1 && kvar + doda + gav === 4 && f.folk.length === kvar && s.people.filter(p => p.gast?.sort === 'rovare').length === kvar;
     // flykten: de som når kanten är borta ur folket
     for (const r of SIM.rovarna(s, f)) r.gast!.flytt = true;
     for (let i = 0; i < 4000 && s.rovare === f && f.folk.length; i++) SIM.step(s, SIM.nastaSteg(s)); // (korta slag: upp till en halvtimme)
@@ -3394,7 +3395,7 @@ SCENARIER.rovarperson = {
       [`byns invånare räknar bara byborna (${living(s).length} av ${folk0})`, utanByn],
       ['flocken minns bara rövarnas id, och ingen bybo har samma id', unika],
       [`i striden räknas rövaren som en bybo (styrka ${kampar[0]?.st.styrka.toFixed(1)}, skicklighet ${kampar[0]?.st.skicklighet})`, somBybo],
-      [`den som faller tas ur folket (${doda} döda, ${kvar} kvar)`, fallna],
+      [`den som faller tas ur folket (${doda} döda, ${gav} gav upp och gick, ${kvar} kvar)`, fallna],
       ['de som flyr ut ur kartan är borta ur folket', borta],
     ];
   },
