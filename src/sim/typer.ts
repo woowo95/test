@@ -225,6 +225,7 @@ export interface Jaktforsok {
 }
 
 export interface Person {
+  vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): timmar tränade, timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
   larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts)

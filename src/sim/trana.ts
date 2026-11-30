@@ -17,7 +17,7 @@ import { roomAt } from './byggnad';
 import { coldOf, temperature, vaderNu } from './vader';
 import { bynsMitt } from './omrade';
 import { rnd } from './slump';
-import { MANNISKOVAPEN, VAPEN } from './strid';
+import { MANNISKOVAPEN, VAPEN, vanaAvTraning } from './strid';
 import { HOUR_S, MIN, Person, State, Task, type Skill } from './typer';
 import { ovning } from './folk';
 
@@ -97,8 +97,7 @@ export function tranaSteg(s: State, p: Person, t: Task, dtSec: number) {
   if (p.tranaPass) p.tranaPass.h += dtSec / HOUR_S;
   if (p.rest <= TRANA.trott) t.until = s.now;
 }
-// räknar passet fram till nu: färdigheten, slitaget och pilarna. Vanan (steg 15.5.4) får timmarna genom kroken
-export const tranaRaknatKrok = { timmar: (_s: State, _p: Person, _h: number, _slut: boolean) => {} };
+// räknar passet fram till nu: färdigheten, stridsvanan (steg 15.5.4), slitaget och pilarna
 export function tranaRakna(s: State, p: Person, slut = true) {
   const pa = p.tranaPass;
   if (!pa) return;
@@ -107,6 +106,7 @@ export function tranaRakna(s: State, p: Person, slut = true) {
   if (slut) p.tranaPass = undefined;
   if (h > 0) {
     ovning(p, sk, TRANA.tim * h * pa.f);
+    vanaAvTraning(p, h);
     const vapen = tingOf(s).find(o => o.hos === p.id && (sk === 'traff' ? o.k === 'bage' : (MANNISKOVAPEN as readonly string[]).includes(o.k) && !(VAPEN as Record<string, { kast?: unknown }>)[o.k]?.kast));
     if (vapen) slitTing(s, vapen, TRANA.slitTim * h);
     if (sk === 'traff') {
@@ -117,7 +117,6 @@ export function tranaRakna(s: State, p: Person, slut = true) {
     count(s, 'tranaTim', h); count(s, sk === 'traff' ? 'tranaTraff' : 'tranaNarstrid', h);
   }
   if (!slut) pa.f = hersirFakt(s, p, sk);
-  tranaRaknatKrok.timmar(s, p, h, slut);
 }
 // när passet är klart (KLAR i steg.ts)
 export function tranaKlar(s: State, p: Person) { tranaRakna(s, p); gjort(s, p, 'tranat'); }

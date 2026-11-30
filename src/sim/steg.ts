@@ -1,4 +1,5 @@
 import { tranaKlar, tranaSteg, tranaTakt } from './trana';
+import { vanaBleknar } from './strid';
 import { SKATT, skattDygn, skattRegister } from './skatt';
 import { ovaKrok } from './kunna';
 import { varmeKrok } from './varme';
@@ -507,6 +508,7 @@ export const TAKTER: Takt[] = [
   { namn: 'runstenarna', sek: 3600, fn: s => runstenTimme(s) }, // de som går förbi läser stenarna (skrift.ts, steg 10.6.1)
   { namn: 'projektens brist', sek: 3600, fn: s => projektSaknarRakna(s) }, // det byns projekt saknar, till handeln (projekt.ts, steg 10.5.17)
   { namn: 'handelsmålet', sek: 3600, fn: s => handelsMalRakna(s) }, // varorna att byta med handlaren (handel.ts, steg 10.5.13)
+  { namn: 'stridsvanan', sek: 14400, fn: (s, dt) => vanaBleknar(s, dt) }, // stridsvanan bleknar (strid.ts, steg 15.5.4)
   { namn: 'träningen', sek: 60, fn: s => tranaTakt(s) }, // ett träningspass som avbrutits, eller där hersiren kommit eller gått, räknas (trana.ts, steg 15.5.1)
   { namn: 'lönen', sek: 60, fn: (s, dt) => lonRakna(s, dt) }, // timmarna för byn och missnöjet med lönen (lon.ts, steg 10.5.9) // omtanken om byn (projekt.ts, steg 10.5.2)
   { namn: 'stepLarlingar', sek: 3600, fn: s => { stepLarlingar(s); } },
