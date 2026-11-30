@@ -9,4 +9,4 @@ Björns by ur molnet, en natt (27 november kl. 19–02 svensk tid), med ett prov
 - Orsaken till trängseln: samtalMed (samtal.ts:127) ställer den som kommer 1 ruta från samtalspartnern och räknar bara 0,6 rutor som upptaget. Trängseln frågas inte, och platsen glesPlats valt vid elden skrivs över.
 - Den som samtalar eller berättar vid elden sitter bara på en sittplats (stalle.ts); annars står hen.
 
-Steg: 15.1.232 (samtalets plats följer trängseln), 15.1.233 (leken, bönen och gravbesöket på natten), 15.1.234 (kvällspromenaden i byn). Avsnittet "Natten i byn" är skrivet i fliken Människan. Frågorna wf35–wf37 står på Frågor och val.
+Steg (flyttade till 16.1 efter Björns besked): 16.1.15 (samtalets plats följer trängseln), 16.1.16 (leken, bönen och gravbesöket på natten), 16.1.17 (kvällspromenaden i byn); ljuset, nattarbetet, gränssnittet och tron 16.1.18–16.1.24. Avsnittet "Natten i byn" är skrivet i fliken Människan. Frågorna wf35–wf37 står på Frågor och val.
