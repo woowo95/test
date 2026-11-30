@@ -136,3 +136,22 @@ SCENARIER.rangfinhet = {
     ];
   },
 };
+
+// yrket Värd (steg 15.3.6)
+SCENARIER.vardyrke = {
+  text: 'Steg 15.3.6: yrket Värd är en rad i yrkena (YRKEN i seder.ts) för den som betjänar vid disken klart mer än andra, som Handlare för den som handlar',
+  kor: () => {
+    const s = SIM.cloneState(testBy(3)), vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+    for (const x of vuxna) { x.tag = undefined; x.kallad = undefined; x.habit = { samla: 6, ved: 4, vila: 2 }; }
+    const [v, h, ...ovriga] = vuxna;
+    v!.habit = { betjana: 6, samla: 5, ved: 2 }; h!.habit = { handla: 4, samla: 6, ved: 3 };
+    SIM.updateTags(s);
+    const tag = SIM.TAGS.find(t => t.tag === 'Värd');
+    return [
+      [`yrket Värd räknar handlingarna ${tag?.acts.join(', ') ?? '(inget)'}`, !!tag && tag.acts.includes('betjana')],
+      [`${v!.name} som mest betjänar vid disken kallas ${v!.tag ?? 'inget'}`, v!.tag === 'Värd'],
+      [`${h!.name} som handlar kallas ${h!.tag ?? 'inget'}`, h!.tag === 'Handlare'],
+      [`de andra blir inte värdar (${ovriga.map(x => x.tag ?? 'inget').join(', ')})`, !ovriga.some(x => x.tag === 'Värd')],
+    ];
+  },
+};

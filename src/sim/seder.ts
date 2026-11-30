@@ -330,7 +330,7 @@ const YRKEN: Record<string, number> = {
   Mästare: 0.04, // den som prövar sig fram mycket (handlingen forsok, steg 4.2.2.3): försöken är få, så en liten andel räcker
   // de snävare yrkena (steg 7.5.5–7.5.8) går före de breda: den som mest slaktar är slaktare och inte jägare
   Slaktare: 0.1, Korgmakare: 0.06, Snickare: 0.1, Spjutmakare: 0.05, Skinnsömmare: 0.08, Garvare: 0.06, Stenhuggare: 0.08, Odlare: 0.15, Kock: 0.1, Vattenbärare: 0.06, Läkekunnig: 0.05,
-  Lärare: 0.04, Vargjägare: 0.03, Kämpe: 0.03, Handlare: 0.05,
+  Lärare: 0.04, Vargjägare: 0.03, Kämpe: 0.03, Handlare: 0.05, Värd: 0.05, // Värd: den som mest betjänar vid disken (steg 15.3.6)
   // yrkena från de nya systemen (steg 12.1.139): snäva, så att den som mest brygger är bryggare och inte kock
   Skald: 0.05, Skrivare: 0.04, Bryggare: 0.06, Vävare: 0.08, Krukmakare: 0.04, // trons präst heter efter ämbetet, inte efter timmarna (yrkeNamn i styre.ts, steg 12.1.213)
   Herde: 0.08, Biodlare: 0.02, // den som mest vallar, mjölkar, klipper och matar djuren, och den som sköter bina (steg 12.1.32; handlingarnas yrke i handlingar.ts)
