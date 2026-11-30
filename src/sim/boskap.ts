@@ -10,7 +10,10 @@ import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
 import { ALDER, ageOf, byId, count, forstaGang, gjort, log, annanGor, alive } from './folk';
-import { desperatMat, getable, levKrok } from './behov';
+import { brukAv, desperatMat, getable, levKrok } from './behov';
+import { BYN } from './egendom';
+import { satDjurFlytt } from './byte';
+import { tillSalu } from './verksamheter';
 import { chansPer } from './slump';
 import { amountOf, changed, ownsAmount, put, stacksOf, tidy } from './lager';
 import { kanGoras } from './stationer';
@@ -64,7 +67,26 @@ const gerAv = (k: string): readonly string[] => { const a = LEVANDE[k] && tamArt
 // så många djur av varans art p äger, och varan hen äger (som blir ett djur)
 const egnaDjur = (s: State, p: Person, k: string) => ownsAmount(s, p, k) + (LEVANDE[k] ? tamdjurOf(s).filter(d => d.art === LEVANDE[k] && d.agare === p.id).length : 0);
 const LEV_LIST = Object.keys(LEVANDE);
-Object.assign(levKrok, { ar: arLevande, antal: levAntal, mal: levMal, alla: () => LEV_LIST, eget: egnaDjur, ger: gerAv }); hageKrok.vill = villBetesdjur;
+// djuret ägaren ag (en bybo eller BYN) har över av den levande varan k (steg 15.1.164): samma regel som djurhandeln säljer efter
+// (tillSalu: ett par behålls). En bybo som inte behöver det djuret ger har också ett ensamt vuxet djur över, det äldsta
+function djurOver(s: State, ag: number, k: string) {
+  const art = LEVANDE[k];
+  if (!art) return undefined;
+  const d = tillSalu(s, ag, art);
+  if (d || ag === BYN) return d?.id;
+  const p = byId(s, ag);
+  if (!p || gerAv(k).some(q => brukAv(q).saknar(s, p, q) > 0 || brukAv(q).behall(s, p, q) > 0)) return undefined;
+  return tamdjurOf(s).filter(q => q.art === art && q.agare === ag && tamAlder(s, q) >= tamArt(art).vuxen).sort((a, b) => a.born - b.born || a.id - b.id)[0]?.id;
+}
+// djuret får en ny ägare (BYN: byn) där det står, och glömmer vem som matat det
+function djurFlytt(s: State, id: number, till: number) {
+  const d = tamdjurOf(s).find(q => q.id === id);
+  if (!d || till < 0 && till !== BYN) return;
+  d.agare = till === BYN ? undefined : till; d.lojal = undefined; d.matad = undefined;
+  changed(s);
+}
+satDjurFlytt(djurFlytt);
+Object.assign(levKrok, { ar: arLevande, antal: levAntal, mal: levMal, alla: () => LEV_LIST, eget: egnaDjur, ger: gerAv, over: djurOver, flytt: djurFlytt }); hageKrok.vill = villBetesdjur;
 // hona eller hane: sätts när djuret kommer till byn (nyttTamdjur i tamdjur.ts), så att två djur av arten är ett par
 export const hona = arHona;
 const vuxen = (s: State, d: Tamdjur) => tamAlder(s, d) >= tamArt(d.art).vuxen;
