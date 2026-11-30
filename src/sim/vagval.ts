@@ -27,15 +27,16 @@ export interface VarldVag { fran: number; till: number; fs: Fardsatt; steg: stri
 
 // kostnaden för varje ruta med ett färdsätt, räknad en gång per värld, färdsätt och platsernas antal
 const cache = new WeakMap<Varlden, Map<string, Float32Array>>();
-export function kostnader(vl: Varlden, v: VarldMark, fs: Fardsatt): Float32Array {
-  const nyckel = `${fs}:${vl.nastaPlats ?? 0}:${vl.platser?.length ?? 0}:${vl.ledVer ?? 0}`;
+// frusen: kostnaderna med den frusna marken eller utan, som de blir när någon går där (kostnaderVid i resa.ts, steg 15.2.14)
+export function kostnader(vl: Varlden, v: VarldMark, fs: Fardsatt, frusen = !!vl.frusen): Float32Array {
+  const fr = frusen ? 1 : 0, nyckel = `${fs}:${fr}:${vl.nastaPlats ?? 0}:${vl.platser?.length ?? 0}:${vl.ledVer ?? 0}`;
   let m = cache.get(vl);
   if (!m) cache.set(vl, m = new Map());
   let k = m.get(nyckel);
   if (!k) {
-    for (const n of m.keys()) if (n.startsWith(fs + ':')) m.delete(n);
+    for (const n of m.keys()) if (n.startsWith(`${fs}:${fr}:`)) m.delete(n);
     k = new Float32Array(v.w * v.h);
-    for (let i = 0; i < k.length; i++) k[i] = rutKostnad(vl, v, i, fs) / ledFart(vl, i); // ledens fart delar kostnaden (steg 11.5.1)
+    for (let i = 0; i < k.length; i++) k[i] = rutKostnad(vl, v, i, fs, undefined, frusen) / ledFart(vl, i); // ledens fart delar kostnaden (steg 11.5.1)
     m.set(nyckel, k);
   }
   return k;

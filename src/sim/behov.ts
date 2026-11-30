@@ -367,7 +367,7 @@ function bynByte(s: State, a: Person, b: Person) {
 // försörjs av familjen: det kan få en gåva men köper inget och ger inget bort, inte heller det det nyss fått
 export const ansvarar = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.ansvar;
 export function askForGift(s: State, a: Person, b: Person) {
-  return !!brukByte(s, a, b, BRUK) || eveningTrade(s, a, b) || bynByte(s, a, b);
+  return !!brukByte(s, a, b, BRUK) || eveningTrade(s, a, b) || bynByte(s, a, b) || bynDjur(s, a, b);
 }
 // a och b talar, och ingen av dem saknar något just nu (steg 1.4.3). Har den ena mindre mat eller ved än hen vill ha kvar
 // (b.kvar) och den andra mer, byter de när båda tjänar på det: vinsten delas (delad i byte). Samtalen hålls mest vid
@@ -594,6 +594,7 @@ export interface BrukRad {
   saknar: (s: State, p: Person, k: string) => number; // så många av k som p saknar (0: inget)
   behall: (s: State, p: Person, k: string) => number; // så många av k som p vill ha kvar innan hen ger eller byter bort något
   over?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g har över (ting)
+  djur?: (s: State, g: Person, k: string) => number | undefined; // djuret g har över av den levande varan k (id i tamdjuren, steg 15.1.164)
   kandidater: (s: State, p: Person) => Iterable<string>; // det p kan sakna, för timmens räkning
 }
 const behovRad = (b: () => Behov): BrukRad => ({
@@ -620,8 +621,9 @@ export const BRUK_REDSKAP: BrukRad = {
 // plaggen och projekten läses efter den här filen: krokarna sätts i val.ts
 // de levande djuren (boskap.ts, steg 15.1.143): varan, hur många byn har av den (djuren inräknade) och hur många den vill ha;
 // alla levande varor, hur många djur av varans art p äger (och varan hen äger) och det djuret ger (steg 15.1.164)
-export const levKrok: { ar: (k: string) => boolean; antal: (s: State, k: string) => number; mal: (s: State, k: string) => { behover: number; buf: number }; alla: () => readonly string[]; eget: (s: State, p: Person, k: string) => number; ger: (k: string) => readonly string[] } =
-  { ar: () => false, antal: () => 0, mal: () => ({ behover: 0, buf: 0 }), alla: () => [], eget: () => 0, ger: () => [] };
+// över: djuret ägaren (en bybo eller BYN) har över av varan, och flytt: djuret får en ny ägare (BYN: byn)
+export const levKrok: { ar: (k: string) => boolean; antal: (s: State, k: string) => number; mal: (s: State, k: string) => { behover: number; buf: number }; alla: () => readonly string[]; eget: (s: State, p: Person, k: string) => number; ger: (k: string) => readonly string[]; over: (s: State, ag: number, k: string) => number | undefined; flytt: (s: State, id: number, till: number) => void } =
+  { ar: () => false, antal: () => 0, mal: () => ({ behover: 0, buf: 0 }), alla: () => [], eget: () => 0, ger: () => [], over: () => undefined, flytt: () => {} };
 const arLevande = (k: string) => levKrok.ar(k), levAntal = (s: State, k: string) => levKrok.antal(s, k), levMal = (s: State, k: string) => levKrok.mal(s, k);
 export const brukKrok = {
   kladFor: (_s: State, _p: Person, _k: string) => true, kladPlatser: (_k: string): string[] => [], plaggVill: (_s: State, _p: Person, _k: string) => false,
@@ -639,9 +641,10 @@ export const BRUK_PLAGG: BrukRad = {
 };
 // djuren ägs som sakerna (steg 15.1.164, Ägande: Djuren ägs som sakerna): ett levande djur är värt det det ger. En vuxen som inte
 // äger något djur av arten och saknar något det ger (ullen till sitt arbete) saknar djuret, och köper det som allt annat (av
-// handlaren eller djurhandeln). Det varan hen äger behåller hen: den blir hens djur (boskap.ts)
+// handlaren eller djurhandeln). Det varan hen äger behåller hen: den blir hens djur (boskap.ts). Djuret en bybo har över (levKrok.over)
+// byts och ges i samtalen som ett redskap (djurFran), och det byn har över säljer den som handlar för byn (bynDjur)
 export const BRUK_DJUR: BrukRad = {
-  id: 'djur', namn: 'djur', ar: k => arLevande(k),
+  id: 'djur', namn: 'djur', ar: k => arLevande(k), djur: (s, g, k) => levKrok.over(s, g.id, k),
   saknar: (s, p, k) => ageOf(p, s.now) >= ALDER.vuxen && levKrok.eget(s, p, k) < 1 && levKrok.ger(k).some(q => brukAv(q).saknar(s, p, q) > 0) ? 1 : 0,
   behall: (s, p, k) => ownsAmount(s, p, k),
   kandidater: () => levKrok.alla(),
@@ -692,7 +695,7 @@ function brukByte(s: State, a: Person, b: Person, rader: readonly BrukRad[], nu 
       for (const k of keys) {
         if (r.saknar(s, m, k) <= 0) continue; // det kan ha ändrats sedan timmen började
         const res = r.behov ? ((kopa && !osams(s, g, m) && tradeFor(s, m, g, r.behov())) ? 'byte' : gift(s, m, g, r.behov()) ? 'gåva' : undefined)
-          : r.ting ? tingFran(s, m, g, r, k, kopa) : mangdFran(s, m, g, r, k, kopa);
+          : r.djur ? djurFran(s, m, g, r, k, kopa) : r.ting ? tingFran(s, m, g, r, k, kopa) : mangdFran(s, m, g, r, k, kopa);
         if (res) return res;
       }
     }
@@ -713,6 +716,38 @@ function tingFran(s: State, m: Person, g: Person, r: BrukRad, k: string, kopa: b
   gavaKlar(s, personPart(s, g), personPart(s, m), [{ k, n: 1, t }], false);
   handelse(s, g, 'gava', m, namn);
   return 'gåva';
+}
+// m byter till sig eller får djuret g har över av den levande varan k (steg 15.1.164): som ett redskap, ett i taget
+function djurFran(s: State, m: Person, g: Person, r: BrukRad, k: string, kopa: boolean): 'gåva' | 'byte' | undefined {
+  const id = r.djur!(s, g, k);
+  if (id === undefined) return;
+  if (kopa && !osams(s, g, m) && byte(s, m, g, [{ k, n: 1, djur: id }], { behov: DELA.saknar, minst: 1, fara: 0, typ: r.id, utom: [k] })) { count(s, 'djurByte'); return 'byte'; }
+  if (rnd(s, 'dela', g) >= willing(s, g, m, levKrok.eget(s, g, k))) return;
+  levKrok.flytt(s, id, m.id);
+  const namn = `${SAKER[k]?.ett ? 'ett' : 'en'} ${(SAKER[k]?.namn ?? k).toLowerCase()}`, rel = getRel(s, m, g);
+  rel.op = clamp(rel.op + 4, -100, 100);
+  tanke(m, 'fickGava', s.now, { sak: namn, namn: g.name });
+  tanke(g, 'gavGava', s.now, { sak: namn, namn: m.name }); minnsGava(s, g, m);
+  count(s, 'gavor'); count(s, 'djurGava');
+  gavaKlar(s, personPart(s, g), personPart(s, m), [{ k, n: 1, djur: id }], false);
+  handelse(s, g, 'gava', m, namn);
+  return 'gåva';
+}
+// den som handlar för byn säljer ett djur byn har över (levKrok.over med BYN) till den som saknar ett (steg 15.1.164), i samtalen
+// som bynByte: byn värderar det som blir kvar (bynKvar), och båda ska tjäna på bytet
+function bynDjur(s: State, a: Person, b: Person) {
+  const f = forByn(s);
+  if (!f || (a !== f && b !== f)) return false;
+  const m = a === f ? b : a;
+  if (m.gast || osams(s, f, m) || !ansvarar(s, m)) return false;
+  const ri = BRUK.indexOf(BRUK_DJUR);
+  for (const [i, k] of saknarLista(s, m)) {
+    if (i !== ri || BRUK_DJUR.saknar(s, m, k) <= 0) continue;
+    const id = levKrok.over(s, BYN, k);
+    if (id === undefined) continue;
+    if (bytaMed(s, personPart(s, m), bynPart(s, f.x, f.y, f), [{ k, n: 1, djur: id }], { behov: DELA.saknar, minst: 1, fara: 0, typ: 'byn', utom: [k] }) > 0) { count(s, 'djurAvByn'); return true; }
+  }
+  return false;
 }
 // det g har över av materialet k: det g äger utöver det hens eget arbete behöver
 export const materialOver = (s: State, g: Person, k: string) => Math.max(0, ownsAmount(s, g, k) - brukAv(k).behall(s, g, k));

@@ -43,7 +43,7 @@ export const BYTE = balans('byte', {
   bakom: 1,
 });
 
-export interface Vara { k: string; n: number; t?: Ting; nr?: number; q?: number; hus?: number; varde?: number; skrift?: Skrift; farg?: string; inne?: Ting['inne'] } // farg och inne = plaggets färg och vätskan i behållaren hos handlaren, som inte är ett ting i byn än (steg 15.3.11) // nr = redskapets ordningstal i gruppen när byn bjuder ut flera (1 = det första som lämnar byn, steg 12.1.201) // skrift = kartan på handlarens blad (steg 11.7.5) // hus = huset som byts (k = 'hus', en symbol på filten, steg 7.2.12), varde = vad det är värt i bytet
+export interface Vara { k: string; n: number; t?: Ting; djur?: number; nr?: number; q?: number; hus?: number; varde?: number; skrift?: Skrift; farg?: string; inne?: Ting['inne'] } // farg och inne = plaggets färg och vätskan i behållaren hos handlaren, som inte är ett ting i byn än (steg 15.3.11) // nr = redskapets ordningstal i gruppen när byn bjuder ut flera (1 = det första som lämnar byn, steg 12.1.201) // skrift = kartan på handlarens blad (steg 11.7.5) // hus = huset som byts (k = 'hus', en symbol på filten, steg 7.2.12), varde = vad det är värt i bytet
 // // q = kvaliteten på handlarens redskap, som inte är ett ting i byn än
 // en part i ett byte. id = personens id, BYN för byn och ett negativt tal för handlaren. p = personen (bybon eller ingen)
 export interface Part {
@@ -92,6 +92,7 @@ export function flytta(s: State, w: Vara, fran: Part, till: Part) {
     if (!kanTaHus(till)) throw new Error('en handlare kan inte köpa ett hus');
     return;
   }
+  if (w.djur !== undefined) { djurFlytt(s, w.djur, till.id); return; } // djuret byter ägare där det står (steg 15.1.164)
   if (!fran.lamna && !till.ta) {
     if (w.t) { w.t.agare = till.id; if (w.t.hos === fran.id) w.t.hos = undefined; }
     else ownMove(s, w.k, w.n, fran.id, till.id);
@@ -104,6 +105,9 @@ export function flytta(s: State, w: Vara, fran: Part, till: Part) {
 // en bybo lämnar w till någon utanför förrådet (handlaren): saken tas ur förrådet, redskapet ur tingen
 let lamnaPerson = (_s: State, _p: Part, w: Vara): Vara => w;
 let taPerson = (_s: State, _p: Part, _w: Vara) => {};
+// boskap.ts sätter hur ett djur byter ägare (till = personens id eller BYN)
+let djurFlytt = (_s: State, _id: number, _till: number) => {};
+export function satDjurFlytt(f: typeof djurFlytt) { djurFlytt = f; }
 // handel.ts sätter hur en bybo lämnar och tar emot saker från handlaren (så att byte.ts inte behöver lagret och tingen)
 export function satPersonFlytt(l: typeof lamnaPerson, t: typeof taPerson) { lamnaPerson = l; taPerson = t; }
 
