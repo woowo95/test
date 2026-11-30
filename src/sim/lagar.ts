@@ -12,6 +12,8 @@ import { FRAGOR, ROST, Fraga, rostaOm, vikter } from './rost';
 import { PAB, PABUD, PABUD_FRAGOR, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
 import { fangelseLedigt } from './fangelse';
 import { knows } from './teknik';
+import { klanerOf } from './klaner';
+import { klanHandelse } from './byrel';
 import type { HandelseTyp } from './rykten';
 import { amountOf, iHelaForradet, ownedStock } from './lager';
 import { FOOD } from './saker';
@@ -36,6 +38,7 @@ export const LAG = balans('lag', {
   bas: 0.25, viktSamlad: 0.4, viktLeg: 0.5, // hur konsekvent lagarna efterlevs (steg 8.4.9): grunden, hur samlad vikten är och legitimiteten
   stegHardare: 0.5, // Envälde och Fejd över det här gör straffet ett steg hårdare när lagen stiftas
   straffHard: 0.4, // ledaren vill ha ett steg hårdare eller mildare straff i en lag för varje så här mycket hårdheten skiljer sig från lagom (steg 11.12.3)
+  fred: 2, // Fred med en granne: prioriteten är klanens ovilja (−inställningen / 100) gånger så här mycket (steg 15.4.8)
   amnesti: 4, // Amnesti: prioriteten är andelen straffade av de vuxna gånger så här mycket (steg 15.4.5)
   rikEmot: 0.4, rikAndel: 1.5, // den som äger mer än rikAndel gånger sin del av byns mat röstar så här mycket emot att förrådet delas lika
 });
@@ -160,6 +163,12 @@ export interface LagForslag { fr: Fraga; prio: number; varfor: string }
 // den som är straffad nu: utan röst, utan vård, i samhällstjänst eller straffad hårt (Amnesti, steg 15.4.5)
 export const straffadNu = (s: State, p: Person) => !!p.straffad || !!p.utanRost || (p.utanVard ?? 0) > s.now || (p.tjanst ?? 0) > s.now;
 export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[] = [
+  // Fred med en granne (steg 15.4.8): talsmannen, för den klan som ser sämst på byn och som byn inte redan slutit fred med
+  { id: 'fred', lista: (s, p) => {
+    if (s.styre?.ministrar?.talsman !== p.id || FRAGOR.fred.rost(s, p, {}).v <= 0) return [];
+    const k = klanerOf(s).filter(x => x.fred === undefined && x.inst < 0).sort((a, b) => a.inst - b.inst)[0];
+    return k ? [{ fr: { f: 'fred', d: { klan: k.id }, fram: p.id }, prio: clamp(-k.inst / 100 * LAG.fred, 0, 1), varfor: `${p.name} vill sluta fred med ${k.namn}` }] : [];
+  } },
   // Amnesti (steg 15.4.5): domaren lägger fram den när hen själv vill (åsikten som en röst) och andelen straffade av de vuxna är stor
   { id: 'amnesti', lista: (s, p) => {
     if (s.styre?.ministrar?.domare !== p.id) return [];
@@ -281,6 +290,19 @@ FRAGOR.lagstraff = {
     if (!l) return;
     l.straff = straffSteg(s, d.ny as number, hardhetSteg(s)); count(s, 'lag_straff'); // Straffens hårdhet (steg 15.4.5)
     const t = `Byn ändrade straffet i lagen ${LAGAR[l.id].namn.toLowerCase()} till ${STRAFF_NAMN[l.straff].toLowerCase()}.`;
+    log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+  },
+};
+// Fred med en granne (steg 15.4.8): en fråga per klan, som talsmannen lägger fram när klanen ser illa på byn. Ett ja höjer klanens
+// inställning till byn med BYREL.fredslut, en gång
+FRAGOR.fred = {
+  namn: (s, d) => `Fred med ${klanerOf(s).find(k => k.id === d.klan)?.namn ?? 'grannen'}`, om: () => 'Byn sträcker ut handen till grannen', krets: 'byn',
+  rost: (_s, p) => { const v = dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.4 + 0.1; return { v, why: v > 0 ? 'Vill ha fred' : 'Litar inte på grannen' }; },
+  gor: (s, d, fram) => {
+    const k = klanerOf(s).find(x => x.id === d.klan);
+    if (!k) return;
+    k.fred = s.now; klanHandelse(s.varld, k, 'fredslut'); count(s, 'fredslut');
+    const t = `Byn slöt fred med ${k.namn}.`;
     log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
   },
 };

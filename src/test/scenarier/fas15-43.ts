@@ -295,3 +295,33 @@ SCENARIER.byggmastare = {
     ];
   },
 };
+
+SCENARIER.talsman = {
+  text: 'Steg 15.4.8: talsmannen. Vid Välkomna tas fler främlingar emot och vid Inte in färre, och talsmannen lägger fram fred med en klan som ser illa på byn; ett ja höjer klanens inställning',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    const st = SIM.styreAv(s), ts = vuxna.find(p => p !== l)!;
+    st.ministrar = { talsman: ts.id };
+    const tas = (v: number) => {
+      const b = SIM.cloneState(s); SIM.styreAv(b).pabud!.gaster = v;
+      let ja = 0;
+      for (let i = 0; i < 30; i++) { const p = SIM.framling(b, { ja: undefined }); if (!p) continue; const f = b.people.find(q => q.gast?.sort === 'framling' && q.died === undefined && q.left === undefined && q.gast.fas !== 'gar'); if (f && SIM.framlingBeslut(b, f)) ja++; else if (f?.gast) f.gast.fas = 'gar'; }
+      return ja;
+    };
+    const inte = tas(-1), valk = tas(1);
+    const k = SIM.klanerOf(s)[0];
+    if (k) k.inst = -60;
+    ts.pot.empati = 15; ts.pot.aggression = 8;
+    const fred = SIM.TAS_UPP.find(r => r.id === 'fred')!.lista(s, ts)[0];
+    const fore = k?.inst ?? 0;
+    if (fred) SIM.FRAGOR.fred.gor(s, fred.fr.d, ts);
+    const efter = k?.inst ?? 0;
+    return [
+      ['posten Talsman finns i MINISTRAR', !!SIM.MINISTRAR.talsman],
+      [`fler främlingar tas emot vid Välkomna än vid Inte in (${valk} mot ${inte} av 30)`, valk > inte],
+      [`talsmannen lägger fram fred med ${k?.namn ?? '(ingen klan)'} (${fred?.varfor ?? 'inget'})`, !!k && !!fred],
+      [`ett ja höjer klanens inställning (${fore} till ${efter})`, !k || efter > fore],
+      ['freden sluts bara en gång', !k || !SIM.TAS_UPP.find(r => r.id === 'fred')!.lista(s, ts).some(f => f.fr.d.klan === k.id)],
+    ];
+  },
+};

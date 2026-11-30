@@ -51,6 +51,7 @@ export interface Klan {
   id: number; namn: string; hem: string;
   folk: number; styrka: number; resurser: number; // hur många, hur många som kan slåss och hur mycket de har (hela tal)
   inst: number; // inställningen till byn, −100 till 100 (byns anseende hos dem)
+  fred?: number; // när byn slöt fred med klanen (talsmannens fråga, steg 15.4.8): en gång
   personer: KlanPerson[];
   utbrytare?: true; // klanen grundades av några som lämnade byn (steg 4.4.4.1)
   grundad?: number; // när, om den grundades efter byn

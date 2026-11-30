@@ -47,7 +47,7 @@ import { forlossRisk } from './forlossning';
 import { tanke, tankeText } from './tankar';
 import { HALSA, sarDod, sarOrsak } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
-import { pabudPoang } from './styre';
+import { PAB, pabud, pabudBrott, pabudPoang } from './styre';
 import { isSick } from './sjukdom';
 
 // ---------- balanstal (regel 8) ----------
@@ -401,7 +401,7 @@ budKrok.blirBybo = (s, p, k) => {
 export function framlingBeslut(s: State, p: Person) {
   const g = p.gast!, k = klanById(s, g.klan);
   if (!k) { g.fas = 'gar'; return undefined; }
-  const tek = g.tek, l0 = ledarenNu(s), v = taEmotVilja(s, k, tek) * (l0 && isSick(p, s.now) ? pabudPoang(s, l0, 'sjukFramling') : 1); // Sjuka gäster (steg 15.4.6)
+  const tek = g.tek, l0 = ledarenNu(s), v = (taEmotVilja(s, k, tek) + PAB.gasterIn * pabud(s, 'gaster')) * (l0 && isSick(p, s.now) ? pabudPoang(s, l0, 'sjukFramling') : 1); // Gäster och främlingar (steg 15.4.8) och Sjuka gäster (steg 15.4.6)
   const ja = g.ja ?? rnd(s, 'klan') < v;
   const l = ledarenNu(s), vem = l ? l.name : 'Byn', tekNamn = tek && TEK[tek] ? goraUtan(TEK[tek]!) : ''; // ett verb efter kunde (steg 15.1.118)
   if (!ja) {
@@ -412,6 +412,7 @@ export function framlingBeslut(s: State, p: Person) {
     log(s, `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}` : ''}. ${vem} ville inte att ${honom(p)} skulle stanna, och ${p.sex === 'k' ? 'hon' : 'han'} går vidare.`, 'move', [p.id]);
     return undefined;
   }
+  if (l0 && pabud(s, 'gaster') < 0) pabudBrott(s, l0, 'framlingIn'); // tog emot främlingen trots påbudet (steg 15.4.8)
   // hen blir bybo: samma person, med bybons id
   const gid = p.id;
   p.id = g.blir!; p.gast = undefined; p.task = undefined;

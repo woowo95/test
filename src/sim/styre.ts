@@ -119,6 +119,7 @@ export const PAB = balans('pabud', {
   helgArbete: 0.5, fasta: 0.5,
   lakeBrist: 4, karMin: 2, karAndel: 0.15, // den läkekunniges påbud (steg 15.4.6): bristen för Läkemedlen och Karantän
   byggSort: 0.5, rivTid: 0.5, // byggmästarens påbud (steg 15.4.7): Byggordningen och Riv det förfallna (tiden innan ett tomt hus rivs 1 − rivTid × påbudet)
+  gasterIn: 0.4, // Gäster och främlingar (steg 15.4.8)
   holmFran: 0.5, // Förbud mot fejd: från Tillåten till så här säger påbudet inte om slagsmålen, och därifrån till Förbjuden sjunker holmgångens vikt till noll (steg 15.4.5)
 });
 export const FORM = balans('form', {
@@ -306,6 +307,11 @@ const PDEF = {
   karantan: { namn: 'Karantän', text: 'Om de sjuka i en smittsam sjukdom hålls för sig', min: 0, lagen: ['Ingen', 'Lätt', 'Sträng'], fram: ['lakekunnig'], allvar: 1, kostnad: 1, hav: 'Häv karantänen',
     brist: (s: State): number => karantanBrist(s), poang: { rader: ['sjuk', 'vilaSkadad'], faktor: 1 }, forbjuder: { rader: ['smittNara'] },
     verkan: { text: 'Gånger så stor lust för den sjuke att vila i sitt hus', tal: (s: State): number => pabudGanger(s, 'karantan', 1) } },
+  // talsmannens påbud (steg 15.4.8): Gäster och främlingar lägger till gasterIn × påbudet till viljan att ta emot en främling (liv.ts), och
+  // under noll säger påbudet inte om att visa främlingen till elden (den som ändå tar emot hen bryter mot påbudet)
+  gaster: { namn: 'Gäster och främlingar', text: 'Hur gärna byn tar emot främlingar', lagen: ['Inte in', 'Försiktigt', 'Som byn vill', 'Välkomna'], fram: ['talsman'], hall: -1,
+    brist: (s: State): number => gastIntryck(s), forbjuder: { rader: ['framlingIn'], grans: true },
+    verkan: { text: 'Läggs till viljan att ta emot en främling', tal: (s: State): number => PAB.gasterIn * pabud(s, 'gaster') } },
   // hånet (steg 4.3.2.3, framtradande.ts): en ledare med låg empati förbjuder att man hånar hen när man uppträder
   han: { namn: 'Hån mot ledaren', /* steg 11.1.29 */ text: 'Om den som uppträder får håna ledaren', asikt: (s, l) => clamp((stat(l, 'empati', s.now) - PAB.hanEmp) / PAB.hanDiv, -1, 1), allvar: 1, verkan: { text: 'Chansen att den som uppträder hånar ledaren', tal: (s: State): number => hanTillat(s) } },
   // tystnaden (steg 10.4.10): en person, levande eller död, som inte ska nämnas
