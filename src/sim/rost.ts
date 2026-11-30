@@ -30,7 +30,7 @@ export const ROST = balans('rost', {
   frakSatt: 0.7, // så stort stöd har den fraktionen satt på platsen, när den tog makten
   sparas: 14, // så många omröstningar sparas
   kvall: 1, // så många frågor tas upp varje kväll
-  gillar: 0.25, // så mycket det betyder att man gillar den som lägger fram frågan
+  gillar: 0.1, // så mycket det betyder att man gillar den som lägger fram frågan, högst (steg 15.4.11)
   skillnad: 0.2, // en åsikt om ett påbud ska skilja så här mycket från det som gäller för att det ska läggas fram
   miss: 0.06, // den som röstade emot och förlorade blir så här missnöjd ...
   missEnvalde: 0.12, // ... och så här mycket till när ledaren vägde tungt
@@ -184,6 +184,22 @@ export function laggFram(s: State, f: string, d: FragaData, fram: Person, prio =
   q.push({ f, d, fram: fram.id, prio });
 }
 const vuxenRost = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.vuxen;
+// ---------- rösten (Hur man röstar) ----------
+// var och en röstar efter en summa av delar, och över noll är ja. Delarna är desamma i alla frågor: en rad per del i ROSTDELAR, och raden i
+// FRAGOR (och LAGAR) säger hur de räknas för just den frågan. Skälet som visas är den del som vägde tyngst åt det håll hen röstade
+export interface RostDel { id: string; del(s: State, p: Person, fr: Fraga, def: FragaDef, fram: Person | undefined): { v: number; why: string } | undefined }
+export const ROSTDELAR: RostDel[] = [
+  // egna åsikter: sederna, tron och det frågan handlar om (raden i FRAGOR)
+  { id: 'asikt', del: (s, p, fr, def) => def.rost(s, p, fr.d) },
+  // vad man tycker om den som lägger fram (steg 15.4.11): väger högst ROST.gillar, så det avgör bara när man inte bryr sig mycket om frågan
+  { id: 'gillar', del: (s, p, _fr, _def, fram) => { if (!fram) return undefined; const op = (s.rels[relKey(p.id, fram.id)]?.op ?? 0) / 100; return op ? { v: op * ROST.gillar, why: op > 0 ? `Litar på ${fram.name}` : `Tycker inte om ${fram.name}` } : undefined; } },
+];
+export function rostAv(s: State, p: Person, fr: Fraga, def: FragaDef = FRAGOR[fr.f], fram = byId(s, fr.fram)) {
+  const delar = ROSTDELAR.flatMap(r => { const d = r.del(s, p, fr, def, fram); return d ? [{ id: r.id, ...d }] : []; });
+  const v = delar.reduce((a, d) => a + d.v, 0), ja = v > 0;
+  const tyngst = delar.reduce<typeof delar[number] | undefined>((b, d) => (ja ? d.v : -d.v) > (b ? (ja ? b.v : -b.v) : 0) ? d : b, undefined) ?? delar[0];
+  return { v, ja, why: tyngst?.why ?? '', delar };
+}
 const LAGFRAGOR = new Set(['nylag', 'lagtal', 'lagstraff']); // frågorna som ger byn en lag eller ändrar den (lagar.ts)
 export function rostaOm(s: State, fr: Fraga) {
   const def = FRAGOR[fr.f], fram = byId(s, fr.fram);
@@ -191,8 +207,9 @@ export function rostaOm(s: State, fr: Fraga) {
   const tr = def.krets === 'tro' ? troOf(s, fr.d.tro as number) : undefined;
   const v = tr ? kretsVikter(s, tr) : vikter(s).filter(x => vuxenRost(s, x.p) && !utanRost(s, x.p));
   const roster: Rost[] = v.map(({ p, andel }) => {
-    const r = def.rost(s, p, fr.d), gillar = fram && fram !== p ? (s.rels[relKey(p.id, fram.id)]?.op ?? 0) / 100 * ROST.gillar : fram === p ? 1 : 0;
-    return { id: p.id, namn: p.name, w: andel, ja: r.v + gillar > 0, why: fram === p ? 'La fram frågan' : r.why };
+    if (fram === p) return { id: p.id, namn: p.name, w: andel, ja: true, why: 'La fram frågan' };
+    const r = rostAv(s, p, fr, def, fram);
+    return { id: p.id, namn: p.name, w: andel, ja: r.ja, why: r.why };
   });
   const ja = roster.reduce((a, r) => a + (r.ja ? r.w : 0), 0), nej = roster.reduce((a, r) => a + (r.ja ? 0 : r.w), 0), gick = ja > nej;
   const om = def.om?.(s, fr.d), andr = def.andr?.(s, fr.d);

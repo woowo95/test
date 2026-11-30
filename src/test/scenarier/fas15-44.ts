@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 44: rånen och luranden i lagarna, lotten om vem som lägger fram och rösten (steg 15.3.8–15.4.13).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan } from './hjalp';
+import { SCENARIER, klockan, nyInvanare } from './hjalp';
 
 // en by med en ledare som kan ledarskap och lagar (som medLedare i kultur.ts)
 const medLedare = (seed = 6) => {
@@ -91,6 +91,27 @@ SCENARIER.framlotten = {
       [`i mitten lägger ministrarna fram oftare med mer Sammanhållning (${pct(lag)} → ${pct(hog)})`, hog > lag + 0.1 && lag > 0],
       [`vid Allmogen lägger flera olika fram (${allmoge.size} personer)`, allmoge.size >= 3],
       [`den som lottas lägger fram det hen själv vill mest (${ett?.varfor ?? '-'})`, !!ett && !!egen && SIM.nyckelFor(ett.fr) === SIM.nyckelFor(egen.fr)],
+    ];
+  },
+};
+
+SCENARIER.gillar = {
+  text: 'Steg 15.4.11: det man tycker om den som lägger fram väger högst ROST.gillar (0,1) i rösten, i byns frågor och i trons. Det avgör bara när man inte bryr sig mycket om frågan: en nära vän till den som lägger fram röstar nej när hen är tydligt emot, och ja när hen inte bryr sig',
+  kor: () => {
+    const { s, v } = medLedare(), fram = v[1]!, emot = v[2]!, likgiltig = v[3]!, framling = nyInvanare(s, 'k', 30);
+    s.seder.v.rang = -0.5;
+    emot.pot.empati = 0; likgiltig.pot.empati = 4; framling.pot.empati = 4; // lagen mot stöld: tydligt emot (−0,2) och likgiltig (0)
+    for (const p of [emot, likgiltig]) SIM.getRel(s, p, fram).op = 100;
+    SIM.getRel(s, framling, fram).op = 0;
+    const fr: SIM.Fraga = { f: 'nylag', d: { id: 'stoldforbud' }, fram: fram.id };
+    const e = SIM.rostAv(s, emot, fr), l = SIM.rostAv(s, likgiltig, fr), f = SIM.rostAv(s, framling, fr);
+    SIM.rostaOm(s, fr);
+    const o = s.styre!.roster!.at(-1)!, rost = (p: SIM.Person) => o.roster.find(r => r.id === p.id);
+    return [
+      [`gillandet väger ${SIM.ROST.gillar}`, SIM.ROST.gillar === 0.1],
+      [`vännen som är tydligt emot röstar nej (${e.v.toFixed(2)}: ${e.why})`, !e.ja && rost(emot)?.ja === false],
+      [`vännen som inte bryr sig röstar ja för vänskapens skull (${l.v.toFixed(2)}: ${l.why})`, l.ja && /Litar på/.test(l.why) && rost(likgiltig)?.ja === true],
+      [`den som inte känner hen och inte bryr sig röstar nej (${f.v.toFixed(2)}: ${f.why})`, !f.ja],
     ];
   },
 };
