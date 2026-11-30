@@ -72,3 +72,49 @@ SCENARIER.avvapna = {
     ];
   },
 };
+
+SCENARIER.hersirmod = {
+  lang: true,
+  text: 'Steg 15.5.10: hersiren ger mod 0,1 till dem på sin sida inom 5 rutor, i registret MODGIVARE (ledaren och hersiren), och modet sjunker för hela sidan när hen faller. Tre mot tre 200 gånger: sidan med en hersir inom 4 rutor flyr och ger upp mer sällan än samma sida utan, och en hersir 10 rutor bort ger samma strid tills hen faller',
+  kor: () => {
+    const tre = (hersir: boolean): K[] => [
+      m(1, 0, 'kniv', { y: 5, ...(hersir ? { hersir: true } : {}) }, { mod: 6 }), m(2, 0, 'kniv', { y: 7 }, { mod: 6 }), m(3, 0, 'kniv', { y: 9 }, { mod: 6 }),
+      m(4, 1, 'kniv', { y: 5 }, { mod: 8 }), m(5, 1, 'kniv', { y: 7 }, { mod: 8 }), m(6, 1, 'kniv', { y: 9 }, { mod: 8 }),
+    ];
+    const flyr = (sts: SIM.Strid[]) => sts.reduce((a, st) => a + st.logg.filter(r => (r.h === 'flykt' || r.h === 'ger' || r.h === 'avstar') && (r.a === 2 || r.a === 3)).length, 0);
+    const med = kor('skada', tre(true), 200), utan = kor('skada', tre(false), 200);
+    // en hersir som står still 10 rutor bort (fart 0): samma strid steg för steg tills hen faller eller striden kommer inom 5 rutor från hen
+    const langt = (hersir: boolean, i: number) => SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [...tre(false), m(7, 0, 'kniv', { x: 0.5, y: 0.5, fart: 0, ...(hersir ? { hersir: true } : {}) }, { mod: 20 })] }, i * 7919 + 5);
+    let lika = true, fallit = 0, fallerRad = 0, narmade = 0;
+    const lm: SIM.Strid[] = [];
+    for (let i = 0; i < 100; i++) {
+      const a = langt(true, i), b = langt(false, i), h = a.kampar.find(k => k.id === 7)!;
+      let jamfor = true;
+      while (!a.slut) {
+        const nara = a.kampar.some(k => k.sida === 0 && k !== h && SIM.starKvar(k) && Math.hypot(k.x - h.x, k.y - h.y) <= SIM.MODTAL.hersirRack);
+        if (nara && jamfor) { jamfor = false; narmade++; }
+        SIM.stridSteg(a); if (!b.slut) SIM.stridSteg(b);
+        const f = a.logg.findIndex(r => (r.h === 'nere' || r.h === 'dod' || r.h === 'kryper') && r.a === 7);
+        if (jamfor && f >= 0) { jamfor = false; fallit++; if (JSON.stringify(a.logg.slice(0, f)) !== JSON.stringify(b.logg.slice(0, f))) lika = false; }
+        if (jamfor && JSON.stringify(a.logg) !== JSON.stringify(b.logg)) lika = false;
+      }
+      fallerRad += a.logg.filter(r => r.h === 'hersirFaller').length;
+      if (a.logg.some(r => (r.h === 'nere' || r.h === 'dod' || r.h === 'kryper') && r.a === 7) !== (a.logg.filter(r => r.h === 'hersirFaller').length === 1)) lika = false;
+      lm.push(a);
+    }
+    // modet sjunker när hersiren faller: de andras mod direkt efter hens fall
+    const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(true) }, 3), st2 = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(false) }, 3);
+    for (const x of [st, st2]) { const h = x.kampar.find(k => k.id === 1)!; h.blod = 0; SIM.stridSteg(x); }
+    const sjunk = (st2.kampar.find(k => k.id === 2)!.modNu - st.kampar.find(k => k.id === 2)!.modNu);
+    // ledaren och hersiren: den som ger mest räknas, och de läggs inte ihop
+    const radNamn = Object.keys(SIM.MODGIVARE);
+    return [
+      [`registret har ledaren och hersiren (${radNamn.join(', ')})`, radNamn.includes('ledare') && radNamn.includes('hersir')],
+      [`sidan med hersiren flyr och ger upp mer sällan (${flyr(med)} gånger) än utan (${flyr(utan)})`, flyr(med) < flyr(utan)],
+      [`en hersir 10 rutor bort ger samma strid tills hen faller (föll i ${fallit} av 100, striden kom nära i ${narmade})`, lika && fallit > 10],
+      [`när hersiren faller skrivs det i loggen (${fallerRad} gånger)`, fallerRad > 0],
+      [`modet sjunker för sidan när hersiren faller (${SIM.kortTal(sjunk)} mer än när en annan faller)`, Math.abs(sjunk - SIM.MODTAL.hersirFaller) < 1e-9],
+      ['varje ny rad i loggen blir en mening', texter([...med, ...lm])],
+    ];
+  },
+};
