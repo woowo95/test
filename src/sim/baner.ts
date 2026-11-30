@@ -1,6 +1,7 @@
 // ---------- banret (steg 15.5.12, Striden i detalj: Banret i fliken Människan) ----------
 // Banret är byns flagga som sak (baner i SAKER): ylle som vävs vid vävstolen och en stång av virke, en stor sak på 5 minuter
-// (ungefär ett dygn i spelet). Det ägs av byn och hänger vid högsätet i långhuset när det inte bärs (vid i STATIONER).
+// (ungefär ett dygn i spelet). Det ägs av byn och hänger vid högsätet i långhuset eller vid vapenstället i hirdhuset när det
+// inte bärs (vid i STATIONER).
 // Byn vill ha ett (REDSKAPMAL i forradsmal.ts), och värdet i projekten växer med hotet mot byn och seden Fejd (det som står på
 // spel, spel i projekt.ts), så en fridfull by väver det sällan och en hotad by snart. Ett nytt baner vävs med flaggan som den
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).

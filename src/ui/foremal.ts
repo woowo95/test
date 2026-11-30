@@ -183,6 +183,7 @@ const YTA: Record<string, Yta & { v?: Yta }> = {
   flatarbank: { x: 4, y: 10, vid: { x: 22, y: 9 }, v: { x: 1, y: 12, vid: { x: 5, y: 19 } } },
   grill: { x: 20, y: 0 }, // maten på spettet, till höger om elden
   hogsate: { x: 2, y: 2, vid: { x: 8, y: -8 } }, // byns baner hänger bakom högsätet (steg 15.5.12)
+  vapenstall: { x: 2, y: 2, vid: { x: 8, y: -8 } }, // och bakom vapenstället i hirdhuset
 };
 // maten som hänger på torkställningen (steg 2.8.2): köttet i remsor och fisken i stjärten under slån, åtta platser som fylls
 // efter hur mycket som hänger. Den byter färg från rött till mörkbrunt medan den torkar (torrDel). Bara utseende
