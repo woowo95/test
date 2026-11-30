@@ -2264,9 +2264,13 @@ SCENARIER.matslut = {
     // (också med packdjuret, som inte kommer fram överallt)
     const kalla = [...Array(400).keys()].map(d => (Math.floor(s0.now / SIM.DAY) + d + 1) * SIM.DAY + 12 * SIM.HOUR).filter(t => SIM.temperature(s0, t) < SIM.RESA.fyndVarm - 3);
     const mark0 = SIM.varldMark(s0)!;
-    const mal = langstaMal(s0, hb, p => !!SIM.billigasteVag(vl0, mark0, hb.y * mark0.w + hb.x, p.y * mark0.w + p.x, 'packdjur'));
+    const mal0 = langstaMal(s0, hb, p => !!SIM.billigasteVag(vl0, mark0, hb.y * mark0.w + hb.x, p.y * mark0.w + p.x, 'packdjur')), mal = mal0;
     const varm = (warm: boolean) => { for (let d = 1; d < 400; d++) { const t = (Math.floor(s0.now / SIM.DAY) + d) * SIM.DAY + 12 * SIM.HOUR; if ((SIM.temperature(s0, t) >= SIM.RESA.fyndVarm + 5) === warm && (warm || SIM.temperature(s0, t) < SIM.RESA.fyndVarm - 3)) return t; } return s0.now; };
-    const ny = (t: number, o: { del: number; varde: number; far?: boolean; hemat?: boolean }) => {
+    // långt bort i kylan: en resa på högst tre dygn dit med packdjuret, så att köttet från fåret räcker en bit av det som är kvar
+    // (de nya testbyarnas längsta mål ligger tolv dygn bort, där ingen utväg räddar sällskapet från svälten)
+    const kortMal = langstaMal(s0, hb, p => (SIM.vagDygn(s0, hb.y * mark0.w + hb.x, p.y * mark0.w + p.x, 'packdjur')?.dygn ?? Infinity) <= 3);
+    const ny = (t: number, o: { del: number; varde: number; far?: boolean; hemat?: boolean; mal?: SIM.VarldPlats }) => {
+      const mal = o.mal ?? mal0;
       const s = SIM.cloneState(s0); s.now = t;
       const p = s.people.find(q => q.id === a!.id)!, q = s.people.find(x => x.id === b!.id)!;
       const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!; SIM.foljMed(s.varld!, sl, q);
@@ -2284,7 +2288,7 @@ SCENARIER.matslut = {
     };
     const forst = (x: { s: SIM.State; sl: SIM.Sallskap }) => SIM.matslutVal(x.s, x.sl).val[0]?.id;
     const nara = ny(varm(true), { del: 0.02, varde: 0 });
-    const kallt = ny(kalla[0]!, { del: 0.4, varde: 200, far: true }); kallt.p.pot.empati = 20; // en ledare som bryr sig om de andras hunger
+    const kallt = ny(kalla[0]!, { del: 0.6, varde: 200, far: true, mal: kortMal }); kallt.p.pot.empati = 20; // en ledare som bryr sig om de andras hunger
     const host = (() => { for (let d = 1; d < 400; d++) { const t = (Math.floor(s0.now / SIM.DAY) + d) * SIM.DAY + 12 * SIM.HOUR; if (SIM.ageIndex(s0, t) === 3 && SIM.temperature(s0, t) >= SIM.RESA.fyndVarm + 5) return t; } return s0.now; })();
     const leta = ny(host, { del: 0.3, varde: 200 }); // en varm höstdag (steg 15.1.90: marken ger mest på hösten)
     { const w = SIM.varldMark(leta.s)!; w.mark[leta.sl.ruta!] = SIM.MARK_IDS.indexOf('skog'); } // i skogen, där letandet ger mest (steg 15.1.90)
