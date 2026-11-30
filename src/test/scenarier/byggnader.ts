@@ -564,7 +564,10 @@ SCENARIER.lager = {
   lang: true,
   text: 'Saker ligger i stackar på en lagerplats som byn gör större och mindre, och var och en bär efter sin styrka',
   kor: () => {
-    const s = createState(6, START); // by 6: lagerplatsen flyttas inte för ett hus under tiden (i by 3 blir en liten by efter med bärandet)
+    const s = createState(6, START); // by 6 (i by 3 blir en liten by efter med bärandet)
+    // inget hus planeras under tiden, så att ingen lagerplats flyttas för ett hus (steg 8.1.15): byn kan komma på timmerhus inom de
+    // 90 timmarna, och då ligger allt i de flyttade lagerplatserna utanför tills det burits in. Lagret växer och krymper som förut
+    s.byggSok = { [SIM.ALLA_BYGGEN]: Infinity };
     const start = zoneOf(s).w * zoneOf(s).h;
     setFood(s, 230); setAmount(s, 'ved', 90); setAmount(s, 'grenar', 70); setAmount(s, 'flinta', 3); // mycket på en gång
     kor(s, 18);
