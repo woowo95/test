@@ -346,15 +346,19 @@ function rutaFri(s: State, g: Grans, x: number, y: number) {
 }
 
 // var ett nytt fält med n rutor och bredden w läggs: alla rutor fria och utanför byns gräns, första raden högst faltTill rutor
-// utanför byns område och så nära det som det går (utanforByn), lite ungskog. Samma plats varje gång (ingen slump). Sparas per by och timme (regel 4)
-const siteCache = new WeakMap<State, { key: string; at?: { x: number; y: number } }>();
+// utanför byns område och så nära det som det går (utanforByn), lite ungskog. Samma plats varje gång (ingen slump). Sparas per by
+// och timme (regel 4), ett svar för varje fråga (steg 15.1.230): fälten frågar med olika bredd och storlek, hagen med vatten och
+// ängen utan stråk, så de knuffar inte ut varandra. Allt töms när timmen eller byggV ändras
+const siteCache = new WeakMap<State, { tim: number; bv: number; m: Map<string, { x: number; y: number } | undefined> }>();
 // vatten: hagens plats (steg 15.1.144), som kostar 1 + vatten × avståndet till vattnet / sidan gånger mer
 export function faltSite(s: State, w: number, n: number, utanStrak = false, vatten = 0) {
-  const key = `${utanStrak ? 's' : ''}${vatten ? `v${vatten}` : ''}${Math.floor(s.now / HOUR)}:${s.byggV ?? 0}:${faltOf(s).length}:${s.stackar?.length ?? 0}:${s.hagar?.length ?? 0}:${s.angar?.length ?? 0}:${w}:${n}`;
-  const c = siteCache.get(s);
-  if (c && c.key === key) return c.at;
+  const tim = Math.floor(s.now / HOUR), bv = s.byggV ?? 0;
+  let c = siteCache.get(s);
+  if (!c || c.tim !== tim || c.bv !== bv) { c = { tim, bv, m: new Map() }; siteCache.set(s, c); }
+  const key = `${utanStrak ? 's' : ''}${vatten ? `v${vatten}` : ''}:${faltOf(s).length}:${s.stackar?.length ?? 0}:${s.hagar?.length ?? 0}:${s.angar?.length ?? 0}:${w}:${n}`;
+  if (c.m.has(key)) return c.m.get(key);
   const at = hittaSite(s, w, n, utanStrak, vatten);
-  siteCache.set(s, { key, at });
+  c.m.set(key, at);
   return at;
 }
 function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: number) {
