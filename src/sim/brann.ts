@@ -41,6 +41,7 @@ export const BRANN = balans('brann', {
   ugnTim: 4, // ugnen går så här många timmar efter klockan
   ugnLadda: 7, ugnTomma: 4, // minuter att ladda och tända, och att bryta ut luppen och slå ur slaggen
   ugnMiss: 1, // varje missat pass vid bälgen ger så här mycket mindre järn
+  misslyckad: 0.5, // en blåsning där minst så stor del av järnet gick förlorat för att ingen såg till ugnen står i krönikan (steg 15.2.2)
 });
 export interface BranningDef {
   namn: string; station: string; tek: string; act: 'kola' | 'blasa'; // handlingen vid stationen
@@ -126,6 +127,11 @@ export function branningKlar(s: State, p: Person, tk: Task) {
   if (jarn) tecken(s, p, 'jarn'); // det glödande järnet är ett tecken (steg 13.1.9)
   const forsta = jarn && forstaGang(s, 'forstaJarn');
   if (forsta) kronikaBer(s, 'k_forstaJarn', p.id, personFalt(p)); // (steg 13.1.8)
+  // en blåsning som misslyckades för att ingen såg till ugnen (steg 15.2.2)
+  if (id === 'blasterugn' && b.miss && d.ut.jarn - (ut.jarn ?? 0) >= BRANN.misslyckad * d.ut.jarn) {
+    const fick = Math.floor(ut.jarn ?? 0);
+    kronikaBer(s, 'k_blasningMiss', p.id, { ...personFalt(p), miss: b.miss === 1 ? 'en gång' : `${tal(b.miss)} gånger`, missN: b.miss, fick: fick ? antal(fick, 'jarn') : '', inget: fick === 0 });
+  }
   // de som var med (tände, såg till eller tömde) har något att tala om: järnet eller kolningen, och den första blåsningen (steg 15.2.1)
   for (const q of new Set([...b.med ?? [], p.id])) {
     const m = q === p.id ? p : byId(s, q);

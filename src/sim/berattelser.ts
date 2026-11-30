@@ -982,6 +982,28 @@ const MDEF = {
     { t: '{Hen} minns natten vid bälgen när byns första järn kom ur ugnen.', om: iPerson },
     { t: '{namn} såg det första järnet glöda i askan.', om: iPerson },
   ],
+  // byns första järnyxa och en blåsning som misslyckades för att ingen såg till ugnen (steg 15.2.2): {miss} = 'två gånger',
+  // {fick} = 'två järn' eller tomt, {inget} = ugnen gav inget
+  k_forstaJarnyxa: [
+    '{namn} smidde byns första järnyxa, och träden föll som aldrig förr.',
+    'Det var {arstid} när {namn} smidde byns första yxa av järn.',
+    'På städet fick järnet sin form: {namn} hade smitt byns första järnyxa.',
+    '{namn} slipade eggen på byns första järnyxa och provade den mot en stam.',
+    'Stenyxorna fick vila. {namn} hade smitt en yxa av järn.',
+    'Hammaren slog länge i smedjan innan {namn} höll upp byns första järnyxa.',
+    { t: 'Mitt i natten smidde {namn} klart byns första järnyxa.', om: f => f.natt === true },
+    'Byn samlades i smedjan när {namn} smidde den första yxan av järn.',
+  ],
+  k_blasningMiss: [
+    { t: 'Ingen trampade bälgen {miss}, och blästerugnen gav bara {fick}.', om: f => !f.inget },
+    { t: 'Blåsningen misslyckades: ingen såg till ugnen {miss}, och {namn} fick ut bara {fick}.', om: f => !f.inget },
+    { t: 'Ugnen svalnade när ingen kom, och {namn} bröt ut en klump med bara {fick} i.', om: f => !f.inget },
+    { t: 'Ingen trampade bälgen {miss}, och när {namn} bröt upp ugnen fanns inget järn i den.', om: f => f.inget === true },
+    { t: 'Blåsningen gick om intet. Ingen såg till ugnen {miss}, och malmen blev bara slagg.', om: f => f.inget === true },
+    'Malmen och kolet gick till spillo, för ingen såg till blästerugnen när det behövdes.',
+    { t: 'Det var {arstid}, och ingen kom till bälgen. Blåsningen misslyckades.', om: f => !!f.arstid },
+    { t: 'I natten slocknade glöden i ugnen, och blåsningen misslyckades.', om: f => f.natt === true },
+  ],
   k_forstaSmedja: [
     '{namn} byggde byns första smedja, och snart hördes hammaren mot städet.',
     'Nu hade byn en smedja. Det var {namn} som byggde den.',

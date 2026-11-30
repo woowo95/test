@@ -69,3 +69,38 @@ SCENARIER.jarnprat = {
     ];
   },
 };
+
+// järnet i krönikan (steg 15.2.2)
+SCENARIER.jarnkronika = {
+  text: 'Steg 15.2.2: järnet i krönikan: en rad när det första järnet kommer ur ugnen, en när den första järnyxan smids (k_forstaJarnyxa, bara den första) och en när en blåsning misslyckas för att ingen såg till ugnen (k_blasningMiss: minst hälften av järnet gick förlorat), och raderna hör till Bygge och uppfinningar',
+  kor: () => {
+    const s = SIM.createState(1, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    klockan(s, 10); Object.assign((p.tek ??= {}), { blasterugn: 1, smedja: 1, yxa: 1 });
+    const rader = (k: string) => (s.hist?.kronika ?? []).filter(r => r[2] === k);
+    const ugn = medBank(s, 'blasterugn'), d = SIM.BRANNINGAR.blasterugn;
+    const blas = (sedd: number) => {
+      SIM.setStock(s, { malm: d.in.malm, kol: d.in.kol });
+      const tk = () => ({ act: 'blasa', phase: 'do', tx: ugn.x, ty: ugn.y, until: s.now, carry: 0, why: '', ref: ugn.id } as SIM.Task);
+      SIM.branningKlar(s, p, tk());
+      const b = SIM.branningI(s, ugn)!; b.sedd = sedd; s.now = b.slut + SIM.HOUR; SIM.branningSteg(s);
+      SIM.branningKlar(s, p, tk());
+    };
+    blas(7); const forsta = rader('k_forstaJarn').length, miss0 = rader('k_blasningMiss').length;
+    blas(3); const enMiss = rader('k_blasningMiss').length; // en missad tillsyn: ett av sex järn förlorat
+    blas(0); const tre = rader('k_blasningMiss'); // tre missade: hälften förlorat
+    // smidet
+    const t = medBank(s, 'smedja'); SIM.setStock(s, { jarn: 6, grenar: 6, kol: 4 });
+    const smid = (k: string) => { const tk = { act: 'smida', phase: 'do', tx: t.x, ty: t.y, until: s.now, carry: 0, why: '', tool: k, ref: t.id } as SIM.Task; p.task = tk; SIM.smidaKlar(s, p, tk); p.task = undefined; };
+    smid('jarnyxa'); const yxa1 = rader('k_forstaJarnyxa').length; smid('jarnyxa'); const yxa2 = rader('k_forstaJarnyxa');
+    const B = SIM.BERATTELSER as Record<string, unknown[]>, bygge = SIM.KRONIKA_KAT.find(c => c.id === 'bygge')?.slag ?? [];
+    return [
+      [`det första järnet står i krönikan`, forsta === 1],
+      ['en blåsning som sågs till står inte där som misslyckad', miss0 === 0],
+      ['en blåsning med en missad tillsyn (ett av sex järn förlorat) misslyckades inte', enMiss === 0],
+      [`en blåsning med tre missade tillsyner står där (${tre[0]?.[1] ?? 'inget'})`, tre.length === 1 && !/[{}]|undefined/.test(tre[0]![1])],
+      [`byns första järnyxa står i krönikan (${yxa2[0]?.[1] ?? 'inget'}), och nästa gör det inte`, yxa1 === 1 && yxa2.length === 1],
+      ['mallarna har åtta varianter var', ['k_forstaJarnyxa', 'k_blasningMiss'].every(k => (B[k]?.length ?? 0) >= 8)],
+      ['raderna hör till Bygge och uppfinningar', ['k_forstaJarnyxa', 'k_blasningMiss'].every(k => bygge.includes(k))],
+    ];
+  },
+};

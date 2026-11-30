@@ -7,6 +7,7 @@
 import { balans } from './balans';
 import { getable, takeMaterial } from './behov';
 import { ALDER, ageOf, count, forstaGang, livet, log } from './folk';
+import { kronikaBer, personFalt } from './berattelser';
 import { Person, State, Task } from './typer';
 import { addTool, nTools, skrotKrok } from './agande';
 import { addTo, put } from './lager';
@@ -68,7 +69,10 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
     nyttVid(s, t); // sågen läggs vid klyvplatsen om dess plats står tom, och blir byns (steg 12.5.1)
   }
   livet(s, p, 'jarn', true); // hen har något nytt av järn att tala om (steg 15.2.1)
-  if (forstaGang(s, 'smitt_' + k)) log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]);
+  if (forstaGang(s, 'smitt_' + k)) {
+    log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]);
+    if (k === 'jarnyxa') kronikaBer(s, 'k_forstaJarnyxa', p.id, personFalt(p)); // byns första järnyxa står i krönikan (steg 15.2.2)
+  }
 }
 // ett projekt per järnsak (projekt.ts): vid städet i smedjan
 laggTillProjekt(Object.fromEntries(Object.entries(JARNSAKER).map(([k, d]) => [k, {
