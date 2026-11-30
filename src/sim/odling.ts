@@ -20,7 +20,7 @@ import { FORDON, FORDON_TAL, fordonI, lediga } from './fordon';
 import { tamEg } from './tamdjur';
 import { SAKER } from './saker';
 import { PLATS } from './plats';
-import { ledig, stationerOf, storlekAv } from './stationer';
+import { ledig, stationerOf, storlekAv, upptagna } from './stationer';
 import { amountOf, gain, iHelaForradet, ownsAmount } from './lager';
 import { temperature, vaxtFaktor } from './vader';
 import { TORKA } from './torka';
@@ -338,10 +338,11 @@ export function byGrans(s: State): Grans {
 // ligger rutan utanför byns område, med plats för en stig emellan?
 const utanfor = (s: State, g: Grans, x: number, y: number) => !g.nara[y * W + x] && !iByn(s, x, y);
 // kan rutan bli en del av ett fält: jord (inte sand eller sten) utan stora träd, ledig, utanför byns gräns och inte på ett annat fält
-function rutaFri(s: State, g: Grans, x: number, y: number) {
+// yxa: om byn har en yxa (nTools), och upp: upptagna(s), som en sökning som prövar många rutor räknar en gång
+function rutaFri(s: State, g: Grans, x: number, y: number, yxa = nTools(s, 'yxa') > 0, upp?: Set<number>) {
   if (!inMap(x, y) || x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false;
   const i = y * W + x, t = getMap(s.seed).tiles[i];
-  return (t === T.Gras || t === T.Skog) && !paMyr(s, i) && (groundOf(s).trees[i] < FOREST || nTools(s, 'yxa') > 0) && utanfor(s, g, x, y) && ledig(s, x, y) && !faltAt(s, x, y) && !(s.hagar ?? []).some(h => x >= h.x - 1 && x <= h.x + h.w && y >= h.y - 1 && y <= h.y + h.h)
+  return (t === T.Gras || t === T.Skog) && !paMyr(s, i) && (groundOf(s).trees[i] < FOREST || yxa) && utanfor(s, g, x, y) && ledig(s, x, y, upp) && !faltAt(s, x, y) && !(s.hagar ?? []).some(h => x >= h.x - 1 && x <= h.x + h.w && y >= h.y - 1 && y <= h.y + h.h)
     && !(s.angar ?? []).some(a => x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h); // inte på slåtterängen (steg 9.8.9) // inte i en hage eller på dess staket (steg 9.8.4). I skogen fälls träden först, med en yxa (steg 3.6.9)
 }
 
@@ -366,12 +367,15 @@ function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: n
   const o = omrade(s), gr = byGrans(s), g = groundOf(s), rader = Math.ceil(n / w), b = Math.min(w, n);
   const R = ODLING.faltTill + w + rader + 1;
   let best: { x: number; y: number } | undefined, bs = Infinity;
+  // om en ruta är fri sparas första gången den prövas (0: inte prövad, 1: fri, 2: inte fri); inget i byn ändras under sökningen
+  const yxa = nTools(s, 'yxa') > 0, upp = upptagna(s), fri = new Uint8Array(W * H);
+  const friRuta = (x: number, y: number) => { const i = y * W + x; return (fri[i] ||= rutaFri(s, gr, x, y, yxa, upp) ? 1 : 2) === 1; };
   for (let y = Math.max(0, o.y0 - R); y <= Math.min(H - 1, o.y1 + R); y++) for (let x = Math.max(0, o.x0 - R); x <= Math.min(W - 1, o.x1 + R); x++) {
     const mx = x + b / 2, my = y + 0.5, u0 = utanforByn(s, mx, my), u = u0 + JORD.vattenKost * Math.min(djupOf(s.seed).land[y * W + x], JORD.vattenMax); // ett fält nära vatten är värt mer (steg 9.7.4)
     if (u0 > ODLING.faltTill || u >= bs) continue; // längre bort än den bästa hittills: blir aldrig bättre
     const ny = { x, y, w, dir: faltRiktning(s, y), n } as Falt;
     let ok = true, unga = 0, vd = Infinity;
-    for (let k = 0; k < n && ok; k++) { const r = rutaXY(ny, k); if (!rutaFri(s, gr, r.x, r.y) || utanStrak && paStrak(s, r.x, r.y)) ok = false; else { const tr = g.trees[r.y * W + r.x]; unga += tr >= FOREST ? ODLING.skogKost : tr; if (land) vd = Math.min(vd, land[r.y * W + r.x] - 1); if (u + unga >= bs) ok = false; } }
+    for (let k = 0; k < n && ok; k++) { const r = rutaXY(ny, k); if (!inMap(r.x, r.y) || !friRuta(r.x, r.y) || utanStrak && paStrak(s, r.x, r.y)) ok = false; else { const tr = g.trees[r.y * W + r.x]; unga += tr >= FOREST ? ODLING.skogKost : tr; if (land) vd = Math.min(vd, land[r.y * W + r.x] - 1); if (u + unga >= bs) ok = false; } }
     if (!ok) continue;
     const sc = (u + unga) * (land ? 1 + vatten * Math.max(0, vd) / w : 1); // hagen: närmare vattnet är bättre (steg 15.1.144)
     if (sc < bs) { bs = sc; best = { x, y }; }
