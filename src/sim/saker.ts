@@ -374,6 +374,9 @@ const DEF = {
   torrflugsvamp: { namn: 'Torkad flugsvamp', skaffa: RECEPT.torrflugsvamp, stack: 25, vikt: 0.1, mapp: 'Material', haller: 20 },
   // bolmörten (steg 15.6.2, syner.ts): plantan med fröna, som kokas i örtköket till en dryck eller läggs i ölet; den är sitt eget utsäde i krukan
   bolmort: { namn: 'Bolmört', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material', haller: 10 },
+  // banret (steg 15.5.12, baner.ts): byns flagga vävd av ylle på en stång. Det ägs av byn och hänger vid högsätet i långhuset
+  baner: { namn: 'Baner', ett: true, skaffa: RECEPT.baner, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, trasig: { stat: 'banerTrasiga', text: 'Byns baner gick sönder.' },
+    gors: { text: 'Väver ett baner med byns flagga och sätter det på en stång.', stat: 'banerGjorda', forsta: '{namn} vävde byns första baner och satte det på en stång.' } },
   jarnpilar: { namn: 'Järnpilar', grupp: 'pilar', rang: 1, skaffa: RECEPT.jarnpilar, vikt: 0.1, stack: 20, mapp: 'Redskap' }, // steg 13.4.2: skadar mer än flintpilen, och skytten tar dem först (strid.ts)
 } satisfies Record<string, SakDef>;
 

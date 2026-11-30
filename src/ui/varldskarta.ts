@@ -11,6 +11,8 @@ import { durTxt, ejLig, esc, omUngefar } from './hjalp';
 import { ritaPergament } from './pergament';
 import { TECKEN, TECKENPAL, VK, fardTecken, kandaRutor, huvudbynsPlats, Vy, begransa, dra, helaKartan, namnPaKartan, namnUtanKrock, NAMNZOOM, rutaText, rutaVid, zooma, ZOOM_MAX, zoomMin } from './varldbild';
 import { bildDuk } from './bildduk';
+import { FK, flaggPal, flaggRader, FLAGG_DX, FLAGG_DY } from './flaggbild';
+import { byFlagga, flaggNyckel, flaggText, platsFlagga, radensFlagga, type Flagga } from '../sim';
 
 const stil = document.createElement('style');
 stil.textContent = `
@@ -49,11 +51,15 @@ stil.textContent = `
 .vkKronika { position: absolute; top: 6px; left: 6px; max-width: min(420px, calc(100% - 70px)); max-height: 45%; overflow: auto; padding: 4px 8px;
   background: ${farg('kol', 1)}; color: ${farg('ben', 3)}; border: 1px solid ${farg('kol', 3)}; border-radius: 3px; }
 .vkKronika summary { cursor: pointer; }
+.vkFlagga { width: 32px; height: 32px; image-rendering: pixelated; vertical-align: middle; }
 .vkKronika ol { margin: 4px 0 0; padding-left: 0; list-style: none; }
 .vkKronika li.vkBlek { color: ${farg('ben', 1)}; }
 `;
 document.head.appendChild(stil);
 
+// byns flagga som en liten bild (steg 15.5.11), en sparad duk per flagga
+const flaggDukar: Record<string, HTMLCanvasElement> = {};
+function flaggBild(f: Flagga) { const k = flaggNyckel(f); return flaggDukar[k] ??= bildDuk({ w: FK, h: FK, rader: flaggRader(f), pal: flaggPal(f) }); }
 // ett tecken ur TECKEN som en liten bild, åt höger eller spegelvänt åt vänster, en sparad duk per tecken (sällskapen, karavanen
 // och gravarna)
 const teckenDukar: Record<string, HTMLCanvasElement> = {};
@@ -79,9 +85,11 @@ function bilden() {
   if (!vl || !v) return undefined;
   const n = vl.platser?.length ?? 0, vet = s!.bynVet?.t ?? 0, led = vl.ledVer ?? 0, mk = markNr(), mks = mk.join(',');
   const byar = new Map((vl.platser ?? []).filter(p => p.k === 'by').map(p => [p.nr, byTecken(s!, p.nr)] as const)); // byarnas tecken (steg 15.1.80)
-  const bys = [...byar.values()].map(b => `${b.tecken}${b.hallning ?? ''}${b.krig ? 'k' : ''}`).join(',');
+  const flaggor = new Map<number, Flagga>(); // byarnas flaggor (steg 15.5.11), för de byar byn känner
+  for (const p of vl.platser ?? []) if (p.k === 'by') { const r = platsRuta(s!, p.nr), fl = r && (r.egen || r.visshet) ? platsFlagga(s!, p.nr) : undefined; if (fl) flaggor.set(p.nr, fl); }
+  const bys = [...byar.values()].map(b => `${b.tecken}${b.hallning ?? ''}${b.krig ? 'k' : ''}`).join(',') + [...flaggor].map(([k, f]) => `${k}:${flaggNyckel(f)}`).join(',');
   if (!bild || bildFor !== vl || bildPlatser !== n || bildVet !== vet || bildLed !== led || bildMark !== mks || bildByar !== bys) { // och när en led bytt klass (steg 11.5.1) // och när det byn vet räknats om (steg 11.4.7)
-    const b = ritaPergament(vl, v, bynsKarta(s!), mk, byar); // världskartan är pergamentkartan (steg 15.1.187)
+    const b = ritaPergament(vl, v, bynsKarta(s!), mk, byar, flaggor); // världskartan är pergamentkartan (steg 15.1.187)
     bild = document.createElement('canvas'); bild.width = b.w; bild.height = b.h;
     const g = bild.getContext('2d')!, id = g.createImageData(b.w, b.h);
     id.data.set(b.data); g.putImageData(id, 0, 0);
@@ -105,6 +113,7 @@ function ritaSallskap(g: CanvasRenderingContext2D) {
     if (!l) continue;
     if (l.dx) vandrar.set(sl.id, l.dx < 0);
     g.drawImage(teckenBild(fardTecken({ vagn: sl.fordon.length > 0, djur: sl.djur.length > 0 }).tecken, vandrar.get(sl.id) ?? false), Math.round(l.x * VK), Math.round(l.y * VK));
+    const fl = byFlagga(s); g.drawImage(flaggBild(fl), Math.round(l.x * VK) + FLAGG_DX, Math.round(l.y * VK) + FLAGG_DY); // byns flagga över sällskapet (steg 15.5.11)
   }
   const vl = s.varld, v = varldMark(s), kn = bynsKarta(s), kand = vl && v && kn ? kandaRutor(vl, v, kn) : () => true;
   if (vl && v) for (const f of vl.farder ?? []) { // byarnas färder (steg 11.6.6), med tecknet för färdsättet (FARDTECKEN, steg 15.1.79)
@@ -112,6 +121,7 @@ function ritaSallskap(g: CanvasRenderingContext2D) {
     if (!l || !kand(Math.round(l.x), Math.round(l.y))) continue; // en färd i land byn inte känner ritas inte
     const tk = fardTecken({ anfall: !!f.anfall, vagn: !!f.last?.vagnar, djur: !!f.last?.djur }).tecken;
     g.drawImage(teckenBild(tk, l.dx < 0), Math.round(l.x * VK), Math.round(l.y * VK));
+    const fl = radensFlagga(s, f.fran); if (fl) g.drawImage(flaggBild(fl), Math.round(l.x * VK) + FLAGG_DX, Math.round(l.y * VK) + FLAGG_DY); // byns flagga över färden (steg 15.5.11)
   }
 }
 
@@ -318,7 +328,9 @@ function sidaHtml(): string {
   else if (byFlik === 'historia') inne = `${f.grundad !== undefined ? `<div>Grundad år ${f.grundad}${f.ursprung ? ` av folk från ${esc(f.ursprung)}` : ''}${viss(r)}</div>` : `<div>Ursprung ${OKAND}</div>`}${f.historia.length ? `<ul>${f.historia.slice(-30).reverse().map(h => `<li>År ${h.ar}: ${esc(h.text)}</li>`).join('')}</ul>` : '<div class="vkOkand">Byn har inte hört något om den i världens krönika</div>'}`;
   else inne = r.egen ? '<div>Den egna byn</div>' : f.forb ? `<table><tr><th>Hållning</th><td>${f.forb.hallning ? `${esc(f.forb.hallning)} (${f.forb.inst})${viss(r)}` : OKAND}</td></tr><tr><th>Krig eller fred</th><td>${f.forb.lage ? esc(f.forb.lage) : 'Ingetdera'}</td></tr><tr><th>Räder</th><td>${f.forb.rader}</td></tr><tr><th>Vägen dit</th><td>${f.forb.dygn !== undefined ? `${durTxt(f.forb.dygn * DAY)} till fots` : 'Ingen känd väg'}</td></tr></table>` : OKAND;
   const namn = BYFLIKAR.find(x => x.id === byFlik)!.namn;
-  return `<div><b>${esc(r.sort)} ${esc(r.namn)}</b>${viss(r)}</div>${flikar}<div class="vkFlikNamn vkOkand">${namn}</div>${inne}`;
+  const fl = r.egen || r.visshet ? platsFlagga(s, valt!.by!) : undefined; // byns flagga i rutan (steg 15.5.11)
+  const flagga = fl ? `<img class="vkFlagga" src="${flaggBild(fl).toDataURL()}" alt="${esc(flaggText(fl))}" title="${esc(flaggText(fl))}"> ` : '';
+  return `<div>${flagga}<b>${esc(r.sort)} ${esc(r.namn)}</b>${viss(r)}</div>${flikar}<div class="vkFlikNamn vkOkand">${namn}</div>${inne}`;
 }
 // sällskapets ruta (steg 11.5.12 och 12.1.31): vilka som går, vart, varför, packningen och dagboken från vägen, det senaste
 // först; dagbokens tecken är bildstilens symboler (symboler.ts byter emojin) och säger sitt namn vid tryck

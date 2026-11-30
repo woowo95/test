@@ -23,6 +23,7 @@ export const VARLDSHANDELSER = {
   utpost: { namn: 'Utpost', stor: false, text: '{by} satte upp utposten {mot} vid {plats}' },
   handelslager: { namn: 'Handelsläger', stor: false, text: '{by} slog upp handelslägret {mot}' },
   rad: { namn: 'Räd', stor: false, text: '{by} gjorde en räd mot {mot}' },
+  baner: { namn: 'Baner taget', stor: false, text: '{by} tog banret från {mot}' }, // banret som byte (steg 15.5.14, baner.ts)
   platsbygge: { namn: 'Bygge på leden', stor: false, text: '{by} byggde {plats}' },
   fardDod: { namn: 'Död på vägen', stor: false, text: 'Folk från {by} dog på vägen' }, // en färd från en by (steg 15.1.87)
   fardRan: { namn: 'Rån på vägen', stor: false, text: 'Rövare från {mot} stoppade en färd från {by}' },

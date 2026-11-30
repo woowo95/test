@@ -1,0 +1,186 @@
+// Scenarier för fas 15, grupp 47 (byns flagga, banret, banret som byte och merkesmannen, steg 15.5.11–15.5.14).
+import * as SIM from '../../sim';
+import { SCENARIER, klockan, kor, medBank, testBy } from './hjalp';
+import { readFileSync } from 'node:fs';
+import { FK, FLAGGMOTIV, flaggPal, flaggRader } from '../../ui/flaggbild';
+import { ritaPergament } from '../../ui/pergament';
+import { PALETT } from '../../palett';
+
+const PAL = new Set(PALETT.flatMap(r => r.toner));
+
+SCENARIER.flagga = {
+  text: 'Steg 15.5.11: byns flagga sätts ihop ur FLAGGDELAR (form, kant, fält och motiv) ur byns frö och historia, med de färger byn färgat i. Två byar med olika frö får olika flaggor, samma by får samma flagga i spelet och i ikappräkningen, en by som fällt en björn kan få björnen som motiv, och flaggan ritas i paletten på världskartan, över färderna och i byns ruta',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    // olika frö: huvudbyn med 40 frön och byarna i världen
+    const nycklar = new Set<string>(), utan = SIM.cloneState(s); delete utan.bjornFalld; if (utan.stat) delete utan.stat.bjornDodadIStrid;
+    for (let i = 0; i < 40; i++) { const t = SIM.cloneState(utan); t.seed = s.seed + i * 7919; nycklar.add(SIM.flaggNyckel(SIM.flaggaNu(t))); }
+    const rader = (vl.rader ?? []).filter(r => r.nr !== vl.huvud), radNyck = new Set(rader.map(r => SIM.flaggNyckel(SIM.radFlagga(vl, r))));
+    const a = SIM.cloneState(s); a.seed = s.seed + 1;
+    // samma by: samma flagga efter sparningen, och flaggan drar inget ur slumpen
+    const f0 = SIM.flaggNyckel(SIM.byFlagga(s)), rng0 = JSON.stringify(s.rngs);
+    const sparad = SIM.cloneState(s), f1 = SIM.flaggNyckel(SIM.byFlagga(sparad));
+    // björnen: en by som fällt en björn har björnen bland motiven, och många frön ger den björnen
+    const med = SIM.cloneState(utan); med.bjornFalld = SIM.yearNo(med, med.now);
+    let bjorn = 0;
+    for (let i = 0; i < 20; i++) { const t = SIM.cloneState(med); t.seed = s.seed + i * 104729; if (SIM.flaggaNu(t).motiv === 'bjorn') bjorn++; }
+    // färgerna: ofärgad utan färgning, de färger byn färgat i annars
+    const ofargad = SIM.cloneState(s); for (const f of SIM.FARG_LIST) if (ofargad.stat) delete ofargad.stat['fargat_' + f];
+    const rod = SIM.cloneState(ofargad); (rod.stat ??= {}).fargat_rott = 3;
+    const fo = SIM.flaggaNu(ofargad), fr = SIM.flaggaNu(rod);
+    // bilden: alla former och motiv är platshållare i 16 × 16 i paletten, och formerna skiljer sig
+    const alla = Object.keys(SIM.FLAGGDELAR.form).flatMap(form => Object.keys(SIM.FLAGGDELAR.kant).flatMap(kant => Object.keys(SIM.FLAGGDELAR.falt).flatMap(falt => Object.keys(SIM.FLAGGDELAR.motiv).map(motiv => ({ form, kant, falt, motiv, f1: 'rott', f2: 'blatt' } as SIM.Flagga)))));
+    const form = alla.every(f => { const r = flaggRader(f), p = flaggPal(f); return r.length === FK && r.every(x => x.length === FK && [...x].every(c => c === '.' || (p[c] && PAL.has(p[c])))); });
+    const formBild = new Set(Object.keys(SIM.FLAGGDELAR.form).map(k => flaggRader({ ...alla[0], form: k, motiv: 'runa' }).join('')));
+    const motivOk = Object.keys(SIM.FLAGGDELAR.motiv).every(k => FLAGGMOTIV[k]?.length === 7 && FLAGGMOTIV[k].every(r => r.length === 7));
+    // världskartan: byns flagga ritas vid byn
+    const v = SIM.varldMark(s)!, hb = (vl.platser ?? []).find(p => p.by === vl.huvud)!;
+    const b0 = ritaPergament(vl, v, undefined, []), b1 = ritaPergament(vl, v, undefined, [], undefined, new Map([[hb.nr, SIM.byFlagga(s)]]));
+    let skiljer = 0;
+    for (let i = 0; i < b0.data.length; i += 4) if (b0.data[i] !== b1.data[i] || b0.data[i + 1] !== b1.data[i + 1]) skiljer++;
+    const kod = readFileSync(new URL('../../ui/varldskarta.ts', import.meta.url), 'utf8');
+    return [
+      [`olika frön ger olika flaggor i en by utan minnen (${nycklar.size} av 40), och byarna i världen olika (${radNyck.size} av ${rader.length})`, nycklar.size >= 30 && radNyck.size >= Math.min(rader.length, Math.ceil(rader.length * 0.7))],
+      ['två byar med olika frö har olika flaggor', SIM.flaggNyckel(SIM.flaggaNu(a)) !== SIM.flaggNyckel(SIM.flaggaNu(s))],
+      [`samma by får samma flagga efter sparningen (${SIM.flaggText(SIM.byFlagga(s))}), och flaggan drar inget ur slumpen`, f0 === f1 && JSON.stringify(s.rngs) === rng0],
+      [`en by som fällt en björn har björnen bland motiven, och får den ibland (${bjorn} av 20 frön)`, SIM.flaggMotiv(med).includes('bjorn') && !SIM.flaggMotiv(utan).includes('bjorn') && bjorn >= 3],
+      [`utan färgning är flaggan ofärgad (${SIM.flaggText(fo)}), och en by som färgat rött får rött (${SIM.flaggText(fr)})`, fo.f1 === undefined && fo.f2 === undefined && fr.f1 === 'rott' && fr.falt === 'en'],
+      [`varje flagga är 16 × 16 punkter i paletten (${alla.length} flaggor), formerna skiljer sig och varje motiv har en platshållare`, form && formBild.size === Object.keys(SIM.FLAGGDELAR.form).length && motivOk],
+      [`flaggan ritas vid byn på världskartan (${skiljer} punkter)`, skiljer >= 40],
+      ['kartan ritar flaggan över färderna och sällskapen och i byns ruta', /radensFlagga\(s, f\.fran\)/.test(kod) && /byFlagga\(s\); g\.drawImage\(flaggBild/.test(kod) && /class="vkFlagga"/.test(kod)],
+    ];
+  },
+};
+
+// en testby med en vävstol, någon som kan väva och ylle och virke till ett baner; hotad: tre strider de senaste dygnen och Fejd
+export const banerBy = (hotad: boolean) => {
+  const s = SIM.cloneState(testBy(10)); klockan(s, 9);
+  if (!SIM.stationerOf(s).some(t => t.k === 'vavstol' && SIM.isKlar(t))) medBank(s, 'vavstol');
+  for (const p of SIM.living(s)) if (SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen) (p.tek ??= {}).vavstol = 1;
+  s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga;
+  SIM.setAmount(s, 'ylle', Math.max(SIM.amountOf(s, 'ylle'), 6)); SIM.setAmount(s, 'virke', Math.max(SIM.amountOf(s, 'virke'), 10));
+  s.stridRapporter = hotad ? [0, 1, 2].map(i => ({ t: s.now - i * SIM.HOUR, orsak: 'rovare', n: 4 })) : [];
+  s.seder.v.fejd = hotad ? 1 : -0.5;
+  if (!hotad) { s.vargar = []; delete s.rovare; delete s.bjornJakt; } // inga rovdjur eller rövare nära
+  return s;
+};
+SCENARIER.baner = {
+  lang: true,
+  text: 'Steg 15.5.12: banret är byns flagga som en sak, vävd av ylle vid vävstolen och satt på en stång, ägt av byn, med ett värde i projekten som växer med hotet och seden Fejd. En hotad by med vävstol och ylle väver ett baner, och en fridfull by väver det sällan',
+  kor: () => {
+    const h = banerBy(true), f = banerBy(false);
+    const vh = SIM.projektVarde(h, 'baner'), vf = SIM.projektVarde(f, 'baner');
+    // tre dygn (tre år i spelet) med hotet kvar: striderna flyttas med klockan
+    const halla = (s: SIM.State) => { if (s.stridRapporter?.length) for (const r of s.stridRapporter) r.t = Math.max(r.t, s.now - SIM.HOUR); };
+    kor(h, 72, halla); kor(f, 72);
+    const bh = SIM.banerOf(h), bf = SIM.banerOf(f), b = bh[0];
+    const r = SIM.RECEPT.baner, d = SIM.SAKER.baner!;
+    const ls = SIM.stationerOf(h).find(t => t.k === 'hogsate' || t.k === 'vapenstall');
+    return [
+      [`receptet: ylle och en stång av virke vid vävstolen (${Object.entries(r.av ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')}, ${r.min} minuter)`, !!r.av?.ylle && !!r.av?.virke && r.min <= 5 && SIM.stationDef('vavstol')!.bara!.includes('baner') && !!d.redskap],
+      [`värdet i projekten växer med hotet och Fejd (${vh.toFixed(3)} mot ${vf.toFixed(3)})`, vh > 3 * vf],
+      [`den hotade byn vävde ett baner på tre dygn (${bh.length})`, bh.length >= 1],
+      [`den fridfulla byn vävde inget (${bf.length})`, bf.length === 0],
+      [`banret ägs av byn och bär flaggan (${b?.flagga ? SIM.flaggText(b.flagga) : 'ingen'}), som blir byns`, !!b && b.agare === SIM.BYN && !!b.flagga && SIM.flaggNyckel(SIM.byFlagga(h)) === SIM.flaggNyckel(b.flagga)],
+      [`banret hänger vid högsätet i långhuset eller vapenstället i hirdhuset när de finns (${ls ? (SIM.stationerOf(h).find(t => t.id === b?.vid)?.k ?? `vid ${b?.vid}`) : 'inget av dem'})`, !ls || ['hogsate', 'vapenstall'].includes(SIM.stationerOf(h).find(t => t.id === b?.vid)?.k ?? '')],
+      ['högsätet och vapenstället har plats för banret', !!SIM.stationDef('hogsate')!.vid?.baner && !!SIM.stationDef('vapenstall')!.vid?.baner],
+    ];
+  },
+};
+
+SCENARIER.banerbyte = {
+  text: 'Steg 15.5.14: ett baner som tas i strid blir en trofé hos vinnarna, som ger en stolt tanke hos den som ser det, och en skam hos förlorarna, med en rad i krönikan, ett rykte i världens krönika och en sämre relation till byn som tog det. Byn som förlorat sitt baner vill väva ett nytt',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga; delete s.banerForlust;
+    const rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
+    // byns eget baner
+    const eget = SIM.newTing(s, 'baner', 1, SIM.BYN); eget.flagga = SIM.flaggaNu(s); s.flagga = eget.flagga;
+    const v0 = SIM.projektVarde(s, 'baner'), rel0 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, bk0 = (s.hist?.kronika ?? []).length;
+    // rövarna från grannbyn tar det (taEn i rovare.ts)
+    s.ting = s.ting!.filter(t => t !== eget);
+    SIM.ROVAT.baner(s, { ur: rad.nr } as SIM.Rovarflock, eget);
+    const skam = SIM.living(s).filter(p => !p.gast && p.thoughts.some(t => t.k === 'banerSkam')).length;
+    const rel1 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, v1 = SIM.projektVarde(s, 'baner');
+    const rykte = (vl.kronika ?? []).find(h => h.k === 'baner' && h.by === rad.nr && h.mot === vl.huvud);
+    const krona = (s.hist?.kronika ?? []).slice(bk0).some(k => /tog byns baner/.test(k[1]));
+    // byn tar ett baner från grannbyn: en trofé med deras flagga, som byn äger
+    const relT0 = SIM.relation(vl, rad.nr, vl.huvud!) ?? 0;
+    const tr = SIM.banerTrofe(s, rad.nr);
+    const relT1 = SIM.relation(vl, rad.nr, vl.huvud!) ?? 0;
+    const deras = SIM.flaggNyckel(SIM.radFlagga(vl, rad));
+    // trofén räknas inte som byns eget: byn vill fortfarande ha ett eget
+    const brist = SIM.PROJEKT.baner.brist(s);
+    // den som är vaken i rummet där trofén hänger blir stolt
+    const p = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    let rum = SIM.roomAt(s, Math.floor(p.x), Math.floor(p.y));
+    if (!rum) { const h = (s.hus ?? []).find(x => x.klar); if (h) for (let y = h.y; y < h.y + h.h && !rum; y++) for (let x = h.x; x < h.x + h.w && !rum; x++) if (SIM.roomAt(s, x, y)) { rum = SIM.roomAt(s, x, y); p.x = x + 0.5; p.y = y + 0.5; } }
+    p.task = undefined; p.thoughts = p.thoughts.filter(t => t.k !== 'banerStolt');
+    Object.assign(tr, { x: Math.floor(p.x), y: Math.floor(p.y) });
+    SIM.banerTimme(s);
+    const stolt = p.thoughts.find(t => t.k === 'banerStolt');
+    return [
+      [`skammen: alla i byn skäms (${skam} av ${SIM.living(s).filter(q => !q.gast).length})`, skam === SIM.living(s).filter(q => !q.gast).length && skam > 0],
+      [`en rad i byns krönika och ett rykte i världens krönika (${rykte ? SIM.varldHandelseText(vl, rykte) : 'inget'})`, krona && !!rykte],
+      [`byns syn på dem som tog det sjunker (${rel0} till ${rel1})`, rel1 < rel0],
+      [`byn vill väva ett nytt: värdet i projekten växer (${v0.toFixed(3)} till ${v1.toFixed(3)})`, v1 > v0],
+      [`trofén bär deras flagga och ägs av byn (${tr.flagga ? SIM.flaggText(tr.flagga) : 'ingen'})`, tr.agare === SIM.BYN && tr.trofe === rad.nr && !!tr.flagga && SIM.flaggNyckel(tr.flagga) === deras],
+      [`förlorarnas syn på byn sjunker (${relT0} till ${relT1})`, relT1 < relT0],
+      [`trofén räknas inte som byns eget baner (bristen ${brist.toFixed(2)})`, brist > 0],
+      [`den som ser trofén i rummet blir stolt (${stolt?.text ?? 'ingen tanke'})`, !!rum && !!stolt && stolt.v > 0],
+    ];
+  },
+};
+
+type K = SIM.Uppstallning['kampar'][number];
+const mk = (id: number, sida: 0 | 1, vapen: SIM.Vapen, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 20, smidighet: 10, skicklighet: 10, ...st }, vapen, klader: [], fart: 1, x: sida ? 11 : 9, y: 7, ...o });
+const stridar = (avsikt: SIM.Avsikt, k: K[], n: number, fro = 5) => Array.from({ length: n }, (_, i) => SIM.stridTillSlut(SIM.nyStrid({ avsikt, w: 20, h: 14, kampar: k }, i * 7919 + fro)));
+SCENARIER.merkesman = {
+  lang: true,
+  text: 'Steg 15.5.13: att bära banret är en roll i striden, och banret ger mod 0,1 till dem på bärarens sida inom 8 rutor, i registret MODGIVARE. Faller bäraren sjunker sidans mod, och den som tar upp det ger modet tillbaka och får anseende. Tre mot tre 200 gånger: sidan med ett baner flyr mer sällan, och modet sjunker när bäraren faller',
+  kor: () => {
+    const tre = (baner: boolean): K[] => [
+      mk(1, 0, 'kniv', { y: 5, ...(baner ? { baner: 0 as const } : {}) }, { mod: 6 }), mk(2, 0, 'kniv', { y: 7 }, { mod: 6 }), mk(3, 0, 'kniv', { y: 9 }, { mod: 6 }),
+      mk(4, 1, 'kniv', { y: 5 }, { mod: 8 }), mk(5, 1, 'kniv', { y: 7 }, { mod: 8 }), mk(6, 1, 'kniv', { y: 9 }, { mod: 8 }),
+    ];
+    const flyr = (sts: SIM.Strid[]) => sts.reduce((a, st) => a + st.logg.filter(r => (r.h === 'flykt' || r.h === 'ger' || r.h === 'avstar') && (r.a === 2 || r.a === 3)).length, 0);
+    const med = stridar('skada', tre(true), 200), utan = stridar('skada', tre(false), 200);
+    const upp = med.reduce((a, st) => a + st.logg.filter(r => r.h === 'banerUpp').length, 0), tas = med.reduce((a, st) => a + st.logg.filter(r => r.h === 'banerTas').length, 0), faller = med.reduce((a, st) => a + st.logg.filter(r => r.h === 'banerFaller').length, 0);
+    const traffad = (sts: SIM.Strid[]) => sts.reduce((a, st) => a + st.logg.filter(r => r.sl && r.b === 1).length, 0) / Math.max(1, sts.reduce((a, st) => a + st.logg.filter(r => r.sl && (r.b === 2 || r.b === 3)).length, 0));
+    // modet sjunker när bäraren faller: de andras mod direkt efter hens fall
+    const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(true) }, 3), st2 = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(false) }, 3);
+    for (const x of [st, st2]) { x.kampar.find(k => k.id === 1)!.blod = 0; SIM.stridSteg(x); }
+    const sjunk = st2.kampar.find(k => k.id === 2)!.modNu - st.kampar.find(k => k.id === 2)!.modNu;
+    // en vän står bredvid när bäraren faller och fienden är långt borta: hen tar upp banret och ger de andra modet tillbaka
+    const nara = SIM.nyStrid({ avsikt: 'skada', w: 30, h: 14, kampar: [mk(1, 0, 'kniv', { x: 5, y: 7, baner: 0 }), mk(2, 0, 'kniv', { x: 5, y: 8 }), mk(3, 0, 'kniv', { x: 5, y: 10 }), mk(4, 1, 'kniv', { x: 28, y: 7 }), mk(5, 1, 'kniv', { x: 28, y: 9 })] }, 11);
+    nara.kampar.find(k => k.id === 1)!.blod = 0; SIM.stridSteg(nara);
+    const efterFall = nara.kampar.find(k => k.id === 3)!.modNu;
+    for (let i = 0; i < 40 && !nara.logg.some(r => r.h === 'banerUpp'); i++) SIM.stridSteg(nara);
+    const tog = nara.kampar.find(k => k.baner === 0), tillbaka = nara.kampar.find(k => k.id === 3)!.modNu - efterFall;
+    // på kartan: den bybo som är bäst att bära banret och står nära tar det med sig, och har det i handen i striden
+    const s = SIM.cloneState(testBy(10));
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'baner');
+    const vuxna = SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const b = SIM.newTing(s, 'baner', 1, SIM.BYN); b.flagga = SIM.flaggaNu(s); b.x = vuxna[0].x; b.y = vuxna[0].y;
+    for (const p of vuxna) { p.x = b.x; p.y = b.y; }
+    for (const f of SIM.STRIDSTART) f(s, 'skada', [vuxna, []], { typ: 'rovare', egen: true, flock: 0 } as SIM.Efter);
+    const bast = [...vuxna].sort((x, y) => SIM.merkesVarde(s, y) - SIM.merkesVarde(s, x) || x.id - y.id)[0];
+    const bar = vuxna.find(p => p.id === b.hos), kb = bar && SIM.personKampe(s, bar, 1, 0, bar.x, bar.y);
+    // ett gäng från en by i världen har sin bys baner med sig
+    const vl = s.varld!, rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
+    SIM.rovarnaKommer(s, 3, true, undefined, undefined, rad);
+    const rov = SIM.rovarna(s, s.rovareFler?.length ? s.rovareFler[s.rovareFler.length - 1] : s.rovare!), gb = (s.gastTing ?? []).find(t => t.k === 'baner');
+    const rb = gb && rov.find(r => r.id === gb.agare), krb = rb && SIM.personKampe(s, rb, 9, 1, rb.x ?? 0, rb.y ?? 0);
+    return [
+      [`registret har banret (${Object.keys(SIM.MODGIVARE).join(', ')})`, !!SIM.MODGIVARE.baner && SIM.MODTAL.baner === 0.1 && SIM.MODTAL.banerRack === 8],
+      [`sidan med ett baner flyr och ger upp mer sällan (${flyr(med)} mot ${flyr(utan)} gånger på 200 strider)`, flyr(med) < flyr(utan)],
+      [`modet sjunker när bäraren faller (${sjunk.toFixed(2)} lägre)`, sjunk > 0.1],
+      [`banret föll ${faller} gånger på 200 strider och togs upp ${upp + tas} gånger (${upp} av en vän)`, faller > 0 && upp + tas > 0],
+      [`en vän bredvid tar upp banret (${tog?.namn ?? 'ingen'}) och ger de andra modet tillbaka (${tillbaka.toFixed(2)})`, tog?.id === 2 && tillbaka >= SIM.MODTAL.banerFaller - 0.05],
+      [`fienden går mot banret: bäraren träffas oftare än de andra (${traffad(med).toFixed(2)} mot ${traffad(utan).toFixed(2)} per träff på de två andra)`, traffad(med) > traffad(utan)],
+      [`den bästa bybon nära banret tar det med sig (${bar?.name ?? 'ingen'}, bäst: ${bast.name})`, !!bar && bar.id === bast.id],
+      [`bäraren har banret i handen och ingen sköld (baner ${kb?.baner}, sköld ${kb?.skold ?? 'ingen'})`, kb?.baner === 0 && !kb.skold],
+      [`gänget från ${rad.namn} har sin bys baner med sig (${gb?.flagga ? SIM.flaggText(gb.flagga) : 'inget'}), och den som bär det är merkesman`, !!gb && SIM.flaggNyckel(gb.flagga!) === SIM.flaggNyckel(SIM.radFlagga(vl, rad)) && krb?.baner === 1],
+    ];
+  },
+};

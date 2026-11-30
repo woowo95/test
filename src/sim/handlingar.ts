@@ -230,6 +230,7 @@ const DEF = {
   vava_ull: { namn: 'Väver ylletyg', slag: 'hantverk', hantverk: true, fardighet: 'vavning', verb: 'väver', plats: 'station' },
   sy_ridsadel: { namn: 'Syr en ridsadel', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // vid slöjdbänken (steg 11.11.4)
   sy_packsadel: { namn: 'Syr en packsadel', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // vid slöjdbänken (steg 11.11.3)
+  baner: { namn: 'Väver ett baner', slag: 'hantverk', hantverk: true, fardighet: 'vavning', verb: 'väver', plats: 'station' }, // vid vävstolen (steg 15.5.12, baner.ts)
   sy_talt: { namn: 'Syr ett tält', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // vid slöjdbänken (steg 11.11.1)
   gor_leksak: { namn: 'Täljer en leksak', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' }, // steg 7.5.4; vid snickarbänken om byn har en (steg 9.4.5), annars vid elden
   snara: { namn: 'Gör en snara', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // vid fångstbänken (steg 7.5.10)

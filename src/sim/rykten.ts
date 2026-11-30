@@ -264,6 +264,7 @@ const HDEF = {
   pynt: { i: 'smakfull', vikt: 1, text: 'har pyntat sin sovplats med {sak}' }, // steg 4.3.4: vikten gånger pyntets (PYNT.syn i pynt.ts)
   // händelserna från de nya systemen (steg 12.1.134)
   forsvarade: { i: 'forsvarare', vikt: 0.4, text: 'stod kvar och slogs när rövarna kom', prestation: true },
+  banerUpp: { i: 'forsvarare', vikt: 0.4, text: 'tog upp banret när bäraren föll', prestation: true }, // merkesmannen (steg 15.5.13, baner.ts)
   sprang: { i: 'feg', vikt: 0.3, text: 'sprang när rövarna kom' },
   botade: { i: 'botare', vikt: 0.4, text: 'botade {om}', prestation: true },
   vardDog: { i: 'daligLakare', vikt: 0.3, text: 'vårdade {om}, som dog ändå' },

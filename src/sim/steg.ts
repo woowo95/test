@@ -145,6 +145,7 @@ import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
 import { allaTing, type Ting } from './agande';
 import { och } from './ord';
 import { stepPynt } from './pynt';
+import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, stationFlytta, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
 import { forbrukTimme, forradAv, materialTak, underBuffert, villHaAv, ostKrok } from './forradsmal';
@@ -577,6 +578,7 @@ export const TAKTER: Takt[] = [
   { namn: 'stepPaborjat', sek: 3600, fn: s => { stepPaborjat(s); } },
   { namn: 'stepStationer', sek: 3600, fn: s => { stepStationer(s); } },
   { namn: 'stepPynt', sek: 3600, fn: (s, dt) => { stepPynt(s, dt / HOUR_S); } },
+  { namn: 'banren', sek: 3600, fn: s => banerTimme(s) }, // den som ser ett baner byn tagit blir stolt (baner.ts, steg 15.5.14)
   { namn: 'färgsmaken', sek: 3600, fn: (s, dt) => { stepFargsmak(s, dt / HOUR_S); } }, // var smaken för en färg kommer ifrån (farg.ts, steg 13.3.5)
   { namn: 'stepKrukor', sek: 3600, fn: (s, dt) => { stepKrukor(s, dt); } },
   { namn: 'protesTimme', sek: 3600, fn: s => { protesTimme(s); } },
