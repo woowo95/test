@@ -17,6 +17,7 @@ export const FORVANTAN = balans('forvantan', {
   rik: 0.08, rikNormal: 150, // varje fördubbling av rikedomen lägger till så här mycket, räknat från så här mycket silvers värde
   ledare: 0.15, prast: 0.08, // ämbetena
   kand: 0.1, kandFull: 10, // kändheten: hur starkt byn minns en (ryktbarhet), full vid så här mycket
+  rang: 0.1, // seden Rang (steg 15.3.5): i en by helt åt Envälde förväntar sig var och en så här mycket mer, helt åt Folkstyre (lika värde) så mycket mindre
   min: 0.05, max: 0.8,
   tanke: 0.3, // så mycket (humör) väger en hel finhet över eller under förväntan
   minst: 0.05, // en skillnad mindre än så här märks inte
@@ -25,7 +26,8 @@ export const FORVANTAN = balans('forvantan', {
 export function forvantanAv(s: State, p: Person): number {
   const tr = troOf(s, p.tro);
   const stallning = (s.styre?.ledare === p.id && alive(p) ? FORVANTAN.ledare : 0) + (tr && prastOf(s, tr) === p ? FORVANTAN.prast : 0) + FORVANTAN.kand * Math.min(1, ryktbarhet(s, p.id).r / FORVANTAN.kandFull);
-  return clamp(FORVANTAN.grund + FORVANTAN.rik * Math.log2(Math.max(1, p.forv?.w ?? FORVANTAN.rikNormal) / FORVANTAN.rikNormal) + stallning, FORVANTAN.min, FORVANTAN.max);
+  const rang = FORVANTAN.rang * clamp(s.seder.v.rang ?? 0, -1, 1); // byns sed Rang (steg 15.3.5)
+  return clamp(FORVANTAN.grund + FORVANTAN.rik * Math.log2(Math.max(1, p.forv?.w ?? FORVANTAN.rikNormal) / FORVANTAN.rikNormal) + stallning + rang, FORVANTAN.min, FORVANTAN.max);
 }
 // var timme: vad var och en förväntar sig. Barnen har den av föräldrarna (den som förväntar sig mest)
 export function forvantanTimme(s: State) {

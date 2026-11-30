@@ -119,3 +119,20 @@ SCENARIER.lastdorr = {
     ];
   },
 };
+
+// rangen i förväntan på rummen (steg 15.3.5)
+SCENARIER.rangfinhet = {
+  text: 'Steg 15.3.5: seden Rang väger in i förväntan på rummens finhet: i en by åt Envälde förväntar sig folk mer av rummen, och i en by åt Folkstyre (lika värde) nöjer de sig med mindre; samma rum blir för enkelt för den ena och finare än väntat för den andra',
+  kor: () => {
+    const s = SIM.createState(5, START);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !q.gast)!;
+    const med = (r: number) => { s.seder.v.rang = r; return SIM.forvantanAv(s, p); };
+    const mitt = med(0), hog = med(1), lag = med(-1);
+    // samma rum (finheten mitt emellan): för enkelt i Envälde, finare än väntat i Folkstyre
+    const fin = (hog + lag) / 2, d = (f: number) => fin - f;
+    return [
+      [`förväntan i Envälde ${hog.toFixed(2)}, i mitten ${mitt.toFixed(2)}, i Folkstyre ${lag.toFixed(2)}`, hog > mitt && mitt > lag && Math.abs(hog - mitt - SIM.FORVANTAN.rang) < 1e-9],
+      [`ett rum med finheten ${fin.toFixed(2)} är för enkelt i Envälde (${d(hog).toFixed(2)}) och finare än väntat i Folkstyre (${d(lag).toFixed(2)})`, d(hog) <= -SIM.FORVANTAN.minst && d(lag) >= SIM.FORVANTAN.minst],
+    ];
+  },
+};
