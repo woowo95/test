@@ -332,6 +332,7 @@ for (const art of DJURARTER) MEDAN[art.act] ??= (s, p, _t, dtSec) => {
   if (!a) { if (p.task) p.task.until = s.now; return; }
   bearbeta(s, p, a, dtSec / HOUR_S);
 };
+MEDAN.rusa = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; if (t.tool) taRusmedel(s, p, t.tool as RusmedelId); } }; // rusmedlet på kvällen (steg 15.6.3, syner.ts), som drycken
 MEDAN.grilla = (s, p, _t, dtSec) => grilla(s, p, dtSec / HOUR_S); // grillen över elden (matlagning.ts)
 KLAR.koka_mat = (s, p) => kokaKlar(s, p); KLAR.gropa = (s, p, t) => gropKlar(s, p, t.ref); // kokgropen (steg 10.7.28)
 KLAR.sopor = (s, p) => soporKlar(s, p);
@@ -1907,7 +1908,7 @@ import { stepStationsEld } from './stationseld';
 import { vatskorTimme } from './vatskor';
 import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';
 import { rusSteg } from './rus';
-import { synerSteg } from './syner';
+import { synerSteg, taRusmedel, type RusmedelId } from './syner';
 import { latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
 import { skrammaKlar, staketKlar } from './odling';
 // den rikaste röllekan (eller ängsblomman, steg 10.7.3) på rutan eller bredvid den som samlar (steg 9.7.15): den plockas på

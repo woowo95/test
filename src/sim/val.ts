@@ -13,6 +13,7 @@ import { flintaTillVerktyg } from './redskap';
 import { VATSKOR, type VatskaId, ar_vatska, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
 import { budHindrar } from './kyrka';
 import { RUS, kvallsDryck, kvallsVikt, rusAv } from './rus';
+import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, type RusmedelId } from './syner';
 import { forbrukat, lagerPabud } from './forradsmal';
 import { grundvarde } from './varde';
 import { narStridVal } from './kartstrid';
@@ -1579,7 +1580,7 @@ export interface FritidC {
   why: string; // skälet till handarbetet
   at: { x: number; y: number }; // där hen skulle skriva
   fara: ReturnType<typeof dangers>;
-  dr?: ReturnType<typeof kvallsDryck>; kund?: Erbjudande; fb?: ReturnType<typeof besokVal>; gb?: ReturnType<typeof gravbesokVal>; sk?: ReturnType<typeof skrivVal>; la?: ReturnType<typeof lasVal>;
+  dr?: ReturnType<typeof kvallsDryck>; rm?: RusmedelId; kund?: Erbjudande; fb?: ReturnType<typeof besokVal>; gb?: ReturnType<typeof gravbesokVal>; sk?: ReturnType<typeof skrivVal>; la?: ReturnType<typeof lasVal>;
 }
 export interface FritidRad {
   id: string;
@@ -1710,6 +1711,10 @@ export const FRITID: readonly FritidRad[] = [
   { id: 'dryck', nar: 'natt', kraver: 'en dryck med alkohol och att vara hemma', ger: 'rus och humör', drar: 'lusten till rus: humöret, vanan och sederna', akt: ['dryck'],
     vikt: c => (c.dr = kvallsDryck(c.s, c.p, hemma(c.s, c.p))) ? kvallsVikt(c.s, c.p) : 0,
     gor: c => { const d = c.dr!, v = c.v; v.spot = { x: c.p.x, y: c.p.y }; v.dur = 0; v.tool = d; return set(v, 'dryck', `Dricker ${VATSKOR[d].namn.toLowerCase()} vid elden`); } },
+  // ett rusmedel på kvällen (steg 15.6.3, syner.ts): flugsvampen eller bolmörtsdrycken, för den vuxne som är hemma när byn har något, efter lusten till rus
+  { id: 'rusmedel', nar: 'natt', kraver: 'ett rusmedel (flugsvamp eller bolmört) och att vara hemma', ger: 'syner och ett starkt humör', drar: 'lusten till rus: humöret, vanan och sederna', akt: ['rusa'],
+    vikt: c => (c.rm = rusmedelVal(c.s, c.p, hemma(c.s, c.p))) ? rusmedelVikt(c.s, c.p) : 0,
+    gor: c => { const v = c.v, sp = rusmedelPlats(c.s, c.p, c.rm!); if (!sp) return false; v.spot = sp; v.dur = SYN.taMin * MIN; v.tool = c.rm!; return set(v, 'rusa', `Tar ${RUSMEDEL[c.rm!].bf} när det är mörkt`); } },
   // en dryck hos den som säljer (steg 14.1.6, kassa.ts): lusten till rus och det kunden vinner på köpet
   { id: 'krog', nar: 'natt', kraver: 'ett företag som säljer dryck, och att kunna betala', ger: 'rus, humör och sällskap', drar: 'lusten till rus och priset', akt: ['koaDisk'],
     vikt: c => { if (!c.s.foretag?.length || c.a < ALDER.vuxen || rusAv(c.p) >= RUS.mest || budHindrar(c.s, c.p, 'ingetRus')) return 0; c.kund = erbjudandet(c.s, c.p, 'dryck'); return c.kund ? kvallsVikt(c.s, c.p) * (1 + c.kund.net) : 0; },

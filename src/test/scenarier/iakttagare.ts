@@ -192,7 +192,7 @@ for (const [ks, why] of [
   [['jarnpilar', 'smida_pilar'], 'järnpilarna (steg 13.4.2) smids vid smedjan av den som kan Pilbåge, en sen teknik; scenariot jarnpil prövar dem'],
   [['tjara'], 'tjäran (steg 13.5.1) stryks på trä som står ute när skyddet sparar mer än tjäran kostar, och testbyarna har få väggar av timmer och få bryggor; scenariot tjara prövar det'],
   [['syra_kal', 'syra_fisk', 'syrning', 'surkal', 'surfisk', 'torrsvamp', 'torrappel', 'torrrolleka'], 'syrningen (steg 13.6.2) är en teknik på nivå 4 som kommer genom försök, och torkningen av svamp, äpplen och rölleka (13.6.1) bara när byn har överskott; scenarierna syrat och torkat prövar dem'],
-  [['flugsvamp', 'torrflugsvamp', 'bolmort', 'koka_bolmort'], 'rusmedlen (steg 15.6.1–15.6.2): flugsvampen plockas bara på hösten och torkas när byn har en torkställning, bolmörten växer nära elden och kokas bara i örtköket; scenarierna flugsvamp och bolmort prövar dem'],
+  [['flugsvamp', 'torrflugsvamp', 'bolmort', 'koka_bolmort', 'rusa'], 'rusmedlen (steg 15.6.1–15.6.3): flugsvampen plockas bara på hösten och torkas när byn har en torkställning, bolmörten växer nära elden och kokas bara i örtköket; scenarierna flugsvamp och bolmort prövar dem'],
 ] as [string[], string][]) for (const k of ks) SALLSYNT[k] ??= why;
 
 // aldrig: allt i registren används, i minst en av testbyarna

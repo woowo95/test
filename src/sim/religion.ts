@@ -301,6 +301,9 @@ export const TECKEN = {
     bakom: ["Den som gömde det", "Platsens ande", "Den som lämnar spår"], vill: ["att man lämnar något i utbyte", "att platsen inte visas för främlingar", "att man går dit en gång om året"], svek: ["man går vilse", "det man hittade förloras", "platsen stänger sig"] },
   svampsyn: { text: "svampen som gav syner", natur: 20, omr: 'jakt', sym: 'tro_drom', namn: ["Synernas tro", "De seendes folk", "Svampens väg"],
     bakom: ["Den som talar genom svampen", "Skogens öga", "Den gröna rösten"], vill: ["att man äter den bara i sällskap", "att man berättar vad man såg", "att man tackar skogen"], svek: ["synerna blir onda", "man hittar inte hem", "rösten tystnar"] },
+  // synen av bolmörten (steg 15.6.3, syner.ts)
+  bolmortsyn: { text: "bolmörten som gav syner", natur: 40, omr: 'doden', sym: 'tro_drom', namn: ["Bolmörtens tro", "De drömmande seendes folk", "Den bittra örtens väg"],
+    bakom: ["Den som visar sig i röken", "Örtens moder", "Den som ser genom de sovande"], vill: ["att man dricker den bara vid elden", "att man minns vad man såg", "att man ger örten åt de döda"], svek: ["synerna tar en med sig", "hjärtat stannar", "de döda vänder sig bort"] },
   dodDrom: { text: "att {om} kom tillbaka i en dröm", natur: 75, omr: 'doden', sym: 'tro_drom', namn: ["De dödas tro", "Minnets folk", "Drömmens väg"],
     bakom: ["De döda som kommer om natten", "Den som går mellan", "Förfäderna"], vill: ["att man lägger mat på graven", "att man talar med de döda", "att man inte sover ensam"], svek: ["den döde kommer tillbaka varje natt", "man får inte sova", "de döda vänder sig bort"] },
   frosjo: { text: "sjön som frös på en natt", natur: 15, omr: 'vintern', sym: 'tro_vinter', namn: ["Isens tro", "Stilla vattnets folk", "Köldens väg"],
@@ -324,7 +327,7 @@ const TDEF: Record<TeckenTyp, TeckenDef> = TECKEN;
 export const TRONAMN: readonly string[] = Object.values(TECKEN).flatMap(d => (d as TeckenDef).namn);
 export const TECKENTAL = balans('tecken', {
   blixt: 0.3, brand: 0.3, vinterSlut: 0.3, torkaSlut: 0.3, flodSlut: 0.3, jakt: 0.3, barnFrisk: 0.3, drom: 0.3,
-  tornado: 0.25, brandStopp: 0.2, overlevde: 0.2, barnAska: 0.2, ingenDog: 0.1, skord: 0.1, dubbelt: 0.15, fynd: 0.1, svampsyn: 0.25, dodDrom: 0.15, frosjo: 0.1, bonSvar: 0.2,
+  tornado: 0.25, brandStopp: 0.2, overlevde: 0.2, barnAska: 0.2, ingenDog: 0.1, skord: 0.1, dubbelt: 0.15, fynd: 0.1, svampsyn: 0.25, bolmortsyn: 0.25, dodDrom: 0.15, frosjo: 0.1, bonSvar: 0.2,
   tvillingar: 0.2, bjornVande: 0.1, jarn: 0.3, tolkning: 0, // tolkningen tolkas inte ur ett tecken: profeten grundar tron direkt (kult.ts)
 } satisfies Record<TeckenTyp, number>);
 export const teckenText = (k: TeckenTyp, om?: string) => TDEF[k].text.replace('{om}', om ?? '');

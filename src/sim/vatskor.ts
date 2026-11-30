@@ -216,7 +216,7 @@ alkoholKrok.ta = (s, v) => taVatska(s, v, 1) > 0;
 alkoholKrok.kv = (s, v) => medVatska(s, v)?.inne?.q ?? 2; // kvaliteten i behållaren som det tas ur först (mognaden, tunna.ts)
 alkoholKrok.alkohol = v => dryckAv(v)?.alkohol ?? 0;
 alkoholKrok.syn = v => dryckAv(v)?.syn ?? 0;
-synVatska.av = vatskaAv; synVatska.ta = (s, v) => { taVatska(s, v, 1); }; // bolmörtsdrycken (steg 15.6.2, syner.ts) // bolmörtsölet ger syner (steg 15.6.2, syner.ts)
+synVatska.av = vatskaAv; synVatska.ta = (s, v) => { taVatska(s, v, 1); }; synVatska.kar = medVatska; // bolmörtsdrycken (steg 15.6.2, syner.ts) // bolmörtsölet ger syner (steg 15.6.2, syner.ts)
 alkoholKrok.namn = v => VATSKOR[v].namn;
 alkoholKrok.drycker = () => DRYCKER.filter(k => dryckAv(k)!.alkohol);
 alkoholKrok.kvall = kvallsVal;
