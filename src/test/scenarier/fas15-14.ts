@@ -97,12 +97,15 @@ SCENARIER.fiskbyte = {
       if (Math.hypot(tk.tx - sp.x, tk.ty - sp.y) > 1.5) { bytte = s.now - t0; rikNy = SIM.richness(s, 'fiske', tk.tx, tk.ty); }
     }
     // i en by: rikedomen där de fiskar, napp per försök och platsbytena
-    const b = SIM.createState(6, START), a0 = { ...(b.stat ?? {}) }, rik: number[] = [];
+    // fisket ger lite mot samlandet i timmen (steg 15.1.212), så en by fiskar när samlandet inte lönar sig: byarna här har sett att
+    // samlandet ger 3 portioner i timmen (buskarna nära byn är plockade), och valet väljer fisket och redskapet som i spelet
+    const plockat = (v: SIM.State) => { (v.matTimmar ??= {}).samla = { n: 300, h: 100 }; return v; };
+    const b = plockat(SIM.createState(6, START)), a0 = { ...(b.stat ?? {}) }, rik: number[] = [];
     kor(b, 72, v => { for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do' && Math.floor(v.now / SIM.SEC) % 60 === 0) rik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty)); });
     const d = (k: string) => (b.stat?.[k] ?? 0) - (a0[k] ?? 0), napp = d('fiskeNapp') / Math.max(1, d('fiskeForsok'));
     const med = rik.length ? [...rik].sort((x, y) => x - y)[Math.floor(rik.length / 2)] : 0;
     // i testbyn 4634, där alla strandrutor låg nära byn (steg 15.1.199): rikedomen där de fiskar det första dygnet, och platsbytena på tre
-    const t = testBy(35, v => v.seed === 4634), ts0 = { ...(t.stat ?? {}) }, tStart = t.now, trik: number[] = [];
+    const t = plockat(testBy(35, v => v.seed === 4634)), ts0 = { ...(t.stat ?? {}) }, tStart = t.now, trik: number[] = [];
     let tByt1 = 0, tMin = -1;
     kor(t, 72, v => {
       if (v.now - tStart >= SIM.DAY) return;

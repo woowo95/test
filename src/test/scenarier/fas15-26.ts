@@ -32,7 +32,9 @@ SCENARIER.matandel = {
   text: 'Steg 15.1.211: byns rad för mat vägs efter hur stor del av fångsten som går till byn (wFood = wBy × andelen + wEgen × resten). I en by med fulla familjeförråd samlar färre för byn när andelen är 0,06 än när allt går till byn, och de andra tar projekt',
   kor: () => {
     const by = (andel: number) => {
-      const s = SIM.cloneState(testBy(10)); klockan(s, 10);
+      // en by med minst sex vuxna, så att fler än en väljer mellan matens rad och annat: i en liten by har matens rad sina arbetare
+      // efter den förste, och den andre väljer efter annat än andelen (steg 15.1.212: fisket väger inte längre upp raden)
+      const s = SIM.cloneState(testBy(10, v => SIM.living(v).filter(p => SIM.ageOf(p, v.now) >= SIM.ALDER.vuxen && !p.gast).length >= 6)); klockan(s, 10);
       const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen && !p.gast);
       for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); // byn äger nästan ingen mat (som i 4634, där byn ägde 1 %) ...
       for (const p of vuxna) SIM.put(s, 'torrkott', 150, { [p.id]: 150 }); // ... och familjernas förråd är fulla
