@@ -9,9 +9,10 @@ import type { Person, State } from './typer';
 import { DAY, HOUR, SEC, W } from './typer';
 import { balans } from './balans';
 import { hash3 } from './slump';
-import { ALDER, count, log, makeName } from './folk';
+import { ALDER, alive, byId, count, log, makeName } from './folk';
+import { handelse } from './rykten';
 import { gastLever, loggNamn, nyGast, nyttGastId, gastTillbaka } from './gast';
-import { gastRad, kandIgen, klanerOf, KLAN, narhet, type Klan } from './klaner';
+import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
 import { gaMot } from './rovare';
 import { freeNear } from './byggnad';
@@ -36,6 +37,7 @@ export const MGAST = balans('marknadsgast', {
   fore: 1, // så många timmar innan marknaden öppnar ger de sig av från kartans kant
   nara: 0.6, // så nära sin plats (rutor) är gästen framme
   vag: 0.4, // ett dygns väg tar så mycket av vilan
+  manga: 3, // så många gäster från grannbyarna gör marknaden till en bedrift för den som kallade (steg 15.2.8)
 });
 
 // ---------- vad en gäst har med sig ----------
@@ -126,6 +128,17 @@ marknadKrok.byt = (s, p, g) => {
   return undefined;
 };
 
+// ---------- marknaden är slut (steg 15.2.8, Kultur, sport och konst: Bildstenens motiv) ----------
+// En marknad som drog många från grannbyarna är en bedrift för den som kallade: händelsen marknad i ryktena, som blir ett motiv
+// på bildstenen (BILDMOTIV i bildsten.ts), så att hen kan resa en sten om den
+marknadKrok.slut = (s, m) => {
+  const vem = m.vem === undefined ? undefined : byId(s, m.vem);
+  if (!vem || !alive(vem) || (m.fram ?? 0) < MGAST.manga) return;
+  const namn = (m.fran ?? []).map(id => klanById(s, id)?.namn).filter((x): x is string => !!x), sak = namn.length > 1 ? `${namn.slice(0, -1).join(', ')} och ${namn[namn.length - 1]}` : namn[0] ?? 'grannbyarna';
+  handelse(s, vem, 'marknad', undefined, sak);
+  count(s, 'marknadBedrift');
+};
+
 // ---------- de kommer (TAKTER, i timmens takt) ----------
 export function marknadsgasterKommer(s: State) {
   const m = s.marknad;
@@ -164,6 +177,8 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
 // ---------- på marknaden (TAKTER, varje slag) ----------
 // gästen som kommit fram byter med dem som redan står där, lika många byten var som en bybos besök
 function framme(s: State, g: Person, m: Marknad) {
+  m.fram = (m.fram ?? 0) + 1;
+  if (g.gast?.klan !== undefined && !(m.fran ??= []).includes(g.gast.klan)) m.fran.push(g.gast.klan);
   for (const p of paMarknaden(s, m)) {
     if (p.gast) continue;
     let kvar = MARKNAD.byten - (p.task?.prog ?? 0);

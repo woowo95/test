@@ -23,13 +23,16 @@ export const MARKNAD = balans('marknad', {
   byten: 6, // så många byten hinner man med under ett besök
 });
 // gaster: så många väntas från varje grannby (klanens id, steg 15.2.15, marknadsgast.ts), och kom att de gett sig av
-export interface Marknad { x: number; y: number; t: number; slut: number; lust: Record<number, number>; byten: number; gaster?: Record<number, number>; kom?: 1 }
+// vem: den som kallade; fram: gästerna som kommit fram, och från vilka grannbyar (steg 15.2.8)
+export interface Marknad { x: number; y: number; t: number; slut: number; lust: Record<number, number>; byten: number; gaster?: Record<number, number>; kom?: 1; vem?: number; fram?: number; fran?: number[] }
 // grannbyarnas folk på marknaden (steg 15.2.15): marknadsgast.ts sätter krokarna, så att marknaden inte importerar gästerna
 export const marknadKrok = {
   // vad var och en i byn (folk) vinner på gästerna som väntas, lagt till i ut, och hur många som väntas från varje grannby
   gaster: (_s: State, _folk: Person[], _ut: Map<number, number>): Record<number, number> => ({}),
   // bybon p byter med gästen g på marknaden: ett byte, eller inget
   byt: (_s: State, _p: Person, _g: Person): 'byte' | undefined => undefined,
+  // marknaden m är slut (steg 15.2.8)
+  slut: (_s: State, _m: Marknad) => {},
 };
 export const marknadOppen = (s: State) => s.marknad && s.now >= s.marknad.t && s.now < s.marknad.slut ? s.marknad : undefined;
 // det g har över av slaget (eller behovet) k, så att p kan få det: samma fråga som bytet (overOf, Alla saker byts efter samma regler)
@@ -53,13 +56,14 @@ function lustOchGaster(s: State) {
 // en gång per dygn (TAKTER), på kvällen: är det värt att mötas i morgon?
 export function marknadDygn(s: State) {
   if (s.marknad && s.now < s.marknad.slut) return;
+  if (s.marknad) marknadKrok.slut(s, s.marknad);
   s.marknad = undefined;
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), { lust: l, gaster } = lustOchGaster(s);
   const sum = [...l.values()].reduce((a, b) => a + b, 0);
   if (!vuxna.length || sum < MARKNAD.minst * vuxna.length) return; // hur många som än bor i byn (steg 15.1.156): det är vinsten per vuxen som avgör
   const vem = vuxna.reduce((a, b) => (l.get(b.id) ?? 0) > (l.get(a.id) ?? 0) ? b : a), m = bynsMitt(s);
   const t = s.now + ((MARKNAD.oppnar - hourOf(s.now) + 24) % 24 || 24) * HOUR, q = freeNear(s, m.x + 0.5, m.y + 0.5);
-  s.marknad = { x: q.x, y: q.y, t, slut: t + MARKNAD.timmar * HOUR, lust: Object.fromEntries(l), byten: 0, ...Object.keys(gaster).length ? { gaster } : {} };
+  s.marknad = { x: q.x, y: q.y, t, slut: t + MARKNAD.timmar * HOUR, lust: Object.fromEntries(l), byten: 0, vem: vem.id, ...Object.keys(gaster).length ? { gaster } : {} };
   count(s, 'marknad');
   const tx = `${vem.name} kallade till marknad på ${s.torg ? 'torget' : 'platsen mitt i byn'}.`;
   log(s, tx, 'world', [vem.id]); notis(s, 'marknad', tx, [vem.id], q); // (steg 15.2.7)

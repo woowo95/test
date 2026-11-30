@@ -36,3 +36,26 @@ SCENARIER.grannmarknad = {
     ];
   },
 };
+
+SCENARIER.marknadssten = {
+  text: 'Steg 15.2.8: en marknad med många från grannbyarna blir en bedrift för den som kallade (händelsen marknad) och ett motiv i BILDMOTIV, så att hen kan resa en bildsten om den. En marknad med få gäster blir ingen bedrift',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25)), vux = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), [a, b] = vux;
+    const ks = SIM.klanerOf(s), m = SIM.bynsMitt(s);
+    for (const p of [a, b]) p.bedrift = undefined;
+    const slut = (vem: SIM.Person, fram: number) => {
+      s.marknad = { x: m.x, y: m.y, t: s.now - 8 * SIM.HOUR, slut: s.now - 3 * SIM.HOUR, lust: {}, byten: 0, vem: vem.id, fram, fran: ks.slice(0, 2).map(k => k.id) };
+      SIM.marknadDygn(s);
+    };
+    slut(b, SIM.MGAST.manga - 1); const fa = b.bedrift;
+    slut(a, SIM.MGAST.manga + 1); const bed = a.bedrift;
+    const h = SIM.bildHandelser(s, a, () => false).find(x => x.motiv === 'marknad');
+    const text = h ? SIM.bildText(s, a, h, 1) : '';
+    return [
+      [`en marknad med ${SIM.MGAST.manga - 1} gäster är ingen bedrift (${fa?.h ?? 'ingen'})`, !fa],
+      [`en med ${SIM.MGAST.manga + 1} från ${ks.slice(0, 2).map(k => k.namn).join(' och ')} är det för den som kallade (${bed?.h}: ${bed?.sak})`, bed?.h === 'marknad' && ks.slice(0, 2).every(k => bed.sak?.includes(k.namn))],
+      [`det är ett motiv på bildstenen (${h?.vad})`, !!h && SIM.BILDMOTIV.marknad.h.includes('marknad')],
+      [`stenens bild visar marknaden ("${text.slice(0, 90)}")`, /torget|byter|varorna|korgar/.test(text)],
+    ];
+  },
+};

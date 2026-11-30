@@ -34,6 +34,7 @@ export const BILDMOTIV = {
   tavling: { namn: 'En tävling eller ett framträdande', vikt: 0.6, h: ['tavling', 'scenBra', 'turne', 'masterverk', 'perfekt'],
     ting: { tavling: 'segerns pris', scenBra: 'en lyra', turne: 'en lyra' }, ting0: 'sitt verk' },
   resa: { namn: 'En resa', vikt: 0.8, h: ['reste', 'uppdrag'], upp: ['flyttade'], ting: { uppdrag: 'en gammal ruin', flyttade: 'en ny by' }, ting0: 'en främmande by' },
+  marknad: { namn: 'En marknad', vikt: 0.5, h: ['marknad'], ting: { marknad: 'folk från grannbyarna som byter' }, ting0: 'en marknad' }, // steg 15.2.8: den som kallade till en marknad med många från grannbyarna
   uppfinning: { namn: 'En uppfinning', vikt: 0.3, h: ['pahittig'], upp: ['egenTeknik', 'uppfinning'], ting: {}, ting0: 'något nytt' },
   byn: { namn: 'Byns händelser', vikt: 0.7, h: ['slackte', 'forutseende'], upp: ['hardVinter', 'svalt', 'brand', 'oversvamning', 'tornado'], fig: 'folket i byn',
     ting: { slackte: 'lågor över taken', forutseende: 'fulla förråd', hardVinter: 'snö som ligger djup över husen', svalt: 'tomma förråd', brand: 'lågor över taken', oversvamning: 'vatten som stiger', tornado: 'en virvelvind' }, ting0: 'byns hus' },
