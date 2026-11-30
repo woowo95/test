@@ -14,6 +14,8 @@ import { andlighet } from './religion';
 import { UpplevelseTyp, upplevelseSed } from './uppvaxt';
 import { INTRYCK, intryckStyrka } from './rykten';
 import { byId } from './folk';
+import { kronikaBer, personFalt } from './berattelser';
+import { talOrd } from './ord';
 
 // ---------- balanstal (regel 8) ----------
 // Sederna (arbete, gemenskap, barn, nyfikenhet, försiktighet, rang, från -1 till 1) rör sig långsamt mot det invånarna drar åt:
@@ -51,6 +53,9 @@ export const SED = balans('seder', {
   // för sin sida i samtalen; den som tycker om hen (minst avvikGillar) drar avvikSteg mer åt samma håll, högst avvikMax, och det bleknar
   // med en tidskonstant på avvikDygn dygn, som ett rykte
   avvikFran: 0.8, avvikKarisma: 14, avvikGillar: 20, avvikSteg: 0.04, avvikMax: 0.5, avvikDygn: 6,
+  // avvikaren i krönikan (steg 15.2.4): den som talat för sin sida minst avvikRadN gånger, och vars sida byns sed hamnat på med
+  // minst avvikRad, får en rad i krönikan, om byns sed inte redan var där när hen började
+  avvikRadN: 10, avvikRad: 0.3,
   // pliktkänslan (0 till 1): bas + (flit - mitt) * pliktFlit + (empati - mitt) * pliktEmpati + arbetsseden * pliktSed
   pliktBas: 0.6,
   pliktFlit: 0.035,
@@ -137,6 +142,22 @@ export function talaForSed(s: State, a: Person, b: Person, op: number) {
   t.t = s.now;
   t.v[k] = clamp((t.v[k] ?? 0) + Math.sign(ak) * SED.avvikSteg, -SED.avvikMax, SED.avvikMax);
   count(s, 'sedTalad');
+  // a minns vad hen talar för (steg 15.2.4): samma sed åt samma håll räknas upp, en annan börjar om
+  const hall = ak > 0 ? 1 : -1;
+  if (a.avvik?.k === k && a.avvik.d === hall) a.avvik.n++;
+  else a.avvik = { k, d: hall, n: 1, v0: s.seder.v[k] ?? 0 };
+}
+// byns sed har hamnat där avvikaren drog den (steg 15.2.4): en rad i krönikan, en gång per avvikare och sed
+function avvikarRad(s: State) {
+  const pa = (v: number, d: number) => v * d >= SED.avvikRad;
+  for (const p of living(s)) {
+    const a = p.avvik;
+    if (!a || a.rad || a.n < SED.avvikRadN || pa(a.v0, a.d) || !pa(s.seder.v[a.k] ?? 0, a.d)) continue;
+    a.rad = 1;
+    const sed = SEDER[a.k][a.d > 0 ? 'pos' : 'neg'];
+    kronikaBer(s, 'k_avvikare', p.id, { ...personFalt(p), sed, sedLiten: sed.toLowerCase(), ggr: talOrd(a.n) });
+    count(s, 'avvikarRad');
+  }
 }
 export function drar(s: State, p: Person) {
   const barn = foraldrar(s).has(p.id), d = nollor();
@@ -257,6 +278,7 @@ export function stepSeder(s: State) {
     const g = ageOf(p, s.now) < ALDER.vuxen ? fb : fv, a = p.sedArv ??= {};
     for (const k of SED_LIST) { const v = a[k] ?? 0, m = sd.v[k] ?? 0; if (v !== m) a[k] = v + (m - v) * g; }
   }
+  avvikarRad(s);
 }
 
 // ---------- vilja ----------

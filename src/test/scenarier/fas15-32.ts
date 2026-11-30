@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 32 (steg 15.2.1–15.2.4 och 15.2.6).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, medBank } from './hjalp';
+import { SCENARIER, klockan, medBank, nyInvanare } from './hjalp';
 import { myrBy } from './fas12';
 
 // de ämnen två personer pratar om under så många minuter i följd (samtalAmne väljer bland det som passar läget)
@@ -127,5 +127,37 @@ SCENARIER.olyckstext = {
     s.now += SIM.HOUR; SIM.die(s, p, 'blod');
     const sar = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_dog').pop()?.[1] ?? '';
     return [...ut, [`döden av såret efter olyckan säger smidet (${sar})`, /smidde/.test(sar) && /olycka/.test(sar)]];
+  },
+};
+
+// avvikaren i krönikan (steg 15.2.4)
+SCENARIER.avvikarrad = {
+  text: 'Steg 15.2.4: när byns sed hamnat där avvikaren drog den får krönikan en rad med hens namn ("Vila har blivit byns sed, som Tora länge talat för"), en gång per avvikare och sed; inte när hen bara talat några gånger, inte när byns sed redan var där när hen började, och raden hör till Styre',
+  kor: () => {
+    const { SED_LIST, sedOppen, drar, talaForSed } = SIM;
+    const s = SIM.createState(9, START); klockan(s, 12);
+    const a = nyInvanare(s, 'm', 30), kort = nyInvanare(s, 'k', 30);
+    Object.assign(a.pot, { karisma: 18, flit: 20 }); Object.assign(kort.pot, { karisma: 18, flit: 20 });
+    const vanner = Array.from({ length: 6 }, (_, i) => nyInvanare(s, i % 2 ? 'm' : 'k', 30));
+    for (const q of vanner) for (const x in q.pot) q.pot[x as keyof typeof q.pot] = SIM.SED.mitt;
+    const k: SIM.Sed = 'arbete', d = drar(s, a);
+    for (const x of SED_LIST) s.seder.v[x] = sedOppen(s, x) ? Math.max(-1, Math.min(1, d[x])) : 0;
+    s.seder.v[k] = -0.8; // byn vilar, avvikarna drar åt Plikt
+    for (let i = 0; i < 2; i++) for (const q of vanner) talaForSed(s, a, q, 60); // a talar länge
+    talaForSed(s, kort, vanner[0]!, 60); // kort talar bara en gång
+    const rader = () => (s.hist?.kronika ?? []).filter(r => r[2] === 'k_avvikare');
+    const steg = () => { s.seder.at = s.now - SIM.HOUR; SIM.stepSeder(s); };
+    steg(); const fore = rader().length; // byns sed är inte där än
+    s.seder.v[k] = 0.6; steg(); const efter = rader();
+    s.seder.v[k] = 0.7; steg(); const igen = rader().length;
+    const text = efter[0]?.[1] ?? '';
+    return [
+      ['ingen rad innan byns sed kommit dit', fore === 0],
+      [`en rad när byns sed hamnat på avvikarens sida (${text})`, efter.length === 1 && text.includes(a.name) && !/[{}]|undefined/.test(text)],
+      ['raden står bara en gång', igen === 1],
+      [`den som bara talat en gång får ingen rad (${kort.avvik?.n ?? 0} gång)`, kort.avvik?.n === 1 && !rader().some(r => r[1].includes(kort.name))],
+      ['raden hör till Styre', !!SIM.KRONIKA_KAT.find(c => c.id === 'styre')?.slag.includes('k_avvikare')],
+      ['mallen har åtta varianter', (SIM.BERATTELSER as Record<string, unknown[]>).k_avvikare!.length >= 8],
+    ];
   },
 };
