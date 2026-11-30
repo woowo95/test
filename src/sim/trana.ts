@@ -17,7 +17,8 @@ import { roomAt } from './byggnad';
 import { coldOf, temperature, vaderNu } from './vader';
 import { bynsMitt } from './omrade';
 import { rnd } from './slump';
-import { MANNISKOVAPEN, VAPEN } from './strid';
+import { MANNISKOVAPEN, VAPEN, laraSlag } from './strid';
+import { rumTaggar } from './rum';
 import { HOUR_S, MIN, Person, State, Task, type Skill } from './typer';
 import { ovning } from './folk';
 
@@ -120,7 +121,16 @@ export function tranaRakna(s: State, p: Person, slut = true) {
   tranaRaknatKrok.timmar(s, p, h, slut);
 }
 // när passet är klart (KLAR i steg.ts)
-export function tranaKlar(s: State, p: Person) { tranaRakna(s, p); gjort(s, p, 'tranat'); }
+export function tranaKlar(s: State, p: Person) {
+  const h = p.tranaPass?.h ?? 0, st = stationById(s, p.task?.ref);
+  tranaRakna(s, p); gjort(s, p, 'tranat');
+  // de svåra slagen (steg 15.5.8) lärs när passet vid dockan i hirdhuset är klart, av de andra som tränar där
+  const r = st && tranarVid(st) === 'narstrid' ? roomAt(s, st.x, st.y) : undefined;
+  if (r && h > 0 && rumTaggar(s, r).has('hirdhus')) {
+    const andra = living(s).filter(q => q !== p && q.task?.act === 'trana' && (() => { const o = stationById(s, q.task!.ref); return !!o && roomAt(s, o.x, o.y) === r; })());
+    laraSlag(s, p, h * 60, andra);
+  }
+}
 // raden träningen i TAKTER: ett pass som avbrutits räknas fram till dit det kom, och den som fått eller förlorat hersiren nära
 // räknas fram till nu
 export function tranaTakt(s: State) {
