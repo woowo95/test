@@ -519,6 +519,7 @@ SCENARIER.varmesatt = {
 
 SCENARIER.knapphet = {
   lang: true,
+  env: { BALANS: 'karta.bredd=240,karta.hojd=240,start.klader=0' }, // spelets karta: på den lilla kartan (120 × 120) ligger ingen harflock nära byn sedan hararna bara lever i grupper (steg 15.1.221)
   text: 'Bär, rötter och vilt tar slut nära byn för en tid, så invånarna går längre bort; fiske med händerna ger få fiskar per försök',
   kor: () => {
     const s = createState(22, START); // by 25 har inga bärbuskar nära byn sedan fas 12 (inget plockas inom 20 rutor, bara långt bort), by 22 har det. By 23 plockar mer långt bort sedan projekten på nivån Förbättra (steg 6.1.17), i kor men inte med minutsteg: brus i en enda by. By 15 svälter ut sedan toa-smutsen kom (steg 2.7.2), by 16 och 17 sedan kartan blev 120 × 120 (2.10.9), by 18 sedan stigarna ligger kvar längre (2.10.15) och by 22 och 26 sedan tiderna följer riktlinjen (2.12.8); det balanseras i 2.12
