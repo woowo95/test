@@ -81,6 +81,8 @@ const aldste = (s: State) => {
 };
 function rot(s: State, p: Person): number { let q = p; for (let i = 0; i < 6; i++) { const f = byId(s, q.mother ?? q.father); if (!f || !alive(f)) break; q = f; } return q.id; }
 const krigare = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen && p.skill.narstrid >= VIKT.krigare);
+// andelen vuxna som inte är krigare (bristen för hersirens påbud, steg 15.4.2)
+export const ickeKrigare = (s: State) => { const v = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen && !p.gast).length; return v ? Math.max(0, v - krigare(s).length) / v : 0; };
 export const ministrarNu = (s: State) => Object.values(s.styre?.ministrar ?? {}).map(id => byId(s, id)).filter((p): p is Person => !!p && alive(p));
 // varje persons vikt, och andelen av hela byns vikt. Grunden är inflytandet. Sederna flyttar sedan vikt till grupper: Allmogen – Envälde till
 // ledaren, Härkomst till släkternas äldste, Fejd till krigarna och Sammanhållning till ministrarna. En rad i GRUPPER per sed som flyttar vikt
@@ -224,7 +226,7 @@ export interface MinisterDef { namn: string; kort: string; om: string; nar(s: St
 const basta = (s: State, f: (p: Person) => number) => { let b: Person | undefined, bv = -Infinity; for (const p of living(s)) if (vuxenRost(s, p) && f(p) > bv) { bv = f(p); b = p; } return b; };
 export const MINISTRAR: Record<string, MinisterDef> = {
   overstePrast: { namn: 'Överstepräst', kort: 'leder tron', om: 'Den främsta prästen i byns största tro. Talar för de troende i styret.', nar: s => !!overstePrast(s), vem: s => overstePrast(s), sektion: s => living(s).filter(p => p.tro !== undefined).length / 3 }, // steg 8.6.16
-  krigshovding: { namn: 'Krigshövding', kort: 'leder striderna', om: 'Väljs när byn har stridit ofta. Den skickligaste kämpen leder vargjakterna och försvaret.', nar: s => (s.stat?.vargjakt ?? 0) + (s.stat?.vargstrid ?? 0) + (s.stat?.rovarstrid ?? 0) >= ROST.krigStrider && krigare(s).length >= ROST.krigKrigare, vem: s => basta(s, p => p.skill.narstrid + p.pot.mod / 4), sektion: s => krigare(s).length },
+  hersir: { namn: 'Hersir', kort: 'leder striderna', om: 'Ministern för striden, vald när byn har stridit ofta. Den skickligaste kämpen leder vargjakterna och försvaret, och lägger fram vaktplikten, vapenandelen och mönstringen.', nar: s => (s.stat?.vargjakt ?? 0) + (s.stat?.vargstrid ?? 0) + (s.stat?.rovarstrid ?? 0) >= ROST.krigStrider && krigare(s).length >= ROST.krigKrigare, vem: s => basta(s, p => p.skill.narstrid + p.pot.mod / 4), sektion: s => krigare(s).length }, // steg 15.4.2 (förr Krigshövding; titeln står kvar i TITLAR)
   domare: { namn: 'Domare', kort: 'dömer på tinget', om: 'Väljs när byn har lagar. Den klokaste avgör skuld och straff.', nar: s => (s.styre?.lagar?.length ?? 0) >= ROST.domareLagar, vem: s => basta(s, p => p.pot.intelligens + p.pot.empati / 2), sektion: () => 1 }, // steg 8.4.16
   forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: s => basta(s, p => p.pot.intelligens + p.skill.handel / 2), sektion: s => living(s).length / 4 },
 };
@@ -232,6 +234,7 @@ export const MINISTRAR: Record<string, MinisterDef> = {
 export function seOverMinistrar(s: State) {
   const l = ledareOf(s), st = styreAv(s);
   if (!l) return;
+  for (const id of Object.keys(st.ministrar ?? {})) if (!MINISTRAR[id]) delete st.ministrar![id]; // en post som inte finns längre (krigshövdingen blev hersir, steg 15.4.2)
   for (const [id, m] of Object.entries(MINISTRAR)) {
     const nu = byId(s, st.ministrar?.[id]);
     if (nu && alive(nu)) continue;

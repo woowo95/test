@@ -74,3 +74,34 @@ SCENARIER.framlaggare = {
     } finally { d.asikt = orig; }
   },
 };
+
+SCENARIER.hersir = {
+  text: 'Steg 15.4.2: krigshövdingen är nu hersir. Vid Fler planerar byn fler vapen (vapnens värde i projekten växer), med mer Vaktplikt vaktar fler, och efter ett rövaranfall lägger hersiren fram Vaktplikt men ledaren inte. Mönstring läggs inte fram förrän träningsdockan finns',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(0.2);
+    const st = SIM.styreAv(s), h = vuxna.find(p => p !== l)!;
+    st.ministrar = { krigshovding: h.id }; // en by från före hersiren: posten finns inte längre
+    SIM.seOverMinistrar(s);
+    const gammal = st.ministrar.krigshovding === undefined;
+    st.ministrar.hersir = h.id;
+    // Vapenandelen Fler mot Som byn vill
+    const varde = (v: number) => { const b = SIM.cloneState(s); SIM.styreAv(b).pabud!.vapen = v; return SIM.PROJEKT_LIST.filter(k => SIM.PROJEKT[k].vapen).map(k => SIM.projektVarde(b, k)).reduce((a, x) => a + x, 0); };
+    const vSom = varde(0), vFler = varde(0.5);
+    // Vaktplikt
+    const vakter = (v: number) => { const b = SIM.cloneState(s); SIM.styreAv(b).pabud!.vakt = v; return SIM.vaktHot(b); };
+    // ett rövaranfall nyss: bristen är full, och bara hersiren lägger fram Vaktplikt och Vapenandelen
+    s.rovarVila = s.now; st.pabud!.vakt = 0; st.pabud!.vapen = -0.5; // byn har Få vapen
+    const brist = SIM.PABUD.vakt.brist!(s), bVapen = SIM.PABUD.vapen.brist!(s), aVapen = SIM.pabudAsikt(s, h, 'vapen');
+    const tar = (p: Person, k: string) => pabudLista(s, p).filter(f => f.fr.d.k === k);
+    const hv = tar(h, 'vakt'), lv = tar(l, 'vakt'), hVapen = tar(h, 'vapen'), lVapen = tar(l, 'vapen'), mon = tar(h, 'monstring');
+    return [
+      [`posten krigshövding finns inte längre, och MINISTRAR har hersiren (${Object.keys(SIM.MINISTRAR).join(', ')})`, gammal && !!SIM.MINISTRAR.hersir && !SIM.MINISTRAR.krigshovding],
+      [`vapnens värde i projekten växer vid Fler (${SIM.kortTal(vSom)} mot ${SIM.kortTal(vFler)})`, vFler > vSom * 1.05],
+      [`fler vaktar med mer Vaktplikt (${SIM.kortTal(vakter(-1))}, ${SIM.kortTal(vakter(0))}, ${SIM.kortTal(vakter(1))})`, vakter(1) > vakter(0) && vakter(0) > vakter(-1)],
+      [`bristen för Vaktplikt är full strax efter ett anfall (${SIM.kortTal(brist)})`, brist > 0.9],
+      [`hersiren lägger fram Vaktplikt (${hv.map(f => f.fr.d.vakt).join(', ') || 'inget'}) och ledaren inte (${lv.length})`, hv.length === 1 && (hv[0]!.fr.d.vakt as number) > 0 && lv.length === 0],
+      [`bara hersiren lägger fram Vapenandelen (${hVapen.length} mot ${lVapen.length}; bristen ${SIM.kortTal(bVapen)}, hens åsikt ${SIM.kortTal(aVapen)})`, hVapen.length === 1 && lVapen.length === 0],
+      [`Mönstring läggs inte fram utan träningsdocka (${mon.length})`, mon.length === 0],
+    ];
+  },
+};

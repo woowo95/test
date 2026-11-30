@@ -160,7 +160,7 @@ export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[]
   // själv vill ha dem, när något av dem skiljer sig nog från det som gäller
   // ett påbud (steg 12.1.27 och 15.4.1): den som får lägga fram det (fram på påbudets rad) och vars åsikt ligger minst ROST.skillnad från
   // det som gäller föreslår steget närmast sin åsikt, ett tal i taget. Prioriteten är stegets längd gånger påbudets allvar
-  { id: 'pabud', lista: (s, p) => PABUD_FRAGOR.filter(f => farLaggaFram(s, p, pabudFram(f))).flatMap(f => {
+  { id: 'pabud', lista: (s, p) => PABUD_FRAGOR.filter(f => PABUD[f.tal[0]!].kan?.(s) !== false && farLaggaFram(s, p, pabudFram(f))).flatMap(f => { // kan: det påbudet verkar i finns (steg 15.4.2)
     // ett påbud som pekar ut en person (tystnaden, steg 10.4.10): en annan person börjar från noll
     const o = pabudOm(s, f, p);
     if (!o) return [];
