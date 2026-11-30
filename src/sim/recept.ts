@@ -208,6 +208,8 @@ const DEF = {
   rokeri: { var: 'station', av: { huggen_sten: 3, grenar: 4, lera: 2 }, min: 20, tek: 'rokeri' }, // rökeriet (steg 9.6.8): en låg ugn av huggen sten med ett tak av grenar och lera (steg 10.2.66)
   brasa: { var: 'station', av: { sten: RT.brasaSten }, min: RT.brasaMin },
   scen: { var: 'station', av: { plankor: RT.scenVirke }, min: RT.scenMin },
+  docka: { var: 'station', av: { virke: 2, torrgras: 2, skinn: 1 }, min: 12, slag: 'stor', tek: 'docka' }, // träningsdockan (steg 15.5.1, trana.ts)
+  bagmal: { var: 'station', av: { torrgras: 4, grenar: 2, rep: 1 }, min: 10, slag: 'stor', tek: 'docka' }, // bågmålet (steg 15.5.1)
   // proteserna (steg 9.5.11, protes.ts): kryckan och träbenet täljs och kroken görs av virke bara vid snickarbänken, ögonlappen av skinn för hand
   krycka: { var: 'sak', av: { virke: 1 }, min: 4, slag: 'liten', tek: 'protes', bank: 'snickarbank', bara: true, kniv: true }, traben: { var: 'sak', av: { virke: 1, rep: 1 }, min: 4, slag: 'liten', tek: 'protes', bank: 'snickarbank', bara: true, kniv: true },
   kalke: { var: 'sak', av: { virke: 2, rep: 2 }, min: 5, slag: 'stor', tek: 'slade', bank: 'snickarbank', bara: true }, // steg 10.10.2: två medar och ett flak
