@@ -438,6 +438,15 @@ const forsvarar = (q: Person) => q.task?.act === 'forsvarRovare' || q.task?.act 
 // inte hört ropet, springer den vuxna som har larmet och står närmast och hämtar dem, om hen hinner fram före anfallet. Ropet
 // sprids från hen på vägen. Budet är klart när den som skulle hämtas har larmet, eller när budMax timmar gått
 export const rovarFlockar = (s: State) => [s.rovare, ...(s.rovareFler ?? [])].filter((f): f is Rovarflock => !!f); // alla rövarflockar på kartan (steg 8.7.18)
+// hinner p hämta vid dit och komma till platsen (tk.tx, tk.ty) innan gänget är framme vid sitt mål? Vägen till stacken och
+// vidare till platsen, i bybons fart, mot den närmaste rövarens väg till målet i hens egen fart (egenFart). Gänget är det larmet
+// gäller, annars alla på kartan; finns inget gäng finns ingen brådska (hämtningen vid larmet, HAMTAS i hamtning.ts)
+export function hinnerHamta(s: State, p: Person, tk: Task, dit: { x: number; y: number }) {
+  const om = p.larm?.rovare?.om, fl = rovarFlockar(s).filter(f => !om?.length || om.includes(f.id));
+  let rov = Infinity;
+  for (const f of fl) { const mal = f.radMal ?? malet(s); for (const r of rovarna(s, f)) if (!gr(r).flytt && r.x !== undefined) rov = Math.min(rov, avst(r, mal) / egenFart(r)); }
+  return rov === Infinity || avst(p, dit) + avst(dit, { x: tk.tx, y: tk.ty }) <= rov;
+}
 // vet hen om rövarna (om gänget f) nu? Larmet gäller så länge gänget är kvar på kartan (larmGaller i roller.ts, steg B.59), så ett gäng man vet
 // om är inget nytt när det går till anfall, när striden börjar eller när det stannat länge (steg B.51)
 const harLarm = (s: State, q: Person, f?: Rovarflock) => { const l = larmGaller(s, q, 'rovare'); return !!l && (!f || !l.om || l.om.includes(f.id)); };

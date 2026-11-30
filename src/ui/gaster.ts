@@ -86,6 +86,20 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
       liv: livFor(s, g.klan, p.name, p.sex, 'gast', p.born),
     };
   }),
+  // grannbyarnas folk på marknaden (steg 15.2.15, marknadsgast.ts)
+  s => s.people.filter(p => p.gast?.sort === 'torg' && gastLever(p)).map(p => {
+    const g = p.gast!, k = klanById(s, g.klan), med = Object.entries(g.varor ?? {}).filter(([, n]) => n >= 1), kop = Object.entries(g.kop ?? {});
+    const lista = (l: [string, number][]) => l.map(([q, n]) => `<span title="${esc(sakNamn(q))}">${iconImg(q, 12)}${n > 1 ? n : ''}</span>`).join(' ');
+    return {
+      id: p.id, namn: p.name, sex: p.sex, sort: 'Marknadsgäst', ...rovarPlats(p, ui.nu), p,
+      gor: g.fas === 'pratar' ? 'Handlar på marknaden' : g.fas === 'gar' ? 'Går hem' : 'På väg till marknaden',
+      fran: k ? `${k.namn} vid ${k.hem}` : undefined,
+      rader: [{ namn: 'Silver', varde: `${iconImg('silver', 12)}${g.silver ?? 0}`, title: 'Silvret gästen har med sig' },
+        ...med.length ? [{ namn: 'Har med sig', varde: lista(med), title: 'Det gästen har med sig att byta bort' }] : [],
+        ...kop.length ? [{ namn: 'Fått', varde: lista(kop), title: 'Det gästen bytt till sig och bär hem' }] : []],
+      liv: livFor(s, g.klan, p.name, p.sex, 'gast', p.born),
+    };
+  }),
   // företagens gäster (steg 14.1.11, foretagsgast.ts)
   s => s.people.filter(p => p.gast?.sort === 'kund' && gastLever(p)).map(p => {
     const g = p.gast!, k = klanById(s, g.klan), f = s.foretag?.find(q => q.id === g.mal);

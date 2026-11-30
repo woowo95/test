@@ -154,6 +154,7 @@ export * from './sim/affar';
 export * from './sim/konkurrens';
 export * from './sim/foretagsrykte';
 export * from './sim/foretagsgast';
+export * from './sim/marknadsgast';
 export * from './sim/verksamheter';
 export * from './sim/stangning';
 export * from './sim/marknad';

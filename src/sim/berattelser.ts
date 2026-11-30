@@ -142,6 +142,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   djurvan: { namn: [['Herden', 'Herdinnan'], ['Djurvännen', 'Djurvännen'], ['den milde', 'den milda'], ['Fårfadern', 'Fårmodern']] },
   fangelsekund: { namn: [['Fängelsekunden', 'Fängelsekunden'], ['Bojan', 'Bojan'], ['den inlåste', 'den inlåsta'], ['Gallret', 'Gallret']] },
   forutseende: { namn: [['den framsynte', 'den framsynta'], ['Förrådsvakt', 'Förrådsvakt'], ['den vise', 'den visa'], ['Vinterhövding', 'Vinterhövding']] },
+  marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8
 };
 export const BINAMN: Record<IntryckTyp, BinamnDef> = BDEF;
 
@@ -2615,6 +2616,9 @@ const MDEF = {
     { t: '{fig} på en lång väg mellan berg och skog', om: f => f.motiv === 'resa' },
     { t: '{fig} med packning på ryggen, på väg hem från {ting}', om: f => f.motiv === 'resa' },
     { t: '{fig} och ett sällskap som vandrar mot {ting}', om: f => f.motiv === 'resa' },
+    { t: '{fig} mitt på torget bland {ting}', om: f => f.motiv === 'marknad' },
+    { t: '{fig} som tar emot {ting}, med varorna utlagda omkring sig', om: f => f.motiv === 'marknad' },
+    { t: '{fig} och {ting}, med säckar och korgar mellan sig', om: f => f.motiv === 'marknad' },
     { t: '{fig} som visar byn {ting}', om: f => f.motiv === 'uppfinning' },
     { t: '{fig} som tänker ut {ting}', om: f => f.motiv === 'uppfinning' },
     { t: '{fig} som lär de andra {ting}', om: f => f.motiv === 'uppfinning' },

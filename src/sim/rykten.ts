@@ -170,6 +170,7 @@ const IDEF = {
   djurvan: { namn: 'bra med djur', tecken: 1, op: 4, sym: '🐾', betyder: 'Sköter djuren väl.' },
   fangelsekund: { namn: 'fängelsekund', tecken: -1, op: -10, sym: '🔒', som: 'en fängelsekund', betyder: 'Har suttit i fängelse.' },
   forutseende: { namn: 'förutseende', tecken: 1, op: 8, sym: '{sym_oga}', sed: { forsiktighet: 2 }, betyder: 'Har som ledare tagit byn väl genom vintern.' }, // steg 10.4.9 (symbolen är en platshållare)
+  marknadsvard: { namn: 'god värd', tecken: 1, op: 6, sym: '🤝', sed: { gemenskap: 1 }, som: 'en god värd', betyder: 'Har kallat till en marknad som drog folk från grannbyarna.' }, // steg 15.2.8 (symbolen är en platshållare)
 } satisfies Record<string, IntryckDef>;
 export type IntryckTyp = keyof typeof IDEF;
 export const INTRYCK: Record<IntryckTyp, IntryckDef> = IDEF;
@@ -252,6 +253,7 @@ const HDEF = {
   slackte: { i: 'brandslackare', vikt: 0.4, text: 'var med och släckte branden', prestation: true },
   skotteDjur: { i: 'djurvan', vikt: 0.03, text: 'skötte {sak} väl' },
   satt: { i: 'fangelsekund', vikt: 0.6, text: 'satt i fängelset' },
+  marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true }, // steg 15.2.8 (marknadsgast.ts)
 } satisfies Record<string, HandelseDef>;
 export type HandelseTyp = keyof typeof HDEF;
 export const HANDELSER: Record<HandelseTyp, HandelseDef> = HDEF;

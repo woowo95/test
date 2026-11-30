@@ -522,6 +522,8 @@ SCENARIER.stanga = {
     dygn(B.s, 5); const stangt = !B.s.foretag!.includes(B.f), fn = B.h.fn, lart = B.s.foretagLart?.servering;
     // en köpare: priset följer ryktet, säljaren får betalt och huset och företaget byter ägare
     const C = foretagBy(['servering'], 400), { s, f, h, p } = C;
+    // den goda maten är ägarens: de andra har ingen hemma (den som har fin mat hemma vinner inget på att äta ute, VERKSAMHETER.servering.noje, som i scenariot foretag)
+    for (const k of SIM.FOOD) if (SIM.maltidsNiva(k) === 'fin') { const n = SIM.ownsAmount(s, p, k); SIM.setAmount(s, k, 0); if (n > 0) SIM.laggIn(s, k, n, p.id); }
     f.salu = s.now; f.resultat = -1;
     const pris0 = SIM.foretagPris(s, f, h); for (const q of SIM.living(s)) q.omd = { [f.id]: { v: 0.8, n: 1 } } as never;
     const pris1 = SIM.foretagPris(s, f, h), k = SIM.foretagKopare(s, f, h), hog = k ? SIM.foretagHogst(s, f, k.id) : 0;
@@ -540,7 +542,7 @@ SCENARIER.stanga = {
       [`ingen köper: det stängs och huset blir ${fn}, byn räknar med färre kunder (${lart?.toFixed(2)})`, stangt && fn === 'familjehus' && lart !== undefined && lart < 0.5],
       [`ett gott rykte gör det värt mer (${pris0.toFixed(0)} → ${pris1.toFixed(0)})`, pris1 > pris0 * 1.3],
       [`den som tjänar på det köper (${k?.name}, högst ${hog.toFixed(0)}): ägare ${f.ag === k?.id}, ${f.namn}`, !!k && hog >= pris1 && f.ag === k.id && h.ag === k.id && h.fn === 'naringshus' && f.salu === undefined],
-      [`säljaren fick betalt (förmögenhet ${silv0.toFixed(0)} → ${silv1.toFixed(0)}, huset borta)`, silv1 > 0 && !!k],
+      [`säljaren fick betalt (förmögenhet ${silv0.toFixed(0)} → ${silv1.toFixed(0)}, huset borta): köparen i säljarens familj betalar inte med det säljaren äger`, silv1 > silv0 && !!k],
       [`företaget hade inte sålt något: byn lärde sig det när det såldes (${lartSalt?.toFixed(2)})`, lartSalt !== undefined && lartSalt < 0.1],
       [`och en annan köper det inte igen till samma pris (högst ${forut.toFixed(0)} → ${sedan.toFixed(0)})`, !!annan && forut > 0 && sedan < forut / 2],
     ];
@@ -552,6 +554,7 @@ SCENARIER.marknad = {
   kor: () => {
     const s = SIM.cloneState(testBy(25)), folk = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q));
     s.marknad = undefined; s.foretag = [];
+    for (const k of SIM.klanerOf(s)) k.inst = SIM.KLAN.handelMin - 1; // byns egen marknad: inga gäster från grannbyarna (steg 15.2.15, scenariot grannmarknad)
     const a = folk[0], b = folk.find(q => q !== a && !SIM.familjOf(s, a.id).includes(q))!;
     b.habit = { samla: 1000 } as never; a.habit = { vakt: 1000 } as never;
     for (const q of folk) q.task = undefined;

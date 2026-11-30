@@ -22,13 +22,26 @@ export const MARKNAD = balans('marknad', {
   radie: 5, // den som är så nära platsens mitt är på marknaden
   byten: 6, // så många byten hinner man med under ett besök
 });
-export interface Marknad { x: number; y: number; t: number; slut: number; lust: Record<number, number>; byten: number }
+// gaster: så många väntas från varje grannby (klanens id, steg 15.2.15, marknadsgast.ts), och kom att de gett sig av
+// vem: den som kallade; fram: gästerna som kommit fram, och från vilka grannbyar (steg 15.2.8)
+export interface Marknad { x: number; y: number; t: number; slut: number; lust: Record<number, number>; byten: number; gaster?: Record<number, number>; kom?: 1; vem?: number; fram?: number; fran?: number[] }
+// grannbyarnas folk på marknaden (steg 15.2.15): marknadsgast.ts sätter krokarna, så att marknaden inte importerar gästerna
+export const marknadKrok = {
+  // vad var och en i byn (folk) vinner på gästerna som väntas, lagt till i ut, och hur många som väntas från varje grannby
+  gaster: (_s: State, _folk: Person[], _ut: Map<number, number>): Record<number, number> => ({}),
+  // bybon p byter med gästen g på marknaden: ett byte, eller inget
+  byt: (_s: State, _p: Person, _g: Person): 'byte' | undefined => undefined,
+  // marknaden m är slut (steg 15.2.8)
+  slut: (_s: State, _m: Marknad) => {},
+};
 export const marknadOppen = (s: State) => s.marknad && s.now >= s.marknad.t && s.now < s.marknad.slut ? s.marknad : undefined;
 // det g har över av slaget (eller behovet) k, så att p kan få det: samma fråga som bytet (overOf, Alla saker byts efter samma regler)
 export const harOver = (s: State, g: Person, p: Person, k: string) => { const r = brukAv(k), b = r.behov?.(); return b ? overOf(s, g, b, p) >= b.minst : r.ting ? !!r.over?.(s, g, k) : materialOver(s, g, k) >= 1; };
-const slagVarde = (k: string) => { const b = brukAv(k).behov?.(); return b ? Math.max(...b.slag.map(q => grundvarde(q))) : grundvarde(k); };
+export const slagVarde = (k: string) => { const b = brukAv(k).behov?.(); return b ? Math.max(...b.slag.map(q => grundvarde(q))) : grundvarde(k); };
 // vad var och en skulle vinna på att alla möttes: hälften för den som får saken, och hälften för den som har den över
-export function handelslust(s: State): Map<number, number> {
+export const handelslust = (s: State) => lustOchGaster(s).lust;
+// gästerna från grannbyarna räknas med (steg 15.2.15): det byborna vinner på dem, och hur många som väntas
+function lustOchGaster(s: State) {
   const folk = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.hjalper), ut = new Map<number, number>();
   for (const p of folk) for (const k of saknarNu(s, p)) {
     const andra = folk.filter(g => g !== p && harOver(s, g, p, k));
@@ -37,18 +50,20 @@ export function handelslust(s: State): Map<number, number> {
     ut.set(p.id, (ut.get(p.id) ?? 0) + v / 2);
     for (const g of andra) ut.set(g.id, (ut.get(g.id) ?? 0) + v / 2 / andra.length);
   }
-  return ut;
+  const gaster = marknadKrok.gaster(s, folk, ut);
+  return { lust: ut, gaster };
 }
 // en gång per dygn (TAKTER), på kvällen: är det värt att mötas i morgon?
 export function marknadDygn(s: State) {
   if (s.marknad && s.now < s.marknad.slut) return;
+  if (s.marknad) marknadKrok.slut(s, s.marknad);
   s.marknad = undefined;
-  const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), l = handelslust(s);
+  const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), { lust: l, gaster } = lustOchGaster(s);
   const sum = [...l.values()].reduce((a, b) => a + b, 0);
   if (!vuxna.length || sum < MARKNAD.minst * vuxna.length) return; // hur många som än bor i byn (steg 15.1.156): det är vinsten per vuxen som avgör
   const vem = vuxna.reduce((a, b) => (l.get(b.id) ?? 0) > (l.get(a.id) ?? 0) ? b : a), m = bynsMitt(s);
   const t = s.now + ((MARKNAD.oppnar - hourOf(s.now) + 24) % 24 || 24) * HOUR, q = freeNear(s, m.x + 0.5, m.y + 0.5);
-  s.marknad = { x: q.x, y: q.y, t, slut: t + MARKNAD.timmar * HOUR, lust: Object.fromEntries(l), byten: 0 };
+  s.marknad = { x: q.x, y: q.y, t, slut: t + MARKNAD.timmar * HOUR, lust: Object.fromEntries(l), byten: 0, vem: vem.id, ...Object.keys(gaster).length ? { gaster } : {} };
   count(s, 'marknad');
   const tx = `${vem.name} kallade till marknad på ${s.torg ? 'torget' : 'platsen mitt i byn'}.`;
   log(s, tx, 'world', [vem.id]); notis(s, 'marknad', tx, [vem.id], q); // (steg 15.2.7)
@@ -61,7 +76,11 @@ export function marknadVal(s: State, p: Person) {
   const a = p.id * 2.4 % 6.28, r = 1.5 + p.id % 3; // var och en har sin plats kring mitten
   return { why: 'Går till marknaden', spot: freeNear(s, m.x + Math.cos(a) * r, m.y + Math.sin(a) * r), dur: MARKNAD.besok * MIN, ref: Math.round(m.t / 1000) };
 }
-export const paMarknaden = (s: State, m: Marknad) => living(s).filter(q => !q.gast && q.task?.act === 'marknad' && q.task.phase === 'do' && Math.hypot(q.x - m.x, q.y - m.y) <= MARKNAD.radie);
+// byborna som handlar där, och gästerna från grannbyarna som kommit fram (steg 15.2.15)
+export const paMarknaden = (s: State, m: Marknad) => [
+  ...living(s).filter(q => !q.gast && q.task?.act === 'marknad' && q.task.phase === 'do' && Math.hypot(q.x - m.x, q.y - m.y) <= MARKNAD.radie),
+  ...s.people.filter(q => q.gast?.sort === 'torg' && q.gast.fas === 'pratar' && q.died === undefined && q.left === undefined && Math.hypot(q.x - m.x, q.y - m.y) <= MARKNAD.radie),
+];
 // p byter med alla som står på marknaden, med den hen vinner mest hos först i BRUK:s ordning (steg 15.1.22): när hen kommer fram och
 // när besöket är slut, så att två som är där samtidigt byter vem som än kom först. Bytet gäller allt de äger, inte bara det inom
 // räckhåll (som köpet hos grannen). Antalet byten under besöket räknas på uppgiften (prog)
@@ -73,7 +92,7 @@ export function marknadByt(s: State, p: Person, t?: Task) {
     for (const g of paMarknaden(s, m)) {
       if (g === p) continue;
       // ett byte är ett byte för båda (steg 15.1.191): det räknas också på motpartens besök
-      while (kvar > 0 && bytenMellan(s, p, g) === 'byte') { kvar--; m.byten++; count(s, 'marknadByte'); if (g.task) g.task.prog = (g.task.prog ?? 0) + 1; }
+      while (kvar > 0 && (g.gast ? marknadKrok.byt(s, p, g) : bytenMellan(s, p, g)) === 'byte') { kvar--; m.byten++; count(s, 'marknadByte'); if (g.task) g.task.prog = (g.task.prog ?? 0) + 1; }
     }
   });
   if (t) t.prog = MARKNAD.byten - kvar;

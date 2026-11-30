@@ -200,6 +200,7 @@ export const PAL: Record<string, Record<string, string>> = {
   i_skvaller: { a: '#dad0bb', b: '#a0947d', m: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 10.8.6: platshållare, en pratbubbla med en mun
   i_aventyrare: { a: '#dad0bb', b: '#a0947d', r: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 11.8.17: platshållare, en rulle med sigill
   i_forutseende: { a: '#7d5b40', b: '#b2921b', o: '#24201d', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.4.9: platshållare, en fylld korg
+  i_marknadsvard: { a: '#a14808', w: '#dad0bb', c: '#7d5b40', g: '#647025', b: '#b2921b', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 15.2.8: platshållare, ett marknadsstånd
   i_forsvarare: { a: '#8a9c9e', b: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_botare: { a: '#dad0bb', b: '#647025', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_daligLakare: { a: '#dad0bb', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
@@ -3268,6 +3269,24 @@ export const PIX: Record<string, string[]> = {
     '...zzzzzzzzzz...',
     '................',
     '................',
+  ],
+  i_marknadsvard: [ // steg 15.2.8: platshållare, ett marknadsstånd med randigt tak
+    '................',
+    '..oooooooooooo..',
+    '.oawawawawawawo.',
+    '.oawawawawawawoz',
+    '.oooooooooooooz.',
+    '..oc........coz.',
+    '..oc........coz.',
+    '..oc.oo..oo.coz.',
+    '..ocogo.obo.coz.',
+    '.oooooooooooooo.',
+    '.occcccccccccco.',
+    '.oooooooooooooo.',
+    '..oc........coz.',
+    '..oc........coz.',
+    '..oozzzzzzzzooz.',
+    '...zz.......zz..',
   ],
   i_forutseende: [ // steg 10.4.9: platshållare
     '................',
