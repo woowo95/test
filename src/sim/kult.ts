@@ -276,6 +276,8 @@ export const RITUALER = {
   leddBon: { namn: 'Ledd bön', tim: 1, humor: 0.06, tro: 1.5, vem: (s, r) => living(s).filter(p => p.tro === r.tro), plats: vidTroshus },
   // offret i myren (steg 12.1.5): de troende vid myrens kant närmast byn, när kyrkan äger något att sänka
   myrOffer: { namn: 'Offer i myren', tim: 1, humor: 0.06, tro: 2, vem: (s, r) => living(s).filter(p => p.tro === r.tro), plats: s => myrKant(s) ?? vidElden(s), kan: (s, r) => { const tr = troOf(s, r.tro); return !!tr && !!myrOffret(s, tr); } },
+  // synriten (steg 15.6.4, syner.ts): de troende vid den heliga platsen, när byn har ett rusmedel
+  synrit: { namn: 'Synrit', tim: 2, humor: 0.06, tro: 2, vem: (s, r) => living(s).filter(p => p.tro === r.tro), plats: vidHelig, kan: s => RUSMEDEL_IDS.some(id => harRusmedelBy(s, id)) },
 } satisfies Record<string, RitualDef>;
 export type RitualId = keyof typeof RITUALER;
 const RDEF: Record<RitualId, RitualDef> = RITUALER;
@@ -308,6 +310,7 @@ export function ritualTimme(s: State) {
     if ((r.k === 'hogtid' || r.k === 'leddBon') && pr && med.includes(pr)) prastMinns(s, pr, med); // prästen berättar om en död (steg 10.6.14)
     if (r.k === 'begravning' && tr && r.om?.length) sorgkvade(s, tr, r.om[0]!, med);
     if (r.k === 'gravol' && tr) gravolSlut(s, tr, med);
+    if (r.k === 'synrit' && tr) synritSlut(s, tr, med, pr); // prästen tar rusmedlet och ser det som kommer (steg 15.6.4)
     if (r.k === 'brollop') festMat(s, med); // de som är med äter (steg 10.11.10)
     count(s, 'ritual_' + r.k);
     s.ritual = undefined;
@@ -556,6 +559,7 @@ export function kultTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
     prastSteg(s, tr, folk);
     hogtidSteg(s, tr);
     const pr = prastOf(s, tr);
+    if (budIn(tr, 'synrit') && !s.ritualKo?.some(r => r.k === 'synrit' && r.tro === tr.id) && (tr.synrit ?? -Infinity) + SYN.ritDygn * DAY <= s.now) { tr.synrit = s.now; nyRitual(s, 'synrit', { tro: tr.id }); } // synriten (steg 15.6.4)
     if (budIn(tr, 'myrOffer') && !s.ritualKo?.some(r => r.k === 'myrOffer' && r.tro === tr.id) && (tr.myrOffer ?? -Infinity) + DAY <= s.now) { tr.myrOffer = s.now; nyRitual(s, 'myrOffer', { tro: tr.id }); } // en gång om dygnet (steg 12.1.5)
     if (pr && !s.ritual && !s.ritualKo?.some(r => r.k === 'leddBon' && r.tro === tr.id) && (tr.leddBon ?? 0) + KULT.leddDygn * DAY <= s.now) { tr.leddBon = s.now; nyRitual(s, 'leddBon', { tro: tr.id }); } // vid den heliga platsen, eller vid elden innan tron har en (steg 10.3.10)
   }
@@ -565,3 +569,4 @@ export function kultTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
 }
 import { festKrok } from './ratter';
 import { tanke } from './tankar';
+import { RUSMEDEL_IDS, SYN, harRusmedelBy, synritSlut } from './syner';

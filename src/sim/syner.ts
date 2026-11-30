@@ -9,7 +9,7 @@ import { ALDER, ageOf, count, forstaGang, living, log } from './folk';
 import { chance, clamp, rnd } from './slump';
 import { DAY, HOUR, HOUR_S, Person, State } from './typer';
 import { kn, learnK, useK } from './kunskap';
-import { mayTake, stackarAv, use } from './lager';
+import { amountOf, iHelaForradet, mayTake, stackarAv, use } from './lager';
 import { forbrukat } from './forradsmal';
 import { insjukna } from './sjukdom';
 import { tanke } from './tankar';
@@ -44,6 +44,10 @@ export const SYN = balans('syner', {
   // kvällen (steg 15.6.3): vikten för raden rusmedel i FRITID (val.ts), gånger lusten till rus (rusLust i rus.ts)
   kvall: 0.04,
   taMin: 10, // så många minuter sitter man vid elden när man tar det
+  // synriten (steg 15.6.4): budet Rusmedlet är heligt
+  ritDygn: 3, // synriten hålls så här många dygn isär
+  ritSer: 4, // den som tar rusmedlet i riten ser en motgång som kommer inom så här många dygn ...
+  ritSaker: 0.85, // ... så här säker
 });
 // beroendet och abstinensen (steg 15.6.7): balanstalen, och hur lätt varje rusmedel ger ett beroende står i BEROENDE
 export const BER = balans('beroende', {
@@ -83,15 +87,30 @@ export const synVatska = { av: (_s: State, _v: VatskaId) => 0, ta: (_s: State, _
 
 export const synAv = (p: Person) => p.syn ?? 0;
 // det p skulle ta av rusmedlet id: den första saken p får ta (inte stjäla), eller vätskan; den råa bara för den som inte vet att den är giftig
-export function rusmedelFor(s: State, p: Person, id: RusmedelId): string | undefined {
-  const r = rad(id), vet = r.kunskap ? kn(p, r.kunskap) >= SYN.kand : false;
+export function rusmedelFor(s: State, p: Person, id: RusmedelId, utanRa = false): string | undefined {
+  const r = rad(id), vet = utanRa || (r.kunskap ? kn(p, r.kunskap) >= SYN.kand : false);
   if (r.vatska) return synVatska.av(s, r.vatska) >= 1 ? r.vatska : undefined;
   return r.saker?.find(k => (k !== r.ra || !vet) && mayTake(s, p, k) >= 1);
 }
 export const harRusmedel = (s: State, p: Person, id: RusmedelId) => !!rusmedelFor(s, p, id);
+// byn har rusmedlet id i förrådet (riten och budet frågar)
+export const harRusmedelBy = (s: State, id: RusmedelId) => { const r = rad(id); return r.vatska ? synVatska.av(s, r.vatska) >= 1 : !!r.saker?.some(k => k !== r.ra && amountOf(s, k) >= 1); };
+// ---------- synriten (steg 15.6.4) ----------
+// riten är slut: prästen (völvan i en tro utan präster), annars den mest andliga som var med, tar rusmedlet ur byns förråd och kan
+// se en motgång som kommer (varslet i motgang.ts), och synen kan bli ett tecken som i synernas rus
+export function synritSlut(s: State, tr: { id: number }, med: Person[], pr?: Person) {
+  const ledare = pr && med.includes(pr) ? pr : [...med].filter(p => ageOf(p, s.now) >= ALDER.vuxen).sort((a, b) => andlighet(s, b) - andlighet(s, a))[0];
+  const id = RUSMEDEL_IDS.find(k => harRusmedelBy(s, k));
+  if (!ledare || !id) return;
+  const r = iHelaForradet(() => taRusmedel(s, ledare, id, true)); // ur byns förråd, och aldrig den råa svampen
+  if (!r) return;
+  count(s, 'synrit'); count(s, 'synrit_' + tr.id);
+  const sag = synVarsel(s, ledare, SYN.ritSer, SYN.ritSaker);
+  if (sag) count(s, 'synritVarsel');
+}
 // p tar en dos av rusmedlet id: svarar med det som hände, eller undefined om det inte fanns något att ta
-export function taRusmedel(s: State, p: Person, id: RusmedelId): { k: string; gift: boolean } | undefined {
-  const r = rad(id), k = rusmedelFor(s, p, id);
+export function taRusmedel(s: State, p: Person, id: RusmedelId, rit = false): { k: string; gift: boolean } | undefined {
+  const r = rad(id), k = rit ? rusmedelFor(s, p, id, true) : rusmedelFor(s, p, id);
   if (!k) return undefined;
   if (r.vatska) synVatska.ta(s, r.vatska); // vätskan räknas som förbrukad där (vatskaKrok)
   else { use(s, p, k, 1); forbrukat(s, r.mal, 1); } // förbrukningen ger förrådsmålet (forradsmal.ts)
@@ -184,3 +203,5 @@ export function rusmedelPlats(s: State, p: Person, id: RusmedelId): { x: number;
   for (const a of stackarAv(s, k)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (a.n >= 1 && d < bd) { bd = d; bast = { x: a.x + 0.5, y: a.y + 0.5 }; } }
   return bast;
 }
+import { andlighet } from './religion';
+import { synVarsel } from './motgang';

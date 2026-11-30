@@ -149,3 +149,39 @@ SCENARIER.beroende = {
     ];
   },
 };
+
+SCENARIER.synrit = {
+  text: 'Steg 15.6.4: riten. En tro kan göra rusmedlet heligt med ett bud (Rusmedlet är heligt), och då tar prästen, völvan i en tro utan präster, svampen eller bolmörten i synriten för att se det som kommer: den som tar det anar en motgång som kommer. Budet Inget rus förbjuder det: tron har högst ett av dem, och den som följer det tar inget rusmedel på kvällen',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    // en tid då en motgång som någon kan ana kommer om två till tre dygn
+    const t0 = s.now; let hittad: ReturnType<typeof SIM.motgangNasta> | undefined;
+    for (let h = 0; h < 24 * 400 && !hittad; h += 6) { s.now = t0 + h * SIM.HOUR; const n = SIM.motgangNasta(s); if (n && SIM.motgangDef(n.id).varsel && n.start - s.now > 2 * SIM.DAY && n.start - s.now < 3 * SIM.DAY) hittad = n; }
+    s.now = new Date(s.now).setHours(10, 0, 0, 0);
+    const v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), pr = v[0]!;
+    const tr: SIM.Tro = { id: 1, grundare: pr.id, gnamn: pr.name, t: s.now - SIM.TYNGD.alderDygn * SIM.DAY, ar: 1, k: 'svampsyn', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(pr.x), y: Math.floor(pr.y), namn: 'Synernas tro', prast: pr.id };
+    s.tron = [tr]; tr.bud = [{ id: 'synrit', t: s.now }];
+    for (const p of v) { p.tro = 1; p.troStyrka = 20; p.varsel = undefined; }
+    const utanSvamp = SIM.BUD.synrit.finns!(s);
+    SIM.setAmount(s, 'torrflugsvamp', 3); const medSvamp = SIM.BUD.synrit.finns!(s);
+    SIM.kultTimme(s);
+    const r = s.ritual, med = r ? SIM.RITUALER.synrit.vem(s, r) : [];
+    for (const p of med) { p.task = { act: 'ritual', phase: 'do', tx: r!.x, ty: r!.y, until: r!.slut, carry: 0, why: '' } as SIM.Task; p.x = r!.x; p.y = r!.y; }
+    s.now = r?.slut ?? s.now; SIM.ritualTimme(s);
+    const tog = SIM.amountOf(s, 'torrflugsvamp') === 2 && SIM.synAv(pr) > 0, sag = pr.varsel?.k === hittad?.id && pr.varsel?.t === hittad?.start;
+    // budet Inget rus: i samma grupp, och den som följer det tar inget på kvällen
+    const grupp = SIM.BUD.ingetRus.grupp === SIM.BUD.synrit.grupp && !!SIM.BUD.synrit.grupp;
+    tr.bud = [{ id: 'ingetRus', t: s.now }]; const q = v[1]!; q.syn = undefined; q.troStyrka = 100; // en stark troende följer budet
+    const kvall = new Date(s.now).setHours(22, 0, 0, 0); s.now = kvall;
+    const forbjudet = SIM.rusmedelVal(s, q, true) === undefined;
+    q.tro = undefined; const utanTro = SIM.rusmedelVal(s, q, true);
+    return [
+      [`en motgång kommer om två till tre dygn (${hittad?.id ?? 'ingen'})`, !!hittad],
+      [`budet kan föreslås bara när byn har ett rusmedel (utan ${utanSvamp ? 'ja' : 'nej'}, med ${medSvamp ? 'ja' : 'nej'})`, !utanSvamp && medSvamp],
+      [`synriten samlar de troende (${med.length})`, r?.k === 'synrit' && med.length === v.length],
+      [`prästen tar flugsvampen i riten (${tog ? 'ja' : 'nej'}) och ser motgången som kommer (${pr.varsel?.k ?? 'inget'})`, tog && sag],
+      [`budet Inget rus står i samma grupp (${SIM.BUD.synrit.grupp})`, grupp],
+      [`den som följer Inget rus tar inget på kvällen (${forbjudet ? 'inget' : 'tar'}), den utan tro tar (${utanTro ?? 'inget'})`, forbjudet && utanTro === 'flugsvamp'],
+    ];
+  },
+};
