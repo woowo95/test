@@ -145,21 +145,21 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   seglivad: { namn: [['den seglivade', 'den seglivade'], ['Järnskinn', 'Järnskinn'], ['Gengångaren', 'Gengångerskan'], ['Tvålivad', 'Tvålivad']] }, // steg 15.3.16
   smed: { namn: [['Smeden', 'Smeden'], ['Völund', 'Völund'], ['Hammaren', 'Hammaren'], ['Järnhand', 'Järnhand']] },
   gammal: { namn: [['Gråskägg', 'Gråhår'], ['den gamle', 'den gamla'], ['Ättfadern', 'Ättmodern'], ['Mångvintrig', 'Mångvintrig']] },
-  // yrkesnamnen (steg 15.3.16), med namnen ur dokumentet
-  yrkeSamla: { namn: [['Svampkungen', 'Svampdrottningen'], ['Bärplockaren', 'Bärplockerskan']] },
-  yrkeJakt: { namn: [['Jägaren', 'Jägarinnan'], ['Skogsmannen', 'Skogskvinnan'], ['Pilen', 'Pilen']] },
-  yrkeFiske: { namn: [['Laxen', 'Laxen'], ['Mörtkungen', 'Mörtdrottningen'], ['Nätet', 'Nätet']] },
-  yrkeVed: { namn: [['Yxan', 'Yxan'], ['Trädfällaren', 'Trädfällerskan']] },
-  yrkeHantverk: { namn: [['Guldhand', 'Guldhand'], ['Snickaren', 'Snickerskan']] },
-  yrkeBerattande: { namn: [['Sagomannen', 'Sagokvinnan'], ['Minnet', 'Minnet']] },
-  yrkeMatlagning: { namn: [['Grytan', 'Grytan'], ['Kokfar', 'Kokmor']] },
-  yrkeNarstrid: { namn: [['Kämpen', 'Sköldmön'], ['Svärdet', 'Svärdet']] },
-  yrkeTraff: { namn: [['Pilen', 'Pilen'], ['Falkögat', 'Falkögat']] },
-  yrkeSkaldskap: { namn: [['Skalden', 'Skalden'], ['Mjödtungan', 'Mjödtungan']] },
-  yrkeHandel: { namn: [['Köpmannen', 'Köpkvinnan'], ['Silvertungan', 'Silvertungan']] },
-  yrkeLakekonst: { namn: [['Läkehand', 'Läkehand'], ['Örtmannen', 'Örtkvinnan']] },
-  yrkeOdling: { namn: [['Bonden', 'Bondkvinnan'], ['Jordhanden', 'Jordhanden'], ['Kornet', 'Kornet']] },
-  yrkeSkotsel: { namn: [['Herden', 'Herdinnan'], ['Bockfar', 'Getmor']] },
+  // yrkesnamnen (steg 15.3.16): namnen ur dokumentet först, och fler i samma ton så att varje rad har fyra
+  yrkeSamla: { namn: [['Svampkungen', 'Svampdrottningen'], ['Bärplockaren', 'Bärplockerskan'], ['Korgbäraren', 'Korgbärerskan'], ['Skogsmusen', 'Skogsmusen']] },
+  yrkeJakt: { namn: [['Jägaren', 'Jägarinnan'], ['Skogsmannen', 'Skogskvinnan'], ['Pilen', 'Pilen'], ['Spåraren', 'Spårerskan']] },
+  yrkeFiske: { namn: [['Laxen', 'Laxen'], ['Mörtkungen', 'Mörtdrottningen'], ['Nätet', 'Nätet'], ['Gäddan', 'Gäddan']] },
+  yrkeVed: { namn: [['Yxan', 'Yxan'], ['Trädfällaren', 'Trädfällerskan'], ['Stubbmakaren', 'Stubbmakerskan'], ['Vedkungen', 'Veddrottningen']] },
+  yrkeHantverk: { namn: [['Guldhand', 'Guldhand'], ['Snickaren', 'Snickerskan'], ['Täljaren', 'Täljerskan'], ['den händige', 'den händiga']] },
+  yrkeBerattande: { namn: [['Sagomannen', 'Sagokvinnan'], ['Minnet', 'Minnet'], ['Sagobrunnen', 'Sagobrunnen'], ['den mångordige', 'den mångordiga']] },
+  yrkeMatlagning: { namn: [['Grytan', 'Grytan'], ['Kokfar', 'Kokmor'], ['Sleven', 'Sleven'], ['Härdvärden', 'Härdvärdinnan']] },
+  yrkeNarstrid: { namn: [['Kämpen', 'Sköldmön'], ['Svärdet', 'Svärdet'], ['Hjälmen', 'Hjälmen'], ['den oövervinnelige', 'den oövervinneliga']] },
+  yrkeTraff: { namn: [['Pilen', 'Pilen'], ['Falkögat', 'Falkögat'], ['Kastaren', 'Kasterskan'], ['Säkerhand', 'Säkerhand']] },
+  yrkeSkaldskap: { namn: [['Skalden', 'Skalden'], ['Mjödtungan', 'Mjödtungan'], ['Versmakaren', 'Versmakerskan'], ['Kvädaren', 'Kväderskan']] },
+  yrkeHandel: { namn: [['Köpmannen', 'Köpkvinnan'], ['Silvertungan', 'Silvertungan'], ['Bytaren', 'Byterskan'], ['Pungen', 'Pungen']] },
+  yrkeLakekonst: { namn: [['Läkehand', 'Läkehand'], ['Örtmannen', 'Örtkvinnan'], ['Läkaren', 'Läkerskan'], ['Salvan', 'Salvan']] },
+  yrkeOdling: { namn: [['Bonden', 'Bondkvinnan'], ['Jordhanden', 'Jordhanden'], ['Kornet', 'Kornet'], ['Såaren', 'Såerskan']] },
+  yrkeSkotsel: { namn: [['Herden', 'Herdinnan'], ['Bockfar', 'Getmor'], ['Fårakungen', 'Fåradrottningen'], ['Djurvännen', 'Djurvännen']] },
   barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
   marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8
 };
