@@ -4293,6 +4293,8 @@ PIX.vildsvin = PIX.djur_vildsvin_0_0_sida; PAL.vildsvin = PAL.djur_vildsvin_0_0_
 PIX.gris = PIX.vildsvin; PAL.gris = PAL.vildsvin; PIX.kulting = PIX.vildsvin; PAL.kulting = PAL.vildsvin; PIX.slaktgris = PIX.vildsvin; PAL.slaktgris = PAL.vildsvin; // platshållare (steg 10.10.13)
 // de nya intrycken (steg 15.3.16): platshållare, arbetets eller ett närliggande intrycks bild tills bildstilen har ritat dem
 for (const [k, v] of Object.entries({ yrkeSamla: 'a_samla', yrkeJakt: 'a_jaga', yrkeFiske: 'a_fiska', yrkeVed: 'a_tra', yrkeHantverk: 'a_hantverk', yrkeBerattande: 'i_skrivkunnig', yrkeMatlagning: 'a_gott', yrkeNarstrid: 'i_forsvarare', yrkeTraff: 'a_sikta', yrkeSkaldskap: 'i_scenBra', yrkeHandel: 'i_hederlig', yrkeLakekonst: 'a_varda', yrkeOdling: 'a_odla', yrkeSkotsel: 'i_djurvan', seglivad: 'i_botare', smed: 'a_smalta' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
+// förtroendet i ämbetet och följden för den som lägger fram (steg 15.4.9, 15.4.15, 15.4.17): platshållare ur intrycken som finns, tills bildstilen ritat egna
+for (const [k, v] of Object.entries({ duglig: 'i_flitig', oduglig: 'i_klapare', olydig: 'i_orattvis', medByn: 'i_scenBra', utanByn: 'i_scenDalig' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
 // djurets bild: ritningen och pälsen ur id:t (som djurets andra egenskaper, steg 3.7.13) och hållet det rör sig åt
 const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t

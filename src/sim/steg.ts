@@ -48,8 +48,8 @@ import { fallTanke, plantaSatt, plantaUppgravd, skogFoljdTimme, vindfallen } fro
 import { askaSteg, brandHetta, blixtTimme, brandSteg, snoSmalt, brinnerSteg, hjalpaKlar, slackaFram, slackaFylld, slackaSigKlar, slackaSteg } from './brand';
 import { berattelse, loggBer, stepBerattelser } from './berattelser';
 import { UTBROTT_ACTS, moodOf, stepHumor, utbrottKlar } from './humor';
-import { glomRykten, stepRykten } from './rykten';
-import { STR, kvallForeStyret, pabudBrott, stepStyre, styretsKvall } from './styre';
+import { glomRykten, handelseKrok, stepRykten } from './rykten';
+import { STR, gastStal, kvallForeStyret, pabudBrott, stepStyre, styretsKvall } from './styre';
 import { bildKrok, gralBlirSlagsmal, kartStridBorja, lekSteg, kartStridSteg, nastaSteg, serStriden } from './kartstrid';
 import { sportKlar, sportSteg } from './sport';
 import { lyssnaSteg, upptradaKlar, upptradaSteg } from './framtradande';
@@ -235,6 +235,7 @@ export function sparUppgift(p: Person, t: number, nu: number): Task | undefined 
   return u[i][1];
 }
 function spara(s: State, p: Person, t = s.now) { if (spar.pa) { spar.v.get(p)?.push(t, p.x, p.y); sparaUppgift(p, t); } }
+handelseKrok.f = gastStal; // en gäst som stjäl är talsmannens fält (steg 15.4.9)
 bildKrok.spara = (s, p, t) => spara(s, p, t ?? s.now); // den som flyttas av striden på kartan (kartstrid.ts), vid tiden för stridssteget
 
 type Krok = (s: State, p: Person, t: Task, dtSec: number) => void;

@@ -163,6 +163,11 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   yrkeOdling: { namn: [['Bonden', 'Bondkvinnan'], ['Jordhanden', 'Jordhanden'], ['Kornet', 'Kornet'], ['Såaren', 'Såerskan']] },
   yrkeSkotsel: { namn: [['Herden', 'Herdinnan'], ['Bockfar', 'Getmor'], ['Fårakungen', 'Fåradrottningen'], ['Djurvännen', 'Djurvännen']] },
   barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
+  duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga']] }, // steg 15.4.9
+  oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga']] },
+  olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren'], ['den egenrådige', 'den egenrådiga']] }, // steg 15.4.17
+  medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande'], ['Tingets röst', 'Tingets röst']] }, // steg 15.4.15
+  utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan'], ['den ohörde', 'den ohörda']] },
   marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8
 };
 export const BINAMN: Record<IntryckTyp, BinamnDef> = BDEF;

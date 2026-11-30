@@ -27,6 +27,8 @@ import { balans } from './balans';
 import { vidElden } from './eldflytt';
 import { notis } from './notiser';
 import { tjarFaktor } from './tjarlatt';
+import { ambete } from './styre';
+import { vittnen } from './rykten';
 
 // ---------- balanstal (regel 8) ----------
 // Planeringen (var ett nytt hus står) och arbetet (i vilken ordning och hur fort det byggs och lagas). Husens storlek och
@@ -232,6 +234,7 @@ export function husKlart(s: State, h: Hus, p: Person, utanByggare = false) {
     h.klar = s.now;
     if (h.flyttFran !== undefined) flyttKlar(s, h);
     if (h.varKlar !== undefined) return;
+    ambete(s, 'byggmastare', 'husKlart', vittnen(s, p), undefined, husFalt(h.namn).hus); // byggmästarens ämbete (steg 15.4.9)
     if (!utanByggare) livet(s, p, 'hus'); // satte sista biten (steg 3.9.8)
     const n = gridOf(s).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0);
     const hf = husFalt(h.namn);
@@ -354,7 +357,7 @@ export function rasar(s: State, b: Bit) {
   if (h && MATERIAL[b.m].item) glomKom(h, MATERIAL[b.m].item!, b.mat);
   if (b.k === 'vagg') b.m = VAGGVAL.f(s, h) ?? b.m; // väggen byggs upp i det material byn valt (steg 10.10.7)
   b.b = 0; b.mat = 0; b.c = 1; b.lp = b.lm = undefined; count(s, 'rasat');
-  if (h) { h.varKlar ??= h.klar; h.klar = undefined; }
+  if (h) { if (h.klar !== undefined) ambete(s, 'byggmastare', 'husRasade', living(s), undefined, husFalt(h.namn).hus); h.varKlar ??= h.klar; h.klar = undefined; } // byggmästarens ämbete (steg 15.4.9)
   return h;
 }
 
