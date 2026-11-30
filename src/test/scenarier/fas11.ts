@@ -5611,12 +5611,14 @@ SCENARIER.aterbygge = {
     SIM.vackTest(s, r.nr);
     const d = bild(SIM.vackTest(s, r.nr)!);
     const lika = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
+    // en lagerplats ligger kvar där den låg; den kan ha gjorts större när förråden inte fick plats, som när byn lever (steg 15.2.12)
+    const kvar = (z: string, l: string[]) => { const [x, y, w, h] = z.split(',').map(Number); return l.some(q => { const [qx, qy, qw, qh] = q.split(',').map(Number); return qx === x && qy === y && qw >= w && qh >= h; }); };
     return [
       ['platsen är densamma', a.eld.x === c.eld.x && a.eld.y === c.eld.y],
       [`invånarna är radens antal (${c.folk} mot ${Math.round(r.tal.folk)})`, Math.abs(c.folk - Math.round(r.tal.folk)) <= 1],
       [`husen står kvar på samma platser (${a.hus.filter(h => c.hus.includes(h)).length} av ${a.hus.length})`, a.hus.length > 0 && a.hus.every(h => c.hus.includes(h))],
       ['gravarna ligger kvar', a.gravar.every(g => c.gravar.includes(g))],
-      [`lagerplatserna ligger kvar (${a.lager.filter(z => c.lager.includes(z)).length} av ${a.lager.length}, ${c.flyttat} flyttad för ett bygge)`, a.lager.length > 0 && c.lager.length === a.lager.length && a.lager.filter(z => c.lager.includes(z)).length >= a.lager.length - c.flyttat], // fler invånare kan ge ett hus som byggs ut över en lagerplats, som då flyttas
+      [`lagerplatserna ligger kvar (${a.lager.filter(z => kvar(z, c.lager)).length} av ${a.lager.length}, ${c.flyttat} flyttad för ett bygge)`, a.lager.length > 0 && c.lager.length === a.lager.length && a.lager.filter(z => kvar(z, c.lager)).length >= a.lager.length - c.flyttat], // fler invånare kan ge ett hus som byggs ut över en lagerplats, som då flyttas
       [`fälten ligger kvar (${a.falt.filter(f => c.falt.includes(f)).length} av ${a.falt.length})`, a.falt.length > 0 && a.falt.every(f => c.falt.includes(f))], // folket byggs om ur raden, så ett nytt hushåll kan få ett fält till
       [`fälten har ägare som kan odla (${c.agda} av ${c.falt.length})`, c.agda > 0 && c.agare],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],

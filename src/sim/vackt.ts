@@ -11,6 +11,7 @@ import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar } from './varde';
 import { radVaror, sakerIGrupp, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { isFood, SAK_LIST, SAKER } from './saker';
+import { rattInfo, TILLAGNING } from './ratter';
 import { ar_vatska } from './vatskor';
 import { amountOf, isStored, laggIn, lagerNy, lagerStorre, stacksOf } from './lager';
 import { newTing } from './agande';
@@ -327,7 +328,11 @@ function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: n
 // maten delas på varugrupperna som radens tillgång (radVaror). Maten väljs efter hur länge den håller: det som ligger i ett förråd är
 // det som inte ruttnat. Varje sak ägs av en vuxen, dragen efter slumpen; redskapen blir ting hos sin ägare. Silvret är radens.
 // Delningen (stepDelning) räknas efteråt, som i en by som lever. Raden ändras inte
-const VACKSAK = (k: string, tek: Set<string>) => { const d = SAKER[k]; return !!d && !d.mark && !d.dold && !d.i && !d.fordon && !ar_vatska(k) && k !== 'silver' && (!d.skaffa?.tek || tek.has(d.skaffa.tek)); };
+// En rätt görs med sin tillagnings teknik (TILLAGNING), och rättens varianter efter hur länge den håller är samma sorts mat: vikten
+// delas på varianterna, så att en sort väger som en sak och rätternas många rader i registret inte tränger undan råvarorna (steg 15.2.12)
+const gorsMed = (k: string) => { const r = rattInfo(k); return r ? Object.values(TILLAGNING).find(t => (t.kategorier as readonly string[]).includes(r.kat))?.tek : SAKER[k]?.skaffa?.tek; };
+const matSort = (k: string) => { const r = rattInfo(k); return r ? `r_${r.huvud}_${r.kat}_${r.niva}` : k; };
+const VACKSAK = (k: string, tek: Set<string>) => { const d = SAKER[k], t = gorsMed(k); return !!d && !d.mark && !d.dold && !d.i && !d.fordon && !ar_vatska(k) && k !== 'silver' && (!t || tek.has(t)); };
 export function byggForrad(b: State, r: VarldRad) {
   const tek = new Set(r.tek), vuxna = b.people.filter(p => ageOf(p, b.now) >= ALDER.vuxen);
   const agare = () => (vuxna.length ? vuxna[Math.floor(rnd(b, 'vackt') * vuxna.length)] : b.people[0])?.id;
@@ -348,7 +353,9 @@ export function byggForrad(b: State, r: VarldRad) {
     }
   };
   const redan = SAK_LIST.filter(k => isFood(k)).reduce((a, k) => a + amountOf(b, k), 0); // fröna som är mat (fälten, steg 11.13.20)
-  dra('mat', Math.floor(r.tal.mat - redan), () => 1, k => SAKER[k]!.haller ?? 10);
+  const sorter = new Map<string, number>();
+  for (const k of sakerIGrupp('mat')) if (VACKSAK(k, tek) && isFood(k)) sorter.set(matSort(k), (sorter.get(matSort(k)) ?? 0) + 1);
+  dra('mat', Math.floor(r.tal.mat - redan), () => 1, k => (SAKER[k]!.haller ?? 10) / (sorter.get(matSort(k)) ?? 1));
   iLagret(b, false); // det som ligger utanför lagret räknas inte i rikedomen
   const d = rikedomDelar(b), kvar = Math.max(0, r.tal.rikedom - d.hus - d.forrad - d.redskap); // det som inte redan står i husen och maten
   for (const g of ovriga) dra(g, radSum > 0 ? kvar * (varor[g] ?? 0) / radSum : 0, grundvarde, () => 1);

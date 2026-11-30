@@ -21,8 +21,10 @@
 // Kunskapen (steg 11.3.9) räknas en gång per dygn (ett år i spelet): varje öppen teknik (byn kan kraven) kommer byn på med
 // chansen ett delat med nivåns mål i testbyarna (TEKTAL.nivaDygn) gånger trögheten (RAD.troghet), mindre i en liten by
 // (folket mot RAD.kunskapFolk). En teknik som en by inom räckhåll kan sprids med RAD.sprid per dygn när byarna mött varandra
-// och är vänliga (relationen minst RAD.vanlig, byrel.ts), inom RAD.kontaktDygn. En teknik som ingen annan av byns tekniker bygger på kan tappas, med
-// en chans som växer ju färre byn är (RAD.tappa, under RAD.tappaFolk).
+// och är vänliga (relationen minst RAD.vanlig, byrel.ts), inom RAD.kontaktDygn. En teknik som ingen annan av byns tekniker bygger på
+// (också de som kom samma dygn) kan tappas, med en chans som följer hur få som kan den (steg 15.2.12): så många kan den som
+// folket gånger andelen för teknikens nivå (RAD.kunniga upphöjt till nivån över 2, minst en, mätt i testbyarna), och chansen per
+// dygn är RAD.tappa upphöjt till det antalet. En teknik som en eller två kan tappas lätt, en som hela byn kan nästan aldrig.
 import { balans } from './balans';
 import { TEK, TEKNIK, TEKTAL } from './teknik';
 import { relation } from './byrel';
@@ -73,8 +75,8 @@ export const RAD = balans('rad', {
   sprid: 0.2, // chansen per dygn att en teknik sprids från en vänlig by inom räckhåll ...
   kontaktDygn: 3, // ... så här många dygns gång bort (år i spelet) eller närmare
   vanlig: 15, // byarna är vänliga när relationen är minst så mycket
-  tappa: 0.05, // chansen per dygn att en by tappar en teknik som inget annat bygger på, i en by med ett fåtal ...
-  tappaFolk: 12, // ... och noll från så här många
+  tappa: 0.05, // chansen per dygn att en by tappar en teknik som inget annat bygger på och som en enda kan, upphöjt till hur många som kan den ...
+  kunniga: 0.35, // ... och så stor del av folket kan en teknik en nivå över 2 (nivå 1 och 2 kan alla), upphöjt till antalet nivåer över 2 (testbyarna)
   // tron (steg 11.3.11)
   troNy: 0.2, // chansen per dygn att en by utan tro får en
   troSprid: 0.2, // chansen per dygn att en vänlig grannes tro sprids till byn (inom RAD.kontaktDygn)
@@ -202,6 +204,8 @@ export function grannRader(vl: Varlden, r: VarldRad, dygn: number): VarldRad[] {
   const p = byPlats(vl, r.nr);
   return (p?.grannar ?? []).filter(g => g.dygn <= dygn).flatMap(g => { const m = radNr(vl, varldPlatsNr(vl, g.nr)?.by); return m && BYSORTER[m.sort].folk ? [m] : []; });
 }
+// hur många i en by med folk personer som kan en teknik på nivån niva (minst en: byn kan den)
+export const kunniga = (folk: number, niva: number) => Math.max(1, folk * RAD.kunniga ** Math.max(0, niva - 2));
 // ett dygn: nya tekniker, spridda tekniker och tappade tekniker
 export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
   const kan = new Set(r.tek), ny: string[] = [], liten = Math.min(1, r.tal.folk / RAD.kunskapFolk);
@@ -211,11 +215,11 @@ export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
     if (varldSlump(vl, r.nr, n, K.ny + i) < liten / (nivaMal(t.niva) * RAD.troghet)) { ny.push(t.id); return; }
     vanner.forEach(m => { if (!ny.includes(t.id) && m.tek.includes(t.id) && varldSlump(vl, r.nr, n, K.sprid + i * 64 + (m.nr % 64)) < RAD.sprid) ny.push(t.id); });
   });
-  // tappade: det som ingen annan teknik byn kan bygger på
-  const tappa = RAD.tappa * Math.max(0, 1 - r.tal.folk / RAD.tappaFolk), bort = new Set<string>();
-  if (tappa > 0) TEKNIK.forEach((t, i) => {
-    if (!kan.has(t.id) || r.tek.some(id => TEK[id]?.krav.includes(t.id))) return;
-    if (varldSlump(vl, r.nr, n, K.tappa + i) < tappa) bort.add(t.id);
+  // tappade: det som ingen annan teknik byn kan, eller kom på i dag, bygger på, efter hur få som kan det
+  const bort = new Set<string>(), alla = [...r.tek, ...ny];
+  if (r.tal.folk > 0) TEKNIK.forEach((t, i) => {
+    if (!kan.has(t.id) || alla.some(id => TEK[id]?.krav.includes(t.id))) return;
+    if (varldSlump(vl, r.nr, n, K.tappa + i) < RAD.tappa ** kunniga(r.tal.folk, t.niva)) bort.add(t.id);
   });
   if (!ny.length && !bort.size) return;
   r.tek = TEKNIK.map(t => t.id).filter(id => (kan.has(id) && !bort.has(id)) || ny.includes(id));
