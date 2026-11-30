@@ -11,12 +11,15 @@ import { ALLVARLIGT } from './pool';
 import { foljBatteriet } from './batteri';
 
 const kommandon = process.argv.slice(2);
+// kedjan efter ett system har alltid likheten med (CLAUDE.md), och då mäts också ikappräkningen efter en vecka borta (npm run ikapp,
+// steg 15.1.231), så att ett larm över gränsen syns i listan, om kommandona inte redan har den
+if (kommandon.some(k => /\blikhet\b/.test(k)) && !kommandon.some(k => /\bikapp\b/.test(k))) kommandon.push('npm run -s ikapp');
 if (!kommandon.length) { console.log('Skriv kommandona inom citattecken: npm run kedja -- "npm run -s koll" "npm run -s likhet"'); process.exit(1); }
 const klocka = () => new Date().toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm' });
 const UT = `${process.cwd()}/node_modules/.cache/kedja/${new Date().toISOString().replace(/[:.]/g, '-')}/`;
 mkdirSync(UT, { recursive: true });
 // raderna som säger vad som är rött, och raderna under en rubrik som VAKTER LARMAR
-const ROTT = /^(FEL|TYPFEL|VAKTER LARMAR|NYA VAKTLARM|VAKTLARM|ANNAN UTVECKLING|ÅTERGRUNDADE|AVBRUTET|BYAR KRASCHADE|TESTET KRASCHADE|SCENARIERNA KRASCHADE)|^\s+✗|OLIKA|kraschade|stoppad/;
+const ROTT = /^(FEL|TYPFEL|IKAPP|VAKTER LARMAR|NYA VAKTLARM|VAKTLARM|ANNAN UTVECKLING|ÅTERGRUNDADE|AVBRUTET|BYAR KRASCHADE|TESTET KRASCHADE|SCENARIERNA KRASCHADE)|^\s+✗|OLIKA|kraschade|stoppad/;
 const rodaRader = (text: string) => {
   const ut: string[] = [];
   let under = false;
