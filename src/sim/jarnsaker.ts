@@ -6,7 +6,8 @@
 // där det som görs har kvalitet (kvalitet). En järnsak kräver också stensakens teknik
 import { balans } from './balans';
 import { getable, takeMaterial } from './behov';
-import { ALDER, ageOf, count, forstaGang, log } from './folk';
+import { ALDER, ageOf, count, forstaGang, livet, log } from './folk';
+import { kronikaBer, personFalt } from './berattelser';
 import { Person, State, Task } from './typer';
 import { addTool, nTools, skrotKrok } from './agande';
 import { addTo, put } from './lager';
@@ -67,7 +68,11 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
     nyKvalitet(s, p, t, q, SAKER[k]!.namn.toLowerCase(), 'smide', kunnaVikt(p.task?.act ?? 'smida', k)); // det smidda med smidet (steg 13.9.7, 13.9.8)
     nyttVid(s, t); // sågen läggs vid klyvplatsen om dess plats står tom, och blir byns (steg 12.5.1)
   }
-  if (forstaGang(s, 'smitt_' + k)) log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]);
+  livet(s, p, 'jarn', true); // hen har något nytt av järn att tala om (steg 15.2.1)
+  if (forstaGang(s, 'smitt_' + k)) {
+    log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]);
+    if (k === 'jarnyxa') kronikaBer(s, 'k_forstaJarnyxa', p.id, personFalt(p)); // byns första järnyxa står i krönikan (steg 15.2.2)
+  }
 }
 // ett projekt per järnsak (projekt.ts): vid städet i smedjan
 laggTillProjekt(Object.fromEntries(Object.entries(JARNSAKER).map(([k, d]) => [k, {
@@ -93,6 +98,7 @@ function omsmidKlar(s: State, p: Person) {
   if (getable(s, p, 'jarnskrot') < JARNSAK.omSkrot) return;
   const ag = takeMaterial(s, p, 'jarnskrot', JARNSAK.omSkrot), agare = Object.keys(ag).sort((a, b) => ag[b] - ag[a])[0];
   put(s, 'jarn', 1, agare !== undefined ? { [agare]: 1 } : undefined);
+  count(s, 'jarnOmsmitt'); // järnet som smitts om, i historikens tal för järnet byn gjort (steg 15.2.6)
   if (forstaGang(s, 'omsmitt')) log(s, `${p.name} smidde om järnskrot till nytt järn.`, 'world', [p.id]);
 }
 // skrotets värde (steg 15.1.35, varde.ts): järnet det smids om till minus arbetet att smida om det, delat på skrotet som går åt.

@@ -355,7 +355,7 @@ export const MALL: Record<keyof Person, undefined> = {
   bast: undefined, arke: undefined, rivaler: undefined, rivalom: undefined, mentor: undefined, mentorSk: undefined, upp: undefined,
   anlag: undefined, andlig: undefined, tro: undefined, troStyrka: undefined, svartSjuk: undefined, prat: undefined, binamn: undefined,
   varsel: undefined, forv: undefined, finForv: undefined, omd: undefined, utb: undefined, ubr: undefined, angr: undefined, lekt: undefined, morkT: undefined, larm: undefined,
-  intryck: undefined, sedArv: undefined, sedTal: undefined, smak: undefined, reservAlltid: undefined, liv: undefined, skam: undefined,
+  intryck: undefined, sedArv: undefined, sedTal: undefined, avvik: undefined, smak: undefined, reservAlltid: undefined, liv: undefined, skam: undefined,
   foljd: undefined, uppNu: undefined, offrade: undefined, sedAgg: undefined, // steg 15.1.123, 15.1.125, 15.1.128
 };
 export const nyPerson = (p: Person): Person => ({ ...MALL, ...p }) as unknown as Person;

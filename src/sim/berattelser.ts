@@ -80,6 +80,7 @@ export const BERATT = balans('beratt', {
   dimma: 0.5, // dimman räknas från den här tätheten
   // samtalens ämnen (steg 3.9.5)
   dodDygn: 2, // man pratar om den som dog för högst så här många dygn sedan
+  jarnDygn: 1, // man pratar om järnet, offret i myren och kolningen så här många dygn efter man var med (steg 15.2.1)
   kallt: -5, // ... om kylan från den här temperaturen (°C) och neråt
   varmt: 25, // ... om värmen från den här och uppåt
   hungrigOver: 0.05, // ... och om maten strax innan man äter: mättnaden under ätgränsen (KROPP.hungrig) plus så här mycket
@@ -907,13 +908,13 @@ const MDEF = {
     { t: 'Snön föll när {helt} dog {orsak}. {Hen} blev {alder} år.', om: f => f.sno === true && !f.borta },
     { t: 'Mitt i natten dog {helt} {orsak}, {alder} år gammal.', om: f => f.natt === true && !f.borta },
     // steg 6.7.7
-    { t: '{helt} dog {orsak} {nar}. {Hen} blev {alder} år.', om: f => !!f.nar },
+    { t: '{helt} dog {orsak}. Ingen hade trott att det kunde hända. {Hen} blev {alder} år.', om: f => !!f.nar }, // {orsak} säger det hen gjorde ({nar}, steg 15.2.3)
     { t: 'En olycka tog {helt} {nar}. {Hen} blev {alder} år.', om: f => !!f.nar },
-    { t: '{helt} kom aldrig tillbaka. {Hen} dog {orsak} {nar}, {alder} år gammal.', om: f => !!f.nar && /(fällde ett träd|var ute på jakt|fiskade|samlade grenar|samlade bär|var ute och gick)$/.test(f.nar as string) },
+    { t: '{helt} kom aldrig tillbaka. {Hen} dog {orsak}, {alder} år gammal.', om: f => !!f.nar && /(fällde ett träd|var ute på jakt|fiskade|samlade grenar|samlade bär|var ute och gick|i myren)$/.test(f.nar as string) },
     { t: '{helt} dog {orsak}, {alder} år gammal. Mest av alla sörjer {sorjer}.', om: f => !!f.sorjer },
     { t: 'Ingen grät som {sorjer} när {helt} dog {orsak}. {Hen} blev {alder} år.', om: f => !!f.sorjer },
     { t: '{Sorjer} satt länge vid elden efter att {helt} dött {orsak}, {alder} år gammal.', om: f => !!f.sorjer },
-    { t: '{helt} dog {orsak} {nar}, {alder} år gammal, och {sorjer} sörjer {honom}.', om: f => !!f.nar && !!f.sorjer },
+    { t: '{helt} dog {orsak}, {alder} år gammal, och {sorjer} sörjer {honom}.', om: f => !!f.nar && !!f.sorjer },
     { t: 'Det var första gången döden kom till byn: {helt} dog {orsak}, {alder} år gammal.', om: f => f.forsta === true },
     { t: '{helt} hade blivit gammal och trött, och till sist orkade kroppen inte mer. {Hen} blev {alder} år.', om: f => f.orsakId === 'alderdom' },
     { t: 'Hungern blev för svår för {helt}. {Hen} dog, {alder} år gammal.', om: f => f.orsakId === 'svalt' },
@@ -968,14 +969,51 @@ const MDEF = {
   ],
   // det första järnet ur blästerugnen och byns första smedja (steg 13.1.8)
   k_forstaJarn: [
-    '{namn} tömde blästerugnen, och ur slaggen kom byns första järn.',
-    'Det var {namn} som bröt upp ugnen. Där låg en klump järn, den första byn haft.',
-    'Rött och tungt låg det i askan: {namn} hade fått fram byns första järn.',
-    'Det var {arstid} när {namn} fick fram byns första järn ur blästerugnen.',
-    'Byn samlades kring ugnen när {namn} bröt den. Där låg det första järnet.',
-    '{namn} knackade bort slaggen och höll upp byns första järn.',
-    'Efter en natt vid bälgen fick {namn} fram järn, det första byn sett.',
-    'Malmen och kolet blev järn under {namn}s händer, för första gången i byn.',
+    { t: '{namn} tömde blästerugnen, och ur slaggen kom byns första järn.', om: iBy },
+    { t: 'Det var {namn} som bröt upp ugnen. Där låg en klump järn, den första byn haft.', om: iBy },
+    { t: 'Rött och tungt låg det i askan: {namn} hade fått fram byns första järn.', om: iBy },
+    { t: 'Det var {arstid} när {namn} fick fram byns första järn ur blästerugnen.', om: iBy },
+    { t: 'Byn samlades kring ugnen när {namn} bröt den. Där låg det första järnet.', om: iBy },
+    { t: '{namn} knackade bort slaggen och höll upp byns första järn.', om: iBy },
+    { t: 'Efter en natt vid bälgen fick {namn} fram järn, det första byn sett.', om: iBy },
+    { t: 'Malmen och kolet blev järn under {namn}s händer, för första gången i byn.', om: iBy },
+    // de som var med vid den första blåsningen (beskrivningen, steg 15.2.1)
+    { t: '{namn} var med när byn fick sitt första järn ur ugnen.', om: iPerson },
+    { t: '{Hen} minns natten vid bälgen när byns första järn kom ur ugnen.', om: iPerson },
+    { t: '{namn} såg det första järnet glöda i askan.', om: iPerson },
+  ],
+  // byns första järnyxa och en blåsning som misslyckades för att ingen såg till ugnen (steg 15.2.2): {miss} = 'två gånger',
+  // {fick} = 'två järn' eller tomt, {inget} = ugnen gav inget
+  k_forstaJarnyxa: [
+    '{namn} smidde byns första järnyxa, och träden föll som aldrig förr.',
+    'Det var {arstid} när {namn} smidde byns första yxa av järn.',
+    'På städet fick järnet sin form: {namn} hade smitt byns första järnyxa.',
+    '{namn} slipade eggen på byns första järnyxa och provade den mot en stam.',
+    'Stenyxorna fick vila. {namn} hade smitt en yxa av järn.',
+    'Hammaren slog länge i smedjan innan {namn} höll upp byns första järnyxa.',
+    { t: 'Mitt i natten smidde {namn} klart byns första järnyxa.', om: f => f.natt === true },
+    'Byn samlades i smedjan när {namn} smidde den första yxan av järn.',
+  ],
+  k_blasningMiss: [
+    { t: 'Ingen trampade bälgen {miss}, och blästerugnen gav bara {fick}.', om: f => !f.inget },
+    { t: 'Blåsningen misslyckades: ingen såg till ugnen {miss}, och {namn} fick ut bara {fick}.', om: f => !f.inget },
+    { t: 'Ugnen svalnade när ingen kom, och {namn} bröt ut en klump med bara {fick} i.', om: f => !f.inget },
+    { t: 'Ingen trampade bälgen {miss}, och när {namn} bröt upp ugnen fanns inget järn i den.', om: f => f.inget === true },
+    { t: 'Blåsningen gick om intet. Ingen såg till ugnen {miss}, och malmen blev bara slagg.', om: f => f.inget === true },
+    'Malmen och kolet gick till spillo, för ingen såg till blästerugnen när det behövdes.',
+    { t: 'Det var {arstid}, och ingen kom till bälgen. Blåsningen misslyckades.', om: f => !!f.arstid },
+    { t: 'I natten slocknade glöden i ugnen, och blåsningen misslyckades.', om: f => f.natt === true },
+  ],
+  // avvikaren som fick byn med sig (steg 15.2.4): {sed} = sidans namn ('Vila'), {sedLiten} = 'vila', {ggr} = hur många gånger hen talat för den
+  k_avvikare: [
+    '{sed} har blivit byns sed, som {namn} länge talat för.',
+    'Byn har kommit över till {sedLiten}, dit {namn} så länge velat dra den.',
+    '{namn} talade för {sedLiten} när ingen annan gjorde det. Nu tycker byn som {hen}.',
+    'Länge stod {namn} ensam om {sedLiten}. Nu har byn följt efter.',
+    'Det var {namn} som fick byn att vända sig mot {sedLiten}.',
+    { t: 'Gång på gång, {ggr} gånger, talade {namn} för {sedLiten}, och till sist lyssnade byn.', om: f => !!f.ggr },
+    'De som skrattade åt {namn} förr säger nu själva att {sedLiten} är det rätta.',
+    { t: 'Det var {arstid} när byn till sist gav {namn} rätt: {sedLiten} är nu byns sed.', om: f => !!f.arstid },
   ],
   k_forstaSmedja: [
     '{namn} byggde byns första smedja, och snart hördes hammaren mot städet.',
@@ -1601,6 +1639,37 @@ const MDEF = {
     '{namn} berättade för {med} om det {hen} sett på resan.',
     '{namn} och {med} pratade om att ge sig av en dag.',
     '{namn} och {med} pratade om vad som hänt medan någon var borta.',
+  ],
+  // järnet (steg 15.2.1): {om} = det som sänktes i myren ('ett svärd')
+  p_jarn: [
+    '{namn} och {med} pratade om det nya järnet.',
+    '{namn} berättade för {med} hur malmen blev järn i ugnen.',
+    '{namn} visade {med} hur hårt järnet är.',
+    '{namn} och {med} undrade vad mer byn kan smida av järnet.',
+    '{namn} och {med} jämförde järnet med flintan.',
+    '{namn} berättade för {med} om värmen vid ugnen.',
+    '{namn} och {med} pratade om var mer malm finns.',
+    { t: '{namn} och {med} satt vid elden och pratade om järnet.', om: f => f.eld === true },
+  ],
+  p_myr: [
+    '{namn} och {med} pratade om offret i myren.',
+    { t: '{namn} berättade för {med} om {om} som sänktes i myren.', om: f => !!f.om },
+    { t: '{namn} och {med} undrade om gudarna tog emot {om}.', om: f => !!f.om },
+    '{namn} och {med} pratade om hur myren tar det som ges.',
+    '{namn} berättade för {med} hur tyst det var vid myren.',
+    '{namn} och {med} undrade vad gudarna ger tillbaka.',
+    { t: '{namn} och {med} pratade om vad {om} var värt.', om: f => !!f.om },
+    '{namn} och {med} pratade om att ingen ska röra det som ligger i myren.',
+  ],
+  p_kolning: [
+    '{namn} och {med} pratade om kolningen.',
+    '{namn} berättade för {med} hur milan ska täckas.',
+    '{namn} och {med} pratade om röken från milan.',
+    '{namn} berättade för {med} om vakan vid milan.',
+    '{namn} och {med} undrade hur mycket kol milan gav.',
+    '{namn} och {med} pratade om veden som går åt till kolet.',
+    { t: '{namn} och {med} pratade om natten vid milan.', om: f => f.natt === true },
+    '{namn} visade {med} sina svarta händer efter kolningen.',
   ],
   p_vardag: [
     '{namn} och {med} småpratade.',
@@ -2986,6 +3055,7 @@ export const BESK_DELAR: BeskDel[] = [
     Object.assign(b.f, { orsak: q.cause, sedanN, sedanAr: heltOrd(sedanN), lange: b.s.now - q.died! > BERATT.glomtDygn * DAY, sag: !!b.p.upp?.some(u => u.k === 'sagDod' && u.om === q.name) });
     return mening(b, sorj ? 'besk_sorjer' : 'besk_saknar', 16);
   } },
+  { id: 'forstaJarn', vikt: b => b.p.liv?.forstaJarn ? 0.65 : 0, text: b => personMall(b, 'k_forstaJarn', 45) }, // hen var med vid byns första blåsning (steg 15.2.1)
   { id: 'varMed', vikt: b => varMed(b.s, b.p) ? 0.4 : 0, text: b => { const u = [...b.p.upp ?? []].reverse().find(x => VAR_MED[x.k]); b.f.upp = u?.k; b.f.uppOm = u?.om; return personMall(b, varMed(b.s, b.p)!, 44); } }, // upplevelsen och vem den gällde (steg 15.1.117) // det hen var med om, med händelsens mall (steg 12.1.135)
   { id: 'overlevt', vikt: b => overlevt(b.p).length ? 0.45 + 0.05 * overlevt(b.p).length : 0, text: b => { b.f.vad = och(overlevt(b.p)); return mening(b, 'besk_overlevt', 26); } },
   { id: 'radd', vikt: b => (b.p.liv?.bett ?? 0) > 0 && b.p.pot.mod < BERATT.raddMod ? 0.55 : 0, text: b => { b.f.stark = b.p.pot.styrka >= BERATT.starkRadd; return mening(b, 'besk_raddVarg', 27); } },
@@ -3396,6 +3466,10 @@ const ADEF = {
   djur: { prio: 12, namn: 'Djuren', ikon: 'i_djurvan' },
   skord: { prio: 12, namn: 'Skörden', ikon: 's_mat' },
   fest: { prio: 12, namn: 'Festen', ikon: 'i_scenBra' },
+  // järnet (steg 15.2.1): det nya järnet, det byn sänkt i myren och kolningen, för den som nyss var med
+  jarn: { prio: 14, namn: 'Det nya järnet', ikon: 'jarn' },
+  myr: { prio: 15, namn: 'Offret i myren', ikon: 'malm' },
+  kolning: { prio: 11, namn: 'Kolningen', ikon: 'kolmila' },
 } satisfies Record<string, AmneDef>;
 export type AmneId = keyof typeof ADEF;
 export const AMNEN: Record<AmneId, AmneDef> = ADEF;
@@ -3418,7 +3492,13 @@ const NYSS: [AmneId, (s: State, p: Person) => string | undefined][] = [
   ['fest', (s, p) => harTanke(p, ['gastabud', 'dansade', 'lyssnade', 'sagMatch', 'uppträdde'], s.now) ? '' : undefined],
   ['lagar', (s, p) => harTanke(p, ['orattvisLag', 'straffad', 'frikandes'], s.now) ? '' : undefined],
   ['resor', (s, p) => { const q = nara(s, p).find(x => x.ute !== undefined); return q ? q.name : harTanke(p, ['komHem', 'sagStort'], s.now) ? '' : undefined; }],
+  // järnet (steg 15.2.1): hen var med vid en blåsning som gav järn eller smidde något av järn, var med när byn sänkte något i
+  // myren (det som sänktes), eller var med vid en kolning; tiden står i p.liv (livet i folk.ts)
+  ['jarn', (s, p) => nyssMed(s, p, 'jarn') ? '' : undefined],
+  ['myr', (s, p) => nyssMed(s, p, 'myroffer') ? (s.tron ?? []).find(t => t.id === p.tro)?.myrSankt ?? '' : undefined],
+  ['kolning', (s, p) => nyssMed(s, p, 'kolning') ? '' : undefined],
 ];
+function nyssMed(s: State, p: Person, k: string) { const t = p.liv?.['t:' + k]; return t !== undefined && s.now - t < BERATT.jarnDygn * DAY; }
 export function samtalAmne(s: State, a: Person, b: Person, kind: string) {
   let x: { k: AmneId; i?: string; o?: string; u?: 1 } | undefined = kind === 'gräl' ? { k: 'gral' } : delat ?? (kind === 'flirt' ? { k: 'karlek' } : kind === 'tröst' ? { k: 'trost' } : undefined);
   if (!x) {
