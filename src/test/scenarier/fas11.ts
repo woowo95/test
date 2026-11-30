@@ -2265,9 +2265,13 @@ SCENARIER.matslut = {
     // (också med packdjuret, som inte kommer fram överallt)
     const kalla = [...Array(400).keys()].map(d => (Math.floor(s0.now / SIM.DAY) + d + 1) * SIM.DAY + 12 * SIM.HOUR).filter(t => SIM.temperature(s0, t) < SIM.RESA.fyndVarm - 3);
     const mark0 = SIM.varldMark(s0)!;
-    const mal = langstaMal(s0, hb, p => !!SIM.billigasteVag(vl0, mark0, hb.y * mark0.w + hb.x, p.y * mark0.w + p.x, 'packdjur'));
+    const mal0 = langstaMal(s0, hb, p => !!SIM.billigasteVag(vl0, mark0, hb.y * mark0.w + hb.x, p.y * mark0.w + p.x, 'packdjur')), mal = mal0;
     const varm = (warm: boolean) => { for (let d = 1; d < 400; d++) { const t = (Math.floor(s0.now / SIM.DAY) + d) * SIM.DAY + 12 * SIM.HOUR; if ((SIM.temperature(s0, t) >= SIM.RESA.fyndVarm + 5) === warm && (warm || SIM.temperature(s0, t) < SIM.RESA.fyndVarm - 3)) return t; } return s0.now; };
-    const ny = (t: number, o: { del: number; varde: number; far?: boolean; hemat?: boolean }) => {
+    // långt bort i kylan: en resa på högst tre dygn dit med packdjuret, så att köttet från fåret räcker en bit av det som är kvar
+    // (de nya testbyarnas längsta mål ligger tolv dygn bort, där ingen utväg räddar sällskapet från svälten)
+    const kortMal = langstaMal(s0, hb, p => (SIM.vagDygn(s0, hb.y * mark0.w + hb.x, p.y * mark0.w + p.x, 'packdjur')?.dygn ?? Infinity) <= 3);
+    const ny = (t: number, o: { del: number; varde: number; far?: boolean; hemat?: boolean; mal?: SIM.VarldPlats }) => {
+      const mal = o.mal ?? mal0;
       const s = SIM.cloneState(s0); s.now = t;
       const p = s.people.find(q => q.id === a!.id)!, q = s.people.find(x => x.id === b!.id)!;
       const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!; SIM.foljMed(s.varld!, sl, q);
@@ -2285,7 +2289,7 @@ SCENARIER.matslut = {
     };
     const forst = (x: { s: SIM.State; sl: SIM.Sallskap }) => SIM.matslutVal(x.s, x.sl).val[0]?.id;
     const nara = ny(varm(true), { del: 0.02, varde: 0 });
-    const kallt = ny(kalla[0]!, { del: 0.4, varde: 200, far: true }); kallt.p.pot.empati = 20; // en ledare som bryr sig om de andras hunger
+    const kallt = ny(kalla[0]!, { del: 0.6, varde: 200, far: true, mal: kortMal }); kallt.p.pot.empati = 20; // en ledare som bryr sig om de andras hunger
     const host = (() => { for (let d = 1; d < 400; d++) { const t = (Math.floor(s0.now / SIM.DAY) + d) * SIM.DAY + 12 * SIM.HOUR; if (SIM.ageIndex(s0, t) === 3 && SIM.temperature(s0, t) >= SIM.RESA.fyndVarm + 5) return t; } return s0.now; })();
     const leta = ny(host, { del: 0.3, varde: 200 }); // en varm höstdag (steg 15.1.90: marken ger mest på hösten)
     { const w = SIM.varldMark(leta.s)!; w.mark[leta.sl.ruta!] = SIM.MARK_IDS.indexOf('skog'); } // i skogen, där letandet ger mest (steg 15.1.90)
@@ -2371,8 +2375,10 @@ SCENARIER.utvagar = {
   text: 'När någon blir långsam (steg 11.5.17, UTVAGAR i resa.ts): ledaren väger utvägarna (åka på vagnen, rida på ett djur, bår, släppa utrustning, rasta, vända, lämna personen, fortsätta) med en poäng: resans värde minus dygnen i den fart utvägen ger minus det den kostar. Med en häst rider den skadade, med tre friska bärs hen på en bår, en kall ledare lämnar den hen inte tycker om, och det som släpps blir en gömma på kartan som ligger kvar 20 dygn',
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50);
-    const hb = SIM.byPlats(vl0, vl0.huvud!)!;
-    const mal = langstaMal(s0, hb);
+    const hb = SIM.byPlats(vl0, vl0.huvud!)!, w0 = SIM.varldMark(s0)!;
+    // det längsta målet inom tre dygn: de nya testbyarnas längsta mål ligger tolv dygn bort, och så lång väg i bårens fart är
+    // inte värd resan (ledaren vänder då, med rätta)
+    const mal = langstaMal(s0, hb, p => (SIM.vagDygn(s0, hb.y * w0.w + hb.x, p.y * w0.w + p.x)?.dygn ?? Infinity) <= 3);
     const ny = (antal: number, o: { hast?: boolean; pack?: Record<string, number> } = {}) => {
       const s = SIM.cloneState(s0), folk = vuxna.slice(0, antal).map(q => s.people.find(x => x.id === q.id)!);
       const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s.varld!, sl, q);
@@ -2387,7 +2393,8 @@ SCENARIER.utvagar = {
         delete (d as { dog?: number }).dog; (s.tamdjur ??= []).push(d); SIM.djurMed(sl, d.id);
       }
       // den sista bröt båda benen
-      const sk = folk[antal - 1]!; for (const del of ['benV', 'benH'] as const) SIM.skada(s, sk, del, 'benbrott', 0.9, 'olycka', 'på resan');
+      // (slutna brott: ett öppet brott är ett stort sår, och den som förblöder prövar inte båren)
+      const sk = folk[antal - 1]!; SIM.HALSA_PROV.grov = true; try { for (const del of ['benV', 'benH'] as const) SIM.skada(s, sk, del, 'benbrott', 0.9, 'olycka', 'på resan'); } finally { SIM.HALSA_PROV.grov = false; }
       return { s, sl, folk, sk };
     };
     const forst = (x: { s: SIM.State; sl: SIM.Sallskap }) => SIM.utvagVal(x.s, x.sl)?.val[0]?.id;
@@ -4014,7 +4021,7 @@ SCENARIER.fyndprat = {
 SCENARIER.uppdragbyar = {
   text: 'Andra byar tar uppdrag (steg 11.8.9): raden uppdrag i BYHANDLINGAR, en by ger sig av mot det som finns kvar i en ruin i grannätet eller ett utlyst uppdrag hos grannen, och den som kommer först tar det',
   kor: () => {
-    const s = SIM.cloneState(testBy(3)), vl = s.varld!;
+    const s = utanFarder(SIM.cloneState(testBy(3))), vl = s.varld!; // testbyns färder på vägen tas bort: med sju färder ute har byn inga lediga bärare
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud && SIM.BYSORTER[g.sort].folk))!;
     const [d, m] = SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud);
     // ruinen: grannen går under
@@ -4366,6 +4373,7 @@ SCENARIER.silvergruva = {
     const iVag = new Set(vagR), vattna = (x: SIM.State) => { const w = SIM.varldMark(x)!; for (const i of vagR) { const n = [i + 1, i - 1, i + w.w, i - w.w].find(j => !iVag.has(j)); if (n !== undefined) w.flod[n] = w.flod[n] || 1; } };
     const ny = (nere?: number) => {
       const s2 = SIM.cloneState(s); vattna(s2);
+      { const gq = s2.varld!.platser!.find(q => q.nr === g!.nr)!; (gq.inne ??= {}).silver = SIM.SILVER.innehall; } // gruvan är orörd: i testbyns värld har grannbyarna brutit den nästan tom (steg 15.1.28)
       const sl = SIM.nyttSallskap(s2, s2.people.find(q => q.id === a!.id)!, g!.nr, 'hamta')!;
       SIM.foljMed(s2.varld!, sl, s2.people.find(q => q.id === b!.id)!);
       sl.nere = SIM.gruvPlanFor(s2, sl)?.nere;

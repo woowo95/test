@@ -43,7 +43,7 @@ SCENARIER.stentur = {
         const t = p.task, g = pagar.get(p.id);
         if (g && g.t !== t) { g.r.t1 = b.now; pagar.delete(p.id); }
         if (t?.act === 'samla' && t.sok && t.sok !== true && !pagar.has(p.id)) {
-          const r = { vem: p.id, k: t.sok, fel: SIM.letaFattas(b, t.sok) <= 0, t0: b.now, t1: b.now };
+          const r = { vem: p.id, k: t.sok, fel: SIM.letaFattas(b, t.sok) + (t.items?.[t.sok] ?? 0) <= 0, t0: b.now, t1: b.now }; // turen kan plocka sin sten i samma slag som den väljs, och då står den på väg
           starter.push(r); pagar.set(p.id, { t, r });
         }
       }

@@ -758,8 +758,10 @@ export function resaSteg(s: State, p: Person, tk: Task) {
     // det hen bar läggs i packningen, och finns mer att hämta går hen en vända till (MEDAN.resa i steg.ts hämtar först)
     if (tk.items) { iPackningen(sl, tk); if (resaHamtas(s, p, tk)) { tk.hamtad = undefined; sl.vid = sl.vid!.filter(id => id !== p.id); return; } }
     if (!sl.vid!.includes(p.id)) sl.vid!.push(p.id);
-    const kvar = sl.medl.filter(id => { const q = s.people.find(x => x.id === id); return q && alive(q) && !ute(q) && !sl.vid!.includes(id); });
-    if (kvar.length && !utanDeSomInteKom(s, sl, p, id => sl.vid!.includes(id), sl.packar ?? sl.borjan)) return;
+    // framme är den som står vid samlingsplatsen: den som gått därifrån efter mer till packningen (hamtaForst) är inte framme
+    const framme = (id: number) => { const tq = s.people.find(x => x.id === id)?.task; return sl.vid!.includes(id) && !(tq?.act === 'resa' && tq.ref === sl.id && tq.site); };
+    const kvar = sl.medl.filter(id => { const q = s.people.find(x => x.id === id); return q && alive(q) && !ute(q) && !framme(id); });
+    if (kvar.length && !utanDeSomInteKom(s, sl, p, framme, sl.packar ?? sl.borjan)) return;
     sl.skede = 'gar'; sl.t = s.now; sl.att = undefined; // alla är framme: djuren lastas och sällskapet går
     for (const d of tamdjurOf(s)) if (sl.djur.includes(d.id)) { d.x = sl.ut.samla.x; d.y = sl.ut.samla.y; }
     for (const id of sl.medl) { const q = s.people.find(x => x.id === id); if (q?.task?.act === 'resa') { q.task.tx = sl.ut.kant.x; q.task.ty = sl.ut.kant.y; q.task.phase = 'go'; } }

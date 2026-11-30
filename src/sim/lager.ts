@@ -836,7 +836,7 @@ const minus = (ag: Del | undefined, d: Del | undefined) => { if (!ag) return ag;
 let laggsBlot = false;
 // uttaget svarar hur mycket av veden som var blöt (steg 12.1.241): den som tar ger ett Uttag, och takeOwn lägger till den blöta
 // veden den tog ur stackarna (och ur det någon bär, efter hur blött det är) där (takeFuel i eld.ts, hamtat i hamtning.ts)
-export interface Uttag { blot: number }
+export interface Uttag { blot: number; hela?: boolean } // hela: det som tas bärs bort i hela saker (hämtningen), så ägarnas påbörjade delar ligger kvar
 // bördan t fick g ved till, varav b blöt: så stor del av veden hen bär som är blöt
 export function vedIBordan(t: Task, had: number, g: number, b: number) { if (g > 0) t.blotVed = Math.min(1, ((t.blotVed ?? 0) * had + b) / (had + g)); }
 // högen som flyttas (ingetIElden, steg 12.1.208): en ny hög får dess väta och torkning
@@ -879,9 +879,9 @@ function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fra
     const list = bs ? [bs, ...lager] : lager, shares: Del = { [BYN]: 0 };
     if (dold) for (const a of list) shares[BYN] += a.dold!; // det gömda är byns
     else for (const a of list) { shares[BYN] += a.n - sumOf(a.ag); addDel(shares, a.ag); }
-    for (const o in s.delar ?? {}) { const v = pabörjat(s, +o, k); if (v > 0 && (+o === BYN || !dold)) shares[+o] = (shares[+o] ?? 0) + v; }
+    if (!ut?.hela) for (const o in s.delar ?? {}) { const v = pabörjat(s, +o, k); if (v > 0 && (+o === BYN || !dold)) shares[+o] = (shares[+o] ?? 0) + v; }
     for (const [o, want] of takeOrder(s, p, shares, n, common, fran)) {
-      const b = pabörjat(s, o, k), u = Math.min(want, b), r = want - u;
+      const b = pabörjat(s, o, k), u = ut?.hela ? 0 : Math.min(want, b), r = want - u;
       let w = r > HEL ? Math.ceil(r - HEL) : 0, tog = 0;
       for (const a of list) {
         if (w <= 0) break;
