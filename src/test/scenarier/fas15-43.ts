@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 43: ämbetena och påbuden (system 15.4).
 import * as SIM from '../../sim';
 import type { Person, State } from '../../sim';
-import { SCENARIER, setMat, tandEld, testBy } from './hjalp';
+import { SCENARIER, klockan, setMat, tandEld, testBy } from './hjalp';
 
 // en by med en ledare och påbud, och med seden Allmogen – Envälde satt
 export function styrdBy(rang = -0.5, dygn = 20, villkor?: (b: State) => boolean): { s: State; l: Person; vuxna: Person[] } {
@@ -386,5 +386,35 @@ SCENARIER.framfoljd = {
         ['den som lade fram fick en sur tanke', nej.tanke],
       ];
     } finally { d.asikt = orig; }
+  },
+};
+
+SCENARIER.pabudlag = {
+  text: 'Steg 15.4.17: lagen om påbuden. Utan lagen handlar en bybo trots Handel stängd och får bara tanken och ryktet; med lagen Påbuden ska lydas döms hen till böter på tinget när två såg det (den kväll lagen efterlevs), och inte när ingen såg det',
+  kor: () => {
+    const fall = (lag: boolean, sett: boolean) => {
+      const { s, l, vuxna } = styrdBy(0.3);
+      const st = SIM.styreAv(s), q = vuxna.find(p => p !== l)!, w = vuxna.find(p => p !== l && p !== q)!;
+      st.lagar = lag ? [{ id: 'pabudlag', t: s.now, straff: 4, av: l.id, om: '' }] : [];
+      st.pabud!.handel = -1; st.lyder = SIM.byLyder(s); st.ratt = []; st.domt = [];
+      klockan(s, 18);
+      for (const p of SIM.living(s)) { p.x = 5; p.y = 5; p.task = { act: 'sova', phase: 'do', tx: 5, ty: 5, until: s.now + SIM.HOUR, carry: 0, dark: true, why: '' }; }
+      for (const p of SIM.living(s)) p.intryck = []; // var och en minns högst RYKTE.max intryck, och testbyns folk har redan starkare
+      q.x = 40; q.y = 40; q.task = undefined;
+      if (sett) for (const p of [l, w]) { p.x = 40.5; p.y = 40; p.task = undefined; }
+      SIM.pabudBrott(s, q, 'handla');
+      const tanke = q.thoughts.some(t => t.k === 'brotPabud'), rykte = SIM.living(s).some(p => p.intryck?.some(e => e.om === q.id && e.k === 'olydig'));
+      let domd = false;
+      // lagen efterlevs inte alltid (8.4.9): brottet sker igen nästa dag tills tinget dömer
+      for (let i = 0; i < (lag ? 6 : 1) && !domd; i++) { /* utan lagen: bara första kvällen (sedan kan byn stifta lagen) */ if (i) { klockan(s, 18); q.pabudBrott = undefined; SIM.pabudBrott(s, q, 'handla'); } klockan(s, 20); SIM.styretsKvall(s); domd = !!st.ratt?.some(r => r.om === q.id); s.now += SIM.DAY; }
+      return { tanke, rykte, domd, steg: st.ratt?.find(r => r.om === q.id)?.steg };
+    };
+    const utan = fall(false, true), med = fall(true, true), ingen = fall(true, false);
+    return [
+      [`utan lagen får hen tanken (${utan.tanke}) och ryktet (${utan.rykte}) men döms inte (${utan.domd})`, utan.tanke && utan.rykte && !utan.domd],
+      [`med lagen döms hen till böter när två såg det (${med.domd}, ${med.steg !== undefined ? SIM.STRAFF_NAMN[med.steg] : '–'})`, med.domd && med.steg === 4],
+      [`med lagen döms hen inte när ingen såg det (${ingen.domd})`, !ingen.domd],
+      ['lagen finns i LAGAR', !!SIM.LAGAR.pabudlag],
+    ];
   },
 };

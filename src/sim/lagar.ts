@@ -38,6 +38,7 @@ export const LAG = balans('lag', {
   bas: 0.25, viktSamlad: 0.4, viktLeg: 0.5, // hur konsekvent lagarna efterlevs (steg 8.4.9): grunden, hur samlad vikten är och legitimiteten
   stegHardare: 0.5, // Envälde och Fejd över det här gör straffet ett steg hårdare när lagen stiftas
   straffHard: 0.4, // ledaren vill ha ett steg hårdare eller mildare straff i en lag för varje så här mycket hårdheten skiljer sig från lagom (steg 11.12.3)
+  pabudBrott: 6, // lagen om påbuden: så många brott mot påbuden som ryktas ger full prioritet (steg 15.4.17)
   fred: 2, // Fred med en granne: prioriteten är klanens ovilja (−inställningen / 100) gånger så här mycket (steg 15.4.8)
   amnesti: 4, // Amnesti: prioriteten är andelen straffade av de vuxna gånger så här mycket (steg 15.4.5)
   rikEmot: 0.4, rikAndel: 1.5, // den som äger mer än rikAndel gånger sin del av byns mat röstar så här mycket emot att förrådet delas lika
@@ -99,6 +100,8 @@ export const LAGAR: Record<string, LagDef> = {
   skatt: { namn: 'Skatt', sym: '📜', text: 'Varje vuxen betalar varje år en del av det hen äger till byns förråd', straff: 4, om: 'att förrådet var tomt', prio: s => clamp(living(s).length / 30, 0, 1) * clamp(1 - (s.delning?.andel ?? 1) * 2, 0, 1), rost: (s, p) => ({ v: (s.seder.v.gemenskap ?? 0) * 0.5 + dev(p.pot.empati) * 0.5 - 0.1, why: 'Tycker att alla ska bidra' }) },
   dagsverke: { namn: 'Dagsverken på byns byggen', sym: '📜', text: 'De vuxna hjälper till på byns byggen', straff: 0, om: 'att byggena stod stilla', prio: s => clamp((s.byggen?.filter(b => b.b < 1).length ?? 0) / 60, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.5 + (s.seder.v.arbete ?? 0) * 0.5, why: 'Vill ha husen klara' }) },
   stridsplikt: { namn: 'Stridsplikt', sym: '⚔️', text: 'De vuxna ska gå när byn anfalls', straff: 1, om: 'att byn anfölls', prio: s => clamp((s.stat?.rovarflockar ?? 0) / 3, 0, 1) * clamp((s.seder.v.fejd ?? 0) + (s.seder.v.krig ?? 0) + 0.3, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.mod), why: dev(p.pot.mod) > 0 ? 'Vill försvara byn' : 'Vill inte tvingas i strid' }) }, // steg 8.7.9
+  // lagen om påbuden (steg 15.4.17): det ett påbud säger inte om blir ett lagbrott med böter, och byn lyder efter hur väl lagarna efterlevs
+  pabudlag: { namn: 'Påbuden ska lydas', sym: '📜', text: 'Den som bryter mot ett påbud döms till böter', straff: 4, brott: ['pabudbrott'], om: 'att många bröt mot påbuden', prio: s => clamp(antal(s, 'rykte_pabudbrott') / LAG.pabudBrott, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.3 + (s.seder.v.rang ?? 0) * 0.4 - 0.05, why: dev(p.pot.flit) > 0 ? 'Vill att påbuden följs' : 'Vill bestämma själv' }) },
   // lagar om rösten (steg 8.4.6)
   rostKvinnor: { namn: 'Kvinnorna röstar inte', sym: '📜', text: 'Bara männen får rösta', straff: 0, om: 'ledarens vilja', prio: s => clamp((s.seder.v.rang ?? 0) - 0.6, 0, 1) * 0.6, rost: (_s, p) => ({ v: p.sex === 'k' ? -1 : dev(p.pot.mod) * 0.5 - dev(p.pot.empati) * 0.5, why: p.sex === 'k' ? 'Vill ha kvar sin röst' : 'Tycker att männen ska bestämma' }) },
   rostEgendom: { namn: 'Bara de med egendom röstar', sym: '💰', text: 'Den som inget äger får inte rösta', straff: 0, om: 'ledarens vilja', prio: s => clamp((s.seder.v.rang ?? 0) - 0.4, 0, 1) * 0.5 * clamp(-(s.seder.v.gemenskap ?? 0), 0, 1), rost: (s, p) => ({ v: agerNagot(s, p) ? 0.2 : -1, why: agerNagot(s, p) ? 'Äger något' : 'Äger inget' }) },

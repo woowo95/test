@@ -144,6 +144,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   forutseende: { namn: [['den framsynte', 'den framsynta'], ['Förrådsvakt', 'Förrådsvakt'], ['den vise', 'den visa'], ['Vinterhövding', 'Vinterhövding']] },
   duglig: { namn: [['den dugande', 'den dugande'], ['Stöttepelaren', 'Stöttepelaren'], ['den pålitlige', 'den pålitliga']] }, // steg 15.4.9
   oduglig: { namn: [['den oduglige', 'den odugliga'], ['Klumpfoten', 'Klumpfoten'], ['den villrådige', 'den villrådiga']] },
+  olydig: { namn: [['den olydige', 'den olydiga'], ['Trotsaren', 'Trotsaren']] }, // steg 15.4.17
   medByn: { namn: [['Folktalaren', 'Folktalerskan'], ['den övertygande', 'den övertygande']] }, // steg 15.4.15
   utanByn: { namn: [['den ensamme', 'den ensamma'], ['Nejsägaren', 'Nejsägerskan']] },
   marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8

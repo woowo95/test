@@ -493,12 +493,21 @@ export function bynsFortroende(s: State, m: Person) {
 // en gäst eller främling stjäl eller rånar (talsmannen): rykten.ts frågar kroken vid varje händelse (satt i steg.ts)
 export const gastStal = (s: State, p: Person, h: HandelseTyp, offer?: Person) => { if (p.gast && (h === 'stold' || h === 'stoldLindrig' || h === 'ran' || h === 'ranVald')) ambete(s, 'talsman', 'gastStal', vittnen(s, p, offer), p); };
 // den som äter över den gräns påbudet säger bryter mot det
-export const atBrott = (s: State, p: Person, hungrig: number) => { if (s.styre && ((p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) || (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * (1 - PAB.fasta)))) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); } };
+export const atBrott = (s: State, p: Person, hungrig: number) => { if (!s.styre) return; if (p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) brotPabud(s, p, 'ranson'); else if (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * (1 - PAB.fasta)) brotPabud(s, p, 'fasta'); };
+// den som bryter mot påbudet k får tanken, och de som ser det kan sprida det som ett rykte (steg 15.4.17). Har byn lagen Påbuden ska
+// lydas är det ett lagbrott som döms på tinget
+function brotPabud(s: State, p: Person, k: Pabud) {
+  tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott');
+  const sist = p.pabudBrott;
+  if (sist?.k === k && s.now - sist.t < HOUR) return; // samma brott i samma timme är samma brott
+  p.pabudBrott = { k, t: s.now };
+  handelse(s, p, 'pabudbrott', undefined, PABUD[k].namn.toLowerCase());
+}
 // p gör det ett påbud säger inte om: tanken Bröt mot påbudet. Svarar med påbudet, eller undefined
 export function pabudBrott(s: State, p: Person, id: string): Pabud | undefined {
   const ks = pabudForRad(id);
   if (!ks || !s.styre) return undefined;
-  for (const k of ks) if (PABUD[k].forbjuder?.rader.includes(id) && forbudStyrka(PABUD[k], pabud(s, k)) > 0) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); return k; }
+  for (const k of ks) if (PABUD[k].forbjuder?.rader.includes(id) && forbudStyrka(PABUD[k], pabud(s, k)) > 0) { brotPabud(s, p, k); return k; }
   return undefined;
 }
 // Ransonering (steg 15.4.3): hur stor del av det som är kvar av istiden förrådet inte räcker till, gånger hur nära istiden är
@@ -814,7 +823,9 @@ export const STRAFF_REG = [
 satHardStraff(steg => STRAFF_REG.some(r => r.id === steg && 'hard' in r && r.hard));
 // straffet har en egen rad i krönikan och en egen notis när det verkställs (utvisningen och döden), i stället för domens (steg 12.1.253)
 export const straffEgenRad = (steg: number) => STRAFF_REG.some(r => r.id === steg && 'egenRad' in r && r.egenRad);
-const BROTT = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1)
+const BROTT = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning', 'pabudbrott']); // rymningen ur fängelset (steg 11.12.1)
+// det som bara är ett brott när en lag säger det (steg 15.4.17): ett påbud är annars ett mål utan straff
+const BARA_LAG = new Set<HandelseTyp>(['pabudbrott']);
 // straffets steg (0 till 3, eller Fängelse 9 när byn har ett med ledig plats) för vikten v gånger hårdheten
 function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   if (h === 'drap' && rang >= STR.utvisRang && v >= STR.utvis) return 3;
@@ -837,7 +848,7 @@ function doma(s: State, l: Person) {
   // det värsta som var och en gjort, det ledaren sett eller hört de senaste dygnen
   const fall = new Map<number, Bevis>();
   for (const e of l.intryck ?? []) for (const b of e.bev ?? []) {
-    if (!BROTT.has(b.h) || now - b.t > STR.dygn * DAY || domt.includes(`${e.om}:${b.h}:${Math.round(b.t)}`)) continue;
+    if (!BROTT.has(b.h) || (BARA_LAG.has(b.h) && !lagForBrott(s, b.h)) || now - b.t > STR.dygn * DAY || domt.includes(`${e.om}:${b.h}:${Math.round(b.t)}`)) continue;
     const q = byId(s, e.om);
     if (!q || !alive(q) || ageOf(q, now) < ALDER.vuxen) continue; // barn straffas inte
     const f = fall.get(e.om);
@@ -961,7 +972,7 @@ export function rattegang(s: State, r: Rattegang) {
 }
 
 // hur väl byn lyder påbuden (steg 15.4.3): legitimiteten gånger PAB.lydLeg
-export const byLyder = (s: State) => legitimitet(s).v * PAB.lydLeg;
+export const byLyder = (s: State) => lagGaller(s, 'pabudlag') ? efterlevs(s) : legitimitet(s).v * PAB.lydLeg; // med lagen om påbuden: hur väl lagarna efterlevs (steg 15.4.17)
 // ---------- kvällen (raderna kvällen före styret och styrets kväll i TAKTER, en gång per dygn kl. STR.timme) ----------
 // (klockslaget frågas ändå: en rad räknas direkt när en by laddas eller klockan flyttas, och kvällen ska vara på kvällen)
 const kvall = (s: State) => Math.floor(hourOf(s.now)) === STR.timme;
