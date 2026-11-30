@@ -41,7 +41,7 @@ export const provat = (s: State, f: Foretag) => f.salu !== undefined && f.oppnat
 export function foretagHogst(s: State, f: Foretag, ag: number): number {
   const alla = s.foretag, prov = provat(s, f) ? f : undefined;
   s.foretag = foretagOf(s).filter(q => q !== f);
-  try { return kopPris(s, ag, Math.max(0, startPoang(s, ag, f.verk, 0, undefined, prov).poang) * FORETAG.ar * ryktesVarde(s, f) / PLAN.kopMax); } finally { s.foretag = alla; }
+  try { return kopPris(s, ag, Math.max(0, startPoang(s, ag, f.verk, 0, undefined, prov).poang) * FORETAG.ar * ryktesVarde(s, f) / PLAN.kopMax, f.ag); } finally { s.foretag = alla; }
 }
 // den som vill köpa: kan starta ett företag, och vinner på just det här
 export function foretagKopare(s: State, f: Foretag, h: Hus): Person | undefined {

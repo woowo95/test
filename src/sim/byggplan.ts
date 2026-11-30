@@ -463,16 +463,17 @@ const nyttLika = (s: State, h: Hus) => husKostnadAv((h.w - 2) * (h.h - 2)) * lag
 // finns det ett hus till salu som familjen (ägaren ag) får plats i och har råd med? (familjer som inte har råd att bygga nytt, byggnader.ts)
 export function kanKopa(s: State, ag: number, folk: number): boolean {
   const fam = new Set(familjOf(s, ag).map(q => q.id));
-  return housesOf(s).some(h => (h.ag === undefined || !fam.has(h.ag)) && kopbart(s, h) && sovPersoner((h.w - 2) * (h.h - 2)) >= folk && kopPris(s, ag, nyttLika(s, h)) >= saljPris(s, h));
+  return housesOf(s).some(h => (h.ag === undefined || !fam.has(h.ag)) && kopbart(s, h) && sovPersoner((h.w - 2) * (h.h - 2)) >= folk && kopPris(s, ag, nyttLika(s, h), h.ag) >= saljPris(s, h));
 }
 satKanKopa(kanKopa);
 // köparens högsta pris: aldrig mer än det kostar att bygga nytt, och aldrig mer än hela familjen äger tillsammans (steg 9.2.110)
-export function kopPris(s: State, ag: number, nybygge: number) {
+// salj = säljarens id: det säljaren äger betalar inte köpet, också när hen hör till köparens familj (ingen gemensam familjekassa)
+export function kopPris(s: State, ag: number, nybygge: number, salj?: number) {
   const q = byId(s, ag);
-  return q ? Math.min(nybygge * PLAN.kopMax, familjen(s, q).reduce((v, m) => varuVarde(ownedAll(s, m.id), v), 0)) : 0;
+  return q ? Math.min(nybygge * PLAN.kopMax, familjen(s, q, salj).reduce((v, m) => varuVarde(ownedAll(s, m.id), v), 0)) : 0;
 }
-// köparen och familjen (de levande): de lägger ihop till huset
-const familjen = (s: State, q: Person) => { const f = familjOf(s, q.id).filter(m => living(s).includes(m)); return f.includes(q) ? f : [q, ...f]; };
+// köparen och familjen (de levande), utom säljaren: de lägger ihop till huset (steg 9.2.110)
+const familjen = (s: State, q: Person, salj?: number) => { const f = familjOf(s, q.id).filter(m => living(s).includes(m) && m.id !== salj); return f.includes(q) ? f : [q, ...f]; };
 const kopaHus: AtgardDef = {
   namn: 'Köpa ett hus', steg: 2,
   foresla: (s, b) => {
@@ -480,7 +481,7 @@ const kopaHus: AtgardDef = {
     const ut: Forslag[] = [], want = onskadPlats(s, b);
     for (const h of housesOf(s)) {
       if (h.ag === b.a.ag || !kopbart(s, h)) continue;
-      const plats = sovPersoner((h.w - 2) * (h.h - 2)), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h)); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
+      const plats = sovPersoner((h.w - 2) * (h.h - 2)), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h), h.ag); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
       if (plats < b.a.plats || kop < salj) continue;
       ut.push({ at: 'kopaHus', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad: (salj + kop) / 2, varde: Math.min(1, plats / Math.max(1, want)), plats });
     }
@@ -496,14 +497,14 @@ export const husKostnadAv = (n: number) => { const w = Math.max(HUS.minSida, Mat
 export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { salj: number; hog: number; fn: Fn; namn: string }) {
   const kopare = byId(s, ag), saljare = h.ag !== undefined ? byId(s, h.ag) : undefined;
   if (!kopare || h.ag === ag) return false;
-  const salj = affar?.salj ?? saljPris(s, h), hog = affar?.hog ?? kopPris(s, ag, nyttLika(s, h));
+  const salj = affar?.salj ?? saljPris(s, h), hog = affar?.hog ?? kopPris(s, ag, nyttLika(s, h), h.ag);
   const rel = saljare ? getRel(s, saljare, kopare).op / 100 : 0, skill = clamp(((kopare.skill.handel ?? 0) - ((saljare ?? bud)?.skill.handel ?? 0)) / 100, -1, 1);
   const pris = Math.ceil(salj + (hog - salj) * clamp(0.5 - rel * PLAN.prisRel - skill * PLAN.prisSkill, 0, 1));
   const M = personPart(s, kopare), G0 = saljare ? personPart(s, saljare) : bynPart(s, kopare.x, kopare.y, bud);
   if (!kanTaHus(M)) return false;
   const G = { ...G0, varde: () => 1 }; // betalningen räknas i grundvärdet
   // hela familjen lägger ihop (steg 9.2.110): det var och en kan avvara, i samma ordning som i ett vanligt byte (betalaAv i behov.ts)
-  const varor = familjen(s, kopare).flatMap(m => betalVaror(personPart(s, m), G, ['hus']).map(w => ({ ...w, m })))
+  const varor = familjen(s, kopare, h.ag).flatMap(m => betalVaror(personPart(s, m), G, ['hus']).map(w => ({ ...w, m })))
     .sort((a, b) => b.ut / b.in - a.ut / a.in || +!!a.t - +!!b.t);
   const val: (typeof varor)[number][] = [];
   let fick = 0;
@@ -587,7 +588,7 @@ export function villKopa(s: State, h: Hus): boolean {
     if (!pa || !living(s).includes(pa) || pa.id < o.id || o.id === h.ag || pa.id === h.ag) continue;
     const folk = familjOf(s, o.id);
     if (folk.length < HUS.familjMin || folk.length > plats || hs.some(q => arHem(q) && (q.ag === o.id || q.ag === pa.id))) continue;
-    if (kopPris(s, o.id, nyttLika(s, h)) >= salj) return true;
+    if (kopPris(s, o.id, nyttLika(s, h), h.ag) >= salj) return true;
   }
   return false;
 }
