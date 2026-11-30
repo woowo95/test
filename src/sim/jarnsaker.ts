@@ -6,7 +6,7 @@
 // där det som görs har kvalitet (kvalitet). En järnsak kräver också stensakens teknik
 import { balans } from './balans';
 import { getable, takeMaterial } from './behov';
-import { ALDER, ageOf, count, forstaGang, log } from './folk';
+import { ALDER, ageOf, count, forstaGang, livet, log } from './folk';
 import { Person, State, Task } from './typer';
 import { addTool, nTools, skrotKrok } from './agande';
 import { addTo, put } from './lager';
@@ -67,6 +67,7 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
     nyKvalitet(s, p, t, q, SAKER[k]!.namn.toLowerCase(), 'smide', kunnaVikt(p.task?.act ?? 'smida', k)); // det smidda med smidet (steg 13.9.7, 13.9.8)
     nyttVid(s, t); // sågen läggs vid klyvplatsen om dess plats står tom, och blir byns (steg 12.5.1)
   }
+  livet(s, p, 'jarn', true); // hen har något nytt av järn att tala om (steg 15.2.1)
   if (forstaGang(s, 'smitt_' + k)) log(s, d.forsta.replace('{namn}', p.name), 'world', [p.id]);
 }
 // ett projekt per järnsak (projekt.ts): vid städet i smedjan

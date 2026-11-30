@@ -7,7 +7,7 @@ import { personHand } from './personlogg';
 import { DAY, HOUR, MIN, Person, State, T, W, inMap } from './typer';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
-import { ALDER, KROPP, ageOf, alive, byId, count, gjort, isParent, living, log, stat } from './folk';
+import { ALDER, KROPP, ageOf, alive, byId, count, gjort, isParent, livet, living, log, stat } from './folk';
 import { kronika } from './historik';
 import { tatKrok, upplev } from './uppvaxt';
 import { SKRIFT } from './skriftTal';
@@ -526,6 +526,8 @@ function myrOffra(s: State, tr: Tro, r: Ritual, med: Person[]): number {
   const namn = ting?.ber?.namn, ord = sakOrd(o.k);
   const text = `${troNamn(tr)} sänkte ${namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`} i myren.`;
   log(s, text, 'rel', []); kronika(s, text, 'tro');
+  tr.myrSankt = namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`; // det byn sänkt, som de som var med talar om (steg 15.2.1)
+  for (const q of med) livet(s, q, 'myroffer', true);
   return Math.min(KULT.myrTak, 1 + v / KULT.myrVarde);
 }
 // ---------- varje timme ----------

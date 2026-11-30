@@ -15,7 +15,7 @@ const stor = (t: string) => t[0].toUpperCase() + t.slice(1);
 import { balans } from './balans';
 import { kronikaBer, personFalt } from './berattelser';
 import { tecken } from './religion';
-import { ALDER, ageOf, count, forstaGang, log, annanGor } from './folk';
+import { ALDER, ageOf, alive, byId, count, forstaGang, livet, log, annanGor } from './folk';
 import { hourOf, isLight } from './tid';
 import { HOUR, Person, State, Task } from './typer';
 import { Station, isKlar, stationerOf, vidStation } from './stationer';
@@ -73,7 +73,7 @@ export const BRANNINGAR: Record<string, BranningDef> = {
 // det som kommer ut (varde.ts)
 for (const d of Object.values(BRANNINGAR)) for (const [k, n] of Object.entries(d.ut)) vardeUr(k, { av: d.in, min: d.ladda + d.tomma + d.tillsyn.length * BRANN.tillsynMin, ger: n, tek: d.tek });
 // bränningen i en station: sorten, när den tändes och när den är klar
-export interface Branning { st: number; b: string; t0: number; slut: number; klar?: 1; sedd?: number; mi?: number; miss?: number } // sedd och mi: tillsynerna som gjorts och missats (bitar), miss: hur många som missats (steg 12.2.2)
+export interface Branning { st: number; b: string; t0: number; slut: number; klar?: 1; sedd?: number; mi?: number; miss?: number; med?: number[] } // med: de som tände och såg till bränningen (steg 15.2.1, samtalen om järnet och kolningen); sedd och mi: tillsynerna som gjorts och missats (bitar), miss: hur många som missats (steg 12.2.2)
 export const branningarOf = (s: State) => s.branningar ?? [];
 export const branningI = (s: State, t: Station) => branningarOf(s).find(b => b.st === t.id);
 const defFor = (t: Station) => Object.entries(BRANNINGAR).find(([, d]) => d.station === t.k);
@@ -105,7 +105,7 @@ export function branningKlar(s: State, p: Person, tk: Task) {
   if (!b) { // (den som kom för att tömma och fann stationen tömd laddar bara om hen kan det, som laddbar)
     if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, d.tek) || !harIn(s, p, d)) return;
     for (const [k, n] of Object.entries(d.in)) takeMaterial(s, p, k, n);
-    (s.branningar ??= []).push({ st: t.id, b: id, t0: s.now, slut: s.now + d.tim * HOUR });
+    (s.branningar ??= []).push({ st: t.id, b: id, t0: s.now, slut: s.now + d.tim * HOUR, med: [p.id] });
     count(s, 'branning_' + id);
     if (forstaGang(s, 'branningForsta_' + id)) log(s, `${p.name} tände byns första ${d.namn.toLowerCase()}.`, 'world', [p.id]);
     return;
@@ -122,8 +122,17 @@ export function branningKlar(s: State, p: Person, tk: Task) {
   const borta = Object.entries(d.ut).map(([k, n]) => [k, Math.floor(n - (ut[k] ?? 0))] as const).filter(([, n]) => n >= 1);
   if (b.miss && borta.length) notis(s, 'branning', `${stor(bestamd(d.namn)[0])} gav ${och(Object.entries(ut).filter(([, n]) => n >= 1).map(([k, n]) => antal(Math.floor(n), k))) || 'ingenting'}. ${stor(och(borta.map(([k, n]) => antal(n, k))))} gick förlorat, eftersom ingen såg till ${bestamd(d.namn)[0]} ${b.miss === 1 ? 'en gång' : `${tal(b.miss)} gånger`} när det behövdes.`, [p.id], { x: t.x + 1, y: t.y + 1 });
   if (forstaGang(s, 'branningTomd_' + id)) log(s, `${p.name} ${d.tom} byns första ${d.namn.toLowerCase()} och tog ut ${och(Object.entries(ut).filter(([, n]) => n >= 1).map(([k, n]) => antal(n, k))) || 'ingenting'}.`, 'world', [p.id]);
-  if (id === 'blasterugn' && (ut.jarn ?? 0) >= 1) tecken(s, p, 'jarn'); // det glödande järnet är ett tecken (steg 13.1.9)
-  if (id === 'blasterugn' && (ut.jarn ?? 0) >= 1 && forstaGang(s, 'forstaJarn')) kronikaBer(s, 'k_forstaJarn', p.id, personFalt(p)); // (steg 13.1.8)
+  const jarn = id === 'blasterugn' && (ut.jarn ?? 0) >= 1;
+  if (jarn) tecken(s, p, 'jarn'); // det glödande järnet är ett tecken (steg 13.1.9)
+  const forsta = jarn && forstaGang(s, 'forstaJarn');
+  if (forsta) kronikaBer(s, 'k_forstaJarn', p.id, personFalt(p)); // (steg 13.1.8)
+  // de som var med (tände, såg till eller tömde) har något att tala om: järnet eller kolningen, och den första blåsningen (steg 15.2.1)
+  for (const q of new Set([...b.med ?? [], p.id])) {
+    const m = q === p.id ? p : byId(s, q);
+    if (!m || !alive(m)) continue;
+    if (jarn) livet(s, m, 'jarn', true); else if (id === 'kolmila') livet(s, m, 'kolning', true);
+    if (forsta) livet(s, m, 'forstaJarn');
+  }
 }
 // det som kommer ut med så många missade tillsyner (aldrig under noll)
 export const utfall = (d: BranningDef, miss: number) => Object.fromEntries(Object.entries(d.ut).map(([k, n]) => [k, Math.max(0, n - miss * (d.miss[k] ?? 0))]));
@@ -179,6 +188,7 @@ export function passaKlar(s: State, p: Person, tk: Task) {
   const b = branningarOf(s).find(x => x.st === tk.ref), n = b && tillsynNu(s, b);
   if (!b || !n) return;
   b.sedd = (b.sedd ?? 0) | (1 << n.k);
+  if (!b.med?.includes(p.id)) (b.med ??= []).push(p.id); // hen var med vid bränningen (steg 15.2.1)
   count(s, 'tillsyn_' + b.b);
   if (forstaGang(s, 'tillsynForsta_' + b.b)) log(s, `${p.name} såg till ${bestamd(BRANNINGAR[b.b].namn)[0]}.`, 'world', [p.id]);
 }
