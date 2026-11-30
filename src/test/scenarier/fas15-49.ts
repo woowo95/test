@@ -25,7 +25,7 @@ SCENARIER.granskflode = {
   text: 'Steg 15.7.3 och 15.7.4: arbetsflödena för världsgranskningen och spelgranskningen går att läsa, har de fem leden (läsarna, prövarna, lösaren, kritikern och vad som saknas), och varje agent hör till ett led som står i meta',
   kor: () => {
     const ut: [string, boolean][] = [];
-    for (const fil of ['varldgranska']) {
+    for (const fil of ['varldgranska', 'granska']) {
       const src = readFileSync(new URL(`../../../.claude/workflows/${fil}.js`, import.meta.url), 'utf8');
       let ok = true;
       try { new Function('args', 'agent', 'pipeline', 'parallel', 'log', `return (async () => { ${src.replace(/^export const meta/m, 'const meta')} })`); } catch { ok = false; }
