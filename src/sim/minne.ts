@@ -437,6 +437,7 @@ export function share(s: State, a: Person, b: Person, r: Rel, slag: SamtalDef) {
   if (a.varsel) delaVarsel(s, a, b, r); // och om en motgång som kommer (steg 3.8.1, motgang.ts)
   // kunskap: den som kan något bättre lär ut lite
   if (a.kunskap) for (const k in a.kunskap) {
+    if (KUNSKAPER[k]?.kropp) continue; // det som lärs med kroppen sprids inte i samtal (steg 15.5.6)
     const e = a.kunskap[k], d = e.v - kn(b, k);
     if (d > MINNE.larMin && rnd(s, 'minne', a) < MINNE.larChans * mentor) {
       lartUt(s, a, b);
