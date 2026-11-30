@@ -118,3 +118,36 @@ SCENARIER.hersirmod = {
     ];
   },
 };
+
+SCENARIER.flank = {
+  text: 'Steg 15.5.9: från sidan och bakifrån. Kämpen är vänd mot sitt mål, eller mot den närmaste fienden som står, och bara slag, knuffar, kast och pilar inom 60 grader framifrån kan pareras, duckas eller tas av skölden. Två mot en där den ena står bakom ger inga pareringar, inga duckningar och inga block av skölden mot den bakom, också mot pilar, och två sida vid sida framför pareras båda',
+  kor: () => {
+    const still = { fart: 0 } as const; // alla står där de står, så att vinklarna är fasta
+    // två mot en: K1 framför och K2 bakom försvararen K3, som har sköld och kniv. Målet före varje steg avgör vem som är framför
+    let motBakom = 0, motFram = 0;
+    for (let i = 0; i < 60; i++) {
+      const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [m(1, 0, 'kniv', { ...still, x: 9.2, y: 7 }), m(2, 0, 'kniv', { ...still, x: 10.8, y: 7 }), m(3, 1, 'kniv', { ...still, x: 10, y: 7, skold: true })] }, i * 7919 + 11);
+      const k3 = st.kampar.find(k => k.id === 3)!;
+      while (!st.slut) {
+        const mal = k3.mal, n = st.logg.length;
+        SIM.stridSteg(st);
+        for (const r of st.logg.slice(n)) if ((r.h === 'parera' || r.h === 'duck') && r.a === 3 && mal !== undefined) { if (r.b === mal) motFram++; else motBakom++; }
+      }
+    }
+    // pilarna: en skytt bakom försvararen träffar lika ofta med och utan sköld, en skytt framför mer sällan med sköld
+    const pilar = (skold: boolean, fram: boolean) => {
+      const sts = kor('skada', [m(1, 0, 'hand', { ...still, x: 7, y: 7 }), m(2, 0, 'bage', { ...still, x: fram ? 4 : 16, y: 7.5, har: 12 }), m(3, 1, 'kniv', { ...still, x: 10, y: 7, ...(skold ? { skold: true, skoldJarn: true } : {}) })], 40);
+      return rader(sts, 'traff', r => r.a === 2 && !!r.kast) + rader(sts, 'tog', r => r.a === 2 && !!r.kast);
+    };
+    const bakMed = pilar(true, false), bakUtan = pilar(false, false), framMed = pilar(true, true), framUtan = pilar(false, true);
+    // två sida vid sida framför pareras båda
+    const sida = kor('skada', [m(1, 0, 'kniv', { ...still, x: 9.2, y: 6.6 }), m(2, 0, 'kniv', { ...still, x: 9.2, y: 7.4 }), m(3, 1, 'kniv', { ...still, x: 10, y: 7 })], 60);
+    const p1 = rader(sida, 'parera', r => r.a === 3 && r.b === 1), p2 = rader(sida, 'parera', r => r.a === 3 && r.b === 2);
+    return [
+      [`mot den bakom: inga pareringar, duckningar eller block av skölden (${motBakom}; mot den framför ${motFram})`, motBakom === 0 && motFram > 0],
+      [`pilarna bakifrån träffar lika ofta med sköld (${bakMed}) som utan (${bakUtan})`, bakMed === bakUtan && bakMed > 0],
+      [`pilarna framifrån tas av skölden (${framMed} träffar med sköld, ${framUtan} utan)`, framMed < framUtan],
+      [`två sida vid sida framför pareras båda (${p1} och ${p2})`, p1 > 0 && p2 > 0],
+    ];
+  },
+};

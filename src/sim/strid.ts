@@ -95,6 +95,7 @@ export const STRID = balans('strid', {
   efterTid: 20, // när ena sidan inte har någon kvar som slåss slutar striden senast så här många sekunder senare, också om någon ännu flyr eller ligger (den som inte kommer undan blir kvar på platsen)
   krypNara: 1, // den som kryper stannar så här många rutor från vännen hen kryper mot (steg 3.7.19) ...
   krypBlod: 0.5, // ... och lämnar så här mycket släpspår per ruta i byn
+  framVinkel: 60, // det som kommer inom så här många grader från det håll kämpen är vänd kan pareras, duckas och tas av skölden (steg 15.5.9)
   kropp: 0.8, // man kommer inte närmare än så här (rutor) till en fiende som står: man går runt hen (steg 3.7.20)
   van: 1.3, // ... och inte närmare än så här till en på samma sida, i striden och på flykten (steg 9.2.78)
   isarSlack: 0.1, isarFart: 0.5, // den som ändå står närmare (den kom till där en annan redan stod) kliver isär, så här mycket närmare får man stå innan, med den här delen av farten (steg B.19)
@@ -826,6 +827,17 @@ function missar(st: Strid, a: Kampe, b: Kampe) {
   st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen }); return true;
 }
 const skoldUppe = (b: Kampe) => !!b.skold && !b.skoldNere;
+// från sidan och bakifrån (steg 15.5.9, Striden i detalj: Ingen taktik): b är vänd mot sitt mål, och utan mål mot den närmaste
+// fienden som står. Framifrån är inom STRID.framVinkel grader åt vardera sidan om den riktningen. Riktningen sparas inte utan
+// räknas när slaget kommer
+const FRAM_COS = () => Math.cos(STRID.framVinkel * Math.PI / 180);
+function framifran(st: Strid, b: Kampe, a: Kampe) {
+  let m = b.mal !== undefined ? st.kampar.find(k => k.id === b.mal && k.lage !== 'dod' && k.lage !== 'borta') : undefined;
+  if (!m) { let bd = Infinity; for (const o of st.kampar) if (o.sida !== b.sida && iStrid(o) && !o.ligger) { const d = dist(o, b); if (d < bd) { bd = d; m = o; } } }
+  if (!m || m === a) return true;
+  const vx = m.x - b.x, vy = m.y - b.y, ax = a.x - b.x, ay = a.y - b.y, l = Math.hypot(vx, vy) * Math.hypot(ax, ay);
+  return l < 1e-9 || (vx * ax + vy * ay) / l >= FRAM_COS() - 1e-9;
+}
 function markt(st: Strid, o: Kampe[], n: number) { for (const k of o) if (st.logg.slice(n).some(r => r.b === k.id || r.a === k.id)) k.overraskad = undefined; }
 // vid = det slaget gör när det träffar, om det inte är en vanlig träff (avväpna, steg 15.5.7)
 function slaEtt0(st: Strid, a: Kampe, b: Kampe, vid?: (st: Strid, a: Kampe, b: Kampe) => void) {
@@ -836,8 +848,9 @@ function slaEtt0(st: Strid, a: Kampe, b: Kampe, vid?: (st: Strid, a: Kampe, b: K
   }
   orkAv(a);
   if (missar(st, a, b)) return;
-  if (skoldUppe(b) && !b.ligger && !b.overraskad && b.bar === undefined && slump(st) < (b.skoldJarn ? STRID.jarnSkoldSlag : STRID.skoldSlag)) { st.logg.push({ t: st.t, h: 'parera', a: b.id, b: a.id, v: b.vapen }); return; } // skölden (steg 8.7.3)
-  if (iStrid(b) && b.mal === a.id && !b.backar && !b.ligger && !b.bocker && !b.overraskad && !b.balans) { // försvaret: bara mot den man vänt sig mot (den inringade försvarar sig inte)
+  const fram = framifran(st, b, a); // bara det som kommer framifrån kan pareras, duckas eller tas av skölden (steg 15.5.9)
+  if (fram && skoldUppe(b) && !b.ligger && !b.overraskad && b.bar === undefined && slump(st) < (b.skoldJarn ? STRID.jarnSkoldSlag : STRID.skoldSlag)) { st.logg.push({ t: st.t, h: 'parera', a: b.id, b: a.id, v: b.vapen }); return; } // skölden (steg 8.7.3)
+  if (iStrid(b) && fram && !b.backar && !b.ligger && !b.bocker && !b.overraskad && !b.balans) { // försvaret: bara mot det som kommer framifrån (steg 15.5.9)
     const par = !sortAv(b).parerar ? 0 : (b.vapen === 'hand' ? STRID.pareraHand : STRID.parera) + (b.st.skicklighet - a.st.skicklighet) * STRID.pareraPer;
     if (par > 0 && slump(st) < par * b.ork) { // djuren parerar inte, de duckar (steg 3.7.1)
       st.logg.push({ t: st.t, h: 'parera', a: b.id, b: a.id, v: b.vapen }); return;
@@ -916,9 +929,10 @@ function kasta0(st: Strid, a: Kampe, b: Kampe) {
   const chans = chansMot(a, b, a.st.sikte ?? a.st.skicklighet) * (1 - STRID.langt * d) * (1 - STRID.vind * st.vind * d) * (1 - STRID.dimma * st.dimma * d);
   // skölden tar kast och pilar (steg 8.7.3), och ett träd, en vägg eller vattnet mellan dem är ett skydd: pilen träffar trädet hälften av gångerna (steg 8.7.7)
   const bakom = (!!st.hinder?.length || !!varld) && !sikt(st, a.x, a.y, b.x, b.y) && slump(st) < STRID.bakomTrad; // också på kartan, där världen säger var väggarna står (steg 12.1.58)
-  const stopp = (skoldUppe(b) && !b.ligger && !b.overraskad && slump(st) < (b.skoldJarn ? STRID.jarnSkoldPil : STRID.skoldPil)) || bakom;
+  const fram = framifran(st, b, a); // kastet och pilen från sidan eller bakifrån tas inte av skölden och duckas inte (steg 15.5.9)
+  const stopp = (fram && skoldUppe(b) && !b.ligger && !b.overraskad && slump(st) < (b.skoldJarn ? STRID.jarnSkoldPil : STRID.skoldPil)) || bakom;
   if (stopp) { a.skott = a.skott ?? 0; st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen, kast: 1 }); if (kv.reserv || !a.skott) byt(st, a); return; }
-  const traff = slump(st) < chans && !(iStrid(b) && b.mal === a.id && duckar(st, b));
+  const traff = slump(st) < chans && !(iStrid(b) && fram && duckar(st, b));
   if (!traff && van && slump(st) < STRID.vada) {
     a.vada = (a.vada ?? 0) + 1;
     st.logg.push({ t: st.t, h: 'vada', a: a.id, b: van.id, v: a.vapen });
@@ -1003,7 +1017,7 @@ function trycka(st: Strid, a: Kampe, b: Kampe, l: number) {
 // fall = gånger chansen att fälla, och den som står kvar efter en sköldstöt (fall > 1) har tappat balansen (steg 15.5.7)
 function knuffa(st: Strid, a: Kampe, b: Kampe, fall = 1) {
   orkAv(a);
-  if (iStrid(b) && b.mal === a.id && duckar(st, b)) { st.logg.push({ t: st.t, h: 'duck', a: b.id, b: a.id }); return; }
+  if (iStrid(b) && framifran(st, b, a) && duckar(st, b)) { st.logg.push({ t: st.t, h: 'duck', a: b.id, b: a.id }); return; }
   const c = STRID.fallBas * Math.max(0.2, 1 + (a.st.styrka - b.st.styrka) * STRID.fallStyrka)
     * (1 + STRID.fallTrott * (1 - b.ork) + STRID.fallSkadad * (1 - rorlighet(b)) + STRID.fallTung * (b.tung ?? 0) + STRID.fallHalt * st.halt);
   const stot = fall !== 1;
