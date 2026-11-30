@@ -8,7 +8,7 @@ import { delade, loggBer } from './berattelser';
 import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, forstaGang, getRel, gjortDygn, isKin, isParent, living, log, relKey, stat } from './folk';
 import { clamp, pickViktat, rnd } from './slump';
 import { klenod } from './kvalitet';
-import { DAY, HOUR, Person, Rel, State } from './typer';
+import { DAY, HOUR, Person, Rel, Skill, State } from './typer';
 import { balans } from './balans';
 import { tystFaktor } from './styre';
 import { lognOmLedaren, oppnaSed } from './rost';
@@ -34,6 +34,12 @@ import { intryckKrok } from './kultlatt';
 // ---------- balanstal (regel 8) ----------
 export const RYKTE = balans('rykte', {
   max: 14, // så många intryck om andra minns man högst; det svagaste trängs undan
+  // de nya intrycken (steg 15.3.16)
+  seglivSjuk: 0.8, // seglivad: sjukdomen hade kommit så här långt (grad, 1 = döden) när hen blev frisk ...
+  seglivBlod: 0.55, // ... eller blodet var nere under så här mycket (döden vid HALSA.blodDod) innan såren läkte
+  jamnar: 3, // gammal: de jämnåriga är födda högst så här många år (dygn) från hen
+  yrkeMin: 3, // yrkesnamnen: den som är bäst i byn på en färdighet och har minst så här mycket i den ...
+  yrkeForsprang: 2, // ... och så här mycket mer än den näst bästa är tydligt bäst
   bevMax: 3, // så många händelser sparas som bevis för ett intryck ...
   detalj: 0.4, // minnet av en död (steg 10.6.15): en händelse per så här mycket av intryckets styrka (styrka × säkerhet), minst 1 och högst bevMax; när minnet bleknar faller den minst viktiga först
   paminnStark: 0.15, // en påminnelse om en död gör minnet så här mycket säkrare, gånger tiden sedan förra påminnelsen delat med paminnDygn (högst 1)
@@ -120,7 +126,8 @@ export const RYKTE = balans('rykte', {
 // vikt = hur mycket intrycket väger i anseendet och ryktbarheten (steg 4.5.3.7), 1 om inget står
 // sed = vilken sed minnet av en död drar mot (steg 10.4.9), med upplevelsernas skala: 1 lite, 2 tydligt, minus är sedens andra sida
 // dampar = de val intrycket dämpar och hur mycket (steg 10.8.4): talet gånger intryckets styrka, och beteende = vad det betyder
-interface IntryckDef { namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string }
+interface IntryckDef { yrke?: Skill; namn: string; tecken: 1 | -1; op: number; sym: string; som?: string; betyder: string; vikt?: number; vardag?: Vardag; sed?: Partial<Record<Sed, number>>; dampar?: Partial<Record<Dampval, number>>; beteende?: string }
+// yrke = yrkesnamnet (steg 15.3.16): den som länge är tydligt bäst i byn på färdigheten och som de andra ser öva den (stepRykten)
 // vardag = ett vardagsintryck som man ser hos den man är nära (vardagIntryck), i gruppen arbetet, ägandet eller tiggeriet: det
 // närmar sig det man ser och glöms när personen dör (steg 12.1.65)
 type Vardag = 'arbete' | 'agande' | 'tigger';
@@ -170,6 +177,26 @@ const IDEF = {
   djurvan: { namn: 'bra med djur', tecken: 1, op: 4, sym: '🐾', betyder: 'Sköter djuren väl.' },
   fangelsekund: { namn: 'fängelsekund', tecken: -1, op: -10, sym: '🔒', som: 'en fängelsekund', betyder: 'Har suttit i fängelse.' },
   forutseende: { namn: 'förutseende', tecken: 1, op: 8, sym: '{sym_oga}', sed: { forsiktighet: 2 }, betyder: 'Har som ledare tagit byn väl genom vintern.' }, // steg 10.4.9 (symbolen är en platshållare)
+  // de nya intrycken ur fas 11–16 (steg 15.3.16; symbolerna är platshållare)
+  seglivad: { namn: 'seglivad', tecken: 1, op: 4, sym: '💪', betyder: 'Överlevde ett sår eller en sjukdom som nästan dräpte hen.' },
+  smed: { namn: 'smed', tecken: 1, op: 8, sym: '🛡️', sed: { arbete: 1 }, som: 'en smed', betyder: 'Har smitt många fina järnsaker.' },
+  gammal: { namn: 'gammal', tecken: 1, op: 4, sym: '🦴', som: 'den äldsta av sin ålder', betyder: 'Har överlevt alla som föddes samtidigt.' },
+  // yrkesnamnen (steg 15.3.16): en rad per färdighet; Skicklig gäller den som gjort ett mästerverk
+  yrkeSamla: { yrke: 'samla', namn: 'byns bästa samlare', tecken: 1, op: 4, sym: '🫐', sed: { arbete: 1 }, som: 'byns bästa samlare', betyder: 'Är länge tydligt bäst i byn på att samla, och de andra ser hen göra det.' },
+  yrkeJakt: { yrke: 'jakt', namn: 'byns bästa jägare', tecken: 1, op: 4, sym: '🏹', sed: { arbete: 1 }, som: 'byns bästa jägare', betyder: 'Är länge tydligt bäst i byn på att jaga, och de andra ser hen göra det.' },
+  yrkeFiske: { yrke: 'fiske', namn: 'byns bästa fiskare', tecken: 1, op: 4, sym: '🐟', sed: { arbete: 1 }, som: 'byns bästa fiskare', betyder: 'Är länge tydligt bäst i byn på att fiska, och de andra ser hen göra det.' },
+  yrkeVed: { yrke: 'ved', namn: 'byns bästa vedhuggare', tecken: 1, op: 4, sym: '🪓', sed: { arbete: 1 }, som: 'byns bästa vedhuggare', betyder: 'Är länge tydligt bäst i byn på att hugga ved, och de andra ser hen göra det.' },
+  yrkeHantverk: { yrke: 'hantverk', namn: 'byns bästa hantverkare', tecken: 1, op: 4, sym: '⭐', sed: { arbete: 1 }, som: 'byns bästa hantverkare', betyder: 'Är länge tydligt bäst i byn på hantverk, och de andra ser hen göra det.' },
+  yrkeBerattande: { yrke: 'berattande', namn: 'byns bästa berättare', tecken: 1, op: 4, sym: '📜', sed: { arbete: 1 }, som: 'byns bästa berättare', betyder: 'Är länge tydligt bäst i byn på att berätta, och de andra ser hen göra det.' },
+  yrkeMatlagning: { yrke: 'matlagning', namn: 'byns bästa kock', tecken: 1, op: 4, sym: '🍖', sed: { arbete: 1 }, som: 'byns bästa kock', betyder: 'Är länge tydligt bäst i byn på att laga mat, och de andra ser hen göra det.' },
+  yrkeNarstrid: { yrke: 'narstrid', namn: 'byns bästa kämpe', tecken: 1, op: 4, sym: '⚔️', sed: { arbete: 1 }, som: 'byns bästa kämpe', betyder: 'Är länge tydligt bäst i byn på närstrid, och de andra ser hen göra det.' },
+  yrkeTraff: { yrke: 'traff', namn: 'byns bästa skytt', tecken: 1, op: 4, sym: '🎯', sed: { arbete: 1 }, som: 'byns bästa skytt', betyder: 'Är länge tydligt bäst i byn på att träffa med det man kastar och skjuter, och de andra ser hen göra det.' },
+  yrkeSkaldskap: { yrke: 'skaldskap', namn: 'byns bästa skald', tecken: 1, op: 4, sym: '🎭', sed: { arbete: 1 }, som: 'byns bästa skald', betyder: 'Är länge tydligt bäst i byn på skaldskap, och de andra ser hen göra det.' },
+  yrkeHandel: { yrke: 'handel', namn: 'byns bästa handlare', tecken: 1, op: 4, sym: '💰', sed: { arbete: 1 }, som: 'byns bästa handlare', betyder: 'Är länge tydligt bäst i byn på handel, och de andra ser hen göra det.' },
+  yrkeLakekonst: { yrke: 'lakekonst', namn: 'byns bästa läkare', tecken: 1, op: 4, sym: '🌿', sed: { arbete: 1 }, som: 'byns bästa läkare', betyder: 'Är länge tydligt bäst i byn på läkekonsten, och de andra ser hen göra det.' },
+  yrkeOdling: { yrke: 'odling', namn: 'byns bästa odlare', tecken: 1, op: 4, sym: '🌳', sed: { arbete: 1 }, som: 'byns bästa odlare', betyder: 'Är länge tydligt bäst i byn på att odla, och de andra ser hen göra det.' },
+  yrkeSkotsel: { yrke: 'skotsel', namn: 'byns bästa herde', tecken: 1, op: 4, sym: '🐾', sed: { arbete: 1 }, som: 'byns bästa herde', betyder: 'Är länge tydligt bäst i byn på att sköta djur, och de andra ser hen göra det.' },
+  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde.' },
   marknadsvard: { namn: 'god värd', tecken: 1, op: 6, sym: '🤝', sed: { gemenskap: 1 }, som: 'en god värd', betyder: 'Har kallat till en marknad som drog folk från grannbyarna.' }, // steg 15.2.8 (symbolen är en platshållare)
 } satisfies Record<string, IntryckDef>;
 export type IntryckTyp = keyof typeof IDEF;
@@ -179,6 +206,8 @@ const VARDAG = (['arbete', 'agande', 'tigger'] as Vardag[]).map(v => [v, (Object
 // hur mycket ett intryck väger i det samlade (anseendet, ryktbarheten och det byn tycker)
 const vikt = (e: Intryck) => styrka(e) * (INTRYCK[e.k].vikt ?? 1);
 const DAMP_K = (Object.keys(IDEF) as IntryckTyp[]).filter(k => INTRYCK[k].dampar);
+// yrkesnamnen per färdighet (steg 15.3.16)
+const YRKE_K = (Object.keys(IDEF) as IntryckTyp[]).filter(k => INTRYCK[k].yrke).map(k => [k, INTRYCK[k].yrke!] as const);
 // hur mycket det p tror om om dämpar valet (steg 10.8.4): 1 − talet × intryckets styrka och säkerhet för varje intryck som
 // dämpar valet, som mest ner till RYKTE.dampMin. Barnets val räknar också föräldrarnas intryck, som om de vore barnets egna
 export function dampning(s: State, p: Person, om: number, val: Dampval) {
@@ -253,6 +282,10 @@ const HDEF = {
   slackte: { i: 'brandslackare', vikt: 0.4, text: 'var med och släckte branden', prestation: true },
   skotteDjur: { i: 'djurvan', vikt: 0.03, text: 'skötte {sak} väl' },
   satt: { i: 'fangelsekund', vikt: 0.6, text: 'satt i fängelset' },
+  overlevde: { i: 'seglivad', vikt: 0.6, text: 'överlevde {sak}', prestation: true }, // steg 15.3.16 (sjukdom.ts, halsa.ts)
+  smidde: { i: 'smed', vikt: 0.12, text: 'smidde {sak}', prestation: true }, // en fin järnsak eller bättre (steg 15.3.16, jarnsaker.ts)
+  sistaAvAlder: { i: 'gammal', vikt: 1, text: 'har överlevt alla som föddes samtidigt' }, // steg 15.3.16 (rykteDod)
+  slogNere: { i: 'barsark', vikt: 0.4, text: 'slog vidare på {om}, som redan låg' }, // steg 15.3.16 (efterStrid i strid.ts)
   marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true }, // steg 15.2.8 (marknadsgast.ts)
 } satisfies Record<string, HandelseDef>;
 export type HandelseTyp = keyof typeof HDEF;
@@ -478,20 +511,32 @@ function arbetstimmar(p: Person) {
 export function stepRykten(s: State, mood: (p: Person, now: number) => number, tim = 1) { // tim: timmarna sedan sist (TAKTER)
   stepSmak(s, mood, tim); // tycke och smak, också när bara en vuxen är kvar
   const folk = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
-  if (folk.length < 2) return;
+  if (folk.length < 2) { for (const p of living(s)) p.ovade = undefined; return; }
   let ht = 0, wt = 0;
   const h = folk.map(p => { const v = arbetstimmar(p); ht += v; return v; }), w = folk.map(p => { const v = p.forv?.w ?? 0; wt += v; return v; });
   const hm = ht / folk.length, wm = wt / folk.length;
   // förmögenheten jämförs med den mittersta i byn, så att en enda rik inte gör alla andra fattiga (steg 4.5.4.7)
   const ws = [...w].sort((a, b) => a - b), mitt = Math.max(RYKTE.rikMin, ws.length % 2 ? ws[ws.length >> 1] : (ws[ws.length / 2 - 1] + ws[ws.length / 2]) / 2);
   const takt = 1 - (1 - RYKTE.vardagTakt) ** tim; // intrycket närmar sig så här mycket på timmarna sedan sist
+  // den som är tydligt bäst i byn på varje färdighet (yrkesnamnen, steg 15.3.16): minst RYKTE.yrkeMin och RYKTE.yrkeForsprang före den näst bästa
+  const bast = new Map<Skill, Person>();
+  for (const [, sk] of YRKE_K) {
+    let a: Person | undefined, va = -1, vb = -1;
+    for (const p of folk) { const v = p.skill[sk] ?? 0; if (v > va) { vb = va; va = v; a = p; } else if (v > vb) vb = v; }
+    if (a && va >= RYKTE.yrkeMin && va - Math.max(0, vb) >= RYKTE.yrkeForsprang) bast.set(sk, a);
+  }
   for (let i = 0; i < folk.length; i++) {
     const p = folk[i];
     const flit = hm > 0 ? (h[i] > hm * RYKTE.flitig ? 'flitig' : h[i] < hm * RYKTE.lat ? 'lat' : undefined) : undefined;
     const tig = p.tiggde !== undefined && s.now - p.tiggde < DAY ? 'tigger' : undefined; // fick mat av en främling det senaste året (steg 10.5.11, behov.ts)
     const rik = wm >= RYKTE.rikMin ? (w[i] > mitt * RYKTE.rik ? 'rik' : w[i] > mitt * RYKTE.valbargad ? 'valbargad' : w[i] < mitt * RYKTE.fattig ? 'fattig' : undefined) : undefined;
+    const mina = YRKE_K.filter(([, sk]) => bast.get(sk) === p); // färdigheterna p är tydligt bäst på
     for (const q of folk) {
       if (q === p || Math.hypot(q.x - p.x, q.y - p.y) >= RYKTE.syn) continue;
+      // yrkesnamnen (steg 15.3.16): den som är tydligt bäst i byn på en färdighet och som q ser öva den. Intrycket närmar sig
+      // när q ser det och bleknar när hen inte längre är bäst
+      for (const e of q.intryck ?? []) { const sk = INTRYCK[e.k].yrke; if (sk && e.om === p.id && bast.get(sk) !== p) { const f = styrka(e); e.v *= 1 - takt; relEffekt(s, q, p.id, e.k, styrka(e) - f); } }
+      for (const [k, sk] of mina) if (p.ovade?.includes(sk)) intryck(s, q, p, k, takt * (1 - (intryckOm(q, p.id, k)?.v ?? 0)), 1);
       for (const [v, grupp] of VARDAG) {
         const mal = v === 'arbete' ? flit : v === 'tigger' ? tig : rik;
         for (const k of grupp) {
@@ -502,6 +547,7 @@ export function stepRykten(s: State, mood: (p: Person, now: number) => number, t
       }
     }
   }
+  for (const p of living(s)) p.ovade = undefined; // det övade räknas från nu (yrkesnamnen)
 }
 
 // ---------- glömska och döden (steg 3.4.1) ----------
@@ -559,6 +605,12 @@ export function samlatIntryck(s: State, om: number) {
 // när någon dör: de som minns hen behåller de viktigaste händelserna, och byn minns hen som det hen var känd för
 export function rykteDod(s: State, p: Person) {
   const { r, a } = ryktbarhet(s, p.id);
+  // den sista av sina jämnåriga (steg 15.3.16): en gammal vars jämnåriga nu alla är döda får intrycket gammal hos byns vuxna
+  if (!p.gast) {
+    const jamn = (x: Person, y: Person) => Math.abs(x.born - y.born) <= RYKTE.jamnar * DAY;
+    for (const g of living(s)) if (!g.gast && jamn(g, p) && ageOf(g, s.now) >= ALDER.gammal && !living(s).some(q => q !== g && !q.gast && jamn(q, g)))
+      for (const q of living(s)) if (q !== g && ageOf(q, s.now) >= ALDER.vuxen) handelse(s, g, 'sistaAvAlder', undefined, undefined, q);
+  }
   for (const q of living(s)) for (const e of q.intryck ?? []) if (e.om === p.id) trimDetaljer(e);
   if (r >= RYKTE.dodLog) {
     const top = samlatIntryck(s, p.id)[0];

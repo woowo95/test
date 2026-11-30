@@ -27,6 +27,7 @@ import { kronika } from './historik';
 import { tanke } from './tankar';
 import { allaBarn } from './uppvaxt';
 import { HALSA, botad } from './halsa';
+import { RYKTE, handelse } from './rykten';
 import { kronikaBer } from './berattelser';
 
 export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
@@ -267,6 +268,7 @@ export function sjukSteg(s: State, p: Person, dtSec: number, sover: boolean, arb
   if (j.mot >= 1) {
     if (d.immun) (p.immun ??= {})[j.k] = 1;
     count(s, 'frisk_' + j.k); p.sjuk = undefined; tanke(p, 'friskIgen', s.now); botad(s, p); // (steg 12.1.131, 12.1.134)
+    if (j.grad >= RYKTE.seglivSjuk) handelse(s, p, 'overlevde', undefined, d.bf); // nästan dräpt av sjukdomen: seglivad (steg 15.3.16)
     // kopporna lämnar ärr i ansiktet, och var tionde förlorar ett öga (steg 9.5.4)
     if (j.k === 'koppor') {
       (p.arr ??= []).push({ d: 'huvud', n: 3 });

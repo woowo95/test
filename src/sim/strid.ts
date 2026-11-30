@@ -1514,6 +1514,16 @@ export function efterStrid(s: State, st: Strid, k: Kampe, p: Person, mot: Person
     if (q) { tanke(p, 'vadaskott', s.now, { namn: q.name, v: -SLAGSMAL.forlora, tid: SLAGSMAL.tankeTim * HOUR }); handelse(s, p, 'vadaskott', q); }
   }
   if (!lek && (k.lage === 'flykt' || k.lage === 'borta' || st.logg.some(r => r.h === 'avstar' && r.a === k.id)) && mot[0]) handelse(s, p, 'backade', mot[0]); // steg 3.7.9
+  // bärsärken (steg 15.3.16): den som träffade någon som redan låg eller flydde, utan att striden gällde livet, slogs vidare när
+  // motståndaren gett upp. De som såg det får intrycket bärsärk
+  if (!lek && !AVS[st.avsikt].nere) {
+    const nere = new Set<number>();
+    for (const r of st.logg) if ((r.h === 'traff' || r.h === 'hugg') && r.a === k.id && r.b !== undefined && !nere.has(r.b)) {
+      const o = st.kampar.find(x => x.id === r.b);
+      if (o && o.sida !== k.sida && o.fallT !== undefined && r.t > o.fallT) nere.add(o.id);
+    }
+    for (const id of nere) { const q = person(st.kampar.find(x => x.id === id)!); if (q) handelse(s, p, 'slogNere', q); }
+  }
   for (const q of mot) { const r = getRel(s, p, q); r.op = Math.max(-100, Math.min(100, r.op + (lek ? SLAGSMAL.lekOp : -SLAGSMAL.op / 2))); } // båda hållen: op/2 var
   for (const q of mot) if (p.id < q.id) minnsRel(s, p, q, lek ? 'lek' : 'slag'); // det relationen minns, en gång per par (steg 3.9.6)
   if (!lek) for (const q of vanner) if (p.id < q.id) minnsRel(s, p, q, 'sida');
