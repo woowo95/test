@@ -1,6 +1,6 @@
 // Scenarier för fas 15, grupp 46 (steg 15.5.6–15.5.10: slagen i ANFALL, från sidan och bakifrån, hersiren ger mod).
 import * as SIM from '../../sim';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, klockan, medBank, medHus } from './hjalp';
 import { START } from '../kor';
 
 type K = SIM.Uppstallning['kampar'][number];
@@ -183,7 +183,25 @@ SCENARIER.finte = {
     const sjalv = SIM.kn(sk, 'krok'), avv = SIM.kn(sk, 'avvapna'), fin = SIM.kn(sk, 'finte');
     const ensam = SIM.createState(5, START), o = SIM.living(ensam).filter(x => SIM.ageOf(x, ensam.now) >= SIM.ALDER.vuxen)[0];
     delete o.kunskap; o.skill.narstrid = 6; SIM.laraSlag(ensam, o, 300, [o]);
+    // i spelet: ett pass vid dockan i hirdhuset med en som kan krokhugget, och samma pass vid en docka ute
+    const pass = (iHirdhus: boolean) => {
+      const b = SIM.createState(6, START); klockan(b, 10);
+      let docka: SIM.Station;
+      if (iHirdhus) {
+        const h = medHus(b)!; h.fn = 'hirdhus'; SIM.touch(b); SIM.changed(b);
+        const r = SIM.gridOf(b).rooms.find(q => q.hus === h.id)!, ledig = r.tiles.filter(i => !SIM.stationRutor(b).at.has(i));
+        const satt = (k: string, i: number) => { const t: SIM.Station = { id: b.nextStation = (b.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 }; (b.stationer ??= []).push(t); SIM.touch(b); return t; };
+        docka = satt('docka', ledig[0]!); satt('vapenstall', ledig[ledig.length - 1]!);
+      } else docka = medBank(b, 'docka');
+      const [kan, ny] = SIM.living(b).filter(x => SIM.ageOf(x, b.now) >= SIM.ALDER.vuxen);
+      for (const p of [kan, ny]) { delete p.kunskap; p.skill.narstrid = 5; p.task = { act: 'trana', ref: docka.id, until: b.now, prog: 0.6 } as SIM.Task; p.tranaPass = { h: 40 / 60, r: 0, sk: 'narstrid', f: 1 }; }
+      SIM.learnK(kan, 'krok', 1, b.now);
+      SIM.tranaKlar(b, ny);
+      return SIM.kn(ny, 'krok');
+    };
+    const iHus = pass(true), ute = pass(false);
     return [
+      [`den som tränar 40 minuter vid dockan i hirdhuset med en som kan krokhugget lär sig det (${SIM.kortTal(iHus)}), men inte vid en docka ute (${SIM.kortTal(ute)})`, iHus > 0.95 && ute === 0],
       [`finten används (${fintar} gånger) och med den pareras och duckas färre slag (${Math.round(parerat(med, true) * 100)} % av slagen efter en finte mot ${Math.round(parerat(utan, false) * 100)} % utan)`, fintar > 0 && parerat(med, true) < parerat(utan, false) * 0.8],
       [`låghugget träffar bara ben och fötter (${rader(lag, 'traff', r => r.a === 1 && /^(ben|fot)/.test(r.d ?? '')) } av ${rader(lag, 'traff', r => r.a === 1)} träffar är ben eller fot)`, lag.some(st => st.logg.some(r => r.h === 'traff' && r.a === 1))],
       [`den som tränar 40 minuter med en som kan krokhugget kan det (${SIM.kortTal(larde)})`, larde > 0.95],

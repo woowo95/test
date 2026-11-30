@@ -33,7 +33,7 @@ import { ALDER, ageOf, living } from './folk';
 import { TORST } from './torst';
 import { harMyr } from './myr';
 import { sportFor } from './sport';
-import { foretagBord, STATION, STATIONER, StationDef, StationSlag, bordBrist, forvarBrist, kupBrist, harStation, isKlar, nastaAv, pyntBrist, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
+import { foretagBord, STATION, STATIONER, StationDef, StationSlag, bordBrist, forvarBrist, hirdBrist, kupBrist, harStation, isKlar, nastaAv, pyntBrist, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
 import { nTools, tingOf } from './agande';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';
@@ -371,7 +371,7 @@ export function taltVill(s: State) { return behovVill(s.taltBehov, s.now); }
 // sina egna mått. Bristen är hur stor del av bufferten som saknas (0 till 1), som projektets brist (projekt.ts)
 // En halvbyggd station (en kista, ett pynt) väger mer än en ny (steg 13.8.12): bristen är den vanliga plus FORRAD.halvbyggd av det
 // som är kvar upp till 1, så att den görs klar också när ingen längre vill ha en ny, men annat kan gå före
-const harBrist = (s: State) => { const n = (s.eldar ?? []).filter(f => f.hearth === 'hard').length, hus = (s.hus ?? []).filter(h => h.klar && !(BYGGNADER as Record<string, { omkring?: boolean }>)[fnId(h)]?.omkring).length; /* torkhuset och vedboden har ingen härd */ return n < hus ? 0.5 : 0; };
+const harBrist = (s: State) => { const n = (s.eldar ?? []).filter(f => f.hearth === 'hard').length, hus = (s.hus ?? []).filter(h => h.klar && !(BYGGNADER as Record<string, { omkring?: unknown }>)[fnId(h)]?.omkring).length; /* torkhuset och vedboden har ingen härd */ return n < hus ? 0.5 : 0; };
 // långhusets möbler (steg 10.2.68): ett högsäte i byn, och en bänk per STATION.bankPer sovplatser i långhuset
 function langhusBrist(s: State, k: StationSlag) {
   const r = langhusRum(s);
@@ -408,6 +408,7 @@ function nyBrist(s: State, k: StationSlag, d: StationDef) {
   if (d.langhus) return langhusBrist(s, k); // högsätet och bänkarna i långhuset (steg 10.2.68)
   if (d.utkant?.drag) return kupBrist(s, k); // bikupan (steg 10.10.16)
   if (d.hage) return hoBrist(s); // vattenhon i hagen som inte når vattnet (steg 10.10.30)
+  if (d.hird) return hirdBrist(s, k); // vapenstället och rustningsstället i hirdhuset (steg 15.5.3, stationer.ts)
   if (d.trana) return harStation(s, k) ? 0 : tranaBrist.lust(s); // träningsdockan och bågmålet efter byns lust att träna (steg 15.5.1, trana.ts)
   if (d.hinner) return koBrist(s, k, d.hinner); // slöjdbänken: arbetet som väntar vid den (steg 12.1.150)
   if (d.fahus) { const n = fahusHus(s).length; return Math.max(foretagBord.krubbaBrist(s), n ? fahusUtanKrubba(s).length / n : 0); } // en krubba i varje fähus (steg 10.2.88)

@@ -14,14 +14,14 @@ import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
-import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, rivStation, stangerIn, stationDef, stationRutor, stationerOf, storlekAv, uteStation } from './stationer';
+import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, rivStation, stangerIn, stationDef, stationRutor, stationerOf, uteStation } from './stationer';
 import { artikel, enOrd, heltOrd, stor, tal, husIMening } from './ord';
 import { knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf } from './lager';
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser, torkUte, vedUte } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf } from './styre';
@@ -679,8 +679,7 @@ const omkringA: AtgardDef = {
   foresla: (s, b) => {
     const r: Byggnad | undefined = (BYGGNADER as Record<string, Byggnad>)[b.fn];
     if (!r?.omkring) return [];
-    const under = b.fn === 'torkhus' ? torkUte(s).map(t => ({ x: t.x, y: t.y, w: storlekAv(t).w, h: storlekAv(t).h }))
-      : zonesOf(s).filter(z => z.hus === undefined && vedUte(s).some(a => a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h }));
+    const under = r.omkring(s); // det raden byggs runt (torkställningarna, vedens lagerplatser, dockan)
     if (!under.length) return [];
     // vedboden tar lagerplatsen den byggs runt: tar den byns sista vanliga lagerplats kostar den mer, för allt annat måste få en
     // ny (steg 9.9.3 och 10.2.42)

@@ -71,6 +71,7 @@ export const PROJEKT_TAL = balans('projekt', {
   varubord: 0.6, // ... varubordet när affärens rum saknar ett (steg 14.1.8)
   disk: 3, // ... disken när ett företags rum saknar en (steg 14.1.6): utan den säljer företaget ingenting
   slaktbank: 1, flatarbank: 0.6, scen: 0.3, // ... varje station när byn saknar den
+  vapenstall: 0.4, rustningsstall: 0.3, // ... vapenstället och rustningsstället i hirdhuset (steg 15.5.3)
   docka: 0.6, bagmal: 0.4, // ... träningsdockan och bågmålet, gånger byns lust att träna (steg 15.5.1, trana.ts)
   grill: 0.8, // ... grillställningen (steg 2.8.1)
   tork: 0.6, // ... torkställningen (steg 2.8.2)

@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 45 (system 15.5: träningen, vapenstället, hirdhuset, stridsvanan och hirden).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, medBank, setMat, tandEld, tandOchFlinta } from './hjalp';
+import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, setMat, tandEld, tandOchFlinta } from './hjalp';
 
 type Rum = SIM.Rum;
 // ett rum på stationens rutor, för att se vad stationen räknas som i rummet
@@ -54,6 +54,44 @@ SCENARIER.ovning = {
       [`lusten att träna är större med Fejd (${lustFred.toFixed(2)} → ${lustFejd.toFixed(2)})`, lustFejd > lustFred + 0.25],
       [`med Fejd och en docka tränar flera (${tranade.size}, högst ${vidPlatser} samtidigt)`, tranade.size >= 2],
       [`i spelet tränar byn och närstriden växer (${tim.toFixed(1)} timmar, ${ns0.toFixed(1)} → ${ns1.toFixed(1)})`, tim > 0.5 && ns1 > ns0],
+    ];
+  },
+};
+
+SCENARIER.hirdhus = {
+  text: 'Steg 15.5.3: Övningssal och Hirdhus är rader i RUMSTYPER, och hirdhuset är en rad i husens funktioner som byggs runt en träningsdocka som står ute. En docka och ett vapenställ i samma rum, där ingen sover, ger taggen Hirdhus och inget minus för råttor, i regnet tränar man vid dockan inne, och med påbudet Bygg hirdhus byggs huset runt dockan',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); tandEld(s); SIM.setAmount(s, 'ved', 100); tandOchFlinta(s); setMat(s, { torrkott: 200 });
+    const h = medHus(s)!; h.fn = 'hirdhus'; SIM.touch(s); SIM.changed(s);
+    const r = SIM.gridOf(s).rooms.find(q => q.hus === h.id)!;
+    const ledig = r.tiles.filter(i => !SIM.stationRutor(s).at.has(i));
+    const satt = (k: string, i: number) => { const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 }; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
+    const inne = satt('docka', ledig[0]!); satt('vapenstall', ledig[ledig.length - 1]!);
+    const tagg = SIM.rumTaggar(s, r), minus = SIM.rumMinus(s, r).map(m => m.namn);
+    const ute = medBank(s, 'docka');
+    // i regnet väljer den som tränar dockan inne, fast den ute ligger närmare
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    p.x = ute.x + 0.5; p.y = ute.y + 1.5;
+    const torr = (() => { for (let i = 0; i < 24 * 60 && SIM.vaderNu(s).nb > 0; i++) s.now += 3600_000; return SIM.tranaVal(s, p)?.t; })();
+    for (let i = 0; i < 24 * 60 && !(SIM.vaderNu(s).nb > 0.2); i++) s.now += 3600_000;
+    const regn = SIM.tranaVal(s, p)?.t;
+    // med påbudet Bygg hirdhus är hirdhuset mer akut, och Byggplanen bygger det runt dockan som står ute
+    const b = SIM.createState(7, START); klockan(b, 10); tandEld(b); medHus(b); const d = medBank(b, 'docka');
+    const akutUtan = SIM.BYGGNADER.hirdhus.akut(b).v;
+    const forr = SIM.hirdKrok.pabud; SIM.hirdKrok.pabud = () => 1;
+    const akutMed = SIM.BYGGNADER.hirdhus.akut(b).v;
+    let hh: SIM.Hus | undefined;
+    for (let i = 0; i < 6 && !hh; i++) { byggare(b); b.byggSok = undefined; SIM.planBuild(b); hh = SIM.housesOf(b).find(q => q.fn === 'hirdhus'); if (!hh) byggKlart(b); }
+    if (hh) byggKlart(b, hh);
+    SIM.hirdKrok.pabud = forr;
+    const runt = !!hh && SIM.roofed(b, d.x, d.y);
+    return [
+      [`dockan och vapenstället där ingen sover ger taggen Hirdhus (${[...tagg].join(', ')})`, tagg.has('hirdhus') && tagg.has('ovningssal')],
+      [`inget minus för råttor (${minus.join(', ') || 'inga minus'})`, !minus.some(m => /Råttor/.test(m))],
+      [`i torrt väder tränar man vid dockan ute, som ligger närmast (${torr?.id === ute.id ? 'ute' : 'inne'})`, torr?.id === ute.id],
+      [`i regnet tränar man vid dockan inne (${regn?.id === inne.id ? 'inne' : 'ute'})`, regn?.id === inne.id],
+      [`påbudet Bygg hirdhus gör hirdhuset mer akut (${akutUtan.toFixed(2)} → ${akutMed.toFixed(2)})`, akutMed > akutUtan + 0.3],
+      [`med påbudet byggs hirdhuset runt dockan (${hh ? `${hh.w}×${hh.h}` : 'inget'}, dockan under tak: ${runt ? 'ja' : 'nej'})`, runt],
     ];
   },
 };
