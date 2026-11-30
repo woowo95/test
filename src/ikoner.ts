@@ -200,6 +200,7 @@ export const PAL: Record<string, Record<string, string>> = {
   i_skvaller: { a: '#dad0bb', b: '#a0947d', m: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 10.8.6: platshållare, en pratbubbla med en mun
   i_aventyrare: { a: '#dad0bb', b: '#a0947d', r: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 11.8.17: platshållare, en rulle med sigill
   i_forutseende: { a: '#7d5b40', b: '#b2921b', o: '#24201d', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.4.9: platshållare, en fylld korg
+  i_gammal: { w: '#dad0bb', l: '#bdb39b', c: '#7d5b40', s: '#d8b25f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 15.3.16: platshållare, ett grått huvud med långt skägg
   i_barsark: { m: '#8a9c9e', l: '#bdb39b', c: '#7d5b40', r: '#742a01', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 15.3.16: platshållare, en blodig yxa
   i_marknadsvard: { a: '#a14808', w: '#dad0bb', c: '#7d5b40', g: '#647025', b: '#b2921b', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 15.2.8: platshållare, ett marknadsstånd
   i_forsvarare: { a: '#8a9c9e', b: '#a14808', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
@@ -3271,6 +3272,24 @@ export const PIX: Record<string, string[]> = {
     '................',
     '................',
   ],
+  i_gammal: [ // steg 15.3.16: platshållare, ett gammalt ansikte med grått skägg
+    '................',
+    '.....oooooo.....',
+    '....owwwwwwo....',
+    '...owlssssswo...',
+    '...olsosssosl...',
+    '...olsssssssl...',
+    '...owssoosswo...',
+    '...owwwwwwwwo...',
+    '....owwwwwwo....',
+    '....owwllwwo....',
+    '.....owwwwo.....',
+    '.....owwlwo.....',
+    '......owwo......',
+    '......owo.z.....',
+    '.......o.z......',
+    '................',
+  ],
   i_barsark: [ // steg 15.3.16: platshållare, en skäggyxa med blod på eggen
     '................',
     '.....oooo.......',
@@ -4193,6 +4212,8 @@ VS_PALS.forEach((pals, pi) => {
 });
 PIX.vildsvin = PIX.djur_vildsvin_0_0_sida; PAL.vildsvin = PAL.djur_vildsvin_0_0_sida; // det fällda vildsvinet och djuret i texterna
 PIX.gris = PIX.vildsvin; PAL.gris = PAL.vildsvin; PIX.kulting = PIX.vildsvin; PAL.kulting = PAL.vildsvin; PIX.slaktgris = PIX.vildsvin; PAL.slaktgris = PAL.vildsvin; // platshållare (steg 10.10.13)
+// de nya intrycken (steg 15.3.16): platshållare, arbetets eller ett närliggande intrycks bild tills bildstilen har ritat dem
+for (const [k, v] of Object.entries({ yrkeSamla: 'a_samla', yrkeJakt: 'a_jaga', yrkeFiske: 'a_fiska', yrkeVed: 'a_tra', yrkeHantverk: 'a_hantverk', yrkeBerattande: 'i_skrivkunnig', yrkeMatlagning: 'a_gott', yrkeNarstrid: 'i_forsvarare', yrkeTraff: 'a_sikta', yrkeSkaldskap: 'i_scenBra', yrkeHandel: 'i_hederlig', yrkeLakekonst: 'a_varda', yrkeOdling: 'a_odla', yrkeSkotsel: 'i_djurvan', seglivad: 'i_botare', smed: 'a_smalta' })) { PIX['i_' + k] = PIX[v]; PAL['i_' + k] = PAL[v]; }
 // djurets bild: ritningen och pälsen ur id:t (som djurets andra egenskaper, steg 3.7.13) och hållet det rör sig åt
 const idTal = (id: number, salt: number) => { let h = Math.imul(id ^ salt, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
 // fågeln (steg 6.6.3): utseendet (orre, ripa, skogsduva) kommer från platsen, inte från id:t

@@ -614,10 +614,11 @@ export function halsaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undef
   if (p.skador.some(w => (w.inf ?? 0) >= 1)) return 'kallbrand';
   const gf = gift(s, p); p.gift = gf > 0 ? gf : undefined;
   if (gf >= BIN.giftDod) return 'bistick';
+  if (p.blod < RYKTE.seglivBlod) p.naraDod = 1; // nära att förblöda (seglivad, steg 15.3.16)
   for (const w of p.skador) if (w.g <= 0) laktSkada(s, p, w);
   p.skador = p.skador.filter(w => w.g > 0);
   uppdateraSinnen(p);
-  if (!p.skador.length) p.skador = undefined;
+  if (!p.skador.length) { p.skador = undefined; if (p.naraDod) { p.naraDod = undefined; handelse(s, p, 'overlevde', undefined, 'såren som nästan tog livet av ' + honom(p)); } } // seglivad (steg 15.3.16)
   else if (blod === 0 && mat) p.blod = Math.min(1, p.blod + h / HALSA.blodTillbaka);
   if (p.blod < HALSA.blodDod) { if (p.ute === undefined) blodas(s, p.x, p.y, 'forblodning', 1); return 'blod'; }
   // tiden kvar (steg 9.5.14): när den blir kort blir det en notis, en gång per gång hen börjar blöda illa
@@ -994,4 +995,4 @@ export const forbandGammalt = (s: State, w: Skada) => !!w.f && w.fT !== undefine
 export const FORBAND_NAMN = ['', 'förband av mossa', 'förband', 'förband av mossa och remsa'];
 import { rusFaktor } from './rus';
 import { tanke } from './tankar';
-import { handelse } from './rykten';
+import { RYKTE, handelse } from './rykten';

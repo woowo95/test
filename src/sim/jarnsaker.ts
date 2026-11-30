@@ -19,7 +19,8 @@ import { eldKan } from './stationseld';
 import { laggTillProjekt } from './projekt';
 import { villAv } from './forradsmal';
 import { grundvarde } from './varde';
-import { nyKvalitet } from './kvalitet';
+import { FIN, kvOf, nyKvalitet } from './kvalitet';
+import { handelse } from './rykten';
 import { clamp } from './slump';
 
 export const JARNSAK = balans('jarnsak', {
@@ -66,6 +67,7 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
   for (let i = 0; i < (d.forrad ? 0 : SAKER[k]!.skaffa!.ger ?? 1); i++) { // 1 järn ger 2 järnnålar (steg 12.5.3)
     const t = addTool(s, k, p); t.av = p.id; t.gjord = s.now;
     nyKvalitet(s, p, t, q, SAKER[k]!.namn.toLowerCase(), 'smide', kunnaVikt(p.task?.act ?? 'smida', k)); // det smidda med smidet (steg 13.9.7, 13.9.8)
+    if (kvOf(t) >= FIN) { const ett = !!SAKER[k]!.ett, n = SAKER[k]!.namn.toLowerCase(); handelse(s, p, 'smidde', undefined, kvOf(t) === FIN ? (ett ? 'ett fint ' : 'en fin ') + n : `ett mästerverk, ${ett ? 'ett' : 'en'} ${n}`); } // de som ser det: en smed (steg 15.3.16)
     nyttVid(s, t); // sågen läggs vid klyvplatsen om dess plats står tom, och blir byns (steg 12.5.1)
   }
   livet(s, p, 'jarn', true); // hen har något nytt av järn att tala om (steg 15.2.1)
