@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 41 (steg 15.3.7–15.3.13).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, medBank, nyInvanare } from './hjalp';
+import { SCENARIER, klockan, medBank, nyInvanare, testBy } from './hjalp';
 
 // en tro med namn och en gud för området omr, bekräftad för länge sedan
 const troMedGud = (s: SIM.State, grundare: SIM.Person, omr: SIM.GudOmr) => {
@@ -66,6 +66,33 @@ SCENARIER.jarnsaktecken = {
       [`och hantverkets gud i en tro som har den (${hantBekr1})`, hantBekr1],
       ['nästa smide bekräftar inget (om det inte är ett mästerverk)', andra],
       [`det första järnet ur ugnen bekräftar hantverkets gud (${hantBekr})`, hantBekr],
+    ];
+  },
+};
+
+// varugruppen Metall (steg 15.3.10)
+SCENARIER.metall = {
+  text: 'Steg 15.3.10: malmen, järnet, skrotet och låset hör till varugruppen Metall (en rad i VARUGRUPPER) men behåller mappen Sten, så att järnyxan är värd mer än flintyxan; myren ger järn och malm (vanligt i VARLDMARK), så att järnet är billigare i en by på myren och en sådan by gör mer i gruppen',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!, v = SIM.varldMark(s)!;
+    const metall = ['malm', 'jarn', 'jarnskrot', 'las'].every(k => SIM.gruppAv(k) === 'metall');
+    const sten = ['malm', 'jarn', 'jarnskrot'].every(k => SIM.SAKER[k]?.mapp === 'Sten') && SIM.gruppAv('flinta') === 'sten';
+    // två byar med samma förråd, den ena på myren och den andra på slätten
+    const [a, b] = vl.rader!.filter(x => x.nr !== vl.huvud && SIM.lever(vl, x));
+    const ruta = (m: string) => { const i = v.mark.findIndex(x => SIM.MARK_IDS[x] === m); return { x: i % v.w, y: Math.floor(i / v.w) }; };
+    Object.assign(a, ruta('myr')); Object.assign(b, ruta('slatt'));
+    SIM.radVaror(a); b.varor = { ...a.varor }; b.hus = a.hus; b.tal = { ...b.tal, rikedom: a.tal.rikedom, folk: a.tal.folk, mat: a.tal.mat };
+    delete a.egen; delete b.egen;
+    const pa = SIM.radPaslag(s, a, 'jarn'), pb = SIM.radPaslag(s, b, 'jarn'), flA = SIM.radPaslag(s, a, 'flinta'), flB = SIM.radPaslag(s, b, 'flinta');
+    const ga = SIM.markGrupp(s, a, 'metall'), gb = SIM.markGrupp(s, b, 'metall');
+    const f = (x: number) => x.toFixed(2);
+    return [
+      [`malmen, järnet, skrotet och låset är Metall (${SIM.VARUGRUPPER.metall.namn})`, metall],
+      ['de behåller mappen Sten, och flintan är kvar i Sten och flinta', sten],
+      [`järnyxan är värd mer än flintyxan (${f(SIM.grundvarde('jarnyxa'))} mot ${f(SIM.grundvarde('yxa'))}), och järnet mer än flintan (${f(SIM.grundvarde('jarn'))} mot ${f(SIM.grundvarde('flinta'))})`, SIM.grundvarde('jarnyxa') > SIM.grundvarde('yxa') && SIM.grundvarde('jarn') > SIM.grundvarde('flinta')],
+      [`järnet är billigare i byn på myren (${f(pa)} mot ${f(pb)} på slätten)`, pa < pb],
+      [`men inte flintan (${f(flA)} mot ${f(flB)})`, Math.abs(flA - flB) < 1e-9],
+      [`byn på myren gör mer i gruppen Metall (${f(ga)} mot ${f(gb)})`, ga > gb],
     ];
   },
 };
