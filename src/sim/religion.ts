@@ -316,6 +316,10 @@ export const TECKEN = {
   jarn: { text: 'det glödande järnet som rann ur ugnen', natur: 35, omr: 'hantverk', sym: 'tro_jarn', namn: ['Järnets tro', 'Smidets folk', 'Glödens väg'],
     bakom: ['Den som bor i ugnen', 'Smeden under jorden', 'Den som gör sten till järn'], vill: ['att det första järnet ur varje ugn ges tillbaka till myren', 'att ingen svär vid städet', 'att elden i ässjan släcks med vatten och aldrig med jord'], svek: ['järnet spricker', 'ugnen ger bara slagg', 'elden i smedjan tar huset'],
     i: ['städet', 'ässjans glöd', 'den röda myren'] },
+  // järnsaken av högsta kvalitet (steg 15.3.7): den som ser ett smitt mästerverk kan tolka det till en tro på hantverket
+  jarnsak: { text: 'järnet som blev {om} av mästarhand', natur: 55, omr: 'hantverk', sym: 'tro_jarn', namn: ['Hammarens tro', 'Städets folk', 'Mästarhandens väg'],
+    bakom: ['Den som leder hammaren', 'Smedernas fader', 'Handen i glöden'], vill: ['att det bästa smidet bärs på högtiderna', 'att ingen kastar bort järn', 'att smeden får äta först'], svek: ['hammaren slinter', 'järnet blir sprött', 'smedjan står kall'],
+    i: ['städet', 'hammaren', 'ässjans glöd'] },
 } satisfies Record<string, TeckenDef>;
 export type TeckenTyp = keyof typeof TECKEN;
 const TDEF: Record<TeckenTyp, TeckenDef> = TECKEN;
@@ -325,7 +329,7 @@ export const TRONAMN: readonly string[] = Object.values(TECKEN).flatMap(d => (d 
 export const TECKENTAL = balans('tecken', {
   blixt: 0.3, brand: 0.3, vinterSlut: 0.3, torkaSlut: 0.3, flodSlut: 0.3, jakt: 0.3, barnFrisk: 0.3, drom: 0.3,
   tornado: 0.25, brandStopp: 0.2, overlevde: 0.2, barnAska: 0.2, ingenDog: 0.1, skord: 0.1, dubbelt: 0.15, fynd: 0.1, svampsyn: 0.25, dodDrom: 0.15, frosjo: 0.1, bonSvar: 0.2,
-  tvillingar: 0.2, bjornVande: 0.1, jarn: 0.3, tolkning: 0, // tolkningen tolkas inte ur ett tecken: profeten grundar tron direkt (kult.ts)
+  tvillingar: 0.2, bjornVande: 0.1, jarn: 0.3, jarnsak: 0.2, tolkning: 0, // tolkningen tolkas inte ur ett tecken: profeten grundar tron direkt (kult.ts)
 } satisfies Record<TeckenTyp, number>);
 export const teckenText = (k: TeckenTyp, om?: string) => TDEF[k].text.replace('{om}', om ?? '');
 
@@ -475,9 +479,12 @@ function gudFor(s: State, tr: Tro, omr: GudOmr, h: string) {
   }
   nyGud(s, tr, omr, h, p);
 }
-// en stor händelse i byn (steg 4.1.5): varje tro som har ett namn och troende hör om den
-export function gudHandelse(s: State, omr: GudOmr, h: string) {
-  for (const tr of s.tron ?? []) if (tr.namn && tr.slut === undefined && tr.gudar?.length) gudFor(s, tr, omr, h);
+// en stor händelse i byn (steg 4.1.5): varje tro som har ett namn och troende hör om den. En händelse som hör till flera områden
+// (omr en lista, steg 15.3.7: det första järnet hör till hantverket och elden) bekräftar den första gud tron har för något av dem,
+// och söker annars en gud för det första
+export function gudHandelse(s: State, omr: GudOmr | readonly GudOmr[], h: string) {
+  const omrs: readonly GudOmr[] = typeof omr === 'string' ? [omr] : omr;
+  for (const tr of s.tron ?? []) if (tr.namn && tr.slut === undefined && tr.gudar?.length) gudFor(s, tr, omrs.find(o => tr.gudar!.some(g => g.omr.includes(o))) ?? omrs[0], h);
 }
 // varje timme: en tro på Människa-sidan kan göra en död bybo till förfader, och en gud som inget bekräftat på länge glöms
 function gudSteg(s: State, tr: Tro, h = 1) {

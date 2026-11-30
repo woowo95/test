@@ -25,7 +25,9 @@ import { ARBETE } from './varde';
 import { type Behov, DELA, bynKopAntal, kopValt, forByn, villGrupp, behovAv, betalVaror, betalaAv, bynPart, genomfor, luraI, personPart } from './behov';
 import { BYTE, BYTESPRIS, FILT_MOT, Part, Vara, filtFri, filtMot, filtNara, loggaByte, nyttPar, satPersonFlytt, vardeAv, vardeOf, gerVarde, vidByte, vidLura, varorText } from './byte';
 import type { Skrift } from './skrift';
-import { newTing, tingOf } from './agande';
+import { newTing, tingOf, type Ting } from './agande';
+import { FARG_LIST } from './farg';
+import type { VatskaId } from './vatskor';
 import { allaBarn } from './uppvaxt';
 import { knows } from './teknik';
 import { dropLoad, dropSpot, put, stacksOf, use } from './lager';
@@ -189,7 +191,10 @@ export const HANDLARSORTER: Record<string, HandlarSortDef> = {
   vagn: { namn: 'Handlare med vagn', utr: 'vagn', rik: 1.5, djur: true, tek: 'vagn', silver: [40, 90] },
 };
 // varorna handlarna har med sig: slaget, hur många åt gången, hur ofta (vikt). Hela saker
-export const HANDLARVAROR: { k: string; n: [number, number]; vikt: number }[] = [
+// farg: plagget är färgat i en färg ur FARGER; inne: behållaren är full av vätskan; tek: tekniken byn behöver för att skicka
+// varan, när den inte är sakens egen (steg 15.3.11)
+export interface HandlarVaraDef { k: string; n: [number, number]; vikt: number; farg?: true; inne?: VatskaId; tek?: string }
+export const HANDLARVAROR: HandlarVaraDef[] = [
   { k: 'flinta', n: [1, 3], vikt: 3 },
   { k: 'rep', n: [2, 5], vikt: 3 },
   { k: 'skinn', n: [1, 3], vikt: 2 },
@@ -213,9 +218,23 @@ export const HANDLARVAROR: { k: string; n: [number, number]; vikt: number }[] = 
   { k: 'jarnyxa', n: [1, 1], vikt: 1 }, { k: 'jarnkniv', n: [1, 1], vikt: 1 }, { k: 'lie', n: [1, 1], vikt: 1 }, // järnsakerna (steg 13.1.12): från en by som kan smida, med priset ur sakens värde
   { k: 'benflojt', n: [1, 1], vikt: 1 },
   { k: 'honung', n: [2, 4], vikt: 1 }, { k: 'bivax', n: [1, 3], vikt: 1 }, // steg 10.10.26: honung till mjödet och vax till ljus åt en by utan bin
+  // fas 13:s saker (steg 15.3.11): läder och stövlar, färgade plagg, cider i en stor kruka och surkål
+  { k: 'lader', n: [1, 3], vikt: 1 }, { k: 'stovlar_lader', n: [1, 1], vikt: 1 },
+  { k: 'skjorta_lintyg', n: [1, 1], vikt: 1, farg: true, tek: 'fargning' }, { k: 'tunika_lintyg', n: [1, 1], vikt: 1, farg: true, tek: 'fargning' }, { k: 'sjal_ylle', n: [1, 1], vikt: 1, farg: true, tek: 'fargning' },
+  { k: 'lerkruka_stor', n: [1, 1], vikt: 1, inne: 'cider', tek: 'bryggkar' }, // tekniken som brygger cidern (BRYGD i brygg.ts)
+  { k: 'surkal', n: [2, 5], vikt: 1 },
 ];
+// en vara ur raden rad (ett redskap, en i taget): färgen dras med rand ur färgerna, och behållaren är full
+export const handlarVaraAv = (rad: HandlarVaraDef, rand: () => number): HVara => ({ k: rad.k, n: 1, q: 2,
+  ...rad.farg ? { farg: FARG_LIST[Math.floor(rand() * FARG_LIST.length)] } : {},
+  ...rad.inne ? { inne: { v: rad.inne, n: varaKrok.rymmer(rad.k) } } : {} });
+// så mycket en behållare rymmer (karRymmer i vatskor.ts, som sätts i steg.ts: vatskor.ts läses efter den här filen)
+export const varaKrok = { rymmer: (_k: string) => 1 };
+// det i varan som sitter på tinget: kartan, färgen och vätskan (steg 15.3.11)
+export const varaExtra = (w: { skrift?: Skrift; farg?: string; inne?: Ting['inne'] }) => ({ ...w.skrift ? { skrift: w.skrift } : {}, ...w.farg ? { farg: w.farg } : {}, ...w.inne ? { inne: { ...w.inne } } : {} });
+const sammaExtra = (a: HVara, b: Vara) => a.skrift === b.skrift && a.farg === b.farg && a.inne?.v === b.inne?.v;
 
-export interface HVara { k: string; n: number; q?: number; skrift?: Skrift } // skrift = kartan på bladet (steg 11.7.5)
+export interface HVara { k: string; n: number; q?: number; skrift?: Skrift; farg?: string; inne?: Ting['inne'] } // farg och inne: plaggets färg och vätskan i behållaren (steg 15.3.11) // skrift = kartan på bladet (steg 11.7.5)
 export interface Handlare {
   id: number; // negativt, så att det aldrig är en bybos id (en part i ett byte, byte.ts); handlaren är personen med samma id i folket (steg 9.2.111, gast.ts): namnet, hemmet, klanen, kroppen, färdigheten Handel och var hen står
   mx: number; my: number; // vart hen går
@@ -294,8 +313,8 @@ export function packa(s: State, kg: number): HVara[] {
     const n = heltMellan(s, rad.n);
     if (kgOf(ut) + n * viktOf(rad.k) > kg * HANDEL.fylla) continue;
     const f = ut.find(w => w.k === rad.k && !SAKER[rad.k]!.redskap);
-    if (f) f.n += n; else if (SAKER[rad.k]!.redskap) for (let j = 0; j < n; j++) ut.push({ k: rad.k, n: 1, q: 2 }); else ut.push({ k: rad.k, n });
-    varde += n * grundvarde(rad.k);
+    if (f) f.n += n; else if (SAKER[rad.k]!.redskap) for (let j = 0; j < n; j++) ut.push(handlarVaraAv(rad, () => rnd(s, 'handel'))); else ut.push({ k: rad.k, n });
+    varde += n * vardeOf(ut[ut.length - 1]);
   }
   return ut;
 }
@@ -660,7 +679,7 @@ export function handlarVarde(s: State, h: Handlare, k: string, tro?: Person) {
   return (gott ? 1 - HANDEL.vinst : 1) * pris;
 }
 function taBort(h: Handlare, w: Vara) {
-  if (isTool(w.k)) { const i = h.varor.findIndex(x => x.k === w.k && (w.q === undefined || x.q === w.q) && x.skrift === w.skrift); if (i >= 0) h.varor.splice(i, 1); return; }
+  if (isTool(w.k)) { const i = h.varor.findIndex(x => x.k === w.k && (w.q === undefined || x.q === w.q) && sammaExtra(x, w)); if (i >= 0) h.varor.splice(i, 1); return; }
   const f = h.varor.find(x => x.k === w.k);
   if (f) { f.n -= w.n; if (f.n <= 0) h.varor.splice(h.varor.indexOf(f), 1); }
 }
@@ -669,11 +688,11 @@ export function handlarPart(s: State, h: Handlare): Part {
   return {
     id: h.id, namn: hp(s, h).name, x: hp(s, h).x, y: hp(s, h).y, handel: hp(s, h).skill.handel,
     varde: k => handlarVarde(s, h, k), kanner: nr => kannerOrt(s, hp(s, h), nr),
-    over: utom => [...h.varor.filter(w => !utom.includes(w.k)).map(w => ({ k: w.k, n: w.n, q: w.q, ...(w.skrift ? { skrift: w.skrift } : {}) })), ...(h.silver >= 1 && !utom.includes('silver') ? [{ k: 'silver', n: h.silver }] : [])],
+    over: utom => [...h.varor.filter(w => !utom.includes(w.k)).map(w => ({ k: w.k, n: w.n, q: w.q, ...varaExtra(w) })), ...(h.silver >= 1 && !utom.includes('silver') ? [{ k: 'silver', n: h.silver }] : [])],
     lamna: w => { if (w.k === 'silver') h.silver -= w.n; else taBort(h, w); return w; },
     ta: w => {
       if (w.k === 'silver') { h.silver += w.n; return; }
-      if (isTool(w.k)) { const q = w.t?.q ?? w.q; if (w.t) { s.ting = tingOf(s).filter(t => t !== w.t); kartaBorta(s, w.t); } const sk = w.t?.skrift ?? w.skrift; for (let i = 0; i < (w.t ? 1 : w.n); i++) h.varor.push({ k: w.k, n: 1, q, ...(sk ? { skrift: sk } : {}) }); return; }
+      if (isTool(w.k)) { const q = w.t?.q ?? w.q, ex = varaExtra(w.t ?? w); if (w.t) { s.ting = tingOf(s).filter(t => t !== w.t); kartaBorta(s, w.t); } for (let i = 0; i < (w.t ? 1 : w.n); i++) h.varor.push({ k: w.k, n: 1, q, ...ex }); return; }
       const f = h.varor.find(x => x.k === w.k);
       if (f) f.n += w.n; else h.varor.push({ k: w.k, n: w.n });
     },
@@ -692,7 +711,7 @@ satPersonFlytt(
   (s, P, w) => {
     if (!P.p) return;
     if (w.t) { w.t.agare = P.p.id; w.t.hos = undefined; return; }
-    if (isTool(w.k)) { for (let i = 0; i < w.n; i++) { const t = newTing(s, w.k, 1, P.p.id); t.kopt = s.now; if (w.q !== undefined) t.q = w.q; if (w.skrift) t.skrift = w.skrift; } return; } // kopt: köpt (inforutan, steg 5.3.5.3)
+    if (isTool(w.k)) { for (let i = 0; i < w.n; i++) { const t = newTing(s, w.k, 1, P.p.id); t.kopt = s.now; if (w.q !== undefined) t.q = w.q; Object.assign(t, varaExtra(w)); if (t.inne) t.inne.t ??= s.now; } return; } // kopt: köpt (inforutan, steg 5.3.5.3)
     put(s, w.k, w.n, { [P.p.id]: w.n });
   },
 );
@@ -835,7 +854,7 @@ function valj(s: State, h: Handlare, a: Affar, M: Part, p: Person) {
   const valt = new Map<Behov, number>();
   const byKop = (w: Vara) => { if (w.skrift) return w.n; const n = Math.min(w.n, Math.max(lista?.[w.k]?.n ?? 0, bynKopAntal(s, w.k, valt))); kopValt(valt, w.k, n); return n; };
   a.kop = a.andra ? [] : (a.byn ? h.varor.filter(w => (w.skrift?.platser ? kartNytta(w, M) >= HANDEL.nytta : M.varde(w.k) >= DELA.saknar) || (lista?.[w.k]?.n ?? 0) >= 1).sort((x, y) => M.varde(y.k) - M.varde(x.k)) : vill(s, h, p).slice(0, HANDEL.egnaMax))
-    .map(w => ({ k: w.k, n: isTool(w.k) ? 1 : a.byn ? byKop(w) : Math.min(w.n, HANDEL.egnaAvVarje), q: w.q, ...(w.skrift ? { skrift: w.skrift } : {}) })).filter(w => w.n >= 1);
+    .map(w => ({ k: w.k, n: isTool(w.k) ? 1 : a.byn ? byKop(w) : Math.min(w.n, HANDEL.egnaAvVarje), q: w.q, ...varaExtra(w) })).filter(w => w.n >= 1);
   if (a.kop.length && budNu(s, h, a, M)) return true;
   const sal = saljaAv(s, h, M, p);
   if (!sal.length) return false;

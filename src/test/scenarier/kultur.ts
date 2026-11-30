@@ -1714,7 +1714,7 @@ SCENARIER.sederfas8 = {
 
 // en by med en tro som har tyngd för bud av storleken `storlek` (steg 10.3.8): en gammal tro med ivriga troende, och fler vuxna
 // troende när byns egna inte räcker
-const medTro = (seed = 6, storlek = 2) => {
+export const medTro = (seed = 6, storlek = 2) => {
   const x = medLedare(seed), { s, v } = x;
   const tr: SIM.Tro = { id: 1, grundare: v[0].id, gnamn: v[0].name, t: s.now - SIM.TYNGD.alderDygn * SIM.DAY, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: s.now, x: Math.floor(v[0].x), y: Math.floor(v[0].y), namn: 'Rösternas väg' };
   s.tron = [tr];
@@ -2101,7 +2101,7 @@ SCENARIER.heligverkan = {
   },
 };
 // d dör, och p bär hen och begraver: kroppens väg och samlingen ur buden som gällde när hen dog (steg 10.4.5)
-function begravHela(s: State, p: Person, d: Person) {
+export function begravHela(s: State, p: Person, d: Person) {
   SIM.die(s, d, 'alderdom');
   const kr = s.kvarlevor!.find(k => k.k === 'kropp' && k.vem === d.id)!;
   const tk = { act: 'begrava', phase: 'do', tx: kr.x, ty: kr.y, until: s.now, carry: 0, ref: kr.id, why: '' } as SIM.Task;

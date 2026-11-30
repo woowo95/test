@@ -56,7 +56,7 @@ interface PlaggDef {
   namn: string; ord: string; plats: string; grupp?: string; // grupp = plaggets grupp när det ersätter ett annat (stövlarna hör till skorna, steg 13.2.2)
   mangd: number; med?: Record<string, number>;
   varme: number; dygn: number; vikt: number; tek: string; min: number; slag: MaterialSlag[]; smid?: number; // smid = så mycket smidighet plagget tar (steg 8.7.1)
-  gravgava?: true; // får följa den döda i graven och läggas på den vid ett besök (SakDef, steg 13.1.6)
+  gravgava?: true | 'farg'; // får följa den döda i graven och läggas på den vid ett besök (SakDef, steg 13.1.6); 'farg' = plaggen av de material som tar färg, lin och ylle (steg 15.3.12)
   // ocksa = fler platser plagget täcker (barnkläderna, steg 13.2.4)
   krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; tung?: true; snoTar?: number; // snoTar = så stor del av det snön bromsar som plagget tar bort (snöskorna, steg 7.7.3; snoFart i gang.ts)
   skydd?: { delar: Kroppsdel[]; tar: Partial<Record<Slag, number>> };
@@ -72,7 +72,7 @@ const PLAGG_DEF = {
     forsta: '{namn} sydde byns första par {plagg}.' },
   // stövlarna (steg 13.2.2, Fler kläder: Läder): läder som sys till skor med skaft, i skornas grupp. De skyddar fötterna och
   // benen och håller dubbelt så länge som skorna
-  stovlar: { namn: 'Stövlar', ord: 'ett par stövlar', plats: 'fotter', grupp: 'skor', mangd: RECEPT.stovlar.mangd, med: RECEPT.stovlar.av, varme: 0.15, dygn: 6, vikt: 4, tek: 'garvning', min: RECEPT.stovlar.min, slag: ['lader'],
+  stovlar: { gravgava: true, namn: 'Stövlar', ord: 'ett par stövlar', plats: 'fotter', grupp: 'skor', mangd: RECEPT.stovlar.mangd, med: RECEPT.stovlar.av, varme: 0.15, dygn: 6, vikt: 4, tek: 'garvning', min: RECEPT.stovlar.min, slag: ['lader'],
     skydd: { delar: ['fotV', 'fotH', 'benV', 'benH'], tar: { hugg: 0.2, stick: 0.2, slag: 0.1, bett: 0.3 } },
     forsta: '{namn} sydde byns första par {plagg}. De håller länge och skyddar benen.' },
   balte: { namn: 'Bälte', ord: 'ett bälte', plats: 'balte', mangd: RECEPT.balte.mangd, varme: 0, dygn: 10, vikt: 1, tek: 'balte', min: RECEPT.balte.min, slag: ['flatat', 'lader'], krok: 2,
@@ -98,18 +98,18 @@ const PLAGG_DEF = {
     skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.5, stick: 0.5, slag: 0.33, bett: 0.4 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 8.7.1
   hjalm: { namn: 'Läderhjälm', ord: 'en läderhjälm', plats: 'huvud', mangd: RECEPT.hjalm.mangd, med: RECEPT.hjalm.av, varme: 0.05, dygn: 12, vikt: 1.5, tek: 'rustning', min: RECEPT.hjalm.min, slag: ['lader'],
     skydd: { delar: ['huvud'], tar: { slag: 0.33, hugg: 0.2, stick: 0.2 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 8.7.2
-  mantel: { namn: 'Mantel', ord: 'en mantel', plats: 'yttre', mangd: RECEPT.mantel.mangd, med: RECEPT.mantel.av, varme: 0.2, dygn: 12, vikt: 5, tek: 'skinnklader', min: RECEPT.mantel.min, slag: ['skinn', 'ull'],
+  mantel: { gravgava: 'farg', namn: 'Mantel', ord: 'en mantel', plats: 'yttre', mangd: RECEPT.mantel.mangd, med: RECEPT.mantel.av, varme: 0.2, dygn: 12, vikt: 5, tek: 'skinnklader', min: RECEPT.mantel.min, slag: ['skinn', 'ull'],
     forsta: '{namn} sydde en {plagg} åt ledaren. Den följer ämbetet, inte personen.' }, // steg 8.3.14
   halsband: { namn: 'Halsband', ord: 'ett halsband', plats: 'smycke', mangd: RECEPT.halsband.mangd, med: RECEPT.halsband.av, varme: 0, dygn: 20, vikt: 0.2, tek: 'skinnklader', min: RECEPT.halsband.min, slag: ['smycke'],
     forsta: '{namn} trädde byns första {plagg}. Den som bär det får anseende.' }, // steg 7.7.5
-  tunika: { namn: 'Tunika', ord: 'en tunika', plats: 'yttre', mangd: RECEPT.tunika.mangd, varme: 0.1, dygn: 5, vikt: 2, tek: 'vavstol', min: RECEPT.tunika.min, slag: ['tyg', 'ull'],
+  tunika: { gravgava: 'farg', namn: 'Tunika', ord: 'en tunika', plats: 'yttre', mangd: RECEPT.tunika.mangd, varme: 0.1, dygn: 5, vikt: 2, tek: 'vavstol', min: RECEPT.tunika.min, slag: ['tyg', 'ull'],
     skydd: { delar: ['bal'], tar: { hugg: 0.05, stick: 0.05, slag: 0.05, bett: 0.05 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 7.7.10
-  skjorta: { namn: 'Skjorta', ord: 'en skjorta', plats: 'inre', mangd: RECEPT.skjorta.mangd, varme: 0.05, dygn: 5, vikt: 1, tek: 'vavstol', min: RECEPT.skjorta.min, slag: ['tyg', 'ull'],
+  skjorta: { gravgava: 'farg', namn: 'Skjorta', ord: 'en skjorta', plats: 'inre', mangd: RECEPT.skjorta.mangd, varme: 0.05, dygn: 5, vikt: 1, tek: 'vavstol', min: RECEPT.skjorta.min, slag: ['tyg', 'ull'],
     skydd: { delar: ['bal'], tar: { hugg: 0.03, stick: 0.03, slag: 0.03, bett: 0.03 } }, forsta: '{namn} sydde byns första {plagg}.' },
   // ullens plagg (steg 9.8.15): kappan, den varmaste klädnaden över kroppen, och sjalen över axlarna
-  kappa: { namn: 'Kappa', ord: 'en kappa', plats: 'yttre', mangd: RECEPT.kappa.mangd, varme: 0.3, dygn: 6, vikt: 3, tek: 'vavstol', min: RECEPT.kappa.min, slag: ['ull'],
+  kappa: { gravgava: 'farg', namn: 'Kappa', ord: 'en kappa', plats: 'yttre', mangd: RECEPT.kappa.mangd, varme: 0.3, dygn: 6, vikt: 3, tek: 'vavstol', min: RECEPT.kappa.min, slag: ['ull'],
     skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.08, stick: 0.05, slag: 0.1, bett: 0.1 } }, forsta: '{namn} sydde byns första {plagg}. Den är varm som en päls men lättare.' },
-  sjal: { namn: 'Sjal', ord: 'en sjal', plats: 'axlar', mangd: RECEPT.sjal.mangd, varme: 0.1, dygn: 6, vikt: 0.5, tek: 'vavstol', min: RECEPT.sjal.min, slag: ['ull'],
+  sjal: { gravgava: 'farg', namn: 'Sjal', ord: 'en sjal', plats: 'axlar', mangd: RECEPT.sjal.mangd, varme: 0.1, dygn: 6, vikt: 0.5, tek: 'vavstol', min: RECEPT.sjal.min, slag: ['ull'],
     forsta: '{namn} sydde byns första {plagg}. Den värmer axlarna.' },
   // vapensmidet (steg 12.2.9, Järnet: Järnsakerna): järnhjälmen och ringbrynjan smids i smedjan av järn med läder under
   jarnhjalm: { namn: 'Järnhjälm', ord: 'en järnhjälm', plats: 'huvud', mangd: RECEPT.jarnhjalm.mangd, med: RECEPT.jarnhjalm.av, varme: 0.05, dygn: 40, vikt: 2.5, tek: 'vapensmide', min: RECEPT.jarnhjalm.min, slag: ['metall'], station: 'smedja',
@@ -201,7 +201,7 @@ export function kladSaker() {
   for (const { k, plagg: pl, mat: m } of KLADER_AV) {
     const P: PlaggDef = PLAGG[pl], M = KLADMATERIAL[m], namn = kladNamn(pl, m), iMening = `${P.namn.toLowerCase()} av ${M.namn}`;
     r[k] = {
-      namn, skaffa: { av: receptAv(pl, m), min: P.min, slag: 'stor', tek: P.tek }, vikt: +(P.vikt * M.vikt).toFixed(3), stack: 1, mapp: 'Kläder', slits: 0.0003, redskap: true, grupp: P.grupp ?? pl, ...(P.ord.startsWith('ett par ') ? { par: true as const } : {}), ...(P.gravgava ? { gravgava: true as const } : {}), ...(P.ord === `ett ${P.namn.toLowerCase()}` ? { ett: true as const } : {}),
+      namn, skaffa: { av: receptAv(pl, m), min: P.min, slag: 'stor', tek: P.tek }, vikt: +(P.vikt * M.vikt).toFixed(3), stack: 1, mapp: 'Kläder', slits: 0.0003, redskap: true, grupp: P.grupp ?? pl, ...(P.ord.startsWith('ett par ') ? { par: true as const } : {}), ...(P.gravgava === true || (P.gravgava === 'farg' && (M.slag === 'tyg' || M.slag === 'ull')) ? { gravgava: true as const } : {}), ...(P.ord === `ett ${P.namn.toLowerCase()}` ? { ett: true as const } : {}),
       klad: { plats: P.plats, varme: +(P.varme * M.varme).toFixed(4), dygn: P.dygn * M.hallbar, ...(P.krok ? { krok: P.krok } : {}), ...(P.axel ? { axel: P.axel } : {}), ...(P.rygg ? { rygg: P.rygg } : {}), ...(P.sele ? { sele: true as const } : {}), ...(P.ocksa ? { ocksa: P.ocksa } : {}), ...(P.snoTar ? { snoTar: P.snoTar } : {}), ...((M as MaterialDef).dolj ? { dolj: (M as MaterialDef).dolj } : {}) },
       gors: { text: `${SLAG_VERB[M.slag]} ${P.ord} av ${M.namn}.`, stat: k, forsta: P.forsta.replace('{plagg}', iMening), ...(P.fame ? { fame: P.fame.replace('{plagg}', iMening) } : {}) },
     };

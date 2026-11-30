@@ -42,7 +42,7 @@ import { plundradNod } from './byflytt';
 import { valjDragfordon } from './fordon';
 import { ageIndex, iIstiden } from './tid';
 import { RECEPT } from './recept';
-import { HANDEL, HANDLARSORTER, HANDLARVAROR, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
+import { HANDEL, HANDLARSORTER, HANDLARVAROR, handlarVaraAv, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
 import type { TamArtId } from './tamdjur';
 import { gaLangs, orkFart, type Gang, type ResBehov } from './resa';
 import { FARDKROK, fardBehov, fardLetaFart, fardRisk, packaFard, packaUr } from './fardresa';
@@ -574,7 +574,8 @@ export function packaRad(r: VarldRad, rand: () => number, over: (g: VarugruppId)
   const helt = ([a, b]: readonly [number, number] | number[]) => a + Math.floor(rand() * (b - a + 1));
   const [a0, b0] = HANDEL.vardeVaror, mal = (a0 + rand() * (b0 - a0)) * vmax, ut: HVara[] = [];
   const kvar: Partial<Record<VarugruppId, number>> = {};
-  const rader = HANDLARVAROR.filter(v => SAKER[v.k] && gruppAv(v.k) && (!SAKER[v.k]!.skaffa?.tek || r.tek.includes(SAKER[v.k]!.skaffa!.tek!)));
+  const tekAv = (v: (typeof HANDLARVAROR)[number]) => v.tek ?? SAKER[v.k]!.skaffa?.tek; // färgningen och bryggningen för det färgade och det bryggda (steg 15.3.11)
+  const rader = HANDLARVAROR.filter(v => SAKER[v.k] && gruppAv(v.k) && (!tekAv(v) || r.tek.includes(tekAv(v)!)));
   const per = (k: string) => gruppAv(k) === 'mat' && isFood(k) ? 1 : grundvarde(k);
   let varde = 0;
   for (let i = 0; i < 30 * vmax && varde < mal && rader.length; i++) {
@@ -585,7 +586,7 @@ export function packaRad(r: VarldRad, rand: () => number, over: (g: VarugruppId)
     const n = Math.min(helt(rad.n), Math.floor(k / Math.max(1e-9, per(rad.k))));
     if (n <= 0 || kgOf(ut) + n * viktOf(rad.k) > kg * HANDEL.fylla) continue;
     const f = ut.find(w => w.k === rad.k && !SAKER[rad.k]!.redskap);
-    if (f) f.n += n; else if (SAKER[rad.k]!.redskap) for (let j = 0; j < n; j++) ut.push({ k: rad.k, n: 1, q: 2 }); else ut.push({ k: rad.k, n });
+    if (f) f.n += n; else if (SAKER[rad.k]!.redskap) for (let j = 0; j < n; j++) ut.push(handlarVaraAv(rad, rand)); else ut.push({ k: rad.k, n });
     kvar[g] = k - n * per(rad.k);
     radTar(r, rad.k, -n);
     varde += n * grundvarde(rad.k);

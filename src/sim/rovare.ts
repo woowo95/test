@@ -44,6 +44,7 @@ import { RADER, hamndKlar, huggDorr, iFarten, klanMinns, overtygelse, radSeger, 
 import { bjornarOf } from './djur';
 import { bjornStrid } from './bjorn';
 import { tingOf, type Ting } from './agande';
+import { isKlar, stationDef, stationerOf } from './stationer';
 import { viktOf } from './saker';
 import { LARMHOT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok } from './roller';
 import { KartStrid, djurIKartStrid, kartStridAv, kartStridBorja, kartStridMed, kartStrider } from './kartstrid';
@@ -714,7 +715,16 @@ const lastAv = (r: Person) => Object.entries(gr(r).bar ?? {}).reduce((a, [k, n])
 // handlarens last (steg 11.11.7): medan hen väntar eller handlar ligger lasten vid hen, och rövarna tar ur den som ur förrådet.
 // Djuren och vagnarna i lägret tas inte
 const handlarLast = (s: State) => { const h = s.handlare; if (!h || (h.fas !== 'vantar' && h.fas !== 'handlar') || !h.varor.some(w => w.n >= 1)) return undefined; const p = gastAv(s, h.id); return p && p.died === undefined ? { h, x: p.x, y: p.y } : undefined; };
-// Platserna att plundra (steg 13.1.5): lagerplatserna, handlarens last och gravarna med något i. Rövaren väljer efter värdet av
+// varubordet i en affär (steg 15.3.13): det som ligger framme på bordets rutor, högarna och tingen, med samma mått som förrådet
+const varuborden = (s: State) => stationerOf(s).filter(t => stationDef(t.k)?.vara && isKlar(t));
+function varubordVarde(s: State, t: { x: number; y: number; rot?: number }) {
+  const w = t.rot ? 1 : 2, h = t.rot ? 2 : 1, pa = (x: number, y: number) => x >= t.x && x < t.x + w && y >= t.y && y < t.y + h;
+  let n = 0;
+  for (const a of s.stackar ?? []) if (a.n >= 1 && pa(a.x, a.y)) n += grundvarde(a.k) * a.n;
+  for (const q of tingOf(s)) if (q.x !== undefined && q.y !== undefined && q.bar === undefined && q.hos === undefined && pa(Math.floor(q.x), Math.floor(q.y))) n += grundvarde(q.k) * q.c;
+  return n;
+}
+// Platserna att plundra (steg 13.1.5): lagerplatserna, affärernas varubord (steg 15.3.13), handlarens last och gravarna med något i. Rövaren väljer efter värdet av
 // det som ligger där, delat med avståndet (plus ROVARE.platsAvst rutor), så att en rik plats lite längre bort går före en fattig nära
 const gravVarde = (g: Grav) => (g.saker ?? []).reduce((a, x) => a + grundvarde(x.k) * x.n, 0);
 export const gravVid = (s: State, r: { x: number; y: number }) => (s.gravar ?? []).find(g => g.saker?.some(a => a.n >= 1) && avst(r, { x: g.x + 0.5, y: g.y + 0.5 }) <= ROVARE.nara + 1);
@@ -737,6 +747,7 @@ function taPlats(s: State, r: Person) {
   const hl = handlarLast(s); if (hl) prova({ x: hl.x, y: hl.y }, hl.h.varor.reduce((a, w) => a + grundvarde(w.k) * w.n, 0));
   const zs = zonesOf(s), vz = platsVarden(s, zs);
   zs.forEach((z, i) => prova({ x: z.x + z.w / 2, y: z.y + z.h / 2 }, vz[i]));
+  for (const t of varuborden(s)) prova({ x: t.x + (t.rot ? 0.5 : 1), y: t.y + (t.rot ? 1 : 0.5) }, varubordVarde(s, t));
   for (const q of s.gravar ?? []) if (q.saker?.length) prova({ x: q.x + 0.5, y: q.y + 0.5 }, gravVarde(q));
   const p = kvar ?? b;
   if (g) g.plats = p;

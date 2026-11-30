@@ -56,7 +56,7 @@ export const VARLDMARK = {
   slatt: { namn: 'Slätt', bestamd: 'slätten', farg: ['oliv', 3], kostnad: 1, fram: ALLA, vatten: false, bete: true, vanligt: ['korn'], sallsynt: ['lera'], land: true, barkraft: 3, leta: 0.5 },
   skog: { namn: 'Skog', bestamd: 'skogen', farg: ['oliv', 2], tecken: 'trad', kostnad: 1.4, fram: ALLA, vatten: false, bete: true, vanligt: ['ved', 'bar'], sallsynt: ['honung', 'svamp'], land: true, barkraft: 2.5, leta: 1 },
   tat: { namn: 'Tät skog', bestamd: 'den täta skogen', farg: ['barr', 2], tecken: 'gran', kostnad: 2.5, fram: ['fots', 'packdjur'], vatten: false, bete: false, vanligt: ['virke', 'ved'], sallsynt: ['tjara', 'naver'], land: true, barkraft: 1.5, leta: 0.8 },
-  myr: { namn: 'Myr', bestamd: 'myren', farg: ['barr', 3], tecken: 'tuva', kostnad: 3, fram: ['fots'], frys: true, vatten: true, bete: false, vanligt: ['bar'], sallsynt: ['lera'], land: true, barkraft: 1.5, leta: 0.6 },
+  myr: { namn: 'Myr', bestamd: 'myren', farg: ['barr', 3], tecken: 'tuva', kostnad: 3, fram: ['fots'], frys: true, vatten: true, bete: false, vanligt: ['bar', 'malm', 'jarn'], sallsynt: ['lera'], land: true, barkraft: 1.5, leta: 0.6 }, // myrmalmen: järnet är billigare där (steg 15.3.10)
   berg: { namn: 'Berg', bestamd: 'bergen', farg: ['ben', 0], tecken: 'berg', kostnad: 5, fram: ['fots', 'packdjur'], vatten: false, bete: false, vanligt: ['sten', 'flinta'], sallsynt: ['silver'], land: true, barkraft: 0.5, leta: 0.1 },
   sjo: { namn: 'Sjö', bestamd: 'sjön', farg: ['skiffer', 2], kostnad: Infinity, fram: [], frys: true, vatten: true, bete: false, vanligt: ['fisk'], sallsynt: [], land: false, barkraft: 2, leta: 0 },
 } as const satisfies Record<string, MarkDef>;
