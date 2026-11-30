@@ -115,3 +115,37 @@ SCENARIER.syner = {
     ];
   },
 };
+
+SCENARIER.beroende = {
+  text: 'Steg 15.6.7: beroendet och abstinensen. Den som dricker varje kväll i flera dygn blir beroende och mår sämre utan (abstinensen: en tanke, sämre förmågor och större lust), och den som tar svamp någon gång blir det inte. Hur lätt man blir beroende står på rusmedlets rad i BEROENDE',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!, q = vuxna[1]!;
+    const kar = SIM.addTool(s, 'lerkruka_stor', p); kar.hos = undefined;
+    const timmar = (n: number) => { for (let i = 0; i < n; i++) { s.now += SIM.HOUR; SIM.beroendeSteg(s, 3600); } };
+    // p dricker två krus vin varje kväll i sex dygn; q tar torkad flugsvamp var tredje dygn
+    for (let d = 0; d < 6; d++) {
+      for (let i = 0; i < 2; i++) { SIM.fyllVatska(s, 'vin', 1, kar); SIM.drickAlkohol(s, p, 'vin'); }
+      if (d % 3 === 0) { SIM.setAmount(s, 'torrflugsvamp', 1); Object.assign(q, { kunskap: { flugsvamp: { v: 1, t: s.now } }, sjuk: undefined }); SIM.taRusmedel(s, q, 'flugsvamp'); }
+      if (d < 5) timmar(24);
+      p.rus = undefined; p.bak = undefined;
+    }
+    const berP = p.ber?.alkohol?.v ?? 0, berQ = q.ber?.flugsvamp?.v ?? 0, arP = SIM.arBeroende(p, 'alkohol'), arQ = SIM.arBeroende(q);
+    const lustMed = SIM.rusLust(s, p), faktorFore = SIM.rusFaktor(p);
+    // två dygn utan
+    timmar(48);
+    const abst = !!p.abst, tanke = p.thoughts.some(t => t.k === 'abstinens'), faktorUtan = SIM.rusFaktor(p);
+    // ett krus till: abstinensen går över
+    SIM.fyllVatska(s, 'vin', 1, kar); SIM.drickAlkohol(s, p, 'vin'); const efter = !p.abst;
+    // länge utan: beroendet går över till slut
+    p.rus = undefined; timmar(24 * 10); const kvar = SIM.arBeroende(p);
+    return [
+      [`raderna: alkoholen och bolmörten ger lätt beroende, flugsvampen knappt (${Object.entries(SIM.BEROENDE).map(([k, r]) => `${k} ${r.latt}`).join(', ')})`, SIM.BEROENDE.alkohol.latt > 10 * SIM.BEROENDE.flugsvamp.latt && SIM.BEROENDE.bolmort.latt > 10 * SIM.BEROENDE.flugsvamp.latt],
+      [`den som dricker varje kväll i sex dygn blir beroende (${SIM.kortTal(berP)})`, berP >= SIM.BER.grans && arP],
+      [`den som tar svamp någon gång blir det inte (${SIM.kortTal(berQ)})`, berQ < SIM.BER.grans / 5 && !arQ],
+      [`den beroende längtar mer (lusten ${SIM.kortTal(lustMed)})`, lustMed > 1.2],
+      [`utan får hen abstinens: ${abst ? 'ja' : 'nej'}, tanken ${tanke ? 'ja' : 'nej'}, förmågan ${SIM.kortTal(faktorUtan)} mot ${SIM.kortTal(faktorFore)}`, abst && tanke && faktorUtan < faktorFore],
+      [`abstinensen går över med en dos (${efter ? 'ja' : 'nej'}), och beroendet efter lång tid utan (${SIM.kortTal(p.ber?.alkohol?.v ?? 0)})`, efter && !kvar],
+    ];
+  },
+};

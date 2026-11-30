@@ -39,6 +39,7 @@ export const TANKAR = {
   svampGift: rad({ text: 'Blev förgiftad av en svamp', nar: 'åt en giftig svamp (fynd.ts)' }),
   synGlad: rad({ text: (a: { vad: string }) => `Såg underbara syner av ${a.vad}`, nar: 'tog ett rusmedel och synerna blev glada (syner.ts, steg 15.6.3)' }),
   synRadd: rad({ text: (a: { vad: string }) => `Såg skrämmande syner av ${a.vad}`, nar: 'tog ett rusmedel och synerna blev skrämmande (syner.ts, steg 15.6.3)' }),
+  abstinens: rad({ text: 'Längtar efter ruset och mår dåligt utan', nar: 'beroende och har inte tagit det på länge (syner.ts, steg 15.6.7)' }),
   rusGift: rad({ text: (a: { vad: string }) => `Blev förgiftad av ${a.vad}`, nar: 'förgiftad av ett rusmedel (syner.ts, steg 15.6.1)' }),
   // ---- vilan och fritiden
   sovBadd: rad({ text: 'Sov gott i halmbädden', v: 0.09, tid: 8 * HOUR, nar: 'sov i en bädd; f = hur utvilad (steg.ts)' }),

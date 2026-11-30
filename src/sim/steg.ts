@@ -509,6 +509,7 @@ export const TAKTER: Takt[] = [
   { namn: 'stepLarlingar', sek: 3600, fn: s => { stepLarlingar(s); } },
   { namn: 'forbrukTimme', sek: 3600, fn: s => { forbrukTimme(s); } },
   { namn: 'syner', sek: 60, fn: (s, dt) => synerSteg(s, dt) }, // synernas rus går över (syner.ts, steg 15.6.1)
+  { namn: 'beroendet', sek: 600, fn: (s, dt) => beroendeSteg(s, dt) }, // beroendet går över, och abstinensen (syner.ts, steg 15.6.7)
   { namn: 'latrinerVaxerIgen', sek: 14400, fn: s => { latrinerVaxerIgen(s); } }, // en latrin som ingen använt på länge växer igen (smuts.ts, steg 11.1.71)
   { namn: 'smutsMat', sek: 3600, fn: s => { if (s.smutsMat) smutsMatTimme(s); } }, // det smutsiga följer maten som finns kvar (steg 10.11.14)
   { namn: 'arbetsTimme', sek: 3600, fn: s => { arbetsTimme(s); } },
@@ -1908,7 +1909,7 @@ import { stepStationsEld } from './stationseld';
 import { vatskorTimme } from './vatskor';
 import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';
 import { rusSteg } from './rus';
-import { synerSteg, taRusmedel, type RusmedelId } from './syner';
+import { beroendeSteg, synerSteg, taRusmedel, type RusmedelId } from './syner';
 import { latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
 import { skrammaKlar, staketKlar } from './odling';
 // den rikaste röllekan (eller ängsblomman, steg 10.7.3) på rutan eller bredvid den som samlar (steg 9.7.15): den plockas på

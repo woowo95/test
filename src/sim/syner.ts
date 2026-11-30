@@ -45,6 +45,24 @@ export const SYN = balans('syner', {
   kvall: 0.04,
   taMin: 10, // så många minuter sitter man vid elden när man tar det
 });
+// beroendet och abstinensen (steg 15.6.7): balanstalen, och hur lätt varje rusmedel ger ett beroende står i BEROENDE
+export const BER = balans('beroende', {
+  glom: 0.002, // så mycket av beroendet går över i timmen
+  grans: 0.35, // över så här mycket är man beroende
+  abstTim: 12, // den beroende får abstinens när det gått så här många timmar sedan sist
+  abst: -0.25, // tanken under abstinensen (förnyas i takten)
+  abstFaktor: 0.85, // gången och händigheten gånger detta under abstinensen (rusFaktor i rus.ts)
+  abstHalsa: 0.002, // och hälsan sjunker så här mycket i timmen
+  lust: 1.5, // lusten till rus (rusLust i rus.ts) växer med så här mycket gånger det starkaste beroendet, för den som är beroende
+});
+// en rad per sak man kan bli beroende av: latt = så mycket beroendet växer per hel dos (en dos alkohol räknas efter hur stark
+// drycken är, ett rusmedel efter ruset den ger)
+export const BEROENDE = {
+  alkohol: { namn: 'alkohol', latt: 0.25 },
+  bolmort: { namn: 'bolmört', latt: 0.25 },
+  flugsvamp: { namn: 'flugsvamp', latt: 0.01 },
+} satisfies Record<string, { namn: string; latt: number }>;
+export type BeroendeId = keyof typeof BEROENDE;
 
 // ---------- registret över rusmedlen ----------
 // saker = det som tas, det bästa först (den torkade svampen före den råa); vatska = vätskan det tas ur (bolmörtsdrycken, en del i
@@ -86,6 +104,7 @@ export function taRusmedel(s: State, p: Person, id: RusmedelId): { k: string; gi
   tanke(p, glad ? 'synGlad' : 'synRadd', s.now, { vad: r.bf, v: glad ? SYN.humor : -SYN.humor, tid: SYN.humorTim * HOUR });
   count(s, 'rus_' + id); if (ra) count(s, 'rus_' + id + '_ra');
   if (r.kunskap) useK(p, r.kunskap, s.now);
+  dos(s, p, id, r.syn); // beroendet (steg 15.6.7)
   if (forstaGang(s, 'rus_' + id)) log(s, `${p.name} tog byns första ${(ra ? 'råa ' : '') + r.namn.toLowerCase()}.`, 'world', [p.id]);
   const gift = rnd(s, 'halsa', p) < chans;
   if (gift) forgiftad(s, p, r, ra);
@@ -114,6 +133,38 @@ export function synerSteg(s: State, dtSec: number) {
       if (rnd(s, 'tro', p) < SYN.teckenAndel) tecken(s, p, r.tecken);
     }
     p.syn = Math.max(0, p.syn - SYN.sjunker * h); if (p.syn <= 1e-6) { p.syn = undefined; p.synK = undefined; }
+  }
+}
+// ---------- beroendet och abstinensen (steg 15.6.7) ----------
+// p.ber har en rad per sak: hur beroende p är (v, 0–1) och när p senast tog det (t). Varje dos lägger till radens latt gånger
+// dosens styrka, och beroendet går över med tiden (raden beroendet i TAKTER). Den beroende som inte tagit det på BER.abstTim
+// timmar har abstinens: en tanke, sämre förmågor och hälsa, och större lust till rus
+export function dos(s: State, p: Person, k: BeroendeId, styrka: number) {
+  const e = ((p.ber ??= {})[k] ??= { v: 0, t: s.now }), fore = e.v;
+  e.v = Math.min(1, e.v + BEROENDE[k].latt * styrka); e.t = s.now;
+  if (p.abst) { p.abst = undefined; count(s, 'abstinensSlut'); }
+  if (fore < BER.grans && e.v >= BER.grans) { count(s, 'beroende'); count(s, 'beroende_' + k); log(s, `${p.name} har blivit beroende av ${BEROENDE[k].namn}.`, 'world', [p.id]); }
+}
+export const beroendeAv = (p: Person) => { let m = 0; for (const k in p.ber ?? {}) m = Math.max(m, p.ber![k]!.v); return m; };
+export const arBeroende = (p: Person, k?: BeroendeId) => k ? (p.ber?.[k]?.v ?? 0) >= BER.grans : beroendeAv(p) >= BER.grans;
+// raden beroendet i TAKTER: beroendet går över, och den beroende utan får abstinens
+export function beroendeSteg(s: State, dtSec: number) {
+  const h = dtSec / HOUR_S;
+  for (const p of living(s)) {
+    if (!p.ber) continue;
+    let abst = false;
+    for (const k in p.ber) {
+      const e = p.ber[k]!;
+      if (e.v >= BER.grans && s.now - e.t >= BER.abstTim * HOUR) abst = true;
+      e.v = Math.max(0, e.v - BER.glom * h);
+      if (e.v <= 1e-4) delete p.ber[k];
+    }
+    if (!Object.keys(p.ber).length) p.ber = undefined;
+    if (abst) {
+      if (!p.abst) { p.abst = 1; count(s, 'abstinens'); }
+      tanke(p, 'abstinens', s.now, { v: BER.abst, tid: 2 * HOUR });
+      p.health = Math.max(0, p.health - BER.abstHalsa * h);
+    } else if (p.abst) p.abst = undefined;
   }
 }
 // ---------- kvällen (steg 15.6.3) ----------
