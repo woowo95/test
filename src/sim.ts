@@ -29,6 +29,7 @@ export * from './sim/special';
 export * from './sim/ratter';
 export * from './sim/brygg';
 export * from './sim/rus';
+export * from './sim/syner';
 export * from './sim/rester';
 export * from './sim/brasor';
 export * from './sim/historik';

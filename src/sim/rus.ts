@@ -55,9 +55,10 @@ export const RUS = balans('rus', {
 });
 export const rusAv = (p: Person) => p.rus ?? 0;
 // förmågan gånger detta (gången och händigheten)
-export const rusFaktor = (p: Person) => Math.max(RUS.golv, 1 - RUS.fart * rusAv(p)) * (p.bak ? RUS.bakFaktor : 1); // och bakfyllan (steg 9.6.15)
-export const rusSmid = (p: Person) => RUS.smid * rusAv(p);
-export const rusTraff = (p: Person) => RUS.traff * rusAv(p);
+// synernas rus (steg 15.6.1, syner.ts) sänker förmågorna mer än alkoholens
+export const rusFaktor = (p: Person) => Math.max(RUS.golv, 1 - RUS.fart * rusAv(p) - SYN.fart * (p.syn ?? 0)) * (p.bak ? RUS.bakFaktor : 1); // och bakfyllan (steg 9.6.15)
+export const rusSmid = (p: Person) => RUS.smid * rusAv(p) + SYN.smid * (p.syn ?? 0);
+export const rusTraff = (p: Person) => RUS.traff * rusAv(p) + SYN.traff * (p.syn ?? 0);
 // p dricker en dryck med alkohol
 // följer p budet Inget rus nu (steg 10.3.22): då tas ingen dryck med alkohol (vatskor.ts)
 export const ingetRus = (s: State, p: Person) => budHindrar(s, p, 'ingetRus');
@@ -109,3 +110,4 @@ export function supa(s: State, p: Person) {
   for (const c of living(s)) if (isParent(p, c) && c.task?.act !== 'sova' && Math.hypot(c.x - p.x, c.y - p.y) <= RUS.serR) upplev(s, c, 'foralderSop', p.name); // barnen som ser det (steg 12.1.133)
 }
 import { TUNNA } from './tunna';
+import { SYN } from './syner';

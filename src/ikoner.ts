@@ -4276,3 +4276,43 @@ PIX.sym_stangt = ['................', '...kkkkkkkkk....', '...kjJjJjJjk....', '.
 PAL.sym_stangt = { k: '#24201d', j: '#5e3c24', J: '#7d5b40', s: '#61767a' };
 PIX.sym_ko = ['................', '................', '................', '.kkk..kkk..kkk..', 'kwwwk.kwwk.kwwk.', 'kwwwk.kwwk.kwwk.', '.kkk..kkk..kkk..', '..k....k....k...', '.kjk..kjk..kjk..', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', 'kjjjk.kjjk.kjjk.', '.k.k..k.k..k.k..', '.k.k..k.k..k.k..', '................'];
 PAL.sym_ko = { k: '#24201d', w: '#bdb39b', j: '#7d5b40' };
+// flugsvampen och den torkade flugsvampen (steg 15.6.1, platshållare i bildstilens palett, 16 punkter): en röd hatt med vita
+// prickar på en vit fot, och den torkade skrumpen och mörkare
+PAL.flugsvamp = { o: '#24201d', r: '#a14808', R: '#bd753e', w: '#dad0bb', s: '#bdb39b', z: 'rgba(36,32,29,.30)' };
+PIX.flugsvamp = [
+  '................',
+  '.....oooooo.....',
+  '...ooRRrrrroo...',
+  '..oRRwrrrrwrro..',
+  '.oRrrrrrwrrrrro.',
+  '.orwrrrrrrrrwro.',
+  'orrrrrwrrrrrrrro',
+  'oooooooooooooooo',
+  '.....owwwso.....',
+  '.....owwwso.....',
+  '.....owwwso.....',
+  '....owwwwsso....',
+  '....owwwwsso....',
+  '...oowwwwssoo...',
+  '...zzoooooozz...',
+  '................',
+];
+PAL.torrflugsvamp = { o: '#24201d', r: '#7d5b40', R: '#a14808', w: '#bdb39b', s: '#987e62', z: 'rgba(36,32,29,.30)' };
+PIX.torrflugsvamp = [
+  '................',
+  '................',
+  '.....ooooo......',
+  '...ooRrrrroo....',
+  '..oRrwrrrrwro...',
+  '..orrrrrwrrro...',
+  '..ooorrrrrooo...',
+  '....oooooo......',
+  '.....owso.......',
+  '.....owso.......',
+  '....owwsso......',
+  '....owwsso......',
+  '...zoooooz......',
+  '................',
+  '................',
+  '................',
+];

@@ -61,6 +61,7 @@ const RAVAROR: readonly { ra: string; grill?: string; tork?: string; rok?: strin
   { ra: 'svamp', tork: 'torrsvamp' }, // svampen, äpplena och röllekan torkas också (steg 13.6.1)
   { ra: 'ratlin', tork: 'lin' }, // linet rötas som köttet på torkställningen (steg 7.7.7)
   { ra: 'rolleka', tork: 'torrrolleka' }, { ra: 'appel', tork: 'torrappel' },
+  { ra: 'flugsvamp', tork: 'torrflugsvamp' }, // flugsvampen torkas till ett rusmedel (steg 15.6.1, syner.ts): den är ingen mat, så allt hängs upp
   ...KOTTSLAG.map(k => ({ ra: k, grill: 'grillkott', tork: 'torrkott', rok: 'rokkott' })), // köttet är eget per art men blir samma lagade kött (steg 3.7.14, 10.3.14)
 ];
 const rattLista = (k: 'grill' | 'tork' | 'rok'): readonly Ratt[] => RAVAROR.flatMap(r => r[k] ? [{ ra: r.ra, blir: r[k]! }] : []);

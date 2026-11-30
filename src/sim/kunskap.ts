@@ -12,6 +12,7 @@ export const KUNSKAPER: Record<string, { namn: string; larAv?: string; ikon?: st
   renahander: { namn: 'Rena händer: tvätta händerna och redskapen innan man vårdar ett sår', larAv: 'tvätta händerna och redskapen innan man vårdar ett sår', ikon: 'kb_sym_smitta' }, // steg 9.5.25, halsa.ts
   fukt: { namn: 'Fukten: varje gröda vill ha sin fukt i jorden', larAv: 'vattna varje gröda till rätt fukt', ikon: 'vattensack' }, // steg 9.7.3, odling.ts
   vinterhonung: { namn: 'Vinterhonungen: bina behöver honung kvar över istiden', larAv: 'lämna honung åt bina över istiden', ikon: 'honung' }, // steg 10.10.21, bin.ts
+  flugsvamp: { namn: 'Flugsvampen: torka den rätt och ta lagom, så förgiftar den inte', larAv: 'torka flugsvampen rätt och ta lagom av den', ikon: 'flugsvamp' }, // steg 15.6.1, syner.ts
   smitta: { namn: 'Smittan: de sjuka hålls för sig', larAv: 'hålla de sjuka för sig, eftersom sjukdomar smittar', ikon: 'kb_sym_smitta' }, // steg 9.5.5, sjukdom.ts
 };
 export const kn = (p: Person, k: string) => p.kunskap?.[k]?.v ?? 0;

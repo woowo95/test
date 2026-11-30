@@ -279,6 +279,15 @@ const DEF = {
     bas: (s, i) => paMyr(s, i) ? 4 : 0,
     uttag: { full: 4, reach: 0, regrow: [0, 1 / 480, 1 / 480, 1 / 480] },
   },
+  // flugsvampen (steg 15.6.1, Mat, matlagning och dryck: Rus och syner): i skogen på hösten, glest i fläckar som vandrar som
+  // kantarellens. Den är giftig rå och torkas på torkställningen till ett rusmedel (syner.ts), och plockas på samlarrundan när
+  // byn vill ha den (VILDA_ORTER i steg.ts)
+  flugsvamp: {
+    namn: 'Flugsvamp', grupp: 'vaxter', ikon: 'flugsvamp', farg: 0xa14808, topp: 1, arstid: [0, 0, 0.3, 1.2], torka: 0.2,
+    monster: { salt: 131, skala: 6, period: 28, troskel: 0.7, gles: 0.3 },
+    bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? m * orortOf(s)[i] : 0,
+    uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] },
+  },
 } satisfies Record<string, FyndDef>;
 // bärbuskarna (buskar.ts): bär växer på rutan i dag där bärens mönster ligger, och bärbuskarna sås ut där när byn grundas
 // (inte på bar jord, i lägret eller där något är byggt)

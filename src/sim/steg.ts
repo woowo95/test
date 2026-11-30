@@ -82,7 +82,7 @@ import { RELT, stepRelationer } from './relationer';
 import { MINNE, turKrok, areaOf, fearPlace, forget, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
-import { VAR, ageIndex, hourOf, isLight } from './tid';
+import { HOST, VAR, ageIndex, hourOf, isLight } from './tid';
 import { ACTS, toolRow } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
@@ -507,6 +507,7 @@ export const TAKTER: Takt[] = [
   { namn: 'lönen', sek: 60, fn: (s, dt) => lonRakna(s, dt) }, // timmarna för byn och missnöjet med lönen (lon.ts, steg 10.5.9) // omtanken om byn (projekt.ts, steg 10.5.2)
   { namn: 'stepLarlingar', sek: 3600, fn: s => { stepLarlingar(s); } },
   { namn: 'forbrukTimme', sek: 3600, fn: s => { forbrukTimme(s); } },
+  { namn: 'syner', sek: 60, fn: (s, dt) => synerSteg(s, dt) }, // synernas rus går över (syner.ts, steg 15.6.1)
   { namn: 'latrinerVaxerIgen', sek: 14400, fn: s => { latrinerVaxerIgen(s); } }, // en latrin som ingen använt på länge växer igen (smuts.ts, steg 11.1.71)
   { namn: 'smutsMat', sek: 3600, fn: s => { if (s.smutsMat) smutsMatTimme(s); } }, // det smutsiga följer maten som finns kvar (steg 10.11.14)
   { namn: 'arbetsTimme', sek: 3600, fn: s => { arbetsTimme(s); } },
@@ -1254,7 +1255,7 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
     const mal = turMal(tk), fart = ACTS[tk.act].fart ?? 1, got = forageItems(s, p, pa, fart) ?? {}, dt = pa * fart; // det som växer på platsen hittar man lika mycket fortare (steg 2.12.4); stenarna och flintan plockas som saker på rundan
     if (mal) { for (const k of mal) if (got[k]) bar(k, got[k]); return true; } // den som gått ut efter hö, kvistar eller grenar tar bara det (steg 12.1.39, 13.10.7)
     for (const k in got) bar(k, got[k]); // tändmaterialet först, så att mossan inte tar händerna från den som hämtar det
-    for (const v of VILDA_ORTER) if (!v.vill || v.vill(s)) { const r = vildNara(s, v.k, tk.tx, tk.ty); if (r) { const g = r.v * dt / HOUR_S * RUNDA.rolleka; takeFrom(s, v.k, r.x, r.y, g); bar(v.k, g); if (v.stat) count(s, v.stat, g); } }
+    for (const v of VILDA_ORTER) if (!v.vill || v.vill(s)) { const r = vildNara(s, v.k, tk.tx, tk.ty, v.ar); if (r) { const g = r.v * dt / HOUR_S * RUNDA.rolleka; takeFrom(s, v.k, r.x, r.y, g); bar(v.k, g); if (v.stat) count(s, v.stat, g); } }
     const vild = froFynd(s, p, tk, dt); // frön och lite mat från de vilda grödorna (steg 2.10.2, 3.10.23.8)
     for (const k in vild) bar(k, vild[k]);
     if (ageIndex(s) === VAR) bar('agg', FAGEL.agg * dt / HOUR_S); // fåglarnas ägg, som man ibland hittar på våren (steg 6.6.3)
@@ -1906,6 +1907,7 @@ import { stepStationsEld } from './stationseld';
 import { vatskorTimme } from './vatskor';
 import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';
 import { rusSteg } from './rus';
+import { synerSteg } from './syner';
 import { latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
 import { skrammaKlar, staketKlar } from './odling';
 // den rikaste röllekan (eller ängsblomman, steg 10.7.3) på rutan eller bredvid den som samlar (steg 9.7.15): den plockas på
@@ -1914,12 +1916,13 @@ const ROLLEKA_GRANNAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const VAXTAR = [1, 2]; // vår och sommar
 // de vilda växterna som plockas på samlarrundan när man går förbi dem (vildNara): röllekan alltid (steg 7.6.3 och 9.7.15),
 // ängsblommorna när byn vill ha blommor till krukorna (steg 10.7.3) och måran när byn vill ha den till färgbadet (steg 13.3.2)
-const VILDA_ORTER: { k: VildOrt; vill?: (s: State) => boolean; stat?: string }[] = [
+const VILDA_ORTER: { k: VildOrt; vill?: (s: State) => boolean; stat?: string; ar?: number[] }[] = [
   { k: 'rolleka', stat: 'samlat_rolleka' },
   { k: 'blomma', vill: s => blommaVill(s) > amountOf(s, 'blomma') },
   { k: 'mara', vill: s => underBuffert(s, 'mara') },
+  { k: 'flugsvamp', ar: [HOST], vill: s => underBuffert(s, 'flugsvamp', amountOf(s, 'torrflugsvamp')), stat: 'samlat_flugsvamp' }, // flugsvampen på hösten när byn vill ha den (steg 15.6.1), den torkade inräknad
 ];
-type VildOrt = 'rolleka' | 'blomma' | 'mara';
+type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'flugsvamp';
 function vildNara(s: State, k: VildOrt, x: number, y: number, ar = VAXTAR) {
   if (!ar.includes(ageIndex(s))) return undefined;
   let best: { x: number; y: number; v: number } | undefined;
