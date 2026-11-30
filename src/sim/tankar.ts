@@ -37,6 +37,8 @@ export const TANKAR = {
   barFarg: rad({ text: 'Har på sig en färg hen tycker om', tid: 2 * HOUR, nar: 'har på sig ett plagg i en färg hen tycker om (farg.ts, steg 13.3.2)' }),
   nakenDel: rad({ text: (a: { delar: string }) => `Har inget på ${a.delar}`, tid: 2 * HOUR, nar: 'saknar plagg på en del av kroppen (steg.ts)' }),
   svampGift: rad({ text: 'Blev förgiftad av en svamp', nar: 'åt en giftig svamp (fynd.ts)' }),
+  banerSkam: rad({ text: 'Skäms över att byns baner togs', nar: 'fienden tog byns baner (baner.ts, steg 15.5.14); styrkan och tiden i BANER' }),
+  banerStolt: rad({ text: 'Är stolt över banret byn tog', nar: 'ser ett baner byn tagit i strid (baner.ts, steg 15.5.14); styrkan och tiden i BANER' }),
   // ---- vilan och fritiden
   sovBadd: rad({ text: 'Sov gott i halmbädden', v: 0.09, tid: 8 * HOUR, nar: 'sov i en bädd; f = hur utvilad (steg.ts)' }),
   sovGolv: rad({ text: 'Sov gott på golvet i huset', v: 0.07, tid: 8 * HOUR, nar: 'sov på golvet inne; f = hur utvilad (steg.ts)' }),

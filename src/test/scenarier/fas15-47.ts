@@ -86,3 +86,47 @@ SCENARIER.baner = {
     ];
   },
 };
+
+SCENARIER.banerbyte = {
+  text: 'Steg 15.5.14: ett baner som tas i strid blir en trofé hos vinnarna, som ger en stolt tanke hos den som ser det, och en skam hos förlorarna, med en rad i krönikan, ett rykte i världens krönika och en sämre relation till byn som tog det. Byn som förlorat sitt baner vill väva ett nytt',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga; delete s.banerForlust;
+    const rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
+    // byns eget baner
+    const eget = SIM.newTing(s, 'baner', 1, SIM.BYN); eget.flagga = SIM.flaggaNu(s); s.flagga = eget.flagga;
+    const v0 = SIM.projektVarde(s, 'baner'), rel0 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, bk0 = (s.hist?.kronika ?? []).length;
+    // rövarna från grannbyn tar det (taEn i rovare.ts)
+    s.ting = s.ting!.filter(t => t !== eget);
+    SIM.ROVAT.baner(s, { ur: rad.nr } as SIM.Rovarflock, eget);
+    const skam = SIM.living(s).filter(p => !p.gast && p.thoughts.some(t => t.k === 'banerSkam')).length;
+    const rel1 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, v1 = SIM.projektVarde(s, 'baner');
+    const rykte = (vl.kronika ?? []).find(h => h.k === 'baner' && h.by === rad.nr && h.mot === vl.huvud);
+    const krona = (s.hist?.kronika ?? []).slice(bk0).some(k => /tog byns baner/.test(k[1]));
+    // byn tar ett baner från grannbyn: en trofé med deras flagga, som byn äger
+    const relT0 = SIM.relation(vl, rad.nr, vl.huvud!) ?? 0;
+    const tr = SIM.banerTrofe(s, rad.nr);
+    const relT1 = SIM.relation(vl, rad.nr, vl.huvud!) ?? 0;
+    const deras = SIM.flaggNyckel(SIM.radFlagga(vl, rad));
+    // trofén räknas inte som byns eget: byn vill fortfarande ha ett eget
+    const brist = SIM.PROJEKT.baner.brist(s);
+    // den som är vaken i rummet där trofén hänger blir stolt
+    const p = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    let rum = SIM.roomAt(s, Math.floor(p.x), Math.floor(p.y));
+    if (!rum) { const h = (s.hus ?? []).find(x => x.klar); if (h) for (let y = h.y; y < h.y + h.h && !rum; y++) for (let x = h.x; x < h.x + h.w && !rum; x++) if (SIM.roomAt(s, x, y)) { rum = SIM.roomAt(s, x, y); p.x = x + 0.5; p.y = y + 0.5; } }
+    p.task = undefined; p.thoughts = p.thoughts.filter(t => t.k !== 'banerStolt');
+    Object.assign(tr, { x: Math.floor(p.x), y: Math.floor(p.y) });
+    SIM.banerTimme(s);
+    const stolt = p.thoughts.find(t => t.k === 'banerStolt');
+    return [
+      [`skammen: alla i byn skäms (${skam} av ${SIM.living(s).filter(q => !q.gast).length})`, skam === SIM.living(s).filter(q => !q.gast).length && skam > 0],
+      [`en rad i byns krönika och ett rykte i världens krönika (${rykte ? SIM.varldHandelseText(vl, rykte) : 'inget'})`, krona && !!rykte],
+      [`byns syn på dem som tog det sjunker (${rel0} till ${rel1})`, rel1 < rel0],
+      [`byn vill väva ett nytt: värdet i projekten växer (${v0.toFixed(3)} till ${v1.toFixed(3)})`, v1 > v0],
+      [`trofén bär deras flagga och ägs av byn (${tr.flagga ? SIM.flaggText(tr.flagga) : 'ingen'})`, tr.agare === SIM.BYN && tr.trofe === rad.nr && !!tr.flagga && SIM.flaggNyckel(tr.flagga) === deras],
+      [`förlorarnas syn på byn sjunker (${relT0} till ${relT1})`, relT1 < relT0],
+      [`trofén räknas inte som byns eget baner (bristen ${brist.toFixed(2)})`, brist > 0],
+      [`den som ser trofén i rummet blir stolt (${stolt?.text ?? 'ingen tanke'})`, !!rum && !!stolt && stolt.v > 0],
+    ];
+  },
+};

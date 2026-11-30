@@ -403,7 +403,7 @@ export const STATIONER = {
 
   // långhusets möbler (steg 10.2.68): högsätet, ett i byn, och bänkarna längs väggarna, en per fyra sovplatser
   hogsate: {
-    namn: 'Högsäte', ett: true, enda: true, ikon: 'hogsate', w: 1, h: 1, tek: ['bord'], av: RECEPT.hogsate.av, min: RECEPT.hogsate.min, gor: [], inne: true, mobel: true, langhus: true, sittplats: true, vid: { baner: 1 }, // byns baner hänger vid högsätet (steg 15.5.12)
+    namn: 'Högsäte', ett: true, enda: true, ikon: 'hogsate', w: 1, h: 1, tek: ['bord'], av: RECEPT.hogsate.av, min: RECEPT.hogsate.min, gor: [], inne: true, mobel: true, langhus: true, sittplats: true, vid: { baner: 2 }, // byns baner hänger vid högsätet (steg 15.5.12), och ett baner byn tagit i strid (steg 15.5.14)
     bygger: 'Snickrar ett högsäte till långhuset.',
     forsta: '{namn} snickrade byns högsäte och ställde det i långhuset, där den som leder byn sitter vid gillena.',
   },
