@@ -53,6 +53,7 @@ import { fardSlut, resStat } from './resstat';
 
 export const BYHANDLING = balans('byhandling', {
   slump: 0.1, // så mycket kan slumpen flytta en poäng åt varje håll
+  handelRel: 50, // handelsfärden till en granne man har relationen −handelRel med görs inte (steg 15.4.3)
   radsla: 2, // högst så mycket väger att grannen är starkare (styrkan delad med den egna)
   // handelsfärden (steg 11.6.6)
   last: 80, // så mycket (i grundvärde) bär en handelsfärd (ställt i steg 11.6.7 med npm run radhandel)
@@ -161,7 +162,8 @@ export const BYHANDLINGAR = {
   // handelsfärden (steg 11.6.6): byn säljer det den har överflöd av där det är dyrast, när vinsten är större än resans kostnad
   handel: {
     namn: 'Handelsfärd',
-    poang: c => { const a = fardAffar(c); return a ? a.vinst / BYHANDLING.skala : -1; },
+    // en handlare med dålig relation till grannen kommer mer sällan (steg 15.4.3): poängen gånger 1 + relationen / handelRel under noll
+    poang: c => { const a = fardAffar(c); return a ? a.vinst / BYHANDLING.skala * clamp(1 + Math.min(0, c.rel) / BYHANDLING.handelRel, 0, 1) : -1; },
     gor: c => { const a = fardAffar(c); if (a) skickaFard(c, a); },
   },
   // uppdraget (steg 11.8.9): byn ger sig av mot ett uppdrag den känner till, ett utlyst uppdrag i grannbyn (hjälpen) eller det

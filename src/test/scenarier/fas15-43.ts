@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 43: ämbetena och påbuden (system 15.4).
 import * as SIM from '../../sim';
 import type { Person, State } from '../../sim';
-import { SCENARIER, testBy } from './hjalp';
+import { SCENARIER, setMat, testBy } from './hjalp';
 
 // en by med en ledare och påbud, och med seden Allmogen – Envälde satt
 export function styrdBy(rang = -0.5, dygn = 20): { s: State; l: Person; vuxna: Person[] } {
@@ -102,6 +102,51 @@ SCENARIER.hersir = {
       [`hersiren lägger fram Vaktplikt (${hv.map(f => f.fr.d.vakt).join(', ') || 'inget'}) och ledaren inte (${lv.length})`, hv.length === 1 && (hv[0]!.fr.d.vakt as number) > 0 && lv.length === 0],
       [`bara hersiren lägger fram Vapenandelen (${hVapen.length} mot ${lVapen.length}; bristen ${SIM.kortTal(bVapen)}, hens åsikt ${SIM.kortTal(aVapen)})`, hVapen.length === 1 && lVapen.length === 0],
       [`Mönstring läggs inte fram utan träningsdocka (${mon.length})`, mon.length === 0],
+    ];
+  },
+};
+
+// maten i byn blir så att den räcker ungefär d dygn
+function matDygn(s: State, d: number) {
+  setMat(s, { torrkott: 100 });
+  const f = SIM.foodDays(s);
+  setMat(s, { torrkott: Math.max(1, Math.round(100 * d / Math.max(0.01, f))) });
+}
+// den vuxna med försiktigheten närmast noll (för en ren brist i åsikten)
+const lagomForsiktig = (s: State, ppl: Person[]) => [...ppl].sort((a, b) => Math.abs(SIM.drarSed(s, a, 'forsiktighet')) - Math.abs(SIM.drarSed(s, b, 'forsiktighet')))[0]!;
+
+SCENARIER.forvaltare = {
+  text: 'Steg 15.4.3: med 1,5 dygns mat och istiden om 1 dygn lägger förvaltaren fram Ransonering och man äter senare (den hungriga äter ändå), när förrådet fyllts till 12 dygn läggs det fram att den hävs, och vid Handel stängd handlar färre, minst de plikttrogna',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    const st = SIM.styreAv(s), f = lagomForsiktig(s, vuxna.filter(p => p !== l));
+    st.ministrar = { forvaltare: f.id };
+    s.now += (SIM.dygnTillIstid(s) - 1) * SIM.DAY; // istiden om ett dygn
+    matDygn(s, 1.5);
+    const fd = SIM.foodDays(s), brist = SIM.ransonBrist(s);
+    const fram = pabudLista(s, f).filter(x => x.fr.d.k === 'ranson'), steg = fram[0]?.fr.d.ranson as number | undefined;
+    // påbudet gäller: man äter senare, och den hungriga äter ändå
+    st.pabud!.ranson = 1; st.lyder = SIM.byLyder(s);
+    const q = vuxna.find(p => p !== l && SIM.lydnad(s, p) > 0.05)!;
+    const g = SIM.ransonGrans(s, q), mellan = SIM.KROPP.hungrig * (1 + g) / 2; q.hunger = mellan; const vantar = g < 0.99 && !SIM.MAT.behover(s, q);
+    q.hunger = SIM.KROPP.hungrig * 0.4; const hungrigAter = SIM.MAT.behover(s, q);
+    const utan = SIM.cloneState(s); SIM.styreAv(utan).pabud!.ranson = 0; const uq = SIM.byId(utan, q.id)!; uq.hunger = mellan; const aterUtan = SIM.MAT.behover(utan, uq);
+    // förrådet fylls till 12 dygn: förvaltaren lägger fram att den hävs
+    matDygn(s, 12);
+    const hav = pabudLista(s, f).filter(x => x.fr.d.k === 'ranson'), havNamn = hav[0] ? SIM.FRAGOR.pabud.namn(s, hav[0].fr.d) : '';
+    // Handel stängd: färre handlar, minst de plikttrogna
+    st.pabud!.handel = -1;
+    const ff = vuxna.map(p => ({ d: SIM.duty(s, p), f: SIM.pabudPoang(s, p, 'handla') })).sort((a, b) => a.d - b.d);
+    const ok = ff.every(x => x.f < 1) && ff[0]!.f > ff[ff.length - 1]!.f;
+    st.pabud!.handel = 1; const oppen = SIM.pabudPoang(s, q, 'handla');
+    return [
+      [`maten räcker ${SIM.kortTal(fd)} dygn och bristen är ${SIM.kortTal(brist)}`, fd > 1.2 && fd < 1.8 && brist > 0.25],
+      [`förvaltaren lägger fram Ransonering (${steg ?? 'inget'})`, (steg ?? 0) >= 0.25],
+      [`med Ransonering väntar ${q.name} med att äta till ${SIM.kortTal(g * 100)} % av gränsen (utan påbudet åt hen: ${aterUtan})`, vantar && aterUtan],
+      ['den hungriga äter ändå', hungrigAter],
+      [`med 12 dygns mat läggs det fram att den hävs (${havNamn || 'inget'})`, hav[0]?.fr.d.ranson === 0 && havNamn === 'Häv ransoneringen'],
+      [`vid Handel stängd är lusten att handla mindre, minst hos de plikttrogna (${ff.map(x => SIM.kortTal(x.f)).join(', ')})`, ok],
+      [`vid Handel öppen är den större (${SIM.kortTal(oppen)})`, oppen > 1],
     ];
   },
 };

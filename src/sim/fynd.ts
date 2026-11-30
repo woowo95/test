@@ -4,7 +4,7 @@ import { Avst, bynsAvstand, bynsMitt } from './omrade';
 import { upplev } from './uppvaxt';
 import { PLATS, rektAvstand } from './plats';
 import { count, forstaGang, franMitt, gjort, stat, log } from './folk';
-import { getMap, hash, perKarta, vnoise } from './karta';
+import { eldPlats, getMap, hash, perKarta, vnoise } from './karta';
 import { Markslag, groundOf, markslag, startGround, tileOf } from './mark';
 import { clamp, clampI, pickNarmaste, rnd } from './slump';
 import { kn, learnK, useK } from './kunskap';
@@ -60,6 +60,7 @@ export const FANGST = balans('fangst', {
   giftSjukMin: 6, giftSjukSpann: 10, // förgiftningen varar Min till Min + Spann timmar
   giftHalsa: 0.25, // ... och tar så här mycket hälsa
   giftTanke: -0.3, giftTankeDygn: 0.5, // tanken efter förgiftningen och hur länge den varar (dygn)
+  bolmortR: 20, // bolmörten växer inte längre än så här många rutor från byns eld (steg 15.6.2)
   giftLar: 0.4, giftKand: 0.75, // hur mycket den förgiftade lär sig om svamp, och kunskapen över vilken hen kan skilja kantarellen från spindlingen
 });
 
@@ -278,6 +279,23 @@ const DEF = {
     namn: 'Mossa', grupp: 'vaxter', ikon: 'mossa', farg: 0x6f8f3a, topp: 4,
     bas: (s, i) => paMyr(s, i) ? 4 : 0,
     uttag: { full: 4, reach: 0, regrow: [0, 1 / 480, 1 / 480, 1 / 480] },
+  },
+  // flugsvampen (steg 15.6.1, Mat, matlagning och dryck: Rus och syner): i skogen på hösten, glest i fläckar som vandrar som
+  // kantarellens. Den är giftig rå och torkas på torkställningen till ett rusmedel (syner.ts), och plockas på samlarrundan när
+  // byn vill ha den (VILDA_ORTER i steg.ts)
+  flugsvamp: {
+    namn: 'Flugsvamp', grupp: 'vaxter', ikon: 'flugsvamp', farg: 0xa14808, topp: 1, arstid: [0, 0, 0.3, 1.2], torka: 0.2,
+    monster: { salt: 131, skala: 6, period: 28, troskel: 0.7, gles: 0.3 },
+    bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? m * orortOf(s)[i] : 0,
+    uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] },
+  },
+  // bolmörten (steg 15.6.2, syner.ts): ett ogräs på öppen mark nära husen, där marken är trampad och gödd, på sommaren och
+  // hösten. Inget mönster för var marken passar: den växer mer ju närmare byns eld, och plockas på samlarrundan när byn vill ha den
+  bolmort: {
+    namn: 'Bolmört', grupp: 'vaxter', ikon: 'bolmort', farg: 0x898b4c, topp: 1, arstid: [0, 0.2, 1, 0.8], torka: 0.6,
+    monster: { salt: 137, skala: 3, period: 56, troskel: 0.6, gles: 0.4 },
+    bas: (s, i, m) => { if (!land(s, i) || groundOf(s).trees[i] >= FOREST) return 0; const e = eldPlats(s), d = Math.hypot(i % W - e.x, Math.floor(i / W) - e.y); return d > FANGST.bolmortR ? 0 : m; },
+    uttag: { full: 1, reach: 0, regrow: [0, 1 / 300, 1 / 120, 1 / 200] },
   },
 } satisfies Record<string, FyndDef>;
 // bärbuskarna (buskar.ts): bär växer på rutan i dag där bärens mönster ligger, och bärbuskarna sås ut där när byn grundas

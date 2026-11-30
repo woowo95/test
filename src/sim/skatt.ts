@@ -94,6 +94,7 @@ function formogenhet(s: State) {
 const egen = (s: State, p: Person) => { const f = formogenhet(s); return { w: f.w.get(p.id) ?? formogenhetDelar(s, p.id).sum, m: f.m }; };
 // skattelagens tal (steg 10.5.4): procenten, åldern och de två ribborna, med det var och en vill ha
 const PROCENT: LagTalDef = {
+  fram: ['ledaren', 'forvaltare'], // Skattens storlek är förvaltarens (steg 15.4.3)
   namn: 'procenten', ord: 'skatt', sym: '%', stege: [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12, 0.15, 0.2], start: SKATT.procent, visa: v => `${Math.round(v * 100)} %`,
   vill: (s, p) => {
     const { w, m } = egen(s, p);

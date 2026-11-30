@@ -38,6 +38,10 @@ export const TANKAR = {
   barOgilladFarg: rad({ text: 'Har på sig en färg hen ogillar', tid: 2 * HOUR, nar: 'har på sig ett plagg i en färg hen ogillar (FARGSMAK i farg.ts, steg 15.3.3)' }),
   nakenDel: rad({ text: (a: { delar: string }) => `Har inget på ${a.delar}`, tid: 2 * HOUR, nar: 'saknar plagg på en del av kroppen (steg.ts)' }),
   svampGift: rad({ text: 'Blev förgiftad av en svamp', nar: 'åt en giftig svamp (fynd.ts)' }),
+  synGlad: rad({ text: (a: { vad: string }) => `Såg underbara syner av ${a.vad}`, nar: 'tog ett rusmedel och synerna blev glada (syner.ts, steg 15.6.3)' }),
+  synRadd: rad({ text: (a: { vad: string }) => `Såg skrämmande syner av ${a.vad}`, nar: 'tog ett rusmedel och synerna blev skrämmande (syner.ts, steg 15.6.3)' }),
+  abstinens: rad({ text: 'Längtar efter ruset och mår dåligt utan', nar: 'beroende och har inte tagit det på länge (syner.ts, steg 15.6.7)' }),
+  rusGift: rad({ text: (a: { vad: string }) => `Blev förgiftad av ${a.vad}`, nar: 'förgiftad av ett rusmedel (syner.ts, steg 15.6.1)' }),
   // ---- vilan och fritiden
   sovBadd: rad({ text: 'Sov gott i halmbädden', v: 0.09, tid: 8 * HOUR, nar: 'sov i en bädd; f = hur utvilad (steg.ts)' }),
   sovGolv: rad({ text: 'Sov gott på golvet i huset', v: 0.07, tid: 8 * HOUR, nar: 'sov på golvet inne; f = hur utvilad (steg.ts)' }),
@@ -235,6 +239,7 @@ export const TANKAR = {
   godSkord: rad({ text: 'God skörd', v: 0.06, tid: 12 * HOUR, nar: 'odlaren och familjen när en ruta ger mycket (odling.ts)' }),
   missvaxt: rad({ text: 'Missväxt', v: -0.08, tid: DAY, nar: 'odlaren och familjen när grödan går förlorad eller en ruta ger lite (odling.ts)' }),
   orattvisLag: rad({ text: 'Orättvis lag', v: -0.06, tid: DAY, nar: 'röstade emot en lag som byn ändå tog (rost.ts)' }),
+  brotPabud: rad({ text: 'Bröt mot påbudet', v: -0.03, tid: DAY, nar: 'gjorde det ett påbud säger inte om (Påbud som säger inte, steg 15.4.3, styre.ts)' }),
   hogSkatt: rad({ text: 'Hög skatt', v: -0.05, tid: DAY, nar: 'betalar en stor del av det hen har i skatt (skatt.ts)' }),
   frikandes: rad({ text: 'Frikändes', v: 0.12, tid: DAY, nar: 'stod inför tinget och gick fri (styre.ts)' }),
   fickTatuering: rad({ text: 'Fick en tatuering', v: 0.05, tid: 12 * HOUR, nar: 'fick ett märke (tatuering.ts)' }),

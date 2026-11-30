@@ -67,7 +67,7 @@ export interface LagDef { fram?: Framlaggare; /* vem som får lägga fram lagen 
 export interface LagErfar { h?: HandelseTyp[]; dod?: string[]; why: string }
 // ett tal i en lag (steg 10.5.4): stegen av tillåtna värden, värdet från början och det var och en vill ha. 0 i stegen kan betyda
 // ingen, och ingen är då värt `ingen` (0 för en undre gräns, Infinity för en övre)
-export interface LagTalDef { namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
+export interface LagTalDef { fram?: Framlaggare; /* vem som får lägga fram talet (steg 15.4.3): som lagen om det saknas */ namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
   stege: number[]; start: number; ingen?: number; vill(s: State, p: Person): number; visa(v: number): string }
 const talEff = (d: LagTalDef, v: number) => v === 0 && d.ingen !== undefined ? d.ingen : v;
 // platsen i stegen som ligger närmast värdet x
@@ -100,6 +100,9 @@ export const LAGAR: Record<string, LagDef> = {
   arbetsplikt: { namn: 'Arbetsplikt', sym: '📜', text: 'Den som kan arbeta ska arbeta', straff: 0, om: 'en vinter med svält', erfar: { h: [], dod: ['svalt'], why: 'Har förlorat någon nära i svälten' }, prio: s => clamp(antal(s, 'dog av svält') / 2, 0, 1), rost: (_s, p) => ({ v: dev(p.pot.flit), why: dev(p.pot.flit) > 0 ? 'Arbetar ändå' : 'Vill bestämma sin tid själv' }) },
   matdelning: { namn: 'Förrådet delas lika', sym: '📜', text: 'Det man skaffar går till byn', straff: 1, om: 'en vinter med svält', erfar: { h: [], dod: ['svalt'], why: 'Har förlorat någon nära i svälten' }, prio: s => clamp(antal(s, 'dog av svält') / 3, 0, 1) * (1 + (s.seder.v.gemenskap ?? 0)) / 2, rost: (s, p) => { const rik = rikPaMat(s, p); return { v: dev(p.pot.empati) * 0.5 + (s.seder.v.gemenskap ?? 0) * 0.5 - (rik ? LAG.rikEmot : 0), why: rik ? 'Vill behålla det hen skaffat' : 'Vill att alla får äta' }; } },
   skogsfred: { namn: 'Inte fälla träd nära byn', sym: '🌲', text: `Ingen fäller träd inom ${LAG_SKOG} rutor från byn`, straff: 0, om: 'att skogen tog slut nära byn', prio: s => clamp((s.fallda ?? 0) / 120, 0, 1) * clamp(1 - (s.seder.v.natur ?? 0), 0, 1), rost: (s, p) => ({ v: -(s.seder.v.natur ?? 0) * 0.5 + (p.tag === 'Trähuggare' ? -0.5 : 0.05), why: p.tag === 'Trähuggare' ? 'Hugger trä och vill ha det nära' : 'Vill ha skogen kvar' }) },
+  // rusförbudet (steg 15.6.5, syner.ts): en sträng by förbjuder flugsvampen och bolmörten när ruset syns i byn; synriten är fri
+  rusforbud: { namn: 'Förbud mot rus', sym: '🍄', text: 'Den som tar flugsvamp eller bolmört straffas', straff: 1, brott: ['rus'], om: 'ruset i byn', kan: s => sedOppen(s, 'rus'),
+    prio: s => clamp(s.seder.v.rus ?? 0, 0, 1) * clamp(antal(s, 'rykte_rus') / 4, 0, 1), rost: (s, p) => ({ v: clamp(drarSed(s, p, 'rus'), -1, 1), why: drarSed(s, p, 'rus') > 0 ? 'Vill inte ha ruset i byn' : 'Vill få ta det själv' }) },
   // skatt före silvret (steg 8.4.17); en skatt på rikedomen (steg 10.5.3, skatt.ts)
   skatt: { namn: 'Skatt', sym: '📜', text: 'Varje vuxen betalar varje år en del av det hen äger till byns förråd', straff: 4, om: 'att förrådet var tomt', prio: s => clamp(living(s).length / 30, 0, 1) * clamp(1 - (s.delning?.andel ?? 1) * 2, 0, 1), rost: (s, p) => ({ v: (s.seder.v.gemenskap ?? 0) * 0.5 + dev(p.pot.empati) * 0.5 - 0.1, why: 'Tycker att alla ska bidra' }) },
   dagsverke: { namn: 'Dagsverken på byns byggen', sym: '📜', text: 'De vuxna hjälper till på byns byggen', straff: 0, om: 'att byggena stod stilla', prio: s => clamp((s.byggen?.filter(b => b.b < 1).length ?? 0) / 60, 0, 1), rost: (s, p) => ({ v: dev(p.pot.flit) * 0.5 + (s.seder.v.arbete ?? 0) * 0.5, why: 'Vill ha husen klara' }) },
@@ -204,7 +207,8 @@ export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[]
     return [{ fr: { f: 'nylag', d: { id }, fram: p.id }, prio: LAGAR[id].prio(s) * full, varfor: LAGAR[id].om ? `${p.name} vill ha en lag efter ${LAGAR[id].om}` : `${p.name} tycker att byn behöver en lag` }];
   }) : [] },
   // ett tal i en lag som gäller (steg 10.5.4): den som får lägga fram föreslår platsen i stegen närmast sitt eget
-  { id: 'lagtal', lista: (s, p) => lagarNu(s).filter(l => farLaggaFram(s, p, LAGAR[l.id].fram)).flatMap(l => Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => {
+  { id: 'lagtal', lista: (s, p) => lagarNu(s).flatMap(l => Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => {
+    if (!farLaggaFram(s, p, d.fram ?? LAGAR[l.id].fram)) return [];
     const iE = talPlats(d, d.vill(s, p)), iO = d.stege.indexOf(lagTalRa(s, l.id, k));
     return iE !== iO ? [{ fr: { f: 'lagtal', d: { id: l.id, k, v: d.stege[iE] }, fram: p.id }, prio: clamp(Math.abs(iE - iO) / 3, 0, 1), varfor: `${p.name} vill ändra ${d.namn} i lagen ${LAGAR[l.id].namn.toLowerCase()}` }] : [];
   })) },
@@ -318,3 +322,5 @@ FRAGOR.skuld = {
 };
 
 }
+import { drarSed } from './seder';
+import { sedOppen } from './styre';

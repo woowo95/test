@@ -30,7 +30,7 @@ import { HALSA, botad } from './halsa';
 import { RYKTE, handelse } from './rykten';
 import { kronikaBer } from './berattelser';
 
-export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta';
+export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
 export interface SjukStadium { fran: number; text: string } // från hur långt sjukdomen kommit (0–1): det kortet säger
 export interface SjukDef {
   bf: string; // namnet i bestämd form, för berättelserna ("magsjukan", steg 15.1.117)
@@ -61,6 +61,11 @@ const DEF = {
     namn: 'Svampförgiftning', bf: 'svampförgiftningen', orsak: ['svamp'], smitta: 0, inkubation: [0.05, 0.1], langd: [0.8, 1.2],
     dod: { barn: 0.4, vuxen: 0.15, gammal: 0.3 }, foljd: { feber: 0.5, diarre: 1 }, vard: ['motgift', 'vatten', 'vila'], arbete: 0.2,
     stadier: [{ fran: 0, text: 'Förgiftad av svamp, ont i magen' }, { fran: 0.5, text: 'Förgiftad av svamp, svag och yr' }],
+  },
+  bolmortforgiftning: { // för mycket bolmört (steg 15.6.2, syner.ts): torr mun, förvirring och hjärtat som slår fort
+    namn: 'Bolmörtsförgiftning', bf: 'bolmörtsförgiftningen', orsak: ['rus'], smitta: 0, inkubation: [0.02, 0.05], langd: [0.5, 1],
+    dod: { barn: 0.4, vuxen: 0.1, gammal: 0.25 }, foljd: { feber: 0.5 }, vard: ['vatten', 'vila'], arbete: 0.2,
+    stadier: [{ fran: 0, text: 'Förgiftad av bolmört, förvirrad' }, { fran: 0.5, text: 'Förgiftad av bolmört, hjärtat rusar' }],
   },
   forkylning: {
     namn: 'Förkylning', bf: 'förkylningen', orsak: ['kyla', 'smitta'], smitta: 0.04, inkubation: [0.3, 0.6], langd: [2, 3],
@@ -232,7 +237,7 @@ function epidemi(s: State, p: Person, k: SjukId) {
 export const naringMot = (p: Person) => 1 - (1 - SJUK.naringMin) * Math.max(bristGrad(p, 'protein'), bristGrad(p, 'vitamin'));
 // förloppet varje slag (steg.ts): sjukdomen och motståndet växer. Svarar med dödsorsaken om sjukdomen vann
 // dödsorsaken när sjukdomen vann (die i liv.ts)
-export const SJUK_DOD: Record<SjukId, Dodsorsak> = { magsjuka: 'magsjuka', matforgiftning: 'matforgiftning', svampforgiftning: 'svamp', forkylning: 'forkylning', lunginflammation: 'lunginflammation', massling: 'massling', koppor: 'koppor' };
+export const SJUK_DOD: Record<SjukId, Dodsorsak> = { magsjuka: 'magsjuka', matforgiftning: 'matforgiftning', svampforgiftning: 'svamp', bolmortforgiftning: 'bolmort', forkylning: 'forkylning', lunginflammation: 'lunginflammation', massling: 'massling', koppor: 'koppor' };
 export function sjukSteg(s: State, p: Person, dtSec: number, sover: boolean, arbetar: boolean, lakeort = 1): SjukId | undefined { // lakeort: läkeörten eller teet (steg 9.5.8), gånger motståndet
   const j = p.sjuk;
   if (!j || s.now < j.tecken) return undefined;

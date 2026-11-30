@@ -196,7 +196,7 @@ const IDEF = {
   yrkeLakekonst: { yrke: 'lakekonst', namn: 'byns bästa läkare', tecken: 1, op: 4, sym: '🌿', sed: { arbete: 1 }, som: 'byns bästa läkare', betyder: 'Är länge tydligt bäst i byn på läkekonsten, och de andra ser hen göra det.' },
   yrkeOdling: { yrke: 'odling', namn: 'byns bästa odlare', tecken: 1, op: 4, sym: '🌳', sed: { arbete: 1 }, som: 'byns bästa odlare', betyder: 'Är länge tydligt bäst i byn på att odla, och de andra ser hen göra det.' },
   yrkeSkotsel: { yrke: 'skotsel', namn: 'byns bästa herde', tecken: 1, op: 4, sym: '🐾', sed: { arbete: 1 }, som: 'byns bästa herde', betyder: 'Är länge tydligt bäst i byn på att sköta djur, och de andra ser hen göra det.' },
-  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde.' },
+  barsark: { namn: 'bärsärk', tecken: -1, op: -10, sym: '🪓', sed: { krig: 1 }, som: 'en bärsärk', betyder: 'Slogs vidare på den som redan låg eller flydde, eller gick bärsärkagång med ett rusmedel i sig.' },
   marknadsvard: { namn: 'god värd', tecken: 1, op: 6, sym: '🤝', sed: { gemenskap: 1 }, som: 'en god värd', betyder: 'Har kallat till en marknad som drog folk från grannbyarna.' }, // steg 15.2.8 (symbolen är en platshållare)
 } satisfies Record<string, IntryckDef>;
 export type IntryckTyp = keyof typeof IDEF;
@@ -276,6 +276,7 @@ const HDEF = {
   utstott: { i: 'gudlos', vikt: 0.4, text: 'stöttes ut ur tron' },
   utanTro: { i: 'gudlos', vikt: 0.1, text: 'höll sig borta från tron' }, // steg 12.1.173
   full: { i: 'suput', vikt: 0.15, text: 'var full igen' },
+  rus: { i: 'suput', vikt: 0.1, text: 'tog {sak}' }, // flugsvampen eller bolmörten (steg 15.6.5, syner.ts): ett brott där lagen förbjuder det
   lurade: { i: 'lurendrejare', vikt: 0.5, text: 'lurade {om} i ett byte' },
   braPris: { i: 'hederlig', vikt: 0.1, text: 'gav {om} ett bra pris' },
   reste: { i: 'vittberest', vikt: 0.4, text: 'kom hem efter en lång resa', prestation: true },
@@ -285,6 +286,7 @@ const HDEF = {
   overlevde: { i: 'seglivad', vikt: 0.6, text: 'överlevde {sak}', prestation: true }, // steg 15.3.16 (sjukdom.ts, halsa.ts)
   smidde: { i: 'smed', vikt: 0.12, text: 'smidde {sak}', prestation: true }, // en fin järnsak eller bättre (steg 15.3.16, jarnsaker.ts)
   sistaAvAlder: { i: 'gammal', vikt: 1, text: 'har överlevt alla som föddes samtidigt' }, // steg 15.3.16 (rykteDod)
+  barsarkagang: { i: 'barsark', vikt: 0.4, text: 'gick bärsärkagång mot {om}' }, // steg 15.6.6 (efterStrid i strid.ts): slogs med ett rusmedel i sig
   slogNere: { i: 'barsark', vikt: 0.4, text: 'slog vidare på {om}, som redan låg' }, // steg 15.3.16 (efterStrid i strid.ts)
   marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true }, // steg 15.2.8 (marknadsgast.ts)
 } satisfies Record<string, HandelseDef>;

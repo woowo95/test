@@ -369,6 +369,11 @@ const DEF = {
   // dryckeshornet (steg 13.4.1, rus.ts): den som dricker öl, mjöd eller vin dricker ur sitt eget horn eller byns, och hornet slits för varje dryck
   dryckeshorn: { namn: 'Dryckeshorn', ett: true, skaffa: RECEPT.dryckeshorn, vikt: 0.3, stack: 1, mapp: 'Redskap', redskap: true, trasig: { stat: 'dryckeshornTrasiga', text: '{namn}s dryckeshorn sprack.' },
     gors: { text: 'Skrapar ur ett djurhorn till ett dryckeshorn.', stat: 'dryckeshornGjorda', forsta: '{namn} gjorde byns första dryckeshorn av ett djurhorn.' } },
+  // flugsvampen (steg 15.6.1, syner.ts): giftig rå, och torkad på ställningen ett rusmedel som ger syner
+  flugsvamp: { namn: 'Flugsvamp', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material', haller: 3 },
+  torrflugsvamp: { namn: 'Torkad flugsvamp', skaffa: RECEPT.torrflugsvamp, stack: 25, vikt: 0.1, mapp: 'Material', haller: 20 },
+  // bolmörten (steg 15.6.2, syner.ts): plantan med fröna, som kokas i örtköket till en dryck eller läggs i ölet; den är sitt eget utsäde i krukan
+  bolmort: { namn: 'Bolmört', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material', haller: 10 },
   jarnpilar: { namn: 'Järnpilar', grupp: 'pilar', rang: 1, skaffa: RECEPT.jarnpilar, vikt: 0.1, stack: 20, mapp: 'Redskap' }, // steg 13.4.2: skadar mer än flintpilen, och skytten tar dem först (strid.ts)
 } satisfies Record<string, SakDef>;
 

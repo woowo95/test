@@ -134,8 +134,8 @@ export const BUD = {
   lunden: { namn: 'Inte fälla träd i den heliga lunden', sort: 'forbud', storlek: 2, skala: 'natur', sida: 0, text: 'Lunden får stå', sed: ['natur', -1] },
   kottHelg: { namn: 'Inget kött på heliga dagar', sort: 'forbud', storlek: 2, skala: 'fest', sida: 1, text: 'Inget kött på den heliga dagen', mat: () => ['kott'], dag: true }, // ätandet, inte slakten (steg 10.3.16)
   // de nya förbuden (steg 10.3.22). Bud med dag gäller bara den heliga dagen (heligDag)
-  ingetRus: { namn: 'Inget rus', sort: 'forbud', storlek: 3, skala: 'fest', sida: 1, text: 'De troende dricker inget som ger rus',
-    om: () => 'De som följer budet tar inte öl, vin, mjöd eller sprit till kvällen eller mot törsten, och den som super sig full bryter budet.' }, // rus.ts frågar
+  ingetRus: { namn: 'Inget rus', sort: 'forbud', storlek: 3, skala: 'fest', sida: 1, grupp: 'rus', text: 'De troende dricker inget som ger rus',
+    om: () => 'De som följer budet tar inte öl, vin, mjöd eller sprit till kvällen eller mot törsten, inte flugsvamp eller bolmört, och den som super sig full bryter budet.' }, // rus.ts och syner.ts frågar
   djurVilar: { namn: 'Djuren vilar på den heliga dagen', sort: 'forbud', storlek: 2, skala: 'natur', sida: 0, text: 'Ingen slaktar eller klipper djuren på den heliga dagen', acts: ['avliva', 'klippa'], dag: true },
   ingenHandel: { namn: 'Inte handla med främlingar', sort: 'forbud', storlek: 3, skala: 'oppen', sida: 1, text: 'Man handlar inte med främlingar', acts: ['handla', 'koa'] }, // gåvorna går som förut
   ingenStrid: { namn: 'Ingen strid på heliga dagar', sort: 'forbud', storlek: 3, skala: 'krig', sida: 0, text: 'Ingen börjar slåss på den heliga dagen', dag: true,
@@ -260,6 +260,11 @@ export const BUD = {
     om: (s, tr) => `När någon fyller ${ALDER.vuxen} år och hens tro, annars moderns, annars faderns, har budet. Byn samlas i en timme ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}. Inget går åt.` },
   myrOffer: { namn: 'Offer i myren', sort: 'offer', storlek: 2, skala: 'natur', sida: 0, ritual: 'myrOffer', text: 'Det mest värda kyrkan äger sänks i myren', finns: s => harMyr(s),
     om: () => `En gång om året samlas de troende under ${spelTid(RITUALER.myrOffer.tim * HOUR)} vid myrens kant närmast byn och sänker det mest värda vapnet, smycket eller maten som kyrkan äger. Saken är borta för gott, och ju mer den var värd, desto mer stärks tron. Äger kyrkan inget sådant hålls inget offer.` },
+  // rusmedlet är heligt (steg 15.6.4, syner.ts): prästen, völvan i en tro utan präster, tar svampen eller bolmörten i synriten
+  // för att se det som kommer. Budet Inget rus förbjuder det: tron har högst ett av dem
+  synrit: { namn: 'Rusmedlet är heligt', sort: 'krav', storlek: 2, skala: 'fest', sida: 0, grupp: 'rus', ritual: 'synrit', text: 'Prästen tar svampen eller bolmörten för att se det som kommer',
+    finns: s => RUSMEDEL_IDS.some(id => harRusmedelBy(s, id)),
+    om: () => `Var ${SYN.ritDygn}:e dygn samlas de troende under ${spelTid(RITUALER.synrit.tim * HOUR)} vid den heliga platsen, och prästen, eller den mest andliga om tron inte har någon, tar flugsvamp eller bolmörtsdryck ur byns förråd. Den som tar det kan se en motgång som kommer, och synen kan bli ett tecken. Finns inget rusmedel hålls ingen rit.` },
   manniskooffer: { namn: 'Människooffer', sort: 'offer', storlek: 4, skala: 'krig', sida: 1, text: 'Tron kräver det yttersta' },
 } satisfies Record<string, BudDef>;
 export type BudId = keyof typeof BUD;
@@ -762,3 +767,4 @@ export function valkomnaHandlare(s: State, h: Handlare) {
 import { specialHuvud } from './special';
 import { dagNr } from './tid';
 import { tanke } from './tankar';
+import { RUSMEDEL_IDS, SYN, harRusmedelBy } from './syner';

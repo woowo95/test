@@ -38,6 +38,7 @@ import { larPris, MINNE, trorPris } from './minne';
 import { KLAN, handlarKlan, klanHandlare, klanById, klanPris, klanerOf, prisAndras, prisKrok } from './klaner';
 const gruppAvKrok = (k: string) => prisKrok.grupp(k);
 import { BYREL, klanHandelse } from './byrel';
+import { pabud } from './styre';
 import { handelse } from './rykten';
 import { radNr } from './radtal';
 import { gastPredika } from './religion';
@@ -468,6 +469,8 @@ export function grannRedskap(s: State, varor: HVara[]) {
 // handlaren går: filten plockas ihop och hen går tillbaka mot kanten
 function gar(s: State, h: Handlare, tyst = false) {
   packaIhop(s, h);
+  // handlaren som inte fick handla när handeln är stängd märker det (Påbud som säger inte, steg 15.4.3)
+  if (!h.bytt?.length && pabud(s, 'handel') < 0) { const k = klanById(s, hp(s, h).gast!.klan); if (k) { klanHandelse(s.varld, k, 'ingenAffar'); count(s, 'handel_ingenAffar'); } }
   h.fas = 'gar'; h.mx = h.ut.x; h.my = h.ut.y; h.fran = { x: hp(s, h).x, y: hp(s, h).y, t: s.now }; h.framme = s.now + Math.hypot(h.mx - hp(s, h).x, h.my - hp(s, h).y) / handlarFart(h) * SEC;
   if (!tyst) log(s, `${hp(s, h).name} plockade ihop sin filt och gick hemåt.`, 'world');
 }

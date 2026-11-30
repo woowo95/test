@@ -9,7 +9,7 @@ SCENARIER.sjukdom = {
   kor: () => {
     const { SJUKDOMAR, SJUK_IDS, insjukna, sjukSteg, isSick, sjukText } = SIM;
     const s = createState(3, START), s0 = s, mall = living(s).find(p => SIM.ageOf(p, s.now) >= 20 && SIM.ageOf(p, s.now) < 40)!;
-    const ratt = SJUK_IDS.length === 7 && SJUK_IDS.every(k => { const d = SJUKDOMAR[k]; return d.namn && d.orsak.length && d.inkubation[1] >= d.inkubation[0] && d.langd[1] >= d.langd[0] && d.stadier.length && d.vard.length && 'barn' in d.dod; });
+    const ratt = SJUK_IDS.length === 8 && SJUK_IDS.every(k => { const d = SJUKDOMAR[k]; return d.namn && d.orsak.length && d.inkubation[1] >= d.inkubation[0] && d.langd[1] >= d.langd[0] && d.stadier.length && d.vard.length && 'barn' in d.dod; });
     // en person av en viss ålder, mätt, varm och utvilad, som går igenom sjukdomen: sover en tredjedel av dygnet, annars vilar hen
     // naring: näringsvärdena (steg 15.1.107), annars alla fulla
     const prov = (k: SIM.SjukId, alder: number, n: number, naring?: Partial<Record<SIM.Naring, number>>, b?: SIM.State, sammaAlder = false) => { // sammaAlder: hen åldras inte under sjukdomen (ett dygn är ett år), och var och en insjuknar vid en annan tid på dygnet
@@ -60,7 +60,7 @@ SCENARIER.sjukdom = {
     q.sjuk = undefined; q.immun = { massling: 1 };
     const immun = !insjukna(s, q, 'massling');
     return [
-      [`registret har sju sjukdomar med alla delar (${SJUK_IDS.join(', ')})`, ratt],
+      [`registret har åtta sjukdomar (bolmörtsförgiftningen sedan steg 15.6.2) med alla delar (${SJUK_IDS.join(', ')})`, ratt],
       [`en frisk vuxen blir frisk från förkylningen och dör inte (${fork.frisk} av 40 friska, i snitt ${fork.dygn.toFixed(1)} dygn, ${Math.round(fork.dog * 100)} % döda)`, fork.dog === 0 && fork.frisk === 40 && fork.dygn > 1 && fork.dygn < 4],
       [`kopporna dödar ungefär var tredje vuxen, färre när hen vilar (${Math.round(koppVux.dog * 100)} %)`, koppVux.dog > 0.05 && koppVux.dog < 0.45],
       [`lunginflammationen dödar fler gamla än vuxna (${Math.round(lungGam.dog * 100)} % mot ${Math.round(lungVux.dog * 100)} %)`, lungGam.dog > lungVux.dog],

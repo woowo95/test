@@ -16,7 +16,7 @@ type VatskaId = import('./vatskor').VatskaId;
 // vätskorna i krukorna (vatskor.ts sätter kroken, så att den här filen inte laddar vatskor.ts och halsa.ts i en ring)
 // alkohol = hur mycket rus en del ger, drycker = dryckerna med alkohol och kvall = den p helst tar på kvällen (raderna i VATSKOR, steg 10.7.23)
 export const alkoholKrok = {
-  finns: (_s: State, _v: VatskaId) => false, ta: (_s: State, _v: VatskaId) => false, kv: (_s: State, _v: VatskaId) => 2, alkohol: (_v: VatskaId) => 0, namn: (_v: VatskaId) => '',
+  finns: (_s: State, _v: VatskaId) => false, ta: (_s: State, _v: VatskaId) => false, kv: (_s: State, _v: VatskaId) => 2, alkohol: (_v: VatskaId) => 0, syn: (_v: VatskaId) => 0, namn: (_v: VatskaId) => '',
   drycker: (): VatskaId[] => [], // kv = kvaliteten på drycken som tas (mognaden, tunna.ts, steg 12.4.6)
   kvall: (_s: State, _p: Person): VatskaId | undefined => undefined,
 };
@@ -34,6 +34,7 @@ export const RUS = balans('rus', {
   lustHumor: 0.6, // den som mår dåligt (humöret 0) dricker så här mycket hellre, den som mår bra (1) så här mycket mindre
   lustVana: 0.8, vanaFull: 3, // vanan: det man supit (p.supit, glöms med supit i timmen), full vid vanaFull, ger så här mycket mer lust
   lustSed: 0.4, // byns sed Plikt drar ner lusten så här mycket (Lättja upp)
+  lustRus: 0.5, // och byns sed Droger och rus (steg 15.6.5): Sträng drar ner lusten så här mycket, Fri upp
   lustUpp: 0.15, // per poäng i uppväxten (upplevelsen Såg en förälder supa, ±2)
   lustMin: 0.2, lustMax: 3,
   mest: 0.8, // ... och inte redan är så här full
@@ -55,9 +56,10 @@ export const RUS = balans('rus', {
 });
 export const rusAv = (p: Person) => p.rus ?? 0;
 // förmågan gånger detta (gången och händigheten)
-export const rusFaktor = (p: Person) => Math.max(RUS.golv, 1 - RUS.fart * rusAv(p)) * (p.bak ? RUS.bakFaktor : 1); // och bakfyllan (steg 9.6.15)
-export const rusSmid = (p: Person) => RUS.smid * rusAv(p);
-export const rusTraff = (p: Person) => RUS.traff * rusAv(p);
+// synernas rus (steg 15.6.1, syner.ts) sänker förmågorna mer än alkoholens
+export const rusFaktor = (p: Person) => Math.max(RUS.golv, 1 - RUS.fart * rusAv(p) - SYN.fart * (p.syn ?? 0)) * (p.bak ? RUS.bakFaktor : 1) * (p.abst ? BER.abstFaktor : 1); // och abstinensen (steg 15.6.7) // och bakfyllan (steg 9.6.15)
+export const rusSmid = (p: Person) => RUS.smid * rusAv(p) + SYN.smid * (p.syn ?? 0);
+export const rusTraff = (p: Person) => RUS.traff * rusAv(p) + SYN.traff * (p.syn ?? 0);
 // p dricker en dryck med alkohol
 // följer p budet Inget rus nu (steg 10.3.22): då tas ingen dryck med alkohol (vatskor.ts)
 export const ingetRus = (s: State, p: Person) => budHindrar(s, p, 'ingetRus');
@@ -66,6 +68,9 @@ export function drickAlkohol(s: State, p: Person, v: VatskaId, tagen = false) { 
   if (!tagen && !alkoholKrok.ta(s, v)) return false;
   const a = alkoholKrok.alkohol(v), namn = alkoholKrok.namn(v).toLowerCase();
   p.rus = clamp(rusAv(p) + a, 0, 2); p.supit = (p.supit ?? 0) + a;
+  const sy = alkoholKrok.syn(v); if (sy) p.syn = Math.min(SYN.max, (p.syn ?? 0) + sy); // bolmörten i ölet (steg 15.6.2, syner.ts)
+  if (a >= RUS.kanns) dos(s, p, 'alkohol', a); // beroendet (steg 15.6.7, syner.ts): svagdrickan räknas inte
+  if (sy) dos(s, p, 'bolmort', sy);
   if (a >= RUS.kanns) tanke(p, 'drack', s.now, { dryck: namn, v: RUS.glad * (1 + TUNNA.mognGlad * Math.max(0, kv - 2)), tid: RUS.gladTim * HOUR }); // svagdrickan känns inte (steg 10.7.24)
   count(s, 'drack_' + v);
   hornKrok.f(s, p); // ur sitt eget horn eller byns (steg 13.4.1)
@@ -98,7 +103,8 @@ export const kvallsVikt = (s: State, p: Person) => RUS.kvall * rusLust(s, p);
 export function rusLust(s: State, p: Person) {
   const humor = (0.5 - moodOf(p, s.now)) * 2, vana = Math.min(1, (p.supit ?? 0) / RUS.vanaFull), sed = s.seder?.v.arbete ?? 0;
   const upp = (p.upp ?? []).reduce((a, u) => a + (u.rus ?? 0), 0);
-  return clamp(1 + RUS.lustHumor * humor + RUS.lustVana * vana - RUS.lustSed * sed + RUS.lustUpp * upp, RUS.lustMin, RUS.lustMax);
+  const ber = beroendeAv(p) >= BER.grans ? BER.lust * beroendeAv(p) : 0; // den beroende längtar (steg 15.6.7, syner.ts)
+  return clamp(1 + RUS.lustHumor * humor + RUS.lustVana * vana - RUS.lustSed * sed - RUS.lustRus * (s.seder?.v.rus ?? 0) + RUS.lustUpp * upp + ber, RUS.lustMin, RUS.lustMax);
 }
 // supandet (utbrottet supa i humor.ts): den som mår dåligt super sig full när byn har något att dricka, det starkaste först
 const starkast = (s: State) => alkoholKrok.drycker().filter(k => alkoholKrok.finns(s, k)).sort((a, b) => alkoholKrok.alkohol(b) - alkoholKrok.alkohol(a))[0];
@@ -109,3 +115,4 @@ export function supa(s: State, p: Person) {
   for (const c of living(s)) if (isParent(p, c) && c.task?.act !== 'sova' && Math.hypot(c.x - p.x, c.y - p.y) <= RUS.serR) upplev(s, c, 'foralderSop', p.name); // barnen som ser det (steg 12.1.133)
 }
 import { TUNNA } from './tunna';
+import { BER, SYN, beroendeAv, dos } from './syner';

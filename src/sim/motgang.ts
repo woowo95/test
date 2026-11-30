@@ -132,6 +132,14 @@ function anar(s: State, p: Person, k: MotgangId, start: number, c: number, vem: 
   const vt = `${p.name} ${vem} och ${DEF[k].anar.toLowerCase()}.`;
   log(s, vt, 'world', [p.id]); notis(s, 'varsel', vt, [p.id]);
 }
+// den som ser det som kommer i synriten (steg 15.6.4, syner.ts): en motgång som börjar inom dygn dygn, så här säker. Svarar
+// med motgången, eller undefined om ingen kommer
+export function synVarsel(s: State, p: Person, dygn: number, c: number) {
+  const n = motgangNasta(s);
+  if (!n || !DEF[n.id].varsel || n.start - s.now > dygn * DAY || n.start <= s.now) return undefined;
+  anar(s, p, n.id, n.start, c, 'såg det i en syn');
+  return n.id;
+}
 // den äldsta i byn (om hen är gammal nog)
 const aldst = (s: State) => living(s).filter(p => ageOf(p, s.now) >= MOTGANG.gammal).sort((a, b) => ageOf(b, s.now) - ageOf(a, s.now))[0];
 // den klokaste i byn (steg 3.8.6) och hur klok: 0 vid klokFran och 1 vid klokTill. Den som är mindre klok än klokFran anar inget
