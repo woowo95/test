@@ -194,8 +194,10 @@ export function akel(s: State, p: Person) {
   // toahögarna som syns räknas först, och sovplatsen bara när det finns någon (steg 15.1.182)
   const inne = flackarOf(s).filter(f => f.k === 'toa' && flackNu(f, s.now) > SMUTS.akel);
   if (!inne.length) return;
-  const i = tileOf(p.x, p.y), har = roomAt(s, i % W, Math.floor(i / W)), b = bedTile(s, p), sov = b === undefined ? undefined : roomAt(s, b % W, Math.floor(b / W));
-  if ((har || sov) && toaIRum(inne, [har, sov])) tanke(p, 'akelToa', s.now, { v: SMUTS.akelHumor * SMUTS.toaInne, tid: SMUTS.akelTim * HOUR });
+  // rummet där p är först, och sovplatsen (bedTile, som kostar) bara när det inte räckte
+  const i = tileOf(p.x, p.y), har = roomAt(s, i % W, Math.floor(i / W));
+  const iRum = () => { const b = bedTile(s, p), sov = b === undefined ? undefined : roomAt(s, b % W, Math.floor(b / W)); return !!sov && toaIRum(inne, [sov]); };
+  if (har && toaIRum(inne, [har]) || iRum()) tanke(p, 'akelToa', s.now, { v: SMUTS.akelHumor * SMUTS.toaInne, tid: SMUTS.akelTim * HOUR });
 }
 // en toahög som syns (starkare än SMUTS.akel) på golvet i något av rummen
 function toaIRum(inne: readonly Flack[], rum: (ReturnType<typeof roomAt>)[]) {

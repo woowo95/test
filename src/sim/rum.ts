@@ -120,7 +120,8 @@ const stationIRum = (t: { x: number; y: number; k: string; rot?: unknown }, ruto
   return false;
 };
 // utanFolk: utan att räkna vem som sover där (valet av sovplats frågar om rummet är en sjukstuga, steg 13.1.14)
-export function rumInfo(s: State, r: Rum, utanFolk = false): RumInfo {
+// utanLagret: utan förrådet och smutsen på golvet, för den som bara frågar efter stationerna och elden (sjukstugan, arStuga i mobler.ts)
+export function rumInfo(s: State, r: Rum, utanFolk = false, utanLagret = false): RumInfo {
   const rutor = new Set(r.tiles), i: RumInfo = { rutor: r.tiles.length, sov: sovplatser(s, r), folk: 0, bord: 0, eld: 0, arbete: 0, forvar: 0, scen: 0, tork: 0, pynt: 0, smuts: 0, slakt: 0, krubba: 0, kok: 0, bara: new Set(), sjukTek: living(s).some(q => knows(q, 'sjukstuga')) };
   if (!utanFolk) for (const p of living(s)) { const t = bedTile(s, p); if (t !== undefined && rutor.has(t)) i.folk++; }
   for (const t of stationerOf(s)) {
@@ -143,6 +144,7 @@ export function rumInfo(s: State, r: Rum, utanFolk = false): RumInfo {
   const e = eldPlats(s);
   if (rutor.has(e.y * W + e.x)) i.eld++;
   for (const f of brasorOf(s)) if (f.at && rutor.has(f.at.y * W + f.at.x)) i.eld++;
+  if (utanLagret) return i;
   const lagret = new Set<number>();
   for (const a of s.stackar ?? []) { const t = a.y * W + a.x; if (rutor.has(t) && a.n > 0) { i.bara.add(a.k); lagret.add(t); } }
   i.forvar += lagret.size;
