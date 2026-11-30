@@ -12,7 +12,8 @@ import { eldDef } from './stationseld';
 import { faltAt } from './odling';
 import { ruttSmuts } from './smuts';
 import { ALDER, KROPP, alive, byId, count, isKin, isSick, living, stat, ageOf, log } from './folk';
-import { matOrdning } from './naring';
+import { bristVarde } from './naring';
+import { ATA } from './behov';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { MATERIAL, bitAt, blocked, isWall, lagretsMitt, roofed } from './byggnad';
@@ -863,7 +864,7 @@ export const lyssnaPaUttag = (f: typeof uttagLyss) => { uttagLyss = f; };
 // stacken på rutan x,y ligger utom räckhåll för p (en liten marginal för avrundningen)
 export const svavar = (p: { x: number; y: number }, x: number, y: number) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > LAGER.rackvidd + 0.01;
 export const uttagVakt: { lyss?: typeof uttagLyss; i: number } = { i: 0 };
-function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fran?: number, baraBordan = false, ut?: Uttag) {
+function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fran?: number, baraBordan = false, ut?: Uttag, poang?: (a: Stack) => number) {
   const ag: Del = {};
   let got = 0, cw = 0, tagna = 0, urB = 0;
   if (n > 1e-12) {
@@ -872,7 +873,7 @@ function takeOwn(s: State, k: string, n: number, p?: Person, common = false, fra
     const tk = p?.task, dold = !!SAKER[k]?.i, bs: Stack | undefined = !dold && tk?.hamtad && (tk.items?.[k] ?? 0) > 1e-9 ? { k, n: tk.items![k], ag: { ...tk.ag?.[k] }, x: Math.floor(p!.x), y: Math.floor(p!.y), c: tk.cond?.[k] ?? 1 } : undefined;
     if (bs) delete bs.ag![BYN];
     const nar = (a: Stack) => p ? Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) : 0;
-    const lager = baraBordan ? [] : dold ? stored(s, SAKER[k]!.i!).filter(a => a.dold).sort((a, b) => b.dold! - a.dold! || nar(a) - nar(b)) : k === 'ved' ? [...stored(s, k)].sort((a, b) => (a.blot ?? 0) - (b.blot ?? 0) || nar(a) - nar(b)) : p ? stored(s, k).sort((a, b) => nar(a) - nar(b)) : stored(s, k);
+    const lager = baraBordan ? [] : dold ? stored(s, SAKER[k]!.i!).filter(a => a.dold).sort((a, b) => b.dold! - a.dold! || nar(a) - nar(b)) : k === 'ved' ? [...stored(s, k)].sort((a, b) => (a.blot ?? 0) - (b.blot ?? 0) || nar(a) - nar(b)) : poang ? stored(s, k).map(a => ({ a, v: poang(a) })).sort((a, b) => b.v - a.v).map(x => x.a) : p ? stored(s, k).sort((a, b) => nar(a) - nar(b)) : stored(s, k);
     const list = bs ? [bs, ...lager] : lager, shares: Del = { [BYN]: 0 };
     if (dold) for (const a of list) shares[BYN] += a.dold!; // det gömda är byns
     else for (const a of list) { shares[BYN] += a.n - sumOf(a.ag); addDel(shares, a.ag); }
@@ -954,14 +955,31 @@ function setTools(s: State, k: string, n: number) {
   s.ting = tingOf(s).filter(t => t.c > 1e-6);
 }
 export function setStock(s: State, m: Record<string, number>) { for (const k in m) setAmount(s, k, m[k]); }
-// p tar n mat ur förrådet: sitt eget och byns, eller (fran, stöld) den personens. Maten som förstörs fortast äts
-// först, och av den det sämsta. Ger hur mycket som åts, skicket och hur mycket av varje slag (näringen, naring.ts)
-// skämd mat i valet av mat (steg 9.6.24, 12.1.77): skicket är en faktor i matens ordning. Mat under kravet tas sist, efter all
-// bättre mat; kravet är SKAMD.matt för den som nyss blivit hungrig och sjunker mot noll ju hungrigare hen är. Skicket för ett slag
-// är snittet av stackarna i förrådet
-export const SKAMD = balans('skamd', { matt: 0.3 }); // under en fjärdedel i skick kan maten ge magsjuka (eat i behov.ts)
+// p tar n mat ur förrådet: sitt eget och byns, eller (fran, stöld) den personens. Ger hur mycket som åts, skicket och hur
+// mycket av varje slag (näringen, naring.ts)
+// Maten väljs med en poäng per stack (steg 15.1.207, Förvaring och färskhet): hur mycket den mättar efter skicket (samma kurva
+// som eat, ATA.halvSkick), gånger det den ger av det p saknar (bristen, steg 2.6.2), gånger hur fort den ruttnar vägt efter
+// hungern: den hungrige tar det som ruttnar först, så att inget slängs, och den som nyss blivit hungrig det färskaste. Mat som
+// kan ge magsjuka (under ATA.skamd) drar ner poängen med MATVAL.sjukVikt gånger hur mätt hen är, och avståndet till stacken
+// en liten del. Skicket för ett slag är snittet av stackarna i förrådet
+export const MATVAL = balans('matval', {
+  forst: 2, // hur mycket det som ruttnar först väger: poängen gånger e^(forst × (2h − 1) × u), h = hungern 0–1 ...
+  forstTim: 24, // ... och u = forstTim / (forstTim + timmarna stacken håller): 1 för det som ruttnar nu, mot 0 för det som håller länge
+  nara: 0.02, // poängen minus så här mycket per ruta till stacken
+  sjukVikt: 10, // poängen minus så här mycket gånger (1 − h) för mat som kan ge magsjuka: den mätte väljer den aldrig
+});
 export function skickAv(s: State, k: string) { let n = 0, c = 0; for (const a of stored(s, k)) { n += a.n; c += a.n * a.c; } return n > 0 ? c / n : 1; }
-export const skickKrav = (p: Person) => SKAMD.matt * clamp(p.hunger / KROPP.hungrig, 0, 1);
+// hur hungrig p är när hen äter: 0 = nyss blivit hungrig (mättnaden vid KROPP.hungrig), 1 = svälter
+const hungerGrad = (p: Person) => 1 - clamp(p.hunger / KROPP.hungrig, 0, 1);
+// poängen för varje stack mat när p äter (steg 15.1.207)
+function matPoang(s: State, p: Person) {
+  const h = hungerGrad(p), bv = bristVarde(p), temp = temperature(s), vikt = MATVAL.forst * (2 * h - 1);
+  return (a: Stack) => {
+    const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * ruttSmuts(s, a.x, a.y), tim = r > 0 ? a.c / r : Infinity;
+    const u = MATVAL.forstTim / (MATVAL.forstTim + tim), mattar = a.c >= ATA.halvSkick ? 1 : ATA.halvSkick + a.c;
+    return mattar * (1 + (bv?.get(a.k) ?? 0)) * Math.exp(vikt * u) - MATVAL.nara * Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) - (a.c < ATA.skamd ? MATVAL.sjukVikt * (1 - h) : 0);
+  };
+}
 // budgetens matdelar (steg 10.5.8): ägarna i förrådet som p får äta ur, utöver sitt eget och byns (budget.ts)
 export const budgetMatKrok: { f?: (s: State, p: Person) => number[] } = {};
 // äter p maten k? Inte det heliga djurets kött utom när byn
@@ -969,15 +987,6 @@ export const budgetMatKrok: { f?: (s: State, p: Person) => number[] } = {};
 function ataKan(s: State, p: Person, k: string) {
   if (SAK_ART[k] && heligtFor(s, p, SAK_ART[k]) && !farorNu(s).svalt) return false;
   return !matAvstar(s, p, k);
-}
-// den mat p tar först, i samma ordning och med samma undantag som takeFood: det som bärs till bordet (HAMTAS.maltid, steg 12.1.56)
-// matens ordning för p: den som har brist tar helst mat som har det (steg 2.6.2), och mat under skickets krav sist (steg 12.1.77)
-function ordning(s: State, p: Person) {
-  const o = matOrdning(p), krav = skickKrav(p);
-  if (!(krav > 0)) return o;
-  const bra: string[] = [], skamd: string[] = [];
-  for (const k of o) (skickAv(s, k) < krav ? skamd : bra).push(k);
-  return skamd.length ? [...bra, ...skamd] : o;
 }
 // familjens del av slaget k som p får ta till sig själv (steg 15.1.228): partnerns och släktens, i samma krets som takeOrder
 export function familjens(s: State, p: Person, k: string) {
@@ -987,23 +996,41 @@ export function familjens(s: State, p: Person, k: string) {
 }
 // den mat p får äta: sitt eget, familjens och byns (Eget i förrådet, steg 15.1.228)
 const matKan = (s: State, p: Person, k: string) => mayTake(s, p, k) + familjens(s, p, k);
-export const forstaMat = (s: State, p: Person) => ordning(s, p).find(k => matKan(s, p, k) >= 1 && ataKan(s, p, k));
+// den stack med högst poäng bland slagen p får och vill äta (ok), och dess poäng; det p bär till bordet går först
+function bastaMat(s: State, p: Person, poang: (a: Stack) => number, ok: (k: string) => boolean) {
+  let bast: { k: string; a?: Stack; v: number } | undefined;
+  for (const k of FOOD) {
+    if (!ok(k) || !ataKan(s, p, k)) continue;
+    if (iBordan(p, k) > 1e-9) return { k, v: Infinity };
+    for (const a of stored(s, k)) { if (a.n <= 1e-9) continue; const v = poang(a); if (!bast || v > bast.v) bast = { k, a, v }; }
+  }
+  return bast;
+}
+// den mat p tar först, med samma poäng som takeFood: det som bärs till bordet (HAMTAS.maltid, steg 12.1.56)
+export const forstaMat = (s: State, p: Person) => bastaMat(s, p, matPoang(s, p), k => matKan(s, p, k) >= 1)?.k;
 export function takeFood(s: State, n: number, p?: Person, fran?: Person) {
   let got = 0, cw = 0, delar: number[] | undefined; const per: Record<string, number> = {}; // budgetens matdelar hämtas en gång per måltid
-  for (const k of p ? ordning(s, p) : FOOD) {
-    if (n - got <= 1e-12) break;
-    if (p && !ataKan(s, p, k)) continue;
-    const hand = fran ? 0 : iBordan(p, k), v = Math.min(n - got, amountOf(s, k) + hand, (p && !fran ? matKan(s, p, k) : takeLimit(s, k, p, fran)) + hand); // med det hen bär (steg 11.1.77)
-    if (v > 1e-12) {
-      const r = takeOwn(s, k, v, p, false, fran?.id); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
-      if (p && !fran) for (const o in r.ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && r.ag[o] > 1e-9) matGavaKrok.f(s, g, p, k, r.ag[o]); } // familjens mat (steg 15.1.228)
-    }
-    if (p && !fran && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
+  const tag = (k: string, v: number, poang?: (a: Stack) => number) => {
+    const r = takeOwn(s, k, v, p, false, fran?.id, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
+    if (p && !fran) for (const o in r.ag) { const g = +o > BYN && +o !== p.id ? byId(s, +o) : undefined; if (g && r.ag[o] > 1e-9) matGavaKrok.f(s, g, p, k, r.ag[o]); } // familjens mat (steg 15.1.228)
+    return r.n;
+  };
+  if (!p) { for (const k of FOOD) { if (n - got <= 1e-12) break; const v = Math.min(n - got, takeLimit(s, k, p, fran)); if (v > 1e-12) tag(k, v); } return { n: got, c: got > 0 ? cw / got : 1, per }; }
+  // stack för stack efter poängen: den bästa stackens slag, högst så mycket som ligger i den (resten tas i poängens ordning)
+  const poang = matPoang(s, p), slut = new Set<string>();
+  for (let i = 0; i < 16 && n - got > 1e-12; i++) {
+    const b = bastaMat(s, p, poang, k => !slut.has(k));
+    if (!b) break;
+    const k = b.k, hand = fran ? 0 : iBordan(p, k);
+    const v = Math.min(n - got, amountOf(s, k) + hand, (!fran ? matKan(s, p, k) : takeLimit(s, k, p, fran)) + hand, b.a ? b.a.n + hand : Infinity); // med det hen bär (steg 11.1.77)
+    const fick = v > 1e-12 ? tag(k, v, poang) : 0;
+    if (!fran && budgetMatKrok.f) for (const o of delar ??= budgetMatKrok.f(s, p)) { // sedan ur en matdel som ger p mat
       if (n - got <= 1e-12) break;
       const m = Math.min(n - got, ownsId(s, o, k));
       if (m <= 1e-12) continue;
-      const r = takeOwn(s, k, m, p, true, o); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
+      const r = takeOwn(s, k, m, p, true, o, false, undefined, poang); got += r.n; cw += r.n * r.c; per[k] = (per[k] ?? 0) + r.n;
     }
+    if (fick <= 1e-12 || matKan(s, p, k) < 1e-9) slut.add(k); // inget mer att få av slaget
   }
   return { n: got, c: got > 0 ? cw / got : 1, per };
 }
