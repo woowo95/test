@@ -67,6 +67,13 @@ export function kalender(s: State, t = s.now): Kal {
   return k;
 }
 export const ageIndex = (s: State, t = s.now) => kalender(s, t).ai;
+// dygn tills istiden börjar (0 i istiden), och dygnen kvar av istiden (dess längd innan den börjat; steg 15.4.3)
+export function dygnTillIstid(s: State) {
+  const k = kalender(s);
+  if (iIstiden(k.ai)) return 0;
+  return (k.slut - s.now) / DAY + ((ISTID - k.ai - 1 + 8) % 4) * 7;
+}
+export function dygnKvarAvIstid(s: State) { const k = kalender(s); return iIstiden(k.ai) ? (k.slut - s.now) / DAY : 7; }
 export const yearNo = (s: State, t = s.now) => kalender(s, t).ar;
 // var i året: 0 = istidens början, 1 = vårtidens början … (med bråkdelen av tidsåldern som gått)
 export function yearPos(s: State, t = s.now) { const k = kalender(s, t); return k.ai + (t - k.start) / (k.slut - k.start); }

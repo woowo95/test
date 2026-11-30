@@ -1,0 +1,152 @@
+// Scenarier för fas 15, grupp 43: ämbetena och påbuden (system 15.4).
+import * as SIM from '../../sim';
+import type { Person, State } from '../../sim';
+import { SCENARIER, setMat, testBy } from './hjalp';
+
+// en by med en ledare och påbud, och med seden Allmogen – Envälde satt
+export function styrdBy(rang = -0.5, dygn = 20): { s: State; l: Person; vuxna: Person[] } {
+  const s = SIM.cloneState(testBy(dygn));
+  const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen && !p.gast);
+  const st = SIM.styreAv(s), l = SIM.ledareOf(s) ?? vuxna[0]!;
+  st.ledare = l.id; st.sedan ??= s.now; st.pabud ??= {}; st.fragor = []; st.nedrostat = {};
+  s.seder.v.rang = rang; s.seder.v.gemenskap = 0;
+  return { s, l, vuxna };
+}
+const pabudLista = (s: State, p: Person) => SIM.TAS_UPP.find(r => r.id === 'pabud')!.lista(s, p);
+
+SCENARIER.pabudverkan = {
+  text: 'Steg 15.4.1: varje påbud har fältet verkan, och när påbudet sätts högt och lågt i två kopior av samma by ändras talet i verkan åt rätt håll',
+  kor: () => {
+    const { s } = styrdBy(0.6);
+    const ut: [string, boolean][] = [];
+    const utan = SIM.PABUD_LIST.filter(k => !SIM.PABUD[k].verkan);
+    ut.push([`varje påbud har sin verkan (saknas: ${utan.join(', ') || 'inget'})`, utan.length === 0]);
+    for (const k of SIM.PABUD_LIST) {
+      const d = SIM.PABUD[k];
+      if (!d.verkan) continue;
+      const tal = (v: number) => { const b = SIM.cloneState(s); SIM.styreAv(b).pabud![k] = v; return d.verkan!.tal(b); };
+      const hi = tal(1), lo = tal(SIM.pabudMin(d)), ratt = (d.verkan.hall ?? 1) * (hi - lo) > 0;
+      ut.push([`${d.namn}: ${d.verkan.text} ${SIM.kortTal(lo)} lågt och ${SIM.kortTal(hi)} högt`, ratt]);
+    }
+    // lägena: stegen om 0,25 och namnen på delarna av skalan
+    const u = SIM.PABUD.utfarder;
+    ut.push([`steget närmast 0,3 är 0,25 och närmast −0,9 är −1 (${SIM.pabudSteg(u, 0.3)}, ${SIM.pabudSteg(u, -0.9)})`, SIM.pabudSteg(u, 0.3) === 0.25 && SIM.pabudSteg(u, -0.9) === -1]);
+    ut.push([`lägena för Utfärder: ${[-1, 0, 1].map(v => SIM.pabudLage(u, v)).join(', ')}`, SIM.pabudLage(u, -1) === 'Håll er hemma' && SIM.pabudLage(u, 0) === 'Ingen hållning' && SIM.pabudLage(u, 1) === 'Utfärder är viktiga']);
+    return ut;
+  },
+};
+
+SCENARIER.framlaggare = {
+  text: 'Steg 15.4.1: det som raden i framläggarnas register säger läggs bara fram av ledaren och de namngivna ministrarna (Förråden av ledaren och förvaltaren), förslaget är steget närmast åsikten, och ett nedröstat steg kommer inte tillbaka nästa kväll',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.5);
+    const st = SIM.styreAv(s), forv = vuxna.find(p => p !== l)!, annan = vuxna.find(p => p !== l && p !== forv)!;
+    st.ministrar = { forvaltare: forv.id };
+    // förvaltarens andra tal i Förråden gäller redan, så att bara maten skiljer
+    for (const k of SIM.pabudFraga('forrad')!.tal) st.pabud![k] = SIM.pabudSteg(SIM.PABUD[k], SIM.pabudAsikt(s, forv, k));
+    st.pabud!.matlager = 0;
+    // förvaltaren vill ha större matlager, alla andra vill ha det som det är
+    const d = SIM.PABUD.matlager, orig = d.asikt;
+    d.asikt = (_b, p) => p.id === forv.id ? 0.6 : 0;
+    try {
+      const forslag = (p: Person) => pabudLista(s, p).filter(f => f.fr.d.k === 'forrad' && typeof f.fr.d.matlager === 'number');
+      const fv = forslag(forv), an = (() => { d.asikt = () => 0.6; const x = forslag(annan); d.asikt = (_b, p) => p.id === forv.id ? 0.6 : 0; return x; })();
+      // det andra som någon vill lägga fram tas inte upp i det här provet
+      for (const p of SIM.framlaggare(s)) for (const r of SIM.TAS_UPP) for (const f of r.lista(s, p)) if (f.fr.fram !== forv.id || f.fr.f !== 'pabud') st.nedrostat![f.fr.f + ':' + JSON.stringify(f.fr.d)] = s.now + 99 * SIM.DAY;
+      const steg = fv[0]?.fr.d.matlager;
+      const kv1 = SIM.tasUppKvall(s), o1 = st.roster?.at(-1);
+      const nej = !!o1 && o1.f === 'pabud' && !o1.gick;
+      s.now += SIM.DAY;
+      const fore = st.roster?.length ?? 0, kv2 = SIM.tasUppKvall(s), igen = (st.roster?.length ?? 0) > fore && st.roster!.at(-1)!.namn === o1?.namn;
+      // utan förvaltare får hen inte längre lägga fram Förråden
+      delete st.ministrar.forvaltare;
+      const utan = forslag(forv);
+      return [
+        [`förvaltaren lägger fram Förråden (${fv.length} förslag)`, fv.length === 1],
+        [`förslaget är steget närmast åsikten 0,6: ${steg}`, steg === 0.5],
+        [`prioriteten är stegets längd gånger allvaret 1 (${SIM.kortTal(fv[0]?.prio ?? 0)})`, Math.abs((fv[0]?.prio ?? 0) - 0.5) < 1e-9],
+        [`den som inte är ledare eller förvaltare lägger inte fram Förråden (${an.length})`, an.length === 0],
+        [`förslaget röstades ned första kvällen (${o1?.namn ?? '—'}: ${o1?.gick ? 'ja' : 'nej'})`, kv1 && nej],
+        [`det nedröstade steget kommer inte tillbaka nästa kväll`, !igen && !kv2],
+        [`utan förvaltare lägger hen inte fram Förråden (${utan.length})`, utan.length === 0],
+        ['lagarna kan alla i styret lägga fram', SIM.farLaggaFram(s, annan, SIM.LAGAR.stoldforbud.fram)],
+      ];
+    } finally { d.asikt = orig; }
+  },
+};
+
+SCENARIER.hersir = {
+  text: 'Steg 15.4.2: krigshövdingen är nu hersir. Vid Fler planerar byn fler vapen (vapnens värde i projekten växer), med mer Vaktplikt vaktar fler, och efter ett rövaranfall lägger hersiren fram Vaktplikt men ledaren inte. Mönstring läggs inte fram förrän träningsdockan finns',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(0.2);
+    const st = SIM.styreAv(s), h = vuxna.find(p => p !== l)!;
+    st.ministrar = { krigshovding: h.id }; // en by från före hersiren: posten finns inte längre
+    SIM.seOverMinistrar(s);
+    const gammal = st.ministrar.krigshovding === undefined;
+    st.ministrar.hersir = h.id;
+    // Vapenandelen Fler mot Som byn vill
+    const varde = (v: number) => { const b = SIM.cloneState(s); SIM.styreAv(b).pabud!.vapen = v; return SIM.PROJEKT_LIST.filter(k => SIM.PROJEKT[k].vapen).map(k => SIM.projektVarde(b, k)).reduce((a, x) => a + x, 0); };
+    const vSom = varde(0), vFler = varde(0.5);
+    // Vaktplikt
+    const vakter = (v: number) => { const b = SIM.cloneState(s); SIM.styreAv(b).pabud!.vakt = v; return SIM.vaktHot(b); };
+    // ett rövaranfall nyss: bristen är full, och bara hersiren lägger fram Vaktplikt och Vapenandelen
+    s.rovarVila = s.now; st.pabud!.vakt = 0; st.pabud!.vapen = -0.5; // byn har Få vapen
+    const brist = SIM.PABUD.vakt.brist!(s), bVapen = SIM.PABUD.vapen.brist!(s), aVapen = SIM.pabudAsikt(s, h, 'vapen');
+    const tar = (p: Person, k: string) => pabudLista(s, p).filter(f => f.fr.d.k === k);
+    const hv = tar(h, 'vakt'), lv = tar(l, 'vakt'), hVapen = tar(h, 'vapen'), lVapen = tar(l, 'vapen'), mon = tar(h, 'monstring');
+    return [
+      [`posten krigshövding finns inte längre, och MINISTRAR har hersiren (${Object.keys(SIM.MINISTRAR).join(', ')})`, gammal && !!SIM.MINISTRAR.hersir && !SIM.MINISTRAR.krigshovding],
+      [`vapnens värde i projekten växer vid Fler (${SIM.kortTal(vSom)} mot ${SIM.kortTal(vFler)})`, vFler > vSom * 1.05],
+      [`fler vaktar med mer Vaktplikt (${SIM.kortTal(vakter(-1))}, ${SIM.kortTal(vakter(0))}, ${SIM.kortTal(vakter(1))})`, vakter(1) > vakter(0) && vakter(0) > vakter(-1)],
+      [`bristen för Vaktplikt är full strax efter ett anfall (${SIM.kortTal(brist)})`, brist > 0.9],
+      [`hersiren lägger fram Vaktplikt (${hv.map(f => f.fr.d.vakt).join(', ') || 'inget'}) och ledaren inte (${lv.length})`, hv.length === 1 && (hv[0]!.fr.d.vakt as number) > 0 && lv.length === 0],
+      [`bara hersiren lägger fram Vapenandelen (${hVapen.length} mot ${lVapen.length}; bristen ${SIM.kortTal(bVapen)}, hens åsikt ${SIM.kortTal(aVapen)})`, hVapen.length === 1 && lVapen.length === 0],
+      [`Mönstring läggs inte fram utan träningsdocka (${mon.length})`, mon.length === 0],
+    ];
+  },
+};
+
+// maten i byn blir så att den räcker ungefär d dygn
+function matDygn(s: State, d: number) {
+  setMat(s, { torrkott: 100 });
+  const f = SIM.foodDays(s);
+  setMat(s, { torrkott: Math.max(1, Math.round(100 * d / Math.max(0.01, f))) });
+}
+// den vuxna med försiktigheten närmast noll (för en ren brist i åsikten)
+const lagomForsiktig = (s: State, ppl: Person[]) => [...ppl].sort((a, b) => Math.abs(SIM.drarSed(s, a, 'forsiktighet')) - Math.abs(SIM.drarSed(s, b, 'forsiktighet')))[0]!;
+
+SCENARIER.forvaltare = {
+  text: 'Steg 15.4.3: med 1,5 dygns mat och istiden om 1 dygn lägger förvaltaren fram Ransonering och man äter senare (den hungriga äter ändå), när förrådet fyllts till 12 dygn läggs det fram att den hävs, och vid Handel stängd handlar färre, minst de plikttrogna',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    const st = SIM.styreAv(s), f = lagomForsiktig(s, vuxna.filter(p => p !== l));
+    st.ministrar = { forvaltare: f.id };
+    s.now += (SIM.dygnTillIstid(s) - 1) * SIM.DAY; // istiden om ett dygn
+    matDygn(s, 1.5);
+    const fd = SIM.foodDays(s), brist = SIM.ransonBrist(s);
+    const fram = pabudLista(s, f).filter(x => x.fr.d.k === 'ranson'), steg = fram[0]?.fr.d.ranson as number | undefined;
+    // påbudet gäller: man äter senare, och den hungriga äter ändå
+    st.pabud!.ranson = 1; st.lyder = SIM.byLyder(s);
+    const q = vuxna.find(p => p !== l && SIM.lydnad(s, p) > 0.05)!;
+    const g = SIM.ransonGrans(s, q), mellan = SIM.KROPP.hungrig * (1 + g) / 2; q.hunger = mellan; const vantar = g < 0.99 && !SIM.MAT.behover(s, q);
+    q.hunger = SIM.KROPP.hungrig * 0.4; const hungrigAter = SIM.MAT.behover(s, q);
+    const utan = SIM.cloneState(s); SIM.styreAv(utan).pabud!.ranson = 0; const uq = SIM.byId(utan, q.id)!; uq.hunger = mellan; const aterUtan = SIM.MAT.behover(utan, uq);
+    // förrådet fylls till 12 dygn: förvaltaren lägger fram att den hävs
+    matDygn(s, 12);
+    const hav = pabudLista(s, f).filter(x => x.fr.d.k === 'ranson'), havNamn = hav[0] ? SIM.FRAGOR.pabud.namn(s, hav[0].fr.d) : '';
+    // Handel stängd: färre handlar, minst de plikttrogna
+    st.pabud!.handel = -1;
+    const ff = vuxna.map(p => ({ d: SIM.duty(s, p), f: SIM.pabudPoang(s, p, 'handla') })).sort((a, b) => a.d - b.d);
+    const ok = ff.every(x => x.f < 1) && ff[0]!.f > ff[ff.length - 1]!.f;
+    st.pabud!.handel = 1; const oppen = SIM.pabudPoang(s, q, 'handla');
+    return [
+      [`maten räcker ${SIM.kortTal(fd)} dygn och bristen är ${SIM.kortTal(brist)}`, fd > 1.2 && fd < 1.8 && brist > 0.25],
+      [`förvaltaren lägger fram Ransonering (${steg ?? 'inget'})`, (steg ?? 0) >= 0.25],
+      [`med Ransonering väntar ${q.name} med att äta till ${SIM.kortTal(g * 100)} % av gränsen (utan påbudet åt hen: ${aterUtan})`, vantar && aterUtan],
+      ['den hungriga äter ändå', hungrigAter],
+      [`med 12 dygns mat läggs det fram att den hävs (${havNamn || 'inget'})`, hav[0]?.fr.d.ranson === 0 && havNamn === 'Häv ransoneringen'],
+      [`vid Handel stängd är lusten att handla mindre, minst hos de plikttrogna (${ff.map(x => SIM.kortTal(x.f)).join(', ')})`, ok],
+      [`vid Handel öppen är den större (${SIM.kortTal(oppen)})`, oppen > 1],
+    ];
+  },
+};

@@ -238,6 +238,7 @@ export const TANKAR = {
   godSkord: rad({ text: 'God skörd', v: 0.06, tid: 12 * HOUR, nar: 'odlaren och familjen när en ruta ger mycket (odling.ts)' }),
   missvaxt: rad({ text: 'Missväxt', v: -0.08, tid: DAY, nar: 'odlaren och familjen när grödan går förlorad eller en ruta ger lite (odling.ts)' }),
   orattvisLag: rad({ text: 'Orättvis lag', v: -0.06, tid: DAY, nar: 'röstade emot en lag som byn ändå tog (rost.ts)' }),
+  brotPabud: rad({ text: 'Bröt mot påbudet', v: -0.03, tid: DAY, nar: 'gjorde det ett påbud säger inte om (Påbud som säger inte, steg 15.4.3, styre.ts)' }),
   hogSkatt: rad({ text: 'Hög skatt', v: -0.05, tid: DAY, nar: 'betalar en stor del av det hen har i skatt (skatt.ts)' }),
   frikandes: rad({ text: 'Frikändes', v: 0.12, tid: DAY, nar: 'stod inför tinget och gick fri (styre.ts)' }),
   fickTatuering: rad({ text: 'Fick en tatuering', v: 0.05, tid: 12 * HOUR, nar: 'fick ett märke (tatuering.ts)' }),
