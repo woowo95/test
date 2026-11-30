@@ -360,3 +360,31 @@ SCENARIER.fortroende = {
     ];
   },
 };
+
+SCENARIER.framfoljd = {
+  text: 'Steg 15.4.15: följden för den som lägger fram. Går förslaget igenom fast några var emot får hen intrycket får med sig byn och en glad tanke; röstas det ned får hen får inte med sig byn och en sur tanke. Intrycken räknas i förtroendet för ministern',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.6);
+    const st = SIM.styreAv(s), f = vuxna.find(p => p !== l)!;
+    st.ministrar = { forvaltare: f.id };
+    for (const p of vuxna) p.intryck = []; // var och en minns högst RYKTE.max intryck, och testbyns folk har redan starkare
+    const d = SIM.PABUD.matlager, orig = d.asikt;
+    try {
+      const rosta = (ja: (p: Person) => boolean) => {
+        d.asikt = (_b, p) => ja(p) ? 1 : 0; st.pabud!.matlager = 0;
+        const sum = () => vuxna.filter(p => p !== f).reduce((x, p) => x + SIM.fortroende(s, p, f), 0), fore = sum();
+        SIM.rostaOm(s, { f: 'pabud', d: { k: 'forrad', matlager: 1 }, fram: f.id });
+        const o = st.roster!.at(-1)!;
+        return { gick: o.gick, nej: o.nej, d: sum() - fore, tanke: f.thoughts.some(t => t.k === (o.gick ? 'fickMed' : 'fickInteMed')) };
+      };
+      const ja = rosta(p => p !== vuxna[vuxna.length - 1]); // alla utom en vill
+      const nej = rosta(p => p === f); // bara förvaltaren vill
+      return [
+        [`förslaget gick igenom fast någon var emot (${SIM.kortTal(ja.nej)} emot), och förtroendet växte (${SIM.kortTal(ja.d)})`, ja.gick && ja.nej > 0 && ja.d > 0],
+        ['den som lade fram fick en glad tanke', ja.tanke],
+        [`förslaget röstades ned, och förtroendet sjönk (${SIM.kortTal(nej.d)})`, !nej.gick && nej.d < 0],
+        ['den som lade fram fick en sur tanke', nej.tanke],
+      ];
+    } finally { d.asikt = orig; }
+  },
+};

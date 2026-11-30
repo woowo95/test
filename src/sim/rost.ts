@@ -9,7 +9,7 @@ import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, relKey, stat, paKartan } from './folk';
 import { kronika } from './historik';
-import { ljugOm } from './rykten';
+import { allmant, ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
 import { PABUD, fortroende, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
@@ -232,6 +232,12 @@ export function rostaOm(s: State, fr: Fraga) {
   const envalde = Math.max(0, s.seder.v.rang ?? 0);
   // missnöjet med styret: bara byns frågor, inte trons eller skulden på tinget
   if (def.krets === 'byn' && fr.f !== 'skuld' && (def.missnoje?.(s) ?? true)) for (const r of roster) if (r.ja !== gick) { const p = byId(s, r.id); if (p) p.missnoje = clamp((p.missnoje ?? 0) + ROST.miss + ROST.missEnvalde * envalde, 0, 1); }
+  // följden för den som lade fram (steg 15.4.15): de som röstade får ett intryck av hen, som räknas i förtroendet, och hen en tanke
+  if (fram && alive(fram) && def.krets === 'byn' && fr.f !== 'skuld' && (!gick || nej > 0)) {
+    const voters = roster.map(r => byId(s, r.id)).filter((q): q is Person => !!q && q !== fram);
+    allmant(s, fram, { h: gick ? 'fickMed' : 'fickInteMed', t: s.now, sak: def.namn(s, fr.d).toLowerCase() }, 1, voters);
+    tanke(fram, gick ? 'fickMed' : 'fickInteMed', s.now);
+  }
   if (gick) def.gor(s, fr.d, fram); else def.nej?.(s, fr.d);
   if (gick && LAGFRAGOR.has(fr.f)) for (const r of roster) if (!r.ja) { const p = byId(s, r.id); if (p && alive(p)) tanke(p, 'orattvisLag', s.now); } // (steg 12.1.131)
   return gick;

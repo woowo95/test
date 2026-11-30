@@ -235,6 +235,8 @@ export const TANKAR = {
   missvaxt: rad({ text: 'Missväxt', v: -0.08, tid: DAY, nar: 'odlaren och familjen när grödan går förlorad eller en ruta ger lite (odling.ts)' }),
   orattvisLag: rad({ text: 'Orättvis lag', v: -0.06, tid: DAY, nar: 'röstade emot en lag som byn ändå tog (rost.ts)' }),
   forloradePost: rad({ text: 'Förlorade sitt ämbete', v: -0.06, tid: 2 * DAY, nar: 'byn röstade för att ge ens ministerpost till någon annan (steg 15.4.9, rost.ts)' }),
+  fickMed: rad({ text: 'Fick byn med sig', v: 0.04, tid: DAY, nar: 'lade fram något som byn röstade för (steg 15.4.15, rost.ts)' }),
+  fickInteMed: rad({ text: 'Fick inte med sig byn', v: -0.04, tid: DAY, nar: 'lade fram något som byn röstade ned (steg 15.4.15, rost.ts)' }),
   brotPabud: rad({ text: 'Bröt mot påbudet', v: -0.03, tid: DAY, nar: 'gjorde det ett påbud säger inte om (Påbud som säger inte, steg 15.4.3, styre.ts)' }),
   hogSkatt: rad({ text: 'Hög skatt', v: -0.05, tid: DAY, nar: 'betalar en stor del av det hen har i skatt (skatt.ts)' }),
   frikandes: rad({ text: 'Frikändes', v: 0.12, tid: DAY, nar: 'stod inför tinget och gick fri (styre.ts)' }),

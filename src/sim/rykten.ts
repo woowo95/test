@@ -173,6 +173,9 @@ const IDEF = {
   // förtroendet i ämbetet (steg 15.4.9, styre.ts): det som går bra och dåligt i en ministers fält (symbolerna är platshållare)
   duglig: { namn: 'duglig', tecken: 1, op: 5, sym: '👍', fortroende: 1, betyder: 'Har skött sitt ämbete väl.' },
   oduglig: { namn: 'oduglig', tecken: -1, op: -8, sym: '👎', fortroende: -1, betyder: 'Har skött sitt ämbete illa.' },
+  // följden för den som lägger fram (steg 15.4.15): räknas i förtroendet för en minister
+  medByn: { namn: 'får med sig byn', tecken: 1, op: 3, sym: '🙌', fortroende: 1, betyder: 'Har fått byn med sig i en omröstning, fast några var emot.' },
+  utanByn: { namn: 'får inte med sig byn', tecken: -1, op: -3, sym: '🙅', fortroende: -1, betyder: 'Har lagt fram något som byn röstade ned.' },
   marknadsvard: { namn: 'god värd', tecken: 1, op: 6, sym: '🤝', sed: { gemenskap: 1 }, som: 'en god värd', betyder: 'Har kallat till en marknad som drog folk från grannbyarna.' }, // steg 15.2.8 (symbolen är en platshållare)
 } satisfies Record<string, IntryckDef>;
 export type IntryckTyp = keyof typeof IDEF;
@@ -268,6 +271,8 @@ const HDEF = {
   husKlart: { i: 'duglig', vikt: 0.1, text: 'fick {sak} klart' },
   husRasade: { i: 'oduglig', vikt: 0.3, text: 'lät {sak} rasa' },
   gastStal: { i: 'oduglig', vikt: 0.3, text: 'släppte in {om}, som stal' },
+  fickMed: { i: 'medByn', vikt: 0.2, text: 'fick byn med sig om {sak}' }, // steg 15.4.15 (rost.ts)
+  fickInteMed: { i: 'utanByn', vikt: 0.2, text: 'fick inte med sig byn om {sak}' },
   marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true }, // steg 15.2.8 (marknadsgast.ts)
 } satisfies Record<string, HandelseDef>;
 export type HandelseTyp = keyof typeof HDEF;
