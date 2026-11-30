@@ -45,7 +45,6 @@ export const FANGST = balans('fangst', {
   aterTom: 0.004, // ett uttag under detta räknas som orört när platsen växer tillbaka
   barFull: 1.35, // så mycket bär en buske ger innan den är tom (full i bärens rad i FYND); den växer tillbaka på lika lång tid. Tre gånger mer än förut (0,45) sedan v135 (Björn efter v134)
   // fiske
-  handFiske: 0.55, // fiske med händerna ger ungefär så mycket som samling på en lagom rik plats gånger detta
   forsokSek: 80, // ett fiskeförsök tar så här många sekunder (delat med SNABBARE)
   fiskRikMax: 1.3, // en plats räknas inte som rikare än så här vid napp
   hallSkill: 40, hallUthall: 100, // fisken sitter kvar: redskapets hall plus färdigheten delad med Skill plus uthålligheten delad med Uthall ...

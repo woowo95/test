@@ -116,13 +116,18 @@ export const yrselFaktor = (p: Person) => 1 - NARINGBAL.yrsel * bristGrad(p, 'mi
 export const lakFaktor = (p: Person) => (1 - NARINGBAL.lakProtein * bristGrad(p, 'protein')) * (1 - NARINGBAL.lakVitamin * bristGrad(p, 'vitamin')); // sår läker gånger detta
 export const skorbjugg = (p: Person) => bristGrad(p, 'vitamin') / NARINGBAL.skorbjugg; // hälsan sjunker så mycket i timmen (healthStep i steg.ts)
 
-// den som har brist äter helst det som fyller bristen: matslagen i den ordningen, annars i den vanliga (FOOD)
-export function matOrdning(p: Person) {
+// den som har brist äter helst det som fyller bristen: hur mycket varje slag mat ger av det p saknar (bristens grad gånger
+// matens andel av näringen), eller inget när p inte saknar något. Poängen i matvalet (takeFood i lager.ts, steg 15.1.207)
+export function bristVarde(p: Person) {
   const b = bristerNu(p);
-  if (!b.length) return FOOD;
-  // värdet räknas en gång per slag av mat och inte i varje jämförelse (steg 10.2.102); ordningen blir densamma
-  const g = b.map(x => bristGrad(p, x)), v = new Map(FOOD.map(k => { const i = naringI(k); return [k, b.reduce((a, x, j) => a + g[j] * i[x], 0)]; }));
-  return [...FOOD].sort((a, c) => v.get(c)! - v.get(a)!);
+  if (!b.length) return undefined;
+  const g = b.map(x => bristGrad(p, x));
+  return new Map(FOOD.map(k => { const i = naringI(k); return [k, b.reduce((a, x, j) => a + g[j] * i[x], 0)]; }));
+}
+// matslagen i bristens ordning, annars i den vanliga (FOOD)
+export function matOrdning(p: Person) {
+  const v = bristVarde(p);
+  return v ? [...FOOD].sort((a, c) => v.get(c)! - v.get(a)!) : FOOD;
 }
 // tankarna för den som har brist ("Längtar efter kött"), och att man glömmer vad andra längtat efter (needsStep i steg.ts)
 export function bristSteg(p: Person, now: number) {

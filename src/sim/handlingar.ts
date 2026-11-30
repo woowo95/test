@@ -61,7 +61,7 @@ export interface ActDef {
   // arbetet fyller byns förråd av mat eller ved, och förrådet avgör hur mycket arbetet behövs (bestWork i val.ts, steg 2.12.3)
   behov?: 'mat' | 'ved';
   tand?: true; // den som gör arbetet samlar också tändmaterial åt en släckt eld
-  vid?: 'vatten'; // görs vid vattnet: går bara när man når det (genom isen bara med ett hål), och för hand ger det lite (FANGST.handFiske)
+  vid?: 'vatten'; // görs vid vattnet: går bara när man når det (genom isen bara med ett hål), och vad det ger räknas som allt matarbete (mattimme.ts)
   ger?: string; // det som bärs hem (en sak i saker.ts)
   takt?: number; // hur mycket arbetet ger jämfört med grundtakten; saknas = det platsen har kvar (resurs)
   resurs?: 'samla' | 'jakt' | 'fiske'; // platsen har ett förråd som tar slut och som man minns (fynd.ts, minne.ts)

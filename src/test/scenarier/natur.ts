@@ -2864,7 +2864,7 @@ SCENARIER.faltvikt = {
     const andra = living(s).filter(q => !q.gast && !ids.has(q.id) && ageOf(q, s.now) >= SIM.ALDER.vuxen);
     const tim = () => Math.floor(s.now / HOUR);
     const ingen = () => { for (const q of living(s)) q.bruk = { t: tim(), k: [] }; };
-    const varde = () => SIM.faltTillVarde(s, p); // raden under Försörjning (val.ts) väger det gånger VAL.faltVikt
+    const varde = () => SIM.faltTillVarde(s, p); // raden under Försörjning (val.ts) väger det gånger matens vikt mot samlandets timme (steg 15.1.213)
     // byn delar allt och ingen saknar mat: inget fält till
     s.delning = { ...(s.delning ?? {}), andel: 1 } as typeof s.delning;
     ingen();

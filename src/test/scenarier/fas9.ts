@@ -1296,7 +1296,7 @@ SCENARIER.brod = {
 SCENARIER.svalt = {
   text: 'Steg 9.6.24: skämd mat i valet av mat. Maten man äter väljs efter skicket och hungern: den som nyss blivit hungrig tar färsk mat först och den skämda sist (steg 12.1.77: skicket är en faktor i ordningen, ingen spärr), med samma risk för magsjuka som förut',
   kor: () => {
-    const { MAT, setAmount, amountOf, stacksOf, KROPP, skickKrav } = SIM;
+    const { MAT, setAmount, amountOf, stacksOf, KROPP } = SIM;
     const s = createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
     const lagg = (farsk: boolean) => { setMat(s, {}); setAmount(s, 'fisk', 6); for (const a of stacksOf(s)) if (a.k === 'fisk') a.c = 0.2; if (farsk) setAmount(s, 'rotter', 6); };
     lagg(true); p.hunger = KROPP.hungrig - 0.01; MAT.anvand(s, p);
@@ -1305,7 +1305,7 @@ SCENARIER.svalt = {
     p.hunger = 0.02; const at = MAT.anvand(s, p);
     return [
       [`den som nyss blivit hungrig tar de färska rötterna (${tog.rotter}) och låter den skämda fisken ligga (${tog.fisk})`, tog.rotter > 0 && tog.fisk === 0],
-      [`finns bara skämd mat äter hen den ändå, sist i ordningen (${lat}, kravet på skicket ${skickKrav({ ...p, hunger: KROPP.hungrig - 0.01 } as SIM.Person).toFixed(2)})`, lat > 0],
+      [`finns bara skämd mat äter hen den ändå (${lat}): skicket drar ner poängen men spärrar inget (steg 15.1.207)`, lat > 0],
       [`den mycket hungrige äter den skämda fisken när inget bättre finns (${at})`, at > 0],
     ];
   },
