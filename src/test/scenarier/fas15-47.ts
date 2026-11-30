@@ -130,3 +130,56 @@ SCENARIER.banerbyte = {
     ];
   },
 };
+
+type K = SIM.Uppstallning['kampar'][number];
+const mk = (id: number, sida: 0 | 1, vapen: SIM.Vapen, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 20, smidighet: 10, skicklighet: 10, ...st }, vapen, klader: [], fart: 1, x: sida ? 11 : 9, y: 7, ...o });
+const stridar = (avsikt: SIM.Avsikt, k: K[], n: number, fro = 5) => Array.from({ length: n }, (_, i) => SIM.stridTillSlut(SIM.nyStrid({ avsikt, w: 20, h: 14, kampar: k }, i * 7919 + fro)));
+SCENARIER.merkesman = {
+  lang: true,
+  text: 'Steg 15.5.13: att bära banret är en roll i striden, och banret ger mod 0,1 till dem på bärarens sida inom 8 rutor, i registret MODGIVARE. Faller bäraren sjunker sidans mod, och den som tar upp det ger modet tillbaka och får anseende. Tre mot tre 200 gånger: sidan med ett baner flyr mer sällan, och modet sjunker när bäraren faller',
+  kor: () => {
+    const tre = (baner: boolean): K[] => [
+      mk(1, 0, 'kniv', { y: 5, ...(baner ? { baner: 0 as const } : {}) }, { mod: 6 }), mk(2, 0, 'kniv', { y: 7 }, { mod: 6 }), mk(3, 0, 'kniv', { y: 9 }, { mod: 6 }),
+      mk(4, 1, 'kniv', { y: 5 }, { mod: 8 }), mk(5, 1, 'kniv', { y: 7 }, { mod: 8 }), mk(6, 1, 'kniv', { y: 9 }, { mod: 8 }),
+    ];
+    const flyr = (sts: SIM.Strid[]) => sts.reduce((a, st) => a + st.logg.filter(r => (r.h === 'flykt' || r.h === 'ger' || r.h === 'avstar') && (r.a === 2 || r.a === 3)).length, 0);
+    const med = stridar('skada', tre(true), 200), utan = stridar('skada', tre(false), 200);
+    const upp = med.reduce((a, st) => a + st.logg.filter(r => r.h === 'banerUpp').length, 0), tas = med.reduce((a, st) => a + st.logg.filter(r => r.h === 'banerTas').length, 0), faller = med.reduce((a, st) => a + st.logg.filter(r => r.h === 'banerFaller').length, 0);
+    const traffad = (sts: SIM.Strid[]) => sts.reduce((a, st) => a + st.logg.filter(r => r.sl && r.b === 1).length, 0) / Math.max(1, sts.reduce((a, st) => a + st.logg.filter(r => r.sl && (r.b === 2 || r.b === 3)).length, 0));
+    // modet sjunker när bäraren faller: de andras mod direkt efter hens fall
+    const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(true) }, 3), st2 = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(false) }, 3);
+    for (const x of [st, st2]) { x.kampar.find(k => k.id === 1)!.blod = 0; SIM.stridSteg(x); }
+    const sjunk = st2.kampar.find(k => k.id === 2)!.modNu - st.kampar.find(k => k.id === 2)!.modNu;
+    // en vän står bredvid när bäraren faller och fienden är långt borta: hen tar upp banret och ger de andra modet tillbaka
+    const nara = SIM.nyStrid({ avsikt: 'skada', w: 30, h: 14, kampar: [mk(1, 0, 'kniv', { x: 5, y: 7, baner: 0 }), mk(2, 0, 'kniv', { x: 5, y: 8 }), mk(3, 0, 'kniv', { x: 5, y: 10 }), mk(4, 1, 'kniv', { x: 28, y: 7 }), mk(5, 1, 'kniv', { x: 28, y: 9 })] }, 11);
+    nara.kampar.find(k => k.id === 1)!.blod = 0; SIM.stridSteg(nara);
+    const efterFall = nara.kampar.find(k => k.id === 3)!.modNu;
+    for (let i = 0; i < 40 && !nara.logg.some(r => r.h === 'banerUpp'); i++) SIM.stridSteg(nara);
+    const tog = nara.kampar.find(k => k.baner === 0), tillbaka = nara.kampar.find(k => k.id === 3)!.modNu - efterFall;
+    // på kartan: den bybo som är bäst att bära banret och står nära tar det med sig, och har det i handen i striden
+    const s = SIM.cloneState(testBy(10));
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'baner');
+    const vuxna = SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const b = SIM.newTing(s, 'baner', 1, SIM.BYN); b.flagga = SIM.flaggaNu(s); b.x = vuxna[0].x; b.y = vuxna[0].y;
+    for (const p of vuxna) { p.x = b.x; p.y = b.y; }
+    for (const f of SIM.STRIDSTART) f(s, 'skada', [vuxna, []], { typ: 'rovare', egen: true, flock: 0 } as SIM.Efter);
+    const bast = [...vuxna].sort((x, y) => SIM.merkesVarde(s, y) - SIM.merkesVarde(s, x) || x.id - y.id)[0];
+    const bar = vuxna.find(p => p.id === b.hos), kb = bar && SIM.personKampe(s, bar, 1, 0, bar.x, bar.y);
+    // ett gäng från en by i världen har sin bys baner med sig
+    const vl = s.varld!, rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
+    SIM.rovarnaKommer(s, 3, true, undefined, undefined, rad);
+    const rov = SIM.rovarna(s, s.rovareFler?.length ? s.rovareFler[s.rovareFler.length - 1] : s.rovare!), gb = (s.gastTing ?? []).find(t => t.k === 'baner');
+    const rb = gb && rov.find(r => r.id === gb.agare), krb = rb && SIM.personKampe(s, rb, 9, 1, rb.x ?? 0, rb.y ?? 0);
+    return [
+      [`registret har banret (${Object.keys(SIM.MODGIVARE).join(', ')})`, !!SIM.MODGIVARE.baner && SIM.MODTAL.baner === 0.1 && SIM.MODTAL.banerRack === 8],
+      [`sidan med ett baner flyr och ger upp mer sällan (${flyr(med)} mot ${flyr(utan)} gånger på 200 strider)`, flyr(med) < flyr(utan)],
+      [`modet sjunker när bäraren faller (${sjunk.toFixed(2)} lägre)`, sjunk > 0.1],
+      [`banret föll ${faller} gånger på 200 strider och togs upp ${upp + tas} gånger (${upp} av en vän)`, faller > 0 && upp + tas > 0],
+      [`en vän bredvid tar upp banret (${tog?.namn ?? 'ingen'}) och ger de andra modet tillbaka (${tillbaka.toFixed(2)})`, tog?.id === 2 && tillbaka >= SIM.MODTAL.banerFaller - 0.05],
+      [`fienden går mot banret: bäraren träffas oftare än de andra (${traffad(med).toFixed(2)} mot ${traffad(utan).toFixed(2)} per träff på de två andra)`, traffad(med) > traffad(utan)],
+      [`den bästa bybon nära banret tar det med sig (${bar?.name ?? 'ingen'}, bäst: ${bast.name})`, !!bar && bar.id === bast.id],
+      [`bäraren har banret i handen och ingen sköld (baner ${kb?.baner}, sköld ${kb?.skold ?? 'ingen'})`, kb?.baner === 0 && !kb.skold],
+      [`gänget från ${rad.namn} har sin bys baner med sig (${gb?.flagga ? SIM.flaggText(gb.flagga) : 'inget'}), och den som bär det är merkesman`, !!gb && SIM.flaggNyckel(gb.flagga!) === SIM.flaggNyckel(SIM.radFlagga(vl, rad)) && krb?.baner === 1],
+    ];
+  },
+};

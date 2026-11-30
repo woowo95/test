@@ -166,6 +166,8 @@ export function skickaRovare(s: State, n: number): { ok: boolean; text: string }
 // men går annars som en vanlig flock
 // Rövare kommer bara när en by eller ett läger i världen skickar dem (steg 11.6.20, plundringen i byhandling.ts), med så många som
 // flocken där är; klan = -1 är ett gäng utan klan
+// det ett gäng från en by i världen tar med sig utöver vapnen, en rad per system (banret, steg 15.5.13, baner.ts)
+export const ROVARRUST: ((s: State, by: VarldRad, folk: Person[]) => void)[] = [];
 export function rovarnaKommer(s: State, tvinga: number, direkt?: boolean, klan?: number, vilka?: ({ namn: string; sex: 'm' | 'k' } | undefined)[], ur?: VarldRad) { // vilka: de som gav sig av på färden (steg B.39); ur: raden som skickade dem (steg B.70)
   // en ny flock kan komma medan en annan är på kartan (steg 8.7.18): den går samtidigt med den (rovareFler, rovarSteg)
   const forra = s.rovare;
@@ -199,7 +201,7 @@ export function rovarnaKommer(s: State, tvinga: number, direkt?: boolean, klan?:
   // annars klanens by
   const hemby = ur ?? (k?.rad !== undefined && s.varld ? radNr(s.varld, k.rad) : undefined);
   if (hemby?.sort === 'rovarlager') LAGERKROK.bevapna(s, hemby, folk.map(id => gastAv(s, id)!));
-  else if (hemby) LAGERKROK.bevapnaBy(s, hemby, folk.map(id => gastAv(s, id)!));
+  else if (hemby) { LAGERKROK.bevapnaBy(s, hemby, folk.map(id => gastAv(s, id)!)); for (const f of ROVARRUST) f(s, hemby, folk.map(id => gastAv(s, id)!)); }
   folk.forEach((id, j) => { const g = gastAv(s, id)?.gast; if (g) g.fil = j - (folk.length - 1) / 2; }); // var sin fil bredvid de andra (steg 10.2.25)
   const nr = s.rovarNr = (s.rovarNr ?? 0) + 1;
   // testläget (steg 9.2.103): gänget rastar ROVARE.testVanta minuter i stället för den vanliga väntan
@@ -922,6 +924,12 @@ function nastaHog(s: State, r: Person): { x: number; y: number } | undefined {
 export function stulenKarta(s: State, r: Person, t: Ting) { for (const x of t.skrift?.platser ?? []) larOrt(s, r, x.nr, x.v, SKRIFT.kartaC, { t: x.t }); }
 // det som händer när flocken tar ett ting av slaget, en rad per slag som har något eget (byns baner, steg 15.5.14, baner.ts)
 export const ROVAT: Record<string, (s: State, f: Rovarflock, t: Ting) => void> = {};
+// rövaren r i flocken f tar tinget t ur byn (det byte hen bär hem), som i taEn
+export function rovarTarTing(s: State, f: Rovarflock, r: Person, t: Ting) {
+  s.ting = tingOf(s).filter(q => q !== t);
+  (gr(r).bar ??= {})[t.k] = (gr(r).bar![t.k] ?? 0) + 1; (f.tagit ??= {})[t.k] = (f.tagit[t.k] ?? 0) + 1;
+  count(s, 'rovat'); ROVAT[t.k]?.(s, f, t);
+}
 function taEn(s: State, f: Rovarflock, r: Person, iRack = false) {
   const gavUpp = living(s).some(p => p.task?.act === 'fly' && ageOf(p, s.now) >= ALDER.vuxen); // att fly är att ge upp (steg 8.7.17)
   const bar = ROVARE.bar * (gavUpp ? ROVARE.gerUpp : 1), vikt = lastAv(r);

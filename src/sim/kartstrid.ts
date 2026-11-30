@@ -153,7 +153,13 @@ function overraskad(s: State, p: Person, efter: Efter | undefined): { overraskad
   return ja ? { overraskad: STRID.overraskSek } : {};
 }
 // en strid börjar mellan två sidor av folk, där de står. Den stegas sedan med byn (kartStridSteg)
+// det som händer med ting och personer när striden börjar, när en rad kommer i loggen och när den är slut, en rad per system som
+// har något eget (banret och merkesmannen, steg 15.5.13, baner.ts): STRIDSTART före uppställningen, STRIDLOGG per händelse, STRIDSLUT
+export const STRIDSTART: ((s: State, avsikt: Avsikt, sidor: [Person[], Person[]], efter?: Efter) => void)[] = [];
+export const STRIDLOGG: Partial<Record<string, (s: State, g: KartStrid, r: Strid['logg'][number]) => void>> = {};
+export const STRIDSLUT: ((s: State, g: KartStrid) => void)[] = [];
 export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Person[]], orsak: string, efter?: Efter, djur: DjurMed[] = []): KartStrid {
+  for (const f of STRIDSTART) f(s, avsikt, sidor, efter);
   const lek = lekAv(avsikt), sport = sportAv(avsikt);
   const kampar: Uppstallning['kampar'] = sidor.flatMap((sida, sd) => sida.map(p => ({ ...personKampe(s, p, 0, sd as 0 | 1, p.x, p.y), ...flyMal(s, p), ...overraskad(s, p, efter) })));
   for (const d of djur) { const [fly, ...andra] = kanterna(d.k.x, d.k.y); kampar.push({ ...d.k, fly: d.k.fly ?? fly, flyAndra: d.k.fly ? undefined : andra }); } // djuren (steg 10.1.17): de flyr mot kartans kant
@@ -263,6 +269,7 @@ export function kartStridSteg(s: State, dtSec: number) {
       skiljSteg(s, g);
       const n0 = st.logg.length;
       iVarlden(v, () => stridSteg(st)); stridProv.steg?.(s, g);
+      for (let i = n0; i < st.logg.length; i++) STRIDLOGG[st.logg[i].h]?.(s, g, st.logg[i]);
       if (stridBild.pa) tillBilden(g, n0);
       // ... och efter det
       for (const k of st.kampar) {
@@ -321,6 +328,7 @@ function avslutad(s: State, g: KartStrid, vinnare: 0 | 1 | -1) {
 export const stridProv: { slut?: (s: State, g: KartStrid) => void; steg?: (s: State, g: KartStrid) => void } = {};
 function kartStridSlut(s: State, g: KartStrid) {
   stridProv.slut?.(s, g);
+  for (const f of STRIDSLUT) f(s, g);
   const st = g.st, lek = lekAv(st.avsikt), vinnare = st.slut!.vinnare;
   const sidor = ([0, 1] as const).map(sd => st.kampar.filter(k => k.sida === sd).map(k => personAv(s, k)).filter((p): p is Person => !!p)) as [Person[], Person[]];
   const namn = (sd: 0 | 1) => lista(sidor[sd].map(loggNamn));

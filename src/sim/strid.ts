@@ -375,6 +375,9 @@ export const STRIDHANDELSER = {
   skyddar: { tecken: '🛡', namn: 'Kliver emellan' },
   ledareFaller: { tecken: '😱', namn: 'Ledaren föll' },
   hersirFaller: { tecken: '😨', namn: 'Hersiren föll' }, // steg 15.5.10
+  banerFaller: { tecken: '😱', namn: 'Banret föll' }, // merkesmannen (steg 15.5.13)
+  banerUpp: { tecken: '🤲', namn: 'Tar upp banret' },
+  banerTas: { tecken: '🤲', namn: 'Tar fiendens baner' },
   kommer: { tecken: '🏃', namn: 'Kommer till' }, // steg 6.6.10
   dod: { tecken: '💀', namn: 'Död' },
   slut: { tecken: '🏁', namn: 'Striden är slut' },
@@ -410,7 +413,7 @@ export interface Kampe {
   haller?: true; vantar?: true; ifatt?: true; vada?: number; // håller avståndet, väntar på fritt läge, blev ifattsprungen utan reserv, vådaträffar
   tung?: number; // steg 3.7.8: bördan (det hen bär genom vad hen orkar, 0–1) ...
   ligger?: number; bocker?: number; later?: number; // ... sekunder kvar på marken och kvar av att böja sig ner, den hen låter resa sig
-  fallT?: number; /* stridens tid när hen föll eller började fly */ gast?: 1; /* en gäst (rövare, handlare, främling), inte en bybo */ ledare?: 'fram' | 'bak'; hersir?: true; /* byns hersir (steg 15.5.10, MODGIVARE) */ skyddar?: number; // steg 3.7.12: byns ledare (går först eller står bakom), och ledaren (kämpens id) som vännen skyddar
+  fallT?: number; /* stridens tid när hen föll eller började fly */ gast?: 1; /* en gäst (rövare, handlare, främling), inte en bybo */ ledare?: 'fram' | 'bak'; hersir?: true; /* byns hersir (steg 15.5.10, MODGIVARE) */ baner?: 0 | 1; /* bär banret för sidan 0 eller 1 (merkesmannen, steg 15.5.13) */ skyddar?: number; // steg 3.7.12: byns ledare (går först eller står bakom), och ledaren (kämpens id) som vännen skyddar
   kryper?: number; // steg 3.7.19: hen kan inte gå och kryper undan; rutorna hen krupit
   fly?: { x: number; y: number }; // steg 9.2.76: dit hen flyr (rutor på platsen), i stället för mot närmaste kanten
   flyAndra?: { x: number; y: number }[]; flyVag?: { t: number; x: number; y: number; v?: number /* hållet när ingen tillflykt går att nå (steg B.61) */; m?: { x: number; y: number } }; // andra tillflykter när vägen dit är stängd, och vägen hen valt just nu: dit hen går och tillflykten (steg B.31)
@@ -424,6 +427,7 @@ export interface StridRad { t: number; h: Handelse; a?: number; b?: number; d?: 
 export interface Strid {
   avsikt: Avsikt; t: number; w: number; h: number; r: number; vind: number; dimma: number; // vind = blåsten 0–1 och dimma = dimman 0–1 (vädret)
   halt: number; marken: { v: Vapen; x: number; y: number; av: number }[]; // halkan 0–1 och vapnen som tappats (steg 3.7.8)
+  banret?: { x: number; y: number; sida: 0 | 1 }[]; // banren som ligger på marken och vems de är (merkesmannen, steg 15.5.13)
   hinder?: Hinder[]; // väggarna på platsen (steg 3.7.20)
   kampar: Kampe[]; logg: StridRad[];
   karta?: true; // striden sker på kartans rutor (steg 10.1.4, kartstrid.ts): x och y är kartans, och väggarna och vattnet är världens
@@ -526,7 +530,8 @@ function valjMal(st: Strid, k: Kampe) {
     const vanner = st.kampar.reduce((a, o) => a + (o !== k && o.sida === k.sida && iStrid(o) && o.mal === m.id ? 1 : 0), 0);
     const van = fri && iStrid(m) && m.mal !== undefined && m.mal !== k.id && !m.hjalp ? st.kampar.find(o => o.id === m.mal && o.sida === k.sida && iStrid(o)) : undefined; // vännen fienden slåss med
     const d = dist(k, m) - (van ? STRID.vanNod * nodAv(van) : 0) + (m.lage === 'nere' ? 2 : 0) - (iStrid(m) && m.mal !== undefined && m.mal !== k.id ? STRID.ringa : 0) + STRID.trangsel * vanner - (k.mal === m.id ? STRID.malKvar : 0) + (dist(k, m) < STRID.platsNara && !platsVid(st, k, m) ? STRID.utanPlats : 0) - (led && m.mal === led.id && dist(m, led) <= STRID.skyddVakt ? STRID.skyddMal : 0); // vännen går hellre mot den som anfaller ledaren (steg 3.7.12); // den som står är farligare än den som ligger, den som slåss med en annan lockar mindre, och den som redan har många mot sig väljs helst inte (steg B.6)
-    if (d < bd) { bd = d; bast = m; }
+    const dd = d - (m.baner !== undefined && m.baner === m.sida && iStrid(m) ? MODTAL.banerMal : 0); // banret är värt mest att fälla (steg 15.5.13)
+    if (dd < bd) { bd = dd; bast = m; }
   }
   return bast;
 }
@@ -779,6 +784,7 @@ function falla(st: Strid, k: Kampe, h: 'nere' | 'dod' | 'ger' | 'flykt', rad: Ha
   const mg = modRad(k); // den som gav mod (MODGIVARE, steg 15.5.10)
   if (h === 'nere' || h === 'dod' || (h === 'flykt' && sortAv(k).flock)) for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.modVan + (mg ? mg.faller() : 0) + (sortAv(k).flock ? STRID.flock : 0);
   if (mg?.h && (h === 'nere' || h === 'dod') && !AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: mg.h, a: k.id }); // steg 3.7.12
+  if (k.baner !== undefined && h !== 'flykt') tappaBaner(st, k, mg?.h !== 'banerFaller'); // den som faller eller ger upp tappar banret; den som flyr tar det med sig (steg 15.5.13)
 }
 // någon går emellan (steg 10.1.4): de som står slutar slåss, och striden tar slut utan vinnare
 export function skilj(st: Strid) { for (const k of st.kampar) if (iStrid(k)) { k.lage = 'ger'; k.mal = undefined; st.logg.push({ t: st.t, h: 'skild', a: k.id }); } }
@@ -1086,6 +1092,31 @@ function hamtaSteg(st: Strid, k: Kampe, dt: number): boolean {
   if (gd <= 0.6) k.bocker = STRID.plocka; else ga(st, k, g.x, g.y, farten(k) * dt);
   return true;
 }
+// ---------- banret i striden (merkesmannen, steg 15.5.13, Striden i detalj: Merkesmannen) ----------
+// Den som bär banret håller det i ena handen (ingen sköld) och ger mod genom raden baner i MODGIVARE. Faller hen eller ger upp
+// blir banret en sak på marken (Strid.banret), och modet sjunker för sidan (raden banerFaller). Den som står närmast och inte
+// har en fiende närmare än banret tar upp det: en på samma sida bär det vidare och ger de andra modet tillbaka, en fiende tar det
+function tappaBaner(st: Strid, k: Kampe, logga: boolean) {
+  (st.banret ??= []).push({ x: k.x, y: k.y, sida: k.baner! });
+  if (logga && !AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: 'banerFaller', a: k.id });
+  k.baner = undefined;
+}
+function banerSteg(st: Strid, k: Kampe, dt: number): boolean {
+  if (!st.banret?.length || k.baner !== undefined || k.djur || k.hjalp || k.vapen === 'hand' && AVS[st.avsikt].vapen && !sortAv(k).naturligt && k.reserv) return false;
+  let g: NonNullable<Strid['banret']>[number] | undefined, gd = STRID.hamta;
+  for (const b of st.banret) {
+    const d = Math.hypot(b.x - k.x, b.y - k.y);
+    if (d > gd || st.kampar.some(q => q !== k && iStrid(q) && !q.djur && !q.hjalp && q.baner === undefined && Math.hypot(q.x - b.x, q.y - b.y) < d - 1e-9)) continue; // den som står närmast tar det, vän eller fiende
+    gd = d; g = b;
+  }
+  if (!g) return false;
+  if (gd > 0.6) { ga(st, k, g.x, g.y, farten(k) * dt); return true; }
+  st.banret.splice(st.banret.indexOf(g), 1);
+  k.baner = g.sida; k.skold = undefined; k.skoldJarn = undefined; // banret i ena handen
+  if (g.sida === k.sida) { for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu += MODTAL.banerFaller; st.logg.push({ t: st.t, h: 'banerUpp', a: k.id }); }
+  else st.logg.push({ t: st.t, h: 'banerTas', a: k.id });
+  return true;
+}
 function plocka(st: Strid, k: Kampe) {
   let i = -1, bd = 0.8;
   st.marken.forEach((o, j) => { const d = Math.hypot(o.x - k.x, o.y - k.y); if (d <= bd) { bd = d; i = j; } });
@@ -1127,12 +1158,17 @@ export const MODTAL = balans('modgivare', {
   hersir: 0.1, // hersiren ger så här mycket mod ...
   hersirRack: 5, // ... till dem på sin sida inom så här många rutor (samma avstånd som ledarens följe skyddar ledaren inom, STRID.skyddVakt) ...
   hersirFaller: 0.2, // ... och modet sjunker så här mycket för hela sidan när hen faller
+  baner: 0.1, // banret ger så här mycket mod (merkesmannen, steg 15.5.13) ...
+  banerRack: 8, // ... till dem på bärarens sida inom så här många rutor ...
+  banerFaller: 0.2, // ... modet sjunker så här mycket för hela sidan när bäraren faller, och kommer tillbaka när någon tar upp det
+  banerMal: 1.5, // fienden går gärna mot den som bär banret: hen väljs som om hen stod så här många rutor närmare
 });
 interface Ger { k: Kampe; mod: number; rack?: number; sjalv?: true }
 export interface ModgivareDef { namn: string; ar: (k: Kampe) => boolean; mod: (k: Kampe) => number; rack?: () => number; sjalv?: true; faller: () => number; h?: Handelse }
 export const MODGIVARE: Record<string, ModgivareDef> = {
   ledare: { namn: 'Ledaren', ar: k => !!k.ledare, mod: k => k.ledare === 'fram' ? STRID.ledFram : STRID.ledBak, sjalv: true, faller: () => STRID.ledFaller, h: 'ledareFaller' }, // steg 3.7.12
   hersir: { namn: 'Hersiren', ar: k => !!k.hersir, mod: () => MODTAL.hersir, rack: () => MODTAL.hersirRack, faller: () => MODTAL.hersirFaller, h: 'hersirFaller' }, // steg 15.5.10
+  baner: { namn: 'Banret', ar: k => k.baner !== undefined && k.baner === k.sida, mod: () => MODTAL.baner, rack: () => MODTAL.banerRack, faller: () => MODTAL.banerFaller, h: 'banerFaller' }, // merkesmannen (steg 15.5.13)
 };
 const MG = MODGIVARE;
 export const MODGIVARE_LIST = Object.keys(MODGIVARE);
@@ -1236,6 +1272,7 @@ export function stridSteg(st: Strid) {
     // den som ligger reser sig, och den som böjt sig ner tar upp vapnet (steg 3.7.8)
     if (k.ligger) { k.ligger -= dt; if (k.ligger <= 0) { k.ligger = undefined; st.logg.push({ t: st.t, h: 'upp', a: k.id }); } continue; }
     if (k.bocker) { k.bocker -= dt; if (k.bocker <= 0) { k.bocker = undefined; plocka(st, k); } continue; }
+    if (banerSteg(st, k, dt)) continue; // ett baner på marken tas upp (steg 15.5.13)
     if (hamtaSteg(st, k, dt)) continue;
     if (raddaSteg(st, k, dt)) continue; // en blödande vän går före (steg 9.5.18)
     if (k.hjalp) { // hjälparen slåss inte: hen står bakom vännerna, sett från fienden (steg 9.5.20 och B.14), och går undan från den som kommer nära
@@ -1371,6 +1408,9 @@ export function stridText(st: Strid, r: StridRad): string {
     case 'skyddar': return `${a} kliver emellan och tar slaget som var menat för ${b}, ledaren.`;
     case 'ledareFaller': return `Ledaren ${a} har fallit, och modet sjunker hos de andra.`;
     case 'hersirFaller': return `Hersiren ${a} har fallit, och modet sjunker hos de andra.`;
+    case 'banerFaller': return `${a} föll med banret, och modet sjunker hos de andra.`;
+    case 'banerUpp': return `${a} tar upp banret och bär det vidare. De andra får modet tillbaka.`;
+    case 'banerTas': return `${a} tar fiendens baner.`;
     case 'dod': return `${a} dör.`;
     case 'slut': return st.slut?.vinnare === -1 ? 'Striden är slut utan att någon sida vann.' : `Striden är slut. ${sidaNamn(st, st.slut!.vinnare as 0 | 1)} vann.`;
   }
@@ -1485,9 +1525,11 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
   for (const t of [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)]) if (t.k === vapen || t.k === reserv) kv[t.k] = Math.max(kv[t.k] ?? 0, STRID.kvSkada[kvOf(t)]);
   for (const k in kv) if (kv[k] === 1) delete kv[k];
   const kan: Record<string, number> = {}; for (const id of SVARA_SLAG) if (kn(p, id) > 0) kan[id] = kn(p, id); // de svåra slagen (steg 15.5.6)
+  // banret hen bär för sin sida (merkesmannen, steg 15.5.13): i ena handen, så skölden blir kvar. Ett baner byn tagit är ett byte
+  const banret = [...ownedBy(s, p).filter(egen), ...allaTing(s).filter(t => t.hos === p.id)].some(t => t.k === 'baner' && (t.trofe === undefined || !!p.gast && t.agare === p.id)); // gängets eget baner bär sin bys nummer (baner.ts)
   return {
     ...(Object.keys(kan).length ? { kan } : {}),
-    emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, har, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) ? true : undefined, klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
+    emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, har, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) && !banret ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) && !banret ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
     st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p) },
   };
 }

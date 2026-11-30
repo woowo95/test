@@ -6,17 +6,22 @@
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).
 import { balans } from './balans';
 import { DAY, HOUR, type Person, type State } from './typer';
-import { type Ting, newTing, tingOf } from './agande';
+import { type Ting, allaTing, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
 import { flaggaNu, flaggText, radFlagga } from './flagga';
-import { count, forstaGang, living, log, soverNu } from './folk';
+import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { kronika } from './historik';
 import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
 import { byHandelse } from './byrel';
 import { roomAt } from './byggnad';
-import { ROVAT } from './rovare';
+import { ROVAT, ROVARRUST, rovarFlockar, rovarTarTing } from './rovare';
+import { STRIDLOGG, STRIDSLUT, STRIDSTART, type KartStrid } from './kartstrid';
+import { AVSIKTER } from './strid';
+import { BYSORTER } from './radtal';
+import { ledareOf } from './styre';
+import { anseende, handelse } from './rykten';
 import { GJORD } from './redskap';
 import { hotNu } from './forradsmal';
 import { laggTillProjekt, PROJEKT } from './projekt';
@@ -31,6 +36,9 @@ export const BANER = balans('baner', {
   forlustDygn: 10, // ... på så här många dygn (år i spelet)
   skam: -0.15, skamTim: 48, // tanken hos var och en i byn när fienden tog byns baner: styrkan och hur många timmar
   stolt: 0.06, stoltTim: 3, // tanken hos den som ser ett baner byn tagit: styrkan och hur många timmar
+  nara: 15, // merkesmannen (steg 15.5.13): den som går ut i striden inom så här många rutor från banret kan ta det med sig ...
+  vMod: 1, vLojal: 1, vAnseende: 1, // ... och den som tar det väljs efter modet (/ 20), lojaliteten mot ledaren (/ 100) och anseendet, gånger detta
+  hittaR: 1.5, // ett baner på marken hör till kämpen som tar upp det inom så här många rutor
 });
 // det som står på spel med banret, i silver: banrets värde gånger hotet och Fejd
 export const banerSpel = (s: State) => grundvarde('baner') * (BANER.hot * hotNu(s) + BANER.fejd * clamp(s.seder?.v.fejd ?? 0, 0, 1) + BANER.forlust * forlustNu(s));
@@ -113,3 +121,65 @@ export function banerTimme(s: State) {
 }
 // rövarna tar byns baner (taEn i rovare.ts): flocken kom från byn f.ur
 ROVAT.baner = (s, f, t) => banerTaget(s, t, f.ur);
+
+// ---------- merkesmannen (steg 15.5.13, Striden i detalj: Merkesmannen) ----------
+// Att bära banret är en roll i striden, vald som de andra rollerna efter modet, lojaliteten och anseendet. Den som bär det har
+// det i handen (Kampe.baner, personKampe i strid.ts) och ger mod genom raden baner i MODGIVARE. Faller bäraren blir banret en sak
+// på marken, och den som tar upp det bär det vidare: en bybo får anseende (handelse banerUpp), en fiende tar det som byte
+// (banerTaget och banerTrofe ovan). Ett gäng från en by i världen har sin bys baner med sig, och den modigaste bär det.
+// merkesmannens värde: modet, lojaliteten mot ledaren och anseendet
+export function merkesVarde(s: State, p: Person) {
+  const led = ledareOf(s), op = led && led !== p ? s.rels[relKey(p.id, led.id)]?.op ?? 0 : led === p ? 100 : 0;
+  return BANER.vMod * stat(p, 'mod', s.now) / 20 + BANER.vLojal * op / 100 + BANER.vAnseende * anseende(s, p.id).a;
+}
+// byns eget baner som hänger och ingen bär
+const hangande = (s: State) => banerOf(s).find(t => t.trofe === undefined && t.hos === undefined && t.bar === undefined && t.lass === undefined && t.x !== undefined && t.y !== undefined);
+// striden börjar mot ett gäng utifrån: den bybo som är bäst att bära banret och står nära nog tar det med sig
+STRIDSTART.push((s, avsikt, sidor, efter) => {
+  if (efter?.typ !== 'rovare' || (AVSIKTER[avsikt] as { lek?: true }).lek) return;
+  const t = hangande(s);
+  if (!t) return;
+  const kan = sidor[0].filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen && Math.hypot(p.x - t.x!, p.y - t.y!) <= BANER.nara);
+  const p = kan.sort((a, b) => merkesVarde(s, b) - merkesVarde(s, a) || a.id - b.id)[0];
+  if (!p) return;
+  t.hos = p.id; count(s, 'merkesman');
+});
+// ett gäng från en by har sitt baner med sig: den modigaste bär det
+ROVARRUST.push((s, by, folk) => {
+  const vl = s.varld;
+  if (!vl || !BYSORTER[by.sort].folk) return;
+  const p = [...folk].sort((a, b) => stat(b, 'mod', s.now) - stat(a, 'mod', s.now) || a.id - b.id)[0];
+  if (!p) return;
+  const t: Ting = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: 1, agare: p.id, flagga: radFlagga(vl, by), trofe: by.nr };
+  (s.gastTing ??= []).push(t);
+});
+// banret i strid: tinget som kämpen k bär, och det som ligger på marken nära k
+const kampe = (g: KartStrid, id?: number) => g.st.kampar.find(k => k.id === id);
+const burnaBaner = (s: State, pid?: number) => pid === undefined ? undefined : allaTing(s).find(t => t.k === 'baner' && t.hos === pid);
+const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t => t.k === 'baner' && t.hos === undefined && t.x !== undefined && t.y !== undefined && Math.hypot(t.x - k.x, t.y - k.y) <= BANER.hittaR).sort((a, b) => Math.hypot(a.x! - k.x, a.y! - k.y) - Math.hypot(b.x! - k.x, b.y! - k.y))[0];
+// gängets baner (ett gästting) hör till byn med numret trofe
+const ganget = (t: Ting) => t.id < 0;
+// bäraren föll: banret ligger där hen föll
+STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; t.x = k.x; t.y = k.y; };
+// någon på samma sida tog upp det och bär det vidare; en bybo får anseende
+STRIDLOGG.banerUpp = (s, g, r) => {
+  const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);
+  if (!k || !p || !t) return;
+  if (ganget(t)) t.agare = p.id; t.hos = p.id;
+  if (!p.gast) { handelse(s, p, 'banerUpp'); count(s, 'banerUpp'); }
+};
+// en fiende tog det: en bybo tar gängets baner som byte, och en rövare tar byns
+STRIDLOGG.banerTas = (s, g, r) => {
+  const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);
+  if (!k || !p || !t) return;
+  if (ganget(t) && !p.gast) { s.gastTing = (s.gastTing ?? []).filter(q => q !== t); const nt = banerTrofe(s, t.trofe, undefined, p); if (t.flagga) nt.flagga = t.flagga; nt.hos = p.id; return; }
+  if (!ganget(t) && p.gast && g.efter?.typ === 'rovare') { const f = rovarFlockar(s).find(x => x.id === (g.efter as { flock?: number }).flock); if (f) rovarTarTing(s, f, p, t); }
+};
+// striden är slut: ett gängs baner som ligger kvar på marken när byn vunnit tas som byte
+STRIDSLUT.push((s, g) => {
+  if (g.efter?.typ !== 'rovare' || g.st.slut?.vinnare !== 0) return;
+  for (const t of (s.gastTing ?? []).filter(q => q.k === 'baner' && q.hos === undefined && q.x !== undefined)) {
+    s.gastTing = s.gastTing!.filter(q => q !== t);
+    const nt = banerTrofe(s, t.trofe); if (t.flagga) nt.flagga = t.flagga; nt.x = t.x; nt.y = t.y;
+  }
+});
