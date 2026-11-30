@@ -8,7 +8,7 @@ import { nagonEld } from './eld';
 // Medan den torkar och bränns (t.ler) är den inte färdig och går inte att använda
 import { balans } from './balans';
 import { tingOf, Ting, ingenHar } from './agande';
-import { villAv } from './forradsmal';
+import { arMaterial, villAv, villHaAv } from './forradsmal';
 import { krukaHemma, pyntLust, pyntOf, sittAt, sovrum, stationAt } from './stationer';
 import { temperature, vaderNu } from './vader';
 import { ALDER, ageOf, count, forstaGang, living, log, ovning, annanGor } from './folk';
@@ -134,7 +134,9 @@ const ledigKruka = (s: State, p: Person) => tingOf(s).find(q => q.agare === p.id
 // poängen för växten g i p:s kruka
 export function krukPoang(s: State, p: Person, g: GrodaSlag) {
   const d = GRODOR[g] as GrodaDef;
-  return d.blom ? pyntLust(s, p) * ORTKRUKA.blomVikt : clamp(1 - amountOf(s, d.sak) / ORTKRUKA.ortMal, 0, 1);
+  if (d.blom) return pyntLust(s, p) * ORTKRUKA.blomVikt;
+  const mal = arMaterial(d.sak) ? villHaAv(s, d.sak) : ORTKRUKA.ortMal; // en ört med ett förrådsmål (bolmörten, steg 15.6.2) väger efter det, de andra efter ORTKRUKA.ortMal
+  return mal > 0 ? clamp(1 - amountOf(s, d.sak) / mal, 0, 1) : 0;
 }
 const krukVal = (s: State, p: Person, finns: (g: GrodaSlag) => boolean) => {
   let bast: GrodaSlag | undefined, bv = -1;

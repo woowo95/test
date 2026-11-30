@@ -149,6 +149,7 @@ interface Materialmal {
   // av sig självt; de andra hämtas när ett projekt eller bygge behöver dem (s.projektSaknar)
 }
 const fargVill = (s: State, k: string) => living(s).some(p => knows(p, 'fargning')) ? fargKrok.vaxter[k] ?? 0 : 0;
+const bolmortVill = (s: State, n: number) => living(s).some(p => knows(p, 'ortkok')) ? n : 0;
 const tand = (s: State) => s.fire.lit ? TROSKEL.tandVill : TROSKEL.tandVillSlocknad; // tändmaterialet invånarna vill ha
 const harNaver = (s: State) => amountOf(s, 'naver') >= TROSKEL.tandBrist || nTools(s, 'kniv') + nTools(s, 'yxa') > 0 && amountOf(s, 'ved') >= 1;
 export const MATERIALMAL = {
@@ -163,7 +164,8 @@ export const MATERIALMAL = {
   byggsten: { min: stenTillPlan },
   // färgväxterna (steg 13.3.2, farg.ts): så mycket som ett bad tar, när någon kan färga
   mara: { min: s => fargVill(s, 'mara') }, vejde: { min: s => fargVill(s, 'vejde') }, krapp: { min: s => fargVill(s, 'krapp') },
-  bolmort: { min: () => 2, buffert: true }, bolmortsdryck: { min: () => 1, buffert: true }, bolmortsol: { min: () => 1, buffert: true }, // bolmörten, drycken av den och ölet med den (steg 15.6.2)
+  // bolmörten, drycken av den och ölet med den (steg 15.6.2): när någon kan koka den i örtköket, som färgväxterna när någon kan färga
+  bolmort: { min: s => bolmortVill(s, 2), buffert: true }, bolmortsdryck: { min: s => bolmortVill(s, 1), buffert: true }, bolmortsol: { min: s => bolmortVill(s, 1), buffert: true },
   flugsvamp: { min: () => 1, buffert: true }, // flugsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i steg.ts)
   lera: { min: () => 0 }, // leran till krukorna är det krukans projekt saknar (projektSaknar, steg 13.8.12)
   // steg 10.2.12: det som görs och tas av förrådet följer också förbrukningen; minst en (en att börja med, innan något använts)
