@@ -2374,8 +2374,10 @@ SCENARIER.utvagar = {
   text: 'När någon blir långsam (steg 11.5.17, UTVAGAR i resa.ts): ledaren väger utvägarna (åka på vagnen, rida på ett djur, bår, släppa utrustning, rasta, vända, lämna personen, fortsätta) med en poäng: resans värde minus dygnen i den fart utvägen ger minus det den kostar. Med en häst rider den skadade, med tre friska bärs hen på en bår, en kall ledare lämnar den hen inte tycker om, och det som släpps blir en gömma på kartan som ligger kvar 20 dygn',
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50);
-    const hb = SIM.byPlats(vl0, vl0.huvud!)!;
-    const mal = langstaMal(s0, hb);
+    const hb = SIM.byPlats(vl0, vl0.huvud!)!, w0 = SIM.varldMark(s0)!;
+    // det längsta målet inom tre dygn: de nya testbyarnas längsta mål ligger tolv dygn bort, och så lång väg i bårens fart är
+    // inte värd resan (ledaren vänder då, med rätta)
+    const mal = langstaMal(s0, hb, p => (SIM.vagDygn(s0, hb.y * w0.w + hb.x, p.y * w0.w + p.x)?.dygn ?? Infinity) <= 3);
     const ny = (antal: number, o: { hast?: boolean; pack?: Record<string, number> } = {}) => {
       const s = SIM.cloneState(s0), folk = vuxna.slice(0, antal).map(q => s.people.find(x => x.id === q.id)!);
       const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(s.varld!, sl, q);
@@ -2390,7 +2392,8 @@ SCENARIER.utvagar = {
         delete (d as { dog?: number }).dog; (s.tamdjur ??= []).push(d); SIM.djurMed(sl, d.id);
       }
       // den sista bröt båda benen
-      const sk = folk[antal - 1]!; for (const del of ['benV', 'benH'] as const) SIM.skada(s, sk, del, 'benbrott', 0.9, 'olycka', 'på resan');
+      // (slutna brott: ett öppet brott är ett stort sår, och den som förblöder prövar inte båren)
+      const sk = folk[antal - 1]!; SIM.HALSA_PROV.grov = true; try { for (const del of ['benV', 'benH'] as const) SIM.skada(s, sk, del, 'benbrott', 0.9, 'olycka', 'på resan'); } finally { SIM.HALSA_PROV.grov = false; }
       return { s, sl, folk, sk };
     };
     const forst = (x: { s: SIM.State; sl: SIM.Sallskap }) => SIM.utvagVal(x.s, x.sl)?.val[0]?.id;
