@@ -1,4 +1,4 @@
-import { pabudGanger } from './styre';
+import { PAB, pabudGanger } from './styre';
 import { antal, iMening, stor, husIMening } from './ord';
 import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
@@ -96,7 +96,7 @@ export const BYGGNADER = {
   forrad: {
     namn: 'Förrådshus', ikon: '📦', behov: 'Maten ruttnar eller förrådet är fullt: under tak ruttnar och slits det mindre', fara: false, vikt: 2, lager: true,
     // en tom sovsal någon annanstans tar inte bort behovet (steg 12.1.18)
-    akut: s => forradBehov(s),
+    akut: s => { const a = forradBehov(s); return { ...a, v: a.v * pabudGanger(s, 'bygg_forrad', PAB.byggSort) }; }, // Byggordningen (steg 15.4.7)
     namnFor: (_s, _w, _h, same) => same ? `Förrådshus ${same + 1}` : 'Förrådshuset',
   },
   familjehus: {

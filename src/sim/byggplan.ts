@@ -24,7 +24,7 @@ import { paMyr } from './myr';
 import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser, torkUte, vedUte } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
-import { ledareOf } from './styre';
+import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad } from './projekt';
 import { ARBETE, formogenheter, grundvarde, husVarde, rikedom, varuVarde } from './varde';
 import { BYGG, VAGGVAL, tillbaka, tramat } from './bygg';
@@ -551,7 +551,7 @@ export function skadatVal(s: State, h: Hus, okAt: (i: number) => boolean): Skada
   if (!ras.length) return undefined;
   const r = ras.length / Math.max(1, bits.filter(b => b.k === 'vagg').length), vikt = 1 + PLAN.rasLage * r, varde = (L: number) => 1 + (L - 1) * vikt;
   const stannaK = ritningKostnad(ras.map(b => ({ x: b.x, y: b.y, m: b.m })));
-  const ut: SkadatVal = { hus: h, rasat: r, stanna: varde(lage(s, h)) / Math.max(PROJEKT_TAL.minKostnad, stannaK), flytta: 0 };
+  const ut: SkadatVal = { hus: h, rasat: r, stanna: varde(lage(s, h)) / Math.max(PROJEKT_TAL.minKostnad, stannaK) / (1 + Math.max(0, pabud(s, 'riv'))), flytta: 0 }; // Riv det förfallna: lusten att riva det rasade växer (steg 15.4.7)
   const at = siteFor(s, h.w, h.h, okAt), e = eldPlats(s);
   if (!at) return ut;
   const paElden = rektAvstand(e.x, e.y, at.x - 1, at.y - 1, h.w + 2, h.h + 2) === 0; // där elden står kostar det att flytta elden (steg 10.2.8)
@@ -600,7 +600,7 @@ export function rivOmTomt(s: State) {
     const folk = familjOf(s, h.ag);
     if (folk.length && folk.some(q => sovHus(s, q) === h.id)) { h.tom = undefined; continue; }
     if (h.tom === undefined || villKopa(s, h)) { h.tom = s.now; continue; } // till salu: tiden räknas från då ingen längre ville köpa
-    if (s.now - h.tom < PLAN.rivDygn * DAY) continue;
+    if (s.now - h.tom < PLAN.rivDygn * rivTid(s) * DAY) continue; // Riv det förfallna (steg 15.4.7)
     const mat = tramat(bitsOf(s).filter(b => b.hus === h.id)), namn = h.namn;
     s.byggen = bitsOf(s).filter(b => b.hus !== h.id); s.hus = housesOf(s).filter(q => q !== h);
     const ved = tillbaka(s, h, mat); // till ägaren: virket och veden (steg 10.2.70)

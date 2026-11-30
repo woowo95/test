@@ -35,6 +35,7 @@ import { foodDays } from './ekonomi';
 import { temperature, vaderNu } from './vader';
 import { notis } from './notiser';
 import { BYGGNADER, homeless } from './byggnader';
+import { bitsOf, housesOf } from './byggnad';
 import { harStation } from './stationer';
 import { tecken, troOf } from './religion';
 import { lagGaller } from './lagar';
@@ -117,6 +118,7 @@ export const PAB = balans('pabud', {
   // 1 − fasta av den vanliga gränsen. helgDagar och fastaDagar: dagarna i veckan (efter trons dag) för den första och den andra dagen
   helgArbete: 0.5, fasta: 0.5,
   lakeBrist: 4, karMin: 2, karAndel: 0.15, // den läkekunniges påbud (steg 15.4.6): bristen för Läkemedlen och Karantän
+  byggSort: 0.5, rivTid: 0.5, // byggmästarens påbud (steg 15.4.7): Byggordningen och Riv det förfallna (tiden innan ett tomt hus rivs 1 − rivTid × påbudet)
   holmFran: 0.5, // Förbud mot fejd: från Tillåten till så här säger påbudet inte om slagsmålen, och därifrån till Förbjuden sjunker holmgångens vikt till noll (steg 15.4.5)
 });
 export const FORM = balans('form', {
@@ -232,7 +234,17 @@ const PDEF = {
   torkat: { grupp: 'forrad', namn: 'Torkat', text: 'Hur mycket av köttet och fisken som torkas på torkställningen', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Hur mycket av köttet och fisken som torkas', tal: (s: State): number => torkAndelKrok.f(pabud(s, 'torkat')) } },
   vinter: { grupp: 'forrad', namn: 'Inför vintern', text: 'Hur många fler som arbetar med maten och veden', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Gånger så många arbetar med maten och veden', tal: (s: State): number => 1 + PAB.hander * Math.max(0, pabud(s, 'vinter')) } },
   // arbetsordningen (steg 6.1.19, val.ts): ett påbud kan flytta en rad en nivå upp
-  bygg: { namn: 'Bygg före allt', text: 'Hur ofta bygget går före försörjningen med mat och ved', asikt: s => clamp(PAB.byggUtan * homeless(s) / Math.max(1, living(s).length) - 1, -1, 1), verkan: { text: 'Chansen att bygget går före försörjningen', tal: (s: State): number => Math.max(0, pabud(s, 'bygg')) } },
+  // Byggordningen (steg 15.4.7): byggmästarens påbud med ett tal per sort. Bygg före allt är talet för tak och verkar som förut i
+  // arbetsordningen; förrådet och stationerna gör poängen för sitt bygge 1 + byggSort × talet gånger så stor
+  bygg: { grupp: 'byggordning', namn: 'Tak', text: 'Hur ofta bygget av tak går före försörjningen med mat och ved', fram: ['byggmastare'], allvar: 0.6, lagen: ['Aldrig', 'Sällan', 'Som byn vill', 'Ofta', 'Alltid'],
+    brist: (s: State): number => homeless(s) / Math.max(1, living(s).length), verkan: { text: 'Chansen att bygget går före försörjningen', tal: (s: State): number => Math.max(0, pabud(s, 'bygg')) } },
+  bygg_forrad: { grupp: 'byggordning', namn: 'Förråd', text: 'Hur gärna byn bygger förråd', fram: ['byggmastare'], allvar: 0.6, lagen: ['Sist', 'Som byn vill', 'Först'], asikt: (s: State, l: Person): number => clamp(drarSed(s, l, 'forsiktighet'), -1, 1),
+    verkan: { text: 'Gånger så akut är förrådshuset', tal: (s: State): number => pabudGanger(s, 'bygg_forrad', PAB.byggSort) } },
+  bygg_station: { grupp: 'byggordning', namn: 'Stationer', text: 'Hur gärna byn bygger stationer och möbler', fram: ['byggmastare'], allvar: 0.6, lagen: ['Sist', 'Som byn vill', 'Först'], asikt: (s: State, l: Person): number => clamp(drarSed(s, l, 'arbete'), -1, 1),
+    verkan: { text: 'Gånger så stor vikt för stationerna i projekten', tal: (s: State): number => pabudGanger(s, 'bygg_station', PAB.byggSort) } },
+  // Riv det förfallna (steg 15.4.7, byggplan.ts): ett tomt hus rivs fortare, och ett hus vars väggar rasat byggs mer sällan upp igen där det står
+  riv: { namn: 'Riv det förfallna', text: 'Hur fort byn river tomma och rasade hus', min: 0, lagen: ['Nej', 'Tomma hus', 'Allt som rasat'], fram: ['byggmastare'], kostnad: 1, hav: 'Häv rivningen',
+    brist: (s: State): number => forfallAndel(s), verkan: { text: 'Gånger så lång tid innan ett tomt hus rivs', hall: -1, tal: (s: State): number => rivTid(s) } },
   // nattvakten (steg 10.1.20, vaktHot i val.ts): en försiktig ledare vill ha fler som vaktar
   // Vaktplikt (steg 15.4.2, Hersiren): förr Nattvakten, nu hersirens påbud med bristen ur hotet
   vakt: { namn: 'Vaktplikt', text: 'Hur många som håller vakt om natten', sed: 'forsiktighet', lagen: ['Färre vakter', 'Som byn vill', 'Fler vakter'], fram: ['hersir'], allvar: 0.8, kostnad: 1, hav: 'Häv vaktplikten',
@@ -320,6 +332,7 @@ export const PAB_GRUPPER: Record<string, { namn: string; text: string; forSig?: 
   // den läkekunniges påbud med ett tal per sak (steg 15.4.6): förrådens tal för förbanden och salvan, och rätten till vård per grupp
   lakemedel: { namn: 'Läkemedlen', text: 'Hur mycket förband och salva byn har i förrådet', forSig: true },
   vardordning: { namn: 'Vårdordningen', text: 'Vilka som vårdas först', forSig: true },
+  byggordning: { namn: 'Byggordningen', text: 'Vad byn bygger först', forSig: true }, // byggmästarens påbud (steg 15.4.7)
 };
 // påbuden som frågor och kort: ett per grupp och ett per tal utan grupp, med talen det har
 export interface PabudFraga { id: string; namn: string; text: string; tal: Pabud[]; forSig?: true }
@@ -435,6 +448,10 @@ const sjukEllerSarad = (s: State, p: Person) => isSick(p, s.now) || !!p.skador?.
 export const lakeBrist = (s: State) => { const f = living(s).filter(p => !p.gast); return f.length ? clamp(f.filter(p => sjukEllerSarad(s, p)).length / f.length * PAB.lakeBrist, 0, 1) : 0; };
 // bristen för Karantän: de sjuka i en smittsam sjukdom delat med det största av karMin och karAndel av byn
 export const karantanBrist = (s: State) => { const f = living(s).filter(p => !p.gast); return clamp(f.filter(p => p.sjuk && SJUKDOMAR[p.sjuk.k].smitta > 0).length / Math.max(PAB.karMin, PAB.karAndel * f.length), 0, 1); };
+// ---------- byggmästarens påbud (steg 15.4.7) ----------
+export const rivTid = (s: State) => 1 - PAB.rivTid * Math.max(0, pabud(s, 'riv'));
+// bristen för Riv det förfallna: andelen hus som står tomma eller har rasat väggar
+export const forfallAndel = (s: State) => { const h = housesOf(s); return h.length ? h.filter(x => x.tom !== undefined || bitsOf(s).some(b => b.hus === x.id && b.k === 'vagg' && b.b < 1 && x.varKlar !== undefined)).length / h.length : 0; };
 // den som äter över den gräns påbudet säger bryter mot det
 export const atBrott = (s: State, p: Person, hungrig: number) => { if (s.styre && ((p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) || (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * (1 - PAB.fasta)))) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); } };
 // p gör det ett påbud säger inte om: tanken Bröt mot påbudet. Svarar med påbudet, eller undefined

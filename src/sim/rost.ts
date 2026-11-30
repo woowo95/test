@@ -27,6 +27,7 @@ export const ROST = balans('rost', {
   krigStrider: 6, krigKrigare: 3, // krigshövdingen väljs efter så många strider, när byn har så många krigare
   domareLagar: 2, // domaren väljs när byn har så många lagar
   forvaltareRik: 800, // förvaltaren väljs när byn är så här rik
+  byggHus: 4, // byggmästaren väljs när byn har så här många hus (steg 15.4.7)
   lakeSkill: 6, // den läkekunnige väljs när någon har minst så här i läkekonsten (steg 15.4.6)
   frakSatt: 0.7, // så stort stöd har den fraktionen satt på platsen, när den tog makten
   sparas: 14, // så många omröstningar sparas
@@ -230,6 +231,7 @@ export const MINISTRAR: Record<string, MinisterDef> = {
   hersir: { namn: 'Hersir', kort: 'leder striderna', om: 'Ministern för striden, vald när byn har stridit ofta. Den skickligaste kämpen leder vargjakterna och försvaret, och lägger fram vaktplikten, vapenandelen och mönstringen.', nar: s => (s.stat?.vargjakt ?? 0) + (s.stat?.vargstrid ?? 0) + (s.stat?.rovarstrid ?? 0) >= ROST.krigStrider && krigare(s).length >= ROST.krigKrigare, vem: s => basta(s, p => p.skill.narstrid + p.pot.mod / 4), sektion: s => krigare(s).length }, // steg 15.4.2 (förr Krigshövding; titeln står kvar i TITLAR)
   domare: { namn: 'Domare', kort: 'dömer på tinget', om: 'Väljs när byn har lagar. Den klokaste avgör skuld och straff.', nar: s => (s.styre?.lagar?.length ?? 0) >= ROST.domareLagar, vem: s => basta(s, p => p.pot.intelligens + p.pot.empati / 2), sektion: () => 1 }, // steg 8.4.16
   lakekunnig: { namn: 'Läkekunnig', kort: 'sköter vården', om: 'Den skickligaste i läkekonsten, vald när någon i byn kan läkekonsten. Lägger fram läkemedlen, vårdordningen och karantänen.', nar: s => living(s).some(p => p.skill.lakekonst >= ROST.lakeSkill), vem: s => basta(s, p => p.skill.lakekonst + p.pot.intelligens / 4), sektion: s => living(s).length / 5 }, // steg 15.4.6
+  byggmastare: { namn: 'Byggmästare', kort: 'leder byggena', om: 'Den skickligaste i hantverket, vald när byn har många hus. Lägger fram byggordningen och rivningen.', nar: s => (s.hus?.length ?? 0) >= ROST.byggHus, vem: s => basta(s, p => p.skill.hantverk + p.pot.intelligens / 4), sektion: s => (s.hus?.length ?? 0) / 2 }, // steg 15.4.7
   forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: s => basta(s, p => p.pot.intelligens + p.skill.handel / 2), sektion: s => living(s).length / 4 },
 };
 // posterna ses över varje årstid, som titeln. Vid Envälde utser ledaren, annars väljer byn

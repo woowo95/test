@@ -266,3 +266,32 @@ SCENARIER.lakekunnig = {
     ];
   },
 };
+
+SCENARIER.byggmastare = {
+  text: 'Steg 15.4.7: byggmästarens påbud. Förrådshuset blir mer akut när förrådets tal är högt, stationerna väger mer när deras tal är högt, Bygg före allt är talet för tak, och ett tomt hus rivs fortare vid Tomma hus',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(-0.3);
+    const st = SIM.styreAv(s), bm = vuxna.find(p => p !== l)!;
+    st.ministrar = { byggmastare: bm.id };
+    const akut = (v: number) => { st.pabud!.bygg_forrad = v; return SIM.BYGGNADER.forrad.akut(s).v; };
+    const a0 = akut(0), a1 = akut(1); st.pabud!.bygg_forrad = 0;
+    const stationer = SIM.PROJEKT_LIST.filter(k => SIM.PROJEKT[k].station && SIM.PROJEKT[k].brist(s) > 0);
+    const varde = (v: number) => { st.pabud!.bygg_station = v; return stationer.reduce((a, k) => a + SIM.projektVarde(s, k), 0); };
+    const v0 = varde(0), v1 = varde(1); st.pabud!.bygg_station = 0;
+    const r0 = (st.pabud!.riv = 0, SIM.rivTid(s)), r1 = (st.pabud!.riv = 0.5, SIM.rivTid(s));
+    const bygg = SIM.pabudFraga('byggordning')!;
+    // tomma hus: byggmästaren lägger fram att det förfallna rivs
+    st.pabud!.riv = 0;
+    const h = s.hus?.[0]; for (const x of s.hus ?? []) x.tom = s.now; // husen står tomma
+    const rivFram = pabudLista(s, bm).find(f => f.fr.d.k === 'riv'), ledFram = pabudLista(s, l).find(f => f.fr.d.k === 'byggordning');
+    return [
+      ['posten Byggmästare finns i MINISTRAR', !!SIM.MINISTRAR.byggmastare],
+      [`Byggordningen har talen för tak, förråd och stationer (${bygg.tal.join(', ')})`, bygg.tal.includes('bygg') && bygg.tal.includes('bygg_forrad') && bygg.tal.includes('bygg_station')],
+      [`förrådshuset blir mer akut när förrådets tal är högt (${SIM.kortTal(a0)} mot ${SIM.kortTal(a1)})`, a0 === 0 || a1 > a0],
+      [`stationerna väger mer i projekten när deras tal är högt (${SIM.kortTal(v0)} mot ${SIM.kortTal(v1)})`, !stationer.length || v1 > v0],
+      [`ett tomt hus rivs fortare vid Tomma hus (${SIM.kortTal(r0)} mot ${SIM.kortTal(r1)} av tiden)`, r1 < r0],
+      [`med tomma hus lägger byggmästaren fram Riv det förfallna (${SIM.kortTal(SIM.forfallAndel(s))}: ${rivFram?.fr.d.riv ?? 'inget'})`, !h || (rivFram?.fr.d.riv as number ?? 0) > 0],
+      [`ledaren lägger inte fram Byggordningen (${ledFram ? 'gör det' : 'nej'})`, !ledFram],
+    ];
+  },
+};
