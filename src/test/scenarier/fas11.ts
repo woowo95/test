@@ -5086,9 +5086,14 @@ SCENARIER.vackning = {
     const nyVarld = () => {
       return storstaRad({ t0, folk: 16, niva: 2, rikedom: 2000, mat: 400 });
     };
-    // den genast väckta byn vid samma tid som skedena startar byn
+    // den genast väckta byn: alla byggstegen på en gång vid samma tid som skedena startar byn, i samma värld. Världen ändras medan
+    // sällskapet går (handelsfärderna och gåvorna i världens krönika, steg 15.2.5, och gästerna från grannbyarna till marknaden,
+    // steg 15.2.15), så huvudbyn och världen går som i det levande läget nedan, och raden fryses vid samma tid
     const a = nyVarld(), start = t0 + SIM.DAY - SIM.VACKT.inkorning * SIM.HOUR;
-    a.s.now = start; const b0 = SIM.vackBy(a.s, a.r.nr)!; a.s.now = t0;
+    const ba = SIM.borjaVacka(a.s, a.r.nr, start, 0)!;
+    ba.vackHall = 1; a.r.tal.folk = 3; a.r.tal.rikedom = 10;
+    kor(a.s, 30);
+    const b0 = a.s.vackta![0];
     // levande läge: slag för slag
     const l = nyVarld(), bl = SIM.borjaVacka(l.s, l.r.nr, t0, 1)!;
     bl.vackHall = 1;
@@ -5101,14 +5106,13 @@ SCENARIER.vackning = {
     bk.vackHall = 1; k.r.tal.folk = 3; k.r.tal.rikedom = 10;
     SIM.step(k.s, 30 * 3600);
     const kl = l.s.vackta?.[0], kk = k.s.vackta?.[0];
-    SIM.step(b0, ((kl?.now ?? l.s.now) - b0.now) / 1000); // den genast väckta byn går lika länge för sig (till den väckta byns tid, som kan ligga ett slag före huvudbyns)
     const hl = kl ? hash(kl) : '', hk = kk ? hash(kk) : '', h0 = hash(b0), nl = kl?.people.length, tl = kl?.now;
     // somnar: ingen är på väg dit
     delete kl!.vackHall; kor(l.s, 2);
     return [
       ['byn börjar som en tom by (' + fore + ' invånare)', fore === 0],
       ['byggstegen räknas i skeden under resan', delvis],
-      ['byn är densamma som den genast väckta som gått lika länge', hl !== '' && hl === h0 && b0.now === tl],
+      ['byn är densamma som den genast väckta som gått lika länge', hl !== '' && hl === h0 && b0.now === tl && b0.vackFran === start],
       ['raden frystes när väckningen började (' + (nl ?? 0) + ' invånare)', nl === 16],
       ['byn har gått med huvudbyn sedan starten', tl !== undefined && tl > start],
       ['levande läge och ikappräkning ger samma by', hk !== '' && hk === hl && kk!.now === tl],
