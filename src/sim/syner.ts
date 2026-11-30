@@ -25,7 +25,7 @@ import type { SjukId } from './sjukdom';
 export const SYN = balans('syner', {
   sjunker: 0.2, // så mycket av synernas rus går över i timmen
   fart: 0.5, // gången och händigheten sjunker så här mycket per helt rus (rusFaktor i rus.ts) ...
-  smid: 8, traff: 6, // ... och smidigheten och träffsäkerheten i striden så här många poäng
+  smid: 6, traff: 4, // ... och smidigheten och skickligheten i striden så här många poäng per helt rus, som alkoholen (en dos ger mer rus än en dryck; bärsärken slår sämre, steg 15.6.6)
   max: 2, // ruset blir aldrig större än så här
   // giftet (steg 15.6.1): chansen att bli förgiftad av en dos
   raGift: 0.8, // den råa flugsvampen
@@ -45,6 +45,10 @@ export const SYN = balans('syner', {
   kvall: 0.04,
   taMin: 10, // så många minuter sitter man vid elden när man tar det
   fest: 3, // på festdagen tar man det så här många gånger oftare i en helt fri by (steg 15.6.5)
+  // bärsärkagången (steg 15.6.6): den som har synernas rus i striden
+  barsarkMod: 6, // är så här mycket modigare per helt rus (modet 1–20, rusMod) ...
+  barsarkDov: 0.5, // ... och känner smärtan så här mycket mindre per helt rus (rusDov) ...
+  dovMin: 0.3, // ... aldrig mindre än så här av den; och slår sämre (rusTraff och rusSmid i rus.ts)
   // synriten (steg 15.6.4): budet Rusmedlet är heligt
   ritDygn: 3, // synriten hålls så här många dygn isär
   ritSer: 4, // den som tar rusmedlet i riten ser en motgång som kommer inom så här många dygn ...
@@ -192,6 +196,10 @@ export function beroendeSteg(s: State, dtSec: number) {
     } else if (p.abst) p.abst = undefined;
   }
 }
+// ---------- bärsärkagången (steg 15.6.6) ----------
+// den som har synernas rus i striden är modigare och känner mindre smärta (kämpen i strid.ts), men slår sämre (rusTraff och rusSmid)
+export const rusMod = (p: Person) => SYN.barsarkMod * synAv(p);
+export const rusDov = (p: Person) => Math.max(SYN.dovMin, 1 - SYN.barsarkDov * synAv(p));
 // ---------- kvällen (steg 15.6.3) ----------
 // det rusmedel p skulle ta i kväll: en vuxen som är hemma när det är mörkt, inte redan har synernas rus och inte följer budet Inget
 // rus, när byn har något av det. Vikten för raden rusmedel i FRITID är SYN.kvall gånger lusten till rus (rusLust i rus.ts)

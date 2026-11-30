@@ -238,3 +238,31 @@ SCENARIER.ruslag = {
     ];
   },
 };
+
+SCENARIER.barsark = {
+  text: 'Steg 15.6.6: bärsärkagången. Den som tagit ett rusmedel i striden är modigare och känner mindre smärta (faller mer sällan) men slår sämre, och de som såg hen slåss får intrycket bärsärk (binamnet Bärsärken, 15.3.16)',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!, q = vuxna[1]!;
+    const nykter = SIM.personKampe(s, p, 1, 0, 3, 5);
+    p.syn = 1; const rusig = SIM.personKampe(s, p, 1, 0, 3, 5); p.syn = undefined;
+    // stridsmodet när striden börjar, och samma sår: den nyktra faller av smärtan, den med syner står kvar
+    const mot = SIM.personKampe(s, q, 2, 1, 8, 5);
+    const u = (k: typeof nykter) => ({ avsikt: 'skada' as const, w: 12, h: 10, kampar: [k, mot] });
+    const sa = SIM.nyStrid(u(nykter), 1), sb = SIM.nyStrid(u(rusig), 1);
+    const sar = (st: SIM.Strid) => { const k = st.kampar[0]!; k.skador = [{ d: 'bal', k: 'skarsar', g: 0.6, ny: 1 }, { d: 'armV', k: 'skarsar', g: 0.6, ny: 1 }] as never; return SIM.smartaAv(k); };
+    const ontNykter = sar(sa), ontRusig = sar(sb);
+    // efter striden: de som såg det får intrycket bärsärk
+    p.syn = 1; const st = SIM.nyStrid(u(SIM.personKampe(s, p, 1, 0, 3, 5)), 3); const k = st.kampar[0]!; k.traffar = 2;
+    for (const o of vuxna) { o.x = p.x + 1; o.y = p.y; }
+    SIM.efterStrid(s, st, k, p, [q], [], () => undefined, false, 0);
+    const sett = vuxna.filter(o => o !== p && SIM.intryckOm(o, p.id, 'barsark')).length;
+    return [
+      [`modigare (modet ${SIM.kortTal(rusig.st.mod)} mot ${SIM.kortTal(nykter.st.mod)}) och känner mindre smärta (${SIM.kortTal(rusig.dov ?? 1)} av den)`, rusig.st.mod > nykter.st.mod + 3 && (rusig.dov ?? 1) < 0.8 && nykter.dov === undefined],
+      [`men slår sämre (skickligheten ${SIM.kortTal(rusig.st.skicklighet)} mot ${SIM.kortTal(nykter.st.skicklighet)})`, rusig.st.skicklighet < nykter.st.skicklighet],
+      [`har mer stridsmod när striden börjar (${SIM.kortTal(sb.kampar[0]!.modNu)} mot ${SIM.kortTal(sa.kampar[0]!.modNu)})`, sb.kampar[0]!.modNu > sa.kampar[0]!.modNu],
+      [`samma sår gör mindre ont (${SIM.kortTal(ontRusig)} mot ${SIM.kortTal(ontNykter)}, faller vid ${SIM.STRID.nere})`, ontRusig < ontNykter * 0.8 && ontNykter > 0],
+      [`de som såg det får intrycket bärsärk (${sett} av ${vuxna.length - 1}, ${s.stat?.barsarkagang ?? 0} bärsärkagång)`, sett > 0 && (s.stat?.barsarkagang ?? 0) === 1],
+    ];
+  },
+};
