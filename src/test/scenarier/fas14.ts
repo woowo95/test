@@ -542,7 +542,7 @@ SCENARIER.stanga = {
       [`ingen köper: det stängs och huset blir ${fn}, byn räknar med färre kunder (${lart?.toFixed(2)})`, stangt && fn === 'familjehus' && lart !== undefined && lart < 0.5],
       [`ett gott rykte gör det värt mer (${pris0.toFixed(0)} → ${pris1.toFixed(0)})`, pris1 > pris0 * 1.3],
       [`den som tjänar på det köper (${k?.name}, högst ${hog.toFixed(0)}): ägare ${f.ag === k?.id}, ${f.namn}`, !!k && hog >= pris1 && f.ag === k.id && h.ag === k.id && h.fn === 'naringshus' && f.salu === undefined],
-      [`säljaren fick betalt (förmögenhet ${silv0.toFixed(0)} → ${silv1.toFixed(0)}, huset borta)`, silv1 > 0 && !!k],
+      [`säljaren fick betalt (förmögenhet ${silv0.toFixed(0)} → ${silv1.toFixed(0)}, huset borta): köparen i säljarens familj betalar inte med det säljaren äger`, silv1 > silv0 && !!k],
       [`företaget hade inte sålt något: byn lärde sig det när det såldes (${lartSalt?.toFixed(2)})`, lartSalt !== undefined && lartSalt < 0.1],
       [`och en annan köper det inte igen till samma pris (högst ${forut.toFixed(0)} → ${sedan.toFixed(0)})`, !!annan && forut > 0 && sedan < forut / 2],
     ];
