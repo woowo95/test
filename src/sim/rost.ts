@@ -31,6 +31,7 @@ export const ROST = balans('rost', {
   sparas: 14, // så många omröstningar sparas
   kvall: 1, // så många frågor tas upp varje kväll
   erfarenhet: 0.4, // så mycket mer för en lag (och emot att den tas bort) röstar den som själv drabbats av det lagen kom ur (steg 15.4.12)
+  missnojd: 0.4, fraktion: 0.3, lojal: 0.2, // när ledaren lägger fram: emot gånger missnöjet, och mer emot i fraktionen; den lojala för (steg 15.4.13)
   gillar: 0.1, // så mycket det betyder att man gillar den som lägger fram frågan, högst (steg 15.4.11)
   skillnad: 0.2, // en åsikt om ett påbud ska skilja så här mycket från det som gäller för att det ska läggas fram
   miss: 0.06, // den som röstade emot och förlorade blir så här missnöjd ...
@@ -195,6 +196,15 @@ export const ROSTDELAR: RostDel[] = [
   { id: 'asikt', del: (s, p, fr, def) => def.rost(s, p, fr.d) },
   // egen erfarenhet (steg 15.4.12): den som själv drabbats av det en lag kom ur (raden i FRAGOR, och för lagarna raden i LAGAR)
   { id: 'erfarenhet', del: (s, p, fr, def) => def.erfarenhet?.(s, p, fr.d) },
+  // lojaliteten (steg 15.4.13): när ledaren lägger fram röstar den missnöjda emot, mest den som är med i fraktionen, och den lojala (som gillar
+  // ledaren minst MISS.lojal) för, vad frågan än gäller
+  { id: 'lojal', del: (s, p, _fr, _def, fram) => {
+    const l = ledareOf(s);
+    if (!l || fram !== l || p === l) return undefined;
+    const frak = !!s.styre?.frak?.med.includes(p.id), lojal = (s.rels[relKey(p.id, l.id)]?.op ?? 0) >= MISS.lojal;
+    const v = (lojal ? ROST.lojal : 0) - ROST.missnojd * missnojd(p) - (frak ? ROST.fraktion : 0);
+    return v ? { v, why: frak ? `Är med i fraktionen mot ${l.name}` : v < 0 ? `Är missnöjd med ${l.name}` : `Står på ${gen(l.name)} sida` } : undefined;
+  } },
   // vad man tycker om den som lägger fram (steg 15.4.11): väger högst ROST.gillar, så det avgör bara när man inte bryr sig mycket om frågan
   { id: 'gillar', del: (s, p, _fr, _def, fram) => { if (!fram) return undefined; const op = (s.rels[relKey(p.id, fram.id)]?.op ?? 0) / 100; return op ? { v: op * ROST.gillar, why: op > 0 ? `Litar på ${fram.name}` : `Tycker inte om ${fram.name}` } : undefined; } },
 ];

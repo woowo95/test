@@ -141,3 +141,25 @@ SCENARIER.erfarenhet = {
     ];
   },
 };
+
+SCENARIER.lojalrost = {
+  text: 'Steg 15.4.13: när ledaren lägger fram röstar den missnöjda emot, mest den som är med i fraktionen, och den lojala (som gillar ledaren minst MISS.lojal) för, vad frågan än gäller. Fraktionens medlemmar röstar nej till ett förslag av ledaren som de annars skulle säga ja till',
+  kor: () => {
+    const { s, v, l } = medLedare(), a = v[1]!, b = v[2]!, lojal = v[3]!, annan = nyInvanare(s, 'k', 30);
+    for (const p of [a, b]) { p.pot.empati = 10; SIM.getRel(s, p, l).op = 0; } // för lagen mot stöld (0,3)
+    lojal.pot.empati = 2; SIM.getRel(s, lojal, l).op = SIM.MISS.lojal + 10; // lite emot lagen (−0,1), men lojal
+    SIM.getRel(s, annan, l).op = 0;
+    const avLedaren: SIM.Fraga = { f: 'nylag', d: { id: 'stoldforbud' }, fram: l.id }, avAnnan: SIM.Fraga = { ...avLedaren, fram: annan.id };
+    const fore = SIM.rostAv(s, a, avLedaren);
+    for (const p of [a, b]) p.missnoje = 0.6;
+    s.styre!.frak = { led: a.id, med: [a.id, b.id] };
+    const frak = SIM.rostAv(s, a, avLedaren), frakB = SIM.rostAv(s, b, avLedaren), frakAnnan = SIM.rostAv(s, a, avAnnan);
+    const loj = SIM.rostAv(s, lojal, avLedaren), lojAnnan = SIM.rostAv(s, lojal, avAnnan);
+    return [
+      [`utan missnöje röstar ${a.name} ja till ledarens förslag (${fore.v.toFixed(2)}: ${fore.why})`, fore.ja],
+      [`i fraktionen röstar ${a.name} och ${b.name} nej till samma förslag (${frak.v.toFixed(2)}: ${frak.why}; ${frakB.v.toFixed(2)})`, !frak.ja && !frakB.ja && /fraktionen/.test(frak.why)],
+      [`samma förslag av någon annan än ledaren får fraktionens ja (${frakAnnan.v.toFixed(2)}: ${frakAnnan.why})`, frakAnnan.ja],
+      [`den lojala röstar ja till ledarens förslag fast hen är lite emot (${loj.v.toFixed(2)}: ${loj.why}), men nej när någon annan lägger fram det (${lojAnnan.v.toFixed(2)})`, loj.ja && /sida/.test(loj.why) && !lojAnnan.ja],
+    ];
+  },
+};
