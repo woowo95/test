@@ -146,6 +146,9 @@ SCENARIER.arbetspabud = {
   },
 };
 SCENARIER.fullaforrad = {
+  // byn delar all mat hela provet (steg 15.2.10): andelen räknas om varje timme ur rikedomen (delning.ts), och en by som kan alla
+  // tekniker är så rik att den bara delar en åttondel. Då är byns buffert en åttondel av hela och familjerna fyller sin egen
+  env: { BALANS: 'delning.rik=1000000000' },
   text: 'Förråden till taket (steg 6.2.15, mjukt tak i steg 10.2.4): på Förbättra fylls förråden mellan bufferten och taket i FORRADSMAL, och över taket allt mer sällan; en by med fulla förråd arbetar vidare mot nästa teknik. I en by som kan alla tekniker och inte saknar något projekt (projektens brist sätts till noll under provet, och vedens buffert halveras och taket sänks till bufferten, så att det ryms i lagret, alla har en sovplats under tak och byn delar all mat) fyller ingen på maten eller veden under en arbetsdag (8 timmar) när förråden nått taken, ingen samlar grenar eller hö över taket, och de vuxna får fritid. I samma by vars förråd bara når bufferten fylls de',
   lang: true,
   kor: () => {
@@ -162,6 +165,10 @@ SCENARIER.fullaforrad = {
         for (let i = 0; i < 6; i++) { s.byggSok = undefined; SIM.planBuild(s); if (!byggKlart(s)) break; }
         s.byggSok = { [SIM.ALLA_BYGGEN]: Number.MAX_SAFE_INTEGER };
         SIM.arbetsTimme(s);
+        // maten utanför lagret tas bort (steg 15.2.10): fröna som inte fick plats (nötterna) bärs annars in den första timmen, och
+        // byn som skulle ligga mellan bufferten och taket hamnar över taket
+        for (const q of s.stackar ?? []) if ((SIM.FOOD as readonly string[]).includes(q.k) && !SIM.isStored(s, q.x, q.y)) q.n = 0;
+        s.stackar = (s.stackar ?? []).filter(q => q.n > 0); SIM.changed(s);
         const mat = full ? 1.5 * SIM.lyxtak(s, 'mat') : 1.1 * SIM.buffert(s, 'mat'), vd = full ? 1.3 * SIM.lyxtak(s, 'ved') : 0.8 * SIM.buffert(s, 'ved');
         setFood(s, 100); for (let i = 0; i < 40 && SIM.foodDaysAll(s) < mat; i++) setFood(s, SIM.foodOf(s) * 1.1);
         if (!full) for (let i = 0; i < 40 && SIM.foodDays(s) > mat; i++) setFood(s, SIM.foodOf(s) * 0.9);
@@ -199,6 +206,7 @@ SCENARIER.fullaforrad = {
       return [
         // det mjuka taket (steg 10.2.4): över taket fyller man sällan på, men det tar inte slut tvärt
         [`i den fulla byn fyller man sällan på maten eller veden (${pf.matVed} uppgifter av ${pf.alla}), i byn vid bufferten fylls förråden (${ph.mer})`, pf.matVed <= pf.alla * 0.15 && ph.mer > 0],
+        [`i byn vars förråd ligger mellan bufferten och taket fylls maten eller veden på (steg 15.2.10: ${ph.matVed} uppgifter av ${ph.alla})`, ph.matVed > 0],
         [`en by med fulla förråd arbetar vidare mot nästa teknik (${oppen?.namn ?? 'ingen öppen teknik'}: ${tekUpp} uppgifter i arbetet där den kan komma)`, !!oppen && tekUpp > 0],
         [`grenarna fylls allt mer sällan över taket men inte aldrig (poängen ${kurva.map(x => x.toFixed(3)).join(' → ')} vid bufferten, taket och dubbla taket; ${pf.overTak + ph.overTak} turer över taket)`, kurva[0] > kurva[1] && kurva[1] > kurva[2] && kurva[2] > 0],
         // också byn vid bufferten når taken under dagen när den fyllt på, så antalen jämförs inte (steg 6.2.21)
