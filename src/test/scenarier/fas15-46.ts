@@ -108,8 +108,13 @@ SCENARIER.hersirmod = {
     const sjunk = (st2.kampar.find(k => k.id === 2)!.modNu - st.kampar.find(k => k.id === 2)!.modNu);
     // ledaren och hersiren: den som ger mest räknas, och de läggs inte ihop
     const radNamn = Object.keys(SIM.MODGIVARE);
+    // byns hersir (ministern, steg 15.4.2) är hersir i striden, men inte en gäst
+    const by = SIM.createState(4, START), [hp, ap] = SIM.living(by).filter(x => SIM.ageOf(x, by.now) >= SIM.ALDER.vuxen);
+    (SIM.styreAv(by).ministrar ??= {}).hersir = hp.id;
+    const hk = SIM.personKampe(by, hp, 1, 0, 0, 0), ak = SIM.personKampe(by, ap, 2, 0, 0, 0);
     return [
       [`registret har ledaren och hersiren (${radNamn.join(', ')})`, radNamn.includes('ledare') && radNamn.includes('hersir')],
+      ['byns hersir är hersir i striden, och de andra inte', hk.hersir === true && !ak.hersir],
       [`sidan med hersiren flyr och ger upp mer sällan (${flyr(med)} gånger) än utan (${flyr(utan)})`, flyr(med) < flyr(utan)],
       [`en hersir 10 rutor bort ger samma strid tills hen faller (föll i ${fallit} av 100, striden kom nära i ${narmade})`, lika && fallit > 10],
       [`när hersiren faller skrivs det i loggen (${fallerRad} gånger)`, fallerRad > 0],
