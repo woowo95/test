@@ -30,6 +30,7 @@ export const ROST = balans('rost', {
   frakSatt: 0.7, // så stort stöd har den fraktionen satt på platsen, när den tog makten
   sparas: 14, // så många omröstningar sparas
   kvall: 1, // så många frågor tas upp varje kväll
+  erfarenhet: 0.4, // så mycket mer för en lag (och emot att den tas bort) röstar den som själv drabbats av det lagen kom ur (steg 15.4.12)
   gillar: 0.1, // så mycket det betyder att man gillar den som lägger fram frågan, högst (steg 15.4.11)
   skillnad: 0.2, // en åsikt om ett påbud ska skilja så här mycket från det som gäller för att det ska läggas fram
   miss: 0.06, // den som röstade emot och förlorade blir så här missnöjd ...
@@ -135,6 +136,7 @@ export interface FragaDef {
   andr?(s: State, d: FragaData): RostAndring | undefined; // vad som ändras, från vad och till vad (steg 11.1.28)
   krets: 'byn' | 'tro'; // vilka som röstar: byn, eller en tros troende (8.6.7)
   rost(s: State, p: Person, d: FragaData): { v: number; why: string }; // −1 till 1: åsikten och intresset
+  erfarenhet?(s: State, p: Person, d: FragaData): { v: number; why: string } | undefined; // egen erfarenhet av det frågan kom ur (steg 15.4.12)
   gor(s: State, d: FragaData, fram: Person | undefined): void; // vad ett ja gör
   nej?(s: State, d: FragaData): void;
   missnoje?(s: State): boolean; // om rösterna ger missnöje med styret (byns namn bara i en by som haft en ledare, steg 10.9.3)
@@ -191,6 +193,8 @@ export interface RostDel { id: string; del(s: State, p: Person, fr: Fraga, def: 
 export const ROSTDELAR: RostDel[] = [
   // egna åsikter: sederna, tron och det frågan handlar om (raden i FRAGOR)
   { id: 'asikt', del: (s, p, fr, def) => def.rost(s, p, fr.d) },
+  // egen erfarenhet (steg 15.4.12): den som själv drabbats av det en lag kom ur (raden i FRAGOR, och för lagarna raden i LAGAR)
+  { id: 'erfarenhet', del: (s, p, fr, def) => def.erfarenhet?.(s, p, fr.d) },
   // vad man tycker om den som lägger fram (steg 15.4.11): väger högst ROST.gillar, så det avgör bara när man inte bryr sig mycket om frågan
   { id: 'gillar', del: (s, p, _fr, _def, fram) => { if (!fram) return undefined; const op = (s.rels[relKey(p.id, fram.id)]?.op ?? 0) / 100; return op ? { v: op * ROST.gillar, why: op > 0 ? `Litar på ${fram.name}` : `Tycker inte om ${fram.name}` } : undefined; } },
 ];

@@ -115,3 +115,29 @@ SCENARIER.gillar = {
     ];
   },
 };
+
+SCENARIER.erfarenhet = {
+  text: 'Steg 15.4.12: den som själv drabbats av det en lag kom ur röstar mer för lagen och mer emot att den tas bort: den bestulna för lagen mot stöld, den som förlorat någon nära i svälten för arbetsplikten. Erfarenheten läses ur intrycken och sorgen, raden i LAGAR säger vilka händelser som räknas, och skälet blir "Har själv blivit bestulen"',
+  kor: () => {
+    const { s, v } = medLedare(), tjuv = v[1]!, bestulen = v[2]!, annan = v[3]!, ankling = nyInvanare(s, 'k', 30), kontroll = nyInvanare(s, 'm', 30), partner = nyInvanare(s, 'm', 30);
+    for (const p of [bestulen, annan]) p.pot.empati = 2; // lite emot lagen mot stöld (−0,1)
+    SIM.handelse(s, tjuv, 'stold', bestulen, 'en yxa', bestulen);
+    const ny: SIM.Fraga = { f: 'nylag', d: { id: 'stoldforbud' }, fram: tjuv.id }, bort: SIM.Fraga = { f: 'bortlag', d: { id: 'stoldforbud' }, fram: tjuv.id };
+    const b = SIM.rostAv(s, bestulen, ny), a = SIM.rostAv(s, annan, ny);
+    s.styre!.lagar = [{ id: 'stoldforbud', t: s.now, straff: 4, av: tjuv.id, om: '' }];
+    const bb = SIM.rostAv(s, bestulen, bort);
+    // svälten: änkan efter en som svalt ihjäl röstar för arbetsplikten
+    SIM.pair(s, ankling, partner, true);
+    for (const p of [ankling, kontroll]) p.pot.flit = 8; // lite emot arbetsplikten (−0,2)
+    SIM.die(s, partner, 'svalt');
+    const arb: SIM.Fraga = { f: 'nylag', d: { id: 'arbetsplikt' }, fram: tjuv.id };
+    const e = SIM.rostAv(s, ankling, arb), k = SIM.rostAv(s, kontroll, arb);
+    return [
+      [`den bestulna röstar för lagen mot stöld (${b.v.toFixed(2)}: ${b.why})`, b.ja && b.why === 'Har själv blivit bestulen'],
+      [`en annan med samma åsikt röstar emot (${a.v.toFixed(2)}: ${a.why})`, !a.ja],
+      [`den bestulna röstar emot att lagen tas bort (${bb.v.toFixed(2)}: ${bb.why})`, !bb.ja && bb.why === 'Har själv blivit bestulen'],
+      [`den som förlorat sin man i svälten röstar för arbetsplikten (${e.v.toFixed(2)}: ${e.why})`, e.ja && e.why === 'Har förlorat någon nära i svälten'],
+      [`en annan med samma flit röstar emot (${k.v.toFixed(2)}: ${k.why})`, !k.ja],
+    ];
+  },
+};
