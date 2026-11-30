@@ -22,7 +22,7 @@ import { isLight } from './tid';
 import { H, HOUR, Jaktforsok, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { getMap, hash } from './karta';
 import { KAMPAR, type KampeSortId } from './kampar';
-import { trorOm } from './minne';
+import { lookAround, plockad, trorOm } from './minne';
 import { kroppFart } from './gang';
 import { snoPaMarken, vaderNu } from './vader';
 import { wearTool } from './agande';
@@ -197,7 +197,10 @@ export function jaktForsok(s: State, p: Person, tk: Task, t = s.now): number {
   if (!m) { // ingen kanin nära: jägaren går i vanlig fart till den närmaste gruppen hen ser ...
     let n: ReturnType<typeof djurOf>[number] | undefined, nd: number = JAKT.letaR;
     for (const d of dj) { const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < nd) { nd = dd; n = d; } }
-    const sp = n ? freeNear(s, n.x, n.y) : letaPlats(s, p); // ... och ser hen ingen letar hen dit kaninerna brukar vara (steg 3.10.3)
+    // ... och ser hen ingen har hen sett sig omkring där hen står utan något byte: hen minns området som tomt tills det vuxit
+    // tillbaka, som samlaren (plockad, steg 9.2.56), och letar dit hen tror att kaninerna är (steg 3.10.3, 15.1.221)
+    if (!n) { lookAround(s, p, p.x, p.y); plockad(s, p, 'jakt', p.x, p.y); }
+    const sp = n ? freeNear(s, n.x, n.y) : letaPlats(s, p);
     if (!sp) return -1;
     tk.tx = sp.x; tk.ty = sp.y; tk.phase = 'go'; tk.leta = n ? 'grupp' : 'karta'; count(s, n ? 'jaktLetar' : 'jaktSoker');
     return -2;
