@@ -5424,9 +5424,11 @@ SCENARIER.vacktrel = {
   lang: true,
   text: 'Relationerna i den väckta byn (steg 11.13.18, vacktrel.ts): varje par har en relation som i en by i samma ålder, med vänner, nära vänner, osams och ovänner i ungefär testbyarnas andelar, släkten närmare, bästa vänner och ärkefiender ur relationerna och par som ännu inte gift sig',
   kor: () => {
-    const s = SIM.cloneState(testBy(3)), vl = s.varld!;
-    // många väckta byar: andelarna över alla par i dem
-    const byar = (vl.rader ?? []).filter(r => r.sort === 'by' && r.nr !== vl.huvud && r.tal.folk >= 6 && SIM.lever(vl, r)).slice(0, 6).map(r => [r, SIM.vackBy(s, r.nr)!] as const);
+    // många väckta byar i två världar: andelarna över alla par i dem. Släkten är osams i bara några procent av paren (kemin i
+    // den lägsta tjugondelen), så provet behöver många släktpar för att inte avgöras av slumpen
+    const varldar = [SIM.cloneState(testBy(3)), SIM.cloneState(testBy(15, v => v.seed === 4634))];
+    const s = varldar[0];
+    const byar = varldar.flatMap(w => { const vl = w.varld!; return (vl.rader ?? []).filter(r => r.sort === 'by' && r.nr !== vl.huvud && r.tal.folk >= 6 && SIM.lever(vl, r)).slice(0, 8).map(r => [r, SIM.vackBy(w, r.nr)!] as const); });
     let n = 0, van = 0, nara = 0, osams = 0, ovan = 0, slaktOk = 0, slakt = 0, bast = 0, folk = 0, ogift = 0, ratt = true;
     for (const [r, b] of byar) {
       const ppl = SIM.living(b);
