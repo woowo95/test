@@ -134,28 +134,33 @@ SCENARIER.jaktbage = {
     const prova = (verktyg: string) => {
       const s = SIM.cloneState(s0), p = SIM.byId(s, p0.id)!;
       if (verktyg === 'bage') SIM.put(s, 'pilar', 2000);
-      let fangst = 0, tid = 0, skjutna = 0;
+      let fangst = 0, tid = 0, skjutna = 0; const stopp: number[] = [];
       for (let i = 0; i < 300; i++) {
         const tk = jaktFran(s, p, verktyg, () => SIM.djurOf(s).find(d => d.id === alla[i % alla.length]) ?? SIM.djurOf(s)[0]);
         p.x = tk.tx + 3; p.y = tk.ty; p.task = tk;
         if (verktyg === 'bage') { const ag = SIM.use(s, p, 'pilar', 12, true); tk.items = { pilar: 12 }; tk.ag = { pilar: ag }; } // det hen tog med sig (HAMTAS.jakt)
         const atervand = () => { if (tk.items?.pilar) { skjutna -= tk.items.pilar; SIM.put(s, 'pilar', tk.items.pilar); } if (verktyg === 'bage') skjutna += 12; };
         if (SIM.jaktForsok(s, p, tk) < 0) { atervand(); continue; }
-        tid += SIM.JAKT.smygSek + tk.jf!.extra;
+        tid += SIM.JAKT.smygSek + tk.jf!.extra; if (tk.jf!.kast > 0 && !tk.jf!.sett) stopp.push(tk.jf!.kast); // där hen stannade och kastade osedd
         const fore = tk.carry; SIM.jaktKlar(s, p, tk); if (tk.carry > fore) fangst++;
         atervand();
         p.skador?.splice(0); p.health = 1; s.ting = (s.ting ?? []).filter(t => t.k !== verktyg);
       }
       p.task = undefined;
-      return { perTim: fangst / Math.max(1, tid / 3600), fangst, sedd: s.stat?.jaktSedd ?? 0, pilar: skjutna, ligger: s.stat?.pilLigger ?? 0 };
+      const med = stopp.length ? [...stopp].sort((x, y) => x - y)[Math.floor(stopp.length / 2)] : 0;
+      return { perTim: fangst / Math.max(1, tid / 3600), fangst, sedd: s.stat?.jaktSedd ?? 0, pilar: skjutna, ligger: s.stat?.pilLigger ?? 0, stopp: med };
     };
     const bage = prova('bage'), spjut = prova('fiskespjut');
+    // avståndet jägaren väljer (steg 15.2.11) där hen tror att kaninen ser hen på 2, 3 och 4 rutor, med träffen som faller som i striden
+    const kastMed = (rack: number) => (d: number, osedd: boolean) => d > rack ? 0 : (1 - SIM.STRID.langt * d / rack) * (osedd ? SIM.JAKT.smyg : SIM.JAKT.flyr) * 0.6;
+    const val = [2, 3, 4].map(tror => ({ tror, bage: SIM.valjAvstand(tror, 0, SIM.VAPEN.bage.rack, SIM.VAPEN.bage.kast.rack, kastMed(SIM.VAPEN.bage.kast.rack), 0.6 * SIM.JAKT.smyg), spjut: SIM.valjAvstand(tror, 0, SIM.VAPEN.fiskespjut.rack, SIM.VAPEN.fiskespjut.kast.rack, kastMed(SIM.VAPEN.fiskespjut.kast.rack), 0.6 * SIM.JAKT.smyg) }));
     // utan pilar tas inte bågen: valet ger träspjutet (eller inget) i stället
     const s = SIM.cloneState(s0), p = SIM.byId(s, p0.id)!, b = SIM.addTool(s, 'bage', p); b.agare = p.id;
     SIM.setAmount(s, 'pilar', 0);
     const utan = SIM.ammoFinns(s, p, 'bage'); SIM.put(s, 'pilar', 5); const med = SIM.ammoFinns(s, p, 'bage'), harInga = SIM.ammoHar(p, 'bage'), vill = SIM.ammoTill(s, p, 'bage');
     return [
       [`med båge ${bage.perTim.toFixed(1)} harar i timmen (${bage.fangst} av 300 försök, sedd först ${bage.sedd}), med träspjut ${spjut.perTim.toFixed(1)} (${spjut.fangst}, sedd ${spjut.sedd})`, bage.perTim > spjut.perTim],
+      [`bågskytten stannar längre bort än spjutjägaren med samma gissning (steg 15.2.11: ${val.map(x => `${x.tror}: ${x.bage.toFixed(1)} mot ${x.spjut.toFixed(1)}`).join(', ')} rutor), och blir mer sällan sedd först (${bage.sedd} mot ${spjut.sedd})`, val.every(x => x.bage > x.spjut) && bage.sedd <= spjut.sedd],
       [`pilarna tas ur det jägaren bär (${bage.pilar} skjutna) och en del ligger kvar där de landade (${bage.ligger})`, bage.pilar > 0 && bage.ligger > 0],
       [`bågen tas bara när det finns pilar (utan: ${utan}, med: ${med}), och den som inte har pilarna med sig skjuter inte (${harInga}) utan hämtar dem (${JSON.stringify(vill)})`, !utan && med && !harInga && (vill?.pilar ?? 0) >= 1],
       ['bågen och slungan står i jaktens redskap', !!SIM.ACTS.jakt.redskap?.bage && !!SIM.ACTS.jakt.redskap?.slunga],

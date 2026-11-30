@@ -51,7 +51,9 @@ export const JAKT = balans('jakt', {
   smid: 0.04, // den som smyger syns så här mycket senare per poäng smidighet över 10 ...
   vana: 0.03, // ... och per poäng jaktfärdighet
   gissa: 0.5, // jägaren gissar avståndet där hen blir sedd med ett fel på upp till så här stor del (ingen gissning vid jakt 20) ...
-  marg: 1.15, // ... och stannar en bit utanför: på så här stor del av det gissade avståndet
+  oviss: 0.3, // ... och vet att gissningen kan slå fel med minst så här stor del; avståndet hen stannar på väljs efter
+  // träffchansen där mot risken att bli sedd innan dess (steg 15.2.11, valjAvstand): det längre vapnet har råd med marginal
+  valSteg: 0.1, // jägaren väger avstånden med så här många rutor emellan
   smyg: 1.2, // chansen att träffa en kanin som inte sett en, gånger detta
   flyr: 0.4, // ett kast efter en kanin som just såg en och sprang, gånger detta
   sten: 0.6, // stenen träffar sämre än spjutet ...
@@ -148,6 +150,21 @@ function letaPlats(s: State, p: Person) {
 // (t, tiden då det började) och sparas i tk.jf, så att gränssnittet kan visa hur jägaren smyger, siktar och kastar och om
 // kaninen ser hen (Björn efter v159). Det som händer i världen händer när det är slut (jaktKlar). Svarar 0, −2 om jägaren
 // gick mot en kanin längre bort, eller −1 om ingen kanin finns inom räckhåll
+// avståndet jägaren stannar på (steg 15.2.11): hen tror att kaninen ser hen kring tror, med en osäkerhet som minskar med vanan
+// (JAKT.gissa, aldrig under JAKT.oviss) och mjuka kanter: ju längre utanför gissningen, desto säkrare. För varje avstånd vägs
+// chansen att inte ha blivit sedd där gånger träffchansen därifrån (kast), mot chansen att bli sedd först och bara hinna kasta
+// efter den som flyr. Träffen faller med avståndet mot vapnets räckvidd, så det längre vapnet har råd med marginal och den med
+// spjutet smyger närmare. Att smyga ända fram (handens räckvidd nara) ger narChans när hen inte blir sedd. Svarar avståndet;
+// nara eller kortare betyder ända fram
+export function valjAvstand(tror: number, jakt: number, nara: number, rack: number, kast: (d: number, osedd: boolean) => number, narChans: number) {
+  const e = Math.max(JAKT.oviss, JAKT.gissa * (1 - clamp(jakt / 20, 0, 1))), w = Math.max(0.05, e * tror / 2);
+  const osedd = (d: number) => 1 / (1 + Math.exp(-(d - tror) / w)); // chansen att kaninen inte sett en på avståndet d
+  const varde = (d: number) => { const p = osedd(d); return p * kast(d, true) + (1 - p) * kast(Math.max(d, tror) + w, false); };
+  let bast = nara * 0.5, bv = osedd(nara) * narChans;
+  const till = Math.min(rack, tror + 4 * w);
+  for (let d = nara + JAKT.valSteg; d <= till + 1e-9; d += JAKT.valSteg) { const v = varde(d); if (v > bv + 1e-12) { bv = v; bast = d; } }
+  return bast;
+}
 export function jaktForsok(s: State, p: Person, tk: Task, t = s.now): number {
   let m: ReturnType<typeof djurOf>[number] | undefined;
   const md = KANINER.narvR + KANINER.hopp * KANINER.hoppMax;
@@ -210,11 +227,14 @@ export function jaktForsok(s: State, p: Person, tk: Task, t = s.now): number {
     * (rad ? rad.tal.upptack : fag ? FAGEL.upptack : 1) * TERR[markslag(groundOf(s), tileOf(m.x, m.y))] * (1 + JAKT.sno * snoPaMarken(s) * (1 - doljISno(s, p))) * (skramd(s, m.grupp) ? JAKT.skramd : 1)
     / Math.max(0.3, 1 + JAKT.smid * (a.st.smidighet - 10) + JAKT.vana * jakt);
   // den som inte vet om vinden tror att den inte spelar någon roll (steg 6.6.7)
-  const tror = sedd * (1 - MOTVIND.lukt * blast * mv) / (1 + MOTVIND.lukt * blast * vm) * (1 + (r() * 2 - 1) * JAKT.gissa * (1 - clamp(jakt / 20, 0, 1))) * JAKT.marg;
+  const tror = sedd * (1 - MOTVIND.lukt * blast * mv) / (1 + MOTVIND.lukt * blast * vm) * (1 + (r() * 2 - 1) * JAKT.gissa * (1 - clamp(jakt / 20, 0, 1)));
   const kv = (VAPEN[v] as { kast?: { rack: number; skada: number } }).kast!, nar = v === 'sten' ? VAPEN.hand : VAPEN[v]; // med stenar i handen griper man kaninen
+  // träffchansen med ett kast på avståndet d (osedd: kaninen har inte sett en), som striden räknar den
+  const kastChans = (d: number, osedd: boolean) => { const l = d / kv.rack; return d > kv.rack ? 0 : chansMot(a, b, a.st.sikte!) * (1 - STRID.langt * l) * (1 - STRID.vind * st.vind * l) * (1 - STRID.dimma * st.dimma * l) * (osedd ? JAKT.smyg : JAKT.flyr) * (v === 'sten' ? JAKT.sten : 1) * (fag ? FAGEL.traff : 1); }; // fågeln är svår att träffa (steg 6.6.3)
+  const stopp0 = valjAvstand(tror, jakt, nar.rack, kv.rack, kastChans, chansMot(a, b, a.st.skicklighet) * JAKT.smyg * (fag ? FAGEL.traff : 1));
   let traff = false, kastD = -1, hand = false, sett: boolean, stopp: number;
   skram(s, m.grupp);
-  if (tror <= nar.rack) { // smyger ända fram
+  if (stopp0 <= nar.rack) { // smyger ända fram
     sett = sedd >= nar.rack; stopp = sett ? sedd : nar.rack * 0.5;
     if (!sett) {
       count(s, 'jaktSmyg');
@@ -224,15 +244,14 @@ export function jaktForsok(s: State, p: Person, tk: Task, t = s.now): number {
       }
     } else count(s, 'jaktSedd');
   } else { // kastar därifrån hen tror att hen inte syns, eller efter kaninen som såg hen först
-    const osedd = Math.min(tror, kv.rack) >= sedd;
+    const osedd = stopp0 >= sedd;
     sett = !osedd;
-    kastD = osedd ? Math.min(tror, kv.rack) : sedd <= kv.rack ? sedd : -1;
+    kastD = osedd ? stopp0 : sedd <= kv.rack ? sedd : -1;
     stopp = osedd ? kastD : sedd;
     if (!osedd) count(s, 'jaktSedd');
     if (kastD > 0) {
       count(s, 'jaktKast'); gjort(s, p, 'kast');
-      const l = kastD / kv.rack;
-      const c = chansMot(a, b, a.st.sikte!) * (1 - STRID.langt * l) * (1 - STRID.vind * st.vind * l) * (1 - STRID.dimma * st.dimma * l) * (osedd ? JAKT.smyg : JAKT.flyr) * (v === 'sten' ? JAKT.sten : 1) * (fag ? FAGEL.traff : 1); // fågeln är svår att träffa (steg 6.6.3)
+      const c = kastChans(kastD, osedd);
       if (r() < c) { traff = true; gjort(s, p, 'kastTraff'); traffa(st, a, b, kv.skada, VAPEN[v].slag, true); }
     }
   }
