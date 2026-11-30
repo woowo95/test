@@ -2,6 +2,7 @@
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { SCENARIER } from './hjalp';
+import { foretagBy } from './fas14';
 
 // barnet vid hantverket (steg 15.3.1): kolmilan, vävstolen, sömnaden och färgbaden, som smedjan
 SCENARIER.hantverksbarn = {
@@ -30,5 +31,36 @@ SCENARIER.hantverksbarn = {
       );
     }
     return ut;
+  },
+};
+
+// företaget formar ägaren (steg 15.3.2): vinst länge ger mod och flit, att stänga ger försiktighet
+SCENARIER.foretagsminne = {
+  text: 'Steg 15.3.2: ägaren till ett företag som gått med vinst i UPPV.foretagBra dygn i följd får upplevelsen Drev ett företag som gick bra (modigare eller flitigare), en gång; den som fått stänga sitt får Fick stänga sitt företag (försiktigare)',
+  kor: () => {
+    const { s, p, f } = foretagBy();
+    f.oppnat = s.now; f.resultat = 1; f.bra = undefined;
+    const harUpp = (k: string) => (p.upp ?? []).some(u => u.k === k);
+    const forsok = (n: number) => { for (let i = 0; i < n && SIM.foretagOf(s).includes(f); i++) { f.vinst = 1e6; s.now += SIM.DAY; SIM.foretagDygn(s); } };
+    // före tiden: inget; en förlust nollställer räkningen
+    forsok(SIM.UPPV.foretagBra - 2);
+    const fore = harUpp('foretagBra') || f.bra === -1;
+    // upplevelsen prövas en gång när tiden är nådd; för provet fastnar den alltid
+    const chans = (SIM.UPPLEVELSER.foretagBra as { chans: number }).chans; (SIM.UPPLEVELSER.foretagBra as { chans: number }).chans = 1;
+    try { forsok(4); } finally { (SIM.UPPLEVELSER.foretagBra as { chans: number }).chans = chans; }
+    const u = p.upp?.find(x => x.k === 'foretagBra');
+    const en = f.bra === -1;
+    // ett annat företag som ägaren får stänga
+    const { s: s2, p: p2, f: f2 } = foretagBy();
+    const c2 = (SIM.UPPLEVELSER.foretagStangt as { chans: number }).chans; (SIM.UPPLEVELSER.foretagStangt as { chans: number }).chans = 1;
+    try { SIM.stangForetag(s2, f2); } finally { (SIM.UPPLEVELSER.foretagStangt as { chans: number }).chans = c2; }
+    const u2 = p2.upp?.find(x => x.k === 'foretagStangt');
+    const sed = SIM.upplevelseSed('foretagStangt');
+    return [
+      ['före tiden har ägaren ingen upplevelse av företaget', !fore],
+      [`efter ${SIM.UPPV.foretagBra} dygn med vinst: ${u ? SIM.upplevelseText(u) : 'ingen'} ${JSON.stringify(u?.e ?? {})}`, !!u && ((u.e.mod ?? 0) > 0 || (u.e.flit ?? 0) > 0)],
+      ['den prövas en gång per företag', en],
+      [`den som fick stänga: ${u2 ? SIM.upplevelseText(u2) : 'ingen'} ${JSON.stringify(u2?.e ?? {})}, drar mot försiktighet ${JSON.stringify(sed)}`, !!u2 && (u2.e.mod ?? 0) < 0 && (sed?.forsiktighet ?? 0) > 0],
+    ];
   },
 };

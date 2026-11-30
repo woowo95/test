@@ -48,6 +48,7 @@ export const UPPV = balans('uppvaxt', {
   bleknaAnde: 4, // ... och ett steg tar 1 från varje egenskap och så här mycket från andligheten; när inget är kvar är den glömd
   smedjaNara: 5, // ett barn är nära när det smids (eller kolas, vävs, sys och färgas, steg 15.3.1) inom så här många rutor (steg 13.1.7; chansen per timme står på raden)
   lar: 1.25, // en färdighet som en upplevelse gör lättare (lar på raden) lärs så här många gånger fortare
+  foretagBra: 10, // ett företag har gått bra länge när det gått med vinst så här många dygn i följd (år i spelet; steg 15.3.2)
   overflodDygn: 9, // levde i överflöd: maten i förrådet räcker fler dygn än så här (steg 4.5.4.9; chansen per timme står på raden)
 });
 
@@ -138,6 +139,9 @@ export const UPPLEVELSER = {
   vaven: { text: 'Växte upp vid vävstolen', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('vavning'), lar: 'vavning', sed: { arbete: 1 } },
   sommen: { text: 'Växte upp där det syddes', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('somnad'), lar: 'somnad', sed: { arbete: 1 } },
   fargen: { text: 'Växte upp vid färgbaden', chans: 0.004, e: [{ flit: 1 }, { flit: 1, nyfikenhet: 1 }], vem: 'barn', nara: () => ['farga'], lar: 'hantverk', sed: { arbete: 1 } }, // färgandet är hantverk (kunnaSkill)
+  // företaget formar ägaren (steg 15.3.2, stangning.ts): ett företag som gått bra länge, och ett som fått stängas
+  foretagBra: { text: 'Drev ett företag som gick bra, {om}', chans: 0.7, e: [{ mod: 1, flit: 1 }, { mod: 1 }, { flit: 1 }], vem: 'vuxen', sed: { forsiktighet: -1, arbete: 1 }, vuxenTal: true },
+  foretagStangt: { text: 'Fick stänga sitt företag, {om}', chans: 0.7, e: [{ mod: -1 }, { mod: -1, flit: 1 }], vem: 'vuxen', sed: { forsiktighet: 2 }, vuxenTal: true },
   prastBrot: { text: 'Såg prästen {om} bryta mot ett bud', kort: 'Såg prästen bryta mot ett bud', chans: 0.5, e: [{ empati: -1 }, { nyfikenhet: 1 }], vem: 'bada', vuxenTal: true, ande: true }, // steg 15.1.127 (kyrka.ts)
   // följderna som drar en sed tillbaka (steg 13.9.3, foljder i SEDER): de kommer av det byn gör
   frosIhjal: { text: 'Såg {om} frysa ihjäl medan andra hade ved', kort: 'Såg någon frysa ihjäl medan andra hade ved', chans: 0.5, e: [{ empati: 1 }, { empati: 1, flit: 1 }], vem: 'bada', vuxenTal: true, sed: { gemenskap: 2 } },

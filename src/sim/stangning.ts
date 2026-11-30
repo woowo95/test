@@ -17,6 +17,7 @@ import { BYN } from './egendom';
 import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, saltAv, sortNamn, startPoang } from './foretag';
 import { ryktet } from './foretagsrykte';
 import { notis } from './notiser';
+import { upplev, UPPV } from './uppvaxt';
 
 export const STANG = balans('stangning', {
   minne: 0.3, // så mycket av vinsten räknas från det senaste dygnet (ett år i spelet)
@@ -72,7 +73,7 @@ export function saljForetag(s: State, f: Foretag, h: Hus, kop: Person, bud?: Per
   const n = kop.name, namn = `${/[sxz]$/i.test(n) ? n : n + 's'} ${sortNamn(f.verk).toLowerCase()}`;
   if (!kopHus(s, h, kop.id, bud, { salj: foretagPris(s, f, h), hog: foretagHogst(s, f, kop.id), fn: 'naringshus', namn })) return false;
   lar(s, f);
-  f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.oppnat = undefined;
+  f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.oppnat = f.bra = undefined;
   count(s, 'foretagSaltHelt');
   const tx = `${kop.name} köpte ${/^Byns /.test(gammal) ? 'b' + gammal.slice(1) : gammal}.`; // liten bokstav mitt i meningen (steg 15.1.118)
   log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronika(s, tx, 'byte'); notis(s, 'foretagStanger', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7)
@@ -83,6 +84,8 @@ export function stangForetag(s: State, f: Foretag) {
   // byn har sett hur många kunder det blev mot vad den räknat med
   lar(s, f);
   s.foretag = foretagOf(s).filter(q => q !== f);
+  const ag = f.ag > BYN ? byId(s, f.ag) : undefined; // den som fått stänga sitt eget (steg 15.3.2)
+  if (ag) upplev(s, ag, 'foretagStangt', f.namn);
   count(s, 'foretagStangt'); log(s, `${f.namn} stängde: det lönade sig inte.`, 'world', p ? [p.id] : []); kronika(s, `${f.namn} stängde.`, 'byte');
   notis(s, 'foretagStanger', `${f.namn} stängde: det lönade sig inte.`, p ? [p.id] : [], h); // (steg 15.2.7)
   if (h && h.tro === undefined) bytFn(s, h, h.ag === undefined || f.ag === BYN ? 'sovsal' : 'familjehus');
@@ -102,6 +105,10 @@ dygnet.push(s => {
       const q = foretagare(s, f.ag);
       notis(s, 'foretagOppnar', `${f.namn} har öppnat.`, q ? [q.id] : [], h);
     }
+    // ett företag som gått med vinst länge formar ägaren, en gång (steg 15.3.2)
+    if (f.resultat < 0) f.bra = undefined;
+    else if (f.bra === undefined) f.bra = s.now;
+    else if (f.bra >= 0 && s.now - f.bra >= UPPV.foretagBra * DAY) { const ag = f.ag > BYN ? byId(s, f.ag) : undefined; if (ag) upplev(s, ag, 'foretagBra', f.namn); f.bra = -1; }
     if (s.now - f.oppnat < STANG.prova * DAY || f.resultat >= 0) { f.salu = undefined; continue; }
     if (f.salu === undefined) { f.salu = s.now; count(s, 'foretagTillSalu'); log(s, `${f.namn} är till salu.`, 'world', []); }
     else if (s.now - f.salu >= STANG.vanta * DAY) stangForetag(s, f);
