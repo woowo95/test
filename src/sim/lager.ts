@@ -931,7 +931,12 @@ export function put(s: State, k: string, n: number, ag?: Del, c = 1) { place(s, 
 // p skaffade n av slaget k och lade det rakt i förrådet: det är hens (egendom.ts), utom det hen ger byn (delning.ts)
 // I hela saker (steg 2.10.7): arbetet räknas hos p tills det blivit en hel sak (arbete)
 // n hela saker av slaget k läggs i förrådet, ägda av personen agare (eller byns), till exempel bytet från en resa (steg 11.5.9)
-export function laggIn(s: State, k: string, n: number, agare?: number) { n = Math.floor(n + 1e-9); if (n > 0) place(s, k, n, 1, agare === undefined ? undefined : { [agare]: n }); }
+// ett redskap eller plagg är ett ting och ingen hög i förrådet (amountOf räknar tingen): det blir n hela ting, byns eller ägarens
+export function laggIn(s: State, k: string, n: number, agare?: number) {
+  n = Math.floor(n + 1e-9); if (n <= 0) return;
+  if (isTool(k)) { for (let i = 0; i < n; i++) newTing(s, k, 1, agare ?? BYN); return; }
+  place(s, k, n, 1, agare === undefined ? undefined : { [agare]: n });
+}
 export function gain(s: State, p: Person, k: string, n: number) { const w = n > 0 ? arbete(p, k, n) : 0; if (w > 0) place(s, k, w, 1, shareOf(undefined, w, p.id, s, k)); }
 // p tar n av slaget k ur förrådet; common = till byns eld eller hus, fran = av den personens först (stöld). Ger vems det var
 export function use(s: State, p: Person | undefined, k: string, n: number, common = false, fran?: number, ut?: Uttag) { return takeOwn(s, k, n, p, common, fran, false, ut).ag; }
