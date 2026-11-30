@@ -2187,7 +2187,7 @@ SCENARIER.loggen = {
     // döden före arvet
     SIM.addTool(t, 'kniv', q);
     SIM.die(t, q, 'sjukdom');
-    const dog = t.log.findIndex(e => e.text.startsWith(`${q.name} dog`)), arv = t.log.findIndex(e => e.text.includes(`efter ${q.name}`));
+    const dog = t.log.findIndex(e => e.text.startsWith(q.name) && / dog /.test(e.text)), arv = t.log.findIndex(e => e.text.includes(`efter ${q.name}`));
     return [
       [`det hen lärt sig samma timme blir en rad (${lar.text})`, larRader === 1 && /lärde sig mycket av/.test(lar.text) && lar.text.includes('och tre saker till') && lar.text.includes(q.name) && lar.text.includes(r.name)],
       ['raden som byggs på flyttas överst', t.log.indexOf(lar) > t.log.findIndex(e => e.text === 'Något annat hände.')],
