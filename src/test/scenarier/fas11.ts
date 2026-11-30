@@ -4372,6 +4372,7 @@ SCENARIER.silvergruva = {
     const iVag = new Set(vagR), vattna = (x: SIM.State) => { const w = SIM.varldMark(x)!; for (const i of vagR) { const n = [i + 1, i - 1, i + w.w, i - w.w].find(j => !iVag.has(j)); if (n !== undefined) w.flod[n] = w.flod[n] || 1; } };
     const ny = (nere?: number) => {
       const s2 = SIM.cloneState(s); vattna(s2);
+      { const gq = s2.varld!.platser!.find(q => q.nr === g!.nr)!; (gq.inne ??= {}).silver = SIM.SILVER.innehall; } // gruvan är orörd: i testbyns värld har grannbyarna brutit den nästan tom (steg 15.1.28)
       const sl = SIM.nyttSallskap(s2, s2.people.find(q => q.id === a!.id)!, g!.nr, 'hamta')!;
       SIM.foljMed(s2.varld!, sl, s2.people.find(q => q.id === b!.id)!);
       sl.nere = SIM.gruvPlanFor(s2, sl)?.nere;
