@@ -248,9 +248,10 @@ SCENARIER.byte = {
     for (const seed of [1, 42]) {
       const v = createState(seed, START);
       for (let i = 0; i < 8 * STEG_DYGN; i++) {
-        const f = v.stat?.kvallsbyten ?? 0, ljust = isLight(v.now);
+        // grannbyarnas gäster köper på marknaden, som hålls på dagen (steg 15.2.15): de köpen är inga byten i kvällens samtal
+        const kv = () => (v.stat?.kvallsbyten ?? 0) - (v.stat?.marknadGastKopt ?? 0), f = kv(), ljust = isLight(v.now);
         step(v, BEAT);
-        if (ljust) { dag += (v.stat?.kvallsbyten ?? 0) - f; ljusa++; } else { natt += (v.stat?.kvallsbyten ?? 0) - f; morka++; }
+        if (ljust) { dag += kv() - f; ljusa++; } else { natt += kv() - f; morka++; }
       }
       byten += v.stat?.byten ?? 0; mat += v.stat?.byte_mat ?? 0; mtrl += v.stat?.byte_material ?? 0;
     }
