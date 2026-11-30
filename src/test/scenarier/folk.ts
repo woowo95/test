@@ -2670,9 +2670,10 @@ SCENARIER.personlogg = {
   kor: () => {
     const s = createState(3, START);
     kor(s, 6);
-    const folk = living(s), a = folk[0];
+    const folk = living(s);
     for (const p of folk) p.hand = undefined;
     kor(s, 24); // ett dygn av vardagsarbete
+    const a = living(s)[0]; // en som lever efter dygnet (den som dött får inga rader)
     const rader = folk.flatMap(p => p.hand ?? []), mest = Math.max(...folk.map(p => p.hand?.length ?? 0));
     const vardagRad = rader.filter(r => !(r[1] in SIM.PERSONLOGG) || /^(Samlade|Högg|Bar|Hämtade|Fiskade|Åt|Drack|Sov|Pratade|Gick)/.test(r[2])).length;
     const skador = (q: Person) => q.hand?.filter(r => r[1] === 'skada').length ?? 0, skFore = new Map(living(s).map(q => [q, skador(q)])); // en annan kan ha skadats under dygnet (en björn)
@@ -2685,7 +2686,7 @@ SCENARIER.personlogg = {
     const har = (p: Person, k: string) => !!p.hand?.some(r => r[1] === k);
     const k107 = [!living(s).some(q => q !== a && skador(q) > skFore.get(q)!), nara.length > 0 && nara.every(q => (q.hand?.length ?? 0) > fore.get(q)! && har(q, 'nara')), ovriga.every(q => (q.hand?.length ?? 0) === fore.get(q))];
     // 9.2.108: tre lärdomar samma dygn blir en rad, och en orolig och en modig person skriver olika om samma skada
-    const b = living(s)[0], fore108 = SIM.personRader(s, b).length;
+    const b = living(s)[0]; b.hand = []; const fore108 = SIM.personRader(s, b).length; // utan dygnets egna lärdomar, som annars blir en del av raden
     for (const x of ['Kom på A.', 'Kom på B.', 'Kom på C.']) SIM.personHand(s, b, 'lart', x);
     const ihop = SIM.personRader(s, b);
     const o = living(s)[1], m = living(s)[2], till: string[] = [];
