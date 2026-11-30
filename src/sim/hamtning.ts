@@ -108,7 +108,7 @@ HAMTAS.hjalpaRovare = HAMTAS.forsvarRovare; HAMTAS.forsvar = HAMTAS.forsvarRovar
 // jägaren med båge eller slunga tar med sig pilarna eller stenarna, som allt man bär till ett arbete (steg 15.1.133); det som blir
 // kvar bärs hem med bördan
 HAMTAS.jakt = { av: (s, p, tk) => tk.tool ? ammoTill(s, p, tk.tool) : undefined, byns: true };
-import { ammoTill, ammoVidLarm } from './vakt';
+import { ammoTill, ammoVidLarm, vapenHamtat } from './vakt';
 import { hinnerHamta } from './rovare';
 
 // elden som ska tändas (eld.ts, steg 11.1.75): tändmaterialet, bränslet och stenarna, av byns först
@@ -171,6 +171,12 @@ export function taMed(s: State, p: Person, tk: Task) {
 // vid stacken: det som behövs tas ur stackarna inom räckhåll och läggs i det hen bär. Räckte det inte och fick hen något går
 // hen till nästa stack, annars till platsen
 export function hamtat(s: State, p: Person, tk: Task) {
+  if (tk.vapenTing !== undefined) { // vapnet som hämtas först (steg 15.5.2, vakt.ts): sedan till platsen, och det andra hämtas som vanligt
+    if (!vapenHamtat(s, p, tk)) return; // inte framme vid vapnet än
+    const site = tk.site!; tk.tx = site.x; tk.ty = site.y; tk.site = undefined; tk.hamta = undefined; tk.phase = 'go';
+    hamtaDirekt(s, p, tk);
+    return;
+  }
   const av = tk.hamta!, h = hamtasFor(tk.act), byns = h?.byns ?? false, fran = h?.fran?.(s, p, tk);
   let fick = 0;
   // vid stacken tas det ur stackarna, inte ur det hen redan bär (annars går det ur bördan och tillbaka i den, om och om igen)

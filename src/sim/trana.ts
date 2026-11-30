@@ -13,7 +13,7 @@ import { amountOf, use } from './lager';
 import { hotNu, tranaBrist } from './forradsmal';
 import { PAB, pabudGanger } from './styre';
 import { hirdKrok } from './byggnader';
-import { isKlar, stationById, stationDef, stationerOf, vidStation, type Station } from './stationer';
+import { hirdHot, isKlar, stationById, stationDef, stationerOf, vidStation, type Station } from './stationer';
 import { roomAt } from './byggnad';
 import { coldOf, temperature, vaderNu } from './vader';
 import { bynsMitt } from './omrade';
@@ -44,7 +44,8 @@ export const hersirNu = (s: State): Person | undefined => { const id = s.styre?.
 export const tranaLust = (s: State) => Math.min(1, (TRANA.bas + TRANA.hot * hotNu(s) + TRANA.fejd * Math.max(0, s.seder.v.fejd ?? 0)) * pabudGanger(s, 'monstring', PAB.monstring));
 // hirdhuset är så många gånger så akut med hersirens påbud Bygg hirdhus (byggnader.ts, steg 15.5.3)
 hirdKrok.ganger = s => pabudGanger(s, 'hirdhus', 1);
-tranaBrist.lust = tranaLust; // byn vill ha en docka och ett bågmål efter lusten (forradsmal.ts)
+tranaBrist.lust = tranaLust;
+hirdHot.f = s => hotNu(s); // fler vapenställ när hotet är stort (stationer.ts, steg 15.5.2) // byn vill ha en docka och ett bågmål efter lusten (forradsmal.ts)
 
 // vad stationen tränar (STATIONER.trana)
 export const tranarVid = (t: Station): Skill | undefined => stationDef(t.k)?.trana;

@@ -135,8 +135,8 @@ function isStoredNu(s: State, x: number, y: number) {
   return varuRutor(s).includes(Math.floor(y) * W + Math.floor(x));
 }
 // ---------- förrådets rutor i ett rutnät (steg 12.1.186) ----------
-// affärernas varubord (steg 14.1.8): rutorna hör till förrådet, men inte till någon lagerplats
-const varuRutor = (s: State) => { const ut: number[] = []; for (const t of s.stationer ?? []) if (stationDef(t.k)?.vara) for (let y = t.y; y < t.y + (t.rot ? 2 : 1); y++) for (let x = t.x; x < t.x + (t.rot ? 1 : 2); x++) ut.push(y * W + x); return ut; };
+// affärernas varubord (steg 14.1.8) och hirdhusets vapenställ och rustningsställ (steg 15.5.2): rutorna hör till förrådet, men inte till någon lagerplats
+const varuRutor = (s: State) => { const ut: number[] = []; for (const t of s.stationer ?? []) if (stationDef(t.k)?.hird) ut.push(t.y * W + t.x); else if (stationDef(t.k)?.vara) for (let y = t.y; y < t.y + (t.rot ? 2 : 1); y++) for (let x = t.x; x < t.x + (t.rot ? 1 : 2); x++) ut.push(y * W + x); return ut; };
 // affärens krokar (affar.ts): dit det man bär ska, och de rutor där det en ägare lagt får ligga
 export const besokLager: { till: Partial<Record<Act, (s: State, t: Task) => { x: number; y: number } | undefined>>; framme: (s: State) => Map<number, number> } = { till: {}, framme: () => new Map() };
 // så mycket av högen a som är ag:s
@@ -645,9 +645,10 @@ const stangd = (s: State, a: Stack | undefined, x: number, y: number, k: string)
 // är full, sedan en tom ruta. minPrio: bara lagerplatser med högre prioritet än så
 function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s)) {
   // en möbel bara för slaget (bokhyllan för blad och böcker, steg 10.6.16) går före alla lager
+  // (vapenstället och rustningsstället i hirdhuset tar emot byns vapen och rustningar utan att stå i en lagerplats, steg 15.5.2)
   if (baraForvar(k)) for (const t of stationerOf(s)) {
-    const z = zonesOf(s)[zoneAt(s, t.x, t.y)];
-    if (z && forvarAt(s, t.x, t.y)?.bara?.includes(k) && allows(z, k) && roomIn(s, occ, t.x, t.y, k)) return { x: t.x, y: t.y };
+    const z = zonesOf(s)[zoneAt(s, t.x, t.y)], hird = !z && !!stationDef(t.k)?.hird && isKlar(t);
+    if ((z || hird) && forvarAt(s, t.x, t.y)?.bara?.includes(k) && (hird || allows(z!, k)) && roomIn(s, occ, t.x, t.y, k)) return { x: t.x, y: t.y };
   }
   const zs = zonesOf(s).filter(z => allows(z, k) && (z.prio ?? 0) > minPrio).sort((a, b) => (b.prio ?? 0) - (a.prio ?? 0));
   for (const z of zs) {

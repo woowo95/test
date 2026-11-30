@@ -62,6 +62,9 @@ import { notis } from './notiser';
 
 // ---------- balanstal (regel 8) ----------
 export const STRID = balans('strid', {
+  // vapnen vid larm (steg 15.5.2): vapnet hämtas där det ligger, och valet väger skadan mot vägen: varje ruta dit drar av vapenGang i
+  // skada. Vid en överraskning, och den som går in i en strid, hinner bara ta det som ligger inom overraskning rutor
+  vapenGang: 0.02, overraskning: 4,
   // blödningen under striden (steg 9.5.18): den fallne trycker själv så att det blöder tryckSjalv så mycket; en kämpe med minst
   // raddaEmp i empati går till en vän som ligger och blöder när tiden kvar är kortare än det som är kvar av striden och ingen fiende
   // är närmare vännen än raddaFri

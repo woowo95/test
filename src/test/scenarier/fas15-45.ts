@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 45 (system 15.5: träningen, vapenstället, hirdhuset, stridsvanan och hirden).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, setMat, tandEld, tandOchFlinta } from './hjalp';
+import { SCENARIER, byggKlart, byggare, klockan, kor, korTills, medBank, medHus, rovarGang, setMat, tandEld, tandOchFlinta } from './hjalp';
 
 type Rum = SIM.Rum;
 // ett rum på stationens rutor, för att se vad stationen räknas som i rummet
@@ -148,6 +148,51 @@ SCENARIER.stridsvana = {
       [`efter 40 dygn utan strid är ungefär en tredjedel kvar (${(kvar * 100).toFixed(0)} %)`, kvar > 0.3 && kvar < 0.4],
       [`i arenan flyr eller ger den vane upp mer sällan mot tre (${flyrVan} mot ${flyrOvan} av 150)`, flyrVan < flyrOvan],
       [`med slag på 1 och 2 sekunder blir vanan densamma (${v1.toFixed(4)} och ${v2.toFixed(4)}, bleknad ${b1.toFixed(4)} och ${b2.toFixed(4)})`, v2 > 0 && Math.abs(v1 - v2) < 1e-6 && Math.abs(b1 - b2) < 1e-6],
+    ];
+  },
+};
+
+SCENARIER.vapenstall = {
+  text: 'Steg 15.5.2: ett vapen hämtas där det ligger, och valet väger skadan mot vägen (STRID.vapenGang). Två lika byar får samma rövarlarm: byborna går till vapenstället i hirdhuset och hämtar byns vapen, och den som har sitt eget vapen hemma tar det där. Ingen får ett vapen i handen utan att ha varit där det låg',
+  kor: () => {
+    // två lika byar: i den ena står byns vapen i vapenstället i hirdhuset, i den andra har en bybo sitt eget vapen hemma
+    const by = (egetHemma: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 11); tandEld(s); SIM.setAmount(s, 'ved', 100); tandOchFlinta(s); setMat(s, { torrkott: 200 });
+      for (const t of SIM.tingOf(s)) if ((SIM.MANNISKOVAPEN as readonly string[]).includes(t.k)) t.helig = -1; // grundarnas egna vapen är inte med i provet
+      const h = medHus(s)!; h.fn = 'hirdhus'; SIM.touch(s); SIM.changed(s);
+      const r = SIM.gridOf(s).rooms.find(q => q.hus === h.id)!, ledig = r.tiles.filter(i => !SIM.stationRutor(s).at.has(i));
+      const satt = (k: string, i: number) => { const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 }; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
+      satt('docka', ledig[0]!); const st = satt('vapenstall', ledig[ledig.length - 1]!);
+      const p = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)[0]!;
+      const v = SIM.newTing(s, 'jarnspjut', 1, egetHemma ? p.id : SIM.BYN); // ett spjut, byns i vapenstället eller hens eget hemma
+      const hp = SIM.freeNear(s, st.x - 9.5, st.y + 0.5), hem = egetHemma ? { x: Math.floor(hp.x), y: Math.floor(hp.y) } : { x: st.x, y: st.y };
+      v.x = hem.x; v.y = hem.y; v.hos = undefined;
+      p.x = st.x + 0.5; p.y = st.y + 10.5; p.x = SIM.freeNear(s, p.x, p.y).x; p.y = SIM.freeNear(s, p.x, p.y).y; // en bit bort från båda
+      // rövarlarmet: ett gäng en bit bort, och p är kämpe
+      const z = SIM.zoneOf(s)!, f = rovarGang(s, 3, { x: Math.min(SIM.W - 3, z.x + z.w + 30), y: z.y + z.h / 2 }, { anfaller: true }); f.sedd = s.now; f.anfallT = s.now;
+      p.pot.mod = 16; p.health = 1; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } } as SIM.Person['larm']; p.task = undefined;
+      SIM.chooseTask(s, p);
+      const tv = (p as { task?: SIM.Task }).task, forst = tv?.act === 'forsvarRovare' && tv.vapenTing === v.id, iHanden = v.hos === p.id;
+      let narmast = Infinity, i = 0;
+      korTills(s, () => v.hos === p.id || i++ > 400, 900, () => { narmast = Math.min(narmast, Math.hypot(p.x - hem.x - 0.5, p.y - hem.y - 0.5)); });
+      const fick = v.hos === p.id;
+      return { forst, iHanden, narmast, fick };
+    };
+    const a = by(false), b = by(true);
+    // valet väger skadan mot vägen: ett svärd långt bort är sämre än ett spjut nära
+    const s = SIM.createState(6, START); klockan(s, 11);
+    for (const t of SIM.tingOf(s)) if ((SIM.MANNISKOVAPEN as readonly string[]).includes(t.k)) t.helig = -1;
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const svard = SIM.newTing(s, 'svard', 1, SIM.BYN), spjut = SIM.newTing(s, 'flintspjut', 1, SIM.BYN);
+    const skillnad = (SIM.VAPEN.svard.skada - SIM.VAPEN.flintspjut.skada) / SIM.STRID.vapenGang;
+    svard.x = Math.floor(p.x) + Math.ceil(skillnad) + 6; svard.y = Math.floor(p.y); spjut.x = Math.floor(p.x) + 2; spjut.y = Math.floor(p.y); svard.hos = spjut.hos = undefined;
+    const langt = SIM.bastaVapen(s, p)?.k;
+    svard.x = Math.floor(p.x) + 3;
+    const nara = SIM.bastaVapen(s, p)?.k;
+    return [
+      [`byns spjut i vapenstället: inget i handen direkt (${a.iHanden ? 'i handen' : 'inte i handen'}), hen går dit (${a.narmast.toFixed(1)} rutor som närmast) och tar det (${a.fick ? 'ja' : 'nej'})`, a.forst && !a.iHanden && a.narmast < 2.6 && a.fick],
+      [`det egna spjutet hemma: hen går hem (${b.narmast.toFixed(1)} rutor) och tar det (${b.fick ? 'ja' : 'nej'})`, b.forst && !b.iHanden && b.narmast < 2.6 && b.fick],
+      [`ett svärd långt bort väger mindre än ett spjut nära (${langt}), och nära tas svärdet (${nara})`, langt === 'flintspjut' && nara === 'svard'],
     ];
   },
 };
