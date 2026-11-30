@@ -44,6 +44,7 @@ export function varldHandelse(vl: Varlden, k: VarldHandelseId, t: number, o: { b
   let i = kr.length;
   while (i > 0 && kr[i - 1].t > t) i--; // i tidsordning
   kr.splice(i, 0, h);
+  (vl.stat ??= {})['kronika:' + k] = (vl.stat['kronika:' + k] ?? 0) + 1; // världens statistik (steg 15.7.2): krönikans små rader har ett tak
   if (!VARLDSHANDELSER[k].stor) {
     let sma = 0;
     for (const x of kr) if (!VARLDSHANDELSER[x.k].stor) sma++;

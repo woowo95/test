@@ -166,6 +166,12 @@ function oppna() {
   vyFor = vl;
 }
 const stang = () => { ruta.hidden = true; };
+// för npm run varldgranska (steg 15.7.2): bilderna tas utan musen. valj visar byns, sällskapets eller färdens ruta, och hel hela kartan
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+(window as any).__varldskarta = {
+  valj(v: { by?: number; sl?: number; fard?: number }) { valt = v; byFlik = 'oversikt'; skrivSida(); },
+  hel() { const b = bilden(); if (!b) return; const { sw, sh } = matt(); vy = helaKartan(b.width, b.height, sw, sh); rita(); },
+};
 window.addEventListener('varldskarta', oppna);
 ruta.querySelector('.vkStang')!.addEventListener('click', stang);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && visas()) { e.stopImmediatePropagation(); stang(); } }, true);

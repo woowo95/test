@@ -5,7 +5,8 @@
 // skrivs varje timme. Sedan tar npm run utseende bilderna av kartan, rutorna och varje flik på datorn och i mobilen, i ljust
 // och mörkt läge, med vakterna för formen, och radbryt.ts mäter radbrytningarna (UTAN_BILDER=1 hoppar över dem). Allt hamnar i mappen (node_modules/.cache/granska/<tid>
 // om ingen anges), med LASMIG.md som säger vad som finns var. Läsarna och prövningen av fynden är arbetsflödet
-// .claude/workflows/granska.js. Utan tal: byarna 1, 1511 och 4634 i 10 dygn (10 år i spelet)
+// .claude/workflows/granska.js, med lösaren, kritikern och den sista agenten (steg 15.7.4); det som sticker ut (vakternas larm
+// per vakt, formvakterna, radbrytningarna, de som gjort samma sak länge) står överst i LASMIG.md. Utan tal: byarna 1, 1511 och 4634 i 10 dygn (10 år i spelet)
 import './utc';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -50,7 +51,13 @@ if (i >= 0) {
   }
   text.push('## Byns logg under dygnet', ...s.log.filter(e => e.t > logg0).map(e => `${kl(e.t)} ${e.text}`), '', '## Förråden och behoven varje timme', ...timmar);
   writeFileSync(join(ut, `by-${seed}.md`), text.join('\n'));
-  console.log(JSON.stringify({ seed, larm: r.larmen.length, foljda: foljda.map(p => p.name) }));
+  // det som sticker ut i byn (steg 15.7.4): vakternas larm per vakt, de som dog och de som följdes och gjorde samma sak i en timme
+  // eller mer (utom att sova)
+  const perVakt: Record<string, number> = {};
+  for (const l of r.larmen) perVakt[l.vakt] = (perVakt[l.vakt] ?? 0) + 1;
+  const still = foljda.map(p => { let m = 0, n = 0, f = ''; for (const x of dag[p.id] ?? []) { const k = x.replace(/^\S+ /, '').replace(/ \| .*$/, ''); if (k === f) n++; else { f = k; n = 0; } m = Math.max(m, n); } return m >= 6 && !f.includes('[sova,') ? `${p.name} gjorde samma sak i ${m * 10}+ minuter i rad (${f})` : ''; }).filter(Boolean);
+  const doda = s.people.filter(p => p.died !== undefined && p.died >= START + (dygn - 1) * DAY).map(p => p.name);
+  console.log(JSON.stringify({ seed, larm: r.larmen.length, perVakt, still, doda, foljda: foljda.map(p => p.name) }));
 } else {
   const arg = process.argv.slice(2), byar = arg[0] ? Array.from({ length: Number(arg[0]) }, (_, k) => [1, 1511, 4634][k] ?? k + 1) : [1, 1511, 4634], dygn = Number(arg[1] ?? 10);
   const ut = resolve(arg[2] ?? `node_modules/.cache/granska/${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}`);
@@ -58,7 +65,17 @@ if (i >= 0) {
   const t0 = Date.now();
   const res = await Promise.all(byar.map(b => korSkript('granska.ts', ['--by', String(b), String(dygn), ut], {}, LAG_PRIO)));
   const sam: string[] = [];
-  res.forEach((u, k) => sam.push(u.code ? `by ${byar[k]}: KRASCH ${u.err.slice(-300)}` : `by ${byar[k]}: ${u.out.trim().split('\n').pop()}`));
+  const sticker: string[] = []; // det som sticker ut, överst i LASMIG.md (steg 15.7.4), så att läsarna inte behöver räkna
+  res.forEach((u, k) => {
+    sam.push(u.code ? `by ${byar[k]}: KRASCH ${u.err.slice(-300)}` : `by ${byar[k]}: ${u.out.trim().split('\n').pop()}`);
+    if (u.code) { sticker.push(`- by ${byar[k]} kraschade: ${u.err.trim().split('\n').pop()}`); return; }
+    try {
+      const j = JSON.parse(u.out.trim().split('\n').pop()!) as { perVakt: Record<string, number>; still: string[]; doda: string[] };
+      for (const [v, n] of Object.entries(j.perVakt).sort((a, b) => b[1] - a[1])) sticker.push(`- by ${byar[k]}: vakten ${v} larmade ${n} gånger`);
+      for (const x of j.still) sticker.push(`- by ${byar[k]}: ${x}`);
+      if (j.doda.length) sticker.push(`- by ${byar[k]}: dog det sista dygnet: ${j.doda.join(', ')}`);
+    } catch { /* en äldre rad utan måtten */ }
+  });
   console.log(sam.join('\n'));
   // bilderna och vakterna för formen: den första byn, med npm run utseende (bygget först)
   let bilder = 'inga bilder (UTAN_BILDER=1)';
@@ -68,9 +85,15 @@ if (i >= 0) {
     writeFileSync(join(ut, 'form.txt'), (u.stdout ?? '') + (u.stderr ?? ''));
     const r = spawnSync('npx', ['tsx', 'src/test/radbryt.ts', ut], { encoding: 'utf8', maxBuffer: 1 << 26 }); // radbrytningarna (steg 13.10.43)
     console.log((r.stdout ?? '').trim() + (r.status ? '\nradbryt: KRASCH ' + (r.stderr ?? '').slice(-300) : ''));
+    // formvakternas och radbrytningarnas larm, per vakt
+    for (const [namn, txt] of [['formvakten', (u.stdout ?? '')], ['radbrytningen', (r.stdout ?? '')], ['bilderna', (u.stdout ?? '').split('\nLARM:')[1] ?? '']] as const) {
+      if (namn === 'bilderna') { for (const x of txt.split('\n').map(y => y.trim()).filter(Boolean)) sticker.push(`- bilderna: ${x}`); continue; }
+      for (const m of txt.matchAll(/^LARM (\S+) \((.*)\): (\d+)/gm)) sticker.push(`- ${namn} ${m[1]} (${m[2]}): ${m[3]} larm`);
+    }
     bilder = `radbryt.md och radbryt/ (radbrytningarna: var raderna bryts i alla rutor, på datorn och i mobilen, med en bild av varje ruta som larmar), bilder/ (kartan på dagen, och bilder/flikar/: varje flik och personens ruta), form.txt (vakterna för formen)`;
   }
   writeFileSync(join(ut, 'LASMIG.md'), [`# Granskarens underlag (steg 12.1.44)`, '', `Byarna ${byar.join(', ')} i ${dygn} dygn (${dygn} år i spelet), skapat ${new Date().toISOString().slice(0, 16)}.`, '',
+    '## Det som sticker ut (räknat av underlaget)', ...(sticker.length ? sticker : ['- inget']), '', '## Filerna',
     ...byar.map(b => `- by-${b}.md: personerna som följdes det sista dygnet, minut för minut, deras texter, byns logg, förråden och behoven varje timme, och vakternas larm`), `- ${bilder}`, '',
     'Läsarna letar efter det som är ologiskt, inte det som är balans eller slump (listorna i avsnittet Att hitta felen i designdokumentet och i .claude/workflows/granska.js).'].join('\n'));
   console.log(`Underlaget: ${ut} (${Math.round((Date.now() - t0) / 1000)} s)`);

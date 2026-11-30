@@ -47,6 +47,11 @@ export function laggIKo(vl: Varlden, t: number, typ: string, o: { sak?: number; 
   return p;
 }
 
+// världens statistik (steg 15.7.2, Världsgranskningen efter varje fas: täckningen): hur många gånger något i världens register hänt,
+// räknat när det händer (raderna i PERIODRADER, kön, platserna, resmålen, byarnas handlingar och krönikans slag). Den läses av
+// npm run varldgranska och ändrar inget i världen
+export const varldRakna = (vl: Varlden, k: string, n = 1) => { (vl.stat ??= {})[k] = (vl.stat[k] ?? 0) + n; };
+
 // det som görs efter varje period och varje post i kön, när alla rader räknat (t.ex. att huvudbyns förbindelser följer raderna)
 export const EFTERSTEG: ((s: State, vl: Varlden) => void)[] = [];
 
@@ -68,9 +73,9 @@ export function varldTill(s: State, till: number) {
     // samma tid i det levande läget och i ikappräkningen, där klockan redan står vid slutet
     const nu = s.now; s.now = t;
     try {
-      if (nasta === 'ko') { vl.ko!.shift(); KOHANDELSER[ko!.typ]?.(s, vl, ko!); for (const f of EFTERSTEG) f(s, vl); continue; }
+      if (nasta === 'ko') { vl.ko!.shift(); varldRakna(vl, 'ko:' + ko!.typ); KOHANDELSER[ko!.typ]?.(s, vl, ko!); for (const f of EFTERSTEG) f(s, vl); continue; }
       const n = klar[nasta]++;
-      for (const r of PERIODRADER) if (r.period === nasta) r.fn(s, vl, n);
+      for (const r of PERIODRADER) if (r.period === nasta) { varldRakna(vl, 'rad:' + r.namn); r.fn(s, vl, n); }
       for (const f of EFTERSTEG) f(s, vl);
     } finally { s.now = nu; }
   }

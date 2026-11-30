@@ -7,6 +7,7 @@ import { horText } from './ord';
 // får samma notiser. En ny sorts notis är en rad i NOTISER och ett anrop `notis(s, id, text, ids, plats)` där det händer.
 import { State } from './typer';
 import { kalender } from './tid';
+import { count } from './folk';
 import { personNotis, type Ton } from './personlogg';
 
 export type NotisSlag = 'fara' | 'dod' | 'folk' | 'framsteg' | 'handel';
@@ -104,7 +105,7 @@ export function notis(s: State, id: string, text: string, ids: number[] = [], pl
     N.lista.push(n);
     if (N.lista.length > NOTIS.max) { const i = N.lista.findIndex(x => x.last); N.lista.splice(i < 0 ? 0 : i, 1); }
   }
-  n.t = s.now; n.n++; n.last = undefined;
+  n.t = s.now; n.n++; n.last = undefined; count(s, 'notis_' + id); // notiserna per slag (steg 15.7.2, täckningen i npm run varldgranska)
   for (const k of ['fram', 'match', 'resa'] as const) if (ref[k] || n[k]) { const v = (n[k] ??= n.rader.map(() => 0)); v.push(ref[k] ?? 0); }
   n.rader.push(text); if (n.rader.length > NOTIS.rader) { n.rader.shift(); n.fram?.shift(); n.match?.shift(); n.resa?.shift(); }
   for (const i of ids) if (!n.ids.includes(i)) n.ids.push(i);
