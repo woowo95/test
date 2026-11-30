@@ -4020,7 +4020,7 @@ SCENARIER.fyndprat = {
 SCENARIER.uppdragbyar = {
   text: 'Andra byar tar uppdrag (steg 11.8.9): raden uppdrag i BYHANDLINGAR, en by ger sig av mot det som finns kvar i en ruin i grannätet eller ett utlyst uppdrag hos grannen, och den som kommer först tar det',
   kor: () => {
-    const s = SIM.cloneState(testBy(3)), vl = s.varld!;
+    const s = utanFarder(SIM.cloneState(testBy(3))), vl = s.varld!; // testbyns färder på vägen tas bort: med sju färder ute har byn inga lediga bärare
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud && SIM.BYSORTER[g.sort].folk))!;
     const [d, m] = SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud);
     // ruinen: grannen går under
