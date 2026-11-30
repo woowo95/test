@@ -41,7 +41,7 @@ SCENARIER.samresa = {
 SCENARIER.serlangs = {
   text: 'Steg 15.1.91 (landmärkena): sällskapet ser landmärkena på och bredvid rutorna det går över, och de blir kunskap (och hemma ett rykte genom samtalen); en hemlig plats ses bara med en chans per tid efter den bästa spårarens färdighet',
   kor: () => {
-    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!.nr;
+    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!; let mal = hb.grannar![0]!.nr;
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
     const resa = (jakt: number, k = 0) => {
       const x = paVagen(s0, [vuxna[0]!.id, vuxna[1]!.id], mal), s = x.s, vl = s.varld!, v = SIM.varldMark(s)!, r = SIM.vagenRutor(s, x.sl);
@@ -57,6 +57,8 @@ SCENARIER.serlangs = {
       const vet = [...nara].filter(nr => (SIM.findL(x.folk[0]!, 'ort', nr)?.v ?? -1) >= SIM.O_KANT).length;
       return { nara: nara.size, visste, vet, gomma: (SIM.findL(x.folk[0]!, 'ort', g.nr)?.v ?? -1) >= SIM.O_KANT, skede: x.sl.skede };
     };
+    // grannen dit vägen går förbi landmärken (testbyarna ändras med facit, och vägen till den första grannen kan sakna dem)
+    for (const g of hb.grannar!) { mal = g.nr; if (resa(0).nara > 0) break; }
     // att se det hemliga är en chans per tid: åtta resor med spåraren och åtta utan
     const med = Array.from({ length: 8 }, (_, k) => resa(20, k)), sparare = med[0]!, utan8 = Array.from({ length: 8 }, (_, k) => resa(0, k));
     const sag = med.filter(x => x.gomma).length, sagUtan = utan8.filter(x => x.gomma).length;
