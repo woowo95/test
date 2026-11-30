@@ -1,4 +1,7 @@
 import { tranaKlar, tranaSteg, tranaTakt } from './trana';
+import { vanaBleknar } from './strid';
+import { bokadeVapen } from './vakt';
+import { hirdDygn } from './hird';
 import { SKATT, skattDygn, skattRegister } from './skatt';
 import { ovaKrok } from './kunna';
 import { varmeKrok } from './varme';
@@ -509,6 +512,7 @@ export const TAKTER: Takt[] = [
   { namn: 'runstenarna', sek: 3600, fn: s => runstenTimme(s) }, // de som går förbi läser stenarna (skrift.ts, steg 10.6.1)
   { namn: 'projektens brist', sek: 3600, fn: s => projektSaknarRakna(s) }, // det byns projekt saknar, till handeln (projekt.ts, steg 10.5.17)
   { namn: 'handelsmålet', sek: 3600, fn: s => handelsMalRakna(s) }, // varorna att byta med handlaren (handel.ts, steg 10.5.13)
+  { namn: 'stridsvanan', sek: 14400, fn: (s, dt) => vanaBleknar(s, dt) }, // stridsvanan bleknar (strid.ts, steg 15.5.4)
   { namn: 'träningen', sek: 60, fn: s => tranaTakt(s) }, // ett träningspass som avbrutits, eller där hersiren kommit eller gått, räknas (trana.ts, steg 15.5.1)
   { namn: 'lönen', sek: 60, fn: (s, dt) => lonRakna(s, dt) }, // timmarna för byn och missnöjet med lönen (lon.ts, steg 10.5.9) // omtanken om byn (projekt.ts, steg 10.5.2)
   { namn: 'stepLarlingar', sek: 3600, fn: s => { stepLarlingar(s); } },
@@ -542,6 +546,7 @@ export const TAKTER: Takt[] = [
   { namn: 'kvällen före styret', sek: 86400, fas: STR.timme / 24, fn: s => { kvallForeStyret(s); } }, // trons krets och dopet (styre.ts)
   { namn: 'stepStyre', sek: 3600, fn: (s, dt) => { stepStyre(s, dt / HOUR_S); } },
   { namn: 'styrets kväll', sek: 86400, fas: STR.timme / 24, fn: s => { styretsKvall(s); } }, // domen, omröstningen och det som tas upp (styre.ts)
+  { namn: 'hirden', sek: 86400, fas: STR.timme / 24, fn: s => { hirdDygn(s); } }, // efter kvällens omröstning går man med i hirden eller lämnar den (hird.ts, steg 15.5.5)
   { namn: 'rotStumps', sek: 3600, fn: s => { rotStumps(s); } },
   { namn: 'tidyStore', sek: 3600, fn: s => { tidyStore(s); } },
   { namn: 'vaggRensa', sek: 3600, fn: s => { vaggRensa(s); } },
@@ -673,7 +678,7 @@ export const TAKTER: Takt[] = [
   // relationer bleknar långsamt utan umgänge
   { namn: 'relationerna', sek: STEG.blekSek, fn: (s, dt) => { const k = Math.exp(-STEG.blek * dt / 86400); for (const key in s.rels) { const r = s.rels[key]; r.op *= k; r.rom *= k; } } },
   { namn: 'flytt och nybyggare', sek: 60, fn: (s, dt) => { if (!s.people.some(alive)) log(s, 'Byn är tom. Ingen finns kvar vid elden.', 'world'); regulate(s, dt); } },
-  { namn: 'redskapen', sek: 60, fn: s => { tidyTools(s); slappAmmo(s); placeTools(s); } }, // redskapen som släpptes läggs i förrådet
+  { namn: 'redskapen', sek: 60, fn: s => { tidyTools(s); slappAmmo(s); placeTools(s); bokadeVapen(s); } }, // redskapen som släpptes läggs i förrådet
   { namn: 'ängen i vägen', sek: 3600, fn: s => { angIVagen(s); } }, // ängen som byn eller ett stråk når flyttas (slatter.ts, steg 10.10.28); sist, så att de andra radernas förskjutning är som förut
   { namn: 'tunnorna', sek: 600, fn: (s, dt) => tunnaRegn(s, dt) }, // regnet fyller tunnorna ute (tunna.ts, steg 12.4.6)
   { namn: 'mognaden', sek: 3600, fn: s => mognadSteg(s) }, // vinet och mjödet mognar (tunna.ts, steg 12.4.6)

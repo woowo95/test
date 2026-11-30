@@ -148,6 +148,8 @@ const IDEF = {
   flitig: { namn: 'flitig', tecken: 1, op: 8, vardag: 'arbete', sym: '{sym_flitig}', betyder: 'Arbetar mycket mer än de andra i byn.' },
   valbargad: { namn: 'välbärgad', tecken: 1, op: 0, vardag: 'agande', sym: '👛', betyder: 'Äger mer än de flesta i byn.' }, // steg 4.5.4.7
   rik: { namn: 'rik', tecken: 1, op: 0, vardag: 'agande', sym: '💰', betyder: 'Äger mycket mer än de andra i byn.' },
+  hirdman: { namn: 'hirdman', tecken: 1, op: 5, sym: '⚔️', som: 'en hirdman', sed: { fejd: 1 }, betyder: 'Har svurit hersiren trohet och är med i hirden.' }, // steg 15.5.5 (hird.ts)
+  edsbrytare: { namn: 'edsbrytare', tecken: -1, op: -25, sym: '💔', som: 'en edsbrytare', betyder: 'Gick emot hersiren hen svurit trohet.' }, // steg 15.5.5
   rattvis: { namn: 'rättvis', tecken: 1, op: 10, sym: '⚖️', betyder: 'Har dömt rättvist som ledare.' }, // ledarens straff (steg 3.5.3, styre.ts)
   orattvis: { namn: 'orättvis', tecken: -1, op: -15, sym: '🙅', betyder: 'Har dömt orättvist som ledare.' },
   arrig: { namn: 'ärrig', tecken: -1, op: 0, sym: '😣', som: 'ärrig', betyder: 'Har ett ärr i ansiktet.' }, // steg 8.2.4
@@ -237,6 +239,8 @@ const HDEF = {
   gravstold: { i: 'tjuv', vikt: 1, text: 'stal {sak}' }, // ur en grav: ett värre brott än en stöld, dubbelt så starkt (steg 13.1.4)
   gravran: { i: 'tjuv', vikt: 0.6, text: 'tog gravgåvorna ur högen vid {sak}' }, // steg 11.13.28
   ranForsok: { i: 'tjuv', vikt: 0.3, text: 'försökte ta {sak} av {om} med våld' },
+  svorEd: { i: 'hirdman', vikt: 0.4, text: 'svor {om} trohet och gick med i hirden' }, // steg 15.5.5 (hird.ts)
+  brotEd: { i: 'edsbrytare', vikt: 0.8, text: 'gick emot {om}, som hen svurit trohet' }, // steg 15.5.5
   elak: { i: 'elak', vikt: 0.25, text: 'var elak mot {om}' },
   sla: { i: 'valdsam', vikt: 0.2, text: 'slog {om}' },
   misshandel: { i: 'valdsam', vikt: 0.5, text: 'misshandlade {om}' },

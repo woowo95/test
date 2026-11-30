@@ -98,6 +98,8 @@ const GRUPPER: { andel: (s: State) => number; vem: (s: State) => Person[] }[] = 
 // en gång per timme och läge: frågas av sederna, lagarna och rösterna (regel 4)
 const vikterCache = new WeakMap<State, { key: string; v: Viktad[] }>();
 type Viktad = { p: Person; w: number; andel: number };
+// hirden i en strid om makten (hird.ts sätter kroken, steg 15.5.5)
+export const hirdStridKrok = { hersir: (_s: State): Person | undefined => undefined, med: (_s: State, _p: Person, _h: Person, _l: Person) => true, bryt: (_s: State, _p: Person, _h: Person) => {} };
 export function vikter(s: State): Viktad[] {
   const sv = s.seder.v, st = s.styre, key = `${Math.floor(s.now / 3600000)}:${st?.ledare}:${st?.oppna.length}:${Object.keys(st?.ministrar ?? {}).length}:${sv.rang}:${sv.fortjanst}:${sv.fejd}:${sv.gemenskap}:${sv.andlig}:${s.people.length}:${st?.lagar?.length}:${s.tron?.length}`; // de döda och de som flyttat sållas bort nedan
   const c = vikterCache.get(s);
@@ -400,6 +402,14 @@ function stortas(s: State, l: Person, f: Fraktion) {
   // vid en ledarstrid: utmanaren och en nära ur fraktionen mot ledaren och en nära som inte är med i den
   const a = stor ? med : [led, ...narmaste(led, vuxna.length, [l]).filter(q => med.includes(q)).slice(0, 1)], b = stor ? vuxna.filter(q => !med.includes(q)) : [l, ...narmaste(l, 1, med)];
   if (!b.includes(l)) b.push(l);
+  // hirden väljer sida (steg 15.5.5, hird.ts): hersiren står med den hen tycker mest om, och varje hirdman med hersiren när eden
+  // och det hen tycker om hersiren väger mer än det hen tycker om den som leder andra sidan. Den som går emot är en edsbrytare
+  const hs = hirdStridKrok.hersir(s);
+  if (hs && vuxna.includes(hs)) {
+    if (!a.includes(hs) && !b.includes(hs)) ((s.rels[relKey(hs.id, l.id)]?.op ?? 0) >= (s.rels[relKey(hs.id, led.id)]?.op ?? 0) ? b : a).push(hs);
+    const med = a.includes(hs) ? a : b, mot = med === a ? b : a, andra = med === a ? l : led;
+    for (const p of vuxna) if (p.hird && !a.includes(p) && !b.includes(p)) { if (hirdStridKrok.med(s, p, hs, andra)) med.push(p); else { mot.push(p); hirdStridKrok.bryt(s, p, hs); } }
+  }
   count(s, stor ? 'uppror' : 'ledarstrid');
   const text = stor ? `Upproret bröt ut: ${led.name} och de missnöjda gick mot ${l.name}.` : `${led.name} utmanade ${l.name} om ledarskapet.`;
   log(s, text, 'world', [l.id, led.id]); notis(s, 'strid', text, [l.id, led.id]);

@@ -402,12 +402,19 @@ function egenHtml(p: Person) {
     const v = andlighet(s, p), id = `e-andlig-${p.id}`, rader = ['Hur viktigt det heliga är för hen, inte vad hen tror på', 'Ärvs delvis från föräldrarna och flyttas av det hen är med om', ...(p.upp ?? []).filter(u => u.n).map(u => `${upplevelseText(u)} (${u.a} år), ${u.n! > 0 ? '+' : '−'}${visa(Math.abs(u.n!) / 5)}`)];
     return `<dt class="klick falla" ${fallUt(id)} title="${esc(rader.join(', '))}">Andlighet</dt><dd class="klick" data-hjalp="${id}" title="${esc(rader.join(', '))}">${bar(v / 100)}<span>${visa(v / 5)}</span></dd>${hjalpText(id, gorHtml(rader, 'Skalan går från 0 till 10, som egenskaperna.'))}`;
   })();
+  // stridsvanan (steg 15.5.4): syns när hen har någon, med texten bakom ett tryck
+  const vana = (() => {
+    const v = p.vana ?? 0;
+    if (v < 0.005) return '';
+    const id = `e-vana-${p.id}`, rader = ['Lärs av fara: en strid till döds ger mest, ett slagsmål mindre och leken nästan inget', 'Träningen ger vana, men bara upp mot 0,4', 'Bleknar utan strid och träning', 'Den vane börjar striden modigare och tappar mindre mod av skador och av vänner som faller eller ger upp'];
+    return `<dt class="klick falla" ${fallUt(id)} title="${esc(rader.join(', '))}">Stridsvana</dt><dd class="klick" data-hjalp="${id}" title="${esc(rader.join(', '))}">${bar(v)}<span>${visa(v * 10)}</span></dd>${hjalpText(id, gorHtml(rader, 'Skalan går från 0 till 10, som egenskaperna.'))}`;
+  })();
   // tron hen har (steg 4.1.2.1): vem som står bakom, och vid tryck tolkningen och tecknet den kom ur
   const tr = troOf(s, p.tro), tro = tr ? (() => {
     const id = `e-tro-${p.id}`, rader = [...tr.ber ? [tr.ber] : [tolkning(tr)], `${tr.grundare === p.id ? 'Hen' : tr.gnamn} tolkade ${teckenText(tr.k, tr.om)} som ett tecken`, `Tron är ${visa((p.troStyrka ?? 0) / 5)} av 10 stark hos hen`];
     return `<dt class="klick falla" ${fallUt(id)} title="${esc(rader.join('. '))}">Tro: ${esc(troNamn(tr))}</dt><dd class="klick" data-hjalp="${id}" title="${esc(rader.join('. '))}">${bar((p.troStyrka ?? 0) / 100)}<span>${tr.sym ? tecknet(tr.sym, '') + ' ' : ''}${visa((p.troStyrka ?? 0) / 5)}</span></dd>${hjalpText(id, gorHtml(rader.slice(1), rader[0]))}`;
   })() : '';
-  return `<dl class="kv">${STATS.map(statRad).join('')}${ande}${tro}</dl>
+  return `<dl class="kv">${STATS.map(statRad).join('')}${ande}${vana}${tro}</dl>
       <h3>Färdigheter</h3><dl class="kv">${SKILLS.map(skillRad).join('')}</dl>`;
 }
 // relationerna med typerna som symboler (steg 3.1.1, RELATIONER i relationer.ts): ett tryck på symbolen visar varför.

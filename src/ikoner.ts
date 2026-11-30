@@ -4088,6 +4088,7 @@ for (const k of ['brand', 'tornado']) { PIX[k] = KARTBILDER[k].rader; PAL[k] = K
 PIX.hus = ['................', '.......aa.......', '......abca......', '.....abccba.....', '...aabccbccaa...', '..acbccbccbcca..', '.acbccbccbccbca.', 'acbccbccbccbccba', '.abbbbbbbbbbbba.', '.adddddddddddda.', '.abbeeebbaaabba.', '.addeeeddaaadda.', '.abbeeebbaaabba.', '.adddddddaaadda.', '.abbbbbbbaaabba.', '..aaaaaaaaaaaa..']; // Björns val: stugan med tak av trä, en glugg och en dörr (steg 8.10.1)
 PAL.hus = { a: '#24201d', b: '#7d5b40', c: '#987e62', d: '#5e3c24', e: '#2f261d' };
 PIX.rustning = PIX.ledarskap; PAL.rustning = PAL.ledarskap; PIX.lag = PIX.ledarskap; PAL.lag = PAL.ledarskap; PIX.i_arrig = PIX.i_stark; PAL.i_arrig = PAL.i_stark; // platshållare
+PIX.i_hirdman = PIX.i_forsvarare; PAL.i_hirdman = PAL.i_forsvarare; PIX.i_edsbrytare = PIX.i_hycklare; PAL.i_edsbrytare = PAL.i_hycklare; // platshållare (steg 15.5.5): hirdmannen som försvararen, edsbrytaren som hycklaren
 PIX.lon = PIX.silver; PAL.lon = PAL.silver; PIX.i_tigger = PIX.i_fattig; PAL.i_tigger = PAL.i_fattig; // platshållare (steg 10.5.9 och 10.5.11): lönen som silvret, tiggaren som den fattige
 for (const k of ['slunga', 'horn', 'dryckeshorn']) { PIX[k] = PIX.benspade; PAL[k] = PAL.benspade; } // platshållare (system 8.7)
 PIX.jarnpilar = PIX.pilar; PAL.jarnpilar = PAL.pilar; // platshållare (steg 13.4.2)

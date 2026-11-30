@@ -7,17 +7,18 @@
 // missar går förlorade som slitage tills det blir en hel pil
 import { balans } from './balans';
 import { slitTing, tingOf } from './agande';
-import { ALDER, ageOf, count, gjort, living } from './folk';
+import { ALDER, ageOf, alive, byId, count, gjort, living } from './folk';
 import { kanGa } from './halsa';
 import { amountOf, use } from './lager';
 import { hotNu, tranaBrist } from './forradsmal';
-import { PABUD, pabud, type Pabud } from './styre';
-import { isKlar, stationById, stationDef, stationerOf, vidStation, type Station } from './stationer';
+import { PAB, pabudGanger } from './styre';
+import { hirdKrok } from './byggnader';
+import { hirdHot, isKlar, stationById, stationDef, stationerOf, vidStation, type Station } from './stationer';
 import { roomAt } from './byggnad';
 import { coldOf, temperature, vaderNu } from './vader';
 import { bynsMitt } from './omrade';
 import { rnd } from './slump';
-import { MANNISKOVAPEN, VAPEN, laraSlag } from './strid';
+import { MANNISKOVAPEN, VAPEN, laraSlag, vanaAvTraning } from './strid';
 import { rumTaggar } from './rum';
 import { HOUR_S, MIN, Person, State, Task, type Skill } from './typer';
 import { ovning } from './folk';
@@ -32,19 +33,20 @@ export const TRANA = balans('trana', {
   bana: 6, // skjutbanan: skytten står så här många rutor från bågmålet
   pilTim: 0.4, // så många pilar per timme går förlorade vid bågmålet (slitage tills det blir en hel pil)
   slitTim: 1 / 80, // vapnet och bågen slits så här mycket per timme (som på jakten: 80 timmar)
-  // poängen för raden trana i ARBETEN: vikten gånger lusten, och lusten är bas i fred, och mer med hotet, Fejd och Mönstring
-  vikt: 1, bas: 0.05, hot: 0.6, fejd: 0.3, monstring: 0.6,
+  // poängen för raden trana i ARBETEN: vikten gånger lusten, och lusten är bas i fred, och mer med hotet och Fejd (gånger Mönstring)
+  vikt: 1, bas: 0.05, hot: 0.6, fejd: 0.3,
   uteKallt: 8, // när det regnar eller är kallt är en station ute så här många rutor längre bort i valet av station
   gang: 0.02, // så mycket mindre värd är en station för varje ruta dit
 });
 
-// hersiren (steg 15.4.2) sätts av styret; utan hersir ingen skickligare att träna med
-export const tranaKrok = { hersir: (_s: State): Person | undefined => undefined };
-// påbudet Mönstring (steg 15.4.2): 0 när det inte finns
-const monstring = (s: State) => (PABUD as Record<string, unknown>).monstring ? Math.max(0, pabud(s, 'monstring' as Pabud)) : 0;
-// byns lust att träna, 0 till 1: lite i fred, mer med hotet, seden Fejd och Mönstring
-export const tranaLust = (s: State) => Math.min(1, TRANA.bas + TRANA.hot * hotNu(s) + TRANA.fejd * Math.max(0, s.seder.v.fejd ?? 0) + TRANA.monstring * monstring(s));
-tranaBrist.lust = tranaLust; // byn vill ha en docka och ett bågmål efter lusten (forradsmal.ts)
+// hersiren (steg 15.4.2): ministern hersir, när hen lever
+export const hersirNu = (s: State): Person | undefined => { const id = s.styre?.ministrar?.hersir; const p = id === undefined ? undefined : byId(s, id); return p && alive(p) ? p : undefined; };
+// byns lust att träna, 0 till 1: lite i fred, mer med hotet och seden Fejd, och hersirens påbud Mönstring gör den större
+export const tranaLust = (s: State) => Math.min(1, (TRANA.bas + TRANA.hot * hotNu(s) + TRANA.fejd * Math.max(0, s.seder.v.fejd ?? 0)) * pabudGanger(s, 'monstring', PAB.monstring));
+// hirdhuset är så många gånger så akut med hersirens påbud Bygg hirdhus (byggnader.ts, steg 15.5.3)
+hirdKrok.ganger = s => pabudGanger(s, 'hirdhus', 1);
+tranaBrist.lust = tranaLust;
+hirdHot.f = s => hotNu(s); // fler vapenställ när hotet är stort (stationer.ts, steg 15.5.2) // byn vill ha en docka och ett bågmål efter lusten (forradsmal.ts)
 
 // vad stationen tränar (STATIONER.trana)
 export const tranarVid = (t: Station): Skill | undefined => stationDef(t.k)?.trana;
@@ -82,7 +84,7 @@ export const tranaPass = (s: State, p: Person) => (TRANA.passMin + rnd(s, 'val',
 
 // hur många gånger fortare p tränar nu: inom hersirR rutor från en skickligare hersir
 export function hersirFakt(s: State, p: Person, sk: Skill) {
-  const h = tranaKrok.hersir(s);
+  const h = hersirNu(s);
   if (!h || h === p || Math.hypot(h.x - p.x, h.y - p.y) > TRANA.hersirR) return 1;
   return 1 + TRANA.hersirMer * Math.max(0, (h.skill[sk] ?? 0) - (p.skill[sk] ?? 0)) / TRANA.hersirDiv;
 }
@@ -98,8 +100,7 @@ export function tranaSteg(s: State, p: Person, t: Task, dtSec: number) {
   if (p.tranaPass) p.tranaPass.h += dtSec / HOUR_S;
   if (p.rest <= TRANA.trott) t.until = s.now;
 }
-// räknar passet fram till nu: färdigheten, slitaget och pilarna. Vanan (steg 15.5.4) får timmarna genom kroken
-export const tranaRaknatKrok = { timmar: (_s: State, _p: Person, _h: number, _slut: boolean) => {} };
+// räknar passet fram till nu: färdigheten, stridsvanan (steg 15.5.4), slitaget och pilarna
 export function tranaRakna(s: State, p: Person, slut = true) {
   const pa = p.tranaPass;
   if (!pa) return;
@@ -108,6 +109,7 @@ export function tranaRakna(s: State, p: Person, slut = true) {
   if (slut) p.tranaPass = undefined;
   if (h > 0) {
     ovning(p, sk, TRANA.tim * h * pa.f);
+    vanaAvTraning(p, h);
     const vapen = tingOf(s).find(o => o.hos === p.id && (sk === 'traff' ? o.k === 'bage' : (MANNISKOVAPEN as readonly string[]).includes(o.k) && !(VAPEN as Record<string, { kast?: unknown }>)[o.k]?.kast));
     if (vapen) slitTing(s, vapen, TRANA.slitTim * h);
     if (sk === 'traff') {
@@ -118,7 +120,6 @@ export function tranaRakna(s: State, p: Person, slut = true) {
     count(s, 'tranaTim', h); count(s, sk === 'traff' ? 'tranaTraff' : 'tranaNarstrid', h);
   }
   if (!slut) pa.f = hersirFakt(s, p, sk);
-  tranaRaknatKrok.timmar(s, p, h, slut);
 }
 // när passet är klart (KLAR i steg.ts)
 export function tranaKlar(s: State, p: Person) {

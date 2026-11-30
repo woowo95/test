@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 45 (system 15.5: träningen, vapenstället, hirdhuset, stridsvanan och hirden).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, setMat, tandEld, tandOchFlinta } from './hjalp';
+import { SCENARIER, nyInvanare, byggKlart, byggare, klockan, kor, korTills, medBank, medHus, rovarGang, setMat, tandEld, tandOchFlinta } from './hjalp';
 
 type Rum = SIM.Rum;
 // ett rum på stationens rutor, för att se vad stationen räknas som i rummet
@@ -26,6 +26,11 @@ SCENARIER.ovning = {
     p.skill.narstrid = 5; p.upp = undefined;
     tranaTimmar(s, p, docka, 10);
     const efter10 = p.skill.narstrid;
+    // med en skickligare hersir inom 5 rutor växer färdigheten fortare
+    const r = vuxna[2]!, h = vuxna[3] ?? vuxna[1]!; r.skill.narstrid = 5; r.upp = undefined; h.skill.narstrid = 15;
+    (s.styre ??= {} as SIM.State['styre'] & object).ministrar = { hersir: h.id }; h.x = r.x + 2; h.y = r.y;
+    tranaTimmar(s, r, docka, 10);
+    const medHersir = r.skill.narstrid; s.styre!.ministrar = {};
     // vid bågmålet: pilarna går förlorade i hela pilar, 0,4 per timme
     const q = vuxna[1]!, bage = SIM.addTool(s, 'bage', q); bage.hos = q.id;
     SIM.setAmount(s, 'pilar', 10);
@@ -45,6 +50,7 @@ SCENARIER.ovning = {
     const tim = b.stat?.tranaTim ?? 0, ns1 = SIM.living(b).reduce((a, r) => a + r.skill.narstrid, 0);
     return [
       [`Närstrid 5 blir ungefär 7 efter 10 timmar vid dockan (${efter10.toFixed(2)})`, efter10 > 6.5 && efter10 < 7.3],
+      [`med en skickligare hersir inom 5 rutor växer närstriden fortare (${efter10.toFixed(2)} → ${medHersir.toFixed(2)})`, medHersir > efter10 + 0.3],
       [`träffsäkerheten växer vid bågmålet (${traff0.toFixed(2)} → ${q.skill.traff.toFixed(2)})`, q.skill.traff > traff0 + 1],
       [`pilarna minskar i hela pilar, 4 av 10 på 10 timmar (${pilar} kvar)`, pilar === 6 && Number.isInteger(pilar)],
       [`dockan räknas som en övningsplats, inte en arbetsbänk (övning ${iDocka.ovning ?? 0}, arbete ${iDocka.arbete})`, (iDocka.ovning ?? 0) === 1 && iDocka.arbete === 0],
@@ -78,20 +84,191 @@ SCENARIER.hirdhus = {
     // med påbudet Bygg hirdhus är hirdhuset mer akut, och Byggplanen bygger det runt dockan som står ute
     const b = SIM.createState(7, START); klockan(b, 10); tandEld(b); medHus(b); const d = medBank(b, 'docka');
     const akutUtan = SIM.BYGGNADER.hirdhus.akut(b).v;
-    const forr = SIM.hirdKrok.pabud; SIM.hirdKrok.pabud = () => 1;
+    const forr = SIM.hirdKrok.ganger; SIM.hirdKrok.ganger = () => 2;
     const akutMed = SIM.BYGGNADER.hirdhus.akut(b).v;
     let hh: SIM.Hus | undefined;
     for (let i = 0; i < 6 && !hh; i++) { byggare(b); b.byggSok = undefined; SIM.planBuild(b); hh = SIM.housesOf(b).find(q => q.fn === 'hirdhus'); if (!hh) byggKlart(b); }
     if (hh) byggKlart(b, hh);
-    SIM.hirdKrok.pabud = forr;
+    SIM.hirdKrok.ganger = forr;
     const runt = !!hh && SIM.roofed(b, d.x, d.y);
     return [
       [`dockan och vapenstället där ingen sover ger taggen Hirdhus (${[...tagg].join(', ')})`, tagg.has('hirdhus') && tagg.has('ovningssal')],
       [`inget minus för råttor (${minus.join(', ') || 'inga minus'})`, !minus.some(m => /Råttor/.test(m))],
       [`i torrt väder tränar man vid dockan ute, som ligger närmast (${torr?.id === ute.id ? 'ute' : 'inne'})`, torr?.id === ute.id],
       [`i regnet tränar man vid dockan inne (${regn?.id === inne.id ? 'inne' : 'ute'})`, regn?.id === inne.id],
-      [`påbudet Bygg hirdhus gör hirdhuset mer akut (${akutUtan.toFixed(2)} → ${akutMed.toFixed(2)})`, akutMed > akutUtan + 0.3],
+      [`påbudet Bygg hirdhus gör hirdhuset mer akut (${akutUtan.toFixed(2)} → ${akutMed.toFixed(2)})`, akutMed > akutUtan + 0.25],
       [`med påbudet byggs hirdhuset runt dockan (${hh ? `${hh.w}×${hh.h}` : 'inget'}, dockan under tak: ${runt ? 'ja' : 'nej'})`, runt],
+    ];
+  },
+};
+
+type K = SIM.Uppstallning['kampar'][number];
+const kampe = (id: number, sida: 0 | 1, x: number, y: number, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen: 'yxa', klader: [], fart: 1, x, y });
+
+SCENARIER.stridsvana = {
+  text: 'Steg 15.5.4: stridsvanan är ett tal per person från 0 till 1, som växer efter varje strid (kolumnen vana i AVSIKTER) och med träningen upp mot 0,4, bleknar (raden stridsvanan i TAKTER) och ger mer mod i början av striden och mindre modfall. En strid till döds ger mer än ett slagsmål och en lek nästan inget, den som tränar i 40 timmar kommer inte över 0,4, efter 40 dygn utan strid (40 år i spelet) är ungefär en tredjedel kvar, i arenan flyr den vane mer sällan mot en övermakt, och samma pass med slag på 1 och 2 sekunder ger samma vana (allt räknas per tid)',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10);
+    const [a, b, c] = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    for (const p of [a, b, c]) p!.vana = undefined;
+    SIM.vanaAvStrid(a!, 'doda'); SIM.vanaAvStrid(b!, 'slagsmal'); SIM.vanaAvStrid(c!, 'lek');
+    const [vd, vs, vl] = [a!.vana ?? 0, b!.vana ?? 0, c!.vana ?? 0];
+    // 40 timmars träning vid dockan
+    const t = SIM.createState(6, START); klockan(t, 10); const d = medBank(t, 'docka'), q = SIM.living(t).find(p => SIM.ageOf(p, t.now) >= SIM.ALDER.vuxen)!; q.vana = undefined;
+    tranaTimmar(t, q, d, 40);
+    const vTran = q.vana ?? 0;
+    // blekningen: 40 dygn i bitar om fyra timmar
+    a!.vana = 0.6;
+    for (let i = 0; i < 40 * 6; i++) SIM.vanaBleknar(s, 4 * 3600);
+    const kvar = (a!.vana ?? 0) / 0.6;
+    // arenan: en mot tre, med och utan vana
+    const flyr = (vana: number) => {
+      let n = 0;
+      for (let i = 0; i < 150; i++) {
+        const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 10, kampar: [kampe(1, 0, 8, 5, { vana }), kampe(2, 1, 11, 4), kampe(3, 1, 11, 5), kampe(4, 1, 11, 6)] }, i * 7919 + 3));
+        const k = st.kampar.find(x => x.id === 1)!;
+        if (k.lage === 'flykt' || k.lage === 'borta' || k.lage === 'ger') n++;
+      }
+      return n;
+    };
+    const flyrOvan = flyr(0), flyrVan = flyr(0.8);
+    // allt räknas per tid: ett pass stegat i slag på 1 och 2 sekunder ger samma vana, och blekningen likaså
+    const slag = (sek: number) => {
+      const v = SIM.createState(7, START); klockan(v, 9); const dk = medBank(v, 'docka'), p = SIM.living(v).find(x => SIM.ageOf(x, v.now) >= SIM.ALDER.vuxen)!; p.vana = undefined;
+      const tk: SIM.Task = { act: 'trana', phase: 'do', tx: p.x, ty: p.y, until: v.now + 2 * SIM.HOUR, carry: 0, ref: dk.id }; p.task = tk;
+      for (let x = 0; x < 2 * 3600; x += sek) { p.rest = 1; SIM.tranaSteg(v, p, tk, sek); }
+      SIM.tranaKlar(v, p); const efter = p.vana ?? 0;
+      for (let x = 0; x < 12 * 3600; x += sek * 600) SIM.vanaBleknar(v, sek * 600);
+      return [efter, p.vana ?? 0];
+    };
+    const [v2, b2] = slag(2), [v1, b1] = slag(1);
+    return [
+      [`en strid till döds ger mer än ett slagsmål, och leken nästan inget (${vd.toFixed(3)}, ${vs.toFixed(3)}, ${vl.toFixed(3)})`, vd > vs && vs > vl && vl < 0.01],
+      [`40 timmars träning kommer inte över 0,4 (${vTran.toFixed(3)})`, vTran > 0.2 && vTran <= 0.4],
+      [`efter 40 dygn utan strid är ungefär en tredjedel kvar (${(kvar * 100).toFixed(0)} %)`, kvar > 0.3 && kvar < 0.4],
+      [`i arenan flyr eller ger den vane upp mer sällan mot tre (${flyrVan} mot ${flyrOvan} av 150)`, flyrVan < flyrOvan],
+      [`med slag på 1 och 2 sekunder blir vanan densamma (${v1.toFixed(4)} och ${v2.toFixed(4)}, bleknad ${b1.toFixed(4)} och ${b2.toFixed(4)})`, v2 > 0 && Math.abs(v1 - v2) < 1e-6 && Math.abs(b1 - b2) < 1e-6],
+    ];
+  },
+};
+
+SCENARIER.vapenstall = {
+  text: 'Steg 15.5.2: ett vapen hämtas där det ligger, och valet väger skadan mot vägen (STRID.vapenGang). Två lika byar får samma rövarlarm: byborna går till vapenstället i hirdhuset och hämtar byns vapen, och den som har sitt eget vapen hemma tar det där. Ingen får ett vapen i handen utan att ha varit där det låg',
+  kor: () => {
+    // två lika byar: i den ena står byns vapen i vapenstället i hirdhuset, i den andra har en bybo sitt eget vapen hemma
+    const by = (egetHemma: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 11); tandEld(s); SIM.setAmount(s, 'ved', 100); tandOchFlinta(s); setMat(s, { torrkott: 200 });
+      for (const t of SIM.tingOf(s)) if ((SIM.MANNISKOVAPEN as readonly string[]).includes(t.k)) t.helig = -1; // grundarnas egna vapen är inte med i provet
+      const h = medHus(s)!; h.fn = 'hirdhus'; SIM.touch(s); SIM.changed(s);
+      const r = SIM.gridOf(s).rooms.find(q => q.hus === h.id)!, ledig = r.tiles.filter(i => !SIM.stationRutor(s).at.has(i));
+      const satt = (k: string, i: number) => { const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 }; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
+      satt('docka', ledig[0]!); const st = satt('vapenstall', ledig[ledig.length - 1]!);
+      const p = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)[0]!;
+      const v = SIM.newTing(s, 'jarnspjut', 1, egetHemma ? p.id : SIM.BYN); // ett spjut, byns i vapenstället eller hens eget hemma
+      const hp = SIM.freeNear(s, st.x - 9.5, st.y + 0.5), hem = egetHemma ? { x: Math.floor(hp.x), y: Math.floor(hp.y) } : { x: st.x, y: st.y };
+      v.x = hem.x; v.y = hem.y; v.hos = undefined;
+      p.x = st.x + 0.5; p.y = st.y + 10.5; p.x = SIM.freeNear(s, p.x, p.y).x; p.y = SIM.freeNear(s, p.x, p.y).y; // en bit bort från båda
+      // rövarlarmet: ett gäng en bit bort, och p är kämpe
+      const z = SIM.zoneOf(s)!, f = rovarGang(s, 3, { x: Math.min(SIM.W - 3, z.x + z.w + 30), y: z.y + z.h / 2 }, { anfaller: true }); f.sedd = s.now; f.anfallT = s.now;
+      p.pot.mod = 16; p.health = 1; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } } as SIM.Person['larm']; p.task = undefined;
+      SIM.chooseTask(s, p);
+      const tv = (p as { task?: SIM.Task }).task, forst = tv?.act === 'forsvarRovare' && tv.vapenTing === v.id, iHanden = v.hos === p.id;
+      let narmast = Infinity, i = 0;
+      korTills(s, () => v.hos === p.id || i++ > 400, 900, () => { narmast = Math.min(narmast, Math.hypot(p.x - hem.x - 0.5, p.y - hem.y - 0.5)); });
+      const fick = v.hos === p.id;
+      return { forst, iHanden, narmast, fick };
+    };
+    const a = by(false), b = by(true);
+    // valet väger skadan mot vägen: ett svärd långt bort är sämre än ett spjut nära
+    const s = SIM.createState(6, START); klockan(s, 11);
+    for (const t of SIM.tingOf(s)) if ((SIM.MANNISKOVAPEN as readonly string[]).includes(t.k)) t.helig = -1;
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const svard = SIM.newTing(s, 'svard', 1, SIM.BYN), spjut = SIM.newTing(s, 'flintspjut', 1, SIM.BYN);
+    const skillnad = (SIM.VAPEN.svard.skada - SIM.VAPEN.flintspjut.skada) / SIM.STRID.vapenGang;
+    svard.x = Math.floor(p.x) + Math.ceil(skillnad) + 6; svard.y = Math.floor(p.y); spjut.x = Math.floor(p.x) + 2; spjut.y = Math.floor(p.y); svard.hos = spjut.hos = undefined;
+    const langt = SIM.bastaVapen(s, p)?.k;
+    svard.x = Math.floor(p.x) + 3;
+    const nara = SIM.bastaVapen(s, p)?.k;
+    return [
+      [`byns spjut i vapenstället: inget i handen direkt (${a.iHanden ? 'i handen' : 'inte i handen'}), hen går dit (${a.narmast.toFixed(1)} rutor som närmast) och tar det (${a.fick ? 'ja' : 'nej'})`, a.forst && !a.iHanden && a.narmast < 2.6 && a.fick],
+      [`det egna spjutet hemma: hen går hem (${b.narmast.toFixed(1)} rutor) och tar det (${b.fick ? 'ja' : 'nej'})`, b.forst && !b.iHanden && b.narmast < 2.6 && b.fick],
+      [`ett svärd långt bort väger mindre än ett spjut nära (${langt}), och nära tas svärdet (${nara})`, langt === 'flintspjut' && nara === 'svard'],
+    ];
+  },
+};
+
+SCENARIER.hird = {
+  text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll',
+  kor: () => {
+    // en by med en hersir, påbudet Stor och mycket mat över målet
+    const ny = (pab: number, mat: number) => {
+      const s = SIM.createState(8, START); klockan(s, 21); tandEld(s); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s);
+      for (let i = 0; i < 5; i++) nyInvanare(s, i % 2 ? 'k' : 'm', 24 + i * 3);
+      setMat(s, { torrkott: mat }); SIM.changed(s);
+      const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen).sort((a, b) => a.id - b.id);
+      const h = vuxna[0]!, l = vuxna[1]!;
+      const st = (s.styre ??= {} as NonNullable<SIM.State['styre']>);
+      st.ledare = l.id; st.ministrar = { hersir: h.id }; st.pabud = { ...(st.pabud ?? {}), hird: pab } as NonNullable<SIM.State['styre']>['pabud'];
+      for (const p of vuxna) { p.hunger = 0.9; p.habit = {}; }
+      return { s, h, l, vuxna };
+    };
+    const rik = ny(1, 3000); SIM.hirdDygn(rik.s);
+    const medRik = SIM.hirdmannen(rik.s).length, andel = SIM.hirdAndel(rik.s);
+    // små barn och ett arbete man trivs med ger lägre värde
+    const p0 = rik.vuxna.find(p => !p.hird && p !== rik.h) ?? rik.vuxna[2]!;
+    const bas = SIM.hirdVarde(rik.s, p0, rik.h, 1, false);
+    p0.habit = { fiske: 10 };
+    const trivs = SIM.hirdVarde(rik.s, p0, rik.h, 1, false); p0.habit = {};
+    // Ingen, och utan överskott
+    const ingen = ny(0, 3000); SIM.hirdDygn(ingen.s);
+    const tom = ny(1, 0); SIM.hirdDygn(tom.s);
+    // förrådet töms: hirdmännen lämnar
+    setMat(rik.s, {}); SIM.changed(rik.s); SIM.hirdDygn(rik.s);
+    const efterTomt = SIM.hirdmannen(rik.s).length;
+    // ovän med hersiren: lämnar
+    const ov = ny(1, 600); SIM.hirdDygn(ov.s);
+    for (let m = 600; m > 0 && SIM.matVarde(ov.s, SIM.hirdmannen(ov.s).length) > -0.4; m -= 5) { setMat(ov.s, { torrkott: m }); SIM.changed(ov.s); } // maten räcker knappt: eden och relationen avgör
+    const ovan = SIM.hirdmannen(ov.s)[0];
+    let ovanV = 0; if (ovan) { SIM.getRel(ov.s, ovan, ov.h).op = -100; ovanV = SIM.hirdVarde(ov.s, ovan, ov.h, SIM.hirdmannen(ov.s).length, true); SIM.hirdDygn(ov.s); }
+    // hirdmännen tränar och vaktar mer: plikten i valet av vakt, och i poängen för att träna
+    const v = ny(1, 3000); SIM.hirdDygn(v.s); medBank(v.s, 'docka'); klockan(v.s, 10); v.s.seder.v.fejd = 1; v.s.delning = { andel: 1 }; // byn delar allt: ingen behöver egen mat
+    const hm = SIM.hirdmannen(v.s), ej = v.vuxna.filter(p => !p.hird && p !== v.h);
+    const valda: Record<string, number> = {}; const andelTrana = (folk: SIM.Person[]) => { let n = 0, t = 0; for (let i = 0; i < 20; i++) for (const p of folk) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; SIM.chooseTask(v.s, p); t++; const a = (p as { task?: SIM.Task }).task?.act ?? '-'; valda[a] = (valda[a] ?? 0) + 1; if (a === 'trana') n++; } return n / Math.max(1, t); };
+    const tranaHird = andelTrana(hm), tranaEj = andelTrana(ej), lustV = SIM.tranaLust(v.s), stv = SIM.tranaStationer(v.s).length;
+    // en hungrig hirdman skaffar mat: plikten förbjuder inget annat arbete
+    const hun = hm[0]; let hungrigGor = '';
+    if (hun) { setMat(v.s, {}); Object.assign(hun, { hunger: 0.1, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); hun.task = undefined; SIM.chooseTask(v.s, hun); hungrigGor = (hun as { task?: SIM.Task }).task?.act ?? ''; setMat(v.s, { torrkott: 3000 }); }
+    klockan(v.s, 23); for (const p of v.vuxna) { p.task = undefined; p.guardDay = undefined; } SIM.nattVakter(v.s);
+    const vakter = v.vuxna.filter(p => p.guardDay !== undefined), hirdVakt = vakter.filter(p => p.hird).length;
+    // ledarstriden: hirdmannen står med hersiren när eden och det hen tycker om hersiren väger mer än det hen tycker om den andra
+    const ls = ny(1, 3000); SIM.hirdDygn(ls.s);
+    const [a, b] = SIM.hirdmannen(ls.s), andra = ls.vuxna.find(p => p !== ls.h && p !== ls.l && !p.hird)!;
+    let medH = false, emot = false, edsb = false;
+    if (a && b) {
+      SIM.getRel(ls.s, a, ls.h).op = 30; SIM.getRel(ls.s, a, andra).op = 0;
+      SIM.getRel(ls.s, b, ls.h).op = -80; SIM.getRel(ls.s, b, andra).op = 90;
+      medH = SIM.hirdMedHersir(ls.s, a, ls.h, andra); emot = !SIM.hirdMedHersir(ls.s, b, ls.h, andra);
+      SIM.brytEd(ls.s, b, ls.h); edsb = !!ls.h.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare') || SIM.living(ls.s).some(q => q.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare'));
+    }
+    // hersiren dör: eden är borta, och nästa hersir har bara dem vars värde ändå är över noll
+    const d = ny(1, 900); SIM.hirdDygn(d.s);
+    const fore = SIM.hirdmannen(d.s);
+    const nasta = d.vuxna.find(p => !p.hird && p !== d.h)!;
+    d.h.health = 0; d.h.died = d.s.now; d.s.styre!.ministrar = { hersir: nasta.id };
+    for (const [i, p] of fore.entries()) SIM.getRel(d.s, p, nasta).op = i === 0 ? -100 : 60;
+    SIM.hirdDygn(d.s);
+    const stannar = fore.filter(p => p.hird), utanEd = stannar.every(p => p.hird!.ed !== d.h.id);
+    return [
+      [`med påbudet Stor och mycket mat tas några upp (${medRik} av ${rik.vuxna.length - 1}, påbudet ${andel.toFixed(2)})`, medRik >= 1 && medRik < rik.vuxna.length - 1],
+      [`den som trivs med sitt arbete har lägre värde (${bas.toFixed(2)} → ${trivs.toFixed(2)})`, trivs < bas],
+      [`med påbudet Ingen tas ingen upp (${SIM.hirdmannen(ingen.s).length}), och utan överskott inte heller (${SIM.hirdmannen(tom.s).length})`, SIM.hirdmannen(ingen.s).length === 0 && SIM.hirdmannen(tom.s).length === 0],
+      [`när förrådet töms lämnar hirdmän (${medRik} → ${efterTomt})`, efterTomt < medRik],
+      [`den som blir ovän med hersiren lämnar (${ovan ? (ovan.hird ? 'stannade' : 'lämnade') : 'ingen med'}, värdet ${ovanV.toFixed(2)}, maten ${SIM.matVarde(ov.s, 1).toFixed(2)})`, !!ovan && !ovan.hird],
+      [`hirdmännen tränar mer (${(tranaHird * 100).toFixed(0)} % mot ${(tranaEj * 100).toFixed(0)} %, lusten ${lustV.toFixed(2)}, ${stv} station)`, hm.length > 0 && tranaHird > tranaEj],
+      [`en hungrig hirdman skaffar mat i stället för att träna (${hungrigGor})`, !!hungrigGor && hungrigGor !== 'trana' && hungrigGor !== 'vakt'],
+      [`hirdmännen väljs först till nattens vakt (${hirdVakt} av ${vakter.length})`, vakter.length > 0 && hirdVakt === Math.min(vakter.length, hm.length)],
+      [`i en ledarstrid står den som tycker om hersiren med hen, och den som går emot blir edsbrytare (${medH}, ${emot}, ${edsb})`, medH && emot && edsb],
+      [`när hersiren dör finns ingen ed kvar, och bara de vars värde är över noll stannar hos nästa (${fore.length} → ${stannar.length})`, fore.length >= 2 && stannar.length >= 1 && stannar.length < fore.length && utanEd],
     ];
   },
 };

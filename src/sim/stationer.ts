@@ -5,7 +5,7 @@ import { gen } from './ord';
 import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { siteHo } from './vattenho';
 import { RECEPT, type ReceptRad } from './recept';
-import { hash3 } from './slump';
+import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows } from './teknik';
@@ -177,14 +177,17 @@ export function hirdRum(s: State): Rum | undefined {
   for (const t of stationerOf(s)) if (t.k === 'docka' && isKlar(t)) { const r = roomAt(s, t.x + 0.5, t.y + 0.5); if (r?.hus !== undefined) return r; }
   return undefined;
 }
-// byn vill ha ett vapenställ i hirdhuset och ett rustningsställ när den äger en rustning som inte hänger på ett (steg 15.5.3;
-// hur behovet växer med vapnen och hotet står i steg 15.5.2)
+// byn vill ha vapenställ i hirdhuset efter vapnen som ligger utan ett och hotet mot byn (steg 15.5.2), och ett rustningsställ för
+// varje rustning den äger (steg 15.5.3)
+export const hirdHot = { f: (_s: State) => 1 }; // hotet mot byn, 0 till 1 (satt i trana.ts: hotNu i forradsmal.ts)
 export function hirdBrist(s: State, k: string) {
   const r = hirdRum(s);
   if (!r) return 0;
   const har = stationerOf(s).filter(t => t.k === k && roomAt(s, t.x + 0.5, t.y + 0.5)?.id === r.id).length;
-  if (k === 'rustningsstall') return tingOf(s).some(o => o.agare === BYN && RUSTNINGSSTALL.includes(o.k)) && !har ? 1 : 0;
-  return har ? 0 : 1;
+  if (k === 'rustningsstall') return Math.max(0, tingOf(s).filter(o => o.agare === BYN && (o.k === 'rustning' || o.k === 'ringbrynja')).length - har); // ett ställ för varje rustning byn äger
+  // vapnen som ligger utan ett vapenställ, gånger hotet mot byn, som förrådsmålen räknas (steg 15.5.2)
+  const utan = tingOf(s).filter(o => o.agare === BYN && vapenstallBara().includes(o.k) && !(o.x !== undefined && stationDef(stationAt(s, o.x, o.y!)?.k ?? '')?.hird)).length;
+  return clamp(utan / STATION.vapenRymmer - har, 0, 1) * (har ? hirdHot.f(s) : 1);
 }
 // de enkla redskapen: görs vid slöjdbänken om byn har en, lite fortare där (fart), annars vid elden som förut (Björn, efter v90)
 const ENKLA: Act[] = ['yxa', 'kniv', 'bensyl', 'balte', 'boll', 'benflojt', 'fackla', 'talgljus', 'naverask', 'ogonlapp', 'nal'];
@@ -1308,7 +1311,7 @@ function utanLager(s: State) {
   const utom = (t: Station) => !GRANNAR4.some(([dx, dy]) => alla!.sedd[(t.y + dy) * W + t.x + dx]);
   const fram = framRutor(s), iVag = (t: Station) => fram.has(t.y * W + t.x); // framför en arbetsstation (steg 3.10.1)
   // medan sjön svämmar över räknas inte vem som når vad: vattnet runt ett förrådshus sjunker undan (flod.ts)
-  const borta = fv.filter(t => zoneAt(s, t.x, t.y) < 0 || (!s.flod && (stanger(t) || utom(t))) || iVag(t));
+  const borta = fv.filter(t => zoneAt(s, t.x, t.y) < 0 && !stationDef(t.k)?.hird /* hirdhusets ställ står utan lagerplats (steg 15.5.2) */ || (!s.flod && (stanger(t) || utom(t))) || iVag(t));
   if (!borta.length) return;
   s.stationer = stationerOf(s).filter(t => !borta.includes(t));
   s.byggV = (s.byggV ?? 0) + 1;

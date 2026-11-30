@@ -41,7 +41,7 @@ export type { DjurStrid } from './kampar';
 import { KLAD_SLAG, SAKER, sakNamn } from './saker';
 import { kladSkyddStrid, kladTung, type Slag } from './klader';
 import { clamp, rnd } from './slump';
-import { REL, byId, count, getRel, log, ovning, relKey, stat } from './folk';
+import { REL, byId, count, getRel, living, log, ovning, relKey, stat } from './folk';
 import { minnsRel } from './relationer';
 import { ledareOf } from './styre';
 import { blodtorst } from './humor';
@@ -62,6 +62,9 @@ import { notis } from './notiser';
 
 // ---------- balanstal (regel 8) ----------
 export const STRID = balans('strid', {
+  // vapnen vid larm (steg 15.5.2): vapnet hämtas där det ligger, och valet väger skadan mot vägen: varje ruta dit drar av vapenGang i
+  // skada. Vid en överraskning, och den som går in i en strid, hinner bara ta det som ligger inom overraskning rutor
+  vapenGang: 0.02, overraskning: 4,
   // blödningen under striden (steg 9.5.18): den fallne trycker själv så att det blöder tryckSjalv så mycket; en kämpe med minst
   // raddaEmp i empati går till en vän som ligger och blöder när tiden kvar är kortare än det som är kvar av striden och ingen fiende
   // är närmare vännen än raddaFri
@@ -319,14 +322,24 @@ export function stridsvarde(s: State, p: Person, vapen?: Vapen): number {
 // vapen = man slåss med vapen (annars med händerna), nere = man slår den som ligger, slut = vad som avslutar striden för
 // den drabbade: 'skada' vid första skadan av graden STRID.lek, 'ge' att man ger upp när modet tar slut, 'fly' att man flyr
 // gor = hur man slåss, början på skälet under striden (steg 15.1.39)
-interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; lek?: true; sport?: true; kuva?: true } // kuva = sidan som börjar (sida 0) vill ta fångar: den som möter den ger upp när modet tar slut (steg 11.12.6) // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
+// stridsvanan (steg 15.5.4, Striden i detalj: Stridsvanan): ett tal per person från 0 till 1 som lärs av fara. Varje strid ger vana efter
+// hur farlig den är (kolumnen vana i AVSIKTER), gånger det som återstår upp till 1. Träningen ger vana upp mot traningTak (trana.ts),
+// och vanan bleknar mot noll (raden stridsvanan i TAKTER). Den vane börjar striden med mer mod och tappar mindre
+export const VANA = balans('vana', {
+  doda: 0.12, skada: 0.08, slagsmal: 0.04, lek: 0.005, // det en strid ger, efter avsikten
+  traning: 0.02, traningTak: 0.4, // träningen ger så mycket per timme gånger det som återstår upp till taket
+  dygn: 40, // vanan bleknar med den här tidskonstanten (dygn, år i spelet): efter 40 dygn utan strid är ungefär en tredjedel kvar
+  mod: 0.2, // vanan gånger detta läggs till stridsmodet i början av striden ...
+  fall: 0.4, // ... och varje modfall (skador, vänner som faller och de som ger upp) blir 1 − fall × vanan gånger så stort
+});
+interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true; kuva?: true } // kuva = sidan som börjar (sida 0) vill ta fångar: den som möter den ger upp när modet tar slut (steg 11.12.6) // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen
 export const AVSIKTER = {
-  lek: { gor: 'Brottas på lek', namn: 'Lek', text: 'Man brottas och slår på skoj och slutar vid första riktiga smärta.', vapen: false, nere: false, modSlut: 'ge', lek: true },
-  brottning: { gor: 'Brottas', namn: 'Brottning', text: 'Två brottas för sportens skull utan vapen. Slagen är svaga och den som känner smärta ger sig; en skada är ovanlig.', vapen: false, nere: false, modSlut: 'ge', lek: true, sport: true },
-  slagsmal: { gor: 'Slåss', namn: 'Slagsmål', text: 'Med händerna tills den ena ger upp eller ligger.', vapen: false, nere: false, modSlut: 'ge' },
-  skada: { gor: 'Slåss', namn: 'Skada', text: 'Med vapen tills den andra ligger, flyr eller ger upp.', vapen: true, nere: false, modSlut: 'fly' },
-  kuva: { gor: 'Slåss', namn: 'Kuva', text: 'Med vapen för att ta fångar. Den som möter den som kuvar ger upp när modet tar slut i stället för att fly; den som kuvar flyr som vid Skada.', vapen: true, nere: false, modSlut: 'fly', kuva: true },
-  doda: { gor: 'Slåss', namn: 'Döda', text: 'Med vapen, och den som ligger slås ihjäl.', vapen: true, nere: true, modSlut: 'fly' },
+  lek: { get vana() { return VANA.lek; }, gor: 'Brottas på lek', namn: 'Lek', text: 'Man brottas och slår på skoj och slutar vid första riktiga smärta.', vapen: false, nere: false, modSlut: 'ge', lek: true },
+  brottning: { get vana() { return VANA.lek; }, gor: 'Brottas', namn: 'Brottning', text: 'Två brottas för sportens skull utan vapen. Slagen är svaga och den som känner smärta ger sig; en skada är ovanlig.', vapen: false, nere: false, modSlut: 'ge', lek: true, sport: true },
+  slagsmal: { get vana() { return VANA.slagsmal; }, gor: 'Slåss', namn: 'Slagsmål', text: 'Med händerna tills den ena ger upp eller ligger.', vapen: false, nere: false, modSlut: 'ge' },
+  skada: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Skada', text: 'Med vapen tills den andra ligger, flyr eller ger upp.', vapen: true, nere: false, modSlut: 'fly' },
+  kuva: { get vana() { return VANA.skada; }, gor: 'Slåss', namn: 'Kuva', text: 'Med vapen för att ta fångar. Den som möter den som kuvar ger upp när modet tar slut i stället för att fly; den som kuvar flyr som vid Skada.', vapen: true, nere: false, modSlut: 'fly', kuva: true },
+  doda: { get vana() { return VANA.doda; }, gor: 'Slåss', namn: 'Döda', text: 'Med vapen, och den som ligger slås ihjäl.', vapen: true, nere: true, modSlut: 'fly' },
 } satisfies Record<string, AvsiktDef>;
 export type Avsikt = keyof typeof AVSIKTER;
 const AVS: Record<Avsikt, AvsiktDef> = AVSIKTER;
@@ -386,7 +399,7 @@ export type Handelse = keyof typeof STRIDHANDELSER;
 
 // ---------- en strid ----------
 // torst = blodtörsten 0–1 (steg 3.7.6), sikte = skickligheten med kast (Träffsäkerhet, steg 3.7.7; annars skicklighet)
-export interface KampeStats { styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; torst?: number; sikte?: number }
+export interface KampeStats { styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; torst?: number; sikte?: number; vana?: number /* stridsvanan, 0–1 (steg 15.5.4) */ }
 export type KampeLage = 'strid' | 'nere' | 'ger' | 'flykt' | 'borta' | 'dod';
 export interface Kampe {
   emp?: number; raddar?: number; // empatin, och den blödande vän hen är på väg till (steg 9.5.18)
@@ -452,8 +465,10 @@ export function slump(st: Strid) {
 const sortAv = (k: { djur?: string }) => kampeSort(k.djur);
 const kampeAv = (k: Uppstallning['kampar'][number]): Kampe => ({
   ...k, st: { ...k.st }, klader: [...k.klader], skador: [], blod: k.blod0 ?? 1, ork: 1, // den som redan blöder går in i striden med det blod hen har kvar
-  modNu: clamp(STRID.modStart + (k.st.mod / 20) * STRID.modMod + (k.st.torst ?? 0) * STRID.torst, 0.05, 1), lage: 'strid', vant: 0, slag: 0, traffar: 0, gjort: 0,
+  modNu: clamp(STRID.modStart + (k.st.mod / 20) * STRID.modMod + (k.st.torst ?? 0) * STRID.torst + (k.st.vana ?? 0) * VANA.mod /* den vane börjar med mer mod (steg 15.5.4) */, 0.05, 1), lage: 'strid', vant: 0, slag: 0, traffar: 0, gjort: 0,
 });
+// den vane tappar mindre mod av skador, av vänner som faller och av dem som ger upp (steg 15.5.4)
+const vanFall = (k: Kampe) => 1 - VANA.fall * (k.st.vana ?? 0);
 export function nyStrid(u: Uppstallning, fro: number): Strid {
   const kampar: Kampe[] = u.kampar.map(kampeAv);
   const st: Strid = { avsikt: u.avsikt, t: 0, w: u.w, h: u.h, r: fro | 0, vind: u.vind ?? 0, dimma: u.dimma ?? 0, halt: u.halt ?? 0, marken: [], kampar, logg: [{ t: 0, h: 'borjar' }] };
@@ -778,12 +793,12 @@ function falla(st: Strid, k: Kampe, h: 'nere' | 'dod' | 'ger' | 'flykt', rad: Ha
   k.bar = undefined; // den som bar någon släpper hen (steg 12.1.87)
   if (h === 'nere' || h === 'flykt') k.fallT ??= st.t; // när hen föll eller vände (hur länge en sort följer efter: KAMPAR.forfoljer)
   k.lage = h; k.mal = undefined; k.ligger = undefined; k.bocker = undefined;
-  if (h === 'ger') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.smitta; // varje bybo som gett upp sänker de andras mod (steg 8.8.8)
+  if (h === 'ger') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.smitta * vanFall(v); // varje bybo som gett upp sänker de andras mod (steg 8.8.8)
   st.logg.push({ t: st.t, h: rad, a: k.id });
   varld?.fall?.(k, h); // på kartan är den som dör död direkt (steg 10.1.4)
   // när en faller sjunker modet hos de andra på samma sida; i en flock också när en varg flyr svårt skadad (steg 3.7.1)
   const mg = modRad(k); // den som gav mod (MODGIVARE, steg 15.5.10)
-  if (h === 'nere' || h === 'dod' || (h === 'flykt' && sortAv(k).flock)) for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= STRID.modVan + (mg ? mg.faller() : 0) + (sortAv(k).flock ? STRID.flock : 0);
+  if (h === 'nere' || h === 'dod' || (h === 'flykt' && sortAv(k).flock)) for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= (STRID.modVan + (mg ? mg.faller() : 0) + (sortAv(k).flock ? STRID.flock : 0)) * vanFall(v);
   if (mg?.h && (h === 'nere' || h === 'dod') && !AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: mg.h, a: k.id }); // steg 3.7.12
   if (k.baner !== undefined && h !== 'flykt') tappaBaner(st, k, mg?.h !== 'banerFaller'); // den som faller eller ger upp tappar banret; den som flyr tar det med sig (steg 15.5.13)
 }
@@ -1026,7 +1041,7 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   if (gammalt) { gammalt.g = Math.min(1, gammalt.g + g); if (sport) gammalt.ont = Math.min(1, (gammalt.ont ?? 0) + ont); gammalt.ny = sar.ny; } else b.skador.push(sar);
   if (!sport) b.blod -= SKADOR[k].blod * g * STRID.blodSlag;
   const dogAvSaret = !!varld?.skada?.(b, sar, a); // på kartan sitter såret på personen direkt (steg 10.1.4)
-  b.modNu -= STRID.modSkada * (modSar(efter, sport || AVS[st.avsikt].lek) - modSar(forr, sport || AVS[st.avsikt].lek)) * clamp(1 + STRID.modFeg * (10 - b.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg); // den modiga ger upp långsammare (steg 9.2.116)
+  b.modNu -= vanFall(b) * STRID.modSkada * (modSar(efter, sport || AVS[st.avsikt].lek) - modSar(forr, sport || AVS[st.avsikt].lek)) * clamp(1 + STRID.modFeg * (10 - b.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg); // den modiga ger upp långsammare (steg 9.2.116)
   a.gjort += g;
   st.logg.push({ t: st.t, h: 'traff', a: a.id, b: b.id, d, k, g, v: a.vapen, kl, kast: kf });
   if (fast) st.logg.push({ t: st.t, h: 'fastnar', a: b.id, d, v: a.vapen });
@@ -1532,7 +1547,7 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
     ...(Object.keys(kan).length ? { kan } : {}),
     ...(rusDov(p) < 1 ? { dov: rusDov(p) } : {}), // bärsärkagången (steg 15.6.6)
     emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, har, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) && !banret ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) && !banret ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
-    st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p) },
+    st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p), vana: p.vana ?? 0 },
   };
 }
 // ledaren i strid (steg 3.7.12): en modig och aggressiv ledare går först, en försiktig står bakom och leder. Seden
@@ -1669,11 +1684,21 @@ export function svartSkadad(k: Kampe) { return k.lage === 'nere' || k.skador.som
 export type KampTanke = 'falldeBjorn' | 'bjornUndan' | 'anfollsBjorn' | 'klaradeVargar' | 'anfollsVargar' | 'drevBortRovare' | 'slogsRovare' | 'falldeVildsvin' | 'anfollsVildsvin';
 // närstriden övas av det hen gjorde i striden (steg B.11): varje slag hen slog (inte kasten) och varje parad, inte av att ha varit med
 export const ovadeSlag = (st: Strid, k: Kampe) => slagen(st).filter(h => !h.kast && (h.fran === k.id || h.mot === k.id && h.utfall === 'parera')).length;
-// närstriden övas, och de svåra slagen hen använde hålls vid liv (steg 15.5.8)
+// det striden lär den som var med (efterKampen och efterStrid): närstriden av slagen hen slog och parerade, de svåra slagen hen
+// använde hålls vid liv (steg 15.5.8), och stridsvanan av hur farlig striden var (kolumnen vana i AVSIKTER, steg 15.5.4)
 const ovaNarstrid = (s: State, p: Person, st: Strid, k: Kampe, per: number) => {
   const n = ovadeSlag(st, k); if (n) ovning(p, 'narstrid', per * n);
   if (k.kan) for (const id in k.kan) if (st.logg.some(r => r.a === k.id && r.h === ANF[id]?.h)) useK(p, id, s.now);
+  vanaAvStrid(p, st.avsikt);
 };
+export const vanaAvStrid = (p: Person, avsikt: Avsikt) => { const v = p.vana ?? 0; p.vana = v + AVS[avsikt].vana * (1 - v); };
+// träningen ger vana för passets timmar när passet är slut, upp mot VANA.traningTak (trana.ts)
+export const vanaAvTraning = (p: Person, h: number) => { const v = p.vana ?? 0; if (v < VANA.traningTak) p.vana = v + (VANA.traningTak - v) * (1 - Math.exp(-VANA.traning * h)); };
+// vanan bleknar mot noll med tidskonstanten VANA.dygn (raden stridsvanan i TAKTER, med tiden sedan sist)
+export function vanaBleknar(s: State, dtSec: number) {
+  const f = Math.exp(-dtSec / (VANA.dygn * 86400));
+  for (const p of living(s)) if (p.vana) { p.vana *= f; if (p.vana < 1e-4) p.vana = undefined; }
+}
 export function efterKampen(s: State, p: Person, st: Strid, k: Kampe, svara: string[] | undefined, t: KampTanke, vann: boolean) {
   slitKastat(s, p, st, k);
   if (svara && svartSkadad(k)) svara.push(p.name);
