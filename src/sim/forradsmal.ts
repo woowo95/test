@@ -389,6 +389,8 @@ function koBrist(s: State, k: StationSlag, hinner: number) {
   if (!har) return 1;
   return clamp(koKrok.vid(s, k) / (har * hinner) - 1, 0, 1);
 }
+// byns lust att träna (tranaLust i trana.ts, som sätter kroken: trana.ts läser hotet här)
+export const tranaBrist = { lust: (_s: State) => 0 };
 export function stationBrist(s: State, k: StationSlag) {
   const d: StationDef = STATIONER[k], b = nyBrist(s, k, d);
   return !d.brasa && stationerOf(s).some(t => t.k === k && !isKlar(t)) ? b + (1 - b) * FORRAD.halvbyggd : b;
@@ -405,6 +407,7 @@ function nyBrist(s: State, k: StationSlag, d: StationDef) {
   if (d.langhus) return langhusBrist(s, k); // högsätet och bänkarna i långhuset (steg 10.2.68)
   if (d.utkant?.drag) return kupBrist(s, k); // bikupan (steg 10.10.16)
   if (d.hage) return hoBrist(s); // vattenhon i hagen som inte når vattnet (steg 10.10.30)
+  if (d.trana) return harStation(s, k) ? 0 : tranaBrist.lust(s); // träningsdockan och bågmålet efter byns lust att träna (steg 15.5.1, trana.ts)
   if (d.hinner) return koBrist(s, k, d.hinner); // slöjdbänken: arbetet som väntar vid den (steg 12.1.150)
   if (d.fahus) { const n = fahusHus(s).length; return Math.max(foretagBord.krubbaBrist(s), n ? fahusUtanKrubba(s).length / n : 0); } // en krubba i varje fähus (steg 10.2.88)
   return d.pynt ? pyntBrist(s, k) : d.brasa ? brasaBrist(s) : d.sover ? Math.max(living(s).length ? utanBadd(s) / living(s).length : 0, finareKrok.sjuk(s), foretagBord.baddBrist(s)) /* och en bädd i sjukstugan (steg 13.1.14, mobler.ts) */ : d.platser ? bordBrist(s, k)
