@@ -908,13 +908,13 @@ const MDEF = {
     { t: 'Snön föll när {helt} dog {orsak}. {Hen} blev {alder} år.', om: f => f.sno === true && !f.borta },
     { t: 'Mitt i natten dog {helt} {orsak}, {alder} år gammal.', om: f => f.natt === true && !f.borta },
     // steg 6.7.7
-    { t: '{helt} dog {orsak} {nar}. {Hen} blev {alder} år.', om: f => !!f.nar },
+    { t: '{helt} dog {orsak}. Ingen hade trott att det kunde hända. {Hen} blev {alder} år.', om: f => !!f.nar }, // {orsak} säger det hen gjorde ({nar}, steg 15.2.3)
     { t: 'En olycka tog {helt} {nar}. {Hen} blev {alder} år.', om: f => !!f.nar },
-    { t: '{helt} kom aldrig tillbaka. {Hen} dog {orsak} {nar}, {alder} år gammal.', om: f => !!f.nar && /(fällde ett träd|var ute på jakt|fiskade|samlade grenar|samlade bär|var ute och gick)$/.test(f.nar as string) },
+    { t: '{helt} kom aldrig tillbaka. {Hen} dog {orsak}, {alder} år gammal.', om: f => !!f.nar && /(fällde ett träd|var ute på jakt|fiskade|samlade grenar|samlade bär|var ute och gick|i myren)$/.test(f.nar as string) },
     { t: '{helt} dog {orsak}, {alder} år gammal. Mest av alla sörjer {sorjer}.', om: f => !!f.sorjer },
     { t: 'Ingen grät som {sorjer} när {helt} dog {orsak}. {Hen} blev {alder} år.', om: f => !!f.sorjer },
     { t: '{Sorjer} satt länge vid elden efter att {helt} dött {orsak}, {alder} år gammal.', om: f => !!f.sorjer },
-    { t: '{helt} dog {orsak} {nar}, {alder} år gammal, och {sorjer} sörjer {honom}.', om: f => !!f.nar && !!f.sorjer },
+    { t: '{helt} dog {orsak}, {alder} år gammal, och {sorjer} sörjer {honom}.', om: f => !!f.nar && !!f.sorjer },
     { t: 'Det var första gången döden kom till byn: {helt} dog {orsak}, {alder} år gammal.', om: f => f.forsta === true },
     { t: '{helt} hade blivit gammal och trött, och till sist orkade kroppen inte mer. {Hen} blev {alder} år.', om: f => f.orsakId === 'alderdom' },
     { t: 'Hungern blev för svår för {helt}. {Hen} dog, {alder} år gammal.', om: f => f.orsakId === 'svalt' },

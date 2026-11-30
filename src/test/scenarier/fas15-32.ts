@@ -104,3 +104,28 @@ SCENARIER.jarnkronika = {
     ];
   },
 };
+
+// olyckan säger vad hen gjorde (steg 15.2.3)
+SCENARIER.olyckstext = {
+  text: 'Steg 15.2.3: krönikan skriver vad den döda gjorde när olyckan hände ("dog i en olycka när hon smidde") vid ugnen, smedjan, milan, myren och djuren, ur handlingen som pågick; den som dör av ett sår efter olyckan får det hen gjorde när olyckan hände, inte det hen gör när hen dör',
+  kor: () => {
+    const fall: [string, string, RegExp][] = [['blasa', 'blasterugn', /blåste järn vid ugnen/], ['smida', 'smedja', /smidde/], ['kola', 'kolmila', /kolade vid milan/], ['passa', 'blasterugn', /trampade bälgen vid ugnen/], ['passa', 'kolmila', /såg till milan/], ['torv', '', /grävde torv i myren/], ['mjolka', '', /mjölkade djuren/]];
+    const ut: [string, boolean][] = [];
+    for (const [act, st, re] of fall) {
+      const s = SIM.createState(2, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      const ref = st ? medBank(s, st).id : undefined;
+      p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '', ...(ref !== undefined ? { ref } : {}) } as SIM.Task;
+      SIM.die(s, p, 'olycka');
+      const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_dog').pop()?.[1] ?? '';
+      ut.push([`${act}${st ? ' vid ' + st : ''}: ${rad}`, re.test(rad) && !/[{}]|undefined/.test(rad)]);
+    }
+    // döden av ett sår efter en olycka vid smedjan: det hen gjorde då, inte det hen gör nu
+    const s = SIM.createState(2, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    p.task = { act: 'smida', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    SIM.skada(s, p, 'bal', 'brannskada', 0.9, 'olycka', 'vid smedjan');
+    p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    s.now += SIM.HOUR; SIM.die(s, p, 'blod');
+    const sar = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_dog').pop()?.[1] ?? '';
+    return [...ut, [`döden av såret efter olyckan säger smidet (${sar})`, /smidde/.test(sar) && /olycka/.test(sar)]];
+  },
+};

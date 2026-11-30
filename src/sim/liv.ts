@@ -45,7 +45,7 @@ import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
 import { forlossRisk } from './forlossning';
 import { tanke, tankeText } from './tankar';
-import { HALSA, sarOrsak } from './halsa';
+import { HALSA, sarDod, sarOrsak } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
 
 // ---------- balanstal (regel 8) ----------
@@ -140,11 +140,18 @@ export const DODSORSAKER: Record<Dodsorsak, DodDef> = DOD;
 
 // ---------- död, födsel, flytt ----------
 // vad den som dog i en olycka gjorde ({nar} i k_dog, steg 6.7.7): "när han fällde ett träd"
-const NAR_AKT: Partial<Record<Act, string>> = {
+const NAR_AKT: Partial<Record<Act, string | ((s: State, ref: number | undefined) => string)>> = {
   falla: 'fällde ett träd', hugga: 'högg ved', klyva: 'klöv virke', jakt: 'var ute på jakt', fiske: 'fiskade', ved: 'samlade grenar', samla: 'samlade bär',
   bygga: 'byggde', odla: 'arbetade på fältet', bada: 'badade i sjön', vatten: 'hämtade vatten', slakta: 'slaktade', rensa: 'rensade fisk',
   elda: 'lade ved på elden', promenad: 'var ute och gick', vakt: 'höll vakt', leka: 'lekte', sport: 'spelade', grilla: 'grillade mat',
+  // järnet, myren och djuren (steg 15.2.3): vid ugnen, smedjan, milan, myren och djuren
+  blasa: 'blåste järn vid ugnen', smida: 'smidde', smida_pilar: 'smidde pilar', jarnhjalm: 'smidde en hjälm', ringbrynja: 'smidde en ringbrynja', spanne: 'smidde ett spänne',
+  kola: 'kolade vid milan', passa: (s, ref) => (s.stationer ?? []).find(t => t.id === ref)?.k === 'blasterugn' ? 'trampade bälgen vid ugnen' : 'såg till milan',
+  torv: 'grävde torv i myren', malm: 'grävde malm i myren', plockaMossa: 'plockade mossa i myren',
+  mjolka: 'mjölkade djuren', klippa: 'klippte fåren', valla: 'vallade djuren', mata: 'matade djuren', avliva: 'slaktade ett djur', slatter: 'slog ängen', hage: 'satte staket runt hagen',
 };
+// texten för handlingen act ur NAR_AKT; ref = uppgiftens ref (stationen vid tillsynen)
+const narAkt = (s: State, act: Act | undefined, ref: number | undefined) => { const v = act && NAR_AKT[act]; return typeof v === 'function' ? v(s, ref) : v; };
 const hen = (p: Person) => p.sex === 'm' ? 'han' : 'hon';
 // den som sörjer mest ({sorjer} i k_dog): partnern i livet, annars bästa vännen, annars en förälder i livet
 function sorjer(s: State, p: Person) {
@@ -158,6 +165,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   // den som dog av ett sår dog av det som gav såret (steg 15.1.108): sättet och orsaken ("av blodförlust efter rövarnas anfall")
   const efterK = sarOrsak(p, orsak), efter = efterK && DODSORSAKER[efterK].efter ? DODSORSAKER[efterK] : undefined;
   const fd: DodDef = efter ?? DODSORSAKER[orsak], cause = DODSORSAKER[orsak].text + (efter ? ' ' + efter.efter : ''), sorg = fd.sorg, akt = p.task?.act;
+  const sar = efterK === 'olycka' ? sarDod(p, orsak) : undefined, narA = sar ? sar.a : akt, narRef = sar ? sar.ar : p.task?.ref, narV = (orsak === 'olycka' || !!sar) ? narAkt(s, narA, narRef) : undefined, narTxt = narV ? `när ${hen(p)} ${narV}` : undefined; // krönikan säger vad hen gjorde, i {orsak} och {nar}; vid döden av ett sår: det hen gjorde när olyckan hände (steg 15.2.3)
   avbryt(s, p); // bördan läggs ner medan hen ännu lever, så att den ärvs
   p.died = s.now; p.cause = cause;
   if (p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY && (p.sjuk || p.skador?.length)) { const v = byId(s, p.vardadAv.id); if (v && alive(v)) handelse(s, v, 'vardDog', p); } // dog i någons vård (steg 12.1.134)
@@ -167,7 +175,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const a = Math.floor(ageOf(p, s.now));
   const aText = a < 1 ? 'som spädbarn' : `${a <= 12 ? talOrd(a) : a} år gammal`; // åldern med ord för de små (steg 12.1.120)
   log(s, `${p.name} dog ${cause}, ${aText}.`, 'death', [p.id]); notis(s, 'dod', `${p.name} dog ${cause}, ${aText}.`, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
-  count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: orsak === 'olycka' && akt && NAR_AKT[akt] ? `när ${hen(p)} ${NAR_AKT[akt]}` : undefined, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) });
+  count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: narTxt ? `${cause} ${narTxt}` : cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: narTxt, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) });
   if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
   gravgava(s, p); // gravgåvan läggs undan innan arvet (steg 8.5.6)
   skuldKrok.f?.(s, p);
