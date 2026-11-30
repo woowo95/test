@@ -614,7 +614,7 @@ export function fardFramme(s: State, vl: Varlden, f: RadFard, t: number) {
   else if (f.anfall) { if (r && mot && lever(vl, r)) anfallFram(s, vl, f, r, mot); }
   else if (f.gava && mot && BYSORTER[mot.sort].folk && mot.tal.folk > 0) { // gåvan läggs i förrådet och mottagaren ser bättre på givaren
     radLaggTill(mot, f.g, f.n);
-    if (r) byHandelse(vl, 'gava', r.nr, mot.nr, gavaRel(f.n * enhet(f.g)) / BYREL.gava);
+    if (r) { byHandelse(vl, 'gava', r.nr, mot.nr, gavaRel(f.n * enhet(f.g)) / BYREL.gava); varldHandelse(vl, 'gava', t, { by: r.nr, mot: mot.nr }); } // världens krönika (steg 15.2.5)
     f.n = 0;
     count(s, 'radgava_fram');
   } else if (!f.besked && mot && BYSORTER[mot.sort].folk && mot.tal.folk > 0) {
@@ -626,7 +626,7 @@ export function fardFramme(s: State, vl: Varlden, f: RadFard, t: number) {
       const hp = radGruppPaslag(s, mot, b.h), hn = Math.min(Math.max(0, radOverskott(mot, b.h)), Math.floor((pris - sv) * hp / enhet(b.h)));
       if (hn > 0) { radTaUr(mot, b.h, hn); f.h = b.h; f.hn = hn; }
     }
-    if (r) { byHandelse(vl, 'handel', r.nr, mot.nr); byHandelse(vl, 'handel', mot.nr, r.nr); }
+    if (r) { byHandelse(vl, 'handel', r.nr, mot.nr); byHandelse(vl, 'handel', mot.nr, r.nr); varldHandelse(vl, 'handelsfard', t, { by: r.nr, mot: mot.nr }); }
     count(s, 'radhandel_fram');
   } else { f.h = f.g; f.hn = f.n; } // byn finns inte längre: lasten bärs hem igen
   hemFran(s, vl, f, BYHANDLING.barare, p.t);
@@ -654,6 +654,7 @@ function flyttFram(s: State, vl: Varlden, f: RadFard, t: number) {
 // mottagaren; finns mottagaren inte längre ändrar det inget
 function beskedFram(s: State, vl: Varlden, f: RadFard, r: VarldRad | undefined, mot: VarldRad | undefined) {
   if (!r || !mot || !BYSORTER[mot.sort].folk || (mot.nr !== vl.huvud && mot.tal.folk <= 0)) return;
+  if (f.besked === 'ovanligt') varldHandelse(vl, 'ovanligt', f.t1, { by: r.nr, mot: mot.nr }); // världens krönika (steg 15.2.5): vägen till kriget går att läsa
   if (mot.nr === vl.huvud) { (vl.budTillHuvud ??= []).push({ fran: r.nr, ton: f.besked!, vem: fardPerson(vl, f, 0), ...f.last?.varor.length ? { gava: f.last.varor } : {} }); f.last = undefined; return; }
   byHandelse(vl, f.besked!, r.nr, mot.nr);
   count(s, 'radbesked_fram');

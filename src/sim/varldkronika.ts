@@ -26,6 +26,9 @@ export const VARLDSHANDELSER = {
   platsbygge: { namn: 'Bygge på leden', stor: false, text: '{by} byggde {plats}' },
   fardDod: { namn: 'Död på vägen', stor: false, text: 'Folk från {by} dog på vägen' }, // en färd från en by (steg 15.1.87)
   fardRan: { namn: 'Rån på vägen', stor: false, text: 'Rövare från {mot} stoppade en färd från {by}' },
+  ovanligt: { namn: 'Ovänligt besked', stor: false, text: '{by} skickade ett ovänligt besked till {mot}' }, // vägen till kriget (steg 15.2.5)
+  gava: { namn: 'Gåva', stor: false, text: '{by} gav {mot} en gåva' },
+  handelsfard: { namn: 'Handelsfärd', stor: false, text: 'En handelsfärd från {by} kom fram till {mot}' },
 } as const satisfies Record<string, VarldHandelseDef>;
 export type VarldHandelseId = keyof typeof VARLDSHANDELSER;
 
