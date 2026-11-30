@@ -1,0 +1,21 @@
+import { oppna } from './las';
+const UT = '/home/user/test/granskning/workflow/rapporter/bilder-ui/';
+(async () => {
+  const { b, pg } = await oppna((process.argv[3] ?? '1-30') + '.json.gz');
+  await pg.mouse.move(5, 880); await pg.evaluate('window.__byn.ui.testMode = true');
+  const namn = process.argv[2] ?? 'Tustig';
+  await pg.evaluate(`(() => { const by = window.__byn, p = by.s.people.find(q => q.name === ${JSON.stringify(namn)}); by.cam.zoom = 8; by.cam.x = p.x * 16 + 8; by.cam.y = p.y * 16; by.layout(); window.__p = p.id; })()`);
+  await pg.clock.runFor(1500); await pg.waitForTimeout(300);
+  const c: any = await pg.evaluate(`(() => { const by = window.__byn, p = by.s.people.find(q => q.id === window.__p); const g = by.world.toGlobal({ x: p.x * 16 + 8, y: p.y * 16 }); const r = by.app.view.getBoundingClientRect(); return { x: r.left + g.x, y: r.top + g.y, px: p.x, py: p.y }; })()`);
+  console.log(c, await pg.evaluate(`new Date(window.__byn.s.now).toISOString()`));
+  const klipp = { x: c.x - 150, y: c.y - 90, width: 300, height: 170 };
+  await pg.screenshot({ path: UT + 'f1-namnskylt-utan-mus.png', clip: klipp });
+  await pg.evaluate('window.__byn.ui.hovered = window.__p');
+  await pg.clock.runFor(150); await pg.waitForTimeout(100);
+  await pg.screenshot({ path: UT + 'f1-namnskylt-med-mus.png', clip: klipp });
+  console.log(await pg.evaluate(`(() => { const by = window.__byn, p = by.s.people.find(q => q.id === window.__p); return [p.x, p.y, by.ui.hovered, new Date(by.s.now).toISOString(), p.task && p.task.act]; })()`));
+  await pg.evaluate('window.__byn.ui.hovered = undefined');
+  await pg.clock.runFor(150); await pg.waitForTimeout(100);
+  await pg.screenshot({ path: UT + 'f1-namnskylt-utan-mus-igen.png', clip: klipp });
+  await b.close();
+})();
