@@ -1038,7 +1038,7 @@ const MDEF = {
     '{namn} talade för {sedLiten} när ingen annan gjorde det. Nu tycker byn som {hen}.',
     'Länge stod {namn} ensam om {sedLiten}. Nu har byn följt efter.',
     'Det var {namn} som fick byn att vända sig mot {sedLiten}.',
-    { t: 'Gång på gång, {ggr} gånger, talade {namn} för {sedLiten}, och till sist lyssnade byn.', om: f => !!f.ggr },
+    { t: 'Gång på gång, {ggr}, talade {namn} för {sedLiten}, och till sist lyssnade byn.', om: f => !!f.ggr },
     'De som skrattade åt {namn} förr säger nu själva att {sedLiten} är det rätta.',
     { t: 'Det var {arstid} när byn till sist gav {namn} rätt: {sedLiten} är nu byns sed.', om: f => !!f.arstid },
   ],

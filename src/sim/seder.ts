@@ -16,7 +16,7 @@ import { INTRYCK, intryckStyrka } from './rykten';
 import { byId } from './folk';
 import { notis } from './notiser';
 import { kronikaBer, personFalt } from './berattelser';
-import { talOrd } from './ord';
+import { ganger } from './ord';
 
 // ---------- balanstal (regel 8) ----------
 // Sederna (arbete, gemenskap, barn, nyfikenhet, försiktighet, rang, från -1 till 1) rör sig långsamt mot det invånarna drar åt:
@@ -164,7 +164,7 @@ function avvikarRad(s: State) {
     if (!a || a.rad || a.n < SED.avvikRadN || pa(a.v0, a.d) || !pa(s.seder.v[a.k] ?? 0, a.d)) continue;
     a.rad = 1;
     const sed = SEDER[a.k][a.d > 0 ? 'pos' : 'neg'];
-    kronikaBer(s, 'k_avvikare', p.id, { ...personFalt(p), sed, sedLiten: sed.toLowerCase(), ggr: talOrd(a.n) });
+    kronikaBer(s, 'k_avvikare', p.id, { ...personFalt(p), sed, sedLiten: sed.toLowerCase(), ggr: ganger(a.n) });
     count(s, 'avvikarRad');
   }
 }
