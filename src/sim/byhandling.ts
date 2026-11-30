@@ -14,7 +14,7 @@ import { lever } from './rad';
 import { fastEgenskaper, radLedare } from './radperson';
 import { BYSORTER, radNr, VarldRad } from './radtal';
 import { clamp } from './slump';
-import { PERIODRADER, varldSlump } from './varldslag';
+import { PERIODRADER, varldSlump, varldRakna } from './varldslag';
 import { SAKER, isFood, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { Varlden } from './varlden';
@@ -331,7 +331,7 @@ export function byarnasHandlingar(s: State, vl: Varlden, n: number) {
     const v = byVal(s, vl, r, n);
     if (!v) continue;
     DEF[v.id].gor(v.c);
-    count(s, 'byhandling_' + v.id);
+    count(s, 'byhandling_' + v.id); varldRakna(vl, 'byhandling:' + v.id);
   }
 }
 // ---------- handelsfärden mellan två byar (steg 11.6.6, Flera samhällen: Priset och handeln mellan byar) ----------

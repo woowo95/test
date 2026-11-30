@@ -43,7 +43,7 @@ import { findL } from './minne';
 import { BYSORTER, radNr, type VarldRad } from './radtal';
 import { byPaslag, gruppAv, radHar, radPaslag, radPrisAndras, radTar } from './priser';
 import { rnd } from './slump';
-import { varldSlump } from './varldslag';
+import { varldSlump, varldRakna } from './varldslag';
 import { DAY } from './typer';
 import { kanGa } from './halsa';
 import { SEC } from './typer';
@@ -325,6 +325,7 @@ export function nyttSallskap(s: State, ledare: Person, mal: number, skal: Resmal
   if (!vl || vl.huvud === undefined || sallskapFor(vl, ledare.id)) return undefined;
   const sl: Sallskap = { id: vl.nastaSallskap = (vl.nastaSallskap ?? 0) + 1, by: vl.huvud, ledare: ledare.id, medl: [ledare.id], djur: [], fordon: [], mal, skal, skede: 'samlas', borjan: s.now, t: s.now, pack: {}, insatser: [], dagbok: [] };
   (vl.sallskap ??= []).push(sl);
+  varldRakna(vl, 'resmal:' + skal);
   return sl;
 }
 // sällskapet en person är med i (inte de som kommit hem)

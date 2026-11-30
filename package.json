@@ -19,6 +19,7 @@
     "rapport": "tsx src/test/rapport.ts",
     "rimligt": "tsx src/test/rimligtkor.ts",
     "granska": "tsx src/test/granska.ts",
+    "varldgranska": "tsx src/test/varldgranska.ts",
     "teknik": "tsx src/test/teknik.ts",
     "likhet": "bash src/test/likhet.sh",
     "koll": "tsx src/test/koll.ts",
