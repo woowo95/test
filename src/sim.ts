@@ -2,6 +2,7 @@
 export * from './sim/typer';
 export * from './sim/format';
 export * from './sim/handlingar';
+export * from './sim/trana';
 export * from './sim/saker';
 export * from './sim/klader';
 export * from './sim/slump';

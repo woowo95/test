@@ -3520,7 +3520,7 @@ SCENARIER.tystnad = {
     // byn talar om x (våldsam) och om y (hjälpsam); ledaren tycker illa om x
     for (const q of alla) if (q !== x && q !== y) q.intryck = [{ om: x.id, namn: x.name, k: 'valdsam', v: 1, c: 1, t: s.now }, { om: y.id, namn: y.name, k: 'hjalpsam', v: 1, c: 1, t: s.now }];
     SIM.getRel(s, l, x).op = -60; SIM.getRel(s, l, y).op = 40;
-    const vem = SIM.PABUD.tystnad.vem!(s, l), asikt = SIM.PABUD.tystnad.asikt(s, l, x.id);
+    const vem = SIM.PABUD.tystnad.vem!(s, l), asikt = SIM.PABUD.tystnad.asikt!(s, l, x.id);
     // förslaget och omröstningen
     const forslag = SIM.TAS_UPP.find(r => r.id === 'pabud')!.lista(s, l).find(f => f.fr.d.k === 'tystnad');
     const gick = forslag ? SIM.rostaOm(s, forslag.fr) : false;
@@ -4292,7 +4292,7 @@ SCENARIER.pabud = {
     const fyra = !!ff && ['matlager', 'vedlager', 'torkat', 'vinter'].every(k => typeof ff.fr.d[k] === 'number') && !fl.some(f => ['matlager', 'vedlager', 'torkat', 'vinter'].includes(f.fr.d.k as string));
     // utfärderna: tre lägen
     const lagen = new Set<number>();
-    for (const n of [1, 6, 10, 14, 19]) { l.pot.nyfikenhet = n; l.pot.mod = n; lagen.add(SIM.PABUD.utfarder.asikt(s, l)); }
+    for (const n of [1, 6, 10, 14, 19]) { l.pot.nyfikenhet = n; l.pot.mod = n; lagen.add(SIM.PABUD.utfarder.asikt!(s, l)); }
     // omröstningen ändrar två tal och sparar båda
     SIM.rostaOm(s, { f: 'pabud', d: { k: 'forrad', matlager: 1, torkat: 1 }, fram: l.id });
     const o = s.styre!.roster!.at(-1)!, tva = o.andr?.del?.length === 2;

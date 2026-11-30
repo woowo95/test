@@ -42,7 +42,7 @@ export const RUM = balans('rum', {
 // det som står i rummet, räknat en gång per rum
 export interface RumInfo {
   rutor: number; sov: number; folk: number; bord: number; eld: number; arbete: number; forvar: number; scen: number;
-  tork: number; pynt: number; smuts: number; slakt: number; krubba: number; kok: number; bara: Set<string>; vara?: number; smedja?: number; skap?: number; badd?: number; sjukTek?: boolean;
+  tork: number; pynt: number; smuts: number; slakt: number; krubba: number; kok: number; bara: Set<string>; vara?: number; smedja?: number; ovning?: number; /* träningsdockor och bågmål (steg 15.5.1) */ skap?: number; badd?: number; sjukTek?: boolean;
 }
 export type RumSlag = 'grund' | 'egenskap' | 'kombination';
 export interface RumsTyp {
@@ -124,16 +124,14 @@ export function rumInfo(s: State, r: Rum, utanFolk = false): RumInfo {
     if (d.forvar) i.forvar++;
     if (d.vara) i.vara = (i.vara ?? 0) + 1; // varubordet (steg 14.1.8)
     if (d.pynt) i.pynt++;
-    if (t.k === 'scen') i.scen++;
-    if (t.k === 'tork') i.tork++;
-    if (t.k === 'slaktbank') i.slakt++;
-    if (t.k === 'smedja') i.smedja = (i.smedja ?? 0) + 1; // steg 12.2.4
+    // vad stationen räknas som i rummet står på dess rad i STATIONER (steg 15.5.1); en station där något görs är annars en arbetsbänk,
+    // utom kökets stationer, som gör rummet till ett kök, och disken (steg 15.1.16)
+    for (const rr of d.rum ?? (d.gor.length && !d.kok && !d.disk ? ['arbete' as const] : [])) i[rr] = (i[rr] ?? 0) + 1;
     if (d.sover) { i.badd = (i.badd ?? 0) + 1; if (husById(s, r.hus)?.fn === 'naringshus') i.sov++; } // nattlogiets bäddar är gästernas sovplatser (steg 14.1.12) // halmbädden och sängen
     if (t.k === 'hylla' || t.k === 'kista') i.skap = (i.skap ?? 0) + 1; // för salvan och förbanden i sjukstugan (steg 13.1.14)
     if (d.fahus) i.krubba++;
     if (d.varmer) i.eld++; // fyrfatet värmer rummet som en härd (taggen Varmt, steg 12.4.11)
     if (d.kok) i.kok++;
-    if (d.gor.length && t.k !== 'scen' && t.k !== 'tork' && !d.kok && !d.disk) i.arbete++; // kökets stationer gör rummet till ett kök, inte en verkstad, och disken är ingen arbetsbänk (steg 15.1.16)
   }
   const e = eldPlats(s);
   if (rutor.has(e.y * W + e.x)) i.eld++;
