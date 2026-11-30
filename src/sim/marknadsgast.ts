@@ -1,0 +1,205 @@
+// ---------- grannbyarna på marknaden (steg 15.2.15, Kultur, sport och konst: Marknaden, och Flera samhällen, i fliken Samhället) ----------
+// När byn håller marknad kan folk från grannbyarna komma som gäster och byta, som handlarna: med varor ur hembyns överskott och
+// lite silver, och de köper det hembyn betalar mer för än grundvärdet (priserna i raden). Hur många som kommer följer vad de
+// skulle vinna (det byborna saknar som de har med sig, och det byborna har över som är värt mer hemma), hur långt det är och
+// vad grannbyn tycker om byn; en ovänby kommer inte. Det byborna vinner på gästerna räknas i handelslusten (marknad.ts), så
+// att en by med grannar nära oftare kallar till marknad. Gästen går till marknaden, byter med dem som står där, står kvar tills
+// marknaden är slut och går hem: det hen fått och har kvar kommer till hembyns rad (gastHemIgen i foretagsgast.ts)
+import type { Person, State } from './typer';
+import { DAY, HOUR, SEC, W } from './typer';
+import { balans } from './balans';
+import { hash3 } from './slump';
+import { ALDER, alive, byId, count, log, makeName } from './folk';
+import { handelse } from './rykten';
+import { gastLever, loggNamn, nyGast, nyttGastId, gastTillbaka } from './gast';
+import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
+import { kantMot } from './grannbyar';
+import { gaMot } from './rovare';
+import { freeNear } from './byggnad';
+import { radOverskott, radPaslag, radTar } from './priser';
+import { packaRad } from './byhandling';
+import type { VarldRad } from './radtal';
+import { grundvarde } from './varde';
+import { viktOf } from './saker';
+import { tingOf } from './agande';
+import { ansvarar, behovAv, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
+import { gastHemIgen } from './foretagsgast';
+import { MARKNAD, marknadKrok, marknadOppen, paMarknaden, slagVarde, type Marknad } from './marknad';
+import type { Part, Vara } from './byte';
+
+export const MGAST = balans('marknadsgast', {
+  antal: 3, // så många kommer från en grannby nära som är neutral, när de vinner mycket på marknaden
+  halv: 12, // det en gäst vinner (i silver) som får hälften så många att komma
+  inst: 0.5, // en vänby skickar så mycket fler (och en som tycker illa om byn så mycket färre)
+  kg: 10, // så mycket en gäst kan bära
+  varor: 0.7, // så stor del av det packas med varor ur hembyns överskott
+  silver: 0.3, minst: 2, // så stor del av silvret per person hemma hen tar med, och minst så mycket (om hembyn har det)
+  fore: 1, // så många timmar innan marknaden öppnar ger de sig av från kartans kant
+  nara: 0.6, // så nära sin plats (rutor) är gästen framme
+  vag: 0.4, // ett dygns väg tar så mycket av vilan
+  manga: 3, // så många gäster från grannbyarna gör marknaden till en bedrift för den som kallade (steg 15.2.8)
+});
+
+// ---------- vad en gäst har med sig ----------
+type Pack = Record<string, number>;
+// det en gäst från raden r packar (rand: gästens slumptal), utan att ta något ur raden när ta är falskt
+function packa(r: VarldRad, rand: () => number, ta: boolean): Pack {
+  const l = packaRad(ta ? r : structuredClone(r), rand, g => radOverskott(r, g), 'vandrande', undefined, false, { kg: MGAST.kg * MGAST.varor, utanSilver: true }), ut: Pack = {};
+  for (const w of l.varor) ut[w.k] = (ut[w.k] ?? 0) + w.n;
+  return ut;
+}
+const silverAv = (r: VarldRad) => Math.min(Math.floor(r.tal.silver), Math.max(MGAST.minst, Math.floor(r.tal.silver / Math.max(1, r.tal.folk) * MGAST.silver)));
+// den sak i packningen som fyller det p saknar (k: en sak eller ett behov i BRUK)
+function iPacken(k: string, har: (q: string) => number): string | undefined {
+  const b = brukAv(k).behov?.();
+  if (!b) return har(k) >= 1 ? k : undefined;
+  let bast: string | undefined;
+  for (const q of b.slag) if (har(q) >= 1 && (!bast || grundvarde(q) > grundvarde(bast))) bast = q;
+  return bast;
+}
+
+// ---------- hur många som kommer (marknadDygn, en gång om dygnet) ----------
+// det en gäst från k med packningen pack skulle vinna, och det var och en i byn vinner på hen: hälften var, som i handelslusten.
+// over = det var och en i byn har över (payable), räknat en gång för alla grannbyar
+function gastVinst(s: State, r: VarldRad, folk: Person[], over: Map<number, Vara[]>, pack: Pack) {
+  let gast = 0;
+  const by = new Map<number, number>();
+  const lagg = (p: Person, v: number) => { gast += v / 2; by.set(p.id, (by.get(p.id) ?? 0) + v / 2); };
+  for (const p of folk) {
+    if (!ansvarar(s, p)) continue; // ett barn byter inte (steg 15.1.40)
+    for (const k of saknarNu(s, p)) if (iPacken(k, q => pack[q] ?? 0)) lagg(p, slagVarde(k) * (DELA.saknar - DELA.over));
+    for (const w of over.get(p.id) ?? []) { const pr = radPaslag(s, r, w.k); if (pr > 1) lagg(p, grundvarde(w.k) * (pr - DELA.over)); } // det hembyn betalar mer för
+  }
+  return { gast, by };
+}
+// hur många som väntas från k när en gäst vinner v
+export const vantade = (k: Klan, v: number) => k.inst <= KLAN.handelMin ? 0 : MGAST.antal * narhet(k) * Math.max(0, 1 + MGAST.inst * k.inst / 100) * v / (v + MGAST.halv);
+marknadKrok.gaster = (s, folk, ut) => {
+  const gaster: Record<number, number> = {}, over = new Map<number, Vara[]>(), dag = Math.floor(s.now / DAY);
+  const kan = klanerOf(s).filter(k => k.rad !== undefined && k.inst > KLAN.handelMin && kantMot(s, k.id));
+  if (!kan.length) return gaster;
+  for (const p of folk) if (ansvarar(s, p)) over.set(p.id, payable(s, p, ['silver']));
+  for (const k of kan) {
+    const r = s.varld?.rader?.find(q => q.nr === k.rad);
+    if (!r) continue;
+    let i = 0;
+    const pack = packa(r, () => hash3(s.seed, dag, k.id, 0x6d61 + i++), false), { gast, by } = gastVinst(s, r, folk, over, pack), n = vantade(k, gast);
+    if (n <= 1e-6) continue;
+    gaster[k.id] = n;
+    for (const [id, v] of by) ut.set(id, (ut.get(id) ?? 0) + v * n);
+  }
+  return gaster;
+};
+
+// ---------- gästen som part i bytet ----------
+const buret = (p: Person) => { const g = p.gast!; let kg = 0; for (const k in g.varor) kg += g.varor[k] * viktOf(k); for (const k in g.kop) kg += g.kop[k] * viktOf(k); return kg; };
+export function torgPart(s: State, p: Person): Part {
+  const g = p.gast!, r = gastRad(s, p);
+  return {
+    id: p.id, namn: loggNamn(p), x: p.x, y: p.y, handel: p.skill.handel ?? 0,
+    varde: k => k === 'silver' ? 1 : r ? radPaslag(s, r, k) : 1, // hemma är saken värd det byn betalar för den
+    over: utom => [...(g.silver ?? 0) >= 1 && !utom.includes('silver') ? [{ k: 'silver', n: g.silver! }] : [], ...Object.entries(g.varor ?? {}).filter(([k, n]) => n >= 1 && !utom.includes(k)).map(([k, n]) => ({ k, n }))],
+    lamna: w => { if (w.k === 'silver') g.silver = (g.silver ?? 0) - w.n; else if (g.varor) g.varor[w.k] = (g.varor[w.k] ?? 0) - w.n; return w; },
+    ta: w => {
+      if (w.k === 'silver') { g.silver = (g.silver ?? 0) + w.n; return; }
+      if (w.t) s.ting = tingOf(s).filter(t => t !== w.t); // tinget följer med hem
+      const kop = g.kop ??= {}; kop[w.k] = (kop[w.k] ?? 0) + (w.t ? 1 : w.n);
+    },
+    rymmer: () => Math.max(0, MGAST.kg - buret(p)),
+  };
+}
+// bybon p och gästen g byter: först det p saknar som g har med sig, sedan det p har över som g:s hemby betalar mer för.
+// Ett byte i taget, efter samma regler som allt annat (bytaMed)
+marknadKrok.byt = (s, p, g) => {
+  if (!ansvarar(s, p) || !g.gast) return undefined;
+  const G = torgPart(s, g), P = personPart(s, p), varor = g.gast.varor ?? {};
+  for (const k of saknarNu(s, p)) {
+    const sak = iPacken(k, q => varor[q] ?? 0);
+    if (!sak) continue;
+    const r = brukAv(k), b = r.behov?.(), n = Math.min(Math.floor(varor[sak]), Math.max(1, Math.ceil(r.saknar(s, p, k) / (b ? perOf(b, sak) : 1) - 1e-9)));
+    if (n >= 1 && bytaMed(s, P, G, [{ k: sak, n }], { behov: behovAv(s, p, sak), minst: 1, fara: 0, typ: 'marknad', utom: b ? b.slag : [sak] }) > 0) { count(s, 'marknadGastSalt'); return 'byte'; }
+  }
+  const hem = gastRad(s, g);
+  if (!hem) return undefined;
+  for (const w of payable(s, p, ['silver'])) {
+    if (radPaslag(s, hem, w.k) <= 1) continue;
+    if (bytaMed(s, G, P, [{ k: w.k, n: 1, ...w.t ? { t: w.t } : {} }], { behov: radPaslag(s, hem, w.k), minst: 1, fara: 0, typ: 'marknad', utom: [w.k], delad: true }) > 0) { count(s, 'marknadGastKopt'); return 'byte'; }
+  }
+  return undefined;
+};
+
+// ---------- marknaden är slut (steg 15.2.8, Kultur, sport och konst: Bildstenens motiv) ----------
+// En marknad som drog många från grannbyarna är en bedrift för den som kallade: händelsen marknad i ryktena, som blir ett motiv
+// på bildstenen (BILDMOTIV i bildsten.ts), så att hen kan resa en sten om den
+marknadKrok.slut = (s, m) => {
+  const vem = m.vem === undefined ? undefined : byId(s, m.vem);
+  if (!vem || !alive(vem) || (m.fram ?? 0) < MGAST.manga) return;
+  const namn = (m.fran ?? []).map(id => klanById(s, id)?.namn).filter((x): x is string => !!x), sak = namn.length > 1 ? `${namn.slice(0, -1).join(', ')} och ${namn[namn.length - 1]}` : namn[0] ?? 'grannbyarna';
+  handelse(s, vem, 'marknad', undefined, sak);
+  count(s, 'marknadBedrift');
+};
+
+// ---------- de kommer (TAKTER, i timmens takt) ----------
+export function marknadsgasterKommer(s: State) {
+  const m = s.marknad;
+  if (!m?.gaster || m.kom || s.now < m.t - MGAST.fore * HOUR || s.now >= m.slut) return;
+  m.kom = 1;
+  for (const k of klanerOf(s)) {
+    const v = m.gaster[k.id];
+    if (!v) continue;
+    const n = Math.floor(v + hash3(s.seed, Math.round(m.t / 1000), k.id, 0x6d62));
+    for (let i = 0; i < n; i++) nyMarknadsgast(s, k, m);
+  }
+}
+export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefined {
+  const r = s.varld?.rader?.find(q => q.nr === k.rad), ut = kantMot(s, k.id);
+  if (!r || !ut) return undefined;
+  const nr = (s.gastNr ?? 0) * 7919 + k.id, u = (i: number) => hash3(s.seed, nr, i, 0x6d63);
+  const kp = kandIgen(s, k, q => q.roll === 'torg', u(0)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
+  const sex = kp?.sex ?? (u(1) < 0.5 ? 'm' as const : 'k' as const);
+  const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(2) * 30) * DAY, rad: { sort: 'torg', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer' }, x: ut.x, y: ut.y, nyckel: nr });
+  if (kp?.kropp) gastTillbaka(s, p);
+  p.rest = Math.min(1, Math.max(0.1, p.rest - MGAST.vag * (k.dygn ?? 0))); // trött av vägen
+  const g = p.gast!, sil = silverAv(r);
+  if (sil > 0) { g.silver = sil; radTar(r, 'silver', -sil); }
+  let i = 0;
+  const pack = packa(r, () => u(20 + i++), true);
+  if (Object.keys(pack).length) g.varor = pack;
+  // sin plats kring marknadens mitt, som byborna (marknadVal)
+  const a = Math.abs(p.id) * 2.4 % 6.28, rr = 1.5 + Math.abs(p.id) % 3, q = freeNear(s, m.x + Math.cos(a) * rr, m.y + Math.sin(a) * rr);
+  g.vx = q.x; g.vy = q.y;
+  s.people.push(p);
+  count(s, 'marknadsgast');
+  log(s, `${p.name} från ${k.namn} kommer till marknaden.`, 'move', [p.id]);
+  return p;
+}
+
+// ---------- på marknaden (TAKTER, varje slag) ----------
+// gästen som kommit fram byter med dem som redan står där, lika många byten var som en bybos besök
+function framme(s: State, g: Person, m: Marknad) {
+  m.fram = (m.fram ?? 0) + 1;
+  if (g.gast?.klan !== undefined && !(m.fran ??= []).includes(g.gast.klan)) m.fran.push(g.gast.klan);
+  for (const p of paMarknaden(s, m)) {
+    if (p.gast) continue;
+    let kvar = MARKNAD.byten - (p.task?.prog ?? 0);
+    while (kvar > 0 && marknadKrok.byt(s, p, g) === 'byte') { kvar--; m.byten++; count(s, 'marknadByte'); if (p.task) p.task.prog = (p.task.prog ?? 0) + 1; }
+  }
+}
+const gaHem = (p: Person) => { const g = p.gast!; g.fas = 'gar'; g.path = undefined; g.pk = undefined; p.task = undefined; };
+export function marknadsgastSteg(s: State, dtSec: number) {
+  const t0 = s.now - dtSec * SEC;
+  for (const p of s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q))) {
+    const g = p.gast!, m = marknadOppen(s);
+    if (g.fas === 'kommer') {
+      if (!s.marknad || s.now >= s.marknad.slut) { gaHem(p); continue; } // marknaden är slut innan hen kom fram
+      const kvar = gaMot(s, p, g.vx ?? s.marknad.x, g.vy ?? s.marknad.y, dtSec, t0);
+      if (kvar < 0) gaHem(p);
+      else if (kvar < MGAST.nara && m) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; framme(s, p, m); }
+    } else if (g.fas === 'pratar') {
+      if (!m) gaHem(p); // marknaden är slut
+    } else {
+      const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 };
+      if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); }
+    }
+  }
+}

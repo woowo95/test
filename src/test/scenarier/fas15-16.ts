@@ -197,6 +197,7 @@ SCENARIER.marknadvinst = {
     // en stor by där ingen saknar något: den yngsta testbyn med minst fem vuxna hemma
     const stor5 = (b: SIM.State) => SIM.living(b).filter(q => !q.gast && SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen).length >= 5;
     const t = SIM.cloneState(testBy(25, stor5)); t.marknad = undefined; t.foretag = [];
+    for (const k of SIM.klanerOf(t)) k.inst = SIM.KLAN.handelMin - 1; // inga gäster från grannbyarna (steg 15.2.15): det är byns egen vinst som prövas
     const stora = SIM.living(t).filter(q => !q.gast && SIM.ageOf(q, t.now) >= SIM.ALDER.vuxen).length;
     for (const q of SIM.living(t)) q.bruk = { t: Math.floor(t.now / SIM.HOUR), k: [] };
     SIM.marknadDygn(t); const stor = !!t.marknad;

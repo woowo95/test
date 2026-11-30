@@ -27,7 +27,8 @@ export const GASTSORTER = {
   fange: { namn: 'Fånge', titel: 'Fången' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
   folje: { namn: 'Följe' }, // karavanens följe, som sitter i lägret utanför byn (steg 11.11.6, handel.ts)
   kund: { namn: 'Gäst', titel: 'Gästen' }, // den som kommer till ett företag (steg 14.1.11, foretagsgast.ts)
-  besok: { namn: 'Besökare' }, // huvudbyns resenärer i en väckt by, med hela sin person (steg 11.13.10, vacktgast.ts)
+  besok: { namn: 'Besökare' },
+  torg: { namn: 'Marknadsgäst', titel: 'Marknadsgästen' }, // grannbyns folk som kommer till marknaden (steg 15.2.15, marknadsgast.ts) // huvudbyns resenärer i en väckt by, med hela sin person (steg 11.13.10, vacktgast.ts)
 } as const satisfies Record<string, GastSortDef>;
 export type GastSort = keyof typeof GASTSORTER;
 // namnet i loggen: gästen med sin sort före (Rövaren Ulf), byborna med bara namnet
@@ -68,6 +69,11 @@ export const GASTUTRUSTNING: Record<GastSort, GastUtrustning> = {
   folje: { // karavanens folk går klädda för vägen, med en kniv eller ett spjut mot vägens faror (steg 11.11.6)
     vapen: [['kniv', 2], ['flintspjut', 1], [null, 2]], reserv: [[null, 1]],
     plagg: { rock: [['rock_kaninskinn', 3], ['kappa_ylle', 1], [null, 1]], byxor: [['byxor_kaninskinn', 2], ['byxor_lader', 1], [null, 1]], skor: [['skor_kaninskinn', 4], [null, 1]], mossa: [['mossa_kaninskinn', 1], [null, 3]], balte: [['balte_rep', 2], [null, 1]] },
+    arr: 0.1,
+  },
+  torg: { // grannbyns folk på väg till marknaden, klädda för en dags gång (steg 15.2.15)
+    vapen: [['kniv', 1], [null, 3]], reserv: [[null, 1]],
+    plagg: { rock: [['rock_kaninskinn', 3], ['kappa_ylle', 1], [null, 1]], byxor: [['byxor_kaninskinn', 2], ['byxor_lader', 1], [null, 1]], skor: [['skor_kaninskinn', 3], [null, 1]], balte: [['balte_rep', 2], [null, 1]] },
     arr: 0.1,
   },
   kund: { // klädd för att synas (steg 14.1.11)
