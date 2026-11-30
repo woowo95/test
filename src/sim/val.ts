@@ -38,9 +38,10 @@ import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
+import { matKvot } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
 import { DELA, MAT, brukKrok, bynsMatAndel, egnaMatDygn, familjMatDygn, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
-import { FANGST, type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
+import { type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
 const lekText = (s: State) => snoPaMarken(s) > 0 ? 'Är barn och leker i snön' : 'Är barn och leker';
@@ -1412,7 +1413,10 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // nytta för byn; det platserna har kvar väger också in hur mycket de ger just nu, och att fiske med händerna ger lite
     // den som redan arbetar med raden väger den med platsen där hen står, inte med den bästa hen känner till (steg 15.1.132)
     const har = p.task?.act === w && p.task.phase === 'do' && d.resurs ? richness(s, d.resurs as Kind, p.task.tx, p.task.ty) : undefined;
-    const yieldR = !d.resurs ? 1 : clamp(har ?? prospectFor(s, p, w as Kind), VAL.prospektMin, VAL.prospektMax) * (d.vid === 'vatten' ? FANGST.handFiske * (naSjon(s, p) ? 1 : 0) : 1) * toolGain(s, p, w, fara); // genom isen bara med ett hål (is.ts)
+    // matens rader vägs efter vad en timme ger med gången (steg 15.1.212, mattimme.ts): det byn burit hem per timme i arbetet med
+    // redskapet hen tar, mot samlandet med händerna; andra arbeten efter redskapets ger
+    const rt = d.behov === 'mat' && d.resurs ? redskapFor(s, p, w, fara) : undefined;
+    const yieldR = !d.resurs ? 1 : clamp(har ?? prospectFor(s, p, w as Kind), VAL.prospektMin, VAL.prospektMax) * (d.vid === 'vatten' && !naSjon(s, p) ? 0 : 1) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara)); // genom isen bara med ett hål (is.ts)
     const yieldF = tinder ? 1 : yieldR, season = d.sasong![ai];
     // maten som någon längtar efter är mer värd att hämta (steg 2.6.2)
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
@@ -1500,6 +1504,17 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
 const nuForst = (s: State, p: Person, fara: Faror) => !fara.kyla || rnd(s, 'val', p) < PROJEKT_TAL.kyla;
 // hur mycket mer arbetet ger med det redskap som finns ledigt eller kan göras (det bästa först). Ett redskap räknas som
 // möjligt att göra som withTools skulle göra det: när kylan är en fara med chansen PROJEKT_TAL.kyla, och med höet som sparas till värmen
+// redskapet p tar till arbetet act, som toolGain väljer det, och hur säkert hen får det (andel; ett redskap som först görs i
+// kylan PROJEKT_TAL.kyla); händerna när inget finns
+export function redskapFor(s: State, p: Person, act: Act, fara: Faror): { tool?: string; andel: number } {
+  for (const [g, ks] of Object.entries(toolGroups(act))) {
+    if (g === 'korg' && ryggsack(s, p)) return { tool: ks[0], andel: 1 };
+    if (!ammoFinns(s, p, ks[0])) continue;
+    if (freeOfKinds(s, p, ks)) return { tool: ks[0], andel: 1 };
+    if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return { tool: ks[0], andel: fara.kyla ? PROJEKT_TAL.kyla : 1 };
+  }
+  return { andel: 1 };
+}
 export function toolGain(s: State, p: Person, act: Act, fara: Faror) {
   for (const [g, ks] of Object.entries(toolGroups(act))) {
     if (g === 'korg' && ryggsack(s, p)) return ACTS[act].redskap![ks[0]].ger ?? 1; // ryggsäcken ger det korgen ger (steg 7.1.3)

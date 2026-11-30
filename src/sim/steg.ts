@@ -117,6 +117,7 @@ import { foretagDygn, foretagTimme } from './foretag';
 import { foretagMarknad } from './stangning';
 import { marknadDygn, marknadKlar } from './marknad';
 import { bytHosKlar, samlaTimme } from './kopbuffert';
+import { matTimme } from './mattimme';
 import { finishOdla, froFynd, stepOdling, workOdla } from './odling';
 import { balans } from './balans';
 import { grilla, torka } from './matlagning';
@@ -483,7 +484,8 @@ export const TAKTER: Takt[] = [
   // (fynden som växer igen, glömskan, ryktena, husens slitage) räknas glesare och får tiden sedan sist
   { namn: 'atSteg', sek: 3600, fn: s => { atSteg(s); } },
   { namn: 'stepSeder', sek: 3600, fn: s => { stepSeder(s); } },
-  { namn: 'vad samlandet ger', sek: 3600, fn: (s, dt) => samlaTimme(s, dt) }, // det glidande medlet som köpet vägs mot (kopbuffert.ts, steg 15.1.19)
+  { namn: 'vad samlandet ger', sek: 3600, fn: (s, dt) => samlaTimme(s, dt) },
+  { namn: 'vad en timme mat ger', sek: 3600, fn: (s, dt) => matTimme(s, dt) }, // portionerna per timme i turerna efter mat (mattimme.ts, steg 15.1.212) // det glidande medlet som köpet vägs mot (kopbuffert.ts, steg 15.1.19)
   { namn: 'skogen tar slut', sek: 3600, fn: s => skogFoljdTimme(s) }, // en följd för seden Bruka – Värna (steg 15.1.159, skogsvard.ts)
   { namn: 'updateTags', sek: 3600, fn: s => { updateTags(s); } },
   { namn: 'stepRelationer', sek: 3600, fn: s => { stepRelationer(s); } },

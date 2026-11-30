@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 31 (steg 15.1.207, 15.1.212, 15.1.213 och familjens rad för mat).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, setMat } from './hjalp';
+import { SCENARIER, kor, setMat } from './hjalp';
 
 // två stackar av slaget k bredvid varandra i förrådet, med skicken c1 och c2 (n i varje)
 function tvaStackar(s: SIM.State, k: string, n: number, c1: number, c2: number) {
@@ -37,6 +37,40 @@ SCENARIER.matval = {
       [`den svältande tar den skämda, som ruttnar först (${svalt.rutten})`, svalt.rutten > 0],
       [`den hungrige äter fisken i skick 0,8 före rötterna i skick 1 (fisk ${fiskAt}, rötter ${rotAt})`, fiskAt > 0 && rotAt === 0],
       [`det som bärs till bordet följer samma poäng (${m.forst}, ${h.forst})`, m.forst === 'fisk' && h.forst === 'fisk'],
+    ];
+  },
+};
+
+SCENARIER.mattimme = {
+  text: 'Steg 15.1.212: matens rader vägs efter vad en timme ger. Byn räknar portionerna som burits hem per timme i turerna efter mat, med vägen dit och hem, för varje arbete och redskap; innan det finns statistik gäller ett startvärde. Raden är arbetets timme mot samlandets med händerna, och fisket, jakten och samlandet räknas på samma sätt',
+  kor: () => {
+    const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!, M = SIM.MATTIMME;
+    const start = { samla: SIM.perTimme(s, 'samla'), fiske: SIM.perTimme(s, 'fiske'), metspo: SIM.perTimme(s, 'fiske', 'metspo'), jakt: SIM.perTimme(s, 'jakt') };
+    const metspoGer = SIM.ACTS.fiske.redskap!.metspo.ger!;
+    // en fiskare med metspö bär hem två abborrar efter en timme ute: det blir byns statistik
+    const tur = (act: SIM.Act, tool: string | undefined, items: Record<string, number>, tim: number) => {
+      for (let i = 0; i < tim; i++) { p.task = { act, tool, phase: 'go', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 } as SIM.Task; SIM.matTimme(s, 3600); }
+      p.task = { act, tool, phase: 'back', tx: p.x, ty: p.y, until: s.now, carry: 0, items: { ...items } } as SIM.Task; SIM.storeLoad(s, p.task); SIM.matTimme(s, 0); p.task = undefined;
+    };
+    for (let i = 0; i < 20; i++) tur('fiske', 'metspo', { abborre: 2 }, 1);
+    for (let i = 0; i < 10; i++) tur('samla', undefined, { bar: 30, grenar: 4 }, 2);
+    const fiskNu = SIM.perTimme(s, 'fiske', 'metspo'), samlaNu = SIM.perTimme(s, 'samla'), kvot = SIM.matKvot(s, p, 'fiske', 'metspo');
+    // turen efter sten räknas inte som mat, och jakten får det slakten ger
+    const fore = SIM.perTimme(s, 'samla');
+    p.task = { act: 'samla', sok: 'sten', phase: 'go', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 } as SIM.Task; SIM.matTimme(s, 3600 * 5); p.task = undefined;
+    const sten = Math.abs(SIM.perTimme(s, 'samla') - fore) < 1e-9;
+    const vilt = SIM.portioner('vilt');
+    // i en levande by fylls statistiken av sig själv
+    const b = SIM.cloneState(SIM.createState(3, START)); kor(b, 12);
+    const m = b.matTimmar?.samla;
+    return [
+      [`startvärdena: samla ${start.samla}, fiske med händerna ${start.fiske}, med metspö ${start.metspo.toFixed(2)} (gånger ger ${metspoGer}), jakt ${start.jakt}`, start.samla === M.samla && start.fiske === M.fiske && Math.abs(start.metspo - M.fiske * metspoGer) < 1e-9 && start.jakt === M.jakt],
+      [`två abborrar i timmen med metspö blir raden (${fiskNu.toFixed(2)} portioner i timmen)`, fiskNu > 1.6 && fiskNu < 2.4],
+      [`samlandet 15 bär i timmen (grenarna är ingen mat): ${samlaNu.toFixed(1)}`, Math.abs(samlaNu - 15) < 0.5],
+      [`raden tror inte att metspöet ger mer än samlandet (kvoten ${kvot.toFixed(2)})`, kvot < 0.2],
+      [`turen efter stenar räknas inte bland maten (${sten ? 'ja' : 'nej'})`, sten],
+      [`ett fällt vilt är det slakten ger av mat (${vilt} portioner)`, vilt >= 1.5],
+      [`i en levande by har samlandet egen statistik efter 12 timmar (${m ? `${m.n.toFixed(0)} portioner på ${m.h.toFixed(1)} timmar` : 'ingen'})`, !!m && m.h > 1 && m.n > 0],
     ];
   },
 };

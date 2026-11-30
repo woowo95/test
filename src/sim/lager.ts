@@ -14,6 +14,7 @@ import { ruttSmuts } from './smuts';
 import { ALDER, KROPP, alive, byId, count, isKin, isSick, living, stat, ageOf, log } from './folk';
 import { bristVarde } from './naring';
 import { ATA } from './behov';
+import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
 import { MATERIAL, bitAt, blocked, isWall, lagretsMitt, roofed } from './byggnad';
@@ -1397,6 +1398,7 @@ function aterlagt(s: State, t: Task) {
 export function storeLoad(s: State, t: Task, x?: number, y?: number, owner = BYN) {
   aterlagt(s, t);
   const all = loadOf(t), at = x !== undefined ? { x: Math.floor(x), y: Math.floor(y!) } : undefined;
+  matHem(s, t, all); // vad turen efter mat gav (mattimme.ts, steg 15.1.212)
   if (ACTS[t.act]?.arbete && ACTS[t.act]?.ger) { let v = 0; for (const k in all) v += all[k] * grundvarde(k); if (v > 0) (s.hemburet ??= {})[t.act] = (s.hemburet[t.act] ?? 0) + v; } // vad arbetet bar hem (kopbuffert.ts, steg 15.1.19)
   if ((all.virke ?? 0) > 1e-9) count(s, 'virkeBuret', all.virke); // virket som burits hem: släden prövas fram av den som ofta bär virke (steg 10.10.2)
   const fo = t.ting?.map(id => tingOf(s).find(g => g.id === id)).find(g => g && SAKER[g.k]?.fordon);
