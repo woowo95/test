@@ -470,7 +470,9 @@ export function faltTillEgen(s: State, fam: readonly Person[], p?: Person) {
   const salja = andra.length ? andra.filter(id => k.ids.has(id)).length / andra.length : 0;
   return clamp(saknar + salja, 0, 1);
 }
-export const faltTillVarde = (s: State, p: Person) => faltTillEgen(s, familjOf(s, p.id), p) * faltFart(s, p);
+// det ett nytt fält är värt (steg 15.1.213): hur mycket familjen saknar ett fält, gånger vad en timme på det ger (faltPerTimme,
+// som redan räknar med redskapen och skickligheten)
+export const faltTillVarde = (s: State, p: Person) => { const g = faltGroda(s, p); return g ? faltTillEgen(s, familjOf(s, p.id), p) * faltPerTimme(s, p, g) : 0; };
 // arbetet på fältet (val.ts): den mogna grödan skördas före förbättringar, och den vars familj har ett fält arbetar på det när
 // ingen fara går före. Ett nytt fält är ett projekt (projekt.ts)
 export function faltNu(s: State, p: Person, fara: boolean) {
@@ -519,6 +521,24 @@ export const rojRedskap = (s: State, p: Person): BeredRedskap | undefined => ROJ
 const stegRedskap = (s: State, p: Person, st: FaltSteg) => st === 'bereda' ? beredRedskap(s, p) : st === 'roja' ? rojRedskap(s, p) : undefined;
 // fart på fältet: att röja och gräva upp jorden går fortare med det snabbaste lediga redskapet, och allt fortare med färdigheten
 const fart = (s: State, p: Person, st: FaltSteg) => (stegRedskap(s, p, st)?.fart ?? 1) * (1 + (p.skill.odling ?? 0) / ODLING.skillFart); // färdigheten Odling (steg 9.7.7)
+// vad en timme på fältet ger (steg 15.1.213, Försörjning): portionerna grödan g ger per ruta (andel av den fulla skörden),
+// delade med arbetstimmarna per ruta för alla steg fram till och med skörden, med p:s redskap och skicklighet. En gröda som
+// inte är mat räknas i bär efter värdet. Samma enhet som samlandets timme (mattimme.ts), så att raderna kan jämföras
+export function faltPerTimme(s: State, p: Person, g: GrodaSlag, andel = 1) {
+  const d = GRODOR[g], por = portioner(d.sak) || grundvarde(d.sak) / Math.max(1e-9, grundvarde('bar'));
+  const tim = (['roja', 'bereda', 'sa', 'mogen'] as FaltSteg[]).reduce((a, st) => a + minPer(st) / fart(s, p, st), 0) / HOUR;
+  return tim > 0 ? d.perRuta * andel * por / tim : 0;
+}
+// grödan på fältet f (den flesta rutor har), eller den som ger mest i timmen av dem som kan sås nu
+export function faltGroda(s: State, p: Person, f?: Falt): GrodaSlag | undefined {
+  const n = new Map<GrodaSlag, number>();
+  if (f) for (const r of rutorAv(f)) if (r.g) n.set(r.g, (n.get(r.g) ?? 0) + 1);
+  if (n.size) return [...n].sort((a, b) => b[1] - a[1])[0][0];
+  if (f?.groda) return f.groda;
+  let bast: GrodaSlag | undefined, bv = -1;
+  for (const g of grodorNu(s)) { if ((GRODOR[g] as GrodaDef).plats && (GRODOR[g] as GrodaDef).plats !== 'falt') continue; const v = faltPerTimme(s, p, g); if (v > bv) { bv = v; bast = g; } }
+  return bast;
+}
 // hur många gånger fortare än för hand p röjer, gräver och sår ett nytt fält, med redskapen och skickligheten (steg 13.9.13)
 export function faltFart(s: State, p: Person) {
   const steg: FaltSteg[] = ['roja', 'bereda', 'sa'];
@@ -882,6 +902,7 @@ export function froFynd(s: State, p: Person, tk: Task, dtSec: number) {
 }
 import { TEK, upptack } from './teknik';
 import { grundvarde } from './varde';
+import { portioner } from './mattimme';
 import { foodDays, kroppensMat } from './ekonomi';
 import { FORRADSMAL, buffert } from './forradsmal';
 

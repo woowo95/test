@@ -74,3 +74,26 @@ SCENARIER.mattimme = {
     ];
   },
 };
+
+SCENARIER.faltrad = {
+  text: 'Steg 15.1.213: fältarbetet är en av matens rader. Poängen är matens vikt gånger vad en timme på fältet ger (skörden per ruta delad med arbetstimmarna per ruta fram till skörden, med redskapen och skickligheten) mot samlandets timme, och ett fält till vägs på samma sätt',
+  kor: () => {
+    const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    p.skill.odling = 0;
+    const hand = SIM.faltPerTimme(s, p, 'rovor'), min = SIM.ODLING.rojaMin + SIM.ODLING.beredaMin + SIM.ODLING.saMin + SIM.ODLING.skordaMin;
+    const vantat = SIM.GRODOR.rovor.perRuta / (min / 60);
+    const halv = SIM.faltPerTimme(s, p, 'rovor', 0.5);
+    p.skill.odling = 30; const skicklig = SIM.faltPerTimme(s, p, 'rovor'); p.skill.odling = 0;
+    SIM.addTool(s, 'benspade', p); const spade = SIM.faltPerTimme(s, p, 'rovor');
+    const kvot = hand / SIM.perTimme(s, 'samla');
+    // ett fält med rovor: raden faltArbete väger som matens rader
+    const vikt = (SIM.VAL as Record<string, number>).faltVikt;
+    return [
+      [`en timme med rovor för hand ger ${hand.toFixed(1)} portioner (${SIM.GRODOR.rovor.perRuta} per ruta på ${min} minuter: ${vantat.toFixed(1)})`, Math.abs(hand - vantat) < 1e-9],
+      [`halva skörden ger halva timmen (${halv.toFixed(1)})`, Math.abs(halv - hand / 2) < 1e-9],
+      [`den skicklige (${skicklig.toFixed(1)}) och den med benspade (${spade.toFixed(1)}) får mer ut av timmen`, skicklig > hand && spade > hand],
+      [`mot samlandets timme med händerna: ${kvot.toFixed(2)}`, kvot > 0],
+      [`den fasta vikten VAL.faltVikt finns inte längre (${vikt})`, vikt === undefined],
+    ];
+  },
+};
