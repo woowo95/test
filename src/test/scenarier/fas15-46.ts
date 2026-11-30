@@ -125,6 +125,7 @@ SCENARIER.hersirmod = {
 };
 
 SCENARIER.flank = {
+  lang: true,
   text: 'Steg 15.5.9: från sidan och bakifrån. Kämpen är vänd mot sitt mål, eller mot den närmaste fienden som står, och bara slag, knuffar, kast och pilar inom 60 grader framifrån kan pareras, duckas eller tas av skölden. Två mot en där den ena står bakom ger inga pareringar, inga duckningar och inga block av skölden mot den bakom, också mot pilar, och två sida vid sida framför pareras båda',
   kor: () => {
     const still = { fart: 0 } as const; // alla står där de står, så att vinklarna är fasta

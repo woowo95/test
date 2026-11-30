@@ -783,6 +783,7 @@ SCENARIER.gropplats = {
 // pilarna landar (steg 13.4.5): de skjutna pilarna blir en hög på marken där skytten stod, en del går sönder och en del försvinner
 // där de landade (mer i snön), och högen bärs in som allt annat som ligger utanför lagret
 SCENARIER.pilting = {
+  lang: true,
   text: 'De skjutna pilarna landar på marken: en av fyra går sönder, en del försvinner i snön, och resten bärs in som allt annat som ligger ute (steg 13.4.5)',
   kor: () => {
     const skjut = (sno: number, skott: number) => {
@@ -2578,11 +2579,11 @@ SCENARIER.gomda = {
 };
 
 SCENARIER.rastvag = {
-  text: 'Steg B.16: gänget går runt byn till rastplatsen, från vilken kant det än kommer (by 1511 dygn 25)',
+  text: 'Steg B.16: gänget går runt byn till rastplatsen, från vilken kant det än kommer (by 1511 dygn 20)',
   kor: () => {
     const rader: string[] = []; let inne = 0, framme = 0, n = 0;
     for (const [kx, ky] of [[0.02, 0.5], [0.98, 0.5], [0.5, 0.02], [0.5, 0.98], [0.02, 0.02], [0.98, 0.98]]) {
-      const s = lasBy('test/facit-byar/1511-25.json.gz'); for (const c of SIM.klanerOf(s)) c.inst = -60; s.rovareFler = undefined; s.rovare = undefined;
+      const s = lasBy('test/facit-byar/1511-20.json.gz'); for (const c of SIM.klanerOf(s)) c.inst = -60; s.rovareFler = undefined; s.rovare = undefined;
       const m = SIM.malet(s), vt = SIM.vattenNu(s); let at: { x: number; y: number } | undefined;
       for (let d = 0; d < 60 && !at; d++) { const x = Math.floor(kx * SIM.W + (m.x - kx * SIM.W) * d / 200) + 0.5, y = Math.floor(ky * SIM.H + (m.y - ky * SIM.H) * d / 200) + 0.5; if (vt[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && SIM.findPath(SIM.groundOf(s), x, y, m.x, m.y)) at = { x, y }; }
       if (!at) continue;
@@ -2594,7 +2595,7 @@ SCENARIER.rastvag = {
       rader.push(`${Math.round(at.x)},${Math.round(at.y)} → ${f.rast ? `${Math.round(f.rast.x)},${Math.round(f.rast.y)}` : '-'}${f.vantat ? '' : ' (ej framme)'}${in2 ? ` inne ${in2}` : ''}`);
     }
     // rastplatsen på andra sidan byn: vägen dit går runt
-    const s = lasBy('test/facit-byar/1511-25.json.gz'), m = SIM.malet(s), f = rovarGang(s, 1); const sida: { x: number; y: number }[] = [];
+    const s = lasBy('test/facit-byar/1511-20.json.gz'), m = SIM.malet(s), f = rovarGang(s, 1); const sida: { x: number; y: number }[] = [];
     for (const v of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) for (let r = 20; r < 60; r++) { const x = Math.floor(m.x + Math.cos(v) * r), y = Math.floor(m.y + Math.sin(v) * r); if (!SIM.inMap(x, y)) break; if (SIM.utanforByn(s, x, y) >= 15 && SIM.vattenNu(s)[y * SIM.W + x] !== SIM.T.Vatten && SIM.findPath(SIM.groundOf(s), x + 0.5, y + 0.5, m.x, m.y)) { sida.push({ x: x + 0.5, y: y + 0.5 }); break; } }
     let runt = 0, par = 0, rakt = 0;
     for (const a of sida) for (const b of sida) if (a !== b) { const g = SIM.groundOf(s), p = SIM.findPath(g, a.x, a.y, b.x, b.y, false, undefined, SIM.runtByn(s, SIM.ROVARE.rundUt)), q = SIM.findPath(g, a.x, a.y, b.x, b.y), inn = (w: number[] | null) => !!w?.some(i => SIM.iByn(s, i % SIM.W, Math.floor(i / SIM.W))); par++; if (!inn(p)) runt++; if (!inn(q)) rakt++; }
@@ -3095,6 +3096,7 @@ SCENARIER.rastland = {
 };
 
 SCENARIER.fastrovare = {
+  lang: true,
   text: 'Steg B.44: gänget väntar bara på dem som är på väg: med en rövare som inte kommer fram till rastplatsen anfaller det ändå inom fem minuter efter att de andra kommit fram',
   kor: () => {
     const s = rovarBy(11), vid = landVid(s, 30)!, f = rovarGang(s, 4, vid); f.vantat = false; f.test = false; ettGang(s, f);

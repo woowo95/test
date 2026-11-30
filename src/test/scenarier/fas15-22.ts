@@ -68,9 +68,11 @@ SCENARIER.utflyttsilver = {
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,rovarlager.chans=0' }, // ingen slår läger: provet gäller flytten till en by och flytten utan mål
   kor: () => {
     const flytt = (utanMal: boolean) => {
-      const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+      // en vuxen utan partner och utan små barn, i den första sparade testbyn där det finns en (testbyarna ändras med facit)
+      const ok = (s: SIM.State) => { const folk = SIM.living(s); return folk.find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !folk.some(o => o.id === q.partner) && !folk.some(c => SIM.isParent(q, c) && SIM.ageOf(c, s.now) < SIM.ALDER.vuxen)); };
+      const s = SIM.cloneState([10, 20, 30, 40].map(d => testBy(d)).find(b => ok(b))!), vl = s.varld!;
       if (utanMal) for (const q of vl.platser ?? []) if (q.by === vl.huvud) q.grannar = [];
-      const folk = SIM.living(s), p = folk.find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !folk.some(o => o.id === q.partner) && !folk.some(c => SIM.isParent(q, c) && SIM.ageOf(c, s.now) < SIM.ALDER.vuxen))!;
+      const p = ok(s)!;
       SIM.laggIn(s, 'silver', 40, p.id);
       const fore = varldSilver(s), farder0 = (vl.farder ?? []).length, i0 = SIM.amountOf(s, 'silver');
       const gick = flyttaUt(s, p);
