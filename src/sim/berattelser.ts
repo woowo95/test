@@ -2983,7 +2983,7 @@ function grundFalt(s: State, p: Person, f: Fyllning) {
 }
 const IARSTID = ['under istiden', 'på våren', 'på sommaren', 'på hösten'];
 // minnet (steg 15.1.114): upplevelser som varar en tid ("levde i överflöd") och de svåra, som ger ett svårt liv från början
-const VARAKTIG = new Set<string>(['lek', 'trygg', 'djur', 'fester', 'smedjan', 'faltet', 'overflod', 'bastaVan']);
+const VARAKTIG = new Set<string>(['lek', 'trygg', 'djur', 'fester', 'smedjan', 'milan', 'vaven', 'sommen', 'fargen', 'faltet', 'overflod', 'bastaVan']);
 const SVAR = new Set<string>(['svalt', 'frys', 'svamp', 'sjuk', 'foralder', 'syskon', 'sagDod', 'foraldralos', 'slagen', 'slagenIgen', 'hardVinter', 'torka', 'epidemi', 'rovarePlundring', 'skadad']);
 // vad upplevelsen gjorde med hen: jämförelseformen för egenskapen som ändrades mest ('mer' + DRAG ger 'mer klen')
 const BLEV: Record<Stat, [string, string]> = {
