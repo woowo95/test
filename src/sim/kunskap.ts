@@ -15,6 +15,7 @@ export const KUNSKAPER: Record<string, { namn: string; larAv?: string; ikon?: st
   vinterhonung: { namn: 'Vinterhonungen: bina behöver honung kvar över istiden', larAv: 'lämna honung åt bina över istiden', ikon: 'honung' }, // steg 10.10.21, bin.ts
   smitta: { namn: 'Smittan: de sjuka hålls för sig', larAv: 'hålla de sjuka för sig, eftersom sjukdomar smittar', ikon: 'kb_sym_smitta' }, // steg 9.5.5, sjukdom.ts
   krok: { namn: 'Krokhugget: dra ner skölden med yxans skägg', kropp: true, ikon: 'jarnyxa' }, // ett svårt slag i ANFALL (strid.ts, steg 15.5.6)
+  avvapna: { namn: 'Avväpna: slå vapnet ur handen på motståndaren', kropp: true, ikon: 'svard' }, // steg 15.5.7
 };
 export const kn = (p: Person, k: string) => p.kunskap?.[k]?.v ?? 0;
 export function learnK(p: Person, k: string, dv: number, now: number) {

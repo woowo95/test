@@ -41,3 +41,34 @@ SCENARIER.krokhugg = {
     ];
   },
 };
+
+SCENARIER.avvapna = {
+  text: 'Steg 15.5.7: avväpna och sköldstöten är rader i ANFALL. Båda som slår kan avväpna, och motståndaren tappar vapnet oftare mot den med närstrid 12 än mot den med 6; mot den som slåss med händerna används avväpna aldrig. Sköldstöten fäller lättare än knuffen, och den som står kvar kan inte parera eller ducka på en sekund',
+  kor: () => {
+    const sk = (narstrid: number) => 5 + narstrid / 2; // skickligheten i striden (personKampe)
+    // den som avväpnar (id 1) har närstrid 12 eller 6, motståndaren (id 2) 9; båda kan avväpna
+    const strid = (n: number) => kor('skada', [m(1, 0, 'kniv', { kan: { avvapna: 1 } }, { skicklighet: sk(n) }), m(2, 1, 'yxa', { kan: { avvapna: 1 } }, { skicklighet: sk(9) })], 150);
+    const tappat = (sts: SIM.Strid[]) => { let n = 0, f = 0; for (const st of sts) st.logg.forEach((r, i) => { if (r.h === 'avvapna' && r.a === 1) { n++; if (st.logg[i + 1]?.h === 'tappar' && st.logg[i + 1].a === 2) f++; } }); return { n, f, andel: f / Math.max(1, n) }; };
+    const hog = tappat(strid(12)), lag = tappat(strid(6));
+    const bada = strid(9).some(st => st.logg.some(r => r.h === 'avvapna' && r.a === 1)) && strid(9).some(st => st.logg.some(r => r.h === 'avvapna' && r.a === 2));
+    const hand = rader(kor('skada', [m(1, 0, 'kniv', { kan: { avvapna: 1 } }), m(2, 1, 'hand')], 80), 'avvapna');
+    // utan kunskapen avväpnar ingen
+    const utan = rader(kor('skada', [m(1, 0, 'kniv'), m(2, 1, 'yxa')], 60), 'avvapna');
+    // sköldstöten: fäller lättare än knuffen, och den som står kvar varken parerar eller duckar på en sekund
+    const sst = kor('skada', [m(1, 0, 'kniv', { skold: true }), m(2, 1, 'kniv')], 200);
+    const fallStot = rader(sst, 'omkull', r => r.a === 1) , stod = rader(sst, 'stot');
+    const fallKnuff = (() => { const k = kor('skada', [m(1, 0, 'kniv'), m(2, 1, 'kniv')], 200); return { f: rader(k, 'omkull', r => r.a === 1), n: rader(k, 'knuff', r => r.a === 1) + rader(k, 'omkull', r => r.a === 1) }; })();
+    const forsvarEfter = sst.some(st => st.logg.some((r, i) => r.h === 'stot' && st.logg.slice(i + 1).some(q => q.t < r.t + 1 - 1e-9 && (q.h === 'parera' || q.h === 'duck') && q.a === r.b)));
+    const lek = rader(kor('lek', [m(1, 0, 'hand', { skold: true, kan: { avvapna: 1 } }), m(2, 1, 'hand')], 60), 'stot');
+    return [
+      [`motståndaren tappar vapnet oftare mot närstrid 12 (${hog.f} av ${hog.n} träffar) än mot 6 (${lag.f} av ${lag.n})`, hog.andel > lag.andel && hog.f > 0],
+      ['båda som slår kan avväpna', bada],
+      [`mot den som slåss med händerna används avväpna aldrig (${hand})`, hand === 0],
+      [`den som inte kan slaget avväpnar inte (${utan})`, utan === 0],
+      [`sköldstöten fäller lättare (${Math.round(fallStot / Math.max(1, fallStot + stod) * 100)} % av ${fallStot + stod}) än knuffen (${Math.round(fallKnuff.f / Math.max(1, fallKnuff.n) * 100)} % av ${fallKnuff.n})`, fallStot / Math.max(1, fallStot + stod) > fallKnuff.f / Math.max(1, fallKnuff.n) && stod > 0],
+      ['den som står kvar efter sköldstöten varken parerar eller duckar på en sekund', !forsvarEfter],
+      [`i leken slåss man med händerna: ingen sköldstöt (${lek})`, lek === 0],
+      ['varje ny rad i loggen blir en mening', texter([...strid(12), ...sst])],
+    ];
+  },
+};
