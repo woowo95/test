@@ -220,7 +220,7 @@ function byggenVantar(s: State, k: string) { let n = 0; for (const t of statione
 // påbudet Förråden för materialet k (steg 13.8.15): över noll ett lager som växer med talet, hela saker; under noll inget
 export const lagerAv = (k: string, v: number) => v > 0 ? Math.ceil(v * FORRAD.lager * (SAKER[k]?.stack ?? 1) - 1e-9) : 0;
 // talen i påbudet Förråden, ett per material (styre.ts), läggs till när alla filer är lästa (lagerPabud i val.ts)
-export const lagerPabud = () => { for (const k of Object.keys(MATERIALMAL)) nyttPabud(`lager_${k}`, { grupp: 'forrad', namn: SAKER[k]?.namn ?? k, text: `Hur stort lager byn har av ${(SAKER[k]?.namn ?? k).toLowerCase()}`, sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l) }); };
+export const lagerPabud = () => { for (const k of Object.keys(MATERIALMAL)) nyttPabud(`lager_${k}`, { grupp: 'forrad', namn: SAKER[k]?.namn ?? k, text: `Hur stort lager byn har av ${(SAKER[k]?.namn ?? k).toLowerCase()}`, sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: `${SAKER[k]?.namn ?? k} i lager`, tal: (s: State): number => lagerAv(k, pabud(s, `lager_${k}`)) } }); };
 export function materialTak(s: State, k: Materialslag) { return takOch(s, k).tak; }
 // taket och bufferten för slaget k: bufferten, och högst FORRAD.materialMatt gånger den eller det platsen rymmer. Taket är
 // alltid minst en hel sak, också när bufferten är 0: det första av ett material (repet, kolet) läggs i lagret och räknas, kan

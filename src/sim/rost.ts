@@ -12,7 +12,7 @@ import { kronika } from './historik';
 import { ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
-import { PABUD, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
+import { PABUD, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
 import { notis } from './notiser';
 import { kartStridBorja, stridPagar } from './kartstrid';
 import { EFTER } from './efterstrid';
@@ -144,7 +144,8 @@ export const FRAGOR: Record<string, FragaDef> = {
   // påbuden som finns blir de första frågorna (steg 8.3.1)
   // d.k är påbudet (PABUD_FRAGOR, steg 12.1.27) och d[tal] talen förslaget sätter
   pabud: {
-    namn: (_s, d) => `${pabudFraga(d.k as string)?.namn ?? d.k}${d.namn ? ` om ${d.namn}` : ''}: ändra påbudet`, om: (_s, d) => pabudFraga(d.k as string)?.text ?? '', krets: 'byn',
+    namn: (s, d) => { const f = pabudFraga(d.k as string), tal = pabudTal(d), hav = tal.length > 0 && tal.every(k => d[k] === 0 && pabudFran(s, k, d.om as number | undefined) !== 0); // ett förslag om noll häver påbudet (steg 15.4.1)
+      return hav ? PABUD[tal[0]!].hav ?? `Häv påbudet: ${(f?.tal.length ?? 0) > 1 ? PABUD[tal[0]!].namn : f?.namn ?? d.k}${d.namn ? ` om ${d.namn}` : ''}` : `${f?.namn ?? d.k}${(f?.tal.length ?? 0) > 1 && tal.length === 1 ? ` (${PABUD[tal[0]!].namn.toLowerCase()})` : ''}${d.namn ? ` om ${d.namn}` : ''}: ändra påbudet`; }, om: (_s, d) => pabudFraga(d.k as string)?.text ?? '', krets: 'byn',
     andr: (s, d) => {
       const om = d.om as number | undefined, del = pabudTal(d).map(k => ({ k: `pabud:${k}`, fran: pabudFran(s, k, om), till: d[k] as number })).filter(a => a.fran !== a.till);
       return del.length ? { ...del[0]!, del: del.length > 1 ? del : undefined } : undefined;
@@ -152,7 +153,7 @@ export const FRAGOR: Record<string, FragaDef> = {
     rost: (s, p, d) => {
       const om = d.om as number | undefined, f = pabudFraga(d.k as string);
       let v = 0;
-      for (const k of pabudTal(d)) { const egen = PABUD[k].asikt(s, p, om), gamla = pabudFran(s, k, om); v += Math.abs(egen - gamla) - Math.abs(egen - (d[k] as number)); }
+      for (const k of pabudTal(d)) { const egen = pabudAsikt(s, p, k, om), gamla = pabudFran(s, k, om); v += Math.abs(egen - gamla) - Math.abs(egen - (d[k] as number)); }
       return { v, why: v > 0 ? `Vill ha det så (${(f?.namn ?? '').toLowerCase()})` : 'Tycker att det är bra som det är' };
     },
     gor: (s, d, fram) => {
@@ -219,15 +220,14 @@ export function rostKvall(s: State) {
   }
 }
 // ---------- ministrarna (steg 8.3.8) ----------
-export interface MinisterDef { namn: string; kort: string; om: string; nar(s: State): boolean; vem(s: State): Person | undefined; pabud?: string[]; sektion(s: State): number } // pabud: påbuden (PABUD_FRAGOR) posten lägger fram
+export interface MinisterDef { namn: string; kort: string; om: string; nar(s: State): boolean; vem(s: State): Person | undefined; sektion(s: State): number } // vilka påbud posten lägger fram står på påbudets rad (fram, steg 15.4.1)
 const basta = (s: State, f: (p: Person) => number) => { let b: Person | undefined, bv = -Infinity; for (const p of living(s)) if (vuxenRost(s, p) && f(p) > bv) { bv = f(p); b = p; } return b; };
 export const MINISTRAR: Record<string, MinisterDef> = {
   overstePrast: { namn: 'Överstepräst', kort: 'leder tron', om: 'Den främsta prästen i byns största tro. Talar för de troende i styret.', nar: s => !!overstePrast(s), vem: s => overstePrast(s), sektion: s => living(s).filter(p => p.tro !== undefined).length / 3 }, // steg 8.6.16
   krigshovding: { namn: 'Krigshövding', kort: 'leder striderna', om: 'Väljs när byn har stridit ofta. Den skickligaste kämpen leder vargjakterna och försvaret.', nar: s => (s.stat?.vargjakt ?? 0) + (s.stat?.vargstrid ?? 0) + (s.stat?.rovarstrid ?? 0) >= ROST.krigStrider && krigare(s).length >= ROST.krigKrigare, vem: s => basta(s, p => p.skill.narstrid + p.pot.mod / 4), sektion: s => krigare(s).length },
   domare: { namn: 'Domare', kort: 'dömer på tinget', om: 'Väljs när byn har lagar. Den klokaste avgör skuld och straff.', nar: s => (s.styre?.lagar?.length ?? 0) >= ROST.domareLagar, vem: s => basta(s, p => p.pot.intelligens + p.pot.empati / 2), sektion: () => 1 }, // steg 8.4.16
-  forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: s => basta(s, p => p.pot.intelligens + p.skill.handel / 2), pabud: ['forrad'], sektion: s => living(s).length / 4 },
+  forvaltare: { namn: 'Förvaltare', kort: 'sköter förråden', om: 'Väljs när byn blivit rik. Lägger fram påbudet om förråden.', nar: s => rikedom(s) >= ROST.forvaltareRik, vem: s => basta(s, p => p.pot.intelligens + p.skill.handel / 2), sektion: s => living(s).length / 4 },
 };
-export const framFor = (s: State, k: string) => { for (const [id, m] of Object.entries(MINISTRAR)) if (m.pabud?.includes(k)) { const p = byId(s, s.styre?.ministrar?.[id]); if (p && alive(p)) return p; } return undefined; };
 // posterna ses över varje årstid, som titeln. Vid Envälde utser ledaren, annars väljer byn
 export function seOverMinistrar(s: State) {
   const l = ledareOf(s), st = styreAv(s);
