@@ -33,3 +33,33 @@ SCENARIER.binamn = {
     ];
   },
 };
+
+type K = SIM.Uppstallning['kampar'][number];
+const kampe = (id: number, sida: 0 | 1, x: number, y: number): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10 }, vapen: 'hand', klader: [], fart: 1, x, y });
+// bärsärken (steg 15.3.16): ett slagsmål där kämpen 1 träffar kämpen 2 vid tiden t, och kämpen 2 föll vid tiden 1. Vittnet står bredvid
+function barsarkProv(t: number, avsikt: SIM.Avsikt = 'skada') {
+  const s = SIM.createState(3, START), [p, q, v] = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen);
+  for (const x of [p, q, v]) { x.x = p.x; x.y = p.y; x.task = undefined; }
+  const st = SIM.nyStrid({ avsikt, w: 10, h: 8, kampar: [kampe(1, 0, 4, 4), kampe(2, 1, 5, 4)] }, 7), [a, b] = st.kampar;
+  b.lage = 'nere'; b.fallT = 1; st.logg.push({ t: 1, h: 'nere', a: b.id }, { t, h: 'traff', a: a.id, b: b.id, d: 'bal', k: 'blamarke', g: 0.1, v: 'hand' });
+  SIM.efterStrid(s, st, a, p, [q], [p], o => (o === a ? p : o === b ? q : undefined), false, 0);
+  return { s, p, sett: SIM.intryckOm(v, p.id, 'barsark'), offer: SIM.intryckOm(q, p.id, 'barsark') };
+}
+
+SCENARIER.nyaintryck = {
+  text: 'Steg 15.3.16: de nya intrycken med sina händelser och binamn. Bärsärk: den som slår vidare på den som redan ligger eller flyr får intrycket hos dem som ser det (inte när slaget kom innan den andra föll, och inte när striden gällde livet), och binamnen Bärsärken, den galne, Blodyxan och Ulvhednen',
+  kor: async () => {
+    const { hasIcon } = await import('../../ikoner');
+    const efter = barsarkProv(2), fore = barsarkProv(0.5), doda = barsarkProv(2, 'doda');
+    const namn = namnenFor('barsark');
+    return [
+      [`den som såg slaget mot den som låg tycker att ${efter.p.name} är en bärsärk (${efter.sett ? SIM.kortTal(efter.sett.v) : 'nej'})`, !!efter.sett],
+      ['den som slogs ser det också', !!efter.offer],
+      ['beviset säger vad som hände', !!efter.sett?.bev?.some(b => b.h === 'slogNere')],
+      ['ett slag innan den andra föll ger inget', !fore.sett],
+      ['inte när striden gällde livet', !doda.sett],
+      [`binamnen (${[...namn].join(', ')})`, ['Bärsärken', 'Blodyxan', 'Ulvhednen'].every(n => namn.has(n)) && (namn.has('den galne') || namn.has('den galna'))],
+      ['intrycket har sin bild', hasIcon('i_barsark')],
+    ];
+  },
+};

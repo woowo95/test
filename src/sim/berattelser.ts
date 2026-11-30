@@ -142,6 +142,7 @@ const BDEF: Record<IntryckTyp, BinamnDef> = {
   djurvan: { namn: [['Herden', 'Herdinnan'], ['Djurvännen', 'Djurvännen'], ['den milde', 'den milda'], ['Fårfadern', 'Fårmodern']] },
   fangelsekund: { namn: [['Fängelsekunden', 'Fängelsekunden'], ['Bojan', 'Bojan'], ['den inlåste', 'den inlåsta'], ['Gallret', 'Gallret']] },
   forutseende: { namn: [['den framsynte', 'den framsynta'], ['Förrådsvakt', 'Förrådsvakt'], ['den vise', 'den visa'], ['Vinterhövding', 'Vinterhövding']] },
+  barsark: { namn: [['Bärsärken', 'Bärsärken'], ['den galne', 'den galna'], ['Blodyxan', 'Blodyxan'], ['Ulvhednen', 'Ulvhednen']] }, // steg 15.3.16
   marknadsvard: { namn: [['Torgvärden', 'Torgvärdinnan'], ['den gästfrie', 'den gästfria'], ['Marknadskallaren', 'Marknadskallerskan'], ['Bytesvän', 'Bytesvän']] }, // steg 15.2.8
 };
 export const BINAMN: Record<IntryckTyp, BinamnDef> = BDEF;
