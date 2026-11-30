@@ -70,7 +70,6 @@ export const BJORNJAKT = balans('bjornjakt', {
   samlas: 8, // ... med de jägare som är så här nära den första ...
   samlasTim: 0.5, // ... när de andra kommit fram, eller när den första väntat så här många timmar
   gar: 0.2, // björnen märker jägarna och går undan innan de hinner fram med den här chansen
-  ungarMod: 1.4, // björnen med ungar slåss modigare
 });
 
 const vaken = (p: Person) => p.task?.act !== 'sova';
@@ -223,7 +222,7 @@ export function bjornjaktSteg(s: State, p: Person, tk: Task) {
 export const BJORN_MOT_ROVARNA = 'Björnen mot rövarna';
 export function bjornStrid(s: State, id: number, folk: Person[], medUngar: boolean, avsikt: Avsikt) {
   const d = djurStrid('bjorn'), b = bjornarOf(s).find(q => q.id === id) ?? { x: folk[0].x + 1, y: folk[0].y }, bp = freeNear(s, b.x, b.y);
-  const k: DjurMed['k'] = { id: 0, namn: d.namn, sida: 1, djur: 'bjorn', st: { styrka: d.styrka, uthallighet: d.uthallighet, mod: d.mod * (medUngar ? BJORNJAKT.ungarMod : 1), smidighet: d.smidighet, skicklighet: d.skicklighet }, vapen: d.vapen, klader: [], fart: d.fart, x: bp.x, y: bp.y };
+  const k: DjurMed['k'] = { id: 0, namn: d.namn, sida: 1, djur: 'bjorn', st: { styrka: d.styrka, uthallighet: d.uthallighet, mod: d.mod, smidighet: d.smidighet, skicklighet: d.skicklighet }, vapen: d.vapen, klader: [], fart: d.fart, x: bp.x, y: bp.y, ...(medUngar ? { ungar: true as const } : {}) }; // honan med ungar följer längre (KAMPAR.fly.ungar, steg B.25)
   const med = folk.filter(p => p.gast ? p.died === undefined && p.left === undefined : alive(p)) /* också rövarna (steg 10.2.29) */, jakt = avsikt === 'doda';
   if (!med.length) return;
   // striden bär själv vad den gällde (steg 12.1.258): björnen mot rövarna är inget anfall mot byn, och det avgörs när striden

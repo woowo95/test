@@ -25,6 +25,7 @@ import './resor12';
 import './fas13';
 import './fas14';
 import './fas15';
+import './fas15-52';
 import './fas15-40';
 import './fas15-41';
 import './fas15-44';

@@ -3,6 +3,7 @@ import { husIMening } from './ord';
 // personlig hämnd eller heligt krig. Registret SKAL har en rad per skäl: när det gäller (`galler`), vikten i lottningen och vad flocken gör efter segern.
 // Talen står i balansregistret RADER. Dörrarna mot anfallare (system 8.9) står här också.
 import { MIN, Person, State, W } from './typer';
+import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
 import { ALDER, ageOf, alive, byId, count, isKin, living, log, paKartan } from './folk';
@@ -48,12 +49,14 @@ export type RadSkal = 'plundra' | 'hamnd' | 'heligt';
 const perPerson = (s: State) => rikedom(s) / Math.max(1, living(s).length);
 const klanPerPerson = (k: Klan) => k.resurser / Math.max(1, k.folk); // samma mått som byns: rikedom per person (steg 12.1.21)
 // skälen (registret). galler = skälet gäller för klanen (steg 8.8.2, 8.8.4, 8.8.6)
-const SKAL: Record<RadSkal, { vikt(): number; galler(s: State, k: Klan): boolean }> = {
-  plundra: { vikt: () => RADER.viktPlundra, galler: (s, k) => klanPerPerson(k) < perPerson(s) / 2 },
-  hamnd: { vikt: () => RADER.viktHamnd, galler: (s, k) => !!k.doda?.some(d => { const m = byId(s, d.av); return m && alive(m); }) },
-  heligt: { vikt: () => RADER.viktHeligt, galler: (_s, k) => (k.krigisk ?? 0) > RADER.krigiskFran },
+// avsikt = vad gänget vill i striden (AVSIKTER i strid.ts, steg B.24), spel = vad som står på spel för det (STRIDSPEL, steg B.23)
+const SKAL: Record<RadSkal, { vikt(): number; galler(s: State, k: Klan): boolean; avsikt: Avsikt; spel?: Spel }> = {
+  plundra: { avsikt: 'kuva', spel: 'byte', vikt: () => RADER.viktPlundra, galler: (s, k) => klanPerPerson(k) < perPerson(s) / 2 },
+  hamnd: { avsikt: 'doda', vikt: () => RADER.viktHamnd, galler: (s, k) => !!k.doda?.some(d => { const m = byId(s, d.av); return m && alive(m); }) },
+  heligt: { avsikt: 'skada', spel: 'byte', vikt: () => RADER.viktHeligt, galler: (_s, k) => (k.krigisk ?? 0) > RADER.krigiskFran },
 };
 export const skalGaller = (s: State, k: Klan, skal: RadSkal) => SKAL[skal].galler(s, k); // scenarierna
+export const skalIStriden = (skal: RadSkal = 'plundra') => ({ avsikt: SKAL[skal].avsikt, spel: SKAL[skal].spel }); // gängets avsikt och det som står på spel (steg B.23 och B.24); utan skäl plundrar det
 // en flock från klanen k kommer till byn (steg 11.6.20: världens plundring skickar den, byhandling.ts; scenarierna med tvingaSkal):
 // n anfallare, och skälet lottas bland dem som gäller för klanen (plundring när inget annat gäller)
 export function radKommer(s: State, k: Klan | undefined, n: number, tvingaSkal?: RadSkal, vilka?: ({ namn: string; sex: 'm' | 'k' } | undefined)[], ur?: import('./radtal').VarldRad): Rovarflock {

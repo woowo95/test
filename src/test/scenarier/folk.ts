@@ -1299,7 +1299,7 @@ SCENARIER.gangfart = {
 };
 
 SCENARIER.langsam = {
-  text: 'Striden i klockans takt (steg 3.7.18, B.7 och B.10): inget tempo, stegen i striden går i byns fart, slagen kommer glesare (STRID.glesare), knappt hälften träffar och de flesta träffarna är lätta (STRID.latt), lika för alla som slåss, så att ett slagsmål med händerna tar några minuter men samma sida vinner ungefär lika ofta, också mot vargen. Slagen kommer ändå inte överdrivet glest: med händerna knappt tre sekunder emellan. Orken och blödningen per sekund följer slagens takt, och en strid avbryts först efter STRID.maxTid på klockan',
+  text: 'Striden i klockans takt (steg 3.7.18, B.7 och B.10): inget tempo, stegen i striden går i byns fart, slagen kommer glesare (STRID.glesare), knappt hälften träffar och de flesta träffarna är lätta (STRID.latt), lika för alla som slåss, så att ett slagsmål med händerna tar några minuter men samma sida vinner ungefär lika ofta, också mot vargen. Slagen kommer ändå inte överdrivet glest: med händerna knappt tre sekunder emellan. Blödningen per sekund följer slagens takt (striden har ingen ork, steg B.22), och en strid avbryts först efter STRID.maxTid på klockan',
   kor: () => {
     const m = (id: number, sida: 0 | 1, vapen: SIM.Vapen, x: number, y: number) => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10 }, vapen, klader: [] as string[], fart: 1, x, y });
     const vu = (vapen: SIM.Vapen): SIM.Uppstallning => ({ avsikt: 'doda', w: 16, h: 8, kampar: [m(1, 0, vapen, 3, 4), SIM.djurKampe('varg', 2, 1, 13, 4)] });
@@ -1317,8 +1317,9 @@ SCENARIER.langsam = {
       [`en strid avbryts efter ${SIM.STRID.maxTid / 60} minuter på klockan (${SIM.STRID.maxTid / 10} timmar i spelet)`, SIM.STRID.maxTid === 1200],
       [`slagen med händerna kommer med ${med.toFixed(1)} s mellanrum (vapnets takt ${SIM.VAPEN.hand.takt} s gånger glesare ${SIM.STRID.glesare})`, med > SIM.VAPEN.hand.takt * SIM.STRID.glesare * 0.6 && med < SIM.VAPEN.hand.takt * SIM.STRID.glesare * 1.6],
       [`ett slagsmål mellan två vuxna tar ${h.tid.toFixed(0)} s, några minuter (11 s före v164, 219 s före B.10), och sidorna vinner ${pc(h.vann[0], h)} % och ${pc(h.vann[1], h)} %`, h.tid > 180 && h.tid < 900 && Math.abs(h.vann[0] - h.vann[1]) < h.n * 0.2],
-      [`en med spjut mot en varg: människan vinner ${pc(sp.vann[0], sp)} % på ${sp.tid.toFixed(0)} s (7 s före v164, 83 % på 78 s före B.10)`, sp.vann[0] > sp.n * 0.6 && sp.vann[0] < sp.n * 0.95 && sp.tid > 60],
-      [`en obeväpnad mot en varg: vargen vinner ${pc(ha.vann[1], ha)} %`, ha.vann[1] > ha.n * 0.65], 
+      // vargen flyr efter sin rad i KAMPAR (steg B.25): i snitt efter 15 s när den är svårt skadad, så människan vinner oftare än förut
+      [`en med spjut mot en varg: människan vinner ${pc(sp.vann[0], sp)} % på ${sp.tid.toFixed(0)} s (7 s före v164, 83 % på 78 s före B.10, 86 % före B.25)`, sp.vann[0] > sp.n * 0.6 && sp.tid > 60],
+      [`en obeväpnad mot en varg: vargen vinner ${pc(ha.vann[1], ha)} % (86 % före B.25), och striden tar minst en minut (${ha.tid.toFixed(0)} s)`, ha.vann[1] > 0 && ha.vann[1] < ha.n && ha.tid > 60],
       ['loggens tider följer klockan (STRID.tick per steg)', st.logg.every(r => Math.abs(r.t / SIM.STRID.tick - Math.round(r.t / SIM.STRID.tick)) < 1e-6)],
     ];
   },

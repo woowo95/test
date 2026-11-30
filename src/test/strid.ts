@@ -78,6 +78,29 @@ for (const o of SORTER) {
   console.log(`    striderna slutade mest med att förlorarna: ${Object.entries(forl).sort((a, b) => b[1] - a[1]).map(([k, c]) => `${k} ${(100 * c / Math.max(1, avg.length)).toFixed(0)} %`).join(', ')}`);
   console.log(`    byns sida: ${per(0)}; motståndarna: ${per(1)}; förblödde inom ett dygn efteråt ${sum(x.map(q => q.efter))}`);
 }
+// hur striderna slutar (steg B.26, Gränserna för balansen): för varje sorts strid den del som slutade med flykt, att någon gav upp, svimmade
+// eller blev för skadad, och död (det sätt de flesta på den förlorande sidan slutade på), och längden. Gränsen: alla sätt som är möjliga
+// i den sortens strid förekommer, och inget står för mer än SLUT_GRANS av striderna av den sorten. Sorter där bara ett sätt är möjligt
+// (leken och brottningen, där man bara ger upp) har ingen gräns
+const SLUTSATT: Record<string, string> = { flydde: 'flykt', 'drog sig undan': 'flykt', 'gav upp': 'gav upp', 'för skadad': 'för skadad', 'dog direkt': 'död', 'förblödde': 'död' };
+const SATTEN = ['flykt', 'gav upp', 'för skadad', 'död'];
+// sätten som är möjliga i varje sorts strid: mot djur går det inte att ge upp (steg B.24), i slagsmålet ger man upp i stället för att fly,
+// och i leken och brottningen dör ingen och den som har ont ger sig
+const MOJLIGA: Record<string, string[]> = { rövare: SATTEN, vargar: ['flykt', 'för skadad', 'död'], björnen: ['flykt', 'för skadad', 'död'], vildsvinet: ['flykt', 'för skadad', 'död'], slagsmål: ['gav upp', 'för skadad', 'död'], brottning: ['gav upp'], lek: ['gav upp'], 'annan strid mellan bybor': ['flykt', 'för skadad', 'död'] };
+const SLUT_GRANS = 0.7;
+console.log(`\nHUR STRIDERNA SLUTAR (steg B.26; det sätt de flesta på den förlorande sidan slutade på, i de avgjorda striderna; gräns: alla möjliga sätt förekommer och inget över ${100 * SLUT_GRANS} %)`);
+let bruten = 0;
+for (const o of SORTER) {
+  const x = alla.filter(q => q.sort === o && q.vinnare >= 0); if (!x.length) { console.log(`  ${o}: inga avgjorda strider`); continue; }
+  const n: Record<string, number> = {};
+  for (const q of x) { const a: Record<string, number> = {}; for (const k of q.slut[1 - q.vinnare]) { const st = SLUTSATT[k]; if (st) a[st] = (a[st] ?? 0) + 1; } const b = SATTEN.filter(k => a[k]).sort((u, v) => a[v] - a[u])[0]; if (b) n[b] = (n[b] ?? 0) + 1; }
+  const tot = Object.values(n).reduce((a, b) => a + b, 0) || 1, mj = MOJLIGA[o] ?? SATTEN;
+  const saknas = mj.filter(k => !n[k]), over = SATTEN.filter(k => (n[k] ?? 0) / tot > SLUT_GRANS);
+  const gr = mj.length < 2 ? 'ingen gräns' : !saknas.length && !over.length ? '✓' : `✗${saknas.length ? ` saknas: ${saknas.join(', ')}` : ''}${over.length ? ` över ${100 * SLUT_GRANS} %: ${over.join(', ')}` : ''}`;
+  if (gr.startsWith('✗')) bruten++;
+  console.log(`  ${o}: ${x.length} avgjorda, ${SATTEN.map(k => `${k} ${(100 * (n[k] ?? 0) / tot).toFixed(0)} %`).join(', ')}; längd median ${m(x.map(q => q.sek))} s; ${gr}`);
+}
+console.log(bruten ? `  gränsen bryts i ${bruten} sorters strid` : '  gränsen håller');
 // ett rån är alla strider med rövare i samma by samma dygn, från första stridens början till sista stridens slut
 const ran = new Map<string, { t0: number; t1: number; n: number }>();
 for (const q of alla) if (q.sort === 'rövare') { const k = `${q.seed}:${Math.floor(q.dag)}`, r = ran.get(k); if (r) { r.t0 = Math.min(r.t0, q.t0); r.t1 = Math.max(r.t1, q.t1); r.n++; } else ran.set(k, { t0: q.t0, t1: q.t1, n: 1 }); }
