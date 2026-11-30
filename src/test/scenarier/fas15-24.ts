@@ -30,26 +30,30 @@ function jaktTur(b: SIM.State, timmar: number) {
   const tk: SIM.Task = { act: 'jakt', phase: 'do', tx: p.x, ty: p.y, until: b.now + timmar * SIM.HOUR, carry: 0, why: 'test', dark: !SIM.isLight(b.now) };
   p.task = tk;
   const f0 = b.stat?.jaktForsok ?? 0, ut = (x: number, y: number) => SIM.utanforByn(b, Math.floor(x), Math.floor(y));
-  let langst = 0, forsok = -1;
+  let langst = 0, forsok = -1, hare = -1;
   for (let i = 0; i < timmar * 3600 / 2 && p.task === tk; i++) {
     SIM.step(b, 2); behov();
-    if (forsok < 0) langst = Math.max(langst, ut(p.x, p.y)); // så långt hen letade innan hen fann en hare
+    if (forsok < 0) langst = Math.max(langst, ut(p.x, p.y)); // så långt hen letade innan hen fann ett byte
     if (forsok < 0 && (b.stat?.jaktForsok ?? 0) > f0) forsok = ut(tk.jf?.x ?? p.x, tk.jf?.y ?? p.y);
+    // det första försöket mot en hare (fåglarna nära byn är också byten, steg 6.6.3)
+    if (hare < 0 && tk.jf && !SIM.flockArtAv(tk.jf.id) && !SIM.arFagel(tk.jf.id)) hare = ut(tk.jf.x, tk.jf.y);
   }
-  return { langst, forsok };
+  return { langst, forsok, hare };
 }
 
 SCENARIER.jaktlangt = {
   lang: true,
-  text: 'Steg 15.1.221: jägarna letar så långt det lönar sig. En jägare i en by där hargrupperna håller till långt bort (4634 efter 35 dygn: 57–130 rutor) letar sig fram till dem, och en by med harar nära (1511 efter 45 dygn) letar inte långt',
+  text: 'Steg 15.1.221: jägarna letar så långt det lönar sig. En jägare i en by där hargrupperna håller till långt bort (den närmaste minst 60 rutor bort) letar sig fram till dem, och en by med harar nära (den närmaste högst 30 rutor bort) letar inte långt',
   kor: () => {
-    const langt = SIM.cloneState(testBy(35, v => v.seed === 4634)), naraGrupper = SIM.grupperOf(langt).map(g => Math.round(SIM.utanforByn(langt, Math.floor(g.x), Math.floor(g.y))));
+    // byarna väljs efter var hargrupperna ligger, inte efter fröet: testbyarna byts med varje nytt facit
+    const narmast = (v: SIM.State) => Math.min(...SIM.grupperOf(v).map(g => SIM.utanforByn(v, Math.floor(g.x), Math.floor(g.y))));
+    const langt = SIM.cloneState(testBy(5, v => narmast(v) >= 60)), naraGrupper = SIM.grupperOf(langt).map(g => Math.round(SIM.utanforByn(langt, Math.floor(g.x), Math.floor(g.y))));
     const a = jaktTur(langt, 6);
-    const nara = SIM.cloneState(testBy(45, v => v.seed === 1511)), gN = SIM.grupperOf(nara).map(g => Math.round(SIM.utanforByn(nara, Math.floor(g.x), Math.floor(g.y))));
+    const nara = SIM.cloneState(testBy(5, v => narmast(v) <= 30)), gN = SIM.grupperOf(nara).map(g => Math.round(SIM.utanforByn(nara, Math.floor(g.x), Math.floor(g.y))));
     const b = jaktTur(nara, 3);
     return [
-      [`i ${langt.seed} ligger grupperna långt bort (${naraGrupper.sort((x, y) => x - y).join(', ')} rutor), och jägaren gör ett försök ${a.forsok < 0 ? 'aldrig' : `${Math.round(a.forsok)} rutor från byn`} (hen letade som längst ${Math.round(a.langst)} rutor bort)`, a.forsok > 45],
-      [`i en by med harar nära (${gN.sort((x, y) => x - y).join(', ')} rutor) gör jägaren ett försök ${b.forsok < 0 ? 'aldrig' : `${Math.round(b.forsok)} rutor från byn`} och letade som längst ${Math.round(b.langst)} rutor bort`, b.forsok >= 0 && b.forsok < 40 && b.langst < 40],
+      [`i ${langt.seed} ligger grupperna långt bort (${naraGrupper.sort((x, y) => x - y).join(', ')} rutor), och jägaren gör sitt första försök mot en hare ${a.hare < 0 ? 'aldrig' : `${Math.round(a.hare)} rutor från byn`}`, a.hare > 45],
+      [`i en by med harar nära (${nara.seed}, ${gN.sort((x, y) => x - y).join(', ')} rutor) gör jägaren ett försök ${b.forsok < 0 ? 'aldrig' : `${Math.round(b.forsok)} rutor från byn`} och letade som längst ${Math.round(b.langst)} rutor bort`, b.forsok >= 0 && b.forsok < 40 && b.langst < 40],
     ];
   },
 };
