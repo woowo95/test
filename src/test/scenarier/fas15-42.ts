@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 42 (steg 15.3.14–15.3.16): binamnen, de nya intrycken och yrkesnamnen.
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, testBy } from './hjalp';
 
 // vilka namn byn ger intrycket k, prövat på många personer (namnet väljs efter personens nummer)
 function namnenFor(k: SIM.IntryckTyp, n = 400) {
@@ -60,6 +60,37 @@ SCENARIER.nyaintryck = {
       ['inte när striden gällde livet', !doda.sett],
       [`binamnen (${[...namn].join(', ')})`, ['Bärsärken', 'Blodyxan', 'Ulvhednen'].every(n => namn.has(n)) && (namn.has('den galne') || namn.has('den galna'))],
       ['intrycket har sin bild', hasIcon('i_barsark')],
+    ];
+  },
+};
+
+// p försvarar byn mot rövarna n gånger medan de andra vuxna ser på, och byn ser efter nya namn efteråt
+function forsvarar(vem: number, n: number) {
+  const s = SIM.cloneState(testBy(5)), vuxna = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen), p = vuxna[vem % vuxna.length]!;
+  for (const x of SIM.living(s)) { x.x = p.x + 0.5; x.y = p.y; x.task = undefined; x.binamn = undefined; x.intryck = x.intryck?.filter(e => e.om !== p.id); }
+  for (let i = 0; i < n; i++) { SIM.handelse(s, p, 'forsvarade'); s.now += SIM.DAY; }
+  s.now = Math.ceil(s.now / (SIM.BERATT.timmar * SIM.HOUR)) * SIM.BERATT.timmar * SIM.HOUR;
+  SIM.stepBerattelser(s);
+  return { p, namn: p.binamn?.k === 'forsvarare' ? p.binamn.namn : undefined, vuxna: vuxna.length };
+}
+
+const RYKTEN_NYA: SIM.IntryckTyp[] = ['forsvarare', 'botare', 'daligLakare', 'scenBra', 'scenDalig', 'skrivkunnig', 'from', 'gudlos', 'suput', 'lurendrejare', 'hederlig', 'vittberest', 'brandslackare', 'djurvan', 'fangelsekund'];
+
+SCENARIER.rykten3 = {
+  text: 'Steg 15.3.15: rykten från de nya systemen har sina intryck, händelser och fyra binamn var i båda formerna, med namnen ur dokumentet. En som slogs mot rövarna och sedan försvarade byn igen får ett namn för det, och namnet kan vara Kämpen eller Sköldmön',
+  kor: () => {
+    const H = Object.values(SIM.HANDELSER) as { i: string }[];
+    const utan = RYKTEN_NYA.filter(k => !SIM.INTRYCK[k] || !H.some(h => h.i === k) || SIM.BINAMN[k].namn.length !== 4);
+    const en = forsvarar(0, 1), tva = Array.from({ length: 8 }, (_, i) => forsvarar(i, 2));
+    const fick = tva.filter(r => r.namn), kampen = fick.filter(r => r.namn === 'Kämpen' || r.namn === 'Sköldmön');
+    const rad = SIM.BINAMN.forsvarare.namn.map(([m, f]) => [m, f]).flat();
+    return [
+      [`alla femton intryck har händelse och fyra binamn (${utan.join(', ') || 'alla'})`, utan.length === 0],
+      [`en gång räcker inte för ett namn (${en.namn ?? 'inget'})`, !en.namn],
+      [`två gånger ger ett namn för försvaret (${fick.length} av ${tva.length}: ${fick.map(r => `${r.p.name} ${r.namn}`).join(', ')})`, fick.length === tva.length],
+      [`namnen är försvararens (${rad.join(', ')})`, fick.every(r => rad.includes(r.namn!))],
+      [`någon heter Kämpen eller Sköldmön (${kampen.length})`, kampen.length > 0],
+      ['Kämpen för en man och Sköldmön för en kvinna', kampen.every(r => r.namn === (r.p.sex === 'm' ? 'Kämpen' : 'Sköldmön'))],
     ];
   },
 };
