@@ -1,7 +1,8 @@
 // Scenarier för fas 15, grupp 41 (steg 15.3.7–15.3.13).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
-import { SCENARIER, klockan, medBank, nyInvanare, testBy } from './hjalp';
+import { SCENARIER, klockan, medBank, nyInvanare, setFood, testBy } from './hjalp';
+import { begravHela, medTro } from './kultur';
 
 // en tro med namn och en gud för området omr, bekräftad för länge sedan
 const troMedGud = (s: SIM.State, grundare: SIM.Person, omr: SIM.GudOmr) => {
@@ -152,6 +153,32 @@ SCENARIER.nyavaror = {
       [`den fulla krukan är värd mer än den tomma (${f(full)} mot ${f(tom)}) och den blå tunikan mer än den ofärgade (${f(bla)} mot ${f(vit)})`, full > tom && bla > vit],
       [`den som köper den blå tunikan och krukan med cider får dem som de var (${kopt})`, kopt],
       [`och handlaren som köper dem tillbaka har dem så (${salt})`, salt],
+    ];
+  },
+};
+
+// kläderna i graven (steg 15.3.12)
+SCENARIER.gravklader = {
+  text: 'Steg 15.3.12: stövlarna och plaggen av lin och ylle, de som kan färgas, har gravgava i SAKER (plagg av skinn inte), så att den döda i en tro med budet Gravgåvor kan få sina bästa kläder med sig: den färgade tunikan följer med i graven och behåller sin färg, också när den tas ur graven',
+  kor: () => {
+    const sak = (k: string) => !!SIM.SAKER[k]?.gravgava;
+    const kolumn = sak('stovlar_lader') && ['tunika_lintyg', 'skjorta_ylle', 'mantel_ylle', 'kappa_ylle', 'sjal_ylle'].every(sak) && !sak('mantel_vargskinn') && !sak('rock_vargskinn');
+    const { s, v, tr } = medTro(6, 3);
+    tr.bud = [{ id: 'gravgava', t: s.now }];
+    klockan(s, 10); setFood(s, 200);
+    const d = v.find(p => SIM.ageOf(p, s.now) >= 20)!, p = v.find(q => q !== d)!;
+    for (const t of SIM.tingOf(s).filter(t => t.bar === d.id)) t.bar = undefined;
+    const tun = SIM.newTing(s, 'tunika_ylle', 1, d.id); tun.bar = d.id; tun.farg = 'rott';
+    const kniv = SIM.newTing(s, 'kniv', 1, d.id); kniv.bar = d.id;
+    const g = begravHela(s, p, d).g!;
+    const iGraven = g.saker?.find(a => a.k === 'tunika_ylle');
+    // graven växer igen: tunikan blir byns på rutan, fortfarande röd
+    g.t = s.now - 200 * SIM.DAY; g.lagad = undefined; SIM.gravDygn(s);
+    const kvar = SIM.tingOf(s).find(t => t.k === 'tunika_ylle' && t.agare === SIM.BYN);
+    return [
+      [`stövlarna och plaggen av lin och ylle har gravgava, plagg av skinn inte (${kolumn})`, kolumn],
+      [`den röda tunikan följer den döda i graven framför kniven (${iGraven ? `${iGraven.k}, ${iGraven.farg}` : g.saker?.map(a => a.k).join(', ') || 'inget'})`, !!iGraven && iGraven.farg === 'rott'],
+      [`när graven tas bort ligger den kvar och är fortfarande röd (${kvar?.farg ?? 'ingen'})`, kvar?.farg === 'rott'],
     ];
   },
 };

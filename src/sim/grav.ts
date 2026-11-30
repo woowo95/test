@@ -581,7 +581,7 @@ export function gravDygn(s: State) {
   const fore = s.gravar.length, borta = s.gravar.filter(g => gravSkick(s, g) <= 0);
   s.gravar = s.gravar.filter(g => gravSkick(s, g) > 0);
   for (const g of borta) for (const a of g.saker ?? []) {
-    if (isTool(a.k)) for (let i = 0; i < a.n; i++) { const t = newTing(s, a.k, a.c, BYN); t.x = g.x; t.y = g.y; if (a.q !== undefined) t.q = a.q; if (a.ber) t.ber = a.ber; }
+    if (isTool(a.k)) for (let i = 0; i < a.n; i++) { const t = newTing(s, a.k, a.c, BYN); t.x = g.x; t.y = g.y; if (a.q !== undefined) t.q = a.q; if (a.ber) t.ber = a.ber; if (a.farg) t.farg = a.farg; }
     else laggPaRutan(s, a.k, a.n, g.x, g.y);
     count(s, 'gravgods_agarlost', a.n);
   }
@@ -627,6 +627,7 @@ gravRedskap.ta = (s, p, k): Ting | undefined => {
   const t = newTing(s, a.k, a.c, p.id);
   if (a.q !== undefined) t.q = a.q;
   if (a.ber) t.ber = a.ber;
+  if (a.farg) t.farg = a.farg; // det färgade plagget behåller sin färg (steg 15.3.12)
   return t;
 };
 // p besöker graven och märker det som stulits: relationen till tjuven blir BESOK.stoldGanger gånger sämre än vid en stöld,
