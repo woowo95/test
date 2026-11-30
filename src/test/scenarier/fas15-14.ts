@@ -101,7 +101,8 @@ SCENARIER.fiskbyte = {
     // samlandet ger 3 portioner i timmen (buskarna nära byn är plockade), och valet väljer fisket och redskapet som i spelet
     const plockat = (v: SIM.State) => { (v.matTimmar ??= {}).samla = { n: 300, h: 100 }; return v; };
     const b = plockat(SIM.createState(6, START)), a0 = { ...(b.stat ?? {}) }, rik: number[] = [];
-    kor(b, 72, v => { for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do' && Math.floor(v.now / SIM.SEC) % 60 === 0) rik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty)); });
+    let bMin = -1; // en gång i minuten i spelet, som i 4634 nedan: klockan kan stå på en udda sekund, och slagen är två sekunder
+    kor(b, 72, v => { const m = Math.floor(v.now / SIM.MIN); if (m === bMin) return; bMin = m; for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do') rik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty)); });
     const d = (k: string) => (b.stat?.[k] ?? 0) - (a0[k] ?? 0), napp = d('fiskeNapp') / Math.max(1, d('fiskeForsok'));
     const med = rik.length ? [...rik].sort((x, y) => x - y)[Math.floor(rik.length / 2)] : 0;
     // i testbyn 4634, där alla strandrutor låg nära byn (steg 15.1.199): rikedomen där de fiskar det första dygnet, och platsbytena på tre
