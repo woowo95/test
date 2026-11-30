@@ -225,6 +225,7 @@ export interface Jaktforsok {
 }
 
 export interface Person {
+  tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): timmar tränade, timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
   larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
@@ -382,6 +383,7 @@ export interface ByteMinne { nr: number; t: number; a: number; an: string; b: nu
 export interface ByteForsok { vill: { k: string; n: number }[]; bud: { k: string; n: number }[]; krav: number; bjod: number; tro?: number; ja?: true } // tro = vad kunden trodde budet var värt för handlaren (steg 10.5.16)
 
 export interface State {
+  pilSlit?: number; // pilarna som missat vid bågmålet, som slitage tills det blir en hel pil (trana.ts, steg 15.5.1)
   v: number; // numret på den senaste uppgraderingen av sparfilen (UPPGRADERINGAR i varld.ts)
   seed: number; founded: number; now: number;
   rngs?: Record<string, number>; // var i sin slumpföljd varje system är (slump.ts)

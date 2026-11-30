@@ -1,3 +1,4 @@
+import { tranaKlar, tranaSteg, tranaTakt } from './trana';
 import { SKATT, skattDygn, skattRegister } from './skatt';
 import { ovaKrok } from './kunna';
 import { varmeKrok } from './varme';
@@ -246,6 +247,7 @@ const MEDAN: Partial<Record<Act, Krok>> = {
   runsten: (s, p, t) => runstenBorja(s, p, t), // stenarna tas när ristningen börjar (steg 10.6.1)
   gravvard: (s, p, t) => gravvardBorja(s, p, t), // materialet tas när arbetet börjar (steg 10.4.2)
   tvinna: (s, p, _t, dtSec) => twineRope(s, p, dtSec / HOUR_S, villHaAv(s, 'rep') + handelsTill(s, 'rep')), // till bufferten plus handelsmålet (steg 10.5.13)
+  trana: (s, p, t, dtSec) => tranaSteg(s, p, t, dtSec), // träningen (trana.ts, steg 15.5.1)
   tanda: (s, p, t, dtSec) => {
     const f = eldById(s, t.ref); // lägerelden eller en lägereld till (task.ref, brasor.ts)
     if (!f) { p.task = undefined; return; }
@@ -258,6 +260,7 @@ const MEDAN: Partial<Record<Act, Krok>> = {
 // det som händer när en handling är klar
 const KLAR: Partial<Record<Act, Krok>> = {
   rojaSly: (s, _p, t) => slyRojt(s, t.tx, t.ty), // steg 13.8.16
+  trana: (s, p) => tranaKlar(s, p), // passet räknas när det är slut (trana.ts, steg 15.5.1)
   falla: (s, p, t) => { // trädet faller och blir en stam, som huggs till ved
     if (!t.tool) return; // utan yxa står trädet kvar halvfällt, och nästa fällare gör resten
     fallTanke(s, p, tileOf(t.tx, t.ty)); // långt från byn tänker man på skogsvården (skogsvard.ts, steg 6.5.2)
@@ -504,6 +507,7 @@ export const TAKTER: Takt[] = [
   { namn: 'runstenarna', sek: 3600, fn: s => runstenTimme(s) }, // de som går förbi läser stenarna (skrift.ts, steg 10.6.1)
   { namn: 'projektens brist', sek: 3600, fn: s => projektSaknarRakna(s) }, // det byns projekt saknar, till handeln (projekt.ts, steg 10.5.17)
   { namn: 'handelsmålet', sek: 3600, fn: s => handelsMalRakna(s) }, // varorna att byta med handlaren (handel.ts, steg 10.5.13)
+  { namn: 'träningen', sek: 60, fn: s => tranaTakt(s) }, // ett träningspass som avbrutits, eller där hersiren kommit eller gått, räknas (trana.ts, steg 15.5.1)
   { namn: 'lönen', sek: 60, fn: (s, dt) => lonRakna(s, dt) }, // timmarna för byn och missnöjet med lönen (lon.ts, steg 10.5.9) // omtanken om byn (projekt.ts, steg 10.5.2)
   { namn: 'stepLarlingar', sek: 3600, fn: s => { stepLarlingar(s); } },
   { namn: 'forbrukTimme', sek: 3600, fn: s => { forbrukTimme(s); } },
@@ -735,7 +739,7 @@ function slag(s: State, dtSec: number, events?: TalkEvent[]) {
 // vilan per timme före tak och eld (talets namn i KROPP): den som har brist på energi tröttnar fortare (steg 2.6.2)
 // den gamla tröttnar fortare (steg 13.8.11): vilan sjunker gånger detta, efter åldern a
 export const aldersTrott = (a: number) => 1 + KROPP.gammalTrott * clamp((a - ALDER.trottGammal) / KROPP.gammalSpann, 0, 1);
-export const vilaTim = (p: Person, vs = viloSlag(p), a = 0) => KROPP[vs] * (KROPP[vs] < 0 ? trottFaktor(p) * aldersTrott(a) : 1);
+export const vilaTim = (p: Person, vs = viloSlag(p), a = 0) => KROPP[vs] * (KROPP[vs] < 0 ? trottFaktor(p) * aldersTrott(a) * (vs === 'restArbete' ? ACTS[p.task!.act].trott ?? 1 : 1) : 1); // det som tröttar mer än annat tungt arbete (trott i ACTS: träningen, steg 15.5.1)
 export function viloSlag(p: Person): 'restVila' | 'restArbete' | 'restVaken' {
   const pd = p.task && ACTS[p.task.act];
   return pd && pd.vila ? 'restVila' : pd && pd.tungt && p.task!.phase === 'do' ? 'restArbete' : 'restVaken';

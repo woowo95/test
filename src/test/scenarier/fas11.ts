@@ -4096,7 +4096,7 @@ SCENARIER.utfarder = {
     const lust = (x: SIM.Person) => SIM.stat(x, 'nyfikenhet', s.now) + SIM.stat(x, 'mod', s.now);
     vuxna.sort((a, b) => lust(b) - lust(a));
     const djarv = vuxna[0], rädd = vuxna[vuxna.length - 1];
-    const aD = SIM.PABUD.utfarder.asikt(s, djarv), aR = SIM.PABUD.utfarder.asikt(s, rädd);
+    const aD = SIM.PABUD.utfarder.asikt!(s, djarv), aR = SIM.PABUD.utfarder.asikt!(s, rädd);
     const p = djarv;
     p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'uppdrag');
     const q = narmasteBy(vl, hem);

@@ -1,3 +1,4 @@
+import { TRANA, tranaFull, tranaLust, tranaPass, tranaStationer, tranaVal } from './trana';
 import { FANG, besokVal, fangar, fangeVal, fangvaktFull, fangvaktPlats, fangvaktPoang, matTillFange, stoppaVal } from './fangelse';
 import { kunnaFart } from './kunna';
 import { taVapen, vaktKrok } from './vakt';
@@ -102,7 +103,7 @@ import { handlaVal } from './handel';
 import { framVal, framVikt, lyssnaVal } from './framtradande';
 import { utbrottBorjar, utbrottNu } from './humor';
 import { smakDrag } from './rykten';
-import { PAB, pabud, skams } from './styre';
+import { PAB, byHotKrok, pabud, skams, torkAndelKrok } from './styre';
 import { efterAnfall } from './rovare';
 import { BONER, bonFritid, bonNod, bonVikt, ritualVal, satFaror } from './kult';
 import { GRAV, avrustaVal, begravaVal, gravGava, gravbesokVal, gravvardVal } from './grav';
@@ -1033,6 +1034,11 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'fangvakt', niva: 6, poang: c => c.a >= ALDER.vuxen && kanGa(c.p) && !isSick(c.p, c.s.now) && (!c.light || dag(c).works) ? fangvaktPoang(c.s, c.p) : 0,
     full: c => fangvaktFull(c.s, c.p),
     prova: c => { const at = fangvaktPlats(c.s); if (!at) return false; set(c.v, 'fangvakt', 'Vaktar fängelset'); c.v.spot = at; c.v.dur = FANG.vaktPass * MIN; taVapen(c.s, c.p); return true; } },
+  // träningen (steg 15.5.1, trana.ts): vid träningsdockan eller bågmålet, med poäng av hotet, seden Fejd och påbudet Mönstring.
+  // Hur många som tränar följer platserna vid stationerna (full), med samma mjuka tak som annat arbete
+  { id: 'trana', niva: 6, nar: 'dag', minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) : 0,
+    full: c => tranaFull(c.s, c.p),
+    prova: c => { const t = tranaVal(c.s, c.p); if (!t) return false; set(c.v, 'trana', t.sk === 'traff' ? 'Tränar träffsäkerhet vid bågmålet' : 'Tränar närstrid vid dockan'); c.v.spot = t.spot; c.v.dur = tranaPass(c.s, c.p); c.v.ref = t.t.id; if (t.sk === 'traff') c.v.tool = 'bage'; else taVapen(c.s, c.p); return true; } },
   // 7 Tak: att bygga åt den som saknar sovplats och laga det som är slitet. När bygget har sina arbetare går man vidare
   { id: 'flyttaeld', niva: 7, nar: 'dag', prova: ({ s, p, v, a }) => { const d = flyttaEldVal(s, p, a); if (!d) return false; v.spot = d.spot; v.dur = d.dur; return set(v, 'flyttaeld', d.why); } }, // elden flyttas (steg 2.10.4, eldflytt.ts)
   { id: 'bygga', niva: 7, nar: 'dag', prova: c => { const d = dag(c), dmp = byggDampning(faror(c)); return d.works && (!!d.job || !!c.s.hyllPlan) && !radFull(c.s, c.p, 'bygga') && (dmp >= 1 || rnd(c.s, 'val', c.p) < dmp) && (byggHylla(c) || !!d.job && bygg(c)); } },
@@ -1338,6 +1344,7 @@ export function handlarVaraVal(s: State, p: Person): ((v: Val) => void) | undefi
 const lust = (s: State, p: Person, skill: Skill, egenskap: Stat, acts: Act[], tot: number) => (VAL.lustBas + p.skill[skill] + stat(p, egenskap, s.now) / VAL.lustEgenskap) * (1 + VAL.lustVana * habitShare(p, acts, tot)) * smakDrag(p, acts); // och smaken (steg 3.3.5)
 // så mycket ledarens påbud om torkat ändrar chansen att torka (1 = som utan påbud; styre.ts visar det i procent)
 export const torkAndel = (v: number) => 1 + VAL.torkPabud * v;
+torkAndelKrok.f = torkAndel; // påbudets verkan (steg 15.4.1)
 // Rädda (steg 6.1.15): p tar det som blir dåligt inom VAL.raddaTim, och det som håller längre mer sällan; varde (0–1) är chansen
 // som det är värt (det som ligger ute, steg 10.2.6). Talet dras alltid
 function radda(s: State, p: Person, pass: (a: { k: string; x: number; y: number }) => boolean, gang = 1, varde = 0) {
@@ -1759,9 +1766,14 @@ function leisure(s: State, p: Person, v: Val, a: number, natt: boolean, u = 0, l
 // vargar som någon sett, rövare som nyss varit här (klingar av som deras vila), ett varsel om en motgång och påbudet om nattvakten.
 // Så många håller vakt (avrundat), minst en och aldrig fler än hälften av de vuxna som orkar
 export function vaktHot(s: State) {
-  const varg = (s.vargar ?? []).some(f => f.sedd !== undefined && f.vargar.length > 0) ? 1 : 0;
-  return living(s).length / VAL.vaktPer + VAL.vaktVarg * varg + VAL.vaktRovare * (1 - efterAnfall(s)) + VAL.vaktVarsel * (living(s).some(q => q.varsel) ? 1 : 0) + VAL.vaktPabud * pabud(s, 'vakt') + FANG.nattVakt * fangar(s).length; // fångarna (steg 11.12.5)
+  return living(s).length / VAL.vaktPer + vaktFara(s) + VAL.vaktPabud * pabud(s, 'vakt');
 }
+// hotet byn känner i natt, i vakter (steg 15.4.2): vargarna, rövarna, varslet och fångarna, utan folket och påbudet
+export function vaktFara(s: State) {
+  const varg = (s.vargar ?? []).some(f => f.sedd !== undefined && f.vargar.length > 0) ? 1 : 0;
+  return VAL.vaktVarg * varg + VAL.vaktRovare * (1 - efterAnfall(s)) + VAL.vaktVarsel * (living(s).some(q => q.varsel) ? 1 : 0) + FANG.nattVakt * fangar(s).length; // fångarna (steg 11.12.5)
+}
+byHotKrok.f = s => clamp(vaktFara(s) / VAL.vaktRovare, 0, 1); // hotet som bristen för hersirens påbud (steg 15.4.2): fullt strax efter ett rövaranfall
 // nattens vakter: de modigaste av de vuxna som orkar, med lite slump, byts varje natt
 // ledig: den som inte håller på med något, eller bara vilar eller sover (nattens vakter väljs bland dem; den som lyssnar på ett kväde eller arbetar är inte ledig)
 const ledig = (q: Person) => !q.task || q.task.paus || ACTS[q.task.act].slag === 'vila';

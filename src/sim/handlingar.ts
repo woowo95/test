@@ -74,6 +74,7 @@ export interface ActDef {
   tur?: { r: number; se: number }; // promenaden (steg 6.2.8, turSteg i steg.ts): man går i vanlig fart mellan punkter på land inom r rutor från platsen man valt, och vid en del av dem (se, 0–1) ser man sig omkring
   vandra?: { r: number; h0: number; h1: number; v: number }; // rörelse på platsen (bara det som visas, och lite slitage): radie, stilla h0–h1 sekunder, fart
   tungt?: true; // tröttar mer än att bara vara vaken
+  trott?: number; // tröttar så här många gånger så mycket som annat tungt arbete (träningen, steg 15.5.1)
   vila?: true; // man återhämtar sig
   nara?: true; // görs nära någon annan (samtalet, vården, lärlingen, kön, slagsmålet, sömnen i sängarna): trängseln räknas inte (npm run trangsel, steg B.21)
   hantverk?: true; // övar hantverk
@@ -176,6 +177,8 @@ const DEF = {
   forlossa: { namn: 'Hjälper till vid en förlossning', nara: true, tecken: '🩹', stilla: true }, // steg 9.5.29
   barmat: { namn: 'Bär mat till någon', tecken: '🍽️', under: { go: 'hämtar mat', back: 'bär mat' }, framme: true }, // steg 11.12.2 (fangelse.ts)
   fangen: { namn: 'Sitter i fängelset', nara: true, tecken: '🚪', ikon: 'fangelse', stilla: true, dygn: true, social: true }, // pratar genom dörren (steg 11.12.4)
+  // träningen (steg 15.5.1, trana.ts): vid dockan eller bågmålet (task.ref), med pilbågen vid bågmålet. Färdigheten räknas när passet är slut (tranaRakna), inte av workStep
+  trana: { namn: 'Tränar strid', tecken: '⚔️', ovar: 'narstrid', stilla: true, tungt: true, trott: 1.5, vapen: true, framme: true, verb: 'tränar', plats: 'station', redskap: { bage: { namn: 'Skjuter mot bågmålet', tar: 'Tar pilbågen.' } } },
   fangvakt: { namn: 'Vaktar fängelset', yrke: 'Väktare', tecken: '👁️', ikon: 'fangelse', stilla: true, vapen: true, dygn: true }, // steg 11.12.5 (fangelse.ts)
   stoppa: { namn: 'Går för att stoppa fången', tecken: '🚪', ikon: 'fangelse', framme: true }, // steg 11.12.5: larmet rymning
   besokFange: { namn: 'Pratar med fången genom dörren', nara: true, tecken: '🚪', ikon: 'fangelse', framme: true, stilla: true, social: true }, // steg 11.12.4 (fangelse.ts) // steg 11.12.1 (fangelse.ts)

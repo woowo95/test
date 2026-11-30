@@ -6,7 +6,7 @@ import { bynsMitt, omrade, tillHoljet, utanforByn } from './omrade';
 import { siteHo } from './vattenho';
 import { RECEPT, type ReceptRad } from './recept';
 import { hash3 } from './slump';
-import { Act, DAY, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
+import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log } from './folk';
@@ -101,6 +101,8 @@ export const STATION = balans('station', {
   kistaRymmer: 2, // ... och så många högar (en gammal kista i lagret). Det som ligger i den slits som under tak
   kistaVill: 2, kistaTing: 6, // den som har så många egna redskap och kläder som ingen använder vill ha en kista, och den rymmer så många (steg 2.10.18)
   stallRymmer: 4, // ... och så många redskap
+  vapenRymmer: 6, // vapenstället rymmer så många vapen och sköldar (steg 15.5.3) ...
+  rustningRymmer: 2, // ... och rustningsstället en rustning med hjälm
   bokhyllaRymmer: 6, // ... och bokhyllan så många blad och böcker (steg 10.6.16)
   forvarFulla: 6, // byn vill ha en hylla eller kista fullt ut när så många fulla högar ligger på golvet i lagren ...
   forvarLosa: 4, // ... och ett ställ när så många redskap ligger på golvet ...
@@ -152,6 +154,8 @@ export const STATION = balans('station', {
 // brasa = ringen till en lägereld till medan den läggs (steg 2.9.1, 4.5.6.8, brasor.ts): står nära sovplatserna den är till för (siteBrasa), och alla vuxna kan bygga den (tek är tom: den som är gammal nog att ta ansvar, ALDER.ansvar). När den är klar blir den en lägereld (nyEld) och ingen station
 interface Utkant { drag?: true; till: number; avst: number; vatten?: true; falt?: true; tradFri?: true; faltNara?: true } // faltNara: så nära ett fält som möjligt (komposten, steg 10.2.93) // tradFri: söker en plats utan träd (bara latrinen, steg 8.1.14)
 interface Forvar { rymmer: number; redskap?: true; bara?: readonly string[]; tak?: true; stangd?: true; privat?: true }
+// vad en station räknas som i rummet (steg 15.5.1): räknaren i RumInfo (rum.ts) som den lägger till, eller ingen
+export type RumRakning = 'arbete' | 'scen' | 'tork' | 'slakt' | 'smedja' | 'ovning' | 'vapen';
 interface StationDel { namn: string; ikon?: string; w: number; h: number; arbete?: true; av?: Record<string, number>; min?: number; eld?: true } // en del i en station med delar (steg 9.4.1); av och min = delens eget bygge, eld = stationens eld hör till delen (steg 12.1.17)
 // byggNamn = uppgiftens namn när meningen bygger inte kan kortas till det (kortBygg)
 // ersatter = möbeln byts mot en av den sorten genom Hemmen blir finare (sängen mot halmbädden, steg 12.4.3, mobler.ts), vila = vilan per timme och tanken för den som sover i den, i stället för halmbäddens
@@ -162,7 +166,26 @@ interface StationDel { namn: string; ikon?: string; w: number; h: number; arbete
 // sjuk = en bädd för den som är sjuk eller skadad (sjukbädden, steg 12.4.10, mobler.ts): ingen sovplats för någon annan
 // varmer = står inne och värmer rummet med en stationseld (fyrfatet, steg 12.4.11, mobler.ts): byn ställer det i ett rum med sovplatser långt från en eld
 // ljus = ett talgljus kan stå på möbeln (ljusPlatser i ljus.ts)
-export interface StationDef { foretag?: true; /* står bara i ett företags rum: utanför står den i vägen (iVagen, steg 15.1.16) */ vara?: true; disk?: true; vaxerIgen?: true; ljus?: true; varmer?: true; dass?: { smuts: number }; finare?: string; vagga?: true; ersatter?: string; vila?: { tim: number; tanke: 'sovSang' | 'sovVagga'; glad: number }; byggNamn?: string; kv?: number; delar?: StationDel[]; hard?: true; namn: string; ett?: true; ikon: string; w: number; h: number; tek: string[]; av: Record<string, number>; min: number; gor: Act[]; bara?: Act[]; vid?: Record<string, number>; verktyg?: string; utkant?: Utkant; eld?: true; kraver?: Partial<Record<Act, string>>; smutsar?: Partial<Record<Act, string>>; bygger: string; forsta: string; inne?: true; mobel?: true; flera?: true; fart?: Partial<Record<Act, number>>; brasa?: true; sover?: true; sitt?: true; platser?: true; forvar?: Forvar; pynt?: true; samtidigt?: number; langhus?: true; sittplats?: true; agd?: true; enda?: true; fahus?: true; kok?: true; tro?: true; golv?: true; hage?: true; rund?: true; pyntQ?: number; smak?: string; vrak?: true; hinner?: number } // hinner = så många minuter arbete som får vänta vid en: väntar mer vill byn ha en till (slöjdbänken, steg 12.1.150) // vrak = byggs aldrig, står där grundarna kom (vagnen, steg 11.6.13); hage = står i en hage (vattenhon, steg 10.10.30); golv = ligger på golvet som en matta: man går över den och annat står på den (steg 10.7.6); pyntQ = så många kvalitetssteg finare som pynt; smak = sorten i smaken (PYNT_SMAK) när den inte är stationens id // kok = en av kökets stationer: står inne och ger rummet taggen Kök (steg 10.2.91–10.2.92) // fahus = står i fähuset (krubban, steg 10.2.88); enda = byn har bara en (högsätet); langhus = står i långhuset (steg 10.2.68); sittplats = rutorna är sittplatser (bänken)
+export interface StationDef { hird?: true; /* står i hirdhuset (vapenstället och rustningsstället, steg 15.5.3) */ trana?: Skill; /* tränar färdigheten (träningsdockan och bågmålet, steg 15.5.1, trana.ts) */ kravTek?: string[]; /* tekniker som också krävs, utöver en av tek (bågmålet kräver Pilbåge) */ rum?: RumRakning[]; /* vad stationen räknas som i rummet (rumInfo i rum.ts); saknas = en arbetsbänk när något görs vid den */ foretag?: true; /* står bara i ett företags rum: utanför står den i vägen (iVagen, steg 15.1.16) */ vara?: true; disk?: true; vaxerIgen?: true; ljus?: true; varmer?: true; dass?: { smuts: number }; finare?: string; vagga?: true; ersatter?: string; vila?: { tim: number; tanke: 'sovSang' | 'sovVagga'; glad: number }; byggNamn?: string; kv?: number; delar?: StationDel[]; hard?: true; namn: string; ett?: true; ikon: string; w: number; h: number; tek: string[]; av: Record<string, number>; min: number; gor: Act[]; bara?: Act[]; vid?: Record<string, number>; verktyg?: string; utkant?: Utkant; eld?: true; kraver?: Partial<Record<Act, string>>; smutsar?: Partial<Record<Act, string>>; bygger: string; forsta: string; inne?: true; mobel?: true; flera?: true; fart?: Partial<Record<Act, number>>; brasa?: true; sover?: true; sitt?: true; platser?: true; forvar?: Forvar; pynt?: true; samtidigt?: number; langhus?: true; sittplats?: true; agd?: true; enda?: true; fahus?: true; kok?: true; tro?: true; golv?: true; hage?: true; rund?: true; pyntQ?: number; smak?: string; vrak?: true; hinner?: number } // hinner = så många minuter arbete som får vänta vid en: väntar mer vill byn ha en till (slöjdbänken, steg 12.1.150) // vrak = byggs aldrig, står där grundarna kom (vagnen, steg 11.6.13); hage = står i en hage (vattenhon, steg 10.10.30); golv = ligger på golvet som en matta: man går över den och annat står på den (steg 10.7.6); pyntQ = så många kvalitetssteg finare som pynt; smak = sorten i smaken (PYNT_SMAK) när den inte är stationens id // kok = en av kökets stationer: står inne och ger rummet taggen Kök (steg 10.2.91–10.2.92) // fahus = står i fähuset (krubban, steg 10.2.88); enda = byn har bara en (högsätet); langhus = står i långhuset (steg 10.2.68); sittplats = rutorna är sittplatser (bänken)
+// det som hör hemma på vapenstället och rustningsstället (steg 15.5.3): människornas vapen och sköldarna, och rustningarna och hjälmarna
+const REDSKAP_SOM_VAPEN = ['hand', 'sten', 'kniv', 'jarnkniv', 'yxa', 'benspade', 'fiskespjut']; // redskap som också kan slå: de hör hemma bland redskapen
+let vapenBara: string[] | undefined; // räknas första gången det frågas, när registren är lästa
+const vapenstallBara = () => vapenBara ??= [...(MANNISKOVAPEN as readonly string[]).filter(v => !REDSKAP_SOM_VAPEN.includes(v)), ...Object.keys(SAKER).filter(k => k === 'skold' || (SAKER as Record<string, { grupp?: string }>)[k].grupp === 'skold')];
+const RUSTNINGSSTALL = ['rustning', 'hjalm', 'jarnhjalm', 'ringbrynja'];
+// hirdhusets rum (steg 15.5.3): rummet i ett hus där en träningsdocka står
+export function hirdRum(s: State): Rum | undefined {
+  for (const t of stationerOf(s)) if (t.k === 'docka' && isKlar(t)) { const r = roomAt(s, t.x + 0.5, t.y + 0.5); if (r?.hus !== undefined) return r; }
+  return undefined;
+}
+// byn vill ha ett vapenställ i hirdhuset och ett rustningsställ när den äger en rustning som inte hänger på ett (steg 15.5.3;
+// hur behovet växer med vapnen och hotet står i steg 15.5.2)
+export function hirdBrist(s: State, k: string) {
+  const r = hirdRum(s);
+  if (!r) return 0;
+  const har = stationerOf(s).filter(t => t.k === k && roomAt(s, t.x + 0.5, t.y + 0.5)?.id === r.id).length;
+  if (k === 'rustningsstall') return tingOf(s).some(o => o.agare === BYN && RUSTNINGSSTALL.includes(o.k)) && !har ? 1 : 0;
+  return har ? 0 : 1;
+}
 // de enkla redskapen: görs vid slöjdbänken om byn har en, lite fortare där (fart), annars vid elden som förut (Björn, efter v90)
 const ENKLA: Act[] = ['yxa', 'kniv', 'bensyl', 'balte', 'boll', 'benflojt', 'fackla', 'talgljus', 'naverask', 'ogonlapp', 'nal'];
 // träsakerna vid snickarbänken (steg 9.4.5): receptets kolumn bank säger var det görs fortare och bättre, bara att det bara görs
@@ -201,7 +224,7 @@ const MATTA_ST = Object.fromEntries(MATTA_LIST.flatMap(k => MATTA_TYG_LIST.map(t
 } satisfies StationDef]; }))) as unknown as Record<MattaSlag, StationDef>;
 export const STATIONER = {
   slaktbank: {
-    namn: 'Slaktbänk', ikon: 'slaktbank', w: 3, h: 1, tek: ['slaktbank'], av: RECEPT.slaktbank.av, min: RECEPT.slaktbank.min, gor: ['slakta', 'rensa'], bara: ['slakta', 'rensa'], vid: { kniv: STATION.knivplatser }, smutsar: { slakta: 'blod' }, utkant: { till: STATION.slaktTill, avst: STATION.slaktAvst }, // står en bit från byn (steg 2.10.16) // blir blodig när det slaktas (blod.ts)
+    namn: 'Slaktbänk', rum: ['slakt', 'arbete'], ikon: 'slaktbank', w: 3, h: 1, tek: ['slaktbank'], av: RECEPT.slaktbank.av, min: RECEPT.slaktbank.min, gor: ['slakta', 'rensa'], bara: ['slakta', 'rensa'], vid: { kniv: STATION.knivplatser }, smutsar: { slakta: 'blod' }, utkant: { till: STATION.slaktTill, avst: STATION.slaktAvst }, // står en bit från byn (steg 2.10.16) // blir blodig när det slaktas (blod.ts)
     bygger: 'Bygger en slaktbänk av virke.',
     forsta: '{namn} byggde byns första slaktbänk av virke. Där slaktas viltet och rensas fisken, och en kniv ligger kvar vid bänken.',
   },
@@ -380,7 +403,7 @@ export const STATIONER = {
     forsta: '{namn} byggde byns första rökeri. Där röks köttet och fisken fortare än på torkställningen, också när det regnar.',
   },
   tork: {
-    namn: 'Torkställning', ikon: 'tork', w: 2, h: 1, tek: ['tork'], av: RECEPT.tork.av, min: RECEPT.tork.min, gor: ['torka', 'malta'], bara: ['torka', 'malta'], flera: true,
+    namn: 'Torkställning', rum: ['tork'], ikon: 'tork', w: 2, h: 1, tek: ['tork'], av: RECEPT.tork.av, min: RECEPT.tork.min, gor: ['torka', 'malta'], bara: ['torka', 'malta'], flera: true,
     bygger: 'Sätter upp en torkställning av grenar och rep.',
     forsta: '{namn} satte upp byns första torkställning. Där torkar köttet och fisken som byn inte hinner äta, och det torkade håller länge.',
   },
@@ -393,8 +416,34 @@ export const STATIONER = {
   },
   // scenen (steg 4.3.2.2, framtradande.ts): ett golv av kluvna stockar ute i byn. Där uppträder man på kvällen när det
   // inte är kallt eller regnar, och där ligger byns instrument (vid), en plats för varje sort
+  // träningen (steg 15.5.1, trana.ts): inga saker görs vid dem, så inga recept ändras. Dockan räknas som en övningsplats i rummet
+  docka: {
+    namn: 'Träningsdocka', ikon: 'docka', w: 1, h: 1, tek: ['docka'], av: RECEPT.docka.av, min: RECEPT.docka.min, gor: ['trana'], trana: 'narstrid', rum: ['ovning'],
+    byggNamn: 'Bygger en träningsdocka', bygger: 'Klär en stolpe med en tvärslå i hö och skinn.',
+    forsta: '{namn} byggde byns första träningsdocka. Där slår man med sitt vapen tills slagen sitter, och dockan slår inte tillbaka.',
+  },
+  bagmal: {
+    namn: 'Bågmål', ikon: 'bagmal', w: 1, h: 1, tek: ['docka'], kravTek: ['bage'], av: RECEPT.bagmal.av, min: RECEPT.bagmal.min, gor: ['trana'], trana: 'traff', rum: ['ovning'],
+    utkant: { till: STATION.slaktTill, avst: STATION.slaktAvst }, // i byns utkant, som slaktbänken, så att pilar som missar inte flyger in bland husen
+    byggNamn: 'Sätter upp ett bågmål', bygger: 'Binder en kärve hö på en ställning av grenar.',
+    forsta: '{namn} satte upp byns första bågmål i utkanten av byn. Där skjuter den som har en båge, och pilarna som missar går förlorade.',
+  },
+  // hirdhusets förvaring (steg 15.5.3, Striden i detalj: Hären): vapenstället för byns vapen och sköldar och rustningsstället för en
+  // rustning med hjälm. De står i hirdhuset (hird), och vad som läggs där och när byn vill ha fler står i steg 15.5.2
+  vapenstall: {
+    namn: 'Vapenställ', ikon: 'vapenstall', w: 1, h: 1, tek: ['docka'], av: RECEPT.vapenstall.av, min: RECEPT.vapenstall.min, gor: [], inne: true, mobel: true, flera: true, hird: true, rum: ['vapen'],
+    forvar: { rymmer: STATION.vapenRymmer, redskap: true, get bara() { return vapenstallBara(); }, tak: true },
+    byggNamn: 'Bygger ett vapenställ', bygger: 'Bygger ett ställ för vapen och sköldar i hirdhuset.',
+    forsta: '{namn} byggde byns första vapenställ. Där står byns vapen och sköldar, redo när larmet går.',
+  },
+  rustningsstall: {
+    namn: 'Rustningsställ', ikon: 'rustningsstall', w: 1, h: 1, tek: ['docka'], av: RECEPT.rustningsstall.av, min: RECEPT.rustningsstall.min, gor: [], inne: true, mobel: true, flera: true, hird: true, rum: ['vapen'],
+    forvar: { rymmer: STATION.rustningRymmer, redskap: true, bara: RUSTNINGSSTALL, tak: true },
+    byggNamn: 'Bygger ett rustningsställ', bygger: 'Bygger ett ställ att hänga en rustning och en hjälm på i hirdhuset.',
+    forsta: '{namn} byggde byns första rustningsställ. Där hänger en rustning med sin hjälm.',
+  },
   scen: {
-    namn: 'Scen', ikon: 'scen', w: 3, h: 2, tek: ['scen'], av: RECEPT.scen.av, min: RECEPT.scen.min, gor: [], vid: { trumma: 1, benflojt: 1, lyra: 1 },
+    namn: 'Scen', rum: ['scen'], ikon: 'scen', w: 3, h: 2, tek: ['scen'], av: RECEPT.scen.av, min: RECEPT.scen.min, gor: [], vid: { trumma: 1, benflojt: 1, lyra: 1 },
     byggNamn: 'Bygger en scen', bygger: 'Lägger kluvna stockar till en scen.',
     forsta: '{namn} byggde byns första scen. Där uppträder man på kvällen, och där ligger instrumenten.',
   },
@@ -452,7 +501,7 @@ export const STATIONER = {
   // smedjan (steg 12.2.4, smedja.ts): inne, med ässjan som brinner på kol och städet där man arbetar. Allt smide görs bara här
   smedja: {
     delar: [{ namn: 'Ässjan', ikon: 'smedja_assja', w: 2, h: 2 }, { namn: 'Städet', ikon: 'smedja_stad', w: 1, h: 2, arbete: true }],
-    kv: STATION.kvMer, namn: 'Smedja', ikon: 'smedja', w: 3, h: 2, tek: ['smedja'], av: RECEPT.smedja.av, min: RECEPT.smedja.min, inne: true, gor: ['smida', 'smida_pilar', ...plaggVid('smedja')], bara: ['smida', 'smida_pilar', ...plaggVid('smedja')], fart: Object.fromEntries(plaggVid('smedja').map(a => [a, STATION.redskapFart])),
+    kv: STATION.kvMer, namn: 'Smedja', rum: ['smedja', 'arbete'], ikon: 'smedja', w: 3, h: 2, tek: ['smedja'], av: RECEPT.smedja.av, min: RECEPT.smedja.min, inne: true, gor: ['smida', 'smida_pilar', ...plaggVid('smedja')], bara: ['smida', 'smida_pilar', ...plaggVid('smedja')], fart: Object.fromEntries(plaggVid('smedja').map(a => [a, STATION.redskapFart])),
     bygger: 'Bygger en smedja med ässja och städ.',
     forsta: '{namn} byggde byns första smedja. Järnet i den blev hammaren och tången, och vid städet smids järnet.',
   },
@@ -760,7 +809,7 @@ export interface Rekt { x: number; y: number; w: number; h: number }
 // krubban (steg 15.1.141): stallföretagens rum utan krubba och sedan fähusen utan krubba, i tur och ordning, och det första rum där
 // den får plats. Finns ingen plats byggs ingen krubba, och bristen står kvar
 const siteKrubba = (s: State, k: string) => { for (const r of [...foretagBord.krubbaRum(s), ...fahusUtanKrubba(s)]) { const q = siteInne(s, k, r); if (q) return q; } return undefined; };
-const siteSal = (s: State, k: string, p?: Person) => { if (stationDef(k)?.fahus) return siteKrubba(s, k); const sal = stationDef(k)?.disk ? foretagBord.diskRum(s) : stationDef(k)?.vara ? foretagBord.varuRum(s) : stationDef(k)?.fahus ? undefined : stationDef(k)?.langhus ? langhusRum(s) : k === 'scen' ? samlingRum(s) : stationDef(k)?.platser ? bordVal(s, k, p)?.r : undefined; return sal && siteInne(s, k, sal); }; // långhusets möbler i långhuset (steg 10.2.68)
+const siteSal = (s: State, k: string, p?: Person) => { if (stationDef(k)?.fahus) return siteKrubba(s, k); const sal = stationDef(k)?.disk ? foretagBord.diskRum(s) : stationDef(k)?.vara ? foretagBord.varuRum(s) : stationDef(k)?.fahus ? undefined : stationDef(k)?.langhus ? langhusRum(s) : k === 'scen' ? samlingRum(s) : stationDef(k)?.hird ? hirdRum(s) : stationDef(k)?.platser ? bordVal(s, k, p)?.r : undefined; return sal && siteInne(s, k, sal); }; // långhusets möbler i långhuset (steg 10.2.68)
 export const stationSite = (s: State, k: string, p?: Person) => iPlatsMinne(`${k}|${p?.id ?? ''}`, () => sokSite(s, k, p));
 // medan f körs ger samma fråga om en plats (q) samma svar utan att söka igen: för projektvalet, som frågar om p kan göra
 // projektet (kan) och sedan var (uppgift) utan att något i byn ändras emellan (bastaProjekt i projekt.ts). Utanför söks det varje gång
@@ -1292,7 +1341,7 @@ const nyPaVag = (s: State, k: string, p?: Person) => living(s).some(q => q !== p
 // saknar fler, projekt.ts)
 // den som bygger en station kan en av dess tekniker; en station utan tekniker (disken, varubordet) kan alla bygga, och ett vrak
 // (grundarnas trasiga vagn) bygger ingen
-export const kanTek = (p: Person, d: { tek: readonly string[]; vrak?: true }) => !d.vrak && (!d.tek.length || d.tek.some(t => knows(p, t)));
+export const kanTek = (p: Person, d: { tek: readonly string[]; vrak?: true; kravTek?: readonly string[] }) => !d.vrak && (!d.tek.length || d.tek.some(t => knows(p, t))) && (!d.kravTek || d.kravTek.every(t => knows(p, t)));
 // det av materialet m som ligger vid den påbörjade stationen t, utanför förrådet: det som bars dit hör till bygget (steg 15.1.43)
 function vidBygget(s: State, t: Station, m: string) {
   const v = vidStation(t); let n = 0;
@@ -2015,6 +2064,7 @@ export function stepStationer(s: State) {
 const forstaForm = (namn: string) => namn.toLowerCase().replace(/^litet /, 'lilla ').replace(/^(\p{L}+)at /u, '$1ade ');
 import { iSlag } from './saker';
 import { PLAGG } from './klader';
+import { MANNISKOVAPEN } from './strid';
 // möblerna i hemmet (system 12.4), satta i mobler.ts (som läses efter den här filen): platsen och bytet för en möbel som ersätter en
 // enklare (Hemmen blir finare, steg 12.4.3), tanken av måltiden på platsen och platsen dit en ledig pall eller stol ställs (steg 12.4.4)
 export const moblerKrok = {

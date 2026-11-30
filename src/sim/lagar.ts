@@ -8,8 +8,8 @@ import { balans } from './balans';
 import { clamp, rnd } from './slump';
 import { ALDER, ageOf, count, living, log, relKey } from './folk';
 import { kronika } from './historik';
-import { FRAGOR, ROST, Fraga, framFor, rostaOm, vikter } from './rost';
-import { PABUD, PABUD_FRAGOR, pabudFran, pabudOm, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
+import { FRAGOR, ROST, Fraga, rostaOm, vikter } from './rost';
+import { PAB, PABUD, PABUD_FRAGOR, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
 import { fangelseLedigt } from './fangelse';
 import { knows } from './teknik';
 import type { HandelseTyp } from './rykten';
@@ -62,7 +62,7 @@ export function straffSteg(s: State, k: number, d: number) {
 
 // lagarna: en rad per lag. prio = hur väl det som hänt väcker den (0–1). rost = åsikten och intresset, −1 till 1. brott = händelserna som bryter
 // mot den. kan = systemet den kräver finns
-export interface LagDef { namn: string; sym: string; text: string; straff: number; brott?: HandelseTyp[]; hardare?: Partial<Record<HandelseTyp, number>>; prio(s: State): number; rost(s: State, p: Person): { v: number; why: string }; kan?(s: State): boolean; tek?: string; om?: string; tal?: Record<string, LagTalDef>; erfar?: LagErfar }
+export interface LagDef { fram?: Framlaggare; /* vem som får lägga fram lagen (steg 15.4.1): alla i styret om raden inte säger något */ namn: string; sym: string; text: string; straff: number; brott?: HandelseTyp[]; hardare?: Partial<Record<HandelseTyp, number>>; prio(s: State): number; rost(s: State, p: Person): { v: number; why: string }; kan?(s: State): boolean; tek?: string; om?: string; tal?: Record<string, LagTalDef>; erfar?: LagErfar }
 // egen erfarenhet (steg 15.4.12): händelserna där man själv var den drabbade (brotten om h saknas), dödsorsakerna hos någon nära, och skälet
 export interface LagErfar { h?: HandelseTyp[]; dod?: string[]; why: string }
 // ett tal i en lag (steg 10.5.4): stegen av tillåtna värden, värdet från början och det var och en vill ha. 0 i stegen kan betyda
@@ -164,6 +164,12 @@ export function framlaggare(s: State): Person[] {
   return ut;
 }
 
+// får p, som sitter i styret, lägga fram det raden gäller (Framläggarna, steg 15.4.1): alla i styret, eller ledaren och de namngivna
+// ministrarna. Saknar byn ministern kan ingen lägga fram hens påbud
+export function farLaggaFram(s: State, p: Person, fram: Framlaggare = 'alla') {
+  if (fram === 'alla') return true;
+  return fram.some(r => r === 'ledaren' ? ledareOf(s) === p : s.styre?.ministrar?.[r] === p.id);
+}
 // ---------- vad som tas upp (steg 8.4.5) ----------
 // namnet på en levande eller död, också när den döda inte finns kvar i folket (namnet i någons intryck)
 const personNamn = (s: State, id: number) => byId(s, id)?.name ?? s.people.flatMap(p => p.intryck ?? []).find(e => e.om === id)?.namn ?? '';
@@ -171,22 +177,34 @@ export interface LagForslag { fr: Fraga; prio: number; varfor: string }
 export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[] = [
   // ett påbud är en fråga med ett eller flera tal (steg 12.1.27, PABUD_FRAGOR): den som får lägga fram föreslår alla talen så som hen
   // själv vill ha dem, när något av dem skiljer sig nog från det som gäller
-  { id: 'pabud', lista: (s, p) => PABUD_FRAGOR.filter(f => (framFor(s, f.id) ?? ledareOf(s)) === p).flatMap(f => {
+  // ett påbud (steg 12.1.27 och 15.4.1): den som får lägga fram det (fram på påbudets rad) och vars åsikt ligger minst ROST.skillnad från
+  // det som gäller föreslår steget närmast sin åsikt, ett tal i taget. Prioriteten är stegets längd gånger påbudets allvar
+  { id: 'pabud', lista: (s, p) => PABUD_FRAGOR.filter(f => PABUD[f.tal[0]!].kan?.(s) !== false && farLaggaFram(s, p, pabudFram(f))).flatMap(f => { // kan: det påbudet verkar i finns (steg 15.4.2)
     // ett påbud som pekar ut en person (tystnaden, steg 10.4.10): en annan person börjar från noll
     const o = pabudOm(s, f, p);
     if (!o) return [];
-    const pd = o.om === undefined ? {} : { om: o.om, namn: personNamn(s, o.om) }, nya: Record<string, number> = {};
-    let d = 0;
-    for (const k of f.tal) { const ny = PABUD[k].asikt(s, p, o.om); nya[k] = Math.round(ny * 100) / 100; d = Math.max(d, Math.abs(ny - pabudFran(s, k, o.om))); }
-    return d >= ROST.skillnad ? [{ fr: { f: 'pabud', d: { k: f.id, ...nya, ...pd }, fram: p.id }, prio: d, varfor: `${p.name} vill ändra påbudet om ${f.namn.toLowerCase()}${o.om !== undefined ? ` om ${pd.namn}` : ''}` }] : [];
+    const pd = o.om === undefined ? {} : { om: o.om, namn: personNamn(s, o.om) };
+    const forslag = (tal: readonly Pabud[]): LagForslag[] => {
+      const nya: Record<string, number> = {};
+      let prio = 0;
+      for (const k of tal) {
+        const d = PABUD[k], egen = pabudAsikt(s, p, k, o.om), fran = pabudFran(s, k, o.om), steg = pabudSteg(d, egen);
+        nya[k] = steg;
+        if (Math.abs(egen - fran) >= ROST.skillnad) prio = Math.max(prio, Math.abs(steg - fran) * (d.allvar ?? PAB.allvar));
+      }
+      if (prio <= 0) return [];
+      const hav = tal.every(k => nya[k] === 0), namn = f.tal.length > 1 && tal.length === 1 ? `${f.namn.toLowerCase()} (${PABUD[tal[0]!].namn.toLowerCase()})` : f.namn.toLowerCase();
+      return [{ fr: { f: 'pabud', d: { k: f.id, ...nya, ...pd }, fram: p.id }, prio, varfor: `${p.name} vill ${hav ? 'häva' : 'ändra'} påbudet om ${namn}${o.om !== undefined ? ` om ${pd.namn}` : ''}` }];
+    };
+    return f.forSig ? f.tal.flatMap(k => forslag([k])) : forslag(f.tal);
   }) },
   { id: 'nylag', lista: (s, p) => knows(p, 'lag') ? Object.keys(LAGAR).flatMap(id => {
-    if (lagGaller(s, id) || LAGAR[id].kan?.(s) === false || (LAGAR[id].tek && !knows(p, LAGAR[id].tek!)) || LAGAR[id].rost(s, p).v <= 0) return [];
+    if (!farLaggaFram(s, p, LAGAR[id].fram) || lagGaller(s, id) || LAGAR[id].kan?.(s) === false || (LAGAR[id].tek && !knows(p, LAGAR[id].tek!)) || LAGAR[id].rost(s, p).v <= 0) return [];
     const full = lagarNu(s).length >= lagTak(s) ? LAG.fullt : 1;
     return [{ fr: { f: 'nylag', d: { id }, fram: p.id }, prio: LAGAR[id].prio(s) * full, varfor: LAGAR[id].om ? `${p.name} vill ha en lag efter ${LAGAR[id].om}` : `${p.name} tycker att byn behöver en lag` }];
   }) : [] },
   // ett tal i en lag som gäller (steg 10.5.4): den som får lägga fram föreslår platsen i stegen närmast sitt eget
-  { id: 'lagtal', lista: (s, p) => lagarNu(s).flatMap(l => Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => {
+  { id: 'lagtal', lista: (s, p) => lagarNu(s).filter(l => farLaggaFram(s, p, LAGAR[l.id].fram)).flatMap(l => Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => {
     const iE = talPlats(d, d.vill(s, p)), iO = d.stege.indexOf(lagTalRa(s, l.id, k));
     return iE !== iO ? [{ fr: { f: 'lagtal', d: { id: l.id, k, v: d.stege[iE] }, fram: p.id }, prio: clamp(Math.abs(iE - iO) / 3, 0, 1), varfor: `${p.name} vill ändra ${d.namn} i lagen ${LAGAR[l.id].namn.toLowerCase()}` }] : [];
   })) },
@@ -196,7 +214,7 @@ export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[]
     const ny = ledarStraff(s, p, l.id), d = Math.abs(STEGEN.indexOf(ny) - STEGEN.indexOf(l.straff));
     return ny !== l.straff ? [{ fr: { f: 'lagstraff', d: { id: l.id, ny }, fram: p.id }, prio: clamp(d / 3, 0, 1), varfor: `${p.name} vill ha ett ${STEGEN.indexOf(ny) > STEGEN.indexOf(l.straff) ? 'hårdare' : 'mildare'} straff i lagen ${LAGAR[l.id].namn.toLowerCase()}` }] : [];
   }) },
-  { id: 'bortlag', lista: (s, p) => lagarNu(s).flatMap(l => {
+  { id: 'bortlag', lista: (s, p) => lagarNu(s).filter(l => farLaggaFram(s, p, LAGAR[l.id].fram)).flatMap(l => {
     const v = LAGAR[l.id].rost(s, p).v, nara = lagarNu(s).length >= lagTak(s) - 1 ? LAG.naraTak : 0;
     return v < 0 ? [{ fr: { f: 'bortlag', d: { id: l.id }, fram: p.id }, prio: -v * LAG.bortVikt + nara, varfor: `${p.name} tycker illa om lagen` }] : [];
   }) },
