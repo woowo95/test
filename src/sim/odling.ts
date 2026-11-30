@@ -362,16 +362,24 @@ export function faltSite(s: State, w: number, n: number, utanStrak = false, vatt
   c.m.set(key, at);
   return at;
 }
+// avståndet till byn från mitten av ett fälts första rad med bredden b vars första ruta är i (utanforByn för punkten x + b / 2,
+// y + 0.5), sparat med området, eftersom det bara beror på området och sökningarna prövar samma rutor om och om igen
+const mittUt = new WeakMap<object, Map<number, Float64Array>>();
+function radUt(s: State, o: ReturnType<typeof omrade>, b: number) {
+  let m = mittUt.get(o); if (!m) mittUt.set(o, m = new Map());
+  let a = m.get(b); if (!a) m.set(b, a = new Float64Array(W * H).fill(NaN));
+  return (x: number, y: number) => { const i = y * W + x, v = a![i]; return v === v ? v : (a![i] = utanforByn(s, x + b / 2, y + 0.5)); };
+}
 function hittaSite(s: State, w: number, n: number, utanStrak: boolean, vatten: number) {
   const land = vatten ? djupOf(s.seed).land : undefined;
   const o = omrade(s), gr = byGrans(s), g = groundOf(s), rader = Math.ceil(n / w), b = Math.min(w, n);
   const R = ODLING.faltTill + w + rader + 1;
   let best: { x: number; y: number } | undefined, bs = Infinity;
   // om en ruta är fri sparas första gången den prövas (0: inte prövad, 1: fri, 2: inte fri); inget i byn ändras under sökningen
-  const yxa = nTools(s, 'yxa') > 0, upp = upptagna(s), fri = new Uint8Array(W * H);
+  const yxa = nTools(s, 'yxa') > 0, upp = upptagna(s), fri = new Uint8Array(W * H), ut = radUt(s, o, b);
   const friRuta = (x: number, y: number) => { const i = y * W + x; return (fri[i] ||= rutaFri(s, gr, x, y, yxa, upp) ? 1 : 2) === 1; };
   for (let y = Math.max(0, o.y0 - R); y <= Math.min(H - 1, o.y1 + R); y++) for (let x = Math.max(0, o.x0 - R); x <= Math.min(W - 1, o.x1 + R); x++) {
-    const mx = x + b / 2, my = y + 0.5, u0 = utanforByn(s, mx, my), u = u0 + JORD.vattenKost * Math.min(djupOf(s.seed).land[y * W + x], JORD.vattenMax); // ett fält nära vatten är värt mer (steg 9.7.4)
+    const u0 = ut(x, y), u = u0 + JORD.vattenKost * Math.min(djupOf(s.seed).land[y * W + x], JORD.vattenMax); // ett fält nära vatten är värt mer (steg 9.7.4)
     if (u0 > ODLING.faltTill || u >= bs) continue; // längre bort än den bästa hittills: blir aldrig bättre
     const ny = { x, y, w, dir: faltRiktning(s, y), n } as Falt;
     let ok = true, unga = 0, vd = Infinity;
