@@ -61,7 +61,7 @@ export function straffSteg(s: State, k: number, d: number) {
 export interface LagDef { fram?: Framlaggare; /* vem som får lägga fram lagen (steg 15.4.1): alla i styret om raden inte säger något */ namn: string; sym: string; text: string; straff: number; brott?: HandelseTyp[]; hardare?: Partial<Record<HandelseTyp, number>>; prio(s: State): number; rost(s: State, p: Person): { v: number; why: string }; kan?(s: State): boolean; tek?: string; om?: string; tal?: Record<string, LagTalDef> }
 // ett tal i en lag (steg 10.5.4): stegen av tillåtna värden, värdet från början och det var och en vill ha. 0 i stegen kan betyda
 // ingen, och ingen är då värt `ingen` (0 för en undre gräns, Infinity för en övre)
-export interface LagTalDef { namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
+export interface LagTalDef { fram?: Framlaggare; /* vem som får lägga fram talet (steg 15.4.3): som lagen om det saknas */ namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
   stege: number[]; start: number; ingen?: number; vill(s: State, p: Person): number; visa(v: number): string }
 const talEff = (d: LagTalDef, v: number) => v === 0 && d.ingen !== undefined ? d.ingen : v;
 // platsen i stegen som ligger närmast värdet x
@@ -185,7 +185,8 @@ export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[]
     return [{ fr: { f: 'nylag', d: { id }, fram: p.id }, prio: LAGAR[id].prio(s) * full, varfor: LAGAR[id].om ? `${p.name} vill ha en lag efter ${LAGAR[id].om}` : `${p.name} tycker att byn behöver en lag` }];
   }) : [] },
   // ett tal i en lag som gäller (steg 10.5.4): den som får lägga fram föreslår platsen i stegen närmast sitt eget
-  { id: 'lagtal', lista: (s, p) => lagarNu(s).filter(l => farLaggaFram(s, p, LAGAR[l.id].fram)).flatMap(l => Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => {
+  { id: 'lagtal', lista: (s, p) => lagarNu(s).flatMap(l => Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => {
+    if (!farLaggaFram(s, p, d.fram ?? LAGAR[l.id].fram)) return [];
     const iE = talPlats(d, d.vill(s, p)), iO = d.stege.indexOf(lagTalRa(s, l.id, k));
     return iE !== iO ? [{ fr: { f: 'lagtal', d: { id: l.id, k, v: d.stege[iE] }, fram: p.id }, prio: clamp(Math.abs(iE - iO) / 3, 0, 1), varfor: `${p.name} vill ändra ${d.namn} i lagen ${LAGAR[l.id].namn.toLowerCase()}` }] : [];
   })) },

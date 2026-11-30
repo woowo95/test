@@ -26,10 +26,11 @@ import { foodOf } from './lager';
 import { radKrok } from './radtal';
 import { ambeteKrok, sattFlyttSkal } from './flyttskal';
 import { kronika } from './historik';
-import { Sed, drarSed, influence } from './seder';
+import { Sed, drarSed, duty, influence } from './seder';
 import { knows } from './teknik';
 import { Bevis, HANDELSER, HandelseTyp, allmant, anseende, asiktOm, handelse, ryktbarhet, vittnen } from './rykten';
-import { ISTID, ageIndex, hourOf, isLight, kallTid } from './tid';
+import { ISTID, ageIndex, dygnKvarAvIstid, dygnTillIstid, hourOf, isLight, kallTid } from './tid';
+import { foodDays } from './ekonomi';
 import { temperature, vaderNu } from './vader';
 import { notis } from './notiser';
 import { BYGGNADER, homeless } from './byggnader';
@@ -101,6 +102,12 @@ export const PAB = balans('pabud', {
   // hersirens påbud (steg 15.4.2): Vapenandelen gör vapnens värde i projekten 1 + vapen × påbudet gånger så stort, och Mönstring
   // poängen för att öva vid träningsdockan och bågmålet 1 + monstring × påbudet gånger så stor (15.5.1)
   vapen: 0.6, monstring: 0.6,
+  // Påbud som säger inte (steg 15.4.3): poängen för det förbjudna blir 1 − lyder × styrkan × lydnaden gånger så stor. Lydnaden är
+  // pliktkänslan gånger hur väl byn lyder, som utan lagen om påbuden är legitimiteten gånger lydLeg
+  lyder: 0.85, lydLeg: 0.6,
+  // förvaltarens påbud (steg 15.4.3): Ransonering flyttar gränsen för att äta till 1 − ranson × påbudet av den vanliga; Handel över noll
+  // gör poängen för att handla 1 + handel × påbudet gånger så stor. Bristen för Ransonering är full i istiden och noll ransonFore dygn före
+  ranson: 0.4, handel: 0.5, ransonFore: 2,
 });
 export const FORM = balans('form', {
   starkt: 0.7, lut: 0.25, mitt: 0.1, // gränserna mellan styrelseformerna, i sederna (steg 8.3.7)
@@ -204,7 +211,9 @@ export const VAGSKALAR: { id: string; sed?: Sed; namn: string; steg?: string }[]
 export type Framlaggare = 'alla' | readonly string[]; // 'alla' i styret, eller 'ledaren' och posterna i MINISTRAR (rost.ts)
 export interface PabudVerkan { text: string; tal(s: State): number; hall?: -1 }
 export interface PabudDef { namn: string; text: string; sed?: Sed; grupp?: string; asikt?: (s: State, l: Person, om?: number) => number; vem?: (s: State, l: Person) => number | undefined;
-  min?: 0; kan?: (s: State) => boolean; lagen?: readonly string[]; verkan?: PabudVerkan; kostnad?: number; kostar?: -1; allvar?: number; brist?: (s: State) => number; hall?: -1; fram?: Framlaggare; hav?: string; sym?: string }
+  min?: 0; kan?: (s: State) => boolean; lagen?: readonly string[]; verkan?: PabudVerkan; kostnad?: number; kostar?: -1; allvar?: number; brist?: (s: State) => number; hall?: -1; fram?: Framlaggare; hav?: string; sym?: string;
+  poang?: { rader: readonly string[]; faktor: number }; // över noll: poängen för raderna i valet (ARBETEN) blir 1 + faktor × påbudet gånger så stor
+  forbjuder?: { rader: readonly string[]; styrka?: (v: number) => number; grans?: true } } // grans: påbudet flyttar en gräns (ransoneringen och fastan flyttar mättnaden man äter vid) i stället för poängen // Påbud som säger inte (steg 15.4.3): raderna påbudet säger inte om, och styrkan vid talet v (0 till 1)
 const PDEF = {
   matlager: { grupp: 'forrad', namn: 'Mat', text: 'Hur många dygn mat byn ska ha i förrådet innan den slappnar av', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, fram: ['ledaren', 'forvaltare'], verkan: { text: 'Dygnen mat som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('mat', pabud(s, 'matlager')) } },
   vedlager: { grupp: 'forrad', namn: 'Ved', text: 'Hur många dygn ved byn ska ha i förrådet', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Dygnen ved som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('ved', pabud(s, 'vedlager')) } },
@@ -226,6 +235,13 @@ const PDEF = {
   hirdhus: { namn: 'Bygg hirdhus', text: 'Om byn ska bygga ett hirdhus', min: 0, lagen: ['Nej', 'Ja'], fram: ['hersir'],
     kan: (): boolean => 'hirdhus' in BYGGNADER,
     brist: (s: State): number => byHotKrok.f(s) * ickeKrigare(s), verkan: { text: 'Gånger så akut är hirdhuset', tal: (s: State): number => pabudGanger(s, 'hirdhus', 1) } },
+  // förvaltarens påbud (steg 15.4.3): Ransonering säger inte om att äta innan gränsen (behov.ts), Handel under noll inte om handeln
+  ranson: { namn: 'Ransonering', text: 'Hur länge man väntar innan man äter', min: 0, lagen: ['Ingen', 'Lätt', 'Sträng'], fram: ['forvaltare'], allvar: 1, kostnad: 3, hav: 'Häv ransoneringen',
+    brist: (s: State): number => ransonBrist(s), forbjuder: { rader: ['ata', 'maltid'], grans: true },
+    verkan: { text: 'Mättnaden man väntar till innan man äter, av den vanliga', hall: -1, tal: (s: State): number => 1 - PAB.ranson * pabud(s, 'ranson') } },
+  handel: { namn: 'Handel', text: 'Hur gärna byn handlar med handlarna', lagen: ['Stängd', 'Försiktig', 'Som byn vill', 'Öppen'], fram: ['forvaltare'], allvar: 0.4, kostnad: 1, kostar: -1, hall: -1,
+    brist: (s: State): number => gastIntryck(s), poang: { rader: ['handla', 'handelVara'], faktor: PAB.handel }, forbjuder: { rader: ['handla', 'handelVara'] },
+    verkan: { text: 'Gånger så stor lust att handla', tal: (s: State): number => { const v = pabud(s, 'handel'); return v > 0 ? 1 + PAB.handel * v : 1 - PAB.lyder * -v * (s.styre?.lyder ?? 0); } } },
   // hånet (steg 4.3.2.3, framtradande.ts): en ledare med låg empati förbjuder att man hånar hen när man uppträder
   han: { namn: 'Hån mot ledaren', /* steg 11.1.29 */ text: 'Om den som uppträder får håna ledaren', asikt: (s, l) => clamp((stat(l, 'empati', s.now) - PAB.hanEmp) / PAB.hanDiv, -1, 1), allvar: 1, verkan: { text: 'Chansen att den som uppträder hånar ledaren', tal: (s: State): number => hanTillat(s) } },
   // tystnaden (steg 10.4.10): en person, levande eller död, som inte ska nämnas
@@ -291,6 +307,60 @@ export function pabudAsikt(s: State, p: Person, k: Pabud, om?: number) {
 }
 // hur mycket ett påbud ändrar talet där det verkar: 1 + faktor × påbudet (Påbudens lägen och verkan)
 export const pabudGanger = (s: State, k: Pabud, faktor: number) => 1 + faktor * pabud(s, k);
+// ---------- Påbud som säger inte (steg 15.4.3) ----------
+// styrkan: hur långt påbudet står åt det håll som säger inte, från 0 till 1 (från 0: talet; från −1: under noll)
+export const forbudStyrka = (d: PabudDef, v: number) => d.forbjuder ? clamp(d.forbjuder.styrka?.(v) ?? (pabudMin(d) === 0 ? v : -v), 0, 1) : 0;
+// lydnaden: pliktkänslan gånger hur väl byn lyder (räknas med styrets takt, stepStyre)
+export const lydnad = (s: State, p: Person) => duty(s, p) * (s.styre?.lyder ?? 0);
+// raderna i valet och påbuden som nämner dem, en gång per register
+let radPabud: { n: number; m: Map<string, Pabud[]> } | undefined;
+function pabudForRad(id: string) {
+  if (radPabud?.n !== PABUD_LIST.length) {
+    const m = new Map<string, Pabud[]>();
+    for (const k of PABUD_LIST) { const d: PabudDef = PABUD[k]; for (const r of new Set([...(d.poang?.rader ?? []), ...(d.forbjuder?.rader ?? [])])) m.set(r, [...(m.get(r) ?? []), k]); }
+    radPabud = { n: PABUD_LIST.length, m };
+  }
+  return radPabud.m.get(id);
+}
+// hur mycket påbuden ändrar poängen för raden id i valet för p: det påbudet uppmuntrar blir större, det det säger inte om mindre
+export function pabudPoang(s: State, p: Person, id: string) {
+  const ks = pabudForRad(id);
+  if (!ks || !s.styre) return 1;
+  let f = 1;
+  for (const k of ks) {
+    const d: PabudDef = PABUD[k], v = pabud(s, k);
+    if (v > 0 && d.poang?.rader.includes(id)) f *= 1 + d.poang.faktor * v;
+    if (d.forbjuder?.rader.includes(id) && !d.forbjuder.grans) { const st = forbudStyrka(d, v); if (st > 0) f *= 1 - PAB.lyder * st * lydnad(s, p); }
+  }
+  return f;
+}
+// gränsen för att äta under Ransoneringen (steg 15.4.3), av den vanliga: 1 − ranson × påbudet, så mycket som p lyder
+export const ransonGrans = (s: State, p: Person) => s.styre ? 1 - PAB.ranson * forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) * PAB.lyder * lydnad(s, p) : 1;
+// den som äter över den gräns påbudet säger bryter mot det
+export const atBrott = (s: State, p: Person, hungrig: number) => { if (s.styre && p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); } };
+// p gör det ett påbud säger inte om: tanken Bröt mot påbudet. Svarar med påbudet, eller undefined
+export function pabudBrott(s: State, p: Person, id: string): Pabud | undefined {
+  const ks = pabudForRad(id);
+  if (!ks || !s.styre) return undefined;
+  for (const k of ks) if (PABUD[k].forbjuder?.rader.includes(id) && forbudStyrka(PABUD[k], pabud(s, k)) > 0) { tanke(p, 'brotPabud', s.now); count(s, 'pabud_brott'); return k; }
+  return undefined;
+}
+// Ransonering (steg 15.4.3): hur stor del av det som är kvar av istiden förrådet inte räcker till, gånger hur nära istiden är
+export function ransonBrist(s: State) {
+  const fore = dygnTillIstid(s), nara = clamp(1 - fore / PAB.ransonFore, 0, 1);
+  return nara > 0 ? clamp(1 - foodDays(s) / Math.max(0.5, dygnKvarAvIstid(s)), 0, 1) * nara : 0;
+}
+// intrycken tjuv och våldsam om gäster och handlare i byn (bristen för Handel och Gäster och främlingar): summan av de vuxnas
+// intryck, delat med de vuxna
+export function gastIntryck(s: State) {
+  let n = 0, v = 0;
+  for (const p of living(s)) {
+    if (p.gast || ageOf(p, s.now) < ALDER.vuxen) continue;
+    n++;
+    for (const e of p.intryck ?? []) if ((e.k === 'tjuv' || e.k === 'valdsam') && byId(s, e.om)?.gast) v += e.v * (e.c ?? 1);
+  }
+  return n ? clamp(v / n, 0, 1) : 0;
+}
 // den som påbudet pekar ut (tystnaden): undefined när påbudet inte pekar ut någon, null när ledaren inte har någon att peka ut
 export function pabudOm(s: State, f: PabudFraga, l: Person): { om?: number } | null {
   const vem = (PABUD[f.tal[0]!] as PabudDef).vem;
@@ -340,6 +410,7 @@ export interface Styre {
   kyrka?: number; kyrkaVikt?: number; // översteprästens välsignelse (1) eller fördömelse (−1) och vad den är värd (steg 8.6.16)
   hanForbud?: boolean; // förbudet mot hån (steg 8.3.13); det gäller ledaren det handlade om och upphör när ledaren byts (fynd 491)
   tystnad?: { id: number; namn: string }; // den påbudet om tystnad gäller (steg 10.4.10)
+  lyder?: number; // hur väl byn lyder påbuden (steg 15.4.3), räknat med styrets takt
   lagar?: Lag[]; nedrostat?: Record<string, number>; // lagarna och det som nyss röstats ned (system 8.4, lagar.ts)
 }
 // en rättegång (steg 3.10.17): det som behövs för att visa den. Texten skrivs när den visas (rattegang nedan), med domens timme
@@ -729,6 +800,8 @@ export function rattegang(s: State, r: Rattegang) {
   };
 }
 
+// hur väl byn lyder påbuden (steg 15.4.3): legitimiteten gånger PAB.lydLeg
+export const byLyder = (s: State) => legitimitet(s).v * PAB.lydLeg;
 // ---------- kvällen (raderna kvällen före styret och styrets kväll i TAKTER, en gång per dygn kl. STR.timme) ----------
 // (klockslaget frågas ändå: en rad räknas direkt när en by laddas eller klockan flyttas, och kvällen ska vara på kvällen)
 const kvall = (s: State) => Math.floor(hourOf(s.now)) === STR.timme;
@@ -763,6 +836,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   // de andra skalorna låses upp när det de styr finns i byn (steg 8.4.11–8.4.13)
   if (!s.styre!.oppna.includes('krig') && (s.stat?.rovarstrid ?? 0) + (s.stat?.vargstrid ?? 0) > 0) oppnaSed(s, 'krig');
   if (!s.styre!.oppna.includes('natur') && (s.fallda ?? 0) > 0) oppnaSed(s, 'natur');
+  s.styre!.lyder = byLyder(s); // hur väl byn lyder påbuden (Påbud som säger inte, steg 15.4.3)
   missnojeTimme(s, h);
 }
 // skammen: den straffade håller sig undan bordet och elden (val.ts)
