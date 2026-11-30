@@ -69,3 +69,28 @@ SCENARIER.lurlag = {
     ];
   },
 };
+
+SCENARIER.framlotten = {
+  text: 'Steg 15.4.10: varje kväll lottas vem som lägger fram bland framläggarna som har något över tröskeln, vägd med var och ens vikt i styret, och den som lottas lägger fram det hen själv vill mest. Vid Envälde lägger ledaren fram nästan alla kvällar, i mitten lägger ministrarna fram oftare med mer Sammanhållning, och vid Allmogen lägger flera olika fram',
+  kor: () => {
+    const { s, v, l } = medLedare(), m1 = v[1]!, m2 = v[2]!;
+    klockan(s);
+    for (const p of v) p.pot.empati = 16; // alla vill ha lagen mot stöld
+    (s.stat ??= {}).rykte_stold = 10;
+    s.styre!.ministrar = { domare: m1.id, krigshovding: m2.id };
+    const lotta = (n = 200) => { const c = new Map<number, number>(); for (let i = 0; i < n; i++) { const f = SIM.lottaFram(s); if (f?.fr.fram !== undefined) c.set(f.fr.fram, (c.get(f.fr.fram) ?? 0) + 1); } return c; };
+    const andelAv = (c: Map<number, number>, ids: number[]) => ids.reduce((a, id) => a + (c.get(id) ?? 0), 0) / Math.max(1, [...c.values()].reduce((a, x) => a + x, 0));
+    s.seder.v.rang = 1; const envalde = andelAv(lotta(), [l.id]);
+    s.seder.v.rang = 0; s.seder.v.gemenskap = -0.5; s.now += SIM.HOUR; const lag = andelAv(lotta(), [m1.id, m2.id]);
+    s.seder.v.gemenskap = 1; s.now += SIM.HOUR; const hog = andelAv(lotta(), [m1.id, m2.id]);
+    s.seder.v.rang = -0.6; s.seder.v.gemenskap = 0; s.now += SIM.HOUR; const allmoge = lotta();
+    const ett = SIM.lottaFram(s), egen = ett && SIM.egetForslag(s, SIM.byId(s, ett.fr.fram!)!);
+    const pct = (x: number) => `${Math.round(x * 100)} %`;
+    return [
+      [`vid Envälde lägger ledaren fram nästan alla kvällar (${pct(envalde)})`, envalde >= 0.95],
+      [`i mitten lägger ministrarna fram oftare med mer Sammanhållning (${pct(lag)} → ${pct(hog)})`, hog > lag + 0.1 && lag > 0],
+      [`vid Allmogen lägger flera olika fram (${allmoge.size} personer)`, allmoge.size >= 3],
+      [`den som lottas lägger fram det hen själv vill mest (${ett?.varfor ?? '-'})`, !!ett && !!egen && SIM.nyckelFor(ett.fr) === SIM.nyckelFor(egen.fr)],
+    ];
+  },
+};

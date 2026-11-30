@@ -5,7 +5,7 @@ import { HOUR, Person, State } from './typer';
 import { byId } from './folk';
 import { notis } from './notiser';
 import { balans } from './balans';
-import { clamp } from './slump';
+import { clamp, rnd } from './slump';
 import { ALDER, ageOf, count, living, log, relKey } from './folk';
 import { kronika } from './historik';
 import { FRAGOR, ROST, Fraga, framFor, rostaOm, vikter } from './rost';
@@ -30,6 +30,7 @@ export const LAG = balans('lag', {
   allmoge: -0.1, // under den här får vem som helst med inflytande över inflytande
   inflytande: 1, // den gränsen
   troskel: 0.25, // inget tas upp under den här prioriteten (steg 8.4.5)
+  lottMin: 0.01, // en framläggare utan vikt i styret har ändå så här stor lott (steg 15.4.10)
   nedrostat: 3, // det som röstats ned tas inte upp igen på så här många dygn (år i spelet)
   dagsverke: 1.5, // så många gånger fler bygger med en lag om dagsverken
   plikt: 0.2, // arbetsplikten höjer viljan att arbeta för byn så här mycket
@@ -186,15 +187,32 @@ export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[]
     return v < 0 ? [{ fr: { f: 'bortlag', d: { id: l.id }, fram: p.id }, prio: -v * LAG.bortVikt + nara, varfor: `${p.name} tycker illa om lagen` }] : [];
   }) },
 ];
-const nyckel = (fr: Fraga) => fr.f + ':' + JSON.stringify(fr.d);
-// en kväll: den som får lägga fram väljer ur sin egen lista, och det med högst prioritet tas upp
-export function tasUppKvall(s: State) {
-  const st = styreAv(s), ned = (st.nedrostat ??= {});
+export const nyckelFor = (fr: Fraga) => fr.f + ':' + JSON.stringify(fr.d); // samma fråga
+const nyckel = nyckelFor;
+// det p själv helst vill lägga fram: det med högst prioritet i hens egen lista, över tröskeln och inte nyss nedröstat
+export function egetForslag(s: State, p: Person): LagForslag | undefined {
+  const ned = styreAv(s).nedrostat ?? {};
   let bast: LagForslag | undefined;
-  for (const p of framlaggare(s)) for (const r of TAS_UPP) for (const f of r.lista(s, p)) {
+  for (const r of TAS_UPP) for (const f of r.lista(s, p)) {
     if (f.prio < LAG.troskel || (ned[nyckel(f.fr)] ?? 0) > s.now) continue;
     if (!bast || f.prio > bast.prio) bast = f;
   }
+  return bast;
+}
+// lotten (steg 15.4.10): bland framläggarna (framlaggare, vem som får lägga fram) som har något över tröskeln lottas en, vägd med
+// var och ens vikt i styret, och den lägger fram det hen själv prioriterar högst. Lotten dras med byns följd lott
+export function lottaFram(s: State): LagForslag | undefined {
+  const andel = new Map(vikter(s).map(x => [x.p, x.andel]));
+  const kand = framlaggare(s).flatMap(p => { const f = egetForslag(s, p); return f ? [{ f, w: Math.max(andel.get(p) ?? 0, LAG.lottMin) }] : []; });
+  if (kand.length < 2) return kand[0]?.f;
+  let x = rnd(s, 'lott') * kand.reduce((a, k) => a + k.w, 0);
+  for (const k of kand) if ((x -= k.w) < 0) return k.f;
+  return kand[kand.length - 1].f;
+}
+// en kväll: lotten avgör vem som lägger fram, och det hen vill tas upp
+export function tasUppKvall(s: State) {
+  const st = styreAv(s), ned = (st.nedrostat ??= {});
+  const bast = lottaFram(s);
   if (!bast) return false;
   const gick = rostaOm(s, bast.fr);
   if (!gick) ned[nyckel(bast.fr)] = s.now + LAG.nedrostat * 24 * HOUR;
