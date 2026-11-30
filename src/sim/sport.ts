@@ -29,6 +29,8 @@ import { snoPaMarken } from './vader';
 import { balans } from './balans';
 import { notis } from './notiser';
 import { och, tal } from './ord';
+import { berattelse } from './berattelser';
+import { matchSkrall } from './matchber';
 import { STRID } from './strid';
 import { EFTER } from './efterstrid';
 // kampen i brottningen är slut: ringen är ledig igen (steg 10.1.7)
@@ -150,7 +152,12 @@ function matchMinne(s: State, d: SportDef, m: Match, har: Person[], v: Map<Perso
   if (vinnLag !== undefined) mm.vinnLag = vinnLag;
   if (pris) mm.pris = pris;
   const pub = publiken(s, m); if (pub.length) mm.publik = pub.map(q => ({ id: q.id, namn: q.name }));
-  const text = vinnLag !== undefined ? `Laget med ${och(har.filter(q => m.lag?.[q.id] === vinnLag).map(q => q.name))} vann ${d.best}.` : vinn ? `${vinn.name} vann ${d.best}.` : `Det blev ingen ${d.namn.toLowerCase()}: det kom för få.`, ids = har.map(q => q.id);
+  const sk = matchSkrall(mm), ensam = !!vinn && vinnLag === undefined; // notisens mall (steg 15.2.13)
+  const text = berattelse(s, 'n_match', mm.nr, {
+    best: d.best, sport: d.namn.toLowerCase(), installd: !vinn, ensam, antal: har.length,
+    ...vinnLag !== undefined ? { laget: och(har.filter(q => m.lag?.[q.id] === vinnLag).map(q => q.name)) } : {},
+    ...ensam ? { vinnare: vinn!.name, forlorare: har.find(q => q !== vinn)?.name, skrall: sk.skrall, bast: sk.bast?.namn, publik: och(pub.map(q => q.name)), nPub: pub.length } : {},
+  }), ids = har.map(q => q.id);
   const ptext = pris?.fick !== undefined ? ` Det var en tävling, och ${pris.fick === pris.av ? `${pris.avNamn} behöll sitt pris, ${pris.sak}` : `${pris.fickNamn} fick ${pris.avNamn}s ${pris.sak}`}.` : pris ? ` Det var en tävling, men ${pris.avNamn}s ${pris.sak} fanns inte kvar.` : '';
   log(s, text + ptext, 'world', ids).match = mm.nr;
   notis(s, 'match', text + ptext, ids, { x: m.x, y: m.y }, { match: mm.nr });

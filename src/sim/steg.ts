@@ -42,7 +42,7 @@ import { stepFlod } from './flod';
 import { tornadoSteg } from './tornado';
 import { fallTanke, plantaSatt, plantaUppgravd, skogFoljdTimme, vindfallen } from './skogsvard';
 import { askaSteg, brandHetta, blixtTimme, brandSteg, snoSmalt, brinnerSteg, hjalpaKlar, slackaFram, slackaFylld, slackaSigKlar, slackaSteg } from './brand';
-import { loggBer, stepBerattelser } from './berattelser';
+import { berattelse, loggBer, stepBerattelser } from './berattelser';
 import { UTBROTT_ACTS, moodOf, stepHumor, utbrottKlar } from './humor';
 import { glomRykten, stepRykten } from './rykten';
 import { STR, kvallForeStyret, stepStyre, styretsKvall } from './styre';
@@ -890,7 +890,7 @@ function pregnancy(s: State, p: Person, a: number, pop: number, dtSec: number) {
   else if (p.pregnantSince !== undefined) { if (now - p.pregnantSince > STEG.dragtid * DAY) borjaForlossning(s, p); }
   else if (p.sex === 'k' && p.partner !== undefined && a >= ALDER.gravFran && a <= ALDER.gravTill && (!p.lastBirth || now - p.lastBirth > STEG.mellanFodslar * DAY)) {
     const f = fodVilja(pop, foodDays(s), barnMat(s, pop), s.seder.v.barn);
-    if (chance(s, STEG.chans * f / 86400, dtSec, 'halsa', p)) { p.pregnantSince = now; p.pregnantBy = p.partner; notis(s, 'gravid', `${p.name} väntar barn.`, [p.id]); }
+    if (chance(s, STEG.chans * f / 86400, dtSec, 'halsa', p)) { p.pregnantSince = now; p.pregnantBy = p.partner; notis(s, 'gravid', berattelse(s, 'n_gravid', p.id, { namn: p.name, partner: byId(s, p.partner)?.name, forsta: !s.people.some(q => q.mother === p.id) }), [p.id]); } // notisens mall (steg 15.2.13)
   }
 }
 

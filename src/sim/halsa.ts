@@ -162,8 +162,8 @@ export const HALSA = balans('halsa', {
 
 // ---------- kroppsdelarna (registret) ----------
 // livsviktig = en mycket svår skada där dödar direkt; rorlighet och handighet = hur mycket delen betyder för gången och
-// händerna (summan över alla delar är 1)
-interface DelDef { namn: string; i: string; livsviktig?: true; rorlighet?: number; handighet?: number; syn?: number; horsel?: number; tal?: number; under?: string; ute?: true }
+// händerna (summan över alla delar är 1). utanBen = delen har inget ben som kan brytas (ögat, örat och det inre i bålen, steg 15.2.13)
+interface DelDef { namn: string; i: string; utanBen?: true; livsviktig?: true; rorlighet?: number; handighet?: number; syn?: number; horsel?: number; tal?: number; under?: string; ute?: true }
 export const KROPPSDELAR = {
   huvud: { namn: 'Huvud', i: 'huvudet', livsviktig: true },
   bal: { namn: 'Bål', i: 'bålen', livsviktig: true },
@@ -176,19 +176,19 @@ export const KROPPSDELAR = {
   fotV: { namn: 'Vänster fot', i: 'vänstra foten', rorlighet: 0.45, ute: true }, // med tårna 0,5
   fotH: { namn: 'Höger fot', i: 'högra foten', rorlighet: 0.45, ute: true },
   // de finare delarna (steg 8.2.1): en skada på delen under kan hamna här (finDel)
-  ogaV: { namn: 'Vänster öga', i: 'vänstra ögat', under: 'huvud', syn: 0.5 },
-  ogaH: { namn: 'Höger öga', i: 'högra ögat', under: 'huvud', syn: 0.5 },
-  oraV: { namn: 'Vänster öra', i: 'vänstra örat', under: 'huvud', horsel: 0.5, ute: true },
-  oraH: { namn: 'Höger öra', i: 'högra örat', under: 'huvud', horsel: 0.5, ute: true },
+  ogaV: { utanBen: true, namn: 'Vänster öga', i: 'vänstra ögat', under: 'huvud', syn: 0.5 },
+  ogaH: { utanBen: true, namn: 'Höger öga', i: 'högra ögat', under: 'huvud', syn: 0.5 },
+  oraV: { utanBen: true, namn: 'Vänster öra', i: 'vänstra örat', under: 'huvud', horsel: 0.5, ute: true },
+  oraH: { utanBen: true, namn: 'Höger öra', i: 'högra örat', under: 'huvud', horsel: 0.5, ute: true },
   kake: { namn: 'Käke', i: 'käken', under: 'huvud', tal: 1 },
   fingrarV: { namn: 'Fingrar på vänster hand', i: 'fingrarna på vänster hand', under: 'handV', handighet: 0.1, ute: true },
   fingrarH: { namn: 'Fingrar på höger hand', i: 'fingrarna på höger hand', under: 'handH', handighet: 0.1, ute: true },
   tarV: { namn: 'Tår på vänster fot', i: 'tårna på vänster fot', under: 'fotV', rorlighet: 0.05, ute: true },
   tarH: { namn: 'Tår på höger fot', i: 'tårna på höger fot', under: 'fotH', rorlighet: 0.05, ute: true },
-  hjarta: { namn: 'Hjärta', i: 'hjärtat', under: 'bal', livsviktig: true },
-  lungor: { namn: 'Lungor', i: 'lungorna', under: 'bal', livsviktig: true },
-  lever: { namn: 'Lever', i: 'levern', under: 'bal', livsviktig: true },
-  mage: { namn: 'Mage', i: 'magen', under: 'bal' },
+  hjarta: { utanBen: true, namn: 'Hjärta', i: 'hjärtat', under: 'bal', livsviktig: true },
+  lungor: { utanBen: true, namn: 'Lungor', i: 'lungorna', under: 'bal', livsviktig: true },
+  lever: { utanBen: true, namn: 'Lever', i: 'levern', under: 'bal', livsviktig: true },
+  mage: { utanBen: true, namn: 'Mage', i: 'magen', under: 'bal' },
 } satisfies Record<string, DelDef>;
 export type Kroppsdel = keyof typeof KROPPSDELAR;
 const DEL: Record<Kroppsdel, DelDef> = KROPPSDELAR;
@@ -475,7 +475,7 @@ const narOm = (nar: string, p: Person) => nar.replace(/(slog|straffade|sparkade)
 // riktning: hållet slaget gick, dit blodet stänker (steg B.67)
 // iStrid: såret kom i en strid, där striden själv avgör om delen huggs av (olyckshugget i strid.ts, steg 12.1.82)
 export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number, dod: Dodsorsak, nar: string, iStrid = false, riktning?: number): Dodsorsak | undefined {
-  d = finDel(s, p, d);
+  d = finDel(s, p, d, k);
   if (p.saknas?.includes(d)) d = (DEL[d].under as Kroppsdel | undefined) ?? 'bal'; // delen finns inte längre
   // en skråma där det redan finns ett likadant öppet sår gör det såret värre, och det blöder igen (steg B.10)
   p.skador ??= [];
@@ -501,8 +501,11 @@ export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number,
 }
 // skadan kan hamna på en av de finare delarna under den (steg 8.2.1). Scenarierna som prövar en skada på just en viss del stänger av det
 export const HALSA_PROV = { grov: false };
-function finDel(s: State, p: Person, d: Kroppsdel): Kroppsdel {
-  const fina = FINA[d];
+// Ett benbrott hamnar bara på en del med ben (steg 15.2.13): revbenen i bålen, inte hjärtat
+export const harBen = (d: Kroppsdel) => !DEL[d].utanBen;
+function finDel(s: State, p: Person, d: Kroppsdel, k?: SkadaTyp): Kroppsdel {
+  const fina = k === 'benbrott' ? FINA[d]?.filter(harBen) : FINA[d];
+  if (!fina?.length) return d;
   if (!fina || HALSA_PROV.grov || rnd(s, 'halsa', p) >= HALSA.finChans) return d;
   return fina[Math.floor(rnd(s, 'halsa', p) * fina.length)];
 }

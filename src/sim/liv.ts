@@ -1,10 +1,10 @@
 import { gen, goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
-import { antal, honom, och, talOrd } from './ord';
+import { antal, honom, och, tal, talOrd } from './ord';
 import { gastensPlatser, horOmGast, raknaBynVet } from './ort';
 import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
-import { kronikaBer, personFalt } from './berattelser';
+import { berattelse, kronikaBer, personFalt } from './berattelser';
 import { kronika } from './historik';
 import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, dodKrok, isParent, living, log, makeName, paKartan, newPerson, raddAkt, relKey, startSkills, uppkalladLogg } from './folk';
 import { pair, stallVagn } from './varld';
@@ -166,7 +166,10 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   if (p.gjort) p.gjort.t = {}; // de döda gör inget mer det senaste dygnet (steg 3.10.6)
   const a = Math.floor(ageOf(p, s.now));
   const aText = a < 1 ? 'som spädbarn' : `${a <= 12 ? talOrd(a) : a} år gammal`; // åldern med ord för de små (steg 12.1.120)
-  log(s, `${p.name} dog ${cause}, ${aText}.`, 'death', [p.id]); notis(s, 'dod', `${p.name} dog ${cause}, ${aText}.`, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
+  const kvar = s.people.filter(q => alive(q) && q !== p && (q.mother === p.id || q.father === p.id)).length, partner = p.partner !== undefined ? byId(s, p.partner) : undefined;
+  const lamnar = [...partner && alive(partner) ? [partner.name] : [], ...kvar ? [`${tal(kvar, true)} barn`] : []]; // den levande partnern och barnen (steg 15.2.13)
+  const dt = berattelse(s, 'n_dod', p.id, { namn: p.name, orsak: cause, alder: aText, efter: lamnar.length ? och(lamnar) : undefined, grundare: !!p.grundare });
+  log(s, dt, 'death', [p.id]); notis(s, 'dod', dt, [p.id], p.ute === undefined ? { x: Math.floor(p.x), y: Math.floor(p.y) } : undefined);
   count(s, 'doda'); count(s, 'dog ' + DODSORSAKER[orsak].text); if (efter) count(s, 'dog ' + efter.text); /* räknaren för sättet och för orsaken (steg 15.1.108) */ personNara(s, p, `${p.name} dog ${cause}, ${aText}.`, [], 'ont'); /* de som stod hen nära (steg 9.2.107) */ kronikaBer(s, a < 1 ? 'k_dogSpad' : 'k_dog', p.id, { ...personFalt(p), orsak: cause, orsakId: orsak, borta: p.ute !== undefined, forsta: s.stat?.doda === 1, alder: a <= 12 ? talOrd(a) : a, nar: orsak === 'olycka' && akt && NAR_AKT[akt] ? `när ${hen(p)} ${NAR_AKT[akt]}` : undefined, sorjer: sorjer(s, p), mor: byId(s, p.mother)?.name ?? 'Modern', partner: (q => q && alive(q) ? q.name : undefined)(byId(s, p.partner)), ...(n => ({ barn: n, barnOrd: talOrd(n) }))(s.people.filter(q => (q.mother === p.id || q.father === p.id) && alive(q)).length) });
   if (p.ute === undefined) nyKvarleva(s, 'kropp', p, p.name); // kroppen ligger kvar där hen dog (steg 8.5.1); den som dör på resan ligger inte på byns karta
   gravgava(s, p); // gravgåvan läggs undan innan arvet (steg 8.5.6)

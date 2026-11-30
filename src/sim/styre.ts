@@ -9,7 +9,7 @@ import { kartStridBorja, stridPagar } from './kartstrid';
 import { EFTER } from './efterstrid';
 import { kyrkaKvall, overstePrast, budHindrar } from './kyrka';
 import { dopKvall } from './bynamn';
-import { ARSTIDER, Fyllning, fyll, kronikaBer, och, personFalt, valjVariant } from './berattelser';
+import { ARSTIDER, Fyllning, berattelse, fyll, kronikaBer, och, personFalt, valjVariant } from './berattelser';
 import { skada } from './halsa';
 import { die, leave } from './liv';
 import { moodOf } from './humor';
@@ -438,7 +438,7 @@ function valj(s: State) {
   missnojeNoll(s);
   if (forsta) { st.oppna.push('rang'); best.fame.push('Byns första ledare'); kronikaBer(s, 'k_forstaLedare', best.id, { ...personFalt(best), titel: titel.toLowerCase(), satt: hur, vuxna: heltOrd(vuxna.length) }); }
   else kronikaBer(s, 'k_ledare', best.id, { ...personFalt(best), titel: titel.toLowerCase(), satt: hur, forra: st.historia[st.historia.length - 2]?.namn });
-  const lt = forsta ? `Byn har fått sin första ledare: ${best.name}, ${titel.toLowerCase()}. Byn börjar fundera på om alla är lika mycket värda.` : `${best.name} är byns nya ledare och kallas ${titel.toLowerCase()}.`;
+  const forre = st.historia[st.historia.length - 2], lt = berattelse(s, 'n_ledare', best.id, { namn: best.name, titel: titel.toLowerCase(), forsta, forre: forre && forre.id !== best.id ? forre.namn : undefined }); // notisens mall (steg 15.2.13)
   log(s, lt, 'world', [best.id]); notis(s, 'ledare', lt, [best.id], undefined, { ton: 'gott' });
 }
 // de som svalt eller frusit ihjäl i byn

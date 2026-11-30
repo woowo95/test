@@ -2588,6 +2588,55 @@ const MDEF = {
     { t: 'Ingen annan var där när {ledare} {straff} {namn}{straffEfter}.', om: f => iBy(f) && !f.fri && f.publik === 0 },
     { t: '{namn} hade gjort {ledare} själv orätt, och {ledare} dömde i sin egen sak: {straff} {honom}{straffEfter}.', om: f => iBy(f) && !f.fri && f.egenSak === true },
   ],
+  // ---------- notiserna (steg 15.2.13, listan texter-73a4455/ovriga.md): mallarna för de notiser som förut skrevs i koden ----------
+  // matchen (sport.ts): {vinnare}, {best} (sportens ord för att vinna), ensam = en vann, {forlorare} och antal, skrall och {bast}
+  // (matchSkrall i matchber.ts), {publik} och nPub, {laget} = namnen i laget som vann, installd och {sport}
+  n_match: [
+    { t: '{Vinnare} vann {best}.', om: f => f.ensam === true },
+    { t: '{Vinnare} vann {best} över {forlorare}.', om: f => f.ensam === true && f.antal === 2 },
+    { t: '{Vinnare} vann {best}, fast {bast} var skickligare.', om: f => f.ensam === true && f.skrall === true },
+    { t: '{Vinnare} vann {best} medan {publik} såg på.', om: f => f.ensam === true && Number(f.nPub) > 0 },
+    { t: 'Laget med {laget} vann {best}.', om: f => !!f.laget },
+    { t: 'Det blev ingen {sport}: det kom för få.', om: f => f.installd === true },
+  ],
+  // hon som väntar barn (steg.ts): {namn}, {partner} = fadern, forsta = hennes första barn
+  n_gravid: [
+    '{Namn} väntar barn.',
+    { t: '{Namn} väntar barn med {partner}.', om: f => !!f.partner },
+    { t: '{Namn} väntar sitt första barn.', om: f => f.forsta === true },
+  ],
+  // döden (liv.ts): {namn}, {orsak}, {alder}, {efter} = den levande partnern och barnen, grundare = en av dem som grundade byn
+  n_dod: [
+    '{Namn} dog {orsak}, {alder}.',
+    { t: '{Namn} dog {orsak}, {alder}, och lämnar {efter} efter sig.', om: f => !!f.efter },
+    { t: '{Namn}, en av dem som grundade byn, dog {orsak}, {alder}.', om: f => f.grundare === true },
+  ],
+  // den nya ledaren (styre.ts): {namn}, {titel}, forsta = byns första ledare, {forre} = den som ledde förut
+  n_ledare: [
+    { t: 'Byn har fått sin första ledare: {namn}, {titel}. Byn börjar fundera på om alla är lika mycket värda.', om: f => f.forsta === true },
+    { t: '{Namn} är byns nya ledare och kallas {titel}.', om: f => !f.forsta },
+    { t: '{Namn} tar över efter {forre} och kallas nu {titel}.', om: f => !f.forsta && !!f.forre },
+  ],
+  // handlaren breder ut filten (handel.ts): {handlare}, {hem}, natt = på kvällen, {utr} = det hen bär varorna i och {full}
+  n_gast: [
+    '{Handlare} från {hem} har brett ut en filt strax utanför byn och väntar på kunder.',
+    { t: 'På kvällen bredde {handlare} från {hem} ut sin filt strax utanför byn.', om: f => f.natt === true },
+    { t: '{Handlare} från {hem} kom med {utr} {full} av varor och bredde ut en filt strax utanför byn.', om: f => !!f.utr },
+  ],
+  // ett nytt hus (bygg.ts): {namn} = den som satte sista biten, {hus}, {klart}, {sova} = hur många som får sova där, utan = ingen
+  // byggare (huset blev klart när trädet över det fälldes)
+  n_hus: [
+    { t: '{Namn} satte sista biten: {hus} är {klart}.', om: f => !f.utan },
+    { t: '{Namn} satte sista biten: {hus} är {klart}. Nu kan {sova} sova under tak.', om: f => !f.utan && !!f.sova },
+    { t: '{Hus} är {klart} nu när trädet över det är borta.', om: f => f.utan === true },
+  ],
+  // byns namn (bynamn.ts): {namn}, slag = raden i BYNAMN (person, minne, tro …), {om} = den byn fått namnet efter
+  n_bynamn: [
+    'Byn kallar sig nu {namn}.',
+    { t: 'Byn kallar sig nu {namn}, efter {om}.', om: f => f.slag === 'person' && !!f.om },
+    { t: 'Byn kallar sig nu {namn}, så att ingen ska glömma det som hände.', om: f => f.slag === 'minne' },
+    { t: 'Byn kallar sig nu {namn}. De troende säger att namnet är heligt.', om: f => f.slag === 'tro' },
+  ],
 } satisfies Record<string, Variant[]>;
 export type MallId = keyof typeof MDEF;
 export const BERATTELSER: Record<MallId, Variant[]> = MDEF;

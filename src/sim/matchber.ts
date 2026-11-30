@@ -21,11 +21,16 @@ export const MATCHBER = balans('matchber', {
   lang: 17, kort: 12, // minuter: en lång och en kort match
 });
 
+// den skickligaste i matchen och om en svagare vann (en skräll): samma för berättelsen och notisen (steg 15.2.13)
+export function matchSkrall(m: Pick<MatchMinne, 'spelare' | 'vinnare'>) {
+  const sp = m.spelare, bast = sp.reduce<typeof sp[number] | undefined>((a, x) => !a || x.f > a.f ? x : a, undefined), vinn = sp.find(x => x.id === m.vinnare);
+  return { bast, vinn, skrall: !!vinn && !!bast && bast.f - vinn.f >= MATCHBER.skrall, favorit: !!vinn && vinn.id === bast?.id };
+}
 export function matchBerattelse(s: State, m: MatchMinne): string {
   const d = SPORT_AV[m.k], sp = m.spelare;
-  const bast = sp.reduce<typeof sp[number] | undefined>((a, x) => !a || x.f > a.f ? x : a, undefined);
+  const { bast, skrall, favorit } = matchSkrall(m);
   const res = sp.map(x => x.v).sort((a, b) => b - a), gap = res.length > 1 ? res[0]! - res[1]! : 0;
-  const vinn = sp.find(x => x.id === m.vinnare), min = (m.slut - m.t) / MIN;
+  const min = (m.slut - m.t) / MIN;
   // i en lagsport (steg 10.7.14) jämförs lagen: summan av färdigheten och av resultaten, och vinnaren är hela laget
   const lag = m.vinnLag !== undefined ? ([0, 1] as const).map(l => sp.filter(x => x.l === l)) : undefined;
   const sum = (l: typeof sp, k: 'f' | 'v') => l.reduce((a, x) => a + x[k], 0), laget = (l: typeof sp) => `laget med ${och(l.map(x => x.namn))}`;
@@ -39,7 +44,7 @@ export function matchBerattelse(s: State, m: MatchMinne): string {
     } : {
       vinnare: m.vnamn ?? '', bast: bast?.namn ?? '',
       jamnt: res.length > 1 && gap <= MATCHBER.jamnt, overlagset: gap >= MATCHBER.overlagset,
-      skrall: !!vinn && !!bast && bast.f - vinn.f >= MATCHBER.skrall, favorit: !!vinn && vinn.id === bast?.id,
+      skrall, favorit,
     }),
     publik: och((m.publik ?? []).map(x => x.namn)), nPub: m.publik?.length ?? 0,
     pris: m.pris?.sak ?? '', givare: m.pris?.avNamn ?? '', fick: m.pris?.fickNamn ?? '', prisKvar: m.pris?.fick !== undefined, sjalv: m.pris?.fick === m.pris?.av,

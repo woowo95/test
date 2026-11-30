@@ -21,6 +21,7 @@ import { FRAGOR, Fraga, rostaOm } from './rost';
 import { ledareOf } from './styre';
 import { kronika } from './historik';
 import { notis } from './notiser';
+import { berattelse } from './berattelser';
 import { balans } from './balans';
 import { sattNamn } from './varldnamn';
 import { klanerOf } from './klaner';
@@ -229,7 +230,7 @@ const fragaAv = (b: Kandidat, p: Person): Fraga => ({ f: 'bynamn', d: { namn: b.
 export function dop(s: State, k: { namn: string; rad: string; om?: number }) {
   const forr = s.bynamn ? s.bynamn.namn : undefined;
   s.bynamn = { namn: k.namn, rad: k.rad, ...(k.om !== undefined ? { om: k.om } : {}), t: s.now };
-  const t = `Byn kallar sig nu ${k.namn}.${forr ? ` Den hette förr ${forr}.` : ''}`;
+  const t = `${berattelse(s, 'n_bynamn', s.nextId ?? 0, { namn: k.namn, slag: DEF[k.rad]?.slag, om: k.om !== undefined ? byId(s, k.om)?.name : undefined })}${forr ? ` Den hette förr ${forr}.` : ''}`; // notisens mall (steg 15.2.13)
   kronika(s, t, 'bynamn'); notis(s, 'bynamn', t, k.om !== undefined ? [k.om] : []); count(s, forr ? 'bynamn_byte' : 'bynamn_dop');
   if (s.bynamnNej) delete s.bynamnNej[k.namn];
 }

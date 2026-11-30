@@ -1,7 +1,10 @@
 // Scenarier för fas 15 (grupp 33: steg 15.2.5, 15.2.7, 15.2.8 och 15.2.13).
 import * as SIM from '../../sim';
 import { SCENARIER, testBy, utanFarder } from './hjalp';
+import { START } from '../kor';
 import { foretagBy } from './fas14';
+import { KONTROLLER, MALLKOLL, type Register } from '../textkoll';
+import type { Fyllning } from '../../sim/berattelser';
 
 SCENARIER.varldsrader = {
   text: 'Steg 15.2.5: vägen till kriget i världens krönika: ett ovänligt besked, en gåva och en handelsfärd mellan två byar skrivs som små rader när de kommer fram, med samma tak som de andra små',
@@ -68,6 +71,68 @@ SCENARIER.nyanotiser = {
       [`företaget som öppnar ger en notis, en gång ("${oppText}")`, oppnar === 1 && oppnarIgen === 1 && oppText.includes(fb.f.namn)],
       [`företaget som stänger ger en notis ("${stText}")`, stanger === 1 && stText.includes('stängde')],
       [`marknaden ger en notis ("${mText}")`, marknad === 1 && mText.includes('marknad')],
+    ];
+  },
+};
+
+SCENARIER.benbrottben = {
+  text: 'Steg 15.2.13: ett benbrott hamnar bara på en del med ben. En träff i bålen eller huvudet kan bli ett brutet revben, en bruten skalle eller käke, men aldrig ett brutet hjärta, öga eller öra; andra skador kan fortfarande hamna på de finare delarna',
+  kor: () => {
+    const s = SIM.createState(5, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const delar = (k: SIM.SkadaTyp) => {
+      const ut = new Set<string>();
+      for (let i = 0; i < 400; i++) { p.skador = []; SIM.skada(s, p, i % 2 ? 'bal' : 'huvud', k, 0.05, 'olycka', 'i ett prov'); for (const w of p.skador) if (w.k === k) ut.add(w.d); }
+      p.skador = []; return [...ut];
+    };
+    const brott = delar('benbrott'), sar = delar('krossar');
+    const utan = Object.entries(SIM.KROPPSDELAR).filter(([, d]) => 'utanBen' in d).map(([k]) => k);
+    return [
+      [`registret säger vilka delar som saknar ben (${utan.join(', ')})`, ['hjarta', 'lungor', 'lever', 'mage', 'ogaV', 'oraH'].every(k => utan.includes(k)) && !utan.includes('kake') && !utan.includes('bal')],
+      [`benbrotten i bålen och huvudet hamnar bara på delar med ben (${brott.join(', ')})`, brott.length > 0 && brott.every(d => SIM.harBen(d as SIM.Kroppsdel))],
+      [`och kan hamna på käken (${brott.includes('kake') ? 'ja' : 'nej'})`, brott.includes('kake')],
+      [`andra skador hamnar också på de finare delarna utan ben (${sar.filter(d => !SIM.harBen(d as SIM.Kroppsdel)).join(', ')})`, sar.some(d => !SIM.harBen(d as SIM.Kroppsdel))],
+    ];
+  },
+};
+
+const NOTISMALLAR = ['n_match', 'n_gravid', 'n_dod', 'n_ledare', 'n_gast', 'n_hus', 'n_bynamn'] as const;
+SCENARIER.notismallar = {
+  text: 'Steg 15.2.13: notiserna om matchen, graviditeten, döden, ledaren, handlaren, huset och byns namn skrivs med mallar i textlistan (BERATTELSER), med de nya varianterna ur listan ovriga.md: förloraren, skrällen och publiken, fadern och första barnet, de som lämnas kvar och grundaren, den förra ledaren, kvällen och handlarens packning, hur många som får tak över huvudet och varför byn fått sitt namn',
+  kor: () => {
+    const reg = Object.fromEntries(NOTISMALLAR.map(m => [m, SIM.BERATTELSER[m]])) as Register;
+    const mallLarm = MALLKOLL.flatMap(k => k.hitta(reg)).map(x => `${x.mall} ${x.vad}`);
+    // varje variant ifylld med fält som uppfyller dess villkor: textkontrollerna larmar inte
+    const prov: Record<string, Fyllning> = {
+      n_match: { best: 'brottningen', sport: 'brottning', ensam: true, antal: 2, vinnare: 'Bo', forlorare: 'Ylva', skrall: true, bast: 'Ylva', publik: 'Ask och Embla', nPub: 2 },
+      n_gravid: { namn: 'Ylva', partner: 'Bo', forsta: true },
+      n_dod: { namn: 'Bo', orsak: 'av svält', alder: '40 år gammal', efter: 'Ylva och två barn', grundare: true },
+      n_ledare: { namn: 'Bo', titel: 'hövding', forre: 'Ask' },
+      n_gast: { handlare: 'Vigge', hem: 'Ekby', natt: true, utr: 'kärran', full: 'full' },
+      n_hus: { namn: 'Bo', hus: 'stugan', klart: 'klar', sova: 'fyra' },
+      n_bynamn: { namn: 'Bostorp', slag: 'person', om: 'Bo' },
+    };
+    const kon = () => undefined, textLarm: string[] = [];
+    for (const m of NOTISMALLAR) for (const v of SIM.BERATTELSER[m]) {
+      const f = { ...prov[m] }; if (typeof v !== 'string' && !v.om(f)) { Object.assign(f, { ensam: false, laget: 'Bo och Ylva', installd: true, forsta: true, utan: true, slag: v.t.includes('glömma') ? 'minne' : 'tro' }); }
+      const t = SIM.fyll(typeof v === 'string' ? v : v.t, f);
+      for (const k of KONTROLLER) { const x = k.hitta(t, f, kon, true); if (x) textLarm.push(`${m}: ${k.id} (${x}) i "${t}"`); }
+    }
+    // döden i byn skrivs med mallen och säger vem som lämnas kvar
+    const s = SIM.createState(5, START), vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+    const a = vuxna.find(q => q.partner !== undefined && SIM.byId(s, q.partner!) && SIM.alive(SIM.byId(s, q.partner!)!)) ?? vuxna[0]!;
+    s.notiser = { nr: 0, lista: [] }; SIM.die(s, a, 'svalt');
+    const dod = s.notiser.lista.find(n => n.id === 'dod')?.rader[0] ?? '', dodOk = SIM.BERATTELSER.n_dod.some(v => new RegExp('^' + (typeof v === 'string' ? v : v.t).replace(/[.,]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$').test(dod));
+    const partner = a.partner !== undefined ? SIM.byId(s, a.partner) : undefined;
+    // byns namn efter en person
+    s.notiser = { nr: 0, lista: [] }; SIM.dop(s, { namn: 'Provtorp', rad: 'person', om: vuxna[1]!.id });
+    const dop = s.notiser.lista.find(n => n.id === 'bynamn')?.rader[0] ?? '';
+    return [
+      [`mallarna finns i textlistan (${NOTISMALLAR.filter(m => SIM.BERATTELSER[m]?.length).length} av ${NOTISMALLAR.length})`, NOTISMALLAR.every(m => (SIM.BERATTELSER[m]?.length ?? 0) >= 3)],
+      [`mallarnas kontroller larmar inte (${mallLarm.join(' | ') || 'inga'})`, mallLarm.length === 0],
+      [`textkontrollerna larmar inte på någon ifylld variant (${textLarm.slice(0, 3).join(' | ') || 'inga'})`, textLarm.length === 0],
+      [`dödsnotisen kommer ur mallen ("${dod}")`, dodOk && dod.startsWith(a.name)],
+      ...(partner ? [[`och kan säga att ${partner.name} lämnas kvar`, SIM.BERATTELSER.n_dod.some(v => typeof v !== 'string' && v.om({ efter: partner.name }))]] as [string, boolean][] : []),
+      [`byns nya namn kommer ur mallen ("${dop}")`, /^Byn kallar sig nu Provtorp/.test(dop)],
     ];
   },
 };
