@@ -177,7 +177,7 @@ let behovLista: Behov[] | undefined;
 const BEHOV = () => behovLista ??= [MAT, VED];
 
 // det p själv har och får ta av byns
-const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
+export const perOf = (b: Behov, k: string) => b.per?.[k] ?? 1;
 // Slagen som inte finns i förrådet (eller inom räckhåll) ger 0 och hoppas över; det som bärs räknas ändå (steg 12.1.184)
 function hasFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) n += ((slagFinns(s, k) ? mayTake(s, p, k) : 0) + iBordan(p, k)) * perOf(b, k); return n; } // med det hen bär (steg 11.1.77)
 export function ownFor(s: State, p: Person, b: Behov) { let n = 0; for (const k of b.slag) if (slagFinns(s, k)) n += ownsAmount(s, p, k) * perOf(b, k); return n; }
@@ -365,7 +365,7 @@ function bynByte(s: State, a: Person, b: Person) {
 // något bytte ägare
 // bytena och gåvorna i samtalen och på marknaden (steg 15.1.40): den som är gammal nog att ansvara för sig byter och ger. Ett barn
 // försörjs av familjen: det kan få en gåva men köper inget och ger inget bort, inte heller det det nyss fått
-const ansvarar = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.ansvar;
+export const ansvarar = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.ansvar;
 export function askForGift(s: State, a: Person, b: Person) {
   return !!brukByte(s, a, b, BRUK) || eveningTrade(s, a, b) || bynByte(s, a, b);
 }

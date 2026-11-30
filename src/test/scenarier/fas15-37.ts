@@ -1,0 +1,38 @@
+// Scenarier för fas 15 (grupp 37: 15.2.15 och 15.2.8).
+import * as SIM from '../../sim';
+import { SCENARIER, kor, klockan, naraGranne, testBy } from './hjalp';
+
+SCENARIER.grannmarknad = {
+  lang: true,
+  text: 'Steg 15.2.15: en marknad i en by med en granne nära får gäster från grannbyn: handelslusten räknar med dem, de kommer från kartans kant, står på marknaden (paMarknaden) och byter med byborna, och går hem med det de fått. En ovänby skickar ingen',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
+    s.marknad = undefined; klockan(s, 7);
+    const folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.hjalper), ks = SIM.klanerOf(s);
+    const summa = (l: Map<number, number>) => [...l.values()].reduce((a, b) => a + b, 0);
+    // utan gäster: alla grannbyar är ovänner
+    const inst = ks.map(k => k.inst);
+    for (const k of ks) k.inst = SIM.KLAN.handelMin - 1;
+    const utanG = SIM.marknadKrok.gaster(s, folk, new Map()), lUtan = summa(SIM.handelslust(s));
+    ks.forEach((k, i) => { k.inst = inst[i]; });
+    // med gäster: den närmaste grannbyn är vänlig
+    const nara = ks.filter(k => SIM.kantMot(s, k.id)).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0]!;
+    nara.inst = Math.max(nara.inst, 40);
+    const lMed = summa(SIM.handelslust(s)), ut = new Map<number, number>(), gaster = SIM.marknadKrok.gaster(s, folk, ut), vNara = gaster[nara.id] ?? 0;
+    // marknaden öppnar om två timmar på byns mitt, och från den närmaste kommer minst en
+    const m = SIM.bynsMitt(s), t = s.now + 2 * SIM.HOUR;
+    s.marknad = { x: m.x, y: m.y, t, slut: t + SIM.MARKNAD.timmar * SIM.HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { ...gaster, [nara.id]: Math.max(1, vNara) } };
+    const s0 = { ...s.stat }, d = (k: string) => (s.stat?.[k] ?? 0) - (s0[k] ?? 0);
+    let pa = 0, fran = '';
+    kor(s, 9, x => { const mm = SIM.marknadOppen(x); if (mm) for (const q of SIM.paMarknaden(x, mm)) if (q.gast?.sort === 'torg') { pa++; fran ||= SIM.klanById(x, q.gast.klan)?.namn ?? ''; } });
+    const kvar = s.people.filter(q => q.gast?.sort === 'torg' && SIM.gastLever(q)).length, byten = d('marknadGastSalt') + d('marknadGastKopt');
+    return [
+      [`en ovänby skickar ingen (${Object.keys(utanG).length} grannbyar), och då är lusten bara byns egen (${lUtan.toFixed(1)})`, Object.keys(utanG).length === 0],
+      [`gästerna från grannbyarna räknas i handelslusten (${lUtan.toFixed(1)} → ${lMed.toFixed(1)})`, lMed > lUtan],
+      [`från den närmaste grannbyn (${nara.namn}, ${nara.dygn?.toFixed(2)} dygns väg) väntas ${vNara.toFixed(2)}, mer än från en längre bort`, vNara > 0 && Object.entries(gaster).every(([id, v]) => +id === nara.id || v <= vNara + 1e-9 || (ks.find(k => k.id === +id)?.inst ?? 0) > nara.inst)],
+      [`gäster kommer till marknaden (${d('marknadsgast')}) och står där (${pa} slag, från ${fran})`, d('marknadsgast') >= 1 && pa > 0],
+      [`de byter med byborna (${d('marknadGastSalt')} sålda, ${d('marknadGastKopt')} köpta)`, byten >= 1],
+      [`och går hem när marknaden är slut (${d('marknadsgastHem')} hemma, ${kvar} kvar)`, d('marknadsgastHem') >= 1 && kvar === 0],
+    ];
+  },
+};
