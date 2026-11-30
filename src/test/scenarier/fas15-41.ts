@@ -182,3 +182,29 @@ SCENARIER.gravklader = {
     ];
   },
 };
+
+// rövarna och affärerna (steg 15.3.13)
+SCENARIER.rovaraffar = {
+  text: 'Steg 15.3.13: varubordet i en affär är en plats bland de andra som rövarna väljer mellan efter värdet, som förrådet och gravarna: de väljer ett rikt varubord framför en fattig hög i förrådet och en fattig grav, tar järnet där och lämnar graven',
+  kor: () => {
+    const s = SIM.createState(4, START); for (let i = 0; i < 12; i++) SIM.step(s, 300);
+    s.stackar = []; s.ting = (s.ting ?? []).filter(t => t.bar !== undefined || t.hos !== undefined);
+    const bord = medBank(s, 'varubord'), ag = SIM.living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!;
+    s.stackar.push({ k: 'jarn', n: 10, c: 1, x: bord.x, y: bord.y, ag: { [ag.id]: 10 } });
+    const p0 = SIM.living(s)[0], fattig = { x: Math.floor(p0.x) - 2, y: Math.floor(p0.y), t: s.now, vem: 9002, namn: 'Fattig', stil: 'jord', saker: [{ k: 'rolleka', n: 1, c: 1, t: s.now }] } as SIM.Grav;
+    const z = SIM.zonesOf(s)[0]; s.stackar.push({ k: 'rep', n: 2, c: 1, x: z.x, y: z.y }); // en fattig hög i förrådet
+    s.gravar = [fattig]; SIM.touch(s);
+    SIM.skickaRovare(s, 2);
+    const f = s.rovare!;
+    const sover = () => { for (const p of SIM.living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov' }; };
+    const bx = bord.x + (bord.rot ? 0.5 : 1), by = bord.y + (bord.rot ? 1 : 0.5);
+    let valtBord = false;
+    for (let i = 0; i < 1500 && s.rovare; i++) { sover(); SIM.step(s, 2); if (s.rovare && SIM.rovarna(s, f).some(r => r.gast?.plats && Math.hypot(r.gast.plats.x - bx, r.gast.plats.y - by) < 0.01)) valtBord = true; }
+    const kvar = s.stackar.filter(a => a.k === 'jarn' && a.x === bord.x && a.y === bord.y).reduce((n, a) => n + a.n, 0);
+    return [
+      [`rövarna väljer varubordet som plats att plundra (${valtBord})`, valtBord],
+      [`rövarna tog järnet från varubordet (${JSON.stringify(f.tagit ?? {})}, ${kvar} av 10 kvar på bordet)`, (f.tagit?.jarn ?? 0) >= 1 && kvar < 10],
+      ['och lämnade den fattiga graven', !!fattig.saker?.some(a => a.k === 'rolleka')],
+    ];
+  },
+};
