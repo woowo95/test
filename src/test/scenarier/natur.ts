@@ -1141,6 +1141,8 @@ SCENARIER.latriner = {
     for (const p of living(s)) if (ageOf(p, s.now) >= 18) p.tek = { ...p.tek, latrin: 1, benspade: 1 };
     if (SIM.nTools(s, 'benspade') < 2) setAmount(s, 'benspade', 2);
     SIM.placeTools(s); // spadarna ligger i förrådet, där de hämtas
+    // spadarna slits när rötterna grävs (handlingen samla): byn har ben så att nya kan göras, som i en by som slaktat
+    if (amountOf(s, 'ben') < 12) setAmount(s, 'ben', 12);
     // bristen efter antalet: 18 invånare vill ha tre, så en saknar två tredjedelar och tre ingen
     const brist = (n: number) => { const k = cloneState(s); k.stationer = (k.stationer ?? []).filter(t => t.k !== 'latrin' && t.k !== 'utedass'); for (let i = 0; i < n; i++) { const t = medBank(k, 'latrin'); t.fyllt = 0; } return SIM.latrinBrist(k); };
     const b1 = brist(1), b3 = brist(3);
