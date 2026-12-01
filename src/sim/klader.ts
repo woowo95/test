@@ -64,10 +64,10 @@ interface PlaggDef {
   forsta: string; fame?: string; // loggen första gången ({namn} = den som gjorde det, {plagg} = plaggets namn i en mening) och det hen minns för
 }
 const PLAGG_DEF = {
-  rock: { namn: 'Rock', ord: 'en rock', plats: 'yttre', mangd: RECEPT.rock.mangd, med: RECEPT.rock.av, varme: 0.25, dygn: 4, vikt: 10, tek: 'skinnklader', min: RECEPT.rock.min, slag: ['skinn'], tung: true,
+  rock: { namn: 'Rock', ord: 'en rock', plats: 'yttre', mangd: RECEPT.rock.mangd, med: RECEPT.rock.av, varme: 0.25, dygn: 12, vikt: 10, tek: 'skinnklader', min: RECEPT.rock.min, slag: ['skinn'], tung: true,
     skydd: { delar: ['bal', 'armV', 'armH'], tar: { hugg: 0.25, stick: 0.15, slag: 0.2, bett: 0.3 } },
     forsta: '{namn} sydde byns första {plagg}. Den som har den på sig fryser mindre.', fame: 'Sydde byns första {plagg}' },
-  skor: { namn: 'Skor', ord: 'ett par skor', plats: 'fotter', mangd: RECEPT.skor.mangd, med: RECEPT.skor.av, varme: 0.1, dygn: 3, vikt: 3, tek: 'skinnklader', min: RECEPT.skor.min, slag: ['skinn', 'lader'],
+  skor: { namn: 'Skor', ord: 'ett par skor', plats: 'fotter', mangd: RECEPT.skor.mangd, med: RECEPT.skor.av, varme: 0.1, dygn: 8, vikt: 3, tek: 'skinnklader', min: RECEPT.skor.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['fotV', 'fotH'], tar: { hugg: 0.2, stick: 0.2, slag: 0.1, bett: 0.3 } },
     forsta: '{namn} sydde byns första par {plagg}.' },
   // stövlarna (steg 13.2.2, Fler kläder: Läder): läder som sys till skor med skaft, i skornas grupp. De skyddar fötterna och
@@ -79,14 +79,14 @@ const PLAGG_DEF = {
     forsta: '{namn} gjorde byns första {plagg}. Redskapen hänger i det, och båda händerna är fria att bära med.' },
   axelrem: { namn: 'Axelrem', ord: 'en axelrem', plats: 'axelrem', mangd: RECEPT.axelrem.mangd, med: RECEPT.axelrem.av, varme: 0, dygn: 10, vikt: 1, tek: 'axelrem', min: RECEPT.axelrem.min, slag: ['skinn', 'lader'], axel: 1,
     forsta: '{namn} sydde byns första {plagg}. Spjutet hänger på axeln, och båda händerna är fria att bära med.' }, // steg 7.1.2
-  byxor: { namn: 'Byxor', ord: 'ett par byxor', plats: 'ben', mangd: RECEPT.byxor.mangd, med: RECEPT.byxor.av, varme: 0.15, dygn: 4, vikt: 5, tek: 'skinnklader', min: RECEPT.byxor.min, slag: ['skinn', 'lader'],
+  byxor: { namn: 'Byxor', ord: 'ett par byxor', plats: 'ben', mangd: RECEPT.byxor.mangd, med: RECEPT.byxor.av, varme: 0.15, dygn: 12, vikt: 5, tek: 'skinnklader', min: RECEPT.byxor.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['benV', 'benH'], tar: { hugg: 0.2, stick: 0.15, slag: 0.15, bett: 0.25 } }, forsta: '{namn} sydde byns första par {plagg}.' }, // steg 7.7.1
   // barnkläderna (steg 13.2.4): en dräkt som täcker kroppen och benen, i barnets storlek (ALDER.barnklad, kladFor i utrustning.ts)
-  barnklader: { namn: 'Barnkläder', ord: 'en barndräkt', plats: 'yttre', ocksa: ['ben'], mangd: RECEPT.barnklader.mangd, med: RECEPT.barnklader.av, varme: 0.4, dygn: 4, vikt: 6, tek: 'skinnklader', min: RECEPT.barnklader.min, slag: ['skinn', 'lader'],
+  barnklader: { namn: 'Barnkläder', ord: 'en barndräkt', plats: 'yttre', ocksa: ['ben'], mangd: RECEPT.barnklader.mangd, med: RECEPT.barnklader.av, varme: 0.4, dygn: 12, vikt: 6, tek: 'skinnklader', min: RECEPT.barnklader.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['bal', 'armV', 'armH', 'benV', 'benH'], tar: { hugg: 0.2, stick: 0.15, slag: 0.2, bett: 0.3 } }, forsta: '{namn} sydde byns första {plagg} åt ett barn. Den värmer som en rock och byxor.' },
-  mossa: { namn: 'Mössa', ord: 'en mössa', plats: 'huvud', mangd: RECEPT.mossa.mangd, varme: 0.1, dygn: 4, vikt: 1, tek: 'skinnklader', min: RECEPT.mossa.min, slag: ['skinn', 'lader'],
+  mossa: { namn: 'Mössa', ord: 'en mössa', plats: 'huvud', mangd: RECEPT.mossa.mangd, varme: 0.1, dygn: 12, vikt: 1, tek: 'skinnklader', min: RECEPT.mossa.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['huvud'], tar: { hugg: 0.15, stick: 0.1, slag: 0.15, bett: 0.2 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 7.7.2
-  snoskor: { namn: 'Snöskor', ord: 'ett par snöskor', plats: 'fotter', mangd: RECEPT.snoskor.mangd, med: RECEPT.snoskor.av, varme: 0.1, dygn: 3, vikt: 3, tek: 'skinnklader', min: RECEPT.snoskor.min, slag: ['skinn'], snoTar: 0.8,
+  snoskor: { namn: 'Snöskor', ord: 'ett par snöskor', plats: 'fotter', mangd: RECEPT.snoskor.mangd, med: RECEPT.snoskor.av, varme: 0.1, dygn: 8, vikt: 3, tek: 'skinnklader', min: RECEPT.snoskor.min, slag: ['skinn'], snoTar: 0.8,
     skydd: { delar: ['fotV', 'fotH'], tar: { hugg: 0.2, stick: 0.2, slag: 0.1, bett: 0.3 } }, forsta: '{namn} gjorde byns första par {plagg}. Snön saktar dem nästan inte.' }, // steg 7.7.3
   prastdrakt: { namn: 'Prästdräkt', ord: 'en prästdräkt', plats: 'yttre', mangd: RECEPT.prastdrakt.mangd, med: RECEPT.prastdrakt.av, varme: 0.15, dygn: 12, vikt: 4, tek: 'skinnklader', min: RECEPT.prastdrakt.min, slag: ['skinn'],
     forsta: '{namn} sydde en {plagg} åt prästen. Den behövs vid offer och fester.' }, // steg 8.5.15
