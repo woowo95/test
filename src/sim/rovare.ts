@@ -1048,6 +1048,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   const strid = flockStrid(s, f);
   if (strid) for (const q of folk) {
     if (!alive(q) || !vaken(q) || q.task?.act === 'strid' || !(forsvarar(q) || q.task?.act === 'vakt') || !vuxenKan(s, q)) continue;
+    if (q.task?.vapenTing !== undefined && q.task.phase === 'go') continue; // på väg till sitt vapen: dit först (steg 15.5.2)
     if (strid.st.kampar.some(k => k.lage === 'strid' && Math.hypot(k.x - q.x, k.y - q.y) < ROVARE.moter)) { taVapen(s, q, STRID.overraskning, true); kartStridMed(s, strid, q, 0); }
   }
   // de som står emot och vet om gänget (steg 10.2.27 och B.5): de går inte ut mot rövarna utan samlas där gänget är på väg (förrådet,

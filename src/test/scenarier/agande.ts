@@ -2337,7 +2337,8 @@ SCENARIER.rovarkommer = {
     Object.assign(forst, SIM.freeNear(s, m.x + 1, m.y)); forst.task = { act: 'forsvarRovare', phase: 'do', tx: forst.x, ty: forst.y, until: s.now + HOUR, carry: 0 };
     Object.assign(langt, SIM.freeNear(s, m.x - 9, m.y)); langt.task = { act: 'samla', phase: 'do', tx: langt.x, ty: langt.y, until: s.now + HOUR, carry: 0 };
     Object.assign(vakt, SIM.freeNear(s, m.x, m.y - 12)); vakt.task = { act: 'vakt', phase: 'do', tx: vakt.x, ty: vakt.y, until: s.now + 8 * HOUR, carry: 0 };
-    for (let i = 0; i < 3; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN); // vapen så att alla tre kan få ett (var och en tar det bästa lediga)
+    for (let i = 0; i < vuxna.length; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN); // vapen så att alla som kommer kan få ett (var och en tar det bästa lediga)
+    SIM.placeTools(s); // de ligger i förrådet: ett vapen hämtas där det ligger (steg 15.5.2)
     const f = rovarGang(s, 3, { x: m.x + 8, y: m.y }, { anfaller: true }); f.sedd = s.now;
     // gänget går mot förrådet; striden börjar där de möter den som väntar, och hörs
     korTills(s, () => !!SIM.flockStrid(s, f), 600);
