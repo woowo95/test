@@ -57,7 +57,7 @@ import { stadaUppgift, stadaVal } from './stada';
 import { tjaraUppgift, tjaraVal } from './tjara';
 import { ammoFinns } from './strid';
 import { DJUR, DJURARTER, Djurart, GORS, canProcess, djurKvar, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
-import { PROJEKT, PROJEKT_LIST, PROJEKT_TAL, Uppgift, arv, bastaProjekt, bristAlla, hamtas, projektNu } from './projekt';
+import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, projektNu } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
 import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, faltTillUppgift, faltTillVarde, froBrist, vildFronPlats } from './odling';
@@ -144,8 +144,8 @@ export const VAL = balans('val', {
   // blir dåligt (alltid när det är dåligt inom raddaTim)
   raddaTim: 24, // (golvet raddaMin är borta, steg 10.2.6: det som inte ruttnar bärs in efter sitt värde, baraVarde)
   baraVarde: 40, // det som ligger ute bärs in med chansen värdet (grundvärdet gånger antalet) delat med så här mycket ...
-  baraKyla: 0.3, // ... gånger detta när kylan är en fara, och när byn svälter och det som ligger närmast inte är mat
-  byggKyla: 0.3, // bygget väger så här mycket när kylan eller hungern är en fara (steg 10.2.6)
+  baraKyla: 0.3, // ... gånger detta när byn svälter och det som ligger närmast inte är mat
+  byggKyla: 0.3, // bygget väger så här mycket när hungern är en fara (steg 10.2.6); kylan dämpar inget (steg B.74)
   // nöden (steg 13.8.9): raderna på nivå 2 vägs efter hur nära döden de för. Raden för något som dödar har sin vikt gånger
   // (1 + hur långt under gränsen man är, 0 till 1), så att en svag törst inte går före en svår hunger; det som dödar fortast väger mest
   nodHot: 4, /* ett gäng man vet om, gånger hotet (steg B.29) */ nodStrid: 3, nodKyla: 1.5, nodVarme: 1.2, nodSar: 1.3, nodTorst: 1.2, nodToa: 1.1, nodSvalt: 1, nodVarmeSpann: 0.3,
@@ -160,7 +160,7 @@ export const VAL = balans('val', {
   // bordet (steg 13.8.10): den hungriga väljer en ledig plats vid ett bord före maten där den ligger om platsen är närmare än
   // bordNara rutor; ju närmare, desto mer (upp till bordLust mer). Bordet gör inte att man äter tidigare
   bordLust: 0.3, bordNara: 25,
-  projFara: 0.05, // ett projekt, en rad på Förbättra och att pröva sig fram tas med den här chansen när kylan eller hungern är en fara (steg 10.11.20)
+  projFara: 0.05, // ett projekt, en rad på Förbättra och att pröva sig fram tas med den här chansen när hungern är en fara (steg 10.11.20)
   extraMin: 5, // slakt och rensning varar 5 minuter över vad det tar (och högst maxTim i DJUR, redskap.ts)
   letaVikt: 1.5, // flintan och stenarna till elden: poängen när förrådet är tomt, bland maten och veden (steg 10.11.13)
   // arbetarna (steg 6.1.13): hur många som får göra en rad, räknat en gång i timmen. Taket är mjukt: när raden har sina
@@ -611,11 +611,12 @@ type Niva = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 // det valet vet om personen; farorna räknas första gången en rad frågar och gäller hela valet
 interface Ctx { stall?: ReturnType<typeof stallaVal>; betj?: ReturnType<typeof betjanVal>; kop?: Kopval; kopV?: Kopval; kunder?: Record<string, Erbjudande | undefined>; s: State; p: Person; v: Val; a: number; lazy: number; light: boolean; f?: Faror; d?: Dag; forb?: boolean; fb?: Record<string, { sc: number; gor: () => void } | undefined>; bord?: { x: number; y: number } | null }
 const faror = (c: Ctx) => c.f ??= dangers(c.s);
-// Förbättra dämpas mjukt (steg 10.11.20): när kylan eller hungern är en fara tas raderna på Förbättra och projekten med chansen
-// VAL.projFara (en dragning per val), som bygget dämpas (byggDampning): tiden går helst till faran, men ingenting stängs av
+// Förbättra dämpas mjukt (steg 10.11.20): när hungern är en fara tas raderna på Förbättra och projekten med chansen VAL.projFara
+// (en dragning per val), som bygget dämpas (byggDampning). Kylan dämpar inget (steg B.74): den som fryser värmer sig först genom
+// prioriteringen, och de andra arbetar som vanligt
 const slatterRad = ({ s, p, v }: Ctx, i = slaVal(s, p)) => { if (i === undefined) return false; const lie = freeTools(s, p, 'lie') > 0; projektVal(v, { act: 'slatter', text: lie ? 'Slår det höga gräset på ängen med lien.' : 'Slår det höga gräset på ängen med skäran.', min: VINTER.slaMin / (lie ? LIE_FART : 1) / kunnaFart(s, p, 'slatter') /* lien slår tre gånger så fort (steg 12.2.6) */, tool: 'skara', spot: { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 }, ref: i }, 'Gräset på slåtterängen står högt'); return true; };
 // den som är skadad eller sjuk tar Förbättra mer sällan, efter hur svårt (kroppLust, steg 12.1.46): vilan väger tyngre än förbättringarna
-const forbNu = (c: Ctx) => { const f = faror(c), ch = (f.kyla || f.svalt ? VAL.projFara : 1) * kroppLust(c.p, c.s.now); return ch >= 1 || (c.forb ??= rnd(c.s, 'val', c.p) < ch); };
+const forbNu = (c: Ctx) => { const f = faror(c), ch = (f.svalt ? VAL.projFara : 1) * kroppLust(c.p, c.s.now); return ch >= 1 || (c.forb ??= rnd(c.s, 'val', c.p) < ch); };
 // lat: hur mycket tidigare den lata tar grundbehoven
 // fryser p (lazy = hur lat hen är)? Också vakten som fryser på sitt pass (vakt.ts, steg 15.1.42)
 const fryserLat = (p: Person, lazy: number) => p.warm < KROPP.kallt + KROPP.latVarme * lazy;
@@ -899,9 +900,8 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'begrava', niva: 5, nar: 'dag', prova: ({ s, p, v, a }) => { if (a < ALDER.vuxen || !kanGa(p)) return false; const g = begravaVal(s, p); if (!g) return false; v.spot = g.spot; v.ref = g.ref; v.dur = 2 * MIN; return set(v, 'begrava', g.why); } }, // kroppen och graven (steg 8.5.1)
   { id: 'bara', niva: 5, nar: 'dag', prova: c => {
     const { s, p, v } = c; let gt: ReturnType<typeof haulJob>;
-    // det som ligger ute bärs in efter hur snart det blir dåligt och vad det är värt (steg 10.2.6), mindre när kylan är en fara;
-    // vid svält bärs maten först (det andra väger som om det låg längre bort, haulJob)
-    // vid svält bärs maten först, och det andra är mindre värt så länge byn svälter (VAL.baraKyla gäller också då)
+    // det som ligger ute bärs in efter hur snart det blir dåligt och vad det är värt (steg 10.2.6); vid svält bärs maten först
+    // (det andra väger som om det låg längre bort, haulJob), och det andra är mindre värt så länge byn svälter (VAL.baraKyla)
     const f = faror(c);
     if (!(s.stackar?.length && (gt = haulJob(s, undefined, f.svalt)))) return false;
     // virket bär bara den som orkar lyfta det (steg 10.2.89): annars valdes samma jobb om och om igen. Det tunga körs på kälken när
@@ -1055,9 +1055,9 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'bygga', niva: 7, nar: 'dag', prova: c => { const d = dag(c), dmp = byggDampning(faror(c)); return d.works && (!!d.job || !!c.s.hyllPlan) && !radFull(c.s, c.p, 'bygga') && (dmp >= 1 || rnd(c.s, 'val', c.p) < dmp) && (byggHylla(c) || !!d.job && bygg(c)); } },
   { id: 'tomma_latrin', niva: 7, nar: 'dag', prova: ({ s, p, v, a }) => { if (a < ALDER.vuxen) return false; const l = latrinAttTomma(s); if (!l || !enTill(s, 'tomma_latrin', p)) return false; projektVal(v, { act: 'tomma_latrin', text: 'Tömmer latrinen i komposten, så att ingen ny grop behöver grävas.', min: REST.tomMin, ref: l.id, spot: { x: l.x + 0.5, y: l.y + 0.5 } }, 'Latrinen är nästan full'); return true; } }, // steg 9.7.6: när byn har en kompost
   // 8 Förbättra (steg 6.1.17–6.2.15): det mest värda projekt byn eller p saknar, sedan teknik, varor, underhåll och lära
-  // (forbattra), och sist förråden till taket (fylla). Mer sällan när kylan eller hungern är en fara (forbNu, steg 10.11.20)
-  // när kylan eller hungern är en fara tas ett projekt med chansen VAL.projFara (steg 10.2.6): tiden går helst till faran
-  { id: 'projekt', niva: 8, nar: 'dag', arbetar: true, minAlder: ALDER.vuxen, prova: projektArbete }, // forbNu i projektArbete: det som skyddar mot kylan dämpas inte av kylan (steg 12.1.56)
+  // (forbattra), och sist förråden till taket (fylla). Mer sällan när hungern är en fara (forbNu, steg 10.11.20): ett projekt
+  // tas då med chansen VAL.projFara
+  { id: 'projekt', niva: 8, nar: 'dag', arbetar: true, minAlder: ALDER.vuxen, prova: projektArbete },
   // kolmilan som brunnit klart (steg 12.2.1, brann.ts): den rivs och kolet tas ut
   { id: 'kolmila', niva: 8, nar: 'dag', forb: true, minAlder: ALDER.vuxen, prova: c => { const { s, v } = c; const t = attTomma(s); if (!t) return false; projektVal(v, branningUppgift(s, t), 'Kolmilan har brunnit klart'); return true; } },
   { id: 'ortSatta', niva: 8, nar: 'dag', forb: true, prova: c => { const { s, p, v } = c; const o = ortSattaVal(s, p); if (!o) return false; projektVal(v, { act: 'ortSatta', text: 'Sätter en växt i sin lediga lerkruka.', min: ORTKRUKA.sattMin, spot: { x: o.t.x! + 0.5, y: o.t.y! + 0.5 }, ref: o.t.id }, 'En kruka står tom'); return true; } }, // steg 10.10.11
@@ -1239,14 +1239,14 @@ function dricka(s: State, p: Person, v: Val) {
 // arbetar alls (flit och plikt mot hur akut byn behöver arbete). Räknas första gången en rad på nivå 6–9 frågar
 type Job = NonNullable<ReturnType<typeof buildJob>>;
 interface Dag { fd: number; fdBy: number; malBy: number; wd: number; tot: number; matBuf: number; best: Act; wBy: number; wEgen: number; wFood: number; egen: number; wWood: number; wTand: number; rad: Record<'mat' | 'ved' | 'tand', { act: Act; sc: number }>; job?: Job; u: number; works: boolean }
-// bygget väger mindre när kylan eller hungern är en fara (steg 10.2.6); dämpningen utan yxa är borta sedan timret blev virke (steg 13.8.7)
-const byggDampning = (f: Faror) => f.kyla || f.svalt ? VAL.byggKyla : 1;
+// bygget väger mindre när hungern är en fara (steg 10.2.6), men inte i kylan (steg B.74); dämpningen utan yxa är borta sedan timret blev virke (steg 13.8.7)
+const byggDampning = (f: Faror) => f.svalt ? VAL.byggKyla : 1;
 function dag(c: Ctx): Dag {
   if (c.d) return c.d;
   const { s, p, lazy } = c, fara = faror(c);
   const { mat: fd, ved: wd } = arbBehov(s), ai = ageIndex(s), tot = habitTotal(p);
   const w = bestWork(s, p, fd, wd, ai, tot, fara);
-  // bygget (raden bygga på nivå 7) dämpas när kylan eller hungern är en fara (byggDampning);
+  // bygget (raden bygga på nivå 7) dämpas när hungern är en fara (byggDampning);
   // hur akut byn behöver arbete kommer ur maten och veden (steg 12.1.74)
   const job = buildJob(s, p);
   const u = clamp(w.burg / VAL.akut, 0, 1); // hur akut byn behöver arbete
@@ -1271,7 +1271,7 @@ function arbeta(c: Ctx, act0: Act, what: string, o: { tandmat?: boolean; hamtar?
 }
 // bygget (Tak): saknas material hämtas det först
 // i kylan bärs det som ruttnar in som vanligt och det andra mer sällan (steg 13.8.13); vid svält det som inte är mat mer sällan
-export const baraFara = (f: { kyla: boolean; svalt: boolean }, k: string) => (f.kyla && SAKER[k]?.haller === undefined) || (f.svalt && !isFood(k));
+export const baraFara = (f: { kyla: boolean; svalt: boolean }, k: string) => f.svalt && !isFood(k);
 // hyllan byggplanen valt (steg B.37) är ett bygge som husen: den byggs av dem som bygger, och en åt gången
 function byggHylla(c: Ctx) {
   const u = c.s.hyllPlan && !c.s.people.some(q => q !== c.p && q.task?.act === 'bygga' && q.task.tool === 'hylla') ? projektNu(c.s, c.p, 'hylla', faror(c)) : undefined;
@@ -1288,7 +1288,7 @@ function bygg(c: Ctx, job = dag(c).job!) {
     if (!u) return false;
     if (freeTools(c.s, c.p, 'yxa') > 0) { projektVal(c.v, u, 'Bygget behöver virke'); return true; }
     // utan en ledig yxa görs en yxa (som i withTools), annars väntar bygget, som det som görs vid en station (steg 12.1.56)
-    const f = faror(c), uy = nuForst(c.s, c.p, f) ? projektNu(c.s, c.p, 'yxa', f) : undefined;
+    const f = faror(c), uy = projektNu(c.s, c.p, 'yxa', f);
     if (uy) { projektVal(c.v, uy, 'Bygget behöver virke och en yxa att klyva det med'); return true; }
     return false; // ingen yxa finns eller kan göras: bygget väntar, och p gör något annat som behövs (steg 13.8.12)
   }
@@ -1320,7 +1320,7 @@ function bygg(c: Ctx, job = dag(c).job!) {
 // hämta (hamtas i projekt.ts) hämtar man det; flintan letas bara av dem som raden leta ger plats åt, de andra går vidare på nivån
 function projektArbete(c: Ctx) {
   const { s, p, v } = c, pr = bastaProjekt(s, p, faror(c));
-  if (!(pr && faror(c).kyla && PROJEKT[pr.k].motKyla) && !forbNu(c)) return false; // kylan stoppar inte plaggen som värmer (steg 10.2.71)
+  if (!forbNu(c)) return false; // kylan stoppar inte plaggen som värmer (steg 10.2.71)
   if (pr?.u) { projektVal(v, pr.u, PROJEKT[pr.k].skal ?? `Byn saknar ${PROJEKT[pr.k].namn.toLowerCase()}`); if (anstByn(p, 'byggen')) v.lon = 'byggen'; return true; }
   const hamta = pr?.sak ? hamtas(pr.sak) : undefined;
   if (!hamta) return false;
@@ -1508,11 +1508,11 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
     set(v, ax.act, `${what}. ${ax.why}.`);
     if (ax.dur) v.dur = ax.dur;
     v.spot = { x: ax.x, y: ax.y }; v.tool = 'yxa'; v.ref = ax.ref;
-  } else if (best === 'ved') { // utan yxa görs en, som projekt (steg 6.2.17); när kylan är en fara mer sällan (projektets dämpning, steg 10.2.6)
-    const u = nuForst(s, p, fara) ? projektNu(s, p, 'yxa', fara) : undefined;
+  } else if (best === 'ved') { // utan yxa görs en, som projekt (steg 6.2.17)
+    const u = projektNu(s, p, 'yxa', fara);
     if (u) projektVal(v, u, what);
   }
-  // med det bästa redskapet som är ledigt; finns inget gör den som kan ett först (när kylan är en fara med chansen PROJEKT_TAL.kyla)
+  // med det bästa redskapet som är ledigt; finns inget gör den som kan ett först
   const rader = v.sok ? undefined : ACTS[v.act].redskap; // den som letar efter stenar eller flinta letar (steg 13.10.25)
   if (rader) for (const [g, ks] of Object.entries(toolGroups(v.act))) {
     if (!rader[ks[0]].tar) continue; // yxan väljs med arbetet (axeTask)
@@ -1520,22 +1520,19 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
     if (!ammoFinns(s, p, ks[0])) continue; // bågen utan pilar och slungan utan stenar (steg 15.1.133)
     const k = freeOfKinds(s, p, ks);
     if (k) { v.tool = k; v.why = v.why.replace(/\.$/, '') + '. ' + rader[k].tar; return; }
-    const u = GORS[g] && nuForst(s, p, fara) ? projektNu(s, p, g, fara) : undefined; // redskapet görs som projekt (steg 6.2.17), vid sin egen plats: inget ärvs från flintletandet eller tändmaterialet
+    const u = GORS[g] ? projektNu(s, p, g, fara) : undefined; // redskapet görs som projekt (steg 6.2.17), vid sin egen plats: inget ärvs från flintletandet eller tändmaterialet
     if (u) { v.spot = undefined; v.sok = undefined; v.tandmat = undefined; projektVal(v, u, what); return; }
   }
 }
-// att göra redskapet först i stället för att arbeta utan det: när kylan är en fara med chansen PROJEKT_TAL.kyla, projektets dämpning (steg 10.2.6)
-const nuForst = (s: State, p: Person, fara: Faror) => !fara.kyla || rnd(s, 'val', p) < PROJEKT_TAL.kyla;
 // hur mycket mer arbetet ger med det redskap som finns ledigt eller kan göras (det bästa först). Ett redskap räknas som
-// möjligt att göra som withTools skulle göra det: när kylan är en fara med chansen PROJEKT_TAL.kyla, och med höet som sparas till värmen
-// redskapet p tar till arbetet act, som toolGain väljer det, och hur säkert hen får det (andel; ett redskap som först görs i
-// kylan PROJEKT_TAL.kyla); händerna när inget finns
+// möjligt att göra som withTools skulle göra det: med höet som sparas till värmen
+// redskapet p tar till arbetet act, som toolGain väljer det, och hur säkert hen får det (andel); händerna när inget finns
 export function redskapFor(s: State, p: Person, act: Act, fara: Faror): { tool?: string; andel: number } {
   for (const [g, ks] of Object.entries(toolGroups(act))) {
     if (g === 'korg' && ryggsack(s, p)) return { tool: ks[0], andel: 1 };
     if (!ammoFinns(s, p, ks[0])) continue;
     if (freeOfKinds(s, p, ks)) return { tool: ks[0], andel: 1 };
-    if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return { tool: ks[0], andel: fara.kyla ? PROJEKT_TAL.kyla : 1 };
+    if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return { tool: ks[0], andel: 1 };
   }
   return { andel: 1 };
 }
@@ -1545,7 +1542,7 @@ export function toolGain(s: State, p: Person, act: Act, fara: Faror) {
     const ger = ACTS[act].redskap![ks[0]].ger ?? 1;
     if (!ammoFinns(s, p, ks[0])) continue; // bågen utan pilar och slungan utan stenar (steg 15.1.133)
     if (freeOfKinds(s, p, ks)) return ger;
-    if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return fara.kyla ? 1 + (ger - 1) * PROJEKT_TAL.kyla : ger; // i kylan görs det mer sällan först (nuForst, steg 10.2.6)
+    if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return ger;
   }
   return 1;
 }
@@ -1688,7 +1685,7 @@ export const FRITID: readonly FritidRad[] = [
     if (!fv || !ljust(c, fv.spot)) return false;
     set(c.v, 'forsok', `${c.why}. Prövar sig fram till ${TEK[fv.id].namn.toLowerCase()}.`); c.v.tool = fv.id; c.v.dur = fv.min * MIN; if (fv.spot) c.v.spot = fv.spot; return true;
   }, 'ett överskott och en teknik att pröva'), drar: 'nyfikenheten, sedvanan och hantverket',
-  vikt: c => c.natt && !vuxen(c) ? 0 : c.hant * VAL.hantForsok * forsokChans(c.s, c.p, foodDays(c.s), woodDays(c.s)) * (c.fara.kyla || c.fara.svalt ? VAL.projFara : 1) / TEKTAL.forsokChans },
+  vikt: c => c.natt && !vuxen(c) ? 0 : c.hant * VAL.hantForsok * forsokChans(c.s, c.p, foodDays(c.s), woodDays(c.s)) * (c.fara.svalt ? VAL.projFara : 1) / TEKTAL.forsokChans },
   hantRad('projekt', VAL.hantProjekt, ['bygga', 'hantverk'], 'saker byn saknar', c => {
     const pr = bastaProjekt(c.s, c.p, c.fara, true); // pyssel för ens egen skull: byns projekt görs under Förbättra på dagen (steg 6.1.17)
     if (!pr?.u || !ljust(c, pr.u.spot)) return false;

@@ -66,7 +66,6 @@ const overHusUppgift = (s: State, p?: Person): Uppgift | undefined => {
 
 export const PROJEKT_TAL = balans('projekt', {
   overBuffert: 0.3, // ett redskap, vapen eller plagg över det byn behöver väger så här mycket när det är långt till taket (steg 10.2.74)
-  kyla: 0.3, // när kylan är en fara väger varje projekt så här mycket av sitt värde (steg 10.2.6): tiden går helst till värmen
   kniv: 1.2, yxa: 1.2, spjut: 1, metspo: 0.8, korg: 0.8, bensyl: 1, rock: 1, balte: 0.6, // rock: plaggen som värmer väger som rocken gånger sin värme mot rockens (plaggVikt)
   axelrem: 0.4, ryggsack: 0.5, barsele: 0.4, benspade: 0.6, vattensack: 0.5, slanda: 0.5, bagborr: 0.6, kalke: 0.6, slade: 0.6, vagn: 0.6, plog: 0.6, fackla: 0.4, talgljus: 0.3, boll: 0.3, slagtra: 0.3, mal: 0.3, trumma: 0.3, benflojt: 0.3, lyra: 0.3, bok: 0.3, // hur mycket varje redskap väger när byn saknar alla den vill ha
   varubord: 0.6, // ... varubordet när affärens rum saknar ett (steg 14.1.8)
@@ -555,9 +554,9 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
   let best: { k: string; varde: number; u?: Uppgift; sak?: string } | undefined;
   const fam = familjOf(s, p.id), om = omtanke(s, p); // p, partnern och de ogifta barnen
   for (const k of PROJEKT_LIST) {
-    // när kylan är en fara är projekten mindre värda: tiden går helst till värmen (steg 10.2.6, PROJEKT_TAL.kyla), utom det som
-    // skyddar mot kylan (steg 10.2.71)
-    const d = PROJEKT[k], v = (egen ? personVarde(s, k, fam, 0, p) : personVarde(s, k, fam, om, p)) * (f.kyla && !d.motKyla ? PROJEKT_TAL.kyla : 1);
+    // kylan dämpar inget (steg B.74): den som fryser värmer sig först genom prioriteringen i valet, och det som skyddar mot
+    // kylan väger mer ju kallare det är (kylFaktor)
+    const d = PROJEKT[k], v = (egen ? personVarde(s, k, fam, 0, p) : personVarde(s, k, fam, om, p));
     if (v <= 0 || best && v * Math.max(1, SMIDE.brinner) <= best.varde) continue; // (ässjan kan höja värdet efteråt, smidaFaktor)
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)
     const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
