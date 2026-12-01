@@ -402,3 +402,19 @@ SCENARIER.sparstorlek = {
     ];
   },
 };
+
+SCENARIER.logglos = {
+  text: 'Steg B.76: en sparad by som saknar händelseloggen och notiserna går att öppna och räkna ikapp. Delarna loggen och notiser tas bort ur sparfilen, och byn läses in och går ett dygn (ett år i spelet) utan fel',
+  kor: () => {
+    const s = createState(11, START);
+    kor(s, 6);
+    const delar = serializeParts(s);
+    delete delar.loggen; delete delar.notiser;
+    let ny: State | undefined, fel = '';
+    try { ny = SIM.franOverlamning(delar); kor(ny, 24); } catch (e) { fel = String(e); }
+    return [
+      [`byn utan loggen och notiserna läses in (${fel || 'utan fel'})`, !!ny && !fel],
+      [`och har en logg efter ett dygn (${ny?.log.length ?? 0} rader)`, !!ny && Array.isArray(ny.log) && ny.log.length > 0],
+    ];
+  },
+};

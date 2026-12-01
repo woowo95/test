@@ -327,6 +327,9 @@ export function migrate(s: State) { return simulera(() => uppgradera(s)); }
 function uppgradera(s: State) {
   if ((s.v ?? 1) < ALDSTA_SPARNING) throw new ForGammalBy(s.v ?? 1);
   useMap(s);
+  // en sparad by som saknar händelseloggen eller notiserna (steg B.76) får tomma, så att den går att öppna och räkna ikapp
+  if (!Array.isArray(s.log)) s.log = [];
+  if (s.notiser && !Array.isArray(s.notiser.lista)) s.notiser = { nr: s.notiser.nr ?? 0, lista: [] };
   if (behoverStorreKarta(s)) storreKarta(s); // först av allt, innan något räknats på den gamla kartan (steg 2.10.9, kartflytt.ts)
   for (const [n, , gor] of UPPGRADERINGAR) if ((s.v ?? 1) < n) { gor(s); s.v = n; }
   s.people = s.people.map(iMallen); // alla i mallens form (prestanda, nr 781, folk.ts MALL)
