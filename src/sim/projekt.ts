@@ -67,7 +67,8 @@ const overHusUppgift = (s: State, p?: Person): Uppgift | undefined => {
 export const PROJEKT_TAL = balans('projekt', {
   overBuffert: 0.3, // ett redskap, vapen eller plagg över det byn behöver väger så här mycket när det är långt till taket (steg 10.2.74)
   kyla: 0.3, // när kylan är en fara väger varje projekt så här mycket av sitt värde (steg 10.2.6): tiden går helst till värmen
-  kniv: 1.2, yxa: 1.2, spjut: 1, metspo: 0.8, korg: 0.8, bensyl: 1, rock: 1, barnklader: 0.8, skor: 0.7, balte: 0.6, axelrem: 0.4, ryggsack: 0.5, barsele: 0.4, benspade: 0.6, vattensack: 0.5, slanda: 0.5, bagborr: 0.6, kalke: 0.6, slade: 0.6, vagn: 0.6, plog: 0.6, fackla: 0.4, talgljus: 0.3, boll: 0.3, slagtra: 0.3, mal: 0.3, trumma: 0.3, benflojt: 0.3, lyra: 0.3, bok: 0.3, // hur mycket varje redskap väger när byn saknar alla den vill ha
+  kniv: 1.2, yxa: 1.2, spjut: 1, metspo: 0.8, korg: 0.8, bensyl: 1, rock: 1, balte: 0.6, // rock: plaggen som värmer väger som rocken gånger sin värme mot rockens (plaggVikt)
+  axelrem: 0.4, ryggsack: 0.5, barsele: 0.4, benspade: 0.6, vattensack: 0.5, slanda: 0.5, bagborr: 0.6, kalke: 0.6, slade: 0.6, vagn: 0.6, plog: 0.6, fackla: 0.4, talgljus: 0.3, boll: 0.3, slagtra: 0.3, mal: 0.3, trumma: 0.3, benflojt: 0.3, lyra: 0.3, bok: 0.3, // hur mycket varje redskap väger när byn saknar alla den vill ha
   varubord: 0.6, // ... varubordet när affärens rum saknar ett (steg 14.1.8)
   disk: 3, // ... disken när ett företags rum saknar en (steg 14.1.6): utan den säljer företaget ingenting
   slaktbank: 1, flatarbank: 0.6, scen: 0.3, // ... varje station när byn saknar den
@@ -143,11 +144,14 @@ export interface ProjektDef {
 
 // ett redskap i gruppen g: bristen är hur stor del av det byn vill ha som saknas
 const NAMN: Record<string, string> = { kniv: 'Kniv', yxa: 'Yxa', spjut: 'Spjut', metspo: 'Metspö', korg: 'Korg', ...Object.fromEntries(PLAGG_LIST.map(pl => [pl, PLAGG[pl].namn])) };
+// vikten: ett plagg som värmer väger efter hur mycket det värmer, mätt mot rocken (steg B.72): barnens dräkt, som klär både
+// kroppen och benen, väger mer än mössan och snöskorna. Det andra efter sin rad i PROJEKT_TAL
+const plaggVikt = (g: string) => { const pl = (PLAGG as Record<string, { varme?: number } | undefined>)[g]; return pl?.varme ? PROJEKT_TAL.rock * pl.varme / PLAGG.rock.varme : viktAv(g, 1); };
 const redskap = (g: string): ProjektDef => {
   const k = GORS[g].reduce((a, b) => grundvarde(b) < grundvarde(a) ? b : a); // det billigaste slaget räknas i kostnaden
   return {
     // ett plagg som klär en kroppsdel som annars är naken väger också för tanken det tar bort (KLADER.humorVarde, steg 10.2.72)
-    namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: ((PROJEKT_TAL as Record<string, number>)[g] ?? 1) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
+    namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: plaggVikt(g) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
     // under bufferten: hur stor del som saknas. Över den, upp till taket (steg 10.2.74): ett till är värt mindre ju närmare taket,
     // och det som kan ersättas av ett bättre är också värt något; vägs med poäng mot att fylla förråden
     brist: s => {
