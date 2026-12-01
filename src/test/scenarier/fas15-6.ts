@@ -21,6 +21,7 @@ function vidKanten(s: SIM.State) {
 
 SCENARIER.gangflyr = {
   lang: true,
+  lang: true,
   text: 'Steg 15.1.57: gängets läge räknas ur dem som är kvar. Två rövare: den ena flyr ut ur kartan medan den andra slåss. Läget är "slass" i varje slag medan striden pågår, och de som gömt sig förblir gömda',
   kor: () => {
     const s = rovarBy(11), m = SIM.malet(s), f = rovarGang(s, 2, SIM.freeNear(s, m.x + 6, m.y), { anfaller: true }); ettGang(s, f); f.sedd = s.now; f.anfallT = s.now;
@@ -34,6 +35,8 @@ SCENARIER.gangflyr = {
     (g.fri ??= []).push(r2.id);
     r1.gast!.flytt = undefined; r1.gast!.nojd = undefined; f.klar = undefined; // den som slåss har inte gett upp
     r2.x = kant.x; r2.y = kant.y; r2.gast!.flytt = true; r2.gast!.ut = kant.ut; // ut genom den närmaste kanten r2.gast!.varStrid = undefined; r2.task = undefined;
+    // gömmer sig ingen av sig själv mot ett så litet gäng (modet väger underläget nära en själv, B.23), gömmer sig den minst modiga
+    if (!vuxnaI(s).some(p => p.task?.act === 'gomma')) { const q = vuxnaI(s).filter(p => !SIM.flockStrid(s, f)?.st.kampar.some(k => k.pid === p.id)).sort((a, b) => SIM.stat(a, 'mod', s.now) - SIM.stat(b, 'mod', s.now))[0]; if (q) { const t = SIM.gomSig(s, q, 'Rövare', 'rovare', 30 * SIM.MIN); if (t) { const at = t.spot ?? { x: q.x, y: q.y }; q.x = at.x; q.y = at.y; q.task = { act: t.act, phase: 'do', tx: at.x, ty: at.y, until: s.now + t.dur, carry: 0, why: t.why, hot: t.hot } as SIM.Task; } } }
     const gomda = vuxnaI(s).filter(p => p.task?.act === 'gomma').map(p => p.id);
     let slag = 0, fel = 0, gick: number | undefined, kvarGomda = -1; const lagen = new Set<string>();
     const slass = () => { const st = SIM.flockStrid(s, f); return !!st && !st.st.slut && f.folk.includes(r1.id) && !r1.gast!.flytt; };
