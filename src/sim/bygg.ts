@@ -42,7 +42,7 @@ export const BYGG = balans('bygg', {
   mittVikt: 0.2, // ... och så många för varje ruta från områdets mitt (bynsMitt), bland platserna innanför ...
   byggareInt: 4, // när byn väljer byggare väger intelligensen så här många gånger mindre än hantverket
   omforsok: 12, // timmar innan byn försöker planera ett hus igen när det inte fanns någon plats
-  perHus: 4, // så många får bygga på varje hus (platserna på bygget); fler väger en tredjedel (arbetarna, steg 6.1.13 i val.ts)
+  rutorPerByggare: 3, // en plats på bygget per så många rutor som går att bygga (steg B.74); fler än platserna väger en tredjedel (arbetarna, steg 6.1.13 i val.ts)
   laga: 0.5, // väggar under det skicket lagas
   prioJord: 100, // i vilken ordning man bygger: lagning först, sedan jordgolv, väggar och sist trägolv (plus rutor till platsen)
   prioVagg: 200,

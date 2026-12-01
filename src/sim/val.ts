@@ -72,9 +72,9 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
 import { allows, amountOf, avbryt, carryKind, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf } from './lager';
-import { BYGG, avail, bedFor, buildJob, siteOf } from './bygg';
+import { BYGG, avail, bedFor, buildJob, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
-import { bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
+import { MATERIAL, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
 import { FOR_SIG, arHem, forSig, homeless, husIText, samlingRum, varmareInne } from './byggnader';
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
@@ -567,15 +567,24 @@ function tandArbetare(s: State) {
 export function arbetsTimme(s: State) {
   const mat = r3(foodDays(s)), ved = r3(woodDays(s)), n = living(s).length || 1;
   // arbetarna för varje rad (steg 6.1.13), minst en: efter arbetet (det som fattas ÷ vad en person hinner på ett pass), per
-  // invånare eller efter platserna (bygget: BYGG.perHus för varje hus det finns något att göra på; kolet: varje utbrunnen eld)
+  // invånare eller efter platserna (bygget: en per BYGG.rutorPerByggare rutor som går att bygga; kolet: varje utbrunnen eld)
   const matFattas = Math.max(0, buffert(s, 'mat') - mat) * n, vedFattas = Math.max(0, buffert(s, 'ved') - ved); // bufferten med ledarens påbud, som raderna frågar (aningen om en hård vinter är personens egen, i dag())
-  const hus = new Set<number>();
-  for (const b of bitsOf(s)) if (b.hus !== undefined && (b.b < 1 || b.c < BYGG.laga) && husById(s, b.hus)?.flyttas === undefined) hus.add(b.hus); // ett hus som byggs upp på en ny plats lagas inte (steg 9.4.6)
+  // platserna på bygget följer husets storlek (steg B.74): en per BYGG.rutorPerByggare rutor som är kvar att bygga eller laga och
+  // har sitt material framme eller kan få det ur förrådet; ett hus som byggs upp på en ny plats lagas inte (steg 9.4.6)
+  const rutor = new Map<number, number>();
+  for (const b of bitsOf(s)) {
+    if (b.hus === undefined || !(b.b < 1 || b.c < BYGG.laga) || husById(s, b.hus)?.flyttas !== undefined) continue;
+    const item = MATERIAL[b.m].item;
+    if (lacks(b) && item && amountOf(s, item) < 1) continue;
+    rutor.set(b.hus, (rutor.get(b.hus) ?? 0) + 1);
+  }
+  let platser = 0;
+  for (const n of rutor.values()) platser += Math.ceil(n / BYGG.rutorPerByggare);
   const kol = eldarOf(s).filter(e => (e.ash ?? 0) >= 1 && !e.lit && !emberOn(s, e)).length;
   const fler = 1 + PAB.hander * Math.max(0, pabud(s, 'vinter')); // påbudet Samla för vintern ger fler händer (steg 6.1.19)
   const arb: Record<ArbRad, number> = {
     mat: Math.max(1, Math.ceil(matFattas / VAL.matPass * fler)), ved: Math.max(1, Math.ceil(vedFattas / VAL.vedPass * fler)),
-    bygga: Math.max(1, hus.size * BYGG.perHus * (lagGaller(s, 'dagsverke') ? LAG.dagsverke : 1)), tand: tandArbetare(s), leta: Math.max(1, Math.ceil(n / VAL.letaPer)), kol: Math.max(1, kol),
+    bygga: Math.max(1, platser * (lagGaller(s, 'dagsverke') ? LAG.dagsverke : 1)), tand: tandArbetare(s), leta: Math.max(1, Math.ceil(n / VAL.letaPer)), kol: Math.max(1, kol),
     fron: Math.max(1, Math.ceil(froBrist(s) * n / VAL.letaPer)), // de vilda fröna: efter hur mycket utsäde som fattas (steg 13.8.7)
   };
   // och materialens buffert och tak (forradsmal.ts, steg 6.2.14) och byns del av projektens värde (steg 6.2.21: hur mycket

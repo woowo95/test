@@ -3,7 +3,7 @@ import * as SIM from '../../sim';
 import { START } from '../kor';
 import { readFileSync } from 'node:fs';
 import { grundPergament, ritaPergament } from '../../ui/pergament';
-import { SCENARIER, byggare, klockan, medHus, tandEld, testBy } from './hjalp';
+import { SCENARIER, byggare, klockan, kor, medHus, nyInvanare, tandEld, testBy } from './hjalp';
 
 // den påbörjade stationen väger mer (steg 15.1.218): en slöjdbänk med materialet framme görs klar före ett nytt projekt som var
 // lika mycket värt innan den påbörjades. Kontrollerna läggs i scenariot byggblir (fas15-4.ts)
@@ -85,6 +85,76 @@ SCENARIER.radkyla = {
       [`med timmerhus, skinnkläder, fällar, bäddar och dörrar (skyddet ${SIM.RAD.kylaGrund} + ${skydd.toFixed(2)}) förlorar den färre (60 → ${varm})`, varm > kall],
       [`i istiden är bristen i en trång by inte mindre än annars (${trangIs} mot ${trangUte} mat på en timme)`, trangIs <= trangUte + 1],
       [`i istiden skaffar en by med plats mindre överskott (${glesIs} mot ${glesUte})`, glesIs < glesUte],
+    ];
+  },
+};
+
+// skinnkläderna från början (steg B.72) och kläderna som håller längre (steg B.73): i en ny by syr man nya kläder innan de
+// första slits ut. Ingen vuxen och inget barn är utan rock (eller barndräkt) mer än ett dygn (ett år i spelet), och efter 30
+// dygn (30 år i spelet) saknar högst en av tio något plagg på kroppen
+SCENARIER.kladerforst = {
+  text: 'Steg B.72 och B.73: grundarna kan sy skinnkläder för hand, och plaggen håller länge nog. I en ny by är ingen utan rock mer än ett dygn (ett år i spelet), och efter 30 dygn saknar högst en av tio något plagg',
+  lang: true,
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
+  kor: () => {
+    const s = SIM.createState(3, START);
+    const kan = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen).every(q => SIM.knows(q, 'skinnklader'));
+    const PLATSER = ['yttre', 'ben', 'fotter'];
+    const bar = (q: SIM.Person) => new Set(SIM.tingOf(s).filter(t => t.bar === q.id).flatMap(t => { const r = SIM.kladAv(t.k); return r ? [SIM.PLAGG[r.plagg].plats, ...(SIM.PLAGG[r.plagg].ocksa ?? [])] : []; }));
+    const utan = new Map<number, number>(), kladId = () => SIM.tingOf(s).filter(t => SIM.kladAv(t.k)).map(t => t.id), fore = new Set(kladId()), nya = new Set<number>();
+    let langst = 0, vem = '';
+    const timmar = 30 * 24;
+    for (let h = 0; h < timmar; h++) {
+      kor(s, 1);
+      for (const id of kladId()) if (!fore.has(id)) nya.add(id);
+      for (const q of SIM.living(s)) {
+        if (SIM.ageOf(q, s.now) < 1) continue;
+        const n = bar(q).has('yttre') ? 0 : (utan.get(q.id) ?? 0) + 1;
+        utan.set(q.id, n); if (n > langst) { langst = n; vem = q.name; }
+      }
+    }
+    const sydda = nya.size;
+    const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
+    return [
+      ['de vuxna grundarna kan sy skinnkläder', kan],
+      [`ingen var utan rock mer än ett dygn (längst ${langst} timmar, ${vem || 'ingen'}), ${sydda} plagg sydda`, langst <= 24],
+      [`efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg (${saknar.map(q => q.name).join(', ') || 'ingen'})`, saknar.length * 10 <= folk.length],
+    ];
+  },
+};
+
+// platserna på bygget följer husets storlek (steg B.74): det första huset i en ny by får fler än fyra byggare i början, och
+// det blir klart fortare än när platserna är fyra (som förut, BYGG.perHus 4)
+function forstaHuset(s0: SIM.State, perByggare: number) {
+  const s = SIM.cloneState(s0), fore = SIM.BYGG.rutorPerByggare;
+  (SIM.BYGG as { rutorPerByggare: number }).rutorPerByggare = perByggare;
+  try {
+    const hus = SIM.bitsOf(s)[0]?.hus;
+    let mest = 0, tim = 0;
+    for (; tim < 72; tim++) {
+      kor(s, 1);
+      const pa = SIM.living(s).filter(q => q.task?.act === 'bygga' && SIM.bitById(s, q.task.ref)?.hus === hus).length;
+      mest = Math.max(mest, pa);
+      if (SIM.bitsOf(s).filter(b => b.hus === hus).every(b => b.b >= 1)) break;
+    }
+    return { mest, tim: tim + 1 };
+  } finally { (SIM.BYGG as { rutorPerByggare: number }).rutorPerByggare = fore; }
+}
+SCENARIER.mangabyggare = {
+  text: 'Steg B.74: platserna på bygget följer husets storlek. Det första huset i en ny by har fler än fyra byggare i början och blir klart fortare än med fyra platser',
+  lang: true,
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s, 8); tandEld(s); byggare(s, 16);
+    for (let i = 0; i < 6; i++) nyInvanare(s, i % 2 ? 'm' : 'k', 25);
+    byggare(s, 16);
+    SIM.setAmount(s, 'virke', 120); SIM.setAmount(s, 'grenar', 150); SIM.setAmount(s, 'plankor', 40);
+    for (let h = 0; h < 24 && !SIM.bitsOf(s).length; h++) kor(s, 1);
+    const hus = SIM.bitsOf(s)[0]?.hus, rutor = SIM.bitsOf(s).filter(b => b.hus === hus).length;
+    const nu = forstaHuset(s, SIM.BYGG.rutorPerByggare), fyra = forstaHuset(s, Math.max(1, Math.ceil(rutor / 4)));
+    return [
+      [`ett hus planeras (${rutor} rutor)`, hus !== undefined && rutor > 12],
+      [`det första huset har som mest ${nu.mest} byggare samtidigt (med fyra platser ${fyra.mest})`, nu.mest > 4],
+      [`och blir klart på ${nu.tim} timmar mot ${fyra.tim} med fyra platser`, nu.tim < fyra.tim],
     ];
   },
 };
