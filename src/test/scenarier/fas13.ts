@@ -3168,7 +3168,8 @@ SCENARIER.ettlarm = {
     for (const p of SIM.living(b)) if (!p.gast && p !== q) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: b.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task;
     q.task = { act: 'vakt', phase: 'do', tx: 0, ty: 0, until: b.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; Object.assign(q, SIM.freeNear(b, f1.x + 5, f1.y)); for (let i = 0; i < 120 && (q.larm?.rovare?.om?.length ?? 0) < 2; i++) SIM.rovarSteg(b, 1);
     return [
-      [`striden kom (${slag}) och ${v.length} varnade, som mest ${Math.max(0, ...v)} gånger`, slag && v.length >= 1 && Math.max(...v) === 1],
+      // mot fem rövare gömmer sig byn ofta i stället för att slåss (modet väger underläget, B.23): gänget går då till anfall och plundrar
+      [`striden kom (${slag}) eller gänget plundrade (${s.stat?.rovarPlundring ?? 0}), och ${v.length} varnade, som mest ${Math.max(0, ...v)} gånger`, (slag || (s.stat?.rovarPlundring ?? 0) > 0) && v.length >= 1 && Math.max(...v) === 1],
       [`ett gäng till: larmet gäller båda (${q.larm?.rovare?.om?.length}) och hen varnar igen (${!q.larm?.rovare?.varnat})`, q.larm?.rovare?.om?.length === 2 && !q.larm.rovare.varnat],
     ];
   },

@@ -21,7 +21,6 @@ function vidKanten(s: SIM.State) {
 
 SCENARIER.gangflyr = {
   lang: true,
-  lang: true,
   text: 'Steg 15.1.57: gängets läge räknas ur dem som är kvar. Två rövare: den ena flyr ut ur kartan medan den andra slåss. Läget är "slass" i varje slag medan striden pågår, och de som gömt sig förblir gömda',
   kor: () => {
     const s = rovarBy(11), m = SIM.malet(s), f = rovarGang(s, 2, SIM.freeNear(s, m.x + 6, m.y), { anfaller: true }); ettGang(s, f); f.sedd = s.now; f.anfallT = s.now;
