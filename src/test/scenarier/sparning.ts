@@ -405,16 +405,21 @@ SCENARIER.sparstorlek = {
 
 SCENARIER.logglos = {
   text: 'Steg B.76: en sparad by som saknar händelseloggen och notiserna går att öppna och räkna ikapp. Delarna loggen och notiser tas bort ur sparfilen, och byn läses in och går ett dygn (ett år i spelet) utan fel',
-  kor: () => {
+  kor: async () => {
     const s = createState(11, START);
     kor(s, 6);
     const delar = serializeParts(s);
     delete delar.loggen; delete delar.notiser;
     let ny: State | undefined, fel = '';
     try { ny = SIM.franOverlamning(delar); kor(ny, 24); } catch (e) { fel = String(e); }
+    // i webbläsarens databas: en by vars post nämner loggen men där delen saknas läses inte, som i molnet
+    const bas = minnesBas(); await sparaBy(bas, 'egen', s);
+    bas.poster.delete('egen/loggen');
+    let lastes = true; try { await lasBy(bas, 'egen'); } catch { lastes = false; }
     return [
       [`byn utan loggen och notiserna läses in (${fel || 'utan fel'})`, !!ny && !fel],
       [`och har en logg efter ett dygn (${ny?.log.length ?? 0} rader)`, !!ny && Array.isArray(ny.log) && ny.log.length > 0],
+      ['en by i webbläsarens databas som saknar delen loggen går inte att läsa (byn i molnet vinner)', !lastes],
     ];
   },
 };

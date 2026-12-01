@@ -2,7 +2,7 @@
 // Byn och världen ryms inte tillsammans i webbläsarens enkla minne (localStorage, några MB), så byn sparas i webbläsarens
 // databas (IndexedDB): en post per del av byn (serializeParts i steg.ts), och en post för byn som säger vilka delar den har.
 // Alla poster för en by skrivs i en och samma transaktion, så en sparning som avbryts lämnar den förra hel. En del som inte
-// ändrats sedan förra sparningen skrivs inte om (historikens gamla veckor).
+// ändrats sedan förra sparningen skrivs inte om, om den är en av historikens veckor.
 // Filen frågar bara simuleringen, så att scenariot sparbas kan pröva den med en databas i minnet (minnesBas).
 import { ForGammalBy, State, arVacktDel, joinParts, lasVackta, migrate, serializeParts } from '../sim';
 
@@ -66,6 +66,7 @@ async function forsok<T>(f: (db: IDBDatabase) => Promise<T>): Promise<T> {
 }
 // det som skrivits senast för varje del, så att en oförändrad del inte skrivs om
 const skrivet = new Map<string, string>();
+const arHist = (d: string) => d.startsWith('historik-');
 export const webbBas: Bas = {
   las: by => forsok(async db => {
     // delarna frågas i samma händelse som byns post kom, så att transaktionen inte hinner stängas emellan
@@ -81,6 +82,10 @@ export const webbBas: Bas = {
       }
     };
     await slut;
+    // en del som byns post nämner men som saknas gör byn oläslig, som i molnet (steg B.76): annars läses en by utan t.ex.
+    // händelseloggen, och den sparas sedan så överallt
+    const saknas = (post?.delar ?? []).filter(d => !(d in delar));
+    if (saknas.length) throw new Error(`delen ${saknas.join(', ')} saknas i webbläsarens databas`);
     return post ? { delar, extra: post.extra } : undefined;
   }),
   skriv: (by, delar, extra) => forsok(async db => {
@@ -94,7 +99,7 @@ export const webbBas: Bas = {
     };
     for (const [d, txt] of Object.entries(delar)) {
       const k = delNyckel(by, d);
-      if (skrivet.get(k) !== txt) { t.put(txt, k); skrivet.set(k, txt); }
+      if (!arHist(d) || skrivet.get(k) !== txt) { t.put(txt, k); skrivet.set(k, txt); } // bara historikens gamla veckor hoppas över (steg B.76)
     }
     t.put({ delar: Object.keys(delar), extra } satisfies ByPost, by);
     try { await slut; } catch (e) { for (const d in delar) skrivet.delete(delNyckel(by, d)); throw e; }
@@ -119,7 +124,7 @@ export function minnesBas(): Bas & { poster: Map<string, unknown> } {
       const post = poster.get(by) as ByPost | undefined;
       if (!post) return undefined;
       const delar: Record<string, string> = {};
-      for (const d of post.delar) { const txt = poster.get(delNyckel(by, d)); if (typeof txt === 'string') delar[d] = txt; }
+      for (const d of post.delar) { const txt = poster.get(delNyckel(by, d)); if (typeof txt === 'string') delar[d] = txt; else throw new Error(`delen ${d} saknas`); }
       return { delar, extra: structuredClone(post.extra) };
     },
     async skriv(by, delar, extra) {
