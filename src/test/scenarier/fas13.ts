@@ -810,7 +810,7 @@ SCENARIER.pilting = {
       [`pilarna på marken är skyttens`, a.agare],
       [`ungefär en av fyra går sönder (${b.sonder} av 400)`, b.sonder > 70 && b.sonder < 130],
       [`i snön försvinner fler (${c.borta} av 400) än på bar mark (${b.borta})`, c.borta > b.borta],
-      [`högen bärs in i lagret (ute ${SIM.paMarken(a.s, 'pilar')}, i lagret ${SIM.amountOf(a.s, 'pilar')})`, SIM.paMarken(a.s, 'pilar') === 0 && SIM.amountOf(a.s, 'pilar') === a.ute],
+      [`högen bärs in i lagret (ute ${SIM.paMarken(a.s, 'pilar')}, i lagret ${SIM.amountOf(a.s, 'pilar')})`, SIM.paMarken(a.s, 'pilar') === 0 && SIM.amountOf(a.s, 'pilar') > 0 && SIM.amountOf(a.s, 'pilar') <= a.ute], // en pil i lagret kan ha skjutits igen under dygnet (bågmålet, steg 15.5.1, och jakten)
     ];
   },
 };
