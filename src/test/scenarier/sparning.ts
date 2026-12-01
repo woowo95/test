@@ -270,12 +270,15 @@ SCENARIER.karta = {
     const s = createState(4, START, { W: 80, H: 50 });
     kor(s, 30);
     for (let d = 0; d < 120 && !Object.keys(s.sjoar ?? {}).length; d++) kor(s, 1); // tills någon fiskat i en sjö (upp till fem dygn: sedan steg 3.10.9 fiskar byn mindre när förrådet räcker)
+    // har ingen fiskat i en sjö (fisket räknas efter vad det ger, steg 15.1.212), räknas ett försök vid en sjö: provet gäller att sjöns tal följer med kartan
+    if (!Object.keys(s.sjoar ?? {}).length) { const p0 = living(s)[0]; let gjort = false; for (let y = 0; y < 50 && !gjort; y++) for (let x = 0; x < 80 && !gjort; x++) if (SIM.sjoVid(s, x, y) >= 0) { SIM.sjoRakna(s, x, y, 'fisk', p0); gjort = true; } }
     SIM.useMap(s);
     const txt = serialize(s), m0 = SIM.getMap(s.seed), f0 = { ...m0.fire }, tiles0 = m0.tiles.slice(), g0 = SIM.groundOf(s);
     const cover0 = g0.cover.slice(), trees0 = g0.trees.slice(), tagen0 = SIM.takenOf(s), sjo0 = SIM.sjoarna(s.seed).id.slice();
     const folk0 = s.people.map(p => ({ x: p.x, y: p.y, tx: p.task?.tx, ty: p.task?.ty }));
     const stack0 = (s.stackar ?? []).map(a => ({ x: a.x, y: a.y }));
-    const lard0 = s.people.map(p => (p.lardomar ?? []).map(l => ({ x: (l.a % 10) * 8, y: Math.floor(l.a / 10) * 8 })));
+    const iOmrade = (l: SIM.Lardom) => l.k !== 'ort' && l.k !== 'uppdrag' && l.k !== 'pris'; // platserna i världen, uppdragen och priserna har inget område på kartan
+    const lard0 = s.people.map(p => (p.lardomar ?? []).filter(iOmrade).map(l => ({ x: (l.a % 10) * 8, y: Math.floor(l.a / 10) * 8 })));
     const sjoar0 = Object.keys(s.sjoar ?? {}).map(Number).map(k => sjo0.indexOf(k));
     const t = migrate(JSON.parse(txt)), ox = t.kart?.x ?? 0, oy = t.kart?.y ?? 0, ny0 = (i: number) => (i % 80 + ox) + (Math.floor(i / 80) + oy) * 120;
     const m1 = SIM.getMap(t.seed), g1 = SIM.groundOf(t), tagen1 = SIM.takenOf(t), sjo1 = SIM.sjoarna(t.seed).id;
@@ -290,7 +293,7 @@ SCENARIER.karta = {
     const lika = (a: number, b: number) => Math.abs(a - b) < 0.002; // sparfilen avrundar lägena
     const folk = t.people.every((p, n) => lika(p.x, folk0[n].x + ox) && lika(p.y, folk0[n].y + oy) && (folk0[n].tx === undefined || (lika(p.task!.tx, folk0[n].tx! + ox) && lika(p.task!.ty, folk0[n].ty! + oy))));
     const stackar = (t.stackar ?? []).every((a, n) => lika(a.x, stack0[n].x + ox) && lika(a.y, stack0[n].y + oy)) && stack0.length === (t.stackar ?? []).length;
-    const lardomar = t.people.every((p, n) => (p.lardomar ?? []).every((l, k) => SIM.areaOf(lard0[n][k].x + ox, lard0[n][k].y + oy) === l.a));
+    const lardomar = t.people.every((p, n) => (p.lardomar ?? []).filter(iOmrade).every((l, k) => SIM.areaOf(lard0[n][k].x + ox, lard0[n][k].y + oy) === l.a));
     const sjoar = sjoar0.length > 0 && sjoar0.every(i => i >= 0 && t.sjoar?.[sjo1[ny0(i)]] !== undefined);
     // utanför den gamla kartan: orörd mark med skog, och sjöar och sten som bruset ger
     let skog = 0, land = 0;
