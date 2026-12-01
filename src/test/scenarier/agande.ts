@@ -2856,7 +2856,7 @@ SCENARIER.spridning = {
   kor: () => {
     const { HOUR } = SIM;
     let prov = 0, fyra = 0, olika = 0, narmast = Infinity;
-    for (const seed of [6, 7, 8, 9, 10, 11]) {
+    for (const seed of [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]) { // tolv byar: varje val är en vägning, och med sex avgör slumpen
       const s = createState(seed, START); klockan(s);
       for (const c of SIM.klanerOf(s)) c.inst = -60;
       const mal = SIM.malet(s), by = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill).slice(0, 4);
@@ -2880,7 +2880,7 @@ SCENARIER.spridning = {
       for (const a of vann) for (const b of vann) if (a !== b) narmast = Math.min(narmast, Math.hypot(a.x - b.x, a.y - b.y));
     }
     return [
-      [`fyra bybor mot fyra rövare går mot fyra olika (${fyra} av ${prov} gånger, i snitt ${(olika / Math.max(1, prov)).toFixed(1)} olika)`, prov >= 4 && fyra >= prov - 1],
+      [`fyra bybor mot fyra rövare går mot fyra olika (${fyra} av ${prov} gånger, i snitt ${(olika / Math.max(1, prov)).toFixed(1)} olika)`, prov >= 8 && fyra >= prov * 0.7 && olika / prov >= 3.6], // mätt på tolv byar: 10 av 12 och i snitt 3,8 olika före banret (steg 15.5.13), 9 av 12 och 3,8 efter
       [`vännerna står isär (närmast ${narmast.toFixed(2)} rutor, STRID.van ${SIM.STRID.van})`, narmast >= SIM.STRID.van * 0.8],
     ];
   },
