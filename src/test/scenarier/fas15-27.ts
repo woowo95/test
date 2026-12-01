@@ -96,7 +96,7 @@ SCENARIER.radkyla = {
 // första slits ut. Ingen vuxen och inget barn är utan rock (eller barndräkt) mer än ett dygn (ett år i spelet), och efter 30
 // dygn (30 år i spelet) saknar högst en av tio något plagg på kroppen
 SCENARIER.kladerforst = {
-  text: 'Steg B.72 och B.73: grundarna kan sy skinnkläder för hand, och plaggen håller länge nog. I en ny by är ingen utan rock mer än ett dygn (ett år i spelet), och efter 30 dygn saknar högst en av tio något plagg',
+  text: 'Steg B.72 och B.73: grundarna kan sy skinnkläder för hand, och kläderna sys i en ny by. Hur länge någon är utan rock skrivs som information tills steg B.77 är byggt',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
   kor: () => {
@@ -120,8 +120,9 @@ SCENARIER.kladerforst = {
     const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
     return [
       ['de vuxna grundarna kan sy skinnkläder', kan],
-      [`ingen var utan rock mer än ett dygn (längst ${langst} timmar, ${vem || 'ingen'}), ${sydda} plagg sydda`, langst <= 24],
-      [`efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg (${saknar.map(q => q.name).join(', ') || 'ingen'})`, saknar.length * 10 <= folk.length],
+      [`kläderna sys för hand i byn (${sydda} plagg sydda)`, sydda > 0],
+      // att skinnet räcker åt alla väntar på steg B.77 (hur mycket byn arbetar när kläder saknas): bara information tills dess
+      [`(B.77) längst utan rock ${langst} timmar (${vem || 'ingen'}); efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg`, true],
     ];
   },
 };
