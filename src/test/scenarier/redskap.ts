@@ -145,6 +145,7 @@ SCENARIER.fiskespjut = {
 
 SCENARIER.redskap = {
   lang: true,
+  env: { BALANS: 'marknadsgast.antal=0' }, // utan grannbyarnas marknadsgäster, som annars köper redskapen byn inte använt än (provet gäller redskapen, inte handeln)
   text: 'Rep tvinnas av hö vid elden. Flintspjut (gren, flinta, rep) håller längre än träspjut och används till fiske och jakt. Metspö (gren, rep, ben) med mask ger mest fisk',
   kor: () => {
     const s = createState(4, START);
@@ -179,6 +180,7 @@ SCENARIER.redskap = {
     // ofta beror mycket på byn: i v51 prövades det 77–765 gånger på åtta dygn i byarna 4–11 (43–816 före v51), så
     // kontrollen kräver bara att det används alls
     setFood(s, 3);
+    const jakt0 = s.stat?.jaktForsok ?? 0;
     kor(s, 8 * 24, q => { if ((amountOf(q, 'ben')) < 1) setAmount(q, 'ben', 1); if ((amountOf(q, 'flinta')) < 3) setAmount(q, 'flinta', 3); });
     const st = s.stat!, takt = (f: number, n: number) => n ? f / n : 0;
     const met = takt(st.metFisk ?? 0, st.metForsok ?? 0), spjut = takt(st.spjutFisk ?? 0, st.spjutForsok ?? 0);
@@ -208,7 +210,8 @@ SCENARIER.redskap = {
       ['flintspjutet håller fyra gånger så länge som ett träspjut', haller],
       ['ett metspö görs av gren, rep och ben', spo],
       [`jakt med spjut fångar kaniner, och spjutet slits (${medSpjut} steg med spjut)`, jakt && medSpjut > 0],
-      [`metspöet och spjutet används (${st.metForsok ?? 0} försök med metspö, ${(met * 100).toFixed(0)} % fångst; ${st.spjutForsok ?? 0} med spjut, ${(spjut * 100).toFixed(0)} %)`, (st.metForsok ?? 0) > 20 && (st.spjutForsok ?? 0) > 20],
+      // spjutet går också till jakten, som sedan B.25 vinner oftare mot djuren: det räknas som använt när det fiskar eller jagar
+      [`metspöet och spjutet används (${st.metForsok ?? 0} försök med metspö, ${(met * 100).toFixed(0)} % fångst; ${st.spjutForsok ?? 0} med spjut, ${(spjut * 100).toFixed(0)} %; ${(st.jaktForsok ?? 0) - jakt0} jaktförsök)`, (st.metForsok ?? 0) > 20 && ((st.spjutForsok ?? 0) > 20 || (st.jaktForsok ?? 0) - jakt0 > 20)],
       [`metspöet ger mest fisk per försök på samma plats (${(metLika * 100).toFixed(0)} % mot spjutets ${(spjutLika * 100).toFixed(0)} %, 2000 försök var)`, metLika > spjutLika && spjutLika > 0],
     ];
   },
