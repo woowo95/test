@@ -18,8 +18,8 @@
   const ALDER = Object.fromEntries(PR.aldrar.map(a => [a.id, a]));
   // färgade plagg (steg 13.3.2): varje färg i spelet är ett material, farg-<ramp>, med rampens fyra toner. Porträttens palett har
   // inte blått och lila än, så de lånar skifferns och rostens toner tills bildstilens palett får dem
-  const FARGRAMP = { bla: 'skiffer', lila: 'rost' };
-  const MATERIAL = Object.fromEntries([...PR.material, ...[...RAMPER.map(r => r[0]), ...Object.keys(FARGRAMP)].map(r => ({ id: `farg-${r}`, namn: r, toner: [0, 1, 2, 3].map(i => (FARGRAMP[r] || r) + i) }))].map(m => [m.id, m]));
+  const FARGRAMP = {}; // blått och lila har egna ramper i paletten (steg B.75, sida.js FARGNING)
+  const MATERIAL = Object.fromEntries([...PR.material, ...[...RAMPER.map(r => r[0]), ...Object.keys(FARGNING)].map(r => ({ id: `farg-${r}`, namn: r, toner: [0, 1, 2, 3].map(i => (FARGRAMP[r] || r) + i) }))].map(m => [m.id, m]));
   const LAGEN = PR.lagen;
   const delarAv = sort => PR.delar.filter(d => d.sort === sort);
   // taggen kvinna, man eller båda (Porträttens byggsätt, beslut efter v281): en del passar en person när taggen är båda
@@ -70,6 +70,7 @@
   const FORSLAG_PA = new Set();
   const KANALER = new Set(['hud', 'kind', 'har', 'oga', 'vit', 'mat', ...PR.material.map(m => m.id)]);
   const ref = s => P.i(s.slice(0, -1), +s.slice(-1));
+  const skjortaAv = p => p.klader.skjorta ? (typeof p.klader.skjorta === 'string' ? p.klader.skjorta : 'lin') : '';
   function fargerFor(p, gratt) {
     const hud = PR.farger.hud[p.hud], har = ALDER[p.alder].grattHar && mallAv(p) !== 'barn' ? PR.farger.grattHar : PR.farger.har[p.har], oga = PR.farger.oga[p.ogon];
     const dod = HUMOR[p.humor].dod;
@@ -88,7 +89,7 @@
       else if (k === 'oga') i = ref(oga.toner[Math.min(t, 1)]);
       else if (k === 'vit') i = ref('ben2');
       else if (MATERIAL[k]) i = ref(MATERIAL[k].toner[t]);
-      else if (k === 'mat') i = ref((MATERIAL[p.klader.rock] || MATERIAL.harskinn).toner[t]); // plaggets material (5.2.2.7)
+      else if (k === 'mat') i = ref((MATERIAL[p.klader.rock || skjortaAv(p)] || MATERIAL.harskinn).toner[t]); // plaggets material (5.2.2.7), skjortans utan rock (steg B.75)
       else i = ref(kt);
       cache.set(kt, i); return i;
     };
@@ -260,7 +261,7 @@
     lagg('huvud', dk => RITA.skalle(dk, G));
     lagg('huvud', dk => delen(dk, G, hf, p, 'huvudform'));
     if (opt.bara) return B;
-    lagg('klader', dk => { if (p.klader.rock) delen(dk, G, DEL['plagg-rock'], p, 'klader'); });
+    lagg('klader', dk => { if (p.klader.rock || p.klader.skjorta) delen(dk, G, DEL['plagg-rock'], p, 'klader'); }); // skjortan med rockens form tills den fått en egen (steg B.75)
     if (p.klader.axelrem || p.klader.ryggsack) lagg('klader', dk => RITA.remmar(dk, G, p));
     lagg('oron', dk => delen(dk, G, D('ora'), p, 'ora'), { maskbar: true });
     const rs = rynkSteg(p); if (rs > 0) lagg('rynkor', dk => { if (DEL['rynkor-' + rs]) delen(dk, G, DEL['rynkor-' + rs], p, 'rynkor'); });

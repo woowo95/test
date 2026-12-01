@@ -2,6 +2,9 @@
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { readFileSync } from 'node:fs';
+import { KARNA } from '../../portrattkarna';
+import { PALETT as SIM_PALETT } from '../../palett';
+import { Skapad, skapad } from '../../ui/utseende';
 import { grundPergament, ritaPergament } from '../../ui/pergament';
 import { SCENARIER, byggare, klockan, kor, medHus, nyInvanare, tandEld, testBy } from './hjalp';
 
@@ -155,6 +158,25 @@ SCENARIER.mangabyggare = {
       [`ett hus planeras (${rutor} rutor)`, hus !== undefined && rutor > 12],
       [`det första huset har som mest ${nu.mest} byggare samtidigt (med fyra platser ${fyra.mest})`, nu.mest > 4],
       [`och blir klart på ${nu.tim} timmar mot ${fyra.tim} med fyra platser`, nu.tim < fyra.tim],
+    ];
+  },
+};
+
+// färgade kläder i porträttet (steg B.75): blått och lila har egna ramper, skjortan syns utan rock och materialen har sina toner
+SCENARIER.portrattfarg = {
+  text: 'Steg B.75: färgade kläder i porträttet. En blå tunika och en lila mantel får paletternas blåa och lila toner, en röd skjorta syns utan rock, och en rock av fårskinn ser annorlunda ut än en av harskinn',
+  kor: () => {
+    const s = SIM.createState(3, START), q = SIM.living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!;
+    const bas = skapad(s, q), med = (k: Partial<Skapad['klader']>) => KARNA.portratt({ ...bas, klader: { ...bas.klader, rock: null, skjorta: undefined, ...k } }).px as Int16Array;
+    const ramp = (px: Int16Array, id: string) => { const i = SIM_PALETT.findIndex(r => r.id === id); return px.some(v => v >= i * 4 && v < i * 4 + 4); };
+    const skilda = (a: Int16Array, b: Int16Array) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
+    const bla = med({ rock: 'farg-bla' }), lila = med({ rock: 'farg-lila' }), naken = med({}), skjorta = med({ skjorta: 'farg-rost' });
+    const har = med({ rock: 'harskinn' }), far = med({ rock: 'fårskinn' });
+    return [
+      ['den blå tunikan har blåa toner', ramp(bla, 'bla') && !ramp(naken, 'bla')],
+      ['den lila manteln har lila toner', ramp(lila, 'lila') && !ramp(naken, 'lila')],
+      [`den röda skjortan syns utan rock (${skilda(skjorta, naken)} punkter)`, skilda(skjorta, naken) > 20],
+      [`rocken av fårskinn ser annorlunda ut än den av harskinn (${skilda(far, har)} punkter)`, skilda(far, har) > 20],
     ];
   },
 };

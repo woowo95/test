@@ -33,6 +33,7 @@ const RAMPER = [
   ['ben', 'ben, snö, ljus hud, glans', [0.56, 0.67, 0.77, 0.86]],
 ];
 const RI = Object.fromEntries(RAMPER.map((r, i) => [r[0], i]));
+const FARGNING = { bla: ['#1c2e49', '#2e4a71', '#4d6b98', '#728db8'], lila: ['#382540', '#593c64', '#7b5b89', '#9b7fab'] };
 const SKUGGA = 25, LJUS = 85; // skuggorna drar mot rödbrunt, ljuset mot gult
 
 // palett B, Avokado och rost (Björn valde den efter v94). Inget är fulltonssvart: den mörkaste färgen är SVART,
@@ -53,6 +54,8 @@ function gorPalett(def) {
     }
   });
   const nBas = cols.length; // färger som läggs till senare (kläderna i blått och lila, fas13.js) är inga mål för närmaste färgen
+  // färgningens två ramper, blått och lila, som spelets (src/palett.ts, steg 13.3.2): färgade kläder i porträtten (steg B.75)
+  for (const [namn, toner] of Object.entries(FARGNING)) { RI[namn] = RAMPER.length + Object.keys(FARGNING).indexOf(namn); for (const hex of toner) { const rgb = hex2rgb(hex); cols.push({ hex, rgb, lab: rgb2lab(rgb) }); } }
   const near = lab => { let bi = 0, bd = 1e9; cols.forEach((c, i) => { if (i >= nBas) return; const d = (c.lab[0] - lab[0]) ** 2 * 1.3 + (c.lab[1] - lab[1]) ** 2 + (c.lab[2] - lab[2]) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
   const omr = f => cols.map(c => near(f(c.lab)));
   const P = { ...def, cols, near, cache: new Map() };
