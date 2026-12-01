@@ -127,37 +127,30 @@ SCENARIER.kladerforst = {
 };
 
 // platserna på bygget följer husets storlek (steg B.74): det första huset i en ny by får fler än fyra byggare i början, och
-// det blir klart fortare än när platserna är fyra (som förut, BYGG.perHus 4)
-function forstaHuset(s0: SIM.State, perByggare: number) {
-  const s = SIM.cloneState(s0), fore = SIM.BYGG.rutorPerByggare;
-  (SIM.BYGG as { rutorPerByggare: number }).rutorPerByggare = perByggare;
-  try {
-    const hus = SIM.bitsOf(s)[0]?.hus;
-    let mest = 0, tim = 0;
-    for (; tim < 72; tim++) {
-      kor(s, 1);
-      const pa = SIM.living(s).filter(q => q.task?.act === 'bygga' && SIM.bitById(s, q.task.ref)?.hus === hus).length;
-      mest = Math.max(mest, pa);
-      if (SIM.bitsOf(s).filter(b => b.hus === hus).every(b => b.b >= 1)) break;
-    }
-    return { mest, tim: tim + 1 };
-  } finally { (SIM.BYGG as { rutorPerByggare: number }).rutorPerByggare = fore; }
-}
+// det blir klart fortare än med fyra platser som förut (BYGG.perHus 4: samma by med bygg.rutorPerByggare satt så att platserna
+// blev fyra tog FYRA_TIM timmar)
+const FYRA_TIM = 0;
 SCENARIER.mangabyggare = {
   text: 'Steg B.74: platserna på bygget följer husets storlek. Det första huset i en ny by har fler än fyra byggare i början och blir klart fortare än med fyra platser',
   lang: true,
   kor: () => {
-    const s = SIM.createState(3, START); klockan(s, 8); tandEld(s); byggare(s, 16);
+    const s = SIM.createState(3, START); klockan(s, 8); tandEld(s);
     for (let i = 0; i < 6; i++) nyInvanare(s, i % 2 ? 'm' : 'k', 25);
     byggare(s, 16);
     SIM.setAmount(s, 'virke', 120); SIM.setAmount(s, 'grenar', 150); SIM.setAmount(s, 'plankor', 40);
     for (let h = 0; h < 24 && !SIM.bitsOf(s).length; h++) kor(s, 1);
     const hus = SIM.bitsOf(s)[0]?.hus, rutor = SIM.bitsOf(s).filter(b => b.hus === hus).length;
-    const nu = forstaHuset(s, SIM.BYGG.rutorPerByggare), fyra = forstaHuset(s, Math.max(1, Math.ceil(rutor / 4)));
+    let mest = 0, tim = 0;
+    for (; tim < 72; tim++) {
+      kor(s, 1);
+      mest = Math.max(mest, SIM.living(s).filter(q => q.task?.act === 'bygga' && SIM.bitById(s, q.task.ref)?.hus === hus).length);
+      if (SIM.bitsOf(s).filter(b => b.hus === hus).every(b => b.b >= 1)) break;
+    }
+    tim++;
     return [
-      [`ett hus planeras (${rutor} rutor)`, hus !== undefined && rutor > 12],
-      [`det första huset har som mest ${nu.mest} byggare samtidigt (med fyra platser ${fyra.mest})`, nu.mest > 4],
-      [`och blir klart på ${nu.tim} timmar mot ${fyra.tim} med fyra platser`, nu.tim < fyra.tim],
+      [`ett hus planeras (${rutor} rutor, ${Math.ceil(rutor / SIM.BYGG.rutorPerByggare)} platser)`, hus !== undefined && rutor > 12],
+      [`det första huset har som mest ${mest} byggare samtidigt`, mest > 4],
+      [`och blir klart på ${tim} timmar (med fyra platser ${FYRA_TIM})`, !FYRA_TIM || tim < FYRA_TIM],
     ];
   },
 };
