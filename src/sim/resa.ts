@@ -340,7 +340,7 @@ export interface Sallskap {
   nere?: number; silverArb?: number; // dygnen nere i gruvan, valda i packskedet, och arbetet mot nästa silver (steg 11.10.1)
   drag?: { g: number; d: number; p: number; ting?: Ting }; // vagnen eller släden (steg 12.1.10): tinget, dragdjuret och den som kör; tinget självt medan det är ute ur byn
   matt?: import('./resstat').ResMatt; // det npm run resor mäter: när sällskapet gav sig av, timmarna utan mat och vatten och de som skadats (steg 15.1.84)
-  fardAv?: { id: number; n: number }; // världens färd som går som ett sällskap genom vägens händelser, och hur många som går (steg 15.1.87, fardSom i fardresa.ts)
+  fardAv?: { id: number; n: number; rn?: number }; // världens färd som går som ett sällskap genom vägens händelser, och hur många som går (steg 15.1.87, fardSom i fardresa.ts)
   gaster?: [number, number][]; vacktMat?: [string, number][]; // resenärerna som gäster i den väckta byn (personens id och gästens), och maten de tog med sig dit (steg 11.13.10, vacktgast.ts)
 }
 export type BurenSatt = 'vagn' | 'djur' | 'bar';
@@ -1827,10 +1827,13 @@ export const FARDVAG: { dor?: (s: State, sl: Sallskap, n: number, orsak: Dodsors
 // slumpen på vägen: ett sällskap ur huvudbyn drar byns, och en färd ur världen (fardAv) världens, i ordning per färd, så att världen
 // inte rör byns slump (steg 11.2.17)
 export function resRnd(s: State, sl: Sallskap) {
-  const vl = s.varld, f = sl.fardAv && vl?.farder?.find(x => x.id === sl.fardAv!.id);
-  if (!vl || !f) return rnd(s, 'resa');
-  f.rn = (f.rn ?? 0) + 1;
-  return varldSlump(vl, f.id, f.rn, 0x52455341);
+  const vl = s.varld, fa = sl.fardAv;
+  if (!vl || !fa) return rnd(s, 'resa');
+  // färden som just tagit slut på vägen finns inte längre i världen, men det som händer resten av biten drar ändå ur världens slump
+  // (med en egen räkning efter färdens)
+  const f: { rn?: number } = vl.farder?.find(x => x.id === fa.id) ?? fa;
+  f.rn = (f.rn ?? (f === fa ? 1e6 : 0)) + 1;
+  return varldSlump(vl, fa.id, f.rn, 0x52455341);
 }
 export const folkPaVagen = (s: State, sl: Sallskap) => sl.fardAv ? sl.fardAv.n : resenarer(s, sl).length;
 // färdfolkets färdigheter är i mitten, som deras samlare (steg 15.1.86)
