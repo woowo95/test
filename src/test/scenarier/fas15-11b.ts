@@ -6,7 +6,8 @@ import { paVagen, utanHandelser } from './fas15-11';
 SCENARIER.samresa = {
   text: 'Steg 15.1.85: alla resor i ett system. En färd från en by i världen går som huvudbyns sällskap: ruta för ruta längs vägen i dagsljuset, i samma fart, och rastar på natten. Den kommer fram när gången når målet. En färd och ett sällskap från huvudbyn på samma väg går lika fort, står still på natten och kommer fram samtidigt',
   kor: () => {
-    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!;
+    // den närmaste grannen minst ett dygn bort, så att resan har en natt på vägen (vägen till testbyns första granne kan vara några timmar)
+    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = [...hb.grannar!].sort((a, b) => a.dygn - b.dygn).find(g => g.dygn >= 1) ?? hb.grannar![0]!;
     const malBy = SIM.varldPlatsNr(vl0, mal.nr)!.by!;
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
     const x = paVagen(s0, [vuxna[0]!.id, vuxna[1]!.id], mal.nr), s = x.s, vl = s.varld!;
