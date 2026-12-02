@@ -264,6 +264,8 @@ SCENARIER.slitage = {
     const kvarUte = () => ute().filter(g => !SIM.overTaket(n, g.k));
     for (let i = 0; i < 6 * 3600 / 2 && (kvarUte().length || ute().some(g => g.x === langt!.x && g.y === langt!.y)); i++) step(n, 2);
     const langtDag = ute().some(g => g.x === langt!.x && g.y === langt!.y), langtOver = SIM.overTaket(n, 'grenar');
+    // det som ryms och ändå ligger kvar (byn hade annat för sig) står på listan att bära in, och det över taket gör det aldrig
+    const nastaBara = SIM.haulJob(n), listanOk = !kvarUte().length || (!!nastaBara && !SIM.overTaket(n, nastaBara.k));
     // yxan slits för varje träd som faller (steg 2.3.12), inte per timme: att hugga trä ur stammen sliter den inte mer
     const y = createState(4, START), yp = living(y).find(q => ageOf(q, y.now) >= 18)!;
     const yx = addTool(y, 'yxa', yp), PER = 1 / SIM.ACTS.falla.redskap!.yxa.haller!;
@@ -298,7 +300,7 @@ SCENARIER.slitage = {
       [`skämd mat gör den som blivit hungrig nog magsjuk (${sjuka} gånger på ${(timmar / 24).toFixed(1)} dygn; den mätte låter den ligga, steg 9.6.24)`, sjuka > 0 && tagg],
       [`den som kallas bort lägger bördan på marken (${lagd} högar)`, lagd === 2],
       ['på natten bärs högen nära lägret in men inte den långt bort', !kvarNara && kvarLangt],
-      [`på dagen bärs även det som ligger långt bort in när förrådet har plats, och det som är över taket ligger kvar (${ute().length} högar ute, alla över taket)`, (!langtDag || langtOver) && !kvarUte().length],
+      [`på dagen bärs även det som ligger långt bort in när förrådet har plats, och det som är över taket ligger kvar (${ute().length} högar ute; den långt bort ${langtDag ? 'kvar' : 'inburen'}, grenarna ${langtOver ? 'över' : 'under'} taket; under taket ute och på listan att bära in: ${kvarUte().map(g => g.k + ':' + g.n).join(' ') || 'inget'}, nästa ${nastaBara?.k ?? '-'})`, (!langtDag || langtOver) && listanOk],
     ];
   },
 };
