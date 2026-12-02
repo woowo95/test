@@ -132,8 +132,8 @@ SCENARIER.affarkropp = {
     klockan(s, 11);
     // förrådet i ordning, så att inget behöver bäras in eller sorteras före affären: en hage över materiallagret gör att det som
     // ligger där inte räknas som lagrat (steg 15.1.148), och silvret som scenarierna lagt in ligger i matförrådet
-    // (och inga slåtterängar: en testby med äng slår gräset i slåttertiden, och provet gäller kroppen mot affären)
-    s.hagar = []; s.angar = []; SIM.touch(s); SIM.changed(s);
+    // (och inga slåtterängar eller fält: en testby med äng slår gräset i slåttertiden och skördar en mogen gröda, och provet gäller kroppen mot affären)
+    s.hagar = []; s.angar = []; s.falt = []; SIM.touch(s); SIM.changed(s);
     for (const a of s.stackar ?? []) if (a.k === 'silver') { const d = SIM.dropSpot(s, 'silver'); a.x = Math.floor(d.x); a.y = Math.floor(d.y); SIM.touch(s); SIM.changed(s); }
     // och det som ligger på marken utanför lagret i den sparade testbyn (grenar och annat som väntar på att bäras in) är borta
     s.stackar = (s.stackar ?? []).filter(a => SIM.isStored(s, a.x, a.y)); SIM.touch(s); SIM.changed(s);
