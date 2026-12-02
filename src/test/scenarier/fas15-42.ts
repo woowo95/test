@@ -121,6 +121,7 @@ function sarLaker(blod: number) {
 // smed: p smider järnyxor med en färdighet i smide
 function smider(smide: number, ganger: number) {
   const { s, p, andra } = samlad();
+  for (const q of andra) q.intryck = undefined; // (minnet rymmer RYKTE.max intryck och det svagaste trängs undan: testbyns folk kan ha fullt med starkare)
   p.skill.smide = smide;
   let fina = 0;
   for (let i = 0; i < ganger; i++) {
