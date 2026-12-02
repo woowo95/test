@@ -1729,7 +1729,7 @@ SCENARIER.sallskap = {
     const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!, igen = SIM.nyttSallskap(s, a!, mal, 'se');
     const med = SIM.foljMed(vl, sl, b!), tva = SIM.foljMed(vl, sl, b!);
     SIM.djurMed(sl, 7);
-    const kopia = JSON.parse(JSON.stringify(s)) as SIM.State, k = kopia.varld!.sallskap![0]!;
+    const kopia = JSON.parse(JSON.stringify(s)) as SIM.State, k = kopia.varld!.sallskap!.find(x => x.id === sl.id)!; // testbyn kan redan ha ett sällskap ute
     return [
       ['varje skäl har namn och mål', (Object.keys(SIM.RESMAL) as SIM.ResmalId[]).every(id => SIM.RESMAL[id].namn && SIM.RESMAL[id].mal.length > 0)],
       [`sällskapet har ledare, mål, skäl och skedet samlas (${sl.skede})`, sl.ledare === a!.id && sl.mal === mal && sl.skal === 'handel' && sl.skede === 'samlas' && sl.by === vl.huvud],
@@ -2164,7 +2164,8 @@ SCENARIER.redogorelse = {
     const sl = SIM.nyttSallskap(s, a!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, b!);
     sl.pack = { skinn: 6 }; sl.insatser = [{ agare: a!.id, sak: 'skinn', n: 6, varde: 18 }]; sl.skede = 'framme';
     const resaRader = () => s.log.filter(l => l.resa === sl.id).length;
-    const notisRader = () => (s.notiser?.lista ?? []).filter(n => n.id === 'resa').reduce((t, n) => t + n.n, 0);
+    const notis00 = (s.notiser?.lista ?? []).filter(n => n.id === 'resa').reduce((t, n) => t + n.n, 0); // testbyn kan ha notiser om andra resor
+    const notisRader = () => (s.notiser?.lista ?? []).filter(n => n.id === 'resa').reduce((t, n) => t + n.n, 0) - notis00;
     s.now += SIM.HOUR; const t1 = s.now;
     SIM.radBesok(s, sl, t1);
     const fram = sl.dagbok.find(d => d[2] === 'fram'), notis0 = notisRader();
