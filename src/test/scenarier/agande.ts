@@ -653,7 +653,7 @@ SCENARIER.axelrem = {
     setMat(s, { bar: 300 }); setAmount(s, 'ved', 60); setAmount(s, 'skinn', 30); setAmount(s, 'rep', 12);
     (s.stat ??= {}).fiskeForsok = 1; // byn fiskar, så den vill ha spjut och axelremmar
     const tek = SIM.TEKNIK.find(t => t.id === 'axelrem');
-    const regTek = !!tek && tek.krav.includes('skinnklader') && tek.krav.includes('balte') && !!tek.forsok;
+    const regTek = !!tek && tek.krav.includes('skinnklader') && tek.krav.includes('balte') && tek.skill === 'somnad'; // nivå 3: ingen försöksteknik, men sömnaden är färdigheten
     const rem = () => tingOf(s).find(t => t.k.startsWith('axelrem_') && t.bar !== undefined);
     let h = 0;
     while (!rem() && h < 120) { kor(s, 1); h++; }
@@ -683,7 +683,7 @@ SCENARIER.axelrem = {
       bada = ub.axel.ting === spjut && ub.krok.ting === yxa && ub.hoger.borda === true && ub.vanster.borda === true && Math.abs(bordPlats(s, p) - fri) < 1e-9;
     }
     return [
-      ['tekniken kräver skinnkläderna och bältet och prövas vid slöjdbänken', regTek],
+      ['tekniken kräver skinnkläderna och bältet och är sömnad', regTek],
       ['axelremmen görs av ett skinn och ett rep', recept],
       [`en axelrem sys och tas på (efter ${h} timmar)`, !!r && sytt],
       ['med spjutet på axeln bär man lika mycket som med tomma händer', lika],
