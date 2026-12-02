@@ -559,7 +559,7 @@ SCENARIER.marknad = {
     const s = SIM.cloneState(testBy(25)), folk = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q));
     s.marknad = undefined; s.foretag = [];
     for (const k of SIM.klanerOf(s)) k.inst = SIM.KLAN.handelMin - 1; // byns egen marknad: inga gäster från grannbyarna (steg 15.2.15, scenariot grannmarknad)
-    const a = folk[0], b = folk.find(q => q !== a && !SIM.familjOf(s, a.id).includes(q))!;
+    const a = folk[0], b = folk.find(q => q !== a && !SIM.familjOf(s, a.id).includes(q) && !SIM.osams(s, a, q) && !SIM.osams(s, q, a))!; // osams byter inte (testbyn kan ha ovänner)
     b.habit = { samla: 1000 } as never; a.habit = { vakt: 1000 } as never;
     for (const q of folk) q.task = undefined;
     for (const q of folk) SIM.laggIn(s, 'silver', 30, q.id);

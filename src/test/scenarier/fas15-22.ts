@@ -11,7 +11,7 @@ import { foretagBy } from './fas14';
 // två vuxna i en testby: a har benspadar över, och b saknar en
 function marknadsPar() {
   const s = SIM.cloneState(testBy(25)), folk = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q));
-  const a = folk[0], b = folk.find(q => q !== a && !SIM.familjOf(s, a.id).includes(q))!;
+  const a = folk[0], b = folk.find(q => q !== a && !SIM.familjOf(s, a.id).includes(q) && !SIM.osams(s, a, q) && !SIM.osams(s, q, a))!; // osams byter inte (testbyn kan ha ovänner)
   s.people = s.people.filter(q => q === a || q === b); s.marknad = undefined; s.foretag = [];
   b.habit = { samla: 1000 } as never; a.habit = { vakt: 1000 } as never;
   for (const q of [a, b]) { q.task = undefined; q.bruk = undefined; }
