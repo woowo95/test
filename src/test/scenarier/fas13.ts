@@ -1633,7 +1633,7 @@ SCENARIER.egetmaterial = {
 };
 
 SCENARIER.ruttnarforst = {
-  text: 'Steg 13.8.13: det som ruttnar går först. Av djuren i förrådet slaktas det som ruttnar först, som när man äter, i stället för det som står först i listan över djur. I kylan bärs det som ruttnar in som vanligt, och det andra som ligger ute bärs in mer sällan',
+  text: 'Steg 13.8.13: det som ruttnar går först. Av djuren i förrådet slaktas det som ruttnar först, som när man äter, i stället för det som står först i listan över djur. I kylan bärs det som ligger ute in som vanligt, också det som inte ruttnar (steg B.74)',
   kor: () => {
     const { DJUR, forstRuttnar, baraFara } = SIM;
     const s = SIM.createState(1, START); klockan(s);
@@ -1648,7 +1648,7 @@ SCENARIER.ruttnarforst = {
     return [
       [`kaninen står först i listan, men fågeln som ruttnar först slaktas först (${forst1})`, forst1 === 'fagel'],
       [`när kaninen ruttnar först slaktas den först (${forst2})`, forst2 === 'kanin'],
-      [`i kylan bärs fisken in som vanligt (${baraFara(kallt, 'fisk')}) och veden mer sällan (${baraFara(kallt, 'ved')})`, !baraFara(kallt, 'fisk') && baraFara(kallt, 'ved')],
+      [`i kylan bärs fisken och veden in som vanligt (steg B.74; ${baraFara(kallt, 'fisk')}, ${baraFara(kallt, 'ved')})`, !baraFara(kallt, 'fisk') && !baraFara(kallt, 'ved')],
       [`utan fara bärs båda in som vanligt`, !baraFara(varmt, 'fisk') && !baraFara(varmt, 'ved')],
     ];
   },
