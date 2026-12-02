@@ -39,6 +39,7 @@ SCENARIER.foretagsminne = {
   text: 'Steg 15.3.2: ägaren till ett företag som gått med vinst i UPPV.foretagBra dygn i följd får upplevelsen Drev ett företag som gick bra (modigare eller flitigare), en gång; den som fått stänga sitt får Fick stänga sitt företag (försiktigare)',
   kor: () => {
     const { s, p, f } = foretagBy();
+    p.upp = p.upp?.filter(u => !u.v); // (som nedan)
     f.oppnat = s.now; f.resultat = 1; f.bra = undefined;
     const harUpp = (k: string) => (p.upp ?? []).some(u => u.k === k);
     const forsok = (n: number) => { for (let i = 0; i < n && SIM.foretagOf(s).includes(f); i++) { f.vinst = 1e6; s.now += SIM.DAY; SIM.foretagDygn(s); } };
@@ -52,6 +53,7 @@ SCENARIER.foretagsminne = {
     const en = f.bra === -1;
     // ett annat företag som ägaren får stänga
     const { s: s2, p: p2, f: f2 } = foretagBy();
+    p2.upp = p2.upp?.filter(u => !u.v); // (inga upplevelser från vuxenlivet: minnet rymmer bara UPPV.vuxenMax, och testbyns ägare kan ha fullt med lika starka)
     const c2 = (SIM.UPPLEVELSER.foretagStangt as { chans: number }).chans; (SIM.UPPLEVELSER.foretagStangt as { chans: number }).chans = 1;
     try { SIM.stangForetag(s2, f2); } finally { (SIM.UPPLEVELSER.foretagStangt as { chans: number }).chans = c2; }
     const u2 = p2.upp?.find(x => x.k === 'foretagStangt');
