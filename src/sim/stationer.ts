@@ -695,11 +695,13 @@ export const stationFor = (s: State, act: Act, p?: Person) => stationerOf(s).fin
 // (arbetsbänkarna) och hur många som helst vid de andra
 const samtidigt = (d?: StationDef) => d?.samtidigt ?? (arbetar(d) ? 1 : Infinity);
 // arbetar q vid stationen t, eller är på väg dit för att arbeta där?
+// platsen uppgiften går till: också för den som först hämtar något till den (k.site, steg 9.2.43)
+export const ditTask = (k: Task) => k.hamta && k.site ? k.site : { x: k.tx, y: k.ty };
 function arbetarVid(t: Station, q: Person) {
   const k = q.task;
   if (!k || k.phase === 'back' || !stationDef(t.k)?.gor.includes(k.act)) return false;
-  // platsen spotFor ger vid stationen (val.ts), också för den som först hämtar materialet till arbetet (k.site, steg 9.2.43)
-  const at = vidStation(t), x = k.hamta && k.site ? k.site.x : k.tx, y = k.hamta && k.site ? k.site.y : k.ty;
+  // platsen spotFor ger vid stationen (val.ts), också för den som först hämtar materialet till arbetet
+  const at = vidStation(t), { x, y } = ditTask(k);
   return Math.abs(y - at.y) < 0.3 && Math.abs(x - at.x) <= 0.3 * storlekAv(t).w + 0.05;
 }
 // är stationen full för p: arbetar så många andra där som får plats?
@@ -1540,7 +1542,7 @@ export function ledigPlats(s: State, p: Person) {
   // när det är kallt eller regnar äter och pratar man under tak om det går (Matsal, steg 7.2.8)
   const inneHellre = nederbord(s) || coldOf(temperature(s)) > 0;
   const tagen = new Set<number>(), andra = [...living(s), ...s.people.filter(q => q.gast?.sort === 'kund')].filter(q => q !== p); // gästerna i företagen sitter också (steg 14.1.11)
-  for (const q of andra) if (q.task && VID_BORDET.has(q.task.act)) tagen.add(Math.floor(q.task.ty) * W + Math.floor(q.task.tx));
+  for (const q of andra) if (q.task && VID_BORDET.has(q.task.act)) { const d = ditTask(q.task); tagen.add(Math.floor(d.y) * W + Math.floor(d.x)); } // också den som först hämtar maten till bordet
   let best: { x: number; y: number } | undefined, bd = Infinity;
   const hemma = sovHus(s, p);
   for (const t of borden) {

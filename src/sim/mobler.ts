@@ -31,7 +31,7 @@ import { tileOf } from './mark';
 import { ACTS } from './handlingar';
 import { HOUR, Person, State } from './typer';
 import { TRANGSEL, sittTrangsel } from './trangsel';
-import { SATEN, STATION, type Station, bordPlatser, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
+import { SATEN, STATION, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
 
 // de enklare möblerna som möbeln k kan ersätta: färdiga, med en ägare vars familj har något över, p:s familj först, sedan det
 // största överskottet
@@ -96,7 +96,7 @@ export const sittGlad = (s: State, p: Person) => 1 + STATION.sittGlad * nivaHar(
 // vilan den ger mer per timme (sittVila, sängen baddVila och halmbädden KROPP.restBadd) minus STATION.vilaGang för varje ruta från ref,
 // där man annars skulle vara; den bästa över noll tas. Ledig är en plats som ingen annan är på väg till eller är på
 export function vilPlats(s: State, p: Person, ref: { x: number; y: number }, badd?: { x: number; y: number }) {
-  const r = stationRutor(s), upptagna = new Set(living(s).filter(q => q !== p && q.task && q.task.phase !== 'back').map(q => tileOf(q.task!.tx, q.task!.ty)));
+  const r = stationRutor(s), upptagna = new Set(living(s).filter(q => q !== p && q.task && q.task.phase !== 'back').map(q => { const d = ditTask(q.task!); return tileOf(d.x, d.y); })); // också den som först hämtar något dit
   let best: { x: number; y: number } | undefined, bp = 0;
   // trängseln (steg B.21) räknas i det en stubbe ger i vila: hellre en plats för sig själv eller vid en väns bord, men hellre intill någon än på marken
   const andra = living(s).filter(q => q !== p);
