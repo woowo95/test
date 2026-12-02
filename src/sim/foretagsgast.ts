@@ -23,6 +23,7 @@ import { FORVANTAN } from './forvantan';
 import { radOverskott, radPaslag, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
+import { fastPot } from './radperson';
 import { grundvarde } from './varde';
 import { isFood, viktOf } from './saker';
 import { arAgd, put, stacksOf, taUrStack, tidy } from './lager';
@@ -103,7 +104,7 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
   const kp = (har.length && (roll || u(2) < FGAST.igen) && !s.people.some(q => q.gast?.klan === k.id && har.some(x => x.namn === q.name)) ? har[Math.floor(u(3) * har.length)] : undefined)
     ?? (roll ? undefined : kandIgen(s, k, q => q.roll === 'kund', u(7))); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
   const sex = kp?.sex ?? (u(4) < 0.5 ? 'm' as const : 'k' as const), ut = kantMot(s, k.id) ?? { x: W / 2, y: 0.5 };
-  const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(5) * 30) * DAY, rad: { sort: 'kund', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer', rang: id, mal: f.id }, x: ut.x, y: ut.y, nyckel: nr });
+  const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(5) * 30) * DAY, rad: { sort: 'kund', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer', rang: id, mal: f.id }, x: ut.x, y: ut.y, nyckel: nr, pot: fastPot(r, kp) });
   if (kp?.kropp) gastTillbaka(s, p);
   p.finForv = clamp(FORVANTAN.grund + R(p).forv, FORVANTAN.min, FORVANTAN.max);
   // silvret tas ur hembyn

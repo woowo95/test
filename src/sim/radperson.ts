@@ -41,6 +41,8 @@ export function fastUr(nyckel: number, t: number, roll: FastPerson['roll'], o: {
 }
 // egenskaperna, som en bybos, ur nyckeln (en egen följd, så att de inte beror på namnet)
 export const fastEgenskaper = (f: FastPerson): Record<Stat, number> | undefined => f.nyckel === undefined ? undefined : egenskaperUr(nyckelSlump(f.nyckel, 1));
+// en känd person i grannbyn (hövdingen) som är en av radens fasta personer har egenskaperna ur sin nyckel, också när hen kommer som gäst
+export const fastPot = (r: VarldRad | undefined, kp: { namn: string; sex: 'm' | 'k' } | undefined) => { const f = kp && r?.fasta.find(q => q.namn === kp.namn && q.kon === kp.sex); return f ? fastEgenskaper(f) : undefined; };
 export const radLedare = (r: VarldRad): FastPerson | undefined => r.ledare === undefined ? undefined : r.fasta[r.ledare];
 
 // huvudbyns förbindelse får den nya ledaren som hövding, och den döda försvinner ur den
