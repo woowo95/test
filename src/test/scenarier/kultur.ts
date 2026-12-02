@@ -1802,6 +1802,7 @@ SCENARIER.gravvard = {
 };
 SCENARIER.stengrav = {
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 6 dödar den annars de vuxna första dygnet (sedan B.77), och scenariot prövar gravarna
   text: 'Steg 10.4.3: stengravarna. Utan tro blir det en gravsten när byn har en huggen sten, och stenen tas när ristningen börjar; en tro går från trä till sten när tyngden räcker, och de stora får en skeppssättning',
   kor: () => {
     const a = medLedare(), s = a.s, d = a.v[1];
