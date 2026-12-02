@@ -19,7 +19,7 @@
 // LASMIG.md, med det som sticker ut, så att agenterna inte behöver räkna. Utan tal: 6 världar i 90 dygn (90 år i spelet)
 import './utc';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BYHANDLINGAR, BYSORTER, DAY, HOUR, KOHANDELSER, LANDMARK_IDS, LANDMARKEN, NOTISER, O_KANT, PERIODRADER, RESMAL, VARLDSHANDELSER,
@@ -222,7 +222,8 @@ async function huvud() {
   const ut = resolve(arg[2] ?? `node_modules/.cache/varldgranska/${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}`);
   mkdirSync(ut, { recursive: true });
   const t0 = Date.now();
-  const kor = await Promise.all(froer.map(f => korSkript('varldgranska.ts', ['--varld', String(f), String(dygn), ut], {}, LAG_PRIO)));
+  // en värld som redan är klar i mappen (resultat.json finns) körs inte om, så att ett avbrutet underlag fortsätter där det var
+  const kor = await Promise.all(froer.map(f => existsSync(join(ut, `varld-${f}`, 'resultat.json')) ? { code: 0, out: `värld ${f}: klar sedan förut`, err: '' } : korSkript('varldgranska.ts', ['--varld', String(f), String(dygn), ut], {}, LAG_PRIO)));
   const res: VarldUt[] = [];
   kor.forEach((u, k) => { if (u.code) console.log(`värld ${froer[k]}: KRASCH ${u.err.slice(-500)}`); else { console.log(u.out.trim().split('\n').pop()); res.push(JSON.parse(readFileSync(join(ut, `varld-${froer[k]}`, 'resultat.json'), 'utf8'))); } });
   // (3) täckningen: varje rad i världens register, hur många gånger den hänt i varje värld och var den syntes

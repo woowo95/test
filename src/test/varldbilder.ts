@@ -29,6 +29,8 @@ async function main() {
   const form: FormLarm[] = [], fel: string[] = [];
   for (const fro of FROER) {
     const dir = join(MAPP, `varld-${fro}`), ut = join(MAPP, 'bilder', `varld-${fro}`);
+    // en värld vars översiktsbild redan finns ritades klart i en avbruten körning och ritas inte om (formvakterna för den står i den förra form.txt)
+    if (existsSync(join(MAPP, 'bilder', `oversikt-${fro}.png`))) { console.log(`värld ${fro}: bilderna klara sedan förut`); continue; }
     mkdirSync(ut, { recursive: true });
     const dagar = readdirSync(dir).map(f => /^dag-(\d+)\.json$/.exec(f)?.[1]).filter((x): x is string => !!x).map(Number).sort((a, c) => a - c);
     const oversikt: { fil: string; text: string }[] = [];
