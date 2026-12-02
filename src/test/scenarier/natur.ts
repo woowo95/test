@@ -1714,7 +1714,9 @@ SCENARIER.falt = {
     for (const q of living(s)) q.tek = { ...q.tek, odling: 1 };
     setAmount(s, 'rovfron', 30);
     const m = getMap(s.seed), g = groundOf(s);
-    kor(s, 48);
+    // behovet när fältet röjdes: familjen äter olika mycket med åren (barnen växer, den gravida), så det mäts då och inte i slutet
+    const behovVid = new Map<object, number>();
+    kor(s, 48, v => { for (const q of SIM.faltOf(v)) if (!behovVid.has(q)) { const a = v.people.find(r => r.id === q.agare); if (a) behovVid.set(q, SIM.faltBehov(v, a)); } });
     const fs = SIM.faltOf(s), f = fs[0];
     // fälten ligger på jord, utan stora träd, inte på varandra och inte på lagret
     let fel = 0;
@@ -1728,7 +1730,7 @@ SCENARIER.falt = {
     // storleken (steg 2.10.13): rutorPerMun rutor per person i familjen, och inte fler än det finns frön till
     const p = living(s).find(q => q.id === f?.agare) ?? living(s).find(q => ageOf(q, s.now) >= 18)!;
     /* ett fält vars ägare dött mäts inte: familjen det räknades för finns inte kvar */
-    const storlekOk = fs.every(q => q.n >= SIM.ODLING.faltMin && q.n <= SIM.ODLING.faltMax && (!living(s).some(r => r.id === q.agare) || q.n <= SIM.faltBehov(s, s.people.find(r => r.id === q.agare) ?? p)));
+    const storlekOk = fs.every(q => q.n >= SIM.ODLING.faltMin && q.n <= SIM.ODLING.faltMax && (!living(s).some(r => r.id === q.agare) || q.n <= (behovVid.get(q) ?? SIM.faltBehov(s, s.people.find(r => r.id === q.agare) ?? p))));
     const enPerFamilj = fs.every(q => !fs.some(r => r !== q && SIM.familjOf(s, q.agare).some(m => m.id === r.agare)));
     // formen (steg 3.10.23.2): sidorna sidaMin–sidaMax rutor, och bredden slås fram per fält så att fälten blir olika
     const { sidaMin, sidaMax } = SIM.ODLING;
