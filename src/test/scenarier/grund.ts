@@ -77,7 +77,7 @@ SCENARIER.yxa = {
   text: 'Byn har en yxa: träd fälls, stammarna huggs till ved och det växer gräs där träden stod',
   kor: () => {
     const VED_KVAR = 2;
-    const s = createState(15, START); // by 15 sedan 10.9: i by 13 och 14 gick stigarna rakt över de första fällplatserna nära lägret, så mest bar jord
+    const s = createState(19, START); // by 19 sedan fas 15, när by 15 bara hade en fällplats utanför stråken; by 15 sedan 10.9: i by 13 och 14 gick stigarna rakt över de första fällplatserna nära lägret, så mest bar jord
     setAmount(s, 'yxa', 1);
     tandEld(s); // elden brinner: annars hänger provet på när flintan råkar lyckas (ungefär vart femtionde försök)
     s.byggSok = { [SIM.ALLA_BYGGEN]: Infinity }; // inget hus: träden på en husplats fälls för bygget, inte för ved
