@@ -1011,10 +1011,12 @@ SCENARIER.dorr = {
     const hus = medHus(s)!;
     for (const r of s.people) r.tek = { ...r.tek, skinndorr: 1 };
     setMat(s, { bar: 200 }); setAmount(s, 'skinn', 10); setAmount(s, 'ved', 30);
+    const fore = new Set(SIM.tingOf(s).map(t => t.id)), remsa0 = amountOf(s, 'remsa'); // det som sys av skinnet under tiden räknas (grundarna kan sy kläder, steg B.72)
     const brist0 = PROJEKT.skinndorr!.brist(s), oppning = bitsOf(s).find(b => b.hus === hus.id && b.k === 'oppning')!;
     let h = 0;
     while (!oppning.dorr && h < 72) { kor(s, 1); h++; }
-    const tog = Math.abs(amountOf(s, 'skinn') - (10 - DORRAR.skinndorr.av.skinn)) < 0.5; // (skinnet slits lite under tiden)
+    const sytt = SIM.tingOf(s).filter(t => !fore.has(t.id)).reduce((n, t) => n + (SAKER[t.k]?.skaffa?.av?.skinn ?? 0), 0) + SIM.tingOf(s).reduce((n, t) => n + (t.halv?.av?.skinn ?? 0), 0) + Math.ceil((amountOf(s, 'remsa') - remsa0) / 2);
+    const tog = Math.abs(amountOf(s, 'skinn') + sytt - (10 - DORRAR.skinndorr.av.skinn)) < 0.5; // (skinnet slits lite under tiden)
     const brist1 = PROJEKT.skinndorr!.brist(s);
     // huset håller värmen bättre med dörren
     const rum = gridOf(s).rooms.find(r => r.hus === hus.id && r.tiles.length)!, med = insulation(s, rum);
@@ -1025,7 +1027,7 @@ SCENARIER.dorr = {
     const tek = TEK.skinndorr;
     return [
       [`byn vill ha en skinndörr när huset har en öppen dörröppning (brist ${brist0.toFixed(2)}, ${brist1.toFixed(2)} efter)`, brist0 === 1 && brist1 < brist0],
-      [`skinndörren görs av ${DORRAR.skinndorr.av.skinn} skinn och hängs i öppningen på ${h} timmar`, oppning.dorr === 'skinndorr' && tog],
+      [`skinndörren görs av ${DORRAR.skinndorr.av.skinn} skinn och hängs i öppningen på ${h} timmar (${sytt} skinn till kläder och remsor under tiden)`, oppning.dorr === 'skinndorr' && tog],
       [`byns statistik räknar dörren en gång (${s.stat?.dorr_skinndorr ?? 0})`, s.stat?.dorr_skinndorr === 1],
       [`huset håller värmen bättre med dörren (${Math.round(med * 100)} % mot ${Math.round(utan * 100)} %)`, Math.abs(med - utan - BYGGNAD.oppningLacker * DORRAR.skinndorr.tat) < 1e-3], // (kopian avrundar väggarnas skick)
       ['ett förrådshus får ingen dörr', dorrOppningar(f).length === 0],

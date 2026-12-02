@@ -569,15 +569,15 @@ SCENARIER.utrustning = {
 
 SCENARIER.klader = {
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' }, // kläderna från början (steg 10.2.73) prövas här
-  text: 'Steg 2.3.2: bensylen slipas av ett ben mot en sten och läggs vid slöjdbänken. Med den sys rockar och skor av skinn och rep vid bänken (steg 3.10.12: plagg av ett material), och bensylen slits för varje plagg. Utan bensylen sys inga kläder. Den som saknar ett plagg tar på sig ett, kläderna skyddar mot kylan, väger något och slits ut, och den dödes kläder kan någon annan ta på sig',
+  text: 'Steg 2.3.2: bensylen slipas av ett ben mot en sten och läggs vid slöjdbänken. Med den sys rockar och skor av skinn och rep vid bänken (steg 3.10.12: plagg av ett material), och bensylen slits av vattensäcken. Rocken och skorna sys också för hand, men fortare vid bänken (steg B.72). Den som saknar ett plagg tar på sig ett, kläderna skyddar mot kylan, väger något och slits ut, och den dödes kläder kan någon annan ta på sig',
   kor: () => {
     const s = createState(2, START); tandEld(s);
     const st = medBank(s, 'flatarbank');
     for (const r of s.people) r.tek = { ...r.tek, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1 };
     // benen räcker både till bensylen och halsbandet, som också görs av ben
     setMat(s, { bar: 300 }); setAmount(s, 'ved', 60); setAmount(s, 'ben', 6); setAmount(s, 'sten', 6); setAmount(s, 'skinn', 60); setAmount(s, 'rep', 12);
-    // utan bensylen vid bänken sys inga kläder
-    const utan = !SIM.kanGoras(s, 'rock') && !SIM.kanGoras(s, 'skor');
+    // utan bensylen sys rocken och skorna för hand (steg B.72), men vattensäcken kräver bänkens bensyl
+    const utan = SIM.kanGoras(s, 'rock') && SIM.kanGoras(s, 'skor') && !SIM.kanGoras(s, 'vattensack');
     let h = 0;
     const bensyl = () => tingOf(s).find(t => t.k === 'bensyl' && t.vid === st.id);
     while (!bensyl() && h < 72) { kor(s, 1); h++; }
@@ -616,7 +616,7 @@ SCENARIER.klader = {
     const bs = bensyl(), sy = living(s)[0];
     if (bs && sy) {
       bs.c = 1; SIM.toolDone(s, sy, 'rock_kaninskinn'); const c1 = bs.c; SIM.toolDone(s, sy, 'vattensack'); const c2 = bs.c;
-      syrSlits = `1 → ${c1.toFixed(2)} → ${c2.toFixed(2)}`; syrOk = c1 < 1 - 0.01 && c2 < c1 - 0.01;
+      syrSlits = `1 → ${c1.toFixed(2)} → ${c2.toFixed(2)}`; syrOk = c1 > 1 - 1e-9 && c2 < c1 - 0.01;
     }
     // kläderna är ett behov (steg 10.2.71): en rock väger mer i projekten ju kallare det är, och kylan som fara stoppar den inte
     const kv = (ai: number) => { const v = createState(9, START); v.ting = SIM.tingOf(v).filter(x => !SIM.kladAv(x.k)); v.now = SIM.ageStart(v, ai) + 30 * HOUR; for (const q of v.people) q.tek = { ...q.tek, skinnklader: 1 }; return SIM.projektVarde(v, 'rock'); };
@@ -624,20 +624,20 @@ SCENARIER.klader = {
     // kläderna från början (steg 10.2.73)
     const ny = createState(9, START), startPa = (q: Person) => SIM.tingOf(ny).filter(x => x.bar === q.id && SIM.kladAv(x.k)).map(x => SIM.kladAv(x.k)!.plagg);
     const startKlader = living(ny).map(q => startPa(q).join('+')).join(', ');
-    const startOk = living(ny).every(q => ['rock', 'byxor', 'skor'].every(pl => startPa(q).includes(pl as never))) && !living(ny).some(q => (q.tek?.skinnklader ?? 0) >= 1);
+    const startOk = living(ny).every(q => ['rock', 'byxor', 'skor'].every(pl => startPa(q).includes(pl as never))) && living(ny).some(q => (q.tek?.skinnklader ?? 0) >= 1);
     return [
-      ['utan bensylen vid slöjdbänken sys inga kläder', utan],
+      ['utan bensylen sys rocken och skorna för hand (steg B.72), men inte vattensäcken', utan],
       [`en bensyl slipas och läggs vid slöjdbänken (efter ${timBensyl} timmar)`, slipad && kan],
       [`kläder sys vid bänken och tas på (${sydda} plagg efter ${h} timmar)`, sydda > 0 && !!buren],
       ['bensylen slits när kläderna sys', slits],
-      [`bensylen slits av en sydd rock och en vattensäck (${syrSlits})`, syrOk],
+      [`bensylen slits av en vattensäck men inte av en rock som sys för hand (${syrSlits})`, syrOk],
       ['ett plagg som någon har på sig ligger inte i förrådet', ejLiggande],
       ['den som har kläder på sig fryser mindre', varmare],
       ['kläderna väger: den som har dem på sig bär mer på kroppen', tyngre],
       ['ett utslitet plagg försvinner och räknas', slitet],
       ['den dödes plagg tar någon annan på sig', arv],
       [`en rock väger mer i projekten i istiden än på sommaren (${rockIstid.toFixed(3)} mot ${rockSommar.toFixed(3)}), och kylan som fara stoppar den inte`, rockIstid > rockSommar && motKyla],
-      [`i en ny koloni har alla enkla kläder och skor på sig, men ingen kan sy (steg 10.2.73; ${startKlader})`, startOk],
+      [`i en ny koloni har alla enkla kläder och skor på sig, och grundarna kan sy nya (steg 10.2.73 och B.72; ${startKlader})`, startOk],
     ];
   },
 };
