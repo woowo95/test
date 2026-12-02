@@ -1146,7 +1146,7 @@ function byHandel(): [string, boolean][] {
   const bas = cloneState(testBy(10, naraGranne));
   // byn saknar knivar och flinta: kniven är ett projekt med brist, och flintan står i listan
   const s = cloneState(bas), h = fram(s);
-  s.ting = tingOf(s).filter(t => !SIM.GORS.kniv.includes(t.k));
+  s.ting = tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'kniv'); // alla knivar, också järnknivarna (harAv räknar gruppen)
   setAmount(s, 'flinta', 0); setAmount(s, 'torrfisk', 120); setAmount(s, 'silver', 10); // (silver att betala flintan med)
   SIM.projektSaknarRakna(s);
   const behov = s.projektSaknar?.flinta?.n ?? 0;
