@@ -37,7 +37,7 @@ const MIN = 60, ALDRIG = Infinity, DIREKT = 0;
 export const KAMPAR = {
   manniska,
   kanin: djur('Haren', 'Hare', 6, { styrka: 2, uthallighet: 6, mod: 2, smidighet: 16, skicklighet: 4 }, 1.4, 'bett', { hel: DIREKT, skadad: DIREKT, folj: 0, nere: 0 }),
-  varg: djur('Vargen', 'Varg', 12, { styrka: 10, uthallighet: 14, mod: 10, smidighet: 16, skicklighet: 9 }, 1.5, 'vargbett', { hel: 20 * MIN, skadad: 15, folj: 15, nere: 60 }, { flock: true }), // snabb och svår att träffa, duckar men parerar inte och biter hårt (steg 3.7.1); vill äta och ger sig inte i första taget
+  varg: djur('Vargen', 'Varg', 12, { styrka: 10, uthallighet: 14, mod: 10, smidighet: 16, skicklighet: 9 }, 1.5, 'vargbett', { hel: 20 * MIN, skadad: 5 * MIN, folj: 15, nere: 60 }, { flock: true }), // snabb och svår att träffa, duckar men parerar inte och biter hårt (steg 3.7.1); vill äta och ger sig inte i första taget
   radjur: djur('Rådjuret', 'Rådjur', 10, { styrka: 4, uthallighet: 12, mod: 2, smidighet: 16, skicklighet: 4 }, 1.7, 'bett', { hel: 2, skadad: DIREKT, folj: 0, nere: 0 }),
   vildsvin: djur('Vildsvinet', 'Vildsvin', 12, { styrka: 12, uthallighet: 14, mod: 12, smidighet: 10, skicklighet: 7 }, 1.3, 'betar', { hel: 30, skadad: 2 * MIN, folj: 8, nere: 5 }, { vander: true }), // tungt och envist, flyr oftast men blir argare när det skadas och vänder sig mot den som skadade det (steg 10.10.4 och B.25)
   fagel: djur('Fågeln', 'Fågel', 5, { styrka: 1, uthallighet: 4, mod: 1, smidighet: 18, skicklighet: 2 }, 1.6, 'bett', { hel: DIREKT, skadad: DIREKT, folj: 0, nere: 0 }),
