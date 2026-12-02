@@ -60,7 +60,7 @@ import { DJUR, DJURARTER, Djurart, GORS, canProcess, djurKvar, forstRuttnar, fre
 import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, projektNu } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
-import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, faltTillUppgift, faltTillVarde, froBrist, vildFronPlats } from './odling';
+import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats } from './odling';
 import { type Tur, areaOf, bestKnown, flintArea, pickSpot, prospectFor } from './minne';
 import { eldPlats, getMap } from './karta';
 import { bordPlats, kladFor, kladPlatser, plaggPoang, rustaVal, ryggsack, ryms } from './utrustning';
@@ -585,7 +585,7 @@ export function arbetsTimme(s: State) {
   const arb: Record<ArbRad, number> = {
     mat: Math.max(1, Math.ceil(matFattas / VAL.matPass * fler)), ved: Math.max(1, Math.ceil(vedFattas / VAL.vedPass * fler)),
     bygga: Math.max(1, platser * (lagGaller(s, 'dagsverke') ? LAG.dagsverke : 1)), tand: tandArbetare(s), leta: Math.max(1, Math.ceil(n / VAL.letaPer)), kol: Math.max(1, kol),
-    fron: Math.max(1, Math.ceil(froBrist(s) * n / VAL.letaPer)), // de vilda fröna: efter hur mycket utsäde som fattas (steg 13.8.7)
+    fron: Math.max(1, Math.ceil(vildBrist(s) * n / VAL.letaPer)), // de vilda fröna: efter hur mycket av det utsäde som växer vilt som fattas (steg 13.8.7)
   };
   // och materialens buffert och tak (forradsmal.ts, steg 6.2.14) och byns del av projektens värde (steg 6.2.21: hur mycket
   // byn saknar av varje projekt, frågat en gång i timmen i stället för av varje person i varje val)
@@ -1010,9 +1010,9 @@ export const ARBETEN: readonly Arbete[] = [
       if (e !== s.fire) { v.ref = e.id; v.spot = vidEld(s, e, 0, 1.1); }
       return true;
     } },
-  // de vilda fröna (steg 2.10.11, 13.8.6): efter hur mycket utsäde fälten och familjernas fält saknar (froBrist i odling.ts),
+  // de vilda fröna (steg 2.10.11, 13.8.6): efter hur mycket av utsädet som växer vilt fälten och familjernas fält saknar (vildBrist i odling.ts),
   // vägt som flintan (VAL.fronVikt gånger bristen) och med platser efter bristen (steg 13.8.7). Där plockar man frön och kommer på odlingen
-  { id: 'fron', niva: 6, nar: 'dag', poang: c => { const b = dag(c).works ? froBrist(c.s) : 0; return b > 0 && vildFronPlats(c.s) ? VAL.fronVikt * b : 0; },
+  { id: 'fron', niva: 6, nar: 'dag', poang: c => { const b = dag(c).works ? vildBrist(c.s) : 0; return b > 0 && vildFronPlats(c.s) ? VAL.fronVikt * b : 0; },
     prova: c => { const vf = vildFronPlats(c.s); if (!vf) return false; arbeta(c, 'samla', 'Byn vill ha frön att så'); c.v.spot = vf; c.v.fron = true; c.v.why = `${c.v.why.replace(/\.$/, '')}. Plockar vilda frön.`; return true; },
     full: c => radFull(c.s, c.p, 'fron') },
   { id: 'leta', niva: 6, nar: 'dag', minAlder: ALDER.ansvar, poang: c => dag(c).works ? VAL.letaVikt * (letaMest(c.s)?.brist ?? 0) : 0,
