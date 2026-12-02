@@ -2599,7 +2599,7 @@ SCENARIER.bjornjakt = {
         if (s.people.some(q => (q.liv?.bjornar ?? 0) > 0)) dodare++; // också den som dog i striden efteråt
         const ute = SIM.pilesOf(s).reduce((a, h) => a + (h.k === 'bjorndel' ? h.n : 0), 0) + living(s).reduce((a, q) => a + (q.task?.items?.bjorndel ?? 0), 0) + amountOf(s, 'bjorndel');
         if (ute > 0) delar++;
-        if (SIM.pilesOf(s).some(h => h.k === 'bjornskinn') || amountOf(s, 'bjornskinn') > 0) skinn++;
+        if (SIM.pilesOf(s).some(h => h.k === 'bjornskinn') || amountOf(s, 'bjornskinn') > 0 || SIM.tingOf(s).some(t => t.k.endsWith('_bjornskinn') || (t.halv?.av?.bjornskinn ?? 0) > 0) || living(s).some(q => (q.task?.items?.bjornskinn ?? 0) > 0) || Object.keys(s.stat ?? {}).some(k => k.endsWith('_bjornskinn'))) skinn++; // eller sytt till något, som kan ha bytts bort (grundarna kan sy, steg B.72)
       }
     }
     return [
@@ -2611,7 +2611,7 @@ SCENARIER.bjornjakt = {
       [`en fälld björn är borta resten av året (${borta} av ${falld})`, borta === falld],
       [`den som fällde den är björndödare (${dodare} av ${falld}; en björn som förblöder har ingen som fällde den)`, dodare > 0 && dodare >= falld - 1],
       [`björnen styckas och bärs hem i delar (${delar} av ${falld})`, delar === falld],
-      [`skinnet ligger i högen eller i förrådet (${skinn} av ${falld})`, skinn === falld],
+      [`skinnet ligger i högen eller i förrådet, eller är sytt till något (${skinn} av ${falld})`, skinn === falld],
     ];
   },
 };
