@@ -21,7 +21,7 @@ import { tamEg } from './tamdjur';
 import { SAKER } from './saker';
 import { PLATS } from './plats';
 import { ledig, stationerOf, storlekAv, upptagna } from './stationer';
-import { amountOf, gain, iHelaForradet, ownsAmount } from './lager';
+import { amountOf, enPerRuta, gain, iHelaForradet, ownsAmount } from './lager';
 import { temperature, vaxtFaktor } from './vader';
 import { TORKA } from './torka';
 import { TILLVERKA } from './tillverka';
@@ -768,6 +768,7 @@ export function stepOdling(s: State, dt = 3600) {
     }
     if (s.now - f.rord > ODLING.grasDygn * DAY) {
       s.falt = s.falt.filter(q => q !== f);
+      enPerRuta(s); // rutorna bredvid lagret hör nu till förrådet, och det som låg på fältet får en ruta var (som när förrådet växer över marken)
       s.byggV = (s.byggV ?? 0) + 1;
       log(s, 'Ett fält som ingen skött har vuxit igen med gräs.', 'world');
       count(s, 'faltIgen');
