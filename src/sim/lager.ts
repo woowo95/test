@@ -1438,7 +1438,8 @@ function tingRuta(s: State, st: Stack[], eld: Set<number>, tx: number, ty: numbe
 function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: number, c: number, ag: Del | undefined, tx: number, ty: number, vid = false): { x: number; y: number } | undefined {
   let forst: { x: number; y: number } | undefined; // rutan där det första lades (det gömda i en flyttad hög läggs där, steg 12.1.208)
   let tingRutor: Set<number> | undefined; // en ruta i lagret rymmer en sak: en stack eller ett redskap (räknas när en lagerruta prövas)
-  const ingenPlats = (x: number, y: number) => eld.has(key(x, y)) || isWall(s, x + 0.5, y + 0.5); // i en eld och i en vägg ligger inget
+  const sjo = getMap(s.seed).tiles; // i sjön (vattnet som är där nu, inte en översvämning) ligger inget: det som landar där läggs på stranden
+  const ingenPlats = (x: number, y: number) => eld.has(key(x, y)) || isWall(s, x + 0.5, y + 0.5) || sjo[key(x, y)] === T.Vatten && iVattnetNu(s, key(x, y)); // i en eld och i en vägg ligger inget
   for (let r = 0; r <= 4 && n > 1e-9; r++) for (let y = ty - r; y <= ty + r && n > 1e-9; y++) for (let x = tx - r; x <= tx + r && n > 1e-9; x++) {
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || ingenPlats(x, y)) continue;
     if (r === 0 && sittAt(s, x, y)) continue; // där man står eller sitter vid en station eller ett bord läggs inget, inte heller det man burit dit (steg 12.1.158)

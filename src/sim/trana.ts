@@ -114,7 +114,9 @@ export function tranaRakna(s: State, p: Person, slut = true) {
     if (vapen) slitTing(s, vapen, TRANA.slitTim * h);
     if (sk === 'traff') {
       s.pilSlit = (s.pilSlit ?? 0) + TRANA.pilTim * h;
-      while (s.pilSlit >= 1 && pilarFinns(s)) { use(s, p, 'pilar', 1, true); s.pilSlit -= 1; count(s, 'pilarTranade'); }
+      // pilarna som går sönder vid bågmålet är byns och slits som byns (s.pilSlit), inte något skytten tar ur förrådet där hen står
+      // när passet räknas (det kan räknas i efterhand, när hen redan gått därifrån)
+      while (s.pilSlit >= 1 && pilarFinns(s)) { use(s, undefined, 'pilar', 1, true); s.pilSlit -= 1; count(s, 'pilarTranade'); }
       if (!pilarFinns(s) && p.task?.act === 'trana') p.task.until = Math.min(p.task.until, s.now); // utan pilar går det inte att skjuta
     }
     count(s, 'tranaTim', h); count(s, sk === 'traff' ? 'tranaTraff' : 'tranaNarstrid', h);
