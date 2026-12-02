@@ -106,8 +106,10 @@ SCENARIER.smafel = {
 SCENARIER.gastfel = {
   text: 'Steg 15.1.56: ett köp vid disken som faller för en gäst (varan kom aldrig fram) räknas som ett besök, så att gästen inte ställer sig i kön igen och igen för samma vara: en gäst vars vara inte går att nå går hem efter några försök',
   kor: () => {
-    const { s, p, f, r: rum, disk } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, rad = s.varld!.rader!.find(q => q.nr === k.rad)!;
+    const { s, p, f, r: rum, disk, fin } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, rad = s.varld!.rader!.find(q => q.nr === k.rad)!;
     for (const q of SIM.living(s)) q.task = undefined;
+    // ägaren säljer en enda mat: testbyns ägare kan ha flera, och gästen prövar var och en en gång (det som föll lockar inte igen)
+    for (const m of SIM.FOOD) { const n = SIM.ownsId(s, p.id, m); if (m !== fin && n > 0) SIM.use(s, undefined, m, n, true, p.id); }
     k.inst = 0; s.finhet = { ...s.finhet, [SIM.rumNyckel(rum)]: 0.5 }; rad.tal.silver = 200; // som i scenariot foretagsgast
     const g = SIM.nyForetagsgast(s, f, k, 'rik')!, o = SIM.koPlats(s, disk); g.x = o.x; g.y = o.y; g.hunger = 0.4;
     let forsok = 0;
