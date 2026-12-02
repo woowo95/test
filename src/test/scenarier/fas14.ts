@@ -103,7 +103,10 @@ SCENARIER.foretag = {
     const prov = SIM.cloneState(s); utanFinMat(prov); for (const q of vux) SIM.laggIn(prov, 'silver', 200, q.id);
     const kan = (q: typeof vux[number]) => { const c = SIM.cloneState(prov); SIM.laggIn(c, fin, 400, q.id); return SIM.startPoang(c, q.id, ['servering']).poang; };
     const p = [...vux].map(q => ({ q, v: kan(q) })).sort((x, y) => y.v - x.v)[0].q, arvinge = vux.find(q => q !== p)!;
-    const spara = JSON.stringify(s.foretag), utan = SIM.startPoang(s, p.id, ['servering']);
+    // utan kunder som kan betala: ägaren har maten, men ingen annan har silver eller något över att betala med (steg 15.1.29)
+    const fattig = SIM.cloneState(s); utanFinMat(fattig); SIM.laggIn(fattig, fin, 400, p.id);
+    for (const q of SIM.living(fattig)) if (q.id !== p.id) for (const w of SIM.personPart(fattig, q).over([])) if (!w.t) SIM.use(fattig, undefined, w.k, w.n, false, q.id);
+    const spara = JSON.stringify(s.foretag), utan = SIM.startPoang(fattig, p.id, ['servering']);
     // gott om mat som är god nog, och kunder som kan betala
     utanFinMat(s); SIM.laggIn(s, fin, 400, p.id);
     for (const q of vux) SIM.laggIn(s, 'silver', 200, q.id);
