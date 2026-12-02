@@ -209,7 +209,7 @@ export function sportVal(s: State, p: Person): { why: string; spot: { x: number;
     const pris = prisAv(s), n = vuxna(s);
     // med ett pris väljer ledaren sporten först, och priset lockar de skickliga i den (steg 10.7.20)
     const d0 = pris ? (() => { const k = SPORTER.filter(d => kanSpela(s, d, n)); return k.length ? k[Math.floor(rnd(s, 'sport', p) * k.length)] : undefined; })() : undefined;
-    const vill = living(s).filter(q => q !== p && horRopet(s, p, q) && rnd(s, 'sport', q) < foljChans(s, p, q) * (d0 ? prisLust(q, d0) : 1));
+    const vill = living(s).filter(q => q !== p && !q.fange && horRopet(s, p, q) && rnd(s, 'sport', q) < foljChans(s, p, q) * (d0 ? prisLust(q, d0) : 1));
     const kan = SPORTER.filter(d => harEgen(s, p, d) && d.min <= vill.filter(q => harEgen(s, q, d)).length + 1 && kanSpela(s, d, n) && (!d0 || d === d0));
     if (!kan.length) { ingen(s, p); return undefined; }
     const sno = kan.filter(d => d.nar), val = sno.length && rnd(s, 'sport', p) < SPORT.snoVal ? sno : kan; // i snön blir det oftast snöbollskrig
@@ -219,7 +219,7 @@ export function sportVal(s: State, p: Person): { why: string; spot: { x: number;
     m = s.sport = { k: d.id, x: at.x + 0.5, y: at.y + 0.5, start: s.now, slut: s.now + (SPORT.vanta + SPORT.minuter + SPORT.spann) * MIN, p: p.id, lista: vill.filter(q => harEgen(s, q, d)).slice(0, d.max - 1).map(q => q.id), ...(pris ? { pris } : {}) };
     count(s, 'sportMatcher');
     if (pris) count(s, 'tavlingar');
-    // de som vill avbryter det de gör och väljer igen, där matchen är ett Tillfälle (sportListaVal)
+    // de som vill avbryter det de gör och väljer igen, där matchen är ett Tillfälle (sportListaVal); den som sitter i fängelset kan inte följa med
     for (const id of m.lista!) { const q = byId(s, id); if (q?.task) avbryt(s, q); }
   }
   const d = SPORT_AV[m.k];
