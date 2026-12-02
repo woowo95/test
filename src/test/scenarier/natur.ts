@@ -120,6 +120,7 @@ SCENARIER.abborre = {
     let abborreSedd = 0, fangat = 0, rensat = 0;
     for (const seed of [3, 1, 2, 4, 5]) {
       const v = createState(seed, START); medBank(v);
+      for (const p of v.people) if (p.tek) delete p.tek.skinnklader; // byn kan inte sy: annars jagar den skinn till kläderna och fiskar inte de första dygnen (grundarna kan sy, steg B.72)
       abborreSedd = 0;
       for (let i = 0; i < 12 * STEG_DYGN; i++) {
         step(v, BEAT);
