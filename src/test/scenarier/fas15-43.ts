@@ -430,20 +430,57 @@ SCENARIER.humorrost = {
     const fraga = (k: string) => ({ f: 'pabud', d: { k, [k]: 1 }, fram: l.id }) as unknown as SIM.Fraga;
     const del = (p: Person, k: string) => SIM.rostAv(s, p, fraga(k)).delar.find(d => d.id === 'humor')?.v ?? 0;
     const ja = (k: string) => vuxna.filter(p => p !== l && SIM.rostAv(s, p, fraga(k)).ja).length;
+    const summa = (k: string) => vuxna.reduce((a, p) => a + (p !== l ? SIM.rostAv(s, p, fraga(k)).v : 0), 0); // (intresset, steg 15.4.16, kan avgöra rösten för dem på gränsen)
     const glada = () => { for (const p of vuxna) { p.hunger = 1; p.rest = 1; p.social = 1; } };
     const ledsna = () => { for (const p of vuxna) { p.hunger = 0.05; p.rest = 0.05; p.social = 0.05; } };
-    glada(); const glad = vuxna.map(p => SIM.moodOf(p, s.now)), jaGlad = ja('monstring'), helgGlad = ja('helgdag'), delGlad = del(vuxna[1]!, 'monstring');
-    ledsna(); const ledsen = vuxna.map(p => SIM.moodOf(p, s.now)), jaLedsen = ja('monstring'), helgLedsen = ja('helgdag'), delLedsen = del(vuxna[1]!, 'monstring'), delHelg = del(vuxna[1]!, 'helgdag');
+    glada(); const glad = vuxna.map(p => SIM.moodOf(p, s.now)), jaGlad = ja('monstring'), sumGlad = summa('monstring'), helgGlad = ja('helgdag'), delGlad = del(vuxna[1]!, 'monstring');
+    ledsna(); const ledsen = vuxna.map(p => SIM.moodOf(p, s.now)), jaLedsen = ja('monstring'), sumLedsen = summa('monstring'), helgLedsen = ja('helgdag'), delLedsen = del(vuxna[1]!, 'monstring'), delHelg = del(vuxna[1]!, 'helgdag');
     const rostar = SIM.rostAv(s, vuxna[1]!, fraga('monstring'));
     const nylag = SIM.FRAGOR.nylag.kostnad!(s, { id: 'arbetsplikt' }), bort = SIM.FRAGOR.bortlag.kostnad!(s, { id: 'arbetsplikt' });
     return [
       [`humöret är lägre i den ledsna byn (${SIM.kortTal(Math.max(...ledsen))} mot ${SIM.kortTal(Math.min(...glad))})`, Math.max(...ledsen) < Math.min(...glad)],
       [`den som mår dåligt röstar emot Mönstring Ofta för humörets skull (${SIM.kortTal(delLedsen)}), den som mår bra för (${SIM.kortTal(delGlad)})`, delLedsen < 0 && delGlad > 0],
-      [`färre röstar ja till Mönstring Ofta när alla mår dåligt (${jaLedsen} mot ${jaGlad} av ${vuxna.length - 1})`, jaLedsen < jaGlad && jaLedsen * 2 < vuxna.length - 1],
+      [`byn röstar mer emot Mönstring Ofta när alla mår dåligt (${jaLedsen} mot ${jaGlad} ja av ${vuxna.length - 1}, rösterna ${SIM.kortTal(sumLedsen)} mot ${SIM.kortTal(sumGlad)})`, jaLedsen <= jaGlad && sumLedsen < sumGlad && jaLedsen * 2 < vuxna.length - 1],
       [`Helgdag kostar inget, så humöret ändrar inte rösten (${helgLedsen} mot ${helgGlad} ja, humörets del ${SIM.kortTal(delHelg)})`, delHelg === 0 && helgLedsen === helgGlad],
       [`skälet är humöret när det väger tyngst ("${rostar.why}")`, !rostar.ja ? rostar.delar.some(d => d.id === 'humor') : true],
       [`en ny lag om arbetsplikt kostar (${nylag}), och att ta bort den lättar bördan (${bort})`, nylag > 0 && bort === -nylag],
       ['humöret i rösten om buden är samma del som i alla frågor', !('humor' in SIM.BUDROST) && !!SIM.FRAGOR.nyttBud.kostnad],
+    ];
+  },
+};
+
+SCENARIER.intresse = {
+  text: 'Steg 15.4.16: eget intresse i rösten. Registret ROSTGRUPPER säger vilka sorters människor ett påbud gynnar eller drabbar, och raden i PABUD vilka grupper som vinner och förlorar när talet stiger. Krigaren röstar ja och föräldern till små barn nej till Mönstring Ofta, en skicklig handlare nej till Handel stängd, och den som inte hör till någon grupp röstar efter sina åsikter',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(0.2);
+    const st = SIM.styreAv(s);
+    st.pabud = { ...st.pabud, monstring: 0, handel: 0 };
+    s.rovarVila = s.now; // ett rövaranfall nyss: byn vill öva
+    // ingen lägger fram (ett id som inte finns), så att lojaliteten och vad man tycker om den som lägger fram inte räknas
+    const fraga = (k: string, v: number) => ({ f: 'pabud', d: { k, [k]: v }, fram: -999999 }) as unknown as SIM.Fraga;
+    const rost = (p: Person, k: string, v: number) => SIM.rostAv(s, p, fraga(k, v));
+    const intr = (r: ReturnType<typeof rost>) => r.delar.find(d => d.id === 'intresse');
+    const smaBarn = SIM.living(s).filter(q => SIM.ageOf(q, s.now) < SIM.ALDER.hjalper && !q.gast);
+    // personerna görs först till någon som inte hör till en grupp: ingen krigare, ingen handlare, inga små barn, ingen straffad
+    const kandidater = vuxna.filter(p => p !== l && SIM.ageOf(p, s.now) < SIM.ALDER.gammal);
+    for (const p of kandidater) { p.skill.narstrid = 0; p.skill.handel = 0; }
+    for (const q of smaBarn) { q.mother = undefined; q.father = undefined; }
+    // den vars åsikter ligger närmast mitten, helst åt det håll intresset sedan drar emot (dit: +1 för ja, −1 för nej)
+    const utanGrupp = (k: string, v: number, dit: number) => kandidater.filter(p => !intr(rost(p, k, v))).sort((a, b) => Number(rost(a, k, v).v * dit >= 0) - Number(rost(b, k, v).v * dit >= 0) || Math.abs(rost(a, k, v).v) - Math.abs(rost(b, k, v).v))[0];
+    const x = utanGrupp('monstring', 1, 0), y = utanGrupp('handel', -1, -1);
+    if (!x || !y || smaBarn.length < 2) return [['byn har vuxna utan grupp och två små barn', false]];
+    const fore = rost(x, 'monstring', 1), foreH = rost(y, 'handel', -1);
+    x.skill.narstrid = 60; const krig = rost(x, 'monstring', 1); x.skill.narstrid = 0;
+    smaBarn[0]!.mother = x.id; smaBarn[1]!.mother = x.id; const foralder = rost(x, 'monstring', 1);
+    smaBarn[1]!.mother = undefined; const ettBarn = intr(rost(x, 'monstring', 1))?.v ?? 0; smaBarn[0]!.mother = undefined;
+    y.skill.handel = 90; const handlare = rost(y, 'handel', -1); y.skill.handel = 0;
+    const asikt = fore.delar.find(d => d.id === 'asikt')?.v ?? 0;
+    return [
+      [`den som inte hör till någon grupp har ingen del för intresset och röstar efter sina åsikter (${SIM.kortTal(fore.v)}, åsikten ${SIM.kortTal(asikt)})`, !intr(fore) && !intr(foreH) && fore.delar.every(d => d.id === 'asikt' || d.id === 'humor') && Math.abs(fore.v) < SIM.ROST.intresse],
+      [`krigaren röstar ja till Mönstring Ofta (${SIM.kortTal(krig.v)}, "${krig.why}")`, krig.ja && (intr(krig)?.v ?? 0) > 0 && krig.why === SIM.ROSTGRUPPER.krigare.text],
+      [`föräldern till två små barn röstar nej (${SIM.kortTal(foralder.v)}, "${foralder.why}")`, !foralder.ja && foralder.why === SIM.ROSTGRUPPER.smabarn.text],
+      [`ett litet barn väger hälften så mycket som två (${SIM.kortTal(ettBarn)} mot ${SIM.kortTal(intr(foralder)?.v ?? 0)})`, Math.abs(ettBarn * 2 - (intr(foralder)?.v ?? 0)) < 1e-9 && ettBarn < 0],
+      [`en skicklig handlare röstar nej till Handel stängd (${SIM.kortTal(handlare.v)}, "${handlare.why}"; utan handeln ${SIM.kortTal(foreH.v)})`, !handlare.ja && (intr(handlare)?.v ?? 0) < 0 && handlare.v < foreH.v && (handlare.why === SIM.ROSTGRUPPER.handlar.text || handlare.delar.some(d => d.id !== 'intresse' && d.v < intr(handlare)!.v))], // skälet är handeln när den väger tyngst
     ];
   },
 };

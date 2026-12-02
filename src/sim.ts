@@ -133,6 +133,7 @@ export * from './sim/grav';
 export * from './sim/skrift';
 export * from './sim/bildsten';
 export * from './sim/rost';
+export * from './sim/grupper';
 export * from './sim/lagar';
 export * from './sim/radsla';
 export * from './sim/byggnad';

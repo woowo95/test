@@ -227,7 +227,7 @@ export const lagerAv = (k: string, v: number) => v > 0 ? Math.ceil(v * FORRAD.la
 // förbanden och salvan är den läkekunniges påbud Läkemedlen (steg 15.4.6), med bristen ur de sjuka och sårade
 const LAKEMEDEL = new Set(['mossa', 'salva']);
 export const lagerPabud = () => { for (const k of Object.keys(MATERIALMAL)) nyttPabud(`lager_${k}`, { grupp: LAKEMEDEL.has(k) ? 'lakemedel' : 'forrad', namn: SAKER[k]?.namn ?? k, text: `Hur stort lager byn har av ${(SAKER[k]?.namn ?? k).toLowerCase()}`, sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: LAKEMEDEL.has(k) ? 0.6 : 1,
-  ...LAKEMEDEL.has(k) ? { fram: ['lakekunnig'], kostnad: 1, brist: (s: State): number => lakeBrist(s) } : {}, verkan: { text: `${SAKER[k]?.namn ?? k} i lager`, tal: (s: State): number => lagerAv(k, pabud(s, `lager_${k}`)) } }); };
+  ...LAKEMEDEL.has(k) ? { fram: ['lakekunnig'], kostnad: 1, grupper: { skadad: 1, gammal: 1, krigare: 0.5 }, brist: (s: State): number => lakeBrist(s) } : {}, verkan: { text: `${SAKER[k]?.namn ?? k} i lager`, tal: (s: State): number => lagerAv(k, pabud(s, `lager_${k}`)) } }); };
 export function materialTak(s: State, k: Materialslag) { return takOch(s, k).tak; }
 // taket och bufferten för slaget k: bufferten, och högst FORRAD.materialMatt gånger den eller det platsen rymmer. Taket är
 // alltid minst en hel sak, också när bufferten är 0: det första av ett material (repet, kolet) läggs i lagret och räknas, kan

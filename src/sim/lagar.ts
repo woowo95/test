@@ -6,9 +6,10 @@ import { byId } from './folk';
 import { notis } from './notiser';
 import { balans } from './balans';
 import { clamp, rnd } from './slump';
-import { ALDER, ageOf, alive, count, living, log, relKey } from './folk';
+import { ALDER, ageOf, alive, count, isKin, living, log, relKey } from './folk';
 import { kronika } from './historik';
-import { FRAGOR, MINISTRAR, ROST, Fraga, rostaOm, vikter } from './rost';
+import { FRAGOR, MINISTRAR, ROST, Fraga, rostAv, rostaOm, vikter } from './rost';
+import { gruppIntresse } from './grupper';
 import { PAB, PABUD, PABUD_FRAGOR, fortroende, hardhetSteg, type Framlaggare, type Pabud, pabudAsikt, pabudFram, pabudFran, pabudOm, pabudSteg, STRAFF_NAMN, ledarHard, legitimitet, ledareOf, styreAv } from './styre';
 import { fangelseLedigt } from './fangelse';
 import { knows } from './teknik';
@@ -207,8 +208,9 @@ export const TAS_UPP: { id: string; lista(s: State, p: Person): LagForslag[] }[]
   { id: 'amnesti', lista: (s, p) => {
     if (s.styre?.ministrar?.domare !== p.id) return [];
     const vuxna = living(s).filter(q => ageOf(q, s.now) >= ALDER.vuxen), n = vuxna.filter(q => straffadNu(s, q)).length;
-    if (!n || FRAGOR.amnesti.rost(s, p, {}).v <= 0) return [];
-    return [{ fr: { f: 'amnesti', d: {}, fram: p.id }, prio: clamp(n / Math.max(1, vuxna.length) * LAG.amnesti, 0, 1), varfor: `${p.name} vill ge de straffade en ny chans` }];
+    const fr: Fraga = { f: 'amnesti', d: {}, fram: p.id };
+    if (!n || rostAv(s, p, fr).v <= 0) return [];
+    return [{ fr, prio: clamp(n / Math.max(1, vuxna.length) * LAG.amnesti, 0, 1), varfor: `${p.name} vill ge de straffade en ny chans` }];
   } },
   // ett påbud är en fråga med ett eller flera tal (steg 12.1.27, PABUD_FRAGOR): den som får lägga fram föreslår alla talen så som hen
   // själv vill ha dem, när något av dem skiljer sig nog från det som gäller
@@ -353,6 +355,8 @@ FRAGOR.lagstraff = {
 FRAGOR.fred = {
   namn: (s, d) => `Fred med ${klanerOf(s).find(k => k.id === d.klan)?.namn ?? 'grannen'}`, om: () => 'Byn sträcker ut handen till grannen', krets: 'byn',
   rost: (_s, p) => { const v = dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.4 + 0.1; return { v, why: v > 0 ? 'Vill ha fred' : 'Litar inte på grannen' }; },
+  // det egna intresset (steg 15.4.16): den som har förlorat släkt till klanen (dodKlan, satt när någon från klanen dödade hen i striden) förlorar på freden
+  intresse: (s, p, d) => d.klan !== undefined && s.people.some(q => q.dodKlan === d.klan && q !== p && (isKin(p, q) || p.partner === q.id)) ? { v: -1, why: `Har förlorat släkt till ${klanerOf(s).find(k => k.id === d.klan)?.namn ?? 'grannen'}` } : undefined,
   gor: (s, d, fram) => {
     const k = klanerOf(s).find(x => x.id === d.klan);
     if (!k) return;
@@ -364,7 +368,8 @@ FRAGOR.fred = {
 // Amnesti (steg 15.4.5): ett ja tar bort straffet för alla i byn som är straffade, utan röst, utan vård eller i samhällstjänst
 FRAGOR.amnesti = {
   namn: () => 'Amnesti för de straffade', om: () => 'Alla som straffats får tillbaka sin röst, sin vård och sin tid', krets: 'byn',
-  rost: (_s, p) => { const egen = straffadNu(_s, p), v = (egen ? 1 : 0) + dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.3 - 0.1; return { v, why: egen ? 'Är själv straffad' : v > 0 ? 'Vill ge dem en ny chans' : 'Straffet ska stå fast' }; },
+  rost: (_s, p) => { const v = dev(p.pot.empati) * 0.5 - dev(p.pot.aggression) * 0.3 - 0.1; return { v, why: v > 0 ? 'Vill ge dem en ny chans' : 'Straffet ska stå fast' }; },
+  intresse: (s, p) => gruppIntresse(s, p, { straffad: 1, straffadSlakt: 1, drabbad: -1 }), // de straffade och deras släkt vinner, den drabbade förlorar (steg 15.4.16)
   gor: (s, _d, fram) => {
     let n = 0;
     for (const p of living(s)) if (straffadNu(s, p)) { p.straffad = undefined; p.utanRost = undefined; p.utanVard = undefined; p.tjanst = undefined; n++; }

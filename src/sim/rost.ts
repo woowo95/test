@@ -24,6 +24,7 @@ import { lagGaller, utanRost } from './lagar';
 import { Tro, skalaV, troOf, troende } from './religion';
 import { tanke } from './tankar';
 import { klanerOf } from './klaner';
+import { gruppIntresse, laggTillGrupper, type GruppVikter } from './grupper';
 
 export const ROST = balans('rost', {
   krigStrider: 6, krigKrigare: 3, // krigshövdingen väljs efter så många strider, när byn har så många krigare
@@ -38,6 +39,7 @@ export const ROST = balans('rost', {
   erfarenhet: 0.4, // så mycket mer för en lag (och emot att den tas bort) röstar den som själv drabbats av det lagen kom ur (steg 15.4.12)
   missnojd: 0.4, fraktion: 0.3, lojal: 0.2, // när ledaren lägger fram: emot gånger missnöjet, och mer emot i fraktionen; den lojala för (steg 15.4.13)
   gillar: 0.1, // så mycket det betyder att man gillar den som lägger fram frågan, högst (steg 15.4.11)
+  intresse: 0.4, // det egna intresset (steg 15.4.16): gruppens del gånger vikten gånger hur långt talet flyttas, gånger detta (ROSTGRUPPER i grupper.ts)
   humor: 0.1, // humöret jämfört med grundhumöret, gånger frågans kostnad: den som mår dåligt röstar emot det som kostar (steg 15.4.14)
   skillnad: 0.2, // en åsikt om ett påbud ska skilja så här mycket från det som gäller för att det ska läggas fram
   miss: 0.06, // den som röstade emot och förlorade blir så här missnöjd ...
@@ -88,7 +90,8 @@ const aldste = (s: State) => {
   return [...m.values()];
 };
 function rot(s: State, p: Person): number { let q = p; for (let i = 0; i < 6; i++) { const f = byId(s, q.mother ?? q.father); if (!f || !alive(f)) break; q = f; } return q.id; }
-const krigare = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen && p.skill.narstrid >= VIKT.krigare);
+export const arKrigare = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.vuxen && p.skill.narstrid >= VIKT.krigare; // räknas som krigare i styret
+const krigare = (s: State) => living(s).filter(p => arKrigare(s, p));
 // andelen vuxna som inte är krigare (bristen för hersirens påbud, steg 15.4.2)
 export const ickeKrigare = (s: State) => { const v = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen && !p.gast).length; return v ? Math.max(0, v - krigare(s).length) / v : 0; };
 export const ministrarNu = (s: State) => Object.values(s.styre?.ministrar ?? {}).map(id => byId(s, id)).filter((p): p is Person => !!p && alive(p));
@@ -148,6 +151,7 @@ export interface FragaDef {
   krets: 'byn' | 'tro'; // vilka som röstar: byn, eller en tros troende (8.6.7)
   rost(s: State, p: Person, d: FragaData): { v: number; why: string }; // −1 till 1: åsikten och intresset
   erfarenhet?(s: State, p: Person, d: FragaData): { v: number; why: string } | undefined; // egen erfarenhet av det frågan kom ur (steg 15.4.12)
+  intresse?(s: State, p: Person, d: FragaData): { v: number; why: string } | undefined; // det egna intresset: grupperna frågan gynnar och drabbar (ROSTGRUPPER, steg 15.4.16), före ROST.intresse
   kostnad?(s: State, d: FragaData): number; // hur mycket ett ja kostar var och en (arbete, mat, plikt), som budens storlek; under noll lättar ett ja bördan (steg 15.4.14)
   gor(s: State, d: FragaData, fram: Person | undefined): void; // vad ett ja gör
   nej?(s: State, d: FragaData): void;
@@ -171,6 +175,8 @@ export const FRAGOR: Record<string, FragaDef> = {
       return { v, why: v > 0 ? `Vill ha det så (${(f?.namn ?? '').toLowerCase()})` : 'Tycker att det är bra som det är' };
     },
     // kostnaden: påbudets kostnad (PABUD) gånger hur långt det flyttas åt det håll som kostar
+    // det egna intresset (steg 15.4.16): påbudets grupper (PABUD) gånger hur långt talet flyttas
+    intresse: (s, p, d) => gruppIntresse(s, p, pabudTal(d).reduce((w, k) => laggTillGrupper(w, PABUD[k].grupper, (d[k] as number) - pabudFran(s, k, d.om as number | undefined)), {} as GruppVikter)),
     kostnad: (s, d) => pabudTal(d).reduce((a, k) => a + (PABUD[k].kostnad ?? 0) * (PABUD[k].kostar ?? 1) * ((d[k] as number) - pabudFran(s, k, d.om as number | undefined)), 0),
     gor: (s, d, fram) => {
       const st = styreAv(s), ny = { ...st.pabud };
@@ -231,6 +237,8 @@ export const ROSTDELAR: RostDel[] = [
   { id: 'asikt', del: (s, p, fr, def) => def.rost(s, p, fr.d) },
   // egen erfarenhet (steg 15.4.12): den som själv drabbats av det en lag kom ur (raden i FRAGOR, och för lagarna raden i LAGAR)
   { id: 'erfarenhet', del: (s, p, fr, def) => def.erfarenhet?.(s, p, fr.d) },
+  // det egna intresset (steg 15.4.16): de grupper man hör till som frågan gynnar eller drabbar (raden i FRAGOR, och för påbuden PABUD)
+  { id: 'intresse', del: (s, p, fr, def) => { const r = def.intresse?.(s, p, fr.d); return r && r.v ? { v: ROST.intresse * r.v, why: r.why } : undefined; } },
   // lojaliteten (steg 15.4.13): när ledaren lägger fram röstar den missnöjda emot, mest den som är med i fraktionen, och den lojala (som gillar
   // ledaren minst MISS.lojal) för, vad frågan än gäller
   { id: 'lojal', del: (s, p, _fr, _def, fram) => {
