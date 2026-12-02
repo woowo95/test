@@ -13,6 +13,7 @@ import { allmant, ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
 import { PABUD, fortroende, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
+import { HUMOR, moodOf } from './humor';
 import { notis } from './notiser';
 import { kartStridBorja, stridPagar } from './kartstrid';
 import { EFTER } from './efterstrid';
@@ -37,6 +38,7 @@ export const ROST = balans('rost', {
   erfarenhet: 0.4, // så mycket mer för en lag (och emot att den tas bort) röstar den som själv drabbats av det lagen kom ur (steg 15.4.12)
   missnojd: 0.4, fraktion: 0.3, lojal: 0.2, // när ledaren lägger fram: emot gånger missnöjet, och mer emot i fraktionen; den lojala för (steg 15.4.13)
   gillar: 0.1, // så mycket det betyder att man gillar den som lägger fram frågan, högst (steg 15.4.11)
+  humor: 0.1, // humöret jämfört med grundhumöret, gånger frågans kostnad: den som mår dåligt röstar emot det som kostar (steg 15.4.14)
   skillnad: 0.2, // en åsikt om ett påbud ska skilja så här mycket från det som gäller för att det ska läggas fram
   miss: 0.06, // den som röstade emot och förlorade blir så här missnöjd ...
   missEnvalde: 0.12, // ... och så här mycket till när ledaren vägde tungt
@@ -146,6 +148,7 @@ export interface FragaDef {
   krets: 'byn' | 'tro'; // vilka som röstar: byn, eller en tros troende (8.6.7)
   rost(s: State, p: Person, d: FragaData): { v: number; why: string }; // −1 till 1: åsikten och intresset
   erfarenhet?(s: State, p: Person, d: FragaData): { v: number; why: string } | undefined; // egen erfarenhet av det frågan kom ur (steg 15.4.12)
+  kostnad?(s: State, d: FragaData): number; // hur mycket ett ja kostar var och en (arbete, mat, plikt), som budens storlek; under noll lättar ett ja bördan (steg 15.4.14)
   gor(s: State, d: FragaData, fram: Person | undefined): void; // vad ett ja gör
   nej?(s: State, d: FragaData): void;
   missnoje?(s: State): boolean; // om rösterna ger missnöje med styret (byns namn bara i en by som haft en ledare, steg 10.9.3)
@@ -167,6 +170,8 @@ export const FRAGOR: Record<string, FragaDef> = {
       for (const k of pabudTal(d)) { const egen = pabudAsikt(s, p, k, om), gamla = pabudFran(s, k, om); v += Math.abs(egen - gamla) - Math.abs(egen - (d[k] as number)); }
       return { v, why: v > 0 ? `Vill ha det så (${(f?.namn ?? '').toLowerCase()})` : 'Tycker att det är bra som det är' };
     },
+    // kostnaden: påbudets kostnad (PABUD) gånger hur långt det flyttas åt det håll som kostar
+    kostnad: (s, d) => pabudTal(d).reduce((a, k) => a + (PABUD[k].kostnad ?? 0) * (PABUD[k].kostar ?? 1) * ((d[k] as number) - pabudFran(s, k, d.om as number | undefined)), 0),
     gor: (s, d, fram) => {
       const st = styreAv(s), ny = { ...st.pabud };
       for (const k of pabudTal(d)) ny[k] = d[k] as number;
@@ -234,6 +239,14 @@ export const ROSTDELAR: RostDel[] = [
     const frak = !!s.styre?.frak?.med.includes(p.id), lojal = (s.rels[relKey(p.id, l.id)]?.op ?? 0) >= MISS.lojal;
     const v = (lojal ? ROST.lojal : 0) - ROST.missnojd * missnojd(p) - (frak ? ROST.fraktion : 0);
     return v ? { v, why: frak ? `Är med i fraktionen mot ${l.name}` : v < 0 ? `Är missnöjd med ${l.name}` : `Står på ${gen(l.name)} sida` } : undefined;
+  } },
+  // humöret (steg 15.4.14): den som mår dåligt röstar emot det som kostar något, och den som mår bra säger lättare ja. Kostnaden står i raden
+  // i FRAGOR (och för lagarna och påbuden i LAGAR och PABUD)
+  { id: 'humor', del: (s, p, fr, def) => {
+    const k = def.kostnad?.(s, fr.d) ?? 0;
+    if (!k) return undefined;
+    const v = ROST.humor * k * (moodOf(p, s.now) - HUMOR.bas);
+    return v ? { v, why: v > 0 ? 'Mår bra' : 'Mår dåligt och vill inte ha fler bördor' } : undefined;
   } },
   // vad man tycker om den som lägger fram (steg 15.4.11): väger högst ROST.gillar, så det avgör bara när man inte bryr sig mycket om frågan
   { id: 'gillar', del: (s, p, _fr, _def, fram) => { if (!fram) return undefined; const op = (s.rels[relKey(p.id, fram.id)]?.op ?? 0) / 100; return op ? { v: op * ROST.gillar, why: op > 0 ? `Litar på ${fram.name}` : `Tycker inte om ${fram.name}` } : undefined; } },

@@ -9,7 +9,6 @@ import { Act, DAY, HOUR, Person, State } from './typer';
 import { MAT } from './behov';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
-import { HUMOR, moodOf } from './humor';
 import { type Sed, drarSed, habitShare } from './seder';
 import { ata } from './naring';
 import { ALDER, KROPP, type BudTillfalle, ageOf, byId, count, getRel, living, log, relKey, satBudTillfalle, stat } from './folk';
@@ -82,7 +81,6 @@ export const BUDROSTTAL = balans('budrost', {
   drag: 0.2, sed: 0.1, // den egna dragningen och byns sed, där en sed hör till budet
   ande: 0.1, // den andlige är mer för alla bud
   skala: 0.15, // hur långt trons skala står på budets sida
-  humor: 0.1, // humöret jämfört med grundhumöret, gånger budets storlek
   matMycket: 20, // den som äger så här mycket mat är helt emot de bud som tar av maten
 });
 // den som skulle bli präst om tron fick en nu (steg 10.3.12)
@@ -635,7 +633,6 @@ export const BUDROST: Record<string, BudRostRad> = {
   sed: { ja: 'Budet passar hens sed', nej: 'Budet går emot hens sed', v: (s, p, _tr, b) => b.sed ? b.sed[1] * (BUDROSTTAL.drag * drarSed(s, p, b.sed[0]) + BUDROSTTAL.sed * (s.seder.v[b.sed[0]] ?? 0)) : 0 },
   ande: { ja: 'Är andlig', nej: 'Är världslig', v: (s, p) => BUDROSTTAL.ande * (andlighet(s, p) - 50) / 50 },
   skala: { ja: 'Budet passar tron', nej: 'Budet passar inte tron', v: (_s, _p, tr, b) => { const v = b.skala ? skalaV(tr, b.skala) : undefined; return v === undefined ? 0 : BUDROSTTAL.skala * (b.sida ? v - 50 : 50 - v) / 50; } },
-  humor: { ja: 'Mår bra', nej: 'Mår dåligt och vill inte ha fler bördor', v: (s, p, _tr, b, bv) => BUDROSTTAL.humor * budStorlek(b, bv) * (moodOf(p, s.now) - HUMOR.bas) },
 };
 // rösten om budet id: summan, delarna och skälet (den del som vägde tyngst åt det håll hen röstade)
 export function budRost(s: State, p: Person, tr: Tro, id: BudId, bv?: BudVarde) {
@@ -662,6 +659,7 @@ FRAGOR.kyrkutgift = {
   gor: (s, d) => { const tr = troOf(s, d.tro as number); if (tr) KYRKUTGIFTER[d.vad as string]?.gor(s, tr); },
 };
 FRAGOR.taBortBud = {
+  kostnad: (_s, d) => -budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined), // humöret i alla frågor (steg 15.4.14, ROSTDELAR)
   namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ta bort ${liten(budNamn(s, { id: d.id as BudId, v: d.v }))}`, krets: 'tro',
   rost: (s, p, d) => { const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' }; const r = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined); return { v: -r.v > 0 && tr.skrift ? -r.v * SKRIFT.heligTrog : -r.v, why: r.why }; }, // en helig skrift gör budet svårare att rösta bort (steg 10.6.3)
   gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = { id: d.id as BudId, v: d.v as BudVarde | undefined }; taBortBud(s, tr, b); count(s, 'bud_bort'); const t = `${troNamn(tr)} tog bort budet ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
@@ -673,6 +671,7 @@ function laggInBud(s: State, tr: Tro, d: FragaData): AntagetBud {
   return b;
 }
 FRAGOR.bytBud = {
+  kostnad: (_s, d) => budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined) - budStorlek(BDEF[d.gid as BudId], d.gv as BudVarde | undefined),
   namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ${budNamn(s, { id: d.id as BudId, v: d.v })} i stället för ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))}`, krets: 'tro',
   rost: (s, p, d) => {
     const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' };
@@ -686,6 +685,7 @@ FRAGOR.bytBud = {
   },
 };
 FRAGOR.nyttBud = {
+  kostnad: (_s, d) => budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined),
   namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ${budNamn(s, { id: d.id as BudId, v: d.v })}`, krets: 'tro',
   rost: (s, p, d) => { const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' }; const r = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined); return { v: r.v, why: r.why }; },
   gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = laggInBud(s, tr, d); count(s, 'bud_ny'); const t = `${troNamn(tr)} fick ett nytt bud: ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },

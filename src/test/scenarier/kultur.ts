@@ -2734,7 +2734,7 @@ SCENARIER.kyrkan = {
 };
 
 SCENARIER.budrost = {
-  text: 'Steg 10.3.9: rösten om ett bud är summan av raderna i BUDROST: tron mot hårdheten, vad budet kostar hen själv, sederna, andligheten, trons skalor och humöret gånger budets storlek. Skälet är den rad som väger tyngst åt det håll hen röstade',
+  text: 'Steg 10.3.9: rösten om ett bud är summan av raderna i BUDROST: tron mot hårdheten, vad budet kostar hen själv, sederna, andligheten och trons skalor; humöret gånger budets storlek är en del som alla frågor delar (steg 15.4.14). Skälet är den rad som väger tyngst åt det håll hen röstade',
   kor: () => {
     const { s, tr } = medTro(6, 3);
     const ny = (troStyrka = 60) => { const p = nyInvanare(s, 'm', 30); p.tro = tr.id; p.troStyrka = troStyrka; p.andlig = 50; p.pot = { ...ref.pot }; p.habit = {}; p.hunger = 0.7; p.rest = 0.8; p.social = 0.6; return p; };
@@ -2748,7 +2748,9 @@ SCENARIER.budrost = {
     const rr = rost(rik, 'tionde'), rf = rost(fattig, 'tionde');
     // den som mår dåligt: nej till ett stort bud, ja till ett litet
     const ledsen = ny(); ledsen.hunger = 0; ledsen.rest = 0; ledsen.social = 0; const glad = ny();
-    const stor = rost(ledsen, 'ogifta'), liten = rost(ledsen, 'tacka'), gladStor = rost(glad, 'ogifta');
+    // humöret är en del som alla frågor delar (steg 15.4.14, ROSTDELAR): rösten i omröstningen om ett nytt bud
+    const hela = (p: Person, id: SIM.BudId) => SIM.rostAv(s, p, { f: 'nyttBud', d: { tro: tr.id, id }, fram: -1 } as unknown as SIM.Fraga);
+    const stor = hela(ledsen, 'ogifta'), liten = hela(ledsen, 'tacka'), gladStor = hela(glad, 'ogifta');
     // omröstningen frågar samma röst
     const fr = SIM.FRAGOR.nyttBud.rost(s, jagare, { tro: tr.id, id: 'ingetKott' });
     const f = (x: number) => x.toFixed(2);

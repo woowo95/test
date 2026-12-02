@@ -418,3 +418,32 @@ SCENARIER.pabudlag = {
     ];
   },
 };
+
+// humöret i alla frågor (steg 15.4.14): den som mår dåligt röstar emot det som kostar något
+SCENARIER.humorrost = {
+  text: 'Steg 15.4.14: humöret i alla frågor. Humöret är en del i rösten som alla frågor delar, och raden i FRAGOR, LAGAR och PABUD säger hur mycket frågan kostar. En by där alla mår dåligt röstar ned Mönstring Ofta men inte Helgdag',
+  kor: () => {
+    const { s, l, vuxna } = styrdBy(0.2);
+    const st = SIM.styreAv(s);
+    st.pabud = { ...st.pabud, monstring: 0, helgdag: 0 };
+    s.rovarVila = s.now; // ett rövaranfall nyss: hotet gör att byn vill öva, när den mår bra
+    const fraga = (k: string) => ({ f: 'pabud', d: { k, [k]: 1 }, fram: l.id }) as unknown as SIM.Fraga;
+    const del = (p: Person, k: string) => SIM.rostAv(s, p, fraga(k)).delar.find(d => d.id === 'humor')?.v ?? 0;
+    const ja = (k: string) => vuxna.filter(p => p !== l && SIM.rostAv(s, p, fraga(k)).ja).length;
+    const glada = () => { for (const p of vuxna) { p.hunger = 1; p.rest = 1; p.social = 1; } };
+    const ledsna = () => { for (const p of vuxna) { p.hunger = 0.05; p.rest = 0.05; p.social = 0.05; } };
+    glada(); const glad = vuxna.map(p => SIM.moodOf(p, s.now)), jaGlad = ja('monstring'), helgGlad = ja('helgdag'), delGlad = del(vuxna[1]!, 'monstring');
+    ledsna(); const ledsen = vuxna.map(p => SIM.moodOf(p, s.now)), jaLedsen = ja('monstring'), helgLedsen = ja('helgdag'), delLedsen = del(vuxna[1]!, 'monstring'), delHelg = del(vuxna[1]!, 'helgdag');
+    const rostar = SIM.rostAv(s, vuxna[1]!, fraga('monstring'));
+    const nylag = SIM.FRAGOR.nylag.kostnad!(s, { id: 'arbetsplikt' }), bort = SIM.FRAGOR.bortlag.kostnad!(s, { id: 'arbetsplikt' });
+    return [
+      [`humöret är lägre i den ledsna byn (${SIM.kortTal(Math.max(...ledsen))} mot ${SIM.kortTal(Math.min(...glad))})`, Math.max(...ledsen) < Math.min(...glad)],
+      [`den som mår dåligt röstar emot Mönstring Ofta för humörets skull (${SIM.kortTal(delLedsen)}), den som mår bra för (${SIM.kortTal(delGlad)})`, delLedsen < 0 && delGlad > 0],
+      [`färre röstar ja till Mönstring Ofta när alla mår dåligt (${jaLedsen} mot ${jaGlad} av ${vuxna.length - 1})`, jaLedsen < jaGlad && jaLedsen * 2 < vuxna.length - 1],
+      [`Helgdag kostar inget, så humöret ändrar inte rösten (${helgLedsen} mot ${helgGlad} ja, humörets del ${SIM.kortTal(delHelg)})`, delHelg === 0 && helgLedsen === helgGlad],
+      [`skälet är humöret när det väger tyngst ("${rostar.why}")`, !rostar.ja ? rostar.delar.some(d => d.id === 'humor') : true],
+      [`en ny lag om arbetsplikt kostar (${nylag}), och att ta bort den lättar bördan (${bort})`, nylag > 0 && bort === -nylag],
+      ['humöret i rösten om buden är samma del som i alla frågor', !('humor' in SIM.BUDROST) && !!SIM.FRAGOR.nyttBud.kostnad],
+    ];
+  },
+};
