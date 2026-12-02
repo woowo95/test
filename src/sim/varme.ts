@@ -117,24 +117,30 @@ export const horisont = (w: number) => VARME.horisontKort + (VARME.horisontLang 
 export function varmeSatt(s: State, p: Person): { har: number; H: number; satt: VarmeSatt[] } {
   const inRum = new Map<number, number>();
   for (const q of living(s)) { const r = roomAt(s, q.x, q.y); if (r) inRum.set(r.id, (inRum.get(r.id) ?? 0) + 1); }
-  const H = horisont(p.warm), takt = (d: { heat: number; kyla: number; mild: number }, heat = d.heat) => heat * KROPP.eldVarme - d.kyla + d.mild;
+  const takt = (d: { heat: number; kyla: number; mild: number }, heat = d.heat) => heat * KROPP.eldVarme - d.kyla + d.mild;
   const har = takt(varmeKrok.delar(s, p, p, inRum));
-  if (!kanGa(p)) return { har, H, satt: [] };
+  if (!kanGa(p)) return { har, H: horisont(p.warm), satt: [] };
   const fart = kroppFart(p, s.now) * HOUR_S * snoFart(s, p); // i snön tar vägen längre tid
   const tid = (x: number, y: number, fran: { x: number; y: number } = p) => Math.hypot(x - fran.x, y - fran.y) / fart;
-  // snittet över horisonten: i kylan där man är tills man är framme (t timmar), sedan r så länge det varar, och sedan kylan igen
-  const snitt = (t: number, r: number, varar: number) => { const a = Math.min(t, H), b = Math.max(0, Math.min(H - a, varar)); return (har * (H - b) + r * b) / H; };
-  const vidEld = (f: Fire, I: number) => {
-    const e = eldXY(s, f), at = { x: e.x + 0.5, y: e.y + 0.5 + VARME.sitt }, r = radieAv(I, f);
-    return { at, r: takt(varmeKrok.delar(s, p, at, inRum), I * Math.max(0, 1 - VARME.sitt / r)) };
-  };
-  // en eld som tänds eller får ved efter t timmar: med bränslet då, och efter det fyller byn på den. fran: där man går till elden från
-  const ny = (f: Fire, t: number, bransle: number, varar = H, fran: { x: number; y: number } = p) => { const v = vidEld(f, eldStyrka(bransle, hearthOf(f))); return snitt(t + tid(v.at.x, v.at.y, fran), v.r, varar); };
-  const l: VarmeLage = { s, p, har, H, inRum, vuxen: ageOf(p, s.now) >= ALDER.vuxen, takt, tid, snitt, vidEld, ny };
-  // ett sätt är med när det gör hen varmare än att stanna, eller när hen redan blir varmare där hen är och sitter kvar. Det kalla huset
-  // utan eld som hen redan är i värmer inte: då finns inget sätt, och nöden går vidare till de andra behoven (Nivåerna i fast ordning)
-  const ut = VARMA.flatMap(r => r.satt(l)).filter((x): x is VarmeSatt => !!x && (x.g > har || x.g >= har && har > 0));
-  return { har, H, satt: ut.sort((a, b) => b.g - a.g) };
+  // finns inget som värmer inom den korta horisonten (ingen eld som brinner, inget varmt hus), räknas den långa: då är det som
+  // hjälper fortast, att tända eller hämta det som fattas till tändningen, med också för den som är extremt kall
+  const kort = satt(horisont(p.warm));
+  return kort.satt.length || kort.H >= VARME.horisontLang ? kort : satt(VARME.horisontLang);
+  function satt(H: number): { har: number; H: number; satt: VarmeSatt[] } {
+    // snittet över horisonten: i kylan där man är tills man är framme (t timmar), sedan r så länge det varar, och sedan kylan igen
+    const snitt = (t: number, r: number, varar: number) => { const a = Math.min(t, H), b = Math.max(0, Math.min(H - a, varar)); return (har * (H - b) + r * b) / H; };
+    const vidEld = (f: Fire, I: number) => {
+      const e = eldXY(s, f), at = { x: e.x + 0.5, y: e.y + 0.5 + VARME.sitt }, r = radieAv(I, f);
+      return { at, r: takt(varmeKrok.delar(s, p, at, inRum), I * Math.max(0, 1 - VARME.sitt / r)) };
+    };
+    // en eld som tänds eller får ved efter t timmar: med bränslet då, och efter det fyller byn på den. fran: där man går till elden från
+    const ny = (f: Fire, t: number, bransle: number, varar = H, fran: { x: number; y: number } = p) => { const v = vidEld(f, eldStyrka(bransle, hearthOf(f))); return snitt(t + tid(v.at.x, v.at.y, fran), v.r, varar); };
+    const l: VarmeLage = { s, p, har, H, inRum, vuxen: ageOf(p, s.now) >= ALDER.vuxen, takt, tid, snitt, vidEld, ny };
+    // ett sätt är med när det gör hen varmare än att stanna, eller när hen redan blir varmare där hen är och sitter kvar. Det kalla huset
+    // utan eld som hen redan är i värmer inte: då finns inget sätt, och nöden går vidare till de andra behoven (Nivåerna i fast ordning)
+    const ut = VARMA.flatMap(r => r.satt(l)).filter((x): x is VarmeSatt => !!x && (x.g > har || x.g >= har && har > 0));
+    return { har, H, satt: ut.sort((a, b) => b.g - a.g) };
+  }
 }
 
 // Svalkan (fliken Människan, Nivåerna i fast ordning): den som är extremt varm svalkar sig, och alla sätt går lika bra: skuggan,
