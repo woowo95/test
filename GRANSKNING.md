@@ -66,6 +66,10 @@ Inget test ser de flesta av dem, så de gås igenom för hand, med fasens nya sa
 - **Vätskor i behållare.** Ingen vätska (och inget kladdigt som salva och lim) skapas, fraktas eller förvaras utan en behållare, och den tomma behållaren blir kvar när vätskan används.
 - **Regeln för stationerna.** En sak görs vid högst en station, vald efter materialet. Varje recept är "bara här" eller "fortare och bättre här", och en bättre station ger högre chans till bra kvalitet. `npm run recept` visar alla recept.
 - **Bildstilen.** Det som ritas följer paletten och ritas i hel skala. `npm run build` och sedan `npm run utseende` larmar om färger utanför paletten och bilder i fel skala; kör den en gång i genomgången.
+- **Skickligheten.** Allt nytt i fasen som gör något har sin färdighet (ovar i ACTS) för fart och kvalitet, efter sakens nivå (KUNNA). Vakten för skickligheten larmar i testerna.
+- **Samma regler för alla saker.** Allt nytt i fasen som går att äga köps, byts, ges och lånas som allt annat, med sin rad där bruket räknas, och ingen egen väg för byten.
+- **Det som drar mot mitten.** Leta efter snitt över många som blir grått, värden som återgår till ett grundvärde eller bleknar mot det neutrala, och dragningar som räknas ur avståndet till mitten. Lista dem för Björn.
+- **Datortiden per takt.** `npm run kostnad` gås igenom uppifrån, även det som kostar lite, tills resten tillsammans tar mindre än en tiondel av slagets datortid. Det som ändrar hur spelet fungerar listas för Björn innan det byggs.
 - Det som avviker rättas, eller skrivs i rapporten om det kräver ett beslut (Björn avgör).
 
 ### Gränssnittet (`src/ui/`, `src/main.ts`)
@@ -109,6 +113,10 @@ Spelet sätter grundreglerna, och det byarna gör ska växa fram ur systemen och
 - **Systemen som kan ta över:** valet av aktivitet (ARBETEN och poängen), förrådsmålen, projekten, värmekartorna (FYND), sakerna (SAKER), ägandet, delningen, värdet, kvaliteten, humöret, rykten, seder, tekniker och balanstalen. För varje fynd: vilket av dem, hur (en rad i ett register, en faktor i en poäng eller ett balanstal), och vad i systemet som brister. Gaffatejpen döljer ofta ett verkligt fel, t.ex. en vikt som är fel eller ett behov som saknas.
 - **Jämför med dokumentet.** Den bästa sökningen är att läsa vad designdokumentet säger om beteendet och jämföra med koden. Valet av aktivitet gås igenom rad för rad i varje kodgenomgång: vad säger dokumentet om raden, och när och varför kom den till (`git log -L` på raden; en rad som kom till i en commit som rättade ett rött scenario, ett vaktlarm eller ett dödsfall granskas extra noga).
 - **Går regeln emot designdokumentet** är den ett fel i bygget: systemet byggs om efter dokumentet, i granskningen eller som ett eget steg om det är stort, och det står i rapporten. **Annars ändras den inte i granskningen**, inte ens när det är enkelt: den skrivs i rapporten (del 4) och väntar på Björns svar.
+
+### Instruktionerna
+
+Läs `CLAUDE.md`, `ARKITEKTUR.md`, `TESTER.md`, `GRANSKNING.md` och `bildstil/README.md`. Ta bort det som inte längre gäller, slå ihop det som säger samma sak, rätta det som säger emot sig självt eller koden, och flytta det som står i fel fil dit det hör (filens jobb står överst i den). Historik ("efter v143") tas bort. Vakten för instruktionerna ska vara grön efteråt utan att någon gräns höjts. Det som ändrar en regel Björn satt listas i rapporten för hans ja.
 
 ### Allmänt
 
