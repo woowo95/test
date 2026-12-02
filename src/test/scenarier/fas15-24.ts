@@ -47,7 +47,7 @@ SCENARIER.jaktlangt = {
   kor: () => {
     // byarna väljs efter var hargrupperna ligger, inte efter fröet: testbyarna byts med varje nytt facit
     const narmast = (v: SIM.State) => Math.min(...SIM.grupperOf(v).filter(g => g.n > 0).map(g => SIM.utanforByn(v, Math.floor(g.x), Math.floor(g.y))));
-    const langt = SIM.cloneState(testBy(5, v => narmast(v) >= 60)), naraGrupper = SIM.grupperOf(langt).filter(g => g.n > 0).map(g => Math.round(SIM.utanforByn(langt, Math.floor(g.x), Math.floor(g.y))));
+    const langt = SIM.cloneState(testBy(5, v => narmast(v) >= 60 && narmast(v) < Infinity)), /* en by utan levande hargrupper har ingen närmast */ naraGrupper = SIM.grupperOf(langt).filter(g => g.n > 0).map(g => Math.round(SIM.utanforByn(langt, Math.floor(g.x), Math.floor(g.y))));
     const a = jaktTur(langt, 6);
     const nara = SIM.cloneState(testBy(5, v => narmast(v) <= 30)), gN = SIM.grupperOf(nara).filter(g => g.n > 0).map(g => Math.round(SIM.utanforByn(nara, Math.floor(g.x), Math.floor(g.y))));
     const b = jaktTur(nara, 3);
