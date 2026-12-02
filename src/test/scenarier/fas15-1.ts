@@ -4,10 +4,10 @@ import { SCENARIER, byggKlart, klockan, testBy } from './hjalp';
 import { foretagBy } from './fas14';
 
 // en by med minst tio vuxna, utan företag, där ägaren har god mat och de andra silver
-function utanForetag() {
-  const s = SIM.cloneState(testBy(25, b => SIM.living(b).filter(q => !q.gast && SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)).length >= 10));
+function utanForetag(villkor: (b: SIM.State) => boolean = () => true) {
+  const s = SIM.cloneState(testBy(25, b => SIM.living(b).filter(q => !q.gast && SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)).length >= 10 && villkor(b)));
   s.foretag = []; s.foretagLart = undefined;
-  const vux = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)), p = vux[0];
+  const vux = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)), p = vux.find(q => !SIM.housesOf(s).some(h => h.fn === 'naringshus' && h.ag === q.id)) ?? vux[0]; // (ägaren har inget företagshus sedan förut)
   const fin = SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!;
   SIM.laggIn(s, fin, 300, p.id); SIM.laggIn(s, 'silver', 400, p.id);
   for (const q of vux) if (q !== p) SIM.laggIn(s, 'silver', 60, q.id);
@@ -25,14 +25,15 @@ function stallDit(s: SIM.State, k: string, r?: SIM.Rum) {
 SCENARIER.foretagshus = {
   text: 'Steg 15.1.15: huset rymmer verksamheterna. Ytan som planeras för företagets hus räknas ur stationerna verksamheterna behöver (disken och var och ens sak, med golvet framför och dörren). Ett företag med servering och nattlogi får ett hus där disk, bord och bädd ryms, och när stall läggs till byggs huset ut',
   kor: () => {
-    const { s, p } = utanForetag(), verk = ['servering', 'nattlogi'];
+    // (en by med ett litet hus, 4–8 rutor, som företaget kan flytta till nedan)
+    const { s, p } = utanForetag(b => SIM.housesOf(b).some(h => h.klar && h.fn !== 'naringshus' && h.tro === undefined && (n => n >= 4 && n <= 8)(SIM.gridOf(b).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0)))), verk = ['servering', 'nattlogi'];
     for (const q of SIM.living(s)) (q.tek ??= {}).halmbadd = 1;
     const f = SIM.starta(s, p.id, verk), plats = SIM.foretagPlats(verk), a = SIM.foretagKrok.akut(s);
     const h = SIM.planeraHus(s, 'naringshus', a);
     if (h) byggKlart(s, h);
     SIM.foretagTimme(s); SIM.touch(s); SIM.changed(s);
     const golv = SIM.foretagGolv(s, f), rum = SIM.foretagRum(s, f), iRum = (t?: SIM.Station) => !!t && t.k !== '' && SIM.stationRum(s, t)?.hus === f.hus && rum.length > 0;
-    const disk = stallDit(s, "disk"), bord = stallDit(s, 'bord', SIM.foretagBord.rum(s)[0]?.r), badd = stallDit(s, 'halmbadd');
+    const disk = stallDit(s, "disk"), bord = stallDit(s, 'bord', SIM.foretagBord.rum(s)[0]?.r), badd = stallDit(s, 'halmbadd', SIM.foretagBord.baddRum(s)); // nattlogiets bädd (bybor utan bädd i testbyn får sin först, siteLogi)
     const klarAkut = SIM.foretagKrok.akut(s);
     // stallet läggs till: krubban ryms inte, och huset byggs ut
     const kostar = SIM.utokKostnad(s, f, 'stall'), krubba = SIM.RECEPT.krubba.av as Record<string, number>, sak = Object.entries(krubba).reduce((n, [k, m]) => n + m * SIM.grundvarde(k), 0);
