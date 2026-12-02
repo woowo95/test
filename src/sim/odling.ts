@@ -908,9 +908,9 @@ export function froFynd(s: State, p: Person, tk: Task, dtSec: number) {
     if (r <= 0) continue;
     const g = ODLING.froTakt * r / FYND[k].topp * sk;
     n += g;
-    const v = VILDA[k], fro = GRODOR[v.groda].fro;
-    if (!(ta && froFattas(s, fro, tk.items) > 0) && !((v as { mat_?: true }).mat_ && matBrist())) continue; // de frön som fattas tas med; nötterna är mat och plockas efter matbristen
+    if (!ta && !((VILDA[k] as { mat_?: true }).mat_ && matBrist())) continue; // nötterna är mat och plockas efter matbristen
     takeFrom(s, k, tk.tx, tk.ty, g * ODLING.froUttag);
+    const v = VILDA[k], fro = GRODOR[v.groda].fro;
     ut[fro] = (ut[fro] ?? 0) + g; ut[v.mat] = (ut[v.mat] ?? 0) + g * ODLING.vildMat;
   }
   if (n <= 0) return ut;
