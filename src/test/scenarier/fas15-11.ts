@@ -156,9 +156,12 @@ SCENARIER.letaresa = {
     // fyra utan mat som letar hela dagen: letandet ger mindre än de äter
     const fyra = resa(vuxna.slice(0, 4).map(p => p.id), {}, 'hela');
     // utan vattensäckar letar ledaren mindre: den torra sträckan tar längre tid
-    const torr = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { ...lite }; return x; })(), vat = SIM.cloneState(torr.s);
-    const vsl = vat.varld!.sallskap!.find(q => q.id === torr.sl.id)!; vsl.pack.vattensack = 8;
-    const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat, vsl)[0]!.a;
+    // samma sällskap på samma torra väg byggs två gånger, utan och med säckar (en kopia av byn läses in på nytt och har inte marken
+    // som ändrats här). Maten räcker nästan (fyra femtedelar): med lite mer letande klarar de sig, så att vattnet avgör hur länge
+    // de kan leta (med för lite mat svälter de i ledarens kalkyl hur mycket de än letar, och då skiljer vattnet inget)
+    const torrVag = (sackar: number) => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { torrkott: Math.ceil(behov * 0.8), ...(sackar ? { vattensack: sackar } : {}) }; return x; };
+    const torr = torrVag(0), vat = torrVag(8);
+    const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat.s, vat.sl)[0]!.a;
     const perDygn = fyra.hittat / Math.max(1e-9, fyra.dygn), ater = 4 * SIM.matPerResenar();
     // den bästa tänkbara dagen för en ensam (skogsmark på hösten, full färdighet) är mindre än hen äter
     const bast = SIM.RESA.dagTim * SIM.RESA.letaPerTim * SIM.VARLDMARK.skog.leta * Math.max(...SIM.RESA.letaTid) * (1 + SIM.RESA.fardSank);
