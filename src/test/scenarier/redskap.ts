@@ -197,14 +197,14 @@ SCENARIER.redskap = {
       return n / 2000;
     };
     const metLika = prova('metspo'), spjutLika = prova('flintspjut');
-    // en korg som kan göras räknas i valet av arbete bara när den görs: inte när kylan är en fara (elden släckt och alla fryser)
+    // en korg som kan göras räknas lika i kylan som annars: kylan dämpar inget, att sluta frysa går före genom prioriteringen (steg B.74)
     const k = createState(4, START);
     setItems(k, { torrgras: 40 }); medBank(k, 'flatarbank'); Object.assign(k.fire, { lit: false, fuel: 0, emberUntil: undefined });
     for (const q of k.people) { q.tek = { korg: 1 }; q.warm = KROPP.kallt - 0.1; }
     const kp = living(k).find(q => ageOf(q, k.now) >= 18)!, kf = dangers(k);
     const korgVarm = toolGain(k, kp, 'samla', { kyla: false, svalt: false, gras: 0 }), korgKall = toolGain(k, kp, 'samla', kf);
     return [
-      [`en korg som kan göras räknas mindre när kylan är en fara, som chansen att den görs först (${korgKall.toFixed(2)} i kylan, ${korgVarm.toFixed(2)} annars; steg 10.2.6)`, kf.kyla && korgVarm > 1 && korgKall > 1 && korgKall < korgVarm],
+      [`en korg som kan göras räknas lika mycket när kylan är en fara (${korgKall.toFixed(2)} i kylan, ${korgVarm.toFixed(2)} annars; steg B.74)`, kf.kyla && korgVarm > 1 && Math.abs(korgKall - korgVarm) < 1e-9],
       [`rep tvinnas av hö (2 rep av 4 hö på åtta minuter)`, rep],
       ['ett flintspjut görs av gren, flinta och rep, och en flinta sparas till elden', flint],
       ['flintspjutet håller fyra gånger så länge som ett träspjut', haller],

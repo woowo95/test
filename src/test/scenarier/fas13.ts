@@ -304,11 +304,11 @@ SCENARIER.garvning = {
 // stövlarna och lädret i skor och bälte (steg 13.2.2): stövlarna hör till skornas grupp, håller dubbelt så länge och skyddar
 // benen, lädret värmer mindre än skinnet, och klädseln tar det plagg som har högst poäng
 SCENARIER.stovlar = {
-  text: 'Steg 13.2.2: stövlarna sys av 2 läder och 1 rep vid slöjdbänken på 5 minuter, hör till skornas grupp, skyddar fötterna och benen och håller dubbelt så länge som skor av läder. Skor och bälte kan göras av läder, lädret värmer 0,7, och den som saknar skor tar på sig det plagg som har högst poäng (stövlarna före skorna, fast skorna står först)',
+  text: 'Steg 13.2.2: stövlarna sys av 2 läder och 1 rep på 5 minuter, fortare vid slöjdbänken, hör till skornas grupp, skyddar fötterna och benen och håller dubbelt så länge som skor av läder. Skor och bälte kan göras av läder, lädret värmer 0,7, och den som saknar skor tar på sig det plagg som har högst poäng (stövlarna före skorna, fast skorna står först)',
   kor: () => {
     const S = SIM.SAKER, st = S.stovlar_lader, sk = S.skor_lader;
     const recept = !!st && st.grupp === 'skor' && st.skaffa?.av?.lader === 2 && st.skaffa?.av?.rep === 1 && Object.keys(st.skaffa.av).length === 2 && st.skaffa.min === 5;
-    const bank = (SIM.STATIONER as Record<string, SIM.StationDef>).flatarbank, vidBank = bank.gor.includes('skor') && bank.bara!.includes('skor');
+    const bank = (SIM.STATIONER as Record<string, SIM.StationDef>).flatarbank, vidBank = bank.gor.includes('skor') && !bank.bara!.includes('skor') && !!bank.fart?.skor;
     const haller = !!sk && Math.abs(st!.klad!.dygn - 2 * sk.klad!.dygn) < 1e-9;
     const ben = SIM.kladSkyddStrid('stovlar_lader')?.delar.includes('benV') && !SIM.kladSkyddStrid('skor_lader')?.delar.includes('benV');
     const lader = SIM.KLADMATERIAL.lader.varme === 0.7 && !!S.balte_lader && S.balte_lader.skaffa?.av?.lader === 2 && S.balte_lader.gors!.text.startsWith('Syr');
@@ -325,7 +325,7 @@ SCENARIER.stovlar = {
     const valde = stovlar.bar === p.id && skor.bar !== p.id; // skorna tas av någon annan som också saknar
     return [
       ['stövlarna sys av 2 läder och 1 rep på 5 minuter i skornas grupp', recept],
-      ['skorna och stövlarna görs bara vid slöjdbänken', vidBank],
+      ['skorna och stövlarna sys för hand men fortare vid slöjdbänken (steg B.72)', vidBank],
       [`stövlarna håller dubbelt så länge som skorna av läder (${st?.klad?.dygn} mot ${sk?.klad?.dygn} dygn)`, haller],
       ['stövlarna skyddar benen, skorna inte', !!ben],
       ['lädret värmer 0,7 och bältet sys av 2 läder', lader],
@@ -380,11 +380,11 @@ SCENARIER.barsele = {
 const korTillsEnkel = (s: SIM.State, klart: () => boolean, timmar: number) => { const t0 = s.now; while (!klart() && s.now - t0 < timmar * SIM.HOUR) SIM.step(s, SIM.BEAT); };
 
 SCENARIER.barnklader = {
-  text: 'Steg 13.2.4: barnkläderna sys av 2 skinn och 1 rep vid slöjdbänken på 5 minuter, täcker kroppen och benen, värmer som rocken och byxorna (0,4) och skyddar kroppen. Barnet under 10 år tar barnkläderna och inte rocken, och har sedan inga byxor; den som fyllt 10 tar av dem, och de går till ett yngre syskon. Byn räknar rock och byxor bara för dem som fyllt 10',
+  text: 'Steg 13.2.4: barnkläderna sys av 2 skinn och 1 rep på 5 minuter, fortare vid slöjdbänken, täcker kroppen och benen, värmer som rocken och byxorna (0,4) och skyddar kroppen. Barnet under 10 år tar barnkläderna och inte rocken, och har sedan inga byxor; den som fyllt 10 tar av dem, och de går till ett yngre syskon. Byn räknar rock och byxor bara för dem som fyllt 10',
   kor: () => {
     const S = SIM.SAKER, bk = S.barnklader_kaninskinn;
     const recept = !!bk && bk.skaffa?.av?.skinn === 2 && bk.skaffa?.av?.rep === 1 && bk.skaffa.min === 5;
-    const bank = (SIM.STATIONER as Record<string, SIM.StationDef>).flatarbank, vidBank = bank.gor.includes('barnklader') && bank.bara!.includes('barnklader');
+    const bank = (SIM.STATIONER as Record<string, SIM.StationDef>).flatarbank, vidBank = bank.gor.includes('barnklader') && !bank.bara!.includes('barnklader') && !!bank.fart?.barnklader;
     const tacker = SIM.kladPlatser('barnklader_kaninskinn').join() === 'yttre,ben' && Math.abs(bk!.klad!.varme - 0.4) < 1e-9;
     const skydd = ['bal', 'benV'].every(d => SIM.kladSkyddStrid('barnklader_kaninskinn')?.delar.includes(d as never));
     const s = SIM.createState(1, START);
@@ -407,7 +407,7 @@ SCENARIER.barnklader = {
     const syskon = barn.bar === liten.id;
     return [
       ['barnkläderna sys av 2 skinn och 1 rep på 5 minuter', recept],
-      ['barnkläderna görs bara vid slöjdbänken', vidBank],
+      ['barnkläderna sys för hand men fortare vid slöjdbänken (steg B.72)', vidBank],
       ['de täcker kroppen och benen och värmer 0,4', tacker],
       ['de skyddar kroppen och benen', skydd],
       [`barnet tar barnkläderna, inte rocken eller byxorna (barnkläderna ${barn.bar === stor.id ? 'på' : 'av'}, rocken ${rock.bar === stor.id ? 'på' : 'av'}, byxorna ${byxor.bar === stor.id ? 'på' : 'av'})`, valde],

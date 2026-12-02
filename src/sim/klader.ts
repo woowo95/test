@@ -72,7 +72,7 @@ const PLAGG_DEF = {
     forsta: '{namn} sydde byns första par {plagg}.' },
   // stövlarna (steg 13.2.2, Fler kläder: Läder): läder som sys till skor med skaft, i skornas grupp. De skyddar fötterna och
   // benen och håller dubbelt så länge som skorna
-  stovlar: { gravgava: true, namn: 'Stövlar', ord: 'ett par stövlar', plats: 'fotter', grupp: 'skor', mangd: RECEPT.stovlar.mangd, med: RECEPT.stovlar.av, varme: 0.15, dygn: 6, vikt: 4, tek: 'garvning', min: RECEPT.stovlar.min, slag: ['lader'],
+  stovlar: { gravgava: true, namn: 'Stövlar', ord: 'ett par stövlar', plats: 'fotter', grupp: 'skor', mangd: RECEPT.stovlar.mangd, med: RECEPT.stovlar.av, varme: 0.15, dygn: 16, vikt: 4, tek: 'garvning', min: RECEPT.stovlar.min, slag: ['lader'],
     skydd: { delar: ['fotV', 'fotH', 'benV', 'benH'], tar: { hugg: 0.2, stick: 0.2, slag: 0.1, bett: 0.3 } },
     forsta: '{namn} sydde byns första par {plagg}. De håller länge och skyddar benen.' },
   balte: { namn: 'Bälte', ord: 'ett bälte', plats: 'balte', mangd: RECEPT.balte.mangd, varme: 0, dygn: 10, vikt: 1, tek: 'balte', min: RECEPT.balte.min, slag: ['flatat', 'lader'], krok: 2,

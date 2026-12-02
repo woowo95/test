@@ -6,11 +6,11 @@ import { SCENARIER, medBank, utanWebblasare, vidStack } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { tekInfo, teknik } from '../../ui/flikar/teknik';
 
-// en vuxen som kan kraven till skinnkläderna (bensylen och det före), med skickligheten i hantverk h, och en slöjdbänk med skinn och rep i lagret
+// en vuxen som kan kraven till skinnfällen (skinnkläderna och halmbädden, steg B.72; garvningen också, så att fällen är det enda nya), med skickligheten i hantverk h, och en slöjdbänk med skinn och rep i lagret
 export function experten(seed = 3, h = 6): { s: State; p: Person } {
   const s = createState(seed, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= 20)!;
   for (const q of SIM.living(s)) q.tek = {};
-  p.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1 };
+  p.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1, halmbadd: 1, garvning: 1 };
   p.skill.hantverk = h; for (const k of SIM.HANT_SKILLS) p.skill[k] = h; // skicklig i hantverkets alla färdigheter (steg 13.9.7)
   p.pot.nyfikenhet = p.pot.intelligens = 12;
   medBank(s, 'flatarbank');
@@ -24,17 +24,17 @@ SCENARIER.forsok = {
   kor: () => {
     const alla = SIM.TEKNIK.filter(t => t.niva >= 4 && !t.nar), medPlats = alla.every(t => t.forsok);
     const lagre = SIM.TEKNIK.filter(t => t.niva < 4).every(t => !t.forsok);
-    // vanligt hantverk i tio timmar för inte närmare skinnkläderna
+    // vanligt hantverk i tio timmar för inte närmare skinnfällen
     const { s, p } = experten();
     SIM.thinkWhileWorking(s, p, 'hantverk', 10 * 3600);
-    const vanligt = (p.tek!.skinnklader ?? 0) === 0;
+    const vanligt = (p.tek!.skinnfall ?? 0) === 0;
     // den skicklige prövar sig fram vid slöjdbänken
     const v = SIM.forsokVal(s, p), bank = SIM.stationerOf(s).find(t => t.k === 'flatarbank')!, at = SIM.vidStation(bank);
     const vidBank = !!v?.spot && Math.hypot(v.spot.x - at.x, v.spot.y - at.y) < 0.5;
     const fore = SIM.amountOf(s, 'skinn') + SIM.amountOf(s, 'rep');
-    const tk = forsokTask(s, 'skinnklader', v?.min ?? 90);
+    const tk = forsokTask(s, 'skinnfall', v?.min ?? 90);
     let n = 0; vidStack(s, p, 'skinn'); // den som prövar sig fram når materialet (steg 11.1.74)
-    while (!SIM.knows(p, 'skinnklader') && n < 200) { SIM.forsokSteg(s, p, tk, 3600); SIM.forsokKlar(s, p, tk); n++; }
+    while (!SIM.knows(p, 'skinnfall') && n < 200) { SIM.forsokSteg(s, p, tk, 3600); SIM.forsokKlar(s, p, tk); n++; }
     const efter = SIM.amountOf(s, 'skinn') + SIM.amountOf(s, 'rep');
     const hela = Number.isInteger(efter) && fore - efter === Math.min(n, fore);
     // den som inte är skicklig nog prövar inte; inte heller utan bänken eller utan material
@@ -42,14 +42,14 @@ SCENARIER.forsok = {
     const tom = experten(); SIM.setAmount(tom.s, 'skinn', 0); const utanMat = !SIM.forsokVal(tom.s, tom.p);
     const ingen = experten(); ingen.s.stationer = []; SIM.touch(ingen.s); const utanBank = !SIM.forsokVal(ingen.s, ingen.p);
     utanWebblasare(); setByn(s);
-    const info = tekInfo(SIM.living(s), 'skinnklader'), vanlig = tekInfo(SIM.living(s), 'yxa');
+    const info = tekInfo(SIM.living(s), 'skinnfall'), vanlig = tekInfo(SIM.living(s), 'yxa');
     return [
-      ['teknikträdet säger att man prövar sig fram vid slöjdbänken, och för yxan som förut', info.includes('pröva sig fram till det vid slöjdbänk') && !vanlig.includes('pröva sig fram')],
+      ['teknikträdet säger att man prövar sig fram vid slöjdbänken, och för yxan som förut', info.includes('pröva sig fram till det vid') && info.includes('slöjdbänk') && !vanlig.includes('pröva sig fram')],
       [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga lägre och inga med eget tillfälle (fynd 277)`, medPlats && lagre && SIM.TEKNIK.every(t => !t.nar || !t.forsok)],
       [`kortet säger vad den som prövar sig fram försöker komma på (steg 9.2.106): "${SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'snara' })}"`, SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'snara' }) === 'Försöker komma på hur man binder en snara' && alla.every(t => t.forsok?.vad.startsWith('hur'))],
-      ['vanligt hantverk för inte närmare skinnkläderna', vanligt],
-      [`den skicklige prövar sig fram till ${v ? SIM.TEK[v.id].namn.toLowerCase() : 'ingenting'} vid slöjdbänken`, v?.id === 'skinnklader' && vidBank],
-      [`efter ${n} försök kan hen göra skinnkläder`, SIM.knows(p, 'skinnklader')],
+      ['vanligt hantverk för inte närmare skinnfällen', vanligt],
+      [`den skicklige prövar sig fram till ${v ? SIM.TEK[v.id].namn.toLowerCase() : 'ingenting'} vid slöjdbänken`, v?.id === 'skinnfall' && vidBank],
+      [`efter ${n} försök kan hen sy en skinnfäll`, SIM.knows(p, 'skinnfall')],
       [`varje försök tog en hel sak av materialet (${fore} → ${efter})`, hela],
       ['den som inte är skicklig nog prövar inte', utanSkill],
       ['utan skinn prövar ingen', utanMat],
@@ -83,17 +83,17 @@ SCENARIER.episk = {
   text: 'Det episka ögonblicket (steg 4.2.1.3): när den första i byn kommer på en teknik på nivå 4–5 skrivs teknikens egen rad i krönikan, med uppfinnarens namn',
   kor: () => {
     const alla = SIM.TEKNIK.filter(t => t.niva >= 4).every(t => t.episk && t.episk.toLowerCase().includes('{namn}'));
-    const { s, p } = experten(), tk = forsokTask(s, 'skinnklader', 90);
-    for (let n = 0; n < 200 && !SIM.knows(p, 'skinnklader'); n++) { SIM.forsokSteg(s, p, tk, 3600); SIM.forsokKlar(s, p, tk); }
+    const { s, p } = experten(), tk = forsokTask(s, 'skinnfall', 90);
+    for (let n = 0; n < 200 && !SIM.knows(p, 'skinnfall'); n++) { SIM.forsokSteg(s, p, tk, 3600); SIM.forsokKlar(s, p, tk); }
     const rader = (s.hist?.kronika ?? []).filter(r => r[2] === 'episk'), rad = rader[0]?.[1] ?? '';
     // den andra som kommer på det får ingen ny rad
-    const q = SIM.living(s).find(x => x !== p && SIM.ageOf(x, s.now) >= 20)!; q.tek = { ...p.tek, skinnklader: 0 }; q.skill.hantverk = 6; q.pot.nyfikenhet = q.pot.intelligens = 12;
-    for (let n = 0; n < 200 && !SIM.knows(q, 'skinnklader'); n++) { SIM.forsokSteg(s, q, tk, 3600); SIM.forsokKlar(s, q, tk); }
+    const q = SIM.living(s).find(x => x !== p && SIM.ageOf(x, s.now) >= 20)!; q.tek = { ...p.tek, skinnfall: 0 }; q.skill.hantverk = 6; q.pot.nyfikenhet = q.pot.intelligens = 12;
+    for (let n = 0; n < 200 && !SIM.knows(q, 'skinnfall'); n++) { SIM.forsokSteg(s, q, tk, 3600); SIM.forsokKlar(s, q, tk); }
     const enRad = (s.hist?.kronika ?? []).filter(r => r[2] === 'episk').length === 1;
     return [
       ['varje teknik på nivå 4–5 har en egen rad med uppfinnarens namn', alla],
       [`krönikan: "${rad}"`, rader.length === 1 && rad.includes(p.name) && !rad.includes('{')],
-      ['den som kommer på det sedan får ingen ny rad', SIM.knows(q, 'skinnklader') && enRad],
+      ['den som kommer på det sedan får ingen ny rad', SIM.knows(q, 'skinnfall') && enRad],
     ];
   },
 };
@@ -145,13 +145,13 @@ SCENARIER.nivaprat = {
   text: 'Spridningen efter nivå (steg 4.2.3.1): i samtal lärs bara nivå 1–2 ut, som förut; det svårare lär man sig inte i prat',
   kor: () => {
     const { s, p } = experten(); const [a, b] = [p, vuxna(s).find(q => q !== p)!];
-    a.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1, metspo: 1, fiskespjut: 1 };
+    a.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1, halmbadd: 1, skinnfall: 1, metspo: 1, fiskespjut: 1 };
     b.tek = { rep: 1, kniv: 1, flatarbank: 1, fiskespjut: 1 };
     for (let i = 0; i < 300; i++) SIM.teach(s, a, b, SIM.SAMTALSSLAG['berättelse'], 3);
     const n = (id: string) => SIM.TEK[id].niva;
     return [
       [`nivå 2 (metspö, nivå ${n('metspo')}) lärs ut i samtal`, SIM.knows(b, 'metspo')],
-      [`nivå 3 (bensyl) och nivå 4 (skinnkläder) lärs inte ut i samtal`, n('bensyl') === 3 && (b.tek!.bensyl ?? 0) === 0 && (b.tek!.skinnklader ?? 0) === 0],
+      [`nivå 3 (bensyl) och nivå 5 (skinnfäll) lärs inte ut i samtal`, n('bensyl') === 3 && (b.tek!.bensyl ?? 0) === 0 && (b.tek!.skinnfall ?? 0) === 0],
     ];
   },
 };
@@ -179,19 +179,19 @@ SCENARIER.bredvid = {
 SCENARIER.larling = {
   text: 'Lärlingen (steg 4.2.3.3): nivå 4–5 lärs bara som lärling; den som kom på tekniken är den första mästaren, och en mästare har en lärling i taget',
   kor: () => {
-    const { s, p } = experten(); const m = p; m.tek!.skinnklader = 1;
-    const andra = vuxna(s).filter(q => q !== m); for (const q of andra) q.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1 };
-    // utan att vara lärling lär man sig inte nivå 4 bredvid mästaren
+    const { s, p } = experten(); const m = p; m.tek!.skinnfall = 1;
+    const andra = vuxna(s).filter(q => q !== m); for (const q of andra) q.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1, halmbadd: 1, garvning: 1 };
+    // utan att vara lärling lär man sig inte nivå 5 bredvid mästaren
     const [x] = andra; hantverk(s, m, 50, 50); const tx = hantverk(s, x, 51, 50);
     for (let i = 0; i < 40; i++) SIM.arbetaBredvid(s, x, tx, 3600);
-    const utan = (x.tek!.skinnklader ?? 0) === 0;
+    const utan = (x.tek!.skinnfall ?? 0) === 0;
     SIM.stepLarlingar(s); SIM.stepLarlingar(s);
     const larl = SIM.living(s).filter(q => q.lar?.av === m.id), l = larl[0];
     let tim = 0;
-    if (l) { const tl = hantverk(s, l, 51, 50); while (!SIM.knows(l, 'skinnklader') && tim < 300) { SIM.arbetaBredvid(s, l, tl, 3600); tim++; } }
-    const klar = !!l && SIM.knows(l, 'skinnklader') && !l.lar;
+    if (l) { const tl = hantverk(s, l, 51, 50); while (!SIM.knows(l, 'skinnfall') && tim < 300) { SIM.arbetaBredvid(s, l, tl, 3600); tim++; } }
+    const klar = !!l && SIM.knows(l, 'skinnfall') && !l.lar;
     SIM.stepLarlingar(s);
-    const nya = SIM.living(s).filter(q => q.lar?.tek === 'skinnklader');
+    const nya = SIM.living(s).filter(q => q.lar?.tek === 'skinnfall');
     // öl, mjöd och gödsel kommer genom en händelse (nar), men den som fått kraven senare lär sig dem som lärling (fynd 277), och ingen prövar sig fram till dem
     const b = experten(); const bm = b.p; bm.tek = { kruka: 1, bryggkar: 1, odling: 1, sadesodling: 1, ol: 1 }; bm.skill.matlagning = 8;
     const bl = vuxna(b.s).find(q => q !== bm)!; for (const q of vuxna(b.s).filter(q => q !== bm)) q.tek = { kruka: 1, bryggkar: 1, odling: 1, sadesodling: 1 };
@@ -211,7 +211,7 @@ SCENARIER.larling = {
       [`den som går i lära hos jägaren kommer framåt mot snaran (${snaraFram.toFixed(3)}, fynd 298)`, snaraFram > 0],
       [`lärlingen ${olL?.name ?? '(ingen)'} lär sig brygga öl hos mästaren på ${olTim} timmar (fynd 277)`, olL?.lar === undefined && !!olL && SIM.knows(olL, 'ol') && olTim < 300],
       ['ingen prövar sig fram till ölet, som byn kommer på genom en händelse', ingetForsok],
-      ['den som inte är lärling lär sig inte skinnkläderna bredvid mästaren', utan],
+      ['den som inte är lärling lär sig inte skinnfällen bredvid mästaren', utan],
       [`mästaren ${m.name} tar en lärling, och bara en (${larl.map(q => q.name).join(', ')})`, larl.length === 1],
       [`efter ${tim} timmars arbete kan lärlingen det, och är inte lärling längre`, klar && tim >= SIM.TEKTAL.larlingTim * 0.5],
       ['nu har både mästaren och den förra lärlingen var sin ny lärling', nya.length === 2 && new Set(nya.map(q => q.lar!.av)).size === 2],
@@ -223,16 +223,16 @@ SCENARIER.forlust = {
   text: 'Förlusten (steg 4.2.3.4): dör mästaren innan lärlingen lärt sig klart blir det ett halvminne; krönikan skriver att konsten dog, och teknikträdet varnar när bara en kan något',
   kor: () => {
     utanWebblasare();
-    const { s, p } = experten(); const m = p; m.tek!.skinnklader = 1;
-    for (const q of vuxna(s).filter(q => q !== m)) q.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1 };
+    const { s, p } = experten(); const m = p; m.tek!.skinnfall = 1;
+    for (const q of vuxna(s).filter(q => q !== m)) q.tek = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1, halmbadd: 1, garvning: 1 };
     setByn(s);
-    const varning = tekInfo(SIM.living(s), 'skinnklader').includes('Bara ' + m.name) && teknik.html().includes('antal ensam');
+    const varning = tekInfo(SIM.living(s), 'skinnfall').includes('Bara ' + m.name) && teknik.html().includes('antal ensam');
     SIM.stepLarlingar(s);
-    const l = SIM.living(s).find(q => q.lar?.av === m.id)!; l.tek!.skinnklader = 0.4;
+    const l = SIM.living(s).find(q => q.lar?.av === m.id)!; l.tek!.skinnfall = 0.4;
     SIM.die(s, m, 'alderdom');
     const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'forlust').map(r => r[1])[0] ?? '';
-    const halv = !l.lar && l.halvminne?.includes('skinnklader') && l.tek!.skinnklader === 0.4;
-    const info = tekInfo(SIM.living(s), 'skinnklader');
+    const halv = !l.lar && l.halvminne?.includes('skinnfall') && l.tek!.skinnfall === 0.4;
+    const info = tekInfo(SIM.living(s), 'skinnfall');
     return [
       ['teknikträdet varnar när bara mästaren kan det', varning],
       [`lärlingen ${l.name} har det hen lärt sig kvar som ett halvminne`, !!halv && info.includes('halvminne')],

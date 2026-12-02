@@ -926,11 +926,12 @@ SCENARIER.skinnfall = {
     for (const r of s.people) r.tek = { ...r.tek, halmbadd: 1, skinnfall: 1 };
     setMat(s, { bar: 200 }); setAmount(s, 'skinn', 10); setAmount(s, 'ved', 30);
     const brist0 = PROJEKT.skinnfall!.brist(s);
+    const fore = new Set(SIM.tingOf(s).map(t => t.id)), remsa0 = amountOf(s, 'remsa'); // grundarna kan sy skinnkläder (steg B.72): skinnet i det nysydda räknas med
     let h = 0;
     while (!b.med?.includes('skinnfall') && h < 72) { kor(s, 1); h++; }
     // ibland hinner byn bygga en bädd till och göra en fäll i den också: varje fäll tar sitt skinn och räknas en gång
     const fallar = SIM.stationerOf(s).filter(t => t.med?.includes('skinnfall')).length;
-    const buret = living(s).reduce((n, q) => n + (q.task?.items?.skinn ?? 0), 0), paborjat = SIM.tingOf(s).reduce((n, t) => n + (t.halv?.gor === 'skinnfall' ? t.halv.av.skinn ?? 0 : 0), 0), ute = (s.stackar ?? []).filter(x => x.k === 'skinn').reduce((n, x) => n + x.n, 0) - amountOf(s, 'skinn'), tog = Math.abs(amountOf(s, 'skinn') + ute + buret + paborjat - (10 - RT.fallSkinn * fallar)) < 0.5; // (också skinnen i en påbörjad fäll, steg 1.5.14, och de som ligger utanför lagret) // (också det som är på väg till en bädd, steg 11.1.74) // (skinnet slits lite under tiden)
+    const buret = living(s).reduce((n, q) => n + (q.task?.items?.skinn ?? 0), 0), paborjat = SIM.tingOf(s).reduce((n, t) => n + (t.halv?.av?.skinn ?? 0), 0), ute = (s.stackar ?? []).filter(x => x.k === 'skinn').reduce((n, x) => n + x.n, 0) - amountOf(s, 'skinn'), sytt = SIM.tingOf(s).filter(t => !fore.has(t.id)).reduce((n, t) => n + (SIM.SAKER[t.k]?.skaffa?.av?.skinn ?? 0), 0), remsor = Math.ceil((amountOf(s, 'remsa') - remsa0) / 2), tog = Math.abs(amountOf(s, 'skinn') + ute + buret + paborjat + sytt + remsor - (10 - RT.fallSkinn * fallar)) < 0.5; // (också skinnen i en påbörjad fäll, steg 1.5.14, och de som ligger utanför lagret) // (också det som är på väg till en bädd, steg 11.1.74) // (skinnet slits lite under tiden)
     const brist1 = PROJEKT.skinnfall!.brist(s);
     // kylan för den som sover i bädden, med och utan fällen
     const kyla = (med: boolean) => {
@@ -948,7 +949,7 @@ SCENARIER.skinnfall = {
     return [
       [`skinnfällen passar halmbädden och sängen men inte bryggkaret, och brännpannan bryggkaret (tillbehorPassar, som stationens ruta frågar; steg 12.1.261)`, SIM.tillbehorPassar('skinnfall', 'halmbadd') && SIM.tillbehorPassar('skinnfall', 'sang') && !SIM.tillbehorPassar('skinnfall', 'bryggkar') && SIM.tillbehorPassar('brannpanna', 'bryggkar')],
       [`byn vill ha en skinnfäll när bädden saknar en (brist ${brist0.toFixed(2)}, ${brist1.toFixed(2)} efter)`, brist0 === 1 && brist1 < brist0],
-      [`skinnfällen görs av ${RT.fallSkinn} skinn och läggs i bädden på ${h} timmar`, !!b.med?.includes('skinnfall') && tog],
+      [`skinnfällen görs av ${RT.fallSkinn} skinn och läggs i bädden på ${h} timmar (skinn kvar ${amountOf(s, 'skinn')}, ute ${ute}, buret ${buret}, påbörjat ${paborjat}, fällar ${fallar}, i nysydda saker ${sytt}, i remsor ${remsor})`, !!b.med?.includes('skinnfall') && tog],
       [`byns statistik räknar varje fäll en gång (${s.stat?.tillbehor_skinnfall ?? 0} för ${fallar})`, s.stat?.tillbehor_skinnfall === fallar],
       [`den som sover under fällen kyls mindre (${med.toFixed(3)} mot ${utan.toFixed(3)} i timmen)`, utan > 0 && Math.abs(med - utan * (1 - TILLBEHOR.skinnfall.varme)) < 1e-9],
       ['den som är vaken i bädden får ingen värme av fällen', vaken === 0],

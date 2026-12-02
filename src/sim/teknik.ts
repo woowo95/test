@@ -140,7 +140,7 @@ export const TEKNIK: Tek[] = [
   { id: 'bensyl', namn: 'Bensyl', text: 'Ett vasst ben som slipas mot en sten eller en flinta.', effekt: 'Med bensylen vid slöjdbänken sys ryggsäcken och vattensäcken.',
     omr: ['hantverk'], krav: ['flatarbank', 'kniv'], niva: 3, tid: 4.2 },
   { id: 'skinnklader', rad: {varme:0.3}, namn: 'Skinnkläder', text: 'Skinn som sys ihop med rep av senor till en rock och ett par skor.', effekt: 'Den som har kläderna på sig fryser mindre.',
-    omr: ['hantverk', 'jakt'], krav: ['kniv'], niva: 1, tid: 4, forsok: { vid: ['flatarbank'], skill: 'somnad', vad: 'hur man syr kläder av skinn' }, episk: 'Efter många förstörda skinn drog {namn} på sig den första rock som byn hade sett.' }, // nivå 1 och bara kniven, och grundarna kan den (steg B.72)
+    omr: ['hantverk', 'jakt'], krav: ['kniv'], niva: 1, tid: 4, episk: 'Efter många förstörda skinn drog {namn} på sig den första rock som byn hade sett.' }, // nivå 1 och bara kniven, och grundarna kan den (steg B.72)
   // vattensäcken (steg 2.10.1): sys av skinn som kläderna. Man kommer på den när man ger vatten åt den som inte kan gå
   { id: 'fackla', namn: 'Fackla', text: 'En käpp som klyvs i toppen, med torrt gräs och talg i klykan.', effekt: 'Den som går ut i mörkret tänder en fackla vid elden och ser vart den går.',
     omr: ['jakt', 'hantverk'], krav: ['slaktbank'], niva: 3, tid: 4 },
