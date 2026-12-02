@@ -104,8 +104,10 @@ SCENARIER.hersirmod = {
     }
     // modet sjunker när hersiren faller: de andras mod direkt efter hens fall
     const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(true) }, 3), st2 = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: tre(false) }, 3);
+    const fore2 = st2.kampar.find(k => k.id === 2)!.modNu;
     for (const x of [st, st2]) { const h = x.kampar.find(k => k.id === 1)!; h.blod = 0; SIM.stridSteg(x); }
     const sjunk = (st2.kampar.find(k => k.id === 2)!.modNu - st.kampar.find(k => k.id === 2)!.modNu);
+    const egen = (fore2 - st2.kampar.find(k => k.id === 2)!.modNu) / SIM.STRID.modVan; // hur hårt ett fall tar just den här kämpen (modFall: eget mod och vana, steg B.23)
     // ledaren och hersiren: den som ger mest räknas, och de läggs inte ihop
     const radNamn = Object.keys(SIM.MODGIVARE);
     // byns hersir (ministern, steg 15.4.2) är hersir i striden, men inte en gäst
@@ -118,7 +120,7 @@ SCENARIER.hersirmod = {
       [`sidan med hersiren flyr och ger upp mer sällan (${flyr(med)} gånger) än utan (${flyr(utan)})`, flyr(med) < flyr(utan)],
       [`en hersir 10 rutor bort ger samma strid tills hen faller (föll i ${fallit} av 100, striden kom nära i ${narmade})`, lika && fallit > 10],
       [`när hersiren faller skrivs det i loggen (${fallerRad} gånger)`, fallerRad > 0],
-      [`modet sjunker för sidan när hersiren faller (${SIM.kortTal(sjunk)} mer än när en annan faller)`, Math.abs(sjunk - SIM.MODTAL.hersirFaller) < 1e-9],
+      [`modet sjunker för sidan när hersiren faller (${SIM.kortTal(sjunk)} mer än när en annan faller, ${SIM.kortTal(SIM.MODTAL.hersirFaller)} gånger hur hårt ett fall tar kämpen, ${SIM.kortTal(egen)})`, Math.abs(sjunk - SIM.MODTAL.hersirFaller * egen) < 1e-9],
       ['varje ny rad i loggen blir en mening', texter([...med, ...lm])],
     ];
   },
