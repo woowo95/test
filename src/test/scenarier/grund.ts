@@ -32,7 +32,7 @@ SCENARIER.glanta = {
     let trampat = 0; for (let i = 0; i < g.cover.length; i++) if (isSoil(g.tiles[i]) && g.cover[i] < HIGH) trampat++;
     return [...forst,
       ['gräset har trampats ner till kort gräs eller stigar', trampat > 20],
-      [`skogen står kvar runt byn efter 10 dygn (${(skogsandel(s, 9, 99) * 100).toFixed(0)} %, från början ${(skog0 * 100).toFixed(0)} %; torrakor faller, steg 5.1.4.2)`, skogsandel(s, 9, 99) > 0.85 * skog0],
+      [`skogen står kvar runt byn efter 10 dygn (${(skogsandel(s, 9, 99) * 100).toFixed(0)} %, från början ${(skog0 * 100).toFixed(0)} %; torrakor faller, steg 5.1.4.2, och virket till husen fälls, sedan B.74 till fler hus)`, skogsandel(s, 9, 99) > 0.8 * skog0],
       ['ängarna är mest gräs efter 10 dygn', skogsandel(s, 9, 99, 1) < 0.1],
       ['elden har tänts', s.fire.lightings > 0],
       ...stigLigger()];
