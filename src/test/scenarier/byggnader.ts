@@ -1139,7 +1139,7 @@ const fangelseBy = () => {
   return { s, h };
 };
 SCENARIER.fangelse = {
-  env: { BALANS: 'fangelse.vakt=0,fangelse.stoppBas=-9' }, // ingen vaktar och ingen går dit (det prövar fangvakt)
+  env: { BALANS: 'fangelse.vakt=0,fangelse.stoppBas=-9,bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // ingen vaktar och ingen går dit (det prövar fangvakt); björnen anfaller inte: i by 6 dödar den annars de vuxna (sedan B.77)
   lang: true,
   text: 'Fängelset (steg 11.12.1, fangelse.ts): ett hus med en trädörr, som byn vill bygga efter hårda domar (steg 12.1.27: inget påbud). Den som sitter inne går inte ut, en annan går in och ut, med lågt humör slår fången sönder dörren på 20 minuter, larmet rymning går, och byn hänger en ny dörr',
   kor: () => {
