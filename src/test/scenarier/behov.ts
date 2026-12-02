@@ -366,7 +366,8 @@ SCENARIER.kladval = {
     // i en by i 14 grader: ingen som har kläder blir naken
     const b = SIM.cloneState(testBy(25)); let b14 = -1;
     for (let h = 0; h < 24 * 400 && b14 < 0; h++) { const t = b.now + h * HOUR; const g = temperature(b, t); if (g >= 13.5 && g <= 14.5) b14 = t; }
-    const tackt = (o: Person) => new Set(SIM.tingOf(b).filter(t => t.bar === o.id).map(t => SIM.NAKEN_PLATS[SIM.SAKER[t.k]?.klad?.plats ?? ''] ).filter(x => x));
+    // bara plagg som passar räknas: tiden fram till 14 grader kan vara många år i spelet, och den som vuxit ur barnkläderna lämnar dem (steg 13.2.4)
+    const tackt = (o: Person) => new Set(SIM.tingOf(b).filter(t => t.bar === o.id && SIM.kladFor(b, o, t.k)).map(t => SIM.NAKEN_PLATS[SIM.SAKER[t.k]?.klad?.plats ?? ''] ).filter(x => x));
     b.now = b14;
     const fore = new Map(living(b).map(o => [o.id, tackt(o)]));
     for (let i = 0; i < 6; i++) SIM.stepKlader(b);

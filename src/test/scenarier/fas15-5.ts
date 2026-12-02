@@ -17,8 +17,11 @@ SCENARIER.barnnatt = {
     // hur ofta barnet byter mellan sängen (sova, vila) och elden (samtal) under fyra timmar
     const plats = (p: SIM.Person) => { const a = p.task?.act; return a === 'samtal' ? 'elden' : a === 'sova' || a === 'vila' ? 'sangen' : undefined; };
     const forra = new Map<number, string>(), byten = new Map<number, number>();
+    // barnen hålls utvilade och med fyllt umgänge hela tiden, som texten säger: umgänget sjunker annars under sömnen, och den
+    // som vaknar och saknar umgänge går med rätta till elden en stund
     kor(s, 4, b => {
       for (const p of nattBarn(b)) {
+        if (barn.includes(p)) p.social = 1;
         const pl = plats(p); if (!pl) continue;
         const f = forra.get(p.id);
         if (f && f !== pl) byten.set(p.id, (byten.get(p.id) ?? 0) + 1);
@@ -30,7 +33,8 @@ SCENARIER.barnnatt = {
     const t = SIM.cloneState(s); klockan(t, 23);
     const p = nattBarn(t)[0]!, valj = (x: Partial<SIM.Person>) => { Object.assign(p, x); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
     let sover = 0, prat = 0, pratLangd = true;
-    for (let i = 0; i < 40; i++) {
+    // valet är en dragning: 1000 val, så att andelen inte beror på några få dragningar
+    for (let i = 0; i < 1000; i++) {
       if (valj({ rest: 0.2, social: 1 })?.act === 'sova') sover++;
       const k = valj({ rest: 1, social: 0.1 });
       if (k?.act === 'samtal') { prat++; const d = (k.until - t.now) / SIM.MIN; if (d > SIM.VAL.nattPrat + SIM.VAL.nattPratSpann + 5) pratLangd = false; }
@@ -38,8 +42,8 @@ SCENARIER.barnnatt = {
     return [
       [`det finns barn med en egen natt (${barn.length})`, barn.length > 0],
       [`ett utvilat barn går inte fram och tillbaka mellan sängen och elden (högst ${mest} byten på fyra timmar)`, mest <= 2],
-      [`ett trött barn sover (${sover} av 40)`, sover >= 30],
-      [`ett barn som saknar umgänge sitter med de vuxna (${prat} av 40)`, prat >= 20],
+      [`ett trött barn sover (${sover} av 1000)`, sover >= 750],
+      [`ett barn som saknar umgänge sitter med de vuxna (${prat} av 1000)`, prat >= 500],
       ['barnets samtal har de vuxnas längd (VAL.nattPrat och nattPratSpann)', pratLangd],
     ];
   },

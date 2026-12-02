@@ -128,10 +128,18 @@ SCENARIER.fiskespjut = {
     for (const q of y.people) q.tek = { fiskespjut: 1 };
     y.stat = { ...(y.stat ?? {}), fiskeForsok: 1 };
     const sliten = wantsTool(y, yp, 'spjut') && makeTask(y, yp, 'spjut').text.includes('yxan');
-    s.stat = { ...(s.stat ?? {}), fiskeForsok: 1 };
-    setFood(s, 3); // byn behöver mat
-    kor(s, 4 * 24);
-    const st = s.stat!, hand = (st.fiskeForsok ?? 0) - 1 - (st.spjutForsok ?? 0); // utan det försök byn fick från början
+    // om en by fiskar de första dygnen beror på mycket (vilt nära byn, vad folket längtar efter att äta, steg 15.1.212): byarna
+    // 4, 5 och 7 fiskar var sina fyra dygn, och försöken räknas ihop
+    const st: Record<string, number> = {};
+    for (const by of [4, 5, 7]) {
+      const b = by === 4 ? s : createState(by, START);
+      if (b !== s) { setItems(b, { grenar: 10, flinta: 1 }); tandEld(b); for (const q of b.people) q.tek = { fiskespjut: 1 }; makeTool(b, living(b)[0]!, 'spjut'); }
+      b.stat = { ...(b.stat ?? {}), fiskeForsok: 1 };
+      setFood(b, 3); // byn behöver mat
+      kor(b, 4 * 24);
+      for (const k of ['fiskeForsok', 'spjutForsok', 'spjutFisk', 'fisk', 'spjutTrasiga', 'spjutGjorda']) st[k] = (st[k] ?? 0) + ((b.stat as Record<string, number>)[k] ?? 0) - (k === 'fiskeForsok' ? 1 : 0); // utan det försök byn fick från början
+    }
+    const hand = st.fiskeForsok - st.spjutForsok;
     const takt = (f: number, n: number) => n ? f / n : 0;
     return [
       ['spjutet täljs och det vassa verktyget finns kvar', gjort],

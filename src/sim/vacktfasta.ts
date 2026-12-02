@@ -42,9 +42,9 @@ export function byggFasta(b: State, r: VarldRad) {
     } else {
       p = newPerson(b, q.kon, q.fodd ?? b.now - VACKTFASTA.alder * DAY);
       p.name = q.namn;
-      const eg = q.fp && fastEgenskaper(q.fp);
-      if (eg) p.pot = { ...eg };
     }
+    const eg = q.fp && fastEgenskaper(q.fp); // en fast person med nyckel har alltid egenskaperna ur den, också den som kommer med hela sin person
+    if (eg) p.pot = { ...eg };
     p.fastRoll = q.roll;
     b.people.push(p);
   }

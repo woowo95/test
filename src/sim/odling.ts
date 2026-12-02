@@ -857,8 +857,15 @@ export function utsade(s: State, k: string) {
   if (!FALTFRO_SET.has(k)) return 0;
   return Math.ceil((rutorMed(s, k) + (famUtanFalt(s).get(k) ?? 0) * ODLING.faltMin) * ODLING.froPerRuta);
 }
-// har byn nog frön till utsädet, med dem som bärs (bar)
-function fronNog(s: State, bar?: Partial<Record<string, number>>) { return froBrist(s, bar) <= 0; }
+// hur mycket som fattas av ett frö till utsädet, 0 till 1, med dem som bärs (bar)
+const froFattas = (s: State, k: string, bar?: Partial<Record<string, number>>) => { const vill = utsade(s, k); return vill > 0 ? Math.max(0, 1 - (amountOf(s, k) + (bar?.[k] ?? 0)) / vill) : 0; };
+// de vilda fröna (steg 13.8.7): bristen på de frön som växer vilt, den största över sorterna. Det som inte växer vilt (kornet från
+// handlarna) går inte att plocka och väger inte i plockandet
+export function vildBrist(s: State, bar?: Partial<Record<string, number>>) {
+  let b = 0;
+  for (const k of VILDA_IDS) b = Math.max(b, froFattas(s, GRODOR[VILDA[k].groda].fro, bar));
+  return b;
+}
 // hur mycket av utsädet som fattas, 0 till 1 (steg 13.8.6, 15.1.210): den största bristen över sorterna. Fröna har ingen buffert
 // utan följer vad fälten och familjernas fält saknar
 export function froBrist(s: State, bar?: Partial<Record<string, number>>) {
@@ -871,15 +878,15 @@ export function froBrist(s: State, bar?: Partial<Record<string, number>>) {
 // och närmare är bättre. Ingen när byn har nog frön eller inget växer. Samma plats för alla under timmen (regel 4)
 const vildCache = new WeakMap<State, { key: number; at?: { x: number; y: number } }>();
 export function vildFronPlats(s: State) {
-  if (fronNog(s)) return undefined;
+  if (vildBrist(s) <= 0) return undefined;
   const key = Math.floor(s.now / HOUR), c = vildCache.get(s);
   if (c && c.key === key) return c.at;
-  const mid = bynsMitt(s);
+  const mid = bynsMitt(s), fattas = new Map(VILDA_IDS.map(k => [k, froFattas(s, GRODOR[VILDA[k].groda].fro)])), vb = Math.max(...fattas.values());
   let at: { x: number; y: number } | undefined, bs = 0;
   for (let y = Math.max(0, Math.floor(mid.y - PLATS.dagY)); y < Math.min(H, mid.y + PLATS.dagY); y++) for (let x = Math.max(0, Math.floor(mid.x - PLATS.dagX)); x < Math.min(W, mid.x + PLATS.dagX); x++) {
     let r = 0;
-    for (const k of VILDA_IDS) r += richness(s, k, x + 0.5, y + 0.5);
-    if (r < ODLING.froLeta) continue;
+    for (const k of VILDA_IDS) if (fattas.get(k)! > 0) r += richness(s, k, x + 0.5, y + 0.5) * fattas.get(k)!; // platsen efter bristen: de grödor vars frön fattas, mer ju mer som fattas
+    if (r < ODLING.froLeta * vb) continue;
     const sc = r / (1 + utanforByn(s, x, y) / ODLING.vildAvst);
     if (sc > bs) { bs = sc; at = { x: x + 0.5, y: y + 0.5 }; }
   }
@@ -891,7 +898,7 @@ export function vildFronPlats(s: State) {
 // (ODLING.vildMat per frö), och platsen töms lite. Den som plockar tänker på odling (steg 2.10.11). När byn har nog plockar man
 // och tänker ändå, men tar inte med sig fler och lämnar platsen. Svaret är det man tar med sig: frön och mat per sak
 export function froFynd(s: State, p: Person, tk: Task, dtSec: number) {
-  const ta = !fronNog(s, tk.items);
+  const ta = vildBrist(s, tk.items) > 0;
   let brist: boolean | undefined; // nötterna tas med när maten i förrådet räcker kortare än bufferten (steg 10.2.43); räknas först när det frågas
   const matBrist = () => brist ??= foodDays(s) < buffert(s, 'mat');
   const sk = kunnighet(p.skill.samla) * SNABBARE * dtSec / HOUR_S, ut: Record<string, number> = {};

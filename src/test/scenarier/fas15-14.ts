@@ -105,27 +105,27 @@ SCENARIER.fiskbyte = {
     kor(b, 72, v => { const m = Math.floor(v.now / SIM.MIN); if (m === bMin) return; bMin = m; for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do') rik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty)); });
     const d = (k: string) => (b.stat?.[k] ?? 0) - (a0[k] ?? 0), napp = d('fiskeNapp') / Math.max(1, d('fiskeForsok'));
     const med = rik.length ? [...rik].sort((x, y) => x - y)[Math.floor(rik.length / 2)] : 0;
-    // i testbyn 4634, där alla strandrutor låg nära byn (steg 15.1.199): rikedomen där de fiskar det första dygnet, och platsbytena på tre
-    // 4634 efter 15 dygn fiskar vid en rik strand; testbyarna byts med varje facit (efter 35 dygn är stranden nära byn utfiskad).
-    // Efter det första dygnet töms platserna där de fiskar, som för fiskaren ovan, och de ska då byta plats
-    const t = plockat(testBy(15, v => v.seed === 4634)), ts0 = { ...(t.stat ?? {}) }, tStart = t.now, trik: number[] = [];
+    // i testbyn 4634, där alla strandrutor låg nära byn (steg 15.1.199): rikedomen där de fiskar, och platsbytena på tre dygn.
+    // 4634 efter 10 dygn fiskar vid en rik strand; testbyarna byts med varje facit (efter 35 dygn är stranden nära byn utfiskad, och
+    // efter 25 dygn i facit från c2a6b99f lever bara tre kvar). När byn fiskat tio minuter (10 prov, en gång i minuten) töms platserna
+    // där de fiskar, som för fiskaren ovan, och de ska då byta plats. När på de tre dygnen byn börjar fiska beror på vad den behöver
+    const t = plockat(testBy(10, v => v.seed === 4634)), ts0 = { ...(t.stat ?? {}) }, trik: number[] = [];
     let tByt1 = 0, tMin = -1, tomd = false;
     kor(t, 72, v => {
-      if (v.now - tStart >= SIM.DAY) {
+      if (trik.length >= 10) {
         if (!tomd) for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do') {
-          tomd = true; for (let i = 0; i < 200 && SIM.richness(v, 'fiske', q.task.tx, q.task.ty) > 0.04; i++) SIM.takeFrom(v, 'fiske', q.task.tx, q.task.ty, 1);
+          tomd = true; tByt1 = (v.stat?.fiskeByter ?? 0) - (ts0.fiskeByter ?? 0); for (let i = 0; i < 200 && SIM.richness(v, 'fiske', q.task.tx, q.task.ty) > 0.04; i++) SIM.takeFrom(v, 'fiske', q.task.tx, q.task.ty, 1);
         }
         return;
       }
-      tByt1 = (v.stat?.fiskeByter ?? 0) - (ts0.fiskeByter ?? 0);
       // en gång i minuten i spelet (testbyns klocka kan stå på en udda sekund, och slagen är två sekunder)
       const m = Math.floor(v.now / SIM.MIN); if (m === tMin) return; tMin = m;
       for (const q of SIM.living(v)) if (q.task?.act === 'fiske' && q.task.phase === 'do') trik.push(SIM.richness(v, 'fiske', q.task.tx, q.task.ty));
     });
     const tByt = (t.stat?.fiskeByter ?? 0) - (ts0.fiskeByter ?? 0), tmed = trik.length ? [...trik].sort((x, y) => x - y)[Math.floor(trik.length / 2)] : 0;
     return [
-      [`i ${t.seed} fiskar de där rikedomen är ${tmed.toFixed(2)} det första dygnet (${trik.length} prov)`, trik.length > 0 && tmed > 0.5],
-      [`i ${t.seed} byter fiskaren plats när platsen tömts (${tByt1} gånger det första dygnet, ${tByt} på tre${tomd ? '' : '; ingen fiskade efter det första dygnet'})`, tByt >= 1],
+      [`i ${t.seed} fiskar de där rikedomen är ${tmed.toFixed(2)} (${trik.length} prov)`, trik.length > 0 && tmed > 0.5],
+      [`i ${t.seed} byter fiskaren plats när platsen tömts (${tByt1} gånger innan den tömdes, ${tByt} på tre dygn${tomd ? '' : '; ingen plats tömdes'})`, tByt >= 1],
       [`fiskaren lämnar den tömda platsen (${rik0.toFixed(2)}) inom en timme (${bytte < 0 ? (p.task === tk ? 'stannade' : 'slutade fiska') : Math.round(bytte / SIM.MIN) + ' min'}) för en rikare (${rikNy.toFixed(2)})`, bytte >= 0 && bytte <= SIM.HOUR && rikNy > rik0],
       [`i byn fiskar de där rikedomen är ${med.toFixed(2)} (medianen av ${rik.length} prov)`, rik.length > 0 && med > 0.5],
       [`napp per försök: ${(napp * 100).toFixed(1)} % (${d('fiskeNapp')} av ${d('fiskeForsok')})`, napp >= 0.05 && napp <= 0.15],
