@@ -1444,8 +1444,10 @@ function laggBredvid(s: State, st: Stack[], eld: Set<number>, k: string, n: numb
     if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r || !inMap(x, y) || ingenPlats(x, y)) continue;
     if (r === 0 && sittAt(s, x, y)) continue; // där man står eller sitter vid en station eller ett bord läggs inget, inte heller det man burit dit (steg 12.1.158)
     if (r > 0 && (!usable(s, x, y) && !ledigtGolv(s, x, y) || stubbeOn(s, x, y) || !vid && isStored(s, x, y))) continue;
-    // där något annat redan ligger; på rutan själv bara i ett lager, där varje ruta har en sort (en hög på marken får vara blandad)
-    if ((r > 0 || isStored(s, x, y)) && st.some(q => q.x === x && q.y === y && q.k !== k && harNagot(q))) continue;
+    // där något annat redan ligger; på rutan själv bara i ett lager, där varje ruta har en sort (en hög på marken får vara blandad).
+    // Det som bärs till arbetsplatsen (vid) läggs på rutan där hen står också i ett lager: det är arbetets hög, inom räckhåll,
+    // inte förrådets (annars hamnar det utom räckhåll när lagret runt platsen är fullt, och arbetet kan aldrig börja)
+    if ((r > 0 || isStored(s, x, y) && !vid) && st.some(q => q.x === x && q.y === y && q.k !== k && harNagot(q))) continue;
     if (isStored(s, x, y) && ((tingRutor ??= new Set(lying(s).map(t => key(t.x!, t.y!)))).has(key(x, y)) || forvarAt(s, x, y))) continue; // (i en förvaring läggs inget bredvid)
     let g = st.find(q => q.x === x && q.y === y && q.k === k);
     const v = Math.min(n, Math.max(0, helt(rymd(s, x, y, k)) - (g?.n ?? 0)));

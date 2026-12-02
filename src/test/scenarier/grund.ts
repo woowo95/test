@@ -56,6 +56,7 @@ function stigLigger(): Koll[] {
 
 SCENARIER['ingen-yxa'] = {
   lang: true,
+  env: { BALANS: 'bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // björnen anfaller inte: i by 20 dödar den annars tio av tolv sedan de vilda fröna räknas för sig (fas 15), och scenariot prövar elden utan yxa
   text: 'Byn har bara en flinta, som behövs till elden: ingen yxa görs, inga träd fälls och elden hålls vid liv med grenar',
   kor: () => {
     const s = createState(20, START); // by 16 har två som fryser ihjäl i slutet av den första vintern efter system 11.12; by 14 har någon som fryser ihjäl efter system 10.3, by 13 och 15 har någon som fryser ihjäl under den första vintern efter system 10.1 (byarna utan yxa står nära gränsen); by 12 dör ut tidigt av svält sedan kaninerna håller sig längre från byn (1.5.5), och saknar sedan torrt gräs att tända med
