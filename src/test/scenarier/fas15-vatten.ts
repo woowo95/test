@@ -185,7 +185,7 @@ SCENARIER.radhallbar = {
     // utan teknikerna blir inget mat som håller; med torkställningen blir en del det
     const prov = (tek: string[], behov: number) => {
       const q = { ...r, tek, tal: { ...r.tal, mat: 300 }, hallbar: undefined, resMat: behov ? [[s.now, behov]] as [number, number][] : undefined };
-      for (let n = 0; n < 48; n++) SIM.radHallbar(vl, q, n, s.now);
+      for (let n = 0; n < 24 * 30; n++) SIM.radHallbar(vl, q, n, s.now); // tills arbetet nått målet: behovet höjer målet, inte takten (en liten by når det sent)
       return q.hallbar ?? 0;
     };
     const utan = prov([], 0), med = prov(['tork'], 0), behov = prov(['tork'], 100);
