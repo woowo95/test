@@ -17,13 +17,19 @@ rmSync('publicera', { recursive: true, force: true });
 const kalla = [...readdirSync('src', { recursive: true }).map(f => 'src/' + f.replaceAll('\\', '/')).filter(f => /\.(ts|html|sh)$/.test(f) && !/\/_/.test(f)),
   'build.mjs', 'package.json', 'ARKITEKTUR.md', 'CLAUDE.md'].sort();
 const filer = {};
+// scenarierna läggs i en enda fil (kalla/test/scenarier.txt), så att källkoden ryms i artefaktens 511 filer
+const SCEN = /^src\/test\/scenarier\//, scen = kalla.filter(f => SCEN.test(f));
+mkdirSync('publicera/kalla/test', { recursive: true });
+writeFileSync('publicera/kalla/test/scenarier.txt', scen.map(f => `// ===== ${f.replace(/^src\//, '')} =====\n` + readFileSync(f, 'utf8')).join('\n'));
+filer['kalla/test/scenarier.txt'] = 'publicera/kalla/test/scenarier.txt';
 for (const f of kalla) {
+  if (SCEN.test(f)) continue;
   const ut = 'kalla/' + f.replace(/^src\//, '') + '.txt';
   mkdirSync(dirname('publicera/' + ut), { recursive: true });
   copyFileSync(f, 'publicera/' + ut);
   filer[ut] = 'publicera/' + ut;
 }
-writeFileSync('publicera/kalla/LASMIG.txt', 'Källkoden till spelet. Filerna under sim/, ui/ och test/ ligger i src/ i repot, och alla har fått .txt sist i namnet.\n'
+writeFileSync('publicera/kalla/LASMIG.txt', 'Källkoden till spelet. Filerna under sim/, ui/ och test/ ligger i src/ i repot, och alla har fått .txt sist i namnet. Scenarierna (src/test/scenarier/) står efter varandra i test/scenarier.txt.\n'
   + 'Byggs med npm install och npm run build. Vilken fil som gör vad står i ARKITEKTUR.md.txt. Källkoden finns också i GitHub-repot woowo95/test.\n');
 filer['kalla/LASMIG.txt'] = 'publicera/kalla/LASMIG.txt';
 writeFileSync('publicera/filer.json', JSON.stringify(filer, null, 1) + '\n');
