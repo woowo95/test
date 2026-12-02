@@ -112,7 +112,7 @@ export const TEKNIK: Tek[] = [
   { id: 'metspo', rad: {barkraft:0.1}, namn: 'Metspö', text: 'Ett spö med ett rep och en krok av ben från slaktat vilt. Mask grävs fram och sätts på kroken.', effekt: 'Fisken nappar oftare och sitter kvar bättre än på spjutet.',
     omr: ['fiske'], krav: ['rep', 'fiskespjut'], niva: 2, tid: 4 },
   { id: 'kniv', rad: {styrka:0.05,rikedom:0.1}, namn: 'Flintkniv', text: 'En vass flintskärva med ett skaft av trä.', effekt: 'Med kniv slaktas vilt till mer kött, ben, skinn och senor.',
-    omr: ['jakt', 'hantverk'], krav: [], niva: 1, tid: 3 },
+    omr: ['jakt', 'slakta', 'hantverk'], krav: [], niva: 1, tid: 1 },
   { id: 'timmervagg', rad: {rikedom:0.3,varme:0.35}, namn: 'Timmerhus', text: 'Stockar som huggs till och läggs på varandra till en vägg, och trä som läggs som golv.', effekt: 'Byn kan bygga hus att sova i, med väggar och golv av trä.',
     omr: ['ved', 'falla', 'hugga', 'hantverk'], krav: ['yxa'], niva: 2, tid: 4 },
   // stationerna och möblerna är tekniker som byn måste komma på innan de kan byggas (steg 2.2.11); tekniken har samma id
@@ -141,7 +141,7 @@ export const TEKNIK: Tek[] = [
   { id: 'bensyl', namn: 'Bensyl', text: 'Ett vasst ben som slipas mot en sten eller en flinta.', effekt: 'Med bensylen vid slöjdbänken sys ryggsäcken och vattensäcken.',
     omr: ['hantverk'], krav: ['flatarbank', 'kniv'], niva: 3, tid: 4.2 },
   { id: 'skinnklader', rad: {varme:0.3}, namn: 'Skinnkläder', text: 'Skinn som sys ihop med rep av senor till en rock och ett par skor.', effekt: 'Den som har kläderna på sig fryser mindre.',
-    omr: ['hantverk', 'jakt'], krav: ['kniv'], niva: 2, skill: 'somnad', tid: 4, episk: 'Efter många förstörda skinn drog {namn} på sig den första rock som byn hade sett.' }, // bara kniven (nivå 2), och grundarna kan den (steg B.72)
+    omr: ['slakta', 'jakt', 'hantverk'], krav: ['kniv'], niva: 2, skill: 'somnad', tid: 2, episk: 'Efter många förstörda skinn drog {namn} på sig den första rock som byn hade sett.' }, // bara kniven (nivå 2); ingen kan den från början, men den kommer fort (steg B.77)
   // vattensäcken (steg 2.10.1): sys av skinn som kläderna. Man kommer på den när man ger vatten åt den som inte kan gå
   { id: 'fackla', namn: 'Fackla', text: 'En käpp som klyvs i toppen, med torrt gräs och talg i klykan.', effekt: 'Den som går ut i mörkret tänder en fackla vid elden och ser vart den går.',
     omr: ['jakt', 'hantverk'], krav: ['slaktbank'], niva: 3, tid: 4 },

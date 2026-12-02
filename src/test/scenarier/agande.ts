@@ -624,7 +624,7 @@ SCENARIER.klader = {
     // kläderna från början (steg 10.2.73)
     const ny = createState(9, START), startPa = (q: Person) => SIM.tingOf(ny).filter(x => x.bar === q.id && SIM.kladAv(x.k)).map(x => SIM.kladAv(x.k)!.plagg);
     const startKlader = living(ny).map(q => startPa(q).join('+')).join(', ');
-    const startOk = living(ny).every(q => ['rock', 'byxor', 'skor'].every(pl => startPa(q).includes(pl as never))) && living(ny).some(q => (q.tek?.skinnklader ?? 0) >= 1);
+    const startOk = living(ny).every(q => ['rock', 'byxor', 'skor'].every(pl => startPa(q).includes(pl as never))) && living(ny).every(q => !q.tek?.skinnklader); // ingen kan sy dem från början, men alla kommer på det fort (steg B.77)
     return [
       ['utan bensylen sys rocken och skorna för hand (steg B.72), men inte vattensäcken', utan],
       [`en bensyl slipas och läggs vid slöjdbänken (efter ${timBensyl} timmar)`, slipad && kan],
@@ -637,7 +637,7 @@ SCENARIER.klader = {
       ['ett utslitet plagg försvinner och räknas', slitet],
       ['den dödes plagg tar någon annan på sig', arv],
       [`en rock väger mer i projekten i istiden än på sommaren (${rockIstid.toFixed(3)} mot ${rockSommar.toFixed(3)}), och kylan som fara stoppar den inte`, rockIstid > rockSommar && motKyla],
-      [`i en ny koloni har alla enkla kläder och skor på sig, och grundarna kan sy nya (steg 10.2.73 och B.72; ${startKlader})`, startOk],
+      [`i en ny koloni har alla enkla kläder och skor på sig, men ingen kan sy nya än (steg 10.2.73 och B.77; ${startKlader})`, startOk],
     ];
   },
 };

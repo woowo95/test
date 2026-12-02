@@ -14,7 +14,7 @@ import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
 import { KARTA, behoverStorreKarta, storreKarta } from './kartflytt';
 import { VAR, nyKalender } from './tid';
-import { ALDER, ageOf, getRel, iMallen, log, newPerson, startSkills } from './folk';
+import { ageOf, getRel, iMallen, log, newPerson, startSkills } from './folk';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap } from './typer';
@@ -61,8 +61,6 @@ function skapaBy(seed: number, now: number, storlek: { W: number; H: number }): 
   s.people.push(newPerson(s, rnd(s, 'folk') < 0.5 ? 'm' : 'k', now - (4 + rnd(s, 'folk') * 0.5) * DAY, b, a));
   // startfärdigheter efter ålder
   for (const p of s.people) { startSkills(s, p, ageOf(p, now)); startSmak(s, p); }
-  // de vuxna grundarna kan sy skinnkläder (steg B.72), och kniven som tekniken kräver
-  for (const p of s.people) if (ageOf(p, now) >= ALDER.vuxen) for (const id of ['kniv', 'skinnklader']) (p.tek ??= {})[id] = 1;
   // kläderna från början (steg 10.2.73): alla har enkla kläder och skor av harskinn som de haft med sig och har på sig, och de vuxna
   // kan sy nya (steg B.72); de slits som andra plagg. Sparade byar får inga nya kläder
   if (START.klader) for (const p of s.people) for (const pl of START_KLADER) newTing(s, kladNyckel(pl, 'kaninskinn'), 1, p.id).bar = p.id;

@@ -96,33 +96,37 @@ SCENARIER.radkyla = {
 // första slits ut. Ingen vuxen och inget barn är utan rock (eller barndräkt) mer än ett dygn (ett år i spelet), och efter 30
 // dygn (30 år i spelet) saknar högst en av tio något plagg på kroppen
 SCENARIER.kladerforst = {
-  text: 'Steg B.72 och B.73: grundarna kan sy skinnkläder för hand, och kläderna sys i en ny by. Hur länge någon är utan rock skrivs som information tills steg B.77 är byggt',
+  text: 'Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, men någon kommer på båda inom 2 dygn (2 år i spelet), och nya kläder sys innan de första slits ut. Hur länge någon är utan rock skrivs som information tills kläderna i 16.1 är byggda',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
   kor: () => {
     const s = SIM.createState(3, START);
-    const kan = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen).every(q => SIM.knows(q, 'skinnklader'));
+    const ingen = SIM.living(s).every(q => !SIM.knows(q, 'kniv') && !SIM.knows(q, 'skinnklader'));
     const PLATSER = ['yttre', 'ben', 'fotter'];
     const bar = (q: SIM.Person) => new Set(SIM.tingOf(s).filter(t => t.bar === q.id).flatMap(t => { const r = SIM.kladAv(t.k); return r ? [SIM.PLAGG[r.plagg].plats, ...(SIM.PLAGG[r.plagg].ocksa ?? [])] : []; }));
     const utan = new Map<number, number>(), kladId = () => SIM.tingOf(s).filter(t => SIM.kladAv(t.k)).map(t => t.id), fore = new Set(kladId()), nya = new Set<number>();
-    let langst = 0, vem = '';
+    let langst = 0, vem = '', kniv = -1, sy = -1, forstaNy = -1, forstaSlut = -1;
     const timmar = 30 * 24;
     for (let h = 0; h < timmar; h++) {
       kor(s, 1);
-      for (const id of kladId()) if (!fore.has(id)) nya.add(id);
+      if (kniv < 0 && SIM.living(s).some(q => SIM.knows(q, 'kniv'))) kniv = h + 1;
+      if (sy < 0 && SIM.living(s).some(q => SIM.knows(q, 'skinnklader'))) sy = h + 1;
+      const nu = new Set(kladId());
+      for (const id of nu) if (!fore.has(id)) { nya.add(id); if (forstaNy < 0) forstaNy = h + 1; }
+      if (forstaSlut < 0 && [...fore].some(id => !nu.has(id))) forstaSlut = h + 1; // det första av kläderna byn började med är utslitet
       for (const q of SIM.living(s)) {
         if (SIM.ageOf(q, s.now) < 1) continue;
         const n = bar(q).has('yttre') ? 0 : (utan.get(q.id) ?? 0) + 1;
         utan.set(q.id, n); if (n > langst) { langst = n; vem = q.name; }
       }
     }
-    const sydda = nya.size;
     const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
     return [
-      ['de vuxna grundarna kan sy skinnkläder', kan],
-      [`kläderna sys för hand i byn (${sydda} plagg sydda)`, sydda > 0],
-      // att skinnet räcker åt alla väntar på steg B.77 (hur mycket byn arbetar när kläder saknas): bara information tills dess
-      [`(B.77) längst utan rock ${langst} timmar (${vem || 'ingen'}); efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg`, true],
+      ['ingen grundare kan kniven eller skinnkläderna när byn grundas', ingen],
+      [`någon kommer på kniven (efter ${kniv} timmar) och skinnkläderna (efter ${sy} timmar) inom 2 dygn`, kniv > 0 && sy > 0 && sy <= 48],
+      [`nya kläder sys (${nya.size} plagg, det första efter ${forstaNy} timmar) innan de första slits ut (efter ${forstaSlut < 0 ? 'mer än ' + timmar : forstaSlut} timmar)`, forstaNy > 0 && (forstaSlut < 0 || forstaNy < forstaSlut)],
+      // att skinnet räcker åt alla väntar på kläderna i 16.1: bara information tills dess
+      [`(16.1) längst utan rock ${langst} timmar (${vem || 'ingen'}); efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg`, true],
     ];
   },
 };
