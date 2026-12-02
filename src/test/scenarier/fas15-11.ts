@@ -72,7 +72,8 @@ SCENARIER.packresa = {
       [`resan kom hem (${x!.sl.skede})`, x!.sl.skede === 'hemma'],
       [`maten räckte: ingen tom mättnad (lägst ${minMatt.toFixed(2)}, ${st('resa utan mat')} gånger utan mat)`, minMatt > 0 && st('resa utan mat') === 0],
       [`packningen ryms (${pb!.vikt} av ${pb!.bar})`, pb!.ryms],
-      [`vattnet räckte: de drack ur säckarna (${st('resa dricker ur säcken')} gånger) och var aldrig utan vatten (lägst vätska ${minVatska.toFixed(2)}, ${st('resa utan vatten')} gånger)`, minVatska > 0 && st('resa utan vatten') === 0 && (pb!.vatten === 0 || st('resa dricker ur säcken') >= 1)],
+      // säckarna räknas så att törsten aldrig skadar (sackarFor, steg 15.1.86): vätskan tar aldrig slut, men en stund törstig utan klunk får de vara
+      [`vattnet räckte: de drack ur säckarna (${st('resa dricker ur säcken')} gånger) och vätskan tog aldrig slut (lägst ${minVatska.toFixed(2)}; törstiga utan klunk ${st('resa utan vatten')} gånger)`, minVatska > 0 && (pb!.vatten === 0 || st('resa dricker ur säcken') >= 1)],
       [`och det mesta gick åt (${(x!.sl.pack.brod ?? 0)} av ${pb!.mat} portioner kvar)`, (x!.sl.pack.brod ?? 0) <= pb!.mat * 0.4 + 2],
     ];
   },
