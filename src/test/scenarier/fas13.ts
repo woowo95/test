@@ -453,7 +453,7 @@ SCENARIER.kudde = {
     const s = SIM.createState(1, START); klockan(s); tandEld(s); medHus(s);
     const b = medBank(s, 'halmbadd');
     for (const r of s.people) r.tek = { ...r.tek, halmbadd: 1, vavstol: 1 };
-    setMat(s, { bar: 200 }); SIM.setAmount(s, 'ylle', 4); SIM.setAmount(s, 'fjadrar', 4); SIM.setAmount(s, 'lintyg', 2); SIM.setAmount(s, 'ved', 30);
+    setMat(s, { bar: 200 }); SIM.setAmount(s, 'ylle', 4); SIM.setAmount(s, 'fjadrar', 4); SIM.setAmount(s, 'lintyg', 6); // (lintyget skärs också till remsor till kläderna, steg B.72) SIM.setAmount(s, 'ved', 30);
     const brist0 = PROJEKT.ylletacke!.brist(s), brist0k = PROJEKT.kudde!.brist(s);
     let h = 0;
     while (!(b.med?.includes('ylletacke') && b.med?.includes('kudde')) && h < 72) { kor(s, 1); h++; }
