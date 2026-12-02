@@ -72,7 +72,8 @@ SCENARIER.packresa = {
       [`resan kom hem (${x!.sl.skede})`, x!.sl.skede === 'hemma'],
       [`maten räckte: ingen tom mättnad (lägst ${minMatt.toFixed(2)}, ${st('resa utan mat')} gånger utan mat)`, minMatt > 0 && st('resa utan mat') === 0],
       [`packningen ryms (${pb!.vikt} av ${pb!.bar})`, pb!.ryms],
-      [`vattnet räckte: de drack ur säckarna (${st('resa dricker ur säcken')} gånger) och var aldrig utan vatten (lägst vätska ${minVatska.toFixed(2)}, ${st('resa utan vatten')} gånger)`, minVatska > 0 && st('resa utan vatten') === 0 && (pb!.vatten === 0 || st('resa dricker ur säcken') >= 1)],
+      // säckarna räknas så att törsten aldrig skadar (sackarFor, steg 15.1.86): vätskan tar aldrig slut, men en stund törstig utan klunk får de vara
+      [`vattnet räckte: de drack ur säckarna (${st('resa dricker ur säcken')} gånger) och vätskan tog aldrig slut (lägst ${minVatska.toFixed(2)}; törstiga utan klunk ${st('resa utan vatten')} gånger)`, minVatska > 0 && (pb!.vatten === 0 || st('resa dricker ur säcken') >= 1)],
       [`och det mesta gick åt (${(x!.sl.pack.brod ?? 0)} av ${pb!.mat} portioner kvar)`, (x!.sl.pack.brod ?? 0) <= pb!.mat * 0.4 + 2],
     ];
   },
@@ -155,9 +156,12 @@ SCENARIER.letaresa = {
     // fyra utan mat som letar hela dagen: letandet ger mindre än de äter
     const fyra = resa(vuxna.slice(0, 4).map(p => p.id), {}, 'hela');
     // utan vattensäckar letar ledaren mindre: den torra sträckan tar längre tid
-    const torr = (() => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { ...lite }; return x; })(), vat = SIM.cloneState(torr.s);
-    const vsl = vat.varld!.sallskap!.find(q => q.id === torr.sl.id)!; vsl.pack.vattensack = 8;
-    const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat, vsl)[0]!.a;
+    // samma sällskap på samma torra väg byggs två gånger, utan och med säckar (en kopia av byn läses in på nytt och har inte marken
+    // som ändrats här). Maten räcker nästan (fyra femtedelar): med lite mer letande klarar de sig, så att vattnet avgör hur länge
+    // de kan leta (med för lite mat svälter de i ledarens kalkyl hur mycket de än letar, och då skiljer vattnet inget)
+    const torrVag = (sackar: number) => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { torrkott: Math.ceil(behov * 0.8), ...(sackar ? { vattensack: sackar } : {}) }; return x; };
+    const torr = torrVag(0), vat = torrVag(8);
+    const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat.s, vat.sl)[0]!.a;
     const perDygn = fyra.hittat / Math.max(1e-9, fyra.dygn), ater = 4 * SIM.matPerResenar();
     // den bästa tänkbara dagen för en ensam (skogsmark på hösten, full färdighet) är mindre än hen äter
     const bast = SIM.RESA.dagTim * SIM.RESA.letaPerTim * SIM.VARLDMARK.skog.leta * Math.max(...SIM.RESA.letaTid) * (1 + SIM.RESA.fardSank);
@@ -209,9 +213,17 @@ SCENARIER.gralflod = {
     SIM.VAGHANDELSER.oversvamning!.gor(f.s, f.sl, f.s.now);
     const valt = val[0]!, lagt = (f.sl.forlorat ?? 0) - f0;
     // utan en grannruta att gå runt genom (floden går över hela bredden) väntar sällskapet
-    const g = paVagen(s0, ids, mal), wg = SIM.varldMark(g.s)!, rg = SIM.vagenRutor(g.s, g.sl);
-    g.sl.pos = 1; g.sl.ruta = rg[1];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = rg[2]! + dy * wg.w + dx; if (i !== rg[1] && i !== rg[3]) wg.flod[i] = 1; }
+    // (på en bit där rutan före och efter floden inte ligger bredvid varandra: där kan sällskapet gå förbi utan omväg)
+    // (och där sällskapet inte redan står vid en flod), på vägen till den första grannen där det finns en sådan bit
+    const bit = (m: number) => {
+      const g = paVagen(s0, ids, m), wg = SIM.varldMark(g.s)!, rg = SIM.vagenRutor(g.s, g.sl);
+      const narG = (a: number, b: number) => Math.max(Math.abs(a % wg.w - b % wg.w), Math.abs(Math.floor(a / wg.w) - Math.floor(b / wg.w))) <= 1;
+      let jg = 2; while (jg < rg.length - 1 && (narG(rg[jg - 1]!, rg[jg + 1]!) || wg.flod[rg[jg - 1]!])) jg++;
+      return jg < rg.length - 1 ? { g, wg, rg, jg } : undefined;
+    };
+    const { g, wg, rg, jg } = hb.grannar!.map(q => bit(q.nr)).find(q => !!q)!;
+    g.sl.pos = jg - 1; g.sl.ruta = rg[jg - 1];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = rg[jg]! + dy * wg.w + dx; if (i !== rg[jg - 1] && i !== rg[jg + 1]) wg.flod[i] = 1; }
     const valG = SIM.flodVal(g.s, g.sl);
     return [
       [`ett hungrigt, törstigt och trött sällskap grälar oftare (${nod.toFixed(3)} mot ${mett.toFixed(3)} per dygn)`, nod > mett * 2],

@@ -1796,7 +1796,8 @@ SCENARIER.packskede = {
   kor: () => {
     const s = SIM.cloneState(testBy(3, b => naraGranne(b) && friskaVuxna(b)));
     klockan(s, 10); // på dagen: på natten sover eller vaktar resenärerna, och ett sällskap som inte kommer ihop inom en timme löses upp
-    const vl = s.varld!, [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanGa(q));
+    // två som kan gå och inte väntar barn (den som föder när packningen börjar kommer inte till samlingsplatsen)
+    const vl = s.varld!, [a, b] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanGa(q) && q.pregnantSince === undefined);
     const hb = SIM.byPlats(vl, vl.huvud!)!, mal = hb.grannar![0]!.nr;
     const sl = SIM.nyttSallskap(s, a!, mal, 'handel')!; SIM.foljMed(vl, sl, b!);
     const hast: SIM.Tamdjur = { id: SIM.TAM_ID0 + 99999, art: 'hast', born: s.now - 5 * SIM.DAY, hunger: 0, agare: a!.id, x: a!.x, y: a!.y };
@@ -1890,7 +1891,8 @@ SCENARIER.resfart = {
       sl.skede = 'ute'; sl.ruta = hem.y * v.w + hem.x;
       const vag = SIM.vagMellan(s.varld!, v, sl.ruta, s.varld!.platser!.find(p => p.nr === mal)!.y * v.w + s.varld!.platser!.find(p => p.nr === mal)!.x, 'fots', s.now)!;
       sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg }; sl.pos = 0; sl.gang = 0;
-      if (stig) { const l = s.varld!.leder ??= {}; for (const i of SIM.vagenRutor(s, sl)) l[i] = [20, s.now, 1]; s.varld!.ledVer = (s.varld!.ledVer ?? 0) + 1; }
+      // vägen är en stig hela vägen, eller obanad mark (testbyn kan redan ha trampat leder längs den)
+      { const l = s.varld!.leder ??= {}; for (const i of SIM.vagenRutor(s, sl)) { if (stig) l[i] = [20, s.now, 1]; else delete l[i]; } s.varld!.ledVer = (s.varld!.ledVer ?? 0) + 1; }
       return { s, sl, folk };
     };
     const kor = (x: { s: SIM.State }, tim: number) => resaTimmar(x.s, tim);
