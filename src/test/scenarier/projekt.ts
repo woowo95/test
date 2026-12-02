@@ -227,6 +227,8 @@ SCENARIER.omtanke = {
     // en vanlig person med neutrala relationer i en by utan sed
     s.seder.v.gemenskap = 0; p.pot.empati = SIM.SED.mitt; for (const q of andra) { const r = s.rels[SIM.relKey(p.id, q.id)]; if (r) r.op = 0; }
     SIM.omtankeTimme(s); const vanlig = SIM.omtanke(s, p);
+    // alla har sina kläder, så att kniven är det enda familjen saknar (scenarierna börjar utan kläder)
+    for (const q of SIM.living(s)) for (const k of ['rock', 'byxor', 'skor', 'mossa', 'snoskor', 'barnklader']) addTool(s, k + '_kaninskinn', q);
     // osams med byn: det egna går före byns. Byn saknar inga knivar men p:s familj saknar en
     const annan = vuxna(s).find(q => !fam.includes(q))!;
     for (let i = 0; i < 6; i++) addTool(s, 'kniv', annan);

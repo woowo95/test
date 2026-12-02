@@ -3385,7 +3385,7 @@ SCENARIER.rovarperson = {
     const somBybo = kampar.length === 4 && Math.abs(kampar[0].st.styrka - SIM.stat(r0, 'styrka', s.now)) < 1e-9 && kampar[0].st.skicklighet === 5 + r0.skill.narstrid / 2 && kampar[0].vapen === (SIM.gastVapen(s, r0) ?? 'hand');
     korTills(s, () => !!strid.st.slut, 900);
     const doda = s.stat?.rovarDoda ?? 0, kvar = SIM.rovarna(s, f).length;
-    const gav = s.stat?.upp_rovareBort ?? 0; // den som ger upp får gå (upp_rovareBort), och lämnar flocken
+    const gav = strid.st.kampar.filter(k => k.sida === 1 && k.lage === 'ger').length; // den som ger upp får gå och lämnar flocken (upp_rovareBort är barnen som såg det, steg 12.1.133)
     const fallna = doda >= 1 && kvar + doda + gav === 4 && f.folk.length === kvar && s.people.filter(p => p.gast?.sort === 'rovare').length === kvar;
     // flykten: de som når kanten är borta ur folket
     for (const r of SIM.rovarna(s, f)) r.gast!.flytt = true;
