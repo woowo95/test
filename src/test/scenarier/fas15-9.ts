@@ -106,7 +106,9 @@ SCENARIER.hyllval = {
     let tillbaka = false;
     for (let i = 0; i < 3 * 360 && !(SIM.hyllan(s, f).some(h => h.k === fin) && !SIM.hyllan(s, f).some(h => h.k === X)); i++) { SIM.step(s, 10); if (SIM.living(s).some(q => q.task?.act === 'stallaFram' && q.task.ref === f.id && q.task.tillbaka)) tillbaka = true; }
     const kvar = SIM.hyllan(s, f).filter(h => h.k === X).length, mat = SIM.hyllan(s, f).find(h => h.k === fin);
-    // köpet vid hyllan är ett byte: säljaren övar handel och relationen växer
+    // köpet vid hyllan är ett byte: säljaren övar handel och relationen växer. Kunderna är hungriga igen och utan egen mat (under
+    // timmarna medan varubordet byttes har de ätit och samlat)
+    for (const q of vux) { for (const m of SIM.FOOD) { const n = SIM.ownsId(s, q.id, m); if (n > 0) SIM.use(s, undefined, m, n, true, q.id); } q.hunger = 0.3; q.bruk = undefined; }
     const k = vux.find(q => SIM.erbjudandet(s, q, 'affar')), e = k && SIM.erbjudandet(s, k, 'affar');
     let hFore = 0, hEfter = 0, rFore = 0, rEfter = 0, kopt = false;
     if (k && e) {
