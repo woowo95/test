@@ -45,27 +45,36 @@ SCENARIER.serlangs = {
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
     const resa = (jakt: number, k = 0) => {
       const x = paVagen(s0, [vuxna[0]!.id, vuxna[1]!.id], mal), s = x.s, vl = s.varld!, v = SIM.varldMark(s)!, r = SIM.vagenRutor(s, x.sl);
-      s.now += k * 3 * SIM.HOUR; // resan börjar vid olika tider, så att chansen prövas med olika slumptal
+      s.now += k * 3 * SIM.HOUR; // resan börjar vid olika tider
+      for (let i = 0; i < k * 97; i++) SIM.rnd(s, 'resa'); // och med olika slumptal: resornas följd beror inte på tiden, så varje resa prövar chansen på nytt
       for (const p of x.folk) p.skill.jakt = jakt;
       x.sl.pack = {}; x.sl.letaNasta = Infinity;
       // en gömma bredvid vägen (hemlig), och landmärkena som ligger på eller bredvid den
-      const g = SIM.laggGomma(s, { ...x.sl, medl: [], ruta: r[Math.floor(r.length / 2)] }, { skinn: 2 }, s.now)!; // ingen i sällskapet lade den
+      // mitt på vägen, eller vid den ruta närmast mitten där det finns plats för den på eller bredvid vägen (ingen i sällskapet lade den)
+      const bredvid = (q: SIM.VarldPlats) => r.some(i => Math.max(Math.abs(i % v.w - q.x), Math.abs(Math.floor(i / v.w) - q.y)) <= 1);
+      let g: SIM.VarldPlats | undefined;
+      for (let d = 0; !g && d < r.length; d++) for (const j of [Math.floor(r.length / 2) + d, Math.floor(r.length / 2) - d]) {
+        if (g || j <= 0 || j >= r.length - 1) continue;
+        const q = SIM.laggGomma(s, { ...x.sl, medl: [], ruta: r[j] }, { skinn: 2 }, s.now);
+        if (q && bredvid(q)) g = q; else if (q) vl.platser = vl.platser!.filter(p => p !== q);
+      }
       const nara = new Set<number>();
       for (const i of r) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const p of SIM.varldPlatserPa(vl, i % v.w + dx, Math.floor(i / v.w) + dy)) if (p.k !== 'by' && p.k !== 'gomma') nara.add(p.nr);
       const visste = [...nara].filter(nr => (SIM.findL(x.folk[0]!, 'ort', nr)?.v ?? -1) >= SIM.O_KANT).length;
       utanHandelser(() => { for (let m = 0; m < 20 * 24 * 6 && x.sl.skede === 'ute'; m++) { x.sl.behov = { matt: 1, vatska: 1, ork: 1, fulla: 0, foder: 0 }; s.now += 10 * SIM.MIN; SIM.resaBehov(s, 10 * SIM.MIN); } });
       const vet = [...nara].filter(nr => (SIM.findL(x.folk[0]!, 'ort', nr)?.v ?? -1) >= SIM.O_KANT).length;
-      return { nara: nara.size, visste, vet, gomma: (SIM.findL(x.folk[0]!, 'ort', g.nr)?.v ?? -1) >= SIM.O_KANT, skede: x.sl.skede };
+      return { nara: nara.size, visste, vet, gomma: !!g && (SIM.findL(x.folk[0]!, 'ort', g.nr)?.v ?? -1) >= SIM.O_KANT, skede: x.sl.skede };
     };
-    // grannen dit vägen går förbi landmärken (testbyarna ändras med facit, och vägen till den första grannen kan sakna dem)
-    for (const g of hb.grannar!) { mal = g.nr; if (resa(0).nara > 0) break; }
-    // att se det hemliga är en chans per tid: åtta resor med spåraren och åtta utan
-    const med = Array.from({ length: 8 }, (_, k) => resa(20, k)), sparare = med[0]!, utan8 = Array.from({ length: 8 }, (_, k) => resa(0, k));
+    // grannen dit vägen går förbi landmärken som resenärerna inte redan vet om (testbyarna ändras med facit, och vägen till den
+    // första grannen kan sakna dem eller bara ha sådana de redan känner)
+    for (const g of hb.grannar!) { mal = g.nr; const r0 = resa(0); if (r0.nara > r0.visste) break; }
+    // att se det hemliga är en chans per tid: 32 resor med spåraren och 32 utan (gömman ligger nära vägen bara en kort stund)
+    const med = Array.from({ length: 32 }, (_, k) => resa(20, k)), sparare = med[0]!, utan8 = Array.from({ length: 32 }, (_, k) => resa(0, k));
     const sag = med.filter(x => x.gomma).length, sagUtan = utan8.filter(x => x.gomma).length;
     return [
       [`resenärerna vet var landmärkena längs vägen ligger (${sparare.vet} av ${sparare.nara}, förut ${sparare.visste}; ${sparare.skede})`, sparare.nara > 0 && sparare.vet === sparare.nara && sparare.vet > sparare.visste],
-      [`den bästa spåraren fick syn på gömman bredvid vägen (${sag} av 8 resor)`, sag > 0],
-      [`utan spårare syns den inte (${sagUtan} av 8)`, sagUtan === 0],
+      [`den bästa spåraren fick syn på gömman bredvid vägen (${sag} av 32 resor)`, sag > 0],
+      [`utan spårare syns den inte (${sagUtan} av 32)`, sagUtan === 0],
     ];
   },
 };
