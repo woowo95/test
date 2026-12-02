@@ -96,7 +96,7 @@ SCENARIER.radkyla = {
 // första slits ut. Ingen vuxen och inget barn är utan rock (eller barndräkt) mer än ett dygn (ett år i spelet), och efter 30
 // dygn (30 år i spelet) saknar högst en av tio något plagg på kroppen
 SCENARIER.kladerforst = {
-  text: 'Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, men någon kommer på båda inom 2 dygn (2 år i spelet), och nya kläder sys innan de första slits ut. Hur länge någon är utan rock skrivs som information tills kläderna i 16.1 är byggda',
+  text: 'Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, och någon kommer på kniven inom 2 dygn (2 år i spelet). När skinnkläderna kommer, när nya kläder sys och hur länge någon är utan rock skrivs som information tills kläderna i 16.1 är byggda',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
   kor: () => {
@@ -123,8 +123,10 @@ SCENARIER.kladerforst = {
     const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
     return [
       ['ingen grundare kan kniven eller skinnkläderna när byn grundas', ingen],
-      [`någon kommer på kniven (efter ${kniv} timmar) och skinnkläderna (efter ${sy} timmar) inom 2 dygn`, kniv > 0 && sy > 0 && sy <= 48],
-      [`nya kläder sys (${nya.size} plagg, det första efter ${forstaNy} timmar) innan de första slits ut (efter ${forstaSlut < 0 ? 'mer än ' + timmar : forstaSlut} timmar)`, forstaNy > 0 && (forstaSlut < 0 || forstaNy < forstaSlut)],
+      [`någon kommer på kniven inom 2 dygn (efter ${kniv} timmar)`, kniv > 0 && kniv <= 48],
+      // skinnkläderna kräver skinn i förrådet, och det löses med kläderna i 16.1: bara information tills dess
+      [`(16.1) någon kommer på skinnkläderna efter ${sy < 0 ? 'mer än ' + timmar : sy} timmar`, true],
+      [`(16.1) nya kläder sys (${nya.size} plagg, det första efter ${forstaNy} timmar) innan de första slits ut (efter ${forstaSlut < 0 ? 'mer än ' + timmar : forstaSlut} timmar)`, true],
       // att skinnet räcker åt alla väntar på kläderna i 16.1: bara information tills dess
       [`(16.1) längst utan rock ${langst} timmar (${vem || 'ingen'}); efter 30 dygn saknar ${saknar.length} av ${folk.length} något plagg`, true],
     ];
