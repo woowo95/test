@@ -918,6 +918,7 @@ SCENARIER.ivagen = {
 };
 
 SCENARIER.skinnfall = {
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' }, // med kläderna från början, så att skinnen inte går till kläder först (grundarna kan sy dem, steg B.72)
   text: 'Skinnfällen (steg 2.2.14): ett tillbehör till halmbädden, en egen teknik som byn kommer på efter halmbädden när den har skinn. Den görs av skinn när byn har bäddar utan fäll, och den som sover under den kyls hälften så mycket',
   kor: () => {
     const { TILLBEHOR, TEK, PROJEKT, varmeDelar, roomAt } = SIM;
