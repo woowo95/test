@@ -251,16 +251,19 @@ SCENARIER.stallafram = {
     const { s, p, f, vux, fin } = foretagBy(['affar']);
     for (const q of s.people) q.task = undefined;
     for (const m of SIM.FOOD) if (m !== fin) SIM.setAmount(s, m, 0); // bara ägaren har mat, och de andra är hungriga
+    // förrådet i ordning: maten som scenariot lagt in ligger där byn lägger maten, så att byn inte flyttar den till ett lager närmare
+    // elden medan ägaren är på väg till högen (testbyn kan ha lagt den i ett lager långt bort)
+    for (const a of SIM.stacksOf(s).filter(z => z.k === fin)) { const d = SIM.dropSpot(s, fin); a.x = Math.floor(d.x); a.y = Math.floor(d.y); SIM.touch(s); SIM.changed(s); }
     const v1 = SIM.stationSite(s, 'varubord')!;
     s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x: v1.x, y: v1.y, rot: v1.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
     for (const q of vux) { SIM.laggIn(s, 'silver', 60, q.id); q.hunger = 0.3; q.bruk = undefined; }
     const val = SIM.stallaVal(s, p);
     let starter = 0;
     const forra = new Map<number, SIM.Task | undefined>();
-    const lyckat0 = s.stat?.stalltFram ?? 0;
+    const lyckade = () => (s.stat?.stalltFram ?? 0) + (s.stat?.burenTillbaka ?? 0), lyckat0 = lyckade(); // (en vara som bärs tillbaka från varubordet är också en tur, steg 15.1.99)
     // den som arbetar i affären, ägaren eller en annan (steg 15.1.154: en till hjälper när det är mycket), ställer fram
     for (let i = 0; i < 2 * 360; i++) { SIM.step(s, 10); for (const q of s.people) { const t = q.task; if (t && t !== forra.get(q.id) && t.act === 'stallaFram' && t.ref === f.id) starter++; forra.set(q.id, t); } } // korta slag, så att varje gång syns
-    const lyckat = (s.stat?.stalltFram ?? 0) - lyckat0;
+    const lyckat = lyckade() - lyckat0;
     const framme = SIM.hyllan(s, f).length;
     // utan disk ställs inget fram
     s.stationer = s.stationer!.filter(t => t.k !== 'disk'); SIM.touch(s); p.task = undefined;
