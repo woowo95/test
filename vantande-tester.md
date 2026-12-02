@@ -1,5 +1,9 @@
 # Väntande tester
 
+## Fas 15 (commit 10a74878): körs nu i åtta egna chattar i molnet
+
+- Scenarierna i fyra delar, `npm test` med nytt facit och `TESTDYGN=90 npm test`, likhet och samma, `npm run balans -- 24 35` och `npm run jamfor -- 35 64 --mot 6dbfb39a` (steg 15.7.8). Raden tas bort när allt är grönt.
+
 
 ## Steg 11.1.69 Gånganimationen (görs från MacBooken, med Mac minin)
 
