@@ -1,6 +1,7 @@
 // Scenarier. Redskap: stenring, spjut, redskap, slitage och teknik.
 import { createState, addTool, twineRope, makeTool, wearUsed, isSpear, step, living, cloneState, pilesOf, zoneOf, amountOf, wearStore, dropLoad, isLight, T, condOf, FOOD, isStored, ageOf, spears, SPJUT_FORSOK, getMap, DAY, HOUR, W, State, takenOf, bynsMitt, knows, thinkWhileWorking, die, isWall, H, richness, setAmount, tingOf, wantsTool, makeTask, wantsFlint, ALDER, KROPP, inMap, canLight, dangers, toolGain, chooseTask } from '../../sim';
 import * as SIM from '../../sim';
+import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
@@ -12,8 +13,10 @@ SCENARIER.stenring = {
   kor: () => {
     const s = createState(1, START);
     let h = 0;
-    let kvar = Infinity; // stenarna i förrådet när ringen lades (den läggs före det första försöket)
-    while (!s.fire.lightings && h < 24 * 4 * 12) { kor(s, 1 / 12); h++; if (s.fire.ring && kvar === Infinity) kvar = amountOf(s, 'sten'); }
+    // stenarna i förrådet när ringen lades (den läggs före det första försöket), mot det byn vill ha kvar när ringen är lagd:
+    // stenarna går också till annat (kokgropen, nätets sänken, steg 10.11.4), och förrådsmålet räknar det
+    let kvar = Infinity, mal = 0;
+    while (!s.fire.lightings && h < 24 * 4 * 12) { kor(s, 1 / 12); h++; if (s.fire.ring && kvar === Infinity) { kvar = amountOf(s, 'sten'); mal = materialBuffert(s, 'sten'); } }
     h /= 12;
     const tand = s.fire.lightings > 0, ring = !!s.fire.ring;
     Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined }); // elden slocknar
@@ -102,7 +105,7 @@ SCENARIER.stenring = {
       [`den som hämtar tändmaterial (${valt ? 'vald' : 'inte vald'}) fortsätter på en plats utan bär (${fortsatt ? 'ja' : 'nej'}) och slutar när det räcker (${slutat ? 'ja' : 'nej'})`, valt && fortsatt && slutat],
       [`flinta till en yxa letas inte när maten är knapp (${yxaSvalt} som samlar letar), men när den räcker (${yxaMat}); flinta till elden inte heller när byn svälter (${eldSvalt}), men när maten räcker (${eldMat}) (steg 2.12.3)`, yxaSvalt.startsWith('0 ') && !yxaMat.startsWith('0 ') && eldSvalt.startsWith('0 ') && !eldMat.startsWith('0 ')],
       [`stenar samlas och elden tänds (efter ${h} timmar)`, tand],
-      [`stenarna blir en ring runt elden (${kvar.toFixed(1)} stenar kvar i förrådet)`, ring && kvar < 1],
+      [`stenarna blir en ring runt elden (${kvar.toFixed(1)} stenar kvar i förrådet, byn vill ha ${mal} till annat)`, ring && kvar < Math.max(1, mal + 1)],
       ['elden tänds med flinta, gniststen finns inte', s.fire.log.some(e => e.k === 'tänd') && !(s.stackar ?? []).some(a => a.k === 'gniststen')],
       ['ringen ligger kvar när elden slocknat', !!s.fire.ring],
     ];
