@@ -25,7 +25,7 @@ Spelet bestämmer bara hur världen är: vad saker kräver, hur kroppen fungerar
 
 Björn förklarar inte var fakta finns. Gör därför så här innan du skriver kod:
 
-1. Läs "Läget just nu" i designdokumentet: vad som är byggt, vad som programmeras nu och kända brister. Dokumentet har sju flikar, och sökningen görs i fliken där avsnittet ligger: Läget (Läget just nu, Teknisk plattform, Öppna frågor), Färdplan (faserna och stegen), Människan (individer, relationer, hälsa och strid, humör, behov och arbete, ekonomi och ägande, minne, berättelser, kunskap, vilja och seder), Samhället (lagar, ledarskap, religion, teknologi, kultur, flera samhällen), Världen (tidsmodell, motgångar, bestar, väsen, landskapet, mark och skog, värmekartor, byns område), Bygga, odla och äta (byggsystemet, odlingen, maten, arbetsstationer, förvaring, eld) och Spelaren och bilden (vision, spelaren, fornnordiska influenser, statistik, det visuella, kartbilden och panelerna).
+1. Läs "Läget just nu" i designdokumentet: vad som är byggt, vad som programmeras nu och kända brister. Sök i fliken där avsnittet ligger: Läget, Färdplan, Människan (individen, hälsan, behov och arbete, ekonomin, minne, kunskap, seder), Samhället (lagar, styre, religion, teknologi, kultur, flera samhällen), Världen (tid, motgångar, djur, landskapet, värmekartor), Bygga, odla och äta (byggen, odling, mat, stationer, förvaring, eld) och Spelaren och bilden (vision, statistik, bilden och panelerna).
 2. Hitta steget i Färdplanen (sök på numret). Nämner Björn inget nummer: hitta systemet som berörs och se om det redan finns ett steg.
 3. Läs avsnitten som stegets "Läs:" pekar på, och sök i dokumentet på orden prompten handlar om. Det som står gäller.
 4. Fråga först om steget säger "Björn avgör", om dokumentet säger emot sig självt eller prompten, eller om något saknas. Säg vad som saknas.
@@ -54,11 +54,11 @@ Björn förklarar inte var fakta finns. Gör därför så här innan du skriver 
 - **Klockan och takterna:** det levande läget och ikappräkningen räknar alltid likadant; inget görs bara i ikappräkningen för att spara tid. Allt räknas per tid och aldrig per slag: en chans, ett behov, ett slitage eller en sträcka är ett tal per tid gånger tiden sedan sist. Varje nytt system får en rad i registret `TAKTER` efter hur fort saken ändras på riktigt och anropas bara genom registret. Det som händer vid en känd tid räknas vid den tiden. Nya aktiviteter planerar en sträcka i taget och väljer om när de är klara eller något nytt syns. Kontrollera med `npm run likhet` när arbete, gång, samtal eller lärande ändras. Läs: Klockan och slagen i fliken Läget.
 - **Hela resurser:** inget recept, bygge, byte, pris eller utfall är mindre än en hel resurs. Slitage och arbetet mot nästa sak är inga resurser och får ha decimaler.
 - **Arbetstider** följer "Arbetstider (riktlinje)" i fliken Människan, i riktiga minuter (en minut är ungefär sex timmar i spelet): en liten sak 2–4 minuter, en stor sak högst 5, en station eller möbel 10–20, en tur att samla 3–10. Det man väntar på (jäsning, torkning, läkning) är inget arbete och följer klockan. Vakten för arbetstiderna larmar i testerna.
-- **Skickligheten:** allt som görs går fortare och blir bättre ju skickligare den som gör det är, efter sakens nivå (registret KUNNA). Varje ny handling som gör något får sin färdighet (ovar i ACTS). Läs: Arbetsdelningen i fliken Människan.
-- **Arbetsstationer:** följ "Regeln för stationerna" (fliken Bygga, odla och äta): en sak görs vid högst en station, vald efter materialet; varje recept är "bara här" eller "fortare och bättre här"; en bättre station ger bättre kvalitet; recepten som finns gås igenom när en station läggs till.
+- **Skickligheten:** allt som görs går fortare och blir bättre ju skickligare den som gör det är (KUNNA), och varje ny handling får sin färdighet (ovar i ACTS). Läs: Arbetsdelningen i fliken Människan.
+- **Arbetsstationer:** följ "Regeln för stationerna" (fliken Bygga, odla och äta): en sak görs vid högst en station, och varje recept är "bara här" eller "fortare och bättre här".
 - **Vätskor ligger i behållare:** ingen vätska (och inget kladdigt som salva och lim) skapas, fraktas eller förvaras utan en behållare, som syns med vätskan i och blir kvar tom. Läs: Vätskor och behållare (fliken Bygga, odla och äta).
-- **Gränssnittet:** symboler först. Förklarande text göms och kommer fram när man trycker eller håller musen över.
-- **Allt som ritas** följer bildstilen och arbetssättet i `bildstil/README.md`: en platshållare i paletten med 16 punkter per ruta medan det programmeras, och tre versioner i bildstilens valdel när steget är klart.
+- **Gränssnittet:** symboler först, och förklaringen kommer när man trycker eller håller musen över.
+- **Allt som ritas** följer `bildstil/README.md`: en platshållare medan det programmeras, och tre versioner i bildstilens valdel när steget är klart.
 - **Tid i svar och dokument:** skriv ut vad ett tidsspann betyder. Ett dygn är ett år i spelet och en vecka en tidsålder, t.ex. "28 dygn (28 år i spelet, fyra veckor i verkligheten)".
 
 ## Instruktionerna hålls små
@@ -82,7 +82,7 @@ Björn förklarar inte var fakta finns. Gör därför så här innan du skriver 
 - Publicera alltid till samma artefakt-URL så att Björns sparade by och länk finns kvar: `file_path` = `samhallssimulatorn.html`, `url` = spelets URL och `files` = innehållet i `publicera/filer.json`.
 - Commiten som publiceras säger versionen inom parentes, t.ex. "(v44)", så att `jamfor --mot v44` hittar den.
 - Uppdatera "Läget just nu" när något nytt är byggt, och bocka av steget i Färdplanen.
-- "Programmeras nu" i "Läget just nu" visar bara det som görs just nu, en kort rad per chatt som programmerar. Skriv steget där när du börjar och ta bort raden när det är klart och publicerat; görs inget står det "(inget)". Det som återstår i ett avbrutet steg skrivs i `vantande-tester.md` om det väntar på MacBooken, annars i steget i Färdplanen.
+- "Programmeras nu" i "Läget just nu" har en kort rad per chatt som programmerar: steget skrivs där vid start och tas bort när det är publicerat ("(inget)" annars). Det som återstår i ett avbrutet steg skrivs i steget, eller i `vantande-tester.md` om det väntar på MacBooken.
 
 ## Testerna i korthet
 
@@ -90,7 +90,9 @@ Detaljerna och alla kommandon står i `TESTER.md`.
 
 - Efter varje steg: typkontrollen och stegets eget scenario (`npm run scenario -- [namn]`). Committa och pusha varje steg för sig.
 - Efter det sista steget i ett system: kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"`, och i fasens Balans dessutom balansen, jamfor och 90 dygn. Direkt efter ett steg som ändrar grunden (slump, förråd, tid, stegens ordning): det stora testet.
+- **Granskaren efter varje system:** när systemets sista steg är byggt, före publiceringen, läser en hjälpare utan programmerarens sammanhang stegen, avsnitten och ändringarna i koden och letar efter det som är ihåligt: något som finns men aldrig väljs, något som väljs men inte gör något, och en länk som saknas (värde, recept, teknik, bild). Fynden rättas innan systemet publiceras. Se `GRANSKNING.md`.
 - I molnet (`CLAUDE_CODE_REMOTE` är `true`) skjuts de långa testerna upp: skriv committen, systemet och testerna den är skyldig i `vantande-tester.md`, och publicera inte förrän de gått igenom. Behövs ett långt test för att hitta ett fel, får det köras i molnet; säg varför. På MacBooken läses `vantande-tester.md` först vid varje prompt, och det som väntar körs en gång på den senaste committen innan det Björn bad om görs.
+- **Ett rött scenario betyder att bygget inte är klart.** Ett scenario som prövar verkan görs aldrig om till information, försvagas eller tas bort för att bli grönt, utom när Björn sagt ja.
 - Rätta direkt bara det som är fel: vaktlarm, krascher, scenarier som inte går igenom, ett nytt system som aldrig används och kod som inte gör det designdokumentet säger. Allt annat (byar som dör ut, hunger, humör) rättas bara om det bryter en gräns i fasens Balans (Gränserna för balansen). Balansera aldrig i ett vanligt steg.
 - Ta skärmbilder bara när utseendet ändrats; kontrollera annars text på sidan.
 

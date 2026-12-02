@@ -148,3 +148,17 @@ Kort och på svenska, i fyra delar:
 4. **Gaffatejp och hårda regler att godkänna:** numrerade, så att Björn kan svara t.ex. "ja till 1 och 3". För varje: var regeln står (fil och funktion, och avsnittet i designdokumentet om den står där), regeln i en mening, vilket resultat den tvingar fram och vad i systemet som brister, vilket system som kunde avgöra det i stället och hur, vad som skulle märkas i spelet och om det är litet eller stort att bygga. Det Björn godkänner läggs som steg i Färdplanen efter reglerna för nya steg i `CLAUDE.md`, och avsnittet skrivs om; det han säger nej till lämnas som det är. Hittas inget står det "inga".
 
 Avsluta med siffrorna: det stora testet och jamfor, prestandan före och efter, testerna före och efter (antal och tid), och antal rader i `src/` före och efter, per del (sim, ui, test) som tillagda och borttagna rader (en ändrad rad räknas som en av varje). Skicka en notis när allt är klart (inte på natten).
+
+## Granskaren efter ett system
+
+Det här är inte fasens kodgenomgång utan en kort granskning efter varje system i Färdplanen (till exempel 16.2), när systemets sista steg är byggt och före publiceringen. Den görs av en hjälpare som inte har programmerarens sammanhang, så att den ser det som gjordes och inte det som var tänkt.
+
+1. **Uppdraget till hjälparen:** systemets steg och avsnitten de pekar på (text ur designdokumentet), listan över ändrade filer (`git diff --stat <commiten före systemet>`) och uppgiften nedan. Den läser koden själv.
+2. **Den letar efter det som är ihåligt,** för varje sak, station, handling, teknik och regel som systemet lagt till:
+   - **Finns men väljs aldrig:** saken har inget värde i projekten, ingen rad i förrådsmålen, inget recept, ingen teknik som låser upp den eller ingen väg i valet av aktivitet.
+   - **Väljs men gör inget:** redskapet ändrar inte handlingens fart eller utfall, stationen gör inget som inte går lika bra utan den, tekniken låser inte upp något som används.
+   - **En länk saknas:** bild, symbol, text i panelen, rad i TAKTER, scenario som prövar verkan.
+   - **Steget säger något som koden inte gör.**
+3. **Varje fynd prövas:** hjälparen visar vägen från en by eller ett scenario till felet (eller att vägen saknas), inte bara att något ser misstänkt ut.
+4. **Fynden rättas i systemet** innan det publiceras, som en egen commit, och stegets scenario får en kontroll som hade fångat felet. Det som kräver Björns svar blir en fråga på sidan Frågor och val. Svaret till Björn säger i en mening vad granskaren hittade.
+
