@@ -1,0 +1,40 @@
+{
+ "id": "jarnpilar",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (steg 15.7.1)",
+ "w": 7,
+ "h": 20,
+ "rader": [
+  "...k...",
+  "..k3k..",
+  ".k321k.",
+  "k33211k",
+  "k32211k",
+  ".k321k.",
+  "..k2k..",
+  "..k1k..",
+  "..ktk..",
+  "..ktk..",
+  "..ktk..",
+  "..ktk..",
+  "..ktk..",
+  "..ktk..",
+  ".kGtFk.",
+  "kGGtFFk",
+  "kGGtFFk",
+  "kGktkFk",
+  ".kkrkk.",
+  "...k..."
+ ],
+ "pal": {
+  "1": "#3e5156",
+  "2": "#61767a",
+  "3": "#8a9c9e",
+  "F": "#742a01",
+  "G": "#a14808",
+  "k": "#24201d",
+  "r": "#3f2415",
+  "t": "#7d5b40"
+ },
+ "om": "En enda pil med spetsen uppåt: ett brett blad av järn som ett löv, ljust på vänster sida, med en holk runt skaftet."
+}

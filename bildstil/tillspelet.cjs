@@ -10,7 +10,8 @@ for (const b of reg.bilder) {
   if (!fs.existsSync(fil)) continue;
   const d = JSON.parse(fs.readFileSync(fil, 'utf8'));
   const rad = { sort: b.sort, w: d.rader[0].length, h: d.rader.length, rader: d.rader, pal: d.pal };
-  if (b.ensam || sorter[b.sort]?.ensam) rad.ensam = true;
+  // ensam: false på raden går före sortens (pilarna ligger en och en i handen men som knippe i förrådet, steg 15.7.1)
+  if (b.ensam || (b.ensam !== false && sorter[b.sort]?.ensam)) rad.ensam = true;
   ut[b.id] = rad;
 }
 // emojierna som symbolerna ersätter (steg 5.3.2.1): tecknet (utan variantväljare) till symbolens id. Där samma emoji delats i

@@ -1,83 +1,32 @@
 {
  "id": "barnklader_kaninskinn",
+ "ritad": 1,
+ "av": "API:t och Claude, ur Björns val i bildstilen (steg 15.7.1)",
  "w": 12,
  "h": 11,
  "rader": [
   "....wwww....",
-  "..EEqwwqEE..",
-  ".EppqoopqoE.",
-  "EpqEpqoopEoE",
-  "EwwEpqooqEwE",
-  ".EEEpqoooE..",
-  "...EpqoooE..",
-  "...EpqoooE..",
-  "..EpqoooooE.",
-  "..EwwwwwwwE.",
-  "..EEEEEEEEE."
+  "..GHqwwqGF..",
+  ".GHHGHGGGFF.",
+  "kHGkHGGGFkFk",
+  "kwwkHGGHFkwk",
+  ".kkkJIJIJk..",
+  "...kHGGGFk..",
+  "..kHGHGGGFk.",
+  "..kHHGGGGFk.",
+  "..kwwqwwqwk.",
+  "..kkkkkkkkk."
  ],
- "ritad": 1,
- "av": "Programmeringschatten (Claude), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "o": "#7e7362",
-  "p": "#a0947d",
+  "F": "#5e3c24",
+  "G": "#7d5b40",
+  "H": "#987e62",
+  "I": "#694902",
+  "J": "#906f0f",
+  "k": "#24201d",
   "q": "#bdb39b",
-  "w": "#dad0bb",
-  "R": "#906f0f",
-  "Y": "#d8b25f"
+  "w": "#dad0bb"
  },
- "versioner": [
-  {
-   "ide": "En liten kort kolt i ett stycke, med korta ärmar, ljus pälskant runt halsen och nertill, och kjolen som når till halva benen",
-   "rader": [
-    "....wwww....",
-    "..EEqwwqEE..",
-    ".EppqoopqoE.",
-    "EpqEpqoopEoE",
-    "EwwEpqooqEwE",
-    ".EEEpqoooE..",
-    "...EpqoooE..",
-    "...EpqoooE..",
-    "..EpqoooooE.",
-    "..EwwwwwwwE.",
-    "..EEEEEEEEE."
-   ],
-   "om": "En liten kort kolt i ett stycke, med korta ärmar, ljus pälskant runt halsen och nertill, och kjolen som når till halva benen"
-  },
-  {
-   "ide": "En dräkt i ett stycke med långa ärmar och ben, som en liten overall utbredd på marken: armarna rakt ut och benen isär, ljus kant vid halsen, händerna och fötterna",
-   "rader": [
-    ".....wwww.....",
-    "....EqwwqE....",
-    "EEEEpqoopqEEEE",
-    "EwqpqooooopqwE",
-    "EEEEpqooooEEEE",
-    "....pqooooE...",
-    "....pqooooE...",
-    "...EpqEEooE...",
-    "..EpqE..EpqE..",
-    ".EpqE....EpqE.",
-    ".EwwE....EwwE.",
-    ".EEE......EEE."
-   ],
-   "om": "En dräkt i ett stycke med ben, som en liten overall: kroppen och två korta benrör, med ljus kant vid halsen och vid benslutet"
-  },
-  {
-   "ide": "En kolt med luva som pekar uppåt och ett bälte av rep i midjan, ärmlös, med pälskant nertill",
-   "rader": [
-    ".....EE.....",
-    "....EqoE....",
-    "...EqwwoE...",
-    "...EwEEwE...",
-    "..EpqwwqoE..",
-    "..EpqoooqE..",
-    "..EYRRRRRE..",
-    "..EpqoooqE..",
-    ".EpqoooooqE.",
-    ".EwwwwwwwwE.",
-    ".EEEEEEEEEE."
-   ],
-   "om": "En kolt med luva som pekar uppåt och ett bälte av rep i midjan, ärmlös, med pälskant nertill"
-  }
- ]
+ "om": "En kort kolt med korta ärmar, sydd av två harskinn med sömmen mitt fram, ljus pälskant runt halsen och nertill och ett rep om midjan. Den når halvvägs ner på benen.",
+ "vald": 1
 }

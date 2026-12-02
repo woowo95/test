@@ -16,8 +16,8 @@
   "EFE.......",
   "EE........"
  ],
- "ritad": 4,
- "av": "för hand (programmeringschatten), API-krediterna slut",
+ "ritad": 6,
+ "av": "Claude, för hand (nya idéer utan förlaga)",
  "pal": {
   "E": "#3f2415",
   "F": "#5e3c24",
@@ -30,112 +30,81 @@
  },
  "versioner": [
   {
-   "ide": "Flintyxans form i järn: samma raka skaft snett från nedre vänstra hörnet upp mot högra, och ett kilformat huvud överst, nu i grått järn med en ljus slipad egg längs högra kanten och en mörk krage där skaftet går in. Ingen röd färg i eggen.",
+   "ide": "Skäggyxa: huvudet är smalt där det sitter på skaftet och drar ner i ett långt skägg längs skaftet, så att eggen blir lång och böjd som en halvmåne, ljus längs kanten.",
    "rader": [
-    ".....QQQQ.",
-    "....QSSSTQ",
-    "...QQRSSTQ",
-    "...QEQRSTQ",
-    "...EGQRSTQ",
-    "..EHEQRSTQ",
-    "..EGE.QQQ.",
-    ".EHE......",
-    ".EGE......",
-    "EHE.......",
-    "EFE.......",
-    "EE........"
+    "......QQQ...",
+    ".....QSSTQQ.",
+    ".....QSSSTTQ",
+    ".....EGSSTTQ",
+    "....EGHSSSTQ",
+    "....EHEQSSTQ",
+    "...EHGEQSSTQ",
+    "...EGE.QSTTQ",
+    "..EGHE.QSTTQ",
+    "..EHE..QTTQ.",
+    ".EHGE...QQ..",
+    ".EGE........",
+    "EGHE........",
+    "EHE........."
    ],
-   "om": "Ritad för hand: Flintyxans form i järn: samma raka skaft snett från nedre vänstra hörnet upp mot högra, och ett kilformat huvud överst, nu i grått järn med en ljus slipad egg längs högra kanten och en mörk krage där skaftet går in. Ingen röd färg i eggen."
+   "om": "Ritad för hand ur former, bredvid flintyxan i samma vinkel."
   },
   {
-   "ide": "Skäggyxa: flintyxans skaft och läge, men järnhuvudet är smalt upptill och drar ner i ett långt skägg som krokar bakåt mot skaftet, så att eggen blir lång och huvudet ser ut som en krok.",
+   "ide": "Bredyxa: ett brett, tunt blad som vidgar sig uppåt och nedåt som en solfjäder från en kort smal hals vid skaftet; eggen är rak och lång och ljus.",
    "rader": [
-    "......QQ..",
-    ".....QTQ..",
-    "....QSTQ..",
-    "...EHQSTQ.",
-    "...EGEQSTQ",
-    "..EHE.QSTQ",
-    "..EGEQRSTQ",
-    ".EHEQRSSTQ",
-    ".EGEQRSTQ.",
-    "EHE.QQQQ..",
-    "EFE.......",
-    "EE........"
+    ".........QSQ..",
+    "......Q.QSSTQ.",
+    ".....QRQRSSTQ.",
+    ".....QRRRSSTQ.",
+    "....EGHRRSSTQ.",
+    "....EHQRRSSTTQ",
+    "...EHGEQRSSTTQ",
+    "...EGE..QSSTTQ",
+    "..EGHE...QSTQ.",
+    "..EHE.....QQ..",
+    ".EHGE.........",
+    ".EGE..........",
+    "EGHE..........",
+    "EHE..........."
    ],
-   "om": "Ritad för hand: Skäggyxa: flintyxans skaft och läge, men järnhuvudet är smalt upptill och drar ner i ett långt skägg som krokar bakåt mot skaftet, så att eggen blir lång och huvudet ser ut som en krok."
+   "om": "Ritad för hand ur former, bredvid flintyxan i samma vinkel."
   },
   {
-   "ide": "Bredyxa: ett längre skaft med läderlindning nertill, och ett stort halvmåneformat blad som går från skaftets topp långt ner längs skaftet, med en lång rundad egg.",
+   "ide": "Klyvyxa: ett tjockt kilformat järnhuvud tvärs över skaftets topp, med en fyrkantig trubbig nacke på vänstra sidan att slå med och en kort rak egg till höger; skaftet är kortare och grövre.",
    "rader": [
-    ".......QQ.",
-    "......QSTQ",
-    ".....QRSTQ",
-    "...EHQRSTQ",
-    "...EGQRSTQ",
-    "..EHEQRSTQ",
-    "..EGEQRSTQ",
-    ".EHE.QRSTQ",
-    ".EGE..QSTQ",
-    "EKE....QQ.",
-    "EJE.......",
-    "EE........"
+    ".....QQQ.QQ.",
+    "....QRRRQSTQ",
+    "...QRRRRSSTQ",
+    "...QRRRRSSTQ",
+    "...QRRRRSSTT",
+    "....QHRRSSTT",
+    "...EHGQQQQQQ",
+    "..EHGHE.....",
+    "..EGHE......",
+    ".EGHGE......",
+    ".EHGE.......",
+    "EHGE........",
+    "EGHE........"
    ],
-   "om": "Ritad för hand: Bredyxa: ett längre skaft med läderlindning nertill, och ett stort halvmåneformat blad som går från skaftets topp långt ner längs skaftet, med en lång rundad egg."
-  },
-  {
-   "ide": "Yxa med nacke: järnhuvudet går tvärs över skaftets topp genom ett skafthål, med en trubbig nacke till vänster om skaftet och eggen till höger, som en riktig smidd yxa.",
-   "rader": [
-    ".QQQQQQQ..",
-    "QRSSRSSTQ.",
-    "QRRSRSSSTQ",
-    ".QQQEQRSTQ",
-    "...EGEQSTQ",
-    "..EHE.QTQ.",
-    "..EGE..QQ.",
-    ".EHE......",
-    ".EGE......",
-    "EHE.......",
-    "EFE.......",
-    "EE........"
-   ],
-   "om": "Ritad för hand: Yxa med nacke: järnhuvudet går tvärs över skaftets topp genom ett skafthål, med en trubbig nacke till vänster om skaftet och eggen till höger, som en riktig smidd yxa."
-  },
-  {
-   "ide": "Liten handyxa: ett kort skaft och ett litet järnhuvud med svagt rundad egg, där skaftets ljusa ände med kilen syns ovanför huvudet, och en läderögla längst ner på skaftet.",
-   "rader": [
-    "....QQQ...",
-    "...QSSTQ..",
-    "..QHSRSTQ.",
-    "..EGQRSSTQ",
-    "..EGEQRSTQ",
-    ".EHE.QRTQ.",
-    ".EGE..QQ..",
-    "EHE.......",
-    "EGE.......",
-    "EFE.......",
-    "EEE.......",
-    ".pp......."
-   ],
-   "om": "Ritad för hand: Liten handyxa: ett kort skaft och ett litet järnhuvud med svagt rundad egg, där skaftets ljusa ände med kilen syns ovanför huvudet, och en läderögla längst ner på skaftet."
+   "om": "Ritad för hand ur former, bredvid flintyxan i samma vinkel."
   }
  ],
  "forra": {
-  "ritad": 1,
+  "ritad": 5,
   "rader": [
-   "....EGE....",
-   "...QQQQQQQ.",
-   "...QTSSSSSQ",
-   "...QSRSRSSQ",
-   "...QRRQQSSQ",
-   "..EHE..QRSQ",
-   "..EGE..QSTQ",
-   ".EHE...QRSQ",
-   ".EGE....QQ.",
-   "EHE........",
-   "EFE........",
-   "EE........."
+   "....QQQ...",
+   "...QTSSQ..",
+   "...QSSRSQ.",
+   "...EQSRSTQ",
+   "...EGQRSTQ",
+   "..EHEQRSTQ",
+   "..EGE.QRTQ",
+   ".EHE..QRTQ",
+   ".EGE.QRSTQ",
+   "EHE.QRSTQ.",
+   "EFE.QQQQ..",
+   "EE........"
   ]
  },
- "kommentar": "fem nya versioner utan förlaga som liknar flintyxan men är mer avancerade; inte tillräckligt lika flintyxan"
+ "kommentar": "ingen ser bra ut"
 }

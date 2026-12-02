@@ -26,6 +26,8 @@
       text: 'Ett plagg får gå upp till halsen: kragen och sjalen täcker halsen och hakan, men aldrig ansiktet.' },
     { id: 'mark', namn: 'Mark', ord: /^(hage|hagen|äng|ängen|slåtteräng|slåtterängen|åker|åkern|fält|fältet|ruta|rutan)$/i, kontroller: [], utom: ['olika'],
       text: 'En markruta fyller hela rutan, så versionerna skiljer sig i mönstret och inte i formen.' },
+    { id: 'farg', namn: 'Bara färgen', ord: /^$/, kontroller: [], utom: ['olika'],
+      text: 'Björn bad om en ny färgläggning med formen kvar, så versionerna skiljer sig bara i färgerna.' },
     { id: 'huvud', namn: 'På huvudet', ord: /huva|hatt|mössa|hjälm|luva|bonad|krona|krans|pannband|ögonlapp/i, kontroller: [], utom: ['huvudet'],
       text: 'Det som sitter på huvudet får täcka huvudet.' },
   ];

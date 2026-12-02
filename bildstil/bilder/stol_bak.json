@@ -24,7 +24,7 @@
   "EGFE......EGFE",
   "EEEE......EEEE"
  ],
- "ritad": 2,
+ "ritad": 4,
  "av": "för hand (programmeringschatten), API-krediterna slut",
  "pal": {
   "E": "#3f2415",
@@ -38,31 +38,52 @@
  },
  "versioner": [
   {
-   "ide": "Den valda stolen sedd bakifrån: ryggbrädans släta baksida överst, fårfällen på sitsen syns mellan de två bakre stolparna, sitsens bakre kant och de två raka bakbenen som skymmer frambenen.",
+   "ide": "Lägre bakifrån: ryggbrädan är närmast och når inte lika högt som framifrån; överst syns sitsens fäll bortom brädan, under brädans överkant fällen mellan stolparna, sitsens bakre slå och de två bakre benen.",
    "rader": [
     ".EEEEEEEEEEEE.",
-    ".EGGFGGGFGGFE.",
-    ".EGFGGFGGFGFE.",
-    ".EGGGFGGFGFFE.",
-    ".EEEEEEEEEEEE.",
-    "..EGEpqqpEFE..",
-    "..EGEqwqqEFE..",
-    "..EGEppqoEFE..",
-    ".EEGEEEEEEFEE.",
-    "EHGGHGGFGGGFFE",
-    "EFGGFGGFGFFFFE",
-    ".EEEEEEEEEEEE.",
-    "..EGE....EFE..",
-    "..EGE....EFE..",
-    "..EGE....EFE..",
-    "..EGE....EFE..",
-    "..EGE....EFE..",
-    "..EGE....EFE..",
-    "..EGE....EFE..",
-    "..EEE....EEE.."
+    ".EpqwqqpqqpoE.",
+    ".EopppopppooE.",
+    "EEEEEEEEEEEEEE",
+    "EHHHGHHHGHHGFE",
+    "EEEEEEEEEEEEEE",
+    "EHFEpqqpqpoEFE",
+    "EGFEqpqpqpoEFE",
+    "EHFEopppoooEFE",
+    "EEEEEEEEEEEEEE",
+    "EHFGHHGHGHGGFE",
+    "EEEEEEEEEEEEEE",
+    ".EGE......EFE.",
+    ".EGE......EFE.",
+    "EGE........EFE",
+    "EE..........EE"
    ],
-   "om": "Ritad för hand: Den valda stolen sedd bakifrån: ryggbrädans släta baksida överst, fårfällen på sitsen syns mellan de två bakre stolparna, sitsens bakre kant och de två raka bakbenen som skymmer frambenen."
+   "om": "Ritad för hand efter Björns kommentar (för hög bakifrån): 16 punkter hög mot 20 framifrån."
   }
  ],
- "kommentar": "samma stol som den valda (v1), sedd bakifrån"
+ "kommentar": "ja till första och andra. Stolen bakifrån ser inte bra ut",
+ "forra": {
+  "ritad": 3,
+  "rader": [
+   ".EEEEEEEEEEEE.",
+   ".EGGFGGGFGGFE.",
+   ".EHHHHHHHHHFE.",
+   ".EGGFGGGFGGFE.",
+   ".EEEEEEEEEEEE.",
+   ".EEGEqwqqEFEE.",
+   "EqEGEwqqpEFEoE",
+   "EpEGEqpqpEFEoE",
+   ".EEGEppqoEFEE.",
+   "EEEEEEEEEEEEEE",
+   "EHGGHGGFGGGFFE",
+   "EFGGFGGFGFFFFE",
+   ".EEEEEEEEEEEE.",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EGE....EFE..",
+   "..EEE....EEE.."
+  ]
+ }
 }

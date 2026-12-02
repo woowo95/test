@@ -31,37 +31,34 @@ function ljusKontur(B: Bild) {
   for (let y = 0; y < B.h; y++) for (let x = 0; x < B.w; x++) if (B.px[y * B.w + x] === 0 && (tom(x - 1, y) || tom(x + 1, y) || tom(x, y - 1) || tom(x, y + 1))) px[y * B.w + x] = BEN_LJUS;
   return { ...B, px };
 }
-// spjälan på figuren (steg B.36): två pinnar av gren med en remsa runt, på benet eller armen. En platshållare tills Björn valt i
-// bildstilen. Delen letas upp i figurens bild: den yttersta punkten innanför konturen på delens sida. Den som ligger under täcket
-// visar ingen
-const SPJAL = { pinne: FARGER.indexOf(farg('jord', 1)), remsa: FARGER.indexOf(farg('ben', 3)), ben: [14, 18], arm: [10, 13] };
+// spjälan på figuren (steg B.36, Björns val 3 i bildstilen, steg 15.7.1): en enda bred pinne av skalad gren framför benet eller
+// armen, bunden med två mörka läderremmar; bakifrån syns bara remmarna. Delen letas upp i figurens bild: den yttersta punkten
+// innanför konturen på delens sida, och benet är två punkter brett. Den som ligger under täcket visar ingen
+const SPJAL = { ljus: FARGER.indexOf(farg('senap', 3)), mork: FARGER.indexOf(farg('senap', 2)), rem: FARGER.indexOf(farg('jord', 0)), ben: [15, 18], arm: [10, 13] };
 function ritaSpjalor(B: Bild, delar: NonNullable<Skapad['spjala']>, l: Lage) {
   if (l.tacke || l.smabarn || l.ben === 'sitta') return;
   const at = (x: number, y: number) => l.ligga ? [y, x] as const : [x, y] as const, bredd = l.ligga ? B.h : B.w;
   const hojd = l.ligga ? B.w : B.h, v = (x: number, y: number) => { const [a, b] = at(x, y); return a < 0 || b < 0 || a >= B.w || b >= B.h ? -1 : B.px[b * B.w + a]; };
+  const satt = (x: number, y: number, c: number) => { if (v(x, y) < 0) return; const [a, b] = at(x, y); B.px[b * B.w + a] = c; };
   for (const d of delar) {
-    const ben = d.startsWith('ben'), hoger = l.rikt === 'bak' ? d.endsWith('H') : d.endsWith('V');
-    const [y0, y1] = ben ? SPJAL.ben : SPJAL.arm, mitt = Math.round((y0 + y1) / 2);
+    const ben = d.startsWith('ben'), hoger = l.rikt === 'bak' ? d.endsWith('H') : d.endsWith('V'), inat = hoger ? -1 : 1;
+    const [y0, y1] = ben ? SPJAL.ben : SPJAL.arm;
     for (let y = y0; y <= Math.min(y1, hojd - 2); y++) {
       let x = -1;
       for (let i = 0; i < bredd; i++) { const q = hoger ? bredd - 1 - i : i; if (v(q, y) > 0) { x = q; break; } }
       if (x < 0) continue;
-      const [a, b] = at(x, y); B.px[b * B.w + a] = y === mitt ? SPJAL.remsa : SPJAL.pinne;
-      if (y === mitt) { const [c, e] = at(x + (hoger ? -1 : 1), y); if (v(x + (hoger ? -1 : 1), y) > 0) B.px[e * B.w + c] = SPJAL.remsa; }
+      const inre = ben && v(x + inat, y) > 0 ? x + inat : x;
+      if (y === y0 || y === y1) { for (let q = Math.min(x, inre) - 1; q <= Math.max(x, inre) + 1; q++) satt(q, y, SPJAL.rem); continue; } // remmarna
+      if (l.rikt === 'bak') continue; // pinnen sitter framför
+      satt(x, y, SPJAL.ljus); if (inre !== x) satt(inre, y, SPJAL.mork);
     }
   }
 }
-// blodet på figuren (steg B.67, platshållare): en punkt i steg 1, fläckar i steg 2 och nästan hela figuren i steg 3. Den som
-// ligger under täcket visar bara det som sticker upp
-const BLODFARG = [FARGER.indexOf(farg('rost', 0)), FARGER.indexOf(farg('rost', 1))], BLODDEL = [0, 0.04, 0.24, 0.6];
-function ritaBlodig(B: Bild, niva: number, l: Lage) {
-  const del = BLODDEL[Math.min(3, niva)];
-  for (let y = 0; y < B.h; y++) for (let x = 0; x < B.w; x++) {
-    const uppifran = l.ligga ? x : y;
-    if (B.px[y * B.w + x] <= 0 || (l.tacke && uppifran > 8)) continue;
-    const v = Math.sin((l.ligga ? y : x) * 12.9898 + uppifran * 78.233) * 43758.5453, h = v - Math.floor(v);
-    if (h < del) B.px[y * B.w + x] = BLODFARG[h < del * 0.5 ? 0 : 1];
-  }
+// blodet på figuren (steg B.67; Björns val i bildstilen, steg 15.7.1): en punkt här och där i steg 1 och versionens mönster i steg 2
+// och 3 (KARNA.blodKarta, samma som i bildstilen). Den som ligger under täcket visar bara det som sticker upp
+const BLODFARG = [0, 1, 2].map(t => FARGER.indexOf(farg('rost', t as 0 | 1 | 2)));
+function ritaBlodig(B: Bild, niva: number, v: number, l: Lage) {
+  KARNA.blodKarta(B, niva, v, l.rikt, { ligga: !!l.ligga, tacke: !!l.tacke }, (t: number) => BLODFARG[t]);
 }
 const MAX = 3000; // så många bilder sparas; sedan börjar det om (personerna åldras och byter läge)
 const figurer = new Map<string, PIXI.Texture>(), portratt = new Map<string, string>();
@@ -74,7 +71,7 @@ export function figurTex(q: Skapad, l: Lage, vald: boolean, qNyckel = JSON.strin
   if (!t) {
     if (figurer.size > MAX) figurer.clear();
     const B: Bild = KARNA.kartFigur(q, l.rikt, l.ben, l.arm, { ligga: l.ligga, tacke: l.tacke, smabarn: l.smabarn });
-    if (q.blod) ritaBlodig(B, q.blod, l);
+    if (q.blod) ritaBlodig(B, q.blod, q.blodV ?? 0, l);
     if (q.spjala) ritaSpjalor(B, q.spjala, l);
     t = PIXI.Texture.from(canvasAv(vald ? ljusKontur(B) : B), { scaleMode: PIXI.SCALE_MODES.NEAREST });
     figurer.set(k, t);

@@ -4091,7 +4091,6 @@ PIX.rustning = PIX.ledarskap; PAL.rustning = PAL.ledarskap; PIX.lag = PIX.ledars
 PIX.i_hirdman = PIX.i_forsvarare; PAL.i_hirdman = PAL.i_forsvarare; PIX.i_edsbrytare = PIX.i_hycklare; PAL.i_edsbrytare = PAL.i_hycklare; // platshållare (steg 15.5.5): hirdmannen som försvararen, edsbrytaren som hycklaren
 PIX.lon = PIX.silver; PAL.lon = PAL.silver; PIX.i_tigger = PIX.i_fattig; PAL.i_tigger = PAL.i_fattig; // platshållare (steg 10.5.9 och 10.5.11): lönen som silvret, tiggaren som den fattige
 for (const k of ['slunga', 'horn', 'dryckeshorn']) { PIX[k] = PIX.benspade; PAL[k] = PAL.benspade; } // platshållare (system 8.7)
-PIX.jarnpilar = PIX.pilar; PAL.jarnpilar = PAL.pilar; // platshållare (steg 13.4.2)
 for (const pl of ['rustning', 'hjalm', 'prastdrakt', 'tecken', 'mask', 'mantel', 'byxor', 'mossa', 'snoskor', 'tunika', 'skjorta', 'kappa', 'sjal', 'halsband']) for (const m of ['kaninskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'radjursskinn', 'kohud', 'svinskinn', 'lader', 'lintyg', 'ylle', 'benband', 'tandband', 'fjaderband']) if (!KARTBILDER[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
 for (const pl of ['prastdrakt', 'mask', 'mantel', 'byxor', 'mossa', 'snoskor']) { PIX[`${pl}_vitskinn`] = PIX.rock_vitskinn; PAL[`${pl}_vitskinn`] = PAL.rock_vitskinn; } // de andra skinnplaggen av vitt harskinn i vitt (steg 10.7.22), platshållare
 for (const m of ['lader', 'lintyg', 'ylle']) for (const pl of ['rock', 'skor']) if (!PIX[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
@@ -4102,7 +4101,7 @@ PIX.ryggsack_lader = PIX.ryggsack_kaninskinn; PAL.ryggsack_lader = LADER_FARG(PA
 // bärselen (steg 13.2.3): platshållare med axelremmens form i materialets färger tills Björn valt en bild i bildstilen
 for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) { PIX[`barsele_${m}`] = PIX.axelrem_kaninskinn; PAL[`barsele_${m}`] = PAL[`axelrem_${m}`] ?? PAL[`rock_${m}`] ?? PAL.axelrem_kaninskinn!; }
 // barnkläderna (steg 13.2.4): platshållare med rockens bild i materialets färger tills Björn valt en bild i bildstilen
-for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) { PIX[`barnklader_${m}`] = PIX[`rock_${m}`] ?? PIX.rock_kaninskinn; PAL[`barnklader_${m}`] = PAL[`rock_${m}`] ?? PAL.rock_kaninskinn!; }
+for (const m of ['kaninskinn', 'vitskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'svinskinn', 'radjursskinn', 'kohud', 'lader']) if (!KARTBILDER[`barnklader_${m}`]) { PIX[`barnklader_${m}`] = PIX[`rock_${m}`] ?? PIX.rock_kaninskinn; PAL[`barnklader_${m}`] = PAL[`rock_${m}`] ?? PAL.rock_kaninskinn!; } // med en kartbild (Björns val, steg 15.7.1): den
 PIX.barnklader = PIX.barnklader_kaninskinn; PAL.barnklader = PAL.barnklader_kaninskinn;
 PIX.barsele = PIX.barsele_kaninskinn; PAL.barsele = PAL.barsele_kaninskinn;
 PIX.skor_lader = PIX.skor_kaninskinn; PAL.skor_lader = { ...PAL.skor_kaninskinn, G: '#5e3c24', H: '#7d5b40', W: '#987e62' };

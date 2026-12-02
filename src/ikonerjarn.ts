@@ -1,5 +1,6 @@
 // Pixelbilderna för myren och järnet (fas 12), platshållare i paletten med 16 punkter per ruta tills Björn valt bilder i
 // bildstilen. laggTillJarn anropas sist i ikoner.ts med dess register, så att bilderna finns som alla andra
+import { KARTBILDER } from './kartbilder';
 type Pix = Record<string, string[]>;
 type Pal = Record<string, Record<string, string>>;
 const BILDER: Record<string, { pix: string[]; pal: Record<string, string> }> = {
@@ -77,7 +78,8 @@ const BILDER: Record<string, { pix: string[]; pal: Record<string, string> }> = {
     pal: { d: '#7d5b40', Y: '#bdb39b', y: '#a0947d', e: '#5e3c24' } },
 };
 export function laggTillJarn(PIX: Pix, PAL: Pal) {
-  for (const [k, b] of Object.entries(BILDER)) { PIX[k] = b.pix; PAL[k] = b.pal; }
+  // det som har en godkänd kartbild (kartbilder.ts) har den som symbol (iRutan i ikoner.ts), som kolmilan och ringbrynjan (steg 15.7.1)
+  for (const [k, b] of Object.entries(BILDER)) if (!KARTBILDER[k]) { PIX[k] = b.pix; PAL[k] = b.pal; }
   PIX.vapensmide = PIX.svard; PAL.vapensmide = PAL.svard; // tekniken Vapensmide har svärdets bild
   // den låsta dörren (steg 12.5.6), platshållare: trädörren med en grå låsplåt av järn där handtaget sitter
   const plat = (r: string[], y0: number, x0: number) => r.map((rad, y) => y === y0 || y === y0 + 1 ? rad.slice(0, x0) + 'SS' + rad.slice(x0 + 2) : rad);

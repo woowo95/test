@@ -274,6 +274,58 @@ export const KARNA: any = (() => {
     };
   };
 
+  // ---------- blodet (steg B.67; Björns val i bildstilen, steg 15.7.1: alla versioner av Blodig och Genomblodig) ----------
+  // Varje person som blöder får en av versionerna (blodV, ett tal ur personen): ett mönster i porträttet (x, y på 64 × 64, ger
+  // rostens ton 0–2 eller undefined) och ett på kartfiguren (dx från figurens mitt, y, riktningen och höjden). Där blodet
+  // ligger på en mörk ton blir det en ton mörkare, så att formens skuggor syns igenom
+  const BLOD = (() => {
+    const slump = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+    // en droppe: en rund klick med radien r
+    const i = (x, y, l) => l.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r);
+    const strimma = (x, y, l) => l.some(([sx, y0, y1, b]) => y >= y0 && y <= y1 && Math.abs(x - sx - Math.sin(y * 0.4) * 0.8) <= b);
+    // figuren på kartan: stänket ur version 2 (Björn: "Blodet ser bra ut på minigubben i version 2")
+    const K2 = (dx, y, r) => slump(Math.round(dx) + (r === 'bak' ? 40 : 7), y) < (r === 'bak' ? 0.05 : 0.17) ? (slump(y, dx) < 0.4 ? 0 : 1) : undefined;
+    const rinner = (x, y) => slump(x, y) < 0.3 ? 0 : 1;
+    const P1 = (x, y) => strimma(x, y, [[22, 15, 44, 1], [25, 13, 33, 1.4], [28, 14, 25, 0.7], [27, 33, 46, 0.6]]) ? rinner(x, y) : y >= 46 && Math.hypot((x - 26) * 1.1, (y - 49) * 0.8) < 8 - slump(x, 0) * 2 || strimma(x, y, [[21, 52, 60, 1], [27, 52, 61, 1.2], [31, 52, 57, 0.6]]) ? 1 : undefined;
+    const P2 = (x, y) => i(x, y, [[18, 20, 1.6], [23, 24, 2.2], [27, 35, 1.6], [33, 33, 1.3], [36, 38, 2.4], [41, 35, 1.1], [42, 42, 1.4], [21, 30, 0.8], [30, 22, 0.9], [38, 22, 0.8], [46, 51, 3], [40, 55, 1.8], [51, 56, 2.2], [35, 52, 1.2], [44, 60, 1.5], [28, 57, 1.4], [54, 50, 1], [20, 54, 0.9]]) ? (slump(x, y) < 0.35 ? 0 : 1) : undefined;
+    const ruta = (d, y, l) => l.some(([a, b, c, e]) => d >= a && d <= b && y >= c && y <= e);
+    const portratt = {
+    2: [
+      // Porträttet ur version 1: blodet rinner från ett sår i hårfästet i strimmor ner över ansiktet, och en våt fläck
+      P1,
+      // Porträttet ur version 2: blodet har stänkt i droppar i en båge snett över ansiktet och bröstet. Figuren med st
+      P2,
+      // Ett sår i ögonbrynet: ett kort rött jack, och en strimma som rinner förbi ögat ner till käken; några droppar p
+      (x, y) => y >= 21 && y <= 25 && x >= 37 && x <= 44 && Math.abs(y - 23 - (x - 40) * 0.2) < 1.1 ? (slump(x, y) < 0.4 ? 0 : 1) : strimma(x, y, [[43, 24, 44, 0.9], [40, 24, 26, 0.5]]) ? rinner(x, y) : i(x, y, [[43, 48, 1.1], [41, 53, 1.3], [46, 56, 1.6], [38, 58, 1]]) ? 1 : undefined,
+      // Näsblod: två strimmor ur näsan över munnen och hakan, och små droppar som fallit på bröstet. Figuren med stänk
+      (x, y) => strimma(x, y, [[30.5, 37, 47, 0.8], [33.5, 37, 43, 0.6]]) ? rinner(x, y) : y >= 40 && y <= 41 && x >= 29 && x <= 35 ? 1 : i(x, y, [[31, 50, 1], [29, 54, 1.4], [34, 57, 1.1], [27, 60, 0.9]]) ? 1 : undefined,
+      // Ett sår ovanför örat: blodet har runnit nedför sidan av huvudet och halsen och gjort en fläck på axeln. Figure
+      (x, y) => i(x, y, [[17, 24, 2]]) ? (slump(x, y) < 0.5 ? 0 : 1) : strimma(x, y, [[16.5, 25, 42, 1], [19, 42, 50, 0.7]]) ? rinner(x, y) : y >= 51 && Math.hypot((x - 18) * 0.8, (y - 56) * 1.1) < 4.5 - slump(x, 1) * 1.5 ? 1 : undefined,
+],
+    3: [
+      // Ett sår i huvudet: blodet har täckt ena sidan av pannan, runnit i strimmor nedför kinden och gjort en stor flä
+      (x, y) => { if (x >= 17 && x <= 31 && y >= 13 && y < 20 + slump(x >> 1, 1) * 3) return slump(x >> 1, y >> 1) < 0.25 ? 0 : 1;
+        if (strimma(x, y, [[19, 20, 44, 1], [23.5, 21, 38, 0.8], [28, 21, 26, 0.6]])) return rinner(x, y);
+        if (y >= 48 && Math.hypot((x - 24) * 0.9, (y - 55) * 1.1) < 7.5 - slump(x >> 1, y >> 2) * 2.5) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
+        if (strimma(x, y, [[20, 58, 63, 0.8], [27, 59, 63, 0.9]])) return 0; },
+      // Blod ur näsan och munnen: den nedre delen av ansiktet är röd, och blodet har runnit i en lång fläck nedför brö
+      (x, y) => { if (y >= 38 + slump(x, 2) * 3 && y <= 47 && Math.abs(x - 32) < 6 - (y - 38) * 0.15) return slump(x >> 1, y >> 1) < 0.3 ? 0 : 1;
+        if (y >= 50 && Math.abs(x - 32 - Math.sin(y * 0.5)) < 7 - (y - 50) * 0.35 + slump(x >> 1, y >> 2) * 2) return slump(x >> 1, y >> 1) < 0.35 ? 0 : 1;
+        if (strimma(x, y, [[29, 47, 52, 0.6], [35, 47, 50, 0.6]])) return 1; },
+      // Ett sår i axeln: blodet har gjort axeln och överarmen röda och runnit i strimmor nedåt, och hen har torkat sig
+      (x, y) => { if (y >= 49 && Math.hypot((x - 46) * 0.85, y - 55) < 8 - slump(x >> 1, y >> 1) * 3) return slump(x >> 1, y >> 1) < 0.35 ? 0 : 1;
+        if (strimma(x, y, [[41, 56, 63, 0.9], [50, 58, 63, 1]])) return 1;
+        const t = (x - 39) / 7; if (t >= 0 && t <= 1 && Math.abs(y - (37 + t * 3)) < 1.2 * (1 - t * 0.6) && slump(x, y) > t * 0.5) return 1; },
+],
+    };
+    const karta = {
+      2: [K2, K2, K2, K2, K2],
+      3: [(dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return ruta(d, y, [[-3, -1, 1, 3]]) ? 1 : K2(dx, y, r);
+        if (ruta(d, y, r === 'sida' ? [[-2, -1, 1, 3], [-1, 0, 7, 10]] : [[-3, -2, 1, 4], [-4, -1, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (r === 'bak') return K2(dx, y, r);
+        if (ruta(d, y, r === 'sida' ? [[0, 1, 4, 4], [0, 1, 7, 11]] : [[-1, 0, 4, 5], [-2, 1, 7, 10], [-1, 0, 11, 12]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }, (dx, y, r) => { const d = Math.round(dx); if (ruta(d, y, r === 'bak' ? [[-5, -2, 7, 10]] : r === 'sida' ? [[0, 1, 7, 10]] : [[2, 5, 7, 11]])) return slump(d, y) < 0.3 ? 0 : 1; return K2(dx, y, r); }],
+    };
+    return { portratt, karta, slump, i, strimma, rinner, ruta, K2 };
+  })();
   // ---------- porträttet: mallarna (ritade, steg 5.2.2.2) och det som ritas utan en del: remmarna, blodet och ögonlappen ----------
   const RITA = {
     // mallens kropp: halsen i skugga under hakan med en ljusare kant till vänster, axlarna och bröstet i ljuset uppifrån
@@ -296,19 +348,34 @@ export const KARNA: any = (() => {
     },
     // skallen: överdelen av huvudet ner till ögonlinjen, densamma i alla mallar
     skalle(dk, G) { const inne = G.huvud('rund'); fyll(dk, (x, y) => y + 0.5 <= G.ey + 0.5 && inne(x, y), 'hud', [12, 6, 52, G.ey], { mitt: G.skugga }); },
-    // blodet i tre steg (steg B.67, platshållare): 1 strimman, 2 på ansiktet och kläderna, 3 genomblodig
-    blod(dk, G, niva) {
+    // blodet i tre steg (steg B.67): 1 strimman, 2 blodig och 3 genomblodig i en av versionerna (BLOD, Björns val), bara på
+    // det som redan är ritat (kt: lagren under blodet) och en ton mörkare på en mörk ton
+    blod(dk, G, niva, v = 0, kt = null) {
       if (niva >= 2) {
-        const k = kroppInne(G), h = G.huvud('rund'), s0 = G.K.axel0, flack = niva >= 3 ? 0.62 : 0.24;
-        const brus = (x, y) => { const v = Math.sin((x >> 1) * 12.9898 + (y >> 1) * 78.233) * 43758.5453; return v - Math.floor(v); };
-        for (let y = 12; y < 64; y++) for (let x = 8; x < 56; x++) {
-          if (y >= s0 ? !k(x, y) : !h(x, y)) continue;
-          const v = brus(x, y) + (y >= s0 ? 0 : x < 30 ? -0.1 : 0.12);
-          if (v < flack) dk.satt(x, y, v < flack * 0.4 ? 'rost0' : 'rost1');
+        const lista = BLOD.portratt[Math.min(3, niva)], f = lista[(v >>> 0) % lista.length];
+        for (let y = 2; y < 62; y++) for (let x = 2; x < 62; x++) {
+          const under = kt ? kt[y * 64 + x] : 'hud2'; if (!under) continue;
+          const t = f(x, y); if (t === undefined) continue;
+          dk.satt(x, y, 'rost' + Math.max(0, t - (/0$|^kol/.test(under) ? 1 : 0)));
         }
+        return;
       }
       punkter(dk, [[24, 17], [24, 18], [23, 19], [23, 20], [23, 21], [23, 22]], 'rost1'); dk.satt(22, 23, 'rost0');
       const nb = G.nasa[1] + 7; dk.satt(31, nb, 'rost1'); dk.satt(31, nb + 1, 'rost0'); dk.satt(36, G.mun[1] + 1, 'rost1');
+    },
+    // blodet på kartfiguren (B: figurens bild, px är palettens tal; F: palettens tal för rostens toner): steg 1 en punkt här och där,
+    // steg 2 och 3 versionens mönster. ligga: figuren ligger (bilden vriden), tacke: bara det som sticker upp över täcket
+    blodKarta(B, niva, v, rikt, { ligga = false, tacke = false } = {}, F = t => P.i('rost', t)) {
+      const lista = niva >= 2 ? BLOD.karta[Math.min(3, niva)] : null, f = lista ? lista[(v >>> 0) % lista.length] : null;
+      const w = ligga ? B.h : B.w, h = ligga ? B.w : B.h, r = rikt === 'vast' ? 'sida' : rikt;
+      for (let y = 0; y < B.h; y++) for (let x = 0; x < B.w; x++) {
+        const c = B.px[y * B.w + x], uy = ligga ? x : y, ux = ligga ? y : x;
+        if (c < 0 || (tacke && uy > 8)) continue;
+        let t;
+        if (f) { const dx = ux - w / 2; t = f(rikt === 'vast' ? -dx : dx, uy, r, h); }
+        else if (c > 0 && BLOD.slump(ux, uy) < 0.04) t = BLOD.slump(uy, ux) < 0.5 ? 0 : 1;
+        if (t !== undefined) B.px[y * B.w + x] = F(t);
+      }
     },
     ogonlapp(dk) { linje(dk, 34, 28, 18, 21, 'jord0'); linje(dk, 42, 28, 47, 26, 'jord0'); fyll(dk, ellips(38, 30, 4.5, 3.5), 'kol', [33, 26, 44, 34], { forskj: -1 }); },
     // axelremmen och ryggsäckens remmar i porträttet (steg 7.1.4, platshållare): remmen från höger axel ner mot bröstets
@@ -365,7 +432,7 @@ export const KARNA: any = (() => {
     for (const t of ['tatPanna', 'tatKind', 'tatHals']) if (D(t)) lagg('tatuering', dk => delen(dk, G, D(t), p, t)); // tatueringarna (steg 10.7.5)
     if (D('arr')) lagg('arr', dk => delen(dk, G, D('arr'), p, 'arr'));
     if (D('blamarke')) lagg('blamarke', dk => delen(dk, G, D('blamarke'), p, 'blamarke'));
-    if (p.blod) lagg('blod', dk => RITA.blod(dk, G, +p.blod || 1));
+    if (p.blod) lagg('blod', (dk, kt) => RITA.blod(dk, G, +p.blod || 1, p.blodV || 0, kt));
     lagg('ogon', dk => delen(dk, G, D('oga'), p, 'oga'), { maskbar: true });
     lagg('ogonbryn', dk => delen(dk, G, D('ogonbryn'), p, 'ogonbryn'));
     lagg('nasa', dk => delen(dk, G, D('nasa'), p, 'nasa'));
@@ -402,7 +469,7 @@ export const KARNA: any = (() => {
     if (!opt.bara) for (const id of [del.huvudbonad, p.ogonlapp ? 'ogonlapp' : null, ...p.forband]) if (id && DEL[id]?.maskar) DEL[id].maskar.forEach(z => masker.add(z));
     const B = bidragen(p, del, G, opt);
     for (const L of PR.lager) for (const b of B[L] || []) {
-      const dk = Duk(W, W); b.rita(dk);
+      const dk = Duk(W, W); b.rita(dk, kt); // kt: det som lagren under redan ritat (blodet ligger bara på det)
       for (let i = 0; i < dk.px.length; i++) {
         const v = dk.px[i]; if (!v) continue;
         let z = (b.maskbar || b.utom) ? G.zon(i % W, (i / W) | 0) : null;
@@ -798,5 +865,5 @@ export const KARNA: any = (() => {
   }
   const somUng = c => { const u = JSON.parse(JSON.stringify(c)); u.alder = 'ung'; u.del.frisyr = c.anlag.frisyr; if (u.kon === 'man') u.del.skagg = c.anlag.skagg; return u; };
 
-  return { PR, P, DEL, portratt, kartFigur, slumpFran, slumpPerson, barnAv, somUng, neutral, effektiva, radAv, mallAv };
+  return { PR, P, DEL, portratt, kartFigur, slumpFran, slumpPerson, barnAv, somUng, neutral, effektiva, radAv, mallAv, blodKarta: RITA.blodKarta };
 })();

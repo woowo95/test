@@ -15,8 +15,11 @@
   const lagg = (B, rader, x0, y0, villkor = () => true) => (rader || []).forEach((r, y) => [...r].forEach((ch, x) => { const c = idx(B.P, ch); if (c >= 0 && villkor(x, y)) B.satt(x0 + x, y0 + y, c); }));
 
   // kolonisten på kartan i en riktning med det som bärs
-  function figur(B, x0, y0, rikt, o) {
-    const F = window.BYBO ? window.BYBO(FRO, rikt, 'sta', o?.arm || 'hanga', null) : null; if (!F) return;
+  // ett barn utan kläder, huvudbonad, smycke och redskap (för det som barn bär, barn: true i filen), i barnmallens storlek
+  const BARN_FRO = 3; // ett barn utan rock, huvudbonad och redskap (valt genom att titta på dem)
+  const barnFigur = (rikt, arm) => window.SMABARN ? window.SMABARN(BARN_FRO, rikt, 'sta', arm, false) : null;
+  function figur(B, x0, y0, rikt, o, barn = false) {
+    const F = barn ? barnFigur(rikt, o?.arm || 'hanga') : window.BYBO ? window.BYBO(FRO, rikt, 'sta', o?.arm || 'hanga', null) : null; if (!F) return;
     F.plats = { ox: x0 + MF, oy: y0 + MF }; // var figuren står, för kontrollen (kontroll.js hitta)
     const har = (x, y) => { const fx = x - MF, fy = y - MF; return fx >= 0 && fy >= 0 && fx < F.w && fy < F.h && F.px[fy * F.w + fx] >= 0; };
     for (let x = 3; x < F.w - 3; x++) B.morka(x0 + MF + x, y0 + MF + F.h); // skuggan under fötterna
@@ -26,9 +29,10 @@
   }
   // porträttet med det som bärs (samma man som i svar/e-strid.js)
   const mannen = () => { const PR = window.PORTRATTEN; const m = PR.neutral('man'); m.alder = 'vuxen'; m.klader = { rock: 'harskinn', skor: true, balte: false }; return m; };
-  function portratt(B, x0, y0, o) {
+  const barnet = () => window.PORTRATTEN.neutral('barn'); // barnmallen utan kläder, för det som barn bär
+  function portratt(B, x0, y0, o, barn = false) {
     const PR = window.PORTRATTEN; if (!PR) return;
-    const Q = PR.portratt(mannen()); Q.plats = { ox: x0, oy: y0 };
+    const Q = PR.portratt(barn ? barnet() : mannen()); Q.plats = { ox: x0, oy: y0 };
     const bakgrund = (x, y) => Q.figur ? !Q.figur[y * Q.w + x] : (c => c >= 1 && c < 4)(Q.px[y * Q.w + x]);
     const inne = (x, y) => x >= 2 && y >= 2 && x < Q.w - 2 && y < Q.h - 2;
     for (let y = 0; y < Q.h; y++) for (let x = 0; x < Q.w; x++) { const c = Q.px[y * Q.w + x]; if (c >= 0) B.satt(x0 + x, y0 + y, c); }
@@ -48,7 +52,7 @@
       for (let k = 0; k < 4; k++) lagg(B, L, x0 + Math.floor(tw / 2) + k * lw, botten);
     } };
   }
-  function version(v, hopsatt = false) {
+  function version(v, hopsatt = false, barn = false) {
     const bilder = (v.bilder || []).filter(b => b.rader?.length), bars = !!(v.fram || v.sida || v.bak || v.portratt);
     const H = hopsatt && bilder.length ? hage(bilder) : null;
     const sw = bilder.reduce((s, b) => s + bredd(b.rader) + 4, 0) + (H ? H.w + 8 : 0), hojd = Math.max(20, ...bilder.map(b => b.rader.length), H ? H.h : 0);
@@ -59,8 +63,8 @@
       for (const b of bilder) { lagg(B, b.rader, x, fot - b.rader.length); x += bredd(b.rader) + 4; }
       if (H) { x += 4; H.rita(B, x, fot - H.h); x += H.w + 4; }
       if (!bars) return;
-      for (const r of rikt) { figur(B, x, fot - 20 - MF, r, v[r]); x += FW; }
-      if (v.portratt) portratt(B, w - 4 - 64, 4, v.portratt);
+      for (const r of rikt) { figur(B, x, fot - 20 - MF, r, v[r], barn); x += FW; }
+      if (v.portratt) portratt(B, w - 4 - 64, 4, v.portratt, barn);
     } };
   }
   // kolonisten och porträttet som rader, för frågan till API:t (bildstil/api/forslag.mjs)
@@ -73,14 +77,14 @@
   window.FORSLAGEN = {
     version,
     // kolonisten (26 × 32 med figuren i (6, 6)) och porträttet (64 × 64) som rader och PNG
-    underlag(rikt, arm = 'hanga') {
+    underlag(rikt, arm = 'hanga', barn = false) {
       const P = PAL;
-      if (rikt === 'portratt') { const B = Bild(64, 64, P); portratt(B, 0, 0, null); return { rader: rader(B), w: 64, h: 64 }; }
-      const B = Bild(FW, FH, P); figur(B, 0, 0, rikt, { arm }); return { rader: rader(B), w: FW, h: FH };
+      if (rikt === 'portratt') { const B = Bild(64, 64, P); portratt(B, 0, 0, null, barn); return { rader: rader(B), w: 64, h: 64 }; }
+      const B = Bild(FW, FH, P); figur(B, 0, 0, rikt, { arm }, barn); return { rader: rader(B), w: FW, h: FH };
     },
     // en version som PNG på gräset (skala gånger större), och under den sakerna i sitt sammanhang (bredvid en kolonist)
-    png(v, skala = 4, slag = []) {
-      const P = PAL, V = version(v, slag.includes('hopsatt')), B = markBild(V.w, V.h, P); V.rita(B, P, 0);
+    png(v, skala = 4, slag = [], barn = false) {
+      const P = PAL, V = version(v, slag.includes('hopsatt'), barn), B = markBild(V.w, V.h, P); V.rita(B, P, 0);
       let M = B; const S = (v.bilder || []).filter(b => b.rader?.length).map(b => KONTROLL.bildAvRader(b.rader)).sort((a, b) => b.w * b.h - a.w * a.h)[0];
       if (S && window.KONTROLL && S.w <= 96 && S.h <= 64) { const C = KONTROLL.iSpelet(S, P, slag), A = Bild(Math.max(B.w, C.w), B.h + 4 + C.h, P);
         for (let i = 0; i < A.px.length; i++) A.px[i] = P.i('kol', 0);
@@ -113,7 +117,7 @@
     // ett förslag (som det sparas) som ett kort, för kontrollen innan det sparas
     kort(d) {
       const hopsatt = Array.isArray(d.slag) ? d.slag.includes('hopsatt') : /^(staket|staketet|gärdsgård|gärdsgården|stängsel|stängslet|hägnad|hägnaden)$/i.test((d.namn || '').trim().split(/\s+/)[0]);
-      return { id: d.kort, namn: d.namn, slag: d.slag, typ: d.typ || 'tre', vad: d.vad, versioner: d.versioner.map(v => version(v, hopsatt)) };
+      return { id: d.kort, namn: d.namn, slag: d.slag, typ: d.typ || 'tre', vad: d.vad, versioner: d.versioner.map(v => version(v, hopsatt, !!d.barn)) };
     },
   };
   for (const d of Object.values(FORSLAG)) {

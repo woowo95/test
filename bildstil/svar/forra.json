@@ -34,6 +34,18 @@
   "kommentar": "detta får bli den lilla tornadon",
   "nar": "2026-11-04T13:43:31.016Z"
  },
+ "bild_barnklader_kaninskinn": {
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T22:54:11.092Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "porträttet ser konstigt ut och du har använt en modell på en vuxen person detta är kläder till ett litet barn",
+    "nar": "2026-11-30T21:15:33.252Z"
+   }
+  ]
+ },
  "bild_barsele_lader": {
   "svar": "3",
   "kommentar": "",
@@ -50,26 +62,36 @@
   "nar": "2026-11-20T14:19:55.236Z"
  },
  "bild_brunn": {
-  "svar": "1",
-  "kommentar": "det ser bra ut men gör brunnen större i jämförelse med en människa",
-  "nar": "2026-11-25T10:15:30.562Z",
+  "svar": "2",
+  "kommentar": "",
+  "nar": "2026-11-30T21:16:51.502Z",
   "tidigare": [
    {
     "svar": "1",
     "kommentar": "träställningen ser ut att stå bakom brunnen och inte på stenkonstruktionen som den ska. Gör repet tunnare",
     "nar": "2026-11-22T15:57:38.066Z"
+   },
+   {
+    "svar": "1",
+    "kommentar": "det ser bra ut men gör brunnen större i jämförelse med en människa",
+    "nar": "2026-11-25T10:15:30.562Z"
    }
   ]
  },
  "bild_drejskiva": {
-  "svar": "nej",
-  "kommentar": "alla versionerna är för lika varandra",
-  "nar": "2026-11-25T10:15:50.758Z",
+  "svar": "",
+  "kommentar": "använd min version",
+  "nar": "2026-11-30T21:17:28.264Z",
   "tidigare": [
    {
     "svar": "1",
     "kommentar": "gör 5 versioner av version 1. ta bort lerklumpen i mitten",
     "nar": "2026-11-22T15:58:16.978Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "alla versionerna är för lika varandra",
+    "nar": "2026-11-25T10:15:50.758Z"
    }
   ]
  },
@@ -92,13 +114,23 @@
  },
  "bild_hatt_halm": {
   "svar": "nej",
-  "kommentar": "version 1 ser bäst ut men den sitter fortfarande konstigt på huvudet",
-  "nar": "2026-11-25T10:06:26.238Z",
+  "kommentar": "ser fortfarande fult ut i porträttet",
+  "nar": "2026-11-30T22:54:27.693Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "den sitter för högt på huvudet.",
     "nar": "2026-11-22T15:52:18.745Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "version 1 ser bäst ut men den sitter fortfarande konstigt på huvudet",
+    "nar": "2026-11-25T10:06:26.238Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "nu är den ännu värre",
+    "nar": "2026-11-30T21:15:45.603Z"
    }
   ]
  },
@@ -152,14 +184,19 @@
   "nar": "2026-11-22T16:02:11.608Z"
  },
  "bild_jarnskold": {
-  "svar": "",
-  "kommentar": "sköldens symbol är väldigt snygg. Använd den som järnsköldet.",
-  "nar": "2026-11-25T10:08:00.312Z",
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-11-30T21:16:02.893Z",
   "tidigare": [
    {
     "svar": "",
     "kommentar": "texten är väldigt förvirrande och jag förstår inte vilken symbol jag väljer mellan",
     "nar": "2026-11-22T15:53:50.158Z"
+   },
+   {
+    "svar": "",
+    "kommentar": "sköldens symbol är väldigt snygg. Använd den som järnsköldet.",
+    "nar": "2026-11-25T10:08:00.312Z"
    }
   ]
  },
@@ -175,25 +212,45 @@
  },
  "bild_jarnyxa": {
   "svar": "nej",
-  "kommentar": "gör 5 nya versioner utan förlaga men som liknar flinyxan men mer avancerade",
-  "nar": "2026-11-25T10:17:48.314Z",
+  "kommentar": "ingen ser bra ut",
+  "nar": "2026-11-30T22:54:49.683Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "inte tillräckligt lika flintyxan",
     "nar": "2026-11-22T16:02:58.711Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "gör 5 nya versioner utan förlaga men som liknar flinyxan men mer avancerade",
+    "nar": "2026-11-25T10:17:48.314Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "ingen ser bra ut.",
+    "nar": "2026-11-30T21:18:09.823Z"
    }
   ]
  },
  "bild_kolmila": {
   "svar": "1",
-  "kommentar": "spara version 1. Prova att göra pinnar som håller upp kolet så som det görs på riktigt",
-  "nar": "2026-11-25T10:18:54.397Z",
+  "kommentar": "",
+  "nar": "2026-11-30T22:54:59.813Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "gör den svart så man ser kolet",
     "nar": "2026-11-22T16:03:10.442Z"
+   },
+   {
+    "svar": "1",
+    "kommentar": "spara version 1. Prova att göra pinnar som håller upp kolet så som det görs på riktigt",
+    "nar": "2026-11-25T10:18:54.397Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "prova igen. Version 1 fast med stockar som ligger uppe på den som går mot mitten",
+    "nar": "2026-11-30T21:18:29.958Z"
    }
   ]
  },
@@ -228,9 +285,16 @@
   "nar": "2026-11-22T15:54:38.266Z"
  },
  "bild_oljelampa": {
-  "svar": "nej",
-  "kommentar": "rikta en oljelykta istället",
-  "nar": "2026-11-25T10:19:09.881Z"
+  "svar": "3",
+  "kommentar": "",
+  "nar": "2026-11-30T21:18:43.383Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "rikta en oljelykta istället",
+    "nar": "2026-11-25T10:19:09.881Z"
+   }
+  ]
  },
  "bild_ost": {
   "svar": "",
@@ -255,38 +319,58 @@
   "nar": "2026-11-22T16:04:23.108Z"
  },
  "bild_ringbrynja_jarn": {
-  "svar": "2",
-  "kommentar": "använd denna versionen hur den syns på kartan. På porträttet är rutnätet lite för finmaskigt och den sitter konstigt i kragen",
-  "nar": "2026-11-25T10:09:19.084Z",
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-11-30T22:54:35.340Z",
   "tidigare": [
    {
     "svar": "",
     "kommentar": "rita 5 olika versioner i portsättet",
     "nar": "2026-11-22T15:54:55.783Z"
+   },
+   {
+    "svar": "2",
+    "kommentar": "använd denna versionen hur den syns på kartan. På porträttet är rutnätet lite för finmaskigt och den sitter konstigt i kragen",
+    "nar": "2026-11-25T10:09:19.084Z"
+   },
+   {
+    "svar": "",
+    "kommentar": "snyggt mönster. Men gör en v-urringning både i porträttet och på minigubben",
+    "nar": "2026-11-30T21:16:51.427Z"
    }
   ]
  },
  "bild_sag": {
-  "svar": "nej",
-  "kommentar": "gör dem rakare",
-  "nar": "2026-11-25T10:21:53.178Z",
+  "svar": "",
+  "kommentar": "min version",
+  "nar": "2026-11-30T21:20:36.340Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "gör 5 helt nya alternativ utan förlaga",
     "nar": "2026-11-22T16:04:39.462Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "gör dem rakare",
+    "nar": "2026-11-25T10:21:53.178Z"
    }
   ]
  },
  "bild_sang": {
-  "svar": "nej",
-  "kommentar": "du har inte följt min instruktion.",
-  "nar": "2026-11-25T10:22:20.759Z",
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T21:20:53.127Z",
   "tidigare": [
    {
     "svar": "3",
     "kommentar": "ta bort kudden efter som att det är ett eget föremål",
     "nar": "2026-11-22T16:05:05.050Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "du har inte följt min instruktion.",
+    "nar": "2026-11-25T10:22:20.759Z"
    }
   ]
  },
@@ -334,6 +418,18 @@
   "kommentar": "",
   "nar": "2026-11-25T10:24:07.309Z"
  },
+ "bild_stol_hall": {
+  "svar": "nej",
+  "kommentar": "den ser för hög ut bakifrån",
+  "nar": "2026-11-30T22:51:48.120Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "ja till första och andra. Stolen bakifrån ser inte bra ut",
+    "nar": "2026-11-30T21:09:36.714Z"
+   }
+  ]
+ },
  "bild_stol_sida": {
   "svar": "nej",
   "kommentar": "",
@@ -355,21 +451,33 @@
   "nar": "2026-11-22T16:08:45.704Z"
  },
  "bild_tunna": {
-  "svar": "nej",
-  "kommentar": "gör 6 nya versioner av tunnan behåll dom gamla",
-  "nar": "2026-11-25T10:24:30.235Z",
+  "svar": "",
+  "kommentar": "min version",
+  "nar": "2026-11-30T21:22:11.121Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "rita en enkel tunna som den ser ut idag.",
     "nar": "2026-11-22T16:08:58.918Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "gör 6 nya versioner av tunnan behåll dom gamla",
+    "nar": "2026-11-25T10:24:30.235Z"
    }
   ]
  },
  "bild_ullsax": {
-  "svar": "nej",
-  "kommentar": "ser inte ut som saxar",
-  "nar": "2026-11-25T10:24:41.952Z"
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T21:22:20.740Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "ser inte ut som saxar",
+    "nar": "2026-11-25T10:24:41.952Z"
+   }
+  ]
  },
  "bild_utedass": {
   "svar": "2",
@@ -456,6 +564,18 @@
   "kommentar": "",
   "nar": "2026-11-17T08:15:36.314Z"
  },
+ "f10_djurstorlek": {
+  "svar": "nej",
+  "kommentar": "ändra inte formen på björnen bara färgläggningen",
+  "nar": "2026-11-30T22:52:08.563Z",
+  "tidigare": [
+   {
+    "svar": "",
+    "kommentar": "bra storlekar men jag tror vi måste tänka om björnen lite. Den ser ut att vara ritad i en annan stil än dom andra djuren bara för att vi hade en förlaga när vi ritade den. Kan du göra den lite mindre plattt",
+    "nar": "2026-11-30T21:08:36.775Z"
+   }
+  ]
+ },
  "f10_egenskaper": {
   "svar": "nej",
   "kommentar": "Samma symboler som för människorna där det finns. Rita bara dem som tillkommer",
@@ -485,6 +605,18 @@
     "svar": "",
     "kommentar": "utgå från version 2 och 3 och gör 5 versioner av varje som jag kan välja mellan. Gör även 5 helt nya versioner utan förlaga",
     "nar": "2026-11-22T12:49:22.024Z"
+   }
+  ]
+ },
+ "f10_hast_storlek": {
+  "svar": "nej",
+  "kommentar": "rita 10 olika hästar. Som jag kan välja mellan istället. Ingen av dessa ser bra ut",
+  "nar": "2026-11-30T22:52:39.790Z",
+  "tidigare": [
+   {
+    "svar": "",
+    "kommentar": "bra storlek men jag är fortfarande inte riktigt nöjd med utseendet på hästen. Gör fler alternativ.",
+    "nar": "2026-11-30T21:07:57.409Z"
    }
   ]
  },
@@ -750,14 +882,19 @@
   "nar": "2026-11-22T12:50:32.603Z"
  },
  "f11_vagnsvrak": {
-  "svar": "nej",
-  "kommentar": "du har inte följt min instruktion",
-  "nar": "2026-11-25T09:59:52.464Z",
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T21:10:03.610Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "nu tog du vagnen från kartan som förlaga. Jag menade att du skulle ta vagnen så som den ser ut i byn som förlaga",
     "nar": "2026-11-22T12:49:57.310Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "du har inte följt min instruktion",
+    "nar": "2026-11-25T09:59:52.464Z"
    }
   ]
  },
@@ -784,14 +921,19 @@
   "nar": "2026-11-22T11:06:30.149Z"
  },
  "f12_roll_ledare": {
-  "svar": "nej",
-  "kommentar": "det ska vara en enkel kungakrona",
-  "nar": "2026-11-25T10:00:37.315Z",
+  "svar": "3",
+  "kommentar": "",
+  "nar": "2026-11-30T21:10:18.485Z",
   "tidigare": [
    {
     "svar": "nej",
     "kommentar": "försök hitta en befintlig symbol för ledarskap att återanvända",
     "nar": "2026-11-22T15:47:40.029Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "det ska vara en enkel kungakrona",
+    "nar": "2026-11-25T10:00:37.315Z"
    }
   ]
  },
@@ -818,9 +960,16 @@
   "nar": "2026-11-22T15:48:27.733Z"
  },
  "f12_sym_gaspa": {
-  "svar": "nej",
-  "kommentar": "gör en symbol på en ledsen clown",
-  "nar": "2026-11-25T10:01:40.550Z"
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T21:10:22.709Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "gör en symbol på en ledsen clown",
+    "nar": "2026-11-25T10:01:40.550Z"
+   }
+  ]
  },
  "f12_sym_hjul": {
   "svar": "3",
@@ -921,10 +1070,41 @@
    }
   ]
  },
+ "f13_blod2": {
+  "svar": "",
+  "kommentar": "ja till alla",
+  "nar": "2026-11-30T22:53:51.456Z",
+  "tidigare": [
+   {
+    "svar": "",
+    "kommentar": "1 och 2 är bra i porträttet men inte på minigubben. Gör också fler versioner vi kan lägga in. Blodet ser bra ut på minigubben i version 2 men inte porträttet",
+    "nar": "2026-11-30T21:14:45.482Z"
+   }
+  ]
+ },
+ "f13_blod3": {
+  "svar": "",
+  "kommentar": "ja till alla. Men gör fler versioner",
+  "nar": "2026-11-30T22:53:59.262Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "för överdrivet",
+    "nar": "2026-11-30T21:15:05.821Z"
+   }
+  ]
+ },
  "f13_cider": {
-  "svar": "nej",
-  "kommentar": "krukan ska vara exakt den krukan som finns i spelet redan",
-  "nar": "2026-11-25T10:05:14.379Z"
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-11-30T21:12:35.979Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "krukan ska vara exakt den krukan som finns i spelet redan",
+    "nar": "2026-11-25T10:05:14.379Z"
+   }
+  ]
  },
  "f13_dryckeshorn": {
   "svar": "1",
@@ -936,20 +1116,71 @@
   "kommentar": "",
   "nar": "2026-11-25T10:02:32.463Z"
  },
+ "f13_flintpil": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-11-30T22:52:44.422Z"
+ },
+ "f13_fyrfat_eld": {
+  "svar": "ja",
+  "kommentar": "",
+  "nar": "2026-11-30T21:08:50.415Z"
+ },
  "f13_graf": {
   "svar": "2",
   "kommentar": "",
   "nar": "2026-11-25T10:02:37.247Z"
  },
  "f13_jarnpilar": {
-  "svar": "",
-  "kommentar": "visa hur dem ser ut i jämförelse med flintapilarna",
-  "nar": "2026-11-25T10:03:13.886Z"
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T22:52:39.870Z",
+  "tidigare": [
+   {
+    "svar": "",
+    "kommentar": "visa hur dem ser ut i jämförelse med flintapilarna",
+    "nar": "2026-11-25T10:03:13.886Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "nej. Dem ser inte snygga ut. och flintapilarna borde bara visas som en pil när det inte ligger i en stack",
+    "nar": "2026-11-30T21:12:02.852Z"
+   }
+  ]
  },
  "f13_plog": {
-  "svar": "",
-  "kommentar": "visa hur den ser ut när den hänger på ett djur",
-  "nar": "2026-11-25T10:04:54.646Z"
+  "svar": "nej",
+  "kommentar": "den måste hängas på djuret bättre. Nu har du bara ritat plogen bakom djuret det ser konstigt ut",
+  "nar": "2026-11-30T22:53:28.796Z",
+  "tidigare": [
+   {
+    "svar": "",
+    "kommentar": "visa hur den ser ut när den hänger på ett djur",
+    "nar": "2026-11-25T10:04:54.646Z"
+   },
+   {
+    "svar": "nej",
+    "kommentar": "det ser inte alls bra ut gör om alla utan förlaga",
+    "nar": "2026-11-30T21:12:32.989Z"
+   }
+  ]
+ },
+ "f13_roll_rovare": {
+  "svar": "2",
+  "kommentar": "",
+  "nar": "2026-11-30T21:13:35.674Z"
+ },
+ "f13_spjala": {
+  "svar": "3",
+  "kommentar": "",
+  "nar": "2026-11-30T22:53:28.914Z",
+  "tidigare": [
+   {
+    "svar": "nej",
+    "kommentar": "dethär känns helt bortkopplat från hur det ser ut i spelet. Karaktären och kroppdelen finns inte i spelet",
+    "nar": "2026-11-30T21:13:28.189Z"
+   }
+  ]
  },
  "f13_surfisk": {
   "svar": "3",
@@ -957,9 +1188,16 @@
   "nar": "2026-11-25T10:03:55.388Z"
  },
  "f13_surkal": {
-  "svar": "",
-  "kommentar": "surkolen ligger kvar i kärlet där det gjordes. När kärlet är tomt återanvänds kärlet",
-  "nar": "2026-11-25T10:03:50.702Z"
+  "svar": "1",
+  "kommentar": "",
+  "nar": "2026-11-30T21:12:15.052Z",
+  "tidigare": [
+   {
+    "svar": "",
+    "kommentar": "surkolen ligger kvar i kärlet där det gjordes. När kärlet är tomt återanvänds kärlet",
+    "nar": "2026-11-25T10:03:50.702Z"
+   }
+  ]
  },
  "f13_torrappel": {
   "svar": "3",

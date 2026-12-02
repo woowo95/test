@@ -12,7 +12,7 @@ import { s as visad, uppgiftVid } from './lage';
 // en person i karaktärsskaparens form (skapare.js): kön, ålder, en del per sort, färgerna, humöret och det man bär
 export interface Skapad {
   kon: 'kvinna' | 'man'; alder: 'barn' | 'ung' | 'vuxen' | 'gammal'; del: Record<string, string | null>; hud: number; har: number; ogon: number;
-  humor: string; skonhet: number; forband: string[]; ogonlapp: boolean; sjuk: boolean; kyla: boolean; blod: number;
+  humor: string; skonhet: number; forband: string[]; ogonlapp: boolean; sjuk: boolean; kyla: boolean; blod: number; blodV?: number; // blodV: vilken version av blodet (steg 15.7.1)
   klader: { rock: string | null; skor: boolean; balte: boolean; axelrem?: boolean; ryggsack?: boolean; krokar?: number; byxor?: string; skjorta?: string }; lagen: Record<string, string>; lager: string[] | null; rynkor: number | null;
   spjala?: ('benV' | 'benH' | 'armV' | 'armH')[]; // spjälorna (steg B.36)
   anlag?: { skagg: string | null; frisyr: string | null };
@@ -80,7 +80,7 @@ function kropp(s: State, p: Person, del: Record<string, string | null>) {
   const forband = huvud.some(w => w.f) ? ['forband-huvud'] : [];
   if (huvud.some(w => !w.f && (w.k === 'blamarke' || w.k === 'krossar'))) del.blamarke = 'blamarke-1';
   const spjala = SPJALDELAR.filter(d => (p.skador ?? []).some(w => w.spala && w.d.endsWith(d.slice(-1)) && SPJALPA[d.slice(0, 3)].some(x => w.d.startsWith(x))));
-  return { ...spjala.length ? { spjala } : {}, humor, forband, ogonlapp: !!p.saknas?.some(d => d === 'ogaV' || d === 'ogaH'), sjuk: isSick(p, s.now) || blodSteg(p) >= 1 || (p.skador ?? []).some(w => infStadium(w) >= 2) /* blek av blodförlusten (steg 9.5.17) och av feber i ett sår (steg 9.5.24) */, kyla: p.warm < KROPP.kallt, blod: blodSyns(p) };
+  return { ...spjala.length ? { spjala } : {}, humor, forband, ogonlapp: !!p.saknas?.some(d => d === 'ogaV' || d === 'ogaH'), sjuk: isSick(p, s.now) || blodSteg(p) >= 1 || (p.skador ?? []).some(w => infStadium(w) >= 2) /* blek av blodförlusten (steg 9.5.17) och av feber i ett sår (steg 9.5.24) */, kyla: p.warm < KROPP.kallt, blod: blodSyns(p), ...blodSyns(p) ? { blodV: Math.floor(hash(p.id, 17, 3) * 997) } : {} };
 }
 // små barns porträtt (steg 10.2.54): barn upp till SMABARN.ar år har ett eget, enklare ansikte med få varianter (samma drag för
 // alla små barn och en av SMABARN.frisyrer frisyrer), medan hårfärgen och hudfärgen är barnets egna och följer med när det växer
@@ -199,5 +199,5 @@ export function handlarSkapad(s: State, namn: string, sex: 'm' | 'k', p?: Person
   return p ? buren(s, p, d) : d;
 }
 export function rovarSkapad(s: State, r: Person, humor: string): Skapad {
-  return { ...buren(s, r, gastSkapad(s, 'rovare', r.name, r.sex)), humor, blod: blodSyns(r) };
+  return { ...buren(s, r, gastSkapad(s, 'rovare', r.name, r.sex)), humor, blod: blodSyns(r), ...blodSyns(r) ? { blodV: Math.floor(hash(r.id, 17, 3) * 997) } : {} };
 }

@@ -1,46 +1,35 @@
 {
  "id": "ringbrynja_jarn",
- "w": 19,
- "h": 11,
- "rader": [
-  ".QQQQQQQQQQQQQQQQQ.",
-  "QTSTSTTQRRRQSTSTSRQ",
-  "QTTSTSTSQQQSTSTSRSQ",
-  "QSTSTSTTSTSTSTSRSRQ",
-  ".QQQTSTSTSTSTSRQQQ.",
-  "...QSRSRRSRRSRRQ...",
-  "...QRRRRRRRRRRRQ...",
-  "...QTSTSTSTSTSRQ...",
-  "...QSTSTSTSTSRSQ...",
-  "...QTSTSTSTSSRRQ...",
-  "...QQQQQQQQQQQQQ..."
- ],
  "ritad": 1,
- "av": "API:t (claude-opus-5-5), tre idéer",
+ "av": "API:t och Claude, ur Björns val i bildstilen (steg 15.7.1)",
+ "w": 14,
+ "h": 18,
+ "rader": [
+  "..QQQQQQQQQQ..",
+  ".QTSTQRRQTSRQ.",
+  "QTSTSTQQTSTSRQ",
+  "QSTQTSTSTSQSRQ",
+  "QTSQSTSTSTQRSQ",
+  "QSTQTSTSTSQSRQ",
+  "QTRQSTSTSRQRRQ",
+  "QSTQTSTSTSQSRQ",
+  "QTSQSTSTSRQRSQ",
+  "QSTQTSTSTSQSRQ",
+  "QTSQSTSTSRQRSQ",
+  "QQQQTSTSTSQQQQ",
+  "...QTSTSTSQ...",
+  "...QSTSTSRQ...",
+  "..QTSTQQSTRQ..",
+  "..QSTQ..QSRQ..",
+  ".QTSTQ..QSRSQ.",
+  ".QQQQQ..QQQQQ."
+ ],
  "pal": {
   "Q": "#233035",
   "R": "#3e5156",
   "S": "#61767a",
-  "T": "#8a9c9e",
-  "t": "#a14808",
-  "w": "#dad0bb"
+  "T": "#8a9c9e"
  },
- "om": "T-form som ligger utbredd men vikt på mitten: kroppen vikt så att nedre halvan ligger dubbelt, ärmarna ligger rakt ut åt sidorna som korta trubbiga stumpar, så att silhuetten blir ett brett T, 19 punkter brett och omkring 11 högt, sett snett ovanifrån. Ringväven ritas i skiffer2 och skiffer3 med ett tätt korn av ringar och skiffer0 som kontur, halsöppningen är en rund mörk öppning i skiffer0–skiffer1 vid bakkanten, och vikningen över magen syns som en tjockare kant på 2 punkter i skiffer1 tvärs över kroppen. Symmetrisk form längs mittlinjen, med ljusare vänster ärm och mörkare höger enligt ljuset. Ringbrynjan som ett brett T, 19 punkter brett och 11 högt. Ärmarna är korta trubbiga stumpar rakt ut åt sidorna (raderna 1–3), med ljusare ringkorn till vänster och mörkare till höger. Halsöppningen sitter vid bakkanten som en rund mörk öppning i skiffer0 och skiffer1. Vikningen över magen är ett band på 2 punkter i skiffer1 tvärs över kroppen, och under det ligger den dubbla nedre halvan i skiffer2 och skiffer3. Konturen är skiffer0 runt om och formen är symmetrisk längs mittlinjen. OBS: rad 4 råkade bli 20 tecken lång (en punkt för mycket) och behöver kortas till 19 innan bilden används. Granskningen: Rad 4 var inte symmetrisk. Höger ärms underkant gick ut till kolumn 18 och kroppens kontur saknades vid kolumn 15 (där låg S och R). Raden är nu en spegling av vänster sida: hörnet på kolumn 18 är genomskinligt, och kroppskonturen och ärmens underkant är skiffer0 på kolumnerna 15–17. Vikningens övre rad var slät skiffer1. Den har nu fått ett korn av skiffer2 och skiffer1, ljusare åt vänster, så att vikkanten läses som en tjockare kant med ljuset uppifrån vänster. Resten följer reglerna och idén och är oförändrat: storleken 19 × 11 är rimlig mot kolonisten för en hopvikt brynja, halsöppningen är centrerad, och ringkornet i skiffer2–skiffer3 med kontur i skiffer0 syns tydligt på gräset.",
- "vald": 2,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   ".QQQQQQQQQQQQQQQ.",
-   "QTSTSTRQQQRSRSRSQ",
-   "QSTSTSTRRRSRSRSRQ",
-   "QTQSTSTSRSRSRSQRQ",
-   "QSTQSTSTSRSRSQRRQ",
-   "QTSTQSTSRSRSQRSRQ",
-   "QSTSTQSRSRSQRSRRQ",
-   "QTSTSRSRSRSRSRSRQ",
-   "QRSRSRSRSRSRSRRRQ",
-   "QRQRQRQRQRQRQRQRQ",
-   ".Q.Q.Q.Q.Q.Q.Q.Q."
-  ]
- }
+ "om": "Samma maskor som förut, med en V-ringning i halsen: i porträttet går V:et ner mitt på bröstet med en mörk kant av ringar, och kragen runt halsen är borta. På kartan syns V:et framifrån som en liten spets under hakan och från sidan som en öppning fram vid halsen; bakifrån sitter brynjan som förut.",
+ "vald": 1
 }

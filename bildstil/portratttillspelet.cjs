@@ -34,7 +34,7 @@ ${blandning.join('\n')}
 export const KARNA: any = (() => {
 ${karna.join('\n')}
 ${arv.join('\n')}
-  return { PR, P, DEL, portratt, kartFigur, slumpFran, slumpPerson, barnAv, somUng, neutral, effektiva, radAv, mallAv };
+  return { PR, P, DEL, portratt, kartFigur, slumpFran, slumpPerson, barnAv, somUng, neutral, effektiva, radAv, mallAv, blodKarta: RITA.blodKarta };
 })();
 `;
 fs.writeFileSync(path.join(BS, '..', 'src', 'portrattkarna.ts'), text);
