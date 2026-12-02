@@ -1,8 +1,8 @@
 # Väntande tester
 
-## Fas 15 (commit 1ebadfac): sluttesterna körs nu i sju egna chattar i molnet
+## Fas 15 (commit 195f35df): sista varvet av sluttesterna körs i sju egna chattar i molnet
 
-- Scenarierna i fyra delar, nytt facit och `npm test`, likhet och `npm run balans -- 24 35`; `npm run jamfor -- 35 64 --mot 6dbfb39a` går på 10a74878 (steg 15.7.8). Raden tas bort när allt är grönt.
+- Scenarierna i fyra delar, nytt facit och `npm test`, likhet och `npm run balans -- 24 35` (steg 15.7.8). `npm run jamfor -- 35 64 --mot 6dbfb39a` hann inte klart inom molnets två timmar; den kan köras på Mac minin om Björn vill. Raden tas bort när allt är grönt.
 
 
 ## Steg 11.1.69 Gånganimationen (görs från MacBooken, med Mac minin)
