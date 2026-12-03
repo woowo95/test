@@ -602,6 +602,7 @@ export interface Styre {
   hanForbud?: boolean; // förbudet mot hån (steg 8.3.13); det gäller ledaren det handlade om och upphör när ledaren byts (fynd 491)
   tystnad?: { id: number; namn: string }; // den påbudet om tystnad gäller (steg 10.4.10)
   lyder?: number; // hur väl byn lyder påbuden (steg 15.4.3), räknat med styrets takt
+  andel?: number; // hur mycket ledarens påbud väger mot byns sed (pabudAndel), räknat med styrets takt (steg 16.1.78)
   fastaDag?: number; // den fastedag de troende fått tro för (steg 15.4.4)
   lagar?: Lag[]; nedrostat?: Record<string, number>; // lagarna och det som nyss röstats ned (system 8.4, lagar.ts)
 }
@@ -650,8 +651,12 @@ export function ledarVikt(s: State): { p: Person; w: number } | undefined {
 }
 
 // ---------- påbuden ----------
+// räknas med styrets takt och sparas (steg 16.1.78): valet läser det sparade talet
 export function pabudAndel(s: State) {
   if (!ledareOf(s) || !s.styre?.pabud) return 0;
+  return s.styre.andel ?? andelNu(s);
+}
+function andelNu(s: State) {
   return clamp(PAB.andel * (PAB.legBas + legitimitet(s).v) * (1 + PAB.rang * Math.max(0, s.seder.v.rang ?? 0)), 0, PAB.max);
 }
 // påbudet k: byns egen sed blandad med ledarens åsikt (som en sed, -1 till 1); utan ledare byns egen
@@ -1036,6 +1041,7 @@ export function stepStyre(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   if (!s.styre!.oppna.includes('natur') && (s.fallda ?? 0) > 0) oppnaSed(s, 'natur');
   if (!s.styre!.oppna.includes('rus') && ((s.stat?.rus_flugsvamp ?? 0) + (s.stat?.rus_bolmort ?? 0)) > 0) oppnaSed(s, 'rus'); // det första rusmedlet (steg 15.6.5)
   s.styre!.lyder = byLyder(s); // hur väl byn lyder påbuden (Påbud som säger inte, steg 15.4.3)
+  s.styre!.andel = andelNu(s); // påbudens andel (steg 16.1.78)
   fastaTro(s);
   missnojeTimme(s, h);
 }
