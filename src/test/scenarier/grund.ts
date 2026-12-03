@@ -323,7 +323,7 @@ SCENARIER.fackla = {
       ['på dagen släcks den och finns kvar', slackt],
       ['nästa natt tänds den igen', igen],
       [`efter ${SIM.FACKLA.brinnTim} timmar har den brunnit ut`, borta],
-      ['facklan kräver slaktbänken (talgen)', SIM.TEK.fackla.krav.includes('slaktbank')],
+      ['facklan kräver ingen teknik före (en gren och en näver, steg 16.1.11)', SIM.TEK.fackla.krav.length === 0],
     ];
   },
 };

@@ -42,7 +42,7 @@ export const UPPSATT = balans('uppsatt', {
   trosk: 1.5, // en plats där folk varit vakna i mörker så här många timmar (som avtar) blir ett behov att sätta upp en fackla
   avta: 0.99, // ... och timmarna avtar så här mycket varje timme (hälften på knappt tre dygn)
   nara: 1, // facklan tänds när någon vaken är inom dess ljus och så här många rutor till, eller ska dit
-  min: 20, // minuter att sätta upp en
+  min: 3, // minuter att sätta upp en (en liten sak, Arbetstider; steg 16.1.6)
   byPer: 0.5, // byn vill ha ljus över hela byn (steg 9.2.11): upp till så här många uppsatta facklor per invånare, där byn är mörk
 });
 
@@ -124,10 +124,12 @@ export function morkHumor(s: State, p: Person, h: number) {
 export const facklaHos = (s: State, p: Person) => tingOf(s).find(t => t.k === 'fackla' && t.tand === p.id);
 // det som brunnit sedan förra gången räknas av, för en fackla eller ett ljus som brinner tim timmar; true = den brann ut
 const brunnit = (s: State, u: { c: number; tandT?: number }, tim: number) => { u.c -= (s.now - (u.tandT ?? s.now)) / (tim * HOUR); u.tandT = s.now; return !(u.c > 1e-9); };
+// en fackla som brunnit ut räknas som förbrukad, i samma glidande medel som redskapen som slitits sönder (förrådsmålet, steg 16.1.5)
+function facklaBrann(s: State) { count(s, 'facklorBrunna'); const f = s.forbruk ??= {}; f['@fackla'] = (f['@fackla'] ?? 0) + 1; }
 // facklan räknas av; true = den brann ut
 function brinn(s: State, t: Ting) {
   if (!brunnit(s, t, FACKLA.brinnTim)) return false;
-  s.ting = tingOf(s).filter(x => x !== t); count(s, 'facklorBrunna');
+  s.ting = tingOf(s).filter(x => x !== t); facklaBrann(s);
   return true;
 }
 function slack(s: State, t: Ting) { if (!brinn(s, t)) { t.tand = undefined; t.tandT = undefined; } }
@@ -180,7 +182,7 @@ function tandEfter(s: State, u: Uppsatt | TalgLjus, behov: boolean) { if (behov)
 // det som brunnit sedan förra gången; true = den brann ut och är borta
 function brinnUppsatt(s: State, u: Uppsatt) {
   if (!brunnit(s, u, FACKLA.brinnTim)) return false;
-  s.uppsatta = (s.uppsatta ?? []).filter(x => x !== u); count(s, 'facklorBrunna');
+  s.uppsatta = (s.uppsatta ?? []).filter(x => x !== u); facklaBrann(s);
   return true;
 }
 const vaken = (q: Person) => !(q.task && ACTS[q.task.act]?.vila);

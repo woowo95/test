@@ -143,8 +143,8 @@ export const TEKNIK: Tek[] = [
   { id: 'skinnklader', rad: {varme:0.3}, namn: 'Skinnkläder', text: 'Skinn som sys ihop med rep av senor till en rock och ett par skor.', effekt: 'Den som har kläderna på sig fryser mindre.',
     omr: ['slakta', 'jakt', 'hantverk'], krav: ['kniv'], niva: 2, skill: 'somnad', tid: 2, episk: 'Efter många förstörda skinn drog {namn} på sig den första rock som byn hade sett.' }, // bara kniven (nivå 2); ingen kan den från början, men den kommer fort (steg B.77)
   // vattensäcken (steg 2.10.1): sys av skinn som kläderna. Man kommer på den när man ger vatten åt den som inte kan gå
-  { id: 'fackla', namn: 'Fackla', text: 'En käpp som klyvs i toppen, med torrt gräs och talg i klykan.', effekt: 'Den som går ut i mörkret tänder en fackla vid elden och ser vart den går.',
-    omr: ['jakt', 'hantverk'], krav: ['slaktbank'], niva: 3, tid: 4 },
+  { id: 'fackla', namn: 'Fackla', text: 'En gren som klyvs i toppen, med näver i klykan.', effekt: 'Den som går ut i mörkret tänder en fackla vid elden och ser vart den går.',
+    omr: ['jakt', 'hantverk'], krav: [], niva: 1, tid: 4 }, // lätt och snabb att göra (steg 16.1.11)
   { id: 'talt', rad: {varme:0.1}, namn: 'Tält', text: 'Fyra skinn sydda ihop och spända över grenar, bundna med rep.', effekt: 'På resorna sover fyra under tältet en natt i regn, snö och köld och tappar ingen ork.',
     omr: ['hantverk'], krav: ['skinnklader', 'ryggsack'], niva: 5, tid: 6, forsok: { vid: ['flatarbank'], skill: 'somnad', vad: 'hur man syr ett tält som håller vinden ute' }, episk: 'Vinden slet tältet av grenarna natt efter natt. Men {namn} sydde och spände om det tills det stod, och {hen} sov torr i regnet.' }, // steg 11.11.1
   { id: 'vattensack', namn: 'Vattensäck', text: 'Ett skinn som sys ihop till en säck och knyts med rep.', effekt: 'Man kan bära vatten till den som inte kan gå till vattnet.',

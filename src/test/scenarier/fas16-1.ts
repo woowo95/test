@@ -127,3 +127,58 @@ SCENARIER.nattarbete = {
     ];
   },
 };
+
+SCENARIER.tromang = {
+  text: 'Steg 16.1.10: inget tak för antalet troslärer. Hur många som finns samtidigt kommer ur hur tron sprids. En by med fyra levande troslärer kan få en femte',
+  kor: () => {
+    const s = createState(4, START);
+    while (living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen).length < 5) nyInvanare(s, 'k', 30);
+    const folk = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const typer = (Object.keys(SIM.TECKEN) as SIM.TeckenTyp[]).filter(k => k !== 'tolkning');
+    for (let i = 0; i < 5 && i < folk.length; i++) SIM.grunda(s, folk[i], typer[i % typer.length]);
+    const lev = (s.tron ?? []).filter(t => t.slut === undefined).length;
+    return [[`fem bybor grundar var sin tro och alla fem lever samtidigt (${lev}; ${folk.length} vuxna)`, lev === 5]];
+  },
+};
+
+// en by med 26 bybor som kan göra facklor, materialet m och 13 mörka platser där folk varit vakna (en facklas ljus isär),
+// körd från kl. 17 en natt till morgonen: hur många uppsatta facklor den har sedan och i snitt medan det är mörkt
+export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?: (s: SIM.State) => void) {
+  const s = createState(2, START); klockan(s, 17); tandEld(s, 40);
+  while (living(s).length < 26) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 25);
+  for (const q of living(s)) q.tek = { ...q.tek, fackla: 1 };
+  for (const [k, n] of Object.entries({ grenar: 40, ved: 60, ...m })) SIM.setAmount(s, k, n);
+  const e = SIM.eldXY(s, s.fire), mork = (s.morkPlats = {} as Record<number, number>);
+  let n = 0;
+  for (const dy of [-26, -13, 0, 13, 26]) for (const dx of [-26, -13, 0, 13, 26]) {
+    const x = e.x + dx, y = e.y + dy;
+    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y)) { mork[y * SIM.W + x] = 20; n++; }
+  }
+  const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla;
+  let morka = 0, summa = 0;
+  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; } }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
+  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), gjorda: s.stat?.facklorGjorda ?? 0, platser: n };
+}
+
+SCENARIER.fackelmal = {
+  lang: true,
+  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (UPPSATT.byPer gånger folket) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla',
+  kor: () => {
+    const ny = fackelNatt({ naver: 20 }), gammal = fackelNatt({ naver: 20 }, () => { SIM.REDSKAPMAL.fackla = () => 1; });
+    return [[`i mörkret står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.natt.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.natt.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.natt > gammal.natt]];
+  },
+};
+
+SCENARIER.fackellatt = {
+  lang: true,
+  text: 'Steg 16.1.11: facklan är lätt och snabb att göra: en gren och en näver på 2 minuter, och tekniken kräver ingenting och är på nivå 1. En by utan slaktbänk och talg gör facklor av grenar och näver och har efter en natt fler uppsatta facklor än med det gamla receptet (grenar, torrgräs och talg)',
+  kor: () => {
+    const t = SIM.TEKNIK.find(k => k.id === 'fackla')!, r = SIM.RECEPT.fackla as SIM.ReceptRad;
+    const ny = fackelNatt({ naver: 20, torrgras: 20 }), gammal = fackelNatt({ naver: 20, torrgras: 20 }, () => { r.av = { grenar: 1, torrgras: 1, talg: 1 }; r.min = 3; });
+    return [
+      [`receptet är en gren och en näver på 2 minuter (${JSON.stringify(r.av)}, ${r.min} min)`, JSON.stringify(r.av) === '{"grenar":1,"naver":1}' && r.min === 2],
+      [`tekniken kräver ingenting och är på nivå 1 (${t.krav.join(', ') || 'inget'}, nivå ${t.niva})`, t.krav.length === 0 && t.niva === 1],
+      [`utan talg står fler uppsatta facklor efter natten med det nya receptet (${ny.upp}, ${ny.gjorda} gjorda) än med det gamla (${gammal.upp}, ${gammal.gjorda} gjorda)`, ny.upp > gammal.upp],
+    ];
+  },
+};

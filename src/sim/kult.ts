@@ -225,7 +225,7 @@ function profetSteg(s: State, p: Person, h = 1) {
   if (!tr) return;
   p.profet = true; count(s, 'profet'); p.fame.push('Fick en syn');
   // en tro med en helig skrift (steg 10.6.3): profeten grundar oftare en ny tro, på en ny tolkning av kvädena, och synen flyttar skalorna mindre
-  if (rnd(s, 'tro', p) < profetTal(tr).nyTro && levande(s).length < TRO.takTro) {
+  if (rnd(s, 'tro', p) < profetTal(tr).nyTro) { // inget tak för antalet troslärer (steg 16.1.10)
     const t = `${p.name} fick en syn och lämnade ${troNamn(tr).toLowerCase()} för något nytt.`;
     log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
     p.tro = undefined; grunda(s, p, tr.skrift ? 'tolkning' : 'drom'); return;

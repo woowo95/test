@@ -35,7 +35,6 @@ export const ANDE = balans('andlighet', {
 export const TRO = balans('tro', {
   skalaBy: 4, // ... gånger chansen, styrkan och så här mycket, delat på de troende (steg 15.1.124)
   skalaSteg: 1, // en upplevelse hos en troende flyttar trons skala så här många steg (av 100) åt det håll raden i SKALOR säger (steg 13.9.5)
-  takTro: 4, // högst så många trosriktningar samtidigt i byn (steg 8.5.11)
   spridBy: 0.5, // så mycket ett samtal kan få den som tvivlar att byta tro (steg 8.5.12)
   // den första tron (steg 4.1.2.1, "Den första tron" i designdokumentet)
   grunda: 60, // så andlig måste den vara som tolkar ett tecken till en egen tro (chansen står i TECKENTAL)
@@ -366,7 +365,6 @@ export function tecken(s: State, p: Person, k: TeckenTyp, om?: string) {
   if (samma) { p.tro = samma.id; p.troStyrka = TRO.styrka; count(s, 'tro_samma'); log(s, `${p.name} såg samma tecken som ${samma.gnamn} och tror nu likadant.`, 'rel', [p.id, samma.grundare]); return; }
   grunda(s, p, k, om);
 }
-export const TRO_PROV = { utanTak: false }; // scenarierna som prövar många tecken i samma by
 // trons grundvärden ur tecknet d och grundaren p (fynd 195): vem som står bakom, vad den vill och skalorna, slumpen i den här ordningen
 function nyTro(s: State, p: Person, d: (typeof TDEF)[TeckenTyp], huvud: Pick<Tro, 'id' | 'grundare' | 'gnamn' | 't' | 'ar' | 'k' | 'om'>): Tro {
   return {
@@ -382,7 +380,6 @@ const gudBer = (form: 'ande' | 'gud', h: string, ar: number | undefined, tro: st
   : `Det började med ${h}${ar !== undefined ? `, år ${ar}` : ''}. Då visade sig ${namn} för dem som tror på ${liten(tro)}. ${namn} ser ut som en människa och råder över ${om}.`; // ett 'med att' blir ingen svenska (steg 15.1.118)
 export function grunda(s: State, p: Person, k: TeckenTyp, om?: string) {
   const d = TDEF[k], tron = (s.tron ??= []);
-  if (!TRO_PROV.utanTak && tron.filter(t => t.slut === undefined).length >= TRO.takTro) return; // högst några trosriktningar samtidigt (steg 8.5.11)
   const tr = nyTro(s, p, d, { id: tron.length + 1, grundare: p.id, gnamn: p.name, t: s.now, ar: yearNo(s), k, ...om ? { om } : {} });
   tron.push(tr);
   for (const sk of s.troSkalor ?? []) satSkala(s, tr, sk); // skalorna som redan låsts upp i byn
@@ -542,7 +539,6 @@ export function predika(s: State, a: Person, b: Person, r: Rel, kind: string, ga
 export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, fran?: string): Tro | undefined {
   const tron = (s.tron ??= []), finns = tron.find(t => t.slut === undefined && troNamn(t) === rt.namn);
   if (finns) return finns;
-  if (!TRO_PROV.utanTak && tron.filter(t => t.slut === undefined).length >= TRO.takTro) return undefined; // högst några trosriktningar samtidigt
   const typer = (Object.keys(TDEF) as TeckenTyp[]).filter(k => k !== 'tolkning'), k = typer[[...rt.namn].reduce((a, c) => a + c.charCodeAt(0), 0) % typer.length];
   const tr = nyTro(s, p, TDEF[k], { id: tron.length + 1, grundare: p.id, gnamn: p.name, t: s.now, ar: yearNo(s), k });
   tr.namn = rt.namn;
