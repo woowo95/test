@@ -1,7 +1,8 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.49).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, tandEld } from './hjalp';
+import { SCENARIER, klockan, nyInvanare, tandEld } from './hjalp';
+import { medTro } from './kultur';
 
 const { createState, living, HOUR } = SIM;
 
@@ -43,6 +44,30 @@ SCENARIER.samtalglest = {
     return [
       [`någon går fram och pratar bredvid en annan (${bredvid} gånger av 50)`, bredvid > 0],
       [`ingen utom samtalspartnern står närmare än ${SIM.TRANGSEL.isar} rutor där man ställer sig (${tatt} av ${par})`, tatt === 0],
+    ];
+  },
+};
+
+SCENARIER.nattliv = {
+  text: 'Steg 16.1.2: nattens fritid som dokumentet säger. Leken, bönen och besöket vid graven gäller också på natten, där det är ljust. En natt i en by med en eld, en tro och barn: barn leker vid elden och någon ber, och ingen går utanför byns område för det',
+  kor: () => {
+    const { s } = medTro(); klockan(s, 23); tandEld(s);
+    for (const k of ['m', 'k'] as const) nyInvanare(s, k, 6);
+    const n: Record<string, number> = {};
+    let ute = 0, alla = 0;
+    for (let i = 0; i < 40; i++) {
+      for (const p of living(s)) { Object.assign(p, { hunger: 0.9, rest: SIM.ageOf(p, s.now) < SIM.ALDER.hjalper ? SIM.VAL.nattVilaBarn : 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; }
+      SIM.tidyTools(s);
+      for (const p of living(s)) {
+        SIM.chooseTask(s, p); const t = p.task!;
+        n[t.act] = (n[t.act] ?? 0) + 1;
+        if (['leka', 'be', 'gravbesok'].includes(t.act)) { alla++; if (!SIM.iByn(s, t.tx, t.ty)) { ute++; if (process.env.FELSOK) console.log(t.act, t.tool, t.tx.toFixed(1), t.ty.toFixed(1), p.x.toFixed(1), p.y.toFixed(1), SIM.ljusAt(s, t.tx, t.ty).toFixed(2)); } }
+      }
+    }
+    return [
+      [`barn leker vid elden på natten (${n.leka ?? 0} gånger)`, (n.leka ?? 0) > 0],
+      [`någon ber på natten (${n.be ?? 0} gånger)`, (n.be ?? 0) > 0],
+      [`ingen går utanför byns område för leken, bönen eller graven (${ute} av ${alla})`, ute === 0],
     ];
   },
 };

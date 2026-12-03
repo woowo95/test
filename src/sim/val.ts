@@ -225,6 +225,7 @@ export const VAL = balans('val', {
   nattNar: 2, nattLangt: 8, nattBara: 0.5, nattBaraTim: 2, // de modiga går upp till Nar + Langt rutor för att bära in, med vikten Bara, i så många timmar
   nattVilaBarn: 1.5, // barnets sömnbehov, större än en full vila: på natten vill barnet sova med vikten nattVilaVikt gånger (1 − vilan / detta), och sover så länge vilan räcker upp till det (steg 15.1.46)
   nattSamtal: 0.4, nattPaus: 0.1, // vikten för att umgås vid elden och för att bara vila där
+  nattLek: 0.4, // vikten för barnets lek vid elden på natten (steg 16.1.2)
   // borden (steg 2.2.15)
   maltidMin: 20, maltidSpann: 10, // en måltid vid bordet
   ataMin: 3, // den som går till förrådet och äter stannar där så länge (steg 11.1.77)
@@ -1631,18 +1632,18 @@ export const FRITID: readonly FritidRad[] = [
     // besöket vid fängelsets dörr (steg 11.12.4): familj och vänner går dit och pratar
     vikt: c => (c.fb = besokVal(c.s, c.p))?.w ?? 0,
     gor: c => { const fb = c.fb!; set(c.v, 'besokFange', fb.why); c.v.spot = fb.spot; c.v.ref = fb.ref; c.v.dur = FANG.besokMin * MIN; return true; } },
-  { id: 'gravbesok', nar: 'dag', kraver: 'en grav eller en sänkt död man stod nära', ger: 'humör', drar: 'bandet till den döda', akt: ['gravbesok'],
+  { id: 'gravbesok', kraver: 'en grav eller en sänkt död man stod nära', ger: 'humör', drar: 'bandet till den döda', akt: ['gravbesok'],
     // besöket vid graven (steg 10.4.8): lusten är bandet till den döda
     vikt: c => (c.gb = gravbesokVal(c.s, c.p))?.w ?? 0,
-    gor: c => { const gb = c.gb!, v = c.v; set(v, 'gravbesok', gb.why); v.spot = gb.spot; v.ref = gb.vem; v.tool = gb.laga ? 'laga' : undefined; v.gava = gravGava(c.s, c.p, gb.b) || undefined; v.dur = gb.min * MIN; return true; } },
-  { id: 'be', nar: 'dag', kraver: 'en tro', ger: 'humör och tro', drar: 'andligheten', akt: ['be'],
+    gor: c => { const gb = c.gb!, v = c.v; if (!ljust(c, gb.spot)) return false; set(v, 'gravbesok', gb.why); v.spot = gb.spot; v.ref = gb.vem; v.tool = gb.laga ? 'laga' : undefined; v.gava = gravGava(c.s, c.p, gb.b) || undefined; v.dur = gb.min * MIN; return true; } },
+  { id: 'be', kraver: 'en tro', ger: 'humör och tro', drar: 'andligheten', akt: ['be'],
     // bönen (steg 8.5.2): lusten följer andligheten
     vikt: c => bonVikt(c.s, c.p),
     gor: c => {
       const { s, p, v } = c;
       if (viltBikta(s, p)) { set(v, 'be', BONER.bikt.text()); v.tool = 'bikt'; v.dur = BONER.bikt.min * MIN; return true; } // bikten (steg 8.6.9)
       const b = bonFritid(s, p);
-      if (!b) return false;
+      if (!b || !ljust(c, b.spot ?? p)) return false; // på natten där det är ljust (steg 16.1.2)
       set(v, 'be', BONER[b.id].text(s, p, b.o)); v.tool = b.id; v.spot = b.spot ?? { x: p.x, y: p.y }; v.dur = BONER[b.id].min * MIN; return true;
     } },
   // att skriva och att läsa (steg 10.6.5, skrift.ts): där det finns blad, bläck och ljus; på kvällen i ljuset vid elden
@@ -1691,6 +1692,10 @@ export const FRITID: readonly FritidRad[] = [
     if (!pr?.u || !ljust(c, pr.u.spot)) return false;
     projektVal(c.v, pr.u, c.why); return true;
   }, 'material och ett projekt'),
+  // leken på natten (steg 16.1.2): barnet leker vid elden i byn, där det är ljust, inte på lekplatsen ute
+  { id: 'leka', nar: 'natt', kraver: 'att vara barn och ljus vid elden', ger: 'lek och humör', drar: 'barnets lust att leka', akt: ['leka'],
+    vikt: c => vuxen(c) ? 0 : VAL.nattLek,
+    gor: c => { const { s, p, v } = c; let sp: { x: number; y: number } | undefined; for (let k = 0; k < 8 && !sp; k++) { const u = spotFor(s, 'beratta', p); if (iByn(s, u.x, u.y) && ljust(c, u)) sp = u; } if (!sp) return false; set(v, 'leka', lekText(s)); v.spot = sp; v.dur = (VAL.nattPrat + rnd(s, 'val', p) * VAL.nattPratSpann) * MIN; return true; } },
   { id: 'samtal', kraver: 'sällskap', ger: 'umgänge', drar: 'det saknade umgänget', akt: ['samtal'],
     // på natten sitter man med de andra vid elden; barnet dessutom mer ju mer umgänge det saknar, som på dagen (steg 15.1.46)
     vikt: c => c.natt ? VAL.nattSamtal + (vuxen(c) ? 0 : (1 - c.p.social) * VAL.umgasVikt) : (1 - c.p.social) * VAL.umgasVikt,
