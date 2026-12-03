@@ -2481,6 +2481,16 @@ SCENARIER.amnen = {
     const gral = a.prat?.k, gralB = b.prat?.m === a.id && b.prat?.k;
     SIM.samtalBorjar(); SIM.delade('plats', 'bar', 'bär och rötter'); SIM.delade('rykte', 'i_tjuv', 'Ask'); SIM.samtalAmne(t, a, b, 'småprat');
     const delat = a.prat?.k, text = SIM.pratText(t, a);
+    // synen, banret och ämbetet blir ämnen (steg 16.1.128): den som nyss sett en syn pratar om tron, den som skäms över byns
+    // baner om striden och den som förlorat sitt ämbete om lagarna
+    const nyss = (['tro', 'strid', 'lagar'] as const).map((amne, i) => {
+      const u = createState(5 + i, START); klockan(u, 12);
+      const c = living(u).find(x => SIM.ageOf(x, u.now) >= SIM.ALDER.vuxen && !u.people.some(y => y.mother === x.id || y.father === x.id))!, d = living(u).find(x => x !== c)!; // utan barn, som annars går före
+      if (i === 0) SIM.tanke(c, 'synGlad', u.now, { vad: 'flugsvamp', v: 0.05, tid: 6 * SIM.HOUR }); else if (i === 1) SIM.tanke(c, 'banerSkam', u.now, { v: -0.05, tid: 6 * SIM.HOUR }); else SIM.tanke(c, 'forloradePost', u.now);
+      const sett = new Set<string>(); // ämnet väljs med slump bland det som passar: i tjugo samtal kommer det upp
+      for (let m = 0; m < 20; m++) { u.now += SIM.MIN; SIM.samtalBorjar(); SIM.samtalAmne(u, c, d, 'småprat'); if (c.prat) sett.add(c.prat.k); }
+      return [amne, [...sett].join(' ')] as const;
+    });
     // den som tröstar står som den som tröstar också i den tröstades personruta (kodgenomgången 3.10.25)
     SIM.samtalBorjar(); SIM.samtalAmne(t, a, b, 'tröst');
     const trostA = SIM.pratText(t, a), trostB = SIM.pratText(t, b);
@@ -2490,6 +2500,7 @@ SCENARIER.amnen = {
     kor(v, 4 * 24, x => { if (n++ % 2 === 0) for (const p of living(x)) if (p.prat && x.now - p.prat.t < 60 * 1000 * 5) { sett.set(p.prat.k, SIM.pratText(x, p)); if (p.prat.i) ikoner.add(p.prat.i); } });
     const texter = [...sett.values()];
     return [
+      ...nyss.map(([amne, k]) => [`${amne === 'tro' ? 'den som nyss sett en syn' : amne === 'strid' ? 'den som skäms över byns baner' : 'den som förlorat sitt ämbete'} pratar om ${amne} (${k})`, k.split(' ').includes(amne)] as [string, boolean]),
       [`ett gräl handlar om grälet, hos båda (${text})`, gral === 'gral' && gralB === 'gral'],
       [`det som delades med högst prio blir ämnet (ett rykte före en plats)`, delat === 'rykte' && text.includes('Ask') && hel(text)],
       [`den som tröstade är densamma i bådas personruta (${trostA} / ${trostB})`, trostA === trostB && trostA.indexOf(a.name) < trostA.indexOf(b.name) && trostA.indexOf(a.name) >= 0],

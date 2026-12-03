@@ -3551,11 +3551,11 @@ const nara = (s: State, p: Person) => s.people.filter(q => alive(q) && q !== p &
 const NYSS: [AmneId, (s: State, p: Person) => string | undefined][] = [
   ['djur', (s, p) => { const d = (s.tamdjur ?? []).find(x => x.agare === p.id); return harTanke(p, ['mittDjurDog', 'fickUnge'], s.now) ? '' : d ? tamArt(d.art).ord[2] : undefined; }],
   ['sjukdom', (s, p) => { const q = [p, ...nara(s, p)].find(x => x.sjuk); return q?.sjuk ? SJUKDOMAR[q.sjuk.k].namn.toLowerCase() : harTanke(p, ['friskIgen'], s.now) ? '' : undefined; }],
-  ['strid', (s, p) => harTanke(p, ['vannSlagsmal', 'forloradeSlagsmal', 'drevBortRovare', 'slogsRovare', 'hotadRovare', 'klaradeVargar', 'anfollsVargar', 'anfollsBjorn', 'sagBjornSlass', 'falldeVildsvin', 'anfollsVildsvin'], s.now) ? '' : undefined],
-  ['tro', (s, p) => harTanke(p, ['badBon', 'hordeKvade', 'hordeSorgkvade', 'lasteHeliga', 'gavTron', 'tackade', 'halsadeElden', 'badForFodd'], s.now) ? '' : undefined],
+  ['strid', (s, p) => harTanke(p, ['vannSlagsmal', 'forloradeSlagsmal', 'drevBortRovare', 'slogsRovare', 'hotadRovare', 'klaradeVargar', 'anfollsVargar', 'anfollsBjorn', 'sagBjornSlass', 'falldeVildsvin', 'anfollsVildsvin', 'banerSkam', 'banerStolt'], s.now) ? '' : undefined],
+  ['tro', (s, p) => harTanke(p, ['badBon', 'hordeKvade', 'hordeSorgkvade', 'lasteHeliga', 'gavTron', 'tackade', 'halsadeElden', 'badForFodd', 'synGlad', 'synRadd'], s.now) ? '' : undefined],
   ['skord', (s, p) => harTanke(p, ['godSkord', 'missvaxt'], s.now) ? '' : undefined],
   ['fest', (s, p) => harTanke(p, ['gastabud', 'dansade', 'lyssnade', 'sagMatch', 'uppträdde'], s.now) ? '' : undefined],
-  ['lagar', (s, p) => harTanke(p, ['orattvisLag', 'straffad', 'frikandes'], s.now) ? '' : undefined],
+  ['lagar', (s, p) => harTanke(p, ['orattvisLag', 'straffad', 'frikandes', 'forloradePost'], s.now) ? '' : undefined],
   ['resor', (s, p) => { const q = nara(s, p).find(x => x.ute !== undefined); return q ? q.name : harTanke(p, ['komHem', 'sagStort'], s.now) ? '' : undefined; }],
   // järnet (steg 15.2.1): hen var med vid en blåsning som gav järn eller smidde något av järn, var med när byn sänkte något i
   // myren (det som sänktes), eller var med vid en kolning; tiden står i p.liv (livet i folk.ts)
