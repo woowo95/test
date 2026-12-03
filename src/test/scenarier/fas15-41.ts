@@ -185,7 +185,7 @@ SCENARIER.gravklader = {
 
 // rövarna och affärerna (steg 15.3.13)
 SCENARIER.rovaraffar = {
-  text: 'Steg 15.3.13: varubordet i en affär är en plats bland de andra som rövarna väljer mellan efter värdet, som förrådet och gravarna: de väljer ett rikt varubord framför en fattig hög i förrådet och en fattig grav, tar järnet där och lämnar graven',
+  text: 'Steg 15.3.13: varubordet i en affär är en plats bland de andra som rövarna väljer mellan efter värdet, som förrådet och gravarna: de väljer ett rikt varubord framför en fattig hög i förrådet och en fattig grav, tar järnet där och lämnar graven. Företaget har ingen kassa: ägarens silver ligger i förrådet, och är det värt mer än varubordet går rövaren dit (steg 16.1.70)',
   kor: () => {
     const s = SIM.createState(4, START); for (let i = 0; i < 12; i++) SIM.step(s, 300);
     s.stackar = []; s.ting = (s.ting ?? []).filter(t => t.bar !== undefined || t.hos !== undefined);
@@ -201,8 +201,23 @@ SCENARIER.rovaraffar = {
     let valtBord = false;
     for (let i = 0; i < 1500 && s.rovare; i++) { sover(); SIM.step(s, 2); if (s.rovare && SIM.rovarna(s, f).some(r => r.gast?.plats && Math.hypot(r.gast.plats.x - bx, r.gast.plats.y - by) < 0.01)) valtBord = true; }
     const kvar = s.stackar.filter(a => a.k === 'jarn' && a.x === bord.x && a.y === bord.y).reduce((n, a) => n + a.n, 0);
+    // ägarens silver ligger i förrådet, inte i någon kassa (steg 16.1.70): är det värt mer än varubordet går rövaren dit
+    const s2 = SIM.createState(4, START); for (let i = 0; i < 12; i++) SIM.step(s2, 300);
+    s2.stackar = []; s2.ting = (s2.ting ?? []).filter(t => t.bar !== undefined || t.hos !== undefined); s2.gravar = [];
+    const bord2 = medBank(s2, 'varubord'), ag2 = SIM.living(s2).find(p => SIM.ageOf(p, s2.now) >= SIM.ALDER.vuxen)!;
+    s2.stackar.push({ k: 'rep', n: 2, c: 1, x: bord2.x, y: bord2.y, ag: { [ag2.id]: 2 } }); // ett fattigt varubord
+    const z2 = SIM.zonesOf(s2)[0]; s2.stackar.push({ k: 'silver', n: 60, c: 1, x: z2.x, y: z2.y, ag: { [ag2.id]: 60 } }); // ägarens silver i förrådet
+    SIM.touch(s2); SIM.skickaRovare(s2, 2);
+    const f2 = s2.rovare!, zx = z2.x + z2.w / 2, zy = z2.y + z2.h / 2, b2x = bord2.x + (bord2.rot ? 0.5 : 1), b2y = bord2.y + (bord2.rot ? 1 : 0.5);
+    let valtForrad = false, valtBord2 = false;
+    for (let i = 0; i < 1500 && s2.rovare && !valtForrad; i++) {
+      for (const p of SIM.living(s2)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s2.now + SIM.HOUR, carry: 0, why: 'prov' };
+      SIM.step(s2, 2);
+      for (const r of s2.rovare ? SIM.rovarna(s2, f2) : []) { const pl = r.gast?.plats; if (pl && Math.hypot(pl.x - zx, pl.y - zy) < 0.01) valtForrad = true; if (pl && Math.hypot(pl.x - b2x, pl.y - b2y) < 0.01) valtBord2 = true; }
+    }
     return [
       [`rövarna väljer varubordet som plats att plundra (${valtBord})`, valtBord],
+      [`med ägarens silver i förrådet, värt mer än varubordet, går rövaren till förrådet (${valtForrad}, varubordet ${valtBord2})`, valtForrad && !valtBord2],
       [`rövarna tog järnet från varubordet (${JSON.stringify(f.tagit ?? {})}, ${kvar} av 10 kvar på bordet)`, (f.tagit?.jarn ?? 0) >= 1 && kvar < 10],
       ['och lämnade den fattiga graven', !!fattig.saker?.some(a => a.k === 'rolleka')],
     ];
