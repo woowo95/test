@@ -151,6 +151,9 @@ SCENARIER.ikoner = {
       for (const m of t.matchAll(/tecknet\('(sym_[a-z0-9_]+)'|\{(sym_[a-z0-9_]+)\}/g)) { const id = m[1] ?? m[2]; if (!KARTBILDER[id] && !bild.includes(`'${id}'`)) vantar.add(id); }
     }
     del.push(['emojier i panelerna', [...emojier]], ['panelernas symboler (utan bild och utan kort i valdelen)', [...vantar]]);
+    // matlagningen har matens symbol och slakten en kniv (steg 16.1.144)
+    const egna = ([['grilla', 'a_gott'], ['koka_mat', 'a_gott'], ['slakta', 'a_kniv'], ['avliva', 'a_kniv']] as [SIM.Act, string][]).filter(([a, k]) => SIM.actIkon(a) !== k || !hasIcon(k)).map(([a]) => a);
+    del.push(['matlagningen och slakten med egen symbol (a_gott, a_kniv)', egna]);
     return del.map(([namn, m]) => [m.length ? `${namn} utan symbol: ${m.join(', ')}` : `alla ${namn} har en symbol`, !m.length] as Koll);
   },
 };

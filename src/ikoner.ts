@@ -148,6 +148,7 @@ export const PAL: Record<string, Record<string, string>> = {
   a_tra: AKT,
   a_bygga: AKT,
   a_hantverk: AKT,
+  a_kniv: { w: '#dad0bb', a: '#8a9c9e', b: '#5e3c24' }, // platshållare (steg 16.1.144)
   a_bara: AKT,
   a_elda: AKT,
   a_leka: AKT,
@@ -219,6 +220,7 @@ export const PAL: Record<string, Record<string, string>> = {
   i_daligLakare: { a: '#dad0bb', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_scenBra: { a: '#bd753e', b: '#d8b25f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_scenDalig: { a: '#bdb39b', b: '#24201d', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
+  i_siare: { a: '#dad0bb', b: '#3e5156', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 16.1.127: platshållare, ögat
   i_skrivkunnig: { a: '#dad0bb', b: '#3e5156', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_from: { a: '#3e5156', b: '#d8b25f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 12.1.134: platshållare
   i_hycklare: { a: '#3e5156', b: '#d8b25f', o: '#24201d', z: 'rgba(36,32,29,.30)' }, // steg 15.1.127: platshållare, en orm
@@ -2339,6 +2341,17 @@ export const PIX: Record<string, string[]> = {
     '.wwwww..',
   ],
   // en klubba
+  // kniven: slakten (steg 16.1.144), platshållare
+  a_kniv: [
+    '......a.',
+    '.....aa.',
+    '....aw..',
+    '...aw...',
+    '..aw....',
+    '.bb.....',
+    'bb......',
+    'b.......',
+  ],
   a_hantverk: [
     '.wwwww..',
     '.wwwww..',
@@ -3149,6 +3162,24 @@ export const PIX: Record<string, string[]> = {
     '....oooaaooozz..',
     '.....zoooozzz...',
     '.......zzzz.....',
+  ],
+  i_siare: [ // steg 16.1.127: platshållare, ögat som ser det som kommer
+    '................',
+    '................',
+    '................',
+    '.....oooooo.....',
+    '...ooaaaaaaoo...',
+    '..oaaaabbaaaao..',
+    '.oaaaabbbbaaaao.',
+    'oaaaaabobbaaaaao',
+    'oaaaaabbbbaaaaao',
+    '.oaaaabbbbaaaao.',
+    '..oaaaabbaaaao..',
+    '...ooaaaaaaooz..',
+    '.....oooooozz...',
+    '................',
+    '................',
+    '................',
   ],
   i_skrivkunnig: [ // steg 12.1.134: platshållare
     '................',
