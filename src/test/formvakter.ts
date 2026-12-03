@@ -101,6 +101,9 @@ export const FORM_MATA = `({ pal, form, flik, mobil, topp }) => {
         const x = rgb(v); if (x && x.a > 0.5 && !P.has(tal(x)) && (k !== 'färgen' || egenText)) larm('palett', el, k + ' #' + tal(x).toString(16).padStart(6, '0'));
       }
       // knappar
+      // länkarna i panelerna (a, data-visa och data-id, steg 16.1.46) mäts på höjden: bredden är textens
+      const lank = el.tagName !== 'BUTTON' && el.getAttribute('role') !== 'button' && !!el.closest('.panelkropp') && (el.tagName === 'A' || el.hasAttribute('data-visa') || el.hasAttribute('data-id'));
+      if (lank) { const min = mobil ? form.fingerMobil : form.finger; if (r.height < min) larm('finger', el, Math.round(r.width) + ' × ' + Math.round(r.height) + ' punkter'); }
       if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
         const min = mobil ? form.fingerMobil : form.finger;
         if (Math.min(r.width, r.height) < min) larm('finger', el, Math.round(r.width) + ' × ' + Math.round(r.height) + ' punkter');

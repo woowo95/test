@@ -103,6 +103,7 @@ header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; h
 /* listan har kartrutornas mörka bakgrund (steg 12.1.161), så att den går att läsa mot snön och den ljusa marken */
 .owned { position: absolute; left: 10px; top: 12px; width: 120px; max-height: calc(100% - 136px); display: block; overflow-y: auto; background: rgba(36, 32, 29, 0.82); color: #dad0bb; text-shadow: 0 1px 1px #24201d; border-radius: 4px; padding: 4px 7px; font-size: 12px; line-height: 1.4; scrollbar-width: thin; }
 /* med fingret (mobilen, plattan): större siffror som går att läsa (steg 12.1.161) */
+@media (pointer: coarse) { .konstigrad .konstig, .phuvud .oga, .grafallt { min-width: 44px; min-height: 44px; } .panelkropp a, .panelkropp [data-visa], .panelkropp [data-id] { padding-block: 8px; } } /* minst ett finger stort (steg 16.1.46) */
 @media (pointer: coarse) { .owned { width: 136px; font-size: 14px; max-height: calc(100% - 150px); } .owned .n, .forradlista .n { font-size: 15px; font-weight: 700; } }
 .owned h4 { margin: 0 0 3px; font-size: 16px; opacity: 0.8; font-family: var(--display); font-weight: 400; }
 .owned .forradrub { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; text-shadow: inherit; } /* rubriken öppnar förrådets flik (steg 11.1.6) */
