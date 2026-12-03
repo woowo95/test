@@ -119,8 +119,10 @@ function gravidRad(p: Person) {
   const nar = tim < 1 ? 'inom en timme (inom en halv månad i spelet)' : `om ungefär ${tim} ${tim === 1 ? 'timme' : 'timmar'} (${man} ${man === 1 ? 'månad' : 'månader'} i spelet)`;
   return `<h3>Väntar barn</h3><dl class="kv"><dt>${iconImg('s_barn', 12)} Graviditeten</dt><dd>${bar(d)}<span>${Math.round(d * 100)} %</span></dd></dl><p class="muted">Barnet väntas ${esc(nar)}.</p>`;
 }
-function halsaKort(p: Person) {
-  const n = skadeLista(p, s.now).length, l = halsaLage(p, s.now);
+// läker visas bara när något läker: hälsan under full (steg 16.1.26). Simuleringen (halsaLage) ändras inte
+export const visatLage = (p: Person, now: number) => { const l = halsaLage(p, now); return l === 'laker' && p.health >= 1 ? undefined : l; };
+export function halsaKort(p: Person) {
+  const n = skadeLista(p, s.now).length, l = visatLage(p, s.now);
   const lage = l === 'svalt' ? 'svälter' : l === 'frys' ? 'fryser' : l === 'torst' ? 'törstar' : l === 'laker' ? 'läker' : '';
   return [n ? `${n} ${n === 1 ? 'skada' : 'skador'}` : '', lage, gravidText(p)].filter(Boolean).join(' · ') || 'Frisk';
 }
@@ -290,7 +292,7 @@ function behovHtml(p: Person) {
   const vila: Orsak[] = [{ namn: VILA[vs], v: KROPP[vs] }, ...trott ? [{ namn: 'Trött av brist på energi', v: trott }] : [], ...gammal ? [{ namn: 'Tröttnar fortare med åldern', v: gammal }] : [], ...tak ? [{ namn: tak === 'restBadd' ? 'Sover i en halmbädd' : tak === 'restGolv' ? 'Sover på golvet i ett hus' : 'Sover under tak', v: KROPP[tak] * takEffekt(s, p, tak) }] : [],
     ...v.heat > KROPP.eldNara ? [{ namn: 'Slappnar av vid elden', v: fh.comfort * v.heat }] : [],
     ...p.warm > KROPP.extremVarm ? [{ namn: 'Slut av hettan', v: -KROPP.varmTrott * (p.warm - 1) }] : []]; // samma delar som needsStep i steg.ts
-  const hl = halsaLage(p, now);
+  const hl = visatLage(p, now);
   const halsaDelar: Orsak[] = [...hl === 'svalt' ? [{ namn: 'Svälter', v: -1 / KROPP.svaltTim }] : hl === 'frys' ? [{ namn: 'Fryser farligt', v: -1 / KROPP.frysTim }] : hl === 'torst' ? [{ namn: 'Törstar ihjäl', v: -1 / TORST.tomTim }] : hl === 'laker' ? [{ namn: 'Mätt, otörstig och frisk: läker', v: 1 / KROPP.lakerTim }] : [],
     // kroppen (steg 2.5.1): blodet som rinner ut, och det som håller hälsan nere
     ...blodning(p) > 0 ? [{ namn: 'Blöder', v: -blodning(p) }] : [],

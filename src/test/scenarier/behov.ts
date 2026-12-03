@@ -1,4 +1,6 @@
 // Scenarier. Behov och val: behov, ved, aktivitet och fritid.
+import { halsaKort } from '../../ui/flikar/person';
+import { setByn } from '../../ui/lage';
 import { Person, createState, getRel, step, living, temperature, nyKalender, amountOf, bordPlats, bordSlag, ryms, isLight, T, FOOD, ageOf, getMap, HOUR, W, tileOf, stat, bynsMitt, gain, takeFuel, ownsAmount, addTo, setAmount, needLadder, MAT, ownFor, takeMaterial, getable, fuelFor, DELA, spar, isWork, ACTS, groundOf, varmeDelar, nyVarme, varmeRaknas, addTool, chooseTask, iSkugga, KROPP, spotFor, shoreOf, torstDelar, drickPlats, areaOf, halsaLage, describe, halsaSteg, skada, blodning, halsa, rorlighet, workRate, OLYCKOR, Act, GANG, HALSA, kanGa, kroppFaktor, hemma, skadeLista, skadeText, delSkada, FORMAGOR, smarta, handighet, NARINGAR, NARING, naringOf, naringNu, naringSjunker, mattnad, sjunker, bristGrad, bristSteg, berattaBrist, onskan, matOrdning, takeFood, vilaTim, skorbjugg, NARINGBAL, DODSORSAKER, converse, Naring, STATIONER, TEKNIK, tingOf, vaderNu, type Task } from '../../sim';
 import { medvetande } from '../../sim/halsa';
 import { BIN } from '../../sim/bin';
@@ -879,6 +881,7 @@ SCENARIER.halsoflik = {
     const s = createState(5, START);
     const p = living(s)[0];
     Object.assign(p, { hunger: 1, torst: 1, health: 1, blod: 1, rest: 1, skador: undefined });
+    setByn(s); p.sjuk = undefined; const friskKort = halsaKort(p), friskLage = halsaLage(p, s.now); p.health = 0.8; const lakerKort = halsaKort(p); p.health = 1; // läker bara när något läker (steg 16.1.26)
     const hel = skadeLista(p, s.now).length === 0 && Object.values(FORMAGOR).every(f => f.delar(p).length === 0) && delSkada(p, 'huvud') === 0;
     skada(s, p, 'handH', 'skarsar', 0.4, 'olycka', ''); skada(s, p, 'benV', 'benbrott', 0.8, 'olycka', '');
     const [sar, brott] = skadeLista(p, s.now);
@@ -906,6 +909,7 @@ SCENARIER.halsoflik = {
     const text = skadeText(p, s.now);
     return [
       ['den som är hel har inget i listan och inget som sänker förmågorna', hel],
+      [`en frisk med full hälsa visas som Frisk (${friskKort}), med 80 % hälsa som ${lakerKort}; simuleringen säger fortfarande ${friskLage}`, friskKort === 'Frisk' && lakerKort === 'läker' && friskLage === 'laker'],
       [`ett skärsår blir en rad: ${sar.tecken} ${sar.namn}, ${sar.grad}, blöder, ${sar.gar}`, sarRad],
       [`ett benbrott blir en rad: ${brott.tecken} ${brott.namn}, ${brott.grad}, ${brott.gar}`, brottRad],
       [`delarna i figuren får färg av hur skadade de är (benet ${delSkada(p, 'benV').toFixed(2)}, handen ${delSkada(p, 'handH').toFixed(2)})`, farg],
