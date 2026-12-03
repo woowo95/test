@@ -326,7 +326,10 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .panelkropp { container-type: inline-size; } .sedvag .vagliten { display: none; } @container (max-width: 320px) { .sedvag .vagstor { display: none; } .sedvag .vagliten { display: block; } } /* vågen krymper i en smal ruta (kommentaren stängd i steg 15.1.52) */
 .sedvag .sedord:last-child { text-align: right; }
 .sedvag .vag { display: inline-flex; align-items: center; gap: 2px; }
-.sedformat { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 4px; font-size: 12px; } /* det som format seden, under vågen (steg 9.2.5) */
+/* en bruten rad av saker (steg 16.1.106): raderna jämnas ut (text-wrap: balance) så att ingen sak står ensam på en sista rad; delarna
+   är inline-flex med marginal i stället för gap */
+.radjamn { display: block; text-align: center; text-wrap: balance; } .radjamn > * { display: inline-flex; vertical-align: middle; margin: 2px 4px; }
+.sedformat { margin-top: 4px; font-size: 12px; } /* det som format seden, under vågen (steg 9.2.5), i jämna rader (.radjamn) */
 .sedlista { margin-top: 6px; cursor: auto; } .sedlista ul { list-style: none; margin: 0; padding: 0; } /* det som drar seden, utfällt (steg 9.2.66) */
 .sedlista li { display: flex; gap: 6px; align-items: flex-start; padding: 2px 0; border: 0; font-size: 13px; } .sedlista li > span { min-width: 0; overflow-wrap: anywhere; }
 .sedupp { display: inline-flex; align-items: center; gap: 3px; } .sedupp b { font-weight: 400; letter-spacing: -2px; }

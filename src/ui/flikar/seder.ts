@@ -50,12 +50,12 @@ const radenFor = (alla: Rad[], k: Sed) => alla.filter(r => Math.abs(r.d[k]) >= 0
 export function sedFormat(k: Sed, alla = sedRader()) {
   const rader = radenFor(alla, k);
   if (!rader.length) return '';
-  return `<div class="sedformat">${rader.map(r => {
+  return `<div class="sedformat radjamn">${rader.map(r => {
     const d = r.d[k], m = Math.abs(d), pil = (d > 0 ? tecknet('sym_pil_hoger', '→') : tecknet('sym_pil_vanster', '←')).repeat(m >= 0.15 ? 3 : m >= 0.05 ? 2 : 1), mot = d > 0 ? SEDER[k].pos : SEDER[k].neg;
     // talet efter pilarna är styrkan, hur starkt det drar (steg 16.1.39); hur många som minns det står i förklaringen
     const styrka = Math.max(1, Math.round(m * 100)), text = `${radNamn(r)}: drar mot ${mot.toLowerCase()} (${styrka} av 100)${r.lagg ? '' : `, ${r.n} minns det`}`;
     return `<span class="sedupp" title="${esc(text)}">${radTecken(r)}<b>${pil}</b><span class="muted">${styrka}</span></span>`;
-  }).join('')}</div>`;
+  }).join(' ')}</div>`; // (mellanrummen är där raden får brytas)
 }
 
 // en sed går att trycka på (steg 9.2.66): ett tryck öppnar en lista under vågen med vad seden gör och en rad per upplevelse som
