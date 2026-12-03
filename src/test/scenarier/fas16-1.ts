@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, rovarGang, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -1309,6 +1309,34 @@ SCENARIER.myrolycka = {
       [`den som gräver torv sjunker i myren (${[...skador].join(', ') || 'inga skador'})`, [...skador].some(x => /kalltvatten|benbrott/.test(x)) && [...skador].every(x => !/kalltvatten|benbrott/.test(x) || /kalltvatten i lungor|benbrott i ben/.test(x))],
       [`och kan dö (${dog ? p.cause : 'lever'}); krönikan eller loggen säger "när hon grävde torv i myren" (${kron || logg})`, dog && /när hon grävde torv i myren/.test(kron + logg)],
       [`den som kolar bränner sig (${brand ?? 'ingen skada'})`, brand === 'brannskada'],
+    ];
+  },
+};
+
+SCENARIER.rovarrymmer = {
+  env: { BALANS: 'fangelse.bryt=-100' }, // stor vilja att komma ut
+  text: 'Steg 16.1.150: en rövare som tagits till fånga kan slå sönder fängelsets dörr och komma ut, som en dömd bybo. I ett fängelse utan vakt slår hen sönder dörren efter 20 minuter, larmet rymning går och hen lämnar byn; med en vakt vid dörren stoppas hen som förut',
+  kor: () => {
+    const fall = (vakt: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 10); medHus(s);
+      const h = SIM.housesOf(s)[0]; h.fn = 'fangelse'; const d = SIM.fangelseDorr(s, h)!; d.dorr = 'tradorr'; SIM.touch(s);
+      const z = SIM.zoneOf(s)!, f = rovarGang(s, 1, { x: z.x + z.w / 2 + 6, y: z.y + z.h / 2 });
+      const r = SIM.gastAv(s, f.folk[0])!; SIM.geUpp(s, r);
+      SIM.satt(s, r, h, 'Tagen i scenariot'); r.gast!.tagen = s.now;
+      if (s.rovare && !s.rovare.folk.length) s.rovare = undefined;
+      const v = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      const hall = () => { if (!vakt) { for (const q of s.people) if (q.task?.act === 'fangvakt') q.task = undefined; } else if (SIM.alive(v)) { v.x = d.x + 0.5; v.y = d.y + 1.5; v.task = { act: 'fangvakt', phase: 'do', tx: v.x, ty: v.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task; } };
+      const rym: number[] = [];
+      hall();
+      korTills(s, () => !r.fange, 2 * 3600, () => { hall(); if (r.task?.act === 'rymma' && rym[rym.length - 1] !== r.task.until) rym.push(r.task.until); });
+      const ute = korTills(s, () => !s.people.includes(r), 3 * 3600) < 3 * 3600;
+      return { s, r, d, rym, ute };
+    };
+    const a = fall(false), b = fall(true);
+    return [
+      [`utan vakt slår rövaren sönder dörren (${a.rym.length} rymningar, stoppad ${a.s.stat?.fangelse_stoppad ?? 0} gånger, dörren ${a.d.dorr ?? 'sönder'})`, !a.r.fange && !a.d.dorr && a.rym.length === 1 && (a.s.stat?.rymning ?? 0) >= 1],
+      [`och lämnar byn`, a.ute],
+      [`med en vakt vid dörren stoppas hen (${b.s.stat?.fangelse_stoppad ?? 0} gånger) och dörren står kvar`, (b.s.stat?.fangelse_stoppad ?? 0) >= 1 && !!b.d.dorr && !(b.s.stat?.rymning)],
     ];
   },
 };

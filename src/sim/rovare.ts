@@ -1183,6 +1183,8 @@ function fangeSteg(s: State, dtSec: number) {
       continue;
     }
     if (p.task?.act === 'buren') continue; // bärs till fängelset (vardVal i halsa.ts)
+    // en rymning som är klar slår sönder dörren innan hen väljer om, som KLAR för en dömd bybo i steg.ts (steg 16.1.150)
+    if (p.task?.act === 'rymma' && p.task.phase === 'do' && s.now >= p.task.until) { brytKlar(s, p, p.task.ref); if (!p.fange) continue; }
     if (!p.task || s.now >= p.task.until || (p.task.act !== 'fangen' && p.task.act !== 'rymma')) {
       if (!fangeVal(s, p)) continue;
     }
@@ -1194,7 +1196,7 @@ function fangeSteg(s: State, dtSec: number) {
       const ute = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: d.x + dx, y: d.y + dy })).find(q => inMap(q.x, q.y) && roomAt(s, q.x, q.y)?.hus !== h!.id && !bitAt(s, q.x + 0.5, q.y + 0.5)) ?? { x: d.x, y: d.y + 1 };
       const kvar = gaMot(s, p, ute.x + 0.5, ute.y + 0.5, dtSec, s.now - dtSec * SEC);
       if (kvar === 0) { p.x = t.tx; p.y = t.ty; t.phase = 'do'; spara(s, p, s.now); count(s, 'fange_in'); }
-    } else if (t.act === 'rymma' && s.now >= t.until) brytKlar(s, p, t.ref);
+    }
   }
 }
 // fången som inte kan gå bärs till rutan inne vid fängelsets dörr (bara i halsa.ts); undefined = hen är redan inne
