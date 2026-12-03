@@ -233,7 +233,7 @@ function gruvVantat(s: State, vl: Varlden, q: VarldPlats) {
 // (silverPlan, med RESA.margMitt), högst det som finns kvar när det andra väntas ta är draget, tiden nere och dygnen dit
 function gruvAffar(c: ByCtx): { silver: number; nere: number; dygn: number } | undefined {
   const { s, vl, r, gruva: q } = c;
-  if (!q || r.nr === vl.huvud || !kanSkicka(vl, r, BYHANDLING.barare) || vl.farder?.some(f => f.fran === r.nr && f.gruva)) return undefined; // lediga vuxna som byns andra färder (steg 16.1.56)
+  if (!q || r.nr === vl.huvud || !kanSkicka(vl, r, BYHANDLING.barare)) return undefined; // lediga vuxna som byns andra färder (steg 16.1.56); en färd till medan en är ute när poängen säger det, gruvVantat drar det den första väntas ta (steg 16.1.57)
   const dygn = gruvRestid(s, vl, r, q);
   if (dygn === undefined) return undefined;
   // vattnet (steg 15.1.86): saknar gruvan vatten räcker tiden nere så länge som säckarna, högst två per bärare, när byn kan sy dem
@@ -258,7 +258,7 @@ function gruvFardFram(s: State, vl: Varlden, f: RadFard) {
 // ruinen), värdet (i grundvärde, högst det bärarna bär) och dygnen dit. Huvudbyn reser med verkliga bybor (resa.ts)
 function uppdragAffar(c: ByCtx): { id: number; varde: number; dygn: number } | undefined {
   const { vl, r, mot } = c, dygn = restid(vl, r, mot), q = byPlats(vl, mot.nr);
-  if (r.nr === vl.huvud || dygn === undefined || !q || vl.farder?.some(f => f.fran === r.nr && f.uppdrag !== undefined)) return undefined;
+  if (r.nr === vl.huvud || dygn === undefined || !q) return undefined; // ett uppdrag till medan ett är ute när poängen och de lediga vuxna säger det (steg 16.1.57)
   const ruin = ruinRad(vl, q.nr);
   if (ruin) {
     const v = Object.entries(ruinKvar(vl, ruin, c.t)).reduce((a, [k, n]) => a + n * grundvarde(k), 0);
