@@ -1496,13 +1496,15 @@ SCENARIER.kartlager = {
     // en blek ruta där utsmyckningen över platserna (runbandet, kompassrosen, stämpeln) inte ritar: där är kartan utan lager som grunden (steg 15.1.187)
     const grund = grundPergament(v).b, fri = (x: number, y: number) => px(utan, x * K, y * K) === px(grund, x * K, y * K);
     for (let y = 0; y < v.h && blek < 0; y++) for (let x = 0; x < v.w; x++) if (lag(x, y) === 'blek' && !vl.platser!.some(q => q.x === x && q.y === y) && fri(x, y)) { blek = 1; bx = x; by = y; break; }
+    // andelen bleka punkter i den bleka rutan (steg 16.1.116: ett prickmönster utan period, en fjärdedel av punkterna)
+    const andel = (bb: typeof bild) => { let n = 0; for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) if (px(bb, bx * K + x, by * K + y) === hex(VB.BLEKFARG)) n++; return n / (K * K); };
     const gomSynsFore = !VB.rutaText(vl, v, gom.x, gom.y, kn).includes('Gömma') && !SIM.syns(kn, gom); // kn frågar byn när den används
     SIM.larOrt(s, b!, gom.nr, SIM.O_RYKTE, 1); SIM.raknaBynVet(s);
     const kn2 = SIM.bynsKarta(s)!;
     return [
       [`närområdet och den kända platsen är tydliga (${lag(hb.x, hb.y)}, ${lag(kand.x, kand.y)})`, lag(hb.x, hb.y) === 'kant' && lag(kand.x, kand.y) === 'kant'],
       [`ryktet är ett grått område runt platsen (${o ? 'finns' : 'saknas'}, ${lag(Math.floor(o?.x ?? 0), Math.floor(o?.y ?? 0))})`, !!o && lag(Math.floor(o.x), Math.floor(o.y)) === 'rykte' && Math.hypot(hx + 0.5 - o.x, hy + 0.5 - o.y) < o.r],
-      [`resten är blekt, med det ljusa mönstret (${px(bild, bx * K, by * K)})`, blek > 0 && px(bild, bx * K, by * K) === hex(VB.BLEKFARG) && px(utan, bx * K, by * K) !== hex(VB.BLEKFARG)],
+      [`resten är blekt, med det ljusa mönstret (${andel(bild).toFixed(2)} av punkterna i rutan, utan lager ${andel(utan).toFixed(2)})`, blek > 0 && Math.abs(andel(bild) - andel(utan) - 0.25) < 0.15],
       [`den kända platsens ruta ritas som förut`, px(bild, kand.x * K + 1, kand.y * K) === px(utan, kand.x * K + 1, kand.y * K)],
       [`en hemlig plats syns inte förrän byn har ett rykte om den `, gomSynsFore && SIM.syns(kn2, gom)],
       ['utan byns kunskap syns allt (som förut)', SIM.syns(undefined, gom)],

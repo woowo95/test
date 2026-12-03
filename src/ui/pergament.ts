@@ -71,6 +71,8 @@ const sattI = (b: VarldBild) => (x: number, y: number, c: number[]) => {
 // pergamentets grund (steg 15.1.187): vattnet, floderna, marktecknen och utsmyckningen under platserna. Den ändras inte när
 // platserna, lederna eller det byn vet ändras, så den ritas en gång per värld och havet räknas en gång för båda utsmyckningarna
 const GRUND = new WeakMap<VarldMark, { b: VarldBild; V: Hav }>();
+// så stor del av punkterna i det okända (blek) och ryktena som får sin färg, som TECKENANDEL för marktecknen (steg 16.1.116)
+export const PRICKANDEL = { blek: 0.25, rykte: 0.5 };
 export function grundPergament(v: VarldMark): { b: VarldBild; V: Hav } {
   const g = GRUND.get(v);
   if (g) return g;
@@ -195,8 +197,10 @@ export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?
     const kand = new Set((vl.platser ?? []).filter(p => (kn.niva(p.nr) ?? -1) >= O_KANT).map(p => p.y * v.w + p.x)), rc = rgb(RYKTFARG), bc = rgb(BLEKFARG);
     for (let ry = 0; ry < v.h; ry++) for (let rx = 0; rx < v.w; rx++) {
       const l = lager(kn, kand, v.w, rx, ry); if (l === 'kant') continue;
-      for (let y = 0; y < VK; y++) for (let x = 0; x < VK; x++)
-        if (l === 'rykte' ? (x + y) % 2 === 0 : x % 2 === 0 && y % 2 === 0) satt(rx * VK + x, ry * VK + y, l === 'rykte' ? rc : bc);
+      for (let y = 0; y < VK; y++) for (let x = 0; x < VK; x++) { // ett fast prickmönster utan period (steg 16.1.116), så att det inte viks till fyrkanter utzoomat
+        const X = rx * VK + x, Y = ry * VK + y;
+        if (hash3(v.fro, X, Y, 0x9e1c) < (l === 'rykte' ? PRICKANDEL.rykte : PRICKANDEL.blek)) satt(X, Y, l === 'rykte' ? rc : bc);
+      }
     }
   }
   for (const nr of marken ?? []) { const p = vl.platser?.find(q => q.nr === nr); if (p) ritaTecken(b, 'uppdrag', p.x, p.y); }
