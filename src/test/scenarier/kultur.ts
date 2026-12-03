@@ -99,7 +99,7 @@ SCENARIER.sport = {
 };
 
 // en match i sporten k som börjar nu mitt i byn, och de som går med i den
-function match(s: State, k: string, med: Person[]) {
+export function match(s: State, k: string, med: Person[]) {
   const l = SIM.bynsMitt(s);
   s.sport = { k, x: l.x + 0.5, y: l.y + 0.5, start: s.now, slut: s.now + SIM.HOUR };
   for (const q of med) spela(s, q);

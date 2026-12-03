@@ -144,7 +144,7 @@ const stridsUppgift = (s: State, p: Person, why: string) => { p.task = { act: 's
 // "Slåss med Ufast efter ett gräl". Orsaken är loggens bit: en bit som börjar med ett förhållningsord läggs efter namnen, en
 // strid ("en holmgång") får "i" före, och en hel mening ("Anfölls av en björn") står kvar som den är
 const EFTER_NAMN = /^(efter|vid|i|på|när|nära|utanför|under|om|för|mot) /;
-function stridSkal(g: KartStrid, p: Person): string {
+export function stridSkal(g: KartStrid, p: Person): string {
   const min = g.st.kampar.find(k => k.pid === p.id), o = g.orsak, gor = AVSIKTER[g.st.avsikt].gor;
   const mot = g.st.kampar.filter(k => min && k.sida !== min.sida && !k.hjalp && k.pid !== undefined).map(k => k.namn);
   const vem = mot.length > 2 ? `${mot[0]} och ${mot.length - 1} till` : och(mot);
@@ -459,7 +459,7 @@ export function lekSteg(s: State, p: Person, dtSec: number) {
   if (rnd(s, 'strid', p) >= SLAGSMAL.lek * h || kartStridAv(s, p)) return;
   const andra = s.people.filter(q => q !== p && q.health > 0 && paKartan(q) && q.task?.act === 'leka' && q.task.phase === 'do' && Math.hypot(q.x - p.x, q.y - p.y) <= SLAGSMAL.lekNara && !kartStridAv(s, q));
   if (!andra.length) return;
-  kartStridBorja(s, 'lek', [[p], [andra[Math.floor(rnd(s, 'strid', p) * andra.length)]]], 'på lek');
+  kartStridBorja(s, 'lek', [[p], [andra[Math.floor(rnd(s, 'strid', p) * andra.length)]]], 'när de lekte'); // handlingens namn säger redan att det är på lek (steg 16.1.98)
 }
 
 // djuret i en strid på kartan (steg 10.1.17): striden och kämpen, eller inget

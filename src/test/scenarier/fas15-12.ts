@@ -1,7 +1,9 @@
 // Scenarier för fas 15, grupp 12 (texterna, steg 15.1.114–15.1.120).
 import * as SIM from '../../sim';
 import { BERATTELSER, Fyllning, MallId, bedrifter, beskrivning, fyll } from '../../sim/berattelser';
-import { SCENARIER, testBy } from './hjalp';
+import { SCENARIER, kor, testBy } from './hjalp';
+import { START } from '../kor';
+import { match, rikDag } from './kultur';
 import { antal } from '../../sim/ord';
 import { KONTROLLER, MALLKOLL } from '../textkoll';
 
@@ -100,7 +102,7 @@ SCENARIER.ovrigatext = {
 };
 
 SCENARIER.textkontroll = {
-  text: 'Steg 15.1.119, 16.1.96 och 16.1.97: kontrollerna som håller texterna naturliga, grödornas namn i förlustraden och ryktena efter "är". En omskrivning (samma fält, villkor och innehållsord), elden eller natten utan villkor och formulärets språk ("Härkomst:", "partner") larmar, och de rätta varianterna gör det inte',
+  text: 'Steg 15.1.119, 16.1.96, 16.1.97 och 16.1.98: kontrollerna som håller texterna naturliga, grödornas namn i förlustraden, ryktena efter "är" och skälet i leken och brottningen. En omskrivning (samma fält, villkor och innehållsord), elden eller natten utan villkor och formulärets språk ("Härkomst:", "partner") larmar, och de rätta varianterna gör det inte',
   kor: () => {
     const reg = {
       prov: ['{namn} gick till sjön.', 'Till sjön gick {namn}.', { t: 'Vid elden satt {namn}.', om: (f: Fyllning) => f.eld === true }, 'Om natten sov {namn}.', 'Vid elden sjöng {namn}.'],
@@ -108,6 +110,16 @@ SCENARIER.textkontroll = {
     const om = MALLKOLL.find(k => k.id === 'omskrivning')!.hitta(reg), lage = MALLKOLL.find(k => k.id === 'lage')!.hitta(reg);
     const form = KONTROLLER.find(k => k.id === 'formular')!, kon = () => undefined;
     return [
+      ...(() => { // skälet för en lekbrottning och en brottningsmatch har inget ord två gånger (steg 16.1.98)
+        const dubbel = (w: string) => { const o = w.toLowerCase().split(/[\s.,]+/).filter(x => x.length > 2); return o.some((x, n) => o.indexOf(x) !== n); };
+        const s = SIM.createState(6, START), barn = SIM.living(s).slice(0, 2); // två som leker (åldern spelar ingen roll för leken)
+        for (const q of barn) { q.x = barn[0]!.x; q.y = barn[0]!.y; q.task = { act: 'leka', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task; }
+        if (barn.length === 2) SIM.lekSteg(s, barn[0]!, 1e6);
+        const lek = barn[0]?.task?.why ?? '';
+        const b = rikDag(3), med = SIM.living(b).filter(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen).slice(0, 4); match(b, 'brottning', med);
+        let brott = ''; kor(b, 1, () => { const g = (b.kartStrider ?? []).find(x => x.st.avsikt === 'brottning'); const k = g?.st.kampar.find(x => x.pid !== undefined); if (!brott && g && k) brott = SIM.stridSkal(g, SIM.byId(b, k.pid!)!); }); // skälet för den som går in i kampen
+        return [[`skälet säger inget två gånger, på lek (${lek}) och i brottningen (${brott})`, !!lek && !!brott && !dubbel(lek) && !dubbel(brott)] as [string, boolean]];
+      })(),
       ...(() => { // texten efter "är" och "som" i ryktena (som, annars namn) börjar inte med ett verb i presens (steg 16.1.97): ett ord på -r
         const fel = Object.entries(SIM.INTRYCK).filter(([, d]) => /r$/.test((d.som ?? d.namn).split(' ')[0]!)).map(([k, d]) => `${k}: ${d.som ?? d.namn}`);
         return [[`ryktena blir hela meningar efter "är" (${SIM.INTRYCK.medByn.som ?? SIM.INTRYCK.medByn.namn}${fel.length ? `; fel: ${fel.join(', ')}` : ''})`, fel.length === 0] as [string, boolean]];

@@ -332,7 +332,7 @@ export function sportSteg(s: State, p: Person, t: Task, dtSec: number) {
     if (mot.length) {
       // kampen sker på kartan och tar tid (steg 10.1.7): ringen är upptagen tills den är slut (EFTER.brottning)
       const q = mot[Math.floor(rnd(s, 'sport', p) * mot.length)];
-      kartStridBorja(s, 'brottning', [[p], [q]], 'i brottningen', { typ: 'brottning' });
+      kartStridBorja(s, 'brottning', [[p], [q]], 'i matchen', { typ: 'brottning' }); // handlingen heter redan brottning (steg 16.1.98)
       m.brott = s.now + (STRID.maxTid + 60) * SEC; m.brottare = [p.id, q.id]; count(s, 'brottningar');
     }
   }
