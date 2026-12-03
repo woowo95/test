@@ -7,7 +7,7 @@ import { s, setByn, ui, pekarIn, nyBild, vidNyBy, huvud, hem, gaHem } from './ui
 import { visatNamn } from './ui/vacktvy'; // en väckt by visas i hela spelet (steg 11.13.11)
 import { TS, app, cam, layout, view, world } from './ui/scen';
 import { drawNight, drawSkuggor, drawTerrain } from './ui/terrang';
-import { sattSkuggLangd, skuggLangdAv } from './ui/skugga';
+import { sattSkuggLangd, sattSol, skuggLangdAv } from './ui/skugga';
 import { drawVader } from './ui/vaderbild';
 import { drawStructures } from './ui/foremal';
 import { drawFilter } from './ui/filter';
@@ -248,7 +248,7 @@ const PANEL_MS = 600, LOKAL_MS = 20000, MOLN_MS = MIN; // hur ofta (datorns tid)
 let lastUi = 0, lastLocal = 0, lastDb = 0;
 // kartan i den tid som visas (ui.nu): i varje bildruta, och under ikappräkningen när den visas som snabbspolning (steg 5.4.5.1)
 function ritaKartan(now: number) {
-  sattSkuggLangd(skuggLangdAv(lightLevel(ui.nu))); // skuggan blir längre i skymningen (steg 5.1.8.2)
+  sattSkuggLangd(skuggLangdAv(lightLevel(ui.nu))); sattSol(lightLevel(ui.nu)); // skuggan blir längre i skymningen (steg 5.1.8.2) och tonar ut med ljuset (steg 16.1.146)
   drawTerrain();
   drawPlants(); drawFlackar(); drawAnimals();
   drawStructures(now);

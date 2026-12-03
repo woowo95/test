@@ -93,6 +93,11 @@ export const skuggLangd = () => langd;
 export const sattSkuggLangd = (l: number) => { langd = l; };
 export const skuggLangdAv = (ljus: number) => 1 + Math.round((SKYMNING_LANG - 1) * (1 - Math.max(0, Math.min(1, ljus))) * 4) / 4;
 const extra = () => Math.round((langd - 1) * 2);
+// solens skuggor tonar ut med ljuset i skymningen (steg 16.1.146): fullt ljus från SOL_FULL, inga alls vid lightLevel 0, däremellan
+// en del av punkterna i rastret. På natten syns bara eldens skuggor (natt.ts och eldskugga.ts)
+export const SOL_FULL = 0.5;
+let sol = 1;
+export const sattSol = (ljus: number) => { sol = Math.max(0, Math.min(1, ljus / SOL_FULL)); };
 
 // ---------- skuggbilden och filtret ----------
 const FRAG = `
@@ -118,6 +123,7 @@ uniform vec2 uStorlek;
 uniform float uMoln;
 uniform vec2 uMolnPos;
 uniform float uMolnStorlek;
+uniform float uSol;
 float molnHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float molnBrus(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -133,14 +139,15 @@ void main() {
   // den rörliga delen (folket och djuren) ligger i en liten bild över det som syns; utanför den finns ingen rörlig skugga
   vec2 uvR = (floor(w) - uRorPos + 0.5) / uRorStorlek;
   float r = uvR.x < 0.0 || uvR.y < 0.0 || uvR.x > 1.0 || uvR.y > 1.0 ? 0.0 : texture2D(uRor, uvR).a;
-  float n = step(0.5, max(max(texture2D(uSkugga, uv).a, texture2D(uTrad, uv).a), r)) + step(0.5, texture2D(uTak, uv).a);
+  // ett rastermönster (Bayer 4 x 4): molnskuggans kant och solens skuggor som tonar ut i skymningen (steg 16.1.146)
+  vec2 f = floor(w), b1 = mod(f, 2.0), b2 = mod(floor(f / 2.0), 2.0);
+  float bayer = 4.0 * (2.0 * b1.x + 3.0 * b1.y - 4.0 * b1.x * b1.y) + 2.0 * b2.x + 3.0 * b2.y - 4.0 * b2.x * b2.y;
+  float n = (step(0.5, max(max(texture2D(uSkugga, uv).a, texture2D(uTrad, uv).a), r)) + step(0.5, texture2D(uTak, uv).a)) * step((bayer + 0.5) / 16.0, uSol);
   float ml = 0.0;
   if (uMoln < 1.0) {
-    vec2 f = floor(w), q = (f + uMolnPos) / uMolnStorlek;
+    vec2 q = (f + uMolnPos) / uMolnStorlek;
     float m = molnBrus(q) * 0.65 + molnBrus(q * 2.3 + 17.0) * 0.35;
-    // kanten: ett rastermönster (Bayer 4 x 4) över uMolnKant av bruset, så att skuggan tunnas ut mot kanten
-    vec2 b1 = mod(f, 2.0), b2 = mod(floor(f / 2.0), 2.0);
-    float bayer = 4.0 * (2.0 * b1.x + 3.0 * b1.y - 4.0 * b1.x * b1.y) + 2.0 * b2.x + 3.0 * b2.y - 4.0 * b2.x * b2.y;
+    // kanten: rastret över uMolnKant av bruset, så att skuggan tunnas ut mot kanten
     ml = step((bayer + 0.5) / 16.0, clamp((m - uMoln) / uMolnKant + 0.5, 0.0, 1.0));
   }
   if (n < 0.5 && ml < 0.5) { gl_FragColor = c; return; }
@@ -156,7 +163,7 @@ void main() {
 let rt: PIXI.RenderTexture | undefined, rtTak: PIXI.RenderTexture | undefined, rtTrad: PIXI.RenderTexture | undefined, rtRor: PIXI.RenderTexture | undefined; // rtTrad: trädens skuggor (steg 12.1.181), rtRor: den rörliga delen (steg 12.1.182)
 let filter: PIXI.Filter | undefined; // görs först i webbläsaren (testerna läser träden utan att rita)
 const skuggFilter = () => filter ??= new PIXI.Filter(undefined, FRAG, {
-  uPal: platt(FARGER), uM1: platt(MORKARE[1]), uM2: platt(MORKARE[2]), uML: platt(LITE_MORKARE), uMolnKant: 0.08, uPos: new Float32Array(2), uSkala: 1, uStorlek: new Float32Array([1, 1]), uSkugga: PIXI.Texture.EMPTY, uTak: PIXI.Texture.EMPTY, uTrad: PIXI.Texture.EMPTY, uRor: PIXI.Texture.EMPTY, uRorPos: new Float32Array(2), uRorStorlek: new Float32Array([1, 1]), uMoln: 2, uMolnPos: new Float32Array(2), uMolnStorlek: 1,
+  uPal: platt(FARGER), uM1: platt(MORKARE[1]), uM2: platt(MORKARE[2]), uML: platt(LITE_MORKARE), uMolnKant: 0.08, uSol: 1, uPos: new Float32Array(2), uSkala: 1, uStorlek: new Float32Array([1, 1]), uSkugga: PIXI.Texture.EMPTY, uTak: PIXI.Texture.EMPTY, uTrad: PIXI.Texture.EMPTY, uRor: PIXI.Texture.EMPTY, uRorPos: new Float32Array(2), uRorStorlek: new Float32Array([1, 1]), uMoln: 2, uMolnPos: new Float32Array(2), uMolnStorlek: 1,
 });
 
 // molnskuggorna (steg 5.1.10 och 6.8.19, Vädret under Tidsmodell): stora fläckar lite mörkare (LITE_MORKARE) med rastrad kant, som glider över marken med vinden. Några små
@@ -330,6 +337,7 @@ export function ritaSkuggor(renderer: PIXI.Renderer, varld: PIXI.Container, kast
   const f = skuggFilter(), u = f.uniforms;
   u.uSkugga = rt; u.uTak = rtTak; u.uTrad = rtTrad; u.uRor = rtRor; u.uRorPos[0] = x0; u.uRorPos[1] = y0; u.uRorStorlek[0] = rb; u.uRorStorlek[1] = rh; u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
   u.uStorlek[0] = bredd; u.uStorlek[1] = hojd;
+  u.uSol = sol;
   u.uMoln = molnGrans; u.uMolnPos[0] = molnPos[0]; u.uMolnPos[1] = molnPos[1]; u.uMolnStorlek = MOLN.storlek; u.uMolnKant = MOLN.kant;
   for (const m of mottagare) if (!m.filters) m.filters = [f];
 }
