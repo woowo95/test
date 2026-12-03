@@ -1,3 +1,4 @@
+import { iHagen, iHageRuta } from './hagruta';
 import { foljdKrok } from './foljdkrok';
 import { iMening, stor } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
@@ -138,7 +139,6 @@ export function isStored(s: State, x: number, y: number) {
 }
 // isStored med rutnätet g hämtat en gång (lagerRutor), för slingor över många stackar
 const lagradI = (s: State, g: Uint8Array, x: number, y: number) => (x | 0) === x && (y | 0) === y && inMap(x, y) ? g[y * W + x] === 1 : isStoredNu(s, x, y);
-const iHagen = (s: State, x: number, y: number) => !!s.hagar?.some(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h);
 function isStoredNu(s: State, x: number, y: number) {
   const zs = zonesOf(s);
   // en ruta på ett fält hör aldrig till förrådet, också när en lagerplats flyttats eller vuxit intill fältet: det som ligger där
@@ -508,7 +508,7 @@ function shareOf(ag: Del | undefined, n: number, owner = BYN, s?: State, k?: str
 // utom förvaringen. utomElden = bortse från elden (ett hus som får byggas där elden står, när elden flyttas, eldflytt.ts)
 // utomStation: en station, möbel eller eld som står ute hindrar inte (den rivs innan huset byggs, steg 10.2.77)
 // rutan ligger i en hage eller på dess staket (samma test som rutaFri i odling.ts, skrivet här för att undvika ett importvarv, steg 15.1.148)
-export const iHageRuta = (s: State, x: number, y: number) => !!s.hagar?.some(h => x >= h.x - 1 && x <= h.x + h.w && y >= h.y - 1 && y <= h.y + h.h);
+export { iHageRuta }; // (hagruta.ts, steg 16.1.54)
 // utomHage: det som står i hagen (vattenhon) får stå där
 export function usable(s: State, x: number, y: number, utomElden = false, utomStation = false, utomVag = false, utomHage = false) {
   const m = getMap(s.seed), f = eldPlats(s);

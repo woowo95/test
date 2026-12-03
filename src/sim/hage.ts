@@ -1,3 +1,4 @@
+import { inneIHage } from './hagruta';
 import { gen } from './ord';
 // ---------- hagen (steg 9.8.4–9.8.6, Djuren i detalj: Hagen) ----------
 // En egen fil för hagen och betet, så att tamdjur.ts (som varg.ts och arv.ts läser tidigt) inte drar in marken och odlingen.
@@ -61,7 +62,7 @@ export const HAGE = balans('hage', {
 export const hageKrok: { vill: (s: State) => boolean; vattenDygn: (s: State, h: Hage, dricker: number) => number } = { vill: () => false, vattenDygn: () => Infinity }; // vattnet sätts i vattenho.ts
 export const hagarOf = (s: State) => s.hagar ?? [];
 export const hageById = (s: State, id?: number) => id === undefined ? undefined : hagarOf(s).find(h => h.id === id);
-export const hageAt = (s: State, x: number, y: number) => hagarOf(s).find(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h);
+export const hageAt = (s: State, x: number, y: number) => hagarOf(s).find(h => inneIHage(h, x, y)); // samma test som lagret (hagruta.ts, steg 16.1.54)
 export function hageRutor(h: Hage) { const r: number[] = []; for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) r.push(y * W + x); return r; }
 // rutorna runt hagen som ska ha staket (inte i vattnet)
 // en ny hage på rutorna q med staketet runt om (den väckta byn och minnesbilden, vacktfalt.ts och vacktsomna.ts)
