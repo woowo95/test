@@ -184,7 +184,7 @@ for (const [ks, why] of [
   [['staket'], 'staketet runt fältet sätts bara när djur äter av ett sått fält, och få testbyar sår; scenariot staket prövar det'],
   [['varna'], 'man varnar de andra bara när rövare eller vargar är nära och någon inte hört larmet; scenarierna larm och larm2 prövar det'],
   [['skramma'], 'fågelskrämman sätts upp på ett sått fält när fåglarna äter av det, och få testbyar sår; scenariot skadedjur prövar den'],
-  [['ortPlocka'], 'örten plockas ur en lerkruka med örter, och krukorna är sällsynta; scenariot ortkruka prövar det'],
+  [['ortPlocka', 'ortSatta'], 'örten sätts i och plockas ur en lerkruka, och krukorna är sällsynta; scenariot ortkruka prövar det'],
   [['oljelampa'], 'oljelampan (steg 12.4.2) formas av lera när byn har brännolja; scenariot oljelampa prövar den'],
   [['resa', 'silver'], 'en resa (system 11.5) börjar när en nyfiken och modig bybo med mat över hört rykten om en plats, och testbyarna i fasens Balans (12.6) har sällan mat över; silvret kommer från resorna och handeln; scenarierna samlaresa och silvergruva prövar dem'],
   [['plundra'], 'rövarna plundrar bara en by de besegrat, och i testbyarna vinner de sällan på 50 dygn; scenariot plundring prövar det'],

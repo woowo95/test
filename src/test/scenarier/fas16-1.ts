@@ -406,3 +406,17 @@ SCENARIER.ihaligt = {
     ];
   },
 };
+
+SCENARIER.husnotis = {
+  text: 'Steg 16.1.25 (rättat efter kedjan): notisen när ett hus blir färdigt sedan trädet över det fällts har orden för huset (hus, klart, det), också för ett hus som heter i flertal, utan luckor.',
+  kor: () => {
+    const s = createState(1, START);
+    const text = (namn: string) => { for (let n = 0; n < 40; n++) { const t = SIM.berattelse(s, 'n_hus', n, { namn: 'Igik', ...SIM.husFalt(namn), utan: true }); if (/trädet över/.test(t)) return t; } return ''; };
+    const a = text('Igiks nattlogi'), b = text('Byns spjut'), bygg = readFileSync(new URL('../../sim/bygg.ts', import.meta.url), 'utf8');
+    return [
+      [`"${a}" har ordet efter "trädet över"`, !!a && !/ {2}/.test(a) && /trädet över (den|det|dem) /.test(a)],
+      [`"${b}" säger "dem" om flera`, !!b && /trädet över dem /.test(b)],
+      ['husKlart ger notisen alla husets ord (...hf)', /berattelse\(s, 'n_hus', h\.id, \{ namn: p\.name, \.\.\.hf,/.test(bygg)],
+    ];
+  },
+};
