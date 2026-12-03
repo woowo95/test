@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { hasIcon } from '../../ikoner';
 // Scenarier. Ägande och ekonomi: ägande, gåvor, byte, egendom, delning, arv och värde.
 import { isDeepStrictEqual } from 'node:util';
 import { Person, Act, Task, createState, ownedBy, tidyTools, addTool, toolsOf, heldBy, take, usesTool, wearTool, freeSpear, getRel, isTool, BYN, makeTool, step, living, pilesOf, amountOf, capacity, handOrkar, ryms, VIKT_STACK, isLight, isStored, spears, HOUR, State, migrate, die, bitsOf, KANIN, DJUR, askForTool, askForGift, gain, takeFood, takeFuel, ownsAmount, ownedStock, ownedSum, sumOf, addTo, setAmount, foodOf, STACK_ORDER, needLadder, takeMaterial, stepDelning, rikedom, rikedomDelar, grundvarde, nivaOf, DELNING, packUp, releaseOwner, willing, tingOf, placeTools, SAK_LIST, ownedAll, leave, chooseTask, stackOf, birth, SAKER, viktOf, handerFor, bordPlats, utrustning, bordaIHander, PLATS_LIST, cloneState, pickUp, load, byId } from '../../sim';
@@ -2042,6 +2043,7 @@ SCENARIER.grannklaner = {
       ['raden om hållningen förklaras vid ett tryck, också att en fientlig klan inte skickar handlare', forkl],
       ['namnen i Försvaret står i en rad som bryts mellan namnen (dd.rader med div; steg 16.1.21)', /<dt>Vaktade i natt<\/dt><dd class="rader">/.test(fH) && /<dt>Vaktar nu<\/dt><dd class="rader">/.test(fH) && !/<\/a>, <a/.test(fH)],
       ['Handlarna, Räderna och Försvaret: rubriken Sedan byn grundades, nästa handlare om ungefär N år, Rövare som kommit, Vaktade i natt och Vaktar nu, och länkarna till krönikan (steg 11.1.40)', omv40],
+      [`varje roll i KLAN_ROLLER har en symbol som finns, också barnen (steg 16.1.38; ${Object.entries(SIM.KLAN_ROLLER).map(([r, d]) => `${r} ${d.ikon}`).join(', ')})`, Object.values(SIM.KLAN_ROLLER).every(d => !!d.ikon && hasIcon(d.ikon))],
       [`en ny by har ${k.length} grannar, byarna i grannätet, med folk, styrka och en hövding`, finns],
       ['klanerna har olika namn', unika],
       ['i en sparad by från före v531 blir grannklanerna byar i världen, med samma namn', migr],

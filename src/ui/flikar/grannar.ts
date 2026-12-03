@@ -7,7 +7,6 @@ import type { Person } from '../../sim';
 
 // grannklanerna (steg 4.4.3, klaner.ts), en del i stenen Omvärlden (steg 9.3.3): en lista utan karta (världskartan är steg 11.1.3). Namn, var de bor, hur många de
 // är, hur många som kan slåss, hur mycket de har, hur de ser på byn och de namngivna personerna. Texten syns med musen över
-const ROLL_IKON: Record<string, string> = { hovding: 'ledarskap', handlare: 'handlare', aldste: 'i_legend', jagare: 'i_vargdodare', grundare: 'i_rik' };
 // klanens hållning mot byn (steg 11.1.39): en stapel från mitten, som vågarna i Seder, rost åt det fientliga hållet och grönt åt
 // det vänliga, så att fientlig inte ser ut som lite
 const hallBar = (v: number) => mittStapel(v / 100, ` hall${v < 0 ? ' neg' : ''}`);
@@ -23,7 +22,7 @@ function grannarHtml() {
     const folk = `Så många är de: ${c.folk}, barn och gamla medräknade`, slass = `Så många av dem kan slåss: ${c.styrka}`;
     const rik = `Så mycket har de: ${c.resurser}, räknat som byns rikedom (ungefär arbetstimmar)`;
     const hall = `Hur de ser på byn: ${t} (${c.inst} av −100 till 100)${c.inst < KLAN.handelMin ? '. De skickar ingen handlare' : ''}`;
-    const per = c.personer.map(p => `<li title="${esc(`${KLAN_ROLLER[p.roll]?.namn ?? p.roll}: ${p.namn}`)}">${iconImg(ROLL_IKON[p.roll] ?? '', 12)} ${esc(p.namn)}</li>`).join('');
+    const per = c.personer.map(p => `<li title="${esc(`${KLAN_ROLLER[p.roll]?.namn ?? p.roll}: ${p.namn}`)}">${iconImg(KLAN_ROLLER[p.roll]?.ikon ?? '', 12)} ${esc(p.namn)}</li>`).join('');
     return `<div class="ruta"><div class="rutnamn" title="${esc(`${c.namn} bor vid ${c.hem}${c.utbrytare ? '. Grundad av några som lämnade byn' : ''}`)}"><b>${esc(c.namn)}</b><div class="small muted">${esc(c.hem)}</div></div>
     <dl class="kv smal">
       <dt title="${esc(folk)}">👥</dt><dd title="${esc(folk)}"><span>${c.folk}</span></dd>

@@ -35,14 +35,14 @@ export const KLAN = balans('klan', {
   taEmotMat: 0.3, // ... och minus så mycket när maten är knapp (0 till 1)
 });
 
-// rollerna hos klanernas namngivna personer
-export const KLAN_ROLLER: Record<string, { namn: string }> = {
-  hovding: { namn: 'Hövding' },
-  aldste: { namn: 'Den äldste' },
-  jagare: { namn: 'Jägare' },
-  handlare: { namn: 'Handlare' },
-  grundare: { namn: 'Grundare' },
-  barn: { namn: 'Barn' },
+// rollerna hos klanernas namngivna personer, med sin symbol
+export const KLAN_ROLLER: Record<string, { namn: string; ikon: string }> = { // ikon: rollens symbol i Omvärlden (steg 16.1.38)
+  hovding: { namn: 'Hövding', ikon: 'ledarskap' },
+  aldste: { namn: 'Den äldste', ikon: 'i_legend' },
+  jagare: { namn: 'Jägare', ikon: 'i_vargdodare' },
+  handlare: { namn: 'Handlare', ikon: 'handlare' },
+  grundare: { namn: 'Grundare', ikon: 'i_rik' },
+  barn: { namn: 'Barn', ikon: 's_barn' },
 };
 
 export interface KlanPerson { namn: string; sex: 'm' | 'k'; roll: string; id?: number; fodd?: number; rel?: Record<number, import('./gastrel').GastRel>; kropp?: Omit<Person, 'id' | 'x' | 'y' | 'task' | 'gast'>; borta?: number } // id = personens id i byn, för den som kom därifrån; fodd = när hen föddes (gästens liv, steg 4.5.7.7, gastliv.ts); rel = handlarens relationer till byborna (steg 4.5.7.11, gastrel.ts); kropp = hela personen medan hen är hemma, borta = sedan när (steg 9.2.114, gast.ts)
