@@ -1387,3 +1387,23 @@ SCENARIER.fangefoder = {
     ];
   },
 };
+
+SCENARIER.fangelseplatser = {
+  text: 'Steg 16.1.154: fängelsets platser räknas ur hur många som dömts och tagits den senaste tiden. En by som dömt tre till fängelse på kort tid planerar tre platser innan den tredje kommer, en fånge tagen i en strid räknas med, och domar äldre än FANG.domDygn räknas inte',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10);
+    const l0 = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    s.seder.v.rang = 1;
+    s.styre = { historia: [{ id: l0.id, namn: l0.name, titel: 'Ålderman', fran: s.now }], oppna: ['rang'], ledare: l0.id, sedan: s.now, titel: 'Ålderman', satt: 1 };
+    const dom = (dygnSedan: number) => ({ t: s.now - dygnSedan * SIM.DAY, led: l0.id, ledNamn: l0.name, om: l0.id, namn: l0.name, steg: 3 }) as never;
+    s.styre.ratt = [dom(0.1), dom(0.2), dom(0.3)];
+    const tre = SIM.fangelseAkut(s), p3 = SIM.fangelsePlatser(s);
+    SIM.fangeTagen(s); const fyra = SIM.fangelsePlatser(s);
+    s.fangTagen = undefined; s.styre.ratt = [dom(SIM.FANG.domDygn + 1), dom(SIM.FANG.domDygn + 2), dom(0.1)]; const gamla = SIM.fangelsePlatser(s);
+    return [
+      [`tre hårda domar nyligen: byn vill bygga (${tre.v.toFixed(2)}) med ${tre.plats} platser, fast ingen sitter där än (platserna ${p3})`, tre.v > 0 && tre.plats === 3 && p3 === 3],
+      [`en fånge tagen i en strid räknas med (${fyra} platser)`, fyra === 4],
+      [`domar äldre än FANG.domDygn räknas inte (${gamla} plats)`, gamla === 1],
+    ];
+  },
+};

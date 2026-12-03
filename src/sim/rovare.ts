@@ -33,7 +33,7 @@ import { gomSig, iHus, kanterna, setRovarVal, vargIStrid, vargStrid } from './va
 import { bastaVapen, taVapen } from './vakt';
 import { foddNar, gastNyckel } from './gastliv';
 import { gastAv, gastAvvapna, gastGar, gastTillbaka, gastTingOf, LAGERKROK, gasterNu, nyGast, nyttGastId } from './gast';
-import { brytKlar, fangeVal, fangelseDorr, fangelseLedigt, satt as sattIFangelset } from './fangelse';
+import { brytKlar, fangeTagen, fangeVal, fangelseDorr, fangelseLedigt, satt as sattIFangelset } from './fangelse';
 import { notis } from './notiser';
 import type { TalkEvent } from './samtal';
 import { groundOf, isForest, tileOf } from './mark';
@@ -1164,7 +1164,7 @@ function tasTillFange(s: State, r: Person, vann: boolean) {
   const h = vann ? fangelseLedigt(s) : undefined;
   if (!h) { r.gast!.fas = 'gar'; count(s, 'fange_slappt'); return; }
   sattIFangelset(s, r, h, 'Tagen till fånga i en strid med rövare', undefined, true);
-  r.gast!.tagen = s.now;
+  r.gast!.tagen = s.now; fangeTagen(s);
   count(s, 'fange_tagen');
 }
 // fångarnas slag: den som väntar står kvar, den som tagits går till fängelset (till rutan utanför dörren och in) och sitter

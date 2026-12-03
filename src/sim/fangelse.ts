@@ -79,8 +79,15 @@ export const fangar = (s: State, h?: Hus) => s.people.filter(p => p.fange && (!h
 // fångens ruta bland n: gästernas id är negativa (steg 11.12.6)
 const platsNr = (p: Person, n: number) => ((p.id % Math.max(1, n)) + Math.max(1, n)) % Math.max(1, n);
 const rutorI = (s: State, h: Hus) => gridOf(s).rooms.filter(r => r.hus === h.id).flatMap(r => r.tiles);
-// platserna: så många som sitter där nu och en till (ett tomt fängelse har en plats), så att det byggs ut när det är fullt
-export const fangelsePlatser = (s: State) => Math.max(1, fangar(s).length + 1);
+// fångarna som tagits i strider de senaste FANG.domDygn dygnen (tasTillFange i rovare.ts lägger till tiden)
+export function fangTagna(s: State) {
+  const n = s.fangTagen?.filter(t => s.now - t < FANG.domDygn * DAY);
+  if (n && n.length !== s.fangTagen!.length) s.fangTagen = n.length ? n : undefined;
+  return n?.length ?? 0;
+}
+export const fangeTagen = (s: State) => { (s.fangTagen ??= []).push(s.now); };
+// platserna: det största av de som sitter där nu och de hårda domarna och tagna fångarna den senaste tiden, minst en (steg 16.1.154)
+export const fangelsePlatser = (s: State) => Math.max(1, fangar(s).length, hardaDomar(s) + fangTagna(s));
 // byggbehovet (BYGGNADER.fangelse): när byn vill ha ett fängelse och saknar ett, eller det som finns är fullt
 export function fangelseAkut(s: State) {
   if (fangelseVilja(s) <= FANG.galler) return { v: 0, plats: 0 };
