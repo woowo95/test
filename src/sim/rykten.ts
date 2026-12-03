@@ -317,10 +317,10 @@ const HDEF = {
   overlevde: { i: 'seglivad', vikt: 0.6, text: 'överlevde {sak}', prestation: true }, // steg 15.3.16 (sjukdom.ts, halsa.ts)
   smidde: { i: 'smed', vikt: 0.12, text: 'smidde {sak}', prestation: true }, // en fin järnsak eller bättre (steg 15.3.16, jarnsaker.ts)
   sistaAvAlder: { i: 'gammal', vikt: 1, text: 'har överlevt alla som föddes samtidigt' }, // steg 15.3.16 (rykteDod)
-  barsarkagang: { i: 'barsark', vikt: 0.4, text: 'gick bärsärkagång mot {om}' }, // steg 15.6.6 (efterStrid i strid.ts): slogs med ett rusmedel i sig
+  barsarkagang: { i: 'barsark', vikt: 0.4, text: 'gick bärsärkagång mot {om}', prestation: true }, // en bedrift, som kan bli en bildsten om strid (steg 16.1.125) // steg 15.6.6 (efterStrid i strid.ts): slogs med ett rusmedel i sig
   slogNere: { i: 'barsark', vikt: 0.4, text: 'slog vidare på {om}, som redan låg' }, // steg 15.3.16 (efterStrid i strid.ts)
   // ämbetena (steg 15.4.9, ambete i styre.ts): fältet står i beviset
-  seger: { i: 'duglig', vikt: 0.3, text: 'ledde byn till seger' },
+  seger: { i: 'duglig', vikt: 0.3, text: 'ledde byn till seger', prestation: true }, // en bedrift, som kan bli en bildsten om strid (steg 16.1.125)
   nederlag: { i: 'oduglig', vikt: 0.5, text: 'ledde byn till nederlag' },
   svalt: { i: 'oduglig', vikt: 0.6, text: 'lät {om} dö av svält' },
   utanSvalt: { i: 'duglig', vikt: 0.3, text: 'tog byn genom istiden utan att någon svalt' },

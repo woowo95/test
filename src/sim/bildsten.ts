@@ -28,8 +28,8 @@ export interface BildMotiv {
   vad?: Record<string, string>; // vad som hände i ord, för en upplevelse vars text inte går att sätta efter namnet ({namn}, {om})
 }
 export const BILDMOTIV = {
-  strid: { namn: 'En strid', vikt: 1, h: ['forsvarade', 'vargdodare', 'bjorndodare', 'vannSlagsmal'], upp: ['fallde', 'rovareBort'],
-    ting: { forsvarade: 'rövare med yxor', vargdodare: 'en varg', bjorndodare: 'en stor björn', fallde: 'en varg', rovareBort: 'rövare som flyr' }, ting0: 'en fiende' },
+  strid: { namn: 'En strid', vikt: 1, h: ['forsvarade', 'vargdodare', 'bjorndodare', 'vannSlagsmal', 'barsarkagang', 'banerUpp', 'seger'], upp: ['fallde', 'rovareBort'], // bärsärkagången, banret och segern (steg 16.1.125)
+    ting: { forsvarade: 'rövare med yxor', vargdodare: 'en varg', bjorndodare: 'en stor björn', fallde: 'en varg', rovareBort: 'rövare som flyr', barsarkagang: 'en bärsärk med yxan höjd', banerUpp: 'ett baner som lyfts ur striden', seger: 'en hersir framför sina kämpar' }, ting0: 'en fiende' },
   helig: { namn: 'Något heligt', vikt: 0.9, upp: ['bonHjalpte', 'tecken'], gud: true, vad: { bonHjalpte: '{namn}s bön i nöd fick svar', tecken: '{namn} var med om något ingen kunde förklara' }, ting: { tecken: 'ett tecken på himlen' }, ting0: 'den heliga platsen' },
   tavling: { namn: 'En tävling eller ett framträdande', vikt: 0.6, h: ['tavling', 'scenBra', 'turne', 'masterverk', 'perfekt'],
     ting: { tavling: 'segerns pris', scenBra: 'en lyra', turne: 'en lyra' }, ting0: 'sitt verk' },

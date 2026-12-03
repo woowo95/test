@@ -918,3 +918,26 @@ SCENARIER.kandakrymper = {
     ];
   },
 };
+
+SCENARIER.bildstenstrid = {
+  text: 'Steg 16.1.125: bärsärkagången, banret som räddas och segern som hersiren leder kan bli en bildsten om en strid. Den som gått bärsärkagång, den som tagit upp banret när bäraren föll och hersiren som lett byn till seger kan var och en resa en bildsten om striden, och rutan säger vad stenen föreställer',
+  kor: () => {
+    const rader: [string, boolean][] = [];
+    for (const h of ['barsarkagang', 'banerUpp', 'seger'] as const) {
+      const s = SIM.createState(7, START); klockan(s, 10);
+      const p = nyInvanare(s, 'm', 32);
+      for (const q of SIM.living(s)) { (q.tek ??= {}).stenhuggarplats = 1; q.bedrift = undefined; q.upp = (q.upp ?? []).filter(u => u.t === undefined); q.intryck = []; }
+      SIM.handelse(s, p, h);
+      const l = SIM.runstenLust(s, p);
+      SIM.setAmount(s, 'huggen_sten', 3);
+      const at = SIM.runstenPlats(s)!; p.x = at.x + 0.5; p.y = at.y + 0.5;
+      const n0 = SIM.runstenarOf(s).length;
+      if (l) SIM.runstenKlar(s, p, { act: 'runsten', phase: 'do', until: s.now, tool: l.slag, ref: l.om.id, tx: at.x + 0.5, ty: at.y + 0.5 } as SIM.Task);
+      const sten = SIM.runstenarOf(s).length > n0 ? SIM.runstenarOf(s).at(-1) : undefined;
+      const ting = SIM.BILDMOTIV.strid.ting[h]!;
+      rader.push([`${h}: lusten gäller en strid om just det (${l?.motiv}, ${l?.k})`, l?.motiv === "strid" && l.k === h]);
+      rader.push([`${h}: stenen visar ${ting}: "${sten?.text}"`, !!sten && sten.motiv === 'strid' && sten.text.includes(ting)]);
+    }
+    return rader;
+  },
+};
