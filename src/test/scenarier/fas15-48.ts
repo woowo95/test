@@ -78,6 +78,22 @@ SCENARIER.bolmort = {
   },
 };
 
+SCENARIER.rusdos = {
+  text: 'Steg 16.1.85: varje dos av ett rusmedel räknas en gång, och loggen säger vem som tog byns första flugsvamp. En andra dos räknas som 2 och ger ingen ny loggrad',
+  kor: () => {
+    const s = SIM.createState(6, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    if (s.stat) { delete s.stat.rus_flugsvamp; delete s.stat.rusForsta_flugsvamp; }
+    const rader = () => s.log.filter(l => /tog byns första flugsvamp/.test(l.text)).length;
+    const ta = () => { Object.assign(p, { sjuk: undefined, syn: undefined, health: 1, kunskap: { flugsvamp: { v: 1, t: s.now } } }); SIM.setAmount(s, 'torrflugsvamp', 1); SIM.taRusmedel(s, p, 'flugsvamp'); };
+    const r0 = rader(); ta(); const n1 = s.stat?.rus_flugsvamp ?? 0, r1 = rader() - r0; ta(); const n2 = s.stat?.rus_flugsvamp ?? 0, r2 = rader() - r0;
+    return [
+      [`en dos räknas en gång (${n1})`, n1 === 1],
+      [`loggen säger vem som tog byns första flugsvamp (${r1} rad)`, r1 === 1],
+      [`en andra dos ger 2 (${n2}) och ingen ny loggrad (${r2})`, n2 === 2 && r2 === 1],
+    ];
+  },
+};
+
 SCENARIER.syner = {
   text: 'Steg 15.6.3: synernas rus. Den som tagit torkad flugsvamp får oftare en andeupplevelse eller ett tecken, humöret blir starkt åt ena eller andra hållet, och hen arbetar sämre tills ruset gått över. Synen minns som en stor händelse, och på kvällen tar den som vill ett rusmedel vid elden',
   kor: () => {

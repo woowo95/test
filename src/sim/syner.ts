@@ -153,7 +153,7 @@ export function taRusmedel(s: State, p: Person, id: RusmedelId, rit = false): { 
   if (!rit) handelse(s, p, 'rus', undefined, r.bf); // de som ser det minns det, och där lagen förbjuder det är det ett brott (steg 15.6.5); riten är fri
   if (r.kunskap) useK(p, r.kunskap, s.now);
   dos(s, p, id, r.syn); // beroendet (steg 15.6.7)
-  if (forstaGang(s, 'rus_' + id)) log(s, `${p.name} tog byns första ${(ra ? 'råa ' : '') + r.namn.toLowerCase()}.`, 'world', [p.id]);
+  if (forstaGang(s, 'rusForsta_' + id)) log(s, `${p.name} tog byns första ${(ra ? 'råa ' : '') + r.namn.toLowerCase()}.`, 'world', [p.id]);
   const gift = rnd(s, 'halsa', p) < chans;
   if (gift) forgiftad(s, p, r, ra);
   return { k, gift };
