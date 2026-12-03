@@ -151,7 +151,7 @@ ROVARRUST.push((s, by, folk) => {
   if (!vl || !BYSORTER[by.sort].folk) return;
   const p = [...folk].sort((a, b) => stat(b, 'mod', s.now) - stat(a, 'mod', s.now) || a.id - b.id)[0];
   if (!p) return;
-  const t: Ting = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: 1, agare: p.id, flagga: radFlagga(vl, by), trofe: by.nr };
+  const t: Ting = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: 1, agare: p.id, hos: p.id, flagga: radFlagga(vl, by), trofe: by.nr }; // bäraren har det i handen från början (steg 16.1.79)
   (s.gastTing ??= []).push(t);
 });
 // banret i strid: tinget som kämpen k bär, och det som ligger på marken nära k
@@ -160,8 +160,9 @@ const burnaBaner = (s: State, pid?: number) => pid === undefined ? undefined : a
 const pamarken = (s: State, k: { x: number; y: number }) => allaTing(s).filter(t => t.k === 'baner' && t.hos === undefined && t.x !== undefined && t.y !== undefined && Math.hypot(t.x - k.x, t.y - k.y) <= BANER.hittaR).sort((a, b) => Math.hypot(a.x! - k.x, a.y! - k.y) - Math.hypot(b.x! - k.x, b.y! - k.y))[0];
 // gängets baner (ett gästting) hör till byn med numret trofe
 const ganget = (t: Ting) => t.id < 0;
-// bäraren föll: banret ligger där hen föll
-STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; t.x = k.x; t.y = k.y; };
+// bäraren föll: banret ligger där hen föll. Gängets baner är ingens förrän någon tar upp det, så att det inte följer den döda
+// bärarens andra ting (gastTingBort, steg 16.1.79)
+STRIDLOGG.banerFaller = (s, g, r) => { const k = kampe(g, r.a), t = burnaBaner(s, k?.pid); if (!k || !t) return; t.hos = undefined; if (ganget(t)) t.agare = BYN; t.x = k.x; t.y = k.y; };
 // någon på samma sida tog upp det och bär det vidare; en bybo får anseende
 STRIDLOGG.banerUpp = (s, g, r) => {
   const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);

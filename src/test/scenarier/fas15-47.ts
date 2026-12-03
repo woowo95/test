@@ -188,3 +188,40 @@ SCENARIER.merkesman = {
     ];
   },
 };
+
+SCENARIER.banerkarta = {
+  text: 'Steg 16.1.79: gängets baner kan tas som byte i striden på kartan. Bäraren har det i handen från början; faller hen ligger det på marken och följer inte hens andra ting. En bybo som tar upp det ger byn en trofé med gängets flagga, och ett baner som ligger kvar när byn vunnit blir också en trofé. Inget ofärgat baner blir kvar som byns',
+  kor: () => {
+    // en kartstrid mot ett gäng från en by i världen: bäraren (kämpe 1) faller, och en bybo (kämpe 2) står där
+    const kortning = (plocka: boolean) => {
+      const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+      s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.banerForlust;
+      const rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
+      SIM.rovarnaKommer(s, 3, true, undefined, undefined, rad);
+      const f = s.rovareFler?.length ? s.rovareFler[s.rovareFler.length - 1] : s.rovare!, rov = SIM.rovarna(s, f);
+      const gb = (s.gastTing ?? []).find(t => t.k === 'baner'), bar = gb && rov.find(r => r.id === gb.hos);
+      const p = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      const vapen0 = bar && SIM.gastVapen(s, bar);
+      if (bar) SIM.gastVapenSatt(s, bar, 'kniv'); // vapnet byts: banret är kvar i handen
+      const kvar = !!gb && (s.gastTing ?? []).includes(gb) && gb.hos === bar?.id;
+      const x = p.x, y = p.y;
+      const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [mk(1, 1, 'kniv', { x, y, baner: 1, pid: bar?.id } as Partial<K>), mk(2, 0, 'kniv', { x, y, pid: p.id } as Partial<K>)] }, 3);
+      const g = { id: 1, st, orsak: 'rovare', t0: s.now, rest: 0, efter: { typ: 'rovare', flock: f.id } } as unknown as SIM.KartStrid;
+      SIM.STRIDLOGG.banerFaller!(s, g, { h: 'banerFaller', a: 1 } as never);
+      if (bar) SIM.gastTingBort(s, bar, true); // bäraren dör: det hen bar löst ligger på rutan
+      if (plocka) SIM.STRIDLOGG.banerTas!(s, g, { h: 'banerTas', a: 2 } as never);
+      else { st.slut = { vinnare: 0 } as never; for (const fn of SIM.STRIDSLUT) fn(s, g); }
+      const tr = SIM.troferOf(s)[0], ofargad = SIM.banerOf(s).some(t => t.agare === SIM.BYN && !t.flagga);
+      return { rad, gb, bar, vapen0, kvar, tr, ofargad, vl, p };
+    };
+    const a = kortning(true), b = kortning(false);
+    const flagga = (r: typeof a) => !!r.tr?.flagga && SIM.flaggNyckel(r.tr.flagga) === SIM.flaggNyckel(SIM.radFlagga(r.vl, r.rad));
+    return [
+      [`gängets bärare har banret i handen från början (${a.bar?.name ?? 'ingen'}), och det är inget vapen (${a.vapen0 ?? 'inget'})`, !!a.bar && a.vapen0 !== 'baner'],
+      ['banret är kvar i handen när vapnet byts', a.kvar],
+      [`en bybo tar upp det: byn har en trofé med gängets flagga från ${a.rad.namn} (${a.tr?.flagga ? SIM.flaggText(a.tr.flagga) : 'ingen'})`, !!a.tr && a.tr.trofe === a.rad.nr && flagga(a) && a.tr.hos === a.p.id],
+      [`ett baner som ligger kvar när byn vunnit blir en trofé (${b.tr?.flagga ? SIM.flaggText(b.tr.flagga) : 'ingen'})`, !!b.tr && b.tr.trofe === b.rad.nr && flagga(b)],
+      ['inget ofärgat baner blir kvar som byns', !a.ofargad && !b.ofargad],
+    ];
+  },
+};

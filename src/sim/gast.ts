@@ -116,10 +116,10 @@ function utrusta(s: State, p: Person, r: () => number) {
   if (u.drakt) { const b = r(), skinn = r() < u.drakt.rovarskinn, bonad = b < u.drakt.luva ? 'luva' as const : b < u.drakt.luva + u.drakt.duk ? 'duk' as const : undefined; p.gast!.drakt = { ...(bonad ? { bonad } : {}), ...(skinn || !bonad ? { rovarskinn: true as const } : {}) }; } // var och en har något av gängets dräkt: den utan luva och duk har rocken (steg B.35)
 }
 // vapnet gästen har i handen (slaget), om något
-export const gastVapen = (s: State, p: Person) => (s.gastTing ?? []).find(t => t.hos === p.id)?.k;
+export const gastVapen = (s: State, p: Person) => (s.gastTing ?? []).find(t => t.hos === p.id && t.k !== 'baner')?.k; // gängets baner är inget vapen (steg 16.1.79)
 // gästen får vapnet k i handen i stället för det hen hade (en sparad by från före steg 10.1.8, och scenarierna)
 export function gastVapenSatt(s: State, p: Person, k: string | undefined) {
-  s.gastTing = (s.gastTing ?? []).filter(t => t.hos !== p.id);
+  s.gastTing = (s.gastTing ?? []).filter(t => t.hos !== p.id || t.k === 'baner');
   if (k && k !== 'hand') s.gastTing.push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k, c: 1, agare: p.id, hos: p.id });
 }
 // det gästen bär lämnar kartan med hen. Den som dött tappar det hen höll i och bar löst: det ligger kvar på rutan som byns ting,
