@@ -8,6 +8,7 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst } from '../../ui/rulla';
+import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
 import { egAndel } from '../../ui/djurskala';
 import { bortaBerattelse } from '../../ui/borta';
@@ -309,6 +310,24 @@ SCENARIER.namntacker = {
     return [
       [`namnet syns när platsen är fri (${fri.size}) och göms under en symbol (${gomd.size})`, fri.has(1) && !gomd.has(1)],
       ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: x - 6, y: y0 - 6, w: 12, h: 15 \}\)/.test(src) && /symbolRutor\.push\(\{ x: x - 5, y: top - 6, w: 10, h: 11 \}\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
+    ];
+  },
+};
+
+SCENARIER.plaggord = {
+  text: 'Steg 16.1.34: plaggen skrivs med rätt form i alla texter, "en barndräkt av harskinn" och "tre barndräkter av harskinn". Plaggets rad i SAKER får sina ord ur PLAGG (ord och fler) med materialet efter, och sakOrd använder dem före namnet',
+  kor: () => {
+    const sett = new Set<string>(), fel: string[] = [], ord = new Map<string, string>();
+    for (const x of SIM.KLADER_AV) {
+      if (sett.has(x.plagg)) continue; sett.add(x.plagg);
+      const en = antal(1, x.k), tre = antal(3, x.k), art = SIM.PLAGG[x.plagg].ord.split(' ')[0];
+      if (!en.startsWith(art + ' ') || /^tre (en|ett) /.test(tre)) fel.push(`${en} / ${tre}`);
+      ord.set(x.plagg, `${en}, ${tre}`);
+    }
+    const vant: [string, string][] = [['barnklader', 'en barndräkt av harskinn, tre barndräkter av harskinn'], ['prastdrakt', 'en prästdräkt av harskinn, tre prästdräkter av harskinn'], ['mask', 'en mask av harskinn, tre masker av harskinn']];
+    return [
+      [`varje plagg har plaggets artikel och ett flertal${fel.length ? `; fel: ${fel.join(', ')}` : ''}`, !fel.length],
+      [`plaggen vars ord inte är namnet: ${vant.map(([k]) => ord.get(k)).join('; ')}`, vant.every(([k, v]) => ord.get(k) === v)],
     ];
   },
 };
