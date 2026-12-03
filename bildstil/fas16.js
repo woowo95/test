@@ -217,3 +217,73 @@
     visaDjur('I sele, i steg: oxen med ett ok över nacken och hästen med en röd bogkrage, båda med dragremmen bakåt och benen i steg.', djur.sele),
   ] });
 })();
+
+// ---------- steg 16.1.144: hantverkets hammare och slaktens kniv över huvudet ----------
+// Symbolerna över huvudet är 8 × 8 punkter i en mörk rundad ruta (10 × 10) ovanför kolonisten, som i spelet (ui/manniskor.ts).
+// Tecknen: w ljust (#dad0bb), a grått (#8a9c9e), r blod (rost). Varje version visas över en kolonist på gräset och tre gånger förstorad bredvid.
+(() => {
+  const { gras } = window.F7;
+  const farg = (P, c) => c === 'w' ? P.fran('#dad0bb') : c === 'a' ? P.fran('#8a9c9e') : c === 'r' ? P.i('rost', 1) : -1;
+  const sym = (B, P, rader, x0, y0, s = 1) => rader.forEach((r, y) => [...r].forEach((c, x) => { const f = farg(P, c); if (f >= 0) for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) B.satt(x0 + x * s + i, y0 + y * s + j, f); }));
+  const ruta = (B, P, x0, y0, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const hörn = (x === 0 || x === w - 1) && (y === 0 || y === h - 1); if (!hörn) B.satt(x0 + x, y0 + y, P.i('kol', 0)); } };
+  // en kolonist på gräset med symbolen i rutan över huvudet, och symbolen tre gånger förstorad till höger
+  const visa = (B, P, rader, x0, n) => {
+    gras(B, x0, 0, 56, 40);
+    ritaPerson(B, n, x0 + 5, 16);
+    ruta(B, P, x0 + 7, 3, 10, 10); sym(B, P, rader, x0 + 8, 4);
+    ruta(B, P, x0 + 26, 7, 28, 28); sym(B, P, rader, x0 + 28, 9, 3);
+  };
+  const kort = (text, rader, n) => ({ text, w: 56, h: 40, rita: (B, P) => visa(B, P, rader, 0, n) });
+
+  const hammare = [
+    '...ww...',
+    '..www...',
+    '.www....',
+    'wwwaa...',
+    'ww..aa..',
+    '.....aa.',
+    '......aa',
+    '.......a',
+  ];
+  VAL.push({ id: 'f16_hammare', namn: 'Hantverkets symbol: hammaren', typ: 'janej', slag: [], vad: 'Steg 16.1.144: symbolen över huvudet på den som gör hantverk (a_hantverk) blir en hammare i stället för ett vitt T, så att man ser på kartan vem som arbetar med händerna. Matlagningen får matens symbol och slakten en kniv (kortet Slaktens kniv). Överst i dag, nederst efter steget: över en kolonist på gräset, och tre gånger förstorad till höger. Säg ja om hammaren får bli symbolen, eller nej med en kommentar.', idag: 'Ett vitt T.', versioner: [
+    { text: 'Överst i dag (ett vitt T), nederst hammaren: snett som den hålls i ett slag: ett avlångt ljust huvud uppe till vänster och ett grått skaft ner mot höger.', w: 56, h: 80, rita: (B, P) => {
+      const B1 = { satt: (x, y, i) => B.satt(x, y, i), morka: (x, y) => B.morka(x, y), P };
+      visa(B1, P, IKONER.PIX.a_hantverk, 0, 2);
+      const B2 = { satt: (x, y, i) => B.satt(x, y + 40, i), morka: (x, y) => B.morka(x, y + 40), P };
+      visa(B2, P, hammare, 0, 2);
+    } },
+  ] });
+
+  VAL.push({ id: 'f16_kniv', namn: 'Slaktens kniv', typ: 'tre', slag: [], vad: 'Steg 16.1.144: symbolen över huvudet på den som slaktar eller avlivar ett djur (a_kniv), så att man ser på kartan vem som slaktar och vem som lagar mat (matens symbol). 8 punkter som de andra symbolerna för arbete, i den mörka rutan ovanför kolonisten; tre gånger förstorad till höger. I dag en enkel kniv snett (platshållare).', versioner: [
+    kort('Rak kniv snett uppåt: ett ljust blad med spetsen uppe till höger och ett grått skaft.', [
+      '.......w',
+      '......ww',
+      '.....ww.',
+      '....ww..',
+      '...ww...',
+      '..aw....',
+      '.aa.....',
+      'aa......',
+    ], 0),
+    kort('Böjd slaktkniv på tvären: skaftet till vänster och ett brett blad vars egg böjer sig upp mot spetsen.', [
+      '........',
+      '........',
+      '.......w',
+      '......ww',
+      '....wwww',
+      'aaawwwww',
+      'aaawwww.',
+      '........',
+    ], 1),
+    kort('Kniven med spetsen nedåt och blod som droppar från spetsen.', [
+      '......aa',
+      '.....aa.',
+      '....ww..',
+      '...ww...',
+      '..w.....',
+      '.r......',
+      'rr......',
+      'rr......',
+    ], 3),
+  ] });
+})();
