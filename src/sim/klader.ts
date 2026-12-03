@@ -53,7 +53,8 @@ export type Slag = 'hugg' | 'stick' | 'slag' | 'bett' | 'riv';
 // bördan som ryms i plagget på ryggen, lika för alla (ryggsäcken, steg 7.1.3), tung = svårt
 // att ducka i (STRID.duckTung), skydd = kroppsdelarna det täcker och hur stor del av skadan det tar per slag i ett kaninskinn
 interface PlaggDef {
-  namn: string; ord: string; plats: string; grupp?: string; // grupp = plaggets grupp när det ersätter ett annat (stövlarna hör till skorna, steg 13.2.2)
+  namn: string; ord: string; fler?: string; plats: string; // fler: flertalet när namnet inte går att räkna (barnkläder: ord en barndräkt, fler barndräkter, steg 16.1.18)
+  grupp?: string; // grupp = plaggets grupp när det ersätter ett annat (stövlarna hör till skorna, steg 13.2.2)
   mangd: number; med?: Record<string, number>;
   varme: number; dygn: number; vikt: number; tek: string; min: number; slag: MaterialSlag[]; smid?: number; // smid = så mycket smidighet plagget tar (steg 8.7.1)
   gravgava?: true | 'farg'; // får följa den döda i graven och läggas på den vid ett besök (SakDef, steg 13.1.6); 'farg' = plaggen av de material som tar färg, lin och ylle (steg 15.3.12)
@@ -82,7 +83,7 @@ const PLAGG_DEF = {
   byxor: { namn: 'Byxor', ord: 'ett par byxor', plats: 'ben', mangd: RECEPT.byxor.mangd, med: RECEPT.byxor.av, varme: 0.15, dygn: 12, vikt: 5, tek: 'skinnklader', min: RECEPT.byxor.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['benV', 'benH'], tar: { hugg: 0.2, stick: 0.15, slag: 0.15, bett: 0.25 } }, forsta: '{namn} sydde byns första par {plagg}.' }, // steg 7.7.1
   // barnkläderna (steg 13.2.4): en dräkt som täcker kroppen och benen, i barnets storlek (ALDER.barnklad, kladFor i utrustning.ts)
-  barnklader: { namn: 'Barnkläder', ord: 'en barndräkt', plats: 'yttre', ocksa: ['ben'], mangd: RECEPT.barnklader.mangd, med: RECEPT.barnklader.av, varme: 0.4, dygn: 12, vikt: 6, tek: 'skinnklader', min: RECEPT.barnklader.min, slag: ['skinn', 'lader'],
+  barnklader: { namn: 'Barnkläder', ord: 'en barndräkt', fler: 'barndräkter', plats: 'yttre', ocksa: ['ben'], mangd: RECEPT.barnklader.mangd, med: RECEPT.barnklader.av, varme: 0.4, dygn: 12, vikt: 6, tek: 'skinnklader', min: RECEPT.barnklader.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['bal', 'armV', 'armH', 'benV', 'benH'], tar: { hugg: 0.2, stick: 0.15, slag: 0.2, bett: 0.3 } }, forsta: '{namn} sydde byns första {plagg} åt ett barn. Den värmer som en rock och byxor.' },
   mossa: { namn: 'Mössa', ord: 'en mössa', plats: 'huvud', mangd: RECEPT.mossa.mangd, varme: 0.1, dygn: 12, vikt: 1, tek: 'skinnklader', min: RECEPT.mossa.min, slag: ['skinn', 'lader'],
     skydd: { delar: ['huvud'], tar: { hugg: 0.15, stick: 0.1, slag: 0.15, bett: 0.2 } }, forsta: '{namn} sydde byns första {plagg}.' }, // steg 7.7.2
@@ -201,7 +202,7 @@ export function kladSaker() {
   for (const { k, plagg: pl, mat: m } of KLADER_AV) {
     const P: PlaggDef = PLAGG[pl], M = KLADMATERIAL[m], namn = kladNamn(pl, m), iMening = `${P.namn.toLowerCase()} av ${M.namn}`;
     r[k] = {
-      namn, skaffa: { av: receptAv(pl, m), min: P.min, slag: 'stor', tek: P.tek }, vikt: +(P.vikt * M.vikt).toFixed(3), stack: 1, mapp: 'Kläder', slits: 0.0003, redskap: true, grupp: P.grupp ?? pl, ...(P.ord.startsWith('ett par ') ? { par: true as const } : {}), ...(P.gravgava === true || (P.gravgava === 'farg' && (M.slag === 'tyg' || M.slag === 'ull')) ? { gravgava: true as const } : {}), ...(P.ord === `ett ${P.namn.toLowerCase()}` ? { ett: true as const } : {}),
+      namn, skaffa: { av: receptAv(pl, m), min: P.min, slag: 'stor', tek: P.tek }, vikt: +(P.vikt * M.vikt).toFixed(3), stack: 1, mapp: 'Kläder', slits: 0.0003, redskap: true, grupp: P.grupp ?? pl, ...(P.ord.startsWith('ett par ') ? { par: true as const } : {}), ...(P.fler ? { ord: [P.ord.split(' ')[0] as 'en' | 'ett', `${P.ord.split(' ').slice(1).join(' ')} av ${M.namn}`, `${P.fler} av ${M.namn}`] as const } : {}), ...(P.gravgava === true || (P.gravgava === 'farg' && (M.slag === 'tyg' || M.slag === 'ull')) ? { gravgava: true as const } : {}), ...(P.ord === `ett ${P.namn.toLowerCase()}` ? { ett: true as const } : {}),
       klad: { plats: P.plats, varme: +(P.varme * M.varme).toFixed(4), dygn: P.dygn * M.hallbar, ...(P.krok ? { krok: P.krok } : {}), ...(P.axel ? { axel: P.axel } : {}), ...(P.rygg ? { rygg: P.rygg } : {}), ...(P.sele ? { sele: true as const } : {}), ...(P.ocksa ? { ocksa: P.ocksa } : {}), ...(P.snoTar ? { snoTar: P.snoTar } : {}), ...((M as MaterialDef).dolj ? { dolj: (M as MaterialDef).dolj } : {}) },
       gors: { text: `${SLAG_VERB[M.slag]} ${P.ord} av ${M.namn}.`, stat: k, forsta: P.forsta.replace('{plagg}', iMening), ...(P.fame ? { fame: P.fame.replace('{plagg}', iMening) } : {}) },
     };

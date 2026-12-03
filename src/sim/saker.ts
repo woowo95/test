@@ -7,6 +7,7 @@ import { rattSaker } from './ratter';
 // frågar registret. En ny sak läggs till här (och får en ikon i ikoner.ts).
 export interface SakDef {
   namn: string;
+  ord?: readonly ['en' | 'ett', string, string]; // artikel, ental och flertal när namnet inte går att räkna (barnkläder: en barndräkt, steg 16.1.18)
   par?: true; // ett par (skor, byxor, stövlar): "ett par skor av harskinn" (steg 13.2.2)
   ett?: true; // ett ett-ord (ett rep, ett bär); annars ett en-ord. För kontrollen av texterna (steg 4.5.1.2)
   stack?: number; // en full börda: vad en normalstark vuxen bär. Saknas = ingen egen stack

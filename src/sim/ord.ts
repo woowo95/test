@@ -91,7 +91,8 @@ export function sakOrd(k: string): Ord {
   // rätterna (steg 12.1.48): "Rotgröt · Fin" blir "en portion fin rotgröt" och "sju portioner fin rotgröt", med måltidens nivå som ett ord
   if (niva) { const r = `${RATT_ADJ[niva] ?? niva.toLowerCase()} ${n}`; return ['en', `portion ${r}`, `portioner ${r}`]; }
   if (d?.par) return ['ett', `par ${n}`, `par ${n}`]; // plaggen som är ett par (steg 13.2.2)
-  return [d?.ett ? 'ett' : 'en', n, d?.ett ? n : flertal(n)];
+  if (d?.ord) return d.ord; // en sak vars namn inte går att räkna (barnkläder: en barndräkt, steg 16.1.18)
+  return [d?.ett ? 'ett' : 'en', n, d?.ett ? flertalEtt(n) : flertal(n)];
 }
 // flertalet av ett en-ord utan egen rad i SAKORD (steg 15.1.117): huvudordet före ' av ' böjs ("hattar av halm", "jordgubbsplantor")
 function flertal(n: string): string {
@@ -103,6 +104,12 @@ function flertal(n: string): string {
   if (/[^aeiouyåäö](el|en)$/.test(n)) return n.slice(0, -2) + n.slice(-1) + 'ar';
   if (/[aeiouyåäö]$/.test(n)) return n + 'r';
   return n + 'ar';
+}
+// flertalet av ett ett-ord (steg 16.1.18): på -e får det -n (bälten, äpplen), annars är det likadant (rep, bär)
+function flertalEtt(n: string): string {
+  const av = n.indexOf(' av ');
+  if (av > 0) return flertalEtt(n.slice(0, av)) + n.slice(av);
+  return /e$/.test(n) ? n + 'n' : n;
 }
 // en eller ett framför saken
 export const enEtt = (k: string) => sakOrd(k)[0];

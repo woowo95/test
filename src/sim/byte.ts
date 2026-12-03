@@ -81,7 +81,18 @@ export function gerVarde(w: Vara, P: Part, n = w.n) {
   return v * vardeOf(w);
 }
 // varorna i en mening (ordlagret, steg 6.7.1): "ett träspjut", "tre rötter och en flintkniv"
-export const varorText = (v: Vara[]) => och(v.map(x => antal(x.t ? 1 : x.n, x.k)));
+// Lika saker räknas ihop på sakens id i den första förekomstens ordning, så att tio bälten blir "tio bälten av rep" (steg 16.1.18);
+// hus och djur står för sig som förut
+export function varorText(v: Vara[]) {
+  const poster: { k: string; n: number }[] = [], hos = new Map<string, { k: string; n: number }>();
+  for (const x of v) {
+    const n = x.t ? 1 : x.n;
+    if (x.hus !== undefined || x.djur !== undefined) { poster.push({ k: x.k, n }); continue; }
+    const p = hos.get(x.k);
+    if (p) p.n += n; else { const q = { k: x.k, n }; hos.set(x.k, q); poster.push(q); }
+  }
+  return och(poster.map(p => antal(p.n, p.k)));
+}
 
 // w går från fran till till. Mellan två bybor byter bara ägaren i förrådet (ownMove) eller redskapet (tinget); handlaren
 // och byn har egna sätt att lämna och ta emot (lamna, ta)

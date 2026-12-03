@@ -256,6 +256,7 @@ SCENARIER.byte = {
       byten += v.stat?.byten ?? 0; mat += v.stat?.byte_mat ?? 0; mtrl += v.stat?.byte_material ?? 0;
     }
     return [
+      [`tio likadana ting blir en post i bytets text (${SIM.varorText(Array.from({ length: 10 }, (_, i) => ({ k: 'balte_rep', n: 1, t: { id: i } }) as never))}; ${SIM.varorText([{ k: 'barnklader_kaninskinn', n: 2 }, { k: 'balte_lader', n: 3 }] as never)}; steg 16.1.18)`, SIM.varorText(Array.from({ length: 10 }, (_, i) => ({ k: 'balte_rep', n: 1, t: { id: i } }) as never)) === 'tio bälten av rep' && SIM.varorText([{ k: 'barnklader_kaninskinn', n: 2 }, { k: 'balte_lader', n: 3 }] as never) === 'två barndräkter av harskinn och tre bälten av läder'],
       [`den hungrige byter till sig mat mot trä hen har över, före byns mat (en portion för ${pris.toFixed(2)} trä)`, fore && pris === Math.ceil(grundvarde('bar') * 0.5 / grundvarde('ved'))], // i hela trä, avrundat uppåt (steg 2.10.7)
       ['den som har för lite att ge får inget byte av någon hen inte står nära', okand],
       ['en nära vän går med på ett ojämnt byte', van],
