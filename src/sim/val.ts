@@ -131,6 +131,7 @@ export const VAL = balans('val', {
   narAvstAng: 5, // ... på ängen och avsides minst så många
   narAvstStrand: 0, // ... och vid stranden: man kan fiska vid stranden inne i byn (steg 15.1.199)
   langtAvsides: 9, // ... och avsides högst så långt
+  vildmark: 12, // vildmarken (den som flyr, steg 16.1.29) ligger minst så många rutor utanför byns område
   narmaste: 6, // utan särskild resurs väljs bland så många av de närmaste platserna
   gangMin: 0.7, gangSpann: 0.3, // en promenad går så här stor del av sträckan
   strandNara: 15, // stranden som räknas ligger närmare lägret än så här många rutor
@@ -388,7 +389,7 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   };
   // arbetsplatser räknas från byns läger (eld och lagerplatser), inte bara från elden
   const cands: { x: number; y: number; d: number; ruta?: FyndId }[] = [], mid = bynsMitt(s);
-  const min = plats === 'ang' || plats === 'avsides' ? VAL.narAvstAng : plats === 'strand' ? VAL.narAvstStrand : VAL.narAvst, max = plats === 'avsides' ? VAL.langtAvsides : Infinity;
+  const min = plats === 'vildmark' ? VAL.vildmark : plats === 'ang' || plats === 'avsides' ? VAL.narAvstAng : plats === 'strand' ? VAL.narAvstStrand : VAL.narAvst, max = plats === 'avsides' ? VAL.langtAvsides : Infinity;
   for (let i = 0; i < VAL.provar; i++) {
     const x = Math.floor(mid.x + (rnd(s, 'val', p) - 0.5) * (2 * PLATS.dagX)), y = Math.floor(mid.y + (rnd(s, 'val', p) - 0.5) * (2 * PLATS.dagY));
     if (!inMap(x, y)) continue;
@@ -408,13 +409,14 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   }
   cands.sort((a, b) => a.d - b.d);
   // mat: gå dit det finns mest att hämta, inte för långt bort; annars en av de närmaste platserna
-  // avsides (toa): en plats var som helst mellan narAvstAng och langtAvsides, så att högarna inte bildar en ring (steg 3.6.7)
+  // avsides (toa): en plats var som helst mellan narAvstAng och langtAvsides, så att högarna inte bildar en ring (steg 3.6.7);
+  // vildmarken: en plats var som helst i skogen minst VAL.vildmark rutor utanför byn (steg 16.1.29)
   // inga platser bland de slumpade: rutorna som nearestWanted hittar, och den som söker en resurs väljer bland dem efter
   // rikedomen som annars (steg 15.1.199)
   const nara: { x: number; y: number; d: number }[] = [], tur = d.resurs === 'samla' ? turFor(s, p) : undefined;
-  const c = (d.resurs ? pickSpot(s, p, d.resurs, cands, tur) : plats === 'avsides' && cands.length ? cands[Math.floor(rnd(s, 'val', p) * cands.length)] : pickNarmaste(s, cands, VAL.narmaste, 'val', p))
+  const c = (d.resurs ? pickSpot(s, p, d.resurs, cands, tur) : (plats === 'avsides' || plats === 'vildmark') && cands.length ? cands[Math.floor(rnd(s, 'val', p) * cands.length)] : pickNarmaste(s, cands, VAL.narmaste, 'val', p))
     ?? (d.resurs ? nearestWanted(s, want, 0, nara) && pickSpot(s, p, d.resurs, nara, tur) : undefined)
-    ?? nearestWanted(s, want, plats === 'avsides' ? min : 0) ?? { x: mid.x, y: mid.y };
+    ?? nearestWanted(s, want, plats === 'avsides' || plats === 'vildmark' ? min : 0) ?? { x: mid.x, y: mid.y };
   return { x: c.x + 0.5, y: c.y + 0.5 };
 }
 // samlarens tur (steg 12.1.187, turPerTimme i minne.ts): så många saker hen bär hem och hur fort hen går
@@ -1215,7 +1217,6 @@ function utbrottVal(s: State, p: Person, v: Val) {
   v.dur = u.dur; v.tool = u.k; // utbrottet: symbolen över huvudet (utbIkon) och namnet (verktyg)
   if (u.mal) v.spot = { x: u.mal.x, y: u.mal.y };
   else if (u.ting) { v.spot = { x: p.x, y: p.y }; v.ref = u.ting.id; }
-  else if (u.rad.act === 'fly') v.spot = walkSpot(s, p, VAL.promNar + VAL.promBort * rnd(s, 'val', p));
   return true;
 }
 

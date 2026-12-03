@@ -93,7 +93,7 @@ export interface ActDef {
   // stationen där handlingen görs (stationer.ts; runt elden så länge byn inte har någon)
   // eller vid ett bord (en ledig plats, steg 2.2.15; vid elden om det inte finns någon)
   // eller i skuggan under ett träd eller i ett hus nära den som är för varm (steg 2.3.13)
-  plats?: 'elden' | 'kol' | 'sang' | 'lek' | 'ang' | 'strand' | 'avsides' | 'skog' | 'station' | 'bord' | 'skugga' | 'hard'; // hard: vid en härd som har tillbehöret med (steg 10.2.87)
+  plats?: 'elden' | 'kol' | 'sang' | 'lek' | 'ang' | 'strand' | 'avsides' | 'skog' | 'vildmark' | 'station' | 'bord' | 'skugga' | 'hard'; // hard: vid en härd som har tillbehöret med (steg 10.2.87)
   med?: string; // tillbehöret i härden arbetet görs vid (plats hard)
   radie?: number; // avstånd från elden, för plats 'elden'
   fortsatter?: readonly Larmslag[]; // larmen som inte avbryter handlingen (brand.ts, tornado.ts, varg.ts)
@@ -378,7 +378,7 @@ const DEF = {
   // den som brinner släcker sig själv, och de som står nära hjälper till (steg 6.4.16, brand.ts)
   slackaSig: { namn: 'Släcker elden i kläderna', tecken: '🔥', stilla: true, fortsatter: ['brand'] as const, varjeSlag: true },
   hjalpaBrinnande: { namn: 'Släcker elden på någon', tecken: '🧯', stilla: true, fortsatter: ['brand'] as const, varjeSlag: true },
-  fly: { namn: 'Flyr ut i skogen', ansikte: 'radd', tecken: '🏃', ikon: 'utb2', vandra: { r: 3, h0: 1, h1: 3, v: 1.1 }, dygn: true },
+  fly: { namn: 'Flyr ut i skogen', ansikte: 'radd', tecken: '🏃', ikon: 'utb2', plats: 'vildmark', vandra: { r: 3, h0: 1, h1: 3, v: 1.1 }, dygn: true },
   badd: { namn: 'Ligger i bädden och orkar inte gå upp', tecken: '🛌', ikon: 'utb3', vila: true, dygn: true, stilla: true, plats: 'sang' }, // steg 3.2.3
   slut: { namn: 'Gör slut', tecken: '💔', ikon: 'utb3', dygn: true, stilla: true },
   sla: { namn: 'Slår någon', nara: true, ansikte: 'arg', tecken: '👊', ikon: 'utb3', verktyg: { misshandel: 'Misshandlar någon', drap: 'Slår ihjäl någon' }, dygn: true, stilla: true },

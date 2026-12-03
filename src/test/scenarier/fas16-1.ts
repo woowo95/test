@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.49).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, medBank, nyInvanare, tandEld } from './hjalp';
+import { SCENARIER, klockan, kor, medBank, nyInvanare, tandEld, testBy } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -277,5 +277,23 @@ SCENARIER.ikapp100 = {
       ['en bildruta efter sammanställningen innan sparningen', /showSummary\(s\.borta\); await new Promise<void>\(r => requestAnimationFrame\(\(\) => r\(\)\)\); \}[^\n]*\n  saveLocal\(\); saveDb\(\);/.test(src)],
       ['förloppet ritas från början', /visaForlopp\(from, false\);/.test(src)],
     ];
+  },
+};
+
+SCENARIER.flyrlangt = {
+  text: 'Steg 16.1.29: den som flyr i ett utbrott går ut i skogen långt utanför byn och vandrar där. Platsen kommer ur platsFor som för andra handlingar ute (ACTS.fly.plats vildmark): en skogsruta var som helst minst VAL.vildmark rutor utanför byns område, aldrig i ett hus',
+  kor: () => {
+    const s = testBy(20); klockan(s, 11);
+    const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= 16).slice(0, 6), utfall: string[] = [];
+    let ok = vuxna.length > 0, nFly = 0;
+    for (const p of vuxna) {
+      Object.assign(p, { hunger: 1, torst: 1, warm: 1, rest: 1, task: undefined }); p.ubr = { k: 'fly', t: s.now };
+      SIM.chooseTask(s, p);
+      const t = p.task, x = Math.floor(t?.tx ?? -1), y = Math.floor(t?.ty ?? -1), d = t ? SIM.utanforByn(s, x, y) : -1;
+      utfall.push(`${t?.act} ${d.toFixed(0)} rutor`);
+      if (t?.act !== 'fly') continue; nFly++; // ett behov som går före (toan) väntar inte på utbrottet
+      ok &&= SIM.isForest(s, y * SIM.W + x) && d >= 10 && !SIM.bitAt(s, x, y);
+    }
+    return [[`den som flyr går till skogen långt utanför byn (${(s.hus ?? []).length} hus; ${utfall.join(', ')})`, ok && nFly >= 4]];
   },
 };
