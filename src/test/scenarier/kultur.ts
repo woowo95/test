@@ -13,7 +13,7 @@ import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
 import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kronika';
-import { styre as styreFlik, valAndelar } from '../../ui/flikar/styre';
+import { lagTalHtml, styre as styreFlik, valAndelar } from '../../ui/flikar/styre';
 import { seder as sederFlik } from '../../ui/flikar/seder';
 import { religion as religionFlik } from '../../ui/flikar/religion';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
@@ -1553,8 +1553,9 @@ SCENARIER.lagar = {
     const kid = lagH.match(/data-hjalp="(kort-lag-[^"]+)"/)?.[1] ?? '';
     hjalpKlick({ closest: () => ({ dataset: { hjalp: kid, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement); ui.styreDel = 'pabud'; const kortUt = styreFlik.html(); hjalpKlick({ closest: () => ({ dataset: { hjalp: kid, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement); ui.styreDel = 'styre';
     const kortMer = /class="small muted kortmer">Straffet: [^<]*lade fram den|class="small muted kortmer">Straffet: [^<]*Lagd fram/.test(kortUt);
-    const ord = /skatt \d+ %/.test(lagH) && /från \d+ år/.test(lagH) && /väger \d+ %/.test(styH) && /title="Byn orkar minnas \d+ lagar på en gång\./.test(lagH);
+    const ord = /[Ss]katt \d+ %/.test(lagH) && /från \d+ år/.test(lagH) && /väger \d+ %/.test(styH) && /title="Byn orkar minnas \d+ lagar på en gång\./.test(lagH);
     return [
+      [`skattelagen går att läsa: inget 'ingen' när ribborna är 0, bara de använda talen med · emellan (${lagTalHtml({ id: 'skatt', tal: { procent: 0.05, alder: 18, undre: 0, ovre: 0 } } as unknown as SIM.Lag).replace(/<[^>]+>/g, '')}; steg 16.1.19)`, (() => { const x = lagTalHtml({ id: 'skatt', tal: { procent: 0.05, alder: 18, undre: 0, ovre: 0 } } as unknown as SIM.Lag).replace(/<[^>]+>/g, ''); return !x.includes('ingen') && x === '. Skatt 5 % · från 18 år'; })()],
       ['lagar och påbud är kort i en och samma lista med ett litet ord, utan pilarna, och ett tryck visar straffet och vem som lade fram lagen (steg 11.1.29)', lagKort && kortMer],
       ['talen i Styre har ord: "skatt 10 %", "från 18 år", "väger 60 %", och taket förklaras med att byn orkar minnas så många (steg 11.1.26)', ord],
       [`vid Envälde får bara ledaren lägga fram (${fore}), vid Allmogen fler (${manga})`, fore === 1 && manga > 1],

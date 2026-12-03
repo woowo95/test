@@ -76,6 +76,8 @@ export interface LagErfar { h?: HandelseTyp[]; dod?: string[]; why: string }
 export interface LagTalDef { fram?: Framlaggare; /* vem som får lägga fram talet (steg 15.4.3): som lagen om det saknas */ namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
   stege: number[]; start: number; ingen?: number; vill(s: State, p: Person): number; visa(v: number): string }
 const talEff = (d: LagTalDef, v: number) => v === 0 && d.ingen !== undefined ? d.ingen : v;
+// används talet (steg 16.1.19)? Värdet 0 med d.ingen betyder ingen, som i talEff: då står det inte i lagens text
+export const talAnvands = (d: LagTalDef, v: number) => !(v === 0 && d.ingen !== undefined);
 // platsen i stegen som ligger närmast värdet x
 export function talPlats(d: LagTalDef, x: number) {
   let b = 0, bd = Infinity;

@@ -104,11 +104,11 @@ const PROCENT: LagTalDef = {
   },
 };
 const UNDRE: LagTalDef = {
-  namn: 'den undre ribban', ord: 'den som har mer än', sym: '⤓', stege: [0, 20, 40, 60, 80, 100, 150, 200], start: 0, ingen: 0, visa: v => v ? `${v}` : 'ingen',
+  namn: 'den undre ribban', ord: 'på det över', sym: '⤓', stege: [0, 20, 40, 60, 80, 100, 150, 200], start: 0, ingen: 0, visa: v => v ? `${v}` : 'ingen',
   vill: (s, p) => { const { w, m } = egen(s, p); return w < m / 2 ? UNDRE.stege.find(v => v > w) ?? 200 : lutning(s, p) > 0.3 ? m / 4 : 0; },
 };
 const OVRE: LagTalDef = {
-  namn: 'den övre ribban', ord: 'som mest av', sym: '⤒', stege: [0, 1000, 800, 600, 400, 300, 200], start: 0, ingen: Infinity, visa: v => v ? `${v}` : 'ingen',
+  namn: 'den övre ribban', ord: 'dubbelt över', sym: '⤒', stege: [0, 1000, 800, 600, 400, 300, 200], start: 0, ingen: Infinity, visa: v => v ? `${v}` : 'ingen',
   vill: (s, p) => { const { w, m } = egen(s, p); return w < m ? 2 * m : Infinity; },
 };
 const ALDERN: LagTalDef = {

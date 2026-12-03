@@ -1,4 +1,4 @@
-import { BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, bynsFortroende, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
+import { talAnvands, BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, bynsFortroende, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
 import { iconImg } from '../../ikoner';
 import { bar, delRad, esc, fallUt, flikLank, hjalpKnapp, hjalpText, num, pLink } from '../hjalp';
 import { s, ui } from '../lage';
@@ -115,7 +115,11 @@ export function pabudDel() {
 }
 
 // lagens tal som symboler, och texten när man trycker (steg 10.5.4)
-const lagTalHtml = (l: Lag) => Object.entries(LAGAR[l.id].tal ?? {}).map(([k, d]) => { const v = l.tal?.[k] ?? d.start; return ` <span class="muted" title="${esc(`${d.namn[0].toUpperCase()}${d.namn.slice(1)}: ${d.visa(v)}`)}">${esc(`${d.ord} ${d.visa(v)}`)}</span>`; }).join(''); // ordet före talet (steg 11.1.26)
+// ordet före talet (steg 11.1.26), bara de tal som används, efter lagens text och med · emellan (steg 16.1.19): "… Skatt 5 % · från 18 år"
+export const lagTalHtml = (l: Lag) => {
+  const delar = Object.entries(LAGAR[l.id].tal ?? {}).flatMap(([k, d]) => { const v = l.tal?.[k] ?? d.start; return talAnvands(d, v) ? [{ d, v }] : []; });
+  return delar.length ? `. ${delar.map(({ d, v }, i) => { const t = `${d.ord} ${d.visa(v)}`; return `<span class="muted" title="${esc(`${d.namn[0].toUpperCase()}${d.namn.slice(1)}: ${d.visa(v)}`)}">${esc(i ? t : t[0].toUpperCase() + t.slice(1))}</span>`; }).join(' · ')}` : '';
+};
 // lagarna (steg 8.4.1): en symbol per lag och en för straffet; texten kommer fram vid hovring. Hur väl de efterlevs och taket (steg 8.4.3, 8.4.9)
 function lagarDel() {
   const lagar = lagarNu(s);
