@@ -30,7 +30,7 @@ export interface BildMotiv {
 export const BILDMOTIV = {
   strid: { namn: 'En strid', vikt: 1, h: ['forsvarade', 'vargdodare', 'bjorndodare', 'vannSlagsmal', 'barsarkagang', 'banerUpp', 'seger'], upp: ['fallde', 'rovareBort'], // bärsärkagången, banret och segern (steg 16.1.125)
     ting: { forsvarade: 'rövare med yxor', vargdodare: 'en varg', bjorndodare: 'en stor björn', fallde: 'en varg', rovareBort: 'rövare som flyr', barsarkagang: 'en bärsärk med yxan höjd', banerUpp: 'ett baner som lyfts ur striden', seger: 'en hersir framför sina kämpar' }, ting0: 'en fiende' },
-  helig: { namn: 'Något heligt', vikt: 0.9, upp: ['bonHjalpte', 'tecken'], gud: true, vad: { bonHjalpte: '{namn}s bön i nöd fick svar', tecken: '{namn} var med om något ingen kunde förklara' }, ting: { tecken: 'ett tecken på himlen' }, ting0: 'den heliga platsen' },
+  helig: { namn: 'Något heligt', vikt: 0.9, upp: ['bonHjalpte', 'tecken', 'syn'], gud: true, vad: { bonHjalpte: '{namn}s bön i nöd fick svar', tecken: '{namn} var med om något ingen kunde förklara', syn: '{namn} såg en syn i ruset av {om}' }, ting: { tecken: 'ett tecken på himlen', syn: 'en gestalt som stiger ur röken' }, ting0: 'den heliga platsen' },
   tavling: { namn: 'En tävling eller ett framträdande', vikt: 0.6, h: ['tavling', 'scenBra', 'turne', 'masterverk', 'perfekt'],
     ting: { tavling: 'segerns pris', scenBra: 'en lyra', turne: 'en lyra' }, ting0: 'sitt verk' },
   resa: { namn: 'En resa', vikt: 0.8, h: ['reste', 'uppdrag'], upp: ['flyttade'], ting: { uppdrag: 'en gammal ruin', flyttade: 'en ny by' }, ting0: 'en främmande by' },

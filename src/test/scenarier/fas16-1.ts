@@ -941,3 +941,23 @@ SCENARIER.bildstenstrid = {
     return rader;
   },
 };
+
+SCENARIER.bildstensyn = {
+  text: 'Steg 16.1.126: den som sett en syn i ruset eller i riten kan resa en bildsten om något heligt, med synen i bild: den som sett en syn av flugsvamp vill resa en sten om något heligt, och rutan vid ett tryck säger att stenen visar synen',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 10);
+    const p = nyInvanare(s, 'k', 34);
+    for (const q of SIM.living(s)) { (q.tek ??= {}).stenhuggarplats = 1; q.bedrift = undefined; q.upp = (q.upp ?? []).filter(u => u.t === undefined); q.intryck = []; }
+    (p.upp ??= []).push({ k: 'syn', a: 34, e: {}, v: 1, t: s.now, om: 'flugsvamp' }); // upplevelsen fastnar (upplev slumpar det)
+    const l = SIM.runstenLust(s, p);
+    SIM.setAmount(s, 'huggen_sten', 3);
+    const at = SIM.runstenPlats(s)!; p.x = at.x + 0.5; p.y = at.y + 0.5;
+    const n0 = SIM.runstenarOf(s).length;
+    if (l) SIM.runstenKlar(s, p, { act: 'runsten', phase: 'do', until: s.now, tool: l.slag, ref: l.om.id, tx: at.x + 0.5, ty: at.y + 0.5 } as SIM.Task);
+    const sten = SIM.runstenarOf(s).length > n0 ? SIM.runstenarOf(s).at(-1) : undefined;
+    return [
+      [`den som sett en syn vill resa en sten om något heligt (${l?.motiv}, ${l?.k}, ${l?.vad})`, l?.motiv === 'helig' && l.k === 'syn'],
+      [`stenen visar synen: "${sten?.text}"`, !!sten && sten.motiv === 'helig' && sten.text.includes('en gestalt som stiger ur röken')],
+    ];
+  },
+};

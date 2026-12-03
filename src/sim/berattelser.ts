@@ -2664,7 +2664,7 @@ const MDEF = {
     { t: '{fig} och {ting} mitt i striden', om: f => f.motiv === 'strid' },
     { t: '{fig} med skölden höjd mot {ting}', om: f => f.motiv === 'strid' },
     { t: '{ting} som faller, och bakom står {fig} med vapnet i handen', om: f => f.motiv === 'strid' },
-    { t: '{fig} på knä med händerna lyfta mot himlen', om: f => f.motiv === 'helig' && !f.gud },
+    { t: '{fig} på knä med händerna lyfta mot {ting}', om: f => f.motiv === 'helig' && !f.gud },
     { t: '{fig} som ber, och ett ljus som faller ner över {ting}', om: f => f.motiv === 'helig' && !f.gud },
     { t: '{fig} framför {ting}, med blicken mot himlen', om: f => f.motiv === 'helig' && !f.gud },
     { t: '{ting} över de troende', om: f => f.motiv === 'helig' && f.gud === true },
