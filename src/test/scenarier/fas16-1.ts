@@ -578,3 +578,26 @@ SCENARIER.grannmarknadlust = {
     ];
   },
 };
+
+SCENARIER.letaskal = {
+  text: 'Steg 16.1.95: skälet säger samma sak som handlingen när den som letar byter från flinta till stenar mitt i turen. Den som gick ut efter flinta i en by där flintan sedan räcker men stenarna till eldringen saknas har ett skäl som nämner stenar',
+  kor: () => {
+    const s = SIM.createState(4, START); klockan(s, 10); tandEld(s); s.fire.ring = true;
+    SIM.setAmount(s, 'flinta', 0); SIM.setAmount(s, 'sten', 40); s.arbBehov = undefined; s.projektSaknar = undefined;
+    for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); SIM.setAmount(s, 'torrkott', 400);
+    for (const k of ['torrgras', 'grenar', 'ved', 'naver']) SIM.setAmount(s, k, 60); // tändmaterialet och veden räcker
+    const vuxna = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen);
+    let p: SIM.Person | undefined;
+    for (let i = 0; i < 80 && !p; i++) for (const q of vuxna) { Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, task: undefined }); SIM.chooseTask(s, q); if (!p && (q.task as SIM.Task | undefined)?.sok === 'flinta') p = q; }
+    const forst = p?.task?.why ?? '';
+    // nu räcker flintan, men ringen och stenarna saknas
+    SIM.setAmount(s, 'flinta', 20); SIM.setAmount(s, 'sten', 0); s.fire.ring = false; s.stackar = (s.stackar ?? []).filter(a => a.k !== 'sten'); s.arbBehov = undefined;
+    if (p) korTills(s, () => p!.task?.sok === 'sten' || p!.task?.act !== 'samla', 3 * 3600);
+    const t = p?.task, ruta = t ? SIM.taskName(t) : '';
+    return [
+      [`någon går ut efter flinta (${forst})`, !!p && /flinta/.test(forst)],
+      [`mitt i turen letar hen efter stenar (${ruta})`, t?.sok === 'sten' && /stenar/i.test(ruta)],
+      [`och skälet nämner stenar, inte flinta (${t?.why ?? ''})`, /stenar/.test(t?.why ?? '') && !/flinta/.test(t?.why ?? '')],
+    ];
+  },
+};
