@@ -223,8 +223,8 @@ const IDEF = {
   oduglig: { namn: 'oduglig', tecken: -1, op: -8, sym: '🤡', fortroende: -1, betyder: 'Har skött sitt ämbete illa.' },
   // följden för den som lägger fram (steg 15.4.15): räknas i förtroendet för en minister
   olydig: { namn: 'olydig', tecken: -1, op: -4, sym: '😤', betyder: 'Har brutit mot ett påbud.' }, // Påbud som säger inte (steg 15.4.17; symbolen är en platshållare)
-  medByn: { namn: 'får med sig byn', tecken: 1, op: 3, sym: '👥', fortroende: 1, betyder: 'Har fått byn med sig i en omröstning, fast några var emot.' },
-  utanByn: { namn: 'får inte med sig byn', tecken: -1, op: -3, sym: '🙅', fortroende: -1, betyder: 'Har lagt fram något som byn röstade ned.' },
+  medByn: { namn: 'får med sig byn', som: 'en som får med sig byn', tecken: 1, op: 3, sym: '👥', fortroende: 1, betyder: 'Har fått byn med sig i en omröstning, fast några var emot.' },
+  utanByn: { namn: 'får inte med sig byn', som: 'en som inte får med sig byn', tecken: -1, op: -3, sym: '🙅', fortroende: -1, betyder: 'Har lagt fram något som byn röstade ned.' },
   marknadsvard: { namn: 'god värd', tecken: 1, op: 6, sym: '🤝', sed: { gemenskap: 1 }, som: 'en god värd', betyder: 'Har kallat till en marknad som drog folk från grannbyarna.' }, // steg 15.2.8 (symbolen är en platshållare)
 } satisfies Record<string, IntryckDef>;
 export type IntryckTyp = keyof typeof IDEF;
