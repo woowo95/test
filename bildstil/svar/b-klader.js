@@ -314,8 +314,6 @@
     const fotter = rikt === 'sida' ? [6, 7, 8] : [3, 4, 5, 8, 9, 10];
     zon(satt, C, fotter, [19], (x) => T('varg', fotter.indexOf(x) % 3 === 0 ? 3 : fotter.indexOf(x) % 3 === 2 ? 1 : 2));
   };
-  byt(JANEJ('f7_snoskor', 'Snöskorna', 'Steg 7.7.3: snöskor av flätade grenar, rep och skinn, så att man inte sjunker ner i djup snö. Du valde version 2, den långa som en racket med grenarna knutna i en svans bak; symbolen är tvåans. Bybon på snöskorna från tre håll: framifrån (spetsen mot oss), bakifrån (svansen mot oss) och från sidan (skon lång och platt i snön). Nu är snöskorna mindre på bybon. Din kommentar förra gången: ”Gör snöskorna lite mindre på karaktären”',
-    SCEN('Paret som sak, och bybon på snöskorna framifrån, bakifrån och från sidan.', snoSak(), [[snoFig('fram'), 4, 'fram'], [snoFig('bak'), 4, 'bak'], [snoFig('sida'), 4, 'sida']], { sno: true })));
 
   // ---------- 7.7.5 halsbandet: samma tre, och i porträttet ----------
   const HALS = [

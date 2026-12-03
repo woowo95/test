@@ -25,7 +25,6 @@
     f7_lin: B(3),
     f7_salva: B(3),
     f7_snara: B(3),
-    f7_snoskor: B(1),
     f7_stenhuggarplats: B(2),
     f7_trafigur: B(2),
     f8_kropp: B(2),
