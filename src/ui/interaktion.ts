@@ -210,6 +210,8 @@ app.stage.on('pointermove', e => {
     if (drag.moved > 6) { stopFollow(); cam.x = drag.cx - dx / world.scale.x; cam.y = drag.cy - dy / world.scale.y; layout(); }
     return;
   }
+  // rutan i hörnet bara när musen är över kartans canvas, inte över porträtten eller panelerna ovanpå (steg 16.1.14)
+  if (e.pointerType === 'mouse' && document.elementFromPoint(e.clientX, e.clientY) !== view) { $('hoverBox').hidden = true; ui.hovered = undefined; ui.djurHover = -1; return; }
   showHover(gx, gy);
   const hp = personAt(gx, gy), dj = hp ? undefined : djurAt(gx, gy);
   ui.hovered = hp?.id;

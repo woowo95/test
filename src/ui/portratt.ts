@@ -40,7 +40,12 @@ export function renderPorts() {
     el.children[2].textContent = shortAct(p); // yrket står i rutan när man håller musen över kortet (steg 10.2.53)
   });
   if (tipId !== undefined) showTip(tipId);
+  portHojd();
 }
+// porträttradens höjd som variabeln --portHojd, så att rutan i hörnet står ovanför raden (steg 16.1.14)
+let hojdNu = -1;
+function portHojd() { const h = $('ports').offsetHeight; if (h !== hojdNu) { hojdNu = h; document.documentElement.style.setProperty('--portHojd', `${h}px`); } }
+window.addEventListener('resize', portHojd);
 let tipId: number | undefined;
 function showTip(id: number) {
   const p = byId(s, id), el = portEls.get(id), tip = $('portTip');
