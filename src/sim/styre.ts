@@ -223,7 +223,7 @@ export const VAGSKALAR: { id: string; sed?: Sed; namn: string; steg?: string }[]
 // ett steg är (PAB.allvar om det saknas), brist = läget påbudet svarar på (0 till 1; hall −1: bristen drar påbudet nedåt), fram = vem som
 // får lägga fram det (Framlaggare; ledaren om det saknas) och hav = texten när påbudet hävs. asikt behövs bara när bristen saknas
 export type Framlaggare = 'alla' | readonly string[]; // 'alla' i styret, eller 'ledaren' och posterna i MINISTRAR (rost.ts)
-export interface PabudVerkan { text: string; tal(s: State): number; hall?: -1 }
+export interface PabudVerkan { text: string; tal(s: State): number; hall?: -1; ivardet?: true } // ivardet: värdet i ord säger redan talet, så förklaringen skriver inte verkan (steg 16.1.35)
 export interface PabudDef { namn: string; text: string; sed?: Sed; grupp?: string; asikt?: (s: State, l: Person, om?: number) => number; vem?: (s: State, l: Person) => number | undefined;
   min?: 0; kan?: (s: State) => boolean; lagen?: readonly string[]; verkan?: PabudVerkan; kostnad?: number; kostar?: -1; allvar?: number; brist?: (s: State) => number; hall?: -1; fram?: Framlaggare; hav?: string; sym?: string;
   grupper?: GruppVikter; // det egna intresset (steg 15.4.16): grupperna (ROSTGRUPPER i grupper.ts) som vinner (vikt över noll) och förlorar (under noll) när talet stiger
@@ -232,8 +232,8 @@ export interface PabudDef { namn: string; text: string; sed?: Sed; grupp?: strin
   radFaktor?: (s: State, p: Person, r: PabudRad) => number } // ett påbud som verkar på alla rader av ett slag (helgdagen på arbetet och fritiden, steg 15.4.4)
 export interface PabudRad { id: string; niva: number; vila?: true } // grans: påbudet flyttar en gräns (ransoneringen och fastan flyttar mättnaden man äter vid) i stället för poängen // Påbud som säger inte (steg 15.4.3): raderna påbudet säger inte om, och styrkan vid talet v (0 till 1)
 const PDEF = {
-  matlager: { grupp: 'forrad', kostnad: 1, namn: 'Mat', text: 'Hur många dygn mat byn ska ha i förrådet innan den slappnar av', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, fram: ['ledaren', 'forvaltare'], verkan: { text: 'Dygnen mat som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('mat', pabud(s, 'matlager')) } },
-  vedlager: { grupp: 'forrad', kostnad: 1, namn: 'Ved', text: 'Hur många dygn ved byn ska ha i förrådet', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Dygnen ved som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('ved', pabud(s, 'vedlager')) } },
+  matlager: { grupp: 'forrad', kostnad: 1, namn: 'Mat', text: 'Hur många dygn mat byn ska ha i förrådet innan den slappnar av', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, fram: ['ledaren', 'forvaltare'], verkan: { ivardet: true, text: 'Dygnen mat som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('mat', pabud(s, 'matlager')) } },
+  vedlager: { grupp: 'forrad', kostnad: 1, namn: 'Ved', text: 'Hur många dygn ved byn ska ha i förrådet', sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { ivardet: true, text: 'Dygnen ved som byn vill ha i förrådet', tal: (s: State): number => onskatDygn('ved', pabud(s, 'vedlager')) } },
   torkat: { grupp: 'forrad', namn: 'Torkat', text: 'Hur mycket av köttet och fisken som torkas på torkställningen', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Hur mycket av köttet och fisken som torkas', tal: (s: State): number => torkAndelKrok.f(pabud(s, 'torkat')) } },
   vinter: { grupp: 'forrad', namn: 'Inför vintern', text: 'Hur många fler som arbetar med maten och veden', asikt: (s, l) => lagerAsikt(s, l), allvar: 1, verkan: { text: 'Gånger så många arbetar med maten och veden', tal: (s: State): number => 1 + PAB.hander * Math.max(0, pabud(s, 'vinter')) } },
   // arbetsordningen (steg 6.1.19, val.ts): ett påbud kan flytta en rad en nivå upp

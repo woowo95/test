@@ -28,6 +28,9 @@ SCENARIER.pabudverkan = {
       const hi = tal(1), lo = tal(SIM.pabudMin(d)), ratt = (d.verkan.hall ?? 1) * (hi - lo) > 0;
       ut.push([`${d.namn}: ${d.verkan.text} ${SIM.kortTal(lo)} lågt och ${SIM.kortTal(hi)} högt`, ratt]);
     }
+    // värdet i ord säger redan talet för maten, veden och lagren (steg 16.1.35): förklaringen skriver inte verkan en gång till
+    const iv = SIM.PABUD_LIST.filter(k => SIM.PABUD[k].verkan?.ivardet);
+    ut.push([`maten, veden och varje lager har ivardet (${iv.length} påbud)`, !!SIM.PABUD.matlager.verkan?.ivardet && !!SIM.PABUD.vedlager.verkan?.ivardet && SIM.PABUD_LIST.filter(k => k.startsWith('lager_')).every(k => SIM.PABUD[k].verkan?.ivardet) && iv.every(k => k === 'matlager' || k === 'vedlager' || k.startsWith('lager_'))]);
     // lägena: stegen om 0,25 och namnen på delarna av skalan
     const u = SIM.PABUD.utfarder;
     ut.push([`steget närmast 0,3 är 0,25 och närmast −0,9 är −1 (${SIM.pabudSteg(u, 0.3)}, ${SIM.pabudSteg(u, -0.9)})`, SIM.pabudSteg(u, 0.3) === 0.25 && SIM.pabudSteg(u, -0.9) === -1]);
