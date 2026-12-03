@@ -2,7 +2,7 @@
 // En by i världen som har en ledare (BYSORTER) har en fast person som leder den, med samma egenskaper som en bybo: allt om hen
 // räknas ur hens nyckel (namnet, könet, åldern när hen blir ledare, hur gammal hen blir och egenskaperna), så samma nyckel
 // ger alltid samma person. Hur gammal hen blir dras när hen tillsätts, med samma risk för ålder och olyckor som i byn
-// (KROPP.dodBas, dodAlder och dodTakt), så bytet sker vid en känd tid: det ligger i världens kö (KOHANDELSER.ledare).
+// (KROPP.dodAlder och dodTakt), så bytet sker vid en känd tid: det ligger i världens kö (KOHANDELSER.ledare).
 // De fasta personerna sparas i liten form (FastPerson i radtal.ts: namn, kön, född, roll, nyckeln och dödsdagen);
 // egenskaperna byggs ur nyckeln när de behövs (fastEgenskaper). Den första ledaren är hövdingen huvudbyn redan känner (eller
 // grundaren av en by som bröt sig ur), och vid bytet blir den nya hövding i huvudbyns förbindelse. När ledaren byts får
@@ -29,7 +29,7 @@ export const RADPERSON = balans('radperson', {
 export const nyckelSlump = (nyckel: number, del = 0) => { let i = 0; return () => hash3(nyckel, i++, del, 0x46415354); };
 // åldern vid döden för den som lever vid a0 år, ur slumptalet u: Gompertz-risken som i byn (steg.ts), utan små barns extra risk
 export function dodsAlder(a0: number, u: number): number {
-  const H = (a: number) => KROPP.dodBas * a + KROPP.dodAlder / KROPP.dodTakt * Math.exp(KROPP.dodTakt * a);
+  const H = (a: number) => KROPP.dodAlder / KROPP.dodTakt * Math.exp(KROPP.dodTakt * a);
   const mal = H(a0) - Math.log(Math.max(1e-12, u));
   let lo = a0, hi = a0 + 10;
   while (H(hi) < mal) hi += 10;

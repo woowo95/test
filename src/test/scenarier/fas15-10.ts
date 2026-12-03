@@ -181,7 +181,7 @@ SCENARIER.vardfel = {
 };
 
 SCENARIER.aldersdod = {
-  text: 'Steg 15.1.111: ingen dör i en olycka som aldrig hände. Tärningen som växer med åldern är kroppen som slits ut: en frisk vuxen som dör av den dör av ålderdom, ett litet barn av en barnsjukdom, ingen i en olycka, och ingen plats blir fruktad. KROPP.dodBas är 0, så olyckorna kommer bara ur OLYCKOR',
+  text: 'Steg 15.1.111: ingen dör i en olycka som aldrig hände. Tärningen som växer med åldern är kroppen som slits ut: en frisk vuxen som dör av den dör av ålderdom, ett litet barn av en barnsjukdom, ingen i en olycka, och ingen plats blir fruktad. KROPP har ingen fast del i tärningen (steg 16.1.55), så olyckorna kommer bara ur OLYCKOR',
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,kropp.dodAlder=50' }, // tärningen slår genast, så att provet gäller vad den heter
   kor: () => {
     const s = SIM.createState(4, START);
@@ -192,7 +192,7 @@ SCENARIER.aldersdod = {
     SIM.HALSA_PROV.grov = false;
     const doda = s.people.filter(p => p.died !== undefined), orsaker = [...new Set(doda.map(p => p.cause))];
     return [
-      [`KROPP.dodBas är 0 (${SIM.KROPP.dodBas})`, SIM.KROPP.dodBas === 0],
+      [`KROPP har ingen fast del i tärningen (dodBas finns inte, steg 16.1.55)`, !('dodBas' in SIM.KROPP)],
       [`de som dog av tärningen dog av ålderdom, när kroppen gav upp eller av en barnsjukdom (${doda.length} döda: ${orsaker.join(', ')})`, doda.length > 0 && doda.every(p => [SIM.DODSORSAKER.alderdom.text, SIM.DODSORSAKER.utsliten.text, SIM.DODSORSAKER.barnsjukdom.text].includes(p.cause!))],
       [`de vuxna dog av ålderdom från 60 år och annars när kroppen gav upp (steg 15.1.224; ${doda.filter(p => SIM.ageOf(p, p.died!) >= SIM.ALDER.barnsjuk).map(p => `${Math.floor(SIM.ageOf(p, p.died!))} år ${p.cause}`).join(', ')})`, doda.filter(p => SIM.ageOf(p, p.died!) >= SIM.ALDER.barnsjuk).every(p => p.cause === (SIM.ageOf(p, p.died!) >= SIM.ALDER.alderdom ? SIM.DODSORSAKER.alderdom : SIM.DODSORSAKER.utsliten).text)],
       [`ingen dog i en olycka (${doda.filter(p => p.cause === SIM.DODSORSAKER.olycka.text).length})`, !doda.some(p => p.cause === SIM.DODSORSAKER.olycka.text)],
@@ -202,7 +202,7 @@ SCENARIER.aldersdod = {
 };
 
 SCENARIER.barnsjuk = {
-  text: 'Steg 15.1.112: barnadödligheten kommer ur sjukdomarna. Barn under fem år har långsammare motstånd (SJUK.barnMot), så ett sjukt barn dör oftare än en vuxen med samma sjukdom, och ett friskt barn dör inte av en tärning (KROPP.dodBarn är 0)',
+  text: 'Steg 15.1.112: barnadödligheten kommer ur sjukdomarna. Barn under fem år har långsammare motstånd (SJUK.barnMot), så ett sjukt barn dör oftare än en vuxen med samma sjukdom, och ett friskt barn dör inte av en tärning (KROPP har ingen dodBarn, steg 16.1.55)',
   kor: () => {
     const s = SIM.createState(3, START), mall = vuxen(s);
     // en mätt och varm person av en viss ålder med lunginflammation, som sover en tredjedel av dygnet
@@ -217,10 +217,10 @@ SCENARIER.barnsjuk = {
       return dog / n;
     };
     const barn = prov(SIM.ALDER.smabarn, 200), vuxna = prov(30, 200); // barnet dör i tabellens barnandel (SJUKDOMAR.dod, steg 15.1.196), och barnMot gör sjukdomen längre
-    const K = SIM.KROPP, risk = (a: number) => K.dodBas + K.dodAlder * Math.exp(K.dodTakt * a) + K.dodBarn; // tärningen per dygn för ett litet barn
+    const K = SIM.KROPP, risk = (a: number) => K.dodAlder * Math.exp(K.dodTakt * a); // tärningen per dygn för ett litet barn: bara ålderns del (steg 16.1.55)
     return [
       [`ett treårigt barn med lunginflammation dör oftare än en vuxen (${Math.round(barn * 100)} % mot ${Math.round(vuxna * 100)} %)`, barn > vuxna * 2 && barn > 0.05],
-      [`ett friskt barn dör inte av en tärning: KROPP.dodBarn är 0 och risken för ett tvååring är ${(risk(2) * 100).toFixed(3)} % per dygn`, K.dodBarn === 0 && risk(2) < 1e-4],
+      [`ett friskt barn dör inte av en tärning: KROPP har ingen dodBarn och risken för en tvååring är dodAlder × e^(dodTakt × 2) = ${(risk(2) * 100).toFixed(3)} % per dygn`, !('dodBarn' in K) && risk(2) < 1e-4],
     ];
   },
 };
