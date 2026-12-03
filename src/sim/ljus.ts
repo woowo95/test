@@ -138,6 +138,8 @@ function behoverLjus(s: State, p: Person) {
   if (roomAt(s, Math.floor(tk.tx), Math.floor(tk.ty))) return false; // facklan används bara ute
   return ljusAt(s, tk.tx, tk.ty, p.id) <= 0 || ljusAt(s, p.x, p.y, p.id) <= 0;
 }
+// kan p lysa upp mörkret där hen går: hen bär en tänd fackla, eller det finns en ledig fackla och en eld att tända den vid (steg 16.1.3)
+export const kanLysa = (s: State, p: Person) => !!facklaHos(s, p) || (nagonEld(s) && !!friFackla(s));
 // när p valt vad hen ska göra (chooseTask i val.ts): facklan tänds eller släcks
 export function facklaVal(s: State, p: Person) {
   if (p.task && !ACTS[p.task.act]?.vila) {

@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.49).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, nyInvanare, tandEld } from './hjalp';
+import { SCENARIER, klockan, kor, nyInvanare, tandEld } from './hjalp';
 import { medTro } from './kultur';
 
 const { createState, living, HOUR } = SIM;
@@ -68,6 +68,32 @@ SCENARIER.nattliv = {
       [`barn leker vid elden på natten (${n.leka ?? 0} gånger)`, (n.leka ?? 0) > 0],
       [`någon ber på natten (${n.be ?? 0} gånger)`, (n.be ?? 0) > 0],
       [`ingen går utanför byns område för leken, bönen eller graven (${ute} av ${alla})`, ute === 0],
+    ];
+  },
+};
+
+SCENARIER.kvallsprom = {
+  text: 'Steg 16.1.3: kvällspromenaden i byn. Promenaden gäller också på natten (vikten gånger VAL.nattProm), med punkterna inne i byns område och där det är ljust, eller med en fackla som den som går tänder. På natten går någon mellan husen och elden, och ingen punkt ligger utanför byns område',
+  kor: () => {
+    let valt = 0, punkter = 0, ute = 0;
+    for (const seed of [1, 2, 3]) {
+      const s = createState(seed, START); klockan(s, 22); tandEld(s, 20);
+      for (let i = 0; i < 30; i++) {
+        for (const p of living(s)) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; }
+        SIM.tidyTools(s);
+        for (const p of living(s)) { SIM.chooseTask(s, p); if (p.task!.act === 'promenad') valt++; }
+      }
+      // en vuxen tar en promenad en timme i mörkret: varje punkt hen går till ligger inne i byn
+      const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      for (const q of living(s)) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 10 * HOUR, carry: 0 };
+      const u = SIM.platsIByn(s, p, 'val');
+      p.task = { act: 'promenad', phase: 'go', tx: u.x, ty: u.y, until: s.now + HOUR, carry: 0, dark: true };
+      let sist = '';
+      kor(s, 1, () => { const t = p.task; if (t?.act !== 'promenad') return; const k = `${t.tx},${t.ty}`; if (k !== sist) { sist = k; punkter++; if (!SIM.iByn(s, t.tx, t.ty)) ute++; } });
+    }
+    return [
+      [`någon väljer en promenad på natten (${valt} gånger)`, valt > 0],
+      [`promenaden i mörkret går mellan punkter inne i byn (${punkter} punkter, ${ute} utanför byns område)`, punkter > 2 && ute === 0],
     ];
   },
 };

@@ -78,7 +78,7 @@ import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
 import { giftSteg } from './giftermal';
 import { DODSORSAKER, barnMat, birth, birthWish, die, framlingSteg, regulate } from './liv';
 import { MARK, groundOf, growGround, markslag, packGround, tileOf } from './mark';
-import { bynsMitt } from './omrade';
+import { bynsMitt, iByn, omrade } from './omrade';
 import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samtal';
 import { HABIT_FADE, addHabit, stepSeder, updateTags } from './seder';
 import { skrivVanor } from './vanor';
@@ -92,7 +92,7 @@ import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
 import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangVakt, kroppFart, rutFart, smidig, snoFart } from './gang';
-import { facklorTimme, finishLjus, finishUppsatt, morkFart, morkHumor } from './ljus';
+import { facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
 import { VAL, arbetsTimme, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
 import { vargSteg, vargjaktSteg } from './varg';
@@ -1082,9 +1082,12 @@ function turSteg(s: State, p: Person, tk: Task, left: number, n = 0): number {
     return used;
   }
   tk.plock = undefined;
-  const q = n < 2 ? turPunkt(s, p, tk, r.r) : undefined;
+  // på natten går rundan inne i byn (steg 16.1.3): sträckorna följer byns storlek, så att punkterna ryms i området
+  const o = isLight(now) ? undefined : omrade(s), rr = o ? Math.min(r.r, Math.max(2, Math.min(o.x1 - o.x0, o.y1 - o.y0) / 2)) : r.r;
+  const q = n < 2 ? turPunkt(s, p, tk, rr) : undefined;
   if (!q) { tk.until = now; return 1e-3; } // ingen punkt att gå till: promenaden är slut, och hen väljer något annat i stället för att stå still
   tk.tx = q.x + 0.5; tk.ty = q.y + 0.5; tk.hopp = true; tk.pk = undefined;
+  if (!isLight(s.now)) facklaVal(s, p); // den som går ut ur skenet tänder en fackla (steg 16.1.3)
   return turSteg(s, p, tk, left, n + 1);
 }
 // nästa punkt på promenaden (steg 9.2.84): en lång rak sträcka (TUR.langd av r) ungefär åt samma håll som man redan går
@@ -1110,6 +1113,8 @@ function turPunkt(s: State, p: Person, tk: Task, r: number) {
     }
     const tx = Math.floor(x), ty = Math.floor(y);
     if (!inMap(tx, ty) || ty * W + tx === hit || m.tiles[ty * W + tx] === T.Vatten || m.tiles[ty * W + tx] === T.Sten || blocked(s, tx + 0.5, ty + 0.5) || stationAt(s, tx, ty)) continue;
+    // på natten (steg 16.1.3) bara inne i byn och där det är ljust, eller med en fackla som den som går tänder (facklaVal i turSteg)
+    if (!isLight(s.now) && (!iByn(s, tx, ty) || ljusAt(s, tx + 0.5, ty + 0.5, p.id) <= 0 && !kanLysa(s, p))) continue;
     if (pathFor(s, g, p.x, p.y, tx + 0.5, ty + 0.5)) {
       const ny = Math.atan2(ty + 0.5 - p.y, tx + 0.5 - p.x), dv = Math.abs(Math.atan2(Math.sin(ny - tk.rikt), Math.cos(ny - tk.rikt)));
       count(s, 'promStracka'); if (dv > Math.PI * 2 / 3) count(s, 'promVander'); // sträckorna och hur ofta man vänder (scenariot promenad)

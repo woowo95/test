@@ -19,7 +19,7 @@ import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, synPabud, type
 import { forbrukat, lagerPabud } from './forradsmal';
 import { grundvarde } from './varde';
 import { narStridVal } from './kartstrid';
-import { facklaVal, ljusAt } from './ljus';
+import { facklaVal, kanLysa, ljusAt } from './ljus';
 import { OMRADE, bynsAvstand, bynsMitt, iByn, omrade, platsIByn, utanforByn } from './omrade';
 import { SKRIFT, lasVal, skrivPlats, skrivVal } from './skrift';
 import { GANG, kroppFart } from './gang';
@@ -225,6 +225,7 @@ export const VAL = balans('val', {
   nattNar: 2, nattLangt: 8, nattBara: 0.5, nattBaraTim: 2, // de modiga går upp till Nar + Langt rutor för att bära in, med vikten Bara, i så många timmar
   nattVilaBarn: 1.5, // barnets sömnbehov, större än en full vila: på natten vill barnet sova med vikten nattVilaVikt gånger (1 − vilan / detta), och sover så länge vilan räcker upp till det (steg 15.1.46)
   nattSamtal: 0.4, nattPaus: 0.1, // vikten för att umgås vid elden och för att bara vila där
+  nattProm: 0.5, // promenaden på natten väger så här mycket av dagens (steg 16.1.3)
   nattLek: 0.4, // vikten för barnets lek vid elden på natten (steg 16.1.2)
   // borden (steg 2.2.15)
   maltidMin: 20, maltidSpann: 10, // en måltid vid bordet
@@ -1703,9 +1704,14 @@ export const FRITID: readonly FritidRad[] = [
       if (!c.natt) return set(c.v, 'samtal', 'Vill umgås');
       set(c.v, 'samtal', vuxen(c) ? 'Mörkt, umgås vid elden' : 'Mörkt, sitter med de vuxna vid elden'); c.v.dur = (VAL.nattPrat + rnd(c.s, 'val', c.p) * VAL.nattPratSpann) * MIN; return true; // en stund, sedan går man en bit till nästa samtal
     } },
-  { id: 'promenad', nar: 'dag', kraver: 'inget', ger: 'humör', drar: 'nyfikenheten; nyfikna och modiga går längre', akt: ['promenad'],
-    vikt: c => (VAL.promBas + stat(c.p, 'nyfikenhet', c.s.now) / VAL.promNyfiken) * c.calm,
+  { id: 'promenad', kraver: 'inget; på natten ljus inne i byn eller en fackla', ger: 'humör', drar: 'nyfikenheten; nyfikna och modiga går längre', akt: ['promenad'],
+    vikt: c => (VAL.promBas + stat(c.p, 'nyfikenhet', c.s.now) / VAL.promNyfiken) * c.calm * (c.natt ? VAL.nattProm : 1),
     gor: c => {
+      if (c.natt) { // kvällspromenaden (steg 16.1.3): mellan husen och elden inne i byn, där det är ljust eller med en fackla
+        const { s, p, v } = c, sp = platsIByn(s, p, 'val');
+        if (!ljust(c, sp) && !kanLysa(s, p)) return false;
+        set(v, 'promenad', 'Mörkt, tar en sväng mellan husen'); v.spot = sp; v.dur = (VAL.promMin + rnd(s, 'val', p) * VAL.promSpann) * MIN * VAL.pass; return true;
+      }
       const { s, p, v } = c, far = VAL.promNar + (stat(p, 'nyfikenhet', s.now) + stat(p, 'mod', s.now)) / 40 * VAL.promBort;
       set(v, 'promenad', far > 12 ? 'Är nyfiken och vill se vad som finns längre bort' : 'Vill sträcka på benen');
       v.spot = walkSpot(s, p, far); v.dur = (VAL.promMin + rnd(s, 'val', p) * VAL.promSpann) * MIN * VAL.pass; return true;
