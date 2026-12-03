@@ -454,6 +454,7 @@ dd .ont { color: var(--g-rost); font-weight: 700; }
 .roster li.rvarfor { display: block; padding: 2px 0 4px 18px; }
 .rels { display: grid; grid-template-columns: minmax(0, max-content) max-content max-content 1fr; gap: 6px 12px; align-items: center; }
 .rels li { display: contents; }
+.rels > :not(li) { grid-column: 1 / -1; } /* det i listan som inte är en rad (gudens berättelse) tar hela bredden (steg 16.1.8) */
 .rels.ledarlista { grid-template-columns: max-content minmax(0, max-content) minmax(0, 1fr); } .rels.ledarlista li > span { justify-self: start; overflow-wrap: anywhere; } /* ledaren och ministrarna: tre delar per rad, inget klipps (steg 12.1.26) */
 .rels .plink { justify-self: start; text-align: left; }
 .rels li > .muted:not(.relfork) { justify-self: end; }
@@ -494,7 +495,7 @@ button.rw { border: none; background: none; padding: 0; font: inherit; color: in
 .pdelar button:disabled { opacity: 0.2; cursor: default; }
 /* en del i Byn som inte finns än (steg 5.3.3.2) */
 /* delraden (steg 11.1.25, 13.10.15): symbolerna på en rad, och namnet under den valda delen (det är knappens bredd som ger plats åt det) */
-.pdelar.namngivna button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; } .pdelar.namngivna button[aria-selected="true"] { flex: 0 0 auto; padding-left: 4px; padding-right: 4px; }
+.pdelar.namngivna button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; } /* alla knappar lika breda, så att symbolerna står still när man byter del (steg 16.1.9) */
 .pdelar .delnamn { display: none; font-family: var(--body); font-size: 11px; line-height: 1.1; color: var(--fg); white-space: nowrap; } .pdelar button[aria-selected="true"] .delnamn { display: block; }
 .tro { display: inline-block; border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; margin: 0 3px 3px 0; font-size: 13px; cursor: help; }
 .tid { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }

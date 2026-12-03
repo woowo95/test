@@ -2298,7 +2298,7 @@ SCENARIER.eldalder = {
 };
 
 SCENARIER.delrad = {
-  text: 'Steg 13.10.15: delraden visar namnet bara under den valda delen; de andra har sin symbol och namnet i sin title; graferna har en egen symbol',
+  text: 'Steg 13.10.15 och 16.1.9: delraden står still när man byter del och visar namnet bara under den valda delen; de andra har sin symbol och namnet i sin title; graferna har en egen symbol',
   kor: () => {
     setByn(SIM.createState(3, START));
     const html = delRad('data-x', ['a', 'b', 'c'].map(id => ({ id, tecken: '*', namn: 'Del ' + id })), 'b'), css = readFileSync(new URL('../../template.html', import.meta.url), 'utf8');
@@ -2307,6 +2307,7 @@ SCENARIER.delrad = {
       ['varje knapp har sitt namn i title', ['a', 'b', 'c'].every(id => html.includes(`title="Del ${id}"`))],
       ['namnet syns bara under den valda', /\.pdelar \.delnamn \{ display: none/.test(css) && /aria-selected="true"\] \.delnamn \{ display: block/.test(css)],
       ['graferna har en egen symbol', (PIX.sym_graf?.length ?? 0) === 16],
+      ['knapparna är lika breda och den valda har inte flex: 0 0 auto, så att symbolerna står still (steg 16.1.9)', !/aria-selected="true"\] \{ flex: 0 0 auto/.test(css) && /\.pdelar\.namngivna button \{ flex: 1 1 0;/.test(css)],
     ];
   },
 };

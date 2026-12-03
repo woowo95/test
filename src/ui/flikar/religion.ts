@@ -48,7 +48,7 @@ function upplevHtml(folk: Person[]) {
 // trons gudar (steg 4.1.5): symbol, namn, form och område; berättelsen om hur guden kom till vid tryck. De glömda sist, utan berättelse
 function gudHtml(tr: Tro, g: Gud, i: number) {
   const id = `gud-${tr.id}-${i}`, sym = GUD_OMR[g.omr[0]].sym;
-  return `<li>${tecknet(sym, '✨')}<span><b>${esc(g.namn)}</b> <small class="muted">${esc(formNamn(g.form))}</small></span><span class="small">${esc(g.omr.map(o => GUD_OMR[o].namn).join(', '))}</span><span>${berattelseKnapp(id, 'Hur guden kom till')}</span></li>${hjalpText(id, `<p class="muted">${esc(g.ber)}</p>`)}`;
+  return `<li>${tecknet(sym, '✨')}<span><b>${esc(g.namn)}</b> <small class="muted">${esc(formNamn(g.form))}</small></span><span class="small">${esc(g.omr.map(o => GUD_OMR[o].namn).join(', '))}</span><span>${berattelseKnapp(id, 'Hur guden kom till')}</span></li>${hjalpText(id, `<p class="muted gudber">${esc(g.ber)}</p>`)}`;
 }
 function gudarHtml(tr: Tro) {
   const alla = tr.gudar ?? [], nu = gudarOf(tr), glomda = alla.filter(g => g.slut !== undefined);

@@ -1,4 +1,5 @@
 // Scenarier. Religionen (fas 4.1): andligheten, upplevelserna hela livet, tron, nivåerna och gudarna.
+import { readFileSync } from 'node:fs';
 import { createState, Person } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
@@ -495,11 +496,11 @@ SCENARIER.gudar = {
       [`en ny tro ur jakten får förfadern som första gud (${jf?.form} ${jf?.namn})`, jf?.form === 'forfader' && jf.pid === v.id],
       ['symbolerna finns', (Object.keys(SIM.GUDAR) as SIM.GudOmr[]).every(o => hasIcon(SIM.GUD_OMR[o].sym))],
       [`fliken visar gudarna med område och berättelse (${html.includes('<h3>Gudar</h3>')}, ${html.includes(SIM.GUD_OMR.jakt.namn)}, ${!html.includes(esc(ff?.ber ?? 'x'))} → ${oppen.includes(esc(ff?.ber ?? 'x'))})`, html.includes('<h3>Gudar</h3>') && html.includes(SIM.GUD_OMR.jakt.namn) && !html.includes(esc(ff?.ber ?? 'x')) && oppen.includes(esc(ff?.ber ?? 'x'))],
+      [`berättelsen tar hela raden: stycket har klassen gudber och template.html regeln .rels > :not(li) (steg 16.1.8)`, oppen.includes('class="muted gudber"') && /\.rels > :not\(li\) \{ grid-column: 1 \/ -1; \}/.test(readFileSync('src/template.html', 'utf8'))],
     ];
   },
 };
 
-for (const n of ['tecken', 'gudar']) { const kor0 = SCENARIER[n].kor; SCENARIER[n].kor = () => { SIM.TRO_PROV.utanTak = true; try { return kor0(); } finally { SIM.TRO_PROV.utanTak = false; } }; }
 
 SCENARIER.barntro = {
   text: 'Tron får fäste (steg 12.1.22): ett barn föds in i föräldrarnas tro och har den kvar som vuxen; tror föräldrarna olika växer barnet oftare upp i den starkare tron, och barn till föräldrar utan tro har ingen',
