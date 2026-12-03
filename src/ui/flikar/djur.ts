@@ -1,3 +1,4 @@
+import { egAndel } from '../djurskala';
 import { DAY, HONS, HOUR, INDIVID, TAMDJUR, byId, tamArt, fahusOf, hageById, honsOf, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
 import { djurBild, hasIcon, iconCanvas, iconImg } from '../../ikoner';
 import { bar, condBar, esc, pLink } from '../hjalp';
@@ -56,9 +57,8 @@ function tamHtml() {
 }
 // djurets egenskaper (steg 10.10.29): styrka och snabbhet (bara dragdjuren, där de ger lasset och farten), tålighet, mod och tamhet; stapeln är full för den bästa av arten, och texten kommer fram när man håller musen över raden
 function egRader(e: { styrka: number; snabbhet: number; talighet: number; mod: number; tamhet: number }, bas: typeof e, drag: boolean) {
-  const topp = 1 + INDIVID.spann;
-  // samma etiketter i ord som de vilda djuren (steg 11.1.59); styrkan och snabbheten mot artens bästa
-  const r = (namn: string, k: keyof typeof e, text: string) => { const v = k === 'mod' ? e.mod : e[k] / (bas[k] * topp), bast = k === 'styrka' || k === 'snabbhet'; return rad(namn, v, bast ? `${Math.round(v * 100)} % av artens bästa` : `${Math.round(e[k] / bas[k] * 100)} %`, `${text}, ${jfr(e[k], bas[k])} av arten`, 'skill'); };
+  // alla fem mot artens bästa (steg 16.1.27): min(1, värdet / bästa), där modet aldrig är över 1 (tamEg); "av artens bästa" står i förklaringen
+  const r = (namn: string, k: keyof typeof e, text: string) => { const v = egAndel(e, bas, k); return rad(namn, v, pr(v), `${text}. ${pr(v)} av artens bästa`, 'skill'); };
   return (drag ? r('Styrka', 'styrka', 'Styrka: hur tungt lass släden tar') + r('Snabbhet', 'snabbhet', 'Snabbhet: hur fort släden går') : '')
     + r('Tålighet', 'talighet', 'Tålighet: hur länge djuret tål svält, kyla och stick') + r('Mod', 'mod', 'Mod: hur nära en fara kommer innan djuret flyr')
     + r('Tamhet', 'tamhet', 'Tamhet: hur fort det går att leda, mjölka, klippa och spänna för djuret');
@@ -87,8 +87,8 @@ function djurHtml() {
     <div class="phead">${levande(d)}<div><h2 class="rutrub" data-passa="12">${esc(art.art)}</h2></div></div>
     <dl class="kv">
       ${rad('Ålder', drag.alder / art.alder, `${drag.alder} år`, `${drag.alder} år gammal. Arten blir högst ${art.alder} år.`)}
-      ${rad('Styrka', drag.styrka / (art.styrka * topp), `${Math.round(drag.styrka / (art.styrka * topp) * 100)} % av artens bästa`, `Styrka ${kortTal(drag.styrka)}, ${jfr(drag.styrka, art.styrka)}`)}
-      ${rad('Snabbhet', drag.snabbhet / (art.fart * topp), `${Math.round(drag.snabbhet / (art.fart * topp) * 100)} % av artens bästa`, `Snabbhet ${kortTal(drag.snabbhet)}, ${jfr(drag.snabbhet, art.fart)}${drag.alder / art.alder > 0.7 ? '. Den är gammal och har blivit långsammare' : ''}`)}
+      ${rad('Styrka', Math.min(1, drag.styrka / (art.styrka * topp)), pr(Math.min(1, drag.styrka / (art.styrka * topp))), `Styrka ${kortTal(drag.styrka)}, ${jfr(drag.styrka, art.styrka)}. ${pr(Math.min(1, drag.styrka / (art.styrka * topp)))} av artens bästa`)}
+      ${rad('Snabbhet', Math.min(1, drag.snabbhet / (art.fart * topp)), pr(Math.min(1, drag.snabbhet / (art.fart * topp))), `Snabbhet ${kortTal(drag.snabbhet)}, ${jfr(drag.snabbhet, art.fart)}. ${pr(Math.min(1, drag.snabbhet / (art.fart * topp)))} av artens bästa${drag.alder / art.alder > 0.7 ? '. Den är gammal och har blivit långsammare' : ''}`)}
       ${rad('Tålighet', drag.talighet / topp, pr(drag.talighet), 'Hur mycket skador och svält den tål', 'skill')}
       ${rad('Hälsa', h.blod, pr(h.blod), h.sar > 0 ? 'Skadad: blodet och såren läker med tiden' : 'Frisk', 'cond')}
       ${h.sar > 0 ? `<dt title="Summan av såren. De läker med tiden">Sår</dt><dd title="Summan av såren. De läker med tiden"><span>${kortTal(h.sar)}</span></dd>` : ''}

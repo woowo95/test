@@ -8,6 +8,7 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst } from '../../ui/rulla';
+import { egAndel } from '../../ui/djurskala';
 import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
 import { skapad } from '../../ui/utseende';
@@ -249,6 +250,19 @@ SCENARIER.flikoverst = {
       [`samma flik som skrivs om behåller rullningen (${samma})`, samma === 640],
       [`Byns tal öppnas överst efter Seder (rullningen ${ny})`, ny === 0],
       ['skriv() i panel.ts nollställer före kontrollen av force', fore > 0 && fore < force],
+    ];
+  },
+};
+
+SCENARIER.djurskala = {
+  text: 'Steg 16.1.27: djurrutan har en skala. Alla fem egenskaperna räknas som min(1, värdet / artens bästa), där artens bästa mod är högst 1, och texten är bara procenten; "av artens bästa" står i förklaringen',
+  kor: () => {
+    const bas = SIM.tamEg({ art: 'oxe' }), modig = { ...bas, mod: 1, styrka: bas.styrka * 1.3 };
+    const v = (['styrka', 'snabbhet', 'talighet', 'mod', 'tamhet'] as const).map(k => Math.round(egAndel(modig, bas, k) * 100));
+    const djur = readFileSync(new URL('../../ui/flikar/djur.ts', import.meta.url), 'utf8');
+    return [
+      [`ingen egenskap över 100 % (${v.join(', ')} %)`, v.every(x => x <= 100) && v[0] === 100 && v[3] === 100],
+      ['texten är bara procenten, och "av artens bästa" står i förklaringen', !/% av artens bästa`, `/.test(djur) && /return rad\(namn, v, pr\(v\), `\$\{text\}\. \$\{pr\(v\)\} av artens bästa`/.test(djur)],
     ];
   },
 };

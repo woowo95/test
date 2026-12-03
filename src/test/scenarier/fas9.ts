@@ -1741,7 +1741,7 @@ SCENARIER.tamdjur = {
     // djurets ruta (steg 11.1.59): etiketterna i ord som för de vilda djuren, och hungern som Mättnad där full stapel är bra
     // (djur.ts ritar djuren med kartbilden och går inte att köra utan webbläsare, så källan läses)
     const dr = readFileSync(new URL('../../ui/flikar/djur.ts', import.meta.url), 'utf8');
-    const djurRuta = ["rd('Ålder'", "rad('Mättnad', 1 - d.hunger", "rd('Ägare'", "r('Mod'", "rad('Mättnad', 1 - f.hunger", "% av artens bästa", "'varg' : 'vargar'"].every(x => dr.includes(x)) && !/rd\('(🍖|🧑|🕓|🐔)'|rad\('(🍖|❤|💧)'/.test(dr);
+    const djurRuta = ["rd('Ålder'", "rad('Mättnad', 1 - d.hunger", "rd('Ägare'", "r('Mod'", "rad('Mättnad', 1 - f.hunger", "av artens bästa", "'varg' : 'vargar'"].every(x => dr.includes(x)) && !/rd\('(🍖|🧑|🕓|🐔)'|rad\('(🍖|❤|💧)'/.test(dr);
     // ägaren dör: fåret ärvs (hunden går till den som matat den mest, steg 9.8.3)
     const fa = nyttTamdjur(s, 'far', p.x, p.y + 1, p.id); fa.hunger = 0;
     p.partner = undefined; const barn0 = vuxna[1]!; barn0.mother = p.id; /* en arvinge som säkert finns: ett vuxet barn */
