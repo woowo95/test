@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -16,6 +16,7 @@ import { egAndel } from '../../ui/djurskala';
 import { hallIhopText } from '../../ui/radbryt';
 import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
+import { notisHtml, notisKlick, notisVal } from '../../ui/notiser';
 import { skapad } from '../../ui/utseende';
 import { forLangaInstruktioner, INSTRUKTIONER, ordI } from '../instruktioner';
 import { ihaligt, redskapUtanHandling, REDSKAP_MED_AVSIKT, STATIONER_MED_AVSIKT } from '../ihaligt';
@@ -1256,6 +1257,28 @@ SCENARIER.kubbar = {
       [`före kubbarna stod ${tio.forst} av tio vid elden, de sista åtta timmarna i snitt ${tio.sist.toFixed(1)}`, tio.sist < tio.forst],
       [`kubben är en sittplats (${sitt})`, sitt],
       [`två som samtalar och båda har en plats (${tva.sitter} sitter, i snitt ${tva.sist.toFixed(1)} står): byn byggde ${tva.byggda} kubbar`, tva.byggda === 0 && tva.sitter === 2],
+    ];
+  },
+};
+
+SCENARIER.notisover = {
+  text: 'Steg 16.1.147: en notis om en fara som är över står bland de vanliga notiserna med tillägget "(över)" och står kvar som historia. En blödningsnotis står först medan personen blöder, och när blödningen stoppats står den bland de vanliga med "(över)"',
+  kor: () => {
+    const s = SIM.createState(4, START); klockan(s, 10);
+    const [p, q] = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen);
+    p!.skador = [{ d: 'armV', k: 'skarsar', g: 0.5, b: 1 }];
+    SIM.notis(s, 'blodning', `${p!.name} förblöder om två veckor om ingen hjälper.`, [p!.id]);
+    s.now += SIM.MIN; SIM.notis(s, 'fodd', `${q!.name} fick ett barn.`, [q!.id]); // vikt 2, senare
+    const forst = SIM.notiserNu(s)[0]?.id, blod = SIM.blodning(p!);
+    utanWebblasare(); setByn(s); notisKlick('visa');
+    const html1 = notisHtml();
+    p!.skador = []; // blödningen är stoppad
+    const ordning = SIM.notiserNu(s).map(n => n.id), b = SIM.notiserNu(s).find(n => n.id === 'blodning')!;
+    notisVal.nr = b.nr; const html2 = notisHtml();
+    return [
+      [`medan ${p!.name} blöder (${blod.toFixed(2)} per timme) står blödningsnotisen först (${forst})`, blod > 0 && forst === 'blodning' && !html1.includes('(över)')],
+      [`när blödningen stoppats står den efter den vanliga notisen (${ordning.join(', ')})`, ordning[0] === 'fodd' && ordning.includes('blodning')],
+      [`rubriken säger "(över)"`, html2.includes('Förblöder (över)')],
     ];
   },
 };

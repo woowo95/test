@@ -19,7 +19,8 @@ import { horText } from './ord';
 // med hen), relationer.ts (giftermål) och kvalitet.ts (mästerverket).
 import { State } from './typer';
 import { kalender } from './tid';
-import { count } from './folk';
+import { alive, byId, count } from './folk';
+import { blodning } from './halsa';
 import { personNotis, type Ton } from './personlogg';
 
 export type NotisSlag = 'fara' | 'dod' | 'folk' | 'framsteg' | 'handel';
@@ -30,13 +31,14 @@ export const NOTIS_SLAG: Record<NotisSlag, { namn: string; farg: string; bild: s
   framsteg: { namn: 'Framsteg', farg: 'senap', bild: 'sym_notis_framsteg' },
   handel: { namn: 'Handel', farg: 'skiffer', bild: 'sym_notis_handel' },
 };
-// vikt: 3 = viktigast (visas först i genomgången), 1 = minst
-export const NOTISER: Record<string, { slag: NotisSlag; rubrik: string; vikt: number }> = {
+// vikt: 3 = viktigast (visas först i genomgången), 1 = minst. over (för en fara, steg 16.1.147): faran är över, och notisen står
+// bland de vanliga med vikten 1 och "(över)" efter rubriken, kvar som historia
+export const NOTISER: Record<string, { slag: NotisSlag; rubrik: string; vikt: number; over?: (s: State, n: Notis) => boolean }> = {
   varsel: { slag: 'fara', rubrik: 'Något är på väg', vikt: 3 },
   motgang: { slag: 'fara', rubrik: 'En motgång', vikt: 3 },
   anfall: { slag: 'fara', rubrik: 'Fara nära byn', vikt: 3 },
   strid: { slag: 'fara', rubrik: 'Strid', vikt: 2 },
-  blodning: { slag: 'fara', rubrik: 'Förblöder', vikt: 3 }, // tiden kvar är kort (steg 9.5.14)
+  blodning: { slag: 'fara', rubrik: 'Förblöder', vikt: 3, over: (s, n) => n.ids.every(id => { const p = byId(s, id); return !p || !alive(p) || blodning(p) <= 0; }) }, // tiden kvar är kort (steg 9.5.14); över när ingen av dem blöder längre
   infektion: { slag: 'fara', rubrik: 'Ett infekterat sår', vikt: 2 }, // feber och kallbrand (steg 9.5.24)
   // hälsans tecken (steg 9.5.31, registret HALSOTECKEN i halsonotiser.ts): en rad per tecken
   blodsteg: { slag: 'fara', rubrik: 'Svag av blodförlusten', vikt: 2 },
@@ -129,7 +131,10 @@ export function notis(s: State, id: string, text: string, ids: number[] = [], pl
   return n;
 }
 // de som finns, viktigast och senast först (genomgången, ui/notiser.ts)
-export const notiserNu = (s: State) => (s.notiser?.lista ?? []).slice().sort((a, b) => NOTISER[b.id].vikt - NOTISER[a.id].vikt || b.t - a.t);
+// en fara som är över (over) väger som en vanlig notis
+export const notisOver = (s: State, n: Notis) => !!NOTISER[n.id]?.over?.(s, n);
+const notisVikt = (s: State, n: Notis) => notisOver(s, n) ? 1 : NOTISER[n.id].vikt;
+export const notiserNu = (s: State) => (s.notiser?.lista ?? []).slice().sort((a, b) => notisVikt(s, b) - notisVikt(s, a) || b.t - a.t);
 export const olasta = (s: State) => (s.notiser?.lista ?? []).filter(n => !n.last).length;
 export function lasNotis(s: State, nr: number) { const n = s.notiser?.lista.find(x => x.nr === nr); if (n) n.last = true; }
 export function taBortNotis(s: State, nr?: number) { // utan nr: alla

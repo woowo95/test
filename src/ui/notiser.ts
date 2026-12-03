@@ -8,7 +8,7 @@
 // knappar (panel.ts öppnar personen) och knapparna föregående, nästa, visa platsen (`satVisaPlats`, satt i
 // interaktion.ts), ta bort och ta bort alla (efter ett ja). `notisKlick(vad)` gör det knapparna gör. Symbolerna skrivs
 // `{sym_…}` och blir bilder i ui/symboler.ts. Scenariot `notislista`
-import { NOTISER, NOTIS_SLAG, type LogEntry, kalender, lasNotis, notiserNu, olasta, taBortNotis } from '../sim';
+import { NOTISER, NOTIS_SLAG, type LogEntry, kalender, lasNotis, notisOver, notiserNu, olasta, taBortNotis } from '../sim';
 import { esc, kronikaLank, linkify } from './hjalp';
 import { ritaOm, s, ui } from './lage';
 import type { FlikId } from './panel';
@@ -48,7 +48,7 @@ export function notisHtml() {
   const rader = n.rader.map((text, i) => `<li>${linkify({ t: n.t, text, ids: n.ids, fram: n.fram?.[i] || undefined, match: n.match?.[i] || undefined, resa: n.resa?.[i] || undefined } as LogEntry)}</li>`).join('');
   const fler = n.n > n.rader.length ? `<p class="muted">och ${n.n - n.rader.length} till samma år</p>` : '';
   const plats = n.plats ? `<button type="button" data-notis="plats" title="Visa platsen på kartan" aria-label="Visa platsen på kartan">{sym_oga}</button>` : '';
-  return `<div class="notishuvud notis-${typ.slag}" title="${slag.namn}">{${slag.bild}}<b>${esc(typ.rubrik)}</b><span class="muted">År ${k.ar}</span>${kronikaLank('', 'I krönikan', k.ar)}<span class="notisnr">${i + 1} / ${lista.length}</span></div>
+  return `<div class="notishuvud notis-${typ.slag}" title="${slag.namn}">{${slag.bild}}<b>${esc(typ.rubrik)}${notisOver(s, n) ? ' (över)' : ''}</b><span class="muted">År ${k.ar}</span>${kronikaLank('', 'I krönikan', k.ar)}<span class="notisnr">${i + 1} / ${lista.length}</span></div>
     <ul class="notisrader">${rader}</ul>${fler}
     <div class="notisknappar">
       <button type="button" data-notis="forra" ${i === 0 ? 'disabled' : ''} aria-label="Föregående" title="Föregående">◀</button>
