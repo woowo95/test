@@ -59,11 +59,12 @@ export function kopval(s: State, p: Person, id: 'mat' | 'ved'): Kopval | undefin
   const vill = new Map<string, number>();
   for (const k of b.slag) { const v = vilMangd(s, p, k); if (Math.floor(v + 1e-9) >= 1) vill.set(k, v); }
   let M: ReturnType<typeof personPart> | undefined;
-  // grannarna gås igenom också när p inte vill ha något: osams skapar relationen (getRel) med slumpen när två inte mötts förut
-  for (const g of living(s)) {
-    if (g === p || g.gast || (g.task && SOVER.has(g.task.act)) || osams(s, g, p) || !vill.size) continue;
+  // grannarna prövas bara när p vill ha något, och avståndet före osams, som skapar relationen (getRel) med slumpen när två
+  // inte mötts förut: en kalkyl om ett köp skapar inga relationer (steg 16.1.51)
+  if (vill.size) for (const g of living(s)) {
+    if (g === p || g.gast || (g.task && SOVER.has(g.task.act))) continue;
     const d = Math.hypot(g.x - p.x, g.y - p.y);
-    if (d > KOPBUFFERT.langd) continue;
+    if (d > KOPBUFFERT.langd || osams(s, g, p)) continue;
     const over = overEget(s, g, b);
     if (over < b.minst) continue;
     M ??= personPart(s, p);

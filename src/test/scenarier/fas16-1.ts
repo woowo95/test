@@ -454,3 +454,29 @@ SCENARIER.nodminne = {
     ];
   },
 };
+
+SCENARIER.kopgranne = {
+  text: 'Steg 16.1.51: köpet hos grannen räknas bara när p vill ha något och grannen är nära (kopval i kopbuffert.ts). Den som inte vill ha något skapar ingen ny relation i kopval, och den som vill ha ved köper av grannen intill som förut',
+  kor: () => {
+    const s = createState(1, START); klockan(s, 10); medHus(s);
+    const [b, g, w] = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+    for (const q of living(s)) q.task = undefined;
+    // den som inte vill ha något: mycket ved och mat i sitt eget
+    SIM.put(s, 'ved', 20, { [w.id]: 20 }); for (const k of SIM.FOOD.slice(0, 3)) SIM.put(s, k, 50, { [w.id]: 50 }); SIM.changed(s);
+    const villW = ['ved', 'grenar'].reduce((a, k) => a + Math.floor(SIM.vilMangd(s, w, k) + 1e-9), 0);
+    s.rels = {};
+    SIM.kopval(s, w, 'ved');
+    const nyaRel = Object.keys(s.rels).length;
+    // den som vill ha ved, och grannen intill med ved över
+    for (const k of ['ved', 'grenar']) { const n = SIM.ownsAmount(s, b, k); if (n > 0) SIM.use(s, undefined, k, n, true, b.id); }
+    SIM.put(s, 'silver', 200, { [b.id]: 200 }); SIM.put(s, 'ved', 20, { [g.id]: 20 }); SIM.changed(s);
+    for (const q of living(s)) if (q !== b && q !== g) q.x = b.x + 40; // de andra långt borta
+    g.x = b.x + 1; g.y = b.y;
+    for (const [x, y] of [[b, g], [g, b]]) SIM.getRel(s, x, y).op = Math.max(SIM.getRel(s, x, y).op, 0);
+    const v = SIM.kopval(s, b, 'ved');
+    return [
+      [`den som inte vill ha något (vill ${villW}) skapar ingen relation i kopval (${nyaRel})`, villW === 0 && nyaRel === 0],
+      [`den som vill ha ved (${Math.floor(SIM.vilMangd(s, b, 'ved'))}) köper av grannen intill (${v?.granne === g.id}, ${v?.k})`, v?.granne === g.id],
+    ];
+  },
+};
