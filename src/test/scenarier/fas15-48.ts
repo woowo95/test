@@ -151,6 +151,37 @@ SCENARIER.bolmortsol = {
   },
 };
 
+SCENARIER.rusigen = {
+  text: 'Steg 16.1.88: den som har stark lust till rus kan ta en dos till medan ruset sitter i, och då kan förgiftningen av för stor mängd hända i byn. Ruset man har gör lusten mindre; en beroende tar ibland en andra dos på kvällen och några förgiftas, en utan beroende tar sällan en andra',
+  kor: () => {
+    const b = SIM.createState(6, START); b.now = new Date(b.now).setHours(21, 0, 0, 0);
+    const kruka = SIM.addTool(b, 'lerkruka_liten', SIM.living(b)[0]!); kruka.hos = undefined;
+    const kvall = (q: SIM.Person, syn: number | undefined) => {
+      Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, syn, synK: syn ? 'bolmort' : undefined, sjuk: undefined, health: 1 });
+      if (q.ber?.bolmort) q.ber.bolmort.t = b.now;
+      for (const o of SIM.living(b)) o.task = undefined; // ingen annan berättar eller vaktar just nu
+      SIM.fyllVatska(b, 'bolmortsdryck', 1, kruka); SIM.chooseTask(b, q);
+      return (q.task as SIM.Task | undefined)?.act;
+    };
+    // två vuxna som inte håller vakt i natt: den ena beroende av bolmört, den andra inte
+    const vuxna = SIM.living(b).filter(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && kvall(q, undefined) !== 'vakt'), ber = vuxna[0]!, nykter = vuxna[1]!;
+    ber.ber = { bolmort: { v: 1, t: b.now } };
+    const forsta = SIM.RUSMEDEL.bolmort.syn, N = 1500, andra: Record<number, number> = { [ber.id]: 0, [nykter.id]: 0 };
+    for (let i = 0; i < N; i++) for (const q of [ber, nykter]) if (kvall(q, forsta) === 'rusa') andra[q.id]++;
+    const vikt = (q: SIM.Person, syn: number | undefined) => { q.syn = syn; return SIM.rusmedelVikt(b, q); };
+    const utan = vikt(nykter, undefined), med = vikt(nykter, forsta), berMed = vikt(ber, forsta);
+    // förgiftningen: en andra dos ovanpå ruset förgiftar oftare än den första
+    const gift = (syn: number | undefined) => { let n = 0; for (let i = 0; i < 400; i++) { Object.assign(ber, { syn, synK: syn ? 'bolmort' : undefined, sjuk: undefined, health: 1 }); SIM.fyllVatska(b, 'bolmortsdryck', 1, kruka); if (SIM.taRusmedel(b, ber, 'bolmort')?.gift) n++; } return n; };
+    const giftForsta = gift(undefined), giftAndra = gift(forsta);
+    return [
+      [`ruset gör lusten mindre (${SIM.kortTal(utan * 1000)} utan rus mot ${SIM.kortTal(med * 1000)} i ruset), och den beroende väger upp det (${SIM.kortTal(berMed * 1000)})`, med < utan && med > 0 && berMed > med],
+      [`den beroende tar ibland en andra dos (${andra[ber.id]} av ${N} kvällar)`, andra[ber.id] > 0],
+      [`den utan beroende tar sällan en andra dos (${andra[nykter.id]} av ${N})`, andra[nykter.id] < andra[ber.id]],
+      [`den andra dosen förgiftar oftare (${giftAndra} av 400 mot ${giftForsta} av 400 för den första)`, giftAndra > giftForsta],
+    ];
+  },
+};
+
 SCENARIER.syner = {
   text: 'Steg 15.6.3: synernas rus. Den som tagit torkad flugsvamp får oftare en andeupplevelse eller ett tecken, humöret blir starkt åt ena eller andra hållet, och hen arbetar sämre tills ruset gått över. Synen minns som en stor händelse, och på kvällen tar den som vill ett rusmedel vid elden',
   kor: () => {

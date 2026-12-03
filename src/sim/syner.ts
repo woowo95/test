@@ -55,6 +55,7 @@ export const SYN = balans('syner', {
   kanGift: 0.02, // ... och för den som kan (kunskapen 1); däremellan efter kunskapen
   forMycket: 0.9, // den som redan har så här mycket rus tar för mycket ...
   forMycketGift: 0.5, // ... och förgiftas med så här mycket större chans
+  mattRus: 4, // lusten till en dos till är 1 / (1 + detta × ruset man redan har) så stor (steg 16.1.88)
   lar: 0.35, // den förgiftade lär sig så här mycket om rusmedlet (kunskapen)
   kand: 0.6, // med så här mycket kunskap tar man aldrig den råa svampen
   giftHalsa: 0.15, // förgiftningen tar så här mycket hälsa (som svampen i förrådet, FANGST)
@@ -232,14 +233,15 @@ export function beroendeSteg(s: State, dtSec: number) {
 export const rusMod = (p: Person) => SYN.barsarkMod * synAv(p);
 export const rusDov = (p: Person) => Math.max(SYN.dovMin, 1 - SYN.barsarkDov * synAv(p));
 // ---------- kvällen (steg 15.6.3) ----------
-// det rusmedel p skulle ta i kväll: en vuxen som är hemma när det är mörkt, inte redan har synernas rus och inte följer budet Inget
+// det rusmedel p skulle ta i kväll: en vuxen som är hemma när det är mörkt och inte följer budet Inget
 // rus, när byn har något av det. Vikten för raden rusmedel i FRITID är SYN.kvall gånger lusten till rus (rusLust i rus.ts)
 export function rusmedelVal(s: State, p: Person, hemma: boolean): RusmedelId | undefined {
-  if (!hemma || isLight(s.now) || ageOf(p, s.now) < ALDER.vuxen || synAv(p) > 0 || ingetRus(s, p)) return undefined;
+  if (!hemma || isLight(s.now) || ageOf(p, s.now) < ALDER.vuxen || ingetRus(s, p)) return undefined;
   return RUSMEDEL_IDS.find(id => harRusmedel(s, p, id));
 }
 // på festdagen tar man det oftare i en fri by (seden Droger och rus, steg 15.6.5), och ett påbud mot det gör lusten mindre för den som lyder
-export const rusmedelVikt = (s: State, p: Person) => SYN.kvall * rusLust(s, p) * (festNu(s) ? 1 + SYN.fest * Math.max(0, -(s.seder.v.rus ?? 0)) : 1) * synPabud.f(s, p);
+// ruset man redan har gör lusten mindre ju starkare det är (steg 16.1.88), och den beroende och festen kan väga upp det
+export const rusmedelVikt = (s: State, p: Person) => SYN.kvall * rusLust(s, p) * (festNu(s) ? 1 + SYN.fest * Math.max(0, -(s.seder.v.rus ?? 0)) : 1) * synPabud.f(s, p) / (1 + SYN.mattRus * synAv(p));
 export const synPabud = { f: (_s: State, _p: Person) => 1 }; // pabudPoang för raden rusmedel (val.ts sätter kroken)
 // där p tar rusmedlet: vid den närmaste stacken av saken, eller vid krukan med vätskan
 export function rusmedelPlats(s: State, p: Person, id: RusmedelId): { x: number; y: number } | undefined {
