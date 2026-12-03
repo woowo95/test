@@ -427,6 +427,13 @@ export function familjOf(s: State, ag?: number): Person[] {
   return living(s).filter(q => q === o || q === partner || ((barnTill(q, o) || barnTill(q, partner)) && !q.partner));
 }
 export const childrenOf = (s: State, p: Person) => s.people.filter(c => isParent(p, c));
+// hushållen (steg 16.1.156): antalet olika familjer bland byns levande vuxna som inte är gäster, varje familj en gång med det
+// minsta id:t i familjen som nyckel. Det som ett företag saknar väger i byns brist som det ett hushåll saknar
+export function hushall(s: State) {
+  const k = new Set<number>();
+  for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= ALDER.vuxen) k.add(Math.min(...familjOf(s, p.id).map(q => q.id)));
+  return k.size;
+}
 export function isKin(a: Person, b: Person) {
   return isParent(b, a) || isParent(a, b) ||
     (a.mother !== undefined && a.mother === b.mother) || (a.father !== undefined && a.father === b.father);

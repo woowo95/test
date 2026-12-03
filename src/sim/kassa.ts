@@ -10,7 +10,7 @@
 import { kunnaFart } from './kunna';
 import { HOUR, MIN, W, egen, tvaDelar, visning, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
-import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, living, log } from './folk';
+import { ALDER, ageOf, alive, byId, count, familjOf, forstaGang, hushall, living, log } from './folk';
 import { ACTS } from './handlingar';
 import { gastLever } from './gast';
 import { kanGa } from './halsa';
@@ -68,7 +68,7 @@ foretagBord.diskEgen = (s, fam) => {
   for (const f of utanDisk(s)) if (fam.some(q => q === foretagare(s, f.ag))) v = Math.max(v, diskVinstNu(s, f) / Math.max(1e-9, receptKostnad(STATIONER.disk)));
   return Math.max(0, v);
 };
-foretagBord.diskBrist = s => { const n = foretagOf(s).filter(f => foretagRum(s, f).length).length; return n ? utanDisk(s).length / n : 0; };
+foretagBord.diskBrist = s => Math.min(1, utanDisk(s).length / Math.max(1, hushall(s))); // som ett hushåll som saknar den (steg 16.1.156)
 // var kunden i kön står: rummets lediga rutor, närmast disken först, inte där betjänaren eller en annan kund står
 export function koPlats(s: State, t: Station, upptagna: { x: number; y: number }[] = []): { x: number; y: number } {
   const bak = vidStation(t), bi = Math.floor(bak.y) * W + Math.floor(bak.x), cx = t.x + (t.rot ? 0.5 : 1), cy = t.y + (t.rot ? 1 : 0.5);

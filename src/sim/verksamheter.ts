@@ -6,10 +6,10 @@
 import { balans } from './balans';
 import type { Person, State } from './typer';
 
-import { count, living } from './folk';
+import { count, hushall, living } from './folk';
 import { BYN } from './egendom';
 import { knows } from './teknik';
-import { foretagOf, foretagRum, gastFlode, VERKSAMHETER, type Foretag } from './foretag';
+import { foretagare, foretagOf, foretagRum, gastFlode, VERKSAMHETER, type Foretag } from './foretag';
 import { foretagBord, isKlar, stationDef, stationerOf, stationRum, type Station } from './stationer';
 import { grundvarde } from './varde';
 import { behovAv, DELA } from './behov';
@@ -39,11 +39,13 @@ export const ledigaBaddar = (s: State, f: Foretag): Station[] => iRum(s, f, arBa
 const login = (s: State, v: string) => foretagOf(s).filter(f => f.verk.includes(v) && foretagRum(s, f).length);
 const villBadd = (s: State, f: Foretag) => { const n = iRum(s, f, arBadd, true).length; return !n || n < VERK.baddar && n === iRum(s, f, arBadd).length && !ledigaBaddar(s, f).length; };
 foretagBord.baddRum = s => { const f = login(s, 'nattlogi').find(q => villBadd(s, q)); return f && foretagRum(s, f)[0]; };
-foretagBord.baddBrist = s => { const a = login(s, 'nattlogi'); return a.length ? a.filter(f => villBadd(s, f)).length / a.length : 0; };
+foretagBord.baddBrist = s => Math.min(1, login(s, 'nattlogi').filter(f => villBadd(s, f)).length / Math.max(1, hushall(s))); // som ett hushåll som saknar en bädd (steg 16.1.156)
+foretagBord.baddEgen = (s, fam) => login(s, 'nattlogi').some(f => villBadd(s, f) && fam.some(q => q === foretagare(s, f.ag))) ? 1 : 0; // ägarens familj saknar bädden i sitt nattlogi
 // ---------- stallet och djurhandeln ----------
 const utanKrubba = (s: State) => [...new Set([...login(s, 'stall'), ...login(s, 'djurhandel')])].filter(f => !iRum(s, f, arKrubba, true).length);
 foretagBord.krubbaRum = s => utanKrubba(s).flatMap(f => foretagRum(s, f)); // stallföretagens rum utan krubba, i tur och ordning (steg 15.1.141)
-foretagBord.krubbaBrist = s => { const a = login(s, 'stall').length + login(s, 'djurhandel').length; return a ? Math.min(1, utanKrubba(s).length / a) : 0; };
+foretagBord.krubbaBrist = s => Math.min(1, utanKrubba(s).length / Math.max(1, hushall(s))); // som ett hushåll som saknar en krubba (steg 16.1.156)
+foretagBord.krubbaEgen = (s, fam) => utanKrubba(s).some(f => fam.some(q => q === foretagare(s, f.ag))) ? 1 : 0;
 const FODER = TAMDJUR.hast.foder;
 export const foderAv = (s: State, ag: number) => FODER.find(k => ownsId(s, ag, k) >= 1);
 // djuren ägaren säljer av arten: vuxna, och ett par behålls

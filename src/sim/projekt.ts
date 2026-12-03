@@ -181,7 +181,7 @@ const station = (k: StationSlag): ProjektDef => {
     station: true, // Byggordningen (steg 15.4.7)
     // familjens företag saknar sin disk eller sitt varubord (steg 14.1.6, 14.1.8): det är ägarens egen förtjänst som står på spel
     // någon i familjen sover under tak utan en bädd, eller p vill ha en egen kista (steg 2.10.18): den byggs också som pyssel på fritiden
-    egen: d.disk ? (s, fam) => foretagBord.diskEgen(s, fam) : d.vara ? (s, fam) => foretagBord.varuEgen(s, fam) : d.sover && !d.ersatter ? (s, fam) => utanEgenBadd(s, fam) : d.forvar?.privat ? (s, _fam, p) => p && villKista(s, p) ? 1 : 0 : undefined,
+    egen: d.disk ? (s, fam) => foretagBord.diskEgen(s, fam) : d.vara ? (s, fam) => foretagBord.varuEgen(s, fam) : d.sover && !d.ersatter ? (s, fam) => Math.max(utanEgenBadd(s, fam), foretagBord.baddEgen(s, fam)) : d.fahus ? (s, fam) => foretagBord.krubbaEgen(s, fam) : d.forvar?.privat ? (s, _fam, p) => p && villKista(s, p) ? 1 : 0 : undefined,
     brist: s => stationBrist(s, k), // bufferten står i forradsmal.ts (steg 6.2.17)
     kostnad: () => receptKostnad(d),
     kvar: (s, p) => stationKvar(s, k, p), // det som redan lagts ner i en påbörjad station kostar inget mer (steg 15.1.218)

@@ -3,6 +3,7 @@ import * as SIM from '../../sim';
 import { START } from '../kor';
 import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
+import { foretagBy } from './fas14';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
@@ -1436,6 +1437,25 @@ SCENARIER.fangkruka = {
       [`den som bär mat tömmer krukan (${a.s.stat?.fange_kruka_tomd ?? 0} gånger; ${a.s.stat?.['bar mat till fangen'] ?? 0} måltider) och ställer tillbaka den (${k ? (k.hos === undefined ? 'i fängelset' : 'bärs') : 'borta'})`, (a.s.stat?.fange_kruka_tomd ?? 0) >= 1 && !!k && k.hos === undefined && k.x !== undefined],
       [`utan kruka går fången på golvet (${b.s.stat?.fange_golv ?? 0} gånger) och rummet blir smutsigt (${b.s.stat?.toafläckar ?? 0} fläckar)`, (b.s.stat?.fange_golv ?? 0) >= 1 && (b.s.stat?.toafläckar ?? 0) >= 1],
       [`utan kruka vill byn ha en lerkruka till (${mal1} med, ${mal0} utan)`, mal0 === mal1 + 1],
+    ];
+  },
+};
+
+SCENARIER.foretagsbrist = {
+  text: 'Steg 16.1.156: ett företag som saknar en bädd, en disk, ett varubord eller en krubba väger i byns brist som ett hushåll som saknar den, och som ägarens egen brist. Ett nattlogi utan bädd ger halmbädden bristen 1 delat med hushållen, och ägarens personVarde för halmbädden är högre än grannens; ett företag utan disk ger disken bristen 1 delat med hushållen',
+  kor: () => {
+    const { s, p, f, r, vux } = foretagBy(['servering']), W = SIM.W, i = new Set(r.tiles);
+    SIM.utoka(s, f, ['nattlogi']);
+    s.stationer = (s.stationer ?? []).filter(t => !(SIM.stationDef(t.k)?.sover && i.has(t.y * W + t.x))); SIM.touch(s);
+    const H = SIM.hushall(s), badd = SIM.foretagBord.baddBrist(s);
+    const granne = vux.find(q => !SIM.familjOf(s, q.id).includes(p))!;
+    const agare = SIM.personVarde(s, 'halmbadd', SIM.familjOf(s, p.id), 0, p), hos = SIM.personVarde(s, 'halmbadd', SIM.familjOf(s, granne.id), 0, granne);
+    s.stationer = s.stationer!.filter(t => t.k !== 'disk'); SIM.touch(s);
+    const disk = SIM.foretagBord.diskBrist(s);
+    return [
+      [`ett nattlogi utan bädd i en by med ${H} hushåll ger halmbädden bristen ${badd.toFixed(3)} (1/${H})`, H >= 2 && Math.abs(badd - 1 / H) < 1e-9],
+      [`ägarens värde för halmbädden är högre än grannens (${agare.toFixed(3)} mot ${hos.toFixed(3)})`, agare > hos],
+      [`ett företag utan disk ger disken bristen ${disk.toFixed(3)} (1/${H})`, Math.abs(disk - 1 / H) < 1e-9],
     ];
   },
 };
