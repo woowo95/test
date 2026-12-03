@@ -9,6 +9,8 @@
 import { balans } from './balans';
 import { ALDER, ageOf, count, getRel, isParent, living, log, stat } from './folk';
 import { handelse } from './rykten';
+import { tanke } from './tankar';
+import { kronika } from './historik';
 import { hirdKnapp, pabud } from './styre';
 import { hersirNu } from './trana';
 import { hirdStridKrok } from './rost';
@@ -78,7 +80,7 @@ export function hirdDygn(s: State) {
     if (hirdVarde(s, p, h, n, false) <= 0) { count(s, 'hirdNej'); continue; }
     p.hird = { ed: h.id, t: s.now };
     count(s, 'hirdMed');
-    handelse(s, p, 'svorEd', h);
+    handelse(s, p, 'svorEd', h); tanke(p, 'svorEd', s.now, { namn: h.name }); // och blir stolt (steg 16.1.131)
     log(s, `${p.name} svor ${h.name} trohet och gick med i hirden.`, 'rel', [p.id, h.id]);
   }
 }
@@ -94,6 +96,6 @@ export function hirdMedHersir(s: State, p: Person, h: Person, l: Person) {
   return ed + (getRel(s, p, h).op ?? 0) / 100 > (getRel(s, p, l).op ?? 0) / 100;
 }
 // den som går emot sin hersir får intrycket edsbrytare
-export function brytEd(s: State, p: Person, h: Person) { handelse(s, p, 'brotEd', h); count(s, 'edsbrott'); p.hird = undefined; }
+export function brytEd(s: State, p: Person, h: Person) { handelse(s, p, 'brotEd', h); count(s, 'edsbrott'); p.hird = undefined; kronika(s, `${p.name} bröt sin ed till ${h.name}.`, 'ledare'); } // står i krönikan under Styre (steg 16.1.131)
 
 hirdStridKrok.hersir = hersirNu; hirdStridKrok.med = hirdMedHersir; hirdStridKrok.bryt = brytEd;

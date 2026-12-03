@@ -214,6 +214,7 @@ SCENARIER.hird = {
     };
     const rik = ny(1, 3000); SIM.hirdDygn(rik.s);
     const medRik = SIM.hirdmannen(rik.s).length, andel = SIM.hirdAndel(rik.s);
+    const stolta = SIM.hirdmannen(rik.s).filter(p => SIM.harTanke(p, ['svorEd'], rik.s.now)).length; // eden gör hirdmannen stolt (steg 16.1.131)
     // små barn och ett arbete man trivs med ger lägre värde
     const p0 = rik.vuxna.find(p => !p.hird && p !== rik.h) ?? rik.vuxna[2]!;
     const bas = SIM.hirdVarde(rik.s, p0, rik.h, 1, false);
@@ -243,12 +244,13 @@ SCENARIER.hird = {
     // ledarstriden: hirdmannen står med hersiren när eden och det hen tycker om hersiren väger mer än det hen tycker om den andra
     const ls = ny(1, 3000); SIM.hirdDygn(ls.s);
     const [a, b] = SIM.hirdmannen(ls.s), andra = ls.vuxna.find(p => p !== ls.h && p !== ls.l && !p.hird)!;
-    let medH = false, emot = false, edsb = false;
+    let medH = false, emot = false, edsb = false, edsKron = '';
     if (a && b) {
       SIM.getRel(ls.s, a, ls.h).op = 30; SIM.getRel(ls.s, a, andra).op = 0;
       SIM.getRel(ls.s, b, ls.h).op = -80; SIM.getRel(ls.s, b, andra).op = 90;
       medH = SIM.hirdMedHersir(ls.s, a, ls.h, andra); emot = !SIM.hirdMedHersir(ls.s, b, ls.h, andra);
-      SIM.brytEd(ls.s, b, ls.h); edsb = !!ls.h.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare') || SIM.living(ls.s).some(q => q.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare'));
+      const n0 = ls.s.hist?.kronika.length ?? 0;
+      SIM.brytEd(ls.s, b, ls.h); edsKron = (ls.s.hist?.kronika ?? []).slice(n0).find(x => x[2] === 'ledare' && x[1].includes('bröt sin ed'))?.[1] ?? ''; edsb = !!ls.h.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare') || SIM.living(ls.s).some(q => q.intryck?.some(e => e.om === b.id && e.k === 'edsbrytare'));
     }
     // hersiren dör: eden är borta, och nästa hersir har bara dem vars värde ändå är över noll
     const d = ny(1, 900); SIM.hirdDygn(d.s);
@@ -270,6 +272,8 @@ SCENARIER.hird = {
     const slut = utan(0), mycket = utan(3000);
     return [
       [`med påbudet Stor och mycket mat tas några upp (${medRik} av ${rik.vuxna.length - 1}, påbudet ${andel.toFixed(2)})`, medRik >= 1 && medRik < rik.vuxna.length - 1],
+      [`den som svär eden blir stolt (${stolta} av ${medRik} har tanken)`, medRik > 0 && stolta === medRik],
+      [`ett brutet löfte står i krönikan under Styre ("${edsKron}")`, edsKron.length > 0],
       [`den som trivs med sitt arbete har lägre värde (${bas.toFixed(2)} → ${trivs.toFixed(2)})`, trivs < bas],
       [`med påbudet Ingen tas ingen upp (${SIM.hirdmannen(ingen.s).length}), och utan överskott inte heller (${SIM.hirdmannen(tom.s).length})`, SIM.hirdmannen(ingen.s).length === 0 && SIM.hirdmannen(tom.s).length === 0],
       [`när förrådet töms lämnar hirdmän (${medRik} → ${efterTomt})`, efterTomt < medRik],
