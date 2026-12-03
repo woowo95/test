@@ -46,7 +46,7 @@ export const LAG = balans('lag', {
   bas: 0.25, viktSamlad: 0.4, viktLeg: 0.5, // hur konsekvent lagarna efterlevs (steg 8.4.9): grunden, hur samlad vikten är och legitimiteten
   stegHardare: 0.5, // Envälde och Fejd över det här gör straffet ett steg hårdare när lagen stiftas
   straffHard: 0.4, // ledaren vill ha ett steg hårdare eller mildare straff i en lag för varje så här mycket hårdheten skiljer sig från lagom (steg 11.12.3)
-  lurHandel: 50, // den som är så här skicklig i handel (0–100) och har lite empati röstar emot lagen mot att lura (steg 15.3.9)
+  lurHandel: 8, // den som är så här skicklig i handel (färdigheten, 0–20) och har lite empati röstar emot lagen mot att lura (steg 15.3.9, 16.1.72)
   pabudBrott: 6, // lagen om påbuden: så många brott mot påbuden som ryktas ger full prioritet (steg 15.4.17)
   fred: 2, // Fred med en granne: prioriteten är klanens ovilja (−inställningen / 100) gånger så här mycket (steg 15.4.8)
   amnesti: 4, // Amnesti: prioriteten är andelen straffade av de vuxna gånger så här mycket (steg 15.4.5)

@@ -51,7 +51,7 @@ SCENARIER.ranlag = {
 
 SCENARIER.lurlag = {
   env: { BALANS: 'lag.bas=2' }, // lagen efterlevs alltid: här prövas domen
-  text: 'Steg 15.3.9: lagen mot att lura i byten läggs fram när någon lurat andra flera gånger (händelsen lurade, intrycket Lurendrejare), och ledaren dömer luranden efter lagen. Utan lagen döms ingen för att lura',
+  text: 'Steg 15.3.9: lagen mot att lura i byten läggs fram när någon lurat andra flera gånger (händelsen lurade, intrycket Lurendrejare), och ledaren dömer luranden efter lagen. Utan lagen döms ingen för att lura. En skicklig handlare med låg empati röstar emot lagen (steg 16.1.72)',
   kor: () => {
     const a = medLedare(); a.s.seder.v.rang = 1; a.l.pot.empati = 16;
     const fore = SIM.TAS_UPP.find(r => r.id === 'nylag')!.lista(a.s, a.l).find(f => f.fr.d.id === 'lurforbud');
@@ -63,7 +63,13 @@ SCENARIER.lurlag = {
     const utanLag = domFor(s, l, q, d, 'lurade');
     s.styre!.lagar = [{ id: 'lurforbud', t: s.now, straff: 4, av: l.id, om: '' }];
     const dom = domFor(s, l, q, d, 'lurade');
+    // rösten (steg 16.1.72): en skicklig handlare med låg empati röstar nej, en ovan röstar ja
+    const rost = SIM.LAGAR.lurforbud.rost!, h = q, o = d; // domen är klar: samma två prövas
+    h.skill.handel = 12; h.pot.empati = 7; o.skill.handel = 2; o.pot.empati = 7;
+    const rh = rost(s, h), ro = rost(s, o);
     return [
+      [`handlaren med handel 12 och låg empati röstar nej (${SIM.kortTal(rh.v)}: ${rh.why})`, rh.v < 0 && rh.why === 'Vill göra goda byten'],
+      [`den med handel 2 röstar ja (${SIM.kortTal(ro.v)}: ${ro.why})`, ro.v > 0],
       [`lurendrejaren är ett intryck och luranden en händelse som ger det (${SIM.HANDELSER.lurade.i})`, SIM.HANDELSER.lurade.i === 'lurendrejare' && !!SIM.INTRYCK.lurendrejare],
       [`utan lurade byten väcks lagen inte (${fore?.prio.toFixed(2) ?? '-'})`, (fore?.prio ?? 0) < SIM.LAG.troskel],
       [`flera lurade byten väcker lagen (${forslag?.prio.toFixed(2) ?? '-'}: ${forslag?.varfor ?? ''}), och den stiftas`, (forslag?.prio ?? 0) >= SIM.LAG.troskel && SIM.lagGaller(a.s, 'lurforbud')],
