@@ -4,7 +4,7 @@ import { SCENARIER, testBy } from './hjalp';
 import { paVagen, utanHandelser } from './fas15-11';
 
 SCENARIER.samresa = {
-  text: 'Steg 15.1.85: alla resor i ett system. En färd från en by i världen går som huvudbyns sällskap: ruta för ruta längs vägen i dagsljuset, i samma fart, och rastar på natten. Den kommer fram när gången når målet. En färd och ett sällskap från huvudbyn på samma väg går lika fort, står still på natten och kommer fram samtidigt',
+  text: 'Steg 15.1.85 och 16.1.60: alla resor i ett system. En färd från en by i världen går som huvudbyns sällskap: ruta för ruta längs vägen i dagsljuset, i samma fart, och rastar på natten. Den kommer fram när gången når målet. En färd och ett sällskap från huvudbyn på samma väg går lika fort, står still på natten och kommer fram samtidigt. Fodret till packdjuren kommer ur byns förråd, högst det hö byn har',
   kor: () => {
     // den närmaste grannen minst ett dygn bort, så att resan har en natt på vägen (vägen till testbyns första granne kan vara några timmar)
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = [...hb.grannar!].sort((a, b) => a.dygn - b.dygn).find(g => g.dygn >= 1) ?? hb.grannar![0]!;
@@ -28,12 +28,32 @@ SCENARIER.samresa = {
         if (!fFram && f.gar !== 'ut') fFram = s.now;
       }
     });
+    // steg 16.1.60: fodret till en handlare med packdjur kommer ur byns förråd. En by utan hö packar inget hö och får inte mer hem
+    // än den hade, och en by med hö packar det och har mindre kvar (i en vinter utan bete på vägen)
+    const ho = (utan: boolean, nr?: number) => {
+      const y = SIM.cloneState(testBy(3)), yl = y.varld!;
+      const r = yl.rader!.find(q => q.nr !== yl.huvud && SIM.lever(yl, q) && q.tal.folk >= 4 && (nr === undefined || q.nr === nr))!, g = SIM.gruppAv('torrgras')!;
+      SIM.radVaror(r)[g] = utan ? 0 : 50 * SIM.grundvarde('torrgras');
+      const har = () => Math.floor(SIM.radHar(r, g) / SIM.grundvarde('torrgras') + 1e-9), fore = har();
+      const f: SIM.RadFard = { id: 99991, fran: r.nr, till: yl.huvud!, g: 'mat', n: 0, t0: y.now, t1: y.now + SIM.DAY, handlare: true, last: { varor: [], silver: 0, sort: 'vandrande', djur: 'hast' }, folk: ['A'] };
+      (yl.farder ??= []).push(f); SIM.packaFard(y, yl, f, SIM.fardFart(y));
+      const pack = f.pack?.torrgras ?? 0, efterPack = har();
+      SIM.packaUr(r, f);
+      return { nr: r.nr, fore, pack, efterPack, hem: har() };
+    };
+    // en by vars väg till huvudbyn går över mark utan bete, så att djuren behöver foder
+    const ss = testBy(3), kand = ss.varld!.rader!.filter(q => q.nr !== ss.varld!.huvud && SIM.lever(ss.varld!, q) && q.tal.folk >= 4).map(q => q.nr);
+    let medHo = ho(false, kand[0]);
+    for (const nr of kand) { const x = ho(false, nr); if (x.pack > medHo.pack) medHo = x; } // den väg som behöver mest foder
+    const utanHo = ho(true, medHo.nr);
     const dygn = (t: number) => ((t - s0.now) / SIM.DAY).toFixed(2), skillnad = Math.abs(slFram - fFram) / SIM.HOUR;
     return [
       [`samma fart: sällskapet ${fart.sl.toFixed(2)}, färden ${fart.f.toFixed(2)}`, Math.abs(fart.sl - fart.f) < 1e-9],
       [`båda står still på natten (${natt} nattbitar)`, natt > 0 && nattStill && fNatt],
       [`och kommer fram samtidigt (sällskapet ${dygn(slFram)}, färden ${dygn(fFram)} dygn; ${skillnad.toFixed(2)} timmar isär)`, slFram > 0 && fFram > 0 && skillnad <= 1],
       [`färden kom fram när gången nådde målet, och går nu hem (${f.gar})`, f.gar === 'hem' || !vl.farder!.includes(f)],
+      [`en by utan hö packar inget hö (${utanHo.pack}) och har inte mer hö när packningen kommit hem (${utanHo.fore} → ${utanHo.hem})`, utanHo.pack === 0 && utanHo.hem <= utanHo.fore],
+      [`en by med hö packar det (${medHo.pack}) och har mindre kvar (${medHo.fore} → ${medHo.efterPack})`, medHo.pack > 0 && medHo.efterPack < medHo.fore],
       [`färden står på sin ruta på kartan (${JSON.stringify(SIM.fardLage(vl, f, s.now, SIM.varldMark(s)!.w))})`, !f.gar || SIM.fardLage(vl, f, s.now, SIM.varldMark(s)!.w)?.x === (f.vg!.ruta! % SIM.varldMark(s)!.w)],
     ];
   },

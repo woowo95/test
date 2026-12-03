@@ -14,9 +14,10 @@ import { radNr, VarldRad } from './radtal';
 import { fastEgenskaper } from './radperson';
 import { fastaI } from './vacktfasta';
 import { radDoda } from './rad';
-import { radTaUr, radTar } from './priser';
+import { gruppAv, radHar, radTaUr, radTar } from './priser';
 import { DJUR } from './redskap';
 import { viktOf } from './saker';
+import { grundvarde } from './varde';
 import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import { SLAKTAD } from './boskap';
@@ -76,7 +77,9 @@ export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   const mat = (pm.tar.torrkott ?? 0) + (pm.tar.kott ?? 0); bar -= mat;
   if (pm.saknas > 0 && vill <= Math.floor(Math.max(0, bar + mat))) (r.resMat ??= []).push([f.t0, pm.saknas]);
   const talt = kan('talt') && harNatt(f.t0, dygn) ? Math.max(0, Math.min(Math.ceil(n / RESA.talt), Math.floor(Math.max(0, bar) / vT + 1e-9))) : 0;
-  const foder = djurAv(f) ? Math.ceil(RESA.foderPerDygn * 2 * vd.utanBete - 1e-9) : 0;
+  // fodret ur byns förråd, i hela saker och högst det hö byn har; räcker det inte går djuren utan foder på vägen (steg 16.1.60)
+  const hoG = gruppAv('torrgras'), hoHar = hoG ? Math.floor(radHar(r, hoG) / grundvarde('torrgras') + 1e-9) : 0;
+  const foder = djurAv(f) ? Math.min(hoHar, Math.ceil(RESA.foderPerDygn * 2 * vd.utanBete - 1e-9)) : 0;
   radTaUr(r, 'mat', mat); if (pm.tar.torrkott) { r.hallbar = Math.max(0, (r.hallbar ?? 0) - pm.tar.torrkott); if (!r.hallbar) delete r.hallbar; }
   if (foder) radTar(r, 'torrgras', -foder);
   f.pack = { ...pm.tar }; if (vatten) f.pack.vattensack = vatten; if (talt) f.pack.talt = talt; if (foder) f.pack.torrgras = foder;
