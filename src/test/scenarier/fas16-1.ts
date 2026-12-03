@@ -739,3 +739,22 @@ SCENARIER.avihop = {
     ];
   },
 };
+
+SCENARIER.kompaigen = {
+  text: 'Steg 16.1.108: byns logg skriver "kom på hur man kan" med teknikens hela förklaring bara när ingen i byn kunnat det förut. Två personer kommer på samma teknik: bara den första raden har förklaringen, den andra säger att någon redan kunde. När ingen längre kan den säger raden att det kom tillbaka',
+  kor: () => {
+    const s = SIM.createState(2, START), t = SIM.TEK.korg;
+    const [a, b, c] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+    for (const q of SIM.living(s)) if (q.tek) delete q.tek.korg;
+    const rad = (q: SIM.Person) => s.log.filter(l => l.ids?.includes(q.id) && l.kind === 'skill').slice(-1)[0]?.text ?? '';
+    SIM.learn(s, a, t); const ra = rad(a);
+    SIM.learn(s, b, t); const rb = rad(b);
+    for (const q of SIM.living(s)) if (q.tek) delete q.tek.korg; // nu kan ingen den längre
+    SIM.learn(s, c, t); const rc = rad(c);
+    return [
+      [`den första raden har förklaringen: ${ra}`, ra.includes(t.effekt)],
+      [`den andra har den inte och säger att ${a.name} redan kunde: ${rb}`, !rb.includes(t.effekt) && (rb.includes(a.name) || /också/.test(rb))],
+      [`när ingen kan den längre: ${rc}`, !rc.includes(t.effekt) && /igen|glömt|längre/.test(rc)],
+    ];
+  },
+};

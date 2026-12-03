@@ -2444,6 +2444,15 @@ const MDEF = {
     { t: 'Det var i ett samtal med {av} som {namn} lärde sig att {lara}.', om: f => f.hur === 'samtal' },
     { t: '{av} är yngre än {namn}, men det var {av} som lärde {honom} att {lara}.', om: f => f.yngreLarare === true },
   ],
+  l_kompaOcksa: [ // {namn} kom på hur man kan {lara}, som någon i byn kunnat förut (steg 16.1.108); kanNu: någon levande i byn kan det, {kunde} = en av dem
+    { t: '{namn} kom också på hur man kan {lara}, som {kunde} redan kunde.', om: f => !!f.kanNu },
+    { t: '{namn} kom på egen hand på hur man kan {lara}. {kunde} kunde det redan.', om: f => !!f.kanNu },
+    { t: 'Nu har också {namn} kommit på hur man kan {lara}, utan att någon visat {honom}.', om: f => !!f.kanNu },
+    { t: 'Barnet {namn} kom själv på hur man kan {lara}, som {kunde} redan kunde.', om: f => !!f.kanNu && !!f.ung },
+    { t: '{namn} kom på hur man kan {lara} igen, som ingen i byn längre kunde.', om: f => !f.kanNu },
+    { t: 'Ingen i byn kunde längre {lara}, men nu har {namn} kommit på det igen.', om: f => !f.kanNu },
+    { t: 'Det som byn glömt kom {namn} på igen: hur man kan {lara}.', om: f => !f.kanNu },
+  ],
   l_rykte: [ // {rykte} = vad {namn} sägs vara ('en lögnare'); heder = ett gott rykte
     'Det går rykten om att {namn} är {rykte}.',
     'Folk viskar om att {namn} är {rykte}.',
