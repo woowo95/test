@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BYHANDLINGAR, BYSORTER, DAY, HOUR, KOHANDELSER, LANDMARK_IDS, LANDMARKEN, NOTISER, O_KANT, PERIODRADER, RESMAL, VARLDSHANDELSER,
-  bynsKarta, createState, fardLage, fardSort, ledKlass, lever, matDygn, radNr, sallskapLage, sallskapNu, serializeParts, step, syns, varldMark,
+  bynsKarta, createState, fardLage, fardSort, ledKlass, lever, matDygn, radNr, sallskapLage, sallskapNu, serializeParts, silverKvar, step, syns, varldMark,
   type RadFard, type VarldRad,
 } from '../sim';
 import { BEAT, START } from './kor';
@@ -115,7 +115,7 @@ function kor(seed: number, dygn: number, mapp: string) {
     const folk = rader.reduce((a, r) => a + r.tal.folk, 0), storsta = Math.max(0, ...rader.map(r => r.tal.folk));
     const gruvor = (vl.platser ?? []).filter(p => p.k === 'silvergruva');
     varldDagar.push({ d, byar: rader.length, under, grundade: alla.filter(r => r.sort === 'by' && r.grundad > START).length, lager: sort('rovarlager'), utposter: sort('utpost'), handelslager: sort('handelslager'),
-      leder, byggda: (vl.platser ?? []).filter(p => p.k === 'bro' || p.k === 'spang' || p.k === 'passage').length, gruvor: gruvor.length, silver: gruvor.reduce((a, p) => a + (p.inne?.silver ?? 0), 0),
+      leder, byggda: (vl.platser ?? []).filter(p => p.k === 'bro' || p.k === 'spang' || p.k === 'passage').length, gruvor: gruvor.length, silver: gruvor.reduce((a, p) => a + silverKvar(p), 0), // en orörd gruva med allt silver (steg 16.1.110)
       farder, sallskap: sallskapNu(vl).length, anfall: s.stat?.radanfall_fram ?? 0, handel: s.stat?.radhandel_fram ?? 0, folk, storstaAndel: folk ? storsta / folk : 0 });
     // det som syns i dag: platsernas tecken på kartan och det byn känner (byns ruta)
     const kn = bynsKarta(s);

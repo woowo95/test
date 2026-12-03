@@ -988,12 +988,13 @@ function kroppBarResan(s: State, sl: Sallskap, b: ResBehov, t: number, dt: numbe
 // längre tid nere värd det, där resan dit och hem räknas med och maten för hela tiden tar plats som silvret annars fått. n resenärer,
 // rum = bärförmågan som blir över när vattnet och fodret är packade, vag = dygnen dit, marg = ledarens marginal. Saknar gruvan
 // vatten (slut = dygnen från det sista vattnet dit) räcker tiden nere bara så länge som klunkarna i säckarna (vatten): sträckan
-// dit och tillbaka och tiden nere dricks ur dem, som på resan (packbehov)
+// dit och tillbaka och tiden nere dricks ur dem, som på resan (packbehov), utom den tid kroppen klarar utan att dricka (steg 16.1.110:
+// vätskan räcker VATTENKROK.dygn, samma tal ur törsten som vägen och vagSkada räknar med)
 export function silverPlan(n: number, rum: number, vag: number, marg: number, gruva = 'silvergruva', slut = 0, vatten = Infinity): { nere: number; silver: number } | undefined {
   const g = GRUVSAK[gruva] ?? GRUVSAK.silvergruva, vs = viktOf(g.sak); // järngruvan ger malm (steg 12.2.13)
   let bast: { nere: number; silver: number; v: number } | undefined;
   for (let h = 1; h <= SILVER.maxDygn * 24; h++) {
-    if (slut > 0 && n * (2 * slut + h / 24) * drickPerResenar() > vatten + 1e-9) break; // vattnet räcker inte längre nere
+    if (slut > 0 && n * Math.max(0, 2 * slut + h / 24 - VATTENKROK.dygn!()) * drickPerResenar() > vatten + 1e-9) break; // vattnet räcker inte längre nere
     const dygn = 2 * vag + h / 24, mat = Math.ceil(n * matPerResenar() * (h / 24 + vag) * marg - 1e-9); // maten för vägen dit är uppäten framme
     const silver = Math.min(Math.floor(n * g.mellan(0, h) + 1e-9), Math.floor((rum - mat) / vs + 1e-9));
     if (silver <= 0) continue;
