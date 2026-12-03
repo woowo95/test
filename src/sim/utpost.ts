@@ -33,6 +33,8 @@ import { MARK_IDS, MarkId, VarldMark } from './varldmark';
 import { narmasteMal } from './vagval';
 import { DAY, State } from './typer';
 import { taBortPlats as glomsPlats } from './ort';
+import { ledEg } from './vacktfasta';
+import { margAv, RESA } from './resa';
 
 export const UTPOST = balans('utpost', {
   folk: 3, // så många går till en utpost
@@ -161,7 +163,8 @@ export function nyttHandelslager(s: State, vl: Varlden, r: VarldRad, t: number):
     if (m > 0) { rv[g] = (rv[g] ?? 0) - m; varor[g] = (varor[g] ?? 0) + m; }
   }
   r.tal.rikedom = radRikedomUr(r); h.tal.rikedom = radRikedomUr(h);
-  const mat = Math.min(r.tal.mat, Math.ceil(HLAGER.folk * HLAGER.dygn * portionerPerDygn())); // maten för tiden lägret står
+  const e = ledEg(r, t), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt; // maten för tiden lägret står, med moderbyns ledares marginal som en färd (steg 16.1.114)
+  const mat = Math.min(r.tal.mat, Math.ceil(HLAGER.folk * HLAGER.dygn * portionerPerDygn() * marg));
   r.tal.mat -= mat; h.tal.mat = mat;
   laggIKo(vl, q.till!, 'handelslagerSlut', { sak: h.nr });
   varldHandelse(vl, 'handelslager', t, { by: r.nr, mot: h.nr });

@@ -812,3 +812,23 @@ SCENARIER.hortplats = {
     ];
   },
 };
+
+SCENARIER.lagermat = {
+  text: 'Steg 16.1.114: handelslägret packar mat som en färd, efter moderbyns ledare (margAv). Två handelsläger från byar med en försiktig och en modig ledare står sin tid: lägret från den försiktiga byn har mat kvar när det löses upp, och lägret från den modiga har packat mindre',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const byar = vl.rader!.filter(x => x.sort === 'by' && SIM.lever(vl, x) && x.nr !== vl.huvud && x.tal.folk > SIM.HLAGER.folk)
+      .map(r => ({ r, e: SIM.ledEg(r, s.now) })).filter(x => x.e).map(x => ({ r: x.r, m: SIM.margAv(x.e!.flit, x.e!.mod) })).sort((a, b) => b.m - a.m);
+    const fo = byar[0], mo = byar[byar.length - 1];
+    if (!fo || !mo || fo.m - mo.m < 0.1) return [[`två byar med olika försiktiga ledare (${byar.map(x => x.m.toFixed(2)).join(' ')})`, false]];
+    const lager = [fo, mo].map(({ r }) => { r.tal.mat = Math.max(r.tal.mat, 500); return SIM.nyttHandelslager(s, vl, r, s.now)!; });
+    if (lager.some(h => !h)) return [['två handelsläger slogs upp', false]];
+    const packat = lager.map(h => h.tal.mat), behov = SIM.HLAGER.folk * SIM.HLAGER.dygn * SIM.portionerPerDygn();
+    const n0 = Math.floor(s.now / SIM.HOUR);
+    for (let i = 0; i < SIM.HLAGER.dygn * 24; i++) for (const h of lager) SIM.radMat(s, vl, h, n0 + i);
+    return [
+      [`den försiktiga byns läger (marginal ${fo.m.toFixed(2)}) packade ${packat[0]} portioner för ${behov.toFixed(1)} och har ${lager[0]!.tal.mat} kvar när tiden är ute`, lager[0]!.tal.mat > 0],
+      [`den modiga byns läger (marginal ${mo.m.toFixed(2)}) packade mindre: ${packat[1]}`, packat[1]! < packat[0]!],
+    ];
+  },
+};

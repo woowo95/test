@@ -11,8 +11,7 @@ import type { RadFard } from './byhandling';
 import { BYHANDLING, fardDit, fardSort } from './byhandling';
 import { fardAntal, fardDoda } from './fardfolk';
 import { radNr, VarldRad } from './radtal';
-import { fastEgenskaper } from './radperson';
-import { fastaI } from './vacktfasta';
+import { ledEg } from './vacktfasta';
 import { radDoda } from './rad';
 import { gruppAv, radHar, radTaUr, radTar } from './priser';
 import { DJUR } from './redskap';
@@ -38,11 +37,7 @@ import { snoPaMarken } from './vader';
 import { varldHandelse } from './varldkronika';
 
 const platsFor = (vl: Varlden, nr: number) => byPlats(vl, nr) ?? varldPlatsNr(vl, nr);
-// färdens ledare: den första i färdfolket, och hens egenskaper (1–20)
-function ledEg(vl: Varlden, f: RadFard) {
-  const r = radNr(vl, f.fran), namn = f.folk?.[0], l = r && namn !== undefined ? fastaI(r, f.t0).find(p => p.namn === namn) : undefined;
-  return l?.fp ? fastEgenskaper(l.fp) : undefined;
-}
+const fardLedEg = (vl: Varlden, f: RadFard) => f.folk?.[0] !== undefined ? ledEg(radNr(vl, f.fran), f.t0, f.folk[0]) : undefined;
 const djurAv = (f: RadFard) => f.last?.djur && !f.last.vagnar ? 1 : 0;
 // dygnen dit och hem i gången (vagDygn), hem räknat från när de väntas vända, så att marken som tinat på vägen räknas (steg 15.2.14)
 function ditOchHem(s: State, v: { w: number }, a: { x: number; y: number }, b: { x: number; y: number }, dit: number, t0: number, fart: number, nere: number, hem: boolean) {
@@ -75,7 +70,7 @@ export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number
 export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   const r = radNr(vl, f.fran), v = varldMark(s), a = platsFor(vl, f.fran), b = fardDit(vl, f); // gruvfärdens mål är gruvans plats
   if (!r || r.nr === vl.huvud || !v || !a || !b) return;
-  const n = fardAntal(f, BYHANDLING.barare), e = ledEg(vl, f), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt;
+  const n = fardAntal(f, BYHANDLING.barare), e = fardLedEg(vl, f), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt;
   const kan = (k: string) => r.tek.includes(k), vT = viktOf('talt');
   // dygnen, vattensäckarna, bärförmågan och maten räknas som i prognosen (fardPlan, steg 16.1.61); handlarens varor tar plats
   const plan = fardPlan(s, v, r, a, b, { n, t0: f.t0, fart, last: (f.last?.varor ?? []).reduce((x, w) => x + w.n, 0), nere: f.gruva ? f.nere ?? 0 : 0, marg, hem: !f.flytt });
@@ -212,7 +207,7 @@ function dygnKvar(s: State, vl: Varlden, f: RadFard) {
 }
 // maten är slut och färden hungrig: ledaren väger MATSLUT med samma poäng som sällskapets ledare (matLage i resa.ts)
 export function fardMatLage(s: State, vl: Varlden, f: RadFard, t: number): MatLage {
-  const n = Math.max(1, fardAntal(f, BYHANDLING.barare)), e = ledEg(vl, f), d = dygnKvar(s, vl, f), ut = f.gar === 'ut';
+  const n = Math.max(1, fardAntal(f, BYHANDLING.barare)), e = fardLedEg(vl, f), d = dygnKvar(s, vl, f), ut = f.gar === 'ut';
   const kvar = d.fram + (ut ? d.fram + d.gatt : 0), hem = ut ? d.gatt : d.fram;
   const hk = RESA.hungerKost * (e ? Math.max(0, 1 + RESA.matEmpati * (e.empati - 10) / 10) : 1);
   const varde = f.n > 0 ? f.n * enhet(f.g) : RESA.seVarde; // det färden bär, i grundvärde

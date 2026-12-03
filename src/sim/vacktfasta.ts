@@ -6,7 +6,7 @@
 // besök har de sina relationer med de fasta (KlanPerson.rel, gastrel.ts), och när de går hem följer det som hänt med tillbaka
 import type { GastRel } from './gastrel';
 import type { KlanPerson } from './klaner';
-import { fastEgenskaper } from './radperson';
+import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
 import { newPerson, nyPerson, relKey } from './folk';
 import { freeNear } from './byggnad';
@@ -18,6 +18,12 @@ const VACKTFASTA = balans('vacktfasta', {
   alder: 35, // år i spelet, för den som saknar födelsedag
 });
 // de fasta i raden: personerna i förbindelsen, sedan radens fasta som inte redan finns där
+// egenskaperna (1–20) hos den som leder: färdens första i färdfolket, eller byns ledare när ingen namnges (handelslägret,
+// steg 16.1.114), bland de fasta i byn r vid tiden t
+export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r)?.namn : undefined) {
+  const l = r && namn !== undefined ? fastaI(r, t).find(p => p.namn === namn) : undefined;
+  return l?.fp ? fastEgenskaper(l.fp) : undefined;
+}
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
   const doda = new Set((r.syn?.doda ?? []).map(d => d.namn));
