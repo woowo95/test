@@ -42,7 +42,6 @@ import { allaBarn } from './uppvaxt';
 import { HALSA, botad } from './halsa';
 import { RYKTE, handelse } from './rykten';
 import { kronikaBer } from './berattelser';
-import { pabudPoang } from './styre';
 
 export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
 export interface SjukStadium { fran: number; text: string; fras: string } // från hur långt sjukdomen kommit (0–1): det kortet säger, och fras = symtomen som en verbfras för notiserna (steg 16.1.25)
@@ -210,7 +209,7 @@ export function smittaTimme(s: State, dt = 3600) {
       const nara = Math.hypot(q.x - p.x, q.y - p.y) < SJUK.nara, rum = !!rp && roomAt(s, q.x, q.y) === rp, eld = ep >= 0 && vidEld(q) === ep;
       if (isSick(p, s.now) && (rum || husP !== undefined && roomAt(s, q.x, q.y)?.hus === husP)) q.smittNara = s.now; // i samma hus som en som syns vara sjuk: den som kan Smittan tvättar sig sedan med tvål (VARD.tvatta i halsa.ts, steg 13.10.18)
       const tval = ((q.tval ?? -Infinity) > s.now ? HALSA.tvalSmitta : 1) * ((p.tval ?? -Infinity) > s.now ? HALSA.tvalSmitta : 1); // den tvättade smittas och smittar hälften så lätt
-      const v = (nara ? 1 : rum ? SJUK.rum : eld ? SJUK.eld : 0) * (kn(q, 'smitta') >= 0.5 ? SJUK.vet : 1) * tval * pabudPoang(s, q, 'smittNara'); // den som kan Smittan håller sig undan (9.5.5), och den som lyder Karantänen (steg 15.4.6)
+      const v = (nara ? 1 : rum ? SJUK.rum : eld ? SJUK.eld : 0) * (kn(q, 'smitta') >= 0.5 ? SJUK.vet : 1) * tval; // den som kan Smittan håller sig undan (9.5.5); Karantänen verkar genom det man väljer (steg 16.1.74)
       if (v > 0 && chansPer(s, d.smitta * v, 3600, dt, 'halsa', q) && insjukna(s, q, k)) { q.sjuk!.av = p.id; count(s, 'smittad_' + k); }
     }
   }

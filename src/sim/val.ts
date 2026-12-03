@@ -1730,8 +1730,10 @@ export const FRITID: readonly FritidRad[] = [
     gor: c => { const { s, p, v } = c; let sp: { x: number; y: number } | undefined; for (let k = 0; k < 8 && !sp; k++) { const u = spotFor(s, 'beratta', p); if (iByn(s, u.x, u.y) && ljust(c, u)) sp = u; } if (!sp) return false; set(v, 'leka', lekText(s)); v.spot = sp; v.dur = (VAL.nattPrat + rnd(s, 'val', p) * VAL.nattPratSpann) * MIN; return true; } },
   { id: 'samtal', kraver: 'sällskap', ger: 'umgänge', drar: 'det saknade umgänget', akt: ['samtal'],
     // på natten sitter man med de andra vid elden; barnet dessutom mer ju mer umgänge det saknar, som på dagen (steg 15.1.46)
-    vikt: c => c.natt ? VAL.nattSamtal + (vuxen(c) ? 0 : (1 - c.p.social) * VAL.umgasVikt) : (1 - c.p.social) * VAL.umgasVikt,
+    // Karantänen säger inte om samtalet nära den som smittar (steg 16.1.74): lusten efter lydnaden, och den som ändå gör det bryter mot den
+    vikt: c => (c.natt ? VAL.nattSamtal + (vuxen(c) ? 0 : (1 - c.p.social) * VAL.umgasVikt) : (1 - c.p.social) * VAL.umgasVikt) * pabudPoang(c.s, c.p, 'samtal'),
     gor: c => {
+      pabudBrott(c.s, c.p, 'samtal');
       if (!c.natt) return set(c.v, 'samtal', 'Vill umgås');
       set(c.v, 'samtal', vuxen(c) ? 'Mörkt, umgås vid elden' : 'Mörkt, sitter med de vuxna vid elden'); c.v.dur = (VAL.nattPrat + rnd(c.s, 'val', c.p) * VAL.nattPratSpann) * MIN; return true; // en stund, sedan går man en bit till nästa samtal
     } },

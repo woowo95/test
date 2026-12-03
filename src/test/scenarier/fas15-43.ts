@@ -245,7 +245,7 @@ SCENARIER.domare = {
 };
 
 SCENARIER.lakekunnig = {
-  text: 'Steg 15.4.6: den läkekunniges påbud. Med sjuka och sårade läggs fler förband i förrådet fram, mossa och remsor (steg 16.1.71), barnen vårdas först när barnens tal är högt, 3 av 12 sjuka i en smittsam sjukdom ger Karantän och smittan nära en sjuk minskar medan vården går som förut, och när alla är friska läggs det fram att den hävs',
+  text: 'Steg 15.4.6: den läkekunniges påbud. Med sjuka och sårade läggs fler förband i förrådet fram, mossa och remsor (steg 16.1.71), barnen vårdas först när barnens tal är högt, 3 av 12 sjuka i en smittsam sjukdom ger Karantän: man samtalar, äter och sitter vid elden mer sällan nära den som smittar, och den som ändå gör det bryter mot påbudet (steg 16.1.74), medan vården går som förut, och när alla är friska läggs det fram att den hävs',
   kor: () => {
     const { s, l, vuxna } = styrdBy(-0.3);
     const st = SIM.styreAv(s), lk = lagomForsiktig(s, vuxna.filter(p => p !== l));
@@ -269,9 +269,16 @@ SCENARIER.lakekunnig = {
     const b0 = rattBarn(0), b1 = rattBarn(1); st.pabud!.vard_barn = 0;
     // Karantän: smittan nära en sjuk minskar, vården som förut
     const frisk = vuxna.find(p => !p.sjuk && p !== lk)!, sjuk = sjuka[0]!;
-    const smitta = (v: number) => { st.pabud!.karantan = v; return SIM.pabudPoang(s, frisk, 'smittNara'); };
+    // Karantänen säger inte om samtal, måltid och elden nära den som smittar (steg 16.1.74)
+    frisk.x = sjuk.x + 1; frisk.y = sjuk.y;
+    const poang = (v: number, id: string) => { st.pabud!.karantan = v; return SIM.pabudPoang(s, frisk, id); };
+    const s0 = poang(0, 'samtal'), s1 = poang(1, 'samtal'), m0 = poang(0, 'maltid'), m1 = poang(1, 'maltid');
+    frisk.x = sjuk.x + 3 * SIM.PAB.karNara; const langt = poang(1, 'samtal'); frisk.x = sjuk.x + 1;
     const vard = (v: number) => { st.pabud!.karantan = v; return SIM.vardRatt(s, frisk, sjuk); };
-    const s0 = smitta(0), s1 = smitta(1), v0 = vard(0), v1 = vard(1);
+    const v0 = vard(0), v1 = vard(1);
+    // den som ändå sätter sig vid samma eld bryter mot påbudet
+    st.pabud!.karantan = 1;
+    const brot = SIM.pabudBrott(s, frisk, 'fryser'), tanke = SIM.harTanke(frisk, ['brotPabud'], s.now);
     // alla friska: den läkekunnige lägger fram att karantänen hävs
     st.pabud!.karantan = 0.5;
     for (const p of SIM.living(s)) p.sjuk = undefined;
@@ -282,7 +289,9 @@ SCENARIER.lakekunnig = {
       [`och fler förband i förrådet (mossa ${lakFram?.fr.d.lager_mossa ?? 'inget'})`, (lakFram?.fr.d.lager_mossa as number ?? -1) > 0],
       [`och fler remsor (${remFram?.fr.d.lager_remsa ?? 'inget'}); i en by med 8 invånare vill förrådet med störst lager ha ${r1} remsor i stället för ${r0}`, (remFram?.fr.d.lager_remsa as number ?? -1) > 0 && r1 > r0 && SIM.PABUD.lager_remsa?.grupp === 'lakemedel'],
       [`barnen vårdas före de andra när barnens tal är högt (${SIM.kortTal(b0)} mot ${SIM.kortTal(b1)})`, !barn || b1 > b0],
-      [`med Karantän håller sig den friska undan (${SIM.kortTal(s0)} mot ${SIM.kortTal(s1)})`, s0 === 1 && s1 < 1],
+      [`med Karantän samtalar och äter den friska mer sällan nära den sjuke (samtal ${SIM.kortTal(s0)} mot ${SIM.kortTal(s1)}, måltid ${SIM.kortTal(m0)} mot ${SIM.kortTal(m1)}), men inte långt från hen (${SIM.kortTal(langt)})`, s0 === 1 && s1 < 1 && m1 < m0 && langt === 1],
+      [`den som ändå sätter sig vid samma eld får tanken Bröt mot påbudet (${brot ?? 'inget'})`, brot === 'karantan' && tanke],
+      ['smittan har ingen egen faktor för Karantänen: den verkar genom det man väljer', !SIM.PABUD.karantan.forbjuder?.rader.includes('smittNara')],
       [`vården går som förut (${SIM.kortTal(v0)} och ${SIM.kortTal(v1)})`, v0 === v1],
       [`när alla är friska läggs det fram att den hävs (${havNamn || 'inget'})`, hav?.fr.d.karantan === 0 && havNamn === 'Häv karantänen'],
       ['posten Läkekunnig finns i MINISTRAR', !!SIM.MINISTRAR.lakekunnig],

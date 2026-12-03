@@ -125,6 +125,7 @@ export const PAB = balans('pabud', {
   // 1 − fasta av den vanliga gränsen. helgDagar och fastaDagar: dagarna i veckan (efter trons dag) för den första och den andra dagen
   helgArbete: 0.5, fasta: 0.5,
   lakeBrist: 4, karMin: 2, karAndel: 0.15, // den läkekunniges påbud (steg 15.4.6): bristen för Läkemedlen och Karantän
+  karNara: 6, // så nära (rutor) en som syns vara sjuk i en smittsam sjukdom gäller Karantänen (steg 16.1.74)
   byggSort: 0.5, rivTid: 0.5, // byggmästarens påbud (steg 15.4.7): Byggordningen och Riv det förfallna (tiden innan ett tomt hus rivs 1 − rivTid × påbudet)
   gasterIn: 0.4, // Gäster och främlingar (steg 15.4.8)
   holmFran: 0.5, // Förbud mot fejd: från Tillåten till så här säger påbudet inte om slagsmålen, och därifrån till Förbjuden sjunker holmgångens vikt till noll (steg 15.4.5)
@@ -234,7 +235,7 @@ export interface PabudDef { namn: string; text: string; sed?: Sed; grupp?: strin
   min?: 0; kan?: (s: State) => boolean; lagen?: readonly string[]; verkan?: PabudVerkan; kostnad?: number; kostar?: -1; allvar?: number; brist?: (s: State) => number; hall?: -1; fram?: Framlaggare; hav?: string; sym?: string;
   grupper?: GruppVikter; // det egna intresset (steg 15.4.16): grupperna (ROSTGRUPPER i grupper.ts) som vinner (vikt över noll) och förlorar (under noll) när talet stiger
   poang?: { rader: readonly string[]; faktor: number }; // över noll: poängen för raderna i valet (ARBETEN) blir 1 + faktor × påbudet gånger så stor
-  forbjuder?: { rader: readonly string[]; styrka?: (v: number) => number; grans?: true };
+  forbjuder?: { rader: readonly string[]; styrka?: (v: number) => number; grans?: true; om?: (s: State, p: Person) => boolean }; // om = påbudet säger inte bara i det läget (Karantänen: en smittsam sjuk nära, steg 16.1.74)
   radFaktor?: (s: State, p: Person, r: PabudRad) => number } // ett påbud som verkar på alla rader av ett slag (helgdagen på arbetet och fritiden, steg 15.4.4)
 export interface PabudRad { id: string; niva: number; vila?: true } // grans: påbudet flyttar en gräns (ransoneringen och fastan flyttar mättnaden man äter vid) i stället för poängen // Påbud som säger inte (steg 15.4.3): raderna påbudet säger inte om, och styrkan vid talet v (0 till 1)
 const PDEF = {
@@ -318,7 +319,7 @@ const PDEF = {
     asikt: (s: State, l: Person): number => clamp((stat(l, 'empati', s.now) - 10) / 6 - drarSed(s, l, 'forsiktighet') / 2, -1, 1),
     verkan: { text: 'Gånger så stor rätt till vård för en sjuk gäst', tal: (s: State): number => vardGrupp(s, 'sjukgast') } },
   karantan: { grupper: { smabarn: 1, sjuk: -1 }, namn: 'Karantän', text: 'Om de sjuka i en smittsam sjukdom hålls för sig', min: 0, lagen: ['Ingen', 'Lätt', 'Sträng'], fram: ['lakekunnig'], allvar: 1, kostnad: 1, hav: 'Häv karantänen',
-    brist: (s: State): number => karantanBrist(s), poang: { rader: ['sjuk', 'vilaSkadad'], faktor: 1 }, forbjuder: { rader: ['smittNara'] },
+    brist: (s: State): number => karantanBrist(s), poang: { rader: ['sjuk', 'vilaSkadad'], faktor: 1 }, forbjuder: { rader: ['samtal', 'maltid', 'fryser'], om: (s: State, p: Person) => smittsamNara(s, p) }, // samtal, måltid och elden nära den som smittar (steg 16.1.74)
     verkan: { text: 'Gånger så stor lust för den sjuke att vila i sitt hus', tal: (s: State): number => pabudGanger(s, 'karantan', 1) } },
   // talsmannens påbud (steg 15.4.8): Gäster och främlingar lägger till gasterIn × påbudet till viljan att ta emot en främling (liv.ts), och
   // under noll säger påbudet inte om att visa främlingen till elden (den som ändå tar emot hen bryter mot påbudet)
@@ -427,7 +428,7 @@ export function pabudPoang(s: State, p: Person, id: string, r?: PabudRad) {
   for (const k of ks) {
     const d: PabudDef = PABUD[k], v = pabud(s, k);
     if (v > 0 && d.poang?.rader.includes(id)) f *= 1 + d.poang.faktor * v;
-    if (d.forbjuder?.rader.includes(id) && !d.forbjuder.grans) { const st = forbudStyrka(d, v); if (st > 0) f *= 1 - PAB.lyder * st * lydnad(s, p); }
+    if (d.forbjuder?.rader.includes(id) && !d.forbjuder.grans) { const st = forbudStyrka(d, v); if (st > 0 && (!d.forbjuder.om || d.forbjuder.om(s, p))) f *= 1 - PAB.lyder * st * lydnad(s, p); }
   }
   return f;
 }
@@ -473,6 +474,8 @@ export const vardGrupp = (s: State, k: Pabud) => Math.max(0, pabudGanger(s, k, 1
 const sjukEllerSarad = (s: State, p: Person) => isSick(p, s.now) || !!p.skador?.length;
 // bristen för Läkemedlen: andelen av byn som är sjuk eller sårad, gånger PAB.lakeBrist
 export const lakeBrist = (s: State) => { const f = living(s).filter(p => !p.gast); return f.length ? clamp(f.filter(p => sjukEllerSarad(s, p)).length / f.length * PAB.lakeBrist, 0, 1) : 0; };
+// Karantänen gäller nära den som syns vara sjuk i en smittsam sjukdom (steg 16.1.74)
+export const smittsamNara = (s: State, p: Person) => living(s).some(q => q !== p && isSick(q, s.now) && SJUKDOMAR[q.sjuk!.k].smitta > 0 && Math.hypot(q.x - p.x, q.y - p.y) <= PAB.karNara);
 // bristen för Karantän: de sjuka i en smittsam sjukdom delat med det största av karMin och karAndel av byn
 export const karantanBrist = (s: State) => { const f = living(s).filter(p => !p.gast); return clamp(f.filter(p => p.sjuk && SJUKDOMAR[p.sjuk.k].smitta > 0).length / Math.max(PAB.karMin, PAB.karAndel * f.length), 0, 1); };
 // ---------- byggmästarens påbud (steg 15.4.7) ----------
@@ -528,7 +531,7 @@ function brotPabud(s: State, p: Person, k: Pabud) {
 export function pabudBrott(s: State, p: Person, id: string): Pabud | undefined {
   const ks = pabudForRad(id);
   if (!ks || !s.styre) return undefined;
-  for (const k of ks) if (PABUD[k].forbjuder?.rader.includes(id) && forbudStyrka(PABUD[k], pabud(s, k)) > 0) { brotPabud(s, p, k); return k; }
+  for (const k of ks) { const fb = PABUD[k].forbjuder; if (fb?.rader.includes(id) && forbudStyrka(PABUD[k], pabud(s, k)) > 0 && (!fb.om || fb.om(s, p))) { brotPabud(s, p, k); return k; } }
   return undefined;
 }
 // Ransonering (steg 15.4.3): hur stor del av det som är kvar av istiden förrådet inte räcker till, gånger hur nära istiden är
