@@ -134,6 +134,7 @@ export const PAL: Record<string, Record<string, string>> = {
   a_odla: AKT,
   a_jaga: AKT,
   a_smyga: AKT,
+  a_vakt: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415' }, // platshållare (steg 16.1.31)
   a_prata: AKT, a_toa: { w: '#dad0bb', a: '#8a9c9e', b: '#3f2415', B: '#5e3c24', c: '#7d5b40' },
   a_sikta: AKT,
   kanin_larm: { k: '#24201d', y: '#d8b25f' },
@@ -2233,6 +2234,17 @@ export const PIX: Record<string, string[]> = {
     '........',
   ],
   // pratbubblan (steg 3.10.3, platshållare): bubblan med tre prickar och spetsen nere till vänster
+  // vakten (steg 16.1.31, platshållare): ett öga, så att man ser vem som vaktar också i mörkret; tre versioner i bildstilens VAL
+  a_vakt: [
+    '........',
+    '..wwww..',
+    '.w....w.',
+    'w..bb..w',
+    'w..bb..w',
+    '.w....w.',
+    '..wwww..',
+    '........',
+  ],
   a_prata: [ // (Björn valde version 1 efter v245, steg 4.5.2)
     '.wwwww..',
     'wwwwwww.',
