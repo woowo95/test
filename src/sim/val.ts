@@ -7,7 +7,7 @@ import { heligtAvstar } from './kultlatt';
 import { hoVal } from './djurtorst';
 import { TATU, TATUERINGAR, tatVal } from './tatuering';
 import { FARG, FARGER, fargTool, fargVal } from './farg';
-import { han } from './ord';
+import { han, hans } from './ord';
 import { flintaKrok, kolKrok } from './forradsmal';
 import { ELDSTATIONER } from './stationseld';
 import { isKlar, stationerOf } from './stationer';
@@ -98,8 +98,9 @@ import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stoc
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
 import { hamtaDirekt, hamtaForst } from './hamtning';
 import { duty, dygn, habitShare, habitTotal } from './seder';
-import { clamp, pick, pickNarmaste, r3, rnd } from './slump';
-import { samtalMed } from './samtal';
+import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
+import { SAMTAL, samtalMed, valVikt } from './samtal';
+import { vilPlats } from './mobler';
 import { ageIndex, isLight, yearNo } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap } from './typer';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
@@ -242,6 +243,7 @@ export const VAL = balans('val', {
   nattHantDiv: 70, // handarbete: (hantverk + flit) / Div
   nattNar: 2, nattLangt: 8, nattBara: 0.5, nattBaraTim: 2, // de modiga går upp till Nar + Langt rutor för att bära in, med vikten Bara, i så många timmar
   nattVilaBarn: 1.5, // barnets sömnbehov, större än en full vila: på natten vill barnet sova med vikten nattVilaVikt gånger (1 − vilan / detta), och sover så länge vilan räcker upp till det (steg 15.1.46)
+  nattBesok: 0.3, // vikten för att gå hem till en vän som är vaken i sitt hus, gånger vännens valVikt (steg 16.1.141)
   nattSamtal: 0.4, nattPaus: 0.1, // vikten för att umgås vid elden och för att bara vila där
   nattProm: 0.5, // promenaden på natten väger så här mycket av dagens (steg 16.1.3)
   nattLek: 0.4, // vikten för barnets lek vid elden på natten (steg 16.1.2)
@@ -1641,6 +1643,34 @@ function projektVal(v: Val, u: Uppgift, why: string) {
 // mörkret, promenaden, badet, stranden, sporten och matchen. Valet är en enda dragning över vikterna för de rader som gäller nu
 // (nar: dag, natt eller båda). Blir den dragna inte av (ingen mästare, inget vilt, ingen följer med) dras igen bland de andra.
 // Vikten är lusten; det raden kräver prövas när den dras. En ny fritidssak är en ny rad med en vikt.
+// besöket hos en vän på natten (steg 16.1.141): den som vill umgås kan gå hem till en vän som är vaken i sitt eget hus, i rummet
+// där vännens bädd står, i stället för till elden. Vännen väljs som samtalet (valVikt) bland dem som är vakna hemma i ett annat
+// rum än ens eget. Vaken är den som gör något annat än att sova och vila i bädden (pausen vid elden räknas som vaken)
+export const vakenHemma = (s: State, q: Person) => {
+  const t = q.task;
+  if (!t || t.phase !== 'do' || t.act === 'sova' || t.act === 'besok' || t.act === 'vila' && !t.paus || !iByn(s, q.x, q.y)) return undefined;
+  const b = bedFor(s, q), r = b && roomAt(s, b.x, b.y);
+  return r && roomAt(s, q.x, q.y) === r ? r : undefined;
+};
+export function vanBesok(s: State, p: Person) {
+  const b = bedFor(s, p), mitt = b && roomAt(s, b.x, b.y);
+  const kand = living(s).filter(q => q !== p && ageOf(q, s.now) >= ALDER.vuxen && q.task?.med === undefined && vakenHemma(s, q) && vakenHemma(s, q) !== mitt);
+  if (!kand.length) return undefined;
+  const q = pickViktat(s, kand, kand.map(o => valVikt(s, p, o)), 'samtal', p);
+  return { q, w: valVikt(s, p, q) };
+}
+// platsen hos vännen: en ledig sittplats i rummet nära hen (vilPlats), annars en fri ruta bredvid hen i rummet
+export function besokPlats(s: State, p: Person, q: Person) {
+  const r = vakenHemma(s, q);
+  if (!r) return undefined;
+  const sp = vilPlats(s, p, q);
+  if (sp && roomAt(s, sp.x, sp.y) === r && iByn(s, sp.x, sp.y)) return sp;
+  for (let k = 0; k < 8; k++) {
+    const ang = k * Math.PI / 4, x = q.x + Math.cos(ang) * SAMTAL.isar, y = q.y + Math.sin(ang) * SAMTAL.isar;
+    if (!blocked(s, x, y) && !stationAt(s, x, y) && !sittAt(s, x, y) && roomAt(s, x, y) === r) return { x, y };
+  }
+  return undefined;
+}
 export interface FritidC {
   s: State; p: Person; v: Val; a: number; natt: boolean;
   u: number; lazy: number; calm: number; temp: number; shore: { x: number; y: number } | undefined;
@@ -1648,7 +1678,7 @@ export interface FritidC {
   why: string; // skälet till handarbetet
   at: { x: number; y: number }; // där hen skulle skriva
   fara: ReturnType<typeof dangers>;
-  dr?: ReturnType<typeof kvallsDryck>; rm?: RusmedelId; kund?: Erbjudande; fb?: ReturnType<typeof besokVal>; gb?: ReturnType<typeof gravbesokVal>; sk?: ReturnType<typeof skrivVal>; la?: ReturnType<typeof lasVal>;
+  dr?: ReturnType<typeof kvallsDryck>; rm?: RusmedelId; kund?: Erbjudande; fb?: ReturnType<typeof besokVal>; gb?: ReturnType<typeof gravbesokVal>; bv?: ReturnType<typeof vanBesok>; sk?: ReturnType<typeof skrivVal>; la?: ReturnType<typeof lasVal>;
 }
 export interface FritidRad {
   id: string;
@@ -1744,6 +1774,14 @@ export const FRITID: readonly FritidRad[] = [
   { id: 'leka', nar: 'natt', kraver: 'att vara barn och ljus vid elden', ger: 'lek och humör', drar: 'barnets lust att leka', akt: ['leka'],
     vikt: c => vuxen(c) ? 0 : VAL.nattLek,
     gor: c => { const { s, p, v } = c; let sp: { x: number; y: number } | undefined; for (let k = 0; k < 8 && !sp; k++) { const u = spotFor(s, 'beratta', p); if (iByn(s, u.x, u.y) && ljust(c, u)) sp = u; } if (!sp) return false; set(v, 'leka', lekText(s)); v.spot = sp; v.dur = (VAL.nattPrat + rnd(s, 'val', p) * VAL.nattPratSpann) * MIN; return true; } },
+  // besöket hos en vän på natten (steg 16.1.141): natten sprids över byns hus och inte bara elden
+  { id: 'besok', nar: 'natt', kraver: 'en vän som är vaken i sitt hus', ger: 'umgänge', drar: 'vänskapen', akt: ['besok'],
+    vikt: c => vuxen(c) && (c.bv = vanBesok(c.s, c.p)) ? VAL.nattBesok * c.bv.w : 0,
+    gor: c => {
+      const { s, p, v } = c, q = c.bv!.q, sp = besokPlats(s, p, q);
+      if (!sp || !ljust(c, sp)) return false;
+      set(v, 'besok', `Mörkt, hälsar på ${q.name} i ${hans(q)} hus`); v.spot = sp; v.ref = q.id; v.dur = (VAL.nattPrat + rnd(s, 'val', p) * VAL.nattPratSpann) * MIN; return true;
+    } },
   { id: 'samtal', kraver: 'sällskap', ger: 'umgänge', drar: 'det saknade umgänget', akt: ['samtal'],
     // på natten sitter man med de andra vid elden; barnet dessutom mer ju mer umgänge det saknar, som på dagen (steg 15.1.46)
     // Karantänen säger inte om samtalet nära den som smittar (steg 16.1.74): lusten efter lydnaden, och den som ändå gör det bryter mot den

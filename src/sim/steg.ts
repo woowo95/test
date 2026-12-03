@@ -93,7 +93,7 @@ import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAME
 import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangVakt, kroppFart, rutFart, smidig, snoFart } from './gang';
 import { facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
-import { VAL, arbetsTimme, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
+import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
 import { vargSteg, vargjaktSteg } from './varg';
 import { bjornSteg, bjornjaktSteg } from './bjorn';
@@ -677,9 +677,9 @@ export const TAKTER: Takt[] = [
       if (!alive(p)) continue;
       // vilka som hörs räknas först när det blir ett samtal: innan dess räcker det att veta om någon hörs (fynd 432)
       const hors = (q: Person) => q !== p && alive(q) && horHar(s, p, q);
-      const t = p.task!, med = t.med !== undefined ? social.find(q => q.id === t.med && hors(q)) : undefined; // den man står bredvid (steg 4.5.6.7)
+      const t = p.task!, m0 = t.med !== undefined ? byId(s, t.med) : undefined, med = m0 && kanPrata(s, m0) && hors(m0) ? m0 : undefined; // den man står bredvid (steg 4.5.6.7); också den som börjat samtala under steget (besöket, steg 16.1.141)
       const finns = !!med || social.some(hors);
-      if (t.act === 'samtal') {
+      if (t.act === 'samtal' || t.act === 'besok') {
         if (t.med !== undefined && !med) { t.until = Math.min(t.until, c.now); count(s, 'samtal for langt'); continue; } // den andra gick
         t.ensam = finns ? 0 : (t.ensam ?? 0) + dt;
         if (t.ensam > SAMTAL.ensamSek) { t.until = Math.min(t.until, c.now); count(s, 'samtal ensam'); continue; }
@@ -1214,11 +1214,21 @@ function arrive(s: State, p: Person, tk: Task, light: boolean) {
   } else {
     if (hamtaForst(s, p, tk)) return; // materialet hämtas först (steg 11.1.74, hamtning.ts)
     tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p)); tk.until = now; }
+    if (tk.act === 'besok') besokFramme(s, p, tk); // hos vännen: vännen samtalar med gästen (steg 16.1.141)
     if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN; // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
     iRackhall(p.x, p.y, () => startWork(s, p, tk)); // ett redskap eller ett träd: arbetet räknas härifrån, och det påbörjade fortsätter (med det som ligger inom räckhåll, steg 11.1.74)
   }
 }
 
+// gästen är framme: vännen samtalar med hen (med på båda, som i samtalMed). Den som gör något annat lägger det åt sidan så länge
+// besöket varar; är vännen inte längre vaken hemma går gästen
+function besokFramme(s: State, p: Person, tk: Task) {
+  const q = tk.ref !== undefined ? byId(s, tk.ref) : undefined;
+  if (!q || !alive(q) || !vakenHemma(s, q) || q.task!.med !== undefined && q.task!.med !== p.id) { tk.until = s.now; return; }
+  if (q.task!.act !== 'samtal') { const dark = q.task!.dark; avbryt(s, q); q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: tk.until, carry: 0, why: `${p.name} hälsar på`, dark }; }
+  tk.med = q.id; q.task!.med = p.id;
+  count(s, 'besok framme');
+}
 // det ett arbete för byn ger, per handling. y = det platsen gav den här biten (takten gånger platsens värde rich), rd = redskapet
 // i handen, a = åldern, bar = lägg något bredvid bördan (grenar, rötter, svamp). Svarar raden true har den själv lagt det i bördan
 // delar = platsens värde per lager före uttaget (richnessDelar), när arbetet tar ur flera lager
