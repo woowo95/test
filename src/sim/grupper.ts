@@ -12,9 +12,10 @@ import { straffadNu, drabbadAv } from './lagar';
 import { housesOf } from './byggnad';
 import { arHem, bedTile } from './byggnader';
 import { clamp } from './slump';
+import { arBeroende } from './syner';
 
 export type GruppId = 'krigare' | 'troende' | 'utanTro' | 'andlig' | 'handlar' | 'djur' | 'tomtHus' | 'utanTak' | 'smabarn' | 'sjuk' | 'skadad' | 'gammal'
-  | 'straffad' | 'straffadSlakt' | 'drabbad' | 'ensam' | 'ledarSlakt' | 'familj';
+  | 'straffad' | 'straffadSlakt' | 'drabbad' | 'ensam' | 'ledarSlakt' | 'familj' | 'beroende' | 'hird';
 export interface GruppDef { text: string; del(s: State, p: Person): number }
 export type GruppVikter = Partial<Record<GruppId, number>>;
 
@@ -43,6 +44,9 @@ export const ROSTGRUPPER: Record<GruppId, GruppDef> = {
   // Vårdordningens grupper: ledaren och hens släkt, och den som har familj i byn
   ledarSlakt: { text: 'Hör till ledarens släkt', del: (s, p) => { const l = ledareOf(s); return l && (l === p || slakt(p, l)) ? 1 : 0; } },
   familj: { text: 'Har familj i byn', del: (s, p) => living(s).some(q => slakt(p, q)) ? 1 : 0 },
+  // den beroende och hirdmannen (steg 16.1.134)
+  beroende: { text: 'Är beroende', del: (_s, p) => arBeroende(p) ? 1 : 0 },
+  hird: { text: 'Är med i hirden', del: (_s, p) => p.hird ? 1 : 0 },
 };
 
 // p:s intresse av vikterna w (grupp → vikt gånger hur långt talet flyttas): summan av gruppens del gånger vikten, och skälet är texten för

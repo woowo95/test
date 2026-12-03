@@ -263,7 +263,7 @@ const PDEF = {
   vapen: { grupper: { krigare: 1, drabbad: 0.5 }, namn: 'Vapenandelen', text: 'Hur mycket byn lägger på vapen, sköldar och rustning', lagen: ['Inga', 'Få', 'Som byn vill', 'Fler', 'Mest'], fram: ['hersir'], allvar: 0.6, kostnad: 1,
     brist: (s: State): number => byHotKrok.f(s) * ickeKrigare(s), verkan: { text: 'Gånger så stort värde för vapnen i projekten', tal: (s: State): number => pabudGanger(s, 'vapen', PAB.vapen) } },
   // Mönstring och Bygg hirdhus läggs fram när träningsdockan och bågmålet (15.5.1) och hirdhuset (15.5.3) finns (kan)
-  monstring: { grupper: { krigare: 1, smabarn: -1, gammal: -0.5 }, namn: 'Mönstring', text: 'Hur ofta de vuxna övar vid träningsdockan och bågmålet', min: 0, lagen: ['Ingen', 'Ibland', 'Ofta'], fram: ['hersir'], allvar: 0.6, kostnad: 2, hav: 'Häv mönstringen',
+  monstring: { grupper: { krigare: 1, hird: 1, smabarn: -1, gammal: -0.5 }, namn: 'Mönstring', text: 'Hur ofta de vuxna övar vid träningsdockan och bågmålet', min: 0, lagen: ['Ingen', 'Ibland', 'Ofta'], fram: ['hersir'], allvar: 0.6, kostnad: 2, hav: 'Häv mönstringen',
     kan: (s: State): boolean => harStation(s, 'docka') || harStation(s, 'bagmal'),
     brist: (s: State): number => byHotKrok.f(s) * ickeKrigare(s), verkan: { text: 'Gånger så stor lust att öva', tal: (s: State): number => pabudGanger(s, 'monstring', PAB.monstring) } },
   hirdhus: { grupper: { krigare: 1 }, namn: 'Bygg hirdhus', text: 'Om byn ska bygga ett hirdhus', min: 0, lagen: ['Nej', 'Ja'], fram: ['hersir'],
@@ -271,7 +271,7 @@ const PDEF = {
     brist: (s: State): number => byHotKrok.f(s) * ickeKrigare(s), verkan: { text: 'Gånger så akut är hirdhuset', tal: (s: State): number => pabudGanger(s, 'hirdhus', 1) } },
   // hirden (steg 15.5.5, hird.ts): hur mycket av matens överskott byn lägger på hirden. Hersiren vill ha mer när hotet är stort och med
   // seden Fejd, och mindre när maten är knapp (bristen)
-  hird: { grupper: { krigare: 1 }, namn: 'Ta upp i hirden', text: 'Hur mycket av matens överskott byn lägger på hirden', min: 0, lagen: ['Ingen', 'Liten', 'Stor'], fram: ['hersir'], allvar: 0.6, kostnad: 1, hav: 'Häv hirden',
+  hird: { grupper: { krigare: 1, hird: 1 }, namn: 'Ta upp i hirden', text: 'Hur mycket av matens överskott byn lägger på hirden', min: 0, lagen: ['Ingen', 'Liten', 'Stor'], fram: ['hersir'], allvar: 0.6, kostnad: 1, hav: 'Häv hirden',
     kan: (s: State): boolean => !!s.styre?.ministrar?.hersir,
     brist: (s: State): number => clamp(byHotKrok.f(s) * (1 + Math.max(0, s.seder.v.fejd ?? 0)) - hirdKnapp.f(s), 0, 1), verkan: { text: 'Andelen av matens överskott som byn lägger på hirden', tal: (s: State): number => Math.max(0, pabud(s, 'hird')) } }, // talet som hirdAndel i hird.ts läser
   // förvaltarens påbud (steg 15.4.3): Ransonering säger inte om att äta innan gränsen (behov.ts), Handel under noll inte om handeln
@@ -327,7 +327,7 @@ const PDEF = {
     brist: (s: State): number => gastIntryck(s), forbjuder: { rader: ['framlingIn'] }, // gånger poängen hos den som talat med främlingen (steg 16.1.77)
     verkan: { text: 'Läggs till viljan att ta emot en främling', tal: (s: State): number => PAB.gasterIn * pabud(s, 'gaster') } },
   // rusmedlen (steg 15.6.5, syner.ts): en sträng ledare säger inte om flugsvampen och bolmörten (raden rusmedel i FRITID); synriten är fri
-  rus: { namn: 'Rusmedel', text: 'Om man får ta flugsvamp och bolmört', min: 0, lagen: ['Fritt', 'Helst inte', 'Förbjudet'], fram: ['ledaren'], allvar: 0.5, kostnad: 1, hav: 'Häv förbudet mot rusmedel',
+  rus: { grupper: { beroende: -1 }, namn: 'Rusmedel', text: 'Om man får ta flugsvamp och bolmört', min: 0, lagen: ['Fritt', 'Helst inte', 'Förbjudet'], fram: ['ledaren'], allvar: 0.5, kostnad: 1, hav: 'Häv förbudet mot rusmedel',
     asikt: (s, l) => clamp(drarSed(s, l, 'rus'), 0, 1), kan: (s: State): boolean => sedOppen(s, 'rus'), forbjuder: { rader: ['rusmedel'] },
     verkan: { text: 'Lusten att ta ett rusmedel för den som lyder helt, av den vanliga', hall: -1, tal: (s: State): number => 1 - PAB.lyder * pabud(s, 'rus') } },
   // hånet (steg 4.3.2.3, framtradande.ts): en ledare med låg empati förbjuder att man hånar hen när man uppträder

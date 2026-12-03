@@ -525,7 +525,15 @@ SCENARIER.intresse = {
     smaBarn[1]!.mother = undefined; const ettBarn = intr(rost(x, 'monstring', 1))?.v ?? 0; smaBarn[0]!.mother = undefined;
     y.skill.handel = 15; const handlare = rost(y, 'handel', -1); y.skill.handel = 0; // färdigheten går till 20 (steg 16.1.73)
     const asikt = fore.delar.find(d => d.id === 'asikt')?.v ?? 0;
+    // den beroende röstar emot ett strängare förbud mot rusmedel, och hirdmannen för mer Ta upp i hirden (steg 16.1.134)
+    st.pabud = { ...st.pabud, rus: 0, hird: 0 };
+    const z = utanGrupp('rus', 1, -1), w = utanGrupp('hird', 1, 1);
+    let ber: ReturnType<typeof rost> | undefined, hirdman: ReturnType<typeof rost> | undefined, beroFore: ReturnType<typeof rost> | undefined, hirdFore: ReturnType<typeof rost> | undefined;
+    if (z) { beroFore = rost(z, 'rus', 1); z.ber = { bolmort: { v: 1, t: s.now } }; ber = rost(z, 'rus', 1); z.ber = undefined; }
+    if (w) { hirdFore = rost(w, 'hird', 1); w.hird = { ed: l.id, t: s.now }; hirdman = rost(w, 'hird', 1); w.hird = undefined; }
     return [
+      [`den beroende röstar emot förbudet mot rusmedel (${SIM.kortTal(ber?.v ?? 0)}, "${ber?.why}"; utan beroendet ${SIM.kortTal(beroFore?.v ?? 0)})`, !!ber && !ber.ja && (intr(ber)?.v ?? 0) < 0 && ber.v < beroFore!.v && ber.why === SIM.ROSTGRUPPER.beroende.text],
+      [`hirdmannen röstar för mer Ta upp i hirden (${SIM.kortTal(hirdman?.v ?? 0)}, "${hirdman?.why}"; utanför hirden ${SIM.kortTal(hirdFore?.v ?? 0)})`, !!hirdman && hirdman.ja && (intr(hirdman)?.v ?? 0) > 0 && hirdman.v > hirdFore!.v && hirdman.why === SIM.ROSTGRUPPER.hird.text],
       [`den som inte hör till någon grupp har ingen del för intresset och röstar efter sina åsikter (${SIM.kortTal(fore.v)}, åsikten ${SIM.kortTal(asikt)})`, !intr(fore) && !intr(foreH) && fore.delar.every(d => d.id === 'asikt' || d.id === 'humor') && Math.abs(fore.v) < SIM.ROST.intresse],
       [`krigaren röstar ja till Mönstring Ofta (${SIM.kortTal(krig.v)}, "${krig.why}")`, krig.ja && (intr(krig)?.v ?? 0) > 0 && krig.why === SIM.ROSTGRUPPER.krigare.text],
       [`föräldern till två små barn röstar nej (${SIM.kortTal(foralder.v)}, "${foralder.why}")`, !foralder.ja && foralder.why === SIM.ROSTGRUPPER.smabarn.text],
