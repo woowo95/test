@@ -71,7 +71,8 @@ import { REL, byId, count, getRel, living, log, ova, relKey, stat } from './folk
 import { minnsRel } from './relationer';
 import { ledareOf } from './styre';
 import { blodtorst } from './humor';
-import { handelse, smaka, smakAv } from './rykten';
+import { handelse, smaka, smakAv, vittnen } from './rykten';
+import { upplev } from './uppvaxt';
 import { GRANNAR4, HOUR, T } from './typer';
 import { UTRUSTNING, harBalte, paSig, paSigVikt } from './utrustning';
 import { PLAGG, kladAv } from './klader';
@@ -1839,7 +1840,7 @@ export function efterStrid(s: State, st: Strid, k: Kampe, p: Person, mot: Person
   }
   if (!lek && (k.lage === 'flykt' || k.lage === 'borta' || st.logg.some(r => r.h === 'avstar' && r.a === k.id)) && mot[0]) handelse(s, p, 'backade', mot[0]); // steg 3.7.9
   // bärsärkagången (steg 15.6.6, syner.ts): den som slogs med ett rusmedel i sig, och träffade, gick bärsärkagång, och de som såg det får intrycket bärsärk
-  if (!lek && k.dov !== undefined && k.traffar > 0 && mot[0]) { handelse(s, p, 'barsarkagang', mot[0]); count(s, 'barsarkagang'); }
+  if (!lek && k.dov !== undefined && k.traffar > 0 && mot[0]) { handelse(s, p, 'barsarkagang', mot[0]); count(s, 'barsarkagang'); for (const q of vittnen(s, p, mot[0])) upplev(s, q, 'sagBarsark', p.name); } // barnen som såg det formas (steg 16.1.133)
   // bärsärken (steg 15.3.16): den som träffade någon som redan låg eller flydde, utan att striden gällde livet, slogs vidare när
   // motståndaren gett upp. De som såg det får intrycket bärsärk
   if (!lek && !avsiktAv(st, k).nere) {

@@ -153,6 +153,9 @@ export const UPPLEVELSER = {
   vaven: { ikon: 'vavstol', text: 'Växte upp vid vävstolen', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('vavning'), lar: 'vavning', sed: { arbete: 1 } },
   sommen: { ikon: 'nal', text: 'Växte upp där det syddes', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('somnad'), lar: 'somnad', sed: { arbete: 1 } },
   fargen: { ikon: 'fargning', text: 'Växte upp vid färgbaden', chans: 0.004, e: [{ flit: 1 }, { flit: 1, nyfikenhet: 1 }], vem: 'barn', nara: () => ['farga'], lar: 'hantverk', sed: { arbete: 1 } }, // färgandet är hantverk (kunnaSkill)
+  // hirden och bärsärken formar barnen (steg 16.1.133): nära träningen en timme i taget, som smedjan, och den som ser en bärsärk i strid
+  hirden: { ikon: 'docka', text: 'Växte upp nära hirdens träning', chans: 0.004, e: [{ mod: 1 }, { mod: -1 }], vem: 'barn', nara: () => ['trana'], sed: { fejd: 1 } },
+  sagBarsark: { ikon: 'yxa', text: 'Såg {om} gå bärsärkagång', kort: 'Såg en bärsärk', chans: 0.5, e: [{ mod: 1, aggression: 1 }, { mod: -1 }], vem: 'barn', sed: { fejd: 1 } },
   // företaget formar ägaren (steg 15.3.2, stangning.ts): ett företag som gått bra länge, och ett som fått stängas
   foretagBra: { ikon: 'handslag', text: 'Drev ett företag som gick bra, {om}', chans: 0.7, e: [{ mod: 1, flit: 1 }, { mod: 1 }, { flit: 1 }], vem: 'vuxen', sed: { forsiktighet: -1, arbete: 1 }, vuxenTal: true },
   foretagStangt: { ikon: 'handslag', text: 'Fick stänga sitt företag, {om}', chans: 0.7, e: [{ mod: -1 }, { mod: -1, flit: 1 }], vem: 'vuxen', sed: { forsiktighet: 2 }, vuxenTal: true },

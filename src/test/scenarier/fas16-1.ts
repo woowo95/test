@@ -1079,3 +1079,34 @@ SCENARIER.hirdvanner = {
     ];
   },
 };
+
+SCENARIER.hirdbarn = {
+  text: 'Steg 16.1.133: barn som ofta ser hirden träna, eller ser någon gå bärsärkagång, formas av det: de blir modigare eller räddare, och det drar åt seden Fejd. Ett barn som i många timmar är nära träningsdockan får upplevelsen och drar åt Fejd, och ett barn som ser en bärsärk i strid får sagBarsark',
+  kor: () => {
+    // nära träningen
+    const s = SIM.createState(5, START);
+    const barn = nyInvanare(s, 'k', SIM.UPPV.fran + 2), kamp = SIM.living(s).find(q => q !== barn && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    for (const q of SIM.living(s)) if (q !== barn && q !== kamp) { q.x = barn.x + 20; q.task = undefined; }
+    const fejd0 = SIM.drarSed(s, barn, 'fejd');
+    let timmar = 0;
+    for (; timmar < 5000 && !barn.upp?.some(u => u.k === 'hirden'); timmar++) { kamp.x = barn.x + 2; kamp.y = barn.y; kamp.task = { act: 'trana', phase: 'do', tx: kamp.x, ty: kamp.y, until: s.now + SIM.HOUR, carry: 0, why: 'prov' } as SIM.Task; SIM.stepUppvaxt(s); }
+    const u = barn.upp?.find(x => x.k === 'hirden'), fejd1 = SIM.drarSed(s, barn, 'fejd');
+    // en bärsärk i strid, med barn som ser på (chansen är hälften per barn)
+    let sag = 0, sett = 0;
+    for (let f = 0; f < 4 && !sag; f++) {
+      const b = SIM.createState(6 + f, START);
+      const vuxna = SIM.living(b).filter(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen), p = vuxna[0]!, q = vuxna[1]!;
+      const barnen = [0, 1, 2].map(i => nyInvanare(b, i % 2 ? 'k' : 'm', SIM.UPPV.fran + 2 + i));
+      const mot = SIM.personKampe(b, q, 2, 1, 8, 5);
+      p.syn = 1; const st = SIM.nyStrid({ avsikt: 'skada', w: 12, h: 10, kampar: [SIM.personKampe(b, p, 1, 0, 3, 5), mot] }, 3); const k = st.kampar[0]!; k.traffar = 2;
+      for (const o of barnen) { o.x = p.x + 1; o.y = p.y; o.task = undefined; }
+      SIM.efterStrid(b, st, k, p, [q], [], () => undefined, false, 0);
+      sett += barnen.length; sag += barnen.filter(o => o.upp?.some(x => x.k === 'sagBarsark' && x.om === p.name)).length;
+    }
+    return [
+      [`barnet nära träningen fick upplevelsen efter ${timmar} timmar (${u ? SIM.upplevelseText(u) : 'ingen'}, ${JSON.stringify(u?.e ?? {})})`, !!u && (u.e.mod ?? 0) !== 0],
+      [`och drar mer åt Fejd (${fejd0.toFixed(2)} → ${fejd1.toFixed(2)})`, fejd1 > fejd0],
+      [`barn som ser en bärsärk i strid får sagBarsark (${sag} av ${sett})`, sag > 0],
+    ];
+  },
+};
