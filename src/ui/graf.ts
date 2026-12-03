@@ -92,6 +92,8 @@ function spann(id: string) {
   return { fran: Math.max(start, nu - l), till: Math.max(nu, start + DAY / 24) };
 }
 const tidNamn = (t: number) => { const k = kalender(s, t); return `År ${k.ar}, ${AGES[k.ai].toLowerCase()}`; };
+// axelns topp för det som räknas hela (steg 16.1.36): uppåt till ett helt tal, minst 1
+export const axelTopp = (v: number) => Math.max(1, Math.ceil(v));
 const talTxt = (g: Graf, v: number) => g.procent ? `${Math.round(v * 100)} %` : v >= 10 || Number.isInteger(v) ? String(Math.round(v)) : v.toFixed(1).replace('.', ',');
 // talet med sin enhet i förklaringen (steg 11.1.37): "64 %", "34 st", rikedomen med vågens symbol före
 const talEnhet = (g: Graf, v: number) => g.enhet === 'st' ? `${talTxt(g, v)} st` : g.enhet === 'rik' ? `${tecknet('sym_vag', '⚖', 12)} ${talTxt(g, v)}` : talTxt(g, v);
@@ -109,7 +111,8 @@ export function grafHtml(id: string, forsta = false) {
     const a = Math.max(0, alla.findIndex(p => p[0] >= fran) - 1), b = alla.findIndex(p => p[0] > till);
     return { ...se, namn: se.namn ?? HISTORIK_TAL.find(t => t.id === se.tal)?.namn ?? se.tal ?? '', p: alla.slice(a, b < 0 ? alla.length : b + 1) };
   });
-  const max = g.max ?? 1.1 * Math.max(1, ...serier.flatMap(se => se.p.filter(p => p[0] >= fran && p[0] <= till).map(p => p[1])));
+  const max0 = 1.1 * Math.max(1, ...serier.flatMap(se => se.p.filter(p => p[0] >= fran && p[0] <= till).map(p => p[1])));
+  const max = g.max ?? (g.enhet === 'st' ? axelTopp(max0) : max0); // det som räknas hela har ett helt tal överst (steg 16.1.36)
   const x = (t: number) => ((t - fran) / (till - fran) * B).toFixed(1), y = (v: number) => (H - Math.min(v, max) / max * (H - 2) - 1).toFixed(1);
   const linjer = serier.map(se => se.p.length ? `<polyline fill="none" style="stroke:var(--g-${se.farg})" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${se.p.map(p => `${x(p[0])},${y(p[1])}`).join(' ')}"/>` : '').join('');
   const sist = (se: typeof serier[0]) => { const v = vardeVid(se.p, till); return v === undefined ? '–' : talEnhet(g, v); };

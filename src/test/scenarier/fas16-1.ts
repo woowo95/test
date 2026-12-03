@@ -8,6 +8,7 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst } from '../../ui/rulla';
+import { grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
 import { egAndel } from '../../ui/djurskala';
@@ -328,6 +329,20 @@ SCENARIER.plaggord = {
     return [
       [`varje plagg har plaggets artikel och ett flertal${fel.length ? `; fel: ${fel.join(', ')}` : ''}`, !fel.length],
       [`plaggen vars ord inte är namnet: ${vant.map(([k]) => ord.get(k)).join('; ')}`, vant.every(([k, v]) => ord.get(k) === v)],
+    ];
+  },
+};
+
+SCENARIER.grafnu = {
+  text: 'Steg 16.1.36: graferna för saker som räknas hela har ett helt tal överst på axeln, och talet överst i grafen är värdet just nu. historikSerie slutar med talets värde nu, och axelns topp avrundas uppåt till ett helt tal när enheten är st',
+  kor: () => {
+    const s = SIM.cloneState(testBy(20)); setByn(s);
+    nyInvanare(s, 'k', 0); // en födsel efter timmens rad i historiken
+    const n = SIM.living(s).length, folk = grafHtml('folk'), tam = grafHtml('tamdjur');
+    const visar = folk.match(/<div class="grafhuvud">.*?<span class="grafserie">(\d+) st<\/span>/)?.[1], axel = tam.match(/<span class="grafmax">([^<]*)<\/span>/)?.[1] ?? '';
+    return [
+      [`Invånare visar ${visar} st när byn har ${n}`, Number(visar) === n],
+      [`axeltalet för Tamdjur är ett heltal (${axel})`, /^\d+$/.test(axel)],
     ];
   },
 };

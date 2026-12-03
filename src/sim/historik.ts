@@ -167,6 +167,9 @@ export function historikSerie(s: State, id: string): [number, number][] {
   if (i < 1) return ut;
   for (const r of h.dygn) if (Number.isFinite(r[i])) ut.push([r[0] + DAY / 2, r[i]]);
   for (const r of h.tim) if (Number.isFinite(r[i])) ut.push([r[0], r[i]]);
+  // serien slutar med talets värde nu, som rikSerie (steg 16.1.36): Invånare visar 26 strax efter en födsel, inte timmens 25
+  const nu = HISTORIK_TAL.find(t => t.id === id)!.varde(s);
+  if (Number.isFinite(nu)) { if (ut.length && ut[ut.length - 1][0] >= s.now) ut.pop(); ut.push([s.now, Math.round(nu * 1000) / 1000]); }
   return ut;
 }
 
