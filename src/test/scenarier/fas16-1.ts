@@ -617,3 +617,35 @@ SCENARIER.forstadjur = {
     ];
   },
 };
+
+SCENARIER.leranbar = {
+  text: 'Steg 16.1.100: den som gräver lera får bara lera, inga bär. En vuxen som gräver lera i 1,5 timme bär inget annat, byns matförråd växer inte, och leran räcker till bufferten',
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s, 9); tandEld(s);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    s.people = [p]; SIM.setAmount(s, 'lera', 0); s.stackar = (s.stackar ?? []).filter(a => a.k !== 'lera');
+    for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); SIM.setAmount(s, 'torrkott', 300); // maten och veden räcker, så leran är det byn saknar
+    for (const k of ['torrgras', 'grenar', 'ved', 'naver', 'flinta', 'sten']) SIM.setAmount(s, k, 60);
+    SIM.arbetsTimme(s); s.projektSaknar = { lera: { beh: 2, n: 2, b: 1 } };
+    const mat = () => SIM.FOOD.reduce((n, k) => n + SIM.amountOf(s, k), 0), mat0 = mat();
+    let turer = 0, bar = 0;
+    // turen ges direkt, som valet gör den (val.ts), så att inget annat byn vill ha kommer emellan
+    const tur = () => { const u = SIM.projektNu(s, p, 'lera', { kyla: false, gras: 0 })!; Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 }); p.task = { act: 'lera', phase: 'go', tx: u.spot!.x, ty: u.spot!.y, until: s.now + u.min! * SIM.MIN, arbTid: u.min! * SIM.MIN, carry: 0, why: 'Byn behöver lera.', tool: u.tool }; turer++; };
+    tur();
+    const t0 = s.now; let sist = p.task;
+    while (s.now - t0 < 1.5 * SIM.HOUR) {
+      SIM.step(s, SIM.BEAT); s.projektSaknar = { lera: { beh: 2, n: 2, b: 1 } };
+      const t = p.task; if (t?.act === 'lera') bar = Math.max(bar, t.carry, ...Object.entries(t.items ?? {}).filter(([k]) => k !== 'lera').map(([, n]) => n));
+      else if (sist?.act === 'lera') tur();
+      sist = p.task;
+    }
+    const lera = SIM.amountOf(s, 'lera') + SIM.stacksOf(s).filter(a => a.k === 'lera').reduce((n, a) => n + a.n, 0), buf = SIM.materialBuffert(s, 'lera');
+    return [
+      [`hen gräver lera (${turer} turer)`, turer > 1],
+      [`och bär inget annat under turen (${bar.toFixed(1)})`, bar < 1e-9],
+      [`inga bär räknas som grävandets (${Math.round((s.stat?.prod_lera as number) ?? 0)})`, !((s.stat?.prod_lera as number) > 0)],
+      [`matförrådet växer inte (${Math.floor(mat0)} → ${Math.floor(mat())})`, mat() <= mat0 + 1e-9],
+      [`leran räcker till bufferten (${lera} av ${buf.toFixed(1)})`, lera >= buf && lera > 0],
+    ];
+  },
+};

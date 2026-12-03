@@ -88,6 +88,14 @@ export const RIMLIGT: Vakt[] = [
       }
     }
   } },
+  // en handling som varken ger något eller tar ur en plats (takt 0: fälla, gräva lera, malm och torv, plocka mossa) lägger
+  // inget i bördan medan den pågår; saken läggs ut när turen är klar (KLAR i steg.ts, steg 16.1.100)
+  { id: 'borda', namn: 'Det som inte ger något bär inget', prov: r => {
+    for (const p of living(r.s)) {
+      const t = p.task, d = t && ACTS[t.act];
+      if (t && d?.arbete && !d.ger && !d.resurs && t.carry > 1e-9 && r.forsta(`borda:${p.id}:${t.act}`, DAY)) r.larm('borda', `${d.namn.toLowerCase()} men bär ${t.carry.toFixed(1)} av något annat`, p);
+    }
+  } },
   { id: 'tak', namn: 'Inget förråd växer långt över sitt tak', dygn: r => {
     for (const k of MATERIAL_LIST) {
       const n = amountOf(r.s, k), tak = materialTak(r.s, k), igar = r.igar.get(k);
