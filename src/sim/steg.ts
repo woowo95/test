@@ -128,7 +128,7 @@ import { balans } from './balans';
 import { grilla, torka } from './matlagning';
 import { stepBrasor } from './brasor';
 import { iVattnetNu, sjoRakna, vattenNu } from './sjo';
-import { FANG, brytKlar, fangEldBrinner, fangelseKrok, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
+import { FANG, brytKlar, burenKruka, fangKrukorSaknas, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
 import { akel, latrinUpptagen, latrinerVaxerIgen, regnetTvattar, smutsigtPlock, smutsMatTimme, toaBesok, toaNara } from './smuts';
 import { iselenSteg, seleMed } from './barsele';
 import { DRICKA_ACTS, TORST, dryckKrok, drick, torstig, torstSteg, vattenFram, vattenFylld } from './torst';
@@ -151,7 +151,7 @@ import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
 import { stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, stationFlytta, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
-import { forbrukTimme, forradAv, materialTak, underBuffert, villHaAv, ostKrok } from './forradsmal';
+import { forbrukTimme, forradAv, materialTak, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
 import { notis } from './notiser';
 import { stepKrukor } from './kruka';
 import { ar_vatska, karRymmer, fyllLampa, fyllVatska, karSomBlirLedig, ledigFor, taVatskaFran, teFaktor, vatskaAv, type VatskaId } from './vatskor';
@@ -313,6 +313,9 @@ fangelseKrok.brinner = (s, x, y) => brandHetta(s, x, y) > 0;
 fangelseKrok.matStack = (s, p, ved) => { let b: { x: number; y: number } | undefined, bd = Infinity; for (const a of stacksOf(s)) if ((ved ? a.k === 'ved' : isFood(a.k)) && a.n >= 1 && isStored(s, a.x, a.y)) { const d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y); if (d < bd) { bd = d; b = { x: a.x + 0.5, y: a.y + 0.5 }; } } return b; };
 fangelseKrok.taMat = (s, p, ved) => { const k = ved ? (amountOf(s, 'ved') >= 1 ? 'ved' : undefined) : FOOD.find(f => amountOf(s, f) >= 1); if (!k) return undefined; use(s, p, k, 1, true); return k; };
 fangelseKrok.ata = (s, q, k) => ataPortion(s, q, k);
+fangelseKrok.golv = (s, p) => toaBesok(s, p); // fången utan kruka går på golvet (steg 16.1.155)
+fangelseKrok.tomStalle = krukaTomStalle;
+fangKrokForrad.krukor = fangKrukorSaknas;
 fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // tiden inne (steg 11.12.4)
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)
@@ -385,7 +388,14 @@ KLAR.krukaHem = krukaUpp; // lerkrukan tas upp och bärs till sovrummet (kruka.t
 KLAR.slatter = (s, p, t) => slaKlar(s, p, t.ref);
 KLAR.hamla = (s, p, t) => hamlaKlar(s, p, t.ref);
 KLAR.avliva = (s, p, t) => avlivaKlar(s, p, t.ref);
-KLAR.tomma_latrin = (s, p) => latrinTomKlar(s, p);
+KLAR.tomma_latrin = (s, p, t) => {
+  // krukan från fängelset (steg 16.1.155): töms och bärs tillbaka; annars latrinen i komposten
+  const k = burenKruka(s, p);
+  if (!k) { latrinTomKlar(s, p); return; }
+  krukaTomd(s, k.inne?.n ?? 0, t.ref); k.inne = { v: 'latrin', n: 0, t: s.now };
+  const pl = k.fhus !== undefined ? krukPlats(s, k.fhus) : undefined;
+  if (pl) { t.phase = 'back'; t.tx = pl.x + 0.5; t.ty = pl.y + 0.5; t.why = 'Ställer tillbaka krukan i fängelset'; } else { k.hos = undefined; k.fhus = undefined; k.inne = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); }
+};
 KLAR.staket = (s, p, t) => staketKlar(s, p, t.ref);
 KLAR.skramma = (s, p, t) => skrammaKlar(s, p, t.ref); // fågelskrämman (odling.ts, steg 9.7.11) // staketet (odling.ts, steg 9.7.10) // sophögen (rester.ts, steg 9.7.5)
 KLAR.steka = (s, p) => stekaKlar(s, p);
@@ -432,6 +442,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   varda: lamnaAv, // hemma med den som bars (halsa.ts)
   vatten: vattenFram, // vattnet i säcken till den som inte kan gå (torst.ts)
   barmat: matFram, // maten till fången (fangelse.ts, steg 11.12.2)
+  tomma_latrin: (s, p) => { const k = burenKruka(s, p); if (k) { k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); } p.task = undefined; }, // krukan tillbaka i fängelset (steg 16.1.155)
   stoppa: stoppaFram, // framme vid fängelsets dörr när fången slår på den (fangelse.ts, steg 11.12.5)
   slacka: slackaFram, // vattnet i säcken på elden (brand.ts)
   plantera: plantaSatt, // plantan sätts i jorden (skogsvard.ts)
@@ -1961,7 +1972,7 @@ import { vatskorTimme } from './vatskor';
 import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';
 import { rusSteg } from './rus';
 import { beroendeSteg, synerSteg, taRusmedel, type RusmedelId } from './syner';
-import { latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
+import { krukaTomd, krukaTomStalle, latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
 import { skrammaKlar, staketKlar } from './odling';
 // den rikaste röllekan (eller ängsblomman, steg 10.7.3) på rutan eller bredvid den som samlar (steg 9.7.15): den plockas på
 // vägen. Bara på våren och sommaren, när de växer, så att de andra tidsåldrarna inte frågar kartan i onödan

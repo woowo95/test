@@ -3,7 +3,8 @@ import { isLight } from './tid';
 import { DAY, HOUR, MIN, Person, State, W } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
-import { REL, byId, count, isKin, log, relKey, stat, living } from './folk';
+import { KROPP, REL, byId, count, isKin, log, relKey, stat, living } from './folk';
+import { ingenHar, tingOf } from './agande';
 import { bitsOf, dorrDef, gridOf, housesOf, husById, type Hus } from './byggnad';
 import { moodOf } from './humor';
 import { tanke } from './tankar';
@@ -51,6 +52,7 @@ export const FANG = balans('fangelse', {
   vakt: 3, // (maten i nöd har poäng kring 20, så i en by i nöd tar ingen vakten)
   vaktPass: 60, // ett vaktpass i minuter
   vaktSank: 0.35, // en vakt vid dörren sänker fångens vilja att komma ut så här mycket
+  krukaFull: 6, // fångens kruka rymmer så här många gånger; sedan går fången på golvet (steg 16.1.155)
   vaktStrid: 1.5, // en fånge från en strid (en rövare, eller utan dom) är så här mycket farligare att vakta än en dömd bybo (steg 16.1.153)
   vaktNara: 3, // vakten står vid dörren: så här nära (rutor) räknas
   stoppBas: -0.1, stoppMod: 0.04, stoppNara: 0.3, // den som hör larmet går dit när bas + (modet − 10) × mod − närheten × nara > 0
@@ -58,7 +60,7 @@ export const FANG = balans('fangelse', {
   nattVakt: 0.5, // varje fånge räknas som så här mycket mer hot när byn väljer nattens vakter (vaktHot i val.ts)
 });
 // larmet, brottet och branden sätts av steg.ts, så att den här filen inte drar in dem (och importerna inte går runt)
-export const fangelseKrok: { larma(s: State, p: Person): void; brott(s: State, p: Person): void; brinner(s: State, x: number, y: number): boolean; matStack(s: State, p: Person, ved?: boolean): { x: number; y: number } | undefined; slass(s: State, vakter: Person[], q: Person): void; taMat(s: State, p: Person, ved?: boolean): string | undefined; ata(s: State, q: Person, k: string): void; upplev(s: State, p: Person, om: string, ggr: number): void } = { larma: () => undefined, brott: () => undefined, brinner: () => false, matStack: () => undefined, taMat: () => undefined, ata: () => undefined, upplev: () => undefined, slass: () => undefined };
+export const fangelseKrok: { larma(s: State, p: Person): void; brott(s: State, p: Person): void; brinner(s: State, x: number, y: number): boolean; matStack(s: State, p: Person, ved?: boolean): { x: number; y: number } | undefined; slass(s: State, vakter: Person[], q: Person): void; taMat(s: State, p: Person, ved?: boolean): string | undefined; ata(s: State, q: Person, k: string): void; upplev(s: State, p: Person, om: string, ggr: number): void; golv(s: State, p: Person): void; tomStalle(s: State, p: Person): { x: number; y: number; id: number; min: number } | undefined } = { larma: () => undefined, brott: () => undefined, brinner: () => false, matStack: () => undefined, taMat: () => undefined, ata: () => undefined, upplev: () => undefined, slass: () => undefined, golv: () => undefined, tomStalle: () => undefined };
 // domarna till ett hårt straff (fältet hard i STRAFF_REG, styre.ts, som sätter hardStraff när den laddas: styre.ts läser fangelse.ts)
 let hardStraff: (steg: number) => boolean = () => false;
 export const satHardStraff = (f: typeof hardStraff) => { hardStraff = f; };
@@ -123,6 +125,7 @@ export function fangeVal(s: State, p: Person): boolean {
   tanke(p, 'inlast', s.now, { v: -Math.min(FANG.tankeTak, FANG.tankeBas + FANG.tankeDygn * Math.floor((s.now - f.t) / DAY)), tid: FANG.tankeEfter * DAY });
   const rutor = rutorI(s, h);
   if (!rutor.length) { p.fange = undefined; return false; }
+  fangeToa(s, p); // på krukan där hen sitter (steg 16.1.155)
   if (utVilja(s, p) >= FANG.bryt) {
     // en vakt vid dörren går emot hen i ett slagsmål (steg 11.12.5): ger fången upp sitter hen kvar
     const vakter = vakterVid(s, h.id);
@@ -146,6 +149,49 @@ export function fangePlats(s: State, p: Person) {
   const i = rutor[platsNr(p, rutor.length)]!;
   return { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 };
 }
+// ---------- krukan (steg 16.1.155) ----------
+// fängelsets stora lerkruka, ett ting i huset (fältet fhus). Den har alltid sin vätska latrin i sig, också tömd (n 0), så att
+// ingen tar den till mat eller färg
+export const fangKruka = (s: State, hus: number) => tingOf(s).find(t => t.fhus === hus);
+// de byggda fängelser som saknar en kruka: en brist i förrådsmålen (lerkrukorna i REDSKAPMAL)
+export const fangKrukorSaknas = (s: State) => fangelseHus(s).filter(h => fangelseKlart(s, h) && !fangKruka(s, h.id)).length;
+// fången går på krukan där hen sitter när toa är under KROPP.toaBehov; är den full eller saknas går hen på golvet
+export function fangeToa(s: State, p: Person) {
+  const f = p.fange;
+  if (!f || p.toa >= KROPP.toaBehov) return;
+  const k = fangKruka(s, f.hus), n = k?.inne?.n ?? 0;
+  p.toa = 1;
+  if (k && k.hos === undefined && n < FANG.krukaFull) { k.inne = { v: 'latrin', n: n + 1, t: s.now }; count(s, 'fange_kruka'); return; }
+  fangelseKrok.golv(s, p); count(s, 'fange_golv');
+}
+// rutan inne i fängelset där krukan står (den första)
+export function krukPlats(s: State, hus: number) {
+  const h = husById(s, hus), i = h ? rutorI(s, h)[0] : undefined;
+  return i === undefined ? undefined : { x: i % W, y: Math.floor(i / W) };
+}
+// den som bar mat till fången (matFram): saknar fängelset en kruka ställer hen dit en fri stor kruka ur förrådet, och en kruka
+// som inte är tom tar hen med till latrinen eller komposten (handlingen tomma_latrin, KLAR och LAMNA i steg.ts)
+function krukan(s: State, p: Person, hus: number) {
+  const k = fangKruka(s, hus);
+  if (!k) {
+    const fri = tingOf(s).find(t => t.k === 'lerkruka_stor' && ingenHar(t) && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0), pl = krukPlats(s, hus);
+    if (fri && pl) { fri.fhus = hus; fri.inne = { v: 'latrin', n: 0, t: s.now }; fri.x = pl.x; fri.y = pl.y; count(s, 'fange_kruka_dit'); }
+    return;
+  }
+  if (k.hos !== undefined) return;
+  const pl = krukPlats(s, hus);
+  if (!(k.inne?.n ?? 0)) {
+    // en kruka som ställts ner på vägen (avbryt i lager.ts) bärs tillbaka
+    if (pl && (k.x !== pl.x || k.y !== pl.y)) { k.hos = p.id; k.x = k.y = undefined; p.task = { act: 'tomma_latrin', phase: 'back', tx: pl.x + 0.5, ty: pl.y + 0.5, until: s.now, carry: 0, why: 'Ställer tillbaka krukan i fängelset' }; }
+    return;
+  }
+  const dit = fangelseKrok.tomStalle(s, p);
+  if (!dit) return;
+  k.hos = p.id; k.x = k.y = undefined;
+  p.task = { act: 'tomma_latrin', phase: 'go', tx: dit.x + 0.5, ty: dit.y + 0.5, until: s.now + HOUR, arbTid: dit.min * MIN, carry: 0, ref: dit.id, why: 'Tömmer krukan från fängelset' };
+}
+// krukan som p bär från fängelset
+export const burenKruka = (s: State, p: Person) => tingOf(s).find(t => t.fhus !== undefined && t.hos === p.id);
 // dörren är sönder (KLAR i steg.ts): hen är fri, larmet rymning går, och för en bybo är rymningen ett brott
 export function brytKlar(s: State, p: Person, ref?: number) {
   const b = bitsOf(s).find(q => q.id === ref);
@@ -265,5 +311,6 @@ export function matFram(s: State, p: Person, t: import('./typer').Task) {
   if (q?.fange && t.tool === 'ved' && Math.hypot(q.x - p.x, q.y - p.y) <= 2) { (s.fangEld ??= {})[q.fange.hus] = s.now + FANG.eldTim * HOUR; tanke(q, 'tandeEldAt', s.now, { namn: p.name }); count(s, 'eld at fangen'); }
   else if (q && t.tool && Math.hypot(q.x - p.x, q.y - p.y) <= 2) { fangelseKrok.ata(s, q, t.tool); vardatSjuk(s, p, q); tanke(q, 'barMatTill', s.now, { namn: p.name }); count(s, q.fange ? 'bar mat till fangen' : 'bar mat till sjuk'); }
   p.task = undefined;
+  if (q?.fange && Math.hypot(q.x - p.x, q.y - p.y) <= 2) krukan(s, p, q.fange.hus); // krukan (steg 16.1.155)
 }
 // den som sitter inne och de som vill ut (gränssnittet och scenarierna)

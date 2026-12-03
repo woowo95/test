@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, rovarGang, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -1404,6 +1404,38 @@ SCENARIER.fangelseplatser = {
       [`tre hårda domar nyligen: byn vill bygga (${tre.v.toFixed(2)}) med ${tre.plats} platser, fast ingen sitter där än (platserna ${p3})`, tre.v > 0 && tre.plats === 3 && p3 === 3],
       [`en fånge tagen i en strid räknas med (${fyra} platser)`, fyra === 4],
       [`domar äldre än FANG.domDygn räknas inte (${gamla} plats)`, gamla === 1],
+    ];
+  },
+};
+
+SCENARIER.fangkruka = {
+  env: { BALANS: 'fangelse.bryt=100' }, // fången bryter sig inte ut: rymningen prövas i rovarrymmer och fangelse
+  lang: true,
+  text: 'Steg 16.1.155: den som sitter i fängelset går på en stor lerkruka inne i fängelset, och den som bär mat dit tömmer den. En dömd sitter två dygn i ett fängelse med en kruka: hens toa når aldrig botten, uppgiften görs inte om mer än var FANG.fangenMin, krukan töms av den som bär mat, och utan kruka blir rummet smutsigt och byn vill ha en kruka till',
+  kor: () => {
+    const by = (kruka: boolean) => {
+      const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60);
+      const h = SIM.housesOf(s)[0]; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s);
+      medBank(s, 'kompost');
+      s.ting = SIM.tingOf(s).filter(t => t.k !== 'lerkruka_stor');
+      if (kruka) { const k = SIM.addTool(s, 'lerkruka_stor', SIM.living(s)[0]!), pl = SIM.krukPlats(s, h.id)!; k.hos = undefined; k.agare = -1; k.fhus = h.id; k.x = pl.x; k.y = pl.y; k.inne = { v: 'latrin', n: 3, t: s.now }; }
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      SIM.satt(s, p, h, 'Dömd i scenariot', s.now + 5 * SIM.DAY);
+      return { s, h, p };
+    };
+    const a = by(true), sett = new Set<SIM.Task>(), byten: number[] = [];
+    let minToa = 1;
+    kor(a.s, 48, () => { minToa = Math.min(minToa, a.p.toa); if (a.p.task && !sett.has(a.p.task)) { sett.add(a.p.task); byten.push(a.p.task.act === 'fangen' ? a.p.task.until - SIM.FANG.fangenMin * SIM.MIN : a.s.now); } });
+    const tatast = Math.min(...byten.slice(1).map((t, i) => t - byten[i]!)), k = SIM.fangKruka(a.s, a.h.id);
+    const b = by(false), mal0 = SIM.REDSKAPMAL.lerkruka!(b.s);
+    kor(b.s, 12);
+    const c = by(true), mal1 = SIM.REDSKAPMAL.lerkruka!(c.s);
+    return [
+      [`med en kruka går fången på den (${a.s.stat?.fange_kruka ?? 0} gånger) och hens toa når aldrig botten (lägst ${minToa.toFixed(2)}, ${a.s.stat?.fange_golv ?? 0} gånger på golvet)`, (a.s.stat?.fange_kruka ?? 0) >= 2 && minToa > 0.05 && !(a.s.stat?.fange_golv)],
+      [`uppgiften görs inte om oftare än var FANG.fangenMin (${byten.length} uppgifter, tätast ${Math.round(tatast / SIM.MIN)} min)`, !!a.p.fange && tatast >= SIM.FANG.fangenMin * SIM.MIN - 1],
+      [`den som bär mat tömmer krukan (${a.s.stat?.fange_kruka_tomd ?? 0} gånger; ${a.s.stat?.['bar mat till fangen'] ?? 0} måltider) och ställer tillbaka den (${k ? (k.hos === undefined ? 'i fängelset' : 'bärs') : 'borta'})`, (a.s.stat?.fange_kruka_tomd ?? 0) >= 1 && !!k && k.hos === undefined && k.x !== undefined],
+      [`utan kruka går fången på golvet (${b.s.stat?.fange_golv ?? 0} gånger) och rummet blir smutsigt (${b.s.stat?.toafläckar ?? 0} fläckar)`, (b.s.stat?.fange_golv ?? 0) >= 1 && (b.s.stat?.toafläckar ?? 0) >= 1],
+      [`utan kruka vill byn ha en lerkruka till (${mal1} med, ${mal0} utan)`, mal0 === mal1 + 1],
     ];
   },
 };

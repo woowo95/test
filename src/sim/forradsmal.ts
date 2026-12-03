@@ -303,6 +303,8 @@ virkeKrok.mal = s => materialBuffert(s, 'virke'); // stammen blir virke eller ve
 export const flintaKrok = { verktyg: (_s: State) => 0 };
 // kolet som eldarna som bränner kol vill ha (ässjan, fyrfaten), satt där de finns (steg 13.8.6)
 export const kolKrok = { eldar: (_s: State) => 0, branning: (_s: State) => 0 };
+// fängelserna som saknar en kruka (fangelse.ts, satt i steg.ts så att filerna inte importerar varandra)
+export const fangKrokForrad = { krukor: (_s: State) => 0 };
 const ortkokKan = (s: State) => living(s).some(p => (p.tek?.ortkok ?? 0) >= 1); // någon kan koka i örtköket (steg 9.4.14)
 // hoten byn mött (steg 10.2.75): strider de senaste VILLTAL.hotDygn dygnen (inte leken och brottningen, som inget hot är), och rövare, vargar eller björnen nära nu (0 till 1)
 export function hotNu(s: State) {
@@ -324,7 +326,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   krycka: s => protesVill(s, 'krycka'), traben: s => protesVill(s, 'traben'), krok: s => protesVill(s, 'krok'), ogonlapp: s => protesVill(s, 'ogonlapp'), // proteserna (steg 9.5.11, protes.ts)
   naverask: s => ortkokKan(s) ? villHaAv(s, 'salva') + villHaAv(s, 'benlim') : 0, // näveraskarna (steg 9.4.14): salvan och limmet som byn vill ha förvaras i dem
   lerkruka: s => Math.round(living(s).reduce((n, p) => n + (villPynt(s, p, 'kruka') ? pyntLust(s, p) : 0), 0)) + // lusten efter en kruka till avtar (steg 10.2.43)
-    (nTools(s, 'vattensack') < 1 ? 1 : 0) + (ortkokKan(s) ? villHaAv(s, 'tjara') : 0), // och tjäran i stora krukor (steg 9.4.14) // lerkrukorna (steg 9.4.12): de som vill ha en kruka som pynt, och en att bära vatten i när byn saknar en vattensäck
+    (nTools(s, 'vattensack') < 1 ? 1 : 0) + (ortkokKan(s) ? villHaAv(s, 'tjara') : 0) + fangKrokForrad.krukor(s), // och en stor kruka till varje fängelse som saknar en (steg 16.1.155) // och tjäran i stora krukor (steg 9.4.14) // lerkrukorna (steg 9.4.12): de som vill ha en kruka som pynt, och en att bära vatten i när byn saknar en vattensäck
   kniv: s => 1 + tommaPlatser(s, 'kniv'), // en att arbeta med, och en till för en tom knivplats vid slaktbänken
   bensyl: s => tommaPlatser(s, 'bensyl'), // en till slöjdbänken (steg 2.3.2)
   rock: s => living(s).filter(p => ageOf(p, s.now) >= ALDER.barnklad).length, barnklader: s => living(s).filter(p => ageOf(p, s.now) < ALDER.barnklad).length, // barnen har barnkläder (steg 13.2.4) // en per person (steg 2.3.2), av vilket material som helst (klader.ts)

@@ -92,6 +92,22 @@ export function latrinTomKlar(s: State, p: Person) {
   if (!stationDef(l.k)?.dass) fyllIgen(s, l, false); // en grävd latrin som tömts går inte att använda igen; utedasset står kvar (steg 12.4.9)
   if (forstaGang(s, 'latrinTomd')) log(s, `${p.name} tömde latrinen i komposten, så att ingen ny grop behöver grävas.`, 'world', [p.id]);
 }
+// fängelsets kruka (steg 16.1.155): dit den töms, komposten eller den närmaste färdiga latrinen som inte är full
+export function krukaTomStalle(s: State, p: Person) {
+  const ko = komposten(s);
+  if (ko) return { x: ko.x, y: ko.y, id: ko.id, min: REST.tomMin };
+  let b: Station | undefined, bd = Infinity;
+  for (const l of stationerOf(s)) { if (!stationDef(l.k)?.gor.includes('toa') || !isKlar(l) || latrinFyllt(l) >= 1 - 1e-9) continue; const d = Math.hypot(l.x - p.x, l.y - p.y); if (d < bd) { b = l; bd = d; } }
+  return b ? { x: b.x, y: b.y, id: b.id, min: REST.tomMin } : undefined;
+}
+// krukan töms (KLAR för tomma_latrin med krukan): i komposten som rester, annars i latrinen
+export function krukaTomd(s: State, n: number, ref?: number) {
+  const st = stationerOf(s).find(q => q.id === ref);
+  if (!st || !isKlar(st) || n <= 0) return;
+  if (st.k === 'kompost') st.kompost = { rest: (st.kompost?.rest ?? 0) + n, mogna: st.kompost?.mogna ?? 0 };
+  else { st.fyllt = Math.min(1, latrinFyllt(st) + n / STATION.latrinRymmer); st.anv = s.now; }
+  count(s, 'fange_kruka_tomd');
+}
 // en gång i timmen: den som odlar kan märka att det växer bättre där resterna legat (tekniken Gödsel) och komposten mognar
 // dt: sekunderna sedan sist (steg 12.1.107)
 export function stepKompost(s: State, dt = 3600) {
@@ -113,4 +129,4 @@ import { TEK, knows, upptack } from './teknik';
 import { hash } from './karta';
 import { temperature } from './vader';
 import { put } from './lager';
-import { fyllIgen } from './smuts';
+import { fyllIgen, latrinFyllt } from './smuts';
