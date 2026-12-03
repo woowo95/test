@@ -12,7 +12,7 @@ import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGan
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, Recept, takeMaterial } from './behov';
 import { eldReserv, materialBuffert, stationBrist } from './forradsmal';
-import { Ting, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar } from './agande';
+import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar } from './agande';
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
@@ -393,7 +393,7 @@ export const STATIONER = {
     forsta: '{namn} lade byns första kvarnsten. Där mals kornet till mjöl som går att spara.',
   },
   bryggkar: { // steg 9.6.12 (brygg.ts): ett urholkat stockkar med lock, där vinet och ölet jäser
-    namn: 'Bryggkar', ett: true, ikon: 'bryggkar', w: 3, h: 1, tek: ['bryggkar'], av: RECEPT.bryggkar.av, min: RECEPT.bryggkar.min, gor: ['brygga', 'tappa', 'branna'], bara: ['brygga', 'tappa', 'branna'],
+    namn: 'Bryggkar', ett: true, ikon: 'bryggkar', w: 3, h: 1, inne: true, tek: ['bryggkar'], av: RECEPT.bryggkar.av, min: RECEPT.bryggkar.min, gor: ['brygga', 'tappa', 'branna'], bara: ['brygga', 'tappa', 'branna'], // inne: alltid inne, så att satsen jäser också i kylan (steg 16.1.161)
     bygger: 'Hugger ur ett bryggkar av virke med yxan.',
     forsta: '{namn} högg ur byns första bryggkar. Där jäser bären till vin.',
   },
@@ -1983,6 +1983,7 @@ export function flyttJobb(s: State, p: Person) {
   for (const t of stationerOf(s)) {
     if (!t.flytt && !t.isar || !isKlar(t) || tagen(s, t, p) || living(s).some(q => q !== p && arbetarVid(t, q))) continue;
     if (t.flytt && viktAv(t) > orkar) continue;
+    if (t.isar && (t.k === 'bryggkar' && t.sats)) continue; // satsen tappas först (steg 16.1.161)
     const v = malVarde(t);
     if (!b || v > b.v) b = { t, isar: !t.flytt, v };
   }
@@ -2048,6 +2049,9 @@ export function isarKlar(s: State, p: Person, tk: Task) {
   const t = stationById(s, tk.ref);
   if (!t?.isar) return;
   const d = stationDef(t.k)!, h = husById(s, stationRum(s, t)?.hus ?? -1), skal = FLYTTSKAL[t.isar];
+  // tillbehören (brännpannan på bryggkaret, steg 16.1.161) lyfts av och ställs i förrådet: krukan och materialet
+  for (const k of t.med ?? []) { const td = tillbehorDef(k); if (!td) continue; if (td.kar) newTing(s, td.kar, 1, t.ag ?? 0); for (const [m, n] of Object.entries(td.av)) put(s, m, n); }
+  t.med = undefined;
   if (d.forvar) { const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const); rivStation(s, t, ''); for (const [k, x, y] of kvar) { k.x = x; k.y = y; } }
   else rivStation(s, t, '');
   s.log.pop(); // rivStation loggar texten; här skrivs den med namnet

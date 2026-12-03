@@ -62,7 +62,7 @@ export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): { ac
   const brist = (v: BrygdId) => { const m = villHaAv(s, v as Materialslag); return m > 0 ? 1 - vatskaAv(s, v) / m : 0; };
   const vilka = BRYGD_LIST.filter(v => knows(p, BRYGD[v].tek) && vatskaAv(s, v) < villHaAv(s, v as Materialslag)).sort((a, b) => brist(b) - brist(a)); // så mycket som dricks (steg 10.2.12)
   for (const kar of karen(s)) {
-    if (kar.sats) continue;
+    if (kar.sats || kar.isar || kar.flytt) continue; // ett kar som ska plockas isär får ingen ny sats (steg 16.1.161)
     for (const v of vilka) {
       const d = BRYGD[v];
       if (d.vatten && !harReceptVatten(s) && !opt?.utanVatten) continue; // utanVatten: brygger hen om vattnet fanns (steg 15.1.214)

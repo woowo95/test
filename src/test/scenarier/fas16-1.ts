@@ -1579,3 +1579,38 @@ SCENARIER.felrum = {
     ];
   },
 };
+
+SCENARIER.bryggkarinne = {
+  env: { BALANS: 'vader.medel=-18/-18/-18/-18' }, // minus tio grader och kallare ute
+  text: 'Steg 16.1.161: bryggkaret står alltid inne i ett hus. Ett kar som byggs får en plats inne; ett kar ute med en sats vin plockas isär först när vinet är tappat, och ett nytt byggs inne; en sats i karet inne jäser när det är minus tio grader ute.',
+  kor: () => {
+    const s = SIM.createState(4, START); klockan(s); medHus(s);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    for (const t of SIM.stationerOf(s)) { t.flytt = undefined; t.isar = undefined; }
+    s.stationer = SIM.stationerOf(s).filter(t => t.k !== 'bryggkar'); SIM.touch(s);
+    const plats = SIM.stationSite(s, 'bryggkar');
+    // ett kar ute med en sats vin
+    const ute = iRing(SIM.bynsMitt(s), 3, 14, 32, (x, y) => [0, 1, 2].every(dx => SIM.ledig(s, x + dx, y) && !SIM.bitAt(s, x + dx, y)) && { x, y });
+    if (!ute) return [['en plats ute för karet', false]];
+    const kar: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bryggkar', x: ute.x, y: ute.y, kvar: 0, sats: { v: 'vin', n: 4, jas: 0, dygn: 1 } } as SIM.Station;
+    (s.stationer ??= []).push(kar); SIM.touch(s);
+    SIM.stepStationer(s);
+    const mal = kar.isar ?? kar.flytt?.skal, u0 = SIM.PROJEKT.flytta.uppgift(s, p);
+    const forst = !(u0 && u0.ref === kar.id);
+    kar.sats = undefined; // vinet är tappat
+    const u1 = SIM.PROJEKT.flytta.uppgift(s, p), sedan = !!u1 && u1.ref === kar.id && u1.act === 'taIsar';
+    // en sats i ett kar inne jäser i kylan
+    const ip = SIM.stationSite(s, 'bryggkar');
+    let jaser = false, temp = 0;
+    if (ip) {
+      const inne: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bryggkar', x: ip.x, y: ip.y, kvar: 0, inne: 1, ...(ip.rot ? { rot: 1 } : {}), sats: { v: 'vin', n: 4, jas: 0, dygn: 1 } } as SIM.Station;
+      s.stationer.push(inne); SIM.touch(s);
+      temp = SIM.temperature(s); SIM.stepBrygg(s, 3600); jaser = (inne.sats?.jas ?? 0) > 0 || !!inne.sats?.klar;
+    }
+    return [
+      [`ett kar som byggs får en plats inne (${plats ? ('inne' in plats ? 'inne' : 'ute') : 'ingen'})`, !!plats && 'inne' in plats],
+      [`karet ute får målet ${mal ?? 'inget'} och plockas inte isär medan vinet är i (${forst}), men när vinet är tappat (${sedan})`, mal === 'inne' && !!kar.isar && forst && sedan],
+      [`en sats i karet inne jäser när det är ${temp.toFixed(0)} grader ute (${jaser})`, temp <= -10 && jaser],
+    ];
+  },
+};
