@@ -1340,3 +1340,28 @@ SCENARIER.rovarrymmer = {
     ];
   },
 };
+
+SCENARIER.fangnatt = {
+  env: { BALANS: 'fangelse.bryt=100' }, // fången bryter sig inte ut: rymningen prövas i rovarrymmer och fangelse
+  text: 'Steg 16.1.151: fångens uppgift i fängelset varar sin tid också på natten. En dömd i fängelset en hel natt får högst en ny uppgift per FANG.fangenMin och ingen när natten börjar',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 18); medHus(s);
+    const h = SIM.housesOf(s)[0]; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    SIM.satt(s, p, h, 'Dömd i scenariot', s.now + 3 * SIM.DAY);
+    const sett = new Set<SIM.Task>(), byten: number[] = [];
+    let vidNatt: SIM.Task | undefined, efterNatt: SIM.Task | undefined;
+    const timmar = 14, t0 = s.now, natt = t0 + SIM.HOUR; // klockan 19 blir det mörkt
+    kor(s, timmar, () => {
+      p.hunger = p.torst = p.toa = p.rest = 1; // inga farliga behov: bara natten
+      if (p.task && !sett.has(p.task)) { sett.add(p.task); byten.push(p.task.act === 'fangen' ? p.task.until - SIM.FANG.fangenMin * SIM.MIN : s.now); }
+      if (s.now < natt) vidNatt = p.task; else if (s.now < natt + 5 * SIM.MIN && !efterNatt) efterNatt = p.task;
+    });
+    const tak = Math.ceil(timmar * 60 / SIM.FANG.fangenMin) + 2, tatast = Math.min(...byten.slice(1).map((t, i) => t - byten[i]!));
+    return [
+      [`hen sitter kvar (${p.fange ? 'inne' : 'ute'}) och får ${byten.length} uppgifter på ${timmar} timmar (högst ${tak})`, !!p.fange && byten.length <= tak],
+      [`aldrig två uppgifter tätare än FANG.fangenMin (tätast ${Math.round(tatast / SIM.MIN)} min)`, tatast >= SIM.FANG.fangenMin * SIM.MIN - 1],
+      [`ingen ny uppgift när natten börjar`, !!vidNatt && vidNatt === efterNatt || !!vidNatt && vidNatt.until <= natt + 1],
+    ];
+  },
+};

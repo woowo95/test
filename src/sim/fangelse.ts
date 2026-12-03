@@ -1,4 +1,5 @@
 import { husIMening } from './ord';
+import { isLight } from './tid';
 import { DAY, HOUR, MIN, Person, State, W } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
@@ -121,13 +122,13 @@ export function fangeVal(s: State, p: Person): boolean {
     // på rutan inne vid dörren
     const inne = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (dorr.y + dy) * W + dorr.x + dx).find(i => rutor.includes(i)) ?? rutor[0];
     const min = FANG.brytMin * (dorrDef(dorr.dorr)?.last ? FANG.lasGanger : 1); // den låsta dörren tar dubbelt så lång tid (steg 12.5.6)
-    p.task = { act: 'rymma', phase: 'go', tx: inne % W + 0.5, ty: Math.floor(inne / W) + 0.5, until: s.now + min * MIN, arbTid: min * MIN, carry: 0, why: 'Vill ut ur fängelset', dark: false, ref: dorr.id };
+    p.task = { act: 'rymma', phase: 'go', tx: inne % W + 0.5, ty: Math.floor(inne / W) + 0.5, until: s.now + min * MIN, arbTid: min * MIN, carry: 0, why: 'Vill ut ur fängelset', dark: !isLight(s.now), ref: dorr.id };
     count(s, 'fangelse_bryter');
     fangelseKrok.larma(s, p); // slagen mot dörren hörs (steg 11.12.5)
     return true;
   }
   const i = rutor[platsNr(p, rutor.length)];
-  p.task = { act: 'fangen', phase: 'go', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5, until: s.now + FANG.fangenMin * MIN, carry: 0, why: f.varfor, dark: false };
+  p.task = { act: 'fangen', phase: 'go', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5, until: s.now + FANG.fangenMin * MIN, carry: 0, why: f.varfor, dark: !isLight(s.now) };
   return true;
 }
 // dörren är sönder (KLAR i steg.ts): hen är fri, larmet rymning går, och för en bybo är rymningen ett brott
