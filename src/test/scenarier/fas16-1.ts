@@ -8,6 +8,7 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst } from '../../ui/rulla';
+import { PAL } from '../../ikoner';
 import { grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
@@ -343,6 +344,19 @@ SCENARIER.grafnu = {
     return [
       [`Invånare visar ${visar} st när byn har ${n}`, Number(visar) === n],
       [`axeltalet för Tamdjur är ett heltal (${axel})`, /^\d+$/.test(axel)],
+    ];
+  },
+};
+
+SCENARIER.ratthallbar = {
+  text: 'Steg 16.1.41: rätter som bara skiljer sig i hur länge de håller står som var sin rad, och texten säger hur länge var och en håller (hallerOrd). Innehållet i symbolen har huvudingrediensens färg, en platshållare tills Björn valt i bildstilen',
+  kor: () => {
+    const a = SIM.rattId('bar', 'grot', 'lagad', 3), b = SIM.rattId('bar', 'grot', 'lagad', 6), c = SIM.rattId('rot', 'grot', 'lagad', 3);
+    const ha = SIM.hallerOrd(a), hb = SIM.hallerOrd(b), forrad = readFileSync(new URL('../../ui/flikar/forrad.ts', import.meta.url), 'utf8');
+    return [
+      [`två bärgrötar säger hur länge de håller (${ha}; ${hb}), och en vanlig sak har inget (${SIM.hallerOrd('ved')})`, ha === 'håller 3 år' && hb === 'håller 6 år' && SIM.hallerOrd('ved') === undefined],
+      ['förrådets lista skriver hållbarheten efter namnet', /hallerOrd\(q\.k\)/.test(forrad)],
+      [`bärgröten och rotgröten har olika färg på innehållet (${PAL[a]?.X} och ${PAL[c]?.X})`, !!PAL[a]?.X && PAL[a].X !== PAL[c]?.X],
     ];
   },
 };

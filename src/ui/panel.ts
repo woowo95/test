@@ -1,5 +1,5 @@
 import { nyFlikOverst } from './rulla';
-import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf } from '../sim';
+import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf, hallerOrd } from '../sim';
 import { iconImg } from '../ikoner';
 import { eld } from './flikar/eld';
 import { forrad } from './flikar/forrad';
@@ -196,7 +196,8 @@ let ownedKey = '';
 // namnet, hur mycket som är byns och invånarnas egna (egendom.ts), och värdet (varde.ts)
 function tipOf(k: string, n: number) {
   const eg = Math.min(n, ownedSum(s, k)), r = (v: number) => Math.round(v), v = grundvarde(k);
-  const namn = eg >= 0.5 ? `${sakNamn(k)}: byns ${r(n - eg)}, invånarnas egna ${r(eg)}` : sakNamn(k);
+  const h = hallerOrd(k), sn = h ? `${sakNamn(k)}, ${h}` : sakNamn(k); // rätternas hållbarhet (steg 16.1.41)
+  const namn = eg >= 0.5 ? `${sn}: byns ${r(n - eg)}, invånarnas egna ${r(eg)}` : sn;
   return v ? `${namn}&#10;⚖ ${kortTal(v)} styck, ${kortTal(wornOf(s, k) * v)} allt efter skicket` : namn;
 }
 function renderOwned() {

@@ -1,4 +1,4 @@
-import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, rikedomDelar, sakNamn, wornOf } from '../../sim';
+import { FOLDERS, hallerOrd, amountOf, grundvarde, isTool, kortTal, ownedSum, rikedomDelar, sakNamn, wornOf } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { esc, hjalpOppen } from '../hjalp';
 import { piles, s } from '../lage';
@@ -17,8 +17,8 @@ function forradHtml() {
     const sum = f.summa ? ` <span class="muted">${Math.round(ks.reduce((a, q) => a + q.n, 0))}</span>` : '';
     const lista = ks.map(q => {
       const eg = Math.min(q.n, ownedSum(s, q.k)), v = grundvarde(q.k);
-      const t = `${sakNamn(q.k)}${eg >= 0.5 ? `: byns ${Math.round(q.n - eg)}, invånarnas egna ${Math.round(eg)}` : ''}${v ? `. ⚖ ${kortTal(v)} styck, ${kortTal(wornOf(s, q.k) * v)} allt efter skicket` : ''}`;
-      return `<li class="klick" data-sak="k:${q.k}" title="${esc(t)}" tabindex="0" role="button">${iconImg(q.k)}<span>${esc(sakNamn(q.k))}</span><span class="n">${antal(q.k, q.n)}</span></li>`;
+      const h = hallerOrd(q.k), t = `${sakNamn(q.k)}${h ? `, ${h}` : ''}${eg >= 0.5 ? `: byns ${Math.round(q.n - eg)}, invånarnas egna ${Math.round(eg)}` : ''}${v ? `. ⚖ ${kortTal(v)} styck, ${kortTal(wornOf(s, q.k) * v)} allt efter skicket` : ''}`;
+      return `<li class="klick" data-sak="k:${q.k}" title="${esc(t)}" tabindex="0" role="button">${iconImg(q.k)}<span>${esc(sakNamn(q.k))}${h ? ` <span class="muted small">${h}</span>` : ''}</span><span class="n">${antal(q.k, q.n)}</span></li>`;
     }).join('');
     return `<h3 class="klick falla" data-hjalp="${id}" aria-expanded="${ut}" tabindex="0" role="button">${esc(f.namn)}${sum}</h3>${ut ? `<ul class="forradlista">${lista}</ul>` : ''}`;
   }).join('');

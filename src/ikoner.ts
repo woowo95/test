@@ -3924,7 +3924,17 @@ PIX.jordgubbsplanta = PIX.bar; PAL.jordgubbsplanta = PAL.bar; // reserven; bilde
 PIX.staket = PIX.grenar; PAL.staket = PAL.grenar; // platshållare för staketets teknik (steg 9.7.10) tills Björn valt i bildstilen
 PIX.appelplanta = PIX.grenar; PAL.appelplanta = PAL.grenar; // platshållare för äppelträdet (steg 9.7.13), som får sin bild av LISTA i Björns val ur fas 9 och 10
 PIX.rokfisk = PIX.torrfisk; PAL.rokfisk = PAL.torrfisk; PIX.rokkott = PIX.torrkott; PAL.rokkott = PAL.torrkott; // platshållare för rökeriet och det rökta (steg 9.6.8) tills Björn valt i bildstilen
-for (const k of RATT_SAKER) { const h = rattInfo(k)!.huvud, f = ({ kott: 'grillkott', fisk: 'grillfisk', rot: 'rotter', svamp: 'svamp', bar: 'bar', sad: 'artfron' } as Record<string, string>)[h]; const sym = KARTBILDER['sym_' + rattInfo(k)!.kat]; PIX[k] = sym ? sym.rader : PIX[f]; PAL[k] = sym ? sym.pal : PAL[f]; } // rätterna (steg 9.6.3): gruppens symbol ur Björns val (soppa, gröt och gryta, steg 10.11.1), annars en platshållare efter huvudingrediensen
+// rätterna (steg 9.6.3): gruppens symbol ur Björns val (soppa, gröt och gryta, steg 10.11.1), annars en platshållare efter huvudingrediensen;
+// innehållet i säcken, krukan eller grytan i huvudingrediensens färg (steg 16.1.41, platshållare tills Björn valt i bildstilen):
+// symbolens färgtecken för innehållet, ljust (0) och mörkt (1), och huvudingrediensens två färger ur paletten
+const RATT_INNEHALL: Record<string, Record<string, 0 | 1>> = { soppa: { L: 0, K: 1 }, grot: { X: 0, W: 1 }, gryta: { G: 0, F: 1 } };
+const HUVUD_FARG: Record<string, [string, string]> = { kott: ['#a14808', '#742a01'], fisk: ['#8a9c9e', '#61767a'], rot: ['#d8b25f', '#b2921b'], svamp: ['#987e62', '#7d5b40'], bar: ['#742a01', '#3f2415'], sad: ['#dad0bb', '#bdb39b'] };
+for (const k of RATT_SAKER) {
+  const { huvud: h, kat } = rattInfo(k)!, f = ({ kott: 'grillkott', fisk: 'grillfisk', rot: 'rotter', svamp: 'svamp', bar: 'bar', sad: 'artfron' } as Record<string, string>)[h]; const sym = KARTBILDER['sym_' + kat];
+  PIX[k] = sym ? sym.rader : PIX[f]; PAL[k] = sym ? sym.pal : PAL[f];
+  const inn = sym && RATT_INNEHALL[kat], fg = HUVUD_FARG[h];
+  if (inn && fg) PAL[k] = { ...PAL[k], ...Object.fromEntries(Object.entries(inn).map(([c, i]) => [c, fg[i]])) };
+} // rätterna (steg 9.6.3): gruppens symbol ur Björns val (soppa, gröt och gryta, steg 10.11.1), annars en platshållare efter huvudingrediensen
 // kunskaperna i pratbubblan (steg 9.9.3): platshållare ur befintliga symboler tills de ritats
 for (const [k, f] of [['motvind', 'vader_blast'], ['renahander', 'a_vatten'], ['fukt', 'vader_regn'], ['smitta', 's_dod']] as const) if (PIX[f]) { PIX[k] = PIX[f]; PAL[k] = PAL[f]; }
 for (const k of ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor', 'lerkruka_hog']) { if (k.endsWith('hog')) { PAL[k] = PAL.kruka; continue; } PIX[k] = PIX.kruka; PAL[k] = PAL.kruka; } // platshållare för lerkrukans tre storlekar (steg 9.4.11) tills Björn valt i bildstilen // intrycket smakfull (steg 4.3.4): lerkrukan Björn valde

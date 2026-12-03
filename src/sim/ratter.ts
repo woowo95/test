@@ -134,6 +134,8 @@ export function rattInfo(id: string): RattInfo | undefined {
   const m = /^r_(\w+?)_(\w+?)_(lagad|fin|fest)(?:_h(\d+))?$/.exec(id);
   return m ? { huvud: m[1] as RattHuvud, kat: m[2] as Kategori, niva: m[3] as Maltidsniva, haller: m[4] ? +m[4] : RATT.haller } : undefined;
 }
+// hur länge rätten håller, i ord efter namnet (steg 16.1.41): två rätter som bara skiljer sig i hållbarheten går att skilja åt
+export const hallerOrd = (k: string) => { const i = rattInfo(k); return i ? `håller ${i.haller} år` : undefined; };
 // rättens namn: huvudingrediensen och kategorin, med nivån efter (Fiskgryta · Fin)
 export const rattNamn = (h: RattHuvud, k: Kategori, n: Maltidsniva) => `${k === 'grop' ? RATT_HUVUD[h].grop : RATT_HUVUD[h].namn + KATEGORIER[k].namn} · ${MALTIDSNIVA[n].namn}`;
 export const RATT = {
