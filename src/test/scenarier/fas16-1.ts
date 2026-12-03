@@ -1,7 +1,7 @@
-// Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.49).
+// Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, medBank, nyInvanare, tandEld, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, medBank, medHus, nyInvanare, tandEld, testBy } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -417,6 +417,40 @@ SCENARIER.husnotis = {
       [`"${a}" har ordet efter "trädet över"`, !!a && !/ {2}/.test(a) && /trädet över (den|det|dem) /.test(a)],
       [`"${b}" säger "dem" om flera`, !!b && /trädet över dem /.test(b)],
       ['husKlart ger notisen alla husets ord (...hf)', /berattelse\(s, 'n_hus', h\.id, \{ namn: p\.name, \.\.\.hf,/.test(bygg)],
+    ];
+  },
+};
+
+SCENARIER.nodminne = {
+  text: 'Steg 16.1.50: nöden avbryter bara när behoven har ändrats sedan uppgiften började, också för uppgifter som andra system än valet ger (Task.nod sätts första gången uppgiften räknas). Den som fryser farligt och hämtar ved till elden med fetchFuel har kvar elda efter sex slag och lägger veden på elden, och den fångne med farlig hunger behåller sin uppgift och räknar fangelse_bryter högst en gång',
+  kor: () => {
+    // A: farlig kyla, vedstölden till elden
+    const a = createState(1, START); klockan(a, 10); tandEld(a);
+    const p = living(a).find(q => SIM.ageOf(q, a.now) >= SIM.ALDER.vuxen)!;
+    SIM.setAmount(a, 'ved', 20);
+    const kall = () => { p.warm = SIM.KROPP.farligt * 0.5; };
+    kall(); SIM.fetchFuel(a, p, 'Fryser');
+    const uppg = p.task, fore = a.fire.fuel;
+    let slag = 0;
+    for (; slag < 6 && p.task === uppg; slag++) { SIM.step(a, SIM.nastaSteg(a)); kall(); }
+    korTills(a, () => p.task !== uppg, 2 * 3600, kall);
+    const lagd = a.fire.fuel - fore, kvarElda = slag === 6 || lagd >= 1; // (veden ligger nära: hen kan vara klar före sex slag)
+    // B: den fångne med farlig hunger, i ett fängelse
+    const b = createState(1, START); klockan(b, 10); medHus(b);
+    const h = SIM.housesOf(b)[0]; h.fn = 'fangelse'; SIM.fangelseDorr(b, h)!.dorr = 'tradorr'; SIM.touch(b);
+    const f = living(b).find(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen)!;
+    const hungrig = () => { f.hunger = SIM.KROPP.hungrig * SIM.VARDRATT.snal * 0.5; };
+    SIM.satt(b, f, h, 'Prov'); f.pot.mod = 20; hungrig();
+    const ut = SIM.utVilja(b, f);
+    SIM.step(b, SIM.nastaSteg(b)); hungrig();
+    const fu = f.task;
+    for (let i = 0; i < 6; i++) { SIM.step(b, SIM.nastaSteg(b)); hungrig(); }
+    const bryter = b.stat?.fangelse_bryter ?? 0;
+    return [
+      [`den som fryser farligt har kvar elda efter sex slag eller tills veden ligger på elden (${slag} slag)`, kvarElda],
+      [`... och lägger veden på elden (+${lagd.toFixed(1)})`, lagd >= 1],
+      [`den fångne med farlig hunger behåller sin uppgift (${fu?.act}, ${f.task?.act}, viljan ${ut.toFixed(2)})`, !!fu && f.task === fu],
+      [`... och räknar fangelse_bryter högst en gång (${bryter})`, bryter <= 1],
     ];
   },
 };
