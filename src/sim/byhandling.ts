@@ -233,7 +233,7 @@ function gruvVantat(s: State, vl: Varlden, q: VarldPlats) {
 // (silverPlan, med RESA.margMitt), högst det som finns kvar när det andra väntas ta är draget, tiden nere och dygnen dit
 function gruvAffar(c: ByCtx): { silver: number; nere: number; dygn: number } | undefined {
   const { s, vl, r, gruva: q } = c;
-  if (!q || r.nr === vl.huvud || r.tal.folk < BYHANDLING.barare * 2 || vl.farder?.some(f => f.fran === r.nr && f.gruva)) return undefined;
+  if (!q || r.nr === vl.huvud || !kanSkicka(vl, r, BYHANDLING.barare) || vl.farder?.some(f => f.fran === r.nr && f.gruva)) return undefined; // lediga vuxna som byns andra färder (steg 16.1.56)
   const dygn = gruvRestid(s, vl, r, q);
   if (dygn === undefined) return undefined;
   // vattnet (steg 15.1.86): saknar gruvan vatten räcker tiden nere så länge som säckarna, högst två per bärare, när byn kan sy dem

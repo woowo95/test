@@ -123,7 +123,7 @@ SCENARIER.losen = {
 };
 
 SCENARIER.radgruva = {
-  text: 'Steg 15.1.28: alla byar bryter silver. Gruvfärden är en rad i BYHANDLINGAR: en grannby med en silvergruva i närområdet skickar bärare dit när det väntade silvret är värt mer än resan, tar silvret ur gruvan och bär hem det, och en by som inte känner någon gruva skickar ingen',
+  text: 'Steg 15.1.28 och 16.1.56: alla byar bryter silver. Gruvfärden är en rad i BYHANDLINGAR: en grannby med en silvergruva i närområdet skickar bärare dit när det väntade silvret är värt mer än resan, tar silvret ur gruvan och bär hem det, och en by som inte känner någon gruva skickar ingen. Gruvfärden kräver dubbelt så många lediga vuxna som bärare (kanSkicka): de som är ute räknas bort',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!;
     const byar = vl.rader!.filter(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && x.tal.folk >= 4);
@@ -141,6 +141,14 @@ SCENARIER.radgruva = {
     const kvar1 = SIM.silverKvar(q), bar = f?.silver ?? 0;
     if (f) SIM.KOHANDELSER.fardHem(s, vl, { sak: f.id } as never);
     const silver1 = r.tal.silver;
+    // steg 16.1.56: gruvfärden räknar bort dem som är ute. Sex invånare, tre ute på ett anfall: ingen gruvfärd; hemma igen: en
+    const folk0 = r.tal.folk, styrka0 = r.tal.styrka, farder0 = vl.farder;
+    r.tal.folk = 6; r.tal.styrka = 6; (q.inne ??= {}).silver = 40;
+    vl.farder = [...(farder0 ?? []).filter(x => x.fran !== r.nr), { id: 999999, fran: r.nr, till: r.nr, anfall: 3 } as SIM.RadFard];
+    const pUte = SIM.BYHANDLINGAR.gruva.poang(c), ledigaUte = SIM.ledigaVuxna(vl, r);
+    vl.farder = vl.farder.filter(x => x.id !== 999999);
+    const pHemma = SIM.BYHANDLINGAR.gruva.poang(c);
+    vl.farder = farder0; r.tal.folk = folk0; r.tal.styrka = styrka0;
     // en by som inte känner någon gruva
     const r2 = byar.find(x => x !== r && !gruvor.some(g => SIM.radKanner(vl, x, g.nr) !== undefined));
     const v2 = r2 ? SIM.byVal(s, vl, r2, 0) : undefined;
@@ -150,6 +158,7 @@ SCENARIER.radgruva = {
       [`bärarna ger sig av (${f ? `färd ${f.id}, väntar ${f.vant} silver` : 'ingen'})`, !!f && (f.vant ?? 0) >= 1],
       [`framme tas silvret ur gruvan (${kvar0} → ${kvar1}) och bärs (${bar})`, bar >= 1 && kvar1 === kvar0 - bar],
       [`hemma har byn silvret (${silver0} → ${silver1})`, silver1 === silver0 + bar],
+      [`sex invånare med tre ute på ett anfall (${ledigaUte} lediga) skickar ingen gruvfärd (${pUte.toFixed(2)}), och hemma igen gör de det (${pHemma.toFixed(2)})`, pUte <= 0 && pHemma > 0],
       [`en by som inte känner någon gruva (${r2?.namn ?? 'ingen'}) skickar ingen (valet ${v2?.id ?? 'inget'})`, !!r2 && v2?.id !== 'gruva'],
     ];
   },
