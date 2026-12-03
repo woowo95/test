@@ -547,9 +547,9 @@ button.rw { border: none; background: none; padding: 0; font: inherit; color: in
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.testing .mapwrap { box-shadow: inset 0 0 0 3px var(--accent); }
 .kartminne img { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--linje, #0003); display: block; }
-.kartminne input[type=range] { width: 100%; margin: 8px 0 2px; }
+.kartminne input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: var(--accent); } /* spelets färg (steg 16.1.40) */
 .kmFarger { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.85em; }
-.kmFarger i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.kmFarger i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; box-shadow: inset 0 0 0 1px var(--line); } /* syns mot panelen (steg 16.1.40) */
 #overlay.spolar { background: transparent; align-items: flex-end; pointer-events: none; }
 #overlay.spolar .card { pointer-events: auto; max-width: 420px; opacity: 0.94; }
 #overlay, #loading { position: fixed; inset: 0; background: rgba(36, 32, 29, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
