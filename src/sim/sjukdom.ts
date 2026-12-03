@@ -32,7 +32,7 @@ import { kronikaBer } from './berattelser';
 import { pabudPoang } from './styre';
 
 export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
-export interface SjukStadium { fran: number; text: string } // från hur långt sjukdomen kommit (0–1): det kortet säger
+export interface SjukStadium { fran: number; text: string; fras: string } // från hur långt sjukdomen kommit (0–1): det kortet säger, och fras = symtomen som en verbfras för notiserna (steg 16.1.25)
 export interface SjukDef {
   bf: string; // namnet i bestämd form, för berättelserna ("magsjukan", steg 15.1.117)
   namn: string; orsak: SjukOrsak[]; utifran?: true; // utifran = uppstår aldrig i byn, kommer med handlare och främlingar (9.5.5)
@@ -51,42 +51,42 @@ const DEF = {
   magsjuka: {
     namn: 'Magsjuka', bf: 'magsjukan', orsak: ['vatten', 'skamd', 'smitta'], smitta: 0.02, inkubation: [0.1, 0.3], langd: [1, 2],
     dod: { barn: 0.08, vuxen: 0, gammal: 0.05 }, foljd: { diarre: 1 }, vard: ['vatten', 'vila'], arbete: 0.4,
-    stadier: [{ fran: 0, text: 'Magsjuk, ont i magen' }, { fran: 0.5, text: 'Magsjuk, diarré och kräkningar' }],
+    stadier: [{ fran: 0, text: 'Magsjuk, ont i magen', fras: 'har ont i magen' }, { fran: 0.5, text: 'Magsjuk, diarré och kräkningar', fras: 'har diarré och kräkningar' }],
   },
   matforgiftning: {
     namn: 'Matförgiftning', bf: 'matförgiftningen', orsak: ['ratt'], smitta: 0, inkubation: [0.05, 0.15], langd: [0.3, 0.8],
     dod: { barn: 0, vuxen: 0, gammal: 0 }, foljd: { diarre: 0.5 }, vard: ['vatten', 'vila'], arbete: 0.5,
-    stadier: [{ fran: 0, text: 'Matförgiftad, illamående' }],
+    stadier: [{ fran: 0, text: 'Matförgiftad, illamående', fras: 'mår illa' }],
   },
   svampforgiftning: {
     namn: 'Svampförgiftning', bf: 'svampförgiftningen', orsak: ['svamp'], smitta: 0, inkubation: [0.05, 0.1], langd: [0.8, 1.2],
     dod: { barn: 0.4, vuxen: 0.15, gammal: 0.3 }, foljd: { feber: 0.5, diarre: 1 }, vard: ['motgift', 'vatten', 'vila'], arbete: 0.2,
-    stadier: [{ fran: 0, text: 'Förgiftad av svamp, ont i magen' }, { fran: 0.5, text: 'Förgiftad av svamp, svag och yr' }],
+    stadier: [{ fran: 0, text: 'Förgiftad av svamp, ont i magen', fras: 'har ont i magen' }, { fran: 0.5, text: 'Förgiftad av svamp, svag och yr', fras: 'är svag och yr' }],
   },
   bolmortforgiftning: { // för mycket bolmört (steg 15.6.2, syner.ts): torr mun, förvirring och hjärtat som slår fort
     namn: 'Bolmörtsförgiftning', bf: 'bolmörtsförgiftningen', orsak: ['rus'], smitta: 0, inkubation: [0.02, 0.05], langd: [0.5, 1],
     dod: { barn: 0.4, vuxen: 0.1, gammal: 0.25 }, foljd: { feber: 0.5 }, vard: ['vatten', 'vila'], arbete: 0.2,
-    stadier: [{ fran: 0, text: 'Förgiftad av bolmört, förvirrad' }, { fran: 0.5, text: 'Förgiftad av bolmört, hjärtat rusar' }],
+    stadier: [{ fran: 0, text: 'Förgiftad av bolmört, förvirrad', fras: 'är förvirrad' }, { fran: 0.5, text: 'Förgiftad av bolmört, hjärtat rusar', fras: 'har hjärtklappning' }],
   },
   forkylning: {
     namn: 'Förkylning', bf: 'förkylningen', orsak: ['kyla', 'smitta'], smitta: 0.04, inkubation: [0.3, 0.6], langd: [2, 3],
     dod: { barn: 0, vuxen: 0, gammal: 0 }, foljd: { hosta: 0.5 }, vard: ['vila', 'varme'], arbete: 0.7, blir: { k: 'lunginflammation', why: 'efter en förkylning som inte vilades bort' },
-    stadier: [{ fran: 0, text: 'Förkyld, snuvig' }, { fran: 0.4, text: 'Förkyld, hostar' }],
+    stadier: [{ fran: 0, text: 'Förkyld, snuvig', fras: 'är snuvig' }, { fran: 0.4, text: 'Förkyld, hostar', fras: 'hostar' }],
   },
   lunginflammation: {
     namn: 'Lunginflammation', bf: 'lunginflammationen', orsak: ['smitta'], smitta: 0.01, inkubation: [0.1, 0.2], langd: [4, 6],
     dod: { barn: 0.2, vuxen: 0.02, gammal: 0.33 }, foljd: { feber: 1, hosta: 1 }, vard: ['vila', 'varme', 'lakeort'], arbete: 0.2,
-    stadier: [{ fran: 0, text: 'Lunginflammation, hostar och har feber' }, { fran: 0.5, text: 'Lunginflammation, hög feber' }],
+    stadier: [{ fran: 0, text: 'Lunginflammation, hostar och har feber', fras: 'hostar och har feber' }, { fran: 0.5, text: 'Lunginflammation, hög feber', fras: 'har hög feber' }],
   },
   massling: {
     namn: 'Mässlingen', bf: 'mässlingen', orsak: ['smitta'], utifran: true, smitta: 0.3, inkubation: [0.5, 1], langd: [3, 4],
     dod: { barn: 0.1, vuxen: 0.02, gammal: 0.04 }, foljd: { feber: 1 }, vard: ['vila', 'vatten'], immun: true, arbete: 0.2,
-    stadier: [{ fran: 0, text: 'Mässlingen, feber' }, { fran: 0.3, text: 'Mässlingen, feber och utslag' }],
+    stadier: [{ fran: 0, text: 'Mässlingen, feber', fras: 'har feber' }, { fran: 0.3, text: 'Mässlingen, feber och utslag', fras: 'har feber och utslag' }],
   },
   koppor: {
     namn: 'Kopporna', bf: 'kopporna', orsak: ['smitta'], utifran: true, smitta: 0.2, inkubation: [0.5, 1], langd: [6, 8],
     dod: { barn: 0.33, vuxen: 0.33, gammal: 0.33 }, foljd: { feber: 1 }, vard: ['vila', 'vatten'], immun: true, arbete: 0.1,
-    stadier: [{ fran: 0, text: 'Kopporna, hög feber' }, { fran: 0.3, text: 'Kopporna, utslag över hela kroppen' }, { fran: 0.7, text: 'Kopporna, blåsor som torkar' }],
+    stadier: [{ fran: 0, text: 'Kopporna, hög feber', fras: 'har hög feber' }, { fran: 0.3, text: 'Kopporna, utslag över hela kroppen', fras: 'har utslag över hela kroppen' }, { fran: 0.7, text: 'Kopporna, blåsor som torkar', fras: 'har blåsor som torkar' }],
   },
 } satisfies Record<string, SjukDef>;
 export type SjukId = keyof typeof DEF;
@@ -151,9 +151,9 @@ export function insjukna(s: State, p: Person, k: SjukId, why?: string) {
 export const isSick = (p: Person, now: number) => !!p.sjuk && now >= p.sjuk.tecken;
 // det kortet säger: stadiet och orsaken
 // symtomen som en verbfras efter sjukdomen ("och hostar"), för notiserna (steg 15.1.118)
-function symtomFras(p: Person) {
-  const j = p.sjuk!, d = SJUKDOMAR[j.k], st = [...d.stadier].reverse().find(q => j.grad >= q.fran) ?? d.stadier[0], l = st.text.split(', ').slice(1).map(x => x.toLowerCase());
-  return l.length ? ` och ${l.length > 1 ? l.slice(0, -1).join(', ') + ' och ' + l[l.length - 1] : l[0]}` : '';
+export function symtomFras(p: Person) {
+  const j = p.sjuk!, d = SJUKDOMAR[j.k], st = [...d.stadier].reverse().find(q => j.grad >= q.fran) ?? d.stadier[0];
+  return st.fras ? ` och ${st.fras}` : ''; // en verbfras i stadiet, så att notisen inte slutar på ett adjektiv (steg 16.1.25)
 }
 export function sjukText(p: Person) {
   const j = p.sjuk;

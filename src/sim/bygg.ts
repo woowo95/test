@@ -1,3 +1,4 @@
+import { arFlertal } from './foretagsvaror';
 import { husNytt } from './byggnad';
 import { omtankeOm } from './omtanke';
 import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
@@ -241,7 +242,7 @@ export function husKlart(s: State, h: Hus, p: Person, utanByggare = false) {
     if (fnOf(h).sover) log(s, `${stor(hf.hus)} är ${hf.klart}. Nu kan ${tal(sovPersoner(n))} sova under tak.`, 'world', [p.id]); // golvrutorna räknas om till personer (steg 12.1.119)
     notis(s, 'hus', berattelse(s, 'n_hus', h.id, { namn: p.name, hus: hf.hus, klart: hf.klart, utan: utanByggare, sova: fnOf(h).sover ? tal(sovPersoner(n)) : undefined }), [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); // notisens mall (steg 15.2.13)
     if (h.tro !== undefined && h.fn !== 'naringshus') kronikaBer(s, 'k_tro', h.id, { huset: true, hus: husFalt(h.namn).hus }); // trons hus (steg 12.1.135)
-    else { const hf = husFalt(h.namn), med = (h.byggare ?? []).filter(id => id !== p.id).map(id => byId(s, id)?.name).filter((x): x is string => !!x); kronikaBer(s, 'k_husKlar', h.id, { ...personFalt(p), ...hf, sova: fnOf(h).sover ? tal(sovPersoner(n)) : undefined, byggare: med.length ? och(med) : undefined, forsta: (s.hus ?? []).filter(q => q.klar !== undefined && q.fn !== 'naringshus').length === 1, hus2: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hans(p)} `), hus3: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hf.klart === 'färdigt' ? 'sitt' : 'sin'} `) }); } husKlar(s, h); // hus3: när ägaren är subjektet ("gjorde klart sitt hus")
+    else { const hf = husFalt(h.namn), med = (h.byggare ?? []).filter(id => id !== p.id).map(id => byId(s, id)?.name).filter((x): x is string => !!x); kronikaBer(s, 'k_husKlar', h.id, { ...personFalt(p), ...hf, sova: fnOf(h).sover ? tal(sovPersoner(n)) : undefined, byggare: med.length ? och(med) : undefined, forsta: (s.hus ?? []).filter(q => q.klar !== undefined && q.fn !== 'naringshus').length === 1, hus2: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hans(p)} `), hus3: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hf.sin} `) }); } husKlar(s, h); // hus3: när ägaren är subjektet ("gjorde klart sitt hus")
     if ((h.byggare?.length ?? 0) > 1) for (const q of living(s)) if (h.byggare!.includes(q.id)) upplev(s, q, 'byggdeHus', husFalt(h.namn).hus); // de byggde tillsammans (steg 4.5.4.9)
     h.byggare = undefined;
   }
@@ -403,12 +404,13 @@ export function finishDorr(s: State, p: Person, tk: Task) {
 }
 // husets namn mitt i en mening ('långhuset', 'Stevids hus') och färdig eller färdigt efter genus (steg 4.5.1.4)
 // huset i krönikan: "Förrådshus 2" blir "det andra förrådshuset" (inga siffror i texten, steg 6.7.4), "Hydda 3" "den tredje hyddan"
-function husFalt(namn: string) {
+const husBojning = (g: 'en' | 'ett' | 'fler') => g === 'fler' ? { klart: 'färdiga', det: 'dem', sin: 'sina' } : g === 'ett' ? { klart: 'färdigt', det: 'det', sin: 'sitt' } : { klart: 'färdig', det: 'den', sin: 'sin' };
+export function husFalt(namn: string) {
   const m = namn.match(/^(\S+) (\d+)$/);
   if (m) {
     const ett = bestamd(m[1])[1] === 'det';
-    return { hus: iMening(namn), klart: ett ? 'färdigt' : 'färdig' };
+    return { hus: iMening(namn), ...husBojning(ett ? 'ett' : 'en') };
   }
-  return { hus: / hus$/.test(namn) ? namn : husIMening(namn), // företagets hus heter efter ägaren (steg 14.1.5)
-    klart: /(et|hus)$/.test(namn) ? 'färdigt' : 'färdig' };
+  // företagets hus heter efter ägaren (steg 14.1.5); är namnets sista ord en plural ("Rages vattensäckar") böjs orden därefter (steg 16.1.25)
+  return { hus: / hus$/.test(namn) ? namn : husIMening(namn), ...husBojning(arFlertal(namn.split(' ').pop()!) ? 'fler' : /(et|hus)$/.test(namn) ? 'ett' : 'en') };
 }

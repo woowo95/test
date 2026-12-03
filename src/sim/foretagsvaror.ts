@@ -2,6 +2,7 @@
 // En affärs varor är det ägaren har över eller kan göra själv: recept hen kan där materialet finns, och det hen samlar, jagar
 // eller fiskar. Kunnandet för en vara är medlet av handeln och färdigheten i arbetet som ger varan, och kostnaden är ägarens
 // tid för att göra den gånger det hens tid är värd, och materialet. Så bygger en affär på ägarens styrkor utan någon regel för det.
+import { sakOrd } from './ord';
 import { SKILLS, type Act, type Person, type Skill, type State } from './typer';
 import { ACTS } from './handlingar';
 import { SAKER, gruppOf } from './saker';
@@ -53,4 +54,7 @@ export function gorKostnad(s: State, p: Person, k: string): number | undefined {
 }
 // företagets namn efter varan (Hildulfs krukor): gruppens ord i plural, annars sista ordet i sakens namn
 const FLER: Record<string, string> = { lerkruka: 'krukor', korg: 'korgar', yxa: 'yxor', kniv: 'knivar', spjut: 'spjut', remsa: 'remsor', plankor: 'plankor', huggen_sten: 'stenar', oljelampa: 'lampor', tval: 'tvål', vattensack: 'vattensäckar', benspade: 'spadar' };
+// är ordet en pluralform (steg 16.1.25): ett ord i FLER eller sakernas plural, så att "Rages vattensäckar" är klara och inte färdig
+let flertal: Set<string> | undefined;
+export const arFlertal = (ord: string) => (flertal ??= new Set([...Object.values(FLER), ...Object.keys(SAKER).map(k => sakOrd(k)[2].split(' ').pop()!)].filter(o => o))).has(ord.toLowerCase());
 export const varuOrd = (k: string) => FLER[gruppOf(k)] ?? FLER[k] ?? (SAKER[k]?.namn ?? k).split(' ').pop()!.toLowerCase();

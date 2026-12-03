@@ -2727,7 +2727,7 @@ const MDEF = {
   n_hus: [
     { t: '{Namn} satte sista biten: {hus} är {klart}.', om: f => !f.utan },
     { t: '{Namn} satte sista biten: {hus} är {klart}. Nu kan {sova} sova under tak.', om: f => !f.utan && !!f.sova },
-    { t: '{Hus} är {klart} nu när trädet över det är borta.', om: f => f.utan === true },
+    { t: '{Hus} är {klart} nu när trädet över {det} är borta.', om: f => f.utan === true },
   ],
   // byns namn (bynamn.ts): {namn}, slag = raden i BYNAMN (person, minne, tro …), {om} = den byn fått namnet efter
   n_bynamn: [

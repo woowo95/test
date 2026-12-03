@@ -59,7 +59,12 @@ SCENARIER.sjukdom = {
     // immun efter mässlingen: blir inte sjuk igen
     q.sjuk = undefined; q.immun = { massling: 1 };
     const immun = !insjukna(s, q, 'massling');
+    // notisen slutar inte på ett adjektiv (steg 16.1.25): varje stadium har en verbfras, och förkylningens första stadium ger "och är snuvig"
+    const fraser = SJUK_IDS.flatMap(k => SJUKDOMAR[k].stadier.map(st => st.fras)), forkTxt = (() => { const r = { ...mall, sjuk: { k: 'forkylning', grad: 0, tecken: 0 } } as unknown as SIM.Person; return `${r.name} har insjuknat i ${SJUKDOMAR.forkylning.bf}${SIM.symtomFras(r)}.`; })();
+    const hf = SIM.husFalt('Rages vattensäckar'), hf1 = SIM.husFalt('Förrådshus 2'), hf2 = SIM.husFalt('Hydda');
     return [
+      [`notisen om en sjukdom slutar på en verbfras: ${forkTxt}`, fraser.every(f => /^(är|har|mår|hostar)\b/.test(f)) && / och är snuvig\.$/.test(forkTxt)],
+      [`husets ord böjs efter namnet: ${hf.hus} är ${hf.klart} (${hf.det}, ${hf.sin}); ${hf1.hus} är ${hf1.klart}; ${hf2.hus} är ${hf2.klart}`, hf.klart === 'färdiga' && hf.det === 'dem' && hf.sin === 'sina' && hf1.klart === 'färdigt' && hf1.det === 'det' && hf2.klart === 'färdig' && hf2.det === 'den'],
       [`registret har åtta sjukdomar (bolmörtsförgiftningen sedan steg 15.6.2) med alla delar (${SJUK_IDS.join(', ')})`, ratt],
       [`en frisk vuxen blir frisk från förkylningen och dör inte (${fork.frisk} av 40 friska, i snitt ${fork.dygn.toFixed(1)} dygn, ${Math.round(fork.dog * 100)} % döda)`, fork.dog === 0 && fork.frisk === 40 && fork.dygn > 1 && fork.dygn < 4],
       [`kopporna dödar ungefär var tredje vuxen, färre när hen vilar (${Math.round(koppVux.dog * 100)} %)`, koppVux.dog > 0.05 && koppVux.dog < 0.45],
