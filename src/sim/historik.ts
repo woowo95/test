@@ -12,6 +12,7 @@ import { tingOf } from './agande';
 import { samhallen } from './bin';
 import { tamdjurOf } from './tamdjur';
 import { isSick } from './sjukdom';
+import { arBeroende } from './syner';
 
 // ---------- byns historik ----------
 // Några nyckeltal sparas en gång i timmen (en timme är ca 15 dagar i spelet). Efter en vecka (en tidsålder) slås
@@ -61,6 +62,9 @@ export const HISTORIK_TAL: { id: string; namn: string; hur: 'snitt' | 'sist'; va
   { id: 'torv', namn: 'Torv grävd sedan byns början', hur: 'sist', varde: s => (s.stat?.torvGravd as number) ?? 0 },
   { id: 'foretag', namn: 'Företag', hur: 'snitt', varde: s => s.foretag?.length ?? 0 },
   { id: 'foretagSalt', namn: 'Sålt i företagen sedan byns början', hur: 'sist', varde: s => (s.stat?.foretagSalt as number) ?? 0 }, // foretagSalt räknas av forstaGang vid varje köp (kassa.ts)
+  // hirden och ruset (steg 16.1.136): hur många som är med i hirden och hur många som är beroende just då
+  { id: 'hird', namn: 'I hirden', hur: 'snitt', varde: s => living(s).filter(p => p.hird).length },
+  { id: 'beroende', namn: 'Beroende', hur: 'snitt', varde: s => living(s).filter(p => arBeroende(p)).length },
 ];
 
 const ny = (): Historik => ({ tal: HISTORIK_TAL.map(t => t.id), tim: [], dygn: [], kronika: [] });

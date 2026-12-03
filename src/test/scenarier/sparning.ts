@@ -1,4 +1,5 @@
 // Scenarier. Sparning, historik och slumpföljder.
+import { GRAFER } from '../../ui/graf';
 import { isDeepStrictEqual } from 'node:util';
 import { Person, createState, addTool, getRel, step, living, serializeParts, joinParts, serialize, cloneState, amountOf, ageOf, DAY, State, migrate, die, housesOf, sumOf, setAmount, foodOf, STACK_ORDER, rnd, STROMMAR, Strom, spar, SPARVERSION, tingOf, fnId, ALDER, stepFire, chooseTask, WEEK } from '../../sim';
 import * as SIM from '../../sim';
@@ -44,7 +45,17 @@ SCENARIER.historik = {
     const g = talFlik.html();
     const grafOk = (g.match(/data-graflangd=/g) ?? []).length === 4 && /grafallaval/.test(g) && (g.match(/tryck eller dra för värdet/g) ?? []).length === 1
       && /Humör <b>\d+ %<\/b>|class="grafserie">\d+ %/.test(g) && /\d+ st</.test(g) && /(sym_vag|⚖)/.test(g) && /class="grafnoll">0</.test(g) && /data-hjalp="graf-matlagning"/.test(g);
+    // hirden och de beroende (steg 16.1.136): en by med tre hirdmän och en beroende visar 3 och 1 i graferna
+    const hb = cloneState(s), hv = living(hb).filter(p => SIM.ageOf(p, hb.now) >= SIM.ALDER.vuxen);
+    for (const p of living(hb)) { p.hird = undefined; p.ber = undefined; }
+    for (const p of hv.slice(0, 3)) p.hird = { ed: hv[3]?.id ?? -1, t: hb.now };
+    if (hv[3]) hv[3].ber = { bolmort: { v: 1, t: hb.now } };
+    SIM.historikSteg(hb);
+    const hrad = hb.hist!.tim[hb.hist!.tim.length - 1]!, hi = (id: string) => hb.hist!.tal.indexOf(id) + 1;
+    const hirdG = !!GRAFER.hird && GRAFER.hird.forkl, berG = !!GRAFER.beroende && GRAFER.beroende.forkl;
     return [
+      [`graferna Hirden och De beroende visar 3 och 1 (${hrad[hi('hird')]} och ${hrad[hi('beroende')]})`, hrad[hi('hird')] === 3 && !!hirdG],
+      [`och De beroende har sin förklaring (${hrad[hi('beroende')]} st)`, hrad[hi('beroende')] === 1 && !!berG],
       ['graferna har en rad med tidsfönstret överst, "tryck eller dra" en gång, talen med enhet, 0 nere och Matlagningen förklaras (steg 11.1.36–11.1.37)', grafOk],
       [`en rad i timmen den senaste veckan (${h.tim.length} timmar)`, timOk],
       [`äldre timmar är ett värde per dygn, utan luckor och fram till timmarna (${h.dygn.length} dygn)`, h.dygn.length >= 2 && ettPerDygn && fortsatt],

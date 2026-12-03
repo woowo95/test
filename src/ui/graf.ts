@@ -42,6 +42,9 @@ export const GRAFER: Record<string, Graf> = { // i den ordning de står i Byns t
   torv: { namn: 'Torv', serier: [{ tal: 'torv', farg: 'jord' }], enhet: 'st', forkl: 'Hur mycket torv som grävts i myren sedan byns början.' },
   foretag: { namn: 'Företag', serier: [{ tal: 'foretag', farg: 'skiffer' }], enhet: 'st', forkl: 'Hur många företag det finns i byn: krogar, affärer och verkstäder som säljer till de andra.' },
   foretagSalt: { namn: 'Sålt i företagen', serier: [{ namn: 'Sålt per år', farg: 'senap', punkter: () => historikPerAr(s, 'foretagSalt') }], enhet: 'st', forkl: 'Hur mycket företagen sålt det senaste året.' },
+  // hirden och ruset (steg 16.1.136)
+  hird: { namn: 'Hirden', serier: [{ tal: 'hird', farg: 'rost' }], enhet: 'st', forkl: 'Hur många som svurit hersiren trohet och är med i hirden.' },
+  beroende: { namn: 'De beroende', serier: [{ tal: 'beroende', farg: 'jord' }], enhet: 'st', forkl: 'Hur många som är beroende av ett rusmedel och mår dåligt utan det.' },
   matlagning: { namn: 'Matlagningen', serier: [{ tal: 'grillat', farg: 'senap' }, { tal: 'brant', farg: 'rost' }], enhet: 'st', forkl: 'Hur mycket mat som grillas och hur mycket som bränns vid elden. En ovan kock bränner mer, och den som lagat mat länge bränner mindre.' }, // det som grillats och bränts (steg 9.2.62)
 };
 
