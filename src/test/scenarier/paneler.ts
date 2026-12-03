@@ -24,7 +24,7 @@ SCENARIER.rovarskylt = {
 };
 
 SCENARIER.namnskyltar = {
-  text: 'Steg 12.1.157 och 12.1.262: varje kolonist har sitt namn i liten text vid figuren, och den som har en roll (ledaren, prästen) en symbol vid namnet ur ROLLSYMBOLER. När kartan är utzoomad eller många står tätt göms namnen så att de inte täcker varandra, och rollerna går före',
+  text: 'Steg 12.1.157, 12.1.262 och 16.1.7: bara den valda har sitt stora namn, och den under musen behåller sin lilla skylt. Varje kolonist har sitt namn i liten text vid figuren, och den som har en roll (ledaren, prästen) en symbol vid namnet ur ROLLSYMBOLER. När kartan är utzoomad eller många står tätt göms namnen så att de inte täcker varandra, och rollerna går före',
   kor: () => {
     const s = SIM.createState(3, START), folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const [led, pr, van] = folk;
@@ -71,6 +71,12 @@ SCENARIER.namnskyltar = {
         return byten <= 10;
       })()],
       [`namnen under den valdas stora skylt göms (${stor.size})`, stor.size === 0],
+      // steg 16.1.7: bara den valda har sitt stora namn; den under musen behåller sin lilla skylt
+      ['loopen vid de stora namnen (nameTags) går bara över den valda och läser inte ui.hovered', (() => {
+        const kod = readFileSync('src/ui/manniskor.ts', 'utf8'), i = kod.indexOf('const tx = nameTags[');
+        const loop = kod.slice(kod.lastIndexOf('for (', i), i);
+        return i > 0 && !loop.includes('ui.hovered') && loop.includes('ui.selected') && /const nameTags = \[0\]\.map/.test(kod);
+      })()],
     ];
   },
 };

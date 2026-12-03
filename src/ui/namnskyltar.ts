@@ -44,7 +44,7 @@ export const skyltUnder = (fot: number) => fot + SKYLT.avstand + SKYLT.hojd;
 export const skyltOver = (topp: number) => topp - SKYLT.avstand;
 
 // en skylt att placera: mitten av nederkanten (x, y) i världens punkter, bredden på texten och om den har en symbol. forst = går
-// före de andra (den valda och den under musen har sin stora skylt; därefter rollerna). flytt = platserna namnet får stå på (SKYLT.flytt), för dem som slåss (steg B.19)
+// före de andra (den valda har sin stora skylt; därefter rollerna). flytt = platserna namnet får stå på (SKYLT.flytt), för dem som slåss (steg B.19)
 export type Skylt = { id: number; x: number; y: number; w: number; ikon?: string; forst?: number; flytt?: [number, number][] };
 // vilka skyltar som syns: inga när texten blir för liten på skärmen (skala = världens punkter till skärmens), annars i tur och
 // ordning (forst, sedan id, så att samma namn står kvar från bild till bild) de som inte täcker en skylt som redan står. forra =

@@ -310,7 +310,7 @@ function skyltStil(roll: ReturnType<typeof rollAv>, bas: PIXI.TextStyle) {
 const smaNamn = new Map<number, PIXI.Text>();
 const rollIkoner = new Ikoner(labels);
 const figurFot = new Map<number, { x: number; y: number }>(); // var figuren ritades i bildrutan: mitten och fötterna
-const nameTags = [0, 1].map(() => { const tx = new PIXI.Text('', nameStyle); tx.scale.set(0.5); tx.anchor.set(0.5, 1); tx.visible = false; labels.addChild(tx); return tx; });
+const nameTags = [0].map(() => { const tx = new PIXI.Text('', nameStyle); tx.scale.set(0.5); tx.anchor.set(0.5, 1); tx.visible = false; labels.addChild(tx); return tx; });
 // tiden kvar till förblödning (steg 9.5.14): en röd siffra i minuter över huvudet när den är kort (HALSA.kortTim)
 const blodStyle = new PIXI.TextStyle({ fontFamily: NAMNFONT, fontSize: 20, fill: fargTal(farg('rost', 2)), stroke: fargTal(farg('kol', 0)), strokeThickness: 5, fontWeight: '700' });
 const blodTexter: PIXI.Text[] = [];
@@ -550,7 +550,7 @@ export function drawPeople(t: number) {
   let n = 0;
   const stora = new Set<number>(), upptaget: { x: number; y: number; w: number; h: number }[] = [];
   rollIkoner.start();
-  for (const p of [byId(s, ui.selected), ui.hovered !== ui.selected ? byId(s, ui.hovered) : undefined]) {
+  for (const p of [byId(s, ui.selected)]) { // bara den valda har sitt stora namn; den under musen behåller sin lilla skylt (steg 16.1.7)
     if (!p || !paKartan(p)) continue; // den som är borta från byn (steg 11.2.3) har inget namn på kartan
     const tx = nameTags[n++];
     { const n = ejLig(p.name); if (tx.text !== n) tx.text = n; }
