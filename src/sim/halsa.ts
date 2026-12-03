@@ -239,10 +239,14 @@ export const harOppnaSar = (p: Person) => (p.skador ?? []).some(oppet); // näri
 // spann (de flesta skador är lätta: min + slump² × (max − min)), dödsorsaken om den dödar direkt och när det hände
 // fardighet = färdigheten som sänker risken (annars arbetets), lugnar = redskapen som lugnar och hur stor del av risken som blir kvar
 // med dem (steg 10.10.22), riskAv = hur risken växer med det man arbetar vid, bistick = skadan är bistick, ett antal per kroppsdel
-interface OlyckaDef { risk: number; typer: SkadaTyp[]; delar: Kroppsdel[]; min: number; max: number; dod: Dodsorsak; nar: string; fardighet?: Skill; lugnar?: Record<string, number>; riskAv?: (s: State, p: Person) => number; bistick?: true; lage?: (s: State, p: Person) => number }
+interface OlyckaDef { risk: number; typer: SkadaTyp[]; delar: Kroppsdel[]; delarAv?: Partial<Record<SkadaTyp, Kroppsdel[]>>; min: number; max: number; dod: Dodsorsak; nar: string; fardighet?: Skill; lugnar?: Record<string, number>; riskAv?: (s: State, p: Person) => number; bistick?: true; lage?: (s: State, p: Person) => number }
 let skattaRisk: number | undefined; // ett prov kan sätta risken (BIN.stick annars)
 // djuret man sköter sparkar: hur mycket efter arten (spark i TAMDJUR, tamdjur.ts), djurskötseln sänker risken
 const SPARK: OlyckaDef = { risk: 0.02, typer: ['blamarke', 'krossar', 'benbrott'], delar: [...BEN, ...ARMAR, 'bal', 'huvud'], min: 0.05, max: 0.9, dod: 'olycka', nar: 'när ett djur sparkade hen', fardighet: 'skotsel', riskAv: (s, p) => { const d = tamdjurOf(s).find(q => q.id === p.task?.ref); return d ? tamArt(d.art).spark ?? 0 : 0; } };
+// milan och myren (steg 16.1.149): den som kolar eller passar milan bränner händer och armar; den som gräver torv eller malm eller
+// plockar mossa sjunker i gungflyet: kallt vatten i lungorna (och ibland drunknar man) eller ett ben som bryts (delarAv)
+const MILA: OlyckaDef = { risk: 0.02, typer: ['brannskada'], delar: [...HANDER, ...ARMAR], min: 0.05, max: 0.7, dod: 'olycka', nar: 'vid milan' };
+const MYR: OlyckaDef = { risk: 0.01, typer: ['kalltvatten', 'benbrott'], delar: ['lungor', ...BEN], delarAv: { kalltvatten: ['lungor'], benbrott: [...BEN] }, min: 0.2, max: 1, dod: 'gungfly', nar: 'i myren' };
 const SMEDJA: OlyckaDef = { risk: 0.02, typer: ['brannskada'], delar: [...HANDER, ...ARMAR], min: 0.05, max: 0.7, dod: 'olycka', nar: 'vid smedjan', fardighet: 'smide' }; // smidet (steg 13.9.7)
 // olyckorna som hör till läget och inte till handlingen (steg 12.1.141): lage ger hur mycket av risken som gäller just nu (0 = ingen)
 export const OLYCKOR_LAGE: Record<string, OlyckaDef> = {
@@ -261,6 +265,7 @@ export const OLYCKOR: Partial<Record<Act, OlyckaDef>> = {
   // bisticken vid kupan (steg 10.10.22): BIN.stick stick i timmen för den ovana vid ett fullt bo, gånger honungen i kupan
   // fler olyckor (steg 12.1.141): sparken av ett stort tamdjur (djurets spark i TAMDJUR) och brännskadan vid smedjan
   mjolka: SPARK, klippa: SPARK, valla: SPARK, mata: SPARK,
+  kola: MILA, passa: MILA, torv: MYR, malm: MYR, plockaMossa: MYR, // milan och myren (steg 16.1.149)
   blasa: SMEDJA, smida: SMEDJA, smida_pilar: SMEDJA, jarnhjalm: SMEDJA, ringbrynja: SMEDJA, spanne: SMEDJA,
   skatta: { get risk() { return skattaRisk ?? BIN.stick; }, set risk(v: number) { skattaRisk = v; }, typer: ['bistick'], delar: [...HANDER, ...ARMAR, 'huvud'], min: 1, max: 1, dod: 'bistick', nar: 'vid bikupan', fardighet: 'skotsel', get lugnar() { return { fackla: BIN.rok }; }, riskAv: (s, p) => { const t = kupor(s).find(q => q.id === p.task?.ref); return t?.bi ? t.bi / BIN.rymmer : 0; }, bistick: true },
 };
@@ -406,10 +411,10 @@ export const blodSyns = (p: Person) => blodSteg(p) >= 1 ? Math.min(3, blodSteg(p
 // orsaken till döden av ett sår (steg 15.1.108, Döden): vid blödningen det sår som blöder mest (annars det största), vid
 // kallbranden det mest infekterade. die (liv.ts) skriver orsaken efter sättet ("av blodförlust efter rövarnas anfall")
 const sarBlod = (w: Skada) => SKADA[w.k].blod * w.g * w.b * (w.fast ? HALSA.fastPlugg : 1) * (w.drog !== undefined ? HALSA.draBlod : 1);
-export function sarOrsak(p: Person, satt: Dodsorsak): Dodsorsak | undefined { return satt === 'olycka' ? undefined : sarDod(p, satt)?.o; }
+export function sarOrsak(p: Person, satt: Dodsorsak): Dodsorsak | undefined { return satt === 'blod' || satt === 'kallbrand' ? sarDod(p, satt)?.o : undefined; }
 // såret som tog livet av p (sättet satt är blodförlust eller kallbrand, eller olyckan som dödade direkt), eller inget
-export function sarDod(p: Person, satt: Dodsorsak): Skada | undefined {
-  if (satt === 'olycka') { const sar = (p.skador ?? []).filter(w => w.o === 'olycka' && DEL[w.d].livsviktig); return sar.length ? sar.reduce((a, w) => w.g > a.g ? w : a) : undefined; } // olyckan som dödade direkt (steg 16.1.65)
+export function sarDod(p: Person, satt: Dodsorsak, direkt = false): Skada | undefined {
+  if (direkt) { const sar = (p.skador ?? []).filter(w => w.o === satt && DEL[w.d].livsviktig); return sar.length ? sar.reduce((a, w) => w.g > a.g ? w : a) : undefined; } // olyckan som dödade direkt (steg 16.1.65)
   const sar = p.skador ?? [];
   if (!sar.length || (satt !== 'blod' && satt !== 'kallbrand')) return undefined;
   const mest = (f: (w: Skada) => number) => sar.reduce((a, w) => f(w) > f(a) ? w : a);
@@ -603,7 +608,7 @@ function olyckaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undefined {
 function olycka(s: State, p: Person, dtSec: number, o: OlyckaDef, sk: Skill | undefined, av: number, kalla: Kalla): Dodsorsak | undefined {
   const t = p.task, lugn = t?.tool && o.lugnar?.[t.tool] !== undefined ? o.lugnar[t.tool] : 1;
   if (!chance(s, o.risk * (1 - (sk ? p.skill[sk] : 0) / HALSA.skicklig) * (1 - HALSA.smidig * franMitt(p, 'smidighet', s.now)) * lugn * av / HOUR_S, dtSec, 'halsa', p)) return undefined;
-  const k = pick(s, o.typer, 'halsa', p), d = pick(s, o.delar, 'halsa', p), u = rnd(s, 'halsa', p);
+  const k = pick(s, o.typer, 'halsa', p), d = pick(s, o.delarAv?.[k] ?? o.delar, 'halsa', p), u = rnd(s, 'halsa', p);
   count(s, 'olyckor'); // skadorna i arbetet (de i slagsmål och straff räknas inte här)
   return skada(s, p, d, k, o.min + u * u * (o.max - o.min), o.dod, o.nar, false, undefined, kalla);
 }

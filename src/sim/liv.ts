@@ -108,7 +108,7 @@ const MEDHAVT: Record<string, number> = { rotter: LIV.medhavd };
 // foljd (steg 13.9.3): upplevelsen de levande får av dödsfallet, när foljdNar gäller (en följd som drar en sed tillbaka, foljder i SEDER)
 // efter (steg 15.1.108): texten efter sättet när den som dog av blodförlust eller kallbrand fick såret så ("efter rövarnas anfall");
 // då tas följden, guden, sorgen och räknaren från orsaken. Varje orsak som kan stå som ett sårs o har efter (steg 15.1.197; vakten i kor.ts)
-interface DodDef { text: string; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string }
+interface DodDef { text: string; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string; sar?: true } // sar: döden kommer direkt ur olyckans sår, och krönikan säger vad hen gjorde (steg 16.1.65, 16.1.149)
 const DOD = {
   svalt: { text: 'av svält', gud: 'skord', sorg: true, foljd: 'svaltVidSkog', foljdNar: s => foljdKrok.skogNara(s) && foljdKrok.viltNara(s) }, // med vilt och skog nära: mot det odlade (steg 15.1.159)
   kyla: { text: 'av kyla', gud: 'vintern', sorg: true, foljd: 'frosIhjal', foljdNar: s => amountOf(s, 'ved') >= 1 }, // medan andra hade ved
@@ -125,7 +125,8 @@ const DOD = {
   alderdom: { text: 'av ålderdom' },
   utsliten: { text: 'när kroppen gav upp' }, // kroppen som slits ut före ALDER.alderdom (steg 15.1.224)
   barnsjukdom: { text: 'av en barnsjukdom' },
-  olycka: { text: 'i en olycka', efter: 'efter en olycka' },
+  olycka: { text: 'i en olycka', efter: 'efter en olycka', sar: true },
+  gungfly: { text: 'i gungflyet', gud: 'sjon', sorg: true, efter: 'efter fallet i gungflyet', sar: true }, // myren (OLYCKOR MYR i halsa.ts, steg 16.1.149)
   drunkning: { text: 'under isen', gud: 'vintern', sorg: true, efter: 'efter fallet genom isen' }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)
   barnsang: { text: 'i barnsäng', gud: 'atten' },
   varg: { text: 'av vargar', gud: 'jakt', sorg: true, efter: 'efter vargarnas bett' }, // steg 3.7.1 (varg.ts)
@@ -148,7 +149,7 @@ const NAR_AKT: Partial<Record<Act, string | ((s: State, ref: number | undefined)
   falla: 'fällde ett träd', hugga: 'högg ved', klyva: 'klöv virke', jakt: 'var ute på jakt', fiske: 'fiskade', ved: 'samlade grenar', samla: 'samlade bär',
   bygga: 'byggde', odla: 'arbetade på fältet', bada: 'badade i sjön', vatten: 'hämtade vatten', slakta: 'slaktade', rensa: 'rensade fisk',
   elda: 'lade ved på elden', promenad: 'var ute och gick', vakt: 'höll vakt', leka: 'lekte', sport: 'spelade', grilla: 'grillade mat',
-  // järnet, myren och djuren (steg 15.2.3, 16.1.65): vid ugnen, smedjan, milan, myren och djuren; milan och myren får sina olyckor i 16.1.149
+  // järnet, myren och djuren (steg 15.2.3, 16.1.65): vid ugnen, smedjan, milan, myren och djuren; milan och myren har sina olyckor (MILA och MYR i halsa.ts, steg 16.1.149)
   blasa: 'blåste järn vid ugnen', smida: 'smidde', smida_pilar: 'smidde pilar', jarnhjalm: 'smidde en hjälm', ringbrynja: 'smidde en ringbrynja', spanne: 'smidde ett spänne',
   kola: 'kolade vid milan', passa: (s, ref) => (s.stationer ?? []).find(t => t.id === ref)?.k === 'blasterugn' ? 'trampade bälgen vid ugnen' : 'såg till milan',
   torv: 'grävde torv i myren', malm: 'grävde malm i myren', plockaMossa: 'plockade mossa i myren',
@@ -171,7 +172,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const fd: DodDef = efter ?? DODSORSAKER[orsak], cause = DODSORSAKER[orsak].text + (efter ? ' ' + efter.efter : ''), sorg = fd.sorg, akt = p.task?.act;
   // krönikan säger vad hen gjorde, i {orsak} och {nar}: ur såret efter olyckan (det som dödade direkt eller blödde), med det hen
   // gjorde när olyckan kom av handlingen och lägets text när den kom av läget (steg 15.2.3, 16.1.65)
-  const sar = efterK === 'olycka' || orsak === 'olycka' ? sarDod(p, efterK === 'olycka' ? orsak : 'olycka') : undefined, narV = sar?.a ? narAkt(s, sar.a, sar.ar) : undefined;
+  const sar = efterK && DODSORSAKER[efterK].sar ? sarDod(p, orsak) : DODSORSAKER[orsak].sar ? sarDod(p, orsak, true) : undefined, narV = sar?.a ? narAkt(s, sar.a, sar.ar) : undefined;
   const narTxt = narV ? `när ${hen(p)} ${narV}` : sar?.l && OLYCKOR_LAGE[sar.l] ? narOm(OLYCKOR_LAGE[sar.l]!.nar, p) : undefined;
   avbryt(s, p); // bördan läggs ner medan hen ännu lever, så att den ärvs
   p.died = s.now; p.cause = cause;
