@@ -127,23 +127,23 @@ export const ODLING = balans('odling', {
 // grödorna (steg 2.10.3): sak = det som skördas (saker.ts), fro = fröna den sås med, dygn = hur länge den växer innan den är
 // mogen, perRuta = skörden per ruta, fron = frön tillbaka per ruta i snitt (rovorna äts hela, så de ger få; varje ruta ger hela
 // frön, froTillbaka), frost = den dör när det blir kallare än så här
-export interface GrodaDef { namn: string; sak: string; fro: string; dygn: number; perRuta: number; fron: number; frost: number; tek?: string; fukt: number; bord?: number; varm?: [number, number]; flerarig?: true; bf?: string; ater?: number; plats?: 'falt' | 'kruka' | 'lada'; blom?: number; drag?: number } // drag = hur mycket grödan blommar för bina (steg 10.10.14) // blom = så många dygn den blommar efter att den vuxit upp, sedan vissnar den och kommer igen; den skördas inte (steg 10.7.3) // plats = var grödan odlas (steg 9.7.16): på fältet (utan värde), i en lerkruka eller i en blomlåda vid huset // ater = hur långt den fleråriga börjar växa igen efter skörden (annars ODLING.flerAter) // flerarig = skördas flera gånger och vilar under istiden (steg 9.7.9) // fukt = den fukt grödan växer bäst i (steg 9.7.3); bord = bördigheten den behöver för att växa alls, varm = temperaturerna den växer bäst i (steg 9.7.8) // tek = tekniken som krävs utöver odlingen
+export interface GrodaDef { namn: string; sak: string; fro: string; dygn: number; perRuta: number; fron: number; frost: number; tek?: string; fukt: number; bord?: number; varm?: [number, number]; flerarig?: true; bf: string /* bestämd form, för loggen (steg 16.1.96) */; ater?: number; plats?: 'falt' | 'kruka' | 'lada'; blom?: number; drag?: number } // drag = hur mycket grödan blommar för bina (steg 10.10.14) // blom = så många dygn den blommar efter att den vuxit upp, sedan vissnar den och kommer igen; den skördas inte (steg 10.7.3) // plats = var grödan odlas (steg 9.7.16): på fältet (utan värde), i en lerkruka eller i en blomlåda vid huset // ater = hur långt den fleråriga börjar växa igen efter skörden (annars ODLING.flerAter) // flerarig = skördas flera gånger och vilar under istiden (steg 9.7.9) // fukt = den fukt grödan växer bäst i (steg 9.7.3); bord = bördigheten den behöver för att växa alls, varm = temperaturerna den växer bäst i (steg 9.7.8) // tek = tekniken som krävs utöver odlingen
 export const GRODOR = {
-  rovor: { namn: 'Rovor', sak: 'rovor', fro: 'rovfron', dygn: 3, perRuta: 3, fron: 1.5, frost: -6, fukt: 0.45 }, // snabba och härdiga; 1 eller 2 frön per ruta (steg 3.10.23.3); dygn 2 och perRuta 5 före steg 3.10.23.5; frost -3 före steg 2.12.2
+  rovor: { namn: 'Rovor', bf: 'rovorna', sak: 'rovor', fro: 'rovfron', dygn: 3, perRuta: 3, fron: 1.5, frost: -6, fukt: 0.45 }, // snabba och härdiga; 1 eller 2 frön per ruta (steg 3.10.23.3); dygn 2 och perRuta 5 före steg 3.10.23.5; frost -3 före steg 2.12.2
   // ärterna har kornets tal och plats (steg 3.10.23.8; korn kommer tillbaka som säd från handlarna i steg 11.4.2)
-  lin: { namn: 'Lin', sak: 'ratlin', fro: 'linfron', dygn: 3, perRuta: 2, fron: 1.5, frost: -3, fukt: 0.6, tek: 'lin' }, // steg 7.7.7: linfrön köps av handlaren
-  arter: { namn: 'Ärter', sak: 'arter', fro: 'artfron', dygn: 4, perRuta: 3, fron: 2, frost: -4, fukt: 0.5 },
-  lok: { namn: 'Lök', sak: 'lok', fro: 'lok', dygn: 3, perRuta: 3, fron: 1, frost: -4, fukt: 0.55 }, // löken (steg 9.6.20): lökarna är sitt eget utsäde
-  kal: { namn: 'Kål', sak: 'kal', fro: 'kalfron', dygn: 4, perRuta: 3, fron: 1, frost: -10, fukt: 0.6, bord: 0.7, varm: [2, 18] }, // steg 9.7.8: kräver gödsel men tål kyla
-  bonor: { namn: 'Bönor', sak: 'bonor', fro: 'bonor', dygn: 4, perRuta: 3, fron: 1, frost: -2, fukt: 0.5, varm: [12, 28], drag: 1 }, // protein; vill ha värme
-  jordgubbar: { namn: 'Jordgubbar', sak: 'jordgubbar', fro: 'jordgubbsplanta', dygn: 3, perRuta: 2, fron: 0, frost: -30, fukt: 0.55, flerarig: true, drag: 1 }, // steg 9.7.9: planteras en gång och ger igen
-  appeltrad: { namn: 'Äppelträd', sak: 'appel', fro: 'appelplanta', dygn: 20, perRuta: 4, fron: 0, frost: -40, fukt: 0.5, flerarig: true, ater: 0.85, drag: 2 }, // steg 9.7.13: bär först efter många år, sedan varje år i generationer
-  hassel: { namn: 'Hassel', sak: 'notter', fro: 'notter', dygn: 15, perRuta: 3, fron: 0, frost: -40, fukt: 0.45, flerarig: true, ater: 0.85 }, // steg 9.7.14: nötterna plockas en gång om året
+  lin: { namn: 'Lin', bf: 'linet', sak: 'ratlin', fro: 'linfron', dygn: 3, perRuta: 2, fron: 1.5, frost: -3, fukt: 0.6, tek: 'lin' }, // steg 7.7.7: linfrön köps av handlaren
+  arter: { namn: 'Ärter', bf: 'ärterna', sak: 'arter', fro: 'artfron', dygn: 4, perRuta: 3, fron: 2, frost: -4, fukt: 0.5 },
+  lok: { namn: 'Lök', bf: 'löken', sak: 'lok', fro: 'lok', dygn: 3, perRuta: 3, fron: 1, frost: -4, fukt: 0.55 }, // löken (steg 9.6.20): lökarna är sitt eget utsäde
+  kal: { namn: 'Kål', bf: 'kålen', sak: 'kal', fro: 'kalfron', dygn: 4, perRuta: 3, fron: 1, frost: -10, fukt: 0.6, bord: 0.7, varm: [2, 18] }, // steg 9.7.8: kräver gödsel men tål kyla
+  bonor: { namn: 'Bönor', bf: 'bönorna', sak: 'bonor', fro: 'bonor', dygn: 4, perRuta: 3, fron: 1, frost: -2, fukt: 0.5, varm: [12, 28], drag: 1 }, // protein; vill ha värme
+  jordgubbar: { namn: 'Jordgubbar', bf: 'jordgubbarna', sak: 'jordgubbar', fro: 'jordgubbsplanta', dygn: 3, perRuta: 2, fron: 0, frost: -30, fukt: 0.55, flerarig: true, drag: 1 }, // steg 9.7.9: planteras en gång och ger igen
+  appeltrad: { namn: 'Äppelträd', bf: 'äppelträdet', sak: 'appel', fro: 'appelplanta', dygn: 20, perRuta: 4, fron: 0, frost: -40, fukt: 0.5, flerarig: true, ater: 0.85, drag: 2 }, // steg 9.7.13: bär först efter många år, sedan varje år i generationer
+  hassel: { namn: 'Hassel', bf: 'hasseln', sak: 'notter', fro: 'notter', dygn: 15, perRuta: 3, fron: 0, frost: -40, fukt: 0.45, flerarig: true, ater: 0.85 }, // steg 9.7.14: nötterna plockas en gång om året
   rolleka: { namn: 'Rölleka', sak: 'rolleka', fro: 'rolleka', dygn: 3, perRuta: 2, fron: 0, frost: -30, fukt: 0.5, flerarig: true, plats: 'kruka', bf: 'röllekan' }, // steg 9.7.16: örterna i krukor vid husen, inte på fälten
   bolmort: { namn: 'Bolmört', sak: 'bolmort', fro: 'bolmort', dygn: 3, perRuta: 2, fron: 0, frost: -30, fukt: 0.5, flerarig: true, plats: 'kruka', bf: 'bolmörten' }, // steg 15.6.2: odlas i krukan som röllekan
-  blomma: { namn: 'Blomma', sak: 'blomma', fro: 'blomma', dygn: 3, perRuta: 1, fron: 0, frost: -30, fukt: 0.5, flerarig: true, plats: 'kruka', blom: 3 }, // steg 10.7.3: blomman i krukan är pynt och ger inget att skörda
-  vejde: { namn: 'Vejde', sak: 'vejde', fro: 'vejdefron', dygn: 3, perRuta: 2, fron: 1, frost: -8, fukt: 0.5, tek: 'fargning' }, // färgväxten för blått (steg 13.3.2): fröna köps av handlaren
-  korn: { namn: 'Korn', sak: 'korn', fro: 'korn', dygn: 4, perRuta: 3, fron: 1, frost: -4, fukt: 0.45, tek: 'sadesodling' }, // säden från handlarna (steg 9.6.11): kornet är sitt eget utsäde // håller länge; dygn 3, perRuta 4 och fron 6 före steg 3.10.23; frost -1 före steg 2.12.2
+  blomma: { namn: 'Blomma', bf: 'blomman', sak: 'blomma', fro: 'blomma', dygn: 3, perRuta: 1, fron: 0, frost: -30, fukt: 0.5, flerarig: true, plats: 'kruka', blom: 3 }, // steg 10.7.3: blomman i krukan är pynt och ger inget att skörda
+  vejde: { namn: 'Vejde', bf: 'vejden', sak: 'vejde', fro: 'vejdefron', dygn: 3, perRuta: 2, fron: 1, frost: -8, fukt: 0.5, tek: 'fargning' }, // färgväxten för blått (steg 13.3.2): fröna köps av handlaren
+  korn: { namn: 'Korn', bf: 'kornet', sak: 'korn', fro: 'korn', dygn: 4, perRuta: 3, fron: 1, frost: -4, fukt: 0.45, tek: 'sadesodling' }, // säden från handlarna (steg 9.6.11): kornet är sitt eget utsäde // håller länge; dygn 3, perRuta 4 och fron 6 före steg 3.10.23; frost -1 före steg 2.12.2
 } satisfies Record<string, GrodaDef>;
 export type GrodaSlag = keyof typeof GRODOR;
 
@@ -735,13 +735,15 @@ const FORLUST = {
   flod: { ord: 'Översvämningen', stat: 'drankt falt' }, eld: { ord: 'Elden', stat: 'brant falt' }, tornado: { ord: 'Tornadon', stat: 'tornado falt' },
   faglar: { ord: 'Fåglarna', stat: 'fagelAt' }, harar: { ord: 'Hararna', stat: 'hareAt' }, sjukdom: { ord: 'Sjukdomen', stat: 'vaxtsjukDod' },
 } as const;
+// raden i loggen: grödans bestämda form (bf), och ägarens fält (steg 16.1.96)
+export const forlustRad = (orsak: keyof typeof FORLUST, d: GrodaDef, agare?: string) => `${FORLUST[orsak].ord} tog ${d.bf} på ${agare ? agare + 's' : 'ett'} fält.`;
 // grödan är borta (FORLUST) på rutorna (alla med gröda, eller de i rutor): de ska sås igen
 function forlorad(s: State, f: Falt, orsak: keyof typeof FORLUST, rutor?: Set<number>) {
   const r = rutorAv(f), ks: number[] = [];
   for (let k = 0; k < f.n; k++) if ((r[k].st === 'vaxer' || r[k].st === 'mogen') && (!rutor || rutor.has(faltRuta(f, k)))) ks.push(k);
   if (!ks.length) return;
   const d = GRODOR[r[ks[0]].g!], agare = s.people.find(q => q.id === f.agare);
-  log(s, `${FORLUST[orsak].ord} tog ${d.namn.toLowerCase()}na på ${agare ? agare.name + 's' : 'ett'} fält.`, 'world', agare ? [agare.id] : undefined);
+  log(s, forlustRad(orsak, d, agare?.name), 'world', agare ? [agare.id] : undefined);
   count(s, FORLUST[orsak].stat);
   skordTanke(s, f, agare, 'missvaxt'); // (steg 12.1.131)
   for (const k of ks) r[k] = { st: 'sa' };

@@ -180,7 +180,7 @@ export function ortPlockaKlar(s: State, p: Person, ref?: number) {
   const g = t.vaxt.g as GrodaSlag;
   put(s, GRODOR[g].sak, ORTKRUKA.plock, { [p.id]: ORTKRUKA.plock });
   t.vaxt.v = ORTKRUKA.ater; ova(s, p, 'odling', ORTKRUKA.ovning);
-  if (forstaGang(s, 'ortKruka')) log(s, `${p.name} plockade ${(GRODOR[g] as GrodaDef).bf ?? GRODOR[g].namn.toLowerCase()} som växer i ${hans(p)} lerkruka.`, 'world', [p.id]);
+  if (forstaGang(s, 'ortKruka')) log(s, `${p.name} plockade ${(GRODOR[g] as GrodaDef).bf} som växer i ${hans(p)} lerkruka.`, 'world', [p.id]);
 }
 // ... och sätter ett frö i en ledig kruka (Förbättra, bredvid staketet): den växt som väger mest av dem hen har frö till (steg 10.7.3)
 export function ortSattaVal(s: State, p: Person) {

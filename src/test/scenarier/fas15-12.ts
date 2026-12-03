@@ -100,7 +100,7 @@ SCENARIER.ovrigatext = {
 };
 
 SCENARIER.textkontroll = {
-  text: 'Steg 15.1.119: kontrollerna som håller texterna naturliga. En omskrivning (samma fält, villkor och innehållsord), elden eller natten utan villkor och formulärets språk ("Härkomst:", "partner") larmar, och de rätta varianterna gör det inte',
+  text: 'Steg 15.1.119 och 16.1.96: kontrollerna som håller texterna naturliga, och grödornas namn i förlustraden. En omskrivning (samma fält, villkor och innehållsord), elden eller natten utan villkor och formulärets språk ("Härkomst:", "partner") larmar, och de rätta varianterna gör det inte',
   kor: () => {
     const reg = {
       prov: ['{namn} gick till sjön.', 'Till sjön gick {namn}.', { t: 'Vid elden satt {namn}.', om: (f: Fyllning) => f.eld === true }, 'Om natten sov {namn}.', 'Vid elden sjöng {namn}.'],
@@ -108,6 +108,10 @@ SCENARIER.textkontroll = {
     const om = MALLKOLL.find(k => k.id === 'omskrivning')!.hitta(reg), lage = MALLKOLL.find(k => k.id === 'lage')!.hitta(reg);
     const form = KONTROLLER.find(k => k.id === 'formular')!, kon = () => undefined;
     return [
+      ...(() => { // förlustraden för varje gröda har grödans bestämda form och inget ord på -na som inte är den (steg 16.1.96)
+        const fel = (Object.entries(SIM.GRODOR) as [string, SIM.GrodaDef][]).filter(([, d]) => { const r = SIM.forlustRad('frost', d, 'Alva'); return !r.includes(d.bf) || r.split(/[\s.,]+/).some(w => /na$/.test(w) && w !== d.bf); }).map(([k]) => k);
+        return [[`förlustraden böjer varje grödas namn rätt (${SIM.forlustRad('frost', SIM.GRODOR.kal as SIM.GrodaDef)}${fel.length ? `; fel: ${fel.join(', ')}` : ''})`, fel.length === 0] as [string, boolean]];
+      })(),
       [`omskrivningen hittas (${om.map(x => x.vad).join(' | ')})`, om.length === 1 && /\[0\] och \[1\]/.test(om[0].vad)],
       [`elden och natten utan villkor larmar, med villkor inte (${lage.length})`, lage.length === 2 && lage.every(x => !/\[2\]/.test(x.vad))],
       ['"Härkomst:" och "partner" larmar', !!form.hitta('Härkomst: dotter till Ask.', {}, kon, true) && !!form.hitta('Hon lever med sin partner.', {}, kon, true)],
