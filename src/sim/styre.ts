@@ -849,7 +849,7 @@ function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   if (rang >= STR.slagRang && v >= STR.slag) return 2;
   return v >= STR.skam ? 1 : 0;
 }
-// led: den som dömer; var hen själv den drabbade står det "av henne själv" i loggen, krönikan, notisen och rättegången (steg 6.7.3, 15.1.38)
+// led: den som dömer; var hen själv den drabbade står det "av henne själv" i loggen, krönikan och notisen (steg 6.7.3, 15.1.38). Rättegångens rad i fliken nämner domaren vid namn (steg 16.1.33)
 const brottText = (b: Bevis, led?: string, l?: Person) => HANDELSER[b.h].text.replace('{om}', b.motNamn !== undefined && b.motNamn === led ? `${l ? honom(l) : 'ledaren'} själv` : b.motNamn ?? 'någon').replace('{sak}', b.sak ?? 'något');
 // hårdhetens delar (1 + delarna, mellan STR.min och STR.max): sederna och ledarens empati, humör och aggression
 function hardDelar(s: State, l: Person) {
@@ -983,7 +983,7 @@ export function rattegang(s: State, r: Rattegang) {
   const egen = q && l ? slaktOrd(l, q) : undefined; // "Igik dömde sin egen dotter." (steg 6.7.2)
   return {
     berattelse: `${enGang(fyll(valjVariant(s, 'r_ratt', nyckel, f, t), f))} ${fyll(valjVariant(s, 'r_folk', nyckel, f, t), f)}${egen ? ` ${r.ledNamn} dömde sin egen ${egen}.` : ''}`,
-    brott: brottText(r.b, r.ledNamn, l), sett: r.sett.length ? namn(r.sett) : '', hort: r.hort.length ? namn(r.hort) : '',
+    brott: brottText(r.b), sett: r.sett.length ? namn(r.sett) : '', hort: r.hort.length ? namn(r.hort) : '',
   };
 }
 

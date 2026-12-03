@@ -7,7 +7,7 @@ import { SCENARIER, utanWebblasare, byggare, klockan, kor, medHus, setMat, tandE
 import { paborjadVager } from './fas15-27';
 
 SCENARIER.domsjalv = {
-  text: 'Steg 15.1.38: ledaren som dömer för det hen själv förlorat. Loggen, krönikan och notisen säger "av henne själv" eller "av honom själv" när den drabbade är ledaren, som rättegångens rad redan gör',
+  text: 'Steg 15.1.38: ledaren som dömer för det hen själv förlorat. Loggen, krönikan och notisen säger "av henne själv" eller "av honom själv" när den drabbade är ledaren; rättegångens rad i fliken, där domaren inte står i meningen, säger domarens namn (steg 16.1.33)',
   kor: () => {
     const t = SIM.createState(11, START);
     klockan(t, 11);
@@ -31,7 +31,7 @@ SCENARIER.domsjalv = {
       [`loggen säger "${sjalv}": ${logg}`, logg.includes(sjalv) && !logg.includes(`av ${l.name}`)],
       [`krönikan säger "${sjalv}" (eller har en egen rad för straffet): ${kron || '(ingen rad)'}`, !!r && (SIM.straffEgenRad(r.steg) || (kron.includes(sjalv) && !kron.includes(`av ${l.name}`)))],
       [`notisen säger "${sjalv}" (eller har en egen rad för straffet): ${not || '(ingen notis)'}`, !!r && (SIM.straffEgenRad(r.steg) || (not.includes(sjalv) && !not.includes(`av ${l.name}`)))],
-      [`rättegångens brott i fliken säger "${sjalv}": ${ratt}`, ratt.includes(sjalv)],
+      [`rättegångens rad i fliken säger domarens namn, inte "själv" (steg 16.1.33): ${ratt}`, ratt.includes(`av ${l.name}`) && !ratt.includes('själv')],
     ];
   },
 };
