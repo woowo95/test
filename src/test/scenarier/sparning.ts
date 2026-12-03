@@ -8,6 +8,7 @@ import { setItems, setFood, Koll, kor, SCENARIER, testBy, utanWebblasare } from 
 import { setByn } from '../../ui/lage';
 import { tal as talFlik, talVal } from '../../ui/flikar/tal';
 import { lasBy, lasFel, minnesBas, sparaBy, tolkaText } from '../../ui/lagring';
+import { type MolnDb, lasMoln, nyttMoln, sparaMoln } from '../../ui/molnspar';
 
 SCENARIER.historik = {
   lang: true,
@@ -124,10 +125,35 @@ SCENARIER.notiser = {
   },
 };
 
+// steg 16.1.15: en falsk databas som kastar fel på dokumentet "byn" vid den andra sparningen. Efter inläsningen är krönikans
+// största tid högst byns tid, och den som dog efter den första sparningen lever
+async function molnProv(): Promise<Koll[]> {
+  const dok = new Map<string, object>(); let kasta = false;
+  const db: MolnDb = { doc: (vag: string) => ({ get: async () => ({ exists: dok.has(vag), data: () => dok.get(vag) }), set: async (v: object) => { if (kasta && vag.endsWith('/byn')) throw new Error('avbruten'); dok.set(vag, v); } }) };
+  const s = createState(11, START), m = nyttMoln();
+  kor(s, 24);
+  await sparaMoln(db, 'u', serializeParts(s), m);
+  const p = living(s).find(q => ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+  die(s, p, 'olycka'); SIM.kronika(s, `${p.name} dog.`); kor(s, 2);
+  kasta = true;
+  let kastade = false;
+  try { await sparaMoln(db, 'u', serializeParts(s), m); } catch { kastade = true; }
+  const r = await lasMoln(db, 'u'), by = r && 'texter' in r ? migrate(JSON.parse(joinParts(r.texter))) as State : undefined;
+  const kr = by?.hist?.kronika ?? [], sist = kr.reduce((a, k) => Math.max(a, k[0]), -Infinity);
+  const lever = !!by && living(by).some(q => q.id === p.id);
+  const namn = [...dok.keys()].filter(k => k.includes('historik-'));
+  return [
+    ['den andra sparningen kastar fel och den hela uppsättningen är den första', kastade && !!r && 'slot' in r && r.slot === 'b'],
+    [`krönikans största tid är högst byns tid efter inläsningen (${by ? Math.round((sist - by.now) / 60000) : '?'} minuter efter)`, !!by && sist <= by.now],
+    [`den som dog efter den första sparningen lever i den inlästa byn (${p.name})`, lever],
+    [`historikens delar heter del-<uppsättning>-historik-… (${namn.slice(0, 2).join(', ')})`, namn.length > 0 && namn.every(k => /\/del-[ab]-historik-/.test(k))],
+    [`skrivet för den nya uppsättningen töms när sparningen kastar fel (${m.skrivet.has('a') ? 'kvar' : 'tömd'})`, !m.skrivet.has('a')],
+  ];
+}
 SCENARIER.sparning = {
   lang: true,
-  text: 'Byn sparas i delar som var och en ryms i ett dokument i molnet, och delarna blir samma by igen',
-  kor: () => {
+  text: 'Byn sparas i delar som var och en ryms i ett dokument i molnet, och delarna blir samma by igen. Steg 16.1.15: historiken sparas i samma uppsättning som byn, så att en sparning som avbryts inte blandar folket från en sparning med historiken från en senare',
+  kor: async () => {
     const s = createState(11, START); // by 7, 9 och 10 svälter ut efter några dygn (2.10.9, 2.12.4); byn ska inte vara på väg att dö
     kor(s, 3 * 24);
     const delar = serializeParts(s), hel = serialize(s);
@@ -184,7 +210,9 @@ SCENARIER.sparning = {
     const st1 = cloneState(kop).stackar![0], agSum = sumOf(st1.ag);
     const fs = korBy(s.seed, 2, undefined, s), fi = korBy(s.seed, 2, undefined, inl);
     const nara = `${living(s).length} och ${living(inl).length} invånare, mat ${foodOf(s).toFixed(0)} och ${foodOf(inl).toFixed(0)}, trä ${amountOf(s, 'ved').toFixed(0)} och ${amountOf(inl, 'ved').toFixed(0)}`;
+    const moln = await molnProv();
     return [
+      ...moln,
       ...forst,
       ['en sparad och inläst by blir samma sparfil igen', sammaFil],
       [`ägarnas delar blir inte mer än stacken efter avrundningen (${agSum.toFixed(3)} av ${st1.n})`, agSum <= st1.n + 1e-9],

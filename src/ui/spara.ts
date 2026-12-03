@@ -8,6 +8,7 @@ import { drawTerrain } from './terrang';
 import { drawPlants } from './vaxter';
 import { sparaAnnan } from './byar';
 import { app } from './scen';
+import { type MolnDb, type MolnText, lasMoln, lastMoln, nyttMoln, sparaMoln } from './molnspar';
 
 // ---------- sparning: i webbläsaren och i artefaktens databas; den nyaste vinner när byn läses in ----------
 // I webbläsaren ligger byn i webbläsarens databas, en post per del (lagring.ts, steg 11.2.1)
@@ -21,58 +22,27 @@ export function saveLocal() {
     ui.lokalFel = true; ui.lokalFelNamn = (e as { name?: string } | undefined)?.name ?? String(e); /* varningen säger felets namn (steg 12.1.23) */ if (!lokalLarm) console.error('Byn kunde inte sparas i webbläsaren', e); lokalLarm = true;
   });
 }
-// I databasen: varje del av byn (serializeParts) i ett eller flera dokument om högst BIT tecken (ett dokument rymmer 256 KB),
-// och sist dokumentet "byn" som säger vilken uppsättning (a eller b) som är hel. En sparning som avbryts halvvägs lämnar
-// alltså den förra uppsättningen orörd. Gamla sparningar låg i ett enda dokument, "save", som bara läses.
-// Historiken (en del per vecka, historik.ts) ligger utanför uppsättningarna och skrivs bara när veckans del ändrats,
-// så att de gamla veckorna inte skrivs om varje gång.
+// I databasen: delarna i två uppsättningar (ui/molnspar.ts, steg 16.1.15). Gamla sparningar låg i ett enda dokument, "save",
+// som bara läses.
 // Byn sparas i molnet först när den lästs därifrån eller visat sig inte finnas (db och uid sätts då), så att en by som
 // inte gick att läsa aldrig skrivs över. Gick den inte att läsa visas ☁? (ui.molnFel) och spelet försöker igen.
-const BIT = 80000;
-let db: any = null, uid: string | null = null;
-let slot = 'a', sparar = false;
-const skrivet = new Map<string, string>(); // historikdelarna som de ser ut i databasen
-const isHist = (d: string) => d.startsWith('historik-');
-const docOf = (d: any, id: string, namn: string) => d.doc(`data/users/${id}/${namn}`);
-const delNamn = (sl: string, d: string, i: number) => (isHist(d) ? `${d}-${i}` : `del-${sl}-${d}-${i}`);
+let db: MolnDb | null = null, uid: string | null = null, sparar = false;
+const moln = nyttMoln();
 export async function saveDb() {
   const s = huvud();
   if (ui.testMode || !s || !db || !uid || sparar || ui.annanBy) return; // i molnet bara den egna byn (steg 9.2.16)
   sparar = true;
-  try {
-    const ny = slot === 'a' ? 'b' : 'a', delar: Record<string, number> = {};
-    for (const [d, txt] of Object.entries(serializeParts(s))) {
-      const n = Math.max(1, Math.ceil(txt.length / BIT));
-      delar[d] = n;
-      if (isHist(d) && skrivet.get(d) === txt) continue;
-      for (let i = 0; i < n; i++) await docOf(db, uid, delNamn(ny, d, i)).set({ t: txt.slice(i * BIT, (i + 1) * BIT) });
-      if (isHist(d)) skrivet.set(d, txt);
-    }
-    await docOf(db, uid, 'byn').set({ slot: ny, delar });
-    slot = ny; ui.sparFel = false;
-  } catch { ui.sparFel = true; }
+  try { await sparaMoln(db, uid, serializeParts(s), moln); ui.sparFel = false; } catch { ui.sparFel = true; }
   sparar = false;
 }
 
-// det som lästs ur molnet: byn (null om det inte finns någon), uppsättningen den låg i och historikdelarna som de står där
-interface Last { d: any; id: string; by: State | null; slot?: string; hist: [string, string][] }
+// det som lästs ur molnet: byn (null om det inte finns någon) och texten den lästes ur
+interface Last { d: MolnDb; id: string; by: State | null; r: MolnText }
 const parseMoln = (txt: string) => tolkaText(txt) ?? (() => { throw new Error('byn i molnet gick inte att tolka'); })();
-// delarna läses samtidigt, men bara ur uppsättningen som "byn" pekar ut (den senast hela). Saknas en del, eller går byn inte
-// att tolka, kastas ett fel: då gick byn inte att läsa, och den får inte skrivas över
-async function readDb(d: any, id: string): Promise<Last> {
-  const m = await docOf(d, id, 'byn').get();
-  if (m.exists) {
-    const { slot: sl, delar } = m.data() as { slot: string; delar: Record<string, number> };
-    const namn = Object.keys(delar);
-    const texter = await Promise.all(namn.map(async del => {
-      const bs = await Promise.all(Array.from({ length: delar[del] }, (_, i) => docOf(d, id, delNamn(sl, del, i)).get()));
-      if (bs.some(b => !b.exists)) throw new Error(`delen ${del} saknas i molnet`);
-      return bs.map(b => String(b.data()?.t ?? '')).join('');
-    }));
-    return { d, id, by: parseMoln(joinParts(texter)), slot: sl, hist: namn.map((k, i): [string, string] => [k, texter[i]]).filter(([k]) => isHist(k)) };
-  }
-  const snap = await docOf(d, id, 'save').get();
-  return { d, id, by: snap.exists ? parseMoln(String(snap.data()?.state ?? '')) : null, hist: [] };
+// går byn inte att tolka kastas ett fel: då gick byn inte att läsa, och den får inte skrivas över
+async function readDb(d: MolnDb, id: string): Promise<Last> {
+  const r = await lasMoln(d, id);
+  return { d, id, r, by: !r ? null : 'gammal' in r ? parseMoln(r.gammal) : parseMoln(joinParts(r.texter)) };
 }
 const LAS_MS = 5000, IGEN_LAS_MS = 30000; // så länge uppstarten väntar på molnet, och ett nytt försök
 const IGEN_MS = 15000, IGEN_MAX_MS = 5 * 60000; // nästa försök efter 15 s, sedan dubbelt så länge, högst fem minuter
@@ -94,8 +64,7 @@ async function fromCloud(ms: number): Promise<Last | undefined> {
 // byn i molnet är läst: från och med nu sparas den där, i den andra uppsättningen
 function connect(r: Last) {
   db = r.d; uid = r.id;
-  if (r.slot) slot = r.slot;
-  for (const [k, t] of r.hist) skrivet.set(k, t);
+  lastMoln(moln, r.r);
   ui.molnFel = false;
   try { localStorage.removeItem(GRUND_KEY); } catch { /* ignoreras */ }
 }
