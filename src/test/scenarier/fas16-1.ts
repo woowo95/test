@@ -4,6 +4,7 @@ import { START } from '../kor';
 import { SCENARIER, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
+import { husPa } from './byggnader';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
@@ -1542,6 +1543,39 @@ SCENARIER.flytt = {
       [`slöjdbänken (${SIM.viktAv(bank)} kg) får målet isär (${isar}) och ger ${tillbaka} ${av[0]} tillbaka (hälften av ${av[1]})`, isar && tillbaka === Math.floor(av[1] * SIM.HUS.rivTillbaka)],
       [`den andra halmbädden lyfts (${lyft}), släpps med målet kvar när bäraren avbryts (${slappt}) och bärs sedan av en annan (${avB}, ${badd2.x},${badd2.y} mot ${mal2.x},${mal2.y})`, lyft && slappt && avB && badd2.x === mal2.x && badd2.y === mal2.y],
       [`ingen station byter ruta utan arbete${utanArbete.length ? ` (${utanArbete.join(', ')})` : ''}`, !utanArbete.length],
+    ];
+  },
+};
+
+SCENARIER.felrum = {
+  text: 'Steg 16.1.160: en station eller möbel i ett rum där den inte får stå bärs dit den får stå, eller plockas isär. En sovsal med tre bäddar (två ägda av döda och en utan ägare) och en slöjdbänk blir ett förrådshus: bäddarna bärs till den andra sovsalen, där de som sover utan bädd får dem, och slöjdbänken plockas isär; i en by utan någon annan sovsal plockas bäddarna isär och ger tillbaka hälften av materialet.',
+  kor: () => {
+    const fall = (tva: boolean) => {
+      const s = SIM.createState(4, START); klockan(s);
+      const h1 = medHus(s)!; h1.fn = 'sovsal'; SIM.touch(s);
+      // den andra sovsalen, ett färdigt hus en bit bort
+      const fritt = (x: number, y: number) => { for (let yy = y - 1; yy <= y + 7; yy++) for (let xx = x - 1; xx <= x + 10; xx++) if (!SIM.ledig(s, xx, yy) || SIM.bitAt(s, xx, yy)) return false; return true; };
+      const h2pl = tva ? iRing(SIM.bynsMitt(s), 6, 30, 32, (x, y) => fritt(x, y) && { x, y }) : undefined;
+      const h2 = h2pl ? husPa(s, h2pl.x, h2pl.y, 10, 7, true, { fn: 'sovsal', namn: 'Långhuset' }) : undefined;
+      
+      s.stationer = SIM.stationerOf(s).filter(t => !SIM.stationDef(t.k)?.sover); SIM.touch(s);
+      const rum = SIM.gridOf(s).rooms.find(r => r.hus === h1.id)!, rutor = new Set(rum.tiles), satt = (k: string, ag?: number) => { const { w, h } = SIM.storlekAv({ k } as SIM.Station); const i = rum.tiles.find(i => { const x = i % SIM.W, y = (i - x) / SIM.W; for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) if (!rutor.has((y + dy) * SIM.W + x + dx) || SIM.stationAt(s, x + dx, y + dy)) return false; return true; }); if (i === undefined) return undefined; const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1, ...(ag !== undefined ? { ag } : {}) }; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
+      const baddar = [satt('halmbadd', 9998), satt('halmbadd', 9999), satt('halmbadd')].filter(t => t) as SIM.Station[];
+      const bank = satt('flatarbank');
+      const av = Object.entries(SIM.stationDef('halmbadd')!.av).find(([, n]) => Math.floor(n * SIM.HUS.rivTillbaka) > 0), fore = av ? SIM.amountOf(s, av[0]) : 0;
+      SIM.bytFn(s, h1, 'forrad' as SIM.Fn);
+      const i = (t: SIM.Station) => SIM.roomAt(s, t.x, t.y)?.hus;
+      korTills(s, () => baddar.every(t => !SIM.stationerOf(s).includes(t) || i(t) !== h1.id && !t.flytt) && !!bank && !SIM.stationerOf(s).includes(bank), 5 * 24 * 3600);
+      const kvar = baddar.filter(t => SIM.stationerOf(s).includes(t));
+      return { s, h1, h2, baddar, bank, kvar, iH2: kvar.filter(t => h2 && i(t) === h2.id), agda: kvar.filter(t => t.ag !== undefined && SIM.byId(s, t.ag)), tillbaka: av ? SIM.amountOf(s, av[0]) - fore : 0, av };
+    };
+    const a = fall(true), b = fall(false);
+    const bankIsar = !!a.bank && !SIM.stationerOf(a.s).includes(a.bank);
+    return [
+      [`tre bäddar och en slöjdbänk i sovsalen (${a.baddar.length}, ${!!a.bank})`, a.baddar.length === 3 && !!a.bank],
+      [`bäddarna bärs till den andra sovsalen (${a.h2 ? a.h2.namn : 'ingen andra sovsal'}: ${a.iH2.length} av 3, ${a.kvar.length} kvar) och de som sover där får dem (${a.agda.length} ägda)`, a.iH2.length === 3 && a.agda.length >= 1],
+      [`slöjdbänken plockas isär (${bankIsar}); stationFelRum ${a.s.stat?.stationFelRum ?? 0}`, bankIsar && (a.s.stat?.stationFelRum ?? 0) >= 4],
+      [`utan någon annan sovsal plockas bäddarna isär (${b.kvar.length} kvar av ${b.baddar.length}, ${b.s.stat?.stationIsar ?? 0} isärtagna)`, b.baddar.length === 3 && b.kvar.length === 0 && (b.s.stat?.stationIsar ?? 0) >= 3],
     ];
   },
 };

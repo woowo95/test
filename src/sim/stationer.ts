@@ -1019,9 +1019,21 @@ function sokUte(s: State, k: string) {
 // inne: en golvruta i rummet där ingen station står, inget ligger och som inte är en lagerplats
 // står en eld eller en härd (två gånger två rutor) på rutan?
 const eldPa = (s: State, x: number, y: number) => (s.eldar ?? []).some(f => eldensRutor(f).some(q => q.x === x && q.y === y));
+// rutorna som en station är på väg att bäras till (t.flytt, steg 16.1.160): de är inte lediga för en annan. Räknas om när
+// klockan går eller ett mål sätts eller tas bort (malV)
+let malV = 0;
+const MALRUTOR = new WeakMap<State, { k: string; r: Set<number> }>();
+function malRutor(s: State) {
+  const k = `${s.now}:${malV}`, c = MALRUTOR.get(s);
+  if (c?.k === k) return c.r;
+  const r = new Set<number>();
+  for (const t of s.stationer ?? []) if (t.flytt) { const { w, h } = storlek(t.k, t.flytt.rot); for (const q of rutorAv(t.flytt.x, t.flytt.y, w, h)) r.add(q.y * W + q.x); }
+  MALRUTOR.set(s, { k, r });
+  return r;
+}
 function golvFri(s: State, rum: Set<number>, x: number, y: number) {
   const i = y * W + x;
-  return rum.has(i) && !stationRutor(s).at.has(i) && !stationRutor(s).sitt.has(i) && !zonesOf(s).some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h)
+  return rum.has(i) && !stationRutor(s).at.has(i) && !malRutor(s).has(i) && !stationRutor(s).sitt.has(i) && !zonesOf(s).some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h)
     && !(s.stackar ?? []).some(a => a.x === x && a.y === y) && !tingOf(s).some(q => q.x === x && q.y === y && q.hos === undefined && q.lass === undefined)
     && !eldPa(s, x, y); // inte på en eld eller härd
 }
@@ -1059,14 +1071,21 @@ export function golvNas(s: State, r: Rum, ny: readonly number[] = []) {
 // inne: i ett färdigt hus (en möbel man sover i bara där man sover, det andra inte i ett förrådshus), på lediga golvrutor med
 // golv framför sig, och bara om den inte tar en sovplats som någon behöver. Helst mot en vägg och inte vid öppningen, och en
 // bädd aldrig i ingången. bara = bara i det rummet, far = bara i de husen (ingen bygger i någon annans hus, steg 3.10.2)
+// får en station av slaget d stå i rummet r i huset hus (steg 16.1.160)? En bädd bara där folk sover (och i nattlogiet,
+// steg 14.1.12, när naring), inget annat än förvaringen i ett lagerrum, och trons möbler bara i trons hus och inget annat
+// där (steg 10.3.19)
+export function rumPassar(s: State, d: StationDef, r: Rum, hus: Hus, naring = false) {
+  if (!hus.klar || (hus.tro !== undefined && hus.fn !== 'naringshus') !== !!d.tro) return false;
+  const fn = rumFnOf(s, r);
+  return d.sover ? !!fn.sover || naring && hus.fn === 'naringshus' : !fn.lager;
+}
 export function siteInne(s: State, k: string, bara?: Rum, far?: (h: Hus) => boolean) {
   const d = stationDef(k)!, g = gridOf(s);
   let best: { x: number; y: number; rot?: 1; inne: 1 } | undefined, bs = Infinity;
   for (const r of g.rooms) {
     const hus = husById(s, r.hus);
-    if (!hus?.klar || !r.tiles.length || bara && r !== bara || far && !far(hus) || (hus.tro !== undefined && hus.fn !== 'naringshus') !== !!d.tro) continue; // i trons hus står bara trons möbler (steg 10.3.19)
+    if (!hus || !r.tiles.length || bara && r !== bara || far && !far(hus) || !rumPassar(s, d, r, hus, !!bara)) continue;
     const fn = rumFnOf(s, r);
-    if (d.sover ? !fn.sover && !(bara && hus.fn === 'naringshus') : fn.lager) continue; // nattlogiets bäddar (steg 14.1.12)
     const rum = new Set(r.tiles), kvar = sovKvar(s, r), bonus = (!d.sover && !fn.sover ? -STATION.samling : 0) - (d.kok && rumTaggar(s, r).has('kok') ? STATION.kokSamla : 0); // köket samlar sina stationer (steg 10.2.92)
     for (const rot of [0, 1] as const) {
       const { w, h } = storlek(k, rot), tar = d.sover || d.pynt || d.varmer || d.vagga ? 0 : w * h; // halmbädden är en del av sovplatsen, och pyntet tar ingen (steg 9.2.36), inte heller fyrfatet och vaggan (steg 12.4.5, 12.4.11)
@@ -1946,6 +1965,7 @@ export const kanBaras = (s: State, t: Station) => viktAv(t) <= starkast(s);
 // målet: bäras till at om någon orkar, annars plockas isär. Ett mål som redan finns står kvar
 export function stationMal(s: State, t: Station, at: { x: number; y: number; rot?: 1; inne?: 1 } | undefined, skal: FlyttSkal, vinst?: number) {
   if (t.flytt || t.isar) return;
+  malV++;
   if (at && kanBaras(s, t)) t.flytt = { x: at.x, y: at.y, ...(at.rot ? { rot: 1 as const } : {}), ...(at.inne ? { inne: 1 as const } : {}), skal, ...(vinst ? { vinst } : {}) };
   else { t.isar = skal; if (vinst) t.isarVinst = vinst; }
   count(s, 'flyttMal_' + skal);
@@ -1996,6 +2016,7 @@ function stallNer(s: State, p: Person, tk: Task) {
   // målet inne prövas som när platsen valdes (golvFri), målet ute med ledig
   const r = m?.inne ? roomAt(s, m.x, m.y) : undefined, rum = r && new Set(r.tiles);
   const ok = !!m && rutorAv(m.x, m.y, w, h).every(q => m.inne ? !!rum && golvFri(s, rum, q.x, q.y) : ledig(s, q.x, q.y));
+  malV++;
   if (m && ok) { t.flytt = undefined; (s.stationer ??= []).push(t); flytta(s, t, m); }
   else { slappStation(s, p, t); t.flytt = undefined; } // målet var taget: systemen som satte det söker ett nytt
   p.task = undefined;
@@ -2030,7 +2051,7 @@ export function isarKlar(s: State, p: Person, tk: Task) {
   if (d.forvar) { const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const); rivStation(s, t, ''); for (const [k, x, y] of kvar) { k.x = x; k.y = y; } }
   else rivStation(s, t, '');
   s.log.pop(); // rivStation loggar texten; här skrivs den med namnet
-  count(s, 'stationIsar');
+  count(s, 'stationIsar'); if (t.isar === 'rum') count(s, 'stationFelRum');
   log(s, `${p.name} plockade isär ${bestamd(d.namn, d.ett)[0]}${h ? ` i ${husIMening(h.namn)}` : ''}, eftersom ${d.ett ? 'det' : 'den'} ${skal.text}.`, 'world', [p.id]);
 }
 // ---------- testläget (steg 3.10.1) ----------
@@ -2119,6 +2140,25 @@ function inredningen(s: State) {
   }
   for (const t of stationerOf(s)) if (stationDef(t.k)?.sover && isKlar(t)) agaBadd(s, t);
 }
+// en station i ett rum där den inte får stå (steg 16.1.160): ett hus som bytt funktion behåller det som står i det. Den bärs
+// dit siteInne ger plats (en bädd med levande ägare dit ägaren sover) eller plockas isär. En bädd vars ägare inte lever blir
+// utan ägare. Förvaringen har egna regler och prövas inte här. Prövas när husen ändras (s.byggV)
+const FELRUM_V = new WeakMap<State, number>();
+function felRum(s: State) {
+  const v = s.byggV ?? 0;
+  if (FELRUM_V.get(s) === v) return;
+  FELRUM_V.set(s, v);
+  for (const t of [...stationerOf(s)]) {
+    const d = stationDef(t.k);
+    if (!d || !t.inne || !isKlar(t) || d.forvar || !d.inne && !d.sover && !d.tro) continue;
+    if (d.sover && t.ag !== undefined) { const o = byId(s, t.ag); if (!o || !alive(o) || !living(s).includes(o)) t.ag = undefined; }
+    if (t.flytt || t.isar) continue;
+    const r = stationRum(s, t), h = r && husById(s, r.hus);
+    if (!r || !h || !h.klar || rumPassar(s, d, r, h, true)) continue;
+    const o = d.sover ? byId(s, t.ag) : undefined, egen = o && sovHus(s, o);
+    stationMal(s, t, utan(s, t, () => siteInne(s, t.k, undefined, egen !== undefined ? q => q.id === egen : undefined)), 'rum');
+  }
+}
 // scenen flyttar in (steg 7.2.7 och 8.1.16): står den ute och byn har en samlingssal med plats rivs den, och en ny byggs i salen, som blir
 // en gillesal. Inte medan någon uppträder på den
 function scenIn(s: State) {
@@ -2160,6 +2200,7 @@ export function stepStationer(s: State) {
   barIn(s);
   scenIn(s);
   inredningen(s);
+  felRum(s);
   iVagen(s);
   utanLager(s);
   const borta = s.stationer.filter(t => t.inne && iRivetHus(s, t));
