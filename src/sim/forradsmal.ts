@@ -44,7 +44,7 @@ import { balans } from './balans';
 import { ELD, eldarOf, hearthOf, woodDays } from './eld';
 import { foodDaysAll } from './ekonomi';
 import { ERSATT, SAKER, isFood } from './saker';
-import { UPPSATT, ljusPlatser } from './ljus';
+import { ljusPlatser, morkaPlatser } from './ljus';
 import { virkeKrok } from './skog';
 import { allows, amountOf as iForradet, iHelaForradet, ownsId, rymd, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
@@ -363,9 +363,9 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   vagn: s => tamdjurOf(s).some(d => tamArt(d.art).styrka) ? 1 : 0, // en vagn till dragdjuret, som släden (steg 11.11.2)
   plog: s => tamdjurOf(s).some(d => tamArt(d.art).styrka) && faltOf(s).length > 0 ? 1 : 0, // en plog när byn har ett dragdjur och ett fält (steg 13.7.2)
   slade: s => tamdjurOf(s).some(d => tamArt(d.art).styrka) ? 1 : 0, // en släde när byn har ett dragdjur att spänna för (steg 10.10.3)
-  // en till den som går ut i mörkret (steg 6.3.6) och de uppsatta byn saknar (steg 9.2.11); de som brunnit ut räknas som förbrukade
+  // en till den som går ut i mörkret (steg 6.3.6) och de uppsatta byn saknar för ljus över hela området (morkaPlatser, steg 16.1.142); de som brunnit ut räknas som förbrukade
   // i redskapens glidande medel (villAv), så att förrådet räcker till dem som brinner ut (steg 16.1.5, ljus.ts)
-  fackla: s => 1 + Math.max(0, Math.ceil(UPPSATT.byPer * living(s).length) - (s.uppsatta ?? []).length),
+  fackla: s => 1 + morkaPlatser(s).length,
   talgljus: s => ljusPlatser(s).length, // ett till varje bord och hylla inne där folk är vakna i mörker (steg 6.3.8, ljus.ts)
   sate: s => finareKrok.sate(s), // pallar och stolar till de platser vid borden hemma som familjen har råd att göra finare (steg 12.4.4, mobler.ts)
   tunna: s => stationerOf(s).filter(t => t.k === 'bryggkar').length, // en tunna till varje bryggkar, där satsen mognar (steg 12.4.6, tunna.ts)

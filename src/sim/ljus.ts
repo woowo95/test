@@ -46,7 +46,6 @@ export const UPPSATT = balans('uppsatt', {
   avta: 0.99, // ... och timmarna avtar så här mycket varje timme (hälften på knappt tre dygn)
   nara: 1, // facklan tänds när någon vaken är inom dess ljus och så här många rutor till, eller ska dit
   min: 3, // minuter att sätta upp en (en liten sak, Arbetstider; steg 16.1.6)
-  byPer: 0.5, // byn vill ha ljus över hela byn (steg 9.2.11): upp till så här många uppsatta facklor per invånare, där byn är mörk
 });
 
 // en ljuskälla just nu: platsen (rutans mitt), hur långt den lyser och rummet den lyser upp (en eld inne)
@@ -200,8 +199,7 @@ function uppsattaTimme(s: State, h: number) {
 }
 // platsen där en fackla behövs mest: där folk varit vakna i mörker flest timmar (rutan och de fyra intill), minst UPPSATT.trosk,
 // och inte inom en uppsatt fackla, ute eller inne (steg 9.2.11: inne sitter den på väggen). Finns ingen sådan plats vill byn
-// ändå ha ljus över hela byn: den ruta i byns område som ligger längst från elden och de uppsatta facklorna, så länge byn har
-// färre än UPPSATT.byPer facklor per invånare (byMorkt). undefined = ingen
+// ändå ha ljus över hela byn: den första av de mörka platserna som ännu saknar en fackla (morkaPlatser). undefined = ingen
 export function morkStalle(s: State): { x: number; y: number } | undefined {
   const m = s.morkPlats;
   let bast: { x: number; y: number } | undefined, bv = UPPSATT.trosk - 1e-9;
@@ -214,26 +212,33 @@ export function morkStalle(s: State): { x: number; y: number } | undefined {
   return bast ?? byMorkt(s);
 }
 const vaggIntill = (s: State, x: number, y: number) => [[0, -1], [-1, 0], [1, 0], [0, 1]].some(([dx, dy]) => isWall(s, x + dx, y + dy));
-// den mörkaste rutan i byns område (steg 9.2.11): längst från elden och de uppsatta facklorna, och längre än en facklas ljus
-// från dem. Räknas en gång i timmen (ett behov i projekten frågas ofta)
-const morktMinne = new WeakMap<State, { t: number; p: { x: number; y: number } | undefined }>();
-function byMorkt(s: State) {
-  const n = (s.uppsatta ?? []).length, folk = living(s).length;
-  if (n >= Math.ceil(UPPSATT.byPer * folk)) return undefined;
+// de facklor byn behöver för ljus över hela sitt område (steg 9.2.11 och 16.1.142): ingen ruta i byns område ska ligga längre
+// än FACKLA.r × 1,5 från en eld eller en uppsatt fackla. Facklorna läggs en i taget på den mörkaste rutan (längst från ljuset,
+// där en fackla kan stå: vid en vägg inne, på en ledig ruta ute) tills ingen är kvar. Platserna i den ordningen; den första
+// sätts upp först (morkStalle), och antalet är förrådets mål (forradsmal.ts). Räknas en gång i timmen (behoven frågas ofta)
+const morktMinne = new WeakMap<State, { t: number; p: { x: number; y: number }[] }>();
+export function morkaPlatser(s: State) {
   const t = Math.floor(s.now / HOUR), c = morktMinne.get(s);
   if (c && c.t === t) return c.p;
+  const o = omrade(s), ut: { x: number; y: number }[] = [], gr = FACKLA.r * 1.5;
+  const rutor: { x: number; y: number; d: number }[] = [];
   const ljus = [...(s.uppsatta ?? []).map(u => ({ x: u.x, y: u.y })), ...eldarOf(s).map(f => eldXY(s, f))];
-  const o = omrade(s);
-  let p: { x: number; y: number } | undefined, bd = FACKLA.r * 1.5;
   for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) {
     if (o.inne[y * W + x] !== 1) continue;
     const d = ljus.reduce((m, l) => Math.min(m, Math.hypot(l.x - x, l.y - y)), Infinity);
-    if (d <= bd || (roomAt(s, x, y) ? !vaggIntill(s, x, y) : !ledig(s, x, y))) continue;
-    bd = d; p = { x, y };
+    if (d > gr) rutor.push({ x, y, d });
   }
-  morktMinne.set(s, { t, p });
-  return p;
+  for (;;) {
+    let b: { x: number; y: number; d: number } | undefined;
+    for (const r of rutor) if (r.d > gr && (!b || r.d > b.d) && (roomAt(s, r.x, r.y) ? vaggIntill(s, r.x, r.y) : ledig(s, r.x, r.y))) b = r;
+    if (!b) break;
+    ut.push({ x: b.x, y: b.y });
+    for (const r of rutor) r.d = Math.min(r.d, Math.hypot(b.x - r.x, b.y - r.y));
+  }
+  morktMinne.set(s, { t, p: ut });
+  return ut;
 }
+const byMorkt = (s: State) => morkaPlatser(s)[0];
 // en fackla som ingen bär och som inte är påbörjad
 export const friFackla = (s: State) => tingOf(s).find(x => x.k === 'fackla' && x.tand === undefined && x.hos === undefined && !x.halv);
 // när arbetet är klart (KLAR.uppsatt i steg.ts): facklan sätts upp på rutan, på väggen om en vägg finns intill

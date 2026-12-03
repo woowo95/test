@@ -178,7 +178,7 @@ export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?
 
 SCENARIER.fackelmal = {
   lang: true,
-  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (UPPSATT.byPer gånger folket) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla',
+  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla',
   kor: () => {
     const ny = fackelNatt({ naver: 20 }), gammal = fackelNatt({ naver: 20 }, () => { SIM.REDSKAPMAL.fackla = () => 1; });
     return [[`i mörkret står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.natt.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.natt.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.natt > gammal.natt]];
@@ -1187,6 +1187,30 @@ SCENARIER.grannbesok = {
       [`vännen och gästen samtalar (med på båda)`, med.ihop],
       [`ingen går till ${utan.namn} när de sover (${utan.gast?.name ?? 'ingen'})`, !utan.gast],
       [`vid lägerelden står färre (${med.vidElden.toFixed(2)} i snitt över fyra nätter) än i samma by där vännerna är upptagna och ingen går på besök (${ingen.vidElden.toFixed(2)})`, med.vidElden < ingen.vidElden],
+    ];
+  },
+};
+
+SCENARIER.fackelplats = {
+  text: 'Steg 16.1.142: byn vill ha en uppsatt fackla där det är mörkt inom byn, inte ett antal per invånare. Av två byar med lika många invånare vill den med dubbelt så stort område ha fler facklor, och en by där lägerelden lyser upp hela området sätter bara upp facklor där folk ofta går i mörker',
+  kor: () => {
+    const by = (ytter: number[][]) => {
+      const s = SIM.createState(6, START); klockan(s, 23); tandEld(s);
+      const e = SIM.eldXY(s, s.fire);
+      for (const [dx, dy] of ytter) SIM.zonesOf(s).push({ x: Math.round(e.x + dx!), y: Math.round(e.y + dy!), w: 2, h: 2, namn: 'Ytterlagret', prio: 2 });
+      SIM.touch(s);
+      return { s, n: SIM.omrade(s).n, platser: SIM.morkaPlatser(s).length, mal: SIM.REDSKAPMAL.fackla!(s), e };
+    };
+    const liten = by([[24, 0], [-24, 0]]), stor = by([[24, 0], [-24, 0], [0, 24], [0, -24], [24, 24], [-24, -24], [24, -24], [-24, 24]]);
+    const ljus = by([]), utan = SIM.morkStalle(ljus.s);
+    // där folk ofta går i mörker inom byn: en plats med många vakna timmar
+    const x = Math.round(ljus.e.x) + 4, y = Math.round(ljus.e.y) + 4; ljus.s.morkPlats = { [y * SIM.W + x]: 20 };
+    const dar = SIM.morkStalle(ljus.s);
+    return [
+      [`området är dubbelt så stort (${stor.n} rutor mot ${liten.n})`, stor.n >= 2 * liten.n],
+      [`den större byn vill ha fler facklor (${stor.platser} mörka platser, förrådsmålet ${stor.mal}) än den mindre (${liten.platser}, ${liten.mal})`, stor.platser > liten.platser && stor.mal > liten.mal],
+      [`där elden lyser upp hela området (${ljus.n} rutor) saknas inga facklor (${ljus.platser}, förrådsmålet ${ljus.mal}) och ingen plats väljs (${utan ? 'en plats' : 'ingen'})`, ljus.platser === 0 && ljus.mal === 1 && !utan],
+      [`där folk ofta går i mörker sätts en fackla upp (${dar ? `${dar.x},${dar.y}` : 'ingen'})`, !!dar && dar.x === x && dar.y === y],
     ];
   },
 };
