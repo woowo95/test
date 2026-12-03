@@ -427,18 +427,19 @@ export function drawPeople(t: number) {
     // sitter bara på en sittplats, går bara när hen flyttat sig (steg 10.2.55, ui/stalle.ts)
     const st = stalle(s, { ligger, gor, x: q.x, y: q.y, vidBank, rorde: gar(p.id) }), sitter = st === 'sitta'; // (platsen i bilden: q är posOf)
     if (sitter && rikt === 'bak') rikt = 'fram';
+    const liggBild = ligger || st === 'ligga'; // den som vilar utan sittplats ligger på marken i bilden (steg 16.1.12); ligger styr stalle() och täcket
     // stå vid arbetet (steg 10.2.78): på en ruta intill arbetsrutan och vänd mot den
-    const va = !ligger ? vidArbetet(s, gor, q.x, q.y, samRuta) : undefined;
+    const va = !liggBild ? vidArbetet(s, gor, q.x, q.y, samRuta) : undefined;
     if (va) { x = va.x * TS; y = va.y * TS; rikt = va.rikt; }
     // vänd mot bänken (steg 12.1.154): den som arbetar vid en station är vänd mot den, inte åt det håll hen gick, och
     // arbetets rörelse vänder hen inte bort från rutan eller stationen
-    const vs = !ligger && !vidBank && !va && st !== 'ga' ? vidStationen(s, gor, q.x, q.y) : undefined;
+    const vs = !liggBild && !vidBank && !va && st !== 'ga' ? vidStationen(s, gor, q.x, q.y) : undefined;
     if (vs) rikt = vs.rikt;
     const vand = !!(va || vs);
     if (vidBank) { rikt = 'bak'; x = (bank!.x + storlekAv(bank!).w / 2) * TS; y = (bank!.y + storlekAv(bank!).h) * TS + TS / 2 - r * 0.9; }
     // arbetet i bild (steg 5.1.9.4, ui/arbetsbild.ts): rörelsen från sidan, en bild per slag, förskjutet per person
-    const strid = gor === 'strid' && !ligger && !kk?.bar ? stridNu(p) : undefined; // den som bär en fallen slåss inte (steg 12.1.87)
-    const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : !ligger && (!sitter || vidBank) && gor && (gor === 'bygga' || !barNagot) ? ARBETEN[gor] : undefined; // byggaren har materialet i händerna medan hen bygger (steg 9.2.90)
+    const strid = gor === 'strid' && !liggBild && !kk?.bar ? stridNu(p) : undefined; // den som bär en fallen slåss inte (steg 12.1.87)
+    const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : !liggBild && (!sitter || vidBank) && gor && (gor === 'bygga' || !barNagot) ? ARBETEN[gor] : undefined; // byggaren har materialet i händerna medan hen bygger (steg 9.2.90)
     const ab = arb ? arbetsBild(arb, strid?.ruta ?? slag() + p.id) : undefined; // i striden på kartan styr slaget rörelsen, inte klockan
     if (strid?.mot) rikt = strid.mot.x < q.x ? 'vast' : 'sida'; // vänd mot motståndaren (steg 5.1.9.5)
     else if (ab && !vidBank && !vand && rikt !== 'sida' && rikt !== 'vast') rikt = p.id % 2 ? 'vast' : 'sida';
@@ -453,7 +454,7 @@ export function drawPeople(t: number) {
     const iS = iSangen(s, q.x, q.y, sleeping), sang = iS?.sang; // (ui/stalle.ts, steg 12.1.14)
     if (iS) rikt = iS.rikt;
     const ut = utseendeAv(p);
-    sp.texture = figurTex(ut.q, { rikt, ben, arm, ligga: ligger, tacke: !!iS?.tacke, smabarn: liten || undefined }, p.id === markerad || p.id === harSaken, ut.k);
+    sp.texture = figurTex(ut.q, { rikt, ben, arm, ligga: liggBild, tacke: !!iS?.tacke, smabarn: liten || undefined }, p.id === markerad || p.id === harSaken, ut.k);
     const w = sp.texture.width, h = sp.texture.height;
     sp.anchor.set(0); sp.rotation = 0; sp.scale.x = 1;
     if (sang) {
@@ -461,7 +462,7 @@ export function drawPeople(t: number) {
       sp.anchor.set(0.5); sp.position.set((sang.x + bw / 2) * TS, (sang.y + bh / 2) * TS - 2);
       if (iS!.staende) sp.rotation = -Math.PI / 2; else sp.scale.x = -1;
     } else if (kk?.buren) sp.position.set(x - w / 2, y - h / 2 - r * 1.4); // den som bärs ligger över bärarens axlar (steg 12.1.87)
-    else if (ligger) sp.position.set(x - w / 2, y - h / 2);
+    else if (liggBild) sp.position.set(x - w / 2, y - h / 2);
     else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), y + r * 0.9 - h + 1);
     const hand = ab && figurHand(sp.texture);
     if (arb && ab && hand) ritaArbete(peopleG, arb, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
@@ -470,7 +471,7 @@ export function drawPeople(t: number) {
     const ram = figurRam({ x: sp.position.x, y: sp.position.y, ax: sp.anchor.x, ay: sp.anchor.y, rot: sp.rotation, sx: sp.scale.x, w, h });
     huvud.set(p.id, ram.topp);
     figurFot.set(p.id, { x: ram.x, y: sang ? ram.botten : Math.round(sp.zIndex) });
-    if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
+    if (!liggBild) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(p.id);
     // den som brinner (steg 6.4.16): Björns val i bildstilen (f6_brinner, den vänstra figuren, steg 8.10.1): sex lågor på
     // axlarna, armarna och i håret som fladdrar var och en i sin takt (fyra bilder): varje låga växer och krymper, toppen
@@ -485,7 +486,7 @@ export function drawPeople(t: number) {
     // varje hand sitt eget (steg 6.1.2): två slag syns i var sin hand, ett slag framför kroppen som förut
     if (barNagot) {
       // i famnen (steg 6.8.3): figurens hand i armläget bära, räknat från figuren, så att saken följer den mjukt
-      const ih = bordaIHander(s, p, tk, utrustning(s, p, true)), sv = rikt === 'vast' ? -1 : 1, fh = !ligger && figurHand(sp.texture);
+      const ih = bordaIHander(s, p, tk, utrustning(s, p, true)), sv = rikt === 'vast' ? -1 : 1, fh = !liggBild && figurHand(sp.texture);
       const fx = fh ? sp.position.x + fh[0] + 0.5 : x, fy = fh ? sp.position.y + fh[1] + 0.5 : y - r * 0.4;
       if (ih.hoger && ih.vanster && ih.hoger.k !== ih.vanster.k) { bar(ih.hoger.k, fx + 2.5 * sv, fy, 4.8); bar(ih.vanster.k, fx - 2.5 * sv, fy, 4.8); }
       else bar(ih.hoger?.k ?? ih.vanster?.k ?? homeKind(tk), fx, fy, 4.8);

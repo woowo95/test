@@ -3,6 +3,10 @@ import * as SIM from '../../sim';
 import { START } from '../kor';
 import { SCENARIER, klockan, kor, medBank, nyInvanare, tandEld } from './hjalp';
 import { medTro } from './kultur';
+import { readFileSync } from 'node:fs';
+import { KARNA } from '../../portrattkarna';
+import { stalle } from '../../ui/stalle';
+import { skapad } from '../../ui/utseende';
 
 const { createState, living, HOUR } = SIM;
 
@@ -179,6 +183,21 @@ SCENARIER.fackellatt = {
       [`receptet är en gren och en näver på 2 minuter (${JSON.stringify(r.av)}, ${r.min} min)`, JSON.stringify(r.av) === '{"grenar":1,"naver":1}' && r.min === 2],
       [`tekniken kräver ingenting och är på nivå 1 (${t.krav.join(', ') || 'inget'}, nivå ${t.niva})`, t.krav.length === 0 && t.niva === 1],
       [`utan talg står fler uppsatta facklor efter natten med det nya receptet (${ny.upp}, ${ny.gjorda} gjorda) än med det gamla (${gammal.upp}, ${gammal.gjorda} gjorda)`, ny.upp > gammal.upp],
+    ];
+  },
+};
+
+SCENARIER.vilaligger = {
+  text: 'Steg 16.1.12: den som vilar utan sittplats ritas liggande. stalle() ger ligga för vilan utan sittplats, och bilden ritar figuren efter det (liggBild i manniskor.ts), så att figuren är bredare än hög. Fältet ligger styr stalle() och täcket som förut (scenariot liggande prövar stammarna)',
+  kor: () => {
+    const s = createState(1, START), p = living(s)[0], x = p.x, y = p.y;
+    const st = stalle(s, { ligger: false, gor: 'vila', x, y, vidBank: false, rorde: false });
+    const q = skapad(s, p), F = KARNA.kartFigur(q, 'fram', 'sta', 'hanga', { ligga: st === 'ligga' });
+    const kod = readFileSync('src/ui/manniskor.ts', 'utf8');
+    return [
+      [`vilan utan sittplats ger ligga (${st})`, st === 'ligga'],
+      [`figuren är bredare än hög (${F.w} × ${F.h})`, F.w > F.h],
+      ['bilden ritar efter liggBild = ligger || st === ligga', /const liggBild = ligger \|\| st === 'ligga'/.test(kod) && /ligga: liggBild/.test(kod)],
     ];
   },
 };
