@@ -1430,6 +1430,9 @@ SCENARIER.fangkruka = {
     kor(a.s, 48, () => { minToa = Math.min(minToa, a.p.toa); if (a.p.task && !sett.has(a.p.task)) { sett.add(a.p.task); byten.push(a.p.task.act === 'fangen' ? a.p.task.until - SIM.FANG.fangenMin * SIM.MIN : a.s.now); } });
     const tatast = Math.min(...byten.slice(1).map((t, i) => t - byten[i]!)), k = SIM.fangKruka(a.s, a.h.id);
     const b = by(false), mal0 = SIM.REDSKAPMAL.lerkruka!(b.s);
+    // den som gör en kruka när fängelset saknar en gör en stor (SLAGVILL i redskap.ts)
+    const kr = SIM.cloneState(b.s), kp = SIM.living(kr).find(q => SIM.ageOf(q, kr.now) >= SIM.ALDER.vuxen)!; (kp.tek ??= {}).kruka = 1; SIM.setAmount(kr, 'lera', 20);
+    const slag = SIM.kindFor(kr, kp, 'lerkruka');
     kor(b.s, 12);
     const c = by(true), mal1 = SIM.REDSKAPMAL.lerkruka!(c.s);
     return [
@@ -1438,6 +1441,7 @@ SCENARIER.fangkruka = {
       [`den som bär mat tömmer krukan (${a.s.stat?.fange_kruka_tomd ?? 0} gånger; ${a.s.stat?.['bar mat till fangen'] ?? 0} måltider) och ställer tillbaka den (${k ? (k.hos === undefined ? 'i fängelset' : 'bärs') : 'borta'})`, (a.s.stat?.fange_kruka_tomd ?? 0) >= 1 && !!k && k.hos === undefined && k.x !== undefined],
       [`utan kruka går fången på golvet (${b.s.stat?.fange_golv ?? 0} gånger) och rummet blir smutsigt (${b.s.stat?.toafläckar ?? 0} fläckar)`, (b.s.stat?.fange_golv ?? 0) >= 1 && (b.s.stat?.toafläckar ?? 0) >= 1],
       [`utan kruka vill byn ha en lerkruka till (${mal1} med, ${mal0} utan)`, mal0 === mal1 + 1],
+      [`den som gör en kruka åt fängelset gör en stor (${slag})`, slag === 'lerkruka_stor'],
     ];
   },
 };
@@ -1480,7 +1484,7 @@ SCENARIER.stationsbrist = {
 };
 
 SCENARIER.stationsvikt = {
-  text: 'Steg 16.1.158: varje station och möbel har en vikt. Varje rad i STATIONER har en vikt över 0; halmbädden och kistan väger högst vad en normalstark vuxen orkar, och slöjdbänken, härden och bryggkaret väger mer än den starkaste orkar',
+  text: 'Steg 16.1.158: varje station och möbel har en vikt. Varje rad i STATIONER har en vikt över 0; halmbädden, kistan och mattorna väger högst vad en normalstark vuxen orkar, och slöjdbänken, härden och bryggkaret väger mer än den starkaste orkar',
   kor: () => {
     const s = SIM.createState(4, START), p = nyInvanare(s, 'm', 30);
     p.pot.styrka = 10; const normal = SIM.capacity(s, p);
@@ -1490,6 +1494,7 @@ SCENARIER.stationsvikt = {
     return [
       [`alla ${rader.length} rader har en vikt över 0${utan.length ? ` (utan: ${utan.join(', ')})` : ''}`, !utan.length],
       [`halmbädden (${v('halmbadd')} kg) och kistan (${v('kista')} kg) väger högst vad en normalstark vuxen orkar (${normal.toFixed(1)} kg)`, v('halmbadd') <= normal && v('kista') <= normal],
+      [`alla mattor väger högst vad en normalstark vuxen orkar (${rader.filter(k => k.startsWith('matta_')).map(k => v(k)).join(', ')} kg)`, rader.filter(k => k.startsWith('matta_')).every(k => v(k) <= normal)],
       [`slöjdbänken (${v('flatarbank')} kg), härden (${v('harden')} kg) och bryggkaret (${v('bryggkar')} kg) väger mer än den starkaste orkar (${stark.toFixed(1)} kg)`, ['flatarbank', 'harden', 'bryggkar'].every(k => v(k) > stark)],
     ];
   },
@@ -1524,7 +1529,7 @@ SCENARIER.flytt = {
     ge(b, bank);
     korTills(s, () => !SIM.stationerOf(s).includes(bank), 2 * 3600, vakt);
     const tillbaka = SIM.amountOf(s, av[0]) - fore;
-    // 3. bäraren avbryts (en varg): bädden släpps på marken, målet står kvar, och en annan bär den
+    // 3. bäraren svimmar och väljer om: bädden släpps på marken, målet står kvar, och en annan bär den
     utanMal();
     const badd2 = medBank(s, 'halmbadd'), mal2 = fri(badd2);
     if (!mal2) return [['en ledig plats nära den andra halmbädden', false]];
@@ -1532,7 +1537,7 @@ SCENARIER.flytt = {
     ge(a, badd2);
     korTills(s, () => a.task?.station === badd2, 3600, vakt);
     const lyft = a.task?.station === badd2;
-    SIM.avbryt(s, a); a.task = undefined;
+    a.svimmat = true; SIM.chooseTask(s, a); a.svimmat = undefined; a.task = undefined; // hen svimmar och väljer om: valet ställer ner möbeln
     const slappt = SIM.stationerOf(s).includes(badd2) && !!badd2.flytt;
     const forsteBar = s.log.length;
     ge(b, badd2);
@@ -1548,7 +1553,7 @@ SCENARIER.flytt = {
 };
 
 SCENARIER.felrum = {
-  text: 'Steg 16.1.160: en station eller möbel i ett rum där den inte får stå bärs dit den får stå, eller plockas isär. En sovsal med tre bäddar (två ägda av döda och en utan ägare) och en slöjdbänk blir ett förrådshus: bäddarna bärs till den andra sovsalen, där de som sover utan bädd får dem, och slöjdbänken plockas isär; i en by utan någon annan sovsal plockas bäddarna isär och ger tillbaka hälften av materialet.',
+  text: 'Steg 16.1.160: en station eller möbel i ett rum där den inte får stå bärs dit den får stå, eller plockas isär. En sovsal med tre bäddar (två ägda av döda och en utan ägare), en slöjdbänk och ett bord blir ett förrådshus: bäddarna bärs till den andra sovsalen, där de som sover utan bädd får dem, och slöjdbänken plockas isär; i en by utan någon annan sovsal plockas bäddarna isär och ger tillbaka hälften av materialet.',
   kor: () => {
     const fall = (tva: boolean) => {
       const s = SIM.createState(4, START); klockan(s);
@@ -1561,13 +1566,13 @@ SCENARIER.felrum = {
       s.stationer = SIM.stationerOf(s).filter(t => !SIM.stationDef(t.k)?.sover); SIM.touch(s);
       const rum = SIM.gridOf(s).rooms.find(r => r.hus === h1.id)!, rutor = new Set(rum.tiles), satt = (k: string, ag?: number) => { const { w, h } = SIM.storlekAv({ k } as SIM.Station); const i = rum.tiles.find(i => { const x = i % SIM.W, y = (i - x) / SIM.W; for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) if (!rutor.has((y + dy) * SIM.W + x + dx) || SIM.stationAt(s, x + dx, y + dy)) return false; return true; }); if (i === undefined) return undefined; const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1, ...(ag !== undefined ? { ag } : {}) }; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
       const baddar = [satt('halmbadd', 9998), satt('halmbadd', 9999), satt('halmbadd')].filter(t => t) as SIM.Station[];
-      const bank = satt('flatarbank');
+      const bank = satt('flatarbank'), bord = satt('bord'); // bordet har inte flaggan inne men står inne
       const av = Object.entries(SIM.stationDef('halmbadd')!.av).find(([, n]) => Math.floor(n * SIM.HUS.rivTillbaka) > 0), fore = av ? SIM.amountOf(s, av[0]) : 0;
       SIM.bytFn(s, h1, 'forrad' as SIM.Fn);
       const i = (t: SIM.Station) => SIM.roomAt(s, t.x, t.y)?.hus;
-      korTills(s, () => baddar.every(t => !SIM.stationerOf(s).includes(t) || i(t) !== h1.id && !t.flytt) && !!bank && !SIM.stationerOf(s).includes(bank), 5 * 24 * 3600);
+      korTills(s, () => baddar.every(t => !SIM.stationerOf(s).includes(t) || i(t) !== h1.id && !t.flytt) && !!bank && !SIM.stationerOf(s).includes(bank) && (!bord || !SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id && !bord.flytt), 5 * 24 * 3600);
       const kvar = baddar.filter(t => SIM.stationerOf(s).includes(t));
-      return { s, h1, h2, baddar, bank, kvar, iH2: kvar.filter(t => h2 && i(t) === h2.id), agda: kvar.filter(t => t.ag !== undefined && SIM.byId(s, t.ag)), tillbaka: av ? SIM.amountOf(s, av[0]) - fore : 0, av };
+      return { s, h1, h2, baddar, bank, kvar, iH2: kvar.filter(t => h2 && i(t) === h2.id), agda: kvar.filter(t => t.ag !== undefined && SIM.byId(s, t.ag)), tillbaka: av ? SIM.amountOf(s, av[0]) - fore : 0, av, bordUt: !!bord && (!SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id) };
     };
     const a = fall(true), b = fall(false);
     const bankIsar = !!a.bank && !SIM.stationerOf(a.s).includes(a.bank);
@@ -1575,6 +1580,7 @@ SCENARIER.felrum = {
       [`tre bäddar och en slöjdbänk i sovsalen (${a.baddar.length}, ${!!a.bank})`, a.baddar.length === 3 && !!a.bank],
       [`bäddarna bärs till den andra sovsalen (${a.h2 ? a.h2.namn : 'ingen andra sovsal'}: ${a.iH2.length} av 3, ${a.kvar.length} kvar) och de som sover där får dem (${a.agda.length} ägda)`, a.iH2.length === 3 && a.agda.length >= 1],
       [`slöjdbänken plockas isär (${bankIsar}); stationFelRum ${a.s.stat?.stationFelRum ?? 0}`, bankIsar && (a.s.stat?.stationFelRum ?? 0) >= 4],
+      [`bordet, som står inne utan flaggan inne, lämnar förrådet (${a.bordUt})`, a.bordUt],
       [`utan någon annan sovsal plockas bäddarna isär (${b.kvar.length} kvar av ${b.baddar.length}, ${b.s.stat?.stationIsar ?? 0} isärtagna)`, b.baddar.length === 3 && b.kvar.length === 0 && (b.s.stat?.stationIsar ?? 0) >= 3],
     ];
   },
@@ -1582,7 +1588,7 @@ SCENARIER.felrum = {
 
 SCENARIER.bryggkarinne = {
   env: { BALANS: 'vader.medel=-18/-18/-18/-18' }, // minus tio grader och kallare ute
-  text: 'Steg 16.1.161: bryggkaret står alltid inne i ett hus. Ett kar som byggs får en plats inne; ett kar ute med en sats vin plockas isär först när vinet är tappat, och ett nytt byggs inne; en sats i karet inne jäser när det är minus tio grader ute.',
+  text: 'Steg 16.1.161: bryggkaret står alltid inne i ett hus. Ett kar som byggs får en plats inne; ett kar ute med en sats vin plockas isär först när vinet är tappat och bränningen klar, och ett nytt byggs inne; en sats i karet inne jäser när det är minus tio grader ute.',
   kor: () => {
     const s = SIM.createState(4, START); klockan(s); medHus(s);
     const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
@@ -1597,7 +1603,9 @@ SCENARIER.bryggkarinne = {
     SIM.stepStationer(s);
     const mal = kar.isar ?? kar.flytt?.skal, u0 = SIM.PROJEKT.flytta.uppgift(s, p);
     const forst = !(u0 && u0.ref === kar.id);
-    kar.sats = undefined; // vinet är tappat
+    kar.sats = undefined; kar.bran = { n: 1, kvar: 30 * SIM.MIN }; // vinet är tappat men en bränning går
+    const ub = SIM.PROJEKT.flytta.uppgift(s, p), branVantar = !(ub && ub.ref === kar.id);
+    kar.bran = undefined; // spriten är upphälld
     const u1 = SIM.PROJEKT.flytta.uppgift(s, p), sedan = !!u1 && u1.ref === kar.id && u1.act === 'taIsar';
     // en sats i ett kar inne jäser i kylan
     const ip = SIM.stationSite(s, 'bryggkar');
@@ -1609,7 +1617,7 @@ SCENARIER.bryggkarinne = {
     }
     return [
       [`ett kar som byggs får en plats inne (${plats ? ('inne' in plats ? 'inne' : 'ute') : 'ingen'})`, !!plats && 'inne' in plats],
-      [`karet ute får målet ${mal ?? 'inget'} och plockas inte isär medan vinet är i (${forst}), men när vinet är tappat (${sedan})`, mal === 'inne' && !!kar.isar && forst && sedan],
+      [`karet ute får målet ${mal ?? 'inget'} och plockas inte isär medan vinet är i (${forst}), inte medan det bränns (${branVantar}), men när vinet är tappat och spriten upphälld (${sedan})`, mal === 'inne' && !!kar.isar && forst && branVantar && sedan],
       [`en sats i karet inne jäser när det är ${temp.toFixed(0)} grader ute (${jaser})`, temp <= -10 && jaser],
     ];
   },

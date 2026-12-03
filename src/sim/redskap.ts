@@ -250,11 +250,15 @@ function nalTill(s: State, p: Person, k: string) {
   const t = stationFor(s, gruppOf(k) as Act, p);
   return t ? redskapVid(s, t, 'nal').sort((a, b) => a.c - b.c)[0] : undefined;
 }
+// det slag i en grupp som byn saknar just nu, när bristen gäller ett visst slag (fängelsets stora kruka, steg 16.1.155); sätts i steg.ts
+export const SLAGVILL: Record<string, (s: State) => string | undefined> = {};
 // det slag i gruppen g som p gör: det hen redan har påbörjat, annars det bästa hen kan göra (ett plagg: det material hen
 // väljer, materialVal), annars det enklaste
 export const kindFor = (s: State, p: Person, g: string) => {
   const ks = GORS[g], halv = halvOf(s, p, ks)?.halv!.gor;
   if (halv) return halv;
+  const vill = SLAGVILL[g]?.(s);
+  if (vill && canMake(s, p, vill)) return vill;
   if (g === LJUSGRUPP) return ljusVal(ks.filter(k => canMake(s, p, k))) ?? ks.find(k => k === 'talgljus') ?? ks[ks.length - 1];
   if (!(g in PLAGG)) return ks.find(k => canMake(s, p, k)) ?? ks[ks.length - 1];
   const kan = ks.filter(k => canMake(s, p, k));
