@@ -453,7 +453,7 @@ SCENARIER.pabudlag = {
 
 // humöret i alla frågor (steg 15.4.14): den som mår dåligt röstar emot det som kostar något
 SCENARIER.humorrost = {
-  text: 'Steg 15.4.14: humöret i alla frågor. Humöret är en del i rösten som alla frågor delar, och raden i FRAGOR, LAGAR och PABUD säger hur mycket frågan kostar. En by där alla mår dåligt röstar ned Mönstring Ofta men inte Helgdag',
+  text: 'Steg 15.4.14: humöret i alla frågor. Humöret är en del i rösten som alla frågor delar, och raden i FRAGOR, LAGAR och PABUD säger hur mycket frågan kostar. En by där alla mår dåligt röstar ned Mönstring Ofta men inte Helgdag, och en högre skatt men inte en lägre (steg 16.1.75)',
   kor: () => {
     const { s, l, vuxna } = styrdBy(0.2);
     const st = SIM.styreAv(s);
@@ -463,12 +463,19 @@ SCENARIER.humorrost = {
     const del = (p: Person, k: string) => SIM.rostAv(s, p, fraga(k)).delar.find(d => d.id === 'humor')?.v ?? 0;
     const ja = (k: string) => vuxna.filter(p => p !== l && SIM.rostAv(s, p, fraga(k)).ja).length;
     const summa = (k: string) => vuxna.reduce((a, p) => a + (p !== l ? SIM.rostAv(s, p, fraga(k)).v : 0), 0); // (intresset, steg 15.4.16, kan avgöra rösten för dem på gränsen)
+    for (const p of vuxna) { p.thoughts = []; p.angr = undefined; p.forv = undefined; } // humöret ur kroppen och umgänget, inte ur det byn varit med om
     const glada = () => { for (const p of vuxna) { p.hunger = 1; p.rest = 1; p.social = 1; } };
     const ledsna = () => { for (const p of vuxna) { p.hunger = 0.05; p.rest = 0.05; p.social = 0.05; } };
     glada(); const glad = vuxna.map(p => SIM.moodOf(p, s.now)), jaGlad = ja('monstring'), sumGlad = summa('monstring'), helgGlad = ja('helgdag'), delGlad = del(vuxna[1]!, 'monstring');
     ledsna(); const ledsen = vuxna.map(p => SIM.moodOf(p, s.now)), jaLedsen = ja('monstring'), sumLedsen = summa('monstring'), helgLedsen = ja('helgdag'), delLedsen = del(vuxna[1]!, 'monstring'), delHelg = del(vuxna[1]!, 'helgdag');
     const rostar = SIM.rostAv(s, vuxna[1]!, fraga('monstring'));
     const nylag = SIM.FRAGOR.nylag.kostnad!(s, { id: 'arbetsplikt' }), bort = SIM.FRAGOR.bortlag.kostnad!(s, { id: 'arbetsplikt' });
+    // skattens storlek kostar (steg 16.1.75): en by där alla mår dåligt röstar ned en högre skatt men inte en lägre
+    st.lagar = [...(st.lagar ?? []).filter(x => x.id !== 'skatt'), { id: 'skatt', t: s.now, straff: 4, av: l.id, om: '', tal: { procent: 0.05 } } as never];
+    const skatt = (v: number) => ({ f: 'lagtal', d: { id: 'skatt', k: 'procent', v }, fram: l.id }) as unknown as SIM.Fraga;
+    const kUpp = SIM.FRAGOR.lagtal.kostnad!(s, { id: 'skatt', k: 'procent', v: 0.08 }), kNed = SIM.FRAGOR.lagtal.kostnad!(s, { id: 'skatt', k: 'procent', v: 0.03 });
+    const hum = (fr: SIM.Fraga) => SIM.rostAv(s, vuxna[1]!, fr).delar.find(d => d.id === 'humor')?.v ?? 0;
+    const humUpp = hum(skatt(0.08)), humNed = hum(skatt(0.03));
     return [
       [`humöret är lägre i den ledsna byn (${SIM.kortTal(Math.max(...ledsen))} mot ${SIM.kortTal(Math.min(...glad))})`, Math.max(...ledsen) < Math.min(...glad)],
       [`den som mår dåligt röstar emot Mönstring Ofta för humörets skull (${SIM.kortTal(delLedsen)}), den som mår bra för (${SIM.kortTal(delGlad)})`, delLedsen < 0 && delGlad > 0],
@@ -476,6 +483,8 @@ SCENARIER.humorrost = {
       [`Helgdag kostar inget, så humöret ändrar inte rösten (${helgLedsen} mot ${helgGlad} ja, humörets del ${SIM.kortTal(delHelg)})`, delHelg === 0 && helgLedsen === helgGlad],
       [`skälet är humöret när det väger tyngst ("${rostar.why}")`, !rostar.ja ? rostar.delar.some(d => d.id === 'humor') : true],
       [`en ny lag om arbetsplikt kostar (${nylag}), och att ta bort den lättar bördan (${bort})`, nylag > 0 && bort === -nylag],
+      [`en högre skatt kostar (${kUpp} för två steg upp, ${kNed} för två ned), och den som mår dåligt röstar emot den för humörets skull (${SIM.kortTal(humUpp)}) men inte emot en lägre (${SIM.kortTal(humNed)})`, kUpp === 2 && kNed === -2 && humUpp < 0 && humNed > 0],
+      [`hirden kostar 1 som dokumentet säger (${SIM.PABUD.hird.kostnad})`, SIM.PABUD.hird.kostnad === 1],
       ['humöret i rösten om buden är samma del som i alla frågor', !('humor' in SIM.BUDROST) && !!SIM.FRAGOR.nyttBud.kostnad],
     ];
   },

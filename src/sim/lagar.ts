@@ -77,7 +77,7 @@ export interface LagDef { fram?: Framlaggare; /* vem som får lägga fram lagen 
 export interface LagErfar { h?: HandelseTyp[]; dod?: string[]; why: string }
 // ett tal i en lag (steg 10.5.4): stegen av tillåtna värden, värdet från början och det var och en vill ha. 0 i stegen kan betyda
 // ingen, och ingen är då värt `ingen` (0 för en undre gräns, Infinity för en övre)
-export interface LagTalDef { fram?: Framlaggare; /* vem som får lägga fram talet (steg 15.4.3): som lagen om det saknas */ namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
+export interface LagTalDef { fram?: Framlaggare; /* vem som får lägga fram talet (steg 15.4.3): som lagen om det saknas */ kostnad?: number; /* hur mycket ett steg uppåt kostar var och en, som påbudens kostnad (steg 16.1.75) */ namn: string; ord: string; sym: string; // ord = ordet före talet i gränssnittet ("skatt 10 %", "från 12 år", steg 11.1.26)
   stege: number[]; start: number; ingen?: number; vill(s: State, p: Person): number; visa(v: number): string }
 const talEff = (d: LagTalDef, v: number) => v === 0 && d.ingen !== undefined ? d.ingen : v;
 // används talet (steg 16.1.19)? Värdet 0 med d.ingen betyder ingen, som i talEff: då står det inte i lagens text
@@ -324,6 +324,8 @@ FRAGOR.bortlag = {
 FRAGOR.lagtal = {
   namn: (_s, d) => { const td = LAGAR[d.id as string].tal![d.k as string]; return `${LAGAR[d.id as string].namn}: ${td.namn} ${td.visa(d.v as number)}`; }, om: (_s, d) => LAGAR[d.id as string].text, krets: 'byn',
   andr: (s, d) => ({ k: `lagtal:${d.id}:${d.k}`, fran: lagTalRa(s, d.id as string, d.k as string), till: d.v as number }), // från vad och till vad (steg 11.1.28)
+  // kostnaden (steg 16.1.75): talets kostnad gånger hur många steg det flyttas, positiv uppåt och negativ nedåt
+  kostnad: (s, d) => { const td = LAGAR[d.id as string].tal![d.k as string]; return (td.kostnad ?? 0) * (td.stege.indexOf(d.v as number) - td.stege.indexOf(lagTalRa(s, d.id as string, d.k as string))); },
   rost: (s, p, d) => {
     const td = LAGAR[d.id as string].tal![d.k as string], iE = talPlats(td, td.vill(s, p)), iO = td.stege.indexOf(lagTalRa(s, d.id as string, d.k as string)), iN = td.stege.indexOf(d.v as number);
     const v = Math.abs(iE - iO) > Math.abs(iE - iN) ? 0.5 : Math.abs(iE - iO) < Math.abs(iE - iN) ? -0.5 : -0.05;

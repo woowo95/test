@@ -271,7 +271,7 @@ const PDEF = {
     brist: (s: State): number => byHotKrok.f(s) * ickeKrigare(s), verkan: { text: 'Gånger så akut är hirdhuset', tal: (s: State): number => pabudGanger(s, 'hirdhus', 1) } },
   // hirden (steg 15.5.5, hird.ts): hur mycket av matens överskott byn lägger på hirden. Hersiren vill ha mer när hotet är stort och med
   // seden Fejd, och mindre när maten är knapp (bristen)
-  hird: { grupper: { krigare: 1 }, namn: 'Ta upp i hirden', text: 'Hur mycket av matens överskott byn lägger på hirden', min: 0, lagen: ['Ingen', 'Liten', 'Stor'], fram: ['hersir'], allvar: 0.6, kostnad: 2, hav: 'Häv hirden',
+  hird: { grupper: { krigare: 1 }, namn: 'Ta upp i hirden', text: 'Hur mycket av matens överskott byn lägger på hirden', min: 0, lagen: ['Ingen', 'Liten', 'Stor'], fram: ['hersir'], allvar: 0.6, kostnad: 1, hav: 'Häv hirden',
     kan: (s: State): boolean => !!s.styre?.ministrar?.hersir,
     brist: (s: State): number => clamp(byHotKrok.f(s) * (1 + Math.max(0, s.seder.v.fejd ?? 0)) - hirdKnapp.f(s), 0, 1), verkan: { text: 'Andelen av matens överskott som byn lägger på hirden', tal: (s: State): number => Math.max(0, pabud(s, 'hird')) } }, // talet som hirdAndel i hird.ts läser
   // förvaltarens påbud (steg 15.4.3): Ransonering säger inte om att äta innan gränsen (behov.ts), Handel under noll inte om handeln
