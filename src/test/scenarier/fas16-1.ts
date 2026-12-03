@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.49).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, nyInvanare, tandEld } from './hjalp';
+import { SCENARIER, klockan, kor, medBank, nyInvanare, tandEld } from './hjalp';
 import { medTro } from './kultur';
 
 const { createState, living, HOUR } = SIM;
@@ -94,6 +94,36 @@ SCENARIER.kvallsprom = {
     return [
       [`någon väljer en promenad på natten (${valt} gånger)`, valt > 0],
       [`promenaden i mörkret går mellan punkter inne i byn (${punkter} punkter, ${ute} utanför byns område)`, punkter > 2 && ute === 0],
+    ];
+  },
+};
+
+SCENARIER.nattarbete = {
+  text: 'Steg 16.1.4: arbetet inne i byn görs också på natten. Raderna i ARBETEN är märkta ute eller inne; det som görs ute väntar till dagen, och det som görs inne väljs på natten där det är ljust. En natt vid en brinnande eld med en kruka, mat och en snickarbänk: någon lagar mat och någon arbetar vid bänken, och ingen går utanför byns område för ett arbete (vakten som går runt byn är ett eget system)',
+  kor: () => {
+    let koka = 0, bank = 0, ute = 0, alla = 0;
+    for (const seed of [1, 2, 3]) {
+      const s = createState(seed, START); klockan(s, 23); tandEld(s, 30);
+      const b = medBank(s, 'snickarbank');
+      for (const q of living(s)) q.tek = { ...q.tek, kruka: 1, snickarbank: 1, leksak: 1, slagtra: 1, mal: 1, trumma: 1 };
+      for (const [k, n] of [['fisk', 6], ['rotter', 6], ['grenar', 20], ['ved', 40], ['rep', 5]] as const) SIM.setAmount(s, k, n);
+      SIM.addTool(s, 'lerkruka_mellan', living(s)[0]).hos = undefined;
+      for (let i = 0; i < 30; i++) {
+        for (const p of living(s)) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; }
+        SIM.tidyTools(s);
+        for (const p of living(s)) {
+          SIM.chooseTask(s, p); const t = p.task!;
+          if (t.act === 'koka_mat') koka++;
+          if (t.act !== 'koka_mat' && SIM.ACTS[t.act]?.hantverk && Math.hypot(t.tx - b.x, t.ty - b.y) < 2) bank++;
+          if (t.act === 'vakt' || t.act === 'sova') continue;
+          alla++; if (!SIM.iByn(s, t.tx, t.ty)) ute++;
+        }
+      }
+    }
+    return [
+      [`någon lagar mat i krukan på natten (${koka} gånger)`, koka > 0],
+      [`någon arbetar vid snickarbänken på natten (${bank} gånger)`, bank > 0],
+      [`ingen går utanför byns område (${ute} av ${alla})`, ute === 0],
     ];
   },
 };
