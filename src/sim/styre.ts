@@ -293,7 +293,7 @@ const PDEF = {
     verkan: { text: 'Gånger så stor chans att en andlig ger en gåva', tal: (s: State): number => pabudGanger(s, 'offer', 1) } },
   fasta: { grupper: { troende: 1, smabarn: -1, sjuk: -1 }, namn: 'Fasta', text: 'Hur många dagar varje tidsålder hela byn fastar', min: 0, lagen: ['Ingen', 'En dag', 'Två dagar'], fram: ['overstePrast'], kostnad: 2, hav: 'Häv fastan',
     kan: (s: State): boolean => !!overstePrast(s), asikt: (s: State, l: Person): number => clamp(drarSed(s, l, 'andlig') - 0.3, 0, 1), forbjuder: { rader: ['ata', 'maltid'], grans: true },
-    verkan: { text: 'Mättnaden man väntar till på fastedagen, av den vanliga, för de troende', hall: -1, tal: (s: State): number => 1 - (pabud(s, 'fasta') > 0 ? PAB.fasta * PAB.lyder : 0) } },
+    verkan: { text: 'Mättnaden man väntar till på fastedagen, av den vanliga, för de troende', hall: -1, tal: (s: State): number => 1 - (pabud(s, 'fasta') > 0 ? PAB.fasta : 0) } },
   hov: { grupper: { troende: 1 }, namn: 'Bygg hov', text: 'Om byn ska bygga trons hus', min: 0, lagen: ['Nej', 'Ja'], fram: ['overstePrast'], kostnad: 2,
     kan: (s: State): boolean => (s.tron ?? []).some(tr => tr.slut === undefined && planKlar(s, tr)), asikt: (s: State, l: Person): number => drarSed(s, l, 'andlig') > 0.3 ? 1 : 0,
     verkan: { text: 'Gånger så akut är trons hus', tal: (s: State): number => pabudGanger(s, 'hov', 1) } },
@@ -431,8 +431,12 @@ export function pabudPoang(s: State, p: Person, id: string, r?: PabudRad) {
   }
   return f;
 }
-// gränsen för att äta under Ransoneringen (steg 15.4.3), av den vanliga: 1 − ranson × påbudet, så mycket som p lyder
-export const ransonGrans = (s: State, p: Person) => s.styre ? Math.min(1 - PAB.ranson * forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) * PAB.lyder * lydnad(s, p), fastaGrans(s, p)) : 1; // och fastan (steg 15.4.4)
+// gränsen för att äta under Ransoneringen (steg 15.4.3) och Fastan (steg 15.4.4), av den vanliga, i en funktion (steg 16.1.69):
+// 1 − ranson × påbudets styrka × lydnaden, och på fastedagen 1 − fasta × trons eller lydnadens vikt. lyd = 1 ger påbudets egen
+// gräns, som brottet räknas mot (atBrott), så att den som lyder helt äter vid gränsen utan att bryta mot påbudet
+const ransonDel = (s: State, p: Person, lyd?: number) => 1 - PAB.ranson * forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) * (lyd ?? lydnad(s, p));
+const fastaDel = (s: State, p: Person, lyd?: number) => pabudDagNu(s, 'fasta') ? 1 - PAB.fasta * (lyd ?? helgVikt(s, p)) : 1;
+export const ransonGrans = (s: State, p: Person) => s.styre ? Math.min(ransonDel(s, p), fastaDel(s, p)) : 1;
 // ---------- översteprästens påbud (steg 15.4.4) ----------
 // dagen påbudet k gäller i dag (helgdagen och fastan): talet ger en eller två dagar per tidsålder, räknat från dagen i veckan för
 // översteprästens tro, och dagen börjar när dygnet börjar
@@ -451,8 +455,6 @@ function helgFaktor(s: State, p: Person, r: PabudRad): number {
   const v = Math.max(0, pabud(s, 'helgdag')) * helgVikt(s, p);
   return r.vila ? 1 + v : r.niva >= 5 ? 1 - PAB.helgArbete * v : 1;
 }
-// fastan: gränsen för att äta, av den vanliga
-const fastaGrans = (s: State, p: Person) => pabudDagNu(s, 'fasta') ? 1 - PAB.fasta * PAB.lyder * helgVikt(s, p) : 1;
 // de troende som fastar får tro, som när ett krav följs, en gång per fastedag (styrets takt)
 function fastaTro(s: State) {
   const st = s.styre!, d = dagNr(s.now);
@@ -512,7 +514,7 @@ export function bynsFortroende(s: State, m: Person) {
 // en gäst eller främling stjäl eller rånar (talsmannen): rykten.ts frågar kroken vid varje händelse (satt i steg.ts)
 export const gastStal = (s: State, p: Person, h: HandelseTyp, offer?: Person) => { if (p.gast && (h === 'stold' || h === 'stoldLindrig' || h === 'ran' || h === 'ranVald')) ambete(s, 'talsman', 'gastStal', vittnen(s, p, offer), p); };
 // den som äter över den gräns påbudet säger bryter mot det
-export const atBrott = (s: State, p: Person, hungrig: number) => { if (!s.styre) return; if (p.hunger >= hungrig * (1 - PAB.ranson * pabud(s, 'ranson')) && forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0) brotPabud(s, p, 'ranson'); else if (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * (1 - PAB.fasta)) brotPabud(s, p, 'fasta'); };
+export const atBrott = (s: State, p: Person, hungrig: number) => { if (!s.styre) return; if (forbudStyrka(PABUD.ranson, pabud(s, 'ranson')) > 0 && p.hunger >= hungrig * ransonDel(s, p, 1)) brotPabud(s, p, 'ranson'); else if (pabudDagNu(s, 'fasta') && p.hunger >= hungrig * fastaDel(s, p, 1)) brotPabud(s, p, 'fasta'); };
 // den som bryter mot påbudet k får tanken, och de som ser det kan sprida det som ett rykte (steg 15.4.17). Har byn lagen Påbuden ska
 // lydas är det ett lagbrott som döms på tinget
 function brotPabud(s: State, p: Person, k: Pabud) {

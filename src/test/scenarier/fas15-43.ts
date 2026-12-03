@@ -119,7 +119,7 @@ function matDygn(s: State, d: number) {
 const lagomForsiktig = (s: State, ppl: Person[]) => [...ppl].sort((a, b) => Math.abs(SIM.drarSed(s, a, 'forsiktighet')) - Math.abs(SIM.drarSed(s, b, 'forsiktighet')))[0]!;
 
 SCENARIER.forvaltare = {
-  text: 'Steg 15.4.3: med 1,5 dygns mat och istiden om 1 dygn lägger förvaltaren fram Ransonering och man äter senare (den hungriga äter ändå), när förrådet fyllts till 12 dygn läggs det fram att den hävs, och vid Handel stängd handlar färre, minst de plikttrogna',
+  text: 'Steg 15.4.3: med 1,5 dygns mat och istiden om 1 dygn lägger förvaltaren fram Ransonering och man äter senare (den hungriga äter ändå), när förrådet fyllts till 12 dygn läggs det fram att den hävs, och vid Handel stängd handlar färre, minst de plikttrogna. Den som lyder helt och äter vid sin gräns bryter inte mot påbudet, den som lyder lite gör det (steg 16.1.69)',
   kor: () => {
     const { s, l, vuxna } = styrdBy(-0.3);
     const st = SIM.styreAv(s), f = lagomForsiktig(s, vuxna.filter(p => p !== l));
@@ -134,6 +134,11 @@ SCENARIER.forvaltare = {
     const g = SIM.ransonGrans(s, q), mellan = SIM.KROPP.hungrig * (1 + g) / 2; q.hunger = mellan; const vantar = g < 0.99 && !SIM.MAT.behover(s, q);
     q.hunger = SIM.KROPP.hungrig * 0.4; const hungrigAter = SIM.MAT.behover(s, q);
     const utan = SIM.cloneState(s); SIM.styreAv(utan).pabud!.ranson = 0; const uq = SIM.byId(utan, q.id)!; uq.hunger = mellan; const aterUtan = SIM.MAT.behover(utan, uq);
+    // den som äter vid sin gräns (steg 16.1.69): den som lyder lite bryter mot påbudet, den som lyder helt gör det inte
+    const brot = (x: SIM.State, p: SIM.Person) => { const n0 = x.stat?.pabud_brott ?? 0; p.hunger = SIM.KROPP.hungrig * SIM.ransonGrans(x, p) - 1e-6; SIM.atBrott(x, p, SIM.KROPP.hungrig); return (x.stat?.pabud_brott ?? 0) > n0; };
+    const lite = vuxna.filter(p => p !== l).sort((a, b) => SIM.lydnad(s, a) - SIM.lydnad(s, b))[0]!, litenLyd = SIM.lydnad(s, lite), liteBrot = brot(SIM.cloneState(s), lite);
+    const hs = SIM.cloneState(s), hq = SIM.byId(hs, q.id)!; SIM.styreAv(hs).lyder = 1 / SIM.duty(hs, hq); // q lyder helt
+    const heltLyd = SIM.lydnad(hs, hq), heltBrot = brot(hs, hq);
     // förrådet fylls till 12 dygn: förvaltaren lägger fram att den hävs
     matDygn(s, 12);
     const hav = pabudLista(s, f).filter(x => x.fr.d.k === 'ranson'), havNamn = hav[0] ? SIM.FRAGOR.pabud.namn(s, hav[0].fr.d) : '';
@@ -147,6 +152,8 @@ SCENARIER.forvaltare = {
       [`förvaltaren lägger fram Ransonering (${steg ?? 'inget'})`, (steg ?? 0) >= 0.25],
       [`med Ransonering väntar ${q.name} med att äta till ${SIM.kortTal(g * 100)} % av gränsen (utan påbudet åt hen: ${aterUtan})`, vantar && aterUtan],
       ['den hungriga äter ändå', hungrigAter],
+      [`den som lyder lite (${SIM.kortTal(litenLyd)}) och äter vid sin gräns bryter mot Ransoneringen`, litenLyd < 0.9 && liteBrot],
+      [`den som lyder helt (${SIM.kortTal(heltLyd)}) och äter vid sin gräns bryter inte mot den`, Math.abs(heltLyd - 1) < 1e-9 && !heltBrot],
       [`med 12 dygns mat läggs det fram att den hävs (${havNamn || 'inget'})`, hav[0]?.fr.d.ranson === 0 && havNamn === 'Häv ransoneringen'],
       [`vid Handel stängd är lusten att handla mindre, minst hos de plikttrogna (${ff.map(x => SIM.kortTal(x.f)).join(', ')})`, ok],
       [`vid Handel öppen är den större (${SIM.kortTal(oppen)})`, oppen > 1],
@@ -156,7 +163,7 @@ SCENARIER.forvaltare = {
 
 SCENARIER.overstepraest = {
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,tyngd.s4=0' }, // tron rymmer kyrkskatten i provet
-  text: 'Steg 15.4.4: översteprästens påbud. Vid mer kyrkskatt får kyrkans förråd hela saker och resten är arbetet mot nästa, färre arbetar på helgdagen (de troende mest), och de mätta vuxna äter senare på fastan medan de hungriga äter ändå',
+  text: 'Steg 15.4.4: översteprästens påbud. Vid mer kyrkskatt får kyrkans förråd hela saker och resten är arbetet mot nästa, färre arbetar på helgdagen (de troende mest), och de mätta vuxna äter senare på fastan medan de hungriga äter ändå; den troende som äter vid sin gräns bryter inte mot fastan, den som lyder lite gör det (steg 16.1.69)',
   kor: () => {
     const { s, l, vuxna } = styrdBy(-0.3);
     // en tro med en präst, som hälften av de vuxna har
@@ -187,6 +194,10 @@ SCENARIER.overstepraest = {
     const fasta = SIM.pabudDagNu(s, 'fasta'), g = SIM.ransonGrans(s, troende);
     troende.hunger = SIM.KROPP.hungrig * (1 + g) / 2; const vantar = !SIM.MAT.behover(s, troende);
     troende.hunger = SIM.KROPP.hungrig * 0.3; const ater = SIM.MAT.behover(s, troende);
+    // den som äter vid sin gräns på fastan (steg 16.1.69): den troende bryter inte mot påbudet, den otroende som lyder lite gör det
+    const brot = (x: SIM.State, p: SIM.Person) => { const n0 = x.stat?.pabud_brott ?? 0; p.hunger = SIM.KROPP.hungrig * SIM.ransonGrans(x, p) - 1e-6; SIM.atBrott(x, p, SIM.KROPP.hungrig); return (x.stat?.pabud_brott ?? 0) > n0; };
+    const troBrot = brot(SIM.cloneState(s), troende);
+    const otroLite = vuxna.filter(p => p.tro === undefined && p !== l).sort((a, b) => SIM.lydnad(s, a) - SIM.lydnad(s, b))[0], otroLyd = otroLite ? SIM.lydnad(s, otroLite) : 1, otroBrot = !!otroLite && brot(SIM.cloneState(s), otroLite);
     return [
       [`kyrkan fick ${fick} hela ved på tre dygn, och resten är arbetet mot nästa (${SIM.kortTal(tr.skattRest ?? 0)})`, fick > 0 && Number.isInteger(ved)],
       [`det finns en helgdag (${helg})`, helg],
@@ -194,6 +205,8 @@ SCENARIER.overstepraest = {
       [`det finns en fastedag (${fasta}), och den troende väntar till ${SIM.kortTal(g * 100)} % av gränsen`, fasta && g < 0.7],
       ['den mätta troende väntar med att äta på fastan', vantar],
       ['den hungriga äter ändå', ater],
+      ['den troende som äter vid sin gräns på fastan bryter inte mot påbudet', !troBrot],
+      [`den som inte tror och lyder lite (${SIM.kortTal(otroLyd)}) och äter vid sin gräns bryter mot det`, otroLyd < 0.9 && otroBrot],
     ];
   },
 };
