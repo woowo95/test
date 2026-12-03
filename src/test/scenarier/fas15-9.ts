@@ -186,7 +186,7 @@ function sarBy(sar: Partial<SIM.Skada>[], seed = 1) {
 }
 
 SCENARIER.tryck = {
-  text: 'Steg 15.1.101: trycket halverar flödet medan man trycker. Ett stort sår blöder hälften så mycket medan någon trycker på det och fullt när hen släpper, och ett medelstort slutar blöda',
+  text: 'Steg 15.1.101 och 16.1.53: trycket halverar flödet medan man trycker. Ett stort sår blöder hälften så mycket medan någon trycker på det och fullt när hen släpper, och ett medelstort slutar blöda, vem som än trycker (tryckPa): också den som ligger vaken i kartstriden',
   kor: () => {
     const { s, q, g } = sarBy([{ g: 0.9 }, { d: 'armV', k: 'skarsar', g: 0.4 }]);
     const [stort, medel] = q.skador!;
@@ -198,10 +198,18 @@ SCENARIER.tryck = {
     g.task = undefined; SIM.halsaSteg(s, q, 1);
     const slappt = SIM.blodning(q);
     const stridTr = SIM.HALSA.tryck;
+    // i kartstriden: den som ligger vaken trycker på sina sår själv, med samma verkan som hjälparen (halsaBlod, steg 16.1.53)
+    const k = sarBy([{ g: 0.9 }, { d: 'armV', k: 'skarsar', g: 0.4 }], 2), [kStor, kMedel] = k.q.skador!, fiende = k.vux[2]!;
+    fiende.x = k.q.x + 1.2; fiende.y = k.q.y; k.q.pot.mod = 18; fiende.pot.mod = 18;
+    const ks = SIM.kartStridBorja(k.s, 'skada', [[k.q], [fiende]], 'för att pröva');
+    const ett = () => { k.s.now += 500; SIM.kartStridSteg(k.s, 0.5); };
+    ett(); const kq = ks.st.kampar.find(x => x.pid === k.q.id); if (kq) { kq.lage = 'nere'; kq.fallT = 0; } k.q.svimmat = undefined;
+    ett();
     return [
       [`det stora såret blöder hälften (${med.toFixed(3)} mot ${stortFullt.toFixed(3)}) medan någon trycker`, Math.abs(med - stortFullt * stridTr) < 1e-3 * stortFullt && trNu === g.id],
       [`det medelstora slutade blöda (${medel!.b})`, medel!.b === 0],
       [`när hen släpper blöder det stora fullt igen (${slappt.toFixed(3)}; båda såren från början ${fullt.toFixed(3)})`, Math.abs(slappt - stortFullt) < 1e-3 * stortFullt && !stort!.tr],
+      [`i kartstriden slutar den som ligger vaken med ett medelstort sår att blöda (${kMedel!.b}), och det stora blöder hälften (trycker ${kStor!.tr === k.q.id})`, !!kq && kMedel!.b === 0 && kStor!.tr === k.q.id],
       [`det finns ingen extra halvering i striden: ${'stridBlod' in SIM.HALSA ? 'stridBlod finns kvar' : 'stridBlod är borttagen'}`, !('stridBlod' in SIM.HALSA)],
     ];
   },

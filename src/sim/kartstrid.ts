@@ -30,7 +30,7 @@ import { GANG } from './gang';
 import { blocked, freeNear } from './byggnad';
 import { ALDER, ageOf, alive, byId, count, gjort, living, log, relKey, stat, paKartan } from './folk';
 import { tanke } from './tankar';
-import { KROPPSDELAR, arStort, forlora, kanGa, skada } from './halsa';
+import { KROPPSDELAR, forlora, kanGa, skada, tryckPa } from './halsa';
 import { tryckKrok } from './tryckkrok';
 import { blodas } from './blod';
 import { blodtorst } from './humor';
@@ -236,9 +236,9 @@ function varldAv(s: State, g: KartStrid): StridVarld {
       return dog;
     },
     // personens sår blöder i hälsan. Den som ligger vaken trycker på alla sina öppna sår (steg 15.1.101, tryckKrok i halsa.ts)
-    halsaBlod: k => { const p = personAv(s, k); if (p && k.lage === 'nere' && !p.svimmat) for (const w of p.skador ?? []) if (w.b > 0) w.tr = p.id; return !!p && p.died === undefined; },
+    halsaBlod: k => { const p = personAv(s, k); if (p && k.lage === 'nere' && !p.svimmat) for (const w of p.skador ?? []) if (w.b > 0) tryckPa(w, p.id); return !!p && p.died === undefined; },
     // den som hjälper trycker: ett sår som inte är stort slutar blöda, ett stort blöder mindre medan hen trycker (steg 15.1.101)
-    tryck: (k, a) => { const p = personAv(s, k), g = a && personAv(s, a); for (const w of p?.skador ?? []) if (w.b > 0) { if (arStort(w)) w.tr = (g ?? p)!.id; else w.b = 0; } },
+    tryck: (k, a) => { const p = personAv(s, k), g = a && personAv(s, a); for (const w of p?.skador ?? []) if (w.b > 0) tryckPa(w, (g ?? p)!.id); },
     // den som dör i striden är död direkt
     fall: (k, h) => {
       const p = personAv(s, k);

@@ -384,6 +384,9 @@ export const blodFaktor = (p: Person) => blodSteg(p) >= 1 ? HALSA.blekFaktor : 1
 // sårets storlek i blödningen (steg 9.5.14): litet, medelstort eller stort
 // ett stort sår efter graden när det kom (steg 15.1.101): trycket stoppar det inte
 export const arStort = (w: Skada) => (w.g0 ?? w.g) >= HALSA.storSar;
+// att trycka på ett sår gör samma sak vem som än trycker (steg 16.1.53): ett stort sår blöder hälften så mycket så länge id trycker
+// (w.tr), ett som inte är stort slutar blöda
+export function tryckPa(w: Skada, id: number) { if (arStort(w)) w.tr = id; else w.b = 0; }
 // trycker den med id fortfarande på p:s sår: den skadade själv medan hen vårdar sig eller ligger vaken i striden (tryckKrok), en
 // annan medan hen vårdar p inom 2 rutor
 import { tryckKrok } from './tryckkrok';
@@ -747,7 +750,7 @@ export const teKrok = { vill: (_s: State, _q: Person) => false, drick: (_s: Stat
 export const VARD: Record<string, VardDef> = {
   dra_ut: { namn: 'Dra ut pilen', text: 'Drar ut det som sitter fast i såret', krav: (_s, _q, w) => stor(w) && !!w.fast, tid: 1, risk: 0, bradska: 4, gor: (s, _g, _q, w) => { w.fast = undefined; w.drog = s.now + HALSA.draTim * HOUR; w.b = Math.max(w.b, 1); count(s, 'spjut utdragna'); } }, // den som vårdar tar ut det som fastnat (steg 3.7.7): det blöder mer en stund (steg 9.5.21)
   // ett sår som inte är stort slutar blöda; på ett stort halverar trycket flödet så länge vårdaren trycker (steg 15.1.101)
-  trycka: { namn: 'Trycka', text: 'Trycker på såret så att det slutar blöda', krav: (_s, _q, w, g) => stor(w) && w.b > 0 && w.tr !== g.id && (!w.f || !!w.fg), tid: 1, risk: 0, bradska: 5, gor: (s, g, _q, w) => { if (arStort(w)) w.tr = g.id; else w.b = 0; count(s, 'sar tryckta'); } },
+  trycka: { namn: 'Trycka', text: 'Trycker på såret så att det slutar blöda', krav: (_s, _q, w, g) => stor(w) && w.b > 0 && w.tr !== g.id && (!w.f || !!w.fg), tid: 1, risk: 0, bradska: 5, gor: (s, g, _q, w) => { tryckPa(w, g.id); count(s, 'sar tryckta'); } },
   forband: { namn: 'Lägga förband', text: 'Lägger en remsa eller mossa på såret', krav: (_s, _q, w) => stor(w) && !w.f && w.inf === undefined, tid: 2, risk: 0, bradska: 3, gor: (s, g, q, w) => { let remsa = false; if ((g.forbandMed ?? 0) > 0) { g.forbandMed! -= 1; if (!g.forbandMed) g.forbandMed = undefined; remsa = true; } else if (har(s, g, 'remsa') >= 1 && !g.task?.stanna) { ta(s, g, 'remsa', 1); remsa = true; } const mossa = har(s, g, 'mossa') >= 1 && !g.task?.stanna; if (mossa) ta(s, g, 'mossa', 1); if (!remsa && !mossa) { if (rivRemsa(s, q, g)) remsa = true; else return; } w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forband'); if (w.f === 3) count(s, 'forbandMossaRemsa'); } }, // mossan under remsan när båda finns (steg 12.1.6); i nöd rivs en remsa ur ett plagg (steg 9.5.15)
   byta: { namn: 'Byta förband', text: 'Byter det gamla förbandet', krav: (s, _q, w) => forbandGammalt(s, w), tid: 2, risk: 0, bradska: 2, gor: (s, g, _q, w) => { const remsa = har(s, g, 'remsa') >= 1, mossa = har(s, g, 'mossa') >= 1; if (!remsa && !mossa) return; if (remsa) ta(s, g, 'remsa', 1); if (mossa) ta(s, g, 'mossa', 1); w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; w.fg = undefined; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forbandBytt'); } }, // steg 9.5.25
   avsnora: { namn: 'Avsnöra', text: 'Snör av armen eller benet ovanför såret', krav: (_s, _q, w) => oppet(w) && arStort(w) && !!DEL[w.d].ute && w.b > 0 && w.av === undefined && !w.sydd && !w.f, material: { rep: 1 }, tid: 1, risk: 0.1, bradska: 6, gor: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now; w.b = 0; count(s, 'avsnort'); },
