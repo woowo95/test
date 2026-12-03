@@ -71,18 +71,31 @@ function iPacken(k: string, har: (q: string) => number): string | undefined {
 }
 
 // ---------- hur många som kommer (marknadDygn, en gång om dygnet) ----------
-// det en gäst från k med packningen pack skulle vinna, och det var och en i byn vinner på hen: hälften var, som i handelslusten.
-// over = det var och en i byn har över (payable), räknat en gång för alla grannbyar
-function gastVinst(s: State, r: VarldRad, folk: Person[], over: Map<number, Vara[]>, pack: Pack) {
+// det n gäster från raden r med packningen pack var skulle vinna, och det var och en i byn vinner på dem: hälften var, som i
+// handelslusten. Ett byte som går att göra (steg 16.1.63): det som delas ut till en bybo tas ur en kopia av de n packningarna,
+// och det byborna har över köps bara så långt gästernas silver och varor räcker. over = det var och en i byn har över (payable),
+// räknat en gång för alla grannbyar
+export function gastVinst(s: State, r: VarldRad, folk: Person[], over: Map<number, Vara[]>, pack: Pack, n = 1) {
   let gast = 0;
-  const by = new Map<number, number>();
+  const by = new Map<number, number>(), kvar: Pack = {};
+  for (const k in pack) kvar[k] = pack[k] * n;
   const lagg = (p: Person, v: number) => { gast += v / 2; by.set(p.id, (by.get(p.id) ?? 0) + v / 2); };
-  for (const p of folk) {
-    if (!ansvarar(s, p)) continue; // ett barn byter inte (steg 15.1.40)
-    for (const k of saknarNu(s, p)) if (iPacken(k, q => pack[q] ?? 0)) lagg(p, slagVarde(k) * (DELA.saknar - DELA.over));
-    for (const w of over.get(p.id) ?? []) { const pr = radPaslag(s, r, w.k); if (pr > 1) lagg(p, grundvarde(w.k) * (pr - DELA.over)); } // det hembyn betalar mer för
+  const bytare = folk.filter(p => ansvarar(s, p)); // ett barn byter inte (steg 15.1.40)
+  for (const p of bytare) for (const k of saknarNu(s, p)) {
+    const q = iPacken(k, x => (kvar[x] ?? 0) > 1e-9 ? 1 : 0);
+    if (!q) continue;
+    const del = Math.min(1, kvar[q]!); kvar[q]! -= del;
+    lagg(p, slagVarde(k) * (DELA.saknar - DELA.over) * del);
   }
-  return { gast, by };
+  // det hembyn betalar mer för, så långt gästerna kan betala med silvret och varorna som är kvar
+  let betala = n * silverAv(r) + Object.entries(kvar).reduce((a, [k, m]) => a + m * grundvarde(k), 0);
+  for (const p of bytare) for (const w of over.get(p.id) ?? []) {
+    const pr = radPaslag(s, r, w.k), v = grundvarde(w.k);
+    if (pr <= 1 || betala <= 1e-9) continue;
+    const del = Math.min(1, betala / v); betala -= v * del;
+    lagg(p, v * (pr - DELA.over) * del);
+  }
+  return { gast: gast / Math.max(1e-9, n), by };
 }
 // hur många som väntas från k när en gäst vinner v
 export const vantade = (k: Klan, v: number) => k.inst <= KLAN.handelMin ? 0 : MGAST.antal * narhet(k) * Math.max(0, 1 + MGAST.inst * k.inst / 100) * v / (v + MGAST.halv);
@@ -95,10 +108,10 @@ marknadKrok.gaster = (s, folk, ut) => {
     const r = s.varld?.rader?.find(q => q.nr === k.rad);
     if (!r) continue;
     let i = 0;
-    const pack = packa(r, () => hash3(s.seed, dag, k.id, 0x6d61 + i++), false), { gast, by } = gastVinst(s, r, folk, over, pack), n = vantade(k, gast);
+    const pack = packa(r, () => hash3(s.seed, dag, k.id, 0x6d61 + i++), false), n = vantade(k, gastVinst(s, r, folk, over, pack).gast);
     if (n <= 1e-6) continue;
     gaster[k.id] = n;
-    for (const [id, v] of by) ut.set(id, (ut.get(id) ?? 0) + v * n);
+    for (const [id, v] of gastVinst(s, r, folk, over, pack, n).by) ut.set(id, (ut.get(id) ?? 0) + v); // n packningar att dela på (steg 16.1.63)
   }
   return gaster;
 };

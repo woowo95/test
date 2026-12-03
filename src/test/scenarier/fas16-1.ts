@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, korTills, medBank, medHus, nyInvanare, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -546,6 +546,35 @@ SCENARIER.resahalsa = {
     return [
       [`på vägen svälter den som saknar både mat och vatten (${vagen}), som i byn (halsaLage)`, vagen === 'svalt'],
       [`prognosen tappar lika mycket per timme (${perTim.toFixed(3)}) som resenärerna på vägen (${vagenPerTim.toFixed(3)})`, torr >= 0 && Math.abs(perTim - vagenPerTim) < 1e-6],
+    ];
+  },
+};
+
+SCENARIER.grannmarknadlust = {
+  text: 'Steg 16.1.63: det byborna vinner på grannbyarnas gäster räknas som ett byte som går att göra (gastVinst i marknadsgast.ts): det som delas ut till en bybo tas ur en kopia av packningen, och det byborna har över köps bara så långt gästens silver och varor räcker. En by där åtta saknar mat och grannbyns gäst har en fisk räknar vinsten för en fisk, inte åtta; en by utan något att byta med grannen kallar inte till marknad, och en by med mycket att byta gör det',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5))); s.marknad = undefined; klockan(s, 20);
+    const ks = SIM.klanerOf(s), nara = ks.filter(k => SIM.kantMot(s, k.id) && k.rad !== undefined).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0]!;
+    const r = s.varld!.rader!.find(q => q.nr === nara.rad)!, timme = Math.floor(s.now / SIM.HOUR);
+    const folk = SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen).slice(0, 8);
+    const sakna = (q: SIM.Person[], k: string[]) => { for (const p of SIM.living(s)) if (!p.gast) p.bruk = { t: timme, k: q.includes(p) ? k.map(x => [0, x] as [number, string]) : [] }; };
+    // åtta saknar mat, och gästen har en fisk
+    sakna(folk, ['mat']);
+    const en = SIM.gastVinst(s, r, folk, new Map(), { fisk: 1 }), enFisk = SIM.slagVarde('mat') * (SIM.DELA.saknar - SIM.DELA.over) / 2;
+    // marknaden: grannbyn är vänlig. Utan något att byta (ingen saknar något, ingen har något över som grannbyn vill ha, och
+    // grannbyn har inget att packa och inget silver) kallar ingen; med mycket att byta (alla saknar det grannbyn har) kallar någon
+    for (const k of ks) k.inst = k === nara ? 60 : SIM.KLAN.handelMin - 1;
+    const kalla = () => { s.marknad = undefined; SIM.marknadDygn(s); return !!s.marknad; };
+    const silver0 = r.tal.silver, varor0 = structuredClone(SIM.radVaror(r)), mat0 = r.tal.mat;
+    sakna([], []); r.tal.silver = 0; for (const g in SIM.radVaror(r)) SIM.radVaror(r)[g] = 0; r.tal.mat = 0;
+    const utan = kalla(), lustUtan = [...SIM.handelslust(s).values()].reduce((a, b) => a + b, 0);
+    r.tal.silver = silver0 + 500; Object.assign(SIM.radVaror(r), varor0); for (const g in varor0) SIM.radVaror(r)[g] = (varor0[g] ?? 0) * 5; r.tal.mat = mat0 + 500;
+    sakna(SIM.living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), ['mat', 'ved', 'grenar', 'skinn', 'torrfisk']);
+    const med = kalla(), lustMed = [...SIM.handelslust(s).values()].reduce((a, b) => a + b, 0);
+    return [
+      [`åtta saknar mat och gästen har en fisk: vinsten är en fisks (${en.gast.toFixed(2)} mot ${enFisk.toFixed(2)}), inte åtta`, Math.abs(en.gast - enFisk) < 1e-6],
+      [`en by utan något att byta med grannen kallar inte till marknad (${utan}, lusten ${lustUtan.toFixed(1)})`, !utan],
+      [`en by med mycket att byta gör det (${med}, lusten ${lustMed.toFixed(1)})`, med],
     ];
   },
 };
