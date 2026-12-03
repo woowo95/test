@@ -11,7 +11,7 @@ import { iSangen } from '../../ui/stalle';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, nyInvanare, medBank, medHus, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
+import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, nyInvanare, medBank, medHus, rovarGang, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
 
 SCENARIER.byggnader = {
   text: 'Varje sorts byggnad är en rad i ett register med behov och vikt. Byn bygger för det mest akuta behovet, faror först: den som saknar tak över huvudet får en sovsal',
@@ -1289,6 +1289,11 @@ SCENARIER.fangvakt = {
     // poängen: en aggressiv fånge lockar mer än en lugn
     const a = by(40), v = living(a.s).find(x => x !== a.q && ageOf(x, a.s.now) >= ALDER.vuxen)!;
     const hog = SIM.fangvaktPoang(a.s, v); a.q.pot.aggression = 4; const lag = SIM.fangvaktPoang(a.s, v); a.q.pot.aggression = 18;
+    // en rövare med samma aggression vaktas mer än den dömde bybon (FANG.vaktStrid, steg 16.1.153)
+    const rb = by(40), rv = living(rb.s).find(x => x !== rb.q && ageOf(x, rb.s.now) >= ALDER.vuxen)!, domd = SIM.fangvaktPoang(rb.s, rv);
+    const rf = rovarGang(rb.s, 1, { x: rb.h.x + 8, y: rb.h.y }), r = SIM.gastAv(rb.s, rf.folk[0])!; SIM.geUpp(rb.s, r);
+    if (rb.s.rovare && !rb.s.rovare.folk.length) rb.s.rovare = undefined;
+    SIM.slapps(rb.s, rb.q); rb.q.fange = undefined; r.pot.aggression = 18; SIM.satt(rb.s, r, rb.h, 'Tagen'); const rovP = SIM.fangvaktPoang(rb.s, rv);
     // med mat i förrådet tar någon vakten, och då vill fången mindre (samma ögonblick med och utan vakten)
     let vakt: Person | undefined, u0 = 0, u1 = 0, kvar = false;
     kor(a.s, 4, w => {
@@ -1312,6 +1317,7 @@ SCENARIER.fangvakt = {
     kor(c.s, 2, w => { if (w.people.some(x => x.task?.act === 'fangvakt')) vaktNod++; setFood(w, 0); }); // byn förblir utan mat
     return [
       [`poängen följer fångens aggression (${lag.toFixed(1)} för en lugn, ${hog.toFixed(1)} för en aggressiv)`, hog > lag && lag > 0],
+      [`en rövare med samma aggression vaktas mer än en dömd bybo (${rovP.toFixed(1)} mot ${domd.toFixed(1)})`, rovP > domd * 1.2],
       [`med mat i förrådet tar ${vakt?.name ?? 'ingen'} vakten, och fångens vilja att komma ut sjunker (${u0.toFixed(2)} → ${u1.toFixed(2)})`, !!vakt && u1 < u0],
       ['när fången börjar ändå går vakten emot hen i ett slagsmål, och hen sitter kvar', strid && kvar],
       ['utan vakt och utan någon som hör går dörren sönder', ute],

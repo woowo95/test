@@ -51,6 +51,7 @@ export const FANG = balans('fangelse', {
   vakt: 3, // (maten i nöd har poäng kring 20, så i en by i nöd tar ingen vakten)
   vaktPass: 60, // ett vaktpass i minuter
   vaktSank: 0.35, // en vakt vid dörren sänker fångens vilja att komma ut så här mycket
+  vaktStrid: 1.5, // en fånge från en strid (en rövare, eller utan dom) är så här mycket farligare att vakta än en dömd bybo (steg 16.1.153)
   vaktNara: 3, // vakten står vid dörren: så här nära (rutor) räknas
   stoppBas: -0.1, stoppMod: 0.04, stoppNara: 0.3, // den som hör larmet går dit när bas + (modet − 10) × mod − närheten × nara > 0
   stoppMin: 15, // larmet räknas så här många minuter
@@ -174,7 +175,7 @@ export function vakterVid(s: State, hus: number) {
 export function fangvaktPoang(s: State, p: Person) {
   if (p.fange) return 0;
   let f = 0;
-  for (const q of fangar(s)) if (q !== p) f = Math.max(f, stat(q, 'aggression', s.now) / 10);
+  for (const q of fangar(s)) if (q !== p) f = Math.max(f, stat(q, 'aggression', s.now) / 10 * (q.gast || q.fange?.till === undefined ? FANG.vaktStrid : 1)); // en fånge från en strid (en gäst eller utan dom) vaktas mer (steg 16.1.153)
   return f * FANG.vakt;
 }
 // någon annan vaktar redan (raden har sin arbetare)
