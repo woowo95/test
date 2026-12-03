@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BYHANDLINGAR, BYSORTER, DAY, HOUR, KOHANDELSER, LANDMARK_IDS, LANDMARKEN, NOTISER, O_KANT, PERIODRADER, RESMAL, VARLDSHANDELSER,
-  bynsKarta, createState, fardLage, fardSort, ledKlass, lever, matDygn, radNr, sallskapLage, sallskapNu, serializeParts, silverKvar, step, syns, varldMark,
+  bynsKarta, createState, relation, fardLage, fardSort, ledKlass, lever, matDygn, radNr, sallskapLage, sallskapNu, serializeParts, silverKvar, step, syns, varldMark,
   type RadFard, type VarldRad,
 } from '../sim';
 import { BEAT, START } from './kor';
@@ -76,16 +76,15 @@ function kor(seed: number, dygn: number, mapp: string) {
   const bilddygn = BILDDYGN.filter(d => d <= dygn).concat(BILDDYGN.includes(dygn) ? [] : [dygn]);
   let stepMs = 0, sistaStepMs = 0, sistaVarldMs = 0;
   const radNamn = (nr: number) => radNr(vl, nr)?.namn ?? `#${nr}`;
-  const relation = (a: number, b: number) => vl.rel?.[`${a}>${b}`];
   const bysorter = (r: VarldRad) => r.sort === 'by' && (lever(vl, r) || r.nr === vl.huvud);
   const tekVid = new Map<number, Map<number, Set<string>>>(); // teknikerna per by de dygn olikheten mäts
   const dag = (d: number) => {
     const rader = (vl.rader ?? []).filter(bysorter);
     if ([30, 60, 90, dygn].includes(d)) tekVid.set(d, new Map(rader.map(r => [r.nr, new Set(r.tek)])));
     for (const r of rader) {
-      const andra = rader.filter(x => x.nr !== r.nr).map(x => relation(r.nr, x.nr)).filter((x): x is number => x !== undefined);
+      const andra = rader.filter(x => x.nr !== r.nr).map(x => relation(vl, r.nr, x.nr)).filter((x): x is number => x !== undefined);
       const led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn ?? '' : '';
-      byDagar.push({ d, nr: r.nr, namn: r.namn, sort: r.nr === vl.huvud ? 'huvudbyn' : r.sort, folk: r.tal.folk, matDygn: Math.round(matDygn(r) * 10) / 10, rikPer: Math.round(r.tal.rikedom / Math.max(1, r.tal.folk)), tek: r.tek.length, tro: r.tro ? `${r.tro.namn} ${r.tro.andel} %` : '', ledare: led, relHuvud: r.nr === vl.huvud ? '' : relation(r.nr, vl.huvud!) ?? '', relMedel: andra.length ? Math.round(andra.reduce((a, b) => a + b, 0) / andra.length) : '' });
+      byDagar.push({ d, nr: r.nr, namn: r.namn, sort: r.nr === vl.huvud ? 'huvudbyn' : r.sort, folk: r.tal.folk, matDygn: Math.round(matDygn(r) * 10) / 10, rikPer: Math.round(r.tal.rikedom / Math.max(1, r.tal.folk)), tek: r.tek.length, tro: r.tro ? `${r.tro.namn} ${r.tro.andel} %` : '', ledare: led, relHuvud: r.nr === vl.huvud ? '' : relation(vl, r.nr, vl.huvud!) ?? ''  /* byns syn på huvudbyn, där spelet har den (steg 16.1.120) */, relMedel: andra.length ? Math.round(andra.reduce((a, b) => a + b, 0) / andra.length) : '' });
       const f = forra.get(r.nr), tro = r.tro?.namn ?? '';
       const hant = (vad: string) => { sistBy.set(r.nr, { t: d, vad }); handelser.push({ d, nr: r.nr, vad: `${r.namn}: ${vad}` }); };
       if (f) {
