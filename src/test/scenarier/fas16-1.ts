@@ -6,6 +6,7 @@ import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
+import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { skapad } from '../../ui/utseende';
 
 const { createState, living, HOUR } = SIM;
@@ -198,6 +199,22 @@ SCENARIER.vilaligger = {
       [`vilan utan sittplats ger ligga (${st})`, st === 'ligga'],
       [`figuren är bredare än hög (${F.w} × ${F.h})`, F.w > F.h],
       ['bilden ritar efter liggBild = ligger || st === ligga', /const liggBild = ligger \|\| st === 'ligga'/.test(kod) && /ligga: liggBild/.test(kod)],
+    ];
+  },
+};
+
+SCENARIER.ljuskallor = {
+  text: 'Steg 16.1.13: alla ljuskällor på skärmen syns i natten. Lägereldarna står först som förut, och de andra tas bara med om deras cirkel skär skärmens synliga del, närmast mitten först, högst MAX_ELDAR (16). Tio uppsatta facklor på skärmen och tjugo utanför ger tio facklor bakom elden',
+  kor: () => {
+    const vy = { x0: 0, y0: 0, x1: 800, y1: 600 }, r = 12 * 16;
+    const eld = { x: 400, y: 300, r: 14 * 16, k: -1 };
+    const pa = Array.from({ length: 10 }, (_, i) => ({ x: 60 + i * 70, y: 100 + (i % 3) * 150, r, k: -1 }));
+    const utanfor = Array.from({ length: 20 }, (_, i) => ({ x: 2000 + i * 300, y: -2000, r, k: -1 }));
+    const ut = ljusIVyn([eld, ...utanfor, ...pa], 1, vy);
+    const manga = ljusIVyn([eld, ...Array.from({ length: 30 }, (_, i) => ({ x: 400 + (i % 6) * 10, y: 300 + i * 5, r, k: -1 }))], 1, vy);
+    return [
+      [`elden och de tio facklorna på skärmen skickas, ingen utanför (uAntalEldar ${ut.length}, ${ut.filter(e => pa.includes(e)).length} facklor)`, ut.length === 11 && ut[0] === eld && ut.slice(1).every(e => pa.includes(e))],
+      [`högst ${MAX_ELDAR} källor, och lägerelden står först (${manga.length})`, MAX_ELDAR === 16 && manga.length === 16 && manga[0] === eld],
     ];
   },
 };

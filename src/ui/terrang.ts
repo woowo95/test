@@ -7,6 +7,7 @@ import { gaster } from './gaster';
 import { TS, app, figurLayer, husLayer, mork, pileLayer, terrainG, world } from './scen';
 import { ritaSkuggor, sattMoln, skuggLangd } from './skugga';
 import { stallNatt } from './natt';
+import { ljusIVyn } from './ljusvy';
 import { vaderMork } from './vaderbild';
 import { DJUPNATT } from '../palett';
 import { animMark, markytaLayer, ritaMark, stallMark } from './mark';
@@ -156,7 +157,8 @@ export function drawNight(t: number) {
   const folk = m > 0 ? [...living(s).map(posOf), ...gaster(t)].filter(p => !facklor.some(e => Math.hypot(e.x - p.x, e.y - p.y) < 1)).map(p => ({ x: p.x * TS, y: p.y * TS - TS * 0.4, r: TS * FOLK_LJUS })) : [];
   // eldens skuggor (steg 12.3.2, ui/eldskugga.ts): lägereldarna, som står först bland eldarna, kastar skuggor bakom väggar och stammar
   const skuggor = m > 0 && lagereldar.length ? eldSkuggor(s, lagereldar) : undefined;
-  stallNatt(mork, world, Math.min(DJUPNATT, m), eldar, folk, skuggor);
+  const a = world.toLocal({ x: 0, y: 0 }), b = world.toLocal({ x: app.screen.width, y: app.screen.height }); // den synliga delen (steg 16.1.13)
+  stallNatt(mork, world, Math.min(DJUPNATT, m), ljusIVyn(eldar, lagereldar.length, { x0: a.x, y0: a.y, x1: b.x, y1: b.y }), folk, skuggor);
 }
 // skuggorna på marken och golven (steg 5.1.8, ui/skugga.ts): träden, folket, djuren, stationerna, sakerna och väggarna.
 // Efter att allt annat ställts på plats i bildrutan

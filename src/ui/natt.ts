@@ -8,6 +8,7 @@
 // sveper över kartan från öster till väster under SVEP_MS (datorns tid) när mörkret går ett steg. I ljusets kant (eldarna,
 // facklorna, ljusen, eldens skuggor och cirkeln kring människorna) blandas färgen steglöst mellan stegen (steg 12.1.170).
 import * as PIXI from 'pixi.js';
+import { MAX_ELDAR } from './ljusvy';
 import { FARGER, MORKARE } from '../palett';
 import { MORKER, W } from '../sim';
 import { platt } from './pixel';
@@ -15,7 +16,7 @@ import { SKUGGA, skrivsOm } from './eldskugga';
 
 const RAND = 0.03, KART = W * 16, SVEP_MS = 60000; // randens bredd som del av kartan, kartans bredd i världens punkter, svepets tid
 
-const MAX_ELDAR = 8, MAX_FOLK = 64;
+const MAX_FOLK = 64; // MAX_ELDAR (16) och urvalet av ljuskällorna står i ui/ljusvy.ts (steg 16.1.13)
 const SKEN_BORJAR = 1 / 3; // skenet börjar tona ut så här långt ut, som del av räckvidden (steg 12.1.172)
 const SKUGGA_LJUS = '0.45'; // så mycket ljus skuggan tar (ljuset gånger 3,3 är stegen mörker: ungefär ett och ett halvt steg)
 // strålarna från eldarna (ui/eldskugga.ts): en rad per eld, längden åt varje håll i åttondels rutor, i röd kanal
