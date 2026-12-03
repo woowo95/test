@@ -89,7 +89,8 @@ export const NOTISER: Record<string, { slag: NotisSlag; rubrik: string; vikt: nu
   sed: { slag: 'folk', rubrik: 'En sed har vänt', vikt: 2 }, // vågen i en sed slog över till den andra sidan (seder.ts)
   troskala: { slag: 'folk', rubrik: 'Tron har vänt', vikt: 2 }, // en av trons skalor slog över till den andra sidan (religion.ts)
   foretagOppnar: { slag: 'handel', rubrik: 'Ett nytt företag', vikt: 2 }, // företaget har sitt hus och öppnar (stangning.ts)
-  foretagStanger: { slag: 'handel', rubrik: 'Ett företag stängde', vikt: 2 }, // stängt eller sålt (stangning.ts)
+  foretagStanger: { slag: 'handel', rubrik: 'Ett företag stängde', vikt: 2 }, // stängt (stangning.ts)
+  foretagSalt: { slag: 'handel', rubrik: 'Ett företag har sålts', vikt: 2 }, // en ny ägare har köpt det (saljForetag i stangning.ts, steg 16.1.66)
   marknad: { slag: 'handel', rubrik: 'Marknad', vikt: 1 }, // någon kallade till marknad (marknad.ts)
 };
 export const NOTIS = {

@@ -73,10 +73,10 @@ export function saljForetag(s: State, f: Foretag, h: Hus, kop: Person, bud?: Per
   const n = kop.name, namn = `${/[sxz]$/i.test(n) ? n : n + 's'} ${sortNamn(f.verk).toLowerCase()}`;
   if (!kopHus(s, h, kop.id, bud, { salj: foretagPris(s, f, h), hog: foretagHogst(s, f, kop.id), fn: 'naringshus', namn })) return false;
   lar(s, f);
-  f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.oppnat = f.bra = undefined;
+  f.ag = kop.id; f.namn = namn; f.salu = f.resultat = f.bra = undefined; f.oppnat = s.now; // den nya ägarens provtid börjar vid köpet (steg 16.1.66)
   count(s, 'foretagSaltHelt');
   const tx = `${kop.name} köpte ${/^Byns /.test(gammal) ? 'b' + gammal.slice(1) : gammal}.`; // liten bokstav mitt i meningen (steg 15.1.118)
-  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronika(s, tx, 'byte'); notis(s, 'foretagStanger', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7)
+  log(s, tx, 'world', [kop.id, ...(salj ? [salj.id] : [])]); kronika(s, tx, 'byte'); notis(s, 'foretagSalt', tx, [kop.id, ...(salj ? [salj.id] : [])], h); // (steg 15.2.7, 16.1.66)
   return true;
 }
 export function stangForetag(s: State, f: Foretag) {
