@@ -4,7 +4,7 @@ import { SCENARIER, kor, klockan, naraGranne, testBy } from './hjalp';
 
 SCENARIER.grannmarknad = {
   lang: true,
-  text: 'Steg 15.2.15: en marknad i en by med en granne nära får gäster från grannbyn: handelslusten räknar med dem, de kommer från kartans kant, står på marknaden (paMarknaden) och byter med byborna, och går hem med det de fått. En ovänby skickar ingen',
+  text: 'Steg 15.2.15 och 16.1.68: en marknad i en by med en granne nära får gäster från grannbyn: handelslusten räknar med dem, de kommer från kartans kant, står på marknaden (paMarknaden) och byter med byborna, och går hem med det de fått, och antalet ute går tillbaka till noll. En ovänby skickar ingen',
   kor: () => {
     const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
     s.marknad = undefined; klockan(s, 7);
@@ -23,8 +23,13 @@ SCENARIER.grannmarknad = {
     const m = SIM.bynsMitt(s), t = s.now + 2 * SIM.HOUR;
     s.marknad = { x: m.x, y: m.y, t, slut: t + SIM.MARKNAD.timmar * SIM.HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { ...gaster, [nara.id]: Math.max(1, vNara) } };
     const s0 = { ...s.stat }, d = (k: string) => (s.stat?.[k] ?? 0) - (s0[k] ?? 0);
-    let pa = 0, fran = '';
-    kor(s, 9, x => { const mm = SIM.marknadOppen(x); if (mm) for (const q of SIM.paMarknaden(x, mm)) if (q.gast?.sort === 'torg') { pa++; fran ||= SIM.klanById(x, q.gast.klan)?.namn ?? ''; } });
+    let pa = 0, fran = '', uteMest = 0, uteFel = 0;
+    const ute0 = SIM.marknadsgasterUte(s);
+    kor(s, 9, x => {
+      const mm = SIM.marknadOppen(x); if (mm) for (const q of SIM.paMarknaden(x, mm)) if (q.gast?.sort === 'torg') { pa++; fran ||= SIM.klanById(x, q.gast.klan)?.namn ?? ''; }
+      const n = SIM.marknadsgasterUte(x), rakna = x.people.filter(q => q.gast?.sort === 'torg' && SIM.gastLever(q)).length; // räkningen följer gästerna (steg 16.1.68)
+      uteMest = Math.max(uteMest, n); if (n < rakna) uteFel++;
+    });
     const kvar = s.people.filter(q => q.gast?.sort === 'torg' && SIM.gastLever(q)).length, byten = d('marknadGastSalt') + d('marknadGastKopt');
     return [
       [`en ovänby skickar ingen (${Object.keys(utanG).length} grannbyar), och då är lusten bara byns egen (${lUtan.toFixed(1)})`, Object.keys(utanG).length === 0],
@@ -33,6 +38,7 @@ SCENARIER.grannmarknad = {
       [`gäster kommer till marknaden (${d('marknadsgast')}) och står där (${pa} slag, från ${fran})`, d('marknadsgast') >= 1 && pa > 0],
       [`de byter med byborna (${d('marknadGastSalt')} sålda, ${d('marknadGastKopt')} köpta)`, byten >= 1],
       [`och går hem när marknaden är slut (${d('marknadsgastHem')} hemma, ${kvar} kvar)`, d('marknadsgastHem') >= 1 && kvar === 0],
+      [`antalet gäster som är ute följer dem: ${ute0} före, högst ${uteMest} under marknaden, ${SIM.marknadsgasterUte(s)} efter, aldrig färre än gästerna (${uteFel} fel)`, ute0 === 0 && uteMest >= 1 && SIM.marknadsgasterUte(s) === 0 && uteFel === 0],
     ];
   },
 };

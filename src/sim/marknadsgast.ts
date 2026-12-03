@@ -202,7 +202,7 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
   // sin plats kring marknadens mitt, som byborna (marknadVal)
   const a = Math.abs(p.id) * 2.4 % 6.28, rr = 1.5 + Math.abs(p.id) % 3, q = freeNear(s, m.x + Math.cos(a) * rr, m.y + Math.sin(a) * rr);
   g.vx = q.x; g.vy = q.y;
-  s.people.push(p);
+  s.people.push(p); ute.set(s, uteNu(s) + 1);
   count(s, 'marknadsgast');
   log(s, `${p.name} från ${k.namn} kommer till marknaden.`, 'move', [p.id]);
   return p;
@@ -220,9 +220,16 @@ function framme(s: State, g: Person, m: Marknad) {
   }
 }
 const gaHem = (p: Person) => { const g = p.gast!; g.fas = 'gar'; g.path = undefined; g.pk = undefined; p.task = undefined; };
+// hur många gäster från grannbyarna som är ute (steg 16.1.68): räknas upp när en kommer och om efter varje slag med gäster, så att
+// slagen utan gäster inte kostar något. Det räknas fram ur folket första gången (en inläst by) och sparas inte
+const ute = new WeakMap<State, number>();
+const uteNu = (s: State) => { let n = ute.get(s); if (n === undefined) { n = s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q)).length; ute.set(s, n); } return n; };
+export const marknadsgasterUte = uteNu;
 export function marknadsgastSteg(s: State, dtSec: number) {
-  const t0 = s.now - dtSec * SEC;
-  for (const p of s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q))) {
+  if (!uteNu(s)) return;
+  const t0 = s.now - dtSec * SEC, alla = s.people.filter(q => q.gast?.sort === 'torg' && gastLever(q));
+  let hem = 0;
+  for (const p of alla) {
     const g = p.gast!, m = marknadOppen(s);
     if (g.fas === 'kommer') {
       if (!s.marknad || s.now >= s.marknad.slut) { gaHem(p); continue; } // marknaden är slut innan hen kom fram
@@ -233,7 +240,8 @@ export function marknadsgastSteg(s: State, dtSec: number) {
       if (!m) gaHem(p); // marknaden är slut
     } else {
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 };
-      if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); }
+      if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); hem++; }
     }
   }
+  ute.set(s, alla.length - hem);
 }
