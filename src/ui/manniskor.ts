@@ -497,7 +497,9 @@ export function drawPeople(t: number) {
       // i famnen (steg 6.8.3): figurens hand i armläget bära, räknat från figuren, så att saken följer den mjukt
       const ih = bordaIHander(s, p, tk, utrustning(s, p, true)), sv = rikt === 'vast' ? -1 : 1, fh = !liggBild && figurHand(sp.texture);
       const fx = fh ? sp.position.x + fh[0] + 0.5 : x, fy = fh ? sp.position.y + fh[1] + 0.5 : y - r * 0.4;
-      if (ih.hoger && ih.vanster && ih.hoger.k !== ih.vanster.k) { bar(ih.hoger.k, fx + 2.5 * sv, fy, 4.8); bar(ih.vanster.k, fx - 2.5 * sv, fy, 4.8); }
+      const bs = tk?.act === 'baraStation' ? tk.station : undefined, bsIk = bs && stationDef(bs.k)?.ikon; // en buren möbel (steg 16.1.159): dess ikon, mindre, framför hen
+      if (bsIk && hasIcon(bsIk)) { const c = iconCanvas(bsIk), sc = 7 / (c.width || 8); markIcons.add(bsIk, Math.round(fx - c.width * sc / 2), Math.round(fy - c.height * sc / 2 + 1), sc); }
+      else if (ih.hoger && ih.vanster && ih.hoger.k !== ih.vanster.k) { bar(ih.hoger.k, fx + 2.5 * sv, fy, 4.8); bar(ih.vanster.k, fx - 2.5 * sv, fy, 4.8); }
       else bar(ih.hoger?.k ?? ih.vanster?.k ?? homeKind(tk), fx, fy, 4.8);
     }
     // fordonet (steg 10.10.2–10.10.3; Björns val, steg 11.14.1): kälken eller släden efter den som drar, vänd åt det håll hen går.

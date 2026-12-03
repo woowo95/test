@@ -1368,11 +1368,14 @@ export function bordSlag(t: Task): Record<string, number> {
   return r;
 }
 // hur tung bördan är, i vikt (steg 6.1.8). Redskapen i bördan väger det de väger
+// möbeln som ställs ner när bäraren avbryts (slappStation i stationer.ts, satt där: stationer.ts läser den här filen)
+export const stationKrok = { slapp: (_s: State, _p: Person, _t: import('./stationer').Station) => undefined as void };
 export function load(t: Task, s: State) {
   let l = 0;
   const b = bordSlag(t);
   for (const k in b) l += b[k];
   for (const id of t.ting ?? []) { const g = tingOf(s).find(q => q.id === id); if (g?.djur === undefined) l += viktOf(g?.k ?? ''); } // det ett djur drar bär ingen (steg 13.7.2)
+  l += t.stationVikt ?? 0; // möbeln som bärs (steg 16.1.159)
   return l;
 }
 // redskapen i bördan: de läggs på rutan at om den är ledig i förrådet, annars på bästa lediga plats
@@ -1504,6 +1507,7 @@ export function avbryt(s: State, p: Person) {
   if (t && (isCarrying(t) || t.ting?.length)) dropLoad(s, t, p.x, p.y, p.id);
   if (t) slappPlanta(s, t, p.x, p.y); // plantan som bärs sätts i jorden där bäraren är (steg 6.5.3)
   if (t) slappKruka(s, t, p, p.x, p.y); // lerkrukan som bärs ställs ner där bäraren är (steg 10.11.17)
+  if (t?.station) { const st = t.station; t.station = undefined; t.stationVikt = undefined; stationKrok.slapp(s, p, st); } // möbeln som bärs ställs på närmaste lediga ruta (steg 16.1.159)
   for (const k of tingOf(s)) if (k.fhus !== undefined && k.hos === p.id) { k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); } // fängelsets kruka också; nästa som bär mat dit bär den tillbaka (steg 16.1.155)
   p.task = undefined;
 }

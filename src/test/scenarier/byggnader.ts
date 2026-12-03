@@ -11,7 +11,7 @@ import { iSangen } from '../../ui/stalle';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, nyInvanare, medBank, medHus, rovarGang, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
+import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
 
 SCENARIER.byggnader = {
   text: 'Varje sorts byggnad är en rad i ett register med behov och vikt. Byn bygger för det mest akuta behovet, faror först: den som saknar tak över huvudet får en sovsal',
@@ -2652,7 +2652,7 @@ SCENARIER.mitten = {
 SCENARIER.mittenstation = {
   text: 'Steg 9.4.8: hur mycket varje station används räknas. Att flytta en station ute som en helhet är ett projekt, värt hur mycket den används gånger hur mycket närmare den nya platsen ligger husen och lagren, och en station som står ensam långt bort flyttas närmare',
   kor: () => {
-    const { stationFlyttTimme, stationFlyttVal, stationFlytta, projektVarde, flyttaStation, storlekAv: st, stationBrukad } = SIM;
+    const { stationFlyttTimme, projektVarde, flyttaStation, storlekAv: st, stationBrukad } = SIM;
     const s = createState(1, START); klockan(s); tandEld(s);
     byggare(s); planBuild(s); byggKlart(s);
     const t = medBank(s, 'stenhuggarplats'), m = bynsMitt(s);
@@ -2661,15 +2661,19 @@ SCENARIER.mittenstation = {
     if (!langt) return [['en plats långt bort för stationen', false]];
     const d = () => { const { w, h } = st(t); return Math.hypot(t.x + w / 2 - m.x - 0.5, t.y + h / 2 - m.y - 0.5); };
     stationFlyttTimme(s);
-    const oanvand = stationFlyttVal(s);
+    const oanvand = !!(t.flytt || t.isar);
     for (let i = 0; i < 30; i++) stationBrukad(s, t);
     stationFlyttTimme(s);
-    const v = stationFlyttVal(s), varde = projektVarde(s, 'stationFlytt'), fore = d();
-    const flyttad = stationFlytta(s), efter = d();
+    // målet (steg 16.1.159): bäras närmare när någon orkar den, annars plockas isär och byggas på nytt
+    const mal = t.flytt?.skal ?? t.isar, varde = projektVarde(s, 'flytta'), fore = d(), sten0 = SIM.amountOf(s, 'sten');
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, u = SIM.PROJEKT.flytta.uppgift(s, p);
+    if (u) { p.task = { act: u.act, phase: 'go', tx: u.spot!.x, ty: u.spot!.y, until: s.now + SIM.HOUR, arbTid: (u.min ?? 2) * SIM.MIN, carry: 0, why: u.text, ref: u.ref } as SIM.Task; }
+    korTills(s, () => !s.people.some(q => q.task?.ref === t.id || q.task?.station === t), 2 * 3600, () => { for (const q of SIM.living(s)) if (q !== p && (q.task?.act === 'baraStation' || q.task?.act === 'taIsar')) q.task = undefined; });
+    const borta = !SIM.stationerOf(s).includes(t), efter = d();
     return [
-      [`en station som ingen använder flyttas inte (${oanvand ? 'flyttas' : 'står kvar'})`, !oanvand],
-      [`en station som används mycket och står långt bort är värd att flytta (${varde.toFixed(3)})`, !!v && v.t === t && varde > 0],
-      [`efter flytten står den närmare byns mitt (${fore.toFixed(1)} → ${efter.toFixed(1)} rutor)`, flyttad && efter < fore],
+      [`en station som ingen använder får inget mål (${oanvand ? 'mål' : 'står kvar'})`, !oanvand],
+      [`en station som används mycket och står långt bort får målet ${mal ?? 'inget'} och är värd att flytta (${varde.toFixed(3)})`, (mal === 'narmare') && varde > 0],
+      [`efter arbetet (${u?.act ?? 'ingen uppgift'}) står den närmare byns mitt (${fore.toFixed(1)} → ${efter.toFixed(1)} rutor), eller är isärtagen med hälften av materialet tillbaka (${borta}, sten ${sten0} → ${SIM.amountOf(s, 'sten')})`, !!u && (u.act === 'baraStation' ? !borta && efter < fore : borta && SIM.amountOf(s, 'sten') > sten0)],
     ];
   },
 };

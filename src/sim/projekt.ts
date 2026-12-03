@@ -1,6 +1,6 @@
 import { PAB, pabudGanger } from './styre';
 import { arVapen } from './lagervapen';
-import { han } from './ord';
+import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
 import { eldForst, narmasteEld, woodDays } from './eld';
 import { eldKan } from './stationseld';
@@ -37,7 +37,7 @@ import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT } from './recept';
 import { forsokSaknar, knows } from './teknik';
 import { foodDays } from './ekonomi';
-import { STATION, redskapVidAct, kanGoras, stationSomFattas, stationDef, stationFlyttVal, stationFor, verktygVid, vidStation } from './stationer';
+import { STATION, redskapVidAct, kanGoras, stationSomFattas, stationDef, stationerOf, flyttBrist, flyttJobb, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
 import { bedTile, soverIBadd } from './byggnader';
 import { LJUS, LJUSSORTER, UPPSATT, friFackla, friLjus, ljusPlatser, morkStalle, tommaLampor } from './ljus';
 import { ALDER, ageOf, enTill, living } from './folk';
@@ -305,14 +305,23 @@ export const PROJEKT: Record<string, ProjektDef> = {
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && leraBrist(s) > 0 && enTill(s, 'lera', p) && !!leraPlats(s),
     uppgift: (s, p) => { const at = leraPlats(s); return at && { act: 'lera', text: 'Gräver lera vid stranden.', min: LERA.max, tool: freeTools(s, p, 'benspade') > 0 ? 'benspade' : undefined, spot: at }; },
   },
-  // en station ute flyttas närmare dem som använder den (steg 9.4.8, stationer.ts)
-  stationFlytt: {
-    namn: 'Flytta en station', vikt: PROJEKT_TAL.stationFlytt, skal: 'En station står långt från dem som använder den',
-    brist: s => { const v = stationFlyttVal(s); return v ? Math.min(1, v.vinst / STATION.flyttFull) : 0; },
-    kostnad: () => STATION.flyttMin / 60 * ARBETE,
-    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && !!stationFlyttVal(s) && enTill(s, 'flyttStation', p),
-    uppgift: s => { const v = stationFlyttVal(s); return v && { act: 'flyttStation', text: `Flyttar ${stationDef(v.t.k)?.namn.toLowerCase() ?? 'en station'} närmare husen och lagren.`, min: STATION.flyttMin, spot: vidStation(v.t) }; },
+  // en station eller möbel som ska stå någon annanstans bärs dit, eller plockas isär om den är för tung (steg 16.1.159, stationer.ts):
+  // målen sätts av systemen som vill ha den där (FLYTTSKAL), och värdet är skälets. Kostnaden är bärandet, eller isärtagningen och
+  // ett nytt bygge för en tung (steg 9.4.8)
+  flytta: {
+    namn: 'Flytta en station', vikt: PROJEKT_TAL.stationFlytt, skal: 'En station eller möbel står där den inte ska stå',
+    brist: s => flyttBrist(s),
+    kostnad: s => { const j = stationerOf(s).find(t => t.flytt || t.isar); const d = j && stationDef(j.k); return d && j!.isar ? (d.min / 2 + d.min) / 60 * ARBETE : 2 * STATION.lyftMin / 60 * ARBETE; },
+    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && !p.gast && !!flyttJobb(s, p),
+    uppgift: (s, p) => {
+      const j = flyttJobb(s, p), d = j && stationDef(j.t.k);
+      if (!j || !d) return undefined;
+      const namn = bestamd(d.namn, d.ett)[1];
+      return j.isar ? { act: 'taIsar', text: `Plockar isär ${namn}, eftersom ${d.ett ? 'det' : 'den'} ${FLYTTSKAL[j.t.isar!].text}.`, min: d.min / 2, spot: vidStation(j.t), ref: j.t.id }
+        : { act: 'baraStation', text: `Bär ${namn}, eftersom ${d.ett ? 'det' : 'den'} ${FLYTTSKAL[j.t.flytt!.skal].text}.`, min: STATION.lyftMin, spot: vidStation(j.t), ref: j.t.id };
+    },
   },
+
   // träden på en lagerplats eller ett fält i skogen fälls först (steg 3.6.9, skog.ts), med en yxa; de blir trä
   rojning: {
     namn: 'Röjning', vikt: PROJEKT_TAL.rojning, skal: 'Träd står där byn vill ha en lagerplats eller ett fält',

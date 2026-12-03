@@ -26,7 +26,7 @@ import { personHand } from './personlogg';
 import { hamtaForst, hamtat, taMed } from './hamtning';
 import { sorgTimme } from './liv';
 import { lagerIStraket } from './strak';
-import { lagerIHagen } from './lager';
+import { lagerIHagen, stationKrok } from './lager';
 import { angIVagen, angMark } from './slatter';
 import { tamFaraSteg } from './djurflykt';
 import { hoRegn } from './vattenho';
@@ -150,7 +150,7 @@ import { och } from './ord';
 import { stepPynt } from './pynt';
 import { banerTimme } from './baner';
 import { glomByten, stadaByten } from './byte';
-import { stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, stationFlytta, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
+import { baraFramme, baraKlar, isarKlar, slappStation, stationById, stationFlyttTimme, stationFor, kvVid, slitRedskapVid, finishStation, finishTillbehor, stationAt, stationRutor, stepStationer, tillbehorVarme, tillbehorVila, workStation, vidBordet } from './stationer';
 import { forbrukTimme, forradAv, materialTak, underBuffert, villHaAv, ostKrok, fangKrokForrad } from './forradsmal';
 import { notis } from './notiser';
 import { stepKrukor } from './kruka';
@@ -419,7 +419,9 @@ MEDAN.station = workStation; KLAR.station = finishStation; // en station som byg
 KLAR.tillbehor = finishTillbehor; // ett tillbehör till en möbel (stationer.ts)
 KLAR.dorr = finishDorr; // en dörr i en öppning (bygg.ts)
 KLAR.uppsatt = (s, p, t) => finishUppsatt(s, p, t);
-KLAR.flyttStation = s => { stationFlytta(s); }; // en station ute närmare dem som använder den (stationer.ts, steg 9.4.8)
+KLAR.baraStation = (s, p, t) => baraKlar(s, p, t); // möbeln lyfts, och ställs ner vid målet (stationer.ts, steg 16.1.159)
+KLAR.taIsar = (s, p, t) => isarKlar(s, p, t); // en station plockas isär (steg 16.1.159)
+stationKrok.slapp = slappStation; // möbeln ställs ner när bäraren avbryts (lager.ts)
 KLAR.bryta = (s, p, t) => { stenBruten(s, p, t); wearUsed(s, p, 1); }; // byggstenen läggs i en hög vid berget (byggsten.ts, steg 10.10.5), och järnhackan slits för varje sten (steg 12.5.4)
 KLAR.lera = leraGravd; // leran läggs i en hög där den grävdes (lera.ts, steg 9.4.10)
 KLAR.plockaMossa = mossaPlockad; // mossan läggs i en hög där den plockades (mossa.ts, steg 12.1.6)
@@ -442,6 +444,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   varda: lamnaAv, // hemma med den som bars (halsa.ts)
   vatten: vattenFram, // vattnet i säcken till den som inte kan gå (torst.ts)
   barmat: matFram, // maten till fången (fangelse.ts, steg 11.12.2)
+  baraStation: (s, p, t) => baraFramme(s, p, t), // framme med möbeln (steg 16.1.159)
   tomma_latrin: (s, p) => { const k = burenKruka(s, p); if (k) { k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); } p.task = undefined; }, // krukan tillbaka i fängelset (steg 16.1.155)
   stoppa: stoppaFram, // framme vid fängelsets dörr när fången slår på den (fangelse.ts, steg 11.12.5)
   slacka: slackaFram, // vattnet i säcken på elden (brand.ts)

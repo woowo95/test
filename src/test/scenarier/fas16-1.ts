@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, utanWebblasare, klockan, kor, korTills, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { readFileSync } from 'node:fs';
@@ -1490,6 +1490,58 @@ SCENARIER.stationsvikt = {
       [`alla ${rader.length} rader har en vikt över 0${utan.length ? ` (utan: ${utan.join(', ')})` : ''}`, !utan.length],
       [`halmbädden (${v('halmbadd')} kg) och kistan (${v('kista')} kg) väger högst vad en normalstark vuxen orkar (${normal.toFixed(1)} kg)`, v('halmbadd') <= normal && v('kista') <= normal],
       [`slöjdbänken (${v('flatarbank')} kg), härden (${v('harden')} kg) och bryggkaret (${v('bryggkar')} kg) väger mer än den starkaste orkar (${stark.toFixed(1)} kg)`, ['flatarbank', 'harden', 'bryggkar'].every(k => v(k) > stark)],
+    ];
+  },
+};
+
+SCENARIER.flytt = {
+  text: 'Steg 16.1.159: en station eller möbel byter bara ruta när någon arbetar med den. En halmbädd med ett mål bärs dit av en vuxen som orkar den; en slöjdbänk som ingen orkar plockas isär och hälften av materialet kommer tillbaka; den som bär en halmbädd och avbryts släpper den på marken, målet står kvar och en annan bär den sedan.',
+  kor: () => {
+    const s = SIM.createState(4, START); klockan(s);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), [a, b] = vuxna;
+    if (!a || !b) return [['två vuxna i byn', false]];
+    for (const q of vuxna) q.pot.styrka = 15;
+    const utanMal = () => { for (const t of SIM.stationerOf(s)) { t.flytt = undefined; t.isar = undefined; } };
+    const fri = (t: SIM.Station) => iRing({ x: t.x, y: t.y }, 3, 9, 24, (x, y) => { const { w, h } = SIM.storlekAv(t); for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) if (!SIM.ledig(s, x + dx, y + dy) || SIM.bitAt(s, x + dx, y + dy)) return undefined; for (let ry = -1; ry <= h; ry++) for (let rx = -1; rx <= w; rx++) if (SIM.paStrak(s, x + rx, y + ry)) return undefined; return { x, y }; }); // inte på eller vid en stig, som kan bli en annan när byn lever
+    const ge = (p: SIM.Person, t: SIM.Station) => { const u = SIM.PROJEKT.flytta.uppgift(s, p); if (!u || u.ref !== t.id) return false; p.task = { act: u.act, phase: 'go', tx: u.spot!.x, ty: u.spot!.y, until: s.now + SIM.HOUR, arbTid: (u.min ?? 2) * SIM.MIN, carry: 0, why: u.text, ref: u.ref } as SIM.Task; return true; };
+    // ingen station byter ruta utan arbete: varje flytt räknas i stationBuren
+    const plats = new Map<number, string>(), utanArbete: string[] = [];
+    const vakt = () => { const n = (s.stat?.stationBuren ?? 0) + (s.stat?.stationSlappt ?? 0); for (const t of SIM.stationerOf(s)) { const k = `${t.x},${t.y}|${n}`, f = plats.get(t.id); if (f && f.split('|')[0] !== k.split('|')[0] && f.split('|')[1] === String(n)) utanArbete.push(t.k); plats.set(t.id, k); } };
+    // 1. halmbädden bärs till målet
+    utanMal();
+    const badd = medBank(s, 'halmbadd'), mal = fri(badd);
+    if (!mal) return [['en ledig plats nära halmbädden', false]];
+    SIM.stationMal(s, badd, mal, 'agare');
+    const gavs = ge(a, badd);
+    const tid1 = korTills(s, () => SIM.stationerOf(s).includes(badd) && !badd.flytt && !a.task?.station, 2 * 3600, vakt), slut1 = `${tid1} s, ${a.name} ${a.task?.act ?? 'inget'}, mål ${JSON.stringify(badd.flytt)}`;
+    const framme = badd.x === mal.x && badd.y === mal.y;
+    // 2. slöjdbänken är för tung: den plockas isär och hälften av materialet kommer tillbaka
+    utanMal();
+    const bank = medBank(s, 'flatarbank'), bankMal = fri(bank), av = Object.entries(SIM.stationDef('flatarbank')!.av).find(([, n]) => Math.floor(n * SIM.HUS.rivTillbaka) > 0)!;
+    if (bankMal) SIM.stationMal(s, bank, bankMal, 'agare');
+    const isar = !!bank.isar && !bank.flytt, fore = SIM.amountOf(s, av[0]);
+    ge(b, bank);
+    korTills(s, () => !SIM.stationerOf(s).includes(bank), 2 * 3600, vakt);
+    const tillbaka = SIM.amountOf(s, av[0]) - fore;
+    // 3. bäraren avbryts (en varg): bädden släpps på marken, målet står kvar, och en annan bär den
+    utanMal();
+    const badd2 = medBank(s, 'halmbadd'), mal2 = fri(badd2);
+    if (!mal2) return [['en ledig plats nära den andra halmbädden', false]];
+    SIM.stationMal(s, badd2, mal2, 'agare');
+    ge(a, badd2);
+    korTills(s, () => a.task?.station === badd2, 3600, vakt);
+    const lyft = a.task?.station === badd2;
+    SIM.avbryt(s, a); a.task = undefined;
+    const slappt = SIM.stationerOf(s).includes(badd2) && !!badd2.flytt;
+    const forsteBar = s.log.length;
+    ge(b, badd2);
+    korTills(s, () => !badd2.flytt && !b.task?.station && SIM.stationerOf(s).includes(badd2), 2 * 3600, () => { vakt(); if (a.task?.act === 'baraStation') a.task = undefined; });
+    const avB = s.log.slice(forsteBar).some(l => / bar halmbädden/.test(l.text) && !l.text.startsWith(`${a.name} `)); // en annan än den som avbröts
+    return [
+      [`halmbädden får uppgiften (${gavs}) och står på målet efter arbetet (${badd.x},${badd.y} mot ${mal.x},${mal.y}; ${slut1})`, gavs && framme],
+      [`slöjdbänken (${SIM.viktAv(bank)} kg) får målet isär (${isar}) och ger ${tillbaka} ${av[0]} tillbaka (hälften av ${av[1]})`, isar && tillbaka === Math.floor(av[1] * SIM.HUS.rivTillbaka)],
+      [`den andra halmbädden lyfts (${lyft}), släpps med målet kvar när bäraren avbryts (${slappt}) och bärs sedan av en annan (${avB}, ${badd2.x},${badd2.y} mot ${mal2.x},${mal2.y})`, lyft && slappt && avB && badd2.x === mal2.x && badd2.y === mal2.y],
+      [`ingen station byter ruta utan arbete${utanArbete.length ? ` (${utanArbete.join(', ')})` : ''}`, !utanArbete.length],
     ];
   },
 };

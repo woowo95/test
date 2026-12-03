@@ -28,6 +28,7 @@ import { balans } from './balans';
 import { vidElden } from './eldflytt';
 import { notis } from './notiser';
 import { tjarFaktor } from './tjarlatt';
+import { stationAt } from './stationer';
 import { ambete } from './styre';
 import { vittnen } from './rykten';
 
@@ -142,6 +143,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (lagerIVagen(s, b)) continue; // sakerna i den gamla lagerplatsen bärs ut först (steg 8.1.15)
     if (s.flod && iVattnetNu(s, b.y * W + b.x)) continue; // där vattnet står byggs och lagas inget förrän det sjunkit undan (flod.ts)
     if (taken.has(b.id) || b.k === 'oppning' || !bitFri(s, b)) continue;
+    { const st = stationAt(s, b.x, b.y); if (st && (st.flytt || st.isar)) continue; } // en station som ska bäras undan står kvar på rutan (steg 16.1.159)
     const M = MATERIAL[b.m], repair = b.b >= 1;
     if (repair && b.c >= BYGG.laga) continue;
     if (M.tek && !knows(p, M.tek)) continue;

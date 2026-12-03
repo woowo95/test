@@ -14,8 +14,8 @@ import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
-import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, rivStation, stangerIn, stationDef, stationRutor, stationerOf, uteStation } from './stationer';
-import { artikel, enOrd, heltOrd, stor, tal, husIMening } from './ord';
+import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
+import { artikel, heltOrd, stor, tal, husIMening } from './ord';
 import { knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf } from './lager';
 import { tingOf } from './agande';
@@ -988,7 +988,7 @@ function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
   housesOf(s).push(hus); touch(s);
   // (torkhuset byggs runt torkställningarna, steg 9.2.137: det som står innanför väggarna står kvar)
   const innanfor = (t: Station) => !!row.omkring && delarAv(t).every(q => q.x > f.x && q.y > f.y && q.x + q.w < f.x + f.w && q.y + q.h < f.y + f.h);
-  for (const t of stationerI(s, f.x, f.y, f.w, f.h)) if (!innanfor(t)) rivUtanfor(s, t, f) || rivStation(s, t, `${stor(enOrd(stationDef(t.k)!))} ${stationDef(t.k)!.namn.toLowerCase()} revs för ${husIMening(hus.namn)}.`); // det som stod ute där huset ska stå (steg 10.2.77)
+  for (const t of stationerI(s, f.x, f.y, f.w, f.h)) if (!innanfor(t)) rivUtanfor(s, t, f) || flyttUrVagen(s, t); // det som stod ute där huset ska stå (steg 10.2.77)
   if (row.omkring) for (const z of zonesOf(s)) if (z.hus === undefined && z.x > f.x && z.y > f.y && z.x + z.w < f.x + f.w && z.y + z.h < f.y + f.h) z.hus = hus.id; // vedboden byggs runt lagerplatsen (steg 9.2.137)
   lagerUrVagen(s, f, hus);
   if (f.ny) s.fire.flytt = { x: f.ny.x, y: f.ny.y, varfor: 'plats' };
@@ -1009,7 +1009,7 @@ export function byggUt(s: State, f: Forslag, by: Person, forb: boolean) {
   for (const a of f.ritning) bitsOf(s).push({ id: s.nextBit++, x: a.x, y: a.y, k: MATERIAL[a.m].k, m: a.m, b: a.m === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: h.id, ...(forb ? { forb: 1 as const } : {}) });
   h.ut = { x: f.x, y: f.y, w: f.w, h: f.h, oppnas: f.oppnas.map(a => [a.x, a.y, a.m]) };
   // det som står ute där den nya delen ska stå rivs, som för ett nytt hus (steg 10.2.77)
-  for (const t of stationerI(s, f.x, f.y, f.w, f.h)) rivUtanfor(s, t, f) || rivStation(s, t, `${stor(enOrd(stationDef(t.k)!))} ${stationDef(t.k)!.namn.toLowerCase()} revs för att ${husIMening(h.namn)} byggdes ut.`);
+  for (const t of stationerI(s, f.x, f.y, f.w, f.h)) rivUtanfor(s, t, f) || flyttUrVagen(s, t); // bärs undan eller plockas isär (steg 16.1.159)
   touch(s); lagerUrVagen(s, f, h);
   // en öppning i den gamla väggen redan nu, så att ingen blir instängd i den nya delen (den blir golv som resten sist)
   if (!f.ritning.some(a => a.m === 'oppning') && f.oppnas.length) {

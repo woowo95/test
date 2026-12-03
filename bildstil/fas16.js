@@ -287,3 +287,74 @@
     ], 3),
   ] });
 })();
+
+// ---------- steg 16.1.159: en möbel som bärs ----------
+// Den som flyttar en möbel (baraStation) bär den med båda händerna. Bybon är mannen ur 7.1 (BYBO), 14 × 20 punkter:
+// huvudet rad 1–6, bålen 7–12, benen 13–18, bålen x 4–9 och armarna x 2 och 11. Möbeln läggs som punkter på figuren:
+// bakom (syns bara utanför figuren), over (ovanpå) och pa (bara på figuren, som ett rep över bröstet). Västerut är
+// sidan speglad, som kartfiguren. Varje version visar halmbädden och kistan i alla fyra riktningar på gräset.
+(() => {
+  const { gras } = window.F7;
+  const RIKT = ['sida', 'vast', 'fram', 'bak'];
+  const LEG = { Y: 'senap3', y: 'senap2', u: 'senap1', J: 'jord2', j: 'jord1', G: 'jord3', a: 'skiffer2', r: 'jord3' };
+  const fg = (P, s) => P.i(s.slice(0, -1), +s.slice(-1));
+  const spr = (rader, dx, dy, spegel) => { const ut = []; rader.forEach((r, y) => [...r].forEach((ch, x) => { if (LEG[ch]) ut.push([spegel ? 13 - (dx + x) : dx + x, dy + y, LEG[ch]]); })); return ut; };
+  // möblerna
+  const M = {
+    baddLigg: ['YyYYyYyYYyYy', 'yYuyYYuYyYuY', 'JJJJJJJJJJJJ'],
+    baddStaFram: ['JJJJJJJJ', 'JYyYYyYJ', 'JyYuyYyJ', 'JYyYYuYJ', 'JyYyYyYJ', 'JYuYyYyJ', 'JyYYyYuJ', 'JYyYuyYJ', 'JyYyYYyJ', 'JJJJJJJJ'],
+    baddStaSida: ['JJJ', 'JYJ', 'JyJ', 'JYJ', 'JuJ', 'JYJ', 'JyJ', 'JYJ', 'JyJ', 'JJJ'],
+    rulleLang: ['.yYyYrYyYYyrYyY.', 'yYuyYryYuyYryYuy', 'YyYYyrYyYyYrYyYu', '.uyuyruyuyuruyu.'],
+    rulleAnde: ['.yY.', 'yuYy', 'YYuy', '.yY.'],
+    kistaFram: ['jjjjjjjjjj', 'jGGGGGGGGj', 'jaaaaaaaaj', 'jJJJaaJJJj', 'jJJJJJJJJj', 'jJJJJJJJJj', 'jjjjjjjjjj'],
+    kistaSida: ['jjjjjjj', 'jGGGGGj', 'jaaaaaj', 'jJJJJJj', 'jJJJJJj', 'jJJJJJj', 'jjjjjjj'],
+    kistaRygg: ['jjjjjjjjjj', 'jGrGGGGrGj', 'jaraaaaraj', 'jJrJJJJrJj', 'jJrJJJJrJj', 'jJrJJJJrJj', 'jJrJJJJrJj', 'jjrjjjjrjj'],
+    kistaRyggSida: ['jjjjj', 'jGGGj', 'jaaaj', 'jJJJj', 'jJJJj', 'jJJJj', 'jJJJj', 'jjjjj'],
+  };
+  // var möbeln sitter, i varje version och riktning: { bakom, over, pa }; hander: handens punkter läggs över möbeln
+  const handPkt = (r, y) => r === 'fram' ? [[2, y], [11, y]] : r === 'bak' ? [] : [[r === 'vast' ? 3 : 10, y]];
+  const VERS = [
+    { arm: 'bara', text: 'Lågt i händerna framför sig: halmbädden plant och kistan i höftens höjd, så att bålen och ansiktet syns. Bakifrån skymmer kroppen möbeln och bara kanterna sticker ut.',
+      lagg: (sak, r) => {
+        const sp = r === 'vast';
+        if (sak === 'badd') return r === 'sida' || r === 'vast' ? { over: spr(M.baddLigg, 8, 9, sp) } : r === 'fram' ? { over: spr(M.baddLigg, 1, 9) } : { bakom: spr(M.baddLigg, 1, 9) };
+        return r === 'sida' || r === 'vast' ? { over: spr(M.kistaSida, 8, 8, sp) } : r === 'fram' ? { over: spr(M.kistaFram, 2, 8) } : { bakom: spr(M.kistaFram, 2, 8) };
+      } },
+    { arm: 'bara', hander: true, text: 'Högt mot bröstet i famnen: halmbädden på högkant och kistan uppe vid hakan, så att den täcker bålen och händerna syns vid sidorna. Tydligast att något tungt bärs.',
+      lagg: (sak, r) => {
+        const sp = r === 'vast';
+        if (sak === 'badd') return r === 'sida' || r === 'vast' ? { over: spr(M.baddStaSida, 9, 5, sp) } : r === 'fram' ? { over: spr(M.baddStaFram, 3, 6) } : { bakom: spr(M.baddStaFram, 3, 6) };
+        return r === 'sida' || r === 'vast' ? { over: spr(M.kistaSida, 8, 6, sp) } : r === 'fram' ? { over: spr(M.kistaFram, 2, 6) } : { bakom: spr(M.kistaFram, 2, 6) };
+      } },
+    { arm: 'bara', rep: true, text: 'På ryggen: halmbädden rullad och bunden tvärs över axlarna, kistan på ryggen i ett rep som händerna håller i framför bröstet. Framifrån syns möbeln över axlarna, bakifrån hela.',
+      lagg: (sak, r) => {
+        const sp = r === 'vast', rep = r === 'fram' ? spr(['r....r', 'r....r', 'r....r'], 4, 7) : [];
+        if (sak === 'badd') return r === 'sida' || r === 'vast' ? { bakom: spr(M.rulleAnde, 1, 6, sp) } : r === 'fram' ? { bakom: spr(M.rulleLang, -1, 5), pa: rep } : { over: spr(M.rulleLang, -1, 5) };
+        return r === 'sida' || r === 'vast' ? { bakom: spr(M.kistaRyggSida, 0, 4, sp) } : r === 'fram' ? { bakom: spr(M.kistaFram, 2, 3), pa: rep } : { over: spr(M.kistaRygg, 2, 4) };
+      } },
+  ];
+  // kartfiguren med möbeln; konturen läggs runt möbeln där den sticker ut utanför figuren
+  function figur(B, P, F, x0, y0, { bakom = [], over = [], pa = [] }, hander) {
+    if (!F) return;
+    const K = 8, W = F.w + 2 * K, H = F.h + 2 * K, g = new Array(W * H).fill(-1), fig = new Array(W * H).fill(false), egen = new Array(W * H).fill(false);
+    const i = (x, y) => (y + K) * W + x + K, inne = (x, y) => x >= -K && y >= -K && x < F.w + K && y < F.h + K;
+    for (const [x, y, c] of bakom) if (inne(x, y)) { g[i(x, y)] = fg(P, c); egen[i(x, y)] = true; }
+    for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) { const c = F.px[y * F.w + x]; if (c >= 0) { g[i(x, y)] = c; fig[i(x, y)] = true; egen[i(x, y)] = false; } }
+    for (const [x, y, c] of over) if (inne(x, y)) { g[i(x, y)] = fg(P, c); if (!fig[i(x, y)]) egen[i(x, y)] = true; else fig[i(x, y)] = false; }
+    for (const [x, y, c] of pa) if (inne(x, y) && fig[i(x, y)] && F.px[y * F.w + x] !== fg(P, 'kol0')) g[i(x, y)] = fg(P, c);
+    const ut = g.slice(), kol = fg(P, 'kol0');
+    for (let y = -K; y < F.h + K; y++) for (let x = -K; x < F.w + K; x++) if (g[i(x, y)] < 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inne(x + dx, y + dy) && egen[i(x + dx, y + dy)])) ut[i(x, y)] = kol;
+    if (hander && F.hand) { const hc = F.px[F.hand[1] * F.w + F.hand[0]]; for (const [x, y] of hander) ut[i(x, y)] = hc; }
+    for (let y = -K; y < F.h + K; y++) for (let x = -K; x < F.w + K; x++) { const c = ut[i(x, y)]; if (c >= 0) B.satt(x0 + x, y0 + y, c); }
+    for (let x = 3; x < F.w - 3; x++) B.morka(x0 + x, y0 + F.h); // skuggan under fötterna
+  }
+  const SW = 36, SH = 34, w = 4 * SW + 4, h = 2 * SH + 4;
+  const kort = v => ({ text: v.text, w, h, rita: (B, P) => {
+    gras(B, 0, 0, w, h);
+    ['badd', 'kista'].forEach((sak, rad) => RIKT.forEach((r, n) => {
+      const F = window.BYBO ? window.BYBO(1, r, 'sta', v.arm, null) : null;
+      figur(B, P, F, 2 + n * SW + 7, 4 + rad * SH + 9, v.lagg(sak, r), v.hander && sak === 'kista' || v.hander && r === 'fram' ? handPkt(r, 9) : null);
+    }));
+  } });
+  VAL.push({ id: 'f16_bara_mobel', namn: 'En möbel som bärs', typ: 'tre', slag: [], vad: 'Steg 16.1.159: hur en kolonist ser ut när hen flyttar en möbel, med båda händerna och armarna i läget bära. Överst halmbädden, nederst kistan, i alla fyra riktningar: österut, västerut, framifrån och bakifrån. I dag ritas möbelns egen bild förminskad (7 punkter) vid handen (platshållare).', versioner: VERS.map(kort) });
+})();
