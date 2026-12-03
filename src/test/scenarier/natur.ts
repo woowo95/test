@@ -1138,7 +1138,7 @@ SCENARIER.utkant = {
 
 SCENARIER.latriner = {
   lang: true,
-  text: 'Latrinerna efter antalet (steg 13.8.17): byn vill ha en latrin per åtta invånare, avrundat uppåt, i stället för att väntan i kön räknas. Den som kommer till en upptagen latrin väntar eller går till en annan, och en latrin som inte använts på länge växer igen. En by med 18 invånare under 5 dygn (5 år i spelet) har 3 latriner',
+  text: 'Latrinerna efter antalet (steg 13.8.17): byn vill ha en latrin per åtta invånare, avrundat uppåt, i stället för att väntan i kön räknas. Den som kommer till en upptagen latrin väntar eller går till en annan, och en latrin som inte använts på länge växer igen. En by med 18 invånare har 3 latriner när de projekt som gick före latrinen är byggda (steg 16.1.124), inom 15 dygn (15 år i spelet)',
   kor: () => {
     const s = testBy(15, b => living(b).length >= 15);
     while (living(s).length < 18) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 25);
@@ -1153,12 +1153,21 @@ SCENARIER.latriner = {
     const b1 = brist(1), b3 = brist(3);
     let mest = 0, nadde = false, flest = living(s).length;
     const anv = (v: SIM.State) => SIM.latriner(v).filter(t => SIM.isKlar(t) && (t.fyllt ?? 0) < SIM.STATION.latrinNy).length;
-    kor(s, 5 * 24, v => { const n = SIM.latriner(v).length; if (n > mest) mest = n; if (anv(v) >= 3) nadde = true; flest = Math.max(flest, living(v).length); });
+    // latrinen står efter andra projekt i prioriteringen (steg 16.1.124): scenariot ger byn högst 15 dygn att få tre latriner, och
+    // säger när de projekt som gick före var byggda (deras brist borta en gång; en del, som facklorna, har alltid en brist). Spelet ändras inte
+    const fore = (() => { const l = SIM.projekt(s).filter(x => x.brist > 0).sort((a, b) => b.varde - a.varde).map(x => x.k), i = l.indexOf('latrin'); return new Set(i < 0 ? [] : l.slice(0, i)); })();
+    let foreKlart = -1;
+    for (let timme = 1; timme <= 15 * 24 && !nadde; timme++) {
+      kor(s, 1, v => { const n = SIM.latriner(v).length; if (n > mest) mest = n; flest = Math.max(flest, living(v).length); });
+      for (const k of [...fore]) if (SIM.PROJEKT[k]!.brist(s) <= 0) fore.delete(k);
+      if (foreKlart < 0 && !fore.size) foreKlart = timme;
+      if (anv(s) >= 3) nadde = true;
+    }
     // latrinerna byggs efter dem som bor i byn och står kvar när någon dör eller flyttar: gränsen räknas på de flesta under tiden
     const folk = living(s).length;
     return [
       [`18 invånare vill ha tre latriner: med en saknas ${b1.toFixed(2)}, med tre ${b3.toFixed(2)}`, Math.abs(b1 - 2 / 3) < 1e-9 && b3 === 0],
-      [`${folk} invånare (som mest ${flest}): byn hade tre latriner att använda under 5 år (${nadde}), högst ${mest} (${s.stat?.['latriner igenvuxna'] ?? 0} växte igen, ${s.stat?.latrinTomd ?? 0} tömda)`, nadde && mest <= Math.ceil(flest / 8) + 2],
+      [`${folk} invånare (som mest ${flest}): de projekt som gick före latrinen var byggda efter ${foreKlart < 0 ? 'mer än 15 dygn' : `${(foreKlart / 24).toFixed(1)} dygn`}${fore.size ? ` (kvar: ${[...fore].join(', ')})` : ''}; byn hade tre latriner att använda inom 15 dygn (${nadde}), högst ${mest} (${s.stat?.['latriner igenvuxna'] ?? 0} växte igen, ${s.stat?.latrinTomd ?? 0} tömda)`, nadde && mest <= Math.ceil(flest / 8) + 2],
     ];
   },
 };
