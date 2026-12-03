@@ -3,6 +3,7 @@
 import './utc';
 import { korBy } from './kor';
 import { ALDER, HALSA, SKYDD, ageOf, isLight, living, rovarProv, stridProv, lagerProv, gastAv, gastTingOf, radNr, lever, PERIODRADER, type Rovarflock } from '../sim';
+import { rusGrupp } from './strid-rus';
 const [seed, dagar] = process.argv.slice(2).map(Number);
 const rader: Record<string, unknown>[] = [];
 const saren: { rad: Record<string, unknown>; pid: number; t: number }[] = []; // de som lever med sår när striden är slut: förblöder de efteråt?
@@ -30,6 +31,7 @@ stridProv.slut = (s, m) => {
     const st = m.st, vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vaktFran).length;
     const sida = (n: 0 | 1) => st.kampar.filter(k => k.sida === n);
     const per = (n: 0 | 1) => { const k = sida(n); return { n: k.length, folk: k.filter(q => q.pid !== undefined && !q.gast).length, dod: k.filter(q => q.lage === 'dod').length, ger: k.filter(q => q.lage === 'ger').length, flykt: k.filter(q => q.lage === 'flykt' || q.lage === 'borta').length, nere: k.filter(q => q.lage === 'nere').length, skadade: k.filter(q => q.skador.length > 0).length, skador: k.reduce((a, q) => a + q.skador.length, 0), vapen: k.map(q => q.vapen).join(','), skick: k.reduce((a, q) => a + (q.st.skicklighet ?? 0), 0) / Math.max(1, k.length), slag: k.reduce((a, q) => a + (q.slag ?? 0), 0), traffar: k.reduce((a, q) => a + (q.traffar ?? 0), 0) }; };
+    const rusen = [rusGrupp(st, true), rusGrupp(st, false)]; // de med synernas rus och de nyktra (steg 16.1.91)
     const h: Record<string, number> = {};
     for (const x of st.logg) h[x.h] = (h[x.h] ?? 0) + 1;
     const kom = h.kommer ?? 0;
@@ -58,7 +60,7 @@ stridProv.slut = (s, m) => {
     const grader = st.avsikt === 'lek' || st.avsikt === 'brottning' ? [] : st.logg.filter(x => x.h === 'traff').map(x => +(x.g ?? 0).toFixed(3));
     const varst = (k: typeof st.kampar[number]) => +Math.max(0, ...k.skador.map(w => w.g)).toFixed(2), flytt = st.kampar.filter(k => ['flykt', 'borta'].includes(k.lage)).map(k => [varst(k), +k.blod.toFixed(2)]);
     const allvar = st.kampar.filter(k => varst(k) >= 0.2 || k.blod < 0.85).length;
-    const rad = { rena, grader, flytt, allvar, kampar: st.kampar.length, t0: s.now - langd * 1000, t1: s.now, tunga, sort, forsok, slut: [slut(0), slut(1)], efter: 0, dag: +((s.now - s.founded) / 86400000).toFixed(1), orsak, vinnare: st.slut?.vinnare ?? -1, sek: Math.round(st.slut?.t ?? st.t), vuxna, kom, by: per(0), mot: per(1), h, ...(bilder.has(m) ? { bilder: bilder.get(m) } : {}) };
+    const rad = { rena, grader, flytt, allvar, kampar: st.kampar.length, t0: s.now - langd * 1000, t1: s.now, tunga, sort, forsok, slut: [slut(0), slut(1)], efter: 0, dag: +((s.now - s.founded) / 86400000).toFixed(1), orsak, vinnare: st.slut?.vinnare ?? -1, sek: Math.round(st.slut?.t ?? st.t), vuxna, kom, by: per(0), mot: per(1), rusen, h, ...(bilder.has(m) ? { bilder: bilder.get(m) } : {}) };
     for (const x of saren) if (x.t === s.now && !Object.keys(x.rad).length) x.rad = rad;
     rader.push(rad);
 };

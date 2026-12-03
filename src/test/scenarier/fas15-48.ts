@@ -3,6 +3,7 @@ import * as SIM from '../../sim';
 import { START } from '../kor';
 import { SCENARIER, klockan, kor, medBank, nyInvanare, styreTimme, tandEld, vidStack } from './hjalp';
 import type { Person, State } from '../../sim';
+import { laggTill, perSlag, rusGrupp, tomRusgrupp } from '../strid-rus';
 
 // p tar rusmedlet n gånger, från början varje gång (frisk, nykter och med kunskapen kan): svarar med hur ofta hen förgiftades
 function prova(s: State, p: Person, id: SIM.RusmedelId, k: string, kan: number, n: number) {
@@ -413,6 +414,28 @@ SCENARIER.ruslag = {
       [`den som setts ta svampen döms (${forsok} försök, ${t.stat?.straff ?? 0} straff, ${t.stat?.lag_ej_efterlevd ?? 0} ej efterlevd)`, domd],
       [`prästen tar det i synriten utan att det blir ett brott (${ritFri ? 'ja' : 'nej'})`, ritFri],
       [`påbudet Rusmedel gör lusten mindre för den som lyder (${SIM.kortTal(medPabud * 100)} mot ${SIM.kortTal(utanPabud * 100)})`, medPabud < utanPabud * 0.9],
+    ];
+  },
+};
+
+SCENARIER.stridrus = {
+  text: 'Steg 16.1.91: npm run strid visar kämparna med synernas rus mot de nyktra. I strider där någon gått bärsärkagång har raden för ruset färre träffar per slag och färre som flydde än de nyktra',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+    const rus = tomRusgrupp(), nykter = tomRusgrupp();
+    // två mot två, hundra gånger: på byns sida har den ena synernas rus, och den andra sidan är nykter
+    for (let i = 0; i < 100; i++) {
+      const [a, b, c, d] = vuxna;
+      a!.syn = 1; const ka = SIM.personKampe(s, a!, 1, 0, 3, 3); a!.syn = undefined;
+      const kampar = [ka, SIM.personKampe(s, b!, 2, 0, 3, 5), SIM.personKampe(s, c!, 3, 1, 9, 3), SIM.personKampe(s, d!, 4, 1, 9, 5)];
+      const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 12, h: 8, kampar }, 7919 * (i + 1)));
+      laggTill(rus, rusGrupp(st, true)); laggTill(nykter, rusGrupp(st, false));
+    }
+    const fl = (r: typeof rus) => r.flykt / Math.max(1, r.n);
+    return [
+      [`ruset slår sämre: ${SIM.kortTal(perSlag(rus))} träffar per slag mot ${SIM.kortTal(perSlag(nykter))} för de nyktra`, rus.n > 0 && perSlag(rus) < perSlag(nykter)],
+      [`och flyr mer sällan: ${rus.flykt} av ${rus.n} mot ${nykter.flykt} av ${nykter.n}`, fl(rus) < fl(nykter)],
     ];
   },
 };

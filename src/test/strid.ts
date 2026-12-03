@@ -9,11 +9,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { arenan } from './strid-arena';
 import { korJson, pool, seedAv, sek } from './pool';
 import { median } from './nyckeltal';
+import { laggTill, perSlag, tomRusgrupp, type Rusgrupp } from './strid-rus';
 
 const [antal = 24, dagar = 35] = process.argv.slice(2).map(Number);
 const seeds = Array.from({ length: antal }, (_, i) => seedAv(i));
 type Sida = { vapen?: string; n: number; folk: number; dod: number; ger: number; flykt: number; nere: number; skadade: number; skador: number; slag: number; traffar: number };
-type Rad = { rena?: Record<string, [number, number]>; grader: number[]; flytt: [number, number][]; allvar: number; kampar: number; t0: number; t1: number; tunga: number; dag: number; orsak: string; vinnare: number; sek: number; vuxna: number; kom: number; by: Sida; mot: Sida; h: Record<string, number>; sort: string; forsok: Record<string, number>; slut: [string[], string[]]; efter: number };
+type Rad = { rusen?: [Rusgrupp, Rusgrupp]; rena?: Record<string, [number, number]>; grader: number[]; flytt: [number, number][]; allvar: number; kampar: number; t0: number; t1: number; tunga: number; dag: number; orsak: string; vinnare: number; sek: number; vuxna: number; kom: number; by: Sida; mot: Sida; h: Record<string, number>; sort: string; forsok: Record<string, number>; slut: [string[], string[]]; efter: number };
 type Ut = { seed: number; pop: number; rader: Rad[]; anfall?: { n: number; sedd: number; dag: number; dagSedd: number }; vakter: number; larm: string[]; rikt?: number; lager?: number; lagerFolk?: Record<string, number>; gangen?: { ur?: string; namn?: string; vapen?: string[]; n: number; sedd?: number; framme?: number; anfall?: number; dag: boolean; chans?: number; vann?: boolean }[] };
 const t0 = Date.now();
 const git = (k: string) => { try { return execSync(`git ${k}`, { encoding: 'utf8' }).trim(); } catch { return ''; } };
@@ -60,6 +61,13 @@ for (const o of orsaker) {
 }
 // ---------- per sorts strid (steg B.10): hur länge, hur försöken gick och hur de slutade ----------
 const SORTER = ['rövare', 'vargar', 'björnen', 'vildsvinet', 'slagsmål', 'brottning', 'lek', 'annan strid mellan bybor'];
+// kämparna med synernas rus mot de nyktra (steg 15.6.6 och 16.1.91): bärsärkagången gör modigare men slår sämre
+{
+  const g = (i: 0 | 1) => alla.reduce((a, q) => q.rusen ? laggTill(a, q.rusen[i]) : a, tomRusgrupp());
+  const rad = (namn: string, r: Rusgrupp) => console.log(`  ${namn}: ${r.n} kämpar, träffar per slag ${perSlag(r).toFixed(2)} (${r.traffar} av ${r.slag}), flydde ${r.flykt} (${(100 * r.flykt / Math.max(1, r.n)).toFixed(0)} %), gav upp ${r.ger} (${(100 * r.ger / Math.max(1, r.n)).toFixed(0)} %), skador ${r.skador} (${(r.skador / Math.max(1, r.n)).toFixed(1)} per kämpe)`);
+  console.log('\nRUSET I STRIDEN (steg 15.6.6; bybor och gäster med synernas rus mot de nyktra, i alla strider)');
+  rad('med synernas rus', g(0)); rad('nyktra', g(1));
+}
 const SLUT = ['flydde', 'drog sig undan', 'gav upp', 'för skadad', 'dog direkt', 'förblödde', 'skildes åt', 'står'];
 console.log('\nPER SORTS STRID (de som förlorade eller lämnade striden; står = slogs till slutet)');
 for (const o of SORTER) {
