@@ -1,3 +1,4 @@
+import { nyFlikOverst } from './rulla';
 import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf } from '../sim';
 import { iconImg } from '../ikoner';
 import { eld } from './flikar/eld';
@@ -80,7 +81,7 @@ export function stang(sida: 'v' | 'h' | 'r') {
 }
 
 // en panel och det som senast skrevs i den: är det samma skrivs det inte om (markering, musen över och fokus står kvar)
-interface Sida { el: HTMLElement; body: HTMLElement; html: string; musOver: boolean }
+interface Sida { el: HTMLElement; body: HTMLElement; html: string; musOver: boolean; vy?: string } // vy = fliken som visas (steg 16.1.24)
 const SIDOR: Record<'v' | 'h' | 'r', Sida> = {
   v: { el: $('vPanel'), body: $('vBody'), html: '', musOver: false },
   h: { el: $('hPanel'), body: $('panelBody'), html: '', musOver: false },
@@ -99,6 +100,7 @@ function placeraRuta() {
 }
 function skriv(sd: Sida, id: FlikId | undefined, force: boolean) {
   sd.el.hidden = !id;
+  nyFlikOverst(sd, id); // en annan flik börjar överst, före kontrollen av force (steg 16.1.24, rulla.ts)
   if (!id) { sd.html = ''; return; }
   if (!force && (ui.busy || performance.now() - ui.lastPointer < 800 || sd.musOver)) return;
   if (!force && sd.body.contains(document.activeElement) && document.activeElement?.matches('input[type="text"]')) return; // den som skriver i rutan (steg 12.1.41) blir inte avbruten

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
+import { nyFlikOverst } from '../../ui/rulla';
 import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
 import { skapad } from '../../ui/utseende';
@@ -232,5 +233,22 @@ SCENARIER.bortaar = {
     const ar = SIM.kalender(s, t).ar, st = bortaBerattelse(s, { fran, fodda: 0, doda: 0 } as never);
     const dar = st.find(x => x.includes(text)) ?? '', forra = st.find(x => x.includes(`år ${ar - 1}`)) ?? '';
     return [[`händelsen år ${ar} står i årets stycke och inte under år ${ar - 1}`, dar.includes(`år ${ar}`) && !forra.includes(text)]];
+  },
+};
+
+SCENARIER.flikoverst = {
+  text: 'Steg 16.1.24: en ny flik börjar överst. Panelen minns vilken flik den visar, och när en annan flik öppnas nollställs rullningen före kontrollen av force; samma flik som skrivs om behåller rullningen',
+  kor: () => {
+    const sd: { vy?: string; body: { scrollTop: number } } = { body: { scrollTop: 0 } };
+    nyFlikOverst(sd, 'seder'); sd.body.scrollTop = 640; // Seder öppnas och rullas ner
+    nyFlikOverst(sd, 'seder'); const samma = sd.body.scrollTop;
+    nyFlikOverst(sd, 'statistik'); const ny = sd.body.scrollTop;
+    const panel = readFileSync(new URL('../../ui/panel.ts', import.meta.url), 'utf8');
+    const fore = panel.indexOf('nyFlikOverst(sd, id)'), force = panel.indexOf('if (!force && (ui.busy');
+    return [
+      [`samma flik som skrivs om behåller rullningen (${samma})`, samma === 640],
+      [`Byns tal öppnas överst efter Seder (rullningen ${ny})`, ny === 0],
+      ['skriv() i panel.ts nollställer före kontrollen av force', fore > 0 && fore < force],
+    ];
   },
 };
