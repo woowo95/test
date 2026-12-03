@@ -2040,6 +2040,7 @@ SCENARIER.grannklaner = {
       ['klanens rikedom har vågens symbol, som byns', vag],
       ['Omvärlden har en ?-knapp som säger vad hållningen är, vad som ändrar den och vad vakten gör', knapp],
       ['raden om hållningen förklaras vid ett tryck, också att en fientlig klan inte skickar handlare', forkl],
+      ['namnen i Försvaret står i en rad som bryts mellan namnen (dd.rader med div; steg 16.1.21)', /<dt>Vaktade i natt<\/dt><dd class="rader">/.test(fH) && /<dt>Vaktar nu<\/dt><dd class="rader">/.test(fH) && !/<\/a>, <a/.test(fH)],
       ['Handlarna, Räderna och Försvaret: rubriken Sedan byn grundades, nästa handlare om ungefär N år, Rövare som kommit, Vaktade i natt och Vaktar nu, och länkarna till krönikan (steg 11.1.40)', omv40],
       [`en ny by har ${k.length} grannar, byarna i grannätet, med folk, styrka och en hövding`, finns],
       ['klanerna har olika namn', unika],

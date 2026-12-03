@@ -3,6 +3,7 @@ import { iconImg, tecknet } from '../../ikoner';
 import { delRad, esc, hjalpKnapp, hjalpText, kronikaLank, omUngefar, pLink, mittStapel } from '../hjalp';
 import { s, ui } from '../lage';
 import type { Flik } from '../panel';
+import type { Person } from '../../sim';
 
 // grannklanerna (steg 4.4.3, klaner.ts), en del i stenen Omvärlden (steg 9.3.3): en lista utan karta (världskartan är steg 11.1.3). Namn, var de bor, hur många de
 // är, hur många som kan slåss, hur mycket de har, hur de ser på byn och de namngivna personerna. Texten syns med musen över
@@ -43,11 +44,15 @@ function handlareHtml() {
   const nasta = pa.map(f => `<p title="${esc(timeLabel(s, f.t1))}">${iconImg('handlare', 16)} En handlare från ${esc(vl!.rader?.find(r => r.nr === f.fran)?.namn ?? 'en by')} är på väg, framme om ungefär ${esc(omUngefar(f.t1 - s.now))}.</p>`).join('');
   return `${nu}${nasta}<h4>Sedan byn grundades</h4><dl class="kv smal"><dt>Handlare som kommit</dt><dd>${n}</dd></dl><p>${kronikaLank('grannar', 'Bytena i krönikan')}</p>`;
 }
+// namnen som en rad som bryts mellan namnen (template.html .kv dd.rader, steg 16.1.21)
+function namnRad(folk: Person[]) {
+  return folk.length ? `<div>${folk.map(p => pLink(p)).join('<span>,</span> ')}</div>` : '<span class="muted">ingen</span>';
+}
 // räderna (steg 4.4.5, rovare.ts): flocken som är här nu och det som hänt
 function raderHtml() {
   const st = s.stat ?? {}, n = s.rovarNr ?? 0, f = s.rovare;
   if (!n && !f) return '<p class="muted">Inga rövare har kommit än.</p>';
-  const nu = f ? `<p class="low">⚔️ ${f.folk.length} rövare är vid byn: ${rovarna(s, f).map(p => pLink(p)).join(', ')}.</p>` : '';
+  const nu = f ? `<p class="low">⚔️ ${f.folk.length} rövare är vid byn:</p><dl class="kv smal"><dd class="rader helrad">${namnRad(rovarna(s, f))}</dd></dl>` : '';
   const rad = (namn: string, v: unknown) => `<dt>${namn}</dt><dd>${Number(v ?? 0)}</dd>`;
   return `${nu}<h4>Sedan byn grundades</h4><dl class="kv smal">${rad('Flockar som kommit', n)}${rad('Rövare som kommit', st.rovare)}${rad('Strider', st.rovarStrid)}${rad('Rövare som dött', st.rovarDoda)}${rad('Väckt av vakten', st.rovarVackt)}</dl><p>${kronikaLank('strid', 'Striderna i krönikan')}</p>`;
 }
@@ -55,8 +60,8 @@ function raderHtml() {
 function forsvarHtml() {
   const vakter = living(s).filter(p => p.guardDay !== undefined && p.guardDay === s.lastGuardDay), nu = living(s).filter(p => p.task?.act === 'vakt');
   const vapen = Object.keys(VAPEN).filter(k => k !== 'hand').map(k => [k, isTool(k) ? nTools(s, k) : Math.floor(amountOf(s, k) + 1e-9)] as const).filter(([, n]) => n > 0);
-  return `<dl class="kv smal"><dt>Vaktade i natt</dt><dd>${vakter.length ? vakter.map(p => pLink(p)).join(', ') : '<span class="muted">ingen</span>'}</dd>
-    <dt>Vaktar nu</dt><dd>${nu.length ? nu.map(p => pLink(p)).join(', ') : '<span class="muted">ingen</span>'}</dd></dl>
+  return `<dl class="kv smal"><dt>Vaktade i natt</dt><dd class="rader">${namnRad(vakter)}</dd>
+    <dt>Vaktar nu</dt><dd class="rader">${namnRad(nu)}</dd></dl>
     <h4>Vapnen</h4>${vapen.length ? `<ul class="bytt">${vapen.map(([k, n]) => `<li title="${esc(sakNamn(k))}">${iconImg(k, 12)} ${esc(sakNamn(k))} ${n}</li>`).join('')}</ul>` : '<p class="muted">Byn har inga vapen.</p>'}`;
 }
 
