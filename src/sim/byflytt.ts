@@ -42,7 +42,7 @@ import { KOHANDELSER, PERIODRADER, antalUr, periodSlut, varldSlump } from './var
 import { Varlden, varldMark } from './varlden';
 import { MARK_IDS, VARLD, VarldMark } from './varldmark';
 import { byRutor } from './placering';
-import { byPlats, hinder, LANDMARKEN, laggPlats, varldPlatsNr } from './landmarken';
+import { byPlats, bytPlats, hinder, LANDMARKEN, laggPlats, varldPlatsNr } from './landmarken';
 import { narmasteMal } from './vagval';
 import { overge } from './utpost';
 import { byGrannar, nyaGrannar } from './grannat';
@@ -328,7 +328,7 @@ export function undergang(s: State, vl: Varlden, r: VarldRad, t: number) {
   if (Object.keys(kvar).length) { r.kvar = kvar; r.kvarT = t; }
   delete r.ledare;
   const p = platsAv(vl, r);
-  if (p) p.k = 'ruin';
+  if (p) bytPlats(vl, p, 'ruin');
   varldHandelse(vl, 'gattUnder', t, { by: r.nr });
   if (r.syn) { // huvudbyn hör det och förlorar förbindelsen
     const text = `${r.namn} finns inte längre. Byn har gått under och är en ruin.`;

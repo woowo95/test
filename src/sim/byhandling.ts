@@ -30,7 +30,7 @@ import { lever } from './rad';
 import { fastEgenskaper, radLedare } from './radperson';
 import { BYSORTER, radNr, VarldRad } from './radtal';
 import { clamp } from './slump';
-import { PERIODRADER, varldSlump, varldRakna } from './varldslag';
+import { koNu, PERIODRADER, varldSlump, varldRakna } from './varldslag';
 import { SAKER, isFood, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { Varlden } from './varlden';
@@ -668,7 +668,7 @@ function flyttFram(s: State, vl: Varlden, f: RadFard, t: number) {
   vl.farder = (vl.farder ?? []).filter(x => x !== f);
   packaUr(f.till === vl.huvud ? undefined : radNr(vl, f.till) ?? radNr(vl, f.fran), f); // det som blev över har de med sig (steg 15.1.86); till huvudbyn kommer de som främlingar och äter upp det på vägen
   fardSlut(s, 'flytt', (t - f.t0) / DAY); // (steg 15.1.84)
-  KOHANDELSER.flytt?.(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt!, ...flyttData(f) } });
+  koNu(s, vl, { t, nr: 0, typ: 'flytt', sak: f.till, data: { fran: f.fran, n: f.flytt!, ...flyttData(f) } });
 }
 // sändebudet kommer fram: till huvudbyn går budet in som en gäst (liv.ts, efter samtalet), annars verkar beskedet genast hos
 // mottagaren; finns mottagaren inte längre ändrar det inget

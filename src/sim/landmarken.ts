@@ -122,6 +122,8 @@ export function laggPlats(vl: Varlden, v: VarldMark, k: LandmarkId, x: number, y
   if (o.till !== undefined) laggIKo(vl, o.till, 'platsUpphor', { sak: nr }); // en plats med sluttid tas bort vid den tiden (steg 12.1.164, ort.ts)
   return p;
 }
+// platsen p blir en annan sort k (en by som går under blir en ruin, steg 16.1.115) och räknas som laggPlats räknar
+export function bytPlats(vl: Varlden, p: VarldPlats, k: LandmarkId) { p.k = k; varldRakna(vl, 'plats:' + k); }
 // de tillfälliga platser som upphört tas bort
 export function platserUpphor(vl: Varlden, nu: number) {
   if (vl.platser?.some(p => p.till !== undefined && p.till <= nu)) vl.platser = vl.platser.filter(p => p.till === undefined || p.till > nu);

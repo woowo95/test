@@ -832,3 +832,21 @@ SCENARIER.lagermat = {
     ];
   },
 };
+
+SCENARIER.varldraknare = {
+  text: 'Steg 16.1.115: underlaget räknar det som händer i världen. En by som går under räknas som en ruin (bytPlats), och en flytt med väg som kommer fram räknas som en flytt i kön (koNu)',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const byar = vl.rader!.filter(x => x.sort === 'by' && SIM.lever(vl, x) && x.nr !== vl.huvud);
+    const [a, b] = byar;
+    if (!a || !b) return [['två byar i världen', false]];
+    const st = (k: string) => vl.stat?.[k] ?? 0, ruin0 = st('plats:ruin'), flytt0 = st('ko:flytt');
+    SIM.undergang(s, vl, a, s.now);
+    const f = { id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: b.nr, till: b.nr, flytt: 2, t0: s.now - SIM.DAY, t1: s.now } as SIM.RadFard;
+    (vl.farder ??= []).push(f); SIM.fardFramme(s, vl, f, s.now);
+    return [
+      [`byn som gick under räknas som en ruin (${ruin0} → ${st('plats:ruin')})`, st('plats:ruin') === ruin0 + 1],
+      [`flytten som kom fram längs vägen räknas (${flytt0} → ${st('ko:flytt')})`, st('ko:flytt') === flytt0 + 1],
+    ];
+  },
+};

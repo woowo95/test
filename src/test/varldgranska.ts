@@ -243,7 +243,7 @@ async function huvud() {
     { namn: 'RESMAL (syns: timmar med sällskapet på kartan)', rader: (Object.keys(RESMAL) as (keyof typeof RESMAL)[]).map(k => rad(`${k} (${RESMAL[k].namn})`, st('resmal:' + k), sy('sallskapkarta:' + k))) },
     { namn: 'BYHANDLINGAR (syns: timmar med färden på kartan + krönikans rader)', rader: Object.keys(BYHANDLINGAR).map(k => rad(k, st('byhandling:' + k), sy(...(HANDLING_SYNS[k]?.fard ?? []).map(f => 'fardkarta:' + f), ...(HANDLING_SYNS[k]?.kronika ?? []).map(x => 'kronika:' + x)))) },
     { namn: 'Krönikans slag (VARLDSHANDELSER)', rader: Object.keys(VARLDSHANDELSER).map(k => rad(k, st('kronika:' + k))) },
-    { namn: 'Notiserna (NOTISER, i huvudbyn)', rader: Object.keys(NOTISER).map(k => rad(k, st('notis_' + k))).filter(r => r.i > 0) },
+    { namn: 'Notiserna (NOTISER, i huvudbyn)', rader: Object.keys(NOTISER).map(k => rad(k, st('notis_' + k))) }, // också de som aldrig kom, med ✗ (steg 16.1.115)
   ];
   const tackRader = (d: typeof delar[number]) => [`## ${d.namn}`, '', `| rad | ${froer.slice(0, N).join(' | ')} | världar | syns |`, `|---|${'---|'.repeat(N)}---|---|`, ...d.rader.map(r => `| ${r.ok ? '' : '✗ '}${r.namn} | ${r.h.join(' | ')} | ${r.i}/${N} | ${r.sy ?? '–'} |`), ''];
   writeFileSync(join(ut, 'tackning.md'), [`# Täckningen: hur många gånger varje rad i världens register hänt i varje värld, och var det syntes`, '', 'Räknat i världens statistik när det händer (vl.stat, steg 15.7.2), också under förhistorien. ✗: händer i färre än hälften av världarna, eller syns inte någonstans.', '', ...delar.flatMap(tackRader)].join('\n'));

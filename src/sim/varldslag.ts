@@ -31,6 +31,9 @@ export const PERIODRADER: PeriodRad[] = [];
 // kön: det som händer vid en känd tid
 export interface KoPost { t: number; nr: number; typ: string; sak?: number; data?: Record<string, number> }
 export const KOHANDELSER: Record<string, (s: State, vl: Varlden, p: KoPost) => void> = {};
+// det som står i kön händer: räknas i världens statistik och görs av sin handelse, både ur kön och när en färd längs vägen
+// kommer fram (steg 16.1.115)
+export function koNu(s: State, vl: Varlden, p: KoPost) { varldRakna(vl, 'ko:' + p.typ); KOHANDELSER[p.typ]?.(s, vl, p); }
 
 // ett tal mellan 0 och 1 ur världens frö, sakens nummer (rad, sällskap, plats), periodens nummer och ärendet
 export const varldSlump = (vl: Varlden, sak: number, period: number, arende: number) =>
@@ -78,7 +81,7 @@ export function varldTill(s: State, till: number) {
     // samma tid i det levande läget och i ikappräkningen, där klockan redan står vid slutet
     const nu = s.now; s.now = t;
     try {
-      if (nasta === 'ko') { vl.ko!.shift(); varldRakna(vl, 'ko:' + ko!.typ); KOHANDELSER[ko!.typ]?.(s, vl, ko!); for (const f of EFTERSTEG) f(s, vl); continue; }
+      if (nasta === 'ko') { vl.ko!.shift(); koNu(s, vl, ko!); for (const f of EFTERSTEG) f(s, vl); continue; }
       const n = klar[nasta]++;
       for (const r of PERIODRADER) if (r.period === nasta) { varldRakna(vl, 'rad:' + r.namn); r.fn(s, vl, n); }
       for (const f of EFTERSTEG) f(s, vl);
