@@ -49,7 +49,7 @@ SCENARIER.flugsvamp = {
 };
 
 SCENARIER.bolmort = {
-  text: 'Steg 15.6.2: bolmörten växer på öppen mark nära husen på sommaren, samlas eller odlas i krukan, och fröna kokas i örtköket till en dryck i en lerkruka eller läggs i ölet. Den ger kraftiga syner och är farlig i för stor mängd',
+  text: 'Steg 15.6.2: bolmörten växer på öppen mark nära husen på sommaren, samlas eller odlas i krukan, och fröna kokas i örtköket till en dryck i en lerkruka eller läggs i ölet. Den ger kraftiga syner och är farlig i för stor mängd. Ölet ger bolmörtens syner och tecken (steg 16.1.86)',
   kor: () => {
     const s = SIM.createState(6, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
     const sommar = SIM.cloneState(s); for (let i = 0; i < 40 && SIM.ageIndex(sommar) !== SIM.SOMMAR; i++) sommar.now += SIM.DAY;
@@ -66,6 +66,15 @@ SCENARIER.bolmort = {
     // ölet med bolmört ger syner utöver ruset
     Object.assign(p, { syn: undefined, rus: undefined }); const kar = SIM.addTool(s, 'lerkruka_stor', p); kar.hos = undefined; SIM.fyllVatska(s, 'bolmortsol', 2, kar);
     SIM.drickAlkohol(s, p, 'bolmortsol');
+    const synK = p.synK, olRus = SIM.rusAv(p), olSyn = SIM.synAv(p);
+    // synerna i ölet är bolmörtens (steg 16.1.86): upplevelsen gäller bolmört och tecknen är bolmortsyn, aldrig svampsyn
+    const sv0 = s.stat?.tecken_svampsyn ?? 0, bo0 = s.stat?.tecken_bolmortsyn ?? 0; let synBolmort = 0, synAnnat = 0;
+    for (let i = 0; i < 40; i++) {
+      Object.assign(p, { syn: undefined, synK: undefined, rus: undefined, upp: [], sjuk: undefined, health: 1 }); SIM.fyllVatska(s, 'bolmortsol', 1, kar); SIM.drickAlkohol(s, p, 'bolmortsol');
+      let h = 0; while (p.syn && h < 48) { SIM.synerSteg(s, 600); h += 1 / 6; }
+      for (const u of p.upp ?? []) if (u.k === 'syn') { if (u.om === 'bolmört') synBolmort++; else synAnnat++; }
+    }
+    const svamp = (s.stat?.tecken_svampsyn ?? 0) - sv0, bolm = (s.stat?.tecken_bolmortsyn ?? 0) - bo0;
     return [
       [`bolmörten växer nära byn på sommaren (${nara} rutor) och inte långt bort (${langt})`, nara > 5 && langt === 0],
       [`den odlas i krukan som röllekan`, (SIM.GRODOR as Record<string, SIM.GrodaDef>).bolmort?.plats === 'kruka'],
@@ -73,7 +82,8 @@ SCENARIER.bolmort = {
       [`utan en ledig liten lerkruka blir ingen dryck (${utan}), med en hamnar drycken i den (${med}) och två bolmörter går åt (${kvar} kvar av 4)`, utan === 0 && med === 1 && kvar === 2],
       [`en dos ger kraftiga syner (${SIM.kortTal(syn1)}) och förgiftar sällan (${SIM.kortTal(en * 100)} %)`, syn1 >= 0.8 && en < 0.15],
       [`två doser på en gång förgiftar oftare (${SIM.kortTal(tva * 100)} %)`, tva > en + 0.2],
-      [`bolmörtsölet bryggs i karet och ger både rus och syner (rus ${SIM.kortTal(SIM.rusAv(p))}, syner ${SIM.kortTal(SIM.synAv(p))})`, !!SIM.BRYGD.bolmortsol && SIM.rusAv(p) > 0 && SIM.synAv(p) > 0],
+      [`bolmörtsölet bryggs i karet och ger både rus och syner (rus ${SIM.kortTal(olRus)}, syner ${SIM.kortTal(olSyn)})`, !!SIM.BRYGD.bolmortsol && olRus > 0 && olSyn > 0],
+      [`synerna i ölet är bolmörtens (${synK ?? 'ingen'}): ${synBolmort} syner om bolmört och ${synAnnat} andra, ${bolm} tecken bolmortsyn och ${svamp} svampsyn`, synK === 'bolmort' && synBolmort > 0 && synAnnat === 0 && bolm > 0 && svamp === 0],
     ];
   },
 };

@@ -71,7 +71,7 @@ export const DRYCK = balans('dryck', {
 // rent att dricka (det kokta), varm = så mycket varmare den som fryser blir, torst = hur gärna den dricks mot törsten hemma,
 // kvall = hur gärna den tas på kvällen, alkohol = hur mycket rus en del ger (rus.ts), mat = näringen en del fyller, tanke = tanken
 // av att dricka den och hur länge (timmar), stat = det som räknas, forsta = raden i loggen första gången ({namn} dricker)
-export interface DryckDef { slacker: number; ren?: true; varm?: number; torst?: number; kvall?: number; alkohol?: number; syn?: number; mat?: { protein?: number; fett?: number }; tanke?: [string, number, number]; stat: string; forsta?: string }
+export interface DryckDef { slacker: number; ren?: true; varm?: number; torst?: number; kvall?: number; alkohol?: number; syn?: number; synAv?: string; /* raden i RUSMEDEL vars syner drycken ger (steg 16.1.86) */ mat?: { protein?: number; fett?: number }; tanke?: [string, number, number]; stat: string; forsta?: string }
 export interface VatskaDef { namn: string; farg: number; i: string[]; haller?: number; dryck?: DryckDef; sar?: 'kokt' | 'vatten' | 'sprit' } // sar = balanstalet i HALSA för hur länge ett sår tvättat med den håller sig rent // haller = så många dygn den håller i krukan; sedan hälls den ut (saften blir sur)
 export const VATSKOR = {
   vatten: { namn: 'Vatten', farg: 0x3b6ea5, i: ['vattensack', 'lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor', 'tunna'], dryck: { slacker: 1, torst: DRYCK.vattenVarde, stat: 'krukvattenDrucket' }, sar: 'vatten' }, // som dryck bara i en lerkruka (dryckKarl)
@@ -91,7 +91,7 @@ export const VATSKOR = {
   mjod: { namn: 'Mjöd', farg: 0xd8b25f, i: ['lerkruka_stor', 'tunna'], haller: 20, dryck: { slacker: DRYCK.vinSlacker, kvall: DRYCK.mjodKvall, alkohol: 0.3, stat: 'drack_mjod' } }, // honungen som jäst i karet (steg 10.7.25, brygg.ts)
   sprit: { namn: 'Sprit', farg: 0xdad0bb, i: ['lerkruka_liten'], dryck: { slacker: DRYCK.spritSlacker, kvall: DRYCK.spritKvall, alkohol: 0.7, stat: 'drack_sprit' }, sar: 'sprit' }, // bränd i brännpannan (steg 10.7.26, brygg.ts): håller hur länge som helst
   bolmortsdryck: { namn: 'Bolmörtsdryck', farg: 0x647025, i: ['lerkruka_liten'], haller: 10 }, // bolmörtens frön kokta i örtköket (steg 15.6.2, syner.ts): ett rusmedel, ingen dryck mot törsten
-  bolmortsol: { namn: 'Bolmörtsöl', farg: 0x6f6a20, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, torst: DRYCK.olVarde, kvall: DRYCK.olKvall, alkohol: 0.25, syn: 0.25, stat: 'drack_bolmortsol' } }, // ölet med bolmört (steg 15.6.2): ger syner utöver ruset
+  bolmortsol: { namn: 'Bolmörtsöl', farg: 0x6f6a20, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, torst: DRYCK.olVarde, kvall: DRYCK.olKvall, alkohol: 0.25, syn: 0.25, synAv: 'bolmort', stat: 'drack_bolmortsol' } }, // ölet med bolmört (steg 15.6.2): ger syner utöver ruset
   brannolja: { namn: 'Brännolja', farg: 0xd8b25f, i: ['oljelampa', 'lerkruka_liten'] }, // kokas i örtköket (steg 12.4.2, ljus.ts): står i oljelampan eller i en liten kruka
   sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] }, // snön som smälts i en kruka vid elden (steg 10.2.50, torst.ts): blir vatten // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
 } satisfies Record<string, VatskaDef>;
@@ -216,6 +216,7 @@ alkoholKrok.ta = (s, v) => taVatska(s, v, 1) > 0;
 alkoholKrok.kv = (s, v) => medVatska(s, v)?.inne?.q ?? 2; // kvaliteten i behållaren som det tas ur först (mognaden, tunna.ts)
 alkoholKrok.alkohol = v => dryckAv(v)?.alkohol ?? 0;
 alkoholKrok.syn = v => dryckAv(v)?.syn ?? 0;
+alkoholKrok.synAv = v => dryckAv(v)?.synAv as import('./syner').RusmedelId | undefined;
 synVatska.av = vatskaAv; synVatska.ta = (s, v) => { taVatska(s, v, 1); }; synVatska.kar = medVatska; // bolmörtsdrycken (steg 15.6.2, syner.ts) // bolmörtsölet ger syner (steg 15.6.2, syner.ts)
 alkoholKrok.namn = v => VATSKOR[v].namn;
 alkoholKrok.drycker = () => DRYCKER.filter(k => dryckAv(k)!.alkohol);

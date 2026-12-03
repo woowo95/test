@@ -19,7 +19,7 @@ type VatskaId = import('./vatskor').VatskaId;
 // vätskorna i krukorna (vatskor.ts sätter kroken, så att den här filen inte laddar vatskor.ts och halsa.ts i en ring)
 // alkohol = hur mycket rus en del ger, drycker = dryckerna med alkohol och kvall = den p helst tar på kvällen (raderna i VATSKOR, steg 10.7.23)
 export const alkoholKrok = {
-  finns: (_s: State, _v: VatskaId) => false, ta: (_s: State, _v: VatskaId) => false, kv: (_s: State, _v: VatskaId) => 2, alkohol: (_v: VatskaId) => 0, syn: (_v: VatskaId) => 0, namn: (_v: VatskaId) => '',
+  finns: (_s: State, _v: VatskaId) => false, ta: (_s: State, _v: VatskaId) => false, kv: (_s: State, _v: VatskaId) => 2, alkohol: (_v: VatskaId) => 0, syn: (_v: VatskaId) => 0, synAv: (_v: VatskaId): import('./syner').RusmedelId | undefined => undefined, namn: (_v: VatskaId) => '',
   drycker: (): VatskaId[] => [], // kv = kvaliteten på drycken som tas (mognaden, tunna.ts, steg 12.4.6)
   kvall: (_s: State, _p: Person): VatskaId | undefined => undefined,
 };
@@ -71,7 +71,7 @@ export function drickAlkohol(s: State, p: Person, v: VatskaId, tagen = false) { 
   if (!tagen && !alkoholKrok.ta(s, v)) return false;
   const a = alkoholKrok.alkohol(v), namn = alkoholKrok.namn(v).toLowerCase();
   p.rus = clamp(rusAv(p) + a, 0, 2); p.supit = (p.supit ?? 0) + a;
-  const sy = alkoholKrok.syn(v); if (sy) p.syn = Math.min(SYN.max, (p.syn ?? 0) + sy); // bolmörten i ölet (steg 15.6.2, syner.ts)
+  const sy = alkoholKrok.syn(v), synK = alkoholKrok.synAv(v); if (sy && synK) synDos(p, synK, sy); // bolmörten i ölet (steg 15.6.2 och 16.1.86, syner.ts)
   if (a >= RUS.kanns) dos(s, p, 'alkohol', a); // beroendet (steg 15.6.7, syner.ts): svagdrickan räknas inte
   if (sy) dos(s, p, 'bolmort', sy);
   if (a >= RUS.kanns) tanke(p, 'drack', s.now, { dryck: namn, v: RUS.glad * (1 + TUNNA.mognGlad * Math.max(0, kv - 2)), tid: RUS.gladTim * HOUR }); // svagdrickan känns inte (steg 10.7.24)
@@ -118,4 +118,4 @@ export function supa(s: State, p: Person) {
   for (const c of living(s)) if (isParent(p, c) && c.task?.act !== 'sova' && Math.hypot(c.x - p.x, c.y - p.y) <= RUS.serR) upplev(s, c, 'foralderSop', p.name); // barnen som ser det (steg 12.1.133)
 }
 import { TUNNA } from './tunna';
-import { BER, SYN, beroendeAv, dos } from './syner';
+import { BER, SYN, beroendeAv, dos, synDos } from './syner';

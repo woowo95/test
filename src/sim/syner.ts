@@ -114,6 +114,8 @@ const rad = (id: RusmedelId): Rusmedel => RUSMEDEL[id];
 export const synVatska = { av: (_s: State, _v: VatskaId) => 0, ta: (_s: State, _v: VatskaId) => {}, kar: (_s: State, _v: VatskaId): { x?: number; y?: number } | undefined => undefined };
 
 export const synAv = (p: Person) => p.syn ?? 0;
+// en dos av rusmedlet id ger synerna mangd (steg 16.1.86): synen och vilket rusmedel den kommer av, för taRusmedel och ölet med bolmört
+export function synDos(p: Person, id: RusmedelId, mangd: number) { p.syn = Math.min(SYN.max, synAv(p) + mangd); p.synK = id; }
 // det p skulle ta av rusmedlet id: den första saken p får ta (inte stjäla), eller vätskan; den råa bara för den som inte vet att den är giftig
 export function rusmedelFor(s: State, p: Person, id: RusmedelId, utanRa = false): string | undefined {
   const r = rad(id), vet = utanRa || (r.kunskap ? kn(p, r.kunskap) >= SYN.kand : false);
@@ -145,7 +147,7 @@ export function taRusmedel(s: State, p: Person, id: RusmedelId, rit = false): { 
   const ra = k === r.ra, kan = r.kunskap ? kn(p, r.kunskap) : 1, forMycket = synAv(p) >= SYN.forMycket;
   const bas = ra ? SYN.raGift : r.kunskap ? SYN.torrGift + (SYN.kanGift - SYN.torrGift) * kan : r.gift ?? 0;
   const chans = clamp(bas + (forMycket ? SYN.forMycketGift : 0), 0, 1);
-  p.syn = Math.min(SYN.max, synAv(p) + r.syn * (ra ? 0.5 : 1)); p.synK = id;
+  synDos(p, id, r.syn * (ra ? 0.5 : 1));
   // humöret blir starkt åt ena eller andra hållet (steg 15.6.3): oftare det glada för den som redan mår bra
   const glad = rnd(s, 'halsa', p) < clamp(SYN.gladBas + SYN.gladHumor * (moodOf(p, s.now) - 0.5), 0, 1);
   tanke(p, glad ? 'synGlad' : 'synRadd', s.now, { vad: r.bf, v: glad ? SYN.humor : -SYN.humor, tid: SYN.humorTim * HOUR });
