@@ -1,0 +1,68 @@
+{
+ "id": "flugsvamp",
+ "w": 8,
+ "h": 10,
+ "rader": [
+  "..kkkk..",
+  ".kutttk.",
+  "ktwttwtk",
+  "kttwttsk",
+  "kkkkkkkk",
+  "..kwqk..",
+  ".kwwwqk.",
+  "..kwqk..",
+  ".kwwqqk.",
+  "..kkkk.."
+ ],
+ "ritad": 3,
+ "av": "för hand (programmeringschatten), API-krediterna slut",
+ "pal": {},
+ "versioner": [
+  {
+   "ide": "Den vuxna flugsvampen: en bred, välvd röd hatt med vita prickar, och en vit fot med en krage under hatten.",
+   "rader": [
+    "..kkkk..",
+    ".kutttk.",
+    "ktwttwtk",
+    "kttwttsk",
+    "kkkkkkkk",
+    "..kwqk..",
+    ".kwwwqk.",
+    "..kwqk..",
+    ".kwwqqk.",
+    "..kkkk.."
+   ],
+   "om": "Ritad för hand: Den vuxna flugsvampen: en bred, välvd röd hatt med vita prickar, och en vit fot med en krage under hatten."
+  },
+  {
+   "ide": "Den unga flugsvampen: hatten är fortfarande rund som ett ägg och tät med vita prickar, på en kort tjock fot med en knöl nedtill.",
+   "rader": [
+    "..kkk..",
+    ".kuwtk.",
+    "kuttwtk",
+    "ktwttsk",
+    "kttwtsk",
+    ".kkkkk.",
+    ".kwwqk.",
+    "kwwwqqk",
+    ".kkkkk."
+   ],
+   "om": "Ritad för hand: Den unga flugsvampen: hatten är fortfarande rund som ett ägg och tät med vita prickar, på en kort tjock fot med en knöl nedtill."
+  },
+  {
+   "ide": "Två flugsvampar i en tuva: en stor med platt hatt och en liten bredvid, som de står i skogen.",
+   "rader": [
+    ".kkkkkk....",
+    "kutwttwk...",
+    "kttttwtsk..",
+    "kkkkkkkkk..",
+    "...kwqk.kk.",
+    "...kwqkktwk",
+    "...kwqkkkkk",
+    "..kwwqqkwk.",
+    "...kkkk.kk."
+   ],
+   "om": "Ritad för hand: Två flugsvampar i en tuva: en stor med platt hatt och en liten bredvid, som de står i skogen."
+  }
+ ]
+}

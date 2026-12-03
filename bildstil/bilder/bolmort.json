@@ -1,0 +1,67 @@
+{
+ "id": "bolmort",
+ "w": 14,
+ "h": 9,
+ "rader": [
+  "..........kLk.",
+  ".........kLsLk",
+  "....kk..kOkLk.",
+  "...kPOk.kOOk..",
+  "..kPOkkOOk.kk.",
+  ".kOkkOOOkkLsLk",
+  "kNkkOOk..kLk..",
+  "kkNNNk........",
+  ".kkkk........."
+ ],
+ "ritad": 3,
+ "av": "för hand (programmeringschatten), API-krediterna slut",
+ "pal": {},
+ "versioner": [
+  {
+   "ide": "Ett knippe avskurna stjälkar som ligger: grågröna, tandade blad och bleka gula blommor med mörkt lila ådror i toppen.",
+   "rader": [
+    "..........kLk.",
+    ".........kLsLk",
+    "....kk..kOkLk.",
+    "...kPOk.kOOk..",
+    "..kPOkkOOk.kk.",
+    ".kOkkOOOkkLsLk",
+    "kNkkOOk..kLk..",
+    "kkNNNk........",
+    ".kkkk........."
+   ],
+   "om": "Ritad för hand: Ett knippe avskurna stjälkar som ligger: grågröna, tandade blad och bleka gula blommor med mörkt lila ådror i toppen."
+  },
+  {
+   "ide": "En planta som står upprätt: en rak, ludig stjälk med breda tandade blad och en klase bleka blommor överst.",
+   "rader": [
+    "...kLk...",
+    "..kLsLk..",
+    ".kkkOkkk.",
+    "kLskOkLsk",
+    ".kkPOOkk.",
+    "kPOkOkPOk",
+    ".kkOOOkk.",
+    "kPOkOkOPk",
+    ".kk.N.kk.",
+    "...kNk..."
+   ],
+   "om": "Ritad för hand: En planta som står upprätt: en rak, ludig stjälk med breda tandade blad och en klase bleka blommor överst."
+  },
+  {
+   "ide": "En stjälk med frökapslarna: små krukformade kapslar tätt i en rad längs stjälken, som bolmörten ser ut på hösten.",
+   "rader": [
+    "..........kk",
+    "........kkHk",
+    "......kkHkk.",
+    "....kkHkGk..",
+    "..kkHkGkk...",
+    ".kHkGkk.....",
+    "kGkGk.......",
+    "kNkk........",
+    ".k.........."
+   ],
+   "om": "Ritad för hand: En stjälk med frökapslarna: små krukformade kapslar tätt i en rad längs stjälken, som bolmörten ser ut på hösten."
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "id": "torrflugsvamp",
+ "w": 8,
+ "h": 8,
+ "rader": [
+  ".k....k.",
+  "kskkkksk",
+  "ksJsssrk",
+  ".ksssJk.",
+  "..kkkk..",
+  "...kHk..",
+  "..kHGk..",
+  "..kkkk.."
+ ],
+ "ritad": 3,
+ "av": "för hand (programmeringschatten), API-krediterna slut",
+ "pal": {},
+ "versioner": [
+  {
+   "ide": "Den torkade svampen: hatten skrumpen och mörkt rostbrun med kanterna uppböjda, de vita prickarna gulnade, och foten krympt.",
+   "rader": [
+    ".k....k.",
+    "kskkkksk",
+    "ksJsssrk",
+    ".ksssJk.",
+    "..kkkk..",
+    "...kHk..",
+    "..kHGk..",
+    "..kkkk.."
+   ],
+   "om": "Ritad för hand: Den torkade svampen: hatten skrumpen och mörkt rostbrun med kanterna uppböjda, de vita prickarna gulnade, och foten krympt."
+  },
+  {
+   "ide": "Torkade hattar trädda på ett snöre, tre i rad, som de hängt på torkställningen.",
+   "rader": [
+    "G..........G",
+    ".GkkGGkkGGk.",
+    "ksJskssksJsk",
+    "kssskJsksssk",
+    ".kk..kk..kk."
+   ],
+   "om": "Ritad för hand: Torkade hattar trädda på ett snöre, tre i rad, som de hängt på torkställningen."
+  },
+  {
+   "ide": "Skivor av torkad svamp i en liten hög: tunna, krokiga och mörka, med en ljus kant där foten satt.",
+   "rader": [
+    "...kkk...",
+    "..ksJsk..",
+    ".kkrsskk.",
+    "kssHkJssk",
+    "krsskssrk",
+    ".kkkkkkk."
+   ],
+   "om": "Ritad för hand: Skivor av torkad svamp i en liten hög: tunna, krokiga och mörka, med en ljus kant där foten satt."
+  }
+ ]
+}

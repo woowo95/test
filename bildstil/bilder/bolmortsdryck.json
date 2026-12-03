@@ -1,0 +1,65 @@
+{
+ "id": "bolmortsdryck",
+ "w": 8,
+ "h": 8,
+ "rader": [
+  "..rrrr..",
+  ".ruMNsr.",
+  "..rutr..",
+  ".ruttsr.",
+  "ruttttsr",
+  "rKJJJJIr",
+  ".rttssr.",
+  "..rrrr.."
+ ],
+ "ritad": 3,
+ "av": "för hand (programmeringschatten), API-krediterna slut",
+ "pal": {},
+ "versioner": [
+  {
+   "ide": "Spelets lilla lerkruka, som den är, med bolmörtsdrycken i mynningen: mörk och grönbrun.",
+   "rader": [
+    "..rrrr..",
+    ".ruMNsr.",
+    "..rutr..",
+    ".ruttsr.",
+    "ruttttsr",
+    "rKJJJJIr",
+    ".rttssr.",
+    "..rrrr.."
+   ],
+   "om": "Ritad för hand: Spelets lilla lerkruka, som den är, med bolmörtsdrycken i mynningen: mörk och grönbrun."
+  },
+  {
+   "ide": "Krukan med drycken grumligt gul av blommorna, och ett blekt kronblad som flyter i mitten.",
+   "rader": [
+    "...LL...",
+    "..rrrr..",
+    ".ruJKsr.",
+    "..rutr..",
+    ".ruttsr.",
+    "ruttttsr",
+    "rKJJJJIr",
+    ".rttssr.",
+    "..rrrr.."
+   ],
+   "om": "Ritad för hand: Krukan med drycken grumligt gul av blommorna, och ett blekt kronblad som flyter i mitten."
+  },
+  {
+   "ide": "Krukan med den mörka drycken nykokt: ånga stiger i två slingor upp ur mynningen.",
+   "rader": [
+    "..o..o..",
+    "...o..o.",
+    "..rrrr..",
+    ".ruNMsr.",
+    "..rutr..",
+    ".ruttsr.",
+    "ruttttsr",
+    "rKJJJJIr",
+    ".rttssr.",
+    "..rrrr.."
+   ],
+   "om": "Ritad för hand: Krukan med den mörka drycken nykokt: ånga stiger i två slingor upp ur mynningen."
+  }
+ ]
+}
