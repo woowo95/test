@@ -1,6 +1,14 @@
 // Rätterna (system 9.6, Mat, matlagning och dryck): ingrediensgrupperna, måltidernas nivåer, sätten att laga mat och
 // rätterna som blir av dem. Bara register och tal här, utan andra filer i spelet, så att saker.ts kan lägga rätterna bland
 // sakerna; matlagningen (koka i lerkrukan, grilla) står i matlagning.ts och det man äter i behov.ts.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Rätterna (system 9.6), bara register: MATGRUPPER och INGREDIENSER (varje råvaras grupper, steg 9.6.1), MALTIDSNIVA
+// (rått, enkel, lagad, fin; `maltidsNiva`, `basta`, steg 9.6.2), TILLAGNING och KATEGORIER (steg 9.6.3), RATT_HUVUD och
+// `rattSaker` (rätterna som saker i saker.ts: `r_<huvud>_<kategori>_<nivå>`, `_l` för den som håller länge), VARIATION
+// (steg 9.6.5) och `smakSak`. Matlagningen själv (kokningen i lerkrukan `kokRecept`/`kokaKlar`/`stepKok`, kocken,
+// rökeriet, stekhällen och bakugnen) står i matlagning.ts. Scenarierna `matgrupper`, `maltidsniva`, `kokning`, `kocken`,
+// `ratthaller`, `stek`, `brod`.
 import type { SakDef } from './saker';
 import { KOTTSLAG } from './recept';
 import { balans } from './balans';

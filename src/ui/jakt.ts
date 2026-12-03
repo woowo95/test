@@ -9,6 +9,10 @@ import { s, ui, vidNyBy } from './lage';
 // flocken följer med (simuleringen flyttar flocken, djur.ts). Den träffade haren ligger kvar tills jägaren hämtar den, och
 // jägaren hämtar spjutet och går tillbaka. Simuleringen ligger före bilden, så försöken sparas här tills tiden som visas
 // har passerat dem
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `jaktPlats` ger var jägaren syns och symbolen (smyger, siktar), `jagade` ger kaninen som jagas (sitter kvar, flyr med
+// utropstecken eller ligger fångad) och spjutet eller stenen i luften. Bara bilden; simuleringen läser aldrig detta
 const forsok = new Map<number, Jaktforsok[]>(); // per jägare: de senaste försöken
 vidNyBy.push(() => forsok.clear());
 const LARM_S = 2.5, // så länge utropstecknet syns

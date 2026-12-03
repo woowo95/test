@@ -15,6 +15,12 @@ import { farg, fargTal, narmast } from '../palett';
 import * as PIXI from 'pixi.js';
 
 // det som står på marken: lagerplatserna och stackarna, stationerna, husen, stubbar, fällda träd och elden
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det som står på marken: lagerplatser, stackar, stationer (med kniven som ligger kvar och det som görs på bänken, `YTA`
+// och `PA_BANKEN`), hus, stubbar, stockar och elden. En station ritas med sin `_karta`-bild och sticker upp över rutorna
+// ovanför; står den vriden (`rot`) ritas den stående bilden `_karta_v` (`vriden`), och dörren i en vägg som går uppåt
+// likaså.
 const pileIcons = new Ikoner(pileLayer, true); // med skuggor på marken (steg 5.1.8)
 const stubbIkoner = new Ikoner(figurLayer, true);
 const mattIkoner = new Ikoner(mattLayer); // mattorna (steg 10.7.6)

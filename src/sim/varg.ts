@@ -58,6 +58,20 @@ import { glesPlats } from './trangsel';
 // strid och den som kallar: anseendet, karisman, om hen är vargdödare och om hen leder byn. Striden räknas med stridens regler (strid.ts), med flockens mod som en sida: den
 // flyr när en varg faller eller ledarvargen dör. Bett blir ofta infekterade. En dödad varg blir en fälld varg som bärs hem
 // och slaktas (redskap.ts), och den som dödade den blir en vargdödare (rykten.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Scenariot `vargskydd`. Den som såg flocken först (`Vargflock.sag`, sätts i `ses`), annars ledaren, annars den
+// modigaste kallar till vargjakt i dagsljus (`jaktBeslut`), var och en bara om hen vågar (steg 3.10.20): vem som följer
+// beror på mod, tycke för den som kallar, seden om strid, nöden och slumpen, och på gehöret för den som kallar (byns
+// anseende för hen, karisman, vargdödare, ledare; `VARG.foljAns`/`foljKar`/`foljDrap`/`foljLed`; scenariot `kallar`),
+// och jakten blir av när styrkan (vapnen och antalet) räcker mot flocken. `vargStrid` räknar striden med stridens regler
+// (strid.ts, `vargbett` i VAPEN, `strid` för varg i DJUR): ledarvargen går främst, flocken flyr när en varg är svårt
+// skadad eller ledaren faller (`STRID.flock`), en skadad varg kan spåras och fällas, bett kan bli infekterade, den som
+// fäller en varg får ryktet `vargdodare`, och den fällda vargen bärs hem (slaktas till vargkött, vargskinn och ben).
+// Balanstalen i blocket `VARG`. Scenariot `varg` Dörren och vargen (steg 3.7.21): `stangt(s, rum)` är sant när alla
+// öppningar har en dörr som stängs och någon gömmer sig där; vargarna går aldrig in i ett stängt rum eller dess väggar
+// (`ga` prövar snedare vägar och ger upp). Den som är ensam i ett öppet hus kan anfallas där. Den hårda vintern (steg
+// 3.8.1, motgang.ts): flockar kommer `MOTGANG.hardVarg` gånger oftare och `MOTGANG.hardHunger` hungrigare.
 export const VARG = balans('varg', {
   vagSok: 30, vagFlytt: 3, // flocken söker en ny väg runt hinder högst var så här många sekunder, och behåller den när målet flyttat sig högst så här många rutor
   kommer: 0.08, // chansen i timmen under istiden att en flock kommer, när ingen är på kartan (0,03 före steg 3.10.15: nu finns vargar nästan hela vintern)

@@ -8,6 +8,20 @@ import { eldForst, narmasteEld } from './eld';
 // En vuxen hämtar vatten åt den som inte kan gå och ligger hemma, och åt de små barnen (steg 2.10.1 och 10.2.35): i vattensäcken,
 // i en lerkruka eller i händerna (det som ryms i händerna släcker bara en del av törsten). Inget vatten kommer ur tomma luften:
 // spädbarnet dricker av sin mor (modern törstar för två), och de små barnen dricker byns drycker när en vuxen av familjen är nära
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `torstDelar` (takten: sömnen långsammare, för varm och tungt arbete fortare; personrutan visar delarna) och
+// `torstSteg` (i behovsstegen, små barn törstar inte). Registret `DRICKA`: att dricka vid vattnet (`dricka`) och att
+// smälta snö vid elden i istiden (`smalta`); utan eld i istiden hugger man upp isen. `drickVal`/`drickPlats` (val.ts:
+// törstig under `TORST.torstig`, genast under `TORST.farligt`): den strandruta inom `TORST.sok` som är bäst när vägen
+// och smutsen man tror finns vägs ihop (lärdomar av slaget `vatten` i minne.ts; okänt vatten gissas till `TORST.okant`).
+// Törsten slut tär på hälsan (`halsaLage` 'torst', döden 'av törst' i liv.ts), och hälsan läker inte när man är mycket
+// törstig. Vattensäcken (steg 2.10.1): saken `vattensack` (sys vid slöjdbänken med bensylen, `kraver` i STATIONER,
+// tekniken efter skinnkläderna, `REDSKAP.vattensackar`). En vuxen som kan gå tar den och hämtar vatten åt den som inte
+// kan gå och ligger hemma (`vattenVal` i needs i val.ts direkt efter vården; handlingen `vatten` med säcken som redskap:
+// `vattenFylld` i KLAR vid vattnet, sedan fasen 'back' till den törstige, `vardMal` följer hen, och `vattenFram` i
+// arrive; vattnets smuts följer med i `t.vatten`). Statistik: `drack`, `smalt sno`, `magont av vatten`, `bar vatten`;
+// historiken `torst`. Scenarierna `torst` och `vattensack`
 import { strandNu } from './sjo';
 import { ACTS } from './handlingar';
 import { ALDER, KROPP, ageOf, alive, byId, count, enTillDar, familjOf, forstaGang, isSick, living, log, paKartan } from './folk';

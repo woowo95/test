@@ -7,6 +7,12 @@
 // Mörkret ligger i hela steg över kartan (steg 6.8.17): rastret används bara i en smal rand (RAND, en del av kartans bredd) som
 // sveper över kartan från öster till väster under SVEP_MS (datorns tid) när mörkret går ett steg. I ljusets kant (eldarna,
 // facklorna, ljusen, eldens skuggor och cirkeln kring människorna) blandas färgen steglöst mellan stegen (steg 12.1.170).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `stallNatt` anropas från `drawNight` i terrang.ts. Shadern räknar bara så många eldar och människor som finns
+// (`uAntalEldar`, `uAntalFolk`) och hoppar över det som inte ändrar punkten (steg 12.1.183) Eldens skuggor (steg
+// 12.3.2): strålarna ur `ui/eldskugga.ts` ligger i en liten textur (`uSkugga`, en rad per eld), och bakom en vägg eller
+// en stam är eldens ljus svagare
 import * as PIXI from 'pixi.js';
 import { MAX_ELDAR } from './ljusvy';
 import { FARGER, MORKARE } from '../palett';

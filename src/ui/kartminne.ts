@@ -1,6 +1,10 @@
 // Kartan över tid (steg 5.4.5.2): bilderna av kartan som sparas en gång per dygn (ett år i spelet, sim/kartminne.ts) visas
 // i krönikan under filtret Kartan. Man drar i reglaget fram och tillbaka genom åren och ser skogen, stigarna, fälten och
 // husen växa fram, utan folk. Bara utseende: spelet läser det aldrig. En ny sorts ruta är en rad i KARTRUTA och en färg här.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Färgerna förklaras under Färgerna. De sparade bilderna görs en gång per by (`kartUrl`, tömms bara när byn byts), och
+// kartan nu högst en gång per timme i spelet (`nuKarta`)
 import { AGES, H, HOUR, KARTRUTA, W, kalender, kartrutor, lasKarta, packaKarta } from '../sim';
 import { farg } from '../palett';
 import { s } from './lage';

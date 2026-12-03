@@ -6,6 +6,11 @@
 // snön har inga egna rader: den som inte kan tända eller hämta har bara elden, huset och kläderna kvar. Kroppens värme per timme
 // på en plats räknas som i steg.ts (varmeDelar, satt som krok): elden, kylan som huset, fällen och kläderna skyddar mot, och milt
 // väder. Ett nytt sätt att bli varm blir en rad i VARMA
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Vägen räknas med snön (`snoFart`). `varmeSatt(s, p)` ger sätten bäst först. Raderna fryserFarligt (nivå 2) och fryser
+// (nivå 4) i ARBETEN tar det första sättet som går (`varmeRad` i val.ts fyller i `VarmeGor`); det som hämtas har sina
+// arbetare (`mjuk`).
 import { balans } from './balans';
 import { ALDER, KROPP, ageOf, living } from './folk';
 import { kroppFart, snoFart } from './gang';

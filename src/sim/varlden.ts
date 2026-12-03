@@ -5,6 +5,10 @@
 // och byn utvecklas exakt som utan värld. Marken sparas som den räknades fram, med generatorns version, så att en sparad värld
 // inte flyttar sig när generatorn ändras. Byn får sin värld när den grundas (medVarld, från nyaGrannbyar i grannbyar.ts, steg
 // 11.2.15), en sparad by när den laddas (uppgradering 56).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Världens frö är `varldFro(byns frö)`, en hash, så världen drar aldrig ur byns slumpföljder. Marken sparas packad
+// (base64) med generatorns version; `varldMark(s)` packar upp den en gång per värld.
 import { hash3 } from './slump';
 import { VarldMark, skapaVarldMark } from './varldmark';
 import { State } from './typer';

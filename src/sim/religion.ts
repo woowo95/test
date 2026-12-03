@@ -21,6 +21,25 @@ import { kronikaBer } from './berattelser';
 // Religionen (fas 4.1, "Religion" i designdokumentet). Andligheten (steg 4.1.1.1) är en egenskap hos varje person, 0–100:
 // hur viktigt det heliga är för hen, inte vad hen tror på. Den ärvs delvis och flyttas av upplevelserna (uppvaxt.ts, steg
 // 4.1.1.3). Den finns från början men syns i gränssnittet först när den första tron finns.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Allt med slumpföljden `tro` (per person). Andligheten (steg 4.1.1): `p.andlig` 0–100, ärvs delvis (`nyAndlighet`,
+// folk.ts) och flyttas av upplevelserna hela livet (`andeRiktning`, uppvaxt.ts; blocket `ANDE`); syns i gränssnittet
+// först när den första tron finns (`andligSyns`). Barnet föds in i föräldrarnas tro, oftare den starkare om de tror
+// olika (`fodTro` i newPerson, steg 12.1.22; scenariot `barntro`). Den första tron (steg 4.1.2): registret `TECKEN` (det
+// oförklarliga: blixten och elden i brand.ts, haren med bara händerna i jakt.ts, slutet på hård vinter, torka och
+// översvämning i motgang.ts, barnet som blev friskt och drömmen i `stepReligion`; tolkningen bakom/vill/svek, skalan
+// Natur – Människa, symbolen och namnen). `predika` (samtal.ts) sprider den; när `TRO.namn` tror får den namn, symbol
+// och berättelse (`namnge`). Lärdomen fara har `kat: 'tro'` (minne.ts) och står under Tro i personrutan. Nivåerna (steg
+// 4.1.4): registret `NIVAER` (personlig tro, delad tro, seder, präst, kyrka, som väntar på hovet i 7.2.10; blocket
+// `NIVA`), `troNiva`, en nivå upp eller ner i taget (`nivaSteg`). Skalorna: registret `SKALOR` (natur och manga syns
+// alltid, de andra låses upp av `oppnas` och sparas i `s.troSkalor`; värdena i `tr.sk`), `skalaV`, `skalaSyns`.
+// `gudHandelse(s, omr, h)` (döden i liv.ts med `DodDef.gud`, födslar, mästerverk i kvalitet.ts, uppfinningar i
+// teknik.ts) och tecknen bekräftar gudens område eller föder en ny gud (`GUD.fod`); en tro åt En (`GUD.en`) låter sin
+// enda gud ta över området. Fliken är ui/flikar/religion.ts (`Religion`: de tre största trosriktningarna, Övriga, de
+// döda, nivån, skalorna, gudarna med berättelsen vid tryck, de troende, upplevelserna och alla med andlighet). Räknas
+// som `tro_*` och `gud_*`. Scenarierna `andlighet`, `vuxenliv`, `andeupplevelse`, `blekna`, `tecken`, `sprida`,
+// `tronamn`, `trokategori`, `religionsflik`, `trosniva` och `gudar`
 
 // ---------- balanstal (regel 8) ----------
 export const ANDE = balans('andlighet', {

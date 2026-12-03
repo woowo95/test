@@ -10,6 +10,19 @@ import { stor, tal } from './ord';
 // raden säger det. Dödligheten per ålder ställs alltså in med farligheten, inte med en tärning vid slutet: farligheten f ger
 // döden när slumpfaktorn (jämnt mellan 1 − SJUK.spann och 1 + SJUK.spann) gånger f är större än 1, för en frisk och vilad.
 // Filen är systemets enda ställe: registret, insjuknandet, förloppet och texterna.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret SJUKDOMAR: magsjuka, matförgiftning, svampförgiftning, förkylning, lunginflammation, mässlingen och kopporna
+// med orsak, smitta, inkubation, längd (dygn), stadier, följder, vård, dödlighet per ålder och immunitet. `insjukna(s,
+// p, k, why)` gör p sjuk (`p.sjuk`, en i taget; `p.immun` skyddar), `isSick` är sant när tecknen kommit, `sjukSteg`
+// (varje slag i steg.ts) låter sjukdomen och motståndet växa: vinner sjukdomen dör hen av den (dödsorsaken heter som
+// raden, liv.ts), annars blir hen frisk. Följderna (steg 9.5.4): `foljd(p, now, feber|hosta|diarre)`: febern sänker
+// medvetandet (halsa.ts), hostan orken (`sjukOrkar`) och diarrén ökar törsten (torst.ts); den sjuke vilar hellre
+// (`vilaHellre`) och lägger sig med feber (`ligger`, val.ts); notiserna sjuk och smitta; kopporna lämnar ärr och ibland
+// ett förlorat öga. Smittan utifrån (steg 9.5.5): `barSmitta` ger handlaren (`h.smitta`, `smittaUtifranTimme`) eller
+// främlingen (liv.ts) mässlingen eller kopporna ibland; kunskapen Smittan (KUNSKAPER, kunskap.ts) lärs när flera i samma
+// hus blir sjuka, och den som kan den smittas mindre; den sjuke sover då i ett tomt hus (`sjukBadd` i byggnader.ts);
+// krönikan skriver om epidemin (`s.epidemi`). Scenarierna sjukdom, smitta, sjukfoljd och epidemi.
 import { hp } from './gast';
 import { DAY, HOUR_S, State, Person } from './typer';
 import type { Dodsorsak } from './liv';

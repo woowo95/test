@@ -12,6 +12,11 @@ import { RECEPT } from './recept';
 // Den som syr väljer material (valMaterial) med kylan, striden, det som saknas, det som finns gott om, värdet och smak och
 // anseende vägda ihop (vikterna i KLADER, steg 10.2.38) ("Valet av material"); läget tas fram i redskap.ts (materialLage). Filen frågar inget annat i
 // spelet, så att saker.ts kan läsa den när sakerna läggs upp.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Sedan steg 9.8.14–9.8.15 finns ylle (materialslaget `ull`): tunikan och skjortan görs av lin eller ylle, kappan och
+// sjalen (platsen axlar i utrustning.ts) bara av ylle och ledarens mantel av skinn eller ylle. Filen frågar inget annat
+// i spelet (saker.ts läser den när modulen laddas)
 import type { Kroppsdel } from './halsa';
 import type { SakDef } from './saker';
 import { balans } from './balans';

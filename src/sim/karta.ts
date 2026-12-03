@@ -4,6 +4,14 @@ import { skapaKarta, type KartData, type KartReceptId } from './kartrecept';
 import { streckAv } from './ord';
 
 // ---------- karta ----------
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kartan, som skapas ur fröet (vatten, sand, gräs, sten, var elden står och var den första lagerplatsen ligger: helst
+// fyra rutor öster och en norr om elden, annars närmaste 2×2 utan vatten och sten), och `eldPlats(s)` (var elden står
+// nu: kartans eldplats eller dit byn flyttat den, eldflytt.ts), och `perKarta` (en cache per karta: fröet, storleken och
+// var en äldre bys gamla karta ligger, `kartNamn` i typer.ts). Allt som kommer ur kartans brus räknas från den gamla
+// kartans hörn (`OX`, `OY`, storleken `W0`×`H0`, alla satta av `useMap`), också ängarna och gläntan (mark.ts),
+// växtmönstren (fynd.ts) och vattnets smuts (sjo.ts); i en ny by är hörnet 0, 0
 export function hash(seed: number, x: number, y: number) {
   let h = seed ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);

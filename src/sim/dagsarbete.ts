@@ -8,6 +8,10 @@
 // lönen blir mitt emellan. Byn bjuder högst det lönelagen säger för en vanlig arbetstimme, ur budgetdelen arbetet hör till, och
 // ledaren står för anställningen. För ett barn betalar föräldern, och barnets lön går till föräldern som försörjer det (10.5.10).
 // I valet av arbete ger anställningen mer omtanke om den man arbetar åt (omtanke.ts, vardRatt i halsa.ts, vakterna i val.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Dagsarbetet (steg 14.1.4): registret `DAGSVERK` (byn, kyrkan, personerna och företagen), årets bud och lönesamtal
+// (`anstallDygn`), det en timme är värd för den som arbetar åt sig själv (`egetVarde`)
 import { HOUR_S, Person, State, Task } from './typer';
 import { heltOrd } from './ord';
 import { balans } from './balans';

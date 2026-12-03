@@ -26,6 +26,23 @@ import { BYN } from './egendom';
 // sakerna går från den ena filten till den andra (BYTE.flyttSek) och filtarna plockas ihop strax efter (BYTE.packaMin).
 // Små vardagsbyten och gåvor är snabba överlämningar: saken syns gå från hand till hand (s.overl). Loggen tar alla byten;
 // krönikan bara de som är värda BYTE.stort eller mer, med kvaliteten (B.41), och de gåvor som betyder något (ett redskap till ett barn, mat till den som höll på att dö).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Själva bytet är `bytaMed` i behov.ts (byte mellan bybor går dit via `byte`), samma värdering och gång för alla parter;
+// `flytta` flyttar en sak mellan två parter. `byteKlart` skriver samma rad i loggen för alla byten och i krönikan för de
+// stora (`stortByte`: ett redskap, minst `BYTE.stortSlag` slag eller minst `BYTE.stort` i värde), och lägger två filtar
+// mitt emot varandra (steg 4.5.4.13: var parts egen filt med det hen ger, `vem` och samma `par`, `FILT_MOT` rutor isär,
+// `filtMot` hittar den andra), som plockas ihop strax efter bytet (`BYTE.packaMin`, steg 4.5.4.17); bytet minns
+// (`ByteMinne` i typer.ts: vem, vad var och en gav och priset i silver styck, `BYTESPRIS` för handlarens priser, var
+// filtarna låg) hos byborna som var med (`p.byten`, `BYTE.minnas`; ett avbrutet trängs ut före ett riktigt), hos
+// handlaren (`h.bytt[].m`) och med raden i loggen: `loggaByte` sätter `LogEntry.bnr` (bytets nummer) när någon minns det
+// och annars hela `LogEntry.byte`, och `radByte(s, l)` hittar bytet för en rad (steg 5.5.6, mindre sparfil).
+// ui/handel.ts ritar handslaget över båda (`BYTE.handslagSek`) och sakerna som går mellan filtarna (`BYTE.flyttSek`);
+// handslaget vid raden i loggen och bland en persons byten (`byteKnapp` i ui/hjalp.ts) öppnar hela bytet i filtfliken
+// (`ui.byteNr`, ui/flikar/filt.ts). Scenariot `handslag`; ett litet byte och en gåva (`gavaKlar`) är överlämningar
+// (`s.overl`) där saken syns gå från hand till hand. `stadaByten` (varje timme) tar bort det som inte syns längre, och
+// `s.bytt` minns i `BYTE.tillbakaTim` vad som bytts bort, så att ingen köper tillbaka det (`nyssBytt`). Ritas i
+// ui/handel.ts. Scenario: bytessystem.
 export const BYTE = balans('byte', {
   stort: 15, // ett byte värt så mycket (grundvärdet av det som byts, ungefär arbetstimmar) eller mer är ett stort byte: det görs på filtar och står i krönikan (B.41) ...
   viktVarde: 0.025, // ett stort bytes vikt i sammanfattningen: 1 + så här mycket per värde (B.41)

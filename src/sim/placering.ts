@@ -6,6 +6,9 @@
 // ledig lämplig ruta med samma regler, också den vald med en hash.
 // De övriga platserna (steg 11.2.14) läggs ut efter sina rader i LANDMARKEN: varje landruta får en plats av sorten med chansen
 // i radens täthet, om marken passar och ingen annan plats ligger för nära (avståndet i raden).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `medVarld` (varlden.ts) anropar dem i den ordningen.
 import { balans } from './balans';
 import { hash3 } from './slump';
 import { LANDMARK_IDS, LANDMARKEN, LandmarkDef, hinder, laggPlats, VarldPlats } from './landmarken';

@@ -6,6 +6,16 @@
 // marken är fri för de byar som grundas under förhistorien. Förhistorien räknas en gång, när världen skapas, och sparas med
 // världen. Huvudbyn läggs sedan på en ledig plats (placering.ts) och får sin förbindelse med de byar i grannätet som lever
 // (nyaGrannbyar i grannbyar.ts). En sparad by från före v531 får sin värld utan förhistoria.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `forhistoria(s, vl, v)` körs när en värld skapas (`medVarld(s, fore)` i varlden.ts, från `nyaGrannbyar`), efter
+// byplatserna och före huvudbyn: världen börjar `FORHIST.ar` år före grundandet (`vl.borjan`), urbyar läggs på en del av
+// byplatserna (`FORHIST.urbyar`, valda med hash), de oanvända byplatserna tas bort, och radens regler körs i världens
+// perioder fram till grundandet (`varldTill(s, till)` i varldslag.ts). Byarna i grannätet som lever får en förbindelse
+// (`synFor` i grannbyar.ts). Med åldern 0 får världen ingen förhistoria; scenarierna sätter `forhist.ar=0`
+// (src/test/scenarier/storlek.ts). Uppslagen `radNr` (radtal.ts), `varldPlatsNr` och `byPlats` (landmarken.ts) är
+// register per lista och längd, så förhistoriens många byar går fort. Mätning: `npm run varldkostnad` (tiden att skapa
+// världen och räkna ikapp från grundandet). Scenariot `forhistoria`.
 import { balans } from './balans';
 import { BYSORTER, radKrok, VarldRad } from './radtal';
 import { hash3 } from './slump';

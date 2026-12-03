@@ -56,6 +56,16 @@ import { notis } from './notiser';
 // släcker de vuxna: med vattensäcken (hämtar vatten och häller på flera rutor) eller med händerna (långsamt, och man kan få
 // brännskador); de andra går undan. Den som står i elden bränns. Allt räknas med hashade tal ur tiden och rutan, så att
 // det levande läget och ikappräkningen blir lika. Branden sparas i s.brand och det som brunnit nyss i s.aska (det svarta).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Branden har inget tak: den når så långt som regnet, torrheten, bränslet, vinden och släckningen låter den (steg
+// 12.1.86). Folk som ser branden ropar (`larma`, larmet `brand`); `brandVal` (val.ts, efter vargen och tornadon): när
+// elden är nära byn (`BRAND.hot`) släcker de vuxna med vattensäcken (handlingen `slacka` med redskapet: fylla vid
+// `drickPlats`, bära, `slackaFram` vid ankomsten i steg.ts) eller med händerna (`slackaSteg`, MEDAN, med brännskador),
+// och de andra som är nära går undan (`flyEld`). Brännskadan är raden `brannskada` i SKADOR (halsa.ts), dödsorsaken
+// `brand` i liv.ts. En stor brand eller en nära byn hamnar i krönikan, barndomsminnena och berättelserna (`mg:brand`).
+// Gränssnittet: lågorna (`brand` i ikoner.ts, ritas i vaxter.ts) och den svarta marken (ui/mark.ts). Balanstalen i
+// `BRAND`.
 
 // gnista är en chans per fem minuter speltid, oavsett hur långt steget är (en tidsenhet, inget balanstal)
 const FEM_MIN = 5 * MIN / SEC;

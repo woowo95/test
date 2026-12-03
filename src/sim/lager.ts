@@ -35,6 +35,18 @@ import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 // Förrådet: hur lagerplatserna växer, hur fort saker slits och ruttnar, hur mycket en person bär och vad som bärs in först.
 // Avstånd är i rutor, om inget annat sägs. Hur fort varje sak slits och hur länge maten håller står i saker.ts, och
 // temperaturen som maten ruttnar efter i vader.ts
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Prov och nya byar ställer in förrådet med `setAmount`/`setStock`. Inga resurser i decimaler (steg 3.6.13): inget
+// recept, bygge, lagning (`lagKostnad` i bygg.ts, minst en), byte eller utfall är mindre än en hel sak; slaktat kött per
+// djur är ett helt tal (`kottAv` i redskap.ts), och kött, ben och skinn har inget recept utan är värda golvet för sin
+// nivå (varde.ts). Scenariot `heltal` går igenom registren. Fördelning i hela tal: `heltFordelat` (största resten
+// först). Gåvor och byten flyttar hela saker (`ownMove` avrundar uppåt; byte i behov.ts räknar priset i hela saker). Arv
+// och flytt (arv.ts): `ownedAll` (allt en person äger), `passOn` (ger en persons delar vidare i andelar) och `carryOff`
+// (tar en persons del ur förrådet). Inget ligger i elden (steg 12.1.153): `eldRutor` (lägereldarna och de färdiga
+// stationerna med eld, i örtköket bara härden) är med i `occupancy`, så `roomIn` lägger inget där; `laggBredvid`
+// (dropLoad) och tornadon (`landar`) hoppar över dem, och `ingetIElden` flyttar det som låg där när en eld blir till
+// (`nyEld`, `finishStation`, `flyttaElden`).
 export const LAGER = balans('lager', {
   utanDygn: 1, // det som legat på marken utan plats räknas som ett medel över så här många dygn (steg 12.1.18)
   utanMin: 0.25, // ... och lagret växer när medlet är minst så här många saker

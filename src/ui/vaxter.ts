@@ -18,6 +18,9 @@ import { sinHash } from './pixel';
 // det som går att plocka (sakerPaMarken): spelets egna bilder av bären, svampen, rötterna och grenarna i sin naturliga storlek, en, två
 // eller tre i en sned rad över rutan från uppe till vänster till nere till höger. En ruta utan saker ritas inte.
 // Allt ritas punkt för punkt med en målare (Mala: en punkt i världens pixlar och en färg), som lägger punkterna i en sparad bit (steg 12.1.180)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `djurSynliga` är djuren där de syns, för att trycka på dem och för djurfliken
 type Mala = (x: number, y: number, c: number) => void;
 const BILD_FARG: Record<string, number> = { y: 0xdad0bb, x: 0xbdb39b, v: 0x7e7362, C: 0x21310e, D: 0x324726, E: 0x505e3e }; // röllekans färger
 const KBILD_AV: Record<string, string> = { bar: 'bar', kantarell: 'svamp', spindling: 'svamp', rotter: 'rotter', grenar: 'grenar' };

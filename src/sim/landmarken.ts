@@ -5,6 +5,14 @@
 // släpper över vagnen, spången tar bort myrens (men en vagn kommer inte fram på den), och den röjda passagen gör tät skog
 // till skog. Var platserna läggs ut
 // avgörs i steg 11.2.13 och 11.2.14.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Landmärkena (steg 11.2.8, Flera samhällen: Världen i tal: landmärkena): registret `LANDMARKEN` (by, läger, utpost,
+// ruin, helig plats, gravhög, runsten, fyndplats, karavanrest, gömma, bro, spång, röjd passage, rastplats: tecken, mark,
+// minsta avstånd, tillfällig, fynd, projekt, `flodFri`, `blir`, `kostnad`) och platsen `VarldPlats` i `Varlden.platser`.
+// `hinder` säger varför en plats inte får ligga där, `laggPlats` lägger den (nummer och eget frö ur världens frö),
+// `platserUpphor` tar bort tillfälliga platser och `rutKostnad(vl, v, i, färdsätt)` är kostnaden att gå in på en
+// världsruta med platserna där (Infinity när färdsättet inte kommer fram).
 import { hash3 } from './slump';
 import { FLOD_NEDRE, FLOD_OVRE, Fardsatt, MARK_IDS, MarkDef, MarkId, VARLD, VARLDMARK, VarldMark } from './varldmark';
 import { Varlden } from './varlden';

@@ -25,6 +25,17 @@
 // (också de som kom samma dygn) kan tappas, med en chans som följer hur få som kan den (steg 15.2.12): så många kan den som
 // folket gånger andelen för teknikens nivå (RAD.kunniga upphöjt till nivån över 2, minst en, mätt i testbyarna), och chansen per
 // dygn är RAD.tappa upphöjt till det antalet. En teknik som en eller två kan tappas lätt, en som hela byn kan nästan aldrig.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `portionerPerDygn()` ur KROPP. En ny rad får sin mat genom `radKrok.startMat` (radtal.ts), som rad.ts sätter, så att
+// filerna som skapar rader inte laddar reglerna (rad.ts laddas genom sim.ts). Grannbyns `syn.styrka` och `syn.resurser`
+// följer raden; klanSteg (klaner.ts) driver bara priserna och låter hållningen blekna. Slumpens ärenden K.ny, tappa och
+// sprid. Tron (steg 11.3.11, `radTro`, raden 'radens tro' en gång per dygn): en by utan tro får en med `RAD.troNy` (ett
+// namn ur `TRONAMN` i religion.ts som ingen by har, läggningen slumpad); en vänlig grannes tro sprids med
+// `RAD.troSprid`, till en by med en egen tro som den andra tron (`RadTro.annan`, som också huvudbyns rad läser ur byn).
+// Scenarierna `barkraft`, `radmat`, `radrikedom`, `radkunskap` och `radtro`. Ställd mot testbyarna (steg 11.3.14): `npm
+// run radregler` kör reglerna från samma start som testbyarna (en ny by kan nivå 1, `startTek`) och skriver dem bredvid
+// test/radfacit.json.
 import { balans } from './balans';
 import { TEK, TEKNIK, TEKTAL } from './teknik';
 import { relation } from './byrel';

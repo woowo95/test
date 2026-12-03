@@ -2,6 +2,11 @@
 // stationerna (bänkarna, borden, bäddarna) får fler mörka korn ju längre de varit i bruk, i tre steg. Smutsen är korn och inte
 // fläckar (riktlinjen i Bildstil: smuts 1, inga mörka prickar): två punkter bredvid varandra ett steg mörkare i samma ramp.
 // Stigarnas smuts räknas i mark.ts (mitten av stigen, där man går mest). Bara utseende: simuleringen läser inget härifrån.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ytor som används blir smutsigare (steg 5.1.7.3): `smutsGrad` (0–3 efter hur länge huset eller stationen varit
+// färdigt), `smutsigFarg` (golven i husbild.ts) och `smutsIkon` (en smutsigare variant av stationens bild, i
+// foremal.ts).
 import { DAY } from '../sim';
 import { FARGER, tonSteg } from '../palett';
 import { platsHash as hash } from './pixel';

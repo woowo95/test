@@ -6,6 +6,9 @@
 // Några tankar har texten i en annan rad som redan beskriver saken (kvalitetens nivåer i KVALITET, måltidens nivå i
 // MALTIDSNIVA, det man ser i KVARLEVOR, drycken i VATSKOR, ritualerna i KULT); de tar texten som argumentet text.
 // Humöret läser tankarna i p.thoughts (moodOf i humor.ts). Samma text är samma tanke: en ny ersätter den gamla (think i folk.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ingen annan fil anropar `think` direkt (scenariot tankar larmar)
 import { think } from './folk';
 import { gen } from './ord';
 import { DAY, HOUR, Person } from './typer';

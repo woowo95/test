@@ -19,6 +19,10 @@ import { satVisaPlats } from './notiser';
 import { TS, app, cam, layout, tileAt, toWorld, view, world, zoomAt } from './scen';
 
 // mus och tryck på kartan: välja, dra, zooma, och rutan i hörnet som visar vad som finns under musen
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Tangentbordet (steg 5.5.7): Enter och mellanslag på något som går att trycka på (`role=button`, `.klick` eller
+// `tabindex`) gör samma sak som ett tryck; flikarnas klickbara rader har `tabindex="0" role="button"`
 function personAt(gx: number, gy: number) {
   const p = toWorld(gx, gy);
   let best: Person | undefined, bd = 12;

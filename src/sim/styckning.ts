@@ -4,6 +4,13 @@
 // som dras av när djuret styckas. Högen hämtas i fler turer (bärandet i lager.ts) och kan tas av vargar eller ruttna.
 // Delarna är fortfarande vilt och slaktas vid slaktbänken (raden för delen i DJUR, redskap.ts). Vilka arter som styckas och
 // vad delen heter står i djurets rad i DJUR (del), och delen är en rad i SAKER (saker.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `styckaFallt(s, p, t, k)` gör uppgiften t (som bar djuret hel) till en börda av styckdelar (så många som ryms, minst
+// en), förlänger tiden med `STYCK.minPerDel` minuter per del och lägger resten och skinnet som en hög på platsen
+// (`dropLoad`), som bärs in senare och kan tas av vargar eller ruttna. `lamnaFallt` lägger fällda djur som ingen bar som
+// en hög. En ny art som styckas: `del` och `skinn` på artens rad, en sak för delen och en rad för delen i DJUR.
+// Scenariot `styckning`.
 import { balans } from './balans';
 import { nTools } from './agande';
 import { count } from './folk';

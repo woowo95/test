@@ -20,6 +20,20 @@ import { svikKrok } from './kultlatt';
 // Vad torkan gör står i torka.ts (steg 3.8.2), översvämningen i flod.ts (steg 3.8.3) och tornadon i tornado.ts (steg 3.8.4). Vad den hårda vintern gör står där den gör det: kylan och snön i vader.ts (hardVinter), veden i eld.ts och vargarna i
 // varg.ts. De äldsta anar den i förväg, och den klokaste i byn ännu tidigare och säkrare (steg 3.8.6); varslet sprids i
 // samtal (minne.ts) och får byn att samla mer (val.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Motgångarna (system 3.8; steg 3.8.1). Ingen slumpföljd och inget sparas, så levande läget och ikappräkningen får samma
+// motgångar; `motgangNu`, `motgangNasta`, `hardGrader`. Den hårda vintern: kylan (`hardKyla`, glider in i slutet av
+// hösten och ut i slutet av istiden) och mer snö i vader.ts (`hardVinter(s)` = hur mycket av den som gäller, 0–1), mer
+// ved i `stepFire` (eld.ts) och vargar oftare och hungrigare i `kommer` (varg.ts); sjön fryser av sig själv eftersom den
+// följer luften (is.ts). Varslet: `stepMotgang` (timblocket i steg.ts) ger den äldsta (minst `MOTGANG.gammal` år)
+// `p.varsel` 1–2 dygn innan, och den klokaste (`klokast`, minst `MOTGANG.klokAlder` år och intelligensen minst
+// `klokFran`) upp till `klokDygn` dygn innan och säkrare (`klokSaker`), tidigare ju klokare (steg 3.8.6;
+// `s.motgang.klok`); `delaVarsel` i `share` (minne.ts) berättar det vidare (drar ur `minne` bara när den som talar vet
+// något); `varselSamla` höjer förrådsmålen i `bestWork` (val.ts), mer i en förutseende by (seden `forsiktighet`). När
+// den börjar: händelseloggen, krönikan och `allaBarn(s, 'hardVinter')` (UPPLEVELSER i uppvaxt.ts); när den slutar: hur
+// många som dog under den (`s.motgang.pagar`). Symbolen i kalendern (`calMotgang`, main.ts, ikonen `m_hardVinter`).
+// Räknas som `motgang_<id>`, `varsel`, `varselKlok` och `varselBerattat`. Scenarierna `hardvinter` och `kloka`
 
 // Balanstal (regel 8)
 export const MOTGANG = balans('motgang', {

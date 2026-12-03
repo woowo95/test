@@ -6,6 +6,9 @@ import { antal, stor, tal } from './ord';
 // letar mat själva, så ingen matar dem. De värper ett ägg om dygnet var, utom i istiden, och äggen hamnar i förrådet som
 // ägarens. Flocken räknas i ägarens förmögenhet och ärvs som djuren. Allt stegas en gång i timmen (stepHons, steg.ts), likadant
 // i båda lägena, med byns följd 'tamdjur'.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Scenariot `hons`.
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
 import { changed, minska, put, stacksOf, tidy } from './lager';

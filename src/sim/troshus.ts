@@ -19,6 +19,9 @@ import { isKlar, stationerOf, vidStation, type Station } from './stationer';
 // röstar mest för, och rösten är andligheten och hur väl valet passar trons skalor (passar, −1 till 1). Ett nej vilar som
 // andra förslag i trons krets (KYRKA.nedrostat), så nästa kväll läggs ett annat val fram. Planen sparas på tron (Tro.plan),
 // och när alla frågor är besvarade är den klar. Husets namn är den första raden i TROSHUSNAMN som passar, som ledarens titel.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `troshusKlart` och `troshusPlats` (högtiden vid altaret)
 export const TROSHUS = balans('troshus', {
   minRutor: 8, maxRutor: 72, // husets golvrutor efter storleken: minst och högst
   bankPer: 6, // en bänk per så många golvrutor

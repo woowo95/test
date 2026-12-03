@@ -6,6 +6,10 @@
 // sant namnet är för byn i dag (sant). Samma tal väljer namnet och säger senare hur illa det stämmer. Var och en tycker om ett
 // namn efter hur sant det är gånger hur slaget tilltalar hen (gilla); den som föreslår tar det hen tycker bäst om (bastaNamn).
 // Efterledet räknas ur byns frö, så att samma by får samma namn utan att slumpen i byn rubbas
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret `BYNAMN` (nybygget, sjön, granen, björken, vargen, björnen, branden, vintern, en person, tron) med förled,
+// efterled och `sant` (0–1, hur sant namnet är i dag); `gilla` = sant × tilltal för en person. Balanstalen `BYNT`
 import { DAY, T, W, State, Person, inMap } from './typer';
 import { alive, byId, count, getRel, living, vuxnaOf } from './folk';
 import { eldPlats, hash } from './karta';

@@ -1,5 +1,10 @@
 // Scenariernas register (SCENARIER) och det som flera grupper av scenarier använder. Varje grupp har en egen fil här,
 // och ../scenario.ts kör dem.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret `SCENARIER` (ett scenario per system) och hjälparna som flera grupper använder (`kor`, `klockan`, `tandEld`,
+// `tomtForrad`, `treVuxna`, `byggare`, `bastaJaktruta`, `rikBy`, `valjer`, `nyInvanare`). En hjälpare som bara en grupp
+// använder står i gruppens fil
 import { Person, Act, ownedBy, tidyTools, heldBy, isTool, step, living, temperature, ageIndex, kalender, yearNo, pilesOf, amountOf, capacity, load, isLight, T, condOf, FOOD, zonesOf, ageOf, groundOf, getMap, DAY, HOUR, W, State, skogAndel, takenOf, Kind, describe, stat, utanforByn, bynsMitt, TEKNIK, knows, bitsOf, housesOf, gridOf, roomAt, insulation, FYND_IDS, angOf, fyndAt, H, vaxerAt, richness, djurOf, ownedStock, ownedSum, setAmount, setStock, foodOf, isFood, STACK_ORDER, rikedomDelar, grundvarde, tingOf, komOf, fnOf, Task, barnMat, hungerFlytt, FOLDERS, STATS, ACTS, coverOf, lightLevel, timeLabel, hearthOf, igniterOf, fireWant, fireHeat, heatRadius, emberOn, zoneAt, bitAt, husById, isSick, isSocial, moodOf, duty, habitTotal, habitShare, childrenOf, homeKind, taskName, carryKind, influence, hasMaterial, wornOf, relKey, sakNamn, tingNamn, visning } from '../../sim';
 import * as SIM from '../../sim';
 import { readdirSync } from 'node:fs';

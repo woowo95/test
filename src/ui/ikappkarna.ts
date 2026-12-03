@@ -2,6 +2,10 @@
 // arbetare inte går att starta, i sidan (catchUp i ui/spara.ts). Byn lämnas över som delarna i sparfilen men med talen
 // oavrundade (overlamna i steg.ts), så att arbetaren räknar samma by som sidan och sidan får tillbaka exakt den by
 // arbetaren räknat fram. Kärnan läser bara simuleringen, så att scenariot arbetare kan köra den utan webbläsare.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Scenariot `ikapparbetare` räknar samma by i bitar och i ett svep i var sin process (`src/test/arbetarprov.ts`) och
+// jämför dem.
 import { State, franOverlamning, nastaSteg, overlamna, step, storStridNu } from '../sim';
 
 export type Overlamning = Record<string, string>;

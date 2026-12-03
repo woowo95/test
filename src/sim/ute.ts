@@ -4,6 +4,15 @@
 // så den som är borta går inte i slaget, ritas inte och väljs inte till något. Det hen har på sig (kläder, redskap, det i
 // bältet) följer med och kommer hem igen; en börda i händerna läggs ner med sina ägare där hen står (avbryt i lager.ts).
 // Ingen person finns på två ställen: den som är borta står ingenstans på kartan, och kommer in där hen kommer hem.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Borta från byn (steg 11.2.3, Sällskapet i designdokumentet): `p.ute` är tiden bybon lämnade byn. `gaBort` avbryter
+// arbetet (bördan läggs ner med sina ägare, `avbryt` i lager.ts) och `kommHem` sätter hen på rutan hen kommer in på, med
+// det hen har på sig. Frågar man efter byns folk används `living`; frågar man efter en person som bybo (ägande, släkt,
+// arv) används `alive`. Scenariot `bortafalt` Regeln (steg 11.2.4): `alive` betyder bybo (ägande, familj, arv, minnen,
+// sorg), `paKartan`/`living` betyder i byn. Allt som räknar dem som äter, arbetar, röstar, smittas, sover och strider,
+// och allt som jämför en persons plats (amning, vård, lärande, att se något), frågar `paKartan`. Byn är tom (grundas om)
+// bara när ingen bybo lever.
 import { alive } from './folk';
 import { avbryt } from './lager';
 import { Person, State } from './typer';

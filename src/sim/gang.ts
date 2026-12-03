@@ -7,6 +7,13 @@
 // skadade ben ger aldrig mindre än rorGolv. Den som inte kan gå kravlar i fast fart (krypFart, ungefär en ruta på två
 // sekunder) som marken inte drar ner, och bara korta sträckor (kravlaMax; längre bort väntar hen på att bäras, val.ts).
 // Personrutan visar raderna som drar ner farten just nu (gangDelar)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Snön på marken saktar gången ute (`snoFart`, `GANG.snoBroms`), och ett plagg med `snoTar` (snöskorna) tar bort det
+// mesta (steg 7.7.3). Balanstalen i blocket `GANG` (en frisk vuxens fart, barnens och de gamlas, golvet för skadade ben
+// och fötter `rorGolv`, krypandet, att bära någon, marken, saker på golvet och smidigheten) och registret `GANGFART`: en
+// rad per orsak (namn, symbol, `varde`, och `kropp` för det som gäller hela vägen). Vägsökningen läser bara markens tal.
+// En ny orsak blir en rad i GANGFART. Scenario: `gangfart`.
 import { busksort } from './buskar';
 import { balans } from './balans';
 import { ALDER, ageOf, franMitt } from './folk';

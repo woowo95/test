@@ -6,6 +6,9 @@
 // landmassan stor nog och över mitten, och några småöar); annars prövas nästa delfrö. Generatorns version sparas med marken,
 // så att en sparad värld inte flyttar sig när generatorn ändras. Inget här drar ur byns slumpföljder: allt är brus och hash
 // ur världens frö. Floderna och sjöarna kommer i steg 11.2.6; sjö finns redan som rad.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Allt är brus och hash ur världens frö, aldrig byns slumpföljder. Sjöarna läggs före kontrollen av formen.
 import { balans } from './balans';
 import { vnoise } from './karta';
 import { hash3 } from './slump';

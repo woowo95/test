@@ -4,6 +4,9 @@ import { farg } from '../palett';
 // (steg 5.3.2.2; ritningarna är Björns godkända v_framsteg, v_ring och v_tart i bildstil/gui.js, steg 5.2.4.2). Varje punkt
 // räknas ur hur långt det kommit, medsols från klockan tolv, och bilden är en svg av rutor (skarp i alla storlekar, och
 // den fungerar också utan canvas). Kartans framstegscirkel ritar samma punkter med Pixi (framstegPunkter, foremal.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Bilderna är svg av rutor, sparade per läge.
 
 // vinkeln medsols från klockan tolv, 0 till 1
 const vinkel = (dx: number, dy: number) => { const a = Math.atan2(dx + 0.0001, -dy) / (2 * Math.PI); return a < 0 ? a + 1 : a; };

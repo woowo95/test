@@ -3,6 +3,12 @@
 // rad (efter: vilket slag och det som behövs för att fortsätta, bara tal och text så att den går att spara), och registret
 // EFTER har en rad per slag med det som då ska ske. Filen importerar ingenting, så att var och en kan lägga sin rad här utan
 // att filerna importerar varandra i cirkel.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret `EFTER` har en rad per slag av strid som någon väntar på (rånet, holmgången, striden om ledarskapet,
+// ledarstriden, brottningen, rövarna, vargarna, björnen), och striden bär raden (`Efter`) med det som behövs för att
+// fortsätta. `STRIDSLAG` säger vad såren och döden heter i striden med rövare, vargar och björn och vad som sker med den
+// sårade (vargbettet). `gastKrok` (en gäst som dör) och `FAROR` (faror som ger korta steg).
 import type { State } from './typer';
 // egen: raden tar själv hand om följderna för dem som var med (rövarnas strid), i stället för det som gäller ett slagsmål
 export type Efter = { typ: string; egen?: boolean } & Record<string, number | string | boolean | undefined>;

@@ -4,6 +4,10 @@
 // det en notis med vem, vad och vad som behövs. Bättre blir det en notis bara när faran är över (blödningen stoppad,
 // infektionen borta) och när benet satts. Feber och kallbrand (infektion), att tiden kvar är kort (blodning) och sjukdomarna
 // (sjuk) har sina notiser där de händer. Värdena sparas i p.hn varje timme, så levande läge och snabbläget ger samma notiser.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `halsoNotiser` (varje timme i steg.ts) jämför med förra timmen (`p.hn`) och skickar notisen med vem, vad och vad som
+// behövs (`behovNu`, namnen i VARD). Scenariot `halsonotiser`.
 import { State, Person } from './typer';
 import { KROPPSDELAR, VARD, VARD_LIST, blodSteg, blodning, tidKvar, HALSA } from './halsa';
 import { living } from './folk';

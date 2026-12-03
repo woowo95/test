@@ -29,6 +29,13 @@ import { grannarBada } from './grannat';
 
 // ---------- skapa värld ----------
 // storlek: kartans storlek, för testerna av äldre byar (en ny by får KARTA.bredd × KARTA.hojd, kartflytt.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ny by (`createState`) och `migrate()`, som lagar äldre sparfiler. Uppgraderingarna är numrerade i registret
+// `UPPGRADERINGAR`; byn minns den senaste (`s.v`, en ny by får `SPARVERSION`), och bara de nyare körs. Den äldsta by som
+// går att öppna har `s.v` = `ALDSTA_SPARNING` (24, v378); en äldre ger felet `ForGammalBy`, som `tolkaText` i
+// ui/lagring.ts lägger i `lasFel.forGammal` så att spelet kan säga att byn är för gammal (steg 12.1.71). Registret
+// börjar därför med nr 25
 const START_KLADER = ['rock', 'byxor', 'skor'] as const;
 // kläderna från början (steg 10.2.73): 1 = alla har dem på sig. Scenarierna, som prövar annat, börjar utan (storlek.ts)
 export const START = balans('start', { klader: 1 });

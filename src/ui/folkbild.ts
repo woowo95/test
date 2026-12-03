@@ -2,6 +2,14 @@
 // src/portrattkarna.ts), så att samma person ser likadan ut i porträttraden, i panelen, på personkortet och på kartan.
 // Ersätter figurerna ur Porträttstilar (5.1.3.3). Bara palettens färger; konturen är kolets mörkaste ton, och benets
 // ljusaste för den man valt. Bilderna sparas efter hur personen ser ut, så att de bara ritas om när något ändrats.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Folket i bild (steg 5.2.3.2): porträttet (64 × 64, `portrattUrl`, `portrattImg`) och kartfiguren (14 × 20, liggande 20
+// × 14, `figurTex`) och samma kartfigur i panelerna som svg (`figurSvg`, steg 5.3.4.3: i Kropp utan kläder med de
+// skadade delarna i färg ur porträttgeneratorns zoner, i Saker med kläderna på, och på personkortet) ur
+// porträttgeneratorn (`KARNA` i src/portrattkarna.ts, personen ur ui/utseende.ts), så att samma person ser likadan ut i
+// porträttraden, panelen, personkortet, folkfliken och på kartan. Läget (`Lage`: riktning, ben, armar, liggande, täcke)
+// väljs i ui/manniskor.ts. Den valda får ljus kontur.
 import * as PIXI from 'pixi.js';
 import { FARGER, farg } from '../palett';
 import { KARNA } from '../portrattkarna';

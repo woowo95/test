@@ -1,6 +1,9 @@
 // ---------- jakten på rovdjuren (steg 3.10.20, 9.9.3 och 10.1.17, fynd 179 i kodgenomgången) ----------
 // Det som är lika i vargjakten (varg.ts) och björnjakten (bjorn.ts): platsen där jägarna möter djuret, vem som kallar, vem som
 // följer med och samlingen vid djuret. Hur stark gruppen måste vara, chansen att djuret går undan och texterna står hos djuret.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det efter striden som är lika för rövarna och djuren är `efterKampen` i strid.ts.
 import { blocked, freeNear } from './byggnad';
 import { byId, getRel, stat } from './folk';
 import { avst, rnd, type Strom } from './slump';

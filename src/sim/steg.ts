@@ -165,6 +165,27 @@ import { borjaForlossning } from './forlossning';
 // Simuleringen går i slag om KLOCKA.slag sekunder (BEAT, kortare vid fara och längre när alla sover), i spelet och vid ikappräkning likadant. Inom ett slag går tiden åt
 // till det som händer i tur och ordning (taskStep). Arbetet görs i bitar om högst BIT sekunder, och man bär aldrig mer
 // än som ryms i de fria händerna (fullBorda i utrustning.ts, steg 6.1.8). STEG.markNot = hur mycket ett steg nöter marken (MARK.nott per ruta)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `step()`, motorn. Varje slag: kaningrupperna och förrådets slitage, elden, varje timme (seder, delning, mark och fynd
+// som växer, glömska, stubbar, förrådet, husens slitage, byggnader, byggplaner, påbörjat arbete, historiken, städning
+// med `compact`), sedan varje person (behov, äta, hälsa, graviditet, uppgift), samtal, relationer som bleknar och
+// befolkningen. Scenariot `grenrunda`. Promenaden svänger inte i bilden, och svängningen för andra arbeten (`vandra`,
+// `platsAv` i ui/manniskor.ts) går aldrig in i en vägg, vattnet eller en station. Balanstalen för gång, nötning, börda
+// och graviditet står i blocket `STEG` överst i filen. Här finns också sparfilen: `serialize` (talen avrundas till tre
+// decimaler), `serializeParts`/`joinParts` (delarna till molnet, `DELAR`) och `cloneState`. `compact` tar bort de döda
+// och utflyttade utöver de 120 senaste och relationer mellan två som inte lever; sparningen bara läser byn Delarna av
+// behoven som personrutan också visar är egna funktioner som både steget och rutan frågar, så att rutan aldrig räknar på
+// eget sätt: `viloSlag` (vila, arbete eller vaken), `viloTak` (golv eller tak där man sover; `takEffekt`: en finare bädd
+// ger bättre sömn, kvalitet.ts), `varmeDelar` (värmen ur elden, kylan, rummet och skyddet, och sedan steg 2.3.4 hettan
+// över idealet: solen utan skugga, kläderna när det är milt och elden tätt intill; `nyVarme` räknar värmen,
+// 0–`KROPP.maxVarm` med idealet 1, och den som är över `KROPP.forVarm` blir tröttare, tänker på det, badar hellre
+// (`VAL.badVarm`) och tar av sig de varma kläderna i `stepKlader`; scenariot `varm`. Den som är för varm i solen söker
+// skugga (steg 2.3.13): `iSkugga` och `skuggaNara` i val.ts, handlingen `svalka` i needs och platsen `skugga`, och vila
+// och handarbete görs då i skuggan nära elden i spotFor; scenariot `skugga`) och `halsaLage` (svält, frysa eller läka;
+// att läka fullt är `lakerFullt` i halsa.ts, samma villkor som läkningen där) `varmeRaknas`: det som räknas mot värmen
+// (elden, kylan och det milda vädret under idealet, bara det som kyler vid och över det); personrutan visar samma
+// (kodgenomgången 3.10.25).
 export const BEAT = KLOCKA.slag;
 const BIT = 60;
 // Balanstalen (regel 8). Kroppens gränser och takter (KROPP) och åldrarna (ALDER) står i folk.ts, eftersom val.ts och behov.ts läser dem

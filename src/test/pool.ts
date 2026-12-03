@@ -1,6 +1,10 @@
 // Kör testskript i egna processer, flera samtidigt (en per processorkärna), så att testerna går fortare.
 // Här finns också det som flera testskript delar: typkontrollen, scenariernas sammanfattning och testbyarnas frön.
 // Filen importerar inget från simuleringen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `RODA`: filen med de röda scenarierna. Det som flera skript delar: typkontrollen, scenariernas sammanfattning,
+// testbyarnas frön (`seedAv`) och `kanonisk` (JSON med sorterade nycklar).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { cpus, setPriority, tmpdir } from 'node:os';

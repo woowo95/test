@@ -7,6 +7,10 @@ import { TS, flackG } from './scen';
 // fläckarna på marken (smuts.ts): toa-fläcken, den enda sorten, har en egen bild (TOA), och blodet ritas av blod.ts. En ny sorts
 // fläck får sin bild när den byggs. Ritas om varje kvart i spelet och när en fläck tillkommit
 // eller blivit starkare
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Fläckarna på marken (smuts.ts), svagare ju mer de bleknat, i lagret `flackG` under djuren och stationerna; toa-fläcken
+// har en egen bild. Ritar också blodet (ui/blod.ts)
 let ritad = '';
 // toa-fläcken (Björn valde stankslingan efter v89): en brun hög med en grön lukt som stiger upp när den är färsk, sedan bara
 // en brun fläck utan lukt som bleknar. Från den starkaste: från vilken styrka bilden gäller, raderna (8 × 8 punkter på rutan)

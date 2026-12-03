@@ -3,6 +3,11 @@
 // väntan lång; ingen arbetar medan det jäser. Under BRYGG.kall grader stannar jäsningen, utom i ett kar inne i ett hus. När
 // satsen är klar silas den och hälls upp i stora lerkrukor, och karet är tomt igen. Vinet och ölet är rader i VATSKOR
 // (vatskor.ts) och står i krukorna, där vinet blir bättre med tiden (MOGNAD i tunna.ts). Registret BRYGD har en rad per dryck.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Bryggningen (steg 9.6.12–9.6.13): registret BRYGD (vin och öl), bryggkaret som station med satsen i sig
+// (`Station.sats`), `bryggVal` (lägga i, hälla upp, malta), `bryggKlar`, `maltaKlar`, `stepBrygg` (jäsningen) och
+// `olUpptackt`. Scenarierna `vin` och `ol`.
 import { balans } from './balans';
 import { SAKER, isFood } from './saker';
 import { foodDays } from './ekonomi';

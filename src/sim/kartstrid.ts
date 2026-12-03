@@ -11,6 +11,17 @@
 //     eller fortsätta med sitt. Valet är en poäng ur empatin, modet, banden till dem som slåss och blodtörsten (narStridVal).
 // Steg 10.1.4 flyttar slagsmålet efter ett gräl hit; leken, brottningen, rånen och ledarstriden kommer i 10.1.7 och rövarna
 // och djuren i stegen efter.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `kartStridBorja(s, avsikt, sidor, orsak, efter, djur)` börjar en strid där folk och djur står och lägger den i
+// `s.kartStrider`; `kartStridMed` låter en till ge sig in (med `hjalp` som hjälpare, och `hjalparnaMed` för in byns
+// hjälpare vid ett larm i en strid mot samma hot inom `KARTSTRID.hjalpMed`, steg 12.1.87: i striden lyfter hjälparen upp
+// den fallne och bär hen till väntplatsen, `barSteg` och `Kampe.bar` i strid.ts, och bilden ritar den som bärs över
+// bärarens axlar); `kartStridSteg` stegar den med byn (ett stridssteg om `STRID.tick` i taget, aldrig omräknad och
+// aldrig i förväg), flyttar personerna och sätter såren på dem när slaget träffar (dödsorsaken och sårets text ur
+// `STRIDSLAG` i efterstrid.ts för rövare, vargar och björn). När den är slut skrivs raden, rapporten sparas
+// (`s.stridRapporter`) och `EFTER[typ]` gör det som den som började striden väntar på. `stridBild` är slagen till
+// bilden, `stridProv.slut` kroken för `npm run strid`, `djurIKartStrid` djurets strid.
 import { loggNamn } from './gast';
 import { balans } from './balans';
 import { ACTS } from './handlingar';

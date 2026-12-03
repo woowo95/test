@@ -3,6 +3,9 @@
 // receptet plats ger en liten karta utan byplats för en plats i världen. Marken där kartan ligger i världen (VARLDMARK)
 // flyttar trösklarna (MARKTROSKEL), så att en by i bergen får mer sten och en by på myren mer vatten. Huvudbyn har ingen
 // marksort i receptet: dess karta är densamma som förut. Brusets höjd h avgör vatten, sand och sten, skogens brus f skogen
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `kartAndel` räknar andelen av en rutsort. Scenariot `kartrecept`.
 import { H, H0, OX, OY, T, W, W0 } from './typer';
 import { fbm, hash } from './karta';
 import type { MarkId } from './varldmark';

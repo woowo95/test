@@ -4,6 +4,9 @@ import { bildDuk } from './bildduk';
 // Ramen och hörnen på panelerna (steg 5.3.1.4): Björns val Ormen ur bildstilen (src/guibilder.ts). Hörnet är ritat
 // för det övre vänstra hörnet och speglas till de andra tre; det sticker ut utanför ramen. Ramen själv (kol, grått, kol
 // på sidorna och kol överst och nederst, som i bilden) står i template.html (.panel). En punkt i bilden är en punkt på skärmen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ramens färger och läget står i template.html
 const H = GUI.horn;
 const HORN = ['tv', 'th', 'nv', 'nh'] as const;
 const hornUrl = (speglaX: boolean, speglaY: boolean) => bildDuk(H, { speglaX, speglaY }).toDataURL();

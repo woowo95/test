@@ -6,6 +6,11 @@ import { gen } from './ord';
 // BOSKAP.flock av arten. Fåren ger ull: den växer ut på ett par dygn (år i spelet) och klipps med kniven (handlingen klippa).
 // Getterna mjölkas (steg 9.8.8), och slakten med kött, skinn, horn och talg (steg 9.8.7) byggs i sina steg. Allt stegas en gång i timmen
 // (stepBoskap, steg.ts), likadant i båda lägena, med byns följd 'tamdjur'.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Fåren klipps (`klippVal`, `klippKlar`: ull), getterna mjölkas (`mjolkaVal`, `mjolkaKlar`: mjölk i en lerkruka), och
+// gamla djur, hanar i en för stor flock och djur när byn svälter avlivas (`slaktOrsak`, `avlivaVal`, `avlivaKlar`:
+// slaktfar, slaktget) och slaktas vid slaktbänken. Scenarierna `boskap`, `tamslakt`, `mjolk`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';

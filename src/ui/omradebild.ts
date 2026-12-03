@@ -2,6 +2,11 @@ import * as PIXI from 'pixi.js';
 // Gränsen för byns område i testläget (steg 6.2.3, "Byns område (Området)" i designdokumentet): en tunn streckad linje
 // längs rutornas kanter där en ruta innanför byn möter en utanför. Björns val i bildstilen (version 1): vita prickar (ben,
 // ljusaste tonen), varannan punkt, så att marken syns mellan dem. Ritas om bara när området ändras eller testläget slås på eller av
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Gränsen för byns område i testläget (steg 6.2.3): `drawOmrade` (main.ts, efter filtret) ritar vita prickar (ben,
+// ljusaste tonen, varannan punkt, Björns val i bildstilen) längs rutornas kanter där en ruta innanför byn möter en
+// utanför, i lagret `omradeG` efter `filterG`.
 import { H, W, omrade, straken } from '../sim';
 import { farg, fargTal } from '../palett';
 import { s, ui } from './lage';

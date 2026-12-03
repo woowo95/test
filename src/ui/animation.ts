@@ -6,6 +6,11 @@ import { W } from '../sim';
 // TAKT ms (230), och varje effekt byter bild var HASTIGHET:e slag: elden och gnistorna varje slag, röken vartannat,
 // vågorna vart fjärde och stranden vart åttonde. Alla animationer följer samma klocka, så att byn rör sig i samma rytm.
 // Bilderna heter an_<id> i ikoner.ts. Bara utseende.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `eldBild`, `gnistBild` och `rokBild` för lägerelden (ui/foremal.ts `lagereld`, röken och gnistorna i `rokLayer`
+// överst), `tornadoBild`, `brandBild` och `brandRok` (ui/vaxter.ts; brandens rök i `rokBakLayer` bakom allt som står
+// upp).
 export type Effekt = keyof typeof ANIMTAKT.hastighet;
 // hur många egna bilder varje effekt har
 export const BILDER: Record<Effekt, number> = { eld: 4, gnistor: 4, rok: 4, vagor: 8, stranden: 4, tornado: 8, brand: 6 };

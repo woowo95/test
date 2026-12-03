@@ -14,6 +14,10 @@ import { fangaRadjur, radjurNara, radjurVagNu } from './djur';
 // ---------- fiskarterna (steg 7.4.3) ----------
 // Varje art är en rad: hur gärna den nappar under varje årstid (Istid, Vårtid, Sommartid, Hösttid) och hur mycket den sliter på
 // redskapet per fisk. Abborren nappar bäst på sommaren och genom isen, gäddan på våren och hösten. Mörten fångas i mjärden.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Fisken (steg 7.4): registret `FISKAR` med arterna och årstiderna, mjärden (`MJARDE`, sätts ut och vittjas) och
+// fällorna (`FALLOR`, snaran och gropen).
 export interface FiskDef { namn: string; sak: string; sasong: [number, number, number, number]; slit: number; mjarde?: true; nat?: number } // nat = så här många gånger oftare i nätet än annars (steg 9.6.17)
 export const FISKAR: Record<string, FiskDef> = {
   abborre: { namn: 'Abborre', sak: 'abborre', sasong: [1, 0.6, 1, 0.6], slit: 1 },

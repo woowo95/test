@@ -2,6 +2,12 @@ import * as PIXI from 'pixi.js';
 import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, actIkon, utbIkon, SEC, TalkEvent, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, isSocial, pratarMed, kanGa, living, load, REL, relKey, sparPlats, storlekAv, handlarNu, handlarPlats, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, isKlar, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
 // lågorna på den som brinner (steg 6.4.16, Björns val f6_brinner i steg 8.10.1): en låga med foten i (x, y) och längden l i
 // bilden f (0–3): ljus kärna, gul mitt och röd spets, en tunga vid sidan som byter sida, och ibland en lös flamma överst
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Symbolen över huvudet och det som bärs ritas lika stort oavsett om bilden är 8 eller 16 punkter (skalan delas med
+// `iconCanvas(k).width`, steg 3.10.13), liksom sakerna i stationerna i ui/foremal.ts (`atta`). Den som är vaken men inte
+// kan gå ritas liggande (steg 3.7.19). Den som äter vid bordet har maten (`tk.mal`, satt i eat i behov.ts) i handen och
+// på bordet framför sig
 const BRAND_TAKT = 140, HOJD = [0, 2, 1, -1], SVAJ = [0, 1, 0, -1];
 const LAGFARG = { karna: fargTal(farg('ben', 3)), gul: fargTal(farg('senap', 3)), mitt: fargTal(farg('senap', 2)), spets: fargTal(farg('rost', 2)), los: fargTal(farg('rost', 1)) };
 function laga(g: PIXI.Graphics, x: number, y: number, l: number, f: number) {

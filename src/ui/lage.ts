@@ -4,6 +4,11 @@ import type { FlikId } from './panel';
 // det hela gränssnittet delar: byn som visas och vad spelaren har valt.
 // Byn byts med setByn (ny by, testläget, inläst sparning); alla moduler ser då den nya. Det som hör till den förra byn
 // (pratbubblor, trender, vem som följs) nollställs, och moduler med eget sådant lägger en rad i vidNyBy
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `piles()` ger stackarna, en gång per bildruta (`nyBild`). `sakVar()` säger var saken i panelen finns i byn (rutan,
+// stationen eller den som bär den), för den vita kanten runt det som är markerat (steg 3.10.4; foremal.ts och
+// manniskor.ts)
 export let s: State;
 export const vidNyBy: (() => void)[] = [];
 // panelen ritas om (panel.ts sätter den); för det som ändras utan ett tryck, t.ex. ett drag i en graf eller ett val i en lista

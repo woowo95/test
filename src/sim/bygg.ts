@@ -34,6 +34,14 @@ import { vittnen } from './rykten';
 // ---------- balanstal (regel 8) ----------
 // Planeringen (var ett nytt hus står) och arbetet (i vilken ordning och hur fort det byggs och lagas). Husens storlek och
 // funktion står i HUS (byggnader.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Att bygga: planen står i byggplan.ts (träden hindrar inte, men en plats med färre träd går före: `BYGG.tradVikt`;
+// aldrig så att väggarna stänger in mark som nåddes från elden, `stangerIn` i stationer.ts, v135); här fäller man träden
+// på platsen, hämtar material, bygger och lagar. Stammarna från platsen huggs till ved som andra stammar. Varje hus
+// minns var materialet kom ifrån: byns, eget, familjens, gåvor, stöld (`noteKom`, `komOf`, steg 1.3.3). Balanstalen (var
+// ett hus står, byggordningen, lagningen) står i blocket `BYGG` överst i filen En öppning får en bättre dörr när byn kan
+// göra den (`dorrRang`, steg 3.7.21).
 export const BYGG = balans('bygg', {
   maxInne: 72, // största hus: så många golvrutor inne (24 sovplatser med tre rutor per person, steg 9.2.36)
   husAvst: 5.5, // ett hus står helst minst så här långt från elden (rutor till husets närmaste vägg), för röken och gnistorna

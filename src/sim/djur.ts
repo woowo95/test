@@ -22,6 +22,21 @@ import { ISTID, ageIndex, dygnStart, yearNo } from './tid';
 // En kanin sitter still en stund och skuttar sedan en bit. Den som kommer nära får den att hoppa undan en bit och sitta
 // still där. De enskilda kaninerna ritas bara; jakten ger mest nära en grupp (`narvaroAt`, via richness). Fler arter
 // (rådjur, fågel) blir egna lager och grupper senare.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kaniner i grupper (i spelet heter djuret hare sedan steg 3.10.24, med harkött, harskinn och harar i alla texter; i
+// koden heter det fortfarande `kanin`, `KANINER`, `kott` och `skinn`, så att sparade byar fungerar som förut): högst
+// `KANINER.grupper` = 4 grupper med `KANINER.storlek` 2–6 kaniner, som dyker upp där viltkartan är hög, håller ihop och
+// glider mot en bättre plats i närheten. Startplatsen är en ren funktion av kartan och gruppens tid (`viltStart` i
+// fynd.ts: marken som när byn grundades, mönstret och årstiden när tiden börjar, och skygghet för elden och den första
+// lagerplatsen), så att grupperna inte flyttar sig när en cache töms eller spelet läses in. `grupperOf`, `djurOf`
+// (kaninerna, som hoppar undan den som kommer nära och sitter still där) och `narvaroAt` (hur mycket jakten ger nära
+// grupperna, via `setNarvaro` i fynd.ts). Jägaren fångar hela djur (`KANIN`) . Balanstalen (antal, storlek, tid, flykt,
+// hur mycket jakten ger nära en grupp) står i blocket `KANINER` (system 'djur') överst i filen. Ritas i `ui/vaxter.ts`
+// (`drawAnimals`). En dödad kanin hoppas över i `djurOf`, och nästa i gruppen syns. Balanstalen i blocket `INDIVID`.
+// Inforutan är ui/flikar/djur.ts (tryck på djuret, `djurAt` i ui/interaktion.ts). `KANIN_UT` är hur långt från gruppens
+// mitt en kanin kan sitta, och `bara` (en fråga om gruppens mitt) i `grupperOf` och `djurOf` räknar bara fram de grupper
+// som kan vara inom räckhåll (jakten i jakt.ts).
 export interface Djur { id: number; art: 'kanin' | 'varg' | 'radjur' | 'vildsvin' | 'fagel' | 'bjorn' | 'bjornunge'; x: number; y: number; grupp: number; u?: number } // u: fågelns utseende (steg 6.6.3) // grupp = kaningruppen eller vargflocken
 export interface Kaningrupp { id: number; x: number; y: number; n: number; n0: number } // n: så många kaniner gruppen har just nu, n0: så många den hade när den kom (steg 15.1.129)
 // Balanstal (regel 8): kaninernas grupper (antal, storlek, hur länge de stannar och hur långt de rör sig), hur de flyr

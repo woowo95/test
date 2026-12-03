@@ -6,6 +6,14 @@ import { tal } from './ord';
 // flyttar (GIFT.ut att bybon flyttar dit): bybon lämnar byn med sina barn och läggs till grannbyns folk, eller den nya kommer
 // till byn och blir hens partner, och grannbyn har en färre. Varje giftermål är ett släktband mellan byarna (byrel.ts), som
 // höjer grundläget för relationen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Giftermål med grannarna (steg 11.3.6, raden 'giftermålen' i TAKTER, en gång i timmen): `utanNagon(s)` är de vuxna utan
+// partner som inte finner någon i byn (av det andra könet, utan partner, i flirtålder och inte släkt); de kan med
+// chansen `GIFT.chans` per dygn gifta sig in i en grannby i `giftBar(s)` (relationen minst `GIFT.minRel`, vald efter
+// `narhet`). `giftermal(s, p, k, ut)`: bybon flyttar dit med sina barn (`leave`, radens folk ökar) eller den nya kommer
+// till byn som hens partner (`newPerson`, `pair`; radens folk minskar). Slumpföljden `gift`. Balanstalen i blocket
+// `GIFT`. Scenariot `giftermal`.
 import { balans } from './balans';
 import { nyttSlaktband } from './byrel';
 import { ALDER, ageOf, count, isKin, isParent, living, log, newPerson, startSkills } from './folk';

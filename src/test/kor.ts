@@ -1,5 +1,11 @@
 // Kör en by utan grafik och samlar nyckeltalen (registret NYCKELTAL i nyckeltal.ts säger vad de heter och betyder).
 // Vakterna larmar om något blir omöjligt (NaN, negativa förråd, folk i vattnet).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Här finns också det som testerna delar: `START` (testbyarna grundas 08:00 svensk tid, 06:00 i UTC där testerna körs),
+// `STEG_TIM` och `STEG_DYGN` (slag per timme och dygn), `DOK_KB` (vad ett dokument i molnet rymmer) och `markStat`
+// (marken räknad med `markslag` som i simuleringen) Vakten `rum utan öppning` (steg 3.7.21). Vakterna `djurets plats`
+// och `kanin i vattnet` (kaniner och vargar på kartan) och `humör` (ändligt), sedan kodgenomgången 3.10.25.
 import '../sim'; // först: hela simuleringen i samma ordning som spelet, så att registren finns när systemen sätter sina rader
 import { trangtVidStation as SIM_TRANGT } from '../sim/stationer';
 import { forLangtArbete } from '../sim/tider';

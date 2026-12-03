@@ -7,6 +7,11 @@
 // ikappräkningen ger exakt samma värld. Slumpen utanför byn är en hash av världens frö, sakens nummer, periodens nummer och
 // ärendet (varldSlump); inga slumpföljder sparas i världen, och byns slump rörs aldrig. Medan något räknas står byns klocka på
 // dess tid (varldTill).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `varldSteg` räknar allt fram till nu i tidsordning, anropad av raden `världen` i TAKTER, så levande läge och
+// ikappräkning blir lika. Scenariot `varldslag`. Gränsen för världens datortid är `VARLDKOSTNAD` (2 % av byns) i
+// src/test/varldkostnad.ts, som mäter den (`npm run varldkostnad`, steg 11.2.18).
 import { hash3 } from './slump';
 import { SEC, State } from './typer';
 import { Varlden } from './varlden';

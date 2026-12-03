@@ -1,6 +1,12 @@
 // nålen på kartan (steg 10.2.63): ett tryck på en lärdoms plats i personens kunskap flyttar kameran dit och sätter en nål
 // mitt i lärdomens område. Den står kvar tills man trycker på platsen igen eller på en annan. Björns nål ur bildstilen (kartnal,
 // steg 12.6.1), i hela punkter (16 per ruta)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Nålen på kartan (steg 10.2.63): ett tryck på en lärdoms plats i personens kunskap (`data-lnal` i flikar/person.ts)
+// sätter `ui.nal` mitt i lärdomens område (`areaCenter` i sim/minne.ts) och flyttar kameran dit med `visaPaKartan`
+// (ui/notiser.ts, satt av interaktion.ts). `drawNal` ritar nålen i hela punkter ovanpå allt, minst dubbelt så stor när
+// man zoomat ut. En platshållare i paletten tills bildstilens version är vald
 import * as PIXI from 'pixi.js';
 import { KARTBILDER } from '../kartbilder';
 import { fargTal } from '../palett';

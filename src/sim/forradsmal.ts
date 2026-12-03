@@ -9,6 +9,28 @@
 // det som projekten och bygget väntar på. Taket är materialMatt gånger bufferten, aldrig mer än lagerplatserna rymmer. Under
 // bufferten är materialet ett behov under Försörjning, och över taket plockar ingen av det (eld.ts, val.ts, projekt.ts).
 // Målen räknas en gång i timmen med arbetarna (arbetsTimme i val.ts) och sparas i s.arbBehov, så att alla lägen räknar likadant.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Talen står i blocket `FORRAD` (dygn, min, matt, minMatt per resurs, försiktigheten och vikten av ett tomt förråd). Det
+// som tas ur förrådet räknas som förbrukat (`forbrukat` i takeOwn i lager.ts; grenar som bränsle räknas bort i
+// takeFuel), `s.forbruk` glöms varje timme (`forbrukTimme` i timblocket), och `materialTimme` räknar bufferten och
+// lagrets plats en gång i timmen in i `s.arbBehov.mal`. `materialBuffert`, `materialTak`, `underBuffert` och `overTak`
+// frågas av samlandet (forageItems i eld.ts), tändmaterialet (tinderShort), flintan och stenarna (val.ts) och virkets
+// projekt. Bufferten per jag (steg 6.2.20, bestWork i val.ts): matens buffert delas mellan byn och familjen efter
+// delningen (`s.delning.andel`, delning.ts). Byns rad `mat` mäter den mat byn äger (`bynsMatAndel` i behov.ts) mot
+// bufferten gånger andelen, och familjens rad `egenMat` den mat familjen äger (`familjMatDygn`, `familjOf`; den som
+// saknar familj är sin egen) mot resten, gånger `egenintresse` (projekt.ts). Golvet `VAL.egenDygn` gäller som förut. Så
+// samlar en fattig familj i en rik by medan en rik tar projekt (scenariot `delning`). Förråden till taket (steg 6.2.15):
+// sist på Förbättra (`fylla` i val.ts, efter `forbattra`) fylls förråden mellan bufferten och taket, först det arbete
+// hen helst gör, sedan maten, veden, grenarna och höet; maten räknas som full också när all mat, den som ruttnar med,
+// når taket (`foodDaysAll` i ekonomi.ts, `matFullt`). Är allt vid taket blir tiden fritid (statistiken `fullaForrad`,
+// annars `fylla`). Scenariot `fullaforrad`. Trösklarna (steg 6.2.16): blocket `TROSKEL` (system 'troskel') har alla
+// minsta tal för vad byn sparar eller vill ha: reserverna till elden och tändmaterialet (förut RESERV i ekonomi.ts;
+// `sparas(k)`, det av slaget k som bygget lämnar kvar, bygg.ts och stationer.ts), flintan (`flintaMinsta`,
+// `flintaBehov`, `flintaSparas`), repet (`repVill`), kolet (`kolEld`) och gränserna för försök (`forsokMat`,
+// `forsokVed`). Inga sådana tal står i andra filer. Ett redskap görs bara som projekt (`projektNu` i projekt.ts): i
+// arbetet som behöver det (withTools och yxan till veden i val.ts; `axeTask` i skog.ts fäller och hugger bara), i ett
+// pass till (`nastaRedskap`), på Förbättra och underhållet, och som pyssel på fritiden (craft).
 import { hoBrist } from './vattenho';
 import { ageIndex, kallTid } from './tid';
 import { coldOf, temperature } from './vader';

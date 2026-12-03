@@ -5,6 +5,11 @@ import { rattSaker } from './ratter';
 // ---------- saker ----------
 // Allt byn kan äga står här: mat, bränsle, sten och redskap. Lager, slitage, listorna i panelen och det som bärs hem
 // frågar registret. En ny sak läggs till här (och får en ikon i ikoner.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `REDSKAP_SLAG` är alla redskapsslag i registrets ordning; `stackOf`/`rutaOf` ger stackens och rutans storlek
+// (`STACK_STD` = 25 för ett slag som saknar egen). Vikten (steg 2.3.1): `vikt` per styck (saknas den väger en full stack
+// `VIKT_STACK` = 100), `hander` (låst antal händer) och `rymmer` (korgen); `viktOf` = vikten (steg 6.1.8)
 export interface SakDef {
   namn: string;
   ord?: readonly ['en' | 'ett', string, string]; // artikel, ental och flertal när namnet inte går att räkna (barnkläder: en barndräkt, steg 16.1.18)

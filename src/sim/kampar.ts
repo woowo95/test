@@ -5,6 +5,9 @@
 // (päls och hud: så stor del av varje träff det tar), farten och modet, och hur sorten bär sig åt i striden. En ny fiende
 // är en ny rad här och nya vapen i VAPEN, inte ny kod i striden. Människans kropp står inte här: den kommer ur personen
 // (personKampe i strid.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `djurStrid(sort)` ger artens tal för djuren som individer (`djur.ts`).
 import type { Vapen } from './strid';
 
 export interface KampeSort {

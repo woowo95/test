@@ -5,6 +5,14 @@
 // marken där har sällsynt (VARLDMARK). En familj som bryter sig ut ur byn slår sig ner på den närmaste lediga byplatsen som går
 // att nå till fots och blir en ny by i världen. En sparad by från före v531 får sin värld, och dess grannklaner blir byarna i
 // grannätet, i ordning efter avståndet, med sina namn och allt de visste om byn.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `utbrytning` (steg 4.4.4.1): flyttar en familj ur en by med minst `KLAN.utbrytFran` invånare (`emigrate` i liv.ts)
+// grundar den en ny by (`utbrytare`, `grundad`, uppkallad efter grundaren, de som flyttade som namngivna personer med
+// sina id), och världens krönika får raden Delad. `kantMot(s, klanId)` (steg 11.2.22): punkten på bykartans kant där en
+// rak linje från elden i grannbyns väderstreck når kanten, eller närmaste land längs kanten; handlaren (handel.ts),
+// främlingen (liv.ts) och rövarna (rovare.ts) kommer in och går hem där, och utan värld gäller den närmaste kanten
+// (`kanterna` i varg.ts). Den som flyr i en strid går mot närmaste kanten. Scenarierna `klanbort` och `rattkant`.
 import { ALDER, ageOf, count, log } from './folk';
 import { kronika } from './historik';
 import { notis } from './notiser';

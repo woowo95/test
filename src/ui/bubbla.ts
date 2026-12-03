@@ -2,6 +2,10 @@
 // ritad symbol) visar den också i en liten bubbla vid det man tryckte på, så att den syns i mobilen. Nästa tryck stänger den.
 // Ett ställe för hela gränssnittet: dokumentets klick (panel.ts) frågar här först. Med fingret (steg 5.3.7, som låg i trycktips.ts)
 // visas förklaringen också för knappar, som samtidigt gör det de annars gör, och bubblan går bort efter TIPS_SEK sekunder
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Nypningen med två fingrar på kartan (zoom runt punkten mellan dem) och att ett tryck på kartan visar rutan i hörnet
+// finns i ui/interaktion.ts (`fingrar`, `nyp`). Kartans canvas har `touch-action: none`.
 
 // det som behövs av ett element, så att scenariot kan pröva utan webbläsare
 interface El { closest(sel: string): El | null; getAttribute(n: string): string | null; querySelector?(sel: string): { textContent: string | null } | null }

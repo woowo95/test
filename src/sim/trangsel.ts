@@ -1,4 +1,7 @@
 // Trängseln (steg B.9): en egen fil, så att alla som väljer en plats kan fråga utan att importera val.ts
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Trängseln: `glesPlats` ger platsen där minst människor står (steg B.9).
 import { balans } from './balans';
 import { REL, living, relKey } from './folk';
 import type { Person, State } from './typer';

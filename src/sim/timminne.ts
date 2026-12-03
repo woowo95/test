@@ -2,6 +2,10 @@
 // tillståndet (resans poäng, värdet på kartan, sakerna på golvet, blommorna byn vill ha), och kartorna oavrundade (marken,
 // skogen, trädens ålder och uttagen). Sparfilen behöver dem inte, men arbetaren som räknar ikapp ska börja med exakt samma
 // by som sidan, också mitt i en timme (overlamna i steg.ts). Varje minne är en rad här, som modulen själv lägger till.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `overlamna` i steg.ts skriver dem i delen `timminnen`, och `franOverlamning` läser dem; sparfilen har dem inte. Ett
+// nytt sådant minne får en rad här.
 import type { State } from './typer';
 
 export interface Timminne { ut: (s: State) => unknown; in: (s: State, v: unknown) => void }

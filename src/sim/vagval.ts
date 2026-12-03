@@ -3,6 +3,10 @@
 // på en ruta kostar det rutKostnad säger (marken, platserna där och floden, landmarken.ts); snett kostar det √2 gånger så mycket,
 // och man går inte snett förbi ett hörn man inte kommer fram genom. Vägen räknas med A* och sparas som en del av världen
 // (vl.vagar), så att samma resa inte räknas om; när en ruta byter klass räknas den om (leder.ts, steg 11.5.1).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `vagMellan` ger den sparade vägen eller räknar och sparar den i `vl.vagar` (typen `VarldVag`); vägen sparas som
+// startrutan och en riktning per steg (`packaVag`, `vagRutor` packar upp). Scenariot `vagval`.
 import { Fardsatt, MARK_IDS, VARLDMARK, VarldMark } from './varldmark';
 import { Varlden } from './varlden';
 import { rutKostnad } from './landmarken';

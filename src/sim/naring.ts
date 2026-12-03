@@ -6,6 +6,12 @@
 // (`brist` i registret) som gör en sämre, man äter helst mat med det man saknar (`matOrdning`, takeFood i lager.ts) och
 // berättar om det i samtal (`berattaBrist`, samtal.ts), så att den som hämtar mat vet vad byn längtar efter (`onskan`, val.ts).
 // Fliken Hälsa visar värdena och bristerna (person.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `p.naring` (0–1 per värde); mättnaden `p.hunger` är sammanfattningen `mattnad` (vikterna) och sätts bara här. Det
+// bristen gör är faktorer som de andra systemen läser: `trottFaktor` (vilan, `vilaTim` i steg.ts), `frysFaktor` (kylan i
+// varmeDelar), `styrkaFaktor` och `yrselFaktor` (händigheten och rörligheten i halsa.ts), `lakFaktor` (läkningen) och
+// `skorbjugg` (hälsan i healthStep, dödsorsaken `skorbjugg`). Scenarierna `naring` och `brist`
 import { Act, HOUR, Person } from './typer';
 import { FOOD, SAKER } from './saker';
 import { clamp } from './slump';

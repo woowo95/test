@@ -6,6 +6,22 @@
 // gör att samma by inte alltid väljer samma sak. Relationen (byrel.ts) är det som ändras; BYHANDELSER säger hur mycket.
 // Raderna: handelsfärden (11.6.6), gåvan (11.6.14), anfallen (11.6.16), kriget (11.6.22), sändebudet (11.6.23) och
 // uppdragen (11.8.9). Huvudbyn väljer ur samma register när handlingen kan bli en resa med verkliga bybor.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Handelsfärden (steg 11.6.6): `fardAffar(c)` väljer gruppen med överflöd hemma som ger mest vinst hos grannen efter
+// resans kostnad (`BYHANDLING.last`, `barare`, `dygnKostnad`, relationen åt båda håll över `minRel`); `vl.farder`
+// (RadFard) med kön `fardFram` (lasten i mottagarens förråd, betalning i silver och mottagarens överflöd) och `fardHem`;
+// `fardLage` ger platsen för världskartan, och färden trampar lederna. Handel.ts kan inte importera byhandling.ts, så
+// när hen går hem eller dör anropas `handlarKrok.hem`/`borta`, som byhandling.ts sätter; någon klocka för handlaren
+// finns inte längre. Scenarierna `byhandlingar`, `handelsfard`, `handlarby` och `handlarlast`; `npm run radhandel` mäter
+// handeln i världen (steg 11.6.7) och handlarna som skickats. Steg 11.6.10: `radHandlarSort(s, r)` väljer sorten i
+// `HANDLARSORTER` (handel.ts) efter radens rikedom per person, djur (`radDjur`: slätt oxe, skog häst) och tekniker;
+// `packaRad` fyller till sortens bärförmåga (`HANDLAR_UTR`), och `handlarKrok.sorter` ger grannarnas sorter till
+// handelsmålen. Steg 11.6.14: raden `gava` (gavaAffar: det byn har mest över, högst BYHANDLING.gava) går som en färd med
+// `gava: true`; vid fardFram läggs gåvan i mottagarens förråd och syn höjs med `gavaRel` (byrel.ts: värdet i tiotal
+// gånger BYREL.gava, lägst 1). Plundringen kan också gå mot huvudbyn (steg 11.6.20): `huvudAnfall` låter flocken gå in
+// på huvudbyns karta (`radKommer`), färden väntar utan `t2` tills `flockKrok.slut` drar de döda ur byn och lägger det de
+// bar i `f.hem`; `anfallUte` är de som redan är ute i ett anfall.
 import { balans } from './balans';
 import { BYLAGEN, BYREL, byHandelse, byLage, gavaRel, lageSedan, relation, sattLage } from './byrel';
 import { count } from './folk';

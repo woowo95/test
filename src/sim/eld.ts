@@ -1,3 +1,10 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// Elden: bränsle, att tända, glöd, värme, eldstäder och tändsätt. Balanstalen (eldens styrka och värme, vad var och en
+// vill ha på den, att tända och fylla på, insamlingens takt) står i blocket `ELD` överst i filen. `eldarOf(s)` ger alla
+// (den första först), `eldById(s, id)` (ingen id = den första), `eldXY(s, f)` platsen och `brinnerNara(s, x, y, r)`
+// (vargarna, varg.ts). Funktionerna som rör en eld tar den som sista argument med den första som standard (`canLight`,
+// `tryLight`, `addFuel`, `takeCoal`, `fireHeat`, `heatRadius`, `emberOn`, `eldFaktor`). Att flytta elden är raden
+// `flyttaeld` (`flyttaEldVal` i eldflytt.ts).
 import { antal, gen, spelTid } from './ord';
 import { stationsVarme } from './stationseld';
 import { han } from './ord';

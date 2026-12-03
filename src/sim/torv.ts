@@ -6,6 +6,12 @@
 // Blöt torv tänds och brinner som blöt ved. Vem som gräver är ingen regel: när byn arbetar för veden (raden ved i bestWork,
 // val.ts) väljer den som har en spade torven när en tur ger mer bränsle per minut med vägen inräknad än det andra trät ger
 // (torvHellre): en by med skog nära hugger ved, och en by som huggit ner sin skog gräver torv. Torv går inte att kola.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Talen står i blocket `TORV` i myr.ts (så att eld.ts kan läsa dem utan att ladda resten): en tur på 8 minuter ger 8
+// torv, en torv värmer som en halv ved. `torvTorkar` (raden förrådets slitage i TAKTER) torkar den blöta efter
+// BLOTVED-talen, `torkGanger` gånger långsammare, och blöter den torra i regnet; stacken byter sak (och läggs ihop med
+// en stack av den andra saken på rutan). Handlingen `torv` (Gräver torv) och `torvGravd` (KLAR i steg.ts).
 import { BLOTVED } from './blotved';
 import { roofed } from './byggnad';
 import { KROPP, count, forstaGang, log } from './folk';

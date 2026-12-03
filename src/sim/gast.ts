@@ -7,6 +7,16 @@ import { KLOCKA, SLAGHINDER } from './klocka';
 // arbetsordning, förråd) räknar bara byborna: alive() och living() i folk.ts släpper inte in gäster. Gästens egen kropp,
 // egenskaper och färdigheter räknas ur byns frö och gästens nyckel med hash3, aldrig ur spelets slumpföljder, så att byn
 // utvecklas likadant vare sig en gäst kommer eller inte. Ett nytt slag av gäst är en rad i GASTSORTER
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Gästerna är personer (steg 9.2.111): registret `GASTSORTER`, gästraden `GastRad` (sort, klan, hem; för rövarna vapnet,
+// bytet, vägen och spåret för bilden) på `Person.gast`, `nyttGastId` (−1e9 − `s.gastNr`, handlaren har −handlarNr),
+// `nyGast` som skapar en gäst som en bybo ur byns frö och gästens nyckel (hash3, ingen slump ur byns följder),
+// `gastLever`, `gasterNu`, `gastAv`, `hp` (handlaren som person) och `gastGar`. En gäst har ett negativt id, samma som
+// hens id i bytena. Det gästen bär är ting som byns (`Ting` i `agande.ts`) men i en egen lista, `s.gastTing`, så att
+// byns räkningar inte ser dem; frågor om vad en viss person har på sig eller i handen (`paSig`, `heldBy`, `ownedBy`,
+// `personKampe`) läser båda listorna (`allaTing`). `gastVapen` och `gastTingOf` ger det en gäst bär, och `gastTingBort`
+// låter den döde tappa det hen höll i.
 import type { Person, State, Stat, Skill } from './typer';
 import { HANT_SKILLS, STATS, SKILLS } from './typer';
 import { hash3 } from './slump';

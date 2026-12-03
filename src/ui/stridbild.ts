@@ -3,6 +3,13 @@
 // visas när tiden som visas når dem: den som anfaller gör slagets rörelse en gång, i vapnets takt, och strecket till den som
 // träffas syns en kort stund. Ett slag i koden är ett slag i bilden, och inget ritas som inte har hänt. Filen ritar inget
 // själv (ingen PIXI), så att scenariot slagbild kan räkna att varje händelse blir ett ritat slag.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Striden på kartan lägger varje anfall i `stridBild.slag` (kartstrid.ts) när det sker; `taEmotSlag` tar emot dem en
+// gång var, `slagAv` säger vilket slag en person gör just nu och hur långt i rörelsen hen kommit (armen i
+// `manniskor.ts`), och `streckNu` ger strecken till den som träffas (`ritaSlagen` i `stridkarta.ts`). Uppspelningen i
+// `stridkarta.ts` (striden räknas om från början) finns kvar för rövarna och djuren tills de flyttas (10.1.14–10.1.18)
+// och tas bort i 10.1.21.
 import { type KartStrid, type Person, type SlagBild, type State, kartStrider, stridBild } from '../sim';
 
 export const SLAGBILD = {

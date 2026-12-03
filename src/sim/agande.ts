@@ -16,6 +16,13 @@ import { kvHaller } from './kvalitet';
 // Tinget är det enda som finns om ett redskap: hur många byn har räknas på tingen (lager.ts: amountOf). Ett redskap är
 // i någons hand (hos), i någons börda (lass, när det bärs mellan lagerplatser) eller ligger på en ruta (x, y). Det som
 // ännu inte har någon ruta (nygjort, tillbakalagt) får en plats i förrådet av lager.ts.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Den som gör ett redskap äger det (`addTool`). `take` lägger redskapet i handen när en uppgift börjar (eget först,
+// sedan byns, sedan lånat av släkt eller någon som inte är osams); `usesTool` säger vilket redskap en uppgift använder.
+// `wearTool` sliter det som är i handen; det som ligger slits i `wearStore` (lager.ts). Äldre sparfiler (före v40) görs
+// om av `toolsFromItems` (redskapen i `s.items` blir ting, före stackarna i varld.ts) och `migrateTools`. Visas under
+// Utrustning i personfliken
 import { BYN, lends } from './egendom';
 import { tjarFaktor } from './tjarlatt';
 // halv = ett påbörjat redskap (paborjat.ts): vad det ska bli, materialet som tagits till det, hur länge arbetet har kvar och vem som började

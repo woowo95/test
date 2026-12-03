@@ -7,6 +7,16 @@
 // handlare bär överskottet dit och har mat för tiden lägret står, och sällskap ur huvudbyn kan resa dit och handla (RESMAL i
 // resa.ts). Lägret bryts upp vid sin tid, och handlarna bär hem det som är kvar. Båda räknas en gång om dygnet (ett år i
 // spelet) för grundandet och en gång i timmen för brytningen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Varje dygn (PERIODRADER 'utposter och handelsläger'): `grundaUtposter` (en by med minst UTPOST.minFolk och en
+// fyndplats inom UTPOST.rutor skickar UTPOST.folk dit med chansen UTPOST.chans när `utpostVinst` > 0: det de bryter mot
+// arbetet hemma; `nyUtpost`, raden får `kalla`) och `grundaHandelslager` (överskott över HLAGER.varde och minst
+// HLAGER.grannar grannar; `nyttHandelslager` bär en del av överskottet och maten för tiden dit, platsen får `till`, kön
+// 'handelslagerSlut'). Varje timme (PERIODRADER 'utposternas brytning'): `utpostTimme` lägger hela saker ur fyndplatsen
+// i moderbyns varugrupp. `overge` (tom fyndplats, moderbyn borta, lägrets tid): folket och det raden har går hem (kön
+// 'hemTill', eller till en by intill), platsen tas bort, raden blir kvar för krönikan ('utpost', 'handelslager',
+// 'upplost').
 import { balans } from './balans';
 import { mots } from './byrel';
 import { count } from './folk';

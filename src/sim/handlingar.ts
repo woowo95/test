@@ -8,6 +8,49 @@ import type { Skill, Stat, Task } from './typer';
 // och att fälla ett träd. Sedan steg 2.3.9 ytterligare 1,5 gånger så fort (2,25 gånger raderna), så att byn kommer igång fortare.
 // Takten i raderna nedan (bas) är den gamla; arbetet (workRate i ekonomi.ts) och värdet (varde.ts)
 // räknar med SNABBARE. Att göra en sak tar sin tid i saker.ts (skaffa.min)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret över allt en person kan göra (ACTS): namn, slaget av arbete (`SLAG`, symbolen över huvudet), symbol, arbete,
+// avkastning, årstid, plats och redskapen som hjälper i arbetet (`redskap`: vad de ger, hur länge de håller; för fiske
+// också `napp` och `hall`, chansen att det nappar och att fisken sitter kvar, med `hand` för fiske utan redskap). Takten
+// (`bas`) gångras med `SNABBARE` (2,25: 1,5 i steg 1.5.13 och 1,5 till i steg 2.3.9) i arbetet (`workRate` i
+// ekonomi.ts), eldens insamling av tändmaterial och flinta (eld.ts), svampen och fiskeförsöken (fynd.ts), trädfällningen
+// (skog.ts) och värdet (varde.ts). `usesTool`/`toolRow` säger vilket redskap en uppgift använder. Några fält till på
+// raden: `hemVarje` (varje fångst bärs hem på en gång, fisket), `framme` (arbetstiden räknas från att man kommit fram,
+// `startsOnArrival` i paborjat.ts) och `ovar` (en färdighet till som övas, grilla övar matlagning). `underText(t)` ger
+// undertexten (jakten efter `tk.leta` och `tk.jf`, annars `under` eller på väg, bär hem, går hem) och `taskText(t)` hela
+// raden; personrutan och rutan under musen frågar dem Egenskaper som förut var listor med namn i andra filer
+// (kodgenomgången 3.10.25): `fortsatter` (larmen om eldsvåda, tornado eller vargar som inte avbryter handlingen;
+// `larmAvbryter(act, larm)` frågar, i brand.ts, tornado.ts och varg.ts), `nodFri` (nöden, toa, avbryter den inte) och
+// `skamfri` (skammen, styre.ts, byter inte ut den: måltiden och det som skyddar). Typen `Act` och listorna följer med av
+// sig själva. När den väljs läggs i `val.ts`: i `needs()` om den är ett behov, i `leisure()` om den är fritid, i
+// `night()` om den görs på natten. Ett arbete för byn har `arbete` lika med sitt eget namn och anger `sasong` och
+// `egenskap`. En sak som ligger gömd i en annan sak (som giftig svamp bland svampen) får `i: 'värdslaget'` och ingen
+// egen stack. Är det ett redskap (`redskap: true`) ska funktionen som gör det anropa `addTool(s, k, p)`, så att ett ting
+// skapas och den som gjorde det äger det, och läggas som en rad under `redskap` i arbetets handling i `handlingar.ts` om
+// det används i ett arbete: vad det ger (`ger`), hur länge det håller (`haller`: så många av det handlingens `slits`
+// säger, t.ex. träd, kaniner, fiskeförsök, djur eller det som samlas, oberoende av hur fort arbetet går, steg 2.3.12;
+// varje redskap ska ha det, steg 2.2.1), om arbetet kräver det (`kravs`), namnet på arbetet med det (`namn`) och texten
+// när det tas (`tar`); fiske har också `don`, `bete`, `napp` och `hall`. Redskap som kan ersätta varandra får samma
+// `grupp` i `saker.ts` (som spjuten), och `trasig` säger vad som räknas när det går sönder. Vad funktionen gör säger
+// flaggorna `sover` (sovplatser, `boende`) och `lager` (golvet blir en lagerplats, `husKlar`) i raden, och `namnFor` ger
+// de nya husen sitt namn. Vad tekniken gör (till exempel att en handling bara får väljas av den som `knows(p, 'id')`)
+// skrivs där det används, oftast i `val.ts`. Exportera filen i `src/sim.ts` och anropa den från `slag()` i `steg.ts`
+// (`step()` kör den): det som ändras långsamt i timblocket, det som gäller varje person i personslingan. Kan något i
+// systemet bli omöjligt (ett negativt förråd, NaN, någon på fel ställe), lägg en vakt i `korBy` i `src/test/kor.ts`: en
+// rad `larm('namn', () => text)` i stegslingan. Lägg en rad i `DEF` i `fynd.ts`: namn, grupp, ikon, färg, `topp` (värdet
+// som räknas som mycket), `bas(s, i, m)` för var den kan finnas (`m` är mönstret, 0–1), `monster` om den växer fläckvis
+// och kryper (`skala` = fläckarnas storlek i rutor, `period` = dygn mellan två lägen, 0 = står still, `troskel` = hur
+// stor del som är tom, `gles` = glest inom fläcken), `arstid` om den växlar med årstiden, `uttag` om den kan tömmas och
+// `vatten` (räckvidd) om den lever i vattnet och nås från stranden. Inget växer i lägret (`iLagret`, `FANGST.lagerR`
+// rutor från elden och lagerplatserna), så zonen växer med byn. Tre värden per ruta: `vaxerAt` (vad som växer där nu,
+// årstiden inräknad), `fyndAt` (vad som finns kvar efter uttag) och `synsOf` (vad man kan gissa från marken, utan
+// mönstret). `standAt`/`richness` räknar värdet där man står (för vattenlager: vattnet runt omkring). Lärdomar sparar
+// `g` (vad som växer) och `hoped` uppskattar återväxten. Filtret, teckenförklaringen och rutan under musen följer med.
+// Den som skördar arten använder `richness`, `fyndAt` och `takeFrom`. Alla dessa tar ett `Lager`: ett lager eller en
+// aktivitet (`Kind`); en aktivitet summerar sina lager via `LAGREN`, och `takeFrom` delar uttaget efter hur rikt varje
+// lager är. Flikknappen skapas av sig själv. En flik som öppnas från kartan får `knapp: 'person'` och ingen egen knapp;
+// den visas i den lilla rutan där man tryckte, och personens panel står kvar (steg 5.3.5.1).
 export const SNABBARE = 2.25;
 // Ett redskap som hjälper i ett arbete. Raderna står med det bästa först
 export interface RedskapDef {

@@ -8,6 +8,9 @@ import { iconImg } from '../ikoner';
 
 // porträttraden överst på kartan: en knapp per invånare, med mer om personen när musen är över den.
 // Ett tryck väljer personen (data-id, fångas i panel.ts), ett dubbeltryck följer hen med kameran
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Porträttraden överst och att följa en person med kameran
 export function stopFollow() { if (ui.follow === undefined) return; ui.follow = undefined; $('followChip').hidden = true; }
 // en bybo, eller en gäst med sitt namn (rövaren i testläget, steg 6.6.12: id under noll, ui/gaster.ts)
 export function startFollow(id: number, namn?: string) {

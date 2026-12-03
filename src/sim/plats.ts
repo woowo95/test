@@ -1,6 +1,14 @@
 import { balans } from './balans';
 
 // Balanstalen (regel 8): hur långt folk går från lägret, vad avståndet kostar och när en plats är tömd
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `rektAvstand` (från en ruta till en rektangel) och blocket `PLATS`: halv dags gång från lägret (`dagX` × `dagY`
+// rutor), avståndspriset och urvalsstorlekarna. Avstånden till byn räknas från byns område (omrade.ts, steg 6.2.4).
+// `husMellan` (3 sedan steg 6.2.10): så många rutor fritt mellan två hus (`siteFor` i bygg.ts), så att en väg får plats;
+// hus som redan står flyttas inte. En station i en gång mellan husen behöver `STATION.gangMin - 1` rutor fritt mot den
+// andra väggen (`gangFri`). Byn har ingen lekplats: barnen leker och sporten spelas på en slumpad plats inne i byn
+// (`platsIByn` i omrade.ts). Scenariot `lekibyn`
 export const PLATS = balans('plats', {
   dagX: 17, // en halv dags gång från lägret: så många rutor åt sidorna (arbetsplatser, det byn känner till bortom närområdet och det den ser från lägret)
   dagY: 13, // ... och så många uppåt och nedåt

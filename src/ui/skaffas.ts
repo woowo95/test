@@ -6,6 +6,16 @@ import { esc } from './hjalp';
 // föremålsrutan (steg 5.3.5.2): vad en sak används till och hur man skaffar den, läst ur registren (saker.ts: skaffa och
 // redskap; handlingar.ts: arbetets redskap; stationer.ts, byggnad.ts: materialet). Det som inte står i något register står
 // här: hur det samlas i ett arbete (ARBETE) och det som skaffas eller används på andra sätt (HITTAS, ANVANDS)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Föremålsrutan (steg 5.3.5.2): `skaffasRader(k)` är raderna "Används till" och "Skaffas" i sakens ruta (flikar/sak.ts),
+// lästa ur registren: receptet och verktyget i `saker.ts` (`skaffa`), arbetets redskap i `handlingar.ts`, materialet i
+// `STATIONER`, `MATERIAL` och `DORRAR`. Ett slag i förrådslistan öppnas som `k:<slaget>` i sakens flik. Vem som gjort
+// och äger (steg 5.3.5.3): `agarRader` i flikar/sak.ts visar byns del och varje ägares för en stack och ett slag (för
+// redskap tingen), och ett ting köpt av handlaren har `kopt` (handel.ts) och visar "Köpt av en handlare" i stället för
+// göraren. Slitaget där det ligger (steg 5.3.5.4): `slitageNu` (lager.ts) säger `handen` eller `bars` för det som bärs
+// utan att användas, och `slitageAvSlag` i flikar/sak.ts visar för ett slag var det ligger (under tak, i lagret, ute, i
+// handen …) med antalet, medelskicket och slitaget per dygn.
 
 // arbetet som ger saken (skaffa.act i saker.ts)
 const ARBETE: Record<string, string> = {

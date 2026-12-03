@@ -6,6 +6,11 @@
 // väntar sig att förlora, där ledarens mod och aggression gör striden billigare och flykten dyrare. Flykten lyckas oftare för ett
 // lätt sällskap och mer sällan med djur, vagn och den som inte kan gå; misslyckas den blir det strid. Striden räknas med stridens
 // regler (strid.ts) på sällskapets personer: såren sitter på dem som hemma, och den som dör begravs vid leden.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Raderna `ran` och `rovdjur` i VAGHANDELSER (resa.ts, listan `vagHandelseIds` görs första gången den behövs så att
+// andra filer kan lägga till rader). Rånets fara räknas ur rövarlägren nära sällskapets ruta (`lagerNara`), rövarna
+// kommer ur lägret och bytet går dit (`radTar`), döda rövare dras ur lägret. Balanstalen i `VAGRAN`. Scenariot `vagran`.
 import { balans } from './balans';
 import { heltOrd, och, sakOrd, stor } from './ord';
 import { count } from './folk';

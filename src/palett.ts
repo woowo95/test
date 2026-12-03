@@ -4,6 +4,11 @@
 // här, så att spelet inte behöver räkna dem. Ingen färg är fulltonssvart: den mörkaste är kolets första ton.
 // Skymningen och natten (steg 5.1.1.4): paletten ett och två steg mörkare (MORKARE), med ett rastermönster mellan stegen
 // (rasterSteg), så att natten också bara har färger ur paletten.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Paletten (steg 5.1.1): registret `PALETT` (åtta ramper med fyra toner, palett B), `FARGER`, `iPaletten`, `farg(ramp,
+// ton)`, `narmast`, `franGammal`, `MORKARE` (skymningen och natten) och `rasterSteg`. All ritning tar sina färger
+// härifrån; scenariot `palett` kontrollerar att bilderna i ikoner.ts bara har palettens färger
 
 export interface Ramp { id: string; vad: string; toner: readonly [string, string, string, string] }
 

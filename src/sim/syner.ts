@@ -4,6 +4,28 @@
 // sänker förmågorna (rusFaktor i rus.ts) och går över med tiden (raden syner i TAKTER). Rå är flugsvampen giftig; torkad blir den
 // mindre giftig. Hur man gör den ofarlig är en lärdom (kunskapen flugsvamp), som den förgiftade lär sig och som sprids i samtalen,
 // och den som inte kan det eller tar för mycket blir förgiftad (svampförgiftningen i sjukdom.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Humöret blir starkt åt ena eller andra hållet när det tas (tankarna synGlad och synRadd). Synriten (steg 15.6.4):
+// budet Rusmedlet är heligt (`synrit` i BUD, kyrka.ts, i gruppen rus med Inget rus) håller ritualen synrit (RITUALER i
+// kult.ts) var `SYN.ritDygn` dygn, och när den är slut tar prästen, eller den mest andliga, rusmedlet ur byns förråd
+// (`synritSlut`) och kan ana en motgång som kommer (`synVarsel` i motgang.ts). Seden Droger och rus, lagen och påbudet
+// (steg 15.6.5): seden `rus` i SEDER (Fri – Sträng, låst tills byn tagit sitt första rusmedel, styre.ts; följderna
+// sagBeroende och syn), lagen `rusforbud` i LAGAR (brottet är händelsen rus i HANDELSER, som riten inte ger; ett brott
+// är det BROTT säger eller det en gällande lag säger, `arBrott` i styre.ts), påbudet `rus` i PABUD (säger inte om raden
+// rusmedel i FRITID, `synPabud`), lusten i `rusLust` (RUS.lustRus) och festdagen i `rusmedelVikt` (SYN.fest).
+// Bärsärkagången (steg 15.6.6): den som har synernas rus i striden är modigare (`rusMod` i kämpens mod, strid.ts) och
+// känner mindre smärta (`rusDov`, kämpens `dov` i `smartaAv`) men slår sämre (`rusTraff`, `rusSmid`), och den som
+// träffade får händelsen barsarkagang med intrycket bärsärk (efterStrid). Beroendet och abstinensen (steg 15.6.7):
+// registret `BEROENDE` (alkoholen, bolmörten och flugsvampen: hur lätt en dos ger beroende), blocket `BER`, `dos` (varje
+// dos, också alkoholen i `drickAlkohol`), `p.ber` och `p.abst`, och raden beroendet i TAKTER (`beroendeSteg`: beroendet
+// går över, och den beroende utan får abstinens: tanken, `rusFaktor` och hälsan). Den beroende längtar mer (`rusLust` i
+// rus.ts). På kvällen tar den som vill ett rusmedel (raden rusmedel i FRITID, val.ts, och handlingen rusa:
+// `rusmedelVal`, `rusmedelVikt` och `rusmedelPlats`, vid stacken eller krukan). Flugsvampen är ett lager i FYND, plockas
+// på samlarrundan på hösten (VILDA_ORTER i steg.ts) och torkas på torkställningen (RAVAROR i matlagning.ts). Bolmörten
+// (steg 15.6.2) är ett lager i FYND nära elden (`FANGST.bolmortR`), plockas på samlarrundan på sommaren och hösten,
+// odlas i krukan (GRODOR), kokas i örtköket till bolmörtsdryck (TILLVERKA koka_bolmort, VATSKOR) och bryggs i ölet
+// (BRYGD bolmortsol, VATSKOR med `syn`, som `drickAlkohol` i rus.ts lägger till synerna). Scenarierna i fas15-48.ts.
 import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, living, log } from './folk';
 import { chance, clamp, rnd } from './slump';

@@ -5,6 +5,11 @@
 // koll när allt är grönt), men inte en krasch.
 // Hashen gäller sparfilens innehåll med nycklarna sorterade, så den beror inte på i vilken ordning fälten lades till i byn
 // (serialize får alltså anropas mitt i en körning som hashas).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `npm run samma`: hela tillståndet för fem egna byar som hash mot `test/samma.json`, för ombyggnad (spara med `--
+// --spara` på koden före ombyggnaden). Det stora testet kör den inte: samma-kollen där är testbyarnas hash i facit
+// (`test.ts`). En krasch sparas inte
 import './utc';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';

@@ -4,6 +4,11 @@
 // del av rutorna och platsernas tecken (LANDMARKEN) på sina rutor; huvudbyn får en ljus ram. Allt tar sina färger ur paletten.
 // Här finns bara det som går att räkna utan webbläsaren: bilden som punkter, tecknen (platshållare i 16 punkter tills Björn
 // valt i bildstilen) och vyns matematik för att dra och zooma. Knappen och rutan som visar kartan är ui/varldskarta.ts.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `rutaText` säger vad som finns på en ruta, `namnPaKartan` vilka platsnamn som skrivs (huvudbyn och det byn känner,
+// steg 11.9.3; ui/varldskarta.ts skriver dem i bläck när zoomen är minst `NAMNZOOM`; scenariot `kartnamn`), och `Vy`,
+// `dra`, `zooma`, `begransa`, `helaKartan` och `rutaVid` är matematiken för att dra och zooma. Scenariot `varldskarta`.
 import { ByTecken, BynsKarta, FLOD_NEDRE, LANDMARKEN, LEDER, LedId, ledKlass, MARK_IDS, O_KANT, syns, VARLDMARK, Varlden, VarldMark, VarldPlats } from '../sim';
 import { hash3 } from '../sim/slump';
 import { farg } from '../palett';

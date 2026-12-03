@@ -4,6 +4,13 @@
 // dött kommer inte tillbaka). Allt räknas ur byns frö och gästens nyckel (gastNyckel: klanen och namnet) med hash3, aldrig ur
 // spelets slumpföljder, så att spelet utvecklas likadant och samma gäst får samma liv varje gång. En handlare som kommer igen
 // är samma person och har levt vidare: åren sedan sist har fått sina händelser. Ett nytt slag av händelse är en rad i registret
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Gästernas liv (steg 4.5.7.7): `gastLiv` ger en gästs liv i hemklanen (`GastLiv`: ålder, familjen med namn och vem som
+// dött, händelserna år för år, humöret, det hen kan och beskrivningen) ur registret `LIVSHANDELSER` (från och till
+// vilken ålder, chansen per år efter rollen `handlare`/`rovare`/`gast`, `en` = en gång, och `gor` som ändrar livet och
+// svarar med texten, eller inget när det inte går). Födelsen: `KlanPerson.fodd` (handlaren, samma person varje gång hen
+// kommer och äldre för varje besök) och `Rovare.fodd`, satta med `foddNar`. Scenariot `gastliv`.
 import { hash3 } from './slump';
 import { DAY } from './typer';
 import { N1, N2, NK, NM } from './folk';

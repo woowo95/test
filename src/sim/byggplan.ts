@@ -39,6 +39,10 @@ import { strandNu } from './sjo';
 
 // ---------- balanstal (regel 8) ----------
 // Byggplanen (Byggsystemet: det som ska byggas). Husreglerna står i HUS (byggnader.ts) och BYGG (bygg.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// En familj som inte har råd att bygga nytt men kan köpa (`kanKopa`, satt i byggnader.ts med `satKanKopa`) får behovet
+// familjehus med `kop`, och då föreslås bara köp. Scenariot `husmarknad`; `npm run hus` mäter köpen
 export const PLAN = balans('byggplan', {
   heligNara: 0.4, // trons hus (steg 10.3.19): en plats räknas så här många rutor längre bort per ruta från trons heliga plats
   avlang: 3, // ... och för ett avlångt trons hus så många rutor per steg från formen två gånger så lång som bred

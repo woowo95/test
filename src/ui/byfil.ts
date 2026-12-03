@@ -2,6 +2,11 @@
 // spara till en fil och läsa in igen som en ny by i listan under kugghjulet (laggTillBy i byar.ts). Filen är samma text som
 // sparningen skriver (serialize, som är delarna i serializeParts hopsatta), så en chatt kan läsa den utan grafik med
 // `npm run by -- fil` (src/test/by.ts) och se vad var och en gör och varför. Filen frågar bara simuleringen och rör aldrig byn
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Byn som fil (steg 12.1.40): i testläget sparar knappen ⤓ under kugghjulet byn till en fil (`byTillFil` = `serialize`,
+// samma text som sparningen) och ⤒ läser in en sådan fil som en ny by i listan (`lasByfil`, sedan `laggTillBy` i
+// byar.ts). Filen läses utan grafik med `npm run by` (src/test/by.ts, texten ur src/test/bylage.ts).
 import { DAY, State, migrate, serialize } from '../sim';
 
 // texten i filen: byn som sparningen skriver den

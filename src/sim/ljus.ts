@@ -5,6 +5,9 @@
 // Mörkret: den som är vaken i totalmörker (natt, lightLevel 0, och inget ljus på rutan) går och arbetar MORKER.fart gånger
 // så fort (gången i walk och arbetet i arbetsTakt, steg.ts) och får lite sämre humör (morkT; HUMOR.morkMinus i moodOf, humor.ts). Den som
 // sover eller vilar bryr sig inte. Ljus är neutralt för humöret
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Scenarierna `uppsatt` och `talgljus`.
 import { balans } from './balans';
 import { antal } from './ord';
 import { gruppOf } from './saker';

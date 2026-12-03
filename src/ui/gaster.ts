@@ -11,6 +11,18 @@ import { s, ui } from './lage';
 // gästerna (steg 4.5.4.12): de som syns på kartan utan att bo i byn, i dag handlaren och rövarna. Gästen är en person
 // (p, steg 9.2.111) och får samma sida som en bybo med alla flikar (steg 9.2.114); här står bara det som är särskilt för
 // sorten: raderna i presentationen, bytena, livet i hemklanen och handlarens affärer. En ny sort läggs till som en rad i GASTER
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Gästerna (steg 4.5.4.12): registret `GASTER` med de som syns på kartan utan att bo i byn, i dag handlaren och rövarna
+// (`Gast`: negativt id, namn, sort, färg, var hen ritas vid tiden som visas, vad hen gör, raderna som är särskilda för
+// sorten, egenskaper, färdigheter, det hen bär och händelserna). De ritas som en cirkel som byborna (ui/handel.ts),
+// väljs med ett tryck (`gastAt` i ui/interaktion.ts, `selectPerson`) och får personsidan (ui/flikar/person.ts:
+// `gastHtml` och flikarna med `gast`). Alla flikar finns för en gäst (steg 4.5.7.6): varje rad i `DELAR` har en
+// `gast`-version som visar det gästen har (humöret, blodet och gamla skador, livet år för år, det hen kan, familjen i
+// hemklanen), aldrig en tom ruta. `liv` kommer ur sim/gastliv.ts Sedan steg 9.2.114 har `Gast` personen själv (`p`) och
+// personsidan visar gästen med alla flikar som en bybo; i `GASTER` står bara det som är särskilt för sorten (raderna i
+// presentationen, bytena, livet i hemklanen och handlarens affärer), och DELAR i ui/flikar/person.ts lägger det efter
+// det som gäller alla (`gast`).
 export interface Gast {
   id: number; // negativt, så att det aldrig är en bybos id
   namn: string; sex: 'm' | 'k';

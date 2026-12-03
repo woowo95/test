@@ -13,6 +13,11 @@ import { stationerOf } from './stationer';
 // långsammare när det är kallt. Läggs blöt ved på en torr hög blir högen blöt (lager.ts). Blöt ved är svårare att tända och
 // brinner fortare, och man tar torr ved först (takeFuel i eld.ts). På en torkställning ute står torkningen still medan det
 // regnar eller snöar (steg 7.3.5): tiden fortsätter när det slutat
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Den blöta veden (steg 7.3.4): regn och snö väter veden utan tak, torr ved tänds lättare, och veden torkar under tak
+// (torkhuset och vedboden är vanliga hus sedan steg 9.2.137, byggplan.ts: åtgärden `omkringA` bygger huset runt
+// torkställningarna eller lagerplatsen med veden).
 export const BLOTVED = balans('blotved', {
   regnTim: 1, // så många timmar i regn innan en hög ute är blöt ...
   snoTim: 3, // ... och i snöfall

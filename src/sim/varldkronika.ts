@@ -4,6 +4,13 @@
 // har ett tak (VARLDKRONIKA.smaTak): när taket nås försvinner den äldsta lilla. Spelaren ser allt; vad byn har hört (full färg
 // eller blekare) och nyheterna som når byn kommer med kunskapen om världen. Händelserna skrivs av raden och världens regler
 // (11.3 och senare); här skrivs huvudbyns grundande när världen skapas.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Världens krönika (steg 11.2.19, Flera samhällen: Världens krönika): registret `VARLDSHANDELSER` (grundad, gått under,
+// delad, ny ledare, krig, fred, förbund, svält, farsot, räd, plundrad karavan, uppdrag) med namnet, om händelsen är stor
+// och texten med luckorna {by}, {mot} och {plats}. `varldHandelse` skriver en rad i `vl.kronika` i tidsordning; de stora
+// sparas alla och de små högst `VARLDKRONIKA.smaTak` (den äldsta lilla försvinner). `varldHandelseText` fyller i namnen.
+// `laggHuvudby` skriver huvudbyns grundande. Scenariot `varldskronika`.
 import { balans } from './balans';
 import { Varlden } from './varlden';
 

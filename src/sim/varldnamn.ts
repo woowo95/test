@@ -3,6 +3,11 @@
 // (VARLDNAMN: byar heter -by, -torp eller -vik, en gravhög -högen, en bro -bron). Namnet räknas ur världens frö och platsens
 // nyckel med en hash, så att samma värld får samma namn utan att röra byns slump, och ett namn som redan finns i världen väljs
 // aldrig igen. Förlederna gånger efterlederna räcker till fler byar och platser än en full värld rymmer.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Namnen i världen (steg 11.2.12): förlederna `FORLED` och efterlederna per slag `VARLDNAMN` (by, läger, ruin, helig,
+// grav, runsten, plats, bro), vilket slag varje sort i LANDMARKEN tar (`NAMNSLAG`), och `varldNamn(vl, slag, nyckel)`:
+// ett namn ur världens frö som inte redan finns i världen. `laggPlats` döper platsen med den.
 import { hash3 } from './slump';
 import { gen } from './ord';
 import { LandmarkId } from './landmarken';

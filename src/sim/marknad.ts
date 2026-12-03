@@ -3,6 +3,9 @@
 // BRUK), och vad hen har över som någon saknar. När det byborna tillsammans skulle vinna på att mötas är värt mer än en stund av
 // var vuxens dag kallar den som vinner mest till marknad nästa dag på torget (byns mitt). Dit går man på fritiden efter vad man
 // själv vinner (raden marknad i FRITID), och den som kommit fram handlar med dem som är där, efter samma regler som i samtal.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Rummens finhet (14.1.1) ligger i `rum.ts`, städningen i `stada.ts`, förväntan i `forvantan.ts`
 import { HOUR, MIN, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
 import { ageOf, ALDER, count, log, living } from './folk';

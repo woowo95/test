@@ -4,6 +4,58 @@
 // gruppen som ännu inte är av järn, så att järnet ersätter stenen. Ett järnredskap arbetar tre gånger så fort (redskapets rad
 // i arbetet: fart, eller ger där arbetet ger saker), håller fyra till fem gånger så länge (haller) och ger oftare bra kvalitet
 // där det som görs har kvalitet (kvalitet). En järnsak kräver också stensakens teknik
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Järnredskapen (steg 12.2.6, Järnet: Järnsakerna): registret `JARNSAKER` (järnyxan, järnkniven och lien: gruppen,
+// stensakens teknik och texterna) och blocket `JARNSAK`. Sakerna står i SAKER med `grupp` och `rang: 1`, recepten i
+// RECEPT, och raderna i arbetena (falla `fart: 3`, hugga och klyva `ger: 3`, slakta `fart: 3`) i handlingar.ts, med
+// `haller` fyra till fem gånger stensakens. De smids som projekt (en rad per sak med `laggTillProjekt`, bristen
+// `jarnBrist`: det byn vill ha av gruppen som ännu inte är av järn) med handlingen `smida` vid städet (HAMTAS.smida
+// `smidaHamtas`, KLAR `smidaKlar`). När ett redskap tas i valet (val.ts) blir uppgiftens redskap den sak som togs, om
+// arbetet har en rad för den, så att arbetet följer järnsakens tal; fällningens tid delas med `fart` (paborjat.ts),
+// slakten med kniven (`bearbeta` och hämtningen), och slåttern med lien (`LIE_FART`). Det som täljs och skärs med kniven
+// (receptets verktyg kniv eller `kniv`) får ett tillägg i kvaliteten med järnkniven (`knivKv` i redskap.ts: knivens
+// `kvalitet` i slaktens rad gånger `REDSKAP.kvRedskap`). Järnskrotet (steg 12.2.7): `redskapSlitet` (agande.ts) anropar
+// `skrotKrok`, som lägger 1 järnskrot per järn i receptet i förrådet; omsmidet (2 skrot till 1 järn, handlingen smida
+// med redskapet `jarn`) görs av projektet jarn (brann.ts) före blåsningen när skrotet räcker (`kanSmidaOm`,
+// `omsmidUppgift`). Järnvapnen (steg 12.2.8): järnspjutet är en rad i JARNSAKER (gruppen spjut, raderna i jakten och
+// fisket), järnskölden en sak i gruppen skold (REDSKAPSGRUPPER) som görs vid snickarbänken som träskölden men före den
+// (GORS sorteras på `rang`); i striden ger den `skoldJarn` och `STRID.jarnSkoldSlag` och `jarnSkoldPil`. VAPEN har
+// raderna jarnspjut, jarnyxa och jarnkniv. Vapnets kvalitet gör skadan större eller mindre i striden (`Kampe.kv`,
+// `STRID.kvSkada`: från 0,6 för ett uselt vapen till 1,8 för ett perfekt, i personKampe och traffa i strid.ts). `harAv`
+// (redskap.ts) räknar alla ting i gruppen, också järnsakerna. Vapensmidet (steg 12.2.9): tekniken `vapensmide`, svärdet
+// (en rad i JARNSAKER och VAPEN, gruppen svard i REDSKAPMAL), och plaggen `jarnhjalm` och `ringbrynja` av materialet
+// `jarn` (slaget metall i klader.ts) med `PlaggDef.station: 'smedja'`; smedjans `gor` och `bara` tar plaggen vars
+// station är smedja (`plaggVid` i stationer.ts). Smycket (steg 12.2.10): plagget `spanne` av järn (smycke, i smedjan,
+// REDSKAPMAL som halsbandet); silversmycken fanns inga att gå igenom. Isborren (steg 12.2.11): en rad i JARNSAKER
+// (smids), den första raden i ISHAL (is.ts, 0,1 minut per cm genom all is); yxan, spjutet och spaden tar sig bara genom
+// is upp till `IS.halMax` (30 cm); `halGjort` (fisket i steg.ts, vattnet och att dricka i paborjat.ts) sliter borren,
+// som håller `IS.borrHal` hål. Eldstålet (steg 12.2.12): en rad i JARNSAKER och raden eldstal i IGNITERS (typer.ts) med
+// fälten `tek` (smedja), `med` (flintan, som kan spricka) och `slits` (400 försök), som `igniterOf` och `tryLight`
+// (eld.ts) läser. Sågen (steg 12.5.1): en rad i JARNSAKER (gruppen sag) som ligger vid klyvplatsen (`vid: { sag: 1 }` i
+// STATIONER; smeden lägger den där med `nyttVid`, och REDSKAPMAL vill ha en till varje tom plats). Klyvningen har en rad
+// för den i ACTS (`fart: 3`, `haller: 300` plankor) utan `tar`, så den tas aldrig med; `redskapVidAct` (stationer.ts)
+// ger det redskap vid stationen som går fortast, uppgiften i tillverk (projekt.ts) delar tiden med dess fart och KLAR
+// (steg.ts) sliter det med `slitRedskapVid`. Amputationen tar redskapet med det minsta såret ur `AMPUTERA_MED`
+// (halsa.ts: sågen, järnkniven, kniven, yxan; `ampMed`). Ullsaxen (steg 12.5.2): en rad i JARNSAKER och i klippningen
+// (ACTS.klippa: `fart: 3`, `haller: 400`, slits per får); raden klippa i ARBETEN (val.ts) tar en ledig sax före kniven
+// och delar tiden med dess fart, `klippVal` (boskap.ts) godtar kniven eller saxen, och REDSKAPMAL vill ha en när byn har
+// får och någon kan smida. Järnnålen (steg 12.5.3): en rad i JARNSAKER i bennålens grupp `nal` (i REDSKAPSGRUPPER, så
+// att såret sys och märket görs med den som med bennålen), receptets `ger: 2` ger två nålar i `smidaKlar`, och den slits
+// en fjärdedel så fort. Den som syr ett plagg som inte smids och har en ledig järnnål syr `REDSKAP.nalFart` gånger så
+// fort (`nalFart` i redskap.ts, som paborjat.ts multiplicerar med stationens fart) och med tillägget `nalKv` i
+// kvaliteten, som järnkniven. Järnhackan (steg 12.5.4): en rad i JARNSAKER (stensakens teknik är Byggsten) och i
+// brytandet (ACTS.bryta: `fart: 3`, `haller: 150`, slits per sten); projektet byggsten (projekt.ts) tar en ledig hacka
+// och delar tiden med dess fart, KLAR.bryta sliter den, och REDSKAPMAL vill ha en när byn planerat något av sten och
+// någon kan smida. Järngrytan (steg 12.5.5): en rad i JARNSAKER (stensakens teknik är Lerkruka) och i registret
+// `KOKKARL` (matlagning.ts: `satser`, järngrytan 2 och den mellanstora lerkrukan 1). `ledigKruka` tar det kärl som tar
+// mest, `kokRecept` ger så många satser som råvarorna räcker till (`KokRecept.satser`), och `kokaKlar` och
+// HAMTAS.koka_mat tar råvarorna och ger portionerna gånger satserna. Den slits en femtedel så fort som lerkrukan. Låset
+// och den låsta dörren (steg 12.5.6): tekniken `las` (krav Smide och Trädörr, prövas fram i smedjan), låset en rad i
+// JARNSAKER med `forrad: true` (en sak i förrådet och inget redskap: `smidaKlar` lägger det där, `jarnBrist` är 0 och
+// dörrprojektet ärver bristen till smidet, arv i projekt.ts), och `lasdorr` nästa rad i DORRAR (byggnad.ts) med `last:
+// true`. `bommad` (rader.ts) är sann för en låst dörr också när huset är tomt, så att anfallarna och rövarna hugger
+// dubbelt så länge, och fången (fangelse.ts) behöver `FANG.lasGanger` gånger trädörrens tid.
 import { balans } from './balans';
 import { getable, takeMaterial } from './behov';
 import { ALDER, ageOf, count, forstaGang, livet, log } from './folk';

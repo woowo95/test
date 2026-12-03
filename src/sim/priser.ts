@@ -3,6 +3,20 @@
 // hela gruppen (det byn vill ha i buffert delat med det den har), och sakens eget påslag följer hur saken har det jämfört med
 // sin grupp. Priset är grundvärdet gånger gruppens påslag gånger sakens, alltid mellan PRIS.min och PRIS.max. Så gör en
 // missväxt all mat dyr på en gång, medan brist på just salt bara gör saltet dyrt. Inget pris slumpas.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret `VARUGRUPPER` (mat, bränsle, sten och flinta, skinn och ull, virke och rep, redskap och vapen, dryck och
+// salt, prydnad): varje sak med ett pris (`sakerMedPris`, allt med grundvärde utom silvret) hör till en grupp, uppräknad
+// (`saker`), efter början på id:t (`borjar`) eller efter mappen i SAKER (`mapp`); `gruppAv(k)`, `sakerIGrupp(g)`.
+// `gruppPaslag`, `sakPaslag` (sakens brist delad med gruppens, 1 för en sak utan mål), `byPaslag(s, k)` och `byPris(s,
+// k)` i silver. Radens pris (steg 11.6.3): `r.varor` (tillgången per grupp utom maten, i grundvärde) och `r.hus`,
+// rikedomen är summan (`radRikedomUr`, rad.ts flyttar delarna mot sina andelar); `radVill` och `radHar` ger samma
+// prisformel, `r.egen[k]` är en saks eget påslag (från början ur marken, `markPaslag`, glöms mot det i PERIODRADER),
+// `radPaslag(s, r, k)`, `radPrisAndras` (handeln flyttar det egna påslaget), `radTar` (raden får saker i hela tal),
+// `sattRadPris` (scenarier). Huvudbyns rad har huvudbyns pris. klaner.ts, minne.ts och handel.ts når priserna genom
+// `prisKrok` i klaner.ts (de får inte importera priser.ts, för importordningens skull). Prisminnet (steg 11.6.4,
+// minne.ts): lärdomen `pris` har byns radnummer som nyckel och en sak eller `grupp:<id>` som slag; `trorPris` tar saken
+// före gruppen, annars 1. Scenarierna `varugrupper`, `grupppris`, `radbrist` och `prisminne`.
 import { SAKER, SAK_LIST } from './saker';
 import { grundvarde } from './varde';
 import { arHallbar, hallbarMat, resMatVill } from './matlagning';

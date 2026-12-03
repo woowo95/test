@@ -1,4 +1,30 @@
 // Striden (fas 3, system 3.7). Grunden byggdes med testarenan (steg 3.7.5): en strid är två sidor av kämpar (Kampe) på en
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Striden går `STRID.tempo` gånger långsammare än den räknas (steg 3.7.18): klockan `Strid.t` går `STRID.tick` per steg,
+// medan allt i striden (slagen, stegen, blodet, orken) räknas med `STRID.tick / STRID.tempo`, så att en strid tar
+// dubbelt så lång tid men slutar likadant. Kämparna: `personKampe` (en person i byn: anlagen, vapnet och kläderna hen
+// har), `djurKampe` (en art med `strid` i DJUR i redskap.ts). `gralBlirSlagsmal` (ett gräl i samtal.ts, efter
+// blodtörsten) och `lekSteg` (MEDAN för leka: kastlek övar Träffsäkerhet, och brottning med ett barn nära). Den som
+// blivit ifatt utan vapen tar sedan alltid reservvapen (`reservAlltid`). Dimman (steg 3.7.11): `Strid.dimma` (från
+// vädret, vader.ts) gör kast sämre som blåsten. Larmet ligger i rykten.ts (`LARM`, `larma`, `larmNu`): ett rop hörs inom
+// `LARM.hor` rutor (längre på natten), förs vidare led för led och förvrängs på vägen; slagsmål i byn larmar, och ett
+// utbrott kan ge falskt larm (humor.ts). Det kastade (steg 3.7.3): `kastat` sliter en slumpad del av hållbarheten för
+// varje kast och kan få det att försvinna (oftare i högt gräs, skog, snö, vatten och på långa kast; blocket `KAST`), i
+// jakten och i striden i byn. Krönikan (steg 3.7.16): `svartSkadad` (föll, eller en skada som är svår i personrutan);
+// den som skadas svårt i ett slagsmål eller en lek skrivs i krönikan (`kronika` i historik.ts), döden skriver `die`.
+// Balanstalen i blocken `STRID`, `SLAGSMAL` och `KAST`. Scenarierna `stridkronika`, `langsam`, `strid`, `slagsmal`,
+// `avstand`, `knuff`, `hot`, `vapentycke`, `larm` och `ledarstrid` Steg 3.7.19: den som inte kan gå (`kanGaK`, benen och
+// fötterna till HALSA.krypFel; djuren haltar bara) och träffas fälls med raden `kryper`, reser sig aldrig och `krypa`
+// mot den närmaste vännen som står (stannar STRID.krypNara därifrån) eller mot sin kant, med GANG.krypFart;
+// `Kampe.kryper` är rutorna och blir släpspåret i byn (STRID.krypBlod). Scenario `kryper`. `ga` flyttar aldrig någon
+// närmare än STRID.kropp till en fiende som står (den hen går mot undantagen) eller in i en vägg (`Strid.hinder`,
+// `Hinder` i rutor, från `Uppstallning.hinder`); är den raka vägen stängd prövas steg åt sidan (`VRID`), och bakom en
+// vägg går man mot nästa synliga punkt på en väg som `vagRunt` letar fram (rutor om en halv ruta, med fienderna som står
+// om det finns en väg förbi dem, annars fram till dem). Scenario `blockera`. En strid som pågår (`StridGang`, steg
+// 6.6.10): uppställningen, fröet, blodet vid starten och de som kom till efter hand (`in`, med tiden); `spelaUpp` räknar
+// den från början till en tid och `stegIGang` tar ett tidssteg med dem som kommer till (`laggTill`, händelsen `kommer`).
+// `StridMinne` är en `StridGang`, så arenan visar också dessa strider likadant.
 import { freeNear } from './byggnad';
 import { gastVapenKrok, loggNamn } from './gast';
 import { och, skada as skadaOrd, stor, tal } from './ord';

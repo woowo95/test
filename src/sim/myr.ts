@@ -4,6 +4,10 @@
 // glest: hälften av byarna har ingen, de andra en eller två, var och en en rund fläck med slingrig kant på 25 till 65 rutor, lagd
 // på den lägsta av några platser en bit från byplatsen (närmast vattnet). En by på en världsruta med myr (VARLDMARK) har alltid
 // myr. Myren ligger aldrig nära byplatsen, där elden och det första lagret står. Myren är ett eget lager ovanpå kartan: rutan är jord som förut, så en karta utan myr är som den alltid varit
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// När marken är blöt efter regn (`s.vader.fukt` över `MYR.vattenFukt`) står myren under vatten och är långsammast:
+// `myrSteg` (raden myren i TAKTER, varje timme efter vädret) sätter `g.myrVatten`. Bilden: `ui/myrbild.ts`.
 import { balans } from './balans';
 import { fbm, getMap, hash, perKarta, vnoise } from './karta';
 import { H, OX, OY, State, T, W, inMap, markNu } from './typer';

@@ -4,6 +4,10 @@
 // egenskaper; det högsta över noll blir byns bud (vl.bud), utan omröstning. Budet väntar på den bybo som helst bär det: resan
 // väljs i valet av aktivitet (resaPlan i resa.ts), med äran gånger lämpligheten som resans värde. Bär ingen budet inom
 // SANDEBUD.giltig dygn glöms det. Beskedet verkar när budet kommit fram (budFram i resa.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Grannbyarnas bud (raden `besked` i BYHANDLINGAR) kommer till huvudbyn genom `vl.budTillHuvud` som gäster (`sandebud`
+// och `beskedVerkar` i liv.ts, GASTSORTER.sandebud med `efter: 'besked'`) och verkar efter samtalet med ledaren.
 import { balans } from './balans';
 import { byCtx, beskedTon, radGrannar, BeskedTon } from './byhandling';
 import { lever } from './rad';

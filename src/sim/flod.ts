@@ -30,6 +30,28 @@ import { forlustFore, forlustEfter } from './tankelage';
 // Jordgolv under vatten blir lera och torkar till jordgolv igen; väggar i vattnet slits fortare (wearBuild i bygg.ts); ingen
 // sover på en ruta där vattnet står eller nyss stod, eller på lera (bedTile i byggnader.ts); en eld i vattnet slocknar (här och
 // stepBrasaEld i brasor.ts). Stationerna slits inte (det finns inget slitage för dem än), så de slits inte heller fortare i vattnet.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Blocket `FLOD`. Nivån är en funktion av tiden (`flodNiva`, talen ur `motgangTal` i motgang.ts): vattnet börjar stiga
+// `FLOD.borjar` dygn in i tidsåldern, stiger en ruta var `FLOD.stigTim` timme upp till `FLOD.hojd` rutor på land
+// (`djupOf(seed).land` i sjo.ts, inte på sten), står kvar `FLOD.staDygn` dygn och sjunker en ruta var `FLOD.sjunkTim`
+// timme. `stepFlod` (timblocket i steg.ts, efter `stepTorka`) sparar nivån i `s.flod`, tömmer en kvarvarande torka och
+// gör om vattnet med `vattnetAndrat(s, fore, false)` (torka.ts: folk flyttas, saker ligger kvar). Under vattnet läggs
+// inget (`usable`), ingen hämtar därifrån (`fetchSpot`), folk går runt (`blocked` i byggnad.ts) och fälten dör
+// (`Översvämningen` i odling.ts). Symbolen `m_oversvamning`, barnens upplevelse `oversvamning` (uppvaxt.ts) och de som
+// klarade den (`mg:oversvamning`, berattelser.ts). Räknas som `flod stiger`, `flod mat`, `flod flot bort` och `drankt
+// falt`. Scenariot `oversvamning`. Resten (steg 3.8.7): `stepFlod` räknar varje timme `s.flodBlot` (det högsta vattnet
+// nu och för `FLOD.blotTim` timmar sedan) och `s.flodMinne` (det högsta någon minns med säkerhet minst
+// `FLOD.minneSaker`, lärdomen `flod` i minne.ts), och medan vattnet stiger `s.flodHot` (en ruta ovanför vattnet,
+// `FLOD.hotPlus`, och upp till minnet). Rutorna frågas med `flodHotad`, `flodBlot` och `underMinnet` i sjo.ts. När
+// vattnet börjar sjunka får alla i byn lärdomen `flod` med det högsta vattnet (`bynsMinne` i minne.ts, `s.flod.hogst`,
+// `flod minns`); den berättas vidare, glöms `MINNE.glomFlod` gånger så långsamt och väger som en rädsla när lärdomarna
+// trängs undan. Där byn minns att vattnet nått byggs inga hus (`tileOk` i bygg.ts), stationer, fält eller ny eldplats
+// (`ledig` i stationer.ts) och inga nya lagerplatser (`allUsable` i lager.ts). Jordgolv under vatten blir golvet `lera`
+// (MATERIAL i byggnad.ts, `Bit.lera` = när det torkat, `FLOD.leraTim`; `flod lera`); väggar i vattnet slits
+// `FLOD.vaggSlit` gånger fortare (`wearBuild`); ingen sover på en blöt ruta eller på lera (`bedTile` i byggnader.ts);
+// lägerelden i vattnet slocknar och lägereldarna till i vattnet släcks och tänds inte (`brinner` i eld.ts, `flod
+// brasa`). Scenariot `flodrest`
 
 // Balanstal (regel 8)
 export const FLOD = balans('flod', {

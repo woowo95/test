@@ -6,6 +6,13 @@
 // några unga granar där marken är orörd (skogskanten i steg, bildstilen). På vintern ligger snö på våningarna. Varje bild
 // ritas en gång och sparas. Storleken (steg 5.1.4.5): se HOJD nedan; kronan når in i rutorna norr om stammen, och träden
 // står i samma lager som folket och djuren, i ordning söderut.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Träden i pixlar (steg 5.1.3.2): Varje trädsprite är `cullable` (steg 9.1.3): Pixi ritar den inte när den ligger
+// utanför skärmen. bildstilens gran (bildstil/mark.js, version 1 renare), en bild per höjd, snö och variant som ritas en
+// gång. `stallTrad` håller en sprite per ruta med skog i `tradLayer` (sorterad söderut): vuxen gran, plantor som växer
+// med rutans skog och unga granar i den orörda skogskanten. Görs om i 5.1.4 Träden som stammar (steg 5.3.6):
+// `visaStammar` byter alla träd utom plantorna mot bara stammen (`stamTex`), slås på med filterknappen.
 import { rasterPa } from '../palett';
 import * as PIXI from 'pixi.js';
 import { FARGER, kornPa } from '../palett';

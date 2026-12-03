@@ -4,6 +4,11 @@
 // skrivna av spelets mallar (Berättelser, 3.9). Här väljs de viktigaste ut (registret BORTA_VIKT) och binds ihop med
 // mallarna b_* i BERATTELSER. Hur lång texten blir beror på hur länge man varit borta (BORTA_LANGD).
 // ui/spara.ts räknar ikapp och visar rutan; den här filen bygger bara innehållet, så att ett scenario kan läsa det.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Sedan tiden, födda, döda och invånare, och hur många notiser som är olästa, med knappen "Läs notiserna"
+// (`data-notis="visa"`, ui/notiser.ts). En ny sorts händelse i berättelsen: ge krönikeraden ett slag (`kronika(s, text,
+// slag)` eller `kronikaBer`) och en rad i `BORTA_VIKT`.
 import { ARSTIDER, Borta, DAY, HOUR, MallId, State, WEEK, berattelse, kalender, ledareOf, living, olasta, talOrd } from '../sim';
 import { esc, kronikaLank } from './hjalp';
 import { heltOrd, spelTid, tal as talMangd } from '../sim/ord';

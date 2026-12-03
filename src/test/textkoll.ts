@@ -3,6 +3,14 @@
 // En kontroll är en rad i registret KONTROLLER: vad den heter och vad den hittar i texten (och fälten den fylldes med).
 // titta(s) skriver de texter som bara visas när man trycker på något, som om någon tittade (beskrivningen av en person,
 // samtalet, relationerna och sakernas berättelser).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kontrollerna av texterna (steg 4.5.1.2): registret `KONTROLLER` (tomma luckor, stor och liten bokstav, samma ord två
+// gånger, fel pronomen, en/ett efter `ett` i SAKER och STATIONER, nya ord, noll av något och ett namn med liten bokstav
+// i genitiv, steg 12.1.50) och `STIL` (upprepningar, långa meningar), `kollaText` och `titta` (skriver texterna som bara
+// visas när man trycker, också handeln vid filten, framträdandet, matchen och sammanfattningen efter tiden borta, steg
+// 12.1.122). Texterna utanför mallarna (loggen, krönikan, notiserna, tankarna, dagboken) kommer med platsen -2 och
+// kontrolleras som hela meningar (steg 12.1.118).
 import { personRader, State, alive, byId, living } from '../sim';
 import { BERATTELSER, Fyllning, Variant, beskrivning, pratText, relationText, sakBerattelse } from '../sim/berattelser';
 import { SAKER, sakNamn } from '../sim/saker';

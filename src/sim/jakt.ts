@@ -38,6 +38,21 @@ import { kn, learnK, useK } from './kunskap';
 // Kaninen slår aldrig tillbaka, men den som griper en levande kanin kan bli biten. Hela försöket räknas när det börjar
 // med stridens regler och en egen slumpföljd (fröet ur jägarens följd), så att det blir likadant i båda lägena. Gruppen
 // skräms av varje försök och är svårare att smyga på en stund. Stenen träffar sämre och tappas oftast bort
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kaninjakten som strid (steg 3.7.3). UTFALL.jakt i steg.ts samlar tiden och gör ett försök (`jaktForsok`) var
+// `JAKT.smygSek` sekund tills jägaren bär en kanin. Försöket tar den närmaste kaninen nära jaktplatsen (finns ingen går
+// jägaren i vanlig fart till den närmaste gruppen inom `JAKT.letaR` rutor, och ser hen ingen letar hen: `letaPlats`
+// väljer en ruta `JAKT.letaMin`–`letaMax` bort, högst `letaHem` från byn, där viltkartan är hög, med lite slump ur
+// följden `arbete`, steg 3.10.3; `tk.leta` säger vilket, och `workStep` i steg.ts låter den som gått vidare fortsätta
+// fast platsen är tom) och räknas på en gång med stridens regler (strid.ts: `nyStrid`, `chansMot`, `traffa`) och en egen
+// slumpföljd ur jägarens följd `arbete`, så att det blir likadant i båda lägena. En svag träff skadar kaninen
+// (`satDjurHalsa`), som springer. Räknas i statistiken (`jaktForsok`, `jaktSmyg`, `jaktKast`, `jaktSedd`, `jaktFangst`,
+// `jaktSkadad`, `jaktBett`, `jaktLetar`, `jaktSoker`). Försöket planeras när det börjar och sparas i `tk.jf`
+// (`Jaktforsok`: kaninen, var jägaren stannar, om kaninen ser hen, vad som kastas och hur det går); det som händer i
+// världen (fångsten, slitaget, det kastade spjutet, den skadade kaninen) görs när tiden är slut (`jaktKlar`), så att
+// bilden kan visa försöket medan det pågår (ui/jakt.ts, Björn efter v159). Balanstalen i blocket `JAKT`. Scenarierna
+// `kaninjakt` och `arbete`
 export const JAKT = balans('jakt', {
   smygSek: 120, // ett försök: så många sekunder att leta upp en kanin och smyga sig fram
   letaR: 30, // finns ingen kanin nära jaktplatsen går jägaren till den närmaste gruppen inom så här många rutor ...

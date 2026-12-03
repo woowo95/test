@@ -67,6 +67,10 @@ Inget test ser de flesta av dem, så de gås igenom för hand, med fasens nya sa
 - **Vätskor i behållare.** Ingen vätska (och inget kladdigt som salva och lim) skapas, fraktas eller förvaras utan en behållare, och den tomma behållaren blir kvar när vätskan används.
 - **Regeln för stationerna.** En sak görs vid högst en station, vald efter materialet. Varje recept är "bara här" eller "fortare och bättre här", och en bättre station ger högre chans till bra kvalitet. `npm run recept` visar alla recept.
 - **Bildstilen.** Det som ritas följer paletten och ritas i hel skala. `npm run build` och sedan `npm run utseende` larmar om färger utanför paletten och bilder i fel skala; kör den en gång i genomgången.
+- **Skickligheten.** Allt nytt i fasen som gör något har sin färdighet (ovar i ACTS) för fart och kvalitet, efter sakens nivå (KUNNA). Vakten för skickligheten larmar i testerna.
+- **Samma regler för alla saker.** Allt nytt i fasen som går att äga köps, byts, ges och lånas som allt annat, med sin rad där bruket räknas, och ingen egen väg för byten.
+- **Det som drar mot mitten.** Leta efter snitt över många som blir grått, värden som återgår till ett grundvärde eller bleknar mot det neutrala, och dragningar som räknas ur avståndet till mitten. Lista dem för Björn.
+- **Datortiden per takt.** `npm run kostnad` gås igenom uppifrån, även det som kostar lite, tills resten tillsammans tar mindre än en tiondel av slagets datortid. Det som ändrar hur spelet fungerar listas för Björn innan det byggs.
 - Det som avviker rättas, eller skrivs i rapporten om det kräver ett beslut (Björn avgör).
 
 ### Gränssnittet (`src/ui/`, `src/main.ts`)
@@ -111,6 +115,10 @@ Spelet sätter grundreglerna, och det byarna gör ska växa fram ur systemen och
 - **Jämför med dokumentet.** Den bästa sökningen är att läsa vad designdokumentet säger om beteendet och jämföra med koden. Valet av aktivitet gås igenom rad för rad i varje kodgenomgång: vad säger dokumentet om raden, och när och varför kom den till (`git log -L` på raden; en rad som kom till i en commit som rättade ett rött scenario, ett vaktlarm eller ett dödsfall granskas extra noga).
 - **Går regeln emot designdokumentet** är den ett fel i bygget: systemet byggs om efter dokumentet, i granskningen eller som ett eget steg om det är stort, och det står i rapporten. **Annars ändras den inte i granskningen**, inte ens när det är enkelt: den skrivs i rapporten (del 4) och väntar på Björns svar.
 
+### Instruktionerna
+
+Läs `CLAUDE.md`, `ARKITEKTUR.md`, `TESTER.md`, `GRANSKNING.md` och `bildstil/README.md`. Ta bort det som inte längre gäller, slå ihop det som säger samma sak, rätta det som säger emot sig självt eller koden, och flytta det som står i fel fil dit det hör (filens jobb står överst i den). Historik ("efter v143") tas bort. Vakten för instruktionerna ska vara grön efteråt utan att någon gräns höjts. Det som ändrar en regel Björn satt listas i rapporten för hans ja.
+
 ### Allmänt
 
 - Död kod: funktioner, fält och exporter som ingen använder.
@@ -141,3 +149,17 @@ Kort och på svenska, i fyra delar:
 4. **Gaffatejp och hårda regler att godkänna:** numrerade, så att Björn kan svara t.ex. "ja till 1 och 3". För varje: var regeln står (fil och funktion, och avsnittet i designdokumentet om den står där), regeln i en mening, vilket resultat den tvingar fram och vad i systemet som brister, vilket system som kunde avgöra det i stället och hur, vad som skulle märkas i spelet och om det är litet eller stort att bygga. Det Björn godkänner läggs som steg i Färdplanen efter reglerna för nya steg i `CLAUDE.md`, och avsnittet skrivs om; det han säger nej till lämnas som det är. Hittas inget står det "inga".
 
 Avsluta med siffrorna: det stora testet och jamfor, prestandan före och efter, testerna före och efter (antal och tid), och antal rader i `src/` före och efter, per del (sim, ui, test) som tillagda och borttagna rader (en ändrad rad räknas som en av varje). Skicka en notis när allt är klart (inte på natten).
+
+## Granskaren efter ett system
+
+Det här är inte fasens kodgenomgång utan en kort granskning efter varje system i Färdplanen (till exempel 16.2), när systemets sista steg är byggt och före publiceringen. Den görs av en hjälpare som inte har programmerarens sammanhang, så att den ser det som gjordes och inte det som var tänkt.
+
+1. **Uppdraget till hjälparen:** systemets steg och avsnitten de pekar på (text ur designdokumentet), listan över ändrade filer (`git diff --stat <commiten före systemet>`) och uppgiften nedan. Den läser koden själv.
+2. **Den letar efter det som är ihåligt,** för varje sak, station, handling, teknik och regel som systemet lagt till:
+   - **Finns men väljs aldrig:** saken har inget värde i projekten, ingen rad i förrådsmålen, inget recept, ingen teknik som låser upp den eller ingen väg i valet av aktivitet.
+   - **Väljs men gör inget:** redskapet ändrar inte handlingens fart eller utfall, stationen gör inget som inte går lika bra utan den, tekniken låser inte upp något som används.
+   - **En länk saknas:** bild, symbol, text i panelen, rad i TAKTER, scenario som prövar verkan.
+   - **Steget säger något som koden inte gör.**
+3. **Varje fynd prövas:** hjälparen visar vägen från en by eller ett scenario till felet (eller att vägen saknas), inte bara att något ser misstänkt ut.
+4. **Fynden rättas i systemet** innan det publiceras, som en egen commit, och stegets scenario får en kontroll som hade fångat felet. Det som kräver Björns svar blir en fråga på sidan Frågor och val. Svaret till Björn säger i en mening vad granskaren hittade.
+

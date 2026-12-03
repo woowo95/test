@@ -17,6 +17,24 @@ import { DAY, H, State, T, W, inMap } from './typer';
 // vatten som är kvar, bär, rötter och svamp växer sämre (fältet torka i FYND), kaninerna söker sig mot vattnet (fynd.ts) och
 // rutornas fukt sjunker, så att grödor som inte vattnas vissnar (odling.ts). Vattnet kommer tillbaka med regnet, en ruta i taget.
 // Fisken och kaninerna under torkan har sina tal i FANGST (fynd.ts). Allt som ändrar vattnet sker här, i timsteget, så att det levande läget och ikappräkningen får samma sjöar.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Blocket `TORKA`. Under torkan regnar det nästan inte (`vaderNu` höjer gränsen för regn med `TORKA.regn`, marken torkar
+// `TORKA.torkar` gånger fortare, vader.ts). `stepTorka` (timblocket i steg.ts) är det enda som ändrar vattnet: efter
+// `TORKA.sjunker` dygn drar sjöarna sig tillbaka en och två rutor vid kanten, och vid två rutor torkar sjöar med högst
+// `TORKA.liten` rutor ut helt; `s.sjoTorr` (`niva`, `tomma`, `v`, `t`, `pa`, `regn`) sparar läget. Efter torkan stiger
+// vattnet ett steg för varje `TORKA.stigRegn` regn (först fylls de tomma sjöarna, sedan kanten). `vattnetAndrat` gör om
+// vattnet på kartan (`nyttVatten` i mark.ts, `touch` för vägarna), flyttar folk (och efter torkan högar och saker) som
+// står där vattnet kom tillbaka, avbryter uppgifter dit och tömmer fisken där. Den som vattnet skurit av från lägret (en
+// udde på torr sjöbotten som blev en ö) vadar i land: `iLand` flyttar hen till den närmaste rutan som når lägret
+// (`nasbara` i vag.ts) och avbryter uppgiften, utom när lägret självt ligger på den mindre biten land (scenariot
+// `avskuren`). Vattnet som det är nu frågas i sjo.ts: `vattenNu(s)` (kartan med torr sjöbotten `T.Lera` och
+// översvämningens vatten, cachad per `sjoTorr.v` och `flod.niva`), `strandNu`, `iVattnetNu`; `djupOf` och `strandAv` för
+// det som följer kanten. Leran går att gå på (vag.ts) och ritas med bildstilens lerbilder (ui/mark.ts). Under torkan
+// sjunker rutornas fukt (`jordTimme` i odling.ts) så att en blöt ruta är torr på `TORKA.fuktTim` timmar, och en växande
+// ruta med fukt noll vissnar; ägaren vattnar de torra rutorna som annars (`falt` i Val och Task, torst.ts) och en säck
+// räcker till `TORKA.sackRutor` rutor. Symbolen `m_torka`. Räknas som `sjon sjunker`, `sjo torkat ut`, `sjon stiger`,
+// `vattnat` och `vissnat`.
 
 // Balanstal (regel 8)
 export const TORKA = balans('torka', {

@@ -3,6 +3,10 @@
 // FORMVAKTER har en rad per vakt; mätningen görs i sidan (FORM_MATA, en text som utseende.ts kör med page.evaluate) och
 // larmet säger fliken, saken och måttet. Gränserna står i FORM. Det som larmar i dag listas för Björn och rättas i egna steg;
 // vakterna gör inte utseendets felkod röd (FORM_FEL=1 gör det)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `npm run utseende` öppnar i fallet dag varje flik och personens ruta, mäter och fotograferar dem (`formRunda`,
+// mappen/flikar/) och skriver larmen sist; de gör inte felkoden röd (`FORM_FEL=1` gör det)
 export const FORM = {
   rubrikRader: 2, // en rubrik, en knapp eller en etikett bryts på högst så här många rader
   minPx: 11, // den minsta textstorleken i punkter

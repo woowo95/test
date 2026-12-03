@@ -8,6 +8,10 @@ import { gen } from './ord';
 // med en sten, yxan, spjutet och spaden genom is upp till 30 cm, och bara isborren av järn (steg 12.2.11) genom den tjockaste isen. Fisket genom hålet är pimpling; det ger lika mycket som fisket från
 // stranden efter årstiden. Ett hål som huggits upp är en vak: isen där börjar om från 0 cm och växer igen som resten av sjön,
 // så den som kommer tillbaka till vaken hugger genom tunnare is (steg 13.1.15)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `islagt`, `isCm`, `vattenGrader`, `halVal` (det snabbaste sätt p har), `naVattnet` och `halMin`: fisket (val.ts,
+// steg.ts: hålet huggs först, `task.hal`, pimpling) och drickandet (torst.ts, paborjat.ts) frågar dem
 import { balans } from './balans';
 import { amountOf } from './lager';
 import { freeOfKinds, SPJUT } from './redskap';

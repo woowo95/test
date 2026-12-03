@@ -47,6 +47,23 @@ import { DELA, MAT, brukKrok, bynsMatAndel, egnaMatDygn, familjMatDygn, getable,
 import { type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Inga spärrar: förrådet under bufferten öppnar bara raden. Kvällen (natt, `night`) är en rad. Villkoren på raden (steg
+// 6.1.12, 12.1.89): `arbetar` (bara den som arbetar i dag), `forb` (dessutom bara när förbättringarna dras i dag,
+// `forbNu`), `minAlder` och `vader` (`torrt`: inget i regn, som att torka och bada; `lugnt`: inte i storm, som fisket i
+// bestWork), som `vaderTillater` prövar. Byns behov (dygn mat och ved, `foodDays`/`woodDays`) räknas en gång i timmen av
+// `arbetsTimme` (steg.ts, timblocket) in i `s.arbBehov`, som valen läser (`arbBehov`); `setAmount` (lager.ts, när byn
+// skapas och i testerna) nollar det så att det räknas om. Arbetarna (steg 6.1.13): `arbetsTimme` räknar också hur många
+// som får göra varje rad (`ArbRad`: mat, ved, bygga, tand, leta, kol; minst en) i `s.arbBehov.arb`: maten och veden
+// efter det som fattas (`VAL.matPass`, `vedPass`), tändmaterialet och letandet per invånare (`tandPer`, `letaPer`),
+// bygget efter platserna (`BYGG.perHus` per hus med något att göra) och kolet efter de utbrunna eldarna. Det ersätter de
+// fasta gränserna för byggare, tre som hämtar tändmaterial och en i taget som letar flinta eller hämtar kol. Scenariot
+// `arbetare`. Scenariot `tillfalle`. Påbudet om torkat (`torkAndel`) gångrar chansen att torka. Scenariot `radda`.
+// Scenariot `ibyn`. Matarbetet (steg 3.10.9): vikten för mat sjunker till `VAL.matMin` när förrådet räcker så länge byn
+// vill (`matOnskat`: `matDygn`, påbudet om matlager och de klokas varsel) och vidare ner till `matMinMatt` när det
+// räcker `matMatt` gånger så länge; skälet "Byn behöver mat" står bara när förrådet räcker kortare än byn vill, annars
+// "Mer mat till förrådet". Scenariot `matdygn`.
 const lekText = (s: State) => snoPaMarken(s) > 0 ? 'Är barn och leker i snön' : 'Är barn och leker';
 import { varselSamla } from './motgang';
 import { FORRAD, FORRADSMAL, TROSKEL, buffert, foretagMal, lyxtak, materialTimme, materialTak, eldReserv, villHaAv } from './forradsmal';

@@ -19,6 +19,10 @@ import { ritaMyr } from './myrbild';
 // marken (steg 5.1.3.1): gräs, vatten, strand, stigar, sten, lera, aska och snö ritas i pixlar i ui/mark.ts. Här bestäms
 // när: hela marken när tidsåldern, isen, vattnet eller byn byts, annars bara de rutor som ändrats (stigarna, skogen, askan).
 // Träden är granar i pixlar efter sitt stadium (steg 5.1.3.2 och 5.1.4.3, ui/trad.ts), ovanpå marken och sorterade söderut.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `drawTerrain` kollar högst en gång i sekunden (`OMRITA_MS`, också vaxter.ts) om något syns annorlunda och skickar
+// kartan till ui/mark.ts; och träden till ui/trad.ts. `mix(a, b, f)` blandar två färger (foremal.ts)
 mork.addChildAt(markytaLayer, mork.getChildIndex(terrainG));
 // isen på sjön (steg 2.11.3, sim/is.ts): 0 = öppet vatten, 1 = tunn is (under 5 cm), 2 = tjock is
 const isNiva = () => { const cm = isCm(s); return cm <= 0 ? 0 : cm < 5 ? 1 : 2; };

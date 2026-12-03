@@ -3,6 +3,36 @@
 // ute.ts), djur och fordon, ett mål (en plats i världen) och ett skäl (en rad i registret RESMAL), ett skede (samlas, packar,
 // ute, framme, hemåt, hemma), en plats på vägen, en gemensam packning i hela saker och en bok över insatserna. Talen för resan
 // står i blocket RESA. Ingen person är med i två sällskap.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `nyttSallskap`, `foljMed`, `djurMed`, `sallskapFor` (ingen är med i två), `sallskapNu`. Scenariot `insatser`
+// Packningsskedet (steg 11.5.5): `borjaPacka` tar maten och höet ur förrådet i hela saker (bokförda hos ägarna med
+// `satsa`), `utgang` ger samlingsplatsen (där linjen från byns mitt mot målets håll lämnar byns område) och kanten;
+// handlingen `resa` (`resaVal` på nivån Tillfälle i val.ts, `resaSteg` i MEDAN) går till samlingsplatsen, väntar in de
+// andra (`sl.vid`), lastar djuren och går ut till kanten, där `gaBort` tar resenären; djuren får `Tamdjur.ute`
+// (`tamdjurOf` hoppar över dem). Slumpföljden `resa`. `laggIn` i lager.ts lägger saker i förrådet hos en ägare.
+// Scenariot `kallelse`  Sällskapet på världskartan (steg 11.5.12): `sallskapLage` (läget mellan rutan och nästa längs
+// vägen, hållet och dygnen kvar i farten nu, eller hur länge det stannar framme), `sallskapRuta` (skälet, målet, skedet
+// ur `SKEDEN`, medlemmarna, djuren och packningen); ui/varldskarta.ts ritar bilden `TECKEN.sallskap` (platshållare i
+// ui/varldbild.ts, spegelvänd åt vänster) ovanpå kartan varje sekund och visar rutan när man trycker på sällskapets
+// ruta. Scenariot `sallskapkarta`  resans dagbok (DAGBOK, dagbok) och redogörelsen vid hemkomsten (redogorelse,
+// redogorelseAv; fliken Resan i ui/flikar/resa.ts)  vägens händelser (VAGHANDELSER, vagRisk, vagHandelser): vilse,
+// oväder, tappad utrustning och fynd av mat  när maten tar slut på vägen (MATSLUT, matLage, matslutVal): leta, vända,
+// hungra eller slakta ett packdjur; sjukdom och olycka på vägen (steg 11.5.16: raderna sjukdom och olycka i
+// VAGHANDELSER, kropparPaVagen räknar halsaSteg och sjukSteg för resenärerna, vardaPaVagen vårdar med VAGVARD och
+// materialet ur packningen genom vardKalla i halsa.ts, dorPaVagen); när någon blir långsam (steg 11.5.17: registret
+// UTVAGAR, utvagLage och utvagVal prövar varje utväg med sallskapFart och FartOm, `sl.buren` för den som rider, åker
+// eller bärs på bår, lamnaKvar, släppa utrustning lägger en gömma (gomma.ts); den som dör på vägen får `p.dodVag` och
+// begravs vid leden (`vl.gravar`), och dödsfallet räknas i byn först vid beskedet i hemkomsten, eller när sällskapet
+// räknas som försvunnet efter `RESA.forsvunnen` gånger den väntade tiden, steg 11.5.18; likheten med en resa prövas i
+// scenariot reslikhet och i likhetstestets första by, steg 11.5.19) Vagnen på resorna (steg 12.1.10): `valjVagn` i
+// packskedet väger byns vagn (i snö släden, `valjDragfordon`) med det starkaste lediga dragdjuret mot packdjuren när
+// packningen inte ryms (det som ryms först, sedan tiden på vägen), `fardsatt` ger sällskapets färdsätt på världskartan
+// (vagn, packdjur eller till fots) för vägen, leden och tiden, `vagnLass` och `vagnFartPa` lasset och farten på ledens
+// underlag. Scenariot `resvagn`. Steg 11.6.11: `resaVaror` ger också köpen (`kop`): det byn har under sina förrådsmål
+// som personen genom ett prisminne (`kannerPris` i minne.ts) tror är billigare i målbyn än hemma (`byPaslag`), för byns
+// silver och den väntade försäljningen; silvret följer med bland varorna, och `radBesok` köper det med radens pris och
+// tillgång.
 import { balans } from './balans';
 import { TIMMINNEN } from './timminne';
 import { LandmarkId } from './landmarken';

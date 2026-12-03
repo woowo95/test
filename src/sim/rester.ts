@@ -2,6 +2,11 @@
 // växtrester, två saker i SAKER som ruttnar bort med tiden. Så länge de ligger i byn ger de smuts (smutsPunkter i smuts.ts), och
 // poängen för att bära dem till sophögen i utkanten, nära latrinen, kommer ur smutsen (raden sopor i ARBETEN, val.ts): de bärs
 // bort när de stör och får ligga när annat är viktigare. Sophögen är en plats och ingen station (s.sophog); resterna ruttnar bort där.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Resterna, sophögen och komposten (steg 9.7.5–9.7.6): slaktrensen och växtresterna, `sophog`, `soporKlar` (raden sopor
+// i ARBETEN), `stepSophog`, `komposten`, `stepKompost` (tekniken Gödsel, färdig kompost) och `latrinAttTomma` och
+// `latrinTomKlar` (handlingen tomma_latrin: en nästan full latrin töms i komposten). Scenarierna `sophog` och `kompost`.
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
 import { amountOf, harTillHands, use } from './lager';

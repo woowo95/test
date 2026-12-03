@@ -51,6 +51,31 @@ import { BIN, pollinerad } from './bin';
 // eller flyttar tar en annan som kan odla över det. Ett fält där ingen arbetat på länge och där inget växer blir gräs igen.
 // Arbetet är projektet 'falt' (projekt.ts), handlingen 'odla' med steget som task.tool.
 // Under torkan vissnar grödan om ägaren inte vattnar den med vattensäcken (steg 3.8.2, torst.ts). Bördighet och fukt kommer i steg 8.3.1, kompost och fler grödor i 8.3.2.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Balanstalen i blocket `ODLING`. Jordens bördighet (`s.bord`, JORD) och fukten per ruta (steg 9.7.2–9.7.4,
+// `vattnaRutor` från torst.ts), färdigheten Odling (9.7.7), grödornas krav (`kravFaktor`), de fleråriga (jordgubbar,
+// äppelträd, hassel), staketet (`s.staket`, STAKET), skadedjuren och fågelskrämman (`s.skramma`, SKADEDJUR) och
+// växtsjukdomen (VAXTSJUK) står här; örterna i krukor i kruka.ts (`stepOrtKrukor`). Scenarierna `rutan`, `jord`, `fukt`,
+// `vattning`, `odlare`, `grodor`, `flerarig`, `staket`, `skadedjur`, `vaxtsjuk`, `trad`, `rollekavild`, `ortkruka`. De
+// vilda grödorna är lagren `vildrova` (vild rova, fläckar i högt gräs; hette `vildkorn` före steg 3.10.23.8, lagren
+// sparas efter plats i `UTTAG_IDS`) och `arter` (vilda ärter i skogsbrynet: gräs eller ungskog intill skog,
+// `intillSkog`) i FYND i fynd.ts. Registret `VILDA` säger vilken gröda i `GRODOR` var och en ger frön till (`rovfron`
+// eller `artfron`, `GRODOR[g].fro`) och maten man får (`rotter` och `arter`); inget i istiden. Statistiken `vildgrodor`
+// (allt som samlats av dem) gör att tekniken `odling` (omr samla, material frön) kommer fortare: fältet `okar` i en rad
+// i TEKNIK (teknik.ts) delar tiden med stat / per, högst `TEKTAL.okarMax`. Scenariot `odling`. Fälten ligger utanför byn
+// (steg 3.10.14, 6.2.4): `byGrans(s)` (cachad per område) ger `nara`, rutorna närmare än `faltStig` + 1 från byns delar
+// och alla stationer (också utkantens). `rutaFri` kräver att en ny eller växande ruta ligger utanför (`utanfor`: inte i
+// `nara` och inte i byns område), och fältets mitt högst `faltTill` (25) rutor utanför byns område; bäst är platsen
+// närmast området, där varje vuxet träd räknas som `skogKost` (8) rutor längre bort, så att en glänta eller äng en bit
+// bort väljs före skog nära byn (steg 6.2.9; scenariot `faltglanta`). Latrinen ligger helst `STATION.latrinMal` rutor
+// från byns område. Handlingen `odla` (handlingar.ts, `startsOnArrival`): `startOdla` (paborjat.ts) skapar fältet eller
+// tar fröna, `workOdla`/`finishOdla` (MEDAN/KLAR i steg.ts). `faltNu` (val.ts, day): skörden går före förbättringar, och
+// den som börjat på sitt fält arbetar vidare när ingen fara går före. Fröna (saker.ts) har `haller` som maten, så att de
+// nästan inte förstörs i kylan och klarar istiden. `stepOdling` (varje timme): växer över `vaxGrad` grader, frost
+// (`frost` i GRODOR eller istiden) och röta (`overDygn` + `ruttDygn`) gör att fältet ska sås igen, och ett fält som
+// ingen rört på `grasDygn` blir gräs. `usable` i lager.ts lägger inget lager på ett fält. Scenariot `falt`, vakten i
+// kor.ts
 export const ODLING = balans('odling', {
   villPer: 6, // byn vill ha så mycket av en gröda per invånare; mindre gör grödan mer värd att så (grodorNu)
   projektVikt: 1, // en gröda vars skörd projekten saknar (också längre fram i kedjan: rått lin, lin, tråd, lintyg) är värd 1 + så här mycket gånger den bristen att så (steg 12.1.20)

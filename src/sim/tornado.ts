@@ -43,6 +43,17 @@ import { tecken } from './religion';
 // banan går undan (tornadoSkydd, i val.ts). Den som ändå är i vägen kan skadas. Efteråt bär invånarna in det som spridits
 // (haulJob i lager.ts). När den kommer och hur länge den varar räknas ur tiden (tornadoTid); banan bestäms när den
 // kommer och sparas i s.tornado, och allt den gör sker i stegen, så att det levande läget och ikappräkningen blir lika.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Tornadon (steg 3.8.4), en rad i `MOTGANGAR` (sommaren och hösten) med ett fönster (`tid` i `MotgangDef`): motgången
+// gäller bara medan tornadon drar fram (`tornadoTid`, några timmar `TORNADO.borjar` dygn in i tidsåldern), så
+// `motgangNu`, kalenderns symbol, krönikan och barnens upplevelse följer timmarna. Blocket `TORNADO`. Den som är i vägen
+// skadas kanske (`TORNADO.skadas`, `skada` i halsa.ts, dödsorsaken `tornado` i liv.ts). Den som är vaken och ser den
+// (`TORNADO.sikt`, mindre på natten) ropar (`larma` i rykten.ts, slaget 'tornado'); den som vet och står i vägen
+// avbryter det hen gör och går undan (`tornadoSkydd`, anropas efter `vargSkydd` i `chooseTask`, handlingen `undan`).
+// Efteråt en rad i loggen om vad den tog. Ritas på kartan (`tornado` i ui/vaxter.ts), symbolen `m_tornado`, barnens
+// upplevelse `tornado` och de som klarade den (`mg:tornado`). Räknas som `tornado trad`, `tornado vagg`, `tornado lyft`,
+// `tornado sonder`, `tornado skadad`, `tornado sedd` och `tornado undan`. Scenariot `tornado` (lång)
 
 // Balanstal (regel 8)
 export const TORNADO = balans('tornado', {

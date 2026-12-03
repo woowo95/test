@@ -7,6 +7,12 @@
 // ikappräkningen. Talen är ställda mot striderna i testbyarna (steg 11.6.19, npm run radanfall och npm run strid): där dör
 // knappt en av hundra som är med när rövare kommer, och den som är fler vinner nästan alltid. Vem som anfaller och varför står i BYHANDLINGAR
 // (plundringen i byhandling.ts); det här är bara uträkningen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `BYANFALL` (balanstal), `anfallUtr` (teknikernas styrka och rikedomen), `forsvarare`, `flockStorlek`, `vinstChans`
+// (kraften i kvadrat; försvararna slåss hemma) och `anfallUtfall` (hela döda på båda sidor och hela saker som byte, med
+// världens slump). Vem som anfaller står i BYHANDLINGAR (raden `plundra` i byhandling.ts: fejden eller svälten, ledarens
+// aggression och trons krigiskhet), och flocken är en färd med `anfall` som avgörs i `anfallFram`.
 import { balans } from './balans';
 import { lever } from './rad';
 import { MANNISKOVAPEN, MITTKROPP, SKYDD, stridsvardeAv, TVA_HAND, type SvKampe, type Vapen } from './strid';

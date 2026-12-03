@@ -30,6 +30,25 @@ import { intryckKrok } from './kultlatt';
 // Ryktbarheten (hur mycket man pratas om) och anseendet (gott eller ont) räknas ur intrycken och sparas inte.
 // När någon dör lever intrycken av hen kvar med de viktigaste händelserna, och bleknar långsammare ju starkare de var (steg 3.4).
 // Tycke och smak (steg 3.3.5): få har någon smak från början; den växer ur det man varit med om och ger lite glädje och lite drag i valen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Rykten och intryck (steg 3.3, 3.4): registren `INTRYCK` (våldsam, tjuv, elak, lögnare, klåpare, lat, fattig, generös,
+// hjälpsam, skicklig, flitig, rik, rättvis, orättvis, stark, feg, vargdödare: namn, tecken ±, vad det gör med relationen
+// `op`, symbol `i_<slag>` i ikoner.ts; varje intryck har en pixelsymbol sedan steg 3.10.8, scenariot `ikoner`
+// kontrollerar det) och `HANDELSER` (vilket intryck, vikt, text med {om}/{sak}, `prestation`), blocket `RYKTE` (system
+// 'rykten') och slumpföljden `rykte`. `handelse(s, p, h, offer?, sak?)` ger vittnena (vakna inom `syn`, och den det
+// gällde) intrycket och ändrar deras relation till p; den det gällde har redan fått sin ändring. Krokar: stöld och gåvor
+// (behov.ts), elakhet, slag, misshandel och dråp (humor.ts), mästerverk och usla saker (kvalitet.ts). Spridning:
+// `skvaller` i `share` (minne.ts) berättar ett intryck (inte det dåliga om partner, släkt eller vän, `skyddar`);
+// `beratta` gör b mindre säker (`troPa`, `lognFaktor`) och överdriver efter vad a tycker (aldrig mer än bevisen väger ×
+// (1 + `over`)); den som vet bättre ertappar (`ertappad`: intrycket lögnare). Skitsnack (`skitsnack`, utbrottet i
+// humor.ts) hittar på ett bevis (`falsk`). `glomRykten` låter intrycken blekna. Döden (`rykteDod` i liv.ts): bevisen
+// kortas till `dodBev`, byn minns hen i loggen och `p.fame` får legend/ökänd (`dodSymbol` ★/☠); berättelser och legender
+// efter led (`berattelseLed`, `legendLed`). Smak (steg 3.3.5): `p.smak` med 'a:'+handling och 'm:'+mat, `startSmak`,
+// `stepSmak`, `smakMat` (behov.ts), `smakGift` (fynd.ts) och `smakDrag` i val.ts. Personrutan: delen Rykten, anseendet
+// vid namnet (`anseendeSym`), sammanfattningen `anseendeText` ("Dåligt anseende: byn tycker att hen är …", av `som`
+// eller `namn` och `betyder` i INTRYCK, steg 3.10.5) och lärdomarna som symboler (`LARDOMAR[k].ikon`, steg 3.3.6) i
+// person.ts; klenoden (`klenod` i kvalitet.ts) i sak.ts. Räknas som `rykte_<slag>`. Scenariot `rykten`
 
 // ---------- balanstal (regel 8) ----------
 export const RYKTE = balans('rykte', {

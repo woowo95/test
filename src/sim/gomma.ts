@@ -7,6 +7,9 @@
 // Karavanresten (steg 15.1.75) är samma sorts fyndplats: det rövarna inte orkar bära när de vunnit över ett sällskap på vägen
 // (VAGHANDELSER.ran, vagran.ts) stannar på platsen, och uppdraget Den plundrade karavanen gäller det. Registret FYNDPLATSER
 // säger det som skiljer dem åt
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kroken `GOMMAKROK` i resa.ts. Scenariot `gomma`.
 import { count } from './folk';
 import { stor } from './ord';
 import { laggPlats, varldPlatsNr, type VarldPlats } from './landmarken';

@@ -33,6 +33,13 @@ import { drawTona } from './ui/tona';
 import { drawOmrade } from './ui/omradebild';
 
 // startpunkten: klockan, kontrollerna, huvudloopen och uppstarten. Allt annat i gränssnittet ligger i ui/
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Fasta färger som ska byta i mörkt läge (ramarna, de tomma rutorna, vågens mörka delar) är variabler i båda
+// uppsättningarna i template.html, och allt utanför kartan tar sina färger ur paletten (steg 6.9.17). `npm run utseende`
+// tar bilderna i båda lägena. Bygget lägger in skriptet där. Siffrorna har ett eget litet pixeltypsnitt, "Siffror",
+// inbäddat som @font-face med bara 0–9 och kolonet (unicode-range) först i `--body`, så att bokstäverna fortfarande är
+// Pixelify Sans (steg 6.9.18–6.9.19): Björns egna siffror ur bildstilen, sju punkter höga och lika breda.
 function renderClock() {
   const t = ui.nu;
   const d = new Date(t);

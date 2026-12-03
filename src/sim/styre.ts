@@ -56,6 +56,12 @@ import { hanTillat } from './framtradande';
 // en tredjedel av byns vikt, mer vid Envälde och hög legitimitet. Legitimiteten räknas ur folkets stöd, framgångarna (vunna
 // strider och fler invånare) och vintrarna byn klarat, och sjunker av orättvisa straff; den sparas inte. Påbuden (matlager, vedlager, torkat) kommer ur ledarens
 // personlighet och ses över en gång per årstid; straffen delas ut på kvällen för det ledaren sett eller hört som rykte.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `ledarVikt` (ledarens vikt i sederna). Titlarna i registret `TITLAR` (steg 3.10.18; Kung eller Drottning, Jarl,
+// Järnhanden, Krigshövding, Hövding, Storjägare, Den vise, Byfader eller Bymoder, Äldste, Ålderman, ett namn för män och
+// ett för kvinnor) och styrelseformerna i `FORMER` (Hövdingadöme, Folkting): den första raden som passar. Fliken är
+// ui/flikar/styre.ts. Balanstalen i `LED`, `PAB` och `STR`.
 
 // ---------- balanstal (regel 8) ----------
 export const LED = balans('ledare', {

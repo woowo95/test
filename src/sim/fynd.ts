@@ -1,3 +1,6 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// Balanstalen för fångst och insamling (viltets skygghet, nött mark, fiske, flinta, svamp och gift) står i blocket
+// `FANGST` överst i filen; fiskeredskapens napp och hall (`napp`, `hall`) står i raderna för fiske i handlingar.ts
 import { tal } from './ord';
 import { TIMMINNEN, binIn, binUt } from './timminne';
 import { Avst, bynsAvstand, bynsMitt } from './omrade';

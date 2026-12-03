@@ -6,6 +6,12 @@
 // På sensommaren och hösten slås ängen med skäran (en ny sak) i handlingen slatter, och höet bärs hem till förrådet. Djuren i
 // fähuset ger gödsel, som hamnar i komposten (rester.ts). Byn slaktar på hösten de djur den inte har hö till (slaktOrsak i
 // boskap.ts). Allt stegas en gång i timmen (stepVinter, steg.ts), likadant i båda lägena, utan slump.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Djurens vinter (steg 9.8.9, 9.8.16): slåtterängen (`Ang`, `angarOf`, `planeraAng`) som slås med skäran till hö
+// (`slaVal`, `slaKlar`), fähuset (raden fahus i BYGGNADER; `fahusOf`, `fahusPlats`, `fahusAkut`) där djuren står i
+// istiden och ger gödsel till komposten (`stepVinter`), och höet inför istiden (`hoAv`, `hoRacker`; lövkärvarna räknas
+// som hö). Balanstalen i blocket `VINTER`. Scenarierna `slatter`, `hamla`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, gjort, living, log, annanGor } from './folk';

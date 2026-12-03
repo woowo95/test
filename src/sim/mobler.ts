@@ -9,6 +9,14 @@
 // vilar mer (sittVila) och får en bättre tanke av måltiden (sittGlad) ju bättre platsen är, och väljer den bästa lediga (ledigPlats)
 // Sängen (steg 12.4.3) byts så mot halmbädden: den vilar mer (vila i raden, baddVila), och ett par vars sängar står intill
 // varandra får tanken Sov bredvid sin käresta (bredvidKaresta)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Möblerna och sakerna i hemmet (system 12.4): det som gäller dem utöver raderna i STATIONER, SAKER och RECEPT. Talen
+// står i blocket `STATION` (stationer.ts). mobler.ts läses efter stationer.ts, forradsmal.ts, byggnader.ts, halsa.ts och
+// vader.ts, så de frågar den genom krokar som sätts här: `moblerKrok` (stationer.ts), `finareKrok` (forradsmal.ts),
+// `sjukKrok` (byggnader.ts), `lakKrok` (halsa.ts) och `vaderKrok` (vader.ts). Sjukbädden (steg 12.4.10, `sjuk` i raden):
+// `villSjukbadd`, `iSjukbadd`, rumstaggen Sjukstuga i rum.ts. Ylle och väta (steg 12.4.13): `ylleYtter`.
+// Platshållarbilderna står i `src/ikonermobler.ts` och scenarierna i `src/test/scenarier/mobler.ts`.
 import { HUS } from './byggnader';
 import { hemOverskott } from './byggplan';
 import { ALDER, KROPP, ageOf, byId, count, familjOf, forstaGang, living, log } from './folk';

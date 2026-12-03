@@ -3,6 +3,11 @@ import type { TidSlag } from './tider';
 
 // köttslagen (steg 10.3.14): det råa köttet av varje art som DJUR (redskap.ts) ger; grillen, torken, röken, saltet, ingredienserna,
 // hundens foder och det vargen stjäl läser listan, och scenariot styckning kontrollerar att varje arts kött står här
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret över recepten (RECEPT, steg 6.10.2): vad varje sak, station, tillbehör, dörr och plagg görs av (`av`), hur
+// mycket det ger (`ger`), arbetsminuterna (`min`), tidsslaget, tekniken som krävs (`tek`) och verktygen. Talen för
+// materialet till stationerna och dörrarna står i blocket `RT` (system 'recept'). `npm run recept` skriver ut alla.
 export const KOTTSLAG: readonly string[] = ['kott', 'vargkott', 'radjurkott', 'farkott', 'getkott', 'kokott', 'svinkott', 'fagelkott', 'bjornkott'];
 
 // ---------- recepten (steg 6.10.2) ----------

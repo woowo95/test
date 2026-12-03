@@ -2,6 +2,9 @@ import { husIMening } from './ord';
 // Räderna från grannklanerna (system 8.8), som bygger på rövarflocken (rovare.ts). En räd är en flock från en klan byn känner, med ett skäl: plundra,
 // personlig hämnd eller heligt krig. Registret SKAL har en rad per skäl: när det gäller (`galler`), vikten i lottningen och vad flocken gör efter segern.
 // Talen står i balansregistret RADER. Dörrarna mot anfallare (system 8.9) står här också.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Flocken själv står i rovare.ts.
 import { MIN, Person, State, W } from './typer';
 import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';

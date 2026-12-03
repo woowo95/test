@@ -2,6 +2,11 @@
 // text vid figuren, och den som har en roll i byn en liten symbol vid namnet ur registret ROLLSYMBOLER. När kartan är
 // utzoomad eller många står tätt göms namnen så att de inte täcker varandra. Ingen ritning här, så att scenariot namnskyltar
 // prövar samma regler som bilden (ui/manniskor.ts ritar)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Namnen vid alla på kartan (steg 12.1.157): registret `ROLLSYMBOLER` (ledaren, prästen; en roll till är en rad till)
+// och `synligaSkyltar`, som säger vilka namn som syns: inga när texten blir mindre än `SKYLT.minSkarm` punkter på
+// skärmen, och annars inga som täcker ett annat namn, rollerna först.
 import { ledareOf, prastOf, rovarFlockar, troOf, type Person, type State } from '../sim';
 
 // rollernas symboler, en rad per roll: har = om personen har rollen, ikon = bildens nyckel i ikoner.ts, namn = det som står

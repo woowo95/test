@@ -1,6 +1,10 @@
 // Hjälparna för det som ritas i punkter (steg 5.5.7): slump som bara beror på platsen, ett mjukt brus, Bayer-rastret och
 // att blanda två färger. Samlade här så att marken, träden, slitaget, blodet, vädret och folket räknar likadant. Bara
 // utseende: spelet läser dem aldrig, och de drar ingen slump.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Små hjälpare för det som ritas punkt för punkt (steg 5.5.7), som förut fanns i flera filer: `platsHash` (en fast slump
+// för en plats), `brus` (mjukt brus över kartan), `sinHash`, `bayer` (rastrets tröskel ur `BAYER` i palett.ts) och `mix`
 import { BAYER } from '../palett';
 
 // slump 0–1 som bara beror på (x, y) och fröet s (heltal): samma plats ger alltid samma tal

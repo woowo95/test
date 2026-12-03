@@ -5,6 +5,10 @@ import { s, ui } from './lage';
 // djurregistret (DJUR), redskapen ur GORS, repet när någon tvinnar och materialet när någon syr ett plagg (steg 2.3.2,
 // materialSak i klader.ts). Bara utseende:
 // spelet räknar likadant
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Används av förmålen på kartan, musen över kartan och stationsfliken; ritar inget, så stationsfliken kan testas utan
+// webbläsare.
 const PA_BANKEN: Partial<Record<Act, string>> = { ...Object.fromEntries(Object.values(DJUR).map(d => [d.act, d.sak])), ...Object.fromEntries(Object.keys(GORS).map(g => [g, GORS[g][0]])), tvinna: 'rep' };
 // det som används vid stationen just nu (steg 3.6.6): den som arbetar där, sakerna på bänken och hur långt arbetet kommit.
 // Ett påbörjat redskap (paborjat.ts) visar sitt material och sin framsteg; viltet visar hur långt slakten kommit av

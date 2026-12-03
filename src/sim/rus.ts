@@ -2,6 +2,9 @@
 // varje dryck med alkohol (registret ALKOHOL) och sjunker med tiden. Det sänker förmågorna mer ju mer man druckit: gånghastigheten
 // (rorlighet i halsa.ts), handlaget i arbetet (handighet), smidigheten och träffsäkerheten i striden (strid.ts). Den som dricker
 // mycket under lång tid (p.supit, ett minne som bleknar) får sämre hälsa. Man dricker på kvällen vid elden när byn har vin eller öl.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Vätskorna nås genom `alkoholKrok`, som vatskor.ts sätter. Scenarierna `rus` och `bakfylla`.
 import { balans } from './balans';
 import { ALDER, ageOf, count, forstaGang, log, living, isParent } from './folk';
 import { clamp } from './slump';

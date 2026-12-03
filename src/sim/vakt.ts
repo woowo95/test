@@ -2,6 +2,12 @@
 // elden ibland för att värma sig, lägga på ved eller för ett kort samtal. Den som fryser på passet gör vid nästa stopp det
 // värmen erbjuder (VARMA i varme.ts: tänder elden, lägger på ved eller går in en stund) och går sedan vakt igen (steg 15.1.42). Vakten tar sitt eget bästa vapen eller ett som
 // byn äger, aldrig någon annans, och har det i handen hela natten (striden räknar med det, strid.ts: personKampe)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Uppgiftens fält `runda`, `varv`, `stopp` och `vidEld` (Task i typer.ts). Vakten tar sitt eget bästa vapen eller ett
+// som byn äger, aldrig någon annans (`taVapen`), och har det i handen hela natten (handlingens flagga `vapen` i ACTS:
+// `tidyTools` i agande.ts låter det vara; `personKampe` i strid.ts räknar med det). Balanstalen i blocket `VAKT`.
+// Scenariot `patrull`
 import { glesPlats } from './trangsel';
 import { tingOf, type Ting } from './agande';
 import { balans } from './balans';

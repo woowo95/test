@@ -3,6 +3,10 @@
 // (TACK_MATA, en text som utseende.ts kör med page.evaluate): för varje knapp som syns prövas punkter i den, och det som ligger
 // under knappen i samma punkt och varken är knappens förälder eller dess barn är det som täcks. Kartans canvas och tomma ytor
 // räknas inte; bara det som har text eller en bild. Svaret är en rad per knapp och det den täcker
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Listas sist och gör inte felkoden röd (`FORM_FEL=1` gör det). När grenen felsok-12-1 förs in blir den en rad i
+// `FORMVAKTER`
 export const TACK_MAX = 6; // så här många exempel
 export const TACK_MATA = `(() => {
   const syns = el => { const st = getComputedStyle(el); return st.visibility !== 'hidden' && st.display !== 'none' && +st.opacity > 0.05; };

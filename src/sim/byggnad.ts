@@ -6,6 +6,15 @@ import { balans } from './balans';
 import { iVattnetNu } from './sjo';
 
 // Balanstal (regel 8): hur väl ett rum skyddar mot kylan
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Vad som står byggt: väggar, golv, öppningar, rum under tak, skydd mot kyla, sovplatser. Husen och bitarna slås upp med
+// `husById`/`bitById`. Dörren hänger i öppningens bit (`Bit.dorr`). Den hängs i handlingen `dorr` (task.tool = sorten) i
+// ett färdigt hus där man bor eller umgås (`dorrOppningar`, `utanDorr`, `kanHangaDorr`, `dorrSpot` och `finishDorr` i
+// bygg.ts, projektet i projekt.ts med behovet `varme`). En ny sorts dörr blir en rad i `DORRAR`, en rad i `TEKNIK`, ett
+// namn i `verktyg` för handlingen `dorr` och tre bilder i ikoner.ts (`ikon`, `ikon_karta` och `ikon_karta_v`, den
+// stående bilden i en vägg som går uppåt, steg 3.10.7) Trädörren (steg 3.7.21): raden `tradorr` i `DORRAR` har `stanger`
+// (den stängs mot vargarna); raderna står från sämst till bäst, och `dorrRang` säger vilken som är bättre.
 export const BYGGNAD = balans('byggnad', {
   oppningLacker: 0.12, // så mycket sämre ett rum håller värmen för varje öppning
   kroppsvarme: 0.04, // varje människa i rummet värmer så här mycket (hur många som är där räknas, shelterOf)

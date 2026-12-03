@@ -8,6 +8,25 @@ import { ACTS } from './handlingar';
 // finns från början, så att även en liten by har framträdanden. Formerna är rader i registret FRAMTRADANDEN. Framträdandet
 // ger publiken glädje (mer ju skickligare och mer karismatisk den som uppträder är) och får en kort text som beskriver det.
 // Ett framträdande i taget, i s.fram; de senaste står i s.framtradanden.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Handlingen `upptrada` (task.tool = formen, task.ref = start): `upptradaSteg` (MEDAN) övar färdigheten och räknar
+// publiken; `upptradaKlar` (KLAR) ger publiken glädje (`FRAM.gladje × kval × framKval`) och bättre tycke för den som
+// uppträdde (`FRAM.op`), föreläsningen lär ut sitt ämne (`forelasLar`), och texten står i loggen. Slumpföljden `fram`.
+// Räknas som `framtradanden` och `framPublik`. Scenariot `framtradande` i src/test/scenarier/kultur.ts Scenen (steg
+// 4.3.2.2): stationen `scen` i `STATIONER` med en plats för varje instrument (`vid`); registret `INSTRUMENT` (kval, ord
+// i texten, `sang` = man kan sjunga till det). Instrumenten är saker (saker.ts, tekniker i teknik.ts) som byn vill ha en
+// av per tom plats (REDSKAPMAL i forradsmal.ts) och slits per framträdande (`FRAM.slit`). Scenario: `scen`. Påbudet
+// `han` (styre.ts) förbjuder hån; `hanTillat(s)`. Räknas som `framBud_<budskap>`. Scenario: `budskap`. Räknas som
+// `framBestalld`. Scenario: `bestalld`. Skaldskapen (steg 4.3.2.5): `FRAM_SKILL` = färdigheten `skaldskap` (SKILLS i
+// typer.ts), som börjar av berättandet (`SKALD_START` i folk.ts, uppgradering 18 i varld.ts för sparade byar), övas när
+// man uppträder och när man berättar i samtalen (`SAMTAL.skaldLar`), och räknas i `p.gjort` som `upptradt`. Scenario:
+// `skaldskap`. Redogörelsen (steg 5.4.7.1): `upptradaKlar` sparar i `FramMinne` numret (`s.framNr`), publiken med tycket
+// för den som uppträdde före och efter (`FramLyss`, och för ledaren efter en hyllning eller ett hån), glädjen, vilka som
+// fick höra ryktet (`verkan` i `BUDSKAP` säger sant) och vilka tron övertygade; kommer ingen sparas det också (`inget`).
+// `framMinne` skriver raden i loggen (`LogEntry.fram`) och notisen `fram` (Folket; `Notis.fram` ger numret för varje
+// rad). Knappen `framKnapp` (ui/hjalp.ts) öppnar ui/flikar/fram.ts (`ui.framNr`, `framMinneAv`). Scenario:
+// `framrapport`.
 import { antal, enEtt, goraUtan, honom, och, stor, tal } from './ord';
 import { ALDER, KROPP, ageOf, alive, byId, count, getRel, gjort, isSick, living, log, ovning, relKey, stat } from './folk';
 import { budHindrar, kyrkFram } from './kyrka';

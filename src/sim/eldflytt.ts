@@ -17,6 +17,12 @@ import { tanke } from './tankar';
 // (planBuild i bygg.ts väljer den bara när ingen annan plats finns, ELDFLYTT.husStraff), och när byn vuxit ifrån den: husens
 // och lagrets mitt (bynsMitt) ligger mer än ELDFLYTT.vuxit rutor från elden. Då släcks elden, stenarna i ringen bärs till den nya
 // platsen och elden tänds där igen med flinta som vanligt (eld.ts). Grillställningen följer med elden.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `fire.flytt` säger vart, en vuxen gör handlingen `flyttaeld` (släcker, bär ringen, grillen följer med) och elden tänds
+// igen med flinta som vanligt. `fire.at` är var elden står efter en flytt; läs alltid platsen med `eldPlats(s)`
+// (karta.ts), aldrig `getMap(seed).fire`, utom för det som ska vara detsamma som när byn grundades (gläntan i mark.ts,
+// växtmönstren). `vidElden`, `eldKanSta` och `nyEldplats`.
 export const ELDFLYTT = balans('eldflytt', {
   husMin: 3, // byn flyttar elden till sin mitt först när den har så här många färdiga hus ...
   vuxit: 8, // ... och husens och lagrets mitt ligger mer än så här många rutor från elden

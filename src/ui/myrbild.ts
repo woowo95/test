@@ -1,5 +1,10 @@
 // Malmen i myren (steg 12.1.2, sim/myr.ts): rostbruna klumpar ovanpå marken. Myren själv ritas i markens bild (ui/mark.ts,
 // steg 13.7.5), med mjuka gränser och gölar som blir fler när den står under vatten. Ritas om bara när byn eller malmen ändras
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Myren på kartan (steg 12.1.1): en platshållare i paletten, 16 punkter per ruta i ett eget lager efter `terrainG`, med
+// gölar som blir fler när myren står under vatten. `ritaMyr` anropas från `drawTerrain` och ritar om bara när byn eller
+// vattnet byts.
 import * as PIXI from 'pixi.js';
 import { H, HOUR, W, fyndAt, myrOf } from '../sim';
 import { s } from './lage';

@@ -12,6 +12,22 @@ import { makeName } from './folk';
 // handlare, främlingar och räder därifrån (narhet). Handlarna kommer från dem (handel.ts): en klan som tycker illa om byn skickar ingen handlare, varje byte med
 // klanens handlare gör den lite vänligare, och märker handlaren att byn lurat hen blir den mindre vänlig. Invandrarna kommer
 // därifrån (steg 4.4.4.2), och de som bryter sig ut ur byn blir en av dem (steg 4.4.4.1).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `klanerOf(s)` är förbindelserna (`Klan`) som världens rader bär (`r.syn`), i radernas ordning; `klanById`. En `Klan`:
+// namn (som raden och platsen), hem (marken och väderstrecket sett från huvudbyn), folk, styrka, resurser, inställningen
+// `inst` −100 till 100 = byns anseende hos dem, namngivna personer med roller ur `KLAN_ROLLER`, priserna, `rad`, `dygn`
+// (restiden till fots) och `sallsynt` (markens). `nyKlan` gör en förbindelse utan rad. `klanSteg` (steg.ts, en gång om
+// dygnet): priserna driver; folket, styrkan och resurserna räknar raden (rad.ts) och inställningen glöms mot grundläget
+// (`relGlom`, byrel.ts). `andraInst` ändrar inställningen, och huvudbyns handlingar går genom registret BYHANDELSER
+// (`klanHandelse`, byrel.ts). Ett byte med handlaren gör grannbyn vänligare (`vidByte`) och märker hen att byn lurat
+// (`vidLura` i byte.ts, anropas från `bytaMed`) blir den mindre vänlig. Egen slumpföljd `klan`. Främlingar (steg
+// 4.4.4.2, `framling` i liv.ts): den som flyttat hit från en by i världen (flytten, byflytt.ts, steg 11.3.5;
+// scenarierna: en från en klan med inst över `handelMin`), ofta med en teknik som ingen i byn kan men vars krav byn kan
+// (och kraven under den); byn (ledaren, annars de vuxna) avgör om hen stannar efter tekniken, klanens inställning, seden
+// Förnyelse, trängseln och maten (`KLAN.taEmot…`), och klanen minns det (`stannarInst`, `nejInst`). `p.fran` = klanen
+// hen kom ifrån (personfliken). Fliken Grannar (ui/flikar/grannar.ts). Scenarierna `grannklaner`, `utbrytning`,
+// `framling` och `klanbort`.
 export const KLAN = balans('klan', {
   naraDygn: 1, // en grannby så här många dygns gång bort (ett år i spelet) eller närmare kommer man ifrån som förut; dubbelt så långt bort hälften så ofta
   folk: [12, 60], // så många är de från början

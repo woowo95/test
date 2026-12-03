@@ -3,6 +3,10 @@
 // kostar (erbjudandet), går till disken och väntar där (koaDisk), flera i kö. Att betjäna är ett arbete (betjanVal, ARBETEN i
 // val.ts): poängen växer med dem som väntar och hur länge de väntat. Betjänaren tar emot den första i kön, som betalar med
 // silver och varor som i alla byten (byte.ts), och det hen köpte äts vid bordet. Den som väntat för länge går.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `affar.ts` (14.1.8): varubordet, `attStalla`, `vilMangd`. `konkurrens.ts` (14.1.9): priset efter dem som köpt och
+// avstått, finheten mot förväntan. `kopbuffert.ts` (14.1.15): att köpa vägs mot att samla (`kopval`)
 import { kunnaFart } from './kunna';
 import { HOUR, MIN, W, egen, tvaDelar, visning, type Person, type State, type Task } from './typer';
 import { balans } from './balans';

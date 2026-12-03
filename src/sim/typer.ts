@@ -1,3 +1,12 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// Alla typer (State, Person, Task …) och konstanter: tid (`SEC`, `MIN`, `HOUR`, `DAY`, `WEEK` i millisekunder; `HOUR_S`
+// = en timme i sekunder, så `dtSec / HOUR_S` är timmar), kartans storlek (`W`/`H` gäller byn som körs; `useMap(s)`
+// sätter dem efter byns egen storlek, och cacher för kartan har nyckeln `mapKey(seed)`, som `perKarta` i karta.ts gör åt
+// en; `inMap(x, y)` säger om en punkt eller ruta ligger på kartan), egenskaper, färdigheter, eldstäder, och `visning`,
+// `tvaDelar`, `egen` och `simulera` för cacher som gränssnittet också läser (regel 4) `STAT_GOR`/`SKILL_GOR`: vad varje
+// egenskap och färdighet påverkar, i ord (personrutan visar dem); uppdatera dem när simuleringen läser en egenskap på
+// ett nytt ställe. `AGES` och `AGES_BORJAR` (loggraden när tidsåldern börjar) står i samma ordning `GRANNAR4`: de fyra
+// grannrutorna (inte de snett), i en fast ordning; alla som går igenom grannar frågar den (kodgenomgången 3.10.25).
 import type { Act } from './handlingar';
 export type { Act } from './handlingar';
 

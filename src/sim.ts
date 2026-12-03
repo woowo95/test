@@ -1,4 +1,35 @@
 // Samhällssimulatorn – simuleringskärna (ingen grafik). Varje system ligger i en egen fil under sim/.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det som bara syns i bilden (hur man rör sig på platsen) tar sin slump i gränssnittet och rör aldrig byns följder.
+// Spelet (main.ts) räknar slag tills byns klocka hunnit förbi visningstiden `ui.nu`, och ritar folk efter den inspelade
+// vägen (`spar` i steg.ts, `posOf` i ui/manniskor.ts). Att röra sig på platsen (vandra) finns bara i bilden. Den äldsta
+// by som går att öppna är sparad i v378 (`ALDSTA_SPARNING`, uppgradering 24); en äldre by går inte att öppna, `migrate`
+// kastar `ForGammalBy` och spelet säger att byn är för gammal (steg 12.1.71). Kvar för äldre byar är bara kartflytten
+// med förskjutningen (`s.kart`, OX och OY), risväggen och hö-golvet, som en by sparad i dag kan bära. Det som kan räknas
+// fram (förrådets summor, vems något är) sparas inte en gång till. En sparad och inläst by fortsätter inte exakt som den
+// obrutna. `serialize` avrundar talen till tre decimaler (en stacks ägardelar nedåt, om de annars blir mer än stacken)
+// och kartorna (mark, skog, fynd) till 1/255, och cacherna (regel 4) är tomma efter inläsning. Det får aldrig ligga i en
+// enda variabel för hela modulen, och en kopia av byn görs med `cloneState(s)` (steg.ts: sparad och inläst igen), aldrig
+// med `structuredClone`, som tar med gamla packade kartor men inte cacherna. Undantaget är det som är en ren funktion av
+// ett frö, kartans storlek eller registren och därför är lika för alla byar: kartans lager per frö (`perKarta` i
+// karta.ts), viltkartan per frö, dygn och tidsålder (`viltStart` i fynd.ts, som jägarna som letar frågar ofta), värdena
+// i varde.ts (`grundvarde`, `nivaOf`), det senaste klockslaget (`hourOf` i tid.ts) och arbetsminne som är tomt mellan
+// anropen (vägsökningens fält i vag.ts, `iTopp` i minne.ts). Det får ligga på modulnivå. En cache vars svar beror på när
+// den räknas och inte bara på nyckeln (som lärdomarnas värde, `areaValue` i minne.ts) har därför två delar, `tvaDelar`:
+// `sim` fylls bara av simuleringen och `bild` av gränssnittet (`egen(c)` ger delen att fylla). Scenariot `ui-ren` kör
+// två likadana byar i takt, låter gränssnittet läsa den ena och kräver att sparfilerna blir lika. Timräkningen (steg
+// 6.2.21): det som varje person frågar i varje val räknas en gång i timmen. Byns brist för varje projekt räknas i
+// `arbetsTimme` (val.ts) in i `s.arbBehov.brist` (`bristNu` i projekt.ts), bärlistan (`barLista` i lager.ts) och
+// stationernas plats ute (`siteUte` i stationer.ts) sparas med timmen och `s.byggV` som nyckel; haulJob stryker det som
+// någon redan bär och det som flyttats, och en plats ute där något har lagts söks om. Platserna söks runt byns område
+// (`omrade(s)`: x0–x1, y0–y1), inte över hela kartan: huset (planBuild, rutorna prövas först när sökningen frågar),
+// lagerplatsen (newZone), stationerna, fälten och `nearestWanted` (val.ts, som börjar runt området och växer tills
+// svaret ligger närmare än allt utanför). `p.kallad` för yrkestaggarna). Tal som flera filer läser ligger i filen längst
+// ner i importkedjan (`KROPP`, `ALDER` och `REL` i folk.ts) och läses bara inne i funktioner: importerna är delvis
+// cirkulära (en ring av samtal.ts, minne.ts, teknik.ts, historik.ts, varde.ts, varld.ts och delning.ts), så ett block i
+// en annan fil får inte läsas på modulnivå. Ersätt aldrig ett tal med ett namn utan att behålla uttrycket (ordningen,
+// `<` mot `<=`), och slå inte ihop två tal som bara råkar vara lika.
 export * from './sim/typer';
 export * from './sim/format';
 export * from './sim/handlingar';

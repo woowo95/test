@@ -5,6 +5,13 @@
 // räknas ut punkt för punkt mellan rutornas mitt, med lite brus, så att rutorna inte syns. Allt tar sina färger ur paletten.
 // Hur varje marksort ritas är en rad i registret PERGAMENT. Platserna, lederna, lagren och huvudbyns ram ritas som på den
 // vanliga kartan (varldbild.ts); platsernas bläcktecken och kartans utsmyckning står i pergamentpryd.ts (steg 13.1.2).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Världskartan på pergament (steg 11.9.2, i bildstilens valdel; spelet ritar fortfarande med varldbild.ts tills Björn
+// sagt ja): `ritaPergament` ger samma punkter som `ritaVarld` men som en gammal karta: landet räknas ut punkt för punkt
+// mellan rutornas mitt med brus (rund kust, rundade kanter mellan marksorterna), kusten är ett bläckstreck med ett eko i
+// havet, vågstreck, slingrande floder, och marksorternas tecken ur registret `PERGAMENT` (tecken, avstånd och färger per
+// marksort). `bildstil/varldkarta.ts` ritar ett utsnitt för kortet `f11_pergament`.
 import { BynsKarta, MARK_IDS, MarkId, O_KANT, VARLDMARK, Varlden, VarldMark, FLOD_NEDRE, LANDMARKEN, syns } from '../sim';
 import { hash3 } from '../sim/slump';
 import { farg } from '../palett';

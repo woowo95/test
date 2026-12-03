@@ -9,6 +9,9 @@
 // körs. En rad utanför alla funktioner (ett register, ett balansblock) eller i en funktion som kartan inte känner (en ny)
 // väljer alla scenarier som körde någon funktion i filen. En ändring inne i ett scenario väljer det scenariot, och scenarier
 // som saknas i kartan (nya) körs alltid. Kartan blir gammal när koden ändras: bygg om den efter det stora testet.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `--visa` listar bara scenarierna. En ändring i de delade testfilerna (hjalp, kor, scenario, pool) kör alla
 import './scenarier/storlek'; // först: scenariernas byar på 120 × 120
 import './utc';
 import { execFileSync } from 'node:child_process';

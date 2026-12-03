@@ -1,5 +1,13 @@
 // sjöarna: varje sammanhängande vatten på kartan är en sjö. Byn räknar fiskeförsök, fångster och bad per sjö
 // när de händer, och personrutan visar dem när man trycker på vattnet (ui/flikar/sjo.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Sjöarna (sedan v50, steg 2.1.2): varje sammanhängande vatten är en sjö (`sjoarna(seed)`: numret per ruta, den största
+// först, rutorna och mitten), `sjoVid` (sjön vid en plats, två rutor ut från stranden), `sjoNamn` (Sjön, annars tjärnen
+// efter väderstrecket från elden). `sjoRakna` räknar fiskeförsök, napp, fångade fiskar och bad per sjö när de händer
+// (`s.sjoar`: summorna, per person och de senaste `SJO_LOGG` = 60 händelserna); fynd.ts och baden i steg.ts anropar den.
+// `smutsOf(seed)`: hur smutsigt vattnet är vid varje strandruta (0–1, brus i blocket `VATTEN`, fast; toa-smutsen läggs
+// till av `vattenSmuts` i smuts.ts, som törsten i torst.ts läser)
 import { getMap, perKarta, vnoise } from './karta';
 import { GRANNAR4, H, OX, OY, Person, State, T, W, inMap } from './typer';
 import { clamp } from './slump';

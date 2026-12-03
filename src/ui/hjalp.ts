@@ -6,6 +6,13 @@ import { halsa, moodOf, kalender, NORMAL, kvEffekt, kvHaller, kvNamn, kvOf, kvVa
 import { s, ui, uppgiftVid, vidNyBy } from './lage';
 
 // små hjälpare för text, tal, färger och staplar som alla delar av gränssnittet använder
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `hjalpKnapp`/`hjalpText`: förklarande text bakom en ?-knapp (symboler först). `PRICKAR`: prickarna på figuren (sjuk,
+// väntar barn), samma i listorna; `prickar(p)` i listorna lägger till de små symbolerna i registret `MARKEN` (ledaren,
+// skadad; steg 3.10.5). `ansTecken` (anseendets symbol ★ ☠ 😇 😐 😈 som pixelsymbol) och `ansStapel` (anseendet i byn, a/(r
+// + `ANS_KAND`), neutralt i mitten) för invånarlistan och Rykten. `trendD` = uppmätt ändring per timme (eller inget),
+// `tempBar`/`tempOrd`: temperaturstapeln med idealet i mitten och ordet för den
 export const $ = (id: string) => document.getElementById(id)!;
 export const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export { num }; // decimalkomma (format.ts), här för gränssnittets skull

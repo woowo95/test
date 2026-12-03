@@ -32,6 +32,12 @@ import { knows } from './teknik';
 // förstörd; färdigheten Matlagning växer när man grillar. Den som äter rått kött eller rå fisk blir lite sur av det, och
 // kan bli matförgiftad (ratt nedan, från eat i behov.ts). Rå växtmat (bär, rötter, svamp) gör inget. Att en skicklig kock
 // gör maten godare väntar på kvaliteten (steg 2.2.2). Allt räknas i arbetstimmar, likadant i båda lägena.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `ratt` (eat i behov.ts): rått kött och rå fisk (`ra` i saker.ts) ger en sur tanke och ibland matförgiftning
+// (sjukdom.ts, slumpföljden `halsa`). Den grillade maten har lägre `mat` och äts därför först (FOOD). Balanstalen i
+// blocket `MATLAG`. Statistik: `grillat`, `brant`, `rattAtit`, `matforgiftad`. Valet `kanTorka`/`torkTid` i val.ts före
+// grillen. Frysningen är `ruttTemp` i lager.ts; ❄ visas i lagret (`frystAttr` i ui/flikar/sak.ts)
 
 // ---------- balanstal (regel 8) ----------
 export const MATLAG = balans('matlagning', {

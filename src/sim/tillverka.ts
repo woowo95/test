@@ -9,6 +9,10 @@ import { GARVHUD, SALTKOTT, garvAct } from './handlingar';
 // Tjäran skyddar trä (13.5.1) och limmet går åt i recepten (13.5.2); byn vill ha det som förbrukningen säger. vatten = vattnet tas ur en fylld vattensäck,
 // som töms men finns kvar (steg 7.6.6, torst.ts). verktyg = redskapet man arbetar med (sländan, steg 7.7.8).
 // vatska = en vätska som går åt, ur byns behållare (mjölken till osten, steg 12.4.7); kruka = en ledig behållare av den sorten där det sjuder (osten)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det som tillverkas till lagret och inte hör till ett annat system (steg 7.5–7.7): registret `TILLVERKA`, med vad byn
+// vill ha och vid vilken station.
 export interface TillverkDef { vatska?: { v: string; n: number }; kruka?: string; act: Act; ger: string; n: number; av: Record<string, number>; min: number; tek: string; vill: number; text: string; forsta: string; vatten?: true; verktyg?: string; eld?: true; eller?: { av: string[]; n: number }; sjud?: number; syr?: true } // eld = kokas vid en eld som brinner, om inte vid stationen; eller = en av de här också (den byn har mest av); sjud = minuter vätskan sjuder i krukan på elden utan någon som arbetar (kokningen, matlagning.ts)
 export const TILLVERKA: Record<string, TillverkDef> = {
   hugga_sten: { act: 'hugga_sten', ger: 'huggen_sten', n: 1, av: RECEPT.huggen_sten.av!, min: RECEPT.huggen_sten.min, tek: 'stenhuggarplats', vill: 8, text: 'Hugger till en sten.', forsta: '{namn} högg byns första huggna sten.' },

@@ -3,6 +3,11 @@
 // en tur av 5 minuter vid den rikaste mossrutan nära byn, som ger upp till 10 mossa och läggs i en hög där. Mossan går till
 // förbanden (halsa.ts): mossa under en remsa är det bästa förbandet. Byn vill ha en mossa per invånare när kartan har en myr
 // (MATERIALMAL i forradsmal.ts); bristen är det som fattas, som för repet. En by utan myr lägger förband av remsor eller köper mossa
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Projektet `mossplock` (handlingen `plockaMossa`; `mossa` i ACTS är att sy en mössa) plockar vid den rikaste rutan nära
+// byn, och `mossaPlockad` (KLAR i steg.ts) lägger mossan i en hög där. Byns mål (MATERIALMAL i forradsmal.ts) gäller
+// bara med myr.
 import { amountOf, dropLoad } from './lager';
 import { richness, richnessFor, takeFrom } from './fynd';
 import { eldPlats } from './karta';

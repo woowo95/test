@@ -4,6 +4,14 @@
 // grävs med spaden, som krävs och slits som i annat grävande: en tur på 6 minuter vid den rikaste malmrutan nära byn ger 4 malm,
 // två fulla händer, som läggs i en hög där och bärs in som annat. Byn har inget fast mål för malmen: projektet malm har ingen
 // egen brist, och behovet ärvs från det byn vill ha som kräver malm (arv i projekt.ts), som järnet
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `malmPlats` (den rikaste malmrutan, närmast elden vid lika; ingen när myren är frusen, `myrFrusen`: isen ligger på
+// sjön), handlingen `malm` (Gräver malm, spaden krävs) och `malmGravd` (KLAR i steg.ts: malmen läggs i en hög där den
+// grävdes). Pixelbilderna för fas 12 ligger i `src/ikonerjarn.ts` (platshållare, `laggTillJarn` sist i ikoner.ts).
+// Björns val ur bildstilen som byggts in i fas 12 (steg 12.6.1) läggs till av `src/ikonerfas12.ts` (`laggTillFas12`,
+// allra sist i ikoner.ts): symbolerna ur kartbilderna (LISTA), symbolerna i egen storlek, vaxljuset, gudabildens två
+// utseenden, grisen och kon åt fyra håll och vildsvinet (`kb_vild_vildsvin_*`, djurBild).
 import { dropLoad } from './lager';
 import { richness, richnessFor, takeFrom } from './fynd';
 import { eldPlats } from './karta';

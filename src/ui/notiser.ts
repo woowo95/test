@@ -2,6 +2,12 @@
 // öppnar en ruta under raden som visar notiserna en och en (sim/notiser.ts): den viktigaste och senaste först, med nästa,
 // föregående, ta bort och ta bort alla. Namnen i texten öppnar personen (panel.ts tar hand om data-id), och en notis som
 // gäller en plats har en knapp som visar platsen på kartan (interaktion.ts sätter `visaPlats`). Den som visas är läst.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Den visar en notis i taget, viktigast och senast först (`notisHtml`): sigillet, rubriken, året, raderna med namnen som
+// knappar (panel.ts öppnar personen) och knapparna föregående, nästa, visa platsen (`satVisaPlats`, satt i
+// interaktion.ts), ta bort och ta bort alla (efter ett ja). `notisKlick(vad)` gör det knapparna gör. Symbolerna skrivs
+// `{sym_…}` och blir bilder i ui/symboler.ts. Scenariot `notislista`
 import { NOTISER, NOTIS_SLAG, type LogEntry, kalender, lasNotis, notiserNu, olasta, taBortNotis } from '../sim';
 import { esc, kronikaLank, linkify } from './hjalp';
 import { ritaOm, s, ui } from './lage';

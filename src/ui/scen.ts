@@ -7,6 +7,9 @@ import { ikonUtanSkugga } from './skugga';
 import { s } from './lage';
 
 // kartans scen: lagren som ritas ovanpå varandra och kameran
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `symbolLayer` är symbolerna över huvudet (vad var och en gör); marken själv ligger i `markytaLayer` (ui/mark.ts)
 export const TS = 16; // pixlar per ruta i världen
 // alla bilder skarpa och utan förminskade kopior (mipmap), som annars blandar färgerna när kartan zoomas ut (steg 5.5.1)
 PIXI.BaseTexture.defaultOptions.scaleMode = PIXI.SCALE_MODES.NEAREST;

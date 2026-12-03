@@ -28,6 +28,27 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // ut och, mycket sällan, dråp. De som ser det tycker sämre om den som slår (rykten.ts), och ett barn som blir slaget av sin förälder minns det alltid.
 // Barnen (steg 3.2.4) skriker och gråter, trotsar och slår sönder något, puttas med ett syskon eller springer iväg en
 // stund, mer sällan med en förälder nära och efter lek.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Humöret (steg 3.2): blocket `HUMOR` (system 'humor') med grundhumöret och vad behoven drar, och förväntningarna.
+// `moodOf(p, now, ut)` ger humöret, och med `ut` också delarna det består av (hunger, vila, gemenskap, hälsa,
+// förväntningarna, tankarna), med samma räkning; `avgMood` snittet i byn. Förväntningarna (steg 3.2.1): `stepHumor` (en
+// gång i timmen i steg.ts) sätter `p.forv` = { w: rikedomen, f: förväntan }, där rikedomen är det personen äger
+// (`formogenheter` i varde.ts: andelar i förrådet ur `agarVarde` i lager.ts, redskap och egna hus) plus byns gemensamma
+// delat med de levande; ett barn räknar med den rikaste förälderns. f glider mot w på `HUMOR.forvDygn` dygn. Humöret får
+// "Rikare/Fattigare än förut" (w mot f) och "Van vid mer/lite" (f mot `HUMOR.normal`). Scenariot `humor`. Symbolen är
+// gradens (`utb1`–`utb5` i ikoner.ts, steg 3.10.13): `utbIkon(task)` ger den ur utbrottet i `task.tool` (val.ts), över
+// huvudet (ui/manniskor.ts) och i personrutan. `stepHumor` låter `p.utb` (utbrotten nyss) klinga av och slår varje
+// dagtimme risken för den vuxne som mår under `HUMOR.grans`; ett utbrott som kommer väntar i `p.ubr` i högst
+// `HUMOR.vantar` timmar. `utbrottVal` i val.ts tar det efter `needs()` när hungern, törsten, kylan och tröttheten är
+// klara (`utbrottNu`, `utbrottBorjar`: loggen, `count` och den som får ta emot det), och `utbrottKlar` (KLAR i steg.ts)
+// slår sönder saken och ger "Fick ur mig det". Göra slut använder `skiljas` i samtal.ts. Den som slår tar ibland sitt
+// barn, som då alltid får upplevelsen 'slagen' (och 'slagenIgen' andra gången) i uppvaxt.ts. Barnens utbrott (steg
+// 3.2.4): raderna med `barn` (skrika, trotsa, puttas med ett syskon, `mal` = 'syskon', och springa iväg).
+// `utbrottChans(s, p)` är risken per timme: mindre med en förälder nära (`foraldNara`, `foraldRisk`) och en stund efter
+// lek (`p.lekt`, satt medan barnet leker; `lekTim`, `lekRisk`). Slumpen i följden `humor`. Hämnden (steg 3.7.17):
+// `utbMal(s, p, true)` tar helst den inom `malAvst` som p är arg på (relationen högst `HUMOR.argOp`), till exempel
+// tjuven, annars den närmaste. Scenarierna `utbrott`, `vald`, `barnutbrott` och `ran`
 
 // ---------- balanstal (regel 8) ----------
 export const HUMOR = balans('humor', {

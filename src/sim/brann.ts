@@ -1,3 +1,13 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// En bränning (`Branning` i `s.branningar`, en per station) får sin sluttid när den tänds; raden bränningarna i TAKTER
+// (`branningSteg`) märker bara de som blivit klara. Handlingen `kola` gör båda leden vid stationen (`branningKlar`, KLAR
+// i steg.ts): en tom station laddas och tänds med det som hämtats dit (HAMTAS.kola, `branningHamtas`), en klar töms och
+// det som kom ut läggs i en hög där. Den klara töms av raden kolmila i ARBETEN (val.ts, `attTomma`); projektet kol
+// (`laggTillProjekt`) har ingen egen brist och laddar en tom mila (`laddbar`) när kol ärvs, och dess recept är
+// bränningens, så att den som vill ha kol vill ha ved. Yrket Kolare (YRKEN i seder.ts). Tiderna syns i rutan under musen
+// (`branningText`, ui/interaktion.ts). Blästerugnen (steg 12.2.3) är raden `blasterugn` (8 malm och 10 kol blir 6 järn,
+// ett mindre per missat pass vid bälgen), stationen och tekniken `blasterugn` (öppnas när byn grävt malm) och handlingen
+// `blasa` (Blåser järn, yrket Smed); projektet jarn är som kol: ingen egen brist, och receptet är bränningens.
 import { antal, bestamd, och, tal } from './ord';
 import { notis } from './notiser';
 const stor = (t: string) => t[0].toUpperCase() + t.slice(1);

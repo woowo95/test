@@ -1,6 +1,10 @@
 // Lagarna (system 8.4). En lag är en rad i registret LAGAR: vad den gäller, vilket straff den har från början och hur den väcks av det
 // som hänt. Att stifta, ändra och ta bort en lag är frågor i röstsystemet (FRAGOR i rost.ts). Vad som tas upp en kväll väljs ur registret
 // TAS_UPP, efter prioritet (steg 8.4.5). En lag läser spelet med `lagGaller`; ett brott i `doma` (styre.ts) får straffet i lagen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Skatten till ledaren under Envälde (`s.delning.ledare`, delningen i lager.ts) och gästabudet. Straffen (`STRAFF_REG`)
+// står i styre.ts.
 import { HOUR, Person, State } from './typer';
 import { byId } from './folk';
 import { notis } from './notiser';

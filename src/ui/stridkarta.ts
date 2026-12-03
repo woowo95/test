@@ -1,3 +1,7 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// Striderna på kartan i bilden: `ritaSlagen` drar ett streck mellan den som slår och den som träffas för varje slag som
+// skett (ui/stridbild.ts), och `djuretNu` säger var vargen eller björnen står i sin strid, om den ligger och vem den
+// slår mot.
 import type * as PIXI from 'pixi.js';
 import { type Kampe } from '../sim';
 import { s, vidNyBy } from './lage';

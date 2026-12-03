@@ -5,6 +5,12 @@
 // utan och med och säger om det blev bättre eller sämre, och `npm run jamfor -- --svep kropp.fryser=0.25/0.3/0.4` (eller
 // 0.2:0.5:0.05) visar nyckeltalen för varje värde bredvid värdet i koden. I spelet finns ingen BALANS, så talen är alltid
 // de som står i koden. `npm run talen` skriver ut alla, och `npm run talen -- kropp` eller `-- fryser` bara de som matchar.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Balanstalen (regel 8): `balans('system', { … })` ger ett namngivet block per system; `balansTal()` listar alla och
+// miljövariabeln `BALANS` ändrar dem i testerna. `npm run balans`: många byar, median, sämsta och bästa (riktningen ur
+// NYCKELTAL; det som bara är information med lägsta och högsta). Byarna läses och sparas i samma cache som jamfor
+// (`bycache.ts`) när BALANS inte är satt
 type Tal = number | readonly number[];
 const ALLA: Record<string, Readonly<Record<string, Tal>>> = {};
 

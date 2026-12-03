@@ -14,6 +14,15 @@ import { REL, alive, byId, getRel, isKin } from './folk';
 // stacken. Det som kommer till utan att någon skaffat det är byns. När någon dör eller flyttar blir delen byns.
 // Det som bärs har ägarna med sig (task.ag), också när bördan läggs ner på marken.
 // Utom för maten ändrar ägandet ännu inget i vad folk gör; det visar bara vems det är.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Regeln för vems det i förrådet är (allt utom redskapen). Delarna står på stackarna (`stack.ag`, lager.ts); det som
+// inte är någons är byns. Det som fanns från början och det som kommer till av sig självt är byns. Mat får man bara ta
+// av sitt eget och byns (`mayTake`); andras mat fås som gåva (`ownMove`) eller stjäls (`takeFood` med `fran`), se
+// behov.ts. `storeLoad`/`dropLoad` tar `owner`, och det som bärs har sina ägare med sig i `task.ag`. Den som slutar med
+// det hen gör (blir vakt, dör, flyttar, når inte målet, kallas till elden) går genom `avbryt` (lager.ts), som lägger ner
+// bördan där hen står innan uppgiften nollas; den som dör eller flyttar gör det innan hen räknas som borta. Visas som
+// symboler med antal under Utrustning i personfliken
 export const BYN = 0;
 // en tro äger som en person (steg 10.3.17): kyrkans id är under noll. Ingen tar av kyrkans del utom kyrkan själv (fran)
 export const kyrkaId = (tro: number) => -1 - tro;

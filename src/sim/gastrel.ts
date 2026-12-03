@@ -6,6 +6,14 @@
 // nästa bud blir svårare. Irritationen varar besöket, och en liten del finns kvar när samma handlare kommer igen. Kemin och
 // handlarens egenskaper räknas ur byns frö och gästens nyckel (som livet i gastliv.ts), så att ingen slump dras.
 // Bybons relationsflik visar handlarna under "Utanför byn", och handlarens sida visar byborna (ui/flikar/person.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `gillar` räknar som vänskapen i ett samtal (kemi, likhet, värme, charm; handlarens egna egenskaper) plus relationen
+// minus irritationen, och `kravRel` gör handlarens krav i `svar` (handel.ts) lägre eller högre. `nejTill` irriterar vid
+// ett alldeles för dåligt bud, `affarMed` och `luradMed` ändrar relationen (lurad via `vidLura` med `markt`),
+// `glomIrritation` när hen går hem. `gastRelationer` ger en bybos gäster (ui/flikar/person.ts: Utanför byn, och
+// handlaren i listan märkt gäst; handlarens sida visar byborna under I byn). Balanstalen `GASTREL`. Scenariot
+// `handlarrel`.
 import { hp } from './gast';
 import type { Person, Stat, State } from './typer';
 import { balans } from './balans';

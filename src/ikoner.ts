@@ -1,5 +1,11 @@
 // ikoner för föremål: små pixelbilder (8×8) som används både på kartan och i listorna
 // varje tecken är en pixel, '.' är genomskinlig
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Pixelbilderna (8×8 och 16×16) för saker, tekniker, djur, lager, byggmaterial och slagen av arbete. Regeln körs direkt
+// efter registret, före raderna som lånar en annan saks bild; en ny godkänd bild behöver inte skrivas in någonstans.
+// Scenariot `ikoner` kontrollerar att allt i registren som visas med en symbol har en bild. Bildstilen läser bilderna ur
+// `bildstil/ikoner.json`, som `npx tsx bildstil/ikoner.ts` skriver om när spelets bilder ändras
 import { KLADER_AV } from './sim/klader';
 import { RATT_SAKER, rattInfo } from './sim/ratter';
 import { KARTBILDER } from './kartbilder';

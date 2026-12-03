@@ -12,6 +12,17 @@ import { type MolnDb, type MolnText, lasMoln, lastMoln, nyttMoln, sparaMoln } fr
 
 // ---------- sparning: i webbläsaren och i artefaktens databas; den nyaste vinner när byn läses in ----------
 // I webbläsaren ligger byn i webbläsarens databas, en post per del (lagring.ts, steg 11.2.1)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Sparning (webbläsarens databas genom lagring.ts, och artefaktens databas), ikappräkning och sammanställningen efteråt
+// (innehållet byggs i ui/borta.ts). I molnet delas byn i flera dokument (`serializeParts`/`DELAR` i steg.ts, stora delar
+// i bitar om `BIT` tecken) i två omväxlande platser, och sist ett manifest som pekar ut den hela; misslyckas det visas
+// ☁✗. Misslyckas sparningen i webbläsaren visas ⚠. Historikens veckodelar ligger utanför de två platserna och skrivs
+// bara när de ändrats. Snabbspolningen (steg 5.4.5.1): är `ui.spola` på (valet sparas i webbläsaren) blir rutan liten
+// och genomskinlig (klassen `spolar` på #overlay) och kartan ritas med `ikapp.rita` (satt i main.ts, samma ritning som i
+// tick) högst åtta gånger i sekunden medan byn räknas Ikappräkningen som visar rutan (mer än tio minuter) räknas i en
+// arbetare (steg 12.1.178, `src/arbetare.ts` och `ui/ikappkarna.ts`); går den inte att starta räknas byn i sidan som
+// förut.
 const EGEN = 'egen';
 let lokalLarm = false; // felet skrivs i konsolen en gång, inte var tjugonde sekund
 export function saveLocal() {

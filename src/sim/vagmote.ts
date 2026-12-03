@@ -6,6 +6,12 @@
 // på väg (ett rykte), och vad färdens by betalar för gruppen den bär. Är färden på väg hem med silver köper den det sällskapet har
 // att sälja, efter sin bys pris och i hela saker; det sålda följer med färden hem till dess by. Byn hemma vet inget förrän
 // resenärerna kommit hem, men färdens by minns handeln.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// En rad i `PERIODRADER` varje timme: huvudbyns sällskap (rutorna i `sl.spar`, som `ga` i resa.ts fyller) och byarnas
+// färder (`fardSpar` i byhandling.ts) som varit på samma ruta under timmen, utom i en by, möts en gång (`mott`).
+// Sällskap och färd: resenärerna lär sig färdens by, målet och priset, och en färd på väg hem med silver köper
+// sällskapets varor (`f.hem`).
 import { count } from './folk';
 import { byHandelse, mots } from './byrel';
 import { byPlats } from './landmarken';

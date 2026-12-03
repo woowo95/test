@@ -13,6 +13,10 @@ import { ruinGrannar, ruinPunkter, vagg } from './timmerbild';
 // rakt avsågade stockar mot dörröppningen. Där stockarna inte täcker väggrutan syns marken utanför och golvet innanför, och
 // golvet går ut i dörröppningen. Bilden för en ruta beror på grannarna och görs en gång (en cache); risväggarna och det som inte
 // är påbörjat ritas som förut (foremal.ts).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Timmerväggar och trägolv som pixelbilder, 8×8 punkter per ruta beroende på grannarna (steg 2.2.13), i lagret
+// `husLayer`. `ritaHus` säger vilka rutor den ritat; resten (ris, jord, det som inte är påbörjat) ritas i foremal.ts
 
 const GOLV: Record<string, string> = { tra: 'golv_tra', ho: 'golv_jord', lera: 'golv_lera' }; // jordgolvet är en stig inne (steg 7.3.2): marken syns, inget golv ritas
 const mod = (a: number, n: number) => ((a % n) + n) % n;

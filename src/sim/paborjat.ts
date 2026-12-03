@@ -29,6 +29,13 @@ import { startOdla } from './odling';
 // Ett träd som någon har börjat fälla står kvar halvfällt (s.halvfallt), och vem som helst med yxa kan fälla det färdigt.
 // Arbetstiden räknas från att man kommit fram, så att vägen dit inte äter av den. Handlingarna där ett redskap görs och vad
 // de kan ge står i GORS (redskap.ts), som läser det ur saker.ts.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det ägs, går i arv och är värt sitt material (`tingVarde` i varde.ts). Handlingarna där ett redskap görs är grupperna
+// i `GORS` (redskap.ts, `GOR_ACTS`); ett nytt redskap blir en rad med `gors` i saker.ts. Arbetstiden räknas från att man
+// kommit fram (`startWork`, `startsOnArrival`). Ett pass med redskap delas inte upp (steg 2.3.8): uppgiften har passets
+// slut (`task.pass`), och när ett redskap är klart före det börjar man på ett till om byn vill ha fler (`nastaRedskap` i
+// val.ts)
 const PABORJAT = balans('paborjat', {
   halvDygn: 2, // så många dygn (år i spelet) håller ett påbörjat redskap när ingen arbetar med det
   gaTim: 1, // så många timmar går man högst till arbetet innan man väljer något annat

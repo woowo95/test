@@ -9,6 +9,13 @@ import { visaStammar } from './trad';
 // filtret på kartan: en knapp per grupp (växter, djur, sten). Är den på visas alla lager i gruppen, var och en i sin
 // färg. En ring visar var det växer och en prick hur mycket som finns kvar just nu: en tom ring är plockad.
 // Ett tryck på en art i teckenförklaringen visar bara den. Det visar sanningen, inte vad byn vet.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Filterknapparna (en per grupp i `GRUPPER`), teckenförklaringen (tryck på en art för att bara se den) och
+// värmekartorna: prick = finns nu, ring = växer här men är plockat Sist knappen Träden som stammar (`ui.stammar`, steg
+// 5.3.6). Kartans knappar (steg 5.3.6): zoomen i det nedre högra hörnet och filtren för sig mitt på högra kanten; när
+// den högra panelen är öppen (klassen `hOppen` på body, panel.ts) står de till vänster om den. Tidsknapparna finns bara
+// i testläget.
 const knappar = $('filters'), forklaring = $('legend');
 // Sist knappen som visar alla träd som stammar (steg 5.3.6), så att det som står under kronorna syns; den går att ha på
 // samtidigt som en grupp

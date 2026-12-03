@@ -9,6 +9,15 @@ import { balans } from './balans';
 
 // kartans storlek för en ny by (steg 9.1.9). En äldre by med en mindre karta får den här storleken när den laddas, med den
 // gamla kartan i mitten. Läses bara inne i funktioner (regel 8)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Allt med en plats (x och y, tx och ty, mx och my, fx och fy) flyttas av `flyttaAllt`, utom kartans hörn, historiken,
+// striderna (arenans egna rutor) och sammanfattningen; det som sparas per ruta (gräset, skogen, trädens ålder och sort,
+// buskarna, fynden, mörkret, askan, tornadons stig) och rutnummer och lärdomsområden (vägen, rundan, lärdomarna, tabun)
+// räknas om, och historikens bilder av kartan läggs på sin plats. Scenariot `kartflytt`, med hörnet på hela
+// lärdomsområden, och flyttar allt i byn lika mycket (människorna och deras uppgifter, stackar, ting, lagerplatser, hus,
+// stationer, fält, stubbar, stockar, fläckar, blod, markens och fyndens rutor, sjöarnas nummer och lärdomarnas områden).
+// Ett nytt fält i `State` med ett läge eller en ruta ska flyttas här också
 export const KARTA = balans('karta', {
   bredd: 240, // så många rutor bred ...
   hojd: 240, // ... och så många rutor hög

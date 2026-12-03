@@ -19,6 +19,19 @@ import { gebinamn } from './berattelser';
 // på någon annan. Den som inte kan gå kravlar hem, långsamt, eller bärs hem av den som vårdar hen. Man läker fortare när man
 // vilar eller sover, och fortare inne. Smuts och hygien kommer med hygienen (2.7). Fliken Hälsa (steg 2.5.3) läser skadeLista,
 // delSkada och förmågorna (FORMAGOR)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Vården är handlingen `varda` (needs i val.ts, `vardVal`, `vardMal`, `vardKlar` i KLAR): trycka på ett sår som blöder,
+// lägga ett förband av mossa (saken `mossa`: `mossaFynd` när man samlar, `mossaPaStam` på ett fällt träd) och rengöra,
+// på sig själv eller en annan. Den som inte kan gå (`kanGa`) kravlar med `GANG.krypFart` (gang.ts), kravlar hem till
+// lägret (`hemma`) eller bärs hem: bäraren får `t.bar`, den skadade handlingen `buren` (`burenSteg`, `barMed`,
+// `lamnaAv`). Statistik: `infektioner`, `infektioner botade`, `kallbrand`, `vard`, `vard av andra`, `sar tryckta`,
+// `forband`, `sar rengjorda`, `buren hem`. Steg 2.5.3, det som syns: `skadeLista(p, now)` (varje skada som en rad:
+// symbolen `tecken` i SKADOR, var, grad, blöder, vad som är gjort, hur det går), `skadeText` (personrutans text ur samma
+// rader), `delSkada` (färgen på en del i figuren) och registret FORMAGOR (rörlighet, händighet, blod, smärta: värdet,
+// det som sänker det och vad det påverkar). Scenarierna `kropp`, `vard` och `halsoflik` Steg 3.7.19: `GANG.krypFart`
+// 0,12 (en ruta på fem sekunder, i byn och i striden), `GADELAR` (benen och fötterna) och den som kravlar mot ett mål
+// lämnar släpspåret `kryp` (blod.ts) i stället för droppar.
 import { ACTS } from './handlingar';
 import { ALDER, KROPP, ageOf, alive, byId, count, forstaGang, franMitt, gjort, isParent, livet, living, log, ovning, raddAkt, paKartan } from './folk';
 import { amountOf, avbryt, fetchSpot } from './lager';

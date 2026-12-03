@@ -5,6 +5,14 @@
 // Världen har SILVER.gruvor gruvor; de läggs ut som de andra platserna, på de bergsrutor som en hash ur världens frö väljer
 // först, och en värld som sparats utan gruva får sina när sparfilen läses (varld.ts). Ett sällskap ur huvudbyn reser dit med
 // skälet hämta (RESMAL i resa.ts) och bryter silver där nere; hur länge och hur mycket räknas i resa.ts.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Silvergruvan (steg 11.10.1): balanstalen SILVER, takten som faller med timmarna nere (silverMellan) och laggGruvor,
+// som lägger gruvorna på bergen i världen. Resan dit (RESMAL.hamta, silverPlan, gruvBit) ligger i resa.ts. Järngruvan
+// (steg 12.2.13): blocket `JARNGRUVA`, raden jarngruva i LANDMARKEN och `laggJarngruvor` (anropas av laggGruvor, och för
+// en värld som sparats före dem av `jarngruvorSteg` i raden bränningarna i TAKTER, `Varlden.jarnLagd`). `GRUVSAK` säger
+// vad varje gruva ger (silvret med silverMellan, malmen JARNGRUVA.perTimme per person och timme); `silverPlan` och
+// gruvBit i resa.ts läser den efter målets sort (`gruvaFor`).
 import { balans } from './balans';
 import { hash3 } from './slump';
 import { laggPlats } from './landmarken';

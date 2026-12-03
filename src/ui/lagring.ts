@@ -4,6 +4,12 @@
 // Alla poster för en by skrivs i en och samma transaktion, så en sparning som avbryts lämnar den förra hel. En del som inte
 // ändrats sedan förra sparningen skrivs inte om, om den är en av historikens veckor.
 // Filen frågar bara simuleringen, så att scenariot sparbas kan pröva den med en databas i minnet (minnesBas).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `lasBy` läser byn (`tolka`, `tolkaText`; en by sparad före v378 ger `lasFel.forGammal`, steg 12.1.71). Varje del har
+// en gräns i KB i registret `SPARGRANS` i steg.ts (steg 11.2.2; `sparStorlek` mäter delarna): det stora testet larmar
+// (FEL sparstorlek, nyckeltalet `sparAndel`) när en del växer över sin, och en ny del får en rad där. Veckans kartbilder
+// i historiken glesas ut till högst `VECKA_KB` (`glesaVeckan` i kartminne.ts), scenariot `sparstorlek`
 import { ForGammalBy, State, arVacktDel, joinParts, lasVackta, migrate, serializeParts } from '../sim';
 
 // en by i databasen: delarnas texter och det som hör till byn utöver den (en annan bys tid, byar.ts)

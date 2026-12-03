@@ -5,6 +5,18 @@ import { horText } from './ord';
 // i loggen på 400 rader). Samma sort samma dygn (kalenderns år) slås ihop till en notis med flera rader, så att listan inte blir
 // hundratals rader efter en lång bortavaro. Drar ingen slump och ändrar inget annat i byn, så levande läget och ikappräkningen
 // får samma notiser. En ny sorts notis är en rad i NOTISER och ett anrop `notis(s, id, text, ids, plats)` där det händer.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registren `NOTIS_SLAG` (fem slag: fara, död, folket, framsteg, handel; färg och symbolen `sym_notis_<slag>`) och
+// `NOTISER` (en rad per sorts notis: slaget, rubriken, vikten 1–3). `notis(s, id, text, ids, plats)` lägger till en rad;
+// samma sort samma dygn (kalenderns år) slås ihop till en notis med flera rader (högst `NOTIS.rader`, `n` räknar alla)
+// och blir oläst igen. Högst `NOTIS.max` notiser (den äldsta lästa tas bort först). `notiserNu` (viktigast och senast
+// först), `olasta`, `lasNotis`, `taBortNotis`. Sparas i `s.notiser`, en egen del i sparfilen (`DELAR` i steg.ts).
+// Scenariot `notiser` Den kallas där det händer (steg 5.4.3.3), med samma text som loggen: liv.ts (död, födsel, in- och
+// utflyttning), motgang.ts (varslet och motgången), brand.ts, varg.ts och rovare.ts (faran nära byn, striden,
+// plundringen), strid.ts (svårt skadad), grannbyar.ts (utbrytningen), styre.ts (ny ledare, utvisad), teknik.ts (ny
+// kunskap första gången), steg.ts (byns första mästare), bygg.ts (nytt hus), handel.ts och byte.ts (handlaren och bytet
+// med hen), relationer.ts (giftermål) och kvalitet.ts (mästerverket).
 import { State } from './typer';
 import { kalender } from './tid';
 import { count } from './folk';

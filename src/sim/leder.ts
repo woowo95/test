@@ -5,6 +5,11 @@
 // (vagval.ts), så att en trampad ruta är billigare och färderna drar sig till samma stråk. Klassen räknas om en gång per dygn
 // (en rad i PERIODRADER): en ruta som bytt klass ger en ny kostnad, och de sparade vägarna genom den räknas om. Slitaget är
 // inget som drar ur någon slump.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret `LEDER` (obanad, stig, led, väg) med tröskel och fart; farten delar rutans kostnad i `kostnader` (vagval.ts,
+// nyckeln har `vl.ledVer`). `trampaFard`: handlaren trampar vägen hit (handel.ts). Ritas som streck i ui/varldbild.ts
+// (`LEDFARG`, platshållare). Scenariot `leder`
 import { balans } from './balans';
 import { DAY } from './typer';
 import { Varlden, varldMark as varldMarkFor } from './varlden';

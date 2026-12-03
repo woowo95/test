@@ -4,6 +4,9 @@
 // egna handlingar (gå till byn, vänta, handla vid filten, plundra, fly, gå hem) är rader i handlingsregistret med sorten som
 // krav (ACTS[act].gast); gastAkt sätter den som passar det sorten gör just nu. Allt dras ur gästens egna slumpföljder (p.rngs),
 // aldrig byns, så att byn utvecklas likadant vare sig en gäst kommer eller inte, så länge gästen inte behöver något av byn
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Byborna vårdar gästerna utom rövarna (`vardVal` i halsa.ts).
 import { SAKER } from './saker';
 import { rovarFlockar } from './rovare';
 import type { Act, Person, State } from './typer';

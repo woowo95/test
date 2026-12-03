@@ -4,6 +4,15 @@
 // Det som räknas står i registret OMRADE_DELAR: en rad per slag, som ger sina rektanglar. Området är det konvexa höljet
 // av alla rektanglarna (det de omsluter) och rutorna högst kant från det. Det räknas om när något byggs, flyttas eller
 // rivs (s.byggV, elden, lagerplatserna och stationerna), och sparas per by tills dess (regel 4).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Läs aldrig rutnätet som ett fält. Registret `OMRADE_DELAR` (elden, husen och förrådshusen, väggar och golv som byggs,
+// lagerplatserna, stationerna och möblerna utom de i utkanten: latrinen och slaktbänken) ger rektanglar; `omrade(s)` är
+// det konvexa höljet av dem plus `OMRADE.kant` rutor (`Omrade`: `inne` per ruta, den minsta rektangeln, höljet och
+// antalet rutor), sparat per by tills något byggs, flyttas eller rivs (`byggV`, elden, stationerna, husen och
+// lagerplatserna). `tillHolje` ger avståndet till höljet. Steg 6.2.4: inget räknar längre avstånd till byn från elden,
+// bara elden själv (värmen, veden, grillen); husen, stationerna, utkanten, fälten, vakten, handlaren, vargen, rövarna
+// och motgångarna räknar från området. Scenariot `omrade` i src/test/scenarier/byggnader.ts
 import { balans } from './balans';
 import { bitsOf, blocked, freeNear, housesOf } from './byggnad';
 import { rnd } from './slump';

@@ -6,6 +6,12 @@
 // skugga). Stationerna, sakerna och djuren har skuggan som redan är ritad i bilden (de halvgenomskinliga punkterna, som nu
 // läggs i paletten i stället); en bild utan egen skugga får sin form flyttad en punkt åt nedre högra hörnet. Väggarna kastar
 // sin form två punkter snett nedåt höger, men inte på sig själva. Bara utseende.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `drawSkuggor` i terrang.ts anropas efter att allt ställts på plats. Skuggbilden ritas bara om när något i den ändrats
+// (steg 5.5.7): `skuggSig` räknar en signatur av folkets skuggor, de synliga bilderna i väggarnas, ikonernas och takens
+// lager (`spriteSig`) och trädens version (`tradSkuggLista` räknar upp `tradVer`). Mätskripten och jämförelserna punkt
+// för punkt i samma sida ligger i granskning/prestanda/mat/
 import * as PIXI from 'pixi.js';
 import { iconCanvas } from '../ikoner';
 import { FARGER, MORKARE, LITE_MORKARE } from '../palett';

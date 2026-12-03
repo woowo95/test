@@ -2,6 +2,9 @@
 // Varje besök ger ett omdöme (OMDOME: en rad per del). Det är kundens eget, och hen går hellre dit hen var nöjd (erbjudandet i
 // kassa.ts). I samtalen berättar man om det man varit mest nöjd eller missnöjd med, och den som reser eller går hem till sin by
 // berättar där. Företagets rykte i byn är medlet av allas omdömen, och i en grannby det som kommit dit
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `foretagsgast.ts` (14.1.11): grannbyarnas gäster (registret `RANG`). `stangning.ts` (14.1.13): sälja och stänga
 import type { Person, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';

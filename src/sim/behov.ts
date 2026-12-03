@@ -44,6 +44,19 @@ import { VATTENKARL, bynsKarl, karlBehov } from './vattenho';
 // needLadder anropar noticeTheft varje gång hen ätit, också när bara byns mat ätits), lägger sin egen ved på elden (steg.ts)
 // eller tar av sitt eget till ett arbete (takeMaterial), och relationen blir sämre.
 // Varje behov är en post i BEHOV (mat, och ved till elden: VED i eld.ts). Material till ett arbete och redskap går samma steg, längre ner.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Viljan att ge är `willing` (sedan v42): relation, empati och släktskap, gånger hur mycket givaren har över sitt eget
+// behov (`DELA.overflodBas`/`overflodSteg`, mellan `overflodMin` 0,7 när hen har precis det hen behöver, 1,3 vid tre
+// gånger så mycket), Gemenskap (`DELA.gemenskapGe`) och byns rikedom (i en rik by ger man mindre, ner till `DELA.rikGe`
+// (0,7), men inte till barn och partner); en förälder delar också sitt sista med sitt barn, partner och släkt behåller
+// en portion, andra `kvar`. `VED` (sedan v41, i eld.ts sedan v51): den som fryser när elden brinner svagt fyller på med
+// byns ved och sin egen, ber om ved som gåva och tar i yttersta nöd någon annans (`fetchFuel` med `fran`). Material till
+// ett arbete (tillverka, bygga, tända): `getable` (hur mycket p kan få) och `takeMaterial` (sitt eget och byns, en gåva
+// av den i närheten, sist en lindrig stöld som ger `DELA.stoldLindrig` sämre relation när den märks; aldrig vid empati ≥
+// `DELA.stjalAldrig`). `stole`/`noticeTheft` är samma för allt. Byten under `DELA.byteMinst` blir inte av. Räknas i
+// `byten` och `byte_mat`, `byte_ved`, `byte_material`, `byte_redskap`, och kvällens byten i `kvallsbyten`. Räknas i
+// `ran` och `ranVann`. Scenariot `ran`.
 export interface Behov {
   id: string;
   namn: string; // i loggen: "gav mat till", "stal mat av"

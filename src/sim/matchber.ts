@@ -3,6 +3,11 @@
 // med sammanställningen: sporten och spelarna, hur jämnt det var (resultaten, färdigheten plus slumpen), om den svagare vann
 // (färdigheten) och glädjen efteråt. Spelets mallar m_* i BERATTELSER skriver texten; varianten väljs ur matchens nummer,
 // så att samma match alltid berättas likadant och ingen slump dras. Lagen (steg 10.7.14) och publiken (steg 10.7.16, en mening när någon tittade) står med
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Berättelsen om en match (steg 5.4.8.2): `matchBerattelse(s, minne)` skriver några meningar ur `MatchMinne` (sporten
+// och spelarna, hur jämnt det var mot `MATCHBER.jamnt`/`overlagset`, om den svagare vann, `MATCHBER.skrall`, och
+// glädjen) med mallarna `m_*` i `BERATTELSER`. Visas högst upp i fliken Matchen (ui/flikar/match.ts).
 import type { State } from './typer';
 import type { MatchMinne } from './sport';
 import { SPORT, SPORT_AV } from './sport';

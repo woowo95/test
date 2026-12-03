@@ -2,6 +2,11 @@
 // En by i världen som huvudbyns sällskap besöker väcks: byn byggs direkt ur radens tal av registret BYGGARE, där varje rad lägger
 // en del av byn på plats, i registrets ordning. Allt dras ur byns frö och radens tal som de är när väckningen börjar, så att
 // samma rad alltid ger samma by. Den väckta byn går sedan i samma slag som huvudbyn (s.vackta, steg 11.13.1)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det körs på två sätt med samma rader: `vackBy` kör alla rader på en gång, och `borjaVacka` sprider dem över resan
+// (köhändelsen `vackSteg`), så att byn är byggd när sällskapet kommer fram. Minnesbilden (vacktsomna.ts) är en rad i
+// registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
 import { BYGGNADER, Fn, HUS, arHem, homeless, verkstadPlats } from './byggnader';

@@ -5,6 +5,15 @@
 // det arbete de annars gjort hemma. Är det värt mer än materialet och dagsverkena, och har byn materialet, betalar den och
 // bygger; platsen kommer när dagsverkena är gjorda. Platsen ändrar kostnaden på sin ruta (rutKostnad i landmarken.ts), och
 // vägarna nära den räknas om.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// PLATSBYGGE (bro, spång, röjd passage: materialet per varugrupp och dagsverkena) och PLATSTAL (balanstal). Varje dygn
+// (PERIODRADER 'byggda platser på leden'): `platsBygge`; en by med minst PLATSTAL.minFolk ser med chansen PLATSTAL.chans
+// över ledrutorna inom PLATSTAL.rutor där den är närmaste by, `bastaBygge` väljer den plats vars `platsVinst` (kostnaden
+// före och efter ur `rutKostnad` med `extra`, gånger de som går där per dygn ur ledens slitage, gånger UTPOST.arbete och
+// PLATSTAL.horisont) mest överstiger `platsKostnad`; `byggPlats` betalar och lägger 'platsKlar' i kön efter dagsverkena
+// delat med PLATSTAL.folk. Då läggs platsen (utan `by`), `ledVer` höjs och `vagarOm` räknar om vägarna nära; krönikan
+// 'platsbygge'. Scenariot bro.
 import { balans } from './balans';
 import { count } from './folk';
 import { byPlats, hinder, LandmarkId, LANDMARKEN, laggPlats, rutKostnad } from './landmarken';

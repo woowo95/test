@@ -21,6 +21,13 @@ import { knows } from './teknik';
 // är av det som står i det: varje rad i RUMSTYPER är en tagg, och ett rum får alla taggar vars krav det uppfyller. Flyttas
 // möblerna ändras taggarna. En kombinationstagg visas i stället för sina delar, men delarnas effekter gäller.
 // En ny rumstyp blir en rad. Hövdingens sal, hovet och smedjan kommer med det de kräver.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Registret `RUMSTYPER`: en rad per tagg med kravet på det som står i rummet (`RumInfo`), grund-, egenskaps- och
+// kombinationstaggar; en kombination visas i stället för sina delar (`rumVisas`). Funktionen sitter på rummet:
+// `rumFnId`/`rumFnOf` i byggnader.ts ger rummets egen funktion (`Hus.rumFn`, nyckel = rummets minsta ruta) eller husets
+// `RUM_PLUS` (steg 12.1.143) säger vilka taggar som passar bra ihop: Varmt och ljust och Fint pyntat ger en god tanke
+// (raden rumPlus i TANKAR) hos den som sover eller äter där, och Eget rum vilar man bättre i.
 export const RUM = balans('rum', {
   vilaSjuk: 0.1, // en frisk som sover i en sjukstuga vilar så här mycket sämre (steg 12.4.10 och 13.1.14)
   sovrumMax: 2, // ett rum med så här många sovplatser eller färre (och minst en) är ett sovrum; fler är en sovsal

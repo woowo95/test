@@ -5,6 +5,13 @@
 // efter hur krigisk den egna tron är) och släktbanden (moderbyn och giftermålen, vl.slakt), och talet glöms mot grundläget med
 // BYREL.glom per dygn, minst ett steg (raden 'relationerna glöms' i PERIODRADER, rad.ts). Det som ändrar talet är raderna i
 // registret BYHANDELSER: den som tar emot handlingen ändrar sin syn på den som gjorde den.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `grundlage(vl, a, b)` ur tron (`BYREL.samTro`, en annan tro `BYREL.annanTro` gånger hur krigisk den egna är) och
+// släktbanden (`slaktband`: `vl.slakt` och moderbyn, `nyttSlaktband`). Registret `BYHANDELSER` (handel, gåva, turné,
+// besked, främlingar, lurad, rån, plundring, dödade, skändad, bruten överenskommelse) med verkan i blocket `BYREL`;
+// `byHandelse(vl, id, gor, mot, mangd)` ändrar mottagarens syn. Huvudbyns handlingar går genom `klanHandelse(vl, k, id)`
+// (handel.ts, liv.ts, rovare.ts, kvarlevor.ts). Scenariot `byrelation`.
 import { balans } from './balans';
 import { Klan, andraInst } from './klaner';
 import { clamp } from './slump';

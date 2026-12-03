@@ -15,6 +15,18 @@ import { tanke } from './tankar';
 // Som alla möbler får det en kvalitet när det blir klart, och ett mästerverk kan få en berättelse och ett motiv (4.3.3).
 // Varje timme: ägaren som är i rummet trivs (en tanke, mer ju finare pyntet är), och de andra som är vakna där ser det och
 // får ett bättre intryck av ägaren (smakfull, rykten.ts), också det mer ju finare det är. Ett uselt pynt ger ingenting.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Pyntet i hemmen (steg 4.3.4, "Kulturen i fas 4" i designdokumentet). Pyntet är lerkrukan och mattorna (steg 10.7.6;
+// bonaden och väggbrädet togs bort i steg 10.2.110), rader i `STATIONER` (stationer.ts) med `pynt: true`. I
+// stationer.ts: `PYNT_LIST`, `pyntOf(s, p)`, `PYNT_SMAK` och `gillarPynt(s, p, sort)` (smaken, hash3 utan slump, en rad
+// per sort), `villPynt(s, p, k)` (vuxen, sover inne, har inget och k är hens sort) och `pyntBrist` (projektets brist,
+// PROJEKT_TAL i projekt.ts). Det byggs som kistan, i rummet där ägaren sover (`siteKista`, `t.ag`), flyttas med ägaren
+// (`inredningen`) och tas över av någon i samma rum när ägaren är borta (`kistorna`). `stepPynt` (timblocket i steg.ts):
+// ägaren i rummet får tanken `PYNT_TANKE` med `PYNT.glad[kvalitet]`, och de vakna där får intrycket `smakfull`
+// (händelsen `pynt` i rykten.ts, vikten `PYNT.syn[kvalitet]` via `handelse(..., ganger)`). Ett uselt pynt ger inget.
+// Räknas som `pyntGlad` och `pyntSedd`. Platshållarna `kruka` (och `_karta`, `pynt`) i ikoner.ts. Scenario: `pynt`
+// (kultur.ts).
 export const PYNT = balans('pynt', {
   glad: [0, 0.01, 0.02, 0.03, 0.05, 0.08], // ägarens humör i rummet med pyntet, per kvalitet (usel till ★) ...
   gladTim: 1.5, // ... och så många timmar efter att hen gått därifrån

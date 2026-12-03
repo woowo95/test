@@ -66,6 +66,15 @@ import { ambeteStrid } from './styre';
 // bara det de flesta gör, för texterna. Den som ser dem varnar, och byn gör sig redo (rovarSkydd, roller.ts). Striderna, med
 // byn, med djuren och med andra gäng, sker på kartan (kartstrid.ts). Rövarna tar det mest värda tills de bär så mycket de orkar
 // och går hem. Allt stegas likadant i båda lägena med byns följd 'rovare'.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Rövargänget (steg 4.4.5, omgjort i system 10.1). Rövarna är personer (gäster, steg 9.2.112) med utrustning ur
+// `GASTUTRUSTNING` (gast.ts); `Rovarflock.folk` är deras id och `rovarna(s, f)` ger personerna. Striden med byn är en
+// strid på kartan (`slaSteg`, kartstrid.ts, `EFTER.rovare`), plundringen går sak för sak (`taSteg`, `taEn`, `taKlart`),
+// facklan tänds på natten (`facklaSteg`), var och en ser gänget efter ljuset (`synhall`, `seSteg`), och att varna är en
+// handling som sprids led för led (`varnaSteg`, `hors`). Rollerna i byn (`rovarSkydd`, `rovarVilja`): kämpe, hjälpare,
+// gömd. `rovarnaKommer` skapar ett gäng i kartans kant; testknappen kortar bara väntan. Räderna (hämnd, heligt krig)
+// står i rader.ts.
 export const ROVARE = balans('rovare', {
   vilaDygn: 6, // så många dygn efter en flock kommer ingen ny
   antal: [2, 5], // så många rövare (minst, högst)

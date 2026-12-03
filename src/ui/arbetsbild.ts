@@ -6,6 +6,17 @@
 //   ARBETEN:  en rad per handling i spelet: rörelsen, redskapet, effekten och materialet
 // Bilden väljs efter animationernas klocka (ui/animation.ts), en bild per slag och förskjutet per person, så att byn rör sig
 // i samma rytm men inte i takt. Bara utseende: spelets räkning ändras inte.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Arbetena i bild (steg 5.1.9.4): bildstilens rörelser, redskap och effekter (anim.js, steg 5.2.4.8) som register:
+// `RORELSER` (slå, stöta, plocka, pyssla, kasta; fyra bilder med kartfigurens arm och ben, redskapets riktning, träffen
+// och kroppens lutning), `REDSKAP` (skaft och huvud), `MATERIAL` (splittrets färger), `ARBETEN` (en rad per handling i
+// ACTS: rörelse, redskap, effekt, material, sak i handen). `arbetsBild(a, ruta)` ger bilden efter klockan (`slag()` +
+// personens id, ui/animation.ts) och `ritaArbete` ritar redskapet och splittret ur handen (`figurHand`, ui/folkbild.ts)
+// i `peopleG`. Används i ui/manniskor.ts när någon arbetar utan börda. Ett nytt arbete i bild är en rad i `ARBETEN`.
+// Striden (steg 5.1.9.5): `STRIDBILD` ger rörelsen och redskapet efter vapnet (VAPEN i sim/strid.ts) med effekten träff;
+// ui/manniskor.ts (`stridNu`) hittar vapnet och den närmaste motståndaren i byns senaste strider (`s.strider`) och
+// vänder figuren mot hen.
 import * as PIXI from 'pixi.js';
 import { farg, fargTal } from '../palett';
 import type { Arm, Ben } from './folkbild';

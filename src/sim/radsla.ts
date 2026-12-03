@@ -2,6 +2,12 @@
 // de närmaste rädda för handlingen. Rädslan berättas vidare bland vännerna och blir svagare med tiden, och den som är rädd nog
 // (efter modet) låter bli handlingen, utom i nöd (svält och kyla går före, val.ts). Raderna i RADD_AKT är handlingar som kan ta
 // livet av någon och som man klarar sig utan. Byns dygn räknas i raden rädslan i TAKTER (steg.ts), också i en by utan ledare.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Rädslan för en handling (steg 8.4.10): registret `RADD_AKT` och balanstalen `RADSLA`. En död eller svår skada medan
+// någon gjorde något (kroken `satAktRadd` i folk.ts) gör de som såg det och de närmaste rädda (`p.raddAkt`); `raddFor`
+// frågas av valet och sporten, och `raddDygn` (raden rädslan i `TAKTER`) låter rädslan blekna och berättas för goda
+// vänner.
 import { Act, DAY, Person, SEC, State } from './typer';
 import { clamp, rnd } from './slump';
 import { ALDER, REL, ageOf, living, relKey, satAktRadd, stat } from './folk';

@@ -1,3 +1,28 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// Berättelserna (system 3.9; steg 3.9.1–3.9.8). (`fyll`; stor bokstav i fältets namn ger stor bokstav i texten). Loggen,
+// krönikan och `p.fame`; `heltNamn(p)` = 'Ask Tjuven'; `binamnInfo(p)` för personrutan (namnet och symbolen
+// `b_heder`/`b_skam` i rubriken, varför när man trycker, person.ts). Räknas som `binamn`, `hedersnamn` och `oknamn`.
+// Mästerverken och de usla sakerna (steg 3.9.4): `sakMinne(s, p, t)` (från `nyKvalitet` i kvalitet.ts) sparar `ber`
+// (`SakMinne`: göraren, humöret, årstiden, vädret, natten, den som var närmast, vem saken gjordes åt och något om
+// görarens liv) på tinget eller möbeln, och ger ett perfekt mästerverk ett eget namn (`FORLED` + `EFTERLED`); `sakVarg`
+// (vargdöden i varg.ts) minns vem som fällde en varg med saken och döper om ett perfekt vapen till Vargdräparen;
+// `sakBerattelse(s, t, namn)` skriver texten ur mallarna `m_*` och `u_*` (inforutorna `ui/flikar/sak.ts` och
+// `station.ts`), `bestamd(namn)` ger sakens bestämda form och pronomen. Scenariot `masterverk`. Samtalens ämnen (steg
+// 3.9.5): registret `AMNEN` (prio, namn, symbol). Det som delas i ett samtal anmäls med `delade(ämne, symbol, om)` där
+// det händer (`tell` och lärandet i minne.ts, `beratta` i rykten.ts, `teach` i teknik.ts, `delaVarsel` i motgang.ts,
+// `berattaBrist` i naring.ts); `converse` (samtal.ts) nollställer med `samtalBorjar` före `share`, och `samtalAmne`
+// väljer det med högst prio, annars något som passar läget (en död nyss, vädret, maten, yrket, barnen) med hash, och
+// sparar `p.prat` hos båda. Scenariot `amnen` Relationerna utförligt (steg 3.9.6): `relationText` berättar vad en person
+// tycker om en annan och varför; det två varit med om sparas i `Rel.minns` med `minnsRel` och `minnsGava`
+// (relationer.ts), som bara rör en relation som redan finns (att skapa en drar ur slumpen). En ny del är en rad i
+// registret och en mall `besk_*`. Scenariot `vemibyn`. Mer ur livet (steg 3.9.8): `livet(s, p, slag, episod)` (folk.ts)
+// räknar i `p.liv` det hen varit med om när det händer (vargar hen fällt i varg.ts, vargbett, vårdade i halsa.ts, hus
+// hen gjort färdiga i bygg.ts, svält, köld och svår sjukdom i `stepUppvaxt`, svåra skador i `skada`, motgångarna `mg:` +
+// id i motgang.ts, stöld och rån i behov.ts, slagna barn i humor.ts); med `episod` räknas samma slag bara en gång per
+// dygn. Delarna familj, bäst i byn, bedrifter i tal, lärare och lärling, längtan, överlevt, rädsla, arvet, ägodelar,
+// skam och ledaren i `BESK_DELAR`. Scenariot `merliv`. `motivText` och mallen `m_konst` i sakBerattelse. Värdet:
+// `VARDE.konst` i tingVarde (varde.ts); minnet: en död som en sak eller möbel visar glöms `RYKTE.konstGlom` gånger
+// långsammare (glomRykten i rykten.ts). Scenario: `konst` (kultur.ts).
 import { balans } from './balans';
 import { PERSONLOGG, PLOGG, type PersonloggId, type PersonloggSlag, type PersonRad } from './personlogg';
 import { personHand } from './personlogg';

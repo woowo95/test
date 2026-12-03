@@ -4,6 +4,12 @@
 // En ny by är så fattig att nästan allt blir gemensamt; vid DELNING.rik och mer är det man skaffar ens eget. Andelen
 // räknas varje timme och läses av lager.ts när något läggs i förrådet. Redskap delas inte (den som gör dem äger dem).
 // Med skattelagen (steg 10.5.3, skatt.ts) ger ingen något av det hen skaffar: skatten på rikedomen fyller byns förråd i stället.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `stepDelning` (varje timme i `steg.ts`, och när en by skapas) sätter `s.delning = { andel }`, där andelen går jämnt
+// från 1 (en by utan något) till 0 vid `DELNING.rik` (600, ungefär arbetstimmar). `shareOf` i lager.ts (och så `gain`,
+// `storeLoad`, `dropLoad`) ger byn den andelen av det som annars blivit ens eget. Inget annat slår på eller av
+// delningen. Gränsen står i blocket `DELNING` överst i filen
 import { clamp } from './slump';
 import { rikedom } from './varde';
 import { State } from './typer';

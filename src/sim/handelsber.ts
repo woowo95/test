@@ -4,6 +4,10 @@
 // kemin, egenskaperna och färdigheten i Handel) när handlaren svarar första gången (svar i handel.ts), och sparas med
 // bytet (ByteMinne.arg). Spelets mallar h_* i BERATTELSER skriver texten; varianten väljs ur bytets nummer, så att samma
 // affär alltid berättas likadant och ingen slump dras.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `handelBerattelse` skriver texten med mallarna `h_start`, `h_arg`, `h_stamning` och `h_slut` i BERATTELSER, varianten
+// ur bytets nummer (samma text varje gång). Scenariot `forhandling`.
 import type { ByteMinne, Person, State } from './typer';
 import type { GastRel } from './gastrel';
 import { stat } from './folk';

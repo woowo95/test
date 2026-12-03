@@ -14,6 +14,19 @@ import { tanke } from './tankar';
 // ---------- balanstal (regel 8) ----------
 // Relationstyperna (steg 3.1.1, "Relationstyper" i designdokumentet). Relationen (op) går från -100 till 100; vän, nära vän,
 // ovän och par står i REL (folk.ts). Typerna räknas om en gång i timmen ur relationerna, så att de blir lika i alla lägen
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Relationstyperna (steg 3.1.1): registret `RELATIONER` (gift, par, bästa vän, nära vän, vän, mentor, lärling, rival,
+// ovän, ärkefiende: namn, symbol i ikoner.ts, `har` och `varfor`), `relTyper(s, p, q)` för personrutans relationsflik
+// och blocket `RELT` (system 'relationer'). `stepRelationer` (en gång i timmen i steg.ts, utan slump) räknar om `p.bast`
+// (ömsesidigt), `p.arke`, äktenskapet (`r.gift`, efter `r.par` som sätts i `pair`), `p.rivaler`/`p.rivalom` och
+// `p.mentor`/`p.mentorSk` (efter `r.lart`, som `lartUt` räknar i minne.ts och teknik.ts), skriver det nya i loggen och
+// räknar det (`gift`, `skilsmassa`, `bastaVan`, `arkefiende`, `rival`, `mentor`). Det typerna gör läses av de andra
+// systemen: samtalspartnern, grälen och skilsmässans gräns (`skiljGrans`) i samtal.ts, att berätta och lära ut i
+// minne.ts och teknik.ts, att dela som familj och aldrig ge till ärkefienden i behov.ts (`isFamily`, `willing`,
+// `victimOf`), sorgen i liv.ts, arbetet bredvid (`bredvidVikt` i bestWork) och platsen vid elden (`sittPlatser`) i
+// val.ts, rivalens flit i `workRate` (ekonomi.ts) och övningen bredvid mentorn i workStep (steg.ts). Scenariot
+// `relationer`
 export const RELT = balans('relationer', {
   bastaVan: 80, // bästa vän: den man står närmast utom partnern, om relationen är över detta och den andra har en tillbaka ...
   bastaSlut: 65, // ... och vänskapen håller så länge den är över detta

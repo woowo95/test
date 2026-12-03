@@ -1,3 +1,25 @@
+// Ur den långa kodkartan (steg 16.1.47):
+// `HANDEL.kvall` (`s.filtar` med `handlare` = hens id) och går hem kl. Egen slumpföljd `handel`. Ritas i ui/handel.ts.
+// Scenarier: handlare, silver. Färdigheten Handel (steg 4.4.1.4): `Part.handel` är förhandlarens skicklighet; i
+// `bytaMed` (behov.ts) får den skickligare en större del av vinsten (`andelAv`, blocket `HANDLA`), den som är mycket
+// skickligare kan lura (`lura`, slumpföljden `handel`) och den lurade märker det ibland (`lurad`: tanken, relationen).
+// Byn förhandlar genom ledaren, annars den skickligaste (`forByn`); en nykomling börjar med `handelStart` (folk.ts).
+// `handlarNu` säger vem som har pratbubblor (ui/manniskor.ts); handlaren väljs som en bybo och visas på personsidan
+// (ui/gaster.ts, steg 4.5.4.12). Tryck på en filt: ui/flikar/filt.ts (`valdFilt`, `filtAt` i ui/interaktion.ts) visar
+// ett par som en ruta med båda sidorna och priserna i silver, en filt ensam som en lista. Scenariot `filtar` Överflödet
+// (steg 4.5.4.14): den som har något över (`payable` i behov.ts) värt minst `HANDEL.salja` silver för handlaren ställer
+// sig i kön också utan att vilja köpa (`salja`), och säljer det i `egenHandel` för silver som hen äger. `h.affar`
+// (`Affar`) är den enda affären som pågår, med faserna fraga (kunden frågar, `handlarNu` ger bubblorna), hamta (kunden
+// hämtar budet från sina högar, och för byn från förrådet: `hamtaVid`), bud (`HANDEL.budSek`), plocka och hem. `slut`
+// avslutar, `glomAffar` släpper en affär som ingen kommit tillbaka till. Redogörelsen (steg 5.4.6.1): `svar` sparar
+// varje bud (`Affar.forsok`, `ByteForsok` i typer.ts: det kunden ville ha, budet, värdet och kravet i hela silver, ja
+// eller nej) och relationen före (`rel0`, `gillar` i gastrel.ts); bytet får dem (`ByteMinne.forsok`/`rel`), och en affär
+// som inte blev av får en rad i loggen och ett minne hos bybon (`avbrutenAffar`, `avbruten`). ui/flikar/filt.ts visar
+// dem under Förhandlingen. Scenariot `forhandling` Den som handlar pratar inte (steg 4.5.7.5): `handla` är inte social i
+// ACTS, kön är handlingen `koa` (social, `handlaVal` ger `act`), och `pratMedHandlare` småpratar inte medan en affär
+// pågår. `handlarVara` i val.ts (nivån Förbättra, efter teknikerna och före att gå i lära) väljer att tvinna rep
+// (`twineRope` med `vill`) eller göra ett redskap av slaget (`handelTask` i redskap.ts; `Task.handel`, så att
+// `borjaTool` gör just det slaget). Scenariot `handelsvaror`
 import { bestamd, han, heltOrd, honom, stor, tal } from './ord';
 import { gastensPlatser, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker } from './ort';
 import { SKRIFT } from './skriftTal';

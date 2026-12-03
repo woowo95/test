@@ -7,6 +7,15 @@
 // Fläckarna ligger i s.blod. Ny blod av samma form nära en fläck läggs i den (mängden växer och den blir färskare), och en pöl
 // som blivit för stor rinner över till en ny bredvid, så att mycket blod täcker ett större område. Bilden (ui/blod.ts) ritar
 // alla fläckar i ett fält, så att pölar som ligger nära varandra flyter ihop till en större
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Det rör inte byns slumpföljder (platsen kommer ur `hash`); sedan steg 3.6.10 läser smuts.ts det (`smutsPunkter`:
+// tanken om blod och smuts i byn, `ruttSmuts`: maten ruttnar fortare i en blodfläck). Anropas av `smutsa` (smuts.ts,
+// slaktbänken), `skada` och `halsaSteg` (halsa.ts: ett öppet sår, `blodDroppar` för den som blöder, en pöl vid
+// förblödning) och jakten i steg.ts. Fläckarna i `s.blod` (plats i åttondels rutor, form `f`, mängd `m`, tid `t`,
+// riktning `a`), högst `BLODET.max`; `blodNu` (1 = färsk, 0 = borta), `blodVid` (stationsfliken). Balanstalen i blocket
+// `BLODET`. Scenariot `blod` (i natur.ts) Steg 3.7.19: sorten `kryp` (släpspåret), och `blodDroppar` tar sorten och
+// riktningen.
 import { HOUR, MIN, Person, SEC, State } from './typer';
 import { clamp, r3 } from './slump';
 import { balans } from './balans';

@@ -11,6 +11,16 @@ import { STATIONER } from './stationer';
 import { notis } from './notiser';
 import { tanke } from './tankar';
 // skicklighetens tal (steg 13.9.8, kunna.ts): de ligger här så att kvaliteten inte behöver läsa kunna.ts
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kvalitet (sedan v103, steg 2.2.2). `rullaKvalitet(s, p, bank)` efter hantverk, den egna slumpföljden `kvalitet` och
+// bänken; `nyKvalitet` sätter `q` på tinget eller möbeln när den blir klar (`toolDone` i redskap.ts, `finishStation` för
+// möbler, inte stationer), ger görarens tanke och loggar mästerverken. `kvOf`/`kvHaller`/`kvVarde`/`kvEffekt`: utan `q`
+// är saken normal (äldre sparfiler). Slitaget delas med `kvHaller` (`wearTool`, `wearStore`, `slitageNu`), värdet gånger
+// `kvVarde` (`tingVarde`, byten i behov.ts), och `kvEffekt` gäller det redskapet i handen ger i arbetet (`workStep`),
+// kläders värme (`kladVarme`), vilan i bädden och glädjen vid bordet (`bordVid`). Märket (`kvSvg` i ikoner.ts,
+// `kvMark`/`kvText` i ui/hjalp.ts) syns i utrustningen, förrådslistan och inforutorna; på kartan bara en gnista på
+// mästerverken (`glans` i ui/foremal.ts). Scenariot `kvalitet`
 export const KUNTAL = balans('kunna', {
   mitt: 5, // den vanliga skickligheten: den som har så här mycket arbetar i receptets tid och gör normala saker
   fartSteg: 10, // så här mycket mer skicklighet än mitt ger dubbelt så fort, när kunnandet är 1 ...

@@ -6,6 +6,10 @@
 // steg till efter 25, och mjödet mognar bara i tunnan. Kvaliteten (t.inne.q) räknas en gång i timmen (raden mognaden i TAKTER),
 // och en mognare dryck ger en bättre tanke av att dricka (rus.ts) och ett högre värde (vardeKrok i varde.ts, satt i steg.ts).
 // Regnet: en tunna som står ute och är tom eller har vatten fylls av regnet som vattenhon (tunnaRegn, raden tunnorna i TAKTER)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `mognadSteg` (raden mognaden i TAKTER) sätter `t.inne.q`, som tanken av att dricka (`alkoholKrok.kv`, rus.ts) och
+// värdet (`mognadVarde` via `vardeKrok` i varde.ts, satt i steg.ts) läser.
 import { balans } from './balans';
 import { tingOf, ingenHar, type Ting } from './agande';
 import { roofed } from './byggnad';

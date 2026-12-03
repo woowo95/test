@@ -6,6 +6,15 @@
 // Stråken viker för husen: ett planerat stråk hindrar inte ett hus om vägen kan dras om runt huset med högst
 // STRAK.omvag rutors omväg (strakHindrar). Rutan framför en dörr står fast, liksom ett stråk som inte går att dra om.
 // Stråken räknas om när något byggs, flyttas eller rivs (samma nyckel som området, och fälten), och sparas per by.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `straken(s)` (sparad per by med områdets nyckel och fälten) ger `ruta` (1 = stråk, 2 = rutan framför en dörr) och
+// `vagar`: från rutan utanför varje dörr (en öppning i ett hus) den kortaste vägen (bredden först, fyra grannar, inom
+// `STRAK.sok` rutor från området) till det närmaste av varje mål: elden (rutorna runt den), en lagerplats (dess första
+// ruta), latrinen och vattnet. Det som redan står i vägen (träd, buskar) tas inte bort ännu. I testläget ritas stråken
+// som en tunn linje (ui/omradebild.ts, platshållare tills Björn valt `f6_strak` i bildstilen). `siteFor` räknar i byns
+// statistik `strakSamre` (den bästa platsen hindrades av ett stråk), `strakOm` (ett stråk drogs om runt huset) och
+// `strakIngen` (ingen plats alls). Scenariot `strak` i src/test/scenarier/byggnader.ts.
 import { balans } from './balans';
 import { MATERIAL, bitsOf, gridOf } from './byggnad';
 import { eldPlats, getMap } from './karta';

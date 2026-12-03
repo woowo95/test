@@ -27,6 +27,27 @@ import { tanke } from './tankar';
 // bättre: ju nyfiknare, desto oftare funderar hen på det, och ju intelligentare, desto fortare går det. Det som kommits
 // på kan var och en bara själv, tills hen lärt någon annan i samtal. Dör den som kan något utan att ha lärt ut det är
 // kunskapen borta.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Varje rad har en nivå (`niva`: 1 utan krav, annars ett mer än det högsta den kräver), och `TEKTAL.nivaDygn` är målet i
+// dygn från att tekniken blivit öppen; `tid` mäts fram mot det med `npm run teknik`, som läser byns statistik `tekTim_`
+// (timmarna medan tekniken är öppen, steg 2.12.9). Den kommer man inte på i det vanliga arbetet (`thinkWhileWorking`
+// hoppar över den), bara i handlingen `forsok` (handlingar.ts): `forsokVal(s, p)` (från craft i val.ts, med chansen
+// `TEKTAL.forsokChans` när ingen fara går före) väljer den teknik hen kommit längst mot som hen kan kraven till, har
+// materialet till och är skicklig nog för (`TEKTAL.forsokSkill`), och platsen vid stationen; `forsokSteg` (MEDAN i
+// steg.ts) för hen framåt som `framat`, och `forsokKlar` (KLAR) tar en hel sak av receptets material (`recept`, inte
+// verktygen). Räknas som `forsok`, `forsok_<id>` och `forsokTim`. Det episka ögonblicket (steg 4.2.1.3): fältet `episk`
+// i raden (med {namn} och {hen}) skrivs i krönikan med slaget `episk` när den första i byn kommer på tekniken (`learn`),
+// i stället för mallen `k_uppfann`. Mästaren (steg 4.2.2.3–4.2.2.4): handlingen `forsok` har yrket `Mästare` (YRKEN i
+// seder.ts), som växer fram ur vanorna. Teknikträdet (steg 4.2.2.2, flikar/teknik.ts) visar bara det som saknar krav
+// eller där någon levande kan ett krav eller kommit en bit på väg; resten räknas som "+N okända". Spridningen efter nivå
+// (steg 4.2.3): `teach` (samtal) lär bara ut upp till `TEKTAL.larNiva`; `arbetaBredvid` (efter thinkWhileWorking i
+// steg.ts) ger nivå 3 till den som arbetar med samma sak nära någon som kan (`bredvidAvst`, `bredvidTim`), och nivå 4–5
+// bara till lärlingen (`p.lar = { av, tek }`) i hens arbete med det tekniken hör till medan mästaren lever
+// (`larlingTim`). `kunskapDod` (die i liv.ts) gör lärlingens framsteg till ett halvminne (`p.halvminne`) och skriver i
+// krönikan (slaget `forlust`) det som ingen annan kan. Teknikträdet visar en röd siffra och en varning när bara en kan
+// något. Scenarierna i src/test/scenarier/mastare.ts: `forsok`, `forsoklust`, `episk`, `doltrad`, `mastartitel`,
+// `nivaprat`, `bredvid`, `larling`, `forlust`
 export interface Tek {
   id: string; namn: string; text: string; effekt: string;
   omr: Act[]; // arbete där man kommer på den

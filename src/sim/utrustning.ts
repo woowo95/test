@@ -15,6 +15,26 @@
 // Axelremmen (steg 7.1.2) är ett plagg av skinn över axeln: när man bär hem hänger redskapet som hör till axeln i den (platsen
 // Axeln), så det tar inga händer, precis som bältets redskap. Var redskapet hänger säger hangerVid.
 // En ny plats blir en rad i PLATSER.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Utrustningsplatserna (steg 2.3.1). Allt räknas i vikt (steg 6.1.8): `viktOf(k)` i saker.ts (en saks egen `vikt`,
+// annars väger en stack `VIKT_STACK` = 100), och en hand orkar `handOrkar(s, p)` i lager.ts (`LAGER.handBas` + Styrka ×
+// `handStyrka`, mindre för barn, gamla och sjuka; `capacity` = två händer). `handPlatser(s, p)` = de fria händerna och
+// vad var och en rymmer (en korg i handen rymmer `rymmer`); `fordela` lägger bördan i dem, ett slag per hand (ett slag
+// får ta båda, korgen rymmer flera slag), `ryms(s, p)` säger om en börda får plats, `fullBorda` om en sak till av det
+// arbetet ger ryms, och `bordPlats` = summan. `pickUp` i lager.ts tar hela saker så länge de ryms, och workStep lägger
+// något annat än det arbetet ger i bördan bara om det ryms (utom ett sällsynt fynd). En börda räknas i vikt (`load(task,
+// s)`, `bordSlag`); arv.ts packar också efter vikten. `utrustning(s, p, bar)` säger vad som finns på varje plats och
+// visas som en rad rutor under Utrustning i personfliken (`gearHtml`), med vikten i kg. `stepKlader` (varje timme i
+// steg.ts) ger den som saknar ett plagg på en plats ett fritt (eget, byns, lånat); `Ting.bar` = den som har det på sig,
+// och då ligger det inte någonstans (lager.ts räknar inte med det, `wearStore` sliter det efter `klad.dygn` och räknar
+// `kladerSlitna`), tidyTools tar av den döde det, och behov.ts ger inte bort det. `kladVarme` (1 − Π(1 − `kladSkydd`),
+// där `kladSkydd` är ett plaggs skydd efter kvaliteten, samma tal som sakrutan visar) tar bort sin del av kylan i
+// `varmeDelar` (steg.ts), och de bärs på kroppen, inte i händerna (`paSigVikt`). `paSig(s, p)` = plaggen. Den som är för
+// varm tar av sig plaggen som värmer, och de tas bara på när det är kallare än `KROPP.kladTemp` och kroppen inte är
+// varmare än idealet (steg 2.3.4). Scenarierna `utrustning`, `klader`, `balte` och `varm` `bordaIHander` (steg 6.1.2,
+// bara bilden): vad av bördan som ligger i varje hand, ett slag per hand (det mesta i höger, det näst mesta i vänster,
+// lite av ett slag i en hand); fliken Utrustning, figuren där och kartfiguren frågar den.
 import { turMal } from './eld';
 import { rovarFlockar } from './rovare';
 import { HOUR, Person, State, Task } from './typer';

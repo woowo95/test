@@ -6,6 +6,12 @@ import { gen, honom } from './ord';
 // ärvs som redskapen (arv.ts); byns rikedom räknar djuren (varde.ts). Djurskötsel är en färdighet som växer när man matar,
 // mjölkar, klipper och vallar, så att någon blir byns herde. Allt stegas en gång i timmen (stepTamdjur, steg.ts), likadant i
 // båda lägena, med byns följd 'tamdjur'.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// De tama djuren (system 9.8, Djuren i detalj). Registret `TAMDJUR` (hunden, fåret, geten: foder, bete, livslängd,
+// värde) och djuren som individer i `s.tamdjur` (`Tamdjur`: art, född, hunger, ägare, plats, hage, lojalitet; id från
+// `TAM_ID0`). `stepTamdjur` (timblocket) gör dem hungriga och låter dem dö av svält och ålder (`tamDor`); handlingen
+// `mata` (`mataVal`, `mataKlar`, `foderFor`) övar Djurskötsel. Scenarierna `tamdjur`, `valp`, `hund`, `vakthund`.
 import { ovaArbete } from './kunna';
 import { notis } from './notiser';
 import { balans } from './balans';

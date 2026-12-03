@@ -9,6 +9,12 @@ import { DAY, H, State, T, W, WEEK } from './typer';
 // fram och tillbaka genom åren. Bara minne: simuleringen läser dem aldrig (scenariot kartminne).
 // Registret: vad en ruta kan vara på bilden, med en bokstav i den packade bilden. Det som står längre ner går före
 // (en vägg på ett fält är en vägg). Ett nytt slag är en rad här och en färg i ui/kartminne.ts.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kartan över tid (steg 5.4.5.2): en bild av kartan per dygn i `s.hist.kartor` (`kartminneSteg`, från historikSteg), en
+// bokstav per ruta ur registret `KARTRUTA` (vatten, sand, berg, skog, ungskog, gräs, stig, fält, golv, vägg, bänkar,
+// elden; folk och djur syns inte), packad med antal före bokstaven (`packaKarta`/`lasKarta`, ca 5–9 KB). Sparas i
+// historikens veckodelar. Ett nytt slag: en rad i `KARTRUTA`, där den ritas i `kartrutor`, och en färg i ui/kartminne.ts
 export const KARTRUTA: { k: string; id: string; namn: string }[] = [
   { k: 'v', id: 'vatten', namn: 'Vatten' },
   { k: 'a', id: 'sand', namn: 'Sand' },

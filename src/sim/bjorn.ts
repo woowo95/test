@@ -6,6 +6,14 @@ import { heligtAvstar } from './kultlatt';
 // Var och en möter björnen högst en gång per år (s.bjornMott), så att samma möte inte slås om varje slag.
 // Björnjakten (steg 6.6.6): när någon sett björnen kan byn gå på björnjakt, men bara en stor grupp med spjut vågar och
 // klarar det. En fälld björn styckas där den föll och bärs hem, och den som fällde den blir björndödare
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Björnen och ungarna går sin väg ur kartan och klockan (`bjornarOf` i djur.ts, ungarna `art: 'bjornunge'` tätt kring
+// björnen); `bjornSteg` (steg.ts, efter vargarna) låter den som är vaken, ute och kommer inom `BJORNMOTE.nara` rutor
+// (`naraUngar` med ungar) möta den en gång per år (`s.bjornMott`). Oftast blir hen rädd och drar sig undan; med chansen
+// `anfall` (`anfallUngar` med ungar) anfaller björnen, och då blir det en strid (`bjornStrid`, som vargStrid med björnen
+// som kämpe ur `BJORN_STRID` och vapnet `bjornram`), med skador, dödsorsaken `bjorn`, notisen och krönikan
+// `k_bjornAnfall`. Scenariot `bjornmote`
 import { balans } from './balans';
 import { SLAGHINDER, kanNa, nasTid } from './klocka';
 import { GANG } from './gang';

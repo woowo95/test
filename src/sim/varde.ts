@@ -9,6 +9,9 @@
 // som grundvärdet gånger sitt eget behov av den (behovAv i behov.ts). Ett ting och en stack är värda grundvärdet gånger sitt skick; kvaliteten räknas in
 // när den finns (steg 2.2.2).
 // Byns rikedom är förrådet, redskapen och husen (husets material och arbete). Delningen (delning.ts) läser den.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Värde (sedan v43, steg 1.4.1). Visas som ⚖ i rubriken och per sak i förrådslistan
 import { ACTS, SNABBARE } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf } from './saker';
 import { TEK } from './teknik';

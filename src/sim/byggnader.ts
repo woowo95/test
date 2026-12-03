@@ -25,6 +25,17 @@ import { fahusAkut } from './slatter';
 
 // ---------- balanstal (regel 8) ----------
 // Husens storlek, vad de är till för och när de byter funktion eller rivs. Var de står och hur de byggs står i BYGG (bygg.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `varmareInne` säger om det är varmare i ett rum än vid elden (sängen och samlingshuset); för en handling som görs för
+// att bli varm (`varmer` i handlingar.ts) måste rummet vara minst lika varmt som vid elden. Förrådshuset (steg 1.6.2)
+// planeras när maten ruttnar (`s.ruttet`, som räknas upp i `wearStore` och glöms med tiden i `stepByggnader`) eller
+// förrådet är fullt (`storeFull` i lager.ts), högst ett för maten och ett för materialet. `husKlar` (när ett hus blir
+// färdigt) gör förrådshusets golv till en lagerplats under tak med högsta prioritet (`zone.hus`). När det är kallt och
+// varmare inne umgås man i samlingshuset (`samlingRum`, i `spotFor` i val.ts). `harArbete(s, h)` säger om en station som
+// man arbetar vid står i huset. Vad rummen är säger taggarna (`RUMSTYPER` i rum.ts), som visas i husfliken och rutan
+// under musen; en ny sorts rum blir en rad där. Husens storlek, förrådshusets och familjehusets tal, glömskan av det som
+// ruttnat och när ett tomt hus byter funktion eller rivs står i blocket `HUS` överst i filen
 export const HUS = balans('hus', {
   minSida: 2, // ett hus är minst så här många rutor på varje sida inuti väggarna ...
   maxSida: 6, // ... och högst så här många på den kortare sidan (6 sedan steg 9.2.36, när sovrummen fick tre rutor per person) ...

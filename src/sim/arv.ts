@@ -10,6 +10,9 @@ import { antal, iMening } from './ord';
 // Husen delas ut först, det mest värda först, även till en arvinge som redan har ett hus, och får den nya ägarens namn
 // (steg 2.12.5). Den som inte vill ha sitt kan längre fram byta bort, sälja eller riva det (steg 7.2.5).
 // Den som flyttar tar med sig så mycket av sitt eget som hen orkar bära, det mest värda för vikten först; resten blir byns.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Delningen efter rikedom och arvingarnas behov gäller inte.
 import { husNytt } from './byggnad';
 import { tingOf, type Ting } from './agande';
 const BYN = 0; // byns (egendom.ts); egendom.ts importeras inte här, det ändrar ordningen modulerna laddas i

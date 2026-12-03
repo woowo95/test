@@ -10,6 +10,9 @@
 //   paletten kommer från, och DEBUG=1 var på skärmen de ligger
 // Vakterna för formen (steg 12.1.43, formvakter.ts): i fallet dag öppnas varje flik och personens ruta, var och en mäts och
 // fotograferas (mappen/flikar/), och larmen skrivs sist. De gör inte felkoden röd (FORM_FEL=1 gör det); UTAN_FORM=1 hoppar över dem
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Kända undantag som väntar på ritningar står i `KANDA`
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

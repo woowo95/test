@@ -17,6 +17,20 @@
 // Undergången (steg 11.3.8): en by utan folk går under. Raden och platsen blir en ruin, och det som fanns kvar blir hela saker
 // (raden.kvar): silvret, och en del av rikedomen (RUIN.kvar) som saker byn kunde göra, valda med världens slump efter
 // grundvärdet. Maten ruttnar. Världens krönika får raden Gått under, och huvudbyn förlorar sin förbindelse med byn.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// De kommer fram efter restiden (kön, `KOHANDELSER.flytt`): en by i världen får folket, och till huvudbyn läggs de i
+// `vl.tillHuvud`, som `regulate` (liv.ts) tar in som främlingar (`framling(s, undefined, fran)`); den som visas bort går
+// hem igen (`gast.hemRad`). De som lämnar huvudbyn (`emigrate` i liv.ts, utom utbrytningen) väljer en by på samma sätt
+// genom `radKrok.utflytt` (radtal.ts). Splittringen (steg 11.3.12): andelen med en annan tro än byns (`RadTro.annan`)
+// höjer `nyChans` med `NYBY.tro`, och `delaTro` ger den nya byn den andra tron (de som har den går med gruppen, i hela
+// personer) eller annars moderbyns. Balanstalen i blocken `FLYTT`, `NYBY` och `RUIN`. Scenarierna `byflytt`, `nyby`,
+// `undergang` och `splittring`. Grundarna och den som återgrundar kommer långt bortifrån och tas inte ur någon by; deras
+// trasiga vagn (stationen `vagn`, `vrak`: byggs aldrig, förvaring) ställs av `stallVagn` i varld.ts på den första
+// stacken i lagret. `flyttMal` tar med lägren inom räckhåll för den som flyttar för hunger (ROVLAGER.dras). Lägret lever
+// på plundringen i byhandling.ts; när folket är slut löser raden 'undergången' upp det (`lagerUpplost`: platsen tas
+// bort, raden blir kvar för krönikan, 'lager' och 'upplost' i VARLDSHANDELSER). Styrkan i en rad utan barn går mot
+// RAD.styrkaUtanBarn av folket (rad.ts).
 import { balans } from './balans';
 import { fardRisk } from './fardresa';
 import { mots, nyttSlaktband, relation, grundlage } from './byrel';

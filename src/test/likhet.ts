@@ -4,6 +4,10 @@
 // npm run likhet -- [timmar = 720] [byar = 4]: byarna 3, 5, 7, … körs samtidigt i egna processer (ca 1 min datortid).
 // Standardlängden 720 timmar (30 dygn, 30 år i spelet) räcker för första huset (efter 2–6 dygn) och första istiden
 // (från dygn 21–27). Felkod 1 om någon by är olik eller kraschar.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `npm run likhet`: varje by körs i en egen process i levande läge och i snabbläget och jämförs varje timme. `likhet.sh`
+// startar bara likhet.ts
 import './utc';
 import { createHash } from 'node:crypto';
 import { createState, step, living, serialize, spar, State, foodOf, fuelStock, TalkEvent, ageOf, kanGa, byPlats, varldMark, vagDygn, samlaResa } from '../sim';

@@ -5,6 +5,18 @@
 // vad grannbyn tycker om byn; en ovänby kommer inte. Det byborna vinner på gästerna räknas i handelslusten (marknad.ts), så
 // att en by med grannar nära oftare kallar till marknad. Gästen går till marknaden, byter med dem som står där, står kvar tills
 // marknaden är slut och går hem: det hen fått och har kvar kommer till hembyns rad (gastHemIgen i foretagsgast.ts)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Grannbyarna på marknaden (steg 15.2.15): `MGAST`. När marknaden kallas (`marknadDygn`) räknar `marknadKrok.gaster` för
+// varje grannby som inte är ovän vad en gäst skulle vinna med en packning ur radens överskott (det byborna saknar som
+// hen har med sig, och det de har över som hembyn betalar mer för, `radPaslag`), och `vantade` ger hur många som kommer
+// efter vinsten, närheten (`narhet`) och inställningen; byborna får sin del i handelslusten. `marknadsgasterKommer`
+// (TAKTER, timmen) skapar gästerna (sorten `torg`) vid kartans kant en timme före, med silver och varor ur raden;
+// `marknadsgastSteg` (varje slag) låter dem gå till sin plats, och på marknaden står de i `paMarknaden`, så att byborna
+// byter med dem (`marknadKrok.byt` med `torgPart`, samma `bytaMed` som allt annat). Marknaden minns vem som kallade
+// (`vem`) och gästerna som kom fram (`fram`, `fran`); när den är slut (`marknadKrok.slut`, i `marknadDygn`) får den som
+// kallade händelsen `marknad` i ryktena om minst `MGAST.manga` kom (steg 15.2.8), och den är ett motiv i BILDMOTIV.
+// Scenarierna `grannmarknad` och `marknadssten`
 import type { Person, State } from './typer';
 import { DAY, HOUR, SEC, W } from './typer';
 import { balans } from './balans';

@@ -3,6 +3,9 @@
 // fågelvägen, med vägen (sparad i vl.vagar, vagval.ts) och restiden i dygn (kostnaden delad med VARLD.gangPerDygn; ett dygn är
 // ett år i spelet). Grannätet räknas när världen skapas, med en sökning från varje by, och står på byns plats (p.grannar).
 // En by på en ö utan andra byar har inga grannar. Färdsätten med packdjur och vagn får sina vägar när resorna kommer.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `laggGrannat` räknar alla byars när världen skapas (`medVarld`). Scenariot `grannat`.
 import { balans } from './balans';
 import { VARLD, VarldMark } from './varldmark';
 import { Varlden } from './varlden';

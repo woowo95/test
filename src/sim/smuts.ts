@@ -1,4 +1,20 @@
 // Smuts (steg 2.7.1–2.7.2, beslut): fläckar på marken som bleknar bort. Registret FLACKAR säger hur varje slag ser ut och hur
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Blodet skickas till blod.ts (`blodas`, sorten `slakt`). Toa-högen (steg 2.10.5) är en rad i sakregistret (`toa`,
+// `mark: true`: ligger kvar på marken, ingen bär, äger eller lagrar den); fläcken minns vem som lämnade den
+// (`Flack.av`), `toaAt(s, x, y)` hittar den och `toaInfo` säger vad den gör (inforutan `f:<ruta>` i ui/flikar/sak.ts,
+// öppnas genom att trycka på den på kartan). `akel` (needsStep: den som står i smutsen blir äcklad), `forSmutsigt`
+// (spotFor i val.ts: ingen plockar där), `latrinFor` (chooseTask i val.ts: den som går på toa går till närmaste latrin
+// som inte är full och får vara ifred), `latrinBrist` (projektet i projekt.ts, behovet `halsa`) och `magont` (torst.ts:
+// ont i magen av toa-smutsat vatten lär byn hygien, `s.hygien`, och latrinen läggs då längre från vattnet, `siteUtkant`
+// i stationer.ts). Latrinen är en station (`latrin` i STATIONER: `gor: ['toa']`, plats i utkanten, grävs med benspaden
+// som slits); benspaden är ett redskap i saker.ts (`REDSKAP.spadar`, gräver fram fler rötter). Blod och toa-högar inne i
+// byn (steg 3.6.10, `smutsPunkter`: inom `SMUTS.byn` från byn, cachad per timme som toaKarta) ger den vakne som ser dem
+// inom `SMUTS.ser` rutor tanken "Blod och smuts i byn" (i `akel`), och mat i en blodfläck eller på eller bredvid en
+// toa-hög ruttnar `SMUTS.rutt` gånger fortare (`ruttSmuts`, wearStore och slitageNu i lager.ts; `Slitage.smuts` i
+// inforutan). Scenariot `smutsibyn`. Balanstalen i blocket `SMUTS`. Ritas i ui/smuts.ts (fläckarna) och ui/foremal.ts
+// (hur full latrinen är). Scenariot `latrin`
 import { utanforByn } from './omrade';
 // fort det bleknar. Stationsregistret säger vilka handlingar som smutsar ner en station och med vad (`smutsar` i STATIONER,
 // stationer.ts): slaktbänken blir blodig när det slaktas där. Blodet har ett eget system sedan v94 (blod.ts), som smutsa

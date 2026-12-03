@@ -5,6 +5,9 @@
 // stig och skog räknas ur mjuka fält mellan rutornas mitt (avståndet till vattnet, hur nött rutan är) med en långsam våg,
 // så att de slingrar sig tvärs över rutorna. Bara utseende: spelet ser fortfarande bara rutorna.
 // Kartan delas i bitar om 8 × 8 rutor, var och en en egen bild, och bara de bitar där något ändrats ritas om.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Bara palettens färger.
 import * as PIXI from 'pixi.js';
 import { FARGER, kornPa } from '../palett';
 import { bayer, brus as vn, platsHash as hash } from './pixel';

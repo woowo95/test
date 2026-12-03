@@ -35,6 +35,38 @@ import { bandHtml, stenHtml } from './runstenar';
 
 // panelerna: flikarna och listan över allt byn äger.
 // En ny flik: en fil i flikar/ som exporterar en Flik, och en rad i FLIKAR nedan. Knappen skapas av sig själv
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// En fil per flik (Folket har ingen egen flik sedan steg 6.9.15: porträttraden längst ner är listan): kronika (Krönikan,
+// steg 5.4.2: Stort = krönikan i historik.ts, Allt = händelseloggen, i registret `VISNING`; senast först under en rubrik
+// per år, att bläddra år för år och filtrera på en person, som i krönikan hittas på namnet; scenariot `kronikalista`),
+// person, eld, lager (Lagret, Högen), hus (Huset: tryck på ett hus på kartan), station (Stationen: tryck på en station
+// eller möbel; byggd eller hur långt bygget kommit, vilka som byggt den och när, vad som görs där och vad som bara görs
+// där, redskapsplatserna (kniven, bensylen) och materialet, allt ur `STATIONER`), sjo (Sjön: tryck på vattnet; fisk
+// kvar, försök, fångster, bad, vem och historik), sak (Saken, steg 2.3.5: tryck på en sak i lagret, en hög, utrustningen
+// eller en stations redskapsplats; allt som går att trycka på har `data-sak` från `sakAttr`. Symbol och namn, skicket,
+// vad som sliter på den just nu och hur länge den håller i den takten ur `slitageNu` i lager.ts, var den är, ägaren och
+// vem som gjorde den och när, `av` och `gjord` på tinget, och värdet ur `tingVarde`/`grundvarde` i varde.ts; stubben
+// `u:<ruta>`, steg 3.10.6: när trädet fälldes och när stubben ruttnar bort), falt (Fältet; tryck på en ruta för grödan
+// och marken: vad som växte innan ur `Falt.fore` och `MARK_FORE`, när den bereddes och sköttes senast ur `bered` och
+// `skott` i odling.ts, steg 3.10.6), byn (Byn, steg 5.3.3.2: en flik i delar ur registret `DELAR` i byn.ts, med en knapp
+// var och den öppna i `ui.bynDel`: Seder (seder.ts), Tro (religion.ts, när den första tron finns), Påbud (`pabudDel` i
+// styre.ts) och Styre (styre.ts: ledaren och styrelseformen, legitimiteten, vågskålarna, rättegångarna och byns ledare;
+// Påbud och Styre när byn haft en ledare); bandet överst är den öppna delens, `Flik.band`), teknik. Personrutan har fem
+// flikar (steg 5.3.4.1) i registret `FLIKAR` i person.ts: Om, Kropp, Saker, Människor och Kunskap, var och en med delar
+// ur registret `DELAR` (symbol, namn, innehåll; `levande` = bara för den som lever, `gast` = innehållet för en gäst)
+// under var sin rubrik med symbol och en kort sammanfattning (`kort`, steg 5.3.4.2); trycker man på rubriken fälls
+// resten ut eller ihop, och `ui.personFall` minns det (från början är flikens första del utfälld). Delarna: presentation
+// (ålder, kön, yrke, familj, övertygelser ur `drar` i seder.ts, viktiga händelser ur `p.fame`), behov, hälsa (steg
+// 2.5.3: pixelgubben `GUBBE` med tio delar färgade efter `delSkada`, skadelistan ur `skadeLista`, förmågorna ur
+// `FORMAGOR` och, steg 2.6.1, näringen ur `naringNu`), egenskaper (med pliktkänslan), tiden (tårtdiagram över vanorna,
+// grupperade efter slag), utrustning, förmögenhet, kunskap, relationer och rykten. I behoven och egenskaperna är varje
+// rad tryckbar (`rad` i person.ts, `data-hjalp`): en stapel visar vad som påverkar den just nu, ur samma funktioner som
+// simuleringen (humörets delar och tankarna, vilan, värmen, hälsan), och en egenskap eller färdighet vad den påverkar
+// och hur den ändras just nu, och (steg 3.10.6) det personen gjort i färdigheten det senaste dygnet och totalt:
+// registret `SKILL_STAT` i typer.ts (räknarens nyckel, namnet och `av`, räknaren den är en del av), räknat med `gjort(s,
+// p, nyckel)` i folk.ts där det händer och läst med `gjortDygn`; `p.gjort` har totalen och 24 timmar per nyckel som
+// räknats det senaste dygnet
 export interface Flik {
   namn: string; // texten på flikknappen
   knapp?: string; // visas under en annan flikknapp i stället för en egen (elden, lagret och högen öppnas från kartan)

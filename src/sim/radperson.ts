@@ -7,6 +7,10 @@
 // egenskaperna byggs ur nyckeln när de behövs (fastEgenskaper). Den första ledaren är hövdingen huvudbyn redan känner (eller
 // grundaren av en by som bröt sig ur), och vid bytet blir den nya hövding i huvudbyns förbindelse. När ledaren byts får
 // världens krönika raden Ny ledare.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Allt om hen räknas ur nyckeln (`fastUr`; `nyckelSlump`), egenskaperna som en bybos när de behövs (`fastEgenskaper`,
+// `egenskaperUr` och `namnUr` i folk.ts, utan byns slump). Balanstalen i blocket `RADPERSON`. Scenariot `radledare`.
 import { balans } from './balans';
 import { KROPP, egenskaperUr, namnUr } from './folk';
 import { lever } from './rad';

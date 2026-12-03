@@ -1,4 +1,7 @@
 // Kör en enda by och skriver nyckeltalen som JSON (används av balanskörningen).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// En by med `korBy`: nyckeltal och vakter som JSON (för test, balans, jamfor och snabbkoll)
 import './utc';
 import { korBy } from './kor';
 import { living, vuxnaOf, DAY } from '../sim';

@@ -6,6 +6,12 @@
 // bastaProjekt i projekt.ts), så smeden samlar gärna sina arbeten. Ett rum med smedjan i får rumstaggen Smedja (rum.ts).
 // Tekniken Smide (id smedja, som stationen) kräver Kolning och Stenhuggarplats och öppnas när byn har haft järn, också köpt;
 // byn har haft järn räknas i haftSteg i teknik.ts (steg 12.1.4)
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ässjan är en rad i ELDSTATIONER (lagd härifrån) med fältet `bransle: 'kol'`: stationseld.ts tar det fältets sak i
+// stället för ved (`elda`, `eldKan`, `eldBransle` till hämtningen), och smidet går bara när den brinner. `haftSteg`
+// (raden bränningarna i TAKTER) räknar `malmHaft` och `jarnHaft` första gången byn har malm och järn, köpt eller gjort,
+// som teknikernas `tidigast`.
 import { balans } from './balans';
 import { State } from './typer';
 import { ELDSTATIONER, HARD_GNISTOR, stationBrinner } from './stationseld';

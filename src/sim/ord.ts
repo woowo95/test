@@ -4,6 +4,15 @@
 // skada(k, g) ger "ett lätt blåmärke". Registren: SAKORD (sakens artikel, ental och flertal när namnet i SAKER inte räcker)
 // och GORA (vad den som kan en teknik gör). Kontrollerna i src/test/textkoll.ts (siffra före ord, och … och, hen, en före
 // ett-ord, artikeln och ändelsen) larmar när en ny rad skriver rådata. Bara texten: inget här drar slump eller ändrar spelet.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ordlagret (steg 6.7.1): allt som gör om det simuleringen vet till svenska ord, så att ingen text bygger egna ord.
+// Efter textgranskningen (steg 12.1.118–12.1.122): `spelTid(ms)` (varje tidsspann i spelets tid i hela ord, också
+// gränssnittets `durTxt` och `omUngefar`), `styck`/`stOrd` (siffror med rätt ental eller flertal i gränssnittet),
+// `bestamd(namn, ett?)` ("den mellanstora lerkrukan", flyttad hit från berattelser.ts), `artikel`,
+// `iMening`/`husIMening` ("den tredje hyddan", "Stevids hus"), `genS`, `svaraText` (de svårt skadade utan upprepade
+// namn) och lyssnaren `TEXTLYSS`/`horText`, som log, kronikaVid, notis, think och dagbok anmäler sina texter till;
+// `fyll` gör `{namn}s` till genitiv.
 import { SAKER } from './saker';
 
 // ---------- lyssnaren på texterna ----------

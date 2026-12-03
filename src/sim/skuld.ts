@@ -2,6 +2,9 @@ import { antal, och } from './ord';
 // ---------- skulden och förlåtelsen (steg 10.8.1–10.8.3, Kunskap och lärdomar: Skuld och förlåtelse) ----------
 // Den som i ett utbrott gjort någon illa bär en skuld (humor.ts skapar den). Den tynger humöret och bleknar. Den som bär en
 // skuld väljer hellre den hen gjort illa att samtala med och ber om förlåtelse med en botgåva ur det hen har över
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Balanstalen `SKULD`
 import { honom } from './ord';
 import { ALDER, REL, ageOf, alive, count, getRel, isParent, living, log, stat } from './folk';
 import { HANDELSER, vittnen } from './rykten';

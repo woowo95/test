@@ -3,6 +3,13 @@
 // npm run scenario -- glanta  kör bara ett (flera namn: de körs samtidigt, de korta i grupper)
 // --karta (det stora testet): kartan för npm run riktad byggs samtidigt, ur V8:s täckning (kartan.ts)
 // De röda scenarierna sparas (RODA i pool.ts), så att npm run riktad -- --roda kan köra om dem efter en rättning
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ett scenario med `env` (kalender och bostad: svensk tid) får den miljön också när det körs ensamt. Scenarierna, en fil
+// per grupp: `grund` (gläntan, yxan, vintern, kunskap, kalender), `sparning`, `redskap`, `agande`, `behov`, `natur`
+// (djur, sjön, värmekartor), `byggnader` (och lager), `folk` (befolkning, faror, seder, samtal, liv) och `kontroll`
+// (gränssnittet, ikoner, vakter, det som aldrig händer). En ny grupp blir en ny fil och en rad `import` överst i
+// `scenario.ts`
 import './scenarier/storlek'; // först: scenariernas byar på 120 × 120
 import './utc';
 import './scenarier/alla';

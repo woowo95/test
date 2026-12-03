@@ -2,6 +2,13 @@
 // flikar/tal.ts): invånarna, humöret, veden på elden, maten och veden i förrådet och byns rikedom (steg 6.9.13). Grafen visar Allt, 1 dygn,
 // 1 säsong eller 4 säsonger (steg 9.2.8), och ett tryck eller drag längs den visar värdena där. Bara utseende: spelet läser den aldrig.
 // En ny graf är en rad i GRAFER och `grafHtml('id')` där den ska stå; ett nytt tal är en rad i HISTORIK_TAL.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// En graf kan ha en väljare överst (`topp`): rikedomens väljer hela byn, en person eller antalet av en sak (`rikVal`,
+// steg 6.9.14); i personläget väljer ett tryck i porträttraden personen. En vecka åt gången som går att dra bakåt till
+// byns början, och Allt för hela tiden. Det som ritar om panelen utan ett tryck (ett drag, ett val i en lista) anropar
+// `ritaOm` i ui/lage.ts, som panel.ts sätter, så att graf.ts och flikarna inte importerar panel.ts (flikarna läses i
+// scenarierna utan kartan). En ny graf: en rad i `GRAFER`; Krönikan visar den.
 import { AGES, DAY, HISTORIK_TAL, WEEK, historikPerAr, historikSerie, kalender, living, rikSerie, sakNamn, type RikRad } from '../sim';
 import { esc, fallUt, hjalpText } from './hjalp';
 import { tecknet } from '../ikoner';

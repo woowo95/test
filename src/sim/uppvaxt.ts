@@ -20,6 +20,18 @@ import { ACTS } from './handlingar';
 // och upplevelserna flyttar egenskaperna. Det man föds med är anlagen (p.anlag, ärvs av barnen); p.pot är anlagen plus det
 // upplevelserna flyttar, och det är p.pot som alla andra system läser (stat i folk.ts, sederna i seder.ts). Byns seder drar
 // inte i barnen: en generation formas av sin egen tid, så byn kan svänga mellan generationerna.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Uppväxten (steg 3.1.2): registret `UPPLEVELSER` (text, chans att det fastnar, alternativa effekter på egenskaperna,
+// `tidig`) och blocket `UPPV` (system 'uppvaxt'). `upplev(s, p, k, om)` ger ett barn (från `UPPV.fran` till `UPPV.alder`
+// år) en upplevelse i `p.upp` med slumpföljden `uppvaxt`, högst en av varje slag och `UPPV.max` sammanlagt, och räknar
+// om `p.pot` = `p.anlag` (det man föds med och ärver vidare, folk.ts) plus upplevelserna, högst ±`UPPV.tak`. Kroken
+// sitter där det händer: skada (halsa.ts), svampförgiftning (fynd.ts), stöld (behov.ts), skilsmässa och gräl (samtal.ts
+// via `barnTill`), bästa vän och mentor (relationer.ts), första elden och nya tekniker (eld.ts, teknik.ts via
+// `allaBarn`), död och födsel (liv.ts via `uppvaxtDod`, `uppvaxtFodd`); nära svält, köld, svår sjukdom, lek och trygghet
+// prövas i `stepUppvaxt` (en gång i timmen i steg.ts). Personrutan visar listan under Upplevelser i presentationen och
+// minnet vid egenskapen i Egenskaper (person.ts). Räknas som `upp_<slag>`. Scenariot `uppvaxt` Den hårda vintern
+// (`hardVinter`, motgang.ts via `allaBarn`).
 
 // ---------- balanstal (regel 8) ----------
 export const UPPV = balans('uppvaxt', {

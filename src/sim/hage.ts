@@ -1,6 +1,12 @@
 import { gen } from './ord';
 // ---------- hagen (steg 9.8.4–9.8.6, Djuren i detalj: Hagen) ----------
 // En egen fil för hagen och betet, så att tamdjur.ts (som varg.ts och arv.ts läser tidigt) inte drar in marken och odlingen.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Hagen och betet (steg 9.8.4–9.8.6): byn med betesdjur märker ut en hage (`malHage`, `HAGE`) och sätter staket runt den
+// (`hageVal`, `hageKlar`); djuren betar gräset, buskarna och ungträden ur marken (`stepHagar`, `hageBete`, `hageDygn`),
+// och när hagen betats ner (`nedbetad`) läggs en ny ut och djuren leds dit i handlingen `valla` (`vallaVal`,
+// `vallaKlar`), med rep eller en lojal hund (`vallaHund`). Scenarierna `hage`, `hagflytt`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';

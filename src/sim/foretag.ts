@@ -3,6 +3,10 @@
 // Det har ingen egen kassa: det som säljs är ägarens, och det som betalas blir ägarens. Att starta ett är ett projekt med en
 // poäng: vad byborna och gästerna skulle köpa som ingen säljer, gånger vad den som startar kan, minus varorna, arbetet och
 // huset, gånger hens läggning. Huset byggs med byggsystemet (naringshus i BYGGNADER), och borden ställs dit som andra bord.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Företagen (steg 14.1.5): registret `VERKSAMHETER` (servering, dryck, affär; `verksamheter.ts`: nattlogi, stall,
+// djurhandel), `starta`, efterfrågan och läggningen, och de anställda (raden `foretag` i DAGSVERK).
 import { Person, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';

@@ -4,6 +4,19 @@ import { artikel, tal } from './ord';
 // rad i ORTNIVA: rykte, känt eller besökt), säkerheten (c), tiden då uppgifterna senast hördes (t) och för ett rykte den som
 // först berättade (fr), som ryktets förskjutning räknas ur. En person minns högst ORT.max platser, och det minst säkra trängs
 // undan. Att höra om en plats igen, på samma eller en högre nivå, stärker minnet.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// `larOrt(s, p, nr, niva, c, o)` lär och stärker; en högre nivå ersätter en lägre. Blocket `ORT`; taket `ORT.max` är
+// slagets eget (`tak` i LARDOMAR, som priserna). `describeOrt` ger texten. Scenariot `ort`. En ny by känner inga byar;
+// `horOmGast` (handlarens småprat och affär i handel.ts, främlingen hos ledaren i liv.ts) ger gästens hemby
+// (`gastHemOrt`) som känd, och `rovareSedda` (seSteg i rovare.ts) ett rykte om rövarnas by. Scenariot `naromrade`.
+// Scenariot `ortblekna`. Samtalen (steg 11.4.4): `share` i minne.ts väljer en plats med vikten `ORT.dela` gånger
+// säkerheten, och `berattaOrt` tar bort en nivå per led (besökt blir känt, känt blir rykte), med `fr` för ett nytt
+// rykte; ämnet `fjarran` (Fjärran platser) i AMNEN, mallen `p_fjarran` och symbolen `karta` (platshållare). Scenariot
+// `fjarran`. Scenariot `ryktlage`. Byns karta (11.4.7): bynsKarta ger världskartans lager (nivån, närområdet och
+// ryktenas områden), syns döljer en hemlig plats (LANDMARKEN.hemlig, gömman) tills byn har ett rykte; ritaVarld och
+// rutaText i ui/varldbild.ts tar den. Byns ruta (11.4.12): platsRuta ger Byn tror (året och källan) bredvid Sant nu,
+// vilka som vet och Bara en vet; ui/varldskarta.ts visar den när man trycker på en plats.
 import { balans } from './balans';
 import { findL, MINNE, nyhet, stark, tillit, trimLardomar } from './minne';
 import { delade } from './berattelser';

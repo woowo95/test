@@ -5,6 +5,23 @@ import { overskott } from './teknik';
 // (brottning och dragkamp närstrid, kast och bollspel träffsäkerhet), aldrig egenskaperna. Den är ingen stor del av spelet.
 // En match i taget: den som har fritid börjar en på en plats i byn eller går med i den som väntar på spelare, och den spelas på
 // dagen. Sporterna är rader i registret SPORTER; föremålen de kräver är saker i saker.ts som byn måste ha.
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Sporten (steg 4.3.1, "Kulturen i fas 4" i designdokumentet). `sportVikt` (leisure i val.ts): bara vuxna upp till
+// `SPORT.alderTill`, när maten och veden räcker (`SPORT.mat`, `SPORT.ved`), mer när en match väntar på spelare
+// (`SPORT.med`). `sportVal`: går med i matchen som väntar, annars börjar en ny om någon med fritid (`FRITID`: vila,
+// samtal, strand, promenad) nära matchens plats (`platsIByn` i omrade.ts) följer med (`foljare`); matchen slutar när det
+// blir mörkt. Handlingen `sport` (task.tool = sporten, task.ref = matchens start): `sportSteg` (MEDAN i steg.ts) ger
+// övning i färdigheten när det är spelare nog, byter till en sport som räcker till de som kom eller ställer in efter
+// `SPORT.vanta` minuter; `sportKlar` (KLAR) ger glädjen. Föremålen (steg 4.3.1.2) är redskap i saker.ts (`boll`,
+// `slagtra`, `mal`) som byn vill ha ett av när den har vuxna nog (`sportFor`, REDSKAPMAL i forradsmal.ts); de slits
+// `SPORT.slit` per match. `vinnare` (vid första KLAR i matchen): färdigheten plus slump, `p.sportVinst`, och den som
+// vunnit flest (minst `SPORT.bastMin`) står i `s.sportBast` och får "Den bästa i …" i eftermälet och krönikan. Lek i
+// snön (steg 4.3.1.3): `SportDef.nar` säger när en sport kan spelas (`NAR.sno`: snö på marken, `snoPaMarken` i
+// vader.ts); Snöbollskrig väljs med chansen `SPORT.snoVal` när det går, och barnen "leker i snön" (`lekText` i val.ts).
+// Resten är bara bilden i ui/manniskor.ts (`sportPlats`, `ritaSport`): de rörelser som redan finns (lutar, glider,
+// trycker, vandrar på planen i bollspelet), repet och strecket, målet, snövallarna, slagträet och det som flyger i en
+// båge (`flyg`). Slumpföljden `sport`. Räknas som `sportMatcher`, `sportInstalld`, `sportTim` och `sportVinster`.
 import { personHand } from './personlogg';
 import { ALDER, ageOf, alive, byId, count, getRel, living, log, ovning, stat, paKartan } from './folk';
 import { SAKER, isTool } from './saker';
