@@ -54,6 +54,10 @@ export const SYN = balans('syner', {
   kanGift: 0.02, // ... och för den som kan (kunskapen 1); däremellan efter kunskapen
   forMycket: 0.9, // den som redan har så här mycket rus tar för mycket ...
   forMycketGift: 0.5, // ... och förgiftas med så här mycket större chans
+  valSmak: 0.5, // vilket rusmedel man tar (steg 16.1.92): värdet är radens syn + detta × smaken för det ...
+  valBer: 1, // ... + detta × beroendet av just det; det högsta vinner (rusmedelVarde)
+  valKvall: 0.6, // ... och lusten för kvällen lägger till upp till så här mycket (basta)
+  smakSyn: 0.2, // ett glatt rus ger så här mycket tycke för rusmedlet, och ett skrämmande rus så här mycket avsmak
   mattRus: 4, // lusten till en dos till är 1 / (1 + detta × ruset man redan har) så stor (steg 16.1.88)
   lar: 0.35, // den förgiftade lär sig så här mycket om rusmedlet (kunskapen)
   giftHalsa: 0.15, // förgiftningen tar så här mycket hälsa (som svampen i förrådet, FANGST)
@@ -129,7 +133,7 @@ export const harRusmedelBy = (s: State, id: RusmedelId) => { const r = rad(id); 
 // se en motgång som kommer (varslet i motgang.ts), och synen kan bli ett tecken som i synernas rus
 export function synritSlut(s: State, tr: { id: number }, med: Person[], pr?: Person) {
   const ledare = pr && med.includes(pr) ? pr : [...med].filter(p => ageOf(p, s.now) >= ALDER.vuxen).sort((a, b) => andlighet(s, b) - andlighet(s, a))[0];
-  const id = RUSMEDEL_IDS.find(k => harRusmedelBy(s, k));
+  const id = ledare && basta(s, ledare, RUSMEDEL_IDS.filter(k => harRusmedelBy(s, k))); // det ledaren helst vill ha (steg 16.1.92)
   if (!ledare || !id) return;
   const r = iHelaForradet(() => taRusmedel(s, ledare, id, true)); // ur byns förråd
   if (!r) return;
@@ -156,6 +160,7 @@ export function rusDos(s: State, p: Person, id: RusmedelId, mangd: number, styrk
   // humöret blir starkt åt ena eller andra hållet (steg 15.6.3): oftare det glada för den som redan mår bra
   const glad = rnd(s, 'halsa', p) < clamp(SYN.gladBas + SYN.gladHumor * (moodOf(p, s.now) - 0.5), 0, 1);
   tanke(p, glad ? 'synGlad' : 'synRadd', s.now, { vad: r.bf, v: glad ? SYN.humor : -SYN.humor, tid: SYN.humorTim * HOUR });
+  smaka(p, 'm:' + r.mal, glad ? SYN.smakSyn : -SYN.smakSyn); // det glada ruset ger tycke för rusmedlet och det rädda avsmak (steg 16.1.92)
   count(s, 'rus_' + id);
   if (!rit) handelse(s, p, 'rus', undefined, r.bf); // de som ser det minns det, och där lagen förbjuder det är det ett brott (steg 15.6.5); riten är fri
   if (r.kunskap) useK(p, r.kunskap, s.now);
@@ -174,6 +179,7 @@ function forgiftad(s: State, p: Person, r: Rusmedel) {
   p.health = clamp(p.health - SYN.giftHalsa, 0, 1);
   tanke(p, 'rusGift', s.now, { vad: r.bf, v: FANGST.giftTanke, tid: FANGST.giftTankeDygn * DAY });
   if (r.kunskap) learnK(p, r.kunskap, SYN.lar, s.now);
+  smakForgiftad(p, r.mal); // avsmak för det som förgiftade (steg 16.1.92)
   log(s, `${p.name} blev förgiftad av ${r.bf}.`, 'world', [p.id]);
 }
 // raden syner i TAKTER (steg.ts): ruset går över, räknat per tid
@@ -234,7 +240,17 @@ export const rusDov = (p: Person) => Math.max(SYN.dovMin, 1 - SYN.barsarkDov * s
 // rus, när byn har något av det. Vikten för raden rusmedel i FRITID är SYN.kvall gånger lusten till rus (rusLust i rus.ts)
 export function rusmedelVal(s: State, p: Person, hemma: boolean): RusmedelId | undefined {
   if (!hemma || isLight(s.now) || ageOf(p, s.now) < ALDER.vuxen || ingetRus(s, p)) return undefined;
-  return RUSMEDEL_IDS.find(id => harRusmedel(s, p, id));
+  return basta(s, p, RUSMEDEL_IDS.filter(id => harRusmedel(s, p, id)));
+}
+// hur gärna p tar rusmedlet id (steg 16.1.92): synerna det ger, smaken för det (som upplevelserna och förgiftningen ändrar) och
+// beroendet av just det. Det högsta vinner, som i kvallsVal (vatskor.ts), med lusten för kvällen (basta)
+export const rusmedelVarde = (p: Person, id: RusmedelId) => rad(id).syn + SYN.valSmak * smakAv(p, 'm:' + rad(id).mal) + SYN.valBer * (p.ber?.[id as BeroendeId]?.v ?? 0);
+// med fler att välja på lägger lusten för kvällen till upp till SYN.valKvall till vart och ett, så att den som inte bryr sig byter
+function basta(s: State, p: Person, ids: RusmedelId[]): RusmedelId | undefined {
+  if (ids.length < 2) return ids[0];
+  let b: RusmedelId | undefined, bv = -Infinity;
+  for (const id of ids) { const v = rusmedelVarde(p, id) + SYN.valKvall * rnd(s, 'val', p); if (v > bv) { bv = v; b = id; } }
+  return b;
 }
 // på festdagen tar man det oftare i en fri by (seden Droger och rus, steg 15.6.5), och ett påbud mot det gör lusten mindre för den som lyder
 // ruset man redan har gör lusten mindre ju starkare det är (steg 16.1.88), och den beroende och festen kan väga upp det
@@ -251,5 +267,5 @@ export function rusmedelPlats(s: State, p: Person, id: RusmedelId): { x: number;
 }
 import { andlighet } from './religion';
 import { synVarsel } from './motgang';
-import { handelse } from './rykten';
+import { handelse, smaka, smakAv, smakForgiftad } from './rykten';
 import { festNu } from './kultlatt';

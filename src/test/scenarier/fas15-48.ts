@@ -177,6 +177,32 @@ SCENARIER.torrsvamprus = {
   },
 };
 
+SCENARIER.rusval = {
+  text: 'Steg 16.1.92: den som har både flugsvamp och bolmört väljer det hen helst vill ha: synerna, smaken och beroendet av just det. Den beroende av bolmört tar bolmörtsdrycken; en utan beroende tar ibland det ena och ibland det andra',
+  kor: () => {
+    const s = SIM.createState(6, START); s.now = new Date(s.now).setHours(21, 0, 0, 0);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), ber = vuxna[0]!, fri = vuxna[1]!;
+    const kruka = SIM.addTool(s, 'lerkruka_liten', ber); kruka.hos = undefined;
+    const fyll = () => { SIM.setAmount(s, 'torrflugsvamp', 5); SIM.fyllVatska(s, 'bolmortsdryck', 1, kruka); };
+    ber.ber = { bolmort: { v: 0.8, t: s.now } };
+    fyll(); const berVal = SIM.rusmedelVal(s, ber, true);
+    // den utan beroende: 60 kvällar, och ruset blir glatt eller skrämmande, så smaken ändras
+    const tog: Record<string, number> = { flugsvamp: 0, bolmort: 0 };
+    for (let i = 0; i < 60; i++) {
+      Object.assign(fri, { syn: undefined, sjuk: undefined, health: 1, ber: undefined, poisonUntil: undefined, kunskap: { flugsvamp: { v: 1, t: s.now } } }); fyll();
+      const id = SIM.rusmedelVal(s, fri, true); if (!id) continue;
+      tog[id]++; SIM.taRusmedel(s, fri, id);
+    }
+    // smaken väger: med avsmak för bolmörten tar man flugsvampen
+    Object.assign(fri, { smak: { 'm:bolmortsdryck': -1 }, ber: undefined }); fyll(); const avsmak = SIM.rusmedelVal(s, fri, true);
+    return [
+      [`den beroende av bolmört tar bolmörtsdrycken (${berVal ?? 'inget'})`, berVal === 'bolmort'],
+      [`en utan beroende tar ibland det ena och ibland det andra (flugsvamp ${tog.flugsvamp}, bolmört ${tog.bolmort} av 60)`, tog.flugsvamp > 0 && tog.bolmort > 0],
+      [`med avsmak för bolmörten tar man flugsvampen (${avsmak ?? 'inget'})`, avsmak === 'flugsvamp'],
+    ];
+  },
+};
+
 SCENARIER.rusigen = {
   text: 'Steg 16.1.88: den som har stark lust till rus kan ta en dos till medan ruset sitter i, och då kan förgiftningen av för stor mängd hända i byn. Ruset man har gör lusten mindre; en beroende tar ibland en andra dos på kvällen och några förgiftas, en utan beroende tar sällan en andra',
   kor: () => {
