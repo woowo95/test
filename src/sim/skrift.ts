@@ -220,7 +220,7 @@ export function runstenKlar(s: State, p: Person, t: Task) {
   s.byggV = (s.byggV ?? 0) + 1;
   count(s, 'runsten'); count(s, 'runsten_' + l.slag); if (bild) { count(s, 'bildsten'); if (l.motiv) count(s, 'bildsten_' + l.motiv); }
   handelse(s, p, 'skrev', undefined, 'en runsten'); if (l.slag === 'minne') tanke(p, 'resteMinnessten', s.now, { namn: l.om.namn }); else tanke(p, l.slag === 'helig' ? 'ristadeHeliga' : l.lag ? 'ristadeLag' : 'resteBedrift', s.now);
-  const rad = l.slag === 'minne' ? `${p.name} reste en runsten efter ${l.om.namn}.` : l.lag ? `${p.name} ristade lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? `${p.name} ristade de heliga kvädena (${l.om.namn.toLowerCase()}) på en sten.` : l.om.id === p.id ? `${p.name} reste en bildsten om ${l.motiv && l.motiv !== 'strid' ? BILDMOTIV[l.motiv].namn.toLowerCase() : 'sin bedrift'}.` : `${p.name} reste en bildsten om ${l.om.namn}.`;
+  const rad = l.slag === 'minne' ? `${p.name} reste en runsten efter ${l.om.namn}.` : l.lag ? `${p.name} ristade lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? `${p.name} ristade de heliga kvädena (${l.om.namn.toLowerCase()}) på en sten.` : `${p.name} reste en bildsten om ${bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift')}.`;
   log(s, rad, 'rel', [p.id]); notis(s, 'runsten', rad, [p.id], { x, y }); kronika(s, rad, 'runsten');
 }
 
@@ -272,7 +272,10 @@ function skriftBorta(s: State) {
   if (nu.length || forr.length) s.skriftSedda = nu;
 }
 // i rutan som visas vid ett tryck: runorna överst och texten på svenska under
-export const runstenRubrik = (r: Runsten) => r.lag ? `Lagstenen (${LAGAR[r.lag.id]?.namn.toLowerCase() ?? 'lagen'})` : r.slag === 'minne' ? `Stenen efter ${r.om.namn}` : r.slag === 'helig' ? `Den heliga stenen (${r.om.namn.toLowerCase()})` : `${gen(r.av.namn)} ${r.bild ? 'bildsten' : 'sten'}`;
+// vad bildstenen visar (steg 16.1.22): motivet om det är något annat än en strid, annars den som avbildas; egen = orden när ristaren avbildar sig själv
+export const bildstenOm = (r: { motiv?: BildMotivId; om: { id: number; namn: string }; av: { id: number } }, egen: string) =>
+  r.motiv && r.motiv !== 'strid' ? BILDMOTIV[r.motiv].namn.toLowerCase() : r.om.id === r.av.id ? egen : r.om.namn;
+export const runstenRubrik = (r: Runsten) => r.lag ? `Lagstenen (${LAGAR[r.lag.id]?.namn.toLowerCase() ?? 'lagen'})` : r.slag === 'minne' ? `Stenen efter ${r.om.namn}` : r.slag === 'helig' ? `Den heliga stenen (${r.om.namn.toLowerCase()})` : r.bild ? `${gen(r.av.namn)} bildsten om ${bildstenOm(r, 'en bedrift')}` : `${gen(r.av.namn)} sten`;
 // trons heliga stenar (fliken Religion)
 export const heligaStenar = (s: State, tr: Tro) => (s.runstenar ?? []).filter(r => r.slag === 'helig' && r.tro === tr.id);
 

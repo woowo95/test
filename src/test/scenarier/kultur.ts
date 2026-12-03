@@ -801,6 +801,11 @@ SCENARIER.bildyta = {
       ['en fin kniv får ingen bild, och den fina sköldens berättelse är bara bilden', !kniv.ber?.mo && !ber.includes('mästerverk')],
       [`den döda på skölden bleknar långsammare: säkerheten ${med.toFixed(2)} mot ${utan.toFixed(2)} efter fem dygn`, med > utan],
       [`en sten om en händelse är en bildsten (${r ? SIM.runstenRubrik(r) : 'ingen sten'}: "${r?.text}")`, !!r && r.slag === 'handelse' && r.bild === 1 && r.runor === '' && /^Stenen visar /.test(r.text) && SIM.runstenRubrik(r).includes('bildsten')],
+      (() => { // två bildstenar med olika motiv får olika rubrik (steg 16.1.22)
+        const bas = { id: 0, x: 0, y: 0, t: 0, slag: 'handelse' as const, av: { id: 1, namn: 'Kagmund' }, om: { id: 1, namn: 'Kagmund' }, bild: 1 as const, text: '', runor: '' };
+        const a = SIM.runstenRubrik({ ...bas, motiv: 'uppfinning' } as SIM.Runsten), b = SIM.runstenRubrik({ ...bas, motiv: 'resa' } as SIM.Runsten), c = SIM.runstenRubrik({ ...bas, om: { id: 2, namn: 'Tora' } } as SIM.Runsten);
+        return [`bildstenarnas rubriker säger motivet: ${a}; ${b}; ${c}`, a !== b && a === 'Kagmunds bildsten om en uppfinning' && c === 'Kagmunds bildsten om Tora'] as [string, boolean];
+      })(),
     ];
   },
 };

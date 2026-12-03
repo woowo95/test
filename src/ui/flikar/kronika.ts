@@ -56,14 +56,14 @@ const STADIER: { id: SkriftStadium; namn: string; ikon: string; tecken: string }
   { id: 'sten', namn: 'Runstenar', ikon: 'huggen_sten', tecken: '🪨' }, { id: 'pergament', namn: 'Blad', ikon: 'blad', tecken: '📜' }, { id: 'bok', namn: 'Böcker', ikon: 'bok', tecken: '📜' }];
 function skriftHtml() {
   const alla = skriftLista(s), lista = val.stad ? alla.filter(r => r.stadium === val.stad) : alla;
-  const knappar = STADIER.map(d => `<button type="button" data-kstad="${d.id}" aria-pressed="${d.id === val.stad}" title="${d.namn}" aria-label="${d.namn}">${tecknet(d.ikon, d.tecken, 16)}</button>`).join('');
+  const knappar = delRad('data-kstad', STADIER.map(d => ({ id: d.id, tecken: tecknet(d.ikon, d.tecken, 16), namn: d.namn })), val.stad ?? ''); // som de andra delraderna (steg 16.1.22)
   const rad = (r: ReturnType<typeof skriftLista>[number]) => {
     const d = STADIER.find(x => x.id === r.stadium)!, oppen = val.skrift === r.id;
     const plats = r.x !== undefined ? `<button type="button" class="lank" data-kplats="${r.x},${r.y}" title="Visa platsen på kartan">${esc(r.plats)}</button>` : esc(r.plats);
     const text = !oppen ? '' : `<div class="skrifttext">${r.runor ? `<p class="runor">${esc(r.runor)}</p>` : ''}<p>${esc(r.text)}</p>${r.delar?.length ? `<ol class="bokdelar">${r.delar.map(k => `<li>${kvMark(k) ?? ''}<b>${esc(k.titel)}</b>: ${esc(k.text)}</li>`).join('')}</ol>` : ''}</div>`;
     return `<li class="skriftrad"><button type="button" class="falla" data-kskrift="${r.id}" aria-expanded="${oppen}" title="${esc(r.titel)}">${tecknet(r.ikon ?? d.ikon, d.tecken, 16)}${kvMark(r) ?? ''} ${esc(r.titel)}</button> <span class="muted small">${plats}</span>${text}</li>`;
   };
-  return `<div class="pdelar kstad" role="toolbar" aria-label="Stadium">${knappar}</div><h4 class="kar">Skrifter i byn</h4>${lista.length ? `<ul class="skriftlista">${lista.map(rad).join('')}</ul>` : '<p class="muted">Inga skrifter här än.</p>'}`;
+  return `${knappar}<h4 class="kar">Skrifter i byn</h4>${lista.length ? `<ul class="skriftlista">${lista.map(rad).join('')}</ul>` : '<p class="muted">Inga skrifter här än.</p>'}`;
 }
 export const kronika: Flik = {
   namn: 'Krönika',
