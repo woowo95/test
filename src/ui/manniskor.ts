@@ -265,11 +265,14 @@ function markOf(p: Person): string | undefined {
 // pratbubblan (steg 3.10.3): samma ruta som arbetssymbolerna, med pratbubblan i pixlar eller ämnets symbol (ikon, steg 3.9.5).
 // Kanten följer samtalet och relationen: rött gräl, rosa flirt eller kärlek, guld berättelse, grönt vänner, mörkrött ovänner
 const PRAT_FARG = fargTal(farg('ben', 3)), PRAT_KANT = fargTal(farg('kol', 2)); // pratbubblans ljusa botten och mörka kant
+// symbolerna och pratbubblorna över huvudena i bilden (steg 16.1.30): de små namnen ställs aldrig ovanpå dem (synligaSkyltar)
+const symbolRutor: { x: number; y: number; w: number; h: number }[] = [];
 function pratRuta(x: number, top: number, bob: number, kind: string | undefined, rel: 'karlek' | 'van' | 'ovan' | 'neutral', ikon?: string) {
   const kant = kind === 'gräl' ? fargTal(farg('rost', 2)) : kind === 'flirt' ? fargTal(farg('rost', 3)) : kind === 'berättelse' ? fargTal(farg('senap', 3))
     : rel === 'karlek' ? fargTal(farg('rost', 3)) : rel === 'ovan' ? fargTal(farg('rost', 1)) : rel === 'van' ? fargTal(farg('oliv', 2)) : undefined;
   // en ljus, rundad pratbubbla med en spets ner mot den som pratar, så att den inte ser ut som arbetets mörka ruta (steg 4.5.6.9)
   const y0 = top + bob, linje = kant ?? PRAT_KANT, b = kant !== undefined ? 1.2 : 0.8;
+  symbolRutor.push({ x: x - 6, y: y0 - 6, w: 12, h: 15 }); // bubblan med spetsen
   // en enda storlek, den lilla (steg 9.2.10): tecknet i 8 punkter. Ett ämne har sin egen symbol i 8 punkter (amneIkon), och en
   // bild som är större än 8 punkter visas som det vanliga tecknet, så att inget ritas i halv storlek
   const k = ikon && hasIcon(ikon) && (iconCanvas(ikon).width || 8) <= 8 ? ikon : 'a_prata';
@@ -507,6 +510,7 @@ export function drawPeople(t: number) {
       bar(mal, x + dx * f, y + dy * f, 4.8);
     }
   }
+  symbolRutor.length = 0; // bildens symboler och bubblor räknas från början
   ritaRovarna(skugga);
   for (const [id, sp] of figurer) if (!sedd.has(id)) { sp.destroy(); figurer.delete(id); }
   // pågående samtal och symboler
@@ -545,11 +549,12 @@ export function drawPeople(t: number) {
       const bob = Math.sin(t / 500 + p.id) * 0.6;
       bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(x - 5, top - 5 + bob, 10, 10, 3).endFill();
       markIcons.add(m, x - 4, top - 4 + bob, 8 / iconCanvas(m).width);
+      symbolRutor.push({ x: x - 5, y: top - 6, w: 10, h: 11 }); // så att guppet ryms
     }
   }
   markIcons.end();
   let n = 0;
-  const stora = new Set<number>(), upptaget: { x: number; y: number; w: number; h: number }[] = [];
+  const stora = new Set<number>(), upptaget: { x: number; y: number; w: number; h: number }[] = [...symbolRutor]; // namnen täcker inga symboler eller bubblor (steg 16.1.30)
   rollIkoner.start();
   for (const p of [byId(s, ui.selected)]) { // bara den valda har sitt stora namn; den under musen behåller sin lilla skylt (steg 16.1.7)
     if (!p || !paKartan(p)) continue; // den som är borta från byn (steg 11.2.3) har inget namn på kartan

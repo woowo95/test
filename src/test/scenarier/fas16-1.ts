@@ -8,6 +8,7 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst } from '../../ui/rulla';
+import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
 import { egAndel } from '../../ui/djurskala';
 import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
@@ -295,5 +296,19 @@ SCENARIER.flyrlangt = {
       ok &&= SIM.isForest(s, y * SIM.W + x) && d >= 10 && !SIM.bitAt(s, x, y);
     }
     return [[`den som flyr går till skogen långt utanför byn (${(s.hus ?? []).length} hus; ${utfall.join(', ')})`, ok && nFly >= 4]];
+  },
+};
+
+SCENARIER.namntacker = {
+  text: 'Steg 16.1.30: ett litet namn under fötterna täcker aldrig symbolen eller pratbubblan över en grannes huvud; det göms då, som när två namn krockar. Symbolernas och bubblornas rutor läggs i upptaget innan synligaSkyltar',
+  kor: () => {
+    const k = (): Skylt[] => [{ id: 1, x: 100, y: skyltUnder(100), w: 20 }];
+    const fri = synligaSkyltar(k(), 4), ruta = { x: 100 - 5, y: skyltUnder(100) - 4, w: 10, h: 11 }; // en grannes symbol där namnet står
+    const gomd = synligaSkyltar(k(), 4, [ruta]);
+    const src = readFileSync(new URL('../../ui/manniskor.ts', import.meta.url), 'utf8');
+    return [
+      [`namnet syns när platsen är fri (${fri.size}) och göms under en symbol (${gomd.size})`, fri.has(1) && !gomd.has(1)],
+      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: x - 6, y: y0 - 6, w: 12, h: 15 \}\)/.test(src) && /symbolRutor\.push\(\{ x: x - 5, y: top - 6, w: 10, h: 11 \}\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
+    ];
   },
 };
