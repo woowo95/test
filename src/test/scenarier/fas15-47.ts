@@ -141,7 +141,7 @@ const mk = (id: number, sida: 0 | 1, vapen: SIM.Vapen, o: Partial<K> = {}, st: P
 const stridar = (avsikt: SIM.Avsikt, k: K[], n: number, fro = 5) => Array.from({ length: n }, (_, i) => SIM.stridTillSlut(SIM.nyStrid({ avsikt, w: 20, h: 14, kampar: k }, i * 7919 + fro)));
 SCENARIER.merkesman = {
   lang: true,
-  text: 'Steg 15.5.13: att bära banret är en roll i striden, och banret ger mod 0,1 till dem på bärarens sida inom 8 rutor, i registret MODGIVARE. Faller bäraren sjunker sidans mod, och den som tar upp det ger modet tillbaka och får anseende. Tre mot tre 200 gånger: sidan med ett baner flyr mer sällan, och modet sjunker när bäraren faller',
+  text: 'Steg 15.5.13: att bära banret är en roll i striden, och banret ger mod 0,1 till dem på bärarens sida inom 8 rutor, i registret MODGIVARE. Faller bäraren sjunker sidans mod, och den som tar upp det ger modet tillbaka och får anseende. Tre mot tre 200 gånger: sidan med ett baner flyr mer sällan, och modet sjunker när bäraren faller. Banret faller på samma sätt när bäraren ger upp (steg 16.1.81)',
   kor: () => {
     const tre = (baner: boolean): K[] => [
       mk(1, 0, 'kniv', { y: 5, ...(baner ? { baner: 0 as const } : {}) }, { mod: 6 }), mk(2, 0, 'kniv', { y: 7 }, { mod: 6 }), mk(3, 0, 'kniv', { y: 9 }, { mod: 6 }),
@@ -161,6 +161,17 @@ SCENARIER.merkesman = {
     const efterFall = nara.kampar.find(k => k.id === 3)!.modNu;
     for (let i = 0; i < 40 && !nara.logg.some(r => r.h === 'banerUpp'); i++) SIM.stridSteg(nara);
     const tog = nara.kampar.find(k => k.baner === 0), tillbaka = nara.kampar.find(k => k.id === 3)!.modNu - efterFall;
+    // bäraren ger upp (steg 16.1.81): banret faller som när hen faller, modet sjunker lika mycket och kommer tillbaka när en vän tar upp det
+    const gerStrid = (baner: boolean) => SIM.nyStrid({ avsikt: 'kuva', w: 30, h: 14, kampar: [mk(1, 0, 'kniv', { x: 5, y: 7, ...(baner ? { baner: 0 as const } : {}) }), mk(2, 0, 'kniv', { x: 5, y: 8 }), mk(3, 0, 'kniv', { x: 5, y: 10 }), mk(4, 1, 'kniv', { x: 28, y: 7 }), mk(5, 1, 'kniv', { x: 28, y: 9 })] }, 11);
+    const gm = gerStrid(true), gu = gerStrid(false);
+    for (const x of [gm, gu]) { x.kampar.find(k => k.id === 1)!.modNu = -1; SIM.stridSteg(x); }
+    const fm = gerStrid(true), fu = gerStrid(false);
+    for (const x of [fm, fu]) { x.kampar.find(k => k.id === 1)!.blod = 0; SIM.stridSteg(x); }
+    const fallSjunk = fu.kampar.find(k => k.id === 3)!.modNu - fm.kampar.find(k => k.id === 3)!.modNu;
+    const gav = gm.kampar.find(k => k.id === 1)!.lage === 'ger', gerFaller = gm.logg.some(r => r.h === 'banerFaller' && r.a === 1);
+    const gerSjunk = gu.kampar.find(k => k.id === 3)!.modNu - gm.kampar.find(k => k.id === 3)!.modNu, gerEfter = gm.kampar.find(k => k.id === 3)!.modNu;
+    for (let i = 0; i < 40 && !gm.logg.some(r => r.h === 'banerUpp'); i++) SIM.stridSteg(gm);
+    const gerTog = gm.kampar.find(k => k.baner === 0 && k.id !== 1), gerTillbaka = gm.kampar.find(k => k.id === 3)!.modNu - gerEfter;
     // på kartan: den bybo som är bäst att bära banret och står nära tar det med sig, och har det i handen i striden
     const s = SIM.cloneState(testBy(10));
     s.ting = (s.ting ?? []).filter(t => t.k !== 'baner');
@@ -170,6 +181,13 @@ SCENARIER.merkesman = {
     for (const f of SIM.STRIDSTART) f(s, 'skada', [vuxna, []], { typ: 'rovare', egen: true, flock: 0 } as SIM.Efter);
     const bast = [...vuxna].sort((x, y) => SIM.merkesVarde(s, y) - SIM.merkesVarde(s, x) || x.id - y.id)[0];
     const bar = vuxna.find(p => p.id === b.hos), kb = bar && SIM.personKampe(s, bar, 1, 0, bar.x, bar.y);
+    // på kartan ger bäraren upp: tinget ligger på marken och bärs vidare av den som tog upp det (stridens rader genom STRIDLOGG)
+    const kart = SIM.cloneState(s), kb2 = SIM.banerOf(kart).find(t => t.id === b.id)!, kv = SIM.living(kart).filter(p => vuxna.some(q => q.id === p.id));
+    const g = { id: 1, st: { ...gm, kampar: gm.kampar.map(k => ({ ...k, pid: k.id <= 3 ? kv[k.id - 1]?.id : undefined })) }, orsak: 'slagsmal', t0: kart.now, rest: 0 } as unknown as SIM.KartStrid;
+    kb2.hos = kv[0]?.id;
+    let pamark = false;
+    for (const r of gm.logg) if (r.h === 'banerFaller' || r.h === 'banerUpp') { SIM.STRIDLOGG[r.h]!(kart, g, r); if (r.h === 'banerFaller') pamark = kb2.hos === undefined && kb2.x !== undefined; }
+    const kartTog = gerTog && kv[gerTog.id - 1];
     // ett gäng från en by i världen har sin bys baner med sig
     const vl = s.varld!, rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
     SIM.rovarnaKommer(s, 3, true, undefined, undefined, rad);
@@ -183,6 +201,9 @@ SCENARIER.merkesman = {
       [`en vän bredvid tar upp banret (${tog?.namn ?? 'ingen'}) och ger de andra modet tillbaka (${tillbaka.toFixed(2)})`, tog?.id === 2 && tillbaka >= SIM.MODTAL.banerFaller - 0.05],
       [`fienden går mot banret: bäraren träffas oftare än de andra (${traffad(med).toFixed(2)} mot ${traffad(utan).toFixed(2)} per träff på de två andra)`, traffad(med) > traffad(utan)],
       [`den bästa bybon nära banret tar det med sig (${bar?.name ?? 'ingen'}, bäst: ${bast.name})`, !!bar && bar.id === bast.id],
+      [`bäraren som ger upp tappar banret (${gav ? 'gav upp' : 'gav inte upp'}): raden banerFaller finns och modet sjunker lika mycket som när hen faller (${gerSjunk.toFixed(2)} och ${fallSjunk.toFixed(2)})`, gav && gerFaller && gerSjunk > 0.05 && Math.abs(gerSjunk - fallSjunk) < 0.01],
+      [`en vän tar upp det (${gerTog?.namn ?? 'ingen'}) och modet kommer tillbaka (${gerTillbaka.toFixed(2)})`, !!gerTog && gerTillbaka >= gerSjunk - 0.01],
+      [`på kartan ligger tinget på marken och bärs vidare av den som tog det (${kartTog?.name ?? 'ingen'})`, pamark && !!kartTog && kb2.hos === kartTog.id],
       [`bäraren har banret i handen och ingen sköld (baner ${kb?.baner}, sköld ${kb?.skold ?? 'ingen'})`, kb?.baner === 0 && !kb.skold],
       [`gänget från ${rad.namn} har sin bys baner med sig (${gb?.flagga ? SIM.flaggText(gb.flagga) : 'inget'}), och den som bär det är merkesman`, !!gb && SIM.flaggNyckel(gb.flagga!) === SIM.flaggNyckel(SIM.radFlagga(vl, rad)) && krb?.baner === 1],
     ];

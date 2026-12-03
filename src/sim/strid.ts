@@ -869,9 +869,9 @@ function falla(st: Strid, k: Kampe, h: 'nere' | 'dod' | 'ger' | 'flykt', rad: Ha
   varld?.fall?.(k, h); // på kartan är den som dör död direkt (steg 10.1.4)
   // när en faller eller flyr sjunker modet hos de andra på samma sida (steg 3.7.1 och B.23)
   const mg = modRad(k); // den som gav mod (MODGIVARE, steg 15.5.10)
-  if (h === 'nere' || h === 'dod' || h === 'flykt') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= (STRID.modVan + (mg && h !== 'flykt' ? mg.faller() : 0)) * modFall(v);
+  if (h === 'nere' || h === 'dod' || h === 'flykt') for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= (STRID.modVan + (mg?.faller && h !== 'flykt' ? mg.faller() : 0)) * modFall(v);
   if (mg?.h && (h === 'nere' || h === 'dod') && !AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: mg.h, a: k.id }); // steg 3.7.12
-  if (k.baner !== undefined && h !== 'flykt') tappaBaner(st, k, mg?.h !== 'banerFaller'); // den som faller eller ger upp tappar banret; den som flyr tar det med sig (steg 15.5.13)
+  if (k.baner !== undefined && h !== 'flykt') tappaBaner(st, k); // den som faller eller ger upp tappar banret; den som flyr tar det med sig (steg 15.5.13)
 }
 // någon går emellan (steg 10.1.4): de som står slutar slåss, och striden tar slut utan vinnare
 export function skilj(st: Strid) { for (const k of st.kampar) if (iStrid(k)) { k.lage = 'ger'; k.mal = undefined; st.logg.push({ t: st.t, h: 'skild', a: k.id }); } }
@@ -1183,9 +1183,11 @@ function hamtaSteg(st: Strid, k: Kampe, dt: number): boolean {
 // Den som bär banret håller det i ena handen (ingen sköld) och ger mod genom raden baner i MODGIVARE. Faller hen eller ger upp
 // blir banret en sak på marken (Strid.banret), och modet sjunker för sidan (raden banerFaller). Den som står närmast och inte
 // har en fiende närmare än banret tar upp det: en på samma sida bär det vidare och ger de andra modet tillbaka, en fiende tar det
-function tappaBaner(st: Strid, k: Kampe, logga: boolean) {
+// Varje gång banret tappas (bäraren faller, dör eller ger upp) sjunker modet för hens sida lika mycket (steg 16.1.81)
+function tappaBaner(st: Strid, k: Kampe) {
   (st.banret ??= []).push({ x: k.x, y: k.y, sida: k.baner! });
-  if (logga && !AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: 'banerFaller', a: k.id });
+  if (k.baner === k.sida) for (const v of st.kampar) if (v.sida === k.sida && v !== k && iStrid(v)) v.modNu -= MODTAL.banerFaller * modFall(v);
+  if (!AVS[st.avsikt].lek) st.logg.push({ t: st.t, h: 'banerFaller', a: k.id });
   k.baner = undefined;
 }
 function banerSteg(st: Strid, k: Kampe, dt: number): boolean {
@@ -1256,11 +1258,11 @@ export const MODTAL = balans('modgivare', {
   banerMal: 1.5, // fienden går gärna mot den som bär banret: hen väljs som om hen stod så här många rutor närmare
 });
 interface Ger { k: Kampe; mod: number; rack?: number; sjalv?: true }
-export interface ModgivareDef { namn: string; ar: (k: Kampe) => boolean; mod: (k: Kampe) => number; rack?: () => number; sjalv?: true; faller: () => number; h?: Handelse }
+export interface ModgivareDef { namn: string; ar: (k: Kampe) => boolean; mod: (k: Kampe) => number; rack?: () => number; sjalv?: true; faller?: () => number; h?: Handelse } // utan faller och h har raden sitt fall på ett eget ställe (banret i tappaBaner, steg 16.1.81)
 export const MODGIVARE: Record<string, ModgivareDef> = {
   ledare: { namn: 'Ledaren', ar: k => !!k.ledare, mod: k => k.ledare === 'fram' ? STRID.ledFram : STRID.ledBak, sjalv: true, faller: () => STRID.ledFaller, h: 'ledareFaller' }, // steg 3.7.12
   hersir: { namn: 'Hersiren', ar: k => !!k.hersir, mod: () => MODTAL.hersir, rack: () => MODTAL.hersirRack, faller: () => MODTAL.hersirFaller, h: 'hersirFaller' }, // steg 15.5.10
-  baner: { namn: 'Banret', ar: k => k.baner !== undefined && k.baner === k.sida, mod: () => MODTAL.baner, rack: () => MODTAL.banerRack, faller: () => MODTAL.banerFaller, h: 'banerFaller' }, // merkesmannen (steg 15.5.13)
+  baner: { namn: 'Banret', ar: k => k.baner !== undefined && k.baner === k.sida, mod: () => MODTAL.baner, rack: () => MODTAL.banerRack }, // merkesmannen (steg 15.5.13); fallet står i tappaBaner (steg 16.1.81)
 };
 const MG = MODGIVARE;
 export const MODGIVARE_LIST = Object.keys(MODGIVARE);
