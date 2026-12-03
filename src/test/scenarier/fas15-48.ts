@@ -203,6 +203,28 @@ SCENARIER.rusval = {
   },
 };
 
+SCENARIER.bolmortol = {
+  text: 'Steg 16.1.93: en by som brygger öl vill ha bolmörtsöl och samlar bolmört till det, också utan örtkök. Målet för bolmörtsölet frågar efter tekniken öl, och bolmörtens mål gäller för den som kan örtköket eller ölet',
+  kor: () => {
+    const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    for (const q of SIM.living(s)) if (q.tek) { delete q.tek.ortkok; delete q.tek.ol; }
+    const utan = SIM.MATERIALMAL.bolmortsol.min(s);
+    p.tek = { ...(p.tek ?? {}), bryggkar: 1, ol: 1 };
+    const kan = SIM.living(s).some(q => SIM.knows(q, 'ortkok'));
+    const olMal = SIM.MATERIALMAL.bolmortsol.min(s), bolmortMal = SIM.MATERIALMAL.bolmort.min(s), dryckMal = SIM.MATERIALMAL.bolmortsdryck.min(s);
+    const kar = { id: 997, k: 'bryggkar', x: 3, y: 3, kvar: 0 } as SIM.Station; s.stationer = [...(s.stationer ?? []), kar];
+    SIM.setAmount(s, 'malt', 4); SIM.setAmount(s, 'rolleka', 0); SIM.setAmount(s, 'bolmort', 0);
+    const utanBolmort = SIM.bryggVal(s, p, { utanVatten: true });
+    SIM.setAmount(s, 'bolmort', 1);
+    const med = SIM.bryggVal(s, p, { utanVatten: true });
+    return [
+      [`utan ölet vill byn inget bolmörtsöl (${utan})`, utan === 0],
+      [`med ölet men utan örtkök (${kan ? 'någon kan örtköket' : 'ingen kan örtköket'}) har bolmörtsölet ett mål (${olMal}) och bolmörten ett (${bolmortMal}), men inte drycken (${dryckMal})`, !kan && olMal > 0 && bolmortMal > 0 && dryckMal === 0],
+      [`utan bolmört bryggs inget bolmörtsöl (${utanBolmort?.v ?? 'inget'}), med bolmörten bryggs det (${med?.act ?? 'inget'} ${med?.v ?? ''})`, utanBolmort?.v !== 'bolmortsol' && med?.act === 'brygga' && med.v === 'bolmortsol'],
+    ];
+  },
+};
+
 SCENARIER.rusigen = {
   text: 'Steg 16.1.88: den som har stark lust till rus kan ta en dos till medan ruset sitter i, och då kan förgiftningen av för stor mängd hända i byn. Ruset man har gör lusten mindre; en beroende tar ibland en andra dos på kvällen och några förgiftas, en utan beroende tar sällan en andra',
   kor: () => {
