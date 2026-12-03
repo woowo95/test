@@ -1135,3 +1135,20 @@ SCENARIER.banerskam = {
     ];
   },
 };
+
+SCENARIER.byandel = {
+  text: 'Steg 16.1.138: byns del av det man skaffar märks ända tills skatten kommer. En by med en rikedom kring 900 och utan skattelag ger byn en del av det den samlar, och med skattelagen ger den inget',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10, b => SIM.rikedom(b) >= 600 && SIM.rikedom(b) <= 1200 && !SIM.lagGaller(b, 'skatt')));
+    const st = SIM.styreAv(s), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    st.lagar = (st.lagar ?? []).filter(x => x.id !== 'skatt');
+    s.seder.v.gemenskap = 0; // utan sedens tillägg: bara rikedomen räknas
+    SIM.stepDelning(s); const utan = s.delning!.andel, egenUtan = SIM.egenGrans(s, p);
+    st.lagar.push({ id: 'skatt', t: s.now, straff: SIM.LAGAR.skatt.straff, av: p.id, om: '' });
+    SIM.stepDelning(s); const med = s.delning!.andel, egenMed = SIM.egenGrans(s, p);
+    return [
+      [`utan skattelag går en del av det man skaffar till byn (andelen ${utan.toFixed(2)} vid rikedomen ${SIM.rikedom(s).toFixed(0)}), och var och en behåller mindre själv (${egenUtan.toFixed(1)})`, utan >= 0.3 && egenUtan < egenMed],
+      [`med skattelagen ger byn inget (andelen ${med.toFixed(2)}), och var och en behåller allt (${egenMed.toFixed(1)})`, med === 0],
+    ];
+  },
+};

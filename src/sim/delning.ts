@@ -21,7 +21,7 @@ export interface Delning { andel: number }
 // Balanstalet (regel 8)
 export const DELNING = balans('delning', {
   sed: 0.3, // så mycket seden Sammanhållning – Självförsörjning flyttar andelen (steg 10.5.1)
-  rik: 600, // så rik är byn när ingen längre ger något av det de skaffar till byn (ungefär arbetstimmar, varde.ts)
+  rik: 3000, // så rik är byn när ingen längre ger något av det de skaffar till byn (ungefär arbetstimmar, varde.ts). Testbyarna får skattelagen vid en rikedom på 800–1 800, och byns del ska märkas ända dit (steg 16.1.138)
 });
 
 // hur stor del av det nya som går till byn: allt i en by utan något, inget i en rik by, och jämnt mindre däremellan
