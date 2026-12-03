@@ -364,6 +364,15 @@ export function radBesoker(vl: Varlden, radNr_: number | undefined, nr: number) 
   const b = r.besokt ??= [];
   if (!b.includes(nr)) b.push(nr);
 }
+// den resande byn r hör om platserna utan folk som målbyn mot känner (steg 16.1.113): när en färd kommer fram och när en
+// handlare når huvudbyn. Ryktena ligger i r.hort, högst ORT.max, där de äldsta går först
+export function radHor(vl: Varlden, r: VarldRad, mot: VarldRad) {
+  for (const q of vl.platser ?? []) {
+    if ((LANDMARKEN[q.k] as LandmarkDef).folk || radKanner(vl, r, q.nr) !== undefined || radKanner(vl, mot, q.nr) === undefined) continue;
+    const h = r.hort ??= [];
+    h.push(q.nr); if (h.length > ORT.max) h.shift();
+  }
+}
 export function radKanner(vl: Varlden, r: VarldRad, nr: number): number | undefined {
   const egen = byPlats(vl, r.nr);
   if (!egen) return undefined;
@@ -378,6 +387,7 @@ export function radKanner(vl: Varlden, r: VarldRad, nr: number): number | undefi
   const nara = (h: { x: number; y: number } | undefined) => !!h && Math.hypot(q.x - h.x, q.y - h.y) <= ORT.narDygn * VARLD.gangPerDygn;
   if (nara(egen)) return O_KANT;
   if (g.some(x => nara(varldPlatsNr(vl, x.nr)))) return O_RYKTE;
+  if (r.hort?.includes(nr)) return O_RYKTE; // det byns färder hört (steg 16.1.113)
   return undefined;
 }
 
@@ -388,7 +398,7 @@ export function radKanner(vl: Varlden, r: VarldRad, nr: number): number | undefi
 // de platser raden r kan känna (kodgenomgången, fynd 269): den egna, de besökta, grannarna och grannarnas grannar, i den
 // ordningen; radKanner ger nivån för var och en. Säkerheten är en gästs: besökt säkert, känt och rykte efter ORT
 export function radensPlatser(vl: Varlden, r: VarldRad): Set<number> {
-  const egen = byPlats(vl, r.nr), nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? [])] : []);
+  const egen = byPlats(vl, r.nr), nr = new Set<number>(egen ? [egen.nr, ...(r.besokt ?? []), ...(r.hort ?? [])] : []);
   for (const x of egen?.grannar ?? []) { nr.add(x.nr); for (const y of varldPlatsNr(vl, x.nr)?.grannar ?? []) nr.add(y.nr); }
   return nr;
 }

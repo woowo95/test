@@ -789,3 +789,26 @@ SCENARIER.gruvvatten = {
     ];
   },
 };
+
+SCENARIER.hortplats = {
+  text: 'Steg 16.1.113: den som reser hör om platserna där färden kommer fram. By A, som inte känner en plats utan folk (en gruva när det finns en), skickar en handelsfärd till by B, som känner den. När färden kommit fram känner A platsen som ett rykte, och en by utan färder känner den inte',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const byar = vl.rader!.filter(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].folk);
+    const tomma = (vl.platser ?? []).filter(q => !(SIM.LANDMARKEN[q.k] as SIM.LandmarkDef).folk).sort((a, b) => (b.k === 'silvergruva' ? 1 : 0) - (a.k === 'silvergruva' ? 1 : 0));
+    let hitta: { a: SIM.VarldRad; b: SIM.VarldRad; c: SIM.VarldRad; q: SIM.VarldPlats } | undefined;
+    for (const q of tomma) {
+      const vet = byar.filter(x => SIM.radKanner(vl, x, q.nr) !== undefined), inte = byar.filter(x => SIM.radKanner(vl, x, q.nr) === undefined);
+      if (vet.length && inte.length > 1) { hitta = { a: inte[0]!, b: vet[0]!, c: inte[1]!, q }; break; }
+    }
+    if (!hitta) return [['en plats som en by känner och två inte', false]];
+    const { a, b, c, q } = hitta;
+    const f = { id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: a.nr, till: b.nr, g: 'virke', n: 2, t0: s.now, t1: s.now + SIM.HOUR } as SIM.RadFard;
+    (vl.farder ??= []).push(f); SIM.fardFramme(s, vl, f, f.t1);
+    return [
+      [`${a.namn} känner ${q.k} som ett rykte sedan handelsfärden till ${b.namn} kom fram`, SIM.radKanner(vl, a, q.nr) === SIM.O_RYKTE && SIM.radensPlatser(vl, a).has(q.nr)],
+      [`${c.namn}, utan färder, känner den inte`, SIM.radKanner(vl, c, q.nr) === undefined],
+      [`ryktena har taket ORT.max (${a.hort?.length ?? 0} ≤ ${SIM.ORT.max})`, (a.hort?.length ?? 0) <= SIM.ORT.max],
+    ];
+  },
+};

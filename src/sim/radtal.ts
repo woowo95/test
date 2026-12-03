@@ -61,6 +61,7 @@ export interface VarldRad {
   svalt?: number; // senaste svälten (steg 11.3.2, rad.ts)
   kvar?: Record<string, number>; kvarT?: number; // det som finns kvar i en ruin, i hela saker (steg 11.3.8, byflytt.ts), och när det räknades (vittringen, steg 11.8.2)
   besokt?: number[]; // platserna byns sällskap och handlare besökt (steg 11.4.10, ort.ts)
+  hort?: number[]; // platserna utan folk som byns färder hört om där de kom fram, äldst först (steg 16.1.113, ort.ts)
   hist?: import('./ort').RadBild[]; // byns tal sparade glest, de senaste tätt (steg 11.4.8, ort.ts)
   varor?: Partial<Record<string, number>>; hus?: number; // rikedomen: tillgången per varugrupp utom maten, och husen (steg 11.6.3, priser.ts)
   egen?: Record<string, number>; // de saker vars pris avviker från gruppen: sakens eget påslag (steg 11.6.3, priser.ts)

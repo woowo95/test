@@ -21,7 +21,7 @@
 // (`twineRope` med `vill`) eller göra ett redskap av slaget (`handelTask` i redskap.ts; `Task.handel`, så att
 // `borjaTool` gör just det slaget). Scenariot `handelsvaror`
 import { bestamd, han, heltOrd, honom, stor, tal } from './ord';
-import { gastensPlatser, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker } from './ort';
+import { gastensPlatser, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
 import { SKRIFT } from './skriftTal';
 import { NORMAL } from './kvalitet';
 import { byPlats } from './landmarken';
@@ -402,7 +402,7 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   s.people.push(hpers);
   gastTillbaka(s, hpers); // samma person som förra gången, om hen varit här (steg 9.2.114)
   if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
-  if (s.varld?.huvud !== undefined) { const hb = byPlats(s.varld, s.varld.huvud); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); trampaFard(s, kh.klan.rad, s.varld.huvud, sallskapTyngd(last?.folk ?? 1)); } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
+  if (s.varld?.huvud !== undefined) { const hb = byPlats(s.varld, s.varld.huvud); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); { const hr = radNr(s.varld, kh.klan.rad), hv = radNr(s.varld, s.varld.huvud); if (hr && hv) radHor(s.varld, hr, hv); } trampaFard(s, kh.klan.rad, s.varld.huvud, sallskapTyngd(last?.folk ?? 1)); } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
   gastensPlatser(s, hpers); // det hens by känner (steg 11.4.11); handlaren själv, inte den sista i följet (steg 12.1.64)
   h.varor = last ? last.varor : packa(s, rymmer(h));
   handlarKarta(s, h); // ibland en karta över det hens by känner (steg 11.7.5)

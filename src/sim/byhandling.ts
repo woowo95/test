@@ -44,7 +44,7 @@ import { narmasteMal, packaVag, sparadVag, vagRutor } from './vagval';
 import { VARLD } from './varldmark';
 import { varldMark } from './varlden';
 import type { VarldPlats } from './landmarken';
-import { radKanner } from './ort';
+import { radHor, radKanner } from './ort';
 import { silverKvar } from './gruva';
 import { gruvPlanFor, klunkarPerSack, margAv, RESA, sallskapNu, silverPlan, tomGruva, vagDygn } from './resa';
 import { anfallUtfall, BYANFALL, enhet, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
@@ -625,6 +625,7 @@ export function fardFramme(s: State, vl: Varlden, f: RadFard, t: number) {
   if (f.flytt) { flyttFram(s, vl, f, t); return; }
   if (f.gruva) { f.t2 = f.t1 + (f.nere ?? 0) * DAY + (f.t1 - f.t0); gruvFardFram(s, vl, f); laggIKo(vl, f.t1 + (f.nere ?? 0) * DAY, 'gruvUpp', { sak: f.id }); return; } // gruvfärden (steg 15.1.28): bärarna stannar i gruvan och går sedan hem
   if (f.handlare) { handlarFram(s, f.fran); return; }
+  if (r && mot && mot.nr !== r.nr && !f.anfall && !f.besked && BYSORTER[mot.sort].folk) radHor(vl, r, mot); // handeln, gåvan och uppdraget hör om platserna där (steg 16.1.113)
   if (f.uppdrag !== undefined) { uppdragFardFram(s, vl, f); hemFran(s, vl, f, BYHANDLING.barare, p.t); return; } // handlaren väntar vid kartans kant och går in när det är fritt (handel.ts)
   f.t2 = f.t1 + (f.t1 - f.t0);
   if (f.besked) beskedFram(s, vl, f, r, mot); // sändebudet (steg 11.6.23): en gåva läggs i förrådet nedan
