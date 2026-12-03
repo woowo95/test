@@ -10,6 +10,7 @@ import { balans } from './balans';
 import { ALDER, ageOf, count, getRel, isParent, living, log, stat } from './folk';
 import { handelse } from './rykten';
 import { tanke } from './tankar';
+import { RELT, narmare } from './relationer';
 import { kronika } from './historik';
 import { hirdKnapp, pabud } from './styre';
 import { hersirNu } from './trana';
@@ -81,6 +82,7 @@ export function hirdDygn(s: State) {
     p.hird = { ed: h.id, t: s.now };
     count(s, 'hirdMed');
     handelse(s, p, 'svorEd', h); tanke(p, 'svorEd', s.now, { namn: h.name }); // och blir stolt (steg 16.1.131)
+    for (const q of hirdmannen(s)) if (q !== p && q.hird?.ed === h.id) narmare(s, p, q, 'ed', RELT.edOp); // samma ed binder ihop (steg 16.1.132)
     log(s, `${p.name} svor ${h.name} trohet och gick med i hirden.`, 'rel', [p.id, h.id]);
   }
 }

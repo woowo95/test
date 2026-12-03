@@ -1044,3 +1044,38 @@ SCENARIER.pabudkronika = {
     ];
   },
 };
+
+SCENARIER.hirdvanner = {
+  text: 'Steg 16.1.132: de som tränar ihop eller har svurit samma hersir trohet kommer varandra lite närmare, och relationens text säger det. Två som tränar vid dockan bredvid varandra i flera pass står närmare varandra än två som tränar ensamma, och två hirdmän med samma hersir har raden i relationens text',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10);
+    while (SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen).length < 4) nyInvanare(s, 'm', 30);
+    const docka = medBank(s, 'docka');
+    const [a, b, c, d] = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen);
+    const op = (x: SIM.Person, y: SIM.Person) => SIM.getRel(s, x, y).op;
+    const [ab0, cd0] = [op(a!, b!), op(c!, d!)];
+    a!.x = b!.x = docka.x; a!.y = docka.y; b!.y = docka.y + 1; // bredvid varandra vid dockan
+    c!.x = 3; c!.y = 3; d!.x = SIM.W - 4; d!.y = SIM.W - 4; // långt från varandra
+    // sex pass: a och c blir klara först, medan b och d fortfarande tränar (den som blir klar sist har ingen kvar som tränar)
+    for (let i = 0; i < 6; i++) for (const p of [a!, c!]) {
+      for (const q of [a!, b!, c!, d!]) { q.task = { act: 'trana', ref: docka.id, until: s.now, prog: 0.6 } as SIM.Task; q.tranaPass = { h: 1, r: 0, sk: 'narstrid', f: 1 }; }
+      SIM.tranaKlar(s, p);
+    }
+    const ihop = op(a!, b!) - ab0, ensam = op(c!, d!) - cd0, text = SIM.relationText(s, a!, b!, SIM.getRel(s, a!, b!)).join(' ');
+    // två hirdmän med samma hersir
+    const h = SIM.createState(8, START); klockan(h, 21); tandEld(h); SIM.setAmount(h, 'ved', 200);
+    for (let i = 0; i < 8; i++) nyInvanare(h, i % 2 ? 'k' : 'm', 24 + i * 3);
+    SIM.setAmount(h, 'torrkott', 9000); SIM.changed(h);
+    const vuxna = SIM.living(h).filter(p => SIM.ageOf(p, h.now) >= SIM.ALDER.vuxen).sort((x, y) => x.id - y.id);
+    const st = (h.styre ??= {} as NonNullable<SIM.State['styre']>);
+    st.ledare = vuxna[1]!.id; st.ministrar = { hersir: vuxna[0]!.id }; st.pabud = { ...(st.pabud ?? {}), hird: 1 } as NonNullable<SIM.State['styre']>['pabud'];
+    for (const p of vuxna) { p.hunger = 0.9; p.habit = {}; }
+    SIM.hirdDygn(h);
+    const [m1, m2] = SIM.hirdmannen(h), edText = m1 && m2 ? SIM.relationText(h, m1, m2, SIM.getRel(h, m1, m2)).join(' ') : '';
+    return [
+      [`två som tränar bredvid varandra i sex pass kommer närmare (${ihop.toFixed(1)}) än två som tränar ensamma (${ensam.toFixed(1)})`, ihop > ensam && ihop >= 2.5],
+      [`relationens text säger det: "${text}"`, /tränat ihop sex gånger/.test(text)],
+      [`två hirdmän med samma hersir (${SIM.hirdmannen(h).length} i hirden): "${edText}"`, /svurit samma ed/.test(edText)],
+    ];
+  },
+};

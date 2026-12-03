@@ -21,6 +21,7 @@ import { MANNISKOVAPEN, VAPEN, laraSlag, vanaAvTraning } from './strid';
 import { rumTaggar } from './rum';
 import { HOUR_S, MIN, Person, State, Task, type Skill } from './typer';
 import { ova } from './folk';
+import { RELT, narmare } from './relationer';
 
 export const TRANA = balans('trana', {
   tim: 0.25, // så mycket färdighet en timme träning ger vid färdigheten 0 (mindre ju skickligare man är, ovning i folk.ts)
@@ -126,6 +127,8 @@ export function tranaRakna(s: State, p: Person, slut = true) {
 export function tranaKlar(s: State, p: Person) {
   const h = p.tranaPass?.h ?? 0, st = stationById(s, p.task?.ref);
   tranaRakna(s, p); gjort(s, p, 'tranat');
+  // de som tränar nära varandra kommer varandra lite närmare (steg 16.1.132)
+  if (h > 0) for (const q of living(s)) if (q !== p && q.task?.act === 'trana' && Math.hypot(q.x - p.x, q.y - p.y) <= RELT.tranaNara) narmare(s, p, q, 'tranat', RELT.tranaOp);
   // de svåra slagen (steg 15.5.8) lärs när passet vid dockan i hirdhuset är klart, av de andra som tränar där
   const r = st && tranarVid(st) === 'narstrid' ? roomAt(s, st.x, st.y) : undefined;
   if (r && h > 0 && rumTaggar(s, r).has('hirdhus')) {

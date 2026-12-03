@@ -3622,6 +3622,8 @@ export function relationText(s: State, p: Person, q: Person, r: Rel): string[] {
   const m = r.minns ?? {}, gjort: string[] = [];
   if (r.talks) gjort.push(`pratat ${ggr(r.talks)}`);
   if (m.sida) gjort.push(`slagits sida vid sida ${ggr(m.sida)}`);
+  if (m.tranat) gjort.push(`tränat ihop ${ggr(m.tranat)}`); // steg 16.1.132
+  if (m.ed) gjort.push('svurit samma ed');
   if (m.lek) gjort.push(`brottats på lek ${ggr(m.lek)}`);
   if (m.gral) gjort.push(`grälat ${ggr(m.gral)}`);
   if (m.slag) gjort.push(`slagits mot varandra ${ggr(m.slag)}`);
