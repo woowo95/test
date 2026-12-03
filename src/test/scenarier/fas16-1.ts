@@ -679,3 +679,30 @@ SCENARIER.tekgrenar = {
     ];
   },
 };
+
+SCENARIER.harlagt = {
+  text: 'Steg 16.1.102: ett lågt harbestånd ger färre grupper med harar, inte grupper som alla är tomma. Med beståndet 0,08 (där alla grupper förut var tomma) har en del av grupperna harar, i medeltal beståndet gånger storleken, och den som jagar ett dygn får minst en hare',
+  kor: () => {
+    const s = SIM.createState(2, START); klockan(s, 8);
+    // grupperna kommer och går: storlekarna i 40 grupper, en gång var sjätte timme, med beståndet 0,08 (under 0,1 blev alla tomma)
+    const B = 0.08, g: SIM.Kaningrupp[] = [], s0 = s.now;
+    for (let i = 0; i < 40; i++) { s.now = s0 + i * 6 * SIM.HOUR; s.vilt = { ...(s.vilt ?? {}), kanin: { b: B } }; g.push(...SIM.grupperOf(s)); }
+    s.now = s0; s.vilt = { ...(s.vilt ?? {}), kanin: { b: B } }; SIM.viltSteg(s, 1);
+    const med = g.filter(x => x.n > 0).length, sum = g.reduce((n, x) => n + x.n, 0), mitt = B * (SIM.KANINER.storlek[0] + SIM.KANINER.storlek[1]) / 2 * g.length;
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q))!;
+    s.people = [p];
+    const behov = () => Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 });
+    behov(); tandEld(s); SIM.setAmount(s, 'ved', 100); SIM.put(s, 'torrkott', 300, { [p.id]: 300 });
+    const f0 = s.stat?.jaktFangst ?? 0, t0 = s.now;
+    while (s.now - t0 < 24 * SIM.HOUR) {
+      if (p.task?.act !== 'jakt') p.task = { act: 'jakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 2 * SIM.HOUR, carry: 0, why: 'test', dark: !SIM.isLight(s.now) };
+      SIM.step(s, 2); behov(); s.vilt!.kanin!.b = Math.min(s.vilt!.kanin!.b, B); // beståndet står kvar lågt
+    }
+    const fangst = (s.stat?.jaktFangst ?? 0) - f0;
+    return [
+      [`${med} av ${g.length} grupper har harar`, med > 0 && med < g.length],
+      [`${sum} harar i grupperna, i medeltal beståndet gånger storleken (${mitt.toFixed(1)})`, sum > 0.6 * mitt && sum < 1.4 * mitt],
+      [`den som jagar en dag får minst en hare (${fangst})`, fangst >= 1],
+    ];
+  },
+};

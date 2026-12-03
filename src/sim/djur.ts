@@ -371,12 +371,15 @@ export const viltBestand = (s: State, art: string) => s.vilt?.[art]?.b ?? 1;
 // artens djur på kartan när beståndet är fullt: grupperna gånger den mittersta storleken
 const viltFullt = (f: FlockArt) => f.tal.grupper * (f.tal.storlek[0] + f.tal.storlek[1]) / 2;
 // flockens storlek: den som sattes när flocken dök upp, annars dess slumpade storlek gånger beståndet nu
-const flockStorlek = (s: State, f: FlockArt, id: number, n0: number) => s.vilt?.[f.art]?.n?.[id] ?? Math.min(8, Math.round(n0 * viltBestand(s, f.art))); // högst åtta: djurens id är flockens gånger åtta
+// gruppens storlek ur n0 gånger beståndet, avrundad uppåt med chansen som är decimaldelen (en slump ur gruppens id), så att beståndet
+// i medeltal är detsamma och ett lågt bestånd ger färre grupper med djur, inte grupper som alla är tomma (steg 16.1.102)
+const avrundaGrupp = (x: number, id: number, salt: number) => Math.floor(x) + (hash(salt, id, 13) < x - Math.floor(x) ? 1 : 0);
+const flockStorlek = (s: State, f: FlockArt, id: number, n0: number) => s.vilt?.[f.art]?.n?.[id] ?? Math.min(8, avrundaGrupp(n0 * viltBestand(s, f.art), id, 0xf10c)); // högst åtta: djurens id är flockens gånger åtta
 // hararna ligger i ett bestånd som flockarterna (steg 15.1.200): gruppens storlek är den slumpade gånger beståndet när gruppen
 // dyker upp, och står fast medan den håller till på platsen. Deras id ligger under flockarnas
 const KANIN_VILT = { art: 'kanin' };
 const kaninFullt = () => KANINER.grupper * (KANINER.storlek[0] + KANINER.storlek[1]) / 2;
-const kaninStorlek = (s: State, id: number, n0: number) => s.vilt?.kanin?.n?.[id] ?? Math.min(8, Math.round(n0 * viltBestand(s, 'kanin')));
+const kaninStorlek = (s: State, id: number, n0: number) => s.vilt?.kanin?.n?.[id] ?? Math.min(8, avrundaGrupp(n0 * viltBestand(s, 'kanin'), id, 0xca11));
 export const arKanin = (id: number) => id >= 0 && id < RAD_G * 8;
 // TAKTER (steg.ts): beståndet växer, och flockarna och hargrupperna som syns nu får sin storlek
 export function viltSteg(s: State, dt: number) {
