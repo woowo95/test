@@ -1004,7 +1004,7 @@ function valjAnfall(st: Strid, a: Kampe, b: Kampe): AnfallDef {
   const med = AVS[st.avsikt].vapen;
   let sum = 0; const c: number[] = [];
   for (const id of ANFALL_LIST) {
-    const r = ANF[id], p = !r.poang || (r.vapen && !med) ? 0 : r.poang(st, a, b) * (r.svar ? a.kan?.[id] ?? 0 : 1);
+    const r = ANF[id], kan = r.svar ? a.kan?.[id] ?? 0 : 1, p = !r.poang || (r.vapen && !med) || !kan ? 0 : r.poang(st, a, b) * kan; // ett svårt slag kämpen inte kan räknas inte alls (steg 16.1.84)
     c.push(p); sum += p;
   }
   if (sum <= 0) return ANFALL.slag;
