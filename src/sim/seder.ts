@@ -55,9 +55,10 @@ export const SED = balans('seder', {
   // för sin sida i samtalen; den som tycker om hen (minst avvikGillar) drar avvikSteg mer åt samma håll, högst avvikMax, och det bleknar
   // med en tidskonstant på avvikDygn dygn, som ett rykte
   avvikFran: 0.8, avvikKarisma: 14, avvikGillar: 20, avvikSteg: 0.04, avvikMax: 0.5, avvikDygn: 6,
-  // avvikaren i krönikan (steg 15.2.4): den som talat för sin sida minst avvikRadN gånger, och vars sida byns sed hamnat på med
-  // minst avvikRad, får en rad i krönikan, om byns sed inte redan var där när hen började
-  avvikRadN: 10, avvikRad: 0.3,
+  // avvikaren i krönikan (steg 15.2.4, 16.1.64): den som talat för sin sida minst avvikRadN gånger får en rad i krönikan när byns
+  // sed rört sig minst avvikRad åt hens håll sedan hen började och gått över till hens sida, om den inte redan var där. avvikRad
+  // ligger under det hen kan flytta byn innan hen slutar tala (skillnaden avvikFran)
+  avvikRadN: 10, avvikRad: 0.2,
   // pliktkänslan (0 till 1): bas + (flit - mitt) * pliktFlit + (empati - mitt) * pliktEmpati + arbetsseden * pliktSed
   pliktBas: 0.6,
   pliktFlit: 0.035,
@@ -153,17 +154,17 @@ export function talaForSed(s: State, a: Person, b: Person, op: number) {
   count(s, 'sedTalad');
   // a minns vad hen talar för (steg 15.2.4): samma sed åt samma håll räknas upp, en annan börjar om
   const hall = ak > 0 ? 1 : -1;
-  if (a.avvik?.k === k && a.avvik.d === hall) a.avvik.n++;
-  else a.avvik = { k, d: hall, n: 1, v0: s.seder.v[k] ?? 0 };
+  const m = a.avvik ??= {}, e = m[k];
+  if (e?.d === hall) e.n++;
+  else m[k] = { d: hall, n: 1, v0: s.seder.v[k] ?? 0 };
 }
-// byns sed har hamnat där avvikaren drog den (steg 15.2.4): en rad i krönikan, en gång per avvikare och sed
+// byns sed har gått över till den sida avvikaren drog den åt (steg 15.2.4, 16.1.64): en rad i krönikan, en gång per avvikare och sed
 function avvikarRad(s: State) {
-  const pa = (v: number, d: number) => v * d >= SED.avvikRad;
-  for (const p of living(s)) {
-    const a = p.avvik;
-    if (!a || a.rad || a.n < SED.avvikRadN || pa(a.v0, a.d) || !pa(s.seder.v[a.k] ?? 0, a.d)) continue;
+  for (const p of living(s)) for (const k in p.avvik ?? {}) {
+    const a = p.avvik![k as Sed]!, v = s.seder.v[k as Sed] ?? 0;
+    if (a.rad || a.n < SED.avvikRadN || a.v0 * a.d > 0 || v * a.d <= 0 || (v - a.v0) * a.d < SED.avvikRad) continue;
     a.rad = 1;
-    const sed = SEDER[a.k][a.d > 0 ? 'pos' : 'neg'];
+    const sed = SEDER[k as Sed][a.d > 0 ? 'pos' : 'neg'];
     kronikaBer(s, 'k_avvikare', p.id, { ...personFalt(p), sed, sedLiten: sed.toLowerCase(), ggr: ganger(a.n) });
     count(s, 'avvikarRad');
   }

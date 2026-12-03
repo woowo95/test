@@ -135,7 +135,7 @@ SCENARIER.olyckstext = {
 
 // avvikaren i krönikan (steg 15.2.4)
 SCENARIER.avvikarrad = {
-  text: 'Steg 15.2.4: när byns sed hamnat där avvikaren drog den får krönikan en rad med hens namn ("Vila har blivit byns sed, som Tora länge talat för"), en gång per avvikare och sed; inte när hen bara talat några gånger, inte när byns sed redan var där när hen började, och raden hör till Styre',
+  text: 'Steg 15.2.4 och 16.1.64: när byns sed gått över till den sida avvikaren drog den åt får krönikan en rad med hens namn ("Vila har blivit byns sed, som Tora länge talat för"), en gång per avvikare och sed, också när byn stannar strax över mitten där avvikaren slutar tala; inte när byn bara rört sig en bit, inte när hen bara talat några gånger, inte när byns sed redan var där när hen började; ett samtal om en annan sed raderar inte den första, och raden hör till Styre',
   kor: () => {
     const { SED_LIST, sedOppen, drar, talaForSed } = SIM;
     const s = SIM.createState(9, START); klockan(s, 12);
@@ -151,14 +151,22 @@ SCENARIER.avvikarrad = {
     const rader = () => (s.hist?.kronika ?? []).filter(r => r[2] === 'k_avvikare');
     const steg = () => { s.seder.at = s.now - SIM.HOUR; SIM.stepSeder(s); };
     steg(); const fore = rader().length; // byns sed är inte där än
-    s.seder.v[k] = 0.6; steg(); const efter = rader();
+    s.seder.v[k] = -0.3; steg(); const halvvags = rader().length; // byn har rört sig men inte gått över
+    // ett samtal om en annan sed raderar inte den första (steg 16.1.64)
+    const annan = SED_LIST.find(x => x !== k && sedOppen(s, x))!;
+    s.seder.v[annan] = -Math.sign(d[annan] || 1) * 0.9; talaForSed(s, a, vanner[1]!, 60);
+    // byns sed går över till a:s sida, men bara till 0,15: där har a redan slutat tala (skillnaden avvikFran 0,8)
+    s.seder.v[k] = 0.15; s.seder.v[annan] = 0; steg(); const efter = rader();
     s.seder.v[k] = 0.7; steg(); const igen = rader().length;
     const text = efter[0]?.[1] ?? '';
+    const kortN = Object.values(kort.avvik ?? {}).reduce((n, e) => n + (e?.n ?? 0), 0);
     return [
       ['ingen rad innan byns sed kommit dit', fore === 0],
-      [`en rad när byns sed hamnat på avvikarens sida (${text})`, efter.length === 1 && text.includes(a.name) && !/[{}]|undefined/.test(text)],
+      ['ingen rad när byns sed rört sig åt hens håll men inte gått över', halvvags === 0],
+      [`ett samtal om en annan sed (${annan}) raderar inte den första`, !!a.avvik?.[k] && !!a.avvik?.[annan]],
+      [`en rad när byns sed gått över till avvikarens sida, innan hen slutar tala (${text})`, efter.length === 1 && text.includes(a.name) && !/[{}]|undefined/.test(text)],
       ['raden står bara en gång', igen === 1],
-      [`den som bara talat en gång får ingen rad (${kort.avvik?.n ?? 0} gång)`, kort.avvik?.n === 1 && !rader().some(r => r[1].includes(kort.name))],
+      [`den som bara talat en gång får ingen rad (${kortN} gång)`, kortN === 1 && !rader().some(r => r[1].includes(kort.name))],
       ['raden hör till Styre', !!SIM.KRONIKA_KAT.find(c => c.id === 'styre')?.slag.includes('k_avvikare')],
       ['mallen har åtta varianter', (SIM.BERATTELSER as Record<string, unknown[]>).k_avvikare!.length >= 8],
     ];

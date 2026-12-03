@@ -328,6 +328,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const q = p as Person & { stenar?: { n: number; ag: Record<number, number> } }; if (q.stenar) { (p.ammo ??= {}).sten = q.stenar; delete q.stenar; } }
   }],
   [72, 'grannätet åt båda hållen (steg 15.1.142): en sparad värld får vägen tillbaka till varje granne (steg 15.1.202)', s => { if (s.varld) grannarBada(s.varld); }],
+  [73, 'avvikaren minns varje sed hen talat för (steg 16.1.64): den enda posten blir en post under sin sed', s => {
+    for (const p of s.people) { const a = p.avvik as unknown as { k?: keyof State['seder']['v']; d: 1 | -1; n: number; v0: number; rad?: 1 } | undefined; if (a?.k) { const { k, ...e } = a; p.avvik = { [k]: e }; } }
+  }],
 ];
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }

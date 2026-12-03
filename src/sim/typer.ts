@@ -353,7 +353,7 @@ export interface Person {
   lekt?: number; // när ett barn senast lekte (färre utbrott efteråt, steg 3.2.4)
   morkT?: number; // när hen senast var vaken i mörkret (lite sämre humör en stund, steg 6.3.4, ljus.ts)
   larm?: Partial<Record<string, import('./rykten').Larm>>; // larmen man hört, det senaste av varje sort (steg 3.7.11 och 12.1.211, rykten.ts)
-  avvik?: { k: keyof Seder['v']; d: 1 | -1; n: number; v0: number; rad?: 1 }; // den sed avvikaren talar för, åt vilket håll, hur många gånger, byns sed när hen började och om krönikan skrivit att byn kom dit (steg 15.2.4, seder.ts)
+  avvik?: Partial<Record<keyof Seder['v'], { d: 1 | -1; n: number; v0: number; rad?: 1 }>>; // per sed avvikaren talat för: åt vilket håll, hur många gånger, byns sed när hen började och om krönikan skrivit att byn kom dit (steg 15.2.4, 16.1.64, seder.ts)
   sedTal?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // det avvikarna fått personen att dra sederna åt, och när det sist ändrades (steg 13.9.4, seder.ts)
   foljd?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // följderna personen varit med om, som drar sederna tillbaka och bleknar, och när de sist ändrades (steg 15.1.123, seder.ts)
   sedAgg?: number; // missnöjet över sederna (0–1), som bleknar långsamt och inte nollas när ledaren byts (steg 15.1.128, rost.ts)
