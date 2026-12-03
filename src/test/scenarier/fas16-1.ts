@@ -9,7 +9,7 @@ import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
 import { PAL } from '../../ikoner';
-import { grafHtml } from '../../ui/graf';
+import { GRAFER, axelTopp, grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
 import { egAndel } from '../../ui/djurskala';
@@ -336,6 +336,25 @@ SCENARIER.plaggord = {
   },
 };
 
+// steg 16.1.103: talet överst i varje graf är 1, 2 eller 5 gånger en tiopotens och minst värdet nu (och axelTopp ger det minsta sådana)
+function jamnaAxlar(): [string, boolean][] {
+  const tal = (t: string) => Number(t.replace(/[^\d,.-]/g, '').replace(',', '.'));
+  const jamn = (v: number) => { if (!(v > 0)) return false; const m = v / 10 ** Math.floor(Math.log10(v) + 1e-9); return [1, 2, 5].some(k => Math.abs(m - k) < 1e-6); };
+  const fel: string[] = [], alla: string[] = [];
+  for (const [id, g] of Object.entries(GRAFER)) {
+    const h = grafHtml(id), top = h.match(/<span class="grafmax">([^<]*)<\/span>/)?.[1] ?? '', nu = h.match(/<span class="grafforkl">[\s\S]*?<b>([^<]*)<\/b>/)?.[1] ?? h.match(/<div class="grafforkl">[\s\S]*?<b>([^<]*)<\/b>/)?.[1] ?? '';
+    const v = g.procent ? tal(top) / 100 : tal(top), n = g.procent ? tal(nu) / 100 : tal(nu);
+    alla.push(`${g.namn} ${top}`);
+    if (!g.max && (!jamn(v) || (Number.isFinite(n) && n > v + 1e-9))) fel.push(`${g.namn}: ${top} (nu ${nu})`);
+  }
+  const prov = [[4.3, false, 5], [12, false, 20], [0.3, false, 0.5], [100, false, 100], [0.2, true, 1], [37, true, 50]] as const;
+  const axFel = prov.filter(([v, hela, ska]) => Math.abs(axelTopp(v, hela) - ska) > 1e-9).map(([v, hela]) => `${v}${hela ? ' st' : ''} → ${axelTopp(v, hela)}`);
+  return [
+    [`talet överst i varje graf är 1, 2 eller 5 gånger en tiopotens och minst värdet nu (${fel.join('; ') || alla.slice(0, 6).join(', ')})`, fel.length === 0],
+    [`axelTopp ger det minsta jämna talet (4,3 → 5, 12 → 20, 0,3 → 0,5, 100 → 100, 0,2 st → 1, 37 st → 50)${axFel.length ? ': ' + axFel.join(', ') : ''}`, axFel.length === 0],
+  ];
+}
+
 SCENARIER.grafnu = {
   text: 'Steg 16.1.36: graferna för saker som räknas hela har ett helt tal överst på axeln, och talet överst i grafen är värdet just nu. historikSerie slutar med talets värde nu, och axelns topp avrundas uppåt till ett helt tal när enheten är st',
   kor: () => {
@@ -346,6 +365,7 @@ SCENARIER.grafnu = {
     return [
       [`Invånare visar ${visar} st när byn har ${n}`, Number(visar) === n],
       [`axeltalet för Tamdjur är ett heltal (${axel})`, /^\d+$/.test(axel)],
+      ...jamnaAxlar(),
     ];
   },
 };
