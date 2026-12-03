@@ -961,3 +961,24 @@ SCENARIER.bildstensyn = {
     ];
   },
 };
+
+SCENARIER.siare = {
+  text: 'Steg 16.1.127: den vars syn varnade för en motgång som sedan kom får anseende som siare. En präst som i synriten anat en hård vinter får intrycket siare hos byns vuxna när vintern kommer, och en präst vars syn inte gällde den motgång som kom får det inte',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    const t0 = s.now; let hittad: ReturnType<typeof SIM.motgangNasta> | undefined;
+    for (let h = 0; h < 24 * 400 && !hittad; h += 6) { s.now = t0 + h * SIM.HOUR; const n = SIM.motgangNasta(s); if (n?.id === 'hardVinter' && n.start - s.now > 2 * SIM.DAY && n.start - s.now < 3 * SIM.DAY) hittad = n; }
+    const v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), ratt = v[0]!, fel = v[1]!;
+    for (const p of v) p.varsel = undefined;
+    const sag = SIM.synVarsel(s, ratt, 3, 0.8);
+    fel.varsel = { k: 'torka', t: hittad?.start ?? 0, c: 0.8, syn: 1 }; // synen gällde en annan motgång
+    s.now = hittad?.start ?? s.now; SIM.stepMotgang(s);
+    const vet = v.filter(q => q !== ratt && SIM.intryckOm(q, ratt.id, 'siare')).length, vetFel = v.filter(q => q !== fel && SIM.intryckOm(q, fel.id, 'siare')).length;
+    return [
+      [`en hård vinter kommer, och prästen ser den i synen (${hittad?.id ?? 'ingen'}, ${sag}, varslet minns synen: ${ratt.varsel?.syn ?? 'nej'})`, !!hittad && sag === 'hardVinter' && ratt.varsel?.syn === 1],
+      [`när vintern kommer vet byns vuxna att ${ratt.name} är en siare (${vet} av ${v.length - 1})`, vet === v.length - 1],
+      [`den vars syn gällde en torka blir ingen siare (${vetFel})`, vetFel === 0],
+      [`intrycket har binamn (${SIM.BINAMN.siare.namn.map(n => n.join('/')).join(', ')})`, SIM.BINAMN.siare.namn.length === 4],
+    ];
+  },
+};

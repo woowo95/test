@@ -1,6 +1,6 @@
 import { stor, tal } from './ord';
 import { balans } from './balans';
-import { ageOf, alive, count, isParent, livet, living, log, stat } from './folk';
+import { ALDER, ageOf, alive, count, isParent, livet, living, log, stat } from './folk';
 import { delade, kronikaBer } from './berattelser';
 import { kronika } from './historik';
 import { clamp, hash3, rnd } from './slump';
@@ -11,6 +11,8 @@ import { tornadoStorlek, tornadoTid } from './tornado';
 import { TeckenTyp, tecken } from './religion';
 import { notis } from './notiser';
 import { svikKrok } from './kultlatt';
+import { allmant } from './rykten';
+
 
 // Motgångarna (steg 3.8, "Motgångarna i spelet" i designdokumentet): en hård vinter, torka, översvämning och tornado.
 // Varje motgång är en rad i registret MOTGANGAR och räknas ur byns frö och tiden, precis som vädret (vader.ts), så att
@@ -62,31 +64,31 @@ export const MOTGANG = balans('motgang', {
 // (0 istid, 1 vår, 2 sommar, 3 höst), chans: att den kommer en sådan tidsålder, varsel: att de äldsta anar den,
 // text: vad som händer (när musen är över symbolen), anar: vad den som anar den tänker, borjar och slutar: händelseloggen,
 // tid: när den pågår i tidsåldern som börjar vid start, om den inte pågår hela tidsåldern (tornadon)
-interface MotgangDef { namn: string; tecken: string; ikon: string; tider: number[]; chans: number; varsel?: true; text: string; anar: string; borjar: string; slutar: string; tid?: (s: State, start: number) => { fran: number; till: number }; borjarNu?: (s: State, start: number) => string }
+interface MotgangDef { namn: string; om: string; tecken: string; ikon: string; tider: number[]; chans: number; varsel?: true; text: string; anar: string; borjar: string; slutar: string; tid?: (s: State, start: number) => { fran: number; till: number }; borjarNu?: (s: State, start: number) => string }
 export const MOTGANGAR = {
   hardVinter: {
-    namn: 'Hård vinter', tecken: '🥶', ikon: 'm_hardVinter', tider: [0], chans: 0.2, varsel: true,
+    namn: 'Hård vinter', om: 'en hård vinter', tecken: '🥶', ikon: 'm_hardVinter', tider: [0], chans: 0.2, varsel: true,
     text: 'Istiden är flera grader kallare än vanligt och det snöar mer. Sjön fryser tidigare och tjockare, elden äter mer ved och vargarna kommer oftare och hungrigare.',
     anar: 'Känner i lederna att vintern blir hård',
     borjar: 'En hård vinter har kommit. Kylan biter hårdare än någon minns.',
     slutar: 'Den hårda vintern är över.',
   },
   torka: {
-    namn: 'Torka', tecken: '🏜️', ikon: 'm_torka', tider: [2], chans: 0.15, varsel: true,
+    namn: 'Torka', om: 'en torka', tecken: '🏜️', ikon: 'm_torka', tider: [2], chans: 0.15, varsel: true,
     text: 'Nästan inget regn på hela sommaren. Marken torkar, sjöarna drar sig tillbaka och små tjärnar torkar ut. Bär, rötter och svamp växer sämre, hararna söker sig mot vattnet och grödor som inte vattnas vissnar. Fisken samlas i vattnet som är kvar.',
     anar: 'Ser på himlen och växterna att sommaren blir torr',
     borjar: 'En torka har kommit. Himlen är klar dag efter dag och marken spricker.',
     slutar: 'Torkan är över. Regnet kommer tillbaka.',
   },
   oversvamning: {
-    namn: 'Översvämning', tecken: '🌊', ikon: 'm_oversvamning', tider: [1, 3], chans: 0.1,
+    namn: 'Översvämning', om: 'en översvämning', tecken: '🌊', ikon: 'm_oversvamning', tider: [1, 3], chans: 0.1,
     text: 'Efter snösmältningen eller ett långt regn stiger sjön en till tre rutor upp på land, står kvar ett par dygn och sjunker. Maten under vatten förstörs, lätta saker flyter bort ute, tunga saker ligger kvar och slits fortare och fält under vatten dör. Det som ligger i kistor och på hyllor klarar sig.',
     anar: 'Ser på sjön att vattnet kommer att stiga',
     borjar: 'Det har regnat länge och sjön är full till brädden.',
     slutar: 'Tiden med högvatten är över.',
   },
   tornado: {
-    namn: 'Tornado', tecken: '🌪️', ikon: 'm_tornado', tider: [2, 3], chans: 0.05,
+    namn: 'Tornado', om: 'en tornado', tecken: '🌪️', ikon: 'm_tornado', tider: [2, 3], chans: 0.05,
     text: 'Den enda stormen. Den varar några timmar och går långsamt längs en bana över kartan. I sin väg fäller den träd, river väggar (timmer håller bättre än ris) och lyfter saker ur förrådet, som hamnar utspridda runt banan; en del går sönder. Det i kistor, på hyllor och under tak som håller klarar sig. Folk som ser den ropar och går undan.',
     anar: 'Känner att luften är tung och att något kommer',
     borjar: 'En tornado kommer. Himlen är svart och det dånar.',
@@ -138,10 +140,10 @@ export const motgangDef = (k: MotgangId) => DEF[k];
 const vetOm = (s: State, p: Person) => p.varsel && p.varsel.t > s.now - DAY * 7 ? p.varsel : undefined;
 // p anar motgången k som börjar vid start, så här säker (vem: hen är en av de äldsta, eller den klokaste i byn). Den som
 // redan vet det lika säkert (hen anade det själv tidigare, eller hörde det) anar inget nytt
-function anar(s: State, p: Person, k: MotgangId, start: number, c: number, vem: string) {
+function anar(s: State, p: Person, k: MotgangId, start: number, c: number, vem: string, syn = false) {
   const e = vetOm(s, p);
   if (e && e.t === start && e.c >= c) return;
-  p.varsel = { k, t: start, c };
+  p.varsel = { k, t: start, c, ...(syn ? { syn: 1 as const } : {}) };
   count(s, 'varsel');
   const vt = `${p.name} ${vem} och ${DEF[k].anar.toLowerCase()}.`;
   log(s, vt, 'world', [p.id]); notis(s, 'varsel', vt, [p.id]);
@@ -151,7 +153,7 @@ function anar(s: State, p: Person, k: MotgangId, start: number, c: number, vem: 
 export function synVarsel(s: State, p: Person, dygn: number, c: number) {
   const n = motgangNasta(s);
   if (!n || !DEF[n.id].varsel || n.start - s.now > dygn * DAY || n.start <= s.now) return undefined;
-  anar(s, p, n.id, n.start, c, 'såg det i en syn');
+  anar(s, p, n.id, n.start, c, 'såg det i en syn', true);
   return n.id;
 }
 // den äldsta i byn (om hen är gammal nog)
@@ -229,6 +231,9 @@ export function stepMotgang(s: State) {
     log(s, borjar, 'world'); notis(s, 'motgang', borjar);
     kronika(s, `${borjar.split('.')[0]}.`, 'motgang'); // raden står under sitt år i krönikan (steg 15.1.49)
     allaBarn(s, nu.id);
+    // den vars syn varnade för just den här motgången blir känd som siare: alla vuxna i byn får veta det (steg 16.1.127)
+    const vuxna = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen);
+    for (const p of vuxna) if (p.varsel?.syn && p.varsel.k === nu.id && p.varsel.t === nu.start) allmant(s, p, { h: 'varnadeSyn', t: s.now, sak: DEF[nu.id].om }, 1, vuxna);
     svikKrok.motgang(s); // den som just offrat tvivlar (steg 15.1.125)
   }
   for (const p of s.people) if (p.varsel && (!alive(p) || p.varsel.t < s.now - DAY * 7)) p.varsel = undefined;
