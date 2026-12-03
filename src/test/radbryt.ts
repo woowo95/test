@@ -87,6 +87,9 @@ export const RADBRYT_MATA = `({ g, vy }) => {
         if (B.length === 1 && b.sym && !(rader[i + 2]) && !a.sym) larm('pil', el, 'symbolen står ensam på raden efter "' + a.t + '"');
         if (TAL.test(a.t) && ENHET.test(b.t) || a.sym && TAL.test(b.t) && a.el === b.el.parentElement || a.sym && TAL.test(b.t) && a.el === b.el || TAL.test(a.t) && b.sym && a.el === b.el) larm('tal', el, (a.t || 'symbolen') + ' | ' + (b.t || 'symbolen'));
         if (SKILJE.test(b.t || '') && !/^[.,]\\d/.test(b.t)) larm('tecken', el, '"' + b.t + '" står först på raden');
+        // "av" mellan två tal står inte först eller sist på en rad (steg 16.1.107)
+        const tal = x => !!x && TAL.test((x.t || '').replace(/[.,:;)]+$/, '')), a2 = A[A.length - 2];
+        if (b.t === 'av' && tal(a) && tal(B[1]) || a.t === 'av' && tal(a2) && tal(b)) larm('tal', el, (a2 && a.t === 'av' ? a2.t + ' av | ' + b.t : a.t + ' | av ' + (B[1] && B[1].t)));
       }
       const hela = rader.filter(Boolean).flat(), sista = rader[rader.length - 1], nast = rader[rader.length - 2];
       if (sista && nast && sista.length === 1 && !sista[0].sym && !sista[0].stapel && hela.filter(b => !b.sym).length >= 4 && sista[0].r.top - nast[nast.length - 1].e.top < lh * 2.2 && sista[0].r.width < el.clientWidth * 0.3) larm('ensamt', el, '"' + sista[0].t + '" ensamt på sista raden');

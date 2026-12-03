@@ -13,6 +13,7 @@ import { GRAFER, axelTopp, grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
 import { egAndel } from '../../ui/djurskala';
+import { hallIhopText } from '../../ui/radbryt';
 import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
 import { skapad } from '../../ui/utseende';
@@ -723,6 +724,18 @@ SCENARIER.harlagt = {
       [`${med} av ${g.length} grupper har harar`, med > 0 && med < g.length],
       [`${sum} harar i grupperna, i medeltal beståndet gånger storleken (${mitt.toFixed(1)})`, sum > 0.6 * mitt && sum < 1.4 * mitt],
       [`den som jagar en dag får minst en hare (${fangst})`, fangst >= 1],
+    ];
+  },
+};
+
+SCENARIER.avihop = {
+  text: 'Steg 16.1.107: ett tal står på samma rad som det det hör till också när det är "4 av 100": hallIhopText sätter hårda mellanslag på båda sidor om av mellan två tal, och bara där',
+  kor: () => {
+    const nb = (t: string) => [...hallIhopText(t)].map(c => c === ' ' ? '_' : c).join('');
+    const a = nb('drar mot andlig (4 av 100)'), b = nb('en av dem');
+    return [
+      [`"4 av 100" hålls ihop (${a})`, a.endsWith('(4_av_100)')],
+      [`"en av dem" bryts som förut (${b})`, b === 'en av dem'],
     ];
   },
 };

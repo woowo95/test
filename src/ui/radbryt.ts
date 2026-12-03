@@ -1,14 +1,15 @@
 // Det som hör ihop bryts inte isär (steg 13.10.37, Kartbilden och panelerna): ett ställe för alla paneler. När en panel skrivits
-// hålls talet ihop med sin enhet (54 %, 11 dygn), egenskapen med sitt tal (Andlighet −0,8), symbolen med sitt antal, knappen
+// hålls talet ihop med sin enhet (54 %, 11 dygn) och med talet efter av (4 av 100), egenskapen med sitt tal (Andlighet −0,8), symbolen med sitt antal, knappen
 // sist på raden med ordet före, och skiljetecknet med det som står före det. Talet och sakens namn (26 plankor) får brytas.
 // passa krymper det som ska stå på en rad (data-passa: personens namn, rutans rubrik) tills det får plats (steg 13.10.31, 13.10.34)
 const NB = '\u00a0';
 const ENHET = /(\d) (?=(?:%|dygn|år|månad|månader|veckor?|timm(?:e|ar)|minut(?:er)?|min|kg|grader|°)(?![\p{L}]))/gu;
 const TECKEN = /(\p{L}) (?=[+−]\d)/gu; // egenskapen och dess tal
 const FORE = / (?=[·⇄])/g; // skiljetecknet står med det före
+const AV = /(\d) av (?=\d)/g; // "4 av 100" står på en rad (steg 16.1.107)
 const SKILJE = /^[\u00a0]?[.,:;)…!?]+/;
 const SYMBOL = 'img, svg, canvas';
-export function hallIhopText(t: string) { return t.replace(ENHET, '$1' + NB).replace(TECKEN, '$1' + NB).replace(FORE, NB); }
+export function hallIhopText(t: string) { return t.replace(ENHET, '$1' + NB).replace(TECKEN, '$1' + NB).replace(FORE, NB).replace(AV, '$1' + NB + 'av' + NB); }
 const rad = (el: Element) => /^(block|inline|list-item|inline-block|table-cell)$/.test(getComputedStyle(el).display);
 export function hallIhop(rot: HTMLElement) {
   const texter: Text[] = [], w = document.createTreeWalker(rot, NodeFilter.SHOW_TEXT);
