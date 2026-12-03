@@ -234,7 +234,7 @@ export async function catchUp(target: number) {
   });
   ui.busy = false; ui.nu = target;
   ov.classList.remove('spolar');
-  if (showOverlay && s.borta) { showSummary(s.borta); await new Promise<void>(r => requestAnimationFrame(() => r())); } // sammanställningen syns innan sparningen och ritningen (steg 16.1.28)
+  if (showOverlay && s.borta) { showSummary(s.borta); await new Promise<void>(r => requestAnimationFrame(() => setTimeout(r, 0))); } // sammanställningen målas innan sparningen och ritningen (steg 16.1.28): efter bildrutan, inte i den
   saveLocal(); saveDb();
   drawTerrain(true, false); drawPlants(true); // kartan ritas efter hand i bildrutorna, det som syns först
 }

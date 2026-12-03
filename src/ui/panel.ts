@@ -111,7 +111,7 @@ function synsOvanArket(id: number) {
   if (!p || ark.hidden || !karta) return;
   const r = karta.getBoundingClientRect(), sc = world.scale.y, q = posOf(p);
   const y = r.top + r.height / 2 + (q.y * TS - cam.y) * sc, topp = parseFloat(getComputedStyle(document.body).getPropertyValue('--topp')) || 0;
-  const dy = ovanforArket(y, topp, ark.getBoundingClientRect().top);
+  const dy = ovanforArket(y, topp, innerHeight - ark.offsetHeight); // arkets överkant när det står färdigt: medan det glider upp (arkUpp) är det nedflyttat
   if (dy) { cam.y += dy / sc; layout(); }
 }
 // rutan stängs: personens panel står kvar om en person är vald

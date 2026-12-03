@@ -119,7 +119,7 @@ export function morkHumor(s: State, p: Person, h: number) {
 }
 
 // ---------- facklan (steg 6.3.6) ----------
-// Facklan är ett redskap (saker.ts) som görs av en gren, ett torrgräs och en talg. Den som går ut i mörkret utanför ljuset
+// Facklan är ett redskap (saker.ts) som görs av en gren och näver (RECEPT.fackla). Den som går ut i mörkret utanför ljuset
 // (till latrinen, vakten, den som arbetar ute på natten) tänder en vid elden när hen väljer vad hen ska göra, om byn har en
 // fackla och en eld brinner. Hen bär den i en hand (Ting.tand) och den lyser där hen går (raden fackla i LJUSKALLOR). Den slits
 // medan den brinner och är borta när den brunnit FACKLA.brinnTim timmar. Den som inte behöver ljuset längre (nästa uppgift är

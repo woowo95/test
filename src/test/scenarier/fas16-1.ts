@@ -280,7 +280,7 @@ SCENARIER.ikapp100 = {
     return [
       ['arbetaren: förloppet till 100 % före bytTill', /m\.typ === 'klar'\) \{ visaForlopp\(target, false\); bytTill/.test(src)],
       ['i sidan: förloppet till 100 % före resolve', /else \{ visaForlopp\(target, false\); resolve\(\); \}/.test(src)],
-      ['en bildruta efter sammanställningen innan sparningen', /showSummary\(s\.borta\); await new Promise<void>\(r => requestAnimationFrame\(\(\) => r\(\)\)\); \}[^\n]*\n  saveLocal\(\); saveDb\(\);/.test(src)],
+      ['sammanställningen målas innan sparningen: efter bildrutan (setTimeout i requestAnimationFrame), inte i den', /showSummary\(s\.borta\); await new Promise<void>\(r => requestAnimationFrame\(\(\) => setTimeout\(r, 0\)\)\); \}[^\n]*\n  saveLocal\(\); saveDb\(\);/.test(src)],
       ['förloppet ritas från början', /visaForlopp\(from, false\);/.test(src)],
     ];
   },
@@ -370,6 +370,7 @@ SCENARIER.ovanarket = {
     return [
       [`den som står under arket flyttas upp ${under} punkter, till mitt mellan sidhuvudet och arket (${700 - under})`, 700 - under === (60 + 420) / 2],
       [`den som redan syns flyttas inte (${ovan})`, ovan === 0],
+      ['arkets överkant räknas som när det står färdigt (offsetHeight), inte medan det glider upp (getBoundingClientRect)', /ovanforArket\(y, topp, innerHeight - ark\.offsetHeight\)/.test(panel)],
       ['selectPerson flyttar kartan i mobilen och sätter inte följ-läget', /if \(smal\.matches\) synsOvanArket\(id\);/.test(panel) && !/function synsOvanArket[\s\S]{0,600}ui\.follow/.test(panel)],
     ];
   },
