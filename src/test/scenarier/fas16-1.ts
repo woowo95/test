@@ -1022,3 +1022,25 @@ SCENARIER.nyminister = {
     ];
   },
 };
+
+SCENARIER.pabudkronika = {
+  text: 'Steg 16.1.130: ett påbud som byn ändrar står i krönikan under Styre och som en notis, som en ny lag. En by som röstar igenom ett påbud får raden i krönikan och notisen, och ett nedröstat påbud ger ingen',
+  kor: () => {
+    const utfall: { k: string; v: number; gick: boolean; rad?: string; notis: boolean }[] = [];
+    ut: for (const k of Object.keys(SIM.PABUD)) for (const v of [1, -1]) {
+      const s = SIM.cloneState(testBy(10)); s.notiser = undefined;
+      const fraga = SIM.PABUD_FRAGOR.find(f => f.tal.includes(k as SIM.Pabud));
+      if (!fraga || fraga.tal.length > 1 || (v < 0 && SIM.pabudMin(SIM.PABUD[k as SIM.Pabud]) === 0)) continue;
+      const fram = SIM.living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!, n0 = s.hist?.kronika.length ?? 0;
+      SIM.rostaOm(s, { f: 'pabud', d: { k: fraga.id, [k]: v }, fram: fram.id });
+      const r = SIM.styreAv(s).roster?.at(-1), nya = (s.hist?.kronika ?? []).slice(n0).filter(x => x[2] === 'ledare' && /påbudet|häver/.test(x[1]));
+      utfall.push({ k, v, gick: !!r?.gick, rad: nya[0]?.[1], notis: JSON.stringify(s.notiser ?? {}).includes('pabud') });
+      if (utfall.some(u => u.gick) && utfall.some(u => !u.gick) && utfall.length >= 4) break ut;
+    }
+    const ja = utfall.filter(u => u.gick), nej = utfall.filter(u => !u.gick);
+    return [
+      [`påbud som gick igenom står i krönikan och som notis (${ja.map(u => `${u.k}: "${u.rad}"`).join('; ')})`, ja.length > 0 && ja.every(u => !!u.rad && u.notis)],
+      [`nedröstade påbud ger ingen rad (${nej.map(u => u.k).join(', ') || 'inget nedröstat'})`, nej.length > 0 && nej.every(u => !u.rad && !u.notis)],
+    ];
+  },
+};

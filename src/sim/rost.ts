@@ -12,7 +12,7 @@ import { kronika } from './historik';
 import { allmant, ljugOm } from './rykten';
 import { SED_LIST, drar, drarSed, influence } from './seder';
 import type { Sed } from './seder';
-import { PABUD, fortroende, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
+import { PABUD, type PabudDef, pabudLage, pabudMin, fortroende, pabudAsikt, pabudFraga, pabudFran, ledareOf, ledarVikt, legitimitet, slutarStyre, styreAv, utvisa } from './styre';
 import { HUMOR, moodOf } from './humor';
 import { notis } from './notiser';
 import { kartStridBorja, stridPagar } from './kartstrid';
@@ -180,6 +180,13 @@ export const FRAGOR: Record<string, FragaDef> = {
     kostnad: (s, d) => pabudTal(d).reduce((a, k) => a + (PABUD[k].kostnad ?? 0) * (PABUD[k].kostar ?? 1) * ((d[k] as number) - pabudFran(s, k, d.om as number | undefined)), 0),
     gor: (s, d, fram) => {
       const st = styreAv(s), ny = { ...st.pabud };
+      // påbudet som ändras står i krönikan under Styre och som en notis, som en ny lag (steg 16.1.130)
+      for (const k of pabudTal(d)) {
+        const fran = pabudFran(s, k, d.om as number | undefined), till = d[k] as number, p = PABUD[k] as PabudDef;
+        if (fran === till) continue;
+        const lage = pabudLage(p, till), t = till === 0 && p.hav && pabudMin(p) === 0 ? `Byn häver ${p.hav.replace(/^Häv /, '')}.` : `Byn ändrade påbudet ${p.namn}${lage ? ` till ${lage}` : ''}.`;
+        kronika(s, t, 'ledare'); notis(s, 'pabud', t);
+      }
       for (const k of pabudTal(d)) ny[k] = d[k] as number;
       st.pabud = ny;
       if (d.om !== undefined) st.tystnad = { id: d.om as number, namn: d.namn as string };
