@@ -73,7 +73,8 @@ export function bortaBerattelse(st: State, b: Borta): string[] {
   ut.push(berattelse(st, 'b_inledning', b.fran, { ar: talOrd(Math.round(ar)), fore: heltOrd(fore), nu: heltOrd(nu), foreTal: fore, nuTal: nu, fodda: heltOrd(t0.foddaTal, true), doda: heltOrd(t0.dodaTal), ...t0 }));
   // grupperna: ett år (kalenderns år) eller en tidsålder (kalenderns start), i tidsordning
   const grupper: { nyckel: number; fran: number; till: number; ai: number; rader: Rad[] }[] = [];
-  for (let t = b.fran; t < st.now + 1; t += L.dela === 'ar' ? DAY : WEEK / 7) {
+  const steg = L.dela === 'ar' ? DAY : WEEK / 7;
+  for (let t = b.fran; ; t = Math.min(t + steg, st.now)) { // sista varvet räknas vid nu, så att årets grupp finns (steg 16.1.16)
     const k = kalender(st, Math.min(t, st.now)), nyckel = L.dela === 'ar' ? k.ar : k.start;
     let g = grupper[grupper.length - 1];
     if (!g || g.nyckel !== nyckel) grupper.push(g = { nyckel, fran: k.ar, till: k.ar, ai: k.ai, rader: [] });

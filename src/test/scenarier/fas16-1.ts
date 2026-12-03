@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
+import { bortaBerattelse } from '../../ui/borta';
+import { setByn } from '../../ui/lage';
 import { skapad } from '../../ui/utseende';
 
 const { createState, living, HOUR } = SIM;
@@ -216,5 +218,19 @@ SCENARIER.ljuskallor = {
       [`elden och de tio facklorna på skärmen skickas, ingen utanför (uAntalEldar ${ut.length}, ${ut.filter(e => pa.includes(e)).length} facklor)`, ut.length === 11 && ut[0] === eld && ut.slice(1).every(e => pa.includes(e))],
       [`högst ${MAX_ELDAR} källor, och lägerelden står först (${manga.length})`, MAX_ELDAR === 16 && manga.length === 16 && manga[0] === eld],
     ];
+  },
+};
+
+SCENARIER.bortaar = {
+  lang: true,
+  text: 'Steg 16.1.16: det som hänt i år står under rätt år i Välkommen tillbaka. Gruppernas loop räknar sista varvet vid nu, så att året nu får sin grupp. En by som varit borta 2,5 dygn (två och ett halvt år i spelet) med en krönikerad händelse efter det sista hela dygnet har händelsen under rätt år',
+  kor: () => {
+    const s = createState(3, START); setByn(s);
+    const fran = s.now; kor(s, 60);
+    const t = s.now - 3 * HOUR, text = 'Rage Hittaren dog under en jakt.';
+    SIM.kronikaVid(s, t, text, 'dod');
+    const ar = SIM.kalender(s, t).ar, st = bortaBerattelse(s, { fran, fodda: 0, doda: 0 } as never);
+    const dar = st.find(x => x.includes(text)) ?? '', forra = st.find(x => x.includes(`år ${ar - 1}`)) ?? '';
+    return [[`händelsen år ${ar} står i årets stycke och inte under år ${ar - 1}`, dar.includes(`år ${ar}`) && !forra.includes(text)]];
   },
 };
