@@ -511,6 +511,7 @@ export interface State {
   flagga?: import('./flagga').Flagga; // byns flagga som den vävdes på det senaste banret (steg 15.5.11–15.5.12, flagga.ts)
   flod?: { niva: number; hogst?: number; mindes?: 1 }; // översvämningen (steg 3.8.3, flod.ts): så många rutor upp på land som vattnet står, det högsta det nått och om byn redan minns det (steg 3.8.7)
   marknad?: import('./marknad').Marknad; // marknaden som kallats (marknad.ts)
+  marknadGaster?: number; // gästerna från grannbyarna per marknad, ett glidande medel: en stor marknad har fler än byns vanliga (steg 16.1.67, marknadsgast.ts)
   foretagLart?: Record<string, number>; // så stor del av de väntade kunderna ett stängt företag fick (stangning.ts)
   hemburet?: Record<string, number>; // värdet (grundvärde) som burits hem i varje arbete sedan förra timmen (kopbuffert.ts, steg 15.1.19)
   samlaGer?: Record<string, { v: number; h: number }>; // det glidande medlet av värdet som burits hem och timmarna i arbetena, för maten och veden (kopbuffert.ts)

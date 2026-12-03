@@ -15,7 +15,8 @@
 // `marknadsgastSteg` (varje slag) låter dem gå till sin plats, och på marknaden står de i `paMarknaden`, så att byborna
 // byter med dem (`marknadKrok.byt` med `torgPart`, samma `bytaMed` som allt annat). Marknaden minns vem som kallade
 // (`vem`) och gästerna som kom fram (`fram`, `fran`); när den är slut (`marknadKrok.slut`, i `marknadDygn`) får den som
-// kallade händelsen `marknad` i ryktena om minst `MGAST.manga` kom (steg 15.2.8), och den är ett motiv i BILDMOTIV.
+// kallade händelsen `marknad` i ryktena om marknaden var stor (`storMarknad`, steg 15.2.8, 16.1.67): minst `MGAST.manga` gäster och
+// minst `MGAST.storMer` gånger byns glidande medel (`s.marknadGaster`), och den är ett motiv i BILDMOTIV.
 // Scenarierna `grannmarknad` och `marknadssten`
 import type { Person, State } from './typer';
 import { DAY, HOUR, SEC, W } from './typer';
@@ -49,7 +50,9 @@ export const MGAST = balans('marknadsgast', {
   fore: 1, // så många timmar innan marknaden öppnar ger de sig av från kartans kant
   nara: 0.6, // så nära sin plats (rutor) är gästen framme
   vag: 0.4, // ett dygns väg tar så mycket av vilan
-  manga: 3, // så många gäster från grannbyarna gör marknaden till en bedrift för den som kallade (steg 15.2.8)
+  manga: 3, // minst så många gäster från grannbyarna gör marknaden till en bedrift för den som kallade (steg 15.2.8)
+  storMer: 2, // och minst så många gånger byns vanliga marknader (glidande medlet s.marknadGaster, steg 16.1.67)
+  minne: 0.25, // så stor del av medlet en ny marknad flyttar
 });
 
 // ---------- vad en gäst har med sig ----------
@@ -154,11 +157,17 @@ marknadKrok.byt = (s, p, g) => {
 };
 
 // ---------- marknaden är slut (steg 15.2.8, Kultur, sport och konst: Bildstenens motiv) ----------
-// En marknad som drog många från grannbyarna är en bedrift för den som kallade: händelsen marknad i ryktena, som blir ett motiv
-// på bildstenen (BILDMOTIV i bildsten.ts), så att hen kan resa en sten om den
+// En marknad som drog fler från grannbyarna än byns vanliga är en bedrift för den som kallade: händelsen marknad i ryktena, som
+// blir ett motiv på bildstenen (BILDMOTIV i bildsten.ts), så att hen kan resa en sten om den. Byn minns gästerna per marknad som
+// ett glidande medel (steg 16.1.67), så att en stor marknad är sällsynt i varje by, stor som liten
+export function storMarknad(s: State, fram: number) {
+  const medel = s.marknadGaster ?? 0, stor = fram >= MGAST.manga && fram >= MGAST.storMer * medel;
+  s.marknadGaster = medel + (fram - medel) * MGAST.minne;
+  return stor;
+}
 marknadKrok.slut = (s, m) => {
   const vem = m.vem === undefined ? undefined : byId(s, m.vem);
-  if (!vem || !alive(vem) || (m.fram ?? 0) < MGAST.manga) return;
+  if (!storMarknad(s, m.fram ?? 0) || !vem || !alive(vem)) return;
   const namn = (m.fran ?? []).map(id => klanById(s, id)?.namn).filter((x): x is string => !!x), sak = namn.length > 1 ? `${namn.slice(0, -1).join(', ')} och ${namn[namn.length - 1]}` : namn[0] ?? 'grannbyarna';
   handelse(s, vem, 'marknad', undefined, sak);
   count(s, 'marknadBedrift');

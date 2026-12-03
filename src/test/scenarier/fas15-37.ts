@@ -38,22 +38,28 @@ SCENARIER.grannmarknad = {
 };
 
 SCENARIER.marknadssten = {
-  text: 'Steg 15.2.8: en marknad med många från grannbyarna blir en bedrift för den som kallade (händelsen marknad) och ett motiv i BILDMOTIV, så att hen kan resa en bildsten om den. En marknad med få gäster blir ingen bedrift',
+  text: 'Steg 15.2.8 och 16.1.67: en marknad med många från grannbyarna blir en bedrift för den som kallade (händelsen marknad) och ett motiv i BILDMOTIV, så att hen kan resa en bildsten om den. En marknad med få gäster blir ingen bedrift, och inte heller en vanlig marknad i en by vars marknader alltid har många gäster: en stor marknad har minst MGAST.storMer gånger byns glidande medel',
   kor: () => {
-    const s = SIM.cloneState(testBy(25)), vux = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), [a, b] = vux;
+    const s = SIM.cloneState(testBy(25)), vux = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), [a, b, c, d] = vux;
     const ks = SIM.klanerOf(s), m = SIM.bynsMitt(s);
-    for (const p of [a, b]) p.bedrift = undefined;
+    for (const p of [a, b, c, d]) p.bedrift = undefined;
+    s.marknadGaster = undefined;
     const slut = (vem: SIM.Person, fram: number) => {
       s.marknad = { x: m.x, y: m.y, t: s.now - 8 * SIM.HOUR, slut: s.now - 3 * SIM.HOUR, lust: {}, byten: 0, vem: vem.id, fram, fran: ks.slice(0, 2).map(k => k.id) };
       SIM.marknadDygn(s);
     };
     slut(b, SIM.MGAST.manga - 1); const fa = b.bedrift;
     slut(a, SIM.MGAST.manga + 1); const bed = a.bedrift;
+    // en by vars marknader alltid har många gäster (steg 16.1.67): en vanlig marknad där blir ingen bedrift, en dubbelt så stor blir det
+    s.marknadGaster = 6; slut(c, 6); const vanlig = c.bedrift, medel = s.marknadGaster;
+    slut(d, Math.ceil(SIM.MGAST.storMer * medel)); const stor = d.bedrift;
     const h = SIM.bildHandelser(s, a, () => false).find(x => x.motiv === 'marknad');
     const text = h ? SIM.bildText(s, a, h, 1) : '';
     return [
       [`en marknad med ${SIM.MGAST.manga - 1} gäster är ingen bedrift (${fa?.h ?? 'ingen'})`, !fa],
       [`en med ${SIM.MGAST.manga + 1} från ${ks.slice(0, 2).map(k => k.namn).join(' och ')} är det för den som kallade (${bed?.h}: ${bed?.sak})`, bed?.h === 'marknad' && ks.slice(0, 2).every(k => bed.sak?.includes(k.namn))],
+      [`i en by vars marknader brukar ha 6 gäster är en marknad med 6 ingen bedrift (${vanlig?.h ?? 'ingen'})`, !vanlig],
+      [`men en med ${Math.ceil(SIM.MGAST.storMer * medel)} gäster, minst ${SIM.MGAST.storMer} gånger byns vanliga, är det (${stor?.h ?? 'ingen'})`, stor?.h === 'marknad'],
       [`det är ett motiv på bildstenen (${h?.vad})`, !!h && SIM.BILDMOTIV.marknad.h.includes('marknad')],
       [`stenens bild visar marknaden ("${text.slice(0, 90)}")`, /torget|byter|varorna|korgar/.test(text)],
     ];
