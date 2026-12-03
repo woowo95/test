@@ -24,7 +24,7 @@ export const KYRKUPPDRAG = balans('kyrkuppdrag', {
 export function trosfrander(s: State, tr: Tro): VarldRad[] {
   const vl = s.varld;
   if (!vl) return [];
-  const namn = troNamn(tr), folk = troende(s, tr);
+  const namn = troNamn(tr, s), folk = troende(s, tr);
   return (vl.rader ?? []).filter(r => r.nr !== vl.huvud && lever(vl, r) && BYSORTER[r.sort].folk && r.tro?.namn === namn && (r.tro.andel ?? 0) >= KYRKUPPDRAG.andel
     && r.svalt !== undefined && s.now - r.svalt <= KYRKUPPDRAG.nodDygn * DAY
     && !(vl.uppdrag ?? []).some(u => u.av.tro === tr.id && u.mal === byPlats(vl, r.nr)?.nr)

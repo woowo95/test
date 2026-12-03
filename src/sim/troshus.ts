@@ -108,7 +108,7 @@ export function igenDelar(s: State, tr: Tro): TrosDel[] {
 }
 // frågan i trons krets läggs i FRAGOR när registren byggs (kyrkaRegister), så att importerna hunnit bli klara
 export function troshusRegister() { FRAGOR.troshus = {
-  namn: (s, d) => { const tr = troOf(s, d.tro as number)!, del = TROSHUS_DELAR[d.del as TrosDel]; return `${troNamn(tr)}: trons hus ${del.text(d.v as string)}`; },
+  namn: (s, d) => { const tr = troOf(s, d.tro as number)!, del = TROSHUS_DELAR[d.del as TrosDel]; return `${troNamn(tr, s)}: trons hus ${del.text(d.v as string)}`; },
   om: (_s, d) => `${TROSHUS_DELAR[d.del as TrosDel].namn} i planen för trons hus`,
   krets: 'tro',
   rost: (s: State, p: Person, d: FragaData) => {
@@ -123,9 +123,9 @@ export function troshusRegister() { FRAGOR.troshus = {
     if (del === 'storlek') { tr.planRutor = planRutor(s, tr, d.v as string); tr.planVuxna = vuxnaTroende(s, tr).length; } // golvrutorna efter de troende när frågan avgörs
     if (d.v === 'nej') (tr.planNej ??= {})[del] = { pa: ja(s, tr, del), golv: troshusGolv(s, tr) }; else if (tr.planNej) delete tr.planNej[del];
     count(s, 'troshus_plan');
-    if (forut) { const t = `${troNamn(tr)} ändrade planen för ${troshusBestamd(s, tr).toLowerCase()}: ${TROSHUS_DELAR[del].text(d.v as string)}${del === 'storlek' ? `, ${tr.planRutor} golvrutor` : ''}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); count(s, 'troshus_igen'); return; }
+    if (forut) { const t = `${troNamn(tr, s)} ändrade planen för ${troshusBestamd(s, tr).toLowerCase()}: ${TROSHUS_DELAR[del].text(d.v as string)}${del === 'storlek' ? `, ${tr.planRutor} golvrutor` : ''}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); count(s, 'troshus_igen'); return; }
     if (!planKlar(s, tr)) return;
-    const t = `${troNamn(tr)} har bestämt hur trons hus ska se ut. Det blir ett hus som kallas ${troshusNamn(s, tr).toLowerCase()}: ${planText(s, tr)}.`;
+    const t = `${troNamn(tr, s)} har bestämt hur trons hus ska se ut. Det blir ett hus som kallas ${troshusNamn(s, tr).toLowerCase()}: ${planText(s, tr)}.`;
     log(s, t, 'rel', []); kronika(s, t, 'tro'); count(s, 'troshus_klar');
   },
 }; }

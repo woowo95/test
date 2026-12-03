@@ -146,7 +146,7 @@ function tilltro(s: State, p: Person, v: number) {
   if (p.troStyrka >= KULT.lamna) return;
   p.tro = undefined; p.troStyrka = undefined; p.tvivel = undefined;
   count(s, 'tro_lamnade');
-  log(s, `${p.name} slutade tro på ${troNamn(tr).toLowerCase()}: bönerna hjälpte inte.`, 'rel', [p.id]);
+  log(s, `${p.name} slutade tro på ${troNamn(tr, s).toLowerCase()}: bönerna hjälpte inte.`, 'rel', [p.id]);
 }
 // rutan där bönen i nöd hölls och fick svar blir en kandidat till en helig plats, också utan präst (steg 10.3.10)
 const bonSvarPlats = (s: State, p: Person, v: NonNullable<Person['bonVan']>) => { const tr = troOf(s, p.tro); if (!tr) return; heligKandidat(tr, { x: v.x ?? Math.floor(p.x), y: v.y ?? Math.floor(p.y), t: s.now, om: `där ${gen(p.name)} bön fick svar` }); };
@@ -193,7 +193,7 @@ export function helga(s: State, tr: Tro, x: number, y: number, om: string) {
   if (heligaOf(s).some(h => h.tro === tr.id && h.x === x && h.y === y)) return;
   const k = (Object.keys(HELIGA_PLATSER) as HeligSlag[]).find(q => (HELIGA_PLATSER[q] as HeligDef).passar(s, x, y))!;
   heligaOf(s).push({ x, y, k, tro: tr.id, t: s.now, om }); count(s, 'helig');
-  const t = `${HELIGA_PLATSER[k].namn}: platsen ${om} är nu helig för ${troNamn(tr).toLowerCase()}.`;
+  const t = `${HELIGA_PLATSER[k].namn}: platsen ${om} är nu helig för ${troNamn(tr, s).toLowerCase()}.`;
   log(s, t, 'rel', []); kronika(s, t, 'tro');
 }
 
@@ -212,7 +212,7 @@ function prastSteg(s: State, tr: Tro, folk: Person[]) {
   if (!kand.length) return;
   const p = kand.sort((a, b) => prastRang(s, b) - prastRang(s, a))[0];
   tr.prast = p.id; count(s, 'prast');
-  const t = `${p.name} blev ${prastSort(tr, p.sex).toLowerCase()} i ${troNamn(tr).toLowerCase()}.`;
+  const t = `${p.name} blev ${prastSort(tr, p.sex).toLowerCase()} i ${troNamn(tr, s).toLowerCase()}.`;
   log(s, t, 'rel', [p.id]); kronika(s, t, 'tro'); p.fame.push(`Blev ${prastSort(tr, p.sex).toLowerCase()}`); personHand(s, p, 'titel', `Blev ${prastSort(tr, p.sex).toLowerCase()}.`);
 }
 
@@ -226,13 +226,13 @@ function profetSteg(s: State, p: Person, h = 1) {
   p.profet = true; count(s, 'profet'); p.fame.push('Fick en syn');
   // en tro med en helig skrift (steg 10.6.3): profeten grundar oftare en ny tro, på en ny tolkning av kvädena, och synen flyttar skalorna mindre
   if (rnd(s, 'tro', p) < profetTal(tr).nyTro) { // inget tak för antalet troslärer (steg 16.1.10)
-    const t = `${p.name} fick en syn och lämnade ${troNamn(tr).toLowerCase()} för något nytt.`;
+    const t = `${p.name} fick en syn och lämnade ${troNamn(tr, s).toLowerCase()} för något nytt.`;
     log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
     p.tro = undefined; grunda(s, p, tr.skrift ? 'tolkning' : 'drom'); return;
   }
   const skala = (['natur', 'manga'] as const)[Math.floor(rnd(s, 'tro', p) * 2)], d = (rnd(s, 'tro', p) < 0.5 ? -1 : 1) * profetTal(tr).skala;
   tr[skala] = clamp(tr[skala] + d, 0, 100);
-  const t = `${p.name} fick en syn, och ${troNamn(tr).toLowerCase()} blev inte sig lik.`;
+  const t = `${p.name} fick en syn, och ${troNamn(tr, s).toLowerCase()} blev inte sig lik.`;
   log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
   (tr.profeter ??= []).push(p.id);
 }
@@ -245,7 +245,7 @@ function vanhelga(s: State) {
     const annan = s.heliga?.find(h => h.tro !== tr.id && !h.skandad);
     if (!annan || rnd(s, 'tro') >= KULT.vanhelgaChans) continue;
     vanhelgaPlats(s, annan); count(s, 'vanhelgad');
-    const t = `Några från ${troNamn(tr).toLowerCase()} vanhelgade ${HELIGA_PLATSER[annan.k].namn.toLowerCase()}.`;
+    const t = `Några från ${troNamn(tr, s).toLowerCase()} vanhelgade ${HELIGA_PLATSER[annan.k].namn.toLowerCase()}.`;
     log(s, t, 'rel', []); kronika(s, t, 'tro');
     for (const q of living(s)) if (q.tro === annan.tro) { q.troStyrka = Math.max(0, (q.troStyrka ?? 0) - 3); tanke(q, 'vanhelgad', s.now); }
   }
@@ -527,7 +527,7 @@ function myrOffra(s: State, tr: Tro, r: Ritual, med: Person[]): number {
   const v = ting ? tingVarde(ting) : grundvarde(o.k);
   count(s, 'myroffer');
   const namn = ting?.ber?.namn, ord = sakOrd(o.k);
-  const text = `${troNamn(tr)} sänkte ${namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`} i myren.`;
+  const text = `${troNamn(tr, s)} sänkte ${namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`} i myren.`;
   log(s, text, 'rel', []); kronika(s, text, 'tro');
   tr.myrSankt = namn ? `mästerverket ${namn}` : `${ord[0]} ${ord[1]}`; // det byn sänkt, som de som var med talar om (steg 15.2.1)
   for (const q of med) livet(s, q, 'myroffer', true);
@@ -546,7 +546,7 @@ function lamnaTron(s: State, p: Person) {
   const tr = troOf(s, p.tro);
   p.tro = undefined; p.troStyrka = undefined; p.tvivel = undefined; p.offrade = undefined;
   count(s, 'lamnade_tron');
-  if (tr) log(s, `${p.name} har slutat tro på ${troNamn(tr).toLowerCase()}.`, 'rel', [p.id]);
+  if (tr) log(s, `${p.name} har slutat tro på ${troNamn(tr, s).toLowerCase()}.`, 'rel', [p.id]);
 }
 // en motgång börjar: de troende som offrat de senaste dygnen tvivlar (steg 15.1.125)
 svikKrok.motgang = s => { for (const p of living(s)) if (p.tro !== undefined && p.offrade !== undefined && s.now - p.offrade < KULT.offerSvekDygn * DAY) tvivla(p, 1); };

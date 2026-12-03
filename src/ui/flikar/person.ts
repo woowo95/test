@@ -414,7 +414,7 @@ function egenHtml(p: Person) {
   // tron hen har (steg 4.1.2.1): vem som står bakom, och vid tryck tolkningen och tecknet den kom ur
   const tr = troOf(s, p.tro), tro = tr ? (() => {
     const id = `e-tro-${p.id}`, rader = [...tr.ber ? [tr.ber] : [tolkning(tr)], `${tr.grundare === p.id ? 'Hen' : tr.gnamn} tolkade ${teckenText(tr.k, tr.om)} som ett tecken`, `Tron är ${visa((p.troStyrka ?? 0) / 5)} av 10 stark hos hen`];
-    return `<dt class="klick falla" ${fallUt(id)} title="${esc(rader.join('. '))}">Tro: ${esc(troNamn(tr))}</dt><dd class="klick" data-hjalp="${id}" title="${esc(rader.join('. '))}">${bar((p.troStyrka ?? 0) / 100)}<span>${tr.sym ? tecknet(tr.sym, '') + ' ' : ''}${visa((p.troStyrka ?? 0) / 5)}</span></dd>${hjalpText(id, gorHtml(rader.slice(1), rader[0]))}`;
+    return `<dt class="klick falla" ${fallUt(id)} title="${esc(rader.join('. '))}">Tro: ${esc(troNamn(tr, s))}</dt><dd class="klick" data-hjalp="${id}" title="${esc(rader.join('. '))}">${bar((p.troStyrka ?? 0) / 100)}<span>${tr.sym ? tecknet(tr.sym, '') + ' ' : ''}${visa((p.troStyrka ?? 0) / 5)}</span></dd>${hjalpText(id, gorHtml(rader.slice(1), rader[0]))}`;
   })() : '';
   return `<dl class="kv">${STATS.map(statRad).join('')}${ande}${vana}${tro}</dl>
       <h3>Färdigheter</h3><dl class="kv">${SKILLS.map(skillRad).join('')}</dl>`;

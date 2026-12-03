@@ -227,7 +227,7 @@ SCENARIER.sprida = {
 };
 
 SCENARIER.tronamn = {
-  text: 'Namn och berättelse (steg 4.1.2.3): när tre tror får tron ett namn som ingen annan tro har, tecknets symbol och en berättelse om hur den började, och det står i krönikan',
+  text: 'Namn och berättelse (steg 4.1.2.3): när tre tror får tron ett namn som ingen annan tro har, tecknets symbol och en berättelse om hur den började, och det står i krönikan. Två levande troslärer utan eget namn med samma väsen bakom heter olika: grundarens namn står efter (steg 16.1.143)',
   kor: () => {
     const s = createState(9, START);
     const ny = (k: SIM.TeckenTyp) => {
@@ -249,6 +249,12 @@ SCENARIER.tronamn = {
       SIM.stepReligion(s); namn.push(t2.namn);
     }
     const kron = (s.hist?.kronika ?? []).some(k => k[1].includes(`${tr.namn} fick sitt namn`));
+    // två levande troslärer utan eget namn med samma väsen bakom heter olika (steg 16.1.143): grundarens namn står efter
+    const d = createState(10, START), en = (k: SIM.TeckenTyp) => { const g = nyInvanare(d, 'k', 40); g.andlig = 100; faTro(d, g, k); return SIM.troOf(d, g.tro)!; };
+    const t1 = en('blixt'), t2 = en('blixt'); t2.bakom = t1.bakom;
+    utanWebblasare(); setByn(d); const flik = religion.html();
+    const n1 = SIM.troNamn(t1, d), n2 = SIM.troNamn(t2, d);
+    t2.slut = d.now; const ensam = SIM.troNamn(t1, d);
     return [
       [`tron har inget namn med två troende (${fore ?? 'inget'})`, fore === undefined],
       [`med tre troende får den ett namn (${tr.namn})`, !!tr.namn],
@@ -256,6 +262,8 @@ SCENARIER.tronamn = {
       [`och en berättelse där grundaren och tecknet står (${tr.ber})`, !!tr.ber && tr.ber.includes(a.name) && tr.ber.includes('blixten') && !tr.ber.includes('{')],
       [`ingen annan tro har samma namn (${namn.join(', ')})`, new Set(namn).size === namn.length && namn.every(Boolean)],
       ['krönikan berättar det', kron],
+      [`två levande troslärer med samma bakom heter olika i fliken Tro (${n1}; ${n2})`, n1 !== n2 && n1.includes(`(${t1.gnamn})`) && flik.includes(esc(n1)) && flik.includes(esc(n2))],
+      [`när den ena har dött ut heter den andra som förut (${ensam})`, ensam === `Tron på ${t1.bakom[0]!.toLowerCase()}${t1.bakom.slice(1)}`],
     ];
   },
 };
@@ -357,7 +365,7 @@ SCENARIER.religionsflik = {
     const budOk = new RegExp(`class="klick falla" data-hjalp="bud-${stor.tr.id}-1" aria-expanded="false"`).test(budStangd) && !budStangd.includes('class="muted small budmer"')
       && /class="muted small budmer">I istiden[^<]*Varför tron antog det: /.test(budOppen);
     stor.tr.bud = undefined;
-    const minst = SIM.troNamn(andra[2].tr), tron = (h: string) => h.split('<h3>Andligheten i byn</h3>')[0]; // trosriktningarna, utan listan över personer
+    const minst = SIM.troNamn(andra[2].tr, s), tron = (h: string) => h.split('<h3>Andligheten i byn</h3>')[0]; // trosriktningarna, utan listan över personer
     return [
       ['fliken syns inte innan någon tror, sedan syns den', !fore && religion.syns!()],
       [`den största tron står med namn och antal troende (${stor.tr.namn})`, html.includes(stor.tr.namn!) && /title="Så många tror">[^]*? 5<\/span>/.test(html)],

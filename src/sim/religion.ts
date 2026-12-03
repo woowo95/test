@@ -213,7 +213,7 @@ function skalaSida(s: State, tr: Tro, id: SkalaId) {
   tr.sida[id] = sida;
   if (fore && fore !== sida) {
     const d = SDEF[id], ny = d.namn[sida > 0 ? 1 : 0], gammal = d.namn[sida > 0 ? 0 : 1];
-    notis(s, 'troskala', `${troNamn(tr)} har slagit över från ${gammal} till ${ny}.`, troende(s, tr).slice(0, 3).map(p => p.id));
+    notis(s, 'troskala', `${troNamn(tr, s)} har slagit över från ${gammal} till ${ny}.`, troende(s, tr).slice(0, 3).map(p => p.id));
   }
 }
 // skalan låses upp: varje tro får ett värde. Drar ur följden 'tro' hos grundaren eller den första som tror
@@ -420,7 +420,13 @@ const BERATTELSE = [
   '{grundare} säger att {bakom} låg bakom {tecken} år {ar}. {Bakom} vill {vill}. Sviker man, får man se hur {svek}.',
 ];
 const liten = (t: string) => t[0].toLowerCase() + t.slice(1);
-export const troNamn = (tr: Tro) => tr.namn ?? `Tron på ${liten(tr.bakom)}`;
+// trons namn: det egna, annars "Tron på" och den som står bakom. Två levande troslärer heter aldrig likadant (steg 16.1.143):
+// har en annan levande tro utan eget namn samma bakom står grundarens namn efter, "Tron på den gröna rösten (Davos)"
+export const troNamn = (tr: Tro, s: State) => {
+  if (tr.namn) return tr.namn;
+  const n = `Tron på ${liten(tr.bakom)}`;
+  return (s.tron ?? []).some(t => t !== tr && t.slut === undefined && !t.namn && t.bakom === tr.bakom) ? `${n} (${tr.gnamn})` : n;
+};
 function berattelse(s: State, tr: Tro, p: Person) {
   return pick(s, BERATTELSE, 'tro', p).replace(/\{grundare\}/g, tr.gnamn).replace(/\{tecken\}/g, teckenText(tr.k, tr.om)).replace(/\{ar\}/g, String(tr.ar))
     .replace(/\{Bakom\}/g, tr.bakom).replace(/\{bakom\}/g, liten(tr.bakom)).replace(/\{vill\}/g, tr.vill).replace(/\{svek\}/g, tr.svek);
@@ -463,7 +469,7 @@ function gudNamn(s: State, omr: GudOmr, p: Person | undefined) {
 // en ny gud i området omr, född ur händelsen h (en fras: "blixten som slog ner"). Formen följer Natur – Människa; på Människa-sidan
 // blir den en förfader om det finns en död bybo som hör till området, annars en gud i människoform. Drar ur följden 'tro' hos p
 function nyGud(s: State, tr: Tro, omr: GudOmr, h: string, p: Person | undefined) {
-  const d = GUD_OMR[omr], ar = yearNo(s), tro = troNamn(tr);
+  const d = GUD_OMR[omr], ar = yearNo(s), tro = troNamn(tr, s);
   const fp = tr.natur > GUD.forfader ? s.people.find(q => !alive(q) && forfaderOmr(s, tr, q) === omr) : undefined;
   let g: Gud, kron = '';
   if (fp) { g = forfader(s, tr, fp, omr); kron = g.ber; }
@@ -483,7 +489,7 @@ function nyGud(s: State, tr: Tro, omr: GudOmr, h: string, p: Person | undefined)
 }
 function forfader(s: State, tr: Tro, p: Person, omr: GudOmr): Gud {
   const namn = forfaderNamn(p), ar = yearNo(s), dar = yearNo(s, p.died!);
-  return { omr: [omr], namn, form: 'forfader', pid: p.id, t: s.now, ar, bekr: s.now, ber: `${namn} levde i byn och dog år ${dar}. Ingen som kände ${p.sex === 'k' ? 'henne' : 'honom'} lever längre, men byn berättar fortfarande om ${p.sex === 'k' ? 'henne' : 'honom'}, och de som tror på ${liten(troNamn(tr))} säger att ${p.name} vakar över ${GUD_OMR[omr].om}.` };
+  return { omr: [omr], namn, form: 'forfader', pid: p.id, t: s.now, ar, bekr: s.now, ber: `${namn} levde i byn och dog år ${dar}. Ingen som kände ${p.sex === 'k' ? 'henne' : 'honom'} lever längre, men byn berättar fortfarande om ${p.sex === 'k' ? 'henne' : 'honom'}, och de som tror på ${liten(troNamn(tr, s))} säger att ${p.name} vakar över ${GUD_OMR[omr].om}.` };
 }
 // något i området omr hände i tron tr (h: händelsen som en fras): guden för området bekräftas, och finns ingen kan en ny födas
 // (GUD.fod). En tro långt åt En har bara en gud, som tar över området i stället
@@ -494,7 +500,7 @@ function gudFor(s: State, tr: Tro, omr: GudOmr, h: string) {
   if (!p || rnd(s, 'tro', p) >= GUD.fod) return;
   if (tr.manga > GUD.en && gudar.length) {
     const en = gudar[0]; en.omr.push(omr); en.bekr = s.now; count(s, 'gud_omr');
-    log(s, `${en.namn} råder nu också över ${GUD_OMR[omr].om}, säger de som tror på ${liten(troNamn(tr))}.`, 'rel', troende(s, tr).map(q => q.id));
+    log(s, `${en.namn} råder nu också över ${GUD_OMR[omr].om}, säger de som tror på ${liten(troNamn(tr, s))}.`, 'rel', troende(s, tr).map(q => q.id));
     return;
   }
   nyGud(s, tr, omr, h, p);
@@ -517,7 +523,7 @@ function gudSteg(s: State, tr: Tro, h = 1) {
       if (fp) {
         const g = forfader(s, tr, fp, forfaderOmr(s, tr, fp)!);
         tr.gudar!.push(g); count(s, 'gud_ny'); count(s, 'gud_forfader');
-        log(s, `${troNamn(tr)} har fått en förfader: ${g.namn}, som vakar över ${GUD_OMR[g.omr[0]].om}.`, 'rel', troende(s, tr).map(q => q.id));
+        log(s, `${troNamn(tr, s)} har fått en förfader: ${g.namn}, som vakar över ${GUD_OMR[g.omr[0]].om}.`, 'rel', troende(s, tr).map(q => q.id));
         kronika(s, g.ber, 'tro');
       }
     }
@@ -543,7 +549,7 @@ export function predika(s: State, a: Person, b: Person, r: Rel, kind: string, ga
   if (!tr || !f || !alive(b) || ageOf(b, s.now) < UPPV.fran) return;
   if (b.tro === tr.id) { b.troStyrka = Math.min(100, (b.troStyrka ?? 0) + TRO.samtalStyrka); return; }
   // byta tro (steg 8.5.12): den som har en annan tro lyssnar när tron svikit hen
-  if (b.tro !== undefined) { const annan = troOf(s, b.tro); if (annan && rnd(s, 'tro', a) < bytaChans(b, skalaV(tr, 'oppen') ?? 50) * TRO.spridBy * f * ganger * (tr.skrift ? SKRIFT.heligSprid : 1)) { b.tro = tr.id; b.troStyrka = TRO.styrkaNy; b.tvivel = undefined; count(s, 'tro_byte'); log(s, `${b.name} lämnade ${troNamn(annan).toLowerCase()} för ${troNamn(tr).toLowerCase()}.`, 'rel', [a.id, b.id]); } return; }
+  if (b.tro !== undefined) { const annan = troOf(s, b.tro); if (annan && rnd(s, 'tro', a) < bytaChans(b, skalaV(tr, 'oppen') ?? 50) * TRO.spridBy * f * ganger * (tr.skrift ? SKRIFT.heligSprid : 1)) { b.tro = tr.id; b.troStyrka = TRO.styrkaNy; b.tvivel = undefined; count(s, 'tro_byte'); log(s, `${b.name} lämnade ${troNamn(annan, s).toLowerCase()} för ${troNamn(tr, s).toLowerCase()}.`, 'rel', [a.id, b.id]); } return; }
   if (andlighet(s, b) < TRO.spridMin) return;
   if (rnd(s, 'tro', a) >= spridChans(s, tr, a, b, r, f * ganger)) return;
   b.tro = tr.id; b.troStyrka = TRO.styrkaNy;
@@ -556,7 +562,7 @@ export function predika(s: State, a: Person, b: Person, r: Rel, kind: string, ga
 // hembyns tro (rt, raden i världen) och sprider den som de troende i byn. Tron är ny i byn (bekr nu), så den sprids lite
 // lättare i början (TRO.bekrFaktor i spridChans). Finns redan en tro med samma namn i byn är det den
 export function troUtifran(s: State, p: Person, rt: import('./radtal').RadTro, fran?: string): Tro | undefined {
-  const tron = (s.tron ??= []), finns = tron.find(t => t.slut === undefined && troNamn(t) === rt.namn);
+  const tron = (s.tron ??= []), finns = tron.find(t => t.slut === undefined && troNamn(t, s) === rt.namn);
   if (finns) return finns;
   const typer = (Object.keys(TDEF) as TeckenTyp[]).filter(k => k !== 'tolkning'), k = typer[[...rt.namn].reduce((a, c) => a + c.charCodeAt(0), 0) % typer.length];
   const tr = nyTro(s, p, TDEF[k], { id: tron.length + 1, grundare: p.id, gnamn: p.name, t: s.now, ar: yearNo(s), k });
@@ -581,7 +587,7 @@ export function inflyttadTro(s: State, p: Person, r: import('./radtal').VarldRad
 export function gastPredika(s: State, g: Person, b: Person, rt: import('./radtal').RadTro, fran: string, kind: string) {
   const f = SPRID_SLAG[kind];
   if (!f || !alive(b) || b.tro !== undefined || ageOf(b, s.now) < UPPV.fran || andlighet(s, b) < TRO.spridMin) return;
-  const finns = (s.tron ?? []).find(t => t.slut === undefined && troNamn(t) === rt.namn), r = s.rels[relKey(g.id, b.id)] ?? { op: 0 } as Rel;
+  const finns = (s.tron ?? []).find(t => t.slut === undefined && troNamn(t, s) === rt.namn), r = s.rels[relKey(g.id, b.id)] ?? { op: 0 } as Rel;
   const ch = (finns ? spridChans(s, finns, g, b, r, f) : TRO.sprid * f * (stat(g, 'karisma', s.now) / TRO.spridKarisma) * (andlighet(s, g) / TRO.spridAnde) * (andlighet(s, b) / TRO.spridAnde) ** 2 * Math.max(0, 1 + r.op / TRO.spridRel) * TRO.bekrFaktor) * rt.andel / 100;
   if (rnd(s, 'tro', b) >= ch) return;
   const tr = finns ?? troUtifran(s, b, rt, fran);

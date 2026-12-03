@@ -211,7 +211,7 @@ export const BUD = {
   prastKvinna: { namn: 'Bara kvinnor blir präster', sort: 'forbud', storlek: 1, grupp: 'prastkon', text: 'Bara en kvinna kan bli präst', intresse: (s, p) => utestangd(s, p, 'k') },
   prastMan: { namn: 'Bara män blir präster', sort: 'forbud', storlek: 1, grupp: 'prastkon', text: 'Bara en man kan bli präst', intresse: (s, p) => utestangd(s, p, 'm') },
   // prästen (steg 10.3.12): den sittande prästen och den som skulle bli präst vill ha budet
-  prast: { namn: 'Tron ska ha en präst', sort: 'krav', storlek: 2, text: 'Tron har en präst som leder den', tasBort: (s, tr) => { const pr = prastOf(s, tr); tr.prast = undefined; if (pr) log(s, `${pr.name} är inte längre präst i ${troNamn(tr).toLowerCase()}.`, 'rel', [pr.id]); }, intresse: (s, p, tr) => prastOf(s, tr) === p ? { v: 1, why: 'Är själv präst' } : !prastOf(s, tr) && blivandePrast(s, tr) === p ? { v: 1, why: 'Skulle själv bli präst' } : { v: 0, why: '' } },
+  prast: { namn: 'Tron ska ha en präst', sort: 'krav', storlek: 2, text: 'Tron har en präst som leder den', tasBort: (s, tr) => { const pr = prastOf(s, tr); tr.prast = undefined; if (pr) log(s, `${pr.name} är inte längre präst i ${troNamn(tr, s).toLowerCase()}.`, 'rel', [pr.id]); }, intresse: (s, p, tr) => prastOf(s, tr) === p ? { v: 1, why: 'Är själv präst' } : !prastOf(s, tr) && blivandePrast(s, tr) === p ? { v: 1, why: 'Skulle själv bli präst' } : { v: 0, why: '' } },
   drakt: { namn: 'Prästen bär en egen dräkt', sort: 'krav', storlek: 1, text: 'Byn syr en dräkt åt prästen, och ritualen hon eller han leder ger mer i den' },
   // den heliga platsen (steg 10.3.10): den kandidat som kom först föreslås, och värdet är rutan. De troende vill ha den nära hemmet
   helig: { namn: 'En helig plats', sort: 'krav', storlek: 1, text: 'Tron ber och samlas vid en helig plats',
@@ -346,7 +346,7 @@ export function budBrutet(s: State, p: Person, id: BudId) {
   tanke(p, 'brotBud', s.now, { bud: BDEF[id].namn.toLowerCase(), v: KYRKA.skuldHumor });
   if ((skalaV(tr, 'forlat') ?? 0) > 70 && rymsBud(s, tr, 4) && (p.skuld ?? 0) >= KYRKA.stotaUt) {
     p.tro = undefined; p.skuld = 0; count(s, 'utstott'); handelse(s, p, 'utstott');
-    log(s, `${troNamn(tr)} stötte ut ${p.name}.`, 'rel', [p.id]);
+    log(s, `${troNamn(tr, s)} stötte ut ${p.name}.`, 'rel', [p.id]);
   }
 }
 // den troende som ser eller hör att prästen i hens tro brutit ett bud tvivlar (steg 15.1.127)
@@ -485,7 +485,7 @@ export function helgonDygn(s: State) {
     const fame = kand.fame.length ? kand.fame : om;
     (tr.helgon ??= []).push({ id: kand.id, namn: kand.name, t: s.now, krönika: fame.slice(0, 3).join('. ') + '.', myt: `${fame[0] ?? kand.name}. Så berättar de, och varje gång blir det större.` });
     count(s, 'helgon'); const gh = s.gravar?.find(g => g.vem === kand!.id); if (gh) gh.stor = true; // helgonet är stort och får de storas vård (steg 10.4.2)
-    const t = `${kand.name} har blivit ett helgon i ${troNamn(tr).toLowerCase()}.`;
+    const t = `${kand.name} har blivit ett helgon i ${troNamn(tr, s).toLowerCase()}.`;
     log(s, t, 'rel', []); kronika(s, t, 'tro');
   }
 }
@@ -551,7 +551,7 @@ function budDygn(s: State) {
     }
     if (budIn(tr, 'manniskooffer') && dag - (tr.offrad ?? -Infinity) >= KYRKA.offerDygn) {
       const q = living(s).find(p => p.straffad && p.tro !== tr.id); // den som straffats hårt på tinget
-      if (q) { tr.offrad = dag; count(s, 'manniskooffer'); const t = `${troNamn(tr)} offrade ${q.name}, som dömts för sitt brott.`; log(s, t, 'death', [q.id]); kronika(s, t, 'tro'); doda(s, q); }
+      if (q) { tr.offrad = dag; count(s, 'manniskooffer'); const t = `${troNamn(tr, s)} offrade ${q.name}, som dömts för sitt brott.`; log(s, t, 'death', [q.id]); kronika(s, t, 'tro'); doda(s, q); }
     }
   }
 }
@@ -593,7 +593,7 @@ function helgaTing(s: State, tr: Tro, id: number) {
   if (!t || !alt) return;
   Object.assign(t, { helig: tr.id, agare: BYN, vid: alt.id, x: alt.x, y: alt.y, hos: undefined, bar: undefined, krok: undefined, lass: undefined });
   count(s, 'heligtTing');
-  const tx = `${heligtTingNamn(t)} blev heligt i ${troNamn(tr).toLowerCase()} och ställdes på altaret.`;
+  const tx = `${heligtTingNamn(t)} blev heligt i ${troNamn(tr, s).toLowerCase()} och ställdes på altaret.`;
   log(s, tx, 'rel'); kronika(s, tx, 'tro');
 }
 // finns tinget inte kvar i byn (taget i ett heligt krig, brunnet) faller budet, och de troende tappar tro och humör som när en helig plats vanhelgas
@@ -602,7 +602,7 @@ function heligaTingKvar(s: State, tr: Tro) {
     if (tingOf(s).some(t => t.id === Number(b.v) && t.helig === tr.id)) continue;
     tr.bud = tr.bud!.filter(q => q !== b);
     count(s, 'heligtTingBort');
-    const tx = `Det heliga tinget i ${troNamn(tr).toLowerCase()} finns inte längre, och budet föll.`;
+    const tx = `Det heliga tinget i ${troNamn(tr, s).toLowerCase()} finns inte längre, och budet föll.`;
     log(s, tx, 'rel'); kronika(s, tx, 'tro');
     for (const p of troende(s, tr)) { p.troStyrka = Math.max(0, (p.troStyrka ?? 0) - KYRKA.tingTro); tanke(p, 'tingBorta', s.now, { v: KYRKA.tingHumor, tid: KYRKA.tingDygn * DAY }); }
   }
@@ -654,15 +654,15 @@ for (const id of Object.keys(BUD) as BudId[]) if (BDEF[id].sort === 'forbud' && 
 LAGAR.kyrkskatt = { namn: 'Kyrkskatt', sym: '📜', text: 'En del av byns ved går till kyrkan', straff: 4, om: 'kyrkans krav', kan: s => !!s.tron?.some(t => t.slut === undefined && rymsBud(s, t, 4)), prio: s => (s.seder.v.andlig ?? 0) > 0.4 ? clamp(s.seder.v.andlig, 0, 1) * 0.7 : 0, rost: (_s, p) => ({ v: p.tro !== undefined ? 0.4 : -0.5, why: p.tro !== undefined ? 'Vill stödja tron' : 'Betalar inte för en tro hen inte har' }) };
 LAGAR.ejKyrkskatt = { namn: 'Förbud mot kyrkskatt', sym: '📜', text: 'Kyrkan tar ingen ved ur byns förråd', straff: 0, om: 'kyrkans makt', kan: s => !!s.tron?.length, prio: s => (s.seder.v.andlig ?? 0) < -0.4 ? clamp(-s.seder.v.andlig, 0, 1) * 0.6 : 0, rost: (_s, p) => ({ v: p.tro === undefined ? 0.5 : -0.4, why: p.tro === undefined ? 'Delar inte tron' : 'Vill stödja tron' }) };
 FRAGOR.kyrkutgift = {
-  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ${KYRKUTGIFTER[d.vad as string]?.namn ?? d.vad}`, krets: 'tro',
+  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!, s)}: ${KYRKUTGIFTER[d.vad as string]?.namn ?? d.vad}`, krets: 'tro',
   rost: (s, p) => ({ v: 0.1 + (andlighet(s, p) - 50) / 100, why: 'Tycker att det är rätt för tron' }),
   gor: (s, d) => { const tr = troOf(s, d.tro as number); if (tr) KYRKUTGIFTER[d.vad as string]?.gor(s, tr); },
 };
 FRAGOR.taBortBud = {
   kostnad: (_s, d) => -budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined), // humöret i alla frågor (steg 15.4.14, ROSTDELAR)
-  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ta bort ${liten(budNamn(s, { id: d.id as BudId, v: d.v }))}`, krets: 'tro',
+  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!, s)}: ta bort ${liten(budNamn(s, { id: d.id as BudId, v: d.v }))}`, krets: 'tro',
   rost: (s, p, d) => { const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' }; const r = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined); return { v: -r.v > 0 && tr.skrift ? -r.v * SKRIFT.heligTrog : -r.v, why: r.why }; }, // en helig skrift gör budet svårare att rösta bort (steg 10.6.3)
-  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = { id: d.id as BudId, v: d.v as BudVarde | undefined }; taBortBud(s, tr, b); count(s, 'bud_bort'); const t = `${troNamn(tr)} tog bort budet ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
+  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = { id: d.id as BudId, v: d.v as BudVarde | undefined }; taBortBud(s, tr, b); count(s, 'bud_bort'); const t = `${troNamn(tr, s)} tog bort budet ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
 };
 // budet som röstats in läggs in i tron (nyttBud och bytBud)
 function laggInBud(s: State, tr: Tro, d: FragaData): AntagetBud {
@@ -672,7 +672,7 @@ function laggInBud(s: State, tr: Tro, d: FragaData): AntagetBud {
 }
 FRAGOR.bytBud = {
   kostnad: (_s, d) => budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined) - budStorlek(BDEF[d.gid as BudId], d.gv as BudVarde | undefined),
-  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ${budNamn(s, { id: d.id as BudId, v: d.v })} i stället för ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))}`, krets: 'tro',
+  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!, s)}: ${budNamn(s, { id: d.id as BudId, v: d.v })} i stället för ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))}`, krets: 'tro',
   rost: (s, p, d) => {
     const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' };
     const ny = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined), gl = budRost(s, p, tr, d.gid as BudId, d.gv as BudVarde | undefined), v = ny.v - gl.v;
@@ -681,14 +681,14 @@ FRAGOR.bytBud = {
   gor: (s, d) => {
     const tr = troOf(s, d.tro as number)!; taBortBud(s, tr, { id: d.gid as BudId, v: d.gv as BudVarde | undefined });
     const b = laggInBud(s, tr, d); count(s, 'bud_byte');
-    const t = `${troNamn(tr)} bytte ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))} mot ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro');
+    const t = `${troNamn(tr, s)} bytte ${liten(budNamn(s, { id: d.gid as BudId, v: d.gv }))} mot ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro');
   },
 };
 FRAGOR.nyttBud = {
   kostnad: (_s, d) => budStorlek(BDEF[d.id as BudId], d.v as BudVarde | undefined),
-  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!)}: ${budNamn(s, { id: d.id as BudId, v: d.v })}`, krets: 'tro',
+  namn: (s, d) => `${troNamn(troOf(s, d.tro as number)!, s)}: ${budNamn(s, { id: d.id as BudId, v: d.v })}`, krets: 'tro',
   rost: (s, p, d) => { const tr = troOf(s, d.tro as number); if (!tr) return { v: 0, why: '' }; const r = budRost(s, p, tr, d.id as BudId, d.v as BudVarde | undefined); return { v: r.v, why: r.why }; },
-  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = laggInBud(s, tr, d); count(s, 'bud_ny'); const t = `${troNamn(tr)} fick ett nytt bud: ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
+  gor: (s, d) => { const tr = troOf(s, d.tro as number)!, b = laggInBud(s, tr, d); count(s, 'bud_ny'); const t = `${troNamn(tr, s)} fick ett nytt bud: ${liten(budNamn(s, b))}.`; log(s, t, 'rel', []); kronika(s, t, 'tro'); },
 };
 }
 
@@ -717,7 +717,7 @@ export function hogtidOlKvade(s: State, tr: Tro, med: Person[]) {
   const q = framKval(s, skald);
   for (const p of med) if (p !== skald && p.tro === tr.id) { p.troStyrka = Math.min(100, (p.troStyrka ?? 0) + KYRKA.kvadeTro * q); tanke(p, 'hordeKvade', s.now, { skald: skald.name, v: KYRKA.kvadeHumor * q }); }
   count(s, 'hogtid_kvade');
-  log(s, `${skald.name} kvad om ${troNamn(tr)} vid högtiden.`, 'rel', [skald.id]);
+  log(s, `${skald.name} kvad om ${troNamn(tr, s)} vid högtiden.`, 'rel', [skald.id]);
 }
 // skändningen trons skalor väljer när budet antas, och vad den heter (sätts av grav.ts, som har registret ODEN, steg 10.4.13)
 let skandVal: (s: State, tr: Tro) => string = () => 'djuren', skandNamn: (v: BudVarde) => string = v => String(v);

@@ -109,7 +109,7 @@ export function runstenLust(s: State, p: Person): Lust | undefined {
   const tr = troOf(s, p.tro);
   if (tr && tr.slut === undefined && tr.kvade && (prastOf(s, tr) === p || tr.kvade.larjunge === p.id)) {
     const w = SKRIFT.helig * SKRIFT.avtar ** (s.runstenar ?? []).filter(r => r.slag === 'helig' && r.tro === tr.id).length;
-    if (!best || w > best.w) best = { w, slag: 'helig', om: { id: tr.id, namn: troNamn(tr) } };
+    if (!best || w > best.w) best = { w, slag: 'helig', om: { id: tr.id, namn: troNamn(tr, s) } };
   }
   const lg = lagLust(s, p);
   if (lg && (!best || lg.w > best.w)) best = { w: lg.w, slag: 'lag', om: { id: Object.keys(LAGAR).indexOf(lg.lag.id), namn: LAGAR[lg.lag.id]!.namn }, lag: lg.lag }; // (numret räknas här: lönen och arvsskatten läggs i LAGAR efter att filen laddats)
@@ -357,7 +357,7 @@ export function skrivLust(s: State, p: Person): SkrivLust | undefined {
   }
   const tr = troOf(s, p.tro);
   if (tr && tr.slut === undefined && tr.kvade && (prastOf(s, tr) === p || tr.kvade.larjunge === p.id) && bokPlats(s, 'helig') && !harBlad(s, k => k.slag === 'helig' && k.tro === tr.id))
-    c.push({ w: SKRIFT.helig, slag: 'helig', om: { id: tr.id, namn: troNamn(tr) }, tro: tr.id });
+    c.push({ w: SKRIFT.helig, slag: 'helig', om: { id: tr.id, namn: troNamn(tr, s) }, tro: tr.id });
   const lg = lagLust(s, p);
   if (lg) c.push({ w: lg.w, slag: 'lag', lag: lg.lag });
   const kt = kartLust(s, p);

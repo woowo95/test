@@ -216,7 +216,7 @@ export interface BynsUppdrag { id: number; k?: UppdragId; namn: string; nr?: num
 export function utlysarNamn(s: State, vl: Varlden, a: Utlysare): string {
   if (a.person !== undefined) return byId(s, a.person)?.name ?? 'en bybo';
   if (a.rad !== undefined) { const r = radNr(vl, a.rad); return r ? `${a.k === 'kyrka' ? 'kyrkan i' : 'styret i'} ${r.namn}` : 'en by'; }
-  if (a.tro !== undefined) { const tr = s.tron?.find(t => t.id === a.tro); if (tr) return `kyrkan för ${troNamn(tr).toLowerCase()}`; }
+  if (a.tro !== undefined) { const tr = s.tron?.find(t => t.id === a.tro); if (tr) return `kyrkan för ${troNamn(tr, s).toLowerCase()}`; }
   return a.k === 'kyrka' ? 'byns kyrka' : a.k === 'styre' ? 'byns styre' : 'ingen';
 }
 export function bynsUppdrag(s: State): BynsUppdrag[] {

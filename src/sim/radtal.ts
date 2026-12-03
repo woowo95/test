@@ -85,7 +85,7 @@ function radTro(s: State): RadTro | undefined {
   const folk = s.people.filter(alive), n = new Map<number, number>();
   for (const p of folk) if (p.tro !== undefined) n.set(p.tro, (n.get(p.tro) ?? 0) + 1);
   const ord = [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-  const som = ([id, m]: [number, number]): RadTro | undefined => { const tr = troOf(s, id); return tr ? { namn: troNamn(tr), andel: Math.round(100 * m / Math.max(1, folk.length)), krig: Math.round(skalaV(tr, 'krig') ?? 50) } : undefined; };
+  const som = ([id, m]: [number, number]): RadTro | undefined => { const tr = troOf(s, id); return tr ? { namn: troNamn(tr, s), andel: Math.round(100 * m / Math.max(1, folk.length)), krig: Math.round(skalaV(tr, 'krig') ?? 50) } : undefined; };
   const forsta = ord[0] && som(ord[0]), andra = ord[1] && som(ord[1]);
   if (forsta && andra) forsta.annan = andra;
   return forsta;

@@ -296,7 +296,7 @@ SCENARIER.troutifran = {
     korTills(s, () => bybor() >= 1, 20 * 24 * 3600);
     const dygn = (s.now - t0) / SIM.DAY;
     return [
-      [`byn var världslig, och inflyttaren ${p?.name} bär ${tr ? SIM.troNamn(tr) : 'ingen tro'}`, !!tr && SIM.troNamn(tr) === rt.namn],
+      [`byn var världslig, och inflyttaren ${p?.name} bär ${tr ? SIM.troNamn(tr, s) : 'ingen tro'}`, !!tr && SIM.troNamn(tr, s) === rt.namn],
       ['tron är ny i byn: den sprids lite lättare i början', ny],
       [`tron har ${troende()} troende efter ${dygn.toFixed(1)} dygn, varav ${bybor()} som bodde i byn förut`, troende() > 1 && bybor() >= 1 && dygn <= 20],
     ];

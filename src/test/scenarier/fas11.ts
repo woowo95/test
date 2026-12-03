@@ -5930,7 +5930,7 @@ SCENARIER.kyrkanutlyser = {
     const r = vl.rader!.find(x => x.nr !== vl.huvud && x.sort === 'by' && SIM.lever(vl, x) && SIM.byPlats(vl, x.nr))!, q = SIM.byPlats(vl, r.nr)!;
     const fore = SIM.KYRKUTGIFTER.uppdrag!.vikt(s, tr);
     // en trosfrände som svultit, som en troende känner till, och kyrkans förråd
-    r.tro = { namn: SIM.troNamn(tr), andel: 80, krig: 50 }; r.svalt = s.now - SIM.DAY;
+    r.tro = { namn: SIM.troNamn(tr, s), andel: 80, krig: 50 }; r.svalt = s.now - SIM.DAY;
     const p = SIM.troende(s, tr)[0]!;
     SIM.larOrt(s, p, q.nr, SIM.O_KANT, 1);
     SIM.put(s, 'skinn', 10, { [SIM.kyrkaId(tr.id)]: 10 }); // (i ett fullt förråd läggs bara det som får plats)

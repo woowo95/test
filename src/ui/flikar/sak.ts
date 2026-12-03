@@ -71,7 +71,7 @@ function heligPlats(i: number) {
   const h = heligAt(s, i % W, Math.floor(i / W));
   if (!h) return '<p class="muted">Platsen är inte helig längre.</p>';
   const d = HELIGA_PLATSER[h.k], tr = troOf(s, h.tro);
-  return `<div class="phead">${iconImg(d.ikon, 32)}<div><h2 class="rutrub" data-passa="12">${esc(d.namn)}</h2></div></div><p>Platsen ${esc(h.om)}${tr ? `, helig för ${esc(troNamn(tr).toLowerCase())}` : ''}.${h.skandad ? ' Den har vanhelgats.' : ''}</p>`;
+  return `<div class="phead">${iconImg(d.ikon, 32)}<div><h2 class="rutrub" data-passa="12">${esc(d.namn)}</h2></div></div><p>Platsen ${esc(h.om)}${tr ? `, helig för ${esc(troNamn(tr, s).toLowerCase())}` : ''}.${h.skandad ? ' Den har vanhelgats.' : ''}</p>`;
 }
 // det som blivit kvar av en människa (steg 8.2.3, kvarlevor.ts)
 function kvarleva(id: number) {

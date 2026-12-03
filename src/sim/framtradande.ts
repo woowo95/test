@@ -220,7 +220,7 @@ export const BUDSKAP: Record<Bud, BudDef> = {
     verkan: (s, p, b, q) => predika(s, p, b, getRel(s, p, b), 'berättelse', FRAM.tro * q) },
   // hånar gudarna (steg 10.3.22): den som inte delar en tro och tycker illa om dess troende. Den som följer budet ingen hånar gudarna väljer det inte
   hanaGud: { namn: 'Hånar gudarna', vikt: (s, p, x) => x.gud && (x.gudOp ?? 0) < 0 && !budHindrar(s, p, 'ingenHan') ? -(x.gudOp ?? 0) / 100 * FRAM.budTro : 0,
-    amne: (_s, _p, x) => `gudarna i ${liten(troNamn(x.gud!))}`,
+    amne: (s, _p, x) => `gudarna i ${liten(troNamn(x.gud!, s))}`,
     verkan: (s, p, b, q, f) => { if (b.tro === undefined || b.tro !== f.gud) return; b.troStyrka = Math.max(0, (b.troStyrka ?? 0) - FRAM.hanTro * q); stod(s, b, p, -FRAM.styre * q); return true; } },
 };
 const BUD_LIST = Object.keys(BUDSKAP) as Bud[];
@@ -306,7 +306,7 @@ function kyrkBud(s: State, p: Person, d: FramDef, b: BudVal | undefined) {
   const pr = dodTroende ? undefined : prastOf(s, bet.tro), e = pr && pr !== p ? bestallMinne(s, p, pr, (pr.troStyrka ?? 0) / 100 * FRAM.budTro) : undefined;
   const bud: BudVal & { best?: number } = e ? { ...personBud(s, p, e), gud: undefined, best: pr!.id } : b && (b.k === 'tro' || dodTroende) ? b : { k: 'tro', amne: BUDSKAP.tro.amne(s, p, { ev: 0, op: 0 }), om: undefined, ik: undefined, gud: undefined };
   if (e) count(s, 'framBestalltMinne');
-  const vad = antal(bet.n, bet.k), namn = troNamn(bet.tro);
+  const vad = antal(bet.n, bet.k), namn = troNamn(bet.tro, s);
   tanke(p, 'fickForTro', s.now, { vad, namn });
   log(s, `${namn} gav ${p.name} ${vad} för ett framträdande ${bud.k === 'tro' ? 'om tron' : `om ${bud.amne}`}.`, 'rel', [p.id]);
   return { ...bud, betalt: vad, kyrka: namn };
