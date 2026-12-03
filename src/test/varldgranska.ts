@@ -69,7 +69,7 @@ function kor(seed: number, dygn: number, mapp: string) {
   const se = (k: string, n = 1) => { syn[k] = (syn[k] ?? 0) + n; };
   // rörelsen: när något senast hände i varje by och i världen, och vad
   const sistBy = new Map<number, { t: number; vad: string }>(), handelser: { d: number; nr?: number; vad: string }[] = [];
-  const forra = new Map<number, { tek: number; ledare: string; tro: string; folkRef: number }>();
+  const forra = new Map<number, { tek: Set<string>; haft: Set<string>; ledare: string; tro: string; folkRef: number }>(); // tek: det byn kan; haft: det byn någon gång kunnat (steg 16.1.109)
   let forraRader = new Set((vl.rader ?? []).map(r => r.nr)), forraUnder = 0, forraLeder = 0, forraFlytt = 0;
   // färderna som följs: de tre första som börjar, helst av olika sort
   const foljda = new Map<string, { sort: string; start: number; rader: string[]; slut?: number }>();
@@ -89,12 +89,16 @@ function kor(seed: number, dygn: number, mapp: string) {
       const f = forra.get(r.nr), tro = r.tro?.namn ?? '';
       const hant = (vad: string) => { sistBy.set(r.nr, { t: d, vad }); handelser.push({ d, nr: r.nr, vad: `${r.namn}: ${vad}` }); };
       if (f) {
-        if (r.tek.length > f.tek) hant('en ny teknik');
+        // en ny teknik är en som byn aldrig haft; en som tappats och kommer tillbaka räknas för sig (steg 16.1.109)
+        const nya = r.tek.filter(id => !f.haft.has(id)), ater = r.tek.filter(id => f.haft.has(id) && !f.tek.has(id));
+        if (nya.length) hant(nya.length > 1 ? `${nya.length} nya tekniker` : 'en ny teknik');
+        else if (ater.length) handelser.push({ d, nr: r.nr, vad: `${r.namn}: ${ater.length > 1 ? `${ater.length} tekniker tillbaka` : 'en teknik tillbaka'}` }); // inget nytt (gränsen b)
+        for (const id of r.tek) f.haft.add(id);
         if (led !== f.ledare) hant(led ? `ny ledare (${led})` : 'utan ledare');
         if (tro !== f.tro) hant(tro ? `ny tro (${tro})` : 'ingen tro');
         if (Math.abs(r.tal.folk - f.folkRef) >= Math.max(1, f.folkRef / 10)) { hant(`folket ${f.folkRef} → ${r.tal.folk}`); f.folkRef = r.tal.folk; }
-        f.tek = r.tek.length; f.ledare = led; f.tro = tro;
-      } else forra.set(r.nr, { tek: r.tek.length, ledare: led, tro, folkRef: r.tal.folk });
+        f.tek = new Set(r.tek); f.ledare = led; f.tro = tro;
+      } else forra.set(r.nr, { tek: new Set(r.tek), haft: new Set(r.tek), ledare: led, tro, folkRef: r.tal.folk });
     }
     // världen
     const alla = vl.rader ?? [], nya = alla.filter(r => !forraRader.has(r.nr));

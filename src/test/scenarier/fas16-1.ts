@@ -758,3 +758,20 @@ SCENARIER.kompaigen = {
     ];
   },
 };
+
+SCENARIER.radbar = {
+  text: 'Steg 16.1.109: kunskapen i världens byar bärs av folket (RAD.perPerson i rad.ts): en by med 5 invånare som kan alla tekniker tappar flera inom 10 dygn (10 år i spelet), och en by med 30 invånare och lika många tekniker tappar färre',
+  kor: () => {
+    const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
+    const a = vl.rader!.find(r => SIM.lever(vl, r) && r.sort === 'by')!;
+    const alla = SIM.TEKNIK.map(t => t.id);
+    const tapp = (folk: number) => { let n = 0; for (let f = 0; f < 5; f++) { const r = { ...a, nr: a.nr + f * 1000, tal: { ...a.tal, folk }, tek: [...alla] }; for (let d = 0; d < 10; d++) SIM.radKunskap(vl, r, 7000 + d); n += alla.filter(id => !r.tek.includes(id)).length; } return n / 5; };
+    const liten = tapp(5), stor = tapp(30);
+    return [
+      [`en by med 5 som kan alla ${alla.length} tekniker tappar i medel ${liten.toFixed(1)} på 10 dygn`, liten >= 3],
+      [`en by med 30 tappar färre (${stor.toFixed(1)})`, stor < liten],
+      [`i en by med 5 som kan ${alla.length} tekniker kan färre var och en (${SIM.kunniga(5, 3, alla.length).toFixed(2)} på nivå 3, mot ${SIM.kunniga(5, 3, 10).toFixed(2)} när den kan 10)`, SIM.kunniga(5, 3, alla.length) < SIM.kunniga(5, 3, 10)],
+      [`en by som bär sina tekniker har lika många som kan varje teknik som förut (${SIM.kunniga(30, 3, 10).toFixed(1)} av 30 på nivå 3)`, Math.abs(SIM.kunniga(30, 3, 10) - SIM.kunniga(30, 3)) < 1e-9],
+    ];
+  },
+};

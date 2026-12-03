@@ -87,7 +87,8 @@ export const RAD = balans('rad', {
   kontaktDygn: 3, // ... så här många dygns gång bort (år i spelet) eller närmare
   vanlig: 15, // byarna är vänliga när relationen är minst så mycket
   tappa: 0.05, // chansen per dygn att en by tappar en teknik som inget annat bygger på och som en enda kan, upphöjt till hur många som kan den ...
-  kunniga: 0.35, // ... och så stor del av folket kan en teknik en nivå över 2 (nivå 1 och 2 kan alla), upphöjt till antalet nivåer över 2 (testbyarna)
+  kunniga: 0.35, // ... och så stor del av folket kan en teknik en nivå över 2 (nivå 1 och 2 kan alla), upphöjt till antalet nivåer över 2 (testbyarna) ...
+  perPerson: 3, // ... när byn kan högst så många tekniker per invånare; kan den fler delas folket på dem, och färre kan var och en (steg 16.1.109)
   // tron (steg 11.3.11)
   troNy: 0.2, // chansen per dygn att en by utan tro får en
   troSprid: 0.2, // chansen per dygn att en vänlig grannes tro sprids till byn (inom RAD.kontaktDygn)
@@ -215,8 +216,9 @@ export function grannRader(vl: Varlden, r: VarldRad, dygn: number): VarldRad[] {
   const p = byPlats(vl, r.nr);
   return (p?.grannar ?? []).filter(g => g.dygn <= dygn).flatMap(g => { const m = radNr(vl, varldPlatsNr(vl, g.nr)?.by); return m && BYSORTER[m.sort].folk ? [m] : []; });
 }
-// hur många i en by med folk personer som kan en teknik på nivån niva (minst en: byn kan den)
-export const kunniga = (folk: number, niva: number) => Math.max(1, folk * RAD.kunniga ** Math.max(0, niva - 2));
+// hur många i en by med folk personer som kan en teknik på nivån niva (minst en: byn kan den). Kunskapen bärs av folket (steg
+// 16.1.109): en by kan bära folk × RAD.perPerson tekniker, och kan den fler (antal) får varje teknik färre som kan den
+export const kunniga = (folk: number, niva: number, antal = 0) => Math.max(1, folk * RAD.kunniga ** Math.max(0, niva - 2) * Math.min(1, folk * RAD.perPerson / Math.max(1, antal)));
 // ett dygn: nya tekniker, spridda tekniker och tappade tekniker
 export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
   const kan = new Set(r.tek), ny: string[] = [], liten = Math.min(1, r.tal.folk / RAD.kunskapFolk);
@@ -230,7 +232,7 @@ export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
   const bort = new Set<string>(), alla = [...r.tek, ...ny];
   if (r.tal.folk > 0) TEKNIK.forEach((t, i) => {
     if (!kan.has(t.id) || alla.some(id => TEK[id]?.krav.includes(t.id))) return;
-    if (varldSlump(vl, r.nr, n, K.tappa + i) < RAD.tappa ** kunniga(r.tal.folk, t.niva)) bort.add(t.id);
+    if (varldSlump(vl, r.nr, n, K.tappa + i) < RAD.tappa ** kunniga(r.tal.folk, t.niva, kan.size)) bort.add(t.id);
   });
   if (!ny.length && !bort.size) return;
   r.tek = TEKNIK.map(t => t.id).filter(id => (kan.has(id) && !bort.has(id)) || ny.includes(id));
