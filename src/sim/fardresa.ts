@@ -159,20 +159,21 @@ export function fardSom(f: RadFard): Sallskap {
 }
 const fardAvSom = (vl: Varlden, sl: Sallskap) => (vl.farder ?? []).find(x => x.id === sl.fardAv?.id);
 // n av färdfolket dör: byn förlorar dem, färden deras namn, och världens krönika minns det; dör alla är färden slut
-function fardDor(s: State, vl: Varlden, f: RadFard, n: number, orsak: string, t: number) {
+export function fardDor(s: State, vl: Varlden, f: RadFard, n: number, orsak: string, t: number) {
   n = Math.min(n, fardAntal(f, BYHANDLING.barare));
   if (n <= 0) return;
   FARDMATT.dor?.(s, vl, f, n, orsak, t);
+  const sort = fardSort(f); // innan antalet räknas ner: det sista dödsfallet i en flyttfärd står kvar som flytt (steg 16.1.59)
   const r = radNr(vl, f.fran);
   if (r) radDoda(r, n);
   fardDoda(vl, f, n, t);
   if (f.flytt) f.flytt -= n; else if (f.anfall) f.anfall -= n;
-  count(s, `fard dog ${orsak}`, n); resStat(s, `by:${fardSort(f)}`, 'döda', n);
+  count(s, `fard dog ${orsak}`, n); resStat(s, `by:${sort}`, 'döda', n);
   (f.dagbok ??= []).push([t, n === 1 ? 'En av dem dog på vägen.' : `${tal(n)} av dem dog på vägen.`, 'dod']);
   varldHandelse(vl, 'fardDod', t, { by: f.fran });
   if (fardAntal(f, BYHANDLING.barare) > 0 && (f.folk?.length ?? 1) > 0) return;
   vl.farder = (vl.farder ?? []).filter(x => x !== f); f.gar = undefined;
-  fardSlut(s, fardSort(f), (t - f.t0) / DAY);
+  fardSlut(s, sort, (t - f.t0) / DAY);
 }
 FARDVAG.dor = (s, sl, n, orsak, t) => { const vl = s.varld, f = vl && fardAvSom(vl, sl); if (vl && f) fardDor(s, vl, f, n, orsak, t); };
 FARDVAG.skadad = (s, sl, n) => resStat(s, sl.skal, 'skadade', n);

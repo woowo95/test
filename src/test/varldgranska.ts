@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BYHANDLINGAR, BYSORTER, DAY, HOUR, KOHANDELSER, LANDMARK_IDS, LANDMARKEN, NOTISER, O_KANT, PERIODRADER, RESMAL, VARLDSHANDELSER,
-  bynsKarta, createState, fardLage, ledKlass, lever, matDygn, radNr, sallskapLage, sallskapNu, serializeParts, step, syns, varldMark,
+  bynsKarta, createState, fardLage, fardSort, ledKlass, lever, matDygn, radNr, sallskapLage, sallskapNu, serializeParts, step, syns, varldMark,
   type RadFard, type VarldRad,
 } from '../sim';
 import { BEAT, START } from './kor';
@@ -36,10 +36,10 @@ const FROER = [2101, 2213, 2347, 2459, 2593, 2711, 2843, 2971]; // världarna (b
 const PLAN = 30; // de sista så här många dygnen prövas talen för om de planat ut
 
 // färdens sort: det den gör (byarnas färder, RadFard), och huvudbyns sällskap efter resmålet
-export const fardSort = (f: RadFard) => f.anfall ? 'anfall' : f.handlare ? 'handlare' : f.gruva ? 'gruva' : f.besked ? 'besked' : f.gava ? 'gåva' : f.uppdrag ? 'uppdrag' : f.flytt ? 'flytt' : 'handel';
+export { fardSort }; // spelets egen (byhandling.ts, steg 16.1.59)
 // byarnas handling och färden eller krönikans slag den syns som
 const HANDLING_SYNS: Record<string, { fard?: string[]; kronika?: string[] }> = {
-  gava: { fard: ['gåva'], kronika: ['gava'] }, besked: { fard: ['besked'], kronika: ['ovanligt'] }, plundra: { fard: ['anfall'], kronika: ['rad'] },
+  gava: { fard: ['gava'], kronika: ['gava'] }, besked: { fard: ['besked'], kronika: ['ovanligt'] }, plundra: { fard: ['anfall'], kronika: ['rad'] },
   krig: { fard: ['anfall'], kronika: ['krig'] }, fred: { kronika: ['fred'] }, handel: { fard: ['handel', 'handlare'], kronika: ['handelsfard'] },
   uppdrag: { fard: ['uppdrag'] }, gruva: { fard: ['gruva'] },
 };

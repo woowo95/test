@@ -123,7 +123,7 @@ SCENARIER.losen = {
 };
 
 SCENARIER.radgruva = {
-  text: 'Steg 15.1.28, 16.1.56 och 16.1.57: alla byar bryter silver. Gruvfärden är en rad i BYHANDLINGAR: en grannby med en silvergruva i närområdet skickar bärare dit när det väntade silvret är värt mer än resan, tar silvret ur gruvan och bär hem det, och en by som inte känner någon gruva skickar ingen. Gruvfärden kräver dubbelt så många lediga vuxna som bärare (kanSkicka): de som är ute räknas bort, och en andra färd går medan den första är ute när poängen säger det',
+  text: 'Steg 15.1.28, 16.1.56, 16.1.57 och 16.1.59: alla byar bryter silver. Gruvfärden är en rad i BYHANDLINGAR: en grannby med en silvergruva i närområdet skickar bärare dit när det väntade silvret är värt mer än resan, tar silvret ur gruvan och bär hem det, och en by som inte känner någon gruva skickar ingen. Gruvfärden kräver dubbelt så många lediga vuxna som bärare (kanSkicka): de som är ute räknas bort, och en andra färd går medan den första är ute när poängen säger det',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!;
     const byar = vl.rader!.filter(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && x.tal.folk >= 4);
@@ -141,6 +141,14 @@ SCENARIER.radgruva = {
     const kvar1 = SIM.silverKvar(q), bar = f?.silver ?? 0;
     if (f) SIM.KOHANDELSER.fardHem(s, vl, { sak: f.id } as never);
     const silver1 = r.tal.silver;
+    const res = (sort: string, k: string) => (s.stat?.[`resor by:${sort} ${k}`] as number | undefined) ?? 0; // (resNyckel i resstat.ts)
+    const gruvSlut = res('gruva', 'antal');
+    // steg 16.1.59: en flyttfärd där alla dör räknas under flytt, också det sista dödsfallet
+    const handel0 = res('handel', 'antal') + res('handel', 'döda'), flytt0 = res('flytt', 'antal'), flyttDoda0 = res('flytt', 'döda');
+    const flytt = { id: 999998, fran: r.nr, till: r.nr, flytt: 2, t0: s.now - SIM.DAY } as SIM.RadFard;
+    (vl.farder ??= []).push(flytt);
+    SIM.fardDor(s, vl, flytt, 1, 'svalt', s.now); SIM.fardDor(s, vl, flytt, 1, 'svalt', s.now);
+    const flyttSlut = res('flytt', 'antal') - flytt0, flyttDoda = res('flytt', 'döda') - flyttDoda0, flyttRes = `${flyttSlut} slut, ${flyttDoda} döda`, handel1 = res('handel', 'antal') + res('handel', 'döda');
     // steg 16.1.56: gruvfärden räknar bort dem som är ute. Sex invånare, tre ute på ett anfall: ingen gruvfärd; hemma igen: en
     const folk0 = r.tal.folk, styrka0 = r.tal.styrka, farder0 = vl.farder;
     r.tal.folk = 6; r.tal.styrka = 6; (q.inne ??= {}).silver = 40;
@@ -168,6 +176,8 @@ SCENARIER.radgruva = {
       [`sex invånare med tre ute på ett anfall (${ledigaUte} lediga) skickar ingen gruvfärd (${pUte.toFixed(2)}), och hemma igen gör de det (${pHemma.toFixed(2)})`, pUte <= 0 && pHemma > 0],
       [`en stor by vid en rik gruva skickar en andra färd medan den första är ute (${forsta ? `väntar ${forsta.vant}` : 'ingen första'}, poängen ${pAndra.toFixed(2)})`, !!forsta && pAndra > 0],
       [`en liten by gör det inte (${pLiten.toFixed(2)}), och inte en by vid en gruva som den första färden tömmer (${pTom.toFixed(2)})`, pLiten <= 0 && pTom <= 0],
+      [`gruvfärdens slut räknas under gruva i resornas statistik (${gruvSlut})`, gruvSlut >= 1],
+      [`en flyttfärd där alla dör räknas under flytt (${flyttRes}), inte under handel (${handel1 - handel0})`, flyttSlut === 1 && flyttDoda === 2 && handel1 === handel0],
       [`en by som inte känner någon gruva (${r2?.namn ?? 'ingen'}) skickar ingen (valet ${v2?.id ?? 'inget'})`, !!r2 && v2?.id !== 'gruva'],
     ];
   },

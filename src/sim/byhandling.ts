@@ -747,7 +747,7 @@ handlarKrok.hem = (s, rad, last) => {
 };
 handlarKrok.borta = (s, rad) => { const vl = s.varld; if (vl?.farder) vl.farder = vl.farder.filter(x => { const ut = !!x.handlare && x.fran === rad; if (ut) fardSlut(s, 'handlare', (s.now - x.t0) / DAY); return !ut; }); };
 // färdens sort i världens statistik (npm run resor, steg 15.1.84)
-export const fardSort = (f: RadFard) => f.flytt ? 'flytt' : f.uppdrag !== undefined ? 'uppdrag' : f.besked ? 'besked' : f.anfall !== undefined ? 'anfall' : f.gava ? 'gava' : f.handlare ? 'handlare' : 'handel';
+export const fardSort = (f: RadFard) => f.flytt ? 'flytt' : f.uppdrag !== undefined ? 'uppdrag' : f.besked ? 'besked' : f.anfall !== undefined ? 'anfall' : f.gava ? 'gava' : f.handlare ? 'handlare' : f.gruva ? 'gruva' : 'handel'; // gruvfärden för sig (steg 16.1.59)
 // var färden är nu, i världens rutor (för kartan): längs vägen ut och sedan hem
 const fardRutor = (vl: Varlden, w: number, a: number, b: number) => {
   const v = sparadVag(vl, 'fots', a, b);
