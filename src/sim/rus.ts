@@ -71,9 +71,9 @@ export function drickAlkohol(s: State, p: Person, v: VatskaId, tagen = false) { 
   if (!tagen && !alkoholKrok.ta(s, v)) return false;
   const a = alkoholKrok.alkohol(v), namn = alkoholKrok.namn(v).toLowerCase();
   p.rus = clamp(rusAv(p) + a, 0, 2); p.supit = (p.supit ?? 0) + a;
-  const sy = alkoholKrok.syn(v), synK = alkoholKrok.synAv(v); if (sy && synK) synDos(p, synK, sy); // bolmörten i ölet (steg 15.6.2 och 16.1.86, syner.ts)
+  const sy = alkoholKrok.syn(v), synK = alkoholKrok.synAv(v);
   if (a >= RUS.kanns) dos(s, p, 'alkohol', a); // beroendet (steg 15.6.7, syner.ts): svagdrickan räknas inte
-  if (sy) dos(s, p, 'bolmort', sy);
+  if (sy && synK) rusDos(s, p, synK, sy); // bolmörten i ölet är en dos som bolmörtsdrycken: giftet, humöret, händelsen och beroendet (steg 15.6.2, 16.1.86 och 16.1.87, syner.ts)
   if (a >= RUS.kanns) tanke(p, 'drack', s.now, { dryck: namn, v: RUS.glad * (1 + TUNNA.mognGlad * Math.max(0, kv - 2)), tid: RUS.gladTim * HOUR }); // svagdrickan känns inte (steg 10.7.24)
   count(s, 'drack_' + v);
   hornKrok.f(s, p); // ur sitt eget horn eller byns (steg 13.4.1)
@@ -118,4 +118,4 @@ export function supa(s: State, p: Person) {
   for (const c of living(s)) if (isParent(p, c) && c.task?.act !== 'sova' && Math.hypot(c.x - p.x, c.y - p.y) <= RUS.serR) upplev(s, c, 'foralderSop', p.name); // barnen som ser det (steg 12.1.133)
 }
 import { TUNNA } from './tunna';
-import { BER, SYN, beroendeAv, dos, synDos } from './syner';
+import { BER, SYN, beroendeAv, dos, rusDos } from './syner';

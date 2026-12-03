@@ -104,6 +104,53 @@ SCENARIER.rusdos = {
   },
 };
 
+SCENARIER.bolmortsol = {
+  text: 'Steg 16.1.87: bolmörten i ölet gör samma sak som bolmörtsdrycken. Den som dricker tre bolmörtsöl i rad kan förgiftas, den som setts dricka det döms där lagen Förbud mot rus gäller, och ett barn i en by med öl och vatten dricker vatten mot törsten',
+  kor: () => {
+    const t = SIM.createState(11, START);
+    klockan(t, 11);
+    for (const [x, a] of [['m', 33], ['k', 29], ['m', 26], ['k', 31]] as const) nyInvanare(t, x, a);
+    const vuxna = SIM.living(t).filter(p => SIM.ageOf(p, t.now) >= SIM.ALDER.vuxen), [l, dr] = vuxna;
+    (l!.tek ??= {}).ledarskap = 1;
+    for (const q of vuxna) if (q !== l) SIM.getRel(t, l!, q).op = 40;
+    styreTimme(t);
+    const kar = SIM.addTool(t, 'lerkruka_stor', dr!); kar.hos = undefined;
+    // tre öl i rad, 40 gånger: giftet, humöret och räkningen
+    const g0 = t.stat?.rusGift_bolmortsdryck ?? 0, n0 = t.stat?.rus_bolmort ?? 0; let humor = 0;
+    for (let i = 0; i < 40; i++) {
+      Object.assign(dr!, { syn: undefined, synK: undefined, rus: undefined, sjuk: undefined, health: 1, thoughts: [] });
+      for (let j = 0; j < 3; j++) { SIM.fyllVatska(t, 'bolmortsol', 1, kar); SIM.drickAlkohol(t, dr!, 'bolmortsol'); }
+      if (dr!.thoughts.some(q => q.k === 'synGlad' || q.k === 'synRadd')) humor++;
+    }
+    const gift = (t.stat?.rusGift_bolmortsdryck ?? 0) - g0, doser = (t.stat?.rus_bolmort ?? 0) - n0;
+    // den som setts dricka det döms när lagen gäller
+    Object.assign(dr!, { syn: undefined, rus: undefined, sjuk: undefined, health: 1 });
+    let forsok = 0;
+    for (; forsok < 10 && !(t.stat?.straff ?? 0); forsok++) {
+      t.now += SIM.DAY; klockan(t, 11);
+      t.styre!.lagar = [{ id: 'rusforbud', t: t.now - SIM.DAY, straff: 1, av: l!.id, om: '' } as never];
+      for (const q of vuxna) { q.x = l!.x + 1; q.y = l!.y; }
+      Object.assign(dr!, { syn: undefined, rus: undefined, sjuk: undefined, health: 1 });
+      SIM.fyllVatska(t, 'bolmortsol', 1, kar); SIM.drickAlkohol(t, dr!, 'bolmortsol');
+      klockan(t, SIM.STR.timme); styreTimme(t);
+    }
+    const domd = (t.stat?.straff ?? 0) > 0 && (t.styre?.ratt ?? []).some(r => r.om === dr!.id && r.b.h === 'rus');
+    // barnet: öl och vatten i byn, och barnet tycker om ölets smak
+    const b = SIM.createState(6, START), barn = nyInvanare(b, 'k', 8);
+    const bk = SIM.addTool(b, 'lerkruka_stor', barn); bk.hos = undefined; SIM.fyllVatska(b, 'ol', 3, bk);
+    const vk = SIM.addTool(b, 'lerkruka_mellan', barn); vk.hos = undefined; SIM.fyllVatska(b, 'vatten', 3, vk); // vattnet dricks ur en lerkruka
+    (barn.smak ??= {})['m:ol'] = 1;
+    const vuxen = SIM.living(b).find(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen)!; (vuxen.smak ??= {})['m:ol'] = 1;
+    const barnetsDryck = SIM.dryckFor(b, barn), vuxnasDryck = SIM.dryckFor(b, vuxen);
+    return [
+      [`tre bolmörtsöl i rad kan förgifta (${gift} av 40), och varje öl är en dos bolmört (${doser})`, gift > 0 && doser === 120],
+      [`ölet ger det starka humöret (${humor} av 40)`, humor === 40],
+      [`den som setts dricka det döms där lagen gäller (efter ${forsok} dygn)`, domd],
+      [`ett barn som tycker om öl dricker ${barnetsDryck ?? 'inget'} mot törsten, en vuxen ${vuxnasDryck ?? 'inget'}`, barnetsDryck === 'vatten' && vuxnasDryck === 'ol'],
+    ];
+  },
+};
+
 SCENARIER.syner = {
   text: 'Steg 15.6.3: synernas rus. Den som tagit torkad flugsvamp får oftare en andeupplevelse eller ett tecken, humöret blir starkt åt ena eller andra hållet, och hen arbetar sämre tills ruset gått över. Synen minns som en stor händelse, och på kvällen tar den som vill ett rusmedel vid elden',
   kor: () => {

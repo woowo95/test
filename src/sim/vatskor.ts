@@ -8,7 +8,7 @@ import { BYN } from './egendom';
 import { krukaAv } from './kruka';
 import { DAY, HOUR, MIN, Person, State } from './typer';
 import { balans } from './balans';
-import { KROPP, count, forstaGang, log } from './folk';
+import { ALDER, KROPP, ageOf, count, forstaGang, log } from './folk';
 import { isSick, SJUK } from './sjukdom';
 import { HALSA, hemma, salvaKrok, teKrok, vattenKrok } from './halsa';
 import { teVarme, varm } from './varme';
@@ -66,6 +66,7 @@ export const DRYCK = balans('dryck', {
   vinVarde: 0.6, olVarde: 0.7, // vin och öl mot törsten (steg 15.1.229): lägre än vattnet, så att de dricks när vattnet saknas eller smaken drar
   svagVarde: 1.05, buljongVarde: 0.95, buljongSlacker: 0.5, // svagdrickan och buljongen (steg 10.7.24)
   varmDrar: 0.3, // så mycket mer man vill ha en dryck som värmer när man fryser
+  barnStark: 0.1, // ett barn värderar en dryck med alkohol så här mycket mot törsten (steg 16.1.87): barnen tar vatten och mjölk
 });
 // en dryck (steg 10.7.23, Mat, matlagning och dryck: Dryck): slacker = så stor del av törsten en del släcker (1 = all), ren =
 // rent att dricka (det kokta), varm = så mycket varmare den som fryser blir, torst = hur gärna den dricks mot törsten hemma,
@@ -171,11 +172,12 @@ function drack(s: State, p: Person, v: VatskaId, d: DryckDef) {
 // som fryser vill hellre ha det som värmer (DRYCK.varmDrar), och den som följer budet Inget rus tar ingen dryck med alkohol
 export function dryckFor(s: State, p: Person): string | undefined {
   let bast: string | undefined, bv = -Infinity, bud: boolean | undefined;
+  const barn = ageOf(p, s.now) < ALDER.vuxen;
   for (const k of DRYCKER) {
     const d = dryckAv(k)!, t = d.torst;
     if (t === undefined || !dryckKarl(s, k)) continue;
     if (d.alkohol && (bud ??= ingetRus(s, p))) continue;
-    const v = t + DRYCK.smak * (p.smak?.['m:' + k] ?? 0) + (d.varm && p.warm < KROPP.fryser ? DRYCK.varmDrar : 0);
+    const v = t * (d.alkohol && barn ? DRYCK.barnStark : 1) + DRYCK.smak * (p.smak?.['m:' + k] ?? 0) + (d.varm && p.warm < KROPP.fryser ? DRYCK.varmDrar : 0); // en stark dryck är mindre värd för ett barn (steg 16.1.87)
     if (v > bv || v === bv && bast !== undefined && k < bast) { bv = v; bast = k; }
   }
   return bast;

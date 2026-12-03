@@ -144,21 +144,28 @@ export function taRusmedel(s: State, p: Person, id: RusmedelId, rit = false): { 
   if (!k) return undefined;
   if (r.vatska) synVatska.ta(s, r.vatska); // vätskan räknas som förbrukad där (vatskaKrok)
   else { use(s, p, k, 1); forbrukat(s, r.mal, 1); } // förbrukningen ger förrådsmålet (forradsmal.ts)
-  const ra = k === r.ra, kan = r.kunskap ? kn(p, r.kunskap) : 1, forMycket = synAv(p) >= SYN.forMycket;
+  const ra = k === r.ra;
+  return { k, gift: rusDos(s, p, id, r.syn * (ra ? 0.5 : 1), r.syn, ra, rit) };
+}
+// en dos av rusmedlet id med synerna mangd (steg 16.1.87): giftet (mer för den som redan är i ruset), humörets tanke, händelsen
+// rus som lagen och påbudet ser, räkningen, beroendet och synen. Samma för en dos ur förrådet (taRusmedel) och bolmörten i ölet
+// (drickAlkohol i rus.ts). styrka är dosen i beroendet. Svarar om p blev förgiftad
+export function rusDos(s: State, p: Person, id: RusmedelId, mangd: number, styrka = mangd, ra = false, rit = false): boolean {
+  const r = rad(id), kan = r.kunskap ? kn(p, r.kunskap) : 1, forMycket = synAv(p) >= SYN.forMycket;
   const bas = ra ? SYN.raGift : r.kunskap ? SYN.torrGift + (SYN.kanGift - SYN.torrGift) * kan : r.gift ?? 0;
   const chans = clamp(bas + (forMycket ? SYN.forMycketGift : 0), 0, 1);
-  synDos(p, id, r.syn * (ra ? 0.5 : 1));
+  synDos(p, id, mangd);
   // humöret blir starkt åt ena eller andra hållet (steg 15.6.3): oftare det glada för den som redan mår bra
   const glad = rnd(s, 'halsa', p) < clamp(SYN.gladBas + SYN.gladHumor * (moodOf(p, s.now) - 0.5), 0, 1);
   tanke(p, glad ? 'synGlad' : 'synRadd', s.now, { vad: r.bf, v: glad ? SYN.humor : -SYN.humor, tid: SYN.humorTim * HOUR });
   count(s, 'rus_' + id); if (ra) count(s, 'rus_' + id + '_ra');
   if (!rit) handelse(s, p, 'rus', undefined, r.bf); // de som ser det minns det, och där lagen förbjuder det är det ett brott (steg 15.6.5); riten är fri
   if (r.kunskap) useK(p, r.kunskap, s.now);
-  dos(s, p, id, r.syn); // beroendet (steg 15.6.7)
+  dos(s, p, id, styrka); // beroendet (steg 15.6.7)
   if (forstaGang(s, 'rusForsta_' + id)) log(s, `${p.name} tog byns första ${(ra ? 'råa ' : '') + r.namn.toLowerCase()}.`, 'world', [p.id]);
   const gift = rnd(s, 'halsa', p) < chans;
   if (gift) forgiftad(s, p, r, ra);
-  return { k, gift };
+  return gift;
 }
 // p blev förgiftad av rusmedlet: förgiftningen i sjukdom.ts (svampförgiftningen med den som förr, fynd.ts), och p lär sig hur det görs ofarligt
 function forgiftad(s: State, p: Person, r: Rusmedel, ra: boolean) {
