@@ -3,7 +3,7 @@
 // styre.ts) och frågorna (FRAGOR i rost.ts och lagar.ts) säger vilka grupper som vinner (vikt över noll) och förlorar (under noll) när
 // talet stiger; rösten får ROST.intresse gånger summan (raden intresse i ROSTDELAR)
 import type { Person, State } from './typer';
-import { ALDER, ageOf, alive, byId, isKin, isParent, living } from './folk';
+import { ALDER, OVNING, ageOf, alive, byId, isKin, isParent, living } from './folk';
 import { arKrigare } from './rost';
 import { ledareOf } from './styre';
 import { andlighet } from './religion';
@@ -27,7 +27,7 @@ export const ROSTGRUPPER: Record<GruppId, GruppDef> = {
   troende: { text: 'Är troende', del: (_s, p) => p.tro !== undefined ? clamp((p.troStyrka ?? 0) / 100, 0, 1) : 0 },
   utanTro: { text: 'Har ingen tro', del: (_s, p) => p.tro === undefined ? 1 : 0 },
   andlig: { text: 'Är andlig', del: (s, p) => andlighet(s, p) >= KYRKA.offerAnde ? 1 : 0 }, // lika andlig som den som ger gåvor till kyrkan
-  handlar: { text: 'Handlar själv', del: (_s, p) => clamp((p.skill.handel ?? 0) / 100, 0, 1) },
+  handlar: { text: 'Handlar själv', del: (_s, p) => clamp((p.skill.handel ?? 0) / OVNING.tak, 0, 1) }, // den som nått färdighetens tak hör till gruppen helt (steg 16.1.73)
   djur: { text: 'Äger djur', del: (s, p) => (s.tamdjur ?? []).some(d => d.agare === p.id) ? 1 : 0 },
   tomtHus: { text: 'Äger ett tomt hus', del: (s, p) => housesOf(s).some(h => h.ag === p.id && arHem(h) && h.tom !== undefined) ? 1 : 0 },
   utanTak: { text: 'Sover inte under tak', del: (s, p) => bedTile(s, p) === undefined ? 1 : 0 },

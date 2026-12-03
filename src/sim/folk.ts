@@ -290,7 +290,7 @@ export function stridSkills(s: State, p: Person, age: number) {
 }
 
 // övning: färdigheten k ökar med vinst gånger det som återstår till den mjuka gränsen, högst taket
-const OVNING = balans('ovning', {
+export const OVNING = balans('ovning', {
   mjuk: 21, // ökningen avtar mot den här gränsen (vid färdigheten 10,5 ger övningen hälften så mycket som vid 0) ...
   tak: 20, // ... och färdigheten blir aldrig högre än så här
 });

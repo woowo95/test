@@ -473,7 +473,7 @@ SCENARIER.humorrost = {
 };
 
 SCENARIER.intresse = {
-  text: 'Steg 15.4.16: eget intresse i rösten. Registret ROSTGRUPPER säger vilka sorters människor ett påbud gynnar eller drabbar, och raden i PABUD vilka grupper som vinner och förlorar när talet stiger. Krigaren röstar ja och föräldern till små barn nej till Mönstring Ofta, en skicklig handlare nej till Handel stängd, och den som inte hör till någon grupp röstar efter sina åsikter',
+  text: 'Steg 15.4.16: eget intresse i rösten. Registret ROSTGRUPPER säger vilka sorters människor ett påbud gynnar eller drabbar, och raden i PABUD vilka grupper som vinner och förlorar när talet stiger. Krigaren röstar ja och föräldern till små barn nej till Mönstring Ofta, en skicklig handlare (handel 15 av 20, steg 16.1.73) nej till Handel stängd, och den som inte hör till någon grupp röstar efter sina åsikter',
   kor: () => {
     const { s, l, vuxna } = styrdBy(0.2);
     const st = SIM.styreAv(s);
@@ -496,14 +496,15 @@ SCENARIER.intresse = {
     x.skill.narstrid = 60; const krig = rost(x, 'monstring', 1); x.skill.narstrid = 0;
     smaBarn[0]!.mother = x.id; smaBarn[1]!.mother = x.id; const foralder = rost(x, 'monstring', 1);
     smaBarn[1]!.mother = undefined; const ettBarn = intr(rost(x, 'monstring', 1))?.v ?? 0; smaBarn[0]!.mother = undefined;
-    y.skill.handel = 90; const handlare = rost(y, 'handel', -1); y.skill.handel = 0;
+    y.skill.handel = 15; const handlare = rost(y, 'handel', -1); y.skill.handel = 0; // färdigheten går till 20 (steg 16.1.73)
     const asikt = fore.delar.find(d => d.id === 'asikt')?.v ?? 0;
     return [
       [`den som inte hör till någon grupp har ingen del för intresset och röstar efter sina åsikter (${SIM.kortTal(fore.v)}, åsikten ${SIM.kortTal(asikt)})`, !intr(fore) && !intr(foreH) && fore.delar.every(d => d.id === 'asikt' || d.id === 'humor') && Math.abs(fore.v) < SIM.ROST.intresse],
       [`krigaren röstar ja till Mönstring Ofta (${SIM.kortTal(krig.v)}, "${krig.why}")`, krig.ja && (intr(krig)?.v ?? 0) > 0 && krig.why === SIM.ROSTGRUPPER.krigare.text],
       [`föräldern till två små barn röstar nej (${SIM.kortTal(foralder.v)}, "${foralder.why}")`, !foralder.ja && foralder.why === SIM.ROSTGRUPPER.smabarn.text],
       [`ett litet barn väger hälften så mycket som två (${SIM.kortTal(ettBarn)} mot ${SIM.kortTal(intr(foralder)?.v ?? 0)})`, Math.abs(ettBarn * 2 - (intr(foralder)?.v ?? 0)) < 1e-9 && ettBarn < 0],
-      [`en skicklig handlare röstar nej till Handel stängd (${SIM.kortTal(handlare.v)}, "${handlare.why}"; utan handeln ${SIM.kortTal(foreH.v)})`, !handlare.ja && (intr(handlare)?.v ?? 0) < 0 && handlare.v < foreH.v && (handlare.why === SIM.ROSTGRUPPER.handlar.text || handlare.delar.some(d => d.id !== 'intresse' && d.v < intr(handlare)!.v))], // skälet är handeln när den väger tyngst
+      [`handlaren med handel 15 röstar nej till Handel stängd (${SIM.kortTal(handlare.v)}, "${handlare.why}"; utan handeln ${SIM.kortTal(foreH.v)})`, !handlare.ja && (intr(handlare)?.v ?? 0) < 0 && handlare.v < foreH.v && (handlare.why === SIM.ROSTGRUPPER.handlar.text || handlare.delar.some(d => d.id !== 'intresse' && d.v < intr(handlare)!.v))], // skälet är handeln när den väger tyngst
+      [`handeln 15 av 20 ger del 0,75 i gruppen Handlar, och den som nått taket hör till den helt (steg 16.1.73)`, (() => { const v0 = y.skill.handel; y.skill.handel = 15; const d15 = SIM.ROSTGRUPPER.handlar.del(s, y); y.skill.handel = 20; const d20 = SIM.ROSTGRUPPER.handlar.del(s, y); y.skill.handel = v0; return Math.abs(d15 - 0.75) < 1e-9 && d20 === 1; })()],
     ];
   },
 };
