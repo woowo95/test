@@ -54,7 +54,8 @@ export function somna(s: State, b: State) {
   for (const k of RADTAL_IDS) r.tal[k] = Math.max(0, Math.round((r.tal[k] ?? 0) + nu[k] - (fore?.[k] ?? nu[k])));
   const kan = new Set<string>();
   for (const p of b.people) if (p.died === undefined && !p.gast) for (const [id, n] of Object.entries(p.tek ?? {})) if (n >= 1) kan.add(id);
-  for (const id of [...kan].sort()) if (!r.tek.includes(id)) r.tek.push(id);
+  const nya = [...kan].sort().filter(id => !r.tek.includes(id));
+  if (nya.length) r.tek = [...r.tek, ...nya]; // en ny array, som radKunskap (rad.ts): utrustningen minns per array (utrMinne i radanfall.ts, steg 16.1.58)
   delete r.varor; delete r.hus; // tillgången räknas om ur rikedomen (radVaror i priser.ts)
   nyaFasta(b, r); // de besökarna mött blir fasta (steg 11.13.14)
   r.minne = minnesbild(b);

@@ -56,6 +56,7 @@ export function byKanGora(tek: readonly string[], k: string, djup = 0): boolean 
 }
 export interface RadUtr { vapen: Vapen; klader: string[]; skold?: true; skoldJarn?: true }
 const SKOLDAR = ['jarnskold', 'skold'];
+// minnet per r.tek-array: r.tek ändras aldrig på plats, en by som lär sig något får en ny array (rad.ts, vacktsomna.ts, steg 16.1.58)
 const utrMinne = new WeakMap<readonly string[], Map<number, RadUtr>>();
 const BUDGETSTEG = 5;
 // det bästa en person kan bära när byn kan göra det med teknikerna tek och har råd med budget (grundvärde): först vapnet, sedan

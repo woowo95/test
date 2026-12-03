@@ -510,3 +510,25 @@ SCENARIER.mastareskotsel = {
     ];
   },
 };
+
+SCENARIER.vacktutrustning = {
+  text: 'Steg 16.1.58: utrustningen i en väckt by räknas om när byn lärt sig något nytt. somna bygger en ny r.tek-array med de nya teknikerna, så att minnet per array (utrMinne i radanfall.ts) inte ger den gamla utrustningen. En by rustas, väcks, lär sig göra spjut och somnar, och radUtrustning ger sedan spjutet, likadant som för samma by efter en sparning och laddning',
+  kor: () => {
+    const s = createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
+    const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
+    const spjut = ['fiskespjut', 'flintspjut', 'jarnspjut'];
+    r.tek = Object.values(SIM.TEK).filter(t => t.niva <= 1 && !(t.id in SIM.VAPEN)).map(t => t.id); r.tal.rikedom = 3000; // inga vapen att göra
+    const fore = SIM.radUtrustning(r).vapen; // byn rustas: minnet för arrayen fylls
+    const b = SIM.vackBy(s, r.nr)!;
+    const p = b.people.find(q => q.died === undefined && !q.gast)!;
+    Object.assign((p.tek ??= {}), { fiskespjut: 1, flintspjut: 1 });
+    SIM.useMap(s); SIM.somna(s, b);
+    const efter = SIM.radUtrustning(r).vapen;
+    const s2 = SIM.cloneState(s), r2 = s2.varld!.rader!.find(q => q.nr === r.nr)!, laddad = SIM.radUtrustning(r2).vapen;
+    return [
+      [`byn kan spjuten efter sömnen (${r.tek.filter(t => spjut.includes(t)).join(', ')})`, r.tek.includes('flintspjut')],
+      [`radUtrustning ger spjutet (${fore} → ${efter})`, /spjut/.test(efter) && !/spjut/.test(fore)],
+      [`likadant som efter en sparning och laddning (${laddad})`, laddad === efter],
+    ];
+  },
+};
