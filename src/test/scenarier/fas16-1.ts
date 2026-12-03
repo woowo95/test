@@ -266,3 +266,16 @@ SCENARIER.djurskala = {
     ];
   },
 };
+
+SCENARIER.ikapp100 = {
+  text: 'Steg 16.1.28: ikappräkningen slutar på 100 % och visar sammanställningen genast. Förloppet ritas till målet innan arbetarens by tas över och i sidan innan den är klar, sammanställningen får en bildruta innan sparningen och ritningen, och rutan har sin höjd från början',
+  kor: () => {
+    const src = readFileSync(new URL('../../ui/spara.ts', import.meta.url), 'utf8');
+    return [
+      ['arbetaren: förloppet till 100 % före bytTill', /m\.typ === 'klar'\) \{ visaForlopp\(target, false\); bytTill/.test(src)],
+      ['i sidan: förloppet till 100 % före resolve', /else \{ visaForlopp\(target, false\); resolve\(\); \}/.test(src)],
+      ['en bildruta efter sammanställningen innan sparningen', /showSummary\(s\.borta\); await new Promise<void>\(r => requestAnimationFrame\(\(\) => r\(\)\)\); \}[^\n]*\n  saveLocal\(\); saveDb\(\);/.test(src)],
+      ['förloppet ritas från början', /visaForlopp\(from, false\);/.test(src)],
+    ];
+  },
+};

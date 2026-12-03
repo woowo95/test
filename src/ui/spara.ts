@@ -188,6 +188,7 @@ export async function catchUp(target: number) {
       rita!(); app.render(); senastRitad = performance.now(); ritTid = senastRitad - tn;
     }
   };
+  visaForlopp(from, false); // direkt efter visaSpola: rutan har sin höjd från början (steg 16.1.28)
   // i sidan, slag för slag i bitar (utan arbetare, och när ikappräkningen är kort)
   const iSidan = () => new Promise<void>((resolve, reject) => {
     const chunk = () => {
@@ -197,7 +198,7 @@ export async function catchUp(target: number) {
       sparaUnderTiden();
       if (storStridNu(s)) { resolve(); return; } // en stor strid stannar ikappräkningen och visas i levande läge (steg 8.8.9); klockan hinner ikapp efteråt
       visaForlopp(s.now, syns);
-      if (s.now < target) nasta(chunk); else resolve();
+      if (s.now < target) nasta(chunk); else { visaForlopp(target, false); resolve(); }
     };
     chunk();
   }).finally(() => { spar.pa = true; stridBild.pa = true; });
@@ -209,7 +210,7 @@ export async function catchUp(target: number) {
       const m = e.data;
       if (m.typ === 'forlopp') { raknat = true; visaForlopp(m.nu, false); }
       else if (m.typ === 'by') { raknat = true; bytTill(m.delar); sparaUnderTiden(); visaForlopp(s.now, spolar()); }
-      else if (m.typ === 'klar') { bytTill(m.delar); resolve(true); }
+      else if (m.typ === 'klar') { visaForlopp(target, false); bytTill(m.delar); resolve(true); } // stapeln slutar på 100 % (steg 16.1.28)
       else if (raknat) reject(new Error(m.text)); else { console.error('Arbetaren kunde inte räkna; byn räknas i sidan', m.text); resolve(false); }
     };
     w.onerror = e => { e.preventDefault(); if (raknat) reject(new Error(e.message)); else { console.error('Arbetaren kunde inte starta; byn räknas i sidan', e.message); resolve(false); } };
@@ -222,7 +223,7 @@ export async function catchUp(target: number) {
   });
   ui.busy = false; ui.nu = target;
   ov.classList.remove('spolar');
-  if (showOverlay && s.borta) showSummary(s.borta);
+  if (showOverlay && s.borta) { showSummary(s.borta); await new Promise<void>(r => requestAnimationFrame(() => r())); } // sammanställningen syns innan sparningen och ritningen (steg 16.1.28)
   saveLocal(); saveDb();
   drawTerrain(true, false); drawPlants(true); // kartan ritas efter hand i bildrutorna, det som syns först
 }
