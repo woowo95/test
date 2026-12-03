@@ -22,7 +22,7 @@ import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import { SLAKTAD } from './boskap';
 import { tamArt } from './tamdjur';
-import { behovSteg, sackarFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { behovSteg, halsaPaVagen, sackarFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD } from './varldmark';
@@ -182,7 +182,7 @@ FARDVAG.skadad = (s, sl, n) => resStat(s, sl.skal, 'skadade', n);
 // kroppen bär resan (steg 15.1.89) för hela färden: svält och törst tar hälsa som i byn, och läker med mat och vatten nog
 function fardKropp(s: State, vl: Varlden, f: RadFard, n: number, t: number, dt: number) {
   const b = f.behov!, h = dt / HOUR;
-  const lage = b.matt <= 0 ? 'svalt' : b.vatska <= 0 ? 'torst' : b.matt > KROPP.lakerMat && b.vatska > TORST.laker ? 'laker' : undefined;
+  const lage = halsaPaVagen(b.matt, b.vatska);
   if (lage === 'laker') f.halsa = clamp((f.halsa ?? 1) + h / KROPP.lakerTim, 0, 1);
   else if (lage) f.halsa = (f.halsa ?? 1) - h / (lage === 'svalt' ? KROPP.svaltTim : TORST.tomTim);
   if ((f.halsa ?? 1) > 0) return true;

@@ -532,3 +532,20 @@ SCENARIER.vacktutrustning = {
     ];
   },
 };
+
+SCENARIER.resahalsa = {
+  text: 'Steg 16.1.62: prognosen för en resa räknar hälsan som kroppen på vägen gör (halsaPaVagen i resa.ts): svälten först, sedan törsten, och med mat och vatten nog läker hälsan, i samma ordning som halsaLage. En resa utan mat och vatten tappar lika mycket hälsa per timme i prognosen som resenärerna gör på vägen',
+  kor: () => {
+    const s = testBy(3), v = SIM.varldMark(s)!;
+    // en torr ruta i världen: de stannar där utan mat och vatten (mättnaden tar slut efter KROPP.hungerTim timmar)
+    let torr = -1;
+    for (let i = 0; i < v.w * v.h && torr < 0; i += 7) if (!SIM.rutaVid(s, i).vatten) torr = i;
+    const prognos = (tim: number) => SIM.vattenLangsVagen(s, { rutor: [torr], t0: s.now, fart: 1, n: 1, klunkar: 0, vatska: 0, halsa: 5, stanna: tim, mat: 0, hem: false }).skada;
+    const a = SIM.KROPP.hungerTim + 4, b = a + 2, perTim = (prognos(b) - prognos(a)) / (b - a);
+    const vagen = SIM.halsaPaVagen(0, 0), vagenPerTim = vagen === 'svalt' ? 1 / SIM.KROPP.svaltTim : vagen === 'torst' ? 1 / SIM.TORST.tomTim : 0;
+    return [
+      [`på vägen svälter den som saknar både mat och vatten (${vagen}), som i byn (halsaLage)`, vagen === 'svalt'],
+      [`prognosen tappar lika mycket per timme (${perTim.toFixed(3)}) som resenärerna på vägen (${vagenPerTim.toFixed(3)})`, torr >= 0 && Math.abs(perTim - vagenPerTim) < 1e-6],
+    ];
+  },
+};

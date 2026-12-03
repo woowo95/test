@@ -212,6 +212,9 @@ export const klunkarPerSack = () => SAKER.vattensack!.klunkar ?? 1;
 // längre än RESA.utanVatten, och högst RESA.sackar per resenär
 export const packVatten = (n: number, torr: number) => torr > RESA.utanVatten ? Math.min(n * RESA.sackar, Math.ceil(Math.ceil(n * torr * drickPerResenar() - 1e-9) / klunkarPerSack() - 1e-9)) : 0;
 // klunkarna i säckarna när de fylls: alla packade säckar fulla
+// hälsans läge på vägen ur mättnaden och vätskan (steg 16.1.62): svälten först, sedan törsten, och med mat och vatten nog läker
+// hälsan, i samma ordning som halsaLage i steg.ts. Prognosen (vattenLangsVagen), kroppBarResan och fardKropp (fardresa.ts) frågar den
+export const halsaPaVagen = (matt: number, vatska: number): 'svalt' | 'torst' | 'laker' | undefined => matt <= 0 ? 'svalt' : vatska <= 0 ? 'torst' : matt > KROPP.lakerMat && vatska > TORST.laker ? 'laker' : undefined;
 export const fullaKlunkar = (pack: Record<string, number>) => Math.floor(pack.vattensack ?? 0) * klunkarPerSack();
 // ---------- vattnet längs vägen i klocktid (Packningen i tal, Orken och tälten på resan) ----------
 // Resan räknas timme för timme som på vägen (behovSteg och kroppBarResan): i dagsljuset går resenärerna fart gånger
@@ -252,8 +255,9 @@ export function vattenLangsVagen(s: State, o: VattenResa): { skada: number; utan
     if (matt <= 0) ork -= RESA.orkSvalt;
     if (vatska <= 0) ork -= RESA.orkSvalt;
     ork = clamp(ork, 0, 1);
-    if (vatska <= 0) { halsa -= 1 / TORST.tomTim; utan++; } else if (matt <= 0) halsa -= 1 / KROPP.svaltTim;
-    else if (vatska > TORST.laker && matt > KROPP.lakerMat) halsa = Math.min(1, halsa + 1 / KROPP.lakerTim);
+    if (vatska <= 0) utan++;
+    const hl = halsaPaVagen(matt, vatska); // som kroppen på vägen (steg 16.1.62)
+    if (hl === 'laker') halsa = Math.min(1, halsa + 1 / KROPP.lakerTim); else if (hl) halsa -= 1 / (hl === 'svalt' ? KROPP.svaltTim : TORST.tomTim);
     minH = Math.min(minH, halsa); t += HOUR;
   };
   const ga = (l: number[]) => {
@@ -970,7 +974,7 @@ export function behovSteg(s: State, h: BehovHall, o: BehovOm, t: number, dt: num
 // kroppen bär resan (steg 15.1.89, Orken och tälten på resan): utan mat eller vatten tär det på hälsan som i byn (halsaLage i
 // steg.ts: svälten på KROPP.svaltTim timmar, törsten på TORST.tomTim), till sist döden; med mat och vatten nog läker hälsan som där
 function kroppBarResan(s: State, sl: Sallskap, b: ResBehov, t: number, dt: number) {
-  const h = dt / HOUR, lage = b.matt <= 0 ? 'svalt' : b.vatska <= 0 ? 'torst' : b.matt > KROPP.lakerMat && b.vatska > TORST.laker ? 'laker' : undefined;
+  const h = dt / HOUR, lage = halsaPaVagen(b.matt, b.vatska);
   if (!lage) return;
   for (const p of resenarer(s, sl)) {
     if (lage === 'laker') { if (!p.sjuk) p.health = clamp(p.health + h / KROPP.lakerTim, 0, 1); continue; }
