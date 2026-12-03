@@ -712,7 +712,9 @@ export const FORBATTRA: readonly ForbRad[] = [
     const { s, p } = c; // också när förråden är fulla: byn arbetar vidare mot nästa teknik (steg 10.2.4)
     const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')));
     if (!ta) return undefined;
-    return { sc: VAL.forbTek * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
+    // gånger hur mycket byn vill ha mer av det arbetet ger (steg 16.1.101): ingen bär hem grenar långt över taket för teknikens skull
+    const g = ACTS[ta.act].ger, kvar = varansKvar(s, ta.act, g ? pavagAv(s, p, g) : 0);
+    return { sc: VAL.forbTek * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
   } },
   // varor att byta med handlaren (steg 10.5.13)
   { id: 'handelVara', kand: c => { const h = handlarVaraVal(c.s, c.p); if (!h) return undefined; return { sc: VAL.forbHandel * c.s.handelsMal!.kvar * brus(c), gor: () => h(c.v) }; } }, // vägd efter den del av silvret som är kvar att fylla
@@ -762,7 +764,7 @@ export const FORBATTRA: readonly ForbRad[] = [
   { id: 'fritidHellre', vila: true, kand: c => ({ sc: VAL.forbFritid * brus(c), gor: () => undefined }) },
   // grenarna och höet mot sitt tak; det andra redan bär hem räknas med, så att inte flera fyller över taket samtidigt
   ...(['grenar', 'torrgras'] as const).map(k => ({ id: 'fylla_' + k, fylla: true as const, kand: (c: Ctx): ForbKand | undefined => {
-    const { s, p } = c, pavag = living(s).reduce((n, q) => n + (q !== p && q.task?.hamtar === k ? q.task.items?.[k] ?? 0 : 0), 0);
+    const { s, p } = c, pavag = pavagAv(s, p, k);
     // samma kurva som maten och veden (steg 13.8.4): fullt upp till bufferten, sedan ner mot vedens MinMatt vid taket och vidare mot noll
     const kvar = materialKvar(s, k, pavag);
     if (!tandStalle(s, p, [k])) return undefined; // inget att hämta i närheten
@@ -1420,6 +1422,20 @@ export function materialKvar(s: State, k: Materialslag, pavag = 0) {
   const har = amountOf(s, k) + pavag, b = materialBuffert(s, k), V = FORRADSMAL.ved;
   return har <= b ? 1 : mjuktTak(har, b, Math.max(b + 1, materialTak(s, k)), 1, V.minMatt / V.min);
 }
+// hur mycket byn vill ha mer av maten (steg 16.1.101): fullt upp till bufferten, sedan det mjuka taket mot lyxtaket och vidare mot
+// noll. Samma kurva som bestWork väger maten med över bufferten (gånger FORRADSMAL.mat.min)
+const matKvar = (fdBy: number, malBy: number) => { const M = FORRADSMAL.mat; return malBy <= 0 ? M.minMatt / M.min : fdBy <= malBy ? 1 : mjuktTak(fdBy, malBy, malBy * M.matt, 1, M.minMatt / M.min); };
+// hur mycket byn vill ha mer av det arbetet act ger (steg 16.1.101): ett material efter sitt tak (materialKvar), maten efter sitt
+// lyxtak (matKvar), annat fullt. Det andra redan bär hem (pavag) räknas med. Ett ställe för alla arbeten som väljs för något annat
+// än varan (tekniken), och för raderna i bestWork
+export function varansKvar(s: State, act: Act, pavag = 0) {
+  const d = ACTS[act];
+  if (d.ger && d.ger in MATERIALMAL) return materialKvar(s, d.ger as Materialslag, pavag);
+  if (d.behov === 'mat') { const { fdBy, malBy } = matTal(s, foodDays(s)); return matKvar(fdBy, malBy); }
+  return 1;
+}
+// det de andra redan bär hem av k (fylla_ och tekniken)
+const pavagAv = (s: State, p: Person, k: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.hamtar === k ? q.task.items?.[k] ?? 0 : 0), 0);
 // byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel)
 hirdMatKrok.tal = s => matTal(s, foodDays(s)); // hirdens överskott (hird.ts, steg 15.5.5)
 export const matTal = (s: State, fd: number, mer = 0) => ({ fdBy: fd * bynsMatAndel(s), malBy: buffert(s, 'mat', mer) * (s.delning?.andel ?? 1) });
@@ -1434,8 +1450,8 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   // bufferten per jag (steg 6.2.20, "Förråden"): byn har sin buffert för den mat byn äger, så stor del av hela bufferten som
   // byn delar (delning.ts), och familjen sin för det den äger, resten. Byns väger gånger omtanken om byn, som projekten (projekt.ts, steg 10.5.2)
   const delas = s.delning?.andel ?? 1, { fdBy, malBy } = matTal(s, fd, mer);
-  const om = omtanke(s, p), wBy = (malBy <= 0 ? M.minMatt : fdBy < malBy ? clamp(FORRAD.behovTomt - fdBy / malBy * (FORRAD.behovTomt - M.min), M.min, FORRAD.behovMax)
-    : mjuktTak(fdBy, malBy, malBy * M.matt, M.min, M.minMatt)) * om;
+  const om = omtanke(s, p), wBy = (malBy > 0 && fdBy < malBy ? clamp(FORRAD.behovTomt - fdBy / malBy * (FORRAD.behovTomt - M.min), M.min, FORRAD.behovMax)
+    : M.min * matKvar(fdBy, malBy)) * om; // över bufferten det mjuka taket (matKvar, samma som varansKvar)
   // spärren för den egna maten (steg 13.9.6): raden för egen mat är full när familjen har sin gräns, egenFull gånger
   // familjens buffert, och personen själv har lika stor del av bufferten. Över gränsen går hen vidare till bygget och projekten
   // maten ägarens servering och affär sålt är ägarens förrådsmål (steg 15.1.97): de dygn den räcker familjen läggs till gränsen
@@ -1478,7 +1494,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // maten som någon längtar efter är mer värd att hämta (steg 2.6.2)
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
     // det arbetet ger är ett material med ett tak (grenarna): behovet gånger det mjuka taket för materialet (materialKvar)
-    const takF = d.ger && d.ger in MATERIALMAL ? materialKvar(s, d.ger as Materialslag) : 1;
+    const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, w) : 1;
     const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onskan(p, w, s.now)) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
     const col = tinder ? Math.max(colEget, wTand * fullVikt(s, p, 'tand')) : colEget;
     const like = lust(s, p, w as Skill, ACTS[w].egenskap!, [w], tot) * (VAL.brusMin + rnd(s, 'val', p) * VAL.brusSpann) * bredvidVikt(s, p, w, ppl); // egen lust och vana, och vad vänner och ovänner gör (steg 3.1.1)

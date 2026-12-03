@@ -649,3 +649,33 @@ SCENARIER.leranbar = {
     ];
   },
 };
+
+SCENARIER.tekgrenar = {
+  text: 'Steg 16.1.101: ingen bär hem grenar långt över förrådets tak för att kanske komma på en teknik. En by har sju gånger taket av grenar och vuxna som kan komma på bältet (ett arbete i området: grenarna); ingen går ut efter grenar för teknikens skull, och lagret växer inte. Med tomt lager väger raden som förut',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 10); tandEld(s);
+    for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); SIM.setAmount(s, 'torrkott', 300); // byn har det den behöver
+    for (const k of ['torrgras', 'ved', 'naver', 'flinta', 'sten']) SIM.setAmount(s, k, 60);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+    for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = 1; q.tek.balte = 0.9; } // bältet är närmast
+    SIM.setAmount(s, 'rep', 5);
+    SIM.arbetsTimme(s);
+    const tak = SIM.materialTak(s, 'grenar');
+    const rad = (n: number) => { SIM.setAmount(s, 'grenar', n); s.arbBehov = undefined; SIM.arbetsTimme(s); return SIM.forbattraKandidater(s, vuxna[0]).find(k => k.id === 'tekArbete')?.sc ?? 0; };
+    const tom = rad(0), full = rad(Math.ceil(7 * tak));
+    const grenar0 = SIM.amountOf(s, 'grenar');
+    let tekTurer = 0;
+    const t0 = s.now;
+    while (s.now - t0 < 6 * SIM.HOUR) {
+      SIM.step(s, SIM.BEAT);
+      for (const q of vuxna) if (q.task?.act === 'ved' && /Kanske kommer/.test(q.task.why ?? '') && q.task.phase === 'go' && q.task.until - s.now > 0 && !(q.task as { _r?: true })._r) { tekTurer++; (q.task as { _r?: true })._r = true; }
+    }
+    const grenar1 = SIM.amountOf(s, 'grenar');
+    return [
+      [`med tomt lager väger raden tekniken (${tom.toFixed(3)})`, tom > 0],
+      [`med sju gånger taket (${Math.ceil(7 * tak)} grenar) väger den nästan inget (${full.toFixed(4)})`, full < tom * 0.05],
+      [`ingen går ut efter grenar för teknikens skull på 6 timmar (${tekTurer})`, tekTurer === 0],
+      [`lagret av grenar växer inte (${Math.floor(grenar0)} → ${Math.floor(grenar1)})`, grenar1 <= grenar0],
+    ];
+  },
+};
