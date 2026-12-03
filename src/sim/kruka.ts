@@ -11,7 +11,7 @@ import { tingOf, Ting, ingenHar } from './agande';
 import { arMaterial, villAv, villHaAv } from './forradsmal';
 import { krukaHemma, pyntLust, pyntOf, sittAt, sovrum, stationAt } from './stationer';
 import { temperature, vaderNu } from './vader';
-import { ALDER, ageOf, count, forstaGang, living, log, ovning, annanGor } from './folk';
+import { ALDER, ageOf, count, forstaGang, living, log, ova, annanGor } from './folk';
 import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
 import { HOUR, Person, State, Task, W } from './typer';
@@ -179,7 +179,7 @@ export function ortPlockaKlar(s: State, p: Person, ref?: number) {
   if (!t || !t.vaxt || t.vaxt.v < 1 || !paRuta(t)) return;
   const g = t.vaxt.g as GrodaSlag;
   put(s, GRODOR[g].sak, ORTKRUKA.plock, { [p.id]: ORTKRUKA.plock });
-  t.vaxt.v = ORTKRUKA.ater; ovning(p, 'odling', ORTKRUKA.ovning);
+  t.vaxt.v = ORTKRUKA.ater; ova(s, p, 'odling', ORTKRUKA.ovning);
   if (forstaGang(s, 'ortKruka')) log(s, `${p.name} plockade ${(GRODOR[g] as GrodaDef).bf ?? GRODOR[g].namn.toLowerCase()} som växer i ${hans(p)} lerkruka.`, 'world', [p.id]);
 }
 // ... och sätter ett frö i en ledig kruka (Förbättra, bredvid staketet): den växt som väger mest av dem hen har frö till (steg 10.7.3)
@@ -193,7 +193,7 @@ export function ortSattaKlar(s: State, p: Person, ref?: number) {
   if (!v || v.t.id !== ref) return;
   const { t, g } = v;
   takeMaterial(s, p, GRODOR[g].fro, 1);
-  t.vaxt = { g, v: 0 }; count(s, g === 'blomma' ? 'blommaSatt' : 'ortSatt'); ovning(p, 'odling', ORTKRUKA.ovning);
+  t.vaxt = { g, v: 0 }; count(s, g === 'blomma' ? 'blommaSatt' : 'ortSatt'); ova(s, p, 'odling', ORTKRUKA.ovning);
   if (g === 'blomma' ? forstaGang(s, 'blommaSatt') : forstaGang(s, 'ortSatt')) log(s, `${p.name} satte ${g === 'blomma' ? 'en blomma' : 'en ' + GRODOR[g].namn.toLowerCase()} i en lerkruka vid huset.`, 'world', [p.id]);
 }
 import { GRODOR, GrodaDef, GrodaSlag, ODLING } from './odling';

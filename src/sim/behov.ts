@@ -8,7 +8,7 @@ import { State, Person, HOUR, DAY, MIN } from './typer';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, gruppOf, isTool, viktOf } from './saker';
 import { ACTS, actsOf, usesTool } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
-import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isParent, familjOf, livet, living, log, ovning, relKey, stat } from './folk';
+import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isParent, familjOf, livet, living, log, ova, relKey, stat } from './folk';
 import { forsorjAlder } from './skatt';
 import { VARDRATT, kanGa, mindreMat } from './halsa';
 import { chance, clamp, pickViktat, rnd } from './slump';
@@ -1105,7 +1105,7 @@ export function genomfor(s: State, M: Part, G: Part, fatt: Vara[], betal: Vara[]
   if (M.p && G.p) { const r = getRel(s, M.p, G.p); r.op = clamp(r.op + HANDLA.byteRel, -100, 100); }
   if (M.p) tanke(M.p, 'bytte', s.now, { varor: varorText(fatt), namn: G.namn, v: HANDLA.byteTanke, tid: HANDLA.byteTim * HOUR });
   if (G.p) tanke(G.p, 'bytte', s.now, { varor: varorText(betal), namn: M.namn, v: HANDLA.byteTanke, tid: HANDLA.byteTim * HOUR });
-  for (const X of [M, G]) if (X.p) { ovning(X.p, 'handel', HANDLA.ovning * (0.5 + X.p.pot.intelligens / 20)); gjort(s, X.p, 'bytt'); }
+  for (const X of [M, G]) if (X.p) { ova(s, X.p, 'handel', HANDLA.ovning * (0.5 + X.p.pot.intelligens / 20)); gjort(s, X.p, 'bytt'); }
   if (lurare) { const X = lurare === M ? G : M, markt = lurad(s, X, lurare); for (const f of vidLura) f(s, lurare, X, markt); }
   else { const v = (l: Vara[]) => l.reduce((a, w) => a + (w.varde ?? grundvarde(w.k) * w.n), 0), vf = v(fatt), vb = v(betal); // den som gav mer än hen fick: ett bra pris (steg 12.1.134)
     if (G.p && M.p && vf >= vb * (1 + RYKTE.braPris) && vb > 0) handelse(s, G.p, 'braPris', M.p); else if (G.p && M.p && vb >= vf * (1 + RYKTE.braPris) && vf > 0) handelse(s, M.p, 'braPris', G.p); }

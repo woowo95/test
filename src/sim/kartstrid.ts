@@ -36,7 +36,7 @@ import { blodas } from './blod';
 import { blodtorst } from './humor';
 import { isFamily, ranEfter, setRanStrid } from './behov';
 import { EFTER, Efter, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
-import { ovning } from './folk';
+import { ova } from './folk';
 import { eldPlats } from './karta';
 import { avbryt } from './lager';
 import { die } from './liv';
@@ -455,7 +455,7 @@ EFTER.ran = (s, e, vinnare) => ranEfter(s, e.p as number, e.offer as number, e.b
 // medan ett barn leker: kastlek ger träffsäkerhet, och ibland brottas hen med ett annat barn som leker nära
 export function lekSteg(s: State, p: Person, dtSec: number) {
   const h = dtSec / 3600;
-  ovning(p, 'traff', SLAGSMAL.kast * h);
+  ova(s, p, 'traff', SLAGSMAL.kast * h);
   if (rnd(s, 'strid', p) >= SLAGSMAL.lek * h || kartStridAv(s, p)) return;
   const andra = s.people.filter(q => q !== p && q.health > 0 && paKartan(q) && q.task?.act === 'leka' && q.task.phase === 'do' && Math.hypot(q.x - p.x, q.y - p.y) <= SLAGSMAL.lekNara && !kartStridAv(s, q));
   if (!andra.length) return;

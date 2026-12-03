@@ -39,7 +39,7 @@ import { LandmarkId } from './landmarken';
 import { H, HOUR, Person, State, Task, W } from './typer';
 import { ageIndex, iIstiden, isLight } from './tid';
 import { temperature, vaderNu, vantadRegn, vantadTemp } from './vader';
-import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ovning } from './folk';
+import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ova } from './folk';
 import { TORST } from './torst';
 import { SAKER, sakNamn } from './saker';
 import { BYN } from './egendom';
@@ -2247,7 +2247,7 @@ export function vardaPaVagen(s: State, sl: Sallskap, q: Person, folk = resenarer
   } finally { vardKalla.pack = undefined; }
   if (!gjorde) return;
   count(s, 'resa vård');
-  ovning(g, 'lakekonst', HALSA.lakeOvning);
+  ova(s, g, 'lakekonst', HALSA.lakeOvning);
 }
 // en resenär dör på vägen: hen dör som hemma (die), men kroppen ligger inte på byns karta; sällskapet går vidare utan hen
 export function dorPaVagen(s: State, sl: Sallskap, p: Person, orsak: Dodsorsak, t: number) {

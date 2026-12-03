@@ -12,7 +12,7 @@ import { Person, State, Task } from './typer';
 import { Ting, allaTing, harReceptVatten, taReceptVatten } from './agande';
 import { KLADMATERIAL, kladAv } from './klader';
 import { getable, takeMaterial } from './behov';
-import { ALDER, ageOf, count, forstaGang, gjort, living, log, ovning } from './folk';
+import { ALDER, ageOf, count, forstaGang, gjort, living, log, ova } from './folk';
 import { knows } from './teknik';
 import { RYKTE, ryktbarhet, smakAv } from './rykten';
 import { fargKrok } from './fargkrok';
@@ -135,7 +135,7 @@ export function fargaKlar(s: State, p: Person, tk: Task) {
   taReceptVatten(s); // vattnet ur säcken; krukan står kvar tom
   const fore = (t ?? m)!.farg, blir = efterBad(fore, bad);
   if (t) t.farg = blir; else m!.farg = blir;
-  ovning(p, 'hantverk', FARG.ovning); gjort(s, p, 'fargat'); count(s, 'fargat'); count(s, 'fargat_' + blir);
+  ova(s, p, 'hantverk', FARG.ovning); gjort(s, p, 'fargat'); count(s, 'fargat'); count(s, 'fargat_' + blir);
   if (m) count(s, 'fargatMatta');
   const sak = t ? sakNamn(t.k).toLowerCase() : (stationDef(m!.k)?.namn ?? 'matta').toLowerCase();
   const namn = `${DEF[blir].adj.toLowerCase()} ${sak}`;

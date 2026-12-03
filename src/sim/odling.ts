@@ -2,7 +2,7 @@ import { notis } from './notiser';
 import { stubbeOn } from './stubbar';
 import { tabortBuske } from './buskar';
 import { OMRADE_DELAR, bynsMitt, iByn, omrade, utanforByn } from './omrade';
-import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ovning, stat, vuxnaOf, byId, isParent } from './folk';
+import { ALDER, ageOf, alive, count, familjOf, forstaGang, gjort, living, log, ova, stat, vuxnaOf, byId, isParent } from './folk';
 import { FYND, richness, takeFrom } from './fynd';
 import { kunnighet } from './ekonomi';
 import { SNABBARE } from './handlingar';
@@ -645,7 +645,7 @@ export function workOdla(s: State, p: Person, tk: Task, dtSec: number) {
     k = nastaI(s, p, f, st, k);
   }
   f.rord = s.now;
-  ovning(p, 'odling', dtSec / HOUR_S * ODLING.skillOvning * (0.4 + stat(p, 'intelligens', s.now) / 20)); // färdigheten Odling växer (steg 9.7.7)
+  ova(s, p, 'odling', dtSec / HOUR_S * ODLING.skillOvning * (0.4 + stat(p, 'intelligens', s.now) / 20)); // färdigheten Odling växer (steg 9.7.7)
   if (k < 0) tk.until = s.now; else tk.fr = k;
   sammanfatta(f);
 }

@@ -69,7 +69,7 @@ import { halMin, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letarNu, fireWant, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, nagonEld, plockatKvar } from './eld';
 import { gastLever } from './gast';
-import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, ovning, stat } from './folk';
+import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
 import { missnojeDod } from './rost';
 import { BIN, binDod, binSteg, djurStickSteg, retadeSteg, skattaKlar } from './bin';
 import { SJUK, SJUKDOMAR, SJUK_DOD, forkylning, insjukna, sjukSteg, smittaTimme, smittaUtifranTimme, svartSjukNu } from './sjukdom';
@@ -214,7 +214,7 @@ const STEG = balans('steg', {
   minneSek: 1800, // den som arbetar ser sig omkring och minns området ungefär så här ofta (sekunder)
   svaltTanke: 7200, // tanken Svälter kommer ungefär så här ofta (sekunder)
 });
-ovaKrok.ova = (s, p, sk, tim) => ovning(p, sk, tim * STEG.ovningArbete * (STEG.ovningBas + stat(p, 'intelligens', s.now) / 20)); // övningen per arbetad tid (kunna.ts, steg 15.1.145)
+ovaKrok.ova = (s, p, sk, tim) => ova(s, p, sk, tim * STEG.ovningArbete * (STEG.ovningBas + stat(p, 'intelligens', s.now) / 20)); // övningen per arbetad tid (kunna.ts, steg 15.1.145)
 
 // spelet ritar folk där de är medan slaget visas: var och ens väg under det senaste slaget, som
 // [tid, x, y, tid, x, y, ...]. Bara för att visa; simuleringen läser det aldrig. Uppgiften sparas också med tiden varje
@@ -993,7 +993,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
         if (d.arbete && p.task === tk && tk.phase === 'do') workStep(s, p, tk, used, a, learn);
       });
       // (bygget kan just ha skickat iväg personen efter mer material)
-      if (tk.phase === 'do' && (d.hantverk || d.fardighet)) ovning(p, hantSkill(p, tk), used / HOUR_S * STEG.ovningHant * learn); // handlingens färdighet (steg 13.9.7)
+      if (tk.phase === 'do' && (d.hantverk || d.fardighet)) ova(s, p, hantSkill(p, tk), used / HOUR_S * STEG.ovningHant * learn); // handlingens färdighet (steg 13.9.7)
       if (d.vandra) wear(groundOf(s), tileOf(tk.tx, tk.ty), MARK.nott * STEG.markNot * STEG.vandraNot * d.vandra.v * used); // man rör sig på platsen
     }
     if (spar.pa && tk.phase !== 'go') sparaUppgift(p, t1 - (left - used) * SEC); // det som plockats syns när biten är klar (steg 6.1.1)
@@ -1723,13 +1723,14 @@ export function nastaMal(s: State, p: Person, tk: Task, x0: number, y0: number, 
   }
   return undefined;
 }
-// den som når 16 i en färdighet blir mästare i den; den första i byn får notisen, och de andra minns det
+// den som når 16 i en färdighet blir mästare i den, genom vilken övning som helst (ova i folk.ts, steg 16.1.52); den första i byn får notisen, och de andra minns det
 export function blevMastare(s: State, p: Person, sk: keyof typeof SKILL_NAMES) {
   const title = `Mästare i ${SKILL_NAMES[sk].toLowerCase()}`, first = forstaGang(s, 'mastare_' + sk) && !s.people.some(q => q.fame.includes(title)); // en gång per färdighet, också när de döda rensats bort (fynd 313); titeln i byn täcker sparade byar från före räkningen
   p.fame.push(title); personHand(s, p, 'titel', `Blev ${title.toLowerCase()}.`); log(s, `${p.name} har blivit en mästare i ${SKILL_NAMES[sk].toLowerCase()}.`, 'skill', [p.id]);
   if (first) notis(s, 'mastare', `${p.name} är byns första mästare i ${SKILL_NAMES[sk].toLowerCase()}.`, [p.id]);
   if (first) for (const q of living(s)) if (q !== p) upplev(s, q, 'forstaMastare', p.name); // de andra såg det (steg 4.5.4.9)
 }
+mastareKrok.grans = STEG.mastare; mastareKrok.blev = blevMastare;
 // plock: på rundan (steg 9.2.55) ger arbetet bara det som plockades, en hel sak när plocket är klart (n 1) eller inget (0), och slaget som plockades (bär eller rötter, sten eller flinta, honung), '' medan plocket pågår
 function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn: number, plock?: { n: number; slag: string }) {
   const now = s.now, d = ACTS[tk.act], res = d.resurs, runda = plock !== undefined;
@@ -1766,11 +1767,9 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   if (!(u && u(s, p, tk, { y, rich, delar: del?.r, rd, dtSec, a, bar, slag: plock?.slag })) && y > 0) { tk.carry += y; if (smt) smutsigtPlock(s, carryKind(tk.act), y, smt); }
   helaIBordan(p, tk); // bara hela saker i bördan (steg 2.10.7); på en runda med hela saker ges saken bara vid stoppet (rundaRuta, steg 6.1.3)
   const sk = d.arbete!;
-  const before = p.skill[sk];
   const m = p.mentor !== undefined ? byId(s, p.mentor) : undefined; // bredvid sin mentor lär man sig fortare (steg 3.1.1)
   const vidMentor = m?.task && ACTS[m.task.act].arbete === sk && Math.hypot(m.x - p.x, m.y - p.y) < RELT.mentorNara ? RELT.mentorOvning : 1;
-  ovning(p, sk, dtSec / HOUR_S * STEG.ovningArbete * learn * vidMentor * (STEG.ovningBas + stat(p, 'intelligens', now) / 20));
-  if (before < STEG.mastare && p.skill[sk] >= STEG.mastare) blevMastare(s, p, sk);
+  ova(s, p, sk, dtSec / HOUR_S * STEG.ovningArbete * learn * vidMentor * (STEG.ovningBas + stat(p, 'intelligens', now) / 20));
   // arbetet sker i turer: när de fria händerna är fulla eller efter en fångst bärs det hem, sedan fortsätter man. Någon fast
   // tid för en tur finns inte (steg 6.1.10): arbetet slutar annars när det är slut (tk.until) eller när något går före (val.ts)
   const full = fullBorda(s, p, tk), has = isCarrying(tk);

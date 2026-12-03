@@ -21,7 +21,7 @@ import { rnd } from './slump';
 import { MANNISKOVAPEN, VAPEN, laraSlag, vanaAvTraning } from './strid';
 import { rumTaggar } from './rum';
 import { HOUR_S, MIN, Person, State, Task, type Skill } from './typer';
-import { ovning } from './folk';
+import { ova } from './folk';
 
 export const TRANA = balans('trana', {
   tim: 0.25, // så mycket färdighet en timme träning ger vid färdigheten 0 (mindre ju skickligare man är, ovning i folk.ts)
@@ -108,7 +108,7 @@ export function tranaRakna(s: State, p: Person, slut = true) {
   pa.r = pa.h;
   if (slut) p.tranaPass = undefined;
   if (h > 0) {
-    ovning(p, sk, TRANA.tim * h * pa.f);
+    ova(s, p, sk, TRANA.tim * h * pa.f);
     vanaAvTraning(p, h);
     const vapen = tingOf(s).find(o => o.hos === p.id && (sk === 'traff' ? o.k === 'bage' : (MANNISKOVAPEN as readonly string[]).includes(o.k) && !(VAPEN as Record<string, { kast?: unknown }>)[o.k]?.kast));
     if (vapen) slitTing(s, vapen, TRANA.slitTim * h);

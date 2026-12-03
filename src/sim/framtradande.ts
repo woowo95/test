@@ -28,7 +28,7 @@ import { ACTS } from './handlingar';
 // rad). Knappen `framKnapp` (ui/hjalp.ts) öppnar ui/flikar/fram.ts (`ui.framNr`, `framMinneAv`). Scenario:
 // `framrapport`.
 import { antal, enEtt, goraUtan, honom, och, stor, tal } from './ord';
-import { ALDER, KROPP, ageOf, alive, byId, count, getRel, gjort, isSick, living, log, ovning, relKey, stat } from './folk';
+import { ALDER, KROPP, ageOf, alive, byId, count, getRel, gjort, isSick, living, log, ova, relKey, stat } from './folk';
 import { budHindrar, kyrkFram } from './kyrka';
 import { FEST, festFram, festNu } from './kultlatt';
 import { avbryt } from './lager';
@@ -445,7 +445,7 @@ export function upptradaSteg(s: State, p: Person, t: Task, dtSec: number) {
   if (!f || f.start !== t.ref || f.p !== p.id && !f.grupp?.some(g => g.id === p.id)) { t.until = Math.min(t.until, s.now); return; }
   if (!f.igang) return; // väntar på publiken
   const h = dtSec / HOUR_S;
-  ovning(p, FRAM_SKILL, FRAM.ovning * h);
+  ova(s, p, FRAM_SKILL, FRAM.ovning * h);
   t.prog = (t.prog ?? 0) + h;
   if (f.p !== p.id) return; // publiken räknas av den som leder
   for (const q of s.people) if (alive(q) && q.task?.act === 'lyssna' && q.task.ref === f.start && q.task.phase === 'do' && !f.publik.includes(q.id)) f.publik.push(q.id);

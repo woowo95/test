@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, kor, korTills, medBank, medHus, nyInvanare, tandEld, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, medBank, medHus, nyInvanare, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
@@ -477,6 +477,36 @@ SCENARIER.kopgranne = {
     return [
       [`den som inte vill ha något (vill ${villW}) skapar ingen relation i kopval (${nyaRel})`, villW === 0 && nyaRel === 0],
       [`den som vill ha ved (${Math.floor(SIM.vilMangd(s, b, 'ved'))}) köper av grannen intill (${v?.granne === g.id}, ${v?.k})`, v?.granne === g.id],
+    ];
+  },
+};
+
+SCENARIER.mastareskotsel = {
+  text: 'Steg 16.1.52: alla som når mästarens nivå i en färdighet blir mästare, hur de än har övat (ova i folk.ts). En herde med skötsel strax under STEG.mastare som mjölkar blir Mästare i djurskötsel och får notisen, och en kock likadant i matlagning',
+  kor: () => {
+    // herden mjölkar kon (mjolkaKlar, övningen per arbetad tid genom ovaKrok)
+    const s = createState(4, START); klockan(s, 10);
+    const p = living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)[0];
+    SIM.setAmount(s, 'levko', 1); SIM.stepBoskap(s);
+    const ko = SIM.tamdjurOf(s).find(d => d.art === 'ko')!;
+    ko.x = p.x + 1; ko.y = p.y; ko.hona = true; ko.hunger = 0;
+    const kar = SIM.addTool(s, 'lerkruka_mellan', p); kar.hos = undefined;
+    let mjolkat = 0;
+    for (let i = 0; i < 400 && !p.fame.some(f => /djurskötsel/.test(f)); i++) {
+      p.skill.skotsel = Math.max(p.skill.skotsel, SIM.mastareKrok.grans - 0.01);
+      ko.mjolk = 1; kar.inne = undefined;
+      const v = SIM.mjolkaVal(s, p); if (v) { SIM.mjolkaKlar(s, p, v.id); mjolkat++; }
+    }
+    const herde = p.fame.includes('Mästare i djurskötsel'), notisH = /mästare i djurskötsel/.test(JSON.stringify(s.notiser ?? {}));
+    // kocken grillar (grilla, övningen i matlagningen)
+    const k = createState(1, START), q = living(k).find(r => SIM.ageOf(r, k.now) >= SIM.ALDER.vuxen)!;
+    k.fire.lit = true; k.stationer = [...(k.stationer ?? []), { id: 999, k: 'grill', x: 1, y: 1, kvar: 0 } as SIM.Station];
+    SIM.setAmount(k, 'fisk', 40); q.skill.matlagning = SIM.mastareKrok.grans - 0.001; vidStack(k, q, 'fisk');
+    for (let i = 0; i < 10; i++) SIM.grilla(k, q, 0.5);
+    const kock = q.fame.includes('Mästare i matlagning'), notisK = /mästare i matlagning/.test(JSON.stringify(k.notiser ?? {}));
+    return [
+      [`herden som mjölkar blir Mästare i djurskötsel (${mjolkat} mjölkningar, ${p.skill.skotsel.toFixed(2)}) och notisen kommer (${notisH})`, herde && notisH],
+      [`kocken som grillar blir Mästare i matlagning (${q.skill.matlagning.toFixed(2)}) och notisen kommer (${notisK})`, kock && notisK],
     ];
   },
 };

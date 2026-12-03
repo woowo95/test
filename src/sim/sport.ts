@@ -23,7 +23,7 @@ import { overskott } from './teknik';
 // trycker, vandrar på planen i bollspelet), repet och strecket, målet, snövallarna, slagträet och det som flyger i en
 // båge (`flyg`). Slumpföljden `sport`. Räknas som `sportMatcher`, `sportInstalld`, `sportTim` och `sportVinster`.
 import { personHand } from './personlogg';
-import { ALDER, ageOf, alive, byId, count, getRel, living, log, ovning, stat, paKartan } from './folk';
+import { ALDER, ageOf, alive, byId, count, getRel, living, log, ova, stat, paKartan } from './folk';
 import { SAKER, isTool } from './saker';
 import { nTools, ownsFree, tingOf, wearTool } from './agande';
 import { kronika } from './historik';
@@ -337,7 +337,7 @@ export function sportSteg(s: State, p: Person, t: Task, dtSec: number) {
     }
   }
   if (d.egen && wearTool(s, p, d.egen.k, h / d.egen.haller)) { const tr = SAKER[d.egen.k]?.trasig; if (tr) count(s, tr.stat); if (tr?.text) log(s, tr.text.replace('{namn}', p.name), 'world', [p.id]); } // det egna redskapet slits med speltiden (bågen som vid jakt)
-  ovning(p, d.skill, SPORT.ovning * h);
+  ova(s, p, d.skill, SPORT.ovning * h);
   t.prog = (t.prog ?? 0) + h;
   count(s, 'sportTim', h);
 }

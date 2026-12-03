@@ -12,7 +12,7 @@ import { FAGEL, FAGEL_UT, FLOCKARTER, KANINER, KANIN_UT, arFagel, dodaDjur, fagl
 import { lamnaFallt, styckaFallt } from './styckning';
 import { KartStrid, kartStridBorja } from './kartstrid';
 import { EFTER, Efter, STRIDSLAG } from './efterstrid';
-import { alive, byId, count, forstaGang, gjort, log, ovning, stat } from './folk';
+import { alive, byId, count, forstaGang, gjort, log, ova, stat } from './folk';
 import { skada, syn } from './halsa';
 import { groundOf, markslag, tileOf } from './mark';
 import { DJUR, KANIN } from './redskap';
@@ -328,14 +328,14 @@ export function jaktKlar(s: State, p: Person, tk: Task) {
     tk.items = { ...(tk.items ?? {}), [fl.sak]: (tk.items?.[fl.sak] ?? 0) + 1 };
     styckaFallt(s, p, tk, fl.sak);
     blodas(s, f.x, f.y, 'jakt', 2);
-    ovning(p, 'traff', SLAGSMAL.jakt);
+    ova(s, p, 'traff', SLAGSMAL.jakt);
   } else if (f.ut === 'fangad' && arFagel(f.id)) { // fågeln (steg 6.6.3): bärs hem
     count(s, 'fagelFangst'); gjort(s, p, 'fagel');
     dodaDjur(s, f.id);
     if (forstaGang(s, 'fagel')) log(s, `${p.name} fällde byns första fågel.`, 'world', [p.id]);
     tk.items = { ...(tk.items ?? {}), fagel: (tk.items?.fagel ?? 0) + 1 };
     blodas(s, f.x, f.y, 'jakt', 1);
-    ovning(p, f.kast > 0 ? 'traff' : 'narstrid', SLAGSMAL.jakt);
+    ova(s, p, f.kast > 0 ? 'traff' : 'narstrid', SLAGSMAL.jakt);
   } else if (f.ut === 'fangad') {
     count(s, 'jaktFangst'); gjort(s, p, 'kanin');
     if (f.hand) tecken(s, p, 'jakt'); // en hare med bara händerna: det oförklarliga (steg 4.1.2.1)
@@ -343,7 +343,7 @@ export function jaktKlar(s: State, p: Person, tk: Task) {
     if (forstaGang(s, 'kaniner')) log(s, `${p.name} fångade byns första hare och bar hem den hel.`, 'world', [p.id]);
     tk.carry += KANIN;
     blodas(s, f.x, f.y, 'jakt', 1); // där kaninen fångades
-    ovning(p, f.kast > 0 ? 'traff' : 'narstrid', SLAGSMAL.jakt); // träffsäkerheten eller närstriden (strid.ts)
+    ova(s, p, f.kast > 0 ? 'traff' : 'narstrid', SLAGSMAL.jakt); // träffsäkerheten eller närstriden (strid.ts)
     if (f.hand && r() < JAKT.bett) { count(s, 'jaktBett'); skada(s, p, r() < 0.5 ? 'handH' : 'handV', 'bett', JAKT.bettGrad, 'jakt', 'när hen grep en hare'); }
   } else if (f.ut === 'skadad') { count(s, 'jaktSkadad'); satDjurHalsa(s, f.id, Math.min(f.blod, h.blod), h.sar + f.g); }
 }

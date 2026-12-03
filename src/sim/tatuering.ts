@@ -5,7 +5,7 @@ import { han } from './ord';
 // dygnen, och lusten är TATU.bas + TATU.sed gånger byns värde i motivets sed. En annan vuxen gör det med en bennål (fynd 502), och
 // väljer arbetet som andra arbeten, där färdigheten hantverk väger. Tatueringen ger inget annat än att den syns i porträttet och
 // står i personens berättelse
-import { ALDER, ageOf, alive, count, forstaGang, gjort, living, log, ovning } from './folk';
+import { ALDER, ageOf, alive, count, forstaGang, gjort, living, log, ova } from './folk';
 import { balans } from './balans';
 import { DAY, MIN, Person, State } from './typer';
 import type { Sed } from './seder';
@@ -83,7 +83,7 @@ export function tatKlar(s: State, g: Person, ref?: number) {
   q.tatV!.splice(i, 1); if (!q.tatV!.length) q.tatV = undefined;
   const d = DEF[v.m], stil = byStil(s);
   (q.tat ??= []).push({ m: v.m, p: d.plats, stil, t: s.now, av: g.id });
-  ovning(g, 'hantverk', TATU.ovning); gjort(s, g, 'tatuerat'); count(s, 'tatuering'); count(s, 'tatuering_' + v.m); tanke(q, 'fickTatuering', s.now); // (steg 12.1.131)
+  ova(s, g, 'hantverk', TATU.ovning); gjort(s, g, 'tatuerat'); count(s, 'tatuering'); count(s, 'tatuering_' + v.m); tanke(q, 'fickTatuering', s.now); // (steg 12.1.131)
   personHand(s, q, 'markt', `Fick ett märke i ${TAT_PLATSORD[d.plats].best} av ${g.name}, ${TAT_STILNAMN[stil]}, efter att ${han(q)} ${d.text}.`);
   if (forstaGang(s, 'forstaTatuering')) log(s, `${g.name} gjorde byns första tatuering: ${TAT_STILNAMN[stil]} i ${gen(q.name)} ${TAT_PLATSORD[d.plats].obest}, för att ${han(q)} ${d.text}.`, 'world', [g.id, q.id]);
 }

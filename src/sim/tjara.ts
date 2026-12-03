@@ -1,5 +1,5 @@
 import { DAY, Person, State, Task, W } from './typer';
-import { ALDER, ageOf, count, forstaGang, gjort, living, log, ovning } from './folk';
+import { ALDER, ageOf, count, forstaGang, gjort, living, log, ova } from './folk';
 import { MATERIAL, bitsOf } from './byggnad';
 import { siteOf } from './bygg';
 import { STAKET, faltOf, staketRutor } from './odling';
@@ -81,7 +81,7 @@ export function tjaraKlar(s: State, p: Person, tk: Task) {
   if (taVatska(s, 'tjara', 1) < 1) { count(s, 'tjaraMiste'); return; }
   const g = grupp(s, slag, m, alla), till = s.now + TJARA.dygn * DAY;
   for (const q of g) q.satt(till);
-  ovning(p, 'hantverk', 0.02); gjort(s, p, 'tjarat'); count(s, 'tjarat'); count(s, 'tjarat_' + slag, g.length);
+  ova(s, p, 'hantverk', 0.02); gjort(s, p, 'tjarat'); count(s, 'tjarat'); count(s, 'tjarat_' + slag, g.length);
   personHand(s, p, 'tjarade', `Tjärade ${slag === 'fordon' ? 'ett fordon' : slag === 'staket' ? 'staketet' : 'virket i huset'}.`);
   if (forstaGang(s, 'forstaTjara')) log(s, `${p.name} strök tjära på byns trä för första gången. Det som är tjärat slits hälften så fort.`, 'world', [p.id]);
 }

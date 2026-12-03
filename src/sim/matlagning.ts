@@ -2,7 +2,7 @@ import { ELDARBETEN } from './eldarbeten';
 import { eldForst, nagonEld, narmasteEld } from './eld';
 import { matAvstar } from './kultlatt';
 import { DAY, HOUR, MIN, SEC, Person, State, Task } from './typer';
-import { alive, byId, count, enTill, forstaGang, gjort, living, log, ovning, stat } from './folk';
+import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
 import { Del, addDel } from './egendom';
 import { amountOf, harTillHands, iHelaForradet, put, skickAv, use } from './lager';
@@ -116,7 +116,7 @@ function handI(s: State, k: string, v: number, n: number, har: number) { const h
 // av n portioner bränns var och en eller inte (steg 9.6.4): så många blir kvar
 function oBrant(s: State, p: Person, n: number) { let k = 0; for (let i = 0; i < n; i++) if (rnd(s, 'mat', p) >= brannDel(p)) k++; return k; }
 // övningen i matlagning för timmar timmars arbete
-const ovaMat = (s: State, p: Person, timmar: number) => ovning(p, 'matlagning', timmar * MATLAG.ovning * (0.4 + stat(p, 'intelligens', s.now) / 20));
+const ovaMat = (s: State, p: Person, timmar: number) => ova(s, p, 'matlagning', timmar * MATLAG.ovning * (0.4 + stat(p, 'intelligens', s.now) / 20));
 // n av det färdiga delas efter ägarnas andelar i råvarorna ag; levande = bara de ägare som lever
 function delaEfter(s: State, ag: Record<string, number>, n: number, levande = true) {
   const tot = Object.values(ag).reduce((a, b) => a + b, 0) || 1, del: Del = {};

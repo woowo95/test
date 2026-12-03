@@ -67,7 +67,7 @@ export type { DjurStrid } from './kampar';
 import { KLAD_SLAG, SAKER, sakNamn } from './saker';
 import { kladSkyddStrid, kladTung, type Slag } from './klader';
 import { clamp, rnd } from './slump';
-import { REL, byId, count, getRel, living, log, ovning, relKey, stat } from './folk';
+import { REL, byId, count, getRel, living, log, ova, relKey, stat } from './folk';
 import { minnsRel } from './relationer';
 import { ledareOf } from './styre';
 import { blodtorst } from './humor';
@@ -1775,7 +1775,7 @@ export const ovadeSlag = (st: Strid, k: Kampe) => slagen(st).filter(h => !h.kast
 // det striden lär den som var med (efterKampen och efterStrid): närstriden av slagen hen slog och parerade, de svåra slagen hen
 // använde hålls vid liv (steg 15.5.8), och stridsvanan av hur farlig striden var (kolumnen vana i AVSIKTER, steg 15.5.4)
 const ovaNarstrid = (s: State, p: Person, st: Strid, k: Kampe, per: number) => {
-  const n = ovadeSlag(st, k); if (n) ovning(p, 'narstrid', per * n);
+  const n = ovadeSlag(st, k); if (n) ova(s, p, 'narstrid', per * n);
   if (k.kan) for (const id in k.kan) if (st.logg.some(r => r.a === k.id && r.h === ANF[id]?.h)) useK(p, id, s.now);
   vanaAvStrid(p, st.avsikt);
 };
