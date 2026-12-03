@@ -1,4 +1,4 @@
-import { bynsUppdrag, hp, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, sakNamn, timeLabel } from '../../sim';
+import { bynsUppdrag, fastaI, hp, radNr, rovarna, KLAN, KLAN_ROLLER, VAPEN, amountOf, isTool, nTools, instText, klanerOf, living, sakNamn, timeLabel } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { delRad, esc, hjalpKnapp, hjalpText, kronikaLank, omUngefar, pLink, mittStapel } from '../hjalp';
 import { s, ui } from '../lage';
@@ -22,7 +22,10 @@ function grannarHtml() {
     const folk = `Så många är de: ${c.folk}, barn och gamla medräknade`, slass = `Så många av dem kan slåss: ${c.styrka}`;
     const rik = `Så mycket har de: ${c.resurser}, räknat som byns rikedom (ungefär arbetstimmar)`;
     const hall = `Hur de ser på byn: ${t} (${c.inst} av −100 till 100)${c.inst < KLAN.handelMin ? '. De skickar ingen handlare' : ''}`;
-    const per = c.personer.map(p => `<li title="${esc(`${KLAN_ROLLER[p.roll]?.namn ?? p.roll}: ${p.namn}`)}">${iconImg(KLAN_ROLLER[p.roll]?.ikon ?? '', 12)} ${esc(p.namn)}</li>`).join('');
+    // de kända som finns kvar (fastaI, steg 16.1.122): de som försvunnit när byn krympt syns inte
+    const r = c.rad !== undefined && s.varld ? radNr(s.varld, c.rad) : undefined, kanda = r ? fastaI(r, s.now) : c.personer.map(p => ({ namn: p.namn, roll: p.roll }));
+    const roll = (x: string) => KLAN_ROLLER[x] ?? (x === 'ledare' ? KLAN_ROLLER.hovding : undefined);
+    const per = kanda.map(p => `<li title="${esc(`${roll(p.roll)?.namn ?? p.roll}: ${p.namn}`)}">${iconImg(roll(p.roll)?.ikon ?? '', 12)} ${esc(p.namn)}</li>`).join('');
     return `<div class="ruta"><div class="rutnamn" title="${esc(`${c.namn} bor vid ${c.hem}${c.utbrytare ? '. Grundad av några som lämnade byn' : ''}`)}"><b>${esc(c.namn)}</b><div class="small muted">${esc(c.hem)}</div></div>
     <dl class="kv smal">
       <dt title="${esc(folk)}">👥</dt><dd title="${esc(folk)}"><span>${c.folk}</span></dd>

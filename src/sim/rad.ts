@@ -136,7 +136,7 @@ export const lever = (vl: Varlden, r: VarldRad) => r.nr !== vl.huvud && BYSORTER
 export const matDygn = (r: VarldRad) => r.tal.folk ? r.tal.mat / (r.tal.folk * portionerPerDygn()) : 0;
 export const forradTak = (r: VarldRad) => Math.round(r.tal.folk * portionerPerDygn() * RAD.forvaringDygn * (1 + tekTillskott(r, 'forvaring')));
 // ärendena i världens slump för raden
-const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, kyla: 7, rikDel: 32, hallbar: 33 };
+const A = { mat: 1, svalt: 2, fodda: 3, doda: 4, rik: 5, styrka: 6, kyla: 7, rikDel: 32, hallbar: 33, kanda: 34 };
 
 // en timme (ungefär 15 dagar i spelet) för raden: maten, svälten, födda och döda
 // de av radens folk som är ute på en färd med egen packning och äter ur den (steg 15.1.86); de som flyttar är redan dragna ur
@@ -185,7 +185,26 @@ export function radHallbar(vl: Varlden, r: VarldRad, n: number, t: number) {
   if (h > 0) r.hallbar = h; else delete r.hallbar;
 }
 // huvudbyns förbindelse med byn följer raden, när alla världens rader räknat
-EFTERSTEG.push((_s, vl) => { for (const r of vl.rader ?? []) if (r.syn) { r.syn.folk = r.tal.folk; r.syn.styrka = r.tal.styrka; r.syn.resurser = r.tal.rikedom; } });
+EFTERSTEG.push((s, vl) => { for (const r of vl.rader ?? []) if (r.syn) { kandaKrymper(s, vl, r); r.syn.folk = r.tal.folk; r.syn.styrka = r.tal.styrka; r.syn.resurser = r.tal.rikedom; } });
+// de kända följer byn när den krymper (steg 16.1.122): har folket minskat med d sedan sist, försvinner var och en av de kända
+// som är hemma med chansen d delat med folket förut, viktad efter åldern som kroppens risk att dö (KROPP.dodTakt). Den som är
+// i huvudbyn, på färd eller leder byn försvinner inte så. Är de kända hemma ändå fler än folket, försvinner de äldsta tills
+// antalet stämmer. Den som försvinner får en tid i syn.doda (fastaI och kandIgen hoppar över hen)
+function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
+  const k = r.syn!, fore = k.folk, nu = r.tal.folk, t = r.t;
+  if (nu >= fore && k.personer.length <= nu) return;
+  const doda = new Set((k.doda ?? []).map(d => d.namn)), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
+  const ute = new Set((vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []));
+  const hemma = k.personer.filter(q => !doda.has(q.namn) && q.borta === undefined && q.namn !== led && !ute.has(q.namn) && !s.people.some(p => p.gast?.klan === k.id && p.name === q.namn));
+  const levande = k.personer.filter(q => !doda.has(q.namn)).length;
+  if (!hemma.length) return;
+  const vikt = (q: typeof hemma[number]) => q.fodd !== undefined ? Math.exp(KROPP.dodTakt * Math.max(0, (t - q.fodd) / DAY)) : 1;
+  const medel = hemma.reduce((a, q) => a + vikt(q), 0) / hemma.length, borta: typeof hemma = [];
+  if (nu < fore) for (const q of hemma) if (varldSlump(vl, r.nr, r.kandN = (r.kandN ?? 0) + 1, A.kanda) < Math.min(1, (fore - nu) / Math.max(1, fore) * vikt(q) / medel)) borta.push(q);
+  const over = levande - borta.length - nu;
+  if (over > 0) borta.push(...hemma.filter(q => !borta.includes(q)).sort((a, b) => vikt(b) - vikt(a)).slice(0, over));
+  for (const q of borta) (k.doda ??= []).push({ namn: q.namn, av: -1, t });
+}
 
 // rikedomens och styrkans mål
 export const rikMal = (r: VarldRad) => r.tal.folk * RAD.rikPer * (1 + tekTillskott(r, 'rikedom'));

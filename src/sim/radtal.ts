@@ -66,6 +66,7 @@ export interface VarldRad {
   varor?: Partial<Record<string, number>>; hus?: number; // rikedomen: tillgången per varugrupp utom maten, och husen (steg 11.6.3, priser.ts)
   egen?: Record<string, number>; // de saker vars pris avviker från gruppen: sakens eget påslag (steg 11.6.3, priser.ts)
   turne?: { id: number; namn: string; t: number }; // den från huvudbyn som senast uppträdde här (steg 11.8.18, resa.ts turneFram)
+  kandN?: number; // räkneverket för slumpen när de kända försvinner (steg 16.1.122, rad.ts)
   syn?: import('./klaner').Klan; // huvudbyns förbindelse med byn: hållningen, de namngivna personerna och priserna (steg 11.2.15, grannbyar.ts)
   stulet?: Record<string, number>; // det ett rövarläger tagit och behållit som det är, i hela saker (steg 11.13.27, vaktat.ts)
   vapen?: Record<string, number>; // vapen och skydd lägret tagit som är värda mindre än så, i hela saker (steg B.70, lagervapen.ts)
