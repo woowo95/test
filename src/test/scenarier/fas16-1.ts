@@ -1110,3 +1110,28 @@ SCENARIER.hirdbarn = {
     ];
   },
 };
+
+SCENARIER.banerskam = {
+  text: 'Steg 16.1.135: skammen över ett förlorat baner kan driva byn mot hämnd: den blir en upplevelse som drar seden Krig åt Krig. En by vars baner tas har efter några dygn rört sig mot Krig mer än samma by där banret inte togs',
+  kor: () => {
+    const by = (tas: boolean) => {
+      const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+      s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga; delete s.banerForlust;
+      const rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r));
+      const eget = SIM.newTing(s, 'baner', 1, SIM.BYN); eget.flagga = SIM.flaggaNu(s); s.flagga = eget.flagga;
+      SIM.oppnaSed(s, 'krig'); // vågskålen Krig är öppen, så att byns sed kan röra sig
+      for (let i = 0; i < 8; i++) nyInvanare(s, i % 2 ? 'k' : 'm', 22 + i * 2); // fler vuxna: var och en minns det med chansen hälften
+      const k0 = s.seder.v.krig ?? 0;
+      if (tas) { s.ting = s.ting!.filter(t => t !== eget); SIM.banerTaget(s, eget, rad?.nr); }
+      const minns = SIM.living(s).filter(p => p.upp?.some(u => u.k === 'banerTaget')).length, mal = SIM.sederTarget(s).krig;
+      s.seder.at = s.now; s.now += 2 * SIM.DAY; SIM.stepSeder(s); // bara sederna räknas fram två dygn: resten av byns slump skulle dölja skillnaden
+      return { flytt: (s.seder.v.krig ?? 0) - k0, mal, minns, n: SIM.living(s).length };
+    };
+    const med = by(true), utan = by(false);
+    return [
+      [`när banret tas minns ungefär hälften det som en upplevelse (${med.minns} av ${med.n})`, med.minns > 0],
+      [`det byns sed drar mot ligger närmare Krig (${med.mal.toFixed(3)} mot ${utan.mal.toFixed(3)})`, med.mal > utan.mal],
+      [`efter två dygn (två år i spelet) har byn rört sig mer mot Krig (${med.flytt.toFixed(3)} mot ${utan.flytt.toFixed(3)})`, med.flytt > utan.flytt],
+    ];
+  },
+};

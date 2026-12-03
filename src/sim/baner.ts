@@ -12,6 +12,7 @@ import { BYN } from './egendom';
 import { flaggaNu, flaggText, radFlagga } from './flagga';
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
+import { upplev } from './uppvaxt';
 import { kronika } from './historik';
 import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
@@ -73,7 +74,7 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
   count(s, 'banerTaget');
   const vem = radensNamn(s, av), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog byns baner.`;
   log(s, text, 'world'); kronika(s, text, 'rovare'); notis(s, 'motgang', text);
-  for (const p of living(s)) if (!p.gast) tanke(p, 'banerSkam', s.now, { v: BANER.skam, tid: BANER.skamTim * HOUR });
+  for (const p of living(s)) if (!p.gast) { tanke(p, 'banerSkam', s.now, { v: BANER.skam, tid: BANER.skamTim * HOUR }); upplev(s, p, 'banerTaget'); } // och skammen minns (steg 16.1.135)
   const vl = s.varld;
   if (vl && vl.huvud !== undefined && av !== undefined && av !== vl.huvud) {
     varldHandelse(vl, 'baner', s.now, { by: av, mot: vl.huvud });
