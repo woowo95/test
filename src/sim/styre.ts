@@ -847,7 +847,7 @@ export const STRAFF_REG = [
 satHardStraff(steg => STRAFF_REG.some(r => r.id === steg && 'hard' in r && r.hard));
 // straffet har en egen rad i krönikan och en egen notis när det verkställs (utvisningen och döden), i stället för domens (steg 12.1.253)
 export const straffEgenRad = (steg: number) => STRAFF_REG.some(r => r.id === steg && 'egenRad' in r && r.egenRad);
-const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1)
+const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'ran', 'gravran', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1); rånen döms som stölden, och lagen mot stöld gör straffet hårdare (steg 16.1.76)
 // det som bara är ett brott när en lag säger det (steg 15.4.17): ett påbud är annars ett mål utan straff
 const BARA_LAG = new Set<HandelseTyp>(['pabudbrott']);
 // ett brott är det som ledaren dömer av sig själv och det som en gällande lag säger bryter mot den (rånen, luranden, boskapsstölden,

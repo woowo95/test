@@ -21,7 +21,7 @@ function domFor(s: SIM.State, l: SIM.Person, q: SIM.Person, d: SIM.Person | unde
 
 SCENARIER.ranlag = {
   env: { BALANS: 'lag.bas=2' }, // lagen efterlevs alltid: här prövas domen
-  text: 'Steg 15.3.8: lagen mot stöld känner också igen rån med våld och gravrån. Flera rån väcker lagen fast ingen stulit, och ledaren dömer rånen efter lagen, ett steg hårdare än en stöld',
+  text: 'Steg 15.3.8: lagen mot stöld känner också igen rån med våld och gravrån. Flera rån väcker lagen fast ingen stulit, och ledaren dömer rånen efter lagen, ett steg hårdare än en stöld. Utan lagen dömer ledaren rånet av sig själv, som en stöld, och lagen gör straffet hårdare (steg 16.1.76)',
   kor: () => {
     // flera rån och inga stölder väcker lagen
     const a = medLedare(); a.s.seder.v.rang = 1; a.l.pot.empati = 16;
@@ -31,7 +31,7 @@ SCENARIER.ranlag = {
     // domen: en stöld, ett rån och ett gravrån under lagen
     const { s, v, l } = medLedare(), q = v[1]!, d = v[2]!;
     klockan(s); s.seder.v.rang = 1;
-    const utanLag = domFor(s, l, q, d, 'ran'); // utan lagen är rånet inget brott som ledaren dömer
+    const utanLag = domFor(s, l, q, d, 'ran'), utanStold = domFor(s, l, q, d, 'stold'); // utan lagen dömer ledaren rånet av sig själv, som en stöld (steg 16.1.76)
     // lagen med Böter före varje dom: kvällens omröstning kan annars ha ändrat straffet i lagen (FRAGOR.lagstraff) mellan domarna
     const lagen = () => { s.styre!.lagar = [{ id: 'stoldforbud', t: s.now, straff: 4, av: l.id, om: '' }]; };
     lagen(); const stold = domFor(s, l, q, d, 'stold');
@@ -41,7 +41,8 @@ SCENARIER.ranlag = {
     const hardare = (r?: { steg: number }) => !!r && !!stold && SIM.straffSteg(s, stold.steg, 1) === r.steg;
     return [
       [`flera rån väcker lagen mot stöld (prioritet ${forslag?.prio.toFixed(2) ?? '-'}), och den stiftas`, (forslag?.prio ?? 0) >= SIM.LAG.troskel && SIM.lagGaller(a.s, 'stoldforbud')],
-      [`utan lagen döms inte rånet (${namn(utanLag)})`, !utanLag],
+      [`utan lagen dömer ledaren rånet av sig själv (${namn(utanLag)})`, !!utanLag],
+      [`utan lagen döms rånet som en stöld (${namn(utanLag)}, stölden ${namn(utanStold)})`, !!utanLag && utanLag.steg === utanStold?.steg],
       [`stölden döms efter lagen (${namn(stold)})`, stold?.steg === 4],
       [`rånet döms efter lagen, ett steg hårdare (${namn(ran)})`, hardare(ran)],
       [`gravrånet döms efter lagen, ett steg hårdare (${namn(grav)})`, hardare(grav)],
