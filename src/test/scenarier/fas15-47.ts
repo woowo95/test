@@ -103,7 +103,7 @@ SCENARIER.banerbyte = {
     const v0 = SIM.projektVarde(s, 'baner'), rel0 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, bk0 = (s.hist?.kronika ?? []).length;
     // rövarna från grannbyn tar det (taEn i rovare.ts)
     s.ting = s.ting!.filter(t => t !== eget);
-    SIM.ROVAT.baner(s, { ur: rad.nr } as SIM.Rovarflock, eget);
+    SIM.ROVAT.baner(s, { ur: rad.nr } as SIM.Rovarflock, eget, { id: -999 } as SIM.Person);
     const skam = SIM.living(s).filter(p => !p.gast && p.thoughts.some(t => t.k === 'banerSkam')).length;
     const rel1 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, v1 = SIM.projektVarde(s, 'baner');
     const rykte = (vl.kronika ?? []).find(h => h.k === 'baner' && h.by === rad.nr && h.mot === vl.huvud);
@@ -222,6 +222,36 @@ SCENARIER.banerkarta = {
       [`en bybo tar upp det: byn har en trofé med gängets flagga från ${a.rad.namn} (${a.tr?.flagga ? SIM.flaggText(a.tr.flagga) : 'ingen'})`, !!a.tr && a.tr.trofe === a.rad.nr && flagga(a) && a.tr.hos === a.p.id],
       [`ett baner som ligger kvar när byn vunnit blir en trofé (${b.tr?.flagga ? SIM.flaggText(b.tr.flagga) : 'ingen'})`, !!b.tr && b.tr.trofe === b.rad.nr && flagga(b)],
       ['inget ofärgat baner blir kvar som byns', !a.ofargad && !b.ofargad],
+    ];
+  },
+};
+
+SCENARIER.banertillbaka = {
+  text: 'Steg 16.1.80: byn kan ta tillbaka sitt eget baner från rövarna som tog det. Rövaren behåller banret med flaggan i handen, och fäller en bybo hen innan gänget är borta hänger byns baner med samma flagga igen, förlusten är glömd och det räknas som taget tillbaka. Kommer gänget undan är banret borta och byn vill väva ett nytt',
+  kor: () => {
+    const kortning = (falls: boolean) => {
+      const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+      s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga; delete s.banerForlust; if (s.stat) delete s.stat.banerTillbaka;
+      const rad = (vl.rader ?? []).find(r => r.nr !== vl.huvud && SIM.lever(vl, r))!;
+      const eget = SIM.newTing(s, 'baner', 1, SIM.BYN); eget.flagga = SIM.flaggaNu(s); s.flagga = eget.flagga;
+      const nyckel = SIM.flaggNyckel(eget.flagga);
+      SIM.rovarnaKommer(s, 3, true, undefined, undefined, rad);
+      const f = s.rovareFler?.length ? s.rovareFler[s.rovareFler.length - 1] : s.rovare!, r = SIM.rovarna(s, f)[0]!;
+      const p = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      SIM.rovarTarTing(s, f, r, eget);
+      const hos = (s.gastTing ?? []).find(t => t.k === 'baner' && t.hos === r.id && t.trofe === undefined), iBar = r.gast?.bar?.baner ?? 0;
+      const v0 = SIM.projektVarde(s, 'baner');
+      if (falls) SIM.gastKrok.dod!(s, r, p); else SIM.gastGar(s, r.id);
+      const ater = SIM.banerOf(s).find(t => t.trofe === undefined && t.flagga && SIM.flaggNyckel(t.flagga) === nyckel);
+      return { s, hos, iBar, ater, nyckel, v0 };
+    };
+    const a = kortning(true), b = kortning(false);
+    return [
+      [`rövaren har byns baner i handen med flaggan, och det räknas inte i det hen bär (${a.iBar})`, !!a.hos && a.hos.flagga !== undefined && SIM.flaggNyckel(a.hos.flagga) === a.nyckel && a.iBar === 0],
+      ['en bybo fäller rövaren: byns baner med samma flagga hänger igen', !!a.ater && !(a.s.gastTing ?? []).some(t => t.k === 'baner' && t.trofe === undefined)],
+      [`förlusten är glömd och banret räknas som taget tillbaka (${a.s.stat?.banerTillbaka ?? 0})`, a.s.banerForlust === undefined && a.s.stat?.banerTillbaka === 1],
+      ['kommer gänget undan är banret borta', !b.ater && !SIM.banerOf(b.s).length && !(b.s.gastTing ?? []).some(t => t.k === 'baner' && t.trofe === undefined)],
+      [`och byn vill väva ett nytt (värdet ${b.v0.toFixed(3)}, förlusten finns kvar)`, !!b.s.banerForlust && SIM.PROJEKT.baner.brist(b.s) > 0],
     ];
   },
 };

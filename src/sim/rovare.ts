@@ -943,13 +943,17 @@ function nastaHog(s: State, r: Person): { x: number; y: number } | undefined {
 // rövaren tar en sak: det dyraste per vikt som hen orkar bära, redskapen inräknade (steg 8.7.16). Svarar om något togs
 // en stulen karta (steg 11.7.5): rövaren lär sig platserna på den
 export function stulenKarta(s: State, r: Person, t: Ting) { for (const x of t.skrift?.platser ?? []) larOrt(s, r, x.nr, x.v, SKRIFT.kartaC, { t: x.t }); }
-// det som händer när flocken tar ett ting av slaget, en rad per slag som har något eget (byns baner, steg 15.5.14, baner.ts)
-export const ROVAT: Record<string, (s: State, f: Rovarflock, t: Ting) => void> = {};
+// det som händer när flocken tar ett ting av slaget, en rad per slag som har något eget (byns baner, steg 15.5.14, baner.ts). Svarar
+// raden sant behåller rövaren tinget som ett eget ting (ett gästting med det tinget har, steg 16.1.80), och det räknas inte i det hen bär
+export const ROVAT: Record<string, (s: State, f: Rovarflock, t: Ting, r: Person) => boolean | void> = {};
+// ett ting som en rövare har som gästting och som byn får tillbaka när rövaren faller eller ger upp, en rad per slag (steg 16.1.80)
+export const ATERTAGET: Record<string, (s: State, t: Ting, r: Person) => void> = {};
+const aterTar = (s: State, r: Person) => { for (const t of gastTingOf(s, r)) ATERTAGET[t.k]?.(s, t, r); };
 // rövaren r i flocken f tar tinget t ur byn (det byte hen bär hem), som i taEn
 export function rovarTarTing(s: State, f: Rovarflock, r: Person, t: Ting) {
   s.ting = tingOf(s).filter(q => q !== t);
-  (gr(r).bar ??= {})[t.k] = (gr(r).bar![t.k] ?? 0) + 1; (f.tagit ??= {})[t.k] = (f.tagit[t.k] ?? 0) + 1;
-  count(s, 'rovat'); ROVAT[t.k]?.(s, f, t);
+  (f.tagit ??= {})[t.k] = (f.tagit[t.k] ?? 0) + 1;
+  count(s, 'rovat'); if (!ROVAT[t.k]?.(s, f, t, r)) (gr(r).bar ??= {})[t.k] = (gr(r).bar![t.k] ?? 0) + 1;
 }
 function taEn(s: State, f: Rovarflock, r: Person, iRack = false) {
   const gavUpp = living(s).some(p => p.task?.act === 'fly' && ageOf(p, s.now) >= ALDER.vuxen); // att fly är att ge upp (steg 8.7.17)
@@ -961,10 +965,12 @@ function taEn(s: State, f: Rovarflock, r: Person, iRack = false) {
   const grav = vidH ? undefined : gravVid(s, r), iGrav = (q: string) => !!grav?.saker?.some(a => a.k === q && a.n >= 1);
   const k = SAK_LIST.filter(q => vikt + viktOf(q) <= bar && (grav ? iGrav(q) : iLast(q) || (SAKER[q]!.redskap ? !!fritt(q) : amountOf(s, q) >= 1))).sort((a, b) => grundvarde(b) / Math.max(0.1, viktOf(b)) - grundvarde(a) / Math.max(0.1, viktOf(a)))[0];
   if (!k) return false;
+  const iByn = !grav && !iLast(k); // inte ur graven eller lasten
   if (grav) { const a = grav.saker!.find(x => x.k === k && x.n >= 1)!; a.n -= 1; grav.saker = grav.saker!.filter(x => x.n >= 1); if (!grav.saker.length) grav.saker = undefined; (f.gravTagit ??= {})[k] = (f.gravTagit[k] ?? 0) + 1; count(s, 'rovarGrav'); }
   else if (iLast(k)) { const w = vidH!.varor.find(x => x.k === k && x.n >= 1)!; w.n -= 1; vidH!.varor = vidH!.varor.filter(x => x.n >= 1); count(s, 'rovatHandlare'); }
-  else if (SAKER[k]!.redskap) { const t = fritt(k)!; s.ting = s.ting!.filter(q => q !== t); kartaBorta(s, t); stulenKarta(s, r, t); ROVAT[k]?.(s, f, t); } else addTo(s, k, -1);
-  (gr(r).bar ??= {})[k] = (gr(r).bar![k] ?? 0) + 1;
+  let eget = false; // rövaren behåller tinget som sitt eget (ROVAT, steg 16.1.80)
+  if (iByn) { if (SAKER[k]!.redskap) { const t = fritt(k)!; s.ting = s.ting!.filter(q => q !== t); kartaBorta(s, t); stulenKarta(s, r, t); eget = !!ROVAT[k]?.(s, f, t, r); } else addTo(s, k, -1); }
+  if (!eget) (gr(r).bar ??= {})[k] = (gr(r).bar![k] ?? 0) + 1;
   if (!grav) (f.tagit ??= {})[k] = (f.tagit[k] ?? 0) + 1;
   count(s, 'rovat');
   return true;
@@ -1284,6 +1290,7 @@ gastKrok.kampe = (s, _r, e) => skalIStriden(rovarFlockar(s).find(f => f.id === e
 FAROR.push(s => rovarFlockar(s).some(f => f.folk.length > 0 && (!!f.anfaller || (f.sedd !== undefined && !f.klar) || rovarna(s, f).some(r => living(s).some(q => kanNa(avst(q, r), GANG.fart, GANG.fart))))));
 // den fallne ligger kvar med det hen hade, tills någon avrustar hen (steg 8.7.5)
 function fallenFiende(s: State, r: Person, x: number, y: number) {
+  aterTar(s, r); // byns eget baner går tillbaka till byn (steg 16.1.80)
   const g = gr(r), saker: Record<string, number> | undefined = g.bar && Object.keys(g.bar).length ? { ...g.bar } : undefined;
   g.bar = undefined;
   // fiendens egna vapen och plagg ligger kvar på kroppen med kvalitet och slitage tills någon avrustar hen (steg 10.3.6); bytet ligger för sig
@@ -1293,6 +1300,7 @@ function fallenFiende(s: State, r: Person, x: number, y: number) {
 }
 // rövaren som faller tappar det hen bär där hen ligger; det är byns igen
 export function tappar(s: State, r: Person) {
+  aterTar(s, r);
   const g = gr(r);
   if (!g.bar) return;
   const n = Object.values(g.bar).reduce((a, b) => a + b, 0);

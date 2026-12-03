@@ -17,7 +17,7 @@ import { notis } from './notiser';
 import { varldHandelse } from './varldkronika';
 import { byHandelse } from './byrel';
 import { roomAt } from './byggnad';
-import { ROVAT, ROVARRUST, rovarFlockar, rovarTarTing } from './rovare';
+import { ATERTAGET, ROVAT, ROVARRUST, rovarFlockar, rovarTarTing } from './rovare';
 import { STRIDLOGG, STRIDSLUT, STRIDSTART, type KartStrid } from './kartstrid';
 import { AVSIKTER } from './strid';
 import { BYSORTER } from './radtal';
@@ -66,7 +66,7 @@ if (PROJEKT.baner) laggTillProjekt({ baner: { ...PROJEKT.baner, vikt: BANER.vikt
 const radensNamn = (s: State, nr: number | undefined) => nr === undefined ? undefined : s.varld?.rader?.find(r => r.nr === nr)?.namn;
 // fienden från byn av (radens nummer) tog byns baner t
 export function banerTaget(s: State, t: Ting, av: number | undefined) {
-  if (t.trofe !== undefined) { trofeForlorad(s, t, av); return; }
+  if (t.trofe !== undefined) { trofeForlorad(s, t); return; }
   s.banerForlust = { t: s.now, ...av !== undefined ? { av } : {} };
   count(s, 'banerTaget');
   const vem = radensNamn(s, av), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog byns baner.`;
@@ -79,11 +79,10 @@ export function banerTaget(s: State, t: Ting, av: number | undefined) {
   }
 }
 // ett byte som byn själv tagit togs tillbaka av byn det kom ifrån
-function trofeForlorad(s: State, t: Ting, av: number | undefined) {
+function trofeForlorad(s: State, t: Ting) {
   count(s, 'banerTrofeForlorad');
   const vem = radensNamn(s, t.trofe), text = `${vem ? `Krigarna från ${vem}` : 'Fienden'} tog tillbaka sitt baner.`;
   log(s, text, 'world'); kronika(s, text, 'rovare');
-  void av;
 }
 // byn tog banret t i strid från byn fran (radens nummer); utan t ett nytt baner med den byns flagga. Är det byns eget baner
 // som tagits tillbaka hänger det som förut
@@ -120,8 +119,23 @@ export function banerTimme(s: State) {
     if (r && rum.has(r)) tanke(p, 'banerStolt', s.now, { v: BANER.stolt, tid: BANER.stoltTim * HOUR });
   }
 }
-// rövarna tar byns baner (taEn i rovare.ts): flocken kom från byn f.ur
-ROVAT.baner = (s, f, t) => banerTaget(s, t, f.ur);
+// rövarna tar byns baner (taEn i rovare.ts): flocken kom från byn f.ur. Byns eget baner behåller rövaren r som sitt ting med flaggan, i
+// handen (steg 16.1.80): fäller byn hen eller tar en bybo upp det i striden kommer det tillbaka (tillByn)
+ROVAT.baner = (s, f, t, r) => {
+  banerTaget(s, t, f.ur);
+  if (t.trofe !== undefined || !t.flagga) return false;
+  (s.gastTing ??= []).push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: t.c, agare: r.id, hos: r.id, flagga: t.flagga, ...(t.q !== undefined ? { q: t.q } : {}) });
+  return true;
+};
+// rövaren som har byns baner faller eller ger upp: det kommer tillbaka till byn
+ATERTAGET.baner = (s, t) => { if (t.trofe === undefined) tillByn(s, t); };
+// ett baner som är ett gästting (gängets, eller byns eget som en rövare tagit) blir byns: byns eget hänger som förut, gängets blir en
+// trofé med deras flagga (banerTrofe). p är bybon som tog det
+function tillByn(s: State, t: Ting, p?: Person) {
+  s.gastTing = (s.gastTing ?? []).filter(q => q !== t);
+  const nt = newTing(s, 'baner', t.c, BYN); nt.flagga = t.flagga; if (t.q !== undefined) nt.q = t.q;
+  return banerTrofe(s, t.trofe ?? s.varld?.huvud, nt, p);
+}
 
 // ---------- merkesmannen (steg 15.5.13, Striden i detalj: Merkesmannen) ----------
 // Att bära banret är en roll i striden, vald som de andra rollerna efter modet, lojaliteten och anseendet. Den som bär det har
@@ -174,14 +188,13 @@ STRIDLOGG.banerUpp = (s, g, r) => {
 STRIDLOGG.banerTas = (s, g, r) => {
   const k = kampe(g, r.a), p = k?.pid !== undefined ? byId(s, k.pid) : undefined, t = k && pamarken(s, k);
   if (!k || !p || !t) return;
-  if (ganget(t) && !p.gast) { s.gastTing = (s.gastTing ?? []).filter(q => q !== t); const nt = banerTrofe(s, t.trofe, undefined, p); if (t.flagga) nt.flagga = t.flagga; nt.hos = p.id; return; }
+  if (ganget(t) && !p.gast) { tillByn(s, t, p).hos = p.id; return; }
   if (!ganget(t) && p.gast && g.efter?.typ === 'rovare') { const f = rovarFlockar(s).find(x => x.id === (g.efter as { flock?: number }).flock); if (f) rovarTarTing(s, f, p, t); }
 };
 // striden är slut: ett gängs baner som ligger kvar på marken när byn vunnit tas som byte
 STRIDSLUT.push((s, g) => {
   if (g.efter?.typ !== 'rovare' || g.st.slut?.vinnare !== 0) return;
   for (const t of (s.gastTing ?? []).filter(q => q.k === 'baner' && q.hos === undefined && q.x !== undefined)) {
-    s.gastTing = s.gastTing!.filter(q => q !== t);
-    const nt = banerTrofe(s, t.trofe); if (t.flagga) nt.flagga = t.flagga; nt.x = t.x; nt.y = t.y;
+    const nt = tillByn(s, t); nt.x = t.x; nt.y = t.y;
   }
 });
