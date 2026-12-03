@@ -867,3 +867,32 @@ SCENARIER.flodby = {
     ];
   },
 };
+
+SCENARIER.betalframme = {
+  text: 'Steg 16.1.119: en handelsfärd lämnar bara det mottagaren kan betala för, och det som inte säljs följer med hem. En mottagare utan silver och överskott får ingenting, och hela lasten kommer hem; en mottagare som kan betala hälften tar hälften',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!;
+    const r = vl.rader!.find(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.radGrannar(vl, x).some(g => g.nr !== vl.huvud && SIM.lever(vl, g)))!;
+    const mot = r && SIM.radGrannar(vl, r).find(g => g.nr !== vl.huvud && SIM.lever(vl, g))!;
+    if (!r || !mot) return [['två grannbyar i världen', false]];
+    const g: SIM.VarugruppId = 'virke', utan = (x: SIM.VarldRad) => { x.tal.silver = 0; for (const k of SIM.VARUGRUPP_IDS) if (k !== g) SIM.radTaUr(x, k, SIM.radHar(x, k)); };
+    const fard = (n: number) => { const f = { id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: r.nr, till: mot.nr, g, n, t0: s.now, t1: s.now + SIM.HOUR } as SIM.RadFard; SIM.radTaUr(r, g, 0); (vl.farder ??= []).push(f); return f; };
+    // 1: mottagaren kan inte betala
+    utan(mot);
+    const hos0 = SIM.radHar(mot, g), hem0 = SIM.radHar(r, g), f1 = fard(4);
+    SIM.fardFramme(s, vl, f1, f1.t1);
+    const hos1 = SIM.radHar(mot, g), bar1 = f1.osald ?? 0;
+    SIM.fardHemma(s, vl, f1, f1.t1 + SIM.HOUR);
+    const hem1 = SIM.radHar(r, g);
+    // 2: mottagaren kan betala hälften
+    const styck = SIM.enhet(g) * SIM.radGruppPaslag(s, mot, g);
+    utan(mot); mot.tal.silver = Math.ceil(2 * styck);
+    const f2 = fard(4), hos2 = SIM.radHar(mot, g);
+    SIM.fardFramme(s, vl, f2, f2.t1);
+    return [
+      [`utan silver och överskott växer mottagarens förråd inte (${hos0} → ${hos1}), och färden bär hem ${bar1} av 4`, hos1 === hos0 && bar1 === 4 && f1.n === 0 && !f1.silver],
+      [`hela lasten kommer hem (${hem0} → ${hem1})`, hem1 === hem0 + 4],
+      [`en mottagare som kan betala hälften (${mot.tal.silver + (f2.silver ?? 0)} silver, ${styck.toFixed(1)} styck) tar ${SIM.radHar(mot, g) - hos2} och färden bär hem ${f2.osald ?? 0}`, SIM.radHar(mot, g) - hos2 === 2 && f2.osald === 2],
+    ];
+  },
+};

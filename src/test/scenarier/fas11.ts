@@ -2806,10 +2806,10 @@ SCENARIER.handelsfard = {
     const f = nyFard(vl, n0, x => x.fran === r.nr)!, ut = !!f && r.varor!.virke === v0 - f.n && f.g === 'virke';
     if (!f) return [[`byn skickar en handelsfärd till grannen där virket är dyrt (affären: ${aff ? `${aff.n} ${aff.g}` : 'ingen'})`, false]];
     // den kommer fram
-    const dv0 = dyr.varor!.virke ?? 0, ds0 = dyr.tal.silver;
+    const dv0 = dyr.varor!.virke ?? 0, ds0 = dyr.tal.silver, last = f?.n ?? 0; // lasten innan den säljs (steg 16.1.119: det som inte säljs bärs hem)
     const fram = fardPost(vl, f, 'fardFram')!;
     SIM.KOHANDELSER.fardFram(s, vl, fram);
-    const betalt = (dyr.varor!.virke ?? 0) === dv0 + f.n && dyr.tal.silver === ds0 - (f.silver ?? 0) && (f.silver ?? 0) > 0;
+    const betalt = (dyr.varor!.virke ?? 0) === dv0 + last - (f.osald ?? 0) && dyr.tal.silver === ds0 - (f.silver ?? 0) && (f.silver ?? 0) > 0;
     const rel = (SIM.relation(vl, dyr.nr, r.nr) ?? 0) > rel0;
     // och hem
     const rs0 = r.tal.silver, hem = fardPost(vl, f, 'fardHem')!;

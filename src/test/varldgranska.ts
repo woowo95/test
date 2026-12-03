@@ -200,7 +200,7 @@ function kor(seed: number, dygn: number, mapp: string) {
 }
 function barText(f: RadFard) {
   const l: string[] = [];
-  if (f.n) l.push(`${f.n} ${f.g}`); if (f.silver) l.push(`${f.silver} silver`); if (f.hn) l.push(`${f.hn} ${f.h}`);
+  if (f.n) l.push(`${f.n} ${f.g}`); if (f.osald) l.push(`${f.osald} ${f.g} osålt`); if (f.silver) l.push(`${f.silver} silver`); if (f.hn) l.push(`${f.hn} ${f.h}`);
   if (f.pack) l.push(...Object.entries(f.pack).map(([k, n]) => `${k} ${n}`)); if (f.folk?.length) l.push(`folk: ${f.folk.join(', ')}`);
   return l.join(', ') || 'inget';
 }

@@ -19,6 +19,7 @@ import { viktOf } from './saker';
 import { grundvarde } from './varde';
 import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
+import type { VarugruppId } from './priser';
 import { SLAKTAD } from './boskap';
 import { tamArt } from './tamdjur';
 import { behovSteg, halsaPaVagen, sackarFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
@@ -210,7 +211,8 @@ export function fardMatLage(s: State, vl: Varlden, f: RadFard, t: number): MatLa
   const n = Math.max(1, fardAntal(f, BYHANDLING.barare)), e = fardLedEg(vl, f), d = dygnKvar(s, vl, f), ut = f.gar === 'ut';
   const kvar = d.fram + (ut ? d.fram + d.gatt : 0), hem = ut ? d.gatt : d.fram;
   const hk = RESA.hungerKost * (e ? Math.max(0, 1 + RESA.matEmpati * (e.empati - 10) / 10) : 1);
-  const varde = f.n > 0 ? f.n * enhet(f.g) : RESA.seVarde; // det färden bär, i grundvärde
+  const bar = (f.n + (f.osald ?? 0)) * enhet(f.g) + (f.silver ?? 0) + (f.h && f.hn ? f.hn * enhet(f.h) : 0) + Object.entries(f.byte ?? {}).reduce((a, [g, n]) => a + (n ?? 0) * enhet(g as VarugruppId), 0);
+  const varde = bar > 0 ? bar : RESA.seVarde; // det färden faktiskt bär, i grundvärde (steg 16.1.119)
   let djur: MatLage['djur'];
   const art = djurAv(f) ? f.last!.djur! : undefined, x = art && Object.values(DJUR).find(y => 'kott' in y && y.sak === SLAKTAD[art]) as { kott: string; slakt: Record<string, number> } | undefined;
   if (art && x && (x.slakt[x.kott] ?? 0) > 0) djur = { id: -1, kott: x.kott, m: x.slakt[x.kott]!, varde: tamArt(art).varde };
