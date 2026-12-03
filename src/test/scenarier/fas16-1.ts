@@ -1477,3 +1477,19 @@ SCENARIER.stationsbrist = {
     ];
   },
 };
+
+SCENARIER.stationsvikt = {
+  text: 'Steg 16.1.158: varje station och möbel har en vikt. Varje rad i STATIONER har en vikt över 0; halmbädden och kistan väger högst vad en normalstark vuxen orkar, och slöjdbänken, härden och bryggkaret väger mer än den starkaste orkar',
+  kor: () => {
+    const s = SIM.createState(4, START), p = nyInvanare(s, 'm', 30);
+    p.pot.styrka = 10; const normal = SIM.capacity(s, p);
+    p.pot.styrka = 20; const stark = SIM.capacity(s, p);
+    const rader = Object.keys(SIM.STATIONER), utan = rader.filter(k => !(SIM.viktAv({ k }) > 0));
+    const v = (k: string) => SIM.viktAv({ k });
+    return [
+      [`alla ${rader.length} rader har en vikt över 0${utan.length ? ` (utan: ${utan.join(', ')})` : ''}`, !utan.length],
+      [`halmbädden (${v('halmbadd')} kg) och kistan (${v('kista')} kg) väger högst vad en normalstark vuxen orkar (${normal.toFixed(1)} kg)`, v('halmbadd') <= normal && v('kista') <= normal],
+      [`slöjdbänken (${v('flatarbank')} kg), härden (${v('harden')} kg) och bryggkaret (${v('bryggkar')} kg) väger mer än den starkaste orkar (${stark.toFixed(1)} kg)`, ['flatarbank', 'harden', 'bryggkar'].every(k => v(k) > stark)],
+    ];
+  },
+};

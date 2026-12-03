@@ -1,7 +1,7 @@
 import { stOrd } from '../sim/ord';
 import * as PIXI from 'pixi.js';
 import { bordighet, fuktAv, husVisas, rutorAv } from '../sim';
-import { mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt , nyttSlag, pratarMed } from '../sim';
+import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt , nyttSlag, pratarMed } from '../sim';
 import { gorText } from './jakt';
 import { iconImg, tecknet } from '../ikoner';
 import { $, esc, fmtN, prickar } from './hjalp';
@@ -273,7 +273,7 @@ function showHover(gx: number, gy: number) {
     }).join(' · ');
     const om = isKlar(st) ? vid : `byggs, ${Math.round(stationKlar(st) * 100)} %`, ib = isKlar(st) ? iBruk(st) : undefined;
     const bruk = ib ? `${esc(ib.p.name)} ${esc(verbOf(ib.p.task!.act))} ${ib.saker.map(k => iconImg(k, 12)).join('')}` : ''; // den som arbetar där och med vad (steg 3.10.3)
-    rows.push(`${iconImg(sd.ikon, 12)} <b>${esc(sd.namn)}</b>${om ? ' · ' + om : ''}${bruk ? ' · ' + bruk : ''}`);
+    rows.push(`${iconImg(sd.ikon, 12)} <b>${esc(sd.namn)}</b>${om ? ' · ' + om : ''}${bruk ? ' · ' + bruk : ''} · ${viktAv(st)} kg`); // vikten (steg 16.1.158)
     const brann = branningText(s, st); if (brann) rows.push(esc(brann)); // kolmilan som brinner och tillsynens tider (steg 12.2.2)
   }
   const bit = bitAt(s, x, y);
