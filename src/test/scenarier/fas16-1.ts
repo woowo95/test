@@ -850,3 +850,20 @@ SCENARIER.varldraknare = {
     ];
   },
 };
+
+SCENARIER.flodby = {
+  text: 'Steg 16.1.118: en by vid floden ligger på ena stranden. Restiden mellan en by på flodens nedre lopp och en granne skiljer sig bara med markens kostnad åt de två hållen, inte med vadet, och den som går tvärs genom byn vadar fortfarande',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!, v = SIM.varldMark(s)!, ix = (p: SIM.VarldPlats) => p.y * v.w + p.x;
+    const a = vl.platser!.find(p => p.k === 'by' && v.flod[ix(p)] === SIM.FLOD_NEDRE);
+    const b = a && a.grannar?.map(g => SIM.varldPlatsNr(vl, g.nr)).find(q => q && q.k === 'by' && !v.flod[ix(q)]);
+    if (!a || !b) return [['en by på flodens nedre lopp med en granne utanför floden', false]];
+    const dit = SIM.billigasteVag(vl, v, ix(b), ix(a), 'fots'), hem = SIM.billigasteVag(vl, v, ix(a), ix(b), 'fots');
+    const mA = SIM.malKostnad(vl, v, ix(a), 'fots'), genom = SIM.rutKostnad(vl, v, ix(a), 'fots');
+    const skillnad = (dit?.kostnad ?? 0) - (hem?.kostnad ?? 0), mark = (genom - SIM.VARLD.flodNedre) / SIM.ledFart(vl, ix(a)) - SIM.rutKostnad(vl, v, ix(b), 'fots') / SIM.ledFart(vl, ix(b)); // markens kostnad utan vadet
+    return [
+      [`dit ${dit?.kostnad.toFixed(2)} och hem ${hem?.kostnad.toFixed(2)}: skillnaden ${skillnad.toFixed(2)} är markens (${mark.toFixed(2)}), inte vadets (${SIM.VARLD.flodNedre})`, !!dit && !!hem && Math.abs(skillnad - mark) < 0.5 * Math.SQRT2],
+      [`att gå tvärs genom byn kostar vadet (${genom} mot ${mA} som mål)`, genom >= mA + SIM.VARLD.flodNedre - 1e-9],
+    ];
+  },
+};

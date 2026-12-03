@@ -62,7 +62,7 @@ import { viktOf } from './saker';
 import { grundvarde } from './varde';
 import { GRUVSAK, SILVER, laggGruvor, silverKvar } from './gruva';
 import { VARLD, VARLDMARK, MARK_IDS, VarldMark } from './varldmark';
-import { kostnader, sparadVag, vagMellan, vagRutor, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
+import { kostnader, malKostnad, sparadVag, vagMellan, vagRutor, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
 import { delFel, GADELAR } from './halsa';
 import { snoPaMarken } from './vader';
 import { ledKlass, sallskapTyngd, trampa } from './leder';
@@ -1161,9 +1161,10 @@ export function gaLangs(s: State, g: Gang, fs: Fardsatt, fart: number, tyngd: nu
     const r2 = vag && vagRutor(vag, v.w);
     if (vag && r2!.length > 1 && isFinite(k[r2![1]])) { g.vag = { fran: vag.fran, till: vag.till, steg: vag.steg }; g.pos = pos = 0; rutor = r2!; count(s, 'resa isen gick'); }
   }
-  const kost = (i: number) => isFinite(k[i]) ? k[i] : 1;
-  while (pos < rutor.length - 1 && g.gang >= kost(rutor[pos + 1]) - 1e-9) {
-    g.gang -= kost(rutor[pos + 1]);
+  const sist = rutor.length - 1, km = malKostnad(vl, v, rutor[sist], fs); // den sista rutan är målet (steg 16.1.118)
+  const kost = (n: number) => { const c = n === sist ? km : k[rutor[n]]; return isFinite(c) ? c : 1; };
+  while (pos < rutor.length - 1 && g.gang >= kost(pos + 1) - 1e-9) {
+    g.gang -= kost(pos + 1);
     trampa(vl, [rutor[pos], rutor[pos + 1]], tyngd, t);
     pos++; g.ruta = rutor[pos]; (g.spar ??= []).push(g.ruta); // rutorna sedan sist, för mötena (steg 11.6.12)
   }

@@ -31,14 +31,15 @@ export interface LandmarkDef {
   hemlig?: true; // syns inte på världskartan förrän byn har ett rykte om den (ort.ts, steg 11.4.7)
   folk?: true; // en plats med folk (en by, ett läger): inte känd i närområdet, byn får veta om den genom någon (ort.ts, steg 11.4.2)
   karta?: true; // sällskapet som kommer fram går in på en liten karta för platsen (kartreceptet plats, vacktplats.ts, steg 11.13.25)
+  strand?: true; // platsen ligger på ena stranden: den som har den som mål vadar inte (rutKostnad, steg 16.1.118)
   tathet?: number; // chansen per landruta att platsen finns när världen skapas (placering.ts, steg 11.2.14); utan: den uppstår i spelet
 }
 const LAND: readonly MarkId[] = ['slatt', 'skog', 'tat', 'myr', 'berg'];
 export const LANDMARKEN = {
-  by: { namn: 'By', tecken: 'hus', mark: ['slatt', 'skog'], avst: 1, folk: true }, // inte på en annan bys karta; hur nära grannen ligger säger ingen regel
-  handelslager: { namn: 'Handelsläger', tecken: 'talt', mark: ['slatt', 'skog'], avst: 4, tillfallig: true, folk: true },
+  by: { namn: 'By', tecken: 'hus', mark: ['slatt', 'skog'], avst: 1, folk: true, strand: true }, // inte på en annan bys karta; hur nära grannen ligger säger ingen regel
+  handelslager: { namn: 'Handelsläger', tecken: 'talt', mark: ['slatt', 'skog'], avst: 4, tillfallig: true, folk: true, strand: true },
   rovarlager: { namn: 'Rövarläger', tecken: 'eldstad', mark: ['skog', 'tat', 'berg'], avst: 4, tillfallig: true, folk: true, karta: true },
-  utpost: { namn: 'Utpost', tecken: 'torn', mark: ['slatt', 'skog', 'berg'], avst: 3, folk: true },
+  utpost: { namn: 'Utpost', tecken: 'torn', mark: ['slatt', 'skog', 'berg'], avst: 3, folk: true, strand: true },
   ruin: { namn: 'Ruin', tecken: 'ruin', mark: LAND, avst: 3, karta: true },
   helig: { namn: 'Helig plats', tecken: 'sten', mark: LAND, avst: 3, tathet: 0.004, karta: true },
   gravhog: { namn: 'Gravhög', tecken: 'hog', mark: ['slatt', 'skog'], avst: 2, tathet: 0.005, karta: true },
@@ -132,7 +133,9 @@ export function platserUpphor(vl: Varlden, nu: number) {
 // vad det kostar att gå in på rutan med ett färdsätt, med platserna där (Infinity: det kommer inte fram); med extra som om en
 // plats av den sorten också låg där (en by som väger om den ska bygga en bro, platsbygge.ts)
 // frusen: marken som i istiden (steg 11.11.8), eller som den blir när färden väntas gå där (kostnaderVid i resa.ts, steg 15.2.14)
-export function rutKostnad(vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, extra?: LandmarkId, frusen = !!vl.frusen): number {
+// mal: rutan är vägens mål. En plats med strand (en by vid floden) ligger på ena stranden, så den som går dit vadar inte
+// (steg 16.1.118); den som går tvärs genom platsen gör det
+export function rutKostnad(vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, extra?: LandmarkId, frusen = !!vl.frusen, mal = false): number {
   const x = i % v.w, y = Math.floor(i / v.w), pl0 = varldPlatserPa(vl, x, y), pl: readonly { k: LandmarkId }[] = extra ? [...pl0, { k: extra }] : pl0;
   let m = MARK_IDS[v.mark[i]];
   for (const p of pl) m = def(p.k).blir?.[m] ?? m;
@@ -144,5 +147,6 @@ export function rutKostnad(vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, e
   const f = v.flod[i];
   if (!f || frusen || pl.some(p => def(p.k).flodFri)) return k; // floden är frusen i istiden (steg 11.11.8)
   if (f === FLOD_NEDRE && fs === 'vagn') return Infinity; // vagnen kommer inte över det breda loppet utan bro
+  if (mal && pl.some(p => def(p.k).strand)) return k;
   return k + (f === FLOD_OVRE ? VARLD.flodOvre : VARLD.flodNedre);
 }

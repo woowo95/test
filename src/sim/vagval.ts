@@ -25,7 +25,7 @@ export const VAGVAL = balans('vagval', {
 // den, så att vägvalet inte importerar törsten)
 export const VATTENKROK: { dygn?: () => number } = {};
 // vattnets version i vägvalet: när den ändras räknas de sparade vägarna om en gång (vattenOm)
-const VATTEN_VER = 1;
+const VATTEN_VER = 2; // 2: målets strand (steg 16.1.118)
 // steg: vagRutor packar upp; b: när vägen senast gicks (saknas den: t, när den räknades)
 export interface VarldVag { fran: number; till: number; fs: Fardsatt; steg: string; kostnad: number; t: number; b?: number }
 
@@ -71,9 +71,9 @@ export function vattenVid(v: VarldMark): Uint8Array {
 // klocktid, eftersom gången per dygn är det en resenär går på dagen med nattens rast
 const torrSteg = () => Math.max(1, Math.ceil((VATTENKROK.dygn?.() ?? 0.5) * VARLD.gangPerDygn)) + 1;
 // gångens kostnad längs rutorna (snett √2)
-function gangKostnad(k: Float32Array, rutor: number[], w: number) {
+function gangKostnad(k: Float32Array, rutor: number[], w: number, km?: Map<number, number>) {
   let c = 0;
-  for (let n = 1; n < rutor.length; n++) { const a = rutor[n - 1], b = rutor[n]; c += k[b] * (a % w !== b % w && Math.floor(a / w) !== Math.floor(b / w) ? S2 : 1); }
+  for (let n = 1; n < rutor.length; n++) { const a = rutor[n - 1], b = rutor[n]; c += (n === rutor.length - 1 ? km?.get(b) ?? k[b] : k[b]) * (a % w !== b % w && Math.floor(a / w) !== Math.floor(b / w) ? S2 : 1); }
   return c;
 }
 const S2 = Math.SQRT2;
@@ -82,7 +82,11 @@ const GRANNAR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, S2], [1, -
 
 // sökningen på rutnätet (A* med en uppskattning, Dijkstra utan): ett tryck för varje ruta när den är klar, som kan stoppa. Ett
 // läge är en ruta och hur torr vägen dit är (torrSteg steg, vattenVid), så att en torr sträcka kostar mer (steg 15.1.217)
-function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, est: (i: number) => number, klar: (i: number, li: number) => boolean) {
+// målets kostnad (steg 16.1.118): rutans kostnad när den är vägens mål, där en plats med strand inte kostar vadet
+export const malKostnad = (vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, frusen = !!vl.frusen) => rutKostnad(vl, v, i, fs, undefined, frusen, true) / ledFart(vl, i);
+const malKarta = (vl: Varlden, v: VarldMark, fs: Fardsatt, mal: Iterable<number>) => { const m = new Map<number, number>(); for (const i of mal) m.set(i, malKostnad(vl, v, i, fs)); return m; };
+// km: målens kostnad, när de är mål (malKostnad)
+function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, est: (i: number) => number, klar: (i: number, li: number) => boolean, km?: Map<number, number>) {
   const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten;
   const g = new Float64Array(w * h * NB).fill(Infinity), fran = new Int32Array(w * h * NB).fill(-1), sett = new Uint8Array(w * h * NB);
   const hf: number[] = [], hi: number[] = []; // en binär hög med (f, läge)
@@ -113,9 +117,10 @@ function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, 
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const j = ny * w + nx;
-      if (!isFinite(k[j])) continue;
+      const kj = km?.get(j) ?? k[j];
+      if (!isFinite(kj)) continue;
       if (dx && dy && (!isFinite(k[y * w + nx]) || !isFinite(k[ny * w + x]))) continue; // inte snett förbi ett hörn
-      const steg = k[j] * f, nb = vat[j] ? 0 : Math.min(sist, b + Math.max(1, Math.round(steg))), lj = j * NB + nb;
+      const steg = kj * f, nb = vat[j] ? 0 : Math.min(sist, b + Math.max(1, Math.round(steg))), lj = j * NB + nb;
       if (sett[lj]) continue;
       const ng = g[li] + steg * (nb === sist ? extra : 1);
       if (ng < g[lj]) { g[lj] = ng; fran[lj] = li; upp(ng + est(j), lj); }
@@ -129,20 +134,21 @@ const spara = (fran: Int32Array, b: number, NB: number) => { const r: number[] =
 export function billigasteVag(vl: Varlden, v: VarldMark, a: number, b: number, fs: Fardsatt): { rutor: number[]; kostnad: number } | undefined {
   const k = kostnader(vl, v, fs), w = v.w;
   if (a === b) return { rutor: [a], kostnad: 0 };
-  if (!isFinite(k[b])) return undefined;
+  const km = malKarta(vl, v, fs, [b]);
+  if (!isFinite(km.get(b)!)) return undefined;
   const bx = b % w, by = Math.floor(b / w);
   const mf = maxFart(); // en gång per sökning (steg 12.1.104)
   const est = (i: number) => { const dx = Math.abs(i % w - bx), dy = Math.abs(Math.floor(i / w) - by); return (Math.max(dx, dy) + (S2 - 1) * Math.min(dx, dy)) / mf; }; // ingen ruta kostar under 1 delat med den snabbaste leden
-  const { fran, NB, mal } = sok(k, vattenVid(v), w, v.h, a, est, i => i === b);
+  const { fran, NB, mal } = sok(k, vattenVid(v), w, v.h, a, est, i => i === b, km);
   if (mal < 0) return undefined;
   const rutor = spara(fran, mal, NB);
-  return { rutor, kostnad: gangKostnad(k, rutor, w) };
+  return { rutor, kostnad: gangKostnad(k, rutor, w, km) };
 }
 // de närmaste av målen räknat i vägens kostnad, högst antal, med vägarna (Dijkstra från a)
 export function narmasteMal(vl: Varlden, v: VarldMark, a: number, mal: Set<number>, antal: number, fs: Fardsatt): { till: number; rutor: number[]; kostnad: number }[] {
-  const k = kostnader(vl, v, fs), funna: [number, number][] = [], sedda = new Set<number>(); // målet och läget där det nåddes först
-  const { fran, NB } = sok(k, vattenVid(v), v.w, v.h, a, () => 0, (i, li) => { if (i !== a && mal.has(i) && !sedda.has(i)) { sedda.add(i); funna.push([i, li]); } return funna.length >= antal; }); // de närmaste i vägvalets kostnad (med vattnet)
-  return funna.map(([i, li]) => { const rutor = spara(fran, li, NB); return { till: i, rutor, kostnad: gangKostnad(k, rutor, v.w) }; }).sort((x, y) => x.kostnad - y.kostnad || x.till - y.till); // i ordning efter vägens kostnad (restiden)
+  const k = kostnader(vl, v, fs), funna: [number, number][] = [], sedda = new Set<number>(), km = malKarta(vl, v, fs, mal); // målet och läget där det nåddes först
+  const { fran, NB } = sok(k, vattenVid(v), v.w, v.h, a, () => 0, (i, li) => { if (i !== a && mal.has(i) && !sedda.has(i)) { sedda.add(i); funna.push([i, li]); } return funna.length >= antal; }, km); // de närmaste i vägvalets kostnad (med vattnet)
+  return funna.map(([i, li]) => { const rutor = spara(fran, li, NB); return { till: i, rutor, kostnad: gangKostnad(k, rutor, v.w, km) }; }).sort((x, y) => x.kostnad - y.kostnad || x.till - y.till); // i ordning efter vägens kostnad (restiden)
 }
 
 // en väg sparas som startrutan och en riktning per steg (en siffra 0–7 i GRANNAR), så att den tar lite plats i sparfilen
