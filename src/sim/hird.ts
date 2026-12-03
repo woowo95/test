@@ -49,10 +49,11 @@ export function matVarde(s: State, antal: number) {
 const smaBarn = (s: State, p: Person) => living(s).filter(q => isParent(p, q) && ageOf(q, s.now) < ALDER.vuxen / 2).length;
 // trivs med sitt arbete: den största andelen av tiden i en enda handling (vanorna)
 const trivs = (p: Person) => Math.max(0, ...Object.keys(p.habit ?? {}).map(k => habitShare(p, [k as Act])));
-// p:s eget värde av att vara med i hirden (eller gå med), med hersiren h. med = p är redan med
-export function hirdVarde(s: State, p: Person, h: Person, antal: number, med: boolean) {
-  const fejd = Math.max(0, s.seder.v.fejd ?? 0), op = (getRel(s, p, h).op ?? 0) / 100;
-  const ed = med && p.hird?.ed === h.id ? HIRD.ed : 0;
+// p:s eget värde av att vara med i hirden (eller gå med), med hersiren h. med = p är redan med. Utan hersir finns ingen ed och
+// ingen relation till hersiren (steg 16.1.82)
+export function hirdVarde(s: State, p: Person, h: Person | undefined, antal: number, med: boolean) {
+  const fejd = Math.max(0, s.seder.v.fejd ?? 0), op = h ? (getRel(s, p, h).op ?? 0) / 100 : 0;
+  const ed = h && med && p.hird?.ed === h.id ? HIRD.ed : 0;
   return matVarde(s, antal) + HIRD.ans * (1 + fejd) + HIRD.op * op + HIRD.hunger * Math.max(0, 1 - p.hunger) + ed
     - HIRD.arbete * (med ? 0 : trivs(p)) - HIRD.barn * smaBarn(s, p);
 }
@@ -66,7 +67,7 @@ export function hirdDygn(s: State) {
   const h = hersirNu(s);
   for (const p of hirdmannen(s)) {
     if (p.hird!.ed !== undefined && p.hird!.ed !== h?.id) p.hird!.ed = undefined; // hersiren är borta: ingen ed kvar
-    if (!h) continue; // utan hersir väger ingen: nästa hersir får dem vars värde ändå är över noll
+    // utan hersir räknas värdet utan ed och relation: den som stannar står kvar till nästa hersir (steg 16.1.82)
     if (p === h || hirdVarde(s, p, h, hirdmannen(s).length, true) < 0 || !kanVara(s, p)) lamnar(s, p, h);
   }
   if (!h || hirdAndel(s) <= 0) return;

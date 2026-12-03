@@ -198,7 +198,7 @@ SCENARIER.vapenstall = {
 };
 
 SCENARIER.hird = {
-  text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll',
+  text: 'Steg 15.5.5: påbudet Ta upp i hirden säger hur mycket av matens överskott byn lägger på hirden, och överskottet jämfört med det hirden redan äter väger in i hersirens vilja att fråga och i hirdmannens värde, utan något tak. Med mycket mat tas några upp, och den som har små barn eller trivs med sitt arbete säger oftare nej. Med påbudet Ingen eller utan överskott tas ingen upp, när förrådet töms lämnar hirdmän och en hungrig hirdman skaffar mat, den som blir ovän med hersiren lämnar, hirdmännen tränar och vaktar mer, i en ledarstrid står de med hersiren och den som går emot får intrycket edsbrytare, och när hersiren dör stannar bara de vars värde ändå är över noll, också utan någon ny hersir (steg 16.1.82)',
   kor: () => {
     // en by med en hersir, påbudet Stor och mycket mat över målet
     const ny = (pab: number, mat: number) => {
@@ -258,6 +258,16 @@ SCENARIER.hird = {
     for (const [i, p] of fore.entries()) SIM.getRel(d.s, p, nasta).op = i === 0 ? -100 : 60;
     SIM.hirdDygn(d.s);
     const stannar = fore.filter(p => p.hird), utanEd = stannar.every(p => p.hird!.ed !== d.h.id);
+    // hersiren dör och ingen ny väljs (steg 16.1.82): när överskottet tar slut lämnar hirdmännen inom några dygn, med mycket mat stannar de
+    const utan = (mat: number) => {
+      const u = ny(1, 3000); SIM.hirdDygn(u.s);
+      const med = SIM.hirdmannen(u.s).length;
+      u.h.health = 0; u.h.died = u.s.now; u.s.styre!.ministrar = {};
+      setMat(u.s, mat ? { torrkott: mat } : {}); SIM.changed(u.s);
+      for (let i = 0; i < 3; i++) SIM.hirdDygn(u.s);
+      return { med, kvar: SIM.hirdmannen(u.s).length, hersir: SIM.hersirNu(u.s) };
+    };
+    const slut = utan(0), mycket = utan(3000);
     return [
       [`med påbudet Stor och mycket mat tas några upp (${medRik} av ${rik.vuxna.length - 1}, påbudet ${andel.toFixed(2)})`, medRik >= 1 && medRik < rik.vuxna.length - 1],
       [`den som trivs med sitt arbete har lägre värde (${bas.toFixed(2)} → ${trivs.toFixed(2)})`, trivs < bas],
@@ -268,6 +278,8 @@ SCENARIER.hird = {
       [`en hungrig hirdman skaffar mat i stället för att träna (${hungrigGor})`, !!hungrigGor && hungrigGor !== 'trana' && hungrigGor !== 'vakt'],
       [`hirdmännen väljs först till nattens vakt (${hirdVakt} av ${vakter.length})`, vakter.length > 0 && hirdVakt === Math.min(vakter.length, hm.length)],
       [`i en ledarstrid står den som tycker om hersiren med hen, och den som går emot blir edsbrytare (${medH}, ${emot}, ${edsb})`, medH && emot && edsb],
+      [`hersiren dör och överskottet tar slut: hirdmännen lämnar utan att någon ny hersir väljs (${slut.med} → ${slut.kvar})`, slut.med >= 1 && slut.kvar === 0 && !slut.hersir],
+      [`med mycket mat stannar de som har värde över noll (${mycket.med} → ${mycket.kvar})`, mycket.kvar >= 1 && !mycket.hersir],
       [`när hersiren dör finns ingen ed kvar, och bara de vars värde är över noll stannar hos nästa (${fore.length} → ${stannar.length})`, fore.length >= 2 && stannar.length >= 1 && stannar.length < fore.length && utanEd],
     ];
   },
