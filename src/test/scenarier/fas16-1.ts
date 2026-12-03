@@ -16,6 +16,7 @@ import { egAndel } from '../../ui/djurskala';
 import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
 import { skapad } from '../../ui/utseende';
+import { forLangaInstruktioner, INSTRUKTIONER, ordI } from '../instruktioner';
 
 const { createState, living, HOUR } = SIM;
 
@@ -369,6 +370,22 @@ SCENARIER.ovanarket = {
       [`den som står under arket flyttas upp ${under} punkter, till mitt mellan sidhuvudet och arket (${700 - under})`, 700 - under === (60 + 420) / 2],
       [`den som redan syns flyttas inte (${ovan})`, ovan === 0],
       ['selectPerson flyttar kartan i mobilen och sätter inte följ-läget', /if \(smal\.matches\) synsOvanArket\(id\);/.test(panel) && !/function synsOvanArket[\s\S]{0,600}ui\.follow/.test(panel)],
+    ];
+  },
+};
+
+SCENARIER.instruktioner = {
+  text: 'Steg 16.1.48: instruktionsfilerna (CLAUDE.md, ARKITEKTUR.md, TESTER.md) är under sina gränser i ord, och en fil med för många ord larmar. Instruktionerna följer med i källkoden som publiceras.',
+  kor: () => {
+    const nu = forLangaInstruktioner();
+    const lang = forLangaInstruktioner(f => f === 'TESTER.md' ? 'ord '.repeat(4001) : 'kort');
+    const bygg = readFileSync(new URL('../../../build.mjs', import.meta.url), 'utf8');
+    const ord = INSTRUKTIONER.map(r => `${r.fil} ${ordI(readFileSync(new URL('../../../' + r.fil, import.meta.url), 'utf8'))}/${r.grans}`).join(', ');
+    return [
+      [`filerna är under sina gränser (${ord})${nu.length ? ': ' + nu.join('; ') : ''}`, nu.length === 0],
+      [`en TESTER.md med 4 001 ord larmar, och bara den (${lang.join('; ')})`, lang.length === 1 && /^TESTER\.md har 4001 ord/.test(lang[0])],
+      ['ordräkningen är som wc -w', ordI('  två  ord\n\ttre ') === 3],
+      ['källkoden som publiceras tar med TESTER.md och GRANSKNING.md', /'TESTER\.md', 'GRANSKNING\.md'/.test(bygg)],
     ];
   },
 };

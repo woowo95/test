@@ -15,7 +15,7 @@ writeFileSync('samhallssimulatorn.html', html);
 // till publiceringen: källkoden som .txt under publicera/kalla, och fillistan som ges till artefakten (publicera/filer.json)
 rmSync('publicera', { recursive: true, force: true });
 const kalla = [...readdirSync('src', { recursive: true }).map(f => 'src/' + f.replaceAll('\\', '/')).filter(f => /\.(ts|html|sh)$/.test(f) && !/\/_/.test(f)),
-  'build.mjs', 'package.json', 'ARKITEKTUR.md', 'CLAUDE.md'].sort();
+  'build.mjs', 'package.json', 'ARKITEKTUR.md', 'CLAUDE.md', 'TESTER.md', 'GRANSKNING.md'].sort(); // instruktionerna följer med (steg 16.1.48)
 const filer = {};
 // scenarierna läggs i en enda fil (kalla/test/scenarier.txt), så att källkoden ryms i artefaktens 511 filer
 const SCEN = /^src\/test\/scenarier\//, scen = kalla.filter(f => SCEN.test(f));

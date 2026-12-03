@@ -11,6 +11,7 @@ import { trangtVidStation as SIM_TRANGT } from '../sim/stationer';
 import { forLangtArbete } from '../sim/tider';
 import { utanFardighet } from '../sim/kunna';
 import { utanBruk } from '../sim/behov';
+import { forLangaInstruktioner } from './instruktioner';
 import { MALL, utanForm } from '../sim/folk';
 import { halMin, halVakt, islagt } from '../sim/is';
 import { kyrkaId } from '../sim/egendom';
@@ -65,6 +66,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   let hunger = 0, humor = 0, humorN = 0, lit = 0, steg = 0, vintermat = Infinity, vinterved = Infinity, forraAlder = ageIndex(s);
   const ok01 = (v: number) => Number.isFinite(v) && v >= -1e-6 && v <= 1 + 1e-6;
   const dag = () => ((s.now - START) / DAY).toFixed(1);
+  // instruktionerna (steg 16.1.48): CLAUDE.md, ARKITEKTUR.md och TESTER.md är under sina gränser i ord
+  for (const f of forLangaInstruktioner()) larm('instruktioner', () => f);
   // texterna som skrivs går genom kontrollerna (steg 4.5.1.2), beskrivningarna också genom stilen (steg 4.5.1.4), och en gång per dygn skrivs de som bara visas när man trycker
   const kon = konI(s);
   const settFria = new Set<string>(); // texterna utanför mallarna (loggen, krönikan, notiserna, tankarna, dagboken; steg 12.1.118) kontrolleras en gång var
