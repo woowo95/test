@@ -120,9 +120,10 @@ export function ritaTecken(b: VarldBild, namn: string, rx: number, ry: number) {
   for (let y = 0; y < VK; y++) for (let x = 0; x < VK; x++) { const c = r[y][x]; if (c !== '.') punkt(b, rx * VK + x, ry * VK + y, RGB[c]); }
 }
 // ett streck med en fyrkantig pensel från mitten av en ruta till mitten av en annan
-function streck(b: VarldBild, x0: number, y0: number, x1: number, y1: number, bredd: number, c: number[]) {
+function streck(b: VarldBild, x0: number, y0: number, x1: number, y1: number, bredd: number, c: number[], streckad = false) {
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), h = Math.floor(bredd / 2);
   for (let i = 0; i <= n; i++) {
+    if (streckad && i % 4 >= 2) continue; // som bläck på pergamentet (steg 16.1.117)
     const x = Math.round(x0 + (x1 - x0) * i / (n || 1)), y = Math.round(y0 + (y1 - y0) * i / (n || 1));
     for (let dy = -h; dy < bredd - h; dy++) for (let dx = -h; dx < bredd - h; dx++) punkt(b, x + dx, y + dy, c);
   }
@@ -214,13 +215,14 @@ export function namnUtanKrock(namn: KartNamn[], z: number, bredd: (n: KartNamn) 
 // ingen ruta får ett kryss: två trampade rutor snett intill varandra binds ihop genom hörnet bara när ingen rak granne redan gör det
 export const LEDFARG: Record<LedId, string> = { obanad: '', stig: farg('jord', 2), led: farg('jord', 3), vag: farg('ben', 2) };
 const LEDBREDD: Record<LedId, number> = { obanad: 0, stig: 1, led: 2, vag: 3 };
-function ritaLeder(b: VarldBild, vl: Varlden, v: VarldMark) {
+// streckad: pergamentets leder, med samma bredd och färg men streckade som bläck (steg 16.1.117)
+export function ritaLeder(b: VarldBild, vl: Varlden, v: VarldMark, streckad = false) {
   const l = vl.leder;
   if (!l) return;
   const m = VK / 2;
   const klass = (x: number, y: number): LedId => x < 0 || y < 0 || x >= v.w || y >= v.h ? 'obanad' : ledKlass(vl, y * v.w + x);
   const smal = (a: LedId, c: LedId) => LEDBREDD[c] < LEDBREDD[a] ? c : a; // strecket är den smalare rutans
-  const rak = (x: number, y: number, nx: number, ny: number, k: LedId) => streck(b, x * VK + m, y * VK + m, nx * VK + m, ny * VK + m, LEDBREDD[k], rgb(LEDFARG[k]));
+  const rak = (x: number, y: number, nx: number, ny: number, k: LedId) => streck(b, x * VK + m, y * VK + m, nx * VK + m, ny * VK + m, LEDBREDD[k], rgb(LEDFARG[k]), streckad);
   for (const k of Object.keys(l)) {
     const i = +k, ki = ledKlass(vl, i);
     if (ki === 'obanad') continue;

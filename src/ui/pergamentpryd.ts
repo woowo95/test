@@ -46,6 +46,7 @@ export function ritaPlatstecken(satt: Satt, sort: string, rx: number, ry: number
 // ---------- utsmyckningen ----------
 export const BL = VK / 2; // ett block i utsmyckningen: två block per världsruta
 const ROS = 15, RAM = 10;
+export const GRADNAT = { ringar: 60 }; // block mellan gradnätets ringar (steg 16.1.117)
 const RUNOR = [
   ['#.#', '##.', '#.#', '#..', '#..'], ['##.', '#.#', '#.#', '#.#', '#.#'], ['#..', '##.', '#.#', '##.', '#..'],
   ['##.', '#.#', '##.', '#.#', '#.#'], ['#.#', '##.', '#..', '#..', '#..'], ['#.#', '.#.', '###', '.#.', '#.#'],
@@ -95,13 +96,15 @@ const rosPlats = (V: Hav) => V.ros ??= friHavsplats(V, ROS + 4, V.W * 0.2, V.H *
 export function prydUnder(v: VarldMark, satt: Satt, V: Hav = havet(v)) {
   const blk = blockare(satt), BLACK = F('kol', 1);
   const [cx, cy] = rosPlats(V), inne = (x: number, y: number) => x >= RAM && y >= RAM && x < V.W - RAM && y < V.H - RAM;
-  const nat = (x: number, y: number) => { if (inne(x, y) && V.hav[y * V.W + x] === 1) blk(x, y, F('jord', 1)); };
-  const maxR = Math.hypot(Math.max(cx, V.W - cx), Math.max(cy, V.H - cy));
-  for (let r = ROS + 30; r < maxR; r += 42) { const n = Math.ceil(2 * Math.PI * r * 2); for (let k = 0; k < n; k++) if (Math.floor(k / 2) % 2 === 0) { const a = k / n * 2 * Math.PI; nat(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r)); } }
-  for (let j = 0; j < 16; j++) for (let t = (ROS + 3) * 2; t < maxR * 2; t++) {
-    if (Math.floor(t / 2) % 2) continue;
-    const r = t / 2, a = j / 16 * 2 * Math.PI + r / maxR * 0.45; // bågen: vinkeln växer lite med avståndet
-    nat(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r));
+  // gradnätet är en svag bakgrund (steg 16.1.117): en punkt per steg (inte ett block) i en ljus ton som ingen led har
+  const NAT = F('ben', 3), mitt = (BL - 1) / 2;
+  const nat = (x: number, y: number) => { const bx = Math.floor(x / BL), by = Math.floor(y / BL); if (inne(bx, by) && V.hav[by * V.W + bx] === 1) satt(x, y, NAT); };
+  const maxR = Math.hypot(Math.max(cx, V.W - cx), Math.max(cy, V.H - cy)), px = (b: number) => b * BL + mitt;
+  for (let r = ROS + 30; r < maxR; r += GRADNAT.ringar) { const R = r * BL, n = Math.ceil(2 * Math.PI * R); for (let k = 0; k < n; k++) if (Math.floor(k / BL) % 2 === 0) { const a = k / n * 2 * Math.PI; nat(Math.round(px(cx) + Math.cos(a) * R), Math.round(px(cy) + Math.sin(a) * R)); } }
+  for (let j = 0; j < 16; j++) for (let t = (ROS + 3) * BL; t < maxR * BL; t++) {
+    if (Math.floor(t / BL) % 2) continue;
+    const a = j / 16 * 2 * Math.PI + t / BL / maxR * 0.45; // bågen: vinkeln växer lite med avståndet
+    nat(Math.round(px(cx) + Math.cos(a) * t), Math.round(px(cy) + Math.sin(a) * t));
   }
   // havsormen: tre bågar och ett huvud, i det djupaste havet
   const [sx, sy] = V.djup[0];

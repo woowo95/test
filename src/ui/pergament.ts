@@ -15,8 +15,7 @@
 import { BynsKarta, MARK_IDS, MarkId, O_KANT, VARLDMARK, Varlden, VarldMark, FLOD_NEDRE, LANDMARKEN, syns } from '../sim';
 import { hash3 } from '../sim/slump';
 import { farg } from '../palett';
-import { VK, VarldBild, ritaTecken, lager, huvudbynsPlats, RYKTFARG, BLEKFARG, RAMFARG, LEDFARG } from './varldbild';
-import { ledKlass } from '../sim';
+import { VK, VarldBild, ritaTecken, lager, huvudbynsPlats, RYKTFARG, BLEKFARG, RAMFARG, ritaLeder } from './varldbild';
 import { rgb255 } from './pixel';
 import { Hav, havet, prydOver, prydUnder, ritaPlatstecken } from './pergamentpryd';
 import type { ByTecken } from '../sim';
@@ -171,18 +170,10 @@ export function grundPergament(v: VarldMark): { b: VarldBild; V: Hav } {
 // över platserna. byar: byarnas tecken (steg 15.1.80): en större by ritas med sitt tecken, och hållningen och kriget som märken
 // flaggor: byarnas flaggor per platsens nummer (steg 15.5.11), ritade snett ovanför byns tecken
 export function ritaPergament(vl: Varlden, v: VarldMark, kn?: BynsKarta, marken?: number[], byar?: Map<number, ByTecken>, flaggor?: Map<number, Flagga>): VarldBild {
-  const g = grundPergament(v), fm = VK / 2;
+  const g = grundPergament(v);
   const b: VarldBild = { w: g.b.w, h: g.b.h, data: new Uint8ClampedArray(g.b.data) }, satt = sattI(b);
   // lederna som streckade bläcklinjer, platserna med sina bläcktecken (steg 13.1.2), lagren och huvudbyns ram som på den vanliga kartan
-  if (vl.leder) for (const k of Object.keys(vl.leder)) {
-    const i = +k, ki = ledKlass(vl, i); if (ki === 'obanad') continue;
-    const x = i % v.w, y = Math.floor(i / v.w);
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
-      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= v.w || ny >= v.h || ledKlass(vl, ny * v.w + nx) === 'obanad') continue;
-      const ax = x * VK + fm, ay = y * VK + fm, bx = nx * VK + fm, by = ny * VK + fm, n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-      for (let t = 0; t <= n; t++) if (t % 4 < 2) satt(Math.round(ax + (bx - ax) * t / n), Math.round(ay + (by - ay) * t / n), rgb(LEDFARG.led));
-    }
-  }
+  ritaLeder(b, vl, v, true); // lederna med den vanliga kartans bredd och färg per klass, streckade (steg 16.1.117)
   for (const p of vl.platser ?? []) {
     if (!syns(kn, p)) continue;
     const bt = byar?.get(p.nr), stor = bt && bt.tecken !== LANDMARKEN[p.k].tecken;

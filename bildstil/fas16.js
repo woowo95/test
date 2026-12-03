@@ -23,3 +23,28 @@
     } },
   ] });
 })();
+
+// fas 16: lederna och gradnätet på pergamentkartan (steg 16.1.117). Till vänster i dag, till höger efter steget. Överst land med
+// en stig, en led och en väg; nederst havet med gradnätet
+(() => {
+  const W = 72, H = 40;
+  VAL.push({ id: 'f16_leder', namn: 'Lederna och gradnätet på världskartan', typ: 'janej', slag: [], vad: 'Steg 16.1.117: lederna är det tydligaste bruna på världskartan, och gradnätet i havet är en svag bakgrund. I dag är alla leder en prickad linje en punkt bred, och gradnätet ritas i bruna block som ser ut som leder ut i havet. Efter steget får lederna samma bredd och färg som på den vanliga kartan (stigen smal, leden bredare och vägen bredast och ljus), fortfarande streckade som bläck, och gradnätet ritas med en ljus punkt per steg och glesare ringar. Till vänster i dag, till höger efter steget; överst land med en stig, en led och en väg, nederst havet. Säg ja om det får vara kvar, eller nej med en kommentar.', versioner: [
+    { text: 'Vänster: i dag. Höger: efter steget. Överst lederna, nederst gradnätet i havet.', w: 2 * W + 12, h: 2 * H + 12, rita: (B, P) => {
+      const papper = P.i('ben', 3), hav = P.i('skiffer', 3), led = { stig: [P.i('jord', 2), 1], led: [P.i('jord', 3), 2], vag: [P.i('ben', 2), 3] };
+      [0, 1].forEach(ny => {
+        const ox = 4 + ny * (W + 4);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { B.satt(ox + x, 4 + y, papper); B.satt(ox + x, 8 + H + y, hav); }
+        ['stig', 'led', 'vag'].forEach((k, n) => { // tre vågräta leder
+          const [c, b] = ny ? led[k] : [P.i('jord', 3), 1], y0 = 8 + n * 12;
+          for (let x = 4; x < W - 4; x++) if ((x - 4) % 4 < 2) for (let d = 0; d < b; d++) B.satt(ox + x, 4 + y0 + d - Math.floor(b / 2), c);
+        });
+        // gradnätet: en båge och två ekrar
+        const cx = W / 2, cy = H + 30, R = 34;
+        const prick = (x, y) => { const X = Math.round(x), Y = Math.round(y); if (Y < 0 || Y >= H || X < 0 || X >= W) return; if (ny) B.satt(ox + X, 8 + H + Y, papper); else for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) if (Y + dy < H && X + dx < W) B.satt(ox + X + dx, 8 + H + Y + dy, P.i('jord', 1)); };
+        const steg = ny ? 1 : 4;
+        for (let k = 0; k < 200; k++) { const a = Math.PI + k / 200 * Math.PI, t = k * Math.PI * R / 200; if (Math.floor(t / steg / 2) % 2 === 0 || !ny && Math.floor(t / 4) % 2 === 0) prick(cx + Math.cos(a) * R - (ny ? 0 : 2), cy + Math.sin(a) * R - (ny ? 0 : 2)); }
+        for (const a of [-2.2, -0.95]) for (let t = 0; t < 60; t += steg) if (Math.floor(t / (ny ? 4 : 4)) % 2 === 0) prick(cx + Math.cos(a) * t - (ny ? 0 : 2), cy + Math.sin(a) * t - (ny ? 0 : 2));
+      });
+    } },
+  ] });
+})();
