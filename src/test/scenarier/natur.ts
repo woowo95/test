@@ -139,11 +139,11 @@ SCENARIER.abborre = {
   },
 };
 
-SCENARIER.sjo = { // by 11: by 3 fiskade knappt efter steg 2.3.11, by 4 inte de första sex dygnen sedan gåvan ser hela förrådet (4a0be24f), by 8 knappt efter 15.1.43 (ce87e61) och by 9 inte alls i fas 15; by 11 fiskar mest av byarna 3–11
+SCENARIER.sjo = { // by 9: by 3 fiskade knappt efter steg 2.3.11, by 4 inte de första sex dygnen sedan gåvan ser hela förrådet (4a0be24f), by 8 knappt efter 15.1.43 (ce87e61), by 9 inte alls i början av fas 15 och by 11 inte alls efter lagret vid arbetet (f9f70052); by 9 fiskar mest av byarna 3, 4, 8, 9, 11 och 12
   lang: true,
   text: 'Varje sammanhängande vatten är en sjö. Fiskeförsök, napp, fångade fiskar och bad räknas per sjö när de händer (sjöfliken)',
   kor: () => {
-    const s = createState(11, START), sj = SIM.sjoarna(s.seed), tiles = getMap(s.seed).tiles;
+    const s = createState(9, START), sj = SIM.sjoarna(s.seed), tiles = getMap(s.seed).tiles;
     let vatten = true; for (let i = 0; i < W * H; i++) if ((tiles[i] === T.Vatten) !== (sj.id[i] >= 0)) vatten = false;
     const storst = sj.rutor.every((r, n) => n === 0 || r.length <= sj.rutor[n - 1].length);
     // den som sitter vid stranden ser ut över sjön eller tjärnen hen sitter vid (steg 9.2.131)
