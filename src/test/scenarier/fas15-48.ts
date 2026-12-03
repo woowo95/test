@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 48: rus och syner (steg 15.6.1–15.6.7).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, klockan, nyInvanare, styreTimme } from './hjalp';
+import { SCENARIER, klockan, kor, medBank, nyInvanare, styreTimme, tandEld, vidStack } from './hjalp';
 import type { Person, State } from '../../sim';
 
 // p tar rusmedlet n gånger, från början varje gång (frisk, nykter och med kunskapen kan): svarar med hur ofta hen förgiftades
@@ -18,7 +18,7 @@ function prova(s: State, p: Person, id: SIM.RusmedelId, k: string, kan: number, 
 }
 
 SCENARIER.flugsvamp = {
-  text: 'Steg 15.6.1: flugsvampen växer i skogen på hösten och torkas på torkställningen. Rå förgiftar den, torkad berusar den, och den som lärt sig torka den förgiftas sällan. Den förgiftade lär sig',
+  text: 'Steg 15.6.1 och 16.1.89: flugsvampen växer i skogen på hösten och torkas på torkställningen. Torkad berusar den, och den som lärt sig torka den förgiftas sällan. Den förgiftade lär sig. Den råa svampen är inget rusmedel',
   kor: () => {
     const s = SIM.createState(6, START);
     const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
@@ -26,23 +26,23 @@ SCENARIER.flugsvamp = {
     let rutor = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (SIM.vaxerAt(host, 'flugsvamp', i) > 0) rutor++;
     let istid = SIM.cloneState(s); for (let i = 0; i < 40 && SIM.ageIndex(istid) !== SIM.ISTID; i++) istid.now += SIM.DAY;
     let rutorIs = 0; for (let i = 0; i < SIM.W * SIM.H; i++) if (SIM.vaxerAt(istid, 'flugsvamp', i) > 0) rutorIs++;
-    const ra = prova(s, p, 'flugsvamp', 'flugsvamp', 0, 60), okunnig = prova(s, p, 'flugsvamp', 'torrflugsvamp', 0, 60), kunnig = prova(s, p, 'flugsvamp', 'torrflugsvamp', 1, 60);
+    const okunnig = prova(s, p, 'flugsvamp', 'torrflugsvamp', 0, 60), kunnig = prova(s, p, 'flugsvamp', 'torrflugsvamp', 1, 60);
     // den som förgiftas lär sig
-    Object.assign(p, { sjuk: undefined, syn: undefined, kunskap: undefined }); SIM.setAmount(s, 'flugsvamp', 20);
-    for (let i = 0; i < 20 && SIM.kn(p, 'flugsvamp') === 0; i++) { p.sjuk = undefined; SIM.taRusmedel(s, p, 'flugsvamp'); }
+    Object.assign(p, { sjuk: undefined, syn: undefined, kunskap: undefined }); SIM.setAmount(s, 'torrflugsvamp', 40);
+    for (let i = 0; i < 40 && SIM.kn(p, 'flugsvamp') === 0; i++) { Object.assign(p, { sjuk: undefined, syn: undefined }); SIM.taRusmedel(s, p, 'flugsvamp'); }
     const larde = SIM.kn(p, 'flugsvamp');
-    // den som kan tar aldrig den råa
-    Object.assign(p, { kunskap: { flugsvamp: { v: 1, t: s.now } } }); SIM.setAmount(s, 'torrflugsvamp', 0); SIM.setAmount(s, 'flugsvamp', 5);
-    const kunnigRa = SIM.rusmedelFor(s, p, 'flugsvamp');
+    // ingen tar den råa som rus (steg 16.1.89), varken den som kan eller den som inte kan
+    SIM.setAmount(s, 'torrflugsvamp', 0); SIM.setAmount(s, 'flugsvamp', 5);
+    Object.assign(p, { kunskap: undefined, syn: undefined }); const okunnigRa = SIM.rusmedelFor(s, p, 'flugsvamp');
+    Object.assign(p, { kunskap: { flugsvamp: { v: 1, t: s.now } } }); const kunnigRa = SIM.rusmedelFor(s, p, 'flugsvamp');
     Object.assign(p, { syn: 1 }); const faktor = SIM.rusFaktor(p);
     return [
       [`flugsvampen växer på hösten (${rutor} rutor) men inte i istiden (${rutorIs})`, rutor > 20 && rutorIs === 0],
       ['flugsvampen torkas på torkställningen', SIM.TORKAS.some(r => r.ra === 'flugsvamp' && r.blir === 'torrflugsvamp')],
-      [`rå förgiftar den oftast (${SIM.kortTal(ra.gift * 100)} %)`, ra.gift > 0.6],
-      [`torkad berusar den (ruset ${SIM.kortTal(okunnig.syn)}) och förgiftar den okunnige ibland (${SIM.kortTal(okunnig.gift * 100)} %)`, okunnig.syn > 0.3 && okunnig.gift > 0.1 && okunnig.gift < ra.gift],
+      [`torkad berusar den (ruset ${SIM.kortTal(okunnig.syn)}) och förgiftar den okunnige ibland (${SIM.kortTal(okunnig.gift * 100)} %)`, okunnig.syn > 0.3 && okunnig.gift > 0.1],
       [`den som kan förgiftas sällan (${SIM.kortTal(kunnig.gift * 100)} %)`, kunnig.gift < 0.1],
       [`den förgiftade lär sig (kunskapen ${SIM.kortTal(larde)})`, larde > 0],
-      [`den som kan tar inte den råa (${kunnigRa ?? 'inget'})`, kunnigRa === undefined],
+      [`ingen tar den råa som rus (den okunnige: ${okunnigRa ?? 'inget'}, den som kan: ${kunnigRa ?? 'inget'})`, okunnigRa === undefined && kunnigRa === undefined],
       [`ruset sänker förmågorna (${SIM.kortTal(faktor)})`, faktor < 0.8],
     ];
   },
@@ -147,6 +147,32 @@ SCENARIER.bolmortsol = {
       [`ölet ger det starka humöret (${humor} av 40)`, humor === 40],
       [`den som setts dricka det döms där lagen gäller (efter ${forsok} dygn)`, domd],
       [`ett barn som tycker om öl dricker ${barnetsDryck ?? 'inget'} mot törsten, en vuxen ${vuxnasDryck ?? 'inget'}`, barnetsDryck === 'vatten' && vuxnasDryck === 'ol'],
+    ];
+  },
+};
+
+SCENARIER.torrsvamprus = {
+  text: 'Steg 16.1.89: rusmedlet är den torkade flugsvampen. En by med flugsvamp och torkställning har efter några dygn torkad svamp i förrådet, och den som tar den får syner; den råa tas inte som rus',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s); tandEld(s);
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const t = medBank(s, 'tork');
+    const hang = () => (t.tork ?? []).filter(q => q.k === 'flugsvamp').reduce((a, q) => a + q.n, 0);
+    // svampen hängs upp och tas ner torkad
+    SIM.setAmount(s, 'flugsvamp', 6); vidStack(s, p, 'flugsvamp'); SIM.torka(s, p, 1);
+    const upp = hang();
+    s.now += (SIM.TORK.dygn + 0.5) * SIM.DAY; SIM.touch(s); SIM.torka(s, p, 1);
+    const torr = SIM.amountOf(s, 'torrflugsvamp');
+    // några kvällar i byn: de som tar rusmedlet tar den torkade, och synerna kommer; den råa ligger kvar
+    SIM.setAmount(s, 'flugsvamp', 10); SIM.setAmount(s, 'torrflugsvamp', 20);
+    const rus0 = s.stat?.rus_flugsvamp ?? 0, syn0 = s.stat?.synSedd ?? 0;
+    let raTagen = 0;
+    kor(s, 24 * 8, b => { const r = SIM.amountOf(b, 'flugsvamp'); if (r < 10) { raTagen += 10 - r; SIM.setAmount(b, 'flugsvamp', 10); } });
+    const rus = (s.stat?.rus_flugsvamp ?? 0) - rus0, syn = (s.stat?.synSedd ?? 0) - syn0;
+    return [
+      [`flugsvampen hängs på torkställningen (${upp}) och tas ner torkad (${torr})`, upp > 0 && torr > 0],
+      [`på åtta dygn tar byn den torkade svampen (${rus} doser), och synerna kommer (${syn})`, rus > 0 && syn > 0],
+      [`den råa svampen tas inte som rus (den råa minskade med ${raTagen}, doserna ur den torkade)`, SIM.rusmedelFor(s, p, 'flugsvamp') !== 'flugsvamp'],
     ];
   },
 };
