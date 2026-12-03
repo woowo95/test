@@ -12,6 +12,7 @@ import { forLangtArbete } from '../sim/tider';
 import { utanFardighet } from '../sim/kunna';
 import { utanBruk } from '../sim/behov';
 import { forLangaInstruktioner } from './instruktioner';
+import { ihaligt } from './ihaligt';
 import { MALL, utanForm } from '../sim/folk';
 import { halMin, halVakt, islagt } from '../sim/is';
 import { kyrkaId } from '../sim/egendom';
@@ -68,6 +69,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   const dag = () => ((s.now - START) / DAY).toFixed(1);
   // instruktionerna (steg 16.1.48): CLAUDE.md, ARKITEKTUR.md och TESTER.md är under sina gränser i ord
   for (const f of forLangaInstruktioner()) larm('instruktioner', () => f);
+  // det ihåliga (steg 16.1.49): redskap utan handling, stationer som inte gör något och tekniker som inget låser upp
+  for (const f of ihaligt()) larm('ihaligt', () => f);
   // texterna som skrivs går genom kontrollerna (steg 4.5.1.2), beskrivningarna också genom stilen (steg 4.5.1.4), och en gång per dygn skrivs de som bara visas när man trycker
   const kon = konI(s);
   const settFria = new Set<string>(); // texterna utanför mallarna (loggen, krönikan, notiserna, tankarna, dagboken; steg 12.1.118) kontrolleras en gång var

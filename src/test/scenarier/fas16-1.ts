@@ -17,6 +17,7 @@ import { bortaBerattelse } from '../../ui/borta';
 import { setByn } from '../../ui/lage';
 import { skapad } from '../../ui/utseende';
 import { forLangaInstruktioner, INSTRUKTIONER, ordI } from '../instruktioner';
+import { ihaligt, redskapUtanHandling, REDSKAP_MED_AVSIKT, STATIONER_MED_AVSIKT } from '../ihaligt';
 
 const { createState, living, HOUR } = SIM;
 
@@ -386,6 +387,21 @@ SCENARIER.instruktioner = {
       [`en TESTER.md med 4 001 ord larmar, och bara den (${lang.join('; ')})`, lang.length === 1 && /^TESTER\.md har 4001 ord/.test(lang[0])],
       ['ordräkningen är som wc -w', ordI('  två  ord\n\ttre ') === 3],
       ['källkoden som publiceras tar med TESTER.md och GRANSKNING.md', /'TESTER\.md', 'GRANSKNING\.md'/.test(bygg)],
+    ];
+  },
+};
+
+SCENARIER.ihaligt = {
+  text: 'Steg 16.1.49: vakten för det ihåliga läser registren utan att någon by körs. Den larmar för ett påhittat redskap som ingen handling använder och är tyst för registren som de är; det som har sin verkan genom ett eget system står i registren med skälet.',
+  kor: () => {
+    const nu = ihaligt();
+    const pahittat = redskapUtanHandling({ ...(SIM.SAKER as unknown as Record<string, { redskap?: true; mapp?: string }>), luftskrapa: { redskap: true, mapp: 'Redskap' } });
+    const yxa = redskapUtanHandling({ yxa: { redskap: true, mapp: 'Redskap' } });
+    return [
+      [`registren är utan larm${nu.length ? ': ' + nu.join('; ') : ''}`, nu.length === 0],
+      [`ett påhittat redskap utan handling larmar (${pahittat.join('; ')})`, pahittat.length === 1 && /luftskrapa/.test(pahittat[0])],
+      ['yxan, som fällningen använder, larmar inte', yxa.length === 0],
+      [`varje rad med avsikt har ett skäl (${Object.keys(REDSKAP_MED_AVSIKT).length} redskap, ${Object.keys(STATIONER_MED_AVSIKT).length} stationer)`, Object.values({ ...REDSKAP_MED_AVSIKT, ...STATIONER_MED_AVSIKT }).every(s => s.length > 10)],
     ];
   },
 };
