@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
-import { nyFlikOverst } from '../../ui/rulla';
+import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
 import { PAL } from '../../ikoner';
 import { grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
@@ -357,6 +357,18 @@ SCENARIER.ratthallbar = {
       [`två bärgrötar säger hur länge de håller (${ha}; ${hb}), och en vanlig sak har inget (${SIM.hallerOrd('ved')})`, ha === 'håller 3 år' && hb === 'håller 6 år' && SIM.hallerOrd('ved') === undefined],
       ['förrådets lista skriver hållbarheten efter namnet', /hallerOrd\(q\.k\)/.test(forrad)],
       [`bärgröten och rotgröten har olika färg på innehållet (${PAL[a]?.X} och ${PAL[c]?.X})`, !!PAL[a]?.X && PAL[a].X !== PAL[c]?.X],
+    ];
+  },
+};
+
+SCENARIER.ovanarket = {
+  text: 'Steg 16.1.43: i mobilen syns den valda personen i kartans fria del ovanför arket. Står hen under arkets överkant flyttas kartan en gång så att hen står mitt mellan sidhuvudet och arkets överkant; det blir inte följ-läget',
+  kor: () => {
+    const under = ovanforArket(700, 60, 420), ovan = ovanforArket(200, 60, 420), panel = readFileSync(new URL('../../ui/panel.ts', import.meta.url), 'utf8');
+    return [
+      [`den som står under arket flyttas upp ${under} punkter, till mitt mellan sidhuvudet och arket (${700 - under})`, 700 - under === (60 + 420) / 2],
+      [`den som redan syns flyttas inte (${ovan})`, ovan === 0],
+      ['selectPerson flyttar kartan i mobilen och sätter inte följ-läget', /if \(smal\.matches\) synsOvanArket\(id\);/.test(panel) && !/function synsOvanArket[\s\S]{0,600}ui\.follow/.test(panel)],
     ];
   },
 };

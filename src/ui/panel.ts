@@ -1,5 +1,7 @@
-import { nyFlikOverst } from './rulla';
-import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf, hallerOrd } from '../sim';
+import { nyFlikOverst, ovanforArket } from './rulla';
+import { TS, cam, layout, world } from './scen';
+import { posOf } from './manniskor';
+import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, wornOf, hallerOrd, byId } from '../sim';
 import { iconImg } from '../ikoner';
 import { eld } from './flikar/eld';
 import { forrad } from './flikar/forrad';
@@ -70,7 +72,16 @@ export function visa(id: FlikId) {
   if (ärPersonflik(id)) ui.tab = id; else { ui.hoger = id; if (smal.matches) { ui.selected = undefined; if (!ärRuta(ui.tab)) ui.tab = undefined; } }
   renderPanel(true);
 }
-export function selectPerson(id: number) { ui.selected = id; ui.tab = 'person'; if (smal.matches) ui.hoger = undefined; renderPanel(true); renderPorts(); }
+export function selectPerson(id: number) { ui.selected = id; ui.tab = 'person'; if (smal.matches) ui.hoger = undefined; renderPanel(true); renderPorts(); if (smal.matches) synsOvanArket(id); }
+// i mobilen (steg 16.1.43): den valda flyttas en gång upp i kartans fria del ovanför arket, utan följ-läget
+function synsOvanArket(id: number) {
+  const p = byId(s, id), ark = SIDOR.v.el, karta = document.getElementById('map');
+  if (!p || ark.hidden || !karta) return;
+  const r = karta.getBoundingClientRect(), sc = world.scale.y, q = posOf(p);
+  const y = r.top + r.height / 2 + (q.y * TS - cam.y) * sc, topp = parseFloat(getComputedStyle(document.body).getPropertyValue('--topp')) || 0;
+  const dy = ovanforArket(y, topp, ark.getBoundingClientRect().top);
+  if (dy) { cam.y += dy / sc; layout(); }
+}
 // rutan stängs: personens panel står kvar om en person är vald
 export function stangRuta() { ui.tab = ui.selected !== undefined ? 'person' : undefined; }
 export function stang(sida: 'v' | 'h' | 'r') {
