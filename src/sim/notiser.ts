@@ -42,6 +42,7 @@ export const NOTISER: Record<string, { slag: NotisSlag; rubrik: string; vikt: nu
   blodsteg: { slag: 'fara', rubrik: 'Svag av blodförlusten', vikt: 2 },
   blodigen: { slag: 'fara', rubrik: 'Såret blöder igen', vikt: 2 },
   blodstopp: { slag: 'folk', rubrik: 'Blödningen stoppad', vikt: 1 },
+  ambete: { slag: 'folk', rubrik: 'Ett nytt ämbete', vikt: 1 }, // någon fick en post (steg 16.1.129, nyMinister i rost.ts)
   svimmat: { slag: 'fara', rubrik: 'Medvetslös', vikt: 3 },
   infborjar: { slag: 'fara', rubrik: 'En infektion börjar', vikt: 2 },
   infborta: { slag: 'folk', rubrik: 'Infektionen är borta', vikt: 1 },

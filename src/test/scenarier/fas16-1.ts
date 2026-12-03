@@ -982,3 +982,43 @@ SCENARIER.siare = {
     ];
   },
 };
+
+SCENARIER.nyminister = {
+  text: 'Steg 16.1.129: den som får ett ämbete blir stolt, och det står i krönikan under Styre och som en notis. Samma sak när byn röstar fram en förvaltare, när ledaren vid Envälde utser en minister och när någon får posten efter en provning',
+  kor: () => {
+    const fick = (s: SIM.State, q: SIM.Person, n0: number, nn0: number) => {
+      const kron = (s.hist?.kronika ?? []).slice(n0).filter(k => k[2] === 'ledare' && k[1].includes(q.name));
+      const notis = JSON.stringify(s.notiser ?? {}).length > nn0 && JSON.stringify(s.notiser ?? {}).includes('ambete');
+      return { tanke: SIM.harTanke(q, ['fickPost'], s.now), kron: kron.length > 0, notis, text: kron[0]?.[1] ?? '–' };
+    };
+    // omröstningen
+    const s = SIM.cloneState(testBy(10)), v = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const q = v[0]!; s.notiser = undefined;
+    let n0 = s.hist?.kronika.length ?? 0;
+    SIM.FRAGOR.minister.gor(s, { post: 'forvaltare', id: q.id, namn: q.name }, q);
+    const rost = fick(s, q, n0, 2);
+    // provningen
+    const k = v[1]!; s.notiser = undefined; n0 = s.hist?.kronika.length ?? 0;
+    SIM.FRAGOR.provning.gor(s, { post: 'forvaltare', id: q.id, namn: q.name, kand: k.id, kandNamn: k.name }, k);
+    const prov = fick(s, k, n0, 2);
+    // Envälde: ledaren utser
+    const e = SIM.cloneState(testBy(10)); e.seder.v.rang = 1; e.notiser = undefined;
+    const st = SIM.styreAv(e); st.ministrar = {};
+    const n1 = e.hist?.kronika.length ?? 0;
+    SIM.seOverMinistrar(e);
+    const utsedd = Object.values(st.ministrar ?? {}).map(id => SIM.byId(e, id)).filter((x): x is SIM.Person => !!x);
+    const env = utsedd[0] ? fick(e, utsedd[0], n1, 2) : undefined;
+    // den nya ministern pratar om det (fickPost i NYSS): i tjugo samtal kommer lagarna upp
+    const p = SIM.cloneState(testBy(10)), ny = SIM.living(p).find(x => SIM.ageOf(x, p.now) >= SIM.ALDER.vuxen)!, med = SIM.living(p).find(x => x !== ny)!;
+    for (const x of [ny, med]) x.thoughts = [];
+    SIM.tanke(ny, 'fickPost', p.now, { post: 'förvaltare' });
+    const amnen = new Set<string>();
+    for (let m = 0; m < 20; m++) { p.now += SIM.MIN; SIM.samtalBorjar(); SIM.samtalAmne(p, ny, med, 'småprat'); if (ny.prat) amnen.add(ny.prat.k); }
+    return [
+      [`byn röstar fram ${q.name} till förvaltare: tanken ${rost.tanke}, krönikan "${rost.text}", notisen ${rost.notis}`, rost.tanke && rost.kron && rost.notis],
+      [`efter provningen får ${k.name} posten: tanken ${prov.tanke}, krönikan "${prov.text}", notisen ${prov.notis}`, prov.tanke && prov.kron && prov.notis],
+      [`vid Envälde utser ledaren ${utsedd.map(x => x.name).join(', ') || 'ingen'}: tanken ${env?.tanke}, krönikan "${env?.text}", notisen ${env?.notis}`, !!env && env.tanke && env.kron && env.notis],
+      [`den nya ministern pratar om lagarna (${[...amnen].join(' ')})`, amnen.has('lagar')],
+    ];
+  },
+};

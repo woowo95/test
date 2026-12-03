@@ -3555,7 +3555,7 @@ const NYSS: [AmneId, (s: State, p: Person) => string | undefined][] = [
   ['tro', (s, p) => harTanke(p, ['badBon', 'hordeKvade', 'hordeSorgkvade', 'lasteHeliga', 'gavTron', 'tackade', 'halsadeElden', 'badForFodd', 'synGlad', 'synRadd'], s.now) ? '' : undefined],
   ['skord', (s, p) => harTanke(p, ['godSkord', 'missvaxt'], s.now) ? '' : undefined],
   ['fest', (s, p) => harTanke(p, ['gastabud', 'dansade', 'lyssnade', 'sagMatch', 'uppträdde'], s.now) ? '' : undefined],
-  ['lagar', (s, p) => harTanke(p, ['orattvisLag', 'straffad', 'frikandes', 'forloradePost'], s.now) ? '' : undefined],
+  ['lagar', (s, p) => harTanke(p, ['orattvisLag', 'straffad', 'frikandes', 'forloradePost', 'fickPost'], s.now) ? '' : undefined],
   ['resor', (s, p) => { const q = nara(s, p).find(x => x.ute !== undefined); return q ? q.name : harTanke(p, ['komHem', 'sagStort'], s.now) ? '' : undefined; }],
   // järnet (steg 15.2.1): hen var med vid en blåsning som gav järn eller smidde något av järn, var med när byn sänkte något i
   // myren (det som sänktes), eller var med vid en kolning; tiden står i p.liv (livet i folk.ts)
