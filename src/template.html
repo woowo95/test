@@ -167,9 +167,9 @@ body.hOppen .ports { right: calc(var(--stenar) + 14px + min(360px, 100vw - var(-
 .grafvisa { stroke: var(--fg); stroke-width: 1; stroke-dasharray: 2 2; } /* där man tryckt (steg 9.2.8) */
 .grafforkl { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; margin-top: 2px; } .grafforkl b { font-variant-numeric: tabular-nums; }
 .grafaxlar { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); }
-.grafram { position: relative; padding-top: 12px; } /* det största värdet står i en egen rad ovanför ritytan (steg 16.1.44) */
-.grafmax { position: absolute; left: 2px; top: 0; font-size: 11px; color: var(--muted); pointer-events: none; }
-.grafnoll { position: absolute; left: 2px; bottom: 1px; font-size: 11px; color: var(--muted); pointer-events: none; } /* axeln har 0 nere (steg 11.1.37) */
+.grafram { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 4px; } /* talen på y-axeln i en egen spalt bredvid ritytan (steg 16.1.104) */
+.graftal { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; margin-top: 4px; font-size: 11px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; } /* det största värdet överst, 0 nederst (steg 11.1.37) */
+.grafram .grafaxlar { grid-column: 2; } /* tidsraden börjar under ritytan */
 .greppa { display: none; } /* greppet överst i arket syns bara på en liten skärm (steg 5.3.7) */
 .panel > .stang { position: absolute; top: 14px; right: 12px; z-index: 1; width: 26px; height: 26px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
 .panel > .stang:hover { color: var(--fg); }

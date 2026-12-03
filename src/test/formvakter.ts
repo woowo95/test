@@ -71,6 +71,11 @@ export const FORM_MATA = `({ pal, form, flik, mobil, topp }) => {
       else if (A.r - bb.right > 1 || bb.left - A.l > 1) larm('overlapp', knappar[i], 'namnet är ' + Math.round(A.r - A.l) + ' punkter brett och knappen ' + Math.round(bb.width));
       for (let j = i + 1; j < knappar.length; j++) { if (knappar[i].contains(knappar[j]) || knappar[j].contains(knappar[i])) continue; const B = ytor[j], w = Math.min(A.r, B.r) - Math.max(A.l, B.l), h = Math.min(A.b, B.b) - Math.max(A.t, B.t); if (w > 1 && h > 1) larm('overlapp', knappar[j], 'ligger ' + Math.round(w) + ' × ' + Math.round(h) + ' punkter över ' + namn(knappar[i])); }
     }
+    // talen på grafens y-axel ligger inte över ritytan (steg 16.1.104)
+    for (const ram of pan.querySelectorAll('.grafram')) {
+      const yt = ram.querySelector('.grafyta'); if (!yt) continue; const Y = yt.getBoundingClientRect();
+      for (const tal of ram.querySelectorAll('.grafmax, .grafnoll')) { const T = tal.getBoundingClientRect(), w = Math.min(T.right, Y.right) - Math.max(T.left, Y.left), h = Math.min(T.bottom, Y.bottom) - Math.max(T.top, Y.top); if (w > 1 && h > 1) larm('overlapp', tal, 'talet ' + tal.textContent + ' ligger över grafens rityta'); }
+    }
     for (const el of alla) {
       const c = getComputedStyle(el), r = el.getBoundingClientRect(), egenText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
       // text som sticker ut eller klipps

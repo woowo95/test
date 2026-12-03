@@ -135,9 +135,9 @@ export function grafHtml(id: string, forsta = false) {
   return `<div class="graf" data-graf="${id}"${id === 'rik' ? ` data-rikvy="${rikVal.vy}"` : ''}>
     <div class="grafhuvud">${g.forkl ? `<span class="grafnamn klick falla" ${fallUt(`graf-${id}`)}>${g.namn}</span>` : `<span class="grafnamn">${g.namn}</span>`}${serier.length === 1 ? `<span class="grafserie">${sist(serier[0])}</span>` : ''}</div>
     ${g.forkl ? hjalpText(`graf-${id}`, `<p class="muted small">${esc(g.forkl)}</p>`) : ''}${g.topp?.() ?? ''}
-    <div class="grafram"><span class="grafmax">${talTxt(g, max)}</span><span class="grafnoll">0</span><svg class="grafyta dra" viewBox="0 0 ${B} ${H}" preserveAspectRatio="none" role="img" aria-label="${g.namn} från ${tidNamn(fran)} till nu">
-      <line x1="0" y1="${H - 0.5}" x2="${B}" y2="${H - 0.5}" class="grafaxel" vector-effect="non-scaling-stroke"/>${linjer}${strek}</svg></div>
-    <div class="grafaxlar"><span>${tidNamn(fran)}</span><span class="muted">${visa !== undefined ? tidNamn(visa) : forsta ? 'tryck eller dra för värdet' : ''}</span><span>nu</span></div>
+    <div class="grafram"><div class="graftal"><span class="grafmax">${talTxt(g, max)}</span><span class="grafnoll">0</span></div><svg class="grafyta dra" viewBox="0 0 ${B} ${H}" preserveAspectRatio="none" role="img" aria-label="${g.namn} från ${tidNamn(fran)} till nu">
+      <line x1="0" y1="${H - 0.5}" x2="${B}" y2="${H - 0.5}" class="grafaxel" vector-effect="non-scaling-stroke"/>${linjer}${strek}</svg>
+    <div class="grafaxlar"><span>${tidNamn(fran)}</span><span class="muted">${visa !== undefined ? tidNamn(visa) : forsta ? 'tryck eller dra för värdet' : ''}</span><span>nu</span></div></div>
     <div class="grafforkl">${forklaring}</div>
   </div>`;
 }
