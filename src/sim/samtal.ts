@@ -15,6 +15,7 @@ import { share } from './minne';
 import { askForGift } from './behov';
 import { ACTS } from './handlingar';
 import { balans } from './balans';
+import { trangselVid } from './trangsel';
 import { RELT, arArke, arBast, arMentor, arRivaler, minnsRel, skiljGrans } from './relationer';
 import { tankePa } from './teknik';
 import { lonTankbar } from './lon';
@@ -130,16 +131,22 @@ export function samtalMed(s: State, p: Person) {
     && Math.hypot(q.x - t.tx, q.y - t.ty) < SAMTAL.sokR);
   if (!kand.length) return;
   const q = pickViktat(s, kand, kand.map(b => valVikt(s, p, b)), 'samtal', p);
-  const upptagen = (x: number, y: number) => living(s).some(o => o !== p && o !== q && Math.hypot(o.x - x, o.y - y) < SAMTAL.isar * 0.6);
+  // platsen bredvid q (steg 16.1.1): bland de åtta vinklarna den med minst trängsel (trangselVid, utan p och q), vid lika den första.
+  // Står någon annan inom TRANGSEL.isar på alla, blir p kvar på platsen glesPlats valt, som när ingen fanns att prata med
+  const andra = living(s).filter(o => o !== p && o !== q);
   const a0 = Math.atan2(p.y - q.y, p.x - q.x);
+  let bast: { x: number; y: number } | undefined, bv = Infinity;
   for (let k = 0; k < 8; k++) {
     const ang = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 4, x = q.x + Math.cos(ang) * SAMTAL.isar, y = q.y + Math.sin(ang) * SAMTAL.isar;
-    if (blocked(s, x, y) || stationAt(s, x, y) || sittAt(s, x, y) || upptagen(x, y)) continue;
-    t.tx = x; t.ty = y; t.med = q.id;
-    if (q.task!.act === 'samtal') q.task!.med = p.id;
-    count(s, 'samtal bredvid');
-    return;
+    if (blocked(s, x, y) || stationAt(s, x, y) || sittAt(s, x, y)) continue;
+    const v = trangselVid(andra, { x, y });
+    if (v < bv) { bv = v; bast = { x, y }; }
+    if (v === 0) break;
   }
+  if (!bast || bv > 0) return;
+  t.tx = bast.x; t.ty = bast.y; t.med = q.id;
+  if (q.task!.act === 'samtal') q.task!.med = p.id;
+  count(s, 'samtal bredvid');
 }
 // samtalet är slut (steg 4.5.6.7): man går ett par rutor bort från den man pratat med, åt var sitt håll, och står där en stund
 // innan man väljer något annat. true = så blev det
