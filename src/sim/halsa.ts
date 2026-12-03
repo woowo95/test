@@ -230,7 +230,7 @@ const SKADA: Record<SkadaTyp, SkadaDef> = SKADOR;
 // en skada: del, typ, grad (0–1, sjunker när den läker) och blödningen kvar (1 = som nyss, 0 = levrad).
 // f = ett förband av mossa ligger på, inf = infektionen (0–1; vid 1 dör man), ren = rengjord till den tiden (steg 2.5.2)
 export interface Men { d: Kroppsdel; fel: number; ont: number }
-export interface Skada { fg?: 1; /* förbandet är gammalt och håller inte längre (steg 15.1.102, satt av halsaSteg) */ tr?: number; /* den som trycker på såret (steg 15.1.101) */ n?: number; /* bisticken: antalet stick på delen (steg 10.10.22) */ fT?: number; rh?: 1 | 2; /* rena händer, 2 = tvättade med tvål (steg 12.4.12) */ vardare?: number; d: Kroppsdel; k: SkadaTyp; g: number; b: number; g0?: number; f?: 1 | 2 | 3; inf?: number; ren?: number; fast?: 1; salva?: number; av?: number; sydd?: 1; drog?: number; infNotis?: number; oppet?: 1; satt?: 1; snett?: 1; t0?: number; spala?: 1; gled?: 1 /* benet gled utan spjäla (steg B.36) */; smuts?: 1 /* vapnet eller käften var blodig (steg 15.1.105) */; mot?: number; r?: number /* motståndet mot infektionen och infektionens takt (steg 15.1.106) */; o?: Dodsorsak /* dödsorsaken: det som gav såret (steg 15.1.108) */; a?: Act; ar?: number /* olyckan: det hen gjorde när den hände och uppgiftens ref (steg 15.2.3) */ } // benbrottet: öppet, satt (9.5.28) eller snett läkt (steg 9.5.27) // drog = vapnet drogs ut och såret blöder mer till den tiden (steg 9.5.21) // f: 1 mossa, 2 en remsa (steg 9.5.15); av = avsnört sedan den tiden, sydd = såret är sytt // salva = läkesalvan på såret, med salvans kvalitet (steg 9.5.10) // fast = ett spjut sitter kvar i såret (steg 3.7.7)
+export interface Skada { fg?: 1; /* förbandet är gammalt och håller inte längre (steg 15.1.102, satt av halsaSteg) */ tr?: number; /* den som trycker på såret (steg 15.1.101) */ n?: number; /* bisticken: antalet stick på delen (steg 10.10.22) */ fT?: number; rh?: 1 | 2; /* rena händer, 2 = tvättade med tvål (steg 12.4.12) */ vardare?: number; d: Kroppsdel; k: SkadaTyp; g: number; b: number; g0?: number; f?: 1 | 2 | 3; inf?: number; ren?: number; fast?: 1; salva?: number; av?: number; sydd?: 1; drog?: number; infNotis?: number; oppet?: 1; satt?: 1; snett?: 1; t0?: number; spala?: 1; gled?: 1 /* benet gled utan spjäla (steg B.36) */; smuts?: 1 /* vapnet eller käften var blodig (steg 15.1.105) */; mot?: number; r?: number /* motståndet mot infektionen och infektionens takt (steg 15.1.106) */; o?: Dodsorsak /* dödsorsaken: det som gav såret (steg 15.1.108) */; a?: Act; ar?: number /* olyckan: det hen gjorde när den hände och uppgiftens ref (steg 15.2.3) */; l?: string /* olyckan kom av läget, en rad i OLYCKOR_LAGE (steg 16.1.65) */ } // benbrottet: öppet, satt (9.5.28) eller snett läkt (steg 9.5.27) // drog = vapnet drogs ut och såret blöder mer till den tiden (steg 9.5.21) // f: 1 mossa, 2 en remsa (steg 9.5.15); av = avsnört sedan den tiden, sydd = såret är sytt // salva = läkesalvan på såret, med salvans kvalitet (steg 9.5.10) // fast = ett spjut sitter kvar i såret (steg 3.7.7)
 const oppet = (w: Skada) => SKADA[w.k].blod > 0; // ett öppet sår (inte ett benbrott)
 export const harOppnaSar = (p: Person) => (p.skador ?? []).some(oppet); // näringen går åt till läkningen (steg 15.1.209)
 
@@ -261,7 +261,7 @@ export const OLYCKOR: Partial<Record<Act, OlyckaDef>> = {
   // bisticken vid kupan (steg 10.10.22): BIN.stick stick i timmen för den ovana vid ett fullt bo, gånger honungen i kupan
   // fler olyckor (steg 12.1.141): sparken av ett stort tamdjur (djurets spark i TAMDJUR) och brännskadan vid smedjan
   mjolka: SPARK, klippa: SPARK, valla: SPARK, mata: SPARK,
-  blasa: SMEDJA, smida: SMEDJA, jarnhjalm: SMEDJA, ringbrynja: SMEDJA, spanne: SMEDJA,
+  blasa: SMEDJA, smida: SMEDJA, smida_pilar: SMEDJA, jarnhjalm: SMEDJA, ringbrynja: SMEDJA, spanne: SMEDJA,
   skatta: { get risk() { return skattaRisk ?? BIN.stick; }, set risk(v: number) { skattaRisk = v; }, typer: ['bistick'], delar: [...HANDER, ...ARMAR, 'huvud'], min: 1, max: 1, dod: 'bistick', nar: 'vid bikupan', fardighet: 'skotsel', get lugnar() { return { fackla: BIN.rok }; }, riskAv: (s, p) => { const t = kupor(s).find(q => q.id === p.task?.ref); return t?.bi ? t.bi / BIN.rymmer : 0; }, bistick: true },
 };
 // bina sticker den som arbetar vid ett bo (steg 10.10.22): risken per timme (rad = olyckans rad, storlek = boets storlek gånger det
@@ -406,9 +406,10 @@ export const blodSyns = (p: Person) => blodSteg(p) >= 1 ? Math.min(3, blodSteg(p
 // orsaken till döden av ett sår (steg 15.1.108, Döden): vid blödningen det sår som blöder mest (annars det största), vid
 // kallbranden det mest infekterade. die (liv.ts) skriver orsaken efter sättet ("av blodförlust efter rövarnas anfall")
 const sarBlod = (w: Skada) => SKADA[w.k].blod * w.g * w.b * (w.fast ? HALSA.fastPlugg : 1) * (w.drog !== undefined ? HALSA.draBlod : 1);
-export function sarOrsak(p: Person, satt: Dodsorsak): Dodsorsak | undefined { return sarDod(p, satt)?.o; }
-// såret som tog livet av p (sättet satt är blodförlust eller kallbrand), eller inget
+export function sarOrsak(p: Person, satt: Dodsorsak): Dodsorsak | undefined { return satt === 'olycka' ? undefined : sarDod(p, satt)?.o; }
+// såret som tog livet av p (sättet satt är blodförlust eller kallbrand, eller olyckan som dödade direkt), eller inget
 export function sarDod(p: Person, satt: Dodsorsak): Skada | undefined {
+  if (satt === 'olycka') { const sar = (p.skador ?? []).filter(w => w.o === 'olycka' && DEL[w.d].livsviktig); return sar.length ? sar.reduce((a, w) => w.g > a.g ? w : a) : undefined; } // olyckan som dödade direkt (steg 16.1.65)
   const sar = p.skador ?? [];
   if (!sar.length || (satt !== 'blod' && satt !== 'kallbrand')) return undefined;
   const mest = (f: (w: Skada) => number) => sar.reduce((a, w) => f(w) > f(a) ? w : a);
@@ -488,21 +489,23 @@ export const FORMAGOR = {
 // ---------- varje steg ----------
 // en ny skada: loggen, byns räknare, rädsla för platsen och att arbetet avbryts. Returnerar dödsorsaken om den dödar direkt
 // hen i texten om när det hände: efter ett verb som slog eller straffade är den skadade föremålet (honom), annars subjektet (han)
-const narOm = (nar: string, p: Person) => nar.replace(/(slog|straffade|sparkade) hen\b/, (_m, v: string) => `${v} ${honom(p)}`).replace(/\bhen\b/g, han(p));
+export const narOm = (nar: string, p: Person) => nar.replace(/(slog|straffade|sparkade) hen\b/, (_m, v: string) => `${v} ${honom(p)}`).replace(/\bhen\b/g, han(p));
 // riktning: hållet slaget gick, dit blodet stänker (steg B.67)
 // iStrid: såret kom i en strid, där striden själv avgör om delen huggs av (olyckshugget i strid.ts, steg 12.1.82)
-// det hen gjorde när olyckan hände, sparat på såret (steg 15.2.3): krönikan säger det om hen dör av såret
-const olyckaAkt = (p: Person, dod: Dodsorsak) => dod === 'olycka' && p.task ? { a: p.task.act, ...(p.task.ref !== undefined ? { ar: p.task.ref } : {}) } : {};
-export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number, dod: Dodsorsak, nar: string, iStrid = false, riktning?: number): Dodsorsak | undefined {
+// varifrån olyckan kom, sparat på såret (steg 15.2.3, 16.1.65): handlingen hen gjorde (kalla = true, en rad i OLYCKOR) eller läget
+// (kalla = radens namn i OLYCKOR_LAGE). Krönikan säger det om hen dör av såret
+type Kalla = true | string | undefined;
+const olyckaAkt = (p: Person, kalla: Kalla) => kalla === true ? (p.task ? { a: p.task.act, ...(p.task.ref !== undefined ? { ar: p.task.ref } : {}) } : {}) : kalla ? { l: kalla } : {};
+export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number, dod: Dodsorsak, nar: string, iStrid = false, riktning?: number, kalla?: Kalla): Dodsorsak | undefined {
   d = finDel(s, p, d, k);
   if (p.saknas?.includes(d)) d = (DEL[d].under as Kroppsdel | undefined) ?? 'bal'; // delen finns inte längre
   // en skråma där det redan finns ett likadant öppet sår gör det såret värre, och det blöder igen (steg B.10)
   p.skador ??= [];
   const gammalt = g < HALSA.skrama && k !== 'benbrott' && k !== 'bistick' ? p.skador.find(w => w.d === d && w.k === k && !w.f && w.inf === undefined && !w.fast && w.av === undefined) : undefined;
-  if (gammalt) { const var0 = arStort(gammalt); gammalt.g = Math.min(1, gammalt.g + g); gammalt.g0 = Math.max(gammalt.g0 ?? 0, gammalt.g); gammalt.o = dod; delete gammalt.a; delete gammalt.ar; Object.assign(gammalt, olyckaAkt(p, dod)); if (SKADA[k].blod > 0) gammalt.b = 1; if (!var0 && arStort(gammalt)) count(s, 'storaSar'); } // såret som blev värre får den nya orsaken (steg 15.1.108)
-  else { p.skador.push({ d, k, g, b: SKADA[k].blod > 0 ? 1 : 0, g0: g, o: dod, ...(k === 'benbrott' ? { t0: s.now } : {}), ...olyckaAkt(p, dod) }); if (g >= HALSA.storSar && SKADA[k].blod > 0) count(s, 'storaSar'); } // byn minns att den haft ett stort sår: nålens förrådsmål (steg 15.1.195)
+  if (gammalt) { const var0 = arStort(gammalt); gammalt.g = Math.min(1, gammalt.g + g); gammalt.g0 = Math.max(gammalt.g0 ?? 0, gammalt.g); gammalt.o = dod; delete gammalt.a; delete gammalt.ar; delete gammalt.l; Object.assign(gammalt, olyckaAkt(p, kalla)); if (SKADA[k].blod > 0) gammalt.b = 1; if (!var0 && arStort(gammalt)) count(s, 'storaSar'); } // såret som blev värre får den nya orsaken (steg 15.1.108)
+  else { p.skador.push({ d, k, g, b: SKADA[k].blod > 0 ? 1 : 0, g0: g, o: dod, ...(k === 'benbrott' ? { t0: s.now } : {}), ...olyckaAkt(p, kalla) }); if (g >= HALSA.storSar && SKADA[k].blod > 0) count(s, 'storaSar'); } // byn minns att den haft ett stort sår: nålens förrådsmål (steg 15.1.195)
   // ett öppet benbrott är ett stort sår dessutom (steg 9.5.27)
-  if (k === 'benbrott' && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.oppetBrott) { p.skador[p.skador.length - 1].oppet = 1; p.skador.push({ d, k: 'skarsar', g: Math.max(HALSA.storSar, g), b: 1, g0: Math.max(HALSA.storSar, g), o: dod }); count(s, 'storaSar'); } // såret är stort också efter steg 15.1.195, som läser g0
+  if (k === 'benbrott' && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.oppetBrott) { p.skador[p.skador.length - 1].oppet = 1; p.skador.push({ d, k: 'skarsar', g: Math.max(HALSA.storSar, g), b: 1, g0: Math.max(HALSA.storSar, g), o: dod, ...olyckaAkt(p, kalla) }); count(s, 'storaSar'); } // såret är stort också efter steg 15.1.195, som läser g0
   uppdateraSinnen(p);
   if (SKADA[k].blod > 0 && g >= HALSA.vardFel) { p.ropT = s.now; nyttILarmet(s); } // den skadade ropar på hjälp (steg 9.5.16), och rollerna vid larmet väljs om (steg 9.5.19)
   if (!iStrid && (k === 'skarsar' || k === 'bett') && DEL[d].ute && g >= HALSA.forloraGrad && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.forloraChans) forlora(s, p, d, k === 'bett' ? 'bets av' : 'höggs av');
@@ -585,24 +588,24 @@ function olyckaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undefined {
   const t = p.task, o = t && t.phase === 'do' ? OLYCKOR[t.act] : undefined;
   if (o?.bistick) { binStick(s, p, dtSec, o.riskAv ? o.riskAv(s, p) : 1, o); return undefined; } // bisticken (steg 10.10.22)
   if (o) {
-    const pd = ACTS[t!.act], dod = olycka(s, p, dtSec, o, o.fardighet ?? pd.arbete ?? pd.fardighet ?? (pd.hantverk ? 'hantverk' : undefined), o.riskAv ? o.riskAv(s, p) : 1);
+    const pd = ACTS[t!.act], dod = olycka(s, p, dtSec, o, o.fardighet ?? pd.arbete ?? pd.fardighet ?? (pd.hantverk ? 'hantverk' : undefined), o.riskAv ? o.riskAv(s, p) : 1, true);
     if (dod) return dod;
   }
   for (const k in OLYCKOR_LAGE) {
     const l = OLYCKOR_LAGE[k]!, av = l.lage!(s, p);
     if (av <= 0) continue;
-    const dod = olycka(s, p, dtSec, l, l.fardighet, av);
+    const dod = olycka(s, p, dtSec, l, l.fardighet, av, k);
     if (dod) return dod;
   }
   return undefined;
 }
-// risken per tid för en rad, sänkt av färdigheten sk, smidigheten och redskapen som lugnar, gånger av
-function olycka(s: State, p: Person, dtSec: number, o: OlyckaDef, sk: Skill | undefined, av: number): Dodsorsak | undefined {
+// risken per tid för en rad, sänkt av färdigheten sk, smidigheten och redskapen som lugnar, gånger av; kalla = varifrån olyckan kom
+function olycka(s: State, p: Person, dtSec: number, o: OlyckaDef, sk: Skill | undefined, av: number, kalla: Kalla): Dodsorsak | undefined {
   const t = p.task, lugn = t?.tool && o.lugnar?.[t.tool] !== undefined ? o.lugnar[t.tool] : 1;
   if (!chance(s, o.risk * (1 - (sk ? p.skill[sk] : 0) / HALSA.skicklig) * (1 - HALSA.smidig * franMitt(p, 'smidighet', s.now)) * lugn * av / HOUR_S, dtSec, 'halsa', p)) return undefined;
   const k = pick(s, o.typer, 'halsa', p), d = pick(s, o.delar, 'halsa', p), u = rnd(s, 'halsa', p);
   count(s, 'olyckor'); // skadorna i arbetet (de i slagsmål och straff räknas inte här)
-  return skada(s, p, d, k, o.min + u * u * (o.max - o.min), o.dod, o.nar);
+  return skada(s, p, d, k, o.min + u * u * (o.max - o.min), o.dod, o.nar, false, undefined, kalla);
 }
 // kroppen varje steg (healthStep i steg.ts): olyckor, blödningen, läkningen och blodet som kommer tillbaka.
 // Returnerar dödsorsaken om personen dog

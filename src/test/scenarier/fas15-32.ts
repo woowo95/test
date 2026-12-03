@@ -108,28 +108,56 @@ SCENARIER.jarnkronika = {
   },
 };
 
-// olyckan säger vad hen gjorde (steg 15.2.3)
+// olyckan säger vad hen gjorde (steg 15.2.3, 16.1.65)
 SCENARIER.olyckstext = {
-  text: 'Steg 15.2.3: krönikan skriver vad den döda gjorde när olyckan hände ("dog i en olycka när hon smidde") vid ugnen, smedjan, milan, myren och djuren, ur handlingen som pågick; den som dör av ett sår efter olyckan får det hen gjorde när olyckan hände, inte det hen gör när hen dör',
+  text: 'Steg 15.2.3 och 16.1.65: krönikan skriver vad den döda gjorde när olyckan hände ("dog i en olycka när hon smidde") vid ugnen, smedjan, milan, myren och djuren, ur såret efter olyckan; bara när olyckan kom av handlingen. Smeden som smider pilar bränner sig vid smedjan, och den som dör av brännskadan får "när hon smidde pilar"; den som faller av vagnen på en tur efter torv får vagnens text, inte myrens',
   kor: () => {
     const fall: [string, string, RegExp][] = [['blasa', 'blasterugn', /blåste järn vid ugnen/], ['smida', 'smedja', /smidde/], ['kola', 'kolmila', /kolade vid milan/], ['passa', 'blasterugn', /trampade bälgen vid ugnen/], ['passa', 'kolmila', /såg till milan/], ['torv', '', /grävde torv i myren/], ['mjolka', '', /mjölkade djuren/]];
     const ut: [string, boolean][] = [];
+    const ny = () => { const s = SIM.createState(2, START); return { s, p: SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)! }; };
+    const krona = (s: SIM.State) => (s.hist?.kronika ?? []).filter(r => r[2] === 'k_dog').pop()?.[1] ?? '';
+    // texterna: ett dödligt sår av handlingen (som olyckan per tid ger det)
     for (const [act, st, re] of fall) {
-      const s = SIM.createState(2, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
-      const ref = st ? medBank(s, st).id : undefined;
+      const { s, p } = ny(), ref = st ? medBank(s, st).id : undefined;
       p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '', ...(ref !== undefined ? { ref } : {}) } as SIM.Task;
-      SIM.die(s, p, 'olycka');
-      const rad = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_dog').pop()?.[1] ?? '';
+      SIM.die(s, p, SIM.skada(s, p, 'bal', 'krossar', 1, 'olycka', '', false, undefined, true)!);
+      const rad = krona(s);
       ut.push([`${act}${st ? ' vid ' + st : ''}: ${rad}`, re.test(rad) && !/[{}]|undefined/.test(rad)]);
     }
+    // smeden som smider pilar: olyckan per tid vid smedjan ger en brännskada, och hen dör av den när den blir infekterad
+    const rad = SIM.OLYCKOR.smida_pilar, risk0 = rad?.risk ?? 0;
+    const a = ny(), t = medBank(a.s, 'smedja');
+    a.p.task = { act: 'smida_pilar', phase: 'do', tx: t.x, ty: t.y, until: a.s.now + SIM.HOUR, carry: 0, why: '', ref: t.id } as SIM.Task;
+    if (rad) rad.risk = 1e6;
+    try { SIM.halsaSteg(a.s, a.p, 60); } finally { if (rad) rad.risk = risk0; }
+    const bran = (a.p.skador ?? []).find(w => w.k === 'brannskada');
+    a.p.task = { act: 'vila', phase: 'do', tx: a.p.x, ty: a.p.y, until: a.s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    if (bran) bran.inf = 1;
+    a.s.now += SIM.HOUR; SIM.die(a.s, a.p, 'kallbrand');
+    const smed = krona(a.s);
+    // fallet från vagnen under en tur efter torv: läget, inte handlingen
+    const v = SIM.OLYCKOR_LAGE.vagn!, v0 = { risk: v.risk, lage: v.lage, delar: v.delar, min: v.min };
+    const b = ny();
+    b.p.task = { act: 'torv', phase: 'go', tx: b.p.x + 5, ty: b.p.y, until: b.s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    Object.assign(v, { risk: 1e6, lage: () => 1, delar: ['huvud'], min: 1 });
+    let dod: SIM.Dodsorsak | undefined;
+    try { dod = SIM.halsaSteg(b.s, b.p, 60); } finally { Object.assign(v, v0); }
+    if (dod) SIM.die(b.s, b.p, dod);
+    const vagn = krona(b.s);
     // döden av ett sår efter en olycka vid smedjan: det hen gjorde då, inte det hen gör nu
-    const s = SIM.createState(2, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
-    p.task = { act: 'smida', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
-    SIM.skada(s, p, 'bal', 'brannskada', 0.9, 'olycka', 'vid smedjan');
-    p.task = { act: 'vila', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
-    s.now += SIM.HOUR; SIM.die(s, p, 'blod');
-    const sar = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_dog').pop()?.[1] ?? '';
-    return [...ut, [`döden av såret efter olyckan säger smidet (${sar})`, /smidde/.test(sar) && /olycka/.test(sar)]];
+    const c = ny();
+    c.p.task = { act: 'smida', phase: 'do', tx: c.p.x, ty: c.p.y, until: c.s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    SIM.skada(c.s, c.p, 'bal', 'brannskada', 0.9, 'olycka', 'vid smedjan', false, undefined, true);
+    c.p.task = { act: 'vila', phase: 'do', tx: c.p.x, ty: c.p.y, until: c.s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    c.s.now += SIM.HOUR; SIM.die(c.s, c.p, 'blod');
+    const sar = krona(c.s);
+    return [...ut,
+      [`smida_pilar har smedjans olycka`, SIM.OLYCKOR.smida_pilar === SIM.OLYCKOR.smida],
+      [`smeden som smider pilar brände sig och dog av det: "${smed}"`, !!bran && /smidde pilar/.test(smed)],
+      [`den som föll av vagnen på väg efter torv får vagnens text: "${vagn}"`, dod === 'olycka' && /vagnen/.test(vagn) && !/myren/.test(vagn)],
+      [`döden av såret efter olyckan säger smidet (${sar})`, /smidde/.test(sar) && /olycka/.test(sar)],
+      ['avliva, slåtter och hage har ingen olyckstext (de har ingen olycka)', !['avliva', 'slatter', 'hage'].some(k => SIM.OLYCKOR[k as SIM.Act])],
+    ];
   },
 };
 

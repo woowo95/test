@@ -45,7 +45,7 @@ import { barSmitta, insjukna } from './sjukdom';
 import { nyttILarmet } from './roller';
 import { forlossRisk } from './forlossning';
 import { tanke, tankeText } from './tankar';
-import { HALSA, sarDod, sarOrsak } from './halsa';
+import { HALSA, OLYCKOR_LAGE, narOm, sarDod, sarOrsak } from './halsa';
 import { flyttRad, flyttVikt, sattFlyttSkal, type BynsSkal } from './flyttskal';
 import { vittnen } from './rykten';
 import { PAB, ambete, pabud, pabudBrott, pabudPoang } from './styre';
@@ -148,11 +148,11 @@ const NAR_AKT: Partial<Record<Act, string | ((s: State, ref: number | undefined)
   falla: 'fällde ett träd', hugga: 'högg ved', klyva: 'klöv virke', jakt: 'var ute på jakt', fiske: 'fiskade', ved: 'samlade grenar', samla: 'samlade bär',
   bygga: 'byggde', odla: 'arbetade på fältet', bada: 'badade i sjön', vatten: 'hämtade vatten', slakta: 'slaktade', rensa: 'rensade fisk',
   elda: 'lade ved på elden', promenad: 'var ute och gick', vakt: 'höll vakt', leka: 'lekte', sport: 'spelade', grilla: 'grillade mat',
-  // järnet, myren och djuren (steg 15.2.3): vid ugnen, smedjan, milan, myren och djuren
+  // järnet, myren och djuren (steg 15.2.3, 16.1.65): vid ugnen, smedjan, milan, myren och djuren; milan och myren får sina olyckor i 16.1.149
   blasa: 'blåste järn vid ugnen', smida: 'smidde', smida_pilar: 'smidde pilar', jarnhjalm: 'smidde en hjälm', ringbrynja: 'smidde en ringbrynja', spanne: 'smidde ett spänne',
   kola: 'kolade vid milan', passa: (s, ref) => (s.stationer ?? []).find(t => t.id === ref)?.k === 'blasterugn' ? 'trampade bälgen vid ugnen' : 'såg till milan',
   torv: 'grävde torv i myren', malm: 'grävde malm i myren', plockaMossa: 'plockade mossa i myren',
-  mjolka: 'mjölkade djuren', klippa: 'klippte fåren', valla: 'vallade djuren', mata: 'matade djuren', avliva: 'slaktade ett djur', slatter: 'slog ängen', hage: 'satte staket runt hagen',
+  mjolka: 'mjölkade djuren', klippa: 'klippte fåren', valla: 'vallade djuren', mata: 'matade djuren',
 };
 // texten för handlingen act ur NAR_AKT; ref = uppgiftens ref (stationen vid tillsynen)
 const narAkt = (s: State, act: Act | undefined, ref: number | undefined) => { const v = act && NAR_AKT[act]; return typeof v === 'function' ? v(s, ref) : v; };
@@ -169,7 +169,10 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   // den som dog av ett sår dog av det som gav såret (steg 15.1.108): sättet och orsaken ("av blodförlust efter rövarnas anfall")
   const efterK = sarOrsak(p, orsak), efter = efterK && DODSORSAKER[efterK].efter ? DODSORSAKER[efterK] : undefined;
   const fd: DodDef = efter ?? DODSORSAKER[orsak], cause = DODSORSAKER[orsak].text + (efter ? ' ' + efter.efter : ''), sorg = fd.sorg, akt = p.task?.act;
-  const sar = efterK === 'olycka' ? sarDod(p, orsak) : undefined, narA = sar ? sar.a : akt, narRef = sar ? sar.ar : p.task?.ref, narV = (orsak === 'olycka' || !!sar) ? narAkt(s, narA, narRef) : undefined, narTxt = narV ? `när ${hen(p)} ${narV}` : undefined; // krönikan säger vad hen gjorde, i {orsak} och {nar}; vid döden av ett sår: det hen gjorde när olyckan hände (steg 15.2.3)
+  // krönikan säger vad hen gjorde, i {orsak} och {nar}: ur såret efter olyckan (det som dödade direkt eller blödde), med det hen
+  // gjorde när olyckan kom av handlingen och lägets text när den kom av läget (steg 15.2.3, 16.1.65)
+  const sar = efterK === 'olycka' || orsak === 'olycka' ? sarDod(p, efterK === 'olycka' ? orsak : 'olycka') : undefined, narV = sar?.a ? narAkt(s, sar.a, sar.ar) : undefined;
+  const narTxt = narV ? `när ${hen(p)} ${narV}` : sar?.l && OLYCKOR_LAGE[sar.l] ? narOm(OLYCKOR_LAGE[sar.l]!.nar, p) : undefined;
   avbryt(s, p); // bördan läggs ner medan hen ännu lever, så att den ärvs
   p.died = s.now; p.cause = cause;
   if (p.vardadAv && s.now - p.vardadAv.t <= HALSA.botDygn * DAY && (p.sjuk || p.skador?.length)) { const v = byId(s, p.vardadAv.id); if (v && alive(v)) { handelse(s, v, 'vardDog', p); if (s.styre?.ministrar?.lakekunnig === v.id) ambete(s, 'lakekunnig', 'vardDodde', vittnen(s, v, p), p); } } // dog i någons vård (steg 12.1.134), och den läkekunniges ämbete (steg 15.4.9)
