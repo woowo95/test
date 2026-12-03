@@ -215,7 +215,7 @@ app.stage.on('pointermove', e => {
     return;
   }
   // rutan i hörnet bara när musen är över kartans canvas, inte över porträtten eller panelerna ovanpå (steg 16.1.14)
-  if (e.pointerType === 'mouse' && document.elementFromPoint(e.clientX, e.clientY) !== view) { $('hoverBox').hidden = true; ui.hovered = undefined; ui.djurHover = -1; return; }
+  if (e.pointerType === 'mouse' && document.elementFromPoint(e.clientX, e.clientY) !== view) { $('hoverBox').hidden = true; ui.hovered = undefined; ui.djurHover = -1; ui.musAt = undefined; return; }
   showHover(gx, gy);
   const hp = personAt(gx, gy), dj = hp ? undefined : djurAt(gx, gy);
   ui.hovered = hp?.id;
@@ -223,7 +223,7 @@ app.stage.on('pointermove', e => {
   view.style.cursor = vadAt(gx, gy, { p: hp, dj }) ? 'pointer' : 'grab';
 });
 view.addEventListener('wheel', e => { e.preventDefault(); const r = view.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.06 : 1 / 1.06, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-view.addEventListener('pointerleave', () => { $('hoverBox').hidden = true; ui.hovered = undefined; ui.djurHover = -1; });
+view.addEventListener('pointerleave', () => { $('hoverBox').hidden = true; ui.hovered = undefined; ui.djurHover = -1; ui.musAt = undefined; });
 $('zIn').addEventListener('click', () => zoomAt(1.4));
 $('zOut').addEventListener('click', () => zoomAt(1 / 1.4));
 // en notis visar sin plats på kartan (steg 5.4.3.2)
@@ -238,6 +238,7 @@ const sjoAt = (x: number, y: number) => inMap(x, y) ? sjoarna(s.seed).id[y * W +
 const husAt = (x: number, y: number) => bitAt(s, x, y)?.hus ?? roomAt(s, x, y)?.hus;
 function showHover(gx: number, gy: number) {
   const box = $('hoverBox'), { x, y } = tileAt(gx, gy);
+  ui.musAt = { x, y }; // rutan under musen: skicket under högen där (foremal.ts, steg 16.1.145)
   if (!inMap(x, y)) { box.hidden = true; return; }
   const m = getMap(s.seed), g = groundOf(s), i = y * W + x, t = m.tiles[i], tr = g.trees[i], c = g.cover[i];
   const soil = t === T.Gras || t === T.Skog;

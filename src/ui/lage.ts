@@ -50,6 +50,7 @@ export const ui = {
   personFall: {} as Record<string, boolean>, // delarna i personens flikar som man fällt ut eller ihop (steg 5.3.4.2)
   personDel: 'om', // fliken i personrutan (FLIKAR i flikar/person.ts), eller en del i den (DELAR)
   hovered: undefined as number | undefined, // personen under musen
+  musAt: undefined as { x: number; y: number } | undefined, // rutan under musen (skicket under högen där, steg 16.1.145)
   eld: undefined as number | undefined, // lägerelden som eldens flik visar: undefined = den första, annars en till (Fire.id, steg 4.5.6.8)
   follow: undefined as number | undefined, // personen kameran följer
   busy: false, // ikappräkning pågår

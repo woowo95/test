@@ -65,10 +65,8 @@ function tatHog(k: string, x0: number, y0: number, n: 1 | 3 | 6) {
   return true;
 }
 function drawPile(pl: Pile, t: number) {
-  const x0 = pl.x * TS, y0 = pl.y * TS, f = Math.min(1, pl.n / pl.max), g = structG, c = condOf(pl);
+  const x0 = pl.x * TS, y0 = pl.y * TS, f = Math.min(1, pl.n / pl.max);
   const hogGlans = () => { if ((pl.q ?? 0) >= MASTERVERK) glans(x0 + 12, y0 + 3, t, pl.id ?? 0, pl.q === PERFEKT); }; // mästerverkets glans
-  // liten stapel för skicket längst ner i rutan
-  g.beginFill(0x24201d).drawRect(x0 + 2, y0 + 13.5, 12, 2).endFill().beginFill(condCol(c)).drawRect(x0 + 2, y0 + 13.5, 12 * clamp(c, 0, 1), 2).endFill();
   // ikoner: ju fullare stacken är desto fler, redskap som en större bild
   // en ensam symbol ritas i sina egna punkter mitt i rutan (steg 5.5.5): 8 punkter mitt över stapeln, 16 punkter över hela rutan
   // en behållare med något i (steg 9.4.14, platshållare tills Björn valt i bildstilen): en yta i vätskans färg
@@ -339,6 +337,11 @@ export function drawStructures(t: number) {
     pileIcons.add(k, st.x * TS + ((w - c.width) >> 1), st.y * TS + 6 - c.height, 1);
   }
   rokIkoner.end(); mattIkoner.end();
+  // skickets stapel (steg 16.1.145): bara under högen som musen är över eller som är vald, så att förrådsgården inte blir ett
+  // rutnät av staplar. Skicket står som förut i rutan i hörnet
+  const stapel = (x: number, y: number) => { for (const pl of piles()) if (pl.x === x && pl.y === y && !forvarAt(s, pl.x, pl.y)?.stangd) { const c = condOf(pl), x0 = pl.x * TS, y0 = pl.y * TS; overG.beginFill(0x24201d).drawRect(x0 + 2, y0 + 13.5, 12, 2).endFill().beginFill(condCol(c)).drawRect(x0 + 2, y0 + 13.5, 12 * clamp(c, 0, 1), 2).endFill(); } };
+  if (ui.musAt) stapel(ui.musAt.x, ui.musAt.y);
+  if (tab === 'hog' && (!ui.musAt || ui.musAt.x !== ui.hogAt.x || ui.musAt.y !== ui.hogAt.y)) stapel(ui.hogAt.x, ui.hogAt.y);
   // markerad hög utanför lagret: vit kant runt rutan, som lagerplatsen får
   const h = ui.hogAt;
   if (tab === 'hog' && outPilesAt(h.x, h.y).length) structG.lineStyle(1, 0xffffff, 0.9).drawRoundedRect(h.x * TS + 0.5, h.y * TS + 0.5, TS - 1, TS - 1, 3).lineStyle(0);
