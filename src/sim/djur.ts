@@ -38,7 +38,7 @@ import { ISTID, ageIndex, dygnStart, yearNo } from './tid';
 // mitt en kanin kan sitta, och `bara` (en fråga om gruppens mitt) i `grupperOf` och `djurOf` räknar bara fram de grupper
 // som kan vara inom räckhåll (jakten i jakt.ts).
 export interface Djur { id: number; art: 'kanin' | 'varg' | 'radjur' | 'vildsvin' | 'fagel' | 'bjorn' | 'bjornunge'; x: number; y: number; grupp: number; u?: number } // u: fågelns utseende (steg 6.6.3) // grupp = kaningruppen eller vargflocken
-export interface Kaningrupp { id: number; x: number; y: number; n: number; n0: number } // n: så många kaniner gruppen har just nu, n0: så många den hade när den kom (steg 15.1.129)
+export interface Kaningrupp { id: number; x: number; y: number; n: number } // n: så många kaniner gruppen har just nu (steg 15.1.129)
 // Balanstal (regel 8): kaninernas grupper (antal, storlek, hur länge de stannar och hur långt de rör sig), hur de flyr
 // från folk och hur mycket jakten ger nära dem. Jaktens ursprungliga värde finns i viltlagret (FYND.jakt i fynd.ts)
 export const KANINER = balans('djur', {
@@ -169,7 +169,7 @@ export function grupperOf(s: State, t = s.now, bara?: (x: number, y: number) => 
     const id = c.e * KANINER.grupper + k, f = flyttAv(s, id, t), gx = f ? clamp(c.x + f.dx, 1, W - 1) : c.x, gy = f ? clamp(c.y + f.dy, 1, H - 1) : c.y;
     if (bara && !bara(gx, gy)) continue;
     const n = kaninStorlek(s, id, c.st.n0); // storleken följer beståndet, som flockarternas (steg 15.1.200)
-    ut.push({ id, x: gx, y: gy, n, n0: n });
+    ut.push({ id, x: gx, y: gy, n });
   }
   return ut;
 }
@@ -352,7 +352,7 @@ export function flockGrupper(s: State, f: FlockArt, t = s.now, bara?: (x: number
     const id = f.G + e * f.tal.grupper + k, fl = flyttAv(s, id, t), x = fl ? clamp(st.x + fl.dx, 1, W - 1) : st.x, y = fl ? clamp(st.y + fl.dy, 1, H - 1) : st.y;
     if (bara && !bara(x, y)) continue;
     const n = flockStorlek(s, f, id, st.n); // storleken följer beståndet (steg 15.1.169)
-    if (n > 0) ut.push({ id, x, y, n, n0: n });
+    if (n > 0) ut.push({ id, x, y, n });
   }
   return ut;
 }
@@ -509,7 +509,7 @@ export function fagelFlockar(s: State, t = s.now, bara?: (x: number, y: number) 
   for (let k = 0; k < FAGEL.grupper; k++) {
     const e = Math.floor((t - fagTid(k)) / FAG_LIV), st = fagStart(s, k, e);
     if (!st || (bara && !bara(st.x, st.y)) || borta(s, st.x, st.y, t)) continue;
-    ut.push({ id: FAG_G + e * FAGEL.grupper + k, x: st.x, y: st.y, n: st.n, n0: st.n, u: st.u });
+    ut.push({ id: FAG_G + e * FAGEL.grupper + k, x: st.x, y: st.y, n: st.n, u: st.u });
   }
   return ut;
 }

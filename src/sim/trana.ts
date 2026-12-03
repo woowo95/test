@@ -7,8 +7,7 @@
 // missar går förlorade som slitage tills det blir en hel pil
 import { balans } from './balans';
 import { slitTing, tingOf } from './agande';
-import { ALDER, ageOf, alive, byId, count, gjort, living } from './folk';
-import { kanGa } from './halsa';
+import { alive, byId, count, gjort, living } from './folk';
 import { amountOf, use } from './lager';
 import { hotNu, tranaBrist } from './forradsmal';
 import { PAB, pabudGanger } from './styre';
@@ -144,4 +143,3 @@ export function tranaTakt(s: State) {
     else if (hersirFakt(s, p, pa.sk) !== pa.f) tranaRakna(s, p, false);
   }
 }
-export const tranaVuxen = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.vuxen && kanGa(p);

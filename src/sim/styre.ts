@@ -853,11 +853,9 @@ satHardStraff(steg => STRAFF_REG.some(r => r.id === steg && 'hard' in r && r.har
 // straffet har en egen rad i krönikan och en egen notis när det verkställs (utvisningen och döden), i stället för domens (steg 12.1.253)
 export const straffEgenRad = (steg: number) => STRAFF_REG.some(r => r.id === steg && 'egenRad' in r && r.egenRad);
 const BROTT_GRUND = new Set<HandelseTyp>(['budbrott', 'stold', 'gravstold', 'stoldLindrig', 'ran', 'gravran', 'sla', 'misshandel', 'drap', 'logn', 'overdrev', 'rymning']); // rymningen ur fängelset (steg 11.12.1); rånen döms som stölden, och lagen mot stöld gör straffet hårdare (steg 16.1.76)
-// det som bara är ett brott när en lag säger det (steg 15.4.17): ett påbud är annars ett mål utan straff
-const BARA_LAG = new Set<HandelseTyp>(['pabudbrott']);
 // ett brott är det som ledaren dömer av sig själv och det som en gällande lag säger bryter mot den (rånen, luranden, boskapsstölden,
-// steg 15.3.8, och brotten mot påbuden med lagen Påbuden ska lydas, steg 15.4.17)
-const erBrott = (s: State, h: HandelseTyp) => (BROTT_GRUND.has(h) && !BARA_LAG.has(h)) || !!lagForBrott(s, h);
+// steg 15.3.8, och brotten mot påbuden med lagen Påbuden ska lydas, steg 15.4.17: ett påbud är annars ett mål utan straff)
+const erBrott = (s: State, h: HandelseTyp) => BROTT_GRUND.has(h) || !!lagForBrott(s, h);
 // straffets steg (0 till 3, eller Fängelse 9 när byn har ett med ledig plats) för vikten v gånger hårdheten
 function stegOf(v: number, h: HandelseTyp, rang: number, fang = false) {
   if (h === 'drap' && rang >= STR.utvisRang && v >= STR.utvis) return 3;

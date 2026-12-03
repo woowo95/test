@@ -5,8 +5,18 @@ import { BEAT, START } from '../kor';
 import { harOver } from '../../sim/marknad';
 import { foretagBy } from './fas14';
 
+// tre isborrar slits ut (steg 16.1.94): isborrTrasig räknas en gång per borr, och loggen har en rad
+function isborrar(): [string, boolean][] {
+  const s = SIM.createState(1, START), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+  s.is = { vatten: 0, cm: 40 } as typeof s.is;
+  let hal = 0;
+  for (let b = 0; b < 3; b++) { SIM.addTool(s, 'isborr', p); while (SIM.nTools(s, 'isborr') > 0 && hal < 3000) { SIM.halGjort(s, p, p.x + (hal % 40) * 2, p.y + Math.floor(hal / 40) * 2); hal++; } }
+  const n = s.stat?.isborrTrasig ?? 0, rader = s.log.filter(e => /isborr var utsliten/.test(e.text)).length;
+  return [[`tre utslitna isborrar räknas tre gånger (${n}), och loggen har en rad (${rader})`, n === 3 && rader === 1]];
+}
+
 SCENARIER.forstagang = {
-  text: 'Steg 15.1.171: statistiken räknas en gång. Den första kunden vid disken ger raden i loggen en gång, och foretagSalt är lika med antalet köp',
+  text: 'Steg 15.1.171 och 16.1.94: statistiken räknas en gång. Den första kunden vid disken ger raden i loggen en gång, och foretagSalt är lika med antalet köp; tre isborrar som slits ut räknas tre gånger',
   kor: () => {
     const { s, p, f, fin, vux } = foretagBy();
     // de hungriga har ingen egen mat: den sparade byn kan ha förråden fulla, och då äter de hemma och köper inget. Det scenariot
@@ -21,6 +31,7 @@ SCENARIER.forstagang = {
       [`flera köp vid disken (${salt()})`, salt() >= 2],
       [`foretagSalt är lika med antalet köp (${st} mot ${salt()}, ${per} för serveringen)`, st === salt() && per === salt()],
       [`raden om den första kunden står en gång i loggen (${rader})`, rader === 1],
+      ...isborrar(),
     ];
   },
 };

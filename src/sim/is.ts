@@ -128,7 +128,7 @@ export function halGjort(s: State, p: Person, x: number, y: number) {
   if (vak) vak.cm = 0; else (m.vakar ??= []).push({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5, cm: 0 });
   if (h.id !== 'isborr') return;
   if (!wearTool(s, p, 'isborr', 1 / IS.borrHal)) return;
-  if (forstaGang(s, 'isborrTrasig')) log(s, `${gen(p.name)} isborr var utsliten.`, 'world', [p.id]); else count(s, 'isborrTrasig');
+  if (forstaGang(s, 'isborrTrasig')) log(s, `${gen(p.name)} isborr var utsliten.`, 'world', [p.id]); // forstaGang räknar varje gång
 }
 // två frågor (steg 12.1.237): når p sjön (isen ligger inte, eller hen kan hugga upp ett hål), och når p vattnet alls (sjön,
 // eller brunnen, vars vatten inte fryser, steg 12.4.8). Fisket frågar sjön, att dricka och hämta vatten frågar vattnet

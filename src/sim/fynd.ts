@@ -293,7 +293,8 @@ const DEF = {
     uttag: { full: 1, reach: 0, regrow: [0, 0, 1 / 200, 1 / 120] },
   },
   // bolmörten (steg 15.6.2, syner.ts): ett ogräs på öppen mark nära husen, där marken är trampad och gödd, på sommaren och
-  // hösten. Inget mönster för var marken passar: den växer mer ju närmare byns eld, och plockas på samlarrundan när byn vill ha den
+  // hösten. Mönstret ger fläckarna, och den växer lika mycket överallt inom FANGST.bolmortR från byns eld; den plockas på
+  // samlarrundan när byn vill ha den
   bolmort: {
     namn: 'Bolmört', grupp: 'vaxter', ikon: 'bolmort', farg: 0x898b4c, topp: 1, arstid: [0, 0.2, 1, 0.8], torka: 0.6,
     monster: { salt: 137, skala: 3, period: 56, troskel: 0.6, gles: 0.4 },

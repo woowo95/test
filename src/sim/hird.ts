@@ -9,12 +9,11 @@
 import { balans } from './balans';
 import { ALDER, ageOf, count, getRel, isParent, living, log, stat } from './folk';
 import { handelse } from './rykten';
-import { hirdKnapp, pabud, type Pabud } from './styre';
+import { hirdKnapp, pabud } from './styre';
 import { hersirNu } from './trana';
 import { hirdStridKrok } from './rost';
 import { habitShare } from './seder';
 import { Act, Person, State } from './typer';
-import { DAY } from './typer';
 
 export const HIRD = balans('hird', {
   horisont: 30, // överskottet jämförs med det hirden äter på så här många dygn (30 år i spelet, drygt fyra veckor i verkligheten)
@@ -32,7 +31,7 @@ export const HIRD = balans('hird', {
 // hur stor del av överskottet byn vill lägga på hirden: påbudet Ta upp i hirden (0 Ingen, ½ Liten, 1 Stor)
 // byns del av maten och målet Matlager i dygn (val.ts sätter kroken: matTal)
 export const hirdMatKrok = { tal: (_s: State) => ({ fdBy: 0, malBy: 0 }) };
-export const hirdAndel = (s: State) => Math.max(0, pabud(s, 'hird' as Pabud));
+export const hirdAndel = (s: State) => Math.max(0, pabud(s, 'hird'));
 // byns mat över målet Matlager, i persondygn
 export function hirdOverskott(s: State) {
   const n = living(s).filter(p => !p.gast).length, { fdBy, malBy } = hirdMatKrok.tal(s);
@@ -96,6 +95,5 @@ export function hirdMedHersir(s: State, p: Person, h: Person, l: Person) {
 }
 // den som går emot sin hersir får intrycket edsbrytare
 export function brytEd(s: State, p: Person, h: Person) { handelse(s, p, 'brotEd', h); count(s, 'edsbrott'); p.hird = undefined; }
-export const hirdDagar = (s: State, p: Person) => p.hird ? (s.now - p.hird.t) / DAY : 0;
 
 hirdStridKrok.hersir = hersirNu; hirdStridKrok.med = hirdMedHersir; hirdStridKrok.bryt = brytEd;
