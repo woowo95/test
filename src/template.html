@@ -176,7 +176,7 @@ body.hOppen .ports { right: calc(var(--stenar) + 14px + min(360px, 100vw - var(-
 .panel > .bakat:hover { color: var(--fg); }
 .panel > .bakat[hidden] { display: none; }
 .panelkropp { overflow-y: auto; padding: 12px 14px 16px; min-width: 0; }
-.panelkropp > :first-child { margin-right: 62px; } /* plats för krysset */
+.panel > .panelkropp { margin-top: 44px; } /* kryss och bakåtpil har en egen rad, och texten rullar under den (steg 16.1.23) */
 body.vOppen .owned { display: none; }
 /* flikknapparna i en kolumn längst till höger (runstenarna i steg 5.3.3.1) */
 .tabs { position: fixed; z-index: 2; right: 0; top: var(--topp); bottom: 0; width: var(--stenar); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px 2px; background: none; overflow-y: auto; scrollbar-width: none; pointer-events: none; }
@@ -202,7 +202,7 @@ body.vOppen .owned { display: none; }
 /* bandet överst i en flik */
 /* bandet dubbelt så stort, och remsan ut till panelens kanter (steg 6.9.3): sju punkter i dubbel skala mitt i bandet */
 .band { display: flex; justify-content: center; margin: 2px -14px 8px; background: linear-gradient(to bottom, transparent 19px, var(--bk) 19px, var(--bk) 21px, var(--bf) 21px, var(--bf) 33px, var(--bk) 33px, var(--bk) 35px, transparent 35px); }
-.panelkropp > .band:first-child { margin-right: -14px; margin-top: 16px; } /* bandet börjar högre (steg 9.2.1) */
+.panelkropp > .band:first-child { margin-right: -14px; margin-top: 0; } /* bandet börjar direkt under knapparnas rad (steg 9.2.1 och 16.1.23) */
 .band { overflow: hidden; } .band img { image-rendering: pixelated; display: block; flex: none; } /* bandets bild är bredare än en smal panel: den klipps i kanterna, så att panelen inte rullar i sidled (steg 15.1.51) */
 /* i mörkt läge får bilderna med kolkant (banden, den bleka runstenen) en ljus kant, så att de inte försvinner mot grunden (steg 6.9.17) */
 :root[data-tema="morkt"] .band img, :root[data-tema="morkt"] .runsten .sten.blek { filter: drop-shadow(1px 0 0 #7e7362) drop-shadow(-1px 0 0 #7e7362) drop-shadow(0 1px 0 #7e7362) drop-shadow(0 -1px 0 #7e7362); }
@@ -584,7 +584,7 @@ body.testing .mapwrap { box-shadow: inset 0 0 0 3px var(--accent); }
   /* krysset och bakåtpilen är 44 punkter stora på en smal skärm, så att fingret träffar (steg 11.1.10) */
   .panel > .stang, .panel > .bakat { width: 44px; height: 44px; font-size: 20px; }
   .panel > .stang { right: 8px; } .panel > .bakat { right: 58px; top: 18px; }
-  .panelkropp > :first-child { margin-right: 106px; } .panelkropp > .band:first-child { margin-top: 42px; } /* bandet börjar under krysset och bakåtpilen (steg 13.10.33) */
+  .panel > .panelkropp { margin-top: 66px; } /* knapparnas egen rad i mobilen (steg 13.10.33 och 16.1.23) */
   .panel.ruta { max-width: calc(100vw - var(--stenar) - 16px); }
 }
 @keyframes arkUpp { from { transform: translateY(100%); } to { transform: translateY(0); } }
