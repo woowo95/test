@@ -1825,8 +1825,10 @@ vaktKrok.over = (s, p) => {
   const b = p.vaktFor !== undefined ? living(s).find(q => q.id === p.vaktFor) : undefined;
   return !!b && b.guardDay === p.guardDay && b.task?.act === 'vakt';
 };
+// (också den som tog posten efter någon som själv tog den efter p: en kedja av dem som gått in leder tillbaka till p)
 function tarPassetIgen(s: State, p: Person) {
-  for (const o of living(s)) if (o !== p && o.vaktFor === p.id && o.guardDay === p.guardDay) { o.guardDay = o.vaktFor = undefined; if (o.task?.act === 'vakt') avbryt(s, o); }
+  const folk = living(s), efter = (o: Person) => { for (let q: Person | undefined = o, n = 0; q?.vaktFor !== undefined && n < folk.length; n++) { if (q.vaktFor === p.id) return true; const id: number = q.vaktFor; q = folk.find(x => x.id === id && x.guardDay === p.guardDay); } return false; };
+  for (const o of folk.filter(o => o !== p && o.guardDay === p.guardDay && efter(o))) { o.guardDay = o.vaktFor = undefined; if (o.task?.act === 'vakt') avbryt(s, o); }
 }
 function vaktVal(s: State, p: Person, v: Val, a: number) {
   const guardDay = vaktDygn(s);
