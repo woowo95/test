@@ -557,6 +557,7 @@ body.testing .mapwrap { box-shadow: inset 0 0 0 3px var(--accent); }
 .prog { height: 8px; border-radius: 4px; background: var(--barbg); overflow: hidden; margin: 12px 0 6px; }
 #progBar { height: 100%; width: 0; background: var(--accent); transition: width 0.1s linear; }
 .ovBerattelse { max-height: 46vh; overflow-y: auto; margin: 10px 0; line-height: 1.5; }
+.ovBerattelse.mer { -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); } .ovFler { display: none; margin: -6px 0 8px; text-align: center; } .ovBerattelse.mer + .ovFler { display: block; } /* berättelsen fortsätter (steg 16.1.17) */
 .ovBer { margin: 0 0 8px; }
 .ovNotiser { margin: 14px 0; font-size: 1.05rem; display: flex; align-items: center; gap: 6px; }
 .ovKnappar { display: flex; gap: 8px; flex-wrap: wrap; }

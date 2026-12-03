@@ -121,6 +121,15 @@ function verkligTid(ms: number) {
   const d = Math.round(ms / DAY), h = Math.round(ms / HOUR), min = Math.max(1, Math.round(ms * 60 / HOUR));
   return ms >= DAY ? (d === 1 ? 'en dag' : `${talOrd(d)} dagar`) : ms >= HOUR ? (h === 1 ? 'en timme' : `${talOrd(Math.min(23, h))} timmar`) : min === 1 ? 'en minut' : `${talOrd(Math.min(59, min))} minuter`;
 }
+// berättelsen fortsätter (steg 16.1.17): rutan får klassen mer när den har mer att rulla, efter ritningen, och tappar den när
+// man rullat till slutet. Med mer tonar nederkanten bort och raden ▼ Fler år syns under (template.html)
+export function merAttRulla(rot: ParentNode) {
+  const el = rot.querySelector<HTMLElement>('.ovBerattelse');
+  if (!el) return;
+  const kolla = () => el.classList.toggle('mer', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  el.addEventListener('scroll', kolla, { passive: true });
+  requestAnimationFrame(kolla);
+}
 export function bortaHtml(b: Borta) {
   const fodda = (s.stat?.fodda ?? 0) - b.fodda, doda = (s.stat?.doda ?? 0) - b.doda;
   // den verkliga tiden och tiden i spelet (ett dygn är ett år); berättelsen under säger vad som hänt under åren (steg 12.1.120–12.1.121)
@@ -129,7 +138,7 @@ export function bortaHtml(b: Borta) {
   const ber = bortaBerattelse(s, b).map(p => `<p class="ovBer">${p.split('\n').map(esc).join('<br>')}</p>`).join('');
   return `
     <p class="ovLead">Du var borta i ${verkligTid(s.now - b.fran)} (${yrs} i spelet).</p>
-    <div class="ovBerattelse">${ber}</div>
+    <div class="ovBerattelse">${ber}</div><p class="ovFler muted small" aria-hidden="true">▼ Fler år</p>
     <p class="muted">${fodda} födda · ${doda} döda · ${living(s).length} lever nu i byn · ${kronikaLank('', 'I krönikan', kalender(s, b.fran).ar)}</p>
     <p class="ovNotiser">{sym_notis} ${n ? `${n} ${n === 1 ? 'ny notis' : 'nya notiser'}` : 'Inga nya notiser'}</p>
     <div class="ovKnappar">${n ? '<button id="ovNotiser" class="primary" type="button" data-notis="visa">Läs notiserna</button>' : ''}

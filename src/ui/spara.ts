@@ -2,7 +2,7 @@ import { storStridNu, nastaSteg, Borta, MIN, State, joinParts, living, serialize
 import { FranArbetaren, Overlamning, TillArbetaren } from './ikappkarna';
 import { lasBy, sparaBy, tolkaText, webbBas } from './lagring';
 import { $, esc } from './hjalp';
-import { bortaHtml, forloppText, ikappHtml, spolaText } from './borta';
+import { bortaHtml, forloppText, ikappHtml, merAttRulla, spolaText } from './borta';
 import { gaHem, huvud, pekarIn, s, setByn, ui } from './lage';
 import { drawTerrain } from './terrang';
 import { drawPlants } from './vaxter';
@@ -228,7 +228,7 @@ export async function catchUp(target: number) {
 }
 // sammanställningen efter ikappräkningen (steg 5.4.3.4, ui/borta.ts): tiden, talen och de nya notiserna
 function showSummary(b: Borta) {
-  $('ovBody').innerHTML = bortaHtml(b);
+  $('ovBody').innerHTML = bortaHtml(b); merAttRulla($('ovBody'));
   const stang = () => { $('overlay').hidden = true; s.borta = undefined; saveLocal(); saveDb(); };
   $('ovClose').onclick = stang;
   // knappen öppnar notiserna (ui/notiser.ts tar hand om data-notis) och stänger sammanfattningen
