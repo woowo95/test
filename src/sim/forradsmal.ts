@@ -196,6 +196,7 @@ export const MATERIALMAL = {
   // och det de byggda blästerugnarna tar i en bränning (kolKrok.branning, brann.ts)
   kol: { min: s => kolKrok.eldar(s) + kolKrok.branning(s) },
   mossa: { min: s => harMyr(s) ? living(s).length : 0 }, // förbanden: en mossa per invånare där den går att få (steg 12.1.6)
+  remsa: { min: s => living(s).some(p => !!p.tek?.kniv) ? living(s).length : 0 }, // förbanden: en remsa per invånare när någon kan skära dem (steg 16.1.71)
   // det som görs för att förbrukas (salvan, tjäran, limmet, tvålen och dryckerna) har en buffert efter förbrukningen, och en att börja med
   salva: { min: () => 1, buffert: true }, tjara: { min: () => 1, buffert: true }, benlim: { min: () => 1, buffert: true }, tval: { min: () => 1, buffert: true },
   vin: { min: () => 1, buffert: true }, ol: { min: () => 1, buffert: true }, svagdricka: { min: () => 1, buffert: true }, cider: { min: () => 1, buffert: true }, mjod: { min: () => 1, buffert: true }, sprit: { min: () => 2, buffert: true }, buljong: { min: () => 1, buffert: true }, // dryckerna (brygg.ts): det som dricks räknas i taVatska
@@ -246,8 +247,8 @@ function byggenVantar(s: State, k: string) { let n = 0; for (const t of statione
 // påbudet Förråden för materialet k (steg 13.8.15): över noll ett lager som växer med talet, hela saker; under noll inget
 export const lagerAv = (k: string, v: number) => v > 0 ? Math.ceil(v * FORRAD.lager * (SAKER[k]?.stack ?? 1) - 1e-9) : 0;
 // talen i påbudet Förråden, ett per material (styre.ts), läggs till när alla filer är lästa (lagerPabud i val.ts)
-// förbanden och salvan är den läkekunniges påbud Läkemedlen (steg 15.4.6), med bristen ur de sjuka och sårade
-const LAKEMEDEL = new Set(['mossa', 'salva']);
+// förbanden (mossan och remsan) och salvan är den läkekunniges påbud Läkemedlen (steg 15.4.6, 16.1.71), med bristen ur de sjuka och sårade
+const LAKEMEDEL = new Set(['mossa', 'remsa', 'salva']);
 export const lagerPabud = () => { for (const k of Object.keys(MATERIALMAL)) nyttPabud(`lager_${k}`, { grupp: LAKEMEDEL.has(k) ? 'lakemedel' : 'forrad', namn: SAKER[k]?.namn ?? k, text: `Hur stort lager byn har av ${(SAKER[k]?.namn ?? k).toLowerCase()}`, sed: 'forsiktighet', asikt: (s, l) => lagerAsikt(s, l), allvar: LAKEMEDEL.has(k) ? 0.6 : 1,
   ...LAKEMEDEL.has(k) ? { fram: ['lakekunnig'], kostnad: 1, grupper: { skadad: 1, gammal: 1, krigare: 0.5 }, brist: (s: State): number => lakeBrist(s) } : {}, verkan: { ivardet: true, text: `${SAKER[k]?.namn ?? k} i lager`, tal: (s: State): number => lagerAv(k, pabud(s, `lager_${k}`)) } }); };
 export function materialTak(s: State, k: Materialslag) { return takOch(s, k).tak; }

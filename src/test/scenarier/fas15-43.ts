@@ -245,7 +245,7 @@ SCENARIER.domare = {
 };
 
 SCENARIER.lakekunnig = {
-  text: 'Steg 15.4.6: den läkekunniges påbud. Med sjuka och sårade läggs fler förband i förrådet fram, barnen vårdas först när barnens tal är högt, 3 av 12 sjuka i en smittsam sjukdom ger Karantän och smittan nära en sjuk minskar medan vården går som förut, och när alla är friska läggs det fram att den hävs',
+  text: 'Steg 15.4.6: den läkekunniges påbud. Med sjuka och sårade läggs fler förband i förrådet fram, mossa och remsor (steg 16.1.71), barnen vårdas först när barnens tal är högt, 3 av 12 sjuka i en smittsam sjukdom ger Karantän och smittan nära en sjuk minskar medan vården går som förut, och när alla är friska läggs det fram att den hävs',
   kor: () => {
     const { s, l, vuxna } = styrdBy(-0.3);
     const st = SIM.styreAv(s), lk = lagomForsiktig(s, vuxna.filter(p => p !== l));
@@ -257,6 +257,12 @@ SCENARIER.lakekunnig = {
     for (const p of sjuka) { SIM.insjukna(s, p, 'forkylning'); p.sjuk!.tecken = s.now; }
     const kar = SIM.karantanBrist(s), lb = SIM.lakeBrist(s);
     const forslag = pabudLista(s, lk), karFram = forslag.find(f => f.fr.d.k === 'karantan'), lakFram = forslag.find(f => f.fr.d.k === 'lakemedel' && typeof f.fr.d.lager_mossa === 'number');
+    // remsorna (steg 16.1.71): ett större lager av remsor ger fler remsor i förrådet
+    const remFram = forslag.find(f => f.fr.d.k === 'lakemedel' && typeof f.fr.d.lager_remsa === 'number');
+    // i en liten by, där en remsa per invånare är mindre än lagret påbudet ger
+    const ls = SIM.cloneState(s); SIM.living(ls).slice(8).forEach(p => { p.died = ls.now; }); SIM.touch(ls);
+    const remTak = (v: number) => { SIM.styreAv(ls).pabud!.lager_remsa = v; return SIM.materialBuffert(ls, 'remsa'); };
+    const r0 = remTak(0), r1 = remTak(1);
     // barnen först
     const barn = SIM.living(s).find(p => SIM.ageOf(p, s.now) < SIM.ALDER.vuxen), vardare = vuxna.find(p => p !== lk && p !== barn)!;
     const rattBarn = (v: number) => { st.pabud!.vard_barn = v; return barn ? SIM.vardRatt(s, vardare, barn) : 0; };
@@ -274,6 +280,7 @@ SCENARIER.lakekunnig = {
       [`${n} av ${folk.length} sjuka: bristen för Karantän ${SIM.kortTal(kar)} och för Läkemedlen ${SIM.kortTal(lb)}`, kar >= 0.99 && lb > 0.5],
       [`den läkekunnige lägger fram Karantän (${karFram?.fr.d.karantan ?? 'inget'})`, (karFram?.fr.d.karantan as number ?? 0) >= 0.5],
       [`och fler förband i förrådet (mossa ${lakFram?.fr.d.lager_mossa ?? 'inget'})`, (lakFram?.fr.d.lager_mossa as number ?? -1) > 0],
+      [`och fler remsor (${remFram?.fr.d.lager_remsa ?? 'inget'}); i en by med 8 invånare vill förrådet med störst lager ha ${r1} remsor i stället för ${r0}`, (remFram?.fr.d.lager_remsa as number ?? -1) > 0 && r1 > r0 && SIM.PABUD.lager_remsa?.grupp === 'lakemedel'],
       [`barnen vårdas före de andra när barnens tal är högt (${SIM.kortTal(b0)} mot ${SIM.kortTal(b1)})`, !barn || b1 > b0],
       [`med Karantän håller sig den friska undan (${SIM.kortTal(s0)} mot ${SIM.kortTal(s1)})`, s0 === 1 && s1 < 1],
       [`vården går som förut (${SIM.kortTal(v0)} och ${SIM.kortTal(v1)})`, v0 === v1],
