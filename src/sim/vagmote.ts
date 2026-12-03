@@ -55,8 +55,14 @@ export function vagMoten(s: State, vl: Varlden, n: number) {
     for (const r of byar) rutor.delete(r);
     if (rutor.size) delar.push({ k: 'f', f, rutor });
   }
-  for (let i = 0; i < delar.length; i++) for (let j = i + 1; j < delar.length; j++) {
-    const a = delar[i], b = delar[j];
+  // bara de par som delar en ruta prövas (steg 16.1.111): en karta från ruta till delarna som gått där, och paren i samma ordning
+  // (i < j) som när alla par prövades
+  const paRuta = new Map<number, number[]>();
+  delar.forEach((d, i) => { for (const r of d.rutor) { const l = paRuta.get(r); if (l) { if (l[l.length - 1] !== i) l.push(i); } else paRuta.set(r, [i]); } });
+  const par = new Set<number>(), N = delar.length;
+  for (const l of paRuta.values()) for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) par.add(l[x]! * N + l[y]!);
+  for (const k of [...par].sort((x, y) => x - y)) {
+    const a = delar[Math.floor(k / N)]!, b = delar[k % N]!;
     if (a.k === 's' && b.k === 's') { if (SAKNADKROK.mots && [...a.rutor].some(r => b.rutor.has(r))) SAKNADKROK.mots(s, a.sl, b.sl, tb); continue; } // huvudbyns egna sällskap handlar inte med varandra, men den som letar hittar den saknade (steg 11.8.6)
     if (harMott(a).includes(nyckel(b)) || ![...a.rutor].some(r => b.rutor.has(r))) continue;
     harMott(a).push(nyckel(b)); harMott(b).push(nyckel(a));
