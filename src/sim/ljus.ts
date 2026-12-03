@@ -7,7 +7,7 @@
 // sover eller vilar bryr sig inte. Ljus är neutralt för humöret
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// Scenarierna `uppsatt` och `talgljus`.
+// Scenarierna `uppsatt`, `talgljus` och `kubbar`.
 import { balans } from './balans';
 import { antal } from './ord';
 import { gruppOf } from './saker';
@@ -17,7 +17,7 @@ import { roomAt } from './byggnad';
 import { ACTS } from './handlingar';
 import { lightLevel } from './tid';
 import { HOUR, Person, State, TalgLjus, Task, Uppsatt, W } from './typer';
-import { isKlar, ledig, stationById, stationDef, stationerOf } from './stationer';
+import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
 import { omrade } from './omrade';
 import { tileOf } from './mark';
 import { isWall } from './byggnad';
@@ -46,6 +46,12 @@ export const UPPSATT = balans('uppsatt', {
   avta: 0.99, // ... och timmarna avtar så här mycket varje timme (hälften på knappt tre dygn)
   nara: 1, // facklan tänds när någon vaken är inom dess ljus och så här många rutor till, eller ska dit
   min: 3, // minuter att sätta upp en (en liten sak, Arbetstider; steg 16.1.6)
+});
+// kubbarna runt elden (steg 16.1.139)
+export const KUBBE = balans('kubbe', {
+  vid: 3.5, // den som står så här många rutor från en brinnande lägereld står vid den
+  trosk: 1.5, // en plats vid elden där folk stått utan sittplats så här många timmar (som avtar; rutan och de fyra intill) blir ett behov av en kubbe
+  avta: 0.99, // ... och timmarna avtar så här mycket varje timme (hälften på knappt tre dygn), som de uppsatta facklornas
 });
 
 // en ljuskälla just nu: platsen (rutans mitt), hur långt den lyser och rummet den lyser upp (en eld inne)
@@ -160,7 +166,7 @@ export function facklaVal(s: State, p: Person) {
 }
 // en gång i timmen (steg.ts): facklorna brinner, och den som inte längre lever, sover eller behöver ljuset släcker sin
 export function facklorTimme(s: State, h = 1) {
-  uppsattaTimme(s, h); ljusTimme(s);
+  uppsattaTimme(s, h); ljusTimme(s); kubbTimme(s, h);
   for (const t of tingOf(s).slice()) {
     if (t.tand === undefined) continue;
     const p = byId(s, t.tand);
@@ -250,6 +256,44 @@ export function finishUppsatt(s: State, p: Person, tk: { tx: number; ty: number 
   (s.uppsatta ??= []).push({ x, y, c: t.c, ...(v ? { vx: v[0], vy: v[1] } : {}) });
   count(s, 'facklorUppsatta'); morktMinne.delete(s);
   if (forstaGang(s, 'uppsattForsta')) log(s, `${p.name} satte upp en fackla ${v ? 'på väggen' : 'i marken'}, där byn ofta går i mörkret.`, 'world', [p.id]);
+}
+
+// ---------- kubbarna runt elden (steg 16.1.139) ----------
+// Byn räknar, som morkPlats ovan, timmarna då någon med en sittande handling (sitta i ACTS: samtalar, berättar, lyssnar, vilar)
+// står ute vid en brinnande lägereld utan sittplats (staPlats), och timmarna avtar. Där det händer ofta blir det ett behov av en
+// kubbe (stationen kubbe i STATIONER, med vidEld: bristen i stationBrist i forradsmal.ts och platsen här): den huggs ur virke
+// med yxan och ställs på den ruta där folk brukar stå. Den är en sittplats (sittplats i raden), och den som gör något sittande
+// vid elden sätter sig där (vilPlats i mobler.ts) i stället för att stå. Där står ingen längre, så timmarna där avtar, och byn
+// bygger så många kubbar som det brukar stå folk vid elden utan plats
+const vidLagereld = (s: State, x: number, y: number) => eldarOf(s).some(f => {
+  if (!f.lit || f.hearth === 'hard') return false;
+  const e = eldXY(s, f);
+  return !roomAt(s, e.x, e.y) && Math.hypot(x - e.x - 0.5, y - e.y - 0.5) <= KUBBE.vid;
+});
+function kubbTimme(s: State, h: number) {
+  const m = s.staPlats, avta = KUBBE.avta ** h;
+  if (m) for (const k in m) { m[k] *= avta; if (m[k] < 0.05) delete m[k]; }
+  for (const p of living(s)) {
+    const t = p.task;
+    if (!t || t.phase !== 'do' || !ACTS[t.act]?.sitta || sittAt(s, p.x, p.y) || roomAt(s, Math.floor(p.x), Math.floor(p.y)) || !vidLagereld(s, p.x, p.y)) continue;
+    const st = (s.staPlats ??= {}), i = tileOf(p.x, p.y); st[i] = (st[i] ?? 0) + h;
+  }
+}
+// platsen där en kubbe behövs mest: där folk stått utan sittplats vid elden flest timmar (rutan och de fyra intill som inte
+// redan är sittplatser), minst KUBBE.trosk, på en ledig ruta ute vid en brinnande lägereld. undefined = ingen.
+// Stationernas plats frågar den genom moblerKrok.vidEld (satt i mobler.ts, som läses efter stationer.ts)
+export function kubbStalle(s: State): { x: number; y: number; rot?: 1 } | undefined {
+  const m = s.staPlats;
+  if (!m) return undefined;
+  const sitt = stationRutor(s).sitt, h = (i: number) => sitt.has(i) ? 0 : m[i] ?? 0;
+  let bast: { x: number; y: number } | undefined, bv = KUBBE.trosk - 1e-9;
+  for (const k in m) {
+    const i = +k, x = i % W, y = Math.floor(i / W);
+    const v = h(i) + h(i - 1) + h(i + 1) + h(i - W) + h(i + W);
+    if (v <= bv || !ledig(s, x, y) || roomAt(s, x, y) || !vidLagereld(s, x + 0.5, y + 0.5)) continue;
+    bv = v; bast = { x, y };
+  }
+  return bast;
 }
 
 // ---------- talgljusen (steg 6.3.8) ----------

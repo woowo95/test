@@ -97,9 +97,16 @@ const BILDER: Record<string, { pix: string[]; pal: Record<string, string> }> = {
     '......kwWk......', '.....kwWk.......', '....kWWk........', '...kyk..........',
     '..kyk...........', '..kk............', '................', '................'],
     pal: { k: '#24201d', w: '#dad0bb', W: '#bdb39b', y: '#7d5b40' } },
+  // kubben (steg 16.1.139): en kort stock på högkant vid elden, den ljusa snittytan med årsringar överst och barken runt
+  kubbe: { pix: [
+    '................', '................', '................', '.....kkkkkk.....',
+    '....kwWWWWwk....', '...kwWyyyyWwk...', '...kWyWWWWyWk...', '...kWyWyyWyWk...',
+    '...kwWyyyyWwk...', '...kJwWWWWwJk...', '...kjJJJJJJjk...', '...kjjJjjJjjk...',
+    '...kjjjjjjjjk...', '....kkkkkkkk....', '................', '................'],
+    pal: { ...TRA, w: '#dad0bb', W: '#bdb39b', y: '#987e62' } },
 };
 // stationerna som är en ruta stora har samma bild på kartan
-const KARTA = ['drejskiva', 'vagga', 'brunn', 'utedass', 'fyrfat'];
+const KARTA = ['drejskiva', 'vagga', 'brunn', 'utedass', 'fyrfat', 'kubbe'];
 // de längre stationerna står vridna ett kvarts varv när de står på högkant (platshållare tills den stående bilden ritats)
 const VRIDS = ['sang'];
 const vrid = (r: string[]) => Array.from({ length: r[0].length }, (_, x) => r.map(rad => rad[x]).reverse().join(''));

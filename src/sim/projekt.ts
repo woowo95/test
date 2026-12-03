@@ -98,6 +98,7 @@ export const PROJEKT_TAL = balans('projekt', {
   rojning: 1, // ... att fälla träden på en lagerplats eller ett fält i skogen (steg 3.6.9)
   ljus: 0.4, // ... att ställa fram ett talgljus på ett bord eller en hylla inne (steg 6.3.8, ljus.ts)
   uppsatt: 0.4, // ... att sätta upp en fackla där folk ofta är vakna i mörker (steg 6.3.7, ljus.ts)
+  kubbe: 0.4, // ... att hugga en kubbe där folk ofta står vid elden utan sittplats (steg 16.1.139, ljus.ts)
   hage: 1, ang: 1, // ... hagen och ängen åt betesdjuren (steg 10.2.36)
   falt: 1, // ... arbetet på fälten när ett fält har arbete att göra, eller någon som kan odla har frön men inget fält (steg 2.10.3)
   minKostnad: 0.25, // kostnaden räknas aldrig under så här många arbetstimmar
@@ -342,6 +343,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
     kan: (s, p) => kanPlantera(s, p),
     uppgift: (s, p) => planteraUppgift(s, p),
   },
+  // en kubbe vid elden (steg 16.1.139): stationen kubbe, med bristen och platsen där folk brukar stå vid elden utan sittplats (kubbStalle i ljus.ts)
+  kubbe: { ...station('kubbe'), skal: 'Folk står vid elden utan att kunna sitta' },
   // en uppsatt fackla (steg 6.3.7, ljus.ts): där folk ofta är vakna i mörker, med en av byns facklor
   uppsatt: {
     namn: 'Uppsatt fackla', vikt: PROJEKT_TAL.uppsatt, skal: 'Det är mörkt där folk är vakna',

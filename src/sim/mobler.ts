@@ -18,6 +18,7 @@
 // `villSjukbadd`, `iSjukbadd`, rumstaggen Sjukstuga i rum.ts. Ylle och väta (steg 12.4.13): `ylleYtter`.
 // Platshållarbilderna står i `src/ikonermobler.ts` och scenarierna i `src/test/scenarier/mobler.ts`.
 import { HUS } from './byggnader';
+import { kubbStalle } from './ljus';
 import { hemOverskott } from './byggplan';
 import { ALDER, KROPP, ageOf, byId, count, familjOf, forstaGang, living, log } from './folk';
 import { tanke } from './tankar';
@@ -161,6 +162,7 @@ export function sattaKlar(s: State, p: Person, tk: Task) {
   if (forstaGang(s, 'sateForsta_' + f.k)) log(s, `${p.name} ställde ${f.k === 'stol' ? 'en stol' : 'en pall'} vid bordet, där det förut stod en ${gammal === 'pall' ? 'pall' : 'stubbe'}.`, 'world', [p.id]);
 }
 finareKrok.sate = sateMal;
+moblerKrok.vidEld = kubbStalle; // kubbens plats vid elden (steg 16.1.139, ljus.ts)
 moblerKrok.vilPlats = vilPlats; moblerKrok.sittGlad = sittGlad; moblerKrok.sattaPlats = sattaPlats;
 
 // ---------- vaggan (steg 12.4.5) ----------

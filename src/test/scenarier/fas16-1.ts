@@ -1214,3 +1214,48 @@ SCENARIER.fackelplats = {
     ];
   },
 };
+
+// kubbarna runt elden (steg 16.1.139): n av de tio vid elden samtalar varje timme i två dygn (48 timmar), och de andra sover
+// långt bort. Var och en väljer platsen som i spelet (spotFor: ringen runt elden, och en ledig sittplats nära). En vuxen med
+// yxa och virke bygger en kubbe när projektet kubbe går att göra (kan och uppgift som i projektvalet). fore = kubbarna från början
+function kubbBy(n: number, fore: { dx: number; dy: number }[] = []) {
+  const { s, folk } = tioVidElden(1), e = SIM.eldXY(s, s.fire), f = { kyla: false, gras: 0 };
+  for (const d of fore) (s.stationer ??= []).push({ id: (s.nextStation = (s.nextStation ?? 0) + 1), k: 'kubbe', x: e.x + d.dx, y: e.y + d.dy, kvar: 0, klar: s.now } as SIM.Station);
+  s.byggV = (s.byggV ?? 0) + 1;
+  const prata = folk.slice(0, n), bort = folk.slice(n), b = folk[0];
+  SIM.addTool(s, 'yxa', b).hos = b.id;
+  const staende: number[] = [];
+  let byggda = 0;
+  for (let h = 0; h < 48; h++) {
+    s.now += HOUR;
+    for (const q of bort) { q.x = e.x + 40.5; q.y = e.y + 0.5; q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0 } as SIM.Task; }
+    for (const q of prata) { q.task = undefined; const u = SIM.spotFor(s, 'samtal', q); q.x = u.x; q.y = u.y; q.task = { act: 'samtal', phase: 'do', tx: u.x, ty: u.y, until: s.now + HOUR, carry: 0 } as SIM.Task; }
+    staende.push(prata.filter(q => !SIM.sittAt(s, q.x, q.y)).length);
+    SIM.facklorTimme(s, 1); // ljusets timme: timmarna vid elden räknas
+    SIM.setAmount(s, 'virke', 5);
+    const u = SIM.PROJEKT.kubbe.kan(s, b, f) ? SIM.PROJEKT.kubbe.uppgift(s, b) : undefined;
+    if (u?.spot) {
+      const tk = { act: 'station', tool: 'kubbe', phase: 'do', tx: u.spot.x, ty: u.spot.y, until: s.now, carry: 0 } as SIM.Task;
+      SIM.startStation(s, b, tk);
+      const t = SIM.stationById(s, tk.ref);
+      if (t) { t.kvar = 0; SIM.finishStation(s, b, tk); byggda++; }
+    }
+  }
+  const kubbar = SIM.stationerOf(s).filter(t => t.k === 'kubbe' && SIM.isKlar(t));
+  const medel = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  return { s, e, kubbar, byggda, forst: staende[0], sist: medel(staende.slice(-8)), sitter: prata.filter(q => SIM.sittAt(s, q.x, q.y)).length };
+}
+SCENARIER.kubbar = {
+  text: 'Steg 16.1.139: byn gör sittplatser runt elden efter hur många som brukar stå där. En by där tio samtalar vid elden varje timme bygger kubbar runt elden inom två dygn (två år i spelet), och efteråt står färre vid elden; en by där två sitter vid elden och båda har en plats bygger ingen',
+  kor: () => {
+    const tio = kubbBy(10), tva = kubbBy(2, [{ dx: 2, dy: 0 }, { dx: -2, dy: 0 }, { dx: 0, dy: 2 }, { dx: 0, dy: -2 }]);
+    const runt = tio.kubbar.every(t => Math.hypot(t.x - tio.e.x, t.y - tio.e.y) <= SIM.KUBBE.vid + 1);
+    const k0 = tio.kubbar[0], sitt = !!k0 && SIM.sittAt(tio.s, k0.x + 0.5, k0.y + 0.5);
+    return [
+      [`tio som samtalar vid elden: byn byggde ${tio.byggda} kubbar på två dygn, alla runt elden`, tio.byggda >= 1 && runt],
+      [`före kubbarna stod ${tio.forst} av tio vid elden, de sista åtta timmarna i snitt ${tio.sist.toFixed(1)}`, tio.sist < tio.forst],
+      [`kubben är en sittplats (${sitt})`, sitt],
+      [`två som samtalar och båda har en plats (${tva.sitter} sitter, i snitt ${tva.sist.toFixed(1)} står): byn byggde ${tva.byggda} kubbar`, tva.byggda === 0 && tva.sitter === 2],
+    ];
+  },
+};

@@ -44,7 +44,7 @@ import { balans } from './balans';
 import { ELD, eldarOf, hearthOf, woodDays } from './eld';
 import { foodDaysAll } from './ekonomi';
 import { ERSATT, SAKER, isFood } from './saker';
-import { ljusPlatser, morkaPlatser } from './ljus';
+import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { virkeKrok } from './skog';
 import { allows, amountOf as iForradet, iHelaForradet, ownsId, rymd, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
@@ -440,6 +440,7 @@ function nyBrist(s: State, k: StationSlag, d: StationDef) {
   if (d.hard) return harBrist(s); // härden: ett hus där folk sover utan en härd (steg 7.5.3)
   if (d.langhus) return langhusBrist(s, k); // högsätet och bänkarna i långhuset (steg 10.2.68)
   if (d.utkant?.drag) return kupBrist(s, k); // bikupan (steg 10.10.16)
+  if (d.vidEld) return kubbStalle(s) ? 1 : 0; // kubben där folk brukar stå vid elden utan sittplats (steg 16.1.139, ljus.ts)
   if (d.hage) return hoBrist(s); // vattenhon i hagen som inte når vattnet (steg 10.10.30)
   if (d.hird) return hirdBrist(s, k); // vapenstället och rustningsstället i hirdhuset (steg 15.5.3, stationer.ts)
   if (d.trana) return harStation(s, k) ? 0 : tranaBrist.lust(s); // träningsdockan och bågmålet efter byns lust att träna (steg 15.5.1, trana.ts)

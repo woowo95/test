@@ -113,6 +113,7 @@ export function storreKarta(s: State) {
   for (const f of s.flackar ?? []) f.i = ny(f.i);
   if (s.halvfallt) s.halvfallt = Object.fromEntries(Object.entries(s.halvfallt).map(([i, v]) => [ny(Number(i)), v]));
   if (s.morkPlats) s.morkPlats = Object.fromEntries(Object.entries(s.morkPlats).map(([i, v]) => [ny(Number(i)), v]));
+  if (s.staPlats) s.staPlats = Object.fromEntries(Object.entries(s.staPlats).map(([i, v]) => [ny(Number(i)), v])); // kubbarna (steg 16.1.139)
   if (s.aska) s.aska = s.aska.map(([i, t]) => [ny(i), t]);
   if (s.kolnad) s.kolnad = s.kolnad.map(ny); // de kolnade stammarna (steg 9.2.26)
   if (s.bjornUndan) { const u = s.bjornUndan; u.x0 += ox; u.y0 += oy; u.x1 += ox; u.y1 += oy; } // (steg 9.2.30)

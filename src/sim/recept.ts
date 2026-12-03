@@ -233,6 +233,7 @@ const DEF = {
   lerkruka_liten: { var: 'sak', av: { lera: 1 }, min: 3, slag: 'liten', tek: 'kruka', bank: 'drejskiva' }, lerkruka_mellan: { var: 'sak', av: { lera: 2 }, min: 4, slag: 'liten', tek: 'kruka', bank: 'drejskiva' }, lerkruka_stor: { var: 'sak', av: { lera: 4 }, min: 4, slag: 'liten', tek: 'kruka', bank: 'drejskiva' }, // lerkrukan i tre storlekar (steg 9.4.11, KRUKOR i kruka.ts): byggs upp för hand av lera med sand i
   hogsate: { var: 'station', av: { virke: RT.hogsateVirke }, min: RT.hogsateMin }, // långhusets högsäte och bänkar (steg 10.2.68)
   bank: { var: 'station', av: { virke: RT.bankVirke }, min: RT.bankMin },
+  kubbe: { var: 'station', av: { virke: 1 }, min: 10 }, // kubben vid elden, huggen ur en stock med yxan (steg 16.1.139)
   krubba: { var: 'station', av: { virke: RT.krubbaVirke }, min: RT.krubbaMin }, // foderhäcken i fähuset (steg 10.2.88)
   // tillbehören (stationer.ts) och dörrarna (byggnad.ts)
   brannpanna: { var: 'tillbehor', av: { sten: 4, lera: 2 }, min: 15, tek: 'sprit' }, // brännpannan (steg 10.7.26): härden och röret; den stora lerkrukan tas också (TILLBEHOR.brannpanna.kar)
