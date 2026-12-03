@@ -1,4 +1,4 @@
-import { MAKT_SEDER, SEDER, SED_LIST, SED_VIKTER, type Sed, ageOf, byId, roster, sedDrag, sedLaggning, sedOppen, upplevelseKort, yrkeNamn } from '../../sim';
+import { UPPLEVELSER, MAKT_SEDER, SEDER, SED_LIST, SED_VIKTER, type Sed, ageOf, byId, roster, sedDrag, sedLaggning, sedOppen, upplevelseKort, yrkeNamn } from '../../sim';
 import { tecknet } from '../../ikoner';
 import { esc, fallUt, hjalpKnapp, hjalpOppen, hjalpText, pLink, mittStapel } from '../hjalp';
 import { s } from '../lage';
@@ -32,22 +32,12 @@ export function sedVag(v: number, neg = '', pos = '') {
 export const sedBar = (v: number) => mittStapel(v);
 
 // det som format seden k (steg 9.2.5): de upplevelser invånarna minns som drar den, under vågen. Symbolen, en till tre pilar åt
-// det håll den drar (fler drar mer) och hur många som minns; texten när musen är över. Symbolerna är de som redan finns
-const UPP_IKON: Partial<Record<string, string>> = {
-  skadad: 's_skarsar', svalt: 's_mat', frys: 's_kall', svamp: 'spindling', sjuk: 's_inf', foralder: 's_dod', syskon: 's_dod', sagDod: 'dodkropp', sagSkandad: 'skandad',
-  foraldralos: 's_dod', skilsmassa: 'b_skam', gral: 'r_rival', syskonFodd: 's_barn', bestulen: 'i_tjuv', tjuv: 'i_tjuv', hardVinter: 'm_hardVinter',
-  torka: 'm_torka', tornado: 'm_tornado', brand: 'tro_brand', oversvamning: 'm_oversvamning', lek: 'a_leka', bastaVan: 'r_bast', mentor: 'r_mentor',
-  uppfinning: 'i_skicklig', trygg: 'r_naravan', slagen: 's_krossar', slagenIgen: 's_krossar', barnDod: 's_dod', ledFramgang: 'ledarskap',
-  ledFordarv: 'b_skam', drabbad: 'l_fara', vargbett: 'varg', fallde: 'yxa', usla: 'i_klapare', perfekta: 'i_skicklig', egenTeknik: 'i_skicklig',
-  raddade: 'a_varda', raddad: 'a_varda', dodade: 'i_valdsam', ranad: 'rovare', lamnad: 'b_skam', oknamn: 'b_skam', hedersnamn: 'b_heder',
-  holdBarn: 's_barn', flyttade: 'i_okand', barnFott: 's_barn', gammal: 'i_legend', bonHjalpte: 'a_be', bonInte: 'a_be', tecken: 'tro_blixt',
-  byggdeHus: 'a_bygga', forstaMastare: 'i_skicklig', overflod: 'a_gott', sorjde: 's_dod',
-};
+// det håll den drar (fler drar mer) och hur många som minns; texten när musen är över. Symbolen står i UPPLEVELSER (fältet ikon, steg 16.1.20)
 // raden är en upplevelse eller minnet av en död (steg 10.4.9)
 // invånarnas läggning (steg 11.1.11) är en rad som upplevelserna: personligheten, och föräldraskapet där det räknas
 type Rad = { k?: string; om?: { id: number; namn: string; i: string }; lagg?: true; n: number; vem: number[]; d: Record<Sed, number> };
 const radNamn = (r: Rad) => r.lagg ? 'Invånarnas läggning' : r.om ? `Minnet av ${r.om.namn}` : upplevelseKort(r.k! as never);
-const radIkon = (r: Rad) => r.om ? 'i_' + r.om.i : UPP_IKON[r.k!] ?? 'i_okand';
+const radIkon = (r: Rad) => r.om ? 'i_' + r.om.i : UPPLEVELSER[r.k as keyof typeof UPPLEVELSER].ikon; // symbolen står i registret (steg 16.1.20)
 const radTecken = (r: Rad) => r.lagg ? '{sym_egenskaper}' : tecknet(radIkon(r), '•');
 // allt som drar seden: läggningen först, sedan upplevelserna och minnena, så att raderna tillsammans är det vågen går mot
 export function sedRader(): Rad[] {

@@ -171,6 +171,7 @@ SCENARIER.symboler = {
       for (const m of t.matchAll(/\{(sym_[a-z0-9_]+)\}/g)) if (!KARTBILDER[m[1]]) okanda.add(m[1]);
     }
     return [
+      [`varje upplevelse har sin symbol i UPPLEVELSER och symbolen finns (${Object.entries(SIM.UPPLEVELSER).filter(([, d]) => !hasIcon(d.ikon)).map(([k, d]) => `${k}: ${d.ikon}`).join(', ') || 'alla'}; steg 16.1.20)`, Object.values(SIM.UPPLEVELSER).every(d => hasIcon(d.ikon))],
       [`${antal} emojier i koden, alla med en symbol${utan.size ? `; utan: ${[...utan].map(([e, f]) => `${e} (${f})`).join(', ')}` : ''}`, antal > 100 && utan.size === 0],
       [`varje {sym_id} finns${okanda.size ? `; saknas: ${[...okanda].join(', ')}` : ''}`, okanda.size === 0],
       ['emojin i en text blir en symbol, och {sym_toa} är toan', symDelar('a 💧 b').some(x => typeof x !== 'string' && x.id === 'sym_droppe') && symDelar('{sym_toa}').some(x => typeof x !== 'string' && x.id === 'sym_toa')],

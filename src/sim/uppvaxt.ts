@@ -62,103 +62,103 @@ export const UPPV = balans('uppvaxt', {
 // hälften så fort i vuxenlivet
 // sed (steg 4.5.4.9): åt vilket håll upplevelsen drar personens hållning i sederna, 1 = lite, 2 = tydligt, 3 = mycket (negativt =
 // sedens andra sida); ett steg är SED.uppSteg (seder.ts). kort: namnet på upplevelsen utan {om} (fliken Seder)
-interface UpplevelseDef { nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string }
+interface UpplevelseDef { ikon: string; /* symbolen i Sederna (steg 16.1.20): en ny upplevelse utan symbol är ett typfel */ nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string }
 export const UPPLEVELSER = {
-  skadad: { text: 'Skadades svårt: {om}', chans: 0.6, e: [{ mod: -2 }, { uthallighet: 2 }, { mod: -1, uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, ande: true },
-  svalt: { text: 'Var nära att svälta ihjäl', chans: 0.3, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true },
-  frys: { text: 'Var nära att frysa ihjäl', chans: 0.3, e: [{ flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 2 }, ande: true },
-  svamp: { text: 'Blev förgiftad av svamp', chans: 0.6, e: [{ nyfikenhet: -2 }, { nyfikenhet: -1, minne: 1 }], vem: 'bada', sed: { nyfikenhet: -2, forsiktighet: 1 } },
-  sjuk: { text: 'Var svårt sjuk', chans: 0.05, e: [{ styrka: -1, empati: 2 }, { styrka: -2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
-  foralder: { text: 'Miste sin {om}', kort: 'Miste en förälder', chans: 0.9, e: [{ empati: 2 }, { empati: -2 }, { flit: 2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
-  syskon: { text: 'Miste {om}', chans: 0.7, e: [{ empati: 2 }, { karisma: -2 }], vem: 'bada', sed: { gemenskap: 1 }, kort: 'Miste någon nära', ande: true },
-  sagDod: { text: 'Såg {om} dö', chans: 0.4, e: [{ mod: -2 }, { mod: -1, empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, kort: 'Såg någon dö' },
-  sagSkandad: { text: 'Såg {om}s skändade kropp', chans: 0.5, e: [{ mod: -2 }, { empati: 1, mod: -1 }, { mod: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, kort: 'Såg en skändad kropp' }, // steg 10.4.13
-  foraldralos: { text: 'Blev föräldralös och växte upp hos andra', chans: 0.9, e: [{ flit: 2, karisma: -1 }, { mod: 2, empati: -1 }], tidig: true, vem: 'barn', sed: { gemenskap: 2 } },
-  skilsmassa: { text: 'Föräldrarna gick isär', chans: 0.7, e: [{ karisma: -2 }, { empati: -1, flit: 1 }], vem: 'barn', sed: { barn: -1 } },
-  gral: { text: 'Föräldrarna grälade ofta', chans: 0.04, e: [{ empati: -2 }, { karisma: -1 }, { aggression: 2 }], vem: 'barn', sed: { barn: -1 } },
-  syskonFodd: { text: 'Fick ett småsyskon, {om}', chans: 0.2, e: [{ empati: 2 }, { flit: 1 }], vem: 'barn', sed: { barn: 1 } },
-  bestulen: { text: 'Blev bestulen av {om}', chans: 0.5, e: [{ empati: -1 }, { flit: 1 }, { aggression: 1, empati: -1 }], vem: 'bada', sed: { gemenskap: -1, rang: 1 } },
-  tjuv: { text: 'Blev påkommen med att stjäla av {om}', chans: 0.5, e: [{ empati: 2 }, { karisma: -2 }], vem: 'bada' },
-  hardVinter: { text: 'Var med om en hård vinter', chans: 0.5, e: [{ uthallighet: 2 }, { flit: 1, mod: -1 }, { empati: 1, flit: 1 }, { flit: 2 }], vem: 'bada', sed: { forsiktighet: 2, gemenskap: 1 }, ande: true }, // motgångarna (steg 3.8.1, motgang.ts)
-  torka: { text: 'Var med om en torka', chans: 0.5, e: [{ uthallighet: 1, flit: 1 }, { empati: 1 }, { flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 1 } }, // steg 3.8.2, torka.ts
-  tornado: { text: 'Var med om en tornado', chans: 0.6, e: [{ mod: 1, flit: 1 }, { minne: 1 }, { mod: -2 }, { uthallighet: 1, flit: 1 }], vem: 'bada', sed: { gemenskap: 1, forsiktighet: 1 } }, // steg 3.8.4, tornado.ts
-  brand: { text: 'Var med om en eldsvåda', chans: 0.5, e: [{ mod: 1, flit: 1 }, { minne: 1 }, { mod: -2 }, { empati: 1, flit: 1 }], vem: 'bada', sed: { gemenskap: 1, forsiktighet: 1 } }, // steg 3.8.5, brand.ts
-  oversvamning: { text: 'Var med om en översvämning', chans: 0.5, e: [{ uthallighet: 1, flit: 1 }, { minne: 1 }, { mod: -1, flit: 1 }, { flit: 2 }], vem: 'bada', sed: { forsiktighet: 1 } }, // steg 3.8.3, flod.ts
-  lek: { text: 'Lekte mycket i byn', chans: 0.003, e: [{ karisma: 2 }, { nyfikenhet: 2 }, { smidighet: 2 }, { karisma: 1, smidighet: 1 }], vem: 'barn', sed: { barn: 1 } }, // barn som tumlar blir smidigare (steg 3.7.6)
-  bastaVan: { text: 'Hade en bästa vän, {om}', chans: 0.35, e: [{ karisma: 1, empati: 1 }, { karisma: 2 }], vem: 'barn' },
-  mentor: { text: 'Fick lära sig av {om}', chans: 0.25, e: [{ intelligens: 1, minne: 1 }, { intelligens: 2 }, { nyfikenhet: 2 }], vem: 'barn', sed: { nyfikenhet: 1 }, kort: 'Fick lära sig av någon' },
-  uppfinning: { text: 'Var med när byn {om}', chans: 0.06, e: [{ nyfikenhet: 2 }, { intelligens: 1, nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 2 }, kort: 'Var med när byn kom på något' },
-  trygg: { text: 'Växte upp tryggt i ett varmt hus', chans: 0.005, e: [{ mod: 1, karisma: 1 }, { nyfikenhet: 1, empati: 1 }, { aggression: -2 }], vem: 'barn', sed: { barn: 1 } },
+  skadad: { ikon: 's_skarsar', text: 'Skadades svårt: {om}', chans: 0.6, e: [{ mod: -2 }, { uthallighet: 2 }, { mod: -1, uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, ande: true },
+  svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', chans: 0.3, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true },
+  frys: { ikon: 's_kall', text: 'Var nära att frysa ihjäl', chans: 0.3, e: [{ flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 2 }, ande: true },
+  svamp: { ikon: 'spindling', text: 'Blev förgiftad av svamp', chans: 0.6, e: [{ nyfikenhet: -2 }, { nyfikenhet: -1, minne: 1 }], vem: 'bada', sed: { nyfikenhet: -2, forsiktighet: 1 } },
+  sjuk: { ikon: 's_inf', text: 'Var svårt sjuk', chans: 0.05, e: [{ styrka: -1, empati: 2 }, { styrka: -2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
+  foralder: { ikon: 's_dod', text: 'Miste sin {om}', kort: 'Miste en förälder', chans: 0.9, e: [{ empati: 2 }, { empati: -2 }, { flit: 2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
+  syskon: { ikon: 's_dod', text: 'Miste {om}', chans: 0.7, e: [{ empati: 2 }, { karisma: -2 }], vem: 'bada', sed: { gemenskap: 1 }, kort: 'Miste någon nära', ande: true },
+  sagDod: { ikon: 'dodkropp', text: 'Såg {om} dö', chans: 0.4, e: [{ mod: -2 }, { mod: -1, empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, kort: 'Såg någon dö' },
+  sagSkandad: { ikon: 'skandad', text: 'Såg {om}s skändade kropp', chans: 0.5, e: [{ mod: -2 }, { empati: 1, mod: -1 }, { mod: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, kort: 'Såg en skändad kropp' }, // steg 10.4.13
+  foraldralos: { ikon: 's_dod', text: 'Blev föräldralös och växte upp hos andra', chans: 0.9, e: [{ flit: 2, karisma: -1 }, { mod: 2, empati: -1 }], tidig: true, vem: 'barn', sed: { gemenskap: 2 } },
+  skilsmassa: { ikon: 'b_skam', text: 'Föräldrarna gick isär', chans: 0.7, e: [{ karisma: -2 }, { empati: -1, flit: 1 }], vem: 'barn', sed: { barn: -1 } },
+  gral: { ikon: 'r_rival', text: 'Föräldrarna grälade ofta', chans: 0.04, e: [{ empati: -2 }, { karisma: -1 }, { aggression: 2 }], vem: 'barn', sed: { barn: -1 } },
+  syskonFodd: { ikon: 's_barn', text: 'Fick ett småsyskon, {om}', chans: 0.2, e: [{ empati: 2 }, { flit: 1 }], vem: 'barn', sed: { barn: 1 } },
+  bestulen: { ikon: 'i_tjuv', text: 'Blev bestulen av {om}', chans: 0.5, e: [{ empati: -1 }, { flit: 1 }, { aggression: 1, empati: -1 }], vem: 'bada', sed: { gemenskap: -1, rang: 1 } },
+  tjuv: { ikon: 'i_tjuv', text: 'Blev påkommen med att stjäla av {om}', chans: 0.5, e: [{ empati: 2 }, { karisma: -2 }], vem: 'bada' },
+  hardVinter: { ikon: 'm_hardVinter', text: 'Var med om en hård vinter', chans: 0.5, e: [{ uthallighet: 2 }, { flit: 1, mod: -1 }, { empati: 1, flit: 1 }, { flit: 2 }], vem: 'bada', sed: { forsiktighet: 2, gemenskap: 1 }, ande: true }, // motgångarna (steg 3.8.1, motgang.ts)
+  torka: { ikon: 'm_torka', text: 'Var med om en torka', chans: 0.5, e: [{ uthallighet: 1, flit: 1 }, { empati: 1 }, { flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 1 } }, // steg 3.8.2, torka.ts
+  tornado: { ikon: 'm_tornado', text: 'Var med om en tornado', chans: 0.6, e: [{ mod: 1, flit: 1 }, { minne: 1 }, { mod: -2 }, { uthallighet: 1, flit: 1 }], vem: 'bada', sed: { gemenskap: 1, forsiktighet: 1 } }, // steg 3.8.4, tornado.ts
+  brand: { ikon: 'tro_brand', text: 'Var med om en eldsvåda', chans: 0.5, e: [{ mod: 1, flit: 1 }, { minne: 1 }, { mod: -2 }, { empati: 1, flit: 1 }], vem: 'bada', sed: { gemenskap: 1, forsiktighet: 1 } }, // steg 3.8.5, brand.ts
+  oversvamning: { ikon: 'm_oversvamning', text: 'Var med om en översvämning', chans: 0.5, e: [{ uthallighet: 1, flit: 1 }, { minne: 1 }, { mod: -1, flit: 1 }, { flit: 2 }], vem: 'bada', sed: { forsiktighet: 1 } }, // steg 3.8.3, flod.ts
+  lek: { ikon: 'a_leka', text: 'Lekte mycket i byn', chans: 0.003, e: [{ karisma: 2 }, { nyfikenhet: 2 }, { smidighet: 2 }, { karisma: 1, smidighet: 1 }], vem: 'barn', sed: { barn: 1 } }, // barn som tumlar blir smidigare (steg 3.7.6)
+  bastaVan: { ikon: 'r_bast', text: 'Hade en bästa vän, {om}', chans: 0.35, e: [{ karisma: 1, empati: 1 }, { karisma: 2 }], vem: 'barn' },
+  mentor: { ikon: 'r_mentor', text: 'Fick lära sig av {om}', chans: 0.25, e: [{ intelligens: 1, minne: 1 }, { intelligens: 2 }, { nyfikenhet: 2 }], vem: 'barn', sed: { nyfikenhet: 1 }, kort: 'Fick lära sig av någon' },
+  uppfinning: { ikon: 'i_skicklig', text: 'Var med när byn {om}', chans: 0.06, e: [{ nyfikenhet: 2 }, { intelligens: 1, nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 2 }, kort: 'Var med när byn kom på något' },
+  trygg: { ikon: 'r_naravan', text: 'Växte upp tryggt i ett varmt hus', chans: 0.005, e: [{ mod: 1, karisma: 1 }, { nyfikenhet: 1, empati: 1 }, { aggression: -2 }], vem: 'barn', sed: { barn: 1 } },
   // en förälder som slår sitt barn (steg 3.2.3): det fastnar alltid och formar mycket, och mer om det händer igen
-  slagen: { text: 'Blev slagen av {om}', chans: 1, e: [{ mod: -3, empati: -2 }, { karisma: -3, mod: -2 }, { empati: -3, flit: -2 }, { aggression: 3, empati: -2 }], vem: 'barn' },
-  slagenIgen: { text: 'Blev slagen igen av {om}', chans: 1, e: [{ mod: -2, karisma: -2 }, { empati: -2, nyfikenhet: -2 }, { flit: -2, karisma: -2 }, { aggression: 3, mod: -1 }], vem: 'barn' },
+  slagen: { ikon: 's_krossar', text: 'Blev slagen av {om}', chans: 1, e: [{ mod: -3, empati: -2 }, { karisma: -3, mod: -2 }, { empati: -3, flit: -2 }, { aggression: 3, empati: -2 }], vem: 'barn' },
+  slagenIgen: { ikon: 's_krossar', text: 'Blev slagen igen av {om}', chans: 1, e: [{ mod: -2, karisma: -2 }, { empati: -2, nyfikenhet: -2 }, { flit: -2, karisma: -2 }, { aggression: 3, mod: -1 }], vem: 'barn' },
   // vuxenlivet och fler upplevelser (steg 4.1.1.2, "Fler upplevelser" i designdokumentet): talen gäller en vuxen
-  barnDod: { text: 'Miste {om}', kort: 'Miste ett barn', chans: 0.9, e: [{ empati: 1 }, { empati: -1 }, { flit: -1 }, { mod: -1 }], vem: 'vuxen', sed: { barn: 2 }, vuxenTal: true, ande: true, tung: true },
-  ledFramgang: { text: 'Ledde byn till framgång', chans: 0.7, e: [{ karisma: 1 }, { mod: 1 }, { empati: -1 }], vem: 'vuxen', sed: { rang: 2 }, vuxenTal: true },
-  ledFordarv: { text: 'Ledde byn i fördärvet', chans: 0.7, e: [{ mod: -1 }, { empati: 1 }, { karisma: -1 }], vem: 'vuxen', sed: { rang: -2 }, vuxenTal: true, ande: true },
-  drabbad: { text: 'Drabbades själv av {om}', chans: 0.5, e: [{ uthallighet: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
-  vargbett: { text: 'Överlevde ett vargbett', chans: 0.5, e: [{ mod: -1 }, { uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
-  fallde: { text: 'Fällde en varg', chans: 0.5, e: [{ mod: 1 }, { aggression: 1 }], vem: 'bada', sed: { forsiktighet: -1 }, vuxenTal: true },
-  usla: { text: 'Gjorde många usla saker', chans: 0.5, e: [{ flit: -1 }, { nyfikenhet: 1 }, { mod: -1 }], vem: 'bada', sed: { arbete: -1 }, vuxenTal: true },
-  perfekta: { text: 'Gjorde {om}', chans: 0.5, e: [{ flit: 1 }, { karisma: 1 }, { nyfikenhet: -1 }], vem: 'bada', sed: { arbete: 1 }, kort: 'Gjorde fina saker', vuxenTal: true },
-  egenTeknik: { text: 'Kom själv på {om}', chans: 0.5, e: [{ nyfikenhet: 1 }, { intelligens: 1 }], vem: 'bada', sed: { nyfikenhet: 2 }, kort: 'Kom själv på något', vuxenTal: true },
-  raddade: { text: 'Räddade {om} från döden', chans: 0.5, e: [{ empati: 1 }, { mod: 1 }], vem: 'bada', sed: { gemenskap: 2 }, kort: 'Räddade någon från döden', vuxenTal: true },
-  raddad: { text: 'Räddades från döden av {om}', chans: 0.5, e: [{ empati: 1 }, { karisma: 1 }], vem: 'bada', sed: { gemenskap: 2 }, vuxenTal: true, ande: true },
-  dodade: { text: 'Dödade {om}', chans: 0.8, e: [{ aggression: 1 }, { empati: -1 }], vem: 'bada', sed: { rang: 1 }, kort: 'Dödade någon', vuxenTal: true, ande: true, tung: true },
-  ranad: { text: 'Blev rånad av {om}', chans: 0.5, e: [{ mod: -1 }, { aggression: 1 }], vem: 'bada', sed: { rang: 1, forsiktighet: 1 }, vuxenTal: true },
-  lamnad: { text: 'Blev lämnad av {om}', chans: 0.5, e: [{ empati: -1 }, { karisma: -1 }], vem: 'vuxen', sed: { gemenskap: -1 }, vuxenTal: true },
-  oknamn: { text: 'Fick öknamnet {om}', chans: 0.5, e: [{ karisma: -1 }, { aggression: 1 }], vem: 'bada', vuxenTal: true },
-  hedersnamn: { text: 'Fick hedersnamnet {om}', chans: 0.5, e: [{ mod: 1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true },
-  holdBarn: { text: 'Höll sina barn vid liv genom {om}', chans: 0.6, e: [{ flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1, arbete: 1 }, vuxenTal: true },
-  flyttade: { text: 'Flyttade till en ny by', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true },
-  barnFott: { text: 'Fick ett barn, {om}', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1 }, vuxenTal: true, ande: true },
-  gammal: { text: 'Blev gammal och såg alla jämnåriga dö', chans: 0.6, e: [{ empati: 1 }], vem: 'vuxen', sed: { nyfikenhet: -1 }, vuxenTal: true, ande: true },
+  barnDod: { ikon: 's_dod', text: 'Miste {om}', kort: 'Miste ett barn', chans: 0.9, e: [{ empati: 1 }, { empati: -1 }, { flit: -1 }, { mod: -1 }], vem: 'vuxen', sed: { barn: 2 }, vuxenTal: true, ande: true, tung: true },
+  ledFramgang: { ikon: 'ledarskap', text: 'Ledde byn till framgång', chans: 0.7, e: [{ karisma: 1 }, { mod: 1 }, { empati: -1 }], vem: 'vuxen', sed: { rang: 2 }, vuxenTal: true },
+  ledFordarv: { ikon: 'b_skam', text: 'Ledde byn i fördärvet', chans: 0.7, e: [{ mod: -1 }, { empati: 1 }, { karisma: -1 }], vem: 'vuxen', sed: { rang: -2 }, vuxenTal: true, ande: true },
+  drabbad: { ikon: 'l_fara', text: 'Drabbades själv av {om}', chans: 0.5, e: [{ uthallighet: 1 }, { mod: -1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
+  vargbett: { ikon: 'varg', text: 'Överlevde ett vargbett', chans: 0.5, e: [{ mod: -1 }, { uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true },
+  fallde: { ikon: 'yxa', text: 'Fällde en varg', chans: 0.5, e: [{ mod: 1 }, { aggression: 1 }], vem: 'bada', sed: { forsiktighet: -1 }, vuxenTal: true },
+  usla: { ikon: 'i_klapare', text: 'Gjorde många usla saker', chans: 0.5, e: [{ flit: -1 }, { nyfikenhet: 1 }, { mod: -1 }], vem: 'bada', sed: { arbete: -1 }, vuxenTal: true },
+  perfekta: { ikon: 'i_skicklig', text: 'Gjorde {om}', chans: 0.5, e: [{ flit: 1 }, { karisma: 1 }, { nyfikenhet: -1 }], vem: 'bada', sed: { arbete: 1 }, kort: 'Gjorde fina saker', vuxenTal: true },
+  egenTeknik: { ikon: 'i_skicklig', text: 'Kom själv på {om}', chans: 0.5, e: [{ nyfikenhet: 1 }, { intelligens: 1 }], vem: 'bada', sed: { nyfikenhet: 2 }, kort: 'Kom själv på något', vuxenTal: true },
+  raddade: { ikon: 'a_varda', text: 'Räddade {om} från döden', chans: 0.5, e: [{ empati: 1 }, { mod: 1 }], vem: 'bada', sed: { gemenskap: 2 }, kort: 'Räddade någon från döden', vuxenTal: true },
+  raddad: { ikon: 'a_varda', text: 'Räddades från döden av {om}', chans: 0.5, e: [{ empati: 1 }, { karisma: 1 }], vem: 'bada', sed: { gemenskap: 2 }, vuxenTal: true, ande: true },
+  dodade: { ikon: 'i_valdsam', text: 'Dödade {om}', chans: 0.8, e: [{ aggression: 1 }, { empati: -1 }], vem: 'bada', sed: { rang: 1 }, kort: 'Dödade någon', vuxenTal: true, ande: true, tung: true },
+  ranad: { ikon: 'rovare', text: 'Blev rånad av {om}', chans: 0.5, e: [{ mod: -1 }, { aggression: 1 }], vem: 'bada', sed: { rang: 1, forsiktighet: 1 }, vuxenTal: true },
+  lamnad: { ikon: 'b_skam', text: 'Blev lämnad av {om}', chans: 0.5, e: [{ empati: -1 }, { karisma: -1 }], vem: 'vuxen', sed: { gemenskap: -1 }, vuxenTal: true },
+  oknamn: { ikon: 'b_skam', text: 'Fick öknamnet {om}', chans: 0.5, e: [{ karisma: -1 }, { aggression: 1 }], vem: 'bada', vuxenTal: true },
+  hedersnamn: { ikon: 'b_heder', text: 'Fick hedersnamnet {om}', chans: 0.5, e: [{ mod: 1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true },
+  holdBarn: { ikon: 's_barn', text: 'Höll sina barn vid liv genom {om}', chans: 0.6, e: [{ flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1, arbete: 1 }, vuxenTal: true },
+  flyttade: { ikon: 'i_vittberest', text: 'Flyttade till en ny by', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true },
+  barnFott: { ikon: 's_barn', text: 'Fick ett barn, {om}', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1 }, vuxenTal: true, ande: true },
+  gammal: { ikon: 'i_legend', text: 'Blev gammal och såg alla jämnåriga dö', chans: 0.6, e: [{ empati: 1 }], vem: 'vuxen', sed: { nyfikenhet: -1 }, vuxenTal: true, ande: true },
   // det oförklarliga (steg 4.1.2.1, TECKEN i religion.ts): om = vad det var
-  bonHjalpte: { text: 'Fick svar på en bön i nöd', chans: 0.5, e: [{ mod: 1 }, { empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true }, // steg 8.5.4
-  bonInte: { text: 'Fick inget svar på en bön i nöd', chans: 0.5, e: [{ mod: -1 }, { nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true, ande: true },
-  syn: { text: 'Såg en syn i ruset av {om}', kort: 'Såg en syn i ruset', chans: 0.8, e: [{ nyfikenhet: 1 }, { mod: 1 }, { minne: 1 }], vem: 'bada', vuxenTal: true, ande: true, tung: true, sed: { rus: -1 } }, // och drar åt Fri (steg 15.6.5)
-  sagBeroende: { text: 'Såg {om} bli beroende', kort: 'Såg någon bli beroende', chans: 0.5, e: [{ flit: 1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, sed: { rus: 2 } }, // beroendet (steg 15.6.5, syner.ts): drar åt Sträng // synernas rus (steg 15.6.3, syner.ts): minns som en stor händelse
-  tecken: { text: 'Var med om något oförklarligt, {om}', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: -1 }, { minne: 1 }], vem: 'bada', sed: { forsiktighet: 1, nyfikenhet: -1 }, vuxenTal: true, ande: true },
+  bonHjalpte: { ikon: 'a_be', text: 'Fick svar på en bön i nöd', chans: 0.5, e: [{ mod: 1 }, { empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true }, // steg 8.5.4
+  bonInte: { ikon: 'a_be', text: 'Fick inget svar på en bön i nöd', chans: 0.5, e: [{ mod: -1 }, { nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true, ande: true },
+  syn: { ikon: 'flugsvamp', text: 'Såg en syn i ruset av {om}', kort: 'Såg en syn i ruset', chans: 0.8, e: [{ nyfikenhet: 1 }, { mod: 1 }, { minne: 1 }], vem: 'bada', vuxenTal: true, ande: true, tung: true, sed: { rus: -1 } }, // och drar åt Fri (steg 15.6.5)
+  sagBeroende: { ikon: 'mjod', text: 'Såg {om} bli beroende', kort: 'Såg någon bli beroende', chans: 0.5, e: [{ flit: 1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, sed: { rus: 2 } }, // beroendet (steg 15.6.5, syner.ts): drar åt Sträng // synernas rus (steg 15.6.3, syner.ts): minns som en stor händelse
+  tecken: { ikon: 'tro_blixt', text: 'Var med om något oförklarligt, {om}', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: -1 }, { minne: 1 }], vem: 'bada', sed: { forsiktighet: 1, nyfikenhet: -1 }, vuxenTal: true, ande: true },
   // de som formar sederna i stället för de gamla händelserna (steg 4.5.4.9)
-  byggdeHus: { text: 'Byggde {om} tillsammans med andra', chans: 0.5, e: [{ empati: 1 }, { flit: 1 }], vem: 'bada', vuxenTal: true, sed: { gemenskap: 1 }, kort: 'Byggde ett hus tillsammans med andra' },
-  forstaMastare: { text: 'Såg {om} bli byns första mästare', chans: 0.3, e: [{ nyfikenhet: 1 }, { flit: 1 }], vem: 'bada', vuxenTal: true, sed: { nyfikenhet: 1 }, kort: 'Såg någon bli byns första mästare' },
-  overflod: { text: 'Levde i överflöd', chans: 0.01, e: [{ flit: -1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true, sed: { arbete: -2 } }, // drar starkare mot vilan (steg 15.1.159)
-  fangelse: { text: 'Satt i fängelset {om}', kort: 'Satt i fängelset', chans: 1, e: [{ mod: -1 }, { aggression: 1, empati: -1 }, { flit: 1 }, { mod: -1, karisma: -1 }], vem: 'bada', sed: { forsiktighet: 1, rang: -1 }, vuxenTal: true, ande: true, tung: true }, // tiden inne när fången släpps (steg 11.12.4, fangelse.ts): en kan bli försiktigare, en annan bittrare
-  sorjde: { text: 'Sörjde {om}', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', vuxenTal: true, ande: true, sed: { forsiktighet: 1 }, kort: 'Sörjde någon' },
+  byggdeHus: { ikon: 'a_bygga', text: 'Byggde {om} tillsammans med andra', chans: 0.5, e: [{ empati: 1 }, { flit: 1 }], vem: 'bada', vuxenTal: true, sed: { gemenskap: 1 }, kort: 'Byggde ett hus tillsammans med andra' },
+  forstaMastare: { ikon: 'i_skicklig', text: 'Såg {om} bli byns första mästare', chans: 0.3, e: [{ nyfikenhet: 1 }, { flit: 1 }], vem: 'bada', vuxenTal: true, sed: { nyfikenhet: 1 }, kort: 'Såg någon bli byns första mästare' },
+  overflod: { ikon: 'a_gott', text: 'Levde i överflöd', chans: 0.01, e: [{ flit: -1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true, sed: { arbete: -2 } }, // drar starkare mot vilan (steg 15.1.159)
+  fangelse: { ikon: 'fangelse', text: 'Satt i fängelset {om}', kort: 'Satt i fängelset', chans: 1, e: [{ mod: -1 }, { aggression: 1, empati: -1 }, { flit: 1 }, { mod: -1, karisma: -1 }], vem: 'bada', sed: { forsiktighet: 1, rang: -1 }, vuxenTal: true, ande: true, tung: true }, // tiden inne när fången släpps (steg 11.12.4, fangelse.ts): en kan bli försiktigare, en annan bittrare
+  sorjde: { ikon: 's_dod', text: 'Sörjde {om}', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', vuxenTal: true, ande: true, sed: { forsiktighet: 1 }, kort: 'Sörjde någon' },
   // barndomen i de nya systemen (steg 12.1.133)
-  djur: { text: 'Växte upp med djur', chans: 0.004, e: [{ empati: 2 }, { empati: 1, mod: 1 }], vem: 'barn', sed: { gemenskap: 1 } }, // en timme i taget när familjen har tamdjur eller hund
-  resaBarn: { text: 'Var med på en resa som barn', chans: 0.6, e: [{ nyfikenhet: 2 }, { nyfikenhet: 1, mod: 1 }], vem: 'barn', sed: { nyfikenhet: 1 } },
-  rovareBort: { text: 'Såg byn driva bort rövarna', chans: 0.5, e: [{ mod: 2 }, { mod: 1, aggression: 1 }], vem: 'barn', sed: { forsiktighet: -1 }, kort: 'Såg rövarna komma' },
-  rovarePlundring: { text: 'Såg rövarna plundra byn', chans: 0.5, e: [{ mod: -1 }, { mod: -1, flit: 1 }], vem: 'barn', sed: { forsiktighet: 2 }, kort: 'Såg rövarna komma' },
-  epidemi: { text: 'Var med om en epidemi i byn', chans: 0.5, e: [{ mod: -1 }, { empati: 1 }, { uthallighet: 1 }], vem: 'barn', sed: { forsiktighet: 2 }, ande: true },
-  foralderDomd: { text: 'Såg {om} straffas på tinget', kort: 'En förälder dömdes', chans: 0.7, e: [{ karisma: -1 }, { aggression: 1 }, { empati: -1 }], vem: 'barn', sed: { rang: -2 } }, // mindre tillit till styret: drar bort från Envälde
-  foralderSop: { text: 'Såg {om} supa', kort: 'Såg en förälder supa', chans: 0.3, e: [{}], rus: [2, -2], vem: 'barn' }, // mer eller mindre lust till rus (steg 12.1.175), inga egenskaper
-  fester: { text: 'Växte upp med fester, sport och framträdanden', chans: 0.02, e: [{ karisma: 2 }, { karisma: 1, empati: 1 }], vem: 'barn', sed: { prat: 1, gemenskap: 1 } }, // vid varje framträdande, match och gästabud
-  lasaBarn: { text: 'Lärde sig läsa som barn', chans: 0.5, e: [{ intelligens: 1, minne: 1 }, { nyfikenhet: 2 }], vem: 'barn', sed: { nyfikenhet: 1 } },
-  smedjan: { text: 'Växte upp vid smedjan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.smedja.gor, lar: 'hantverk', sed: { arbete: 1 } }, // en timme i taget nära den som smider (steg 13.1.7); smidet är hantverk
+  djur: { ikon: 'hund', text: 'Växte upp med djur', chans: 0.004, e: [{ empati: 2 }, { empati: 1, mod: 1 }], vem: 'barn', sed: { gemenskap: 1 } }, // en timme i taget när familjen har tamdjur eller hund
+  resaBarn: { ikon: 'i_vittberest', text: 'Var med på en resa som barn', chans: 0.6, e: [{ nyfikenhet: 2 }, { nyfikenhet: 1, mod: 1 }], vem: 'barn', sed: { nyfikenhet: 1 } },
+  rovareBort: { ikon: 'rovare', text: 'Såg byn driva bort rövarna', chans: 0.5, e: [{ mod: 2 }, { mod: 1, aggression: 1 }], vem: 'barn', sed: { forsiktighet: -1 }, kort: 'Såg rövarna komma' },
+  rovarePlundring: { ikon: 'rovare', text: 'Såg rövarna plundra byn', chans: 0.5, e: [{ mod: -1 }, { mod: -1, flit: 1 }], vem: 'barn', sed: { forsiktighet: 2 }, kort: 'Såg rövarna komma' },
+  epidemi: { ikon: 's_inf', text: 'Var med om en epidemi i byn', chans: 0.5, e: [{ mod: -1 }, { empati: 1 }, { uthallighet: 1 }], vem: 'barn', sed: { forsiktighet: 2 }, ande: true },
+  foralderDomd: { ikon: 'lag', text: 'Såg {om} straffas på tinget', kort: 'En förälder dömdes', chans: 0.7, e: [{ karisma: -1 }, { aggression: 1 }, { empati: -1 }], vem: 'barn', sed: { rang: -2 } }, // mindre tillit till styret: drar bort från Envälde
+  foralderSop: { ikon: 'mjod', text: 'Såg {om} supa', kort: 'Såg en förälder supa', chans: 0.3, e: [{}], rus: [2, -2], vem: 'barn' }, // mer eller mindre lust till rus (steg 12.1.175), inga egenskaper
+  fester: { ikon: 'a_gott', text: 'Växte upp med fester, sport och framträdanden', chans: 0.02, e: [{ karisma: 2 }, { karisma: 1, empati: 1 }], vem: 'barn', sed: { prat: 1, gemenskap: 1 } }, // vid varje framträdande, match och gästabud
+  lasaBarn: { ikon: 'bok', text: 'Lärde sig läsa som barn', chans: 0.5, e: [{ intelligens: 1, minne: 1 }, { nyfikenhet: 2 }], vem: 'barn', sed: { nyfikenhet: 1 } },
+  smedjan: { ikon: 'smedja', text: 'Växte upp vid smedjan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.smedja.gor, lar: 'hantverk', sed: { arbete: 1 } }, // en timme i taget nära den som smider (steg 13.1.7); smidet är hantverk
   // barnet vid de andra hantverken (steg 15.3.1): som smedjan, en timme i taget nära den som arbetar
-  milan: { text: 'Växte upp vid kolmilan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.kolmila.gor, lar: 'smide', sed: { arbete: 1 } }, // kolandet hör till smidet
-  vaven: { text: 'Växte upp vid vävstolen', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('vavning'), lar: 'vavning', sed: { arbete: 1 } },
-  sommen: { text: 'Växte upp där det syddes', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('somnad'), lar: 'somnad', sed: { arbete: 1 } },
-  fargen: { text: 'Växte upp vid färgbaden', chans: 0.004, e: [{ flit: 1 }, { flit: 1, nyfikenhet: 1 }], vem: 'barn', nara: () => ['farga'], lar: 'hantverk', sed: { arbete: 1 } }, // färgandet är hantverk (kunnaSkill)
+  milan: { ikon: 'kolmila', text: 'Växte upp vid kolmilan', chans: 0.004, e: [{ flit: 1 }, { flit: 1, uthallighet: 1 }], vem: 'barn', nara: () => STATIONER.kolmila.gor, lar: 'smide', sed: { arbete: 1 } }, // kolandet hör till smidet
+  vaven: { ikon: 'vavstol', text: 'Växte upp vid vävstolen', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('vavning'), lar: 'vavning', sed: { arbete: 1 } },
+  sommen: { ikon: 'nal', text: 'Växte upp där det syddes', chans: 0.004, e: [{ flit: 1 }, { flit: 1, smidighet: 1 }], vem: 'barn', nara: () => actsMed('somnad'), lar: 'somnad', sed: { arbete: 1 } },
+  fargen: { ikon: 'fargning', text: 'Växte upp vid färgbaden', chans: 0.004, e: [{ flit: 1 }, { flit: 1, nyfikenhet: 1 }], vem: 'barn', nara: () => ['farga'], lar: 'hantverk', sed: { arbete: 1 } }, // färgandet är hantverk (kunnaSkill)
   // företaget formar ägaren (steg 15.3.2, stangning.ts): ett företag som gått bra länge, och ett som fått stängas
-  foretagBra: { text: 'Drev ett företag som gick bra, {om}', chans: 0.7, e: [{ mod: 1, flit: 1 }, { mod: 1 }, { flit: 1 }], vem: 'vuxen', sed: { forsiktighet: -1, arbete: 1 }, vuxenTal: true },
-  foretagStangt: { text: 'Fick stänga sitt företag, {om}', chans: 0.7, e: [{ mod: -1 }, { mod: -1, flit: 1 }], vem: 'vuxen', sed: { forsiktighet: 2 }, vuxenTal: true },
-  prastBrot: { text: 'Såg prästen {om} bryta mot ett bud', kort: 'Såg prästen bryta mot ett bud', chans: 0.5, e: [{ empati: -1 }, { nyfikenhet: 1 }], vem: 'bada', vuxenTal: true, ande: true }, // steg 15.1.127 (kyrka.ts)
+  foretagBra: { ikon: 'handslag', text: 'Drev ett företag som gick bra, {om}', chans: 0.7, e: [{ mod: 1, flit: 1 }, { mod: 1 }, { flit: 1 }], vem: 'vuxen', sed: { forsiktighet: -1, arbete: 1 }, vuxenTal: true },
+  foretagStangt: { ikon: 'handslag', text: 'Fick stänga sitt företag, {om}', chans: 0.7, e: [{ mod: -1 }, { mod: -1, flit: 1 }], vem: 'vuxen', sed: { forsiktighet: 2 }, vuxenTal: true },
+  prastBrot: { ikon: 'b_skam', text: 'Såg prästen {om} bryta mot ett bud', kort: 'Såg prästen bryta mot ett bud', chans: 0.5, e: [{ empati: -1 }, { nyfikenhet: 1 }], vem: 'bada', vuxenTal: true, ande: true }, // steg 15.1.127 (kyrka.ts)
   // följderna som drar en sed tillbaka (steg 13.9.3, foljder i SEDER): de kommer av det byn gör
-  frosIhjal: { text: 'Såg {om} frysa ihjäl medan andra hade ved', kort: 'Såg någon frysa ihjäl medan andra hade ved', chans: 0.5, e: [{ empati: 1 }, { empati: 1, flit: 1 }], vem: 'bada', vuxenTal: true, sed: { gemenskap: 2 } },
-  stupade: { text: 'Miste {om} i en strid', kort: 'Miste någon i en strid', chans: 0.5, e: [{ aggression: -1 }, { mod: -1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, ande: true, sed: { krig: -2 } },
-  grannRedskap: { text: 'Såg {om} hos handlaren, ett redskap byn inte kan göra', kort: 'Såg ett redskap byn inte kan göra', chans: 0.3, e: [{ nyfikenhet: 1 }, { intelligens: 1 }], vem: 'bada', vuxenTal: true, sed: { nyfikenhet: 2 } },
-  ruttnade: { text: 'Såg maten ruttna i förrådet', chans: 0.1, e: [{ flit: -1 }, { nyfikenhet: 1 }], vem: 'bada', vuxenTal: true, sed: { forsiktighet: -2 } },
+  frosIhjal: { ikon: 's_kall', text: 'Såg {om} frysa ihjäl medan andra hade ved', kort: 'Såg någon frysa ihjäl medan andra hade ved', chans: 0.5, e: [{ empati: 1 }, { empati: 1, flit: 1 }], vem: 'bada', vuxenTal: true, sed: { gemenskap: 2 } },
+  stupade: { ikon: 's_dod', text: 'Miste {om} i en strid', kort: 'Miste någon i en strid', chans: 0.5, e: [{ aggression: -1 }, { mod: -1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, ande: true, sed: { krig: -2 } },
+  grannRedskap: { ikon: 'handlare', text: 'Såg {om} hos handlaren, ett redskap byn inte kan göra', kort: 'Såg ett redskap byn inte kan göra', chans: 0.3, e: [{ nyfikenhet: 1 }, { intelligens: 1 }], vem: 'bada', vuxenTal: true, sed: { nyfikenhet: 2 } },
+  ruttnade: { ikon: 's_mat', text: 'Såg maten ruttna i förrådet', chans: 0.1, e: [{ flit: -1 }, { nyfikenhet: 1 }], vem: 'bada', vuxenTal: true, sed: { forsiktighet: -2 } },
   // följderna åt båda hållen (steg 15.1.159): varje sed har en händelse åt varje håll där det behövs
-  skadadSlagsmal: { text: 'Skadades i ett slagsmål med {om}', kort: 'Skadades i ett slagsmål', chans: 0.5, e: [{ aggression: -1 }, { mod: -1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, sed: { fejd: -2 } }, // mot Förlikning
-  bestulenMild: { text: 'Blev bestulen av {om}, som bara fick en tillrättavisning', kort: 'Blev bestulen, och tinget var milt', chans: 0.5, e: [{ aggression: 1 }, { empati: -1 }], vem: 'bada', vuxenTal: true, sed: { fejd: 2 } }, // mot Fejd: man får ta saken i egna händer
-  skogenSlut: { text: 'Såg skogen nära byn ta slut', chans: 0.3, e: [{ empati: 1 }, { flit: -1 }], vem: 'bada', vuxenTal: true, sed: { natur: -2 } }, // mot Värna
-  svaltVidSkog: { text: 'Såg {om} svälta med vilt och skog nära byn', kort: 'Såg någon svälta med vilt och skog nära', chans: 0.5, e: [{ flit: 1 }, { mod: 1 }], vem: 'bada', vuxenTal: true, sed: { natur: 2 } }, // mot Bruka
-  lognOmMig: { text: 'Ertappade {om} med en lögn om sig själv', kort: 'Ertappade en lögn om sig själv', chans: 0.5, e: [{ empati: -1 }, { karisma: -1 }], vem: 'bada', vuxenTal: true, sed: { prat: -2 } }, // mot Förtegenhet
-  ovardigArvinge: { text: 'Såg {om} ärva ledarskapet utan att duga till det', kort: 'Såg en oduglig arvinge ta över', chans: 0.5, e: [{ intelligens: 1 }, { aggression: 1 }], vem: 'bada', vuxenTal: true, sed: { fortjanst: -2 } }, // mot Förtjänst
-  forbiSlakten: { text: 'Såg {om} gå förbi släkten och bli ledare', kort: 'Såg en duglig gå förbi släkten', chans: 0.5, e: [{ empati: 1 }, { karisma: -1 }], vem: 'bada', vuxenTal: true, sed: { fortjanst: 2 } }, // mot Härkomst
-  faltet: { text: 'Hjälpte till på fältet', chans: 0.004, e: [{ flit: 2 }, { flit: 1, uthallighet: 1 }], vem: 'barn', sed: { arbete: 1 } }, // en timme i taget på fältet
+  skadadSlagsmal: { ikon: 's_skarsar', text: 'Skadades i ett slagsmål med {om}', kort: 'Skadades i ett slagsmål', chans: 0.5, e: [{ aggression: -1 }, { mod: -1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, sed: { fejd: -2 } }, // mot Förlikning
+  bestulenMild: { ikon: 'i_tjuv', text: 'Blev bestulen av {om}, som bara fick en tillrättavisning', kort: 'Blev bestulen, och tinget var milt', chans: 0.5, e: [{ aggression: 1 }, { empati: -1 }], vem: 'bada', vuxenTal: true, sed: { fejd: 2 } }, // mot Fejd: man får ta saken i egna händer
+  skogenSlut: { ikon: 'trad', text: 'Såg skogen nära byn ta slut', chans: 0.3, e: [{ empati: 1 }, { flit: -1 }], vem: 'bada', vuxenTal: true, sed: { natur: -2 } }, // mot Värna
+  svaltVidSkog: { ikon: 's_mat', text: 'Såg {om} svälta med vilt och skog nära byn', kort: 'Såg någon svälta med vilt och skog nära', chans: 0.5, e: [{ flit: 1 }, { mod: 1 }], vem: 'bada', vuxenTal: true, sed: { natur: 2 } }, // mot Bruka
+  lognOmMig: { ikon: 'b_skam', text: 'Ertappade {om} med en lögn om sig själv', kort: 'Ertappade en lögn om sig själv', chans: 0.5, e: [{ empati: -1 }, { karisma: -1 }], vem: 'bada', vuxenTal: true, sed: { prat: -2 } }, // mot Förtegenhet
+  ovardigArvinge: { ikon: 'ledarskap', text: 'Såg {om} ärva ledarskapet utan att duga till det', kort: 'Såg en oduglig arvinge ta över', chans: 0.5, e: [{ intelligens: 1 }, { aggression: 1 }], vem: 'bada', vuxenTal: true, sed: { fortjanst: -2 } }, // mot Förtjänst
+  forbiSlakten: { ikon: 'ledarskap', text: 'Såg {om} gå förbi släkten och bli ledare', kort: 'Såg en duglig gå förbi släkten', chans: 0.5, e: [{ empati: 1 }, { karisma: -1 }], vem: 'bada', vuxenTal: true, sed: { fortjanst: 2 } }, // mot Härkomst
+  faltet: { ikon: 'a_odla', text: 'Hjälpte till på fältet', chans: 0.004, e: [{ flit: 2 }, { flit: 1, uthallighet: 1 }], vem: 'barn', sed: { arbete: 1 } }, // en timme i taget på fältet
 } satisfies Record<string, UpplevelseDef>;
 export type UpplevelseTyp = keyof typeof UPPLEVELSER;
 const DEF: Record<UpplevelseTyp, UpplevelseDef> = UPPLEVELSER;
