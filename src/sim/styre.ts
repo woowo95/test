@@ -324,7 +324,7 @@ const PDEF = {
   // talsmannens påbud (steg 15.4.8): Gäster och främlingar lägger till gasterIn × påbudet till viljan att ta emot en främling (liv.ts), och
   // under noll säger påbudet inte om att visa främlingen till elden (den som ändå tar emot hen bryter mot påbudet)
   gaster: { grupper: { ensam: 1, drabbad: -1 }, namn: 'Gäster och främlingar', text: 'Hur gärna byn tar emot främlingar', lagen: ['Inte in', 'Försiktigt', 'Som byn vill', 'Välkomna'], fram: ['talsman'], hall: -1,
-    brist: (s: State): number => gastIntryck(s), forbjuder: { rader: ['framlingIn'], grans: true },
+    brist: (s: State): number => gastIntryck(s), forbjuder: { rader: ['framlingIn'] }, // gånger poängen hos den som talat med främlingen (steg 16.1.77)
     verkan: { text: 'Läggs till viljan att ta emot en främling', tal: (s: State): number => PAB.gasterIn * pabud(s, 'gaster') } },
   // rusmedlen (steg 15.6.5, syner.ts): en sträng ledare säger inte om flugsvampen och bolmörten (raden rusmedel i FRITID); synriten är fri
   rus: { namn: 'Rusmedel', text: 'Om man får ta flugsvamp och bolmört', min: 0, lagen: ['Fritt', 'Helst inte', 'Förbjudet'], fram: ['ledaren'], allvar: 0.5, kostnad: 1, hav: 'Häv förbudet mot rusmedel',

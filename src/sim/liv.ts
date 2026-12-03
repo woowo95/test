@@ -375,7 +375,7 @@ export function framlingSteg(s: State, dtSec: number) {
       if (kvar <= KLAN.framlingNara) {
         g.fas = 'pratar'; g.till = s.now + KLAN.framlingPrat * MIN; g.path = undefined; g.pk = undefined;
         log(s, `${p.name} från ${klanById(s, g.klan)?.namn ?? 'en grannklan'} pratar med ${l ? l.name : 'byn'}.`, 'move', [p.id, ...(l ? [l.id] : [])]);
-        if (l) { tanke(l, g.sort === 'sandebud' ? 'pratadeSandebud' : 'pratadeFramling', s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
+        if (l) { g.prat = l.id; tanke(l, g.sort === 'sandebud' ? 'pratadeSandebud' : 'pratadeFramling', s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
       }
     } else if (g.fas === 'pratar') {
       if (s.now >= (g.till ?? 0)) { if ((GASTSORTER[g.sort] as GastSortDef).efter === 'besked') beskedVerkar(s, p); else framlingBeslut(s, p); }
@@ -407,7 +407,9 @@ budKrok.blirBybo = (s, p, k) => {
 export function framlingBeslut(s: State, p: Person) {
   const g = p.gast!, k = klanById(s, g.klan);
   if (!k) { g.fas = 'gar'; return undefined; }
-  const tek = g.tek, l0 = ledarenNu(s), v = (taEmotVilja(s, k, tek) + PAB.gasterIn * pabud(s, 'gaster')) * (l0 && isSick(p, s.now) ? pabudPoang(s, l0, 'sjukFramling') : 1); // Gäster och främlingar (steg 15.4.8) och Sjuka gäster (steg 15.4.6)
+  // den bybo som talat med främlingen avgör efter sin egen lydnad: Gäster och främlingar (steg 15.4.8) och Sjuka gäster (steg 15.4.6, 16.1.77)
+  const m = g.prat === undefined ? undefined : byId(s, g.prat), mot = m && alive(m) ? m : undefined, sjuk = isSick(p, s.now);
+  const tek = g.tek, v = (taEmotVilja(s, k, tek) + PAB.gasterIn * pabud(s, 'gaster')) * (mot ? pabudPoang(s, mot, 'framlingIn') * (sjuk ? pabudPoang(s, mot, 'sjukFramling') : 1) : 1);
   const ja = g.ja ?? rnd(s, 'klan') < v;
   const l = ledarenNu(s), vem = l ? l.name : 'Byn', tekNamn = tek && TEK[tek] ? goraUtan(TEK[tek]!) : ''; // ett verb efter kunde (steg 15.1.118)
   if (!ja) {
@@ -418,7 +420,7 @@ export function framlingBeslut(s: State, p: Person) {
     log(s, `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}` : ''}. ${vem} ville inte att ${honom(p)} skulle stanna, och ${p.sex === 'k' ? 'hon' : 'han'} går vidare.`, 'move', [p.id]);
     return undefined;
   }
-  if (l0 && pabud(s, 'gaster') < 0) pabudBrott(s, l0, 'framlingIn'); // tog emot främlingen trots påbudet (steg 15.4.8)
+  if (mot) { pabudBrott(s, mot, 'framlingIn'); if (sjuk) pabudBrott(s, mot, 'sjukFramling'); } // tog emot främlingen trots påbudet (steg 15.4.8, 16.1.77)
   // hen blir bybo: samma person, med bybons id
   const gid = p.id;
   p.id = g.blir!; p.gast = undefined; p.task = undefined;

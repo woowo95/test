@@ -329,18 +329,25 @@ SCENARIER.byggmastare = {
 };
 
 SCENARIER.talsman = {
-  text: 'Steg 15.4.8: talsmannen. Vid Välkomna tas fler främlingar emot och vid Inte in färre, och talsmannen lägger fram fred med en klan som ser illa på byn; ett ja höjer klanens inställning',
+  text: 'Steg 15.4.8: talsmannen. Vid Välkomna tas fler främlingar emot och vid Inte in färre, och talsmannen lägger fram fred med en klan som ser illa på byn; ett ja höjer klanens inställning. Den som talat med främlingen avgör efter sin lydnad och bryter själv mot påbudet (steg 16.1.77)',
   kor: () => {
     const { s, l, vuxna } = styrdBy(-0.3);
     const st = SIM.styreAv(s), ts = vuxna.find(p => p !== l)!;
     st.ministrar = { talsman: ts.id };
-    const tas = (v: number) => {
-      const b = SIM.cloneState(s); SIM.styreAv(b).pabud!.gaster = v;
-      let ja = 0;
-      for (let i = 0; i < 30; i++) { const p = SIM.framling(b, { ja: undefined }); if (!p) continue; const f = b.people.find(q => q.gast?.sort === 'framling' && q.died === undefined && q.left === undefined && q.gast.fas !== 'gar'); if (f && SIM.framlingBeslut(b, f)) ja++; else if (f?.gast) f.gast.fas = 'gar'; }
-      return ja;
+    // den som talat med främlingen avgör efter sin egen lydnad (steg 16.1.77): talsmannen talar, och hens pliktkänsla är hög eller låg
+    const tas = (v: number, plikt = 10) => {
+      const b = SIM.cloneState(s), bst = SIM.styreAv(b); bst.pabud!.gaster = v; bst.lyder = 1;
+      const bts = b.people.find(q => q.id === ts.id)!, bl = b.people.find(q => q.id === l.id)!; bts.pot.flit = plikt; bts.pot.empati = plikt;
+      let ja = 0, brot = false, ledBrot = false;
+      for (let i = 0; i < 30; i++) {
+        const p = SIM.framling(b, { ja: undefined }); if (!p) continue;
+        const f = b.people.find(q => q.gast?.sort === 'framling' && q.died === undefined && q.left === undefined && q.gast.fas !== 'gar');
+        if (f?.gast) f.gast.prat = bts.id;
+        if (f && SIM.framlingBeslut(b, f)) { ja++; brot ||= SIM.harTanke(bts, ['brotPabud'], b.now); ledBrot ||= SIM.harTanke(bl, ['brotPabud'], b.now); } else if (f?.gast) f.gast.fas = 'gar';
+      }
+      return { ja, brot, ledBrot };
     };
-    const inte = tas(-1), valk = tas(1);
+    const inte = tas(-1).ja, valk = tas(1).ja, lyd = tas(-1, 20), olyd = tas(-1, 0);
     const k = SIM.klanerOf(s)[0];
     if (k) k.inst = -60;
     ts.pot.empati = 15; ts.pot.aggression = 8;
@@ -351,6 +358,8 @@ SCENARIER.talsman = {
     return [
       ['posten Talsman finns i MINISTRAR', !!SIM.MINISTRAR.talsman],
       [`fler främlingar tas emot vid Välkomna än vid Inte in (${valk} mot ${inte} av 30)`, valk > inte],
+      [`vid Inte in tar den som lyder mycket emot färre (${lyd.ja} mot ${olyd.ja} av 30)`, lyd.ja < olyd.ja],
+      ['den som ändå tar emot en främling bröt mot påbudet, inte ledaren', olyd.ja > 0 && olyd.brot && !olyd.ledBrot],
       [`talsmannen lägger fram fred med ${k?.namn ?? '(ingen klan)'} (${fred?.varfor ?? 'inget'})`, !!k && !!fred],
       [`ett ja höjer klanens inställning (${fore} till ${efter})`, !k || efter > fore],
       ['freden sluts bara en gång', !k || !SIM.TAS_UPP.find(r => r.id === 'fred')!.lista(s, ts).some(f => f.fr.d.klan === k.id)],
