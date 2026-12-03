@@ -9,7 +9,7 @@ import { PALETT } from '../../palett';
 const PAL = new Set(PALETT.flatMap(r => r.toner));
 
 SCENARIER.flagga = {
-  text: 'Steg 15.5.11: byns flagga sätts ihop ur FLAGGDELAR (form, kant, fält och motiv) ur byns frö och historia, med de färger byn färgat i. Två byar med olika frö får olika flaggor, samma by får samma flagga i spelet och i ikappräkningen, en by som fällt en björn kan få björnen som motiv, och flaggan ritas i paletten på världskartan, över färderna och i byns ruta',
+  text: 'Steg 15.5.11: byns flagga sätts ihop ur FLAGGDELAR (form, kant, fält och motiv) ur byns frö och historia, med de färger vars växter byn har (steg 16.1.83). Två byar med olika frö får olika flaggor, samma by får samma flagga i spelet och i ikappräkningen, en by som fällt en björn kan få björnen som motiv, och flaggan ritas i paletten på världskartan, över färderna och i byns ruta',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     // olika frö: huvudbyn med 40 frön och byarna i världen
@@ -24,9 +24,9 @@ SCENARIER.flagga = {
     const med = SIM.cloneState(utan); med.bjornFalld = SIM.yearNo(med, med.now);
     let bjorn = 0;
     for (let i = 0; i < 20; i++) { const t = SIM.cloneState(med); t.seed = s.seed + i * 104729; if (SIM.flaggaNu(t).motiv === 'bjorn') bjorn++; }
-    // färgerna: ofärgad utan färgning, de färger byn färgat i annars
-    const ofargad = SIM.cloneState(s); for (const f of SIM.FARG_LIST) if (ofargad.stat) delete ofargad.stat['fargat_' + f];
-    const rod = SIM.cloneState(ofargad); (rod.stat ??= {}).fargat_rott = 3;
+    // färgerna: ofärgad utan färgväxter i förrådet, de färger vars växter byn har annars (steg 16.1.83)
+    const ofargad = SIM.cloneState(s); for (const k of ['naver', 'malm', 'bar', 'rolleka', 'mara', 'krapp', 'vejde']) SIM.setAmount(ofargad, k, 0);
+    const rod = SIM.cloneState(ofargad); SIM.setAmount(rod, 'mara', 2);
     const fo = SIM.flaggaNu(ofargad), fr = SIM.flaggaNu(rod);
     // bilden: alla former och motiv är platshållare i 16 × 16 i paletten, och formerna skiljer sig
     const alla = Object.keys(SIM.FLAGGDELAR.form).flatMap(form => Object.keys(SIM.FLAGGDELAR.kant).flatMap(kant => Object.keys(SIM.FLAGGDELAR.falt).flatMap(falt => Object.keys(SIM.FLAGGDELAR.motiv).map(motiv => ({ form, kant, falt, motiv, f1: 'rott', f2: 'blatt' } as SIM.Flagga)))));
@@ -44,7 +44,7 @@ SCENARIER.flagga = {
       ['två byar med olika frö har olika flaggor', SIM.flaggNyckel(SIM.flaggaNu(a)) !== SIM.flaggNyckel(SIM.flaggaNu(s))],
       [`samma by får samma flagga efter sparningen (${SIM.flaggText(SIM.byFlagga(s))}), och flaggan drar inget ur slumpen`, f0 === f1 && JSON.stringify(s.rngs) === rng0],
       [`en by som fällt en björn har björnen bland motiven, och får den ibland (${bjorn} av 20 frön)`, SIM.flaggMotiv(med).includes('bjorn') && !SIM.flaggMotiv(utan).includes('bjorn') && bjorn >= 3],
-      [`utan färgning är flaggan ofärgad (${SIM.flaggText(fo)}), och en by som färgat rött får rött (${SIM.flaggText(fr)})`, fo.f1 === undefined && fo.f2 === undefined && fr.f1 === 'rott' && fr.falt === 'en'],
+      [`utan färgväxter är flaggan ofärgad (${SIM.flaggText(fo)}), och en by med måra får rött (${SIM.flaggText(fr)})`, fo.f1 === undefined && fo.f2 === undefined && fr.f1 === 'rott' && fr.falt === 'en'],
       [`varje flagga är 16 × 16 punkter i paletten (${alla.length} flaggor), formerna skiljer sig och varje motiv har en platshållare`, form && formBild.size === Object.keys(SIM.FLAGGDELAR.form).length && motivOk],
       [`flaggan ritas vid byn på världskartan (${skiljer} punkter)`, skiljer >= 40],
       ['kartan ritar flaggan över färderna och sällskapen och i byns ruta', /radensFlagga\(s, f\.fran\)/.test(kod) && /byFlagga\(s\); g\.drawImage\(flaggBild/.test(kod) && /class="vkFlagga"/.test(kod)],
@@ -273,6 +273,47 @@ SCENARIER.banertillbaka = {
       [`förlusten är glömd och banret räknas som taget tillbaka (${a.s.stat?.banerTillbaka ?? 0})`, a.s.banerForlust === undefined && a.s.stat?.banerTillbaka === 1],
       ['kommer gänget undan är banret borta', !b.ater && !SIM.banerOf(b.s).length && !(b.s.gastTing ?? []).some(t => t.k === 'baner' && t.trofe === undefined)],
       [`och byn vill väva ett nytt (värdet ${b.v0.toFixed(3)}, förlusten finns kvar)`, !!b.s.banerForlust && SIM.PROJEKT.baner.brist(b.s) > 0],
+    ];
+  },
+};
+
+SCENARIER.banerfarg = {
+  text: 'Steg 16.1.83: banret har de färger byn faktiskt färgat det med. Det vävs ofärgat och färgas vid örtköket som mattan, ett bad per färg i flaggan med samma växter, kruka och tid som ett plagg. En by med måra och vejde får ett rött och blått baner och växterna går åt; samma by utan färgväxter har en ofärgad flagga fast den färgat förut',
+  kor: () => {
+    const by = (vaxter: boolean) => {
+      const s = SIM.cloneState(testBy(10)); klockan(s, 10);
+      const ort = SIM.stationerOf(s).find(t => t.k === 'ortkok' && SIM.isKlar(t)) ?? medBank(s, 'ortkok');
+      s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga;
+      for (const k of ['naver', 'malm', 'bar', 'rolleka', 'mara', 'krapp', 'vejde']) SIM.setAmount(s, k, 0);
+      (s.stat ??= {}).fargat_gult = 4; // byn har färgat gult förut
+      if (vaxter) { SIM.setAmount(s, 'mara', 2); SIM.setAmount(s, 'vejde', 2); }
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      p.tek = { ...p.tek, fargning: 1, ortkok: 1, kruka: 1 };
+      const kruka = SIM.addTool(s, 'lerkruka_mellan', p); kruka.hos = undefined;
+      const sack = SIM.addTool(s, 'vattensack', p); sack.hos = undefined;
+      // banret vävs
+      const b = SIM.newTing(s, 'baner', 1, SIM.BYN); SIM.GJORD.baner(s, p, b);
+      const vavt = { ...b.flagga! }, mal = [...(b.fargMal ?? [])];
+      // baden vid örtköket: det som valet säger, ett i taget
+      const bad: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        sack.inne = { v: 'vatten', n: 3 } as typeof sack.inne;
+        const v = SIM.fargVal(s, p);
+        if (!v?.t.baner) break;
+        p.x = SIM.vidStation(ort).x; p.y = SIM.vidStation(ort).y;
+        SIM.fargaKlar(s, p, { act: 'farga', phase: 'do', tool: SIM.fargTool(v.bad, false, true), ref: v.t.id } as SIM.Task);
+        bad.push(v.bad);
+      }
+      return { s, b, vavt, mal, bad };
+    };
+    const a = by(true), u = by(false), fl = a.b.flagga!;
+    const farger = [fl.f1, fl.f2].filter(Boolean).sort().join(' och ');
+    return [
+      [`banret vävs ofärgat och väntar på ${a.mal.join(' och ') || 'inga bad'}`, a.vavt.f1 === undefined && a.vavt.f2 === undefined && a.mal.length === 2],
+      [`ett bad per färg vid örtköket (${a.bad.join(', ')}), och banret blir ${farger}`, a.bad.length === 2 && farger === 'blatt och rott' && !a.b.fargMal],
+      [`växterna går åt (måra ${SIM.amountOf(a.s, 'mara')}, vejde ${SIM.amountOf(a.s, 'vejde')})`, SIM.amountOf(a.s, 'mara') === 0 && SIM.amountOf(a.s, 'vejde') === 0],
+      ['byns flagga är banrets', SIM.flaggNyckel(SIM.byFlagga(a.s)) === SIM.flaggNyckel(fl)],
+      [`utan färgväxter är flaggan ofärgad fast byn färgat gult förut (${SIM.flaggText(u.b.flagga!)})`, u.b.flagga!.f1 === undefined && u.b.flagga!.f2 === undefined && !u.b.fargMal && !u.bad.length],
     ];
   },
 };

@@ -15,6 +15,7 @@ import { FARG_LIST, FARGER, type FargId } from './farg';
 import { gudarOf, troOf, type GudOmr } from './religion';
 import type { IntryckTyp } from './rykten';
 import { alive } from './folk';
+import { amountOf } from './lager';
 
 // en del: namnet, och för motiven det i byns minne och tro som kan ge motivet
 export interface FlaggDel { namn: string }
@@ -87,15 +88,16 @@ export function flaggMotiv(s: State): string[] {
   }
   return ut;
 }
-// färgerna huvudbyn kan färga med: de byn färgat i
-export const flaggFarger = (s: State): FargId[] => FARG_LIST.filter(f => (s.stat?.['fargat_' + f] ?? 0) > 0);
+// färgerna som har ett eget bad (en by i världen som kan Färgning färgar med dem)
+const BADFARGER = FARG_LIST.filter(f => (FARGER as Record<string, { av?: unknown }>)[f].av);
+// färgerna huvudbyn kan färga banret med (steg 16.1.83): de färger som har ett eget bad och vars växter byn har i förrådet till ett
+// bad nu. Banret vävs ofärgat och får färgerna vid örtköket (farg.ts)
+export const flaggFarger = (s: State): FargId[] => BADFARGER.filter(f => (FARGER as Record<string, { av?: Record<string, number>[] }>)[f].av!.some(a => Object.entries(a).every(([k, n]) => amountOf(s, k) >= n)));
 // huvudbyns flagga nu (utan banret)
 export const flaggaNu = (s: State): Flagga => satt(s.seed, 0x5eed, flaggMotiv(s), flaggFarger(s));
 // huvudbyns flagga: den på banret som vävts senast, annars som den skulle vävas nu
 export const byFlagga = (s: State): Flagga => s.flagga ?? flaggaNu(s);
 
-// färgerna en by i världen kan färga med: kan den Färgning, de färger som har ett eget bad
-const BADFARGER = FARG_LIST.filter(f => (FARGER as Record<string, { av?: unknown }>)[f].av);
 // en by i världens flagga, ur världens frö och radens nummer, och motivet ur orden i trons namn (raden minns inget mer)
 export function radFlagga(vl: Varlden, r: VarldRad): Flagga {
   const kand = r.tro ? Object.entries(MOTIV).filter(([, d]) => d.ord?.some(o => r.tro!.namn.includes(o))).map(([k]) => k) : [];

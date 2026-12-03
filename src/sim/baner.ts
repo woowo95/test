@@ -49,9 +49,11 @@ const forlustNu = (s: State) => s.banerForlust ? Math.exp(-(s.now - s.banerForlu
 export const banerOf = (s: State): Ting[] => tingOf(s).filter(t => t.k === 'baner');
 
 // banret är vävt: det får flaggan som den ser ut nu, och blir byns
+// banret vävs ofärgat (steg 16.1.83): färgerna i flaggan som den ser ut nu väntar på var sitt bad vid örtköket (fargMal, farg.ts)
 GJORD.baner = (s: State, p: Person, t: Ting) => {
-  const fl = flaggaNu(s);
-  t.flagga = fl; t.agare = BYN; s.flagga = fl;
+  const plan = flaggaNu(s), fl = { ...plan }; delete fl.f1; delete fl.f2;
+  const mal = [plan.f1, plan.f2].filter((f): f is NonNullable<typeof f> => !!f);
+  t.flagga = fl; t.agare = BYN; s.flagga = fl; if (mal.length) t.fargMal = mal;
   if (forstaGang(s, 'forstaBaner')) log(s, `Banret bär byns flagga: ${flaggText(fl).toLowerCase()}.`, 'world', [p.id]);
 };
 // projektet: som de andra redskapen, med en egen vikt och det som står på spel. Banret är byns: ingen familj saknar ett eget
