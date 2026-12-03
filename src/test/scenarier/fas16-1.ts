@@ -1459,3 +1459,21 @@ SCENARIER.foretagsbrist = {
     ];
   },
 };
+
+SCENARIER.stationsbrist = {
+  text: 'Steg 16.1.157: en station som byn saknar är värd det arbete som väntar vid den, inte full brist bara för att den saknas. Utan snickarbänk och utan något som väntar där är bristen 0, med 60 minuters arbete som väntar 1; kolmilan har bristen 0 med kol över bufferten och 1 med ett tomt förråd',
+  kor: () => {
+    const s = SIM.createState(4, START);
+    s.stationer = (s.stationer ?? []).filter(t => t.k !== 'snickarbank' && t.k !== 'kolmila'); SIM.touch(s);
+    const vid0 = SIM.koKrok.vid, bristen = (min: number) => { SIM.koKrok.vid = (_s, k) => k === 'snickarbank' ? min : 0; try { return SIM.stationBrist(s, 'snickarbank'); } finally { SIM.koKrok.vid = vid0; } };
+    const ingen = bristen(0), full = bristen(SIM.STATION.forstaHinner), halv = bristen(SIM.STATION.forstaHinner / 2);
+    s.projektSaknar = { ...s.projektSaknar, kol: { beh: 10 } } as never;
+    const buf = SIM.materialBuffert(s, 'kol');
+    SIM.setAmount(s, 'kol', buf + 5); const over = SIM.stationBrist(s, 'kolmila');
+    SIM.setAmount(s, 'kol', 0); const tom = SIM.stationBrist(s, 'kolmila');
+    return [
+      [`snickarbänken utan arbete som väntar: bristen ${ingen.toFixed(2)}; med hälften av STATION.forstaHinner ${halv.toFixed(2)}; med hela ${full.toFixed(2)}`, ingen === 0 && Math.abs(halv - 0.5) < 1e-9 && full === 1],
+      [`kolmilan med kol över bufferten (${buf}): bristen ${over.toFixed(2)}; med ett tomt förråd ${tom.toFixed(2)}`, buf > 0 && over === 0 && tom === 1],
+    ];
+  },
+};

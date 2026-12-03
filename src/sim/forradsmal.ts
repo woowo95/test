@@ -418,7 +418,7 @@ function langhusBrist(s: State, k: StationSlag) {
 }
 // arbetet som väntar vid stationen k (steg 12.1.150), i minuter: projekt.ts fyller i kroken (bristen i projekten för det som görs
 // där gånger receptets minuter), eftersom projekten läser den här filen
-export const koKrok = { vid: (_s: State, _k: StationSlag) => 0 };
+export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false }; // harKo: något projekt görs vid stationen (steg 16.1.157)
 // utan en färdig station vill byn ha en; annars är bristen hur mycket mer som väntar än stationerna hinner (hinner minuter var)
 function koBrist(s: State, k: StationSlag, hinner: number) {
   const har = stationerOf(s).filter(t => t.k === k && isKlar(t)).length;
@@ -432,6 +432,7 @@ export function stationBrist(s: State, k: StationSlag) {
   return !d.brasa && stationerOf(s).some(t => t.k === k && !isKlar(t)) ? b + (1 - b) * FORRAD.halvbyggd : b;
 }
 function nyBrist(s: State, k: StationSlag, d: StationDef) {
+  if (d.brist) return d.brist(s); // stationens egen brist (steg 16.1.157)
   if (d.tro) return Math.max(0, ...(s.tron ?? []).map(tr => trosMobelBrist(s, tr, k))); // trons möbler i trons hus (steg 10.3.19)
   if (d.vara) return foretagBord.varuBrist(s); // affärernas varubord (steg 14.1.8)
   if (d.disk) return foretagBord.diskBrist(s); // företagens diskar (steg 14.1.6)
@@ -449,7 +450,7 @@ function nyBrist(s: State, k: StationSlag, d: StationDef) {
   if (d.hinner) return koBrist(s, k, d.hinner); // slöjdbänken: arbetet som väntar vid den (steg 12.1.150)
   if (d.fahus) { const n = fahusHus(s).length; return Math.max(foretagBord.krubbaBrist(s), n ? fahusUtanKrubba(s).length / n : 0); } // en krubba i varje fähus (steg 10.2.88)
   return d.pynt ? pyntBrist(s, k) : d.brasa ? brasaBrist(s) : d.sover ? Math.max(living(s).length ? utanBadd(s) / living(s).length : 0, finareKrok.sjuk(s), foretagBord.baddBrist(s)) /* och en bädd i sjukstugan (steg 13.1.14, mobler.ts) */ : d.platser ? bordBrist(s, k)
-    : d.forvar ? Math.max(forvarBrist(s, k), finareKrok.stugaSkap(s, k)) /* och en hylla i sjukstugan (steg 13.1.14) */ : d.gor.includes('toa') ? latrinBrist(s) : d.gor.includes('torka') ? torkBrist(s) : harStation(s, k) ? 0 : 1;
+    : d.forvar ? Math.max(forvarBrist(s, k), finareKrok.stugaSkap(s, k)) /* och en hylla i sjukstugan (steg 13.1.14) */ : d.gor.includes('toa') ? latrinBrist(s) : d.gor.includes('torka') ? torkBrist(s) : harStation(s, k) ? 0 : koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1; // en station byn saknar är värd arbetet som väntar vid den (steg 16.1.157)
 }
 // sängen i stället för halmbädden (steg 12.4.3): bristen sätts i mobler.ts, som läses efter den här filen
 export const finareKrok = { brist: (_s: State, _k: string) => 0, sate: (_s: State) => 0, vagga: (_s: State) => 0, finare: (_s: State, _k: string) => 0, sjuk: (_s: State) => 0, stugaSkap: (_s: State, _k: string) => 0, fyrfat: (_s: State) => 0, toa: (s: State) => latrinBrist(s) };

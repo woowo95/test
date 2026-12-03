@@ -419,6 +419,8 @@ for (const k in SPEL) if (PROJEKT[k]) PROJEKT[k].spel = SPEL[k];
 export const PROJEKT_LIST = Object.keys(PROJEKT);
 // arbetet som väntar vid stationen k (steg 12.1.150, koKrok i forradsmal.ts): för varje sak som görs där, bristen i projektet gånger
 // receptets minuter
+const MED_KO = new Map<string, boolean>();
+koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
 koKrok.vid = (s, k) => {
   // arbetet som väntar vid stationerna av sorten k (steg 12.1.212): för varje projekt som görs där (handlingen i projektets ko)
   // de omgångar som saknas gånger minuterna, så att tjugo rockar som fattas väger tjugo gånger mer än en
