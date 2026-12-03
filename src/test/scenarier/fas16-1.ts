@@ -601,3 +601,19 @@ SCENARIER.letaskal = {
     ];
   },
 };
+
+SCENARIER.forstadjur = {
+  text: 'Steg 16.1.99: raden om byns första tamdjur säger inte varifrån djuret kom och har rätt genus: "Byn fick en get, sin första." och "Byn fick ett får, sitt första."',
+  kor: () => {
+    const s = SIM.createState(1, START);
+    for (const k of ['get', 'far'] as const) SIM.setAmount(s, SIM.TAMDJUR[k].lev!, 1);
+    SIM.stepBoskap(s, 3600);
+    const rad = (art: string) => s.log.find(l => l.text.startsWith(`Byn fick ${SIM.TAMDJUR[art as 'get'].ord[0]} ${SIM.TAMDJUR[art as 'get'].ord[1]}`))?.text ?? '';
+    const get = rad('get'), far = rad('far');
+    return [
+      [`geten: ${get}`, get === 'Byn fick en get, sin första.'],
+      [`fåret: ${far}`, far === 'Byn fick ett får, sitt första.'],
+      ['ingen av raderna nämner handlaren', !/handlare/.test(get + far)],
+    ];
+  },
+};

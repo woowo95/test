@@ -68,7 +68,7 @@ function kopta(s: State) {
     const k = Math.min(Math.floor(a.n + 1e-9), HONS.max - h.n);
     h.n += Math.max(0, k); n += Math.max(0, k);
     if (k > 0) minska(s, a, k); /* hela hönor tas ur stacken som allt annat (lager.ts); de som inte ryms i flocken ligger kvar med sina ägare */
-    if (k > 0) { count(s, 'honsKopt', k); if (forstaGang(s, 'forsta_hons')) log(s, 'Byn fick sina första höns av handlaren. De går lösa i byn och värper.', 'world', agare !== undefined ? [agare] : []); }
+    if (k > 0) { count(s, 'honsKopt', k); if (forstaGang(s, 'forsta_hons')) log(s, 'Byn fick sina första höns. De går lösa i byn och värper.', 'world', agare !== undefined ? [agare] : []); }
   }
   if (n) { tidy(s); changed(s); }
 }

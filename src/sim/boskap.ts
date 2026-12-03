@@ -1,4 +1,4 @@
-import { gen } from './ord';
+import { gen, sinOrd } from './ord';
 // ---------- boskapen: får och getter (fas 9.8, Djuren i detalj) ----------
 // Fåren och getterna köps av handlaren som levande djur (varorna levfar och levget i HANDLARVAROR, handel.ts): när en sådan vara
 // ligger i byn blir den ett djur (tamdjur.ts) som ägs av den som köpte det och betar i hagen (hage.ts). På våren får en vuxen
@@ -126,7 +126,7 @@ function kopta(s: State) {
       d.ull = 1; a.n -= 1; n++;
       count(s, fangad ? 'boskapFangad' : 'boskapKopt');
       const q = agare !== undefined ? byId(s, agare) : undefined;
-      if (forstaGang(s, `forsta_${art}`)) log(s, fangad ? `${q ? q.name : 'Någon'} bar hem en kulting levande ur buren. Den blev byns första ${tamArt(art).ord[1]}.` : `Byn fick ${tamArt(art).ord[0]} ${tamArt(art).ord[1]} av handlaren, sitt första.`, 'world', agare !== undefined ? [agare] : []);
+      if (forstaGang(s, `forsta_${art}`)) log(s, fangad ? `${q ? q.name : 'Någon'} bar hem en kulting levande ur buren. Den blev byns första ${tamArt(art).ord[1]}.` : `Byn fick ${tamArt(art).ord[0]} ${tamArt(art).ord[1]}, ${sinOrd({ ett: tamArt(art).ord[0] === 'ett' })} första.`, 'world', agare !== undefined ? [agare] : []);
     }
     a.n = 0; a.ag = undefined;
   }
