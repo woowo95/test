@@ -11,6 +11,7 @@ import { getable } from './behov';
 import { tingOf } from './agande';
 import { roomAt } from './byggnad';
 import { bedFor } from './bygg';
+import { fangePlats } from './fangelse';
 import { rnd } from './slump';
 import { HOUR, Person, State } from './typer';
 
@@ -42,7 +43,7 @@ export function vardKvalitet(s: State, g: Person | undefined, m: Person) {
 export function borjaForlossning(s: State, m: Person) {
   let x = rnd(s, 'halsa', m), f = FORLOPP_LIST[0];
   for (const k of FORLOPP_LIST) { x -= FORLOPP[k].p; if (x <= 0) { f = k; break; } }
-  const till = s.now + FORLOPP[f].tim * HOUR, bad = bedFor(s, m) ?? { x: m.x, y: m.y };
+  const till = s.now + FORLOPP[f].tim * HOUR, bad = fangePlats(s, m) ?? bedFor(s, m) ?? { x: m.x, y: m.y }; // den som sitter i fängelset föder där inne (steg 16.1.152)
   m.foder = { f, till }; m.ropT = s.now;
   avbryt(s, m);
   m.task = { act: 'foder', phase: 'go', tx: bad.x, ty: bad.y, until: till, carry: 0, why: 'Föder barn' };

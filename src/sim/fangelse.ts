@@ -131,6 +131,13 @@ export function fangeVal(s: State, p: Person): boolean {
   p.task = { act: 'fangen', phase: 'go', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5, until: s.now + FANG.fangenMin * MIN, carry: 0, why: f.varfor, dark: !isLight(s.now) };
   return true;
 }
+// fångens ruta inne i fängelset (samma som fangeVal väljer), eller undefined för den som inte sitter inne: där föder hen (steg 16.1.152)
+export function fangePlats(s: State, p: Person) {
+  const h = p.fange && husById(s, p.fange.hus), rutor = h ? rutorI(s, h) : [];
+  if (!rutor.length) return undefined;
+  const i = rutor[platsNr(p, rutor.length)]!;
+  return { x: i % W + 0.5, y: Math.floor(i / W) + 0.5 };
+}
 // dörren är sönder (KLAR i steg.ts): hen är fri, larmet rymning går, och för en bybo är rymningen ett brott
 export function brytKlar(s: State, p: Person, ref?: number) {
   const b = bitsOf(s).find(q => q.id === ref);

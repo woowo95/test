@@ -1365,3 +1365,25 @@ SCENARIER.fangnatt = {
     ];
   },
 };
+
+SCENARIER.fangefoder = {
+  text: 'Steg 16.1.152: den som sitter i fängelset och ska föda barn föder där inne. En dömd som föder barn under straffet ligger kvar i fängelsehuset hela förlossningen, och barnet föds där',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); medHus(s);
+    const h = SIM.housesOf(s)[0]; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'tradorr'; SIM.touch(s);
+    const m = SIM.living(s).find(q => q.sex === 'k' && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    SIM.satt(s, m, h, 'Dömd i scenariot', s.now + 3 * SIM.DAY);
+    m.pregnantSince = s.now - 400 * SIM.DAY; m.pregnantBy = m.partner;
+    const inne = () => SIM.roomAt(s, Math.floor(m.x), Math.floor(m.y))?.hus === h.id;
+    SIM.borjaForlossning(s, m);
+    const n0 = s.people.length;
+    let ute = 0, slag = 0;
+    korTills(s, () => !m.foder || !SIM.alive(m), 30 * 3600, () => { slag++; if (!inne()) ute++; });
+    const barn = s.people.slice(n0).find(q => q.mother === m.id);
+    const barnInne = !!barn && SIM.roomAt(s, Math.floor(barn.x), Math.floor(barn.y))?.hus === h.id;
+    return [
+      [`modern ligger kvar i fängelsehuset hela förlossningen (utanför ${ute} av ${slag} slag)`, slag > 0 && ute === 0],
+      [`barnet föds där (${barn ? (barnInne ? 'inne' : 'ute') : 'inget barn'})`, barnInne],
+    ];
+  },
+};
