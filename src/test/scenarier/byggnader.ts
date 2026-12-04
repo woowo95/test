@@ -728,8 +728,11 @@ SCENARIER.verkstad = {
     const u = cloneState(s), ut = stationerOf(u).find(r => r.id === t?.id), ute = stationSite(u, 'slaktbank');
     if (ut && ute) { ut.x = ute.x; ut.y = ute.y; delete ut.inne; delete ut.rot; u.byggV = (u.byggV ?? 0) + 1; }
     for (const r of living(u)) r.task = undefined;
-    kor(u, 2);
-    const inburen = !!ut?.inne && stationRum(u, ut)?.hus === B?.id;
+    // stationernas takt ser att bänken står ute; den som orkar bär in den, annars plockas den isär och byggs inne (steg 16.1.159)
+    SIM.stepStationer(u);
+    const isar = !!ut?.isar, inne = () => stationerOf(u).find(r => r.k === 'flatarbank' && isKlar(r) && !!r.inne && stationRum(u, r)?.hus === B?.id);
+    const t0 = u.now; korTills(u, () => !!inne(), 2 * HOUR_S);
+    const tim = Math.round((u.now - t0) / HOUR), inburen = !!inne();
     return [
       [`byn vill bygga en slöjdbänk men den får inte plats i sovsalen (${living(s).length} bor där, ${hemlosa} utan sovplats)`, vill === 'flatarbank' && hemlosa === 0],
       [`byn vill ha en verkstad (hur akut ${a.v}, ${a.plats} golvrutor)`, a.v === HUS.verkstadAkut && a.plats === SIM.verkstadPlats('flatarbank')],
@@ -739,7 +742,7 @@ SCENARIER.verkstad = {
       ['ingen ny verkstad när slöjdbänken står', igen === 0],
       [`en tom sovsal där en station står blir en verkstad och stationen står kvar (${Bq.namn})`, Bq.fn === 'verkstad' && kvar],
       ['slaktbänken står ute och slöjdbänken inne (registret)', !stationDef('slaktbank')?.inne && !!stationDef('flatarbank')?.inne && !!ute && !('inne' in ute)],
-      [`en slöjdbänk som står ute bärs in i ${B?.namn.toLowerCase() ?? 'inget hus'} inom två timmar`, inburen],
+      [`en slöjdbänk som står ute ${isar ? 'plockas isär (den starkaste orkar inte bära den) och byggs' : 'bärs'} in i ${B?.namn.toLowerCase() ?? 'inget hus'} inom två timmar (${tim} timmar)`, inburen],
     ];
   },
 };
