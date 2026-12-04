@@ -1,5 +1,5 @@
 import { num } from '../../sim';
-import { LAGER, condOf, lagerHinder, living, sakNamn, zonesOf } from '../../sim';
+import { LAGER, LAGERSORT, condOf, lagerHinder, living, sakNamn, zonesOf } from '../../sim';
 import { carryTxt, esc, hallCirkel, hjalpKnapp, hjalpText, kvOrdning, kvRubrik, pLink, pileTxt } from '../hjalp';
 import { outPilesAt, piles, s, ui, uppgiftVid } from '../lage';
 import type { Flik } from '../panel';
@@ -23,7 +23,7 @@ export const lager: Flik = {
     const barare = living(s).filter(p => (t => t && (t.carry > 0 || t.items))(uppgiftVid(p)));
     // turordningen: byn lägger saker i lagerplatsen med högst prio först (lager.ts)
     const nr = zs.map((q, i) => ({ q, i })).sort((a, b) => (b.q.prio ?? 0) - (a.q.prio ?? 0)).findIndex(x => x.i === zi) + 1;
-    const what = !z.slag ? '' : z.slag === 'mat' ? 'Här läggs maten. ' : 'Här läggs material och redskap. ';
+    const what = z.slag ? LAGERSORT[z.slag].om + ' ' : 'Här läggs allt. '; // lagrens sorter (steg 16.1.168)
     const vaxer = z.hus !== undefined ? 'Golvet i ett förrådshus: det växer inte och krymper inte.' : 'Byn gör lagerplatsen större när den blir full och mindre när den står tom.';
     return `
     <div class="phead"><div><h2 class="rutrub" data-passa="12">${esc(z.namn ?? 'Lagret')}</h2></div>${hjalpKnapp('lager', 'Hur fungerar lagret?')}</div>

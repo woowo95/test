@@ -88,6 +88,8 @@ export const LAGER = balans('lager', {
   svaltOmvag: 30, // vid svält väger det som inte är mat som om det låg så här många rutor längre bort (steg 10.2.6)
   barFullt: 8, // när förrådet är fullt bärs bara det som kommer så här många rutor närmare lägret där det hamnar (utanför ringen, besideSpot; steg 12.1.190) ...
   barVarde: 1, barVardeMin: 1, barVardeMax: 4, // ... gånger sakens grundvärde delat med barVarde, mellan min och max (steg 10.2.44): det värdefulla bärs från närmare
+  sortMin: 3, // en ny lagerplats eller ett förrådshus får en sort när minst så här många högar av den saknar plats (steg 16.1.168)
+  sortTom: 1, // dygn: en lagerplats som stått tom på sin sort så länge byter till sorten med störst brist
   barSortera: 40, // saker i fel lagerplats (maten bland materialet): före det som ligger bredvid lagret, som redan räknas som lagrat
   barNarmare: 150, // saker som kan flyttas till en lagerplats närmare elden
 });
@@ -102,7 +104,20 @@ export const LAGER = balans('lager', {
 // Lagerplatserna (zoner) görs större, mindre och nya av invånarna själva. Två eller fler sorteras: maten för sig och
 // material för sig, och den viktigaste ligger närmast elden. Vilka saker som finns, och hur stora stackarna är, står i saker.ts.
 // hus = lagerplatsen är golvet i ett förrådshus (byggnader.ts): den växer och krymper inte och räknas inte bland de vanliga
-export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'material'; prio?: number; hus?: number; tom?: number; rojs?: boolean } // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
+// ---------- lagrens sorter (steg 16.1.168, Sorteringen i förrådet: Sorterna) ----------
+// Varje lagerplats och förrådshus tar emot en sort av saker, ur mapparna i SAKER. En lagerplats utan sort tar emot allt
+export const LAGERSORT = {
+  mat: { namn: 'Matförrådet', ikon: '🍖', mappar: ['Mat'], om: 'Här läggs maten.' },
+  bransle: { namn: 'Vedlagret', ikon: '🪵', mappar: ['Bränsle'], om: 'Här läggs veden och det andra som brinner.' },
+  material: { namn: 'Materiallagret', ikon: '🪨', mappar: ['Material', 'Sten'], om: 'Här läggs materialet och stenen.' },
+  redskap: { namn: 'Redskapsförrådet', ikon: '🔨', mappar: ['Redskap', 'Silver'], om: 'Här läggs redskapen och silvret.' },
+} as const;
+export type LagerSort = keyof typeof LAGERSORT;
+export const LAGERSORT_LIST = Object.keys(LAGERSORT) as LagerSort[];
+// sakens sort, räknad en gång ur mappen (en sak utan mapp: maten eller materialet)
+const SORT_AV = new Map<string, LagerSort>(SAK_LIST.map(k => { const m = SAKER[k]!.mapp; return [k, LAGERSORT_LIST.find(q => (LAGERSORT[q].mappar as readonly string[]).includes(m ?? '')) ?? (isFood(k) ? 'mat' : 'material')]; }));
+export const lagerSortAv = (k: string): LagerSort => SORT_AV.get(k) ?? (isFood(k) ? 'mat' : 'material');
+export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean } // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
 // dold: det som ligger gömt i stacken (giftig svamp bland svampen, saker.ts: i)
 interface Stack { k: string; n: number; c: number; x: number; y: number; blot?: 1; vat?: number; tork?: number; ag?: Del; dold?: number; gor?: string; klar?: number; id?: number; q?: number } // gor = vad ett påbörjat redskap ska bli (paborjat.ts), klar = hur mycket av det som är gjort, id = tinget när stacken är ett redskap, q = dess kvalitet
 // en stack som den visas: out = utanför lagerplatserna, stored = hör till byns förråd (i lagret eller precis bredvid)
@@ -114,7 +129,7 @@ const DOLD_I: Record<string, string> = Object.fromEntries(DOLD.map(k => [SAKER[k
 export const condOf = (a: Stack) => a.c;
 export const inZone = (z: Zone, x: number, y: number) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
 export const nearZone = (z: Zone, x: number, y: number, d: number) => x >= z.x - d && x < z.x + z.w + d && y >= z.y - d && y < z.y + z.h + d;
-export const allows = (z: Zone, k: string) => !z.slag || (z.slag === 'mat') === isFood(k);
+export const allows = (z: Zone, k: string) => !z.slag || lagerSortAv(k) === z.slag;
 
 export function zonesOf(s: State): Zone[] {
   if (!s.lagren) {
@@ -1211,6 +1226,7 @@ function enPerRutaI(s: State) {
   changed(s);
 }
 export function tidyStore(s: State) {
+  bytSort(s); // sorterna följer bristen (steg 16.1.168)
   const zs = zonesOf(s);
   // större och nya lagerplatser föreslås av Byggplanen (steg 7.2.18, lagerStorre och lagerNy nedan)
   // mindre: ta bort en kant när mer än hälften har stått tom i sex timmar (krympTim) och det som ligger där får plats i resten
@@ -1331,13 +1347,38 @@ function newZone(s: State) {
   const best = kand.find(k => findPath(g, f.x + 0.5, f.y + 0.5, k.c.x + 0.5, k.c.y + 0.5))?.c;
   if (!best) return;
   if (skogI(s, best) > 0) best.rojs = true;
-  if (vanliga(s) === 1) {
-    Object.assign(z0, { namn: 'Matförrådet', slag: 'mat', prio: 2 });
-    zs.push({ ...best, namn: 'Materiallagret', slag: 'material', prio: 1 });
-    log(s, 'Lagret räckte inte till, så byn gjorde en ny lagerplats för material. Maten ligger kvar i det gamla lagret närmast elden.', 'world');
-  } else {
-    zs.push({ ...best, namn: `Lagerplats ${vanliga(s) + 1}`, prio: 0 });
-    log(s, 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
+  // den nya lagerplatsen får sorten som saknar mest plats (steg 16.1.168). Den första uppdelningen ger maten den gamla platsen närmast elden
+  if (vanliga(s) === 1 && !z0.slag) Object.assign(z0, { namn: LAGERSORT.mat.namn, slag: 'mat', prio: 2 });
+  const sort = bristSort(s), z: Zone = { ...best, prio: vanliga(s) === 1 ? 1 : 0 };
+  zs.push(z);
+  if (sort) satSort(s, z, sort); else z.namn = `Lagerplats ${vanliga(s)}`;
+  log(s, sort ? `Lagren räckte inte till, så byn gjorde ${iMening(z.namn!)} för det som saknade plats.` : 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
+}
+// sorten med flest högar utan plats (overflow), om de är minst LAGER.sortMin, och hur många
+export function bristSort(s: State): LagerSort | undefined {
+  const n = new Map<LagerSort, number>();
+  for (const a of overflow(s)) n.set(lagerSortAv(a.k), (n.get(lagerSortAv(a.k)) ?? 0) + 1);
+  const [k, m] = [...n].sort((a, b) => b[1] - a[1] || LAGERSORT_LIST.indexOf(a[0]) - LAGERSORT_LIST.indexOf(b[0]))[0] ?? [];
+  return k && m! >= LAGER.sortMin ? k : undefined;
+}
+// lagerplatsen z får sorten k, och en lagerplats under bar himmel namnet efter sorten (Vedlagret 2 när det finns flera)
+export function satSort(s: State, z: Zone, k: LagerSort) {
+  z.slag = k; z.sortTom = undefined;
+  if (z.hus !== undefined) return;
+  const andra = zonesOf(s).filter(q => q !== z && q.hus === undefined && q.slag === k).length;
+  z.namn = andra ? `${LAGERSORT[k].namn} ${andra + 1}` : LAGERSORT[k].namn;
+}
+// en lagerplats eller ett förrådshus som stått tomt på sin sort i LAGER.sortTom dygn byter till sorten med störst brist
+function bytSort(s: State) {
+  const brist = bristSort(s), st = things(s);
+  for (const z of zonesOf(s)) {
+    if (!z.slag || (z.hus !== undefined && z.w * z.h <= 1)) continue; // verkstadens hyllor har sitt material
+    if (st.some(a => inZone(z, a.x, a.y) && a.n > 1e-9 && lagerSortAv(a.k) === z.slag)) { z.sortTom = undefined; continue; }
+    z.sortTom ??= s.now;
+    if (s.now - z.sortTom < LAGER.sortTom * DAY || !brist || brist === z.slag) continue;
+    const forr = z.namn;
+    satSort(s, z, brist);
+    log(s, `${stor(iMening(forr ?? 'Lagret'))} har stått tomt så länge att byn lägger ${LAGERSORT[brist].mappar[0].toLowerCase()} där i stället.`, 'world');
   }
 }
 

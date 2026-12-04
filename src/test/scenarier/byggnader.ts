@@ -680,7 +680,8 @@ SCENARIER.lagerplatser = {
       [`ett tomt lager krymper inte de första sex timmarna, sedan krymper det (${yta0} rutor, sedan ${ytor.join(', ')} timme för timme)`, zi >= 0 && ytor.slice(0, SIM.LAGER.krympTim).every(n => n === yta0) && ytor[ytor.length - 1] < yta0],
       [`den första lagerplatsen går att använda (${startFel.length ? 'inte i by ' + startFel.join(', ') : 'i alla tre byarna'})`, startFel.length === 0],
       [`en ny lagerplats görs när den första inte kan växa mer (${zs.length} lagerplatser)`, zs.length >= 2],
-      [`maten får den första och material den nya (${zs.map(z => z.namn).join(', ')})`, zs[0].slag === 'mat' && zs[1]?.slag === 'material'],
+      // den nya får sorten som saknar mest plats (steg 16.1.168): här veden, som växer tills lagret är fullt
+      [`maten får den första och den nya sorten som saknar mest plats (${zs.map(z => z.namn).join(', ')})`, zs[0].slag === 'mat' && zs[1]?.slag === 'bransle'],
       [`sakerna sorteras till rätt lagerplats (${fel} stackar ligger fel efter 144 timmar)`, fel <= 4],
       // (det som låg i en lagerplats som flyttats för ett bygge ligger kvar i sin hög tills det bärs in, och den får vara större än en hög utanför lagret)
       ['stackarna innehåller allt i förrådet', summaOk && ps.every(p => p.zone < 0 || p.n <= p.max + 1e-9)],

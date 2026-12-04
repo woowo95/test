@@ -8,7 +8,7 @@ import { Hus, MATERIAL, Rum, bitById, gridOf, housesOf, husById, roofed, roomAt,
 import { heatAt, vedPerDygn } from './eld';
 import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
-import { changed, enPerRuta, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
+import { type Zone, bristSort, satSort, changed, enPerRuta, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
 import { kronika } from './historik';
 import { DAY, HOUR, W } from './typer';
@@ -634,7 +634,9 @@ export const harArbete = (s: State, h: Hus) => stationerOf(s).some(t => isKlar(t
 // ett förrådshus: golvet blir en lagerplats under tak, viktigast av alla, så att det som ligger ute bärs in dit
 export function husKlar(s: State, h: Hus) {
   if (!fnOf(h).lager || zonesOf(s).some(z => z.hus === h.id)) return;
-  zonesOf(s).push({ x: h.x + 1, y: h.y + 1, w: h.w - 2, h: h.h - 2, namn: h.namn, prio: 3, hus: h.id }); // huset tar emot allt, mat och material
+  const z: Zone = { x: h.x + 1, y: h.y + 1, w: h.w - 2, h: h.h - 2, namn: h.namn, prio: 3, hus: h.id }, sort = bristSort(s); // huset tar emot den sort som saknar mest plats, annars allt (steg 16.1.168)
+  zonesOf(s).push(z);
+  if (sort) satSort(s, z, sort);
   changed(s);
   enPerRuta(s);
   log(s, `${stor(iMening(h.namn))} är färdigt. Där ruttnar och slits maten mindre.`, 'world');

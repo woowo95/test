@@ -1782,3 +1782,21 @@ SCENARIER.hogruta = {
     ];
   },
 };
+
+// steg 16.1.168: lagrens sorter. Det som saknar plats får lagerplatser med sin sort, och maten hamnar inte bland veden eller materialet
+SCENARIER.lagersort = {
+  lang: true,
+  text: 'Steg 16.1.168: en by med mat, ved, material och redskap utan plats får lagerplatser med olika sorter (LAGERSORT), och efter två timmar (30 dygn i spelet) ligger ingen mat i ett vedlager eller ett materiallager',
+  kor: () => {
+    const s = SIM.createState(9, START);
+    setFood(s, 700); SIM.setAmount(s, 'ved', 300); SIM.setAmount(s, 'grenar', 200); SIM.setAmount(s, 'sten', 120); SIM.setAmount(s, 'lera', 60); SIM.setAmount(s, 'flinta', 30); s.fire.ring = true;
+    kor(s, 720);
+    const zs = SIM.zonesOf(s), sorter = new Set(zs.map(z => z.slag).filter(Boolean));
+    const fel = SIM.pilesOf(s).filter(p => p.zone >= 0 && (zs[p.zone].slag === 'bransle' || zs[p.zone].slag === 'material') && SIM.isFood(p.k)).length;
+    return [
+      [`lagerplatserna har olika sorter (${zs.map(z => `${z.namn}${z.slag ? '' : ' (allt)'}`).join(', ')})`, sorter.size >= 2],
+      [`ingen mat ligger i ett vedlager eller materiallager (${fel} högar)`, fel === 0],
+      [`varje hög i en lagerplats med sort är av den sorten (${SIM.pilesOf(s).filter(p => p.zone >= 0 && !SIM.allows(zs[p.zone], p.k)).length} fel)`, SIM.pilesOf(s).filter(p => p.zone >= 0 && !SIM.allows(zs[p.zone], p.k)).length <= 4],
+    ];
+  },
+};
