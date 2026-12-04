@@ -23,7 +23,7 @@ export interface VacktMinne {
   hus: { fn?: string; namn: string; x: number; y: number; w: number; h: number; rumFn?: Record<string, string>; vaggar: [number, number, string, string?][] }[]; // väggarna: x, y, material och dörren
   gravar: { x: number; y: number; t: number; namn: string; stil: GravStil }[];
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
-  lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
+  lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
   falt?: { x: number; y: number; w: number; dir: number; n: number }[]; // fälten, utan ägare och gröda
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den

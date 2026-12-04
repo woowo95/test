@@ -230,7 +230,7 @@ function lagerMark(w: number, h: number) {
 }
 const VAGG_KANT = 4; // så många punkter av en vägg bakom en station inne som bilden får täcka (steg 9.2.41)
 // tingen efter id och det som står vid en station (inte i någons hand eller lass), räknat en gång per bildruta (kodgenomgången 405)
-const SKYLT_FARG: Record<string, number> = { mat: 0xb0603a, bransle: 0x8a5a2b, material: 0x8c8a80, redskap: 0x5f6a72 }; // platshållarens bräda per sort (steg 16.1.170)
+const SKYLT_FARG: Record<string, number> = { mat: 0xb0603a, bransle: 0x8a5a2b, material: 0x8c8a80, redskap: 0x5f6a72, utlager: 0x6e5a8a }; // platshållarens bräda per sort (steg 16.1.170)
 let tingIdn = new Map<number, Ting>(), tingVid = new Map<number, Ting>();
 export function drawStructures(t: number) {
   const tab = ui.tab, folk = arbetandeNu(); // den som arbetar vid stationerna, en gång per bildruta (kodgenomgången 414)

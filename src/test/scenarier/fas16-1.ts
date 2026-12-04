@@ -2031,3 +2031,109 @@ SCENARIER.agarhog = {
     ];
   },
 };
+
+SCENARIER.utlager = {
+  text: 'Steg 16.1.175: en by med fulla lager nära mitten, mat som äts varje dag och frön som sås en gång om året får ett utlager minst LAGER.utMin från mitten, och fröna ligger där medan maten ligger nära mitten',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s);
+    // maten (bär) hämtas varje dag, fröna nästan aldrig
+    // det andra i lagret hämtas lika ofta som maten (per hög), så att fröna är det enda som hämtas sällan. Hålls så varje timme
+    const slag = SIM.SAK_LIST;
+    const anvand = () => { s.forbruk = { bar: 20, rovfron: 0.01 }; for (const k of slag) if (k !== 'bar' && k !== 'rovfron') s.forbruk[k] = 20 / SIM.rutaOf('bar') * SIM.rutaOf(k); };
+    anvand();
+    // lagren nära mitten fylls med bär, och fröna får ingen plats
+    for (const z of SIM.zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+      const a = SIM.stacksOf(s).find(q => q.x === x && q.y === y && q.n > 0);
+      if (!a) SIM.stacksOf(s).push({ k: 'bar', n: SIM.rutaOf('bar'), c: 1, x, y }); else a.n = Math.max(a.n, SIM.rymdPa(s, x, y, a.k));
+    }
+    SIM.changed(s);
+    SIM.put(s, 'rovfron', SIM.rutaOf('rovfron') * 4);
+    const fore = SIM.zonesOf(s).length, ny = SIM.lagerNy(s), ut = SIM.zonesOf(s).find(z => z.slag === 'utlager');
+    const m = SIM.omrade(s).mitt, avst = ut ? Math.hypot(ut.x + ut.w / 2 - m.x - 0.5, ut.y + ut.h / 2 - m.y - 0.5) : 0;
+    // två rutor nära mitten blir lediga (bären äts): det nya byn samlar får plats där, och fröna bärs ändå till utlagret
+    let tomma = 0; for (const a of SIM.stacksOf(s)) if (tomma < 2 && a.k === 'bar' && SIM.zoneAt(s, a.x, a.y) === 0) { a.n = 0; tomma++; }
+    SIM.tidy(s);
+    // ett par timmar: fröna bärs till utlagret
+    const iUt = (a: { x: number; y: number }) => SIM.zonesOf(s).some(z => z.slag === 'utlager' && SIM.inZone(z, a.x, a.y)); // utlagret eller ett till som byn gjort
+    let h = 0;
+    const fron = () => SIM.stacksOf(s).filter(a => a.k === 'rovfron' && a.n > 0);
+    while (h < 24 && !(fron().length && fron().every(iUt))) { anvand(); kor(s, 1); h++; }
+    // ny mat läggs nära mitten, inte i utlagret, när det finns plats där
+    const bar = SIM.stacksOf(s).filter(a => a.k === 'bar' && a.n > 0);
+    const nara: SIM.Zone = { ...SIM.zonesOf(s)[0], slag: undefined, prio: 0 }; // ett lager nära mitten med samma prioritet som utlagret
+    return [
+      [`byn gör ett utlager för fröna (${fore} lager före, ${ny ? 'nytt' : 'inget nytt'}: ${ut?.namn ?? 'inget utlager'})`, ny && !!ut],
+      [`utlagret ligger minst ${SIM.LAGER.utMin} rutor från mitten (${avst.toFixed(1)})`, avst >= SIM.LAGER.utMin],
+      [`fröna ligger i utlagret efter ${h} timmar (${fron().filter(iUt).length} av ${fron().length} högar)`, fron().length > 0 && fron().every(iUt)],
+      [`maten ligger nära mitten (${bar.filter(iUt).length} av ${bar.length} högar i utlagret)`, bar.length > 0 && !bar.some(iUt)],
+      [`det som hämtas ofta har högre värde i lagret nära mitten än i utlagret, fröna tvärtom (bär ${SIM.zonVarde(s, nara, 'bar').toFixed(2)} mot ${ut ? SIM.zonVarde(s, ut, 'bar').toFixed(2) : '-'}, frön ${ut ? SIM.zonVarde(s, ut, 'rovfron').toFixed(2) : '-'} mot ${SIM.zonVarde(s, nara, 'rovfron').toFixed(2)})`, !!ut && SIM.zonVarde(s, nara, 'bar') > SIM.zonVarde(s, ut, 'bar') && SIM.zonVarde(s, ut, 'rovfron') > SIM.zonVarde(s, nara, 'rovfron')],
+    ];
+  },
+};
+
+SCENARIER.tankestapel = {
+  text: 'Steg 16.1.176: tankar av samma slag läggs inte ihop fullt. Tio tankar Grälade med olika personer drar humöret högst dubbelt så mycket som en, och en tanke av ett annat slag räknas fullt',
+  kor: () => {
+    const s = createState(6, START), p = living(s)[0], namn = ['Ada', 'Bo', 'Cia', 'Dan', 'Eva', 'Fia', 'Gun', 'Hal', 'Ida', 'Jon'];
+    const nu = s.now, rent = () => { p.thoughts = []; p.hunger = 0.5; p.rest = 0.5; p.social = 0.5; p.morkT = undefined; p.forv = undefined; p.angr = undefined; };
+    const humor = () => SIM.moodOf(p, nu);
+    rent(); const utan = humor();
+    SIM.tanke(p, 'gralade', nu, { namn: namn[0], v: -0.1, tid: 24 * HOUR }); const en = utan - humor();
+    for (const n of namn.slice(1)) SIM.tanke(p, 'gralAndra', nu, { namn: n, v: -0.1, tid: 24 * HOUR });
+    const tio = utan - humor();
+    SIM.tanke(p, 'fryser', nu); const fryser = utan - tio - humor();
+    const delar: { namn: string; v: number }[] = []; SIM.moodOf(p, nu, delar);
+    const gral = delar.filter(d => d.namn.startsWith('Grälade')).map(d => d.v);
+    return [
+      [`tio gräl drar humöret ${tio.toFixed(3)}, en ${en.toFixed(3)}: högst dubbelt så mycket`, en > 0 && tio <= 2 * en + 1e-9 && tio > en],
+      [`en tanke av ett annat slag (Fryser) räknas fullt (${fryser.toFixed(3)} av ${(-SIM.TANKAR.fryser.v!).toFixed(3)})`, Math.abs(fryser + SIM.TANKAR.fryser.v!) < 1e-9],
+      [`rutan visar varje gräl med den del det ger (${gral.map(v => v.toFixed(3)).join(' ')})`, gral.length === 10 && Math.abs(gral[0] + 0.1) < 1e-9 && Math.abs(gral[1] + 0.05) < 1e-9],
+    ];
+  },
+};
+
+SCENARIER.humorbotten = {
+  text: 'Steg 16.1.177: botten på humöret är ett extremt tillstånd. Den som bara är naken har humöret 0,40, och den som är naken och har slitna kläder, smuts och tre gräl har mer än 0,1',
+  kor: () => {
+    const s = createState(6, START), p = living(s)[0], nu = s.now;
+    const rent = () => { p.thoughts = []; p.hunger = 0.5; p.rest = 0.5; p.social = 0.5; p.morkT = undefined; p.forv = undefined; p.angr = undefined; };
+    rent(); SIM.tanke(p, 'naken', nu, { v: SIM.KLADER.naken });
+    const naken = SIM.moodOf(p, nu);
+    SIM.tanke(p, 'slitnaKlader', nu);
+    SIM.tanke(p, 'akelSmuts', nu, { v: SIM.SMUTS.akelHumor, tid: SIM.SMUTS.akelTim * HOUR });
+    for (const n of ['Ada', 'Bo', 'Cia']) SIM.tanke(p, 'gralAndra', nu, { namn: n, v: -SIM.SAMTAL.gralTankeAndra, tid: SIM.SAMTAL.gralTim * HOUR });
+    const mycket = SIM.moodOf(p, nu);
+    const delar: { namn: string; v: number }[] = []; SIM.moodOf(p, nu, delar); const ra = SIM.HUMOR.bas + delar.reduce((a, d) => a + d.v, 0);
+    return [
+      [`den som bara är naken har humöret ${naken.toFixed(2)}`, Math.abs(naken - 0.4) < 0.005],
+      [`naken, slitna kläder, smuts och tre gräl ger ${mycket.toFixed(3)} (råhumöret ${ra.toFixed(2)}), mer än 0,1`, mycket > 0.1 && ra < SIM.HUMOR.mjuk],
+    ];
+  },
+};
+
+SCENARIER.humorgral = {
+  text: 'Steg 16.1.178: två vänner där den ena har humöret 0,1 grälar i färre än 1 av 10 samtal, och ett gräl som bara kom av humöret sänker relationen med mindre än 3',
+  kor: () => {
+    const s = createState(6, START), [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= 20);
+    a.pot.aggression = 10; b.pot.aggression = 10; // vanlig aggression
+    const r = SIM.getRel(s, a, b);
+    let gral = 0, fall = 0;
+    const N = 400;
+    for (let i = 0; i < N; i++) {
+      a.thoughts = []; a.hunger = 0.5; a.rest = 0.5; a.social = 0.5; a.forv = undefined; a.angr = undefined;
+      // humöret 0,1: en tanke som drar ner det dit
+      SIM.tanke(a, 'svalter', s.now, { v: 0 }); a.thoughts = [{ text: 'Mår uselt', v: SIM.HUMOR.mjuk * Math.log(0.1 / SIM.HUMOR.mjuk) + SIM.HUMOR.mjuk - SIM.HUMOR.bas, until: s.now + HOUR }];
+      r.op = 50; r.rom = 0;
+      const ev: SIM.TalkEvent[] = [];
+      SIM.converse(s, a, [b], ev);
+      if (ev[0]?.kind === 'gräl') { gral++; fall += 50 - r.op; }
+    }
+    const humor = (() => { a.thoughts = [{ text: 'Mår uselt', v: SIM.HUMOR.mjuk * Math.log(0.1 / SIM.HUMOR.mjuk) + SIM.HUMOR.mjuk - SIM.HUMOR.bas, until: s.now + HOUR }]; return SIM.moodOf(a, s.now); })();
+    return [
+      [`humöret är ${humor.toFixed(2)}`, Math.abs(humor - 0.1) < 0.01],
+      [`de grälar i ${gral} av ${N} samtal, färre än 1 av 10`, gral > 0 && gral < N / 10],
+      [`ett gräl sänker relationen med ${(fall / Math.max(1, gral)).toFixed(2)} i snitt, mindre än 3`, gral > 0 && fall / gral < 3],
+      [`grälet sparas med tiden (gralT)`, r.gralT !== undefined || gral === 0],
+    ];
+  },
+};

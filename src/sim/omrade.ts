@@ -30,7 +30,7 @@ export const OMRADE_DELAR: Record<string, { namn: string; rutor: (s: State) => R
   eld: { namn: 'elden', rutor: s => { const f = eldPlats(s); return [{ x: f.x, y: f.y, w: 1, h: 1 }]; } },
   hus: { namn: 'husen och förrådshusen', rutor: s => housesOf(s).map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h })) },
   bygge: { namn: 'väggar och golv som byggs', rutor: s => bitsOf(s).filter(b => b.hus === undefined).map(b => ({ x: b.x, y: b.y, w: 1, h: 1 })) },
-  lager: { namn: 'lagerplatserna', rutor: s => zonesOf(s).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h })) },
+  lager: { namn: 'lagerplatserna', rutor: s => zonesOf(s).filter(z => z.slag !== 'utlager').map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h })) }, // utlagret ligger i utkanten (steg 16.1.175)
   station: { namn: 'stationerna, möblerna och eldarna', rutor: s => stationerOf(s).filter(t => !stationDef(t.k)?.utkant).map(t => ({ x: t.x, y: t.y, ...storlekAv(t) })) },
 };
 
