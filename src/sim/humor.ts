@@ -54,6 +54,7 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 export const HUMOR = balans('humor', {
   leksakRisk: 0.7, // så stor del av risken för utbrott har ett barn när byn har en leksak (steg 7.5.4)
   bas: 0.55, // grundhumöret
+  mjuk: 0.3, // botten på humöret (steg 16.1.177): under så här mycket närmar sig humöret 0 mjukt, mjuk · exp((råhumöret − mjuk) / mjuk)
   samma: 0.5, // tankar av samma slag (steg 16.1.176): den andra i en grupp drar humöret så här stor del av den första, den tredje samma² ...
   hungerLag: 0.2, hungerMinus: 0.2, // hungern under 0,2 drar ner humöret med 0,2 ...
   hungerHog: 0.6, hungerPlus: 0.05, // ... och över 0,6 upp 0,05
@@ -332,7 +333,8 @@ export function moodOf(p: Person, now: number, ut?: { namn: string; v: number; t
   for (const t of p.thoughts) if (t.until > now) { const g = `${tankeGrupp(t)}|${t.v >= 0 ? '+' : '-'}`; let l = grupper.get(g); if (!l) grupper.set(g, l = []); l.push(t); }
   for (const l of grupper.values()) { l.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)); l.forEach((t, i) => del(t.text, t.v * HUMOR.samma ** i, t.until)); }
   for (const a of p.angr ?? []) del(angerText(p, a), -a.v); // skulden (steg 10.8.1)
-  return clamp(m, 0, 1);
+  // summan är ett råhumör: under mjuk närmar sig humöret 0 mjukt, så att det krävs mycket som är fel samtidigt för att hamna där (steg 16.1.177)
+  return m >= HUMOR.mjuk ? Math.min(m, 1) : HUMOR.mjuk * Math.exp((m - HUMOR.mjuk) / HUMOR.mjuk);
 }
 
 // ---------- förväntningarna (steg 3.2.1) ----------
