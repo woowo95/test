@@ -124,6 +124,7 @@ SCENARIER.kladerforst = {
     return [
       ['ingen grundare kan kniven eller skinnkläderna när byn grundas', ingen],
       [`en rock sys av två harskinn (${SIM.materialTill('rock', 'kaninskinn')}, steg 16.2.2)`, SIM.materialTill('rock', 'kaninskinn') === 2],
+      [`en rock sys av ett rådjursskinn (${SIM.materialTill('rock', 'radjursskinn')}, steg 16.2.6)`, SIM.materialTill('rock', 'radjursskinn') === 1],
       [`någon kommer på kniven inom 2 dygn (efter ${kniv} timmar)`, kniv > 0 && kniv <= 48],
       // skinnkläderna kräver skinn i förrådet, och det löses med kläderna i 16.1: bara information tills dess
       [`(16.1) någon kommer på skinnkläderna efter ${sy < 0 ? 'mer än ' + timmar : sy} timmar`, true],

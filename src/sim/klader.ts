@@ -144,15 +144,17 @@ export const PLAGG_LIST = Object.keys(PLAGG_DEF) as Plagg[];
 // värmer, steg 12.1.34), finhet = hur fint det är (den ansedda tar det finaste, punkt 6). Värdet
 // är sakens (varde.ts)
 interface MaterialDef { sak: string; namn: string; slag: MaterialSlag; bit: number; varme: number; hallbar: number; vikt: number; skydd: number; finhet: number; dolj?: number; trad?: string } // trad = tråden ett plagg av tyget sys med (steg 13.3.4): en tråd per plagg, och det sys med en nål på slöjdbänken // dolj = hur väl materialet döljer bäraren i snön (steg 10.7.22; doljISno i utrustning.ts)
+// bit: hur många bitar ett skinn ger efter djurets storlek (steg 16.2.6): haren 1, rådjuret, vildsvinet, fåret, geten och vargen 2,
+// björnen och kon 3
 const KLADMATERIAL_DEF = {
   kaninskinn: { sak: 'skinn', namn: 'harskinn', slag: 'skinn', bit: 1, varme: 1, hallbar: 1, vikt: 1, skydd: 1, finhet: 0 },
   vitskinn: { sak: 'vitskinn', namn: 'vitt harskinn', slag: 'skinn', bit: 1, varme: 1.2, hallbar: 1, vikt: 1, skydd: 1, finhet: 0, dolj: 1 }, // harens vinterpäls (steg 10.7.22): lite varmare och vit
   vargskinn: { sak: 'vargskinn', namn: 'vargskinn', slag: 'skinn', bit: 2, varme: 1.8, hallbar: 1, vikt: 1.5, skydd: 1.2, finhet: 1 }, // tjockare än kaninens (steg 3.7.14): varmare, tyngre och skyddar mer
-  bjornskinn: { sak: 'bjornskinn', namn: 'björnskinn', slag: 'skinn', bit: 2, varme: 2.6, hallbar: 1.3, vikt: 2, skydd: 1.5, finhet: 2 }, // steg 6.6.6: det tjockaste skinnet, den varmaste klädern och skyddar mer än vargskinnet
-  farskinn: { sak: 'farskinn', namn: 'fårskinn', slag: 'skinn', bit: 1, varme: 1.4, hallbar: 1, vikt: 1.2, skydd: 1, finhet: 0 }, // fårets och getens skinn (steg 10.3.14): fårskinnet med ullen är varmare än harens
-  getskinn: { sak: 'getskinn', namn: 'getskinn', slag: 'skinn', bit: 1, varme: 1.1, hallbar: 1.2, vikt: 1.1, skydd: 1.1, finhet: 0 },
-  svinskinn: { sak: 'svinskinn', namn: 'svinskinn', slag: 'skinn', bit: 1, varme: 0.9, hallbar: 1.4, vikt: 1.3, skydd: 1.3, finhet: 0 }, // vildsvinets borstiga skinn (steg 10.10.4): tåligt men inte så varmt
-  radjursskinn: { sak: 'radjursskinn', namn: 'rådjursskinn', slag: 'skinn', bit: 1, varme: 1.2, hallbar: 1.2, vikt: 1.1, skydd: 1.1, finhet: 1 }, // rådjurets skinn: tunt och smidigt, lite varmare och tåligare än harens
+  bjornskinn: { sak: 'bjornskinn', namn: 'björnskinn', slag: 'skinn', bit: 3, varme: 2.6, hallbar: 1.3, vikt: 2, skydd: 1.5, finhet: 2 }, // steg 6.6.6: det tjockaste skinnet, den varmaste klädern och skyddar mer än vargskinnet
+  farskinn: { sak: 'farskinn', namn: 'fårskinn', slag: 'skinn', bit: 2, varme: 1.4, hallbar: 1, vikt: 1.2, skydd: 1, finhet: 0 }, // fårets och getens skinn (steg 10.3.14): fårskinnet med ullen är varmare än harens
+  getskinn: { sak: 'getskinn', namn: 'getskinn', slag: 'skinn', bit: 2, varme: 1.1, hallbar: 1.2, vikt: 1.1, skydd: 1.1, finhet: 0 },
+  svinskinn: { sak: 'svinskinn', namn: 'svinskinn', slag: 'skinn', bit: 2, varme: 0.9, hallbar: 1.4, vikt: 1.3, skydd: 1.3, finhet: 0 }, // vildsvinets borstiga skinn (steg 10.10.4): tåligt men inte så varmt
+  radjursskinn: { sak: 'radjursskinn', namn: 'rådjursskinn', slag: 'skinn', bit: 2, varme: 1.2, hallbar: 1.2, vikt: 1.1, skydd: 1.1, finhet: 1 }, // rådjurets skinn: tunt och smidigt, lite varmare och tåligare än harens
   kohud: { sak: 'kohud', namn: 'kohud', slag: 'skinn', bit: 3, varme: 1.2, hallbar: 1.6, vikt: 1.6, skydd: 1.4, finhet: 0 }, // kons hud (steg 10.10.1): tjock, tung och tålig, och stor: den räcker till tre bitar som tre harskinn (steg 13.2.1)
   lader: { sak: 'lader', namn: 'läder', slag: 'lader', bit: 1, varme: 0.7, hallbar: 1.5, vikt: 1.2, skydd: 1.4, finhet: 1 }, // steg 7.7.6; utan pälsen värmer det mindre än skinnet (steg 13.2.2)
   lintyg: { sak: 'lintyg', namn: 'lin', slag: 'tyg', bit: 1, varme: -1, hallbar: 1, vikt: 1, skydd: 1, finhet: 2, trad: 'trad' }, // steg 7.7.9; linet är svalt (steg 12.1.34): skjortan av lin kyler lite
