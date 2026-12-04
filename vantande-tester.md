@@ -21,14 +21,10 @@
 - Värdet valdes ur de sparade testbyarna: skattelagen kommer vid en rikedom på 800–1 800, och med 3 000 är byns andel 0,4–0,7 då. Svepet i steget (`npm run jamfor -- 35 16 --svep delning.rik=1500/3000/5000`) är för långt för molnet. Kör det på MacBooken och se att ingen gräns i Gränserna för balansen bryts vid 3 000; välj annars 1 500 eller 5 000 och rätta steget.
 - `npm run likhet` körs i fasens kedja.
 
-## System 16.1 (till och med 16.1.161), commit 3129190e: publiceras som v548 när testerna är gröna
-
-- Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` hann inte klart i molnet: med fyra kärnor räckte två timmar inte ens till `koll`. Kör den på MacBooken på den senaste committen. Rätta det som är rött, spara nytt facit och publicera spelet (v548) och bildstilen. Bocka sedan av 16.1-stegen med "(v548)" och uppdatera "Läget just nu".
-- Skärmbilder med `npm run utseende` för stegen som ändrat bilden: 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
-
 ## System 16.1 (till och med 16.1.181): återstår före v548
 
 - Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` stoppades efter tre minuter: kör den på den senaste committen. Likheten för 16.1.178 är grön; 179–181 är inte prövade med likheten.
 - Scenariot hogruta är rött: högbilderna som är större än rutan (lök några och många, pilarna några och många, torrgräset många, byggstenen och kalken) ritas om i bildstilen, en version var som Björn säger ja eller nej till (steg 16.1.167). Nyckeln till bild-API:t finns inte på MacBooken.
 - Skylten vid lagret (16.1.170) har tre versioner i bildstilen (f16_lagerskylt); bildstilen publiceras med spelet.
-- Granskaren efter systemet, publiceringen (v548), avbockningen av 16.1.162–181 och "Läget just nu". Skriv avvikelserna i stegen: 179 (rasera kommer bara vid grad 4; botten ger oftast grad 5).
+- Granskaren efter systemet (`npm run granska` och arbetsflödet granska), sedan publiceringen (v548) och "Läget just nu". Stegen 16.1.162–181 är redan avbockade med v548 och avvikelserna inskrivna; 16.1.167 står kvar med det som återstår.
+- Skärmbilder med `npm run utseende` för stegen som ändrat bilden: 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
