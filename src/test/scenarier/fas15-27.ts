@@ -123,6 +123,7 @@ SCENARIER.kladerforst = {
     const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
     return [
       ['ingen grundare kan kniven eller skinnkläderna när byn grundas', ingen],
+      [`en rock sys av två harskinn (${SIM.materialTill('rock', 'kaninskinn')}, steg 16.2.2)`, SIM.materialTill('rock', 'kaninskinn') === 2],
       [`någon kommer på kniven inom 2 dygn (efter ${kniv} timmar)`, kniv > 0 && kniv <= 48],
       // skinnkläderna kräver skinn i förrådet, och det löses med kläderna i 16.1: bara information tills dess
       [`(16.1) någon kommer på skinnkläderna efter ${sy < 0 ? 'mer än ' + timmar : sy} timmar`, true],

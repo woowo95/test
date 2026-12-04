@@ -95,7 +95,7 @@ const DEF = {
   baner: { var: 'sak', av: { ylle: 2, virke: 1 }, min: 5, slag: 'stor', tek: 'vavstol' }, // banret (steg 15.5.12): byns flagga vävd av ylle och satt på en stång, vid vävstolen
   talt: { var: 'sak', av: { skinn: 4, grenar: 4, rep: 2 }, min: 5, slag: 'stor', tek: 'talt' }, // tältet (steg 11.11.1): sys vid slöjdbänken
   grop: { var: 'sak', av: {}, min: 5, slag: 'stor', tek: 'grop', verktyg: { benspade: 'benspaden' } }, // grävs på plats i skogen och täcks med grenar som bryts där (steg 10.2.84)
-  byxor: { var: 'plagg', mangd: 2, av: { rep: 1 }, min: 5 },
+  byxor: { var: 'plagg', mangd: 1, av: { rep: 1 }, min: 5 },
   barnklader: { var: 'plagg', mangd: 2, av: { rep: 1 }, min: 5 }, // steg 13.2.4
   mossa: { var: 'plagg', mangd: 1, av: {}, min: 4 },
   snoskor: { var: 'plagg', mangd: 1, av: { grenar: 2, rep: 1 }, min: 5 },
@@ -245,7 +245,7 @@ const DEF = {
   tradorr: { var: 'dorr', av: { plankor: RT.tradorrVirke, rep: RT.tradorrRep }, min: RT.tradorrMin },
   lasdorr: { var: 'dorr', av: { plankor: 2, las: 1 }, min: 20 }, // en trädörr med ett lås av järn (steg 12.5.6)
   // plaggen (klader.ts): mangd bitar av materialet, och det i av
-  rock: { var: 'plagg', mangd: 3, av: { rep: 1 }, min: 5 },
+  rock: { var: 'plagg', mangd: 2, av: { rep: 1 }, min: 5 },
   skor: { var: 'plagg', mangd: 1, av: { rep: 1 }, min: 5 },
   stovlar: { var: 'plagg', mangd: 2, av: { rep: 1 }, min: 5 }, // stövlarna av läder (steg 13.2.2)
   balte: { var: 'plagg', mangd: 2, av: {}, min: 5 },
