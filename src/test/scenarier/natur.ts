@@ -889,9 +889,9 @@ SCENARIER.ivagen = {
     const b2 = nytt({ k: 'halmbadd', x: at2.x, y: at2.y, kvar: 0, inne: 1, ...at2.rot ? { rot: 1 as const } : {} });
     const iIngang0 = iIngang(b2);
     for (const p of living(s)) { p.x = 1.5; p.y = 1.5; } // ingen står på bäddarna
-    for (let i = 0; i < 3; i++) stepStationer(s);
+    let varfor = 0;
+    stepStationer(s); kor(s, 6, () => { for (const p of living(s)) if (p.task?.why && /stod i vägen/.test(p.task.why)) varfor++; }); // någon bär möblerna dit de får stå, eller plockar isär dem, och uppgiften säger varför (steg 16.1.159)
     const kvar1 = stationerOf(s).find(t => t.id === b1.id), kvar2 = stationerOf(s).find(t => t.id === b2.id);
-    const loggat = s.log.filter(r => /flyttades eftersom|togs isär eftersom den stod/.test(r.text)).length;
     // testläget: flytta slaktbänken till en ledig plats, inte ut i vattnet, och ta bort den
     const q = cloneState(s), bq = q.stationer!.find(t => t.id === bank.id)!, m = getMap(q.seed), f = SIM.eldPlats(q);
     const vatten = Array.from({ length: W * H }, (_, i) => i).find(i => m.tiles[i] === T.Vatten)!;
@@ -909,7 +909,7 @@ SCENARIER.ivagen = {
       [`ett bord framför slaktbänken gör att bänken inte går att använda`, blockerad],
       [`bordet framför bänken flyttas (${kvar1 ? `till ${kvar1.x}, ${kvar1.y}${kvar1.inne ? ', inne' : ''}` : 'togs isär'}), och bänken går att använda`, (!kvar1 || !iVag(kvar1)) && framFri(s, bank)],
       [`bädden i ingången flyttas (${iIngang0 ? 'stod i ingången' : 'stod inte där'}; ${kvar2 ? `nu ${kvar2.x}, ${kvar2.y}` : 'togs isär'})`, iIngang0 && (!kvar2 || !iIngang(kvar2))],
-      [`händelseloggen säger varför (${loggat} rader, statistiken ${s.stat?.['station i vägen'] ?? 0})`, loggat >= 2 && (s.stat?.['station i vägen'] ?? 0) >= 2],
+      [`uppgiften säger varför (Bär … eftersom den stod i vägen i ${varfor} slag, statistiken ${s.stat?.['station i vägen'] ?? 0})`, varfor > 0 && (s.stat?.['station i vägen'] ?? 0) >= 2],
       [`nya bäddar läggs aldrig i ingången eller framför en station (${baddar.length} bäddar)`, baddar.length >= 2 && baddar.every(t => !iIngang(t) && rutor(t).every(r => !framfor(bank).some(q => q.x === r.x && q.y === r.y)))],
       [`testläget: slaktbänken (${bw} rutor bred) går inte att flytta ut i vattnet men till en ledig plats${flyttad ? ` (${flyttad.x}, ${flyttad.y})` : ''}`, iVattnet && dar],
       ['testläget: slaktbänken går att ta bort', borta],
