@@ -1,6 +1,6 @@
 // Scenarier för fas 16.2: arbetet, jakten och kläderna i början (steg 16.2.1–16.2.15).
 import * as SIM from '../../sim';
-import { SCENARIER, byggare, klockan, korTills, setFood, testBy } from './hjalp';
+import { SCENARIER, byggare, klockan, korTills, setFood, setMat, slakteri, testBy } from './hjalp';
 
 const { living, ageOf, ALDER } = SIM;
 // fritiden: handlingarna i FRITID som inte är arbete för byn
@@ -138,6 +138,47 @@ SCENARIER.jaktpavag = {
       [`när ingen annan jagar och inget vilt ligger blir skinnet något att hämta (${JSON.stringify(ingen)})`, ingen?.sak === 'skinn'],
       [`när en annan bybo jagar efter mat skickas ingen till (${JSON.stringify(annan)})`, annan === undefined],
       ['paVagAv räknar den andra jägaren', SIM.paVagAv(s, p, 'jakt', 'vilt') === 1],
+    ];
+  },
+};
+
+SCENARIER.jaktvarde = {
+  text: 'Steg 16.2.8: jakten väger allt den ger. Köttet väger som mat, och skinnet, benen, talgen och repet av senorna var och en efter vad byn saknar av den (bitarPerPortion i redskap.ts, materialVikt i val.ts). En by med maten under målet, spjut, slaktbänk och kniv, där en annan bybo redan jagar efter mat: av 200 val jagar fler av dem som skaffar mat åt byn när projekten saknar två skinn, och lika många som utan brist när de saknar ett (den andra jägaren bär hem det)',
+  env: { BALANS: 'lager.flyttMarg=1000000' },
+  kor: () => {
+    // en by där jakten ger något: de vuxna känner till vilt nära
+    const s = testBy(10, b => living(b).some(q => !q.gast && SIM.prospectFor(b, q, 'jakt') > 0.3)); klockan(s, 10);
+    for (const z of SIM.zonesOf(s)) { if (z.slag !== 'utlager') z.slag = undefined; z.bara = undefined; } // lagret är redan ordnat
+    const folk = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen), [q] = folk;
+    slakteri(s, q);
+    for (const p of folk) { SIM.newTing(s, 'flintspjut', 1, p.id); p.skill.jakt = 15; p.skill.samla = 0; } // vana jägare: jakten och samlandet ligger nära
+    // maten strax under målet: byn delar allt, och byns mat är 40 % av bufferten
+    s.delning = { ...(s.delning ?? {}), andel: 1 } as SIM.State['delning'];
+    s.stackar = (s.stackar ?? []).filter(a => SIM.isStored(s, a.x, a.y)); SIM.touch(s); // inget ligger ute som ska bäras in
+    SIM.setAmount(s, 'vilt', 0); setMat(s, { bar: 1000 });
+    { const { fdBy, malBy } = SIM.matTal(s, SIM.foodDays(s)); setMat(s, { bar: Math.round(1000 * 0.4 * malBy / Math.max(1e-6, fdBy)) }); }
+    const ai = SIM.ageIndex(s), bit = SIM.bitarPerPortion(s, 'vilt', ai);
+    const andel = (saknar: SIM.State['projektSaknar']) => {
+      const k = SIM.cloneState(s); k.projektSaknar = saknar;
+      const jagare = living(k).find(r => r.id === q.id)!, valjare = living(k).filter(r => r !== jagare && !r.gast && ageOf(r, k.now) >= ALDER.vuxen);
+      let jakt = 0, mat = 0;
+      for (let i = 0; i < 200; i++) {
+        jagare.task = { act: 'jakt', phase: 'go', tx: jagare.x, ty: jagare.y, until: k.now + SIM.HOUR, carry: 0 };
+        const p = valjare[i % valjare.length]; p.task = undefined; p.hunger = p.rest = p.social = p.toa = p.torst = 1;
+        SIM.chooseTask(k, p);
+        // matraden (Byn behöver mat): det matarbete den som skaffar mat åt byn tar
+        const tk = p.task as SIM.Task | undefined, a = tk?.act; if (!a || !tk?.why?.startsWith('Byn behöver mat')) continue;
+        mat++; if (a === 'jakt') jakt++;
+      }
+      return { jakt, mat, v: mat ? jakt / mat : 0 };
+    };
+    const utan = andel(undefined), tva = andel({ skinn: { beh: 1, n: 2, b: 1 } }), en = andel({ skinn: { beh: 1, n: 1, b: 1 } });
+    const vis = (r: { jakt: number; mat: number }) => `${r.jakt} av ${r.mat}`;
+    return [
+      [`utanför istiden (${ai})`, !SIM.iIstiden(ai)],
+      [`kaninen ger ben 2/3, skinn 1/3, talg 1/3 och rep 0,05 per portion kött (${JSON.stringify(bit)})`, Math.abs((bit.ben ?? 0) - 2 / 3) < 1e-9 && Math.abs((bit.skinn ?? 0) - 1 / 3) < 1e-9 && Math.abs((bit.talg ?? 0) - 1 / 3) < 1e-9 && (bit.rep === undefined || Math.abs(bit.rep - 0.05) < 1e-9)],
+      [`fler jagar bland matarbetena när projekten saknar två skinn (${vis(tva)}) än utan brist (${vis(utan)})`, tva.mat > 0 && tva.v > utan.v],
+      [`lika många när de saknar ett skinn och en annan redan jagar (${vis(en)} mot ${vis(utan)})`, utan.mat > 0 && Math.abs(en.v - utan.v) < 1e-9],
     ];
   },
 };

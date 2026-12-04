@@ -73,8 +73,8 @@ import { betjanVal, erbjudandet, stallIKo, KASSA, type Erbjudande } from './kass
 import { stadaUppgift, stadaVal } from './stada';
 import { tjaraUppgift, tjaraVal } from './tjara';
 import { ammoFinns } from './strid';
-import { DJUR, DJURARTER, Djurart, GORS, canProcess, djurKvar, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
-import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, projektAkut, projektNu } from './projekt';
+import { DJUR, DJURARTER, Djurart, GORS, bitarPerPortion, canProcess, djurKvar, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
+import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, paVagAv, projektAkut, projektNu } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
 import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats, froBrist } from './odling';
@@ -106,7 +106,7 @@ import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap 
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
-import { MATERIALMAL, Materialslag, materialBuffert, tandBuffert } from './forradsmal';
+import { MATERIALMAL, Materialslag, arMaterial, materialBuffert, tandBuffert } from './forradsmal';
 import { balans } from './balans';
 import { TRANGSEL, glesPlats } from './trangsel';
 export { TRANGSEL, glesPlats } from './trangsel';
@@ -1053,7 +1053,7 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'leta', niva: 6, nar: 'dag', ute: true, minAlder: ALDER.ansvar, poang: c => dag(c).works ? VAL.letaVikt * (letaMest(c.s)?.brist ?? 0) : 0,
     full: c => radFull(c.s, c.p, 'leta'),
     prova: c => { const l = letaMest(c.s); if (!l) return false; arbeta(c, 'samla', letaSkal(c.s, l.k), { leta: l.k }); return true; } },
-  { id: 'mat', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.fdBy < d.malBy ? d.wFood * d.rad.mat.sc : 0; }, // matens vikt (steg 15.1.211)
+  { id: 'mat', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.fdBy < d.malBy ? d.wFood * d.rad.mat.sc + (d.rad.mat.ex ?? 0) : 0; }, // matens vikt (steg 15.1.211), och det arbetet ger utöver maten (steg 16.2.8)
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
@@ -1285,7 +1285,7 @@ function dricka(s: State, p: Person, v: Val) {
 // dagen (nivå 6–9, steg 6.2.18): byns behov från timmens början (steg 6.1.12), poängen för varje arbete, bygget och om p
 // arbetar alls (flit och plikt mot hur akut byn behöver arbete). Räknas första gången en rad på nivå 6–9 frågar
 type Job = NonNullable<ReturnType<typeof buildJob>>;
-interface Dag { fd: number; fdBy: number; malBy: number; wd: number; tot: number; matBuf: number; best: Act; wBy: number; wEgen: number; wFood: number; egen: number; wWood: number; wTand: number; rad: Record<'mat' | 'ved' | 'tand', { act: Act; sc: number }>; job?: Job; u: number; works: boolean }
+interface Dag { fd: number; fdBy: number; malBy: number; wd: number; tot: number; matBuf: number; best: Act; wBy: number; wEgen: number; wFood: number; egen: number; wWood: number; wTand: number; rad: Record<'mat' | 'ved' | 'tand', { act: Act; sc: number; ex?: number }>; job?: Job; u: number; works: boolean }
 // bygget väger mindre när hungern är en fara (steg 10.2.6), men inte i kylan (steg B.74); dämpningen utan yxa är borta sedan timret blev virke (steg 13.8.7)
 const byggDampning = (f: Faror) => f.svalt ? VAL.byggKyla : 1;
 function dag(c: Ctx): Dag {
@@ -1434,6 +1434,13 @@ export function materialKvar(s: State, k: Materialslag, pavag = 0) {
   const har = amountOf(s, k) + pavag, b = materialBuffert(s, k), V = FORRADSMAL.ved;
   return har <= b ? 1 : mjuktTak(har, b, Math.max(b + 1, materialTak(s, k)), 1, V.minMatt / V.min);
 }
+// hur mycket byn vill ha k, det som ett matarbete ger utöver maten (steg 16.2.8): efter det som fattas av förrådets buffert, eller
+// det projekten saknar när de som redan hämtar det (ute) inte räcker. Max och inte summa: repets buffert är redan det projekten saknar
+export function materialVikt(s: State, p: Person, k: string, ute: number) {
+  const b = arMaterial(k) ? materialBuffert(s, k) : 0, forrad = b > 0 ? clamp(1 - amountOf(s, k) / b, 0, 1) : 0;
+  const ps = s.projektSaknar?.[k], projekt = ps && ps.n - ute >= 1 ? ps.b : 0;
+  return omtanke(s, p) * FORRAD.behovTomt * Math.max(forrad, VAL.akutProjekt * projekt);
+}
 // hur mycket byn vill ha mer av maten (steg 16.1.101): fullt upp till bufferten, sedan det mjuka taket mot lyxtaket och vidare mot
 // noll. Samma kurva som bestWork väger maten med över bufferten (gånger FORRADSMAL.mat.min)
 const matKvar = (fdBy: number, malBy: number) => { const M = FORRADSMAL.mat; return malBy <= 0 ? M.minMatt / M.min : fdBy <= malBy ? 1 : mjuktTak(fdBy, malBy, malBy * M.matt, 1, M.minMatt / M.min); };
@@ -1486,7 +1493,9 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   let best: Act = 'samla', bs = -1, burg = 0;
   // det bästa arbetet för varje rad under Försörjning (steg 6.2.18) och dess poäng utan behovet: lusten, nyttan och bruset
   const rad: Dag['rad'] = { mat: { act: 'samla', sc: 0 }, ved: { act: 'ved', sc: 0 }, tand: { act: 'samla', sc: 0 } };
-  const radBast = (k: keyof Dag['rad'], act: Act, sc: number) => { if (sc > rad[k].sc) rad[k] = { act, sc }; };
+  // matens rad väljer det matarbete som ger mest med det det ger utöver maten (ex, steg 16.2.8)
+  const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => { const r = rad[k]; if (k === 'mat' ? wFood * sc + ex > wFood * r.sc + (r.ex ?? 0) : sc > r.sc) rad[k] = ex ? { act, sc, ex } : { act, sc }; };
+  const samlaV = grundvarde(ACTS.samla.ger!);
   const ppl = living(s);
   for (const w of WORK) {
     // behovet, tändmaterialet och vattnet står i handlingens rad (ACTS i handlingar.ts, steg 2.12.3)
@@ -1508,13 +1517,18 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // det arbetet ger är ett material med ett tak (grenarna): behovet gånger det mjuka taket för materialet (materialKvar)
     const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, w) : 1;
     const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onskan(p, w, s.now)) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
-    const col = tinder ? Math.max(colEget, wTand * fullVikt(s, p, 'tand')) : colEget;
+    // det matarbetet ger utöver maten (steg 16.2.8): skinnet, benen, talgen och repet, var och en efter vad byn saknar av det,
+    // mätt i samlandets portioner som yieldR mäter maten. Det andra redan hämtar räknas med (paVagAv)
+    let ext = 0;
+    const bit = d.behov === 'mat' && d.ger ? bitarPerPortion(s, d.ger, ai) : undefined;
+    if (bit && Object.keys(bit).length) { const ute = paVagAv(s, p, w, d.ger!); for (const k in bit) ext += materialVikt(s, p, k, ute) * bit[k] * grundvarde(k) / samlaV; ext *= season * yieldR; }
+    const col = (tinder ? Math.max(colEget, wTand * fullVikt(s, p, 'tand')) : colEget) + ext * fullVikt(s, p, 'mat');
     const like = lust(s, p, w as Skill, ACTS[w].egenskap!, [w], tot) * (VAL.brusMin + rnd(s, 'val', p) * VAL.brusSpann) * bredvidVikt(s, p, w, ppl); // egen lust och vana, och vad vänner och ovänner gör (steg 3.1.1)
     const sc = col * like;
     burg = Math.max(burg, col);
     if (sc > bs) { bs = sc; best = w; }
     if (tinder) radBast('tand', w, like);
-    radBast(d.behov!, w, takF * (!d.resurs ? 1 : season * yieldR * onskan(p, w, s.now)) * like);
+    radBast(d.behov!, w, takF * (!d.resurs ? 1 : season * yieldR * onskan(p, w, s.now)) * like, ext * like);
   }
   return { best, burg, wBy, wEgen, wFood, egen: wNod >= wFam ? egen : famDygn, fdBy, malBy, wWood, wTand, rad };
 }
