@@ -158,7 +158,7 @@ if (vakter.length) process.exitCode = ALLVARLIGT; // kedjan stannar: något omö
 function slutTmp(seed: number) { return `${SLUT}${seed}-tmp${process.pid}.json.gz`; }
 function sparaSlut(bitar: BitSvar[]) {
   for (const b of bitar) if (existsSync(slutTmp(b.seed))) renameSync(slutTmp(b.seed), slutFil(b.seed, b.delHash.at(-1)!));
-  for (const fil of readdirSync(SLUT)) if (Date.now() - statSync(SLUT + fil).mtimeMs > 7 * 86_400_000) rmSync(SLUT + fil, { force: true });
+  for (const fil of readdirSync(SLUT)) if (fil.endsWith(".json.gz") && Date.now() - statSync(SLUT + fil).mtimeMs > 7 * 86_400_000) rmSync(SLUT + fil, { force: true });
 }
 
 // hela byns hash efter varje del (dygn → hash), ur bitarna som kördes
