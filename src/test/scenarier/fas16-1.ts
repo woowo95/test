@@ -1832,3 +1832,20 @@ SCENARIER.lagerordning = {
     ];
   },
 };
+
+SCENARIER.skylt = {
+  text: 'Steg 16.1.170: lagerSkylt ger en skylt med sortens symbol för varje lagerplats med sort och ingen för en utan sort, och skylten står inom lagerplatsen, i hörnet närmast byns mitt',
+  kor: () => {
+    const s = SIM.createState(1, START), z0 = SIM.zonesOf(s)[0], m = SIM.omrade(s).mitt;
+    const zs: SIM.Zone[] = [{ ...z0, slag: undefined }, ...SIM.LAGERSORT_LIST.map((k, i) => ({ x: z0.x + 8 * (i + 1), y: z0.y, w: 3, h: 2, slag: k }))];
+    const sk = zs.map(z => SIM.lagerSkylt(s, z));
+    const hörn = (z: SIM.Zone, q: { x: number; y: number }) => [[z.x, z.y], [z.x + z.w - 1, z.y], [z.x, z.y + z.h - 1], [z.x + z.w - 1, z.y + z.h - 1]].every(([x, y]) => Math.hypot(q.x - m.x, q.y - m.y) <= Math.hypot(x - m.x, y - m.y) + 1e-9);
+    return [
+      ['ingen skylt för en lagerplats utan sort', sk[0] === undefined],
+      [`rätt symbol för varje sort (${sk.slice(1).map(q => q?.ikon).join(' ')})`, zs.slice(1).every((z, i) => sk[i + 1]?.ikon === SIM.LAGERSORT[z.slag!].ikon)],
+      ['skylten står inom lagerplatsen', zs.slice(1).every((z, i) => { const q = sk[i + 1]; return !!q && SIM.inZone(z, q.x, q.y); })],
+      ['skylten står i hörnet närmast byns mitt', zs.slice(1).every((z, i) => hörn(z, sk[i + 1]!))],
+      [`texten säger namnet och vad lagret tar emot (${sk[2]?.text})`, sk.slice(1).every(q => !!q && q.text.includes(':'))],
+    ];
+  },
+};

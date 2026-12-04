@@ -1,7 +1,7 @@
 import { stOrd } from '../sim/ord';
 import * as PIXI from 'pixi.js';
 import { bordighet, fuktAv, husVisas, rutorAv } from '../sim';
-import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt , nyttSlag, pratarMed } from '../sim';
+import { viktAv, mattaAt, runstenAt, gravAt, heligAt, kvarAt, BAR, busksort, FALT_STEG, FOREST, GRODOR, isSoil, stadium, Falt, byId, faltAt, faltIndex, HIGH, MATERIAL, Person, T, W, bitAt, bynsMitt, condOf, dorrDef, emberOn, eldXY, eldarOf, getMap, groundOf, husById, inMap, insulation, isKlar, living, stationAt, stationDef, stationKlar, stationerOf, framfor, bordPlatser, tingOf, toaAt, tandTest, blixtTest, roomAt, rumVisas, sakNamn, sjoarna, sovplatser, verbOf, zoneAt, zonesOf, Pile, Station, storlekAv, tornadoPos, tornadoAndel, hageAt , nyttSlag, pratarMed, lagerSkylt } from '../sim';
 import { gorText } from './jakt';
 import { iconImg, tecknet } from '../ikoner';
 import { $, esc, fmtN, prickar } from './hjalp';
@@ -250,6 +250,7 @@ function showHover(gx: number, gy: number) {
   if (zi >= 0) {
     const pl = piles().find(q => q.x === x && q.y === y);
     rows.push(`<b>${esc(zonesOf(s)[zi].namn ?? 'Lagret')}</b> · ${pl ? stackTxt(pl) : 'tom ruta'}`);
+    const sk = lagerSkylt(s, zonesOf(s)[zi]); if (sk && sk.x === x && sk.y === y) rows.push(`${sk.ikon} ${esc(sk.text)}`); // skylten (steg 16.1.170)
   }
   const ute = outPilesAt(x, y);
   if (ute.length) rows.push(`<b>${ute.some(q => !q.stored) ? 'På marken' : 'Bredvid lagret'}</b> · ${ute.map(stackTxt).join(', ')}`);

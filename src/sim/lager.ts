@@ -18,7 +18,7 @@ import { ATA } from './behov';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
-import { MATERIAL, bitAt, blocked, isWall, lagretsMitt, roofed } from './byggnad';
+import { MATERIAL, bitAt, bitsOf, blocked, isWall, lagretsMitt, roofed } from './byggnad';
 import { ACTS, toolRow, usesTool } from './handlingar';
 import { temperature, vaderSlit } from './vader';
 import { BYN, Del, addDel, kyrkaId, matGavaKrok, sumOf, takeOrder } from './egendom';
@@ -118,6 +118,16 @@ export const LAGERSORT_LIST = Object.keys(LAGERSORT) as LagerSort[];
 // sakens sort, räknad en gång ur mappen (en sak utan mapp: maten eller materialet)
 const SORT_AV = new Map<string, LagerSort>(SAK_LIST.map(k => { const m = SAKER[k]!.mapp; return [k, LAGERSORT_LIST.find(q => (LAGERSORT[q].mappar as readonly string[]).includes(m ?? '')) ?? (isFood(k) ? 'mat' : 'material')]; }));
 export const lagerSortAv = (k: string): LagerSort => SORT_AV.get(k) ?? (isFood(k) ? 'mat' : 'material');
+// skylten (steg 16.1.170, Sorteringen i förrådet: Skylten): en lagerplats eller ett förrådshus med en sort får en skylt med sortens
+// symbol, i hörnet närmast byns mitt eller, i ett förrådshus, på rutan innanför dörren. Den ritas av gränssnittet och tar ingen plats
+export function lagerSkylt(s: State, z: Zone): { ikon: string; x: number; y: number; text: string } | undefined {
+  if (!z.slag) return undefined;
+  const d = LAGERSORT[z.slag], dorr = z.hus !== undefined ? bitsOf(s).find(b => b.hus === z.hus && b.k === 'oppning') : undefined;
+  const mal = dorr ?? omrade(s).mitt;
+  const hor = dorr ? Array.from({ length: z.w * z.h }, (_, i) => ({ x: z.x + i % z.w, y: z.y + Math.floor(i / z.w) })) : [{ x: z.x, y: z.y }, { x: z.x + z.w - 1, y: z.y }, { x: z.x, y: z.y + z.h - 1 }, { x: z.x + z.w - 1, y: z.y + z.h - 1 }];
+  const r = hor.reduce((a, b) => Math.hypot(b.x - mal.x, b.y - mal.y) < Math.hypot(a.x - mal.x, a.y - mal.y) ? b : a);
+  return { ikon: d.ikon, x: r.x, y: r.y, text: `${z.namn ?? d.namn}: ${d.om}` };
+}
 export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean } // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
 // dold: det som ligger gömt i stacken (giftig svamp bland svampen, saker.ts: i)
 interface Stack { k: string; n: number; c: number; x: number; y: number; blot?: 1; vat?: number; tork?: number; ag?: Del; dold?: number; gor?: string; klar?: number; id?: number; q?: number } // gor = vad ett påbörjat redskap ska bli (paborjat.ts), klar = hur mycket av det som är gjort, id = tinget när stacken är ett redskap, q = dess kvalitet
