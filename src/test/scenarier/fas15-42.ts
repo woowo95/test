@@ -1,7 +1,7 @@
 // Scenarier för fas 15, grupp 42 (steg 15.3.14–15.3.16): binamnen, de nya intrycken och yrkesnamnen.
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, testBy } from './hjalp';
+import { SCENARIER, nyInvanare, testBy } from './hjalp';
 
 // vilka namn byn ger intrycket k, prövat på många personer (namnet väljs efter personens nummer)
 function namnenFor(k: SIM.IntryckTyp, n = 400) {
@@ -66,7 +66,9 @@ SCENARIER.nyaintryck = {
 
 // p försvarar byn mot rövarna n gånger medan de andra vuxna ser på, och byn ser efter nya namn efteråt
 function forsvarar(vem: number, n: number) {
-  const s = SIM.cloneState(testBy(5)), vuxna = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen), p = vuxna[vem % vuxna.length]!;
+  const s = SIM.cloneState(testBy(5));
+  while (SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen).length < SIM.BERATT.minVuxna + 2) nyInvanare(s, SIM.living(s).length % 2 ? 'm' : 'k', 30); // byn ger namn först när nog många andra vuxna ser
+  const vuxna = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen), p = vuxna[vem % vuxna.length]!;
   for (const x of SIM.living(s)) { x.x = p.x + 0.5; x.y = p.y; x.task = undefined; x.binamn = undefined; x.intryck = x.intryck?.filter(e => e.om !== p.id); }
   for (let i = 0; i < n; i++) { SIM.handelse(s, p, 'forsvarade'); s.now += SIM.DAY; }
   s.now = Math.ceil(s.now / (SIM.BERATT.timmar * SIM.HOUR)) * SIM.BERATT.timmar * SIM.HOUR;
