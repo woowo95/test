@@ -14,7 +14,7 @@ import { lasRad, radNr, RADTAL_IDS } from './radtal';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
 import { hagarOf, nyHage } from './hage';
-import { changed } from './lager';
+import { changed, fastZon } from './lager';
 import { groundOf } from './mark';
 import { nyaFasta } from './vacktfasta';
 
@@ -39,7 +39,7 @@ export function minnesbild(b: State): VacktMinne {
     })),
     gravar: (b.gravar ?? []).map(g => ({ x: g.x, y: g.y, t: g.t, namn: g.namn, stil: g.stil })),
     heliga: (b.heliga ?? []).filter(q => !q.skandad).map(q => ({ x: q.x, y: q.y, k: q.k, t: q.t, om: q.om })),
-    lager: (b.lagren ?? []).filter(z => z.hus === undefined).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, ...(z.namn ? { namn: z.namn } : {}), ...(z.slag ? { slag: z.slag } : {}), ...(z.prio !== undefined ? { prio: z.prio } : {}) })),
+    lager: (b.lagren ?? []).filter(z => !fastZon(z)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, ...(z.namn ? { namn: z.namn } : {}), ...(z.slag ? { slag: z.slag } : {}), ...(z.prio !== undefined ? { prio: z.prio } : {}) })),
     falt: faltOf(b).map(f => ({ x: f.x, y: f.y, w: f.w, dir: f.dir, n: f.n })),
     hagar: hagarOf(b).map(h => ({ x: h.x, y: h.y, w: h.w, h: h.h })),
     ...(b.fire.at ? { eld: { ...b.fire.at } } : {}),
@@ -81,7 +81,7 @@ export function byggMinne(b: State, m: VacktMinne | undefined, fardigt: (b: Stat
   for (const q of m.heliga) (b.heliga ??= []).push({ ...q, tro: -1 }); // trons plats får sin tro när tron byggs (steg 11.13.19)
   // återbygget (steg 11.13.22): lagerplatserna, fälten och hagarna där de låg. Fälten står utan ägare (agare 0) och utan gröda, så
   // att byggaren för fälten ger dem till hushållen (vacktfalt.ts) innan den lägger nya, och hagen får staketet runt om
-  if (m.lager?.length) { const inne = (b.lagren ?? []).filter(z => z.hus !== undefined); b.lagren = [...m.lager.map(z => ({ ...z })), ...inne]; changed(b); }
+  if (m.lager?.length) { const inne = (b.lagren ?? []).filter(fastZon); b.lagren = [...m.lager.map(z => ({ ...z })), ...inne]; changed(b); }
   const g = groundOf(b);
   for (const q of m.falt ?? []) {
     const f: Falt = { id: b.nextFalt = (b.nextFalt ?? 0) + 1, ...q, agare: 0, steg: 'bereda', klara: 0, kvar: 0, rord: b.now, r: Array.from({ length: q.n }, (): Ruta => ({ st: 'sa' })) };

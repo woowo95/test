@@ -8,7 +8,7 @@ import { Hus, MATERIAL, Rum, bitById, gridOf, housesOf, husById, roofed, roomAt,
 import { heatAt, vedPerDygn } from './eld';
 import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
-import { type Zone, bristSort, satSort, changed, enPerRuta, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
+import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
 import { kronika } from './historik';
 import { DAY, HOUR, W } from './typer';
@@ -17,8 +17,11 @@ import { ARBETE, grundvarde, tingVarde, varuVarde } from './varde';
 import { Person, State } from './typer';
 import { balans } from './balans';
 import { flodBlot } from './sjo';
-import { rutaOf } from './saker';
-import { forvarAt, inneUtanPlats, isKlar, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
+import { SAKER, rutaOf } from './saker';
+import { RECEPT, RECEPT_LIST, type ReceptRad } from './recept';
+import { ACTS } from './handlingar';
+import { strakI } from './strak';
+import { forvarAt, framfor, inneUtanPlats, isKlar, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
 import { SJUKDOMAR } from './sjukdom';
 import { kn } from './kunskap';
 import { fahusAkut } from './slatter';
@@ -68,7 +71,9 @@ export const HUS = balans('hus', {
   matVarde: 1.2, // vad maten som ruttnat är värd per sak (grundvärde, ungefär fisk och bär)
   salAkut: 0.3, // hur akut det är med en samlingssal när byn har en scen (0 till 1, steg 7.2.7) ...
   salMin: 8, // ... och så många rutor den har minst
-  verkstadHyllor: 2, // en lagerplats med det stationerna använder för så här många stationer i verkstaden (steg 7.2.9)
+  verkstadHyllor: 2, // en hylla med det stationerna använder för så här många stationer i rummet (steg 7.2.9, 16.1.171)
+  hyllaPrio: 3, // stationens hylla och lagerrutan ute fylls före byns lager (prioriteten i zoneSpot; Matförrådet har 2)
+  hyllaAnv: 1, // så mycket av ett slag arbetet vid stationen ska ha tagit ur förrådet (glidande, actForbruk) för att hyllan ska ta emot det
   hirdAkut: 0.3, // hur akut hirdhuset är när en träningsdocka står ute, gånger hersirens påbud Bygg hirdhus (steg 15.5.3)
   verkstadAkut: 0.5, // hur akut det är att få plats inne för en station som inte får plats i något hus (0 till 1, steg 2.2.17) ...
   verkstadExtra: 2, // ... och så här många golvrutor fler än stationen, golvet framför den och rutan innanför dörren (verkstadPlats)
@@ -528,21 +533,63 @@ export function stepByggnader(s: State) {
     h.ag = undefined; husNytt(s, h, 'ag', 'Har nyss blivit byns.'); log(s, `${stor(iMening(h.namn))} har ingen ägare längre och blir byns.`, 'world');
   }
   funktionsbyte(s);
-  verkstadensHyllor(s);
+  stationensHyllor(s);
 }
-// verkstadens hyllor (steg 7.2.9): några rutor på verkstadens golv blir lagerplatser för material, så att den som arbetar har det
-// nära till hands. Bärarna fyller på dem från förrådet som alla andra lagerplatser, och hyllorna (förvaringen) ställs där när golvet är fullt
-function verkstadensHyllor(s: State) {
+// stationens hyllor (steg 7.2.9 och 16.1.171): i varje klart hus där det står stationer med arbete blir några rutor på golvet
+// lagerplatser för just det stationerna i rummet använder (stationAnv), med högre prioritet än byns lager för de slagen, så att
+// den som arbetar har det nära till hands. En station som står ute får på samma sätt en lagerruta bredvid sig, utanför
+// gångstråken. Bärarna fyller på dem från förrådet som alla andra lagerplatser, och listan räknas om varje timme
+export function stationensHyllor(s: State) {
+  const zs = zonesOf(s), upp = stationRutor(s), klara = stationerOf(s).filter(isKlar);
+  const anv = new Map<string, string[]>(), anvAv = (k: string) => { let l = anv.get(k); if (!l) anv.set(k, l = stationAnv(s, k)); return l; };
   for (const h of housesOf(s)) {
-    if (fnId(h) !== 'verkstad' || !h.klar) continue;
-    const st = stationerOf(s).filter(t => isKlar(t) && stationRum(s, t)?.hus === h.id).length, vill = Math.ceil(st / HUS.verkstadHyllor), har = zonesOf(s).filter(z => z.hus === h.id).length;
-    if (har >= vill) continue;
-    const r = gridOf(s).rooms.find(q => q.hus === h.id && q.tiles.length), upp = stationRutor(s);
-    const i = r?.tiles.find(t => !upp.at.has(t) && !upp.sitt.has(t) && !zonesOf(s).some(z => z.x === t % W && z.y === Math.floor(t / W)));
+    if (!h.klar) continue;
+    const st = klara.filter(t => stationRum(s, t)?.hus === h.id && anvAv(t.k).length);
+    const hyllor = zs.filter(z => z.hus === h.id && z.w * z.h <= 1);
+    if (!st.length) { for (const z of hyllor) if (z.bara?.length) { z.bara = []; changed(s); } continue; }
+    const bara = [...new Set(st.flatMap(t => anvAv(t.k)))].sort();
+    for (const z of hyllor) if (z.slag || z.bara?.join() !== bara.join()) { z.slag = undefined; z.bara = bara; z.prio = HUS.hyllaPrio; changed(s); }
+    const vill = Math.ceil(st.length / HUS.verkstadHyllor);
+    if (hyllor.length >= vill) continue;
+    const r = gridOf(s).rooms.find(q => q.hus === h.id && q.tiles.length);
+    const i = r?.tiles.find(t => !upp.at.has(t) && !upp.sitt.has(t) && !zs.some(z => z.x === t % W && z.y === Math.floor(t / W)));
     if (i === undefined) continue;
-    zonesOf(s).push({ x: i % W, y: Math.floor(i / W), w: 1, h: 1, namn: `Hyllan i ${husIMening(h.namn)}`, slag: 'material', prio: 2, hus: h.id });
+    zs.push({ x: i % W, y: Math.floor(i / W), w: 1, h: 1, namn: `Hyllan i ${husIMening(h.namn)}`, bara, prio: HUS.hyllaPrio, hus: h.id });
     changed(s); enPerRuta(s); count(s, 'verkstadHylla'); // det som redan låg där blir en sak per ruta, som i förrådshuset
   }
+  // stationerna ute: en lagerruta bredvid var och en som använder något, och ingen kvar när stationen är borta
+  for (let j = zs.length - 1; j >= 0; j--) { const z = zs[j]; if (z.stn !== undefined && !klara.some(t => t.id === z.stn && !t.inne && anvAv(t.k).length)) { zs.splice(j, 1); changed(s); } }
+  for (const t of klara) {
+    if (t.inne) continue;
+    const bara = anvAv(t.k);
+    if (!bara.length) continue;
+    const z = zs.find(q => q.stn === t.id);
+    if (z) { if (z.bara?.join() !== bara.join()) { z.bara = bara; changed(s); } continue; }
+    const { w, h } = storlekAv(t), fram = new Set(framfor(t).map(q => q.y * W + q.x));
+    let ruta: { x: number; y: number } | undefined;
+    for (let y = t.y - 1; y <= t.y + h && !ruta; y++) for (let x = t.x - 1; x <= t.x + w && !ruta; x++) {
+      if (x >= t.x && x < t.x + w && y >= t.y && y < t.y + h) continue;
+      if (!usable(s, x, y) || roomAt(s, x, y) || fram.has(y * W + x) || upp.at.has(y * W + x) || upp.sitt.has(y * W + x) || zoneAt(s, x, y) >= 0 || strakI(s, x, y, 1, 1)) continue;
+      ruta = { x, y };
+    }
+    if (!ruta) continue;
+    zs.push({ ...ruta, w: 1, h: 1, namn: `Lagret vid ${stationDef(t.k)!.namn.toLowerCase()}`, bara, prio: HUS.hyllaPrio, stn: t.id });
+    changed(s); count(s, 'stationLager');
+  }
+}
+// det stationen av sorten k använder: materialet och verktygen i recepten som görs där (RECEPT.bank), det arbetet vid den
+// tagit ur förrådet (actForbruk, minst HUS.hyllaAnv), redskapen arbetet kräver och det som hör till stationen (vid)
+export function stationAnv(s: State, k: string): string[] {
+  const d = stationDef(k);
+  if (!d) return [];
+  const ut = new Set<string>(Object.keys(d.vid ?? {}));
+  for (const r of RECEPT_LIST) { const q = RECEPT[r] as ReceptRad; if (q.bank === k) { for (const m in q.av ?? {}) ut.add(m); for (const m in q.verktyg ?? {}) ut.add(m); } }
+  for (const a of d.gor) {
+    for (const m in ACTS[a]?.redskap ?? {}) ut.add(m);
+    const f = s.actForbruk?.[a];
+    for (const m in f ?? {}) if (f![m] >= HUS.hyllaAnv) ut.add(m);
+  }
+  return [...ut].filter(m => SAKER[m]).sort();
 }
 
 // ---------- funktionen följer behovet (steg 1.6.4) ----------

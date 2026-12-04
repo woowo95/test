@@ -217,9 +217,16 @@ export function forbrukat(s: State, k: string, n: number) {
 }
 // en gång i timmen (timblocket i steg.ts): förbrukningen glöms långsamt, så att den följer de senaste dygnen
 export function forbrukTimme(s: State) {
+  for (const a in s.actForbruk ?? {}) { const g = s.actForbruk![a]; for (const k in g) { g[k] = r3(g[k] * (1 - 1 / (24 * FORRAD.forbrukDygn))); if (g[k] < 0.05) delete g[k]; } if (!Object.keys(g).length) delete s.actForbruk![a]; }
   const f = s.forbruk;
   if (!f) return;
   for (const k in f) { f[k] = r3(f[k] * (1 - 1 / (24 * FORRAD.forbrukDygn))); if (f[k] < 0.05) delete f[k]; } // under 0,05 skulle avrundningen hålla talet kvar för alltid
+}
+// det handlingen act tog ur förrådet (steg 16.1.171): stationens hyllor tar emot det som arbetet vid stationen faktiskt använder
+export function actForbrukat(s: State, act: string, k: string, n: number) {
+  if (n <= 0) return;
+  const g = (s.actForbruk ??= {})[act] ??= {};
+  g[k] = (g[k] ?? 0) + n;
 }
 // så mycket av slaget k lagerplatserna rymmer
 function rymmer(s: State, k: string) {

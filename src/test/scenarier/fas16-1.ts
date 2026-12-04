@@ -1849,3 +1849,55 @@ SCENARIER.skylt = {
     ];
   },
 };
+
+SCENARIER.stationshylla = {
+  text: 'Steg 16.1.171: i en verkstad med en slöjdbänk ligger inget på hyllan som slöjdbänkens arbete inte använder, ett hus med ett örtkök får en hylla med det örtköket använder, och en garvningsställning ute får en lagerruta bredvid sig med skinn',
+  kor: () => {
+    const bygg = (s: SIM.State, k: SIM.StationSlag) => {
+      const p = s.people[0]; p.skill[SIM.kunnaSkill('station')] = SIM.KUNTAL.mitt;
+      for (const [m, n] of Object.entries((SIM.STATIONER[k] as SIM.StationDef).av ?? {})) SIM.setAmount(s, m, SIM.amountOf(s, m) + n);
+      const tk = (): SIM.Task => ({ act: 'station', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', tool: k });
+      let t: SIM.Station | undefined;
+      for (let n = 0; n < 4; n++) { const q = tk(); SIM.startStation(s, p, q); t = SIM.stationById(s, q.ref); if (!t) break; SIM.workStation(s, p, q, (q.until - s.now) / 1000 + 1); SIM.finishStation(s, p, q); if (SIM.isKlar(t)) break; }
+      return t && SIM.isKlar(t) ? t : undefined;
+    };
+    const hyllan = (s: SIM.State, id?: number) => SIM.zonesOf(s).find(z => z.hus === id && z.w * z.h <= 1);
+    // en verkstad med en slöjdbänk, där arbetet vid bänken har tagit grenar och hö, och grillen kött
+    const s = SIM.createState(1, START); const hus = medHus(s); if (hus) { hus.fn = 'verkstad'; SIM.touch(s); }
+    const bank = bygg(s, 'flatarbank');
+    s.actForbruk = { korg: { grenar: 4 }, tvinna: { torrgras: 3 }, grilla: { kott: 5 } };
+    SIM.stepByggnader(s);
+    const h1 = hyllan(s, hus?.id), b1 = h1?.bara ?? [];
+    SIM.setAmount(s, 'ved', SIM.amountOf(s, 'ved') + 40); SIM.setAmount(s, 'kott', SIM.amountOf(s, 'kott') + 10); SIM.setAmount(s, 'grenar', SIM.amountOf(s, 'grenar') + 10);
+    kor(s, 24);
+    const h1b = hyllan(s, hus?.id), anv = SIM.stationAnv(s, 'flatarbank');
+    const pa = h1b ? SIM.pilesOf(s).filter(p => SIM.inZone(h1b, p.x, p.y) && p.n > 1e-9) : [];
+    // ett hus med ett örtkök, där kokandet av salva har tagit talg och rölleka
+    const s2 = SIM.createState(1, START); const hus2 = medHus(s2); if (hus2) { hus2.fn = 'verkstad'; SIM.touch(s2); }
+    const ort = bygg(s2, 'ortkok');
+    s2.actForbruk = { koka_salva: { talg: 2, rolleka: 3 } };
+    SIM.stepByggnader(s2);
+    const h2 = hyllan(s2, hus2?.id);
+    // en garvningsställning ute, där garvandet har tagit skinn
+    const s3 = SIM.createState(1, START), { w, h } = SIM.storlekAv({ k: 'garvning' } as SIM.Station);
+    const fri = (x: number, y: number) => { for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(s3, x + i, y + j, true) || SIM.stationAt(s3, x + i, y + j) || SIM.roomAt(s3, x + i, y + j)) return false; return true; };
+    const ute = iRing(SIM.bynsMitt(s3), 5, 30, 24, (x, y) => fri(x, y) && { x, y });
+    if (!ute) return [['en plats ute för garvningsställningen', false]];
+    const g: SIM.Station = { id: (s3.nextStation = (s3.nextStation ?? 0) + 1), k: 'garvning', x: ute.x, y: ute.y, kvar: 0 };
+    (s3.stationer ??= []).push(g); s3.byggV = (s3.byggV ?? 0) + 1;
+    s3.actForbruk = { [SIM.GARVA_ACTS[0]]: { skinn: 3 } };
+    SIM.stepByggnader(s3);
+    const z3 = SIM.zonesOf(s3).find(z => z.stn === g.id);
+    const bredvid = !!z3 && z3.x >= g.x - 1 && z3.x <= g.x + w && z3.y >= g.y - 1 && z3.y <= g.y + h && !(z3.x >= g.x && z3.x < g.x + w && z3.y >= g.y && z3.y < g.y + h);
+    return [
+      ['slöjdbänken och örtköket byggs', !!bank && !!ort],
+      [`verkstadens hylla tar emot det slöjdbänken använder (${b1.join(', ')})`, b1.includes('grenar') && b1.includes('torrgras')],
+      ['verkstadens hylla tar inte emot ved eller kött', !b1.includes('ved') && !b1.includes('kott')],
+      [`efter ett dygn ligger inget på hyllan som slöjdbänken inte använder (${pa.map(p => p.k).join(', ') || 'tom'})`, !!h1b && pa.every(p => anv.includes(p.k))],
+      [`hyllan med örtköket tar emot det örtköket använder (${h2?.bara?.join(', ')})`, !!h2?.bara?.includes('talg') && !!h2.bara.includes('rolleka')],
+      [`garvningsställningen ute får en lagerruta bredvid sig (${z3 ? `${z3.x - g.x},${z3.y - g.y}` : 'ingen'})`, bredvid],
+      [`lagerrutan tar emot skinn (${z3?.bara?.join(', ')})`, !!z3?.bara?.includes('skinn')],
+      ['lagerrutan ligger inte på ett gångstråk', !!z3 && !SIM.strakI(s3, z3.x, z3.y, 1, 1)],
+    ];
+  },
+};
