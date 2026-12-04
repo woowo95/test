@@ -112,7 +112,7 @@ function brannAv(s: State): VatskaId | undefined {
 }
 export function brannKlar(s: State, p: Person, ref?: number) {
   const kar = karen(s).find(t => t.id === ref && t.med?.includes('brannpanna')), v = brannAv(s);
-  if (!kar || kar.bran || !v || !stationBrinner(kar)) return; // en bränning som redan går har fått sin ved
+  if (!kar || kar.bran || kar.isar || kar.flytt || !v || !stationBrinner(kar)) return; // ett kar som ska bort får ingen ny bränning (steg 16.1.161) // en bränning som redan går har fått sin ved
   taVatska(s, v, BRANN[v]!); // de tomma krukorna blir kvar
   kar.bran = { n: rnd(s, 'mat', p) < (p.skill.matlagning ?? 0) / BRYGG.brannVana ? 2 : 1, kvar: BRYGG.brannKok * MIN };
   count(s, 'brant_' + v); gjort(s, p, 'brant', 1);

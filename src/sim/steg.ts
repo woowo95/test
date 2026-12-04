@@ -60,7 +60,7 @@ import { SKOG, chopStock, fellTree, rotStumps, stocks, slyRojt, stubbeGravd } fr
 import { needLadder, noticeTheft, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
 import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, isFood, viktOf } from './saker';
-import { DJURARTER, REDSKAP, bearbeta, forstRuttnar, twineRope, wearUsed } from './redskap';
+import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
@@ -128,7 +128,7 @@ import { balans } from './balans';
 import { grilla, torka } from './matlagning';
 import { stepBrasor } from './brasor';
 import { iVattnetNu, sjoRakna, vattenNu } from './sjo';
-import { FANG, brytKlar, burenKruka, fangKrukorSaknas, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
+import { FANG, brytKlar, burenKruka, fangKrukorSaknas, fangKrukaSlag, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
 import { akel, latrinUpptagen, latrinerVaxerIgen, regnetTvattar, smutsigtPlock, smutsMatTimme, toaBesok, toaNara } from './smuts';
 import { iselenSteg, seleMed } from './barsele';
 import { DRICKA_ACTS, TORST, dryckKrok, drick, torstig, torstSteg, vattenFram, vattenFylld } from './torst';
@@ -316,6 +316,7 @@ fangelseKrok.ata = (s, q, k) => ataPortion(s, q, k);
 fangelseKrok.golv = (s, p) => toaBesok(s, p); // fången utan kruka går på golvet (steg 16.1.155)
 fangelseKrok.tomStalle = krukaTomStalle;
 fangKrokForrad.krukor = fangKrukorSaknas;
+SLAGVILL.lerkruka = fangKrukaSlag; // fängelset saknar en stor kruka (steg 16.1.155)
 fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // tiden inne (steg 11.12.4)
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)

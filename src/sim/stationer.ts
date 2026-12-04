@@ -556,8 +556,9 @@ export const kortBygg = (t: string) => t.replace(/\.$/, '').split(/ av | med |, 
 for (const [k, d] of Object.entries(STATIONER as Record<string, StationDef>)) if (!d.vrak) ACTS.station.verktyg![k] = d.byggNamn ?? kortBygg(d.bygger);
 // vikten (steg 16.1.158): möblerna som en vuxen orkar bära väger som sitt material; alla andra stationer och möbler väger sitt
 // material men minst STATION.tung, så att ingen orkar bära dem
+// mattorna (matta_<storlek>_<tyg>) slås upp på storleken
 const BARBAR: Record<string, number> = { liten: 1, rund: 2, lang: 2, stor: 3, kista: 4, vagga: 4, hylla: 5, stall: 5, vapenstall: 5, bokhylla: 6, sang: 6, halmbadd: 12, gudabild: 16, bord: 18, skrivpulpet: 20 };
-for (const [k, d] of Object.entries(STATIONER as Record<string, StationDef>)) d.vikt ??= BARBAR[k] ?? Math.max(STATION.tung, Math.round(Object.entries(d.av).reduce((n, [m, a]) => n + a * viktOf(m), 0)));
+for (const [k, d] of Object.entries(STATIONER as Record<string, StationDef>)) d.vikt ??= BARBAR[k.startsWith('matta_') ? k.split('_')[1]! : k] ?? Math.max(STATION.tung, Math.round(Object.entries(d.av).reduce((n, [m, a]) => n + a * viktOf(m), 0)));
 // stationens vikt i kilo
 export const viktAv = (t: { k: string }) => (STATIONER as Record<string, StationDef>)[t.k]?.vikt ?? STATION.tung;
 
@@ -1983,14 +1984,19 @@ export function flyttJobb(s: State, p: Person) {
   for (const t of stationerOf(s)) {
     if (!t.flytt && !t.isar || !isKlar(t) || tagen(s, t, p) || living(s).some(q => q !== p && arbetarVid(t, q))) continue;
     if (t.flytt && viktAv(t) > orkar) continue;
-    if (t.isar && (t.k === 'bryggkar' && t.sats)) continue; // satsen tappas först (steg 16.1.161)
+    if (vantar(t)) continue;
     const v = malVarde(t);
     if (!b || v > b.v) b = { t, isar: !t.flytt, v };
   }
   return b;
 }
+// en station som ska plockas isär väntar tills det som jäser eller bränns i den är klart: satsen tappas och bränningen
+// hälls upp först (steg 16.1.161)
+const vantar = (t: Station) => !!t.isar && (!!t.sats || !!t.bran);
+// det mest värda målet som inte väntar: projektets brist och kostnad räknas på den (PROJEKT.flytta)
+export const flyttStorst = (s: State) => { let b: Station | undefined, bv = 0; for (const t of stationerOf(s)) { if (vantar(t) || !isKlar(t)) continue; const v = malVarde(t); if (v > bv) { bv = v; b = t; } } return b; };
 // byns brist: det mest värda målet
-export const flyttBrist = (s: State) => stationerOf(s).reduce((m, t) => Math.max(m, malVarde(t)), 0);
+export const flyttBrist = (s: State) => { const t = flyttStorst(s); return t ? malVarde(t) : 0; };
 // framme vid stationen och lyftet är klart (KLAR för baraStation): det som ligger i den läggs på rutan, och den står inte längre på
 // kartan utan bärs (task.station); sedan går hen till målet. Nere igen (task.nere): den står på målet
 export function baraKlar(s: State, p: Person, tk: Task) {
@@ -2154,13 +2160,13 @@ function felRum(s: State) {
   FELRUM_V.set(s, v);
   for (const t of [...stationerOf(s)]) {
     const d = stationDef(t.k);
-    if (!d || !t.inne || !isKlar(t) || d.forvar || !d.inne && !d.sover && !d.tro) continue;
+    if (!d || !t.inne || !isKlar(t) || d.forvar) continue; // varje färdig station inne, också de som bara ibland ställs inne (bordet i salen)
     if (d.sover && t.ag !== undefined) { const o = byId(s, t.ag); if (!o || !alive(o) || !living(s).includes(o)) t.ag = undefined; }
     if (t.flytt || t.isar) continue;
     const r = stationRum(s, t), h = r && husById(s, r.hus);
     if (!r || !h || !h.klar || rumPassar(s, d, r, h, true)) continue;
     const o = d.sover ? byId(s, t.ag) : undefined, egen = o && sovHus(s, o);
-    stationMal(s, t, utan(s, t, () => siteInne(s, t.k, undefined, egen !== undefined ? q => q.id === egen : undefined)), 'rum');
+    stationMal(s, t, utan(s, t, () => siteInne(s, t.k, undefined, d.sover ? (q => egen !== undefined ? q.id === egen : q.ag === undefined) : undefined)), 'rum'); // en bädd: ägarens hus, annars ett hus utan ägare (som inredningen)
   }
 }
 // scenen flyttar in (steg 7.2.7 och 8.1.16): står den ute och byn har en samlingssal med plats rivs den, och en ny byggs i salen, som blir

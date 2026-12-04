@@ -155,6 +155,10 @@ export function fangePlats(s: State, p: Person) {
 export const fangKruka = (s: State, hus: number) => tingOf(s).find(t => t.fhus === hus);
 // de byggda fängelser som saknar en kruka: en brist i förrådsmålen (lerkrukorna i REDSKAPMAL)
 export const fangKrukorSaknas = (s: State) => fangelseHus(s).filter(h => fangelseKlart(s, h) && !fangKruka(s, h.id)).length;
+// en stor kruka som ingen har och som inget är i: den som bär mat ställer den i fängelset (krukan)
+const friKruka = (t: { k: string; inne?: unknown; kok?: unknown; vaxt?: unknown; ler?: unknown; c: number }) => t.k === 'lerkruka_stor' && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0;
+// slaget i gruppen lerkruka som byn saknar (SLAGVILL i redskap.ts): en stor, när fler fängelser saknar en kruka än det finns fria stora
+export const fangKrukaSlag = (s: State) => fangKrukorSaknas(s) > tingOf(s).filter(t => friKruka(t) && ingenHar(t)).length ? 'lerkruka_stor' : undefined;
 // fången går på krukan där hen sitter när toa är under KROPP.toaBehov; är den full eller saknas går hen på golvet
 export function fangeToa(s: State, p: Person) {
   const f = p.fange;
@@ -174,7 +178,7 @@ export function krukPlats(s: State, hus: number) {
 function krukan(s: State, p: Person, hus: number) {
   const k = fangKruka(s, hus);
   if (!k) {
-    const fri = tingOf(s).find(t => t.k === 'lerkruka_stor' && ingenHar(t) && !t.inne && !t.kok && !t.vaxt && t.ler === undefined && t.c > 0), pl = krukPlats(s, hus);
+    const fri = tingOf(s).find(t => friKruka(t) && ingenHar(t)), pl = krukPlats(s, hus);
     if (fri && pl) { fri.fhus = hus; fri.inne = { v: 'latrin', n: 0, t: s.now }; fri.x = pl.x; fri.y = pl.y; count(s, 'fange_kruka_dit'); }
     return;
   }

@@ -37,7 +37,7 @@ import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT } from './recept';
 import { forsokSaknar, knows } from './teknik';
 import { foodDays } from './ekonomi';
-import { STATION, redskapVidAct, kanGoras, stationSomFattas, stationDef, stationerOf, flyttBrist, flyttJobb, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
+import { STATION, redskapVidAct, kanGoras, stationSomFattas, stationDef, flyttBrist, flyttJobb, flyttStorst, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
 import { bedTile, soverIBadd } from './byggnader';
 import { LJUS, LJUSSORTER, UPPSATT, friFackla, friLjus, ljusPlatser, morkStalle, tommaLampor } from './ljus';
 import { ALDER, ageOf, enTill, living } from './folk';
@@ -311,7 +311,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
   flytta: {
     namn: 'Flytta en station', vikt: PROJEKT_TAL.stationFlytt, skal: 'En station eller möbel står där den inte ska stå',
     brist: s => flyttBrist(s),
-    kostnad: s => { const j = stationerOf(s).find(t => t.flytt || t.isar); const d = j && stationDef(j.k); return d && j!.isar ? (d.min / 2 + d.min) / 60 * ARBETE : 2 * STATION.lyftMin / 60 * ARBETE; },
+    kostnad: s => { const j = flyttStorst(s); const d = j && stationDef(j.k); return d && j!.isar ? (d.min / 2 + d.min) / 60 * ARBETE : 2 * STATION.lyftMin / 60 * ARBETE; },
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && !p.gast && !!flyttJobb(s, p),
     uppgift: (s, p) => {
       const j = flyttJobb(s, p), d = j && stationDef(j.t.k);
