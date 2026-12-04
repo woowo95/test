@@ -358,3 +358,51 @@
   } });
   VAL.push({ id: 'f16_bara_mobel', namn: 'En möbel som bärs', typ: 'tre', slag: [], vad: 'Steg 16.1.159: hur en kolonist ser ut när hen flyttar en möbel, med båda händerna och armarna i läget bära. Överst halmbädden, nederst kistan, i alla fyra riktningar: österut, västerut, framifrån och bakifrån. I dag ritas möbelns egen bild förminskad (7 punkter) vid handen (platshållare).', versioner: VERS.map(kort) });
 })();
+
+// fas 16: skylten vid lagret (steg 16.1.170). Varje lagerplats har en skylt i hörnet närmast byns mitt som visar vad som ligger
+// där: mat, bränsle, material, redskap och utlagret (det som hämtas sällan, steg 16.1.175). I dag en platshållare: en stolpe med en
+// bräda i sortens färg. Varje version visas på gräset i lagrets ruta, de fem sorterna i rad, bredvid en vedhög för storleken
+(() => {
+  const { ell, linje, poly, och, rakt, former, lagg, gras, bildfil } = window.F7;
+  const L = { k: 'kol0', K: 'kol2', w: 'ben3', W: 'ben2', j: 'jord1', J: 'jord2', l: 'jord3', e: 'jord0', y: 'senap3', Y: 'senap2',
+    r: 'rost2', R: 'rost1', G: 'oliv2', g: 'oliv1', s: 'skiffer1', S: 'skiffer2', t: 'skiffer3', b: 'barr1', p: 'rost3' };
+  const T = lista => former(16, 16, lista);
+  const SORTER = ['mat', 'bränsle', 'material', 'redskap', 'utlagret'];
+  // sortens tecken, inbränt, i en ruta 8 × 5 som läggs i (x0, y0) och förstoras k gånger
+  const tecken = (sort, x0, y0, ton, k = 1) => {
+    const X = x => x, Y = y => y;
+    return ({
+      mat: [[och(ell(X(3.5), Y(2.5), 2.6, 1.4), poly([[X(5.5), Y(2.5)], [X(8), Y(0.6)], [X(8), Y(4.4)]])), ton]], // en fisk
+      bränsle: [[poly([[X(4), Y(-0.5)], [X(6.5), Y(3)], [X(5.5), Y(5)], [X(2.5), Y(5)], [X(1.5), Y(3)]]), ton]], // en låga
+      material: [[rakt(X(0.5), Y(1), X(7), Y(4)), ton], [ell(X(7), Y(2.5), 1.2, 1.5), ton]], // en stock
+      redskap: [[linje([[X(1), Y(5)], [X(6), Y(0.5)]], 0.5), ton], [poly([[X(4.5), Y(-0.3)], [X(7.8), Y(0.5)], [X(7), Y(3.2)]]), ton]], // en yxa
+      utlagret: [[linje([[X(0.5), Y(2.5)], [X(6), Y(2.5)]], 0.5), ton], [poly([[X(5), Y(0)], [X(8), Y(2.5)], [X(5), Y(5)]]), ton]], // en pil utåt
+    })[sort].map(([f, c]) => [(x, y) => f((x - x0) / k, (y - y0) / k), c]);
+  };
+  const FARG = { mat: 'r', bränsle: 'Y', material: 'W', redskap: 't', utlagret: 'G' }, FARG2 = { mat: 'R', bränsle: 'y', material: 'w', redskap: 'S', utlagret: 'g' };
+  const bilder = {
+    // brädan på stolpen, med sortens tecken inbränt
+    brada: SORTER.map(sort => T([[rakt(7, 9, 9, 15.5), 'J'], [rakt(0.5, 0.5, 15.5, 10), 'l'], [rakt(0.5, 0.5, 15.5, 1.5), 'J'], [rakt(0.5, 9, 15.5, 10), 'j'], ...tecken(sort, 2.2, 2, 'e', 1.45)])),
+    // ett litet röse av stenar med en av sakerna överst
+    rose: SORTER.map(sort => T([[ell(4.5, 13, 3.3, 2.3), 'S'], [ell(11.5, 13, 3.3, 2.3), 's'], [ell(8, 10.5, 3.6, 2.4), 't'], [ell(8, 13.5, 2.5, 2), 'S'],
+      ...{
+        mat: [[och(ell(7, 5.5, 3.5, 1.8), poly([[9.5, 5.5], [13, 3], [13, 8]])), 't'], [ell(5, 5, 0.6, 0.6), 'k']],
+        bränsle: [[rakt(3, 5, 13, 8), 'J'], [ell(13, 6.5, 1.3, 1.5), 'y'], [rakt(4, 3, 12, 5.5), 'j'], [ell(12, 4.2, 1.1, 1.2), 'Y']],
+        material: [[rakt(2.5, 5, 13.5, 8), 'l'], [rakt(2.5, 6, 13.5, 6.8), 'J'], [ell(13.5, 6.5, 1.3, 1.5), 'W']],
+        redskap: [[linje([[4, 8.5], [11, 3]], 0.6), 'J'], [poly([[9, 1.5], [13.5, 2.5], [12.5, 6.5]]), 'S']],
+        utlagret: [[rakt(4, 4, 12, 8.5), 'j'], [rakt(4, 4, 12, 5), 'J'], [rakt(7.5, 4, 8.5, 8.5), 'e'], [rakt(4, 6, 12, 6.8), 'e']],
+      }[sort]])),
+    // en stake med en vimpel i sortens färg, utan tecken: färgen säger sorten
+    vimpel: SORTER.map(sort => T([[rakt(3, 1, 4.5, 15.5), 'e'], [ell(3.75, 15, 2.5, 0.8), 'J'], [poly([[4.5, 1.5], [15, 5], [4.5, 9.5]]), FARG[sort]], [poly([[4.5, 6], [12, 5.3], [4.5, 9.5]]), FARG2[sort]]])),
+  };
+  const RAD = (text, sk) => ({ text, w: SORTER.length * 24 + 28, h: 30, rita: (B, P) => {
+    gras(B, 0, 0, B.w, B.h);
+    for (let i = 0; i < SORTER.length; i++) { const x = 4 + i * 24; for (let y = 6; y < 26; y++) for (let d = 0; d < 20; d++) if ((d + y) % 3 === 0) B.morka(x - 2 + d, y); lagg(B, sk[i], L, x, 8); }
+    bildfil(B, 'ved', 4 + SORTER.length * 24, 10);
+  } });
+  VAL.push({ id: 'f16_lagerskylt', namn: 'Skylten vid lagret', typ: 'tre', slag: [], vad: 'Steg 16.1.170: skylten i hörnet av en lagerplats visar vad som ligger där. 16 punkter, i lagrets hörnruta. Från vänster: mat, bränsle, material, redskap och utlagret (det som hämtas sällan och ligger längre ut), och sist en vedhög för storleken. I dag en stolpe med en bräda i sortens färg (platshållare).', versioner: [
+    RAD('Brädan: en bräda på en stolpe med sortens tecken inbränt: en fisk, en låga, en stock, en yxa och en pil utåt.', bilder.brada),
+    RAD('Röset: några stenar staplade med en av sakerna överst: en fisk, två vedträn, en stock, en yxa och en bunden packe.', bilder.rose),
+    RAD('Vimpeln: en stake med en tygvimpel i sortens färg: röd för mat, gul för bränsle, ljus för material, blågrå för redskap och grön för utlagret.', bilder.vimpel),
+  ] });
+})();

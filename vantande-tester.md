@@ -25,3 +25,10 @@
 
 - Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` hann inte klart i molnet: med fyra kärnor räckte två timmar inte ens till `koll`. Kör den på MacBooken på den senaste committen. Rätta det som är rött, spara nytt facit och publicera spelet (v548) och bildstilen. Bocka sedan av 16.1-stegen med "(v548)" och uppdatera "Läget just nu".
 - Skärmbilder med `npm run utseende` för stegen som ändrat bilden: 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
+
+## System 16.1 (till och med 16.1.181): återstår före v548
+
+- Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` stoppades efter tre minuter: kör den på den senaste committen. Likheten för 16.1.178 är grön; 179–181 är inte prövade med likheten.
+- Scenariot hogruta är rött: högbilderna som är större än rutan (lök några och många, pilarna några och många, torrgräset många, byggstenen och kalken) ritas om i bildstilen, en version var som Björn säger ja eller nej till (steg 16.1.167). Nyckeln till bild-API:t finns inte på MacBooken.
+- Skylten vid lagret (16.1.170) har tre versioner i bildstilen (f16_lagerskylt); bildstilen publiceras med spelet.
+- Granskaren efter systemet, publiceringen (v548), avbockningen av 16.1.162–181 och "Läget just nu". Skriv avvikelserna i stegen: 179 (rasera kommer bara vid grad 4; botten ger oftast grad 5).
