@@ -74,10 +74,10 @@ import { stadaUppgift, stadaVal } from './stada';
 import { tjaraUppgift, tjaraVal } from './tjara';
 import { ammoFinns } from './strid';
 import { DJUR, DJURARTER, Djurart, GORS, canProcess, djurKvar, forstRuttnar, freeOfKinds, handelTask, toolGroups, underhallGrupp } from './redskap';
-import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, projektNu } from './projekt';
+import { PROJEKT, PROJEKT_LIST, Uppgift, arv, bastaProjekt, bristAlla, hamtas, projektAkut, projektNu } from './projekt';
 import { omtanke } from './omtanke';
 import { anstByn, vaktAntalKrok } from './dagsarbete';
-import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats } from './odling';
+import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats, froBrist } from './odling';
 import { type Tur, areaOf, bestKnown, flintArea, pickSpot, prospectFor } from './minne';
 import { eldPlats, getMap } from './karta';
 import { bordPlats, kladFor, kladPlatser, plaggPoang, rustaVal, ryggsack, ryms } from './utrustning';
@@ -92,7 +92,7 @@ import { allows, amountOf, avbryt, carryKind, iHelaForradet, iRackhall, narmaste
 import { BYGG, avail, bedFor, buildJob, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
 import { MATERIAL, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
-import { FOR_SIG, arHem, forSig, homeless, husIText, samlingRum, varmareInne } from './byggnader';
+import { FOR_SIG, arHem, fnOf, forSig, homeless, husIText, samlingRum, varmareInne } from './byggnader';
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
@@ -190,6 +190,7 @@ export const VAL = balans('val', {
   fronVikt: 0.5, // de vilda fröna: poängen under Försörjning när allt utsäde fattas, gånger den del som fattas (steg 13.8.7)
   letaPer: 10, // att leta flinta och stenar: en per så här många invånare
   akut: 3, // arbetet är helt akut när det mest behövda väger så här mycket
+  akutProjekt: 0.3, // så stor del av ett tomt förråd (FORRAD.behovTomt) som det mest behövda projektet, flintan, fröna och kolet väger i hur akut byn behöver arbete (steg 16.2.1)
   vittjaTim: 24, // mjärden töms på Rädda när den blir full inom så många timmar och fisken annars inte kommer in (steg 13.8.3)
   mognaVikt: 0.5, // det som är moget att ta (örten i krukan, honungen, mjölken): poängen under Försörjning när byn inte behöver mat; mjölken och honungen väger dessutom som maten (steg 13.8.2)
   kolVikt: 0.5, kolMin: 10, // kol hämtas ur den släckta elden som inte ska tändas (TROSKEL.kolEld): poängen när förrådet saknar allt kol som behövs (steg 13.8.6), i så många minuter
@@ -612,7 +613,14 @@ export function arbetsTimme(s: State) {
   };
   // och materialens buffert och tak (forradsmal.ts, steg 6.2.14) och byns del av projektens värde (steg 6.2.21: hur mycket
   // byn saknar av varje projekt, frågat en gång i timmen i stället för av varje person i varje val)
-  s.arbBehov = { mat, ved, arb, mal: materialTimme(s), brist: bristAlla(s), bv: s.byggV ?? 0 };
+  const mal = materialTimme(s), brist = bristAlla(s);
+  // hur akut byn behöver arbete utöver maten och veden (steg 16.2.1): det mest behövda projektet, flintan och stenarna, fröna
+  // och kolet (VAL.akutProjekt av ett tomt förråd), eller det mest akuta huset med väggar kvar att bygga eller laga
+  const kb = materialBuffert(s, 'kol', mal.kol), kolB = kol > 0 && kb > 0 ? clamp(1 - amountOf(s, 'kol') / kb, 0, 1) : 0;
+  let bygg = 0;
+  for (const id of rutor.keys()) { const h = husById(s, id); if (h) bygg = Math.max(bygg, clamp(fnOf(h).akut?.(s).v ?? 0, 0, 1)); }
+  const vantar = r3(FORRAD.behovTomt * Math.max(VAL.akutProjekt * Math.max(projektAkut(s, brist), letaMest(s)?.brist ?? 0, froBrist(s), kolB), bygg));
+  s.arbBehov = { mat, ved, arb, mal, brist, bv: s.byggV ?? 0, vantar };
 }
 // raderna som har arbetare (steg 6.1.13). Maten är flera arbeten (samla, jaga, fiska, fältet) som delar på samma arbetare
 type ArbRad = 'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron';
@@ -1288,7 +1296,7 @@ function dag(c: Ctx): Dag {
   // bygget (raden bygga på nivå 7) dämpas när hungern är en fara (byggDampning);
   // hur akut byn behöver arbete kommer ur maten och veden (steg 12.1.74)
   const job = buildJob(s, p);
-  const u = clamp(w.burg / VAL.akut, 0, 1); // hur akut byn behöver arbete
+  const u = clamp(Math.max(w.burg, (arbBehov(s).vantar ?? 0) * omtanke(s, p)) / VAL.akut, 0, 1); // hur akut byn behöver arbete: maten och veden, eller allt annat som väntar (steg 16.2.1)
   const sat = Math.min(p.hunger, p.rest, p.social); // hur väl de egna behoven är fyllda
   const works = rnd(s, 'val', p) < (1 - lazy) * (VAL.flitigBas + VAL.flitigAkut * u) + lazy * sat * (VAL.latBas + VAL.latAkut * u);
   // bufferten (forradsmal.ts), med p:s aning om en hård vinter

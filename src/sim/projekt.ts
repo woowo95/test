@@ -475,6 +475,20 @@ const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt *
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
 const viktNu = (s: State, d: ProjektDef) => d.vikt * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+// hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
+// som någon vuxen kan göra nu, som i projektSaknarRakna
+export function projektAkut(s: State, brist: Record<string, number>) {
+  const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), f = { kyla: false, gras: 0 };
+  let m = 0;
+  for (const k in brist) {
+    const d = PROJEKT[k];
+    if (!d || !(brist[k] > 0)) continue;
+    const v = Math.min(1, viktNu(s, d) * brist[k]);
+    if (v <= m || d.recept && !vuxna.some(p => d.recept!(s, p, f))) continue;
+    m = v;
+  }
+  return m;
+}
 export const projektVarde = (s: State, k: string) => { const d = PROJEKT[k]; return viktNu(s, d) * d.brist(s) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d)); };
 // det projektet är värt för den som har familjen fam och omtanken om byn om: byns brist gånger omtanken och det egna (vad p och familjen saknar)
 // Byns brist kommer från timräkningen (arbetsTimme i val.ts, steg 6.2.21), så länge den finns
