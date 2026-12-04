@@ -10,10 +10,22 @@
 import { SAKER } from './saker';
 import { rovarFlockar } from './rovare';
 import type { Act, Person, State } from './typer';
-import { H, HOUR, HOUR_S, T, W } from './typer';
+import { H, HOUR, HOUR_S, MIN, T, W } from './typer';
 import { vattenNu } from './sjo';
 import { balans } from './balans';
-import { chance, clamp } from './slump';
+import { chance, clamp, rnd } from './slump';
+import { MARKNAD, paMarknaden, type Marknad } from './marknad';
+import { gaMot } from './rovare';
+import { freeNear } from './byggnad';
+import { platsIByn } from './omrade';
+import { vilPlats } from './mobler';
+import { eldPlats } from './karta';
+import { converse } from './samtal';
+import { FRITID } from './val';
+import { SPORT_AV } from './sport';
+import { framOppen } from './framtradande';
+import { festNu } from './kultlatt';
+import { byId } from './folk';
 import { ACTS } from './handlingar';
 import { KROPP, ageOf, count, log } from './folk';
 import { ata, naringSjunker } from './naring';
@@ -38,6 +50,21 @@ export const GASTVARD = balans('gastvard', {
   somnTim: 6, // timmar sömn från tom till full vila
   vakenTim: 18, // timmar vaken från full till tom vila
   klad: 0.85, // så mycket av kylan gästens reskläder tar (gästen är klädd för vägen)
+  // marknadsgästens fritid (steg 16.1.165, GASTFRITID): vikterna och hur länge ett val varar
+  friMarknad: 2, // att stå vid marknaden medan den är öppen ...
+  friFolk: 0.3, // ... och så mycket mer för varje bybo som står där ...
+  friKvar: 0.2, // ... gånger det hen har kvar att byta (0–1) plus detta
+  friVanta: 0.3, // att stå vid marknaden innan den öppnat
+  friSamtal: 1.5, // att samtala, gånger det saknade umgänget
+  friPromenad: 0.6, // att gå omkring
+  friVila: 0.6, // att vila, gånger tröttheten, plus en tiondel
+  friTitta: 1.2, // att se på en match, ett framträdande eller en fest som pågår
+  friMin: 3, friSpann: 6, // ett val varar så här många minuter och upp till så här många till
+  friVilaTim: 8, // timmar vila från tom till full för den som sitter och vilar (vilan tömmer sig inte då)
+  pratSek: 60, // ungefär ett samtal på så här många sekunder med den hen står hos
+  friNara: 1.4, // så nära (rutor) står de som samtalar
+  friStand: 3, // vid marknaden står gästen högst så här långt från sin plats
+  friSokR: 15, // innan marknaden öppnat söker gästen sällskap så här långt bort (rutor)
 });
 
 // klunkarna i gästens vattensäck: samma säck som byns
@@ -71,7 +98,7 @@ function gastAkt(s: State, p: Person): Act {
   }
   if (g.sort === 'besok' && g.fas === 'pratar' && g.gor === 'hjalper') return 'bygga'; // besökaren hjälper byn att bygga (steg 11.13.23)
   if (g.sort === 'kund' && g.fas === 'pratar') return g.gor === 'ko' ? 'koaDisk' : g.gor === 'ater' ? 'maltid' : 'gastVantar'; // vid disken och bordet (steg 14.1.11)
-  if (g.sort === 'torg') return g.fas === 'pratar' ? 'gastMarknad' : g.fas === 'gar' ? 'gaHem' : g.fas === 'vantar' ? 'gastVantar' : 'gastKommer'; // vantar: framme innan marknaden öppnat (steg 16.1.164) // marknaden (steg 15.2.15)
+  if (g.sort === 'torg') return g.fas === 'gar' ? 'gaHem' : g.fas === 'kommer' ? 'gastKommer' : g.fri ? GASTFRITID.find(r => r.id === g.fri!.k)?.akt ?? 'gastMarknad' : 'gastMarknad'; // framme: det hen valt på fritiden (steg 16.1.165) // marknaden (steg 15.2.15)
   if (g.sort === 'framling' || g.sort === 'besok' || g.sort === 'kund') return g.fas === 'pratar' ? 'gastVantar' : g.fas === 'gar' ? 'gaHem' : 'gastKommer';
   return 'gastKommer';
 }
@@ -119,7 +146,8 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
     // sömnen
     if (g.sover && (p.rest >= GASTVARD.vaken || !kanSova(s, p))) { g.sover = undefined; if (p.rest >= GASTVARD.vaken) count(s, 'gast sov'); }
     else if (!g.sover && p.rest < GASTVARD.sovUnder && kanSova(s, p)) g.sover = 1;
-    p.rest = clamp(p.rest + h * (g.sover ? 1 / GASTVARD.somnTim : -1 / GASTVARD.vakenTim), 0, 1);
+    const vilar = g.fri?.k === 'vila' && Math.hypot(g.fri.x - p.x, g.fri.y - p.y) < 0.5; // marknadsgästen som sitter och vilar (steg 16.1.165)
+    p.rest = clamp(p.rest + h * (g.sover ? 1 / GASTVARD.somnTim : vilar ? 1 / GASTVARD.friVilaTim : -1 / GASTVARD.vakenTim), 0, 1);
     if (p.warm < KROPP.fryser) tanke(p, 'fryser', now);
     // hälsan, som en bybos (healthStep i steg.ts), utan ålderdom och olyckor
     const hl = halsaLage(p, now);
@@ -144,4 +172,75 @@ export function gastDor(s: State, p: Person, orsak: string) {
   for (const f of rovarFlockar(s)) if (f) f.folk = f.folk.filter(id => id !== p.id);
   const t = `${p.name}${p.gast!.hem ? ' från ' + p.gast!.hem : ''} dog ${orsak}.`;
   log(s, t, 'death', [p.id]); notis(s, 'gast', t, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) });
+}
+
+// ---------- marknadsgästens fritid (steg 16.1.165): registret GASTFRITID ----------
+// Medan gästen väntar på att marknaden öppnar och när ingen byter med hen lever hen som folk gör: samtalar, går omkring, vilar,
+// ser på det som händer eller står vid marknaden. Varje val är en sträcka med en tid, som en bybos fritid, och ett nytt val görs
+// när den är slut eller något nytt syns (marknaden öppnar, den hen pratar med går). Medan marknaden är öppen väljs bara platser
+// inom MARKNAD.radie från mitten, så att byborna hittar gästen (paMarknaden). Allt dras ur gästens egna slumpföljder
+export interface GastFriC { s: State; p: Person; m: Marknad; oppen: boolean; kvar: number; bybor: number; med: Person[] }
+export interface GastFriRad { id: string; akt: Act; vikt: (c: GastFriC) => number; val: (c: GastFriC) => { x: number; y: number; med?: number } | undefined }
+const naraMitt = (c: GastFriC, q: { x: number; y: number }) => !c.oppen || Math.hypot(q.x - c.m.x, q.y - c.m.y) <= MARKNAD.radie;
+// en ledig plats inom radien runt marknadens mitt, ur gästens följd
+const runtMarknaden = (c: GastFriC, r = MARKNAD.radie - 1) => { const a = rnd(c.s, 'val', c.p) * Math.PI * 2, d = rnd(c.s, 'val', c.p) * r; return freeNear(c.s, c.m.x + Math.cos(a) * d, c.m.y + Math.sin(a) * d); };
+// det som pågår att se på: en match, ett framträdande eller festen
+function pagar(s: State) {
+  const sp = s.sport;
+  if (sp && s.now < sp.slut) return { x: sp.x, y: sp.y, r: SPORT_AV[sp.k].yta + 1 };
+  const f = framOppen(s), q = f && byId(s, f.p);
+  if (q) return { x: q.x, y: q.y, r: 2 };
+  if (festNu(s) && s.fest) return { x: s.fest.x, y: s.fest.y, r: 2 };
+  return undefined;
+}
+export const GASTFRITID: readonly GastFriRad[] = [
+  { id: 'marknaden', akt: 'gastMarknad', vikt: c => c.oppen ? GASTVARD.friMarknad * (1 + GASTVARD.friFolk * c.bybor) * (GASTVARD.friKvar + c.kvar) : GASTVARD.friVanta,
+    val: c => { const g = c.p.gast!; const a = rnd(c.s, 'val', c.p) * Math.PI * 2, d = rnd(c.s, 'val', c.p) * GASTVARD.friStand; return freeNear(c.s, (g.vx ?? c.m.x) + Math.cos(a) * d, (g.vy ?? c.m.y) + Math.sin(a) * d); } }, // vid sin plats, och runt den bland stånden
+  { id: 'samtal', akt: 'gastSamtal', vikt: c => c.med.length ? GASTVARD.friSamtal * (1 - c.p.social) : 0,
+    val: c => { const q = c.med[Math.floor(rnd(c.s, 'val', c.p) * c.med.length)]; return q && { x: q.x, y: q.y, med: q.id }; } },
+  { id: 'promenad', akt: 'gastPromenad', vikt: () => GASTVARD.friPromenad,
+    val: c => { const q = platsIByn(c.s, c.p, 'val'); return naraMitt(c, q) ? q : runtMarknaden(c); } },
+  { id: 'vila', akt: 'gastVila', vikt: c => GASTVARD.friVila * (1.1 - c.p.rest),
+    val: c => { const e = eldPlats(c.s), ref = c.oppen ? c.m : { x: e.x + 0.5, y: e.y + 0.5 }, q = vilPlats(c.s, c.p, ref); return q && naraMitt(c, q) ? q : naraMitt(c, ref) ? freeNear(c.s, ref.x + 1, ref.y + 1) : runtMarknaden(c); } }, // en ledig sittplats, annars vid elden
+  { id: 'titta', akt: 'gastTitta', vikt: c => { const q = pagar(c.s); return q && naraMitt(c, q) ? GASTVARD.friTitta : 0; },
+    val: c => { const q = pagar(c.s); if (!q) return undefined; const a = rnd(c.s, 'val', c.p) * Math.PI * 2; return freeNear(c.s, q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r); } },
+];
+// de gästen kan samtala med: bybor och andra gäster nära (inom radien medan marknaden är öppen) som inte arbetar eller sover
+let friAkter: Set<string> | undefined;
+function ledigaNara(s: State, p: Person, m: Marknad, oppen: boolean) {
+  friAkter ??= new Set<string>([...FRITID.flatMap(f => f.akt), 'marknad', 'gastMarknad', 'gastSamtal', 'gastPromenad', 'gastVila', 'gastTitta', 'gastVantar']);
+  const ref = oppen ? m : p, r = oppen ? MARKNAD.radie : GASTVARD.friSokR;
+  return s.people.filter(q => q !== p && q.died === undefined && q.left === undefined && Math.hypot(q.x - ref.x, q.y - ref.y) <= r
+    && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : !!q.task && friAkter!.has(q.task.act) && q.task.act !== 'sova'));
+}
+// det gästen har kvar att byta (0–1): varorna och silvret mot det hen kan bära
+const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, (Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) + (g.silver ?? 0)) / 10);
+// ett slag för en marknadsgäst som är framme (marknadsgastSteg): välj när valet är slut eller något nytt syns, gå dit och samtala
+export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, dtSec: number, t0: number) {
+  const g = p.gast!;
+  if (g.sover) return;
+  const med = g.fri?.med !== undefined ? s.people.find(q => q.id === g.fri!.med) : undefined;
+  if (!g.fri || s.now >= g.fri.till || g.fri.fas !== g.fas || (g.fri.med !== undefined && (!med || med.died !== undefined || med.left !== undefined))) {
+    const bybor = paMarknaden(s, m).filter(q => !q.gast).length;
+    const c: GastFriC = { s, p, m, oppen, kvar: kvarAtt(g), bybor, med: ledigaNara(s, p, m, oppen) };
+    const w = GASTFRITID.map(r => Math.max(0, r.vikt(c)));
+    let val: { x: number; y: number; med?: number } | undefined, rad: GastFriRad | undefined;
+    for (let k = 0; k < GASTFRITID.length && !val; k++) {
+      const sum = w.reduce((a, b) => a + b, 0);
+      if (sum <= 0) break;
+      let u = rnd(s, 'val', p) * sum, i = 0;
+      while (i < w.length - 1 && (u -= w[i]) > 0) i++;
+      rad = GASTFRITID[i]; val = rad.val(c); w[i] = 0; // blir den dragna inte av dras igen bland de andra
+    }
+    if (!val || !rad) { val = { x: p.x, y: p.y }; rad = GASTFRITID[0]; }
+    g.fri = { k: rad.id, x: val.x, y: val.y, till: s.now + (GASTVARD.friMin + rnd(s, 'val', p) * GASTVARD.friSpann) * MIN, fas: g.fas, ...(val.med !== undefined ? { med: val.med } : {}) };
+    g.path = undefined; g.pk = undefined;
+  }
+  const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
+  if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära
+    if (Math.hypot(q.x - p.x, q.y - p.y) > GASTVARD.friNara) { if (gaMot(s, p, q.x + 0.8, q.y, dtSec, t0) < 0) f.till = s.now; return; }
+    if (rnd(s, 'samtal', p) < dtSec / GASTVARD.pratSek) { converse(s, p, [q]); count(s, 'gastSamtal'); }
+    return;
+  }
+  if (Math.hypot(f.x - p.x, f.y - p.y) > 0.3 && gaMot(s, p, f.x, f.y, dtSec, t0) < 0) f.till = s.now; // ingen väg dit: hen väljer om
 }

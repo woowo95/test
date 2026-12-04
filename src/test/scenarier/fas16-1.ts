@@ -1721,3 +1721,42 @@ SCENARIER.marknadvantan = {
     ];
   },
 };
+
+SCENARIER.marknadsliv = {
+  lang: true,
+  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
+    s.marknad = undefined; klockan(s, 7);
+    const ks = SIM.klanerOf(s), nara = ks.filter(k => SIM.kantMot(s, k.id)).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0];
+    if (!nara) return [['en grannby med en väg från kanten', false]];
+    nara.inst = Math.max(nara.inst, 40);
+    const m = SIM.bynsMitt(s), t = s.now + 2 * HOUR;
+    s.marknad = { x: m.x, y: m.y, t, slut: t + SIM.MARKNAD.timmar * HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { [nara.id]: 4 } };
+    const gjort = new Map<number, Set<string>>(), still = new Map<number, { i: number; t: number }>();
+    let langst = 0, medBybo = 0, inom = 0, prov = 0;
+    for (let i = 0; i < 9 * 720 && (s.marknad && s.now < s.marknad.slut + 10 * SIM.MIN); i++) {
+      SIM.step(s, 5);
+      const oppen = !!SIM.marknadOppen(s), timme = s.now % HOUR < 5 * SIM.SEC;
+      for (const q of s.people) {
+        const g = q.gast;
+        if (g?.sort !== 'torg' || !SIM.gastLever(q) || (g.fas !== 'vantar' && g.fas !== 'pratar')) continue;
+        if (g.fri) (gjort.get(q.id) ?? gjort.set(q.id, new Set()).get(q.id)!).add(g.fri.k);
+        const med = g.fri?.med !== undefined ? s.people.find(x => x.id === g.fri!.med) : undefined;
+        if (med && !med.gast && Math.hypot(med.x - q.x, med.y - q.y) <= SIM.GASTVARD.friNara + 0.5) medBybo++;
+        const ruta = Math.floor(q.y) * SIM.W + Math.floor(q.x), l = still.get(q.id);
+        if (g.sover || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
+        else langst = Math.max(langst, (s.now - l.t) / SIM.MIN);
+        if (oppen && timme) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
+      }
+    }
+    const olika = [...gjort.values()].map(v => v.size);
+    return [
+      [`fyra gäster kom fram (${gjort.size})`, gjort.size >= 4],
+      [`varje gäst gör minst tre olika saker (${[...gjort.values()].map(v => [...v].join('/')).join(', ')})`, olika.length > 0 && olika.every(n => n >= 3)],
+      [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
+      [`ingen står på samma ruta mer än 20 minuter utom när hen sover (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
+      [`medan marknaden är öppen är gästerna inom radien de flesta timmarna (${inom} av ${prov})`, prov > 0 && inom > prov / 2],
+    ];
+  },
+};

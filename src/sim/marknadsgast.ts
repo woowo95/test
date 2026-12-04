@@ -38,6 +38,7 @@ import { viktOf } from './saker';
 import { tingOf } from './agande';
 import { ansvarar, behovAv, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
 import { gastHemIgen } from './foretagsgast';
+import { gastFritidSteg } from './gastvardag';
 import { MARKNAD, marknadKrok, marknadOppen, paMarknaden, slagVarde, type Marknad } from './marknad';
 import type { Part, Vara } from './byte';
 
@@ -228,7 +229,7 @@ function framme(s: State, g: Person, m: Marknad) {
     while (kvar > 0 && marknadKrok.byt(s, p, g) === 'byte') { kvar--; m.byten++; count(s, 'marknadByte'); if (p.task) p.task.prog = (p.task.prog ?? 0) + 1; }
   }
 }
-const gaHem = (p: Person) => { const g = p.gast!; g.fas = 'gar'; g.path = undefined; g.pk = undefined; p.task = undefined; };
+const gaHem = (p: Person) => { const g = p.gast!; g.fas = 'gar'; g.fri = undefined; g.path = undefined; g.pk = undefined; p.task = undefined; };
 // hur många gäster från grannbyarna som är ute (steg 16.1.68): räknas upp när en kommer och om efter varje slag med gäster, så att
 // slagen utan gäster inte kostar något. Det räknas fram ur folket första gången (en inläst by) och sparas inte
 const ute = new WeakMap<State, number>();
@@ -248,8 +249,10 @@ export function marknadsgastSteg(s: State, dtSec: number) {
     } else if (g.fas === 'vantar') {
       if (m) { g.fas = 'pratar'; framme(s, p, m); }
       else if (!s.marknad || s.now >= s.marknad.slut) gaHem(p);
+      else gastFritidSteg(s, p, s.marknad, false, dtSec, t0); // fritid i byn tills marknaden öppnar (steg 16.1.165)
     } else if (g.fas === 'pratar') {
       if (!m) gaHem(p); // marknaden är slut
+      else gastFritidSteg(s, p, m, true, dtSec, t0); // nära marknaden: står där, samtalar, går omkring, vilar och ser på
     } else {
       const ut = kantMot(s, g.klan) ?? { x: W / 2, y: 0.5 };
       if (gaMot(s, p, ut.x, ut.y, dtSec, t0) < 0.5) { count(s, 'marknadsgastHem'); gastHemIgen(s, p); hem++; }

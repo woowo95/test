@@ -440,6 +440,11 @@ const DEF = {
   gastVantar: { namn: 'Väntar', tecken: '🕓', stilla: true, gast: ['handlare', 'rovare', 'framling', 'besok', 'kund'] as const },
   gastHandla: { namn: 'Handlar vid filten', slag: 'prata', stilla: true, gast: ['handlare'] as const },
   gastMarknad: { namn: 'Handlar på marknaden', slag: 'prata', stilla: true, gast: ['torg'] as const }, // grannbyns folk på marknaden (steg 15.2.15, marknadsgast.ts)
+  // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
+  gastSamtal: { namn: 'Samtalar', tecken: '💬', slag: 'prata', gast: ['torg'] as const },
+  gastPromenad: { namn: 'Går omkring i byn', tecken: '🚶', gast: ['torg'] as const },
+  gastVila: { namn: 'Vilar', tecken: '🪑', gast: ['torg'] as const },
+  gastTitta: { namn: 'Ser på', tecken: '👀', gast: ['torg'] as const },
   plundra: { namn: 'Plundrar byn', tecken: '💰', gast: ['rovare'] as const },
   gastFly: { namn: 'Flyr från byn', tecken: '🏃', gast: ['rovare', 'framling'] as const },
   gaHem: { namn: 'Går hem', tecken: '🚶', gast: ['handlare', 'rovare', 'framling', 'folje', 'fange', 'besok', 'kund', 'torg'] as const },

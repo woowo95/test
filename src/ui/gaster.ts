@@ -2,7 +2,7 @@ import { tecknet } from '../ikoner';
 import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarVarde, kgOf, kortTal, rymmer, sakNamn } from '../sim';
+import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarVarde, kgOf, kortTal, rymmer, sakNamn, taskName } from '../sim';
 import type { ByteMinne, GastLiv, GastRel, Person, Roll, State } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
@@ -104,7 +104,7 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
     const lista = (l: [string, number][]) => l.map(([q, n]) => `<span title="${esc(sakNamn(q))}">${iconImg(q, 12)}${n > 1 ? n : ''}</span>`).join(' ');
     return {
       id: p.id, namn: p.name, sex: p.sex, sort: 'Marknadsgäst', ...rovarPlats(p, ui.nu), p,
-      gor: g.fas === 'pratar' ? 'Handlar på marknaden' : g.fas === 'gar' ? 'Går hem' : g.fas === 'vantar' ? 'Väntar på att marknaden öppnar' : 'På väg till marknaden',
+      gor: g.fas === 'gar' ? 'Går hem' : g.fas === 'kommer' ? 'På väg till marknaden' : p.task ? taskName(p.task) : 'Väntar på att marknaden öppnar', // det hen gör när hen är framme (steg 16.1.165)
       fran: k ? `${k.namn} vid ${k.hem}` : undefined,
       rader: [{ namn: 'Silver', varde: `${iconImg('silver', 12)}${g.silver ?? 0}`, title: 'Silvret gästen har med sig' },
         ...med.length ? [{ namn: 'Har med sig', varde: lista(med), title: 'Det gästen har med sig att byta bort' }] : [],
