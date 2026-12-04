@@ -88,7 +88,7 @@ SCENARIER.djurantal = {
     };
     const a = rakna(120), b = rakna(240), t = (m: typeof a) => `${m.kaniner} kaningrupper, ${m.radjur} rådjursgrupper, ${m.bjorn} björnar`;
     return [
-      [`120 rutor: ${t(a)}; 240 rutor: ${t(b)}`, b.kaniner <= SIM.KANINER.grupper && b.radjur <= SIM.RADJUR.grupper && b.bjorn <= 1],
+      [`120 rutor: ${t(a)}; 240 rutor: ${t(b)}`, b.kaniner <= SIM.KANINER.grupperMax && b.radjur <= SIM.RADJUR.grupper && b.bjorn <= 1],
       ['lika många grupper på den större kartan', b.kaniner === a.kaniner && b.radjur === a.radjur],
     ];
   },

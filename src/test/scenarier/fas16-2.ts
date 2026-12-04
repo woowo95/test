@@ -88,3 +88,21 @@ SCENARIER.snaratidig = {
     ];
   },
 };
+
+SCENARIER.hararna = {
+  text: 'Steg 16.2.4: hararna efter marken. Antalet hargrupper på kartan följer hur mycket bra harmark kartan har (där viltkartan låter en grupp börja), en grupp per KANINER.ytaPerGrupp rutor, med taket KANINER.grupperMax. En karta med mycket skog och äng har fler grupper än en med lite, aldrig fler än taket',
+  kor: () => {
+    const { KANINER, kaningrupper, harmarkRutor, grupperOf } = SIM;
+    // kartorna 1–80: den med minst och den med mest harmark
+    const kartor = Array.from({ length: 80 }, (_, i) => ({ seed: i + 1 } as SIM.State)).map(s => ({ s, m: harmarkRutor(s), n: kaningrupper(s) })).sort((a, b) => a.m - b.m);
+    const lite = kartor[0], mycket = kartor[kartor.length - 1];
+    const s = testBy(10), n = kaningrupper(s);
+    let flest = 0;
+    for (let h = 0; h < 48; h++) { s.now += SIM.HOUR; flest = Math.max(flest, grupperOf(s).length); }
+    return [
+      [`kartan med mest harmark (${mycket.m} rutor, karta ${mycket.s.seed}) har fler grupper (${mycket.n}) än den med minst (${lite.m} rutor, karta ${lite.s.seed}: ${lite.n})`, mycket.n > lite.n],
+      [`ingen av 80 kartor har fler grupper än taket ${KANINER.grupperMax}, och alla har minst en`, kartor.every(k => k.n >= 1 && k.n <= KANINER.grupperMax)],
+      [`i en by finns som mest ${flest} grupper på kartan under två dygn, som kartans ${n}`, flest >= 1 && flest <= n],
+    ];
+  },
+};

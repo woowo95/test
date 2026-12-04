@@ -1,4 +1,4 @@
-import { FYND, setNarvaro, shoreOf, skyggOf, viltStart } from './fynd';
+import { FYND, harmarkKarta, setNarvaro, shoreOf, skyggOf, viltStart } from './fynd';
 import { getMap, hash, perKarta } from './karta';
 import { groundOf, startGround } from './mark';
 import { FOREST, isSoil } from './vag';
@@ -26,7 +26,7 @@ import { ISTID, ageIndex, dygnStart, yearNo } from './tid';
 // Ur den långa kodkartan (steg 16.1.47):
 // Kaniner i grupper (i spelet heter djuret hare sedan steg 3.10.24, med harkött, harskinn och harar i alla texter; i
 // koden heter det fortfarande `kanin`, `KANINER`, `kott` och `skinn`, så att sparade byar fungerar som förut): högst
-// `KANINER.grupper` = 4 grupper med `KANINER.storlek` 2–6 kaniner, som dyker upp där viltkartan är hög, håller ihop och
+// `kaningrupper(s)` grupper (efter kartans harmark, högst `KANINER.grupperMax`) med `KANINER.storlek` 2–6 kaniner, som dyker upp där viltkartan är hög, håller ihop och
 // glider mot en bättre plats i närheten. Startplatsen är en ren funktion av kartan och gruppens tid (`viltStart` i
 // fynd.ts: marken som när byn grundades, mönstret och årstiden när tiden börjar, och skygghet för elden och den första
 // lagerplatsen), så att grupperna inte flyttar sig när en cache töms eller spelet läses in. `grupperOf`, `djurOf`
@@ -42,7 +42,10 @@ export interface Kaningrupp { id: number; x: number; y: number; n: number } // n
 // Balanstal (regel 8): kaninernas grupper (antal, storlek, hur länge de stannar och hur långt de rör sig), hur de flyr
 // från folk och hur mycket jakten ger nära dem. Jaktens ursprungliga värde finns i viltlagret (FYND.jakt i fynd.ts)
 export const KANINER = balans('djur', {
-  grupper: 4, // högst så många grupper på kartan samtidigt
+  // hur många grupper kartan har följer harmarken (steg 16.2.4): en grupp per ytaPerGrupp rutor där en grupp får börja
+  // (viltkartan över startMin), minst en och högst grupperMax (för datortiden)
+  ytaPerGrupp: 450,
+  grupperMax: 8,
   storlek: [2, 6], // kaniner i en grupp som inte jagats (minst, högst)
   livTim: 12, // så många timmar håller en grupp till i samma trakt innan den dyker upp någon annanstans
   vandra: 5, // så långt (rutor) gruppen kan röra sig mot en bättre plats under sin tid ...
@@ -68,7 +71,11 @@ const SKUTT = KANINER.skuttSek * SEC; // så ofta en kanin skuttar, ungefär
 
 interface Start { x0: number; y0: number; x1: number; y1: number; n0: number }
 const starter = tvaDelar<Map<string, Start | null>>(); // gränssnittet räknar i en egen del (typer.ts)
-const tidAv = (k: number) => (k * LIVSTID) / KANINER.grupper; // grupperna byter plats en i taget
+const tidAv = (k: number) => (k * LIVSTID) / KANINER.grupperMax; // grupperna byter plats en i taget
+// så många hargrupper kartan har: en per ytaPerGrupp rutor bra harmark, minst en och högst grupperMax (steg 16.2.4)
+const harmark = perKarta(seed => { const v = harmarkKarta(seed); let n = 0; for (let i = 0; i < v.length; i++) if (v[i] >= KANINER.startMin) n++; return n; });
+export const kaningrupper = (s: State) => clamp(Math.round(harmark(s.seed) / KANINER.ytaPerGrupp), 1, KANINER.grupperMax);
+export const harmarkRutor = (s: State) => harmark(s.seed);
 const epokOf = (k: number, t: number) => Math.floor((t - tidAv(k)) / LIVSTID);
 // var grupp k dyker upp under sin tid e: en ruta där kartan är hög (slumpad med vikt efter kartan), en bit från de andra
 // grupperna (där de är när tiden börjar), och den bästa platsen i närheten som den rör sig mot. Bara ur kartan och tiden
@@ -131,7 +138,7 @@ function mitt(s: State, k: number, t = s.now) {
 // Kaninerna ser efter folk var femte minut på klockan (KANINER.serSek), inte i varje steg: annars skräms de mycket oftare när byn
 // går i korta steg (en strid pågår, steg 10.1.4) än annars, och jakten ger olika mycket
 export function djurSteg(s: State, dtSec?: number) {
-  for (let k = 0; k < KANINER.grupper; k++) mitt(s, k);
+  for (let k = 0, n = kaningrupper(s); k < n; k++) mitt(s, k);
   if (dtSec !== undefined && Math.floor(s.now / (KANINER.serSek * SEC)) === Math.floor((s.now - dtSec * SEC) / (KANINER.serSek * SEC))) return;
   const ppl = living(s);
   for (const g of grupperOf(s)) {
@@ -163,10 +170,10 @@ export function gruppFlyr(s: State, g: number, t: number, dx: number, dy: number
 }
 export function grupperOf(s: State, t = s.now, bara?: (x: number, y: number) => boolean): Kaningrupp[] {
   const ut: Kaningrupp[] = [];
-  for (let k = 0; k < KANINER.grupper; k++) {
+  for (let k = 0, n = kaningrupper(s); k < n; k++) {
     const c = mitt(s, k, t);
     if (!c) continue;
-    const id = c.e * KANINER.grupper + k, f = flyttAv(s, id, t), gx = f ? clamp(c.x + f.dx, 1, W - 1) : c.x, gy = f ? clamp(c.y + f.dy, 1, H - 1) : c.y;
+    const id = c.e * KANINER.grupperMax + k, f = flyttAv(s, id, t), gx = f ? clamp(c.x + f.dx, 1, W - 1) : c.x, gy = f ? clamp(c.y + f.dy, 1, H - 1) : c.y;
     if (bara && !bara(gx, gy)) continue;
     const n = kaninStorlek(s, id, c.st.n0); // storleken följer beståndet, som flockarternas (steg 15.1.200)
     ut.push({ id, x: gx, y: gy, n });
@@ -378,7 +385,7 @@ const flockStorlek = (s: State, f: FlockArt, id: number, n0: number) => s.vilt?.
 // hararna ligger i ett bestånd som flockarterna (steg 15.1.200): gruppens storlek är den slumpade gånger beståndet när gruppen
 // dyker upp, och står fast medan den håller till på platsen. Deras id ligger under flockarnas
 const KANIN_VILT = { art: 'kanin' };
-const kaninFullt = () => KANINER.grupper * (KANINER.storlek[0] + KANINER.storlek[1]) / 2;
+const kaninFullt = (s: State) => kaningrupper(s) * (KANINER.storlek[0] + KANINER.storlek[1]) / 2;
 const kaninStorlek = (s: State, id: number, n0: number) => s.vilt?.kanin?.n?.[id] ?? Math.min(8, avrundaGrupp(n0 * viltBestand(s, 'kanin'), id, 0xca11));
 export const arKanin = (id: number) => id >= 0 && id < RAD_G * 8;
 // TAKTER (steg.ts): beståndet växer, och flockarna och hargrupperna som syns nu får sin storlek
@@ -402,7 +409,7 @@ function viltFallt(s: State, id: number) {
   const f = flockArtAv(id);
   if (f) { const v = viltAv(s, f); satFlockStorlek(s, f, v); v.b = Math.max(0, v.b - 1 / viltFullt(f)); return; }
   if (!arKanin(id)) return;
-  const v = viltAv(s, KANIN_VILT); satKaninStorlek(s, v); v.b = Math.max(0, v.b - 1 / kaninFullt());
+  const v = viltAv(s, KANIN_VILT); satKaninStorlek(s, v); v.b = Math.max(0, v.b - 1 / kaninFullt(s));
 }
 export const radjurGrupper = (s: State, t = s.now, bara?: (x: number, y: number) => boolean) => flockGrupper(s, FLOCKARTER.radjur, t, bara);
 // så långt (rutor) ett djur kan stå från flockens mitt: betet, flykten och vägen till land

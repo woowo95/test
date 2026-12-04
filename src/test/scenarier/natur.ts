@@ -215,15 +215,15 @@ SCENARIER.kaniner = {
     for (let i = 0; i < W * H; i++) { const x = i % W + 0.5, y = Math.floor(i / W) + 0.5; if (vaxerAt(s, 'jakt', i) > FYND.jakt.topp * 0.5 && gs.every(g => Math.hypot(g.x - x, g.y - y) > 8)) { tom = i; break; } }
     const g0 = gs[0], vidGrupp = richness(s, 'jakt', g0.x, g0.y), langtBort = tom < 0 ? 0 : richness(s, 'jakt', tom % W + 0.5, Math.floor(tom / W) + 0.5);
     // en grupp som jagas krymper och tar slut, och kommer tillbaka på en ny plats när dess tid är slut
-    const k = g0.id % KANINER.grupper, n0 = g0.n;
+    const k = g0.id % KANINER.grupperMax, n0 = g0.n;
     const synsIGruppen = () => djurOf(s, s.now, []).filter(d => d.grupp === g0.id);
     for (let i = 0; i < 20 && synsIGruppen().length; i++) SIM.dodaDjur(s, synsIGruppen()[0].id); // jägarna fäller gruppens harar (steg 15.1.200)
     const efter = synsIGruppen().length;
     let ny: { id: number; x: number; y: number; n: number } | undefined;
-    for (let h = 0; h < 24 && !ny; h++) { s.now += HOUR; ny = grupperOf(s).find(g => g.id % KANINER.grupper === k && g.id !== g0.id); }
+    for (let h = 0; h < 24 && !ny; h++) { s.now += HOUR; ny = grupperOf(s).find(g => g.id % KANINER.grupperMax === k && g.id !== g0.id); }
     const flyttad = ny ? Math.hypot(ny.x - g0.x, ny.y - g0.y) : 0;
     return [
-      [`högst ${KANINER.grupper} grupper (som mest ${flest}), med ${KANINER.storlek[0]}–${KANINER.storlek[1]} kaniner i varje (${minst}–${storst})`, flest <= KANINER.grupper && flest >= 3 && minst >= KANINER.storlek[0] && storst <= KANINER.storlek[1]],
+      [`högst ${KANINER.grupperMax} grupper (som mest ${flest}), med ${KANINER.storlek[0]}–${KANINER.storlek[1]} kaniner i varje (${minst}–${storst})`, flest <= KANINER.grupperMax && flest >= 3 && minst >= KANINER.storlek[0] && storst <= KANINER.storlek[1]],
       [`ingen kanin närmare byn än ${FANGST.skyggIn} rutor (${naraByn} av ${kaniner})`, kaniner > 0 && naraByn === 0],
       [`grupperna står still när spelet läses in (${hopp} av ${prov} gånger flyttade)`, prov > 0 && hopp === 0],
       [`kaninerna håller ihop i sin grupp (${spridda} av ${kaniner} mer än 3 rutor från gruppen)`, spridda <= kaniner * 0.02],

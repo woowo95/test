@@ -429,6 +429,13 @@ const skyggStart = perKarta(seed => {
   }
   return v;
 });
+// harmarken (steg 16.2.4): viltkartan när byn grundades med mönstret i mitten, delad med toppen. Hur många rutor som är bra
+// harmark avgör hur många hargrupper kartan har (kaningrupper i djur.ts)
+export const harmarkKarta = perKarta(seed => {
+  const g = startGround(seed), sky = skyggStart(seed), v = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) v[i] = jaktBas(g, sky, i, 0.5) / FYND.jakt.topp;
+  return v;
+});
 // torka: att det är torka vid tiden t (djur.ts frågar motgang.ts, som fynd.ts inte kan importera)
 // Kartan räknas bara ur seed och dygnet, så de senaste sparas (jägarna som letar frågar ofta, jakt.ts)
 const viltMinne = new Map<string, Float64Array>();
