@@ -36,9 +36,9 @@ export const behoverStorreKarta = (s: State) => !s.recept && ((s.W ?? 64) < KART
 
 // det som har en plats i byn: x och y, och målen (tx, ty), dit en flock går (mx, my) och varifrån något flyger (fx, fy).
 // Allt i byn flyttas utom kartans hörn, historiken (bilderna av kartan visas där den gamla kartan låg, ui/kartminne.ts),
-// striderna (i arenans egna rutor) och sammanfattningen för spelaren
+// striderna (i arenans egna rutor), världen (i världens rutor) och sammanfattningen för spelaren
 const PAR = [['x', 'y'], ['tx', 'ty'], ['mx', 'my'], ['fx', 'fy']] as const;
-const ROR_INTE = new Set(['kart', 'hist', 'strider', 'borta']);
+const ROR_INTE = new Set(['kart', 'hist', 'strider', 'borta', 'varld']);
 function flyttaAllt(o: unknown, ox: number, oy: number, sett: Set<object>) {
   if (!o || typeof o !== 'object' || sett.has(o)) return;
   sett.add(o);
