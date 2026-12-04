@@ -88,6 +88,7 @@ export const LAGER = balans('lager', {
   svaltOmvag: 30, // vid svält väger det som inte är mat som om det låg så här många rutor längre bort (steg 10.2.6)
   barFullt: 8, // när förrådet är fullt bärs bara det som kommer så här många rutor närmare lägret där det hamnar (utanför ringen, besideSpot; steg 12.1.190) ...
   barVarde: 1, barVardeMin: 1, barVardeMax: 4, // ... gånger sakens grundvärde delat med barVarde, mellan min och max (steg 10.2.44): det värdefulla bärs från närmare
+  ordSlag: 2, ordMapp: 1, ordMitt: 0.2, ordRum: 0.5, // ordningen i lagret (steg 16.1.169): en ny hög bredvid samma slag och samma mapp, och det som hämtas ofta nära byns mitt
   sortMin: 3, // en ny lagerplats eller ett förrådshus får en sort när minst så här många högar av den saknar plats (steg 16.1.168)
   sortTom: 1, // dygn: en lagerplats som stått tom på sin sort så länge byter till sorten med störst brist
   barSortera: 40, // saker i fel lagerplats (maten bland materialet): före det som ligger bredvid lagret, som redan räknas som lagrat
@@ -679,17 +680,37 @@ function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s)) 
   }
   const zs = zonesOf(s).filter(z => allows(z, k) && (z.prio ?? 0) > minPrio).sort((a, b) => (b.prio ?? 0) - (a.prio ?? 0));
   for (const z of zs) {
-    let empty: { x: number; y: number } | undefined;
+    let empty: { x: number; y: number } | undefined, bast = -Infinity;
+    const poang = ordning(s, z, k, occ);
     for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
       const a = occ.get(key(x, y));
-      if (a ? stangd(s, a, x, y, k) : empty) continue; // roomIn behöver inte frågas
-      const rum = roomIn(s, occ, x, y, k);
-      if (a && rum) return { x, y };
-      if (!a && rum && !empty) empty = { x, y };
+      if (a && stangd(s, a, x, y, k)) continue; // roomIn behöver inte frågas
+      if (!a) { const p = poang(x, y); if (p <= bast) continue; const rum = roomIn(s, occ, x, y, k); if (rum) { empty = { x, y }; bast = p; } continue; }
+      if (roomIn(s, occ, x, y, k)) return { x, y };
     }
     if (empty) return empty;
   }
   return undefined;
+}
+const GRANNAR8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const; // grannrutorna, också på snedden
+// ordningen i lagret (steg 16.1.169, Sorteringen i förrådet: Ordningen): poängen för en tom ruta i lagerplatsen z åt en ny hög av
+// slaget k. Lika saker står i grupper (grannrutor med samma slag och samma mapp i SAKER), och det som hämtas oftast (förbrukningen
+// i forradsmal.ts, delad med den största bland slagen som lagret tar emot) ligger närmast den ruta i lagret som är närmast byns mitt
+function ordning(s: State, z: Zone, k: string, occ: ReturnType<typeof occupancy>) {
+  const m = omrade(s).mitt, mapp = SAKER[k]?.mapp, f = s.forbruk ?? {};
+  let mx = 0, my = 0, md = Infinity, fMax = 0;
+  for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { const d = Math.hypot(x - m.x, y - m.y); if (d < md) { md = d; mx = x; my = y; } }
+  for (const q in f) if (allows(z, q)) fMax = Math.max(fMax, f[q]); // slagen lagret tar emot
+  // det som hämtas oftare än hälften så ofta som det vanligaste dras mot mitten, det som hämtas mer sällan läggs längre ut
+  const ofta = fMax > 0 ? 2 * (f[k] ?? 0) / fMax - 1 : 0;
+  let forsta = true; // slagets första hög i lagret börjar en grupp där den har plats att växa (ordRum för varje ledig grannruta)
+  for (let y = z.y; y < z.y + z.h && forsta; y++) for (let x = z.x; x < z.x + z.w; x++) if (occ.get(key(x, y))?.k === k) { forsta = false; break; }
+  return (x: number, y: number) => {
+    const d = Math.hypot(x - mx, y - my);
+    let p = -d * LAGER.ordMitt * ofta + d * 1e-6; // lika poäng: längre ut, så att platsen närmast mitten står kvar åt det som hämtas oftare
+    for (const [dx, dy] of GRANNAR8) { const inne = inZone(z, x + dx, y + dy), a = inne ? occ.get(key(x + dx, y + dy)) : undefined; if (!a) { if (forsta && inne) p += LAGER.ordRum; continue; } if (a.k === k) p += LAGER.ordSlag; if (mapp && SAKER[a.k]?.mapp === mapp) p += LAGER.ordMapp; }
+    return p;
+  };
 }
 // var man lägger ner något: i en lagerplats om det finns plats, annars bredvid
 export function dropSpot(s: State, k: string) {

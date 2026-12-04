@@ -1800,3 +1800,35 @@ SCENARIER.lagersort = {
     ];
   },
 };
+
+// steg 16.1.169: ordningen i lagret. Lika saker står i grupper, och det som hämtas oftast ligger närmast byns mitt
+SCENARIER.lagerordning = {
+  text: 'Steg 16.1.169: en tom lagerplats på 6 × 5 rutor fylls med fyra slag i blandad ordning. Varje hög som inte är ensam av sitt slag har en granne av samma slag, och det slag som förbrukas mest ligger närmast mitten',
+  kor: () => {
+    const s = SIM.createState(1, START);
+    // en tom lagerplats på 6 × 5 rutor där marken går att använda, nära den första
+    const fri = (x: number, y: number) => { for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(s, x + i, y + j, true) || SIM.stationAt(s, x + i, y + j)) return false; return true; };
+    const at = iRing(SIM.omrade(s).mitt, 8, 24, 24, (x, y) => fri(x, y) && { x, y }); // vid sidan av byns mitt, som en lagerplats som läggs till
+    if (!at) return [['en fri plats på 6 × 5 rutor', false]];
+    s.lagren = [{ x: at.x, y: at.y, w: 6, h: 5, prio: 1 }];
+    s.stackar = []; s.ting = SIM.tingOf(s).filter(t => !((t.x ?? -1) >= at.x && (t.x ?? -1) < at.x + 6 && (t.y ?? -1) >= at.y && (t.y ?? -1) < at.y + 5));
+    SIM.touch(s);
+    s.forbruk = { sten: 10, lera: 5, flinta: 2, virke: 1 };
+    const STACK: Record<string, number> = { sten: 10, lera: 10, flinta: 20, virke: 2 };
+    const ordning = ['lera', 'virke', 'sten', 'flinta', 'sten', 'virke', 'lera', 'flinta', 'sten', 'lera', 'virke', 'flinta', 'sten', 'lera', 'virke', 'flinta', 'sten', 'virke'];
+    for (const k of ordning) SIM.put(s, k, STACK[k]);
+    const ps = SIM.pilesOf(s).filter(p => p.zone === 0), m = SIM.omrade(s).mitt; // byns mitt med den nya lagerplatsen
+    const grannar = (p: SIM.Pile) => ps.some(q => q !== p && q.k === p.k && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) === 1); // grannrutan, också på snedden
+    const ensamma = ps.filter(p => ps.filter(q => q.k === p.k).length > 1 && !grannar(p));
+    // rutan i lagret närmast byns mitt, och medelavståndet dit för varje slag
+    let mx = at.x, my = at.y, md = Infinity;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) { const d = Math.hypot(at.x + i - m.x, at.y + j - m.y); if (d < md) { md = d; mx = at.x + i; my = at.y + j; } }
+    const avst = (k: string) => { const q = ps.filter(p => p.k === k); return q.reduce((a, p) => a + Math.hypot(p.x - mx, p.y - my), 0) / Math.max(1, q.length); };
+    const rad = ['sten', 'lera', 'flinta', 'virke'].map(k => `${k} ${avst(k).toFixed(1)}`).join(', ');
+    return [
+      [`alla ${ordning.length} högar ligger i lagerplatsen (${ps.length})`, ps.length === ordning.length],
+      [`varje hög som inte är ensam av sitt slag har en granne av samma slag (${ensamma.length} utan: ${ensamma.map(p => `${p.k} ${p.x - at.x},${p.y - at.y}`).join(', ')})`, ensamma.length === 0],
+      [`stenen, som förbrukas mest, ligger närmast mitten (medelavstånd ${rad})`, ['lera', 'flinta', 'virke'].every(k => avst('sten') < avst(k))],
+    ];
+  },
+};
