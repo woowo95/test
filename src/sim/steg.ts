@@ -639,6 +639,7 @@ export const TAKTER: Takt[] = [
   { namn: 'stepOdling', sek: 3600, fn: (s, dt) => { stepOdling(s, dt); } },
   { namn: 'stepTamdjur', sek: 3600, fn: (s, dt) => { stepTamdjur(s, dt); } },
   { namn: 'stepHagar', sek: 3600, fn: (s, dt) => { stepHagar(s, dt); } },
+  { namn: 'betesdjuren', sek: 0, fn: (s, dt) => betesdjurSteg(s, dt) }, // djuren i hagen går till sitt mål (hage.ts, steg 16.1.163)
   { namn: 'stepBoskap', sek: 3600, fn: (s, dt) => { stepBoskap(s, dt); } },
   { namn: 'stepVinter', sek: 3600, fn: (s, dt) => { stepVinter(s, dt); } },
   { namn: 'stepHons', sek: 3600, fn: (s, dt) => { stepHons(s, dt); } },
@@ -2000,7 +2001,7 @@ function vildNara(s: State, k: VildOrt, x: number, y: number, ar = VAXTAR) {
 }
 import { blommaVill, krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
 import { mataKlar, stepTamdjur } from './tamdjur';
-import { hageKlar, stepHagar, vallaKlar } from './hage';
+import { betesdjurSteg, hageKlar, stepHagar, vallaKlar } from './hage';
 import { avlivaKlar, klippKlar, mjolkUr, mjolkaKlar, stepBoskap } from './boskap';
 import { tatKlar } from './tatuering';
 import { barGillad, barOgillad, fargaKlar, FARG, stepFargsmak } from './farg';

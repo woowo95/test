@@ -56,7 +56,7 @@ export const tamArt = (a: TamArtId): TamArt => TAMDJUR[a];
 
 // ett tamdjur. hunger 0–1 (1 = svälter), svalt = timmar det svultit, agare = personen som äger det (ingen = byn), matad = hur
 // mycket var och en matat det (hunden byter till den som matat mest, steg 9.8.3)
-export interface Tamdjur { ute?: number; id: number; art: TamArtId; born: number; hunger: number; svalt?: number; agare?: number; x: number; y: number; matad?: Record<number, number>; lojal?: number; hage?: number; dog?: number; ull?: number; mjolk?: number; mjolkRest?: number; bistick?: { n: number; g: number }; torst?: number; torstTim?: number; fahus?: number; kyla?: number; hona?: boolean } // torst = 0 när djuret druckit, 1 när det vill dricka igen, och torstTim = timmar utan vatten sedan dess (steg 10.10.31); hona: könet, satt när djuret kommer till byn (steg 9.9.3); äldre djur efter id, // fahus = huset djuret står i under istiden, kyla = timmar ute i istiden (steg 9.8.9)
+export interface Tamdjur { ute?: number; id: number; art: TamArtId; born: number; hunger: number; svalt?: number; agare?: number; x: number; y: number; matad?: Record<number, number>; lojal?: number; hage?: number; dog?: number; ull?: number; mjolk?: number; mjolkRest?: number; bistick?: { n: number; g: number }; torst?: number; torstTim?: number; fahus?: number; kyla?: number; hona?: boolean; mal?: { x: number; y: number; i?: number; slag?: 'buske' | 'trad' | 'gras' } } // mal: rutan betesdjuret går till i betesFart, och med slag betesrutan det äter på när det kommit fram (steg 16.1.163) // torst = 0 när djuret druckit, 1 när det vill dricka igen, och torstTim = timmar utan vatten sedan dess (steg 10.10.31); hona: könet, satt när djuret kommer till byn (steg 9.9.3); äldre djur efter id, // fahus = huset djuret står i under istiden, kyla = timmar ute i istiden (steg 9.8.9)
 export const TAM_ID0 = 900_000_000; // tamdjurens id ligger över alla vilda djurs (djur.ts)
 
 export const TAM = balans('tamdjur', {
@@ -67,6 +67,9 @@ export const TAM = balans('tamdjur', {
   mataR: 30, // den som sköter djuren går högst så här långt (rutor) för att mata dem
   torstTim: 12, // djuret dricker en gång på så här många timmar (steg 10.10.31)
   torstDod: 24, // ett djur utan vatten så här många timmar dör, gånger tåligheten
+  betesFart: 0.3, // betesdjuren går i hagen med så här mycket av människans gångfart (steg 16.1.163)
+  strova: 2, // chansen per timme att ett mätt djur går till en ny ruta
+  strovR: 3, // högst så här många rutor bort
 });
 
 // djurets egenskaper (steg 10.10.29, Djuren i detalj: Djurens egenskaper): styrka, snabbhet, tålighet, mod och tamhet, var

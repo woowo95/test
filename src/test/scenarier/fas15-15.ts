@@ -251,7 +251,7 @@ SCENARIER.betevagg = {
     for (let t = 0; t < 24; t++) {
       s.now += SIM.HOUR;
       for (const d of [get, far]) d.hunger = 0.6;
-      SIM.stepHagar(s);
+      SIM.stepHagar(s); SIM.betesdjurSteg(s, 3600); // djuren går dit de valt och äter (steg 16.1.163)
       for (const d of [get, far]) { if (SIM.blocked(s, d.x, d.y)) iVagg++; }
       at += (s.stat?.betadeGras ?? 0) + (s.stat?.betadeBuskar ?? 0) > 0 ? 1 : 0;
     }

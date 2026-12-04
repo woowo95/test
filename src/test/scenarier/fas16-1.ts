@@ -1622,3 +1622,60 @@ SCENARIER.bryggkarinne = {
     ];
   },
 };
+
+SCENARIER.hagdjur = {
+  text: 'Steg 16.1.163: djuren i hagen går omkring och betar. Tre får i en hage följs i ett dygn (ett år i spelet): de står på många rutor, går aldrig fortare än betesfarten, stannar i hagen och står still på natten, och betet går åt lika fort som när djuren hoppade till betesrutan',
+  kor: () => {
+    const W = SIM.W;
+    // en hage på 7 × 7 rutor fri mark nära byn, med staket runt och gräs på varje ruta
+    const forbered = () => {
+      const s = createState(5, START); klockan(s, 0); s.tamdjur = []; s.hagar = []; s.staket = [];
+      const m = SIM.bynsMitt(s), t = SIM.getMap(s.seed).tiles, g = SIM.groundOf(s);
+      let q: { x: number; y: number } | undefined;
+      for (let r = 10; r < 40 && !q; r++) for (let v = 0; v < 32 && !q; v++) {
+        const x = Math.round(m.x + Math.cos(v / 32 * 2 * Math.PI) * r) - 3, y = Math.round(m.y + Math.sin(v / 32 * 2 * Math.PI) * r) - 3;
+        let ok = true;
+        for (let dy = -1; dy <= 7 && ok; dy++) for (let dx = -1; dx <= 7 && ok; dx++) ok = SIM.inMap(x + dx, y + dy) && y + dy < SIM.H && t[(y + dy) * W + x + dx] !== SIM.T.Vatten && !SIM.blocked(s, x + dx + 0.5, y + dy + 0.5) && !SIM.bitAt(s, x + dx, y + dy);
+        if (ok) q = { x, y };
+      }
+      if (!q) return undefined;
+      const h = SIM.nyHage(s, { x: q.x, y: q.y, w: 7, h: 7 });
+      s.staket = [...SIM.hageKant(s, h)];
+      for (const i of SIM.hageRutor(h)) { g.cover[i] = 1; g.trees[i] = 0; if (g.buske) g.buske[i] = 0; }
+      const far = [0, 1, 2].map(k => { const d = SIM.nyttTamdjur(s, 'far', h.x + 2.5 + k, h.y + 3.5, undefined, s.now - 3 * SIM.DAY); d.hage = h.id; d.hunger = 0; return d; });
+      SIM.touch(s);
+      return { s, h, far, g };
+    };
+    const a = forbered(), b = forbered();
+    if (!a || !b) return [['en ledig plats för hagen nära byn', false]];
+    const iHagen = (d: SIM.Tamdjur) => d.x >= a.h.x && d.x <= a.h.x + a.h.w && d.y >= a.h.y && d.y <= a.h.y + a.h.h;
+    const bete = (q: typeof a) => SIM.hageRutor(q.h).reduce((n, i) => n + q.g.cover[i], 0), bete0 = bete(a);
+    const DT = 10, maxSteg = SIM.TAM.betesFart * SIM.GANG.fart * DT + 1e-6;
+    const rutor = a.far.map(() => new Set<number>());
+    let snabbast = 0, utanfor = 0, nattRor = 0;
+    for (let sek = 0; sek < 2 * 86400; sek += DT) {
+      if (sek % 3600 === 0) { // varje timme: hungern och valet av betesruta
+        SIM.stepTamdjur(a.s); SIM.stepHagar(a.s);
+        SIM.stepTamdjur(b.s); SIM.stepHagar(b.s); SIM.betesdjurSteg(b.s, 3600); // jämförelsen: djuret är framme samma timme, som när det hoppade
+      }
+      const fore = a.far.map(d => ({ x: d.x, y: d.y })), natt = !SIM.isLight(a.s.now);
+      a.s.now += DT * SIM.SEC; b.s.now += DT * SIM.SEC;
+      SIM.betesdjurSteg(a.s, DT);
+      a.far.forEach((d, k) => {
+        const steg = Math.hypot(d.x - fore[k].x, d.y - fore[k].y);
+        snabbast = Math.max(snabbast, steg);
+        if (natt && steg > 0) nattRor++;
+        if (!iHagen(d)) utanfor++;
+        if (sek < 86400) rutor[k].add(Math.floor(d.y) * W + Math.floor(d.x));
+      });
+    }
+    const atA = bete0 - bete(a), atB = bete0 - bete(b);
+    return [
+      [`varje får står på minst åtta rutor under dygnet (${rutor.map(r => r.size).join(', ')})`, rutor.every(r => r.size >= 8)],
+      [`inget får går längre än betesfarten mellan två slag (längst ${snabbast.toFixed(2)} rutor på ${DT} s, högst ${maxSteg.toFixed(2)})`, snabbast <= maxSteg],
+      [`fåren står i hagen hela tiden (${utanfor} gånger utanför)`, utanfor === 0],
+      [`på natten står de still (${nattRor} rörelser)`, nattRor === 0],
+      [`betet går åt lika fort som när djuren hoppade (${atA.toFixed(2)} mot ${atB.toFixed(2)}, inom en tiondel)`, atB > 0 && Math.abs(atA - atB) <= atB * 0.1],
+    ];
+  },
+};

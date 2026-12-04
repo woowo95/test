@@ -1836,7 +1836,7 @@ SCENARIER.hage = {
   kor: () => {
     const { nyttTamdjur, stepTamdjur: stegaDjur, stepHagar, hagarOf, hageVal, hageKlar, hageHel, vallaVal, vallaKlar, hageRutor, setAmount, groundOf, hageKant, tamdjurOf } = SIM;
     const s = createState(5, START); klockan(s, 10);
-    const stepTamdjur = (q: typeof s) => { stegaDjur(q); stepHagar(q); };
+    const stepTamdjur = (q: typeof s) => { stegaDjur(q); stepHagar(q); SIM.betesdjurSteg(q, 3600); }; // djuren går till betesrutan och äter (steg 16.1.163)
     const p = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)[0];
     (p.tek ??= {}).staket = 1; setAmount(s, 'grenar', 400); setAmount(s, 'rep', 2);
     const m = SIM.bynsMitt(s);

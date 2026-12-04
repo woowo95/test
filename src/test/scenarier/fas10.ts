@@ -408,7 +408,7 @@ SCENARIER.djurmotgang = {
       for (const i of SIM.hageRutor(hage)) SIM.groundOf(s).cover[i] = 1;
       const in2 = SIM.nyttTamdjur(s, 'far', hage.x + 1.5, hage.y + 1.5); in2.hage = hage.id;
       const r0 = s.stat?.tamRymde ?? 0;
-      for (let k = 0; k < 96 && in2.hage !== undefined; k++) SIM.stepHagar(s); // hagens timmar, utan resten av byn
+      for (let k = 0; k < 96 && in2.hage !== undefined; k++) { SIM.stepHagar(s); SIM.betesdjurSteg(s, 3600); } // hagens timmar, utan resten av byn
       ut.push([`fåret i hagen rymde genom hålet (${(s.stat?.tamRymde ?? 0) - r0} rymde)`, in2.hage === undefined]);
     }
     // eldsvådan: fyra får på var sin skogsruta som brinner, och ett staket på en gräsruta
@@ -427,7 +427,7 @@ SCENARIER.djurmotgang = {
       for (const i of rutor) SIM.tand(s, i, 'blixt', 0);
       const d0 = s.stat?.['brand djur'] ?? 0;
       for (let k = 0; k < 6 * 720 && s.brand; k++) {
-        for (const [j, d] of fa.entries()) if (s.tamdjur?.includes(d)) { d.x = rutor[j] % W + 0.5; d.y = Math.floor(rutor[j] / W) + 0.5; }
+        for (const [j, d] of fa.entries()) if (s.tamdjur?.includes(d)) { d.x = rutor[j] % W + 0.5; d.y = Math.floor(rutor[j] / W) + 0.5; d.mal = undefined; } // fåret hålls kvar på rutan, också utan att gå därifrån (steg 16.1.163)
         SIM.step(s, 5);
       }
       const doda = fa.filter(d => !s.tamdjur?.includes(d)).length;

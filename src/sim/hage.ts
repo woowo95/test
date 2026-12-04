@@ -20,6 +20,7 @@ import { BAR, FOREST } from './vag';
 import { tabortBuske } from './buskar';
 import { knows } from './teknik';
 import { isLight } from './tid';
+import { GANG } from './gang';
 import { STAKET, faltOf, faltRiktning, faltSite, harStaket, staketRutor } from './odling';
 import { getMap } from './karta';
 import { blocked } from './byggnad';
@@ -198,16 +199,17 @@ function stepBete(s: State, d: Tamdjur, dt: number) {
   if (d.fahus !== undefined) return; // i fähuset i istiden betar djuret inte utan äter hö (steg 9.8.9, slatter.ts)
   if (spand(s, d.id)) return; // dragdjuret drar släden (steg 10.10.3)
   let h = hageById(s, d.hage);
-  if (h && !(d.x >= h.x && d.x < h.x + h.w && d.y >= h.y && d.y < h.y + h.h)) { d.x = h.x + h.w / 2; d.y = h.y + h.h / 2; } // efter turen går dragdjuret tillbaka in i sin hage
+  if (h && !(d.x >= h.x && d.x < h.x + h.w && d.y >= h.y && d.y < h.y + h.h)) { d.x = h.x + h.w / 2; d.y = h.y + h.h / 2; d.mal = undefined; } // efter turen går dragdjuret tillbaka in i sin hage
   if (h && !hageHel(s, h) && chansPer(s, HAGE.rymma, 3600, dt, 'tamdjur')) {
     const hal = hageKant(s, h).find(i => !harStaket(s, i))!, hx = hal % W, hy = Math.floor(hal / W);
     const ux = Math.sign(hx - (h.x + h.w / 2)), uy = Math.sign(hy - (h.y + h.h / 2));
-    d.hage = undefined; d.x = hx + 0.5 + ux * 2; d.y = hy + 0.5 + uy * 2; h = undefined;
+    d.hage = undefined; d.x = hx + 0.5 + ux * 2; d.y = hy + 0.5 + uy * 2; d.mal = undefined; h = undefined;
     count(s, 'tamRymde');
     const q = d.agare !== undefined ? byId(s, d.agare) : undefined;
     log(s, `${q ? `${gen(q.name)}` : 'Byns'} ${tamArt(d.art).ord[1]} rymde genom ett hål i hagens staket.`, 'world', q ? [q.id] : []);
   }
-  if (d.hunger < HAGE.bettMin) return;
+  if (!isLight(s.now)) return; // på natten ligger djuret still (steg 16.1.163)
+  if (d.hunger < HAGE.bettMin) { if (!d.mal && chansPer(s, TAM.strova, 3600, dt, 'tamdjur')) d.mal = stroval(s, d, h); return; } // ett mätt djur strövar
   let rs: number[];
   if (h) rs = hageRutor(h);
   else {
@@ -215,21 +217,55 @@ function stepBete(s: State, d: Tamdjur, dt: number) {
     const cx = Math.floor(d.x), cy = Math.floor(d.y);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(cx + dx, cy + dy) && cy + dy < H) rs.push((cy + dy) * W + cx + dx);
   }
-  const b = betesRuta(s, d, rs), g = groundOf(s);
+  const b = betesRuta(s, d, rs);
   if (!b) {
-    if (!h) { // inget att äta här: djuret strövar vidare, mot byn om det kommit för långt bort
-      const m = bynsMitt(s), langt = Math.hypot(d.x - m.x, d.y - m.y) > HAGE.fri;
-      const v = rnd(s, 'tamdjur') * Math.PI * 2, nx = langt ? d.x + Math.sign(m.x - d.x) : d.x + Math.round(Math.cos(v)), ny = langt ? d.y + Math.sign(m.y - d.y) : d.y + Math.round(Math.sin(v));
-      if (inMap(Math.floor(nx), Math.floor(ny)) && !blocked(s, nx, ny)) { d.x = nx; d.y = ny; } // inte ut i vattnet eller in i en vägg
-    }
+    if (!h) { const m = loståg(s, d, 1); if (m) d.mal = m; } // inget att äta här: djuret strövar vidare en ruta, mot byn om det kommit för långt bort
     return;
   }
-  // ett större djur blir hungrigt fortare och tar större tuggor av gräset (ater, steg 10.10.1): kon betar av hagen dubbelt så fort
-  const at = tamArt(d.art).ater;
-  if (b.slag === 'buske') { tabortBuske(g, b.i); d.hunger = Math.max(0, d.hunger - HAGE.buskMat); count(s, 'betadeBuskar'); }
-  else if (b.slag === 'trad') { g.trees[b.i] = 0; d.hunger = Math.max(0, d.hunger - HAGE.tradMat); count(s, 'betadeTrad'); }
-  else { g.cover[b.i] = Math.max(0, g.cover[b.i] - HAGE.bett * at); d.hunger = Math.max(0, d.hunger - HAGE.grasMat * at); count(s, 'betadeGras'); }
-  d.x = b.i % W + 0.5; d.y = Math.floor(b.i / W) + 0.5;
+  d.mal = { x: b.i % W + 0.5, y: Math.floor(b.i / W) + 0.5, i: b.i, slag: b.slag }; // djuret går dit och äter när det kommit fram (betesdjurSteg)
+}
+// rutan ett mätt djur strövar till: i hagen inom TAM.strovR rutor, helst med gräs (det bästa av några); ett löst djur bland rutorna
+// omkring sig, och mot byn när det kommit längre bort än HAGE.fri
+function stroval(s: State, d: Tamdjur, h: Hage | undefined) {
+  if (!h) return loståg(s, d, TAM.strovR);
+  const g = groundOf(s), t = getMap(s.seed).tiles, r = TAM.strovR;
+  let bi = -1, bc = -1;
+  for (let k = 0; k < 4; k++) {
+    const x = Math.floor(d.x) + Math.round((rnd(s, 'tamdjur') * 2 - 1) * r), y = Math.floor(d.y) + Math.round((rnd(s, 'tamdjur') * 2 - 1) * r);
+    if (x < h.x || x >= h.x + h.w || y < h.y || y >= h.y + h.h) continue;
+    const i = y * W + x;
+    if (t[i] === T.Vatten || blocked(s, x + 0.5, y + 0.5)) continue;
+    if (g.cover[i] > bc) { bc = g.cover[i]; bi = i; }
+  }
+  return bi >= 0 ? { x: bi % W + 0.5, y: Math.floor(bi / W) + 0.5 } : undefined;
+}
+function loståg(s: State, d: Tamdjur, r: number) {
+  const m = bynsMitt(s), langt = Math.hypot(d.x - m.x, d.y - m.y) > HAGE.fri;
+  const v = rnd(s, 'tamdjur') * Math.PI * 2, n = langt ? 1 : 1 + Math.floor(rnd(s, 'tamdjur') * r);
+  const nx = langt ? d.x + Math.sign(m.x - d.x) * r : d.x + Math.round(Math.cos(v) * n), ny = langt ? d.y + Math.sign(m.y - d.y) * r : d.y + Math.round(Math.sin(v) * n);
+  return inMap(Math.floor(nx), Math.floor(ny)) && Math.floor(ny) < H && !blocked(s, nx, ny) ? { x: nx, y: ny } : undefined; // inte ut i vattnet eller in i en vägg
+}
+// djuret äter på betesrutan b: ett större djur blir hungrigt fortare och tar större tuggor av gräset (ater, steg 10.10.1)
+function bet(s: State, d: Tamdjur, b: { i: number; slag: 'buske' | 'trad' | 'gras' }) {
+  const at = tamArt(d.art).ater, g = groundOf(s);
+  if (b.slag === 'buske') { if (!g.buske?.[b.i]) return; tabortBuske(g, b.i); d.hunger = Math.max(0, d.hunger - HAGE.buskMat); count(s, 'betadeBuskar'); }
+  else if (b.slag === 'trad') { if (!(g.trees[b.i] > 0 && g.trees[b.i] < FOREST)) return; g.trees[b.i] = 0; d.hunger = Math.max(0, d.hunger - HAGE.tradMat); count(s, 'betadeTrad'); }
+  else { if (g.cover[b.i] <= BAR) return; g.cover[b.i] = Math.max(0, g.cover[b.i] - HAGE.bett * at); d.hunger = Math.max(0, d.hunger - HAGE.grasMat * at); count(s, 'betadeGras'); } // en annan hann före: djuret väljer en ny ruta nästa timme
+}
+// varje slag (TAKTER betesdjuren): djuren som är på väg går mot sitt mål i TAM.betesFart av gångfarten, och äter när de kommit fram.
+// I fähuset, framför släden och på natten står djuret still; målet ligger alltid i djurets hage, så det går rakt dit
+export function betesdjurSteg(s: State, dt: number) {
+  if (!isLight(s.now)) return;
+  for (const d of betesdjurOf(s)) {
+    const m = d.mal;
+    if (!m) continue;
+    const h = hageById(s, d.hage);
+    if (d.fahus !== undefined || spand(s, d.id) || (h && !(m.x >= h.x && m.x < h.x + h.w && m.y >= h.y && m.y < h.y + h.h))) { d.mal = undefined; continue; }
+    const dx = m.x - d.x, dy = m.y - d.y, dd = Math.hypot(dx, dy), steg = TAM.betesFart * GANG.fart * dt;
+    if (dd > steg) { d.x += dx / dd * steg; d.y += dy / dd * steg; continue; }
+    d.x = m.x; d.y = m.y; d.mal = undefined;
+    if (m.slag && m.i !== undefined) bet(s, d, { i: m.i, slag: m.slag });
+  }
 }
 
 // ---------- valla: leda djuren med rep till en hage ----------
@@ -270,7 +306,7 @@ export function vallaKlar(s: State, p: Person, ref?: number) {
   if (!h) return;
   const rs = hageRutor(h);
   const fria = rs.filter(i => !blocked(s, i % W + 0.5, Math.floor(i / W) + 0.5)), plats = fria.length ? fria : rs; // inte i ett träd eller en vägg
-  for (const q of fl) { const i = plats[Math.floor(rnd(s, 'tamdjur') * plats.length)]; q.hage = h.id; q.x = i % W + 0.5; q.y = Math.floor(i / W) + 0.5; }
+  for (const q of fl) { const i = plats[Math.floor(rnd(s, 'tamdjur') * plats.length)]; q.hage = h.id; q.x = i % W + 0.5; q.y = Math.floor(i / W) + 0.5; q.mal = undefined; }
   ovaArbete(s, p, 'valla', HAGE.vallaMin); gjort(s, p, 'vallat'); count(s, 'vallat', fl.length);
   if (fl.length > 1) count(s, 'vallatMedHund');
   if (fran && forstaGang(s, 'hageFlytt')) log(s, `${p.name} flyttade ${fl.length > 1 ? 'djuren med hundens hjälp' : tamArt(d.art).ord[3]} till en ny hage, och den gamla fick växa igen.`, 'world', [p.id]);
