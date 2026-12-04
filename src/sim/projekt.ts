@@ -551,6 +551,9 @@ export function hamtas(m: string): { act: Act; leta?: true } | undefined {
   const sk = SAKER[m]?.skaffa, a = sk?.act ? ACTS[sk.act as Act]?.arbete : undefined;
   return a ? { act: a as Act, leta: sk!.sallsynt ? true : undefined } : undefined;
 }
+// det som är på väg av det arbetet act ger (steg 16.2.7): de andra levande som gör det just nu, vad de än hämtar, och det fällda
+// djuret ur som väntar på slakt
+export const paVagAv = (s: State, p: Person, act: Act, ur: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.act === act ? 1 : 0), 0) + Math.floor(amountOf(s, ur) + 1e-9);
 // det som saknas ärver nivån och värdet (steg 6.2.19): ett redskap eller material som självt är ett projekt (yxan, kniven,
 // virket, repet) görs, och saknas något till det i sin tur går man ett steg till; ett material som hämtas blir sak
 export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): { u?: Uppgift; sak?: string } | undefined {
@@ -569,9 +572,9 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
       const art = DJURARTER.find(d => d.sak === ka.ur), st = stationSomFattas(s, art?.act ?? 'slakta') ?? (art?.kniv && freeTools(s, p, 'kniv') < 1 ? 'kniv' : undefined);
       if (st) return PROJEKT[st] && djup < 2 ? arv(s, p, st, f, djup + 1) : undefined;
     }
-    // det som är på väg räknas i antal, som virket (steg 12.1.220): det som fattas minus ett per jägare som redan är ute och djuret som väntar på slakt
-    const ute = living(s).reduce((n, q) => n + (q !== p && q.task?.act === ka.act && q.task.hamtar === m ? 1 : 0), 0);
-    if (Math.max(1, s.projektSaknar?.[m]?.n ?? 0) - ute - ligger < 1) return undefined;
+    // det som är på väg räknas i antal, som virket (steg 12.1.220): det som fattas minus ett per jägare som redan är ute, vad hen än
+    // jagar efter (den som jagar efter mat bär också hem skinn och ben, steg 16.2.7), och djuret som väntar på slakt
+    if (Math.max(1, s.projektSaknar?.[m]?.n ?? 0) - paVagAv(s, p, ka.act, ka.ur) < 1) return undefined;
   }
   return hamtas(m) ? { sak: m } : undefined;
 }

@@ -122,3 +122,22 @@ SCENARIER.harbestand = {
     ];
   },
 };
+
+SCENARIER.jaktpavag = {
+  text: 'Steg 16.2.7: det som är på väg räknas för alla jägare. Den som jagar efter mat bär också hem skinn och ben, så projektets arv (arv i projekt.ts) skickar ingen extra jägare efter skinnet när någon annan redan jagar. När ingen annan jagar och inget vilt ligger blir skinnet något att hämta',
+  kor: () => {
+    const s = testBy(10); klockan(s, 10);
+    SIM.setAmount(s, 'vilt', 0);
+    s.projektSaknar = { skinn: { beh: 1, n: 1, b: 1 } };
+    const folk = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen), [p, q] = folk, f = { kyla: false, gras: 0 };
+    for (const r of living(s)) r.task = undefined;
+    const ingen = SIM.arv(s, p, 'skinn', f);
+    q.task = { act: 'jakt', phase: 'go', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0 }; // jagar efter mat: inget hamtar
+    const annan = SIM.arv(s, p, 'skinn', f);
+    return [
+      [`när ingen annan jagar och inget vilt ligger blir skinnet något att hämta (${JSON.stringify(ingen)})`, ingen?.sak === 'skinn'],
+      [`när en annan bybo jagar efter mat skickas ingen till (${JSON.stringify(annan)})`, annan === undefined],
+      ['paVagAv räknar den andra jägaren', SIM.paVagAv(s, p, 'jakt', 'vilt') === 1],
+    ];
+  },
+};
