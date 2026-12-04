@@ -18,6 +18,7 @@ export interface TankeDef<A = {}> {
   v?: number; // styrkan: saknas den kommer den från systemets balanstal vid anropet
   tid?: number; // hur länge tanken sitter i (ms); saknas den kommer den vid anropet
   nar: string; // händelsen som ger tanken
+  grupp?: string; // tankar av samma slag (steg 16.1.176): raden själv om inget står. Tankarna i en grupp läggs inte ihop fullt (moodOf i humor.ts)
 }
 const rad = <A = {}>(d: TankeDef<A>) => d;
 export const PYNT_TANKE = 'Trivs med sitt pynt';
@@ -106,9 +107,9 @@ export const TANKAR = {
   smapratTrogt: rad({ text: (a: { namn: string }) => `Småpratet med ${a.namn} gick trögt`, nar: 'pratet vid handlarens filt gick dåligt (handel.ts)' }),
   tomhant: rad({ text: (a: { namn: string }) => `Gick tomhänt från ${a.namn}`, nar: 'fick inget byte hos handlaren (handel.ts)' }),
   // ---- samtal och relationer
-  gralade: rad({ text: (a: { namn: string }) => `Grälade med ${a.namn}`, nar: 'den som började grälet (samtal.ts)' }),
+  gralade: rad({ text: (a: { namn: string }) => `Grälade med ${a.namn}`, nar: 'den som började grälet (samtal.ts)', grupp: 'gral' }),
   gratGral: rad({ text: 'Grät efter ett gräl', nar: 'ett litet barn i ett gräl som skulle bli slagsmål; styrkan och tiden i SLAGSMAL (kartstrid.ts, steg 12.1.47)' }),
-  gralAndra: rad({ text: (a: { namn: string }) => `Grälade med ${a.namn}`, nar: 'den andra i grälet (samtal.ts)' }),
+  gralAndra: rad({ text: (a: { namn: string }) => `Grälade med ${a.namn}`, nar: 'den andra i grälet (samtal.ts)', grupp: 'gral' }),
   troststes: rad({ text: (a: { namn: string }) => `Tröstades av ${a.namn}`, nar: 'ett tröstande samtal (samtal.ts)' }),
   skilda: rad({ text: (a: { ord: string; namn: string }) => `${a.ord} ${a.namn}`, nar: 'skilsmässa eller gick skilda vägar (samtal.ts)' }),
   gifte: rad({ text: (a: { namn: string }) => `Gifte sig med ${a.namn}`, v: 0.15, tid: DAY, nar: 'giftermålet (relationer.ts)' }),
@@ -262,6 +263,8 @@ export interface TankeVal { v?: number; f?: number; tid?: number }
 type Args<K extends TankeId> = {} extends ArgOf<K> ? [x?: TankeVal] : [x: ArgOf<K> & TankeVal];
 
 // texten till en tanke (för att leta upp den i p.thoughts)
+// gruppen tanken t hör till (steg 16.1.176): radens grupp, annars raden, och en tanke utan rad sin text
+export const tankeGrupp = (t: { text: string; k?: string }) => { const k = tankeNyckel(t); return k ? (TANKAR[k] as TankeDef<any>).grupp ?? k : t.text; };
 export function tankeText<K extends TankeId>(k: K, ...[x]: Args<K>): string {
   const t = (TANKAR[k] as TankeDef<any>).text;
   return typeof t === 'string' ? t : t(x);

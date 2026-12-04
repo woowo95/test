@@ -2081,12 +2081,13 @@ SCENARIER.tankestapel = {
     SIM.tanke(p, 'gralade', nu, { namn: namn[0], v: -0.1, tid: 24 * HOUR }); const en = utan - humor();
     for (const n of namn.slice(1)) SIM.tanke(p, 'gralAndra', nu, { namn: n, v: -0.1, tid: 24 * HOUR });
     const tio = utan - humor();
-    SIM.tanke(p, 'fryser', nu); const fryser = utan - tio - humor();
+    SIM.tanke(p, 'fryser', nu);
     const delar: { namn: string; v: number }[] = []; SIM.moodOf(p, nu, delar);
+    const fryser = -(delar.find(d => d.namn === SIM.tankeText('fryser'))?.v ?? 0);
     const gral = delar.filter(d => d.namn.startsWith('Grälade')).map(d => d.v);
     return [
       [`tio gräl drar humöret ${tio.toFixed(3)}, en ${en.toFixed(3)}: högst dubbelt så mycket`, en > 0 && tio <= 2 * en + 1e-9 && tio > en],
-      [`en tanke av ett annat slag (Fryser) räknas fullt (${fryser.toFixed(3)} av ${(-SIM.TANKAR.fryser.v!).toFixed(3)})`, Math.abs(fryser + SIM.TANKAR.fryser.v!) < 1e-9],
+      [`en tanke av ett annat slag (Fryser) räknas fullt i summan (${fryser.toFixed(3)} av ${(-SIM.TANKAR.fryser.v!).toFixed(3)})`, Math.abs(fryser + SIM.TANKAR.fryser.v!) < 1e-9],
       [`rutan visar varje gräl med den del det ger (${gral.map(v => v.toFixed(3)).join(' ')})`, gral.length === 10 && Math.abs(gral[0] + 0.1) < 1e-9 && Math.abs(gral[1] + 0.05) < 1e-9],
     ];
   },
@@ -2122,7 +2123,7 @@ SCENARIER.humorgral = {
     for (let i = 0; i < N; i++) {
       a.thoughts = []; a.hunger = 0.5; a.rest = 0.5; a.social = 0.5; a.forv = undefined; a.angr = undefined;
       // humöret 0,1: en tanke som drar ner det dit
-      SIM.tanke(a, 'svalter', s.now, { v: 0 }); a.thoughts = [{ text: 'Mår uselt', v: SIM.HUMOR.mjuk * Math.log(0.1 / SIM.HUMOR.mjuk) + SIM.HUMOR.mjuk - SIM.HUMOR.bas, until: s.now + HOUR }];
+      a.thoughts = [{ text: 'Mår uselt', v: SIM.HUMOR.mjuk * Math.log(0.1 / SIM.HUMOR.mjuk) + SIM.HUMOR.mjuk - SIM.HUMOR.bas, until: s.now + HOUR }];
       r.op = 50; r.rom = 0;
       const ev: SIM.TalkEvent[] = [];
       SIM.converse(s, a, [b], ev);

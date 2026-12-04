@@ -54,6 +54,7 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 export const HUMOR = balans('humor', {
   leksakRisk: 0.7, // så stor del av risken för utbrott har ett barn när byn har en leksak (steg 7.5.4)
   bas: 0.55, // grundhumöret
+  samma: 0.5, // tankar av samma slag (steg 16.1.176): den andra i en grupp drar humöret så här stor del av den första, den tredje samma² ...
   hungerLag: 0.2, hungerMinus: 0.2, // hungern under 0,2 drar ner humöret med 0,2 ...
   hungerHog: 0.6, hungerPlus: 0.05, // ... och över 0,6 upp 0,05
   viloLag: 0.2, viloMinus: 0.12,
@@ -326,7 +327,10 @@ export function moodOf(p: Person, now: number, ut?: { namn: string; v: number; t
     if (Math.abs(r) >= HUMOR.visa) del(r > 0 ? 'Rikare än förut' : 'Fattigare än förut', r);
     if (Math.abs(v) >= HUMOR.visa) del(v < 0 ? 'Van vid mer' : 'Van vid lite', v);
   }
-  for (const t of p.thoughts) if (t.until > now) del(t.text, t.v, t.until);
+  // tankarna i en grupp (tankeGrupp) räknas från den starkaste, med vikten samma upphöjt till platsen; glada och ledsna var för sig (steg 16.1.176)
+  const grupper = new Map<string, { text: string; v: number; until: number }[]>();
+  for (const t of p.thoughts) if (t.until > now) { const g = `${tankeGrupp(t)}|${t.v >= 0 ? '+' : '-'}`; let l = grupper.get(g); if (!l) grupper.set(g, l = []); l.push(t); }
+  for (const l of grupper.values()) { l.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)); l.forEach((t, i) => del(t.text, t.v * HUMOR.samma ** i, t.until)); }
   for (const a of p.angr ?? []) del(angerText(p, a), -a.v); // skulden (steg 10.8.1)
   return clamp(m, 0, 1);
 }
@@ -360,5 +364,5 @@ export function stepHumor(s: State, dt = 3600) {
 satHumor(moodOf); // personens händelser minns humöret (steg 9.2.108)
 import { RUS, kanSupa, rusAv, supa } from './rus';
 import { angerText, angerTim, angra } from './skuld';
-import { tanke } from './tankar';
+import { tanke, tankeGrupp } from './tankar';
 import { radKrok } from './radtal';
