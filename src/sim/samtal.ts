@@ -21,7 +21,7 @@ import { tankePa } from './teknik';
 import { lonTankbar } from './lon';
 import { BERATT, loggBer, samtalAmne, samtalBorjar } from './berattelser';
 import { ganger } from './ord';
-import { predika } from './religion';
+import { predika, skalaV, troOf } from './religion';
 import { tystISporten } from './sport';
 
 // ---------- balanstal (regel 8) ----------
@@ -52,6 +52,8 @@ export const SAMTAL = balans('samtal', {
   // försonas med chansen empatin / forsonEmpati. Varje slag och varje gång den ena talat illa om den andra drar forsonMinne från ut.
   // Går det bra stiger relationen vForson · (ut + like) + forsonOp och båda får tanken Blev sams med; annars blir det ett gräl
   vForson: 3, forsonHumor: 0.45, forsonTim: 2, forsonEmpati: 40, forsonMinne: 0.3, forsonOp: 10, forsonTanke: 0.06, forsonTankeTim: 6,
+  forsonSed: 0.5, // chansen gånger 1 − forsonSed × seden Fejd–Förlikning (fejd, −1 till 1) (steg 16.1.181) ...
+  forsonTro: 0.5, // ... och gånger 1 + forsonTro för den vars tro står över 70 på skalan förlåta
   humorGralDel: 0.4, // ett gräl som bara kom av humöret (inte av relationen, en rival eller ärkefienden) sänker relationen så här stor del (steg 16.1.178)
   gralAgg: 0.5, // chanserna att gräla gånger 1 + gralAgg × (aggressionen − 10) / 10, minst gralAggMin (steg 3.7.6)
   gralAggMin: 0.3,
@@ -200,7 +202,8 @@ export interface TalkEvent { a: number; b: number; kind: Samtalsslag; good: bool
 export function forsonChans(s: State, a: Person, b: Person, r: Rel, mood = moodOf(a, s.now)) {
   if (r.op >= REL.osams || mood <= SAMTAL.forsonHumor || moodOf(b, s.now) <= SAMTAL.forsonHumor) return 0;
   if (r.gralT !== undefined && s.now - r.gralT < SAMTAL.forsonTim * HOUR) return 0;
-  return stat(a, 'empati', s.now) / SAMTAL.forsonEmpati;
+  const tr = troOf(s, a.tro), forlat = tr && (skalaV(tr, 'forlat') ?? 0) > 70;
+  return stat(a, 'empati', s.now) / SAMTAL.forsonEmpati * Math.max(0, 1 - SAMTAL.forsonSed * clamp(s.seder?.v.fejd ?? 0, -1, 1)) * (forlat ? 1 + SAMTAL.forsonTro : 1);
 }
 export function converse(s: State, a: Person, others: Person[], events?: TalkEvent[]): Person | undefined {
   const now = s.now;
