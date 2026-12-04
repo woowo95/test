@@ -2138,3 +2138,90 @@ SCENARIER.humorgral = {
     ];
   },
 };
+
+SCENARIER.botten = {
+  text: 'Steg 16.1.179: en vuxen med humöret 0 och inga behov får ett utbrott av grad 4 eller högre inom två timmar (30 dygn i spelet) i nio av tio försök med olika slump, och rasera river en möbel i rummet där hen är',
+  kor: () => {
+    const usel = (q: SIM.Person, nu: number) => { q.thoughts = [{ text: 'Mår uselt', v: -2, until: nu + SIM.DAY }]; q.hunger = 0.5; q.rest = 0.5; q.social = 0.5; q.forv = undefined; q.angr = undefined; };
+    // utbrottet: tio byar, en vuxen i varje med humöret 0
+    let hog = 0; const grader: string[] = [];
+    for (let seed = 1; seed <= 10; seed++) {
+      const u = createState(seed, START); klockan(u, 10);
+      const r = living(u).find(x => SIM.ageOf(x, u.now) >= SIM.ALDER.vuxen)!;
+      r.pot.empati = 10; r.pot.aggression = 10; r.ubr = undefined; r.utb = undefined; usel(r, u.now);
+      let g = 0;
+      for (let h = 0; h < 2 && !g; h++) {
+        SIM.utbrottRisk(u, r, true, 3600);
+        if (!living(u).includes(r)) g = 4; // flyttade ut (grad 4)
+        else if (r.ubr) g = (SIM.UTBROTT as Record<string, { grad: number }>)[(r.ubr as { k: string }).k].grad;
+      }
+      grader.push(String(g)); if (g >= 4) hog++;
+    }
+    const humor0 = (() => { const u = createState(1, START), r = living(u)[0]; usel(r, u.now); return SIM.moodOf(r, u.now); })();
+    // rasera: ett bord i ett rum, och den som mår uselt står bredvid
+    const s = createState(6, START); klockan(s, 10); const hus = medHus(s);
+    const fri = (x: number, y: number) => !!SIM.roomAt(s, x, y) && !SIM.stationAt(s, x, y) && !SIM.blocked(s, x + 0.5, y + 0.5);
+    let at: { x: number; y: number } | undefined, rum = 0;
+    if (hus) for (let y = hus.y; y < hus.y + hus.h; y++) for (let x = hus.x; x < hus.x + hus.w; x++) { if (SIM.roomAt(s, x, y)) rum++; if (!at && fri(x, y) && fri(x + 1, y) && fri(x, y + 1) && fri(x + 1, y + 1)) at = { x, y }; }
+    let rivet = false, iRum = false, namn = at ? '' : `ingen golvruta (hus ${!!hus}, ${rum} rutor under tak)`;
+    if (at) {
+      const bord = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bord', x: at.x, y: at.y, kvar: 0, inne: 1 } as SIM.Station;
+      (s.stationer ??= []).push(bord); SIM.touch(s);
+      const p = living(s).find(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen)!, v = SIM.vidStation(bord);
+      p.x = v.x; p.y = v.y; p.task = undefined; usel(p, s.now);
+      iRum = !!SIM.roomAt(s, Math.floor(p.x), Math.floor(p.y));
+      const valt = SIM.utbStation(s, p); namn = valt ? valt.k : 'ingen';
+      p.ubr = { k: 'rasera', t: s.now };
+      korTills(s, () => !SIM.stationerOf(s).includes(bord), 2 * 3600, () => usel(p, s.now));
+      rivet = !SIM.stationerOf(s).includes(bord);
+    }
+    return [
+      [`humöret är ${humor0.toFixed(3)}`, humor0 < 0.01],
+      [`utbrott av grad 4 eller högre inom två timmar i ${hog} av 10 byar (graderna ${grader.join(' ')})`, hog >= 9],
+      [`den som mår uselt står i ett rum (${iRum}) och väljer att slå sönder ${namn}`, iRum && namn === 'bord'],
+      [`bordet i rummet är sönderslaget inom två timmar`, rivet],
+    ];
+  },
+};
+
+// två vuxna utan släktskap och utan att vara ett par i by seed, osams på -60 och på gott humör; slag = gånger de slagits.
+// Spelet går i tolv timmar (180 dygn i spelet), och svaret är om de kommit över -25 och hur många gånger de försonats
+function osamsPar(seed: number, slag: number, fejd?: number) {
+  const s = createState(seed, START); klockan(s, 8);
+  if (fejd !== undefined) s.seder.v.fejd = fejd;
+  const vuxna = living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen);
+  let a: SIM.Person | undefined, b: SIM.Person | undefined;
+  for (const x of vuxna) for (const y of vuxna) if (!a && x !== y && x.partner !== y.id && !SIM.isKin(x, y)) { a = x; b = y; }
+  if (!a || !b) return { ok: false, ggr: 0, fanns: false };
+  const r = SIM.getRel(s, a, b); r.op = -60; r.gralT = s.now - 3 * HOUR; if (slag) (r.minns ??= {}).slag = slag;
+  const glad = () => { for (const q of [a!, b!]) if (!q.thoughts.some(t => t.text === 'Gott humör')) q.thoughts.push({ text: 'Gott humör', v: 0.2, until: s.now + 12 * HOUR }); };
+  glad();
+  let ok = false;
+  kor(s, 12, () => { glad(); if (r.op > -25) ok = true; });
+  return { ok, ggr: r.minns?.forson ?? 0, fanns: true };
+}
+
+SCENARIER.forsoning = {
+  text: 'Steg 16.1.180: två vuxna på -60 med gott humör och inget gräl på tre timmar kommer över -25 inom tolv timmar (180 dygn i spelet) i de flesta försöken, och två som slagits nyligen gör det mer sällan',
+  kor: () => {
+    const fria = [1, 2, 3, 4, 5].map(seed => osamsPar(seed, 0)), slagna = [1, 2, 3, 4, 5].map(seed => osamsPar(seed, 3));
+    const nf = fria.filter(x => x.ok).length, ns = slagna.filter(x => x.ok).length;
+    const gf = fria.reduce((a, x) => a + x.ggr, 0), gs = slagna.reduce((a, x) => a + x.ggr, 0);
+    return [
+      [`paren finns i alla byar`, fria.every(x => x.fanns)],
+      [`de osams kommer över -25 i ${nf} av 5 byar (försonades ${gf} gånger)`, nf >= 3],
+      [`de som slagits tre gånger gör det i ${ns} av 5 (försonades ${gs} gånger), mer sällan`, ns < nf || (ns === nf && gs < gf)],
+    ];
+  },
+};
+
+SCENARIER.forsonsed = {
+  text: 'Steg 16.1.181: samma par försonas oftare med seden åt Förlikning än åt Fejd',
+  kor: () => {
+    const forlik = [1, 2, 3, 4, 5].map(seed => osamsPar(seed, 0, -1)), fejd = [1, 2, 3, 4, 5].map(seed => osamsPar(seed, 0, 1));
+    const gf = forlik.reduce((a, x) => a + x.ggr, 0), ge = fejd.reduce((a, x) => a + x.ggr, 0);
+    return [
+      [`försoningar på tolv timmar i fem byar: ${gf} åt Förlikning, ${ge} åt Fejd`, gf > ge],
+    ];
+  },
+};

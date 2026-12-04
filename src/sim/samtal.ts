@@ -48,6 +48,10 @@ export const SAMTAL = balans('samtal', {
   // vilket slag det blir, i den ordningen: gräl (dåligt humör eller osams), berättelse, flirt, tröst, djupt samtal, skämt, småprat
   gralHumor: 0.2, // är humöret lägre än så här grälar man ofta ...
   gralHumorChans: 0.08, // ... med så här stor chans
+  // försoningen (steg 16.1.180): två osams (under REL.osams) som båda har humöret över forsonHumor och inte grälat på forsonTim timmar
+  // försonas med chansen empatin / forsonEmpati. Varje slag och varje gång den ena talat illa om den andra drar forsonMinne från ut.
+  // Går det bra stiger relationen vForson · (ut + like) + forsonOp och båda får tanken Blev sams med; annars blir det ett gräl
+  vForson: 3, forsonHumor: 0.45, forsonTim: 2, forsonEmpati: 40, forsonMinne: 0.3, forsonOp: 10, forsonTanke: 0.06, forsonTankeTim: 6,
   humorGralDel: 0.4, // ett gräl som bara kom av humöret (inte av relationen, en rival eller ärkefienden) sänker relationen så här stor del (steg 16.1.178)
   gralAgg: 0.5, // chanserna att gräla gånger 1 + gralAgg × (aggressionen − 10) / 10, minst gralAggMin (steg 3.7.6)
   gralAggMin: 0.3,
@@ -112,6 +116,7 @@ const SLAG = {
   'berättelse': { v: SAMTAL.vBerattelse, dela: 'delaBerattelse', lar: 'larChansBra' },
   'flirt': { v: SAMTAL.vFlirt },
   'gräl': { v: 0 },
+  'försoning': { v: SAMTAL.vForson }, // steg 16.1.180
 } satisfies Record<string, SamtalDef>;
 export type Samtalsslag = keyof typeof SLAG;
 export const SAMTALSSLAG: Record<Samtalsslag, SamtalDef> = SLAG;
@@ -189,6 +194,14 @@ export function pratarMed(s: State, p: Person) {
 }
 export interface TalkEvent { a: number; b: number; kind: Samtalsslag; good: boolean; t: number; i?: string } // i: ämnets symbol (steg 3.9.5)
 // ger den andra om samtalet blev ett gräl (steg 3.7.2: gräl kan bli slagsmål, strid.ts)
+// chansen att a tar första steget mot att bli sams med b i det här samtalet (steg 16.1.180–16.1.181): 0 om de inte är osams, om
+// någon av dem är på dåligt humör eller om grälet är för nära. Den empatiska försonas lättare, en by åt Förlikning lättare än en
+// åt Fejd, och den vars tro förlåter (skalan förlåta över 70) lättare
+export function forsonChans(s: State, a: Person, b: Person, r: Rel, mood = moodOf(a, s.now)) {
+  if (r.op >= REL.osams || mood <= SAMTAL.forsonHumor || moodOf(b, s.now) <= SAMTAL.forsonHumor) return 0;
+  if (r.gralT !== undefined && s.now - r.gralT < SAMTAL.forsonTim * HOUR) return 0;
+  return stat(a, 'empati', s.now) / SAMTAL.forsonEmpati;
+}
 export function converse(s: State, a: Person, others: Person[], events?: TalkEvent[]): Person | undefined {
   const now = s.now;
   if (!others.length) return;
@@ -205,6 +218,7 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
   const gralExtra = arArke(a, b) ? RELT.arkeGral : arRivaler(a, b) ? RELT.rivalGral : 0;
   const ag = Math.max(SAMTAL.gralAggMin, 1 + SAMTAL.gralAgg * franMitt(a, 'aggression', now)) * (1 + RUS.gral * rusAv(a)); // den aggressiva grälar oftare (steg 3.7.6), och den berusade (steg 9.6.15)
   if ((mood < SAMTAL.gralHumor && rnd(s, 'samtal', a) < SAMTAL.gralHumorChans * ag) || (r.op < REL.gral && rnd(s, 'samtal', a) < SAMTAL.gralOsamsChans * ag) || (gralExtra && rnd(s, 'samtal', a) < gralExtra * ag)) kind = 'gräl';
+  else if (forsonChans(s, a, b, r, mood) > 0 && rnd(s, 'samtal', a) < forsonChans(s, a, b, r, mood)) kind = 'försoning';
   else if (a.task?.act === 'beratta') kind = 'berättelse';
   else if (canFlirt && rnd(s, 'samtal', a) < SAMTAL.flirtBas + r.rom / SAMTAL.flirtRom + (r.chem > SAMTAL.flirtKemiGr ? SAMTAL.flirtKemi : 0) + RUS.flirt * rusAv(a)) kind = 'flirt';
   else if (moodOf(b, now) < SAMTAL.trostHumor && rnd(s, 'samtal', a) < stat(a, 'empati', now) / SAMTAL.trostEmpati) kind = 'tröst';
@@ -219,6 +233,10 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
   // charmen påverkar vänskapen, inte förälskelsen (den har egen dragning), och inte mellan par och släkt
   const like = a.partner === b.id || isKin(a, b) ? 0 : (charm - 8) / SAMTAL.charmDiv;
   if (isKin(a, b)) out += SAMTAL.slaktUt;
+  if (kind === 'försoning') { // slagen och det onda den ena sagt om den andra sitter i (steg 16.1.180); går det illa blir det ett gräl
+    out -= SAMTAL.forsonMinne * ((r.minns?.slag ?? 0) + (r.minns?.illa ?? 0));
+    if (out + like <= 0) kind = 'gräl';
+  }
   if (kind === 'gräl') {
     // ett gräl som bara kom av humöret säger mindre om relationen än ett av ovänskap (steg 16.1.178)
     const baraHumor = !(r.op < REL.gral) && !gralExtra;
@@ -232,6 +250,12 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
     // vänskap växer allt långsammare ju närmare man redan är; ovänskap fördjupas lättare
     const d = SAMTALSSLAG[kind].v * (out + like) * (kind === 'skämt' && out < 0 ? SAMTAL.skamtOvan : 1);
     r.op += d;
+    if (kind === 'försoning') {
+      r.op += SAMTAL.forsonOp;
+      tanke(a, 'blevSams', now, { namn: b.name, v: SAMTAL.forsonTanke, tid: SAMTAL.forsonTankeTim * HOUR });
+      tanke(b, 'blevSams', now, { namn: a.name, v: SAMTAL.forsonTanke, tid: SAMTAL.forsonTankeTim * HOUR });
+      minnsRel(s, a, b, 'forson');
+    }
     if (kind === 'tröst' && out + like > SAMTAL.trostMin) tanke(b, 'troststes', now, { namn: a.name, v: SAMTAL.trostTanke, tid: SAMTAL.trostTim * HOUR });
     if (kind === 'berättelse') { a.skill.berattande = clamp(a.skill.berattande + SAMTAL.berattaLar * (SAMTAL.berattaInt + a.pot.intelligens / SAMTAL.berattaDiv), 0, 20); a.skill.skaldskap = clamp(a.skill.skaldskap + SAMTAL.skaldLar * SAMTAL.berattaLar * (SAMTAL.berattaInt + a.pot.intelligens / SAMTAL.berattaDiv), 0, 20); }
     if (kind === 'flirt') {

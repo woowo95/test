@@ -110,6 +110,7 @@ export const TANKAR = {
   gralade: rad({ text: (a: { namn: string }) => `Grälade med ${a.namn}`, nar: 'den som började grälet (samtal.ts)', grupp: 'gral' }),
   gratGral: rad({ text: 'Grät efter ett gräl', nar: 'ett litet barn i ett gräl som skulle bli slagsmål; styrkan och tiden i SLAGSMAL (kartstrid.ts, steg 12.1.47)' }),
   gralAndra: rad({ text: (a: { namn: string }) => `Grälade med ${a.namn}`, nar: 'den andra i grälet (samtal.ts)', grupp: 'gral' }),
+  blevSams: rad({ text: (a: { namn: string }) => `Blev sams med ${a.namn}`, nar: 'försoningen i ett samtal; styrkan och tiden i SAMTAL (samtal.ts, steg 16.1.180)' }),
   troststes: rad({ text: (a: { namn: string }) => `Tröstades av ${a.namn}`, nar: 'ett tröstande samtal (samtal.ts)' }),
   skilda: rad({ text: (a: { ord: string; namn: string }) => `${a.ord} ${a.namn}`, nar: 'skilsmässa eller gick skilda vägar (samtal.ts)' }),
   gifte: rad({ text: (a: { namn: string }) => `Gifte sig med ${a.namn}`, v: 0.15, tid: DAY, nar: 'giftermålet (relationer.ts)' }),
