@@ -2,6 +2,7 @@ import { stationBrinner, FARGER, type FargId, HO, fallorAv, krukaBild, ljusSort,
 import { BESOK, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd } from '../sim';
 import { hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikoner';
 import { KARTBILDER } from '../kartbilder';
+import { type HogRam, hogRam } from './hogram';
 import { STUBBILDER } from '../stubbilder';
 import { ritaHus } from './husbild';
 import { morkIkon, smutsGrad, smutsIkon } from './slitbild';
@@ -47,23 +48,8 @@ export function sakVid(ik: Ikoner, k: string, x: number, y: number) {
 // saker med flera bilder som variationer (steg 6.6.1: styckdelen som lår och som hög): högen tar en efter rutan
 const VARIANTER: Record<string, string[]> = { vargdel: ['vargdel', 'vargdel2'], bjorndel: ['bjorndel', 'bjorndel2'] };
 const variant = (k: string, x: number, y: number) => { const v = VARIANTER[k]; return v ? v[(x * 31 + y * 17) % v.length] : k; };
-function kartHog(k: string, x0: number, y0: number, n: number) {
-  const b = KARTBILDER[k]!, kb = kartbild(k)!, hw = b.w >> 1, hh = b.h >> 1;
-  const forsk = [[0, 0], [Math.max(2, hw), -1], [-1, Math.max(2, hh)], [Math.max(2, hw) - 1, Math.max(2, hh) + 1]];
-  const bx = x0 + ((TS - b.w - (n > 1 ? hw : 0)) >> 1), by = y0 + ((TS - 3 - b.h - (n > 2 ? hh : 0)) >> 1);
-  forsk.slice(0, n).sort((a, c) => a[1] - c[1]).forEach(([dx, dy]) => pileIcons.add(kb, bx + dx, by + dy, 1));
-}
-// stackarna (steg 9.2.40, Björns val i steg 9.9.1: en tät hög): en sak ensam, tre om varandra i en triangel och sex i en pyramid, med
-// den bakersta först. Är bilden för bred för att tre eller sex ska rymmas på rutan ritas högen som förut (kartHog)
-function tatHog(k: string, x0: number, y0: number, n: 1 | 3 | 6) {
-  const b = KARTBILDER[k]!, kb = kartbild(k)!, w = b.w, h = b.h;
-  const pos = n === 1 ? [[0, 0]] : n === 3 ? [[0, 0], [w * 0.6, 0], [w * 0.3, -h * 0.5]] : [[0, 0], [w * 0.6, 0], [w * 1.2, 0], [w * 0.3, -h * 0.5], [w * 0.9, -h * 0.5], [w * 0.6, -h]];
-  const p = pos.map(([dx, dy]) => [Math.round(dx), Math.round(dy)]), bred = Math.max(...p.map(q => q[0])) + w, hog = h - Math.min(...p.map(q => q[1]));
-  if (bred > TS || hog > TS - 3) return false;
-  const bx = x0 + ((TS - bred) >> 1), by = y0 + ((TS - 3 - hog) >> 1) - Math.min(...p.map(q => q[1]));
-  p.sort((a, c) => a[1] - c[1]).forEach(([dx, dy]) => pileIcons.add(kb, bx + dx, by + dy, 1));
-  return true;
-}
+// högen ritas efter sin ram (hogRam i hogram.ts, steg 16.1.167): den ryms i rutan
+function ritaHog(r: HogRam, x0: number, y0: number) { const kb = kartbild(r.bild)!; for (const [dx, dy] of r.pos) pileIcons.add(kb, x0 + dx, y0 + dy, 1); }
 function drawPile(pl: Pile, t: number) {
   const x0 = pl.x * TS, y0 = pl.y * TS, f = Math.min(1, pl.n / pl.max);
   const hogGlans = () => { if ((pl.q ?? 0) >= MASTERVERK) glans(x0 + 12, y0 + 3, t, pl.id ?? 0, pl.q === PERFEKT); }; // mästerverkets glans
@@ -90,11 +76,10 @@ function drawPile(pl: Pile, t: number) {
   }
   const n = clamp(Math.ceil(f * 4), 1, 4);
   // en, några eller många (steg 9.2.40): har saken en egen bild för några eller många i bildstilen ritas den en gång, annars som förut
-  const mangd = pl.max === 1 || kartbildEnsam(pl.k) ? '' : f > 2 / 3 ? '_manga' : f > 1 / 3 ? '_nagra' : '';
-  if (mangd && KARTBILDER[pl.k + mangd]) { kartHog(pl.k + mangd, x0, y0, 1); hogGlans(); return; }
+  // en, några eller många (steg 9.2.40), i en hög som ryms i rutan (steg 16.1.167)
   if (kartbild(pl.k)) {
-    const hogK = pl.blot && KARTBILDER.ved_blot ? 'ved_blot' : variant(pl.k, pl.x, pl.y), ensamBild = pl.max === 1 || kartbildEnsam(pl.k);
-    if (ensamBild || !tatHog(hogK, x0, y0, f > 2 / 3 ? 6 : f > 1 / 3 ? 3 : 1)) kartHog(hogK, x0, y0, ensamBild ? 1 : n);
+    const hogK = pl.blot && KARTBILDER.ved_blot ? 'ved_blot' : variant(pl.k, pl.x, pl.y), r = hogRam(pl.k, f, pl.max === 1 || kartbildEnsam(pl.k), hogK);
+    if (r) ritaHog(r, x0, y0);
     if (YTA_BEH[pl.k]) yta();
     hogGlans();
     return;
@@ -109,7 +94,7 @@ const KRUKA_VUXEN = 0.5;
 // växten i krukan (steg 10.7.2, platshållare): stjälkar upp från kanten och, när den vuxit, röllekans vita blomkorgar.
 // KRUKKANT = raden i krukans bild där kanten är
 const KRUKKANT: Record<string, number> = { lerkruka_hog: 1, lerkruka_liten: 6, lerkruka_mellan: 0, lerkruka_stor: 0 };
-// behållarens yta för vätskan: x, y, bredd och höjd från rutans hörn, efter var bilden ritas (ensam och kartHog i drawPile)
+// behållarens yta för vätskan: x, y, bredd och höjd från rutans hörn, efter var bilden ritas (ensam och hogRam i drawPile)
 const YTA_BEH: Record<string, [number, number, number, number]> = { lerkruka_liten: [6, 4, 4, 1], lerkruka_mellan: [4, -2, 6, 1], lerkruka_stor: [4, -2, 6, 1], naverask: [5, 2, 6, 1] };
 // blomman (steg 10.7.3) har gröna knoppar tills den blommar, och då gula och vita kronor
 function vaxtIKruka(cx: number, kant: number, v: number, blomma = false, blommar = false) {

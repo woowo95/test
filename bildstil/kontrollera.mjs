@@ -27,6 +27,18 @@ for (const r of res) {
   console.log(`⚠ ${r.id} (${r.namn}${r.slag?.length ? ', ' + r.slag.join(', ') : ''})`);
   for (const f of r.fel) console.log(`    ${f.version ? 'version ' + f.version + ': ' : ''}${f.kontroll}: ${f.text}`);
 }
+// högarna ryms i sin ruta (steg 16.1.167): en bild för några eller många, och spelets kartbild för en sak som ligger i högar
+// (stack över 1 i SAKER), får vara högst 16 × 16 punkter
+{
+  const rot = path.join(HAR, '..'), kb = fs.readFileSync(path.join(rot, 'src/kartbilder.ts'), 'utf8'), sk = fs.readFileSync(path.join(rot, 'src/sim/saker.ts'), 'utf8');
+  const stack = new Map([...sk.matchAll(/^  ([a-z_0-9]+): \{[^\n]*?\bstack: (\d+)/gm)].map(m => [m[1], +m[2]]));
+  for (const m of kb.matchAll(/"([a-z_0-9]+)":\{"sort":"[^"]*","w":(\d+),"h":(\d+)/g)) {
+    const [, id, w, h] = m, hog = /_(nagra|manga)$/.test(id) || (stack.get(id) ?? 1) > 1;
+    if (!hog || (+w <= 16 && +h <= 16) || ids.length && !ids.includes('bild:' + id)) continue;
+    antalFel++;
+    console.log(`⚠ bild:${id} (kartbild)\n    högen: ${w} × ${h} punkter, större än rutan (16 × 16); en hög ritas aldrig ut över grannrutorna`);
+  }
+}
 console.log(`${res.length} kort och bilder, ${antalFel} med fel.`);
 if (bilder) {
   fs.mkdirSync(UT, { recursive: true });

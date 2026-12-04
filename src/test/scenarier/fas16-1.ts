@@ -10,6 +10,8 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
+import { hogRam, ryms } from '../../ui/hogram';
+import { KARTBILDER } from '../../kartbilder';
 import { PAL } from '../../ikoner';
 import { GRAFER, axelTopp, grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
@@ -1757,6 +1759,26 @@ SCENARIER.marknadsliv = {
       [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
       [`ingen står på samma ruta mer än 20 minuter utom när hen sover (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
       [`medan marknaden är öppen är gästerna inom radien de flesta timmarna (${inom} av ${prov})`, prov > 0 && inom > prov / 2],
+    ];
+  },
+};
+
+// steg 16.1.167: en hög ryms i sin ruta (hogRam i ui/hogram.ts), för en, några och en full stack av varje sak med kartbild
+SCENARIER.hogruta = {
+  text: 'Steg 16.1.167: högen ryms i sin ruta. För varje sak med kartbild ryms högen av en, några och en full stack inom rutan och högst 3 punkter ovanför, och ryms ingen bild som stacken vill ha ritas färre eller en ensam mitt i rutan',
+  kor: () => {
+    const fel: string[] = [];
+    let n = 0;
+    for (const k of SIM.SAK_LIST) {
+      if (!KARTBILDER[k]) continue;
+      const st = SIM.STACK[k] ?? 1, ensam = st === 1 || !!KARTBILDER[k]?.ensam;
+      for (const f of [1 / st, 0.5, 1]) { n++; const r = hogRam(k, f, ensam); if (!r || !ryms(r)) fel.push(`${k} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${r ? `${r.bild} ${r.w} × ${r.h} vid ${r.x},${r.y}` : 'ingen ram'}`); }
+    }
+    // lökens bild för många är större än rutan: högen ritas då med den vanliga bilden, som ryms
+    const lok = hogRam('lok', 1);
+    return [
+      [`alla högar ryms i rutan (${n} prövade${fel.length ? ': ' + fel.slice(0, 6).join(' | ') : ''})`, n > 50 && !fel.length],
+      [`en bild för många som inte ryms byts mot en hög som ryms (löken: ${lok?.bild} ${lok?.w} × ${lok?.h})`, !!lok && ryms(lok)],
     ];
   },
 };
