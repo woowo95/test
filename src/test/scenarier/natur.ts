@@ -6,7 +6,7 @@ import { FOREST, isSoil } from '../../sim/vag';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { sjo as sjoFlik } from '../../ui/flikar/sjo';
 import { setByn, ui } from '../../ui/lage';
-import { setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat } from './hjalp';
+import { korTills, setItems, slakteri, jaktFran, stridIByn, setMat, slutStrider, kor, klockan, bastaJaktruta, SCENARIER, flyttLitenBy, tandEld, medBank, medHus, nyInvanare, utanWebblasare, testBy, vidStack, bearbetaVid, harHamtat } from './hjalp';
 
 // en vargflock med n vargar som stryker omkring vid (x, y) med hungern hunger, med nästa nummer i byn och det som står i mer
 const nyFlock = (s: State, n: number, x: number, y: number, hunger: number, mer: Partial<SIM.Vargflock> = {}) => {
@@ -620,8 +620,10 @@ SCENARIER.slaktbank = {
         qb.x = plats.x; qb.y = plats.y; qb.rot = undefined; SIM.touch(q); vattenPlats = `${plats.x},${plats.y}`;
         iVattnet = !SIM.framFri(q, qb) && stationFor(q, 'slakta') !== qb;
         for (const r of living(q)) r.task = undefined;
-        stepStationer(q);
-        const nu = stationerOf(q).find(t => t.k === 'slaktbank');
+        stepStationer(q); // någon bär den, eller plockar isär den och bygger en ny (steg 16.1.159)
+        const ny = () => stationerOf(q).find(t => t.k === 'slaktbank' && isKlar(t) && (t.x !== plats!.x || t.y !== plats!.y));
+        korTills(q, () => !!ny(), 24 * 3600);
+        const nu = ny();
         flyttad = !!nu && (nu.x !== plats.x || nu.y !== plats.y) && SIM.framfor(nu).every(f => tl[f.y * W + f.x] !== T.Vatten) && SIM.framFri(q, nu);
       }
     }
