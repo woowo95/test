@@ -13,6 +13,8 @@ import { Ting, tingOf } from './agande';
 import { Act } from './handlingar';
 import { SAKER } from './saker';
 import { DAY, HOUR, MIN, Person, State, Task } from './typer';
+import { Station, isKlar, rivStation, stationDef, stationerOf, vidStation } from './stationer';
+import { roomAt } from './byggnad';
 import { formogenheter } from './varde';
 import { balans } from './balans';
 import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
@@ -73,6 +75,7 @@ export const HUMOR = balans('humor', {
   // utbrotten (steg 3.2.2)
   grans: 0.35, // under detta humör finns en risk för utbrott
   risk: 0.03, // risken i timmen (på dagen) vid humöret 0; vid gränsen 0, rakt emellan
+  bottenRisk: 1, bottenAllv: 0.8, // nära botten (steg 16.1.179): risken får bottenRisk · f⁴ och allvaret bottenAllv · f⁴ till, f = (grans − humöret) / grans
   eskal: 0.5, // varje utbrott nyss ökar risken med så stor del
   utbDygn: 3, // utbrotten nyss klingar av: efter så här många dygn är ett nästan två tredjedelar glömt
   vantar: 6, // timmar ett utbrott väntar på att behoven är klara (annars blir det inget)
@@ -113,7 +116,7 @@ export const HUMOR = balans('humor', {
 // med, om det finns någon man ogillar. Att flytta ut händer direkt (utbrottRisk)
 type Mal = 'nast' | 'nara' | 'arke' | 'syskon' | 'skvaller';
 interface Vald { g: [number, number]; n: number; typer: SkadaTyp[]; delar: Kroppsdel[]; op: number; tanke: number; dygn: number }
-interface UtbDef { skuld?: number; angrar?: string; grad: number; act: Act; min: number; spann: number; text: string; mal?: Mal; ting?: true; annars?: string; vald?: Vald; barn?: true; hard?: true }
+interface UtbDef { skuld?: number; angrar?: string; grad: number; act: Act; min: number; spann: number; text: string; mal?: Mal; ting?: true; annars?: string; vald?: Vald; barn?: true; hard?: true; stn?: true }
 export const UTBROTT = {
   grata: { grad: 1, act: 'grata', min: 20, spann: 20, text: 'brister i gråt' },
   tjura: { grad: 1, act: 'tjura', min: 60, spann: 60, text: 'går undan och tjurar' },
@@ -127,6 +130,7 @@ export const UTBROTT = {
   sla: { skuld: 0.4, angrar: 'slog', grad: 3, act: 'sla', min: 5, spann: 5, text: 'slår', mal: 'nast', hard: true, vald: { g: [0.1, 0.3], n: 1, typer: ['blamarke'], delar: ['huvud', 'bal', 'armV', 'armH'], op: 15, tanke: 0.15, dygn: 2 } },
   misshandel: { skuld: 0.7, angrar: 'misshandlade', grad: 4, act: 'sla', min: 10, spann: 10, text: 'misshandlar', mal: 'nast', hard: true, vald: { g: [0.3, 0.7], n: 2, typer: ['blamarke', 'krossar', 'benbrott'], delar: ['huvud', 'bal', 'armV', 'armH', 'benV', 'benH'], op: 35, tanke: 0.3, dygn: 5 } },
   flytta: { grad: 4, act: 'fly', min: 0, spann: 0, text: 'står inte ut längre och lämnar byn', annars: 'fly' },
+  rasera: { grad: 4, act: 'krossa', min: 10, spann: 0, text: 'slår sönder', stn: true, hard: true, annars: 'misshandel' }, // en station eller möbel utan eld (steg 16.1.179)
   drap: { skuld: 1, angrar: 'dräpte', grad: 5, act: 'sla', min: 10, spann: 10, text: 'slår ihjäl', mal: 'arke', annars: 'misshandel', vald: { g: [1, 1], n: 0, typer: [], delar: [], op: 0, tanke: 0, dygn: 0 } },
   // barnens (steg 3.2.4): bara de, och de har bara dessa
   skrika: { grad: 1, act: 'skrika', min: 10, spann: 20, text: 'skriker och gråter', barn: true },
@@ -159,6 +163,18 @@ export function utbTing(s: State, p: Person): Ting | undefined {
   const av = egna.length ? egna : fria.filter(t => t.agare === 0);
   return av.length ? av[Math.floor(rnd(s, 'humor', p) * av.length)] : undefined;
 }
+// stationen eller möbeln p slår sönder (steg 16.1.179): en färdig utan eld i rummet där p är, annars den närmaste inom malAvst
+export function utbStation(s: State, p: Person): Station | undefined {
+  const rum = roomAt(s, Math.floor(p.x), Math.floor(p.y));
+  let b: Station | undefined, bd = HUMOR.malAvst;
+  for (const t of stationerOf(s)) {
+    const d = stationDef(t.k);
+    if (!d || !isKlar(t) || d.eld || d.brasa || t.eld || d.vrak || t.flytt || t.isar) continue;
+    const at = vidStation(t), dist = Math.hypot(at.x - p.x, at.y - p.y) - (rum && roomAt(s, t.x, t.y) === rum ? 1e6 : 0);
+    if (dist < bd) { bd = dist; b = t; }
+  }
+  return b;
+}
 // den det går ut över: den närmaste (den som slår tar ibland sitt eget barn, steg 3.2.3), partnern eller bästa vännen, eller
 // ärkefienden om hen är nära
 function malFor(s: State, p: Person, k: Utbrott, m: Mal) {
@@ -179,20 +195,20 @@ export const blodtorst = (s: State, p: Person) => clamp(HUMOR.torstAgg * franMit
 const kanDrapa = (s: State, p: Person) => (stat(p, 'empati', s.now) <= HUMOR.drapEmp || blodtorst(s, p) >= HUMOR.drapTorst) && (p.utb ?? 0) >= HUMOR.drapUtb;
 
 // utbrottet som väntar hos p (eller inget, om det väntat för länge): slaget, med vem eller vad, och hur länge
-export function utbrottNu(s: State, p: Person): { k: Utbrott; rad: UtbDef; dur: number; mal?: Person; ting?: Ting } | undefined {
+export function utbrottNu(s: State, p: Person): { k: Utbrott; rad: UtbDef; dur: number; mal?: Person; ting?: Ting; stn?: Station } | undefined {
   const u = p.ubr;
   if (!u) return;
   p.ubr = undefined;
   if (s.now - u.t > HUMOR.vantar * HOUR || !(u.k in UTBROTT)) return;
-  let k = u.k as Utbrott, mal: Person | undefined, ting: Ting | undefined;
+  let k = u.k as Utbrott, mal: Person | undefined, ting: Ting | undefined, stn: Station | undefined;
   for (;;) { // finns ingen att gå ut över, eller inget att slå sönder, blir det något lindrigare
     const rad = UTB[k];
-    mal = rad.mal ? malFor(s, p, k, rad.mal) : undefined; ting = rad.ting ? utbTing(s, p) : undefined;
-    if ((!rad.mal || mal) && (!rad.ting || ting) && (k !== 'drap' || kanDrapa(s, p))) break;
+    mal = rad.mal ? malFor(s, p, k, rad.mal) : undefined; ting = rad.ting ? utbTing(s, p) : undefined; stn = rad.stn ? utbStation(s, p) : undefined;
+    if ((!rad.mal || mal) && (!rad.ting || ting) && (!rad.stn || stn) && (k !== 'drap' || kanDrapa(s, p))) break;
     k = (rad.annars ?? 'tjura') as Utbrott;
   }
   const rad = UTB[k];
-  return { k, rad, mal, ting, dur: (rad.min + rnd(s, 'humor', p) * rad.spann) * MIN };
+  return { k, rad, mal, ting, stn, dur: (rad.min + rnd(s, 'humor', p) * rad.spann) * MIN };
 }
 
 // p slår q: skadorna (eller döden), relationen, den slagnes tanke och de som såg det (rykten.ts). Ett barn som blir slaget av sin förälder minns det
@@ -215,7 +231,7 @@ function slar(s: State, p: Person, q: Person, k: Utbrott, v: Vald) {
 }
 
 // när utbrottet börjar: loggen, statistiken och den som får ta emot det
-export function utbrottBorjar(s: State, p: Person, k: Utbrott, mal?: Person, ting?: Ting) {
+export function utbrottBorjar(s: State, p: Person, k: Utbrott, mal?: Person, ting?: Ting, stn?: Station) {
   const rad = UTB[k];
   count(s, 'utbrott'); count(s, 'utb_' + k);
   p.utb = (p.utb ?? 0) + 1;
@@ -240,7 +256,8 @@ export function utbrottBorjar(s: State, p: Person, k: Utbrott, mal?: Person, tin
       else { r.op = clamp(r.op - HUMOR.brytOp, -100, 100); tanke(mal, 'brotVanskap', s.now, { namn: p.name, v: -HUMOR.brytTanke, tid: HUMOR.brytDygn * DAY }); }
     } else if (rad.vald) slar(s, p, mal, k, rad.vald);
     if (rad.skuld) angra(s, p, mal, rad.skuld, van ? 'bröt vänskapen med' : rad.angrar ?? rad.text, op0); // efter det, så att skammen räknar dem som såg
-  } else log(s, `${p.name} mår dåligt och ${rad.text}${ting ? (ting.agare === p.id ? (SAKER[ting.k]?.ett ? ' sitt eget ' : ' sin egen ') : ' byns ') + (SAKER[ting.k]?.namn ?? ting.k).toLowerCase() : ''}.`, 'rel', [p.id]);
+  } else if (stn) log(s, `I vredesmod slår ${p.name} sönder ${(stationDef(stn.k)?.namn ?? stn.k).toLowerCase()}.`, 'rel', [p.id]);
+  else log(s, `${p.name} mår dåligt och ${rad.text}${ting ? (ting.agare === p.id ? (SAKER[ting.k]?.ett ? ' sitt eget ' : ' sin egen ') : ' byns ') + (SAKER[ting.k]?.namn ?? ting.k).toLowerCase() : ''}.`, 'rel', [p.id]);
 }
 
 // symbolen för utbrottets grad (steg 3.10.13): utbrottet är uppgiftens task.tool (val.ts)
@@ -249,7 +266,10 @@ export const utbIkon = (t: Task) => t.tool && t.tool in UTBROTT ? 'utb' + UTB[t.
 // när utbrottet är över (steg.ts): saken är sönder, och man mår lite bättre
 export function utbrottKlar(s: State, p: Person, t: Task) {
   if (t.act === 'supa') supa(s, p); // supandet (steg 9.6.15)
-  if (t.act === 'krossa' && t.ref !== undefined) {
+  if (t.tool === 'rasera' && t.ref !== undefined) { // stationen eller möbeln rivs, med hälften av materialet kvar (steg 16.1.179)
+    const x = stationerOf(s).find(q => q.id === t.ref);
+    if (x) { rivStation(s, x, `${p.name} slog sönder ${(stationDef(x.k)?.namn ?? x.k).toLowerCase()}.`); count(s, 'utb_sonder_' + x.k); }
+  } else if (t.act === 'krossa' && t.ref !== undefined) {
     const x = tingOf(s).find(q => q.id === t.ref && q.hos === undefined && q.bar === undefined && q.lass === undefined);
     if (x) { s.ting = tingOf(s).filter(q => q !== x); count(s, 'utb_sonder_' + x.k); }
   }
@@ -275,7 +295,8 @@ export function flyttaUt(s: State, p: Person) {
 // med en förälder nära och efter lek
 export function utbrottChans(s: State, p: Person, m = moodOf(p, s.now)) {
   if (m >= HUMOR.grans) return 0;
-  let risk = HUMOR.risk * (HUMOR.grans - m) / HUMOR.grans * (1 + HUMOR.eskal * (p.utb ?? 0));
+  const f = (HUMOR.grans - m) / HUMOR.grans;
+  let risk = HUMOR.risk * f * (1 + HUMOR.eskal * (p.utb ?? 0)) + HUMOR.bottenRisk * f ** 4; // nära botten blir det nästan säkert ett utbrott (steg 16.1.179)
   if (ageOf(p, s.now) < ALDER.vuxen) {
     if (amountOf(s, 'leksak') > 0) risk *= HUMOR.leksakRisk; // ett barn med en leksak får färre utbrott (steg 7.5.4)
     if (living(s).some(q => isParent(q, p) && Math.hypot(q.x - p.x, q.y - p.y) < HUMOR.foraldNara)) risk *= HUMOR.foraldRisk;
@@ -297,7 +318,7 @@ export function utbrottRisk(s: State, p: Person, ljust: boolean, dt = 3600) {
   if (m >= HUMOR.grans) return;
   const djup = (HUMOR.grans - m) / HUMOR.grans, utb = p.utb ?? 0;
   if (!chansPer(s, utbrottChans(s, p, m), 3600, dt, 'humor', p)) return;
-  const allv = djup + HUMOR.allvUtb * utb + HUMOR.allvEmp * (10 - stat(p, 'empati', s.now)) / 10 + HUMOR.allvSlump * gauss(s, 'humor', p) + HUMOR.allvAgg * franMitt(p, 'aggression', s.now);
+  const allv = djup + HUMOR.bottenAllv * djup ** 4 + HUMOR.allvUtb * utb + HUMOR.allvEmp * (10 - stat(p, 'empati', s.now)) / 10 + HUMOR.allvSlump * gauss(s, 'humor', p) + HUMOR.allvAgg * franMitt(p, 'aggression', s.now);
   let grad = allv >= HUMOR.grad5 ? 5 : allv >= HUMOR.grad4 ? 4 : allv >= HUMOR.grad3 ? 3 : allv >= HUMOR.grad2 ? 2 : 1;
   if (barn) grad = Math.min(grad, 2);
   const av = (barn ? BARNENS : VUXNAS).filter(k => UTB[k].grad === grad && (k !== 'supa' || kanSupa(s))); // man super bara när byn har något att dricka (steg 9.6.15)

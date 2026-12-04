@@ -1234,11 +1234,12 @@ function utbrottVal(s: State, p: Person, v: Val) {
   if (!p.ubr || p.hunger < KROPP.hungrig || torstig(p, 0) || p.warm < KROPP.kallt || p.rest < KROPP.trottDag) return false;
   const u = utbrottNu(s, p);
   if (!u) return false;
-  utbrottBorjar(s, p, u.k, u.mal, u.ting);
+  utbrottBorjar(s, p, u.k, u.mal, u.ting, u.stn);
   set(v, u.rad.act, 'Mår mycket dåligt');
   v.dur = u.dur; v.tool = u.k; // utbrottet: symbolen över huvudet (utbIkon) och namnet (verktyg)
   if (u.mal) v.spot = { x: u.mal.x, y: u.mal.y };
   else if (u.ting) { v.spot = { x: p.x, y: p.y }; v.ref = u.ting.id; }
+  else if (u.stn) { v.spot = vidStation(u.stn); v.ref = u.stn.id; } // stationen eller möbeln (steg 16.1.179)
   return true;
 }
 
