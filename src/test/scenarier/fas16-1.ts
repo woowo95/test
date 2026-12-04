@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, byggare, byggKlart, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -1898,6 +1898,44 @@ SCENARIER.stationshylla = {
       [`garvningsställningen ute får en lagerruta bredvid sig (${z3 ? `${z3.x - g.x},${z3.y - g.y}` : 'ingen'})`, bredvid],
       [`lagerrutan tar emot skinn (${z3?.bara?.join(', ')})`, !!z3?.bara?.includes('skinn')],
       ['lagerrutan ligger inte på ett gångstråk', !!z3 && !SIM.strakI(s3, z3.x, z3.y, 1, 1)],
+    ];
+  },
+};
+
+SCENARIER.hyllautanplanka = {
+  lang: true,
+  text: 'Steg 16.1.172: en by som kan göra hyllor och har ett fullt förrådshus, rep och virke men ingen planka planerar en hylla, gör en planka vid klyvplatsen och ställer hyllan innan ett nytt förrådshus börjar byggas',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    klockan(s); byggare(s);
+    for (let i = 0; i < 4 && !SIM.housesOf(s).some(h => h.fn === 'forrad' && h.klar); i++) {
+      for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.put(s, k, 60);
+      SIM.planBuild(s); byggKlart(s);
+    }
+    const h = SIM.housesOf(s).find(q => q.fn === 'forrad' && q.klar), z = SIM.zonesOf(s).find(q => q.hus === h?.id);
+    if (!h || !z) return [['byn har ett förrådshus', false]];
+    for (const k of ['ved', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.setAmount(s, k, 0);
+    SIM.setAmount(s, 'virke', 20); SIM.setAmount(s, 'plankor', 0); SIM.setAmount(s, 'rep', 4);
+    SIM.setAmount(s, 'grenar', SIM.rutaOf('grenar') * (z.w * z.h + 12));
+    for (const p of s.people) p.tek = { ...p.tek, hylla: 1, klyvplats: 1 };
+    // en klyvplats ute, där plankorna klyvs
+    const { w, h: hh } = SIM.storlekAv({ k: 'klyvplats' } as SIM.Station);
+    const hogar = new Set(SIM.pilesOf(s).map(p => p.y * SIM.W + p.x));
+    const fri = (x: number, y: number) => { for (let j = -1; j <= hh + 1; j++) for (let i = -1; i <= w; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(s, x + i, y + j, true) || SIM.stationAt(s, x + i, y + j) || SIM.roomAt(s, x + i, y + j) || SIM.zoneAt(s, x + i, y + j) >= 0 || hogar.has((y + j) * SIM.W + x + i)) return false; return true; };
+    const ute = iRing(SIM.bynsMitt(s), 4, 30, 24, (x, y) => fri(x, y) && { x, y });
+    if (!ute) return [['en plats ute för klyvplatsen', false]];
+    (s.stationer ??= []).push({ id: (s.nextStation = (s.nextStation ?? 0) + 1), k: 'klyvplats', x: ute.x, y: ute.y, kvar: 0 }); s.byggV = (s.byggV ?? 0) + 1;
+    SIM.touch(s);
+    for (let i = 0; i < 4 && !s.hyllPlan && !SIM.housesOf(s).some(q => !q.klar); i++) SIM.planBuild(s);
+    const hp = s.hyllPlan, nyttFore = () => SIM.housesOf(s).some(q => !q.klar && q.fn === 'forrad');
+    let t = 0, plankaGjord = false, nytt = nyttFore();
+    const hylla = () => SIM.stationerOf(s).find(q => q.k === 'hylla' && SIM.isKlar(q));
+    while (t < 240 && !hylla() && !nytt) { kor(s, 1); t++; plankaGjord ||= (s.stat?.['gjort_plankor'] ?? 0) > 0 || SIM.amountOf(s, 'plankor') > 0 || !!hylla(); nytt = nyttFore(); }
+    return [
+      [`utan planka planerar byggplanen en hylla i förrådshuset (${JSON.stringify(hp)})`, !!hp && SIM.inZone(z, hp.x, hp.y)],
+      ['byn gör en planka', plankaGjord],
+      [`hyllan står efter ${t} timmar`, !!hylla()],
+      ['inget nytt förrådshus börjar byggas innan dess', !nytt],
     ];
   },
 };

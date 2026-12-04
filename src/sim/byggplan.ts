@@ -258,7 +258,7 @@ const stenVaggA: AtgardDef = {
 const hyllaA: AtgardDef = {
   namn: 'En hylla', steg: 0,
   foresla: (s, b) => {
-    if (b.fn !== 'forrad' || !kanTek(s, 'hylla') || !Object.entries(STATIONER.hylla.av).every(([k, n]) => amountOf(s, k) >= n)) return [];
+    if (b.fn !== 'forrad' || !kanTek(s, 'hylla')) return []; // materialet behöver inte finnas: projektet ger det sin brist (steg 16.1.172)
     const rymmer = STATIONER.hylla.forvar!.rymmer, want = onskadPlats(s, b), alla: Record<string, number> = {};
     for (const a of stacksOf(s)) if (a.n > 0 && isStored(s, a.x, a.y) && !forvarAt(s, a.x, a.y)) alla[a.k] = (alla[a.k] ?? 0) + hogar(a);
     return hyllPlatser(s).flatMap(q => {

@@ -115,7 +115,7 @@ SCENARIER.hyllorforst = {
     const hy = SIM.stationerOf(med).find(q => q.k === 'hylla' && SIM.isKlar(q));
     return [
       [`förrådet räknas i högar: högarna utan plats under tak är bristen (${brist()})`, brist() > 0],
-      ['utan material ingen hylla: byn bygger ut eller nytt', !utan.hyllPlan],
+      ['utan material väljer byggplanen ändå hyllan: projektet ger materialet brist (steg 16.1.172)', !!utan.hyllPlan],
       ['utan tekniken ingen hylla', !okand.hyllPlan],
       [`med båda väljer byggplanen en hylla i förrådshuset (${JSON.stringify(hp)})`, !!hp && inZone(z, hp.x, hp.y) && !tidigt],
       ['hyllan blir ett projekt på den platsen', brist1 > 0 && !!plats && !!hp && plats.x === hp.x && plats.y === hp.y],

@@ -2,7 +2,7 @@
 // (steg 9.9.4). Skriver måtten som JSON (används av hus.ts).
 import './utc';
 import { STEG_TIM, korBy } from './kor';
-import { BYGGNADER, Byggnad, FN, HUS, housesOf, storeFull, DAY, living, familjOf, stationerOf } from '../sim';
+import { BYGGNADER, Byggnad, FN, HUS, housesOf, storeFull, DAY, living, familjOf, stationerOf, STATIONER, amountOf } from '../sim';
 import { byggbehov, kopbart, saljBehov, saljPris, kopPris, husKostnadAv, onskadPlats } from '../sim/byggplan';
 import { sovPersoner, sovRutorFor } from '../sim/byggnader';
 
@@ -10,7 +10,7 @@ const RUTT = 10; // så mycket mat som ruttnat bort på sistone räknas som att 
 const [seed, dagar] = process.argv.slice(2).map(Number);
 let steg = 0, rottMax = 0;
 // timmar då ... (en gång i timmen)
-const tim = { rutt: 0, full: 0, behov: 0, tomma: 0, forst: 0, harForrad: 0 };
+const tim = { rutt: 0, full: 0, behov: 0, tomma: 0, forst: 0, harForrad: 0, hyllVantar: 0 }; // hyllVantar: en planerad hylla väntar på material (steg 16.1.172)
 const fore: Record<string, number> = {}; // det som gick före förrådshuset när det behövdes
 let forradDag = -1;
 // husköpen (steg 7.2.14): timmar då en familj vill ha ett eget hus, och hur långt ett köp kommer
@@ -18,6 +18,7 @@ const kop = { billigt: 0, utanHus: 0, billigtStort: 0, billigtRad: 0, prisSum: 0
 let affar: number | undefined;
 const r = korBy(seed, dagar, s => {
   if (++steg % STEG_TIM) return;
+  if (s.hyllPlan && !Object.entries(STATIONER.hylla.av).every(([k, n]) => amountOf(s, k) >= n)) tim.hyllVantar++;
   if (s.husAffar && s.husAffar.t !== affar) { affar = s.husAffar.t; kop.affarer++; }
   if (s.husAffar) kop.affar++;
   if (housesOf(s).some(h => kopbart(s, h) && saljBehov(s, h) === 0)) kop.billigt++;
