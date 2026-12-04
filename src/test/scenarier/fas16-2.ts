@@ -182,3 +182,29 @@ SCENARIER.jaktvarde = {
     ];
   },
 };
+
+SCENARIER.upptack = {
+  text: 'Steg 16.2.9: sättet att komma på en teknik står i teknikens rad (upptack), som tid i ett arbete eller ett tillfälle. Varje rad har sina sätt, och raderna med ett eget tillfälle har det. Hantverk ger framsteg mot leksaken (nivå 2, tid) men inget mot skinnfällen (försöket), och slakt ger framsteg mot grillen men inte mot leksaken',
+  kor: () => {
+    const { TEKNIK, TEK } = SIM;
+    const alla = TEKNIK.every(t => Array.isArray(t.upptack));
+    const medTillfalle = ['ol', 'mjod', 'sadesodling', 'kompost', 'odling', 'skogsvard', 'ledarskap', 'lag', 'lon'];
+    const tillf = medTillfalle.every(id => !!SIM.tillfalle(TEK[id])) && TEKNIK.filter(t => SIM.tillfalle(t)).length === medTillfalle.length;
+    const forsokTom = TEKNIK.filter(t => t.forsok && !SIM.tillfalle(t)).every(t => t.upptack.length === 0);
+    const s = testBy(5);
+    const p = living(s).find(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen)!;
+    p.tek = { kniv: 1, rep: 1, slaktbank: 1, halmbadd: 1, skinnklader: 1, flatarbank: 1 };
+    // materialet till de tre teknikerna finns i byn
+    for (const id of ['leksak', 'grill', 'skinnfall']) for (const g of SIM.materialOf(TEK[id])) { const k = g[0]; if (SIM.isTool(k)) SIM.newTing(s, k, 1, 0); else SIM.setAmount(s, k, Math.max(5, SIM.amountOf(s, k))); }
+    SIM.touch(s);
+    const tank = (act: SIM.Act, id: string) => { const k = SIM.cloneState(s), q = living(k).find(r => r.id === p.id)!; SIM.thinkWhileWorking(k, q, act, 3600); return q.tek?.[id] ?? 0; };
+    const hLeksak = tank('hantverk', 'leksak'), hFall = tank('hantverk', 'skinnfall'), sGrill = tank('slakta', 'grill'), sLeksak = tank('slakta', 'leksak');
+    return [
+      [`varje rad i TEKNIK har upptack (${TEKNIK.length})`, alla],
+      [`raderna som hade ett eget tillfälle har det (${medTillfalle.join(', ')})`, tillf],
+      ['raderna som bara kommer av försöket har inga andra sätt', forsokTom],
+      [`en timmes hantverk ger framsteg mot leksaken (${hLeksak.toFixed(3)}) men inget mot skinnfällen (${hFall})`, hLeksak > 0 && hFall === 0],
+      [`en timmes slakt ger framsteg mot grillen (${sGrill.toFixed(3)}) men inte mot leksaken (${sLeksak})`, sGrill > 0 && sLeksak === 0],
+    ];
+  },
+};

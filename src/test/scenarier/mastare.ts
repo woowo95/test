@@ -22,7 +22,7 @@ const forsokTask = (s: State, id: string, min: number): Task => ({ act: 'forsok'
 SCENARIER.forsok = {
   text: 'Försöksplatsen (steg 4.2.1.1): nivå 4–5 kommer man inte på i det vanliga arbetet, bara när en skicklig person som kan kraven prövar sig fram vid en station tidigare i kedjan. Försöket tar en hel sak av materialet och ger ingenting',
   kor: () => {
-    const alla = SIM.TEKNIK.filter(t => t.niva >= 4 && !t.nar), medPlats = alla.every(t => t.forsok);
+    const alla = SIM.TEKNIK.filter(t => t.niva >= 4 && !SIM.tillfalle(t)), medPlats = alla.every(t => t.forsok);
     const lagre = SIM.TEKNIK.filter(t => t.niva < 4).every(t => !t.forsok);
     // vanligt hantverk i tio timmar för inte närmare skinnfällen
     const { s, p } = experten();
@@ -45,8 +45,8 @@ SCENARIER.forsok = {
     const info = tekInfo(SIM.living(s), 'skinnfall'), vanlig = tekInfo(SIM.living(s), 'yxa');
     return [
       ['teknikträdet säger att man prövar sig fram vid slöjdbänken, och för yxan som förut', info.includes('pröva sig fram till det vid') && info.includes('slöjdbänk') && !vanlig.includes('pröva sig fram')],
-      [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga lägre och inga med eget tillfälle (fynd 277)`, medPlats && lagre && SIM.TEKNIK.every(t => !t.nar || !t.forsok)],
-      [`kortet säger vad den som prövar sig fram försöker komma på (steg 9.2.106): "${SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'snara' })}"`, SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'snara' }) === 'Försöker komma på hur man binder en snara' && alla.every(t => t.forsok?.vad.startsWith('hur'))],
+      [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga lägre och inga med eget tillfälle (fynd 277)`, medPlats && lagre && SIM.TEKNIK.every(t => !SIM.tillfalle(t) || !t.forsok)],
+      [`kortet säger vad den som prövar sig fram försöker komma på (steg 9.2.106): "${SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' })}"`, SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' }) === 'Försöker komma på hur man flätar en mjärde' && alla.every(t => t.forsok?.vad.startsWith('hur'))],
       ['vanligt hantverk för inte närmare skinnfällen', vanligt],
       [`den skicklige prövar sig fram till ${v ? SIM.TEK[v.id].namn.toLowerCase() : 'ingenting'} vid slöjdbänken`, v?.id === 'skinnfall' && vidBank],
       [`efter ${n} försök kan hen sy en skinnfäll`, SIM.knows(p, 'skinnfall')],

@@ -1683,7 +1683,7 @@ SCENARIER.odling = {
       [`byn räknar det som samlats av de vilda grödorna (${vild.toFixed(1)})`, Math.abs(vild - fron) < 1e-9],
       [`byn plockar frön till ett minsta fält för var och en av familjerna (${fam}): med ${vill - 1} frön tar man fler, med ${vill} inga (${nog}), men plockandet räknas och ger tankar på odling`, fam > 0 && fattas && nog === 0 && raknat && tankt],
       ['fröna kan inte ätas', !SIM.isFood('rovfron') && !SIM.isFood('artfron')],
-      [`Odling kommer man bara på när man ${tek?.nar}`, !!tek?.nar],
+      [`Odling kommer man bara på när man ${tek && SIM.tillfalle(tek)?.nar}`, !!tek && !!SIM.tillfalle(tek) && !SIM.tidSatt(tek)],
       [`vanligt samlande ger ingen tanke på odling (${samlar})`, samlar === 0],
       [`plockandet ger tankar redan från början, och fortare ju fler frön byn plockat (${lite.toFixed(4)} mot ${mycket.toFixed(4)})`, mycket > lite * 2 && lite > 0],
       [`några timmars plockande räcker för en medelmåttig (${SIM.TEK.odling.tid} h)`, SIM.TEK.odling.tid <= 6],
