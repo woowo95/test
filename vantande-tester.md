@@ -20,3 +20,8 @@
 
 - Värdet valdes ur de sparade testbyarna: skattelagen kommer vid en rikedom på 800–1 800, och med 3 000 är byns andel 0,4–0,7 då. Svepet i steget (`npm run jamfor -- 35 16 --svep delning.rik=1500/3000/5000`) är för långt för molnet. Kör det på MacBooken och se att ingen gräns i Gränserna för balansen bryts vid 3 000; välj annars 1 500 eller 5 000 och rätta steget.
 - `npm run likhet` körs i fasens kedja.
+
+## System 16.1 (till och med 16.1.161), commit 3129190e: publiceras som v548 när testerna är gröna
+
+- Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` hann inte klart i molnet: med fyra kärnor räckte två timmar inte ens till `koll`. Kör den på MacBooken på den senaste committen. Rätta det som är rött, spara nytt facit och publicera spelet (v548) och bildstilen. Bocka sedan av 16.1-stegen med "(v548)" och uppdatera "Läget just nu".
+- Skärmbilder med `npm run utseende` för stegen som ändrat bilden: 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
