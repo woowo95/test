@@ -10,13 +10,13 @@ import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows } from './teknik';
 import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log } from './folk';
 import { han, hans, sinOrd, stor } from './ord';
-import { getable, Recept, takeMaterial } from './behov';
+import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { eldReserv, materialBuffert, stationBrist } from './forradsmal';
 import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, ingenHar } from './agande';
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
-import { capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
+import { agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
 import { PLATS } from './plats';
 import { balans } from './balans';
 import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, roomAt, touch } from './byggnad';
@@ -1201,9 +1201,14 @@ export const forvarBrist = (s: State, k: string) => {
 // p:s kista, färdig eller halvbyggd
 export const kistaOf = (s: State, p: Person) => stationerOf(s).find(t => t.ag === p.id && !!stationDef(t.k)?.forvar?.privat);
 // p:s egna redskap och kläder som ingen använder: de ligger i lagret, på marken eller i kistan
-const egnaLediga = (s: State, p: Person) => tingOf(s).filter(t => t.agare === p.id && isTool(t.k) && !t.halv && t.hos === undefined && t.krok === undefined && t.lass === undefined && t.bar === undefined);
+// Också det någon i p:s familj (isFamily) äger, om hen inte har en egen kista (steg 16.1.174)
+const egnaLediga = (s: State, p: Person, fam = false) => tingOf(s).filter(t => (t.agare === p.id || fam && famUtanKista(s, p, t.agare)) && isTool(t.k) && !t.halv && t.hos === undefined && t.krok === undefined && t.lass === undefined && t.bar === undefined);
 // p vill ha en kista: hen sover inne, har ingen och har minst kistaVill egna saker som ingen använder
-export const villKista = (s: State, p: Person) => !kistaOf(s, p) && bedTile(s, p) !== undefined && egnaLediga(s, p).length >= STATION.kistaVill;
+const famUtanKista = (s: State, p: Person, o: number) => { const q = o === p.id ? undefined : byId(s, o); return !!q && alive(q) && isFamily(p, q) && !kistaOf(s, q); };
+// högarna i byns lager som p:s familj äger helt (steg 16.1.174): de vill också hem till en kista
+const minFamilj = (s: State, p: Person, ag: Record<number, number>) => { for (const o in ag) { const q = +o === p.id ? p : byId(s, +o); return !!q && (q === p || isFamily(p, q)); } return false; };
+const familjensHogar = (s: State, p: Person) => stacksOf(s).filter(a => a.n >= 1 && a.ag && minFamilj(s, p, a.ag) && isStored(s, a.x, a.y) && !forvarAt(s, a.x, a.y) && agarFamilj(s, a.ag, a.n)?.includes(p)).length;
+export const villKista = (s: State, p: Person) => !kistaOf(s, p) && bedTile(s, p) !== undefined && (egnaLediga(s, p).length >= STATION.kistaVill || familjensHogar(s, p) >= STATION.kistaVill && !living(s).some(q => q !== p && isFamily(p, q) && kistaOf(s, q))); // familjens högar: en kista i familjen räcker
 // ---------- pyntet (steg 4.3.4, pynt.ts) ----------
 // p:s pynt, färdigt eller halvbyggt. Lusten efter ett pynt till avtar med varje pynt man redan har (STATION.pyntAvtar, steg 10.2.43)
 export const PYNT_LIST = STATION_LIST.filter(k => (STATIONER[k] as StationDef).pynt);
@@ -1295,7 +1300,7 @@ function kistorna(s: State) {
     for (const k of tingOf(s)) if (k.vid === t.id && k.agare !== t.ag) { k.vid = undefined; if (k.hos === undefined && k.lass === undefined) k.x = k.y = undefined; }
     if (!o || !alive(o) || !isKlar(t)) continue;
     let n = tingOf(s).filter(k => k.vid === t.id).length;
-    for (const k of egnaLediga(s, o)) {
+    for (const k of egnaLediga(s, o, true)) {
       if (n >= STATION.kistaTing) break;
       if (k.vid !== undefined) continue;
       k.vid = t.id; k.x = t.x; k.y = t.y; n++;

@@ -14,7 +14,8 @@ import { faltAt } from './odling';
 import { ruttSmuts } from './smuts';
 import { ALDER, KROPP, alive, byId, count, isKin, isSick, living, stat, ageOf, log } from './folk';
 import { bristVarde } from './naring';
-import { ATA } from './behov';
+import { ATA, isFamily } from './behov';
+import { bedTile } from './byggnader';
 import { matHem } from './mattimme';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { Act, DAY, H, HOUR, HOUR_S, Person, State, T, Task, W, inMap } from './typer';
@@ -94,6 +95,7 @@ export const LAGER = balans('lager', {
   sortMin: 3, // en ny lagerplats eller ett förrådshus får en sort när minst så här många högar av den saknar plats (steg 16.1.168)
   sortTom: 1, // dygn: en lagerplats som stått tom på sin sort så länge byter till sorten med störst brist
   barSortera: 40, // saker i fel lagerplats (maten bland materialet): före det som ligger bredvid lagret, som redan räknas som lagrat
+  barHem: 100, // en hög i byns lager som en familj äger helt bärs hem till familjens kista (steg 16.1.174), minus vägen som sparas
   barNarmare: 150, // saker som kan flyttas till en lagerplats närmare elden
 });
 
@@ -178,7 +180,8 @@ function isStoredNu(s: State, x: number, y: number) {
 }
 // ---------- förrådets rutor i ett rutnät (steg 12.1.186) ----------
 // affärernas varubord (steg 14.1.8) och hirdhusets vapenställ och rustningsställ (steg 15.5.2): rutorna hör till förrådet, men inte till någon lagerplats
-const varuRutor = (s: State) => { const ut: number[] = []; for (const t of s.stationer ?? []) if (stationDef(t.k)?.hird) ut.push(t.y * W + t.x); else if (stationDef(t.k)?.vara) for (let y = t.y; y < t.y + (t.rot ? 2 : 1); y++) for (let x = t.x; x < t.x + (t.rot ? 1 : 2); x++) ut.push(y * W + x); return ut; };
+// en färdig kista med ägare (steg 16.1.174) hör också till förrådet: det ägaren och hens familj äger ligger där (hemSpot)
+const varuRutor = (s: State) => { const ut: number[] = []; for (const t of s.stationer ?? []) if (stationDef(t.k)?.hird || hemForvarRuta(t)) ut.push(t.y * W + t.x); else if (stationDef(t.k)?.vara) for (let y = t.y; y < t.y + (t.rot ? 2 : 1); y++) for (let x = t.x; x < t.x + (t.rot ? 1 : 2); x++) ut.push(y * W + x); return ut; };
 // affärens krokar (affar.ts): dit det man bär ska, och de rutor där det en ägare lagt får ligga
 export const besokLager: { till: Partial<Record<Act, (s: State, t: Task) => { x: number; y: number } | undefined>>; framme: (s: State) => Map<number, number> } = { till: {}, framme: () => new Map() };
 // så mycket av högen a som är ag:s
@@ -625,7 +628,8 @@ function occupancy(s: State, ts = tingOf(s)) {
   m.eld = eldRutor(s); // i elden läggs inget (steg 12.1.153)
   const g = lagerRutor(s);
   for (const a of stacksOf(s)) if (lagradI(s, g, a.x, a.y)) { const i = key(a.x, a.y); if (!harNagot(a) && m.has(i)) continue; /* en tom stack tar inte platsen från det som ligger där */ m.set(i, a); if (isTool(a.k)) m.redskap.set(i, (m.redskap.get(i) ?? 0) + a.n); } // redskapen i ett ställ tar var sin plats
-  for (const t of ts) if (paRutan(t) && lagradI(s, g, t.x!, t.y!)) { const i = key(t.x!, t.y!); m.set(i, asStack(t)); m.redskap.set(i, (m.redskap.get(i) ?? 0) + 1); }
+  // redskapen i en kista (vid) ligger bredvid högarna i den och tar inte deras plats (steg 16.1.174)
+  for (const t of ts) if (paRutan(t) && lagradI(s, g, t.x!, t.y!) && !(t.vid !== undefined && forvarAt(s, t.x!, t.y!)?.privat)) { const i = key(t.x!, t.y!); m.set(i, asStack(t)); m.redskap.set(i, (m.redskap.get(i) ?? 0) + 1); }
   return m;
 }
 const asStack = (t: Ting): Stack => ({ k: t.k, n: t.c, c: t.c, x: t.x!, y: t.y!, ag: t.agare !== BYN ? { [t.agare]: t.c } : undefined, gor: t.halv?.gor, klar: t.halv && halvKlar(t.halv), id: t.id, q: t.q });
@@ -636,8 +640,8 @@ export const nagotPa = (s: State, x: number, y: number) => things(s).some(a => a
 // redskap som ingen har och som inte har någon ruta (nygjorda, tillbakalagda) läggs i förrådet, ett på varje ruta
 const utanRuta = (t: Ting) => t.hos === undefined && t.lass === undefined && t.x === undefined && t.bar === undefined && t.krok === undefined;
 // var slaget k läggs: rutan at om den hör till förrådet och har plats, annars bästa platsen i en lagerplats, annars bredvid
-function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }) {
-  return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ) ?? besideSpot(s, k, occ);
+function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0) {
+  return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ);
 }
 function placeOn(s: State, ts: Ting[]) {
   for (const t of ts) {
@@ -685,7 +689,10 @@ function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
 const stangd = (s: State, a: Stack | undefined, x: number, y: number, k: string) => !!a && (a.k !== k ? !(isTool(k) && isTool(a.k)) : !isTool(k) && a.n >= rymd(s, x, y, k) - 1e-9);
 // bästa plats i en lagerplats för ett slag: lagerplatserna i prioritetsordning, först en stack av samma slag som inte
 // är full, sedan en tom ruta. minPrio: bara lagerplatser med högre prioritet än så
-function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s)) {
+function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s), ag?: Del, n = 0) {
+  // det en familj äger helt läggs helst i familjens kista (steg 16.1.174), före byns lager
+  const hem = ag ? hemSpot(s, k, ag, n, occ) : undefined;
+  if (hem) return hem;
   // en möbel bara för slaget (bokhyllan för blad och böcker, steg 10.6.16) går före alla lager
   // (vapenstället och rustningsstället i hirdhuset tar emot byns vapen och rustningar utan att stå i en lagerplats, steg 15.5.2)
   if (baraForvar(k)) for (const t of stationerOf(s)) {
@@ -704,6 +711,28 @@ function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s)) 
     }
     if (empty) return empty;
   }
+  return undefined;
+}
+// ---------- ägarens saker hos ägaren (steg 16.1.174, Sorteringen i förrådet: Ägarens saker) ----------
+// en färdig kista med ägare: dit läggs det ägaren och hens familj äger
+const hemForvarRuta = (t: { k: string; ag?: number }) => t.ag !== undefined && !!stationDef(t.k)?.forvar?.privat && isKlar(t as Parameters<typeof isKlar>[0]);
+// familjen som äger allt av de n med ägarna ag: en person och hens familj (isFamily). Det byn eller flera familjer äger har ingen
+export function agarFamilj(s: State, ag: Del | undefined, n: number): Person[] | undefined {
+  if (!ag) return undefined;
+  const ids = Object.keys(ag).map(Number).filter(o => ag[o] > 1e-9);
+  if (!ids.length || sumOf(ag) < n - 1e-6) return undefined;
+  const f = byId(s, ids[0]);
+  if (!f || !alive(f)) return undefined;
+  const fam = living(s).filter(p => p === f || isFamily(f, p));
+  return ids.every(o => fam.some(p => p.id === o)) ? fam : undefined;
+}
+// familjens kistor
+export const hemForvar = (s: State, fam: Person[]) => stationerOf(s).filter(t => hemForvarRuta(t) && fam.some(p => p.id === t.ag));
+// en ruta i familjens kista där n av slaget k med ägarna ag får plats, om allt ägs av en familj
+function hemSpot(s: State, k: string, ag: Del, n: number, occ: Occ) {
+  const fam = agarFamilj(s, ag, n);
+  if (!fam) return undefined;
+  for (const t of hemForvar(s, fam)) if (roomIn(s, occ, t.x, t.y, k)) return { x: t.x, y: t.y };
   return undefined;
 }
 const GRANNAR8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const; // grannrutorna, också på snedden
@@ -741,6 +770,8 @@ export function backSpot(s: State, t: Task) {
   if (!isCarrying(t)) { const g = t.ting?.map(id => tingOf(s).find(q => q.id === id)).find(q => !!q); if (g) k = g.k; }
   const x = Math.floor(t.tx), y = Math.floor(t.ty), z = t.act === 'bara' && isStored(s, x, y) ? zonesOf(s)[zoneAt(s, x, y)] : undefined;
   // tillbaka på sin ruta bara när rutan fortfarande tar emot saken: maten som räddas från vattnet bärs till en säker ruta (steg 12.1.214)
+  const ag = t.ag?.[k], n = t.items?.[k] ?? 0; // det en familj äger helt bärs hem till familjens kista (steg 16.1.174)
+  if (ag && isCarrying(t)) { const hem = hemSpot(s, k, ag, n, occupancy(s)); if (hem) return { x: hem.x + 0.5, y: hem.y + 0.5 }; }
   if (z && allows(z, k)) { const sp = zoneSpot(s, k, z.prio ?? 0); if (sp) return { x: sp.x + 0.5, y: sp.y + 0.5 }; if (roomIn(s, occupancy(s), x, y, k)) return { x: x + 0.5, y: y + 0.5 }; }
   return dropSpot(s, k);
 }
@@ -856,7 +887,7 @@ function place(s: State, k: string, n: number, c: number, ag?: Del, at?: { x: nu
   // det som ligger byggs en gång; en ny stack hamnar alltid på en tom ruta i förrådet och läggs till efter push
   const occ = occupancy(s);
   for (let g = 0; n > 1e-9 && g < 60; g++) {
-    const sp = platsFor(s, k, occ, at);
+    const sp = platsFor(s, k, occ, at, ag, n);
     at = undefined;
     // utanför förrådet (när det är fullt) räknas inte rutan i occ: det som redan ligger där av samma slag fylls på, så att
     // det inte blir en ny stack på samma ruta varje gång
@@ -1709,8 +1740,22 @@ function barLista(s: State) {
   // det som lagts vid ett bygge som pågår hör till bygget (steg 15.1.43): det slag den påbörjade stationen ännu väntar på bärs inte in
   const byggen = stationerOf(s).filter(t => !isKlar(t)).map(t => ({ v: vidStation(t), av: nastaAv(t.k, t) })).filter(b => Object.keys(b.av).length);
   const tillBygge = (a: { x: number; y: number; k: string }) => byggen.some(b => (b.av[a.k] ?? 0) > 0 && Math.hypot(a.x + 0.5 - b.v.x, a.y + 0.5 - b.v.y) <= LAGER.rackvidd + 0.5);
+  const hemma = new Map<number, number>(); for (const t of stationerOf(s)) if (hemForvarRuta(t)) hemma.set(t.y * W + t.x, t.ag!); // kistorna och ägarna
+  const hemPlats = new Map<string, ReturnType<typeof hemSpot>>();
   for (const a of things(s)) {
     if (byggen.length && !isStored(s, a.x, a.y) && tillBygge(a)) continue;
+    const fam = a.ag ? agarFamilj(s, a.ag, a.n) : undefined;
+    const iKista = hemma.get(a.y * W + a.x);
+    if (iKista !== undefined && fam?.some(p => p.id === iKista)) continue; // familjens saker i familjens kista ligger hemma (steg 16.1.174)
+    if (fam && iKista === undefined && isStored(s, a.x, a.y)) { // en hög i byns lager som en familj äger helt bärs hem, om vägen dit sparas
+      const q = `${a.k}|${fam[0].id}`;
+      if (!hemPlats.has(q)) hemPlats.set(q, hemSpot(s, a.k, a.ag!, a.n, occ));
+      const hp = hemPlats.get(q);
+      if (hp) {
+        const sparad = Math.max(...fam.map(p => { const b = bedTile(s, p); return b === undefined ? 0 : Math.hypot(a.x - b % W, a.y - Math.floor(b / W)) - Math.hypot(hp.x - b % W, hp.y - Math.floor(b / W)); }));
+        if (sparad > 0) { l.push({ x: a.x, y: a.y, k: a.k, d: utanforByn(s, a.x, a.y), sc: LAGER.barHem - sparad, why: `Bär hem ${sakNamn(a.k).toLowerCase()} till ägarens kista` }); continue; }
+      }
+    }
     const fa = framme.size ? framme.get(a.y * W + a.x) : undefined;
     if (fa !== undefined && (a.id !== undefined ? (a.ag ? a.ag[fa] : fa === BYN) : arAgd(a, fa) > a.n - 1e-9)) continue; // ägarens varor på varubordet (steg 14.1.8)
     const d = utanforByn(s, a.x, a.y); // nära lägret: elden eller någon lagerplats

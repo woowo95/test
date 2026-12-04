@@ -580,7 +580,7 @@ SCENARIER.kista = {
     // det egna som ingen har i handen ligger i kistan, inte byns spjut, och det syns inte i lagret
     const iKistan = (t: SIM.Ting) => !!k && t.vid === k.id && t.x === k.x && t.y === k.y;
     const lediga = egna.filter(t => t.agare === p.id && t.hos === undefined && t.bar === undefined && t.lass === undefined); // det p bytt bort eller gett bort är inte p:s längre
-    const iLagret = pilesOf(s).some(a => k && a.x === k.x && a.y === k.y);
+    const iLagret = pilesOf(s).some(a => k && a.x === k.x && a.y === k.y && SIM.isTool(a.k)); // redskapen syns inte som högar (en hög ägaren äger får ligga i kistan, steg 16.1.174)
     const iKistanNu = lediga.filter(iKistan).length, egetOk = lediga.length > 0 && lediga.every(iKistan) && !iKistan(byns) && !iLagret;
     // q lånar yxan: när q är klar ligger den i kistan igen. Den som lånar har ingen egen yxa (p kan ha bytt bort en till någon,
     // och den tar man hellre)

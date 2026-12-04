@@ -1988,3 +1988,46 @@ SCENARIER.lagerutevag = {
     ];
   },
 };
+
+SCENARIER.agarhog = {
+  text: 'Steg 16.1.174: det en familj äger helt läggs i familjens kista. En familj som äger sex redskap och har en kista med plats får redskapen i kistan, en hög som familjen äger läggs i kistan och en hög som familjen äger i byns lager bärs hem dit, och en hög som ägs av två familjer ligger kvar i byns lager',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
+    const [p, q] = living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen), r = living(s).find(x => x !== p && x !== q && !SIM.isFamily(p, x) && !SIM.isFamily(q, x));
+    p.partner = q.id; q.partner = p.id;
+    // en kista i rummet där p sover, på en ledig ruta
+    const b = SIM.bedTile(s, p), rum = b !== undefined ? SIM.roomAt(s, b % SIM.W, Math.floor(b / SIM.W)) : undefined;
+    const fri = rum?.tiles.find(i => i !== b && !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !SIM.living(s).some(x => SIM.bedTile(s, x) === i));
+    if (fri === undefined) return [[`p sover i ett rum med en ledig ruta för kistan (säng ${b}, ${p.name} ${SIM.ageOf(p, s.now).toFixed(0)} år, ${living(s).length} bybor)`, false]];
+    const kista: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kista', x: fri % SIM.W, y: Math.floor(fri / SIM.W), kvar: 0, inne: 1, ag: p.id };
+    const fri2 = rum!.tiles.find(i => i !== b && i !== fri && !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !SIM.living(s).some(x => SIM.bedTile(s, x) === i));
+    SIM.stationerOf(s).push(kista); s.byggV = (s.byggV ?? 0) + 1;
+    // q har också en kista i samma rum: familjens kistor tar emot det familjen äger
+    const kista2: SIM.Station | undefined = fri2 === undefined ? undefined : { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'kista', x: fri2 % SIM.W, y: Math.floor(fri2 / SIM.W), kvar: 0, inne: 1, ag: q.id };
+    if (kista2) { SIM.stationerOf(s).push(kista2); s.byggV = (s.byggV ?? 0) + 1; }
+    const iEnKista = (a?: { x: number; y: number }) => !!a && [kista, kista2].some(t => t && t.x === a.x && t.y === a.y);
+    // sex redskap: tre är p:s och tre är q:s
+    const egna = [...['yxa', 'kniv', 'yxa'].map(k => SIM.newTing(s, k, 1, p.id)), ...['kniv', 'yxa', 'kniv'].map(k => SIM.newTing(s, k, 1, q.id))];
+    SIM.placeTools(s); SIM.stepStationer(s); SIM.placeTools(s);
+    const iKistan = egna.filter(t => t.vid === kista.id || t.vid === kista2?.id).length;
+    // en hög skinn som familjen äger läggs i kistan, en hög ben som p och r (en annan familj) äger i byns lager
+    SIM.put(s, 'skinn', 2, { [p.id]: 1, [q.id]: 1 });
+    const skinn0 = SIM.stacksOf(s).find(a => a.k === 'skinn' && a.n > 0 && !!a.ag?.[p.id]), skinn = skinn0 && { ...skinn0, ag: skinn0.ag && { ...skinn0.ag } };
+    const benDel = r ? { [p.id]: 1, [r.id]: 1 } : { [p.id]: 1 };
+    SIM.put(s, 'ben', 2, benDel);
+    const ben = SIM.stacksOf(s).find(a => a.k === 'ben' && a.n > 0 && !!a.ag?.[p.id]);
+    // en hög läder som familjen äger ligger i byns lager: den bärs hem
+    const z0 = SIM.zonesOf(s)[0], lz = { x: z0.x + z0.w - 1, y: z0.y + z0.h - 1 };
+    SIM.stacksOf(s).push({ k: 'lader', n: 1, c: 1, x: lz.x, y: lz.y, ag: { [q.id]: 1 } }); SIM.changed(s);
+    const lader = () => SIM.stacksOf(s).find(a => a.k === 'lader' && a.n > 0);
+    const fore = SIM.haulJob(s);
+    let h = 0; while (h < 24 && !iEnKista(lader())) { kor(s, 1); h++; }
+    const benNu = SIM.stacksOf(s).find(a => a.k === 'ben' && a.n > 0 && !!a.ag?.[p.id]);
+    return [
+      [`familjens sex redskap ligger i kistan (${iKistan} av 6)`, iKistan === 6],
+      [`skinnet som familjen äger läggs i en av familjens kistor`, iEnKista(skinn)],
+      [`benen som två familjer äger ligger i byns lager (${r ? r.name : 'ingen annan familj'}; ${ben ? `${ben.x},${ben.y}` : 'inga'} då, ${benNu ? `${benNu.x},${benNu.y}` : 'inga'} nu)`, !!r && !!ben && SIM.isStored(s, ben.x, ben.y) && !iEnKista(ben) && (!benNu || !iEnKista(benNu))],
+      [`lädret i byns lager bärs hem till en av familjens kistor (${h} timmar; bärlistan: ${fore?.why ?? 'inget'})`, !!kista2 && iEnKista(lader())],
+    ];
+  },
+};
