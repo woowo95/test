@@ -243,7 +243,7 @@ export const STATIONER = {
   // man arbetar, stubben och korgen med vidjorna. Samma material och tid som receptet, delat på delarna
   fangstbank: {
     delar: [{ namn: 'Bänken', ikon: 'fangstbank_bank', w: 1, h: 2, arbete: true, av: { virke: 1 } as Record<string, number>, min: 10 }, { namn: 'Stubben', ikon: 'fangstbank_stubbe', w: 1, h: 1, av: { virke: 1 } as Record<string, number>, min: 5 }, { namn: 'Korgen', ikon: 'fangstbank_korg', w: 1, h: 1, av: { grenar: 2 } as Record<string, number>, min: 5 }],
-    kv: STATION.kvLite, namn: 'Fångstbänk', ikon: 'fangstbank', w: 3, h: 2, tek: ['fangstbank'], av: RECEPT.fangstbank.av, min: RECEPT.fangstbank.min, inne: true, gor: ['mjarde', 'snara', 'bur'], bara: ['mjarde', 'snara', 'bur'],
+    kv: STATION.kvLite, namn: 'Fångstbänk', ikon: 'fangstbank', w: 3, h: 2, tek: ['fangstbank'], av: RECEPT.fangstbank.av, min: RECEPT.fangstbank.min, inne: true, gor: ['mjarde', 'snara', 'bur'], bara: ['mjarde', 'bur'], fart: { snara: STATION.redskapFart }, // snaran görs för hand var som helst, och fortare och bättre här (steg 16.2.3)
     bygger: 'Bygger en fångstbänk av virke och grenar.',
     forsta: '{namn} byggde byns första fångstbänk. Där görs mjärdar och andra fällor.',
   },

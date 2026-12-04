@@ -1,6 +1,6 @@
 // Scenarier för fas 16.2: arbetet, jakten och kläderna i början (steg 16.2.1–16.2.15).
 import * as SIM from '../../sim';
-import { SCENARIER, byggare, klockan, setFood, testBy } from './hjalp';
+import { SCENARIER, byggare, klockan, korTills, setFood, testBy } from './hjalp';
 
 const { living, ageOf, ALDER } = SIM;
 // fritiden: handlingarna i FRITID som inte är arbete för byn
@@ -51,6 +51,40 @@ SCENARIER.arbetsam = {
       [`projektAkut är 0,3 för en kudde som saknas (${pk})`, Math.abs(pk - 0.3) < 1e-9],
       [`ett hus med väggar kvar och materialet framme (akut ${akut.toFixed(2)}) gör vantar minst ${SIM.FORRAD.behovTomt} × akut (${vantar})`, !!h && akut > 0 && vantar >= SIM.r3(SIM.FORRAD.behovTomt * akut) - 1e-9],
       [`fler arbetar och färre har fritid av 200 val när arbete väntar (arbete ${med.arb} mot ${utan.arb}, fritid ${med.fri} mot ${utan.fri})`, med.arb > utan.arb && med.fri < utan.fri],
+    ];
+  },
+};
+
+SCENARIER.snaratidig = {
+  text: 'Steg 16.2.3: snaran tidigt. Tekniken Snara kräver bara repet och kommer man på genom jakten, utan försök vid fångstbänken. Snaran görs för hand var som helst, och vid fångstbänken fortare och bättre; en snara av högre kvalitet slits långsammare per fångst. En by utan fångstbänk kommer på snaran, gör snaror för hand och sätter ut dem, och en snara från fångstbänken håller fler fångster',
+  lang: true,
+  kor: () => {
+    const { TEK, STATIONER, knows, HOUR_S } = SIM;
+    const tek = TEK.snara, krav = tek.krav.length === 1 && tek.krav[0] === 'rep' && tek.niva === 2 && !tek.forsok;
+    const bank = STATIONER.fangstbank.gor.includes('snara') && !(STATIONER.fangstbank.bara as readonly string[]).includes('snara');
+    // en by utan fångstbänk där ingen kan snaran: den vuxne jägaren som kan repet tänker på den medan hen jagar
+    const s = testBy(10); klockan(s, 10);
+    s.stationer = SIM.stationerOf(s).filter(t => t.k !== 'fangstbank'); SIM.touch(s);
+    for (const q of living(s)) if (q.tek) { delete q.tek.snara; delete q.tek.fangstbank; }
+    const p = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen)[0];
+    (p.tek ??= {}).rep = 1; p.tek.kniv = 1;
+    SIM.setStock(s, { rep: 6, grenar: 12, ben: 6 }); // materialet till snaran finns (hasMaterial)
+    let jaktTim = 0;
+    while (!knows(p, 'snara') && jaktTim < 200) { SIM.thinkWhileWorking(s, p, 'jakt', HOUR_S); jaktTim++; }
+    const kom = knows(p, 'snara');
+    // snarorna görs för hand och sätts ut: spelet får gå tills någon satt ut en snara (högst två dygn)
+    const ut0 = s.stat?.fallaUt_snara ?? 0;
+    const tim = korTills(s, () => (s.stat?.fallaUt_snara ?? 0) > ut0, 48 * HOUR_S) / HOUR_S;
+    const utan = !SIM.stationerOf(s).some(t => t.k === 'fangstbank'), satt = (s.stat?.fallaUt_snara ?? 0) > ut0;
+    // en snara från fångstbänken (stationens kv) mot en för hand: medeltalet fångster den håller, av 400 med samma görare
+    const fangster = (kv: number) => { let n = 0; for (let i = 0; i < 400; i++) n += 1 / SIM.slitPer({ id: 0, k: 'snara', x: 0, y: 0, ag: p.id, fisk: {}, n: 0, q: SIM.rullaKvalitet(s, p, kv, 'jakt') }); return n / 400; };
+    const hand = fangster(0), vid = fangster(STATIONER.fangstbank.kv ?? 0);
+    return [
+      ['tekniken Snara kräver bara repet (nivå 2) och har inget försök vid fångstbänken', krav],
+      ['snaran görs vid fångstbänken men inte bara där', bank],
+      [`den som kan repet kommer på snaran medan hen jagar (efter ${jaktTim} timmars jakt)`, kom],
+      [`en by utan fångstbänk gör en snara för hand och sätter ut den (efter ${tim.toFixed(1)} timmar)`, utan && satt],
+      [`en snara från fångstbänken håller fler fångster än en gjord för hand (${vid.toFixed(2)} mot ${hand.toFixed(2)})`, vid > hand],
     ];
   },
 };

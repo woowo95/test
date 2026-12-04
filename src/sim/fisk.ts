@@ -8,6 +8,7 @@ import { H, Person, State, T, W, inMap } from './typer';
 import { gridOf } from './byggnad';
 import { getMap } from './karta';
 import { iByn } from './omrade';
+import { kvHaller } from './kvalitet';
 import { strandNu } from './sjo';
 import { fangaRadjur, radjurNara, radjurVagNu } from './djur';
 
@@ -59,12 +60,14 @@ export const FALLOR: Record<string, FallaDef> = {
   bur: { namn: 'Bur', namnDen: 'Buren', plats: 'skog', lager: 'jakt', fangst: MJARDE.burFangst, ger: () => 'kulting', slits: MJARDE.snaraSlit }, // kultingen bärs hem levande och blir byns gris (steg 10.10.13)
   grop: { namn: 'Fångstgrop', namnDen: 'Fångstgropen', plats: 'skog', lager: 'jakt', fangst: MJARDE.gropFangst, ger: () => 'radjur', slits: 0, gravs: true, rik: radjurNara, vag: radjurVagNu, fangad: fangaRadjur }, // där rådjuren går (steg 13.4.3)
 };
-export interface Mjarde { id: number; k?: string; x: number; y: number; ag: number; fisk: Record<string, number>; n: number; c?: number }
+export interface Mjarde { id: number; k?: string; x: number; y: number; ag: number; fisk: Record<string, number>; n: number; c?: number; q?: number } // q: kvaliteten (kvalitet.ts), som delar slitaget per fångst (steg 16.2.3)
 export const mjardarOf = (s: State) => (s.mjardar ??= []);
 export const fallorAv = (s: State, k: string) => mjardarOf(s).filter(m => (m.k ?? 'mjarde') === k);
 export const kanVittja = (s: State) => mjardarOf(s).filter(m => m.n > 0);
 // en utsliten fälla fångar inget mer, men det som sitter i den är kvar tills den vittjas, och då är den borta
 export const trasig = (m: Mjarde) => (m.c ?? 1) <= 1e-9;
+// slitaget per fångst: fällans eget delat med hur länge en sak av dess kvalitet håller, som för alla saker (steg 16.2.3)
+export const slitPer = (m: Mjarde) => FALLOR[m.k ?? 'mjarde'].slits / kvHaller(m);
 // dt: sekunderna sedan sist, och fångsten är en chans per timme (steg 12.1.107)
 export function stepMjardar(s: State, dt = 3600) {
   if (!s.mjardar?.length) return;
@@ -79,13 +82,13 @@ export function stepMjardar(s: State, dt = 3600) {
     m.fisk[k] = (m.fisk[k] ?? 0) + 1; m.n++;
     if (d.fangad) d.fangad(s, m.x, m.y); else takeFrom(s, d.lager as Lager, m.x + 0.5, m.y + 0.5, 1); // det fångade är borta ur lagret (steg 15.1.129)
     if (forstaGang(s, 'fallaFangst_' + (m.k ?? 'mjarde'))) log(s, `Byns första ${d.namn.toLowerCase()} fångade något.`, 'world');
-    if (d.slits) m.c = (m.c ?? 1) - d.slits;
+    if (d.slits) m.c = (m.c ?? 1) - slitPer(m);
   }
 }
 // timmarna tills fällan är full med den fångst platsen ger nu, som stepMjardar räknar (steg 13.8.3)
 export function timTillFull(s: State, m: Mjarde) {
   const d = FALLOR[m.k ?? 'mjarde'], rik = d.rik ? d.rik(s, m.x, m.y) : Math.min(MJARDE.rikMax, richness(s, d.lager as 'fiske', m.x, m.y));
-  const n = Math.min(MJARDE.max - m.n, d.slits ? Math.ceil((m.c ?? 1) / d.slits - 1e-9) : Infinity); // den fångar inget mer när den är full eller utsliten
+  const n = Math.min(MJARDE.max - m.n, d.slits ? Math.ceil((m.c ?? 1) / slitPer(m) - 1e-9) : Infinity); // den fångar inget mer när den är full eller utsliten
   return n <= 0 ? 0 : n / Math.max(1e-6, d.fangst * rik);
 }
 // sätter ut en fälla nära den som gjort den: en mjärde på stranden, en snara en bit bort där marken är fri
