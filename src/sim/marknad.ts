@@ -27,7 +27,7 @@ export const MARKNAD = balans('marknad', {
 });
 // gaster: så många väntas från varje grannby (klanens id, steg 15.2.15, marknadsgast.ts), och kom att de gett sig av
 // vem: den som kallade; fram: gästerna som kommit fram, och från vilka grannbyar (steg 15.2.8)
-export interface Marknad { x: number; y: number; t: number; slut: number; lust: Record<number, number>; byten: number; gaster?: Record<number, number>; kom?: 1; vem?: number; fram?: number; fran?: number[] }
+export interface Marknad { x: number; y: number; t: number; slut: number; lust: Record<number, number>; byten: number; gaster?: Record<number, number>; kom?: 1 | number[]; vem?: number; fram?: number; fran?: number[] }
 // grannbyarnas folk på marknaden (steg 15.2.15): marknadsgast.ts sätter krokarna, så att marknaden inte importerar gästerna
 export const marknadKrok = {
   // vad var och en i byn (folk) vinner på gästerna som väntas, lagt till i ut, och hur många som väntas från varje grannby

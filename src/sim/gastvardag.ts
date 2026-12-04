@@ -71,7 +71,7 @@ function gastAkt(s: State, p: Person): Act {
   }
   if (g.sort === 'besok' && g.fas === 'pratar' && g.gor === 'hjalper') return 'bygga'; // besökaren hjälper byn att bygga (steg 11.13.23)
   if (g.sort === 'kund' && g.fas === 'pratar') return g.gor === 'ko' ? 'koaDisk' : g.gor === 'ater' ? 'maltid' : 'gastVantar'; // vid disken och bordet (steg 14.1.11)
-  if (g.sort === 'torg') return g.fas === 'pratar' ? 'gastMarknad' : g.fas === 'gar' ? 'gaHem' : 'gastKommer'; // marknaden (steg 15.2.15)
+  if (g.sort === 'torg') return g.fas === 'pratar' ? 'gastMarknad' : g.fas === 'gar' ? 'gaHem' : g.fas === 'vantar' ? 'gastVantar' : 'gastKommer'; // vantar: framme innan marknaden öppnat (steg 16.1.164) // marknaden (steg 15.2.15)
   if (g.sort === 'framling' || g.sort === 'besok' || g.sort === 'kund') return g.fas === 'pratar' ? 'gastVantar' : g.fas === 'gar' ? 'gaHem' : 'gastKommer';
   return 'gastKommer';
 }

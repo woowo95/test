@@ -1679,3 +1679,45 @@ SCENARIER.hagdjur = {
     ];
   },
 };
+
+SCENARIER.marknadvantan = {
+  lang: true,
+  text: 'Steg 16.1.164: gästerna från grannbyarna ger sig av så att de är framme ungefär när marknaden öppnar. Med en grannby på 60 rutors avstånd skapas gästerna vid kanten så sent att de är framme högst MGAST.vantMin plus två minuter innan marknaden öppnar, ingen står still med fas kommer, och den som är framme för tidigt väntar (fas vantar) och börjar byta när marknaden öppnar',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
+    s.marknad = undefined; klockan(s, 7);
+    const folk = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.hjalper), ks = SIM.klanerOf(s);
+    const nara = ks.filter(k => SIM.kantMot(s, k.id)).sort((a, b) => (a.dygn ?? 9) - (b.dygn ?? 9))[0];
+    if (!nara) return [['en grannby med en väg från kanten', false]];
+    nara.inst = Math.max(nara.inst, 40);
+    const gaster = SIM.marknadKrok.gaster(s, folk, new Map());
+    // marknaden 60 rutor från kanten mot grannbyn, på väg mot byns mitt
+    const ut = SIM.kantMot(s, nara.id)!, mitt = SIM.bynsMitt(s), d = Math.hypot(mitt.x - ut.x, mitt.y - ut.y), f = Math.min(1, 60 / d);
+    const plats = SIM.freeNear(s, ut.x + (mitt.x - ut.x) * f, ut.y + (mitt.y - ut.y) * f), t = s.now + 2 * HOUR;
+    s.marknad = { x: plats.x, y: plats.y, t, slut: t + SIM.MARKNAD.timmar * HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { [nara.id]: Math.max(2, gaster[nara.id] ?? 0) } };
+    const avstand = Math.hypot(plats.x - ut.x, plats.y - ut.y);
+    const skapad = new Map<number, { t: number; kant: number }>(), framme = new Map<number, number>(), sist = new Map<number, { x: number; y: number; t: number }>();
+    let stilla = 0, borjade = 0;
+    const vantade = new Set<number>();
+    for (let i = 0; i < 4 * 720; i++) { SIM.step(s, 5); const x = s; // korta slag, så att platsen där gästen skapas syns
+      for (const q of x.people) {
+        const g = q.gast;
+        if (g?.sort !== 'torg' || !SIM.gastLever(q)) continue;
+        if (!skapad.has(q.id)) skapad.set(q.id, { t: x.now, kant: Math.hypot(q.x - ut.x, q.y - ut.y) });
+        if (g.fas === 'kommer') {
+          const l = sist.get(q.id);
+          if (l && l.x === q.x && l.y === q.y) { if (x.now - l.t > 2 * SIM.MIN) stilla++; } else sist.set(q.id, { x: q.x, y: q.y, t: x.now });
+        } else if (!framme.has(q.id)) framme.set(q.id, x.now);
+        if (g.fas === 'vantar') vantade.add(q.id);
+        if (g.fas === 'pratar' && vantade.has(q.id) && x.now >= t) borjade++;
+      }
+    }
+    const tidigast = Math.min(...framme.values()), fore = (t - tidigast) / SIM.MIN, kanten = [...skapad.values()].every(v => v.kant < SIM.GANG.fart * 5 + 1);
+    return [
+      [`gästerna skapas vid kanten (${skapad.size} gäster, ${avstand.toFixed(0)} rutor från marknaden)`, skapad.size >= 1 && kanten],
+      [`den första är framme ${fore.toFixed(1)} minuter innan marknaden öppnar, högst ${SIM.MGAST.vantMin + 2}`, framme.size >= 1 && fore <= SIM.MGAST.vantMin + 2],
+      [`ingen står still med fas kommer (${stilla} slag)`, stilla === 0],
+      [`den som är framme för tidigt väntar (fas vantar, ${vantade.size} gäster) och börjar byta när marknaden öppnar (${borjade > 0 ? 'ja' : 'nej'})`, vantade.size > 0 && borjade > 0],
+    ];
+  },
+};

@@ -19,7 +19,8 @@
 // minst `MGAST.storMer` gånger byns glidande medel (`s.marknadGaster`), och den är ett motiv i BILDMOTIV.
 // Scenarierna `grannmarknad` och `marknadssten`
 import type { Person, State } from './typer';
-import { DAY, HOUR, SEC, W } from './typer';
+import { DAY, MIN, SEC, W } from './typer';
+import { GANG } from './gang';
 import { balans } from './balans';
 import { hash3 } from './slump';
 import { ALDER, alive, byId, count, log, makeName } from './folk';
@@ -47,7 +48,8 @@ export const MGAST = balans('marknadsgast', {
   kg: 10, // så mycket en gäst kan bära
   varor: 0.7, // så stor del av det packas med varor ur hembyns överskott
   silver: 0.3, minst: 2, // så stor del av silvret per person hemma hen tar med, och minst så mycket (om hembyn har det)
-  fore: 1, // så många timmar innan marknaden öppnar ger de sig av från kartans kant
+  vantMin: 5, // gästerna ger sig av från kartans kant så att de är framme så många minuter innan marknaden öppnar (steg 16.1.164)
+  omvag: 1.3, // vägen dit är den raka sträckan gånger så här mycket
   nara: 0.6, // så nära sin plats (rutor) är gästen framme
   vag: 0.4, // ett dygns väg tar så mycket av vilan
   manga: 3, // minst så många gäster från grannbyarna gör marknaden till en bedrift för den som kallade (steg 15.2.8)
@@ -173,14 +175,21 @@ marknadKrok.slut = (s, m) => {
   count(s, 'marknadBedrift');
 };
 
-// ---------- de kommer (TAKTER, i timmens takt) ----------
+// ---------- de kommer (TAKTER, i minutens takt) ----------
+// varje grannby ger sig av så att dess gäster är framme MGAST.vantMin minuter innan marknaden öppnar: vägen från kanten (kantMot)
+// till marknaden, den raka sträckan gånger MGAST.omvag, i gångfarten som gaMot använder (steg 16.1.164)
+export function marknadAvfard(s: State, m: Marknad, k: Klan) {
+  const ut = kantMot(s, k.id);
+  if (!ut) return undefined;
+  return m.t - Math.hypot(m.x - ut.x, m.y - ut.y) * MGAST.omvag / GANG.fart * SEC - MGAST.vantMin * MIN;
+}
 export function marknadsgasterKommer(s: State) {
   const m = s.marknad;
-  if (!m?.gaster || m.kom || s.now < m.t - MGAST.fore * HOUR || s.now >= m.slut) return;
-  m.kom = 1;
+  if (!m?.gaster || m.kom === 1 || s.now >= m.slut) return; // kom = 1: en sparad by där alla redan skickat sina
   for (const k of klanerOf(s)) {
-    const v = m.gaster[k.id];
-    if (!v) continue;
+    const v = m.gaster[k.id], t = v ? marknadAvfard(s, m, k) : undefined;
+    if (!v || t === undefined || s.now < t || (m.kom ?? []).includes(k.id)) continue;
+    m.kom = [...(m.kom ?? []), k.id];
     const n = Math.floor(v + hash3(s.seed, Math.round(m.t / 1000), k.id, 0x6d62));
     for (let i = 0; i < n; i++) nyMarknadsgast(s, k, m);
   }
@@ -235,7 +244,10 @@ export function marknadsgastSteg(s: State, dtSec: number) {
       if (!s.marknad || s.now >= s.marknad.slut) { gaHem(p); continue; } // marknaden är slut innan hen kom fram
       const kvar = gaMot(s, p, g.vx ?? s.marknad.x, g.vy ?? s.marknad.y, dtSec, t0);
       if (kvar < 0) gaHem(p);
-      else if (kvar < MGAST.nara && m) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; framme(s, p, m); }
+      else if (kvar < MGAST.nara) { g.path = undefined; g.pk = undefined; if (m) { g.fas = 'pratar'; framme(s, p, m); } else g.fas = 'vantar'; } // framme för tidigt: hen väntar tills marknaden öppnar
+    } else if (g.fas === 'vantar') {
+      if (m) { g.fas = 'pratar'; framme(s, p, m); }
+      else if (!s.marknad || s.now >= s.marknad.slut) gaHem(p);
     } else if (g.fas === 'pratar') {
       if (!m) gaHem(p); // marknaden är slut
     } else {
