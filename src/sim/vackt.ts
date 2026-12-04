@@ -10,7 +10,7 @@
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
 import { BYGGNADER, Fn, HUS, arHem, homeless, verkstadPlats } from './byggnader';
-import { delarIRad, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite } from './stationer';
+import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
 import { grundvarde, rikedomDelar } from './varde';
@@ -319,7 +319,7 @@ function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: n
   const t: State['stationer'] extends (infer U)[] | undefined ? U : never = { id: b.nextStation = (b.nextStation ?? 0) + 1, k, x: at.x, y: at.y, kvar: 0, klar: b.now };
   if (at.rot) t.rot = 1;
   if ('inne' in at) t.inne = 1;
-  const delar = delarIRad(k, at.x, at.y, at.rot); if (delar) t.delar = delar;
+  const delar = delarIRum(b, k, at); if (delar) { t.delar = delar; horn(t); }
   if (d.agd) t.ag = p.id;
   (b.stationer ??= []).push(t);
   if (d.hard) nyEld(b, t, true);

@@ -659,8 +659,46 @@ export function delarIRad(k: string, x: number, y: number, rot?: unknown): Stati
   let o = 0;
   return d.delar.map(del => { const at = rot ? { x, y: y + o, rot: 1 as const } : { x: x + o, y }; o += rot ? del.h : del.w; return at; });
 }
+// delarna fristående i rummet (steg 16.1.166): den första där stationSite valt, varje följande på den närmaste lediga platsen
+// i samma rum (eller ute, om stationen står ute) med minst en ruta golv mot de andra delarna. Delen man arbetar vid har en
+// ledig ruta framför sig. Finns ingen sådan plats står delarna kant i kant (delarIRad)
+export function delarIRum(s: State, k: string, at: { x: number; y: number; rot?: unknown }): Station['delar'] {
+  const d = stationDef(k), rad = delarIRad(k, at.x, at.y, at.rot);
+  if (!d?.delar || !rad) return rad;
+  const r = roomAt(s, at.x, at.y), rum = r ? new Set(r.tiles) : undefined, stR = stationRutor(s);
+  const ok = (x: number, y: number) => rum ? golvFri(s, rum, x, y) : inMap(x, y) && flyttRutaOk(s, x, y) && !stR.at.has(y * W + x) && !stR.sitt.has(y * W + x) && !(s.stackar ?? []).some(a => a.x === x && a.y === y);
+  const arb = Math.max(0, d.delar.findIndex(q => q.arbete)), rot = at.rot ? 1 as const : undefined;
+  const mal = (i: number) => { const q = d.delar![i]; return rot ? { w: q.h, h: q.w } : { w: q.w, h: q.h }; };
+  const tagna: { x: number; y: number; w: number; h: number }[] = [], fram: number[] = [];
+  const ut: NonNullable<Station['delar']> = [];
+  const krockar = (x: number, y: number, w: number, h: number, luft: number) => tagna.some(o => x - luft < o.x + o.w && o.x < x + w + luft && y - luft < o.y + o.h && o.y < y + h + luft);
+  const passar = (i: number, x: number, y: number) => {
+    const { w, h } = mal(i);
+    if (krockar(x, y, w, h, i === 0 ? 0 : 1) || rutorAv(x, y, w, h).some(q => !ok(q.x, q.y) || fram.includes(q.y * W + q.x))) return false;
+    if (rum && iIngang(s, x, y, w, h)) return false;
+    if (i === arb) for (let j = 0; j < w; j++) { const fx = x + j, fy = y + h; if (!ok(fx, fy) || krockar(fx, fy, 1, 1, 0)) return false; }
+    return true;
+  };
+  for (let i = 0; i < d.delar.length; i++) {
+    const { w, h } = mal(i);
+    let hit: { x: number; y: number } | undefined;
+    if (i === 0) hit = passar(0, at.x, at.y) ? { x: at.x, y: at.y } : undefined;
+    else for (let rr = 1; rr <= DELAR.radie && !hit; rr++) for (let dy = -rr; dy <= rr && !hit; dy++) for (let dx = -rr; dx <= rr && !hit; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr) continue;
+      if (passar(i, at.x + dx, at.y + dy)) hit = { x: at.x + dx, y: at.y + dy };
+    }
+    if (!hit) return rad;
+    tagna.push({ ...hit, w, h });
+    if (i === arb) for (let j = 0; j < w; j++) fram.push((hit.y + h) * W + hit.x + j);
+    ut.push(rot ? { ...hit, rot } : { ...hit });
+  }
+  if (r && !golvNas(s, r, tagna.flatMap(q => rutorAv(q.x, q.y, q.w, q.h).map(o => o.y * W + o.x)))) return rad; // golvet nås från dörren (steg 12.1.36)
+  return ut;
+}
+// hur långt från den första delen de andra får stå (rutor)
+const DELAR = { radie: 4 };
 // hörnet uppe till vänster av rutan runt delarna
-function horn(t: Station) { if (t.delar?.length) { const r = delarAv(t); t.x = Math.min(...r.map(q => q.x)); t.y = Math.min(...r.map(q => q.y)); } }
+export function horn(t: Station) { if (t.delar?.length) { const r = delarAv(t); t.x = Math.min(...r.map(q => q.x)); t.y = Math.min(...r.map(q => q.y)); } }
 // delen man arbetar vid
 export const arbetsDel = (t: Station) => { const r = delarAv(t); return r.find(q => q.del?.arbete) ?? r[0]; };
 // är stationen hel: alla delar i samma rum (eller alla ute). Bara en hel station går att arbeta vid
@@ -739,8 +777,8 @@ export const upptagen = (s: State, t: Station, p?: Person) => living(s).filter(q
 const arbetar = (d?: StationDef) => !!d && d.gor.length > 0 && !d.forvar && !d.sover && !d.platser && !d.eld && !d.brasa;
 export function framfor(t: Station) {
   if (!arbetar(stationDef(t.k))) return [];
-  const { w, h } = storlekAv(t);
-  return Array.from({ length: w }, (_, i) => ({ x: t.x + i, y: t.y + h }));
+  const q = arbetsDel(t); // framför delen man arbetar vid (steg 16.1.166); en station utan delar är en enda del
+  return Array.from({ length: q.w }, (_, i) => ({ x: q.x + i, y: q.y + q.h }));
 }
 // står något framför stationen (en hög, ett redskap på marken eller en annan station)? Då kan den inte användas
 export const framFri = (s: State, t: Station) => framfor(t).every(q => !(s.stackar ?? []).some(a => a.x === q.x && a.y === q.y)
@@ -1456,7 +1494,7 @@ function nyStation(s: State, p: Person, k: string, at: NonNullable<ReturnType<ty
   const t: Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: at.x, y: at.y, kvar: d.min * MIN };
   if (at.rot) t.rot = 1;
   if ('inne' in at) t.inne = 1;
-  const delar = delarIRad(k, at.x, at.y, at.rot); if (delar) t.delar = delar; // delarna i en rad, som de byggs (steg 9.4.1)
+  const delar = delarIRum(s, k, at); if (delar) { t.delar = delar; horn(t); } // delarna fristående i rummet (steg 16.1.166)
   if (delar && d.delar) { delar.forEach((q, i) => { q.kvar = delMin(d, i) * MIN; }); if (!utanMat) delar[0].mat = 1; summaKvar(t); } // varje del sitt bygge (steg 12.1.17)
   else if (utanMat) t.utanMat = 1;
   if (tro !== undefined) t.tro = tro;

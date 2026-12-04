@@ -295,3 +295,44 @@ SCENARIER.fangstdelar = {
     ];
   },
 };
+
+// steg 16.1.166: delarna i en station står fristående i rummet, med golv emellan, när det finns plats
+SCENARIER.delarisar = {
+  text: 'Steg 16.1.166: ett örtkök och en smedja byggs i ett hus med plats. Ingen del rör en annan, alla delar står i samma rum, stationen är hel och går att arbeta vid. I ett hus där det bara finns plats tätt intill står delarna kant i kant och stationen går att använda',
+  kor: () => {
+    const rader: [string, boolean][] = [];
+    const rors = (t: Station) => { const r = SIM.delarAv(t); return r.some((a, i) => r.some((b, j) => j > i && a.x - 1 < b.x + b.w && b.x < a.x + a.w + 1 && a.y - 1 < b.y + b.h && b.y < a.y + a.h + 1)); };
+    const bygg = (s: SIM.State, k: SIM.StationSlag, act: SIM.Act) => {
+      const p = s.people[0]; p.skill[SIM.kunnaSkill('station')] = SIM.KUNTAL.mitt;
+      for (const [m, n] of Object.entries((SIM.STATIONER[k] as StationDef).av ?? {})) SIM.setAmount(s, m, SIM.amountOf(s, m) + n);
+      const tk = (): SIM.Task => ({ act: 'station', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', tool: k });
+      let t: Station | undefined;
+      for (let n = 0; n < 4; n++) { const q = tk(); SIM.startStation(s, p, q); t = SIM.stationById(s, q.ref); if (!t) break; SIM.workStation(s, p, q, (q.until - s.now) / 1000 + 1); SIM.finishStation(s, p, q); if (SIM.isKlar(t)) break; }
+      if (!t || !SIM.isKlar(t)) return { t, ok: false, rum: 0, rors: true, kan: false };
+      const rum = new Set(SIM.delarAv(t).map(q => SIM.roomAt(s, q.x, q.y)?.id ?? -1));
+      return { t, ok: true, rum: rum.has(-1) ? 0 : rum.size, rors: rors(t), kan: SIM.helStation(s, t) && SIM.stationFor(s, act) === t && SIM.framFri(s, t) };
+    };
+    // ett hus med plats: en verkstad där ingen sover
+    const s = createState(1, START); const hus = medHus(s); if (hus) { hus.fn = 'verkstad'; SIM.touch(s); }
+    const ok = bygg(s, 'ortkok', 'koka_salva');
+    rader.push([`örtkökets delar står med golv emellan i ett och samma rum (${ok.t ? SIM.delarAv(ok.t).map(q => `${q.x},${q.y}`).join(' | ') : 'inget örtkök'})`, ok.ok && !ok.rors && ok.rum === 1]);
+    rader.push(['örtköket är helt och där går att koka salva och örtte', ok.kan && SIM.kanGoras(s, 'koka_salva') && SIM.kanGoras(s, 'koka_te')]);
+    const s3 = createState(1, START); const hus3 = medHus(s3); if (hus3) { hus3.fn = 'verkstad'; SIM.touch(s3); } // ett eget hus åt smedjan
+    const sm = bygg(s3, 'smedja', 'smida');
+    rader.push([`smedjans ässja och städ står med golv emellan i samma rum (${sm.t ? SIM.delarAv(sm.t).map(q => `${q.x},${q.y}`).join(' | ') : 'ingen smedja'})`, sm.ok && !sm.rors && sm.rum === 1]);
+    rader.push(['vid smedjan går det att smida', sm.kan]);
+    // ett hus där det bara finns plats tätt intill: golvet fylls så att bara örtkökets rad (3 × 2 och raden framför) är kvar
+    const s2 = createState(1, START); const hus2 = medHus(s2); if (hus2) { hus2.fn = 'verkstad'; SIM.touch(s2); }
+    const at = SIM.siteInne(s2, 'ortkok');
+    if (at) {
+      const r = SIM.roomAt(s2, at.x, at.y)!, w = at.rot ? 2 : 3, h = at.rot ? 3 : 2, kvar = new Set<number>();
+      for (let j = 0; j <= h; j++) for (let i = 0; i < w; i++) kvar.add((at.y + j) * W + at.x + i);
+      // en hög på varje annan golvruta som inte ligger vid dörren (golvet nås ändå inte längre: högarna är bara i vägen här)
+      const fyll = r.tiles.filter(k => !kvar.has(k) && !SIM.stationAt(s2, k % W, Math.floor(k / W)));
+      const delar = SIM.delarIRum({ ...s2, stackar: [...(s2.stackar ?? []), ...fyll.map(k => ({ x: k % W, y: Math.floor(k / W) } as never))] }, 'ortkok', at);
+      const rad = SIM.delarIRad('ortkok', at.x, at.y, at.rot);
+      rader.push([`utan plats emellan står delarna kant i kant (${delar?.map(q => `${q.x},${q.y}`).join(' | ')})`, JSON.stringify(delar) === JSON.stringify(rad)]);
+    } else rader.push(['en plats inne för örtköket i det andra huset', false]);
+    return rader;
+  },
+};
