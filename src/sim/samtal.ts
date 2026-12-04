@@ -47,7 +47,8 @@ export const SAMTAL = balans('samtal', {
   valPartner: 1.5,
   // vilket slag det blir, i den ordningen: gräl (dåligt humör eller osams), berättelse, flirt, tröst, djupt samtal, skämt, småprat
   gralHumor: 0.2, // är humöret lägre än så här grälar man ofta ...
-  gralHumorChans: 0.2, // ... med så här stor chans (0,3 och 0,35 före steg 2.12.6)
+  gralHumorChans: 0.08, // ... med så här stor chans
+  humorGralDel: 0.4, // ett gräl som bara kom av humöret (inte av relationen, en rival eller ärkefienden) sänker relationen så här stor del (steg 16.1.178)
   gralAgg: 0.5, // chanserna att gräla gånger 1 + gralAgg × (aggressionen − 10) / 10, minst gralAggMin (steg 3.7.6)
   gralAggMin: 0.3,
   gralOsamsChans: 0.05, // är man osams (under REL.gral) grälar man med så här stor chans. Det var 0,5 före steg 2.12.6: ett gräl
@@ -219,7 +220,10 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
   const like = a.partner === b.id || isKin(a, b) ? 0 : (charm - 8) / SAMTAL.charmDiv;
   if (isKin(a, b)) out += SAMTAL.slaktUt;
   if (kind === 'gräl') {
-    r.op -= SAMTAL.gralOp + rnd(s, 'samtal', a) * SAMTAL.gralSpann;
+    // ett gräl som bara kom av humöret säger mindre om relationen än ett av ovänskap (steg 16.1.178)
+    const baraHumor = !(r.op < REL.gral) && !gralExtra;
+    r.op -= (SAMTAL.gralOp + rnd(s, 'samtal', a) * SAMTAL.gralSpann) * (baraHumor ? SAMTAL.humorGralDel : 1);
+    r.gralT = now;
     tanke(a, 'gralade', now, { namn: b.name, v: -SAMTAL.gralTankeEgen, tid: SAMTAL.gralTim * HOUR });
     tanke(b, 'gralAndra', now, { namn: a.name, v: -SAMTAL.gralTankeAndra, tid: SAMTAL.gralTim * HOUR });
     samtalAmne(s, a, b, kind); minnsRel(s, a, b, 'gral');
