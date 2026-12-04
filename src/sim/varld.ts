@@ -331,6 +331,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [73, 'avvikaren minns varje sed hen talat för (steg 16.1.64): den enda posten blir en post under sin sed', s => {
     for (const p of s.people) { const a = p.avvik as unknown as { k?: keyof State['seder']['v']; d: 1 | -1; n: number; v0: number; rad?: 1 } | undefined; if (a?.k) { const { k, ...e } = a; p.avvik = { [k]: e }; } }
   }],
+  [74, 'fångstbänken står i tre delar (steg 16.1.162): bänken, stubben och korgen i en rad där fångstbänken stod', s => {
+    for (const t of s.stationer ?? []) if (t.k === 'fangstbank' && !t.delar?.length) { const d = delarIRad(t.k, t.x, t.y, t.rot); if (d) t.delar = d; }
+  }],
 ];
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }

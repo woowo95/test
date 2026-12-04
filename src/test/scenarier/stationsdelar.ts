@@ -252,3 +252,46 @@ SCENARIER.kladmaterial = {
     ];
   },
 };
+
+// steg 16.1.162: fångstbänken står inne i tre delar, bänken, stubben och korgen, och fällorna görs först när alla tre står i samma rum
+SCENARIER.fangstdelar = {
+  text: 'Steg 16.1.162: fångstbänken står inne och är tre delar som byggs var för sig, bänken med kniven och senan, stubben och korgen med vidjorna, med samma material och tid som förut. En mjärde går att göra först när alla tre står i samma rum, och en fångstbänk ute i en sparad by får sina delar och plockas isär för att byggas inne',
+  kor: () => {
+    const dl = SIM.STATIONER.fangstbank.delar!, rad = dl.map(q => `${q.namn} ${Object.entries(q.av ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')} ${q.min} min`).join(' | ');
+    const sum = (k: string) => dl.reduce((n, q) => n + (q.av?.[k] ?? 0), 0);
+    const samma = dl.reduce((n, q) => n + (q.min ?? 0), 0) === SIM.RECEPT.fangstbank.min && sum('virke') === SIM.RECEPT.fangstbank.av!.virke && sum('grenar') === SIM.RECEPT.fangstbank.av!.grenar;
+    const s = createState(1, START);
+    medHus(s);
+    const p = s.people[0]; p.skill[SIM.kunnaSkill('station')] = SIM.KUNTAL.mitt;
+    // delarna på lediga golvrutor i husets rum, var för sig (bänken med golv framför sig, där man arbetar)
+    const r = gridOf(s).rooms[0], rum = new Set(r?.tiles ?? []), tagna = new Set<number>();
+    const ledig = (x: number, y: number, w: number, h: number, fram: boolean) => { for (let j = 0; j < h + (fram ? 1 : 0); j++) for (let i = 0; i < w; i++) { const k = (y + j) * W + x + i; if (!rum.has(k) || tagna.has(k) || SIM.stationAt(s, x + i, y + j) || (s.stackar ?? []).some(a => a.x === x + i && a.y === y + j)) return false; } return true; };
+    const i0 = r?.tiles.find(k => ledig(k % W, Math.floor(k / W), 3, 2, true)), delar = i0 === undefined ? [undefined] : SIM.delarIRad('fangstbank', i0 % W, Math.floor(i0 / W))!; // i en rad, som byggplanen ställer dem
+    if (!r || delar.some(q => !q)) return [['plats i huset för fångstbänkens delar', false]];
+    const t: Station = { id: (s.nextStation = (s.nextStation ?? 0) + 1), k: 'fangstbank', x: delar[0]!.x, y: delar[0]!.y, inne: 1, kvar: SIM.RECEPT.fangstbank.min * SIM.MIN, delar: delar.map((q, i) => ({ ...q!, kvar: dl[i].min! * SIM.MIN })) };
+    (s.stationer ??= []).push(t); s.byggV = (s.byggV ?? 0) + 1;
+    SIM.setAmount(s, 'virke', 2); SIM.setAmount(s, 'grenar', 2);
+    const tk = (): SIM.Task => ({ act: 'station', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', tool: 'fangstbank' });
+    const bygg = () => { const q = tk(); SIM.startStation(s, p, q); if (q.ref !== t.id) return false; SIM.workStation(s, p, q, (q.until - s.now) / 1000 + 1); SIM.finishStation(s, p, q); return true; };
+    const tva = bygg() && bygg();
+    const inteAn = !SIM.isKlar(t) && SIM.stationFor(s, 'mjarde') === undefined;
+    const tre = bygg() && SIM.isKlar(t) && SIM.helStation(s, t);
+    const iRum = new Set(SIM.delarAv(t).map(q => SIM.roomAt(s, q.x, q.y)?.id ?? -1));
+    const kan = tre && SIM.stationFor(s, 'mjarde') === t && iRum.size === 1 && !iRum.has(-1);
+    // en fångstbänk i ett stycke ute i en sparad by
+    const s2 = createState(1, START); const hus2 = medHus(s2); if (hus2) { hus2.fn = 'verkstad'; SIM.touch(s2); } // ett hus där ingen sover, så att fångstbänken får plats inne
+    const fri = (x: number, y: number) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) if (!inMap(x + i, y + j) || !SIM.usable(s2, x + i, y + j, true) || SIM.stationAt(s2, x + i, y + j) || SIM.roomAt(s2, x + i, y + j)) return false; return true; };
+    const ute = iRing(SIM.bynsMitt(s2), 4, 30, 24, (x, y) => fri(x, y) && { x, y });
+    if (!ute) return [['en plats ute för den sparade fångstbänken', false]];
+    const g: Station = { id: (s2.nextStation = (s2.nextStation ?? 0) + 1), k: 'fangstbank', x: ute.x, y: ute.y, kvar: 0 };
+    (s2.stationer ??= []).push(g); s2.byggV = (s2.byggV ?? 0) + 1; s2.v = 73;
+    SIM.migrate(s2);
+    SIM.stepStationer(s2);
+    return [
+      [`varje del är ett eget bygge (${rad}), tillsammans som receptet`, rad === 'Bänken 1 virke 10 min | Stubben 1 virke 5 min | Korgen 2 grenar 5 min' && samma],
+      ['med två delar byggda går det inte att göra en mjärde', tva && inteAn],
+      [`när alla tre står i samma rum går det (${iRum.size} rum)`, kan],
+      [`en sparad fångstbänk ute får tre delar (${g.delar?.length ?? 0}) och plockas isär för att byggas inne (${g.isar ?? (g.flytt ? 'bärs' : 'inget mål')})`, g.delar?.length === 3 && (g.isar !== undefined || !!g.flytt)],
+    ];
+  },
+};

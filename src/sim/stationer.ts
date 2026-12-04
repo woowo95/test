@@ -239,8 +239,11 @@ export const STATIONER = {
     forsta: '{namn} byggde byns första slöjdbänk. Där tvinnas rep fortare än för hand och flätas korgar.', // och sys kläder med bensylen (steg 2.3.2)
   },
   // fångstbänken (steg 7.4.1): 3×2 rutor. Mjärdar och snaror görs bara här; fångstgropen grävs på plats i skogen (steg 10.2.84)
+  // fångstbänken står inne i tre delar (steg 16.1.162, förebilden är f7_fangstbank version 1): bänken med kniven och senan, där
+  // man arbetar, stubben och korgen med vidjorna. Samma material och tid som receptet, delat på delarna
   fangstbank: {
-    kv: STATION.kvLite, namn: 'Fångstbänk', ikon: 'fangstbank', w: 3, h: 2, tek: ['fangstbank'], av: RECEPT.fangstbank.av, min: RECEPT.fangstbank.min, gor: ['mjarde', 'snara', 'bur'], bara: ['mjarde', 'snara', 'bur'],
+    delar: [{ namn: 'Bänken', ikon: 'fangstbank_bank', w: 1, h: 2, arbete: true, av: { virke: 1 } as Record<string, number>, min: 10 }, { namn: 'Stubben', ikon: 'fangstbank_stubbe', w: 1, h: 1, av: { virke: 1 } as Record<string, number>, min: 5 }, { namn: 'Korgen', ikon: 'fangstbank_korg', w: 1, h: 1, av: { grenar: 2 } as Record<string, number>, min: 5 }],
+    kv: STATION.kvLite, namn: 'Fångstbänk', ikon: 'fangstbank', w: 3, h: 2, tek: ['fangstbank'], av: RECEPT.fangstbank.av, min: RECEPT.fangstbank.min, inne: true, gor: ['mjarde', 'snara', 'bur'], bara: ['mjarde', 'snara', 'bur'],
     bygger: 'Bygger en fångstbänk av virke och grenar.',
     forsta: '{namn} byggde byns första fångstbänk. Där görs mjärdar och andra fällor.',
   },
