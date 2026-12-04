@@ -17,7 +17,7 @@ import { PLATS, rektAvstand } from './plats';
 import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
 import { artikel, heltOrd, stor, tal, husIMening } from './ord';
 import { knows } from './teknik';
-import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf } from './lager';
+import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { paMyr } from './myr';
@@ -46,6 +46,7 @@ import { strandNu } from './sjo';
 export const PLAN = balans('byggplan', {
   heligNara: 0.4, // trons hus (steg 10.3.19): en plats räknas så här många rutor längre bort per ruta från trons heliga plats
   avlang: 3, // ... och för ett avlångt trons hus så många rutor per steg från formen två gånger så lång som bred
+  markRuta: 0.3, // en ruta mark till en lagerplats ute kostar så här mycket i byggplanen (lagerStorreA och lagerNyA, steg 16.1.173)
   sistaLager: 2, // en vedbod som tar byns sista vanliga lagerplats kostar så här mycket mer (steg 10.2.42)
   behovTim: 2, // ett behov måste finnas så här många timmar innan det byggs för (en fara väntar inte)
   varTim: 3, // planen görs var tredje timme i spelet
@@ -267,6 +268,16 @@ const hyllaA: AtgardDef = {
     });
   },
 };
+// lagret ute (steg 16.1.173): en större eller en ny lagerplats ute är förslag för förrådsbehovet som de andra. Kostnaden är slitaget
+// på det som saknar plats när det ligger ute i stället för inne (lagerUteKostnad) och marken, värdet platsen den ger
+const lagerForslag = (s: State, b: ByggBehov, at: 'lagerStorreA' | 'lagerNyA', rutor: number) => {
+  if (b.fn !== 'forrad' || rutor <= 0 || !lagerBehov(s)) return [];
+  return [{ at, x: 0, y: 0, w: 0, h: 0, ritning: [], oppnas: [], kostnad: lagerUteKostnad(s) + rutor * PLAN.markRuta, varde: Math.min(1, rutor / Math.max(1, onskadPlats(s, b))), plats: rutor }];
+};
+const lagerStorreA: AtgardDef = { namn: 'En större lagerplats', steg: 0, foresla: (s, b) => lagerForslag(s, b, 'lagerStorreA', lagerVaxRutor(s)) };
+const lagerNyA: AtgardDef = { namn: 'En ny lagerplats', steg: 0, foresla: (s, b) => lagerForslag(s, b, 'lagerNyA', LAGER.nyBredd * LAGER.nyHojd) };
+// det som legat utan plats (steg 12.1.18) och inte har en ledig ruta
+const lagerBehov = (s: State) => utanPlatsNu(s) >= LAGER.utanMin && overflow(s).some(a => lagerFullt(s, a.k));
 // hyllan byggplanen valt är på väg: den byggs som ett projekt (forvarBrist i stationer.ts). Den glöms när den står där, när högen
 // är borta eller när ingen hunnit bygga den på PLAN.husVanta dygn
 function hyllPlanNu(s: State) {
@@ -793,7 +804,7 @@ const bryggaA: AtgardDef = {
     return bast ? [{ at: 'bryggaA', x: 0, y: 0, w: 0, h: 0, ritning: bast, oppnas: [], kostnad: ritningKostnad(bast), varde: PLAN.forbBrygga, plats: 0 }] : [];
   },
 };
-export const BYGGATGARDER = { hyllaA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, egetRum, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
+export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, egetRum, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
 type Atgard = keyof typeof BYGGATGARDER;
 const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 
@@ -801,7 +812,7 @@ const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 // Varje ritning prövas av samma kontroll innan den godtas: husets regler (balanstal i HUS och BYGG), en ytterdörr, inget i vattnet,
 // på elden eller där vattnet steg sist, inga väggar över en annan byggnad. Då kan en ny åtgärd i registret inte göra ett trasigt hus.
 function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean {
-  if (f.at === 'hyllaA') return true;
+  if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA') return true;
   if (f.at === 'stockvagA' || f.at === 'bryggaA' || f.at === 'infartA') return f.ritning.length > 0;
   if (f.at === 'omkringA') return f.ritning.some(q => q.m === 'oppning') && f.ritning.every(q => MATERIAL[q.m]); // väggarna står runt det som redan står
   const iw = f.w - 2, ih = f.h - 2;
@@ -838,9 +849,18 @@ export function stepByggplan(s: State) {
 }
 // lagret (steg 7.2.18): det som inte fått plats ligger bredvid. Lagret görs större, och ett nytt läggs när det inte går. Marken
 // märks bara ut, så det behövs ingen byggare, och det väntar inte på annat bygge
+// det som legat utan plats (steg 12.1.18): byggplanen väger lagret ute mot hyllan och huset (steg 16.1.173). Vinner lagret ute görs
+// det nu, vinner hyllan planeras den. Ett hus vägs bara in när byn har någon som kan bygga det och förrådsbehovet finns i
+// byggplanen (som då bygger det); annars blir lagret ute större. Medan hyllan eller huset byggs ligger det som saknar plats bredvid
 export function planLager(s: State) {
-  if (utanPlatsNu(s) < LAGER.utanMin || !overflow(s).some(a => lagerFullt(s, a.k))) return; // det som legat utan plats (steg 12.1.18)
-  if (!lagerStorre(s)) lagerNy(s);
+  if (!lagerBehov(s)) return;
+  const ppl = living(s), hus = ppl.some(p => canBuildWalls(p, s)) && BYGGNADER.forrad.akut(s).v > 0;
+  if ((hus && housesOf(s).some(h => h.fn === 'forrad' && !h.klar)) || hyllaPaVag(s)) return; // det som byggs tar det
+  const a = BYGGNADER.forrad.akut(s), u: ByggBehov = { fn: 'forrad', a: { ...a, v: Math.max(a.v, 1e-6), plats: Math.max(a.plats, 1) }, sc: 0 };
+  const med = ['lagerStorreA', 'lagerNyA', 'hyllaA', ...(hus ? ['byggaUt', 'nyttHus'] : [])];
+  const f = valj(s, u, byggbart(s).okAt, Object.keys(ATGARDER).filter(k => !med.includes(k)));
+  if (!f) { if (!lagerStorre(s)) lagerNy(s); return; }
+  if (f.at === 'lagerStorreA' || f.at === 'lagerNyA' || f.at === 'hyllaA') utfor(s, f, u, [], ppl);
 }
 // vems en ändring är (steg 7.2.17): byn eller en familj. Var och en har en pågående ändring i taget
 // trons hus är trons (steg 10.3.19): ett halvbyggt trons hus hindrar inte byns byggen
@@ -935,6 +955,7 @@ function bytMaterial(b: Bit, m: string, forb = true) {
 function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Person[]) {
   const fam = u.a.ag !== undefined ? familjOf(s, u.a.ag) : [], by = byggare.find(p => fam.includes(p)) ?? (fam.find(p => p.id === u.a.ag) ?? byggare[0] ?? ppl[0]);
   if (f.at === 'hyllaA') { s.hyllPlan = { x: f.x, y: f.y, t: s.now }; count(s, 'planerad_hylla'); return; }
+  if (f.at === 'lagerStorreA' || f.at === 'lagerNyA') { if (!(f.at === 'lagerStorreA' && lagerStorre(s)) && !lagerNy(s)) lagerStorre(s); count(s, 'planerad_' + f.at); return; }
   if (f.at === 'kopaHus') { s.husAffar = { hus: f.hus!.id, ag: u.a.ag!, t: s.now }; return; }
   if (f.at === 'stockvagA' || f.at === 'bryggaA' || f.at === 'infartA') {
     s.nextBit ??= 1;

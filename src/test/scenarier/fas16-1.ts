@@ -1939,3 +1939,52 @@ SCENARIER.hyllautanplanka = {
     ];
   },
 };
+
+SCENARIER.lagerutevag = {
+  text: 'Steg 16.1.173: en by som kan göra hyllor och har ett fullt förrådshus ställer en hylla i stället för att göra lagret ute större, en by utan tekniken och utan förrådshus gör lagret ute större, och en tom lagerplats ute försvinner efter ett dygn',
+  kor: () => {
+    const ute = (s: SIM.State) => SIM.zonesOf(s).filter(z => !SIM.fastZon(z)).reduce((n, z) => n + z.w * z.h, 0);
+    // en by med ett förrådshus fullt av skinn, och fler skinn utan plats
+    const s = SIM.createState(6, START);
+    klockan(s); byggare(s);
+    for (let i = 0; i < 4 && !SIM.housesOf(s).some(h => h.fn === 'forrad' && h.klar); i++) {
+      for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.put(s, k, 60);
+      SIM.planBuild(s); byggKlart(s);
+    }
+    const h = SIM.housesOf(s).find(q => q.fn === 'forrad' && q.klar), z = SIM.zonesOf(s).find(q => q.hus === h?.id);
+    if (!h || !z) return [['byn har ett förrådshus', false]];
+    for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.setAmount(s, k, 0);
+    SIM.setAmount(s, 'plankor', 4); SIM.setAmount(s, 'rep', 4);
+    const fyll = (v: SIM.State, n: number) => { SIM.setAmount(v, 'skinn', SIM.rutaOf('skinn') * n); v.utanPlats = { v: 5, t: v.now }; };
+    const allaRutor = SIM.zonesOf(s).reduce((n, q) => n + q.w * q.h, 0);
+    fyll(s, allaRutor + 12);
+    for (const p of s.people) p.tek = { ...p.tek, hylla: 1 };
+    const fore = ute(s); SIM.planLager(s);
+    const medHylla = !!s.hyllPlan, vaxte = ute(s) - fore;
+    // en by utan tekniken, utan förrådshus och utan någon som bygger
+    const b = SIM.createState(6, START);
+    klockan(b);
+    for (const p of b.people) p.tek = { ...p.tek, hylla: 0, timmervagg: 0 };
+    const rutorB = SIM.zonesOf(b).reduce((n, q) => n + q.w * q.h, 0);
+    fyll(b, rutorB + 6);
+    const foreB = ute(b), antalB = SIM.zonesOf(b).length; SIM.planLager(b);
+    const vaxteB = ute(b) - foreB;
+    // en tom lagerplats ute bredvid byns första
+    const t = SIM.createState(6, START), z0 = SIM.zonesOf(t)[0];
+    const fri = (x: number, y: number) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(t, x + i, y + j, true) || SIM.zoneAt(t, x + i, y + j) >= 0 || SIM.pilesOf(t).some(p => p.x === x + i && p.y === y + j)) return false; return true; };
+    const at = iRing({ x: z0.x, y: z0.y }, 6, 20, 24, (x, y) => fri(x, y) && { x, y });
+    if (!at) return [['en plats för en tom lagerplats', false]];
+    SIM.zonesOf(t).push({ x: at.x, y: at.y, w: 2, h: 2, namn: 'Lagerplats 2' }); SIM.changed(t);
+    SIM.tidyStore(t);
+    const kvarForst = SIM.zonesOf(t).length === 2;
+    t.now += SIM.LAGER.tomBort * SIM.DAY + SIM.HOUR;
+    SIM.tidyStore(t);
+    const bort = SIM.zonesOf(t).length === 1 && SIM.zonesOf(t)[0] === z0;
+    return [
+      [`med tekniken och ett fullt förrådshus planerar byn en hylla (${JSON.stringify(s.hyllPlan)}) och gör inte lagret ute större (${vaxte} rutor till)`, medHylla && vaxte === 0],
+      [`utan tekniken och förrådshuset gör byn lagret ute större (${vaxteB} rutor till, ${SIM.zonesOf(b).length - antalB} nya lagerplatser)`, vaxteB > 0],
+      ['den tomma lagerplatsen står kvar först', kvarForst],
+      ['efter ett dygn är den tomma lagerplatsen borta, och byns första står kvar', bort],
+    ];
+  },
+};

@@ -51,6 +51,8 @@ import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 export const LAGER = balans('lager', {
   utanDygn: 1, // det som legat på marken utan plats räknas som ett medel över så här många dygn (steg 12.1.18)
   utanMin: 0.25, // ... och lagret växer när medlet är minst så här många saker
+  uteDygn: 10, // byggplanen räknar slitaget på det som saknar plats över så här många dygn (lagret ute mot hyllan och huset, steg 16.1.173)
+  tomBort: 1, // en lagerplats ute som stått helt tom så här många dygn tas bort, utom byns sista (steg 16.1.173)
   // lagerplatserna (zoner)
   forradFran: 4, // med så här många vanliga lagerplatser är ett förrådshus värt mer än en lagerplats till (inget tak på lagerplatserna, steg 7.2.18)
   startBredd: 2, startHojd: 2, // byns första lagerplats, vid kartans lagerplats
@@ -128,7 +130,7 @@ export function lagerSkylt(s: State, z: Zone): { ikon: string; x: number; y: num
   const r = hor.reduce((a, b) => Math.hypot(b.x - mal.x, b.y - mal.y) < Math.hypot(a.x - mal.x, a.y - mal.y) ? b : a);
   return { ikon: d.ikon, x: r.x, y: r.y, text: `${z.namn ?? d.namn}: ${d.om}` };
 }
-export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean; bara?: string[]; stn?: number } // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
+export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean; bara?: string[]; stn?: number; helTom?: number } // helTom: sedan när lagerplatsen ute stått helt tom (steg 16.1.173) // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
 // dold: det som ligger gömt i stacken (giftig svamp bland svampen, saker.ts: i)
 interface Stack { k: string; n: number; c: number; x: number; y: number; blot?: 1; vat?: number; tork?: number; ag?: Del; dold?: number; gor?: string; klar?: number; id?: number; q?: number } // gor = vad ett påbörjat redskap ska bli (paborjat.ts), klar = hur mycket av det som är gjort, id = tinget när stacken är ett redskap, q = dess kvalitet
 // en stack som den visas: out = utanför lagerplatserna, stored = hör till byns förråd (i lagret eller precis bredvid)
@@ -1122,7 +1124,7 @@ export const pilesInne = (s: State) => { const hus = zonesOf(s).filter(z => z.hu
 // hur fort maten ruttnar vid den här temperaturen, jämfört med i rumstemperatur
 export const ruttTemp = (temp: number) => temp <= 0 ? LAGER.frost : Math.max(LAGER.frost, Math.pow(LAGER.ruttTio, (temp - LAGER.rumstemp) / 10));
 // det som försvinner av skicket per timme i lagret, utan tak och i rumstemperatur
-function wearRate(k: string) {
+export function wearRate(k: string) {
   const d = SAKER[k];
   return d?.haller !== undefined ? 1 / (d.haller * 24) : d?.slits ?? 0;
 }
@@ -1261,6 +1263,7 @@ function enPerRutaI(s: State) {
 }
 export function tidyStore(s: State) {
   bytSort(s); // sorterna följer bristen (steg 16.1.168)
+  tommaBort(s); // en tom lagerplats ute försvinner (steg 16.1.173)
   const zs = zonesOf(s);
   // större och nya lagerplatser föreslås av Byggplanen (steg 7.2.18, lagerStorre och lagerNy nedan)
   // mindre: ta bort en kant när mer än hälften har stått tom i sex timmar (krympTim) och det som ligger där får plats i resten
@@ -1349,6 +1352,41 @@ export function flyttaLager(s: State, z: Zone) {
   count(s, 'lagerFlyttat');
   log(s, `${z.namn ? stor(iMening(z.namn)) : 'Lagret'} låg i vägen för ett bygge, så byn bär sakerna till en ny plats.`, 'world');
   enPerRuta(s); changed(s);
+}
+// lagret ute vägs mot hyllan och huset (steg 16.1.173): vad det kostar att låta det som saknar plats ligga ute i LAGER.uteDygn
+// dygn i stället för inne, efter grundvärdet och slitaget (LAGER.ute gånger vädret mot LAGER.inne)
+export function lagerUteKostnad(s: State) {
+  let v = 0;
+  const d = LAGER.ute * vaderSlit(s) - LAGER.inne;
+  for (const a of overflow(s)) if (lagerFullt(s, a.k)) v += grundvarde(a.k) * a.n * wearRate(a.k) * 24 * LAGER.uteDygn * d;
+  return Math.max(0, v);
+}
+// så många rutor lagerStorre skulle lägga till, utan att ändra något
+export function lagerVaxRutor(s: State) {
+  const fore = s.lagren, kopia = zonesOf(s).map(z => ({ ...z }));
+  s.lagren = kopia;
+  let n = 0;
+  try {
+    for (let rep = 0; rep < LAGER.vaxSteg; rep++) {
+      const o = overflow(s).filter(a => lagerFullt(s, a.k)), i = kopia.findIndex((z, j) => !fastZon(z) && o.some(a => allows(z, a.k)) && growOf(s, j));
+      if (i < 0) break;
+      const g = growOf(s, i)!; n += g.w * g.h - kopia[i].w * kopia[i].h; kopia[i] = g;
+    }
+  } finally { s.lagren = fore; }
+  return n;
+}
+// en lagerplats ute som stått helt tom i LAGER.tomBort dygn tas bort, utom byns sista och den första
+function tommaBort(s: State) {
+  const zs = zonesOf(s), st = things(s);
+  for (let i = zs.length - 1; i >= 1; i--) {
+    const z = zs[i];
+    if (fastZon(z)) continue;
+    if (st.some(a => a.n > 1e-9 && inZone(z, a.x, a.y))) { z.helTom = undefined; continue; }
+    z.helTom ??= s.now;
+    if (s.now - z.helTom < LAGER.tomBort * DAY || vanliga(s) <= 1) continue;
+    zs.splice(i, 1); changed(s); count(s, 'lagerBort');
+    log(s, `${stor(iMening(z.namn ?? 'Lagerplatsen'))} har stått tom länge, så byn tar bort den.`, 'world');
+  }
 }
 export function lagerNy(s: State) {
   const n = zonesOf(s).length;
