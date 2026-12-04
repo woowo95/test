@@ -45,6 +45,9 @@ export const KANINER = balans('djur', {
   // hur många grupper kartan har följer harmarken (steg 16.2.4): en grupp per ytaPerGrupp rutor där en grupp får börja
   // (viltkartan över startMin), minst en och högst grupperMax (för datortiden)
   ytaPerGrupp: 450,
+  // beståndet växer tillbaka (steg 16.2.5, viltSteg): haren får många ungar flera gånger om året, så beståndet växer mycket
+  // fortare än rådjurets, och en by som jagar måttligt tömmer inte kartan
+  vaxer: 1, invandrar: 0.1,
   grupperMax: 8,
   storlek: [2, 6], // kaniner i en grupp som inte jagats (minst, högst)
   livTim: 12, // så många timmar håller en grupp till i samma trakt innan den dyker upp någon annanstans
@@ -258,8 +261,11 @@ function landNara(vt: Uint8Array | number[], q: { x: number; y: number }) {
 // undan. En flock som skräms av en jägare flyr ännu längre (flyJakt, gruppFlyr). Ett fällt djur är borta ur flocken tills
 // flocken dykt upp på en ny plats. Allt räknas ur kartan och klockan (som kaninerna), så att djuren är desamma i båda lägena;
 // bara de fällda sparas (s.djurDoda). Varje art har sina id över sitt eget G, så att de aldrig blandas ihop med andras
-export interface FlockTal { grupper: number; storlek: number[]; livTim: number; kant: number; hemAvst: number; startAvst: number; spridd: number; avstand: number; betaSek: number; radd: number; fly: number; flyMax: number; flyJakt: number; upptack: number; dod: number; jaktR: number; anfall: number }
+export interface FlockTal { grupper: number; storlek: number[]; livTim: number; kant: number; hemAvst: number; startAvst: number; spridd: number; avstand: number; betaSek: number; radd: number; fly: number; flyMax: number; flyJakt: number; upptack: number; dod: number; jaktR: number; anfall: number; vaxer: number; invandrar: number }
 export const RADJUR = balans('radjur', {
+  // beståndet växer tillbaka (steg 16.2.5, viltSteg): så stor del i dygnet gånger beståndet, och så mycket av sig självt (djur som
+  // vandrar in), båda gånger det som är kvar till taket. Rådjuret får en eller två kid om året och växer långsamt
+  vaxer: 0.1, invandrar: 0.02,
   grupper: 2, // så många grupper på kartan samtidigt
   storlek: [2, 5], // rådjur i en grupp (minst, högst)
   livTim: 24, // så många timmar håller en grupp till på samma plats
@@ -280,6 +286,7 @@ export const RADJUR = balans('radjur', {
   vagR: 5, // rådjur inom så här många rutor från fångstgropen kan falla i den (steg 13.4.3)
 });
 export const VILDSVIN = balans('vildsvin', {
+  vaxer: 0.12, invandrar: 0.02, // beståndet växer tillbaka (steg 16.2.5): kultingarna kommer en gång om året
   grupper: 1, // en flock på kartan
   storlek: [3, 6], // vildsvin i flocken (minst, högst)
   livTim: 24, // så många timmar håller flocken till på samma plats
@@ -370,9 +377,7 @@ export function flockGrupper(s: State, f: FlockArt, t = s.now, bara?: (x: number
 // till på platsen; ett fällt djur är borta ur den (s.djurDoda), och beståndet minskar med ett djur av artens alla
 export const VILT = balans('vilt', {
   tak: 1.5, // beståndet växer högst till så här många gånger det byn grundades med
-  vaxer: 0.1, // så här stor del i dygnet växer det, gånger beståndet och det som är kvar till taket
-  invandrar: 0.02, // och så här mycket i dygnet av sig självt, gånger det som är kvar till taket
-});
+}); // hur fort beståndet växer är en kolumn per art: vaxer och invandrar i KANINER och i flockartens tal (steg 16.2.5)
 const viltAv = (s: State, f: { art: string }) => (s.vilt ??= {})[f.art] ??= { b: 1 };
 export const viltBestand = (s: State, art: string) => s.vilt?.[art]?.b ?? 1;
 // artens djur på kartan när beståndet är fullt: grupperna gånger den mittersta storleken
@@ -390,9 +395,9 @@ const kaninStorlek = (s: State, id: number, n0: number) => s.vilt?.kanin?.n?.[id
 export const arKanin = (id: number) => id >= 0 && id < RAD_G * 8;
 // TAKTER (steg.ts): beståndet växer, och flockarna och hargrupperna som syns nu får sin storlek
 export function viltSteg(s: State, dt: number) {
-  const vaxa = (v: { b: number }) => { const kvar = Math.max(0, 1 - v.b / VILT.tak); v.b = Math.min(VILT.tak, v.b + (VILT.vaxer * v.b + VILT.invandrar) * kvar * dt * SEC / DAY); };
-  for (const f of FLOCK_LIST()) { const v = viltAv(s, f); vaxa(v); satFlockStorlek(s, f, v); }
-  const k = viltAv(s, KANIN_VILT); vaxa(k); satKaninStorlek(s, k);
+  const vaxa = (v: { b: number }, t: { vaxer: number; invandrar: number }) => { const kvar = Math.max(0, 1 - v.b / VILT.tak); v.b = Math.min(VILT.tak, v.b + (t.vaxer * v.b + t.invandrar) * kvar * dt * SEC / DAY); };
+  for (const f of FLOCK_LIST()) { const v = viltAv(s, f); vaxa(v, f.tal); satFlockStorlek(s, f, v); }
+  const k = viltAv(s, KANIN_VILT); vaxa(k, KANINER); satKaninStorlek(s, k);
 }
 function satFlockStorlek(s: State, f: FlockArt, v: { b: number; n?: Record<number, number> }) {
   const n: Record<number, number> = {};

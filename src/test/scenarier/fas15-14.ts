@@ -28,7 +28,7 @@ SCENARIER.harutjakt = {
       if (d.grupp === g0.id) iGruppen++;
     }
     const synsNu = iGruppen && SIM.grupperOf(s).some(g => g.id === g0.id) ? syns(s) : -1, gNu = SIM.grupperOf(s).find(g => g.id === g0.id);
-    const b0 = SIM.viltBestand(s, 'kanin'), ater = SIM.cloneState(s);
+    const b0 = SIM.viltBestand(s, 'kanin'), ater = SIM.cloneState(s), fullt = SIM.kaningrupper(s) * (SIM.KANINER.storlek[0] + SIM.KANINER.storlek[1]) / 2;
     for (let h = 0; h < 48; h++) { ater.now += SIM.HOUR; SIM.viltSteg(ater, 3600); } // återväxten utan jägare, två dygn
     // ett dygn senare, i båda byarna
     for (const b of [s, orord]) kor(b, 24);
@@ -37,7 +37,9 @@ SCENARIER.harutjakt = {
       [`gruppen hade ${g0.n} harar (${fore} syns); ${fangade} fälldes i området, ${iGruppen} ur gruppen`, fangade === 10 && fore === g0.n],
       [`en fälld hare räknas en gång: ${synsNu < 0 ? 'gruppen har flyttat' : `${synsNu} syns av gruppens ${gNu?.n}`}`, synsNu < 0 || synsNu === Math.max(0, (gNu?.n ?? 0) - iGruppen)],
       [`ett dygn senare syns ${jagad} harar i området i den jagade byn och ${orordN} i den orörda`, jagad < orordN],
-      [`beståndet sjönk (${b0.toFixed(2)}) och växer tillbaka (${b1.toFixed(2)} två dygn senare utan jägare)`, b0 < 0.6 && b1 > b0],
+      // tio harar av kartans alla när beståndet är fullt (grupperna efter harmarken, steg 16.2.4); minst sex av dem syns i beståndet
+      // också när hararna hunnit växa till lite medan de jagades (steg 16.2.5)
+      [`beståndet sjönk (${b0.toFixed(2)}, tio av ${fullt} harar) och växer tillbaka (${b1.toFixed(2)} två dygn senare utan jägare)`, b0 < 1 - 6 / fullt && b1 > b0],
     ];
   },
 };

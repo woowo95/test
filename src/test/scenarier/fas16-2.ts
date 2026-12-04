@@ -106,3 +106,19 @@ SCENARIER.hararna = {
     ];
   },
 };
+
+SCENARIER.harbestand = {
+  text: 'Steg 16.2.5: haren förökar sig fort. Hur fort beståndet växer tillbaka (vaxer och invandrar) är en kolumn per art, så att haren växer tillbaka mycket fortare än rådjuret och vildsvinet. Efter en jakt som tömt beståndet till hälften är hararna tillbaka inom tre dygn (tre år i spelet), och rådjuren långsammare',
+  kor: () => {
+    const s = testBy(10), v = (s.vilt ??= {});
+    for (const art of ['kanin', 'radjur', 'vildsvin']) v[art] = { b: 0.5 };
+    // tre dygn som viltets rad i TAKTER räknar dem: var tionde minut
+    for (let i = 0; i < 3 * 24 * 6; i++) { s.now += 600 * SIM.SEC; SIM.viltSteg(s, 600); }
+    const kanin = SIM.viltBestand(s, 'kanin'), radjur = SIM.viltBestand(s, 'radjur'), svin = SIM.viltBestand(s, 'vildsvin');
+    return [
+      [`hararna är tillbaka (beståndet minst 0,95) inom tre dygn efter att ha jagats ner till hälften (${kanin.toFixed(2)})`, kanin >= 0.95],
+      [`rådjuren och vildsvinen växer långsammare (${radjur.toFixed(2)} och ${svin.toFixed(2)})`, radjur < kanin && svin < kanin && radjur < 0.95],
+      [`haren växer fortare än rådjuret i registret (${SIM.KANINER.vaxer} mot ${SIM.RADJUR.vaxer})`, SIM.KANINER.vaxer > SIM.RADJUR.vaxer && SIM.KANINER.vaxer > SIM.VILDSVIN.vaxer],
+    ];
+  },
+};
