@@ -1,5 +1,5 @@
 import { finhetPris } from './forvantan';
-import { husFinhet, rumInfo } from './rum';
+import { type RumInfo, husFinhet, rumInfo } from './rum';
 import { skuldFaktor } from './skatt';
 import { troOf } from './religion';
 import { helig } from './kult';
@@ -9,7 +9,7 @@ import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
-import { type Bit, Hus, KLINA, MATERIAL, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
+import { type Bit, Hus, KLINA, MATERIAL, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
@@ -72,7 +72,7 @@ export const PLAN = balans('byggplan', {
   bryggaMax: 4, // en brygga är högst så här lång
   omkringMax: 8, // torkhuset och vedboden byggs runt det som står inom så här många rutor åt varje håll (steg 9.2.137)
   utEld: 4, // ett hus byggs inte ut närmare elden än så här många rutor
-  forbGolv: 0.3, forbRum: 0.5, forbRik: 0.4, // hur mycket förbättringen är värd (0 till 1)
+  forbRum: 0.5, forbRik: 0.4, // hur mycket förbättringen är värd (0 till 1)
   hemRik: 2, // hemmen blir finare (steg 10.2.69): överskottet är 1 när familjen äger så här många gånger byns median per person (0 vid medianen)
   barUtTim: 24, // så länge väntar ett hus på att det som låg i en lagerplats ska bäras ut (timmar i spelet)
   forStort: 2, // ett hus är för stort när det har så här många gånger fler sovplatser än familjen
@@ -567,14 +567,46 @@ function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: num
 // ---------- förbättringarna (steg 7.2.10) ----------
 // Byn stannar aldrig: när inget behov är akut föreslår Byggplanen ett bättre golv, ett eget rum åt en växande familj och en
 // utbyggnad åt den rika. Bitarna märks forb och byggs på nivån Förbättra i Arbetsordningen (val.ts)
+// golvet väljs efter rummet (steg 16.3.14, Byggsystemet: Golven): varje del av golvets nytta är en rad i GOLVDELAR med en vikt
+// i GOLV, vad materialet ger (del) och i vilka rum delen gäller (galler, ur rumInfo). Ett nytt hus får golvet ur byplanen (golvNu)
+export const GOLV = balans('golv', { fin: 0.3, ligga: 0.15, eld: 0.3, smuts: 0.2 });
+export const GOLVDELAR: { id: keyof typeof GOLV; del: (M: Material) => number; galler: (i: RumInfo) => boolean }[] = [
+  { id: 'fin', del: M => M.fin ?? 0, galler: i => i.sov + i.bord + i.kok + i.eld + i.arbete + (i.smedja ?? 0) >= 1 }, // rum där folk är
+  { id: 'ligga', del: M => M.ligga ?? 0, galler: i => i.sov >= 1 },
+  { id: 'eld', del: M => -(M.brinner ?? 0), galler: i => i.eld + (i.smedja ?? 0) >= 1 },
+  { id: 'smuts', del: M => (M.suger ?? 1) - 1, galler: i => i.forvar + i.tork + i.krubba + i.slakt >= 1 }, // där saker ligger, djur står eller man slaktar
+];
+export const golvPoang = (M: Material, i: RumInfo) => GOLVDELAR.reduce((n, d) => n + (d.galler(i) ? GOLV[d.id] * d.del(M) : 0), 0);
+// golven byn kan lägga: raderna i MATERIAL med k golv, item och tek (inte vägarna), när någon kan tekniken och materialet finns att få
+const golvByn = (s: State) => Object.keys(MATERIAL).filter(m => {
+  const M = MATERIAL[m];
+  if (M.k !== 'golv' || !M.item || !M.tek || M.vag || !kanTek(s, M.tek)) return false;
+  if (M.item === 'lera') return harSak(s, 'lera');
+  if (M.item === 'byggsten') return stenFrakt(s) < Infinity;
+  return true;
+});
 const battreGolv: AtgardDef = {
   namn: 'Byta material', steg: 0,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
-    const j = bitsOf(s).find(q => q.k === 'golv' && q.m === 'jord' && q.b >= 1 && q.hus !== undefined && husById(s, q.hus)?.klar && !husById(s, q.hus)?.ut);
-    if (!j || !kanTragolv(s)) return [];
-    const h = husById(s, j.hus)!, ritning = [{ x: j.x, y: j.y, m: 'tra' }];
-    return [{ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: PLAN.forbGolv, plats: 0 }];
+    const golv = golvByn(s);
+    if (!golv.length) return [];
+    const g = gridOf(s), ut: Forslag[] = [];
+    for (const r of g.rooms) {
+      const h = r.hus === undefined ? undefined : husById(s, r.hus);
+      if (!h?.klar || h.ut || !r.tiles.length) continue;
+      const i = rumInfo(s, r);
+      const rutor = r.tiles.map(t => g.at.get(t)).filter((q): q is Bit => q?.k === 'golv' && q.b >= 1).sort((a, c) => a.id - c.id);
+      if (!rutor.length) continue;
+      let bast: string | undefined, bastP = -Infinity;
+      for (const m of golv) { const p = golvPoang(MATERIAL[m], i); if (p > bastP + 1e-9) { bast = m; bastP = p; } }
+      const j = rutor.find(q => q.m !== bast);
+      if (!bast || !j) continue;
+      const varde = bastP - golvPoang(MATERIAL[j.m], i);
+      if (varde <= 1e-9) continue;
+      ut.push({ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [{ x: j.x, y: j.y, m: bast }], oppnas: [], kostnad: vaggKostnad(s, bast), varde, plats: 0 });
+    }
+    return ut;
   },
 };
 // väggarna klinas med lera där folk sover (steg 16.3.12): ett förslag per rum i ett färdigt hus, med värdet ur hur mycket bättre
@@ -1191,7 +1223,13 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
   if (f.at === 'byggaUt') return byggUt(s, f, by, u.fn === 'forbattra');
   if (f.at === 'stenVaggA') { bytMaterial(bitAt(s, f.ritning[0].x, f.ritning[0].y)!, 'sten'); touch(s); count(s, 'stenVagg'); if (forstaGang(s, 'stenVaggByte')) log(s, `${by.name} vill byta väggarna i ${husFor(by, f.hus!, true)} till sten.`, 'world', [by.id]); return; }
   if (f.at === 'klinaA') { for (const a of f.ritning) { const q = bitAt(s, a.x, a.y); if (q) { q.kl = 0; q.forb = 1; } } touch(s); count(s, 'klinaPlan'); if (forstaGang(s, 'klinaPlan')) log(s, `${by.name} vill klina väggarna i ${husFor(by, f.hus!, true)} med lera.`, 'world', [by.id]); return; }
-  if (f.at === 'battreGolv') { bytMaterial(bitAt(s, f.ritning[0].x, f.ritning[0].y)!, f.ritning[0].m); touch(s); count(s, 'forbGolv'); log(s, `${by.name} vill lägga ett trägolv i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]); return; }
+  if (f.at === 'battreGolv') {
+    const q = bitAt(s, f.ritning[0].x, f.ritning[0].y)!, m = f.ritning[0].m, gml = MATERIAL[q.m].item;
+    if (gml && q.mat > 0) tillbaka(s, f.hus!, { [gml]: q.mat }); // hälften av det gamla golvet kommer tillbaka, som när något rivs
+    bytMaterial(q, m); touch(s); count(s, 'forbGolv');
+    if (forstaGang(s, 'golv_' + m)) log(s, `${by.name} vill lägga ${MATERIAL[m].namn.toLowerCase()} i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]);
+    return;
+  }
   if (f.at === 'egetRum') {
     for (const a of f.ritning) bytMaterial(bitAt(s, a.x, a.y)!, a.m);
     touch(s); count(s, 'forbRum');

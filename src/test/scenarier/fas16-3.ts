@@ -356,3 +356,51 @@ SCENARIER.golvslag = {
     ];
   },
 };
+
+SCENARIER.golvval = {
+  text: 'Steg 16.3.14: golvet väljs efter rummet. I en by som kan lägga trägolv, lergolv och stengolv föreslår byggplanen stengolv i köket med härd, lergolv i förrådet och trägolv i sovrummet, och ett rum som redan har det bästa golvet får inget förslag. Byggplanen lägger det förslag som ger mest per kostnad',
+  kor: () => {
+    const { MATERIAL, BYGGATGARDER, gridOf, husById, rumInfo } = SIM;
+    // rummen i färdiga hus: sovrum (folk sover, ingen eld) och förråd (saker ligger där, inget folk)
+    const rumMed = (b: SIM.State) => gridOf(b).rooms.filter(r => r.tiles.length >= 6 && husById(b, r.hus)?.klar && !husById(b, r.hus)?.ut).map(r => ({ r, i: rumInfo(b, r) }));
+    const sovrum = (x: { i: SIM.RumInfo }) => x.i.sov >= 1 && x.i.eld === 0 && x.i.kok === 0;
+    const forrad = (x: { i: SIM.RumInfo }) => x.i.sov + x.i.bord + x.i.kok + x.i.eld + x.i.arbete + (x.i.smedja ?? 0) === 0 && x.i.forvar >= 1;
+    const s = testBy(10, b => rumMed(b).some(sovrum) && rumMed(b).filter(forrad).length >= 2);
+    klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000); SIM.setAmount(s, 'lera', 20);
+    for (const q of vuxna(s)) q.tek = { ...q.tek, klyvplats: 1, lerklining: 1, byggsten: 1 };
+    if (SIM.stenFrakt(s) === Infinity) { const m = SIM.bynsMitt(s), g = SIM.newTing(s, 'kalke', 1, SIM.BYN); g.x = Math.floor(m.x); g.y = Math.floor(m.y); }
+    const forr = rumMed(s).filter(forrad), sov = rumMed(s).find(sovrum)!, ff = forr[0], kok = forr[1];
+    // köket: ett förråd töms och får en härd som brinner
+    const kRutor = new Set(kok.r.tiles);
+    s.stackar = (s.stackar ?? []).filter(a => !kRutor.has(a.y * SIM.W + a.x));
+    s.stationer = SIM.stationerOf(s).filter(t => !SIM.stationRutor(s).at.has(t.y * SIM.W + t.x) || !kRutor.has(t.y * SIM.W + t.x) || !SIM.stationDef(t.k)?.forvar);
+    SIM.touch(s);
+    const upp = SIM.stationRutor(s).at, plats = kok.r.tiles.find(i => [0, 1, SIM.W, SIM.W + 1].every(d => kRutor.has(i + d) && !upp.has(i + d)));
+    if (plats === undefined) return [[`plats för en härd i köket`, false]];
+    const hard: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'harden', x: plats % SIM.W, y: Math.floor(plats / SIM.W), kvar: 0, inne: 1 };
+    s.stationer.push(hard); SIM.nyEld(s, hard, true); SIM.touch(s);
+    const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
+    // golven i de tre rummen sätts till jord, så att varje rum får ett förslag
+    const g = gridOf(s), golvI = (r: SIM.Rum) => r.tiles.map(t => g.at.get(t)).filter((q): q is SIM.Bit => q?.k === 'golv' && q.b >= 1);
+    for (const x of [kok, ff, sov]) for (const q of golvI(x.r)) { q.m = 'jord'; q.mat = 0; }
+    SIM.touch(s);
+    const f = BYGGATGARDER.battreGolv.foresla(s, behov, () => true);
+    const forI = (r: SIM.Rum) => f.find(q => r.tiles.includes(q.ritning[0].y * SIM.W + q.ritning[0].x))?.ritning[0].m;
+    const kInfo = rumInfo(s, kok.r), mKok = forI(kok.r), mFor = forI(ff.r), mSov = forI(sov.r);
+    // sovrummet har redan trägolv: inget förslag där
+    for (const q of golvI(sov.r)) { q.m = 'tra'; q.mat = 1; }
+    SIM.touch(s);
+    const f2 = BYGGATGARDER.battreGolv.foresla(s, behov, () => true), sovEfter = f2.filter(q => sov.r.tiles.includes(q.ritning[0].y * SIM.W + q.ritning[0].x)).length;
+    // byggplanen tar det förslag som ger mest per kostnad och byter golvet (väggarna är redan klinade, så att golvet prövas för sig)
+    for (const q of SIM.bitsOf(s)) if (q.k === 'vagg' && MATERIAL[q.m].klina && q.kl === undefined) q.kl = 1;
+    const bast = [...f2].sort((p, q) => q.varde / q.kostnad - p.varde / p.kostnad)[0];
+    const vald = SIM.planForbattra(s), lagd = bast && SIM.bitAt(s, bast.ritning[0].x, bast.ritning[0].y);
+    return [
+      [`köket med härd får stengolv (${mKok ?? 'inget'}; eld ${kInfo.eld}, kök ${kInfo.kok})`, kInfo.eld >= 1 && mKok === 'stengolv'],
+      [`förrådet får lergolv (${mFor ?? 'inget'})`, mFor === 'lergolv'],
+      [`sovrummet får trägolv (${mSov ?? 'inget'})`, mSov === 'tra'],
+      [`ett rum som redan har trägolv får inget förslag (${sovEfter})`, sovEfter === 0],
+      [`byggplanen lägger det bästa förslaget (${vald ?? 'inget'}, ${lagd ? `${MATERIAL[lagd.m].namn}, byggt ${lagd.b}` : '–'})`, vald === 'battreGolv' && !!lagd && lagd.m === bast!.ritning[0].m && lagd.b === 0 && !!lagd.forb],
+    ];
+  },
+};
