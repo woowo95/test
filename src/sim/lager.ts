@@ -1470,7 +1470,7 @@ function newZone(s: State) {
   // den nya lagerplatsen får sorten som saknar mest plats (steg 16.1.168). Den första uppdelningen ger maten den gamla platsen närmast elden
   if (vanliga(s) === 1 && !z0.slag && !ut) Object.assign(z0, { namn: LAGERSORT.mat.namn, slag: 'mat', prio: 2 }); // (utlagret delar inte upp lagret nära mitten)
   const sort = ut ? 'utlager' : bristSort(s), z: Zone = { ...best, prio: vanliga(s) === 1 && !ut ? 1 : 0, ...(ut ? { slag: 'utlager' as const } : {}) }; // (sorten före push: utlagret räknas inte till byns område)
-  zs.push(z);
+  zs.push(z); enPerRuta(s); // det som redan låg där blir en sak per ruta
   if (sort) satSort(s, z, sort); else z.namn = `Lagerplats ${vanliga(s)}`;
   log(s, sort ? `Lagren räckte inte till, så byn gjorde ${iMening(z.namn!)} för det som saknade plats.` : 'Lagren räckte inte till, så byn gjorde en ny lagerplats.', 'world');
 }

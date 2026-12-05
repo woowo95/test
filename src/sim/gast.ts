@@ -23,6 +23,8 @@ import { hash3 } from './slump';
 import { klanTatKrok } from './tatkrok';
 import { EGENSKAP, count, nyPerson } from './folk';
 import { SAKER } from './saker';
+import { carryOff, ownedAll, releaseOwner } from './lager';
+import { BYN } from './egendom';
 import type { KlanPerson } from './klaner';
 const klanById = (s: State, id: number | undefined) => id === undefined ? undefined : s.varld?.rader?.find(r => r.syn?.id === id)?.syn; // som i klaner.ts, utan att importera den (cirkeln gastliv–klaner)
 
@@ -129,9 +131,12 @@ const tingPaRutan = (s: State, p: Person, t: NonNullable<State['gastTing']>[numb
 export function gastTingBort(s: State, p: Person, dod: boolean) {
   // det gästen fått eller köpt av byn (byns ting med hen som ägare) följer också med, eller blir kvar där det är och byns
   if (s.ting?.some(t => t.agare === p.id)) {
-    if (dod) for (const t of s.ting) { if (t.agare !== p.id) continue; t.agare = 0; if (t.hos === p.id) { t.hos = undefined; t.x = Math.floor(p.x); t.y = Math.floor(p.y); } }
+    if (dod) for (const t of s.ting) { if (t.agare !== p.id) continue; t.agare = BYN; if (t.hos === p.id) { t.hos = undefined; t.x = Math.floor(p.x); t.y = Math.floor(p.y); } }
     else s.ting = s.ting.filter(t => t.agare !== p.id || t.vid !== undefined || t.lass !== undefined);
   }
+  // hens delar i byns förråd: den som går bär med sig de hela sakerna, och det som blir kvar (och allt efter den döda) blir byns
+  if (!dod) for (const [k, n] of Object.entries(ownedAll(s, p.id))) carryOff(s, p.id, k, n);
+  releaseOwner(s, p.id);
   if (!s.gastTing?.length) return;
   if (dod) for (const t of s.gastTing) if (t.agare === p.id && t.bar === undefined) tingPaRutan(s, p, t);
   s.gastTing = s.gastTing.filter(t => t.agare !== p.id);

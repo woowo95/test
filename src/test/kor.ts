@@ -164,7 +164,7 @@ export function kronikaVakt(s: State, larm: (typ: string, text: () => string) =>
 }
 function vakta(s: State, larm: Larm, timme: boolean) {
   const lever = new Set<number>(), finns = new Map<number, Person>();
-  for (const p of s.people) { finns.set(p.id, p); if (alive(p)) lever.add(p.id); }
+  for (const p of s.people) { finns.set(p.id, p); if (alive(p) || gastLever(p)) lever.add(p.id); } // en gäst på kartan kan äga det hen köpt eller fått
   for (const tr of s.tron ?? []) if (tr.slut === undefined) lever.add(kyrkaId(tr.id)); // en levande tro äger som en person (steg 10.3.17)
   if (s.budget) for (const id of budgetAgare()) lever.add(id); // och budgetens delar (steg 10.5.2)
   for (const p of s.people) {

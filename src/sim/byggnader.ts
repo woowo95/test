@@ -574,7 +574,7 @@ export function stationensHyllor(s: State) {
     }
     if (!ruta) continue;
     zs.push({ ...ruta, w: 1, h: 1, namn: `Lagret vid ${stationDef(t.k)!.namn.toLowerCase()}`, bara, prio: HUS.hyllaPrio, stn: t.id });
-    changed(s); count(s, 'stationLager');
+    changed(s); enPerRuta(s); count(s, 'stationLager'); // det som redan låg där och bredvid blir en sak per ruta, som vid hyllan
   }
 }
 // det stationen av sorten k använder: materialet och verktygen i recepten som görs där (RECEPT.bank), det arbetet vid den

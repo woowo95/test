@@ -22,7 +22,7 @@
 // `STRIDSLAG` i efterstrid.ts för rövare, vargar och björn). När den är slut skrivs raden, rapporten sparas
 // (`s.stridRapporter`) och `EFTER[typ]` gör det som den som började striden väntar på. `stridBild` är slagen till
 // bilden, `stridProv.slut` kroken för `npm run strid`, `djurIKartStrid` djurets strid.
-import { loggNamn } from './gast';
+import { gastTingBort, loggNamn } from './gast';
 import { balans } from './balans';
 import { ACTS } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
@@ -244,7 +244,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
       const p = personAv(s, k);
       if (h !== 'dod' || !p || p.died !== undefined) return;
       const hit = [...g.st.logg].reverse().find(q => (q.h === 'traff' || q.h === 'hugg') && q.b === k.id), av = hit ? personAv(s, g.st.kampar.find(o => o.id === hit.a)!) : undefined;
-      if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) { p.died = s.now; p.cause = 'i en strid'; } return; } // en gäst (rövaren): kroken i rovare.ts
+      if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) { p.died = s.now; p.cause = 'i en strid'; gastTingBort(s, p, true); } return; } // en gäst (rövaren): kroken i rovare.ts
       if (av?.gast) { av.gast.dodat = (av.gast.dodat ?? 0) + 1; if (av.gast.klan !== undefined) p.dodKlan = av.gast.klan; } // och klanen som dödade hen (rösten om fred, steg 15.4.16) // gästen som dödat en bybo (vad byn gör med fången, steg 11.12.7)
       const slag = g.efter ? STRIDSLAG[g.efter.typ] : undefined;
       if (slag) { slag.dod?.(s, p); if (p.died === undefined) die(s, p, slag.orsak as Parameters<typeof die>[2]); return; }
