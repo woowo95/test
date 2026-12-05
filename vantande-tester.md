@@ -28,3 +28,10 @@
 - Skylten vid lagret (16.1.170) har tre versioner i bildstilen (f16_lagerskylt); bildstilen publiceras med spelet.
 - Granskaren efter systemet (`npm run granska` och arbetsflödet granska), sedan publiceringen (v548) och "Läget just nu". Stegen 16.1.162–181 är redan avbockade med v548 och avvikelserna inskrivna; 16.1.167 står kvar med det som återstår.
 - Skärmbilder med `npm run utseende` för stegen som ändrat bilden: 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
+
+## System 16.3 (16.3.11–16.3.25): återstår före v548
+
+- Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` stoppades medan koll gick (Björn stängde testet). Kör den på den senaste committen; den gäller också 16.1 ovan.
+- `npm run hus` för 16.3.16 och 16.3.25 (hur många vägar och stenfötter byarna väljer).
+- Granskaren efter systemet (`npm run granska` och arbetsflödet granska), sedan publiceringen av spelet (v548) och bildstilen. Stegen 16.3.11–25 är avbockade med v548.
+- 16.3.9, 16.3.10 och 16.3.26 väntar på Björns svar om 16.3.9 (delar långhuset köket?).
