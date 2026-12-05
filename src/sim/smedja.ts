@@ -11,7 +11,7 @@
 // Ässjan är en rad i ELDSTATIONER (lagd härifrån) med fältet `bransle: 'kol'`: stationseld.ts tar det fältets sak i
 // stället för ved (`elda`, `eldKan`, `eldBransle` till hämtningen), och smidet går bara när den brinner. `haftSteg`
 // (raden bränningarna i TAKTER) räknar `malmHaft` och `jarnHaft` första gången byn har malm och järn, köpt eller gjort,
-// som teknikernas `tidigast`.
+// och teknikernas `haft` läser dem.
 import { balans } from './balans';
 import { State } from './typer';
 import { ELDSTATIONER, HARD_GNISTOR, stationBrinner } from './stationseld';

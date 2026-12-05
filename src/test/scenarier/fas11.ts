@@ -4590,8 +4590,20 @@ SCENARIER.ridning = {
     cp.x = ch.x + 5; cp.y = ch.y; SIM.ridBredvid(c.s, cp); const kvar = ch.x !== cp.x;
     c.sl.skede = 'gar'; SIM.ridBredvid(c.s, cp); const foljer = ch.x === cp.x && ch.y === cp.y;
     const r = SIM.RECEPT.ridsadel, t = SIM.TEKNIK.find(x => x.id === 'ridning')!;
+    // antal-sättet (steg 16.2.12): den som kan släden kommer på ridningen när byn kört med häst så många gånger, gånger nyfikenheten och intelligensen
+    const u = t.upptack.find(x => x.slag === 'antal'), kom = (() => {
+      if (u?.slag !== 'antal') return false;
+      const k = SIM.cloneState(bas), q = SIM.living(k).find(x => !x.gast && SIM.ageOf(x, k.now) >= SIM.ALDER.vuxen)!;
+      q.tek = { ...(q.tek ?? {}), slade: 1 }; delete q.tek.ridning;
+      for (const g of SIM.materialOf(t)) { const m = g[0]; if (SIM.isTool(m)) SIM.newTing(k, m, 1, 0); else SIM.setAmount(k, m, Math.max(5, SIM.amountOf(k, m))); }
+      for (const m of t.haft ?? []) { k.stat ??= {}; k.stat[m + 'Haft'] = 1; }
+      SIM.touch(k); delete k.tekAntal; SIM.antalSteg(k);
+      const f = SIM.stat(q, 'nyfikenhet', k.now) / 10 * SIM.stat(q, 'intelligens', k.now) / 10;
+      k.stat ??= {}; k.stat.korningarHast = (k.stat.korningarHast ?? 0) + u.antal / f * 1.01; SIM.antalSteg(k);
+      return SIM.knows(q, 'ridning');
+    })();
     return [
-      [`ridsadeln sys vid slöjdbänken av 2 skinn och 2 rep på 5 minuter; tekniken Ridning kräver Släde, nivå 5, och öppnas efter 10 körningar med häst`, r.av.skinn === 2 && r.av.rep === 2 && r.min === 5 && r.tek === 'ridning' && t.krav.includes('slade') && t.niva === 5 && t.tidigast?.[0]?.stat === 'korningarHast' && t.tidigast[0].n === 10 && SIM.STATIONER.flatarbank.gor.includes('sy_ridsadel')],
+      [`ridsadeln sys vid slöjdbänken av 2 skinn och 2 rep på 5 minuter; tekniken Ridning kräver Släde, nivå 5, och kommer man på när byn kört med häst ${u?.slag === 'antal' ? u.antal : '?'} gånger (antal-sättet, steg 16.2.12): ${kom ? 'ja' : 'nej'}`, r.av.skinn === 2 && r.av.rep === 2 && r.min === 5 && r.tek === 'ridning' && t.krav.includes('slade') && t.niva === 5 && u?.slag === 'antal' && u.stat === 'korningarHast' && kom && SIM.STATIONER.flatarbank.gor.includes('sy_ridsadel')],
       [`en ensam ryttare på en vanlig häst är framme på ${(vanlig * 100).toFixed(0)} % av tiden till fots, ungefär två tredjedelar (${fots.toFixed(2)} till fots, ${lang.toFixed(2)} och ${snabb.toFixed(2)} ridande)`, Math.abs(vanlig - 2 / 3) < 0.05 && lang > fots && Math.abs(lang - SIM.ryttarFart(h1!)) < 1e-9],
       [`en snabbare häst är fortare framme (${SIM.tamEg(h1!).snabbhet.toFixed(2)} → ${SIM.tamEg(h2!).snabbhet.toFixed(2)})`, snabb > lang],
       [`ett sällskap där någon går till fots går i gångfart (${tva.toFixed(3)} mot ${gaende.toFixed(3)})`, Math.abs(tva - gaende) < 1e-9],

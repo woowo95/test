@@ -279,19 +279,27 @@ function passivBy() {
   return { s, p, timmar, enTimme, antal };
 }
 SCENARIER.passiv = {
-  text: 'Steg 16.2.11: teknikerna för jakt, fiske, mat och dryck på nivå 4 och uppåt kommer man på av sig själv, med tid i ett arbete eller ett antal ur byns statistik (Teknikernas passiva sätt). En by som fiskar kommer på mjärden utan försök, en by som fällt så många rådjur som raden säger kommer på fångstgropen, en by som mjölkat så många gånger som raden säger kommer på osten, och den som slaktar kommer närmare torkställningen',
+  text: 'Steg 16.2.11–16.2.12: teknikerna för jakt, fiske, mat, dryck, hantverk, möbler, vård och hus på nivå 4 och uppåt kommer man på av sig själv, med tid i ett arbete eller ett antal ur byns statistik (Teknikernas passiva sätt). En by som fiskar kommer på mjärden utan försök, en by som fällt så många rådjur som raden säger kommer på fångstgropen, en by som mjölkat så många gånger som raden säger kommer på osten, och den som slaktar kommer närmare torkställningen. Den som bygger en station kommer närmare hyllan, en by som burit hem virke kommer på släden, en by där någon mist ett ben kommer på protesen och den som går avsides kommer närmare latrinen',
   kor: () => {
     const { TEK } = SIM;
     const grupp = ['grop', 'bur', 'mjarde', 'nat', 'brygga', 'bikupa', 'bryggkar', 'sprit', 'laggkar', 'bakugn', 'kokgrop', 'stekhall', 'rokeri', 'tork', 'syrning', 'ost'];
     const utanSatt = grupp.filter(id => !TEK[id].upptack.some(u => u.slag === 'tid' || u.slag === 'antal'));
     const b = passivBy();
     const mjarde = b.timmar('mjarde', 'fiske'), grop = b.antal('grop'), ost = b.antal('ost'), tork = b.enTimme('tork', 'slakta');
+    // steg 16.2.12: hantverk, möbler, vård och hus
+    const grupp12 = ['hylla', 'sang', 'stol', 'protes', 'bagborr', 'slade', 'vagn', 'plog', 'ridning', 'lyra', 'drejskiva', 'oljelampa', 'fyrfat', 'byggsten', 'latrin', 'utedass', 'brunn', 'sjukstuga', 'orte', 'lakesalva'];
+    utanSatt.push(...grupp12.filter(id => !TEK[id].upptack.some(u => u.slag === 'tid' || u.slag === 'antal')));
+    const hylla = b.enTimme('hylla', 'station'), slade = b.antal('slade'), protes = b.antal('protes'), latrin = b.enTimme('latrin', 'toa');
     return [
       [`varje rad i gruppen har ett tid- eller antal-sätt (saknas: ${utanSatt.join(', ') || 'inga'})`, utanSatt.length === 0],
       [`den som fiskar kommer på mjärden utan försök`, mjarde],
       [`en by som fällt ${TEK.grop.upptack[0].slag === 'antal' ? TEK.grop.upptack[0].antal : '?'} rådjur medan någon kunde ${TEK.grop.krav.join(' och ')} kommer på fångstgropen`, grop],
       [`en by som mjölkat ${TEK.ost.upptack[0].slag === 'antal' ? TEK.ost.upptack[0].antal : '?'} gånger kommer på osten`, ost],
       [`en timmes slakt för närmare torkställningen (${tork.toFixed(3)})`, tork > 0],
+      [`en timmes stationsbygge för närmare hyllan (${hylla.toFixed(3)})`, hylla > 0],
+      [`en by som burit hem ${(TEK.slade.upptack[0] as { antal: number }).antal} virken medan någon kunde snickarbänken och repet kommer på släden`, slade],
+      ['en by där någon mist ett ben kommer på protesen', protes],
+      [`den som går avsides kommer närmare latrinen (${latrin.toFixed(3)})`, latrin > 0],
     ];
   },
 };
