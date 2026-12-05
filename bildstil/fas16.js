@@ -485,4 +485,15 @@
     { text: 'Snedrutor: rutorna ligger på snedden, i ljus och mörk sten.', w: W, h: H, rita: stenDiagonal },
     { text: 'Ram av blågrå sten: små stenar längs kanten och stora hällar i två toner innanför.', w: W, h: H, rita: stenRam },
   ] });
+  // stenfoten (steg 16.3.16): en timmervägg på en fot av sten, sedd uppifrån som en väggruta (2 × 2 rutor), foten nederst
+  const stock = (x, y) => (y % 6 === 0) ? '#3f2415' : (y % 6 === 1) ? '#8f6f4a' : h(x, Math.floor(y / 6), 4) < 0.15 ? '#5e3c24' : '#7d5b40';
+  const fot = (rad, sten) => yta((x, y) => y < H - rad ? stock(x, y) : sten(x, y - (H - rad)));
+  const fotHuggen = fot(8, (x, y) => (y === 0 || y === 4 || (x + (y < 4 ? 0 : 5)) % 10 === 0) ? '#4a5a5e' : h(Math.floor((x + (y < 4 ? 0 : 5)) / 10), y < 4 ? 0 : 1, 5) < 0.5 ? '#61767a' : '#72878a');
+  const fotKullor = fot(10, (x, y) => { const cx = x % 5, cy = y % 5; return (cx === 0 || cy === 0) ? '#4a5a5e' : (cx === 1 && cy === 1) ? '#9aaaad' : h(Math.floor(x / 5), Math.floor(y / 5), 6) < 0.5 ? '#61767a' : '#72878a'; });
+  const fotHall = fot(6, (x, y) => y === 0 ? '#3a4649' : (x % 16 === 0) ? '#4a5a5e' : h(Math.floor(x / 16), 0, 7) < 0.5 ? '#72878a' : '#61767a');
+  VAL.push({ id: 'f16_stenfot', namn: 'Stenfoten', typ: 'tre', slag: [], vad: 'Steg 16.3.16: en timmervägg på en fot av sten. Foten läggs först och håller väggen torr, så den slits hälften så fort som timmer.', versioner: [
+    { text: 'Huggen fot: två rader huggna stenar i förband under stockarna.', w: W, h: H, rita: fotHuggen },
+    { text: 'Fot av kullersten: runda stenar, en bred rad under stockarna.', w: W, h: H, rita: fotKullor },
+    { text: 'Hällfot: en rad stora flata hällar, smal, med en mörk skugga under timret.', w: W, h: H, rita: fotHall },
+  ] });
 })();

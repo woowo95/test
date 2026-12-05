@@ -238,9 +238,9 @@ export function vaggVal(s: State): string {
   const fram = clamp(0.5 + 0.5 * (s.seder?.v?.forsiktighet ?? 0), 0, 1);
   const brann = Math.min(1, (s.stat?.['brand vagg'] ?? 0) / Math.max(1, bitsOf(s).filter(b => b.k === 'vagg').length));
   const sc = (m: string) => (MATERIAL[m].brinner ? 1 : 1 + PLAN.stenBrand * brann) * (1 + (MATERIAL.timmer.slit / MATERIAL[m].slit - 1) * fram) / vaggKostnad(s, m);
-  return sc('sten') > sc('timmer') ? 'sten' : 'timmer';
+  return ['timmer', 'stenfot', 'sten'].reduce((a, m) => sc(m) > sc(a) ? m : a); // stenfoten (steg 16.3.16) är ett tredje val
 }
-const vaggKostnad = (s: State, m: string) => ritningKostnad([{ x: 0, y: 0, m }]) + (MATERIAL[m].item === 'byggsten' ? MATERIAL[m].n * stenFraktKostnad(s) : 0);
+const vaggKostnad = (s: State, m: string) => { const M = MATERIAL[m], f = M.fot; return ritningKostnad([{ x: 0, y: 0, m }]) + (M.item === 'byggsten' ? M.n * stenFraktKostnad(s) : 0) + (f ? f.n * (grundvarde(f.item) + stenFraktKostnad(s)) + f.min / 60 * ARBETE : 0); };
 // husets väggar: trons hus efter planen (steg 10.3.21), annars byns val
 export const vaggFor = (s: State, h?: { tro?: number }) => { const tr = h?.tro !== undefined ? troOf(s, h.tro) : undefined; return (tr && planDel(s, tr, 'vagg')) || vaggVal(s); };
 VAGGVAL.f = vaggFor;
@@ -1200,7 +1200,7 @@ function husRitning(x0: number, y0: number, w: number, h: number, dorr: { x: num
 }
 // biten b byter material till m och byggs om från början, hel; en öppning är klar direkt. forb = en förbättring (steg 7.2.10)
 export function bytMaterial(b: Bit, m: string, forb = true) {
-  b.m = m; b.k = MATERIAL[m].k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.kl = b.klp = b.klm = b.q = undefined;
+  b.m = m; b.k = MATERIAL[m].k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.kl = b.klp = b.klm = b.q = b.fot = b.fm = undefined;
   if (forb) b.forb = 1;
 }
 function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Person[]) {

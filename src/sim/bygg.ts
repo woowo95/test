@@ -169,6 +169,7 @@ export const bitFri = (s: State, b: Bit) => b.b >= 1 || !(treeOn(s, b) || stubbe
 export function needOf(b: Bit) {
   const M = MATERIAL[b.m];
   if (klinas(b)) return Math.max(0, KLINA.lera - (b.klm ?? 0));
+  if (fotas(b)) return Math.max(0, M.fot!.n - (b.fm ?? 0));
   if (!M.item) return 0;
   return Math.max(0, b.b >= 1 ? lagKostnad(M) - (b.lm ?? 0) : M.n - b.mat);
 }
@@ -184,11 +185,13 @@ export function siteOf(s: State, b: Bit) {
 }
 const inHus = (h: Hus | undefined, o: { x: number; y: number }) => h && inneIHus(h, o.x, o.y) ? 1 : 0;
 // lägg material på bygget
-export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.klm = (b.klm ?? 0) + n; else if (repair) b.lm = (b.lm ?? 0) + n; else b.mat += n; }
+export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.klm = (b.klm ?? 0) + n; else if (fotas(b)) b.fm = (b.fm ?? 0) + n; else if (repair) b.lm = (b.lm ?? 0) + n; else b.mat += n; }
 // den klinade väggen (steg 16.3.11): en färdig och hel vägg vars material klinas och vars klina är planerad (kl = 0) eller sliten
 export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
-// det som bärs till biten: leran till klinan, annars väggens eller golvets material
-export const bitItem = (b: Bit) => klinas(b) ? 'lera' : MATERIAL[b.m].item;
+// stenfoten (steg 16.3.16): en obyggd vägg vars material har en fot som inte är lagd än
+export const fotas = (b: Bit) => b.b < 1 && !!MATERIAL[b.m]?.fot && (b.fot ?? 0) < 1;
+// det som bärs till biten: leran till klinan, stenen till foten, annars väggens eller golvets material
+export const bitItem = (b: Bit) => klinas(b) ? 'lera' : fotas(b) ? MATERIAL[b.m].fot!.item : MATERIAL[b.m].item;
 // det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11): det som fattas i varje obyggd bit av det materialet,
 // och för lera det som fattas i varje vägg som klinas
 export function byggVantar(s: State, k: string) {
@@ -196,6 +199,7 @@ export function byggVantar(s: State, k: string) {
   for (const b of bitsOf(s)) {
     if (klinas(b)) { if (k === 'lera') n += Math.max(0, KLINA.lera - (b.klm ?? 0)); continue; }
     const M = MATERIAL[b.m];
+    if (fotas(b)) { if (M.fot!.item === k) n += Math.max(0, M.fot!.n - (b.fm ?? 0)); continue; }
     if (b.b < 1 && M.item === k) n += Math.max(0, M.n - b.mat);
   }
   return n;
@@ -234,6 +238,13 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
     deliver(b, har, true);
     b.c = 1; b.lp = b.lm = undefined;
     if (forstaGang(s, 'lagat')) log(s, `${p.name} lagade ${b.k === 'golv' ? 'ett slitet golv' : 'en sliten vägg'} för första gången.`, 'world', [p.id]);
+    return true;
+  }
+  if (fotas(b)) { // stenfoten läggs innan timret (steg 16.3.16)
+    if ((b.fm ?? 0) + har < M.fot!.n - 1e-9) return false;
+    b.fot = (b.fot ?? 0) + dtSec / HOUR_S / (M.fot!.min / 60) * fart;
+    if (b.fot < 1) return false;
+    b.fot = 1; b.fm = undefined; count(s, 'stenfot'); touch(s);
     return true;
   }
   if (M.item && b.mat + har < M.n - 1e-9) return false;
@@ -346,7 +357,7 @@ function slutUt(s: State, h: Hus, p: Person) {
       if (!b) continue;
       gamla.push({ ...b });
       const M = MATERIAL[m];
-      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
+      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = b.fot = b.fm = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
     }
     const bygga = ut.oppnas.some(([, , m]) => m !== 'oppning');
     ut.oppnas = [];
@@ -407,6 +418,7 @@ export function rasar(s: State, b: Bit) {
   const h = husById(s, b.hus);
   if (h && MATERIAL[b.m].item) glomKom(h, MATERIAL[b.m].item!, b.mat);
   if (b.k === 'vagg') b.m = VAGGVAL.f(s, h) ?? b.m; // väggen byggs upp i det material byn valt (steg 10.10.7)
+  if (!MATERIAL[b.m]?.fot) b.fot = b.fm = undefined; // stenfoten står kvar under en vägg av stenfot (steg 16.3.16)
   b.b = 0; b.mat = 0; b.c = 1; b.lp = b.lm = b.kl = b.klp = b.klm = undefined; count(s, 'rasat');
   if (h) { if (h.klar !== undefined) ambete(s, 'byggmastare', 'husRasade', living(s), undefined, husFalt(h.namn).hus); h.varKlar ??= h.klar; h.klar = undefined; } // byggmästarens ämbete (steg 15.4.9)
   return h;

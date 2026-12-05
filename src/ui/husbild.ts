@@ -77,8 +77,9 @@ function bild(s: State, b: Bit) {
   const r = egen === 'G' ? roomAt(s, b.x, b.y) : undefined;
   let rot = false;
   if (r?.tiles.length) { const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W)); rot = Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); }
+  const fot = egen === 'W' && b.m === 'stenfot' && (b.fot ?? 0) >= 1 ? (b.b > 0 || b.mat > 0 ? 2 : 1) : 0; // stenfoten: bara foten, eller foten och timret
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q}`;
+  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -103,6 +104,8 @@ function bild(s: State, b: Bit) {
       }
     }
     if (col && golv && sg) col = smutsigFarg(col, gx, gy, sg, 0, extra);
+    if (col && !golv && fot && ly >= 12) col = (gx * 3 + Math.floor(gy / 2) * 5) % 6 === 0 ? '#4a5a5e' : (Math.floor((gx + (ly >= 14 ? 3 : 0)) / 5) % 2 ? '#61767a' : '#72878a'); // platshållare: stenfoten är väggens nedersta del
+    else if (col && !golv && fot === 1) col = ''; // bara foten är lagd
     if (col && !golv && tj) col = tjaradFarg(col);
     if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#c9a878' : '#b8956a'; // platshållare: ljus lera på sidan mot rummet
     if (col) { g.fillStyle = col; g.fillRect(lx, ly, 1, 1); }
@@ -140,7 +143,7 @@ export function ritaHus(s: State, bits: Bit[]) {
   let n = 0;
   const klara = new Set<number>(), former: { x: number; y: number; t: PIXI.Texture }[] = [], tak: { x: number; y: number; t: PIXI.Texture; form?: PIXI.Texture }[] = [];
   for (const b of bits) {
-    if (b.k === 'vagg' && (b.m !== 'timmer' || (b.b <= 0 && b.mat <= 0))) continue;
+    if (b.k === 'vagg' && ((b.m !== 'timmer' && b.m !== 'stenfot') || (b.b <= 0 && b.mat <= 0 && !b.fot))) continue; // stenfoten syns när den är lagd (steg 16.3.16)
     const r = bildNu(s, b);
     if (!r) continue;
     let t = tex.get(r.key);

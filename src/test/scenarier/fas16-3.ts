@@ -442,3 +442,46 @@ SCENARIER.golvmonster = {
     ];
   },
 };
+
+SCENARIER.stenfot = {
+  text: 'Steg 16.3.16: stenfoten. En planerad vägg av timmer på stenfot väntar på en byggsten, sedan två virke, och blir klar på ungefär 25 minuter; den slits hälften så fort som en timmervägg; med seden Förutseende och en stenfrakt som gör stenväggen dyrare per tid den håller väljer byn stenfot, och utan tekniken Byggsten timmer; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
+  kor: () => {
+    const { MATERIAL, living, bitsOf } = SIM;
+    const s = SIM.createState(3, START); klockan(s, 8);
+    for (const p of living(s)) Object.assign((p.tek ??= {}), { byggsten: 1 });
+    const h = medHus(s)!, vaggar = bitsOf(s).filter(b => b.hus === h.id && b.k === 'vagg' && b.b >= 1);
+    const p = vuxna(s)[0]!; p.skill = { ...p.skill, hantverk: SIM.KUNTAL.mitt };
+    const [v, vt] = vaggar as [SIM.Bit, SIM.Bit];
+    SIM.bytMaterial(v, 'stenfot', false);
+    const forst = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, vantar = !SIM.workOn(s, p, v, 60, 0);
+    let min = 0;
+    while (!SIM.workOn(s, p, v, 60, 1) && min < 60) min++;
+    min++;
+    const sedan = `${SIM.bitItem(v)} ${SIM.needOf(v)}`, fotLagd = v.fot === 1;
+    while (!SIM.workOn(s, p, v, 60, 2) && min < 120) min++;
+    min++;
+    const klar = v.b >= 1, vantat = (MATERIAL.stenfot.fot!.min + MATERIAL.stenfot.tim * 60) / SIM.kunnighet(p.skill.hantverk);
+    // slitaget: timmer och stenfot under samma tid
+    vt.m = 'timmer'; vt.c = 1; v.c = 1; v.tj = vt.tj = undefined;
+    SIM.wearBuild(s, 100, 0);
+    const kvot = (1 - v.c) / (1 - vt.c);
+    // valet: Förutseende, och stenen körs på en kälke från berget
+    s.seder = { ...(s.seder ?? {}), v: { ...(s.seder?.v ?? {}), forsiktighet: 1 } } as typeof s.seder;
+    const m = SIM.bynsMitt(s), k = SIM.newTing(s, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y);
+    const val = SIM.vaggVal(s), frakt = SIM.stenFrakt(s);
+    const utan = SIM.createState(3, START); klockan(utan, 8);
+    utan.seder = s.seder; const k2 = SIM.newTing(utan, 'kalke', 1, SIM.BYN); k2.x = k.x; k2.y = k.y;
+    const valUtan = SIM.vaggVal(utan);
+    // väggen rasar: foten är kvar, och den byggs upp med bara virke
+    v.c = 1; const valt = SIM.VAGGVAL.f; SIM.VAGGVAL.f = () => 'stenfot'; // byn har valt stenfot
+    const hus = SIM.rasar(s, v); SIM.VAGGVAL.f = valt;
+    const efter = `${v.m}, fot ${v.fot}, ${SIM.bitItem(v)} ${SIM.needOf(v)}`;
+    return [
+      [`väggen väntar först på en byggsten (${forst}, ${vantar ? 'väntar' : 'väntar inte'}) och sedan på två virke (${sedan})`, forst === 'byggsten 1' && vantar && fotLagd && sedan === 'virke 2'],
+      [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
+      [`den slits hälften så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.5) < 0.01],
+      [`med Förutseende och stenfrakt (${frakt.toFixed(1)}) väljer byn stenfot (${val}), utan Byggsten timmer (${valUtan})`, val === 'stenfot' && valUtan === 'timmer'],
+      [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
+    ];
+  },
+};
