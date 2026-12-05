@@ -67,7 +67,6 @@ export const STATION = balans('station', {
   tung: 40, // en station eller möbel som ingen orkar bära väger minst så här mycket (kilo, steg 16.1.158)
   forstaHinner: 60, // så många minuters arbete som väntar vid en station byn saknar ger full brist (nyBrist i forradsmal.ts, steg 16.1.157)
   bankHinner: 60, // så många minuter arbete som får vänta vid en slöjdbänk: väntar mer vill byn ha en bänk till (steg 12.1.150)
-  mattaSmak: 0.5, // så stor del av byn tycker om mattor (steg 10.7.6)
   mattaFin: 0.5, mattaStorlek: 0.4, mattaTyg: 0.15, // mattans storlek (steg 10.7.6): lusten gånger 1 + mattaFin för en finare + ägarens smak (upp till mattaStorlek), mot bristen på tyg gånger mattaTyg per tyg
   mattaTygMal: 10, // tyget räknas som en brist när byn har mindre än så här mycket av det
   pyntAvtar: 0.3, // lusten efter ett pynt till är så här stor del av lusten efter det förra (steg 10.2.43)
@@ -455,8 +454,8 @@ export const STATIONER = {
     byggNamn: 'Bygger en scen', bygger: 'Lägger kluvna stockar till en scen.',
     forsta: '{namn} byggde byns första scen. Där uppträder man på kvällen, och där ligger instrumenten.',
   },
-  // pyntet (steg 4.3.4, pynt.ts): var och en bygger ett åt sig själv, i rummet där hen sover, och sorten följer smaken
-  // (gillarPynt). Ägaren trivs där, och de som ser det tycker bättre om hen, mer ju finare det är
+  // pyntet (steg 4.3.4, pynt.ts): var och en bygger ett åt sig själv, i rummet där hen sover, och alla tycker om pynt
+  // (steg 16.3.1). Ägaren trivs där, och de som ser det tycker bättre om hen, mer ju finare det är
 
   // långhusets möbler (steg 10.2.68): högsätet, ett i byn, och bänkarna längs väggarna, en per fyra sovplatser
   hogsate: {
@@ -1220,17 +1219,8 @@ const pyntAntal = (s: State, p: Person) => stationerOf(s).filter(t => t.ag === p
 const halvPynt = (s: State, p: Person) => stationerOf(s).some(t => t.ag === p.id && !!stationDef(t.k)?.pynt && !isKlar(t));
 // lusten efter ett pynt till: 1 för den som inget har, och STATION.pyntAvtar gånger mindre för varje pynt hen redan har
 export const pyntLust = (s: State, p: Person) => STATION.pyntAvtar ** pyntAntal(s, p);
-// smaken (steg 10.7.6): en rad per sort med ett eget tal, fast för var och en (ingen slump), så att en ny sort inte ändrar vad
-// någon tycker om de andra. Alla tycker om krukan sedan bonaden togs bort (steg 10.2.110); mattan har sitt eget tal.
-// Lerkrukan är en av sorterna fast den inte är en möbel, och alla mattor är en sort
-export const PYNT_SMAK: Record<string, { salt: number; fran: number; till: number }> = {
-  kruka: { salt: 43, fran: 0, till: 1 }, matta: { salt: 44, fran: 0, till: STATION.mattaSmak },
-};
-export const gillarPynt = (s: State, p: Person, sort: string) => { const r = PYNT_SMAK[sort]; if (!r) return false; const h = hash3(s.seed, p.id, r.salt); return h >= r.fran && h < r.till; };
-// sorten i smaken för pyntet k
-export const pyntSmakAv = (k: string) => stationDef(k)?.smak ?? k;
-// p vill ha pyntet k: hen är vuxen, sover inne, bygger inte redan ett och tycker om sorten. En matta: den storlek och det tyg p väljer
-export const villPynt = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && !halvPynt(s, p) && (!!stationDef(k)?.golv && !!foretagBord.finare(s, p) || gillarPynt(s, p, pyntSmakAv(k)) && bedTile(s, p) !== undefined) && (!stationDef(k)?.golv || mattaVal(s, p) === k);
+// p vill ha pyntet k: hen är vuxen, sover inne och bygger inte redan ett; pyntet är alltid fint (steg 16.3.1). En matta: den storlek och det tyg p väljer
+export const villPynt = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && !halvPynt(s, p) && (!!stationDef(k)?.golv && !!foretagBord.finare(s, p) || bedTile(s, p) !== undefined) && (!stationDef(k)?.golv || mattaVal(s, p) === k);
 // rummet p väver en matta till: det egna företagets, när kunderna väntat sig ett finare (steg 14.1.9, konkurrens.ts), annars sovrummet
 const mattaRum = (s: State, p: Person) => foretagBord.finare(s, p)?.r ?? sovrum(s, p);
 // lusten efter en matta till: kundernas, annars lusten efter pynt

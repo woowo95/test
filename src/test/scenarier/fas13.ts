@@ -552,7 +552,7 @@ SCENARIER.fargning = {
 };
 
 SCENARIER.fargmatta = {
-  text: 'Steg 13.3.3: mattorna färgas. Ägarens matta badas vid örtköket med samma växter, kruka och tid som ett plagg. Färgat pynt räknas för var och en efter hens smak för färgen: upp till ett kvalitetssteg finare eller sämre, för ägarens trivsel och för intrycket hos den som ser det, och under usel trivs ägaren inte. Mattan ger inget anseende',
+  text: 'Steg 13.3.3: mattorna färgas. Ägarens matta badas vid örtköket med samma växter, kruka och tid som ett plagg. Ett färgat pynt är ett kvalitetssteg finare för alla (steg 16.3.1), för ägarens trivsel och för intrycket hos den som ser det, vad de än tycker om färgen. Mattan ger inget anseende',
   kor: () => {
     const { bedTile, stepPynt, intryckOm } = SIM;
     const s = SIM.createState(6, START); klockan(s); tandEld(s); medHus(s); setMat(s, { kott: 200 });
@@ -588,10 +588,9 @@ SCENARIER.fargmatta = {
     return [
       [`hen som tycker om blått vill bada sin matta blå (${val?.t.matta ? 'matta' : 'plagg'}, ${val?.blir})`, !!val?.t.matta && val.blir === 'blatt'],
       [`mattan blir blå med ett bad och 2 vejde (${bla}, vejde kvar ${vejde})`, bla === 'blatt' && vejde === 0],
-      [`ägaren som tycker om färgen trivs mer än med en ofärgad matta (${gillar.glad.toFixed(3)} mot ${ofargad.glad.toFixed(3)})`, gillar.glad > ofargad.glad],
-      [`den som ogillar färgen får ett svagare intryck än den som inte bryr sig (${ogillar.syn.toFixed(4)} mot ${neutral.syn.toFixed(4)})`, ogillar.syn < neutral.syn && neutral.syn > 0],
-      [`en färg utan smak ändrar inget (${neutral.glad.toFixed(3)} mot ${ofargad.glad.toFixed(3)})`, Math.abs(neutral.glad - ofargad.glad) < 1e-9],
-      [`ägaren med avsmak för färgen och en usel matta trivs inte (${avsmakUsel.glad})`, avsmakUsel.glad === 0],
+      [`den färgade mattan är ett steg finare: ägaren trivs mer än med en ofärgad (${neutral.glad.toFixed(3)} mot ${ofargad.glad.toFixed(3)}), och den som ser den får ett starkare intryck (${neutral.syn.toFixed(4)} mot ${ofargad.syn.toFixed(4)})`, Math.abs(neutral.glad - SIM.PYNT.glad[3]) < 1e-9 && neutral.syn > ofargad.syn],
+      [`smaken för färgen ändrar inget: ägaren trivs lika (${gillar.glad.toFixed(3)}, ${ogillar.glad.toFixed(3)}) och den som ogillar färgen får samma intryck (${ogillar.syn.toFixed(4)} mot ${neutral.syn.toFixed(4)})`, gillar.glad === neutral.glad && ogillar.glad === neutral.glad && Math.abs(ogillar.syn - neutral.syn) < 1e-9],
+      [`en usel matta som är färgad är en enkel för alla, också för den med avsmak (${avsmakUsel.glad.toFixed(3)})`, Math.abs(avsmakUsel.glad - SIM.PYNT.glad[1]) < 1e-9],
       [`anseendet är detsamma (${ans0.toFixed(4)} och ${ans1.toFixed(4)})`, Math.abs(ans0 - ans1) < 1e-9],
     ];
   },
