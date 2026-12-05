@@ -60,6 +60,8 @@ export const REDSKAP_MED_AVSIKT: Record<string, string> = {
   oljelampa: 'ljuset: lyser i mörkret (ljus.ts)',
   stol: 'möblerna: att sitta på vid bordet (mobler.ts)',
   pall: 'möblerna: att sitta på vid bordet (mobler.ts)',
+  dorrposter: 'prydnaderna: sätts upp vid ytterdörren och gör rummet finare (prydnad.ts)',
+  gavelhuvud: 'prydnaderna: sätts upp på gaveln och gör rummet finare (prydnad.ts)',
   baner: 'banéret: bärs av merkesmannen i striden och ger modet (baner.ts)',
 };
 

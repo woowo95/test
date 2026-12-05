@@ -191,6 +191,8 @@ for (const [ks, why] of [
   [['farga', 'fargning', 'mara', 'vejde', 'vejdefron', 'krapp'], 'färgningen (steg 13.3.2) är en teknik på nivå 5 efter örtköket och vävstolen, och vejden och krappen kommer från handlaren; scenariot farg prövar den'],
   [['dryckeshorn'], 'dryckeshornet (steg 13.4.1) görs av djurhorn när byn har druckit öl, mjöd eller vin, och testbyarna brygger sällan; scenariot djurhorn prövar det'],
   [['jarnpilar', 'smida_pilar'], 'järnpilarna (steg 13.4.2) smids vid smedjan av den som kan Pilbåge, en sen teknik; scenariot jarnpil prövar dem'],
+  [['mala', 'blanda_farg', 'malarfarg'], 'målarfärgen (steg 16.3.17) blandas av den som kan Färgning, en sen teknik, och väggarna målas bara där rummen är enklare än man väntat sig; scenarierna malarfarg, malning och malapryd prövar det'],
+  [['dorrpost', 'gavel', 'pryda', 'dorrposter', 'gavelhuvud'], 'snideriet (steg 16.3.19) görs vid snickarbänken, som är sällsynt på 50 dygn, och prydnaderna värderas lågt mot byns andra projekt medan byn växer; scenarierna snideri, prydnad och malapryd prövar det'],
   [['tjara'], 'tjäran (steg 13.5.1) stryks på trä som står ute när skyddet sparar mer än tjäran kostar, och testbyarna har få väggar av timmer och få bryggor; scenariot tjara prövar det'],
   [['syra_kal', 'syra_fisk', 'syrning', 'surkal', 'surfisk', 'torrsvamp', 'torrappel', 'torrrolleka'], 'syrningen (steg 13.6.2) är en teknik på nivå 4 som kommer genom försök, och torkningen av svamp, äpplen och rölleka (13.6.1) bara när byn har överskott; scenarierna syrat och torkat prövar dem'],
   [['flugsvamp', 'torrflugsvamp', 'bolmort', 'koka_bolmort', 'rusa'], 'rusmedlen (steg 15.6.1–15.6.3): flugsvampen plockas bara på hösten och torkas när byn har en torkställning, bolmörten växer nära elden och kokas bara i örtköket; scenarierna flugsvamp och bolmort prövar dem'],
@@ -211,7 +213,7 @@ const aldrig: Iakttagare<AldrigM> = {
     for (const a of s.stackar ?? []) { saker[a.k] = 1; if (a.dold && dold[a.k]) saker[dold[a.k]!] = 1; }
     for (const t of tingOf(s)) saker[t.k] = 1;
     for (const f of s.flackar ?? []) if (SAKER[f.k]) saker[f.k] = 1; // toa-högen är en fläck på marken (smuts.ts)
-    if (m.steg++ % STEG_TIM === 0) for (const h of housesOf(s)) husfunktioner[fnId(h)] = 1;
+    if (m.steg++ % STEG_TIM === 0) for (const h of housesOf(s)) { husfunktioner[fnId(h)] = 1; for (const f of Object.values(h.rumFn ?? {})) husfunktioner[f] = 1; } // funktionen sitter på rummet (köket, steg 16.3.5)
   },
   // vanorna har varje handling som någon gjort, också de döda och utflyttade
   slut: (s, m) => {
