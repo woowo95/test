@@ -833,7 +833,7 @@ SCENARIER.tjara = {
     const ingetRedskap = !mal.some(m => m.id.startsWith('ting:') && !SIM.SAKER[SIM.tingOf(s).find(t => 'ting:' + t.id === m.id)!.k]?.fordon);
     const material = Object.keys(SIM.MATERIAL).filter(k => SIM.MATERIAL[k].tjaras).sort().join(',');
     return [
-      [`det som tjäras: ${material}, staketen och fordonen`, material === 'brygga,stockvag,timmer' && !!SIM.TJARAS.staket && !!SIM.TJARAS.fordon],
+      [`det som tjäras: ${material}, staketen och fordonen`, material === 'brygga,stenfot,stockvag,timmer' && !!SIM.TJARAS.staket && !!SIM.TJARAS.fordon],
       [`en tjära tjärar sexton rutor av bryggan (${tjarade}) och krukan blir kvar tom`, tjarade === SIM.TJARA.rutor && tomKruka],
       [`den tjärade bryggan slits hälften så fort (${slit[0].toExponential(2)} mot ${slit[1].toExponential(2)})`, halv(slit[0], slit[1])],
       [`den tjärade väggen slits hälften så fort (${slit[2].toExponential(2)} mot ${slit[3].toExponential(2)})`, halv(slit[2], slit[3])],
