@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { Bit, FARGER, FIN, type FargId, MASTERVERK, MATERIAL, State, W, bitAt, housesOf, kvOf, maladNu, roomAt } from '../sim';
 import { farg } from '../palett';
-import { smutsGrad, smutsigFarg, tjaradFarg } from './slitbild';
+import { aldradFarg, alderSteg, smutsGrad, smutsigFarg, tjaradFarg } from './slitbild';
 import { KARTBILDER } from '../kartbilder';
 import { TS, husLayer } from './scen';
 import { takYtor, vaggSkuggor } from './skugga';
@@ -85,6 +85,8 @@ function bild(s: State, b: Bit) {
   // golvet blir smutsigare ju längre huset stått färdigt (steg 5.1.7.3), och öppningen, där alla går, ett steg till
   const hus = b.hus !== undefined ? housesOf(s).find(h => h.id === b.hus) : undefined;
   const klar = hus?.varKlar ?? hus?.klar, sg = klar !== undefined ? smutsGrad(s.now, klar) : 0, extra = egen === 'P' ? 1 : 0;
+  // timret mörknar med åldern (steg 16.3.22): från när huset blev färdigt, eller när väggen byggdes upp igen eller lagades efter det
+  const ald = egen === 'W' ? alderSteg(s.now, klar === undefined ? undefined : Math.max(klar, b.ny ?? -Infinity)) : 0;
   const tj = egen === 'W' && (b.tj ?? 0) > s.now; // den tjärade väggen är mörkare (steg 13.5.1)
   const kl = egen === 'W' && b.kl ? (b.kl >= 0.5 ? 2 : 1) : 0; // den klinade väggen (steg 16.3.11): hel eller sliten
   const r = egen === 'G' ? roomAt(s, b.x, b.y) : undefined;
@@ -97,7 +99,7 @@ function bild(s: State, b: Bit) {
   const post = egen === 'W' ? [0, 1, 2, 3].filter(i => nb[i]?.pryd?.k === 'dorrpost').join('') : '', gavel = egen === 'W' && b.pryd?.k === 'gavel';
   const pm = egen !== 'W' ? '' : gavel ? malFarg(s, b.pryd!.mal) : malFarg(s, [0, 1, 2, 3].map(i => nb[i]?.pryd?.k === 'dorrpost' ? nb[i]!.pryd!.mal : undefined).find(m => m)); // den målade prydnaden (steg 16.3.21)
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm}`;
+  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm},${ald}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -124,6 +126,7 @@ function bild(s: State, b: Bit) {
     if (col && golv && sg) col = smutsigFarg(col, gx, gy, sg, 0, extra);
     if (col && !golv && fot && ly >= 12) col = (gx * 3 + Math.floor(gy / 2) * 5) % 6 === 0 ? '#4a5a5e' : (Math.floor((gx + (ly >= 14 ? 3 : 0)) / 5) % 2 ? '#61767a' : '#72878a'); // platshållare: stenfoten är väggens nedersta del
     else if (col && !golv && fot === 1) col = ''; // bara foten är lagd
+    if (col && !golv && ald && !(fot && ly >= 12)) col = aldradFarg(col, gx, gy, ald); // platshållare: stockarna mörknar
     if (col && !golv && tj) col = tjaradFarg(col);
     if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#c9a878' : '#b8956a'; // platshållare: ljus lera på sidan mot rummet
     if (!golv || !col) { const pc = prydPx(post, gavel, lx, ly, pm); if (pc) { col = pc; golv = false; } }

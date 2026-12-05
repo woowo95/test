@@ -584,4 +584,11 @@
     { text: 'Med bård: blå vägg med en röd bård med gula prickar närmast golvet.', w: W, h: H, rita: malBard },
     { text: 'Nött färg: färgen har flagnat i fläckar och timret syns igenom.', w: W, h: H, rita: malSliten },
   ] });
+  // husen åldras (steg 16.3.22): en timmervägg i fyra delar, från ny till 56 år, och en lagad bit i den äldsta som är ljus
+  const MORK = { '#8f6f4a': '#7d5b40', '#7d5b40': '#5e3c24', '#5e3c24': '#3f2415', '#3f2415': '#2a2018' };
+  const aldrad = yta((x, y) => { const steg = Math.floor(x / 8), lagad = steg === 3 && y >= 12 && y < 24, c = stock(x, y);
+    const n = lagad ? 0 : steg; return n >= 3 || (n > 0 && h(x >> 2, y >> 1, 7) < n / 3) ? MORK[c] ?? c : c; });
+  VAL.push({ id: 'f16_aldras', namn: 'Husen åldras', typ: 'janej', slag: [], vad: 'Steg 16.3.22: timret mörknar i tre steg, efter 7, 21 och 56 år i spelet. En vägg som lagats eller byggts upp igen är ljus tills den åldrats.', versioner: [
+    { text: 'Från vänster: ny vägg, efter 7, 21 och 56 år. Mitt i den äldsta sitter en ljus lagad bit.', w: W, h: H, rita: aldrad },
+  ] });
 })();

@@ -236,7 +236,7 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
     b.lp = (b.lp ?? 0) + rate * BYGG.lagFart;
     if (b.lp < 1) return false;
     deliver(b, har, true);
-    b.c = 1; b.lp = b.lm = undefined;
+    b.c = 1; b.lp = b.lm = undefined; b.ny = s.now; // den lagade väggen är ljusare tills den åldrats (steg 16.3.22)
     if (forstaGang(s, 'lagat')) log(s, `${p.name} lagade ${b.k === 'golv' ? 'ett slitet golv' : 'en sliten vägg'} för första gången.`, 'world', [p.id]);
     return true;
   }
@@ -251,7 +251,7 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
   b.b = Math.min(1, b.b + rate);
   if (b.b < 1) return false;
   deliver(b, har, false);
-  b.c = 1; b.forb = undefined; count(s, 'byggt_' + b.m); touch(s);
+  b.c = 1; b.forb = undefined; b.ny = s.now; count(s, 'byggt_' + b.m); touch(s);
   if (b.k === 'golv' && M.item && !M.vag) { b.q = rullaKvalitet(s, p, 0); count(s, 'golvKv_' + b.q); } // golvets kvalitet av byggarens skicklighet (steg 16.3.15)
   if (M.brygga) { s.bryggV = (s.bryggV ?? 0) + 1; nyttVatten(s); }
   if (b.m === 'jord') stigAv(s, b.x, b.y); // jordgolvet är en stig inne (steg 7.3.2): gräset är borta och marken är bar
