@@ -37,7 +37,7 @@ export const VARUGRUPPER = {
   // metallen (steg 15.3.10): sakerna behåller mappen Sten, så att golvet i grundvärdet håller järnet över flintan
   metall: { andel: 0.03, namn: 'Metall', ikon: '⛓', saker: ['malm', 'jarn', 'jarnskrot', 'las'] },
   skinn: { andel: 0.25, namn: 'Skinn och ull', ikon: '🧥', mapp: ['Kläder'], saker: ['remsa', 'skinn', 'farskinn', 'getskinn', 'svinskinn', 'kohud', 'vitskinn', 'vargskinn', 'radjursskinn', 'bjornskinn', 'lader', 'pergament', 'ull', 'ulltrad', 'ylle', 'fjadrar', 'lin', 'ratlin', 'lintyg', 'mara', 'vejde', 'vejdefron', 'krapp'] }, // färgväxterna där det de färgar finns (steg 15.1.35)
-  virke: { andel: 0.15, namn: 'Virke och rep', ikon: '🌲', saker: ['rep', 'trad', 'virke', 'plankor', 'tjara', 'benlim', 'mossa'] },
+  virke: { andel: 0.15, namn: 'Virke och rep', ikon: '🌲', saker: ['rep', 'trad', 'virke', 'plankor', 'tjara', 'malarfarg', 'benlim', 'mossa'] },
   redskap: { andel: 0.25, namn: 'Redskap och vapen', ikon: '🪓', mapp: ['Redskap'], saker: ['ben', 'djurhorn'] },
   dryck: { andel: 0.07, namn: 'Dryck och salt', ikon: '🧂', saker: ['salt', 'malt', 'rolleka', 'torrrolleka', 'salva', 'tval', 'rokelse', 'flugsvamp', 'torrflugsvamp', 'bolmort'] },
   prydnad: { andel: 0.1, namn: 'Prydnad', ikon: '✨', borjar: ['tecken_', 'halsband_', 'mask_'], saker: ['vargtand', 'blomma', 'leksak', 'trumma', 'benflojt', 'lyra', 'boll', 'bok'] },

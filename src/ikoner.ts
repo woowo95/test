@@ -3951,6 +3951,7 @@ PIX.stenfot = PIX.timmervagg; PAL.stenfot = PAL.timmervagg; // platshållare fö
 PIX.stenvagg = PIX.huggen_sten ?? PIX.sten; PAL.stenvagg = PAL.huggen_sten ?? PAL.sten; // platshållare för stenväggen (steg 10.10.7) tills Björn valt i bildstilen
 PIX.lergolv = PIX.lera ?? PIX.tragolv; PAL.lergolv = PAL.lera ?? PAL.tragolv; PIX.stengolv = PIX.stenvag ?? PIX.sten ?? PIX.tragolv; PAL.stengolv = PAL.stenvag ?? PAL.sten ?? PAL.tragolv; // platshållare för golven (steg 16.3.13) tills Björn valt i bildstilen
 PIX.lerklining = PIX.timmervagg ?? PIX.lera ?? PIX.sten; PAL.lerklining = PAL.timmervagg ?? PAL.lera ?? PAL.sten; // platshållare för tekniken Lerklining (steg 16.3.11) tills Björn valt i bildstilen
+PIX.malarfarg = PIX.lerkruka_mellan ?? PIX.kruka; PAL.malarfarg = PAL.lerkruka_mellan ?? PAL.kruka; // platshållare för målarfärgen (steg 16.3.17) tills Björn valt i bildstilen
 PIX.kokgrop = PIX.sten; PAL.kokgrop = PAL.sten; // platshållare för kokgropen (steg 10.7.28) tills Björn valt i bildstilen
 PIX.sprit = PIX.lerkruka_liten ?? PIX.kruka; PAL.sprit = PAL.lerkruka_liten ?? PAL.kruka; PIX.mjod = PIX.honung; PAL.mjod = PAL.honung; // teknikerna Sprit och Mjöd (steg 10.7.25–10.7.26), platshållare
 PIX.brannpanna = PIX.ortkok ?? PIX.sten; PAL.brannpanna = PAL.ortkok ?? PAL.sten; // platshållare för brännpannan (steg 10.7.26) tills Björn valt i bildstilen
