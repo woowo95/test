@@ -286,6 +286,7 @@ export const TEKTAL = balans('teknik', {
   nivaDygn: [2, 3, 4, 5, 6, 7, 8],
   // experimenten (steg 4.2.1.1): den som prövar sig fram har minst så här mycket i färdigheten (forsok i raden) ...
   forsokSkill: 4,
+  forsokFart: 3, // en timme försök för tekniken så här många gånger så långt som en timme på det passiva sättet (steg 16.2.14)
   forsokMin: 15, // ... ett försök tar så här många minuter (som arbetet vid en station, 10–20, steg 15.1.6) och tar en hel sak av materialet
   forsokChans: 0.3, // chansen att den skicklige prövar sig fram i stället för annat handarbete, för en medelmåttigt nyfiken i en by utan sed åt något håll ...
   forsokSed: 0.5, // ... gånger 1 + seden Förnyelse – Tradition (-1 till 1) gånger så här mycket, och gånger nyfikenheten / 10 (steg 4.2.1.2)
@@ -474,8 +475,9 @@ export function forsokSteg(s: State, p: Person, tk: Task, dtSec: number) {
   const t = tk.tool ? TEK[tk.tool] : undefined;
   if (!t?.forsok) return;
   if (!canThink(p, t)) { tk.until = Math.min(tk.until, s.now); return; } // hen kan det redan (någon lärde hen under tiden): försöket slutar
-  count(s, 'forsokTim', dtSec / HOUR_S);
-  framat(s, p, t, dtSec);
+  count(s, 'forsokTim', dtSec / HOUR_S); // försökstimmarna räknas här och inte i tekTim_, som bara har de passiva timmarna (steg 16.2.14)
+  if (!hasMaterial(s, t) || !oppen(s, t)) return;
+  framsteg(s, p, t, dtSec / HOUR_S / t.tid * TEKTAL.forsokFart);
 }
 export function forsokKlar(s: State, p: Person, tk: Task) {
   const t = tk.tool ? TEK[tk.tool] : undefined;

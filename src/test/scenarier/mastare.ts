@@ -2,7 +2,7 @@
 import { createState, Person, State, Task } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, medBank, utanWebblasare, vidStack } from './hjalp';
+import { SCENARIER, medBank, setFood, utanWebblasare, vidStack } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { tekInfo, teknik } from '../../ui/flikar/teknik';
 
@@ -20,10 +20,10 @@ export function experten(seed = 3, h = 6): { s: State; p: Person } {
 const forsokTask = (s: State, id: string, min: number): Task => ({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: s.now + min * SIM.MIN, carry: 0, tool: id });
 
 SCENARIER.forsok = {
-  text: 'Försöksplatsen (steg 4.2.1.1): nivå 4–5 kommer man inte på i det vanliga arbetet, bara när en skicklig person som kan kraven prövar sig fram vid en station tidigare i kedjan. Försöket tar en hel sak av materialet och ger ingenting',
+  text: 'Försöksplatsen (steg 4.2.1.1 och 16.2.14): en skicklig person som kan kraven prövar sig fram vid en station tidigare i kedjan, och en timme försök för lika långt som TEKTAL.forsokFart timmar på det passiva sättet. Försöket väljs av den som inget bättre har för sig: arbetet där en teknik kommer passivt går före, och försöket före fritiden. Försöket tar en hel sak av materialet och ger ingenting',
   kor: () => {
     const alla = SIM.TEKNIK.filter(t => t.niva >= 4 && !SIM.tillfalle(t)), medPlats = alla.every(t => t.forsok);
-    const lagre = SIM.TEKNIK.filter(t => t.niva < 4).every(t => !t.forsok);
+    const lagre = SIM.TEKNIK.filter(t => t.niva < 3).every(t => !t.forsok);
     // vanligt hantverk i tio timmar för inte närmare skinnfällen
     const { s, p } = experten();
     p.tek!.bikupa = 1; // bikupan prövas också vid slöjdbänken sedan den inte väntar på honungen (steg 16.2.11): hen kan den redan
@@ -32,6 +32,20 @@ SCENARIER.forsok = {
     // men att sy en rock gör det (skinnfällens tid-sätt, steg 16.2.13)
     const sy = SIM.cloneState(s), q = SIM.living(sy).find(r => r.id === p.id)!; SIM.thinkWhileWorking(sy, q, 'rock', 3600);
     const rock = q.tek?.skinnfall ?? 0;
+    // en timme försök för lika långt som forsokFart timmar att sy en rock (skinnfällens passiva sätt), och räknas i forsokTim, inte i tekTim_
+    const fa = SIM.cloneState(s), fp = SIM.living(fa).find(r => r.id === p.id)!; vidStack(fa, fp, 'skinn');
+    SIM.forsokSteg(fa, fp, forsokTask(fa, 'skinnfall', 60), 3600);
+    const pa = SIM.cloneState(s), pp = SIM.living(pa).find(r => r.id === p.id)!; SIM.thinkWhileWorking(pa, pp, 'rock', SIM.TEKTAL.forsokFart * 3600);
+    const viaForsok = fp.tek?.skinnfall ?? 0, viaRock = pp.tek?.skinnfall ?? 0;
+    const tim = (fa.stat?.forsokTim ?? 0) - (s.stat?.forsokTim ?? 0), tekTim = (fa.stat?.tekTim_skinnfall ?? 0) - (s.stat?.tekTim_skinnfall ?? 0);
+    // valet på Förbättra: arbetet där en teknik kommer passivt före försöket, och försöket före fritiden när byn har ett överskott och nyfikenheten är 10
+    const timmar = (b: SIM.State, q: SIM.Person) => Array.from({ length: 6 }, () => { b.now += 3600; SIM.touch(b); const k = SIM.forbattraKandidater(b, q); return (id: string) => k.find(x => x.id === id)?.sc ?? -1; });
+    const va = experten(); va.p.pot.nyfikenhet = 10; va.p.tek!.bikupa = 1; va.s.seder.v.nyfikenhet = 0;
+    const tekForst = timmar(va.s, va.p).every(sc => sc('tekArbete') > sc('forsok') && sc('forsok') > 0);
+    const fr = experten(); fr.p.pot.nyfikenhet = 10; fr.p.tek!.bikupa = 1; fr.s.seder.v.nyfikenhet = 0; setFood(fr.s, 5000); SIM.setAmount(fr.s, 'ved', 3000); SIM.touch(fr.s);
+    const fritidSist = timmar(fr.s, fr.p).every(sc => sc('forsok') > sc('fritidHellre') && sc('fritidHellre') > 0);
+    const { VAL } = SIM, bMin = VAL.brusMin, bMax = VAL.brusMin + VAL.brusSpann;
+    const vikter = VAL.forbTek * bMin > VAL.forbForsok * bMax && VAL.forbForsok * bMin > VAL.forbFritid * bMax;
     // den skicklige prövar sig fram vid slöjdbänken
     const v = SIM.forsokVal(s, p), bank = SIM.stationerOf(s).find(t => t.k === 'flatarbank')!, at = SIM.vidStation(bank);
     const vidBank = !!v?.spot && Math.hypot(v.spot.x - at.x, v.spot.y - at.y) < 0.5;
@@ -49,9 +63,15 @@ SCENARIER.forsok = {
     const info = tekInfo(SIM.living(s), 'skinnfall'), vanlig = tekInfo(SIM.living(s), 'yxa');
     return [
       ['teknikträdet säger att man prövar sig fram vid slöjdbänken, och för yxan som förut', info.includes('pröva sig fram till det vid') && info.includes('slöjdbänk') && !vanlig.includes('pröva sig fram')],
-      [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga lägre och inga med eget tillfälle (fynd 277)`, medPlats && lagre && SIM.TEKNIK.every(t => !SIM.tillfalle(t) || !t.forsok)],
+      [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga med eget tillfälle (fynd 277)`, medPlats && SIM.TEKNIK.every(t => !SIM.tillfalle(t) || !t.forsok)],
       [`kortet säger vad den som prövar sig fram försöker komma på (steg 9.2.106): "${SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' })}"`, SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' }) === 'Försöker komma på hur man flätar en mjärde' && alla.every(t => t.forsok?.vad.startsWith('hur'))],
       ['vanligt hantverk för inte närmare skinnfällen', vanligt],
+      [`en timme försök för lika långt som ${SIM.TEKTAL.forsokFart} timmar att sy en rock (${viaForsok.toFixed(3)} och ${viaRock.toFixed(3)})`, viaForsok > 0 && Math.abs(viaForsok - viaRock) < 1e-9],
+      [`försöket räknas i forsokTim (${tim}) men inte i tekTim_ (${tekTim})`, tim === 1 && tekTim === 0],
+      [`ingen teknik under nivå 3 har en försöksplats`, lagre],
+      ['arbetet där en teknik kommer passivt väljs före försöket, varje timme', tekForst],
+      ['med ett överskott och nyfikenheten 10 väljs försöket före fritiden, varje timme', fritidSist],
+      [`vikterna: forbTek ${VAL.forbTek} > forbForsok ${VAL.forbForsok} > forbFritid ${VAL.forbFritid}, också efter bruset`, vikter],
       [`men en timme att sy en rock gör det (${rock.toFixed(3)})`, rock > 0],
       [`den skicklige prövar sig fram till ${v ? SIM.TEK[v.id].namn.toLowerCase() : 'ingenting'} vid slöjdbänken`, v?.id === 'skinnfall' && vidBank],
       [`efter ${n} försök kan hen sy en skinnfäll`, SIM.knows(p, 'skinnfall')],
