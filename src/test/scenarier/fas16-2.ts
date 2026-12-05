@@ -190,7 +190,7 @@ SCENARIER.upptack = {
     const alla = TEKNIK.every(t => Array.isArray(t.upptack));
     const medTillfalle = ['ol', 'mjod', 'sadesodling', 'kompost', 'odling', 'skogsvard', 'ledarskap', 'lag', 'lon'];
     const tillf = medTillfalle.every(id => !!SIM.tillfalle(TEK[id])) && TEKNIK.filter(t => SIM.tillfalle(t)).length === medTillfalle.length;
-    const forsokTom = TEKNIK.filter(t => t.forsok && !SIM.tillfalle(t)).every(t => t.upptack.length === 0);
+    const forsokTom = TEKNIK.filter(t => !t.upptack.length).every(t => !!t.forsok); // raderna utan sätt kommer bara av försöket
     const s = testBy(5);
     const p = living(s).find(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen)!;
     p.tek = { kniv: 1, rep: 1, slaktbank: 1, halmbadd: 1, skinnklader: 1, flatarbank: 1 };
@@ -202,7 +202,7 @@ SCENARIER.upptack = {
     return [
       [`varje rad i TEKNIK har upptack (${TEKNIK.length})`, alla],
       [`raderna som hade ett eget tillfälle har det (${medTillfalle.join(', ')})`, tillf],
-      ['raderna som bara kommer av försöket har inga andra sätt', forsokTom],
+      ['raderna utan något sätt har en försöksplats', forsokTom],
       [`en timmes hantverk ger framsteg mot leksaken (${hLeksak.toFixed(3)}) men inget mot skinnfällen (${hFall})`, hLeksak > 0 && hFall === 0],
       [`en timmes slakt ger framsteg mot grillen (${sGrill.toFixed(3)}) men inte mot leksaken (${sLeksak})`, sGrill > 0 && sLeksak === 0],
     ];
@@ -247,5 +247,51 @@ SCENARIER.antal = {
         [`raden räknas i tekAntal_slade medan ingen kommit på den (${(s.stat.tekAntal_slade ?? 0).toFixed(1)})`, (s.stat.tekAntal_slade ?? 0) > 0],
       ];
     } finally { t.upptack = forr; }
+  },
+};
+
+// scenariot passiv (steg 16.2.11–16.2.13): en vuxen som kan kraven, med materialet och det byn haft, och tekniken öppen
+function passivBy() {
+  const s = testBy(5), p = living(s).find(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen)!;
+  for (const q of living(s)) q.tek = {};
+  const f = SIM.stat(p, 'nyfikenhet', s.now) / 10 * SIM.stat(p, 'intelligens', s.now) / 10;
+  const forbered = (id: string) => {
+    const t = SIM.TEK[id];
+    for (const k of t.krav) p.tek![k] = 1;
+    delete p.tek![id];
+    for (const g of SIM.materialOf(t)) { const k = g[0]; if (SIM.isTool(k)) SIM.newTing(s, k, 1, 0); else SIM.setAmount(s, k, Math.max(5, SIM.amountOf(s, k))); }
+    for (const k of t.haft ?? []) { s.stat ??= {}; s.stat[k + 'Haft'] = 1; }
+    SIM.touch(s);
+    return t;
+  };
+  // tid: timmar i handlingen act tills p kommer på den (radens tid / f), med en procent till godo
+  const timmar = (id: string, act: SIM.Act) => { const t = forbered(id); SIM.thinkWhileWorking(s, p, act, (t.tid / f) * 1.01 * 3600); return SIM.knows(p, id); };
+  // en timme i act: hur långt p kommer
+  const enTimme = (id: string, act: SIM.Act) => { forbered(id); const k = SIM.cloneState(s), q = living(k).find(r => r.id === p.id)!; SIM.thinkWhileWorking(k, q, act, 3600); return q.tek?.[id] ?? 0; };
+  // antal: statistiken växer med radens antal / f, med en procent till godo
+  const antal = (id: string) => {
+    const t = forbered(id), u = t.upptack.find(x => x.slag === 'antal');
+    if (!u || u.slag !== 'antal') return false;
+    delete s.tekAntal; SIM.antalSteg(s);
+    s.stat![u.stat] = (s.stat![u.stat] ?? 0) + u.antal / f * 1.01; SIM.antalSteg(s);
+    return SIM.knows(p, id);
+  };
+  return { s, p, timmar, enTimme, antal };
+}
+SCENARIER.passiv = {
+  text: 'Steg 16.2.11: teknikerna för jakt, fiske, mat och dryck på nivå 4 och uppåt kommer man på av sig själv, med tid i ett arbete eller ett antal ur byns statistik (Teknikernas passiva sätt). En by som fiskar kommer på mjärden utan försök, en by som fällt så många rådjur som raden säger kommer på fångstgropen, en by som mjölkat så många gånger som raden säger kommer på osten, och den som slaktar kommer närmare torkställningen',
+  kor: () => {
+    const { TEK } = SIM;
+    const grupp = ['grop', 'bur', 'mjarde', 'nat', 'brygga', 'bikupa', 'bryggkar', 'sprit', 'laggkar', 'bakugn', 'kokgrop', 'stekhall', 'rokeri', 'tork', 'syrning', 'ost'];
+    const utanSatt = grupp.filter(id => !TEK[id].upptack.some(u => u.slag === 'tid' || u.slag === 'antal'));
+    const b = passivBy();
+    const mjarde = b.timmar('mjarde', 'fiske'), grop = b.antal('grop'), ost = b.antal('ost'), tork = b.enTimme('tork', 'slakta');
+    return [
+      [`varje rad i gruppen har ett tid- eller antal-sätt (saknas: ${utanSatt.join(', ') || 'inga'})`, utanSatt.length === 0],
+      [`den som fiskar kommer på mjärden utan försök`, mjarde],
+      [`en by som fällt ${TEK.grop.upptack[0].slag === 'antal' ? TEK.grop.upptack[0].antal : '?'} rådjur medan någon kunde ${TEK.grop.krav.join(' och ')} kommer på fångstgropen`, grop],
+      [`en by som mjölkat ${TEK.ost.upptack[0].slag === 'antal' ? TEK.ost.upptack[0].antal : '?'} gånger kommer på osten`, ost],
+      [`en timmes slakt för närmare torkställningen (${tork.toFixed(3)})`, tork > 0],
+    ];
   },
 };

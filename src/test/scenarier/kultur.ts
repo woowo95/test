@@ -3943,18 +3943,21 @@ SCENARIER.drycker = {
 };
 
 SCENARIER.sprit = {
-  text: 'Spriten och brännpannan (steg 10.7.26): brännpannan är ett tillbehör på bryggkaret av sten, lera och en stor lerkruka. En kruka vin (5) eller en sats öl (8) hälls i pannan, som kokar 30 minuter medan dess lilla eld brinner, och spriten hälls upp i en liten lerkruka. Tekniken prövas fram först när byn bryggt vin och öl åtta gånger var',
+  text: 'Spriten och brännpannan (steg 10.7.26): brännpannan är ett tillbehör på bryggkaret av sten, lera och en stor lerkruka. En kruka vin (5) eller en sats öl (8) hälls i pannan, som kokar 30 minuter medan dess lilla eld brinner, och spriten hälls upp i en liten lerkruka. Tekniken kommer man på när byn bryggt öl 12 gånger (antal-sättet, steg 16.2.11), och försöken går så fort den är öppen',
   kor: () => {
     const s = rikDag(3), p = vuxna(s)[0]!;
     p.tek = { ...(p.tek ?? {}), bryggkar: 1, kruka: 1, ol: 1, vin: 1 }; p.skill.matlagning = 10;
     const kar = { id: 995, k: 'bryggkar', x: 3, y: 3, kvar: 0, inne: 1, brygt: 1 } as SIM.Station;
     s.stationer = [...(s.stationer ?? []), kar];
-    // tekniken: försöken går först när byn bryggt vin och öl åtta gånger var
+    // tekniken: försöken går när den är öppen, och 12 bryggningar av öl ger den en medelmåttig (antal-sättet)
     p.tek.sprit = 0.5;
-    s.stat = { ...(s.stat ?? {}), brygt_vin: 8, brygt_ol: 2 };
-    const fore = SIM.forsokVal(s, p)?.id;
-    s.stat.brygt_ol = 8;
+    s.stat = { ...(s.stat ?? {}), brygt_vin: 0, brygt_ol: 0 };
     const efter = SIM.forsokVal(s, p)?.id;
+    for (const q of SIM.living(s)) if (q !== p && q.tek) delete q.tek.sprit;
+    p.tek.sprit = 0; delete s.tekAntal; SIM.antalSteg(s);
+    const fp = SIM.stat(p, 'nyfikenhet', s.now) / 10 * SIM.stat(p, 'intelligens', s.now) / 10, behov = 12 / fp;
+    s.stat.brygt_ol += behov * 0.9; SIM.antalSteg(s); const nastan = SIM.knows(p, 'sprit');
+    s.stat.brygt_ol += behov * 0.2; SIM.antalSteg(s); const kom = SIM.knows(p, 'sprit');
     p.tek.sprit = 1;
     // pannan: av sten, lera och en tom stor lerkruka
     SIM.setAmount(s, 'sten', 4); SIM.setAmount(s, 'lera', 2);
@@ -3981,7 +3984,8 @@ SCENARIER.sprit = {
     SIM.bryggKlar(s, p, kar.id);
     const sprit = SIM.vatskaAv(s, 'sprit');
     return [
-      [`tekniken prövas inte före åtta bryggningar av öl (${fore ?? 'inget'}), men sedan (${efter ?? 'inget'})`, fore !== 'sprit' && efter === 'sprit'],
+      [`försöken går utan bryggningar (${efter ?? 'inget'})`, efter === 'sprit'],
+      [`${p.name} kommer på spriten när byn bryggt öl ${behov.toFixed(1)} gånger, inte före`, !nastan && kom],
       [`pannan kräver en tom stor lerkruka (utan ${utanKruka ? 'ja' : 'nej'}, med ${medKruka ? 'ja' : 'nej'}), som blir pannan`, !utanKruka && medKruka && panna],
       [`karet bränner när byn vill ha sprit (${val?.act})`, val?.act === 'branna'],
       [`5 vin hälls i och pannans eld tänds (${tand} min att tända)`, tand !== false && gar],

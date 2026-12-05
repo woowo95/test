@@ -26,6 +26,7 @@ SCENARIER.forsok = {
     const lagre = SIM.TEKNIK.filter(t => t.niva < 4).every(t => !t.forsok);
     // vanligt hantverk i tio timmar för inte närmare skinnfällen
     const { s, p } = experten();
+    p.tek!.bikupa = 1; // bikupan prövas också vid slöjdbänken sedan den inte väntar på honungen (steg 16.2.11): hen kan den redan
     SIM.thinkWhileWorking(s, p, 'hantverk', 10 * 3600);
     const vanligt = (p.tek!.skinnfall ?? 0) === 0;
     // den skicklige prövar sig fram vid slöjdbänken

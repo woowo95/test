@@ -618,7 +618,7 @@ SCENARIER.vildbo = {
   },
 };
 SCENARIER.bikupa = {
-  text: 'Steg 10.10.16: bikupan. Tekniken prövas fram vid slöjdbänken först när byn tagit 3 honungskakor ur vildbon. Kupan flätas av 4 hö på 2 grenar och byggs i utkanten där draget är störst; ingen byggs där draget är under 0,6 eller medan en tom kupa står. Byggaren äger den, arvingen får den, och den är av sådant som brinner',
+  text: 'Steg 10.10.16: bikupan. Tekniken kommer den som kan korgen på när byn tagit 6 honungskakor ur vildbon (antal-sättet, steg 16.2.11), och försöken vid slöjdbänken går så fort tekniken är öppen. Kupan flätas av 4 hö på 2 grenar och byggs i utkanten där draget är störst; ingen byggs där draget är under 0,6 eller medan en tom kupa står. Byggaren äger den, arvingen får den, och den är av sådant som brinner',
   kor: () => {
     const { RECEPT, STATIONER, TEK, BIN, STATION, drag, kupBrist, stationSite, forsokVal, startStation, inherit, heirsOf, takenOf, groundOf, BUSKE, BARBUSKE, nyKalender, SOMMAR, HOST, living, ageOf, ALDER, utanforByn, setAmount } = SIM;
     const s = createState(5, START), W = SIM.W; klockan(s, 10);
@@ -629,8 +629,13 @@ SCENARIER.bikupa = {
     const p = living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen && heirsOf(s, q).length > 0) ?? living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen)!;
     medBank(s, 'flatarbank'); setAmount(s, 'torrgras', 20); setAmount(s, 'grenar', 20); setMat(s, { kott: 200 }); setAmount(s, 'ved', 300);
     p.tek = { ...(p.tek ?? {}), korg: 1, flatarbank: 1, bikupa: 0.9 }; p.skill.hantverk = 12;
-    s.stat = { ...(s.stat ?? {}), honungVild: 2.5 }; const fore = forsokVal(s, p)?.id;
-    s.stat.honungVild = 3; const efter = forsokVal(s, p)?.id;
+    s.stat = { ...(s.stat ?? {}), honungVild: 0 }; const efter = forsokVal(s, p)?.id; // försöken utan honung ur vildbon
+    // antal-sättet: 6 kakor ur vildbon för en medelmåttig, färre för den nyfiknare och klokare
+    for (const q of living(s)) if (q !== p && q.tek) delete q.tek.bikupa;
+    p.tek.bikupa = 0; delete s.tekAntal; SIM.antalSteg(s);
+    const fp = SIM.stat(p, 'nyfikenhet', s.now) / 10 * SIM.stat(p, 'intelligens', s.now) / 10, behov = 6 / fp;
+    s.stat.honungVild += behov * 0.9; SIM.antalSteg(s); const nastan = SIM.knows(p, 'bikupa');
+    s.stat.honungVild += behov * 0.2; SIM.antalSteg(s); const kom = SIM.knows(p, 'bikupa');
     // draget: inga ängsblommor och inga buskar, utom ett snår av bärbuskar en bit öster om byn
     p.tek.bikupa = 1;
     takenOf(s).blomma!.fill(1);
@@ -660,7 +665,8 @@ SCENARIER.bikupa = {
     return [
       ['kupan flätas av 4 hö på 2 grenar på 10 minuter, och byn kan ha flera', recept],
       ['tekniken Bikupa (nivå 4) kräver korgen och prövas fram vid slöjdbänken med hantverket', !!krav],
-      [`försöken börjar först när byn tagit 3 kakor ur vildbon (vid 2,5: ${fore ?? 'inget'}, vid 3: ${efter ?? 'inget'})`, fore !== 'bikupa' && efter === 'bikupa'],
+      [`försöken går utan honung ur vildbon (${efter ?? 'inget'})`, efter === 'bikupa'],
+      [`${p.name} kommer på bikupan när byn tagit ${behov.toFixed(1)} kakor ur vildbon, inte före`, !nastan && kom],
       [`utan något som blommar vill byn ingen kupa (${tom})`, tom === 0],
       [`kupan ska stå i utkanten (${avst.toFixed(1)} rutor från byn, högst ${STATION.kupaTill}) vid snåret, där draget är ${dAt.toFixed(2)} (på andra sidan byn ${motsatt.toFixed(2)})`, !!at && avst >= STATION.utkantMin && avst <= STATION.kupaTill && motSnar && dAt > motsatt],
       [`draget där är minst ${BIN.dragNog}: byn vill ha en kupa (${brist}), men inte på hösten (${host})`, dAt >= BIN.dragNog && brist === 1 && host === 0],
