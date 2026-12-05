@@ -20,7 +20,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { balans } from './balans';
 import { DJURARTER, GORS, ersattAv, freeOfKinds, harAv, makeTask, minOf, receptTill, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
-import { DORRAR, DORR_LIST, DorrDef, DorrSlag } from './byggnad';
+import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
 import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
 import { hageBrist, hageUppgift } from './hage';
@@ -317,8 +317,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
       const j = flyttJobb(s, p), d = j && stationDef(j.t.k);
       if (!j || !d) return undefined;
       const namn = bestamd(d.namn, d.ett)[1];
-      return j.isar ? { act: 'taIsar', text: `Plockar isär ${namn}, eftersom ${d.ett ? 'det' : 'den'} ${FLYTTSKAL[j.t.isar!].text}.`, min: d.min / 2, spot: vidStation(j.t), ref: j.t.id }
-        : { act: 'baraStation', text: `Bär ${namn}, eftersom ${d.ett ? 'det' : 'den'} ${FLYTTSKAL[j.t.flytt!.skal].text}.`, min: STATION.lyftMin, spot: vidStation(j.t), ref: j.t.id };
+      return j.isar ? { act: 'taIsar', text: `Plockar isär ${namn}, eftersom ${d.ett ? 'det' : 'den'} ${FLYTTSKAL[j.t.isar!].text}.`, min: d.min / 2, spot: freeNear(s, vidStation(j.t).x, vidStation(j.t).y), ref: j.t.id }
+        : { act: 'baraStation', text: `Bär ${namn}, eftersom ${d.ett ? 'det' : 'den'} ${FLYTTSKAL[j.t.flytt!.skal].text}.`, min: STATION.lyftMin, spot: freeNear(s, vidStation(j.t).x, vidStation(j.t).y), ref: j.t.id };
     },
   },
 

@@ -127,6 +127,11 @@ export function gastVapenSatt(s: State, p: Person, k: string | undefined) {
 // gästens ting t läggs på rutan där hen står, som byns (kodgenomgången, fynd 239)
 const tingPaRutan = (s: State, p: Person, t: NonNullable<State['gastTing']>[number]) => (s.ting ??= []).push({ id: s.nextTing = (s.nextTing ?? 0) + 1, k: t.k, c: t.c, agare: 0, x: Math.floor(p.x), y: Math.floor(p.y), ...(t.q !== undefined ? { q: t.q } : {}), ...(t.ber ? { ber: t.ber } : {}) });
 export function gastTingBort(s: State, p: Person, dod: boolean) {
+  // det gästen fått eller köpt av byn (byns ting med hen som ägare) följer också med, eller blir kvar där det är och byns
+  if (s.ting?.some(t => t.agare === p.id)) {
+    if (dod) for (const t of s.ting) { if (t.agare !== p.id) continue; t.agare = 0; if (t.hos === p.id) { t.hos = undefined; t.x = Math.floor(p.x); t.y = Math.floor(p.y); } }
+    else s.ting = s.ting.filter(t => t.agare !== p.id || t.vid !== undefined || t.lass !== undefined);
+  }
   if (!s.gastTing?.length) return;
   if (dod) for (const t of s.gastTing) if (t.agare === p.id && t.bar === undefined) tingPaRutan(s, p, t);
   s.gastTing = s.gastTing.filter(t => t.agare !== p.id);

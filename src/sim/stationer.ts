@@ -2054,7 +2054,8 @@ export function baraKlar(s: State, p: Person, tk: Task) {
   for (const [k, x, y] of kvar) { k.x = x; k.y = y; }
   tk.station = t; tk.stationVikt = viktAv(t);
   const { w, h } = storlek(t.k, t.flytt.rot);
-  tk.phase = 'back'; tk.tx = t.flytt.x + w / 2; tk.ty = t.flytt.y + h + 0.3; tk.why = `Bär ${bestamd(stationDef(t.k)!.namn, stationDef(t.k)!.ett)[0]}`;
+  const mal = freeNear(s, t.flytt.x + w / 2, t.flytt.y + h + 0.3); // framför målet, eller närmaste ruta där man kan stå
+  tk.phase = 'back'; tk.tx = mal.x; tk.ty = mal.y; tk.why = `Bär ${bestamd(stationDef(t.k)!.namn, stationDef(t.k)!.ett)[0]}`;
 }
 // framme vid målet (LAMNA för baraStation): hen ställer ner den, det tar STATION.lyftMin
 export function baraFramme(s: State, p: Person, tk: Task) {
