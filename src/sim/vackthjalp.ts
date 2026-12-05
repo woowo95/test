@@ -6,7 +6,7 @@
 // vänder avgör timmarna om hjälpen är given (hjalpSlut i resa.ts). Den som sover, är för långt borta eller saknar material
 // arbetar inte
 import { balans } from './balans';
-import { BYGGNADER, Fn } from './byggnader';
+import { type Akut, BYGGNADER, type Byggnad, Fn } from './byggnader';
 import { bitsOf, housesOf, Hus, MATERIAL } from './byggnad';
 import { workOn } from './bygg';
 import { planeraHus } from './byggplan';
@@ -23,8 +23,8 @@ export const VACKTHJALP = balans('vackthjalp', {
 export function hjalpBygge(b: State): Hus | undefined {
   const ofardig = ofardiga(b)[0];
   if (ofardig) return ofardig;
-  let bast: { fn: Fn; a: ReturnType<(typeof BYGGNADER)[Fn]['akut']> } | undefined;
-  for (const fn of Object.keys(BYGGNADER) as Fn[]) { const a = BYGGNADER[fn].akut(b); if (a.v > (bast?.a.v ?? 0)) bast = { fn, a }; }
+  let bast: { fn: Fn; a: Akut } | undefined;
+  for (const fn of Object.keys(BYGGNADER) as Fn[]) { const r: Byggnad = BYGGNADER[fn]; if (!r.akut) continue; const a = r.akut(b); if (a.v > (bast?.a.v ?? 0)) bast = { fn, a }; }
   return bast ? planeraHus(b, bast.fn, bast.a) : undefined;
 }
 const ofardiga = (b: State) => housesOf(b).filter(h => h.klar === undefined && bitsOf(b).some(q => q.hus === h.id && q.b < 1));

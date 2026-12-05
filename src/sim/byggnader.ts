@@ -207,6 +207,8 @@ export const BYGGNADER = {
     },
     namnFor: (s, _w, _h, _same, a) => { const tr = (s.tron ?? []).find(q => q.id === a.tro); return tr ? troshusBestamd(s, tr) : 'Trons hus'; },
   },
+  // ett rum i ett hus, aldrig ett eget hus: bygget ger rummet funktionen när huset är klart (Hus.rumNy, steg 16.3.5)
+  kok: { namn: 'Kök', ikon: 'lagereld', behov: 'Ett rum för härden och matlagningen, där ingen sover', fara: false, vikt: 0 },
 } satisfies Record<string, Byggnad>;
 // torkställningarna ute utan tak, och vedhögarna ute i lagret utan tak
 // det som går förlorat per dygn utan tak (grundvärde, steg 10.11.6): maten som ruttnat (s.ruttet glöms med hälften per dygn, så
@@ -238,6 +240,18 @@ export function rumFnId(s: State, r: Rum): Fn {
   return (h?.rumFn?.[rumNyckel(r)] ?? (h ? fnId(h) : 'sovsal')) as Fn;
 }
 export const rumFnOf = (s: State, r: Rum): Byggnad => BYGGNADER[rumFnId(s, r)] ?? BYGGNADER.sovsal;
+// rummens funktioner som inte är att sova finns kvar när huset byter funktion eller ägare: köket är ett kök (steg 16.3.5)
+export function rumFnKvar(h: Hus) {
+  const r = Object.fromEntries(Object.entries(h.rumFn ?? {}).filter(([, fn]) => !(BYGGNADER as Record<string, Byggnad>)[fn]?.sover));
+  return Object.keys(r).length ? r : undefined;
+}
+// väggarna har ändrats (en utbyggnad): varje rums funktion följer med till det rum där dess gamla nyckelruta nu ligger (steg 16.3.5)
+export function flyttRumFn(s: State, h: Hus) {
+  if (!h.rumFn) return;
+  const ny: Record<string, string> = {}, rum = gridOf(s).rooms.filter(r => r.hus === h.id);
+  for (const [k, fn] of Object.entries(h.rumFn)) { const r = rum.find(q => q.tiles.includes(+k)); if (r) ny[rumNyckel(r)] = fn; }
+  h.rumFn = Object.keys(ny).length ? ny : undefined;
+}
 export function setRumFn(s: State, r: Rum, fn: Fn) {
   const h = husById(s, r.hus);
   if (h) { (h.rumFn ??= {})[rumNyckel(r)] = fn; touch(s); }
@@ -606,7 +620,7 @@ function nyttNamn(s: State, h: Hus, fn: Fn, a: Akut) {
 export function bytFn(s: State, h: Hus, fn: Fn) {
   const fore = h.namn;
   husNytt(s, h, 'fn', `Var nyss ${fore.toLowerCase()}.`);
-  h.fn = fn; h.tom = undefined; h.rumFn = undefined;
+  h.fn = fn; h.tom = undefined; h.rumFn = rumFnKvar(h);
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
   touch(s); count(s, 'bytt_' + fn);
   log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronika(s, `${fore} blev ${husIMening(h.namn)}.`, 'bygge');

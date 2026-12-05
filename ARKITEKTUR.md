@@ -22,7 +22,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | `saker.ts` | Registret `SAKER` över allt byn kan äga. |
 | `recept.ts` | Registret `RECEPT`: material och arbetsminuter för allt som görs. |
 | `stationer.ts` | Arbetsstationer, möbler och pynt (`STATIONER`, `MATTOR`). |
-| `byggnad.ts`, `bygg.ts` | Väggar, golv, rum under tak (`MATERIAL`, `DORRAR`) och att bygga. Huset är sina rektanglar (`Hus.rek`; `setRek`, `iHusRek`, `husInne`). |
+| `byggnad.ts`, `bygg.ts` | Väggar, golv, rum under tak (`MATERIAL`, `DORRAR`) och att bygga. Huset är sina rektanglar (`Hus.rek`; `setRek`, `iHusRek`, `husInne`); ett rum får sin funktion när huset är klart (`Hus.rumNy`, `rumNyKlar`). |
 | `byggnader.ts`, `byggplan.ts` | Byggnadernas register (`BYGGNADER`, `HUS`) och byggplanen (`BYGGATGARDER`). |
 | `rum.ts` | Rummens taggar (`RUMSTYPER`) och finhet. |
 | `projekt.ts`, `forradsmal.ts` | Byns projekt (värde och brist) och förrådsmålen. |

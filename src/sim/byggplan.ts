@@ -9,7 +9,7 @@ import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
-import { type Bit, Hus, MATERIAL, type Rek, bitAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
+import { type Bit, Hus, MATERIAL, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
@@ -21,7 +21,7 @@ import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, rumFnKvar, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
@@ -366,6 +366,10 @@ function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: num
   // den gamla väggen mot den nya delen, och dörren om den ligger där
   const gammal = (xx: number, yy: number) => side === 'v' ? xx === r.x && yy > r.y && yy < r.y + r.h - 1 : side === 'o' ? xx === r.x + r.w - 1 && yy > r.y && yy < r.y + r.h - 1 : side === 'n' ? yy === r.y && xx > r.x && xx < r.x + r.w - 1 : yy === r.y + r.h - 1 && xx > r.x && xx < r.x + r.w - 1;
   let dorrFlyttas: { x: number; y: number } | undefined;
+  // väggen som öppnas gränsar till ett enda rum: två rum (med olika funktion) slås aldrig ihop (steg 16.3.5)
+  const ix = side === 'v' ? 1 : side === 'o' ? -1 : 0, iy = side === 'n' ? 1 : side === 's' ? -1 : 0, rumBakom = new Set<Rum>();
+  for (const b of bitsOf(s)) if (b.hus === h.id && gammal(b.x, b.y)) { const q = roomAt(s, b.x + ix, b.y + iy); if (q) rumBakom.add(q); }
+  if (rumBakom.size > 1) return undefined;
   for (const b of bitsOf(s)) if (b.hus === h.id && gammal(b.x, b.y)) { oppnas.push({ x: b.x, y: b.y, m: golvNu(s) }); if (b.k === 'oppning') dorrFlyttas = { x: b.x, y: b.y }; }
   const dorr = dorrFlyttas ? { x: side === 'v' ? x : side === 'o' ? x + w - 1 : dorrFlyttas.x, y: side === 'n' ? y : side === 's' ? y + hh - 1 : dorrFlyttas.y } : undefined;
   const vagg = vaggFor(s, h); // trons hus byggs ut med planens vägg (steg 10.3.21), de andra med byns (steg 10.10.7)
@@ -536,7 +540,7 @@ export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { sal
   const betal = val.map(w => ({ k: w.k, n: w.n, t: w.t }));
   genomfor(s, M, G, [{ k: 'hus', n: 1, hus: h.id, varde: pris }], betal, 'hus');
   if (saljare?.skatteskuld) { const tx = `${saljare.name} sålde sitt hus för att betala skatten.`; log(s, tx, 'world', [saljare.id, kopare.id]); kronika(s, tx, 'byte'); count(s, 'husSkuld'); } // steg 10.5.5
-  h.ag = ag; h.fn = affar?.fn ?? 'familjehus'; h.tom = undefined; h.rumFn = undefined; h.namn = affar?.namn ?? husNamn(kopare.name); husNytt(s, h, 'ag', `Nyss köpt av ${kopare.name}.`); touch(s); count(s, 'husKopt');
+  h.ag = ag; h.fn = affar?.fn ?? 'familjehus'; h.tom = undefined; h.rumFn = rumFnKvar(h); h.namn = affar?.namn ?? husNamn(kopare.name); husNytt(s, h, 'ag', `Nyss köpt av ${kopare.name}.`); touch(s); count(s, 'husKopt');
   return true;
 }
 // ett hus byter ägare när köparen och säljaren möts (som i alla stora byten): varje timme tills de gör det, högst PLAN.husVanta dygn.
@@ -949,7 +953,7 @@ function husRitning(x0: number, y0: number, w: number, h: number, dorr: { x: num
   return ut;
 }
 // biten b byter material till m och byggs om från början, hel; en öppning är klar direkt. forb = en förbättring (steg 7.2.10)
-function bytMaterial(b: Bit, m: string, forb = true) {
+export function bytMaterial(b: Bit, m: string, forb = true) {
   b.m = m; b.k = MATERIAL[m].k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1;
   if (forb) b.forb = 1;
 }

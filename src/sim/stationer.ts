@@ -2183,7 +2183,8 @@ export const farBygga = (s: State, h: Hus | undefined, p?: Person) => h?.ag === 
 // huset där en station som står inne står
 export const husAv = (s: State, t: Station) => husById(s, stationRum(s, t)?.hus);
 // står bädden där ägaren o får sova: i familjens hus, annars i byns hus där man sover
-function ratt(s: State, h: Hus | undefined, o: Person) {
+function ratt(s: State, t: Station, h: Hus | undefined, o: Person) {
+  const r = stationRum(s, t); if (r && !rumFnOf(s, r).sover) return false; // ingen sover i köket (steg 16.3.5)
   const i = sovPlats(s, o); if (h && i !== undefined && roomAt(s, i % W, Math.floor(i / W))?.hus === h.id) return true; // den som inte fick plats i familjens hus sover här (steg 13.10.21)
   const egen = sovHus(s, o);
   return egen !== undefined ? h?.id === egen : !!h && h.ag === undefined && !!fnOf(h).sover;
@@ -2204,7 +2205,7 @@ function inredningen(s: State) {
     const o = byId(s, t.ag);
     if (!o || !alive(o) || !living(s).includes(o)) continue;
     const h = husAv(s, t), annans = h?.ag !== undefined && !familjOf(s, h.ag).includes(o);
-    if (!h || (d.sover ? ratt(s, h, o) : !annans)) continue; // utan rum (en vägg har rasat) väntar den tills väggen lagats
+    if (!h || (d.sover ? ratt(s, t, h, o) : !annans)) continue; // utan rum (en vägg har rasat) väntar den tills väggen lagats
     const egen = sovHus(s, o), namn = d.namn.toLowerCase();
     const at = utan(s, t, () => d.sover ? siteInne(s, t.k, undefined, q => egen !== undefined ? q.id === egen : q.ag === undefined) : siteKista(s, t.k, o));
     count(s, 'möbel utflyttad');

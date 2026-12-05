@@ -9,7 +9,7 @@
 // registret. Byggarna står i filerna nedan.
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf, living, newPerson, startSkills } from './folk';
-import { BYGGNADER, Fn, HUS, arHem, homeless, verkstadPlats } from './byggnader';
+import { BYGGNADER, type Byggnad, Fn, HUS, arHem, homeless, verkstadPlats } from './byggnader';
 import { delarIRum, horn, fyllPlatser, kanTek, STATIONER, StationDef, StationSlag, stationSite } from './stationer';
 import { nyKvalitet } from './kvalitet';
 import { nyEld } from './brasor';
@@ -305,7 +305,9 @@ export function byggHus(b: State, r: VarldRad) {
     kvar -= kr;
   }
   for (const fn of GEMENSAMMA) {
-    const a = BYGGNADER[fn].akut(b);
+    const r: Byggnad = BYGGNADER[fn];
+    if (!r.akut) continue;
+    const a = r.akut(b);
     if (a.v <= 0) continue;
     const h = planeraHus(b, fn, a);
     if (h) byggFardigt(b, h);

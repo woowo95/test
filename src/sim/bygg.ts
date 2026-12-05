@@ -20,7 +20,7 @@ import { budgetAv, budgetFor, budgetId } from './budget';
 import { fellingTiles, kronaOver } from './skog';
 import { stubbeOn } from './stubbar';
 import { FOREST } from './vag';
-import { husIText, HUS, bedTile, familjOf, fnOf, husKlar, sovPersoner } from './byggnader';
+import { husIText, HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, sovPersoner } from './byggnader';
 import { GRANNAR4, HOUR_S, Person, State, Task, W, inMap } from './typer';
 import { iVattnetNu } from './sjo';
 import { FLOD } from './flod';
@@ -223,7 +223,7 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
   if (h?.ut && bitsOf(s).every(q => q.hus !== h.id || q.b >= 1)) slutUt(s, h, p);
   // huset är färdigt först när alla dess bitar är byggda: väggarna, öppningen och golvet (inte bara väggarna). Första gången
   // loggas det och skrivs i krönikan, och husKlar körs; efter en rasad vägg (varKlar) blir det bara klart igen
-  if (h) husKlart(s, h, p);
+  if (h) { husKlart(s, h, p); rumNyKlar(s, h); }
   return true;
 }
 // ett fällt träd ligger inne i huset (steg 8.1.13); i en by utan yxa kan ingen hugga det, och då står huset ändå
@@ -239,7 +239,12 @@ export function vaggRensa(s: State) {
 }
 // huset är färdigt: alla bitar byggda och inga fällda träd kvar inne i det. Prövas när en bit blir klar och när en stock huggits slut
 // en gång i timmen (stepByggnader): ett hus som väntade på att ett träd över det skulle fällas blir klart när det är borta
-export function husKlaraTimme(s: State) { const p = living(s)[0]; if (p) for (const h of housesOf(s)) if (!h.klar) husKlart(s, h, p, true); } // ingen satte sista biten: huset blev klart när trädet över det fälldes (steg 15.1.118)
+export function husKlaraTimme(s: State) { const p = living(s)[0]; if (p) for (const h of housesOf(s)) { if (!h.klar) husKlart(s, h, p, true); rumNyKlar(s, h); } } // ingen satte sista biten: huset blev klart när trädet över det fälldes (steg 15.1.118)
+// rummen som bygget gav en funktion (köket, steg 16.3.5) får den när huset är klart, alla bitar är byggda och ingen utbyggnad pågår
+export function rumNyKlar(s: State, h: Hus) {
+  if (!h.rumNy || !h.klar || h.ut || bitsOf(s).some(q => q.hus === h.id && q.b < 1)) return;
+  h.rumFn = { ...h.rumFn, ...h.rumNy }; h.rumNy = undefined; touch(s);
+}
 export function husKlart(s: State, h: Hus, p: Person, utanByggare = false) {
   if (!h.klar && bitsOf(s).every(q => q.hus !== h.id || q.b >= 1) && !stockInne(s, h) && !kronaOver(s, h).length) { // ett träd vars krona når över huset fälls först (steg 9.2.49)
     h.klar = s.now;
@@ -312,7 +317,7 @@ function slutUt(s: State, h: Hus, p: Person) {
       b.m = m; b.k = M.k; b.b = 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = undefined;
     }
     ut.oppnas = [];
-    h.rumFn = undefined; // rummen blir ett nytt rum med husets funktion
+    touch(s); flyttRumFn(s, h); // rummet som blev större behåller sin funktion (steg 16.3.5)
     // väggen finns inte längre: det materialet räknas inte till huset
     const mat = tramat(gamla);
     for (const [k, v] of Object.entries(mat)) glomKom(h, k, v);
@@ -321,6 +326,7 @@ function slutUt(s: State, h: Hus, p: Person) {
     return;
   }
   setRek(h, ut.rek); h.ut = undefined; // husets rektanglar efter utbyggnaden (steg 16.3.4)
+  touch(s); flyttRumFn(s, h);
   if (fnOf(h).lager) for (const z of zonesOf(s)) if (z.hus === h.id) { const r = h.rek[0]; z.x = r.x + 1; z.y = r.y + 1; z.w = r.w - 2; z.h = r.h - 2; changed(s); } // förrådshusets lagerplats är dess enda rektangel
   if (fnOf(h).lager) enPerRuta(s); // det som låg på marken där huset växte blir en sak per ruta i lagret
   count(s, 'utbyggt'); touch(s); husNytt(s, h, 'ut', 'Nyss utbyggt.');

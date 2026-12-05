@@ -1,6 +1,7 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26).
 import * as SIM from '../../sim';
-import { SCENARIER, klockan, kor, medBank, setFood, testBy } from './hjalp';
+import { START } from '../kor';
+import { SCENARIER, byggKlart, klockan, kor, medBank, medHus, setFood, testBy } from './hjalp';
 
 const { living, ageOf, ALDER } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -37,6 +38,65 @@ SCENARIER.mattor = {
       [`mattorna har ingen ägare (${mf?.ag}, ${mb?.ag})`, !!mf && !!mb && mf.ag === undefined && mb.ag === undefined],
       [`mattan i familjens hus är vävd av någon i familjen (${mf?.vem?.map(id => SIM.byId(s, id)?.name).join(', ') ?? 'ingen'})`, avFam],
       [`ett rum utan brist får ingen matta (${annat ? ma?.k ?? 'ingen' : 'inget sådant rum'})`, !!annat && !ma],
+    ];
+  },
+};
+
+SCENARIER.kokrum = {
+  text: 'Steg 16.3.5: köket blir ett rum där ingen sover. Ett familjehus delas med en mellanvägg med en öppning, och bygget ger det ena rummet funktionen kök (Hus.rumNy): när väggen är byggd är rummet ett kök utan sovplatser, en härd som byggs hamnar där, en halmbädd som stod där bärs till det andra rummet, och rummet är ett kök efter en förlängning och efter att huset köpts. En förlängning vars gamla vägg gränsar till båda rummen ger ingen ritning',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s);
+    let h = medHus(s)!;
+    for (let i = 0; i < 3 && h && Math.max(h.w, h.h) - 2 < 2 * SIM.HUS.minSida + 2; i++) { s.byggSok = undefined; h = medHus(s)!; } // (ett hus som är långt nog att dela)
+    const a = SIM.living(s).find(p => ageOf(p, s.now) >= ALDER.vuxen)!;
+    h.ag = a.id; h.fn = 'familjehus'; h.namn = SIM.husNamn(a.name); SIM.touch(s);
+    const iw = h.w - 2, ih = h.h - 2, lang = iw >= ih, m = SIM.HUS.minSida, tvars = lang ? ih : iw;
+    const utFor = (b: SIM.State) => SIM.BYGGATGARDER.byggaUt.foresla(b, { fn: 'familjehus', a: { v: 1, plats: 0, hus: h.id }, sc: 0 }, () => true);
+    // åt sidorna som båda rummen ligger mot, med elden långt bort (ett hus byggs inte ut närmare elden än PLAN.utEld)
+    const tvarsUt = () => { const at = s.fire.at; s.fire.at = { x: h.x - 12, y: h.y + 2 }; try { return utFor(s).filter(f => lang ? f.h > h.h : f.w > h.w).length; } finally { s.fire.at = at; } };
+    const tvarsFore = tvarsUt(); // (ett rum)
+    // mellanväggen tvärs över huset, med en öppning i mitten (som Dela upp i byggplan.ts); köket, det större rummet, ligger öster (söder) om den
+    for (let i = 0; i < tvars; i++) {
+      const x = lang ? h.x + 1 + m : h.x + 1 + i, y = lang ? h.y + 1 + i : h.y + 1 + m;
+      SIM.bytMaterial(SIM.bitAt(s, x, y)!, i === Math.floor(tvars / 2) ? 'oppning' : 'timmer');
+    }
+    const kx = lang ? h.x + 2 + m : h.x + 1, ky = lang ? h.y + 1 : h.y + 2 + m, sx = h.x + 1, sy = h.y + 1; // kökets och sovrummets översta vänstra golvruta
+    h.rumNy = { [String(ky * SIM.W + kx)]: 'kok' };
+    // en halmbädd i köket, ägarens
+    const bx = lang ? h.x + h.w - 2 : h.x + 1, by = lang ? h.y + 1 : h.y + h.h - 2;
+    const badd: SIM.Station = { id: 9e5, k: 'halmbadd', x: bx, y: by, kvar: 0, inne: 1, ag: a.id };
+    (s.stationer ??= []).push(badd); SIM.touch(s);
+    const fore = SIM.rumFnId(s, SIM.roomAt(s, kx, ky)!);
+    byggKlart(s, h);
+    const kok = () => SIM.roomAt(s, kx, ky);
+    const iRum = (r: SIM.Rum | undefined, x: number, y: number) => !!r && r.tiles.includes(y * SIM.W + x); // (rummen räknas om när husen ändras: jämför rutorna)
+    const arKok = () => !!kok() && !iRum(kok(), sx, sy) && SIM.rumFnId(s, kok()!) === 'kok';
+    const efterVagg = arKok(), platser = kok() ? SIM.sovplatser(s, kok()!) : -1;
+    const hard = SIM.stationSite(s, 'harden', a), hardRum = hard && SIM.roomAt(s, hard.x, hard.y);
+    kor(s, 1);
+    const mal = badd.flytt ? SIM.roomAt(s, badd.flytt.x, badd.flytt.y) : SIM.roomAt(s, badd.x, badd.y);
+    const bars = iRum(mal, sx, sy) && !badd.isar;
+    // förlängningarna: åt kökets sida går det, och den vars gamla vägg gränsar till båda rummen ger ingen ritning
+    const bada = tvarsUt();
+    // ett hus av två rektanglar, ett rum i var (som husen i en rad, steg 16.3.6): köket förlängs åt sitt håll
+    const v = lang ? 1 + m : 0, u = lang ? 0 : 1 + m;
+    SIM.setRek(h, [{ x: h.x, y: h.y, w: lang ? v + 1 : h.w, h: lang ? h.h : u + 1 }, { x: h.x + v, y: h.y + u, w: h.w - v, h: h.h - u }]); SIM.touch(s);
+    const fs = utFor(s), kokSida = fs.find(f => lang ? f.x + f.w > h.x + h.w : f.y + f.h > h.y + h.h);
+    if (kokSida) { SIM.byggUt(s, kokSida, a, false); byggKlart(s, h); byggKlart(s, h); }
+    const efterUt = !!kokSida && !h.ut && arKok();
+    h.ag = undefined; SIM.touch(s);
+    const kopare = SIM.living(s).find(p => p !== a && ageOf(p, s.now) >= ALDER.vuxen)!;
+    SIM.put(s, 'silver', 2000, { [kopare.id]: 2000 });
+    const kopt = SIM.kopHus(s, h, kopare.id) !== false && h.ag === kopare.id;
+    const efterKop = kopt && arKok();
+    return [
+      [`före bygget är rummet inget kök (${fore}), när mellanväggen är byggd är det ett kök (${efterVagg ? 'ja' : 'nej'})`, fore !== 'kok' && efterVagg],
+      [`köket har inga sovplatser (${platser})`, platser === 0],
+      [`en härd som byggs hamnar i köket (${hardRum ? iRum(hardRum, kx, ky) ? 'köket' : 'ett annat rum' : 'ingen plats'})`, iRum(hardRum, kx, ky)],
+      [`halmbädden i köket bärs till sovrummet (${badd.isar ? 'plockas isär' : iRum(mal, sx, sy) ? 'sovrummet' : 'står kvar'})`, bars],
+      [`köket är ett kök efter en förlängning (${kokSida ? efterUt ? 'ja' : 'nej' : `ingen förlängning åt köket av ${fs.map(f => `${f.x - h.x},${f.y - h.y} ${f.w}×${f.h}`).join('; ')} (hus ${h.w}×${h.h})`})`, efterUt],
+      [`och efter att huset köpts (${kopt ? efterKop ? 'ja' : 'nej' : 'inget köp'})`, efterKop],
+      [`en förlängning vars gamla vägg gränsar till båda rummen ger ingen ritning (${tvarsFore} före mellanväggen, ${bada} efter)`, tvarsFore > 0 && bada === 0],
     ];
   },
 };
