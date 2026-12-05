@@ -810,82 +810,78 @@ SCENARIER.bildyta = {
   },
 };
 
-// den vävda mattan (steg 10.7.6): alla vill ha pynt (steg 16.3.1), storleken efter lusten och tyget, ett golv man går över och som annat står på
+// den vävda mattan (steg 10.7.6, 16.3.3): mattan är rummets och vävs till ett rum som saknar finhet; storleken efter lusten och tyget,
+// ett golv man går över och som annat står på, och den stora och den runda gör rummet finare
 function matta(): [string, boolean][] {
-  const { PROJEKT, isKlar, bedTile, mattaVal, mattaAt, stationAt, stationerOf, stationDef, villPynt, MATTOR, PYNT } = SIM;
+  const { PROJEKT, isKlar, bedTile, mattaVal, mattaAt, stationAt, stationerOf, stationDef, villPynt, MATTOR } = SIM;
   const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
-  const sover = vuxna(s).filter(q => bedTile(s, q) !== undefined), alla = sover.length > 0 && sover.every(q => villPynt(s, q, 'kruka') && villPynt(s, q, mattaVal(s, q) ?? ''));
+  const sover = vuxna(s).filter(q => bedTile(s, q) !== undefined), alla = sover.length > 0 && sover.every(q => villPynt(s, q, 'kruka'));
   setFood(s, 300); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'lintyg', 20);
-  const p = vuxna(s).find(q => bedTile(s, q) !== undefined)!;
+  const p = vuxna(s).find(q => bedTile(s, q) !== undefined)!, r0 = SIM.sovrum(s, p)!;
+  // rummet där p sover är enklare än de som sover där väntat sig (finBrist, steg 16.3.2)
+  const brist = (x: State, b: number) => { x.rumBrist = {}; x.rumBrist[SIM.rumNyckel(SIM.sovrum(x, x.people.find(q => q.id === p.id)!)!)] = b * SIM.FORVANTAN.bristTim / SIM.FORVANTAN.brist; };
+  const utan = SIM.cloneState(s); utan.rumBrist = {}; utan.now += 1;
+  const ingen = mattaVal(utan, utan.people.find(q => q.id === p.id)!) === undefined;
+  brist(s, 1);
   for (const q of vuxna(s)) if (q !== p) q.tek = { ...q.tek }; p.tek = { ...p.tek, matta: 1 };
   const k = mattaVal(s, p) ?? '', d = stationDef(k), vill = villPynt(s, p, k), fin = !!d?.pyntQ && d.av.lintyg !== undefined;
-  // utan tyg och med ett pynt redan väljer p en mindre matta
+  // utan tyg och med en liten brist väljer p en mindre matta
   const s2 = SIM.cloneState(s), p2 = s2.people.find(r => r.id === p.id)!;
-  SIM.setAmount(s2, 'lintyg', 0); s2.now += 1; // ett annat ögonblick: mattans val räknas om
-  const krukan = SIM.newTing(s2, 'lerkruka_liten', 1, p2.id), rum2 = SIM.sovrum(s2, p2)!, g0 = rum2.tiles.find(i => !stationAt(s2, i % SIM.W, Math.floor(i / SIM.W)))!;
-  krukan.x = g0 % SIM.W; krukan.y = Math.floor(g0 / SIM.W);
+  SIM.setAmount(s2, 'lintyg', 0); s2.now += 1; brist(s2, 0.2); // ett annat ögonblick: mattans val räknas om
   const liten = mattaVal(s2, p2) ?? '', mindre = !!liten && (stationDef(liten)!.w * stationDef(liten)!.h) < (d ? d.w * d.h : 0);
-  // p väver sin matta
+  // p väver mattan till rummet
+  const gamla = new Set(stationerOf(s).map(t => t.id)), set = new Set(r0.tiles);
+  const mitt = () => stationerOf(s).find(t => !gamla.has(t.id) && !!stationDef(t.k)?.golv && set.has(t.y * SIM.W + t.x));
   let h = 0; const vikt = PROJEKT[k]!.vikt; PROJEKT[k]!.vikt = 20;
-  const mitt = () => stationerOf(s).find(t => t.ag === p.id && stationDef(t.k)?.golv);
-  try { while (!(mitt() && isKlar(mitt()!)) && h < 240) { kor(s, 1); h++; if (SIM.amountOf(s, 'lintyg') < 6) SIM.setAmount(s, 'lintyg', 20); } } finally { PROJEKT[k]!.vikt = vikt; }
+  try { while (!(mitt() && isKlar(mitt()!)) && h < 240) { kor(s, 1); h++; brist(s, 1); if (SIM.amountOf(s, 'lintyg') < 6) SIM.setAmount(s, 'lintyg', 20); } } finally { PROJEKT[k]!.vikt = vikt; }
   const t = mitt(), rum = t && SIM.stationRum(s, t), b = bedTile(s, p);
-  const byggd = !!t && isKlar(t) && !!t.inne && b !== undefined && !!rum?.tiles.includes(b);
+  const byggd = !!t && isKlar(t) && !!t.inne && t.ag === undefined && b !== undefined && !!rum?.tiles.includes(b);
   // ett golv: rutorna har ingen station, man går över dem, och en annan möbel får stå på mattan
   const rutor = t ? Array.from({ length: stationDef(t.k)!.w * stationDef(t.k)!.h }, (_, i) => ({ x: t.x + i % stationDef(t.k)!.w, y: t.y + Math.floor(i / stationDef(t.k)!.w) })) : [];
   const golv = !!t && rutor.every(r => mattaAt(s, r.x, r.y) === t && stationAt(s, r.x, r.y) !== t && !SIM.blocked(s, r.x + 0.5, r.y + 0.5));
   const lediga = rutor.filter(r => !stationAt(s, r.x, r.y) && !SIM.sittAt(s, r.x, r.y) && !(s.stackar ?? []).some(a => a.x === r.x && a.y === r.y) && !SIM.tingOf(s).some(q => q.x === r.x && q.y === r.y));
   const site = !!rum && lediga.length > 0 && lediga.every(r => SIM.golvLedigt(s, rum, r.x, r.y));
-  // den stora och den runda mattan är ett steg finare som pynt
-  const steg = (k: string, q: number) => {
-    const x = SIM.cloneState(s), o = x.people.find(r => r.id === p.id)!, st = stationerOf(x).find(z => z.id === t!.id)!;
-    st.k = k; st.q = q; o.thoughts = []; x.ting = (x.ting ?? []).filter(z => !(z.k.startsWith('lerkruka_') && z.agare === o.id));
-    for (const z of stationerOf(x)) if (z !== st && z.ag === o.id && stationDef(z.k)?.pynt) z.ag = undefined;
-    o.x = st.x + 0.5; o.y = st.y + 0.5; o.task = undefined; SIM.stepPynt(x);
-    return o.thoughts.find(z => z.text === SIM.PYNT_TANKE)?.v ?? 0;
+  // den stora och den runda mattan gör rummet finare än den lilla (pyntets del av finheten, rum.ts)
+  const finare = (k: string) => {
+    const x = SIM.cloneState(s), st = stationerOf(x).find(z => z.id === t!.id)!;
+    st.k = k; st.q = 2; for (const z of stationerOf(x)) if (z !== st && stationDef(z.k)?.pynt && SIM.stationRum(x, z) === SIM.stationRum(x, st)) z.q = 0;
+    x.ting = (x.ting ?? []).filter(z => !z.k.startsWith('lerkruka_'));
+    return SIM.finhetDelar(x, SIM.stationRum(x, st)!).tal;
   };
-  const gl = t ? steg('matta_liten_lin', 2) : 0, gs = t ? steg('matta_stor_lin', 2) : 0, gr = t ? steg('matta_rund_ylle', 2) : 0;
+  const gl = t ? finare('matta_liten_lin') : 0, gs = t ? finare('matta_stor_lin') : 0, gr = t ? finare('matta_rund_ylle') : 0;
   return [
-    [`alla ${sover.length} vuxna som sover inne vill ha en kruka och en matta (steg 16.3.1)`, alla],
-    [`p vill väva en fin matta när det finns tyg (${k}, ${Object.keys(MATTOR).length} storlekar)`, vill && fin],
-    [`utan tyg och med en kruka hemma väljer p en mindre (${liten || 'ingen'})`, mindre],
-    [`p väver mattan på ${h} timmar (ungefär ${h / 2} månader i spelet) och lägger den i rummet där p sover`, byggd],
+    [`alla ${sover.length} vuxna som sover inne vill ha en kruka (steg 16.3.1), och ingen väver en matta när inget rum saknar finhet`, alla && ingen],
+    [`p vill väva en fin matta till rummet som saknar finhet när det finns tyg (${k}, ${Object.keys(MATTOR).length} storlekar)`, vill && fin],
+    [`utan tyg och med en liten brist väljer p en mindre (${liten || 'ingen'})`, mindre],
+    [`mattan vävs på ${h} timmar (ungefär ${h / 2} månader i spelet), ligger i rummet där p sover och har ingen ägare`, byggd],
     [`mattan ligger som ett golv: rutorna har ingen station, man går över dem, och en annan möbel kan stå på den`, golv && !!site],
-    [`den stora och den runda är ett steg finare som pynt (humör +${(gl * 100).toFixed(1)} %, +${(gs * 100).toFixed(1)} %, +${(gr * 100).toFixed(1)} %)`, gl === PYNT.glad[2] && gs === PYNT.glad[3] && gr === PYNT.glad[3]],
+    [`den stora och den runda gör rummet finare än den lilla (finhet ${gl.toFixed(3)}, ${gs.toFixed(3)}, ${gr.toFixed(3)})`, gs > gl && gr > gl],
   ];
 }
 SCENARIER.pynt = {
-  text: 'Pynt i hemmen (steg 4.3.4): var och en som är vuxen och sover inne bygger ett pynt åt sig själv (en matta; alla vill ha pynt, steg 16.3.1; krukan prövas i scenariot kruka), och lusten efter ett till avtar, i rummet där hen sover. Ägaren trivs där, och de som ser det får ett bättre intryck av ägaren, mer ju finare det är. Den vävda mattan (steg 10.7.6): smaken räknas per sort, storleken efter lusten och bristen på tyg, och mattan ligger som ett golv som man går över och som annat står på; den stora och den runda är ett steg finare',
+  text: 'Pynt i hemmen (steg 4.3.4, 16.3.1, 16.3.3): ägarens pynt är krukan i rummet där hen sover (hur den görs och bärs hem prövas i scenariot kruka), och lusten efter ett till avtar. Ägaren trivs där, och de som ser det får ett bättre intryck av ägaren, mer ju finare det är; ett uselt pynt ger inget. Mattan är rummets och ingens egen: den vävs till ett rum som saknar finhet, storleken efter lusten och bristen på tyg, den ligger som ett golv som man går över och som annat står på, och den stora och den runda gör rummet finare',
   kor: () => {
-    const { PROJEKT, PYNT_LIST, isKlar, pyntOf, villPynt, bedTile, stationRum, stepPynt, intryckOm } = SIM;
+    const { bedTile, stepPynt, intryckOm, pyntLust, STATION } = SIM;
     const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
-    setFood(s, 300); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'virke', 6); SIM.setAmount(s, 'lintyg', 20);
-    // bara p kan göra pynt: rummet har plats för färre pynt än de som sover där, och de andra hann annars ta platserna först
-    const p = vuxna(s).find(q => bedTile(s, q) !== undefined)!; // pyntet som är en möbel är mattan sedan bonaden togs bort (steg 10.2.110); lerkrukan är ett ting sedan steg 9.4.11 (scenariot kruka)
-    p.tek = { ...p.tek, matta: 1 };
-    const k = SIM.mattaVal(s, p) ?? '';
-    const vill = villPynt(s, p, k), bara = PYNT_LIST.filter(j => villPynt(s, p, j)).length, brist = PROJEKT[k]!.brist(s);
-    // pyntet väger lite mot arbetet om maten; här väger det mer, så att p bygger sitt snart
-    let h = 0; const vikt = PYNT_LIST.map(j => PROJEKT[j]!.vikt); for (const j of PYNT_LIST) PROJEKT[j]!.vikt = 20;
-    const pyntSt = (x: State) => pyntOf(x, x.people.find(r => r.id === p.id)!) as SIM.Station | undefined;
-    try { while (!(pyntSt(s) && isKlar(pyntSt(s)!)) && h < 240) { kor(s, 1); h++; if (SIM.amountOf(s, 'lintyg') < 6) SIM.setAmount(s, 'lintyg', 20); } } finally { PYNT_LIST.forEach((j, i) => { PROJEKT[j]!.vikt = vikt[i]; }); }
-    const t = pyntSt(s), b = bedTile(s, p), rum = t && stationRum(s, t);
-    const byggd = !!t && isKlar(t) && !!SIM.stationDef(t.k)?.golv && t.ag === p.id && !!t.inne && b !== undefined && !!rum?.tiles.includes(b) && t.q !== undefined;
-    const mer = PYNT_LIST.some(j => villPynt(s, p, j)) ? SIM.pyntLust(s, p) : 0; // lusten efter ett pynt till avtar (steg 10.2.43)
-    // i rummet: ägaren trivs, och den som är vaken där får ett bättre intryck av ägaren. Ett uselt pynt ger inget
-    const v = SIM.living(s).find(q => q !== p)!, ruta = rum?.tiles[0] ?? 0;
-    const prova = (q: number, extra?: number) => {
-      const k2 = SIM.cloneState(s), p2 = k2.people.find(r => r.id === p.id)!, v2 = k2.people.find(r => r.id === v.id)!, t2 = pyntSt(k2)!;
-      t2.q = q; t2.k = 'matta_liten_lin'; p2.thoughts = []; v2.intryck = []; // (den lilla mattan: den stora är ett steg finare, steg 10.7.6)
-      if (extra !== undefined) k2.stationer!.push({ ...t2, id: 1e6, q: extra }); // ett pynt till i samma rum (steg 10.7.2)
-      for (const x of SIM.stationerOf(k2)) if (x.ag === p2.id && SIM.stationDef(x.k)?.pynt) { x.q = q; x.k = 'matta_liten_lin'; } // lusten efter ett till kan ha gett ett pynt till (steg 10.2.43)
-      k2.ting = (k2.ting ?? []).filter(x => !(x.k.startsWith('lerkruka_') && x.agare === p2.id)); // bara pyntet som prövas (en kruka hemma är också ett pynt)
+    const p = vuxna(s).find(q => bedTile(s, q) !== undefined)!, v = SIM.living(s).find(q => q !== p)!, rum = SIM.sovrum(s, p)!;
+    const ruta = rum.tiles.find(i => !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)))!;
+    // en kruka med kvaliteten q står i rummet där p sover
+    const medKruka = (q?: number) => {
+      const x = SIM.cloneState(s), p2 = x.people.find(r => r.id === p.id)!;
+      x.ting = (x.ting ?? []).filter(z => !(z.k.startsWith('lerkruka_') && z.agare === p2.id));
+      if (q !== undefined) { const kr = SIM.newTing(x, 'lerkruka_liten', 1, p2.id); kr.x = ruta % SIM.W; kr.y = Math.floor(ruta / SIM.W); kr.q = q; }
+      return { x, p2 };
+    };
+    const utan = medKruka(), med = medKruka(2), lust0 = pyntLust(utan.x, utan.p2), lust1 = pyntLust(med.x, med.p2), hemma = !!SIM.krukaHemma(med.x, med.p2);
+    const prova = (q: number) => {
+      const { x: k2, p2 } = medKruka(q), v2 = k2.people.find(r => r.id === v.id)!;
+      p2.thoughts = []; v2.intryck = [];
       for (const r of [p2, v2]) { r.x = ruta % SIM.W + 0.5; r.y = Math.floor(ruta / SIM.W) + 0.5; r.task = undefined; } // SIM.W: W sätts när kartan skapas
       stepPynt(k2);
       const e = intryckOm(v2, p2.id, 'smakfull');
       return { glad: p2.thoughts.find(x => x.text === SIM.PYNT_TANKE)?.v ?? 0, syn: e ? e.v * e.c : 0 };
     };
-    const fin = prova(4), normal = prova(2), usel = prova(0), tva = prova(4, 3);
+    const fin = prova(4), normal = prova(2), usel = prova(0);
     // lerkrukans utseenden (steg 10.7.2): två krukor ritas olika, och en kruka med rölleka ritas med växten
     const k1 = SIM.newTing(s, 'lerkruka_liten', 1, p.id), k2 = SIM.newTing(s, 'lerkruka_liten', 1, p.id), k3 = SIM.newTing(s, 'lerkruka_liten', 1, p.id);
     k3.vaxt = { g: 'rolleka', v: 1 };
@@ -897,13 +893,10 @@ SCENARIER.pynt = {
     });
     const m = matta();
     return [
-      [`p vill ha ett pynt (${k}) och bara den mattan hen valt (${bara}), och byn vill bygga det (brist ${brist.toFixed(2)})`, vill && bara === 1 && brist > 0],
-      [`p bygger sitt pynt på ${h} timmar (ungefär ${h / 2} månader i spelet), inne i rummet där p sover, med en kvalitet`, byggd],
-      [`lusten efter ett pynt till avtar (${mer.toFixed(2)} mot 1 utan)`, !!t && mer <= SIM.STATION.pyntAvtar + 1e-9],
+      [`p vill ha en kruka (${SIM.villPynt(s, p, 'kruka')}), och lusten efter ett pynt till avtar med krukan hemma (${lust1.toFixed(2)} mot ${lust0.toFixed(2)} utan)`, SIM.villPynt(s, p, 'kruka') && hemma && lust0 === 1 && Math.abs(lust1 - STATION.pyntAvtar) < 1e-9],
       [`ägaren trivs i rummet: humör +${(fin.glad * 100).toFixed(0)} % med ett mästerverk, +${(normal.glad * 100).toFixed(0)} % med ett normalt`, fin.glad > normal.glad && normal.glad > 0],
       [`den som ser det får intrycket smakfull: ${fin.syn.toFixed(3)} med ett mästerverk, ${normal.syn.toFixed(3)} med ett normalt`, fin.syn > normal.syn && normal.syn > 0],
       [`ett uselt pynt ger ingenting (${usel.glad}, ${usel.syn})`, usel.glad === 0 && usel.syn === 0],
-      [`det finaste pyntet i rummet räknas: med ett fint pynt till är intrycket ${tva.syn.toFixed(3)} som med mästerverket ensamt (${fin.syn.toFixed(3)})`, Math.abs(tva.syn - fin.syn) < 1e-9 && tva.glad === fin.glad],
       [`två krukor ritas olika (${b1.ikon}, ${b2.ikon}) och har samma värde (${v1.toFixed(1)}, ${v2.toFixed(1)})`, b1.ikon !== b2.ikon && v1 === v2],
       [`varje utseende av lerkrukan ritas hel i alla tre storlekarna (${SIM.KRUKA_UTSEENDEN.length} utseenden${halva.length ? `; bara underdelen: ${halva.join(', ')}` : ''})`, !halva.length],
       [`krukan med rölleka ritas med växten (${b3.vaxt?.g}, vuxen ${b3.vaxt?.v})`, b3.vaxt?.g === 'rolleka' && b3.vaxt.v === 1 && !b1.vaxt],

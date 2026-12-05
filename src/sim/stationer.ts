@@ -30,7 +30,9 @@ import { groundOf, tileOf } from './mark';
 import { FOREST } from './vag';
 import { brasaMal, nyEld } from './brasor';
 import { vidEld } from './eld';
-import { rumTaggar } from './rum';
+import { rumTaggar, stationIRum } from './rum';
+import { finBrist } from './forvantan';
+import { rumAngar } from './stada';
 import { faltOf, faltRutor } from './odling';
 import { BIN, blommar, dragDelat, dragSok, retaBo } from './bin';
 import { underMinnet } from './sjo';
@@ -1219,12 +1221,35 @@ const pyntAntal = (s: State, p: Person) => stationerOf(s).filter(t => t.ag === p
 const halvPynt = (s: State, p: Person) => stationerOf(s).some(t => t.ag === p.id && !!stationDef(t.k)?.pynt && !isKlar(t));
 // lusten efter ett pynt till: 1 för den som inget har, och STATION.pyntAvtar gånger mindre för varje pynt hen redan har
 export const pyntLust = (s: State, p: Person) => STATION.pyntAvtar ** pyntAntal(s, p);
-// p vill ha pyntet k: hen är vuxen, sover inne och bygger inte redan ett; pyntet är alltid fint (steg 16.3.1). En matta: den storlek och det tyg p väljer
-export const villPynt = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && !halvPynt(s, p) && (!!stationDef(k)?.golv && !!foretagBord.finare(s, p) || bedTile(s, p) !== undefined) && (!stationDef(k)?.golv || mattaVal(s, p) === k);
-// rummet p väver en matta till: det egna företagets, när kunderna väntat sig ett finare (steg 14.1.9, konkurrens.ts), annars sovrummet
-const mattaRum = (s: State, p: Person) => foretagBord.finare(s, p)?.r ?? sovrum(s, p);
-// lusten efter en matta till: kundernas, annars lusten efter pynt
-const mattaLust = (s: State, p: Person) => foretagBord.finare(s, p)?.lust ?? pyntLust(s, p);
+// p vill ha pyntet k: hen är vuxen, sover inne och bygger inte redan ett; pyntet är alltid fint (steg 16.3.1). En matta (steg 16.3.3):
+// den vuxna väver den storlek och det tyg hen väljer till rummet som saknar den mest; mattan är rummets och ingens egen
+export const villPynt = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && (stationDef(k)?.golv ? mattaVal(s, p) === k : !halvPynt(s, p) && bedTile(s, p) !== undefined);
+// rummet p väver en matta till: det egna företagets, när kunderna väntat sig ett finare (steg 14.1.9, konkurrens.ts), annars det rum
+// i ett färdigt hus där p får bygga (familjens och byns hus) som är mest enklare än de som är där väntat sig (finBrist, steg 16.3.2)
+// gånger hur mycket det angår p (rumAngar), utan en halvvävd matta och med plats för en
+const halvMattaI = (s: State, r: Rum) => { const set = new Set(r.tiles); return stationerOf(s).some(t => !isKlar(t) && !!stationDef(t.k)?.golv && stationIRum(t, set)); };
+const mattaRumCache = new WeakMap<State, { now: number; v: number; m: Map<number, Rum | undefined> }>();
+export function mattaRum(s: State, p: Person): Rum | undefined {
+  const f = foretagBord.finare(s, p)?.r;
+  if (f) return f;
+  let c = mattaRumCache.get(s);
+  if (!c || c.now !== s.now || c.v !== (s.byggV ?? 0)) { c = { now: s.now, v: s.byggV ?? 0, m: new Map() }; mattaRumCache.set(s, c); }
+  if (c.m.has(p.id)) return c.m.get(p.id);
+  let bast: Rum | undefined, bs = 0;
+  for (const r of gridOf(s).rooms) {
+    const b = finBrist(s, r);
+    if (b <= 0 || !r.tiles.length) continue;
+    const h = husById(s, r.hus), sc = b * rumAngar(s, p, r);
+    if (sc <= bs || !h?.klar || !farBygga(s, h, p) || halvMattaI(s, r) || !MATTA_LIST.some(k => siteMatta(s, mattaId(k, 'lintyg'), r))) continue;
+    bs = sc; bast = r;
+  }
+  c.m.set(p.id, bast);
+  return bast;
+}
+// lusten efter en matta: kundernas, annars rummets brist på finhet
+export const mattaLust = (s: State, p: Person) => { const f = foretagBord.finare(s, p)?.lust; if (f !== undefined) return f; const r = mattaRum(s, p); return r ? finBrist(s, r) : 0; };
+// mattan p väver går till ett hus med ägare (familjens egen brist) eller till byns
+export const mattaEgen = (s: State, p: Person) => { const r = mattaRum(s, p); return !!r && husById(s, r.hus)?.ag !== undefined; };
 // mattan p vill väva (steg 10.7.6): tyget efter vad byn har (lintyg eller ylle, mest först, och annars det som finns att väva av), och
 // storleken efter en poäng bland dem som får plats på golvet i rummet där p sover: lusten efter pynt gånger värdet (en stor eller rund
 // matta är finare) och p:s smak, mot bristen på tyg gånger hur mycket den tar. Samma svar inom samma ögonblick
@@ -1249,9 +1274,11 @@ export function mattaVal(s: State, p: Person): string | undefined {
   return val;
 }
 // hur mycket de vuxna som sover inne vill ha pyntet k (projektets brist): lusten hos dem som vill ha det, delat med hur många de är
+// En matta (steg 16.3.3): den största lusten bland de vuxna som vill väva den till ett rum i byns hus (familjens brist är deras egen)
 export function pyntBrist(s: State, k: string) {
+  if (stationDef(k)?.golv) return living(s).reduce((m, p) => ageOf(p, s.now) >= ALDER.vuxen && mattaVal(s, p) === k && !mattaEgen(s, p) ? Math.max(m, mattaLust(s, p)) : m, 0);
   const v = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen && bedTile(s, p) !== undefined);
-  return v.length ? v.reduce((a, p) => a + (villPynt(s, p, k) ? stationDef(k)?.golv ? mattaLust(s, p) : pyntLust(s, p) : 0), 0) / v.length : 0;
+  return v.length ? v.reduce((a, p) => a + (villPynt(s, p, k) ? pyntLust(s, p) : 0), 0) / v.length : 0;
 }
 // rummet där p sover
 export const sovrum = (s: State, p: Person) => { const b = bedTile(s, p); return b === undefined ? undefined : roomAt(s, b % W, Math.floor(b / W)); };
@@ -1410,7 +1437,7 @@ krubbaKrok.iRum = (s, r) => stationerOf(s).some(t => stationDef(t.k)?.fahus && s
 // (ingen bygger vidare i någon annans hus, steg 3.10.2)
 // ägaren är också byggaren (kistan, pyntet och det som ägs): bara hen bygger vidare. En säng som får den gamla bäddens ägare
 // kan byggas av vem som helst som får bygga i huset (steg 12.1.243)
-export const agarenBygger = (d: StationDef | undefined) => !!(d?.forvar?.privat || d?.pynt || d?.agd);
+export const agarenBygger = (d: StationDef | undefined) => !!(d?.forvar?.privat || d?.pynt && !d.golv || d?.agd); // mattan är rummets (steg 16.3.3)
 export const halvbyggd = (s: State, k: string, p?: Person) => stationerOf(s).find(t => t.k === k && !isKlar(t) && (t.ag === undefined || !agarenBygger(stationDef(k)) || t.ag === p?.id) && (t.tro === undefined || !p || t.tro === p.tro) && (!p || farBygga(s, husAv(s, t), p)));
 // en annan än p har tagit uppgiften att bygga en ny station av sorten k och har inte börjat på den än (steg 10.2.5)
 const nyPaVag = (s: State, k: string, p?: Person) => living(s).some(q => q !== p && q.task?.act === 'station' && q.task.tool === k);
@@ -2154,7 +2181,7 @@ const byggAv = (q?: { kvar?: number; mat?: 1 }) => ({ ...(q?.kvar ? { kvar: q.kv
 // så att inget söks om varje timme
 export const farBygga = (s: State, h: Hus | undefined, p?: Person) => h?.ag === undefined || !!p && familjOf(s, h.ag).includes(p);
 // huset där en station som står inne står
-const husAv = (s: State, t: Station) => husById(s, stationRum(s, t)?.hus);
+export const husAv = (s: State, t: Station) => husById(s, stationRum(s, t)?.hus);
 // står bädden där ägaren o får sova: i familjens hus, annars i byns hus där man sover
 function ratt(s: State, h: Hus | undefined, o: Person) {
   const i = sovPlats(s, o); if (h && i !== undefined && roomAt(s, i % W, Math.floor(i / W))?.hus === h.id) return true; // den som inte fick plats i familjens hus sover här (steg 13.10.21)

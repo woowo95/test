@@ -204,8 +204,8 @@ export const TEKNIK: Tek[] = [
   // pyntet (steg 4.3.4, pynt.ts): lerkrukan i rummet där man sover; varje möbel är sin egen teknik
   { id: 'kruka', rad: {forvaring:0.25}, namn: 'Lerkruka', text: 'En kruka av lera från stranden med sand i, uppbyggd för hand, torkad och bränd i elden.', effekt: 'Den som tycker om krukor ställer en där den sover, trivs där, och de som ser den tycker bättre om ägaren.',
     omr: ['hantverk', 'bygga'], krav: ['timmervagg'], niva: 3, tid: 4, upptack: [{ slag: 'tid' }] },
-  // mattan (steg 10.7.6): vävs av lintyg eller ylle och läggs på golvet där man sover (MATTOR i stationer.ts)
-  { id: 'matta', namn: 'Matta', text: 'Tyg som vävs tätt till en matta och läggs på golvet.', effekt: 'Den som tycker om mattor lägger en på golvet där den sover, trivs där, och de som ser den tycker bättre om ägaren. Den stora och den runda är finare.',
+  // mattan (steg 10.7.6, 16.3.3): vävs av lintyg eller ylle och läggs på golvet i rummet som saknar finhet mest (MATTOR i stationer.ts)
+  { id: 'matta', namn: 'Matta', text: 'Tyg som vävs tätt till en matta och läggs på golvet.', effekt: 'Mattor läggs på golvet i rum som är enklare än de som bor där väntat sig. Den stora och den runda är finare.',
     omr: ['hantverk', 'bygga'], krav: ['vavstol'], niva: 5, tid: 8, upptack: [{ slag: 'tid', omr: ['vava', 'vava_ull'] }], forsok: { vid: ['vavstol'], skill: 'vavning', vad: 'hur man väver en matta' }, episk: '{namn} vävde tyget tätt och tjockt och lade byns första matta på golvet.' },
   // latrinen och benspaden (steg 2.7.2): spaden görs av ben, rep och en gren vid slöjdbänken, och med den grävs latrinen
   // (LATRIN i STATIONER, samma id) och rötterna fortare

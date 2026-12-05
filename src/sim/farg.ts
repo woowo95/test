@@ -18,7 +18,8 @@ import { knows } from './teknik';
 import { RYKTE, ryktbarhet, smakAv } from './rykten';
 import { fargKrok } from './fargkrok';
 import { ledigKruka } from './matlagning';
-import { isKlar, stationDef, stationFor, stationerOf, type Station } from './stationer';
+import { farBygga, husAv, isKlar, stationDef, stationFor, stationRum, stationerOf, type Station } from './stationer';
+import { rumAngar } from './stada';
 import { grundvarde, varuVarde, vardeKrok, ARBETE } from './varde';
 import { SAKER, sakNamn, namnKrok } from './saker';
 import { foodDaysAll } from './ekonomi';
@@ -86,9 +87,10 @@ export const badAv = (s: State, p: Person, bad: string) => DEF[bad]?.av?.find(a 
 // maten i växterna (bären är mat)
 const matI = (a: Record<string, number>) => Object.entries(a).reduce((m, [k, n]) => m + n * (SAKER[k]?.mat ?? 0), 0);
 
-// det som p kan bada: plaggen av lin och ylle hen äger (på sig eller i förrådet), och hens färdiga mattor (steg 13.3.3), med värdet utan färg
+// det som p kan bada: plaggen av lin och ylle hen äger (på sig eller i förrådet), och de färdiga mattorna i rummen där hen får
+// bygga (familjens och byns hus, steg 13.3.3 och 16.3.3), med värdet utan färg
 type Badbart = { id: number; farg?: string; varde: number; matta?: Station; t?: Ting; baner?: Ting }; // baner: byns baner som väntar på ett bad (steg 16.1.83)
-const mattorAv = (s: State, p: Person) => stationerOf(s).filter(m => m.ag === p.id && m.k.startsWith('matta_') && isKlar(m));
+const mattorAv = (s: State, p: Person) => stationerOf(s).filter(m => m.k.startsWith('matta_') && isKlar(m) && farBygga(s, husAv(s, m), p));
 const mattVarde = (m: Station) => varuVarde(stationDef(m.k)?.av ?? {});
 // byns baner som väntar på ett färgbad (steg 16.1.83): det som inte bärs i striden
 const banerAttFarga = (s: State) => tingOf(s).filter(t => t.k === 'baner' && t.agare === BYN && !!t.fargMal?.length && t.hos === undefined);
@@ -117,7 +119,7 @@ export function fargVal(s: State, p: Person, utanVatten = false) {
       const blir = efterBad(t.farg, bad) as FargId;
       if (blir === t.farg) continue;
       const ans = t.matta || t.baner ? 0 : FARG.vAns * (fargAnseende(s, blir) - fargAnseende(s, t.farg));
-      const sc = FARG.vSmak * (fargSmak(p, blir) - fargSmak(p, t.farg)) + ans + FARG.vVarde * (fargVarde(blir) - fargVarde(t.farg)) / Math.max(1e-9, t.varde) - kost;
+      const r = t.matta && stationRum(s, t.matta), sc = (FARG.vSmak * (fargSmak(p, blir) - fargSmak(p, t.farg)) + ans + FARG.vVarde * (fargVarde(blir) - fargVarde(t.farg)) / Math.max(1e-9, t.varde) - kost) * (r ? rumAngar(s, p, r) : 1); // mattan: så mycket rummet angår hen
       if (sc > (bast?.sc ?? 0)) bast = { t, bad, blir, sc };
     }
   }
@@ -132,7 +134,7 @@ export const fargaHamtas = (s: State, p: Person, tk: Task) => { const { bad } = 
 export function fargaKlar(s: State, p: Person, tk: Task) {
   const { bad, matta, baner } = lasTool(tk.tool);
   if (baner) { if (bad) banerBad(s, p, tk.ref, bad); return; }
-  const m = matta ? stationerOf(s).find(q => q.id === tk.ref && q.ag === p.id && q.k.startsWith('matta_')) : undefined;
+  const m = matta ? stationerOf(s).find(q => q.id === tk.ref && q.k.startsWith('matta_') && farBygga(s, husAv(s, q), p)) : undefined;
   const t = matta ? undefined : allaTing(s).find(q => q.id === tk.ref && q.agare === p.id && (q.bar === undefined || q.bar === p.id) && tarFarg(q.k));
   if ((!t && !m) || !bad) return;
   const a = badAv(s, p, bad);
@@ -145,7 +147,7 @@ export function fargaKlar(s: State, p: Person, tk: Task) {
   if (m) count(s, 'fargatMatta');
   const sak = t ? sakNamn(t.k).toLowerCase() : (stationDef(m!.k)?.namn ?? 'matta').toLowerCase();
   const namn = `${DEF[blir].adj.toLowerCase()} ${sak}`;
-  personHand(s, p, 'fargade', fore ? `Badade ${m ? 'sin matta' : 'sitt plagg'} igen och fick ${m ? 'den' : 'det'} ${DEF[blir].namn.toLowerCase()}: ${namn}.` : `Färgade ${m ? 'sin matta' : 'sitt plagg'} vid örtköket: ${namn}.`);
+  personHand(s, p, 'fargade', fore ? `Badade ${m ? 'mattan' : 'sitt plagg'} igen och fick ${m ? 'den' : 'det'} ${DEF[blir].namn.toLowerCase()}: ${namn}.` : `Färgade ${m ? 'mattan' : 'sitt plagg'} vid örtköket: ${namn}.`);
   if (forstaGang(s, 'forstaFarg')) log(s, `${p.name} badade ${m ? 'en matta' : 'ett plagg'} med växter vid örtköket och fick byns första färgade ${m ? 'matta' : 'plagg'}: ${namn}.`, 'world', [p.id]);
   if (DEF[blir].blandas && forstaGang(s, 'forstaBlandfarg')) log(s, `${p.name} badade ${m ? 'en' : 'ett'} ${(m ? DEF[fore!].adj : DEF[fore!].namn).toLowerCase()} ${m ? 'matta' : 'plagg'} i ${DEF[bad].namn.toLowerCase()} och fick ${m ? 'den' : 'det'} ${DEF[blir].namn.toLowerCase()}.`, 'world', [p.id]);
 }

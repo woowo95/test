@@ -9,6 +9,7 @@ import { blodNu, blodOf } from './blod';
 import { isKlar, krukaHemma, sovrum, stationDef, stationerOf, storlekAv } from './stationer';
 import { PERFEKT, kvOf } from './kvalitet';
 import { krukaPyntQ } from './kruka';
+import { PYNT } from './pynt';
 import { living } from './folk';
 import { HOUR, Person, State, W } from './typer';
 import { ljusAt } from './ljus';
@@ -121,7 +122,7 @@ const PLUS_TANKE: Record<string, string> = { ljust: 'Varmt och ljust inne', eget
 export const rumPlusTanke = (id: string) => PLUS_TANKE[id] ?? id;
 
 // en station hör till rummet när någon av dess rutor ligger i det (rummets ruta och finheten räknar likadant)
-const stationIRum = (t: { x: number; y: number; k: string; rot?: unknown }, rutor: Set<number>) => {
+export const stationIRum = (t: { x: number; y: number; k: string; rot?: unknown }, rutor: Set<number>) => {
   const { w, h } = storlekAv(t as Parameters<typeof storlekAv>[0]);
   for (let y = t.y; y < t.y + h; y++) for (let x = t.x; x < t.x + w; x++) if (rutor.has(y * W + x)) return true;
   return false;
@@ -246,7 +247,7 @@ export function finhetDelar(s: State, r: Rum): { tal: number; delar: { id: strin
     if (!isKlar(t) || !stationIRum(t, rutor)) continue;
     const def = stationDef(t.k);
     if (!def) continue;
-    if (def.pynt) pynta(Math.min(PERFEKT, kvOf(t) + (def.pyntQ ?? 0)));
+    if (def.pynt) pynta(Math.min(PERFEKT, kvOf(t) + (def.pyntQ ?? 0) + (t.farg ? PYNT.fargSteg : 0))); // ett färgat pynt är finare för alla (steg 16.3.1)
     else if (def.mobel) d.mobler.push(kvOf(t) / PERFEKT);
   }
   for (const p of living(s)) { const k = krukaHemma(s, p), rum = k && sovrum(s, p); if (k && rum === r) pynta(krukaPyntQ(k)); }

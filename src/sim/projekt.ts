@@ -19,7 +19,7 @@ import { coldOf, temperature } from './vader';
 import { ARBETE, grundvarde, varuVarde } from './varde';
 import { balans } from './balans';
 import { DJURARTER, GORS, ersattAv, freeOfKinds, harAv, makeTask, minOf, receptTill, takAv, wantsRope, wantsTool } from './redskap';
-import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
+import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
 import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
@@ -181,7 +181,7 @@ const station = (k: StationSlag): ProjektDef => {
     station: true, // Byggordningen (steg 15.4.7)
     // familjens företag saknar sin disk eller sitt varubord (steg 14.1.6, 14.1.8): det är ägarens egen förtjänst som står på spel
     // någon i familjen sover under tak utan en bädd, eller p vill ha en egen kista (steg 2.10.18): den byggs också som pyssel på fritiden
-    egen: d.disk ? (s, fam) => foretagBord.diskEgen(s, fam) : d.vara ? (s, fam) => foretagBord.varuEgen(s, fam) : d.sover && !d.ersatter ? (s, fam) => Math.max(utanEgenBadd(s, fam), foretagBord.baddEgen(s, fam)) : d.fahus ? (s, fam) => foretagBord.krubbaEgen(s, fam) : d.forvar?.privat ? (s, _fam, p) => p && villKista(s, p) ? 1 : 0 : undefined,
+    egen: d.disk ? (s, fam) => foretagBord.diskEgen(s, fam) : d.vara ? (s, fam) => foretagBord.varuEgen(s, fam) : d.sover && !d.ersatter ? (s, fam) => Math.max(utanEgenBadd(s, fam), foretagBord.baddEgen(s, fam)) : d.fahus ? (s, fam) => foretagBord.krubbaEgen(s, fam) : d.forvar?.privat ? (s, _fam, p) => p && villKista(s, p) ? 1 : 0 : d.golv ? (s, _fam, p) => p && mattaVal(s, p) === k && mattaEgen(s, p) ? mattaLust(s, p) : 0 : undefined, // mattan till familjens hus är familjens brist (steg 16.3.3)
     brist: s => stationBrist(s, k), // bufferten står i forradsmal.ts (steg 6.2.17)
     kostnad: () => receptKostnad(d),
     kvar: (s, p) => stationKvar(s, k, p), // det som redan lagts ner i en påbörjad station kostar inget mer (steg 15.1.218)

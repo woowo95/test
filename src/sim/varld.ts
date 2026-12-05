@@ -334,6 +334,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [74, 'fångstbänken står i tre delar (steg 16.1.162): bänken, stubben och korgen i en rad där fångstbänken stod', s => {
     for (const t of s.stationer ?? []) if (t.k === 'fangstbank' && !t.delar?.length) { const d = delarIRad(t.k, t.x, t.y, t.rot); if (d) t.delar = d; }
   }],
+  [75, 'mattan är rummets och ingens egen (steg 16.3.3)', s => { for (const t of s.stationer ?? []) if (t.k.startsWith('matta_')) delete t.ag; }],
 ];
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }
