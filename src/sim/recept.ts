@@ -78,6 +78,7 @@ const DEF = {
   plankor: { var: 'sak', av: { virke: 1 }, min: 5, slag: 'stor', tek: 'klyvplats' },
   salva: { var: 'sak', av: { rolleka: 2, talg: 1 }, min: 5, slag: 'stor', tek: 'ortkok' },
   tjara: { var: 'sak', av: { ved: 3 }, min: 5, slag: 'stor', tek: 'ortkok' },
+  malarfarg: { var: 'sak', av: { rolleka: 2, talg: 1 }, ger: 4, min: 3, slag: 'liten', tek: 'fargning' }, // steg 16.3.17: det gula sättet; växterna följer färgen (TILLVERKA.blanda_farg)
   benlim: { var: 'sak', av: { ben: 2 }, min: 5, slag: 'stor', tek: 'ortkok' },
   tval: { var: 'sak', av: { kol: 1, talg: 1 }, min: 5, slag: 'stor', tek: 'ortkok' },
   lader: { var: 'sak', av: { skinn: 1, talg: 1 }, min: 5, slag: 'stor', tek: 'garvning' },

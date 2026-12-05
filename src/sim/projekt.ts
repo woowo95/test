@@ -232,8 +232,8 @@ const tillverk = (k: string): ProjektDef => {
     arbete: { act: d.act, min: d.min },
     ko: { act: d.act, min: d.min, saknas: s => Math.max(0, Math.ceil((vill(s) - antal(s)) / d.n - 1e-9)) }, // omgångar om n
     kostnad: () => receptKostnad(d),
-    kan: (s, p) => { const av = har(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q)) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
-    recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q)) : undefined; return av ? { av } : undefined; },
+    kan: (s, p) => { const av = har(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
+    recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },
     // i en station som går fortare (sländan i vävstolen, steg 7.7.9), med redskapet som ligger där
     uppgift: (s, p) => { const t = stationFor(s, d.act); return { act: d.act, text: d.text, min: d.min / (t && stationDef(t.k)?.fart?.[d.act] || 1) / (redskapVidAct(s, d.act)?.fart ?? 1) /* sågen vid klyvplatsen (steg 12.5.1) */ / kunnaFart(s, p, d.act, d.ger) /* skickligheten (steg 13.9.8) */, tool: d.verktyg && !verktygVid(s, d.act, d.verktyg) ? d.verktyg : undefined }; },
   };

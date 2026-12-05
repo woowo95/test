@@ -485,3 +485,30 @@ SCENARIER.stenfot = {
     ];
   },
 };
+
+SCENARIER.malarfarg = {
+  text: 'Steg 16.3.17: målarfärgen. En vuxen som kan Färgning blandar vid örtköket ett färgbads växter och 1 talg till 4 delar målarfärg i en mellanstor lerkruka, på 3 minuter, i den färg byn tycker bäst om bland dem växterna räcker till. I en by som tycker mest om blått, med 2 rölleka, 2 vejde och 1 talg, blir krukan blå och röllekan ligger kvar; utan en ledig mellanstor kruka blir inget gjort',
+  kor: () => {
+    const d = SIM.TILLVERKA.blanda_farg;
+    const s = SIM.createState(1, START); klockan(s, 12);
+    const p = vuxna(s)[0]!; (p.tek ??= {}).fargning = 1;
+    medBank(s, 'ortkok');
+    for (const q of living(s)) { SIM.fargSmaka(q, 'blatt', 0.8); SIM.fargSmaka(q, 'gult', 0.3); }
+    SIM.setAmount(s, 'rolleka', 2); SIM.setAmount(s, 'vejde', 2); SIM.setAmount(s, 'talg', 1);
+    const kruka = SIM.addTool(s, 'lerkruka_mellan', p); kruka.hos = undefined;
+    const task = () => ({ act: 'blanda_farg', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' }) as SIM.Task;
+    const vid = SIM.stationDef('ortkok')?.gor.includes('blanda_farg') && SIM.stationDef('ortkok')?.bara?.includes('blanda_farg');
+    p.task = task(); SIM.KLAR_FOR.blanda_farg!(s, p, p.task, 0);
+    const inne = kruka.inne, kvar = `${SIM.amountOf(s, 'vejde')} vejde, ${SIM.amountOf(s, 'talg')} talg, ${SIM.amountOf(s, 'rolleka')} rölleka`;
+    // utan en ledig mellanstor kruka: krukan är full, och nytt material ligger kvar
+    SIM.setAmount(s, 'vejde', 2); SIM.setAmount(s, 'talg', 1);
+    p.task = task(); SIM.KLAR_FOR.blanda_farg!(s, p, p.task, 0);
+    const utan = SIM.amountOf(s, 'vejde') === 2 && SIM.amountOf(s, 'talg') === 1 && kruka.inne?.n === 4;
+    return [
+      [`receptet: ${JSON.stringify(d.av)} och ett färgbads växter, ${d.n} delar på ${d.min} minuter, bara vid örtköket, med tekniken ${d.tek}`, d.n === 4 && d.min === 3 && d.av.talg === 1 && d.tek === 'fargning' && !!d.farg && !!vid && SIM.VATSKOR.malarfarg.i.join() === 'lerkruka_mellan'],
+      [`krukan har 4 delar målarfärg i byns färg (${inne ? `${inne.n} ${inne.v} ${inne.f}` : 'tom'})`, inne?.v === 'malarfarg' && inne.n === 4 && inne.f === 'blatt'],
+      [`vejden och talgen är borta och röllekan kvar (${kvar})`, kvar === '0 vejde, 0 talg, 2 rölleka'],
+      [`utan en ledig mellanstor kruka blir inget gjort`, utan],
+    ];
+  },
+};

@@ -1,4 +1,5 @@
 import { RECEPT } from './recept';
+import { fargKrok } from './fargkrok';
 import { Act } from './typer';
 import { GARVHUD, SALTKOTT, garvAct } from './handlingar';
 
@@ -13,7 +14,7 @@ import { GARVHUD, SALTKOTT, garvAct } from './handlingar';
 // Ur den långa kodkartan (steg 16.1.47):
 // Det som tillverkas till lagret och inte hör till ett annat system (steg 7.5–7.7): registret `TILLVERKA`, med vad byn
 // vill ha och vid vilken station.
-export interface TillverkDef { vatska?: { v: string; n: number }; kruka?: string; act: Act; ger: string; n: number; av: Record<string, number>; min: number; tek: string; vill: number; text: string; forsta: string; vatten?: true; verktyg?: string; eld?: true; eller?: { av: string[]; n: number }; sjud?: number; syr?: true } // eld = kokas vid en eld som brinner, om inte vid stationen; eller = en av de här också (den byn har mest av); sjud = minuter vätskan sjuder i krukan på elden utan någon som arbetar (kokningen, matlagning.ts)
+export interface TillverkDef { vatska?: { v: string; n: number }; kruka?: string; act: Act; ger: string; n: number; av: Record<string, number>; min: number; tek: string; vill: number; text: string; forsta: string; vatten?: true; verktyg?: string; eld?: true; eller?: { av: string[]; n: number }; sjud?: number; syr?: true; farg?: true } // farg = växterna till en färg läggs till (målarfärgen, steg 16.3.17: fargKrok.malarAv) // eld = kokas vid en eld som brinner, om inte vid stationen; eller = en av de här också (den byn har mest av); sjud = minuter vätskan sjuder i krukan på elden utan någon som arbetar (kokningen, matlagning.ts)
 export const TILLVERKA: Record<string, TillverkDef> = {
   hugga_sten: { act: 'hugga_sten', ger: 'huggen_sten', n: 1, av: RECEPT.huggen_sten.av!, min: RECEPT.huggen_sten.min, tek: 'stenhuggarplats', vill: 8, text: 'Hugger till en sten.', forsta: '{namn} högg byns första huggna sten.' },
   klyva_plank: { act: 'klyva_plank', ger: 'plankor', n: 2, av: RECEPT.plankor.av!, min: RECEPT.plankor.min, tek: 'klyvplats', vill: 8, text: 'Klyver virke till plankor.', forsta: '{namn} klöv byns första plankor.' },
@@ -57,11 +58,13 @@ export const TILLVERKA: Record<string, TillverkDef> = {
   syra_kal: { act: 'syra_kal', ger: 'surkal', n: RECEPT.surkal.ger!, av: RECEPT.surkal.av!, kruka: 'lerkruka_stor', min: RECEPT.surkal.min, tek: 'syrning', vill: 0, syr: true, text: 'Packar kål med salt i en stor lerkruka, där den får syras.', forsta: '{namn} packade byns första kål med salt i en kruka för att syras.' },
   syra_fisk: { act: 'syra_fisk', ger: 'surfisk', n: RECEPT.surfisk.ger!, av: RECEPT.surfisk.av!, kruka: 'lerkruka_stor', min: RECEPT.surfisk.min, tek: 'syrning', vill: 0, syr: true, text: 'Packar fisk med salt i en stor lerkruka, där den får syras.', forsta: '{namn} packade byns första fisk med salt i en kruka för att syras.' },
   ysta: { act: 'ysta', ger: 'ost', n: 1, av: {}, vatska: { v: 'mjolk', n: 4 }, kruka: 'lerkruka_mellan', min: 4, tek: 'ost', vill: 0, eld: true, sjud: 15, text: 'Ystar mjölk till ost i en mellanstor lerkruka vid elden.', forsta: '{namn} ystade byns första ost av mjölken.' }, // osten (steg 12.4.7): mjölken som annars skulle surna (TILLVERKVILL)
+  blanda_farg: { act: 'blanda_farg', ger: 'malarfarg', n: 4, av: { talg: 1 }, farg: true, min: 3, tek: 'fargning', vill: 0, text: 'Blandar målarfärg av växter och talg i en mellanstor lerkruka.', forsta: '{namn} blandade byns första målarfärg.' }, // steg 16.3.17
   gor_leksak: { act: 'gor_leksak', ger: 'leksak', n: 1, av: RECEPT.leksak.av!, min: RECEPT.leksak.min, tek: 'leksak', vill: 3, text: 'Täljer en leksak till barnen.', forsta: '{namn} täljde byns första leksak.' },
 };
 export const TILLVERKA_LIST = Object.keys(TILLVERKA);
 // materialet i ett recept: av, och av det andra (eller) det som tas, det som finns mest av (har)
-export const tillverkAv = (d: TillverkDef, har: (k: string) => number): Record<string, number> | undefined => {
+export const tillverkAv = (d: TillverkDef, har: (k: string) => number, s?: unknown): Record<string, number> | undefined => {
+  if (d.farg) { const m = s ? fargKrok.malarAv(s, har) : undefined; return m && { ...d.av, ...m.av }; } // målarfärgen: växterna till färgen byn tycker bäst om (steg 16.3.17)
   if (!d.eller) return d.av;
   const k = d.eller.av.reduce((b, k) => har(k) > har(b) ? k : b);
   return har(k) >= d.eller.n ? { ...d.av, [k]: d.eller.n } : undefined;

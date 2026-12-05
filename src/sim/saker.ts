@@ -175,6 +175,7 @@ const DEF = {
   torrrolleka: { namn: 'Torkad rölleka', skaffa: RECEPT.torrrolleka, stack: 25, vikt: 0.1, mapp: 'Material', gravgava: true, haller: 20, som: 'rolleka' }, // torkad på ställningen (steg 13.6.1): håller länge och används som den färska
   salva: { namn: 'Salva', skaffa: RECEPT.salva, stack: 10, vikt: 0.2, mapp: 'Material' }, // steg 7.6.4–7.6.6: ingen funktion än
   tjara: { namn: 'Tjära', skaffa: RECEPT.tjara, stack: 10, vikt: 0.5, mapp: 'Material' },
+  malarfarg: { namn: 'Målarfärg', skaffa: RECEPT.malarfarg, stack: 10, vikt: 0.5, mapp: 'Material' }, // steg 16.3.17
   benlim: { namn: 'Benlim', ett: true, skaffa: RECEPT.benlim, stack: 10, vikt: 0.3, mapp: 'Material' },
   rokelse: { namn: 'Rökelse', skaffa: RECEPT.rokelse, stack: 10, vikt: 0.2, mapp: 'Material' }, brannolja: { namn: 'Brännolja', skaffa: RECEPT.brannolja, stack: 10, vikt: 0.5, mapp: 'Material' }, // steg 8.5.16
   tval: { namn: 'Tvål', skaffa: RECEPT.tval, stack: 10, vikt: 0.2, mapp: 'Material' },

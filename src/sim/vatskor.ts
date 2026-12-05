@@ -77,6 +77,7 @@ export interface VatskaDef { namn: string; farg: number; i: string[]; haller?: n
 export const VATSKOR = {
   vatten: { namn: 'Vatten', farg: 0x3b6ea5, i: ['vattensack', 'lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor', 'tunna'], dryck: { slacker: 1, torst: DRYCK.vattenVarde, stat: 'krukvattenDrucket' }, sar: 'vatten' }, // som dryck bara i en lerkruka (dryckKarl)
   tjara: { namn: 'Tjära', farg: 0x24201d, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] },
+  malarfarg: { namn: 'Målarfärg', farg: 0xdad0bb, i: ['lerkruka_mellan'] }, // steg 16.3.17: färgen står i Ting.inne.f
   salva: { namn: 'Salva', farg: 0x647025, i: ['naverask', 'lerkruka_liten'] },
   benlim: { namn: 'Benlim', farg: 0xbdb39b, i: ['naverask', 'lerkruka_liten'] },
   kokt: { namn: 'Kokat vatten', farg: 0x8a9c9e, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'], dryck: { slacker: 1, ren: true, torst: DRYCK.koktVarde, stat: 'koktDrucket' }, sar: 'kokt' }, // kokat i en lerkruka (steg 9.5.25): rent, till såren och att dricka

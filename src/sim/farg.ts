@@ -83,6 +83,15 @@ Object.assign(fargKrok.vaxter, FARGVAXTER);
 export const bynsMode = (s: State) => FARG_LIST.reduce<{ f?: FargId; v: number }>((b, f) => { const v = bynsSmak(s, f); return v > b.v ? { f, v } : b; }, { v: 0 }).f;
 
 // växterna till ett bad i färgen bad som p kan få nu: det första sättet där allt finns
+// målarfärgen (steg 16.3.17): den färg med eget bad som byn tycker bäst om bland dem där ett sätt räcker, och sättets växter
+fargKrok.malarAv = (s: State, har: (k: string) => number) => {
+  let bast: { f: string; av: Record<string, number> } | undefined, v = -Infinity;
+  for (const f of BAD) {
+    const av = DEF[f].av!.find(a => Object.entries(a).every(([k, n]) => har(k) >= n)), sm = bynsSmak(s, f);
+    if (av && sm > v) { bast = { f, av }; v = sm; }
+  }
+  return bast;
+};
 export const badAv = (s: State, p: Person, bad: string) => DEF[bad]?.av?.find(a => Object.entries(a).every(([k, n]) => getable(s, p, k) >= n));
 // maten i växterna (bären är mat)
 const matI = (a: Record<string, number>) => Object.entries(a).reduce((m, [k, n]) => m + n * (SAKER[k]?.mat ?? 0), 0);

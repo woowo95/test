@@ -11,4 +11,5 @@ export const fargKrok = {
   dodFarg: (_s: S, _p: P): string | undefined => undefined, // färgen den döda bar (liv.ts, före arvet)
   sorjer: (_q: P, _farg: string) => {}, // den som sörjer får tycke för den dödas färg (liv.ts)
   gava: (_s: S, _g: P, _m: P, _ting: { farg?: string }[]) => {}, // en färgad gåva av någon man tycker om (byte.ts)
+  malarAv: (_s: S, _har: (k: string) => number): { f: string; av: Record<string, number> } | undefined => undefined, // växterna till målarfärgen och färgen (tillverka.ts, steg 16.3.17)
 };

@@ -496,4 +496,31 @@
     { text: 'Fot av kullersten: runda stenar, en bred rad under stockarna.', w: W, h: H, rita: fotKullor },
     { text: 'Hällfot: en rad stora flata hällar, smal, med en mörk skugga under timret.', w: W, h: H, rita: fotHall },
   ] });
+  // målarfärgen (steg 16.3.17): en mellanstor lerkruka med färgen i, här blå (vejde), 16 × 16 punkter
+  const KW = 16, KH = 16;
+  const kruka = (yta) => (B, P) => {
+    for (let y = 0; y < KH; y++) for (let x = 0; x < KW; x++) {
+      const cx = x - 7.5, rad = y < 3 ? 0 : y < 5 ? 5.5 : y < 12 ? 6.5 - Math.max(0, y - 9) * 0.6 : 4.5;
+      if (y >= 3 && y < 15 && Math.abs(cx) <= rad) B.satt(x, y, P.av(Math.abs(cx) > rad - 1 ? '#6b4a2a' : (x + y) % 5 === 0 ? '#8a5e34' : '#a07446'));
+      const f = yta(x, y); if (f) B.satt(x, y, P.av(f));
+    }
+  };
+  const blaa = ['#2b3f63', '#3b5a87', '#5c7fae'];
+  const krukSlat = kruka((x, y) => y === 4 && x >= 3 && x <= 12 ? blaa[x % 3 === 0 ? 2 : 1] : y === 3 && x >= 4 && x <= 11 ? blaa[1] : undefined);
+  const krukPinne = kruka((x, y) => (y === 4 && x >= 3 && x <= 12) || (y === 3 && x >= 4 && x <= 11) ? blaa[1] : (x === 10 + Math.floor((4 - y) / 2) && y >= 0 && y <= 3) ? '#7d5b40' : undefined);
+  const krukDropp = (B, P) => { // en lägre, bredare kruka med en pensel av tagel över kanten och färg som runnit långt
+    for (let y = 0; y < KH; y++) for (let x = 0; x < KW; x++) {
+      const cx = x - 7.5, rad = y < 6 ? 0 : y < 8 ? 7 : 7.5 - Math.max(0, y - 12) * 0.8;
+      if (y >= 6 && y < 15 && Math.abs(cx) <= rad) B.satt(x, y, P.av(Math.abs(cx) > rad - 1 ? '#6b4a2a' : '#a07446'));
+      if ((y === 7 && x >= 1 && x <= 14) || (y === 6 && x >= 2 && x <= 13)) B.satt(x, y, P.av(blaa[(x + y) % 2 ? 1 : 2]));
+      if ((x === 3 && y >= 8 && y <= 12) || (x === 12 && y >= 8 && y <= 10)) B.satt(x, y, P.av(blaa[0]));
+      if (y === 5 - Math.floor((x - 6) / 3) && x >= 6 && x <= 15) B.satt(x, y, P.av('#7d5b40'));
+      if (x >= 4 && x <= 6 && y >= 5 && y <= 7) B.satt(x, y, P.av('#d8b25f'));
+    }
+  };
+  VAL.push({ id: 'f16_malarfarg', namn: 'Målarfärgen', typ: 'tre', slag: [], vad: 'Steg 16.3.17: en mellanstor lerkruka med målarfärg, blandad av växter och talg vid örtköket. Färgen syns i krukan (här blå, av vejde).', versioner: [
+    { text: 'Slät yta: färgen står jämn i krukan, med en ljusare glans.', w: KW, h: KH, rita: krukSlat },
+    { text: 'Med pinne: en rörpinne står i färgen.', w: KW, h: KH, rita: krukPinne },
+    { text: 'Låg kruka med pensel: en bredare kruka, en pensel av tagel över kanten och färg som runnit ner längs sidan.', w: KW, h: KH, rita: krukDropp },
+  ] });
 })();
