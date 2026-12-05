@@ -32,10 +32,10 @@ SCENARIER.forsok = {
     // men att sy en rock gör det (skinnfällens tid-sätt, steg 16.2.13)
     const sy = SIM.cloneState(s), q = SIM.living(sy).find(r => r.id === p.id)!; SIM.thinkWhileWorking(sy, q, 'rock', 3600);
     const rock = q.tek?.skinnfall ?? 0;
-    // en timme försök för lika långt som forsokFart timmar att sy en rock (skinnfällens passiva sätt), och räknas i forsokTim, inte i tekTim_
+    // tio minuter försök för lika långt som forsokFart gånger tio minuter att sy en rock (skinnfällens passiva sätt), och räknas i forsokTim, inte i tekTim_
     const fa = SIM.cloneState(s), fp = SIM.living(fa).find(r => r.id === p.id)!; vidStack(fa, fp, 'skinn');
-    SIM.forsokSteg(fa, fp, forsokTask(fa, 'skinnfall', 60), 3600);
-    const pa = SIM.cloneState(s), pp = SIM.living(pa).find(r => r.id === p.id)!; SIM.thinkWhileWorking(pa, pp, 'rock', SIM.TEKTAL.forsokFart * 3600);
+    SIM.forsokSteg(fa, fp, forsokTask(fa, 'skinnfall', 60), 600); // tio minuter, så att ingen av dem når 1
+    const pa = SIM.cloneState(s), pp = SIM.living(pa).find(r => r.id === p.id)!; SIM.thinkWhileWorking(pa, pp, 'rock', SIM.TEKTAL.forsokFart * 600);
     const viaForsok = fp.tek?.skinnfall ?? 0, viaRock = pp.tek?.skinnfall ?? 0;
     const tim = (fa.stat?.forsokTim ?? 0) - (s.stat?.forsokTim ?? 0), tekTim = (fa.stat?.tekTim_skinnfall ?? 0) - (s.stat?.tekTim_skinnfall ?? 0);
     // valet på Förbättra: arbetet där en teknik kommer passivt före försöket, och försöket före fritiden när byn har ett överskott och nyfikenheten är 10
@@ -66,8 +66,8 @@ SCENARIER.forsok = {
       [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga med eget tillfälle (fynd 277)`, medPlats && SIM.TEKNIK.every(t => !SIM.tillfalle(t) || !t.forsok)],
       [`kortet säger vad den som prövar sig fram försöker komma på (steg 9.2.106): "${SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' })}"`, SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' }) === 'Försöker komma på hur man flätar en mjärde' && alla.every(t => t.forsok?.vad.startsWith('hur'))],
       ['vanligt hantverk för inte närmare skinnfällen', vanligt],
-      [`en timme försök för lika långt som ${SIM.TEKTAL.forsokFart} timmar att sy en rock (${viaForsok.toFixed(3)} och ${viaRock.toFixed(3)})`, viaForsok > 0 && Math.abs(viaForsok - viaRock) < 1e-9],
-      [`försöket räknas i forsokTim (${tim}) men inte i tekTim_ (${tekTim})`, tim === 1 && tekTim === 0],
+      [`tio minuter försök för lika långt som ${SIM.TEKTAL.forsokFart} × tio minuter att sy en rock (${viaForsok.toFixed(3)} och ${viaRock.toFixed(3)})`, viaForsok > 0 && viaForsok < 1 && Math.abs(viaForsok - viaRock) < 1e-9],
+      [`försöket räknas i forsokTim (${tim.toFixed(3)}) men inte i tekTim_ (${tekTim})`, Math.abs(tim - 1 / 6) < 1e-9 && tekTim === 0],
       [`ingen teknik under nivå 3 har en försöksplats`, lagre],
       ['arbetet där en teknik kommer passivt väljs före försöket, varje timme', tekForst],
       ['med ett överskott och nyfikenheten 10 väljs försöket före fritiden, varje timme', fritidSist],
