@@ -1,3 +1,4 @@
+import { MALNING } from './malnlatt';
 import { SAKER } from './saker';
 import { STATIONER, TILLBEHOR } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
@@ -37,6 +38,7 @@ export function allaTider(): { namn: string; slag: TidSlag | undefined; min: num
   for (const m of Object.values(MATERIAL)) if (m.k === 'vagg' || m.k === 'golv') ut.push({ namn: m.namn, slag: m.k, min: m.tim * 60 });
   ut.push({ namn: 'Fylla ett kärl vid vattnet', slag: 'fylla', min: TORST.fyllSek / 60 }); // steg 12.1.37
   ut.push({ namn: 'Klina en väggruta', slag: 'stor', min: KLINA.min }); // steg 16.3.11
+  ut.push({ namn: 'Måla en väggruta', slag: 'liten', min: MALNING.min }); // steg 16.3.18
   ut.push({ namn: 'Lägga en stenfot', slag: 'stor', min: MATERIAL.stenfot.fot!.min }); // steg 16.3.16: fem minuter är en stor sak i riktlinjen
   // djuren och resterna (steg 12.1.75): att mjölka, stycka en del, tömma latrinen och slå en ruta är små saker, att klippa,
   // avliva och valla stora

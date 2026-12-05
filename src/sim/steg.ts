@@ -384,6 +384,7 @@ MEDAN.bytHos = (s, p, t) => { if (!t.bytt) { t.bytt = true; iHelaForradet(() => 
 KLAR.marknad = marknadKlar; // marknaden (marknad.ts, steg 14.1.14)
 KLAR.stallaFram = stallaKlar; KLAR.koaDisk = koaKlar; KLAR.betjana = betjanaKlar; // kassan (kassa.ts, steg 14.1.6)
 KLAR.stada = stadaKlar; // städningen (stada.ts, steg 14.1.2)
+KLAR.mala = malaKlar; // målningen (malning.ts, steg 16.3.18)
 KLAR.tjara = tjaraKlar; // tjäran (tjara.ts, steg 13.5.1)
 KLAR.mjolka = (s, p, t) => mjolkaKlar(s, p, t.ref);
 KLAR.skatta = (s, p, t) => skattaKlar(s, p, t.ref); // bikupan (bin.ts, steg 10.10.20)
@@ -2015,6 +2016,7 @@ import { avlivaKlar, klippKlar, mjolkUr, mjolkaKlar, stepBoskap } from './boskap
 import { tatKlar } from './tatuering';
 import { barGillad, barOgillad, fargaKlar, FARG, stepFargsmak } from './farg';
 import { tjaraKlar } from './tjara';
+import { malaKlar } from './malning';
 import { stadaKlar } from './stada';
 import { betjanaKlar, kassaTakt, koaKlar } from './kassa';
 import { stallaFramme, stallaKlar } from './affar';

@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
-import { Bit, FIN, MASTERVERK, MATERIAL, State, W, bitAt, housesOf, kvOf, roomAt } from '../sim';
+import { Bit, FARGER, FIN, type FargId, MASTERVERK, MATERIAL, State, W, bitAt, housesOf, kvOf, maladNu, roomAt } from '../sim';
+import { farg } from '../palett';
 import { smutsGrad, smutsigFarg, tjaradFarg } from './slitbild';
 import { KARTBILDER } from '../kartbilder';
 import { TS, husLayer } from './scen';
@@ -62,6 +63,8 @@ const cache = new Map<string, HTMLCanvasElement>(), formCache = new Map<string, 
 const tex = new Map<string, PIXI.Texture>(), formTex = new Map<string, PIXI.Texture>();
 // pixeln (lx, ly) ligger på väggens sida mot ett golv (rummet): där syns klinan (steg 16.3.11, platshållare)
 const klinadSida = (n8: string, lx: number, ly: number) => (lx <= 5 && 'GP'.includes(n8[0])) || (lx >= 10 && 'GP'.includes(n8[1])) || (ly <= 5 && 'GP'.includes(n8[2])) || (ly >= 10 && 'GP'.includes(n8[3]));
+// randen av färg på den målade väggens sida mot rummet (steg 16.3.18, platshållare): ett band mitt på sidan
+const malSida = (n8: string, lx: number, ly: number) => ((lx <= 5 && 'GP'.includes(n8[0])) || (lx >= 10 && 'GP'.includes(n8[1]))) && ly >= 4 && ly <= 11 || ((ly <= 5 && 'GP'.includes(n8[2])) || (ly >= 10 && 'GP'.includes(n8[3]))) && lx >= 4 && lx <= 11;
 // bilden för rutan b: n8 = grannarnas slag runt om (vänster, höger, upp, ner, och hörnen uppe till vänster, uppe till höger,
 // nere till vänster, nere till höger), m8 = golvet hos dem
 function bild(s: State, b: Bit) {
@@ -78,8 +81,10 @@ function bild(s: State, b: Bit) {
   let rot = false;
   if (r?.tiles.length) { const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W)); rot = Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); }
   const fot = egen === 'W' && b.m === 'stenfot' && (b.fot ?? 0) >= 1 ? (b.b > 0 || b.mat > 0 ? 2 : 1) : 0; // stenfoten: bara foten, eller foten och timret
+  // den målade väggen (steg 16.3.18): färgens ton, ljusare i tre steg när den bleknar (maladNu under 2/3 och 1/3)
+  const mn = egen === 'W' && b.mal && FARGER[b.mal.f as FargId] ? maladNu(s, b.mal) : 0, mal = mn > 0 ? farg(FARGER[b.mal!.f as FargId].ramp, mn > 2 / 3 ? 1 : mn > 1 / 3 ? 2 : 3) : '';
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot}`;
+  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -108,6 +113,7 @@ function bild(s: State, b: Bit) {
     else if (col && !golv && fot === 1) col = ''; // bara foten är lagd
     if (col && !golv && tj) col = tjaradFarg(col);
     if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#c9a878' : '#b8956a'; // platshållare: ljus lera på sidan mot rummet
+    if (col && !golv && mal && malSida(n8, lx, ly)) col = mal; // platshållare: en rand i färgens ton på sidan mot rummet
     if (col) { g.fillStyle = col; g.fillRect(lx, ly, 1, 1); }
   }
   if (cache.size > 4000) { cache.clear(); formCache.clear(); for (const t of tex.values()) t.destroy(true); tex.clear(); for (const t of formTex.values()) t.destroy(true); formTex.clear(); }

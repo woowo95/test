@@ -327,7 +327,7 @@ export const hoKrok = { fylld: (_s: State, _p: Person, _t: Task) => undefined as
 export function vattenFylld(s: State, p: Person, t: Task) {
   if (t.ho) { hoKrok.fylld(s, p, t); return; } // till vattenhon (djurtorst.ts, steg 10.10.31)
   if (t.ref === FYLL && !t.falt) { // till örtköket: säcken står fylld tills någon kokar med den
-    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id) ?? toolsOf(s, karl)[0];
+    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id) ?? toolsOf(s, karl).find(q => !q.inne || q.inne.v === 'vatten'); // aldrig ett kärl med något annat i
     if (t.tool && k) { k.inne = { v: 'vatten', n: 1 }; wearUsed(s, p, 1); count(s, 'sack fylld'); } // vattnet i säcken eller krukan (steg 9.4.14)
     return;
   }

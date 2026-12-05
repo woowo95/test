@@ -15,6 +15,7 @@ import { HOUR, Person, State, W } from './typer';
 import { ljusAt } from './ljus';
 import { isLight } from './tid';
 import { knows } from './teknik';
+import { maladNu } from './malnlatt';
 
 // ---------- rummen och deras taggar (steg 7.2.1) ----------
 // Ett rum är det som är inneslutet av väggar och dörrar (gridOf i byggnad.ts räknar fram det när en vägg ändras). Funktionen,
@@ -220,6 +221,7 @@ export function rumPlus(s: State, r: Rum): RumPlus[] {
 // företagens omdöme
 export const FINHET = balans('finhet', {
   mobel: 0.25, vagg: 0.15, golv: 0.1, yta: 0.15, pynt: 0.15, ljus: 0.1, varme: 0.1, // hur mycket varje del väger
+  malat: 0.1, // en målad vägg (steg 16.3.18): medlet av färgen som är kvar på rummets väggrutor
   monster: 0.15, // ett golv i mönster (kvaliteten fin eller bättre) är så här mycket finare (steg 16.3.15)
   smuts: 0.4, // ett rum som är fullt av smuts förlorar så här mycket
   ytaFull: 8, // rutor per person som sover i rummet: så mycket är gott om plats
@@ -236,6 +238,7 @@ const fint = (d: FinhetRum, rutor: number[], k: 'vagg' | 'golv') => { const g = 
 export const FINHET_DELAR: FinhetDel[] = [
   { id: 'mobel', namn: 'Möblerna', vikt: () => FINHET.mobel, del: d => medel(d.mobler) },
   { id: 'vagg', namn: 'Väggarna', vikt: () => FINHET.vagg, del: d => fint(d, d.r.walls, 'vagg') },
+  { id: 'malat', namn: 'Målningen', vikt: () => FINHET.malat, del: d => { const g = gridOf(d.s); return medel(d.r.walls.flatMap(i => { const b = g.at.get(i); return b?.k === 'vagg' ? [maladNu(d.s, b.mal)] : []; })); } },
   { id: 'golv', namn: 'Golvet', vikt: () => FINHET.golv, del: d => fint(d, d.r.tiles, 'golv') },
   { id: 'yta', namn: 'Platsen', vikt: () => FINHET.yta, del: d => Math.min(1, d.r.tiles.length / Math.max(1, d.i.folk) / FINHET.ytaFull) },
   { id: 'pynt', namn: 'Pyntet', vikt: () => FINHET.pynt, del: d => Math.min(1, d.pynt / FINHET.pyntFull) },

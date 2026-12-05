@@ -65,6 +65,7 @@ import { faltOf } from './odling';
 import { saltVill, syraVill, torkBrist } from './matlagning';
 import { DAY, GREN, State, WEEK } from './typer';
 import { TILLVERKA, TillverkDef } from './tillverka';
+import { malKrok } from './malnlatt';
 import { protesVill } from './protes';
 import { knows } from './teknik';
 import { byggVantar } from './bygg';
@@ -404,6 +405,7 @@ const TILLVERKVILL: Record<string, (s: State) => number> = {
   ost: s => amountOf(s, 'ost') + Math.floor(ostKrok.surnar(s) / (TILLVERKA.ysta.vatska?.n ?? 1)) /* mjölken till en ost, ur receptet (steg 12.1.255) */, // osten (steg 12.4.7): mjölken som annars skulle surna
   saltfisk: s => saltVill(s, 'saltfisk'), saltkott: s => saltVill(s, 'saltkott'), // det överskott som går till saltningen (steg 15.1.208)
   surkal: s => syraVill(s, 'surkal', TILLVERKA.syra_kal.n), surfisk: s => syraVill(s, 'surfisk', TILLVERKA.syra_fisk.n), // det som annars ruttnar syras (steg 13.6.2)
+  malarfarg: s => malKrok.vill(s) ? TILLVERKA.blanda_farg.n : 0, // en kruka målarfärg när något vill målas (steg 16.3.18)
   talt: taltVill, // tälten: så många som byns största sällskap med en natt på vägen behövde det senaste året (steg 11.11.1)
 };
 // tälten byn vill ha: det största behovet bland resorna med en natt som packats det senaste året (ett dygn)

@@ -523,4 +523,14 @@
     { text: 'Med pinne: en rörpinne står i färgen.', w: KW, h: KH, rita: krukPinne },
     { text: 'Låg kruka med pensel: en bredare kruka, en pensel av tagel över kanten och färg som runnit ner längs sidan.', w: KW, h: KH, rita: krukDropp },
   ] });
+  // den målade väggen (steg 16.3.18): en timmervägg sedd uppifrån, rummet nedanför; sidan mot rummet är målad, här blå
+  const malYta = (f) => yta((x, y) => f(x, y) ?? stock(x, y));
+  const malHel = malYta((x, y) => y >= H / 2 ? ((y % 6 === 0) ? blaa[0] : h(x, Math.floor(y / 6), 8) < 0.2 ? blaa[2] : blaa[1]) : undefined);
+  const malBard = malYta((x, y) => y >= H / 2 ? (y >= H - 6 ? ((x + y) % 6 === 0 ? '#d8b25f' : '#a14808') : (y % 6 === 0 ? blaa[0] : blaa[1])) : undefined);
+  const malSliten = malYta((x, y) => y >= H / 2 && h(Math.floor(x / 3), Math.floor(y / 3), 11) > 0.35 ? (y % 6 === 0 ? blaa[1] : blaa[2]) : undefined);
+  VAL.push({ id: 'f16_malad', namn: 'Den målade väggen', typ: 'tre', slag: [], vad: 'Steg 16.3.18: väggens sida mot rummet är målad med målarfärg. Rummet blir finare, och färgen bleknar på 20 år i spelet.', versioner: [
+    { text: 'Hel färg: sidan mot rummet är jämnt blå, stockarnas fogar syns mörkare.', w: W, h: H, rita: malHel },
+    { text: 'Med bård: blå vägg med en röd bård med gula prickar närmast golvet.', w: W, h: H, rita: malBard },
+    { text: 'Nött färg: färgen har flagnat i fläckar och timret syns igenom.', w: W, h: H, rita: malSliten },
+  ] });
 })();

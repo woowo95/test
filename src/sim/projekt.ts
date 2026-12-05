@@ -17,6 +17,7 @@ import { SAKER, viktOf } from './saker';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
 import { coldOf, temperature } from './vader';
 import { ARBETE, grundvarde, varuVarde } from './varde';
+import { MALNING, malaPlats } from './malning';
 import { balans } from './balans';
 import { DJURARTER, GORS, ersattAv, freeOfKinds, harAv, makeTask, minOf, receptTill, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
@@ -92,6 +93,7 @@ export const PROJEKT_TAL = balans('projekt', {
   virke: 0.8, // ... virket när förrådet saknar det byn vill bygga av (steg 4.5.5.2)
   stubbe: 1, // ... att gräva bort stubbarna där något ska byggas (steg 6.5.7, skog.ts)
   plantera: 0.6, // ... att flytta plantor när de närmaste träden att fälla står långt bort (steg 6.5.2, skogsvard.ts)
+  mala: 0.3, // målade väggar där rummet är enklare än man väntat sig (steg 16.3.18, malning.ts)
   byggsten: 0.5, // ... byggstenen när Byggplanen planerat något av sten (steg 10.10.5, byggsten.ts)
   lera: 0.5, // ... leran när förrådet saknar den byn gör av med (steg 9.4.10, lera.ts)
   stationFlytt: 0.4, // ... att flytta en station ute närmare dem som använder den (steg 9.4.8, stationer.ts)
@@ -288,6 +290,15 @@ export const PROJEKT: Record<string, ProjektDef> = {
       const t = treeSpot(s, fellingTiles(s, p), p);
       return t && { act: 'falla', text: 'Fäller ett träd till virke.', min: fallTid(s, tileOf(t.x, t.y)) / 60000, tool: 'yxa', spot: t };
     },
+  },
+  // målade väggar (steg 16.3.18, malning.ts): en väggruta där rummets brist på finhet är störst, med 1 del målarfärg
+  mala: {
+    namn: 'Målade väggar', vikt: PROJEKT_TAL.mala, skal: 'Rummet är enklare än man väntat sig',
+    brist: s => malaPlats(s)?.brist ?? 0,
+    egen: (s, _fam, p) => p ? malaPlats(s, p, true)?.brist ?? 0 : 0, // familjens hus
+    kostnad: () => grundvarde('malarfarg') + MALNING.min / 60 * ARBETE,
+    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && vatskaAv(s, 'malarfarg') >= 1 && !!malaPlats(s, p) && enTill(s, 'mala', p),
+    uppgift: (s, p) => { const m = malaPlats(s, p); return m && { act: 'mala', text: 'Målar en vägg.', min: MALNING.min, spot: m.spot, ref: m.b.id }; },
   },
   // byggstenen (steg 10.10.5, byggsten.ts): bryts vid berget när Byggplanen planerat något av sten; det som ligger i högarna där räknas med
   byggsten: {

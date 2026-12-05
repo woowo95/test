@@ -80,6 +80,7 @@ export function addTool(s: State, k: string, p: Person) { return newTing(s, k, 1
 // kan p ta tinget? Inte om någon bär det i bördan, arbetar med det eller har det på sig
 function usable(s: State, p: Person, t: Ting) {
   if (t.ler !== undefined || t.vaxt || t.helig !== undefined) return false; // ett heligt ting står på altaret och används inte (steg 10.3.20), en ört växer i krukan (steg 9.7.16) // en lerkruka som torkar eller ska brännas är inte färdig (steg 9.4.11)
+  if (t.inne && t.inne.n > 0 && t.inne.v !== 'vatten') return false; // ett kärl med något annat än vatten i (målarfärg, tjära, saft) bärs inte som ett tomt kärl
   if (t.lass !== undefined || (t.bar !== undefined && t.bar !== p.id) || (t.krok !== undefined && t.krok !== p.id)) return false;
   if (t.hos !== undefined && t.hos !== p.id) {
     const q = byId(s, t.hos);

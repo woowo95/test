@@ -512,3 +512,37 @@ SCENARIER.malarfarg = {
     ];
   },
 };
+
+SCENARIER.malning = {
+  text: 'Steg 16.3.18: att måla. En vuxen målar en väggruta med 1 del målarfärg på 3 minuter där rummets brist på finhet är störst, och den målade rutan höjer rummets finhet tills färgen bleknat jämnt på 20 dygn (20 år i spelet). Ett familjehus där familjen sover under sin förväntan (finBrist 0,8) och en kruka med 4 delar blå målarfärg: inom två dygn målar någon i familjen en vägg i rummet, krukan har 3 delar kvar och rummets finhet är högre; med färgen 10 dygn gammal är maladNu 0,5 och med 20 dygn 0; ett rum över allas förväntan målas inte, och ingen utanför familjen målar där',
+  kor: () => {
+    const s = testBy(10, b => vuxna(b).some(p => { const h = hemma(b, p)?.h; return !!h?.klar && h.ag !== undefined; }));
+    klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000);
+    const fp = vuxna(s).find(p => { const h = hemma(s, p)?.h; return !!h?.klar && h.ag !== undefined; })!;
+    const fam = hemma(s, fp)!, familj = SIM.familjOf(s, fam.h!.ag!);
+    const annat = SIM.gridOf(s).rooms.find(r => r.hus !== fam.h!.id && r.tiles.length > 3 && SIM.husById(s, r.hus)?.klar);
+    s.rumBrist = {}; medBrist(s, fam.r, 0.8);
+    const kruka = SIM.addTool(s, 'lerkruka_mellan', fp); kruka.hos = undefined; kruka.inne = { v: 'malarfarg', n: 4, f: 'blatt' };
+    const fore = SIM.finhetDelar(s, fam.r).tal;
+    const malare: { p: SIM.Person; hus?: number }[] = [], klar = SIM.KLAR_FOR.mala!;
+    SIM.KLAR_FOR.mala = (s2, p, tk, dt) => { const b = SIM.bitsOf(s2).find(q => q.id === tk.ref); const m = b?.mal; klar(s2, p, tk, dt); if (b?.mal && b.mal !== m) malare.push({ p, hus: b.hus }); };
+    const utan = () => { for (const k of Object.keys(s.rumBrist ?? {})) if (k !== SIM.rumNyckel(fam.r)) delete s.rumBrist![k]; };
+    const vikt = SIM.PROJEKT.mala!.vikt; SIM.PROJEKT.mala!.vikt = 200; // målningen väger lite mot maten; här väger den mer, så att den hinns på två dygn
+    let h = 0;
+    try { while (!malare.length && h < 48) { kor(s, 1, utan); h++; } } finally { SIM.PROJEKT.mala!.vikt = vikt; SIM.KLAR_FOR.mala = klar; }
+    const vagg = new Set(fam.r.walls), malad = SIM.bitsOf(s).find(b => b.mal && vagg.has(b.y * SIM.W + b.x));
+    const efter = SIM.finhetDelar(s, fam.r).tal;
+    let nu10 = -1, nu20 = -1;
+    if (malad) { const m = malad.mal!; nu10 = SIM.maladNu(s, { f: m.f, t: s.now - 10 * SIM.DAY }); nu20 = SIM.maladNu(s, { f: m.f, t: s.now - 20 * SIM.DAY }); }
+    const iAnnat = annat ? SIM.bitsOf(s).some(b => b.mal && annat.walls.includes(b.y * SIM.W + b.x) && !vagg.has(b.y * SIM.W + b.x)) : true;
+    const utanfor = malare.filter(m => m.hus === fam.h!.id && !familj.includes(m.p));
+    return [
+      [`inom två dygn målar någon i familjen en vägg i rummet (${malare.length ? `${malare[0].p.name} efter ${h} timmar` : 'ingen'})`, !!malad && malare.some(m => familj.includes(m.p))],
+      [`väggen är blå och krukan har 3 delar kvar (${malad?.mal?.f}, ${kruka.inne?.n ?? 0})`, malad?.mal?.f === 'blatt' && kruka.inne?.n === 3],
+      [`rummets finhet är högre (${fore.toFixed(3)} → ${efter.toFixed(3)})`, efter > fore],
+      [`färgen bleknar: maladNu 0,5 efter 10 dygn och 0 efter 20 (${nu10.toFixed(2)}, ${nu20.toFixed(2)})`, Math.abs(nu10 - 0.5) < 1e-9 && nu20 === 0],
+      [`ett rum över allas förväntan målas inte (${annat ? (iAnnat ? 'målat' : 'omålat') : 'inget sådant rum'})`, !!annat && !iAnnat],
+      [`ingen utanför familjen målar där (${utanfor.map(m => m.p.name).join(', ') || 'ingen'})`, !utanfor.length],
+    ];
+  },
+};
