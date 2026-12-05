@@ -378,6 +378,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   // i redskapens glidande medel (villAv), så att förrådet räcker till dem som brinner ut (steg 16.1.5, ljus.ts)
   fackla: s => 1 + morkaPlatser(s).length,
   talgljus: s => ljusPlatser(s).length, // ett till varje bord och hylla inne där folk är vakna i mörker (steg 6.3.8, ljus.ts)
+  dorrpost: () => 0, gavel: () => 0, // snideriet (steg 16.3.19): sätts upp som prydnader i steg 16.3.20
   sate: s => finareKrok.sate(s), // pallar och stolar till de platser vid borden hemma som familjen har råd att göra finare (steg 12.4.4, mobler.ts)
   tunna: s => stationerOf(s).filter(t => t.k === 'bryggkar').length, // en tunna till varje bryggkar, där satsen mognar (steg 12.4.6, tunna.ts)
   penna: s => stationerOf(s).filter(t => t.k === 'skrivpulpet').length, // en fjäderpenna per skrivpulpet (steg 12.4.14, skrift.ts)

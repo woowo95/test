@@ -523,6 +523,28 @@
     { text: 'Med pinne: en rörpinne står i färgen.', w: KW, h: KH, rita: krukPinne },
     { text: 'Låg kruka med pensel: en bredare kruka, en pensel av tagel över kanten och färg som runnit ner längs sidan.', w: KW, h: KH, rita: krukDropp },
   ] });
+  // snideriet (steg 16.3.19): ett par snidade dörrposter och ett gavelhuvud, 16 × 16 punkter
+  const TRAK = '#3f2415', TRAM = '#5e3c24', TRAL = '#8f6f4a', TRAN = '#7d5b40';
+  const sak = (f) => (B, P) => { for (let y = 0; y < KH; y++) for (let x = 0; x < KW; x++) { const c = f(x, y); if (c) B.satt(x, y, P.av(c)); } };
+  const post = (x0, x, y, m) => x >= x0 && x <= x0 + 2 && y >= 1 && y <= 14 ? (x === x0 || x === x0 + 2 ? TRAK : m(y)) : undefined;
+  const postRand = sak((x, y) => post(3, x, y, y => y % 3 === 0 ? TRAM : TRAN) ?? post(10, x, y, y => y % 3 === 0 ? TRAM : TRAN));
+  const vriden = (x0, x, y) => { const o = [0, 1, 1, 0][y % 4]; return x >= x0 + o && x <= x0 + o + 3 && y >= 1 && y <= 14 ? (x === x0 + o || x === x0 + o + 3 ? TRAK : (x + y) % 3 === 0 ? TRAL : TRAN) : undefined; };
+  const postFlata = sak((x, y) => vriden(1, x, y) ?? vriden(10, x, y));
+  const postKnopp = sak((x, y) => { const r = Math.hypot(x - 7.5, y - 7); if (y <= 7 && r >= 5 && r <= 7.5) return r > 6.8 || r < 5.6 ? TRAK : (x % 2 ? TRAL : TRAN); return y > 7 && y <= 14 && ((x >= 0 && x <= 2) || (x >= 13 && x <= 15)) ? (x === 0 || x === 2 || x === 13 || x === 15 ? TRAK : TRAN) : undefined; });
+  VAL.push({ id: 'f16_dorrposter', namn: 'De snidade dörrposterna', typ: 'tre', slag: [], vad: 'Steg 16.3.19: ett par dörrposter snidade vid snickarbänken. De sätts upp vid husets dörr i nästa steg.', versioner: [
+    { text: 'Ränder: två raka poster med tvärgående skåror.', w: KW, h: KH, rita: postRand },
+    { text: 'Vridna poster: bredare poster som slingrar sig, med ljusa skåror.', w: KW, h: KH, rita: postFlata },
+    { text: 'Portal: posterna möts i en snidad båge över dörren.', w: KW, h: KH, rita: postKnopp },
+  ] });
+  const huvud = (f) => sak((x, y) => { const dx = x - 8, dy = y - 8; return f(x, y, dx, dy); });
+  const gavelDrake = huvud((x, y) => (y >= 4 && y <= 8 && x >= 3 + (8 - y) && x <= 13) ? (x === 11 && y === 5 ? TRAK : y === 4 || x === 13 ? TRAK : TRAN) : (x >= 3 && x <= 5 && y >= 8 && y <= 14) ? (x === 3 || x === 5 ? TRAK : TRAN) : (y === 3 && x >= 9 && x <= 11) ? TRAK : undefined);
+  const gavelHjort = huvud((x, y) => (Math.abs(x - 8) <= 2 && y >= 6 && y <= 14) ? (Math.abs(x - 8) === 2 ? TRAK : (y === 8 && x !== 8) ? TRAK : TRAN) : ((y <= 5 && y >= 1) && (Math.abs(x - 8) === 6 - y || (y === 2 && (x === 3 || x === 13)))) ? TRAL : undefined);
+  const gavelKors = huvud((x, y, dx, dy) => (Math.abs(dx + dy) <= 1 || Math.abs(dx - dy) <= 1) && Math.abs(dx) <= 6 && Math.abs(dy) <= 6 ? (Math.abs(dx) >= 5 && dy < -4 ? TRAL : (Math.abs(dx + dy) === 1 || Math.abs(dx - dy) === 1) ? TRAK : TRAN) : undefined);
+  VAL.push({ id: 'f16_gavelhuvud', namn: 'Gavelhuvudet', typ: 'tre', slag: [], vad: 'Steg 16.3.19: ett djurhuvud snidat vid snickarbänken, som sätts på husets gavel i nästa steg.', versioner: [
+    { text: 'Drakhuvud: ett långt huvud med gap och öga på en hals.', w: KW, h: KH, rita: gavelDrake },
+    { text: 'Hjorthuvud: ett smalt huvud rakt framifrån med ljusa horn.', w: KW, h: KH, rita: gavelHjort },
+    { text: 'Korsade vindskivor: två brädor i kors med hästhuvuden i topparna.', w: KW, h: KH, rita: gavelKors },
+  ] });
   // den målade väggen (steg 16.3.18): en timmervägg sedd uppifrån, rummet nedanför; sidan mot rummet är målad, här blå
   const malYta = (f) => yta((x, y) => f(x, y) ?? stock(x, y));
   const malHel = malYta((x, y) => y >= H / 2 ? ((y % 6 === 0) ? blaa[0] : h(x, Math.floor(y / 6), 8) < 0.2 ? blaa[2] : blaa[1]) : undefined);

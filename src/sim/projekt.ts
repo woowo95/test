@@ -93,6 +93,7 @@ export const PROJEKT_TAL = balans('projekt', {
   virke: 0.8, // ... virket när förrådet saknar det byn vill bygga av (steg 4.5.5.2)
   stubbe: 1, // ... att gräva bort stubbarna där något ska byggas (steg 6.5.7, skog.ts)
   plantera: 0.6, // ... att flytta plantor när de närmaste träden att fälla står långt bort (steg 6.5.2, skogsvard.ts)
+  dorrpost: 0.3, gavel: 0.3, // snideriet (steg 16.3.19)
   mala: 0.3, // målade väggar där rummet är enklare än man väntat sig (steg 16.3.18, malning.ts)
   byggsten: 0.5, // ... byggstenen när Byggplanen planerat något av sten (steg 10.10.5, byggsten.ts)
   lera: 0.5, // ... leran när förrådet saknar den byn gör av med (steg 9.4.10, lera.ts)

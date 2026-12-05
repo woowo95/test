@@ -381,6 +381,8 @@ const DEF = {
   dorr: { namn: 'Hänger en dörr', slag: 'bygga', verktyg: { skinndorr: 'Hänger en hud i dörröppningen', tradorr: 'Hänger en dörr av trä i dörröppningen', lasdorr: 'Hänger en låst dörr i dörröppningen' }, hantverk: true, stilla: true, framme: true, framfor: true }, // i en öppning (DORRAR i byggnad.ts, steg 2.2.16); task.tool = sorten
   talgljus: { namn: 'Gör ett talgljus', verktyg: { vaxljus: 'Gör ett vaxljus' }, slag: 'hantverk', hantverk: true, verb: 'doppar', plats: 'station' },
   ljus: { namn: 'Ställer fram ett ljus', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // på ett bord eller en hylla inne (ljus.ts, steg 6.3.8)
+  dorrpost: { namn: 'Snider dörrposter', verktyg: { dorrposter: 'Snider dörrposter' }, slag: 'hantverk', hantverk: true, verb: 'snider', plats: 'station' }, // snideriet (steg 16.3.19)
+  gavel: { namn: 'Snider ett gavelhuvud', verktyg: { gavelhuvud: 'Snider ett gavelhuvud' }, slag: 'hantverk', hantverk: true, verb: 'snider', plats: 'station' },
   sate: { namn: 'Gör en sittplats', verktyg: { pall: 'Gör en pall', stol: 'Gör en stol' }, slag: 'hantverk', hantverk: true, verb: 'fogar', plats: 'station' }, // pallen och stolen vid snickarbänken (steg 12.4.4, mobler.ts)
   satta: { namn: 'Ställer en sittplats vid bordet', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // pallen eller stolen i stället för stubben (steg 12.4.4, mobler.ts)
   ysta: { namn: 'Ystar ost', slag: 'hantverk', hantverk: true, verb: 'ystar', plats: 'elden' }, // mjölk i en kruka vid elden (steg 12.4.7, TILLVERKA)

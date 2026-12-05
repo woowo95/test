@@ -373,6 +373,11 @@ const DEF = {
     gors: { text: 'Fogar en stol med ryggstöd och en dyna av skinn och ull.', stat: 'stolarGjorda', forsta: '{namn} fogade byns första stol. Den är skönare att sitta på än pallen.' } },
   pall: { namn: 'Pall', grupp: 'sate', skaffa: RECEPT.pall, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true,
     gors: { text: 'Fogar en pall av en planka.', stat: 'pallarGjorda', forsta: '{namn} fogade byns första pall. Den är bättre att sitta på än stubben.' } },
+  // snideriet (steg 16.3.19): ett par dörrposter och ett gavelhuvud, som får kvalitet som pallen och stolen; de sätts upp i nästa steg
+  dorrposter: { namn: 'Snidade dörrposter', grupp: 'dorrpost', skaffa: RECEPT.dorrposter, vikt: 6, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true,
+    gors: { text: 'Snider ett par dörrposter med mönster.', stat: 'dorrposterSnidade', forsta: '{namn} snidade byns första dörrposter.' } },
+  gavelhuvud: { namn: 'Gavelhuvud', grupp: 'gavel', skaffa: RECEPT.gavelhuvud, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true,
+    gors: { text: 'Snider ett djurhuvud till gaveln.', stat: 'gavelhuvudenSnidade', forsta: '{namn} snidade byns första gavelhuvud.' } },
   // dryckeshornet (steg 13.4.1, rus.ts): den som dricker öl, mjöd eller vin dricker ur sitt eget horn eller byns, och hornet slits för varje dryck
   dryckeshorn: { namn: 'Dryckeshorn', ett: true, skaffa: RECEPT.dryckeshorn, vikt: 0.3, stack: 1, mapp: 'Redskap', redskap: true, trasig: { stat: 'dryckeshornTrasiga', text: '{namn}s dryckeshorn sprack.' },
     gors: { text: 'Skrapar ur ett djurhorn till ett dryckeshorn.', stat: 'dryckeshornGjorda', forsta: '{namn} gjorde byns första dryckeshorn av ett djurhorn.' } },

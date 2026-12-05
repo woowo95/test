@@ -546,3 +546,26 @@ SCENARIER.malning = {
     ];
   },
 };
+
+SCENARIER.snideri = {
+  text: 'Steg 16.3.19: snideriet. Ett par dörrposter (2 virke, 10 minuter) och ett gavelhuvud (1 virke, 15 minuter) snids bara vid snickarbänken med kniv, av den som kan Snickarbänk, och får kvalitet som pallen och stolen. En vuxen som kan Snickarbänk vid en snickarbänk med kniv och 3 virke får uppgifterna; båda blir ting med kvalitet, och utan snickarbänk görs de inte',
+  kor: () => {
+    const R = SIM.RECEPT;
+    const s = SIM.createState(1, START); klockan(s, 12);
+    const p = vuxna(s)[0]!; (p.tek ??= {}).snickarbank = 1;
+    const utanBank = SIM.kanGoras(s, 'dorrpost', p) || SIM.kanGoras(s, 'gavel', p);
+    const bank = medBank(s, 'snickarbank'); SIM.newTing(s, 'kniv', 1, SIM.BYN).vid = bank.id; SIM.setAmount(s, 'virke', 3); // kniven ligger på bänken
+    const kan = SIM.kanGoras(s, 'dorrpost', p) && SIM.kanGoras(s, 'gavel', p) && SIM.canMake(s, p, 'dorrposter') && SIM.canMake(s, p, 'gavelhuvud');
+    const d = SIM.makeTask(s, p, 'dorrpost'), g = SIM.makeTask(s, p, 'gavel');
+    SIM.toolDone(s, p, 'dorrposter'); SIM.toolDone(s, p, 'gavelhuvud');
+    const td = SIM.tingOf(s).find(t => t.k === 'dorrposter'), tg = SIM.tingOf(s).find(t => t.k === 'gavelhuvud');
+    const q = (t?: SIM.Ting) => t ? SIM.KVALITET[SIM.kvOf(t)]?.namn ?? '?' : 'ingen';
+    return [
+      [`recepten: dörrposterna ${JSON.stringify(R.dorrposter.av)} på ${R.dorrposter.min} minuter, gavelhuvudet ${JSON.stringify(R.gavelhuvud.av)} på ${R.gavelhuvud.min}, bara vid snickarbänken med kniv`, R.dorrposter.av.virke === 2 && R.dorrposter.min === 10 && R.gavelhuvud.av.virke === 1 && R.gavelhuvud.min === 15 && [R.dorrposter, R.gavelhuvud].every(r => r.bank === 'snickarbank' && r.bara && r.kniv && r.tek === 'snickarbank')],
+      [`utan snickarbänk görs de inte`, !utanBank],
+      [`vid snickarbänken med kniv och 3 virke kan hen göra båda`, kan],
+      [`uppgifterna: ${d.text} (${d.min} min), ${g.text} (${g.min} min)`, d.act === 'dorrpost' && d.min === 10 && g.act === 'gavel' && g.min === 15],
+      [`båda blir ting med kvalitet (${q(td)}, ${q(tg)})`, !!td && !!tg && SIM.kvOf(td) >= 0 && SIM.kvOf(tg) >= 0],
+    ];
+  },
+};

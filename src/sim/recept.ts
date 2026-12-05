@@ -177,6 +177,9 @@ const DEF = {
   pall: { var: 'sak', av: { plankor: 1 }, min: 5, slag: 'stor', tek: 'snickarbank', bank: 'snickarbank', bara: true }, // pallen (steg 12.4.4): en sittplats vid bordet, bättre än stubben
   dryckeshorn: { var: 'sak', av: { djurhorn: 1 }, min: 3, slag: 'liten', tek: 'horn' }, // steg 13.4.1: fortare och bättre vid slöjdbänken (FORT_VID_SLOJD)
   jarnpilar: { var: 'sak', av: { ved: 1, jarn: 1, fjadrar: 1, benlim: 1 }, ger: 4, min: 3, slag: 'liten', tek: 'bage' }, // steg 13.4.2: 4 pilar smids vid smedjan och bara där (smida_pilar i stationer.ts), med Pilbåge och Smedja
+  // snideriet (steg 16.3.19): dörrposterna och gavelhuvudet snids bara vid snickarbänken, med kniv
+  dorrposter: { var: 'sak', av: { virke: 2 }, min: 10, slag: 'station', tek: 'snickarbank', bank: 'snickarbank', bara: true, kniv: true },
+  gavelhuvud: { var: 'sak', av: { virke: 1 }, min: 15, slag: 'station', tek: 'snickarbank', bank: 'snickarbank', bara: true, kniv: true },
   stol: { var: 'sak', av: { plankor: 2, skinn: 1, ull: 1 }, min: 12, slag: 'station', tek: 'stol', bank: 'snickarbank', bara: true }, // stolen: en pall med ryggstöd och dyna av skinn och ull
   vagga: { var: 'station', av: { plankor: 2, ull: 1 }, min: 10 }, // vaggan (steg 12.4.5): en låg låda av plankor på medar, med en bädd av ull
   tunna: { var: 'sak', av: { plankor: 3, rep: 1 }, min: 5, slag: 'stor', tek: 'laggkar', bank: 'snickarbank', bara: true }, // tunnan (steg 12.4.6, tunna.ts): laggad av plankor och bunden med rep

@@ -48,6 +48,19 @@ const BILDER: Record<string, { pix: string[]; pal: Record<string, string> }> = {
     '....kWWWWWWk....', '....kkkkkkkk....', '....kd....dk....', '....kd....dk....',
     '....kk....kk....', '................', '................', '................'],
     pal: { ...TRA, w: '#dad0bb', W: '#bdb39b' } },
+  // snideriet (steg 16.3.19, platshållare): två snidade dörrposter med mönster, och ett djurhuvud till gaveln
+  dorrposter: { pix: [
+    '................', '...kkk....kkk...', '...kJk....kJk...', '...kjk....kjk...',
+    '...kJk....kJk...', '...kdk....kdk...', '...kJk....kJk...', '...kjk....kjk...',
+    '...kJk....kJk...', '...kdk....kdk...', '...kJk....kJk...', '...kjk....kjk...',
+    '...kJk....kJk...', '...kkk....kkk...', '................', '................'],
+    pal: { ...TRA } },
+  gavelhuvud: { pix: [
+    '................', '................', '..kk............', '..kJk...........',
+    '...kJkkkk.......', '...kJJJJJkk.....', '....kJdJJJJk....', '....kJJJJJJJk...',
+    '.....kkJJjjJJk..', '.......kJJkkJk..', '.......kJk..kk..', '......kJJk......',
+    '......kJk.......', '.....kJJk.......', '.....kkk........', '................'],
+    pal: { ...TRA } },
   // vaggan (steg 12.4.5): en låg låda av plankor på två böjda medar, med en bädd av ull i
   vagga: { pix: [
     '................', '................', '................', '................',
