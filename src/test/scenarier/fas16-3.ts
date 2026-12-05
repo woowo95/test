@@ -569,3 +569,35 @@ SCENARIER.snideri = {
     ];
   },
 };
+
+SCENARIER.prydnad = {
+  text: 'Steg 16.3.20: prydnaderna på huset. En snidad sak sätts upp på 2 minuter, dörrposterna i en ytterdörr och gavelhuvudet på gaveln, där rummets brist på finhet är störst, och den räknas som pynt i rummet innanför. Ett familjehus under familjens förväntan (finBrist 0,8) och ett par dörrposter och ett gavelhuvud i byn: inom två dygn sätter någon i familjen upp dem, bitarna får sakernas kvalitet, sakerna är borta och rummets finhet stiger; ett hus över allas förväntan får inga, och REDSKAPMAL.dorrpost räknar ytterdörrarna som vill ha dem när inga finns',
+  kor: () => {
+    const s = testBy(10, b => vuxna(b).some(p => { const h = hemma(b, p)?.h; return !!h?.klar && h.ag !== undefined; }));
+    klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000);
+    const fp = vuxna(s).find(p => { const h = hemma(s, p)?.h; return !!h?.klar && h.ag !== undefined; })!;
+    const fam = hemma(s, fp)!, h = fam.h!, familj = SIM.familjOf(s, h.ag!);
+    const annat = SIM.housesOf(s).find(x => x.klar && x.id !== h.id && SIM.PRYDNADER.dorrpost.platser(s, x).length);
+    s.rumBrist = {}; medBrist(s, fam.r, 0.8);
+    const dorrar = SIM.PRYDNADER.dorrpost.platser(s, h).length, vill = SIM.REDSKAPMAL.dorrpost(s);
+    const d = SIM.newTing(s, 'dorrposter', 1, SIM.BYN), g = SIM.newTing(s, 'gavelhuvud', 1, SIM.BYN); d.q = 3; g.q = 4;
+    const fore = SIM.finhetDelar(s, fam.r).tal;
+    const satte: SIM.Person[] = [], klar = SIM.KLAR_FOR.pryda!;
+    SIM.KLAR_FOR.pryda = (s2, p, tk, dt) => { const n = SIM.bitsOf(s2).filter(b => b.pryd).length; klar(s2, p, tk, dt); if (SIM.bitsOf(s2).filter(b => b.pryd).length > n) satte.push(p); };
+    const utan = () => { for (const k of Object.keys(s.rumBrist ?? {})) if (k !== SIM.rumNyckel(fam.r)) delete s.rumBrist![k]; };
+    const vikt = SIM.PROJEKT.pryda!.vikt; SIM.PROJEKT.pryda!.vikt = 200; // prydnaden väger lite mot maten; här väger den mer, så att den hinns på två dygn
+    const iHus = (x: SIM.Hus, k: string) => SIM.bitsOf(s).find(b => b.hus === x.id && b.pryd?.k === k);
+    let t = 0;
+    try { while (!(iHus(h, 'dorrpost') && iHus(h, 'gavel')) && t < 48) { kor(s, 1, utan); t++; } } finally { SIM.PROJEKT.pryda!.vikt = vikt; SIM.KLAR_FOR.pryda = klar; }
+    const bd = iHus(h, 'dorrpost'), bg = iHus(h, 'gavel'), efter = SIM.finhetDelar(s, fam.r).tal;
+    const borta = !SIM.tingOf(s).includes(d) && !SIM.tingOf(s).includes(g);
+    return [
+      [`ytterdörrarna i familjens hus vill ha dörrposter när inga finns (REDSKAPMAL ${vill}, dörrar ${dorrar})`, dorrar >= 1 && vill === dorrar],
+      [`inom två dygn sitter dörrposterna och gavelhuvudet på familjens hus (${t} timmar, ${bd ? 'dörrposter' : '–'}, ${bg ? 'gavel' : '–'})`, !!bd && !!bg],
+      [`det är någon i familjen som satte upp dem (${satte.map(p => p.name).join(', ') || 'ingen'})`, satte.length > 0 && satte.every(p => familj.includes(p))],
+      [`bitarna har sakernas kvalitet och sakerna är borta (${bd?.pryd?.q}, ${bg?.pryd?.q})`, bd?.pryd?.q === 3 && bg?.pryd?.q === 4 && borta],
+      [`rummets finhet stiger (${fore.toFixed(3)} → ${efter.toFixed(3)})`, efter > fore],
+      [`ett hus över allas förväntan får inga (${annat ? (iHus(annat, 'dorrpost') || iHus(annat, 'gavel') ? 'fick' : 'inga') : 'inget sådant hus'})`, !!annat && !iHus(annat, 'dorrpost') && !iHus(annat, 'gavel')],
+    ];
+  },
+};

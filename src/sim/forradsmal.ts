@@ -378,7 +378,7 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   // i redskapens glidande medel (villAv), så att förrådet räcker till dem som brinner ut (steg 16.1.5, ljus.ts)
   fackla: s => 1 + morkaPlatser(s).length,
   talgljus: s => ljusPlatser(s).length, // ett till varje bord och hylla inne där folk är vakna i mörker (steg 6.3.8, ljus.ts)
-  dorrpost: () => 0, gavel: () => 0, // snideriet (steg 16.3.19): sätts upp som prydnader i steg 16.3.20
+  dorrpost: s => prydKrok.vill(s, 'dorrpost'), gavel: s => prydKrok.vill(s, 'gavel'), // snideriet (steg 16.3.19): platserna som vill ha prydnaden (prydnad.ts, steg 16.3.20)
   sate: s => finareKrok.sate(s), // pallar och stolar till de platser vid borden hemma som familjen har råd att göra finare (steg 12.4.4, mobler.ts)
   tunna: s => stationerOf(s).filter(t => t.k === 'bryggkar').length, // en tunna till varje bryggkar, där satsen mognar (steg 12.4.6, tunna.ts)
   penna: s => stationerOf(s).filter(t => t.k === 'skrivpulpet').length, // en fjäderpenna per skrivpulpet (steg 12.4.14, skrift.ts)
@@ -464,6 +464,8 @@ function nyBrist(s: State, k: StationSlag, d: StationDef) {
     : d.forvar ? Math.max(forvarBrist(s, k), finareKrok.stugaSkap(s, k)) /* och en hylla i sjukstugan (steg 13.1.14) */ : d.gor.includes('toa') ? latrinBrist(s) : d.gor.includes('torka') ? torkBrist(s) : harStation(s, k) ? 0 : koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1; // en station byn saknar är värd arbetet som väntar vid den (steg 16.1.157)
 }
 // sängen i stället för halmbädden (steg 12.4.3): bristen sätts i mobler.ts, som läses efter den här filen
+// platserna på husen som vill ha en prydnad av sorten k (satt i prydnad.ts, steg 16.3.20)
+export const prydKrok = { vill: (_s: State, _k: string) => 0 };
 export const finareKrok = { brist: (_s: State, _k: string) => 0, sate: (_s: State) => 0, vagga: (_s: State) => 0, finare: (_s: State, _k: string) => 0, sjuk: (_s: State) => 0, stugaSkap: (_s: State, _k: string) => 0, fyrfat: (_s: State) => 0, toa: (s: State) => latrinBrist(s) };
 // mjölken som annars skulle surna (surnarSnart i vatskor.ts, steg 12.4.7), satt i steg.ts eftersom vatskor.ts läses före den här filen
 export const ostKrok = { surnar: (_s: State) => 0 };

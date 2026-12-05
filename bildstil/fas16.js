@@ -545,6 +545,25 @@
     { text: 'Hjorthuvud: ett smalt huvud rakt framifrån med ljusa horn.', w: KW, h: KH, rita: gavelHjort },
     { text: 'Korsade vindskivor: två brädor i kors med hästhuvuden i topparna.', w: KW, h: KH, rita: gavelKors },
   ] });
+  // prydnaderna på huset (steg 16.3.20): en ytterdörr i en timmervägg (2 × 2 rutor) med dörrposterna, och gaveln med huvudet
+  const vaggMed = (f) => yta((x, y) => f(x, y) ?? (x >= 12 && x <= 19 && y >= 6 ? (y % 6 === 0 ? '#2a2018' : '#4a3a2a') : stock(x, y)));
+  const portRak = vaggMed((x, y) => (x >= 8 && x <= 11 || x >= 20 && x <= 23) ? ((x === 8 || x === 11 || x === 20 || x === 23) ? TRAK : y % 4 === 0 ? TRAM : TRAL) : undefined);
+  const portBage = vaggMed((x, y) => { const r = Math.hypot(x - 15.5, y - 10); if (y <= 10 && r >= 5 && r <= 8.5) return r < 5.8 || r > 7.8 ? TRAK : TRAL; return y > 10 && (x >= 8 && x <= 11 || x >= 20 && x <= 23) ? ((x === 8 || x === 11 || x === 20 || x === 23) ? TRAK : TRAN) : undefined; });
+  const portRund = vaggMed((x, y) => { for (const cx of [9.5, 21.5]) { const r = Math.hypot(x - cx, (y % 8) - 3.5); if (r <= 3.2) return r > 2.4 ? TRAK : r < 1.2 ? TRAL : TRAN; } return undefined; });
+  VAL.push({ id: 'f16_dorrpost_vagg', namn: 'Dörrposterna vid dörren', typ: 'tre', slag: [], vad: 'Steg 16.3.20: de snidade dörrposterna uppsatta på var sida om en ytterdörr. Rummet innanför blir finare.', versioner: [
+    { text: 'Raka poster med skåror på var sida om dörren.', w: W, h: H, rita: portRak },
+    { text: 'Portal: posterna går ihop i en snidad båge över dörren.', w: W, h: H, rita: portBage },
+    { text: 'Rundlar: snidade runda skivor i rad längs dörrens sidor.', w: W, h: H, rita: portRund },
+  ] });
+  const gavelMed = (f) => yta((x, y) => f(x, y) ?? (y >= 18 ? stock(x, y) : '#647025'));
+  const gavDrake = gavelMed((x, y) => (y >= 8 && y < 18 && x >= 12 && x <= 15) ? (x === 12 || x === 15 ? TRAK : TRAN) : (y >= 4 && y <= 8 && x >= 12 && x <= 24 - (y - 4)) ? (y === 4 || (x === 20 && y === 6) ? TRAK : TRAN) : undefined);
+  const gavHorn = gavelMed((x, y) => (y >= 8 && y < 18 && Math.abs(x - 15.5) <= 3) ? (Math.abs(x - 15.5) > 2 || (y === 11 && Math.abs(x - 15.5) > 0.5) ? TRAK : TRAN) : (y >= 1 && y < 8 && Math.abs(Math.abs(x - 15.5) - (9 - y)) <= 0.6) ? TRAL : undefined);
+  const gavKors = gavelMed((x, y) => { const u = x - 15.5, v = 18 - y; return v >= 0 && v <= 16 && (Math.abs(u - v + 4) <= 1.2 || Math.abs(-u - v + 4) <= 1.2) ? (v > 11 ? TRAL : TRAN) : undefined; });
+  VAL.push({ id: 'f16_gavel_vagg', namn: 'Gavelhuvudet på huset', typ: 'tre', slag: [], vad: 'Steg 16.3.20: det snidade gavelhuvudet sticker upp över husets gavel, längst från dörren.', versioner: [
+    { text: 'Drakhuvud på hals som sträcker sig ut över gaveln.', w: W, h: H, rita: gavDrake },
+    { text: 'Hjorthuvud med ljusa horn rakt upp över gaveln.', w: W, h: H, rita: gavHorn },
+    { text: 'Korsade vindskivor som sticker upp i ett kryss över gaveln.', w: W, h: H, rita: gavKors },
+  ] });
   // den målade väggen (steg 16.3.18): en timmervägg sedd uppifrån, rummet nedanför; sidan mot rummet är målad, här blå
   const malYta = (f) => yta((x, y) => f(x, y) ?? stock(x, y));
   const malHel = malYta((x, y) => y >= H / 2 ? ((y % 6 === 0) ? blaa[0] : h(x, Math.floor(y / 6), 8) < 0.2 ? blaa[2] : blaa[1]) : undefined);

@@ -257,6 +257,7 @@ export function finhetDelar(s: State, r: Rum): { tal: number; delar: { id: strin
     if (def.pynt) pynta(Math.min(PERFEKT, kvOf(t) + (def.pyntQ ?? 0) + (t.farg ? PYNT.fargSteg : 0))); // ett färgat pynt är finare för alla (steg 16.3.1)
     else if (def.mobel) d.mobler.push(kvOf(t) / PERFEKT);
   }
+  { const g = gridOf(s); for (const i of r.walls) { const b = g.at.get(i); if (b?.pryd) pynta(Math.min(PERFEKT, b.pryd.q)); } } // prydnaderna på huset (steg 16.3.20)
   for (const p of living(s)) { const k = krukaHemma(s, p), rum = k && sovrum(s, p); if (k && rum === r) pynta(krukaPyntQ(k)); }
   // ett ljus som är tänt eller kan tändas, en uppsatt fackla eller en härd
   d.ljus = d.i.eld >= 1 || (s.ljus ?? []).some(l => { const t = stationerOf(s).find(x => x.id === l.st); return !!t && rutor.has(t.y * W + t.x); }) || (s.uppsatta ?? []).some(u => rutor.has(u.y * W + u.x));

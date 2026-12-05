@@ -222,6 +222,7 @@ export * from './sim/farg';
 export * from './sim/tjarlatt';
 export * from './sim/tjara';
 export * from './sim/malning';
+export * from './sim/prydnad';
 export * from './sim/stada';
 export * from './sim/forvantan';
 export * from './sim/vatskor';

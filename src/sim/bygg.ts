@@ -357,7 +357,7 @@ function slutUt(s: State, h: Hus, p: Person) {
       if (!b) continue;
       gamla.push({ ...b });
       const M = MATERIAL[m];
-      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = b.fot = b.fm = b.mal = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
+      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = b.fot = b.fm = b.mal = b.pryd = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
     }
     const bygga = ut.oppnas.some(([, , m]) => m !== 'oppning');
     ut.oppnas = [];
@@ -419,7 +419,7 @@ export function rasar(s: State, b: Bit) {
   if (h && MATERIAL[b.m].item) glomKom(h, MATERIAL[b.m].item!, b.mat);
   if (b.k === 'vagg') b.m = VAGGVAL.f(s, h) ?? b.m; // väggen byggs upp i det material byn valt (steg 10.10.7)
   if (!MATERIAL[b.m]?.fot) b.fot = b.fm = undefined; // stenfoten står kvar under en vägg av stenfot (steg 16.3.16)
-  b.b = 0; b.mat = 0; b.c = 1; b.lp = b.lm = b.kl = b.klp = b.klm = b.mal = undefined; count(s, 'rasat');
+  b.b = 0; b.mat = 0; b.c = 1; b.lp = b.lm = b.kl = b.klp = b.klm = b.mal = b.pryd = undefined; count(s, 'rasat');
   if (h) { if (h.klar !== undefined) ambete(s, 'byggmastare', 'husRasade', living(s), undefined, husFalt(h.namn).hus); h.varKlar ??= h.klar; h.klar = undefined; } // byggmästarens ämbete (steg 15.4.9)
   return h;
 }

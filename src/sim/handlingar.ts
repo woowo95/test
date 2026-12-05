@@ -384,6 +384,7 @@ const DEF = {
   dorrpost: { namn: 'Snider dörrposter', verktyg: { dorrposter: 'Snider dörrposter' }, slag: 'hantverk', hantverk: true, verb: 'snider', plats: 'station' }, // snideriet (steg 16.3.19)
   gavel: { namn: 'Snider ett gavelhuvud', verktyg: { gavelhuvud: 'Snider ett gavelhuvud' }, slag: 'hantverk', hantverk: true, verb: 'snider', plats: 'station' },
   sate: { namn: 'Gör en sittplats', verktyg: { pall: 'Gör en pall', stol: 'Gör en stol' }, slag: 'hantverk', hantverk: true, verb: 'fogar', plats: 'station' }, // pallen och stolen vid snickarbänken (steg 12.4.4, mobler.ts)
+  pryda: { namn: 'Sätter upp en prydnad', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // dörrposterna och gavelhuvudet (prydnad.ts, steg 16.3.20)
   satta: { namn: 'Ställer en sittplats vid bordet', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // pallen eller stolen i stället för stubben (steg 12.4.4, mobler.ts)
   ysta: { namn: 'Ystar ost', slag: 'hantverk', hantverk: true, verb: 'ystar', plats: 'elden' }, // mjölk i en kruka vid elden (steg 12.4.7, TILLVERKA)
   fyrfat: { namn: 'Lägger kol i fyrfatet', slag: 'bygga', stilla: true, framme: true, plats: 'station', verb: 'lägger kol i fyrfatet' }, // fyrfatets glöd (steg 12.4.11, mobler.ts)
