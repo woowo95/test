@@ -5,7 +5,7 @@ import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log } from './folk';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
-import { bitAt, vagBort, Bit, DORRAR, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, gridOf, isWall, housesOf, husById, touch } from './byggnad';
+import { bitAt, vagBort, Bit, DORRAR, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, gridOf, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
 import { groundOf, nyttVatten } from './mark';
 import { kunnighet } from './ekonomi';
@@ -179,7 +179,7 @@ export function siteOf(s: State, b: Bit) {
   const o = opts[0] ?? freeNear(s, b.x, b.y, true); // aldrig på väggen själv: då står man i den när den är klar
   return { x: o.x + 0.5, y: o.y + 0.5 };
 }
-const inHus = (h: Hus | undefined, o: { x: number; y: number }) => h && o.x > h.x && o.y > h.y && o.x < h.x + h.w - 1 && o.y < h.y + h.h - 1 ? 1 : 0;
+const inHus = (h: Hus | undefined, o: { x: number; y: number }) => h && inneIHus(h, o.x, o.y) ? 1 : 0;
 // lägg material på bygget
 export function deliver(b: Bit, n: number, repair: boolean) { if (repair) b.lm = (b.lm ?? 0) + n; else b.mat += n; }
 // ---------- var materialet kom ifrån ----------
@@ -320,8 +320,8 @@ function slutUt(s: State, h: Hus, p: Person) {
     touch(s); changed(s);
     return;
   }
-  h.x = ut.x; h.y = ut.y; h.w = ut.w; h.h = ut.h; h.ut = undefined;
-  if (fnOf(h).lager) for (const z of zonesOf(s)) if (z.hus === h.id) { z.x = h.x + 1; z.y = h.y + 1; z.w = h.w - 2; z.h = h.h - 2; changed(s); }
+  setRek(h, ut.rek); h.ut = undefined; // husets rektanglar efter utbyggnaden (steg 16.3.4)
+  if (fnOf(h).lager) for (const z of zonesOf(s)) if (z.hus === h.id) { const r = h.rek[0]; z.x = r.x + 1; z.y = r.y + 1; z.w = r.w - 2; z.h = r.h - 2; changed(s); } // förrådshusets lagerplats är dess enda rektangel
   if (fnOf(h).lager) enPerRuta(s); // det som låg på marken där huset växte blir en sak per ruta i lagret
   count(s, 'utbyggt'); touch(s); husNytt(s, h, 'ut', 'Nyss utbyggt.');
   log(s, `${stor(iMening(h.namn))} är utbyggt.`, 'world', [p.id]);

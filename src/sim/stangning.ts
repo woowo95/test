@@ -6,7 +6,7 @@
 import { DAY, type Person, type State } from './typer';
 import { balans } from './balans';
 import { ageOf, ALDER, byId, count, living, log } from './folk';
-import { husById, type Hus } from './byggnad';
+import { husById, husInne, type Hus } from './byggnad';
 import { bytFn, husKostnad } from './byggnader';
 import { husPris, kopHus, kopPris, PLAN } from './byggplan';
 import { formogenheter } from './varde';
@@ -32,7 +32,7 @@ export function dygnsResultat(s: State, f: Foretag, vinst: number, kunder: numbe
   if (!h) return 0;
   // utan någon som driver det (byn utan ledare, kyrkan utan präst) kostar ingens timmar, men huset kostar ändå, så att ett
   // företag som ingen driver går med förlust och säljs eller stängs som de andra
-  return vinst - (p ? kunder * FORETAG.timKund * egetVarde(s, p) : 0) - husKostnad((h.w - 2) * (h.h - 2)) / FORETAG.ar;
+  return vinst - (p ? kunder * FORETAG.timKund * egetVarde(s, p) : 0) - husKostnad(husInne(h)) / FORETAG.ar;
 }
 const ryktesVarde = (s: State, f: Foretag) => 1 + STANG.rykte * Math.max(0, ryktet(s, f) ?? 0);
 export const foretagPris = (s: State, f: Foretag, h: Hus) => husPris(s, h) * ryktesVarde(s, f);

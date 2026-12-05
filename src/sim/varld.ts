@@ -335,6 +335,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const t of s.stationer ?? []) if (t.k === 'fangstbank' && !t.delar?.length) { const d = delarIRad(t.k, t.x, t.y, t.rot); if (d) t.delar = d; }
   }],
   [75, 'mattan är rummets och ingens egen (steg 16.3.3)', s => { for (const t of s.stationer ?? []) if (t.k.startsWith('matta_')) delete t.ag; }],
+  [76, 'huset sparas som sina rektanglar (steg 16.3.4): en sparad by får en rektangel per hus, och en utbyggnad som pågår husets rektangel efter den', s => { for (const h of s.hus ?? []) { h.rek ??= [{ x: h.x, y: h.y, w: h.w, h: h.h }]; if (h.ut) h.ut.rek ??= [{ x: h.ut.x, y: h.ut.y, w: h.ut.w, h: h.ut.h }]; } }],
 ];
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }

@@ -9,7 +9,7 @@ import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
-import { type Bit, Hus, MATERIAL, bitAt, bitsOf, gridOf, housesOf, husById, touch, vagBort } from './byggnad';
+import { type Bit, Hus, MATERIAL, type Rek, bitAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
@@ -108,9 +108,9 @@ const tileOk = (s: State, x: number, y: number, utomElden: boolean) => {
   if (!iLager && ((s.stackar ?? []).some(a => a.x === x && a.y === y) || tingOf(s).some(k => k.x === x && k.y === y && k.hos === undefined && k.lass === undefined)) || (s.stockar ?? []).some(k => Math.floor(k.x) === x && Math.floor(k.y) === y) || (s.stubbar ?? []).some(k => k.x === x && k.y === y)) return false;
   return true;
 };
-// ligger ett annat hus (hela rektangeln, också planerade hus) närmare än m rutor från rektangeln?
+// ligger ett annat hus (dess rektanglar, också planerade hus) närmare än m rutor från rektangeln?
 const husNara = (s: State, x: number, y: number, w: number, h: number, m: number, utom?: Hus) =>
-  housesOf(s).some(q => q !== utom && x < q.x + q.w + m && q.x < x + w + m && y < q.y + q.h + m && q.y < y + h + m);
+  housesOf(s).some(q => q !== utom && rekNara(q, x, y, w, h, m));
 // en plats för ett hus med yttermåtten w×h inom byområdet, PLATS.husMellan rutor från andra hus och PLATS.uteFri från stationer
 // som står ute, helst en bit från elden, och inte så att väggarna stänger in mark. Träden där
 // huset ska stå fälls först
@@ -194,7 +194,7 @@ const strakNara = (s: State, x: number, y: number, w: number, h: number) => stra
 // per kostnad, med samma formel som projekten (vikt × brist / kostnad). Ritningen är en lista med rutändringar, och den prövas
 // av kontrollen (ritningOk) innan den godtas. En ny åtgärd blir en rad.
 interface Andring { x: number; y: number; m: string } // m = det rutan ska bli (en rad i MATERIAL)
-interface Forslag { at: Atgard; hus?: Hus; x: number; y: number; w: number; h: number; ritning: Andring[]; oppnas: Andring[]; kostnad: number; varde: number; plats: number; ny?: { x: number; y: number } }
+interface Forslag { at: Atgard; hus?: Hus; x: number; y: number; w: number; h: number; rek?: Rek[]; ritning: Andring[]; oppnas: Andring[]; kostnad: number; varde: number; plats: number; ny?: { x: number; y: number } }
 interface AtgardDef {
   namn: string;
   steg: number; // viktad ordning (Vägarna till mer plats): varje steg längre ner kostar PLAN.stegPaslag mer
@@ -333,16 +333,16 @@ function dorrPlats(s: State, x0: number, y0: number, W2: number, H2: number, f: 
 const byggaUt: AtgardDef = {
   namn: 'Bygga ut', steg: 1,
   foresla: (s, b, okAt) => {
-    const hs = housesOf(s).filter(h => h.klar && !h.ut && !fnOf(h).omkring && (b.a.hus !== undefined ? h.id === b.a.hus : b.a.tro !== undefined ? h.tro === b.a.tro && fnId(h) === b.fn : b.a.ag !== undefined ? h.ag === b.a.ag && fnId(h) === b.fn : h.ag === undefined && h.tro === undefined && fnId(h) === b.fn && (!fnOf(h).lager || (h.w - 2) * (h.h - 2) < HUS.forradMax))); // ett förrådshus byggs ut till sin största storlek (steg 12.1.18)
+    const hs = housesOf(s).filter(h => h.klar && !h.ut && !fnOf(h).omkring && (b.a.hus !== undefined ? h.id === b.a.hus : b.a.tro !== undefined ? h.tro === b.a.tro && fnId(h) === b.fn : b.a.ag !== undefined ? h.ag === b.a.ag && fnId(h) === b.fn : h.ag === undefined && h.tro === undefined && fnId(h) === b.fn && (!fnOf(h).lager || husInne(h) < HUS.forradMax))); // ett förrådshus byggs ut till sin största storlek (steg 12.1.18)
     const ut: Forslag[] = [], want = onskadPlats(s, b);
-    for (const h of hs) for (const side of ['v', 'o', 'n', 's'] as const) {
-      const lodrat = side === 'n' || side === 's', iw = h.w - 2, ih = h.h - 2;
+    for (const h of hs) for (const r of h.rek) for (const side of ['v', 'o', 'n', 's'] as const) { // varje rektangel av huset kan förlängas (steg 16.3.4)
+      const lodrat = side === 'n' || side === 's', iw = r.w - 2, ih = r.h - 2, inne = husInne(h), ovr = inne - iw * ih;
       for (let k = 1; k <= HUS.maxSida; k++) {
         const nw = iw + (lodrat ? 0 : k), nh = ih + (lodrat ? k : 0);
-        if (Math.min(nw, nh) > HUS.maxSida || Math.max(nw, nh) > HUS.langSida * Math.min(nw, nh) || nw * nh > BYGG.maxInne || fnOf(h).lager && nw * nh > HUS.forradMax) break;
-        const f = utbyggnad(s, h, side, k, okAt);
+        if (Math.min(nw, nh) > HUS.maxSida || Math.max(nw, nh) > HUS.langSida * Math.min(nw, nh) || ovr + nw * nh > BYGG.maxInne || fnOf(h).lager && ovr + nw * nh > HUS.forradMax) break;
+        const f = utbyggnad(s, h, r, side, k, okAt);
         if (!f) break;
-        const mer = platsAv(b, nw * nh) - platsAv(b, iw * ih); // så många fler får plats (personer i ett sovrum, steg 9.2.36)
+        const mer = platsAv(b, ovr + nw * nh) - platsAv(b, inne); // så många fler får plats (personer i ett sovrum, steg 9.2.36)
         ut.push({ ...f, plats: mer, varde: Math.min(1, mer / Math.max(1, want)) });
         if (mer >= want) break;
       }
@@ -350,10 +350,11 @@ const byggaUt: AtgardDef = {
     return ut;
   },
 };
-function utbyggnad(s: State, h: Hus, side: 'v' | 'o' | 'n' | 's', k: number, okAt: (i: number) => boolean): Forslag | undefined {
-  const x = side === 'v' ? h.x - k : h.x, y = side === 'n' ? h.y - k : h.y, w = h.w + (side === 'v' || side === 'o' ? k : 0), hh = h.h + (side === 'n' || side === 's' ? k : 0);
+// rektangeln r av huset h förlängs k rutor åt sidan side
+function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: number, okAt: (i: number) => boolean): Forslag | undefined {
+  const x = side === 'v' ? r.x - k : r.x, y = side === 'n' ? r.y - k : r.y, w = r.w + (side === 'v' || side === 'o' ? k : 0), hh = r.h + (side === 'n' || side === 's' ? k : 0);
   const g = gridOf(s), M = PLATS.husMellan, ritning: Andring[] = [], oppnas: Andring[] = [];
-  const nyRuta = (xx: number, yy: number) => xx < h.x || yy < h.y || xx >= h.x + h.w || yy >= h.y + h.h;
+  const nyRuta = (xx: number, yy: number) => !iHusRek(h, xx, yy);
   // marken: fria rutor, och plats för en stig till grannarna (2.10.8)
   for (let yy = y - M; yy < y + hh + M; yy++) for (let xx = x - M; xx < x + w + M; xx++) {
     const inne = xx >= x && xx < x + w && yy >= y && yy < y + hh;
@@ -363,7 +364,7 @@ function utbyggnad(s: State, h: Hus, side: 'v' | 'o' | 'n' | 's', k: number, okA
   if (husNara(s, x, y, w, hh, M, h)) return undefined; // också ett planerat hus, som rutnätet inte ser än
   const kant = (xx: number, yy: number) => xx === x || yy === y || xx === x + w - 1 || yy === y + hh - 1;
   // den gamla väggen mot den nya delen, och dörren om den ligger där
-  const gammal = (xx: number, yy: number) => side === 'v' ? xx === h.x && yy > h.y && yy < h.y + h.h - 1 : side === 'o' ? xx === h.x + h.w - 1 && yy > h.y && yy < h.y + h.h - 1 : side === 'n' ? yy === h.y && xx > h.x && xx < h.x + h.w - 1 : yy === h.y + h.h - 1 && xx > h.x && xx < h.x + h.w - 1;
+  const gammal = (xx: number, yy: number) => side === 'v' ? xx === r.x && yy > r.y && yy < r.y + r.h - 1 : side === 'o' ? xx === r.x + r.w - 1 && yy > r.y && yy < r.y + r.h - 1 : side === 'n' ? yy === r.y && xx > r.x && xx < r.x + r.w - 1 : yy === r.y + r.h - 1 && xx > r.x && xx < r.x + r.w - 1;
   let dorrFlyttas: { x: number; y: number } | undefined;
   for (const b of bitsOf(s)) if (b.hus === h.id && gammal(b.x, b.y)) { oppnas.push({ x: b.x, y: b.y, m: golvNu(s) }); if (b.k === 'oppning') dorrFlyttas = { x: b.x, y: b.y }; }
   const dorr = dorrFlyttas ? { x: side === 'v' ? x : side === 'o' ? x + w - 1 : dorrFlyttas.x, y: side === 'n' ? y : side === 's' ? y + hh - 1 : dorrFlyttas.y } : undefined;
@@ -379,7 +380,7 @@ function utbyggnad(s: State, h: Hus, side: 'v' | 'o' | 'n' | 's', k: number, okA
   if (stangerIn(s, x, y, w, hh)) return undefined;
   const e0 = eldPlats(s);
   if (rektAvstand(e0.x, e0.y, x, y, w, hh) < PLAN.utEld) return undefined; // inte närmare elden än så, för röken och gnistorna
-  return { at: 'byggaUt', hus: h, x, y, w, h: hh, ritning, oppnas, kostnad: ritningKostnad(ritning) + ritningKostnad(oppnas), varde: 0, plats: k };
+  return { at: 'byggaUt', hus: h, x, y, w, h: hh, rek: h.rek.map(q => q === r ? { x, y, w, h: hh } : q), ritning, oppnas, kostnad: ritningKostnad(ritning) + ritningKostnad(oppnas), varde: 0, plats: k };
 }
 // ---------- förbättringarna (steg 7.2.10) ----------
 // Byn stannar aldrig: när inget behov är akut föreslår Byggplanen ett bättre golv, ett eget rum åt en växande familj och en
@@ -470,15 +471,15 @@ export function lage(s: State, h: { x: number; y: number; w: number; h: number }
 // Därför säljs ett hus där familjen bor nästan aldrig: köparen betalar aldrig mer än det kostar att bygga nytt (PLAN.kopMax)
 // En säljare med skatteskuld nöjer sig med mindre, efter hur mycket mer silvret är värt för hen (steg 10.5.5)
 // behov = hur mycket säljaren behöver huset att bo i (ett företags hus bor ingen i, stangning.ts)
-export const husPris = (s: State, h: Hus, behov = 0) => (husVarde(s, h) * (h.ag === undefined ? PLAN.bynSalj : PLAN.salj) + behov * husKostnadAv((h.w - 2) * (h.h - 2))) * lage(s, h) * finhetPris(husFinhet(s, h.id)) / saljSkuld(s, h);
+export const husPris = (s: State, h: Hus, behov = 0) => (husVarde(s, h) * (h.ag === undefined ? PLAN.bynSalj : PLAN.salj) + behov * husKostnadAv(husInne(h))) * lage(s, h) * finhetPris(husFinhet(s, h.id)) / saljSkuld(s, h);
 export const saljPris = (s: State, h: Hus) => husPris(s, h, saljBehov(s, h));
 const saljSkuld = (s: State, h: Hus) => { const q = h.ag !== undefined ? byId(s, h.ag) : undefined; return q?.skatteskuld ? skuldFaktor(s, q) : 1; };
 // vad köparen jämför med: ett nytt lika stort hus, på samma läge (köparen betalar också för läget och för finheten, steg 14.1.3)
-const nyttLika = (s: State, h: Hus) => husKostnadAv((h.w - 2) * (h.h - 2)) * lage(s, h) * finhetPris(husFinhet(s, h.id));
+const nyttLika = (s: State, h: Hus) => husKostnadAv(husInne(h)) * lage(s, h) * finhetPris(husFinhet(s, h.id));
 // finns det ett hus till salu som familjen (ägaren ag) får plats i och har råd med? (familjer som inte har råd att bygga nytt, byggnader.ts)
 export function kanKopa(s: State, ag: number, folk: number): boolean {
   const fam = new Set(familjOf(s, ag).map(q => q.id));
-  return housesOf(s).some(h => (h.ag === undefined || !fam.has(h.ag)) && kopbart(s, h) && sovPersoner((h.w - 2) * (h.h - 2)) >= folk && kopPris(s, ag, nyttLika(s, h), h.ag) >= saljPris(s, h));
+  return housesOf(s).some(h => (h.ag === undefined || !fam.has(h.ag)) && kopbart(s, h) && sovPersoner(husInne(h)) >= folk && kopPris(s, ag, nyttLika(s, h), h.ag) >= saljPris(s, h));
 }
 satKanKopa(kanKopa);
 // köparens högsta pris: aldrig mer än det kostar att bygga nytt, och aldrig mer än hela familjen äger tillsammans (steg 9.2.110)
@@ -496,7 +497,7 @@ const kopaHus: AtgardDef = {
     const ut: Forslag[] = [], want = onskadPlats(s, b);
     for (const h of housesOf(s)) {
       if (h.ag === b.a.ag || !kopbart(s, h)) continue;
-      const plats = sovPersoner((h.w - 2) * (h.h - 2)), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h), h.ag); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
+      const plats = sovPersoner(husInne(h)), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h), h.ag); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
       if (plats < b.a.plats || kop < salj) continue;
       ut.push({ at: 'kopaHus', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad: (salj + kop) / 2, varde: Math.min(1, plats / Math.max(1, want)), plats });
     }
@@ -597,7 +598,7 @@ function planSkadat(s: State, okAt: (i: number) => boolean, byggare: Person[]) {
 // som får plats i det och vars högsta pris når säljarens lägsta (steg 10.11.15)
 export function villKopa(s: State, h: Hus): boolean {
   if (!kopbart(s, h)) return false;
-  const hs = housesOf(s), plats = sovPersoner((h.w - 2) * (h.h - 2)), salj = saljPris(s, h);
+  const hs = housesOf(s), plats = sovPersoner(husInne(h)), salj = saljPris(s, h);
   for (const o of living(s)) {
     const pa = byId(s, o.partner);
     if (!pa || !living(s).includes(pa) || pa.id < o.id || o.id === h.ag || pa.id === h.ag) continue;
@@ -1002,7 +1003,7 @@ const stationerI = (s: State, x: number, y: number, w: number, h: number) => sta
 // ett nytt hus: ritningen blir bitar
 function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
   const row: Byggnad = BYGGNADER[u.fn as Fn], iw = f.w - 2, ih = f.h - 2, same = antalLika(s, u.fn as Fn, iw, ih);
-  const hus: Hus = { id: (s.nextBit ??= 1), namn: row.namnFor!(s, iw, ih, same, u.a), x: f.x, y: f.y, w: f.w, h: f.h, fn: u.fn, ag: u.a.ag, ...(u.a.tro !== undefined ? { tro: u.a.tro } : {}) };
+  const hus: Hus = { id: (s.nextBit ??= 1), namn: row.namnFor!(s, iw, ih, same, u.a), rek: [{ x: f.x, y: f.y, w: f.w, h: f.h }], x: f.x, y: f.y, w: f.w, h: f.h, fn: u.fn, ag: u.a.ag, ...(u.a.tro !== undefined ? { tro: u.a.tro } : {}) };
   s.nextBit++;
   for (const a of f.ritning) { const v = bitAt(s, a.x, a.y); if (v && MATERIAL[v.m]?.vag) vagBort(s, v); } // vägen under huset tas bort (steg 10.10.6)
   for (const a of f.ritning) bitsOf(s).push({ id: s.nextBit++, x: a.x, y: a.y, k: MATERIAL[a.m].k, m: a.m, b: a.m === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: hus.id });
@@ -1028,7 +1029,7 @@ export function byggUt(s: State, f: Forslag, by: Person, forb: boolean) {
   const h = f.hus!;
   s.nextBit ??= 1;
   for (const a of f.ritning) bitsOf(s).push({ id: s.nextBit++, x: a.x, y: a.y, k: MATERIAL[a.m].k, m: a.m, b: a.m === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: h.id, ...(forb ? { forb: 1 as const } : {}) });
-  h.ut = { x: f.x, y: f.y, w: f.w, h: f.h, oppnas: f.oppnas.map(a => [a.x, a.y, a.m]) };
+  h.ut = { x: f.x, y: f.y, w: f.w, h: f.h, rek: f.rek ?? [{ x: f.x, y: f.y, w: f.w, h: f.h }], oppnas: f.oppnas.map(a => [a.x, a.y, a.m]) };
   // det som står ute där den nya delen ska stå rivs, som för ett nytt hus (steg 10.2.77)
   for (const t of stationerI(s, f.x, f.y, f.w, f.h)) rivUtanfor(s, t, f) || flyttUrVagen(s, t); // bärs undan eller plockas isär (steg 16.1.159)
   touch(s); lagerUrVagen(s, f, h);

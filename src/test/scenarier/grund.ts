@@ -1167,7 +1167,7 @@ SCENARIER.flodrest = {
       if (ok) { hd = d; hus = { x, y }; }
     }
     if (!hus) return [['en plats för ett hus vid stranden', false]];
-    const h: SIM.Hus = { id: (s.nextBit ??= 1), namn: 'Hydda', x: hus.x, y: hus.y, w: 4, h: 3, fn: 'sovsal', klar: s.now };
+    const h: SIM.Hus = { id: (s.nextBit ??= 1), namn: 'Hydda', rek: [{ x: hus.x, y: hus.y, w: 4, h: 3 }], x: hus.x, y: hus.y, w: 4, h: 3, fn: 'sovsal', klar: s.now };
     s.nextBit++;
     for (let yy = hus.y; yy < hus.y + 3; yy++) for (let xx = hus.x; xx < hus.x + 4; xx++) {
       const edge = xx === hus.x || yy === hus.y || xx === hus.x + 3 || yy === hus.y + 2, open = xx === hus.x + 2 && yy === hus.y + 2;

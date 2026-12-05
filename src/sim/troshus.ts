@@ -5,7 +5,7 @@ import { ALDER, ageOf, count, living, log } from './folk';
 import { kronika } from './historik';
 import { type SkalaId, Tro, andlighet, skalaV, troNamn, troOf, rymsBud } from './religion';
 import { FRAGOR, type FragaData } from './rost';
-import { MATERIAL, bitsOf, gridOf, housesOf, type Hus } from './byggnad';
+import { MATERIAL, bitsOf, gridOf, housesOf, husInne, type Hus } from './byggnad';
 import { needOf } from './bygg';
 import { STATIONER, type StationDef } from './stationer';
 import { kyrkaId } from './egendom';
@@ -139,7 +139,7 @@ export const planRutor = (s: State, tr: Tro, storlek: string) => clamp(Math.ceil
 // Möblerna är stationer med flaggan tro (stationer.ts: altare, gudabild, trosbank) som står i husets rum, och huset är klart
 // när väggarna och altaret står. Då hålls högtiden och den ledda bönen vid altaret (kult.ts).
 export const troshusAv = (s: State, tr: Tro): Hus[] => housesOf(s).filter(h => h.tro === tr.id && h.fn !== 'naringshus'); // inte kyrkans företag (steg 14.1.5)
-export const golvAv = (h: Hus) => Math.max(0, h.w - 2) * Math.max(0, h.h - 2);
+export const golvAv = (h: Hus) => husInne(h);
 export const troshusGolv = (s: State, tr: Tro) => troshusAv(s, tr).reduce((n, h) => n + golvAv(h), 0);
 // rummet i trons första färdiga hus
 export const troshusRum = (s: State, tr: Tro) => { const h = troshusAv(s, tr).find(q => q.klar); return h && gridOf(s).rooms.find(r => r.hus === h.id); };

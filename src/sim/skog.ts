@@ -11,7 +11,7 @@ import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, Person, State, Stock, Task, W, inMap } from './typer';
-import { housesOf } from './byggnad';
+import { housesOf, iHusRek } from './byggnad';
 import { SNABBARE } from './handlingar';
 import { balans } from './balans';
 import { faltOf, faltRuta } from './odling';
@@ -76,7 +76,7 @@ function rojPlatser(s: State) {
   for (const t of s.stationer ?? []) if (!t.inne) { const { w, h } = storlekAv(t); pl.push(ram(t.x - 1, t.y - 1, t.x + w, t.y + h)); }
   // träden runt husen (steg 9.2.49): en ruta fri från träd runt varje byggnad, och de träd vars krona når in över ett hus (kronaOver)
   // Varje ruta räknas en gång per plats (steg 12.1.222): ett träd på raden under huset finns både i ramen och under kronorna
-  for (const h of housesOf(s)) pl.push([...new Set([...ram(h.x - 1, h.y - 1, h.x + h.w, h.y + h.h), ...kronaOver(s, h)])]);
+  for (const h of housesOf(s)) pl.push([...new Set([...h.rek.flatMap(r => ram(r.x - 1, r.y - 1, r.x + r.w, r.y + r.h)), ...kronaOver(s, h)])]); // (en ram runt varje rektangel, steg 16.3.4)
   // ett träd som står i ett gångstråk fälls (steg 9.2.35, strak.ts)
   for (const v of straken(s).vagar) pl.push(v.rutor);
   return pl;
@@ -168,7 +168,7 @@ export function stockRutor(k: Stock) {
 // ligger stockens krona över ett färdigt hus? Den huggs då före alla andra stockar och före nästa fällning
 export function overHus(s: State, k: Stock) {
   const hus = housesOf(s).filter(h => h.klar);
-  return hus.length > 0 && stockRutor(k).some(i => { const x = i % W, y = Math.floor(i / W); return hus.some(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h); });
+  return hus.length > 0 && stockRutor(k).some(i => { const x = i % W, y = Math.floor(i / W); return hus.some(h => iHusRek(h, x, y)); });
 }
 export const stockOverHus = (s: State) => stocks(s).find(k => k.ved > 0 && overHus(s, k));
 // stammen p själv fällt och som inte är huggen än (steg 9.2.87): hela trädet tas om hand innan nästa fälls

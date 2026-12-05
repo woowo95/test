@@ -8,7 +8,7 @@
 import type { Fn } from './byggnader';
 import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
-import { bitsOf, housesOf, Hus, MATERIAL } from './byggnad';
+import { bitsOf, housesOf, Hus, MATERIAL, type Rek, rekNara, setRek } from './byggnad';
 import { count } from './folk';
 import { lasRad, radNr, RADTAL_IDS } from './radtal';
 import { State, useMap } from './typer';
@@ -20,7 +20,7 @@ import { nyaFasta } from './vacktfasta';
 
 export interface VacktMinne {
   t: number;
-  hus: { fn?: string; namn: string; x: number; y: number; w: number; h: number; rumFn?: Record<string, string>; vaggar: [number, number, string, string?][] }[]; // väggarna: x, y, material och dörren
+  hus: { fn?: string; namn: string; x: number; y: number; w: number; h: number; rek?: Rek[]; rumFn?: Record<string, string>; vaggar: [number, number, string, string?][] }[]; // väggarna: x, y, material och dörren
   gravar: { x: number; y: number; t: number; namn: string; stil: GravStil }[];
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
   lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
@@ -34,7 +34,7 @@ export function minnesbild(b: State): VacktMinne {
   return {
     t: b.now,
     hus: housesOf(b).filter(h => h.klar !== undefined && h.flyttas === undefined).map(h => ({
-      ...(h.fn ? { fn: h.fn } : {}), namn: h.namn, x: h.x, y: h.y, w: h.w, h: h.h, ...(h.rumFn ? { rumFn: { ...h.rumFn } } : {}),
+      ...(h.fn ? { fn: h.fn } : {}), namn: h.namn, x: h.x, y: h.y, w: h.w, h: h.h, rek: h.rek.map(r => ({ ...r })), ...(h.rumFn ? { rumFn: { ...h.rumFn } } : {}),
       vaggar: delar.filter(q => q.hus === h.id).map(q => (q.dorr ? [q.x, q.y, q.m, q.dorr] : [q.x, q.y, q.m]) as [number, number, string, string?]),
     })),
     gravar: (b.gravar ?? []).map(g => ({ x: g.x, y: g.y, t: g.t, namn: g.namn, stil: g.stil })),
@@ -70,10 +70,11 @@ export function byggMinne(b: State, m: VacktMinne | undefined, fardigt: (b: Stat
   if (!m) return;
   if (m.eld) b.fire.at = { ...m.eld }; // elden står där den stod förra gången, före husen som byggs runt den
   for (const q of m.hus) {
-    if (housesOf(b).some(h => h.x < q.x + q.w && q.x < h.x + h.w && h.y < q.y + q.h && q.y < h.y + h.h)) continue;
+    const rek = q.rek ?? [{ x: q.x, y: q.y, w: q.w, h: q.h }]; // (ett minne från före steg 16.3.4 är en rektangel)
+    if (housesOf(b).some(h => rek.some(r => rekNara(h, r.x, r.y, r.w, r.h, 0)))) continue;
     b.nextBit ??= 1;
-    const h: Hus = { id: b.nextBit++, namn: q.namn, x: q.x, y: q.y, w: q.w, h: q.h, ...(q.fn ? { fn: q.fn as Fn } : {}), ...(q.rumFn ? { rumFn: { ...q.rumFn } } : {}) };
-    housesOf(b).push(h);
+    const h: Hus = { id: b.nextBit++, namn: q.namn, rek: [], x: q.x, y: q.y, w: q.w, h: q.h, ...(q.fn ? { fn: q.fn as Fn } : {}), ...(q.rumFn ? { rumFn: { ...q.rumFn } } : {}) };
+    setRek(h, rek); housesOf(b).push(h);
     for (const [x, y, mt, dorr] of q.vaggar) bitsOf(b).push({ id: b.nextBit++, x, y, k: MATERIAL[mt]?.k ?? 'vagg', m: mt, b: mt === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: h.id, ...(dorr ? { dorr } : {}) });
     fardigt(b, h);
   }

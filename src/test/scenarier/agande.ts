@@ -407,7 +407,7 @@ SCENARIER.arv = {
     ({ s, d, a, b, c, e } = ny());
     a.mother = d.id; b.father = d.id;
     const nyttHus = (q: Person, x: number) => {
-      const id = (s.nextBit ??= 1), h: SIM.Hus = { id, namn: SIM.husNamn(q.name), x, y: 2, w: 3, h: 3, fn: 'familjehus', ag: q.id, klar: s.now };
+      const id = (s.nextBit ??= 1), h: SIM.Hus = { id, namn: SIM.husNamn(q.name), rek: [{ x, y: 2, w: 3, h: 3 }], x, y: 2, w: 3, h: 3, fn: 'familjehus', ag: q.id, klar: s.now };
       s.nextBit++; SIM.housesOf(s).push(h);
       bitsOf(s).push({ id: s.nextBit++, x, y: 2, k: SIM.MATERIAL.timmer.k, m: 'timmer', b: 1, mat: SIM.MATERIAL.timmer.n, c: 1, hus: id });
       return h;

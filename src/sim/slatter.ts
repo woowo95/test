@@ -25,7 +25,7 @@ import { HOST, SOMMAR, iIstiden, isLight, kalender } from './tid';
 import { groundOf } from './mark';
 import { BAR, HIGH } from './vag';
 import { getMap } from './karta';
-import { gridOf, housesOf, Hus } from './byggnad';
+import { gridOf, housesOf, Hus, husInne, husRutor, inneIHus } from './byggnad';
 import { rumTaggar } from './rum';
 import { komposten } from './rester';
 import { betesTal, betesdjurOf, hagarOf } from './hage';
@@ -136,7 +136,7 @@ export function slaKlar(s: State, p: Person, i?: number) {
 // Djuren står bara där det finns en krubba
 export const fahusHus = (s: State) => housesOf(s).filter(h => h.fn === 'fahus' && h.klar);
 export const fahusOf = (s: State) => housesOf(s).filter(h => h.klar && gridOf(s).rooms.some(r => r.hus === h.id && rumTaggar(s, r).has('fahus')));
-const golv = (h: Hus) => Math.max(1, (h.w - 2) * (h.h - 2));
+const golv = (h: Hus) => Math.max(1, husInne(h));
 export const fahusPlats = (s: State) => fahusHus(s).reduce((n, h) => n + golv(h) * VINTER.perRuta, 0); // det Byggplanen räknar med
 // hur akut ett fähus är (raden fahus i BYGGNADER): djuren som inte får plats, inför och under istiden
 export function fahusAkut(s: State) {
@@ -150,8 +150,8 @@ function stallIn(s: State, d: Tamdjur, inne: Map<number, number>) {
     const n = inne.get(h.id) ?? 0;
     if (n >= golv(h) * VINTER.perRuta) continue;
     inne.set(h.id, n + 1);
-    const iw = Math.max(1, h.w - 2), k = n % golv(h);
-    d.x = h.x + 1 + (k % iw) + 0.5; d.y = h.y + 1 + Math.floor(k / iw) + 0.5;
+    const golvR = husRutor(h).filter(i => inneIHus(h, i % W, Math.floor(i / W))), i = golvR[n % golvR.length] ?? (h.y + 1) * W + h.x + 1; // golvrutorna i husets rektanglar (steg 16.3.4)
+    d.x = i % W + 0.5; d.y = Math.floor(i / W) + 0.5;
     return h;
   }
   return undefined;

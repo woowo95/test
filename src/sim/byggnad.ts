@@ -37,7 +37,10 @@ export interface Bit { id: number; x: number; y: number; k: BitK; m: string; b: 
 // det som nyss hänt med huset (steg 9.2.94): utbyggt, bytt funktion eller bytt ägare, som husets panel visar en stund
 export const NYSS_HUS = 12 * 3600 * 1000; // 12 timmar (ett halvt år i spelet, en halv dag i verkligheten)
 export function husNytt(s: State, h: Hus, k: 'ut' | 'fn' | 'ag', text: string) { h.nytt = { k, t: s.now, text }; }
-export interface Hus { tro?: number; flyttas?: number; flyttFran?: number; id: number; namn: string; x: number; y: number; w: number; h: number; barUt?: number; klar?: number; varKlar?: number; kom?: Record<string, number>; fn?: string; ag?: number; tom?: number; byggare?: number[]; rumFn?: Record<string, string>; nytt?: { k: 'ut' | 'fn' | 'ag'; t: number; text: string }; ut?: { x: number; y: number; w: number; h: number; oppnas: [number, number, string][] } } // flyttas = det skadade huset byggs upp på en ny plats (huset med det id:t), flyttFran = det nya huset ersätter det skadade (steg 9.4.6); ut = utbyggnaden som pågår (steg 7.2.5): husets nya mått och väggen som öppnas sist; // rumFn = funktionen per rum när den skiljer sig från husets (steg 7.2.1, rumFnId i byggnader.ts), med rummets minsta ruta som nyckel; tom = sedan när ingen sover i sovsalen; varKlar = när huset först blev färdigt, sparat när en vägg rasar (klar nollas då)
+// en rektangel av ett hus, räknad med väggarna (steg 16.3.4)
+export interface Rek { x: number; y: number; w: number; h: number }
+// rek = husets rektanglar (steg 16.3.4); x, y, w, h = den yttre rektangeln som rymmer dem alla (setRek håller dem lika)
+export interface Hus { tro?: number; flyttas?: number; flyttFran?: number; id: number; namn: string; rek: Rek[]; x: number; y: number; w: number; h: number; barUt?: number; klar?: number; varKlar?: number; kom?: Record<string, number>; fn?: string; ag?: number; tom?: number; byggare?: number[]; rumFn?: Record<string, string>; nytt?: { k: 'ut' | 'fn' | 'ag'; t: number; text: string }; ut?: { x: number; y: number; w: number; h: number; rek: Rek[]; oppnas: [number, number, string][] } } // flyttas = det skadade huset byggs upp på en ny plats (huset med det id:t), flyttFran = det nya huset ersätter det skadade (steg 9.4.6); ut = utbyggnaden som pågår (steg 7.2.5): husets nya mått och väggen som öppnas sist; // rumFn = funktionen per rum när den skiljer sig från husets (steg 7.2.1, rumFnId i byggnader.ts), med rummets minsta ruta som nyckel; tom = sedan när ingen sover i sovsalen; varKlar = när huset först blev färdigt, sparat när en vägg rasar (klar nollas då)
 // per material: vad som går åt per ruta, timmar för en ovan byggare (riktlinjen, steg 2.12.8: 20 minuter per vägg, 5 per ruta
 // jordgolv och 10 trägolv; slaget är k, se TIDSLAG i tider.ts), slitage per timme, hur bra väggen håller värmen.
 // storm = hur illa tornadon river väggen (tornado.ts; 1 om inget sägs).
@@ -93,6 +96,21 @@ export const dorrRang = (k?: string) => k ? DORR_LIST.indexOf(k as DorrSlag) : -
 export const bitsOf = (s: State) => (s.byggen ??= []);
 export const housesOf = (s: State) => (s.hus ??= []);
 export const husById = (s: State, id?: number) => housesOf(s).find(h => h.id === id);
+// ---------- husets rektanglar (steg 16.3.4) ----------
+// den minsta rektangeln som rymmer alla rektanglarna
+export const yttre = (rek: Rek[]): Rek => { const x = Math.min(...rek.map(r => r.x)), y = Math.min(...rek.map(r => r.y)); return { x, y, w: Math.max(...rek.map(r => r.x + r.w)) - x, h: Math.max(...rek.map(r => r.y + r.h)) - y }; };
+// husets rektanglar sätts, och yttermåtten följer med
+export function setRek(h: Hus, rek: Rek[]) { h.rek = rek.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })); Object.assign(h, yttre(h.rek)); }
+// ligger rutan (x, y) i huset, väggarna medräknade?
+export const iHusRek = (h: Hus, x: number, y: number) => h.rek.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+// ligger rutan innanför husets väggar?
+export const inneIHus = (h: Hus, x: number, y: number) => h.rek.some(r => x > r.x && y > r.y && x < r.x + r.w - 1 && y < r.y + r.h - 1);
+// golvrutorna innanför väggarna i alla rektanglarna
+export const husInne = (h: { rek: Rek[] }) => h.rek.reduce((a, r) => a + Math.max(0, r.w - 2) * Math.max(0, r.h - 2), 0);
+// husets rutor med väggarna, varje ruta en gång
+export function husRutor(h: Hus) { const ut = new Set<number>(); for (const r of h.rek) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) ut.add(y * W + x); return [...ut]; }
+// ligger någon av husets rektanglar närmare än m rutor från rektangeln x, y, w, hh?
+export const rekNara = (h: Hus, x: number, y: number, w: number, hh: number, m: number) => h.rek.some(r => x < r.x + r.w + m && r.x < x + w + m && y < r.y + r.h + m && r.y < y + hh + m);
 export const bitById = (s: State, id?: number) => bitsOf(s).find(b => b.id === id);
 // en väg eller brygga försvinner: en brand, en tornado eller slitaget (steg 7.3.7)
 export function vagBort(s: State, b: Bit) {

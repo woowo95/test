@@ -1126,7 +1126,7 @@ SCENARIER.utkant = {
       langre &&= dl > 5; // förr låg gropen 3–5 rutor från lägret
       // ett hus där latrinen skulle ha legat: den flyttar så att den står lika långt från huset
       if (l) {
-        (s.hus ??= []).push({ id: 99, namn: 'Hus', x: l.x - 1, y: l.y - 1, w: 3, h: 3 });
+        (s.hus ??= []).push({ id: 99, namn: 'Hus', rek: [{ x: l.x - 1, y: l.y - 1, w: 3, h: 3 }], x: l.x - 1, y: l.y - 1, w: 3, h: 3 });
         const l2 = stationSite(s, 'latrin');
         hus &&= !!l2 && utanforByn(s, l2.x, l2.y) >= STATION.latrinAvst && Math.max(Math.abs(l2.x - l.x), Math.abs(l2.y - l.y)) > 2;
       }

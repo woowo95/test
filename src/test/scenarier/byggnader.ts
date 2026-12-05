@@ -848,7 +848,7 @@ SCENARIER.heltal = {
 // ett hus med yttermåtten w×h och hörnet (x, y), som planBuild gör det: timmerväggar, en öppning på södra sidan (i kolumnen dorr,
 // mitt på om inget anges) och golvet av trä om inget annat anges. klar = färdigbyggt
 export function husPa(s: SIM.State, x: number, y: number, w: number, h: number, klar: boolean, val: { golv?: string; dorr?: number; namn?: string; fn?: SIM.Hus['fn'] } = {}) {
-  const hus: SIM.Hus = { id: (s.nextBit ??= 1), namn: val.namn ?? 'Hydda', x, y, w, h, fn: val.fn ?? 'sovsal' };
+  const hus: SIM.Hus = { id: (s.nextBit ??= 1), namn: val.namn ?? 'Hydda', rek: [{ x, y, w, h }], x, y, w, h, fn: val.fn ?? 'sovsal' };
   s.nextBit++;
   for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
     const edge = xx === x || yy === y || xx === x + w - 1 || yy === y + h - 1, open = xx === x + (val.dorr ?? Math.floor(w / 2)) && yy === y + h - 1;
@@ -1568,7 +1568,7 @@ SCENARIER.stockhus = {
     const s = createState(6, START);
     byggare(s); setAmount(s, 'yxa', 2);
     const c = SIM.bynsMitt(s), pl = { x: c.x + 8, y: c.y + 8 };
-    const h: SIM.Hus = { id: (s.nextBit ??= 1), namn: 'Hydda', x: pl.x, y: pl.y, w: 4, h: 4, fn: 'sovsal', klar: s.now };
+    const h: SIM.Hus = { id: (s.nextBit ??= 1), namn: 'Hydda', rek: [{ x: pl.x, y: pl.y, w: 4, h: 4 }], x: pl.x, y: pl.y, w: 4, h: 4, fn: 'sovsal', klar: s.now };
     s.nextBit++;
     housesOf(s).push(h); SIM.touch(s);
     // foten står till vänster om huset, kronan (tre rutor åt höger) ligger över det; en annan stock ligger närmare byn
