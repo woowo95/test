@@ -64,6 +64,47 @@ SCENARIER.stada = {
   },
 };
 
+SCENARIER.finbrist = {
+  text: 'Steg 16.3.2: rummets brist på finhet. Varje rum samlar hur mycket enklare det är än de som sover eller äter där väntat sig, gånger hur många de är och hur länge de är där, och talet glöms på ungefär ett dygn (ett år i spelet). Fyra rika som sover åtta timmar per dygn i ett rum minst 0,2 enklare än de väntat sig ger en brist över 0,25 efter ett dygn, och när rummet blivit finare än allas förväntan är bristen borta fyra dygn senare. Den som ber i trons hus räknas som den som äter där',
+  kor: () => {
+    const s = SIM.cloneState(testBy(25)), r = SIM.gridOf(s).rooms.find(x => x.tiles.length && SIM.sovplatser(s, x) > 0)!;
+    const fyra = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen).slice(0, 4);
+    for (const p of fyra) p.forv = { f: 5000, w: 5000 }; // rika: de förväntar sig mer
+    s.rumBrist = {}; SIM.finhetTimme(s); SIM.forvantanTimme(s, 3600);
+    const k = SIM.rumNyckel(r), forv = Math.min(...fyra.map(p => p.finForv!));
+    const enklare = Math.max(0, forv - 0.25); s.finhet![k] = enklare; // en hydda: finheten 0,25 under den som väntar sig minst
+    // ett dygn: åtta timmar sömn i rummet, och timmen glömmer
+    const dygn = (sova: boolean) => { for (let h = 0; h < 24; h++) { if (sova && h < 8) for (const p of fyra) SIM.forvantanTanke(s, p, r, 3600); s.now += 3600 * 1000; SIM.forvantanTimme(s, 3600); } };
+    const fore = SIM.finBrist(s, r);
+    dygn(true); const efterDygn = SIM.finBrist(s, r);
+    // rummet får trägolv, eld och pynt: finheten över allas förväntan, och de sover där fyra dygn till
+    s.finhet![k] = Math.min(1, Math.max(...fyra.map(p => p.finForv!)) + 0.1);
+    for (let d = 0; d < 4; d++) dygn(true);
+    const efterFyra = SIM.finBrist(s, r);
+    // trons hus: den som ber där räknas som den som äter där. Rummet r görs till trons hus, och den som ber där är inte vid bordet
+    const t = SIM.cloneState(testBy(25)), tr = (t.tron ?? [])[0], rT = SIM.gridOf(t).rooms.find(x => x.tiles.length && SIM.sovplatser(t, x) > 0)!;
+    let ber: boolean | undefined, sover: boolean | undefined;
+    if (tr) {
+      if (!SIM.troshusRum(t, tr)) { const h = SIM.husById(t, rT.hus)!; h.tro = tr.id; if (!h.klar) h.klar = 1; }
+      const rt = SIM.troshusRum(t, tr)!, kt = SIM.rumNyckel(rt);
+      const p = SIM.living(t).find(q => !q.gast && SIM.ageOf(q, t.now) >= SIM.ALDER.vuxen)!; p.tro = tr.id; p.forv = { f: 5000, w: 5000 };
+      SIM.finhetTimme(t); t.finhet![kt] = Math.max(0, p.finForv! - 0.25); // ett enkelt trons hus, 0,25 under hens förväntan
+      const prova = (act: SIM.Act) => {
+        t.rumBrist = {}; const i = rt.tiles[0]; p.x = i % SIM.W + 0.5; p.y = Math.floor(i / SIM.W) + 0.5;
+        p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: t.now + 3600 * 1000, carry: 0 }; SIM.step(t, 60); // behoven räknas var 30:e sekund
+        return t.rumBrist?.[kt] ?? 0;
+      };
+      const b = prova('be'), sa = prova('samla'); ber = b > sa; sover = sa >= b; // andra som sover där ger rummet en brist också
+    }
+    return [
+      [`ett rum utan tal har ingen brist (${fore})`, fore === 0],
+      [`efter ett dygn (ett år i spelet) med fyra rika som sover där är bristen ${efterDygn.toFixed(2)}`, efterDygn > 0.25],
+      [`fyra dygn efter att rummet blivit finare än allas förväntan är bristen ${efterFyra}`, efterFyra === 0],
+      [`den som ber i trons hus ger trons hus en brist (${ber === undefined ? 'ingen tro i byn' : ber ? 'ja' : 'nej'}), mer än den som gör något annat där (${sover ? 'nej' : 'ja'})`, ber === true && sover === false],
+    ];
+  },
+};
+
 SCENARIER.forvantan = {
   text: 'Steg 14.1.3: den rika, ledaren och den kända förväntar sig ett finare rum; under förväntan ger en dålig tanke och över en god, och finheten syns i husets pris',
   kor: () => {
@@ -74,8 +115,8 @@ SCENARIER.forvantan = {
     const l0 = s.styre?.ledare; if (s.styre) s.styre.ledare = p.id; const ledare = SIM.forvantanAv(s, p); if (s.styre) s.styre.ledare = l0;
     SIM.finhetTimme(s); SIM.forvantanTimme(s);
     const f = SIM.finhetAv(s, r)!, tankar = () => p.thoughts.filter(t => t.k === 'rumFint' || t.k === 'rumEnkelt');
-    p.thoughts = []; p.finForv = f + 0.3; SIM.forvantanTanke(s, p, r); const dalig = tankar()[0];
-    p.thoughts = []; p.finForv = Math.max(0, f - 0.3); SIM.forvantanTanke(s, p, r); const god = tankar()[0];
+    p.thoughts = []; p.finForv = f + 0.3; SIM.forvantanTanke(s, p, r, 3600); const dalig = tankar()[0];
+    p.thoughts = []; p.finForv = Math.max(0, f - 0.3); SIM.forvantanTanke(s, p, r, 3600); const god = tankar()[0];
     const h = SIM.husById(s, r.hus)!, pris = () => SIM.saljPris(s, h), satt = (v: number) => { for (const k in s.finhet) s.finhet![k] = v; };
     satt(0.1); const billig = pris(); satt(0.9); const dyr = pris();
     const barn = SIM.living(s).filter(q => SIM.ageOf(q, s.now) < SIM.ALDER.vuxen && !q.gast);

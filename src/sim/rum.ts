@@ -1,5 +1,5 @@
 import { husById } from './byggnad';
-import { HUS, bedTile, sjukKrok, sovplatser } from './byggnader';
+import { HUS, bedTile, rumNyckel, sjukKrok, sovplatser } from './byggnader';
 import { Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
 import { balans } from './balans';
 import { brasorOf } from './brasor';
@@ -194,7 +194,6 @@ export function rumVisas(s: State, r: Rum): RumsTyp[] {
 // det som passar bra ihop i rummet (steg 12.1.143). Simuleringen räknar plusen vid timmens början (raden rummens plus i TAKTER,
 // steg 12.1.210) och sparar dem i byn, så att svaret inte beror på vem som frågar först; husfliken och vilan läser bara svaret.
 // Ett rum som byggts sedan dess har inget plus förrän nästa timme
-const rumNyckel = (r: Rum) => r.tiles.length ? String(Math.min(...r.tiles)) : `t${r.id}`;
 export function rumPlusTimme(s: State) {
   const m: Record<string, string[]> = {};
   for (const r of gridOf(s).rooms) {
