@@ -1,13 +1,13 @@
 // npm run teknik -- [by …]: när byarna kommer på varje teknik under 90 dygn (90 år i spelet), räknat från när den blev
 // öppen (någon som är gammal nog kan kraven och materialet finns i byn), och arbetstimmarna byn lade på den under tiden
-// (stat tekTim_, teknik.ts). En by som inte lade några timmar räknas som ointresserad, inte som långsam (steg 2.12.9).
+// (stat tekTim_, teknik.ts), och det byn gjort mot ett antal-sätt (tekAntal_, steg 16.2.10). En by utan timmar och utan antal räknas som ointresserad, inte som långsam (steg 2.12.9).
 // Byarna körs samtidigt, en per processorkärna (ca 40 s datortid per by)
 import './utc';
 import { createState, step, living, TEKNIK, TEK, TEKTAL, knows, canThink, hasMaterial, ageOf, ALDER, DAY, tingOf, amountOf, stationerOf, isKlar, skaRojas } from '../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from './kor';
 import { korJson, pool } from './pool';
 
-interface Rad { oppen?: number; pa?: number; tim: number }
+interface Rad { oppen?: number; pa?: number; tim: number; antal?: number } // antal: det byn gjort av ett antal-sätts statistik medan tekniken var öppen (steg 16.2.10)
 const DYGN = 90;
 const dygn = (s: { now: number; founded: number }) => Math.round((s.now - s.founded) / DAY * 10) / 10;
 
@@ -28,7 +28,7 @@ function enBy(seed: number) {
       if (x.oppen === undefined && (x.pa !== undefined || (hasMaterial(s, t) && vuxna.some(p => canThink(p, t))))) x.oppen = x.pa ?? dygn(s);
     }
   }
-  for (const t of TEKNIK) r[t.id].tim = Math.round(((s.stat?.['tekTim_' + t.id] as number) ?? 0) * 10) / 10;
+  for (const t of TEKNIK) { r[t.id].tim = Math.round(((s.stat?.['tekTim_' + t.id] as number) ?? 0) * 10) / 10; const a = s.stat?.['tekAntal_' + t.id]; if (a) r[t.id].antal = Math.round(a * 10) / 10; }
   const ben: Record<string, number> = { ...Object.fromEntries(Object.entries(BENSAKER).map(([k, st]) => [k, Math.round((s.stat?.[st] as number) ?? 0)])), [SNARA]: snaror };
   // röjningen (steg 12.1.174): stubbarna som grävts bort och träden som står kvar där byn vill ha fritt i slutet
   const roj = { stubbar: Math.round((s.stat?.stubbarGravda as number) ?? 0), tradKvar: skaRojas(s).length };
@@ -53,9 +53,9 @@ async function main() {
     const xs = byar.map(b => b.r[t.id]);
     const pa = xs.filter(x => x.pa !== undefined), vantar = xs.filter(x => x.oppen !== undefined && x.pa === undefined);
     const tid = pa.map(x => x.pa! - x.oppen!);
-    const ointr = vantar.filter(x => x.tim === 0).length, langsam = vantar.length - ointr;
+    const ointr = vantar.filter(x => x.tim === 0 && !x.antal).length, langsam = vantar.length - ointr;
     const mal = TEKTAL.nivaDygn[Math.min(TEKTAL.nivaDygn.length, TEK[t.id].niva) - 1];
-    console.log(`${med(tid) > mal ? '✗' : ' '} ${t.namn.padEnd(NAMN)}${String(TEK[t.id].niva).padEnd(6)}${`${pa.length}/${xs.length}`.padEnd(10)}${`${f(med(tid))}, ${f(tid.length ? Math.max(...tid) : NaN)}${langsam ? ` (+${langsam} öppna utan att komma på den)` : ''}`.padEnd(38)}${f(med(pa.map(x => x.tim))).padEnd(17)}${String(ointr).padEnd(15)}${xs.filter(x => x.oppen === undefined).length}`);
+    console.log(`${med(tid) > mal ? '✗' : ' '} ${t.namn.padEnd(NAMN)}${String(TEK[t.id].niva).padEnd(6)}${`${pa.length}/${xs.length}`.padEnd(10)}${`${f(med(tid))}, ${f(tid.length ? Math.max(...tid) : NaN)}${langsam ? ` (+${langsam} öppna utan att komma på den)` : ''}`.padEnd(38)}${`${f(med(pa.map(x => x.tim)))}${xs.some(x => x.antal) ? ` (antal ${f(med(xs.filter(x => x.antal).map(x => x.antal!)))})` : ''}`.padEnd(17)}${String(ointr).padEnd(15)}${xs.filter(x => x.oppen === undefined).length}`);
   }
   // den längsta tiden utan något nytt (öppna tekniker fanns men ingen kom på något)
   for (const b of byar) {

@@ -48,7 +48,9 @@ import { tanke } from './tankar';
 // krönikan (slaget `forlust`) det som ingen annan kan. Teknikträdet visar en röd siffra och en varning när bara en kan
 // något. Scenarierna i src/test/scenarier/mastare.ts: `forsok`, `forsoklust`, `episk`, `doltrad`, `mastartitel`,
 // `nivaprat`, `bredvid`, `larling`, `forlust`
-export type Upptack = { slag: 'tid'; omr?: Act[] } | { slag: 'tillfalle'; nar: string };
+// antal (steg 16.2.10): när byns statistik stat vuxit med antal medan tekniken är öppen kommer en medelmåttig på den; text är det
+// byn gjort, med {n} för antalet
+export type Upptack = { slag: 'tid'; omr?: Act[] } | { slag: 'tillfalle'; nar: string } | { slag: 'antal'; stat: string; antal: number; text: string };
 export interface Tek {
   id: string; namn: string; text: string; effekt: string;
   omr: Act[]; // arbete där man kommer på den
@@ -380,6 +382,24 @@ export function upptack(s: State, t: Tek, kan: (p: Person) => boolean, forsta: s
 export const tidSatt = (t: Tek) => t.upptack.find((u): u is Extract<Upptack, { slag: 'tid' }> => u.slag === 'tid');
 export const tillfalle = (t: Tek) => t.upptack.find((u): u is Extract<Upptack, { slag: 'tillfalle' }> => u.slag === 'tillfalle');
 const tidOmr = (t: Tek) => tidSatt(t)?.omr ?? t.omr;
+// antalet (steg 16.2.10, raden upptäckterna i TAKTER): varje timme läses varje stat som ett antal-sätt nämner och jämförs med
+// värdet förra timmen (s.tekAntal). Första gången sparas bara värdet, så det byn gjort förut räknas inte. Är ökningen d över noll
+// och tekniken öppen får varje levande som inte är gäst, är gammal nog och kan kraven framsteg d / antal, så den nyfiknaste och
+// klokaste kommer på den först. Medan ingen i byn kommit på den räknas d i tekAntal_<id>
+export function antalSteg(s: State) {
+  const rader = TEKNIK.flatMap(t => t.upptack.filter((u): u is Extract<Upptack, { slag: 'antal' }> => u.slag === 'antal').map(u => [t, u] as const));
+  if (!rader.length) return;
+  const forr = s.tekAntal ??= {}, nu: Record<string, number> = {};
+  for (const [, u] of rader) nu[u.stat] = s.stat?.[u.stat] ?? 0;
+  for (const [t, u] of rader) {
+    if (!(u.stat in forr)) continue;
+    const d = nu[u.stat] - forr[u.stat];
+    if (d <= 0 || !hasMaterial(s, t) || !oppen(s, t)) continue;
+    if (!s.stat?.['tek_' + t.id]) count(s, 'tekAntal_' + t.id, d);
+    for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t)) framsteg(s, p, t, d / u.antal);
+  }
+  for (const k in nu) forr[k] = nu[k];
+}
 // arbete för tankarna framåt mot det som hör till arbetet (omr). Hantverk (slag hantverk i handlingar.ts: att tvinna rep,
 // fläta en korg, göra ett redskap) räknas som hantverk, utom det som själv står i någon tekniks omr: att slakta och rensa
 // ger bara idéer till de tekniker som nämner dem (grillen och torkställningen). Andra handlingar ger inga idéer

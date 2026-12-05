@@ -62,7 +62,7 @@ import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbr
 import { FOOD, SAKER, isFood, viktOf } from './saker';
 import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, twineRope, wearUsed } from './redskap';
 import { GOR_ACTS, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
-import { arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
+import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
 import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagren, stoneDist, packFynd, richness, richnessDelar, richnessFor, type Lager, takeFrom } from './fynd';
 import { halMin, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
@@ -564,6 +564,7 @@ export const TAKTER: Takt[] = [
   { namn: 'historikSteg', sek: 3600, fn: s => { historikSteg(s); } },
   { namn: 'stepVader', sek: 3600, fn: (s, dt) => { stepVader(s, dt / HOUR_S); } },
   { namn: 'myren', sek: 3600, fn: s => myrSteg(s, groundOf(s)) }, // står under vatten när marken är blöt (myr.ts, steg 12.1.1)
+  { namn: 'upptäckterna', sek: 3600, fn: s => antalSteg(s) }, // teknikernas antal-sätt (teknik.ts, steg 16.2.10)
   { namn: 'bränningarna', sek: 600, fn: s => { if (s.branningar) branningSteg(s); haftSteg(s); jarngruvorSteg(s); } }, // kolmilorna som blivit klara (brann.ts, steg 12.2.1), och om byn haft sakerna som öppnar tekniker (haftSteg i teknik.ts, steg 12.1.4)
   { namn: 'vindfallen', sek: 3600, fn: s => { vindfallen(s); } },
   { namn: 'regnetTvattar', sek: 3600, fn: s => { regnetTvattar(s); } },

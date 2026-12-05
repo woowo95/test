@@ -208,3 +208,44 @@ SCENARIER.upptack = {
     ];
   },
 };
+
+SCENARIER.antal = {
+  text: 'Steg 16.2.10: ett antal blir det tredje sättet att komma på en teknik. När byns statistik vuxit med ett antal medan tekniken är öppen kommer alla vuxna som kan kraven lika långt, gånger nyfikenheten och intelligensen. Släden med antal-sättet virkeBuret 40: den nyfiknaste och klokaste kommer på den när virkeBuret vuxit med 40 / (nyfikenhet / 10 × intelligens / 10); virket som burits innan tekniken var öppen räknas inte, och den som inte kan snickarbänken och repet och barnet får inget',
+  kor: () => {
+    const { TEK, stat } = SIM, t = TEK.slade, forr = t.upptack;
+    t.upptack = [{ slag: 'antal', stat: 'virkeBuret', antal: 40, text: 'burit hem {n} virken' }];
+    try {
+      const s = testBy(5);
+      const vuxna = living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.uppfinner).sort((a, b) => f(b) - f(a));
+      function f(q: SIM.Person) { return stat(q, 'nyfikenhet', s.now) / 10 * stat(q, 'intelligens', s.now) / 10; }
+      const [a, b, utan] = vuxna, barn = living(s).find(q => !q.gast && ageOf(q, s.now) < ALDER.uppfinner);
+      for (const q of living(s)) q.tek = {};
+      for (const q of [a, b, barn]) if (q) q.tek = { snickarbank: 1, rep: 1 };
+      const mat = SIM.materialOf(t);
+      const ge = () => { for (const g of mat) { const k = g[0]; if (SIM.isTool(k)) SIM.newTing(s, k, 1, 0); else SIM.setAmount(s, k, Math.max(5, SIM.amountOf(s, k))); } SIM.touch(s); };
+      const ta = () => { for (const g of mat) for (const k of g) if (!SIM.isTool(k)) SIM.setAmount(s, k, 0); s.ting = (s.ting ?? []).filter(x => !mat.some(g => g.includes(x.k))); SIM.touch(s); };
+      s.stat ??= {}; s.stat.virkeBuret = 200; delete s.tekAntal;
+      ge(); SIM.antalSteg(s);
+      const forst = a.tek?.slade ?? 0; // första gången sparas bara värdet
+      ta(); const oppen = SIM.hasMaterial(s, t);
+      s.stat.virkeBuret += 40; SIM.antalSteg(s);
+      const stangd = a.tek?.slade ?? 0; // virket som bars när tekniken inte var öppen
+      ge();
+      const behov = 40 / f(a);
+      s.stat.virkeBuret += behov * 0.9; SIM.antalSteg(s);
+      const nastan = a.tek?.slade ?? 0, kanNastan = SIM.knows(a, 'slade'), bNastan = b.tek?.slade ?? 0;
+      s.stat.virkeBuret += behov * 0.2; SIM.antalSteg(s);
+      const kan = SIM.knows(a, 'slade');
+      return [
+        [`första timmen sparas bara värdet: inget framsteg för de 200 virken byn burit förut (${forst})`, forst === 0],
+        [`40 virken burna när materialet saknades och tekniken inte var öppen (${oppen ? 'öppen' : 'stängd'}) ger inget (${stangd})`, !oppen && stangd === 0],
+        [`${a.name} (nyfikenhet × intelligens ${f(a).toFixed(2)}) har kommit ${nastan.toFixed(2)} av vägen efter 90 % av ${behov.toFixed(1)} virken och kan den inte än`, Math.abs(nastan - 0.9) < 0.01 && !kanNastan],
+        [`${a.name} kommer på släden när virkeBuret vuxit med ${behov.toFixed(1)}`, kan],
+        [`${b.name} (${f(b).toFixed(2)}) har kommit kortare (${bNastan.toFixed(2)})`, f(b) < f(a) ? bNastan < nastan : bNastan <= nastan],
+        [`den som inte kan snickarbänken och repet (${utan?.name}) får inget (${utan?.tek?.slade ?? 0})`, !!utan && !(utan.tek?.slade)],
+        [`barnet under ALDER.uppfinner (${barn?.name ?? 'inget'}) får inget (${barn?.tek?.slade ?? 0})`, !barn || !(barn.tek?.slade)],
+        [`raden räknas i tekAntal_slade medan ingen kommit på den (${(s.stat.tekAntal_slade ?? 0).toFixed(1)})`, (s.stat.tekAntal_slade ?? 0) > 0],
+      ];
+    } finally { t.upptack = forr; }
+  },
+};

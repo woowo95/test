@@ -487,6 +487,7 @@ export interface State {
   kockHand?: Record<string, number>; // hur skicklig kocken var, per slag av lagad mat i förrådet (0–1, steg 9.6.4, matlagning.ts)
   atTakt?: number; atSist?: number; // det byn äter per person och dygn (glidande snitt) och räknaren atit förra timmen (ekonomi.ts, atSteg)
   stat?: Record<string, number>; // räknare: svamp, fiskeförsök, napp, fångst med mera
+  tekAntal?: Record<string, number>; // statistiken som teknikernas antal-sätt läser, som den var förra timmen (antalSteg i teknik.ts, steg 16.2.10)
   sjoar?: Record<number, import('./sjo').SjoStat>; // fiske och bad per sjö (sjo.ts)
   stationer?: import('./stationer').Station[]; nextStation?: number; // arbetsstationerna, som slaktbänken (stationer.ts)
   varldFro?: number; varldNr?: number; // världens frö när byn fått en ny värld i testläget, och hur många gånger (steg 12.3.1, nyvarld.ts)
