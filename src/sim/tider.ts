@@ -1,6 +1,6 @@
 import { SAKER } from './saker';
 import { STATIONER, TILLBEHOR } from './stationer';
-import { DORRAR, MATERIAL } from './byggnad';
+import { DORRAR, KLINA, MATERIAL } from './byggnad';
 import { ODLING } from './odling';
 import type { Act } from './typer';
 import { ACTS } from './handlingar';
@@ -36,6 +36,7 @@ export function allaTider(): { namn: string; slag: TidSlag | undefined; min: num
   for (const d of [...Object.values(STATIONER), ...Object.values(TILLBEHOR), ...Object.values(DORRAR)]) ut.push({ namn: d.namn, slag: 'station', min: d.min });
   for (const m of Object.values(MATERIAL)) if (m.k === 'vagg' || m.k === 'golv') ut.push({ namn: m.namn, slag: m.k, min: m.tim * 60 });
   ut.push({ namn: 'Fylla ett kärl vid vattnet', slag: 'fylla', min: TORST.fyllSek / 60 }); // steg 12.1.37
+  ut.push({ namn: 'Klina en väggruta', slag: 'stor', min: KLINA.min }); // steg 16.3.11
   // djuren och resterna (steg 12.1.75): att mjölka, stycka en del, tömma latrinen och slå en ruta är små saker, att klippa,
   // avliva och valla stora
   for (const [namn, slag, min] of [['Mjölka en get', 'liten', BOSKAP.mjolkMin], ['Stycka en del', 'liten', STYCK.minPerDel], ['Tömma latrinen', 'liten', REST.tomMin], ['Slå en ruta äng', 'liten', VINTER.slaMin],

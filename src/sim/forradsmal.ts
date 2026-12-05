@@ -67,6 +67,7 @@ import { DAY, GREN, State, WEEK } from './typer';
 import { TILLVERKA, TillverkDef } from './tillverka';
 import { protesVill } from './protes';
 import { knows } from './teknik';
+import { byggVantar } from './bygg';
 
 export const FORRAD = balans('forrad', {
   halvbyggd: 0.4, // en halvbyggd station väger så här mycket av det som är kvar upp till full brist mer än en ny (steg 13.8.12)
@@ -190,7 +191,7 @@ export const MATERIALMAL = {
   // bolmörten, drycken av den och ölet med den (steg 15.6.2): när någon kan koka den i örtköket, som färgväxterna när någon kan färga
   bolmort: { min: s => bolmortVill(s, 2), buffert: true }, bolmortsdryck: { min: s => bolmortVill(s, 1, ['ortkok']), buffert: true }, bolmortsol: { min: s => bolmortVill(s, 1, ['ol']), buffert: true },
   flugsvamp: { min: () => 1, buffert: true }, // flugsvampen (steg 15.6.1, syner.ts): en att börja med, sedan efter det som tagits (den torkade räknas in där den plockas, VILDA_ORTER i steg.ts)
-  lera: { min: () => 0 }, // leran till krukorna är det krukans projekt saknar (projektSaknar, steg 13.8.12)
+  lera: { min: s => byggVantar(s, 'lera') }, // leran till krukorna är det krukans projekt saknar (projektSaknar, steg 13.8.12); leran till väggarna som klinas (steg 16.3.11)
   // steg 10.2.12: det som görs och tas av förrådet följer också förbrukningen; minst en (en att börja med, innan något använts)
   rep: { min: () => 0 }, // repet görs när ett projekt behöver det (steg 13.8.4)
   // kolet (steg 13.8.6): ingen buffert, så mycket som projekten saknar och det ässjan och fyrfaten bränner (kolKrok, satt i smedja.ts och mobler.ts),

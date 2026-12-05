@@ -32,7 +32,7 @@ type BitK = 'vagg' | 'golv' | 'oppning';
 // en byggd eller planerad ruta. b = hur långt bygget kommit (1 = klart), mat = material som lagts på bygget,
 // c = skick (1 = nytt), lp/lm = lagning: hur långt den kommit och material som lagts på den, dorr = dörren som hänger i en
 // öppning (en rad i DORRAR), lera = när ett jordgolv som legat under vatten har torkat och blir jordgolv igen (steg 3.8.7, flod.ts)
-export interface Bit { id: number; x: number; y: number; k: BitK; m: string; b: number; mat: number; c: number; hus?: number; lp?: number; lm?: number; dorr?: string; lera?: number; forb?: 1; tj?: number } // forb = en förbättring (steg 7.2.10): byggs på nivån Förbättra, inte Tak;
+export interface Bit { id: number; x: number; y: number; k: BitK; m: string; b: number; mat: number; c: number; hus?: number; lp?: number; lm?: number; dorr?: string; lera?: number; forb?: 1; tj?: number; kl?: number; klp?: number; klm?: number } // forb = en förbättring (steg 7.2.10): byggs på nivån Förbättra, inte Tak;
 // byggare = de som byggt en bit medan huset byggs första gången (steg 4.5.4.9), kom = var materialet kom ifrån (bygg.ts), fn = husets funktion (en rad i BYGGNADER, byggnader.ts; saknas = sovsal), ag = ägaren (ett familjehus)
 // det som nyss hänt med huset (steg 9.2.94): utbyggt, bytt funktion eller bytt ägare, som husets panel visar en stund
 export const NYSS_HUS = 12 * 3600 * 1000; // 12 timmar (ett halvt år i spelet, en halv dag i verkligheten)
@@ -45,9 +45,9 @@ export interface Hus { tro?: number; flyttas?: number; flyttFran?: number; id: n
 // jordgolv och 10 trägolv; slaget är k, se TIDSLAG i tider.ts), slitage per timme, hur bra väggen håller värmen.
 // storm = hur illa tornadon river väggen (tornado.ts; 1 om inget sägs).
 // farg och ikon är bara bilden: färgen på kartan och symbolen i rutan under musen (simuleringen läser dem aldrig)
-export interface Material { fin?: number; /* hur fint materialet är i ett rum, 0–1 (rummets finhet, steg 14.1.1) */ namn: string; k: BitK; item?: string; n: number; tim: number; slit: number; isol?: number; storm?: number; brinner?: number; tek?: string; farg: number; ikon?: string; vag?: true; brygga?: true; gammal?: true; tjaras?: true } // vag = väg eller brygga: ingen del av något hus, och när den förstörs blir rutan som förut // brinner = hur lätt väggen eller golvet tar eld (eldsvådorna, brand.ts); ett golv som brunnit blir jordgolv
+export interface Material { fin?: number; /* hur fint materialet är i ett rum, 0–1 (rummets finhet, steg 14.1.1) */ namn: string; k: BitK; item?: string; n: number; tim: number; slit: number; isol?: number; storm?: number; brinner?: number; tek?: string; farg: number; ikon?: string; vag?: true; brygga?: true; gammal?: true; tjaras?: true; klina?: string } // vag = väg eller brygga: ingen del av något hus, och när den förstörs blir rutan som förut // brinner = hur lätt väggen eller golvet tar eld (eldsvådorna, brand.ts); ett golv som brunnit blir jordgolv
 export const MATERIAL: Record<string, Material> = {
-  timmer: { fin: 0.5, namn: 'Timmervägg', k: 'vagg', item: 'virke', n: 2, /* av virke, de kluvna stockarna (steg 10.2.70): 2 virke är 10 ved */ tim: 20 / 60, slit: 0.0005, isol: 0.7, storm: 0.6, brinner: 1, tek: 'timmervagg', farg: 0x8a5e34, ikon: 'timmervagg', tjaras: true },
+  timmer: { fin: 0.5, namn: 'Timmervägg', k: 'vagg', item: 'virke', n: 2, /* av virke, de kluvna stockarna (steg 10.2.70): 2 virke är 10 ved */ tim: 20 / 60, slit: 0.0005, isol: 0.7, storm: 0.6, brinner: 1, tek: 'timmervagg', farg: 0x8a5e34, ikon: 'timmervagg', tjaras: true, klina: 'lerklining' }, // klina: tekniken som lägger lera på insidan (steg 16.3.11)
   sten: { fin: 1, namn: 'Stenvägg', k: 'vagg', item: 'byggsten', n: 2, tim: 20 / 60, slit: 0.0001, isol: 0.85, storm: 0.3, tek: 'byggsten', farg: 0x61767a, ikon: 'stenvagg' }, // väggar av staplad sten (steg 10.10.7): varmare än timmer, brinner inte och slits en femtedel så fort
   stockvag: { namn: 'Stockväg', k: 'golv', item: 'virke', n: 1, tim: 10 / 60, slit: 1 / (50 * 24), brinner: 1, tek: 'stockvag', vag: true, farg: 0x8a6a3a, ikon: 'stockvag', tjaras: true }, // en väg (steg 7.3.7): utslitet efter ungefär 50 dygn (50 år i spelet)
   stenvag: { fin: 0.9, namn: 'Stenlagd väg', k: 'golv', item: 'byggsten', n: 1, tim: 10 / 60, slit: 1 / (250 * 24), tek: 'byggsten', vag: true, farg: 0x8a9c9e, ikon: 'stenvag' }, // stenbron (steg 10.10.6): brinner inte, och slits fem gånger långsammare än stockvägen (utslitet efter ungefär 250 dygn, 250 år i spelet)
@@ -58,7 +58,10 @@ export const MATERIAL: Record<string, Material> = {
   ho: { fin: 0.2, namn: 'Golv av hö', k: 'golv', item: 'torrgras', n: 1, tim: 5 / 60, slit: 0.002, brinner: 2, farg: 0xd2b866, ikon: 'hogolv' }, // äldre sparfiler: hö-golv läggs inte längre, slits till jordgolv
   lera: { fin: 0, namn: 'Lera', k: 'golv', n: 0, tim: 5 / 60, slit: 0, farg: 0x5c4630 }, // ett jordgolv som legat under vatten (steg 3.8.7, flod.ts): ingen sover där, och det blir jordgolv igen när det torkat
   oppning: { namn: 'Öppning', k: 'oppning', n: 0, tim: 0, slit: 0, farg: 0x7a5a3a },
-};
+};// den klinade väggen (steg 16.3.11, Byggsystemet: Väggarna): lera på insidan av en timmervägg, som klinas, slits och lagas för sig.
+// lera per väggruta, minuter arbete, hur väl den klinade väggen håller värmen och slitaget per timme (halvsliten efter ungefär 42 dygn)
+export const KLINA = balans('klina', { lera: 1, min: 5, isol: 0.8, slit: 0.0005 });
+
 
 // ---------- dörrarna (steg 2.2.16) ----------
 // Dörrarna kommer i nivåer: först en öppning, sedan en hängd hud, sist en riktig dörr (7.2.1). Varje sort är en rad: tekniken
@@ -216,7 +219,8 @@ export function insulation(s: State, r: Rum) {
     const b = g.at.get(i)!;
     if (b.k === 'oppning') { open += 1 - (dorrDef(b.dorr)?.tat ?? 0); continue; }
     if (b.k !== 'vagg') continue;
-    sum += (MATERIAL[b.m].isol ?? 0) * (0.5 + 0.5 * b.c); n++;
+    const M = MATERIAL[b.m], iso = M.isol ?? 0;
+    sum += (M.klina ? iso + (KLINA.isol - iso) * (b.kl ?? 0) : iso) * (0.5 + 0.5 * b.c); n++; // den klinade väggen håller värmen bättre (steg 16.3.11)
   }
   return Math.max(0, (n ? sum / n : 0) - BYGGNAD.oppningLacker * open);
 }

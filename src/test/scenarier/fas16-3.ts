@@ -230,3 +230,49 @@ SCENARIER.flygel = {
     ];
   },
 };
+
+SCENARIER.klining = {
+  text: 'Steg 16.3.11: den klinade väggen. Lera på insidan av en timmervägg klinas av den som kan Lerklining, på ungefär fem minuter, och rummet håller värmen bättre. Utan lera i förrådet gräver byn den. En klinad vägg tar eld trögare från en brinnande ruta inne än utifrån, klinan slits och klinas om med en lera, och en vägg som rasar tappar klinan',
+  kor: () => {
+    // ett rum i ett färdigt hus med minst tre hela timmerväggar
+    const timmerRum = (b: SIM.State) => { const g = SIM.gridOf(b); for (const r of g.rooms) { if (!r.tiles.length || !SIM.husById(b, r.hus)?.klar) continue; const w = r.walls.map(i => g.at.get(i)!).filter(x => x?.k === 'vagg' && x.m === 'timmer' && x.b >= 1 && x.c >= SIM.BYGG.laga); if (w.length >= 3) return { r, w }; } return undefined; };
+    const s = testBy(10, b => !!timmerRum(b)); klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000);
+    const { r: rum, w: vaggar } = timmerRum(s)!, h = SIM.husById(s, rum.hus)!;
+    const [v1, v2, v3] = vaggar;
+    const v = vuxna(s), p = v[0];
+    for (const q of v) q.tek = { ...q.tek, yxa: 1, timmervagg: 1, lerklining: q === p ? 1 : 0 };
+    // arbetstiden: den som kan tekniken och har leran i händerna
+    const isol0 = SIM.insulation(s, rum);
+    v1.kl = 0; SIM.touch(s);
+    const jobb = SIM.buildJob(s, p), annan = SIM.buildJob(s, v[1]);
+    let min = 0;
+    while (v1.kl !== 1 && min < 60) { SIM.workOn(s, p, v1, 60, SIM.KLINA.lera); min++; } // (leran i händerna läggs på när klinan är klar)
+    const vant = min * SIM.kunnighet(p.skill.hantverk), klar1 = v1.kl === 1;
+    const isol1 = SIM.insulation(s, SIM.gridOf(s).rooms.find(r => r.hus === h.id && r.tiles.length)!);
+    // utan lera: byn gräver den och klinar väggen
+    SIM.setAmount(s, 'lera', 0); v2.kl = 0; SIM.touch(s);
+    const fore = s.stat?.klinat ?? 0, vill = SIM.byggVantar(s, 'lera');
+    let grov = false;
+    for (let k = 0; k < 12 * 24 * 2 && (s.stat?.klinat ?? 0) === fore; k++) { SIM.step(s, 300); if (living(s).some(q => q.task?.act === 'lera')) grov = true; }
+    // elden: från en ruta under tak och utifrån
+    const inne = (b: SIM.Bit) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (b.y + dy) * SIM.W + b.x + dx).find(i => SIM.gridOf(s).tak[i] >= 0)!;
+    const ute = (b: SIM.Bit) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (b.y + dy) * SIM.W + b.x + dx).find(i => SIM.gridOf(s).tak[i] < 0 && !SIM.bitAt(s, i % SIM.W, Math.floor(i / SIM.W)))!;
+    v3.kl = 1; s.brand = undefined;
+    const u = SIM.BRAND.vagg[0] * 0.6, i3 = v3.y * SIM.W + v3.x, brinner = () => !!(s.brand as SIM.Brand | undefined)?.r.some(r => r[0] === i3);
+    SIM.tand(s, i3, 'gnista', u, undefined, inne(v3)); const tarInne = brinner(); s.brand = undefined;
+    SIM.tand(s, i3, 'gnista', u, undefined, ute(v3)); const tarUte = brinner(); s.brand = undefined;
+    // slitaget: under BYGG.laga klinas den om med en lera
+    v3.kl = SIM.BYGG.laga + 0.01; SIM.wearBuild(s, 0.02 / SIM.KLINA.slit + 1, 0);
+    const sliten = SIM.klinas(v3) && SIM.needOf(v3) === SIM.KLINA.lera && SIM.bitItem(v3) === 'lera';
+    SIM.rasar(s, v3);
+    return [
+      [`den som kan Lerklining tar klinjobbet (${jobb?.bit === v1 ? 'ja' : 'nej'}, med ${jobb?.item}), den som inte kan det tar det inte (${annan?.bit === v1 ? 'ja' : 'nej'})`, jobb?.bit === v1 && jobb.item === 'lera' && annan?.bit !== v1],
+      [`klinan är klar på ungefär fem minuter (${min} minuter, ${vant.toFixed(1)} vid full skicklighet)`, klar1 && vant >= 4 && vant <= 6.5],
+      [`rummet håller värmen bättre (${isol0.toFixed(3)} → ${isol1.toFixed(3)})`, isol1 > isol0],
+      [`utan lera vill förrådet ha den (${vill}), byn gräver (${grov ? 'ja' : 'nej'}) och väggen klinas (${v2.kl ?? '–'}, ${(s.stat?.klinat ?? 0) - fore} klinade)`, vill === SIM.KLINA.lera && grov && (s.stat?.klinat ?? 0) > fore && (v2.kl ?? 0) > 0.9], // (klinan slits redan under steget där den blev klar),
+      [`den klinade väggen tar eld utifrån (${tarUte ? 'ja' : 'nej'}) men inte från en ruta inne (${tarInne ? 'ja' : 'nej'}) när talet ligger mellan`, tarUte && !tarInne],
+      [`klinan slits under ${SIM.BYGG.laga} och klinas om med en lera (${sliten ? 'ja' : 'nej'})`, sliten],
+      [`en vägg som rasar tappar klinan (${v3.kl ?? 'ingen'})`, v3.kl === undefined && v3.klp === undefined && v3.klm === undefined],
+    ];
+  },
+};

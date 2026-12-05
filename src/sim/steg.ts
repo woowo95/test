@@ -108,8 +108,8 @@ import { JAKT, jaktBar, jaktFallt, jaktForsok, jaktKlar } from './jakt';
 import { NARINGBAL, bristSteg, frysFaktor, naringSjunker, skorbjugg, trottFaktor, type NaringVillkor } from './naring';
 import { stepByggnader } from './byggnader';
 import { BYN, sumOf } from './egendom';
-import { vaggRensa, husKlart, avail, takeForHouse, bitFri, buildJob, finishDorr, needOf, noteKom, siteOf, wearBuild, workOn } from './bygg';
-import { Bit, bitAt, bitsOf, husById, MATERIAL, bitById, blocked, freeNear, gridOf, roomAt, roofed, shelterOf } from './byggnad';
+import { vaggRensa, husKlart, avail, takeForHouse, bitFri, buildJob, finishDorr, needOf, bitItem, klinas, noteKom, siteOf, wearBuild, workOn } from './bygg';
+import { Bit, bitAt, bitsOf, husById, bitById, blocked, freeNear, gridOf, roomAt, roofed, shelterOf } from './byggnad';
 import { histParts, historikSteg, joinHist } from './historik';
 import { migrate } from './varld';
 import { besokSteg } from './vacktgast';
@@ -1210,7 +1210,7 @@ function arrive(s: State, p: Person, tk: Task, light: boolean) {
     } else { const e = eldById(s, tk.ref); if (e) addFuel(s, p, tk.carry, e); else giveBack(s, tk.carry, tk.tog); tk.carry = 0; p.task = undefined; }
   } else if (tk.act === 'bygga' && tk.phase === 'go' && tk.site) {
     // vid lagret: ta materialet och gå till bygget
-    const b = bitById(s, tk.ref), k = b && MATERIAL[b.m].item, har = (k && tk.items?.[k]) || 0, n = b ? needOf(b) - har : 0;
+    const b = bitById(s, tk.ref), k = b && bitItem(b), har = (k && tk.items?.[k]) || 0, n = b ? needOf(b) - har : 0;
     if (!b || !k || avail(s, k, p, b.hus, b) < n) avbryt(s, p); // det man redan bar läggs i lagret där man står
     else { // det som togs, inte mer, till det man redan har i händerna. Byggaren tar också till nästa bitar av samma material i
       // samma hus, så mycket hen orkar bära (steg 10.2.21 C), så att hen inte går till lagret för varje bit
@@ -1819,12 +1819,12 @@ function hemMedBordan(s: State, tk: Task) {
 function buildStep(s: State, p: Person, tk: Task, dtSec: number) {
   const b = bitById(s, tk.ref);
   if (!b) { tk.until = s.now; return; }
-  const k = MATERIAL[b.m].item;
+  const k = bitItem(b); // leran till klinan, annars bitens material (steg 16.3.11)
   // materialet ligger kvar i händerna medan man bygger och läggs i bygget när biten är klar (steg 3.6.5). Avbryts arbetet
   // bär man hem det som inte använts (taskStep: den som bär något går hem med det)
   // bara det som fattas läggs i bygget: har någon annan lagt material i väggen under tiden behåller man resten
   const har = (k && tk.items?.[k]) || 0, anv = Math.min(har, needOf(b));
-  const done = b.b >= 1 && b.lp === undefined && b.c >= 0.5;
+  const done = b.b >= 1 && b.lp === undefined && b.c >= 0.5 && !klinas(b);
   if (!done && bitFri(s, b) && needOf(b) - har <= 1e-9) { // (en stubbe, ett träd eller en eld i vägen: nästa bit, steg 13.10.28)
     if (!workOn(s, p, b, dtSec, anv)) return;
     if (anv) {
@@ -1847,7 +1847,7 @@ function buildStep(s: State, p: Person, tk: Task, dtSec: number) {
 function byggMer(s: State, b: Bit, k: string) {
   const andra = new Set(living(s).filter(q => q.task?.act === 'bygga').map(q => q.task!.ref));
   let n = 0;
-  for (const c of bitsOf(s)) if (c !== b && c.hus === b.hus && c.b < 1 && !c.forb && bitFri(s, c) && MATERIAL[c.m].item === k && !andra.has(c.id)) n += needOf(c);
+  for (const c of bitsOf(s)) if (c !== b && c.hus === b.hus && (c.b < 1 || klinas(c)) && !c.forb && bitFri(s, c) && bitItem(c) === k && !andra.has(c.id)) n += needOf(c);
   return n;
 }
 

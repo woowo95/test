@@ -1135,7 +1135,7 @@ function husRitning(x0: number, y0: number, w: number, h: number, dorr: { x: num
 }
 // biten b byter material till m och byggs om från början, hel; en öppning är klar direkt. forb = en förbättring (steg 7.2.10)
 export function bytMaterial(b: Bit, m: string, forb = true) {
-  b.m = m; b.k = MATERIAL[m].k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1;
+  b.m = m; b.k = MATERIAL[m].k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.kl = b.klp = b.klm = undefined;
   if (forb) b.forb = 1;
 }
 function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Person[]) {

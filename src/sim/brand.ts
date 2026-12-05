@@ -11,7 +11,7 @@ import { GANG } from './gang';
 import { brasorOf } from './brasor';
 import { hearthOf, heatAt } from './eld';
 import { rasar } from './bygg';
-import { Bit, MATERIAL, bitAt, bitsOf, blocked, dorrDef, touch, vagBort } from './byggnad';
+import { Bit, MATERIAL, bitAt, bitsOf, blocked, dorrDef, gridOf, touch, vagBort } from './byggnad';
 import { Station, stationAt, stationDef, stationerOf, taBort } from './stationer';
 import { ALDER, ageOf, alive, count, livet, living, log, byId } from './folk';
 import { Kroppsdel, kanGa, skada } from './halsa';
@@ -80,6 +80,7 @@ export const BRAND = balans('brand', {
   avMin: 0.3, // minuter att slita av sig plagget som brinner
   hjalpNara: 1.5, // så nära (rutor) man släcker den som brinner med händerna
   djurDor: 1, // ett tamdjur eller en höna på en ruta som brinner dör med den här takten (per timme, räknat per tid; steg 10.10.10)
+  klinad: 0.3, // en klinad vägg (steg 16.3.11) tar eld med så här mycket av sin vanliga antändning när elden kommer från en ruta under tak
   gnista: 0.0002, // (0,001 före steg 9.9.4: det brann i nästan varje by) // chansen per steg (5 minuter) att en gnista från en brinnande eld når marken, gånger eldstadens spread ...
   gnistaR: 2, // ... så här många rutor bort (slumpas)
   blixt: 0.5, // chansen att blixten slår ner nära byn när den slår ner (blixtNu i vader.ts) ...
@@ -171,7 +172,8 @@ const tingPaMarken = (s: State) => tingOf(s).filter(t => t.hos === undefined && 
 function bransleAv(s: State) {
   let saker: Set<number> | undefined;
   const g = groundOf(s);
-  return (i: number): [number, number, number] | undefined => {
+  // fran = rutan elden kommer från: en klinad vägg tar eld trögare när elden kommer inifrån, under tak (steg 16.3.11)
+  return (i: number, fran?: number): [number, number, number] | undefined => {
     const x = i % W, y = Math.floor(i / W);
     let f = 0, tim = 0, sl = Infinity;
     const lagg = (r: readonly number[], k = 1) => { if (r[0] * k > f) f = r[0] * k; if (r[1] > tim) tim = r[1]; if (r[2] < sl) sl = r[2]; };
@@ -179,7 +181,7 @@ function bransleAv(s: State) {
     if (fa) { if (grodaPa(fa, faltIndex(fa, x, y))) lagg(BRAND.groda); }
     else if (!v && isSoil(g.tiles[i]) && !g.built?.[i]) { const m = markslag(g, i); if (m !== 'bar') lagg(BRAND[m]); } // inte under ett golv eller en vägg
     const b = bitBrinner(v);
-    if (b) lagg(BRAND.vagg, b);
+    if (b) lagg(BRAND.vagg, b * (v!.kl && fran !== undefined && gridOf(s).tak[fran] >= 0 ? BRAND.klinad : 1));
     if (s.stationer?.length && stationBrinner(stationAt(s, x, y))) lagg(BRAND.sak);
     if (s.staket?.length && harStaket(s, i)) lagg(BRAND.sak); // staketet brinner som en station (steg 10.10.10)
     saker ??= new Set([...stacksOf(s).filter(st => st.n >= 1 && !SAKER[st.k]?.brinnerInte).map(st => st.y * W + st.x), ...tingPaMarken(s).map(t => Math.floor(t.y!) * W + Math.floor(t.x!))]);
@@ -261,8 +263,8 @@ export function brandLjus(s: State): readonly number[] {
 export const brinnande = (s: State): readonly BrandRuta[] => s.brand?.r ?? [];
 
 // ruta i tar eld (om den kan; u = talet som ska vara under antändningen): en ny brand eller en ruta till i den som pågår. Scenariot brand tänder också
-export function tand(s: State, i: number, kalla: Brand['kalla'], u: number, bransle = bransleAv(s)) {
-  const fu = bransle(i);
+export function tand(s: State, i: number, kalla: Brand['kalla'], u: number, bransle = bransleAv(s), fran?: number) {
+  const fu = bransle(i, fran);
   if (!fu || u >= fu[0]) return;
   let b = s.brand;
   if (!b) { b = s.brand = { t: s.now, x: i % W, y: Math.floor(i / W), kalla, r: [], ut: [], n: 0, trad: 0, vagg: 0, saker: 0, skadade: 0, slackt: 0 }; count(s, 'brand'); count(s, 'brand ' + kalla); forlustFore(s, 'brand'); }
@@ -359,7 +361,7 @@ export function brandSteg(s: State, dtSec: number) {
         kant = true;
         const u = hash(s.seed + 3851, slag, i * 9 + (dy + 1) * 3 + dx + 1);
         if (u >= c) continue; // antändningen är högst 1: slå bara upp det som brinner när det kan behövas
-        const fu = bransle(j);
+        const fu = bransle(j, i);
         if (fu && u < c * fu[0]) nya.push(j);
       }
       if (!kant) inre[i] = 1; // grannarna brinner eller har brunnit: rutan sprider aldrig mer
@@ -408,7 +410,7 @@ function gnistor(s: State, dtSec: number, dry: number) {
   const fran = (x: number, y: number, spread: number, salt: number) => {
     if (ur(s, salt, 3852) >= takt * spread) return;
     const R = BRAND.gnistaR, nx = x + Math.round((ur(s, salt, 3853) * 2 - 1) * R + fx), ny = y + Math.round((ur(s, salt, 3854) * 2 - 1) * R + fy);
-    if (inMap(nx, ny) && (nx !== x || ny !== y)) tand(s, ny * W + nx, 'gnista', ur(s, salt, 3855));
+    if (inMap(nx, ny) && (nx !== x || ny !== y)) tand(s, ny * W + nx, 'gnista', ur(s, salt, 3855), undefined, y * W + x);
   };
   if (s.fire.lit) { const e = eldPlats(s); fran(e.x, e.y, hearthOf(s.fire).spread, 0); }
   for (const f of brasorOf(s)) if (f.lit) fran(f.at!.x, f.at!.y, hearthOf(f).spread, f.id! + 1); // de andra lägereldarna gnistrar som den första (steg 4.5.6.8)

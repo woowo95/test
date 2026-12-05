@@ -40,6 +40,8 @@ function golvM(s: State, q?: Bit): string | undefined {
 const slag = (s: State, b?: Bit) => !b ? '.' : b.k === 'vagg' ? 'W' : b.k === 'oppning' ? (golvM(s, b) ? 'P' : 'O') : 'G';
 const cache = new Map<string, HTMLCanvasElement>(), formCache = new Map<string, HTMLCanvasElement | null>();
 const tex = new Map<string, PIXI.Texture>(), formTex = new Map<string, PIXI.Texture>();
+// pixeln (lx, ly) ligger på väggens sida mot ett golv (rummet): där syns klinan (steg 16.3.11, platshållare)
+const klinadSida = (n8: string, lx: number, ly: number) => (lx <= 5 && 'GP'.includes(n8[0])) || (lx >= 10 && 'GP'.includes(n8[1])) || (ly <= 5 && 'GP'.includes(n8[2])) || (ly >= 10 && 'GP'.includes(n8[3]));
 // bilden för rutan b: n8 = grannarnas slag runt om (vänster, höger, upp, ner, och hörnen uppe till vänster, uppe till höger,
 // nere till vänster, nere till höger), m8 = golvet hos dem
 function bild(s: State, b: Bit) {
@@ -51,7 +53,8 @@ function bild(s: State, b: Bit) {
   const hus = b.hus !== undefined ? housesOf(s).find(h => h.id === b.hus) : undefined;
   const klar = hus?.varKlar ?? hus?.klar, sg = klar !== undefined ? smutsGrad(s.now, klar) : 0, extra = egen === 'P' ? 1 : 0;
   const tj = egen === 'W' && (b.tj ?? 0) > s.now; // den tjärade väggen är mörkare (steg 13.5.1)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj}`;
+  const kl = egen === 'W' && b.kl ? (b.kl >= 0.5 ? 2 : 1) : 0; // den klinade väggen (steg 16.3.11): hel eller sliten
+  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -77,6 +80,7 @@ function bild(s: State, b: Bit) {
     }
     if (col && golv && sg) col = smutsigFarg(col, gx, gy, sg, 0, extra);
     if (col && !golv && tj) col = tjaradFarg(col);
+    if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#c9a878' : '#b8956a'; // platshållare: ljus lera på sidan mot rummet
     if (col) { g.fillStyle = col; g.fillRect(lx, ly, 1, 1); }
   }
   if (cache.size > 4000) { cache.clear(); formCache.clear(); for (const t of tex.values()) t.destroy(true); tex.clear(); for (const t of formTex.values()) t.destroy(true); formTex.clear(); }

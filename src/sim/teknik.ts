@@ -8,7 +8,7 @@ import { rnd } from './slump';
 import { amountOf, harTillHands, iHelaForradet, use } from './lager';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
-import { DORRAR, MATERIAL } from './byggnad';
+import { DORRAR, KLINA, MATERIAL } from './byggnad';
 import { tingOf } from './agande';
 import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
 import { balans } from './balans';
@@ -141,6 +141,8 @@ export const TEKNIK: Tek[] = [
     omr: ['jakt', 'slakta', 'hantverk'], krav: [], niva: 1, tid: 1, upptack: [{ slag: 'tid' }] },
   { id: 'timmervagg', rad: {rikedom:0.3,varme:0.35}, namn: 'Timmerhus', text: 'Stockar som huggs till och läggs på varandra till en vägg, och trä som läggs som golv.', effekt: 'Byn kan bygga hus att sova i, med väggar och golv av trä.',
     omr: ['ved', 'falla', 'hugga', 'hantverk'], krav: ['yxa'], niva: 2, tid: 2, upptack: [{ slag: 'tid' }] },
+  { id: 'lerklining', rad: {varme:0.05}, namn: 'Lerklining', text: 'Lera som kletas på insidan av timmerväggen och fyller springorna.', effekt: 'Den klinade väggen håller värmen bättre och tar inte eld lika lätt inifrån.',
+    omr: ['lera', 'bygga'], krav: ['timmervagg'], niva: 3, tid: 6, upptack: [{ slag: 'tid' }] }, // steg 16.3.11
   // stationerna och möblerna är tekniker som byn måste komma på innan de kan byggas (steg 2.2.11); tekniken har samma id
   // som stationen i STATIONER (stationer.ts) och receptet är stationens material
   { id: 'slaktbank', namn: 'Slaktbänk', text: 'En kluven stock på ben, där viltet slaktas och fisken rensas.', effekt: 'Viltet slaktas och fisken rensas bara vid slaktbänken, och en kniv ligger kvar vid den.',
@@ -322,6 +324,7 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
   if (st) return { av: st.av, verktyg: 'verktyg' in st && st.verktyg ? [st.verktyg] : [] };
   const forst = ur(varianter(id)[0]?.skaffa);
   if (forst) return forst;
+  if (Object.values(MATERIAL).some(d => d.klina === id)) return { av: { lera: KLINA.lera }, verktyg: [] }; // klinan på väggen (steg 16.3.11)
   const m = Object.values(MATERIAL).find(d => d.tek === id && d.item);
   return m?.item ? { av: { [m.item]: m.n }, verktyg: [] } : undefined;
 };

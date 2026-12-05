@@ -89,9 +89,9 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
 import { allows, amountOf, avbryt, carryKind, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf } from './lager';
-import { BYGG, avail, bedFor, buildJob, lacks, siteOf } from './bygg';
+import { BYGG, avail, bedFor, bitItem, buildJob, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
-import { MATERIAL, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
+import { bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
 import { FOR_SIG, arHem, fnOf, forSig, homeless, husIText, samlingRum, varmareInne } from './byggnader';
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
@@ -597,8 +597,8 @@ export function arbetsTimme(s: State) {
   // har sitt material framme eller kan få det ur förrådet; ett hus som byggs upp på en ny plats lagas inte (steg 9.4.6)
   const rutor = new Map<number, number>();
   for (const b of bitsOf(s)) {
-    if (b.hus === undefined || !(b.b < 1 || b.c < BYGG.laga) || husById(s, b.hus)?.flyttas !== undefined) continue;
-    const item = MATERIAL[b.m].item;
+    if (b.hus === undefined || !(b.b < 1 || b.c < BYGG.laga || klinas(b)) || husById(s, b.hus)?.flyttas !== undefined) continue;
+    const item = bitItem(b);
     if (lacks(b) && item && amountOf(s, item) < 1) continue;
     rutor.set(b.hus, (rutor.get(b.hus) ?? 0) + 1);
   }
@@ -1555,6 +1555,12 @@ function building(s: State, p: Person, v: Val, job: NonNullable<ReturnType<typeo
     const act = k ? stamTill(s, k) : 'hugga'; // saknar bygget virke klyvs det ur stammen på tomten (steg 13.10.26)
     set(v, act, act === 'klyva' ? `Klyver virke ur ett fällt träd inne i ${hus}.` : `Hugger ett fällt träd inne i ${hus}.`);
     v.ref = job.hugg; v.tool = 'yxa'; v.spot = k ? { x: k.x + 0.3, y: k.y + 0.2 } : { x: b.x + 0.5, y: b.y + 0.5 };
+    return;
+  }
+  if (klinas(b)) { // leran läggs på insidan av en timmervägg (steg 16.3.11)
+    set(v, 'bygga', `Klinar en vägg i ${hus} med lera.`); v.tool = 'klina'; v.ref = b.id;
+    v.dur = (VAL.byggMin + rnd(s, 'val', p) * VAL.byggSpann) * MIN * VAL.pass;
+    const site = siteOf(s, b); v.spot = job.need > 0 ? fetchSpot(s, 'lera', p, () => avail(s, 'lera', p, b.hus, b)) : site; if (job.need > 0) v.site = site;
     return;
   }
   set(v, 'bygga', job.repair ? (b.k === 'golv' ? `Golvet i ${hus} är slitet och behöver lagas.` : `En vägg i ${hus} är sliten och behöver lagas.`) : `${b.k === 'golv' ? 'Lägger golv i' : 'Bygger på'} ${hus}. ${homeless(s) > 0 && hh && arHem(hh) ? 'Alla har inte en sovplats under tak.' : ''}`.trim());

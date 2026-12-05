@@ -5,7 +5,7 @@ import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log } from './folk';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
-import { bitAt, vagBort, Bit, DORRAR, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
+import { bitAt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
 import { groundOf, nyttVatten } from './mark';
 import { kunnighet } from './ekonomi';
@@ -144,17 +144,18 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (s.flod && iVattnetNu(s, b.y * W + b.x)) continue; // där vattnet står byggs och lagas inget förrän det sjunkit undan (flod.ts)
     if (taken.has(b.id) || b.k === 'oppning' || !bitFri(s, b)) continue;
     { const st = stationAt(s, b.x, b.y); if (st && (st.flytt || st.isar)) continue; } // en station som ska bäras undan står kvar på rutan (steg 16.1.159)
-    const M = MATERIAL[b.m], repair = b.b >= 1;
-    if (repair && b.c >= BYGG.laga) continue;
+    const M = MATERIAL[b.m], repair = b.b >= 1, kli = klinas(b), item = bitItem(b);
+    if (repair && b.c >= BYGG.laga && !kli) continue;
     if (M.tek && !knows(p, M.tek)) continue;
+    if (kli && !knows(p, M.klina!)) continue; // klinan läggs av den som kan tekniken (steg 16.3.11)
     const need = needOf(b), tro = husTro(s, b.hus);
     // trons hus (steg 10.3.19): bara de troende bygger, och en bit vars material kyrkan inte äger väntar (det hämtas inte)
-    if (tro !== undefined && (p.tro !== tro || need > 0 && avail(s, M.item!, p, b.hus, b) < need)) continue;
+    if (tro !== undefined && (p.tro !== tro || need > 0 && avail(s, item!, p, b.hus, b) < need)) continue;
     // omtanken (steg 10.5.2): man bygger hellre på det egna och en väns hus än på en oväns; byns hus efter omtanken om byn
     const om = omtankeOm(s, p, tro !== undefined ? kyrkaId(tro) : b.hus !== undefined ? husById(s, b.hus)?.ag : undefined);
     if (om <= 0) continue;
     const sc = ((repair ? 0 : b.k === 'golv' ? (M.item ? BYGG.prioTra : BYGG.prioJord) : BYGG.prioVagg) + Math.hypot(b.x - p.x, b.y - p.y)) / om;
-    if (sc < bs) { bs = sc; best = { bit: b, repair, item: M.item, need, missing: need > 0 && avail(s, M.item!, p, b.hus, b) < need }; }
+    if (sc < bs) { bs = sc; best = { bit: b, repair, item, need, missing: need > 0 && avail(s, item!, p, b.hus, b) < need }; }
   }
   return best;
 }
@@ -166,6 +167,7 @@ export const bitFri = (s: State, b: Bit) => b.b >= 1 || !(treeOn(s, b) || stubbe
 // material som fattas på bygget eller lagningen
 export function needOf(b: Bit) {
   const M = MATERIAL[b.m];
+  if (klinas(b)) return Math.max(0, KLINA.lera - (b.klm ?? 0));
   if (!M.item) return 0;
   return Math.max(0, b.b >= 1 ? lagKostnad(M) - (b.lm ?? 0) : M.n - b.mat);
 }
@@ -181,7 +183,22 @@ export function siteOf(s: State, b: Bit) {
 }
 const inHus = (h: Hus | undefined, o: { x: number; y: number }) => h && inneIHus(h, o.x, o.y) ? 1 : 0;
 // lägg material på bygget
-export function deliver(b: Bit, n: number, repair: boolean) { if (repair) b.lm = (b.lm ?? 0) + n; else b.mat += n; }
+export function deliver(b: Bit, n: number, repair: boolean) { if (klinas(b)) b.klm = (b.klm ?? 0) + n; else if (repair) b.lm = (b.lm ?? 0) + n; else b.mat += n; }
+// den klinade väggen (steg 16.3.11): en färdig och hel vägg vars material klinas och vars klina är planerad (kl = 0) eller sliten
+export const klinas = (b: Bit) => b.b >= 1 && b.c >= BYGG.laga && !!MATERIAL[b.m].klina && b.kl !== undefined && b.kl < BYGG.laga;
+// det som bärs till biten: leran till klinan, annars väggens eller golvets material
+export const bitItem = (b: Bit) => klinas(b) ? 'lera' : MATERIAL[b.m].item;
+// det bitarna väntar på av ett material (förrådsmålet för leran, steg 16.3.11): det som fattas i varje obyggd bit av det materialet,
+// och för lera det som fattas i varje vägg som klinas
+export function byggVantar(s: State, k: string) {
+  let n = 0;
+  for (const b of bitsOf(s)) {
+    if (klinas(b)) { if (k === 'lera') n += Math.max(0, KLINA.lera - (b.klm ?? 0)); continue; }
+    const M = MATERIAL[b.m];
+    if (b.b < 1 && M.item === k) n += Math.max(0, M.n - b.mat);
+  }
+  return n;
+}
 // ---------- var materialet kom ifrån ----------
 // Varje hus minns var materialet till det kom ifrån, så att det kan visas när man trycker på huset. Nycklarna är
 // `hur:vem:slag`: byn (byns förråd), eget (byggarens), familj (familjens, som man får ta), gava (skänkt av vem),
@@ -199,8 +216,16 @@ export function komOf(h: Hus) {
 // en stunds arbete på en ruta. Ger true när rutan är klar
 // har = materialet som byggaren håller i händerna (steg 3.6.5): det läggs i bygget först när biten är klar
 export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
-  const M = MATERIAL[b.m], repair = b.b >= 1;
-  const rate = dtSec / HOUR_S / (M.tim || 0.01) * kunnighet(p.skill.hantverk) * (ageOf(p, s.now) < ALDER.byggFullt ? BYGG.ungFart : 1);
+  const M = MATERIAL[b.m], repair = b.b >= 1, fart = kunnighet(p.skill.hantverk) * (ageOf(p, s.now) < ALDER.byggFullt ? BYGG.ungFart : 1);
+  const rate = dtSec / HOUR_S / (M.tim || 0.01) * fart;
+  if (klinas(b)) { // leran läggs på insidan av väggen (steg 16.3.11)
+    if ((b.klm ?? 0) + har < KLINA.lera - 1e-9) return false;
+    b.klp = (b.klp ?? 0) + dtSec / HOUR_S / (KLINA.min / 60) * fart;
+    if (b.klp < 1) return false;
+    deliver(b, har, true);
+    b.kl = 1; b.klp = b.klm = b.forb = undefined; count(s, 'klinat'); touch(s);
+    return true;
+  }
   if (repair) {
     if (M.item && (b.lm ?? 0) + har < lagKostnad(M) - 1e-9) return false;
     b.lp = (b.lp ?? 0) + rate * BYGG.lagFart;
@@ -319,7 +344,7 @@ function slutUt(s: State, h: Hus, p: Person) {
       if (!b) continue;
       gamla.push({ ...b });
       const M = MATERIAL[m];
-      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
+      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
     }
     const bygga = ut.oppnas.some(([, , m]) => m !== 'oppning');
     ut.oppnas = [];
@@ -361,6 +386,7 @@ function clearTile(s: State, b: Bit) {
 export function wearBuild(s: State, hours: number, ai: number) {
   for (const b of bitsOf(s)) {
     const M = MATERIAL[b.m];
+    if (b.b >= 1 && b.kl) b.kl = Math.max(0, b.kl - KLINA.slit * hours); // klinan sitter inne och slits utan väder (steg 16.3.11)
     if (b.b < 1 || !M.slit) continue;
     b.c -= M.slit * hours * tjarFaktor(s, b.tj) * (iIstiden(ai) ? ARSTID.slitIstid : 1) * (b.k === 'vagg' ? vaderSlit(s) * (s.flod && iVattnetNu(s, b.y * W + b.x) ? FLOD.vaggSlit : 1) : 1); // väggarna slits mer i regnet och snön (steg 2.11.2) och i en översvämnings vatten (steg 3.8.7, flod.ts)
     if (b.c > 0) continue;
@@ -379,7 +405,7 @@ export function rasar(s: State, b: Bit) {
   const h = husById(s, b.hus);
   if (h && MATERIAL[b.m].item) glomKom(h, MATERIAL[b.m].item!, b.mat);
   if (b.k === 'vagg') b.m = VAGGVAL.f(s, h) ?? b.m; // väggen byggs upp i det material byn valt (steg 10.10.7)
-  b.b = 0; b.mat = 0; b.c = 1; b.lp = b.lm = undefined; count(s, 'rasat');
+  b.b = 0; b.mat = 0; b.c = 1; b.lp = b.lm = b.kl = b.klp = b.klm = undefined; count(s, 'rasat');
   if (h) { if (h.klar !== undefined) ambete(s, 'byggmastare', 'husRasade', living(s), undefined, husFalt(h.namn).hus); h.varKlar ??= h.klar; h.klar = undefined; } // byggmästarens ämbete (steg 15.4.9)
   return h;
 }
