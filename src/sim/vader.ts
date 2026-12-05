@@ -56,6 +56,7 @@ export const VADER = balans('vader', {
   regnEld: 0.5, // en eld ute brinner så här mycket fortare i det kraftigaste regnet
   fuktRegn: 0.2, // markens fukt stiger så här mycket per timme i det kraftigaste regnet ...
   fuktTorkar: 0.006, // ... och sjunker så här mycket per timme (mer när det är varmt)
+  leraFran: 0.5, // över så här mycket fukt i marken blir den bara stigen lerig (leraPaMarken, steg 16.3.23)
   torrFukt: 0.05, // under så här mycket fukt är marken torr, och torrheten (timmar, torrTim) stiger en per timme ...
   torrBlot: 12, // ... och sjunker så här många per timme när marken är blöt (en skur fuktar inte skogen hela vägen ner) ...
   torrMax: 240, // ... men blir aldrig mer än så här många timmar (eldsvådorna i brand.ts, steg 3.8.5)
@@ -195,6 +196,9 @@ export const vaxtFaktor = (s: State) => VADER.vaxtTorr + (VADER.vaxtBlot - VADER
 export const vaderSlit = (s: State) => { const v = vaderNu(s); return 1 + v.nb * (v.sno ? VADER.slitSno : VADER.slitRegn); };
 // hur mycket snö som ligger på marken (0 till 1)
 export const snoPaMarken = (s: State) => s.vader?.sno ?? 0;
+// hur lerig den bara jorden är (0 till 1, steg 16.3.23): markens fukt över VADER.leraFran, gånger den del av marken som inte
+// ligger under snö, och ingen lera när det fryser
+export const leraPaMarken = (s: State) => temperature(s) < 0 ? 0 : clamp(((s.vader?.fukt ?? 0.5) - VADER.leraFran) / (1 - VADER.leraFran), 0, 1) * (1 - snoPaMarken(s));
 // hur torr marken är, i timmar: en per torr timme, mindre när det regnat (eldsvådorna, brand.ts)
 export const torrTim = (s: State) => s.vader?.torr ?? 0;
 // slår blixten ner den här timmen? (loggen här och elden den kan tända, brand.ts)

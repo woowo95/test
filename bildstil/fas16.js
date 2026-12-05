@@ -591,4 +591,14 @@
   VAL.push({ id: 'f16_aldras', namn: 'Husen åldras', typ: 'janej', slag: [], vad: 'Steg 16.3.22: timret mörknar i tre steg, efter 7, 21 och 56 år i spelet. En vägg som lagats eller byggts upp igen är ljus tills den åldrats.', versioner: [
     { text: 'Från vänster: ny vägg, efter 7, 21 och 56 år. Mitt i den äldsta sitter en ljus lagad bit.', w: W, h: H, rita: aldrad },
   ] });
+  // den leriga stigen (steg 16.3.23): en bar stig genom gräset när marken är blöt, mörkare jord och pölar
+  const lerYta = (f) => yta((x, y) => { const s = y >= 9 && y <= 22; if (!s) return h(x, y, 3) < 0.2 ? '#4f5a1e' : '#647025'; return f(x, y) ?? (h(x, y, 5) < 0.12 ? '#3f2415' : '#4a3a2a'); });
+  const lerPolar = lerYta((x, y) => { for (const [cx, cy, r] of [[7, 14, 3.2], [19, 18, 2.6], [26, 12, 2.2]]) { const d = Math.hypot((x - cx) / 1.6, y - cy); if (d <= r) return d > r - 0.8 ? '#4a5a5e' : '#61767a'; } return undefined; });
+  const lerHjul = lerYta((x, y) => (y === 12 || y === 13 || y === 18 || y === 19) ? (h(x >> 2, y, 6) < 0.5 ? '#61767a' : '#2a2018') : undefined);
+  const lerSpar = lerYta((x, y) => { const k = x % 7, rad = Math.floor(x / 7) % 2 ? 13 : 17; if (k >= 1 && k <= 3 && y >= rad && y <= rad + 2) return k === 2 && y === rad + 1 ? '#72878a' : '#2a2018'; return h(x >> 1, y >> 1, 9) < 0.15 ? '#61767a' : undefined; });
+  VAL.push({ id: 'f16_lerstig', namn: 'Den leriga stigen', typ: 'tre', slag: [], vad: 'Steg 16.3.23: när marken är blöt blir den bara stigen lerig och man går långsammare där. En färdig väg bromsar inte, varken i leran eller i snön.', versioner: [
+    { text: 'Pölar: mörk jord med grå vattenpölar längs stigen.', w: W, h: H, rita: lerPolar },
+    { text: 'Hjulspår: två fåror i leran med vatten i.', w: W, h: H, rita: lerHjul },
+    { text: 'Fotspår: trampade spår i leran, och små pölar.', w: W, h: H, rita: lerSpar },
+  ] });
 })();

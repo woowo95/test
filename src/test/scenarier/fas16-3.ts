@@ -628,3 +628,36 @@ SCENARIER.malapryd = {
     ];
   },
 };
+
+SCENARIER.lerstig = {
+  text: 'Steg 16.3.23: i regn går man långsammare på en bar stig än på en väg bredvid, i snö bromsar inte vägen, under snö och i frost finns ingen lera, och leran är borta när marken torkat',
+  kor: () => {
+    const s = SIM.createState(4, START), p = living(s)[0], g = SIM.groundOf(s), { DAY, HOUR } = SIM;
+    // en bar stig (A) och en stockväg bredvid (B), ute på jorden
+    let a = -1;
+    for (let i = SIM.W * 5; i < g.tiles.length - SIM.W * 5 && a < 0; i++) { const x = i % SIM.W, y = Math.floor(i / SIM.W), j = i + SIM.W; if (x > 2 && x < SIM.W - 3 && SIM.isSoil(g.tiles[i]) && SIM.isSoil(g.tiles[j]) && !SIM.bitAt(s, x, y) && !SIM.bitAt(s, x, y + 1) && !SIM.roofed(s, x + 0.5, y + 0.5) && Math.hypot(x - p.x, y - p.y) > 3) a = i; }
+    const ax = a % SIM.W, ay = Math.floor(a / SIM.W);
+    g.cover[a] = 0; g.trees[a] = 0;
+    SIM.bitsOf(s).push({ id: s.nextBit!++, x: ax, y: ay + 1, k: 'golv', m: 'stockvag', b: 1, mat: 1, c: 1 }); SIM.touch(s); SIM.gridOf(s);
+    const rad = (x: number, y: number, k: string) => { p.x = x + 0.5; p.y = y + 0.5; return 1 + (SIM.gangDelar(s, p).delar.find(d => d.k === k)?.v ?? 0); };
+    while (SIM.temperature(s) < 8) s.now += DAY / 12; // varmt
+    s.vader = { fukt: 1, sno: 0 };
+    const stigRegn = rad(ax, ay, 'lera'), vagRegn = rad(ax, ay + 1, 'lera'), lera = SIM.leraPaMarken(s);
+    s.vader = { fukt: 1, sno: 1 };
+    const stigSno = rad(ax, ay, 'sno'), vagSno = rad(ax, ay + 1, 'sno'), leraSno = SIM.leraPaMarken(s);
+    let frost = -1;
+    for (let k = 0; k < 24 * 12 && frost < 0; k++) { s.now += DAY / 24; if (SIM.temperature(s) < 0) { s.vader = { fukt: 1, sno: 0 }; frost = SIM.leraPaMarken(s); } }
+    // marken torkar: från blöt jord i varmt torrt väder
+    while (SIM.temperature(s) < 8 || SIM.vaderNu(s).nb > 0) s.now += HOUR;
+    s.vader = { fukt: 1, sno: 0 };
+    let tim = 0;
+    for (; tim < 24 * 10 && SIM.leraPaMarken(s) > 0; tim++) { s.now += HOUR; SIM.stepVader(s, 1); }
+    return [
+      [`i regn är den bara stigen lerig (${lera.toFixed(2)}) och man går långsammare där (${stigRegn.toFixed(3)}) än på vägen bredvid (${vagRegn.toFixed(3)})`, lera > 0.9 && stigRegn < vagRegn && vagRegn === 1],
+      [`i snö bromsar snön på stigen (${stigSno.toFixed(3)}) men inte på vägen (${vagSno.toFixed(3)})`, stigSno < 1 && vagSno === 1],
+      [`under snö finns ingen lera (${leraSno})`, leraSno === 0],
+      [`i frost finns ingen lera (${frost === -1 ? 'ingen frost hittad' : frost})`, frost === 0],
+      [`leran är borta när marken torkat (efter ${tim} timmar, ${(tim / 24).toFixed(1)} dygn)`, SIM.leraPaMarken(s) === 0 && tim < 24 * 10],
+    ];
+  },
+};

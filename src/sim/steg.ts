@@ -46,7 +46,7 @@ import { stepTorka } from './torka';
 import { stepFlod } from './flod';
 import { tornadoSteg } from './tornado';
 import { fallTanke, plantaSatt, plantaUppgravd, skogFoljdTimme, vindfallen } from './skogsvard';
-import { askaSteg, brandHetta, blixtTimme, brandSteg, snoSmalt, brinnerSteg, hjalpaKlar, slackaFram, slackaFylld, slackaSigKlar, slackaSteg } from './brand';
+import { askaSteg, brandHetta, blixtTimme, brandSteg, brinnerSteg, hjalpaKlar, slackaFram, slackaFylld, slackaSigKlar, slackaSteg } from './brand';
 import { berattelse, loggBer, stepBerattelser } from './berattelser';
 import { UTBROTT_ACTS, moodOf, stepHumor, utbrottKlar } from './humor';
 import { glomRykten, handelseKrok, stepRykten } from './rykten';
@@ -92,7 +92,7 @@ import { ACTS, toolRow } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
 import { FOREST, findPath, wear } from './vag';
-import { barKropp, gangVakt, kroppFart, rutFart, smidig, snoFart } from './gang';
+import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart } from './gang';
 import { facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
@@ -1099,14 +1099,14 @@ function walk(s: State, p: Person, tk: Task, left: number) {
   }
   const off = sida(p, 0.18), fart = kroppFart(p, s.now, barKropp(tk)), t0 = s.now; // åldern, skadorna, yrseln, att kravla och att bära någon, också en död på väg till graven (gångfartens register, gang.ts)
   let budget = fart * left;
-  const sm = smidig(p, s.now), snoF = snoFart(s, p), fo = fordonI(s, tk); // snön på marken (steg 7.7.3), och kälken i bördan (steg 10.10.2)
+  const sm = smidig(p, s.now), snoF = snoFart(s, p), lera = leraFor(s, p), fo = fordonI(s, tk); // snön på marken (steg 7.7.3), leran (steg 16.3.23), och kälken i bördan (steg 10.10.2)
   const klocka = () => t0 + (fart * left - budget) / fart * SEC;
   if (budget <= 0) return { used: left, framme: false };
   // punkt för punkt längs vägen (var och en lite vid sidan av) och sist till målet. Marken nöts där man går
   for (;;) {
     const sist = !tk.path?.length, i = sist ? 0 : tk.path![0];
     const wx = sist ? tk.mx ?? tk.tx : (i % W) + 0.5 + off, wy = sist ? tk.my ?? tk.ty : Math.floor(i / W) + 0.5 - off;
-    const ci = tileOf(p.x, p.y), sp = rutFart(p, g, ci, sm) * morkFart(s, p) * (snoF < 1 && !roofed(s, p.x, p.y) ? 1 - (1 - snoF) * (1 - snoSmalt(s, p.x, p.y)) : 1) * (fo ? fartI(s, fo, p.x, p.y) : 1); // i totalmörker går man långsammare (ljus.ts), och ute i snön utom där den smält runt en eld (steg 10.2.51, som snoPaRutan i gang.ts); kälken på barmark (fordon.ts)
+    const ci = tileOf(p.x, p.y), sp = rutFart(p, g, ci, sm) * morkFart(s, p) * (g.vag?.[ci] ? 1 : vaderFart(s, ci, snoF, lera)) * (fo ? fartI(s, fo, p.x, p.y) : 1); // i totalmörker går man långsammare (ljus.ts), och ute i snön och leran utom på en färdig väg (vaderFart i gang.ts, steg 16.3.23); kälken på barmark (fordon.ts)
     if (gangVakt.lyss) gangVakt.lyss(s, p, fart * sp, morkFart(s, p) < 1); // vakten i testerna (steg 9.2.101)
     const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy), can = budget * sp;
     wear(g, ci, MARK.nott * STEG.markNot * Math.min(d, can));

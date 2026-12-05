@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { eldSkuggor } from './eldskugga';
-import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, vaderNu, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats } from '../sim';
+import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, leraPaMarken, vaderNu, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats } from '../sim';
 import { s, ui } from './lage';
 import { posOf } from './manniskor';
 import { gaster } from './gaster';
@@ -79,8 +79,8 @@ export function drawTerrain(force = false, alla = force) {
   const is = isNiva();
   const vat = (s.sjoTorr?.v ?? -1) * 4 + (s.flod?.niva ?? 0); // torkan och översvämningen: vattnet som det är nu (steg 3.8.2, 3.8.3)
   const ask = s.aska?.length ? s.aska.length * 1000 + Math.floor(s.now / (6 * HOUR)) % 1000 : 0; // det svarta efter en eldsvåda bleknar (steg 3.8.5)
-  const mt = markTid(), sno = snoNu();
-  const nyckel = `${s.seed}|${mt.ny}|${mt.frac}|${sno}|${is}|${vat}|${ask}`;
+  const mt = markTid(), sno = snoNu(), lera = Math.ceil(leraPaMarken(s) * 3); // den leriga stigen i tre steg (steg 16.3.23)
+  const nyckel = `${s.seed}|${mt.ny}|${mt.frac}|${sno}|${is}|${vat}|${ask}|${lera}`;
   // träden ritas om när löven kan byta, var annan timme (datorns tid) inom ett dygn från ett skifte
   const k = kalender(s), nara = s.now - k.start < DAY || k.slut - s.now < DAY;
   const tNyckel = `${ai}|${sno}|${nara ? Math.floor(s.now / (2 * HOUR)) : ''}|${(s.hamlade ?? []).map(h => h.i).join(',')}`; // och när en björk hamlas (steg 9.8.16)
@@ -91,7 +91,7 @@ export function drawTerrain(force = false, alla = force) {
     let svart: Map<number, number> | undefined;
     for (const [i, t] of s.aska ?? []) (svart ??= new Map()).set(i, Math.max(0, 0.75 * (1 - (s.now - t) / (BRAND.svart * DAY))));
     const ang = angRutorAv(); // slåtterängen ritas tätt med högt gräs (steg 13.7.4)
-    stallMark({ W, H, tiles: g.tiles, cover: g.cover, trees: g.trees, vatten: T.Vatten, sand: T.Sand, sten: T.Sten, lera: T.Lera, jord, ang: ang.r, hog: HIGH, myr: myrOf(s.seed), myrVatten: !!g.myrVatten }, mt, sno, is, `${s.seed}|${vat}|${ang.k}|${!!g.myrVatten}`, svart);
+    stallMark({ W, H, tiles: g.tiles, cover: g.cover, trees: g.trees, vatten: T.Vatten, sand: T.Sand, sten: T.Sten, lera: T.Lera, jord, ang: ang.r, hog: HIGH, myr: myrOf(s.seed), myrVatten: !!g.myrVatten }, mt, sno, is, `${s.seed}|${vat}|${ang.k}|${!!g.myrVatten}`, svart, lera);
     ritaTrad(g, sno, alla ? Infinity : TRAD_MS, synR);
   } else fortsattTrad(TRAD_MS);
   ritaMark(6, alla, syn);

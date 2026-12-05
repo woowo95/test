@@ -44,7 +44,7 @@ export interface MarkIn {
 // tidsålder har en del av marken ny tid och resten den förra, fläck för fläck, frac = hur mycket som bytt); sno = hur mycket
 // snö som ligger (0–1, vädret); is: 0 öppet vatten, 1 tunn is, 2 tjock is
 export interface MarkTid { ny: number; gammal: number; frac: number }
-let IN: MarkIn, W = 0, H = 0, tid = 2, is = 0, MT: MarkTid = { ny: 2, gammal: 2, frac: 1 }, SNO = 0;
+let IN: MarkIn, W = 0, H = 0, tid = 2, is = 0, MT: MarkTid = { ny: 2, gammal: 2, frac: 1 }, SNO = 0, STIGLERA = 0;
 let SD = new Float32Array(0), FD = new Float32Array(0), NOTT = new Float32Array(0), TRAD = new Uint8Array(0), ASKA = new Float32Array(0);
 const SDMAX = 3;
 // avståndet i rutor till kanten av det inne() säger, med tecken: över 0 inne, under 0 ute (högst SDMAX)
@@ -166,6 +166,8 @@ function punkt(x: number, y: number): number {
       // mitt på stigen, där man går mest, är jorden smutsigare: fler korn ett steg mörkare (steg 5.1.7.3)
       const q = hash(x, y, 562), mitt = p > 0.92 && hash(x >> 1, y, 563) < 0.14;
       c = q < 0.1 || mitt ? JORD + 1 : q > 0.93 ? JORD + 3 : flack(x, y, 9, 562, 0.68) ? JORD + 3 : JORD + 2;
+      // den leriga stigen (steg 16.3.23, platshållare): mörkare jord och pölar, fler ju blötare (STIGLERA är 0–3)
+      if (STIGLERA) { c = flack(x, y, 5, 564, 0.8 - 0.05 * STIGLERA) ? (hash(x, y, 565) < 0.15 ? SKIFFER + 3 : SKIFFER + 2) : q < 0.1 * STIGLERA || mitt ? JORD : JORD + 1; }
     } else if (p > 0.55) c = JORD + 1; // en mörkare rand av nött gräs längs kanten
     else if (kantE(x, y) > -28) { // skogskanten i steg (version 1): skogsmark, fläckar av mörkt gräs, mörkt gräs, fläckar i gräset
       const e = kantE(x, y);
@@ -352,13 +354,13 @@ let sig = new Int32Array(0);
 const smutsiga = new Set<number>();
 // en rutas utseende i ett tal: sorten, hur nött, om det står träd och hur svart efter en brand
 const rutSig = (i: number, a: number) => IN.tiles[i] | Math.min(15, Math.floor((1 - IN.cover[i]) * 16)) << 4 | (IN.trees[i] >= 0.5 ? 1 : 0) << 8 | Math.min(15, Math.ceil(a * 15)) << 9 | (IN.ang?.[i] && IN.cover[i] >= (IN.hog ?? 1) ? 1 : 0) << 13; // och ängens höga gräs (steg 13.7.4)
-// in: kartan nu; mt: tidsåldern och övergången; sno: snön (0–1); glob: det som ändrar hela marken (byn, vattnet); aska:
+// in: kartan nu; mt: tidsåldern och övergången; sno: snön (0–1); lera: den leriga stigen i steg 0–3 (steg 16.3.23); glob: det som ändrar hela marken (byn, vattnet); aska:
 // rutan -> hur svart (0–1)
-export function stallMark(inp: MarkIn, mt: MarkTid, sno: number, nyIs: number, glob: string, aska: Map<number, number> | undefined) {
+export function stallMark(inp: MarkIn, mt: MarkTid, sno: number, nyIs: number, glob: string, aska: Map<number, number> | undefined, lera = 0) {
   IN = inp;
-  const g = `${inp.W}|${inp.H}|${mt.ny}|${mt.gammal}|${mt.frac}|${sno}|${nyIs}|${glob}`;
+  const g = `${inp.W}|${inp.H}|${mt.ny}|${mt.gammal}|${mt.frac}|${sno}|${nyIs}|${glob}|${lera}`;
   if (g !== nyckel) {
-    nyckel = g; W = inp.W; H = inp.H; MT = mt; SNO = sno; is = nyIs;
+    nyckel = g; W = inp.W; H = inp.H; MT = mt; SNO = sno; is = nyIs; STIGLERA = lera;
     bw = Math.ceil(W / BIT); bh = Math.ceil(H / BIT);
     raknaSD(); animBort();
     NOTT = new Float32Array(W * H); TRAD = new Uint8Array(W * H); ASKA = new Float32Array(W * H); sig = new Int32Array(W * H);
