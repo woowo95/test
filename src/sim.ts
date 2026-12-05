@@ -125,6 +125,7 @@ export * from './sim/halsonotiser';
 export * from './sim/naring';
 export * from './sim/vag';
 export * from './sim/gang';
+export * from './sim/vagnytta';
 export * from './sim/skog';
 export * from './sim/fynd';
 export * from './sim/kunskap';

@@ -661,3 +661,43 @@ SCENARIER.lerstig = {
     ];
   },
 };
+
+SCENARIER.vagtid = {
+  text: 'Steg 16.3.24: den som går på en bar stig i regn och snö lägger nytta på rutorna, den som går där i torrt väder ingen; på en väg läggs den tid vägen sparar; nyttan halveras på halvDygn; minnet är detsamma efter att byn sparats och lästs',
+  kor: () => {
+    const s = SIM.createState(4, START), p = living(s)[0], g = SIM.groundOf(s), { DAY, VAGNYTTA, nyttaNu } = SIM;
+    // två rader med sex jordrutor: den övre en bar stig, den undre en stockväg (båda på bar jord), gräs runt om
+    const fri = (i: number) => SIM.isSoil(g.tiles[i]) && !g.myr?.[i] && !SIM.bitAt(s, i % SIM.W, Math.floor(i / SIM.W)) && !SIM.roofed(s, i % SIM.W + 0.5, Math.floor(i / SIM.W) + 0.5);
+    let a = -1;
+    for (let i = SIM.W * 5; i < g.tiles.length - SIM.W * 6 && a < 0; i++) { const x = i % SIM.W; if (x > 2 && x < SIM.W - 9 && [0, 1, 2, 3, 4, 5].every(d => fri(i + d) && fri(i + SIM.W + d) && fri(i - SIM.W + d) && fri(i + 2 * SIM.W + d))) a = i; }
+    const ax = a % SIM.W, ay = Math.floor(a / SIM.W);
+    for (let d = -1; d <= 6; d++) for (const r of [-1, 0, 1, 2]) { const i = (ay + r) * SIM.W + ax + d; g.trees[i] = 0; g.buske && (g.buske[i] = 0); g.cover[i] = r === 0 || r === 1 ? 0 : 1; } // vägen ligger på upptrampad bar jord
+    for (let d = 0; d < 6; d++) SIM.bitsOf(s).push({ id: s.nextBit!++, x: ax + d, y: ay + 1, k: 'golv', m: 'stockvag', b: 1, mat: 1, c: 1 });
+    SIM.touch(s); SIM.gridOf(s);
+    while (SIM.temperature(s) < 8) s.now += DAY / 12;
+    for (const q of living(s)) if (q !== p) { q.x = 1.5; q.y = 1.5; }
+    const ga = (y: number) => { // längs raden y, från första till sista rutan
+      p.x = ax + 0.5; p.y = y + 0.5;
+      const tk = { act: 'vila', phase: 'go', tx: ax + 5.5, ty: y + 0.5, until: s.now + DAY } as unknown as SIM.Task;
+      for (let k = 0; k < 400; k++) { const w = SIM.walk(s, p, tk, 0.5); if (w.framme) break; }
+    };
+    const rad = (y: number) => [0, 1, 2, 3, 4].reduce((n, d) => n + (s.vagnytta?.[y * SIM.W + ax + d]?.[0] ?? 0), 0);
+    s.vader = { fukt: 0.3, sno: 0 }; s.vagnytta = undefined; ga(ay);
+    const torr = rad(ay);
+    s.vader = { fukt: 1, sno: 0 }; s.vagnytta = undefined; ga(ay);
+    const regn = rad(ay); ga(ay + 1);
+    const vagRegn = rad(ay + 1);
+    s.vader = { fukt: 1, sno: 1 }; s.vagnytta = undefined; ga(ay);
+    const sno = rad(ay);
+    const e = s.vagnytta?.[ay * SIM.W + ax + 2], halv = e ? nyttaNu(e, e[1] + VAGNYTTA.halvDygn * DAY) / e[0] : 0;
+    const fore = JSON.stringify(s.vagnytta), las = SIM.franOverlamning(SIM.overlamna(s)), efter = JSON.stringify(las.vagnytta);
+    return [
+      [`i torrt väder läggs ingen nytta på den bara stigen (${torr})`, torr === 0],
+      [`i regn läggs nytta på den bara stigen (${regn.toFixed(2)} sekunder)`, regn > 0],
+      [`i snö läggs nytta på den bara stigen (${sno.toFixed(2)} sekunder)`, sno > 0],
+      [`på vägen läggs den tid vägen sparar (${vagRegn.toFixed(2)}), lika mycket som på stigen bredvid (${regn.toFixed(2)})`, vagRegn > 0 && Math.abs(vagRegn - regn) < 0.15 * regn],
+      [`nyttan halveras på ${VAGNYTTA.halvDygn} dygn (${halv.toFixed(3)})`, Math.abs(halv - 0.5) < 1e-9],
+      [`minnet är detsamma efter överlämningen (${Object.keys(las.vagnytta ?? {}).length} rutor)`, !!s.vagnytta && fore === efter],
+    ];
+  },
+};

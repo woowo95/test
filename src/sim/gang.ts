@@ -20,7 +20,7 @@ import { ALDER, ageOf, franMitt } from './folk';
 import { kanGa, rorlighetSkador } from './halsa';
 import { yrselFaktor } from './naring';
 import { groundOf, tileOf } from './mark';
-import { BAR, FOREST, Ground, HIGH, VAG, isSoil, markFart, speedAt } from './vag';
+import { BAR, FOREST, Ground, HIGH, VAG, isSoil, markFart, myrBroms, speedAt } from './vag';
 import { Person, State, W } from './typer';
 import { SAKER } from './saker';
 import { tingOf } from './agande';
@@ -75,6 +75,8 @@ export function vaderFart(s: State, i: number, snoF: number, lera: number) {
   const g = groundOf(s), sno = snoF < 1 ? 1 - (1 - snoF) * (1 - snoSmalt(s, x, y)) : 1;
   return lera > 0 && isSoil(g.tiles[i]) && g.cover[i] < BAR ? sno * (1 - GANG.leraBroms * lera) : sno;
 }
+// den del av farten en färdig väg tar bort på rutan i (steg 16.3.24, vägnyttans minne): snön, leran och myren; 1 = ingen nytta
+export const vagSparar = (s: State, g: Ground, i: number, snoF: number, lera: number) => vaderFart(s, i, snoF, lera) * myrBroms(g, i);
 // leran på marken för p: den som kravlar har redan sin fasta fart
 export const leraFor = (s: State, p: Person) => kanGa(p) ? leraPaMarken(s) : 0;
 // snön på rutan där (x, y) ligger, 1 på en färdig väg (personrutan och scenarierna)

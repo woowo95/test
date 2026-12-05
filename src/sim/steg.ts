@@ -92,7 +92,8 @@ import { ACTS, toolRow } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
 import { FOREST, findPath, wear } from './vag';
-import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart } from './gang';
+import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
+import { nyttaLagg } from './vagnytta';
 import { facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
@@ -1076,7 +1077,7 @@ function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
   return bast ?? { x: tk.tx, y: tk.ty };
 }
 const vagNycklar = new WeakMap<Task, { x: number; y: number; v: number; key: string }>();
-function walk(s: State, p: Person, tk: Task, left: number) {
+export function walk(s: State, p: Person, tk: Task, left: number) { // exporterad för scenarierna (vagtid, steg 16.3.24)
   const g = groundOf(s);
   if (g.brand && tk.path?.some(i => g.brand![i] === 1)) tk.pk = undefined; // en ruta på vägen började brinna: vägen söks om (steg 9.2.136)
   // (nyckeln byggs bara om när målet eller byggversionen har ändrats: den frågas i varje steg av varje som går)
@@ -1110,6 +1111,7 @@ function walk(s: State, p: Person, tk: Task, left: number) {
     if (gangVakt.lyss) gangVakt.lyss(s, p, fart * sp, morkFart(s, p) < 1); // vakten i testerna (steg 9.2.101)
     const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy), can = budget * sp;
     wear(g, ci, MARK.nott * STEG.markNot * Math.min(d, can));
+    { const f = vagSparar(s, g, ci, snoF, lera); if (f < 1) nyttaLagg(s, ci, Math.min(d, can) / (fart * sp) * (g.vag?.[ci] ? 1 / f - 1 : 1 - f)); } // tiden en väg sparar här (vägnyttans minne, steg 16.3.24)
     if (d > can) { p.x += dx / d * can; p.y += dy / d * can; if (fo) dragdjurBredvid(p, fo); if (tk.act === 'resa') ridBredvid(s, p); return { used: left, framme: false }; } // tiden räckte inte hela vägen; dragdjuret går bredvid (steg 10.10.3)
     p.x = wx; p.y = wy; budget -= d / sp; if (fo) dragdjurBredvid(p, fo); if (tk.act === 'resa') ridBredvid(s, p); // ryttaren sitter på hästen ut ur byn (steg 11.11.4)
     if (sist) { tk.path = undefined; tk.pk = undefined; spara(s, p, klocka()); return { used: left - budget / fart, framme: true }; }

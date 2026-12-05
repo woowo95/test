@@ -42,6 +42,11 @@ export function markFart(g: Ground, i: number) {
   const f = g.cover[i] >= HIGH ? GANG.fartHog : 1;
   return g.myr?.[i] && !g.vag?.[i] ? Math.min(f, myrFart(g)) : f; // myren (steg 12.1.1, myr.ts): inga träd, men långsam, och långsammast under vatten; på en färdig stockväg går man som på vanlig mark (steg 12.1.7)
 }
+// myrens broms på rutan i (steg 16.3.24): den del av farten myren tar, som en färdig väg tar bort (1 utanför myren)
+export function myrBroms(g: Ground, i: number) {
+  if (!g.myr?.[i] || !isSoil(g.tiles[i]) || g.trees[i] >= VAG.ungskog || (g.buske?.[i] ?? 0) >= BUSKE) return 1;
+  return Math.min(1, myrFart(g) / (g.cover[i] >= HIGH ? GANG.fartHog : 1));
+}
 // kostnad att gå in på en ruta: man följer hellre en upptrampad stig än går över orörd mark
 const stepCost = (g: Ground, i: number) => (isSoil(g.tiles[i]) ? VAG.stigBas + VAG.stigTacke * g.cover[i] : 1) / speedAt(g, i) * (g.ang?.[i] ? VAG.ang : 1);
 
