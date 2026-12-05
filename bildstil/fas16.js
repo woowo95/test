@@ -433,3 +433,29 @@
     { text: 'Tjock lera: ett tjockt grå-beige lager med fingerspår och några sprickor.', w: W, h: H, rita: rita('tjock') },
   ] });
 })();
+
+// fas 16: lergolvet och stengolvet (steg 16.3.13). Fyra gånger fyra golvrutor, 8 × 8 punkter per ruta som spelets golv, i tre
+// versioner var
+(() => {
+  const W = 32, H = 32;
+  const h = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+  const yta = f => (B, P) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) B.satt(x, y, P.av(f(x, y))); };
+  // lergolvet: slätt och stampat, med strimmor efter handen, eller med halm i
+  const lerSlat = yta((x, y) => h(x, y, 1) < 0.08 ? '#a07446' : h(x, y, 2) < 0.12 ? '#c9a878' : '#b8956a');
+  const lerStrimmor = yta((x, y) => ((x + Math.floor(y / 3)) % 6 === 0) ? '#a07446' : h(x, y, 3) < 0.1 ? '#c9a878' : '#b8956a');
+  const lerHalm = yta((x, y) => h(x, y, 4) < 0.1 && h(x + 1, y, 4) < 0.5 ? '#dad0bb' : h(x, y, 5) < 0.1 ? '#a07446' : '#b8956a');
+  // stengolvet: kvadratiska hällar, oregelbundna flata stenar eller små kullerstenar
+  const stenHallar = yta((x, y) => (x % 8 === 0 || y % 8 === 0) ? '#5e5a4e' : h(Math.floor(x / 8), Math.floor(y / 8), 6) < 0.5 ? '#a0947d' : '#8f8672');
+  const stenFlata = yta((x, y) => { const fx = Math.floor((x + (Math.floor(y / 6) % 2) * 5) / 10), fy = Math.floor(y / 6); return ((x + (Math.floor(y / 6) % 2) * 5) % 10 === 0 || y % 6 === 0) ? '#5e5a4e' : h(fx, fy, 7) < 0.4 ? '#bdb39a' : '#a0947d'; });
+  const stenKuller = yta((x, y) => { const cx = x % 4, cy = y % 4; return (cx === 0 || cy === 0) ? '#5e5a4e' : (cx === 1 && cy === 1) ? '#bdb39a' : h(Math.floor(x / 4), Math.floor(y / 4), 8) < 0.5 ? '#a0947d' : '#8f8672'; });
+  VAL.push({ id: 'f16_lergolv', namn: 'Lergolvet', typ: 'tre', slag: [], vad: 'Steg 16.3.13: ett golv av stampad lera, som suger upp smutsen så att fläckarna bleknar dubbelt så fort. Billigare än trägolv och finare än jord.', versioner: [
+    { text: 'Slätt lergolv: jämnt stampat, med några ljusa och mörka prickar.', w: W, h: H, rita: lerSlat },
+    { text: 'Lergolv med strimmor: spåren efter handen som slätade leran går snett över golvet.', w: W, h: H, rita: lerStrimmor },
+    { text: 'Lergolv med halm: små ljusa halmstrån blandade i leran.', w: W, h: H, rita: lerHalm },
+  ] });
+  VAL.push({ id: 'f16_stengolv', namn: 'Stengolvet', typ: 'tre', slag: [], vad: 'Steg 16.3.13: ett golv av byggsten, som nästan inte slits och inte tar eld, men är kallt att sova på utan bädd.', versioner: [
+    { text: 'Hällar: en kvadratisk sten per ruta, i två gråtoner, med mörka fogar.', w: W, h: H, rita: stenHallar },
+    { text: 'Flata stenar: avlånga stenar i förband, som murade, med ljusa och grå stenar.', w: W, h: H, rita: stenFlata },
+    { text: 'Kullersten: små runda stenar tätt intill varandra, med en ljus topp på varje.', w: W, h: H, rita: stenKuller },
+  ] });
+})();

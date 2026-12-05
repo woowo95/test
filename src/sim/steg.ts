@@ -31,7 +31,7 @@ import { angIVagen, angMark } from './slatter';
 import { tamFaraSteg } from './djurflykt';
 import { hoRegn } from './vattenho';
 import { djurTorstSteg } from './djurtorst';
-import { finhetTimme, rumPlus, rumPlusTanke, rumPlusTimme, rumVila } from './rum';
+import { RUM, finhetTimme, rumPlus, rumPlusTanke, rumPlusTimme, rumVila } from './rum';
 import { PLAN, planBuild, stepByggplan } from './byggplan';
 import { FALLOR, FISKAR, MJARDE, mjardarOf, sattUt, sattVid, stepMjardar, valjFisk, vittja } from './fisk';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
@@ -109,7 +109,7 @@ import { NARINGBAL, bristSteg, frysFaktor, naringSjunker, skorbjugg, trottFaktor
 import { stepByggnader } from './byggnader';
 import { BYN, sumOf } from './egendom';
 import { vaggRensa, husKlart, avail, takeForHouse, bitFri, buildJob, finishDorr, needOf, bitItem, klinas, noteKom, siteOf, wearBuild, workOn } from './bygg';
-import { Bit, bitAt, bitsOf, husById, bitById, blocked, freeNear, gridOf, roomAt, roofed, shelterOf } from './byggnad';
+import { Bit, MATERIAL, bitAt, bitsOf, husById, bitById, blocked, freeNear, gridOf, roomAt, roofed, shelterOf } from './byggnad';
 import { histParts, historikSteg, joinHist } from './historik';
 import { migrate } from './varld';
 import { besokSteg } from './vacktgast';
@@ -129,7 +129,7 @@ import { grilla, torka } from './matlagning';
 import { stepBrasor } from './brasor';
 import { iVattnetNu, sjoRakna, vattenNu } from './sjo';
 import { FANG, brytKlar, burenKruka, fangKrukorSaknas, fangKrukaSlag, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
-import { akel, latrinUpptagen, latrinerVaxerIgen, regnetTvattar, smutsigtPlock, smutsMatTimme, toaBesok, toaNara } from './smuts';
+import { akel, golvSuger, latrinUpptagen, latrinerVaxerIgen, regnetTvattar, smutsigtPlock, smutsMatTimme, toaBesok, toaNara } from './smuts';
 import { iselenSteg, seleMed } from './barsele';
 import { DRICKA_ACTS, TORST, dryckKrok, drick, torstig, torstSteg, vattenFram, vattenFylld } from './torst';
 import { kvarTimme } from './kvarlevor';
@@ -568,6 +568,7 @@ export const TAKTER: Takt[] = [
   { namn: 'bränningarna', sek: 600, fn: s => { if (s.branningar) branningSteg(s); haftSteg(s); jarngruvorSteg(s); } }, // kolmilorna som blivit klara (brann.ts, steg 12.2.1), och om byn haft sakerna som öppnar tekniker (haftSteg i teknik.ts, steg 12.1.4)
   { namn: 'vindfallen', sek: 3600, fn: s => { vindfallen(s); } },
   { namn: 'regnetTvattar', sek: 3600, fn: s => { regnetTvattar(s); } },
+  { namn: 'golvSuger', sek: 3600, fn: (s, dt) => { golvSuger(s, dt / HOUR_S); } }, // lergolvet suger upp fläckarna (steg 16.3.13)
   { namn: 'stepMotgang', sek: 3600, fn: s => { stepMotgang(s); } },
   { namn: 'stepTorka', sek: 3600, fn: s => { stepTorka(s); } },
   { namn: 'stepFlod', sek: 3600, fn: s => { stepFlod(s); } },
@@ -804,11 +805,13 @@ export function viloTak(s: State, p: Person, rum: unknown): 'restBadd' | 'restGo
   if (!(rum && pd && pd.vila && p.task!.phase === 'do' && pd.plats === 'sang')) return undefined;
   if (s.stationer?.length && (r => r.sov.has(tileOf(p.x, p.y)) || r.bara.has(tileOf(p.x, p.y)))(stationRutor(s))) return 'restBadd'; // och vaggan och sjukbädden (steg 12.4.5, 12.4.10)
   const m0 = gridOf(s).at.get(tileOf(p.x, p.y))?.m;
-  return m0 === 'ho' || m0 === 'tra' ? 'restGolv' : 'restTak';
+  return m0 && (MATERIAL[m0]?.ligga ?? 0) > 0 ? 'restGolv' : 'restTak'; // golvet man ligger på (steg 16.3.13)
 }
 // man sover bättre i en finare bädd (kvalitet.ts): vilan och tanken gånger detta. Personrutan visar samma tal
 // och sämre i ett rum där något passar dåligt ihop med att sova (RUM_MINUS i rum.ts, steg 7.2.1)
-export const takEffekt = (s: State, p: Person, tak: ReturnType<typeof viloTak>) => (tak === 'restBadd' ? kvEffekt(stationRutor(s).at.get(tileOf(p.x, p.y))) : 1) * (tak ? rumVila(s, roomAt(s, p.x, p.y), p) : 1);
+// den som sover direkt på ett kallt golv (ligga < 0) vilar RUM.kallGolv sämre (steg 16.3.13)
+const kallGolv = (s: State, p: Person, tak: ReturnType<typeof viloTak>) => tak === 'restTak' && (MATERIAL[gridOf(s).at.get(tileOf(p.x, p.y))?.m ?? '']?.ligga ?? 0) < 0 ? RUM.kallGolv : 0;
+export const takEffekt = (s: State, p: Person, tak: ReturnType<typeof viloTak>) => (tak === 'restBadd' ? kvEffekt(stationRutor(s).at.get(tileOf(p.x, p.y))) : 1) * (tak ? rumVila(s, roomAt(s, p.x, p.y), p) : 1) - kallGolv(s, p, tak);
 // värmen per timme: elden, kylan (det huset, skinnfällen och kläderna skyddar är borta) och milt väder. inRum = hur många som är i varje rum.
 // Över idealet (steg 2.3.4): solen (inte i skugga: i ett hus eller under ett träd), kläderna när det är milt och elden tätt intill
 export function varmeDelar(s: State, p: Person, coldRate: number, inRum: Map<number, number>, temp = temperature(s), at: { x: number; y: number } = p) {

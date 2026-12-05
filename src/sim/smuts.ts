@@ -36,7 +36,7 @@ import { groundOf, tileOf } from './mark';
 import { FOREST } from './vag';
 import { smutsOf } from './sjo';
 import { BLODFORM, blodNu, blodOf, blodas } from './blod';
-import { roomAt, gridOf } from './byggnad';
+import { MATERIAL, roomAt, gridOf } from './byggnad';
 import { bedTile } from './byggnader';
 import { vaderNu } from './vader';
 import { isFood } from './saker';
@@ -329,6 +329,13 @@ export function magont(s: State, i: number) {
 // äldre, så att de bleknar fortare: i det kraftigaste regnet regnTvatt av sin fulla styrka mer per timme, så att några
 // timmars regn tar bort det mesta. Under tak och i husen (roomAt) påverkar regnet dem inte. Vädret räknas ur tiden, så det
 // blir likadant i spelet och i ikappräkningen. Nya listor och nya fläckar, så att det som räknats ur de gamla räknas om
+// golvet suger upp smutsen (steg 16.3.13): fläckarna och blodet på ett golv med suger > 1 blir (suger − 1) · h timmar äldre,
+// som när regnet tvättar, så att de bleknar suger gånger så fort
+export function golvSuger(s: State, h: number) {
+  const g = gridOf(s), suger = (i: number) => { const b = g.at.get(i); return b?.k === 'golv' ? MATERIAL[b.m]?.suger ?? 1 : 1; };
+  if (s.flackar?.some(f => suger(f.i) > 1)) s.flackar = s.flackar.map(f => { const k = suger(f.i); return k > 1 ? { ...f, t: f.t - (k - 1) * h * HOUR } : f; });
+  if (s.blod?.some(b => suger(tileOf(b.x, b.y)) > 1)) s.blod = s.blod.map(b => { const k = suger(tileOf(b.x, b.y)); return k > 1 ? { ...b, t: b.t - (k - 1) * h * HOUR } : b; });
+}
 export function regnetTvattar(s: State) {
   const v = vaderNu(s);
   if (v.nb <= 0 || v.sno) return;

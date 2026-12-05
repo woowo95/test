@@ -20,8 +20,15 @@ import { ruinGrannar, ruinPunkter, vagg } from './timmerbild';
 
 const GOLV: Record<string, string> = { tra: 'golv_tra', ho: 'golv_jord', lera: 'golv_lera' }; // jordgolvet är en stig inne (steg 7.3.2): marken syns, inget golv ritas
 const mod = (a: number, n: number) => ((a % n) + n) % n;
+// platshållare för lergolvet och stengolvet (steg 16.3.13) tills Björn valt i bildstilen: 16 punkter per ruta, 4 × 4
+const GOLV_PLATS: Record<string, { pal: string[]; rader: string[] }> = {
+  lergolv: { pal: ['#b8956a', '#a07446', '#c9a878'], rader: ['0010', '0200', '1002', '0020'] },
+  stengolv: { pal: ['#a0947d', '#7e7362', '#bdb39a'], rader: ['0001', '2201', '1111', '0122'] },
+};
 const golvPx = (m: string | undefined, gx: number, gy: number) => {
   if (!m || m === 'jord') return '';
+  const pl = GOLV_PLATS[m];
+  if (pl) return pl.pal[+pl.rader[mod(Math.floor(gy / 2), 4)]![mod(Math.floor(gx / 2), 4)]!]!;
   const b = KARTBILDER[GOLV[m] ?? 'golv_jord']!;
   return b.pal[b.rader[mod(gy, b.h)]![mod(gx, b.w)]!] ?? '';
 };

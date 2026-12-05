@@ -311,3 +311,48 @@ SCENARIER.klinplan = {
     ];
   },
 };
+
+SCENARIER.golvslag = {
+  text: 'Steg 16.3.13: lergolv och stengolv. En fläck bleknar dubbelt så fort på lergolvet, lergolvet blir inte lera i en översvämning, stengolvet tar inte eld, den som sover på stengolv utan bädd vilar sämre och den på trägolv bättre än på jord, och stengolvet slits en tiondel så fort som trägolvet',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 8);
+    const h = medHus(s)!, g = SIM.gridOf(s), rum = g.rooms.find(r => r.hus === h.id && r.tiles.length)!, st = SIM.stationRutor(s);
+    const golv = rum.tiles.filter(i => !st.at.has(i)).map(i => g.at.get(i)!).filter(b => b?.k === 'golv');
+    if (golv.length < 4) return [[`fyra lediga golvrutor i huset (${golv.length})`, false]];
+    const satt = (b: SIM.Bit, m: string) => { b.m = m; b.b = 1; b.mat = SIM.MATERIAL[m].n; b.c = 1; };
+    const [gl, gj, gs, gt] = golv as [SIM.Bit, SIM.Bit, SIM.Bit, SIM.Bit];
+    satt(gl, 'lergolv'); satt(gj, 'jord'); satt(gs, 'stengolv'); satt(gt, 'tra'); SIM.touch(s);
+    const ix = (b: SIM.Bit) => b.y * SIM.W + b.x;
+    // fläckarna: fyra timmar på lergolvet och på jordgolvet
+    s.flackar = [{ k: 'toa', i: ix(gl), n: 1, t: s.now }, { k: 'toa', i: ix(gj), n: 1, t: s.now }];
+    for (let k = 0; k < 4; k++) { s.now += SIM.HOUR; SIM.golvSuger(s, 1); }
+    const blek = (b: SIM.Bit) => 1 - SIM.flackNu(SIM.flackarOf(s).find(f => f.i === ix(b))!, s.now);
+    const bl = blek(gl), bj = blek(gj);
+    // översvämningen: ett jordgolv och ett lergolv där vattnet står
+    let vi = -1;
+    for (let i = 0; i < SIM.W * SIM.H && vi < 0; i++) if (SIM.iVattnetNu(s, i) && SIM.iVattnetNu(s, i + 1)) vi = i;
+    const ny = (i: number, m: string): SIM.Bit => { const b: SIM.Bit = { id: s.nextBit!++, x: i % SIM.W, y: Math.floor(i / SIM.W), k: 'golv', m, b: 1, mat: SIM.MATERIAL[m].n, c: 1 }; SIM.bitsOf(s).push(b); return b; };
+    const fj = ny(vi, 'jord'), fl = ny(vi + 1, 'lergolv'); SIM.touch(s);
+    const flod0 = s.flod; s.flod = { niva: 1 }; SIM.flodGolv(s); s.flod = flod0;
+    const floden = [fj.m, fl.m];
+    s.byggen = SIM.bitsOf(s).filter(b => b !== fj && b !== fl); SIM.touch(s);
+    // elden: en gnista på stengolvet och på trägolvet
+    const brinner = (i: number) => !!(s.brand as SIM.Brand | undefined)?.r.some(r => r[0] === i);
+    s.brand = undefined; SIM.tand(s, ix(gs), 'gnista', 0); const sten = brinner(ix(gs)); s.brand = undefined;
+    SIM.tand(s, ix(gt), 'gnista', 0); const tra = brinner(ix(gt)); s.brand = undefined;
+    // vilan: den som sover på golvet utan bädd
+    const p = vuxna(s)[0]!;
+    const vila = (b: SIM.Bit) => { p.x = b.x + 0.5; p.y = b.y + 0.5; p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task; const tak = SIM.viloTak(s, p, SIM.roomAt(s, p.x, p.y)); return { tak, v: (tak ? SIM.KROPP[tak] : 0) * SIM.takEffekt(s, p, tak) }; };
+    const vj = vila(gj), vs = vila(gs), vt = vila(gt);
+    // slitaget: tusen timmar
+    satt(gs, 'stengolv'); satt(gt, 'tra'); SIM.wearBuild(s, 1000, 0);
+    const kvot = (1 - gs.c) / (1 - gt.c);
+    return [
+      [`en fläck bleknar dubbelt så fort på lergolv (${(bl * 100).toFixed(1)} % mot ${(bj * 100).toFixed(1)} % på jord på fyra timmar)`, Math.abs(bl - 2 * bj) < 1e-6 && bj > 0],
+      [`lergolvet blir inte lera i en översvämning, jordgolvet blir det (${floden.join(', ')})`, vi >= 0 && floden[0] === 'lera' && floden[1] === 'lergolv'],
+      [`stengolvet tar inte eld (${sten ? 'brinner' : 'brinner inte'}), trägolvet gör det (${tra ? 'brinner' : 'brinner inte'})`, !sten && tra],
+      [`på stengolv utan bädd vilar man ${SIM.RUM.kallGolv} sämre än på jord (${vs.v.toFixed(4)} mot ${vj.v.toFixed(4)}), på trägolv bättre (${vt.v.toFixed(4)}, ${vt.tak})`, vs.tak === 'restTak' && vj.tak === 'restTak' && vs.v < vj.v && Math.abs(vj.v - vs.v - SIM.KROPP.restTak * SIM.RUM.kallGolv) < 1e-9 && vt.tak === 'restGolv' && vt.v > vj.v],
+      [`stengolvet slits en tiondel så fort som trägolvet (${kvot.toFixed(3)})`, Math.abs(kvot - 0.1) < 1e-6],
+    ];
+  },
+};

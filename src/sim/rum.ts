@@ -30,6 +30,7 @@ import { knows } from './teknik';
 // `RUM_PLUS` (steg 12.1.143) säger vilka taggar som passar bra ihop: Varmt och ljust och Fint pyntat ger en god tanke
 // (raden rumPlus i TANKAR) hos den som sover eller äter där, och Eget rum vilar man bättre i.
 export const RUM = balans('rum', {
+  kallGolv: 0.1, // den som sover direkt på ett kallt golv (ligga < 0, stengolvet, steg 16.3.13) vilar så här mycket sämre
   vilaSjuk: 0.1, // en frisk som sover i en sjukstuga vilar så här mycket sämre (steg 12.4.10 och 13.1.14)
   sovrumMax: 2, // ett rum med så här många sovplatser eller färre (och minst en) är ett sovrum; fler är en sovsal
   forradMin: 3, // så många hyllor, kistor, ställ eller lagerrutor innan rummet är ett förråd

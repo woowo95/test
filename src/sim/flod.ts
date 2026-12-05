@@ -106,7 +106,7 @@ export function stepFlod(s: State) {
   if (blot) s.flodBlot = blot; else delete s.flodBlot;
   if (minne) s.flodMinne = minne; else delete s.flodMinne;
   if (niva !== fore) andras(s, niva, fore, minne);
-  lera(s);
+  flodGolv(s);
   if (s.flodHot) serFloden(s);
 }
 // de vakna vuxna ser vattnet stiga: når det maten, avbryter de det de gör och väljer om (raden flod i val.ts bär undan den). Fler
@@ -160,7 +160,7 @@ function minns(s: State, n: number) {
   log(s, `Byn minns att vattnet nådde ${n === 1 ? 'en ruta' : `${talOrd(n)} rutor`} upp på land. Där bygger man inte igen.`, 'world');
 }
 // jordgolv under vatten blir lera, och leran blir jordgolv igen leraTim timmar efter att vattnet gått undan
-function lera(s: State) {
+export function flodGolv(s: State) {
   let andrat = false;
   for (const b of bitsOf(s)) {
     if (b.k !== 'golv' || b.m !== 'jord' && b.m !== 'lera') continue;
