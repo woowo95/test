@@ -276,3 +276,38 @@ SCENARIER.klining = {
     ];
   },
 };
+
+SCENARIER.klinplan = {
+  text: 'Steg 16.3.12: byggplanen klinar väggarna där folk sover. En by som kan lerklining och har lera planerar klining i rummet där flest sover först (mest värde per kostnad), ett rum där ingen sover får ingen, och de planerade väggarna blir klinade',
+  kor: () => {
+    // rummen i färdiga hus med oklinade timmerväggar, och hur många som sover i dem
+    const rummen = (b: SIM.State) => { const g = SIM.gridOf(b); return g.rooms.filter(r => r.tiles.length && SIM.husById(b, r.hus)?.klar && !SIM.husById(b, r.hus)?.ut && r.walls.some(i => { const q = g.at.get(i); return q?.k === 'vagg' && SIM.MATERIAL[q.m].klina && q.b >= 1 && q.kl === undefined; })).map(r => ({ r, folk: SIM.rumInfo(b, r).folk })); };
+    const s = testBy(10, b => rummen(b).some(x => x.folk >= 1) && rummen(b).some(x => x.folk === 0));
+    klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000); SIM.setAmount(s, 'lera', 20);
+    for (const q of vuxna(s)) q.tek = { ...q.tek, lerklining: 1 };
+    const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
+    const f = SIM.BYGGATGARDER.klinaA.foresla(s, behov, () => true), rum = rummen(s);
+    const nyckel = (x: number, y: number) => y * SIM.W + x;
+    const iRum = (r: SIM.Rum, x: number, y: number) => r.walls.includes(nyckel(x, y));
+    const tomma = rum.filter(x => x.folk === 0), tomFors = f.filter(q => tomma.some(t => q.ritning.every(a => iRum(t.r, a.x, a.y)) && !rum.some(o => o.folk > 0 && q.ritning.every(a => iRum(o.r, a.x, a.y)))));
+    const bast = [...f].sort((p, q) => q.varde / q.kostnad - p.varde / p.kostnad)[0];
+    const folkI = (q?: { ritning: { x: number; y: number }[] }) => q ? Math.max(0, ...rum.filter(x => q.ritning.every(a => iRum(x.r, a.x, a.y))).map(x => x.folk)) : 0;
+    const perVagg = (q: typeof f[number]) => folkI(q) / Math.max(1, rum.find(x => q.ritning.every(a => iRum(x.r, a.x, a.y)))?.r.walls.length ?? 1);
+    const flestPerVagg = f.length > 0 && f.every(q => perVagg(q) <= perVagg(bast) + 1e-9);
+    // byggplanen tar förbättringen (när inget behov för byn är akut), och byn klinar
+    const fore = s.stat?.klinaPlan ?? 0, vald = SIM.planForbattra(s);
+    const planerade = SIM.bitsOf(s).filter(b => b.k === 'vagg' && b.kl === 0 && !!b.forb);
+    const planRum = planerade.length ? rum.find(x => planerade.every(b => iRum(x.r, b.x, b.y))) : undefined;
+    const ratt = !!planRum && !!bast && bast.ritning.every(a => planerade.some(b => b.x === a.x && b.y === a.y));
+    let h2 = 0;
+    for (; h2 < 48 && planerade.length && planerade.some(b => (b.kl ?? 0) < 0.9); h2++) { kor(s, 1); if (SIM.amountOf(s, 'lera') < 4) SIM.setAmount(s, 'lera', 20); }
+    const klinade = planerade.filter(b => (b.kl ?? 0) >= 0.9).length;
+    return [
+      [`ett förslag för varje rum där någon sover (${f.length} förslag, ${rum.filter(x => x.folk > 0).length} rum där folk sover)`, f.length > 0 && f.length <= rum.filter(x => x.folk > 0).length],
+      [`ett rum där ingen sover får inget förslag (${tomma.length} sådana rum, ${tomFors.length} förslag)`, tomma.length > 0 && tomFors.length === 0],
+      [`det bästa förslaget är rummet med flest som sover per vägg (${folkI(bast)} sover där)`, flestPerVagg],
+      [`byggplanen väljer klining (${vald ?? 'inget'}, ${(s.stat?.klinaPlan ?? 0) - fore} planerad) av ${planerade.length} väggar i det bästa rummet${planRum ? `, där ${planRum.folk} sover` : ''}`, vald === 'klinaA' && planerade.length > 0 && ratt],
+      [`de planerade väggarna blir klinade (${klinade} av ${planerade.length} efter ${h2} timmar till)`, planerade.length > 0 && klinade === planerade.length],
+    ];
+  },
+};

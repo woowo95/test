@@ -1,5 +1,5 @@
 import { finhetPris } from './forvantan';
-import { husFinhet } from './rum';
+import { husFinhet, rumInfo } from './rum';
 import { skuldFaktor } from './skatt';
 import { troOf } from './religion';
 import { helig } from './kult';
@@ -9,14 +9,14 @@ import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
-import { type Bit, Hus, MATERIAL, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
+import { type Bit, Hus, KLINA, MATERIAL, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
 import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
 import { artikel, heltOrd, stor, tal, husIMening } from './ord';
-import { knows } from './teknik';
+import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
@@ -66,6 +66,7 @@ export const PLAN = balans('byggplan', {
   forbVag: 0.35, forbBrygga: 0.4, // hur mycket vägen och bryggan är värda
   stenBrand: 3, // stenväggen (steg 10.10.7) är så här mycket mer värd när alla byns väggar brunnit (en del av det när en del brunnit)
   forbStenVagg: 0.3, // en timmervägg som byts till sten är så här mycket värd per ruta
+  klinVarme: 12, // klinade väggar (steg 16.3.12): värdet per person som sover i rummet och per steg rummet håller värmen bättre
   stenVag: 2, // en ruta stenlagd väg är värd så här många rutor stockväg (steg 10.10.6)
   bryggaRutor: 4, bryggaFolk: 10, // en brygga (så här många rutor) för varje så här många invånare
   bryggaMax: 4, // en brygga är högst så här lång
@@ -576,6 +577,33 @@ const battreGolv: AtgardDef = {
     return [{ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: PLAN.forbGolv, plats: 0 }];
   },
 };
+// väggarna klinas med lera där folk sover (steg 16.3.12): ett förslag per rum i ett färdigt hus, med värdet ur hur mycket bättre
+// rummet håller värmen gånger de som sover där. Väggarna klinas sedan på nivån Förbättra (forbHus i val.ts)
+const klinaA: AtgardDef = {
+  namn: 'Klina', steg: 0,
+  foresla: (s, b) => {
+    if (b.fn !== 'forbattra' || !living(s).some(p => knows(p, 'lerklining')) || !harSak(s, 'lera')) return [];
+    const g = gridOf(s), ut: Forslag[] = [];
+    for (const r of g.rooms) {
+      const h = r.hus === undefined ? undefined : husById(s, r.hus);
+      if (!h?.klar || h.ut || !r.tiles.length) continue;
+      const folk = rumInfo(s, r).folk;
+      if (folk < 1) continue;
+      const vaggar = r.walls.map(i => g.at.get(i)!).filter(q => q?.k === 'vagg');
+      const ritning: Andring[] = [];
+      let stiger = 0;
+      for (const q of vaggar) {
+        if (q.b < 1 || !MATERIAL[q.m].klina || q.kl !== undefined) continue;
+        ritning.push({ x: q.x, y: q.y, m: q.m });
+        stiger += (KLINA.isol - (MATERIAL[q.m].isol ?? 0)) * (0.5 + 0.5 * q.c);
+      }
+      if (!ritning.length) continue;
+      const kostnad = ritning.length * (KLINA.lera * grundvarde('lera') + KLINA.min / 60 * ARBETE);
+      ut.push({ at: 'klinaA', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning, oppnas: [], kostnad, varde: PLAN.klinVarme * folk * stiger / vaggar.length, plats: 0 });
+    }
+    return ut;
+  },
+};
 // en innervägg mitt på den långa sidan, med en öppning, så att familjen får ett eget rum. Båda rummen är minst HUS.minSida breda
 const egetRum: AtgardDef = {
   namn: 'Dela upp', steg: 0,
@@ -987,7 +1015,7 @@ const bryggaA: AtgardDef = {
     return bast ? [{ at: 'bryggaA', x: 0, y: 0, w: 0, h: 0, ritning: bast, oppnas: [], kostnad: ritningKostnad(bast), varde: PLAN.forbBrygga, plats: 0 }] : [];
   },
 };
-export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, egetRum, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
+export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, klinaA, egetRum, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
 type Atgard = keyof typeof BYGGATGARDER;
 const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 
@@ -1002,7 +1030,7 @@ function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean 
   const reks = f.rek ?? f.hus?.rek ?? (f.w ? [{ x: f.x, y: f.y, w: f.w, h: f.h }] : []);
   const fel = (r: Rek) => { const iw = r.w - 2, ih = r.h - 2; return Math.min(iw, ih) < HUS.minSida || Math.min(iw, ih) > HUS.maxSida || Math.max(iw, ih) > HUS.langSida * Math.min(iw, ih); };
   if (reks.some(fel) || reks.reduce((n, r) => n + (r.w - 2) * (r.h - 2), 0) > BYGG.maxInne) return false;
-  if (f.at === 'egetRum' || f.at === 'battreGolv' || f.at === 'stenVaggA' || f.at === 'kopaHus') return f.at === 'kopaHus' || f.ritning.every(a => MATERIAL[a.m]);
+  if (f.at === 'egetRum' || f.at === 'battreGolv' || f.at === 'stenVaggA' || f.at === 'klinaA' || f.at === 'kopaHus') return f.at === 'kopaHus' || f.ritning.every(a => MATERIAL[a.m]);
   if (!f.ritning.length || f.ritning.some(a => !MATERIAL[a.m] || !okAt(a.y * W + a.x))) return false;
   const dorrar = f.ritning.filter(a => a.m === 'oppning').length + (f.hus ? bitsOf(s).filter(b => b.hus === f.hus!.id && b.k === 'oppning' && !f.oppnas.some(a => a.x === b.x && a.y === b.y)).length : 0);
   return dorrar >= 1;
@@ -1090,10 +1118,15 @@ export function planBuild(s: State) {
     okMinne.fill(-1);
   }
   if (!byggbehov(s).some(b => b.a.ag === undefined && b.a.tro === undefined) && !upptagen(s, -1) && !bitsOf(s).some(b => b.forb) && !klara.has(-1) && s.now >= (sok['forbattra:-1'] ?? 0)) {
-    const u: ByggBehov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 }, f = valj(s, u, okAt);
-    if (f) { utfor(s, f, u, byggare, ppl); delete sok['forbattra:-1']; } else sok['forbattra:-1'] = s.now + BYGG.omforsok * HOUR;
+    if (planForbattra(s, okAt, byggare, ppl)) delete sok['forbattra:-1']; else sok['forbattra:-1'] = s.now + BYGG.omforsok * HOUR;
   }
   for (const k in sok) if (sok[k]! <= s.now) delete sok[k]; // spärrar som gått ut
+}
+// en förbättring (steg 7.2.10): förslaget med mest värde per kostnad bland förbättringarna görs. Svarar åtgärden, eller undefined
+export function planForbattra(s: State, okAt = byggbart(s).okAt, byggare = living(s).filter(p => canBuildWalls(p, s)), ppl = living(s)) {
+  const u: ByggBehov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 }, f = valj(s, u, okAt);
+  if (f) utfor(s, f, u, byggare, ppl);
+  return f?.at;
 }
 // ett nytt hus för behovet fn planeras direkt, som planBuild gör det, utan att vänta på byggare (den väckta byn, steg 11.13.5);
 // ger huset, eller undefined om inget nytt hus får plats
@@ -1157,6 +1190,7 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
   }
   if (f.at === 'byggaUt') return byggUt(s, f, by, u.fn === 'forbattra');
   if (f.at === 'stenVaggA') { bytMaterial(bitAt(s, f.ritning[0].x, f.ritning[0].y)!, 'sten'); touch(s); count(s, 'stenVagg'); if (forstaGang(s, 'stenVaggByte')) log(s, `${by.name} vill byta väggarna i ${husFor(by, f.hus!, true)} till sten.`, 'world', [by.id]); return; }
+  if (f.at === 'klinaA') { for (const a of f.ritning) { const q = bitAt(s, a.x, a.y); if (q) { q.kl = 0; q.forb = 1; } } touch(s); count(s, 'klinaPlan'); if (forstaGang(s, 'klinaPlan')) log(s, `${by.name} vill klina väggarna i ${husFor(by, f.hus!, true)} med lera.`, 'world', [by.id]); return; }
   if (f.at === 'battreGolv') { bytMaterial(bitAt(s, f.ritning[0].x, f.ritning[0].y)!, f.ritning[0].m); touch(s); count(s, 'forbGolv'); log(s, `${by.name} vill lägga ett trägolv i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]); return; }
   if (f.at === 'egetRum') {
     for (const a of f.ritning) bytMaterial(bitAt(s, a.x, a.y)!, a.m);
