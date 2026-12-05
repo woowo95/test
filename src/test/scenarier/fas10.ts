@@ -242,7 +242,7 @@ SCENARIER.byggsten = {
 };
 
 SCENARIER.stenvag = {
-  text: 'Steg 10.10.6: stenbron. Vägen av byggsten (Stenlagd väg) föreslås när byn kan bryta och köra sten, och väger dubbelt mot stockvägen mot kostnaden med stenens frakt. En by som inte kan köra hem stenen lägger stock, och frakten kostar mer från ett berg längre bort. En sliten stockväg får sten i stället för att lagas. Stenen brinner inte, och ett hus kan byggas på en vägruta',
+  text: 'Steg 10.10.6: stenbron. Vägen av byggsten (Stenlagd väg) föreslås när byn kan bryta och köra sten, och sparar lika mycket gångtid som stockvägen men håller längre; den föreslås först när den kostar minst per tid vägen håller, med stenens frakt och utan virke i förrådet. En by som inte kan köra hem stenen lägger stock, och frakten kostar mer från ett berg längre bort. En sliten stockväg får sten i stället för att lagas. Stenen brinner inte, och ett hus kan byggas på en vägruta',
   kor: () => {
     const { BYGGATGARDER, MATERIAL, BYGG, newTing, BYN, living, bitsOf, bitAt } = SIM;
     const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
@@ -250,8 +250,10 @@ SCENARIER.stenvag = {
       const s = createState(3, START); klockan(s); byggare(s);
       for (const p of living(s)) Object.assign((p.tek ??= {}), { stockvag: 1, byggsten: 1 });
       SIM.planBuild(s); byggKlart(s);
-      SIM.setAmount(s, 'virke', 6);
+      SIM.setAmount(s, 'virke', 0); // utan virke i förrådet kostar stockvägen mer (steg 16.3.25)
       const m = SIM.bynsMitt(s); fordon(s, 'kalke', m);
+      const st = SIM.straken(s); s.vagnytta = {}; // folk har gått mycket på stråken i regn och snö (vägnyttans minne, steg 16.3.25)
+      for (let i = 0; i < SIM.W * SIM.H; i++) if (st.ruta[i] > 0) s.vagnytta[i] = [1e6 * st.ruta[i], s.now];
       return s;
     };
     const s = by(), f = BYGGATGARDER.stockvagA.foresla(s, behov, () => true);
@@ -279,7 +281,7 @@ SCENARIER.stenvag = {
     bitsOf(s4).push({ id: s4.nextBit!++, x: x4, y: y4, k: 'golv', m: 'stenvag', b: 1, mat: 1, c: 1 }); SIM.touch(s4);
     const husPa = !SIM.usable(s4, x4, y4, false, true) && SIM.usable(s4, x4, y4, false, true, true) && bitsOf(s4).length === v + 1;
     return [
-      [`byn nära berget med kälke föreslår sten först (${forst?.ritning.length} rutor ${forst?.ritning[0]?.m}), och stocken som ett förslag till`, !!stenForst && stockOcksa],
+      [`byn nära berget med kälke föreslår sten först (${f.map(q => `${q.ritning.length} ${q.ritning[0]?.m} k ${q.kostnad.toFixed(1)} v ${q.varde.toFixed(3)}`).join(', ')}), och stocken som ett förslag till`, !!stenForst && stockOcksa],
       ['stenen läggs på det mest trampade stråket', paStrak],
       [`en by utan kälke lägger stock (${langt.length} förslag)`, langtStock],
       [`frakten kostar mer från ett berg längre bort (${nara.toFixed(2)} mot ${fjarr.toFixed(2)})`, fjarr > nara],

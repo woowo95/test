@@ -53,7 +53,7 @@ function dorrar(s: State) {
     if (b.k !== 'oppning' || b.hus === undefined) continue;
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const x = b.x + dx, y = b.y + dy;
-      if (inMap(x, y) && !g.at.has(y * W + x) && getMap(s.seed).tiles[y * W + x] !== T.Vatten) { ut.push(y * W + x); break; }
+      if (inMap(x, y) && (!g.at.has(y * W + x) || !!MATERIAL[g.at.get(y * W + x)!.m].vag) && getMap(s.seed).tiles[y * W + x] !== T.Vatten) { ut.push(y * W + x); break; } // en väg framför dörren: stråket går som förut
     }
   }
   return [...new Set(ut)];

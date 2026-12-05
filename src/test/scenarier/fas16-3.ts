@@ -2,7 +2,7 @@
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { findPath } from '../../sim/vag';
-import { SCENARIER, byggKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy } from './hjalp';
+import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy } from './hjalp';
 
 const { living, ageOf, ALDER } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -698,6 +698,41 @@ SCENARIER.vagtid = {
       [`på vägen läggs den tid vägen sparar (${vagRegn.toFixed(2)}), lika mycket som på stigen bredvid (${regn.toFixed(2)})`, vagRegn > 0 && Math.abs(vagRegn - regn) < 0.15 * regn],
       [`nyttan halveras på ${VAGNYTTA.halvDygn} dygn (${halv.toFixed(3)})`, Math.abs(halv - 0.5) < 1e-9],
       [`minnet är detsamma efter överlämningen (${Object.keys(las.vagnytta ?? {}).length} rutor)`, !!s.vagnytta && fore === efter],
+    ];
+  },
+};
+
+SCENARIER.vagnytta = {
+  text: 'Steg 16.3.25: med mycket nytta i minnet på ett stråk föreslår planen en väg där utan virke i förrådet, med lite nytta ingen; rutorna med mest nytta kommer först; en by utan virke i förrådet får en högre kostnad än en med',
+  kor: () => {
+    const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
+    const by = (sek: number) => {
+      const s = SIM.createState(3, START); klockan(s); byggare(s);
+      for (const p of living(s)) Object.assign((p.tek ??= {}), { stockvag: 1 });
+      SIM.planBuild(s); byggKlart(s);
+      SIM.setAmount(s, 'virke', 0);
+      // nyttan på stråkets rutor: mer ju längre in i listan, så att ordningen syns
+      const st = SIM.straken(s), rutor: number[] = [];
+      for (let i = 0; i < SIM.W * SIM.H; i++) if (st.ruta[i] > 0 && !SIM.gridOf(s).at.has(i)) rutor.push(i);
+      s.vagnytta = {};
+      rutor.forEach((i, k) => { s.vagnytta![i] = [sek * (1 + k / rutor.length), s.now]; });
+      return { s, rutor };
+    };
+    const stockvag = (s: SIM.State) => SIM.BYGGATGARDER.stockvagA.foresla(s, behov, () => true).find(q => q.ritning.every(a => a.m === 'stockvag'));
+    const mycket = by(1e6), f = stockvag(mycket.s);
+    const lite = by(1), fLite = stockvag(lite.s);
+    // rutorna med mest nytta först: den första rutan i ritningen har mer nytta än alla stråkrutor som inte kom med
+    const n = (i: number) => SIM.nyttaPerDygn(mycket.s, i), forsta = f ? n(f.ritning[0].y * SIM.W + f.ritning[0].x) : 0;
+    const med = new Set(f?.ritning.map(a => a.y * SIM.W + a.x)), utan = mycket.rutor.filter(i => !med.has(i)).map(n);
+    const forstMest = !!f && utan.every(v => v <= forsta);
+    const kostUtan = f?.kostnad ?? 0;
+    SIM.setAmount(mycket.s, 'virke', 50);
+    const kostMed = stockvag(mycket.s)?.kostnad ?? 0;
+    return [
+      [`med mycket nytta föreslår planen en stockväg utan virke i förrådet (${f?.ritning.length ?? 0} rutor, värde ${f?.varde.toFixed(3)})`, !!f && f.ritning.length > 0 && f.varde > 0],
+      [`med lite nytta föreslås ingen väg (${fLite ? 'förslag' : 'inget'})`, !fLite],
+      [`rutorna med mest nytta kommer först (${forsta.toFixed(0)} sekunder per dygn, mest bland de andra ${Math.max(0, ...utan).toFixed(0)})`, forstMest],
+      [`utan virke i förrådet är kostnaden högre (${kostUtan.toFixed(1)}) än med (${kostMed.toFixed(1)})`, kostUtan > kostMed && kostMed > 0],
     ];
   },
 };

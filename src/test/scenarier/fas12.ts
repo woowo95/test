@@ -621,6 +621,7 @@ SCENARIER.myrvag = {
     const nara = [...r].sort((a, c) => Math.hypot(a % SIM.W - e.x, Math.floor(a / SIM.W) - e.y) - Math.hypot(c % SIM.W - e.x, Math.floor(c / SIM.W) - e.y));
     const stig = new Set(nara.slice(0, 5));
     for (const i of r) g.cover[i] = stig.has(i) ? 0 : 0.8;
+    s.vagnytta = {}; for (const i of stig) s.vagnytta[i] = [1e6, s.now]; // folk har gått mycket på stigen (vägnyttans minne, steg 16.3.25)
     s.vader = { ...(s.vader ?? { sno: 0 }), fukt: 0.1 }; SIM.myrSteg(s, g);
     const f = SIM.BYGGATGARDER.stockvagA.foresla(s, behov, () => true);
     const stock = f.flatMap(q => q.ritning).filter(a => a.m === 'stockvag'), sten = f.flatMap(q => q.ritning).filter(a => a.m === 'stenvag');

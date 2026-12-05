@@ -20,6 +20,7 @@ import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
+import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
 import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnKvar, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
@@ -61,13 +62,13 @@ export const PLAN = balans('byggplan', {
   torgSida: 10, // så stort är torget från början
   torgSok: 15, // så långt från byns mitt söks platsen
   torgPerRad: 4, // så många invånare till innan torget växer en rad
-  vagVirke: 6, // en väg eller brygga föreslås först när byn har så mycket virke
+  vagVirke: 6, // en brygga föreslås först när byn har så mycket virke
+  vagSaknas: 1, // det virke en väg behöver som inte ligger i förrådet kostar så här många gånger sitt grundvärde till (steg 16.3.25)
   vagBatch: 8, // så många rutor väg åt gången
   forbVag: 0.35, forbBrygga: 0.4, // hur mycket vägen och bryggan är värda
   stenBrand: 3, // stenväggen (steg 10.10.7) är så här mycket mer värd när alla byns väggar brunnit (en del av det när en del brunnit)
   forbStenVagg: 0.3, // en timmervägg som byts till sten är så här mycket värd per ruta
   klinVarme: 12, // klinade väggar (steg 16.3.12): värdet per person som sover i rummet och per steg rummet håller värmen bättre
-  stenVag: 2, // en ruta stenlagd väg är värd så här många rutor stockväg (steg 10.10.6)
   bryggaRutor: 4, bryggaFolk: 10, // en brygga (så här många rutor) för varje så här många invånare
   bryggaMax: 4, // en brygga är högst så här lång
   omkringMax: 8, // torkhuset och vedboden byggs runt det som står inom så här många rutor åt varje håll (steg 9.2.137)
@@ -897,7 +898,7 @@ const infartA: AtgardDef = {
       if (inMap(px, py) && !gridOf(s).at.has(py * W + px) && (m[py * W + px] === T.Vatten) === (t === T.Vatten) && m[py * W + px] !== T.Sten) ritning.push({ x: px, y: py, m: mat });
     }
     if (!ritning.length) { s.infart = { ...s.infart, klar: 1 }; log(s, 'Infartsvägen når ända ut. Nu kan handlaren med kärra komma också på vintern.', 'world'); return []; }
-    return [{ at: 'infartA', x: 0, y: 0, w: 0, h: 0, ritning, oppnas: [], kostnad: vagKostnad(s, v, ritning.filter(a => a.m === v.m)) + ritningKostnad(ritning.filter(a => a.m !== v.m)), varde: PLAN.forbInfart, plats: 0 }];
+    return [{ at: 'infartA', x: 0, y: 0, w: 0, h: 0, ritning, oppnas: [], kostnad: vagKostnad(s, v, ritning.filter(a => a.m === v.m)) + vagSaknas(s, v, ritning) + ritningKostnad(ritning.filter(a => a.m !== v.m)), varde: PLAN.forbInfart, plats: 0 }];
   },
 };
 // ---------- torget (steg 7.3.13) ----------
@@ -964,12 +965,13 @@ const omkringA: AtgardDef = {
 // trampade rutorna först. Bryggan byggs från en strandruta nära byn rakt ut i vattnet, 2 rutor lång, och byggs ut till 4
 const paTorg = (s: State, i: number) => { const t = s.torg, x = i % W, y = (i / W) | 0; return !!t && x >= t.x && y >= t.y && x < t.x + t.w && y < t.y + t.h; };
 const kanTek = (s: State, t: string) => living(s).some(p => knows(p, t));
-// vägmaterialen (steg 7.3.7 och 10.10.6): vad en ruta är värd mot en stockvägsruta, om byn kan lägga den nu och frakten per ruta.
+// vägmaterialen (steg 7.3.7 och 10.10.6): om byn kan lägga den nu och frakten per ruta. Alla vägar sparar lika mycket gångtid
+// (vägnyttans minne, steg 16.3.25); att stenen håller längre syns i vagKostnad.
 // Stenen behöver inte ligga i förrådet: den bryts för planen (byggsten.ts). Ordningen är från sämst till bäst: en sliten väg kan få
 // ett bättre material i stället för att lagas. myr = får läggas på myren (steg 12.1.7): stockarna flyter på den blöta marken, stenen sjunker
-const VAGAR: { m: string; varde: number; kan: (s: State) => boolean; frakt: (s: State) => number; myr?: true }[] = [
-  { m: 'stockvag', varde: 1, kan: s => kanTek(s, 'stockvag') && amountOf(s, 'virke') >= PLAN.vagVirke, frakt: () => 0, myr: true },
-  { m: 'stenvag', varde: PLAN.stenVag, kan: s => kanTek(s, 'byggsten') && stenFrakt(s) < Infinity, frakt: s => MATERIAL.stenvag.n * stenFraktKostnad(s) },
+const VAGAR: { m: string; kan: (s: State) => boolean; frakt: (s: State) => number; myr?: true }[] = [
+  { m: 'stockvag', kan: s => kanTek(s, 'stockvag'), frakt: () => 0, myr: true },
+  { m: 'stenvag', kan: s => kanTek(s, 'byggsten') && stenFrakt(s) < Infinity, frakt: s => MATERIAL.stenvag.n * stenFraktKostnad(s) },
 ];
 const vagRang = (m: string) => VAGAR.findIndex(v => v.m === m);
 // en ruta på myren som folk trampat upp till en stig (steg 12.1.7)
@@ -977,34 +979,39 @@ const myrStig = (s: State, g: ReturnType<typeof groundOf>, i: number) => paMyr(s
 // kostnaden för ritningen med frakten, per tid vägen håller (räknat i stockvägens livslängd): en väg som slits långsammare
 // behöver läggas om mer sällan
 const vagKostnad = (s: State, v: typeof VAGAR[number], ritning: Andring[]) => (ritningKostnad(ritning) + v.frakt(s) * ritning.length) * MATERIAL[v.m].slit / MATERIAL.stockvag.slit;
+// det material en väg utan frakt behöver och som inte ligger i förrådet (virket till stockvägen), gånger grundvärdet och PLAN.vagSaknas (steg 16.3.25)
+const vagSaknas = (s: State, v: typeof VAGAR[number], ritning: Andring[]) => { const M = MATERIAL[v.m]; if (!M.item || v.frakt(s) > 0) return 0; const n = ritning.filter(a => a.m === v.m).length * M.n; return Math.max(0, n - amountOf(s, M.item)) * grundvarde(M.item) * PLAN.vagSaknas; };
+// tiden en väg sparar på ritningens rutor under stockvägens livslängd (steg 16.3.25): vägnyttans minne (sekunder per dygn,
+// vagnytta.ts) i timmar, gånger ARBETE, gånger livslängden i dygn, som kostnaden räknas på
+const vagSparat = (ritning: Andring[], nytta: Map<number, number>) => ritning.reduce((n, a) => n + (nytta.get(a.y * W + a.x) ?? 0), 0) / 3600 * ARBETE / (MATERIAL.stockvag.slit * 24);
 // kan vägmaterialet m läggas på rutan i: ingen bit där, eller en väg av ett sämre material som är sliten nog att lagas (virket i den är förlorat)
 function vagLedig(s: State, i: number, m: string) {
   if (faltAt(s, i % W, Math.floor(i / W)) || angAt(s, i % W, Math.floor(i / W))) return false; // ingen väg över ett fält eller en slåtteräng
   const b = gridOf(s).at.get(i);
   return !b || !!MATERIAL[b.m]?.vag && !MATERIAL[b.m].brygga && b.b >= 1 && b.c < BYGG.laga && vagRang(b.m) >= 0 && vagRang(b.m) < vagRang(m);
 }
-// det bästa vägmaterialet för en ruta: mest värde per kostnad
-const bastaVag = (s: State) => VAGAR.filter(v => v.kan(s)).map(v => ({ v, sc: v.varde / vagKostnad(s, v, [{ x: 0, y: 0, m: v.m }]) })).sort((a, c) => c.sc - a.sc)[0]?.v;
+// det bästa vägmaterialet för en ruta: lägst kostnad per ruta (de sparar lika mycket tid)
+const bastaVag = (s: State) => VAGAR.filter(v => v.kan(s)).map(v => ({ v, k: vagKostnad(s, v, [{ x: 0, y: 0, m: v.m }]) })).sort((a, c) => a.k - c.k)[0]?.v;
 const stockvagA: AtgardDef = {
   namn: 'Väg', steg: 0,
-  // ett förslag för varje vägmaterial byn kan lägga: på stråken och torget, mest trampat först, och när de är belagda på den
-  // fria marken i byns område utom fälten. På myren (steg 12.1.7) läggs stockvägen där folk trampat upp en stig, en ruta bred,
+  // ett förslag för varje vägmaterial byn kan lägga: på stråken och torget, där vägen sparar mest gångtid först (vägnyttans
+  // minne, steg 16.3.25), och när de är belagda på den fria marken i byns område utom fälten; bara rutor där vägen gör nytta. På myren (steg 12.1.7) läggs stockvägen där folk trampat upp en stig, en ruta bred,
   // så att en by som ofta går till myren får en väg dit; inget annat byggs där
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
-    const g = groundOf(s), st = straken(s), m = getMap(s.seed).tiles, ut: Forslag[] = [];
+    const g = groundOf(s), st = straken(s), m = getMap(s.seed).tiles, ut: Forslag[] = [], nytta = nyttaRutor(s);
     for (const v of VAGAR) {
       if (!v.kan(s)) continue;
       const fri = (x: number, y: number) => inMap(x, y) && vagLedig(s, y * W + x, v.m) && (v.myr || !paMyr(s, y * W + x)) && st.ruta[y * W + x] >= 0 && m[y * W + x] !== T.Vatten && m[y * W + x] !== T.Sten && !stationRutor(s).at.has(y * W + x);
       let lista: number[] = [], yta = false;
-      for (let i = 0; i < W * H; i++) if ((st.ruta[i] > 0 || paTorg(s, i) || v.myr && myrStig(s, g, i)) && vagLedig(s, i, v.m) && (v.myr || !paMyr(s, i))) lista.push(i);
+      for (let i = 0; i < W * H; i++) if (nytta.has(i) && (st.ruta[i] > 0 || paTorg(s, i) || v.myr && myrStig(s, g, i)) && vagLedig(s, i, v.m) && (v.myr || !paMyr(s, i))) lista.push(i);
       if (!lista.length && !(st.ruta.some((r, i) => r > 0 && !gridOf(s).at.has(i)))) { // stråken och torget är belagda: den fria marken i byns område
         const o = omrade(s);
-        for (let i = 0; i < W * H; i++) if (o.inne[i] && vagLedig(s, i, v.m) && m[i] !== T.Vatten && m[i] !== T.Sten && !stationRutor(s).at.has(i) && !faltAt(s, i % W, Math.floor(i / W)) && !angAt(s, i % W, Math.floor(i / W)) && !zonesOf(s).some(z => inZone(z, i % W, Math.floor(i / W))) && !(s.stackar ?? []).some(a => a.x === i % W && a.y === Math.floor(i / W))) lista.push(i);
+        for (let i = 0; i < W * H; i++) if (nytta.has(i) && o.inne[i] && vagLedig(s, i, v.m) && m[i] !== T.Vatten && m[i] !== T.Sten && !stationRutor(s).at.has(i) && !faltAt(s, i % W, Math.floor(i / W)) && !angAt(s, i % W, Math.floor(i / W)) && !zonesOf(s).some(z => inZone(z, i % W, Math.floor(i / W))) && !(s.stackar ?? []).some(a => a.x === i % W && a.y === Math.floor(i / W))) lista.push(i);
         yta = true;
       }
       if (!lista.length) continue;
-      lista.sort((a, c) => g.cover[a] - g.cover[c] || a - c);
+      lista.sort((a, c) => nytta.get(c)! - nytta.get(a)! || a - c);
       const ritning: Andring[] = [], med = new Set<number>();
       for (const i of lista) {
         if (ritning.length >= PLAN.vagBatch) break;
@@ -1013,7 +1020,9 @@ const stockvagA: AtgardDef = {
         const lagg = yta || st.ruta[i] <= 0 && paMyr(s, i) ? [[x, y]] : [[x, y], [x + dx, y + dy], ...(fri(x - dx, y - dy) && !gridOf(s).at.has((y + 2 * dy) * W + x + 2 * dx) ? [[x - dx, y - dy]] : [])];
         for (const [qx, qy] of lagg) if ((yta || fri(qx, qy)) && !med.has(qy * W + qx)) { med.add(qy * W + qx); ritning.push({ x: qx, y: qy, m: v.m }); }
       }
-      if (ritning.length) ut.push({ at: 'stockvagA', x: 0, y: 0, w: 0, h: 0, ritning, oppnas: [], kostnad: vagKostnad(s, v, ritning), varde: PLAN.forbVag * v.varde, plats: 0 });
+      // värdet (steg 16.3.25): den sparade tiden mot kostnaden, med det virke som saknas i förrådet; bara när vägen sparar mer än den kostar
+      const kostnad = vagKostnad(s, v, ritning) + vagSaknas(s, v, ritning), sparat = vagSparat(ritning, nytta);
+      if (ritning.length && sparat > kostnad) ut.push({ at: 'stockvagA', x: 0, y: 0, w: 0, h: 0, ritning, oppnas: [], kostnad, varde: PLAN.forbVag * Math.min(1, (sparat - kostnad) / kostnad), plats: 0 });
     }
     return ut.sort((a, c) => c.varde / c.kostnad - a.varde / a.kostnad);
   },
