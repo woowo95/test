@@ -158,11 +158,12 @@ export const slakteri = (s: State, p: Person) => {
   for (const r of s.people) r.tek = { ...r.tek, kniv: 1 };
   s.ting = (s.ting ?? []).filter(t => t.k !== 'kniv'); SIM.newTing(s, 'kniv', 1, p.id);
 };
-// bygger färdigt det hus som är planerat: alla delar utom den sista klara, den sista byggs som vanligt (workOn)
+// bygger färdigt det hus som är planerat, eller utbyggnaden av ett färdigt hus (en längre rektangel eller en flygel, steg 16.3.8):
+// alla nya delar utom den sista klara, den sista byggs som vanligt (workOn)
 export function byggKlart(s: State, h0?: SIM.Hus) {
-  const h = h0 ?? housesOf(s).find(q => !q.klar);
+  const h = h0 ?? housesOf(s).find(q => !q.klar || q.ut);
   if (!h) return undefined;
-  const bs = bitsOf(s).filter(b => b.hus === h.id), p = living(s)[0];
+  const bs = bitsOf(s).filter(b => b.hus === h.id && (!h.ut || b.b < 1)), p = living(s)[0];
   for (const i of SIM.kronaOver(s, h)) groundOf(s).trees[i] = 0; // träden vars krona når över huset fälls först (steg 9.2.49)
   for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === bs[bs.length - 1] ? 0.999 : 1; }
   SIM.touch(s);

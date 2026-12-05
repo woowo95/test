@@ -21,7 +21,7 @@ import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, rumFnKvar, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnKvar, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
@@ -44,6 +44,8 @@ import { strandNu } from './sjo';
 // En familj som inte har råd att bygga nytt men kan köpa (`kanKopa`, satt i byggnader.ts med `satKanKopa`) får behovet
 // familjehus med `kop`, och då föreslås bara köp. Scenariot `husmarknad`; `npm run hus` mäter köpen
 export const PLAN = balans('byggplan', {
+  rumMatt: 2, // så många minsta inre mått prövas för varje rum när husets former görs (husFormer, steg 16.3.7)
+  formMax: 12, // så många av de billigaste formerna behålls efter varje rum (husFormer, steg 16.3.7)
   heligNara: 0.4, // trons hus (steg 10.3.19): en plats räknas så här många rutor längre bort per ruta från trons heliga plats
   avlang: 3, // ... och för ett avlångt trons hus så många rutor per steg från formen två gånger så lång som bred
   markRuta: 0.3, // en ruta mark till en lagerplats ute kostar så här mycket i byggplanen (lagerStorreA och lagerNyA, steg 16.1.173)
@@ -111,31 +113,33 @@ const tileOk = (s: State, x: number, y: number, utomElden: boolean) => {
 // ligger ett annat hus (dess rektanglar, också planerade hus) närmare än m rutor från rektangeln?
 const husNara = (s: State, x: number, y: number, w: number, h: number, m: number, utom?: Hus) =>
   housesOf(s).some(q => q !== utom && rekNara(q, x, y, w, h, m));
-// en plats för ett hus med yttermåtten w×h inom byområdet, PLATS.husMellan rutor från andra hus och PLATS.uteFri från stationer
-// som står ute, helst en bit från elden, och inte så att väggarna stänger in mark. Träden där
-// huset ska stå fälls först
-function siteFor(s: State, w: number, h: number, okAt: (i: number) => boolean, nara?: { x: number; y: number }) {
+// en plats för ett hus med formen form (husets rektanglar räknade från platsen, steg 16.3.7) inom byområdet, PLATS.husMellan rutor
+// från andra hus och PLATS.uteFri från stationer som står ute, helst en bit från elden, och inte så att väggarna stänger in mark.
+// Varje rektangel prövas för sig (rutor i formens andra rektanglar räknas inte till marginalen). Träden där huset ska stå fälls först
+function siteFor(s: State, form: Rek[], okAt: (i: number) => boolean, nara?: { x: number; y: number }) {
+  const { w, h } = yttreAv(form);
   const f = eldPlats(s), R = BYGG.radieBas + living(s).length * BYGG.radiePerPerson, M = Math.max(PLATS.husMellan + ((s.byplan?.tat ?? 0) < PLAN.glestFran ? 1 : 0), PLATS.uteFri);
   const platser: { x: number; y: number; sc: number }[] = [], o = omrade(s), r = Math.ceil(R) + w + h;
   for (let y = Math.max(1, o.y0 - r); y + h < H && y <= o.y1 + r; y++) for (let x = Math.max(1, o.x0 - r); x + w < W && x <= o.x1 + r; x++) {
     const cx = x + w / 2, cy = y + h / 2;
     const ut = tillHoljet(s, cx, cy); // byns område (steg 6.2.4): inget räknas från elden eller byns mitt
     if (ut > R) continue;
-    if (husNara(s, x, y, w, h, PLATS.husMellan)) continue; // också ett planerat hus
+    const reks = formVid(form, x, y), iForm = (xx: number, yy: number) => reks.some(q => xx >= q.x && xx < q.x + q.w && yy >= q.y && yy < q.y + q.h);
+    if (reks.some(q => husNara(s, q.x, q.y, q.w, q.h, PLATS.husMellan))) continue; // också ett planerat hus
     let ok = true;
-    for (let yy = y - M; yy < y + h + M && ok; yy++) for (let xx = x - M; xx < x + w + M && ok; xx++) {
-      const inside = xx >= x && xx < x + w && yy >= y && yy < y + h;
+    for (const q of reks) for (let yy = q.y - M; yy < q.y + q.h + M && ok; yy++) for (let xx = q.x - M; xx < q.x + q.w + M && ok; xx++) {
+      const inside = xx >= q.x && xx < q.x + q.w && yy >= q.y && yy < q.y + q.h;
       if (inside) { ok = okAt(yy * W + xx); continue; }
-      if (!inMap(xx, yy)) continue;
-      const d = Math.max(x - xx, xx - (x + w - 1), y - yy, yy - (y + h - 1)); // så många rutor från huset
+      if (!inMap(xx, yy) || iForm(xx, yy)) continue;
+      const d = Math.max(q.x - xx, xx - (q.x + q.w - 1), q.y - yy, yy - (q.y + q.h - 1)); // så många rutor från huset
       if (gridOf(s).at.has(yy * W + xx) && !MATERIAL[gridOf(s).at.get(yy * W + xx)!.m].vag || d <= PLATS.uteFri && uteStation(s, xx, yy)) ok = false; // plats för en stig mellan husen och runt stationerna ute (steg 2.10.8)
     }
     if (!ok) continue;
-    const near = rektAvstand(f.x, f.y, x, y, w, h), m = o.mitt;
+    const near = Math.min(...reks.map(q => rektAvstand(f.x, f.y, q.x, q.y, q.w, q.h))), m = o.mitt;
     const eld = rektAvstand(f.x, f.y, x - 1, y - 1, w + 2, h + 2) === 0 ? ELDFLYTT.husStraff : 0; // där elden står bara om ingen annan plats finns: elden flyttas först
-    const form = s.byplan?.form ?? 'ring', rad = form === 'rader' && strakNara(s, x, y, w, h) ? PLAN.raderVikt : 0;
-    const riv = PLAN.rivStation * stationerI(s, x, y, w, h).length; // det som står ute där huset ska stå rivs (steg 10.2.77)
-    const sc = (nara ? PLAN.heligNara * Math.hypot(cx - nara.x, cy - nara.y) : 0) + riv + Math.max(0, BYGG.husAvst - near) + BYGG.utomVikt * Math.max(0, ut - Math.min(w, h) / 2) + (BYGG.mittVikt + (form === 'ring' ? PLAN.ringVikt : 0)) * Math.hypot(cx - m.x - 0.5, cy - m.y - 0.5) + eld - rad; // träden spelar ingen roll: de fälls som en del av bygget (steg 8.1.14)
+    const form0 = s.byplan?.form ?? 'ring', rad = form0 === 'rader' && reks.some(q => strakNara(s, q.x, q.y, q.w, q.h)) ? PLAN.raderVikt : 0;
+    const riv = PLAN.rivStation * new Set(reks.flatMap(q => stationerI(s, q.x, q.y, q.w, q.h))).size; // det som står ute där huset ska stå rivs (steg 10.2.77)
+    const sc = (nara ? PLAN.heligNara * Math.hypot(cx - nara.x, cy - nara.y) : 0) + riv + Math.max(0, BYGG.husAvst - near) + BYGG.utomVikt * Math.max(0, ut - Math.min(w, h) / 2) + (BYGG.mittVikt + (form0 === 'ring' ? PLAN.ringVikt : 0)) * Math.hypot(cx - m.x - 0.5, cy - m.y - 0.5) + eld - rad; // träden spelar ingen roll: de fälls som en del av bygget (steg 8.1.14)
     platser.push({ x, y, sc });
   }
   // den bästa platsen som inte stänger in någon mark (stationer.ts); lika bra platser i samma ordning som de söktes
@@ -144,20 +148,23 @@ function siteFor(s: State, w: number, h: number, okAt: (i: number) => boolean, n
   platser.sort((a, b) => a.sc - b.sc);
   let samre = false;
   for (const q of platser) {
-    if (stangerIn(s, q.x, q.y, w, h)) continue;
-    if (strakHindrar(s, q.x, q.y, w, h)) { samre = true; continue; }
+    const reks = formVid(form, q.x, q.y);
+    if (stangerIn(s, q.x, q.y, w, h, reks)) continue;
+    if (strakHindrar(s, q.x, q.y, w, h, reks)) { samre = true; continue; }
     if (samre) count(s, 'strakSamre');
-    if (strakI(s, q.x, q.y, w, h)) count(s, 'strakOm');
+    if (reks.some(r => strakI(s, r.x, r.y, r.w, r.h))) count(s, 'strakOm');
     return { x: q.x, y: q.y };
   }
   if (platser.length) count(s, 'strakIngen');
   return undefined;
 }
+// formens rektanglar flyttade till platsen (x, y)
+const formVid = (form: Rek[], x: number, y: number): Rek[] => form.map(r => ({ x: r.x + x, y: r.y + y, w: r.w, h: r.h }));
 // kan man gå från rutan (ux, uy) utanför dörren till elden f, med huset på platsen at (yttermåtten w×h) i vägen?
-function kanGaUt(s: State, at: { x: number; y: number }, w: number, h: number, ux: number, uy: number, f: { x: number; y: number }) {
+function kanGaUt(s: State, at: { x: number; y: number }, w: number, h: number, ux: number, uy: number, f: { x: number; y: number }, reks?: Rek[]) {
   if (!inMap(ux, uy) || getMap(s.seed).tiles[uy * W + ux] === T.Vatten || gridOf(s).at.has(uy * W + ux)) return false;
   const g = groundOf(s), solid = g.solid ? g.solid.slice() : new Uint8Array(W * H);
-  for (let y = at.y; y < at.y + h; y++) for (let x = at.x; x < at.x + w; x++) solid[y * W + x] = 1;
+  for (const r of reks ?? [{ x: at.x, y: at.y, w, h }]) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) solid[y * W + x] = 1; // hela formen (steg 16.3.7)
   return findPath({ ...g, solid }, ux + 0.5, uy + 0.5, f.x + 0.5, f.y + 0.5) !== null;
 }
 const canBuildWalls = (p: Person, s: State) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'timmervagg');
@@ -194,7 +201,7 @@ const strakNara = (s: State, x: number, y: number, w: number, h: number) => stra
 // per kostnad, med samma formel som projekten (vikt × brist / kostnad). Ritningen är en lista med rutändringar, och den prövas
 // av kontrollen (ritningOk) innan den godtas. En ny åtgärd blir en rad.
 interface Andring { x: number; y: number; m: string } // m = det rutan ska bli (en rad i MATERIAL)
-interface Forslag { at: Atgard; hus?: Hus; x: number; y: number; w: number; h: number; rek?: Rek[]; ritning: Andring[]; oppnas: Andring[]; kostnad: number; varde: number; plats: number; ny?: { x: number; y: number } }
+interface Forslag { at: Atgard; hus?: Hus; x: number; y: number; w: number; h: number; rek?: Rek[]; rumNy?: Record<string, string>; ritning: Andring[]; oppnas: Andring[]; kostnad: number; varde: number; plats: number; ny?: { x: number; y: number } }
 interface AtgardDef {
   namn: string;
   steg: number; // viktad ordning (Vägarna till mer plats): varje steg längre ner kostar PLAN.stegPaslag mer
@@ -298,9 +305,11 @@ const nyttHus: AtgardDef = {
     const tr = b.a.tro !== undefined ? troOf(s, b.a.tro) : undefined, avlang = !!tr && tr.plan?.form === 'avlang';
     const vagg = vaggFor(s, b.a), hp = tr && helig(s, tr), nara = hp ? { x: hp.x, y: hp.y } : undefined;
     const formAv = (a: { w: number; h: number }) => avlang ? PLAN.avlang * Math.abs(Math.max(a.w, a.h) / Math.min(a.w, a.h) - 2) : 0;
+    const rumAv = (BYGGNADER as Record<string, Byggnad>)[b.fn]?.rum;
+    if (rumAv && !tr) return radHus(s, b, okAt, want, rumAv, vagg); // ett hus av rum (steg 16.3.6 och 16.3.7)
     sizes.sort((a, c) => (a.w * a.h < wantR ? 1000 - a.w * a.h : 0) - (c.w * c.h < wantR ? 1000 - c.w * c.h : 0) || a.w * a.h + formAv(a) - c.w * c.h - formAv(c) || Math.abs(a.w - a.h) - Math.abs(c.w - c.h) || +(a.h > a.w) - +(c.h > c.w)); // liggande före stående i samma form (steg 9.2.133)
     for (const { w, h } of sizes) {
-      const at = siteFor(s, w + 2, h + 2, okAt, nara);
+      const at = siteFor(s, [{ x: 0, y: 0, w: w + 2, h: h + 2 }], okAt, nara);
       if (!at) continue;
       // står huset där elden står, flyttas elden till närmaste lediga plats, och dörren vetter mot den nya platsen
       const e = eldPlats(s), paElden = rektAvstand(e.x, e.y, at.x - 1, at.y - 1, w + 4, h + 4) === 0;
@@ -316,18 +325,141 @@ const nyttHus: AtgardDef = {
 };
 // öppningen mitt på den sida som vetter mot elden, om man kan gå därifrån till elden när huset står där (inte ut i vattnet
 // eller en ficka mellan vattnet och väggarna); annars den sida närmast elden där det går
-function dorrPlats(s: State, x0: number, y0: number, W2: number, H2: number, f: { x: number; y: number }) {
-  const w = W2 - 2, h = H2 - 2, at = { x: x0, y: y0 }, cx = x0 + (w + 1) / 2, cy = y0 + (h + 1) / 2;
+function dorrPlats(s: State, x0: number, y0: number, W2: number, H2: number, f: { x: number; y: number }, reks?: Rek[]) {
+  const at = { x: x0, y: y0 }, cx = x0 + (W2 - 1) / 2, cy = y0 + (H2 - 1) / 2;
   const mot = Math.abs(f.x + 0.5 - cx) > Math.abs(f.y + 0.5 - cy) ? (f.x < cx ? 'v' : 'o') : (f.y < cy ? 'n' : 's');
-  const sidor = (['v', 'o', 'n', 's'] as const).map(side => {
-    const ox = side === 'v' ? at.x : side === 'o' ? at.x + w + 1 : at.x + 1 + Math.floor(w / 2);
-    const oy = side === 'n' ? at.y : side === 's' ? at.y + h + 1 : at.y + 1 + Math.floor(h / 2);
+  // mitten av varje rums yttersidor (steg 16.3.6): rutan innanför är golv, så aldrig där en mellanvägg möter ytterväggen.
+  // En yttersida är en sida där rutan utanför mitten inte ligger i någon av husets rektanglar (steg 16.3.7: också i ett L:s hörn)
+  const iRek = (xx: number, yy: number) => (reks ?? []).some(q => xx >= q.x && xx < q.x + q.w && yy >= q.y && yy < q.y + q.h);
+  const ute = (r: Rek, side: 'v' | 'o' | 'n' | 's') => {
+    if (!reks) return true;
+    const mx = r.x + 1 + Math.floor((r.w - 2) / 2), my = r.y + 1 + Math.floor((r.h - 2) / 2);
+    return !(side === 'v' ? iRek(r.x - 1, my) : side === 'o' ? iRek(r.x + r.w, my) : side === 'n' ? iRek(mx, r.y - 1) : iRek(mx, r.y + r.h));
+  };
+  const sidor = (reks ?? [{ x: x0, y: y0, w: W2, h: H2 }]).flatMap(r => (['v', 'o', 'n', 's'] as const).filter(side => ute(r, side)).map(side => {
+    const w = r.w - 2, h = r.h - 2;
+    const ox = side === 'v' ? r.x : side === 'o' ? r.x + w + 1 : r.x + 1 + Math.floor(w / 2);
+    const oy = side === 'n' ? r.y : side === 's' ? r.y + h + 1 : r.y + 1 + Math.floor(h / 2);
     const ux = ox + (side === 'v' ? -1 : side === 'o' ? 1 : 0), uy = oy + (side === 'n' ? -1 : side === 's' ? 1 : 0);
     return { side, ox, oy, ux, uy, d: Math.hypot(ux - f.x, uy - f.y) };
-  }).sort((a, b) => (a.side === mot ? -1 : 0) - (b.side === mot ? -1 : 0) || a.d - b.d);
-  const d = sidor.find(o => kanGaUt(s, at, W2, H2, o.ux, o.uy, f));
+  })).sort((a, b) => (a.side === mot ? -1 : 0) - (b.side === mot ? -1 : 0) || a.d - b.d);
+  const d = sidor.find(o => kanGaUt(s, at, W2, H2, o.ux, o.uy, f, reks));
   return d ? { x: d.ox, y: d.oy } : undefined;
 }
+// ett hus av rum (steg 16.3.6 och 16.3.7): varje rum är en rektangel i Hus.rek, med en öppning mitt på väggen mot grannen. Formerna
+// (husFormer) prövas billigaste först, och den första som får en plats blir ritningen. Får ingen plats prövas barnens rum med en
+// sovplats mindre, en i taget
+function radHus(s: State, b: ByggBehov, okAt: (i: number) => boolean, want: number, rumAv: NonNullable<Byggnad['rum']>, vagg: string): Forslag[] {
+  const golv = golvNu(s);
+  for (let n = want; n >= Math.min(want, 2); n--) {
+    const rum = rumAv(s, b.a, n);
+    for (const { form, kostnad } of husFormer(rum, vagg, golv)) {
+      const { w: W2, h: H2 } = yttreAv(form);
+      const at = siteFor(s, form, okAt);
+      if (!at) continue;
+      // står huset där elden står, flyttas elden till närmaste lediga plats, och dörren vetter mot den nya platsen
+      const e = eldPlats(s), paElden = rektAvstand(e.x, e.y, at.x - 1, at.y - 1, W2 + 2, H2 + 2) === 0;
+      const ny = paElden ? nyEldplats(s, e.x, e.y, { x: at.x, y: at.y, w: W2, h: H2 }) : undefined;
+      if (paElden && !ny) continue;
+      const reks = formVid(form, at.x, at.y), dorr = dorrPlats(s, at.x, at.y, W2, H2, ny ?? e, reks);
+      if (!dorr) continue;
+      const ritning = formRitning(reks, dorr, vagg, golv), rumNy: Record<string, string> = {};
+      // rummen med en annan funktion än husets får den när huset är klart (Hus.rumNy, steg 16.3.5): nyckeln är rummets översta vänstra golvruta
+      rum.forEach((r, i) => { if (r.fn !== b.fn) rumNy[String((reks[i].y + 1) * W + reks[i].x + 1)] = r.fn; });
+      const plats = rum.reduce((a, r, i) => a + ((BYGGNADER as Record<string, Byggnad>)[r.fn]?.sover ? sovPersoner((reks[i].w - 2) * (reks[i].h - 2)) : 0), 0);
+      return [{ at: 'nyttHus', x: at.x, y: at.y, w: W2, h: H2, rek: reks, ...(Object.keys(rumNy).length ? { rumNy } : {}), ritning, oppnas: [], kostnad, varde: Math.min(1, plats / Math.max(1, want)), plats, ny }];
+    }
+  }
+  return [];
+}
+// de inre mått (bredd, höjd) som rymmer rutor inom husreglerna, de PLAN.rumMatt minsta, i båda riktningarna (steg 16.3.7)
+function rumMatt(rutor: number): { w: number; h: number }[] {
+  const alt: { a: number; b: number }[] = [];
+  for (let a = HUS.minSida; a <= HUS.maxSida; a++) {
+    const b = Math.max(a, HUS.minSida, Math.ceil(rutor / a));
+    if (b <= HUS.langSida * a && a * b <= BYGG.maxInne) alt.push({ a, b });
+  }
+  alt.sort((x, y) => x.a * x.b - y.a * y.b || (y.a - x.a));
+  return alt.slice(0, PLAN.rumMatt).flatMap(({ a, b }) => a === b ? [{ w: a, h: b }] : [{ w: b, h: a }, { w: a, h: b }]);
+}
+// husets former av rummen (steg 16.3.7): det största rummet läggs först, och varje nytt rum mot en yttervägg på ett rum som redan
+// ligger där, i början, mitten eller slutet av väggen. Rektanglarna (med väggarna) delar en rad väggrutor, ingen golvruta i den ena
+// ligger i den andra, och minst en ruta av den gemensamma väggen har golv på båda sidor. Efter varje rum behålls de PLAN.formMax
+// billigaste formerna efter ritningKostnad, utan dubbletter, och raden (radRek) är alltid med. Rektanglarna står i rummens ordning
+export function husFormer(rum: { rutor: number }[], vagg: string, golv: string): { form: Rek[]; kostnad: number }[] {
+  const ord = rum.map((_, i) => i).sort((a, b) => rum[b].rutor - rum[a].rutor || a - b);
+  const kost = (f: (Rek | undefined)[]) => ritningKostnad(formRitning(f.filter((r): r is Rek => !!r), undefined, vagg, golv));
+  const nyckel = (f: (Rek | undefined)[]) => { const y = yttreAv(f.filter((r): r is Rek => !!r)); return f.map(r => r ? `${r.x - y.x},${r.y - y.y},${r.w},${r.h}` : '-').join('|'); };
+  const inne = (r: Rek, x: number, y: number) => x > r.x && y > r.y && x < r.x + r.w - 1 && y < r.y + r.h - 1;
+  const krockar = (a: Rek, c: Rek) => { // en golvruta i den ena ligger i den andra
+    for (let y = Math.max(a.y, c.y); y < Math.min(a.y + a.h, c.y + c.h); y++) for (let x = Math.max(a.x, c.x); x < Math.min(a.x + a.w, c.x + c.w); x++) if (inne(a, x, y) || inne(c, x, y)) return true;
+    return false;
+  };
+  let former: { f: (Rek | undefined)[]; k: number }[] = rumMatt(rum[ord[0]].rutor).map(m => { const f: (Rek | undefined)[] = rum.map(() => undefined); f[ord[0]] = { x: 0, y: 0, w: m.w + 2, h: m.h + 2 }; return { f, k: 0 }; });
+  for (const i of ord.slice(1)) {
+    const nya = new Map<string, { f: (Rek | undefined)[]; k: number }>();
+    for (const { f } of former) for (const q of f) if (q) for (const m of rumMatt(rum[i].rutor)) {
+      const w = m.w + 2, h = m.h + 2, lagen: Rek[] = [];
+      for (const t of [0, 0.5, 1]) {
+        const py = q.y + Math.floor((q.h - h) * t), px = q.x + Math.floor((q.w - w) * t);
+        lagen.push({ x: q.x + q.w - 1, y: py, w, h }, { x: q.x - w + 1, y: py, w, h }, { x: px, y: q.y + q.h - 1, w, h }, { x: px, y: q.y - h + 1, w, h });
+      }
+      for (const r of lagen) {
+        const delar = r.x === q.x + q.w - 1 || r.x + r.w - 1 === q.x ? Math.min(r.y + r.h - 1, q.y + q.h - 1) - Math.max(r.y + 1, q.y + 1) : Math.min(r.x + r.w - 1, q.x + q.w - 1) - Math.max(r.x + 1, q.x + 1);
+        if (delar < 1 || f.some(o => o && krockar(o, r))) continue;
+        const nf = f.slice(); nf[i] = r;
+        if (nf.reduce((a, o) => a + (o ? (o.w - 2) * (o.h - 2) : 0), 0) > BYGG.maxInne) continue;
+        const k = nyckel(nf);
+        if (!nya.has(k)) nya.set(k, { f: nf, k: kost(nf) });
+      }
+    }
+    former = [...nya.values()].sort((a, b) => a.k - b.k).slice(0, PLAN.formMax);
+  }
+  const ut = former.map(({ f }) => f as Rek[]);
+  // raden (steg 16.3.6) är alltid en av formerna
+  for (let d = HUS.minSida; d <= HUS.maxSida; d++) {
+    const L = rum.map(r => Math.max(HUS.minSida, Math.ceil(r.rutor / d)));
+    if (L.some(l => Math.min(l, d) > HUS.maxSida || Math.max(l, d) > HUS.langSida * Math.min(l, d)) || L.reduce((a, l) => a + l * d, 0) > BYGG.maxInne) continue;
+    for (const lodrat of [false, true]) ut.push(radRek(0, 0, lodrat, d, L));
+  }
+  const sedda = new Set<string>();
+  return ut.map(form => { const y = yttreAv(form); return form.map(r => ({ x: r.x - y.x, y: r.y - y.y, w: r.w, h: r.h })); })
+    .filter(form => { const k = nyckel(form); if (sedda.has(k)) return false; sedda.add(k); return true; })
+    .map(form => ({ form, kostnad: ritningKostnad(formRitning(form, undefined, vagg, golv)) }))
+    .sort((a, b) => a.kostnad - b.kostnad || yttreAv(a.form).h - yttreAv(b.form).h); // liggande före stående (steg 9.2.133)
+}
+// rummens rektanglar i raden från (x0, y0): inre djup d och längderna L, med en gemensam vägg mellan grannarna
+function radRek(x0: number, y0: number, lodrat: boolean, d: number, L: number[]): Rek[] {
+  let o = 0;
+  return L.map(l => { const r = lodrat ? { x: x0, y: y0 + o, w: d + 2, h: l + 2 } : { x: x0 + o, y: y0, w: l + 2, h: d + 2 }; o += l + 1; return r; });
+}
+// ritningen till husets rektanglar: golv inne, väggar runt, en öppning mitt på den del av varje gemensam vägg som har golv på båda
+// sidor, och ytterdörren (steg 16.3.7)
+export function formRitning(reks: Rek[], dorr: { x: number; y: number } | undefined, vagg: string, golv: string): Andring[] {
+  const inne = (xx: number, yy: number) => reks.some(r => xx > r.x && yy > r.y && xx < r.x + r.w - 1 && yy < r.y + r.h - 1);
+  const oppen = new Set<number>();
+  for (let i = 0; i < reks.length; i++) for (let j = i + 1; j < reks.length; j++) {
+    const a = reks[i], c = reks[j];
+    const lodVagg = a.x + a.w - 1 === c.x ? c.x : c.x + c.w - 1 === a.x ? a.x : undefined;
+    const vagVagg = a.y + a.h - 1 === c.y ? c.y : c.y + c.h - 1 === a.y ? a.y : undefined;
+    if (lodVagg !== undefined) {
+      const y0 = Math.max(a.y, c.y) + 1, y1 = Math.min(a.y + a.h, c.y + c.h) - 2;
+      if (y1 >= y0) oppen.add((y0 + Math.floor((y1 - y0) / 2)) * W + lodVagg);
+    } else if (vagVagg !== undefined) {
+      const x0 = Math.max(a.x, c.x) + 1, x1 = Math.min(a.x + a.w, c.x + c.w) - 2;
+      if (x1 >= x0) oppen.add(vagVagg * W + x0 + Math.floor((x1 - x0) / 2));
+    }
+  }
+  const ut: Andring[] = [], sedda = new Set<number>();
+  for (const r of reks) for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) {
+    const i = yy * W + xx;
+    if (sedda.has(i)) continue;
+    sedda.add(i);
+    ut.push({ x: xx, y: yy, m: dorr && dorr.x === xx && dorr.y === yy || oppen.has(i) ? 'oppning' : inne(xx, yy) ? golv : vagg });
+  }
+  return ut;
+}
+const yttreAv = (reks: Rek[]) => { const x = Math.min(...reks.map(r => r.x)), y = Math.min(...reks.map(r => r.y)); return { x, y, w: Math.max(...reks.map(r => r.x + r.w)) - x, h: Math.max(...reks.map(r => r.y + r.h)) - y }; };
 // bygga ut (steg 7.2.5): huset blir större åt ett håll och är fortfarande en rektangel. Den nya delen byggs klar först, och den
 // gamla väggen blir golv sist. Ligger dörren på den väggen flyttas den ut till den nya väggen
 const byggaUt: AtgardDef = {
@@ -347,9 +479,54 @@ const byggaUt: AtgardDef = {
         if (mer >= want) break;
       }
     }
+    // en flygel mot en del av en yttervägg (steg 16.3.8): ett rum till med husets funktion. Ett förrådshus får ingen, eftersom dess
+    // lagerplats är en rektangel
+    for (const h of hs) if (!fnOf(h).lager) for (const r of h.rek) for (const side of ['v', 'o', 'n', 's'] as const) for (const t of [0, 0.5, 1]) {
+      const matt: { iw: number; ih: number }[] = [];
+      for (let a = HUS.minSida; a <= HUS.maxSida; a++) for (let c = HUS.minSida; c <= HUS.maxSida; c++) if (Math.max(a, c) <= HUS.langSida * Math.min(a, c) && husInne(h) + a * c <= BYGG.maxInne) matt.push({ iw: a, ih: c });
+      matt.sort((p, q) => p.iw * p.ih - q.iw * q.ih || Math.abs(p.iw - p.ih) - Math.abs(q.iw - q.ih));
+      for (const { iw, ih } of matt) {
+        const f = flygel(s, h, r, side, t, iw, ih, okAt);
+        if (!f) continue;
+        const plats = platsAv(b, iw * ih);
+        ut.push({ ...f, plats, varde: Math.min(1, plats / Math.max(1, want)) });
+        if (plats >= want) break;
+      }
+    }
     return ut;
   },
 };
+// en flygel (steg 16.3.8): en ny rektangel med de inre måtten iw×ih mot sidan side av husets rektangel r, i början (t = 0), mitten
+// (0,5) eller slutet (1) av väggen. Den delar en rad väggrutor med r, ingen golvruta i den ena ligger i någon av husets rektanglar,
+// och minst en ruta av den gemensamma väggen har golv på båda sidor: rutan mitt på den delen blir en öppning (oppnas). Ritningen är
+// flygelns rutor utanför huset. Marken prövas som för en förlängning
+function flygel(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', t: number, iw: number, ih: number, okAt: (i: number) => boolean): Forslag | undefined {
+  const w = iw + 2, hh = ih + 2, py = r.y + Math.floor((r.h - hh) * t), px = r.x + Math.floor((r.w - w) * t);
+  const R: Rek = side === 'o' ? { x: r.x + r.w - 1, y: py, w, h: hh } : side === 'v' ? { x: r.x - w + 1, y: py, w, h: hh } : side === 's' ? { x: px, y: r.y + r.h - 1, w, h: hh } : { x: px, y: r.y - hh + 1, w, h: hh };
+  const inne = (q: Rek, x: number, y: number) => x > q.x && y > q.y && x < q.x + q.w - 1 && y < q.y + q.h - 1;
+  for (const q of h.rek) for (let y = Math.max(q.y, R.y); y < Math.min(q.y + q.h, R.y + R.h); y++) for (let x = Math.max(q.x, R.x); x < Math.min(q.x + q.w, R.x + R.w); x++) if (inne(q, x, y) || inne(R, x, y)) return undefined;
+  // den gemensamma väggen: rutorna med golv på båda sidor, och öppningen mitt på dem
+  const lod = side === 'v' || side === 'o', vx = side === 'o' ? r.x + r.w - 1 : r.x, vy = side === 's' ? r.y + r.h - 1 : r.y;
+  const a0 = lod ? Math.max(r.y, R.y) + 1 : Math.max(r.x, R.x) + 1, a1 = lod ? Math.min(r.y + r.h, R.y + R.h) - 2 : Math.min(r.x + r.w, R.x + R.w) - 2;
+  if (a1 < a0) return undefined;
+  const mitt = a0 + Math.floor((a1 - a0) / 2), op = lod ? { x: vx, y: mitt } : { x: mitt, y: vy };
+  const g = gridOf(s), M = PLATS.husMellan, ritning: Andring[] = [];
+  // husets dörr får inte hamna inne i flygeln
+  if (bitsOf(s).some(b => b.hus === h.id && b.k === 'oppning' && b.x >= R.x && b.x < R.x + R.w && b.y >= R.y && b.y < R.y + R.h)) return undefined;
+  for (let yy = R.y - M; yy < R.y + R.h + M; yy++) for (let xx = R.x - M; xx < R.x + R.w + M; xx++) {
+    const iR = xx >= R.x && xx < R.x + R.w && yy >= R.y && yy < R.y + R.h;
+    if (!iR) { if (inMap(xx, yy) && g.at.has(yy * W + xx) && g.at.get(yy * W + xx)!.hus !== h.id) return undefined; continue; }
+    if (iHusRek(h, xx, yy)) continue;
+    if (!inMap(xx, yy) || !okAt(yy * W + xx)) return undefined;
+    ritning.push({ x: xx, y: yy, m: inne(R, xx, yy) ? golvNu(s) : vaggFor(s, h) });
+  }
+  if (husNara(s, R.x, R.y, R.w, R.h, M, h)) return undefined;
+  if (stangerIn(s, R.x, R.y, R.w, R.h)) return undefined;
+  const e0 = eldPlats(s);
+  if (rektAvstand(e0.x, e0.y, R.x, R.y, R.w, R.h) < PLAN.utEld) return undefined;
+  const oppnas: Andring[] = [{ x: op.x, y: op.y, m: 'oppning' }];
+  return { at: 'byggaUt', hus: h, x: R.x, y: R.y, w: R.w, h: R.h, rek: [...h.rek, R], ritning, oppnas, kostnad: ritningKostnad(ritning), varde: 0, plats: 0 };
+}
 // rektangeln r av huset h förlängs k rutor åt sidan side
 function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: number, okAt: (i: number) => boolean): Forslag | undefined {
   const x = side === 'v' ? r.x - k : r.x, y = side === 'n' ? r.y - k : r.y, w = r.w + (side === 'v' || side === 'o' ? k : 0), hh = r.h + (side === 'n' || side === 's' ? k : 0);
@@ -483,7 +660,7 @@ const nyttLika = (s: State, h: Hus) => husKostnadAv(husInne(h)) * lage(s, h) * f
 // finns det ett hus till salu som familjen (ägaren ag) får plats i och har råd med? (familjer som inte har råd att bygga nytt, byggnader.ts)
 export function kanKopa(s: State, ag: number, folk: number): boolean {
   const fam = new Set(familjOf(s, ag).map(q => q.id));
-  return housesOf(s).some(h => (h.ag === undefined || !fam.has(h.ag)) && kopbart(s, h) && sovPersoner(husInne(h)) >= folk && kopPris(s, ag, nyttLika(s, h), h.ag) >= saljPris(s, h));
+  return housesOf(s).some(h => (h.ag === undefined || !fam.has(h.ag)) && kopbart(s, h) && husSovPersoner(s, h) >= folk && kopPris(s, ag, nyttLika(s, h), h.ag) >= saljPris(s, h));
 }
 satKanKopa(kanKopa);
 // köparens högsta pris: aldrig mer än det kostar att bygga nytt, och aldrig mer än hela familjen äger tillsammans (steg 9.2.110)
@@ -501,7 +678,7 @@ const kopaHus: AtgardDef = {
     const ut: Forslag[] = [], want = onskadPlats(s, b);
     for (const h of housesOf(s)) {
       if (h.ag === b.a.ag || !kopbart(s, h)) continue;
-      const plats = sovPersoner(husInne(h)), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h), h.ag); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
+      const plats = husSovPersoner(s, h), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h), h.ag); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
       if (plats < b.a.plats || kop < salj) continue;
       ut.push({ at: 'kopaHus', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad: (salj + kop) / 2, varde: Math.min(1, plats / Math.max(1, want)), plats });
     }
@@ -572,14 +749,15 @@ export function skadatVal(s: State, h: Hus, okAt: (i: number) => boolean): Skada
   const r = ras.length / Math.max(1, bits.filter(b => b.k === 'vagg').length), vikt = 1 + PLAN.rasLage * r, varde = (L: number) => 1 + (L - 1) * vikt;
   const stannaK = ritningKostnad(ras.map(b => ({ x: b.x, y: b.y, m: b.m })));
   const ut: SkadatVal = { hus: h, rasat: r, stanna: varde(lage(s, h)) / Math.max(PROJEKT_TAL.minKostnad, stannaK) / (1 + Math.max(0, pabud(s, 'riv'))), flytta: 0 }; // Riv det förfallna: lusten att riva det rasade växer (steg 15.4.7)
-  const at = siteFor(s, h.w, h.h, okAt), e = eldPlats(s);
+  const form = (h.rek ?? [{ x: h.x, y: h.y, w: h.w, h: h.h }]).map(r => ({ x: r.x - h.x, y: r.y - h.y, w: r.w, h: r.h })); // husets rektanglar (steg 16.3.7)
+  const at = siteFor(s, form, okAt), e = eldPlats(s);
   if (!at) return ut;
   const paElden = rektAvstand(e.x, e.y, at.x - 1, at.y - 1, h.w + 2, h.h + 2) === 0; // där elden står kostar det att flytta elden (steg 10.2.8)
-  const dorr = dorrPlats(s, at.x, at.y, h.w, h.h, e);
+  const reks = formVid(form, at.x, at.y), dorr = dorrPlats(s, at.x, at.y, h.w, h.h, e, form.length > 1 ? reks : undefined);
   if (!dorr) return ut;
-  const ritning = husRitning(at.x, at.y, h.w, h.h, dorr, vaggFor(s, h), bits.find(b => b.k === 'golv')?.m ?? golvNu(s));
+  const ritning = formRitning(reks, dorr, vaggFor(s, h), bits.find(b => b.k === 'golv')?.m ?? golvNu(s));
   const tillbaka = Object.entries(tramat(bits)).reduce((n, [k, v]) => n + Math.floor(v * HUS.rivTillbaka + 1e-9) * grundvarde(k), 0); // virket och veden (steg 10.2.70)
-  const flyttaK = Math.max(0, ritningKostnad(ritning) - tillbaka) + (paElden ? eldFlyttKostnad() : 0), ny: Forslag = { at: 'nyttHus', x: at.x, y: at.y, w: h.w, h: h.h, ritning, oppnas: [], kostnad: flyttaK, varde: 1, plats: 0 };
+  const flyttaK = Math.max(0, ritningKostnad(ritning) - tillbaka) + (paElden ? eldFlyttKostnad() : 0), ny: Forslag = { at: 'nyttHus', x: at.x, y: at.y, w: h.w, h: h.h, ritning, oppnas: [], kostnad: flyttaK, varde: 1, plats: 0, ...(form.length > 1 ? { rek: reks } : {}) };
   return { ...ut, ny, flytta: varde(lage(s, ny)) / Math.max(PROJEKT_TAL.minKostnad, flyttaK) };
 }
 function planSkadat(s: State, okAt: (i: number) => boolean, byggare: Person[]) {
@@ -602,7 +780,7 @@ function planSkadat(s: State, okAt: (i: number) => boolean, byggare: Person[]) {
 // som får plats i det och vars högsta pris når säljarens lägsta (steg 10.11.15)
 export function villKopa(s: State, h: Hus): boolean {
   if (!kopbart(s, h)) return false;
-  const hs = housesOf(s), plats = sovPersoner(husInne(h)), salj = saljPris(s, h);
+  const hs = housesOf(s), plats = husSovPersoner(s, h), salj = saljPris(s, h);
   for (const o of living(s)) {
     const pa = byId(s, o.partner);
     if (!pa || !living(s).includes(pa) || pa.id < o.id || o.id === h.ag || pa.id === h.ag) continue;
@@ -820,8 +998,10 @@ function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean 
   if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA') return true;
   if (f.at === 'stockvagA' || f.at === 'bryggaA' || f.at === 'infartA') return f.ritning.length > 0;
   if (f.at === 'omkringA') return f.ritning.some(q => q.m === 'oppning') && f.ritning.every(q => MATERIAL[q.m]); // väggarna står runt det som redan står
-  const iw = f.w - 2, ih = f.h - 2;
-  if (f.w && (Math.min(iw, ih) < HUS.minSida || Math.min(iw, ih) > HUS.maxSida || Math.max(iw, ih) > HUS.langSida * Math.min(iw, ih) || iw * ih > BYGG.maxInne)) return false;
+  // husreglerna för varje rektangel av huset, och golvrutorna sammanlagt (steg 16.3.6)
+  const reks = f.rek ?? f.hus?.rek ?? (f.w ? [{ x: f.x, y: f.y, w: f.w, h: f.h }] : []);
+  const fel = (r: Rek) => { const iw = r.w - 2, ih = r.h - 2; return Math.min(iw, ih) < HUS.minSida || Math.min(iw, ih) > HUS.maxSida || Math.max(iw, ih) > HUS.langSida * Math.min(iw, ih); };
+  if (reks.some(fel) || reks.reduce((n, r) => n + (r.w - 2) * (r.h - 2), 0) > BYGG.maxInne) return false;
   if (f.at === 'egetRum' || f.at === 'battreGolv' || f.at === 'stenVaggA' || f.at === 'kopaHus') return f.at === 'kopaHus' || f.ritning.every(a => MATERIAL[a.m]);
   if (!f.ritning.length || f.ritning.some(a => !MATERIAL[a.m] || !okAt(a.y * W + a.x))) return false;
   const dorrar = f.ritning.filter(a => a.m === 'oppning').length + (f.hus ? bitsOf(s).filter(b => b.hus === f.hus!.id && b.k === 'oppning' && !f.oppnas.some(a => a.x === b.x && a.y === b.y)).length : 0);
@@ -917,10 +1097,11 @@ export function planBuild(s: State) {
 }
 // ett nytt hus för behovet fn planeras direkt, som planBuild gör det, utan att vänta på byggare (den väckta byn, steg 11.13.5);
 // ger huset, eller undefined om inget nytt hus får plats
-export function planeraHus(s: State, fn: Fn, a: Akut): Hus | undefined {
+// har (för scenarierna): bara där också har(i) är sant
+export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boolean): Hus | undefined {
   const ppl = living(s);
   if (!ppl.length) return undefined;
-  const { okAt } = byggbart(s), u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA']);
+  const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA']);
   if (!f || (f.at !== 'nyttHus' && f.at !== 'byggaUt') || f.ny) return undefined; // ett nytt hus eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
   const n0 = housesOf(s).length;
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
@@ -986,8 +1167,9 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
   bygg(s, f, u, by);
 }
 // lagret i vägen (steg 8.1.15): en ny lagerplats, och sakerna bärs dit innan bygget börjar
+// (bara inom husets rektanglar, inte i ett L:s tomma hörn, steg 16.3.7)
 function lagerUrVagen(s: State, f: Forslag, hus: Hus) {
-  const iVagen = zonesOf(s).filter(z => z.hus === undefined && overlaps(z, f, 0));
+  const iVagen = zonesOf(s).filter(z => z.hus === undefined && (f.at === 'nyttHus' && f.rek ? f.rek : [f]).some(r => overlaps(z, r, 0)));
   if (iVagen.length) { for (const z of iVagen) flyttaLager(s, z); hus.barUt = s.now + PLAN.barUtTim * HOUR; }
 }
 // stationerna, möblerna och eldarna ute som står där ett hus med yttermåtten w×h vid (x, y) ska stå (steg 10.2.77)
@@ -1007,19 +1189,20 @@ const stationerI = (s: State, x: number, y: number, w: number, h: number) => sta
 // ett nytt hus: ritningen blir bitar
 function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
   const row: Byggnad = BYGGNADER[u.fn as Fn], iw = f.w - 2, ih = f.h - 2, same = antalLika(s, u.fn as Fn, iw, ih);
-  const hus: Hus = { id: (s.nextBit ??= 1), namn: row.namnFor!(s, iw, ih, same, u.a), rek: [{ x: f.x, y: f.y, w: f.w, h: f.h }], x: f.x, y: f.y, w: f.w, h: f.h, fn: u.fn, ag: u.a.ag, ...(u.a.tro !== undefined ? { tro: u.a.tro } : {}) };
+  const hus: Hus = { id: (s.nextBit ??= 1), namn: row.namnFor!(s, iw, ih, same, u.a), rek: f.rek ?? [{ x: f.x, y: f.y, w: f.w, h: f.h }], x: f.x, y: f.y, w: f.w, h: f.h, fn: u.fn, ag: u.a.ag, ...(u.a.tro !== undefined ? { tro: u.a.tro } : {}), ...(f.rumNy ? { rumNy: { ...f.rumNy } } : {}) }; // rummen i raden (steg 16.3.6)
   s.nextBit++;
   for (const a of f.ritning) { const v = bitAt(s, a.x, a.y); if (v && MATERIAL[v.m]?.vag) vagBort(s, v); } // vägen under huset tas bort (steg 10.10.6)
   for (const a of f.ritning) bitsOf(s).push({ id: s.nextBit++, x: a.x, y: a.y, k: MATERIAL[a.m].k, m: a.m, b: a.m === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: hus.id });
   housesOf(s).push(hus); touch(s);
   // (torkhuset byggs runt torkställningarna, steg 9.2.137: det som står innanför väggarna står kvar)
   const innanfor = (t: Station) => !!row.omkring && delarAv(t).every(q => q.x > f.x && q.y > f.y && q.x + q.w < f.x + f.w && q.y + q.h < f.y + f.h);
-  for (const t of stationerI(s, f.x, f.y, f.w, f.h)) if (!innanfor(t)) rivUtanfor(s, t, f) || flyttUrVagen(s, t); // det som stod ute där huset ska stå (steg 10.2.77)
+  const klara = new Set<Station>();
+  for (const r of hus.rek) for (const t of stationerI(s, r.x, r.y, r.w, r.h)) if (!klara.has(t) && !innanfor(t)) { klara.add(t); rivUtanfor(s, t, r) || flyttUrVagen(s, t); } // det som stod ute där huset ska stå (steg 10.2.77), bara inom rektanglarna (steg 16.3.7)
   if (row.omkring) for (const z of zonesOf(s)) if (z.hus === undefined && z.x > f.x && z.y > f.y && z.x + z.w < f.x + f.w && z.y + z.h < f.y + f.h) z.hus = hus.id; // vedboden byggs runt lagerplatsen (steg 9.2.137)
   lagerUrVagen(s, f, hus);
   if (f.ny) s.fire.flytt = { x: f.ny.x, y: f.ny.y, varfor: 'plats' };
-  log(s, planText(by, u.fn as Fn, hus, (BYGGNADER as Record<string, Byggnad>)[u.fn]?.sover ? sovPersoner(iw * ih) : iw * ih, same) + (f.ny ? ' Elden måste flyttas först.' : ''), 'world', [by.id]); count(s, 'planerat_' + u.fn);
-  if (u.fn === 'sovsal' && sovPersoner(iw * ih) >= HUS.langhus) count(s, 'planerat_langhus'); // ett långhus (så ofta det händer, samhalle-192)
+  log(s, planText(by, u.fn as Fn, hus, f.plats, same) + (f.ny ? ' Elden måste flyttas först.' : ''), 'world', [by.id]); count(s, 'planerat_' + u.fn); // sovplatserna i rummen där man sover (steg 16.3.6)
+  if (u.fn === 'sovsal' && f.plats >= HUS.langhus) count(s, 'planerat_langhus'); // ett långhus (så ofta det händer, samhalle-192)
 }
 // huset i en mening om den som planerar: "sitt hus" eller "sin hydda" när hen äger det och huset heter efter hen, annars husets
 // namn (steg 15.1.41). iText = som husIText ("i Ufasts hus"), annars som husIMening

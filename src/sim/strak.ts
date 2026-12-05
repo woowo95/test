@@ -87,8 +87,10 @@ function sokData(s: State): Sok {
 // så att inget fält stort som kartan skapas och fylls för varje dörr. Nytt minne när kartans storlek ändras
 let sokNr = 0, franW = 0, franH = 0, franF = new Int32Array(0), sett = new Uint32Array(0);
 // den kortaste vägen från dörren till det närmaste av varje mål, med rektangeln hinder (ett nytt hus) i vägen
-function vagarFran(d: Sok, dorr: number, hinder?: { x: number; y: number; w: number; h: number }) {
-  const ute = (i: number) => { if (!hinder) return false; const x = i % W, y = (i / W) | 0; return x >= hinder.x && x < hinder.x + hinder.w && y >= hinder.y && y < hinder.y + hinder.h; };
+type Rekt = { x: number; y: number; w: number; h: number };
+const iRekt = (rs: Rekt[], i: number) => { const x = i % W, y = (i / W) | 0; return rs.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); };
+function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
+  const ute = (i: number) => !!hinder && iRekt(hinder, i);
   if (franW !== W || franH !== H) { franF = new Int32Array(W * H); sett = new Uint32Array(W * H); franW = W; franH = H; sokNr = 0; }
   if (++sokNr === 0xffffffff) { sett.fill(0); sokNr = 1; }
   const nr = sokNr, fran = franF, ko = [dorr], hittad = new Map<Mal, number>();
@@ -137,19 +139,20 @@ export function strakI(s: State, x: number, y: number, w: number, h: number) {
 }
 // hindrar ett nytt hus på rektangeln (väggarna med) ett stråk? Inte om varje väg det står på kan dras om runt det med högst
 // STRAK.omvag rutors omväg till samma slags mål; aldrig på rutan framför en dörr
-export function strakHindrar(s: State, x: number, y: number, w: number, h: number) {
-  if (!strakI(s, x, y, w, h)) return false;
-  return !omvag(s, x, y, w, h);
+// reks = husets rektanglar, när huset inte är en rektangel (steg 16.3.7); x, y, w, h är då den yttre
+export function strakHindrar(s: State, x: number, y: number, w: number, h: number, reks?: Rekt[]) {
+  if (!(reks ?? [{ x, y, w, h }]).some(r => strakI(s, r.x, r.y, r.w, r.h))) return false;
+  return !omvag(s, x, y, w, h, reks);
 }
 // kan stråken som rektangeln står på dras om runt den (med högst STRAK.omvag rutors omväg, aldrig rutan framför en dörr)?
-export function omvag(s: State, x: number, y: number, w: number, h: number) {
-  const st = straken(s), inne = (i: number) => { const ix = i % W, iy = (i / W) | 0; return ix >= x && ix < x + w && iy >= y && iy < y + h; };
+export function omvag(s: State, x: number, y: number, w: number, h: number, reks?: Rekt[]) {
+  const rs = reks ?? [{ x, y, w, h }], st = straken(s), inne = (i: number) => iRekt(rs, i);
   const traffade = st.vagar.filter(v => v.rutor.some(inne));
   if (traffade.some(v => inne(v.dorr))) return false;
   const d = st.sok ?? sokData(s), nya = new Map<number, Map<Mal, number[]>>(); // sökdatat sparat med stråken, samma nyckel (steg 12.1.104)
   for (const v of traffade) {
     let n = nya.get(v.dorr);
-    if (!n) nya.set(v.dorr, n = vagarFran(d, v.dorr, { x, y, w, h }));
+    if (!n) nya.set(v.dorr, n = vagarFran(d, v.dorr, rs));
     const ny = n.get(v.mal);
     if (!ny || ny.length > v.len + STRAK.omvag) return false;
   }

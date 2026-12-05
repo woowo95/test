@@ -24,6 +24,7 @@ import { strakI } from './strak';
 import { forvarAt, framfor, inneUtanPlats, isKlar, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
 import { SJUKDOMAR } from './sjukdom';
 import { kn } from './kunskap';
+import { knows } from './teknik';
 import { fahusAkut } from './slatter';
 
 // ---------- balanstal (regel 8) ----------
@@ -77,6 +78,7 @@ export const HUS = balans('hus', {
   hirdAkut: 0.3, // hur akut hirdhuset är när en träningsdocka står ute, gånger hersirens påbud Bygg hirdhus (steg 15.5.3)
   verkstadAkut: 0.5, // hur akut det är att få plats inne för en station som inte får plats i något hus (0 till 1, steg 2.2.17) ...
   verkstadExtra: 2, // ... och så här många golvrutor fler än stationen, golvet framför den och rutan innanför dörren (verkstadPlats)
+  kokRutor: 8, // köket i ett nytt familjehus har så här många golvrutor (steg 16.3.6)
 });
 // verkstadens golv: stationen, golvet framför den, rutan innanför dörren som alltid är fri (steg 12.1.36) och lite till
 export const verkstadPlats = (k: string) => { const { w, h } = storlek(k); return w * (h + 1) + 1 + HUS.verkstadExtra; };
@@ -102,6 +104,9 @@ export interface Byggnad {
   lager?: boolean; // golvet är en lagerplats under tak: det som ligger där ruttnar och slits mindre (LAGER.inne i lager.ts)
   akut?: (s: State) => Akut; // saknas: byn planerar inga nya hus för det
   namnFor?: (s: State, w: number, h: number, same: number, a: Akut) => string; // det nya husets namn
+  // rummen i ett nytt hus, i en rad (steg 16.3.6): funktion och golvrutor per rum, där want är den önskade platsen (onskadPlats).
+  // Saknas: huset är ett rum med husets funktion
+  rum?: (s: State, a: Akut, want: number) => { fn: string; rutor: number }[]; // fn = en rad här
 }
 // företagens hus (foretag.ts sätter kroken, eftersom den läses efter den här filen)
 export const foretagKrok: { akut: (s: State) => Akut; namn: (s: State, a: Akut) => string } = { akut: () => ({ v: 0, plats: 0 }), namn: () => 'Företaget' };
@@ -133,6 +138,12 @@ export const BYGGNADER = {
       return { v: 0, plats: 0 };
     },
     namnFor: (s, _w, _h, _same, a) => husNamn(byId(s, a.ag)?.name ?? 'Familjens'),
+    // parets rum, barnens rum när de är fler än två, och ett kök när någon i familjen kan härden eller örtköket (steg 16.3.6)
+    rum: (s, a, want) => [
+      { fn: 'familjehus', rutor: sovRutorFor(2) },
+      ...(want > 2 ? [{ fn: 'familjehus', rutor: sovRutorFor(want - 2) }] : []),
+      ...(a.ag !== undefined && familjOf(s, a.ag).some(p => knows(p, 'harden') || knows(p, 'ortkok')) ? [{ fn: 'kok', rutor: HUS.kokRutor }] : []),
+    ],
   },
   samling: {
     namn: 'Samlingshus', ikon: '🪑', behov: 'En plats att umgås under tak när det är kallt', fara: false, vikt: 1,
@@ -252,6 +263,8 @@ export function flyttRumFn(s: State, h: Hus) {
   for (const [k, fn] of Object.entries(h.rumFn)) { const r = rum.find(q => q.tiles.includes(+k)); if (r) ny[rumNyckel(r)] = fn; }
   h.rumFn = Object.keys(ny).length ? ny : undefined;
 }
+// så många kan sova i huset: golvrutorna i rummen där man sover, räknade om till personer per rum (steg 16.3.6)
+export const husSovPersoner = (s: State, h: Hus) => gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length && rumFnOf(s, r).sover).reduce((n, r) => n + sovPersoner(r.tiles.length), 0);
 export function setRumFn(s: State, r: Rum, fn: Fn) {
   const h = husById(s, r.hus);
   if (h) { (h.rumFn ??= {})[rumNyckel(r)] = fn; touch(s); }

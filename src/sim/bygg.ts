@@ -5,7 +5,7 @@ import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log } from './folk';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
-import { bitAt, vagBort, Bit, DORRAR, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, gridOf, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
+import { bitAt, vagBort, Bit, DORRAR, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
 import { groundOf, nyttVatten } from './mark';
 import { kunnighet } from './ekonomi';
@@ -20,7 +20,7 @@ import { budgetAv, budgetFor, budgetId } from './budget';
 import { fellingTiles, kronaOver } from './skog';
 import { stubbeOn } from './stubbar';
 import { FOREST } from './vag';
-import { husIText, HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, sovPersoner } from './byggnader';
+import { husIText, HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, husSovPersoner } from './byggnader';
 import { GRANNAR4, HOUR_S, Person, State, Task, W, inMap } from './typer';
 import { iVattnetNu } from './sjo';
 import { FLOD } from './flod';
@@ -252,12 +252,13 @@ export function husKlart(s: State, h: Hus, p: Person, utanByggare = false) {
     if (h.varKlar !== undefined) return;
     ambete(s, 'byggmastare', 'husKlart', vittnen(s, p), undefined, husFalt(h.namn).hus); // byggmästarens ämbete (steg 15.4.9)
     if (!utanByggare) livet(s, p, 'hus'); // satte sista biten (steg 3.9.8)
-    const n = gridOf(s).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0);
+    rumNyKlar(s, h); // köket är ett kök när huset är klart (steg 16.3.5), och sovplatserna räknas i rummen där man sover (steg 16.3.6)
+    const sova = husSovPersoner(s, h);
     const hf = husFalt(h.namn);
-    if (fnOf(h).sover) log(s, `${stor(hf.hus)} är ${hf.klart}. Nu kan ${tal(sovPersoner(n))} sova under tak.`, 'world', [p.id]); // golvrutorna räknas om till personer (steg 12.1.119)
-    notis(s, 'hus', berattelse(s, 'n_hus', h.id, { namn: p.name, ...hf, utan: utanByggare, sova: fnOf(h).sover ? tal(sovPersoner(n)) : undefined }), [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); // notisens mall (steg 15.2.13)
+    if (fnOf(h).sover) log(s, `${stor(hf.hus)} är ${hf.klart}. Nu kan ${tal(sova)} sova under tak.`, 'world', [p.id]); // golvrutorna räknas om till personer (steg 12.1.119)
+    notis(s, 'hus', berattelse(s, 'n_hus', h.id, { namn: p.name, ...hf, utan: utanByggare, sova: fnOf(h).sover ? tal(sova) : undefined }), [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); // notisens mall (steg 15.2.13)
     if (h.tro !== undefined && h.fn !== 'naringshus') kronikaBer(s, 'k_tro', h.id, { huset: true, hus: husFalt(h.namn).hus }); // trons hus (steg 12.1.135)
-    else { const hf = husFalt(h.namn), med = (h.byggare ?? []).filter(id => id !== p.id).map(id => byId(s, id)?.name).filter((x): x is string => !!x); kronikaBer(s, 'k_husKlar', h.id, { ...personFalt(p), ...hf, sova: fnOf(h).sover ? tal(sovPersoner(n)) : undefined, byggare: med.length ? och(med) : undefined, forsta: (s.hus ?? []).filter(q => q.klar !== undefined && q.fn !== 'naringshus').length === 1, hus2: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hans(p)} `), hus3: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hf.sin} `) }); } husKlar(s, h); // hus3: när ägaren är subjektet ("gjorde klart sitt hus")
+    else { const hf = husFalt(h.namn), med = (h.byggare ?? []).filter(id => id !== p.id).map(id => byId(s, id)?.name).filter((x): x is string => !!x); kronikaBer(s, 'k_husKlar', h.id, { ...personFalt(p), ...hf, sova: fnOf(h).sover ? tal(sova) : undefined, byggare: med.length ? och(med) : undefined, forsta: (s.hus ?? []).filter(q => q.klar !== undefined && q.fn !== 'naringshus').length === 1, hus2: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hans(p)} `), hus3: hf.hus.replace(new RegExp(`^${gen(p.name)} `), `${hf.sin} `) }); } husKlar(s, h); // hus3: när ägaren är subjektet ("gjorde klart sitt hus")
     if ((h.byggare?.length ?? 0) > 1) for (const q of living(s)) if (h.byggare!.includes(q.id)) upplev(s, q, 'byggdeHus', husFalt(h.namn).hus); // de byggde tillsammans (steg 4.5.4.9)
     h.byggare = undefined;
   }
@@ -285,6 +286,10 @@ function flyttKlar(s: State, h: Hus) {
   h.flyttFran = undefined;
   if (!g) return;
   h.fn = g.fn; h.ag = g.ag; h.tro = g.tro;
+  // rummens funktioner flyttas med: nyckeln är rummets ruta, flyttad lika långt som huset (steg 16.3.7)
+  const d = (h.y - g.y) * W + (h.x - g.x);
+  if (g.rumFn) h.rumFn = Object.fromEntries(Object.entries(g.rumFn).map(([k, v]) => [String(+k + d), v]));
+  touch(s);
   const ved = rivHus(s, g);
   count(s, 'husFlyttat');
   log(s, `${stor(iMening(h.namn))} står klart närmare byns mitt, och ${husIText(g)} som skadades revs.${ved ? ` ${ved} trä kom tillbaka.` : ''}`, 'world');
@@ -314,8 +319,9 @@ function slutUt(s: State, h: Hus, p: Person) {
       if (!b) continue;
       gamla.push({ ...b });
       const M = MATERIAL[m];
-      b.m = m; b.k = M.k; b.b = 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = undefined;
+      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
     }
+    const bygga = ut.oppnas.some(([, , m]) => m !== 'oppning');
     ut.oppnas = [];
     touch(s); flyttRumFn(s, h); // rummet som blev större behåller sin funktion (steg 16.3.5)
     // väggen finns inte längre: det materialet räknas inte till huset
@@ -323,7 +329,7 @@ function slutUt(s: State, h: Hus, p: Person) {
     for (const [k, v] of Object.entries(mat)) glomKom(h, k, v);
     tillbaka(s, h, mat);
     touch(s); changed(s);
-    return;
+    if (bygga) return; // annars (en flygel med bara en öppning) är utbyggnaden klar direkt
   }
   setRek(h, ut.rek); h.ut = undefined; // husets rektanglar efter utbyggnaden (steg 16.3.4)
   touch(s); flyttRumFn(s, h);

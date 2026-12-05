@@ -1349,9 +1349,10 @@ function naddaNu(s: State, extra: number, utan: number) {
 // stänger ett hus med yttermåtten w×h på platsen (x, y) in något som nåddes från elden? En vägg vid stranden kan lämna en
 // remsa mellan sig och vattnet som ingen kommer ut från: den som fiskade där när väggen blev klar gick rakt över sjön (v135).
 // Allt som nåddes utanför huset ska hänga ihop runt det
-export function stangerIn(s: State, x: number, y: number, w: number, h: number) {
-  const fore = nadda(s), sedd = new Uint8Array(W * H), ko: number[] = [];
-  const kvar = (i: number) => { const xx = i % W, yy = (i - xx) / W; return fore.sedd[i] === 1 && (xx < x || xx >= x + w || yy < y || yy >= y + h); };
+// reks = husets rektanglar (steg 16.3.7): en vägg i ett L stänger aldrig in mark tillsammans med en annan
+export function stangerIn(s: State, x: number, y: number, w: number, h: number, reks?: { x: number; y: number; w: number; h: number }[]) {
+  const fore = nadda(s), sedd = new Uint8Array(W * H), ko: number[] = [], rs = reks ?? [{ x, y, w, h }];
+  const kvar = (i: number) => { const xx = i % W, yy = (i - xx) / W; return fore.sedd[i] === 1 && !rs.some(r => xx >= r.x && xx < r.x + r.w && yy >= r.y && yy < r.y + r.h); };
   let mal = 0;
   for (let i = 0; i < W * H; i++) if (kvar(i)) { if (!mal) { sedd[i] = 1; ko.push(i); } mal++; }
   for (let k = 0; k < ko.length; k++) {

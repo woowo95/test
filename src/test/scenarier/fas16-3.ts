@@ -1,7 +1,8 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggKlart, klockan, kor, medBank, medHus, setFood, testBy } from './hjalp';
+import { findPath } from '../../sim/vag';
+import { SCENARIER, byggKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy } from './hjalp';
 
 const { living, ageOf, ALDER } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -97,6 +98,135 @@ SCENARIER.kokrum = {
       [`köket är ett kök efter en förlängning (${kokSida ? efterUt ? 'ja' : 'nej' : `ingen förlängning åt köket av ${fs.map(f => `${f.x - h.x},${f.y - h.y} ${f.w}×${f.h}`).join('; ')} (hus ${h.w}×${h.h})`})`, efterUt],
       [`och efter att huset köpts (${kopt ? efterKop ? 'ja' : 'nej' : 'inget köp'})`, efterKop],
       [`en förlängning vars gamla vägg gränsar till båda rummen ger ingen ritning (${tvarsFore} före mellanväggen, ${bada} efter)`, tvarsFore > 0 && bada === 0],
+    ];
+  },
+};
+
+// ett par (a kan härden om harden) och barn barn, utan andra släktband i byn
+function parMedBarn(barn: number, harden: boolean) {
+  const s = SIM.createState(6, START); klockan(s);
+  if (s.seder?.v) s.seder.v.forsiktighet = 0; // (huset byggs för dem som finns, utan marginal)
+  const [a, b] = SIM.living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen && p.mother === undefined);
+  for (const q of SIM.living(s)) { q.tek = { ...q.tek, harden: 0, ortkok: 0 }; if (q !== a && q !== b && q.partner !== undefined) q.partner = undefined; }
+  a.partner = b.id; b.partner = a.id;
+  for (const q of SIM.living(s)) if (q !== a && q !== b && (q.mother === a.id || q.father === a.id || q.mother === b.id || q.father === b.id)) { q.mother = undefined; q.father = undefined; }
+  for (let i = 0; i < barn; i++) { const c = nyInvanare(s, i % 2 ? 'm' : 'k', 4 + i); c.mother = a.sex === 'k' ? a.id : b.id; c.father = a.sex === 'k' ? b.id : a.id; }
+  if (harden) a.tek = { ...a.tek, harden: 1 };
+  return { s, a, n: SIM.familjOf(s, a.id).length };
+}
+// rutorna bredvid biten q som ligger utanför husets rektanglar
+const utanfor = (h: SIM.Hus, q: { x: number; y: number }) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: q.x + dx, y: q.y + dy })).filter(u => !SIM.iHusRek(h, u.x, u.y));
+// når man elden från en ytterdörr i huset h?
+const narElden = (s: SIM.State, h: SIM.Hus) => {
+  const e = SIM.eldPlats(s), g = SIM.groundOf(s);
+  return SIM.bitsOf(s).filter(q => q.hus === h.id && q.k === 'oppning').some(q => utanfor(h, q).some(u => !!findPath(g, u.x + 0.5, u.y + 0.5, e.x + 0.5, e.y + 0.5)));
+};
+
+SCENARIER.husrum = {
+  text: 'Steg 16.3.6: nya hus ritas ur sina rum. En familj på fem där någon kan härden får ett familjehus med tre rum (paret, barnen, köket) med öppningar emellan och en ytterdörr som når elden; köket blir ett kök när huset är klart; en familj som inte kan härden eller örtköket får två rum; inget rum saknar öppning, och loggen säger fem sovplatser',
+  kor: () => {
+    const familj = (harden: boolean) => { const f = parMedBarn(3, harden); return { ...f, h: SIM.planeraHus(f.s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id }) }; };
+    const { s, n, h } = familj(true);
+    const rek = h?.rek.length ?? 0, nyckel = h?.rumNy && Object.keys(h.rumNy)[0];
+    // ytterdörren och öppningarna
+    const dorrar = h ? SIM.bitsOf(s).filter(q => q.hus === h.id && q.k === 'oppning') : [];
+    const yttre = dorrar.filter(q => utanfor(h!, q).length);
+    const e = SIM.eldPlats(s), g = SIM.groundOf(s);
+    const ut = yttre[0] && utanfor(h!, yttre[0])[0];
+    const nar = !!ut && !!findPath(g, ut.x + 0.5, ut.y + 0.5, e.x + 0.5, e.y + 0.5);
+    const loggFore = s.log.length;
+    if (h) byggKlart(s, h);
+    const kok = nyckel ? SIM.gridOf(s).rooms.find(r => r.hus === h!.id && SIM.rumNyckel(r) === nyckel) : undefined;
+    const arKok = !!kok && SIM.rumFnId(s, kok) === 'kok' && !h!.rumNy;
+    const rum = h ? SIM.gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length).length : 0;
+    const fel = SIM.husFel(s), rad = s.log.slice(loggFore).find(l => l.text.includes('sova under tak'))?.text ?? '';
+    const utan = familj(false), rek2 = utan.h?.rek.length ?? 0;
+    return [
+      [`familjen är ${n} och får ett hus med tre rum (${rek} rektanglar, ${rum} rum: ${h?.rek.map(r => `${r.w - 2}×${r.h - 2}`).join(', ')})`, n === 5 && rek === 3 && rum === 3],
+      [`öppningar mellan rummen och en ytterdörr som når elden (${dorrar.length - yttre.length} inne, ${yttre.length} ute, ${nar ? 'når elden' : 'når inte elden'})`, dorrar.length - yttre.length >= 2 && yttre.length === 1 && nar], // (två rum som rör vid varandra får en öppning, steg 16.3.7)
+      [`det sista rummet blir ett kök när huset är klart (${kok ? SIM.rumFnId(s, kok) : 'inget kök planerat'})`, arKok],
+      [`en familj som inte kan härden eller örtköket får två rum (${rek2})`, rek2 === 2],
+      [`inget rum saknar öppning (${fel ?? 'inget fel'}), och loggen säger fem sovplatser (${rad})`, !fel && rad.includes('Nu kan fem sova')],
+    ];
+  },
+};
+
+// är rektanglarna något annat än en rektangel (ett L, T eller U)? Den yttre rektangeln har rutor utanför dem
+const arL = (reks: SIM.Rek[]) => {
+  const x0 = Math.min(...reks.map(q => q.x)), y0 = Math.min(...reks.map(q => q.y)), x1 = Math.max(...reks.map(q => q.x + q.w)), y1 = Math.max(...reks.map(q => q.y + q.h));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (!reks.some(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)) return true;
+  return false;
+};
+SCENARIER.husform = {
+  text: 'Steg 16.3.7: husets form följer av rummen och platsen. Ett par där en kan härden får ett rum för paret och ett kök. På öppen mark byggs den billigaste formen (husFormer); där bara ett L-format område går att bygga på blir huset ett L med två rektanglar, varje rum har en öppning, dörren når elden och en lagerplats i L:ets tomma hörn står kvar',
+  kor: () => {
+    // öppen mark
+    const o = parMedBarn(0, true), h = SIM.planeraHus(o.s, 'familjehus', { v: 1, plats: o.n, ag: o.a.id });
+    const rum = SIM.BYGGNADER.familjehus.rum!(o.s, { v: 1, plats: o.n, ag: o.a.id }, o.n);
+    const mat = (k: string) => h ? SIM.bitsOf(o.s).find(q => q.hus === h.id && q.k === k)?.m ?? '' : '';
+    const former = h ? SIM.husFormer(rum, mat('vagg'), mat('golv')) : [];
+    const nu = h ? SIM.ritningKostnad(SIM.formRitning(h.rek, undefined, mat('vagg'), mat('golv'))) : 0; // (utan dörren, som formerna)
+    // ett L: den billigaste formen som inte är en rektangel, och bara dess rutor går att bygga på, någonstans nära elden
+    const L = former.find(f => arL(f.form));
+    let lh: SIM.Hus | undefined, ls: SIM.State | undefined, horn: { x: number; y: number } | undefined;
+    const e0 = SIM.eldPlats(parMedBarn(0, true).s);
+    for (let r = 4; r < 16 && !lh && L; r++) for (let dy = -r; dy <= r && !lh; dy++) for (let dx = -r; dx <= r && !lh; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const px = e0.x + dx, py = e0.y + dy, reks = L.form.map(q => ({ x: q.x + px, y: q.y + py, w: q.w, h: q.h }));
+      const i = (x: number, y: number) => reks.some(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+      const yt = { x: Math.min(...reks.map(q => q.x)), y: Math.min(...reks.map(q => q.y)), w: Math.max(...reks.map(q => q.x + q.w)) - Math.min(...reks.map(q => q.x)), h: Math.max(...reks.map(q => q.y + q.h)) - Math.min(...reks.map(q => q.y)) };
+      // en ruta i det tomma hörnet: i den yttre rektangeln men inte i någon av rektanglarna
+      let c: { x: number; y: number } | undefined;
+      for (let y = yt.y; y < yt.y + yt.h && !c; y++) for (let x = yt.x; x < yt.x + yt.w && !c; x++) if (!i(x, y)) c = { x, y };
+      const f = parMedBarn(0, true);
+      if (!c || !SIM.inMap(c.x, c.y)) continue;
+      SIM.zonesOf(f.s).push({ x: c.x, y: c.y, w: 1, h: 1, namn: 'Hörnlagret' }); SIM.touch(f.s);
+      const q = SIM.planeraHus(f.s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id }, t => i(t % SIM.W, Math.floor(t / SIM.W)));
+      if (q) { lh = q; ls = f.s; horn = c; }
+    }
+    const lrek = lh?.rek.length ?? 0, ar = !!lh && arL(lh.rek);
+    if (lh && ls) byggKlart(ls, lh);
+    const fel = ls ? SIM.husFel(ls) : 'inget hus', kvar = !!ls && SIM.zonesOf(ls).some(z => z.namn === 'Hörnlagret' && z.x === horn!.x && z.y === horn!.y);
+    const nar = !!lh && !!ls && narElden(ls, lh);
+    return [
+      [`paret får ett rum och ett kök (${rum.map(r => r.fn).join(', ')})`, rum.length === 2 && rum.some(r => r.fn === 'kok')],
+      [`på öppen mark byggs den billigaste formen (${nu.toFixed(1)}, billigast ${former[0]?.kostnad.toFixed(1)})`, !!h && Math.abs(nu - (former[0]?.kostnad ?? -1)) < 1e-6],
+      [`där bara ett L går att bygga på blir huset ett L (${lrek} rektanglar, ${ar ? 'inte en rektangel' : 'en rektangel'}: ${JSON.stringify(lh?.rek)})`, lrek === 2 && ar],
+      [`varje rum har en öppning (${fel ?? 'inget fel'}) och dörren når elden (${nar})`, !fel && nar],
+      [`lagerplatsen i L:ets tomma hörn står kvar (${JSON.stringify(horn)})`, kvar],
+    ];
+  },
+};
+
+
+SCENARIER.flygel = {
+  text: 'Steg 16.3.8: flygeln. Ett hus vars sidor inte kan förlängas (rutorna vid väggarnas ändar går inte att bygga på) men där en flygel ryms mot mitten av en vägg får en flygel; när den är klar har huset två rektanglar, utbyggnaden är klar, flygeln är ett eget rum med en öppning in i huset, inget rum saknar öppning och fler kan sova under tak. Där både förlängning och flygel ryms väljs den med mest värde per kostnad',
+  kor: () => {
+    const nytt = () => { const f = parMedBarn(0, false); const h = SIM.planeraHus(f.s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id })!; byggKlart(f.s, h); return { ...f, h }; };
+    const { s, a, h } = nytt();
+    // rutorna vid ändarna av remsan utanför varje vägg: en förlängning behöver hela remsan, en flygel mitt på väggen inte
+    const r = h.rek[0], spärr = new Set<number>();
+    for (const [x, y] of [[r.x + r.w, r.y], [r.x + r.w, r.y + r.h - 1], [r.x - 1, r.y], [r.x - 1, r.y + r.h - 1], [r.x, r.y - 1], [r.x + r.w - 1, r.y - 1], [r.x, r.y + r.h], [r.x + r.w - 1, r.y + r.h]]) spärr.add(y * SIM.W + x);
+    const okAt = (i: number) => !spärr.has(i) && SIM.byggbart(s).okAt(i);
+    const u = { fn: 'familjehus' as SIM.Fn, a: { v: 1, plats: 4, ag: a.id, hus: h.id }, sc: 0 };
+    const fs = SIM.BYGGATGARDER.byggaUt.foresla(s, u, okAt);
+    const flyglar = fs.filter(f => f.rek!.length > h.rek.length), langre = fs.filter(f => f.rek!.length === h.rek.length);
+    const sov0 = SIM.husSovPersoner(s, h), f = flyglar.sort((p, q) => q.varde / q.kostnad - p.varde / p.kostnad)[0];
+    if (f) { SIM.byggUt(s, f, a, false); byggKlart(s, h); }
+    const rum = SIM.gridOf(s).rooms.filter(q => q.hus === h.id && q.tiles.length);
+    const iFlygel = f && rum.find(q => q.tiles.every(i => { const x = i % SIM.W, y = Math.floor(i / SIM.W); return x > f.x && y > f.y && x < f.x + f.w - 1 && y < f.y + f.h - 1; }));
+    const oppning = f && SIM.bitsOf(s).some(b => b.hus === h.id && b.k === 'oppning' && f.oppnas.some(o => o.x === b.x && o.y === b.y));
+    const fel = SIM.husFel(s), sov1 = SIM.husSovPersoner(s, h);
+    // där båda ryms: byggplanen väljer efter värdet per kostnad
+    const b2 = nytt(), u2 = { ...u, a: { ...u.a, ag: b2.a.id, hus: b2.h.id } }, alla = SIM.BYGGATGARDER.byggaUt.foresla(b2.s, u2, SIM.byggbart(b2.s).okAt);
+    const bast = [...alla].sort((p, q) => q.varde / Math.max(SIM.PROJEKT_TAL.minKostnad, q.kostnad) - p.varde / Math.max(SIM.PROJEKT_TAL.minKostnad, p.kostnad))[0];
+    const vald = SIM.planeraHus(b2.s, 'familjehus', u2.a), valdRek = vald?.ut?.rek.length;
+    return [
+      [`ingen förlängning ryms (${langre.length}) men en flygel gör det (${flyglar.length})`, !langre.length && flyglar.length > 0],
+      [`när flygeln är klar har huset två rektanglar och utbyggnaden är klar (${h.rek.length}, ${h.ut ? 'pågår' : 'klar'})`, h.rek.length === 2 && !h.ut],
+      [`flygeln är ett eget rum med en öppning in i huset (${rum.length} rum, ${iFlygel ? 'flygeln är ett rum' : 'inget rum i flygeln'}, ${oppning ? 'öppning' : 'ingen öppning'})`, rum.length === 2 && !!iFlygel && !!oppning],
+      [`inget rum saknar öppning (${fel ?? 'inget fel'}) och fler kan sova under tak (${sov0} → ${sov1})`, !fel && sov1 > sov0],
+      [`där båda ryms (${alla.filter(q => q.rek!.length > b2.h.rek.length).length} flyglar, ${alla.filter(q => q.rek!.length === b2.h.rek.length).length} förlängningar) väljs den med mest värde per kostnad (${bast?.rek!.length === b2.h.rek.length ? 'förlängning' : 'flygel'}, vald ${valdRek === b2.h.rek.length ? 'förlängning' : valdRek ? 'flygel' : 'ingen'})`, !!vald?.ut && valdRek === bast?.rek!.length && vald.ut.x === bast.x && vald.ut.y === bast.y],
     ];
   },
 };
