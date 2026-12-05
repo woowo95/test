@@ -1,13 +1,13 @@
 import { husById } from './byggnad';
 import { HUS, bedTile, rumNyckel, sjukKrok, sovplatser } from './byggnader';
-import { Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
+import { type Bit, Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
 import { balans } from './balans';
 import { brasorOf } from './brasor';
 import { eldPlats } from './karta';
 import { SMUTS, flackNu, flackarOf } from './smuts';
 import { blodNu, blodOf } from './blod';
 import { isKlar, krukaHemma, sovrum, stationDef, stationerOf, storlekAv } from './stationer';
-import { PERFEKT, kvOf } from './kvalitet';
+import { FIN, PERFEKT, kvOf } from './kvalitet';
 import { krukaPyntQ } from './kruka';
 import { PYNT } from './pynt';
 import { living } from './folk';
@@ -220,6 +220,7 @@ export function rumPlus(s: State, r: Rum): RumPlus[] {
 // företagens omdöme
 export const FINHET = balans('finhet', {
   mobel: 0.25, vagg: 0.15, golv: 0.1, yta: 0.15, pynt: 0.15, ljus: 0.1, varme: 0.1, // hur mycket varje del väger
+  monster: 0.15, // ett golv i mönster (kvaliteten fin eller bättre) är så här mycket finare (steg 16.3.15)
   smuts: 0.4, // ett rum som är fullt av smuts förlorar så här mycket
   ytaFull: 8, // rutor per person som sover i rummet: så mycket är gott om plats
   pyntFull: 2, // så mycket pynt (ett normalt är 1, ett perfekt mästerverk 2,5) är fullt pyntat
@@ -229,7 +230,9 @@ export const FINHET = balans('finhet', {
 export interface FinhetDel { id: string; namn: string; vikt: () => number; del: (d: FinhetRum) => number }
 interface FinhetRum { s: State; r: Rum; i: RumInfo; mobler: number[]; pynt: number; ljus: boolean }
 const medel = (l: number[]) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
-const fint = (d: FinhetRum, rutor: number[], k: 'vagg' | 'golv') => { const g = gridOf(d.s); return medel(rutor.flatMap(i => { const b = g.at.get(i); return b?.k === k ? [MATERIAL[b.m]?.fin ?? 0] : []; })); };
+// ett fint golv av ett material med mönster är finare (steg 16.3.15)
+const finBit = (b: Bit) => { const M = MATERIAL[b.m], f = M?.fin ?? 0; return b.k === 'golv' && M?.monster && kvOf(b) >= FIN ? Math.min(1, f + FINHET.monster) : f; };
+const fint = (d: FinhetRum, rutor: number[], k: 'vagg' | 'golv') => { const g = gridOf(d.s); return medel(rutor.flatMap(i => { const b = g.at.get(i); return b?.k === k ? [finBit(b)] : []; })); };
 export const FINHET_DELAR: FinhetDel[] = [
   { id: 'mobel', namn: 'Möblerna', vikt: () => FINHET.mobel, del: d => medel(d.mobler) },
   { id: 'vagg', namn: 'Väggarna', vikt: () => FINHET.vagg, del: d => fint(d, d.r.walls, 'vagg') },

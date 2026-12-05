@@ -1,5 +1,6 @@
 import { arFlertal } from './foretagsvaror';
 import { husNytt } from './byggnad';
+import { kvHaller, rullaKvalitet } from './kvalitet';
 import { omtankeOm } from './omtanke';
 import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
@@ -240,6 +241,7 @@ export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
   if (b.b < 1) return false;
   deliver(b, har, false);
   b.c = 1; b.forb = undefined; count(s, 'byggt_' + b.m); touch(s);
+  if (b.k === 'golv' && M.item && !M.vag) { b.q = rullaKvalitet(s, p, 0); count(s, 'golvKv_' + b.q); } // golvets kvalitet av byggarens skicklighet (steg 16.3.15)
   if (M.brygga) { s.bryggV = (s.bryggV ?? 0) + 1; nyttVatten(s); }
   if (b.m === 'jord') stigAv(s, b.x, b.y); // jordgolvet är en stig inne (steg 7.3.2): gräset är borta och marken är bar
   if (b.k === 'vagg') clearTile(s, b);
@@ -388,13 +390,13 @@ export function wearBuild(s: State, hours: number, ai: number) {
     const M = MATERIAL[b.m];
     if (b.b >= 1 && b.kl) b.kl = Math.max(0, b.kl - KLINA.slit * hours); // klinan sitter inne och slits utan väder (steg 16.3.11)
     if (b.b < 1 || !M.slit) continue;
-    b.c -= M.slit * hours * tjarFaktor(s, b.tj) * (iIstiden(ai) ? ARSTID.slitIstid : 1) * (b.k === 'vagg' ? vaderSlit(s) * (s.flod && iVattnetNu(s, b.y * W + b.x) ? FLOD.vaggSlit : 1) : 1); // väggarna slits mer i regnet och snön (steg 2.11.2) och i en översvämnings vatten (steg 3.8.7, flod.ts)
+    b.c -= M.slit * hours / (b.k === 'golv' ? kvHaller(b) : 1) * tjarFaktor(s, b.tj) * (iIstiden(ai) ? ARSTID.slitIstid : 1) * (b.k === 'vagg' ? vaderSlit(s) * (s.flod && iVattnetNu(s, b.y * W + b.x) ? FLOD.vaggSlit : 1) : 1); // väggarna slits mer i regnet och snön (steg 2.11.2) och i en översvämnings vatten (steg 3.8.7, flod.ts)
     if (b.c > 0) continue;
     if (b.k === 'vagg') {
       const h = rasar(s, b);
       log(s, `En vägg i ${h ? husFalt(h.namn).hus : 'ett hus'} var så sliten att den rasade.`, 'world');
     } else if (M.vag) vagBort(s, b);
-    else { b.m = 'jord'; b.c = 1; }
+    else { b.m = 'jord'; b.c = 1; b.q = undefined; }
     touch(s);
   }
 }

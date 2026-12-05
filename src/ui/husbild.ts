@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { Bit, State, bitAt, housesOf } from '../sim';
+import { Bit, FIN, MASTERVERK, MATERIAL, State, W, bitAt, housesOf, kvOf, roomAt } from '../sim';
 import { smutsGrad, smutsigFarg, tjaradFarg } from './slitbild';
 import { KARTBILDER } from '../kartbilder';
 import { TS, husLayer } from './scen';
@@ -25,13 +25,26 @@ const GOLV_PLATS: Record<string, { pal: string[]; rader: string[] }> = {
   lergolv: { pal: ['#b8956a', '#a07446', '#c9a878'], rader: ['0010', '0200', '1002', '0020'] },
   stengolv: { pal: ['#a0947d', '#7e7362', '#bdb39a'], rader: ['0001', '2201', '1111', '0122'] },
 };
-const golvPx = (m: string | undefined, gx: number, gy: number) => {
+// rot = plankorna ligger längs rummets långa sida, som här är höjden: bilden vänds (steg 16.3.15)
+const golvPx = (m: string | undefined, gx: number, gy: number, rot = false) => {
   if (!m || m === 'jord') return '';
+  if (rot) [gx, gy] = [gy, gx];
   const pl = GOLV_PLATS[m];
   if (pl) return pl.pal[+pl.rader[mod(Math.floor(gy / 2), 4)]![mod(Math.floor(gx / 2), 4)]!]!;
   const b = KARTBILDER[GOLV[m] ?? 'golv_jord']!;
   return b.pal[b.rader[mod(gy, b.h)]![mod(gx, b.w)]!] ?? '';
 };
+// golvet i mönster (steg 16.3.15, platshållare tills Björn valt i bildstilen): ett fint trägolv har en mörk ram längs väggarna,
+// ett mästerverk fiskben, och ett fint stengolv rutor av två slags sten. Ger färgen, eller undefined för golvets vanliga punkt
+function monsterPx(m: string, q: number, n8: string, lx: number, ly: number, gx: number, gy: number, rot: boolean): string | undefined {
+  if (m === 'tra' && q >= MASTERVERK) {
+    const [a, c] = rot ? [gy, gx] : [gx, gy], band = Math.floor(c / 4) % 2;
+    return (band ? a + c : a - c + 64) % 8 === 0 ? '#6b4a2a' : undefined;
+  }
+  if (m === 'tra') return (lx <= 1 && n8[0] === 'W') || (lx >= 14 && n8[1] === 'W') || (ly <= 1 && n8[2] === 'W') || (ly >= 14 && n8[3] === 'W') ? '#6b4a2a' : undefined;
+  if (m === 'stengolv') { if (gx % 8 === 0 || gy % 8 === 0) return '#6e6555'; return (Math.floor(gx / 8) + Math.floor(gy / 8)) % 2 ? '#8f9c9e' : undefined; }
+  return undefined;
+}
 // vad som står på rutan, som en bokstav: W = vägg, G = golv, O = öppning, P = öppning med golv (golvet ligger bredvid), . = inget
 const N4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const N8 = [...N4, [-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -61,7 +74,11 @@ function bild(s: State, b: Bit) {
   const klar = hus?.varKlar ?? hus?.klar, sg = klar !== undefined ? smutsGrad(s.now, klar) : 0, extra = egen === 'P' ? 1 : 0;
   const tj = egen === 'W' && (b.tj ?? 0) > s.now; // den tjärade väggen är mörkare (steg 13.5.1)
   const kl = egen === 'W' && b.kl ? (b.kl >= 0.5 ? 2 : 1) : 0; // den klinade väggen (steg 16.3.11): hel eller sliten
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl}`;
+  const r = egen === 'G' ? roomAt(s, b.x, b.y) : undefined;
+  let rot = false;
+  if (r?.tiles.length) { const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W)); rot = Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); }
+  const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
+  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -70,7 +87,7 @@ function bild(s: State, b: Bit) {
   let m: HTMLCanvasElement | null = null, gm: CanvasRenderingContext2D | null = null;
   for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
     const gx = b.x * 16 + lx, gy = b.y * 16 + ly;
-    let col = egen === 'W' ? vagg(n8, lx, ly, gx, gy) : golvPx(em, gx, gy), golv = egen !== 'W';
+    let col = egen === 'W' ? vagg(n8, lx, ly, gx, gy) : (q && monsterPx(em!, q, n8, lx, ly, gx, gy, rot)) || golvPx(em, gx, gy, rot), golv = egen !== 'W';
     if (col && !golv) {
       if (!gm) { m = document.createElement('canvas'); m.width = 16; m.height = 16; gm = m.getContext('2d')!; gm.fillStyle = '#fff'; }
       gm.fillRect(lx, ly, 1, 1);

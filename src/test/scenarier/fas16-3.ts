@@ -404,3 +404,41 @@ SCENARIER.golvval = {
     ];
   },
 };
+
+SCENARIER.golvmonster = {
+  text: 'Steg 16.3.15: golvets kvalitet och mönster. En skicklig byggare lägger mest fina golvrutor och rummets finhet blir högre med dem, en ovan mest normala eller sämre; ett uselt golv slits fortare än ett normalt, och en lagning behåller kvaliteten',
+  kor: () => {
+    const { MATERIAL, FIN, NORMAL, MASTERVERK, kvOf } = SIM;
+    const s = SIM.createState(1, START); klockan(s, 8);
+    const h = medHus(s)!, g = SIM.gridOf(s), rum = g.rooms.find(r => r.hus === h.id && r.tiles.length)!;
+    const golv = rum.tiles.map(i => g.at.get(i)!).filter(b => b?.k === 'golv');
+    const v = vuxna(s);
+    if (golv.length < 2 || v.length < 2) return [[`två golvrutor och två vuxna (${golv.length}, ${v.length})`, false]];
+    const [skicklig, ovan] = v as [SIM.Person, SIM.Person];
+    skicklig.skill = { ...skicklig.skill, hantverk: 20 }; ovan.skill = { ...ovan.skill, hantverk: 3 };
+    // samma ruta läggs om och om igen av var och en, med plankorna på plats
+    const b0 = golv[0]!;
+    const lagg = (p: SIM.Person) => { b0.m = 'tra'; b0.b = 0; b0.mat = MATERIAL.tra.n; b0.c = 1; b0.q = undefined; let n = 0; while (b0.b < 1 && n++ < 500) SIM.workOn(s, p, b0, 60); return kvOf(b0); };
+    const N = 40, qs = (p: SIM.Person) => Array.from({ length: N }, () => lagg(p));
+    const qS = qs(skicklig), qO = qs(ovan);
+    const finS = qS.filter(q => q >= FIN).length, lagO = qO.filter(q => q <= NORMAL).length;
+    // rummets finhet: ett trägolv av fina rutor mot ett av normala
+    const finhet = (q: number) => { for (const b of golv) { b.m = 'tra'; b.b = 1; b.mat = 1; b.c = 1; b.q = q; } SIM.touch(s); return SIM.finhetDelar(s, rum).tal; };
+    const fNormal = finhet(NORMAL), fFin = finhet(FIN);
+    // slitaget: en usel ruta och en normal under samma tid
+    const [bu, bn] = golv as [SIM.Bit, SIM.Bit];
+    bu.q = 0; bn.q = NORMAL; bu.c = bn.c = 1;
+    SIM.wearBuild(s, 100, 0);
+    const slitU = 1 - bu.c, slitN = 1 - bn.c;
+    // lagningen: en sliten fin ruta lagas och är fortfarande fin
+    bn.q = MASTERVERK; bn.c = 0.3; bn.lp = bn.lm = undefined;
+    let n = 0; while (bn.c < 1 && n++ < 500) SIM.workOn(s, skicklig, bn, 60, SIM.lagKostnad(MATERIAL.tra));
+    return [
+      [`den skicklige lägger mest fina rutor (${finS} av ${N} fina eller bättre)`, finS > N / 2],
+      [`den ovane lägger mest normala eller sämre (${lagO} av ${N})`, lagO > N / 2],
+      [`rummets finhet är högre med fina rutor i mönster (${fFin.toFixed(3)} mot ${fNormal.toFixed(3)})`, fFin > fNormal + 1e-6],
+      [`ett uselt golv slits fortare än ett normalt (${slitU.toFixed(4)} mot ${slitN.toFixed(4)} på 100 timmar)`, slitU > slitN * 1.5],
+      [`en lagning behåller kvaliteten (${SIM.kvNamn(bn)}, ${bn.c === 1 ? 'lagad' : 'inte lagad'})`, bn.c === 1 && bn.q === MASTERVERK],
+    ];
+  },
+};

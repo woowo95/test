@@ -458,4 +458,31 @@
     { text: 'Flata stenar: avlånga stenar i förband, som murade, med ljusa och grå stenar.', w: W, h: H, rita: stenFlata },
     { text: 'Kullersten: små runda stenar tätt intill varandra, med en ljus topp på varje.', w: W, h: H, rita: stenKuller },
   ] });
+  // golvet i mönster (steg 16.3.15): ett fint trägolv eller stengolv, 2 × 2 rutor. Plankorna ligger längs rummets långa sida
+  const trad = (x, y) => (y % 4 === 3 || (x + Math.floor(y / 4) * 7) % 16 === 0) ? '#8a5e34' : h(x, y, 3) < 0.1 ? '#8f6f4a' : '#a07446';
+  const kant = (x, y, b) => x < b || y < b || x >= W - b || y >= H - b;
+  const ramSmal = yta((x, y) => kant(x, y, 2) ? (kant(x, y, 1) ? '#6b4a2a' : '#8a5e34') : trad(x, y));
+  const ramBred = yta((x, y) => kant(x, y, 4) ? ((x + y) % 4 === 0 ? '#6b4a2a' : '#7d5b40') : trad(x, y));
+  const ramMork = yta((x, y) => kant(x, y, 3) ? (x < 3 || x >= W - 3 ? (y % 4 === 3 ? '#4f3520' : '#6b4a2a') : (x % 4 === 3 ? '#4f3520' : '#6b4a2a')) : trad(x, y));
+  const fisk = (bredd) => yta((x, y) => { const band = Math.floor(y / bredd) % 2, d = band ? x + y : x - y + 64; return d % (bredd * 2) === 0 ? '#6b4a2a' : (Math.floor(d / (bredd * 2)) % 2 ? '#a07446' : '#8f6f4a'); });
+  const fiskSmal = fisk(4), fiskBred = fisk(6);
+  const fiskRam = yta((x, y) => kant(x, y, 2) ? '#6b4a2a' : (() => { const band = Math.floor(y / 4) % 2, d = band ? x + y : x - y + 64; return d % 8 === 0 ? '#6b4a2a' : (Math.floor(d / 8) % 2 ? '#a07446' : '#c9a878'); })());
+  const stenSchack = yta((x, y) => (x % 8 === 0 || y % 8 === 0) ? '#5e5a4e' : (Math.floor(x / 8) + Math.floor(y / 8)) % 2 ? '#8f9c9e' : '#a0947d');
+  const stenDiagonal = yta((x, y) => { const u = x + y, v = x - y + 64; return (u % 11 === 0 || v % 11 === 0) ? '#5e5a4e' : (Math.floor(u / 11) + Math.floor(v / 11)) % 2 ? '#bdb39a' : '#7e7362'; });
+  const stenRam = yta((x, y) => kant(x, y, 4) ? ((x % 4 === 0 || y % 4 === 0) ? '#5e5a4e' : '#8f9c9e') : ((x % 8 === 4 || y % 8 === 4) ? '#5e5a4e' : h(Math.floor(x / 8), Math.floor(y / 8), 9) < 0.5 ? '#a0947d' : '#bdb39a'));
+  VAL.push({ id: 'f16_golvram', namn: 'Det fina trägolvet', typ: 'tre', slag: [], vad: 'Steg 16.3.15: en trägolvsruta av kvaliteten fin ligger med en ram längs väggarna, och rummet blir finare.', versioner: [
+    { text: 'Smal ram: en mörk list längs väggen, plankorna innanför som vanligt.', w: W, h: H, rita: ramSmal },
+    { text: 'Bred ram: en bred bård av mörkare trä längs väggen.', w: W, h: H, rita: ramBred },
+    { text: 'Tvärlagd ram: korta plankor tvärs längs väggen, i mörkt trä.', w: W, h: H, rita: ramMork },
+  ] });
+  VAL.push({ id: 'f16_fiskben', namn: 'Fiskbensgolvet', typ: 'tre', slag: [], vad: 'Steg 16.3.15: en trägolvsruta som blev ett mästerverk eller bättre ligger i fiskben.', versioner: [
+    { text: 'Smalt fiskben: korta plankor i sicksack, två trätoner.', w: W, h: H, rita: fiskSmal },
+    { text: 'Brett fiskben: bredare plankor i större sicksack.', w: W, h: H, rita: fiskBred },
+    { text: 'Fiskben med ram: smalt fiskben med en mörk list längs kanten och ljusare trä.', w: W, h: H, rita: fiskRam },
+  ] });
+  VAL.push({ id: 'f16_stenmonster', namn: 'Det fina stengolvet', typ: 'tre', slag: [], vad: 'Steg 16.3.15: en stengolvsruta av kvaliteten fin eller bättre ligger i rutor av två slags sten.', versioner: [
+    { text: 'Schackrutor: kvadratiska hällar i grå och blågrå sten om vartannat.', w: W, h: H, rita: stenSchack },
+    { text: 'Snedrutor: rutorna ligger på snedden, i ljus och mörk sten.', w: W, h: H, rita: stenDiagonal },
+    { text: 'Ram av blågrå sten: små stenar längs kanten och stora hällar i två toner innanför.', w: W, h: H, rita: stenRam },
+  ] });
 })();
