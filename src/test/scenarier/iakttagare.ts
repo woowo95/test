@@ -104,6 +104,7 @@ export const SALLSYNT: Record<string, string> = {
   packsadel: 'packsadeln (steg 11.11.4) görs när byn ska resa med packdjur, och resorna är sällsynta på 50 dygn; scenariot packsadel prövar den', sy_packsadel: 'som packsadel; scenariot packsadel prövar den',
   talt: 'tältet (steg 11.11.2) görs när byn ska resa och sova ute, och resorna är sällsynta på 50 dygn; scenariot talt prövar det', sy_talt: 'som talt; scenariot talt prövar det',
   vagn: 'vagnen (steg 11.11.3) byggs när byn ska frakta mycket på en resa, och resorna är sällsynta på 50 dygn; scenarierna vagn och karavan prövar den',
+  kok: 'köket (steg 16.3.5–16.3.6) ritas bara i en familjs nya hus när någon i familjen kan härden eller örtköket, och på 50 dygn byggs de flesta familjehus innan dess; köket i sovsalen och långhuset väntar på steg 16.3.9; scenarierna kokrum, husrum och husform prövar det',
   fangelse: 'fängelset (system 11.12) byggs först när ledaren gett påbudet om fängelse, som sällan händer på 50 dygn; scenarierna fangelse och fangar prövar det',
 };
 // det som har samma skäl: nycklarna och skälet en gång
