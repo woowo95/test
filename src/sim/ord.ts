@@ -120,6 +120,9 @@ function flertalEtt(n: string): string {
   if (av > 0) return flertalEtt(n.slice(0, av)) + n.slice(av);
   return /e$/.test(n) ? n + 'n' : n;
 }
+// ett ord som är en saks flertal och inte dess ental ("spadar" i företagets namn Ufasts spadar): det får "sina" framför sig
+let flertalen: Set<string> | undefined;
+export const arFlertal = (ord: string) => (flertalen ??= new Set(Object.keys(SAKER).map(sakOrd).filter(o => o[2] !== o[1]).map(o => o[2]))).has(ord.toLowerCase());
 // en eller ett framför saken
 export const enEtt = (k: string) => sakOrd(k)[0];
 // "en rot", "tre rötter", "många grenar", "lite rötter"

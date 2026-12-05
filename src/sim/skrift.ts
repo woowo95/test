@@ -171,7 +171,7 @@ const platsFor = (s: State, l: Lust) => { const tr = l.slag === 'helig' ? troOf(
 function uppgift(s: State, p: Person) {
   const l = runstenLust(s, p), at = l && platsFor(s, l);
   if (!l || !at) return undefined;
-  return { act: 'runsten' as const, text: l.slag === 'minne' ? `Reser en runsten efter ${l.om.namn}.` : l.lag ? `Ristar lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? 'Ristar de heliga kvädena på en sten.' : l.om.id === p.id ? 'Reser en bildsten.' : `Reser en bildsten om ${l.om.namn}.`, min: SKRIFT.min, tool: l.slag, spot: { x: at.x + 0.5, y: at.y + 0.5 }, ref: l.om.id };
+  return { act: 'runsten' as const, text: l.slag === 'minne' ? `Reser en runsten efter ${l.om.namn}.` : l.lag ? `Ristar lagen ${l.om.namn.toLowerCase()} på en sten.` : l.slag === 'helig' ? 'Ristar de heliga kvädena på en sten.' : `Reser en bildsten om ${bildstenOm({ motiv: l.motiv, om: l.om, av: { id: p.id } }, 'sin bedrift')}.`, min: SKRIFT.min, tool: l.slag, spot: { x: at.x + 0.5, y: at.y + 0.5 }, ref: l.om.id };
 }
 const radStenar = { huggen_sten: SKRIFT.stenar };
 laggTillProjekt({

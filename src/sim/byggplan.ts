@@ -15,7 +15,7 @@ import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
 import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
-import { artikel, heltOrd, stor, tal, husIMening } from './ord';
+import { arFlertal, artikel, heltOrd, stor, tal, husIMening } from './ord';
 import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
 import { tingOf } from './agande';
@@ -1289,7 +1289,7 @@ function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
 // namn (steg 15.1.41). iText = som husIText ("i Ufasts hus"), annars som husIMening
 function husFor(by: Person, h: Hus, iText = false) {
   const sort = h.ag === by.id ? [`${by.name}s `, `${by.name} `].find(f => h.namn.startsWith(f) && !h.namn.slice(f.length).includes(' ')) : undefined;
-  if (sort) { const ord = h.namn.slice(sort.length).toLowerCase(); return `${artikel(ord) === 'ett' ? 'sitt' : 'sin'} ${ord}`; }
+  if (sort) { const ord = h.namn.slice(sort.length).toLowerCase(); return `${arFlertal(ord) ? 'sina' : artikel(ord) === 'ett' ? 'sitt' : 'sin'} ${ord}`; }
   return iText ? husIText(h) : husIMening(h.namn);
 }
 // en utbyggnad: den nya delen blir bitar i huset, och den gamla väggen öppnas när den är klar (slutUt i bygg.ts)
