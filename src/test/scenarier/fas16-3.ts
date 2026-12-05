@@ -601,3 +601,30 @@ SCENARIER.prydnad = {
     ];
   },
 };
+
+SCENARIER.malapryd = {
+  text: 'Steg 16.3.21: målade prydnader. Dörrposterna och gavelhuvudet kan målas med 1 del målarfärg på 3 minuter, som en väggruta, och en målad prydnad räknas ett kvalitetssteg finare som pynt tills färgen bleknat. Ett familjehus med snidade dörrposter under familjens förväntan och en kruka med 4 delar målarfärg: dörrposterna är en plats att måla, de målas med 1 del, rummets finhet stiger mer än med omålade dörrposter, och med färgen 20 dygn (20 år i spelet) gammal är finheten som med omålade',
+  kor: () => {
+    const s = testBy(10, b => vuxna(b).some(p => { const h = hemma(b, p)?.h; return !!h?.klar && h.ag !== undefined && SIM.PRYDNADER.dorrpost.platser(b, h).length > 0; }));
+    klockan(s, 8);
+    const fp = vuxna(s).find(p => { const h = hemma(s, p)?.h; return !!h?.klar && h.ag !== undefined && SIM.PRYDNADER.dorrpost.platser(s, h).length > 0; })!;
+    const h = hemma(s, fp)!.h!, b = SIM.PRYDNADER.dorrpost.platser(s, h)[0]!, r = SIM.prydSidor(s, b)!.r;
+    s.rumBrist = {}; medBrist(s, r, 0.8);
+    const utan = SIM.finhetDelar(s, r).tal;
+    b.pryd = { k: 'dorrpost', q: 2 }; SIM.touch(s);
+    const omalad = SIM.finhetDelar(s, r).tal;
+    const kruka = SIM.addTool(s, 'lerkruka_mellan', fp); kruka.hos = undefined; kruka.inne = { v: 'malarfarg', n: 4, f: 'rott' };
+    const plats = SIM.malaPlatser(s, fp).find(m => m.b === b && m.pryd);
+    const tk = { act: 'mala', phase: 'do', tx: plats?.spot.x ?? 0, ty: plats?.spot.y ?? 0, until: s.now, carry: 0, why: '', ref: -b.id } as SIM.Task;
+    fp.task = tk; SIM.KLAR_FOR.mala!(s, fp, tk, 0); fp.task = undefined;
+    const malad = SIM.finhetDelar(s, r).tal;
+    if (b.pryd.mal) b.pryd.mal.t = s.now - 20 * SIM.DAY;
+    const bleknad = SIM.finhetDelar(s, r).tal;
+    return [
+      [`dörrposterna är en plats att måla (${plats ? `brist ${plats.brist.toFixed(2)}` : 'nej'})`, !!plats],
+      [`de målas röda med 1 del, krukan har 3 kvar och väggen målas inte (${b.pryd.mal?.f}, ${kruka.inne?.n}, ${b.mal ? 'väggen målad' : 'väggen omålad'})`, b.pryd.mal?.f === 'rott' && kruka.inne?.n === 3 && !b.mal],
+      [`rummets finhet stiger mer med målade dörrposter (${utan.toFixed(3)} utan, ${omalad.toFixed(3)} omålade, ${malad.toFixed(3)} målade)`, omalad > utan && malad > omalad],
+      [`med färgen 20 dygn gammal är finheten som med omålade (${bleknad.toFixed(3)})`, Math.abs(bleknad - omalad) < 1e-9],
+    ];
+  },
+};

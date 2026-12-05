@@ -63,12 +63,14 @@ const cache = new Map<string, HTMLCanvasElement>(), formCache = new Map<string, 
 const tex = new Map<string, PIXI.Texture>(), formTex = new Map<string, PIXI.Texture>();
 // pixeln (lx, ly) ligger på väggens sida mot ett golv (rummet): där syns klinan (steg 16.3.11, platshållare)
 const klinadSida = (n8: string, lx: number, ly: number) => (lx <= 5 && 'GP'.includes(n8[0])) || (lx >= 10 && 'GP'.includes(n8[1])) || (ly <= 5 && 'GP'.includes(n8[2])) || (ly >= 10 && 'GP'.includes(n8[3]));
+// färgen på en målad vägg eller prydnad (steg 16.3.18 och 16.3.21): färgens ton, ljusare i tre steg när den bleknar
+const malFarg = (s: State, m?: { f: string; t: number }) => { const n = m && FARGER[m.f as FargId] ? maladNu(s, m) : 0; return n > 0 ? farg(FARGER[m!.f as FargId].ramp, n > 2 / 3 ? 1 : n > 1 / 3 ? 2 : 3) : ''; };
 // dörrposterna och gavelhuvudet (steg 16.3.20, platshållare): post = grannarna (0 vänster, 1 höger, 2 upp, 3 ner) som är öppningar med
 // dörrposter, och posten står på väggens kant mot öppningen; gavelhuvudet är ett djurhuvud mitt på rutan
-function prydPx(post: string, gavel: boolean, lx: number, ly: number) {
-  const sn = (a: number) => a % 3 === 0 ? '#3f2415' : '#8f6f4a';
+function prydPx(post: string, gavel: boolean, lx: number, ly: number, pm = '') {
+  const sn = (a: number) => a % 3 === 0 ? '#3f2415' : pm || '#8f6f4a';
   for (const c of post) { const i = +c; if ((i === 0 && lx <= 2) || (i === 1 && lx >= 13)) return lx === 0 || lx === 15 || lx === 2 || lx === 13 ? '#3f2415' : sn(ly); if ((i === 2 && ly <= 2) || (i === 3 && ly >= 13)) return ly === 0 || ly === 15 || ly === 2 || ly === 13 ? '#3f2415' : sn(lx); }
-  if (gavel && ly >= 2 && ly <= 9 && lx >= 4 + Math.max(0, 5 - ly) && lx <= 11) return ly === 2 || lx === 11 || (lx === 9 && ly === 4) ? '#3f2415' : '#7d5b40';
+  if (gavel && ly >= 2 && ly <= 9 && lx >= 4 + Math.max(0, 5 - ly) && lx <= 11) return ly === 2 || lx === 11 || (lx === 9 && ly === 4) ? '#3f2415' : pm || '#7d5b40';
   return '';
 }
 // randen av färg på den målade väggens sida mot rummet (steg 16.3.18, platshållare): ett band mitt på sidan
@@ -90,11 +92,12 @@ function bild(s: State, b: Bit) {
   if (r?.tiles.length) { const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W)); rot = Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); }
   const fot = egen === 'W' && b.m === 'stenfot' && (b.fot ?? 0) >= 1 ? (b.b > 0 || b.mat > 0 ? 2 : 1) : 0; // stenfoten: bara foten, eller foten och timret
   // den målade väggen (steg 16.3.18): färgens ton, ljusare i tre steg när den bleknar (maladNu under 2/3 och 1/3)
-  const mn = egen === 'W' && b.mal && FARGER[b.mal.f as FargId] ? maladNu(s, b.mal) : 0, mal = mn > 0 ? farg(FARGER[b.mal!.f as FargId].ramp, mn > 2 / 3 ? 1 : mn > 1 / 3 ? 2 : 3) : '';
+  const mal = egen === 'W' ? malFarg(s, b.mal) : '';
   // prydnaderna (steg 16.3.20, platshållare): dörrposterna på väggrutorna bredvid en öppning med dem, gavelhuvudet på sin ruta
   const post = egen === 'W' ? [0, 1, 2, 3].filter(i => nb[i]?.pryd?.k === 'dorrpost').join('') : '', gavel = egen === 'W' && b.pryd?.k === 'gavel';
+  const pm = egen !== 'W' ? '' : gavel ? malFarg(s, b.pryd!.mal) : malFarg(s, [0, 1, 2, 3].map(i => nb[i]?.pryd?.k === 'dorrpost' ? nb[i]!.pryd!.mal : undefined).find(m => m)); // den målade prydnaden (steg 16.3.21)
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel}`;
+  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -123,7 +126,7 @@ function bild(s: State, b: Bit) {
     else if (col && !golv && fot === 1) col = ''; // bara foten är lagd
     if (col && !golv && tj) col = tjaradFarg(col);
     if (col && !golv && kl && klinadSida(n8, lx, ly) && (kl === 2 || (gx * 7 + gy * 13) % 3)) col = (gx * 5 + gy * 3) % 4 ? '#c9a878' : '#b8956a'; // platshållare: ljus lera på sidan mot rummet
-    if (!golv || !col) { const pc = prydPx(post, gavel, lx, ly); if (pc) { col = pc; golv = false; } }
+    if (!golv || !col) { const pc = prydPx(post, gavel, lx, ly, pm); if (pc) { col = pc; golv = false; } }
     if (col && !golv && mal && malSida(n8, lx, ly)) col = mal; // platshållare: en rand i färgens ton på sidan mot rummet
     if (col) { g.fillStyle = col; g.fillRect(lx, ly, 1, 1); }
   }

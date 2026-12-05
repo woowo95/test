@@ -22,6 +22,8 @@ function ytterSidor(s: State, h: Hus, b: Bit) {
   }
   return undefined;
 }
+// rummet innanför och rutan utanför en bit med prydnad (målningen, steg 16.3.21)
+export function prydSidor(s: State, b: Bit) { const h = husById(s, b.hus), sid = h && ytterSidor(s, h, b), r = sid && roomAt(s, sid.inne.x, sid.inne.y); return r ? { r, ute: sid!.ute } : undefined; }
 const husBitar = (s: State, h: Hus) => bitsOf(s).filter(b => b.hus === h.id);
 export interface PrydnadDef { namn: string; sak: string; platser: (s: State, h: Hus) => Bit[] }
 export const PRYDNADER: Record<string, PrydnadDef> = {

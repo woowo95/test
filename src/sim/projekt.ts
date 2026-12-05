@@ -301,7 +301,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     egen: (s, _fam, p) => p ? malaPlats(s, p, true)?.brist ?? 0 : 0, // familjens hus
     kostnad: () => grundvarde('malarfarg') + MALNING.min / 60 * ARBETE,
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && vatskaAv(s, 'malarfarg') >= 1 && !!malaPlats(s, p) && enTill(s, 'mala', p),
-    uppgift: (s, p) => { const m = malaPlats(s, p); return m && { act: 'mala', text: 'Målar en vägg.', min: MALNING.min, spot: m.spot, ref: m.b.id }; },
+    uppgift: (s, p) => { const m = malaPlats(s, p); return m && { act: 'mala', text: m.pryd ? 'Målar prydnaden på huset.' : 'Målar en vägg.', min: MALNING.min, spot: m.spot, ref: m.pryd ? -m.b.id : m.b.id }; }, // prydnaden har bitens id med minustecken (steg 16.3.21)
   },
   // prydnaderna på huset (steg 16.3.20, prydnad.ts): en snidad sak sätts upp där rummets brist på finhet är störst
   pryda: {

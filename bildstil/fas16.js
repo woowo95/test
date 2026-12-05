@@ -564,6 +564,16 @@
     { text: 'Hjorthuvud med ljusa horn rakt upp över gaveln.', w: W, h: H, rita: gavHorn },
     { text: 'Korsade vindskivor som sticker upp i ett kryss över gaveln.', w: W, h: H, rita: gavKors },
   ] });
+  // de målade prydnaderna (steg 16.3.21): dörrposterna och gavelhuvudet i röd målarfärg (krapp), en version av varje
+  const RODA = ['#521100', '#a14808', '#bd753e'];
+  const portMalad = vaggMed((x, y) => (x >= 8 && x <= 11 || x >= 20 && x <= 23) ? ((x === 8 || x === 11 || x === 20 || x === 23) ? TRAK : y % 4 === 0 ? RODA[0] : (y % 4 === 2 ? RODA[2] : RODA[1])) : undefined);
+  const gavMalad = gavelMed((x, y) => (y >= 8 && y < 18 && x >= 12 && x <= 15) ? (x === 12 || x === 15 ? TRAK : RODA[1]) : (y >= 4 && y <= 8 && x >= 12 && x <= 24 - (y - 4)) ? (y === 4 || (x === 20 && y === 6) ? TRAK : (x + y) % 4 === 0 ? RODA[2] : RODA[1]) : undefined);
+  VAL.push({ id: 'f16_dorrpost_malad', namn: 'De målade dörrposterna', typ: 'janej', slag: [], vad: 'Steg 16.3.21: dörrposterna målade med målarfärg (här röd). Prydnaden räknas ett kvalitetssteg finare tills färgen bleknat.', versioner: [
+    { text: 'Röda dörrposter med ljusa och mörka band i skårorna.', w: W, h: H, rita: portMalad },
+  ] });
+  VAL.push({ id: 'f16_gavel_malad', namn: 'Det målade gavelhuvudet', typ: 'janej', slag: [], vad: 'Steg 16.3.21: gavelhuvudet målat med målarfärg (här rött).', versioner: [
+    { text: 'Rött drakhuvud med ljusa fjäll över gaveln.', w: W, h: H, rita: gavMalad },
+  ] });
   // den målade väggen (steg 16.3.18): en timmervägg sedd uppifrån, rummet nedanför; sidan mot rummet är målad, här blå
   const malYta = (f) => yta((x, y) => f(x, y) ?? stock(x, y));
   const malHel = malYta((x, y) => y >= H / 2 ? ((y % 6 === 0) ? blaa[0] : h(x, Math.floor(y / 6), 8) < 0.2 ? blaa[2] : blaa[1]) : undefined);
