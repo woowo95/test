@@ -279,7 +279,7 @@ function passivBy() {
   return { s, p, timmar, enTimme, antal };
 }
 SCENARIER.passiv = {
-  text: 'Steg 16.2.11–16.2.12: teknikerna för jakt, fiske, mat, dryck, hantverk, möbler, vård och hus på nivå 4 och uppåt kommer man på av sig själv, med tid i ett arbete eller ett antal ur byns statistik (Teknikernas passiva sätt). En by som fiskar kommer på mjärden utan försök, en by som fällt så många rådjur som raden säger kommer på fångstgropen, en by som mjölkat så många gånger som raden säger kommer på osten, och den som slaktar kommer närmare torkställningen. Den som bygger en station kommer närmare hyllan, en by som burit hem virke kommer på släden, en by där någon mist ett ben kommer på protesen och den som går avsides kommer närmare latrinen',
+  text: 'Steg 16.2.11–16.2.13: teknikerna för jakt, fiske, mat, dryck, hantverk, möbler, vård, hus, kläder, tyg, metall, skrift och strid på nivå 4 och uppåt kommer man på av sig själv, med tid i ett arbete eller ett antal ur byns statistik (Teknikernas passiva sätt). En by som fiskar kommer på mjärden utan försök, en by som fällt så många rådjur som raden säger kommer på fångstgropen, en by som mjölkat så många gånger som raden säger kommer på osten, och den som slaktar kommer närmare torkställningen. Den som bygger en station kommer närmare hyllan, en by som burit hem virke kommer på släden, en by där någon mist ett ben kommer på protesen och den som går avsides kommer närmare latrinen. Den som garvar kommer närmare pergamentet, den som spinner närmare vävstolen, en by som grävt malm kommer på blästerugnen och en by som köpt järn på smidet',
   kor: () => {
     const { TEK } = SIM;
     const grupp = ['grop', 'bur', 'mjarde', 'nat', 'brygga', 'bikupa', 'bryggkar', 'sprit', 'laggkar', 'bakugn', 'kokgrop', 'stekhall', 'rokeri', 'tork', 'syrning', 'ost'];
@@ -290,6 +290,27 @@ SCENARIER.passiv = {
     const grupp12 = ['hylla', 'sang', 'stol', 'protes', 'bagborr', 'slade', 'vagn', 'plog', 'ridning', 'lyra', 'drejskiva', 'oljelampa', 'fyrfat', 'byggsten', 'latrin', 'utedass', 'brunn', 'sjukstuga', 'orte', 'lakesalva'];
     utanSatt.push(...grupp12.filter(id => !TEK[id].upptack.some(u => u.slag === 'tid' || u.slag === 'antal')));
     const hylla = b.enTimme('hylla', 'station'), slade = b.antal('slade'), protes = b.antal('protes'), latrin = b.enTimme('latrin', 'toa');
+    // steg 16.2.13: kläder, tyg, metall, skrift och strid
+    const grupp13 = ['skinnfall', 'talt', 'ryggsack', 'vavstol', 'matta', 'fargning', 'kolmila', 'blasterugn', 'smedja', 'las', 'vapensmide', 'pergament', 'bok', 'skrivpulpet', 'skold', 'bage', 'docka'];
+    utanSatt.push(...grupp13.filter(id => !TEK[id].upptack.some(u => u.slag === 'tid' || u.slag === 'antal')));
+    const pergament = b.enTimme('pergament', 'garva'), vavstol = b.enTimme('vavstol', 'spinna'), blasterugn = b.antal('blasterugn');
+    const allaSatt = SIM.TEKNIK.filter(t => t.niva >= 4 && !t.upptack.length && !t.utan).map(t => t.id);
+    const dubbelt = SIM.TEKNIK.filter(t => t.forsok && SIM.tidSatt(t) && (SIM.tidSatt(t)!.omr ?? t.omr).some(a => a === 'hantverk' || a === 'forsok')).map(t => t.id);
+    // smidet: järn som byn köper eller får räknas i jarnIn, och ett antal av det ger smidet
+    const fore = b.s.stat?.jarnIn ?? 0, ut = { id: -1, namn: 'handlaren' } as unknown as SIM.Part;
+    SIM.genomfor(b.s, SIM.personPart(b.s, b.p, true), ut, [{ k: 'jarn', n: 3 }], [], 'handel', false, false, undefined, true);
+    const jarnIn = (b.s.stat?.jarnIn ?? 0) - fore;
+    const smide = (() => {
+      const t = SIM.TEK.smedja, u = t.upptack.find(x => x.slag === 'antal' && x.stat === 'jarnIn');
+      if (!u || u.slag !== 'antal') return false;
+      for (const k of t.krav) b.p.tek![k] = 1; delete b.p.tek!.smedja;
+      for (const g of SIM.materialOf(t)) { const k = g[0]; if (SIM.isTool(k)) SIM.newTing(b.s, k, 1, 0); else SIM.setAmount(b.s, k, Math.max(5, SIM.amountOf(b.s, k))); }
+      for (const k of t.haft ?? []) b.s.stat![k + 'Haft'] = 1;
+      SIM.touch(b.s); delete b.s.tekAntal; SIM.antalSteg(b.s);
+      const f = SIM.stat(b.p, 'nyfikenhet', b.s.now) / 10 * SIM.stat(b.p, 'intelligens', b.s.now) / 10;
+      b.s.stat!.jarnIn = (b.s.stat!.jarnIn ?? 0) + u.antal / f * 1.01; SIM.antalSteg(b.s);
+      return SIM.knows(b.p, 'smedja');
+    })();
     return [
       [`varje rad i gruppen har ett tid- eller antal-sätt (saknas: ${utanSatt.join(', ') || 'inga'})`, utanSatt.length === 0],
       [`den som fiskar kommer på mjärden utan försök`, mjarde],
@@ -300,6 +321,13 @@ SCENARIER.passiv = {
       [`en by som burit hem ${(TEK.slade.upptack[0] as { antal: number }).antal} virken medan någon kunde snickarbänken och repet kommer på släden`, slade],
       ['en by där någon mist ett ben kommer på protesen', protes],
       [`den som går avsides kommer närmare latrinen (${latrin.toFixed(3)})`, latrin > 0],
+      [`en timmes garvning för närmare pergamentet (${pergament.toFixed(3)})`, pergament > 0],
+      [`en timmes spinning för närmare vävstolen (${vavstol.toFixed(3)})`, vavstol > 0],
+      [`en by som grävt ${(TEK.blasterugn.upptack[0] as { antal: number }).antal} malm medan någon kunde ${TEK.blasterugn.krav.join(' och ')} kommer på blästerugnen`, blasterugn],
+      [`varje teknik på nivå 4 och uppåt har ett sätt eller ett skäl i utan (saknas: ${allaSatt.join(', ') || 'inga'})`, allaSatt.length === 0],
+      [`ingen rad med försöksplats har ett tid-sätt i hantverket, så försöket räknas inte två gånger (${dubbelt.join(', ') || 'inga'})`, dubbelt.length === 0],
+      [`järn som byn köper räknas i jarnIn (${jarnIn})`, jarnIn === 3],
+      ['en by som köpt järn kommer på smidet', smide],
     ];
   },
 };

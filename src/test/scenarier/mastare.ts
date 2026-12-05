@@ -29,6 +29,9 @@ SCENARIER.forsok = {
     p.tek!.bikupa = 1; // bikupan prövas också vid slöjdbänken sedan den inte väntar på honungen (steg 16.2.11): hen kan den redan
     SIM.thinkWhileWorking(s, p, 'hantverk', 10 * 3600);
     const vanligt = (p.tek!.skinnfall ?? 0) === 0;
+    // men att sy en rock gör det (skinnfällens tid-sätt, steg 16.2.13)
+    const sy = SIM.cloneState(s), q = SIM.living(sy).find(r => r.id === p.id)!; SIM.thinkWhileWorking(sy, q, 'rock', 3600);
+    const rock = q.tek?.skinnfall ?? 0;
     // den skicklige prövar sig fram vid slöjdbänken
     const v = SIM.forsokVal(s, p), bank = SIM.stationerOf(s).find(t => t.k === 'flatarbank')!, at = SIM.vidStation(bank);
     const vidBank = !!v?.spot && Math.hypot(v.spot.x - at.x, v.spot.y - at.y) < 0.5;
@@ -49,6 +52,7 @@ SCENARIER.forsok = {
       [`alla ${alla.length} tekniker på nivå 4–5 utan eget tillfälle har en försöksplats, och inga lägre och inga med eget tillfälle (fynd 277)`, medPlats && lagre && SIM.TEKNIK.every(t => !SIM.tillfalle(t) || !t.forsok)],
       [`kortet säger vad den som prövar sig fram försöker komma på (steg 9.2.106): "${SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' })}"`, SIM.taskName({ act: 'forsok', phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, tool: 'mjarde' }) === 'Försöker komma på hur man flätar en mjärde' && alla.every(t => t.forsok?.vad.startsWith('hur'))],
       ['vanligt hantverk för inte närmare skinnfällen', vanligt],
+      [`men en timme att sy en rock gör det (${rock.toFixed(3)})`, rock > 0],
       [`den skicklige prövar sig fram till ${v ? SIM.TEK[v.id].namn.toLowerCase() : 'ingenting'} vid slöjdbänken`, v?.id === 'skinnfall' && vidBank],
       [`efter ${n} försök kan hen sy en skinnfäll`, SIM.knows(p, 'skinnfall')],
       [`varje försök tog en hel sak av materialet (${fore} → ${efter})`, hela],

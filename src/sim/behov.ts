@@ -1109,6 +1109,9 @@ export function genomfor(s: State, M: Part, G: Part, fatt: Vara[], betal: Vara[]
   if (lurare) { const X = lurare === M ? G : M, markt = lurad(s, X, lurare); for (const f of vidLura) f(s, lurare, X, markt); }
   else { const v = (l: Vara[]) => l.reduce((a, w) => a + (w.varde ?? grundvarde(w.k) * w.n), 0), vf = v(fatt), vb = v(betal); // den som gav mer än hen fick: ett bra pris (steg 12.1.134)
     if (G.p && M.p && vf >= vb * (1 + RYKTE.braPris) && vb > 0) handelse(s, G.p, 'braPris', M.p); else if (G.p && M.p && vb >= vf * (1 + RYKTE.braPris) && vf > 0) handelse(s, M.p, 'braPris', G.p); }
+  // järnet som kommer till byn utifrån, köpt eller fått (jarnIn: smidets antal-sätt, steg 16.2.13)
+  const iByn = (X: Part) => X.id === BYN || (!!X.p && !X.p.gast);
+  for (const [l, till, fran] of [[fatt, M, G], [betal, G, M]] as const) if (iByn(till) && !iByn(fran)) for (const w of l) if (w.k === 'jarn') count(s, 'jarnIn', w.n);
   const n = enheter(fatt);
   count(s, 'byten'); count(s, 'byte_' + typ, n); if (delad) count(s, 'kvallsbyten');
   if (byteKlart(s, M, G, fatt, betal, desperat)) count(s, 'storaByten'); // samma rad i loggen och krönikan, vem motparten än är
