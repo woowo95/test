@@ -2110,16 +2110,17 @@ export function letaDag(s: State, sl: Sallskap, t = s.now) {
 export function letaVal(s: State, sl: Sallskap, t = s.now): { a: number; sc: number; fynd: number }[] {
   const l = matLage(s, sl, t), takt = letaDag(s, sl, t), har = FOOD.reduce((x, k) => x + Math.floor(sl.pack[k] ?? 0), 0);
   const gang = Math.max(0, l.kvar - (sl.skede === 'ute' ? stannarFor(sl) : 0)); // dygnen kvar i gång
-  const led = resenarer(s, sl).find(p => p.id === sl.ledare), fart = Math.max(0.05, sallskapFart(s, sl)), marg = led ? marginal(led) : RESA.margMitt;
-  // vattnet för resten av resan i klocktid med nätterna (vattenLangsVagen): härifrån längs vägen, och på väg ut tiden framme och
-  // vägen hem, med vätskan och klunkarna sällskapet har nu, i farten delad med ledarens marginal
+  const fart = Math.max(0.05, sallskapFart(s, sl));
+  // vattnet och hungern för resten av resan i klocktid med nätterna (vattenLangsVagen): härifrån längs vägen, och på väg ut tiden
+  // framme och vägen hem, med vätskan och klunkarna sällskapet har nu, i samma fart som maten i bristen räknas med (hungern
+  // räknas lika på hela resan; ledarens marginal hör till packningen, inte till valet att leta längs vägen)
   const r = vagenRutor(s, sl).slice(sl.pos ?? 0), b = sl.behov, halsa = Math.min(1, ...resenarer(s, sl).map(p => p.health));
   const fl = vagForlustLangs(s, r, l.n), utanTak = l.n ? Math.max(0, l.n - RESA.talt * Math.floor(sl.pack.talt ?? 0)) / l.n : 0;
   const vo = { rutor: r, t0: t, n: l.n, klunkar: b?.fulla ?? fullaKlunkar(sl.pack), vatska: b?.vatska ?? 1, halsa, stanna: sl.skede === 'ute' ? stannarFor(sl) * 24 : 0, hem: sl.skede === 'ute', fs: fardsatt(sl), ork: b?.ork ?? 1, utan: utanTak, forlust: fl.tim, matForlust: fl.mat };
   return LETA_ANDELAR.map(a => {
     const gangA = gang / letaFartAv(a), dygn = l.kvar - gang + gangA, fynd = a * RESA.dagTim * gangA * takt;
     const brist = Math.max(0, l.n * matPerResenar() * dygn - har - fynd);
-    const torst = l.n * RESA.lamnaKost * (r.length ? vattenLangsVagen(s, { ...vo, fart: fart / orkFart(sl) * letaFartAv(a) / marg, mat: har + Math.floor(fynd) }).skada : 0); // skadan av törst och svält på resten av vägen
+    const torst = l.n * RESA.lamnaKost * (r.length ? vattenLangsVagen(s, { ...vo, fart: fart / orkFart(sl) * letaFartAv(a), mat: har + Math.floor(fynd) }).skada : 0); // skadan av törst och svält på resten av vägen
     return { a, fynd, sc: -RESA.behovVarde * brist - torst - (dygn - l.kvar) * l.n * RESA.tidKost };
   }).sort((x, y) => y.sc - x.sc || x.a - y.a);
 }
