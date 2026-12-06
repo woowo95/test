@@ -71,7 +71,7 @@ SCENARIER.historik = {
       [`byns rikedom sparas en gång per dygn med delarna, förmögenheterna och sakerna (${rik.length} dygn, ${Object.keys(rik.at(-1)?.[5] ?? {}).length} slags saker)`, rikOk],
       [`raden just nu stämmer med sidhuvudet och folket (${nuRad[1] + nuRad[2] + nuRad[3]} ≈ ${Math.round(nuDel.forrad + nuDel.redskap + nuDel.hus)})`, nuRad[1] === Math.round(nuDel.forrad) && nuRad[2] === Math.round(nuDel.redskap) && nuRad[3] === Math.round(nuDel.hus) && Object.keys(nuRad[4]).length === living(s).length && (nuRad[5].ved ?? 0) === Math.round(amountOf(s, 'ved'))],
       [`rikedomens serie går från byns början till nu (${rikSerie.length} punkter)`, rikSerie.length === rik.length + 1 && rikSerie[0][0] < s.founded + DAY && rikSerie.at(-1)![0] === s.now],
-      [`grafens serie för veden på elden går från byns början till nu (${eldSerie.length} punkter)`, eldSerie.length === h.dygn.length + h.tim.length && eldSerie.every((p, k) => k === 0 || p[0] > eldSerie[k - 1][0]) && eldSerie[0][0] < s.founded + DAY && eldSerie[eldSerie.length - 1][1] === sist[i('eld')]],
+      [`grafens serie för veden på elden går från byns början till nu (${eldSerie.length} punkter)`, eldSerie.length === h.dygn.length + h.tim.length + (sist[0] < s.now ? 1 : 0) && eldSerie.every((p, k) => k === 0 || p[0] > eldSerie[k - 1][0]) && eldSerie[0][0] < s.founded + DAY && eldSerie[eldSerie.length - 1][0] === s.now && eldSerie[eldSerie.length - 1][1] === Math.round(SIM.HISTORIK_TAL.find(t => t.id === 'eld')!.varde(s) * 1000) / 1000],
     ];
   },
 };
