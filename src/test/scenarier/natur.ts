@@ -813,8 +813,10 @@ SCENARIER.mobler = {
     const platser0 = rum().reduce((n, r) => n + sovplatser(s, r), 0), hemlos0 = homeless(s);
     const utanBank = !stationSite(createState(1, START), 'flatarbank'); // utan hus finns ingen plats för slöjdbänken
     for (const r of s.people) r.tek = { ...r.tek, halmbadd: 1 };
-    setMat(s, { bar: 200 }); setAmount(s, 'torrgras', 40); setAmount(s, 'grenar', 30); setAmount(s, 'ved', 30);
+    setMat(s, { bar: 200 }); setAmount(s, 'grenar', 30); setAmount(s, 'ved', 30);
     for (const q of living(s)) SIM.laggIn(s, 'bar', 20, q.id); // var och en har egen mat, så att ingen behöver skaffa den först (raden egenMat i val.ts)
+    // höet räcker över tändreserven också efter bädden, så att ingen samlar hö medan den byggs och det som tas syns i förrådet
+    const ho0 = 40 + Math.ceil(SIM.tandBuffert(s, 'torrgras')); setAmount(s, 'torrgras', ho0);
     const brist0 = PROJEKT.halmbadd!.brist(s);
     let h = 0;
     while (!stationerOf(s).some(t => t.k === 'halmbadd' && isKlar(t)) && h < 72) { kor(s, 1); h++; }
@@ -822,7 +824,7 @@ SCENARIER.mobler = {
     const { w, h: bh } = b ? SIM.storlekAv(b) : { w: 0, h: 0 };
     let inne = !!b && b.inne === 1;
     for (let j = 0; b && j < bh; j++) for (let i = 0; i < w; i++) inne &&= roomAt(s, b.x + i, b.y + j)?.hus === hus.id;
-    const tog = amountOf(s, 'torrgras') <= 40 - RT.halmbaddHo + 1e-9;
+    const tog = amountOf(s, 'torrgras') <= ho0 - RT.halmbaddHo + 1e-9;
     // en sovplats per bädd: rutorna den tar är inga andra sovplatser, och den första som sover i huset får bädden
     const platser1 = rum().reduce((n, r) => n + sovplatser(s, r), 0);
     const W_ = SIM.W, head = b ? b.y * W_ + b.x : -1;
