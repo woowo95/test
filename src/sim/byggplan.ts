@@ -1222,13 +1222,16 @@ export function stepByggplan(s: State) {
 // märks bara ut, så det behövs ingen byggare, och det väntar inte på annat bygge
 // det som legat utan plats (steg 12.1.18): byggplanen väger lagret ute mot hyllan och huset (steg 16.1.173). Vinner lagret ute görs
 // det nu, vinner hyllan planeras den. Ett hus vägs bara in när byn har någon som kan bygga det och förrådsbehovet finns i
-// byggplanen (som då bygger det); annars blir lagret ute större. Medan hyllan eller huset byggs ligger det som saknar plats bredvid
+// byggplanen (som då bygger det); annars blir lagret ute större. Medan hyllan eller huset byggs ligger det som saknar plats bredvid.
+// Byggplanen tar förrådsbehovet bara när det är moget, byn inte redan bygger ett annat hus och ingen spärr väntar (planBuild): annars
+// vägs huset inte in, för då bygger ingen det, och lagret ute växer under tiden
 export function planLager(s: State) {
   if (!lagerBehov(s)) return;
   const ppl = living(s), hus = ppl.some(p => canBuildWalls(p, s)) && BYGGNADER.forrad.akut(s).v > 0;
   if ((hus && housesOf(s).some(h => h.fn === 'forrad' && !h.klar)) || hyllaPaVag(s)) return; // det som byggs tar det
+  const sok = byggSok(s), planTar = hus && !upptagen(s, -1) && s.now >= (sok[ALLA_BYGGEN] ?? 0) && s.now >= (sok['forrad:-1'] ?? 0) && byggbehov(s).some(b => b.fn === 'forrad' && b.a.ag === undefined && b.a.tro === undefined && moget(s, b));
   const a = BYGGNADER.forrad.akut(s), u: ByggBehov = { fn: 'forrad', a: { ...a, v: Math.max(a.v, 1e-6), plats: Math.max(a.plats, 1) }, sc: 0 };
-  const med = ['lagerStorreA', 'lagerNyA', 'hyllaA', ...(hus ? ['byggaUt', 'nyttHus'] : [])];
+  const med = ['lagerStorreA', 'lagerNyA', 'hyllaA', ...(planTar ? ['byggaUt', 'nyttHus'] : [])];
   const f = valj(s, u, byggbart(s).okAt, Object.keys(ATGARDER).filter(k => !med.includes(k)));
   if (!f) { if (!lagerStorre(s)) lagerNy(s); return; }
   if (f.at === 'lagerStorreA' || f.at === 'lagerNyA' || f.at === 'hyllaA') utfor(s, f, u, [], ppl);
