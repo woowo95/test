@@ -346,7 +346,7 @@ SCENARIER.affar = {
     let stallt = 0, salt = 0;
     for (let j = 0; j < 7200 && !(stallt && salt); j++) { s2.s.now += 2000; SIM.step(s2.s, 2); stallt = s2.s.stat?.stalltFram ?? 0; salt = s2.s.stat?.foretagSalt_affar ?? 0; }
     return [
-      [`utan varubord är affären stängd och vill ha ett (${brist0})`, !utan && brist0 === 1],
+      [`utan varubord är affären stängd och vill ha ett, som ett hushåll som saknar det (${brist0.toFixed(2)}, steg 16.1.156)`, !utan && Math.abs(brist0 - Math.min(1, 1 / Math.max(1, SIM.hushall(s)))) < 1e-9],
       [`ägaren vill ställa fram det någon saknar (${val?.h.k}, ${val?.sc.toFixed(2)}), en annan inte`, !!val && !va],
       [`det ställs på varubordet (${hylla.map(x => x.k).join(',')})`, ok && pa && hylla.length === 1],
       [`varubordet hör till förrådet, men ingen bär bort det som är framme (${vakt.join(';')})`, lagrad && !ute && !vakt.length],
