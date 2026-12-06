@@ -148,7 +148,7 @@ SCENARIER.forsokbrist = {
     const saknas = s.projektSaknar?.rep, kanFore = !!SIM.forsokVal(s, kock);
     let rep = 0, forsok = 0;
     kor(s, 48, b => { rep = Math.max(rep, SIM.amountOf(b, 'rep')); if (SIM.living(b).some(q => q.task?.act === 'forsok' && q.task.tool === 'tork')) forsok++; });
-    const tankt = SIM.living(s).some(q => (q.tek?.tork ?? 0) > 0), tim = s.stat?.forsokTim ?? 0, gjorda = s.stat?.forsok_tork ?? 0;
+    const tankt = s.people.some(q => q.died === undefined && (q.tek?.tork ?? 0) > 0) /* också den som gett sig ut på en resa sedan */, tim = s.stat?.forsokTim ?? 0, gjorda = s.stat?.forsok_tork ?? 0;
     return [
       [`repet till försöket är projektens brist (${saknas ? `${saknas.n} rep, bristen ${SIM.kortTal(saknas.b)}` : 'inget'}), och utan rep kan ingen pröva (${kanFore ? 'kan' : 'kan inte'})`, !!saknas && saknas.n >= 1 && !kanFore],
       [`byn skaffar rep (som mest ${rep})`, rep >= 1],
