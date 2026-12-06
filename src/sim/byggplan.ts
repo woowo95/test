@@ -645,19 +645,50 @@ const klinaA: AtgardDef = {
 // som sover i rummet ska rymmas där. Värdet är vilan som vinns (nyttRumVila i rum.ts) gånger PLAN.nyttRum
 const nyttRum: AtgardDef = {
   namn: 'Nytt rum', steg: 0,
-  foresla: (s, b) => {
+  foresla: (s, b, okAt) => {
     if (b.fn !== 'forbattra') return [];
     const g = gridOf(s), st = stationRutor(s), ut: Forslag[] = [];
+    const bast = (fs: Forslag[]) => fs.reduce<Forslag | undefined>((m, f) => !m || f.varde / f.kostnad > m.varde / m.kostnad ? f : m, undefined);
     for (const r of g.rooms) {
       const h = husById(s, r.hus);
       if (!h?.klar || h.ut || !r.tiles.length || !rumFnOf(s, r).sover) continue;
-      let bast: Forslag | undefined;
-      for (const f of mellanvaggar(s, h, r, st)) if (!bast || f.varde / f.kostnad > bast.varde / bast.kostnad) bast = f;
-      if (bast) ut.push(bast);
+      // mellanväggen och flygeln (steg 16.3.10) jämförs i valj efter värdet per kostnad
+      const m = bast(mellanvaggar(s, h, r, st)), f = bast(nyFlygel(s, h, r, okAt));
+      if (m) ut.push(m);
+      if (f) ut.push(f);
     }
     return ut;
   },
 };
+// Nytt rum med en flygel (steg 16.3.10): de som sover i rummet r får en flygel, och rummet får funktionen av sin tagg (kök,
+// verkstad). Bara ett rum med en sådan tagg, och inte i ett förrådshus. Flygeln har inre yta minst sovRutorFor(folk) och läggs mot
+// rummets rektangel med öppningen in i rummet; vilan räknas som för mellanväggen, med flygeln som enda sovsida
+function nyFlygel(s: State, h: Hus, r: Rum, okAt: (i: number) => boolean): Forslag[] {
+  const ut: Forslag[] = [];
+  if (fnOf(h).lager) return ut;
+  const info = rumInfo(s, r), fn = taggFn(taggarAv(info));
+  if (!fn || info.folk < 1) return ut;
+  const rutor = new Set(r.tiles), behov = sovRutorFor(info.folk);
+  const matt: { iw: number; ih: number }[] = [];
+  for (let a = HUS.minSida; a <= HUS.maxSida; a++) for (let c = HUS.minSida; c <= HUS.maxSida; c++) if (a * c >= behov && Math.max(a, c) <= HUS.langSida * Math.min(a, c) && husInne(h) + a * c <= BYGG.maxInne) matt.push({ iw: a, ih: c });
+  matt.sort((p, q) => p.iw * p.ih - q.iw * q.ih || Math.abs(p.iw - p.ih) - Math.abs(q.iw - q.ih));
+  for (const rek of h.rek) {
+    if (!r.tiles.some(i => iHusRek({ ...h, rek: [rek] }, i % W, Math.floor(i / W)))) continue; // rummets rektangel
+    for (const side of ['v', 'o', 'n', 's'] as const) for (const t of [0, 0.5, 1]) for (const { iw, ih } of matt) {
+      const f = flygel(s, h, rek, side, t, iw, ih, okAt);
+      if (!f) continue;
+      // öppningen leder in i rummet
+      const o = f.oppnas[0], inat = side === 'o' ? -1 : side === 'v' ? 1 : 0, ned = side === 's' ? -1 : side === 'n' ? 1 : 0;
+      if (!o || !rutor.has((o.y + ned) * W + o.x + inat)) continue;
+      const sov = sovPersoner(iw * ih), t2 = taggarAv({ rutor: iw * ih, sov, folk: info.folk, bord: 0, eld: 0, arbete: 0, forvar: 0, scen: 0, tork: 0, pynt: 0, smuts: 0, slakt: 0, krubba: 0, kok: 0, bara: new Set() });
+      const vila = nyttRumVila(s, r, [{ t: t2, folk: info.folk }]);
+      if (vila <= 1e-9) break;
+      ut.push({ ...f, at: 'nyttRum', rumNy: { [String(Math.min(...r.tiles))]: fn }, varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
+      break; // den minsta flygeln som ryms på den här platsen
+    }
+  }
+  return ut;
+}
 // de raka linjerna tvärs över rummet r där en mellanvägg kan stå, som förslag med värde
 function mellanvaggar(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRutor>): Forslag[] {
   const rutor = new Set(r.tiles), folk = rumInfo(s, r).folk, ut: Forslag[] = [];
@@ -1107,6 +1138,7 @@ function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean 
   const reks = f.rek ?? f.hus?.rek ?? (f.w ? [{ x: f.x, y: f.y, w: f.w, h: f.h }] : []);
   const fel = (r: Rek) => { const iw = r.w - 2, ih = r.h - 2; return Math.min(iw, ih) < HUS.minSida || Math.min(iw, ih) > HUS.maxSida || Math.max(iw, ih) > HUS.langSida * Math.min(iw, ih); };
   if (reks.some(fel) || reks.reduce((n, r) => n + (r.w - 2) * (r.h - 2), 0) > BYGG.maxInne) return false;
+  if (f.at === 'nyttRum' && f.oppnas.length) return f.ritning.every(a => MATERIAL[a.m] && okAt(a.y * W + a.x)); // en flygel prövas som en utbyggnad (steg 16.3.10)
   if (f.at === 'nyttRum' || f.at === 'battreGolv' || f.at === 'stenVaggA' || f.at === 'klinaA' || f.at === 'kopaHus') return f.at === 'kopaHus' || f.ritning.every(a => MATERIAL[a.m]);
   if (!f.ritning.length || f.ritning.some(a => !MATERIAL[a.m] || !okAt(a.y * W + a.x))) return false;
   const dorrar = f.ritning.filter(a => a.m === 'oppning').length + (f.hus ? bitsOf(s).filter(b => b.hus === f.hus!.id && b.k === 'oppning' && !f.oppnas.some(a => a.x === b.x && a.y === b.y)).length : 0);
@@ -1273,6 +1305,10 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
     if (gml && q.mat > 0) tillbaka(s, f.hus!, { [gml]: q.mat }); // hälften av det gamla golvet kommer tillbaka, som när något rivs
     bytMaterial(q, m); touch(s); count(s, 'forbGolv');
     if (forstaGang(s, 'golv_' + m)) log(s, `${by.name} vill lägga ${MATERIAL[m].namn.toLowerCase()} i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]);
+    return;
+  }
+  if (f.at === 'nyttRum' && f.oppnas.length) { // en flygel (steg 16.3.10): rummet får sin funktion när utbyggnaden är klar
+    byggUt(s, f, by, true); f.hus!.rumNy = { ...f.hus!.rumNy, ...f.rumNy }; count(s, 'forbRum');
     return;
   }
   if (f.at === 'nyttRum') {

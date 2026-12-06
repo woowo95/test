@@ -2724,7 +2724,8 @@ SCENARIER.hemmen = {
     h.ag = a.id; h.fn = 'familjehus'; SIM.touch(s);
     const forb = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as never, ok = () => true;
     const varde = () => SIM.BYGGATGARDER.rikUt.foresla(s, forb, ok)[0]?.varde ?? 0;
-    for (const q of living(s)) if (!fam.includes(q)) SIM.put(s, 'silver', 20, { [q.id]: 20 }); // de andra äger mer: familjen är inte rik
+    for (let i = 0; i < 8; i++) nyInvanare(s, i % 2 ? 'm' : 'k', 25); // (den rika jämförs med den övre kvartilen: byn behöver fler som äger något)
+    for (const q of living(s)) if (!fam.includes(q)) SIM.put(s, 'silver', 200, { [q.id]: 200 }); // de andra äger mer: familjen är inte rik
     const fattig = varde(), arRik0 = SIM.rikOf(s, a.id);
     SIM.put(s, 'silver', 5000, { [a.id]: 5000 }); const rik = varde(), arRik = SIM.rikOf(s, a.id);
     return [

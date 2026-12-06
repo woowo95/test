@@ -125,9 +125,10 @@ const narElden = (s: SIM.State, h: SIM.Hus) => {
 // Nytt rum (steg 16.3.9): ett hus åt familjen i s med ett rum långt nog för en mellanvägg, och förslagen för det
 const forbB = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as never;
 const nyttRumFor = (s: SIM.State, h: SIM.Hus) => SIM.BYGGATGARDER.nyttRum.foresla(s, forbB, () => true).filter(f => f.hus === h);
-function familjensHus(s: SIM.State, a: SIM.Person) {
-  let h = medHus(s)!;
-  for (let i = 0; i < 3 && h && Math.max(h.w, h.h) - 2 < 2 * SIM.HUS.minSida + 3; i++) { s.byggSok = undefined; h = medHus(s)!; }
+// ett hus med ett rum (som en sovsal) där familjen bor
+function familjensHus(s: SIM.State, a: SIM.Person, plats = SIM.familjOf(s, a.id).length) {
+  const h = SIM.planeraHus(s, 'sovsal', { v: 1, plats })!;
+  byggKlart(s, h);
   h.ag = a.id; h.fn = 'familjehus'; h.namn = SIM.husNamn(a.name); SIM.touch(s);
   return h;
 }
@@ -142,18 +143,18 @@ SCENARIER.nyttrum = {
   text: 'Steg 16.3.9: Nytt rum. Ett familjehus med ett rum, en härd i ena änden och fyra som sover i den andra, får en mellanvägg mellan dem; när den är klar är härdens sida ett kök, ingen sover där och raden Rök där man sover finns inte i husets rum. En familj på fem i ett rum utan kök får ett sovrum med pluset Eget rum, också när familjen är fattig. Ett rum där två sover utan något minus får ingen ritning',
   kor: () => {
     // härden i ena änden av ett hus där fyra sover
-    const { s, a, n } = parMedBarn(2, true), h = familjensHus(s, a), lang = h.w >= h.h;
+    const { s, a, n } = parMedBarn(2, true), h = familjensHus(s, a, 9), lang = h.w >= h.h;
     const hx = lang ? h.x + h.w - 3 : h.x + 1, hy = lang ? h.y + 1 : h.y + h.h - 3;
     (s.stationer ??= []).push({ id: 9e5, k: 'harden', x: hx, y: hy, kvar: 0, inne: 1 }); SIM.touch(s);
     const fore = husRum(s, h).flatMap(r => SIM.rumMinus(s, r).map(m => m.namn));
-    const f = nyttRumFor(s, h)[0];
+    const f = nyttRumFor(s, h).find(q => !q.oppnas.length);
     if (f) byggVaggen(s, h, f);
     const kok = SIM.roomAt(s, hx, hy), rum = husRum(s, h).length;
     const folkKok = kok ? SIM.rumInfo(s, kok).folk : -1, rok = husRum(s, h).some(r => SIM.rumMinus(s, r).some(m => m.namn === 'Rök där man sover'));
     // en fattig familj på fem i ett rum utan kök
-    const fem = parMedBarn(3, false), h5 = familjensHus(fem.s, fem.a), fam5 = SIM.familjOf(fem.s, fem.a.id);
+    const fem = parMedBarn(3, false), h5 = familjensHus(fem.s, fem.a, 8), fam5 = SIM.familjOf(fem.s, fem.a.id);
     for (const q of SIM.living(fem.s)) if (!fam5.includes(q)) SIM.put(fem.s, 'silver', 50, { [q.id]: 50 });
-    const over = SIM.hemOverskott(fem.s, fem.a.id), f5 = nyttRumFor(fem.s, h5)[0];
+    const over = SIM.hemOverskott(fem.s, fem.a.id), f5 = nyttRumFor(fem.s, h5).find(q => !q.oppnas.length);
     if (f5) byggVaggen(fem.s, h5, f5);
     const eget = SIM.RUM_PLUS.find(p => p.id === 'eget')!, egetRum = husRum(fem.s, h5).some(r => eget.krav(SIM.rumTaggar(fem.s, r) as Set<string>, false) && SIM.rumInfo(fem.s, r).folk >= 1);
     // två som sover i ett rum utan något minus
@@ -165,6 +166,34 @@ SCENARIER.nyttrum = {
       [`ingen sover i köket (${folkKok}) och raden Rök där man sover finns inte i husets rum (${rok ? 'finns' : 'finns inte'})`, folkKok === 0 && !rok],
       [`en fattig familj på fem (överskott ${over.toFixed(2)}) i ett rum utan kök får ett sovrum med pluset Eget rum (${f5 ? `värde ${f5.varde.toFixed(2)}` : 'ingen ritning'}, ${egetRum ? 'eget rum' : 'inget eget rum'})`, fam5.length === 5 && over === 0 && !!f5 && egetRum],
       [`ett rum där två sover utan något minus (${minus2.join(', ') || 'inget minus'}) får ingen ritning (${f2.length})`, !minus2.length && f2.length === 0],
+    ];
+  },
+};
+
+SCENARIER.nyttflygel = {
+  text: 'Steg 16.3.10: Nytt rum med en flygel. Ett litet hus där ett par sover vid härden och ingen rak mellanvägg går får en flygel; när den är klar är det gamla rummet ett kök, bädden står i flygeln, de som sover där vilar utan raden Rök där man sover, och husFel hittar inget',
+  kor: () => {
+    const { s, a } = parMedBarn(0, false), h = SIM.planeraHus(s, 'familjehus', { v: 1, plats: 2, ag: a.id });
+    if (!h) return [['paret får ett hus', false]];
+    byggKlart(s, h);
+    const r0 = husRum(s, h)[0], ix = Math.min(...r0.tiles.map(i => i % SIM.W)), iy = Math.min(...r0.tiles.map(i => Math.floor(i / SIM.W)));
+    (s.stationer ??= []).push({ id: 9e5, k: 'harden', x: ix, y: iy, kvar: 0, inne: 1 });
+    const hard = (i: number) => i % SIM.W - ix < 2 && Math.floor(i / SIM.W) - iy < 2; // (härden tar 2 × 2 rutor i rummets hörn)
+    const fri = r0.tiles.find(i => !hard(i) && !hard(i + 1) && r0.tiles.includes(i + 1)) ?? r0.tiles[r0.tiles.length - 2];
+    const badd: SIM.Station = { id: 9e5 + 1, k: 'halmbadd', x: fri % SIM.W, y: Math.floor(fri / SIM.W), kvar: 0, inne: 1, ag: a.id };
+    s.stationer.push(badd); SIM.touch(s);
+    const nyckel = SIM.rumNyckel(r0), fs = nyttRumFor(s, h), vagg = fs.filter(f => !f.oppnas.length), fl = fs.find(f => f.oppnas.length);
+    if (fl) { SIM.byggUt(s, fl, a, true); h.rumNy = { ...h.rumNy, ...fl.rumNy }; byggKlart(s, h); byggKlart(s, h); }
+    const gamla = () => SIM.gridOf(s).rooms.find(r => r.hus === h.id && SIM.rumNyckel(r) === nyckel);
+    const iGamla = (x: number, y: number) => !!gamla()?.tiles.includes(y * SIM.W + x);
+    let t = 0;
+    while (t < 24 && (badd.flytt || iGamla(badd.x, badd.y))) { kor(s, 1); t++; }
+    const kok = gamla(), bRum = SIM.roomAt(s, badd.x, badd.y), rok = !!bRum && SIM.rumMinus(s, bRum).some(m => m.namn === 'Rök där man sover'), fel = SIM.husFel(s);
+    return [
+      [`ingen rak mellanvägg går (${vagg.length}) men en flygel gör det (${fl ? `värde ${fl.varde.toFixed(2)}` : 'ingen'})`, !vagg.length && !!fl && fl.varde > 0],
+      [`när den är klar har huset två rektanglar och det gamla rummet är ett kök (${h.rek.length}, ${kok ? SIM.rumFnId(s, kok) : 'inget rum'})`, h.rek.length === 2 && !h.ut && !!kok && SIM.rumFnId(s, kok) === 'kok'],
+      [`bädden står i flygeln (${bRum && !iGamla(badd.x, badd.y) ? `efter ${t} timmar` : 'står kvar i köket'}) och där är ingen rök där man sover (${rok ? 'rök' : 'ingen rök'})`, !!bRum && !iGamla(badd.x, badd.y) && bRum.hus === h.id && !rok],
+      [`husFel hittar inget (${fel ?? 'inget fel'})`, !fel],
     ];
   },
 };
