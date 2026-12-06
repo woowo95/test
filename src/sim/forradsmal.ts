@@ -211,9 +211,10 @@ export const arMaterial = (k: string): k is Materialslag => k in MATERIALMAL;
 // Höet till de sakerna är en vanlig buffert efter förbrukningen och hör till deras projekt
 export const tandBuffert = (s: State, k: 'torrgras' | 'grenar') => MATERIALMAL[k].min(s);
 
-// det som tas ur förrådet av ett material räknas som förbrukat (lager.ts); bränslet till elden räknas inte (veden har sin rad)
+// allt som tas ur förrådet räknas som förbrukat (lager.ts): materialens buffertar läser bara materialen (materialTimme), och
+// sorteringen i lagret (oftaHamtas och ordning i lager.ts) läser alla slag, så att maten och veden som hämtas varje dag ligger närmast
 export function forbrukat(s: State, k: string, n: number) {
-  if (!arMaterial(k) || !n) return;
+  if (!n) return;
   const f = s.forbruk ??= {};
   f[k] = Math.max(0, (f[k] ?? 0) + n);
 }
