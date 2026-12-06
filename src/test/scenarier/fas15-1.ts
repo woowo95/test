@@ -100,7 +100,8 @@ SCENARIER.diskplats = {
       [`en disk som byggs hamnar i företagets rum (${ny ? `${ny.x},${ny.y}` : 'ingen plats'})`, nyRatt],
       [`utan företagets rum planeras ingen verkstad åt disken (${utan ?? 'ingen'}, verkstad ${verkstad.v})`, utan !== 'disk' && utan !== 'varubord'],
       [`registret säger att disken och varubordet står i ett företags rum`, !!SIM.stationDef('disk')?.foretag && !!SIM.stationDef('varubord')?.foretag],
-      [`ett hus utan företag behåller ingen disk (${kvar ? 'står kvar' : 'borta'})`, !kvar],
+      // ingen station flyttas av sig själv (steg 16.1.159): disken får målet att bäras bort eller plockas isär, och en bybo gör det
+      [`ett hus utan företag behåller ingen disk (${!kvar ? 'borta' : kvar.flytt ? `bärs till ${kvar.flytt.skal}` : kvar.isar ? `plockas isär (${kvar.isar})` : 'står kvar'})`, !kvar || !!(kvar.flytt || kvar.isar)],
     ];
   },
 };
