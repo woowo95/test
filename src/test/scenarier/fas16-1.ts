@@ -765,7 +765,7 @@ SCENARIER.kompaigen = {
 };
 
 SCENARIER.flodslinga = {
-  text: 'Steg 16.1.121: floden slingrar sig. Vattnet väljer med slump bland grannarna nedför, oftare de brantaste (avrinning i varldmark.ts, VARLD.flodBrant), så att floderna i 12 världar har färre raka sträckor över 8 rutor än de 65 de hade när vattnet alltid gick dit det lutade mest, och de når fortfarande havet eller en sjö',
+  text: 'Steg 16.1.121: floden slingrar sig. Vattnet väljer med slump bland grannarna nedför, oftare de brantaste (avrinning i varldmark.ts, VARLD.flodBrant), så att floderna i 12 världar har färre raka sträckor över 8 rutor än de 147 de hade när vattnet alltid gick dit det lutade mest (mätt med koden före 16.1.121), och de når fortfarande havet eller en sjö',
   kor: () => {
     let raka = 0, utan = 0;
     for (let k = 0; k < 12; k++) {
@@ -792,7 +792,7 @@ SCENARIER.flodslinga = {
       }
     }
     return [
-      [`raka sträckor över 8 rutor i 12 världar: ${raka} (65 när vattnet alltid gick brantast)`, raka < 65],
+      [`raka sträckor över 8 rutor i 12 världar: ${raka} (147 när vattnet alltid gick brantast)`, raka < 147],
       [`varje flod når havet eller en sjö (${utan} gör det inte)`, utan === 0],
     ];
   },

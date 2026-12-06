@@ -2296,7 +2296,9 @@ SCENARIER.matslut = {
     const nara = ny(varm(true), { del: 0.02, varde: 0 });
     const kallt = ny(kalla[0]!, { del: 0.6, varde: 200, far: true, mal: kortMal }); kallt.p.pot.empati = 20; // en ledare som bryr sig om de andras hunger
     const host = (() => { for (let d = 1; d < 400; d++) { const t = (Math.floor(s0.now / SIM.DAY) + d) * SIM.DAY + 12 * SIM.HOUR; if (SIM.ageIndex(s0, t) === 3 && SIM.temperature(s0, t) >= SIM.RESA.fyndVarm + 5) return t; } return s0.now; })();
-    const leta = ny(host, { del: 0.3, varde: 200 }); // en varm höstdag (steg 15.1.90: marken ger mest på hösten)
+    // en varm höstdag (steg 15.1.90: marken ger mest på hösten), på samma korta resa som i kylan: med det längsta målet tolv dygn
+    // bort hjälper en dags fynd inte mot svälten, och då är det rätt att vända
+    const leta = ny(host, { del: 0.3, varde: 200, mal: kortMal });
     { const w = SIM.varldMark(leta.s)!; w.mark[leta.sl.ruta!] = SIM.MARK_IDS.indexOf('skog'); } // i skogen, där letandet ger mest (steg 15.1.90)
     const hemat = ny(varm(true), { del: 0.9, varde: 200, hemat: true });
     const val = [nara, kallt, leta, hemat].map(forst);

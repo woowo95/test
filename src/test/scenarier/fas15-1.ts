@@ -3,9 +3,10 @@ import * as SIM from '../../sim';
 import { SCENARIER, byggKlart, klockan, testBy } from './hjalp';
 import { foretagBy } from './fas14';
 
-// en by med minst tio vuxna, utan företag, där ägaren har god mat och de andra silver
+// en by med minst fem vuxna, utan företag, där ägaren har god mat och de andra silver (de testbyar som har tio vuxna har inget litet hus
+// som går att bygga ut, som foretagshus behöver)
 function utanForetag(villkor: (b: SIM.State) => boolean = () => true) {
-  const s = SIM.cloneState(testBy(25, b => SIM.living(b).filter(q => !q.gast && SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)).length >= 10 && villkor(b)));
+  const s = SIM.cloneState(testBy(25, b => SIM.living(b).filter(q => !q.gast && SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)).length >= 5 && villkor(b)));
   s.foretag = []; s.foretagLart = undefined;
   const vux = SIM.living(s).filter(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q)), p = vux.find(q => !SIM.housesOf(s).some(h => h.fn === 'naringshus' && h.ag === q.id)) ?? vux[0]; // (ägaren har inget företagshus sedan förut)
   const fin = SIM.FOOD.find(k => SIM.maltidsNiva(k) === 'fin')!;
@@ -22,11 +23,22 @@ function stallDit(s: SIM.State, k: string, r?: SIM.Rum) {
   return t;
 }
 
+// ett litet hus som företaget kan flytta till nedan: färdigt, inget företagshus och inget trons hus, med minst 4 rutor och så få att
+// företaget med alla verksamheter saknar mer plats i det än ett nytt företag med en affär behöver, och med mark runt om så att det
+// går att bygga ut (byggaUt i byggplan.ts ger något förslag)
+const STORA = ['servering', 'nattlogi', 'stall', 'dryck', 'affar', 'djurhandel'];
+function litetHus(b: SIM.State, h: SIM.Hus) {
+  const n = SIM.gridOf(b).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0);
+  if (!h.klar || h.fn === 'naringshus' || h.tro !== undefined || n < 4 || SIM.foretagPlats(STORA) - n <= SIM.foretagPlats(['affar'])) return false;
+  const a = { v: 1, plats: SIM.foretagPlats(STORA) - n, hus: h.id };
+  return SIM.BYGGATGARDER.byggaUt.foresla(b, { fn: 'naringshus', a, sc: 0 } as Parameters<typeof SIM.BYGGATGARDER.byggaUt.foresla>[1], SIM.byggbart(b).okAt).length > 0;
+}
+
 SCENARIER.foretagshus = {
   text: 'Steg 15.1.15: huset rymmer verksamheterna. Ytan som planeras för företagets hus räknas ur stationerna verksamheterna behöver (disken och var och ens sak, med golvet framför och dörren). Ett företag med servering och nattlogi får ett hus där disk, bord och bädd ryms, och när stall läggs till byggs huset ut',
   kor: () => {
-    // (en by med ett litet hus, 4–8 rutor, som företaget kan flytta till nedan)
-    const { s, p } = utanForetag(b => SIM.housesOf(b).some(h => h.klar && h.fn !== 'naringshus' && h.tro === undefined && (n => n >= 4 && n <= 8)(SIM.gridOf(b).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0)))), verk = ['servering', 'nattlogi'];
+    // (en by med ett litet hus som går att bygga ut, som företaget kan flytta till nedan)
+    const { s, p } = utanForetag(b => SIM.housesOf(b).some(h => litetHus(b, h))), verk = ['servering', 'nattlogi'];
     for (const q of SIM.living(s)) (q.tek ??= {}).halmbadd = 1;
     const f = SIM.starta(s, p.id, verk), plats = SIM.foretagPlats(verk), a = SIM.foretagKrok.akut(s);
     const h = SIM.planeraHus(s, 'naringshus', a);
@@ -60,7 +72,7 @@ SCENARIER.foretagshus = {
     const f2 = SIM.starta(s, q2.id, ['affar']);
     SIM.utoka(s, f, ['dryck', 'affar', 'djurhandel'].filter(v => !f.verk.includes(v)));
     // företaget flyttar till ett litet hus i byn (som om det köpts), så att det saknar mer plats än det andra behöver
-    const litet = SIM.housesOf(s).find(h => h.klar && h.id !== f.hus && h.fn !== 'naringshus' && h.tro === undefined && !SIM.foretagOf(s).some(x => x.hus === h.id) && (n => n >= 4 && n <= 8)(SIM.gridOf(s).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0)));
+    const litet = SIM.housesOf(s).find(h => h.id !== f.hus && !SIM.foretagOf(s).some(x => x.hus === h.id) && litetHus(s, h));
     if (litet) { f.hus = litet.id; SIM.touch(s); SIM.changed(s); }
     const golv2b = SIM.foretagGolv(s, f), brist = SIM.foretagPlats(f.verk) - SIM.foretagGolv(s, f), c = SIM.foretagKrok.akut(s);
     const h3 = SIM.planeraHus(s, 'naringshus', c);
