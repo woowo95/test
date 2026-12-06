@@ -1820,7 +1820,8 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   const dygn = Math.max(1, Math.round((t - sl.borjan) / DAY));
   const text = `${led?.name ?? 'Sällskapet'}${folk.length > 1 ? ` och ${tal(folk.length - 1)} till` : ''} kom hem från ${RESMAL[sl.skal].resa}${malNamn(s, sl) ? ` till ${malNamn(s, sl)}` : ''} efter ${spelTid(dygn * DAY)}.`;
   sl.berattad = t;
-  const u = sl.utfall, upp = u ? ` ${u.namn}: ${u.hur === 'klart' ? `klart${sakLista(u.fick) ? `, med ${sakLista(u.fick)}` : ''}` : u.hur === 'tomt' ? 'platsen var tom' : 'gick inte'}.` : '';
+  const u = sl.utfall, un = u ? u.namn.charAt(0).toLowerCase() + u.namn.slice(1) : '';
+  const upp = u ? u.hur === 'klart' ? ` Uppdraget ${un} klarades${sakLista(u.fick) ? `, och de fick ${sakLista(u.fick)}` : ''}.` : u.hur === 'tomt' ? ` Platsen för uppdraget ${un} var tom.` : ` Uppdraget ${un} gick inte att klara.` : '';
   log(s, text + upp, 'world', folk.map(p => p.id)).resa = sl.id; // minnet hos dem som var med (personens logg)
   notis(s, 'resa', text + upp, folk.map(p => p.id), undefined, { resa: sl.id });
   if (u) { kronika(s, `${text}${upp}`, 'uppdrag'); count(s, 'uppdrag berättat'); } // uppdragets redogörelse (steg 11.8.7)
