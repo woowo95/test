@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
-import { SCENARIER, klockan, kor, testBy, styreTimme, medBank, medHus, nyInvanare, setFood, setItems, setMat, tandEld, tandOchFlinta } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, testBy, styreTimme, medBank, medHus, nyInvanare, setFood, setItems, setMat, tandEld, tandOchFlinta } from './hjalp';
 import { START } from '../kor';
 
 // en by med myr: det första fröet från start vars karta har myr (kartan räknas utan att byn skapas)
@@ -712,11 +712,17 @@ SCENARIER.frittgolv = {
       stod = `${t.x}, ${t.y}`;
       for (const p of SIM.living(s)) { p.x = 1.5; p.y = 1.5; p.task = undefined; } // ingen ligger i bädden
       stepStationer(s);
+      // ingen station flyttas av sig själv (steg 16.1.159): bädden får målet att bäras eller plockas isär, och en bybo gör arbetet
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.kanGa(q))!, u = SIM.PROJEKT.flytta.uppgift(s, p);
+      if (u) {
+        p.task = { act: u.act, phase: 'go', tx: u.spot!.x, ty: u.spot!.y, until: s.now + SIM.HOUR, arbTid: (u.min ?? 2) * SIM.MIN, carry: 0, why: u.text, ref: u.ref } as SIM.Task;
+        korTills(s, () => !s.people.some(q => q.task?.ref === t.id || q.task?.station === t), 2 * 3600);
+      }
       const efter = stationerOf(s).find(q => q.id === t.id);
       flyttad = (!efter || `${efter.x}, ${efter.y}` !== stod) && golvNas(s, rum()); // flytta ändrar samma objekt
       stod += efter ? ` → ${efter.x}, ${efter.y}` : ' → isär';
     }
-    const loggat = s.log.some(r => /inte kom fram i huset/.test(r.text));
+    const loggat = s.log.some(r => /(bar|plockade isär) halmbädden/.test(r.text)); // den som gjorde arbetet syns i loggen (steg 16.1.159)
     return [
       [`${n} bäddar fick plats i huset, ingen i ingången`, n >= 1 && ingen],
       [`golvet nåddes från dörren efter varje ny bädd`, allaNas],
