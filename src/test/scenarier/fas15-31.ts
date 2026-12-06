@@ -46,7 +46,7 @@ SCENARIER.mattimme = {
   kor: () => {
     const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!, M = SIM.MATTIMME;
     const start = { samla: SIM.perTimme(s, 'samla'), fiske: SIM.perTimme(s, 'fiske'), metspo: SIM.perTimme(s, 'fiske', 'metspo'), jakt: SIM.perTimme(s, 'jakt') };
-    const metspoGer = SIM.ACTS.fiske.redskap!.metspo.ger!;
+    const metspoGer = SIM.redskapGer('fiske', 'metspo');
     // en fiskare med metspö bär hem två abborrar efter en timme ute: det blir byns statistik
     const tur = (act: SIM.Act, tool: string | undefined, items: Record<string, number>, tim: number) => {
       for (let i = 0; i < tim; i++) { p.task = { act, tool, phase: 'go', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 } as SIM.Task; SIM.matTimme(s, 3600); }
@@ -64,7 +64,7 @@ SCENARIER.mattimme = {
     const b = SIM.cloneState(SIM.createState(3, START)); kor(b, 12);
     const m = b.matTimmar?.samla;
     return [
-      [`startvärdena: samla ${start.samla}, fiske med händerna ${start.fiske}, med metspö ${start.metspo.toFixed(2)} (gånger ger ${metspoGer}), jakt ${start.jakt}`, start.samla === M.samla && start.fiske === M.fiske && Math.abs(start.metspo - M.fiske * metspoGer) < 1e-9 && start.jakt === M.jakt],
+      [`startvärdena: samla ${start.samla}, fiske med händerna ${start.fiske}, med metspö ${start.metspo.toFixed(2)} (gånger ${metspoGer.toFixed(2)}, ur napp och fäste), jakt ${start.jakt}`, start.samla === M.samla && start.fiske === M.fiske && Math.abs(start.metspo - M.fiske * metspoGer) < 1e-9 && start.jakt === M.jakt],
       [`två abborrar i timmen med metspö blir raden (${fiskNu.toFixed(2)} portioner i timmen)`, fiskNu > 1.6 && fiskNu < 2.4],
       [`samlandet 15 bär i timmen (grenarna är ingen mat): ${samlaNu.toFixed(1)}`, Math.abs(samlaNu - 15) < 0.5],
       [`raden tror inte att metspöet ger mer än samlandet (kvoten ${kvot.toFixed(2)})`, kvot < 0.2],

@@ -41,7 +41,7 @@ import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
-import { matKvot, perTimme } from './mattimme';
+import { matKvot, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
 import { DELA, MAT, brukKrok, bynsMatAndel, egnaMatDygn, familjMatDygn, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
 import { type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
@@ -1626,8 +1626,8 @@ export function redskapFor(s: State, p: Person, act: Act, fara: Faror): { tool?:
 }
 export function toolGain(s: State, p: Person, act: Act, fara: Faror) {
   for (const [g, ks] of Object.entries(toolGroups(act))) {
-    if (g === 'korg' && ryggsack(s, p)) return ACTS[act].redskap![ks[0]].ger ?? 1; // ryggsäcken ger det korgen ger (steg 7.1.3)
-    const ger = ACTS[act].redskap![ks[0]].ger ?? 1;
+    if (g === 'korg' && ryggsack(s, p)) return redskapGer(act, ks[0]); // ryggsäcken ger det korgen ger (steg 7.1.3)
+    const ger = redskapGer(act, ks[0]); // fiskeredskapen ur napp och fäste (v548a)
     if (!ammoFinns(s, p, ks[0])) continue; // bågen utan pilar och slungan utan stenar (steg 15.1.133)
     if (freeOfKinds(s, p, ks)) return ger;
     if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return ger;

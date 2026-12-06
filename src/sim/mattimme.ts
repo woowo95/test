@@ -10,11 +10,12 @@ import { living } from './folk';
 import { ACTS } from './handlingar';
 import { SAKER, isFood } from './saker';
 import { DJUR, type Djurart } from './redskap';
+import { FANGST } from './fynd';
 
 export const MATTIMME = balans('mattimme', {
   samla: 15, // startvärdet: portioner i timmen när man samlar med händerna, gången räknad ...
-  fiske: 0.5, // ... fiskar med händerna (varje fångst bärs hem för sig) ...
-  jakt: 2, // ... och jagar med händerna; ett redskap ger startvärdet gånger sitt ger
+  fiske: 0.5, // ... fiskar med händerna (ungefär 1,5 fiskar i timmen, med vägen hem) ...
+  jakt: 2, // ... och jagar med händerna; ett redskap ger startvärdet gånger redskapGer
   tim: 6, // startvärdet väger som så här många timmars arbete
   minns: 100, // det byn sett bleknar: hälften är kvar efter så här många arbetstimmar i arbetet (räknat över hela byn)
 });
@@ -45,8 +46,18 @@ export function matTimme(s: State, dtSec: number) {
   }
   s.matHem = undefined;
 }
+// hur många gånger mer redskapet ger än händerna. Ett fiskeredskap räknas ur sina egna napp och fäste (v548a), som fångsten i
+// handFish (fynd.ts) räknar dem för en nybörjare med medeluthållighet (10): napp × fästet mot händernas. Spjutet blir ungefär
+// fem gånger händerna och nätet ungefär 19. Andra redskap har sitt ger
+export function redskapGer(act: Act, tool: string) {
+  const rd = ACTS[act]?.redskap?.[tool], hand = ACTS[act]?.hand;
+  if (!rd) return 1;
+  if (rd.napp === undefined || !hand) return rd.ger ?? 1;
+  const b = 10 / FANGST.hallUthall, f = (napp: number, hall: number) => napp * Math.min(1, hall + b);
+  return f(rd.napp, rd.hall ?? hand.hall) / f(hand.napp, hand.hall);
+}
 // startvärdet för arbetet med redskapet: händerna, gånger redskapets ger
-const start = (act: Act, tool?: string) => ((MATTIMME as Record<string, number>)[act] ?? 0) * (tool ? ACTS[act]?.redskap?.[tool]?.ger ?? 1 : 1);
+const start = (act: Act, tool?: string) => ((MATTIMME as Record<string, number>)[act] ?? 0) * (tool ? redskapGer(act, tool) : 1);
 // portionerna i timmen i arbetet act med redskapet tool (inget = händerna), med gången: medlet och startvärdet tillsammans
 export function perTimme(s: State, act: Act, tool?: string) {
   const t = tool && ACTS[act]?.redskap?.[tool] ? tool : undefined, m = s.matTimmar?.[nyckel(act, t)];
