@@ -1076,12 +1076,13 @@ export function setStock(s: State, m: Record<string, number>) { for (const k in 
 // mycket av varje slag (näringen, naring.ts)
 // Maten väljs med en poäng per stack (steg 15.1.207, Förvaring och färskhet): hur mycket den mättar efter skicket (samma kurva
 // som eat, ATA.halvSkick), gånger det den ger av det p saknar (bristen, steg 2.6.2), gånger hur fort den ruttnar vägt efter
-// hungern: den hungrige tar det som ruttnar först, så att inget slängs, och den som nyss blivit hungrig det färskaste. Mat som
+// hungern: den hungrige tar det som ruttnar först, så att inget slängs, och den som nyss blivit hungrig det färskaste. Hur fort
+// räknas mot de andra stackarna i förrådet (v548c), så att det som ruttnar först väger lika mycket i kylan som i värmen. Mat som
 // kan ge magsjuka (under ATA.skamd) drar ner poängen med MATVAL.sjukVikt gånger hur mätt hen är, och avståndet till stacken
 // en liten del. Skicket för ett slag är snittet av stackarna i förrådet
 export const MATVAL = balans('matval', {
-  forst: 2, // hur mycket det som ruttnar först väger: poängen gånger e^(forst × (2h − 1) × u), h = hungern 0–1 ...
-  forstTim: 24, // ... och u = forstTim / (forstTim + timmarna stacken håller): 1 för det som ruttnar nu, mot 0 för det som håller länge
+  forst: 2, // hur mycket det som ruttnar först väger: poängen gånger e^(forst × (2h − 1) × u), h = hungern 0–1, och u = timmarna
+  // den stack i förrådet som ruttnar först håller delat med timmarna den här stacken håller: 1 för den som ruttnar först, mindre för det som håller längre
   nara: 0.02, // poängen minus så här mycket per ruta till stacken
   sjukVikt: 10, // poängen minus så här mycket gånger (1 − h) för mat som kan ge magsjuka: den mätte väljer den aldrig
 });
@@ -1091,9 +1092,12 @@ const hungerGrad = (p: Person) => 1 - clamp(p.hunger / KROPP.hungrig, 0, 1);
 // poängen för varje stack mat när p äter (steg 15.1.207)
 function matPoang(s: State, p: Person) {
   const h = hungerGrad(p), bv = bristVarde(p), temp = temperature(s), vikt = MATVAL.forst * (2 * h - 1);
+  const haller = (a: Stack) => { const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * ruttSmuts(s, a.x, a.y); return r > 0 ? a.c / r : Infinity; };
+  let forst = Infinity; // timmarna den stack som ruttnar först håller
+  for (const k of FOOD) for (const a of stored(s, k)) if (a.n > 1e-9) forst = Math.min(forst, haller(a));
   return (a: Stack) => {
-    const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * ruttSmuts(s, a.x, a.y), tim = r > 0 ? a.c / r : Infinity;
-    const u = MATVAL.forstTim / (MATVAL.forstTim + tim), mattar = a.c >= ATA.halvSkick ? 1 : ATA.halvSkick + a.c;
+    const tim = haller(a);
+    const u = tim < Infinity ? Math.min(1, forst / tim) : 0, mattar = a.c >= ATA.halvSkick ? 1 : ATA.halvSkick + a.c;
     return mattar * (1 + (bv?.get(a.k) ?? 0)) * Math.exp(vikt * u) - MATVAL.nara * Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) - (a.c < ATA.skamd ? MATVAL.sjukVikt * (1 - h) : 0);
   };
 }
