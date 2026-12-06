@@ -1291,7 +1291,8 @@ SCENARIER.myrolycka = {
   text: 'Steg 16.1.149: olyckor vid milan och i myren. Den som gräver torv med hög risk kan sjunka och dö, och krönikan säger "när hon grävde torv i myren"; den som kolar kan bränna sig',
   kor: () => {
     const task = (act: SIM.Act): SIM.Task => ({ act, phase: 'do', tx: 0, ty: 0, until: Infinity, carry: 0, why: '' });
-    // myren: risken hög, samma person timme för timme tills hon sjunker (ett öppet benbrott ger också ett skärsår)
+    // myren: risken hög, samma person timme för timme tills hon sjunker (ett öppet benbrott ger också ett skärsår); skadorna och
+    // minnet av smärtan tas bort mellan timmarna, så att hon inte lämnar byn för olyckorna innan hon sjunker
     const s = SIM.createState(4, START); klockan(s, 10);
     const p = nyInvanare(s, 'k', 30), r0 = SIM.OLYCKOR.torv!.risk;
     let dog = false, skador = new Set<string>();
@@ -1301,7 +1302,7 @@ SCENARIER.myrolycka = {
         p.task = task('torv');
         kor(s, 1, () => { if (p.task?.act !== 'torv' && SIM.alive(p)) p.task = task('torv'); });
         for (const w of p.skador ?? []) skador.add(`${w.k} i ${w.d}`);
-        if (!SIM.alive(p)) dog = true; else if (p.skador?.length) { p.skador = undefined; p.blod = 1; }
+        if (!SIM.alive(p)) dog = true; else if (p.skador?.length) { p.skador = undefined; p.blod = 1; p.thoughts = []; }
       }
     } finally { SIM.OLYCKOR.torv!.risk = r0; }
     const kron = (s.hist?.kronika ?? []).filter(k => k[2] === 'k_dog' && k[1].includes(p.name)).pop()?.[1] ?? '', logg = '';
