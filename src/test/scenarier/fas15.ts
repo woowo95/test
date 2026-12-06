@@ -246,7 +246,7 @@ SCENARIER.gastefterfragan = {
 };
 
 SCENARIER.stallafram = {
-  text: 'Steg 15.1.14: ägaren fastnar inte vid varubordet. Det ägaren har över räknas på hela förrådet när hen är framme vid högen, som när arbetet valdes, så att varan flyttas och hen sedan gör annat. I en affär utan disk är det inget värt att ställa fram',
+  text: 'Steg 15.1.14: ägaren fastnar inte vid varubordet. Det ägaren har över räknas på hela förrådet när hen är framme vid högen, som när arbetet valdes, så att varan flyttas och hen sedan gör annat. En tur som avbryts för en kund och tas upp igen är samma tur. I en affär utan disk är det inget värt att ställa fram',
   kor: () => {
     const { s, p, f, vux, fin } = foretagBy(['affar']);
     for (const q of s.people) q.task = undefined;
@@ -258,11 +258,23 @@ SCENARIER.stallafram = {
     s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x: v1.x, y: v1.y, rot: v1.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
     for (const q of vux) { SIM.laggIn(s, 'silver', 60, q.id); q.hunger = 0.3; q.bruk = undefined; }
     const val = SIM.stallaVal(s, p);
-    let starter = 0;
-    const forra = new Map<number, SIM.Task | undefined>();
+    // en tur som avbryts för en kund vid disken och sedan tas upp igen är samma tur (frågan v548g): att sälja hör till att sköta
+    // affären, så en start direkt efter att ha betjänat räknas inte som en ny
+    let starter = 0, efterKund = 0;
+    const forra = new Map<number, SIM.Task | undefined>(), forraAkt = new Map<number, string | undefined>();
     const lyckade = () => (s.stat?.stalltFram ?? 0) + (s.stat?.burenTillbaka ?? 0), lyckat0 = lyckade(); // (en vara som bärs tillbaka från varubordet är också en tur, steg 15.1.99)
     // den som arbetar i affären, ägaren eller en annan (steg 15.1.154: en till hjälper när det är mycket), ställer fram
-    for (let i = 0; i < 2 * 360; i++) { SIM.step(s, 10); for (const q of s.people) { const t = q.task; if (t && t !== forra.get(q.id) && t.act === 'stallaFram' && t.ref === f.id) starter++; forra.set(q.id, t); } } // korta slag, så att varje gång syns
+    for (let i = 0; i < 2 * 360; i++) {
+      SIM.step(s, 10); // korta slag, så att varje gång syns
+      for (const q of s.people) {
+        const t = q.task;
+        if (t && t !== forra.get(q.id)) {
+          if (t.act === 'stallaFram' && t.ref === f.id) { if (forraAkt.get(q.id) === 'betjana') efterKund++; else starter++; }
+          forraAkt.set(q.id, t.act);
+        }
+        forra.set(q.id, t);
+      }
+    }
     const lyckat = lyckade() - lyckat0;
     const framme = SIM.hyllan(s, f).length;
     // utan disk ställs inget fram
@@ -271,7 +283,7 @@ SCENARIER.stallafram = {
     return [
       [`ägaren vill ställa fram något (${val?.h.k ?? 'inget'})`, !!val],
       [`varan kom upp på varubordet (${framme} framme)`, framme > 0],
-      [`de som arbetar i affären ställer fram några gånger och gör sedan annat (${starter} gånger på två timmar, ${lyckat} lyckade)`, starter >= 1 && starter <= lyckat + 1],
+      [`de som arbetar i affären ställer fram några gånger och gör sedan annat (${starter} gånger på två timmar, ${lyckat} lyckade, och ${efterKund} gånger tillbaka efter en kund)`, starter >= 1 && starter <= lyckat + 1],
       [`i en affär utan disk ställs inget fram (${utanDisk?.h.k ?? 'inget'})`, !utanDisk],
     ];
   },
