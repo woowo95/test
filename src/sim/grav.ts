@@ -396,7 +396,7 @@ export function gravvardVal(s: State, p: Person) {
   let best: { g: Grav; k: GravVard; w: number } | undefined;
   for (const g of s.gravar) {
     const w = minns(s, p, g.vem); if (!w || (best && w <= best.w)) continue;
-    const k = vardFor(s, g); if (!k || !Object.entries(GRAVAR[k].mat).every(([m, n]) => getable(s, p, m) >= n)) continue;
+    const k = g.borjad ?? vardFor(s, g); if (!k || !g.borjad && !Object.entries(GRAVAR[k].mat).every(([m, n]) => getable(s, p, m) >= n)) continue;
     if (living(s).some(o => o !== p && o.task?.act === 'gravvard' && o.task.ref === g.vem)) continue;
     best = { g, k, w };
   }
@@ -404,18 +404,21 @@ export function gravvardVal(s: State, p: Person) {
   const { g, k } = best;
   return { w: best.w, uppgift: { act: 'gravvard' as const, text: `Gör ${enOrd(GRAVAR[k])} ${GRAVAR[k].namn.toLowerCase()} på ${gen(g.namn)} grav.`, min: GRAVAR[k].min, tool: k, spot: { x: g.x + 0.5, y: g.y + 0.5 }, ref: g.vem } };
 }
-// framme vid graven: materialet tas när arbetet börjar; saknas det står jordhögen kvar
+// framme vid graven: materialet tas när arbetet börjar; saknas det står jordhögen kvar. Det som tagits ligger kvar vid graven
+// (borjad) om arbetet avbryts, så att den som tar upp det igen inte tar nytt material
 export function gravvardBorja(s: State, p: Person, t: Task) {
   if (t.prog !== undefined) return;
   t.prog = 0;
   const k = t.tool as GravVard, g = s.gravar?.find(q => q.vem === t.ref && !q.vard);
+  if (g?.borjad === k) return;
   if (!g || !GRAVAR[k] || !Object.entries(GRAVAR[k].mat).every(([m, n]) => getable(s, p, m) >= n)) { p.task = undefined; return; }
   for (const [m, n] of Object.entries(GRAVAR[k].mat)) takeMaterial(s, p, m, n, true);
+  g.borjad = k;
 }
 export function gravvardKlar(s: State, p: Person, t: Task) {
   const k = t.tool as GravVard, g = s.gravar?.find(q => q.vem === t.ref && !q.vard);
   if (!g || !GRAVAR[k]) return;
-  g.vard = k; count(s, 'gravvard'); count(s, 'gravvard_' + k);
+  g.vard = k; g.borjad = undefined; count(s, 'gravvard'); count(s, 'gravvard_' + k);
   gravText(s, p, g);
   tanke(p, 'gjordeGrav', s.now, { en: enOrd(GRAVAR[k]), grav: GRAVAR[k].namn.toLowerCase(), namn: g.namn });
   log(s, `${p.name} gjorde ${enOrd(GRAVAR[k])} ${GRAVAR[k].namn.toLowerCase()} på ${gen(g.namn)} grav.`, 'rel', [p.id]);
@@ -529,7 +532,7 @@ export function gravbesokVal(s: State, p: Person) {
 let GAVOR: string[] | undefined;
 // det som bärs till graven (HAMTAS, hamtning.ts): materialet till vården, och vid besöket gåvan (den minst värda saken hen får
 // ta) och det som lagar en sliten grav
-export const gravvardHamtas = (_s: State, tk: Task) => { const k = tk.tool as GravVard; return GRAVAR[k] ? { ...GRAVAR[k].mat } : undefined; };
+export const gravvardHamtas = (s: State, tk: Task) => { const k = tk.tool as GravVard; return GRAVAR[k] && s.gravar?.find(q => q.vem === tk.ref)?.borjad !== k ? { ...GRAVAR[k].mat } : undefined; };
 // gåvan: den minst värda saken hen äger eller får ta (steg 12.1.61: samma val när den hämtas och när den läggs)
 function minstaGava(s: State, p: Person) {
   let k: string | undefined, kv = Infinity;
