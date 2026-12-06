@@ -2717,20 +2717,19 @@ SCENARIER.langhus = {
 };
 
 SCENARIER.hemmen = {
-  text: 'Steg 10.2.69: hemmen blir finare. En familj med överskott vill ha ett eget rum åt var och en, och värdet växer med överskottet i stället för en gräns för familjens storlek; en fattig familj vill inte',
+  text: 'Steg 10.2.69 och 16.3.9: den rika bygger ut sitt hus. En familj som inte är rik bygger inte ut för egna rum (egna rum kommer med mellanväggen, Nytt rum), men när den blir rik vill den bygga ut',
   kor: () => {
     const s = createState(6, START); klockan(s);
     const h = medHus(s)!, a = s.people[0]!, fam = SIM.familjOf(s, a.id);
-    h.ag = a.id; SIM.touch(s);
+    h.ag = a.id; h.fn = 'familjehus'; SIM.touch(s);
     const forb = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as never, ok = () => true;
-    const varde = () => SIM.BYGGATGARDER.egetRum.foresla(s, forb, ok)[0]?.varde ?? 0; // delningen för egna rum (utbyggnaden åt den rika gäller som förut)
-    for (const q of living(s)) if (!fam.includes(q)) SIM.put(s, 'silver', 20, { [q.id]: 20 }); // de andra äger mer: familjen är fattig
-    const fattig = varde();
-    SIM.put(s, 'silver', 80, { [a.id]: 80 }); const lite = varde();
-    SIM.put(s, 'silver', 40, { [a.id]: 40 }); const mer = varde();
+    const varde = () => SIM.BYGGATGARDER.rikUt.foresla(s, forb, ok)[0]?.varde ?? 0;
+    for (const q of living(s)) if (!fam.includes(q)) SIM.put(s, 'silver', 20, { [q.id]: 20 }); // de andra äger mer: familjen är inte rik
+    const fattig = varde(), arRik0 = SIM.rikOf(s, a.id);
+    SIM.put(s, 'silver', 5000, { [a.id]: 5000 }); const rik = varde(), arRik = SIM.rikOf(s, a.id);
     return [
-      [`en fattig familj (${fam.length} personer) bygger inte om (värde ${fattig.toFixed(2)})`, fattig === 0],
-      [`med överskott vill familjen ha egna rum, mer ju större överskottet är (${lite.toFixed(2)} → ${mer.toFixed(2)})`, lite > 0 && mer > lite],
+      [`en familj som inte är rik (${fam.length} personer, ${arRik0 ? 'rik' : 'inte rik'}) bygger inte ut (värde ${fattig.toFixed(2)})`, !arRik0 && fattig === 0],
+      [`när familjen är rik (${arRik ? 'rik' : 'inte rik'}) vill den bygga ut (värde ${rik.toFixed(2)})`, arRik && rik > 0],
     ];
   },
 };

@@ -122,6 +122,53 @@ const narElden = (s: SIM.State, h: SIM.Hus) => {
   return SIM.bitsOf(s).filter(q => q.hus === h.id && q.k === 'oppning').some(q => utanfor(h, q).some(u => !!findPath(g, u.x + 0.5, u.y + 0.5, e.x + 0.5, e.y + 0.5)));
 };
 
+// Nytt rum (steg 16.3.9): ett hus åt familjen i s med ett rum långt nog för en mellanvägg, och förslagen för det
+const forbB = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as never;
+const nyttRumFor = (s: SIM.State, h: SIM.Hus) => SIM.BYGGATGARDER.nyttRum.foresla(s, forbB, () => true).filter(f => f.hus === h);
+function familjensHus(s: SIM.State, a: SIM.Person) {
+  let h = medHus(s)!;
+  for (let i = 0; i < 3 && h && Math.max(h.w, h.h) - 2 < 2 * SIM.HUS.minSida + 3; i++) { s.byggSok = undefined; h = medHus(s)!; }
+  h.ag = a.id; h.fn = 'familjehus'; h.namn = SIM.husNamn(a.name); SIM.touch(s);
+  return h;
+}
+// mellanväggen byggs som i byggplanen (utfor i byggplan.ts) och huset blir klart
+function byggVaggen(s: SIM.State, h: SIM.Hus, f: ReturnType<typeof nyttRumFor>[number]) {
+  for (const q of f.ritning) SIM.bytMaterial(SIM.bitAt(s, q.x, q.y)!, q.m);
+  if (f.rumNy) h.rumNy = { ...h.rumNy, ...f.rumNy };
+  SIM.touch(s); byggKlart(s, h);
+}
+const husRum = (s: SIM.State, h: SIM.Hus) => SIM.gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length);
+SCENARIER.nyttrum = {
+  text: 'Steg 16.3.9: Nytt rum. Ett familjehus med ett rum, en härd i ena änden och fyra som sover i den andra, får en mellanvägg mellan dem; när den är klar är härdens sida ett kök, ingen sover där och raden Rök där man sover finns inte i husets rum. En familj på fem i ett rum utan kök får ett sovrum med pluset Eget rum, också när familjen är fattig. Ett rum där två sover utan något minus får ingen ritning',
+  kor: () => {
+    // härden i ena änden av ett hus där fyra sover
+    const { s, a, n } = parMedBarn(2, true), h = familjensHus(s, a), lang = h.w >= h.h;
+    const hx = lang ? h.x + h.w - 3 : h.x + 1, hy = lang ? h.y + 1 : h.y + h.h - 3;
+    (s.stationer ??= []).push({ id: 9e5, k: 'harden', x: hx, y: hy, kvar: 0, inne: 1 }); SIM.touch(s);
+    const fore = husRum(s, h).flatMap(r => SIM.rumMinus(s, r).map(m => m.namn));
+    const f = nyttRumFor(s, h)[0];
+    if (f) byggVaggen(s, h, f);
+    const kok = SIM.roomAt(s, hx, hy), rum = husRum(s, h).length;
+    const folkKok = kok ? SIM.rumInfo(s, kok).folk : -1, rok = husRum(s, h).some(r => SIM.rumMinus(s, r).some(m => m.namn === 'Rök där man sover'));
+    // en fattig familj på fem i ett rum utan kök
+    const fem = parMedBarn(3, false), h5 = familjensHus(fem.s, fem.a), fam5 = SIM.familjOf(fem.s, fem.a.id);
+    for (const q of SIM.living(fem.s)) if (!fam5.includes(q)) SIM.put(fem.s, 'silver', 50, { [q.id]: 50 });
+    const over = SIM.hemOverskott(fem.s, fem.a.id), f5 = nyttRumFor(fem.s, h5)[0];
+    if (f5) byggVaggen(fem.s, h5, f5);
+    const eget = SIM.RUM_PLUS.find(p => p.id === 'eget')!, egetRum = husRum(fem.s, h5).some(r => eget.krav(SIM.rumTaggar(fem.s, r) as Set<string>, false) && SIM.rumInfo(fem.s, r).folk >= 1);
+    // två som sover i ett rum utan något minus
+    const tva = parMedBarn(0, false), h2 = familjensHus(tva.s, tva.a), minus2 = husRum(tva.s, h2).flatMap(r => SIM.rumMinus(tva.s, r).map(m => m.namn)), f2 = nyttRumFor(tva.s, h2);
+    return [
+      [`fyra sover i huset med härden (${n}), och där är rök där man sover (${fore.join(', ') || 'inget minus'})`, n === 4 && fore.includes('Rök där man sover')],
+      [`byggplanen vill bygga en mellanvägg (${f ? `värde ${f.varde.toFixed(2)}, ${f.ritning.length} rutor` : 'ingen ritning'})`, !!f && f.varde > 0],
+      [`när den är klar har huset två rum och härdens sida är ett kök (${rum} rum, ${kok ? SIM.rumFnId(s, kok) : 'inget rum'})`, rum === 2 && !!kok && SIM.rumFnId(s, kok) === 'kok' && !h.rumNy],
+      [`ingen sover i köket (${folkKok}) och raden Rök där man sover finns inte i husets rum (${rok ? 'finns' : 'finns inte'})`, folkKok === 0 && !rok],
+      [`en fattig familj på fem (överskott ${over.toFixed(2)}) i ett rum utan kök får ett sovrum med pluset Eget rum (${f5 ? `värde ${f5.varde.toFixed(2)}` : 'ingen ritning'}, ${egetRum ? 'eget rum' : 'inget eget rum'})`, fam5.length === 5 && over === 0 && !!f5 && egetRum],
+      [`ett rum där två sover utan något minus (${minus2.join(', ') || 'inget minus'}) får ingen ritning (${f2.length})`, !minus2.length && f2.length === 0],
+    ];
+  },
+};
+
 SCENARIER.husrum = {
   text: 'Steg 16.3.6: nya hus ritas ur sina rum. En familj på fem där någon kan härden får ett familjehus med tre rum (paret, barnen, köket) med öppningar emellan och en ytterdörr som når elden; köket blir ett kök när huset är klart; en familj som inte kan härden eller örtköket får två rum; inget rum saknar öppning, och loggen säger fem sovplatser',
   kor: () => {

@@ -1,5 +1,5 @@
 import { husById } from './byggnad';
-import { HUS, bedTile, rumNyckel, sjukKrok, sovplatser } from './byggnader';
+import { type Fn, HUS, bedTile, rumNyckel, sjukKrok, sovplatser } from './byggnader';
 import { type Bit, Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
 import { balans } from './balans';
 import { brasorOf } from './brasor';
@@ -60,14 +60,15 @@ export interface RumsTyp {
   namn: string; ikon: string; om: string; slag: RumSlag;
   krav: (i: RumInfo, t: Set<string>) => boolean;
   delar?: string[]; // kombinationen visas i stället för de här taggarna
+  fn?: Fn; // rummets funktion när de som sover flyttar ut (Nytt rum, steg 16.3.9): köket blir ett kök, verkstaden en verkstad
 }
 export const RUMSTYPER = {
   sovrum: { namn: 'Sovrum', ikon: '🛏️', slag: 'grund', om: 'En eller två sover här', krav: i => i.sov >= 1 && i.sov <= RUM.sovrumMax },
   sovsal: { namn: 'Sovsal', ikon: '🛏️', slag: 'grund', om: 'Tre eller fler kan sova här', krav: i => i.sov > RUM.sovrumMax },
   matsal: { namn: 'Matsal', ikon: 'bord', slag: 'grund', om: 'Här står ett bord, så att man kan äta under tak', krav: i => i.bord >= 1 },
-  kok: { namn: 'Kök', ikon: 'lagereld', slag: 'grund', om: 'Här finns en härd, ett örtkök, en bakugn eller en kvarnsten', krav: i => i.eld >= 1 || i.kok >= 1 }, // steg 10.2.92
+  kok: { namn: 'Kök', ikon: 'lagereld', slag: 'grund', om: 'Här finns en härd, ett örtkök, en bakugn eller en kvarnsten', krav: i => i.eld >= 1 || i.kok >= 1, fn: 'kok' }, // steg 10.2.92
   forrad: { namn: 'Förråd', ikon: '📦', slag: 'grund', om: 'Hyllor, kistor, ställ eller lagerrutor', krav: i => i.forvar >= RUM.forradMin },
-  verkstad: { namn: 'Verkstad', ikon: 'verkstad', slag: 'grund', om: 'Här står en arbetsbänk', krav: i => i.arbete >= 1 },
+  verkstad: { namn: 'Verkstad', ikon: 'verkstad', slag: 'grund', om: 'Här står en arbetsbänk', krav: i => i.arbete >= 1, fn: 'verkstad' },
   affar: { namn: 'Affär', ikon: 'varubord', slag: 'grund', om: 'Här står ett varubord med det som är till salu', krav: i => !!i.vara },
   scensal: { namn: 'Scensal', ikon: 'scen', slag: 'grund', om: 'Här står en scen', krav: i => i.scen >= 1 },
   vedbod: { namn: 'Vedbod', ikon: 'ved', slag: 'grund', om: 'Bara ved på golvet', krav: i => i.bara.size === 1 && i.bara.has('ved') && i.sov === 0 },
@@ -181,13 +182,19 @@ export function rumTaggar(s: State, r: Rum): Set<RumTagg> {
   if (!c || c.v !== v) { c = { v, m: new Map() }; cache.set(s, c); }
   let t = c.m.get(key);
   if (t) return t;
-  const i = rumInfo(s, r), set = new Set<string>();
-  // i registrets ordning: en kombination kan fråga efter en tagg som står före den
-  for (const k of RUMSTYP_LIST) if (TYPER[k].krav(i, set)) set.add(k);
-  t = set as Set<RumTagg>;
+  t = taggarAv(rumInfo(s, r));
   c.m.set(key, t);
   return t;
 }
+// taggarna ur det som står i ett rum (också ett tänkt rum: sidorna av en mellanvägg, steg 16.3.9)
+export function taggarAv(i: RumInfo): Set<RumTagg> {
+  const set = new Set<string>();
+  // i registrets ordning: en kombination kan fråga efter en tagg som står före den
+  for (const k of RUMSTYP_LIST) if (TYPER[k].krav(i, set)) set.add(k);
+  return set as Set<RumTagg>;
+}
+// taggen som ger rummet en egen funktion när ingen sover där (köket, verkstaden), eller undefined
+export const taggFn = (t: Set<RumTagg>): Fn | undefined => [...t].map(k => TYPER[k].fn).find(f => f !== undefined);
 // taggarna som visas: en kombination står i stället för sina delar
 export function rumVisas(s: State, r: Rum): RumsTyp[] {
   const t = rumTaggar(s, r), bort = new Set<string>();
@@ -289,6 +296,21 @@ export function rumVila(s: State, r: Rum | undefined, p?: Person) {
   let v = 1;
   for (const m of rumMinus(s, r)) if (m.vila && (!m.vem || p && m.vem(s, p))) v *= 1 - m.vila;
   for (const m of rumPlus(s, r)) if (m.vila) v *= 1 + m.vila; // det som passar bra ihop (steg 12.1.143)
+  return v;
+}
+// vilan som vinns med en mellanvägg (Nytt rum, steg 16.3.9): rummet r delas, och sovsidorna är de delar där folk sover efteråt
+// (t = sidans taggar, folk = de som sover där). För varje sovsida: varje minus med vila (och utan vem) som rummet har nu och
+// sidan inte har, gånger de som sover där, och pluset Eget rum för var och en där när rummet inte har det och fler sover i
+// rummet än ett sovrum rymmer (RUM.sovrumMax)
+export function nyttRumVila(s: State, r: Rum, sovsidor: { t: Set<RumTagg>; folk: number }[]): number {
+  const nu = rumMinus(s, r).filter(m => m.vila && !m.vem), eget = RUM_PLUS.find(p => p.id === 'eget')!;
+  // ett eget rum är värt en vägg när fler sover i rummet än ett sovrum rymmer
+  const hadeEget = eget.krav(rumTaggar(s, r) as Set<string>, false) || rumInfo(s, r).folk <= RUM.sovrumMax;
+  let v = 0;
+  for (const sida of sovsidor) {
+    for (const m of nu) if (!(m.a.some(k => sida.t.has(k)) && m.b.some(k => sida.t.has(k)))) v += m.vila! * sida.folk;
+    if (!hadeEget && eget.krav(sida.t as Set<string>, false)) v += RUM.plusEget * sida.folk;
+  }
   return v;
 }
 // ett färdigt hus där inget står (inget rum har en tagg) heter tomt hus tills något står där (steg 10.2.39)

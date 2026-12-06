@@ -1,5 +1,5 @@
 import { finhetPris } from './forvantan';
-import { type RumInfo, husFinhet, rumInfo } from './rum';
+import { type RumInfo, type RumTagg, husFinhet, nyttRumVila, rumInfo, taggFn, taggarAv } from './rum';
 import { skuldFaktor } from './skatt';
 import { troOf } from './religion';
 import { helig } from './kult';
@@ -22,7 +22,7 @@ import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnKvar, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
@@ -73,7 +73,8 @@ export const PLAN = balans('byggplan', {
   bryggaMax: 4, // en brygga är högst så här lång
   omkringMax: 8, // torkhuset och vedboden byggs runt det som står inom så här många rutor åt varje håll (steg 9.2.137)
   utEld: 4, // ett hus byggs inte ut närmare elden än så här många rutor
-  forbRum: 0.5, forbRik: 0.4, // hur mycket förbättringen är värd (0 till 1)
+  forbRik: 0.4, // hur mycket förbättringen är värd (0 till 1)
+  nyttRum: 2, // Nytt rum (steg 16.3.9): värdet är vilan som vinns gånger det här (rök där fyra sover ger 0,96), högst 1
   hemRik: 2, // hemmen blir finare (steg 10.2.69): överskottet är 1 när familjen äger så här många gånger byns median per person (0 vid medianen)
   barUtTim: 24, // så länge väntar ett hus på att det som låg i en lagerplats ska bäras ut (timmar i spelet)
   forStort: 2, // ett hus är för stort när det har så här många gånger fler sovplatser än familjen
@@ -229,7 +230,7 @@ export function onskadPlats(s: State, b: ByggBehov) {
   const n = living(s).length, lang = b.fn === 'sovsal' && b.a.ag === undefined && n ? 1 + PLAN.langRik * Math.min(1, Math.max(0, rikedom(s) / n / PLAN.langRikPer - 1)) + PLAN.langSed * Math.max(0, s.seder?.v?.gemenskap ?? 0) : 1;
   return Math.min(sover(b) ? sovPersoner(BYGG.maxInne) : BYGG.maxInne, Math.max(1, Math.round(b.a.plats * f * lang) + rik));
 }
-const rikOf = (s: State, ag: number) => { if (!byId(s, ag)) return false; const f = formogenheter(s).egen, v = f.get(ag) ?? 0, alla = [...f.values()].sort((x, y) => x - y); return alla.length > 1 && v >= alla[Math.floor(alla.length * PLAN.rikKvartil)] * PLAN.rikGang; };
+export const rikOf = (s: State, ag: number) => { if (!byId(s, ag)) return false; const f = formogenheter(s).egen, v = f.get(ag) ?? 0, alla = [...f.values()].sort((x, y) => x - y); return alla.length > 1 && v >= alla[Math.floor(alla.length * PLAN.rikKvartil)] * PLAN.rikGang; };
 
 // väggens material (steg 10.10.7): timmer eller sten, efter värdet mot kostnaden per tid väggen håller. Hur långt fram byn ser
 // beror på seden Förutseende (Dagens behov ser bara kostnaden nu); stenen är mer värd ju fler av byns väggar som brunnit, och
@@ -637,29 +638,67 @@ const klinaA: AtgardDef = {
     return ut;
   },
 };
-// en innervägg mitt på den långa sidan, med en öppning, så att familjen får ett eget rum. Båda rummen är minst HUS.minSida breda
-const egetRum: AtgardDef = {
-  namn: 'Dela upp', steg: 0,
+// Nytt rum (steg 16.3.9): där något som passar dåligt ihop med att sova står i ett rum där folk sover, eller fler sover där än ett
+// eget sovrum rymmer, bygger byn en mellanvägg, i alla hus (också långhuset). Varje rak linje tvärs över rummet, från vägg till
+// vägg, prövas: alla rutor golv i rummet, ingen station, ingen ruta bredvid en öppning och minst HUS.minSida rutor på varje sida.
+// En sida utan bäddar med en tagg som har en funktion (köket, verkstaden) blir det rummet (rumNy); de andra är sovsidor, och alla
+// som sover i rummet ska rymmas där. Värdet är vilan som vinns (nyttRumVila i rum.ts) gånger PLAN.nyttRum
+const nyttRum: AtgardDef = {
+  namn: 'Nytt rum', steg: 0,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
-    const st = stationRutor(s);
-    for (const h of housesOf(s)) {
-      // ett eget rum åt var och en i familjen (steg 10.2.69): värdet växer med överskottet, i stället för en gräns för familjens storlek
-      if (h.ag === undefined || !arHem(h) || !h.klar || h.ut || hemOverskott(s, h.ag) <= 0 || rumI(s, h) >= familjOf(s, h.ag).length) continue;
-      if (rumI(s, h) > 1) continue; // (delningen mitt på huset går bara i ett hus med ett rum; fler rum kommer med utbyggnaden)
-      const iw = h.w - 2, ih = h.h - 2, lang = iw >= ih, n = lang ? iw : ih, tvars = lang ? ih : iw;
-      if (n < 2 * HUS.minSida + 1) continue;
-      const m = Math.floor(n / 2), ritning: Andring[] = [];
-      for (let i = 0; i < tvars; i++) {
-        const x = lang ? h.x + 1 + m : h.x + 1 + i, y = lang ? h.y + 1 + i : h.y + 1 + m;
-        ritning.push({ x, y, m: i === Math.floor(tvars / 2) ? 'oppning' : 'timmer' });
-      }
-      if (ritning.some(a => st.at.has(a.y * W + a.x) || bitAt(s, a.x, a.y)?.k !== 'golv')) continue;
-      return [{ at: 'egetRum', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: PLAN.forbRum * hemOverskott(s, h.ag), plats: 0 }];
+    const g = gridOf(s), st = stationRutor(s), ut: Forslag[] = [];
+    for (const r of g.rooms) {
+      const h = husById(s, r.hus);
+      if (!h?.klar || h.ut || !r.tiles.length || !rumFnOf(s, r).sover) continue;
+      let bast: Forslag | undefined;
+      for (const f of mellanvaggar(s, h, r, st)) if (!bast || f.varde / f.kostnad > bast.varde / bast.kostnad) bast = f;
+      if (bast) ut.push(bast);
     }
-    return [];
+    return ut;
   },
 };
+// de raka linjerna tvärs över rummet r där en mellanvägg kan stå, som förslag med värde
+function mellanvaggar(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRutor>): Forslag[] {
+  const rutor = new Set(r.tiles), folk = rumInfo(s, r).folk, ut: Forslag[] = [];
+  if (folk < 1) return ut;
+  const oppningVid = (i: number) => GRANNAR4.some(([dx, dy]) => bitAt(s, i % W + dx, Math.floor(i / W) + dy)?.k === 'oppning');
+  const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W));
+  for (const lodratt of [true, false]) {
+    const [a0, a1] = lodratt ? [Math.min(...xs), Math.max(...xs)] : [Math.min(...ys), Math.max(...ys)];
+    for (let a = a0 + HUS.minSida; a <= a1 - HUS.minSida; a++) {
+      // linjen: rummets rutor i kolumnen (raden) a, i ett stycke från vägg till vägg
+      const linje = r.tiles.filter(i => (lodratt ? i % W : Math.floor(i / W)) === a).sort((p, q) => p - q);
+      const steg = lodratt ? W : 1;
+      if (!linje.length || linje.some((i, k) => k > 0 && i - linje[k - 1] !== steg)) continue;
+      if (linje.some(i => st.at.has(i) || oppningVid(i))) continue;
+      const sidor = [r.tiles.filter(i => (lodratt ? i % W : Math.floor(i / W)) < a), r.tiles.filter(i => (lodratt ? i % W : Math.floor(i / W)) > a)];
+      const bredd = (t: number[]) => new Set(t.map(i => lodratt ? i % W : Math.floor(i / W))).size;
+      if (sidor.some(t => bredd(t) < HUS.minSida)) continue;
+      const info = sidor.map(t => ({ t, i: rumInfo(s, { id: -1, tiles: t, walls: [], open: 0, hus: h.id }) }));
+      // en sida utan bäddar med en tagg som har en funktion blir det rummet; de andra är sovsidor
+      const rumNy: Record<string, string> = {}, sov: { t: Set<RumTagg>; plats: number; folk: number }[] = [];
+      for (const q of info) {
+        const fn = !q.i.badd ? taggFn(taggarAv({ ...q.i, sov: 0, folk: 0 })) : undefined, nyckel = String(Math.min(...q.t));
+        if (fn) rumNy[nyckel] = fn;
+        else { sov.push({ t: taggarAv(q.i), plats: q.i.sov, folk: 0 }); if (rumFnId(s, r) !== fnId(h)) rumNy[nyckel] = rumFnId(s, r); } // en sovsida behåller rummets funktion
+      }
+      if (!sov.length || sov.reduce((n, q) => n + q.plats, 0) < folk) continue; // alla som sover i rummet ska rymmas på sovsidorna
+      // de som sover fördelas på sovsidorna, först där de får ett eget rum
+      let kvar = folk;
+      for (const q of [...sov].sort((p, o) => (o.t.has('sovrum') ? 1 : 0) - (p.t.has('sovrum') ? 1 : 0))) { q.folk = Math.min(kvar, q.plats); kvar -= q.folk; }
+      const vila = nyttRumVila(s, r, sov);
+      if (vila <= 1e-9) continue; // ett rum utan något att vinna får ingen ritning
+      // öppningen på den ruta närmast mitten som har fritt golv på båda sidor
+      const fritt = (i: number) => rutor.has(i) && !st.at.has(i);
+      const mitt = (linje.length - 1) / 2, dorr = [...linje.keys()].sort((p, q) => Math.abs(p - mitt) - Math.abs(q - mitt)).find(k => fritt(linje[k] - (lodratt ? 1 : W)) && fritt(linje[k] + (lodratt ? 1 : W)));
+      if (dorr === undefined) continue;
+      const ritning: Andring[] = linje.map((i, k) => ({ x: i % W, y: Math.floor(i / W), m: k === dorr ? 'oppning' : 'timmer' }));
+      ut.push({ at: 'nyttRum', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ...(Object.keys(rumNy).length ? { rumNy } : {}), ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
+    }
+  }
+  return ut;
+}
 // hemmen blir finare (steg 10.2.69): hur mycket familjen har över (det den äger mot byns median per person och PLAN.hemRik, 0 till 2) och hur många rum huset har
 export const hemOverskott = (s: State, ag: number) => {
   const f = formogenheter(s).egen, fam = familjOf(s, ag), alla = [...f.values()].sort((x, y) => x - y), med = alla.length ? alla[Math.floor(alla.length / 2)]! : 0;
@@ -667,18 +706,15 @@ export const hemOverskott = (s: State, ag: number) => {
   const per = (fam.reduce((n, q) => n + (f.get(q.id) ?? 0), 0) - hus) / Math.max(1, fam.length);
   return med > 0 ? Math.min(2, Math.max(0, (per / med - 1) / (PLAN.hemRik - 1))) : 0;
 };
-const rumI = (s: State, h: Hus) => gridOf(s).rooms.filter(r => r.hus === h.id && r.tiles.length).length;
 const rikUt: AtgardDef = {
   namn: 'Bygga ut åt den rika', steg: 1,
   foresla: (s, b, okAt) => {
     if (b.fn !== 'forbattra') return [];
     for (const h of housesOf(s)) {
-      // den rika bygger större, och en familj med överskott som har färre rum än den är många bygger ut för egna rum (steg 10.2.69)
-      if (!arHem(h)) continue;
-      const over = h.ag !== undefined ? hemOverskott(s, h.ag) : 0, rum = h.ag !== undefined && over > 0 && rumI(s, h) < familjOf(s, h.ag).length;
-      if (h.ag === undefined || !h.klar || h.ut || !rikOf(s, h.ag) && !rum) continue;
+      // den rika bygger större (steg 10.2.69); egna rum kommer med mellanväggen (Nytt rum, steg 16.3.9)
+      if (!arHem(h) || h.ag === undefined || !h.klar || h.ut || !rikOf(s, h.ag)) continue;
       const fs = byggaUt.foresla(s, { fn: fnId(h), a: { v: 1, plats: PLAN.rikExtra, ag: h.ag, hus: h.id }, sc: 0 }, okAt);
-      if (fs.length) return fs.map(f => ({ ...f, varde: PLAN.forbRik * Math.max(rikOf(s, h.ag!) ? 1 : 0, over) }));
+      if (fs.length) return fs.map(f => ({ ...f, varde: PLAN.forbRik * Math.max(1, hemOverskott(s, h.ag!)) }));
     }
     return [];
   },
@@ -1056,7 +1092,7 @@ const bryggaA: AtgardDef = {
     return bast ? [{ at: 'bryggaA', x: 0, y: 0, w: 0, h: 0, ritning: bast, oppnas: [], kostnad: ritningKostnad(bast), varde: PLAN.forbBrygga, plats: 0 }] : [];
   },
 };
-export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, klinaA, egetRum, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
+export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, klinaA, nyttRum, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
 type Atgard = keyof typeof BYGGATGARDER;
 const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 
@@ -1071,7 +1107,7 @@ function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean 
   const reks = f.rek ?? f.hus?.rek ?? (f.w ? [{ x: f.x, y: f.y, w: f.w, h: f.h }] : []);
   const fel = (r: Rek) => { const iw = r.w - 2, ih = r.h - 2; return Math.min(iw, ih) < HUS.minSida || Math.min(iw, ih) > HUS.maxSida || Math.max(iw, ih) > HUS.langSida * Math.min(iw, ih); };
   if (reks.some(fel) || reks.reduce((n, r) => n + (r.w - 2) * (r.h - 2), 0) > BYGG.maxInne) return false;
-  if (f.at === 'egetRum' || f.at === 'battreGolv' || f.at === 'stenVaggA' || f.at === 'klinaA' || f.at === 'kopaHus') return f.at === 'kopaHus' || f.ritning.every(a => MATERIAL[a.m]);
+  if (f.at === 'nyttRum' || f.at === 'battreGolv' || f.at === 'stenVaggA' || f.at === 'klinaA' || f.at === 'kopaHus') return f.at === 'kopaHus' || f.ritning.every(a => MATERIAL[a.m]);
   if (!f.ritning.length || f.ritning.some(a => !MATERIAL[a.m] || !okAt(a.y * W + a.x))) return false;
   const dorrar = f.ritning.filter(a => a.m === 'oppning').length + (f.hus ? bitsOf(s).filter(b => b.hus === f.hus!.id && b.k === 'oppning' && !f.oppnas.some(a => a.x === b.x && a.y === b.y)).length : 0);
   return dorrar >= 1;
@@ -1239,10 +1275,11 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
     if (forstaGang(s, 'golv_' + m)) log(s, `${by.name} vill lägga ${MATERIAL[m].namn.toLowerCase()} i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]);
     return;
   }
-  if (f.at === 'egetRum') {
+  if (f.at === 'nyttRum') {
     for (const a of f.ritning) bytMaterial(bitAt(s, a.x, a.y)!, a.m);
+    if (f.rumNy) f.hus!.rumNy = { ...f.hus!.rumNy, ...f.rumNy }; // rummens funktion när väggen är byggd (rumNyKlar i bygg.ts)
     touch(s); count(s, 'forbRum');
-    log(s, `${by.name} vill dela upp ${husFor(by, f.hus!, true)}, så att familjen får ett eget rum.`, 'world', [by.id]);
+    log(s, `${by.name} vill bygga en vägg i ${husFor(by, f.hus!, true)}.`, 'world', [by.id]);
     return;
   }
   bygg(s, f, u, by);
