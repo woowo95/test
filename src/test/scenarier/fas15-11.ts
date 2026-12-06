@@ -51,13 +51,13 @@ SCENARIER.packresa = {
     const vuxna = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 20 && SIM.ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
     const [a, b] = vuxna;
     a!.pot = { ...a!.pot, flit: 10, mod: 10 }; // en ledare i mitten: marginalen 1,25
-    // målet: den plats inom tre dygn med den längsta sträckan utan vatten där packningen ryms (så att vattnet prövas)
+    // målet: den plats inom tre dygn med den längsta sträckan utan vatten där packningen ryms och säckarna räcker (så att vattnet prövas)
     let x: ReturnType<typeof paVagen> | undefined, pb: SIM.Packbehov | undefined, torr = 0;
     for (const q of vl0.platser ?? []) {
       const vd = q.nr === hb.nr ? undefined : SIM.vagDygn(s0, hb.y * v.w + hb.x, q.y * v.w + q.x);
       if (!vd || vd.dygn > 3 || vd.torr <= torr) continue;
       const y = paVagen(s0, [a!.id, b!.id], q.nr, 'se'), p = SIM.packbehov(y.s, y.sl);
-      if (p?.ryms && p.vatten > 0) { x = y; pb = p; torr = vd.torr; }
+      if (p?.ryms && p.vatten > 0 && p.vatten < 2 * SIM.RESA.sackar) { x = y; pb = p; torr = vd.torr; } // säckarna räcker (sackarFor når inte taket RESA.sackar per resenär)
     }
     const kropp = SIM.kroppensMat(a!, s0.now);
     x!.sl.pack = { brod: pb!.mat, vattensack: pb!.vatten };
