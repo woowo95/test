@@ -55,11 +55,12 @@ SCENARIER.framlaggare = {
       const forslag = (p: Person) => pabudLista(s, p).filter(f => f.fr.d.k === 'forrad' && typeof f.fr.d.matlager === 'number');
       const fv = forslag(forv), an = (() => { d.asikt = () => 0.6; const x = forslag(annan); d.asikt = (_b, p) => p.id === forv.id ? 0.6 : 0; return x; })();
       // det andra som någon vill lägga fram tas inte upp i det här provet
-      for (const p of SIM.framlaggare(s)) for (const r of SIM.TAS_UPP) for (const f of r.lista(s, p)) if (f.fr.fram !== forv.id || f.fr.f !== 'pabud') st.nedrostat![f.fr.f + ':' + JSON.stringify(f.fr.d)] = s.now + 99 * SIM.DAY;
+      const andra = () => { for (const p of SIM.framlaggare(s)) for (const r of SIM.TAS_UPP) for (const f of r.lista(s, p)) if (f.fr.fram !== forv.id || f.fr.f !== 'pabud' || f.fr.d.k !== 'forrad') st.nedrostat![f.fr.f + ':' + JSON.stringify(f.fr.d)] = s.now + 99 * SIM.DAY; };
+      andra();
       const steg = fv[0]?.fr.d.matlager;
       const kv1 = SIM.tasUppKvall(s), o1 = st.roster?.at(-1);
       const nej = !!o1 && o1.f === 'pabud' && !o1.gick;
-      s.now += SIM.DAY;
+      s.now += SIM.DAY; andra(); // också det som någon vill lägga fram nästa kväll (förvaltarens ransonering när maten minskat)
       const fore = st.roster?.length ?? 0, kv2 = SIM.tasUppKvall(s), igen = (st.roster?.length ?? 0) > fore && st.roster!.at(-1)!.namn === o1?.namn;
       // utan förvaltare får hen inte längre lägga fram Förråden
       delete st.ministrar.forvaltare;
