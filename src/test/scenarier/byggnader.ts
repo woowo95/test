@@ -11,7 +11,7 @@ import { iSangen } from '../../ui/stalle';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
+import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
 
 SCENARIER.byggnader = {
   text: 'Varje sorts byggnad är en rad i ett register med behov och vikt. Byn bygger för det mest akuta behovet, faror först: den som saknar tak över huvudet får en sovsal',
@@ -253,8 +253,9 @@ SCENARIER.agandet = {
     const halvOk = farBygga(s, h, a) && !farBygga(s, h, ute) && !!spotA && roomAt(s, Math.floor(spotA.x), Math.floor(spotA.y))?.hus === h.id && (!spotU || roomAt(s, Math.floor(spotU.x), Math.floor(spotU.y))?.hus !== h.id);
     s.stationer = s.stationer!.filter(t => t !== halv); SIM.touch(s);
     const egetHus = !!h.klar && h.ag === a.id;
-    // familjens bäddar i sovsalen bärs hem eller lämnas
+    // familjens bäddar i sovsalen bärs hem eller lämnas (av en bybo, steg 16.1.159)
     for (let i = 0; i < 3; i++) stepStationer(s);
+    flyttaKlart(s);
     const famBaddar = baddar().filter(t => fam.some(q => q.id === t.ag)), hemma = famBaddar.every(iH);
     const famFore = agare.filter(x => fam.some(q => q.id === x)).length;
     const bar = s.stat?.baddBuren ?? 0, lamnade = s.stat?.baddLamnad ?? 0; // (byns statistik, aldrig loggen)
@@ -272,6 +273,7 @@ SCENARIER.agandet = {
     // huset byter ägare (som när det köps eller ärvs av någon utanför familjen): familjens bäddar flyttas ut eller tas isär
     h.ag = ute.id; SIM.touch(s);
     for (let i = 0; i < 3; i++) stepStationer(s);
+    flyttaKlart(s);
     const nyFam = familjOf(s, ute.id), kvar = stationerOf(s).filter(t => iH(t) && t.ag !== undefined && !nyFam.some(q => q.id === t.ag));
     const bankKvar = iHuset && stationerOf(s).some(t => t.id === bank.id && iH(t)), egenUt = !stationerOf(s).some(t => t.id === egenB.id && iH(t));
     const enPer = new Set(baddar().map(t => t.ag).filter(x => x !== undefined)).size === baddar().filter(t => t.ag !== undefined).length;
@@ -1523,6 +1525,8 @@ SCENARIER.scenflytt = {
     delete s.fram;
     const virke = amountOf(s, 'plankor'); // scenens golv är plankor (steg 10.2.90)
     SIM.stepStationer(s);
+    flyttaKlart(s); // en bybo plockar isär den (steg 16.1.159)
+    h.fn = 'samling'; h.rumFn = undefined; SIM.touch(s); // (under arbetet kan byn ha gjort den tomma salen till en sovsal)
     const riven = !s.stationer.includes(sc), tillbaka = amountOf(s, 'plankor') - virke, ska = Math.floor(SIM.RECEPT.scen.av.plankor! * SIM.HUS.rivTillbaka);
     const plats = SIM.stationSite(s, 'scen');
     const ny = plats && !!SIM.roomAt(s, plats.x, plats.y);
@@ -2743,7 +2747,7 @@ SCENARIER.rivforhus = {
     const h = SIM.housesOf(b).find(q => q.klar)!, st: SIM.Station = { id: b.nextStation = (b.nextStation ?? 0) + 1, k: 'slaktbank', x: h.x + h.w, y: h.y + 1, kvar: 0 };
     (b.stationer ??= []).push(st); SIM.touch(b);
     const f = SIM.BYGGATGARDER.byggaUt.foresla(b, { fn: SIM.fnId(h) as SIM.Fn, a: { v: 1, plats: 0, hus: h.id }, sc: 0 }, () => true).find(q => q.x === h.x && q.y === h.y && q.w > h.w && q.h === h.h);
-    if (f) SIM.byggUt(b, f, SIM.living(b)[0], false);
+    if (f) { SIM.byggUt(b, f, SIM.living(b)[0], false); SIM.stepStationer(b); flyttaKlart(b); } // bygget väntar tills en bybo plockat isär stationen (steg 16.1.159)
     const utRiven = !!f && !SIM.stationerOf(b).some(q => q.id === st.id);
     return [
       [`ett hus som byggs ut över en station ute river den också (${f ? utRiven ? 'riven' : 'står kvar' : 'ingen utbyggnad österut'})`, utRiven],

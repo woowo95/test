@@ -179,6 +179,18 @@ export function byggKlart(s: State, h0?: SIM.Hus) {
   s.stubbar = s.stubbar?.filter(k => !(k.x >= h.x && k.y >= h.y && k.x < h.x + h.w && k.y < h.y + h.h)); SIM.touch(s);
   return h;
 }
+// möblerna som fått ett mål (t.flytt eller t.isar, steg 16.1.159) bärs eller plockas isär av en bybo, ett mål i taget, som
+// projektet flytta ger uppgiften; de andra bybornas bärande avbryts, så att det blir gjort av den som fick uppgiften
+export function flyttaKlart(s: State, mest = 10) {
+  for (let n = 0; n < mest; n++) {
+    const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && SIM.flyttJobb(s, q));
+    const u = p && SIM.PROJEKT.flytta.uppgift(s, p);
+    if (!p || !u) return;
+    const t = SIM.stationerOf(s).find(q => q.id === u.ref);
+    p.task = { act: u.act, phase: 'go', tx: u.spot!.x, ty: u.spot!.y, until: s.now + SIM.HOUR, arbTid: (u.min ?? 2) * SIM.MIN, carry: 0, why: u.text, ref: u.ref } as SIM.Task;
+    korTills(s, () => !s.people.some(q => q.task?.ref === u.ref || (t && q.task?.station === t)), 2 * 3600, () => { for (const q of living(s)) if (q !== p && (q.task?.act === 'baraStation' || q.task?.act === 'taIsar')) q.task = undefined; });
+  }
+}
 // ett färdigt hus för det mest akuta behovet (oftast en sovsal), utan att någon lär sig bygga
 export function medHus(s: State) {
   const tek = s.people.map(p => p.tek && { ...p.tek });
