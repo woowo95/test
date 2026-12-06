@@ -283,7 +283,9 @@ export function canLight(s: State, p?: Person, f = s.fire) {
   if (!ig) return false;
   const pinnar = has('grenar') >= ig.sticks; // annars ersätter kol grenarna
   const naver = has('naver') >= 1, talja = !naver && kanTalja(s) && has('ved') >= 1; // nävern täljs ur en ved som annars hade brunnit
-  return (!!f.ring || has('sten') >= ELD.ring) && (naver || talja || has('torrgras') >= ig.grass) && (pinnar || has('kol') >= 1) && (p ? fuelFor(s, p) : fuelStock(s)) - (pinnar ? ig.sticks * GREN : 0) - (talja && !(has('torrgras') >= ig.grass) ? 1 : 0) >= ELD.tandVedMin;
+  // bränslet räknas som resten av tändningen, med det hen kan få (getable), som när det hämtas (tandHamtas): annars bär hen dit
+  // grenar som sedan inte räknas och går efter mer, om och om igen (granskaren efter 16.3)
+  return (!!f.ring || has('sten') >= ELD.ring) && (naver || talja || has('torrgras') >= ig.grass) && (pinnar || has('kol') >= 1) && (p ? has('ved') + has('grenar') * GREN + (has('torv') + has('blottorv')) * TORV.varde : fuelStock(s)) - (pinnar ? ig.sticks * GREN : 0) - (talja && !(has('torrgras') >= ig.grass) ? 1 : 0) >= ELD.tandVedMin;
 }
 // det som bärs till elden som ska tändas (HAMTAS, hamtning.ts, steg 11.1.75): tändmaterialet till ELD.hamtaForsok försök,
 // bränslet som läggs i och stenarna till ringen. Med en brand från en eld som brinner bara grenen som tänds där
