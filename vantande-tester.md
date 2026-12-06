@@ -23,19 +23,15 @@
 
 ## Före v548 (system 16.1 och 16.3): röda scenarier
 
-Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.16 och 16.3.25. 16.3.9, 16.3.10 och 16.3.26 väntar på Björns svar om 16.3.9: delar långhuset köket?
+Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.9, 16.3.16 och 16.3.25. 16.3.10 och 16.3.26 väntar på att 16.3.9 är grön.
+
+Byggt efter Björns svar men inte testat lokalt (commits b945460a och fea87c8e och de före dem). Kör en gång på den senaste committen:
+- Scenarierna: radkunskap, radglomska, radglomska2, radbar, flodslinga, floder, nattsomn, barnnatt, letaresa, matslut, stallafram, personlogg, matval, kalender, hjalpavstand, stridrorelse, overtal, stenfot, fiskespjut, redskap, sjo, fiskbyte, mattimme, foretagshus, nyttrum, hemmen och kokrum.
+- Dessutom `npm run likhet` (fisket och flytten ändrar arbetet), `npm run varldgranska`, radmatt och radregler, radhandel och fas 15:s resescenarier.
+- fiskespjut: förut täljdes 26 spjut men ingen fiskade. Se om fisket väljs nu när redskapets värde räknas ur napp och fäste (redskapGer i mattimme.ts).
+- foretagshus (v548i, Björns svar: större hus i testbyn): inte rättat än. Testbyns små hus kan inte byggas ut; leta felet när scenariot körs.
 
 Kvar röda, och varför:
-- **Behöver Björns beslut (frågekorten v548a–v548j på sidan Frågor och val):**
-  - Fisket väljs aldrig: MATTIMME.fiske 0,5 mot samla 15 portioner i timmen. Det gäller fiskespjut, redskap, sjo och fiskbyte.
-  - stenfot: en stenvägg ger alltid mer per sten än stenfoten, så stenfoten väljs aldrig. Texten i 16.3.16 säger emot talen.
-  - matval: den hungrige tar den färska fisken före den nästan ruttna när båda ligger lika bra (MATVAL.forst).
-  - hjalpavstand: hjälparen pendlar när vänner och fiender står om varandra. Var står hen "bakom vännerna"? stridrorelse och overtal kan hänga ihop med samma sak.
-  - personlogg: en rad för varje match man spelar eller ser (16.1.138).
-  - kalender: en by på fem kan tömmas på två dygn genom en död, en som flyttar och en resa.
-  - stallafram: testet räknar en tur som avbryts för en kund som misslyckad.
-  - letaresa och kanske matslut: hungern räknas på en långsammare takt än resten av valet (letaVal i resa.ts, sedan 16.1.62).
-  - foretagshus: testbyns små hus kan inte byggas ut.
 - **Efter vilken commit de blev röda:**
   - fackelmal: ingen sätter upp en fackla medan det är mörkt.
   - egendom: d5082199, något läcker mellan byarna i scenariot.
