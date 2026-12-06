@@ -8,7 +8,7 @@
 import type { Fn } from './byggnader';
 import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
-import { bitsOf, housesOf, Hus, MATERIAL, type Rek, rekNara, setRek } from './byggnad';
+import { bitsOf, housesOf, Hus, iHusRek, MATERIAL, type Rek, rekNara, setRek } from './byggnad';
 import { count } from './folk';
 import { lasRad, radNr, RADTAL_IDS } from './radtal';
 import { State, useMap } from './typer';
@@ -28,14 +28,14 @@ export interface VacktMinne {
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den
 }
-// minnesbilden ur byn: de färdiga husen, gravarna och de heliga platserna som inte vanhelgats
+// minnesbilden ur byn: de färdiga husen (en utbyggnad som inte är klar är inget färdigt hus: bara husets egna väggar minns), gravarna och de heliga platserna som inte vanhelgats
 export function minnesbild(b: State): VacktMinne {
   const delar = bitsOf(b);
   return {
     t: b.now,
     hus: housesOf(b).filter(h => h.klar !== undefined && h.flyttas === undefined).map(h => ({
       ...(h.fn ? { fn: h.fn } : {}), namn: h.namn, x: h.x, y: h.y, w: h.w, h: h.h, rek: h.rek.map(r => ({ ...r })), ...(h.rumFn ? { rumFn: { ...h.rumFn } } : {}),
-      vaggar: delar.filter(q => q.hus === h.id).map(q => (q.dorr ? [q.x, q.y, q.m, q.dorr] : [q.x, q.y, q.m]) as [number, number, string, string?]),
+      vaggar: delar.filter(q => q.hus === h.id && iHusRek(h, q.x, q.y)).map(q => (q.dorr ? [q.x, q.y, q.m, q.dorr] : [q.x, q.y, q.m]) as [number, number, string, string?]),
     })),
     gravar: (b.gravar ?? []).map(g => ({ x: g.x, y: g.y, t: g.t, namn: g.namn, stil: g.stil })),
     heliga: (b.heliga ?? []).filter(q => !q.skandad).map(q => ({ x: q.x, y: q.y, k: q.k, t: q.t, om: q.om })),
