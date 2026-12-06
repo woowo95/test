@@ -807,7 +807,7 @@ export function stepOdling(s: State, dt = 3600) {
 export const VILDA = {
   vildrova: { groda: 'rovor', mat: 'rotter' }, // små rötter
   arter: { groda: 'arter', mat: 'arter' }, // ärtor
-  vildlok: { groda: 'lok', mat: 'lok' },
+  vildlok: { groda: 'lok', mat: 'lok', mat_: true }, // löken är mat (Smak) och plockas också efter matbristen, som nötterna
   hassel: { groda: 'hassel', mat: 'notter', mat_: true }, // den vilda hasseln (steg 9.7.14): nötterna är mat och plockas när byn behöver mat (steg 10.2.43), och kan också sättas // löken (steg 9.6.20): lökarna som sparas sätts på fältet
 } satisfies Record<string, { groda: GrodaSlag; mat: string; mat_?: true }>;
 const VILDA_IDS = Object.keys(VILDA) as (keyof typeof VILDA)[];

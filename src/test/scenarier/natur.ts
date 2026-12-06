@@ -1663,7 +1663,7 @@ SCENARIER.odling = {
     const fattas = summa(SIM.froFynd(s, p, tk, 600), ['rovfron', 'artfron']) > 0;
     for (const k of sorter) setAmount(s, k, SIM.utsade(s, k));
     p.tek = {};
-    const vild0 = s.stat?.vildgrodor ?? 0, nog = Object.keys(SIM.froFynd(s, p, tk, 3600)).length, raknat = (s.stat?.vildgrodor ?? 0) > vild0, tankt = (p.tek?.odling ?? 0) > 0;
+    const vild0 = s.stat?.vildgrodor ?? 0, nog = Object.keys(SIM.froFynd(s, p, tk, 3600)).filter(k => k !== 'lok' && k !== 'notter').length /* maten (löken och nötterna) tas efter matbristen */, raknat = (s.stat?.vildgrodor ?? 0) > vild0, tankt = (p.tek?.odling ?? 0) > 0;
     // tekniken: vanligt samlande ger ingen tanke på odling, bara plockandet, och ju fler frön byn plockat, desto fortare
     const tek = SIM.TEK.odling, tank = (stat: number, plocka: boolean) => {
       const t = createState(7, START), q = living(t).find(r => ageOf(r, t.now) >= 18)!;
