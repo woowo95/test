@@ -109,6 +109,7 @@ import { vaktSteg } from './vakt';
 import { JAKT, jaktBar, jaktFallt, jaktForsok, jaktKlar } from './jakt';
 import { NARINGBAL, bristSteg, frysFaktor, naringSjunker, skorbjugg, trottFaktor, type NaringVillkor } from './naring';
 import { stepByggnader } from './byggnader';
+import { forradsRummen } from './forradsrum';
 import { BYN, sumOf } from './egendom';
 import { vaggRensa, husKlart, avail, takeForHouse, bitFri, buildJob, finishDorr, needOf, bitItem, klinas, noteKom, siteOf, wearBuild, workOn } from './bygg';
 import { Bit, MATERIAL, bitAt, bitsOf, husById, bitById, blocked, freeNear, gridOf, roomAt, roofed, shelterOf } from './byggnad';
@@ -619,6 +620,7 @@ export const TAKTER: Takt[] = [
   { namn: 'seden andlig', sek: 3600, fn: s => { andligTimme(s); } }, // seden Världslig – Andlig låses upp (kyrka.ts)
   { namn: 'wearBuild', sek: 21600, fn: (s, dt, c) => { wearBuild(s, dt / HOUR_S, c.ai); } },
   { namn: 'stepByggnader', sek: 3600, fn: s => { stepByggnader(s); } },
+  { namn: 'förrådsrummen', sek: 3600, fn: s => { forradsRummen(s); } }, // förrådsrummets lagerplats och lista (forradsrum.ts, steg 16.3.26)
   { namn: 'husKlaraTimme', sek: 3600, fn: s => { husKlaraTimme(s); } },
   { namn: 'stepMjardar', sek: 3600, fn: (s, dt) => { stepMjardar(s, dt); } },
   { namn: 'stepNaken', sek: 3600, fn: s => { stepNaken(s); } },

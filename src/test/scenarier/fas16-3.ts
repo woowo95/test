@@ -2,6 +2,7 @@
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { findPath } from '../../sim/vag';
+import { foretagBy } from './fas14';
 import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy } from './hjalp';
 
 const { living, ageOf, ALDER } = SIM;
@@ -809,6 +810,35 @@ SCENARIER.vagnytta = {
       [`med lite nytta föreslås ingen väg (${fLite ? 'förslag' : 'inget'})`, !fLite],
       [`rutorna med mest nytta kommer först (${forsta.toFixed(0)} sekunder per dygn, mest bland de andra ${Math.max(0, ...utan).toFixed(0)})`, forstMest],
       [`utan virke i förrådet är kostnaden högre (${kostUtan.toFixed(1)}) än med (${kostMed.toFixed(1)})`, kostUtan > kostMed && kostMed > 0],
+    ];
+  },
+};
+
+SCENARIER.forradsrum = {
+  lang: true,
+  text: 'Steg 16.3.26: Förrådsrummet. Ett företag (en servering, där maten den säljer ligger i byns lager och hämtas ofta) får ett förslag om ett förrådsrum i huset, bakom en mellanvägg eller som en flygel; samma hus utan förbrukning får inget, för rummet sparar mindre väg än det kostar. När väggen är byggd har rummet en lagerplats med husets id och företagets varor och en skylt med företagets symbol, och varorna bärs dit',
+  kor: () => {
+    const { s, f, h } = foretagBy(['servering']);
+    f.hus = h.id;
+    const okAt = SIM.byggbart(s).okAt, fors = () => SIM.BYGGATGARDER.forradRumA.foresla(s, forbB, okAt).filter(q => q.hus === h);
+    const l = SIM.husetsSaker(s, h)!, k = l.bara.find(q => SIM.husetsHogar(s, h, l).some(a => a.k === q))!;
+    s.forbruk = {};
+    const utan = fors().length;
+    s.forbruk = { [k]: 300 }; // maten hämtas ofta: hundra om dagen, räknat över förbrukningens tre dygn
+    const med = fors(), v = med.filter(q => !q.oppnas.length).sort((a, c) => a.kostnad - c.kostnad)[0];
+    if (v) byggVaggen(s, h, v);
+    SIM.forradsRummen(s);
+    const z = SIM.zonesOf(s).find(q => q.rum && q.hus === h.id), sk = z && SIM.lagerSkylt(s, z);
+    const iRum = () => z ? SIM.pilesOf(s).filter(a => a.k === k && a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h).reduce((n, a) => n + a.n, 0) : 0;
+    const fore = iRum();
+    kor(s, 12);
+    const efter = iRum();
+    return [
+      [`utan förbrukning inget förslag (${utan})`, utan === 0],
+      [`med förbrukning ett förslag (${med.map(q => `${q.oppnas.length ? 'flygel' : 'mellanvägg'} för ${q.kostnad.toFixed(0)}`).join(', ')})`, med.length > 0 && !!v],
+      [`rummet har en lagerplats med varorna (${z?.bara?.join(', ') ?? 'ingen'})`, !!z?.bara?.includes(k)],
+      [`skylten har företagets symbol (${sk?.ikon ?? 'ingen'})`, sk?.ikon === SIM.VERKSAMHETER.servering.sym],
+      [`varorna bärs dit (${fore} → ${efter} ${k})`, efter > fore],
     ];
   },
 };

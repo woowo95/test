@@ -174,6 +174,7 @@ export * from './sim/bygg';
 export * from './sim/byggnader';
 export * from './sim/rum';
 export * from './sim/byggplan';
+export * from './sim/forradsrum';
 export * from './sim/fisk';
 export * from './sim/stationseld';
 export * from './sim/tillverka';

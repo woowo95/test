@@ -27,6 +27,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | `rum.ts` | Rummens taggar (`RUMSTYPER`) och finhet. |
 | `projekt.ts`, `forradsmal.ts` | Byns projekt (värde och brist) och förrådsmålen. |
 | `lager.ts`, `agande.ts`, `behov.ts` | Stackar och lagerplatser, ting och ägare, behovsstegen. |
+| `forradsrum.ts` | Förrådsrummet i ett hus: det som hör till huset (`husetsSaker`), rummets lagerplats varje timme (`forradsRummen`) och vägen det sparar (`forradSparat`), som byggplanens `forradRumA` väger. |
 | `varde.ts` | Grundvärdet och rikedomen. |
 | `folk.ts` | Personerna, ålder, `log`, `count` och byns statistik. |
 | `halsa.ts` | Kroppen, skadorna och vården (`KROPPSDELAR`, `SKADOR`, `VARD`). |

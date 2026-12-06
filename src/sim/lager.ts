@@ -128,6 +128,11 @@ export const lagerSortAv = (k: string): LagerSort => SORT_AV.get(k) ?? (isFood(k
 // skylten (steg 16.1.170, Sorteringen i förrådet: Skylten): en lagerplats eller ett förrådshus med en sort får en skylt med sortens
 // symbol, i hörnet närmast byns mitt eller, i ett förrådshus, på rutan innanför dörren. Den ritas av gränssnittet och tar ingen plats
 export function lagerSkylt(s: State, z: Zone): { ikon: string; x: number; y: number; text: string } | undefined {
+  if (z.rum) { // förrådsrummet (steg 16.3.26): husets symbol på rutan närmast rummets öppning
+    const o = bitsOf(s).filter(b => b.hus === z.hus && b.k === 'oppning' && b.x >= z.x - 1 && b.x <= z.x + z.w && b.y >= z.y - 1 && b.y <= z.y + z.h)[0], mal = o ?? { x: z.x, y: z.y };
+    const r = Array.from({ length: z.w * z.h }, (_, i) => ({ x: z.x + i % z.w, y: z.y + Math.floor(i / z.w) })).reduce((a, b) => Math.hypot(b.x - mal.x, b.y - mal.y) < Math.hypot(a.x - mal.x, a.y - mal.y) ? b : a);
+    return { ikon: z.ikon ?? '📦', x: r.x, y: r.y, text: `${z.namn ?? 'Förrådet'}: det som hör till huset` };
+  }
   if (!z.slag) return undefined;
   const d = LAGERSORT[z.slag], dorr = z.hus !== undefined ? bitsOf(s).find(b => b.hus === z.hus && b.k === 'oppning') : undefined;
   const mal = dorr ?? omrade(s).mitt;
@@ -135,7 +140,7 @@ export function lagerSkylt(s: State, z: Zone): { ikon: string; x: number; y: num
   const r = hor.reduce((a, b) => Math.hypot(b.x - mal.x, b.y - mal.y) < Math.hypot(a.x - mal.x, a.y - mal.y) ? b : a);
   return { ikon: d.ikon, x: r.x, y: r.y, text: `${z.namn ?? d.namn}: ${d.om}` };
 }
-export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean; bara?: string[]; stn?: number; helTom?: number } // helTom: sedan när lagerplatsen ute stått helt tom (steg 16.1.173) // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
+export interface Zone { x: number; y: number; w: number; h: number; namn?: string; slag?: LagerSort; sortTom?: number; prio?: number; hus?: number; tom?: number; rojs?: boolean; bara?: string[]; stn?: number; helTom?: number; rum?: 1; ag?: number; ikon?: string } // rum: förrådsrummet i ett hus (forradsrum.ts, steg 16.3.26), ag: familjens förrådsrum (bara familjens saker, hemSpot), ikon: husets symbol på skylten // helTom: sedan när lagerplatsen ute stått helt tom (steg 16.1.173) // tom: sedan när lagerplatsen stått halvtom (tidyStore); rojs: lagd i skogen, träden fälls (steg 3.6.9)
 // dold: det som ligger gömt i stacken (giftig svamp bland svampen, saker.ts: i)
 interface Stack { k: string; n: number; c: number; x: number; y: number; blot?: 1; vat?: number; tork?: number; ag?: Del; dold?: number; gor?: string; klar?: number; id?: number; q?: number } // gor = vad ett påbörjat redskap ska bli (paborjat.ts), klar = hur mycket av det som är gjort, id = tinget när stacken är ett redskap, q = dess kvalitet
 // en stack som den visas: out = utanför lagerplatserna, stored = hör till byns förråd (i lagret eller precis bredvid)
@@ -715,7 +720,7 @@ function zoneSpot(s: State, k: string, minPrio = -Infinity, occ = occupancy(s), 
     const z = zonesOf(s)[zoneAt(s, t.x, t.y)], hird = !z && !!stationDef(t.k)?.hird && isKlar(t);
     if ((z || hird) && forvarAt(s, t.x, t.y)?.bara?.includes(k) && (hird || allows(z!, k)) && roomIn(s, occ, t.x, t.y, k)) return { x: t.x, y: t.y };
   }
-  const zs = zonesOf(s).filter(z => allows(z, k)).map(z => ({ z, v: zonVarde(s, z, k) })).filter(q => q.v > minPrio).sort((a, b) => b.v - a.v).map(q => q.z);
+  const zs = zonesOf(s).filter(z => z.ag === undefined && allows(z, k)).map(z => ({ z, v: zonVarde(s, z, k) })).filter(q => q.v > minPrio).sort((a, b) => b.v - a.v).map(q => q.z); // familjens förrådsrum tar bara familjens saker (hemSpot)
   for (const z of zs) {
     let empty: { x: number; y: number } | undefined, bast = -Infinity;
     const poang = ordning(s, z, k, occ);
@@ -749,6 +754,19 @@ function hemSpot(s: State, k: string, ag: Del, n: number, occ: Occ) {
   const fam = agarFamilj(s, ag, n);
   if (!fam) return undefined;
   for (const t of hemForvar(s, fam)) if (roomIn(s, occ, t.x, t.y, k)) return { x: t.x, y: t.y };
+  // familjens förrådsrum (steg 16.3.26): först en hög av samma slag med plats, sedan en tom ruta
+  for (const z of zonesOf(s)) {
+    if (z.ag === undefined || !fam.some(p => p.id === z.ag) || !allows(z, k)) continue;
+    let tom: { x: number; y: number } | undefined;
+    for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+      const a = occ.get(key(x, y));
+      if (a && stangd(s, a, x, y, k)) continue;
+      if (!roomIn(s, occ, x, y, k)) continue;
+      if (a) return { x, y };
+      tom ??= { x, y };
+    }
+    if (tom) return tom;
+  }
   return undefined;
 }
 const GRANNAR8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const; // grannrutorna, också på snedden
