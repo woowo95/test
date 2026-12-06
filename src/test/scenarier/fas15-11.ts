@@ -198,10 +198,16 @@ SCENARIER.gralflod = {
     // översvämningen: en flod på nästa ruta längs vägen
     // på en ruta där vägen svänger, så att det finns en grannruta att gå runt genom: där vägen går rakt snett finns ingen ruta
     // bredvid både den förra och nästa (flodVal), och en ny testby kan ha just en sådan bit först
-    const f = paVagen(s0, ids, mal), w = SIM.varldMark(f.s)!, r = SIM.vagenRutor(f.s, f.sl);
-    const nara = (a: number, b: number) => Math.max(Math.abs(a % w.w - b % w.w), Math.abs(Math.floor(a / w.w) - Math.floor(b / w.w))) <= 1;
-    const runt = (q: number) => [-1, 0, 1].some(dy => [-1, 0, 1].some(dx => (dx || dy) && nara(r[q]! + dy * w.w + dx, r[q - 1]!) && nara(r[q]! + dy * w.w + dx, r[q + 1]!)));
-    let j = 2; while (j < r.length - 2 && !runt(j) && !w.flod[r[j]!]) j++;
+    // (grannrutan att gå runt genom är ingen flod, och sällskapet står inte redan vid en flod), på vägen till den första grannen
+    // där det finns en sådan bit: vägen till den närmaste kan vara för kort
+    const flodBit = (m: number) => {
+      const f = paVagen(s0, ids, m), w = SIM.varldMark(f.s)!, r = SIM.vagenRutor(f.s, f.sl);
+      const nara = (a: number, b: number) => Math.max(Math.abs(a % w.w - b % w.w), Math.abs(Math.floor(a / w.w) - Math.floor(b / w.w))) <= 1;
+      const runt = (q: number) => [-1, 0, 1].some(dy => [-1, 0, 1].some(dx => { const i = r[q]! + dy * w.w + dx; return (dx || dy) && !w.flod[i] && nara(i, r[q - 1]!) && nara(i, r[q + 1]!); }));
+      let j = 2; while (j < r.length - 2 && (!runt(j) || w.flod[r[j - 1]!])) j++;
+      return j < r.length - 1 && runt(j) && !w.flod[r[j - 1]!] ? { f, w, r, j } : undefined;
+    };
+    const { f, w, r, j } = hb.grannar!.map(q => flodBit(q.nr)).find(q => !!q)!;
     f.sl.pos = j - 1; f.sl.ruta = r[j - 1]; w.flod[r[j]!] = 1;
     // en tid med regn och utan snö, och en torr tid utan snö
     const tider = [...Array(24 * 200).keys()].map(h => f.s.now + h * SIM.HOUR);
