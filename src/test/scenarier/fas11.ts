@@ -5631,7 +5631,7 @@ SCENARIER.aterbygge = {
         hus: SIM.housesOf(b).filter(h => h.klar !== undefined).map(h => `${h.x},${h.y},${h.w},${h.h}`).sort(),
         forrad: SIM.housesOf(b).filter(h => h.fn === 'forrad').length,
         falt: SIM.faltOf(b).map(f => `${f.x},${f.y},${f.w},${f.n}`).sort(), hagar: (b.hagar ?? []).map(h => `${h.x},${h.y},${h.w},${h.h}`),
-        lager: (b.lagren ?? []).filter(z => z.hus === undefined).map(z => `${z.x},${z.y},${z.w},${z.h}`).sort(), flyttat: b.stat?.lagerFlyttat ?? 0,
+        lager: (b.lagren ?? []).filter(z => !SIM.fastZon(z)).map(z => `${z.x},${z.y},${z.w},${z.h}`).sort(), flyttat: b.stat?.lagerFlyttat ?? 0, // byns lagerplatser ute: husets och stationens lager hör till dem (fastZon) och minns inte för sig
         gravar: (b.gravar ?? []).map(g => `${g.x},${g.y},${g.namn}`).sort(), namn: new Set(b.people.map(p => p.name)),
         agare: SIM.faltOf(b).filter(f => f.agare !== 0).every(f => { const p = b.people.find(q => q.id === f.agare); return !!p && SIM.knows(p, 'odling'); }),
         agda: SIM.faltOf(b).filter(f => f.agare !== 0).length,

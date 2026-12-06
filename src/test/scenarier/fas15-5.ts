@@ -56,6 +56,8 @@ SCENARIER.byggbehov = {
     const s = SIM.createState(8, START); klockan(s); byggare(s); tandEld(s); tandOchFlinta(s); SIM.setAmount(s, 'ved', 200); for (const k of ['torrgras', 'grenar', 'flinta', 'sten'] as const) SIM.setAmount(s, k, 60); SIM.setAmount(s, 'yxa', 6); SIM.setAmount(s, 'virke', 300); setMat(s, { torrkott: 400 }); for (const p of SIM.living(s)) SIM.put(s, 'torrkott', 60, { [p.id]: 60 }); SIM.stepBehov(s);
     for (const k in s.byggBehov ?? {}) s.byggBehov![k] -= 24 * SIM.HOUR;
     const saknar = SIM.homeless(s);
+    // byns saker har fått plats i lagret ute (som när de kommit in efter hand), så att det är byggandet som prövas och inte ett fullt lager
+    for (let i = 0; i < 40 && SIM.overflow(s).length; i++) if (!SIM.lagerStorre(s)) SIM.lagerNy(s);
     // ett annat bygge pågår för byn: ett förrådshus som inte är klart
     SIM.planBuild(s);
     const forst = SIM.housesOf(s).find(h => !h.klar);

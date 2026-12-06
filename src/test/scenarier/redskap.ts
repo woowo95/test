@@ -435,8 +435,8 @@ SCENARIER.sak = {
 };
 
 // ett sovhus och ett förrådshus för material (det första förrådshuset byggs när maten ruttnar och är för mat; här görs
-// det till ett för material, som när förrådet blivit fullt). Ger lagerplatsen under dess tak
-function materialForrad(v: State) {
+// det till ett för material, som när förrådet blivit fullt; sort ger en annan av lagrens sorter, LAGERSORT). Ger lagerplatsen under dess tak
+function materialForrad(v: State, sort: SIM.Zone['slag'] = 'material') {
   medHus(v);
   // förrådet fyller fler rutor än förrådshusen rymmer, så att nästa hus blir ett förrådshus (steg 10.2.67); sedan töms det igen
   const fyll = ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin'], forut = fyll.map(k => SIM.amountOf(v, k));
@@ -444,7 +444,7 @@ function materialForrad(v: State) {
   let h = medHus(v);
   for (let i = 0; i < 4 && h?.fn !== 'forrad'; i++) h = medHus(v); // ett familjehus kan komma före
   const z = SIM.zonesOf(v).find(q => q.hus === h?.id);
-  if (z) z.slag = 'material';
+  if (z) z.slag = sort;
   fyll.forEach((k, i) => SIM.setAmount(v, k, forut[i]));
   SIM.touch(v);
   return z;
@@ -534,7 +534,7 @@ SCENARIER.forvaring = {
 SCENARIER.bokhylla = {
   text: 'Steg 10.6.16: bokhyllan. Blad och böcker som ligger utan plats i lagret gör att byn vill ha en bokhylla, den byggs inne av 3 plankor, och där ställs blad och böcker före andra lager, men inget annat',
   kor: () => {
-    const s = createState(6, START); klockan(s); tandEld(s); materialForrad(s);
+    const s = createState(6, START); klockan(s); tandEld(s); materialForrad(s, 'redskap'); // böcker och blad hör till redskapen (lagerSortAv)
     for (const r of s.people) r.tek = { ...r.tek, hylla: 1 };
     setMat(s, { bar: 300 }); setAmount(s, 'ved', 40); setAmount(s, 'rep', 0);
     const fore = SIM.forvarBrist(s, 'bokhylla');
@@ -542,7 +542,9 @@ SCENARIER.bokhylla = {
     for (let n = 0; n < 2; n++) SIM.newTing(s, 'blad', 1, SIM.BYN);
     SIM.placeTools(s);
     const brist = SIM.forvarBrist(s, 'bokhylla');
-    setAmount(s, 'plankor', 3);
+    // böckerna och bladen ligger lösa i förrådshuset, så byn vill också ha redskapsställ (forvarBrist), och den tvinnar repet till dem:
+    // plankorna räcker till bokhyllan och ställen
+    setAmount(s, 'plankor', 10);
     const hyllan = () => SIM.stationerOf(s).find(t => t.k === 'bokhylla' && SIM.isKlar(t));
     let h = 0;
     while (!hyllan() && h < 300) { kor(s, 1); h++; }

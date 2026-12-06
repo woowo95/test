@@ -570,14 +570,16 @@ SCENARIER.lager = {
     // inget hus planeras under tiden, så att ingen lagerplats flyttas för ett hus (steg 8.1.15): byn kan komma på timmerhus inom de
     // 90 timmarna, och då ligger allt i de flyttade lagerplatserna utanför tills det burits in. Lagret växer och krymper som förut
     s.byggSok = { [SIM.ALLA_BYGGEN]: Infinity };
-    const start = zoneOf(s).w * zoneOf(s).h;
+    // lagret ute är alla lagerplatser utan tak: när det blir fullt växer en av dem eller så kommer en ny för sorten som saknar mest plats (steg 16.1.168)
+    const ute = () => zonesOf(s).filter(q => q.hus === undefined).reduce((a, q) => a + q.w * q.h, 0);
+    const start = ute();
     setFood(s, 230); setAmount(s, 'ved', 90); setAmount(s, 'grenar', 70); setAmount(s, 'flinta', 3); // mycket på en gång
     kor(s, 18);
     // när lagerplatsen krymper hamnar en stack ibland utanför en stund, och bärs in igen inom några timmar (också veden från
     // ett träd som fällts en bit bort, som i den glesare skogen sedan steg 5.1.4.1 kan ligga kvar vid stubben en stund)
     // väntan slutar när högst två stackar ligger ute (veden vid en stubbe), så att den inte löper in i nästa flytt för ett hus
     for (let i = 0; i < 72 && pilesOf(s).filter(p => p.out).length > 2; i++) kor(s, 1); // längre när en lagerplats flyttats för ett hus (steg 8.1.15)
-    const z = zoneOf(s), ps = pilesOf(s), stor = z.w * z.h;
+    const ps = pilesOf(s), stor = ute();
     const summaOk = Object.keys(STACK).filter(k => !SIM.isTool(k)).every(k => Math.abs(ps.filter(p => p.k === k && p.stored).reduce((a, p) => a + p.n, 0) - amountOf(s, k)) <= 1 + 1e-6); // det som ligger utanför är inte i förrådet än; en sak kan vara på väg till den nya lagerplatsen // ett redskap kan vara i bruk
     // bära: kör en stund med gående invånare och se hur mycket de bär hem
     const b = createState(8, START);
@@ -651,7 +653,7 @@ SCENARIER.lager = {
       [`färre bär in när byn svälter, men kylan dämpar inte bärandet (steg B.74; ${barSvalt} när maten är slut, ${barKall} i kylan, ${barMat} av 200 annars)`, barMat > 0 && barSvalt < barMat / 2 && barKall > barMat / 2],
       ['en död med en uppgift kvar låser inte en stack som ska bäras in (haulJob)', stackFri],
       ['... och inte elden (fetchFuel)', eldFri],
-      [`lagerplatsen växer när den blir full (${start} → ${stor} rutor, ${zonesOf(s).length} lagerplatser, ${ps.filter(p => p.out).length} av ${ps.length} stackar utanför)`, stor > start && ps.filter(p => p.out).length <= ps.length / 2],
+      [`lagret ute växer när det blir fullt (${start} → ${stor} rutor, ${zonesOf(s).length} lagerplatser, ${ps.filter(p => p.out).length} av ${ps.length} stackar utanför)`, stor > start && ps.filter(p => p.out).length <= ps.length / 2],
       ['ingen stack är större än sin storlek, och stackarna innehåller allt i förrådet', ps.every(p => p.n <= p.max + 1e-9) && summaOk],
       [`folk bär hem saker, aldrig mer än de orkar (${hem} steg på väg hem, ${fullt} med full börda, högst ${(maxKvot * 100).toFixed(0)} % av förmågan)`, hem > 50 && maxKvot <= 1.15],
       ['den som bär så mycket hen orkar går hem med bördan', gickHem],

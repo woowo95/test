@@ -187,7 +187,8 @@ SCENARIER.hovarde = {
     if (!h || SIM.hageVidVatten(b, h)) return [['en testby med får i en hage utan vatten', false]];
     for (const d of SIM.tamdjurOf(b)) { d.torst = 1; d.torstTim = 6; }
     const p0 = plats(b, 'vattenho'), spel0 = SIM.hoSpel(b);
-    SIM.setAmount(b, 'virke', Math.max(SIM.amountOf(b, 'virke'), 4));
+    // testbyn bygger hus som tar virket (Faars hus), så att virke finns över till hon också medan de byggs
+    SIM.setAmount(b, 'virke', Math.max(SIM.amountOf(b, 'virke'), 40));
     let tim = 0;
     for (; tim < 24 && !SIM.hoarOf(b).some(SIM.isKlar); tim++) kor(b, 1);
     // skäran
