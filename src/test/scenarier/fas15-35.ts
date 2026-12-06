@@ -3,7 +3,7 @@ import * as SIM from '../../sim';
 import { SCENARIER } from './hjalp';
 
 SCENARIER.radglomska = {
-  text: 'Steg 15.2.12: en by i världen tappar en teknik efter hur få som kan den (RAD.kunniga och RAD.tappa i rad.ts): en hög teknik som en eller två kan tappas, det hela byn kan nästan aldrig, och en teknik som en ny teknik samma dygn bygger på tappas aldrig',
+  text: 'Steg 15.2.12: en by i världen tappar en teknik efter hur få som kan den (RAD.kunniga och RAD.tappa i rad.ts): en hög teknik som en eller två kan tappas, och det hela byn kan nästan aldrig',
   kor: () => {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
     const a = vl.rader!.find(r => SIM.lever(vl, r) && r.sort === 'by')!;
@@ -22,7 +22,7 @@ SCENARIER.radglomska = {
 };
 
 SCENARIER.radglomska2 = {
-  text: 'Steg 15.2.12: en teknik som en ny teknik samma dygn bygger på tappas inte (radKunskap i rad.ts), också när byn tappar allt annat och kommer på allt som är öppet',
+  text: 'Steg 15.2.12 och 16.1.109: varje teknik kan tappas, också en som en annan teknik bygger på, och den som bygger på den finns kvar (radKunskap i rad.ts). Med chansen 1 tappar byn allt den kunde och behåller det den kom på samma dygn',
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,forhist.ar=0,rad.tappa=1,rad.troghet=0.000000001' },
   kor: () => {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
@@ -31,13 +31,13 @@ SCENARIER.radglomska2 = {
     let ny = 0, skyddad = 0, tappad = 0;
     for (let d = 0; d < 50; d++) {
       const r = { ...a, tal: { ...a.tal, folk: 1 }, tek: [bas] }; SIM.radKunskap(vl, r, 9000 + d);
-      if (r.tek.includes(t.id)) { ny++; if (r.tek.includes(bas)) skyddad++; }
+      if (r.tek.includes(t.id)) { ny++; if (!r.tek.includes(bas)) skyddad++; }
       const u = { ...a, tal: { ...a.tal, folk: 1 }, tek: SIM.TEKNIK.map(x => x.id) }; SIM.radKunskap(vl, u, 9000 + d);
-      if (u.tek.length < SIM.TEKNIK.length && u.tek.every(id => SIM.TEK[id].krav.every(k => u.tek.includes(k)))) tappad++;
+      if (u.tek.length === 0) tappad++;
     }
     return [
-      [`byn kommer på ${t.namn} (${ny} av 50 dygn) och behåller då alltid ${SIM.TEK[bas].namn} (${skyddad} av ${ny})`, ny === 50 && skyddad === ny],
-      [`med samma tal tappar en by som kan allt det som inget bygger på, och kan kraven för det som är kvar (${tappad} av 50 dygn)`, tappad === 50],
+      [`byn kommer på ${t.namn} (${ny} av 50 dygn) och tappar samma dygn ${SIM.TEK[bas].namn}, som den bygger på (${skyddad} av ${ny}), men ${t.namn} finns kvar`, ny === 50 && skyddad === ny],
+      [`med samma tal tappar en by som kan allt varje teknik, också det som annat bygger på (${tappad} av 50 dygn)`, tappad === 50],
     ];
   },
 };

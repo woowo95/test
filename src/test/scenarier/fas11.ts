@@ -1093,25 +1093,24 @@ SCENARIER.radkunskap = {
     m.tek = [...new Set([...krav, x.id])];
     const forsok = (rel: number) => { SIM.mots(vl, a.nr, m.nr); vl.rel![`${a.nr}>${m.nr}`] = rel; let ja = 0; for (let n = 0; n < 300; n++) { const r = { ...a, tal: { ...a.tal, folk: 20 }, tek: [...krav] }; SIM.radKunskap(vl, r, 100 + n); if (r.tek.includes(x.id)) ja++; } return ja; };
     const vanlig = forsok(40), ovanlig = forsok(-40);
-    // tappa: en liten by tappar det som inget bygger på, aldrig det som något annat bygger på
+    // tappa: en liten by tappar tekniker, också sådana som något annat bygger på, och det som bygger på dem finns kvar (16.1.109)
     const t = { ...b, tal: { ...b.tal, folk: 2 }, tek: [...krav] };
-    let aldrigBas = true, tappade = 0;
+    let basKvar = 0, tappade = 0;
     for (let n = 0; n < 60; n++) {
       const fore = [...t.tek]; SIM.radKunskap(vl, t, 1000 + n);
       const bort = fore.filter(id => !t.tek.includes(id)); tappade += bort.length;
-      if (bort.some(id => fore.some(o => SIM.TEK[o].krav.includes(id)))) aldrigBas = false;
+      basKvar += bort.filter(id => t.tek.some(o => SIM.TEK[o].krav.includes(id))).length;
     }
     // av sig själv: världen i tio dygn
     const fore = vl.rader!.filter(r => SIM.lever(vl, r)).reduce((n, r) => n + r.tek.length, 0);
     for (let h = 0; h < 10 * 24; h++) { s.now += 3600e3; SIM.varldSteg(s); }
     const efter = vl.rader!.filter(r => SIM.lever(vl, r)).reduce((n, r) => n + r.tek.length, 0);
-    const hela = vl.rader!.every(r => r.tek.every(id => SIM.TEK[id].krav.every(k => r.tek.includes(k))));
     return [
       [`en by kommer på tekniker efter nivåns mål: på 20 dygn ${stor.length} (${niva1} på nivå 1, ${hogre} på nivå 3 eller högre)`, niva1 >= 3 && stor.length > niva1 && ordning],
       [`en liten by kommer på färre (${liten.length} mot ${stor.length})`, liten.length < stor.length],
       [`en vänlig granne sprider tekniken ${x.namn} (${vanlig} av 300 dygn mot ${ovanlig} utan vänskap)`, vanlig > ovanlig * 1.5 && vanlig > 30],
-      [`en liten by tappar tekniker (${tappade} gånger på 60 dygn) men aldrig det som något annat bygger på`, tappade > 0 && aldrigBas],
-      [`världen på tio dygn: ${fore} → ${efter} tekniker, och varje by kan kraven för det den kan`, efter > fore && hela],
+      [`en liten by tappar tekniker (${tappade} gånger på 60 dygn), också sådana som något den kan bygger på (${basKvar} gånger), och det som bygger på dem finns kvar`, tappade > 0 && basKvar > 0],
+      [`världen på tio dygn: ${fore} → ${efter} tekniker, och kunskapen ändras`, efter !== fore],
     ];
   },
 };

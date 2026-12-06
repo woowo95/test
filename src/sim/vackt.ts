@@ -200,13 +200,15 @@ export function byggKunskap(b: State, r: VarldRad) {
   const folk = b.people, alder = new Map(folk.map(p => [p.id, ageOf(p, b.now)]));
   const vuxen = (p: Person) => clamp((alder.get(p.id)! - VACKT.lar) / (VACKT.larVuxen - VACKT.lar), 0, 1);
   const tekn = r.tek.filter(id => TEK[id]).sort((a, c) => TEK[a].niva - TEK[c].niva || (a < c ? -1 : 1));
+  const iByn = new Set(tekn);
   for (const id of tekn) {
+    const krav = TEK[id].krav.filter(k => iByn.has(k)); // det byn glömt som tekniken bygger på kan ingen (steg 16.1.109)
     const chans = VACKT.kunskap ** (TEK[id].niva - 1);
     let kan = 0;
-    for (const p of folk) if (rnd(b, 'vackt') < chans * vuxen(p) && TEK[id].krav.every(k => (p.tek?.[k] ?? 0) >= 1)) { (p.tek ??= {})[id] = 1; kan++; }
+    for (const p of folk) if (rnd(b, 'vackt') < chans * vuxen(p) && krav.every(k => (p.tek?.[k] ?? 0) >= 1)) { (p.tek ??= {})[id] = 1; kan++; }
     if (kan) continue;
     const vem = folk.filter(p => vuxen(p) >= 1).sort((a, c) => Object.keys(c.tek ?? {}).length - Object.keys(a.tek ?? {}).length || alder.get(c.id)! - alder.get(a.id)!)[0] ?? folk[0];
-    if (vem) { vem.tek ??= {}; for (const k of [...TEK[id].krav, id]) vem.tek[k] = 1; }
+    if (vem) { vem.tek ??= {}; for (const k of [...krav, id]) vem.tek[k] = 1; }
   }
   for (const p of folk) {
     const a = alder.get(p.id)!;

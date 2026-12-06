@@ -21,8 +21,9 @@
 // Kunskapen (steg 11.3.9) räknas en gång per dygn (ett år i spelet): varje öppen teknik (byn kan kraven) kommer byn på med
 // chansen ett delat med nivåns mål i testbyarna (TEKTAL.nivaDygn) gånger trögheten (RAD.troghet), mindre i en liten by
 // (folket mot RAD.kunskapFolk). En teknik som en by inom räckhåll kan sprids med RAD.sprid per dygn när byarna mött varandra
-// och är vänliga (relationen minst RAD.vanlig, byrel.ts), inom RAD.kontaktDygn. En teknik som ingen annan av byns tekniker bygger på
-// (också de som kom samma dygn) kan tappas, med en chans som följer hur få som kan den (steg 15.2.12): så många kan den som
+// och är vänliga (relationen minst RAD.vanlig, byrel.ts), inom RAD.kontaktDygn. Varje teknik byn kan kan tappas, också en som
+// andra tekniker bygger på; de som bygger på den finns kvar (steg 16.1.109), men det som kräver den kommer byn inte på förrän den
+// kommit tillbaka. Chansen följer hur få som kan den (steg 15.2.12): så många kan den som
 // folket gånger andelen för teknikens nivå (RAD.kunniga upphöjt till nivån över 2, minst en, mätt i testbyarna), och chansen per
 // dygn är RAD.tappa upphöjt till det antalet. En teknik som en eller två kan tappas lätt, en som hela byn kan nästan aldrig.
 //
@@ -86,7 +87,7 @@ export const RAD = balans('rad', {
   sprid: 0.2, // chansen per dygn att en teknik sprids från en vänlig by inom räckhåll ...
   kontaktDygn: 3, // ... så här många dygns gång bort (år i spelet) eller närmare
   vanlig: 15, // byarna är vänliga när relationen är minst så mycket
-  tappa: 0.05, // chansen per dygn att en by tappar en teknik som inget annat bygger på och som en enda kan, upphöjt till hur många som kan den ...
+  tappa: 0.05, // chansen per dygn att en by tappar en teknik som en enda kan, upphöjt till hur många som kan den ...
   kunniga: 0.35, // ... och så stor del av folket kan en teknik en nivå över 2 (nivå 1 och 2 kan alla), upphöjt till antalet nivåer över 2 (testbyarna) ...
   perPerson: 3, // ... när byn kan högst så många tekniker per invånare; kan den fler delas folket på dem, och färre kan var och en (steg 16.1.109)
   // tron (steg 11.3.11)
@@ -247,10 +248,10 @@ export function radKunskap(vl: Varlden, r: VarldRad, n: number) {
     if (varldSlump(vl, r.nr, n, K.ny + i) < liten / (nivaMal(t.niva) * RAD.troghet)) { ny.push(t.id); return; }
     vanner.forEach(m => { if (!ny.includes(t.id) && m.tek.includes(t.id) && varldSlump(vl, r.nr, n, K.sprid + i * 64 + (m.nr % 64)) < RAD.sprid) ny.push(t.id); });
   });
-  // tappade: det som ingen annan teknik byn kan, eller kom på i dag, bygger på, efter hur få som kan det
-  const bort = new Set<string>(), alla = [...r.tek, ...ny];
+  // tappade: varje teknik byn kan, efter hur få som kan den; det som bygger på den finns kvar
+  const bort = new Set<string>();
   if (r.tal.folk > 0) TEKNIK.forEach((t, i) => {
-    if (!kan.has(t.id) || alla.some(id => TEK[id]?.krav.includes(t.id))) return;
+    if (!kan.has(t.id)) return;
     if (varldSlump(vl, r.nr, n, K.tappa + i) < RAD.tappa ** kunniga(r.tal.folk, t.niva, kan.size)) bort.add(t.id);
   });
   if (!ny.length && !bort.size) return;
