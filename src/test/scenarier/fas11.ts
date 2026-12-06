@@ -2950,7 +2950,8 @@ SCENARIER.handelsresa = {
     const s = SIM.cloneState(testBy(30, naraGranne)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!;
     vl.bud = undefined; // inget bud väntar på att skickas (sändebudet vinner annars)
     vl.platser = vl.platser!.filter(q => !(SIM.RESMAL.hamta.mal as readonly string[]).includes(q.k)); // silvergruvan prövas i scenariot silvergruva
-    const a = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanGa(q))[0]!;
+    // a är inte den som handlar för byn (forByn): det a tror om priserna är inte byns pris hemma (handelsPris)
+    const a = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanGa(q) && q !== SIM.forByn(s))[0]!;
     a.pot.nyfikenhet = 15; a.pot.mod = 15;
     const byar = vl.platser!.filter(q => q.k === 'by' && q.nr !== hem.nr && q.by !== undefined && (SIM.radNr(vl, q.by)?.tal.folk ?? 0) > 0)
       .sort((x, y) => Math.hypot(x.x - hem.x, x.y - hem.y) - Math.hypot(y.x - hem.x, y.y - hem.y));
