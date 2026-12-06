@@ -1649,6 +1649,7 @@ SCENARIER.odling = {
     // ärtfrön och ärtor
     const p = living(s).find(q => ageOf(q, s.now) >= 18)!, plats = (i: number) => ({ act: 'samla', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5 } as unknown as SIM.Task);
     const tk = plats(rovI), summa = (ut: Record<string, number>, ks: string[]) => ks.reduce((a, k) => a + (ut[k] ?? 0), 0);
+    SIM.laggIn(s, 'rovfron', 1, p.id); // familjen har ett rovfrö: det är rovan den vill odla, så att byn saknar rovfrön (familjSort, utsädet per sort)
     const fore = fyndAt(s, 'vildrova', rovI), ut: Record<string, number> = {};
     for (let i = 0; i < 60; i++) for (const [k, n] of Object.entries(SIM.froFynd(s, p, tk, 60))) ut[k] = (ut[k] ?? 0) + n;
     const efter = fyndAt(s, 'vildrova', rovI), vild = s.stat?.vildgrodor ?? 0, fron = summa(ut, ['rovfron', 'artfron']) + (ut.lok ?? 0) / (1 + SIM.ODLING.vildMat), rot = ut.rotter ?? 0;
@@ -1680,7 +1681,7 @@ SCENARIER.odling = {
       [`en timmes samlande på en rik rovruta ger rovfrön (${(ut.rovfron ?? 0).toFixed(1)}) och tömmer platsen lite (${fore.toFixed(2)} → ${efter.toFixed(2)})`, (ut.rovfron ?? 0) > 0.5 && efter < fore],
       [`och lite mat: små rötter (${rot.toFixed(2)}), ${SIM.ODLING.vildMat} per frö`, rot > 0 && Math.abs(rot - (ut.rovfron ?? 0) * SIM.ODLING.vildMat) < 1e-9],
       [`på de vilda ärterna blir det ärtfrön (${(art.artfron ?? 0).toFixed(1)}) och ärtor (${(art.arter ?? 0).toFixed(2)})`, (art.artfron ?? 0) > (art.rovfron ?? 0) && (art.arter ?? 0) > 0],
-      [`byn räknar det som samlats av de vilda grödorna (${vild.toFixed(1)})`, Math.abs(vild - fron) < 1e-9],
+      [`byn räknar allt som plockats av de vilda grödorna, också det av sorterna som inte fattas och lämnas (${vild.toFixed(1)}, ${fron.toFixed(1)} togs med)`, vild >= fron - 1e-9 && fron > 0],
       [`byn plockar frön till ett minsta fält för var och en av familjerna (${fam}): med ${vill - 1} frön tar man fler, med ${vill} inga (${nog}), men plockandet räknas och ger tankar på odling`, fam > 0 && fattas && nog === 0 && raknat && tankt],
       ['fröna kan inte ätas', !SIM.isFood('rovfron') && !SIM.isFood('artfron')],
       [`Odling kommer man bara på när man ${tek && SIM.tillfalle(tek)?.nar}`, !!tek && !!SIM.tillfalle(tek) && !SIM.tidSatt(tek)],
