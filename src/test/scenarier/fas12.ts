@@ -195,7 +195,7 @@ SCENARIER.tillsyn = {
       SIM.branningKlar(s, p, { act: 'kola', phase: 'do', tx: t.x, ty: t.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task);
       if (!medTillsyn) for (const q of vuxna) q.tek!.kolmila = 0; // ingen kan se till milan
       const kol0 = SIM.amountOf(s, 'kol') + SIM.paMarken(s, 'kol');
-      kor(s, 6);
+      kor(s, 9); // till kl 18: milan är klar kl 13, och att tömma den är ett arbete som väntar på sin tur bland dagens (raden kolmila)
       return { kol: SIM.amountOf(s, 'kol') + SIM.paMarken(s, 'kol') - kol0, sedda: s.stat?.tillsyn_kolmila ?? 0, missade: s.stat?.tillsynMissad_kolmila ?? 0, kvar: !!SIM.branningarOf(s).length };
     };
     const med = kolning(true), utan = kolning(false);
