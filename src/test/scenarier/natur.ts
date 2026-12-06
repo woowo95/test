@@ -2512,8 +2512,10 @@ SCENARIER.arbete = {
     }
     const under3 = underText(tk);
     p.task = tk; p.hunger = 1; p.torst = 1; p.rest = 1; const x0 = p.x, y0 = p.y;
-    kor(s, 1.5);
-    const soker = s.stat?.jaktSoker ?? 0, gick = Math.hypot(p.x - x0, p.y - y0);
+    const leta3 = tk.leta; // uppgiften ändras medan hen letar
+    let gick = 0; // hur långt bort hen kom: jakten kan sluta och hen gå hem inom en och en halv timme
+    kor(s, 1.5, v => { const q = SIM.byId(v, p.id)!; gick = Math.max(gick, Math.hypot(q.x - x0, q.y - y0)); });
+    const soker = s.stat?.jaktSoker ?? 0;
     // toa: aldrig bredvid ett bord eller en bänk, och fiskrensaren står vid slaktbänken
     const b = cloneState(s0), bp = SIM.byId(b, p0.id)!, bord = medBank(b, 'bord'), bank = medBank(b, 'slaktbank');
     let vidBank = 0;
@@ -2536,7 +2538,7 @@ SCENARIER.arbete = {
     return [
       [`nära en kanin smyger jägaren (${r1}, ${underText(nara)})`, r1 === 0 && !!nara.jf && nara.leta === undefined && underText(nara) === 'smyger på byte'],
       [`ser hen en grupp längre bort går hen dit (${r2}, ${underText(bort)})`, gx >= 0 && r2 === -2 && bort.leta === 'grupp' && bort.phase === 'go' && underText(bort) === 'går mot hararna'],
-      [`ser hen ingen letar hen ${d3.toFixed(1)} rutor bort (${under3}), dit hen tror att det ger mest per tid (bara ${hogre} av ${alla} rutor ger mer än dubbelt så mycket)`, r3 === -2 && tk.leta === 'karta' && under3 === 'letar efter byte' && d3 >= JAKT.letaMin - 1 && d3 <= JAKT.letaMax + 1 && hogre < alla * 0.05],
+      [`ser hen ingen letar hen ${d3.toFixed(1)} rutor bort (${under3}), dit hen tror att det ger mest per tid (bara ${hogre} av ${alla} rutor ger mer än dubbelt så mycket)`, r3 === -2 && leta3 === 'karta' && under3 === 'letar efter byte' && d3 >= JAKT.letaMin - 1 && d3 <= JAKT.letaMax + 1 && hogre < alla * 0.05],
       [`... och fortsätter leta (${soker} gånger på 1,5 timmar, gick ${gick.toFixed(1)} rutor)`, soker >= 2 && gick >= JAKT.letaMin],
       [`ingen går avsides på toa bredvid ett bord eller en bänk (${vidBank} av 300)`, !!bord && vidBank === 0],
       [`fiskrensaren står vid slaktbänken (${langt} av 50 längre bort)`, langt === 0],
