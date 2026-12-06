@@ -34,6 +34,7 @@ SCENARIER.finhet = {
 };
 
 SCENARIER.stada = {
+  env: { BALANS: 'val.nattBesok=0' }, // ingen vän hälsar på medan hen städar (steg 16.1.141): scenariot prövar städningen
   text: 'Steg 14.1.2: den som bor i rummet städar det: rutan tar en halv minut, smutsen på den försvinner och hen går till nästa tills golvet är rent',
   kor: () => {
     const s = SIM.cloneState(testBy(25)), m = 60000;
