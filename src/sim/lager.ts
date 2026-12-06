@@ -8,7 +8,7 @@ import { groundOf } from './mark';
 import { FOREST, findPath, nasbara } from './vag';
 import { Ting, halvKlar, nTools, newTing, redskapSlitet, tingOf, ingenHar } from './agande';
 import { kvHaller } from './kvalitet';
-import { baraForvar, delarAv, forvarAt, isKlar, nastaAv, sittAt, stationAt, stationDef, stationRutor, stationerOf, tillbakaVid, vidRutaAr, vidStation } from './stationer';
+import { baraForvar, delarAv, forvarAt, framfor, isKlar, nastaAv, sittAt, stationAt, stationDef, stationRutor, stationerOf, tillbakaVid, vidRutaAr, vidStation } from './stationer';
 import { eldDef } from './stationseld';
 import { faltAt } from './odling';
 import { ruttSmuts } from './smuts';
@@ -624,11 +624,12 @@ export function ingetIElden(s: State) {
 
 // det som ligger i förrådet, per ruta: stackarna och sedan redskapen ts (det sista på en ruta gäller, som i things), och hur
 // många redskap som ligger på varje ruta (i ett ställ står flera, steg 2.3.6)
-type Occ = Map<number, Stack> & { redskap: Map<number, number>; eld: Set<number> };
+type Occ = Map<number, Stack> & { redskap: Map<number, number>; eld: Set<number>; fram: Set<number> };
 function occupancy(s: State, ts = tingOf(s)) {
   const m = new Map<number, Stack>() as Occ;
   m.redskap = new Map();
   m.eld = eldRutor(s); // i elden läggs inget (steg 12.1.153)
+  m.fram = new Set(stationerOf(s).filter(isKlar).flatMap(t => framfor(t)).filter(q => inMap(q.x, q.y)).map(q => key(q.x, q.y))); // där man står och arbetar vid en station läggs inget (framFri)
   const g = lagerRutor(s);
   for (const a of stacksOf(s)) if (lagradI(s, g, a.x, a.y)) { const i = key(a.x, a.y); if (!harNagot(a) && m.has(i)) continue; /* en tom stack tar inte platsen från det som ligger där */ m.set(i, a); if (isTool(a.k)) m.redskap.set(i, (m.redskap.get(i) ?? 0) + a.n); } // redskapen i ett ställ tar var sin plats
   // redskapen i en kista (vid) ligger bredvid högarna i den och tar inte deras plats (steg 16.1.174)
@@ -681,6 +682,7 @@ function roomIn(s: State, occ: Occ, x: number, y: number, k: string) {
   if (groundOf(s).trees[key(x, y)] >= FOREST && zonesOf(s).some(z => z.rojs && inZone(z, x, y))) return false; // ett träd i lagret i skogen fälls först (steg 3.6.9)
   if (stubbeOn(s, x, y)) return false; // på en stubbe läggs inget: den grävs bort först (skog.ts, steg 6.5.7)
   if (occ.eld.has(key(x, y))) return false; // i en eld, brasa eller härd läggs inget (steg 12.1.153)
+  if (occ.fram.has(key(x, y))) return false; // framför en station står den som arbetar där
   const a = occ.get(key(x, y)), f = forvarAt(s, x, y), st = stationAt(s, x, y);
   if (f?.redskap) return isTool(k) && (!f.bara || f.bara.includes(k)) && (!a || isTool(a.k)) && (occ.redskap.get(key(x, y)) ?? 0) < f.rymmer;
   if (st && stationDef(st.k)?.forvar?.redskap) return isTool(k) && !a && !!stationDef(st.k)!.forvar!.bara?.includes(k) === !!stationDef(st.k)!.forvar!.bara; // ett ställ som byggs: ett redskap, som på marken
