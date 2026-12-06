@@ -118,7 +118,7 @@ SCENARIER.notismallar = {
       n_dod: { namn: 'Bo', orsak: 'av svält', alder: '40 år gammal', efter: 'Ylva och två barn', grundare: true },
       n_ledare: { namn: 'Bo', titel: 'hövding', forre: 'Ask' },
       n_gast: { handlare: 'Vigge', hem: 'Ekby', natt: true, utr: 'kärran', full: 'full' },
-      n_hus: { namn: 'Bo', hus: 'stugan', klart: 'klar', sova: 'fyra' },
+      n_hus: { namn: 'Bo', hus: 'stugan', klart: 'klar', det: 'den', sova: 'fyra' },
       n_bynamn: { namn: 'Bostorp', slag: 'person', om: 'Bo' },
     };
     const kon = () => undefined, textLarm: string[] = [];
