@@ -70,7 +70,7 @@ SCENARIER.avbrott = {
       const s = SIM.createState(5, START); klockan(s, 23); tandEld(s); setMat(s, { torrkott: 100 });
       const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, e = SIM.eldPlats(s);
       Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5, hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, warm: 0.9, health: 1, torst: 0.9 });
-      p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 6 * SIM.HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' };
+      p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 6 * SIM.HOUR, carry: 0, dark: true, why: 'Håller vakt i natt', nod: 0 }; // passet valdes när inget behov var farligt (nod, steg 16.1.50)
       return { s, p };
     };
     // vakten med god törst står kvar, med farlig törst går hen och dricker
