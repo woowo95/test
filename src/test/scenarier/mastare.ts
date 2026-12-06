@@ -226,14 +226,14 @@ SCENARIER.larling = {
     if (olL) { olL.x = 50; olL.y = 50; const tb: Task = { act: 'brygga', phase: 'do', tx: 50, ty: 50, until: b.s.now + 8 * SIM.HOUR, carry: 0 }; olL.task = tb; while (!SIM.knows(olL, 'ol') && olTim < 300) { SIM.arbetaBredvid(b.s, olL, tb, 3600); olTim++; } }
     bl.skill.matlagning = 10; SIM.setAmount(b.s, 'korn', 20);
     const ingetForsok = SIM.forsokVal(b.s, bl)?.id !== 'ol';
-    // "går i lära" ger framsteg också i en teknik utanför hantverket, som snaran i jakten (fynd 298)
-    const j = experten(); const jm = j.p; jm.tek = { fangstbank: 1, rep: 1, snara: 1 };
-    const jl = vuxna(j.s).find(q => q !== jm)!; jl.tek = { fangstbank: 1, rep: 1 }; jl.lar = { av: jm.id, tek: 'snara' };
+    // "går i lära" ger framsteg också i en teknik utanför hantverket, som buren i jakten (fynd 298; snaran är nivå 2 sedan steg 16.2.3 och lärs utan mästare)
+    const j = experten(); const jm = j.p; jm.tek = { fangstbank: 1, rep: 1, snara: 1, bur: 1 };
+    const jl = vuxna(j.s).find(q => q !== jm)!; jl.tek = { fangstbank: 1, rep: 1, snara: 1 }; jl.lar = { av: jm.id, tek: 'bur' };
     const tj: Task = { act: 'lara', phase: 'do', tx: 50, ty: 50, until: j.s.now + 2 * SIM.HOUR, carry: 0 }; jl.task = tj;
     SIM.arbetaBredvid(j.s, jl, tj, 3600);
-    const snaraFram = jl.tek.snara ?? 0;
+    const snaraFram = jl.tek.bur ?? 0;
     return [
-      [`den som går i lära hos jägaren kommer framåt mot snaran (${snaraFram.toFixed(3)}, fynd 298)`, snaraFram > 0],
+      [`den som går i lära hos jägaren kommer framåt mot buren (${snaraFram.toFixed(3)}, fynd 298)`, snaraFram > 0],
       [`lärlingen ${olL?.name ?? '(ingen)'} lär sig brygga öl hos mästaren på ${olTim} timmar (fynd 277)`, olL?.lar === undefined && !!olL && SIM.knows(olL, 'ol') && olTim < 300],
       ['ingen prövar sig fram till ölet, som byn kommer på genom en händelse', ingetForsok],
       ['den som inte är lärling lär sig inte skinnfällen bredvid mästaren', utan],
