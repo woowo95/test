@@ -55,6 +55,7 @@ export const KROPP = balans('kropp', {
   trottNatt: 0.12, // ... och på natten
   latVila: 0.2, // så mycket högre är gränsen för den som är helt lat
   restVila: 0.19, // vila per timme när man vilar (0,09 före steg 11.1.72: sömnen i en bädd tar nu ungefär en åttondel av dygnet)
+  restLugn: 0.05, // ... när man sitter och gör något annat (samtal, berättelser, att lyssna, äta, handarbete): det vilar bara långsamt, och sängen vilar mycket bättre (steg 16.1.140)
   restArbete: -0.04, // ... när man arbetar hårt (-0,06 före steg 2.3.10)
   restVaken: -0.02, // ... annars (-0,03 före steg 2.3.10)
   gammalTrott: 1, gammalSpann: 20, // vilan sjunker så här mycket fortare för den gamla: noll vid ALDER.trottGammal och hela efter gammalSpann år till (steg 13.8.11)

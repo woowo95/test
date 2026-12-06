@@ -246,6 +246,7 @@ export const VAL = balans('val', {
   nattVilaBarn: 1.5, // barnets sömnbehov, större än en full vila: på natten vill barnet sova med vikten nattVilaVikt gånger (1 − vilan / detta), och sover så länge vilan räcker upp till det (steg 15.1.46)
   nattBesok: 0.3, // vikten för att gå hem till en vän som är vaken i sitt hus, gånger vännens valVikt (steg 16.1.141)
   nattSamtal: 0.4, nattPaus: 0.1, // vikten för att umgås vid elden och för att bara vila där
+  nattSomn: 1, // den vuxne som är trött på natten går och lägger sig och sover tills vilan når detta (steg 16.1.140)
   nattProm: 0.5, // promenaden på natten väger så här mycket av dagens (steg 16.1.3)
   nattLek: 0.4, // vikten för barnets lek vid elden på natten (steg 16.1.2)
   // borden (steg 2.2.15)
@@ -1729,6 +1730,8 @@ export interface FritidRad {
 const vuxen = (c: FritidC) => c.a >= ALDER.hjalper; // på kvällen sover barnen eller sitter med de vuxna
 // på natten bara där det är ljust: vid elden, ett talgljus eller en fackla (steg 10.2.49)
 const ljust = (c: FritidC, sp?: { x: number; y: number }) => isLight(c.s.now) || !sp || ljusAt(c.s, sp.x, sp.y) > 0;
+// sömnen på natten (steg 15.1.46 och 16.1.140): man går och lägger sig i sin bädd (platsFor) och sover tills vilan når mal
+const sovNatt = (v: Val, p: Person, mal: number, why: string) => { set(v, 'sova', why); v.dur = Math.max(0, mal - p.rest) / KROPP.restVila * HOUR; return true; };
 const harSkrift = (s: State) => !!s.ting?.some(t => t.k === 'blad' || t.k === 'bok' || t.inne?.v === 'black'); // också böckerna läses (lasVal, steg 12.1.56)
 // en rad för handarbetet: vikten är lusten till handarbete gånger sakens eget värde (VAL.hant…)
 const hantRad = (id: string, vard: number, akt: readonly Act[], ger: string, gor: (c: FritidC) => boolean, kraver: string): FritidRad =>
@@ -1767,18 +1770,18 @@ export const FRITID: readonly FritidRad[] = [
   { id: 'lasa', kraver: 'ett blad eller en bok och ljus', ger: 'kunskap', drar: 'läslusten', akt: ['lasa'],
     vikt: c => c.natt && !vuxen(c) || !harSkrift(c.s) ? 0 : (c.la = lasVal(c.s, c.p))?.w ?? 0,
     gor: c => { const la = c.la!; set(c.v, 'lasa', la.why); c.v.spot = la.spot; c.v.ref = la.ref; c.v.dur = SKRIFT.lasMin * MIN; return true; } },
-  { id: 'vila', kraver: 'inget', ger: 'vila', drar: 'tröttheten och latheten', akt: ['vila'],
+  { id: 'vila', kraver: 'inget', ger: 'vila', drar: 'tröttheten och latheten', akt: ['vila', 'sova'],
     // på kvällen vill den trötta vila ut (steg 2.3.10); den skadade och sjuka vilar hellre (steg 12.1.46)
     vikt: c => c.natt ? (vuxen(c) && c.p.rest < VAL.nattVila ? VAL.nattVilaVikt * (1 - c.p.rest / VAL.nattVila) : 0)
       : Math.max(0, 1 - c.p.rest / VAL.vilaDag) * VAL.vilaVikt + c.lazy * VAL.vilaLat + (1 - kroppLust(c.p, c.s.now)) * VAL.vilaVikt,
-    gor: c => c.natt ? viloSkal(c.v) && set(c.v, 'vila', 'Mörkt och trött efter dagen, vilar ut') : paus(c.v, c.lazy > 0.5 ? 'Har det bra och tar det lugnt' : 'Tar en paus') },
+    gor: c => c.natt ? sovNatt(c.v, c.p, VAL.nattSomn, 'Trött, går och lägger sig') : paus(c.v, c.lazy > 0.5 ? 'Har det bra och tar det lugnt' : 'Tar en paus') },
   { id: 'paus', nar: 'natt', kraver: 'inget', ger: 'vila', drar: 'inget annat lockar', akt: ['vila'],
     vikt: c => vuxen(c) ? VAL.nattPaus : 0,
     gor: c => viloSkal(c.v) && paus(c.v, 'Mörkt, vilar') },
   // barnets sömn ur kroppen som de vuxnas vila (steg 15.1.46): vilan mot barnets större sömnbehov
   { id: 'sova', nar: 'natt', kraver: 'att vara barn', ger: 'sömn', drar: 'tröttheten och barnets sömnbehov', akt: ['sova'],
     vikt: c => !vuxen(c) && c.p.rest < VAL.nattVilaBarn ? VAL.nattVilaVikt * (1 - c.p.rest / VAL.nattVilaBarn) : 0,
-    gor: c => { set(c.v, 'sova', 'Barn sover på natten'); c.v.dur = (VAL.nattVilaBarn - c.p.rest) / KROPP.restVila * HOUR; return true; } }, // så länge vilan räcker upp till sömnbehovet
+    gor: c => sovNatt(c.v, c.p, VAL.nattVilaBarn, 'Barn sover på natten') }, // så länge vilan räcker upp till sömnbehovet
   { id: 'bara', nar: 'natt', kraver: 'något som ligger ute nära lägret', ger: 'saker i förrådet', drar: 'modet: de modiga går längre ut i mörkret', akt: ['bara'],
     vikt: c => c.a >= ALDER.ansvar && c.s.stackar?.length ? VAL.nattBara : 0,
     gor: c => {

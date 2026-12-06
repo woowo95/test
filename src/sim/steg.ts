@@ -799,9 +799,9 @@ function slag(s: State, dtSec: number, events?: TalkEvent[]) {
 // den gamla tröttnar fortare (steg 13.8.11): vilan sjunker gånger detta, efter åldern a
 export const aldersTrott = (a: number) => 1 + KROPP.gammalTrott * clamp((a - ALDER.trottGammal) / KROPP.gammalSpann, 0, 1);
 export const vilaTim = (p: Person, vs = viloSlag(p), a = 0) => KROPP[vs] * (KROPP[vs] < 0 ? trottFaktor(p) * aldersTrott(a) * (vs === 'restArbete' ? ACTS[p.task!.act].trott ?? 1 : 1) : 1); // det som tröttar mer än annat tungt arbete (trott i ACTS: träningen, steg 15.5.1)
-export function viloSlag(p: Person): 'restVila' | 'restArbete' | 'restVaken' {
+export function viloSlag(p: Person): 'restVila' | 'restLugn' | 'restArbete' | 'restVaken' {
   const pd = p.task && ACTS[p.task.act];
-  return pd && pd.vila ? 'restVila' : pd && pd.tungt && p.task!.phase === 'do' ? 'restArbete' : 'restVaken';
+  return pd && pd.vila ? (pd.lugn ? 'restLugn' : 'restVila') : pd && pd.tungt && p.task!.phase === 'do' ? 'restArbete' : 'restVaken';
 }
 // tanken efter en natt under tak och hur glad den gör
 const VILOTANKE = { restBadd: 'sovBadd', restGolv: 'sovGolv', restTak: 'sovTak' } as const; // raderna i TANKAR

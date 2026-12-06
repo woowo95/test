@@ -798,6 +798,32 @@ SCENARIER.flodslinga = {
   },
 };
 
+SCENARIER.nattsomn = {
+  text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Samtal, berättelser och att lyssna vilar bara långsamt (KROPP.restLugn), och sängen vilar mycket bättre. Klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',
+  kor: () => {
+    const vuxna = (b: SIM.State) => SIM.living(b).filter(p => SIM.ageOf(p, b.now) >= SIM.ALDER.vuxen);
+    const s = SIM.cloneState(testBy(10, b => vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
+    klockan(s, 18);
+    const sover = (b: SIM.State) => vuxna(b).filter(p => p.task?.act === 'sova' && p.task.phase === 'do');
+    const iBadd = (b: SIM.State) => sover(b).filter(p => { const bd = SIM.bedFor(b, p); return !!bd && SIM.roomAt(b, p.x, p.y) === SIM.roomAt(b, bd.x, bd.y); });
+    kor(s, 3);
+    const kl21 = { vakna: vuxna(s).length - sover(s).length, alla: vuxna(s).length };
+    kor(s, 5);
+    const kl02 = { sover: sover(s).length, badd: iBadd(s).length, alla: vuxna(s).length };
+    // samma person på natten: trött efter dagens arbete eller utvilad efter en lugn kväll
+    const t = SIM.cloneState(s); klockan(t, 22);
+    const p = vuxna(t)[0]!, valj = (rest: number) => { Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest }); p.task = undefined; SIM.chooseTask(t, p); return (p.task as SIM.Task | undefined)?.act; };
+    let trott = 0, utvilad = 0;
+    for (let i = 0; i < 1000; i++) { if (valj(0.2) === 'sova') trott++; if (valj(0.9) === 'sova') utvilad++; }
+    return [
+      [`klockan 21 är de flesta vuxna vakna (${kl21.vakna} av ${kl21.alla})`, kl21.vakna * 2 > kl21.alla],
+      [`klockan 02 sover de flesta (${kl02.sover} av ${kl02.alla}), och de sover i sina bäddar (${kl02.badd})`, kl02.sover * 2 > kl02.alla && kl02.badd * 2 > kl02.sover],
+      [`samtalet vilar långsammare än sängen (${SIM.KROPP.restLugn} mot ${SIM.KROPP.restVila + SIM.KROPP.restBadd} i timmen)`, SIM.KROPP.restLugn * 3 < SIM.KROPP.restVila + SIM.KROPP.restBadd],
+      [`den trötta lägger sig oftare än den utvilade (${trott} mot ${utvilad} av 1000 val klockan 22)`, trott > utvilad * 2],
+    ];
+  },
+};
+
 SCENARIER.radbar = {
   text: 'Steg 16.1.109: kunskapen i världens byar bärs av folket (RAD.perPerson i rad.ts): en by med 5 invånare som kan alla tekniker tappar flera inom 10 dygn (10 år i spelet), och en by med 30 invånare och lika många tekniker tappar färre',
   kor: () => {

@@ -263,7 +263,7 @@ function torstRad(p: Person): Orsak[] {
     ...d.varm > 0 ? [{ namn: 'För varm', v: -bas * (d.somn ? TORST.somn : 1) * TORST.varm * d.varm * (d.tungt ? TORST.tungt : 1) }] : [],
     ...d.tungt ? [{ namn: 'Arbetar tungt', v: -bas * (TORST.tungt - 1) }] : []];
 }
-const VILA: Record<ReturnType<typeof viloSlag>, string> = { restVila: 'Vilar', restArbete: 'Arbetar tungt', restVaken: 'Vaken' };
+const VILA: Record<ReturnType<typeof viloSlag>, string> = { restVila: 'Vilar', restLugn: 'Vilar lite', restArbete: 'Arbetar tungt', restVaken: 'Vaken' };
 function behovHtml(p: Person) {
   const now = s.now, m = moodOf(p, now), a = ageOf(p, now);
   const humor: Orsak[] = [{ namn: 'Grundhumör', v: HUMOR.bas }]; moodOf(p, now, humor);
