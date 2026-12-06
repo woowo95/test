@@ -184,13 +184,13 @@ SCENARIER.radgruva = {
 };
 
 SCENARIER.silverforst = {
-  text: 'Steg 15.1.29: alla betalar helst med silver. Silvret kommer först i det den som betalar ger, och bara det som inte räcker betalas med varor: en bybo med både silver och mat över betalar en måltid med silver, och den utan silver betalar med varor',
+  text: 'Steg 15.1.29: alla betalar helst med silver. Silvret kommer först i det den som betalar ger, och bara det som inte räcker betalas med varor: en bybo med både silver och varor över betalar en måltid med silver, och den utan silver betalar med varor',
   kor: () => {
     const kop = (utanSilver: boolean) => {
       const { s, p, f, vux } = foretagBy();
       SIM.oppna(s, f);
       const k = vux.find(q => SIM.erbjudandet(s, q, 'servering'))!;
-      SIM.laggIn(s, 'torrfisk', 40, k.id); // mat över
+      SIM.laggIn(s, 'skinn', 10, k.id); // varor över att betala med (inte mat: den som har mat över är måltiden mindre värd för, M.varde)
       if (utanSilver) SIM.use(s, undefined, 'silver', SIM.ownsAmount(s, k, 'silver'), false, k.id);
       const e = SIM.erbjudandet(s, k, 'servering');
       if (!e) return { e, silver: 0, fisk: 0, gav: '' };
@@ -206,7 +206,7 @@ SCENARIER.silverforst = {
     };
     const rik = kop(false), fattig = kop(true);
     return [
-      [`den som har silver och mat över betalar måltiden med silver (${rik.silver} silver, varor: ${rik.gav || 'inga'})`, !!rik.e && rik.silver >= 1 && rik.fisk === 0],
+      [`den som har silver och varor över betalar måltiden med silver (${rik.silver} silver, varor: ${rik.gav || 'inga'})`, !!rik.e && rik.silver >= 1 && rik.fisk === 0],
       [`den utan silver betalar med varor (${fattig.silver} silver, varor: ${fattig.gav || 'inga'})`, !!fattig.e && fattig.silver === 0 && fattig.fisk >= 1],
     ];
   },
