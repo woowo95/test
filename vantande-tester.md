@@ -21,17 +21,32 @@
 - Värdet valdes ur de sparade testbyarna: skattelagen kommer vid en rikedom på 800–1 800, och med 3 000 är byns andel 0,4–0,7 då. Svepet i steget (`npm run jamfor -- 35 16 --svep delning.rik=1500/3000/5000`) är för långt för molnet. Kör det på MacBooken och se att ingen gräns i Gränserna för balansen bryts vid 3 000; välj annars 1 500 eller 5 000 och rätta steget.
 - `npm run likhet` körs i fasens kedja.
 
-## System 16.1 (till och med 16.1.181): återstår före v548
+## Före v548 (system 16.1 och 16.3): röda scenarier
 
-- Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` stoppades efter tre minuter: kör den på den senaste committen. Likheten för 16.1.178 är grön; 179–181 är inte prövade med likheten.
-- Scenariot hogruta är rött: högbilderna som är större än rutan (lök några och många, pilarna några och många, torrgräset många, byggstenen och kalken) ritas om i bildstilen, en version var som Björn säger ja eller nej till (steg 16.1.167). Nyckeln till bild-API:t finns inte på MacBooken.
-- Skylten vid lagret (16.1.170) har tre versioner i bildstilen (f16_lagerskylt); bildstilen publiceras med spelet.
-- Granskaren efter systemet (`npm run granska` och arbetsflödet granska), sedan publiceringen (v548) och "Läget just nu". Stegen 16.1.162–181 är redan avbockade med v548 och avvikelserna inskrivna; 16.1.167 står kvar med det som återstår.
-- Skärmbilder med `npm run utseende` för stegen som ändrat bilden: 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
+Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.16 och 16.3.25. 16.3.9, 16.3.10 och 16.3.26 väntar på Björns svar om 16.3.9: delar långhuset köket?
 
-## System 16.3 (16.3.11–16.3.25): återstår före v548
-
-- Kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` stoppades medan koll gick (Björn stängde testet). Kör den på den senaste committen; den gäller också 16.1 ovan.
-- `npm run hus` för 16.3.16 och 16.3.25 (hur många vägar och stenfötter byarna väljer).
-- Granskaren efter systemet (`npm run granska` och arbetsflödet granska), sedan publiceringen av spelet (v548) och bildstilen. Stegen 16.3.11–25 är avbockade med v548.
-- 16.3.9, 16.3.10 och 16.3.26 väntar på Björns svar om 16.3.9 (delar långhuset köket?).
+Kvar röda, och varför:
+- **Behöver Björns beslut:**
+  - Fisket väljs aldrig: MATTIMME.fiske 0,5 mot samla 15 portioner i timmen. Det gäller fiskespjut, redskap, sjo och fiskbyte.
+  - stenfot: en stenvägg ger alltid mer per sten än stenfoten, så stenfoten väljs aldrig. Texten i 16.3.16 säger emot talen.
+  - matval: den hungrige tar den färska fisken före den nästan ruttna när båda ligger lika bra (MATVAL.forst).
+  - hjalpavstand: hjälparen pendlar när vänner och fiender står om varandra. Var står hen "bakom vännerna"? stridrorelse och overtal kan hänga ihop med samma sak.
+  - personlogg: en rad för varje match man spelar eller ser (16.1.138).
+  - kalender: en by på fem kan tömmas på två dygn genom en död, en som flyttar och en resa.
+  - stallafram: testet räknar en tur som avbryts för en kund som misslyckad.
+  - letaresa och kanske matslut: hungern räknas på en långsammare takt än resten av valet (letaVal i resa.ts, sedan 16.1.62).
+  - foretagshus: testbyns små hus kan inte byggas ut.
+- **Efter vilken commit de blev röda:**
+  - fackelmal: ingen sätter upp en fackla medan det är mörkt.
+  - egendom: d5082199, något läcker mellan byarna i scenariot.
+  - mangabyggare och byggbehov: 3bde93ed (16.1.173).
+  - grannmarknad: 3da54d0e (16.1.179).
+  - harutjakt: 4c2393fc (16.2.4).
+  - amnen: 26a30d8d.
+- **Inte undersökta:** handlarlast, vacktliv, barnnatt, tornado, bokhylla, samlarrunda, flatarbank, gangar, lager, verkstad, aterbygge, blaster, hovarde och troutifran.
+- **Väntar på annat:**
+  - hogruta: högbilderna ritas om i bildstilen.
+  - tidsord: facit sparas om när allt är grönt.
+- **Kvar från 16.1:**
+  - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
+  - Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
