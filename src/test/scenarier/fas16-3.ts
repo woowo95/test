@@ -444,7 +444,7 @@ SCENARIER.golvmonster = {
 };
 
 SCENARIER.stenfot = {
-  text: 'Steg 16.3.16: stenfoten. En planerad vägg av timmer på stenfot väntar på en byggsten, sedan två virke, och blir klar på ungefär 25 minuter; den slits hälften så fort som en timmervägg; med seden Förutseende och en stenfrakt som gör stenväggen dyrare per tid den håller väljer byn stenfot, och utan tekniken Byggsten timmer; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
+  text: 'Steg 16.3.16: stenfoten. En planerad vägg av timmer på stenfot väntar på en byggsten, sedan två virke, och blir klar på ungefär 25 minuter; foten skyddar träet, så den slits tre tiondelar så fort som en timmervägg (v548b); med seden Förutseende och en stenfrakt som gör stenväggen dyrare per tid den håller väljer byn stenfot, och utan tekniken Byggsten timmer; en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke',
   kor: () => {
     const { MATERIAL, living, bitsOf } = SIM;
     const s = SIM.createState(3, START); klockan(s, 8);
@@ -479,7 +479,7 @@ SCENARIER.stenfot = {
     return [
       [`väggen väntar först på en byggsten (${forst}, ${vantar ? 'väntar' : 'väntar inte'}) och sedan på två virke (${sedan})`, forst === 'byggsten 1' && vantar && fotLagd && sedan === 'virke 2'],
       [`den blir klar på ungefär 25 minuter för den vanlige, delat med kunnigheten (${min} minuter, väntat ${vantat.toFixed(0)})`, klar && Math.abs(min - vantat) <= 2],
-      [`den slits hälften så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.5) < 0.01],
+      [`foten skyddar träet: väggen slits tre tiondelar så fort som en timmervägg (${kvot.toFixed(2)})`, Math.abs(kvot - 0.3) < 0.01],
       [`med Förutseende och stenfrakt (${frakt.toFixed(1)}) väljer byn stenfot (${val}), utan Byggsten timmer (${valUtan})`, val === 'stenfot' && valUtan === 'timmer'],
       [`en stenfot vars vägg rasar har kvar foten och byggs upp med bara virke (${efter})`, !!hus && v.m === 'stenfot' && v.fot === 1 && SIM.bitItem(v) === 'virke' && SIM.needOf(v) === MATERIAL.stenfot.n],
     ];
