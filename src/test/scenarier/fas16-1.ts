@@ -764,6 +764,40 @@ SCENARIER.kompaigen = {
   },
 };
 
+SCENARIER.flodslinga = {
+  text: 'Steg 16.1.121: floden slingrar sig. Vattnet väljer med slump bland grannarna nedför, oftare de brantaste (avrinning i varldmark.ts, VARLD.flodBrant), så att floderna i 12 världar har färre raka sträckor över 8 rutor än de 65 de hade när vattnet alltid gick dit det lutade mest, och de når fortfarande havet eller en sjö',
+  kor: () => {
+    let raka = 0, utan = 0;
+    for (let k = 0; k < 12; k++) {
+      const v = SIM.skapaVarldMark(2000 + k * 7919), n = v.w * v.h;
+      const vatt = (i: number) => { const m = SIM.MARK_IDS[v.mark[i]]; return m === 'hav' || m === 'sjo'; };
+      const sett = new Uint8Array(n), fran = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (v.flod[i] && v.ned[i] >= 0) fran[v.ned[i]] = 1;
+      // först från källorna (dit ingen flod rinner), så att en sträcka inte delas där en annan flod börjar räknas
+      for (const i of [...Array(n).keys()].sort((a, b) => fran[a] - fran[b])) {
+        if (!v.flod[i] || sett[i]) continue;
+        // en rak sträcka börjar där floden inte kom hit i samma riktning
+        let c = i, rikt = 0, langd = 0;
+        while (c >= 0 && v.flod[c] && !vatt(c) && !(c !== i && sett[c])) {
+          sett[c] = 1;
+          const d = v.ned[c]; if (d < 0) break;
+          const r = d - c;
+          if (r === rikt) langd++; else { if (langd > 8) raka++; rikt = r; langd = 1; }
+          c = d;
+        }
+        if (langd > 8) raka++;
+        let e = i, steg = 0;
+        while (e >= 0 && !vatt(e) && steg++ < n) e = v.ned[e];
+        if (e < 0 || !vatt(e)) utan++;
+      }
+    }
+    return [
+      [`raka sträckor över 8 rutor i 12 världar: ${raka} (65 när vattnet alltid gick brantast)`, raka < 65],
+      [`varje flod når havet eller en sjö (${utan} gör det inte)`, utan === 0],
+    ];
+  },
+};
+
 SCENARIER.radbar = {
   text: 'Steg 16.1.109: kunskapen i världens byar bärs av folket (RAD.perPerson i rad.ts): en by med 5 invånare som kan alla tekniker tappar flera inom 10 dygn (10 år i spelet), och en by med 30 invånare och lika många tekniker tappar färre',
   kor: () => {

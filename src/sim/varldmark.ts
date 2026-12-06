@@ -32,12 +32,13 @@ export const VARLD = balans('varld', {
   // vattnet (steg 11.2.6)
   sjoDjup: 0.03, sjoMin: 3, // en sänka som fylls minst så djupt blir sjö, om sjön får minst så många rutor
   kallor: 0.025, kallAvst: 8, // floder per bergsruta, och minst så många rutor mellan två källor
+  flodBrant: 2, // vattnet väljer med slump bland grannarna nedför, med vikten fallet upphöjt till detta: oftare den brantaste (steg 16.1.121)
   flodMin: 8, // en flod som är kortare än så många rutor torkar ut och ritas inte
   bredFran: 140, // när så många rutor rinner till en flodruta är den det breda nedre loppet
   flodOvre: 3, flodNedre: 6, // det kostar extra att vada över floden (slätt = 1); en vagn kommer inte över det nedre loppet utan bro
 });
 // generatorns version: höjs när landet räknas annorlunda, så att en sparad värld behåller sitt land
-export const VARLD_GEN = 1;
+export const VARLD_GEN = 2;
 
 export type Fardsatt = 'fots' | 'packdjur' | 'vagn';
 export interface MarkDef {
@@ -162,8 +163,10 @@ class Hog { // en enkel minsta-först-kö på höjden
   ta(): number { const a = this.h, b = this.i, ut = b[0], h = a.pop()!, i = b.pop()!; if (b.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= b.length) break; if (c + 1 < b.length && (a[c + 1] < a[c] || (a[c + 1] === a[c] && b[c + 1] < b[c]))) c++; if (a[c] > h || (a[c] === h && b[c] > i)) break; a[k] = a[c]; b[k] = b[c]; k = c; } a[k] = h; b[k] = i; } return ut; }
 }
 const grannar = (i: number, w: number, n: number) => { const x = i % w; return [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w].filter(j => j >= 0 && j < n); };
-// sjöarna och vattnets väg: fylld höjd och rutan vattnet rinner till
-function avrinning(hj: Float32Array, w: number, h: number) {
+// sjöarna och vattnets väg: fylld höjd och rutan vattnet rinner till. Vattnet går inte alltid dit det lutar mest: det väljer
+// med slump ur fröet bland grannarna med lägre fylld höjd, oftare de brantaste (VARLD.flodBrant), så att floden slingrar sig
+// också i en sluttning (steg 16.1.121). Grannen är alltid lägre, så vägen når havet eller en sjö och går aldrig i ring
+function avrinning(hj: Float32Array, w: number, h: number, d: number) {
   const n = w * h, fylld = new Float32Array(n), ned = new Int32Array(n).fill(-1), sett = new Uint8Array(n), ordning: number[] = [], q = new Hog();
   for (let i = 0; i < n; i++) { const x = i % w, y = (i / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { sett[i] = 1; fylld[i] = hj[i]; q.lagg(i, hj[i]); } }
   while (q.n) {
@@ -173,10 +176,19 @@ function avrinning(hj: Float32Array, w: number, h: number) {
       sett[j] = 1; fylld[j] = Math.max(hj[j], fylld[c] + 1e-5); ned[j] = fylld[c] <= 0 && hj[j] <= 0 ? -1 : c; q.lagg(j, fylld[j]);
     }
   }
+  for (let i = 0; i < n; i++) {
+    if (ned[i] < 0) continue;
+    const lagre = grannar(i, w, n).filter(j => fylld[j] < fylld[i]);
+    if (lagre.length < 2) continue;
+    const vikt = lagre.map(j => (fylld[i] - fylld[j]) ** VARLD.flodBrant), sum = vikt.reduce((a, b) => a + b, 0);
+    let u = slump(d, i, 13) * sum, k = 0;
+    while (k < lagre.length - 1 && (u -= vikt[k]) > 0) k++;
+    ned[i] = lagre[k];
+  }
   return { fylld, ned, ordning };
 }
 function vatten(d: number, v: VarldMark) {
-  const V = VARLD, { w, h, mark } = v, hojd = v.hojd!, n = w * h, { fylld, ned, ordning } = avrinning(hojd, w, h);
+  const V = VARLD, { w, h, mark } = v, hojd = v.hojd!, n = w * h, { fylld, ned, ordning } = avrinning(hojd, w, h, d);
   // sjöarna: sänkor som fylls djupt nog (också en sänka under havet inne i landet), om de är stora nog
   const sank = new Uint8Array(n);
   for (let i = 0; i < n; i++) if (fylld[i] > 0 && fylld[i] - hojd[i] >= V.sjoDjup) sank[i] = 1;
