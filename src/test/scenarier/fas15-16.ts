@@ -152,7 +152,10 @@ SCENARIER.affartak = {
     const sorter = ['rep', 'lader', 'skinn', 'ben', 'ull', 'lin', 'benlim', 'virke'].filter(k => SIM.SAKER[k]);
     let i = 0;
     for (const t of bord) for (const d of [0, 1]) { const k = sorter[i++ % sorter.length]; SIM.stacksOf(s).push({ k, n: 2, c: 1, x: t.x + d, y: t.y, ag: { [p.id]: 2 } } as never); }
-    for (const k of sorter) SIM.laggIn(s, k, 30, p.id);
+    // fler sorter än borden rymmer, och affären har sålt dem förut: ett bord till är värt det som säljs av det som inte står framme (hyllVarde, steg 15.1.99)
+    const fler = [...sorter, ...['talg', 'fjadrar', 'djurhorn', 'remsa'].filter(k => SIM.SAKER[k])];
+    for (const k of fler) SIM.laggIn(s, k, 30, p.id);
+    f.saltVara = Object.fromEntries(fler.map(k => [k, 2]));
     SIM.changed(s);
     for (const q of SIM.living(s)) { q.bruk = undefined; SIM.saknarNu(s, q); }
     const n = SIM.stationerOf(s).filter(t => t.k === 'varubord').length, brist = SIM.foretagBord.varuBrist(s), vill = SIM.foretagBord.varuRum(s);
