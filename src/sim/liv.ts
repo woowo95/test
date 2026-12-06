@@ -68,6 +68,7 @@ export const LIV = balans('liv', {
   flyttaFran: 6, flyttaSpann: 20, flyttaMin: 0.1, // i en liten by spelar missnöjet mindre roll: 0,1 vid sex invånare eller färre, 1 vid 26
   flyttTrang: 0.3, flyttTrangMissnoje: 2.5, // trängseln i kvadrat gånger (Trang + Missnoje gånger missnöjet)
   flyttMissnoje: 0.12, // ... plus så mycket gånger missnöjet, även i en by som inte är trång
+  flyttKvar: 1, // att flytta ut är att lämna de andra (v548f): flytten blir av med chansen (de som stannar / byn)^flyttKvar, så att de sista inte går
   // nybyggare (immigrationRate, per dygn)
   nybyggareUnder: 10, // under så här många invånare kommer nybyggare ...
   nybyggare: 0.3, // ... så många per dygn i en tom by, mindre ju fler som bor där
@@ -500,6 +501,7 @@ function emigrate(s: State, skal: FlyttSkal, delar: FlyttDelar) {
   if (!cands.length) return;
   const a = pickViktat(s, cands, cands.map(p => flyttVikt(s, p, folk)), 'flytt'), b = byId(s, a.partner);
   const vuxna = b ? [a, b] : [a], med = [...vuxna, ...barn(...vuxna)];
+  if (rnd(s, 'flytt') >= ((folk.length - med.length) / folk.length) ** LIV.flyttKvar) return; // ingen att lämna: de stannar (v548f)
   for (const p of vuxna) sattFlyttSkal(s, p, skal);
   const mat = foodOf(s);
   const bar = leave(s, ...med);
