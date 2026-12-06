@@ -3026,7 +3026,8 @@ SCENARIER.anfallet = {
   text: 'Hela anfallet från testknappen till slutet (steg 10.2.31): gänget syns komma, rör sig och pratar på rastplatsen, någon ser dem och varnar, försvararna gör sig redo och möter dem, striden eller plundringen syns, och gänget går hem eller dör',
   kor: () => {
     const s = rovarBy(2);
-    const ok = SIM.skickaRovare(s, 4).ok, f = s.rovare!;
+    // två rövare: byn har fyra vuxna utan vapen, och mot fyra rövare (stridsvärde runt 9 var mot byns 2–6) är gänget en övermakt och byn gömmer sig (steg B.32)
+    const ok = SIM.skickaRovare(s, 2).ok, f = s.rovare!;
     const st = (k: string) => (s.stat?.[k] as number | undefined) ?? 0, fore = { ...s.stat };
     const ny = (k: string) => st(k) - ((fore[k] as number | undefined) ?? 0);
     let rorde = 0, redo = 0, prov = 0;
