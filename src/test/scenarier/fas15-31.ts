@@ -52,7 +52,7 @@ SCENARIER.mattimme = {
       for (let i = 0; i < tim; i++) { p.task = { act, tool, phase: 'go', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 } as SIM.Task; SIM.matTimme(s, 3600); }
       p.task = { act, tool, phase: 'back', tx: p.x, ty: p.y, until: s.now, carry: 0, items: { ...items } } as SIM.Task; SIM.storeLoad(s, p.task); SIM.matTimme(s, 0); p.task = undefined;
     };
-    for (let i = 0; i < 20; i++) tur('fiske', 'metspo', { abborre: 2 }, 1);
+    for (let i = 0; i < 60; i++) tur('fiske', 'metspo', { abborre: 2 }, 1); // (startvärdet räknas som några timmar: efter 60 timmar väger det lite)
     for (let i = 0; i < 10; i++) tur('samla', undefined, { bar: 30, grenar: 4 }, 2);
     const fiskNu = SIM.perTimme(s, 'fiske', 'metspo'), samlaNu = SIM.perTimme(s, 'samla'), kvot = SIM.matKvot(s, p, 'fiske', 'metspo');
     // turen efter sten räknas inte som mat, och jakten får det slakten ger

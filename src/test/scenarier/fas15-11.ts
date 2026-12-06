@@ -159,7 +159,7 @@ SCENARIER.letaresa = {
     // samma sällskap på samma torra väg byggs två gånger, utan och med säckar (en kopia av byn läses in på nytt och har inte marken
     // som ändrats här). Maten räcker nästan (fyra femtedelar): med lite mer letande klarar de sig, så att vattnet avgör hur länge
     // de kan leta (med för lite mat svälter de i ledarens kalkyl hur mycket de än letar, och då skiljer vattnet inget)
-    const torrVag = (sackar: number) => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { torrkott: Math.ceil(behov * 0.8), ...(sackar ? { vattensack: sackar } : {}) }; return x; };
+    const torrVag = (sackar: number) => { const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x); const w2 = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) { w2.mark[i] = SIM.MARK_IDS.indexOf('skog'); w2.flod[i] = 0; } SIM.markAndrad(w2); /* en torr väg */ x.folk[0]!.skill.samla = 20; x.sl.pack = { torrkott: Math.ceil(behov * 0.8), talt: 1, ...(sackar ? { vattensack: sackar } : {}) }; return x; }; // (med tält: här prövas vattnet, inte kylan)
     const torr = torrVag(0), vat = torrVag(8);
     const aUtan = SIM.letaVal(torr.s, torr.sl)[0]!.a, aMed = SIM.letaVal(vat.s, vat.sl)[0]!.a;
     const perDygn = fyra.hittat / Math.max(1e-9, fyra.dygn), ater = 4 * SIM.matPerResenar();
