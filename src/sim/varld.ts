@@ -335,8 +335,11 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const t of s.stationer ?? []) if (t.k === 'fangstbank' && !t.delar?.length) { const d = delarIRad(t.k, t.x, t.y, t.rot); if (d) t.delar = d; }
   }],
   [75, 'mattan är rummets och ingens egen (steg 16.3.3)', s => { for (const t of s.stationer ?? []) if (t.k.startsWith('matta_')) delete t.ag; }],
-  [76, 'huset sparas som sina rektanglar (steg 16.3.4): en sparad by får en rektangel per hus, och en utbyggnad som pågår husets rektangel efter den', s => { for (const h of s.hus ?? []) { h.rek ??= [{ x: h.x, y: h.y, w: h.w, h: h.h }]; if (h.ut) h.ut.rek ??= [{ x: h.ut.x, y: h.ut.y, w: h.ut.w, h: h.ut.h }]; } }],
+  [76, 'huset sparas som sina rektanglar (steg 16.3.4): en sparad by får en rektangel per hus, och en utbyggnad som pågår husets rektangel efter den', husRek],
 ];
+// huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
+// (lagrets ordning läser husens rektanglar)
+function husRek(s: State) { for (const h of s.hus ?? []) { h.rek ??= [{ x: h.x, y: h.y, w: h.w, h: h.h }]; if (h.ut) h.ut.rek ??= [{ x: h.ut.x, y: h.ut.y, w: h.ut.w, h: h.ut.h }]; } }
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }
 function uppgradera(s: State) {
@@ -346,6 +349,7 @@ function uppgradera(s: State) {
   if (!Array.isArray(s.log)) s.log = [];
   if (s.notiser && !Array.isArray(s.notiser.lista)) s.notiser = { nr: s.notiser.nr ?? 0, lista: [] };
   if (behoverStorreKarta(s)) storreKarta(s); // först av allt, innan något räknats på den gamla kartan (steg 2.10.9, kartflytt.ts)
+  husRek(s);
   for (const [n, , gor] of UPPGRADERINGAR) if ((s.v ?? 1) < n) { gor(s); s.v = n; }
   s.people = s.people.map(iMallen); // alla i mallens form (prestanda, nr 781, folk.ts MALL)
   return s;
