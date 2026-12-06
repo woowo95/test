@@ -26,7 +26,7 @@
 Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.16 och 16.3.25. 16.3.9, 16.3.10 och 16.3.26 väntar på Björns svar om 16.3.9: delar långhuset köket?
 
 Kvar röda, och varför:
-- **Behöver Björns beslut:**
+- **Behöver Björns beslut (frågekorten v548a–v548j på sidan Frågor och val):**
   - Fisket väljs aldrig: MATTIMME.fiske 0,5 mot samla 15 portioner i timmen. Det gäller fiskespjut, redskap, sjo och fiskbyte.
   - stenfot: en stenvägg ger alltid mer per sten än stenfoten, så stenfoten väljs aldrig. Texten i 16.3.16 säger emot talen.
   - matval: den hungrige tar den färska fisken före den nästan ruttna när båda ligger lika bra (MATVAL.forst).
