@@ -694,7 +694,7 @@ export const TAKTER: Takt[] = [
     }
   } },
   // samtal (steg 10.2.16): ca ett per 4 minuter per person i social aktivitet, med dem som står nära i slaget, utan vägg emellan.
-  // Ingen samtalar ensam: den som gått för att samtala slutar när den hen pratar med gått för långt bort, eller när ingen har
+  // Ingen samtalar ensam: den som talar till någon (tilltal i ACTS: samtal, besök, berättelsen) slutar när den hen pratar med gått för långt bort, eller när ingen har
   // funnits att prata med på SAMTAL.ensamSek sekunder
   { namn: 'samtalen', sek: 0, fn: (s, dt, c) => {
     const social = c.social.filter(p => kanPrata(s, p)); // en brottning kan ha börjat under steget (steg 9.2.100)
@@ -704,7 +704,7 @@ export const TAKTER: Takt[] = [
       const hors = (q: Person) => q !== p && alive(q) && horHar(s, p, q);
       const t = p.task!, m0 = t.med !== undefined ? byId(s, t.med) : undefined, med = m0 && kanPrata(s, m0) && hors(m0) ? m0 : undefined; // den man står bredvid (steg 4.5.6.7); också den som börjat samtala under steget (besöket, steg 16.1.141)
       const finns = !!med || social.some(hors);
-      if (t.act === 'samtal' || t.act === 'besok') {
+      if (ACTS[t.act].tilltal) {
         if (t.med !== undefined && !med) { t.until = Math.min(t.until, c.now); count(s, 'samtal for langt'); continue; } // den andra gick
         t.ensam = finns ? 0 : (t.ensam ?? 0) + dt;
         if (t.ensam > SAMTAL.ensamSek) { t.until = Math.min(t.until, c.now); count(s, 'samtal ensam'); continue; }

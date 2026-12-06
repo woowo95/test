@@ -99,7 +99,7 @@ import { GA_TID, startWork, startsOnArrival } from './paborjat';
 import { hamtaDirekt, hamtaForst } from './hamtning';
 import { duty, dygn, habitShare, habitTotal } from './seder';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
-import { SAMTAL, samtalMed, valVikt } from './samtal';
+import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
 import { ageIndex, isLight, yearNo } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap } from './typer';
@@ -301,6 +301,13 @@ function hantverkIByn(s: State, p: Person): { x: number; y: number } {
     const x = o.x0 + rnd(s, 'val', p) * (o.x1 - o.x0 + 1), y = o.y0 + rnd(s, 'val', p) * (o.y1 - o.y0 + 1);
     return iByn(s, x, y) && !blocked(s, x, y) && !sittAt(s, x, y) && !stationAt(s, x, y) ? { x, y } : undefined;
   }) ?? freeNear(s, cx, cy);
+}
+// hur stor del av dem vid elden som lyssnar: L/(L+B), där L är de vakna som kan prata inom SAMTAL.sokR från elden p hör till och
+// inte själva berättar, och B de som berättar där plus p (raden beratta)
+function lyssnarDel(s: State, p: Person) {
+  const eb = eldFor(s, p), f = eb ? eldXY(s, eb) : eldPlats(s); let l = 0, b = 1;
+  for (const q of living(s)) if (q !== p && kanPrata(s, q) && Math.hypot(q.x - f.x, q.y - f.y) < SAMTAL.sokR) { if (q.task!.act === 'beratta') b++; else l++; }
+  return l / (l + b);
 }
 // var den bästa vännen och ovännerna ska sitta eller sitter vid elden f (steg 3.1.1)
 function sittPlatser(s: State, p: Person, f: { x: number; y: number }) {
@@ -1780,8 +1787,10 @@ export const FRITID: readonly FritidRad[] = [
       if (!gt || !kanLyfta(s, p, gt.k)) return false;
       set(v, 'bara', `Mörkt, ${near > 6 ? 'men är modig och ' : ''}${gt.why[0].toLowerCase()}${gt.why.slice(1)}`); v.spot = gt; v.dur = VAL.nattBaraTim * HOUR; return true;
     } },
-  { id: 'beratta', nar: 'natt', kraver: 'andra vid elden', ger: 'sällskap och berättelser', drar: 'berättandet och åldern', akt: ['beratta'],
-    vikt: c => vuxen(c) ? (c.p.skill.berattande + (c.a > VAL.berattaAlder ? VAL.berattaBonus : 0)) / VAL.berattaDiv : 0,
+  // att berätta är att berätta för någon: vikten gångras med L/(L+B), där L är de vakna som kan prata inom SAMTAL.sokR från elden
+  // och inte själva berättar, och B de som redan berättar där plus en (granskaren efter 16.3)
+  { id: 'beratta', nar: 'natt', kraver: 'andra vid elden', ger: 'sällskap och berättelser', drar: 'berättandet, åldern och dem som lyssnar', akt: ['beratta'],
+    vikt: c => vuxen(c) ? (c.p.skill.berattande + (c.a > VAL.berattaAlder ? VAL.berattaBonus : 0)) / VAL.berattaDiv * lyssnarDel(c.s, c.p) : 0,
     gor: c => set(c.v, 'beratta', 'Mörkt, berättar för de andra vid elden') },
   // handarbetet (steg 2.2.4 och 10.2.3): viltet och fisken som ruttnar väger mest; att pröva sig fram efter nyfikenheten och sedvanan
   // när byn har ett överskott, mycket mindre när kylan eller hungern är en fara (steg 10.11.20)

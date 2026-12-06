@@ -2654,6 +2654,33 @@ SCENARIER.samtalpar = {
   },
 };
 
+SCENARIER.berattare = {
+  lang: true,
+  text: 'Att berätta är att berätta för någon (granskaren efter 16.3, raden beratta i FRITID och tilltal i ACTS): vikten gångras med hur stor del av dem vid elden som lyssnar, så att ingen väljer att berätta utan lyssnare och tre inte berättar samtidigt för ingen, och den som berättar och inte längre har någon som hör slutar efter SAMTAL.ensamSek, som i samtalet',
+  kor: () => {
+    let prov = 0, medLyssnare = 0, ensamKvar = 0, bara = 0;
+    for (const seed of [3, 8]) {
+      const s = createState(seed, START), ensamFore = new Set<object>();
+      for (let i = 0; i < 4 * 24 * 3600 / BEAT; i++) {
+        step(s, BEAT);
+        const ber = living(s).filter(p => p.task?.act === 'beratta' && p.task.phase === 'do');
+        for (const p of ber) {
+          prov++;
+          const hor = living(s).filter(q => q !== p && SIM.kanPrata(s, q) && SIM.horHar(s, p, q));
+          if (hor.some(q => q.task!.act !== 'beratta')) medLyssnare++;
+          if (hor.length && hor.every(q => q.task!.act === 'beratta')) bara++;
+          if (!hor.length) { if (ensamFore.has(p.task!)) ensamKvar++; ensamFore.add(p.task!); }
+        }
+      }
+    }
+    return [
+      [`de som berättar har någon som lyssnar (${medLyssnare} av ${prov} prov under fyra dygn i två byar, fyra år i spelet)`, prov > 20 && medLyssnare >= prov * 0.8],
+      [`ingen berättar ensam längre än SAMTAL.ensamSek (${ensamKvar} gånger ensam i två prov i rad med samma berättelse)`, ensamKvar === 0],
+      [`berättare berättar sällan bara för varandra (${bara} av ${prov})`, bara <= prov * 0.1],
+    ];
+  },
+};
+
 SCENARIER.sorg = {
   text: 'Steg 9.2.33: sorgen i stadier. När någon nära dör kommer först förlusten ("Förlorade sin partner") med stor tyngd i några dygn, sedan "Sörjer" med mindre tyngd och sist "Saknar", svagt och länge',
   kor: () => {
