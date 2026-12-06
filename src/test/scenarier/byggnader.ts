@@ -2285,7 +2285,7 @@ SCENARIER.samlingssal = {
     s.stationer = s.stationer.filter(t => t.k === 'bord');
     s.stationer.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'flatarbank', x: r.tiles[0] % SIM.W, y: Math.floor(r.tiles[0] / SIM.W), kvar: 0, inne: 1 } as SIM.Station); SIM.touch(s);
     SIM.stepByggnader(s);
-    const hylla = SIM.zonesOf(s).filter(z => z.hus === h.id && z.slag === 'material').length;
+    const hylla = SIM.zonesOf(s).filter(z => z.hus === h.id && z.bara?.length).length; // en hylla för det stationerna i rummet använder (steg 16.1.171)
     return [
       ['utan scen vill byn inte ha en samlingssal', inget],
       [`med en scen vill den det (${behov?.a.plats} rutor)`, !!behov],
@@ -2391,6 +2391,8 @@ SCENARIER.brygga = {
     SIM.planBuild(s); byggKlart(s);
     put(s, 'virke', 6); // (lite virke: virket fyller många rutor, och ett fullt förråd gör förrådshuset akut, steg 10.2.67)
     for (let i = 0; i < 3 && SIM.BYGGNADER.forrad.akut(s).v > 0; i++) { s.byggSok = undefined; SIM.planBuild(s); byggKlart(s); }
+    // virket som inte fick plats i den lilla lagerplatsen låg utanför och räknas inte: det läggs i förrådshuset nu när det finns
+    SIM.stacksOf(s).filter(q => q.k === 'virke' && !isStored(s, q.x, q.y)).forEach(q => { q.n = 0; }); SIM.touch(s); put(s, 'virke', SIM.PLAN.vagVirke - amountOf(s, 'virke'));
     s.byggBehov = undefined; SIM.planBuild(s);
     const vag = bitsOf(s).filter(b => b.m === 'stockvag'), bryggaBit = bitsOf(s).filter(b => b.m === 'brygga');
     const valdes = vag.length + bryggaBit.length > 0;
