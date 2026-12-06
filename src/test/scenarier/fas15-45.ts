@@ -44,10 +44,11 @@ SCENARIER.ovning = {
     const lustFred = SIM.tranaLust(s); s.seder.v.fejd = 1; const lustFejd = SIM.tranaLust(s);
     // i spelet: en by med dockan och Fejd tränar, och färdigheten växer
     const b = SIM.createState(7, START); klockan(b, 9); tandEld(b, 8); SIM.setAmount(b, 'ved', 200); tandOchFlinta(b); setMat(b, { torrkott: 400 }); medBank(b, 'docka'); b.seder.v.fejd = 1;
-    const ns0 = SIM.living(b).reduce((a, r) => a + r.skill.narstrid, 0);
+    // samma människor före och efter, också de som gått iväg från kartan (en resa)
+    const folk = SIM.living(b), ns0 = folk.reduce((a, r) => a + r.skill.narstrid, 0);
     const tranade = new Set<number>(); let vidPlatser = 0;
     kor(b, 8, x => { const n = SIM.living(x).filter(r => r.task?.act === 'trana' && r.task.phase === 'do'); for (const r of n) tranade.add(r.id); vidPlatser = Math.max(vidPlatser, n.length); });
-    const tim = b.stat?.tranaTim ?? 0, ns1 = SIM.living(b).reduce((a, r) => a + r.skill.narstrid, 0);
+    const tim = b.stat?.tranaTim ?? 0, ns1 = folk.filter(r => SIM.alive(r)).reduce((a, r) => a + r.skill.narstrid, 0);
     return [
       [`Närstrid 5 blir ungefär 7 efter 10 timmar vid dockan (${efter10.toFixed(2)})`, efter10 > 6.5 && efter10 < 7.3],
       [`med en skickligare hersir inom 5 rutor växer närstriden fortare (${efter10.toFixed(2)} → ${medHersir.toFixed(2)})`, medHersir > efter10 + 0.3],
