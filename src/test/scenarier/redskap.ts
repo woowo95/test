@@ -235,7 +235,10 @@ SCENARIER.slitage = {
     const setup = (b: State) => { setMat(b, { fisk: 20, bar: 20 }); setAmount(b, 'ved', 25); setItems(b, { grenar: 50, yxa: 1 }); };
     const a = createState(4, START); setup(a);
     const b = createState(4, START); setup(b);
-    b.lagren = [{ ...zoneOf(b), w: 1, h: 1 }]; // för litet: det mesta ligger bredvid
+    // för litet: det mesta ligger bredvid. Lagret blir rutan med fisken, så att grenarna ligger utanför var ordningen i lagret
+    // (zoneSpot, steg 16.1.169) än lagt dem
+    const fr = pilesOf(b).find(q => q.k === 'fisk')!;
+    b.lagren = [{ ...zoneOf(b), x: Math.floor(fr.x), y: Math.floor(fr.y), w: 1, h: 1 }];
     wearStore(a, 24 * 3600); wearStore(b, 24 * 3600);
     const skick = (s: State, k: string) => { const p = pilesOf(s).filter(q => q.k === k); return p.reduce((x, q) => x + condOf(q) * q.n, 0) / Math.max(1e-9, p.reduce((x, q) => x + q.n, 0)); };
     const fisk = skick(a, 'fisk'), bar = skick(a, 'bar'), grenIn = 1 - skick(a, 'grenar'), grenUt = 1 - skick(b, 'grenar');
