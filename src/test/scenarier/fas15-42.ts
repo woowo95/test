@@ -99,7 +99,9 @@ SCENARIER.rykten3 = {
 
 // en by med vuxna som står samlade (vittnena), och den första vuxna
 function samlad() {
-  const s = SIM.cloneState(testBy(5)), vuxna = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!;
+  const s = SIM.cloneState(testBy(5));
+  while (SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen).length < SIM.BERATT.minVuxna + 2) nyInvanare(s, SIM.living(s).length % 2 ? 'm' : 'k', 30); // byn ger namn först när nog många andra vuxna ser
+  const vuxna = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!;
   for (const x of SIM.living(s)) { x.x = p.x + 0.5; x.y = p.y; x.task = undefined; x.intryck = x.intryck?.filter(e => e.om !== p.id); }
   return { s, p, andra: vuxna.filter(x => x !== p) };
 }

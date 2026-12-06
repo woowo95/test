@@ -1931,7 +1931,7 @@ const MDEF = {
     'Vägen slutade i {lager}, där {vem} slog läger och levde av att råna. {skal}',
     { t: 'I {lager} samlades {vem} och tog det de behövde från andra. {skal}', om: f => !!f.fler },
     'Ingen by väntade på {vem}. Nu bor rövare i {lager}. {skal}',
-    'Några dygn senare hördes det: {vem} levde som rövare i {lager}. {skal}',
+    'Snart hördes det: {vem} levde som rövare i {lager}. {skal}',
     'Hellre rövare än hungrig gäst. {vem} reste sitt läger, {lager}. {skal}',
     { t: 'Skogen tog emot {vem}. Deras läger kallas {lager}, och vägen dit är farlig nu. {skal}', om: f => !!f.fler },
     { t: 'Utan by och utan vänner slog {namn} läger som rövare: {lager}. {skal}', om: f => f.fredlos === true },
