@@ -6,7 +6,7 @@
 // Själva bilden räknas i ui/varldbild.ts.
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// Världskartan på skärmen (steg 11.2.16): knappen `calVarld` i sidhuvudet (läggs in härifrån) öppnar en ruta över hela
+// Världskartan på skärmen (steg 11.2.16): den första delen i fliken Omvärlden (händelsen varldskarta, grannar.ts) öppnar en ruta över hela
 // fönstret med kartan ur varldbild.ts, som dras med mus eller finger, zoomas med hjulet eller två fingrar och stängs med
 // Esc eller krysset. Egen stil i filen; main.ts importerar den.
 import { BYHANDLING, byTecken, fardRuta, RadFard, byFlikar, PlatsRuta, Sallskap, TEKNIK, vacktMedBesok, bynsUppdrag, fardLage, bynsKarta, DAGBOK, DAY, hortHandelse, kalender, platsRuta, sallskapLage, sallskapNu, sallskapRuta, syns, varldHandelseText, varldMark, Varlden } from '../sim';
