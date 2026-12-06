@@ -4776,6 +4776,7 @@ SCENARIER.karavanattack = {
       r.tal.folk = 80; r.tal.rikedom = 100000; r.tek = [...new Set([...r.tek, 'ryggsack', 'vagn'])];
       const last = SIM.packaRad(r, mulberry(7), () => 100000, 'vagn', 'oxe');
       delete s.rovare; delete s.rovareFler;
+      s.tamdjur = []; // byn har inga djur på bete som rövarna kan driva bort (tamStulen): det som prövas är lägrets djur och att inga av dem blir byns
       handlarenKommer(s, rad, last);
       const h = s.handlare!; h.fas = 'handlar'; h.gar = s.now + 20 * SIM.HOUR; h.affar = undefined; h.ko = [];
       const P = SIM.gastAv(s, h.id)!, filt = SIM.handlarPlats(s, h, s.now); P.x = filt.x; P.y = filt.y;
