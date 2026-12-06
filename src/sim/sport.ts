@@ -178,6 +178,12 @@ function matchMinne(s: State, d: SportDef, m: Match, har: Person[], v: Map<Perso
   const ptext = pris?.fick !== undefined ? ` Det var en tävling, och ${pris.fick === pris.av ? `${pris.avNamn} behöll sitt pris, ${pris.sak}` : `${pris.fickNamn} fick ${pris.avNamn}s ${pris.sak}`}.` : pris ? ` Det var en tävling, men ${pris.avNamn}s ${pris.sak} fanns inte kvar.` : '';
   log(s, text + ptext, 'world', ids).match = mm.nr;
   notis(s, 'match', text + ptext, ids, { x: m.x, y: m.y }, { match: mm.nr });
+  // personloggen (v548e): bara matcher som betydde något får en rad. Vinnarna får den, och förlorarna när det var en tävling
+  // om ett pris; skadan i matchen skriver skadan själv. De som bara spelade eller tittade får ingen rad
+  if (vinn) for (const q of har) {
+    const vann = vinnLag !== undefined ? m.lag?.[q.id] === vinnLag : q === vinn;
+    if (vann || pris) personHand(s, q, 'match', text + ptext, vann ? 'gott' : 'ont');
+  }
   (s.matcher ??= []).push(mm);
   if (s.matcher.length > SPORT.sparas) s.matcher.splice(0, s.matcher.length - SPORT.sparas);
 }

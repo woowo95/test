@@ -2715,6 +2715,9 @@ SCENARIER.personlogg = {
     const a = living(s)[0]; // en som lever efter dygnet (den som dött får inga rader)
     const rader = folk.flatMap(p => p.hand ?? []), mest = Math.max(...folk.map(p => p.hand?.length ?? 0));
     const vardagRad = rader.filter(r => !(r[1] in SIM.PERSONLOGG) || /^(Samlade|Högg|Bar|Hämtade|Fiskade|Åt|Drack|Sov|Pratade|Gick)/.test(r[2])).length;
+    // v548e: bara matcher som betydde något ger en rad, hos vinnarna och, i en tävling, förlorarna
+    const matchRad = rader.filter(r => r[1] === 'match').length, nyaM = (s.matcher ?? []).filter(mm => mm.slut > s.now - 24 * HOUR && mm.vinnare !== undefined);
+    const matchFar = nyaM.reduce((n, mm) => n + (mm.pris ? mm.spelare.length : mm.vinnLag !== undefined ? mm.spelare.filter(q => q.l === mm.vinnLag).length : 1), 0);
     const skador = (q: Person) => q.hand?.filter(r => r[1] === 'skada').length ?? 0, skFore = new Map(living(s).map(q => [q, skador(q)])); // en annan kan ha skadats under dygnet (en björn)
     SIM.skada(s, a, 'armV', 'skarsar', 0.6, 'olycka', 'när hen högg ved');
     const nara = SIM.naraAv(s, a), ovriga = living(s).filter(q => q !== a && !nara.includes(q));
@@ -2732,7 +2735,8 @@ SCENARIER.personlogg = {
     for (const [q, mod] of [[o, 3], [m, 18]] as const) { q.pot.mod = mod; q.hand = []; SIM.personHand(s, q, 'skada', 'Fick ett sår i armen.'); till.push(SIM.personRader(s, q)[0].text); }
     return [
       ['ett dygn ger bara rader av slagen i registret, inga om vardagsarbetet (' + rader.length + ' rader, ' + vardagRad + ' om vardagen)', vardagRad === 0],
-      ['ett dygn ger få rader hos varje person (högst ' + mest + ')', mest <= 18], // de första dygnen kommer byn på många tekniker om dagen (och sedan steg 10.2.35 bär någon vatten åt de små barnen)
+      ['ett dygn ger få rader hos varje person (högst ' + mest + ')', mest <= 18],
+      ['matcherna ger bara rader hos vinnarna och tävlingarnas spelare (' + matchRad + ' rader, högst ' + matchFar + ' efter ' + nyaM.length + ' matcher)', matchRad <= matchFar], // de första dygnen kommer byn på många tekniker om dagen (och sedan steg 10.2.35 bär någon vatten åt de små barnen)
       ['skadan står hos den skadade', har(a, 'skada')],
       ['den nya kunskapen står hos den som lärde sig', har(a, 'lart')],
       ['ingen annan fick skadan', k107[0]],
