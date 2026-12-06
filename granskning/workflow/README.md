@@ -53,3 +53,4 @@ Ett steg skrivs först när både koden (senaste `fasb`) och designdokumentet ä
 - Mål som går att mäta (kommando och gräns) och ett scenario som prövar verkan. Är ett balanstal osäkert: "högst tre försök, och talet som blev skrivs i steget".
 - Saknas något i avsnittet som steget pekar på, fylls avsnittet i först, så att "Läs:" leder till det som gäller.
 - Är det oklart vad Björn menar, frågas han innan steget skrivs. Programmeraren ska inte behöva gissa.
+- Var nya steg läggs (Björn, 2026-12-06): sist i det system som programmeras nu, aldrig i ett system där senare steg redan är byggda. Kolla först vilka steg som är byggda (git log på varld) och vilket som är det sista steget i det systemet i Färdplanen.

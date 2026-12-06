@@ -1,0 +1,288 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Frågor och val</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* En spalt. Varje system är ett block som fälls ut: sammanfattning, val med knappar, och det som redan är avgjort. */
+:root {
+  --bg: #f2f5f2;
+  --yta: #ffffff;
+  --yta2: #e8eeea;
+  --text: #1b2420;
+  --svag: #56645d;
+  --linje: #cfd9d3;
+  --gron: #2a6a4d;
+  --gron-text: #ffffff;
+  --gron-svag: #dcece3;
+  --tur: #a2640f;
+  --tur-svag: #f6e7cd;
+  --fel: #a3312b;
+  --rubrik: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --brod: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131916; --yta: #1b2420; --yta2: #243029; --text: #e5ece7; --svag: #9fb0a7;
+    --linje: #34443b; --gron: #74c69b; --gron-text: #10261b; --gron-svag: #22382d;
+    --tur: #e4b057; --tur-svag: #3a2f18; --fel: #ef8a82; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131916; --yta: #1b2420; --yta2: #243029; --text: #e5ece7; --svag: #9fb0a7;
+  --linje: #34443b; --gron: #74c69b; --gron-text: #10261b; --gron-svag: #22382d;
+  --tur: #e4b057; --tur-svag: #3a2f18; --fel: #ef8a82; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--brod); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+.sida { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--rubrik); font-size: 1.9rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+.ingress { margin: 0; color: var(--svag); max-width: 60ch; }
+.lage { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.matare { flex: 1 1 180px; height: 8px; background: var(--yta2); border-radius: 4px; overflow: hidden; }
+.matare > span { display: block; height: 100%; width: 0; background: var(--gron); transition: width .25s; }
+.raknare { font-weight: 600; font-variant-numeric: tabular-nums; }
+.status { font-size: .875rem; color: var(--svag); flex-basis: 100%; }
+.status.fel { color: var(--fel); }
+
+details.system { background: var(--yta); border: 1px solid var(--linje); border-radius: 10px; }
+details.system > summary {
+  list-style: none; cursor: pointer; padding: 14px 16px;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px;
+}
+details.system > summary::-webkit-details-marker { display: none; }
+details.system > summary:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--gron); outline-offset: 2px; }
+.nr { font-family: var(--rubrik); font-weight: 600; color: var(--svag); font-variant-numeric: tabular-nums; }
+.namn { font-family: var(--rubrik); font-weight: 600; font-size: 1.15rem; flex: 1 1 auto; min-width: 0; }
+.bricka { font-size: .8125rem; font-weight: 500; padding: 2px 9px; border-radius: 999px; background: var(--yta2); color: var(--svag); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bricka.tur { background: var(--tur-svag); color: var(--tur); }
+.bricka.klar { background: var(--gron-svag); color: var(--gron); }
+.pil { color: var(--svag); transition: transform .15s; }
+details[open] > summary .pil { transform: rotate(90deg); }
+.kropp { padding: 0 16px 18px; display: flex; flex-direction: column; gap: 18px; }
+.samman { margin: 0; max-width: 62ch; }
+h3 { font-size: .8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--svag); margin: 0; }
+
+.val { border-top: 1px solid var(--linje); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.fraga { font-weight: 600; font-size: 1.05rem; margin: 0; text-wrap: balance; }
+.fnr { color: var(--svag); font-weight: 500; font-size: .875rem; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.bakgrund { margin: 0; color: var(--svag); max-width: 62ch; }
+.alternativ { display: flex; flex-direction: column; gap: 8px; }
+button { font: inherit; color: inherit; }
+.alt {
+  text-align: left; background: var(--yta); border: 1.5px solid var(--linje); border-radius: 8px;
+  padding: 10px 12px; cursor: pointer; display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; align-items: start;
+}
+.alt:hover { border-color: var(--gron); }
+.alt .ring { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--svag); margin-top: 3px; grid-row: span 2; }
+.alt[aria-checked="true"] { border-color: var(--gron); background: var(--gron-svag); }
+.alt[aria-checked="true"] .ring { border-color: var(--gron); background: radial-gradient(var(--gron) 0 45%, transparent 50%); }
+.alt .rad { font-weight: 600; min-width: 0; }
+.alt .rek { font-weight: 500; font-size: .8125rem; color: var(--gron); margin-left: 8px; white-space: nowrap; }
+.alt .mer { color: var(--svag); font-size: .9375rem; min-width: 0; }
+.lank { background: none; border: 0; padding: 4px 0; color: var(--gron); font-weight: 500; cursor: pointer; text-align: left; align-self: flex-start; font-size: .9375rem; }
+.lank:hover { text-decoration: underline; }
+.kommentar { display: flex; flex-direction: column; gap: 6px; }
+[hidden] { display: none !important; }
+textarea {
+  font: inherit; color: var(--text); background: var(--bg); border: 1.5px solid var(--linje); border-radius: 8px;
+  padding: 8px 10px; min-height: 64px; resize: vertical; width: 100%; box-sizing: border-box;
+}
+.knapprad { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.spara { background: var(--gron); color: var(--gron-text); border: 0; border-radius: 8px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+.sparat { font-size: .875rem; color: var(--svag); }
+
+.avgjort { border-top: 1px solid var(--linje); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.avgjort > p { margin: 0; color: var(--svag); font-size: .9375rem; }
+.avgjort ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.avgjort li { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 3px solid var(--linje); }
+.avgjort li.emot { border-left-color: var(--tur); }
+.avgjort li .sak { margin: 0; max-width: 62ch; }
+.emot-knapp[aria-pressed="true"] { color: var(--tur); }
+.lankrad { gap: 4px 18px; }
+.lankrad .lank { align-self: auto; }
+footer { color: var(--svag); font-size: .875rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="sida">
+  <header style="display:flex;flex-direction:column;gap:12px">
+    <h1>Frågor och val</h1>
+    <p class="ingress">Här står bara det som är ditt att avgöra. Tryck på ett svar under varje fråga. Min rekommendation står först. Resten har jag avgjort efter koden och dokumentet, och det står sist i varje system om du vill säga ifrån.</p>
+    <div class="lage">
+      <span class="raknare" id="raknare">0 av 0 val gjorda</span>
+      <div class="matare" aria-hidden="true"><span id="matare"></span></div>
+      <span class="status" id="status">Hämtar dina svar …</span>
+    </div>
+  </header>
+  <main id="app" style="display:flex;flex-direction:column;gap:12px"></main>
+  <footer>Svaren sparas direkt när du trycker. Claude läser dem härifrån och skriver sedan in systemet i Färdplanen.</footer>
+</div>
+
+<script>
+const SYSTEM = [
+  {"id": "v548", "nr": "v548", "namn": "Det som stoppar publiceringen av 16.1 och 16.3", "tur": true, "samman": "De här scenarierna är röda och blir inte gröna förrän du har svarat. De andra röda rättar jag utan att fråga. Min rekommendation står först.", "val": [{"id": "v548a", "fraga": "Ska byarna fiska?", "text": "Ingen by fiskar alls i dag. När folk väljer hur de skaffar mat räknar valet med att man får en halv portion i timmen av att fiska med händerna, mot 15 portioner av att samla. Fyra scenarier om fisket är röda (fiskespjut, redskap, sjo och fiskbyte). För programmeraren: MATTIMME i mattimme.ts, samla 15, fiske 0,5, jakt 2.", "alt": [{"k": "a", "namn": "Fisket ger lika mycket som att samla", "text": "Fiske med händerna ger ungefär lika mycket mat i timmen som att samla, och med spjut, nät och ryssja mer. Då fiskar byar vid vatten när fisket lönar sig."}, {"k": "b", "namn": "Fisket ger lite mer än i dag", "text": "Fisket höjs så mycket att det väljs ibland, men samlandet är fortfarande det vanliga sättet att skaffa mat."}, {"k": "c", "namn": "Det är rätt att ingen fiskar med händerna", "text": "Man fiskar först när man har ett redskap. Scenarierna skrivs om efter det."}]}, {"id": "v548b", "fraga": "När ska en by bygga en stenfot i stället för en stenvägg?", "text": "En stenvägg ger alltid mer per sten än en stenfot under en trävägg, så stenfoten väljs aldrig. Steg 16.3.16 säger att en by som planerar långt framåt och har långt till sten ska välja stenfoten. Steget och talen säger emot varandra, och scenariot stenfot är rött.", "alt": [{"k": "a", "namn": "Stenfoten skyddar träväggen", "text": "En trävägg på stenfot ruttnar mycket långsammare än en trävägg på marken. Planen räknar med det, så stenfoten lönar sig när stenen är långt bort och virket nära."}, {"k": "b", "namn": "Stenfoten kräver färre stenar", "text": "Stenfoten blir billigare i sten, så att den väljs när stenen är svår att få tag på."}, {"k": "c", "namn": "Stenväggen är alltid bättre", "text": "Steget skrivs om: stenfoten väljs bara när byn inte kan bygga stenvägg."}]}, {"id": "v548c", "fraga": "Ska den hungrige äta det som snart blir dåligt först?", "text": "När två sorters mat ligger lika nära tar den hungrige i dag den färska fisken före den som nästan har ruttnat. Scenariot matval säger att den nästan ruttna ska ätas först. För programmeraren: MATVAL.forst.", "alt": [{"k": "a", "namn": "Ja, det som snart ruttnar äts först", "text": "Maten som snart blir dålig väger tyngre i valet, så att mindre mat går förlorad."}, {"k": "b", "namn": "Nej, man tar den färska", "text": "Den färska maten är godare, och scenariot skrivs om."}]}, {"id": "v548d", "fraga": "Var ska den som hjälper till i en strid stå när vänner och fiender står blandade?", "text": "Hjälparen ska stå bakom vännerna. Men när vänner och fiender står om varandra vet hen inte var bakom är, och går fram och tillbaka. Scenariot hjalpavstand är rött, och kanske också stridrorelse och overtal av samma skäl.", "alt": [{"k": "a", "namn": "Bakom den närmaste vännen", "text": "Hjälparen ställer sig bakom den vän som står närmast, sett från den fiende som står närmast den vännen."}, {"k": "b", "namn": "Bakom vännernas mitt", "text": "Hjälparen ställer sig på den sida om vännernas mitt som ligger bort från fiendernas mitt."}, {"k": "c", "namn": "Står kvar tills någon kommer nära", "text": "Hjälparen flyttar sig inte förrän en fiende kommer nära."}]}, {"id": "v548e", "fraga": "Ska varje match man spelar eller ser få en rad i personloggen?", "text": "Steg 16.1.138 säger att den som spelar eller ser en match får en rad i sin logg. Scenariot personlogg är rött, för att raderna inte kommer som scenariot väntar sig.", "alt": [{"k": "a", "namn": "Bara matcher som betydde något", "text": "En rad när man vann, förlorade en viktig match eller skadades. Loggen fylls inte av vardagliga matcher."}, {"k": "b", "namn": "Ja, varje match", "text": "Varje match man spelar eller ser får en rad."}]}, {"id": "v548f", "fraga": "Får en by med fem personer stå tom efter två dygn?", "text": "I scenariot kalender dör en, en flyttar och en ger sig av på en resa, och byn står tom efter två dygn (två år i spelet).", "alt": [{"k": "a", "namn": "Ja, det kan hända", "text": "Små byar kan dö ut. Scenariot får en större by, så att det prövar kalendern och inte hur länge byn lever."}, {"k": "b", "namn": "Nej, man stannar när byn är liten", "text": "Viljan att flytta eller resa bort väger in hur få som är kvar i byn."}]}, {"id": "v548g", "fraga": "Är det ett misslyckande när en kund avbryter den som ställer fram varor?", "text": "Ägaren fyller på hyllan medan varor säljs. När en kund kommer mitt i räknar scenariot stallafram det som att ställa fram misslyckades.", "alt": [{"k": "a", "namn": "Nej, att sälja hör till att sköta affären", "text": "Scenariot räknar inte ett avbrott för en kund som ett misslyckande."}, {"k": "b", "namn": "Ja, varorna ska ställas fram i ett svep", "text": "Ägaren ställer fram allt innan hen tar emot kunder."}]}, {"id": "v548h", "fraga": "Ska man bli hungrig lika fort på en resa som hemma?", "text": "När den som är på resa väljer om hen ska leta mat räknas hungern långsammare än i resten av valet. Den resande letar därför för sent, och scenariot letaresa är rött. För programmeraren: letaVal i resa.ts, sedan steg 16.1.62.", "alt": [{"k": "a", "namn": "Ja, samma fart överallt", "text": "Hungern räknas lika på resan som hemma."}, {"k": "b", "namn": "Nej, på resan tål man mer", "text": "Den resande har packat mat och tål hunger längre. Scenariot skrivs om."}]}, {"id": "v548i", "fraga": "Ska testbyn i scenariot foretagshus få hus som går att bygga ut?", "text": "Scenariot prövar att ett företag bygger ut sitt hus, men testbyns hus är så små att de inte går att bygga ut.", "alt": [{"k": "a", "namn": "Ja, större hus i testbyn", "text": "Scenariot prövar samma sak som förut, med hus som går att bygga ut."}, {"k": "b", "namn": "Nej, små hus ska gå att bygga ut", "text": "Utbyggnaden ändras så att också små hus kan växa."}]}, {"id": "v548j", "fraga": "Ska långhuset få en vägg mellan köket och där man sover?", "text": "Steg 16.3.9: i familjehusen bygger byn en mellanvägg när härden står i samma rum som bäddarna, så att röken inte stör sömnen. Frågan är om långhuset också ska delas, eller förbli ett stort rum där man sover vid härden. Steg 16.3.9, 16.3.10 och 16.3.26 väntar på svaret.", "alt": [{"k": "a", "namn": "Ja, också långhuset", "text": "Samma regel för alla hus: där röken stör sömnen byggs en vägg."}, {"k": "b", "namn": "Nej, långhuset är ett rum", "text": "I långhuset sover man vid härden. Det värmer, och röken hör till."}]}], "avgjort": []},
+  {"id": "s161", "nr": "16.1", "namn": "Tre steg i 16.1 som väntar på ditt svar", "tur": true, "samman": "Steg 16.1.109, 16.1.121 och 16.1.140 är inte byggda, för att det som står i dem inte gav det stegen vill. Resten av 16.1 är byggt. Min rekommendation står först.", "val": [{"id": "s161a", "fraga": "Ska en by kunna glömma en teknik som andra tekniker bygger på?", "text": "16.1.109: byarna i världen ligger kvar på 97–110 tekniker i 90 dygn (90 år i spelet), för att bara en teknik som inget annat bygger på kan glömmas. Byarna växer därför aldrig tillbaka till färre tekniker, fast dokumentet säger att en by kan tappa kunskap.", "alt": [{"k": "a", "namn": "Ja, och det som bygger på den går också", "text": "En teknik som ingen längre använder kan glömmas, och då glöms också de tekniker som bygger på den."}, {"k": "b", "namn": "Bara det yttersta glöms", "text": "Som i dag: en teknik glöms bara när inget byn kan bygger på den. Steget skrivs om efter det."}]}, {"id": "s161b", "fraga": "Hur ska floderna slingra sig?", "text": "16.1.121: sättet i steget (ojämn mark bara på platt mark, och floden går dit det lutar mest) gav fler långa raka flodsträckor än i dag, inte färre: 99 sträckor över 8 rutor mot 65 i 12 världar. De flesta ligger på riktiga sluttningar där det brantaste hållet är rakt fram.", "alt": [{"k": "a", "namn": "Floden väljer bland grannarna nedför", "text": "Floden går inte alltid dit det lutar mest, utan väljer med slump bland rutorna nedför, oftare de brantaste. Den slingrar sig då också i sluttningar."}, {"k": "b", "namn": "Små gupp i marken överallt", "text": "Marken får små ojämnheter i hela landet innan vattnet rinner, så att flodens väg böjer sig."}, {"k": "c", "namn": "Raka floder i sluttningar är rätt", "text": "Gränsen i scenariot höjs, så att raka sträckor i branta sluttningar räknas som riktiga."}]}, {"id": "s161c", "fraga": "Hur ska de vuxna bli trötta på kvällen?", "text": "16.1.140: de vuxna lägger sig aldrig på natten. Samtal, berättelser och att lyssna räknas som vila, så de är utvilade hela natten vid elden, och ingen går och lägger sig (0 av 4 sover klockan två på natten i provet).", "alt": [{"k": "a", "namn": "De vuxna får ett eget sömnbehov på natten", "text": "Som barnen: på natten vill man sova mer ju mindre utvilad man är, och sömnen räcker tills man är riktigt utvilad. Kvällen vid elden blir kortare för den som arbetat hårt."}, {"k": "b", "namn": "Samtalet vid elden vilar inte på natten", "text": "Samtal och berättelser räknas inte som vila efter mörkrets inbrott, så tröttheten växer och folk lägger sig."}]}], "avgjort": []},
+  {"id": "b72", "nr": "B", "namn": "B.72–B.74 och striden: det som stoppar publiceringen av fas 15", "tur": true, "samman": "Den enda frågan som inte har något svar. Allt annat på sidan är inskrivet i Färdplanen (3 december).", "val": [{"id": "b72i", "inaktiv": true, "fraga": "B.77: ingen kommer på skinnkläderna, för att byn inte har något skinn. Hur ska det lösas?", "text": "B.77 är byggt: ingen grundare kan kniven eller skinnkläderna, kniven kommer efter ungefär en arbetstimme och skinnkläderna efter ungefär två. Kniven kommer efter 6 timmar. Men man kommer bara på en teknik när materialet finns i förrådet, och en ny by jagar inte de första dygnen (maten räcker av fisk och bär, och skinnet är inget värt innan någon kan sy). Därför kommer någon på skinnkläderna först efter 590 timmar (ungefär 25 år i spelet), mot målet 2 dygn.", "alt": [{"k": "a", "namn": "Det man bär räknas som material", "text": "Kläderna man har på sig är gjorda av skinn, så materialet räknas som att det finns när någon bär något gjort av det. Gäller alla tekniker."}, {"k": "b", "namn": "Teknikerna på nivå 1–2 behöver inget material", "text": "De enklaste teknikerna kommer man på genom arbetet även om materialet inte finns i förrådet."}, {"k": "c", "namn": "Grundarna kan skinnkläderna igen", "text": "Som efter B.72: bara kniven kommer man på."}]}], "avgjort": []},
+  {"id": "fange", "nr": "Fängelse", "namn": "Fängelset och fångarna", "tur": true, "samman": "Ett test av fängelset 3 december. Fyra fel blev steg 16.1.150–16.1.154, och lerkrukan i fängelset blev 16.1.155. Den här frågan är din att avgöra.", "val": [{"id": "wf63", "fraga": "Ska fängelset bli vanligare i byarna?", "text": "I de tre testbyarna föll ingen hård dom på 45 dygn (45 år i spelet), bara tillrättavisningar, böter och skam. Därför byggs fängelset aldrig, och utan fängelse tas inga fångar i strider. Scenarierna visar att allt fungerar när det väl finns, men i byarna händer det aldrig.", "alt": [{"k": "a", "namn": "Undersök det i Balansen", "text": "Orsaken letas upp i nästa fas Balans: varför domarna blir så milda, och om viljan att bygga fängelset är för låg."}, {"k": "b", "namn": "Det är rätt att det är sällsynt", "text": "Fängelset hör till byar med stränga seder och hårda ledare, och de testbyar vi har är inte sådana."}]}], "avgjort": []},
+];
+
+let svar = {};          // id -> dokumentet i samlingen svar
+let DB = null;
+const ko = {};          // en skrivning i taget per dokument
+const delar = {};       // id -> element som ska uppdateras
+for (const s of SYSTEM) s.val = s.val.filter(v => !v.inaktiv);
+const ALLA_VAL = SYSTEM.flatMap(s => s.val);
+
+function el(tagg, attr, ...barn) {
+  const e = document.createElement(tagg);
+  for (const [k, v] of Object.entries(attr || {})) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const b of barn) if (b) e.append(b);
+  return e;
+}
+
+function spara(id, andring) {
+  const nytt = { ...(svar[id] || {}), ...andring, nar: new Date().toISOString() };
+  svar[id] = nytt;
+  try { uppdatera(); } catch (e) { console.error(e); }
+  if (!DB) return Promise.resolve(false);
+  ko[id] = (ko[id] || Promise.resolve()).then(() => DB.doc('svar/' + id).set(nytt)).then(() => true, () => { visaStatus('Det gick inte att spara. Svara i chatten i stället.', true); return false; });
+  return ko[id];
+}
+function taBort(id) {
+  delete svar[id];
+  uppdatera();
+  if (!DB) return;
+  ko[id] = (ko[id] || Promise.resolve()).then(() => DB.doc('svar/' + id).delete()).catch(() => visaStatus('Det gick inte att spara. Svara i chatten i stället.', true));
+}
+function visaStatus(text, fel) {
+  const s = document.getElementById('status');
+  s.textContent = text; s.classList.toggle('fel', !!fel);
+}
+
+function kommentarsruta(id, etikett, vidSpara) {
+  const ta = el('textarea', { id: 'k-' + id, 'aria-label': etikett, placeholder: etikett });
+  const sparat = el('span', { class: 'sparat' });
+  const knapp = el('button', { class: 'spara', type: 'button', text: 'Spara kommentaren', onclick: async () => {
+    sparat.textContent = 'Sparar …';
+    const ok = await vidSpara(ta.value.trim());
+    ta.dataset.andrad = '';
+    sparat.textContent = ok ? 'Sparad.' : (DB ? 'Gick inte att spara.' : 'Kan inte sparas här.');
+  } });
+  ta.addEventListener('input', () => { ta.dataset.andrad = '1'; sparat.textContent = ''; });
+  const ruta = el('div', { class: 'kommentar', hidden: '' }, ta, el('div', { class: 'knapprad' }, knapp, sparat));
+  return { ruta, ta };
+}
+
+function byggVal(v) {
+  const knappar = v.alt.map((a, i) => el('button', { class: 'alt', type: 'button', role: 'radio', 'aria-checked': 'false',
+      onclick: () => spara(v.id, { val: a.k, svar: a.namn }) },
+    el('span', { class: 'ring' }),
+    el('span', { class: 'rad', text: a.namn }, i === 0 ? el('span', { class: 'rek', text: 'Rekommenderas' }) : null),
+    el('span', { class: 'mer', text: a.text })));
+  const { ruta, ta } = kommentarsruta(v.id, 'Kommentar till frågan', t => spara(v.id, { kommentar: t }));
+  const oppna = el('button', { class: 'lank', type: 'button', text: 'Lägg till en kommentar', onclick: () => { ruta.hidden = false; oppna.hidden = true; ta.focus(); } });
+  delar[v.id] = { knappar, ruta, ta, oppna, alt: v.alt };
+  return el('div', { class: 'val' },
+    el('p', { class: 'fraga' }, el('span', { class: 'fnr', text: v.id.toUpperCase() }), document.createTextNode(v.fraga)),
+    v.text ? el('p', { class: 'bakgrund', text: v.text }) : null,
+    el('div', { class: 'alternativ', role: 'radiogroup', 'aria-label': v.fraga }, ...knappar),
+    oppna, ruta);
+}
+
+function byggAvgjort(a) {
+  const d = { oppen: false };
+  const { ruta, ta } = kommentarsruta(a.id, 'Din kommentar', t => spara(a.id, { kommentar: t }));
+  const oppna = el('button', { class: 'lank', type: 'button', text: 'Lägg till en kommentar', onclick: () => { d.oppen = true; ruta.hidden = false; oppna.hidden = true; ta.focus(); } });
+  const knapp = el('button', { class: 'lank emot-knapp', type: 'button', 'aria-pressed': 'false', text: 'Jag håller inte med', onclick: () => {
+    const sv = svar[a.id] || {};
+    if (!sv.emot) { spara(a.id, { emot: true }); d.oppen = true; ruta.hidden = false; oppna.hidden = true; ta.focus(); }
+    else if (sv.kommentar) spara(a.id, { emot: false });
+    else taBort(a.id);
+  } });
+  const li = el('li', {}, el('p', { class: 'sak', text: a.text }), el('div', { class: 'knapprad lankrad' }, oppna, knapp), ruta);
+  Object.assign(d, { li, knapp, ruta, ta, oppna });
+  delar[a.id] = d;
+  return li;
+}
+
+function bygg() {
+  const app = document.getElementById('app');
+  for (const s of SYSTEM) {
+    const bricka = el('span', { class: 'bricka' });
+    const tur = s.tur ? el('span', { class: 'bricka tur', text: 'På tur' }) : s.inskrivet ? el('span', { class: 'bricka klar', text: 'Inskrivet' }) : null;
+    const kropp = el('div', { class: 'kropp' }, el('p', { class: 'samman', text: s.samman }));
+    if (s.val.length) kropp.append(el('h3', { text: s.val.length === 1 ? 'Ditt val' : 'Dina val' }), ...s.val.map(byggVal));
+    if (s.avgjort.length) kropp.append(el('div', { class: 'avgjort' },
+      el('h3', { text: 'Det här har jag avgjort' }),
+      el('p', { text: 'Koden eller dokumentet gav svaret. Skriv en kommentar eller säg ifrån om något är fel.' }),
+      el('ul', {}, ...s.avgjort.map(byggAvgjort))));
+    const d = el('details', { class: 'system', id: s.id },
+      el('summary', {}, el('span', { class: 'nr', text: s.nr }), el('span', { class: 'namn', text: s.namn }), tur, bricka, el('span', { class: 'pil', 'aria-hidden': 'true', text: '›' })),
+      kropp);
+    if (s.tur && !s.stangd) d.open = true;
+    delar[s.id] = { bricka };
+    app.append(d);
+  }
+}
+
+function uppdatera() {
+  let gjorda = 0;
+  for (const s of SYSTEM) {
+    let n = 0;
+    for (const v of s.val) {
+      const d = delar[v.id], sv = svar[v.id] || {};
+      if (sv.val) n++;
+      d.knappar.forEach((k, i) => k.setAttribute('aria-checked', String(d.alt[i].k === sv.val)));
+      if (!d.ta.dataset.andrad && document.activeElement !== d.ta) d.ta.value = sv.kommentar || '';
+      if (sv.kommentar) { d.ruta.hidden = false; d.oppna.hidden = true; }
+    }
+    for (const a of s.avgjort) {
+      const d = delar[a.id], sv = svar[a.id] || {};
+      d.li.classList.toggle('emot', !!sv.emot);
+      d.knapp.setAttribute('aria-pressed', String(!!sv.emot));
+      d.knapp.textContent = sv.emot ? 'Du håller inte med (ångra)' : 'Jag håller inte med';
+      if (!d.ta.dataset.andrad && document.activeElement !== d.ta) d.ta.value = sv.kommentar || '';
+      const visa = d.oppen || !!sv.emot || !!sv.kommentar || document.activeElement === d.ta;
+      d.ruta.hidden = !visa; d.oppna.hidden = visa;
+    }
+    gjorda += n;
+    const b = delar[s.id].bricka;
+    const emot = s.avgjort.filter(a => svar[a.id]?.emot).length;
+    const komm = s.avgjort.filter(a => svar[a.id]?.kommentar && !svar[a.id]?.emot).length;
+    b.textContent = (s.val.length ? n + ' av ' + s.val.length + ' val' : 'Inget att välja') + (emot ? ', ' + emot + ' invändning' + (emot > 1 ? 'ar' : '') : '') + (komm ? ', ' + komm + ' kommentar' + (komm > 1 ? 'er' : '') : '');
+    b.classList.toggle('klar', s.val.length > 0 && n === s.val.length);
+  }
+  document.getElementById('raknare').textContent = gjorda + ' av ' + ALLA_VAL.length + ' val gjorda';
+  document.getElementById('matare').style.width = (100 * gjorda / ALLA_VAL.length) + '%';
+}
+
+async function start() {
+  bygg(); try { uppdatera(); } catch (e) { console.error(e); }
+  const use = window.claude && window.claude.use;
+  DB = use ? await window.claude.use('db') : null;
+  if (!DB) { visaStatus('Svaren kan inte sparas på den här sidan just nu. Svara i chatten i stället.', true); return; }
+  const tid = setTimeout(() => visaStatus('Svaren går inte att nå än. Det du trycker på sparas när sidan får kontakt.', true), 10000);
+  DB.collection('svar').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(tid); visaStatus('Dina svar sparas direkt.'); }
+    const nya = {};
+    for (const d of snap.docs) nya[d.id] = d.data();
+    svar = nya; uppdatera();
+  }, () => { clearTimeout(tid); visaStatus('Svaren kan inte sparas på den här sidan just nu. Svara i chatten i stället.', true); });
+}
+start();
+</script>
+
+
+
+
+</body></html>

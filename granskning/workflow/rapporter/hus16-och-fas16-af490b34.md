@@ -92,8 +92,19 @@ Arbetsflödet hade sex granskare och sex skeptiker och gick igenom 194 commits. 
 
 ## 6. Inskrivet
 
-- **Färdplanen:** steg 16.1.182–16.1.204, sist i 16.1.
+- **Färdplanen:** steg 16.3.29–16.3.51, sist i 16.3 (först lagda som 16.1.182–16.1.204 och flyttade efter Björns besked).
 - **Frågor och val, version 82, systemet "16.3 Husen och det nya i fas 16":**
   - wf64: vägarna;
   - wf65: förbättringarna som väntar på ett hus som inte byggs;
   - wf66: vilan vid elden.
+
+
+## 7. Björns svar (6 december)
+
+- wf64 (vägarna): vägen gör gången fortare, och all annan fart är oförändrad. Leran bromsar lagom som den gör i dag. Det blev steg 16.3.52, och avsnittet Stockvägen är omskrivet.
+- wf65 (förbättringarna): ett behov som inte går att bygga nu hindrar inte förbättringarna. Det blev steg 16.3.53, och avsnittet Byn stannar aldrig är omskrivet.
+- wf66 (vilan): allt man gör vaken vilar långsamt. Koden gör redan så, så det blev inget steg; texten i 16.1.140 är omskriven.
+
+Frågorna är borttagna från sidan (version 83).
+
+Numren i avsnitt 3 och 5 (16.1.18x–16.1.20x) motsvarar 16.3.(n − 153).
