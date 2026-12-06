@@ -25,21 +25,16 @@
 
 Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.9, 16.3.16 och 16.3.25. 16.3.10 och 16.3.26 väntar på att 16.3.9 är grön.
 
-Byggt efter Björns svar men inte testat lokalt (commits b945460a och fea87c8e och de före dem). Kör en gång på den senaste committen:
-- Scenarierna: radkunskap, radglomska, radglomska2, radbar, flodslinga, floder, nattsomn, barnnatt, letaresa, matslut, stallafram, personlogg, matval, kalender, hjalpavstand, stridrorelse, overtal, stenfot, fiskespjut, redskap, sjo, fiskbyte, mattimme, foretagshus, nyttrum, hemmen och kokrum.
-- Dessutom `npm run likhet` (fisket och flytten ändrar arbetet), `npm run varldgranska`, radmatt och radregler, radhandel och fas 15:s resescenarier.
-- fiskespjut: förut täljdes 26 spjut men ingen fiskade. Se om fisket väljs nu när redskapets värde räknas ur napp och fäste (redskapGer i mattimme.ts).
-- foretagshus (v548i, Björns svar: större hus i testbyn): inte rättat än. Testbyns små hus kan inte byggas ut; leta felet när scenariot körs.
+Körda lokalt på 27e6860d. Gröna: radkunskap, radglomska, radglomska2, radbar, floder, flodslinga, letaresa, matslut, stallafram, personlogg, matval, kalender, mattimme, foretagshus, nyttrum, nyttflygel, forradsrum, hemmen, kokrum, egendom, grannmarknad, amnen, handlarlast, tornado, flatarbank och gangar.
 
 Kvar röda, och varför:
-- **Efter vilken commit de blev röda:**
-  - fackelmal: ingen sätter upp en fackla medan det är mörkt.
-  - egendom: d5082199, något läcker mellan byarna i scenariot.
-  - mangabyggare och byggbehov: 3bde93ed (16.1.173).
-  - grannmarknad: 3da54d0e (16.1.179).
-  - harutjakt: 4c2393fc (16.2.4).
-  - amnen: 26a30d8d.
-- **Inte undersökta:** handlarlast, vacktliv, barnnatt, tornado, bokhylla, samlarrunda, flatarbank, gangar, lager, verkstad, aterbygge, blaster, hovarde och troutifran.
+- **Väntar på Björns svar (frågekorten v548k–v548o på sidan Frågor och val):**
+  - fiskespjut, redskap, sjo och fiskbyte (v548k): spjutet ger ungefär 2–3 fiskar i timmen mot samlandets 19–32 portioner, och längtan efter protein väger högst 1,5 gånger, så ingen fiskar.
+  - stenfot (v548l): timmer kostar ungefär 3 och stenfoten ungefär 19,5 (byggsten med frakt), och stenfoten håller 3,3 gånger så länge, så timmer vinner alltid.
+  - nattsomn (v548m): vilan stiger vid elden på natten, så den som är utvilad när mörkret kommer lägger sig aldrig.
+  - barnnatt (v548o): ett utvilat barn går till elden ungefär en gång på sex när det vaknar; tre byten händer i 3–5 av 40 körningar, före och efter leran.
+- **Undersöks:** bokhylla, verkstad, mangabyggare, byggbehov, hovarde, lager, aterbygge (byggen), blaster, fackelmal, harutjakt, samlarrunda, vacktliv, troutifran, hjalpavstand, stridrorelse och overtal.
+- Kvar att köra: `npm run likhet`, `npm run varldgranska`, radmatt, radregler, radhandel och fas 15:s resescenarier.
 - **Väntar på annat:**
   - hogruta: högbilderna ritas om i bildstilen.
   - tidsord: facit sparas om när allt är grönt.
