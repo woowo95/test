@@ -115,9 +115,9 @@ export const LAGER = balans('lager', {
 // Varje lagerplats och förrådshus tar emot en sort av saker, ur mapparna i SAKER. En lagerplats utan sort tar emot allt
 export const LAGERSORT = {
   mat: { namn: 'Matförrådet', ikon: '🍖', mappar: ['Mat'], om: 'Här läggs maten.' },
-  bransle: { namn: 'Vedlagret', ikon: '🪵', mappar: ['Bränsle'], om: 'Här läggs veden och det andra som brinner.' },
+  bransle: { namn: 'Vedlagret', ikon: '🔥', mappar: ['Bränsle'], om: 'Här läggs veden och det andra som brinner.' },
   material: { namn: 'Materiallagret', ikon: '🪨', mappar: ['Material', 'Sten'], om: 'Här läggs materialet och stenen.' },
-  redskap: { namn: 'Redskapsförrådet', ikon: '🔨', mappar: ['Redskap', 'Silver'], om: 'Här läggs redskapen och silvret.' },
+  redskap: { namn: 'Redskapsförrådet', ikon: '🪓', mappar: ['Redskap', 'Silver'], om: 'Här läggs redskapen och silvret.' },
   utlager: { namn: 'Utlagret', ikon: '📦', mappar: [], om: 'Här läggs det som hämtas sällan.' }, // tar emot allt (steg 16.1.175): det som hämtas sällan hamnar här, långt från mitten
 } as const;
 export type LagerSort = keyof typeof LAGERSORT;

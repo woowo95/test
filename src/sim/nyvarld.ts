@@ -7,7 +7,7 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // En ny värld i testläget (steg 12.3.1): `nyVarld` ger byn ett nytt världsfrö (`s.varldFro`, `s.varldNr`; medVarld i
 // varlden.ts läser det) och skapar världen med grannbyarna som när byn grundades (`nyaGrannbyar`), och byn själv är
-// densamma. Knappen 🌍 bland testknapparna (main.ts).
+// densamma. Knappen 📍 bland testknapparna (main.ts).
 import { State } from './typer';
 import { varldFro } from './varlden';
 import { nyaGrannbyar } from './grannbyar';
