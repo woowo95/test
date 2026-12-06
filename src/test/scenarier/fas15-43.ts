@@ -377,7 +377,10 @@ SCENARIER.fortroende = {
       st.ministrar = { hersir: h.id };
       for (const r of Object.values(s.rels)) r.op = 0; // alla tycker lika om varandra: det enda som skiljer är vad de såg
       const sett = vuxna.filter((p, i) => p !== h && i < vuxna.length - 2), ejSett = vuxna.filter(p => p !== h && !sett.includes(p));
+      // de andra sover medan striden pågår: den som är vaken och nära ser den (vittnen i rykten.ts), och alla står i byn
+      for (const p of ejSett) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 };
       for (let i = 0; i < 2; i++) SIM.ambeteStrid(s, vann, sett);
+      for (const p of ejSett) p.task = undefined;
       const fram = sett.flatMap(p => SIM.TAS_UPP.find(r => r.id === 'provning')!.lista(s, p)).filter(f => f.fr.d.post === 'hersir');
       st.nedrostat = {}; st.fragor = [];
       let o: SIM.Omrostning | undefined;
