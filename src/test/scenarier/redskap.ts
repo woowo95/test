@@ -462,6 +462,7 @@ SCENARIER.forvaring = {
     const ute = PROJEKT.hylla!.brist(s) === 0 && !SIM.stationSite(s, 'hylla') && !SIM.stationSite(s, 'stall');
     // ett förrådshus för material, och grenarna läggs om så att de hamnar där först
     const fz = materialForrad(s);
+    if (fz) { fz.slag = SIM.lagerSortAv('grenar'); SIM.touch(s); } // förrådshuset tar grenarnas sort, bränslet (lagrens sorter, steg 16.1.168)
     setAmount(s, 'grenar', 0); setAmount(s, 'grenar', SIM.rutaOf('grenar') * 8);
     const brist0 = PROJEKT.hylla!.brist(s);
     let h = 0;
@@ -496,7 +497,8 @@ SCENARIER.forvaring = {
     (s.stationer ??= []).push(ki); SIM.touch(s);
     const kOrsak = slitageNu(s, { k: 'grenar', x: ki.x, y: ki.y }).orsak, kMult = wearMult(s, ki.x, ki.y);
     // ett ställ på ett redskap: flera redskap står där (i en ny by med ett förrådshus, så att lagret har plats för redskapen)
-    const s2 = createState(6, START); klockan(s2); materialForrad(s2);
+    const s2 = createState(6, START); klockan(s2); const z2 = materialForrad(s2);
+    if (z2) { z2.slag = 'redskap'; SIM.touch(s2); } // förrådshuset tar redskap (lagrens sorter, steg 16.1.168): där ställs stället
     for (let n = 0; n < 3; n++) { newTing(s2, 'yxa', 1, SIM.BYN); }
     placeTools(s2);
     const st = medBank(s2, 'stall');
