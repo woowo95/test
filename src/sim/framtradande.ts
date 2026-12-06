@@ -343,7 +343,8 @@ const kan = (p: Person, inst: string[], lar?: FramLar) => FRAMTRADANDEN.filter(d
 // kan q avbryta det hen gör för att gå och lyssna: vaken, kan gå, och gör inget som inte ens ett larm avbryter (vakten, vården,
 // förlossningen, striden)
 const SOVER = new Set<string>(['sova', 'vila', 'badd']); // på kvällen och natten är den som vilar i sängen den som sover
-const kanKomma = (q: Person) => alive(q) && kanGa(q) && !(q.task && (SOVER.has(q.task.act) || ACTS[q.task.act]?.fortsatter?.length));
+// den som kan komma och lyssna: inte den som sover, och inte den som sitter i fängelset (steg 16.1.151)
+const kanKomma = (q: Person) => alive(q) && kanGa(q) && !q.fange && !(q.task && (SOVER.has(q.task.act) || ACTS[q.task.act]?.fortsatter?.length));
 // på kvällen (fritiden i val.ts, steg 10.7.9): p vill uppträda och kallar. Hen väljer form, instrument och budskap, går till
 // scenen eller elden och väntar FRAM.vanta minuter. De som vill lyssna avbryter det de gör och går dit (lyssnaVal)
 // lusten att uppträda nu (steg 13.8.8): vikten för raden framtradande i kvällens dragning i FRITID (val.ts). En vuxen som inte
