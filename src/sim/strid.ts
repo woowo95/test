@@ -1172,7 +1172,7 @@ function tappa(st: Strid, k: Kampe) {
 // den som saknar vapen (när avsikten är vapen) tar reservvapnet eller hämtar ett vapen på marken. Returnerar true om
 // kämpen gjort sitt i det här steget
 function hamtaSteg(st: Strid, k: Kampe, dt: number): boolean {
-  if (k.vapen !== 'hand' || sortAv(k).naturligt || !AVS[st.avsikt].vapen) return false;
+  if (k.vapen !== 'hand' || k.hjalp || sortAv(k).naturligt || !AVS[st.avsikt].vapen) return false; // hjälparen slåss inte och tar inget vapen (steg 9.5.20)
   if (k.reserv) { byt(st, k); return true; }
   let g: Strid['marken'][number] | undefined, gd = STRID.hamta;
   for (const o of st.marken) { const d = Math.hypot(o.x - k.x, o.y - k.y); if (d <= gd && !st.kampar.some(q => q !== k && iStrid(q) && Math.hypot(q.x - o.x, q.y - o.y) < Math.min(d, STRID.kropp))) { gd = d; g = o; } } // det någon annan står på kommer man inte åt
