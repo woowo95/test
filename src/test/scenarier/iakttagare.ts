@@ -245,7 +245,7 @@ const teknik: Iakttagare<TeknikM> = {
   se: (s, m) => {
     for (const t of TEKNIK) if (m.forst[t.id] === undefined && living(s).some(p => knows(p, t.id))) m.forst[t.id] = (s.now - s.founded) / DAY;
     if ((s.stat?.yxa1 ?? 0) > 0 && m.forst.yxa === undefined) m.innan.yxa = 1; // gjord i byn: en handlare kan sälja en yxa förut
-    if (SIM.amountOf(s, 'rep') > 0 && m.forst.rep === undefined) m.innan.rep = 1;
+    if ((s.stat?.rep ?? 0) > 0 && m.forst.rep === undefined) m.innan.rep = 1; // tvinnat i byn (twineRope): en handlare kan sälja rep förut
   },
   slut: (s, m) => { m.levande = living(s).length; for (const id of ['rep', 'yxa']) m.kan[id] = living(s).filter(p => knows(p, id)).length; },
   // en teknik som någon redan kunde i en tidigare bit räknas från den biten
