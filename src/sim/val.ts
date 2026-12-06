@@ -35,7 +35,7 @@ import { brandHetta, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './bra
 import { foodDays, foodDaysAll } from './ekonomi';
 import { ACTS, WORK, redskapTal, usesTool } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
-import { arTand, tandStalle, turMal, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
+import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat } from './folk';
 import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
@@ -1214,8 +1214,7 @@ function valjTask(s: State, p: Person) {
     const l = latrinFor(s, p); // till latrinen om byn har en (steg 2.7.2, smuts.ts)
     if (l) { v.spot = { x: l.x + 0.5, y: l.y + 0.5 }; v.ref = l.id; v.why += '. Går till latrinen'; }
   }
-  const mal = !v.spot && turMal(v as unknown as Task);
-  if (mal) v.spot = tandStalle(s, p, mal); // turen går dit målet finns, närmast (steg 12.1.39)
+  if (!v.spot && rundMal(v)) v.spot = malStalle(s, p, v); // turen går dit målet finns, närmast (steg 12.1.39)
   const sp0 = v.spot ?? spotFor(s, v.act, p); let sp = freeNear(s, sp0.x, sp0.y); // aldrig i en husvägg
   if (v.viloPlats && v.act === 'vila') v.why += ' vid elden';
   // texten säger "vid elden" bara när en eld brinner nära platsen (steg 15.1.5); slocknar den byts texten (taskStep i steg.ts)
@@ -1383,7 +1382,7 @@ function projektArbete(c: Ctx) {
     arbeta(c, 'samla', letaSkal(c.s, 'flinta', ` till ${PROJEKT[pr!.k].namn.toLowerCase()}`), { leta: 'flinta' });
     return true;
   }
-  if (arTand(pr!.sak) && !tandStalle(s, p, [pr!.sak])) return false;
+  if (rundMal({ act: 'samla', hamtar: pr!.sak }) && !malStalle(s, p, { act: 'samla', hamtar: pr!.sak })) return false; // inget att hämta i närheten: projektet väntar
   arbeta(c, hamta.act, `${PROJEKT[pr!.k].namn} behöver ${sakNamn(pr!.sak!).toLowerCase()}`, { hamtar: pr!.sak });
   return true;
 }
@@ -1987,4 +1986,5 @@ import { BOSKAP, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from '.
 import { TORV, torvHellre } from './torv';
 import { BRANNINGAR, attTomma, branningUppgift, branningsStationer, passaUppgift, passaVal, passaVikt } from './brann';
 import { LIE_FART } from './jarnsaker';
+import { malStalle, rundMal } from './rundmal';
 synPabud.f = (s, p) => pabudPoang(s, p, 'rusmedel'); // påbudet Rusmedel säger inte om raden rusmedel i FRITID (steg 15.6.5)

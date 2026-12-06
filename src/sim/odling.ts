@@ -924,6 +924,14 @@ export function vildFronPlats(s: State) {
   return at;
 }
 
+// turens mål för den som plockar vilda frön (rundMal i steg.ts): fröna de vilda grödorna ger, och hur rikt de grödor vars frön
+// fattas växer på rutan, räknat mot toppen (som vildFronPlats). Rundan går från ruta till ruta där det är rikt nog (RUNDA.malRik)
+export const vildaFro = () => [...new Set(VILDA_IDS.map(k => GRODOR[VILDA[k].groda].fro))];
+export function vildFronRik(s: State, x: number, y: number, bar?: Partial<Record<string, number>>) {
+  let r = 0;
+  for (const k of VILDA_IDS) if (froFattas(s, GRODOR[VILDA[k].groda].fro, bar) > 0) r = Math.max(r, richness(s, k, x + 0.5, y + 0.5) / FYND[k].topp);
+  return r;
+}
 // medan man samlar (UTFALL samla i steg.ts): frön från de vilda grödorna där man står, var och en till sin gröda, och lite mat
 // (ODLING.vildMat per frö), och platsen töms lite. Den som plockar tänker på odling (steg 2.10.11). När byn har nog plockar man
 // och tänker ändå, men tar inte med sig fler och lämnar platsen. Svaret är det man tar med sig: frön och mat per sak

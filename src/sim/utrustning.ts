@@ -35,7 +35,7 @@
 // varmare än idealet (steg 2.3.4). Scenarierna `utrustning`, `klader`, `balte` och `varm` `bordaIHander` (steg 6.1.2,
 // bara bilden): vad av bördan som ligger i varje hand, ett slag per hand (det mesta i höger, det näst mesta i vänster,
 // lite av ett slag i en hand); fliken Utrustning, figuren där och kartfiguren frågar den.
-import { turMal } from './eld';
+import { rundMal } from './rundmal';
 import { rovarFlockar } from './rovare';
 import { HOUR, Person, State, Task } from './typer';
 import { KLAD_SLAG, SAKER, viktOf } from './saker';
@@ -205,11 +205,11 @@ export function slitRygg(s: State, t: Ting, y: number, haller: number) {
 export const ryms = (s: State, p: Person) => { const pl = handPlatser(s, p); return (b: Record<string, number>) => !!fordela(pl, b); };
 // är bördan full: ryms inte en sak till av det arbetet ger (steg 6.1.8)?
 export const fullBorda = (s: State, p: Person, t: Task) => !rymsTurMer(s, p, t, bordSlag(t));
-// ryms en sak till av det turen gäller, ovanpå bördan b (slag → vikt)? Det är turens mål (hö, grenar, steg 13.10.7), annars det
+// ryms en sak till av det turen gäller, ovanpå bördan b (slag → vikt)? Det är turens mål (hö, grenar, en vild ört, vilda frön: rundMal i steg.ts, steg 13.10.7), annars det
 // arbetet ger och det rundan plockat på turen (rötterna, svampen). Det man plockar i förbifarten tas bara med om det gör, så att
 // det inte tränger undan det turen gäller (steg 15.1.44)
 export function rymsTurMer(s: State, p: Person, t: Task, b: Record<string, number>) {
-  const till = turMal(t) ?? [carryKind(t.act), ...(t.plockat ?? [])], fo = fordonI(s, t);
+  const till = rundMal(t) ?? [carryKind(t.act), ...(t.plockat ?? [])], fo = fordonI(s, t);
   if (fo && !fo.f.falt) return till.some(k => rymsI(fo)({ ...b, [k]: (b[k] ?? 0) + viktOf(k) })); // kälken (steg 10.10.2)
   return till.some(k => !!fordela(handPlatser(s, p), { ...b, [k]: (b[k] ?? 0) + viktOf(k) }));
 }

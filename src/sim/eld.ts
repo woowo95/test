@@ -274,9 +274,9 @@ export const letarNu = (s: State, t: Task): LetaSak | undefined => t.sok && t.so
 export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : brasaStenMal(s) > 0 ? ' till en lägereld' : '';
 // skälet för den som letar efter k (steg 16.1.95): målets rad i ACTS.samla.mal och vad det ska till (till, annars stenarnas).
 // Valet skriver det, och turen skriver om det när den som letar byter mål (taskStep i steg.ts)
-export const letaSkal = (s: State, k: LetaSak, till?: string) => ACTS.samla.mal![k].skal! + (till ?? (k === 'sten' ? stenTill(s) : ''));
+export const letaSkal = (s: State, k: LetaSak, till?: string) => ACTS.samla.mal![k]!.skal! + (till ?? (k === 'sten' ? stenTill(s) : ''));
 // ... och var: "Letar efter stenar till en eldring vid stenarna", med dar efter (där hen vet att det finns flinta)
-export const letaVid = (s: State, k: LetaSak, dar = '') => { const l = ACTS.samla.mal![k].leta; return `${l[0]!.toUpperCase()}${l.slice(1)}${k === 'sten' ? stenTill(s) : ''} vid stenarna${dar}.`; };
+export const letaVid = (s: State, k: LetaSak, dar = '') => { const l = ACTS.samla.mal![k]!.leta; return `${l[0]!.toUpperCase()}${l.slice(1)}${k === 'sten' ? stenTill(s) : ''} vid stenarna${dar}.`; };
 // kan elden tändas (av p: med det p kan få, behov.ts)? Bränslet räknas efter att grenarna till tändningen tagits (tryLight)
 export function canLight(s: State, p?: Person, f = s.fire) {
   const ig = igniterOf(s, p), has = (k: string) => p ? getable(s, p, k) : amountOf(s, k);

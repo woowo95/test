@@ -87,7 +87,7 @@ import { RELT, stepRelationer } from './relationer';
 import { MINNE, turKrok, areaOf, fearPlace, forget, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
-import { HOST, SOMMAR, VAR, ageIndex, hourOf, isLight } from './tid';
+import { VAR, ageIndex, hourOf, isLight } from './tid';
 import { ACTS, toolRow } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
@@ -126,6 +126,7 @@ import { marknadsgasterKommer, marknadsgastSteg } from './marknadsgast';
 import { bytHosKlar, samlaTimme } from './kopbuffert';
 import { matTimme } from './mattimme';
 import { finishOdla, froFynd, stepOdling, workOdla } from './odling';
+import { VILDA_ORTER, type VildOrtRad, malHar, rundMal, vildNara } from './rundmal';
 import { balans } from './balans';
 import { grilla, torka } from './matlagning';
 import { stepBrasor } from './brasor';
@@ -1333,10 +1334,17 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
     // på rundan hittar man det andra (hö, kvistar, ägg, frön) under hela tiden ute, också gången sedan förra plocket (tk.letat)
     const pa = dtSec + (tk.letat ?? 0);
     tk.letat = undefined;
-    const mal = turMal(tk), fart = ACTS[tk.act].fart ?? 1, got = forageItems(s, p, pa, fart) ?? {}, dt = pa * fart; // det som växer på platsen hittar man lika mycket fortare (steg 2.12.4); stenarna och flintan plockas som saker på rundan
+    const mal = turMal(tk), fart = ACTS[tk.act].fart ?? 1, dt = pa * fart; // det som växer på platsen hittar man lika mycket fortare (steg 2.12.4); stenarna och flintan plockas som saker på rundan
+    // den som gått ut efter en vild ört eller vilda frön tar bara det (rundMal; granskaren efter 16.3), per tid där hen är
+    if (!mal && rundMal(tk)) {
+      if (tk.fron) { const vild = froFynd(s, p, tk, dt); for (const k in vild) bar(k, vild[k]); }
+      else { const v = VILDA_ORTER.find(o => o.k === tk.hamtar)!; ortPlock(s, tk, v, dt, bar); }
+      return true;
+    }
+    const got = forageItems(s, p, pa, fart) ?? {};
     if (mal) { for (const k of mal) if (got[k]) bar(k, got[k]); return true; } // den som gått ut efter hö, kvistar eller grenar tar bara det (steg 12.1.39, 13.10.7)
     for (const k in got) bar(k, got[k]); // tändmaterialet först, så att mossan inte tar händerna från den som hämtar det
-    for (const v of VILDA_ORTER) if (!v.vill || v.vill(s)) { const r = vildNara(s, v.k, tk.tx, tk.ty, v.ar); if (r) { const g = r.v * dt / HOUR_S * RUNDA.rolleka; takeFrom(s, v.k, r.x, r.y, g); bar(v.k, g); if (v.stat) count(s, v.stat, g); } }
+    for (const v of VILDA_ORTER) if (!v.vill || v.vill(s)) ortPlock(s, tk, v, dt, bar);
     const vild = froFynd(s, p, tk, dt); // frön och lite mat från de vilda grödorna (steg 2.10.2, 3.10.23.8)
     for (const k in vild) bar(k, vild[k]);
     if (ageIndex(s) === VAR) bar('agg', FAGEL.agg * dt / HOUR_S); // fåglarnas ägg, som man ibland hittar på våren (steg 6.6.3)
@@ -1439,7 +1447,7 @@ export function sakerPaRutan(s: State, tk: Task, x: number, y: number): { k: str
   const res = ACTS[tk.act].resurs, i = y * W + x;
   // stenarna ligger flera på rutan vid stenarna; flintan är sällsynt, en på var hundrade ruta där (RUNDA.flintTat), och bara så
   // länge byn behöver flinta (som förut i forageItems, eld.ts)
-  if (turMal(tk)) return []; // den som hämtar tändmaterial, hö eller grenar plockar inte bär och rötter (steg 12.1.39): hö och kvistar tas efter tiden ute
+  if (rundMal(tk)) return []; // den som hämtar tändmaterial, hö, grenar, en vild ört eller vilda frön plockar inte bär och rötter (steg 12.1.39): målet tas efter tiden ute
   if (tk.sok) return [{ k: letarNu(s, tk) === 'sten' ? 'sten' : 'flinta', n: sokLasare(s, tk)(x, y) }];
   // bär och rötter, och svampen som växer där (kantarellen och den giftiga spindlingen)
   // antalet är rikedomen räknad i saker, och resten avgör om det ligger en sak till (räknat ur rutan och dygnet, ingen slump),
@@ -1467,7 +1475,7 @@ function sokLasare(s: State, tk: Task): (x: number, y: number) => number {
 }
 function sakerLasare(s: State, tk: Task): (x: number, y: number) => number {
   const res = ACTS[tk.act].resurs;
-  if (turMal(tk)) return () => 0; // (sakerPaRutan)
+  if (rundMal(tk)) return () => 0; // (sakerPaRutan)
   if (tk.sok) { const f = sokLasare(s, tk), solid = gridOf(s).solid; return (x, y) => !inMap(x, y) || solid[y * W + x] === 1 ? 0 : f(x, y); }
   if (!res) { // grenarna: samma tal som sakerPaRutan, utan att bygga en lista per ruta
     const solid = gridOf(s).solid, tr = groundOf(s).trees;
@@ -1560,7 +1568,7 @@ function rundaSteg(s: State, p: Person, tk: Task, left: number, a: number, learn
 }
 // samlarens tid (steg 12.1.38): byns statistik räknar sekunderna på rundan som gång, plock och stå still utan att plocka, per
 // arbete (tändmaterialet för sig): runda_gang_samla, runda_plock_ved, runda_still_tand …
-const rundaArbete = (tk: Task) => turMal(tk) ? 'tand' : tk.sok ? 'leta' : tk.act;
+const rundaArbete = (tk: Task) => turMal(tk) ? 'tand' : rundMal(tk) ? tk.fron ? 'fron' : 'ort' : tk.sok ? 'leta' : tk.act;
 function rundaRuta(s: State, p: Person, tk: Task, left: number, a: number, learn: number) {
   const used = rundaRutaIn(s, p, tk, left, a, learn), slag = rundaTid;
   rundaTid = 'still';
@@ -1614,11 +1622,19 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   // den som hämtar tändmaterial, hö eller grenar (turens mål) hittar det på rutorna hen går över (forageItems i eld.ts, efter
   // tiden ute), tills händerna är fulla eller passet är slut (steg 13.10.7). Ser hen inget annat att plocka går hen vidare från ruta till ruta med det som fattas, som andra
   // samlare, och inte tillbaka till rutorna hen nyss gått (steg 12.1.38; förut letade hen på marken där hen stod)
-  const mal = turMal(tk);
-  if (mal) {
+  const mal = turMal(tk), har = !mal && rundMal(tk) ? malHar(s, tk) : undefined;
+  if (mal || har) {
     if (full) { count(s, 'turer'); tk.until = s.now; return 1e-3; }
+    // en vild ört eller vilda frön: hen står kvar och plockar där målet växer rikt nog, och tar det per tid (samla i UTFALL)
+    if (har?.(x, y)) {
+      tk.plock = undefined; rundaTid = 'plock';
+      const used = Math.max(1e-3, Math.min(left, slut, BIT));
+      s.now = now + used * SEC;
+      workStep(s, p, tk, used, a, learn, { n: 0, slag: '' });
+      return used;
+    }
     tk.sett = [...(tk.sett ?? []), y * W + x].slice(-RUNDA.sett);
-    const n = narmastTand(s, tk, mal, x, y, RUNDA.syn);
+    const n = mal ? narmastTand(s, tk, mal, x, y, RUNDA.syn) : narmastMal(tk, har!, x, y, RUNDA.syn, s);
     if (n) { tk.tx = n.x + 0.5; tk.ty = n.y + 0.5; tk.hopp = true; } else tk.until = s.now;
     return 1e-3;
   }
@@ -1697,6 +1713,16 @@ function narmastTand(s: State, tk: Task, mal: readonly Tand[], x0: number, y0: n
       bast = { x, y }; bd = d;
     }
     if (bast) return bast;
+  }
+  return bast;
+}
+// den närmaste rutan inom r där en vild ört eller vilda frön växer rikt nog (malHar), inte de rutor hen nyss gått (tk.sett)
+function narmastMal(tk: Task, har: (x: number, y: number) => boolean, x0: number, y0: number, r: number, s: State) {
+  let bast: { x: number; y: number } | undefined, bd = Infinity;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const d = Math.hypot(dx, dy), x = x0 + dx, y = y0 + dy;
+    if ((!dx && !dy) || d > r + 0.01 || d >= bd || !inMap(x, y) || tk.sett?.includes(y * W + x) || blocked(s, x + 0.5, y + 0.5) || !har(x, y)) continue;
+    bast = { x, y }; bd = d;
   }
   return bast;
 }
@@ -1795,7 +1821,7 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
     // efteråt: det tränger inte undan det turen gäller (steg 15.1.44, rymsTurMer i utrustning.ts)
     if (nyHel && k !== carryKind(tk.act) && !SAKER[k]?.skaffa?.sallsynt) {
       const b = bordSlag(tk), w = viktOf(k), ny = { ...b, [k]: Math.ceil((b[k] ?? 0) / w + n - 1e-9) * w };
-      const forbi = !plockat && !turMal(tk)?.includes(k as Tand);
+      const forbi = !plockat && !rundMal(tk)?.includes(k);
       if (forbi ? !rymsTurMer(s, p, tk, ny) : !ryms(s, p)(ny)) return; // bördan blir hela saker (helaIBordan)
     }
     tk.items ??= {}; tk.items[k] = (tk.items[k] ?? 0) + n;
@@ -1992,27 +2018,14 @@ import { rusSteg } from './rus';
 import { beroendeSteg, synerSteg, taRusmedel, type RusmedelId } from './syner';
 import { krukaTomd, krukaTomStalle, latrinTomKlar, soporKlar, stepKompost, stepSophog } from './rester';
 import { skrammaKlar, staketKlar } from './odling';
-// den rikaste röllekan (eller ängsblomman, steg 10.7.3) på rutan eller bredvid den som samlar (steg 9.7.15): den plockas på
-// vägen. Bara på våren och sommaren, när de växer, så att de andra tidsåldrarna inte frågar kartan i onödan
-const ROLLEKA_GRANNAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-const VAXTAR = [1, 2]; // vår och sommar
-// de vilda växterna som plockas på samlarrundan när man går förbi dem (vildNara): röllekan alltid (steg 7.6.3 och 9.7.15),
-// ängsblommorna när byn vill ha blommor till krukorna (steg 10.7.3) och måran när byn vill ha den till färgbadet (steg 13.3.2)
-const VILDA_ORTER: { k: VildOrt; vill?: (s: State) => boolean; stat?: string; ar?: number[] }[] = [
-  { k: 'rolleka', stat: 'samlat_rolleka' },
-  { k: 'blomma', vill: s => blommaVill(s) > amountOf(s, 'blomma') },
-  { k: 'mara', vill: s => underBuffert(s, 'mara') },
-  { k: 'bolmort', ar: [SOMMAR, HOST], vill: s => underBuffert(s, 'bolmort'), stat: 'samlat_bolmort' }, // bolmörten nära husen (steg 15.6.2)
-  { k: 'flugsvamp', ar: [HOST], vill: s => underBuffert(s, 'flugsvamp', amountOf(s, 'torrflugsvamp')), stat: 'samlat_flugsvamp' }, // flugsvampen på hösten när byn vill ha den (steg 15.6.1), den torkade inräknad
-];
-type VildOrt = 'rolleka' | 'blomma' | 'mara' | 'flugsvamp' | 'bolmort';
-function vildNara(s: State, k: VildOrt, x: number, y: number, ar = VAXTAR) {
-  if (!ar.includes(ageIndex(s))) return undefined;
-  let best: { x: number; y: number; v: number } | undefined;
-  for (const [dx, dy] of ROLLEKA_GRANNAR) { const v = richness(s, k, x + dx, y + dy); if (v > (best?.v ?? 0)) best = { x: x + dx, y: y + dy, v }; }
-  return best;
+// örten v plockas där samlaren är, per tid (vildNara)
+function ortPlock(s: State, tk: Task, v: VildOrtRad, dt: number, bar: (k: string, n: number) => void) {
+  const r = vildNara(s, v.k, tk.tx, tk.ty, v.ar);
+  if (!r) return;
+  const g = r.v * dt / HOUR_S * RUNDA.rolleka;
+  takeFrom(s, v.k, r.x, r.y, g); bar(v.k, g); if (v.stat) count(s, v.stat, g);
 }
-import { blommaVill, krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
+import { krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
 import { mataKlar, stepTamdjur } from './tamdjur';
 import { betesdjurSteg, hageKlar, stepHagar, vallaKlar } from './hage';
 import { avlivaKlar, klippKlar, mjolkUr, mjolkaKlar, stepBoskap } from './boskap';

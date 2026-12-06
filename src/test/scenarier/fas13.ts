@@ -2130,7 +2130,7 @@ SCENARIER.virkeattfa = {
 };
 
 SCENARIER.turmal = {
-  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna. Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och turen slutar när händerna är fulla eller passet är slut, inte när förrådet räcker. Grenturen blir aldrig yxa eller torv',
+  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och turen slutar när händerna är fulla eller passet är slut, inte när förrådet räcker. Grenturen blir aldrig yxa eller torv',
   kor: () => {
     const ut: [string, boolean][] = [];
     for (const [k, namn] of [['torrgras', 'Samlar hö'], ['grenar', 'Samlar grenar']] as const) {
@@ -2152,6 +2152,30 @@ SCENARIER.turmal = {
     }
     // grenarna till förrådet och byggena: alltid en samlartur, aldrig yxa eller torv
     ut.push(['grenar och hö är alltid turens mål, och veden aldrig', SIM.turMal({ act: 'samla', hamtar: 'grenar' } as SIM.Task)?.join() === 'grenar' && !SIM.turMal({ act: 'ved', hamtar: 'ved' } as SIM.Task)]);
+    ut.push(['röllekan och de vilda fröna är också turens mål (rundMal)', SIM.rundMal({ act: 'samla', hamtar: 'rolleka' })?.join() === 'rolleka' && !!SIM.rundMal({ act: 'samla', fron: true })?.length]);
+    // en vild ört och de vilda fröna (granskaren efter 16.3): hen går dit målet växer, bär hem det och inga bär eller rötter,
+    // och håller sig nära platsen i stället för att gå vidare som en bärrunda
+    for (const [namn, extra] of [['Plockar rölleka', { hamtar: 'rolleka' }], ['Plockar vilda frön', { fron: true }]] as const) {
+      const s = SIM.createState(4, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 9); setFood(s, 400); tandEld(s);
+      for (const q of SIM.living(s)) q.tek = { ...q.tek, odling: 1 };
+      for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
+      SIM.setAmount(s, 'rolleka', 0); SIM.touch(s);
+      const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+      for (const q of SIM.living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 5 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      Object.assign(p, MAR_BRA);
+      const tk0 = { act: 'samla' as const, ...extra }, at = SIM.malStalle(s, p, tk0, 60) ?? ('fron' in extra ? SIM.vildFronPlats(s) : undefined);
+      if (!at) { ut.push([`${namn}: målet växer någonstans nära byn`, false]); continue; }
+      p.x = at.x; p.y = at.y;
+      p.task = { act: 'samla', phase: 'do', tx: at.x, ty: at.y, until: s.now + 2 * SIM.HOUR, carry: 0, why: 'Det behövs', dark: false, ...extra } as SIM.Task;
+      const t0 = p.task, n0 = SIM.taskName(t0), mal = SIM.rundMal(t0)!;
+      let med: Record<string, number> = {}, langst = 0;
+      for (let i = 0; i < 900 && p.task === t0 && (t0.phase as string) !== 'back'; i++) { SIM.step(s, 10); if ((t0.phase as string) !== 'back') { med = { ...t0.items }; langst = Math.max(langst, Math.hypot(p.x - at.x, p.y - at.y)); } }
+      med = { ...med, ...(t0.items ?? {}) };
+      const malN = mal.reduce((a, k) => a + (med[k] ?? 0), 0), barRot = (med.bar ?? 0) + (med.rotter ?? 0) * ('fron' in extra ? 0 : 1);
+      ut.push([`${namn}: turen heter så (${n0})`, n0 === namn]);
+      ut.push([`${namn}: hen bär hem minst en hel sak av målet och inga bär${'fron' in extra ? '' : ' eller rötter'} (${JSON.stringify(med)})`, malN >= 1 && !(barRot > 0)]);
+      ut.push([`${namn}: hen håller sig nära platsen (längst ${langst.toFixed(1)} rutor bort)`, langst <= SIM.RUNDA.malR]);
+    }
     return ut;
   },
 };

@@ -112,6 +112,7 @@ export * from './sim/steg';
 export * from './sim/sjo';
 export * from './sim/torst';
 export * from './sim/odling';
+export * from './sim/rundmal';
 export * from './sim/tamdjur';
 export * from './sim/fordon';
 export * from './sim/byggsten';

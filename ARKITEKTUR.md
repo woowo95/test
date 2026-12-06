@@ -32,6 +32,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | `halsa.ts` | Kroppen, skadorna och vården (`KROPPSDELAR`, `SKADOR`, `VARD`). |
 | `teknik.ts` | Teknikerna (`TEKNIK`), att komma på dem, försöken och spridningen. |
 | `fynd.ts` | Värmekartorna (`FYND`): var bär, vilt, fisk och flinta finns. |
+| `rundmal.ts` | Turens mål (`rundMal`, `malStalle`): det samlaren gick ut efter och det enda hen tar med sig (hö, grenar, en vild ört i `VILDA_ORTER`, vilda frön). |
 | `djur.ts`, `jakt.ts` | Viltet och hararna, och jakten som strid. |
 | `strid.ts` | Striden på kartan och vapnen (`VAPEN`). |
 | `karta.ts`, `vag.ts` | Kartan ur fröet och vägsökningen. |
