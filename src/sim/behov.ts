@@ -382,7 +382,7 @@ function bynByte(s: State, a: Person, b: Person) {
 // försörjs av familjen: det kan få en gåva men köper inget och ger inget bort, inte heller det det nyss fått
 export const ansvarar = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.ansvar;
 export function askForGift(s: State, a: Person, b: Person) {
-  return !!brukByte(s, a, b, BRUK) || eveningTrade(s, a, b) || bynByte(s, a, b) || bynDjur(s, a, b);
+  return !!brukByte(s, a, b, BRUK) || eveningTrade(s, a, b) || bynByte(s, a, b) || bynBruk(s, a, b);
 }
 // a och b talar, och ingen av dem saknar något just nu (steg 1.4.3). Har den ena mindre mat eller ved än hen vill ha kvar
 // (b.kvar) och den andra mer, byter de när båda tjänar på det: vinsten delas (delad i byte). Samtalen hålls mest vid
@@ -610,6 +610,7 @@ export interface BrukRad {
   behall: (s: State, p: Person, k: string) => number; // så många av k som p vill ha kvar innan hen ger eller byter bort något
   over?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g har över (ting)
   djur?: (s: State, g: Person, k: string) => number | undefined; // djuret g har över av den levande varan k (id i tamdjuren, steg 15.1.164)
+  byn?: (s: State, k: string) => Vara | undefined; // det byn har över av k och säljer till en bybo som saknar det (bynBruk)
   kandidater: (s: State, p: Person) => Iterable<string>; // det p kan sakna, för timmens räkning
 }
 const behovRad = (b: () => Behov): BrukRad => ({
@@ -625,6 +626,8 @@ export const BRUK_REDSKAP: BrukRad = {
   saknar: (s, p, k) => needsTool(s, p, k) ? 1 : 0,
   behall: (s, p, k) => { const n = ownedKind(s, p, k); return spare(s, p, k) ? n - 1 : n; },
   over: (s, g, k) => spare(s, g, k),
+  // byns redskap i gruppen utöver REDSKAPMAL, utan dem som saknar ett (de är skälet till att det säljs till dem och inte till handlaren)
+  byn: (s, k) => { const g = gruppOf(k); if (iGruppen(s, g).length - (REDSKAPMAL[g]?.(s) ?? 0) < 1) return; const t = byFria(s, g).sort((a, b) => +(b.k === k) - +(a.k === k))[0]; return t && { k: t.k, n: 1, t }; },
   kandidater: (s, p) => {
     const tot = habitTotal(p), ager = new Set<string>();
     for (const t of tingOf(s)) if (t.agare === p.id) ager.add(t.k);
@@ -660,6 +663,7 @@ export const BRUK_PLAGG: BrukRad = {
 // byts och ges i samtalen som ett redskap (djurFran), och det byn har över säljer den som handlar för byn (bynDjur)
 export const BRUK_DJUR: BrukRad = {
   id: 'djur', namn: 'djur', ar: k => arLevande(k), djur: (s, g, k) => levKrok.over(s, g.id, k),
+  byn: (s, k) => { const id = levKrok.over(s, BYN, k); return id === undefined ? undefined : { k, n: 1, djur: id }; },
   saknar: (s, p, k) => ageOf(p, s.now) >= ALDER.vuxen && levKrok.eget(s, p, k) < 1 && levKrok.ger(k).some(q => brukAv(q).saknar(s, p, q) > 0) ? 1 : 0,
   behall: (s, p, k) => ownsAmount(s, p, k),
   kandidater: () => levKrok.alla(),
@@ -748,19 +752,20 @@ function djurFran(s: State, m: Person, g: Person, r: BrukRad, k: string, kopa: b
   handelse(s, g, 'gava', m, namn);
   return 'gåva';
 }
-// den som handlar för byn säljer ett djur byn har över (levKrok.over med BYN) till den som saknar ett (steg 15.1.164), i samtalen
-// som bynByte: byn värderar det som blir kvar (bynKvar), och båda ska tjäna på bytet
-function bynDjur(s: State, a: Person, b: Person) {
+// den som handlar för byn säljer ett djur eller ett redskap byn har över (raden byn i BRUK) till den som saknar ett (steg 15.1.164),
+// i samtalen som bynByte: byn värderar det som blir kvar (bynKvar), och båda ska tjäna på bytet. Så går byns kniv till bybon som
+// saknar en, i stället för till handlaren (granskaren efter 16.3)
+function bynBruk(s: State, a: Person, b: Person) {
   const f = forByn(s);
   if (!f || (a !== f && b !== f)) return false;
   const m = a === f ? b : a;
   if (m.gast || osams(s, f, m) || !ansvarar(s, m)) return false;
-  const ri = BRUK.indexOf(BRUK_DJUR);
   for (const [i, k] of saknarLista(s, m)) {
-    if (i !== ri || BRUK_DJUR.saknar(s, m, k) <= 0) continue;
-    const id = levKrok.over(s, BYN, k);
-    if (id === undefined) continue;
-    if (bytaMed(s, personPart(s, m), bynPart(s, f.x, f.y, f), [{ k, n: 1, djur: id }], { behov: DELA.saknar, minst: 1, fara: 0, typ: 'byn', utom: [k] }) > 0) { count(s, 'djurAvByn'); return true; }
+    const r = BRUK[i];
+    if (!r.byn || r.saknar(s, m, k) <= 0) continue;
+    const w = r.byn(s, k);
+    if (!w) continue;
+    if (bytaMed(s, personPart(s, m), bynPart(s, f.x, f.y, f), [w], { behov: DELA.saknar, minst: 1, fara: 0, typ: 'byn', utom: [w.k] }) > 0) { count(s, `${r.id}AvByn`); return true; }
   }
   return false;
 }
@@ -859,14 +864,35 @@ function bynBuffert(s: State, b: Behov) {
 }
 // redskapen i gruppen g som byn har, och hur många den vill ha
 const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined);
+// byns egna redskap i gruppen som inte används eller är utlånade
+const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && t.halv === undefined && t.hos === undefined && t.bar === undefined && t.krok === undefined);
+// de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
+const saknasCache = new WeakMap<State, { t: number; m: Map<string, number> }>();
+function saknarGrupp(s: State, g: string) {
+  const t = Math.floor(s.now / HOUR); let c = saknasCache.get(s);
+  if (!c || c.t !== t) {
+    const m = new Map<string, number>(), ri = BRUK.indexOf(BRUK_REDSKAP);
+    for (const p of living(s)) {
+      if (p.gast) continue;
+      const gr = new Set<string>(); for (const [i, k] of saknarLista(s, p)) if (i === ri) gr.add(gruppOf(k));
+      for (const q of gr) if (!tingOf(s).some(x => x.agare === p.id && gruppOf(x.k) === q)) m.set(q, (m.get(q) ?? 0) + 1);
+    }
+    saknasCache.set(s, c = { t, m });
+  }
+  return c.m.get(g) ?? 0;
+}
 export const villGrupp = (s: State, g: string) => REDSKAPMAL[g]?.(s) ?? 1;
+// hur många av byns lediga redskap i gruppen som är över när var och en som saknar ett fått sitt (granskaren efter 16.3): ett redskap
+// som byn äger används av den som arbetar utan ett eget, så det säljs inte till handlaren medan en bybo saknar det. Målet (REDSKAPMAL)
+// räknar alla redskap i byn, också bybornas egna, och därför prövas båda
+const byOver = (s: State, g: string) => Math.min(iGruppen(s, g).length - villGrupp(s, g), byFria(s, g).length - saknarGrupp(s, g));
 // vad den i:te av slaget k som byn ger bort är värd, gånger grundvärdet (steg 12.1.188): samma tre steg som bynBehovUtan, men
 // för det som blir kvar när den är borta. Den som lämnar byn utan saken är värd DELA.saknar, den under bufferten 1 och den över
 // DELA.over. Så säljs den sista bara när någon betalar riktigt bra, och det byn nyss köpt för att den saknade det säljs inte
 // tillbaka till samma pris
 export function bynKvar(s: State, k: string, i: number) {
   if (k === 'silver') return 1;
-  if (isTool(k)) { const g = gruppOf(k), n = iGruppen(s, g).length - i; return n < 1 ? DELA.saknar : n < (REDSKAPMAL[g]?.(s) ?? 0) ? 1 : DELA.over; }
+  if (isTool(k)) { const g = gruppOf(k), n = iGruppen(s, g).length - i; return n < 1 ? DELA.saknar : n < villGrupp(s, g) || byFria(s, g).length - i < saknarGrupp(s, g) ? 1 : DELA.over; }
   if (arLevande(k)) { const n = levAntal(s, k) - i, m = levMal(s, k); return n < m.behover - 2e-6 ? DELA.saknar : n < m.buf ? 1 : DELA.over; } // djuren i byn räknas (steg 15.1.143)
   const b = behovMed(k);
   if (!b) { const n = amountOf(s, k) - i; return n < 1 - 2e-6 ? DELA.saknar : n < behalla(s, k) ? 1 : DELA.over; }
@@ -910,7 +936,7 @@ function bynOver(s: State, utom: readonly string[]): Vara[] {
     if (isTool(k)) {
       // byns redskap av slaget, så länge gruppen har fler än målet (REDSKAPMAL); utan mål också det sista, som då är värt mest (bynKvar, steg 12.1.188)
       const g = gruppOf(k), egna = tingOf(s).filter(t => t.k === k && t.agare === BYN && t.halv === undefined && t.hos === undefined && t.bar === undefined && t.krok === undefined);
-      let over = grupper.get(g) ?? iGruppen(s, g).length - (REDSKAPMAL[g]?.(s) ?? 0), nr = gruppNr.get(g) ?? 0;
+      let over = grupper.get(g) ?? byOver(s, g), nr = gruppNr.get(g) ?? 0;
       for (const t of egna) { if (over < 1) break; ut.push({ k, n: 1, t, nr: ++nr }); over--; } // varje redskap bär sitt ordningstal i gruppen (steg 12.1.201)
       grupper.set(g, over); gruppNr.set(g, nr);
       continue;

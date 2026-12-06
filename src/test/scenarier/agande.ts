@@ -3551,3 +3551,29 @@ SCENARIER.bihandel = {
     ];
   },
 };
+
+SCENARIER.byknivar = {
+  text: 'Byn säljer inte ett redskap som en bybo saknar (granskaren efter 16.3, byOver, bynKvar och bynBruk i behov.ts): av byns lediga redskap i en grupp är bara det över som blir kvar när var och en som saknar ett fått sitt, så byns enda kniv är inte över när en bybo som slaktar saknar en kniv. Den som handlar för byn säljer i stället kniven till bybon. Har bybon en egen kniv säljs byns kniv som förut',
+  kor: () => {
+    const by = (egen: boolean) => {
+      const s = createState(3, START); klockan(s, 12);
+      s.ting = SIM.tingOf(s).filter(x => SIM.gruppOf(x.k) !== 'kniv');
+      const f = SIM.forByn(s)!, m = living(s).find(q => q !== f && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !q.gast)!;
+      SIM.newTing(s, 'kniv', 1, BYN); // byns enda lediga kniv
+      m.habit = { slakta: 10 }; if (egen) addTool(s, 'kniv', m);
+      for (const q of living(s)) if (q !== m) addTool(s, 'kniv', q); // de andra har sina egna: bara m kan sakna en
+      for (const q of [f, m]) { q.x = 30; q.y = 30; q.task = undefined; }
+      SIM.put(s, 'torrkott', 30, { [m.id]: 30 }); SIM.touch(s);
+      const over = SIM.bynPart(s, f.x, f.y, f).over([]).filter(v => SIM.gruppOf(v.k) === 'kniv').length, kvar = SIM.bynKvar(s, 'kniv', 1);
+      let fick = false;
+      for (let i = 0; i < 20 && !egen && !fick; i++) { SIM.askForGift(s, f, m); fick = SIM.tingOf(s).some(x => x.agare === m.id && SIM.gruppOf(x.k) === 'kniv'); }
+      return { over, kvar, fick, mal: SIM.REDSKAPMAL.kniv!(s) };
+    };
+    const utan = by(false), med = by(true);
+    return [
+      [`byns kniv är inte över när en bybo saknar en (${utan.over} till salu, värd ${SIM.kortTal(utan.kvar)}, målet ${utan.mal})`, utan.over === 0 && utan.kvar >= 1],
+      ['den som handlar för byn säljer kniven till bybon som saknar en', utan.fick],
+      [`har bybon en egen kniv säljs byns kniv som förut (${med.over} till salu)`, med.over >= 1],
+    ];
+  },
+};
