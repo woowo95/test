@@ -28,6 +28,34 @@ SCENARIER.utsadesbruk = {
   },
 };
 
+SCENARIER.utsadeplock = {
+  lang: true,
+  text: 'Utsädet räknas på ett ställe (granskaren efter 16.3, utsadeBehall och froFynd i odling.ts): frön som plockats åt en annan familjs fält är inte plockarens överflöd så länge byn saknar dem, och den som plockar tar bara med sig de sorter som fattas',
+  kor: () => {
+    const s = SIM.createState(6, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 7); tandEld(s);
+    for (const q of SIM.living(s)) q.tek = { ...q.tek, odling: 1 };
+    for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
+    const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen && !q.gast);
+    const a = vuxna[0], b = vuxna.find(q => !SIM.familjOf(s, a.id).includes(q));
+    if (!b) return [['två familjer', false]];
+    SIM.put(s, 'rovfron', 20, { [a.id]: 20 }); SIM.put(s, 'artfron', 4, { [b.id]: 4 }); SIM.put(s, 'artfron', 8, { [a.id]: 8 }); SIM.touch(s);
+    const behall = SIM.utsadeBehall(s, a, 'artfron'), betalar = SIM.payable(s, a, []).some(v => v.k === 'artfron'), vill = SIM.utsade(s, 'artfron');
+    // när ingen sort fattas tar den som plockar inga frön med sig
+    for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 500); SIM.touch(s);
+    const vilda = Object.keys(SIM.VILDA) as SIM.Lager[];
+    let tom = true, provat = false;
+    for (let y = 0; y < SIM.H && !provat; y += 3) for (let x = 0; x < SIM.W && !provat; x += 3) if (vilda.some(k => SIM.richness(s, k, x + 0.5, y + 0.5) > 0)) {
+      const ut = SIM.froFynd(s, a, { act: 'samla', phase: 'do', tx: x + 0.5, ty: y + 0.5, until: s.now + SIM.HOUR } as SIM.Task, 3600);
+      tom = !SIM.FALTFRO.some(k => (ut[k] ?? 0) > 0); provat = true;
+    }
+    return [
+      [`den som plockat ärtfrön åt en annan familj behåller dem medan byn saknar dem (${behall} av 8, byns utsäde ${vill})`, behall >= 8],
+      ['och kan inte betala med dem', !betalar],
+      ['när inget utsäde fattas tar den som plockar inga frön med sig', provat && tom],
+    ];
+  },
+};
+
 SCENARIER.matandel = {
   text: 'Steg 15.1.211: byns rad för mat vägs efter hur stor del av fångsten som går till byn (wFood = wBy × andelen + wEgen × resten). I en by med fulla familjeförråd samlar färre för byn när andelen är 0,06 än när allt går till byn, och de andra tar projekt',
   kor: () => {

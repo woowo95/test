@@ -852,7 +852,8 @@ export function familjSort(s: State, p: Person): string | undefined {
 // rutorna med fröet k på fälten som ägs av någon i fam
 const rutorMed = (s: State, k: string, fam?: Person[]) => { let n = 0; for (const f of faltOf(s)) if (f.groda && GRODOR[f.groda].fro === k && (!fam || fam.some(q => q.id === f.agare))) n += f.n; return n; };
 // det p behåller av fröet k (BRUK_UTSADE, steg 15.1.210): rutorna med k på familjens fält, och för en familj utan fält ett minsta
-// fält av familjens sort, minus det de andra i familjen äger
+// fält av familjens sort, minus det de andra i familjen äger. Utsädet räknas på ett ställe: ett fältfrö är värt att behålla så länge
+// någon i byn ska så det, så p behåller också sin del av byns utsäde (utsade) som det de andra har inte täcker (granskaren efter 16.3)
 export function utsadeBehall(s: State, p: Person, k: string) {
   if (!FALTFRO_SET.has(k)) return 0;
   const fam = familjOf(s, p.id);
@@ -860,7 +861,8 @@ export function utsadeBehall(s: State, p: Person, k: string) {
   if (!fam.some(q => faltOf(s).some(f => f.agare === q.id)) && familjSort(s, p) === k) rutor += ODLING.faltMin;
   let andra = 0;
   for (const q of fam) if (q !== p) andra += ownsAmount(s, q, k);
-  return Math.max(0, Math.ceil(rutor * ODLING.froPerRuta - andra));
+  const eget = ownsAmount(s, p, k), byns = Math.min(eget, utsade(s, k) - (amountOf(s, k) - eget));
+  return Math.max(0, Math.ceil(rutor * ODLING.froPerRuta - andra), Math.ceil(byns - 1e-9));
 }
 // familjerna utan fält per sort (som fronFamiljer), en gång i timmen
 const famSortCache = new WeakMap<State, { key: number; m: Map<string, number> }>();
@@ -936,9 +938,10 @@ export function froFynd(s: State, p: Person, tk: Task, dtSec: number) {
     if (r <= 0) continue;
     const g = ODLING.froTakt * r / FYND[k].topp * sk;
     n += g;
-    if (!ta && !((VILDA[k] as { mat_?: true }).mat_ && matBrist())) continue; // nötterna är mat och plockas efter matbristen
-    takeFrom(s, k, tk.tx, tk.ty, g * ODLING.froUttag);
     const v = VILDA[k], fro = GRODOR[v.groda].fro;
+    // fröna tas med per sort, så länge den sorten fattas i utsädet (froFattas); de andra lämnas (granskaren efter 16.3)
+    if (!(froFattas(s, fro, tk.items) > 0) && !((VILDA[k] as { mat_?: true }).mat_ && matBrist())) continue; // nötterna är mat och plockas efter matbristen
+    takeFrom(s, k, tk.tx, tk.ty, g * ODLING.froUttag);
     ut[fro] = (ut[fro] ?? 0) + g; ut[v.mat] = (ut[v.mat] ?? 0) + g * ODLING.vildMat;
   }
   if (n <= 0) return ut;
