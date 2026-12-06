@@ -68,6 +68,7 @@ SCENARIER.matandel = {
       for (const p of vuxna) SIM.put(s, 'torrkott', 150, { [p.id]: 150 }); // ... och familjernas förråd är fulla
       SIM.put(s, 'torrkott', 2);
       for (const a of SIM.stacksOf(s)) if (!SIM.isStored(s, a.x, a.y)) a.n = 0; // inget ligger bredvid lagret och väntar
+      s.falt = []; // inget fält är moget: skörden väljs utan att andelen spelar in
       SIM.touch(s); s.delning = { andel };
       let mat = 0, annat = 0;
       for (let i = 0; i < 5; i++) for (const p of vuxna) {
