@@ -2196,9 +2196,13 @@ SCENARIER.forradsoverflod = {
     // redskapen: byn bjuder en yxa över det gruppen behöver, men inte den sista
     s.ting = (s.ting ?? []).filter(q => SIM.gruppOf(q.k) !== SIM.gruppOf('yxa'));
     const vill = SIM.REDSKAPMAL[SIM.gruppOf('yxa')](s);
-    for (let i = 0; i < vill + 1; i++) SIM.newTing(s, 'yxa', 1, BYN);
+    // var och en har en egen yxa, så att ingen bybo saknar den byn har (byOver), och byn har en över det gruppen behöver
+    const egna = SIM.living(s).filter(q => !q.gast);
+    for (const q of egna) SIM.newTing(s, 'yxa', 1, q.id);
+    s.now += SIM.HOUR; // vilka som saknar ett redskap räknas en gång i timmen (saknarGrupp)
+    for (let i = 0; i < Math.max(1, vill + 1 - egna.length); i++) SIM.newTing(s, 'yxa', 1, BYN);
     const yxOver = by.over([]).filter(w => w.k === 'yxa').length;
-    s.ting = s.ting!.filter((q, _i, l) => q.k !== 'yxa' || l.filter(r => r.k === 'yxa').indexOf(q) > 0);
+    s.ting = s.ting!.filter((q, _i, l) => q.k !== 'yxa' || q.agare !== BYN || l.filter(r => r.k === 'yxa' && r.agare === BYN).indexOf(q) > 0);
     const yxSista = by.over([]).filter(w => w.k === 'yxa').length;
     // en bybo i en rik by håller inne maten upp till familjens buffert
     s.delning = { andel: 0 };
