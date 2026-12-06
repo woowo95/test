@@ -845,7 +845,7 @@ SCENARIER.plagg = {
     const varmare = K.rock_vargskinn!.klad!.varme > K.rock_kaninskinn!.klad!.varme && K.skor_vargskinn!.klad!.varme > K.skor_kaninskinn!.klad!.varme;
     const skyddar = (SIM.SKYDD.rock_vargskinn?.tar.bett ?? 0) > (SIM.SKYDD.rock_kaninskinn?.tar.bett ?? 0);
     const namn = K.rock_vargskinn!.namn === 'Rock av vargskinn' && K.rock_vargskinn!.gors!.text === 'Syr en rock av vargskinn.' && SIM.bestamd(K.skor_kaninskinn!.namn)[0] === 'skorna av harskinn';
-    const recept = SIM.receptAv('rock', 'vargskinn').vargskinn === 2 && SIM.receptAv('rock', 'kaninskinn').skinn === 3 && SIM.receptAv('skor', 'vargskinn').vargskinn === 1;
+    const recept = SIM.receptAv('rock', 'vargskinn').vargskinn === 1 && SIM.receptAv('rock', 'kaninskinn').skinn === 2 && SIM.receptAv('skor', 'vargskinn').vargskinn === 1; // rocken är två bitar (steg 16.2.2), vargskinnet två bitar
     // valet av material i en by som har båda skinnen
     const by = (ai: number) => {
       const s = createState(2, START); tandEld(s);
@@ -875,7 +875,7 @@ SCENARIER.plagg = {
       ['rock och skor av vargskinn värmer mer än av kaninskinn', varmare],
       ['rocken av vargskinn skyddar mer mot bett', skyddar],
       [`namnen: ${K.rock_vargskinn!.namn}, "${K.rock_vargskinn!.gors!.text}", ${SIM.bestamd(K.skor_kaninskinn!.namn)[0]}`, namn],
-      ['receptet: en rock tar tre kaninskinn eller två vargskinn, skorna ett vargskinn', recept],
+      ['receptet: en rock tar två harskinn eller ett vargskinn (två bitar), skorna ett vargskinn', recept],
       ['inför och under istiden sys rocken av vargskinn, som värmer nog', kallt],
       ['på sommaren sys den av kaninskinn, som finns gott om och är enklare', varmt],
       ['efter en strid i byn sys den av vargskinn, som skyddar mer', hot],
