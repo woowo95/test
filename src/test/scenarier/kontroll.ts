@@ -36,6 +36,7 @@ import { teknik, tekInfo } from '../../ui/flikar/teknik';
 import { lagstBehov, hjalpKlick, stangAllaHjalp } from '../../ui/hjalp';
 import { tipHtml, tipPlats } from '../../ui/portrattip';
 import { byarHtml } from '../../ui/byar';
+import { RADBRYT, RADBRYT_MATA, RadLarm } from '../radbryt';
 
 // alla rutor och flikar i en testby, ritade som text: de som visar "//" (en kodkommentar som hamnat i en textmall)
 function kodIRutorna() {
@@ -1047,5 +1048,80 @@ SCENARIER.ritplats = {
       });
     }
     return [[`ingen ritkod läser en persons plats i simuleringen (${fel.join(', ') || 'inga'})`, fel.length === 0]];
+  },
+};
+
+// vakten ordvis (steg 16.3.80): RADBRYT_MATA (radbryt.ts, samma mätning som npm run granska) körs på rutor som ritas med spelets
+// stilmall i webbläsaren. Prov med en känd bild: en spalt i ett rutnät som bryts ord för ord bredvid en nästan tom spalt, ett värde
+// i en flexrad som bryts fast texten bredvid är kort, en smal låda i en bred ruta, och tre som inte ska larma (ett vanligt stycke,
+// en .kv-lista där värdet bryts på två rader för att det är långt, och en hel ruta som är smal, där det inte finns plats bredvid).
+// Sedan rutorna som steg 16.3.66–16.3.79 rättade (halmbädden, behoven, Hälsa och Styret), på datorn och i mobilen: utan larm
+// med stilmallen nu, och med larm när en av de gamla reglerna sätts tillbaka
+type OrdvisProv = { namn: string; html: string; bredd?: number; fonster?: number };
+export const ORDVIS_PROV: (OrdvisProv & { larm: boolean })[] = [
+  { namn: 'spalt i ett rutnät', larm: true, html: '<div style="display:grid;grid-template-columns:56px 1fr;gap:4px 10px"><div>Förvaringen av maten i byn</div><div>3</div></div>' },
+  { namn: 'spalt i ett rutnät på två rader', larm: true, html: '<div style="display:grid;grid-template-columns:72px 1fr;gap:4px 10px"><div>Maten i förrådet</div><div>3</div><div>Ved</div><div>4</div></div>' },
+  { namn: 'värde i en flexrad', larm: true, html: '<div style="display:flex;justify-content:space-between;gap:8px"><span>Mat</span><span style="width:64px;text-align:right">räcker i tre år till</span></div>' },
+  { namn: 'smal låda i en bred ruta', larm: true, html: '<div style="width:70px">Ett par ord som bryts här</div>' },
+  { namn: 'vanligt stycke', larm: false, html: '<p>Byn har mat för tre år och ved för två vintrar, och ingen behöver gå hungrig så länge fisket håller i sig.</p>' },
+  { namn: 'långt värde i en .kv-lista', larm: false, html: '<dl class="kv"><dt>Görs av</dt><dd>Två benbitar som borras och slipas vid snickarbänken av den som kan tekniken Flöjt</dd><dt>Hus</dt><dd>2</dd></dl>' },
+  { namn: 'en smal ruta utan plats bredvid', larm: false, bredd: 90, html: '<p>Ett par ord som bryts här</p>' },
+];
+export async function ordvisVakt(css = MALLEN()) {
+  const vyer: OrdvisProv[] = [];
+  { // halmbädden (16.3.67)
+    const s = createState(3, START); utanWebblasare(); setByn(s);
+    const z0 = SIM.zonesOf(s)[0], st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', x: z0.x, y: z0.y, kvar: 0 };
+    (s.stationer ??= []).push(st); SIM.touch(s); ui.stationId = st.id;
+    const html = stationFlik.html!(); vyer.push({ namn: 'halmbädden', html }, { namn: 'halmbädden (mobil)', html, fonster: 390 });
+  }
+  { // behoven och Hälsa (16.3.72, 16.3.75)
+    const s = SIM.cloneState(testBy(3)); utanWebblasare(); setByn(s);
+    const p = living(s).find(x => ageOf(x, s.now) >= SIM.UPPV.fran) ?? living(s)[0];
+    p.task = { ...(p.task ?? {}), act: 'sova', phase: 'do' } as Person['task'];
+    SIM.skada(s, p, 'armH', 'skarsar', 0.6, 'olycka', 'i testet'); SIM.skada(s, p, 'benV', 'benbrott', 0.5, 'olycka', 'i testet');
+    const n = SIM.naringOf(p); n.fett = 0; p.hunger = SIM.mattnad(n);
+    ui.selected = p.id; ui.personDel = 'behov'; stangAllaHjalp();
+    for (const k of ['torst', 'humor', 'hunger', 'rest', 'social', 'health', 'warm', 'toa']) hjalpKlick({ closest: () => ({ dataset: { hjalp: `b-${k}-${p.id}` } }) } as unknown as HTMLElement);
+    const behov = personFlik.html!(); stangAllaHjalp(); ui.personDel = 'halsa'; const halsa = personFlik.html!();
+    vyer.push({ namn: 'behoven', html: behov }, { namn: 'behoven (mobil)', html: behov, fonster: 390 }, { namn: 'Hälsa', html: halsa }, { namn: 'Hälsa (mobil)', html: halsa, fonster: 390 });
+  }
+  { // Styret (16.3.76)
+    const s = SIM.cloneState(testBy(1, b => !!SIM.ledareOf(b))); utanWebblasare(); setByn(s); s.styre!.pabud ??= {};
+    ui.styreDel = 'styre'; stangAllaHjalp(); hjalpKlick({ closest: () => ({ dataset: { hjalp: 'styre' } }) } as unknown as HTMLElement);
+    const html = styre.html!(); stangAllaHjalp(); vyer.push({ namn: 'Styret', html }, { namn: 'Styret (mobil)', html, fonster: 390 });
+  }
+  const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
+  const { chromium } = await import('playwright');
+  const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const mat = async (prov: OrdvisProv[]) => {
+    const ut: { namn: string; larm: RadLarm[] }[] = [];
+    for (const v of prov) {
+      const pg = await b.newPage({ viewport: { width: v.fonster ?? 1400, height: 800 } });
+      await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body><div class="panel ruta" style="top:0;left:0${v.bredd ? `;width:${v.bredd}px` : ''}"><div class="panelkropp">${v.html}</div></div></body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
+      await pg.evaluate('document.fonts && document.fonts.ready');
+      const larm = (await pg.evaluate(`(${RADBRYT_MATA})(${JSON.stringify({ g: RADBRYT, vy: v.namn })})`) as RadLarm[]).filter(l => l.vakt === 'ordvis');
+      ut.push({ namn: v.namn, larm }); await pg.close();
+    }
+    return ut;
+  };
+  try { return { prov: await mat(ORDVIS_PROV), vyer: await mat(vyer) }; } finally { await b.close(); }
+}
+SCENARIER.ordvis = {
+  text: 'Vakten ordvis i radbrytningarna larmar när en text bryts nästan ord för ord, eller en spalt är för smal, fast det finns plats bredvid, och är tyst i rutorna som steg 16.3.66–16.3.79 rättade',
+  kor: async () => {
+    const nu = await ordvisVakt(), mall = MALLEN();
+    // de gamla reglerna: etikettkolumnen 100 punkter (16.3.67), värdet i .thoughts utan egen bredd (16.3.72) och mitten i Hälsa utan sin fulla bredd (16.3.75)
+    const gammal = await ordvisVakt(mall.replace('grid-template-columns: fit-content(100px) minmax(0, 1fr)', 'grid-template-columns: 100px minmax(0, 1fr)')
+      .replace(/\.thoughts li > span \{[^}]*\}/, '.thoughts li > span { }').replace(/(\.skador li \{[^}]*?grid-template-columns:)[^;]*;/, '$1 22px minmax(0, 1fr) auto;'));
+    const visa = (xs: { namn: string; larm: RadLarm[] }[]) => xs.map(x => `${x.namn}: ${x.larm.length ? x.larm.map(l => `${l.sak} (${l.matt})`).join(', ') : 'inget larm'}`).join('; ');
+    const ja = ORDVIS_PROV.filter(p => p.larm).map(p => p.namn), nej = ORDVIS_PROV.filter(p => !p.larm).map(p => p.namn);
+    return [
+      [`vakten larmar för ${ja.join(', ')}: ${visa(nu.prov.filter(x => ja.includes(x.namn)))}`, nu.prov.filter(x => ja.includes(x.namn)).every(x => x.larm.length > 0)],
+      [`vakten larmar inte för ${nej.join(', ')}: ${visa(nu.prov.filter(x => nej.includes(x.namn)))}`, nu.prov.filter(x => nej.includes(x.namn)).every(x => !x.larm.length)],
+      [`inga larm i rutorna som steg 16.3.66–16.3.79 rättade, på datorn och i mobilen: ${visa(nu.vyer)}`, nu.vyer.length === 8 && nu.vyer.every(x => !x.larm.length)],
+      [`med de gamla reglerna larmar vakten i rutorna de rättade: ${visa(gammal.vyer.filter(x => x.larm.length))}`, gammal.vyer.filter(x => x.larm.length).length >= 2],
+    ];
   },
 };

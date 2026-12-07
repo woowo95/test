@@ -13,6 +13,7 @@ import { lasBy } from './delby';
 
 export const RADBRYT = {
   smal: 96, smalRader: 4, // en ruta smalare än så här (punkter) med minst så här många rader text
+  ordvisRader: 3, ordPerRad: 1.6, minPlats: 30, // ordvis: minst så många rader med högst så många ord per rad, och plats bredvid (punkter, minst det längsta ordet)
   max: 6, // så många exempel per slag och ruta
   per: 12, // så många rutor av varje slag (hus, stationer) öppnas, olika sorter först
 };
@@ -23,6 +24,7 @@ export const RADBRYTVAKTER: { id: string; namn: string }[] = [
   { id: 'ensamt', namn: 'Ett ensamt ord sist i ett stycke' },
   { id: 'sak', namn: 'En knapp eller sak ensam på en ny rad' },
   { id: 'smal', namn: 'Många rader i en smal ruta' },
+  { id: 'ordvis', namn: 'En text som bryts nästan ord för ord, eller en spalt som är för smal, fast det finns plats bredvid' },
 ];
 export interface RadLarm { vakt: string; vy: string; sak: string; matt: string }
 // mätningen i sidan: ({ g, vy }) => RadLarm[]. Innehållet i varje stycke är en följd av ord och symboler; en rad tar slut där
@@ -35,6 +37,39 @@ export const RADBRYT_MATA = `({ g, vy }) => {
   const ENHET = /^(%|dygn|år|månad(er)?|veckor?|timm(e|ar)|min(uter)?|kg|grader|°C?)\\b|^%/;
   const TAL = /^[−-]?\\d+([,.]\\d+)?$/;
   const SKILJE = /^[·,.;:)+=]/;
+  // hur brett innehållet i en nod står: den bredaste raden (en sak utan text är så bred som sin ruta)
+  const bredd = n => {
+    if (n.nodeType === 1 && !(n.textContent || '').trim() && !n.children.length) return n.getBoundingClientRect().width;
+    const rg = document.createRange(); rg.selectNodeContents(n); const rader = [];
+    for (const q of rg.getClientRects()) { if (q.width < 0.5 || q.height < 0.5) continue; const x = rader.find(y => q.top < y.b - 2 && q.bottom > y.t + 2); if (x) { x.l = Math.min(x.l, q.left); x.r = Math.max(x.r, q.right); } else rader.push({ t: q.top, b: q.bottom, l: q.left, r: q.right }); }
+    return Math.max(0, ...rader.map(y => y.r - y.l));
+  };
+  // den tomma platsen bredvid en spalt: i ett rutnät det som spalterna bredvid (på samma rad) har över när deras bredaste innehåll
+  // i hela spalten står; i en flexrad det som raden har kvar när de andra delarna (också text utan element) står så breda som
+  // deras innehåll
+  const tomtBredvid = el => {
+    const p = el.parentElement; if (!p) return 0;
+    const d = getComputedStyle(p).display, r = el.getBoundingClientRect(), mittLinje = (r.top + r.bottom) / 2;
+    const iFlodet = [...p.children].filter(c => syns(c) && !/absolute|fixed/.test(getComputedStyle(c).position));
+    if (/grid$/.test(d)) {
+      const spalter = new Map();
+      for (const c of iFlodet) { const q = c.getBoundingClientRect(), k = Math.round(q.left) + ':' + Math.round(q.width); const sp = spalter.get(k) || { w: q.width, behov: 0, bredvid: false }; sp.behov = Math.max(sp.behov, bredd(c)); if (c !== el && q.top < mittLinje && q.bottom > mittLinje && Math.abs(q.left - r.left) > 1) sp.bredvid = true; spalter.set(k, sp); }
+      let tom = 0; for (const sp of spalter.values()) if (sp.bredvid) tom += Math.max(0, sp.w - sp.behov); return tom;
+    }
+    if (/flex$/.test(d) && !/column/.test(getComputedStyle(p).flexDirection)) {
+      const cs = getComputedStyle(p), inre = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap = parseFloat(cs.columnGap) || 0;
+      let anv = 0, n = 0;
+      for (const c of p.childNodes) {
+        if (c === el) { anv += r.width; n++; continue; }
+        if (c.nodeType === 3) { if (c.textContent.trim()) { anv += bredd(c); n++; } continue; }
+        if (c.nodeType !== 1 || !iFlodet.includes(c)) continue;
+        const q = c.getBoundingClientRect(); if (q.bottom <= r.top + 2 || q.top >= r.bottom - 2) continue; // en annan rad i en flexrad som bryts
+        const m = getComputedStyle(c); anv += bredd(c) + (parseFloat(m.marginLeft) || 0) + (parseFloat(m.marginRight) || 0); n++;
+      }
+      return Math.max(0, inre - anv - gap * Math.max(0, n - 1));
+    }
+    return 0;
+  };
   for (const pan of [...document.querySelectorAll('.panel:not([hidden]) .panelkropp')].filter(syns)) {
     const alla = [...pan.querySelectorAll('*')].filter(syns);
     for (const el of alla) {
@@ -93,6 +128,16 @@ export const RADBRYT_MATA = `({ g, vy }) => {
       }
       const hela = rader.filter(Boolean).flat(), sista = rader[rader.length - 1], nast = rader[rader.length - 2];
       if (sista && nast && sista.length === 1 && !sista[0].sym && !sista[0].stapel && hela.filter(b => !b.sym).length >= 4 && sista[0].r.top - nast[nast.length - 1].e.top < lh * 2.2 && sista[0].r.width < el.clientWidth * 0.3) larm('ensamt', el, '"' + sista[0].t + '" ensamt på sista raden');
+      // ordvis (steg 16.3.80): (a) minst tre rader med högst 1,6 ord per rad fast rutan runt har plats för det längsta ordet till
+      // bredvid, eller (b) en spalt i en flexrad eller ett rutnät som bryts fast spalterna bredvid har tom plats för det längsta ordet
+      const ord = hela.filter(b => !b.sym && !b.stapel && b.t), nRader = rader.filter(Boolean).length;
+      if (ord.length >= 2 && nRader >= 2 && !rader.includes(undefined) && !el.closest('.vkBlek')) {
+        const r = el.getBoundingClientRect(), langst = Math.max(...ord.map(b => Math.max(b.r.width, b.e.width))), behov = Math.max(langst, g.minPlats);
+        let f = el.parentElement; while (f && f !== document.body && f.getBoundingClientRect().width <= r.width + 2) f = f.parentElement;
+        const ledigt = Math.max(0, Math.min(f ? f.getBoundingClientRect().width : innerWidth, innerWidth) - r.width);
+        if (nRader >= g.ordvisRader && ord.length / nRader <= g.ordPerRad && ledigt >= behov) larm('ordvis', el, ord.length + ' ord på ' + nRader + ' rader i ' + Math.round(r.width) + ' punkter, ' + Math.round(ledigt) + ' punkter bredvid');
+        else { const tom = tomtBredvid(el); if (tom >= behov) larm('ordvis', el, 'spalten är ' + Math.round(r.width) + ' punkter och bryts på ' + nRader + ' rader, fast spalterna bredvid har ' + Math.round(tom) + ' punkter tomt'); }
+      }
       if (el.clientWidth && !el.closest('.vkBlek') && el.clientWidth < g.smal && rader.filter(Boolean).length >= g.smalRader && !rader.includes(undefined)) larm('smal', el, rader.length + ' rader i ' + el.clientWidth + ' punkter');
     }
   }
@@ -174,4 +219,4 @@ async function main() {
   writeFileSync(`${MAPP}/radbryt.md`, text.join('\n'));
   console.log(`${vyer} vyer; ${MAPP}/radbryt.md${fel.length ? `; FEL på sidan: ${fel.slice(0, 3).join(' | ')}` : ''}`);
 }
-main().catch(e => { console.error(e); process.exit(1); });
+if (process.argv[1]?.endsWith('radbryt.ts')) main().catch(e => { console.error(e); process.exit(1); }); // scenariot ordvis läser bara mätningen
