@@ -163,7 +163,9 @@ SCENARIER.tromang = {
 };
 
 // en by med 26 bybor som kan göra facklor, materialet m och 13 mörka platser där folk varit vakna (en facklas ljus isär),
-// körd från kl. 17 en natt till morgonen: hur många uppsatta facklor den har sedan och i snitt medan det är mörkt
+// körd från kl. 17 en natt till morgonen: hur många uppsatta facklor den har sedan och i snitt medan det är mörkt. Platserna
+// ligger inom byns område (ett ytterlager vid var och en, som i fackelplats): förrådsmålet räknar de mörka platserna i byn
+// (morkaPlatser, steg 16.1.142), och på natten arbetar man inne i byn (steg 16.1.4)
 export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?: (s: SIM.State) => void) {
   const s = createState(2, START); klockan(s, 17); tandEld(s, 40);
   while (living(s).length < 26) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 25);
@@ -173,8 +175,12 @@ export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?
   let n = 0;
   for (const dy of [-26, -13, 0, 13, 26]) for (const dx of [-26, -13, 0, 13, 26]) {
     const x = e.x + dx, y = e.y + dy;
-    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y)) { mork[y * SIM.W + x] = 20; n++; }
+    if ((dx || dy) && n < 13 && x > 2 && y > 2 && x < SIM.W - 3 && y < SIM.H - 3 && !SIM.blocked(s, x, y)) {
+      mork[y * SIM.W + x] = 20; n++;
+      SIM.zonesOf(s).push({ x: x + 1, y: y + 1, w: 2, h: 2, namn: 'Ytterlagret', prio: 2 });
+    }
   }
+  SIM.touch(s);
   const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla;
   let morka = 0, summa = 0;
   try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; } }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }

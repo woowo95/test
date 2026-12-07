@@ -305,7 +305,7 @@ SCENARIER.samlarrunda = {
     const tidText = Object.entries(tid).map(([k, r]) => `${k}: gång ${(r.gang / 60).toFixed(0)}, plock ${(r.plock / 60).toFixed(0)}, still ${(r.still / 60).toFixed(0)} min`).join('; ');
     const fart = sekGang ? gang / sekGang : 0, GANG = balansTal().gang as Record<string, number>;
     // längre ut (steg 4.5.6.2): maten nära byn är slut (allt inom 14 rutor från lägret plockat). Samma byar två gånger i sex
-    // timmar, med alla nyfikna och modiga och med alla försiktiga: hur långt från lägret varje runda når som längst
+    // timmar, med alla nyfikna och modiga och med alla försiktiga: hur långt från lägret varje matrunda når som längst
     const ut = (pot: number) => {
       const langst: number[] = [];
       for (const seed of [42, 7, 3, 11]) {
@@ -316,7 +316,7 @@ SCENARIER.samlarrunda = {
         for (let i = 0; i < 6 * 360; i++) {
           step(s, 10);
           for (const p of living(s)) {
-            const t = p.task, runda = t?.act === 'samla' && t.phase === 'do' && !t.sok && !t.tandmat; // den som hämtar tändmaterial drar hemåt (steg 12.1.38)
+            const t = p.task, runda = t?.act === 'samla' && t.phase === 'do' && !t.sok && !t.tandmat && !t.hamtar; // den som hämtar tändmaterial drar hemåt (steg 12.1.38); den som fyller förrådet med grenar eller hö (hamtar) letar inte mat och plockar nära lägret, där grenarna och höet finns kvar
             if (runda) nar.set(p.id, Math.max(nar.get(p.id) ?? 0, utanforByn(s, p.x, p.y)));
             else if (nar.has(p.id)) { langst.push(nar.get(p.id)!); nar.delete(p.id); }
           }
