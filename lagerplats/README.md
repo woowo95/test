@@ -13,6 +13,7 @@ Programmet körs som en Claude-artifact: https://claude.ai/artifact/TFC2rzdhv9fs
 | `kartobjekt` | ett per objekt-ID (H1, S1, G1, P1, Z1 …) | typ, namn, farg, form (`rect` med x/y/w/h eller `poly` med punkter), fack (antal per sida), framsida (`n`/`s`/`o`/`v`, enkelsidiga hyllor), riggNamn |
 | `config` | `meta`, `prioritet`, `karta` | senaste import, prioriteringslistan (Rentman-ID i ordning), kartans djup och ID-räknare |
 | `logg` | ett per session | varje åtgärd med tid |
+| `session` | `senaste` | den pågående genomgången: läge, kategori, genomgångna nycklar, historik bakåt, artikeln på skärmen med osparade platser och text (för Fortsätt där du var) |
 
 En plats är `{typ: "punkt" | "zon", objektId, x, y | polygon, hojd, antal}` i kartans koordinatsystem (x 0–1000, y 0–kartans djup). Platser "via case" lagras inte. De räknas fram från casets egna platser, så de följer med när caset flyttas.
 

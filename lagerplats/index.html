@@ -340,6 +340,29 @@ function load(k){
   const ta = $("#fritext"); if (ta) ta.value = S.text;
   return prevSel;
 }
+/* ---------- Senaste genomgången: fortsätt där du var ---------- */
+// Läget, kön som redan gåtts igenom, historiken bakåt och artikeln på skärmen (med platser som inte sparats än) sparas i
+// databasen, så att genomgången kan fortsätta efter en omladdning eller på en annan enhet.
+let sessTimer = null, sessSenast = "";
+function sessionData(){ return {mode:S.mode, kategori:S.kategori || null, sokId:S.sokId || null, handled:[...S.handled], nav:S.nav, navPos:S.navPos,
+  cur:S.cur, sel:S.sel, text:S.text, osaker:S.osaker, forra:S.forra || null}; }
+function planeraSession(){
+  if (!S.db || !S.mode) return;
+  clearTimeout(sessTimer);
+  sessTimer = setTimeout(() => {
+    const d = sessionData(), j = JSON.stringify(d); if (j === sessSenast) return;
+    sessSenast = j; const doc = {...clone(d), andrad:nu()}; S.sessionSparad = doc;
+    write("session/senaste", () => S.db.doc("session/senaste").set(doc));
+  }, 800);
+}
+function fortsattDarDuVar(){
+  const d = S.sessionSparad; if (!d || !d.mode) return;
+  S.mode = d.mode; S.kategori = d.kategori; S.sokId = d.sokId; S.handled = new Set(d.handled || []);
+  S.nav = (d.nav || []).filter(k => S.art[splitKey(k)[0]]); S.navPos = d.navPos != null && d.navPos < S.nav.length ? d.navPos : null; S.forra = d.forra || null;
+  S.view = "inmatning";
+  if (d.cur && S.art[splitKey(d.cur)[0]]){ load(d.cur); S.sel = clone(d.sel || []); S.text = d.text || ""; S.osaker = !!d.osaker; render(); }
+  else gotoCurrent();
+}
 function startMode(mode, extra){
   S.mode = mode; S.handled = new Set(); S.nav = []; S.navPos = null;
   if (mode === "kategori") S.kategori = extra;
@@ -836,6 +859,7 @@ function render(){
   if (!S.loaded.art && S.dbState !== "saknas"){ $("#main").innerHTML = '<p class="muted">Läser in artiklar och placeringar…</p>'; mountedView = null; return; }
   if (mountedView !== S.view){ mountedView = S.view; VIEWS[S.view].mount(); }
   VIEWS[S.view].update();
+  if (S.view === "inmatning") planeraSession();
 }
 function renderTabs(){
   const tabs = [["oversikt", "Översikt"], ["inmatning", "Inmatning"], ["hylla", "Hylla för hylla"], ["sok", "Sök"], ["karta", "Karta"], ["data", "Import och export"]];
@@ -875,7 +899,7 @@ VIEWS.oversikt = {
     const m = M(), c = counts(m.act);
     const mappar = {};
     for (const id of m.act){ const k = S.art[id].mapp || "(utan mapp)"; (mappar[k] = mappar[k] || []).push(id); }
-    const fq = queue(0, "fortsatt", true).length, aq = queue(0, "aterkom", true).length, kq = queue(0, "kontroll", true).length;
+    const ses = S.sessionSparad, fq = queue(0, "fortsatt", true).length, aq = queue(0, "aterkom", true).length, kq = queue(0, "kontroll", true).length;
     const rows = Object.keys(mappar).sort(coll.compare).map(k => { const cc = counts(mappar[k]);
       return `<tr class="click" data-kat="${esc(k)}"><td>${esc(k)}</td><td class="n">${cc.total}</td><td class="n">${cc.placerad + cc.viacase}</td><td class="n">${cc.aterkom}</td><td class="n">${cc.sorteras_ej}</td><td class="n">${cc.kontroll}</td><td class="n">${cc.kvar}</td><td>${barHtml(cc, "minibar")}</td></tr>`; }).join("");
     $("#ov").innerHTML = `
@@ -889,7 +913,8 @@ VIEWS.oversikt = {
       </div>
       ${barHtml(c, "bar")}
       <div class="modes">
-        <button type="button" class="mode primary" data-mode="fortsatt"><strong>Fortsätt</strong><span>${fq} ej behandlade i standardordning: case, prioriteringslistan (${S.prio.length}), sedan mapp för mapp</span></button>
+        ${ses && ses.mode ? `<button type="button" class="mode primary" data-act="resume"><strong>Fortsätt där du var</strong><span>${esc(MODNAMN[ses.mode] || "")}${ses.mode === "kategori" ? ": " + esc(ses.kategori) : ""}${ses.cur && S.art[splitKey(ses.cur)[0]] ? " · " + esc(keyName(ses.cur)) : ""}${ses.sel && ses.sel.length ? ` · ${ses.sel.length} ${ses.sel.length > 1 ? "platser ej sparade" : "plats ej sparad"}` : ""}${ses.andrad ? " · " + esc(new Date(ses.andrad).toLocaleString("sv-SE", {dateStyle:"short", timeStyle:"short"})) : ""}</span></button>` : ""}
+        <button type="button" class="mode${ses && ses.mode ? "" : " primary"}" data-mode="fortsatt"><strong>${ses && ses.mode ? "Fortsätt, ny omgång" : "Fortsätt"}</strong><span>${fq} ej behandlade i standardordning: case, prioriteringslistan (${S.prio.length}), sedan mapp för mapp</span></button>
         <button type="button" class="mode" data-mode="aterkom"><strong>Återkom</strong><span>${aq} utan plats eller osäkra</span></button>
         <button type="button" class="mode" data-mode="kontroll"><strong>Finns kvar?</strong><span>${kq} att kontrollera om de finns kvar på firman</span></button>
         <button type="button" class="mode" data-view="sok"><strong>Sök artikel</strong><span>Fritext på namn eller ID</span></button>
@@ -931,7 +956,7 @@ VIEWS.inmatning = {
       </div>`;
     $("#mapslot").appendChild(mapbox);
     $("#fritext").value = S.text;
-    $("#fritext").addEventListener("input", e => { S.text = e.target.value; });
+    $("#fritext").addEventListener("input", e => { S.text = e.target.value; planeraSession(); });
     if (!S.vb) fit(); else applyVB();
     renderBg(); renderObjs();
   },
@@ -1499,7 +1524,8 @@ document.addEventListener("click", e => {
   else if (d.exp) doExport(d.exp === "alla" ? ["placerade", "aterkom", "sorteras_ej", "kontroll", "kartobjekt"] : [d.exp]);
   else if (d.act){
     const a = d.act;
-    if (a === "clearfel"){ S.fel = null; render(); }
+    if (a === "resume") fortsattDarDuVar();
+    else if (a === "clearfel"){ S.fel = null; render(); }
     else if (a === "hclear"){ S.hplats = null; render(); }
     else if (a === "polydone") finishPoly();
     else if (a === "riggok") riggApply();
@@ -1567,6 +1593,7 @@ window.addEventListener("resize", () => { if (S.vb) applyVB(); });
   }, onErr);
   db.doc("config/meta").onSnapshot(d => { S.meta = (d.exists && d.data()) || {}; invalidate(); }, onErr);
   db.doc("config/prioritet").onSnapshot(d => { const v = (d.exists && d.data()) || {}; S.prio = v.ids || []; S.prioMeta = v; invalidate(); }, onErr);
+  db.doc("session/senaste").onSnapshot(d => { if (!d.exists) return; S.sessionSparad = d.data(); if (S.view === "oversikt") invalidate(); }, () => {});
   db.doc("config/karta").onSnapshot(d => { const v = (d.exists && d.data()) || {}; const h0 = mapH(); S.karta = {hojd:v.hojd || 700, raknare:v.raknare || {}, rigg:v.rigg || null, flytt:v.flytt || {}}; if (mapH() !== h0) fit(); invalidate(); }, onErr);
 })();
 </script>
