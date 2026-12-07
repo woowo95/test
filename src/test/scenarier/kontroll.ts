@@ -558,6 +558,54 @@ SCENARIER.testbyrad = {
   },
 };
 
+// det stora porträttet i personens ruta (steg 16.3.79): sidan ritas med spelets stilmall och HTML (utan spelets kod) i
+// webbläsaren, med personens ruta öppen i #vPanel, på datorn (1400 och 900 punkter) och i mobilen (390 och 418 punkter, 300 och 328 inuti).
+// Per vy mäts panelkroppens innerbredd (det en @container-gräns mäter), porträttets storlek och hur många rader det hen gör
+// står på bredvid porträttet, med texterna som bröts i mobilen: det hen gör ("Går avsides: på väg", .status) och skälet som
+// ett tryck visar under det ("Måste gå på toa genast", .pskal)
+type PortrattMatt = { fonster: number; kropp: number; portratt: number; bredvid: number; rader: number[] };
+const STATUSPROV: [string, string][] = [['status', 'Går avsides: på väg'], ['muted small pskal', 'Måste gå på toa genast']];
+export async function storaPortrattet(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(3)); utanWebblasare(); setByn(s);
+  ui.selected = living(s)[0].id; const html = personFlik.html!();
+  const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
+  const sida = css.slice(css.indexOf('<div class="app">'), css.indexOf('<script'));
+  const kod = `(() => {
+    const panel = document.getElementById('vPanel'), kropp = document.getElementById('vBody'); panel.hidden = false;
+    kropp.innerHTML = ${JSON.stringify(html)};
+    const cs = getComputedStyle(kropp), inner = kropp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const pf = kropp.querySelector('.pf.stor'), hv = kropp.querySelector('.phuvud'), rg = document.createRange();
+    const rader = ${JSON.stringify(STATUSPROV)}.map(([k, t]) => {
+      const el = document.createElement('p'); el.className = k; el.style.display = 'block'; el.textContent = t; hv.append(el);
+      rg.selectNodeContents(el); const n = Math.round(rg.getBoundingClientRect().height / (parseFloat(getComputedStyle(el).lineHeight) || 19)); el.remove(); return n;
+    });
+    return { fonster: innerWidth, kropp: inner, portratt: pf.getBoundingClientRect().width, bredvid: hv.getBoundingClientRect().width, rader };
+  })()`;
+  const { chromium } = await import('playwright');
+  const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const mat = async (fonster: number) => {
+    const pg = await b.newPage({ viewport: { width: fonster, height: 800 } });
+    await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body>${sida}</body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
+    await pg.evaluate('document.fonts && document.fonts.ready');
+    return await pg.evaluate(kod) as PortrattMatt;
+  };
+  try { return { dator: [await mat(1400), await mat(900)], mobil: [await mat(390), await mat(418)] }; } finally { await b.close(); }
+}
+SCENARIER.storaportrattet = {
+  text: 'Det stora porträttet i personens ruta är 128 punkter i mobilen och 160 på datorn, så att det hen gör får plats bredvid i mobilen',
+  kor: async () => {
+    const { dator, mobil } = await storaPortrattet();
+    const visa = (ms: PortrattMatt[]) => ms.map(m => `${m.fonster} pt: panelen ${Math.round(m.kropp)} pt inuti, porträttet ${Math.round(m.portratt)}, ${Math.round(m.bredvid)} pt bredvid, ${STATUSPROV.map(([, t], i) => `"${t}" ${m.rader[i]} rad`).join(', ')}`).join('; ');
+    return [
+      [`på datorn är porträttet 160 punkter som förut: ${visa(dator)}`, dator.length === 2 && dator.every(m => m.portratt === 160)],
+      [`i mobilen är porträttet 128 punkter, två gånger bilden: ${visa(mobil)}`, mobil.length === 2 && mobil.every(m => m.portratt === 128)],
+      [`i mobilen står "Går avsides: på väg" och "Måste gå på toa genast" på en rad bredvid porträttet`, mobil.every(m => m.rader.every(r => r === 1))],
+      [`panelen är smalare inuti i mobilen än på datorn, så att gränsen kan stå mellan dem`, Math.max(...mobil.map(m => m.kropp)) < Math.min(...dator.map(m => m.kropp))],
+    ];
+  },
+};
+
 // föremålsrutan (steg 5.3.5.2): varje sak som syns har en rad om hur den skaffas och vad den används till
 SCENARIER.sakruta = {
   text: 'Föremålsrutan säger för varje sak hur man skaffar den och vad den används till (ui/skaffas.ts)',

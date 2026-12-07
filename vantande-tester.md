@@ -87,3 +87,7 @@ Kvar röda, och varför:
 ## Steg 16.3.78 Raden By ur testerna bryts mellan fälten och knapparna (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (inställningarna i testläget: "+ By ur testerna" på en rad och knappen ⤒ inne i panelen, dator och mobil) på den senaste committen. För långa för molnet; scenariot `testbyrad` är grönt.
+
+## Steg 16.3.79 Det stora porträttet i personens ruta är 128 punkter i mobilen (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (personens ruta: porträttet 160 punkter på datorn och 128 i mobilen, det hen gör på en rad bredvid) på den senaste committen. För långa för molnet; scenariot `storaportrattet` är grönt.
