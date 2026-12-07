@@ -18,7 +18,7 @@ En plats är `{typ: "punkt" | "zon", objektId, x, y | polygon, hojd, antal}` i k
 
 ## Lagerplatskoder
 
-Koderna följer Riktlinje för uppmärkning av lager och utrustning: rum + hyllsida – fack + höjd (`A2-1b`). Namnet på en hylla styr koderna: "A2 | A3" är en fristående hylla (västra eller norra sidan först), "A15 Sorteringssystem" en sida. Varje sida räknas medurs runt hyllan från sin gavel (fack 0), höjdsiffran blir en bokstav (0 = a). En zon vars namn börjar med en rumskod ("A Kunddel", "G1 Garage 1") ger koden för golvet i rummet. Koden räknas fram ur platsens koordinat, syns i listan över platser och i exporten, och exporten Skyltar listar alla rum, gavlar och fack.
+Koderna följer Riktlinje för uppmärkning av lager och utrustning: rum + hyllsida – fack + höjd (`A2-1b`). Namnet på en hylla styr koderna: "A2 | A3" är en fristående hylla (västra eller norra sidan först), "A15 Sorteringssystem" en sida. Varje sida räknas medurs runt hyllan från sin gavel (fack 0), höjdsiffran blir en bokstav (0 = a). Flera hyllor med samma kod (t.ex. två hyllor som båda heter "B1") är en hyllsida: facken räknas i en följd längs gångriktningen och bara den första har gavel. En golvyta vars namn börjar med en kod ("B4 Tross") är en golvplats med bara den koden. En zon vars namn börjar med en rumskod ("A Kunddel", "G1 Garage 1") ger koden för golvet i rummet. Koden räknas fram ur platsens koordinat, syns i listan över platser och i exporten, och exporten Skyltar listar alla rum, gavlar och fack.
 
 ## Import från Rentman
 
