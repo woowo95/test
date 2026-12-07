@@ -333,7 +333,9 @@ function load(k){
   if (!k){ S.sel = []; S.text = ""; S.osaker = false; }
   else {
     const r = rec(k), [id, ser] = splitKey(k);
-    if (r){ S.sel = clone(r.platser || []); S.osaker = !!r.osaker; S.text = r.text || ""; }
+    // Osäker gäller det besök då den sattes: en artikel som var osäker från en tidigare omgång börjar utan markering,
+    // så att den försvinner när artikeln sparas igen. Artiklar som gåtts igenom i den här omgången behåller den.
+    if (r){ S.sel = clone(r.platser || []); S.osaker = !!r.osaker && S.handled.has(k); S.text = r.text || ""; if (r.osaker && !S.osaker) S.forvalNote = "Var osäker: sparas utan osäker om du inte väljer Osäker igen"; }
     else if (ser != null && S.gg[id] && (S.gg[id].platser || []).length){ S.sel = clone(S.gg[id].platser); S.osaker = false; S.text = ""; S.forvalNote = "Förval: artikelns plats"; }
     else { S.sel = []; S.osaker = false; S.text = ""; }
   }
@@ -1025,7 +1027,7 @@ function hAdd(k){
   if (!S.hplats) return;
   const r = clone(rec(k)) || {platser:[], text:"", osaker:false};
   r.platser = (r.platser || []).concat([{...clone(S.hplats), antal:S.hAntal ? +S.hAntal : null}]);
-  r.status = "placerad"; r.andrad = nu();
+  r.status = "placerad"; r.osaker = false; r.andrad = nu(); // inlagd på en plats: osäkerheten är löst
   writeRec(k, r); logg("hylla_lagg_till", k, {objektId:S.hplats.objektId});
   S.hAntal = ""; render();
 }
