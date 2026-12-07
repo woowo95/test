@@ -174,7 +174,12 @@ export interface StationDef { vidEld?: true; /* står ute i ringen runt lägerel
 const REDSKAP_SOM_VAPEN = ['hand', 'sten', 'kniv', 'jarnkniv', 'yxa', 'benspade', 'fiskespjut']; // redskap som också kan slå: de hör hemma bland redskapen
 let vapenBara: string[] | undefined; // räknas första gången det frågas, när registren är lästa
 const vapenstallBara = () => vapenBara ??= [...(MANNISKOVAPEN as readonly string[]).filter(v => !REDSKAP_SOM_VAPEN.includes(v)), ...Object.keys(SAKER).filter(k => k === 'skold' || (SAKER as Record<string, { grupp?: string }>)[k].grupp === 'skold')];
-const RUSTNINGSSTALL = ['rustning', 'hjalm', 'jarnhjalm', 'ringbrynja'];
+// rustningsstället (steg 16.3.64): skydden på kroppen och huvudet, samma urval som rustningslagret (LAGERSKYDD i lagervapen.ts),
+// räknat första gången det frågas. Plaggens ting heter plagget och materialet (rustning_lader, ringbrynja_jarn)
+export const rustningsKrok = { skydd: (): readonly (readonly string[])[] => [] }; // satt i lagervapen.ts: LAGERSKYDD
+const rustningar = () => rustningsKrok.skydd()[0] ?? [];
+let rustBara: string[] | undefined;
+const rustningsstallBara = () => rustBara ??= [...rustningar(), ...rustningsKrok.skydd()[1] ?? []];
 // hirdhusets rum (steg 15.5.3): rummet i ett hus där en träningsdocka står
 export function hirdRum(s: State): Rum | undefined {
   for (const t of stationerOf(s)) if (t.k === 'docka' && isKlar(t)) { const r = roomAt(s, t.x + 0.5, t.y + 0.5); if (r?.hus !== undefined) return r; }
@@ -187,7 +192,7 @@ export function hirdBrist(s: State, k: string) {
   const r = hirdRum(s);
   if (!r) return 0;
   const har = stationerOf(s).filter(t => t.k === k && roomAt(s, t.x + 0.5, t.y + 0.5)?.id === r.id).length;
-  if (k === 'rustningsstall') return Math.max(0, tingOf(s).filter(o => o.agare === BYN && (o.k === 'rustning' || o.k === 'ringbrynja')).length - har); // ett ställ för varje rustning byn äger
+  if (k === 'rustningsstall') return Math.max(0, tingOf(s).filter(o => o.agare === BYN && rustningar().includes(o.k)).length - har); // ett ställ för varje rustning byn äger (skydden på kroppen)
   // vapnen som ligger utan ett vapenställ, gånger hotet mot byn, som förrådsmålen räknas (steg 15.5.2)
   const utan = tingOf(s).filter(o => o.agare === BYN && vapenstallBara().includes(o.k) && !(o.x !== undefined && stationDef(stationAt(s, o.x, o.y!)?.k ?? '')?.hird)).length;
   return clamp(utan / STATION.vapenRymmer - har, 0, 1) * (har ? hirdHot.f(s) : 1);
@@ -447,7 +452,7 @@ export const STATIONER = {
   },
   rustningsstall: {
     namn: 'Rustningsställ', ikon: 'rustningsstall', w: 1, h: 1, tek: ['docka'], av: RECEPT.rustningsstall.av, min: RECEPT.rustningsstall.min, gor: [], inne: true, mobel: true, flera: true, hird: true, rum: ['vapen'],
-    forvar: { rymmer: STATION.rustningRymmer, redskap: true, bara: RUSTNINGSSTALL, tak: true },
+    forvar: { rymmer: STATION.rustningRymmer, redskap: true, get bara() { return rustningsstallBara(); }, tak: true },
     byggNamn: 'Bygger ett rustningsställ', bygger: 'Bygger ett ställ att hänga en rustning och en hjälm på i hirdhuset.',
     forsta: '{namn} byggde byns första rustningsställ. Där hänger en rustning med sin hjälm.',
   },

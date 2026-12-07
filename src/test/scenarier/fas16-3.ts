@@ -842,3 +842,34 @@ SCENARIER.forradsrum = {
     ];
   },
 };
+
+const SAKER_PLATS = (k: string) => SIM.SAKER[k]?.klad?.plats;
+SCENARIER.rustningsstall = {
+  text: 'Steg 16.3.64: byn vill ha ett rustningsställ för varje rustning den äger. Bristen räknar byns ting vars sak är ett skydd på kroppen (LAGERSKYDD i lagervapen.ts), inte två namn som plaggens ting aldrig har. En by med ett hirdhus som äger två läderrustningar och en ringbrynja vill ha tre rustningsställ, och när ett ställ är byggt hänger en rustning där',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 200);
+    const h = medHus(s)!; h.fn = 'hirdhus'; SIM.touch(s); SIM.changed(s);
+    const r = SIM.gridOf(s).rooms.find(q => q.hus === h.id)!, ledig = r.tiles.filter(i => !SIM.stationRutor(s).at.has(i));
+    const satt = (k: string, i: number) => { const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: i % SIM.W, y: Math.floor(i / SIM.W), kvar: 0, inne: 1 }; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
+    satt('docka', ledig[0]!);
+    const utanRustning = SIM.stationBrist(s, 'rustningsstall');
+    // alla har en varm rock på sig, så att ingen tar en rustning för värmen, och byns rustningar ligger på marken en bit från huset
+    const rock = SIM.KLADER_AV.find(q => q.plagg === 'rock')!.k;
+    for (const p of living(s)) { for (const t of SIM.paSig(s, p)) if (SAKER_PLATS(t.k) === 'yttre') t.bar = undefined; SIM.newTing(s, rock, 1, p.id).bar = p.id; }
+    const mitt = SIM.freeNear(s, ledig[0]! % SIM.W - 6.5, Math.floor(ledig[0]! / SIM.W) + 0.5);
+    const rust = ['rustning_lader', 'rustning_lader', 'ringbrynja_jarn'].map((k, i) => { const t = SIM.newTing(s, k, 1, SIM.BYN); const q = SIM.freeNear(s, mitt.x + i, mitt.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); t.hos = undefined; t.bar = undefined; return t; });
+    SIM.touch(s);
+    const tre = SIM.stationBrist(s, 'rustningsstall');
+    const st = satt('rustningsstall', ledig[ledig.length - 1]!);
+    const tva = SIM.stationBrist(s, 'rustningsstall');
+    const hanger = () => rust.filter(t => t.x === st.x && t.y === st.y && t.hos === undefined).length;
+    kor(s, 8);
+    const efter = hanger();
+    return [
+      [`utan rustningar vill byn inget rustningsställ (${utanRustning})`, utanRustning === 0],
+      [`två läderrustningar och en ringbrynja: byn vill ha tre rustningsställ (${tre})`, tre === 3],
+      [`med ett ställ byggt i hirdhuset vill byn ha två till (${tva})`, tva === 2],
+      [`stället hänger en rustning när det är byggt (${efter} av ${rust.length} på stället)`, efter >= 1],
+    ];
+  },
+};

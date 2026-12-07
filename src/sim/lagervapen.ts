@@ -12,6 +12,7 @@ import { kladAv, PLAGG } from './klader';
 import { gruppAv, radHar, radTar, radTaUr } from './priser';
 import { SAKER } from './saker';
 import { SKYDD, TVA_HAND, VAPEN, VAPEN_LIST } from './strid';
+import { rustningsKrok } from './stationer';
 import type { VarldRad } from './radtal';
 import type { Person, State } from './typer';
 import { grundvarde } from './varde';
@@ -24,6 +25,7 @@ export const LAGERVAPEN = VAPEN_LIST.filter(k => k !== 'sten' && SAKER[k]?.redsk
 const skyddSumma = (k: string) => Object.values(SKYDD[k].tar).reduce((a, b) => a + (b ?? 0), 0);
 const skyddPa = (plats: string) => Object.keys(SKYDD).filter(k => { const r = kladAv(k), pl = r && PLAGG[r.plagg]; return !!pl && pl.plats === plats && (pl.tek === 'rustning' || pl.tek === 'vapensmide'); }).sort((a, b) => skyddSumma(b) - skyddSumma(a));
 export const LAGERSKYDD: readonly (readonly string[])[] = [skyddPa('yttre'), skyddPa('huvud'), ['jarnskold', 'skold']];
+rustningsKrok.skydd = () => LAGERSKYDD; // rustningsstället i hirdhuset tar samma skydd (steg 16.3.64)
 const ALLA_SKYDD = LAGERSKYDD.flat();
 export const arVapen = (k: string) => LAGERVAPEN.includes(k) || ALLA_SKYDD.includes(k);
 const pris = (k: string) => Math.max(1, Math.round(grundvarde(k)));
