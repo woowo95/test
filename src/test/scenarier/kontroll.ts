@@ -280,6 +280,38 @@ SCENARIER.rutbredd = {
   },
 };
 
+// andligheten i byn i en smal panel (steg 16.3.71): listan i Tro-fliken ritas med spelets stilmall i webbläsaren, i mobilen
+// (390 punkter) och i en bred panel. Två har en tro med ett långt namn och en tror inte på något (–). Per rad mäts namnets,
+// stapelns och trons överkant och vänsterkant, och hur många rader tron står på (trons vänsterkant är textens, innanför indraget)
+type AndRad = { namn: string; tro: string; namnTopp: number; namnV: number; stapelTopp: number; stapelBotten: number; troTopp: number; troV: number; troRader: number };
+export async function andligRader(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(1, b => !!b.tron?.some(tr => tr.slut === undefined))); utanWebblasare(); setByn(s);
+  const tr = s.tron!.find(x => x.slut === undefined)!; tr.namn = 'De drömmande seendes folk';
+  const vuxna = living(s).filter(p => ageOf(p, s.now) >= SIM.UPPV.fran);
+  vuxna.forEach((p, i) => { p.tro = i < 2 ? tr.id : undefined; });
+  const html = religion.html!();
+  const kod = `(() => [...document.querySelectorAll('.rels.andlista li')].map(li => {
+    const [namn, stapel, tro] = [...li.children], rn = namn.getBoundingClientRect(), rs = stapel.getBoundingClientRect(), rt = tro.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(tro); const rtext = rg.getBoundingClientRect(); // texten, innanför indraget
+    const lh = parseFloat(getComputedStyle(tro).lineHeight) || 21;
+    return { namn: namn.textContent.trim(), tro: tro.textContent.trim(), namnTopp: Math.round(rn.top), namnV: Math.round(rn.left), stapelTopp: Math.round(rs.top), stapelBotten: Math.round(rs.bottom),
+      troTopp: Math.round(rt.top), troV: Math.round(rtext.left), troRader: Math.round(rt.height / lh) };
+  }))()`;
+  return { mobil: await iWebblasaren<AndRad[]>(html, css, 390, kod), bred: await iWebblasaren<AndRad[]>(html, css.replace(/(\.panel\.ruta \{[^}]*?)width: \d+px/, '$1width: 600px'), 1400, kod) };
+}
+SCENARIER.andlista = {
+  text: 'Andligheten i byn i en smal panel: tron står på en egen indragen rad under namnet och stapeln, och den som inte tror har sitt – på raden som förut',
+  kor: async () => {
+    const { mobil, bred } = await andligRader();
+    const visa = (rs: AndRad[]) => rs.map(r => `${r.namn}: ${r.tro} (överkant ${r.troTopp - r.namnTopp} under namnet, ${r.troV - r.namnV} punkter in, ${r.troRader} rad${r.troRader === 1 ? '' : 'er'})`).join('; ');
+    const troende = mobil.filter(r => r.tro !== '–'), utan = mobil.filter(r => r.tro === '–');
+    return [
+      [`i mobilen står tron på en egen rad under stapeln, indragen och på högst två rader: ${visa(troende)}`, troende.length === 2 && troende.every(r => r.troTopp >= r.stapelBotten && r.troV > r.namnV && r.troRader <= 2)],
+      [`i mobilen står – på samma rad som namnet: ${visa(utan)}`, utan.length > 0 && utan.every(r => r.troTopp < r.stapelBotten && r.troV > r.namnV)],
+      [`i en bred panel står tron på samma rad som namnet och stapeln: ${visa(bred.filter(r => r.tro !== '–'))}`, bred.length === mobil.length && bred.every(r => r.troTopp < r.stapelBotten)],
+    ];
+  },
+};
+
 // föremålsrutan (steg 5.3.5.2): varje sak som syns har en rad om hur den skaffas och vad den används till
 SCENARIER.sakruta = {
   text: 'Föremålsrutan säger för varje sak hur man skaffar den och vad den används till (ui/skaffas.ts)',

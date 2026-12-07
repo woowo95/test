@@ -474,6 +474,7 @@ dd .ont { color: var(--g-rost); font-weight: 700; }
 .rels > :not(li) { grid-column: 1 / -1; } /* det i listan som inte är en rad (gudens berättelse) tar hela bredden (steg 16.1.8) */
 .rels.ledarlista { grid-template-columns: max-content minmax(0, max-content) minmax(0, 1fr); } .rels.ledarlista li > span { justify-self: start; overflow-wrap: normal; } .rels.ledarlista .plink { overflow-wrap: anywhere; } /* ledaren och ministrarna: tre delar per rad, inget klipps, och orden delas inte (steg 12.1.26, 16.1.105) */
 @container (max-width: 420px) { .rels.ledarlista li > span.muted:not(.small) { grid-column: 2 / -1; } .rels.ledarlista li > span.muted.small { grid-column: 1 / -1; margin-top: -4px; } } /* i en smal ruta står förklaringen på en egen rad under namn och titel (steg 16.1.105) */
+@container (max-width: 420px) { .rels.andlista li > span:last-child:not(:has(> .muted:only-child)) { grid-column: 1 / -1; padding-left: 1em; } } /* i en smal ruta står tron på en egen indragen rad under namnet och stapeln, raderna med – som förut (steg 16.3.71) */
 .rels .plink { justify-self: start; text-align: left; }
 .rels li > .muted:not(.relfork) { justify-self: end; }
 .relsyms { display: flex; gap: 2px; }
