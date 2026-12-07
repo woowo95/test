@@ -414,21 +414,22 @@ export function utgiftNu(s: State, tr: Tro): string | undefined {
   for (const [id, u] of Object.entries(KYRKUTGIFTER)) { const v = u.vikt(s, tr); if (v > bv) { bv = v; bast = id; } }
   return bast;
 }
-// den troende p uppträder med ett budskap (steg 10.7.18): har tron lagt undan saker för ett framträdande får p dem som sin
-// egendom. Det som betalas är hela saker; finns de inte kvar betalas inget och beslutet glöms
 // kyrkans erbjudande till den troende p som ska uppträda (steg 16.3.65): det kyrkan lagt undan, när den har det kvar. Inget flyttas
 export function kyrkErbjuder(s: State, p: Person): { tro: Tro; k: string; n: number } | undefined {
   const tr = troOf(s, p.tro), k = tr?.framPris;
   return tr && k && kyrkansAv(s, tr, k) >= KYRKA.framPris ? { tro: tr, k, n: KYRKA.framPris } : undefined;
 }
+// den troende p uppträder med ett budskap (steg 10.7.18): har tron lagt undan saker för ett framträdande får p dem som sin
+// egendom. Det som betalas är hela saker; finns de inte kvar betalas inget och beslutet glöms
 export function kyrkFram(s: State, p: Person): { tro: Tro; k: string; n: number } | undefined {
-  const tr = troOf(s, p.tro), k = tr?.framPris;
-  if (!tr || !k) return undefined;
+  const tr = troOf(s, p.tro);
+  if (!tr?.framPris) return undefined;
+  const e = kyrkErbjuder(s, p);
   delete tr.framPris;
-  if (kyrkansAv(s, tr, k) < KYRKA.framPris) { count(s, 'kyrkFramMiste'); return undefined; }
-  ownMove(s, k, KYRKA.framPris, kyrkaId(tr.id), p.id);
+  if (!e) { count(s, 'kyrkFramMiste'); return undefined; }
+  ownMove(s, e.k, e.n, kyrkaId(e.tro.id), p.id);
   count(s, 'kyrkFram');
-  return { tro: tr, k, n: KYRKA.framPris };
+  return e;
 }
 // bud som fråga i trons krets (steg 8.6.7)
 const sidan = (tr: Tro, sk: NonNullable<BudDef['skala']>, sida: 0 | 1 | undefined) => { const v = skalaV(tr, sk); return v !== undefined && (sida === 0 ? v < 50 : v >= 50); };
