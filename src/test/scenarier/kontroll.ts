@@ -35,6 +35,7 @@ import { tal } from '../../ui/flikar/tal';
 import { teknik, tekInfo } from '../../ui/flikar/teknik';
 import { lagstBehov, hjalpKlick, stangAllaHjalp } from '../../ui/hjalp';
 import { tipHtml, tipPlats } from '../../ui/portrattip';
+import { byarHtml } from '../../ui/byar';
 
 // alla rutor och flikar i en testby, ritade som text: de som visar "//" (en kodkommentar som hamnat i en textmall)
 function kodIRutorna() {
@@ -507,6 +508,52 @@ SCENARIER.grafaxlar = {
     return [
       [`i mobilen står datumet, tipset och nu var för sig på en rad: ${visa(mobil)}`, tre(mobil) && mobil.every(d => d.rader === 1)],
       [`på datorn står allt på en rad som förut: ${visa(dator)}`, tre(dator) && dator.every(d => d.rader === 1 && d.topp === dator[0].topp)],
+    ];
+  },
+};
+
+// raden By ur testerna (steg 16.3.78): inställningarna ritas i testläget med spelets stilmall och sidans HTML (utan spelets
+// kod) i webbläsaren, på datorn (1400 punkter) och i mobilen (390 punkter), med byarHtml i #byar. Per fält och knapp i
+// .nyTestby mäts hur många rader texten står på, bredden och hur långt den går ut över panelens innerkant
+type TestbyDel = { namn: string; rader: number; bredd: number; utanfor: number };
+export async function testbyRaden(css = MALLEN()) {
+  const fore = ui.testMode; ui.testMode = true;
+  let html: string; try { html = byarHtml(); } finally { ui.testMode = fore; }
+  const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
+  const sida = css.slice(css.indexOf('<div class="app">'), css.indexOf('<script'));
+  const kod = `(() => {
+    const inst = document.getElementById('installningar'); inst.hidden = false;
+    document.getElementById('byar').innerHTML = ${JSON.stringify(html)};
+    const cs = getComputedStyle(inst), r = inst.getBoundingClientRect(), inner = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+    return [...document.querySelectorAll('.nyTestby > *')].map(el => {
+      const b = el.getBoundingClientRect(), lh = parseFloat(getComputedStyle(el).lineHeight) || 16;
+      let rader = 1;
+      if (el.tagName === 'BUTTON') { const rg = document.createRange(); rg.selectNodeContents(el); rader = Math.round(rg.getBoundingClientRect().height / lh); }
+      return { namn: el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.textContent.trim(), rader, bredd: b.width, utanfor: Math.max(0, b.right - inner) };
+    });
+  })()`;
+  const { chromium } = await import('playwright');
+  const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const mat = async (fonster: number) => {
+    const pg = await b.newPage({ viewport: { width: fonster, height: 800 } });
+    await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body>${sida}</body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
+    await pg.evaluate('document.fonts && document.fonts.ready');
+    return await pg.evaluate(kod) as TestbyDel[];
+  };
+  try { return { dator: await mat(1400), mobil: await mat(390) }; } finally { await b.close(); }
+}
+SCENARIER.testbyrad = {
+  text: 'Raden By ur testerna i inställningarna bryts mellan fälten och knapparna i stället för inne i knappen, och allt står inne i panelen',
+  kor: async () => {
+    const { dator, mobil } = await testbyRaden();
+    const visa = (ds: TestbyDel[]) => ds.map(d => `"${d.namn}" ${d.rader} rad, ${Math.round(d.bredd)} pt, ${Math.round(d.utanfor)} pt utanför`).join('; ');
+    const hel = (ds: TestbyDel[]) => ds.length === 5 && ds.every(d => d.rader === 1 && d.utanfor < 1);
+    const falt = (ds: TestbyDel[]) => ds.filter(d => d.namn === 'Frö' || d.namn === 'År');
+    return [
+      [`på datorn står varje knapp på en rad och allt inne i panelen: ${visa(dator)}`, hel(dator)],
+      [`i mobilen står "+ By ur testerna" på en rad och knappen ⤒ inne i panelen: ${visa(mobil)}`, hel(mobil) && mobil.some(d => d.namn === 'Läs in en by ur en fil')],
+      [`fälten för frö och år finns och är minst 2,5 tecken breda`, [...falt(dator), ...falt(mobil)].length === 4 && [...falt(dator), ...falt(mobil)].every(d => d.bredd >= 25)],
     ];
   },
 };

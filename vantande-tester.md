@@ -83,3 +83,7 @@ Kvar röda, och varför:
 ## Steg 16.3.77 Rutan över porträttraden (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (rutan över porträttraden med porträttet längst till höger: figuren och sista raden till vänster om runstenarna, dator och mobil) på den senaste committen. För långa för molnet; scenariot `portrattruta` är grönt.
+
+## Steg 16.3.78 Raden By ur testerna bryts mellan fälten och knapparna (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (inställningarna i testläget: "+ By ur testerna" på en rad och knappen ⤒ inne i panelen, dator och mobil) på den senaste committen. För långa för molnet; scenariot `testbyrad` är grönt.

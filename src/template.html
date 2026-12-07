@@ -558,8 +558,8 @@ button.rw { border: none; background: none; padding: 0; font: inherit; color: in
 .byar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .byar li { display: flex; gap: 4px; align-items: center; }
 .byar li.vald button:first-child { font-weight: 700; }
-.nyTestby { display: flex; gap: 4px; margin-top: 4px; align-items: center; }
-.nyTestby input { width: 64px; font: inherit; }
+.nyTestby { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; } /* raden bryts mellan fälten och knapparna, inte inne i knappen (steg 16.3.78) */
+.nyTestby input { width: auto; flex: 1 1 0; min-width: 2.5em; font: inherit; } .nyTestby button { flex: none; white-space: nowrap; }
 .konstigrad { display: flex; gap: 4px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin: 2px 0; } /* Det här är konstigt (steg 12.1.41, ui/konstigt.ts) */
 .konstigrad input { flex: 1; min-width: 8em; font: inherit; }
 .konstigrad .konstig { padding: 2px 4px; }
