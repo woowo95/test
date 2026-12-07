@@ -180,9 +180,8 @@ export async function kuddeRader(css = MALLEN()) {
   (s.stationer ??= []).push(st); SIM.touch(s); ui.stationId = st.id;
   return kvRader(stationFlik.html!(), 'Fjäderkudde', css);
 }
-// de som funderar på en teknik (steg 16.3.70): i teknikens ruta står varje persons namn, stapel och procent på samma rad
-// i rutnätet (raden ställer delarna i mitten, align-items: center, så att mitten och inte överkanten är lika för delar av
-// olika höjd), också när någon har "lärling hos …" eller "halvminne" under stapeln. Rutan ritas för en teknik som ingen kan, där tre
+// de som funderar på en teknik (steg 16.3.70): i teknikens ruta har varje persons namn, stapel och procent samma överkant
+// i rutnätet, också när någon har "lärling hos …" eller "halvminne" under stapeln. Rutan ritas för en teknik som ingen kan, där tre
 // funderar: en lärling, en med halvminne och en utan något under
 export async function tankRader(css = MALLEN()) {
   const s = createState(3, START); utanWebblasare(); setByn(s);
@@ -197,7 +196,7 @@ export async function tankRader(css = MALLEN()) {
     kids.forEach((k, i) => {
       if (!k.classList.contains('plink')) return;
       const delar = [k, kids[i + 1], kids[i + 2]], under = kids[i + 3] && kids[i + 3].matches('small.muted') ? kids[i + 3] : null;
-      ut.push({ namn: k.textContent, toppar: delar.map(d => { if (!d) return -1; const r = d.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }),
+      ut.push({ namn: k.textContent, toppar: delar.map(d => { if (!d) return -1; const r = d.getBoundingClientRect(); return Math.round(r.top); }),
         under: !under ? null : under.getBoundingClientRect().top < kids[i + 1].getBoundingClientRect().bottom ? -1 : Math.round(under.getBoundingClientRect().left - kids[i + 1].getBoundingClientRect().left) });
     });
     return ut;
@@ -251,7 +250,7 @@ SCENARIER['ui-ren'] = {
     // ingen ruta eller flik visar kod (steg 12.1.12): varje station, hus, lager, fält, ting och person i en testby, och flikarna
     const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader(), kudde = await kuddeRader(), tank = await tankRader();
     return [
-      [`i teknikens ruta har varje persons namn, stapel och procent på samma rad (samma mitt), och lärling eller halvminne står under stapeln (steg 16.3.70): ${tank.rader.map(r => `${r.namn} ${r.toppar.join('/')}${r.under === -1 ? ' (texten under står inte under stapeln)' : r.under !== null ? ` (texten under ${r.under} punkter från stapelns vänsterkant)` : ''}`).join('; ') || 'inga rader'}`,
+      [`i teknikens ruta har varje persons namn, stapel och procent samma överkant, och lärling eller halvminne står under stapeln (steg 16.3.70): ${tank.rader.map(r => `${r.namn} ${r.toppar.join('/')}${r.under === -1 ? ' (texten under står inte under stapeln)' : r.under !== null ? ` (texten under ${r.under} punkter från stapelns vänsterkant)` : ''}`).join('; ') || 'inga rader'}`,
         tank.rader.length === 3 && tank.rader.every(r => r.toppar.every(y => y === r.toppar[0]) && (tank.medUnder.includes(r.namn) ? r.under === 0 : r.under === null))],
       [`i rutan för en halmbädd står "${kudde.text}" på ${kudde.rader} rad${kudde.rader === 1 ? '' : 'er'}, en rad (steg 16.3.67: etikettkolumnen är så bred som etiketten)`, kudde.rader === 1 && kudde.text === 'Fjäderkudde, saknas'],
       [`värdet Görs av i rutan för en benflöjt står på ${gors.rader} rader, högst tre (steg 16.3.66): "${gors.text}"`, gors.rader >= 1 && gors.rader <= 3],
