@@ -34,7 +34,7 @@ export async function sparaMoln(d: MolnDb, id: string, delarTxt: Record<string, 
 
 // det som står i molnet: delarnas texter i uppsättningen som "byn" pekar ut, eller den gamla sparningen i ett dokument
 // (save), eller ingenting. Saknas en del kastas ett fel: då gick byn inte att läsa, och den får inte skrivas över
-export type MolnText = { texter: string[]; slot: string; hist: [string, string][] } | { gammal: string } | null;
+export type MolnText = { delar: Record<string, string>; slot: string; hist: [string, string][] } | { gammal: string } | null;
 export async function lasMoln(d: MolnDb, id: string): Promise<MolnText> {
   const m = await docOf(d, id, 'byn').get();
   if (m.exists) {
@@ -47,7 +47,7 @@ export async function lasMoln(d: MolnDb, id: string): Promise<MolnText> {
       if (bs.some(b => !b.exists)) throw new Error(`delen ${del} saknas i molnet`);
       return bs.map(b => String(b.data()?.t ?? '')).join('');
     }));
-    return { texter, slot: sl, hist: namn.map((k, i): [string, string] => [k, texter[i]]).filter(([k]) => isHist(k)) };
+    return { delar: Object.fromEntries(namn.map((k, i) => [k, texter[i]])), slot: sl, hist: namn.map((k, i): [string, string] => [k, texter[i]]).filter(([k]) => isHist(k)) };
   }
   const snap = await docOf(d, id, 'save').get();
   return snap.exists ? { gammal: String(snap.data()?.state ?? '') } : null;

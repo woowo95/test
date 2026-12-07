@@ -1,6 +1,6 @@
-import { storStridNu, nastaSteg, Borta, MIN, State, joinParts, living, serializeParts, spar, step, stridBild, franOverlamning, overlamna } from '../sim';
+import { storStridNu, nastaSteg, Borta, MIN, State, living, serializeParts, spar, step, stridBild, franOverlamning, overlamna } from '../sim';
 import { FranArbetaren, Overlamning, TillArbetaren } from './ikappkarna';
-import { lasBy, sparaBy, tolkaText, webbBas } from './lagring';
+import { lasBy, sparaBy, tolka, tolkaText, webbBas } from './lagring';
 import { $, esc } from './hjalp';
 import { bortaHtml, forloppText, ikappHtml, merAttRulla, spolaText } from './borta';
 import { gaHem, huvud, pekarIn, s, setByn, ui } from './lage';
@@ -50,10 +50,12 @@ export async function saveDb() {
 // det som lästs ur molnet: byn (null om det inte finns någon) och texten den lästes ur
 interface Last { d: MolnDb; id: string; by: State | null; r: MolnText }
 const parseMoln = (txt: string) => tolkaText(txt) ?? (() => { throw new Error('byn i molnet gick inte att tolka'); })();
-// går byn inte att tolka kastas ett fel: då gick byn inte att läsa, och den får inte skrivas över
+// går byn inte att tolka kastas ett fel: då gick byn inte att läsa, och den får inte skrivas över. Delarna läses som i
+// webbläsaren (tolka i lagring.ts): huvudbyns delar ihop, och de väckta byarna i världen ur sina egna delar (steg 11.13.9)
 async function readDb(d: MolnDb, id: string): Promise<Last> {
   const r = await lasMoln(d, id);
-  return { d, id, r, by: !r ? null : 'gammal' in r ? parseMoln(r.gammal) : parseMoln(joinParts(r.texter)) };
+  const by = !r ? null : 'gammal' in r ? parseMoln(r.gammal) : tolka({ delar: r.delar }) ?? (() => { throw new Error('byn i molnet gick inte att tolka'); })();
+  return { d, id, r, by };
 }
 const LAS_MS = 5000, IGEN_LAS_MS = 30000; // så länge uppstarten väntar på molnet, och ett nytt försök
 const IGEN_MS = 15000, IGEN_MAX_MS = 5 * 60000; // nästa försök efter 15 s, sedan dubbelt så länge, högst fem minuter

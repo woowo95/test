@@ -8,7 +8,7 @@ import { kanonisk } from '../pool';
 import { setItems, setFood, Koll, kor, SCENARIER, testBy, utanWebblasare } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { tal as talFlik, talVal } from '../../ui/flikar/tal';
-import { lasBy, lasFel, minnesBas, sparaBy, tolkaText } from '../../ui/lagring';
+import { lasBy, lasFel, minnesBas, sparaBy, tolka, tolkaText } from '../../ui/lagring';
 import { type MolnDb, lasMoln, nyttMoln, sparaMoln } from '../../ui/molnspar';
 
 SCENARIER.historik = {
@@ -150,11 +150,19 @@ async function molnProv(): Promise<Koll[]> {
   kasta = true;
   let kastade = false;
   try { await sparaMoln(db, 'u', serializeParts(s), m); } catch { kastade = true; }
-  const r = await lasMoln(db, 'u'), by = r && 'texter' in r ? migrate(JSON.parse(joinParts(r.texter))) as State : undefined;
+  const r = await lasMoln(db, 'u'), by = r && 'delar' in r ? tolka({ delar: r.delar }) ?? undefined : undefined; // som readDb i spara.ts
   const kr = by?.hist?.kronika ?? [], sist = kr.reduce((a, k) => Math.max(a, k[0]), -Infinity);
   const lever = !!by && living(by).some(q => q.id === p.id);
   const namn = [...dok.keys()].filter(k => k.includes('historik-'));
+  // en by med en väckt grannby (steg 11.13.9) kommer tillbaka ur molnet som den sparades: huvudbyns folk är huvudbyns, och den
+  // väckta byn läses ur sina egna delar
+  const v = SIM.cloneState(testBy(10)), m2 = nyttMoln(); dok.clear(); kasta = false;
+  kor(v, 24); // under dygnet väcks en grannby (som i historik)
+  await sparaMoln(db, 'v', serializeParts(v), m2);
+  const r2 = await lasMoln(db, 'v'), v2 = r2 && 'delar' in r2 ? tolka({ delar: r2.delar }) : null;
+  const ids = (x: State | null | undefined) => (x?.people ?? []).map(q => q.id).join();
   return [
+    [`en by med ${v.vackta?.length ?? 0} väckt grannby kommer tillbaka ur molnet med samma folk (${v2?.people.length ?? '?'} av ${v.people.length}) och sina väckta byar (${v2?.vackta?.length ?? 0})`, (v.vackta?.length ?? 0) > 0 && !!v2 && ids(v2) === ids(v) && v2.now === v.now && v2.vackta?.length === v.vackta?.length && ids(v2.vackta?.[0]) === ids(v.vackta?.[0])],
     ['den andra sparningen kastar fel och den hela uppsättningen är den första', kastade && !!r && 'slot' in r && r.slot === 'b'],
     [`krönikans största tid är högst byns tid efter inläsningen (${by ? Math.round((sist - by.now) / 60000) : '?'} minuter efter)`, !!by && sist <= by.now],
     [`den som dog efter den första sparningen lever i den inlästa byn (${p.name})`, lever],
