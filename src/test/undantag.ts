@@ -100,6 +100,18 @@ function omkring(kod: string, p: number): [number, number][] {
   return ut;
 }
 
+/** står ett fält som matchar re direkt i klammern [a, b] (djup ett i objektet, inte i en inre klammer, hakparentes eller parentes)? */
+function paDjupEtt(kod: string, text: string, a: number, b: number, re: RegExp): boolean {
+  const bit = text.slice(a, b + 1);
+  re.lastIndex = 0;
+  for (let m = re.exec(bit); m; m = re.exec(bit)) {
+    let d = 0;
+    for (let i = a + 1; i < a + m.index; i++) { const c = kod[i]; if (c === '{' || c === '[' || c === '(') d++; else if (c === '}' || c === ']' || c === ')') d--; }
+    if (d === 0) return true;
+  }
+  return false;
+}
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** särfallen i en text: varje jämförelse med en sträng som är en nyckel, utanför radens egen definition */
@@ -111,8 +123,9 @@ export function sarfallI(text: string, nycklar: Set<string>): Traff[] {
     const jamfor = /(?:[!=]==?|\bcase)\s*$/.test(fore) || /^\s*[!=]==?/.test(efter);
     if (!jamfor) continue;
     // radens egen definition: en klammer som är värdet under nyckeln (namn: { … }) eller har id: 'namn'
-    const n = esc(s.varde), egen = new RegExp(`(?:^|[^\\w$])['"]?${n}['"]?\\s*:\\s*(?:[\\w$.]+\\()?\\s*$`), idRad = new RegExp(`\\b(?:id|namn|k)\\s*:\\s*['"\`]${n}['"\`]`);
-    if (omkring(kod, s.start).some(([a, b]) => egen.test(kod.slice(Math.max(0, a - 60), a)) || idRad.test(text.slice(a, b + 1)))) continue;
+    // (id-, namn- eller k-fältet räknas bara när det står direkt i just den klammern, inte i ett inre objekt)
+    const n = esc(s.varde), egen = new RegExp(`(?:^|[^\\w$])['"]?${n}['"]?\\s*:\\s*(?:[\\w$.]+\\()?\\s*$`), idRad = new RegExp(`\\b(?:id|namn|k)\\s*:\\s*['"\`]${n}['"\`]`, 'g');
+    if (omkring(kod, s.start).some(([a, b]) => egen.test(kod.slice(Math.max(0, a - 60), a)) || paDjupEtt(kod, text, a, b, idRad))) continue;
     ut.push({ namn: s.varde, rad: text.slice(0, s.start).split('\n').length });
   }
   return ut;

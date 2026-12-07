@@ -426,7 +426,7 @@ SCENARIER.instruktioner = {
 };
 
 SCENARIER.undantag = {
-  text: 'Steg B.79: räknaren för undantag. En påhittad text med två jämförelser mot namn ur ett register ger talet två, en tredje ger larm, en godkänd räknas inte, och en jämförelse mot en sträng som inte är en nyckel i något register räknas inte',
+  text: 'Steg B.79: räknaren för undantag. En påhittad text med två jämförelser mot namn ur ett register ger talet två, en tredje ger larm, en godkänd räknas inte, och en jämförelse mot en sträng som inte är en nyckel i något register räknas inte. Ett objekt med k: \'ved\' i en funktion gör inte funktionen till radens definition',
   kor: async () => {
     const nycklar = await registerNycklar(), fil = 'src/sim/pahittad.ts';
     const tva = "if (k === 'ved') a++;\nswitch (p.task.act) { case 'jakt': b++; }\nconst x = 'ved';\nif (q !== 'luftslott') c++;\n";
@@ -436,6 +436,8 @@ SCENARIER.undantag = {
     const lista = { summa: 2, tal: { [fil]: t2 }, godkanda: [] }, larm = larmMot(lista, { [fil]: t3 });
     const godkand = tal(tre, [{ fil, namn: 'ved', varfor: 'prov' }]);
     const egen = sarfallI("const DEF = { ved: { tung: k => k === 'ved' } };\n", nycklar);
+    const idEgen = sarfallI("const RAD = [{ id: 'ved', tung: (k: string) => k === 'ved' }];\n", nycklar);
+    const iFunktion = sarfallI("function f(k: string) {\n  const o = { k: 'ved', n: 0 };\n  if (k === 'ved') o.n++;\n  return o;\n}\n", nycklar);
     const lagre = sankt({ summa: 3, tal: { [fil]: { ved: 2, jakt: 1 } }, godkanda: [] }, { [fil]: { ved: 1, jakt: 4, ny: 1 } });
     return [
       ['ved (SAKER) och jakt (ACTS) är nycklar i registren, luftslott är det inte', nycklar.has('ved') && nycklar.has('jakt') && !nycklar.has('luftslott')],
@@ -443,7 +445,8 @@ SCENARIER.undantag = {
       [`en tredje jämförelse ger larm (${larm.join('; ')})`, summa(t3) === 3 && larm.length === 1 && /'ved' 2 gånger, listan säger 1/.test(larm[0])],
       ['ett nytt namn larmar', larmMot(lista, { [fil]: { ...t2, sova: 1 } }).some(l => /'sova' är ett nytt särfall/.test(l))],
       [`en godkänd räknas inte (${JSON.stringify(godkand)})`, godkand.ved === undefined && godkand.jakt === 1],
-      ['en jämförelse i radens egen definition räknas inte', egen.length === 0],
+      ['en jämförelse i radens egen definition räknas inte, också när raden står i en lista med id', egen.length === 0 && idEgen.length === 0],
+      [`en funktion som skapar { k: 'ved', n: 0 } och jämför k === 'ved' räknar jämförelsen (${JSON.stringify(iFunktion)})`, iFunktion.length === 1 && iFunktion[0].namn === 'ved' && iFunktion[0].rad === 3],
       [`listan sänks men höjs aldrig och får inga nya par (${JSON.stringify(lagre.tal)})`, lagre.summa === 2 && lagre.tal[fil].ved === 1 && lagre.tal[fil].jakt === 1 && !('ny' in lagre.tal[fil])],
     ];
   },

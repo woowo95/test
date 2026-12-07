@@ -1,5 +1,5 @@
 {
-  "summa": 1276,
+  "summa": 1289,
   "tal": {
     "src/sim/affar.ts": {
       "silver": 3,
@@ -91,7 +91,8 @@
       "kolmila": 1
     },
     "src/sim/brasor.ts": {
-      "brasa": 1
+      "brasa": 1,
+      "sten": 1
     },
     "src/sim/brygg.ts": {
       "bryggkar": 1,
@@ -264,7 +265,7 @@
       "stallaFram": 1
     },
     "src/sim/foretagsgast.ts": {
-      "silver": 1,
+      "silver": 2,
       "ko": 1
     },
     "src/sim/forradsmal.ts": {
@@ -286,7 +287,7 @@
       "hylla": 1
     },
     "src/sim/framtradande.ts": {
-      "tro": 2,
+      "tro": 4,
       "upptrada": 4,
       "scen": 1,
       "sang": 1,
@@ -340,14 +341,16 @@
     "src/sim/halsa.ts": {
       "slade": 1,
       "skatta": 1,
-      "bistick": 4,
+      "bistick": 5,
       "benbrott": 10,
       "varda": 5,
+      "skarsar": 1,
       "bett": 2,
       "strid": 2,
       "blamarke": 1,
       "huvud": 2,
       "brannskada": 2,
+      "forfrysning": 1,
       "medvetslos": 1,
       "sang": 1,
       "forband": 1,
@@ -367,7 +370,7 @@
       "ved": 1
     },
     "src/sim/handel.ts": {
-      "silver": 6,
+      "silver": 8,
       "handla": 1,
       "fackla": 1
     },
@@ -502,6 +505,9 @@
     },
     "src/sim/marknad.ts": {
       "marknad": 1
+    },
+    "src/sim/marknadsgast.ts": {
+      "silver": 3
     },
     "src/sim/matlagning.ts": {
       "vilt": 2,
@@ -995,6 +1001,7 @@
       "doda": 4
     },
     "src/sim/varld.ts": {
+      "vagn": 1,
       "ortkok": 1,
       "kruka": 2,
       "tjara": 4,
