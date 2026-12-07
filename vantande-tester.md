@@ -79,3 +79,7 @@ Kvar röda, och varför:
 ## Steg 16.3.76 Etiketten ovanför värdet i en smal ruta (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (Styret med legitimitetens delar utfällda: etiketten ovanför värdet i rutan Legitimitet på datorn, bredvid i mobilen; grannklanernas rutor och budgeten) på den senaste committen. För långa för molnet; scenariot `smalarutor` är grönt.
+
+## Steg 16.3.77 Rutan över porträttraden (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (rutan över porträttraden med porträttet längst till höger: figuren och sista raden till vänster om runstenarna, dator och mobil) på den senaste committen. För långa för molnet; scenariot `portrattruta` är grönt.

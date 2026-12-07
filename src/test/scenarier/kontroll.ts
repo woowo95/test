@@ -34,6 +34,7 @@ import { styre } from '../../ui/flikar/styre';
 import { tal } from '../../ui/flikar/tal';
 import { teknik, tekInfo } from '../../ui/flikar/teknik';
 import { lagstBehov, hjalpKlick, stangAllaHjalp } from '../../ui/hjalp';
+import { tipHtml, tipPlats } from '../../ui/portrattip';
 
 // alla rutor och flikar i en testby, ritade som text: de som visar "//" (en kodkommentar som hamnat i en textmall)
 function kodIRutorna() {
@@ -418,6 +419,68 @@ SCENARIER.smalarutor = {
       [`byn har en ledare, och Legitimitet och Lyssnar står i var sin ruta (${rutor} rutor)`, ledare && rutor === 2],
       [`på datorn är rutan under 240 punkter, etiketten står ovanför värdet och värdet på högst två rader inom rutan: ${visa(dator)}`, dator.length >= 4 && dator.every(r => r.ruta < 240 && r.ovanfor && r.rader <= 2 && r.utanfor < 1)],
       [`i mobilen är rutan bredare än 240 punkter och etiketten står bredvid värdet som förut, inom rutan: ${visa(mobil)}`, mobil.length >= 4 && mobil.every(r => r.ruta > 240 && !r.ovanfor && r.utanfor < 1)],
+    ];
+  },
+};
+
+// rutan över porträttraden (steg 16.3.77): kartan ritas med spelets stilmall och sidans HTML (utan spelets kod) i webbläsaren,
+// på datorn (1400 punkter) och i mobilen (390 punkter). Porträttraden fylls med 30 kort och rullas till slutet, och rutan för
+// varje bybo läggs över det sista kortet, längst till höger, med tipHtml och tipPlats som showTip i ui/portratt.ts. Per ruta
+// mäts bredden, hur många rader namnet står på, stycken som slutar med ett ensamt ord, och rutans och figurens högerkant mot
+// knappkolumnens (runstenarnas, .tabs) vänsterkant
+type TipMatt = { namn: string; bredd: number; namnRader: number; ensamma: string[]; luft: number; figurLuft: number };
+export async function portrattRutan(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(3)); utanWebblasare(); setByn(s);
+  const tips = living(s).map(p => ({ namn: p.name, html: tipHtml(p) }));
+  const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
+  const sida = css.slice(css.indexOf('<div class="app">'), css.indexOf('<script'));
+  const kod = `(() => {
+    const plats = ${tipPlats.toString()};
+    const ports = document.getElementById('ports'), tip = document.getElementById('portTip');
+    ports.innerHTML = Array.from({ length: 30 }, () => '<button type="button" class="port"><img class="pf" alt="" width="64" height="64"><span class="pn">Namn</span><span class="pa">Vilar</span><span class="pbehov"></span></button>').join('');
+    ports.scrollLeft = ports.scrollWidth;
+    const el = ports.lastElementChild, tips = ${JSON.stringify(tips)};
+    return tips.map(t => {
+      tip.innerHTML = t.html;
+      const wrap = ports.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect(), stenar = document.querySelector('.tabs').getBoundingClientRect().left;
+      tip.hidden = false;
+      const tb = tip.getBoundingClientRect(), p = plats(wrap, r, stenar, tb.width, tb.height);
+      tip.style.top = p.top + 'px'; tip.style.left = p.left + 'px';
+      const h4 = tip.querySelector('h4'), lh = parseFloat(getComputedStyle(h4).lineHeight) || 19, rn = document.createRange(); rn.selectNodeContents(h4);
+      const ensamma = [...tip.querySelectorAll('p')].filter(pp => {
+        const noder = []; const w = document.createTreeWalker(pp, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.textContent.trim()) noder.push(w.currentNode);
+        const n = noder.at(-1); if (!n) return false;
+        const txt = n.textContent.replace(/\s+$/, ''), sista = txt.search(/\S+$/), forra = txt.slice(0, sista).trimEnd().search(/\S+$/);
+        if (forra < 0) return false;
+        const a = document.createRange(), b = document.createRange(); a.setStart(n, forra); a.setEnd(n, forra + 1); b.setStart(n, sista); b.setEnd(n, sista + 1);
+        return b.getBoundingClientRect().top - a.getBoundingClientRect().top > 4;
+      }).map(pp => pp.textContent.trim());
+      const tr = tip.getBoundingClientRect(), fig = tip.querySelector('.kortfigur')?.getBoundingClientRect() ?? tr;
+      return { namn: t.namn, bredd: tr.width, namnRader: Math.round(rn.getBoundingClientRect().height / lh), ensamma, luft: stenar - tr.right, figurLuft: stenar - fig.right };
+    });
+  })()`;
+  const { chromium } = await import('playwright');
+  const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const mat = async (fonster: number) => {
+    const pg = await b.newPage({ viewport: { width: fonster, height: 800 } });
+    await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body>${sida}</body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
+    await pg.evaluate('document.fonts && document.fonts.ready');
+    return await pg.evaluate(kod) as TipMatt[];
+  };
+  try { return { dator: await mat(1400), mobil: await mat(390) }; } finally { await b.close(); }
+}
+SCENARIER.portrattruta = {
+  text: 'Rutan över porträttraden är bredare när texten behöver det och står till vänster om runstenarna, också över porträttet längst till höger',
+  kor: async () => {
+    const { dator, mobil } = await portrattRutan();
+    const visa = (ts: TipMatt[]) => ts.map(t => `${t.namn}: ${Math.round(t.bredd)} pt, namnet ${t.namnRader} rad, ${Math.round(t.luft)} pt till stenarna (figuren ${Math.round(t.figurLuft)})${t.ensamma.length ? `, ensamt ord i "${t.ensamma.join('", "')}"` : ''}`).join('; ');
+    const alla = [...dator, ...mobil];
+    return [
+      [`rutan är 210–290 punkter plus luften inuti, och bredare än 210 när texten behöver det (datorn): ${visa(dator)}`, dator.length >= 4 && alla.every(t => t.bredd >= 229 && t.bredd <= 311) && alla.some(t => t.bredd > 231)],
+      [`namnet står på en rad bredvid porträttet, och inget stycke slutar med ett ensamt ord`, alla.every(t => t.namnRader === 1 && !t.ensamma.length)],
+      [`på datorn står rutan och figuren till vänster om runstenarna med minst 8 punkters luft`, dator.every(t => t.luft >= 7.99 && t.figurLuft >= 8)],
+      [`i mobilen står rutan och figuren till vänster om runstenarna med minst 8 punkters luft: ${visa(mobil)}`, mobil.length === dator.length && mobil.every(t => t.luft >= 7.99 && t.figurLuft >= 8)],
     ];
   },
 };
