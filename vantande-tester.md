@@ -75,3 +75,7 @@ Kvar röda, och varför:
 ## Steg 16.3.75 Mitten i listan över skador och brister får sin fulla bredd (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (fliken Hälsa hos en med skador och en brist: namnen på en rad, texten till höger bryts, dator och mobil) på den senaste committen. För långa för molnet; scenariot `skaderader` är grönt.
+
+## Steg 16.3.76 Etiketten ovanför värdet i en smal ruta (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (Styret med legitimitetens delar utfällda: etiketten ovanför värdet i rutan Legitimitet på datorn, bredvid i mobilen; grannklanernas rutor och budgeten) på den senaste committen. För långa för molnet; scenariot `smalarutor` är grönt.

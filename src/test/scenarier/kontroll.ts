@@ -390,6 +390,38 @@ SCENARIER.skaderader = {
   },
 };
 
+// etiketten ovanför värdet i en smal ruta (steg 16.3.76): Styret ritas med legitimitetens delar utfällda och spelets stilmall i
+// webbläsaren, på datorn (rutan från kartan, 360 punkter, där Legitimitet och Lyssnar står bredvid varandra) och i mobilen (390
+// punkter, rutorna i en kolumn). En by med en ledare och ett påbud, så att båda rutorna finns. Per rad i .kv.smal mäts om
+// etiketten står ovanför värdet, hur många rader värdets text står på och om något går ut över rutans kant
+type SmalRad = { namn: string; ruta: number; ovanfor: boolean; rader: number; utanfor: number };
+export async function smalaRutor(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(1, b => !!SIM.ledareOf(b))); utanWebblasare(); setByn(s);
+  s.styre!.pabud ??= {}; // Lyssnar finns när byn har påbud
+  ui.styreDel = 'styre'; stangAllaHjalp(); hjalpKlick({ closest: () => ({ dataset: { hjalp: 'styre' } }) } as unknown as HTMLElement);
+  const html = styre.html!(); stangAllaHjalp();
+  const kod = `(() => [...document.querySelectorAll('.rutor > .ruta .kv.smal > dt')].map(dt => {
+    const dd = dt.nextElementSibling, ruta = dt.closest('.ruta'), v = dd.querySelector(':scope > span:not(.bar)') || dd;
+    const lh = parseFloat(getComputedStyle(v).lineHeight) || 21, r = ruta.getBoundingClientRect(), d = dt.getBoundingClientRect(), e = dd.getBoundingClientRect();
+    const rv = document.createRange(); rv.selectNodeContents(v); const vr = rv.getBoundingClientRect();
+    return { namn: dt.textContent.trim(), ruta: r.width, ovanfor: e.top >= d.bottom - 1, rader: Math.round(vr.height / lh),
+      utanfor: Math.max(0, e.right - r.right, vr.right - r.right, d.right - r.right) };
+  }))()`;
+  return { ledare: !!SIM.ledareOf(s), rutor: html.match(/class="ruta"/g)?.length ?? 0, dator: await iWebblasaren<SmalRad[]>(html, css, 1400, kod), mobil: await iWebblasaren<SmalRad[]>(html, css, 390, kod) };
+}
+SCENARIER.smalarutor = {
+  text: 'I en smal ruta står etiketten ovanför värdet: legitimitetens delar i Styret går inte ut över grannrutan',
+  kor: async () => {
+    const { ledare, rutor, dator, mobil } = await smalaRutor();
+    const visa = (rs: SmalRad[]) => rs.map(r => `"${r.namn}" ${r.ovanfor ? 'ovanför' : 'bredvid'}, ${r.rader} rad, ${Math.round(r.utanfor)} pt utanför (ruta ${Math.round(r.ruta)} pt)`).join('; ');
+    return [
+      [`byn har en ledare, och Legitimitet och Lyssnar står i var sin ruta (${rutor} rutor)`, ledare && rutor === 2],
+      [`på datorn är rutan under 240 punkter, etiketten står ovanför värdet och värdet på högst två rader inom rutan: ${visa(dator)}`, dator.length >= 4 && dator.every(r => r.ruta < 240 && r.ovanfor && r.rader <= 2 && r.utanfor < 1)],
+      [`i mobilen är rutan bredare än 240 punkter och etiketten står bredvid värdet som förut, inom rutan: ${visa(mobil)}`, mobil.length >= 4 && mobil.every(r => r.ruta > 240 && !r.ovanfor && r.utanfor < 1)],
+    ];
+  },
+};
+
 // raden under grafen i Byns tal (steg 16.3.74): fliken ritas med spelets stilmall i webbläsaren, i mobilen (390 punkter) och
 // på datorn. I den första grafens tidsrad (.grafaxlar: datumet, "tryck eller dra för värdet" och "nu") mäts varje dels överkant
 // och hur många rader den står på

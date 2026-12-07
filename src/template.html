@@ -261,6 +261,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .rutbar { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .rutbar .bar { flex: 1; }
 .kv.smal { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; }
+.rutor > .ruta { container-type: inline-size; } @container (max-width: 240px) { .kv.smal { grid-template-columns: minmax(0, 1fr); row-gap: 0; } .kv.smal > dd { margin-bottom: 4px; } } /* i en smal ruta står etiketten ovanför värdet (steg 16.3.76) */
 .kv dd.helrad { grid-column: 1 / -1; }
 .kv dd.rader > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .ruta.bred { grid-column: 1 / -1; }
