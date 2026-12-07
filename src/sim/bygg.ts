@@ -369,7 +369,7 @@ function slutUt(s: State, h: Hus, p: Person) {
     touch(s); changed(s);
     if (bygga) return; // annars (en flygel med bara en öppning) är utbyggnaden klar direkt
   }
-  setRek(h, ut.rek); h.ut = undefined; // husets rektanglar efter utbyggnaden (steg 16.3.4)
+  setRek(h, ut.rek); h.ut = undefined; h.om = s.now; // husets rektanglar efter utbyggnaden (steg 16.3.4); byggt om nyss (steg 16.3.82)
   touch(s); flyttRumFn(s, h);
   if (fnOf(h).lager) for (const z of zonesOf(s)) if (z.hus === h.id) { const r = h.rek[0]; z.x = r.x + 1; z.y = r.y + 1; z.w = r.w - 2; z.h = r.h - 2; changed(s); } // förrådshusets lagerplats är dess enda rektangel
   if (fnOf(h).lager) enPerRuta(s); // det som låg på marken där huset växte blir en sak per ruta i lagret

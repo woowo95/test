@@ -4,14 +4,14 @@ import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
 import { ALDER, KROPP, ageOf, alive, byId, count, familjOf, living, log } from './folk';
 import { planKlar, planRutor, troshusBestamd, troshusGolv, vuxnaTroende } from './troshus';
-import { Hus, MATERIAL, Rum, bitById, gridOf, housesOf, husById, roofed, roomAt, shelterOf, touch } from './byggnad';
+import { Hus, MATERIAL, Rum, gridOf, housesOf, husById, roofed, roomAt, shelterOf, touch } from './byggnad';
 import { heatAt, vedPerDygn } from './eld';
 import { BLOTVED } from './blotved';
 import { eldPlats } from './karta';
 import { type Zone, bristSort, satSort, changed, enPerRuta, usable, isStored, ownedAll, stacksOf, utanPlatsNu, zoneAt, zonesOf } from './lager';
 import { rivHus } from './bygg';
 import { kronika } from './historik';
-import { DAY, HOUR, W } from './typer';
+import { W } from './typer';
 import { tingOf } from './agande';
 import { ARBETE, grundvarde, tingVarde, varuVarde } from './varde';
 import { Person, State } from './typer';
@@ -38,8 +38,9 @@ import { fahusAkut } from './slatter';
 // färdigt) gör förrådshusets golv till en lagerplats under tak med högsta prioritet (`zone.hus`). När det är kallt och
 // varmare inne umgås man i samlingshuset (`samlingRum`, i `spotFor` i val.ts). `harArbete(s, h)` säger om en station som
 // man arbetar vid står i huset. Vad rummen är säger taggarna (`RUMSTYPER` i rum.ts), som visas i husfliken och rutan
-// under musen; en ny sorts rum blir en rad där. Husens storlek, förrådshusets och familjehusets tal, glömskan av det som
-// ruttnat och när ett tomt hus byter funktion eller rivs står i blocket `HUS` överst i filen
+// under musen; en ny sorts rum blir en rad där. Husens storlek, förrådshusets och familjehusets tal och glömskan av det som
+// ruttnat står i blocket `HUS` överst i filen. När ett tomt hus byter funktion eller rivs väger Byggplanen (bytaFn och riva i
+// byggplan.ts, steg 16.3.82); här räknas bara vad huset används till (`husAnvand`)
 export const HUS = balans('hus', {
   minSida: 2, // ett hus är minst så här många rutor på varje sida inuti väggarna ...
   maxSida: 6, // ... och högst så här många på den kortare sidan (6 sedan steg 9.2.36, när sovrummen fick tre rutor per person) ...
@@ -58,10 +59,6 @@ export const HUS = balans('hus', {
   forradAkut: 1, // hur akut förrådshuset är när allt i förrådet saknar tak (0 till 1)
   familjAkut: 0.5, // hur akut det är att en familj får eget hus (0 till 1)
   familjMin: 3, // en familj med färre än så här många ger inget familjehus
-  tomDygn: 1, // en sovsal som ingen sovit i så här länge (dygn, år i spelet) får en ny funktion eller rivs
-  tomSamling: 0.5, // hur akut ett samlingshus är för en tom sovsal när byn inget har (tomBlir, steg 10.2.39) ...
-  tomRiv: 0.3, // ... och är inget värt mer än så här rivs den
-  tomTim: 4, // ... men behöver byn ett förrådshus blir den det redan efter så här många timmar, före ett nytt hus (steg 2.12.5)
   rivTillbaka: 0.5, // så mycket av materialet kommer tillbaka när ett hus rivs
   varmeMarg: 0.02, // ett samlingshus räknas som varmare än elden även om det är så här mycket kallare ...
   varmeY: 2.9, // ... mätt så här många rutor söder om elden
@@ -559,7 +556,7 @@ export function stepByggnader(s: State) {
     if (o && alive(o)) continue;
     h.ag = undefined; husNytt(s, h, 'ag', 'Har nyss blivit byns.'); log(s, `${stor(iMening(h.namn))} har ingen ägare längre och blir byns.`, 'world');
   }
-  funktionsbyte(s);
+  tomNu(s);
   stationensHyllor(s);
 }
 // stationens hyllor (steg 7.2.9 och 16.1.171): i varje klart hus där det står stationer med arbete blir några rutor på golvet
@@ -619,11 +616,9 @@ export function stationAnv(s: State, k: string): string[] {
   return [...ut].filter(m => SAKER[m]).sort();
 }
 
-// ---------- funktionen följer behovet (steg 1.6.4) ----------
-// En sovsal som ingen har sovit i på ett dygn (ett år i spelet) får en ny funktion: en verkstad om en station står där
-// (steg 2.2.17), annars ett förrådshus om byn behöver ett, annars ett samlingshus om byn inte har något, och annars rivs den
-// och hälften av timret kommer tillbaka till byn.
-// Saknas sovplatser blir ett samlingshus en sovsal igen, före ett nytt hus. Ett familjehus som ingen äger blir en sovsal.
+// ---------- funktionen och rivningen (steg 1.6.4 och 16.3.82) ----------
+// Ett hus byter funktion eller rivs genom Byggplanen (bytaFn och riva i byggplan.ts), vägt med värde och kostnad som de andra
+// åtgärderna. Här står det som byter funktionen och river, och vad huset används till nu
 // ett nytt namn efter funktionen
 function nyttNamn(s: State, h: Hus, fn: Fn, a: Akut) {
   const r: Byggnad = BYGGNADER[fn], w = h.w - 2, hh = h.h - 2, same = antalLika(s, fn, w, hh, h);
@@ -633,45 +628,34 @@ function nyttNamn(s: State, h: Hus, fn: Fn, a: Akut) {
 export function bytFn(s: State, h: Hus, fn: Fn) {
   const fore = h.namn;
   husNytt(s, h, 'fn', `Var nyss ${fore.toLowerCase()}.`);
-  h.fn = fn; h.tom = undefined; h.rumFn = rumFnKvar(h);
+  h.fn = fn; h.tom = undefined; h.om = s.now; h.rumFn = rumFnKvar(h);
   h.namn = nyttNamn(s, h, fn, { v: 0, plats: 0, ag: h.ag });
   touch(s); count(s, 'bytt_' + fn);
   log(s, `${fore} blev ${husIMening(h.namn)}.`, 'world'); kronika(s, `${fore} blev ${husIMening(h.namn)}.`, 'bygge');
   husKlar(s, h);
 }
-function riv(s: State, h: Hus) {
+// byns hus h rivs, och HUS.rivTillbaka av träet kommer tillbaka till byn
+export function rivTomt(s: State, h: Hus) {
   const ved = rivHus(s, h, true);
   log(s, `${stor(iMening(h.namn))} behövdes inte längre och revs. ${stor(antal(Math.round(ved), 'ved'))} kom tillbaka till byn.`, 'world'); kronika(s, `${h.namn} revs.`, 'bygge');
 }
-// vad en tom sovsal blir (steg 10.2.39): det byn behöver mest, med poäng som i BYGGNADER (vikten gånger hur akut det är). En
-// station som står där gör den till en verkstad (steg 2.2.17), ett förrådshus när maten ruttnar eller förrådet är fullt, ett
-// samlingshus när byn inget har (HUS.tomSamling, eller mer när en scen står utan sal); är inget värt mer än HUS.tomRiv rivs den
-function tomBlir(s: State, h: Hus, f: Akut, hs: Hus[]): Fn | 'riv' {
-  let b: Fn | 'riv' = 'riv', bv = HUS.tomRiv;
-  const prova = (fn: Fn, v: number) => { if (v > bv) { bv = v; b = fn; } };
-  if (harArbete(s, h)) prova('verkstad', BYGGNADER.verkstad.vikt);
-  if (f.v > 1e-9) prova('forrad', BYGGNADER.forrad.vikt * f.v);
-  if (!hs.some(q => q.fn === 'samling')) prova('samling', BYGGNADER.samling.vikt * Math.max(HUS.tomSamling, BYGGNADER.samling.akut?.(s).v ?? 0));
-  return b;
+// det huset används till just nu, i golvrutor (steg 16.3.82): HUS.sovPer rutor för varje sovplats där någon sover, lagerrutorna där
+// något ligger och rutorna under stationerna man arbetar vid. Byggplanen räknar ur det vad som går förlorat när huset byter funktion
+// eller rivs, och ett hus som inte används får veta sedan när (Hus.tom)
+export function husAnvand(s: State, h: Hus) {
+  const tiles = new Set(gridOf(s).rooms.filter(r => r.hus === h.id).flatMap(r => r.tiles));
+  if (!tiles.size) return 0;
+  let n = 0;
+  for (const i of new Set(boende(s).plats.values())) if (tiles.has(i)) n += HUS.sovPer;
+  for (const a of stacksOf(s)) if (a.n > 0 && tiles.has(a.y * W + a.x) && zoneAt(s, a.x, a.y) >= 0) n++;
+  for (const t of stationerOf(s)) if (isKlar(t) && !!stationDef(t.k)?.gor.length && stationRum(s, t)?.hus === h.id) { const { w, h: hh } = storlekAv(t); n += w * hh; }
+  return Math.min(tiles.size, n);
 }
-function funktionsbyte(s: State) {
-  const hs = housesOf(s), arbete = new Set(living(s).filter(p => p.task?.act === 'bygga').map(p => bitById(s, p.task!.ref)?.hus));
-  const fri = (h: Hus) => !!h.klar && !arbete.has(h.id);
-  for (const h of hs) if (h.fn === 'familjehus' && h.ag === undefined && fri(h)) bytFn(s, h, 'sovsal');
-  // saknas sovplatser blir ett samlingshus en sovsal igen
-  if (homeless(s) > 0) { const h = hs.find(q => q.fn === 'samling' && fri(q)); if (h) bytFn(s, h, 'sovsal'); }
-  // sovsalar som ingen sover i
-  const b = boende(s), anvand = new Set(b.gemensamt.slice(0, b.ovriga.length)), f = forradBehov(s);
-  for (const h of [...hs]) {
-    if (fnId(h) !== 'sovsal' || h.ag !== undefined || !fri(h)) continue;
-    const tiles = gridOf(s).rooms.filter(r => r.hus === h.id).flatMap(r => r.tiles);
-    if (!tiles.length || tiles.some(i => anvand.has(i))) { h.tom = undefined; continue; }
-    h.tom ??= s.now;
-    const forrad = f.v > 1e-9 && !harArbete(s, h); // byn behöver ett förrådshus: ett tomt hus blir det före ett nytt
-    if (s.now - h.tom < (forrad ? HUS.tomTim * HOUR : HUS.tomDygn * DAY)) continue;
-    const b = tomBlir(s, h, f, hs);
-    if (b === 'riv') riv(s, h); else bytFn(s, h, b);
-    return; // ett hus i taget
+// varje timme: sedan när byns hus inte används (ett eget hus har sin egen tid på husmarknaden, rivOmTomt i byggplan.ts)
+function tomNu(s: State) {
+  for (const h of housesOf(s)) {
+    if (h.ag !== undefined || !h.klar) continue;
+    if (husAnvand(s, h) > 0) h.tom = undefined; else h.tom ??= s.now;
   }
 }
 // är det varmare inne i rummet än vid elden? c = kylan (coldOf): hur kallt det är ute

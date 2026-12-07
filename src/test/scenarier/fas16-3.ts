@@ -3,9 +3,9 @@ import * as SIM from '../../sim';
 import { START } from '../kor';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
-import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy } from './hjalp';
+import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy, utanStartKlader } from './hjalp';
 
-const { living, ageOf, ALDER } = SIM;
+const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
 // rummet där p sover och huset det ligger i
 const hemma = (s: SIM.State, p: SIM.Person) => { const r = SIM.sovrum(s, p); return r && { r, h: SIM.husById(s, r.hus) }; };
@@ -870,6 +870,59 @@ SCENARIER.rustningsstall = {
       [`två läderrustningar och en ringbrynja: byn vill ha tre rustningsställ (${tre})`, tre === 3],
       [`med ett ställ byggt i hirdhuset vill byn ha två till (${tva})`, tva === 2],
       [`stället hänger en rustning när det är byggt (${efter} av ${rust.length} på stället)`, efter >= 1],
+    ];
+  },
+};
+
+SCENARIER.husbyteval = {
+  text: 'Steg 16.3.82: att byta funktion på ett hus och att riva det är åtgärder i Byggplanen (bytaFn och riva i BYGGATGARDER), vägda med värde och kostnad. En by med en sovsal där alla sover och en nybyggd sovsal som blir tom när gästerna går: den rivs inte inom två dygn (två år i spelet) fast byggplanen planerar varje timme, men efter två dygn föreslås rivningen och huset rivs med timret tillbaka till byn. En tom sovsal blir förrådshus när förrådet är byns största behov, i stället för ett nytt hus, och sovsalen där alla sover byter inte funktion',
+  kor: () => {
+    const s = SIM.createState(6, START); utanStartKlader(s); // ingen familj har råd med ett eget hus
+    klockan(s); byggare(s);
+    SIM.planBuild(s); const A = byggKlart(s)!;
+    // gäster gör att det behövs en sovsal till; när den är byggd går de, och den står tom
+    const gaster = Array.from({ length: 8 }, (_, i) => ({ ...structuredClone(living(s)[0]), id: 1000 + i, name: `Gäst${i}`, partner: undefined, task: undefined }));
+    s.people.push(...gaster);
+    const byggaUt = SIM.BYGGATGARDER.byggaUt.foresla; SIM.BYGGATGARDER.byggaUt.foresla = () => []; // här prövas ett nytt hus, inte en utbyggnad
+    let B: SIM.Hus | undefined;
+    try { s.byggSok = undefined; SIM.planBuild(s); B = byggKlart(s); } finally { SIM.BYGGATGARDER.byggaUt.foresla = byggaUt; }
+    if (!B || B === A) return [['en andra sovsal byggs åt gästerna', false]];
+    for (const g of gaster) g.left = s.now;
+    s.ruttet = undefined;
+    const forb: SIM.ByggBehov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 };
+    const rivForslag = (q: SIM.State, h: SIM.Hus) => SIM.BYGGATGARDER.riva.foresla(q, forb, () => true).some(f => f.hus === h);
+    // en kopia för förrådet: den tomma sovsalen är ung, och ett hus som byter funktion rivs inte
+    const f0 = SIM.cloneState(s);
+    // två dygn med byggplanen varje timme
+    let rivenTidigt = -1, forslagTidigt = false;
+    for (let t = 1; t < 2 * 24; t++) {
+      s.now += HOUR; SIM.stepByggnader(s); SIM.stepByggplan(s); SIM.planBuild(s);
+      if (rivForslag(s, B)) forslagTidigt = true;
+      if (!housesOf(s).includes(B)) { rivenTidigt = t; break; }
+    }
+    const tomSedan = B.tom !== undefined ? Math.round((s.now - B.tom) / HOUR) : -1;
+    s.now += 2 * HOUR; SIM.stepByggnader(s);
+    const forslagEfter = rivForslag(s, B), virke0 = SIM.amountOf(s, 'virke'), rivet0 = s.stat?.rivet ?? 0;
+    const atg = SIM.planForbattra(s);
+    const rivet = !housesOf(s).includes(B) && (s.stat?.rivet ?? 0) === rivet0 + 1 && !bitsOf(s).some(b => b.hus === B!.id), virke1 = SIM.amountOf(s, 'virke');
+    // förrådet fyller fler rutor än förrådshusen rymmer: förrådet är byns största behov
+    const q = f0, Bq = housesOf(q).find(h => h.id === B!.id)!, Aq = housesOf(q).find(h => h.id === A.id)!;
+    for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.put(q, k, 60);
+    SIM.stepByggnader(q); SIM.stepBehov(q); q.now += (SIM.PLAN.behovTim + 1) * HOUR; SIM.stepByggnader(q); SIM.stepBehov(q);
+    const storst = SIM.byggbehov(q).find(b => b.a.ag === undefined && b.a.tro === undefined);
+    const u: SIM.ByggBehov = storst ?? { fn: 'forrad', a: { v: 0, plats: 0 }, sc: 0 };
+    const poang = (k: keyof typeof SIM.BYGGATGARDER) => Math.max(0, ...SIM.BYGGATGARDER[k].foresla(q, u, SIM.byggbart(q).okAt).filter(f => k !== 'bytaFn' || f.hus === Bq).map(f => f.varde / Math.max(SIM.PROJEKT_TAL.minKostnad, f.kostnad)));
+    const byte = poang('bytaFn'), nytt = poang('nyttHus');
+    const hus0 = housesOf(q).length; q.byggSok = undefined; SIM.planBuild(q);
+    const blevForrad = SIM.fnId(Bq) === 'forrad' && SIM.zonesOf(q).some(z => z.hus === Bq.id), ingetNytt = housesOf(q).length === hus0;
+    return [
+      [`gästerna har gått och den nya sovsalen står tom (sedan ${tomSedan} timmar), i den gamla sover ${SIM.husAnvand(s, A) / SIM.HUS.sovPer} (golvrutor i bruk ${SIM.husAnvand(s, A)})`, tomSedan >= 24 && SIM.husAnvand(s, A) > 0],
+      [`den tomma sovsalen rivs inte inom två dygn (${rivenTidigt < 0 ? 'står kvar' : `revs efter ${rivenTidigt} timmar`}) och rivningen föreslås inte förrän då`, rivenTidigt < 0 && !forslagTidigt],
+      [`efter två dygn föreslås rivningen, och byggplanen river huset (${atg ?? 'ingen åtgärd'}, virke ${virke0} → ${virke1})`, forslagEfter && atg === 'riva' && rivet && virke1 > virke0],
+      [`förrådet är byns största behov (${storst?.fn ?? 'inget'})`, storst?.fn === 'forrad'],
+      [`att byta funktion på den tomma sovsalen ger mer per kostnad än ett nytt hus (${byte.toFixed(2)} mot ${nytt.toFixed(2)})`, byte > nytt],
+      [`den tomma sovsalen blir förrådshus (${Bq.namn}), och inget nytt hus planeras`, blevForrad && ingetNytt],
+      [`sovsalen där alla sover byter inte funktion (${Aq.namn})`, SIM.fnId(Aq) === 'sovsal'],
     ];
   },
 };

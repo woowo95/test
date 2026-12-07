@@ -15,7 +15,7 @@ import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
-import { STATIONER, forvarAt, halvbyggd, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
+import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
 import { arFlertal, artikel, heltOrd, stor, tal, husIMening } from './ord';
 import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
@@ -23,7 +23,7 @@ import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, fnId, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
@@ -101,6 +101,13 @@ export const PLAN = balans('byggplan', {
   rikExtra: 2, // den rika bygger så här många rutor större ...
   rikKvartil: 0.75, // den rika familjen jämförs med förmögenheten på den här platsen i byns ordning (0,75 = den övre kvartilen)
   rikGang: 1.5, // ... och är rik när familjen äger så här många gånger den övre kvartilen i byn
+  // att byta funktion och att riva (steg 16.3.82): det huset används till går förlorat, och kostar så här många gånger ett nytt hus
+  // med lika många golvrutor (det försvinner nu och måste fås igen)
+  forlust: 2,
+  nyDygn: 2, // det som byggts eller byggts om rivs inte inom så här många dygn (år i spelet)
+  rivArbete: 0.25, // att riva tar så stor del av arbetet det tog att bygga
+  bytFlytt: 0.5, // en station som inte får stå kvar när huset byter funktion kostar så stor del av vad den kostar att göra (den bärs eller plockas isär)
+  forbRiv: 0.3, // hur mycket rivningen är värd när materialet som kommer tillbaka är värt dubbelt så mycket som rivningen kostar (0 till 1)
 });
 
 // ---------- planering: byn bestämmer vad som byggs ----------
@@ -210,6 +217,8 @@ interface AtgardDef {
   namn: string;
   steg: number; // viktad ordning (Vägarna till mer plats): varje steg längre ner kostar PLAN.stegPaslag mer
   foresla: (s: State, b: ByggBehov, okAt: (i: number) => boolean) => Forslag[];
+  // görs utan ritning, direkt när förslaget valts (steg 16.3.82): ingen ruta ändras, och kontrollen av ritningen behövs inte
+  gor?: (s: State, f: Forslag, u: ByggBehov) => void;
 }
 // vad ritningen kostar: materialet och arbetet (varde.ts)
 export function ritningKostnad(ritning: Andring[]) {
@@ -1172,7 +1181,72 @@ const bryggaA: AtgardDef = {
     return bast ? [{ at: 'bryggaA', x: 0, y: 0, w: 0, h: 0, ritning: bast, oppnas: [], kostnad: ritningKostnad(bast), varde: PLAN.forbBrygga, plats: 0 }] : [];
   },
 };
-export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, klinaA, nyttRum, forradRumA, rikUt, kopaHus } satisfies Record<string, AtgardDef>;
+// ---------- att byta funktion och att riva (steg 16.3.82) ----------
+// Ett tomt hus byter funktion eller rivs (Byggplanen i designdokumentet) som åtgärder i registret, vägda med värde och kostnad som
+// de andra. Det som går förlorat är det huset används till nu (husAnvand i byggnader.ts), räknat som ett nytt hus med så många
+// golvrutor gånger PLAN.forlust; är huset byns enda av sitt slag för ett behov i BYGGNADER går hela huset förlorat, för behovet
+// kommer tillbaka när det är borta
+function forlorat(s: State, h: Hus) {
+  const ensam = !!fnOf(h).akut && !housesOf(s).some(q => q !== h && q.klar && fnId(q) === fnId(h));
+  const n = ensam ? husInne(h) : husAnvand(s, h);
+  return n > 0 ? husKostnadAv(n) * PLAN.forlust : 0;
+}
+// stationerna i huset som inte får stå kvar med funktionen fn (rumPassar i stationer.ts: en bädd bara där man sover, inget annat än
+// förvaringen i ett lager); utan fn (huset rivs) ingen av dem. De bärs eller plockas isär (steg 16.1.160)
+function flyttKostnad(s: State, h: Hus, fn?: Fn) {
+  const ny: Byggnad | undefined = fn && BYGGNADER[fn];
+  let k = 0;
+  for (const t of stationerOf(s)) {
+    const d = stationDef(t.k), r = t.inne && isKlar(t) ? stationRum(s, t) : undefined;
+    if (!d || d.forvar || !r || r.hus !== h.id) continue;
+    const kvar = h.rumFn?.[rumNyckel(r)] && !(BYGGNADER as Record<string, Byggnad>)[h.rumFn[rumNyckel(r)]]?.sover; // rummet har en egen funktion som blir kvar (rumFnKvar)
+    if (ny && (kvar || (d.sover ? !!ny.sover : !ny.lager))) continue;
+    k += receptKostnad(d) * PLAN.bytFlytt;
+  }
+  return k;
+}
+// husen byggplanen får ändra: byns eller familjens (ag), färdiga och inte under ombyggnad, inte trons
+const andringsbart = (h: Hus, ag?: number) => !!h.klar && !h.ut && h.tro === undefined && h.flyttas === undefined && h.flyttFran === undefined && h.ag === ag;
+// ett hus som står får behovets funktion: värdet är platsen det ger behovet (som ett nytt hus), kostnaden att bära ut det som inte
+// får stå kvar och det som går förlorat. Ett hus där man sover ger ingen ny plats åt ett behov där man sover
+const bytaFn: AtgardDef = {
+  namn: 'Byta funktion', steg: 0,
+  foresla: (s, b) => {
+    if (b.fn === 'forbattra' || b.a.hus !== undefined || b.a.kop || b.a.tro !== undefined) return [];
+    const ny: Byggnad = BYGGNADER[b.fn];
+    if (ny.omkring) return []; // det byggs runt det som står ute
+    const want = onskadPlats(s, b), ut: Forslag[] = [];
+    for (const h of housesOf(s)) {
+      if (!andringsbart(h, b.a.ag) || fnId(h) === b.fn || ny.sover && fnOf(h).sover) continue;
+      const plats = platsAv(b, husInne(h));
+      if (plats <= 0) continue;
+      ut.push({ at: 'bytaFn', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad: flyttKostnad(s, h, b.fn) + forlorat(s, h), varde: Math.min(1, plats / Math.max(1, want)), plats });
+    }
+    return ut;
+  },
+  gor: (s, f, u) => { bytFn(s, f.hus!, u.fn as Fn); count(s, 'planerat_byte'); },
+};
+// byns hus rivs när materialet som kommer tillbaka (HUS.rivTillbaka av träet) är värt mer än arbetet att riva och det som går förlorat,
+// som en förbättring. Det som byggts eller byggts om rivs inte inom PLAN.nyDygn dygn, och ett hus som används rivs inte förrän det stått
+// oanvänt i PLAN.behovTim timmar (Robusthet: Inget fram och tillbaka)
+const riva: AtgardDef = {
+  namn: 'Riva', steg: 0,
+  foresla: (s, b) => {
+    if (b.fn !== 'forbattra') return [];
+    const ut: Forslag[] = [];
+    for (const h of housesOf(s)) {
+      if (!andringsbart(h) || s.now - Math.max(h.klar!, h.om ?? -Infinity) < PLAN.nyDygn * DAY || h.tom === undefined || s.now - h.tom < PLAN.behovTim * HOUR) continue;
+      const bits = bitsOf(s).filter(q => q.hus === h.id);
+      const tillbakaV = Object.entries(tramat(bits)).reduce((n, [k, v]) => n + Math.floor(v * HUS.rivTillbaka + 1e-9) * grundvarde(k), 0);
+      const kostnad = bits.reduce((n, q) => n + MATERIAL[q.m].tim, 0) * ARBETE * PLAN.rivArbete + flyttKostnad(s, h) + forlorat(s, h);
+      if (tillbakaV <= kostnad) continue;
+      ut.push({ at: 'riva', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad, varde: PLAN.forbRiv * Math.min(1, (tillbakaV - kostnad) / Math.max(PROJEKT_TAL.minKostnad, kostnad)), plats: 0 });
+    }
+    return ut;
+  },
+  gor: (s, f) => rivTomt(s, f.hus!),
+};
+export const BYGGATGARDER = { hyllaA, lagerStorreA, lagerNyA, stockvagA, infartA, bryggaA, omkringA, nyttHus, byggaUt, battreGolv, stenVaggA, klinaA, nyttRum, forradRumA, rikUt, kopaHus, bytaFn, riva } satisfies Record<string, AtgardDef>;
 type Atgard = keyof typeof BYGGATGARDER;
 const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 
@@ -1180,7 +1254,7 @@ const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 // Varje ritning prövas av samma kontroll innan den godtas: husets regler (balanstal i HUS och BYGG), en ytterdörr, inget i vattnet,
 // på elden eller där vattnet steg sist, inga väggar över en annan byggnad. Då kan en ny åtgärd i registret inte göra ett trasigt hus.
 function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean {
-  if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA') return true;
+  if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA' || ATGARDER[f.at].gor) return true; // inga rutor ändras
   if (f.at === 'stockvagA' || f.at === 'bryggaA' || f.at === 'infartA') return f.ritning.length > 0;
   if (f.at === 'omkringA') return f.ritning.some(q => q.m === 'oppning') && f.ritning.every(q => MATERIAL[q.m]); // väggarna står runt det som redan står
   // husreglerna för varje rektangel av huset, och golvrutorna sammanlagt (steg 16.3.6)
@@ -1295,7 +1369,7 @@ export function planForbattra(s: State, okAt = byggbart(s).okAt, byggare = livin
 export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boolean): Hus | undefined {
   const ppl = living(s);
   if (!ppl.length) return undefined;
-  const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA']);
+  const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA', 'bytaFn']); // ett nytt hus, inte ett som byter funktion
   if (!f || (f.at !== 'nyttHus' && f.at !== 'byggaUt') || f.ny) return undefined; // ett nytt hus eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
   const n0 = housesOf(s).length;
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
@@ -1349,6 +1423,8 @@ function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Perso
     else if (forstaGang(s, f.at)) log(s, f.at === 'stockvagA' ? `${by.name} vill lägga en väg av stockar genom byn.` : f.at === 'infartA' ? `${by.name} vill dra en väg ut ur byn.` : `${by.name} vill bygga en brygga ut i vattnet.`, 'world', [by.id]);
     return;
   }
+  const gor = ATGARDER[f.at].gor;
+  if (gor) return gor(s, f, u);
   if (f.at === 'byggaUt') return byggUt(s, f, by, u.fn === 'forbattra');
   if (f.at === 'stenVaggA') { bytMaterial(bitAt(s, f.ritning[0].x, f.ritning[0].y)!, 'sten'); touch(s); count(s, 'stenVagg'); if (forstaGang(s, 'stenVaggByte')) log(s, `${by.name} vill byta väggarna i ${husFor(by, f.hus!, true)} till sten.`, 'world', [by.id]); return; }
   if (f.at === 'klinaA') { for (const a of f.ritning) { const q = bitAt(s, a.x, a.y); if (q) { q.kl = 0; q.forb = 1; } } touch(s); count(s, 'klinaPlan'); if (forstaGang(s, 'klinaPlan')) log(s, `${by.name} vill klina väggarna i ${husFor(by, f.hus!, true)} med lera.`, 'world', [by.id]); return; }

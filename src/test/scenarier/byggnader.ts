@@ -290,12 +290,12 @@ SCENARIER.agandet = {
 };
 
 SCENARIER.funktion = {
-  text: 'Funktionen följer behovet: en sovsal som ingen sover i blir förrådshus eller samlingshus eller rivs, ett samlingshus blir sovsal när sovplatserna inte räcker, och ett familjehus utan ägare blir sovsal. När det är kallt umgås man i samlingshuset',
+  text: 'Funktionen följer behovet genom Byggplanen (steg 16.3.82): en sovsal som just blivit tom får vara kvar, en tom sovsal som stått i två dygn rivs när inget annat är mer värt och en del av timret kommer tillbaka, och en tom sovsal blir förrådshus i stället för ett nytt hus när förrådet behövs. När det är kallt umgås man i samlingshuset',
   kor: () => {
     const s = createState(6, START); utanStartKlader(s); // utan kläderna från början (steg 10.2.73): ingen familj har råd med ett eget hus
     klockan(s);
     byggare(s);
-    planBuild(s); const A = byggKlart(s)!;
+    planBuild(s); byggKlart(s);
     // fler i byn, så att det behövs en sovsal till; sedan går de igen och den nya står tom
     const gaster = Array.from({ length: 8 }, (_, i) => ({ ...structuredClone(living(s)[0]), id: 1000 + i, name: `Gäst${i}`, partner: undefined, task: undefined }));
     const kom = () => { for (const g of gaster) g.left = undefined; }, gar = () => { for (const g of gaster) g.left = s.now; };
@@ -304,15 +304,15 @@ SCENARIER.funktion = {
     const nyttHus = () => { s.byggSok = undefined; planBuild(s); return byggKlart(s)!; };
     const B = nyttHus();
     gar(); s.ruttet = undefined;
-    stepByggnader(s); const vantar = fnId(B) === 'sovsal';
-    s.now += DAY + HOUR; stepByggnader(s);
-    const samling = B.fn === 'samling' && B.namn === 'Samlingshuset', bNamn = B.namn;
-    // en sovsal till som ingen behöver rivs, eftersom byn redan har ett samlingshus
+    stepByggnader(s); s.now += DAY + HOUR; stepByggnader(s);
+    const vantar = housesOf(s).includes(B) && fnId(B) === 'sovsal';
+    // samlingshuset (en sal byn har, t.ex. för scenen): när det är kallt och elden är slocknad umgås man där
+    B.fn = 'samling'; B.namn = 'Samlingshuset'; touch(s);
+    // en sovsal till som ingen behöver rivs när den stått i två dygn, och en del av timret kommer tillbaka
     kom(); const C = nyttHus(); gar();
     const ved0 = amountOf(s, 'virke'); // timret är virke (steg 10.2.70)
-    stepByggnader(s); s.now += DAY + HOUR; stepByggnader(s);
+    stepByggnader(s); s.now += (SIM.PLAN.nyDygn * 24 + 1) * HOUR; stepByggnader(s); SIM.planForbattra(s);
     const virkeEfter = amountOf(s, 'virke'), rivet = !housesOf(s).includes(C) && (s.stat?.rivet ?? 0) === 1 && virkeEfter > ved0 && !bitsOf(s).some(b => b.hus === C.id);
-    // när det är kallt och elden är slocknad umgås man i samlingshuset
     s.now = ageStart(s, 0) + 3 * HOUR; s.fire.lit = false; s.fire.fuel = 0; // i istiden
     const iB = (sp: { x: number; y: number }) => sp.x >= B.x && sp.x < B.x + B.w && sp.y >= B.y && sp.y < B.y + B.h && roofed(s, sp.x, sp.y);
     const inne = iB(spotFor(s, 'samtal', living(s)[1]));
@@ -321,26 +321,19 @@ SCENARIER.funktion = {
     Object.assign(s.fire, { lit: true, fuel: 4 });
     const sal = samlingRum(s)!, frys = living(s)[1], varmInne = ['samling', 'badd'].includes(varmeSatt(s, frys).satt[0]?.satt ?? ''), samtalInne = varmareInne(s, sal, 0.02);
     s.fire.lit = false; s.fire.fuel = 0;
-    // sovplatserna räcker inte: samlingshuset blir en sovsal igen
-    kom(); stepByggnader(s);
-    const tillbaka = fnId(B) === 'sovsal';
-    // ingen sover där igen, och maten ruttnar: det blir ett förrådshus
-    // (steg 2.12.5: ett tomt hus blir förrådshus redan efter några timmar, före ett nytt hus)
-    gar(); for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) put(s, k, 60); /* förrådet fyller fler rutor än förrådshusen rymmer (steg 10.2.67) */ stepByggnader(s); s.now += 5 * HOUR; const hus0 = housesOf(s).length; stepByggnader(s);
-    const forrad = B.fn === 'forrad' && zonesOf(s).some(z => z.hus === B.id) && housesOf(s).length === hus0;
-    // ett familjehus som ingen äger blir en sovsal
-    A.fn = 'familjehus'; A.ag = undefined; stepByggnader(s);
-    const fam = fnId(A) === 'sovsal';
+    // en sovsal till står tom, och förrådet fyller fler rutor än förrådshusen rymmer (steg 10.2.67): den blir ett förrådshus
+    kom(); const D = nyttHus(); gar();
+    for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) put(s, k, 60);
+    stepByggnader(s); SIM.stepBehov(s); s.now += (SIM.PLAN.behovTim + 1) * HOUR; stepByggnader(s); SIM.stepBehov(s);
+    const hus0 = housesOf(s).length; s.byggSok = undefined; planBuild(s);
+    const forrad = D.fn === 'forrad' && zonesOf(s).some(z => z.hus === D.id) && housesOf(s).length === hus0;
     SIM.BYGGATGARDER.byggaUt.foresla = byggaUtForesla;
     return [
       ['en sovsal som just blivit tom får vara kvar ett tag', vantar],
-      [`efter ett dygn (ett år i spelet) blir den ett samlingshus (${bNamn})`, samling],
       ['när det är kallt samtalar man i samlingshuset i stället för vid den slocknade elden', inne],
       [`den som ska värma sig går till elden som brinner, inte till ett samlingshus som är kallare (samtalet ${samtalInne ? 'inne' : 'ute'})`, !varmInne && samtalInne],
-      [`finns redan ett samlingshus rivs nästa tomma sovsal, och en del av timret kommer tillbaka (rivet ${(s.stat?.rivet ?? 0)}, virke ${ved0} → ${virkeEfter}, huset kvar ${housesOf(s).includes(C)})`, rivet],
-      ['saknas sovplatser blir samlingshuset en sovsal igen', tillbaka],
-      ['en tom sovsal blir förrådshus när maten ruttnar, efter fem timmar (en femtedels år i spelet) och i stället för ett nytt hus', forrad],
-      ['ett familjehus utan ägare blir en sovsal', fam],
+      [`en tom sovsal som stått i två dygn rivs, och en del av timret kommer tillbaka (rivet ${(s.stat?.rivet ?? 0)}, virke ${ved0} → ${virkeEfter}, huset kvar ${housesOf(s).includes(C)})`, rivet],
+      ['en tom sovsal blir förrådshus när förrådet behövs, i stället för ett nytt hus', forrad],
     ];
   },
 };
@@ -694,7 +687,7 @@ SCENARIER.lagerplatser = {
 };
 
 SCENARIER.verkstad = {
-  text: 'Rummets funktion (steg 2.2.17): ett rum får sin funktion av det som står i det. När byn vill bygga en slöjdbänk men sovsalarna är fulla planerar den en verkstad åt den, och en sovsal som ingen sover i men där en station står blir en verkstad i stället för att rivas',
+  text: 'Rummets funktion (steg 2.2.17): ett rum får sin funktion av det som står i det. När byn vill bygga en slöjdbänk men sovsalarna är fulla planerar den en verkstad åt den, och en sovsal som ingen sover i men där en station står rivs inte (steg 16.3.82: huset används)',
   // utan rutor för rymd blir sovsalen precis full: alla har en sovplats och inget golv blir över (steg 9.2.36). Scenariot prövar en
   // slöjdbänk: byn som saknar kläder vill annars ha en till (steg 12.1.150), och den andra som byggs i verkstaden stänger den första ute
   env: { BALANS: 'hus.sovFast=0,station.bankHinner=100000' },
@@ -725,9 +718,10 @@ SCENARIER.verkstad = {
     const igen = BYGGNADER.verkstad.akut(s).v;
     // en sovsal där ingen sover men där en station står blir en verkstad, och stationen står kvar
     const q = cloneState(s), Bq = housesOf(q).find(r => r.id === B?.id)!;
-    Bq.fn = 'sovsal'; Bq.tom = q.now - 2 * DAY; q.stackar = []; SIM.changed(q); // (tomt förråd: med ett fullt förråd blir den tomma sovsalen ett förrådshus, steg 10.2.67)
-    stepByggnader(q);
-    const kvar = !!t && !!stationerOf(q).find(r => r.id === t.id);
+    Bq.fn = 'sovsal'; q.stackar = []; SIM.changed(q); stepByggnader(q); q.now += 3 * DAY; stepByggnader(q); // (tomt förråd: med ett fullt förråd blir den tomma sovsalen ett förrådshus, steg 10.2.67)
+    const forb: SIM.ByggBehov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 }, rivs = SIM.BYGGATGARDER.riva.foresla(q, forb, () => true).some(f => f.hus === Bq); // stationen arbetar man vid: huset används (husAnvand, steg 16.3.82)
+    SIM.planForbattra(q);
+    const kvar = !rivs && housesOf(q).includes(Bq) && !!t && !!stationerOf(q).find(r => r.id === t.id);
     // en slöjdbänk som står ute (byggd före v59) bärs in när ett hus har plats; slaktbänken står alltid ute (Björn, efter v64)
     const u = cloneState(s), ut = stationerOf(u).find(r => r.id === t?.id), ute = stationSite(u, 'slaktbank');
     if (ut && ute) { ut.x = ute.x; ut.y = ute.y; delete ut.inne; delete ut.rot; u.byggV = (u.byggV ?? 0) + 1; }
@@ -744,7 +738,7 @@ SCENARIER.verkstad = {
       [`slöjdbänken byggs i verkstaden på ${h} timmar`, iB],
       [`verkstaden är en verkstad efter det som står där (${fnB.join(', ')}), sovsalen ett sovrum (${fnA.join(', ')})`, fnB.includes('verkstad') && !fnB.some(k => k === 'sovrum' || k === 'sovsal') && fnA.some(k => k === 'sovrum' || k === 'sovsal') && !fnA.includes('verkstad')],
       ['ingen ny verkstad när slöjdbänken står', igen === 0],
-      [`en tom sovsal där en station står blir en verkstad och stationen står kvar (${Bq.namn})`, Bq.fn === 'verkstad' && kvar],
+      [`en sovsal där ingen sover men där en station står rivs inte, och stationen står kvar (${Bq.namn})`, kvar],
       ['slaktbänken står ute och slöjdbänken inne (registret)', !stationDef('slaktbank')?.inne && !!stationDef('flatarbank')?.inne && !!ute && !('inne' in ute)],
       [`en slöjdbänk som står ute ${isar ? 'plockas isär (den starkaste orkar inte bära den) och byggs' : 'bärs'} in i ${B?.namn.toLowerCase() ?? 'inget hus'} inom två timmar (${tim} timmar)`, inburen],
     ];
