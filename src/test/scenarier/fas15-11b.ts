@@ -60,6 +60,7 @@ SCENARIER.samresa = {
 };
 
 SCENARIER.serlangs = {
+  lang: true,
   text: 'Steg 15.1.91 (landmärkena): sällskapet ser landmärkena på och bredvid rutorna det går över, och de blir kunskap (och hemma ett rykte genom samtalen); en hemlig plats ses bara med en chans per tid efter den bästa spårarens färdighet',
   kor: () => {
     const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!; let mal = hb.grannar![0]!.nr;
