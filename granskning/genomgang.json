@@ -1,0 +1,300 @@
+{
+ "rattsystem": "16.3",
+ "varv": 0,
+ "delar": [
+  {
+   "id": "stickprovet",
+   "namn": "Stickprovet: valet, förrådet, ägandet, maten, byggsystemet, hälsan, handeln och tamdjuren",
+   "filer": "val, forradsmal, forradsrum, lager, agande, delning, varde, arv, matlagning, ratter, naring, bygg, byggnad, byggnader, byggplan, rum, halsa, blod, sjukdom, handel, byte, priser, tamdjur, hage, boskap",
+   "avsnitt": "de åtta systemen i granskning/stickprov.md (grenen stickprov)",
+   "status": "steg",
+   "steg": [
+    "16.3.81",
+    "16.3.82",
+    "16.3.83",
+    "16.3.84",
+    "16.3.85",
+    "16.3.86",
+    "16.3.87",
+    "16.3.88",
+    "16.3.89",
+    "16.3.90",
+    "16.3.91",
+    "16.3.92",
+    "16.3.93",
+    "16.3.94",
+    "16.3.95",
+    "16.3.96",
+    "16.3.97",
+    "16.3.98",
+    "16.3.99",
+    "16.3.100",
+    "16.3.101",
+    "16.3.102",
+    "16.3.103",
+    "16.3.104",
+    "16.3.105",
+    "16.3.106",
+    "16.3.107",
+    "16.3.108",
+    "16.3.109",
+    "16.3.110",
+    "16.3.111",
+    "16.3.112",
+    "16.3.113",
+    "16.3.114",
+    "16.3.115",
+    "16.3.116",
+    "16.3.117",
+    "16.3.118",
+    "16.3.119"
+   ],
+   "kort": [
+    "sp1",
+    "sp2"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/stickprovet.md"
+  },
+  {
+   "id": "strid",
+   "namn": "Striden, vakten och rövarna",
+   "filer": "strid, kampar, kartstrid, efterstrid, hird, lagervapen, vakt, vaktat, rovare, radanfall, jakt",
+   "avsnitt": "Människan: hälsa och strid; Samhället: hären och försvaret; Världen: motgångar (rövare)",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "bestar",
+   "namn": "Bestarna och jakten på rovdjur",
+   "filer": "varg, bjorn, rovdjursjakt, djurflykt",
+   "avsnitt": "Världen: bestar",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "motgangar",
+   "namn": "Motgångarna: brand, flod, storm, torka och isen",
+   "filer": "motgang, brand, brann, flod, tornado, torka, is, vader",
+   "avsnitt": "Världen: motgångar och tidsmodellen (vädret)",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "elden",
+   "namn": "Elden, ljuset och värmen",
+   "filer": "eld, eldarbeten, eldflytt, brasor, stationseld, ljus, varme, torv, blotved",
+   "avsnitt": "Bygga, odla och äta: eld; Människan: behov (värme)",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "kroppen",
+   "namn": "Kroppen, kläderna och törsten",
+   "filer": "klader, utrustning, torst, rus, liv, uppvaxt, forlossning, protes",
+   "avsnitt": "Människan: individer, hälsa och behov",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "arbetet",
+   "namn": "Arbetet, gången och turerna",
+   "filer": "gang, vag, vagval, strak, hamtning, rundmal, fynd, dagsarbete, tider, mattimme",
+   "avsnitt": "Människan: behov och arbete (Arbetstider, Arbetstakten och det man bär); Världen: värmekartor",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "hantverket",
+   "namn": "Hantverket, stationerna och kvaliteten",
+   "filer": "stationer, recept, tillverka, kvalitet, smedja, malm, gruva, mobler, pynt, prydnad, lera, kruka, tjara, vatskor, malning",
+   "avsnitt": "Bygga, odla och äta: arbetsstationer, förvaring, vätskor och behållare",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "odlingen",
+   "namn": "Odlingen, marken och skogen",
+   "filer": "odling, mark, slatter, trad, skog, skogsvard, buskar, stubbar, mossa, myr, ort",
+   "avsnitt": "Bygga, odla och äta: odlingen; Världen: mark och skog",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "naturen",
+   "namn": "Viltet, fisket och sjön",
+   "filer": "djur, djurtorst, fisk, bin, vildbo, sjo",
+   "avsnitt": "Världen: landskapet och djuren",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "tron",
+   "namn": "Tron, kulten och gravarna",
+   "filer": "religion, kult, kultlatt, kyrka, kyrkuppdrag, troshus, trotext, syner, drommar, grav, gravfynd, kvarlevor",
+   "avsnitt": "Samhället: religion",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "sederna",
+   "namn": "Sederna, vanorna och omtanken",
+   "filer": "seder, vanor, omtanke, forvantan",
+   "avsnitt": "Människan: vilja och seder",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "styret",
+   "namn": "Styret, lagarna och straffen",
+   "filer": "styre, lagar, fangelse, fangeval, skatt, skuld, utlysa, sandebud, flagga, baner",
+   "avsnitt": "Samhället: lagar och ledarskap",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "relationerna",
+   "namn": "Relationerna, samtalen och humöret",
+   "filer": "relationer, samtal, rykten, humor, tankar, tankelage, giftermal, minne, timminne",
+   "avsnitt": "Människan: relationer, humör, minne",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "kunskapen",
+   "namn": "Kunskapen, teknikerna och skriften",
+   "filer": "teknik, kunskap, kunna, special, skrift, skriftTal",
+   "avsnitt": "Människan: kunskap; Samhället: teknologi",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "kulturen",
+   "namn": "Kulturen, sporten och scenen",
+   "filer": "framtradande, sport, tatuering, bildsten, kultur",
+   "avsnitt": "Samhället: kultur",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "gasterna",
+   "namn": "Gästerna och främlingarna",
+   "filer": "gast, gastliv, gastrel, gastvardag, fardfolk, framber, marknadsgast, foretagsgast",
+   "avsnitt": "Samhället: flera samhällen (gäster)",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "ekonomin",
+   "namn": "Ekonomin, företagen och marknaden",
+   "filer": "ekonomi, foretag, foretagsrykte, foretagsvaror, kassa, lon, marknad, konkurrens, verksamheter, affar, kopbuffert",
+   "avsnitt": "Människan: ekonomi och ägande",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "varlden",
+   "namn": "Världen, grannbyarna och resorna",
+   "filer": "resa, fardresa, rad, rader, radperson, radsla, radtal, varlden, varldslag, varldkronika, grannbyar, grannat, klaner, byrel, nyvarld, utpost, fordon",
+   "avsnitt": "Samhället: flera samhällen",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "vackt",
+   "namn": "Det väckta",
+   "filer": "alla filer som börjar på vackt",
+   "avsnitt": "sök på det i dokumentet",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "omradet",
+   "namn": "Kartan, byns område och platserna",
+   "filer": "karta, kartflytt, kartrecept, omrade, placering, plats, platsbygge, landmarken, leder, byflytt, trangsel",
+   "avsnitt": "Världen: landskapet och byns område",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "berattelserna",
+   "namn": "Berättelserna, krönikan och notiserna",
+   "filer": "berattelser, historik, ord, notiser, halsonotiser, personlogg, bynamn, matchber, handelsber, forhistoria",
+   "avsnitt": "Människan: berättelser; Spelaren och bilden: statistik",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "motorn",
+   "namn": "Klockan, takterna och sparningen",
+   "filer": "steg, tid, klocka, budget, kostnad, slump, balans, varld",
+   "avsnitt": "Läget: Klockan och slagen, Teknisk plattform",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "kartbilden",
+   "namn": "Kartbilden",
+   "filer": "src/ui utom panel och flikar",
+   "avsnitt": "Spelaren och bilden: det visuella och kartbilden",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  },
+  {
+   "id": "panelerna",
+   "namn": "Panelerna och flikarna",
+   "filer": "src/ui/panel.ts och src/ui/flikar",
+   "avsnitt": "Spelaren och bilden: panelerna",
+   "status": "ny",
+   "steg": [],
+   "kort": [],
+   "stickprov": 0
+  }
+ ]
+}

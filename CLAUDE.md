@@ -31,6 +31,20 @@ Björn säger t.ex. "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2". Ch
 - **Byggaren bockar aldrig av sitt eget steg.** Det bockas av efter granskarens ja, med committen efter, och Björn får en rad per steg: granskarens svar och talet för undantag.
 - Ett rött test eller ett typfel rättar chatten själv. Allt som ändrar hur spelet fungerar går genom `bygg`.
 
+## Genomgången: koden mot dokumentet, del för del
+
+Björn säger "kör genomgången". Chatten som programmerar kör då workflowet `genomgang` (`.claude/workflows/genomgang.js`, inga args) och startar det igen när det slutar med "starta den igen". Läget står i `granskning/genomgang.json`: delarna i tur och ordning (den viktigaste först), vilka som är klara och vilka steg och kort som hör till varje del. Fynden för en del står i `granskning/genomgang/<del>.md`.
+
+Ett varv:
+- **Björns svar:** korten genomgången ställt på Frågor och val läses. Ett besvarat kort genomförs i dokumentet, stegen som väntat på det skrivs om, och kortet tas bort från sidan.
+- **Rätta:** för varje del med steg kör genomgången `bygg` på stegen som inte väntar på ett kort.
+- **Testa:** när alla en dels steg är byggda testas delen som ett system, som reglerna under Tester säger (i molnet skrivs testerna in i `vantande-tester.md`).
+- **Återkoll:** bara fynden som var fel prövas igen på den nya koden, med en prövare som försöker visa att de inte är rättade. Det som inte är rättat blir nya steg.
+- **Leta:** nästa del. Två läsare tar var sin halva av delens avsnitt och prövar ungefär tolv påståenden var mot koden; en prövare försöker fälla fynden. Var tredje varv tas i stället ett nytt stickprov av en del som redan är klar.
+- **Sortera:** är dokumentet gammalt (dokumentet självt visar det) rättas texten. Är koden fel blir det ett steg sist i rättningssystemet (`rattsystem` i läget, nu 16.3). Är det oklart blir det ett kort på Frågor och val, och ett steg som behövs oavsett svaret väntar på kortet.
+
+Genomgången stannar bara när något behöver Björn: `bygg` stannar (en fråga eller granskarens nej tre gånger), testerna är röda efter tre försök, allt som är kvar väntar på hans kort, eller alla delar är klara. Chatten säger då till Björn vad som gjordes och varför det stannade, och skickar en notis enligt reglerna överst. Kort som väntar stoppar inte resten: genomgången går vidare med nästa del.
+
 ## Innan du programmerar (varje prompt)
 
 Björn förklarar inte var fakta finns. Gör därför så här innan du skriver kod:
