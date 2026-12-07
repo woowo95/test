@@ -30,10 +30,10 @@ const klanById = (s: State, id: number | undefined) => id === undefined ? undefi
 
 // efter: det som händer när gästen pratat klart med ledaren (framlingSteg i liv.ts): byn avgör om främlingen får stanna
 // (beslut), och sändebudets besked verkar (besked, steg 11.6.23)
-export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */ }
+export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62) */ }
 export const GASTSORTER = {
   handlare: { namn: 'Handlare', titel: 'Handlaren' },
-  rovare: { namn: 'Rövare', titel: 'Rövaren' },
+  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true },
   framling: { namn: 'Främling', efter: 'beslut', titel: 'Främlingen' },
   sandebud: { namn: 'Sändebud', efter: 'besked', titel: 'Sändebudet' },
   fange: { namn: 'Fånge', titel: 'Fången' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)

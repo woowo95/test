@@ -1,23 +1,45 @@
-// namnskyltarna (steg 12.1.157, Kartbilden och panelerna: Namnskyltarna): varje kolonist på kartan har sitt namn i liten
-// text vid figuren, och den som har en roll i byn en liten symbol vid namnet ur registret ROLLSYMBOLER. När kartan är
-// utzoomad eller många står tätt göms namnen så att de inte täcker varandra. Ingen ritning här, så att scenariot namnskyltar
-// prövar samma regler som bilden (ui/manniskor.ts ritar)
+// namnskyltarna (steg 12.1.157 och 16.3.62, Kartbilden och panelerna: Namnskyltarna): alla på kartan, byborna och gästerna, har
+// sitt namn i liten text vid figuren, i färgen för sidan personen står på (registret SIDOR), och den som har en roll i byn en
+// liten symbol vid namnet ur registret ROLLSYMBOLER. När kartan är utzoomad eller många står tätt göms namnen så att de inte
+// täcker varandra. Ingen ritning här, så att scenariot namnskyltar prövar samma regler som bilden (ui/manniskor.ts ritar)
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Namnen vid alla på kartan (steg 12.1.157): registret `ROLLSYMBOLER` (ledaren, prästen; en roll till är en rad till)
 // och `synligaSkyltar`, som säger vilka namn som syns: inga när texten blir mindre än `SKYLT.minSkarm` punkter på
 // skärmen, och annars inga som täcker ett annat namn, rollerna först.
-import { ledareOf, prastOf, rovarFlockar, troOf, type Person, type State } from '../sim';
+import { GASTSORTER, byId, kartStrider, ledareOf, living, prastOf, rovarFlockar, troOf, type GastSortDef, type Person, type State } from '../sim';
 
 // rollernas symboler, en rad per roll: har = om personen har rollen, ikon = bildens nyckel i ikoner.ts, namn = det som står
-// vid musen, farg = namnets egen färg (annars benvitt), som visar sidan (steg B.62). En roll till är en rad till; den första raden personen har ger symbolen
-export const ROLLSYMBOLER: { id: string; namn: string; ikon: string; farg?: [string, number]; har: (s: State, p: Person) => boolean }[] = [
+// vid musen. En roll till är en rad till; den första raden personen har ger symbolen. Namnets färg kommer ur sidan (SIDOR)
+export const ROLLSYMBOLER: { id: string; namn: string; ikon: string; har: (s: State, p: Person) => boolean }[] = [
   { id: 'ledare', namn: 'Byns ledare', ikon: 'roll_ledare', har: (s, p) => ledareOf(s)?.id === p.id },
   { id: 'prast', namn: 'Prästen', ikon: 'roll_prast', har: (s, p) => { const tr = troOf(s, p.tro); return !!tr && prastOf(s, tr)?.id === p.id; } },
   // fienden: ett gäng som byn sett har skylten redan före striden (steg B.62)
-  { id: 'rovare', namn: 'Rövare', ikon: 'roll_rovare', farg: ['rost', 3], har: (s, p) => !!p.gast && rovarFlockar(s).some(f => f.sedd !== undefined && f.folk.includes(p.id)) },
+  { id: 'rovare', namn: 'Rövare', ikon: 'roll_rovare', har: (s, p) => !!p.gast && rovarFlockar(s).some(f => f.sedd !== undefined && f.folk.includes(p.id)) },
 ];
 export const rollAv = (s: State, p: Person) => ROLLSYMBOLER.find(r => r.har(s, p));
+
+// bybo = den som bor i byn (inte en gäst)
+const bybo = (s: State, pid: number | undefined) => { const q = byId(s, pid); return !!q && !q.gast; };
+// slåss personen på sidan mot byn i en strid på kartan: hens sida har ingen bybo, och den andra sidan har det
+const motByn = (s: State, p: Person) => kartStrider(s).some(g => {
+  const k = g.st.kampar.find(o => o.pid === p.id);
+  return !!k && !g.fri?.includes(p.id) && !g.st.kampar.some(o => o.sida === k.sida && bybo(s, o.pid)) && g.st.kampar.some(o => o.sida !== k.sida && bybo(s, o.pid));
+});
+// sidorna (steg 16.3.62): namnets färg visar vilken sida personen står på, en rad per sida, prövade i tur och ordning; den
+// första raden personen hör till gäller. farg = färgen i paletten, forst = hur mycket namnet går före de andra bland dem utan
+// roll som inte slåss (byborna före gästerna, så att en stor marknad inte gömmer byns namn). En sida till är en rad till
+export const SIDOR: { id: string; namn: string; farg: [string, number]; forst: number; har: (s: State, p: Person) => boolean }[] = [
+  // den som anfaller byn: en gäst av en sort som kommer för att anfalla (GASTSORTER.anfaller, rövaren) eller den som slåss på sidan mot byn
+  { id: 'anfallare', namn: 'Anfaller byn', farg: ['rost', 3], forst: 0, har: (s, p) => (!!p.gast && !!(GASTSORTER[p.gast.sort] as GastSortDef).anfaller) || motByn(s, p) },
+  { id: 'gast', namn: 'Gäst', farg: ['senap', 3], forst: 0, har: (_s, p) => !!p.gast }, // varje annan gäst, också fången
+  { id: 'bybo', namn: 'Bybo', farg: ['ben', 3], forst: 1, har: () => true }, // den som bor i byn
+];
+export const sidaAv = (s: State, p: Person) => SIDOR.find(r => r.har(s, p))!;
+// alla som kan ha ett namn på kartan: byborna och varje gäst (steg 16.3.62); bilden visar namnet vid dem som har en figur
+export const skyltFolk = (s: State): Person[] => [...living(s), ...s.people.filter(q => q.gast)];
+// hur mycket namnet går före de andra (Skylt.forst): den som slåss, sedan den som har en roll och sist sidans forst
+export const skyltForst = (s: State, p: Person, slass: boolean) => slass ? 3 : rollAv(s, p) ? 2 : sidaAv(s, p).forst;
 
 // figurens ram i bildrutan (steg 12.1.262): mitten, översta och nedersta punkten, ur hur figuren ritas: platsen, ankaret (0 =
 // övre vänstra hörnet, 0,5 = mitten), vridningen (0 eller en kvarts varv, den stående sängen) och spegelvändningen (sx = -1,
