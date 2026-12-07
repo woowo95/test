@@ -348,6 +348,32 @@ SCENARIER.tankevarden = {
   },
 };
 
+// raden under grafen i Byns tal (steg 16.3.74): fliken ritas med spelets stilmall i webbläsaren, i mobilen (390 punkter) och
+// på datorn. I den första grafens tidsrad (.grafaxlar: datumet, "tryck eller dra för värdet" och "nu") mäts varje dels överkant
+// och hur många rader den står på
+type AxelDel = { text: string; topp: number; rader: number };
+export async function grafAxlar(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(3)); utanWebblasare(); setByn(s);
+  const html = tal.html!();
+  const kod = `(() => [...(document.querySelector('.grafaxlar')?.children ?? [])].map(sp => {
+    const rg = document.createRange(); rg.selectNodeContents(sp); const r = rg.getBoundingClientRect(), lh = parseFloat(getComputedStyle(sp).lineHeight) || 13;
+    return { text: sp.textContent.trim(), topp: Math.round(r.top), rader: Math.round(r.height / lh) };
+  }))()`;
+  return { mobil: await iWebblasaren<AxelDel[]>(html, css, 390, kod), dator: await iWebblasaren<AxelDel[]>(html, css, 1400, kod) };
+}
+SCENARIER.grafaxlar = {
+  text: 'Raden under grafen i Byns tal bryts mellan datumet, tipset och nu i stället för inne i dem; på datorn står allt på en rad',
+  kor: async () => {
+    const { mobil, dator } = await grafAxlar();
+    const visa = (ds: AxelDel[]) => ds.map(d => `"${d.text}" ${d.rader} rad${d.rader === 1 ? '' : 'er'}, överkant ${d.topp}`).join('; ');
+    const tre = (ds: AxelDel[]) => ds.length === 3 && ds[1].text === 'tryck eller dra för värdet' && ds[2].text === 'nu';
+    return [
+      [`i mobilen står datumet, tipset och nu var för sig på en rad: ${visa(mobil)}`, tre(mobil) && mobil.every(d => d.rader === 1)],
+      [`på datorn står allt på en rad som förut: ${visa(dator)}`, tre(dator) && dator.every(d => d.rader === 1 && d.topp === dator[0].topp)],
+    ];
+  },
+};
+
 // föremålsrutan (steg 5.3.5.2): varje sak som syns har en rad om hur den skaffas och vad den används till
 SCENARIER.sakruta = {
   text: 'Föremålsrutan säger för varje sak hur man skaffar den och vad den används till (ui/skaffas.ts)',
