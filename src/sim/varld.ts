@@ -26,6 +26,7 @@ import { varldMark } from './varlden';
 import { tanke, tankeNyckel } from './tankar';
 import { ACTS } from './handlingar';
 import { grannarBada } from './grannat';
+import { honsFranFlock } from './hons';
 
 // ---------- skapa värld ----------
 // storlek: kartans storlek, för testerna av äldre byar (en ny by får KARTA.bredd × KARTA.hojd, kartflytt.ts)
@@ -336,6 +337,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   }],
   [75, 'mattan är rummets och ingens egen (steg 16.3.3)', s => { for (const t of s.stationer ?? []) if (t.k.startsWith('matta_')) delete t.ag; }],
   [76, 'huset sparas som sina rektanglar (steg 16.3.4): en sparad by får en rektangel per hus, och en utbyggnad som pågår husets rektangel efter den', husRek],
+  [77, 'hönsen blir individer (steg 16.3.60): en sparad flock blir lika många vuxna hönor med flockens ägare, utspridda runt flockens punkt', honsFranFlock],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

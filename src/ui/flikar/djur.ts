@@ -1,8 +1,8 @@
 import { egAndel } from '../djurskala';
-import { DAY, HONS, HOUR, INDIVID, TAMDJUR, byId, tamArt, fahusOf, hageById, honsOf, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
+import { DAY, HONS, HOUR, INDIVID, byId, tamArt, fahusOf, hageById, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
 import { djurBild, hasIcon, iconCanvas, iconImg } from '../../ikoner';
 import { bar, condBar, esc, pLink } from '../hjalp';
-import { HONS_ID0, arHona, arTamt, djurSynliga, tamBild } from '../vaxter';
+import { arTamt, djurSynliga, tamBild } from '../vaxter';
 import { s, ui } from '../lage';
 import type { Flik } from '../panel';
 
@@ -38,15 +38,17 @@ const pr = (v: number) => `${Math.round(v * 100)} %`;
 function tamHtml() {
   const d = (s.tamdjur ?? []).find(x => x.id === ui.djurId && x.dog === undefined);
   if (!d) return '<p class="muted">Djuret finns inte längre.</p>';
-  const a = TAMDJUR[d.art], alder = Math.floor(tamAlder(s, d)), q = byId(s, d.agare), hage = hageById(s, d.hage), fahus = d.fahus !== undefined ? fahusOf(s).find(h => h.id === d.fahus) : undefined;
+  const a = tamArt(d.art), alder = Math.floor(tamAlder(s, d)), q = byId(s, d.agare), hage = hageById(s, d.hage), fahus = d.fahus !== undefined ? fahusOf(s).find(h => h.id === d.fahus) : undefined;
   const ho = hage ? hoI(s, hage) : undefined;
   const plats = fahus ? rd('Plats', 'Står i fähuset under istiden', 'Fähuset') : hage ? rd('Plats', ho ? `Går i hagen och betar. Vattenhon har ${ho.vatten ?? 0} av ${HO.rymmer} vatten` : hageVidVatten(s, hage) ? 'Går i hagen och betar, och dricker vid stranden' : 'Går i hagen och betar', `Hagen ${hage.w} × ${hage.h}${ho ? ` · ${ho.vatten ?? 0}/${HO.rymmer}` : ''}`) : rd('🍃', 'Går lös och betar där det finns bete', 'Lös');
   return `
     <div class="phead">${tamPortratt(d)}<div><h2 class="rutrub" data-passa="12">${esc(tamNamn(d))}</h2></div></div>
     <dl class="kv">
       ${rd('Ålder', `${alder} år gammal. ${tamNamn(d)} lever högst ${a.liv} år`, `${alder} år`)}
-      ${rad('Mättnad', 1 - d.hunger, pr(1 - d.hunger), d.hunger >= 1 ? 'Svälter' : d.hunger >= 0.5 ? 'Hungrig: behöver mat' : 'Mätt', d.hunger > 0.6 ? 'low' : '')}
-      ${rad('Vätska', 1 - (d.torst ?? 0), d.torstTim ? `${Math.floor(d.torstTim)} h utan` : pr(1 - (d.torst ?? 0)), d.torstTim ? `Har inte fått vatten på ${Math.floor(d.torstTim)} timmar och ger ingen mjölk` : 'Vätskan: djuret dricker när den är slut, vid stranden, ur vattenhon eller snö', d.torstTim ? 'low' : 'skill', true)}
+      ${a.sjalv ? '' : rad('Mättnad', 1 - d.hunger, pr(1 - d.hunger), d.hunger >= 1 ? 'Svälter' : d.hunger >= 0.5 ? 'Hungrig: behöver mat' : 'Mätt', d.hunger > 0.6 ? 'low' : '')}
+      ${a.sjalv ? rd('🌾', `Letar mat själv i byn, så ingen matar ${tamArt(d.art).ord[3]}`, 'Letar själv') : ''}
+      ${a.varper ? rd('🥚', iIstiden(kalender(s, ui.nu).ai) ? 'Inga ägg i istiden' : `Värper ${kortTal(HONS.agg * DAY / HOUR)} ägg om året, utom i istiden. Äggen blir ägarens`, `${iIstiden(kalender(s, ui.nu).ai) ? 0 : kortTal(HONS.agg * DAY / HOUR)} ägg/år`) : ''}
+      ${a.dricker === 0 ? '' : rad('Vätska', 1 - (d.torst ?? 0), d.torstTim ? `${Math.floor(d.torstTim)} h utan` : pr(1 - (d.torst ?? 0)), d.torstTim ? `Har inte fått vatten på ${Math.floor(d.torstTim)} timmar och ger ingen mjölk` : 'Vätskan: djuret dricker när den är slut, vid stranden, ur vattenhon eller snö', d.torstTim ? 'low' : 'skill', true)}
       ${rd('Ägare', d.agare !== undefined ? 'Ägaren. Djuret ärvs och matas av hen' : 'Byn äger djuret', q ? pLink(q) : d.agare !== undefined ? '–' : 'Byn')}
       ${d.art === 'hund' && d.lojal !== undefined ? rad('Lojalitet', d.lojal, pr(d.lojal), 'Lojalitet mot ägaren: växer när ägaren matar och är nära, sjunker när hen är långt borta och när hunden är hungrig', 'skill') : ''}
       ${tamArt(d.art).ull ? rad('Ull', d.ull ?? 0, pr(d.ull ?? 0), (d.ull ?? 0) >= 1 ? 'Ullen är full och kan klippas' : 'Ullen växer ut och klipps med kniven', 'skill') : ''}
@@ -63,21 +65,7 @@ function egRader(e: { styrka: number; snabbhet: number; talighet: number; mod: n
     + r('Tålighet', 'talighet', 'Tålighet: hur länge djuret tål svält, kyla och stick') + r('Mod', 'mod', 'Mod: hur nära en fara kommer innan djuret flyr')
     + r('Tamhet', 'tamhet', 'Tamhet: hur fort det går att leda, mjölka, klippa och spänna för djuret');
 }
-// hönsflocken (steg 9.8.10): hur många hönor, ägaren och äggen om dygnet (inga i istiden)
-function honsHtml() {
-  const h = honsOf(s);
-  if (!h) return '<p class="muted">Hönsen finns inte längre.</p>';
-  const q = byId(s, h.agare), agg = iIstiden(kalender(s).ai) ? 0 : h.n * HONS.agg * (DAY / HOUR);
-  return `
-    <div class="phead">${levande({ art: 'fagel', id: HONS_ID0 })}<div><h2 class="rutrub" data-passa="12">Höns</h2></div></div>
-    <dl class="kv">
-      ${rd('Flock', 'Så många hönor går i flocken. De letar mat själva, så ingen matar dem', `${h.n} ${h.n === 1 ? 'höna' : 'hönor'}`)}
-      ${rd('Ägare', h.agare !== undefined ? 'Ägaren. Äggen blir hens' : 'Byn äger flocken', q ? pLink(q) : h.agare !== undefined ? '–' : 'Byn')}
-      ${rd('Ägg', agg === 0 ? 'Inga ägg i istiden' : 'Ägg om året: ett per höna, utom i istiden', `${kortTal(agg)} ägg/år`)}
-    </dl>`;
-}
 function djurHtml() {
-  if (arHona(ui.djurId)) return honsHtml();
   if (arTamt(ui.djurId)) return tamHtml();
   const d = djurSynliga().find(x => x.id === ui.djurId) ?? [...djurOf(s, ui.nu), ...flockdjurOf(s, ui.nu), ...faglarOf(s, ui.nu), ...bjornarOf(s, ui.nu), ...vargarOf(s)].find(x => x.id === ui.djurId);
   if (!d) return '<p class="muted">Djuret syns inte längre här.</p>';

@@ -10,7 +10,6 @@ import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, familjOf } from './folk';
 import { faltBehov, faltFardigt, faltOf, faltRiktning, faltSite, GRODOR, grodorNu, ODLING, sammanfatta, type Ruta } from './odling';
 import { HAGE, hagarOf, hageSida, nyHage } from './hage';
-import { HONS } from './hons';
 import { laggIn } from './lager';
 import { bynsMitt } from './omrade';
 import { SAKER, SAK_LIST } from './saker';
@@ -82,9 +81,10 @@ function byggDjuren(b: State, r: VarldRad) {
   // hundarna
   for (const h of hushallen(b)) if (budget >= TAMDJUR.hund.varde && rnd(b, 'vackt') < VACKTDJUR.hund) { nyttTamdjur(b, 'hund', m.x, m.y, h.id, fodd('hund')); budget -= TAMDJUR.hund.varde; }
   // hönsen
-  if (!b.hons && rnd(b, 'vackt') < VACKTDJUR.hons) {
-    const n = Math.min(HONS.max, VACKTDJUR.honsMin + Math.floor(rnd(b, 'vackt') * (VACKTDJUR.honsMax - VACKTDJUR.honsMin + 1)), Math.floor(budget / HONS.varde));
-    if (n >= 1) { b.hons = { n, x: m.x, y: m.y, agare: agare(), agg: 0 }; budget -= n * HONS.varde; }
+  const hona = tamArt('hona');
+  if (rnd(b, 'vackt') < VACKTDJUR.hons) {
+    const n = Math.min(hona.flock ?? Infinity, VACKTDJUR.honsMin + Math.floor(rnd(b, 'vackt') * (VACKTDJUR.honsMax - VACKTDJUR.honsMin + 1)), Math.floor(budget / hona.varde));
+    if (n >= 1) { const ag = agare(); for (let i = 0; i < n; i++) nyttTamdjur(b, 'hona', m.x, m.y, ag, fodd('hona')); budget -= n * hona.varde; } // hönorna går lösa och strövar ut från byns mitt (honsStrovar)
   }
   // betesdjuren och dragdjuren, i hagen
   const nya = [];

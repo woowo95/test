@@ -29,6 +29,7 @@ export const DJURVATTEN: { namn: string; dricka: (s: State, d: Tamdjur, h: Hage 
 ];
 export function djurTorstSteg(s: State, dt: number) {
   for (const d of tamdjurOf(s)) {
+    if (!dricker(d)) continue; // det djur som dricker så lite att det inte räknas blir inte törstigt (hönan, steg 16.3.60)
     d.torst = Math.min(1, (d.torst ?? 0) + dt / HOUR_S / TAM.torstTim);
     if (d.torst < 1) continue;
     const h = hageById(s, d.hage), rad = DJURVATTEN.find(r => r.dricka(s, d, h));

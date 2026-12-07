@@ -26,7 +26,6 @@ import { nyStubbe } from './skog';
 import { faltAt, faltBrann, faltIndex, faltOf, faltRutor, grodaPa, harStaket } from './odling';
 import { rivStaket } from './hage';
 import { tamDor, tamdjurOf } from './tamdjur';
-import { honsDor, honsOf } from './hons';
 import { wearUsed } from './redskap';
 import { larma, larmNu, handelse } from './rykten';
 import { SAKER } from './saker';
@@ -487,17 +486,12 @@ function slocknar(s: State, b: Brand) {
   if (flytt) tidy(s);
 }
 
-// tamdjuren och hönsen som står på en ruta som brinner dör, med takten BRAND.djurDor räknad per tid (steg 10.10.10). Djuren
-// flyr inte elden; hönsen prövas höna för höna
+// tamdjuren som står på en ruta som brinner dör, med takten BRAND.djurDor räknad per tid (steg 10.10.10). Djuren
+// flyr inte elden
 function djurIElden(s: State, b: Brand, dtSec: number) {
   if (!b.r.length) return;
   const k = kartaOf(b), c = 1 - Math.exp(-BRAND.djurDor * dtSec / HOUR_S), pa = (x: number, y: number) => inMap(Math.floor(x), Math.floor(y)) && k[Math.floor(y) * W + Math.floor(x)] === 1;
-  for (const d of [...tamdjurOf(s)]) if (pa(d.x, d.y) && ur(s, d.id, 3865) < c) { tamDor(s, d, 'i elden'); count(s, 'brand djur'); }
-  const h = honsOf(s);
-  if (h && pa(h.x, h.y)) {
-    let n = 0; for (let j = 0; j < h.n; j++) if (ur(s, -1 - j, 3866) < c) n++;
-    if (n) { count(s, 'brand djur', n); honsDor(s, n, 'i elden'); }
-  }
+  for (const d of [...tamdjurOf(s)]) if (pa(d.x, d.y) && ur(s, d.id, 3865) < c) { tamDor(s, d, 'i elden'); count(s, 'brand djur'); } // också hönorna (steg 16.3.60)
 }
 // det som brann upp skrivs i branden (namnet och hur många)
 function brann(b: Brand, namn: string) { (b.brann ??= {})[namn] = (b.brann[namn] ?? 0) + 1; }

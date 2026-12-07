@@ -169,14 +169,13 @@ export function formogenheter(s: State) {
   for (const t of tingOf(s)) if (t.agare) lagg(t.agare, tingVarde(t));
   for (const h of housesOf(s)) if (h.ag !== undefined) lagg(h.ag, husVarde(s, h));
   for (const d of tamdjurOf(s)) if (d.agare !== undefined) lagg(d.agare, tamArt(d.art).varde); // djuren (steg 9.8.1)
-  if (s.hons?.agare !== undefined) lagg(s.hons.agare, honsVarde(s)); // hönsen (steg 9.8.10)
   for (const t of samhallen(s)) if (t.ag !== undefined) lagg(t.ag, BIN.varde); // bisamhällena (steg 10.10.17)
   egen.delete(0); // byns del räknas som resten
   let sum = 0; for (const v of egen.values()) sum += v;
   return { egen, byn: Math.max(0, rikedom(s) - sum) };
 }
 // djuren id äger: tamdjuren, hönsen och bisamhällena, som räknas med redskapen och aldrig är betalning (skatten)
-export const agdaDjur = (s: State, id: number) => djurVarde(s, id) + (s.hons?.agare === id ? honsVarde(s) : 0) + samhallen(s).filter(t => t.ag === id).length * BIN.varde;
+export const agdaDjur = (s: State, id: number) => djurVarde(s, id) + samhallen(s).filter(t => t.ag === id).length * BIN.varde;
 // en persons förmögenhet i delar (steg 3.6.4): redskapen, kläderna (var de än ligger, också i kistan), andelarna i förrådet och egna hus
 export function formogenhetDelar(s: State, id: number) {
   let redskap = 0, klader = 0, hus = 0;
@@ -187,7 +186,6 @@ export function formogenhetDelar(s: State, id: number) {
   return { redskap, klader, forrad, hus, sum: redskap + klader + forrad + hus };
 }
 import { djurVarde, tamArt, tamdjurOf } from './tamdjur';
-import { honsVarde } from './hons';
 import { BIN, samhallen } from './bin';
 import { DJUR, Djurart } from './redskap';
 import { rattUr } from './matlagning';

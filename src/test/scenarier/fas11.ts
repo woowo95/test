@@ -5540,7 +5540,7 @@ SCENARIER.vacktfalt = {
     const djur = SIM.tamdjurOf(b), bete = SIM.betesdjurOf(b), hagar = SIM.hagarOf(b);
     const iHagen = bete.every(d => d.hage !== undefined && SIM.hagarOf(b).some(h => h.id === d.hage && d.x >= h.x && d.x < h.x + h.w && d.y >= h.y && d.y < h.y + h.h));
     const hel = hagar.every(h => SIM.hageHel(b, h)), agare = djur.every(d => b.people.some(p => p.id === d.agare));
-    const djurV = SIM.djurVarde(b) + (b.hons ? b.hons.n * SIM.HONS.varde : 0), rik = SIM.rikedom(b);
+    const djurV = SIM.djurVarde(b), honor = SIM.tamdjurOf(b).filter(d => SIM.tamArt(d.art).varper).length, rik = SIM.rikedom(b);
     const mat = SIM.SAK_LIST.filter(k => SIM.isFood(k)).reduce((a, k) => a + SIM.amountOf(b, k), 0);
     SIM.useMap(s);
     const t = vacka(3, 0).b, lika = JSON.stringify(SIM.faltOf(t)) === JSON.stringify(falt) && JSON.stringify((t.tamdjur ?? []).map(d => [d.art, d.x, d.y])) === JSON.stringify(djur.map(d => [d.art, d.x, d.y]));
@@ -5560,7 +5560,7 @@ SCENARIER.vacktfalt = {
       ['marken på fälten är röjd', rojd],
       ['grödan växer utanför istiden', vaxer],
       ['ägarna har frön till nästa sådd', fron],
-      ['djuren är en del av rikedomen (' + djur.length + ' djur, ' + (b.hons?.n ?? 0) + ' höns, värda ' + djurV + ' av ' + Math.round(rik) + ')', djur.length > 0 && djurV <= r.tal.rikedom * SIM.VACKTDJUR.andel && Math.abs(rik - r.tal.rikedom) <= r.tal.rikedom * 0.15],
+      ['djuren är en del av rikedomen (' + djur.length + ' djur, ' + honor + ' höns, värda ' + djurV + ' av ' + Math.round(rik) + ')', djur.length > 0 && djurV <= r.tal.rikedom * SIM.VACKTDJUR.andel && Math.abs(rik - r.tal.rikedom) <= r.tal.rikedom * 0.15],
       ['betesdjuren står i en hage med staket runt om (' + bete.length + ' betesdjur, ' + hagar.length + ' hage)', bete.length > 0 && hagar.length === 1 && iHagen && hel],
       ['alla djur har en ägare i byn', agare],
       ['maten ligger nära raden, fröna medräknade (' + mat + ' mot ' + r.tal.mat + ')', mat <= r.tal.mat && mat >= r.tal.mat * 0.9],

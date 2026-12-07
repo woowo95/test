@@ -654,7 +654,7 @@ export const TAKTER: Takt[] = [
   { namn: 'betesdjuren', sek: 0, fn: (s, dt) => betesdjurSteg(s, dt) }, // djuren i hagen går till sitt mål (hage.ts, steg 16.1.163)
   { namn: 'stepBoskap', sek: 3600, fn: (s, dt) => { stepBoskap(s, dt); } },
   { namn: 'stepVinter', sek: 3600, fn: (s, dt) => { stepVinter(s, dt); } },
-  { namn: 'stepHons', sek: 3600, fn: (s, dt) => { stepHons(s, dt); } },
+  { namn: 'hönsen strövar', sek: 60, fn: (s, dt) => honsStrovar(s, dt) }, // hönorna tar några steg i byn (hons.ts, steg 16.3.60)
   { namn: 'askaSteg', sek: 3600, fn: s => { askaSteg(s); } },
   { namn: 'sorgTimme', sek: 3600, fn: s => { sorgTimme(s); } },
   { namn: 'smittaTimme', sek: 3600, fn: (s, dt) => { smittaTimme(s, dt); } },
@@ -2041,7 +2041,7 @@ import { betjanaKlar, kassaTakt, koaKlar } from './kassa';
 import { stallaFramme, stallaKlar } from './affar';
 import { forvantanTanke, forvantanTimme, iTroshus } from './forvantan';
 import { angKlar, slaKlar, stepVinter, hamlaKlar } from './slatter';
-import { stepHons } from './hons';
+import { honsStrovar } from './hons';
 import { baddVila, bredvidKaresta, iDass, sittVila, sattaKlar } from './mobler';
 import { mognadSteg, mognadVarde, tunnaRegn } from './tunna';
 import { vardeKrok } from './varde';

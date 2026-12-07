@@ -2138,30 +2138,47 @@ SCENARIER.slatter = {
 };
 
 SCENARIER.hons = {
-  text: 'Steg 9.8.10: hönsen. Hönor som köpts av handlaren blir en flock utan individer som ägs av köparen, går lös i byn och värper ett ägg om dygnet var utom i istiden; flocken räknas i ägarens förmögenhet',
+  text: 'Steg 9.8.10 och 16.3.60: hönsen är individer. Köpta hönor blir tamdjur med köparen som ägare, letar mat själva (ingen hunger, ingen matar dem), var och en värper ett ägg om dygnet till sin ägare utom i istiden, de strövar i byn utan att gå på en blockerad ruta eller längre än HONS.r från byns mitt, går ute så att vargen kan ta dem, räknas i ägarens förmögenhet, och en sparad flock blir lika många hönor',
   kor: () => {
-    const { stepHons, honsOf, setAmount, amountOf, put, bynsMitt, HONS, formogenheter } = SIM;
+    const { stepBoskap, stepTamdjur, honsStrovar, tamdjurOf, setAmount, amountOf, ownsAmount, put, bynsMitt, blocked, HONS, formogenheter, mataVal, tamUte, tamAlder, tamArt } = SIM;
     const s = createState(4, START); klockan(s, 10);
-    const p = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)[0];
+    const [p, q] = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
     s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
     setAmount(s, 'agg', 0);
-    put(s, 'levhons', 4, { [p.id]: 4 });
-    stepHons(s);
-    const h = honsOf(s);
-    const m = bynsMitt(s);
-    let langst = 0;
-    for (let t = 0; t < 48; t++) { stepHons(s); if (h) langst = Math.max(langst, Math.hypot(h.x - m.x, h.y - m.y)); }
-    const agg = amountOf(s, 'agg');
-    const varde = formogenheter(s).egen.get(p.id) ?? 0;
+    const fore = formogenheter(s).egen.get(p.id) ?? 0;
+    put(s, 'levhons', 3, { [p.id]: 3 }); put(s, 'levhons', 1, { [q.id]: 1 });
+    stepBoskap(s);
+    const honor = tamdjurOf(s).filter(d => tamArt(d.art).varper), pHonor = honor.filter(d => d.agare === p.id).length, qHonor = honor.filter(d => d.agare === q.id).length;
+    const varde = (formogenheter(s).egen.get(p.id) ?? 0) - fore, ute = tamUte(s).filter(d => honor.includes(d)).length;
+    for (let t = 0; t < 48; t++) stepTamdjur(s, 3600);
+    const pAgg = ownsAmount(s, p, 'agg'), qAgg = ownsAmount(s, q, 'agg'), hunger = Math.max(...honor.map(d => d.hunger)), matas = mataVal(s, p) ?? mataVal(s, q);
     s.kal = SIM.nyKalender(s.now, SIM.ISTID);
-    for (let t = 0; t < 48; t++) stepHons(s);
+    const agg = amountOf(s, 'agg');
+    for (let t = 0; t < 48; t++) stepTamdjur(s, 3600);
     const istid = amountOf(s, 'agg') - agg;
+    // två dygn i sommaren, en minut i taget: hönorna strövar
+    s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+    const m = bynsMitt(s), start = honor.map(d => ({ x: d.x, y: d.y }));
+    let langst = 0, pa = 0;
+    for (let t = 0; t < 48 * 60; t++) {
+      s.now += SIM.MIN; honsStrovar(s, 60);
+      for (const d of honor) { langst = Math.max(langst, Math.hypot(d.x - m.x, d.y - m.y)); if (blocked(s, d.x, d.y)) pa++; }
+    }
+    const flyttat = honor.filter((d, i) => Math.hypot(d.x - start[i].x, d.y - start[i].y) > 0.5).length;
+    // en sparad by med den gamla flocken
+    const g = createState(4, START), r = SIM.living(g)[0], gm = bynsMitt(g);
+    (g as SIM.State & { hons?: unknown }).hons = { n: 5, x: gm.x + 0.5, y: gm.y + 0.5, agare: r.id, agg: 0 };
+    SIM.honsFranFlock(g);
+    const gHonor = tamdjurOf(g).filter(d => tamArt(d.art).varper);
     return [
-      [`fyra köpta hönor blir en flock (${h?.n ?? 0}) som köparen äger`, h?.n === 4 && h.agare === p.id && amountOf(s, 'levhons') === 0],
-      [`flocken går lös i byn (högst ${langst.toFixed(1)} rutor från mitten)`, langst > 0 && langst <= HONS.r + 0.01],
-      [`på två dygn värper de ett ägg om dygnet var (${agg})`, agg === 8],
-      [`flocken räknas i ägarens förmögenhet (${Math.round(varde)})`, varde >= 4 * HONS.varde],
+      [`fyra köpta hönor blir fyra tamdjur med köparna som ägare (${pHonor} och ${qHonor}), och varan är borta (${amountOf(s, 'levhons')})`, honor.length === 4 && pHonor === 3 && qHonor === 1 && amountOf(s, 'levhons') === 0],
+      [`hönorna letar mat själva: ingen hunger på två dygn (${hunger}) och ingen matar dem`, hunger === 0 && !matas],
+      [`på två dygn värper var och en ett ägg om dygnet till sin ägare (${pAgg} och ${qAgg})`, pAgg === 6 && qAgg === 2],
       [`i istiden värper de inte (${istid})`, istid === 0],
+      [`hönorna strövar (${flyttat} av ${honor.length} har flyttat sig) högst ${langst.toFixed(1)} rutor från mitten (HONS.r ${HONS.r}) och aldrig på en blockerad ruta (${pa})`, flyttat === honor.length && langst <= HONS.r + 0.01 && pa === 0],
+      [`hönorna går ute, så vargen och rövarna kan ta dem (${ute} av 4)`, ute === 4],
+      [`de räknas i ägarens förmögenhet (${Math.round(varde)})`, varde >= 3 * tamArt('hona').varde - 0.01],
+      [`en sparad flock om fem blir fem vuxna hönor med flockens ägare (${gHonor.length}), på fria rutor, och flocken är borta`, gHonor.length === 5 && gHonor.every(d => d.agare === r.id && tamAlder(g, d) >= tamArt(d.art).vuxen - 1e-9 && !blocked(g, d.x, d.y)) && (g as { hons?: unknown }).hons === undefined],
     ];
   },
 };

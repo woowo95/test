@@ -1,6 +1,6 @@
 import { handlarDjur, hasselVaxer, karavanLagret, richness } from '../sim';
 import { rovarFlockar } from '../sim/rovare';
-import { BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, honsOf, iIstiden, vildboSyns, samhallen } from '../sim';
+import { BJORNJAKT, DAY, Djur, FLYGTID, H, sakerPaMarken, HOUR, SEC, VARG, W, ageIndex, bjornarOf, brinnande, djurOf, faglarOf, flockdjurOf, groundOf, living, plockOf, tornadoAndel, tornadoPos, vargarOf, TAMDJUR, TAM_ID0, iIstiden, vildboSyns, samhallen, inMap, blocked } from '../sim';
 import { farg, fargTal, narmast } from '../palett';
 import { s, ui, vidNyBy } from './lage';
 import * as PIXI from 'pixi.js';
@@ -189,7 +189,7 @@ const lador = new Map<number, { w: number; h: number; fot: number }>();
 // de andra har en platshållare (TAMDJUR.ikon): ett djur utan egen bild (hasIcon) ritas med den
 export function tamBild(d: { id: number; art: string; born: number }): (h: DjurHall) => string | undefined {
   const a = d.art;
-  const ung = a === 'hund' && (ui.nu - d.born) / DAY < TAMDJUR.hund.vuxen, art = ung ? 'valp' : a, n = hasIcon(`kb_tam_${art}_4_sida`) ? 4 : 3, v = 1 + Math.abs(d.id) % n; // kon har fyra utseenden (steg 12.6.1)
+  const ung = a === 'hund' && (ui.nu - d.born) / DAY < TAMDJUR.hund.vuxen, art = ung ? 'valp' : a, n = [4, 3, 2].find(k => hasIcon(`kb_tam_${art}_${k}_sida`)) ?? 3, v = 1 + Math.abs(d.id) % n; // kon har fyra utseenden (steg 12.6.1), hönan två (steg 16.3.60)
   return h => { const k = `kb_tam_${art}_${v}_${h}`; return hasIcon(k) ? k : undefined; };
 }
 // djuren där de syns just nu (det man trycker på, interaktion.ts, och djurfliken)
@@ -197,11 +197,25 @@ export const djurSynliga = () => synliga;
 // ett tamt djur eller en höna i listan över det som syns (steg 9.8.1, 9.8.10): art = bilden som ritas (för kanten), tam = vad det är
 export interface SynligtDjur { id: number; art: Djur['art']; x: number; y: number; grupp: number; u?: number; tam?: string }
 export const HANDLARDJUR_ID = 949_999_999; // handlarens packdjur på kartan (steg 11.11.5)
-export const HONS_ID0 = 950_000_000; // hönornas id på kartan (ritas runt flockens plats); varje höna är flocken
-export const arHona = (id: number) => id >= HONS_ID0;
-export const arTamt = (id: number) => id >= TAM_ID0 && id < HONS_ID0;
-// hönorna ritas med samma kant, och en höna är hela flocken
-const honsIdn = (n: number) => Array.from({ length: n }, (_, i) => HONS_ID0 + i);
+export const arTamt = (id: number) => id >= TAM_ID0 && id < HANDLARDJUR_ID - 99; // tamdjuren, också hönorna (steg 16.3.60); handlarens djur ligger strax under HANDLARDJUR_ID
+// det skygga tamdjuret (skygg på artens rad, hönan, steg 16.3.60) i bilden: det går med små steg dit simuleringen har det, och
+// springer undan den som kommer närmare än skygg rutor, som de vilda fåglarna (faglarOf), och tillbaka när hen gått. Annat står där
+// simuleringen har det
+const SKYGG = { gar: 0.8, flyr: 4 }; // rutor i sekunden när djuret går och när det springer undan
+function skyggt(d: { id: number; art: keyof typeof TAMDJUR; x: number; y: number }, folk: { x: number; y: number }[]) {
+  const sk = (TAMDJUR[d.art] as { skygg?: number }).skygg;
+  if (!sk) return { x: d.x, y: d.y };
+  let mx = d.x, my = d.y, nd = sk, near: { x: number; y: number } | undefined;
+  for (const p of folk) { const a = Math.hypot(d.x - p.x, d.y - p.y); if (a < nd) { nd = a; near = p; } }
+  if (near) { const a = Math.max(0.01, nd), ux = (d.x - near.x) / a, uy = (d.y - near.y) / a; for (const f of [sk, sk / 2]) { const nx = d.x + ux * f, ny = d.y + uy * f; if (inMap(Math.floor(nx), Math.floor(ny)) && !blocked(s, nx, ny)) { mx = nx; my = ny; break; } } }
+  const e = skyggVisad.get(d.id), dt = e ? (ui.nu - e.t) / SEC : Infinity;
+  let x = mx, y = my;
+  if (e && dt >= 0 && dt < 30) { const dd = Math.hypot(mx - e.x, my - e.y), st = Math.min(dd, (near ? SKYGG.flyr : SKYGG.gar) * dt); if (dd > 0.001) { x = e.x + (mx - e.x) / dd * st; y = e.y + (my - e.y) / dd * st; } }
+  skyggVisad.set(d.id, { x, y, t: ui.nu });
+  return { x, y };
+}
+const skyggVisad = new Map<number, { x: number; y: number; t: number }>(), skyggSedda = new Set<number>();
+vidNyBy.push(() => skyggVisad.clear());
 export function drawAnimals() {
   samlaJakt();
   djurIkoner.start(); larmIkoner.start(); brandRokIkoner.start(); djurFx.clear();
@@ -244,8 +258,10 @@ export function drawAnimals() {
   for (const d of bjornarOf(s, ui.nu)) { const k = d.art === 'bjorn' ? djuretNu('bjorn', d.id) : undefined, { x, y } = anfall(k, d, 'an_klo'); ritaDjur(d.art, d.id, x, y, riktade); ut.push({ ...d, x, y }); } // björnen (steg 6.6.4) och ungarna (steg 6.6.5), i Björns ritningar // vargarna i verklig storlek (Björns val i bildstilen, steg 5.2.4.6)
   for (const d of s.tamdjur ?? []) { // läser listan utan att skriva (tamdjurOf gör s.tamdjur ??= []); de döda står inte kvar i den
     if (d.dog !== undefined) continue;
-    const ikon = TAMDJUR[d.art].ikon as Djur['art']; ritaDjur(ikon, d.id, d.x, d.y, riktade, 1, tamBild(d)); ut.push({ id: d.id, art: ikon, x: d.x, y: d.y, grupp: -1, tam: d.art });
+    const ikon = TAMDJUR[d.art].ikon as Djur['art'], { x, y } = skyggt(d, folk); skyggSedda.add(d.id); ritaDjur(ikon, d.id, x, y, riktade, 1, tamBild(d)); ut.push({ id: d.id, art: ikon, x, y, grupp: -1, tam: d.art });
   }
+  for (const id of skyggVisad.keys()) if (!skyggSedda.has(id)) skyggVisad.delete(id);
+  skyggSedda.clear();
   // handlarens packdjur (steg 11.11.5): en ruta från filten eller bakom hen på vägen, med full eller lätt last (platshållare: väskorna på ryggen)
   const hd = s.handlare && handlarDjur(s, s.handlare, ui.nu);
   if (hd) {
@@ -264,8 +280,6 @@ export function drawAnimals() {
       if (v.art) { const ikon = TAMDJUR[v.art].ikon as Djur['art'], dx = v.x + 0.9; ritaDjur(ikon, HANDLARDJUR_ID - 1 - i, dx, v.y, riktade); ut.push({ id: HANDLARDJUR_ID - 1 - i, art: ikon, x: dx, y: v.y, grupp: -1, tam: v.art }); }
     });
   }
-  const hons = honsOf(s); // hönsflocken (steg 9.8.10): hönorna runt flockens plats, två höns i varje bild (Björns val, steg 11.14.1)
-  if (hons) for (let i = 0; i < hons.n; i++) { const v = i * 2.4, r = 0.4 + (i % 4) * 0.35; const hx = hons.x + Math.cos(v) * r, hy = hons.y + Math.sin(v) * r; if (i % 2 === 0) ritaDjur('fagel', HONS_ID0 + i, hx, hy, riktade, 1, h => h === 'vast' || h === 'bak' ? 'kb_hons_vast' : 'kb_hons'); ut.push({ id: HONS_ID0 + i, art: 'fagel', x: hx, y: hy, grupp: -1, tam: 'hons' }); } // de tama djuren (steg 9.8.1): platshållare tills Björn valt i bildstilen
   for (const id of hallar.keys()) if (!riktade.has(id)) hallar.delete(id);
   for (const id of lador.keys()) if (!riktade.has(id)) lador.delete(id);
   // tornadon där den är (steg 3.8.4), foten mitt på banan, och lågorna där det brinner (steg 3.8.5): bildstilens animationer
@@ -285,11 +299,11 @@ export function drawAnimals() {
     }
   }
   // det markerade djuret (steg 3.10.4): en vit kant runt symbolen, som allt annat som är markerat
-  // (de tama djuren och hönsflocken markeras på samma sätt, och när musen är över dem; en höna är hela flocken)
+  // (de tama djuren markeras på samma sätt, och när musen är över dem)
   const kant = (d: SynligtDjur) => { const b = lador.get(d.id); if (!b) return; // runt djurets bild som den ritas just nu
     djurFx.lineStyle(1, 0xffffff, 0.9).drawRoundedRect(Math.round(d.x * TS - b.w / 2) - 1, Math.round(d.y * TS + b.fot - b.h) - 1, b.w + 2, b.h + 2, 3).lineStyle(0); };
   const markerade = new Set<number>();
-  for (const id of [ui.tab === 'djur' ? ui.djurId : -1, ui.djurHover]) { if (arHona(id)) honsIdn(hons?.n ?? 0).forEach(q => markerade.add(q)); else markerade.add(id); }
+  for (const id of [ui.tab === 'djur' ? ui.djurId : -1, ui.djurHover]) markerade.add(id);
   for (const d of ut) if (markerade.has(d.id)) kant(d);
   hotMarken();
   djurIkoner.end(); larmIkoner.end(); brandRokIkoner.end();

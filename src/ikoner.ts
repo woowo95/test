@@ -4319,6 +4319,12 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
   if (sv) for (let q = 0; q < 4; q++) lagg('kb_stenvag_' + q, sv.rader.slice((q >> 1) * 16, (q >> 1) * 16 + 16).map(r => r.slice((q & 1) * 16, (q & 1) * 16 + 16)), sv.pal);
   const moln = KARTBILDER.biarg_moln; if (moln) lagg('kb_biarg_moln_v', spegla(moln.rader), moln.pal);
   const hons = KARTBILDER.hons; if (hons) lagg('kb_hons_vast', spegla(hons.rader), hons.pal);
+  // en höna i varje bild (steg 16.3.60, platshållare tills Björn sagt ja i bildstilen): de två hönorna i bilden ovan var för sig, utan gräset.
+  // Den ljusa (1) tittar västerut och den bruna (2) österut; framåt syns de från sidan och bakåt västerut
+  if (hons) for (const [v, a, b, y0, y1, vast] of [[1, 0, 12, 2, 13, true], [2, 12, 24, 0, 14, false]] as const) {
+    const r = hons.rader.slice(y0, y1).map(x => x.slice(a, b).replace(/[PXO]/g, '.')), sida = vast ? spegla(r) : r, ut = vast ? r : spegla(r);
+    lagg(`kb_tam_hona_${v}_sida`, sida, hons.pal); lagg(`kb_tam_hona_${v}_fram`, sida, hons.pal); lagg(`kb_tam_hona_${v}_vast`, ut, hons.pal); lagg(`kb_tam_hona_${v}_bak`, ut, hons.pal);
+  }
   const stolS = KARTBILDER.stol_sida; if (stolS) lagg('kb_stol_vast', spegla(stolS.rader), stolS.pal); // stolen från andra sidan (steg 13.7.7)
   // de tama djuren: hunden och valpen från tre håll, fåret och geten bara från sidan (framåt och bakåt syns de från sidan)
   for (let v = 1; v <= 3; v++) {

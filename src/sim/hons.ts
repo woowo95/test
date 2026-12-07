@@ -1,76 +1,71 @@
-import { antal, stor, tal } from './ord';
-// ---------- hönsen (steg 9.8.10, Djuren i detalj: Hönsen, grisen och katten) ----------
-// Hönsen är en flock utan individer (s.hons): bara hur många hönor byn har, var flocken går och vem som äger den. De kommer med
-// handlaren (varan levhons i HANDLARVAROR, handel.ts) och blir en höna i flocken när de ligger i byn; den som köpte dem äger
-// flocken (köper någon annan fler blir de ändå en del av samma flock, och den förste äger den). Hönsen går lösa i byn och
-// letar mat själva, så ingen matar dem. De värper ett ägg om dygnet var, utom i istiden, och äggen hamnar i förrådet som
-// ägarens. Flocken räknas i ägarens förmögenhet och ärvs som djuren. Allt stegas en gång i timmen (stepHons, steg.ts), likadant
-// i båda lägena, med byns följd 'tamdjur'.
+// ---------- hönsen (steg 9.8.10 och 16.3.60, Djuren i detalj: Hönsen och grisen) ----------
+// Varje höna är ett tamdjur (raden hona i TAMDJUR, tamdjur.ts) med ålder, ägare och plats, som de andra. Hon kommer med handlaren
+// (varan levhons) och blir en höna när varan ligger i byn (kopta i boskap.ts), ägd av den som köpte henne. Hon letar mat själv
+// (sjalv på artens rad), så ingen matar henne och hungern växer inte, och hon dricker så lite att det inte räknas. Hon går lös
+// inom HONS.r rutor från byns mitt och strövar oftare och kortare än betesdjuren (honsStrovar, TAKTER 'hönsen strövar'), aldrig på
+// en vägg eller i vattnet. Hon värper HONS.agg ägg i timmen utom i istiden (varpa, från stepTamdjur), och ägget blir ägarens.
+// Eftersom hon går ute (ute på raden) kan vargen och rövarna ta henne, och tornadon, elden, arvet och förmögenheten räknar
+// henne som de andra tamdjuren. Allt räknas per tid, likadant i båda lägena, med byns följd 'tamdjur'.
 //
-// Ur den långa kodkartan (steg 16.1.47):
 // Scenariot `hons`.
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
-import { changed, minska, put, stacksOf, tidy } from './lager';
+import { put } from './lager';
 import { rnd } from './slump';
-import { State, inMap } from './typer';
+import { DAY, HOUR_S, State, inMap } from './typer';
 import { blocked } from './byggnad';
-import { iIstiden, kalender } from './tid';
+import { iIstiden, isLight, kalender } from './tid';
 import { bynsMitt } from './omrade';
+import { Tamdjur, nyttTamdjur, tamArt, tamdjurOf } from './tamdjur';
 
 export const HONS = balans('hons', {
   agg: 1 / 24, // en höna värper så här många ägg i timmen: ett om dygnet (ett år i spelet)
-  r: 6, // flocken går lös högst så här långt (rutor) från byns mitt
-  steg: 1.5, // så långt flocken flyttar sig i timmen
-  varde: 4, // vad en höna är värd i silver (förmögenheten och arvet)
-  max: 20, // byn håller inte fler hönor än så här
+  r: 6, // hönan går lös högst så här långt (rutor) från byns mitt
+  strova: 12, // så många gånger i timmen hönan tar några steg till en ny plats (betesdjuren högst en gång, TAM.strova)
+  strovR: 1, // och högst så här långt (rutor) åt gången (betesdjuren TAM.strovR)
 });
-export interface Hons { n: number; x: number; y: number; agare?: number; agg: number }
-export const honsOf = (s: State) => (s.hons && s.hons.n > 0 ? s.hons : undefined);
-// hela hönor i flocken dör (i tornadon eller elden, steg 10.10.10); orsak är slutet på meningen, t.ex. 'i tornadon'
-export function honsDor(s: State, n: number, orsak: string) {
-  const h = honsOf(s);
-  if (!h || n < 1) return;
-  n = Math.min(h.n, n); h.n -= n; count(s, 'honsDog', n);
-  log(s, `${n === h.n + n ? (n === 1 ? 'Byns enda höna' : `Alla ${tal(n)} hönor`) : stor(antal(n, 'levhons'))}${n === h.n + n ? '' : ' i byns flock'} dog ${orsak}.`, 'world', h.agare !== undefined ? [h.agare] : []);
-}
 
-// dt: sekunderna sedan sist (steg 12.1.107)
-export function stepHons(s: State, dt = 3600) {
-  kopta(s);
-  const h = honsOf(s);
-  if (!h) return;
-  // flocken strövar runt i byn
-  const m = bynsMitt(s), v = rnd(s, 'tamdjur') * Math.PI * 2;
-  const st = HONS.steg * Math.min(1, dt / 3600); // högst ett steg i timmen
-  let x = h.x + Math.cos(v) * st, y = h.y + Math.sin(v) * st;
-  const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
-  if (d > HONS.r) { x = m.x + dx / d * HONS.r; y = m.y + dy / d * HONS.r; }
-  if (inMap(Math.floor(x), Math.floor(y)) && !blocked(s, x, y)) { h.x = x; h.y = y; } // inte ut i vattnet eller in i en vägg (steg 9.9.3)
+// djuret värper (varper på artens rad, steg 16.3.60): HONS.agg om timmen utom i istiden, räknat per tid; de hela äggen blir ägarens.
+// dt: sekunderna sedan sist
+export function varpa(s: State, d: Tamdjur, k: string, dt: number) {
   if (iIstiden(kalender(s).ai)) return;
-  h.agg += h.n * HONS.agg * dt / 3600;
-  const n = Math.floor(h.agg + 1e-9);
+  d.agg = (d.agg ?? 0) + HONS.agg * dt / HOUR_S;
+  const n = Math.floor(d.agg + 1e-9);
   if (n < 1) return;
-  h.agg -= n;
-  put(s, 'agg', n, h.agare !== undefined ? { [h.agare]: n } : undefined);
-  const forsta = !s.stat?.honsAgg; count(s, 'honsAgg', n); // äggen räknas en gång, och den första kullen ger raden
-  if (forsta) log(s, 'Hönsen värpte sina första ägg i byn.', 'world', h.agare !== undefined ? [h.agare] : []);
+  d.agg -= n;
+  put(s, k, n, d.agare !== undefined ? { [d.agare]: n } : undefined);
+  const forsta = !s.stat?.honsAgg; count(s, 'honsAgg', n); // äggen räknas en gång, och det första ger raden
+  if (forsta) log(s, 'Hönsen värpte sina första ägg i byn.', 'world', d.agare !== undefined ? [d.agare] : []);
 }
 
-// de köpta hönorna (varan levhons) blir en del av flocken, ägd av den som köpte dem först
-function kopta(s: State) {
-  let n = 0;
-  for (const a of stacksOf(s)) {
-    if (a.k !== 'levhons' || a.n < 1 - 1e-9) continue;
-    const ag = a.ag ?? {}, agare = Object.keys(ag).map(Number).sort((x, y) => (ag[y] ?? 0) - (ag[x] ?? 0) || x - y)[0];
-    const h = (s.hons ??= { n: 0, x: a.x + 0.5, y: a.y + 0.5, agg: 0 });
-    if (h.n === 0) { h.agare = agare; h.x = a.x + 0.5; h.y = a.y + 0.5; }
-    const k = Math.min(Math.floor(a.n + 1e-9), HONS.max - h.n);
-    h.n += Math.max(0, k); n += Math.max(0, k);
-    if (k > 0) minska(s, a, k); /* hela hönor tas ur stacken som allt annat (lager.ts); de som inte ryms i flocken ligger kvar med sina ägare */
-    if (k > 0) { count(s, 'honsKopt', k); if (forstaGang(s, 'forsta_hons')) log(s, 'Byn fick sina första höns. De går lösa i byn och värper.', 'world', agare !== undefined ? [agare] : []); }
+// de djur som letar mat själva strövar i byn (TAKTER 'hönsen strövar'): HONS.strova gånger i timmen, räknat per tid, tar djuret
+// några steg (högst HONS.strovR rutor) åt ett håll, inom HONS.r rutor från byns mitt; på natten sitter det still. Det går aldrig
+// på en vägg eller i vattnet. dt: sekunderna sedan sist
+export function honsStrovar(s: State, dt: number) {
+  if (!isLight(s.now)) return;
+  const m = bynsMitt(s), c = 1 - Math.exp(-HONS.strova * dt / HOUR_S);
+  for (const d of tamdjurOf(s)) {
+    if (!tamArt(d.art).sjalv || d.fahus !== undefined) continue;
+    if (rnd(s, 'tamdjur') >= c) continue;
+    const v = rnd(s, 'tamdjur') * Math.PI * 2, r = HONS.strovR * (0.4 + 0.6 * rnd(s, 'tamdjur'));
+    let x = d.x + Math.cos(v) * r, y = d.y + Math.sin(v) * r;
+    const dx = x - m.x, dy = y - m.y, a = Math.hypot(dx, dy);
+    if (a > HONS.r) { x = m.x + dx / a * HONS.r; y = m.y + dy / a * HONS.r; } // vid kanten vänder hon tillbaka mot byn
+    if (inMap(Math.floor(x), Math.floor(y)) && !blocked(s, x, y)) { d.x = x; d.y = y; }
   }
-  if (n) { tidy(s); changed(s); }
 }
-// flockens värde, för ägarens förmögenhet (varde.ts)
-export const honsVarde = (s: State) => (honsOf(s)?.n ?? 0) * HONS.varde;
+
+// en sparad by med den gamla flocken (s.hons, före steg 16.3.60) får lika många vuxna hönor med flockens ägare, utspridda runt
+// flockens punkt på rutor som inte är blockerade (UPPGRADERINGAR i varld.ts)
+export function honsFranFlock(s: State) {
+  const f = (s as State & { hons?: { n: number; x: number; y: number; agare?: number } }).hons;
+  delete (s as { hons?: unknown }).hons;
+  if (!f || !(f.n >= 1)) return;
+  const born = s.now - tamArt('hona').vuxen * DAY;
+  forstaGang(s, 'forstaTamdjur'); // byn hade redan sina höns: ingen krönika om ett första tamdjur
+  for (let i = 0; i < Math.floor(f.n); i++) {
+    let x = f.x, y = f.y;
+    for (let k = 0; k < 8; k++) { const v = i * 2.4 + k * 0.7, r = 0.4 + (i % 4) * 0.35 + k * 0.2, nx = f.x + Math.cos(v) * r, ny = f.y + Math.sin(v) * r; if (inMap(Math.floor(nx), Math.floor(ny)) && !blocked(s, nx, ny)) { x = nx; y = ny; break; } }
+    nyttTamdjur(s, 'hona', x, y, f.agare, born);
+  }
+}

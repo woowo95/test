@@ -1,5 +1,5 @@
 {
-  "summa": 1289,
+  "summa": 1285,
   "tal": {
     "src/sim/affar.ts": {
       "silver": 3,
@@ -73,9 +73,6 @@
     "src/sim/blotved.ts": {
       "ved": 2,
       "rokeri": 1
-    },
-    "src/sim/boskap.ts": {
-      "levhons": 3
     },
     "src/sim/brand.ts": {
       "oppning": 1,
@@ -389,9 +386,6 @@
       "forsok": 1,
       "jakt": 1,
       "bygga": 1
-    },
-    "src/sim/hons.ts": {
-      "levhons": 1
     },
     "src/sim/humor.ts": {
       "sla": 1,

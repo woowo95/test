@@ -474,7 +474,6 @@ export interface State {
   ruttet?: number; // mat som ruttnat bort på sistone (glöms med tiden, byggnader.ts)
   skramma?: number[]; // fälten som har en fågelskrämma (steg 9.7.11, odling.ts)
   tamdjur?: import('./tamdjur').Tamdjur[]; nextTam?: number; // de tama djuren (fas 9.8, tamdjur.ts) och nästa lediga nummer
-  hons?: import('./hons').Hons; // hönsflocken (steg 9.8.10, hons.ts)
   angar?: import('./slatter').Ang[]; // slåtterängarna (steg 9.8.9, slatter.ts)
   hamlade?: import('./slatter').Hamlat[]; // de hamlade björkarna (steg 9.8.16, slatter.ts)
   godsel?: number; // gödseln från fähuset som ännu inte blivit en hel rest i komposten (steg 9.8.9)

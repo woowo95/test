@@ -366,7 +366,7 @@ SCENARIER.ho = {
 };
 
 SCENARIER.djurmotgang = {
-  text: 'Steg 10.10.10: djuren i motgångarna. Ett får i tornadons kärna dör, en hönsflock nära mister hela hönor, staketet i kärnan är borta och djuren rymmer genom hålet, ett får på en brinnande ruta dör och staketet där brinner upp, fähusets vägg rasar som en annan vägg, och fältets staket går sönder lika fort med korta som med långa slag',
+  text: 'Steg 10.10.10: djuren i motgångarna. Ett får i tornadons kärna dör, av tio hönor nära dör några men inte alla, staketet i kärnan är borta och djuren rymmer genom hålet, ett får på en brinnande ruta dör och staketet där brinner upp, fähusets vägg rasar som en annan vägg, och fältets staket går sönder lika fort med korta som med långa slag',
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,hage.slit=1' },
   kor: () => {
     let W = SIM.W; const ut: [string, boolean][] = [];
@@ -388,7 +388,7 @@ SCENARIER.djurmotgang = {
       const far = SIM.nyttTamdjur(s, 'far', pf.x + 0.5, pf.y + 0.5);
       const a = SIM.tornadoPos(t, ph.u), b = SIM.tornadoPos(t, ph.u + 1 / L), dl = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const hx = a.x - (b.y - a.y) / dl * 2.5, hy = a.y + (b.x - a.x) / dl * 2.5;
-      s.hons = { n: 10, x: hx, y: hy, agg: 0 };
+      const honor = Array.from({ length: 10 }, () => SIM.nyttTamdjur(s, 'hona', hx, hy)); // tio hönor (steg 16.3.60)
       const hage = { id: 77, x: pv.x + 1, y: pv.y - 3, w: 6, h: 6 };
       (s.hagar ??= []).push(hage);
       s.staket = [...(s.staket ?? []), ...SIM.hageKant(s, hage)];
@@ -398,12 +398,12 @@ SCENARIER.djurmotgang = {
       SIM.touch(s);
       for (let k = 0; k < 900 && s.tornado; k++) {
         if (s.tamdjur?.includes(far)) { far.x = pf.x + 0.5; far.y = pf.y + 0.5; }
-        if (s.hons && s.hons.n > 0) { s.hons.x = hx; s.hons.y = hy; }
+        for (const h of honor) if (s.tamdjur?.includes(h)) { h.x = hx; h.y = hy; }
         SIM.step(s, 5);
       }
-      const vagg = SIM.bitAt(s, ph.x, ph.y), hon = s.hons?.n ?? 0, staketBorta = harFore && !SIM.harStaket(s, hal);
+      const vagg = SIM.bitAt(s, ph.x, ph.y), hon = honor.filter(h => s.tamdjur?.includes(h)).length, staketBorta = harFore && !SIM.harStaket(s, hal);
       ut.push([`fåret i kärnan dog (${s.tamdjur?.includes(far) ? 'lever' : 'dött'})`, !s.tamdjur?.includes(far)]);
-      ut.push([`hönsflocken nära mister hela hönor men inte alla (${hon} av 10 kvar)`, hon > 0 && hon < 10 && Number.isInteger(hon)]);
+      ut.push([`av hönorna nära dör några men inte alla (${hon} av 10 kvar)`, hon > 0 && hon < 10]);
       ut.push([`staketet i kärnan är borta (${staketBorta ? 'borta' : 'kvar'})`, staketBorta]);
       ut.push([`fähusets vägg i kärnan rasade (${vagg && vagg.b >= 1 ? 'står' : 'rasad'})`, !vagg || vagg.b < 1]);
       // ett får i hagen rymmer genom hålet (gräset i hagen har vuxit igen efter tornadon)

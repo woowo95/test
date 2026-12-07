@@ -26,7 +26,6 @@ import { FYND, UTTAG_IDS, tagits, takenOf } from './fynd';
 import { faltTornado, harStaket } from './odling';
 import { rivStaket } from './hage';
 import { tamDor, tamdjurOf } from './tamdjur';
-import { honsDor, honsOf } from './hons';
 import { bjornarOf, djurOf, dodaDjur, faglarOf, flockdjurOf } from './djur';
 import { isLight } from './tid';
 import { H, HOUR, MIN, SEC, Person, State, T, W, inMap } from './typer';
@@ -293,20 +292,10 @@ function svep(s: State, t: Tornado, a: number, b: number, gaster?: TornadoGaster
     const zon = zonVid(d.x, d.y);
     if (zon === 0 || zon === 1 && ur(s, t, d.id, 3846) < TORNADO.djurNara) { dodaDjur(s, d.id); t.djur = (t.djur ?? 0) + 1; count(s, 'tornado djur'); }
   }
-  // tamdjuren dör som de vilda (steg 10.10.10), och hönsen prövas höna för höna en gång, så att flocken mister hela hönor
+  // tamdjuren dör som de vilda (steg 10.10.10), också hönorna (steg 16.3.60)
   for (const d of [...tamdjurOf(s)]) {
     const zon = zonVid(d.x, d.y);
     if (zon === 0 || zon === 1 && ur(s, t, d.id, 3846) < TORNADO.djurNara) { tamDor(s, d, 'i tornadon'); t.djur = (t.djur ?? 0) + 1; count(s, 'tornado djur'); }
-  }
-  const hn = honsOf(s);
-  if (hn) {
-    const zon = zonVid(hn.x, hn.y), hk = -3e6;
-    if (zon === 0) { t.djur = (t.djur ?? 0) + hn.n; count(s, 'tornado djur', hn.n); honsDor(s, hn.n, 'i tornadon'); }
-    else if (zon === 1 && !t.traff?.includes(hk)) {
-      (t.traff ??= []).push(hk);
-      let n = 0; for (let j = 0; j < hn.n; j++) if (ur(s, t, hk - j, 3863) < TORNADO.djurNara) n++;
-      if (n) { t.djur = (t.djur ?? 0) + n; count(s, 'tornado djur', n); honsDor(s, n, 'i tornadon'); }
-    }
   }
   if (gaster) gasterna(s, t, zonVid, L, gaster);
   stormen(s, t, b);

@@ -1,14 +1,14 @@
 import { gen, honom } from './ord';
 // ---------- de tama djuren (fas 9.8, Djuren i detalj) ----------
 // De tama djuren är rader i registret TAMDJUR, som de vilda arterna i DJUR (redskap.ts): hunden, fåren och getterna är
-// individer med art, ålder, hunger och ägare (s.tamdjur), hönsen en flock (steg 9.8.10). Inga personligheter, ingen avel på
+// individer med art, ålder, hunger och ägare (s.tamdjur), också hönsen (steg 16.3.60). Inga personligheter, ingen avel på
 // egenskaper och inga djursjukdomar i fas 9. Ett djur ägs som ett redskap, av en person (agare) eller av byn (ingen agare), och
 // ärvs som redskapen (arv.ts); byns rikedom räknar djuren (varde.ts). Djurskötsel är en färdighet som växer när man matar,
 // mjölkar, klipper och vallar, så att någon blir byns herde. Allt stegas en gång i timmen (stepTamdjur, steg.ts), likadant i
 // båda lägena, med byns följd 'tamdjur'.
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// De tama djuren (system 9.8, Djuren i detalj). Registret `TAMDJUR` (hunden, fåret, geten: foder, bete, livslängd,
+// De tama djuren (system 9.8, Djuren i detalj). Registret `TAMDJUR` (hunden, fåret, geten, hönan …: foder, bete, livslängd,
 // värde) och djuren som individer i `s.tamdjur` (`Tamdjur`: art, född, hunger, ägare, plats, hage, lojalitet; id från
 // `TAM_ID0`). `stepTamdjur` (timblocket) gör dem hungriga och låter dem dö av svält och ålder (`tamDor`); handlingen
 // `mata` (`mataVal`, `mataKlar`, `foderFor`) övar Djurskötsel. Scenarierna `tamdjur`, `valp`, `hund`, `vakthund`.
@@ -28,6 +28,7 @@ import { INDIVID } from './djur';
 import { tanke } from './tankar';
 import { handelse } from './rykten';
 import { kronikaBer } from './berattelser';
+import { varpa } from './hons';
 
 // en art av tamdjur. ord = en/ett, ett djur, flera, det bestämda; foder = det man matar djuret med, det bästa först (hela saker); bete = djuret betar i hagen (steg 9.8.4),
 // och betet det helst äter; liv = hur många dygn (år i spelet) det lever, vuxen = när det är fullvuxet, varde = vad det är värt i
@@ -37,7 +38,10 @@ import { kronikaBer } from './berattelser';
 // dricker = så många hela vatten djuret dricker var TAM.torstTim timme (steg 10.10.31); tal, mod och tam = artens tålighet, mod (0–1) och tamhet, som individen får sina egna kring (tamEg, steg 10.10.29);
 // pals = så stor del av binas stick som når igenom pälsen (steg 10.10.27);
 // ute = går lös i byn utan hage och fähus, så att vargen och rövarna kan ta det; fangas = det levande bytet ur en fälla som blir ett ungt djur av arten (grisen, steg 10.10.13)
-export interface TamArt { namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde: number; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
+// sjalv = djuret letar mat själv: ingen matar det och hungern växer inte, och det strövar i byn (honsStrovar i hons.ts); varper = det djuret
+// värper (varpa i hons.ts); flock = byn håller högst så många av arten och saknar den tills den har ett (levMal i boskap.ts); skygg = så nära
+// (rutor) någon kan komma innan djuret springer undan i bilden, som de vilda fåglarna (steg 16.3.60)
+export interface TamArt { sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde: number; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
 export const TAMDJUR = {
   hund: { namn: 'Hund', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, varde: 30, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
   far: { namn: 'Får', ord: ['ett', 'får', 'får', 'fåret'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 10, vuxen: 1, varde: 25, ikon: 'radjur', ater: 1, pals: 0.15, dricker: 1, tal: 1, mod: 0.3, tam: 1, ull: 2, unge: 'ett lamm', lev: 'levfar', spark: 0.2 },
@@ -49,6 +53,8 @@ export const TAMDJUR = {
   // grisen (steg 10.10.13): kultingen fångas i buren och går lös i byn; ägaren ger den rester från slakten och skörden, och rötter när de inte räcker. Inga ungar
   gris: { namn: 'Gris', ord: ['en', 'gris', 'grisar', 'grisen'], foder: ['slaktrens', 'vaxtrest', 'rotter'], liv: 10, vuxen: 1, varde: 30, ikon: 'vildsvin', ater: 1, pals: 0.8, dricker: 1, tal: 1, mod: 0.6, tam: 0.7, ute: true, fangas: 'kulting', spark: 0.5 },
   hast: { namn: 'Häst', ord: ['en', 'häst', 'hästar', 'hästen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 20, vuxen: 3, varde: 80, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 0.9, mod: 0.4, tam: 0.8, unge: 'ett föl', lev: 'levhast', styrka: 3, snabb: 1, rids: true, spark: 1.2 },
+  // hönan (steg 9.8.10 och 16.3.60): köps av handlaren, går lös i byn, letar mat själv, dricker så lite att det inte räknas och värper ägg. Inga kycklingar
+  hona: { namn: 'Höna', ord: ['en', 'höna', 'hönor', 'hönan'], foder: [], liv: 6, vuxen: 0.5, varde: 4, ikon: 'fagel', ater: 0, pals: 0.5, dricker: 0, tal: 0.8, mod: 0.2, tam: 1, ute: true, kon: 'hona', lev: 'levhons', sjalv: true, varper: 'agg', flock: 20, skygg: 1.5 },
 } as const satisfies Record<string, TamArt>;
 export type TamArtId = keyof typeof TAMDJUR;
 export const TAM_LIST = Object.keys(TAMDJUR) as TamArtId[];
@@ -56,7 +62,7 @@ export const tamArt = (a: TamArtId): TamArt => TAMDJUR[a];
 
 // ett tamdjur. hunger 0–1 (1 = svälter), svalt = timmar det svultit, agare = personen som äger det (ingen = byn), matad = hur
 // mycket var och en matat det (hunden byter till den som matat mest, steg 9.8.3)
-export interface Tamdjur { ute?: number; id: number; art: TamArtId; born: number; hunger: number; svalt?: number; agare?: number; x: number; y: number; matad?: Record<number, number>; lojal?: number; hage?: number; dog?: number; ull?: number; mjolk?: number; mjolkRest?: number; bistick?: { n: number; g: number }; torst?: number; torstTim?: number; fahus?: number; kyla?: number; hona?: boolean; mal?: { x: number; y: number; i?: number; slag?: 'buske' | 'trad' | 'gras' } } // mal: rutan betesdjuret går till i betesFart, och med slag betesrutan det äter på när det kommit fram (steg 16.1.163) // torst = 0 när djuret druckit, 1 när det vill dricka igen, och torstTim = timmar utan vatten sedan dess (steg 10.10.31); hona: könet, satt när djuret kommer till byn (steg 9.9.3); äldre djur efter id, // fahus = huset djuret står i under istiden, kyla = timmar ute i istiden (steg 9.8.9)
+export interface Tamdjur { agg?: number; ute?: number; id: number; art: TamArtId; born: number; hunger: number; svalt?: number; agare?: number; x: number; y: number; matad?: Record<number, number>; lojal?: number; hage?: number; dog?: number; ull?: number; mjolk?: number; mjolkRest?: number; bistick?: { n: number; g: number }; torst?: number; torstTim?: number; fahus?: number; kyla?: number; hona?: boolean; mal?: { x: number; y: number; i?: number; slag?: 'buske' | 'trad' | 'gras' } } // mal: rutan betesdjuret går till i betesFart, och med slag betesrutan det äter på när det kommit fram (steg 16.1.163) // torst = 0 när djuret druckit, 1 när det vill dricka igen, och torstTim = timmar utan vatten sedan dess (steg 10.10.31); hona: könet, satt när djuret kommer till byn (steg 9.9.3); äldre djur efter id, // fahus = huset djuret står i under istiden, kyla = timmar ute i istiden (steg 9.8.9)
 export const TAM_ID0 = 900_000_000; // tamdjurens id ligger över alla vilda djurs (djur.ts)
 
 export const TAM = balans('tamdjur', {
@@ -82,7 +88,7 @@ export function tamEg(d: Pick<Tamdjur, 'art'> & { id?: number }): Egenskaper {
 }
 export const tamdjurOf = (s: State) => (s.tamdjur ??= []).filter(d => d.dog === undefined && d.ute === undefined); // ute: med ett sällskap på resa (steg 11.5.5, resa.ts)
 export const tamAlder = (s: State, d: Tamdjur) => (s.now - d.born) / DAY;
-export const arHona = (d: Tamdjur) => { const k = tamArt(d.art).kon; return k ? k === 'hona' : d.hona ?? d.id % 2 === 0; }; // artens fasta kön (steg 15.1.203); äldre sparfiler: varannan efter id
+export const arHona = (d: Tamdjur) => { const k = tamArt(d.art).kon; return k ? k !== 'hane' : d.hona ?? d.id % 2 === 0; }; // artens fasta kön (steg 15.1.203); äldre sparfiler: varannan efter id
 export const tamNamn = (d: Tamdjur) => tamArt(d.art).namn;
 // ett nytt djur av arten, fött nu (eller born), ägt av agare
 export function nyttTamdjur(s: State, art: TamArtId, x: number, y: number, agare?: number, born = s.now): Tamdjur {
@@ -90,7 +96,7 @@ export function nyttTamdjur(s: State, art: TamArtId, x: number, y: number, agare
   // slumpas ur byn och id:t (steg 10.2.42), utan att dra ur någon slumpföljd
   const l = (s.tamdjur ??= []), id = TAM_ID0 + Math.max(s.nextTam ?? 0, l.reduce((m, d) => Math.max(m, d.id - TAM_ID0 + 1), 0));
   s.nextTam = id - TAM_ID0 + 1;
-  const kon = tamArt(art).kon, d: Tamdjur = { id, art, born, hunger: 0, x, y, agare, hona: kon ? kon === 'hona' : hash3(s.seed, id, 0x7a6d) < 0.5 }; // en art med fast kön (oxen, steg 15.1.203)
+  const kon = tamArt(art).kon, d: Tamdjur = { id, art, born, hunger: 0, x, y, agare, hona: kon ? kon !== 'hane' : hash3(s.seed, id, 0x7a6d) < 0.5 }; // en art med fast kön (oxen, steg 15.1.203)
   l.push(d); count(s, `tam_${art}`);
   if (forstaGang(s, 'forstaTamdjur')) { // byns första tamdjur: krönikan (steg 12.1.135) och notisen (steg 12.1.137)
     const a = tamArt(art), q = agare !== undefined ? byId(s, agare) : undefined;
@@ -124,11 +130,15 @@ export const dorAvAlderTim = (a: TamArt) => 1 / (a.liv * 0.4 * 24);
 export function stepTamdjur(s: State, dt = 3600) {
   const tim = dt / 3600;
   for (const d of tamdjurOf(s)) {
-    d.hunger = Math.min(1, d.hunger + TAM.hungerTim * tamArt(d.art).ater * tim);
-    d.svalt = d.hunger >= 1 ? (d.svalt ?? 0) + tim : 0;
-    if (d.svalt >= TAM.svaltTim * tamEg(d).talighet) { tamDor(s, d, 'svalt'); continue; } // det tåliga djuret tål svälten längre (steg 10.10.29)
-    const a = tamArt(d.art), alder = tamAlder(s, d);
+    const a = tamArt(d.art);
+    if (!a.sjalv) { // det djur som letar mat själv blir inte hungrigt (hönan, steg 16.3.60)
+      d.hunger = Math.min(1, d.hunger + TAM.hungerTim * a.ater * tim);
+      d.svalt = d.hunger >= 1 ? (d.svalt ?? 0) + tim : 0;
+      if (d.svalt >= TAM.svaltTim * tamEg(d).talighet) { tamDor(s, d, 'svalt'); continue; } // det tåliga djuret tål svälten längre (steg 10.10.29)
+    }
+    const alder = tamAlder(s, d);
     if (alder > a.liv * GAMMAL_FRAN && chansPer(s, dorAvAlderTim(a), 3600, dt, 'tamdjur')) { tamDor(s, d, 'alder'); continue; }
+    if (a.varper) varpa(s, d, a.varper, dt); // hönan värper (steg 16.3.60)
     if (d.art === 'hund') stepHund(s, d, tim);
   }
 }

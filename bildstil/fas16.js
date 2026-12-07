@@ -602,3 +602,22 @@
     { text: 'Fotspår: trampade spår i leran, och små pölar.', w: W, h: H, rita: lerSpar },
   ] });
 })();
+
+// fas 16: hönan som ett eget djur (steg 16.3.60). Förut var hönsen en flock, och bilden hade två höns. Nu är varje höna ett tamdjur
+// som går för sig, så bilden blir en höna: de två hönorna ur Björns bild var för sig (den ljusa och den bruna), utan gräset, från
+// sidan åt båda hållen. Överst i dag (två höns i en bild), nederst efter steget, fyra hönor på gräset
+(() => {
+  const { gras } = window.F7;
+  const hel = IKONER.PIX.kb_hons, pal = IKONER.PAL.kb_hons || {};
+  if (!hel) return;
+  const DELAR = [[0, 12, 2, 13, true], [12, 24, 0, 14, false]]; // kolumner och rader för den ljusa (tittar västerut) och den bruna (österut)
+  const hona = (v, mot) => { const [a, b, y0, y1, vast] = DELAR[v], r = hel.slice(y0, y1).map(x => x.slice(a, b).replace(/[PXO]/g, '.')); return vast === (mot === 'vast') ? r : r.map(x => [...x].reverse().join('')); };
+  const ritaRader = (B, rader, x0, y0) => rader.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && pal[ch]) B.satt(x0 + x, y0 + y, B.P.fran(pal[ch])); }));
+  VAL.push({ id: 'f16_hona', namn: 'Hönan, en i varje bild', typ: 'janej', slag: [], vad: 'Steg 16.3.60: varje höna är ett eget djur som går för sig i byn, pickar, tar några steg och springer undan den som kommer nära. Bilden med två höns delas därför i två: den ljusa och den bruna hönan var för sig, utan gräset, från sidan åt båda hållen (framåt syns hon från sidan, bakåt västerut).', versioner: [
+    { text: 'Överst: i dag, två höns i en bild. Nederst: efter steget, den ljusa och den bruna hönan åt båda hållen.', w: 80, h: 48, rita: (B, P) => {
+      gras(B);
+      ritaRader(B, hel, 28, 2);
+      [[0, 'sida'], [0, 'vast'], [1, 'sida'], [1, 'vast']].forEach(([v, h], i) => ritaRader(B, hona(v, h), 4 + i * 19, 28));
+    } },
+  ] });
+})();

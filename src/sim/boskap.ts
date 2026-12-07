@@ -1,6 +1,6 @@
 import { gen, sinOrd } from './ord';
 // ---------- boskapen: får och getter (fas 9.8, Djuren i detalj) ----------
-// Fåren och getterna köps av handlaren som levande djur (varorna levfar och levget i HANDLARVAROR, handel.ts): när en sådan vara
+// Fåren, getterna och hönsen köps av handlaren som levande djur (varorna levfar, levget och levhons i HANDLARVAROR, handel.ts): när en sådan vara
 // ligger i byn blir den ett djur (tamdjur.ts) som ägs av den som köpte det och betar i hagen (hage.ts). På våren får en vuxen
 // tacka eller get ett lamm eller en killing om det finns en vuxen hane av samma art i byn och hon inte är hungrig, tills byn har
 // BOSKAP.flock av arten. Fåren ger ull: den växer ut på ett par dygn (år i spelet) och klipps med kniven (handlingen klippa).
@@ -25,7 +25,6 @@ import { kanGoras } from './stationer';
 import { DAY, HOUR, Person, State } from './typer';
 import { HOST, iIstiden, isLight, kalender, VAR } from './tid';
 import { VINTER, hoAv, hoRacker } from './slatter';
-import { HONS, honsOf } from './hons';
 import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from './hage';
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
@@ -46,25 +45,24 @@ export const BOSKAP = balans('boskap', {
 export const LEVANDE: Record<string, TamArtId> = Object.fromEntries((Object.keys(TAMDJUR) as TamArtId[]).filter(id => tamArt(id).lev).map(id => [tamArt(id).lev!, id]));
 // de levande bytena ur fällorna, och arten de blir (kultingen ur buren blir en ung gris, steg 10.10.13)
 export const FANGADE: Record<string, TamArtId> = Object.fromEntries((Object.keys(TAMDJUR) as TamArtId[]).filter(id => tamArt(id).fangas).map(id => [tamArt(id).fangas!, id]));
-// levande djur byts som allt annat (steg 15.1.143): så många av den levande varan k som byn har, i förrådet och som djur (hönsen i flocken)
+// levande djur byts som allt annat (steg 15.1.143): så många av den levande varan k som byn har, i förrådet och som djur
 export function levAntal(s: State, k: string) {
-  if (k === 'levhons') return amountOf(s, k) + (honsOf(s)?.n ?? 0);
   const art = LEVANDE[k];
   return amountOf(s, k) + (art ? tamdjurOf(s).filter(d => d.art === art).length : 0);
 }
-export const arLevande = (k: string) => k === 'levhons' || LEVANDE[k] !== undefined;
+export const arLevande = (k: string) => LEVANDE[k] !== undefined;
 // så många djur av arten byn vill ha: ett av varje art handlaren säljer, och paret av en art som får ungar när en hage står klar
-// och höet räcker till vintern också för det nya djuret. Hönsen är en flock, högst HONS.max
-export function djurMal(s: State, art: TamArtId | 'hons') {
-  if (art === 'hons') return HONS.max;
+// och höet räcker till vintern också för det nya djuret. En art som går i flock (flock på raden, hönan) vill byn ha så många av
+export function djurMal(s: State, art: TamArtId) {
   const a = tamArt(art);
   if (!a.lev) return 0;
+  if (a.flock) return a.flock;
   const hage = !a.bete || hagarOf(s).some(h => hageHel(s, h));
   return a.unge && hage && hoAv(s) >= (betesTal(s) + a.ater) * VINTER.hoPerDjur ? 2 : 1;
 }
 // samma tre steg som för allt annat (bynBehov i behov.ts): under behover saknar byn varan, under buf vill den ha fler. Djuren byn vill ha
-// saknas tills de finns; hönsen saknas tills byn har en flock och är värda sitt grundvärde tills flocken är full
-export const levMal = (s: State, k: string) => k === 'levhons' ? { behover: 1, buf: djurMal(s, 'hons') } : (m => ({ behover: m, buf: m }))(djurMal(s, LEVANDE[k]));
+// saknas tills de finns; en art som går i flock (hönsen) saknas tills byn har ett djur av den och är värd sitt grundvärde tills flocken är full
+export const levMal = (s: State, k: string) => (m => ({ behover: tamArt(LEVANDE[k]).flock ? Math.min(1, m) : m, buf: m }))(djurMal(s, LEVANDE[k]));
 // byn vill ha betesdjur (hagen märks ut innan de kommer, steg 15.1.143)
 export const villBetesdjur = (s: State) => (Object.keys(TAMDJUR) as TamArtId[]).some(a => tamArt(a).bete && djurMal(s, a) > 0);
 // det djuret av den levande varan k ger som en person kan sakna (steg 15.1.164): ullen. Mjölken är byns i krukorna (steg 15.2.9)
