@@ -59,16 +59,22 @@ En hjälpare följde kedjorna, och jag kontrollerade de viktigaste fynden.
 
 ## Stegen
 
-Stegen 16.3.54–16.3.60 ligger sist i 16.3. Ingen av dem gör att facklor eller kläder går före något annat; de gör det lättare att få tag på dem.
+Stegen 16.3.54–16.3.59 ligger sist i 16.3. Ingen av dem gör att facklor eller kläder går före något annat; de gör det lättare att få tag på dem.
 
 - 16.3.54: nävern täljs som ett eget arbete.
 - 16.3.55: tekniken Fackla kommer när det finns ved och en kniv eller yxa.
 - 16.3.56: den uppsatta facklan tänds bara i mörker.
 - 16.3.57: förrådsmålet för facklor räknas ur det som saknats.
 - 16.3.58: skinnet som är på väg räknas i skinn.
-- 16.3.59: viltet slaktas innan det äts.
-- 16.3.60: ett plagg som sys för byns brist blir byns.
+- 16.3.59: mat som kan förädlas äts inte som den är (gäller allt i DJUR, inte bara viltet).
 
 **Utanför stegen:**
 - De nya byarna var små i båda versionerna (1–12 invånare efter 30 dygn). Det är fasens Balans.
 - Tekniken Skinnkläder kräver skinn i förrådet. Det är den gamla frågan B.77 (b72i), som ännu inte är besvarad.
+
+
+## Ändrat 7 december
+
+- 16.3.60 (plaggen som sys för byns brist blir byns) togs bort efter Björns besked. Det var en egen regel för en sorts saker och gick emot Samma regler för alla saker.
+- 16.3.59 skrevs om så att den gäller allt i DJUR och inte bara viltet.
+- Fyndet om lån mellan ovänner står kvar som en iakttagelse, utan steg.

@@ -53,4 +53,5 @@ Ett steg skrivs först när både koden (senaste `fasb`) och designdokumentet ä
 - Mål som går att mäta (kommando och gräns) och ett scenario som prövar verkan. Är ett balanstal osäkert: "högst tre försök, och talet som blev skrivs i steget".
 - Saknas något i avsnittet som steget pekar på, fylls avsnittet i först, så att "Läs:" leder till det som gäller.
 - Är det oklart vad Björn menar, frågas han innan steget skrivs. Programmeraren ska inte behöva gissa.
+- Ingen egen regel för en sorts saker (Björn, 2026-12-07): ett förslag får aldrig ge en sak, ett plagg eller en grupp en egen väg som de andra sakerna inte har (eget ägande, eget lån, egen poäng). Lösningen är en rad i ett register som systemet redan läser, eller en ändring som gäller alla saker lika. Pröva varje steg mot CLAUDE.md (Samma regler för alla saker, Kärnan) innan det skrivs in; 16.3.60 om plaggen som blir byns togs bort av det skälet.
 - Var nya steg läggs (Björn, 2026-12-06): sist i det system som programmeras nu, aldrig i ett system där senare steg redan är byggda. Kolla först vilka steg som är byggda (git log på varld) och vilket som är det sista steget i det systemet i Färdplanen.
