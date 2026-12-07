@@ -329,13 +329,16 @@ function queue(limit, mode = S.mode, helaKon){ // helaKon: räkna hela kön, ock
 /* ---------- Inmatningskommandon ---------- */
 function load(k){
   const prevSel = S.sel;
-  S.cur = k; S.hojd = null; S.forvalNote = "";
+  S.cur = k; S.hojd = null; S.forvalNote = ""; S.varOsaker = false; S.osakerVald = false;
   if (!k){ S.sel = []; S.text = ""; S.osaker = false; }
   else {
     const r = rec(k), [id, ser] = splitKey(k);
     // Osäker gäller det besök då den sattes: en artikel som var osäker från en tidigare omgång börjar utan markering,
-    // så att den försvinner när artikeln sparas igen. Artiklar som gåtts igenom i den här omgången behåller den.
-    if (r){ S.sel = clone(r.platser || []); S.osaker = !!r.osaker && S.handled.has(k); S.text = r.text || ""; if (r.osaker && !S.osaker) S.forvalNote = "Var osäker: sparas utan osäker om du inte väljer Osäker igen"; }
+    // och markeringen försvinner när du väljer något (ändrar platserna eller Sorteras ej). Enter utan val behåller den,
+    // och artiklar som gåtts igenom i den här omgången behåller den också.
+    if (r){ S.sel = clone(r.platser || []); S.osaker = !!r.osaker && S.handled.has(k); S.text = r.text || "";
+      S.varOsaker = !!r.osaker && !S.osaker; S.selVidLoad = JSON.stringify(S.sel);
+      if (S.varOsaker) S.forvalNote = "Var osäker: välj plats eller Sorteras ej för att ta bort markeringen"; }
     else if (ser != null && S.gg[id] && (S.gg[id].platser || []).length){ S.sel = clone(S.gg[id].platser); S.osaker = false; S.text = ""; S.forvalNote = "Förval: artikelns plats"; }
     else { S.sel = []; S.osaker = false; S.text = ""; }
   }
@@ -381,7 +384,8 @@ function cmdSpara(status){
   const k = S.cur; if (!k) return;
   const [id] = splitKey(k);
   const st = status || ((S.sel.length || viaCase(id).length) ? "placerad" : "aterkom");
-  writeRec(k, {status:st, osaker:S.osaker, text:S.text, platser:clone(S.sel), andrad:nu()});
+  const behall = S.varOsaker && !S.osakerVald && !status && JSON.stringify(S.sel) === S.selVidLoad; // Enter utan val: osäker ligger kvar
+  writeRec(k, {status:st, osaker:S.osaker || behall, text:S.text, platser:clone(S.sel), andrad:nu()});
   logg(st, k, {platser:S.sel.length, osaker:S.osaker});
   if (S.sel.length) S.forra = clone(S.sel);
   S.handled.add(k);
@@ -397,7 +401,7 @@ function cmdBak(){
   load(S.nav[S.navPos]); render();
 }
 function cmdFram(){ if (S.navPos == null) return; S.navPos++; if (S.navPos >= S.nav.length) S.navPos = null; gotoCurrent(); }
-function cmdOsaker(){ if (!S.cur) return; S.osaker = !S.osaker; render(); }
+function cmdOsaker(){ if (!S.cur) return; S.osaker = !S.osaker; S.osakerVald = true; render(); }
 function cmdHojd(n){ S.hojd = S.hojd === n ? null : n; render(); }
 function cmdDela(){
   if (!S.cur) return;
