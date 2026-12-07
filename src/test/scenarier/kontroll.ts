@@ -121,6 +121,27 @@ function forradOvanforPortratten() {
   }
   return fall;
 }
+// värdet i en .kv-lista är vanlig text (steg 16.3.66): i rutan för en benflöjt (.panel.ruta, 300 punkter bred) har värdet
+// Görs av högst tre rader. Rutan ritas med spelets stilmall i en webbläsare, och raderna är värdets höjd delad med radhöjden
+export async function gorsAvRader(css = readFileSync(new URL('../../template.html', import.meta.url), 'utf8')) {
+  const s = createState(3, START); utanWebblasare(); setByn(s);
+  const p0 = living(s)[0], fl = SIM.newTing(s, 'benflojt', 0, p0.id); fl.hos = p0.id; ui.sak = `t:${fl.id}`;
+  const html = sakFlik.html!(), stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
+  const { chromium } = await import('playwright');
+  const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  try {
+    const pg = await b.newPage({ viewport: { width: 1400, height: 800 } });
+    await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body><div class="panel ruta" style="top:0;left:0"><div class="panelkropp">${html}</div></div></body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
+    await pg.evaluate('document.fonts && document.fonts.ready');
+    return await pg.evaluate(`(() => {
+      const dd = [...document.querySelectorAll('.kv dd')].find(d => /^Görs av/.test((d.textContent || '').trim()));
+      if (!dd) return { rader: 0, text: '' };
+      const lh = parseFloat(getComputedStyle(dd).lineHeight) || 21;
+      return { rader: Math.round(dd.getBoundingClientRect().height / lh), text: (dd.textContent || '').replace(/\\s+/g, ' ').trim() };
+    })()`) as { rader: number; text: string };
+  } finally { await b.close(); }
+}
 // Styre-fliken får plats (steg 12.1.26): varje rad i ledarlistan har lika många delar som listan har kolumner, så att ingen del
 // hamnar på en egen rad utanför rutan, ingen text i den klipps, och rutorna står i en kolumn på en smal skärm
 function styretFarPlats() {
@@ -140,7 +161,7 @@ function styretFarPlats() {
 SCENARIER['ui-ren'] = {
   lang: true,
   text: 'Gränssnittet ändrar inte byn: två likadana byar i takt, den ena läser som gränssnittet varannan halvtimme, och sparfilerna blir lika',
-  kor: () => {
+  kor: async () => {
     const a = createState(21, START), b = createState(21, START), DYGN = 3;
     let lika = -1, n = 0, andrat = 0;
     for (let i = 0; i < DYGN * 24 * 12; i++) {
@@ -158,8 +179,9 @@ SCENARIER['ui-ren'] = {
     const sa = serialize(a), sb = serialize(b);
     let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
     // ingen ruta eller flik visar kod (steg 12.1.12): varje station, hus, lager, fält, ting och person i en testby, och flikarna
-    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten();
+    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader();
     return [
+      [`värdet Görs av i rutan för en benflöjt står på ${gors.rader} rader, högst tre (steg 16.3.66): "${gors.text}"`, gors.rader >= 1 && gors.rader <= 3],
       [`förrådslistan slutar ovanför porträttraden med en lång lista (steg 16.3.63): ${forr.map(f => f.text).join('; ')}`, forr.length > 6 && forr.every(f => f.ok)],
       [`Styre-fliken får plats (steg 12.1.26): ledarlistan har ${st.kol} kolumner och raderna ${st.rader.join(', ') || 'inga'} delar${st.klipps ? ', texten klipps' : ''}; rutorna i en kolumn på en smal skärm: ${st.smal ? 'ja' : 'nej'}`, st.ledare && st.kol === 3 && st.rader.length > 0 && st.rader.every(n => n === st.kol) && !st.klipps && st.smal],
       [`ingen ruta eller flik visar en kodkommentar (${kod.n} rutor${kod.fel.length ? `; "//" i: ${kod.fel.slice(0, 6).join(', ')}` : ''})`, kod.n > 50 && !kod.fel.length],

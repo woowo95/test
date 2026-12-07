@@ -260,8 +260,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .rutbar { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .rutbar .bar { flex: 1; }
 .kv.smal { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; }
-.kv dd.helrad { grid-column: 1 / -1; display: block; }
-.kv dd.rader { display: block; } .kv dd.rader > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.kv dd.helrad { grid-column: 1 / -1; }
+.kv dd.rader > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .ruta.bred { grid-column: 1 / -1; }
 .kv.ensam { grid-template-columns: 1fr; justify-items: center; }
 .ruta .kv dd b { white-space: nowrap; }
@@ -424,9 +424,9 @@ h3 { font-family: var(--display); font-size: 16px; text-transform: uppercase; le
 .kv.lang { grid-template-columns: minmax(0, 1fr); gap: 0 10px; }
 .kv.lang dt { overflow-wrap: anywhere; }
 .kv.lang dd { margin-bottom: 6px; }
-.kv dd { margin: 0; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; } .kv dd img { vertical-align: middle; } /* värdet är vanlig text som bryts som en rad (steg 16.3.66) */
+.kv dd:has(> .bar, > .sbar) { display: flex; align-items: center; gap: 8px; } /* bara ett värde med en stapel är en flexrad */
 .kv dd .bar { flex: 1; max-width: 140px; }
-.kv.fam dd { display: block; }
 .kv.enrad { grid-template-columns: max-content minmax(0, 1fr); } .kv.enrad > dt { white-space: nowrap; } /* pilen, symbolen och namnet på en rad (steg 13.10.38) */
 .kv.stk { grid-template-columns: minmax(0, 1fr) max-content; } /* stackarna får panelens hela bredd och hållbarheten står längst till höger (steg 9.2.97) */
 .thoughts { margin-top: 8px; display: grid; gap: 3px; }
