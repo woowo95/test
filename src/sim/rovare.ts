@@ -276,7 +276,7 @@ export function gaMot(s: State, r: Person, mx: number, my: number, sek: number, 
     const nx = gr(r).path?.[1];
     if (!sist && nx !== undefined) { // bredvid de andra i gänget (steg 10.2.25): var och en går en egen linje vid sidan av vägen, om marken där går att gå på
       const ux = (nx % W) + 0.5 - wx, uy = Math.floor(nx / W) + 0.5 - wy, ul = Math.hypot(ux, uy) || 1, o = sidaOm(r), sx = wx - uy / ul * o, sy = wy + ux / ul * o; // vägens riktning, inte rövarens
-      if (farSta(s, sx, sy)) { wx = sx; wy = sy; }
+      if (farSta(s, sx, sy) && fritt(s, r.x!, r.y!, sx, sy) && fritt(s, sx, sy, wx + ux, wy + uy)) { wx = sx; wy = sy; } // och hen går rakt dit och därifrån till vägens nästa punkt på land, inte över ett hörn av vattnet
       // en punkt hen redan passerat, sett i vägens riktning, hoppas över om det är fritt till nästa: i vägens hörn ligger filens punkt
       // bakom den som går i filen, och hen ska inte gå tillbaka till den (steg B.20)
       if ((wx - r.x!) * ux + (wy - r.y!) * uy < 0 && fritt(s, r.x!, r.y!, wx + ux, wy + uy)) { gr(r).path!.shift(); continue; }
