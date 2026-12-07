@@ -121,25 +121,33 @@ function forradOvanforPortratten() {
   }
   return fall;
 }
-// en ruta (.panel.ruta, 300 punkter bred) ritas med spelets stilmall i en webbläsare, och värdet i .kv-listan som börjar
-// med texten mäts: raderna är värdets höjd delad med radhöjden
-async function kvRader(html: string, borjar: string, css: string) {
+// en ruta (.panel.ruta) ritas med spelets stilmall i en webbläsare så bred som fönstret är, och värdena i .kv-listan som
+// börjar med texterna mäts: raderna är värdets höjd delad med radhöjden (en rad i en lista, dd > div, mäts för sig).
+// Rutans bredd och luften bredvid den (fönstret minus runstenarna, --stenar, minus rutan) mäts också: placeraRuta i
+// ui/panel.ts lägger rutan med 8 punkter till vänster och 8 till runstenarna, så den ryms när luften är minst 16
+type Ritad = { bredd: number; luft: number; varden: { rader: number; text: string }[] };
+async function ritaRuta(html: string, borjar: string[], css: string, fonster = 1400): Promise<Ritad> {
   const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
   const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
   const { chromium } = await import('playwright');
   const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   try {
-    const pg = await b.newPage({ viewport: { width: 1400, height: 800 } });
+    const pg = await b.newPage({ viewport: { width: fonster, height: 800 } });
     await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body><div class="panel ruta" style="top:0;left:0"><div class="panelkropp">${html}</div></div></body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
     await pg.evaluate('document.fonts && document.fonts.ready');
     return await pg.evaluate(`(() => {
-      const dd = [...document.querySelectorAll('.kv dd')].find(d => (d.textContent || '').trim().startsWith(${JSON.stringify(borjar)}));
-      if (!dd) return { rader: 0, text: '' };
-      const lh = parseFloat(getComputedStyle(dd).lineHeight) || 21;
-      return { rader: Math.round(dd.getBoundingClientRect().height / lh), text: (dd.textContent || '').replace(/\\s+/g, ' ').trim() };
-    })()`) as { rader: number; text: string };
+      const ruta = document.querySelector('.panel.ruta'), stenar = parseFloat(getComputedStyle(document.body).getPropertyValue('--stenar')) || 0;
+      const varden = ${JSON.stringify(borjar)}.map(t => {
+        const el = [...document.querySelectorAll('.kv dd > div'), ...document.querySelectorAll('.kv dd')].find(d => (d.textContent || '').trim().startsWith(t));
+        if (!el) return { rader: 0, text: '' };
+        const lh = parseFloat(getComputedStyle(el).lineHeight) || 21;
+        return { rader: Math.round(el.getBoundingClientRect().height / lh), text: (el.textContent || '').replace(/\\s+/g, ' ').trim() };
+      });
+      return { bredd: ruta.offsetWidth, luft: innerWidth - stenar - ruta.getBoundingClientRect().right, varden };
+    })()`) as Ritad;
   } finally { await b.close(); }
 }
+const kvRader = async (html: string, borjar: string, css: string) => (await ritaRuta(html, [borjar], css)).varden[0];
 const MALLEN = () => readFileSync(new URL('../../template.html', import.meta.url), 'utf8');
 // värdet i en .kv-lista är vanlig text (steg 16.3.66): i rutan för en benflöjt har värdet Görs av högst tre rader
 export async function gorsAvRader(css = MALLEN()) {
@@ -154,6 +162,14 @@ export async function kuddeRader(css = MALLEN()) {
   const z0 = SIM.zonesOf(s)[0], st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', x: z0.x, y: z0.y, kvar: 0 };
   (s.stationer ??= []).push(st); SIM.touch(s); ui.stationId = st.id;
   return kvRader(stationFlik.html!(), 'Fjäderkudde', css);
+}
+// rutan från kartan är 360 punkter bred på datorn (steg 16.3.68): i rutan för en sten står Skaffas och Bygger på färre rader
+// än i en ruta på 300 punkter, och i mobilen (390 punkter) ryms rutan bredvid runstenarna
+export async function stenRutan(css = MALLEN()) {
+  const s = createState(3, START); utanWebblasare(); setByn(s);
+  const p0 = living(s)[0], tg = SIM.newTing(s, 'sten', 0, p0.id); tg.hos = p0.id; ui.sak = `t:${tg.id}`;
+  const html = sakFlik.html!(), varden = ['Hittas när man samlar', 'Bygger'];
+  return { dator: await ritaRuta(html, varden, css), smal: await ritaRuta(html, varden, css.replace(/(\.panel\.ruta \{[^}]*?)width: \d+px/, '$1width: 300px')), mobil: await ritaRuta(html, varden, css, 390) };
 }
 // Styre-fliken får plats (steg 12.1.26): varje rad i ledarlistan har lika många delar som listan har kolumner, så att ingen del
 // hamnar på en egen rad utanför rutan, ingen text i den klipps, och rutorna står i en kolumn på en smal skärm
@@ -202,6 +218,21 @@ SCENARIER['ui-ren'] = {
       [`gränssnittet läste ${n} gånger under ${DYGN} dygn (${DYGN} år i spelet), med ${living(a).length} invånare`, n > 100],
       [`läsningarna skrev inget i byn (${andrat} av ${n} gånger ändrades sparfilen)`, andrat === 0],
       [sa === sb ? 'sparfilerna är lika tecken för tecken' : `sparfilerna skiljer sig${lika > 0 ? ` redan efter ${lika} dygn` : ''}, första skillnaden: …${sa.slice(Math.max(0, d - 60), d + 40)}… mot …${sb.slice(Math.max(0, d - 60), d + 40)}…`, sa === sb],
+    ];
+  },
+};
+
+// rutan från kartan är 360 punkter bred på datorn (steg 16.3.68): långa värden bryts på färre rader, och i mobilen ryms rutan
+SCENARIER.rutbredd = {
+  text: 'Rutan från kartan är 360 punkter bred på datorn, så att långa värden i en sak inte bryts ord för ord, och ryms i mobilen',
+  kor: async () => {
+    const { dator, smal, mobil } = await stenRutan();
+    const rader = (r: Ritad) => r.varden.map(v => v.rader).join(' och ');
+    const farre = dator.varden.every((v, i) => v.rader > 0 && v.rader < smal.varden[i].rader);
+    return [
+      [`rutan är ${dator.bredd} punkter bred på datorn`, dator.bredd === 360],
+      [`i rutan för en sten står Skaffas och Bygger på ${rader(dator)} rader (${rader(smal)} i en ruta på 300 punkter): "${dator.varden.map(v => v.text).join('", "')}"`, farre && dator.varden.every(v => v.rader <= 4)],
+      [`i mobilen (390 punkter) är rutan ${mobil.bredd} punkter och har ${mobil.luft} punkter luft bredvid runstenarna, minst 16 för placeraRuta`, mobil.bredd < 360 && mobil.luft >= 16],
     ];
   },
 };
