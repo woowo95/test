@@ -852,6 +852,7 @@ SCENARIER.radmat = {
 
 SCENARIER.radrikedom = {
   text: 'Rikedom och styrka i raden (steg 11.3.3, rad.ts): rikedomen går mot teknikernas mål och sjunker i nöd, och styrkan går mot folket gånger andelen som kan slåss, mer med vapen och sköld och aldrig fler än folket',
+  env: { BALANS: 'utpost.chans=0' }, // ingen skickar folk till en utpost: målet följer folket, och en utpost som tar fem den sista timmen sänker målet innan rikedomen hunnit följa (utposterna prövas i utpost)
   kor: () => {
     const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
     const [fattig, rustad, nod] = vl.rader!.filter(r => SIM.lever(vl, r));

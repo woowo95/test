@@ -2459,7 +2459,7 @@ SCENARIER.rovartest = {
     const forlopp = (x: State, f: SIM.Rovarflock) => {
       const t0 = x.now, kant = f.x < 1 || f.y < 1 || f.x > SIM.W - 1 || f.y > SIM.H - 1;
       let rastUt = -1, vantMin = -1, anfall = -1;
-      korTills(x, () => !x.rovare || !!f.anfaller, 7200, () => { if (x.rovareFler?.length) { x.rovareFler = undefined; x.rovare = f; } /* bara scenariots gäng, inte det som världen skickar */ if (f.vantat && vantMin < 0) { rastUt = f.rast ? ut(x, f.rast) : -1; vantMin = (f.till - x.now) / MIN; } });
+      korTills(x, () => !x.rovare || !!f.anfaller, 7200, () => { if (x.rovareFler?.length) { x.rovareFler = undefined; x.rovare = f; } /* bara scenariots gäng, inte det som världen skickar */ if (f.rast && rastUt < 0) rastUt = ut(x, f.rast); /* när den väljs: byns område kan växa medan gänget går dit (en lagerplats som flyttas) */ if (f.vantat && vantMin < 0) vantMin = (f.till - x.now) / MIN; });
       if (f.anfaller) anfall = (x.now - t0) / SEC;
       return { kant, rastUt, vantMin, anfall };
     };
@@ -2506,9 +2506,9 @@ SCENARIER.rovartest = {
       [`byn är stor (${SIM.omrade(u).n} rutor i området)`, SIM.omrade(u).n > 200],
       [`testknappen: "${svar.text}"`, svar.ok && uf.test === true],
       [`gänget från testknappen kommer in från kartans kant, som ett vanligt gäng`, tf.kant && uf.test === true],
-      [`rastplatsen ligger ${tf.rastUt.toFixed(1)} rutor utanför byns område (minst ${ROVARE.lurUt}), och de väntar där ${tf.vantMin.toFixed(1)} minuter (ROVARE.testVanta ${ROVARE.testVanta})`, tf.rastUt >= ROVARE.lurUt - 1 && Math.abs(tf.vantMin - ROVARE.testVanta) < 0.01],
+      [`rastplatsen ligger ${tf.rastUt.toFixed(1)} rutor utanför byns område när den väljs (minst ${ROVARE.lurUt}), och de väntar där ${tf.vantMin.toFixed(1)} minuter (ROVARE.testVanta ${ROVARE.testVanta})`, tf.rastUt >= ROVARE.lurUt - 1 && Math.abs(tf.vantMin - ROVARE.testVanta) < 0.01],
       [`de går till anfall ${tf.anfall.toFixed(0)} sekunder efter att de kom in (vägen från kanten och en minuts väntan, i femminuterssteg: högst tjugo minuter)`, tf.anfall > 0 && tf.anfall <= 1200],
-      [`en vanlig flock går samma väg: in från kanten (${vv.kant ? 'ja' : 'nej'}), rastplatsen ${vv.rastUt.toFixed(1)} rutor utanför byns område`, vv.kant && vv.rastUt >= ROVARE.lurUt - 1],
+      [`en vanlig flock går samma väg: in från kanten (${vv.kant ? 'ja' : 'nej'}), rastplatsen ${vv.rastUt.toFixed(1)} rutor utanför byns område när den väljs`, vv.kant && vv.rastUt >= ROVARE.lurUt - 1],
       [`... men väntar ${vv.vantMin.toFixed(1)} minuter (ROVARE.lurMin ${ROVARE.lurMin[0]}–${ROVARE.lurMin[1]}), inte en`, vv.vantMin >= ROVARE.lurMin[0] - 0.01 && vv.vantMin <= ROVARE.lurMin[1] + 0.01],
       [`anfallsläget: flocken står ${fran.toFixed(1)} rutor från förrådet, inne i byns område`, !!ap && fran >= 6 && iByn],
       [`... den som står vid förrådet ser den och får larmet (${sag ? 'ja' : 'nej'})`, sag],
