@@ -32,6 +32,7 @@ import { VARLD } from './varldmark';
 import { vagMellan } from './vagval';
 import { matLage, matPerResenar, RESA, resBehov } from './resa';
 import { stat } from './folk';
+import { heltOrd } from './ord';
 
 type Part = { k: 's'; sl: Sallskap; rutor: Set<number> } | { k: 'f'; f: RadFard; rutor: Set<number> };
 const nyckel = (x: Part) => x.k === 's' ? `s${x.sl.id}` : `f${x.f.id}`;
@@ -104,7 +105,7 @@ function mote(s: State, vl: Varlden, sl: Sallskap, f: RadFard, t: number) {
     }
     if (fick) { sl.pack.silver = (sl.pack.silver ?? 0) + fick; if (r.syn) byHandelse(vl, 'handel', vl.huvud!, r.nr); count(s, 'resa sålde på vägen', salda); }
   }
-  dagbok(s, sl, 'vagmote', `Mötte folk från ${r.namn} på vägen${dit && dit.nr !== hem.nr ? ` till ${dit.namn}` : ''}${fick ? ` och sålde ${salda} saker för ${fick} silver` : ''}.`, t);
+  dagbok(s, sl, 'vagmote', `Mötte folk från ${r.namn} på vägen${dit && dit.nr !== hem.nr ? ` till ${dit.namn}` : ''}${fick ? ` och sålde ${salda === 1 ? 'en sak' : `${heltOrd(salda)} saker`} för ${heltOrd(fick, true)} silver` : ''}.`, t);
   count(s, 'resa möte');
   flyttMote(s, vl, sl, f, folk, t);
 }

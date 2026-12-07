@@ -13,6 +13,7 @@ import { fromByn } from './lager';
 import { BUDGET, BUDGET_LIST, BudgetDef, budgetLonKrok } from './budget';
 import { BYN } from './egendom';
 import { lonNu, skuldFor } from './dagsarbete';
+import { heltOrd } from './ord';
 
 export const LON = balans('lon', {
   skattFor: 100, // så mycket (grundvärde) byn tagit in i skatt innan någon kan komma på lönen
@@ -55,7 +56,7 @@ const DELAR: Record<string, BudgetDef> = {
       if (per < 1) return 0;
       let gav = 0;
       for (const p of vv) { const m = fromByn(s, k, per, p.id); count(s, 'medborgarlon', m); gav += m; }
-      if (gav >= 1) log(s, `Varje vuxen fick ${per} silver i medborgarlön ur byns förråd.`, 'world');
+      if (gav >= 1) log(s, `Varje vuxen fick ${heltOrd(per, true)} silver i medborgarlön ur byns förråd.`, 'world');
       return gav;
     },
     vill: (s, p) => fjardedel(0.25 + 0.5 * lutning(s, p)),

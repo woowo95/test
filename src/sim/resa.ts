@@ -94,7 +94,7 @@ import { GRODOR, rutorAv } from './odling';
 import { TORKA } from './torka';
 import { BYREL, byHandelse, gavaRel } from './byrel';
 import { kronika } from './historik';
-import { antal, han, hans, honom, horText, och, spelTid, stor, tal } from './ord';
+import { antal, han, heltOrd, hans, honom, horText, och, spelTid, stor, tal } from './ord';
 import { kronikaBer } from './berattelser';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -1832,7 +1832,7 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   if (sl.turne !== undefined) { // turnén (steg 11.8.18): den som uppträdde får en bedrift, och krönikan en rad
     const p = folk.find(x => x.id === sl.ledare);
     const r = slMal(s, sl);
-    if (p) { handelse(s, p, 'turne', undefined, r?.namn ?? 'grannbyn'); kronika(s, `${p.name} kom hem från en turné till ${r?.namn ?? 'grannbyn'}${sl.turne ? ` med ${sl.turne} silver i gåva` : ''}.`, 'grannar'); }
+    if (p) { handelse(s, p, 'turne', undefined, r?.namn ?? 'grannbyn'); kronika(s, `${p.name} kom hem från en turné till ${r?.namn ?? 'grannbyn'}${sl.turne ? ` med ${heltOrd(sl.turne, true)} silver i gåva` : ''}.`, 'grannar'); }
   }
   if (u) for (const p of folk) {
     if (u.hur === 'klart') { handelse(s, p, 'uppdrag', undefined, u.namn.toLowerCase()); tanke(p, 'klaradeUppdrag', t, { namn: u.namn.toLowerCase(), v: UPPDRAGTAL.glad, tid: UPPDRAGTAL.tanke * DAY }); }
