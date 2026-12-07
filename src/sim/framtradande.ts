@@ -29,7 +29,9 @@ import { ACTS } from './handlingar';
 // `framrapport`.
 import { antal, enEtt, goraUtan, honom, och, stor, tal } from './ord';
 import { ALDER, KROPP, ageOf, alive, byId, count, getRel, gjort, isSick, living, log, ova, relKey, stat } from './folk';
-import { budHindrar, kyrkFram } from './kyrka';
+import { budHindrar, kyrkErbjuder, kyrkFram } from './kyrka';
+import { personPart } from './behov';
+import { vardeAv } from './byte';
 import { FEST, festFram, festNu } from './kultlatt';
 import { avbryt } from './lager';
 import { INTRYCK, Intryck, IntryckTyp, asiktOm, beratta, intryckOm, kandVikt, paminn, scenVersion, handelse } from './rykten';
@@ -269,14 +271,18 @@ function bestallMinne(s: State, p: Person, b: Person, alt: number): Intryck | un
   return rnd(s, 'fram', b) * (w + alt) < w ? bast : undefined;
 }
 const personBud = (s: State, p: Person, e: Intryck) => ({ k: 'person' as Bud, amne: intryckAmne(s, p, e), om: e.om, omNamn: e.namn, ik: e.k as IntryckTyp | undefined });
-// ledaren beställer framträdandet av p (formen d bär ett budskap): ger saken, och budskapet blir en hyllning eller ett minne
-// om en annan person som ledaren har en stark åsikt om (steg 10.7.30)
-function bestall(s: State, p: Person, d: FramDef) {
+// ledarens erbjudande (steg 16.3.65): saken ledaren vill betala p med för ett framträdande (formen d bär ett budskap), utan att
+// något flyttas och utan logg, tanke eller statistik. Samma regel som Tävlingen: ledarens minst värda lediga sak (betalning)
+function ledarBud(s: State, p: Person, d: FramDef): { l: Person; t: Ting } | undefined {
   const l = ledareOf(s);
   if (!d.bud || !l || l === p || isSick(l, s.now) || getRel(s, p, l).op < FRAM.bestallOp) return undefined;
   if (rnd(s, 'fram', l) >= FRAM.bestall * (1 - legitimitet(s).v)) return undefined;
   const t = betalning(s, l);
-  if (!t) return undefined;
+  return t ? { l, t } : undefined;
+}
+// p har valt ledarens bud: saken flyttas, och budskapet blir en hyllning eller ett minne om en annan person som ledaren har en
+// stark åsikt om (steg 10.7.30)
+function bestall(s: State, p: Person, { l, t }: { l: Person; t: Ting }) {
   t.agare = p.id;
   const namn = (SAKER[t.k]?.namn ?? t.k).toLowerCase(), en = enEtt(t.k), r = getRel(s, p, l);
   r.op = clamp(r.op + FRAM.bestallTack, -100, 100);
@@ -361,7 +367,11 @@ export function framVal(s: State, p: Person): { act: 'upptrada'; why: string; du
   if (!former.length) return undefined;
   const d = former[Math.floor(rnd(s, 'fram', p) * former.length)], i = d.instrument ? instrumentFor(d, inst) : undefined;
   const start = s.now, borjar = start + FRAM.vanta * MIN, slut = borjar + (FRAM.minuter + rnd(s, 'fram', p) * FRAM.spann) * MIN;
-  const bud = bestall(s, p, d) ?? kyrkBud(s, p, d, budVal(s, p, d));
+  // erbjuder både ledaren och kyrkan betalning tar p det som är värt mest för hen själv, med samma mått som ett byte (vardeAv),
+  // och först då flyttas saken och följderna görs för det valda budet (steg 16.3.65)
+  const lb = ledarBud(s, p, d), kb = d.bud ? kyrkErbjuder(s, p) : undefined, P = lb && kb ? personPart(s, p) : undefined;
+  const ledarensVal = !!lb && (!kb || vardeAv({ k: lb.t.k, n: 1, t: lb.t }, P!, true) >= kb.n * vardeAv({ k: kb.k, n: kb.n }, P!, true));
+  const bud = ledarensVal ? bestall(s, p, lb!) : kyrkBud(s, p, d, budVal(s, p, d));
   const amne = bud?.amne ?? (d.id === 'forelasning' && lar ? larText(lar) : AMNE[d.amne](s, p));
   const fyll = (x: string) => x.replace('{namn}', p.name).replace('{hen}', p.sex === 'k' ? 'hon' : 'han').replace('{amne}', amne).replace('{inst}', i ? INSTRUMENT[i].ord : '');
   const text = fyll(d.text);

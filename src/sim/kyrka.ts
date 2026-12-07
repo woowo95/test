@@ -416,6 +416,11 @@ export function utgiftNu(s: State, tr: Tro): string | undefined {
 }
 // den troende p uppträder med ett budskap (steg 10.7.18): har tron lagt undan saker för ett framträdande får p dem som sin
 // egendom. Det som betalas är hela saker; finns de inte kvar betalas inget och beslutet glöms
+// kyrkans erbjudande till den troende p som ska uppträda (steg 16.3.65): det kyrkan lagt undan, när den har det kvar. Inget flyttas
+export function kyrkErbjuder(s: State, p: Person): { tro: Tro; k: string; n: number } | undefined {
+  const tr = troOf(s, p.tro), k = tr?.framPris;
+  return tr && k && kyrkansAv(s, tr, k) >= KYRKA.framPris ? { tro: tr, k, n: KYRKA.framPris } : undefined;
+}
 export function kyrkFram(s: State, p: Person): { tro: Tro; k: string; n: number } | undefined {
   const tr = troOf(s, p.tro), k = tr?.framPris;
   if (!tr || !k) return undefined;

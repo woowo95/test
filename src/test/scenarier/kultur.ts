@@ -703,6 +703,50 @@ SCENARIER.kyrkfram = {
     ];
   },
 };
+SCENARIER.framtradebud = {
+  lang: true,
+  text: 'Två bud på ett framträdande (steg 16.3.65): erbjuder både ledaren och kyrkan betalning tar den som uppträder det som är värt mest för hen själv, med samma mått som ett byte. Är kyrkans betalning värd mer uppträder hen för kyrkan, är ledarens sak värd mer för ledaren, och det andra budet ligger kvar orört',
+  kor: () => {
+    // u uppträder, l är ledaren och betalar med sin enda sak (lsak); med kyrka har kyrkan lagt undan två av ksak åt nästa troende
+    const forsok = (seed: number, lsak: string, ksak: string, kyrka: boolean) => {
+      const k = kvall(seed), u = k.v[1]!, l = k.v[2]!, kid = SIM.kyrkaId(1);
+      blixtTro(k.s, k.v[0]!, { sprid: 15, prast: 50, oppen: 50 });
+      const tr = k.s.tron![0]!;
+      for (const q of vuxna(k.s)) { q.tro = 1; q.troStyrka = 80; q.andlig = 90; }
+      setFood(k.s, 30); SIM.put(k.s, ksak, 5, { [kid]: 5 });
+      if (kyrka) tr.framPris = ksak;
+      k.s.styre = { ledare: l.id, historia: [], oppna: [] } as unknown as typeof k.s.styre;
+      for (const t of SIM.tingOf(k.s)) if (t.agare === l.id) t.agare = SIM.BYN;
+      const sak = SIM.newTing(k.s, lsak, 1, l.id);
+      SIM.getRel(k.s, u, l).op = 0;
+      const P = SIM.personPart(k.s, u), vL = SIM.vardeAv({ k: lsak, n: 1, t: sak }, P, true), vK = 2 * SIM.vardeAv({ k: ksak, n: 2 }, P, true);
+      const fore = SIM.ownsAmount(k.s, u, ksak);
+      if (!upptrad(k.s, u)) return undefined;
+      const f = k.s.fram!;
+      return { ledaren: f.betalt !== undefined && !f.kyrka, kyrkan: !!f.kyrka, sak: sak.agare === u.id, fick: SIM.ownsAmount(k.s, u, ksak) - fore, kvar: SIM.kyrkansAv(k.s, tr, ksak), lagt: tr.framPris, vL, vK, bud: f.bud };
+    };
+    // för varje kväll där ledaren erbjuder (utan kyrka betalar hen), prövas samma kväll med kyrkans bud
+    const prov = (lsak: string, ksak: string) => {
+      let n = 0, kyrkan = 0, ledaren = 0, orort = 0, vL = 0, vK = 0;
+      for (let i = 0; i < 40 && n < 6; i++) {
+        const utan = forsok(3 + i, lsak, ksak, false);
+        if (!utan?.ledaren) continue;
+        const med = forsok(3 + i, lsak, ksak, true);
+        if (!med) continue;
+        n++; vL = med.vL; vK = med.vK;
+        if (med.kyrkan && !med.sak && med.fick === 2) { kyrkan++; if (med.kvar === 3) orort++; }
+        if (med.ledaren && med.sak && med.fick === 0) { ledaren++; if (med.kvar === 5 && med.lagt === ksak) orort++; }
+      }
+      return { n, kyrkan, ledaren, orort, vL, vK };
+    };
+    const a = prov('kniv', 'jarn'), b = prov('jarnyxa', 'bar');
+    return [
+      [`kyrkans två järn (värda ${a.vK.toFixed(1)}) mot ledarens kniv (${a.vL.toFixed(1)}): ${a.kyrkan} av ${a.n} kvällar uppträdde hen för kyrkan, ${a.ledaren} för ledaren, och ledaren behöll kniven`, a.vK > a.vL && a.n >= 3 && a.kyrkan === a.n],
+      [`ledarens järnyxa (värd ${b.vL.toFixed(1)}) mot kyrkans två bär (${b.vK.toFixed(1)}): ${b.ledaren} av ${b.n} kvällar uppträdde hen för ledaren, ${b.kyrkan} för kyrkan`, b.vL > b.vK && b.n >= 3 && b.ledaren === b.n],
+      [`det bud som inte valdes låg kvar orört (${a.orort + b.orort} av ${a.n + b.n}): kyrkan har sina bär kvar och sparar dem åt nästa troende`, a.orort + b.orort === a.n + b.n],
+    ];
+  },
+};
 SCENARIER.skaldskap = {
   text: 'Skaldskapen (steg 4.3.2.5): färdigheten för att uppträda. Den börjar av berättandet, växer när man uppträder och när man berättar i samtalen, och gör framträdandet bättre och fler former möjliga',
   lang: true,
