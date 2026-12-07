@@ -300,7 +300,7 @@ function objName(oid){ if (!oid) return "fri punkt"; const o = S.obj[oid]; retur
 function placeText(p){
   const kod = lagerkod(p);
   let t = (kod ? kod + " · " : "") + (p.typ === "zon" ? "Zon" + (p.objektId ? " i " : "") : "") + (p.typ === "zon" && !p.objektId ? "" : objName(p.objektId));
-  if (p.hojd != null) t += " · plan " + p.hojd;
+  if (p.hojd != null) t += " · höjd " + HOJDBOKSTAV[p.hojd];
   if (p.antal) t += " · " + p.antal + " st";
   return t;
 }
@@ -691,7 +691,7 @@ function mkPoint(p, cls, tcls, label, dataSel){
   const ds = dataSel != null ? ` data-sel="${dataSel}"` : "";
   let h = `<circle class="${cls}"${ds} cx="${p.x}" cy="${p.y}" r="${R}"/><text class="${tcls}" x="${p.x}" y="${p.y}" font-size="${R * 1.05}"${upright(p.x, p.y)}>${esc(label)}</text>`;
   if (p.hojd != null){ const [dx, dy] = unrotV([R * 1.25, -R * 1.1]), hx = p.x + dx, hy = p.y + dy;
-    h += `<text class="${tcls}" x="${hx}" y="${hy}" font-size="${R * 0.95}" style="fill:var(--ink)"${upright(hx, hy)}>p${p.hojd}</text>`; }
+    h += `<text class="${tcls}" x="${hx}" y="${hy}" font-size="${R * 0.95}" style="fill:var(--ink)"${upright(hx, hy)}>${HOJDBOKSTAV[p.hojd]}</text>`; }
   return h;
 }
 function mkPlace(p, label, dataSel, via){
@@ -720,7 +720,7 @@ function renderMarks(){
   if (S.view === "hylla" && S.hplats) h += mkPlace(S.hplats, "•", null, false);
   $("#g-mk", svg).innerHTML = h;
   hbadge.hidden = S.hojd == null || S.view === "karta";
-  if (S.hojd != null) hbadge.textContent = "Plan " + S.hojd + " för nästa klick";
+  if (S.hojd != null) hbadge.textContent = "Höjd " + HOJDBOKSTAV[S.hojd] + " för nästa klick";
 }
 
 /* ---------- Kartredigering ---------- */
@@ -954,15 +954,15 @@ VIEWS.inmatning = {
         ${fv.length ? `<div class="forval">${fv.join("")}</div>` : ""}
         <div class="counters"><span>Läge <b>${esc(MODNAMN[S.mode])}${S.mode === "kategori" ? ": " + esc(S.kategori) : ""}</b></span><span>Klara <b>${c.placerad + c.viacase + c.sorteras_ej} / ${c.total}</b></span><span>Återkom <b>${c.aterkom}</b></span><span>Finns kvar? <b>${c.kontroll}</b></span><span>Kvar i läget <b>${S.navPos != null ? "bläddrar bakåt" : qAll.length}</b></span></div>`;
     }
-    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:10}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="${i === 0 ? "Plan 0 (golvet)" : "Plan " + i}">${i}</button>`).join("");
+    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
     $("#osakerBtn").classList.toggle("on", S.osaker);
     const vcl = k ? viaCase(splitKey(k)[0]) : [];
     $("#places").innerHTML = (vcl.map(v => `<li class="via"><span class="pin c">C</span><span>via case ${esc(S.art[v.caseId] ? S.art[v.caseId].namn : v.caseId)}<br><small class="muted">${esc(v.platser.map(placeText).join(", "))}</small></span><span class="muted" style="font-size:.8rem">${v.antal || 1} st</span></li>`).join("")) +
-      (S.sel.map((p, i) => `<li><span class="pin">${i + 1}</span><span>${esc(placeText({...p, hojd:null, antal:null}))}${p.typ === "zon" ? "" : `<br><small class="muted mono">${p.x}, ${p.y}</small>`}</span><span class="ctl">
-        <select data-ph="${i}" aria-label="Höjd"><option value="">–</option>${Array.from({length:10}, (_, n) => `<option value="${n}"${p.hojd === n ? " selected" : ""}>p${n}</option>`).join("")}</select>
+      (S.sel.map((p, i) => `<li><span class="pin">${i + 1}</span><span>${esc((lagerkod(p) ? lagerkod(p) + " · " : "") + placeText({...p, hojd:null, antal:null}).replace(/^\S+ · /, ""))}${p.typ === "zon" ? "" : `<br><small class="muted mono">${p.x}, ${p.y}</small>`}</span><span class="ctl">
+        <select data-ph="${i}" aria-label="Höjd"><option value="">–</option>${Array.from({length:6}, (_, n) => `<option value="${n}"${p.hojd === n ? " selected" : ""}>${HOJDBOKSTAV[n]}</option>`).join("")}</select>
         <input type="number" min="1" inputmode="numeric" data-pa="${i}" value="${p.antal || ""}" placeholder="st" aria-label="Antal">
         <button type="button" data-prm="${i}" aria-label="Ta bort plats">✕</button></span></li>`).join("")) ||
-      `<li class="muted" style="border:none;display:block">Klicka på kartan för en plats, dra för en zon. Ligger artikeln på flera hyllplan: välj siffra och klicka på samma ställe igen. Enter utan plats = Återkom.</li>`;
+      `<li class="muted" style="border:none;display:block">Klicka på kartan för en plats, dra för en zon. Ligger artikeln på flera höjder: välj bokstav (a–f) och klicka på samma ställe igen. Enter utan plats = Återkom.</li>`;
     const nq = queue(4).filter(x => x !== k).slice(0, 3);
     $("#nextq").innerHTML = S.navPos != null ? `<li class="muted">Du bläddrar bakåt. Framåt → går tillbaka.</li>` : (nq.map(x => `<li>${esc(keyName(x))}</li>`).join("") || `<li class="muted">Inga fler</li>`);
     $("#hist").innerHTML = S.nav.slice(-3).reverse().map(x => { const r = rec(x); return `<li>${esc(keyName(x))}<br><small class="muted">${r ? esc(r.status === "placerad" ? ((r.platser || []).map(placeText).join(", ") || "via case") : STATUSNAMN[r.status]) : ""}</small></li>`; }).join("") || `<li class="muted">Inget ännu</li>`;
@@ -1029,7 +1029,7 @@ VIEWS.hylla = {
     const p = S.hplats;
     $("#hpanel").innerHTML = p ? `<span class="lbl">Vald plats</span><div style="font-size:1.1rem;font-weight:600">${esc(placeText(p))}</div><div class="muted mono" style="font-size:.8rem">${p.typ === "zon" ? "zon" : p.x + ", " + p.y}</div><div class="row"><button type="button" data-act="hclear">Välj annan plats</button></div>`
       : `<span class="lbl">Vald plats</span><div class="muted">Klicka på kartan för att välja plats, eller dra för en zon. Välj höjd med siffra 0–9 före klicket.</div>`;
-    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:10}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}">${i}</button>`).join("");
+    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
     const ids = search(S.hSok, 25);
     const keys = []; for (const id of ids) for (const k of expand(id)) keys.push(k);
     $("#hres").innerHTML = !p ? `<li class="muted">Välj först en plats på kartan.</li>` : keys.slice(0, 30).map(k => { const [id] = splitKey(k); const st = processed(k) ? rec(k).status : artStatus(id);
@@ -1533,6 +1533,7 @@ document.addEventListener("keydown", e => {
   }
   if (v !== "inmatning" && v !== "hylla") return;
   if (/^[0-9]$/.test(e.key)){ e.preventDefault(); cmdHojd(+e.key); return; }
+  if (/^[a-f]$/.test(e.key)){ e.preventDefault(); cmdHojd(HOJDBOKSTAV.indexOf(e.key)); return; } // höjden som bokstav, a = golvet
   if (v !== "inmatning") return;
   const map = {Enter:() => cmdSpara(), " ":cmdSamma, Backspace:() => cmdSpara("sorteras_ej"), k:() => cmdSpara("kontroll"), K:() => cmdSpara("kontroll"), Escape:cmdAngra, ArrowLeft:cmdBak, ArrowRight:cmdFram};
   if (map[e.key]){ e.preventDefault(); map[e.key](); }
