@@ -2892,8 +2892,9 @@ SCENARIER.rovarbredvid = {
     SIM.skickaRovare(s, 4);
     const f = s.rovare!;
     let prov = 0, sammaRuta = 0, mitt = 0;
-    for (let i = 0; i < 20 && f.gor === 'kommer'; i++) {
-      step(s, 4);
+    // var annan sekund tills gänget är framme vid rastplatsen (den kan ligga en kort bit in från kartans kant)
+    for (let i = 0; i < 40 && f.gor === 'kommer'; i++) {
+      step(s, 2);
       const fo = SIM.rovarna(s, f), rutor = fo.map(r => Math.floor(r.x!) + ',' + Math.floor(r.y!));
       prov++; if (new Set(rutor).size < rutor.length) sammaRuta++;
       const mx = fo.reduce((a, r) => a + r.x!, 0) / fo.length, my = fo.reduce((a, r) => a + r.y!, 0) / fo.length;
