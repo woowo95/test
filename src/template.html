@@ -416,7 +416,7 @@ button.tnod.liten.ryk { cursor: pointer; width: 36px; height: 36px; }
 .status { font-weight: 500; font-size: 15px; margin: 2px 0; }
 .status .akt[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 h3 { font-family: var(--display); font-size: 16px; text-transform: uppercase; letter-spacing: 0; color: var(--muted); margin: 16px 0 6px; font-weight: 400; }
-.kv { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 4px 10px; margin: 0; align-items: center; }
+.kv { display: grid; grid-template-columns: fit-content(100px) minmax(0, 1fr); gap: 4px 10px; margin: 0; align-items: center; } /* etikettkolumnen är så bred som den längsta etiketten, högst 100 punkter (steg 16.3.67) */
 .kv dt { color: var(--muted); }
 /* styrets beskrivning (steg 9.2.72): högtidlig, som en lagtext */
 .lagtext { text-align: center; font-style: italic; margin: 4px 12px 10px; letter-spacing: 0.02em; }

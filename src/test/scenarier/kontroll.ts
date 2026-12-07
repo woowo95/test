@@ -121,12 +121,10 @@ function forradOvanforPortratten() {
   }
   return fall;
 }
-// värdet i en .kv-lista är vanlig text (steg 16.3.66): i rutan för en benflöjt (.panel.ruta, 300 punkter bred) har värdet
-// Görs av högst tre rader. Rutan ritas med spelets stilmall i en webbläsare, och raderna är värdets höjd delad med radhöjden
-export async function gorsAvRader(css = readFileSync(new URL('../../template.html', import.meta.url), 'utf8')) {
-  const s = createState(3, START); utanWebblasare(); setByn(s);
-  const p0 = living(s)[0], fl = SIM.newTing(s, 'benflojt', 0, p0.id); fl.hos = p0.id; ui.sak = `t:${fl.id}`;
-  const html = sakFlik.html!(), stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+// en ruta (.panel.ruta, 300 punkter bred) ritas med spelets stilmall i en webbläsare, och värdet i .kv-listan som börjar
+// med texten mäts: raderna är värdets höjd delad med radhöjden
+async function kvRader(html: string, borjar: string, css: string) {
+  const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
   const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
   const { chromium } = await import('playwright');
   const b = await chromium.launch(process.env.CLAUDE_CODE_REMOTE && fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
@@ -135,12 +133,27 @@ export async function gorsAvRader(css = readFileSync(new URL('../../template.htm
     await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body><div class="panel ruta" style="top:0;left:0"><div class="panelkropp">${html}</div></div></body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
     await pg.evaluate('document.fonts && document.fonts.ready');
     return await pg.evaluate(`(() => {
-      const dd = [...document.querySelectorAll('.kv dd')].find(d => /^Görs av/.test((d.textContent || '').trim()));
+      const dd = [...document.querySelectorAll('.kv dd')].find(d => (d.textContent || '').trim().startsWith(${JSON.stringify(borjar)}));
       if (!dd) return { rader: 0, text: '' };
       const lh = parseFloat(getComputedStyle(dd).lineHeight) || 21;
       return { rader: Math.round(dd.getBoundingClientRect().height / lh), text: (dd.textContent || '').replace(/\\s+/g, ' ').trim() };
     })()`) as { rader: number; text: string };
   } finally { await b.close(); }
+}
+const MALLEN = () => readFileSync(new URL('../../template.html', import.meta.url), 'utf8');
+// värdet i en .kv-lista är vanlig text (steg 16.3.66): i rutan för en benflöjt har värdet Görs av högst tre rader
+export async function gorsAvRader(css = MALLEN()) {
+  const s = createState(3, START); utanWebblasare(); setByn(s);
+  const p0 = living(s)[0], fl = SIM.newTing(s, 'benflojt', 0, p0.id); fl.hos = p0.id; ui.sak = `t:${fl.id}`;
+  return kvRader(sakFlik.html!(), 'Görs av', css);
+}
+// etikettkolumnen är så bred som den längsta etiketten, högst 100 punkter (steg 16.3.67): i rutan för en halmbädd, där
+// etiketten är tillbehörets symbol, står "Fjäderkudde, saknas" på en rad
+export async function kuddeRader(css = MALLEN()) {
+  const s = createState(3, START); utanWebblasare(); setByn(s);
+  const z0 = SIM.zonesOf(s)[0], st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', x: z0.x, y: z0.y, kvar: 0 };
+  (s.stationer ??= []).push(st); SIM.touch(s); ui.stationId = st.id;
+  return kvRader(stationFlik.html!(), 'Fjäderkudde', css);
 }
 // Styre-fliken får plats (steg 12.1.26): varje rad i ledarlistan har lika många delar som listan har kolumner, så att ingen del
 // hamnar på en egen rad utanför rutan, ingen text i den klipps, och rutorna står i en kolumn på en smal skärm
@@ -179,8 +192,9 @@ SCENARIER['ui-ren'] = {
     const sa = serialize(a), sb = serialize(b);
     let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
     // ingen ruta eller flik visar kod (steg 12.1.12): varje station, hus, lager, fält, ting och person i en testby, och flikarna
-    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader();
+    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader(), kudde = await kuddeRader();
     return [
+      [`i rutan för en halmbädd står "${kudde.text}" på ${kudde.rader} rad${kudde.rader === 1 ? '' : 'er'}, en rad (steg 16.3.67: etikettkolumnen är så bred som etiketten)`, kudde.rader === 1 && kudde.text === 'Fjäderkudde, saknas'],
       [`värdet Görs av i rutan för en benflöjt står på ${gors.rader} rader, högst tre (steg 16.3.66): "${gors.text}"`, gors.rader >= 1 && gors.rader <= 3],
       [`förrådslistan slutar ovanför porträttraden med en lång lista (steg 16.3.63): ${forr.map(f => f.text).join('; ')}`, forr.length > 6 && forr.every(f => f.ok)],
       [`Styre-fliken får plats (steg 12.1.26): ledarlistan har ${st.kol} kolumner och raderna ${st.rader.join(', ') || 'inga'} delar${st.klipps ? ', texten klipps' : ''}; rutorna i en kolumn på en smal skärm: ${st.smal ? 'ja' : 'nej'}`, st.ledare && st.kol === 3 && st.rader.length > 0 && st.rader.every(n => n === st.kol) && !st.klipps && st.smal],
