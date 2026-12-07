@@ -64,10 +64,8 @@ export function bybosLiv(b: State, r: VarldRad, p: Person): ForrLiv {
   // syskonen, partnern och barnen som bor i byn
   const mor = byId(b, p.mother);
   if (mor) for (const q of childrenOf(b, mor)) if (q.id !== p.id && q.born > p.born) liv.push({ ar: ar(p, q.born), k: 'syskon', text: `Fick ${q.sex === 'k' ? 'en lillasyster' : 'en lillebror'}, ${q.name}` });
-  const pa = byId(b, p.partner);
-  const rp = pa && b.rels[relKey(p.id, pa.id)];
-  if (pa && rp?.gift === undefined && rp?.par !== undefined) liv.push({ ar: ar(p, rp.par), k: 'par', text: `Blev tillsammans med ${pa.name}` }); // ett par som inte gift sig än (vacktrel.ts)
-  else if (pa) liv.push({ ar: ar(p, giftNar(b, p, pa)), k: 'gift', text: `Gifte sig med ${pa.name}` });
+  const pr = partnerRad(b, p);
+  if (pr) liv.push(pr);
   for (const c of childrenOf(b, p)) liv.push({ ar: ar(p, c.born), k: 'barn', text: `Fick ${c.sex === 'k' ? 'en dotter' : 'en son'}, ${c.name}` });
   // byns historik
   for (const h of vl?.kronika ?? []) {
@@ -78,7 +76,24 @@ export function bybosLiv(b: State, r: VarldRad, p: Person): ForrLiv {
   liv.sort((a, c) => a.ar - c.ar || +(c.k === 'fodd') - +(a.k === 'fodd'));
   return { familj, liv: liv.filter(l => l.ar <= A) };
 }
-// byggaren: alla som inte redan har ett liv (de fasta som sparats med hela personen har sitt)
+// partnern i byn i livet: när paret gifte sig, eller blev ett par som inte gift sig än (vacktrel.ts)
+function partnerRad(b: State, p: Person): LivRad | undefined {
+  const pa = byId(b, p.partner);
+  if (!pa) return undefined;
+  const rp = b.rels[relKey(p.id, pa.id)];
+  if (rp?.gift === undefined && rp?.par !== undefined) return { ar: ar(p, rp.par), k: 'par', text: `Blev tillsammans med ${pa.name}` };
+  return { ar: ar(p, giftNar(b, p, pa)), k: 'gift', text: `Gifte sig med ${pa.name}` };
+}
+// byggaren: alla som inte redan har ett liv. De fasta som sparats med hela personen har sitt, utan släkten (den finns i den
+// andra byn, vacktfasta.ts); blir de ett par i byn (byggRelationer) står partnern i deras liv som i den andras
 export function byggLiven(b: State, r: VarldRad) {
-  for (const p of b.people) if (!p.forr && ageOf(p, b.now) >= 0) p.forr = bybosLiv(b, r, p);
+  for (const p of b.people) {
+    if (ageOf(p, b.now) < 0) continue;
+    if (!p.forr) { p.forr = bybosLiv(b, r, p); continue; }
+    const pr = partnerRad(b, p);
+    if (pr && pr.ar <= Math.floor(ageOf(p, b.now)) && !p.forr.liv.some(l => l.k === 'gift' || l.k === 'par')) {
+      const liv = [...p.forr.liv, pr].sort((a, c) => a.ar - c.ar || +(c.k === 'fodd') - +(a.k === 'fodd'));
+      p.forr = { ...p.forr, liv };
+    }
+  }
 }
