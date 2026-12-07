@@ -432,7 +432,7 @@ export const STATIONER = {
     forsta: '{namn} byggde byns första träningsdocka. Där slår man med sitt vapen tills slagen sitter, och dockan slår inte tillbaka.',
   },
   bagmal: {
-    namn: 'Bågmål', ikon: 'bagmal', w: 1, h: 1, tek: ['docka'], kravTek: ['bage'], av: RECEPT.bagmal.av, min: RECEPT.bagmal.min, gor: ['trana'], trana: 'traff', rum: ['ovning'],
+    namn: 'Bågmål', ett: true, ikon: 'bagmal', w: 1, h: 1, tek: ['docka'], kravTek: ['bage'], av: RECEPT.bagmal.av, min: RECEPT.bagmal.min, gor: ['trana'], trana: 'traff', rum: ['ovning'],
     utkant: { till: STATION.slaktTill, avst: STATION.slaktAvst }, // i byns utkant, som slaktbänken, så att pilar som missar inte flyger in bland husen
     byggNamn: 'Sätter upp ett bågmål', bygger: 'Binder en kärve hö på en ställning av grenar.',
     forsta: '{namn} satte upp byns första bågmål i utkanten av byn. Där skjuter den som har en båge, och pilarna som missar går förlorade.',

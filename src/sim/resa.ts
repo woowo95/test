@@ -1749,7 +1749,7 @@ export function dagbok(s: State, sl: Sallskap, slag: DagbokId, text: string, t =
   horText('dagbok', text);
   sl.dagbok.push([t, text, slag]);
   if (sl.fardAv) return; // en färd från en annan by: ingen notis hemma (döden och rånet står i världens krönika, steg 15.1.87)
-  if ((DAGBOK[slag] as DagbokDef).stor) notis(s, 'resa', `${RESMAL[sl.skal].namn}, ${malNamn(s, sl)}: ${text}`, sl.medl, undefined, { resa: sl.id });
+  if ((DAGBOK[slag] as DagbokDef).stor) notis(s, 'resa', `${[RESMAL[sl.skal].namn, malNamn(s, sl)].filter(Boolean).join(', ')}: ${text}`, sl.medl, undefined, { resa: sl.id });
 }
 const malNamn = (s: State, sl: Sallskap) => s.varld?.platser?.find(p => p.nr === sl.mal)?.namn ?? '';
 // ---------- uppdraget på platsen (steg 11.8.7, Flera samhällen: Uppdragen i tal) ----------
