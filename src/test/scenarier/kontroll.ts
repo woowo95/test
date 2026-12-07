@@ -348,6 +348,48 @@ SCENARIER.tankevarden = {
   },
 };
 
+// listan över skador och brister i Hälsa (steg 16.3.75): fliken Hälsa ritas med spelets stilmall i webbläsaren, i mobilen
+// (390 punkter) och på datorn. En person med ett skärsår i högra armen, ett benbrott i vänstra benet och brist på fett
+// ("äter helst något fett"). Per rad mäts mitten (namnet och den lilla texten): hur bred den står mot sin fulla bredd
+// (max-content) och hur många rader namnet står på, och texten till höger (.gar): hur många rader den står på och hur
+// långt dess högerkant står från radens
+type SkadeRadMatt = { namn: string; gar: string; mitt: number; mittFull: number; namnRader: number; garRader: number; garLuft: number };
+export async function skadeRader(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(3)); utanWebblasare(); setByn(s);
+  const p = living(s).find(x => ageOf(x, s.now) >= SIM.UPPV.fran) ?? living(s)[0];
+  SIM.skada(s, p, 'armH', 'skarsar', 0.6, 'olycka', 'i testet');
+  SIM.skada(s, p, 'benV', 'benbrott', 0.5, 'olycka', 'i testet');
+  const n = SIM.naringOf(p); n.fett = 0; p.hunger = SIM.mattnad(n);
+  ui.selected = p.id; ui.personDel = 'halsa'; stangAllaHjalp();
+  const html = personFlik.html!();
+  const kod = `(() => [...document.querySelectorAll('.skador li')].map(li => {
+    const mitt = li.children[1], gar = li.querySelector('.gar'), lh = parseFloat(getComputedStyle(li).lineHeight) || 21;
+    const rn = document.createRange(); rn.selectNodeContents(mitt.firstChild); // namnet, utan den lilla texten under
+    const rg = document.createRange(); rg.selectNodeContents(gar);
+    const full = mitt.cloneNode(true); full.style.cssText = 'position:absolute;visibility:hidden;width:max-content'; li.appendChild(full);
+    const mittFull = full.getBoundingClientRect().width; full.remove();
+    return { namn: mitt.firstChild.textContent.trim(), gar: gar.textContent.trim(), mitt: mitt.getBoundingClientRect().width, mittFull,
+      namnRader: Math.round(rn.getBoundingClientRect().height / lh), garRader: Math.round(rg.getBoundingClientRect().height / lh),
+      garLuft: li.getBoundingClientRect().right - rg.getBoundingClientRect().right };
+  }))()`;
+  return { mobil: await iWebblasaren<SkadeRadMatt[]>(html, css, 390, kod), dator: await iWebblasaren<SkadeRadMatt[]>(html, css, 1400, kod) };
+}
+SCENARIER.skaderader = {
+  text: 'I listan över skador och brister i Hälsa får mitten sin fulla bredd, och texten till höger tar resten och bryts inom sig',
+  kor: async () => {
+    const { mobil, dator } = await skadeRader();
+    const visa = (rs: SkadeRadMatt[]) => rs.map(r => `"${r.namn}" ${Math.round(r.mitt)}/${Math.round(r.mittFull)} pt, ${r.namnRader} rad; "${r.gar}" ${r.garRader} rad, ${Math.round(r.garLuft)} pt luft`).join('; ');
+    const hel = (r: SkadeRadMatt) => r.mitt >= r.mittFull - 1 && r.namnRader === 1, fett = mobil.find(r => r.gar.includes('något fett'));
+    const kort = mobil.filter(r => r.namn.startsWith('Skärsår') || r.namn === 'Fryser lätt');
+    return [
+      [`på datorn har mitten sin fulla bredd och namnet en rad (mitt/full, rader; höger, rader, luft): ${visa(dator)}`, dator.length === 3 && dator.every(hel)],
+      [`i mobilen har skärsåret och bristen mitten i full bredd och namnet på en rad, och inget namn bryts på fler än två rader: ${visa(mobil)}`, mobil.length === 3 && kort.length === 2 && kort.every(hel) && mobil.every(r => r.namnRader <= 2)],
+      [`i mobilen bryts "${fett?.gar}" inom sig i stället för att trycka ihop mitten: ${fett ? `${fett.garRader} rader, mitten ${Math.round(fett.mitt)}/${Math.round(fett.mittFull)} pt` : 'raden saknas'}`, !!fett && fett.garRader >= 2 && hel(fett)],
+      [`texten till höger står mot radens högerkant, i mobilen och på datorn`, [...mobil, ...dator].every(r => r.garLuft < 1)],
+    ];
+  },
+};
+
 // raden under grafen i Byns tal (steg 16.3.74): fliken ritas med spelets stilmall i webbläsaren, i mobilen (390 punkter) och
 // på datorn. I den första grafens tidsrad (.grafaxlar: datumet, "tryck eller dra för värdet" och "nu") mäts varje dels överkant
 // och hur många rader den står på

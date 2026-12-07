@@ -71,3 +71,7 @@ Kvar röda, och varför:
 ## Steg 16.3.74 Raden under grafen i Byns tal bryts mellan delarna (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (Byns tal: datumet, tipset och "nu" under den första grafen, dator och mobil) på den senaste committen. För långa för molnet; scenariot `grafaxlar` är grönt.
+
+## Steg 16.3.75 Mitten i listan över skador och brister får sin fulla bredd (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (fliken Hälsa hos en med skador och en brist: namnen på en rad, texten till höger bryts, dator och mobil) på den senaste committen. För långa för molnet; scenariot `skaderader` är grönt.
