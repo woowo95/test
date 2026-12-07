@@ -10,11 +10,15 @@ Programmet körs som en Claude-artifact: https://claude.ai/artifact/TFC2rzdhv9fs
 | --- | --- | --- |
 | `artiklar` | `s0`–`s11` | `items`: artiklar per Rentman-ID (namn, mapp, grupp, typ, serienr, arCase, innehall, aktiv, borttagen, forstInlast, senastSedd). Uppdelat i 12 dokument efter hash av ID. |
 | `genomgang` | ett per Rentman-ID | status (`placerad` / `aterkom` / `sorteras_ej` / `kontroll` = "Finns kvar?"), osaker, text, platser, uppdelad, `enheter` per serienummer, andrad, shard |
-| `kartobjekt` | ett per objekt-ID (H1, S1, G1, P1, Z1 …) | typ, namn, farg, form (`rect` med x/y/w/h eller `poly` med punkter) |
+| `kartobjekt` | ett per objekt-ID (H1, S1, G1, P1, Z1 …) | typ, namn, farg, form (`rect` med x/y/w/h eller `poly` med punkter), fack (antal per sida), framsida (`n`/`s`/`o`/`v`, enkelsidiga hyllor), riggNamn |
 | `config` | `meta`, `prioritet`, `karta` | senaste import, prioriteringslistan (Rentman-ID i ordning), kartans djup och ID-räknare |
 | `logg` | ett per session | varje åtgärd med tid |
 
 En plats är `{typ: "punkt" | "zon", objektId, x, y | polygon, hojd, antal}` i kartans koordinatsystem (x 0–1000, y 0–kartans djup). Platser "via case" lagras inte. De räknas fram från casets egna platser, så de följer med när caset flyttas.
+
+## Lagerplatskoder
+
+Koderna följer Riktlinje för uppmärkning av lager och utrustning: rum + hyllsida – fack + höjd (`A2-1b`). Namnet på en hylla styr koderna: "A2 | A3" är en fristående hylla (västra eller norra sidan först), "A15 Sorteringssystem" en sida. Varje sida räknas medurs runt hyllan från sin gavel (fack 0), höjdsiffran blir en bokstav (0 = a). En zon vars namn börjar med en rumskod ("A Kunddel", "G1 Garage 1") ger koden för golvet i rummet. Koden räknas fram ur platsens koordinat, syns i listan över platser och i exporten, och exporten Skyltar listar alla rum, gavlar och fack.
 
 ## Import från Rentman
 

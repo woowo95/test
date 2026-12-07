@@ -130,6 +130,9 @@ svg .gridl{stroke:var(--grid);stroke-width:1;vector-effect:non-scaling-stroke}
 svg .obj{stroke-width:1.5;vector-effect:non-scaling-stroke;fill-opacity:.32}
 svg .obj.zon{fill-opacity:.14;stroke-dasharray:6 4}
 svg .obj.sel{stroke-width:3;fill-opacity:.5}
+svg .fackl{stroke:var(--ink);stroke-opacity:.35;stroke-width:1;vector-effect:non-scaling-stroke}
+svg .fackl.mitt{stroke-dasharray:3 3}
+svg .olabel.fackt{font-family:var(--f-mono);font-weight:500}
 svg .olabel.zl{text-anchor:start;fill:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 svg .olabel{fill:var(--ink);font-family:var(--f-body);font-weight:600;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 svg .empty{fill:var(--muted);font-family:var(--f-body);text-anchor:middle}
@@ -295,7 +298,8 @@ function objIdx(){
 function keyName(k){ const [id, ser] = splitKey(k); const a = S.art[id]; return (a ? a.namn : id) + (ser != null ? " · SN " + ser : ""); }
 function objName(oid){ if (!oid) return "fri punkt"; const o = S.obj[oid]; return o ? (o.namn ? o.namn + " (" + oid + ")" : TYPER[o.typ].namn + " " + oid) : "borttaget objekt " + oid; }
 function placeText(p){
-  let t = (p.typ === "zon" ? "Zon" + (p.objektId ? " i " : "") : "") + (p.typ === "zon" && !p.objektId ? "" : objName(p.objektId));
+  const kod = lagerkod(p);
+  let t = (kod ? kod + " · " : "") + (p.typ === "zon" ? "Zon" + (p.objektId ? " i " : "") : "") + (p.typ === "zon" && !p.objektId ? "" : objName(p.objektId));
   if (p.hojd != null) t += " · plan " + p.hojd;
   if (p.antal) t += " · " + p.antal + " st";
   return t;
@@ -454,6 +458,62 @@ function objsSorted(){ return Object.values(S.obj).sort((a, b) => (LAGER[a.typ] 
 function objectAt(p, allaTyper){ const os = objsSorted(); for (let i = os.length - 1; i >= 0; i--){ const o = os[i]; if ((allaTyper || !TYPER[o.typ].ejPlats) && inPoly(p, objPts(o))) return o; } return null; }
 function centroid(pts){ let x = 0, y = 0; for (const [a, b] of pts){ x += a; y += b; } return {x:x / pts.length, y:y / pts.length}; }
 
+/* ---------- Lagerplatskoder (Riktlinje för uppmärkning: rum + hyllsida – fack + höjd, t.ex. A2-1b) ---------- */
+// Namnet styr koderna: "A2 | A3" är en fristående hylla med två sidor, "A15 Sorteringssystem" en sida med en etikett.
+// Fristående hyllor: västra (eller norra) sidan får första koden. Varje sida räknas medurs runt hyllan och börjar
+// vid sin egen gavel (fack 0); facken 1, 2, 3 … följer längs sidan. Höjden är en bokstav nedifrån: plan 0 = a, 1 = b …
+const HOJDBOKSTAV = "abcdefghij";
+const KODRE = /^[A-ZÅÄÖ]{1,2}\d+$/;
+function objKoder(o){
+  if (!o || o.typ === "zon" || TYPER[o.typ].ejPlats) return [];
+  return (o.namn || "").split("|").map(t => t.trim().split(/\s+/)[0]).filter(t => KODRE.test(t)).slice(0, 2);
+}
+function rumKod(z){ const t = ((z && z.namn) || "").trim().split(/\s+/)[0]; return /^[A-ZÅÄÖ]{1,2}\d*$/.test(t) ? t : null; }
+const enhet = () => (S.karta.rigg && S.karta.rigg.skala) || 20; // kartenheter per meter
+const RIKTN = {n:[0, -1], s:[0, 1], o:[1, 0], v:[-1, 0]};
+function fackSidor(o){ // hyllans sidor med normal (utåt), gångriktning medurs och fackindelning
+  const koder = objKoder(o), pts = objPts(o); if (!koder.length || pts.length !== 4) return null;
+  const e0 = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]], e1 = [pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]];
+  const l0 = Math.hypot(...e0), l1 = Math.hypot(...e1), lang = l0 >= l1;
+  const L = lang ? l0 : l1, W = lang ? l1 : l0, ax = lang ? [e0[0] / l0, e0[1] / l0] : [e1[0] / l1, e1[1] / l1];
+  const c = centroid(pts), n1 = [-ax[1], ax[0]], n2 = [ax[1], -ax[0]];
+  const lodrat = Math.abs(ax[1]) >= Math.abs(ax[0]);
+  const forst = (a, b) => lodrat ? a[0] - b[0] : a[1] - b[1]; // västra sidan först, på liggande hyllor norra
+  let normaler;
+  if (koder.length === 2) normaler = forst(n1, n2) <= 0 ? [n1, n2] : [n2, n1];
+  else { const f = RIKTN[o.framsida] || framsidaAuto(o, c, n1, n2, W); normaler = [(n1[0] * f[0] + n1[1] * f[1]) >= (n2[0] * f[0] + n2[1] * f[1]) ? n1 : n2]; }
+  const F = Math.max(1, Math.round(+o.fack || 1));
+  return {c, L, W, F, sidor:koder.map((kod, i) => { const n = normaler[i]; return {kod, n, d:[-n[1], n[0]]}; })};
+}
+function framsidaAuto(o, c, n1, n2, W){ // enkelsidig hylla: framsidan är den sida där det finns golv att stå på
+  // Golv i samma rum som hyllan ger poäng; en annan hylla, ett skåp eller ett annat rum bakom väggen gör det inte.
+  const poang = n => { const q = {x:c.x + n[0] * (W / 2 + 0.6 * enhet()), y:c.y + n[1] * (W / 2 + 0.6 * enhet())};
+    let p = 0; for (const z of Object.values(S.obj)) if (z.id !== o.id && inPoly(q, objPts(z))) p += z.typ !== "zon" ? -2 : inPoly(c, objPts(z)) ? 2 : 0; return p; };
+  return poang(n1) >= poang(n2) ? n1 : n2;
+}
+function lagerkod(p){ // lagerplatskod för en plats (punkt eller zon), eller "" om platsen inte ligger i ett märkt rum
+  const c = p.typ === "zon" && p.polygon ? centroid(p.polygon) : p;
+  const o = p.objektId && S.obj[p.objektId] && S.obj[p.objektId].typ !== "zon" ? S.obj[p.objektId] : objectAt(c);
+  const g = o && fackSidor(o);
+  if (!g){ // golv i ett rum: rummets kod
+    for (const z of objsSorted().reverse()) if (z.typ === "zon" && rumKod(z) && inPoly(c, objPts(z))) return rumKod(z);
+    return "";
+  }
+  const v = [c.x - g.c.x, c.y - g.c.y];
+  const i = g.sidor.length === 2 && (v[0] * g.sidor[1].n[0] + v[1] * g.sidor[1].n[1]) > 0 ? 1 : 0, sida = g.sidor[i];
+  const t = v[0] * sida.d[0] + v[1] * sida.d[1] + g.L / 2, gav = Math.min(0.25 * enhet(), g.L * 0.1);
+  if (t < gav) return sida.kod + "-0";
+  if (t > g.L - gav && g.sidor.length === 2) return g.sidor[1 - i].kod + "-0";
+  const fack = Math.min(g.F, Math.floor(t / (g.L / g.F)) + 1);
+  return sida.kod + "-" + fack + (p.hojd != null ? HOJDBOKSTAV[p.hojd] || "" : "");
+}
+function allaKoder(){ // alla gavlar och fack, för skyltarna
+  const ut = [];
+  for (const o of objsSorted()){ const g = fackSidor(o); if (!g) continue;
+    for (const s of g.sidor){ ut.push([s.kod + "-0", "Gavel", o.namn, o.id]); for (let k = 1; k <= g.F; k++) ut.push([s.kod + "-" + k, "Fack", o.namn, o.id]); } }
+  return ut.sort((a, b) => coll.compare(a[0], b[0]));
+}
+
 const ptrs = new Map(); let gest = null, lpTimer = null;
 svg.addEventListener("pointerdown", e => {
   if (e.button === 2 && e.pointerType === "mouse") { /* högerklick panorerar */ }
@@ -538,7 +598,8 @@ function showTip(p, cx, cy){
   const inCase = [];
   for (const k of keys){ const [id] = splitKey(k); if (S.art[id] && S.art[id].arCase) for (const it of (S.art[id].innehall || [])) inCase.push(it.id); }
   const names = keys.map(keyName).sort(coll.compare);
-  let h = `<b>${esc(o.namn || TYPER[o.typ].namn)} <span class="mono muted">${esc(o.id)}</span></b>`;
+  const kod = lagerkod({typ:"punkt", x:p.x, y:p.y, hojd:S.hojd, objektId:null});
+  let h = `<b>${kod ? `<span class="mono">${esc(kod)}</span> · ` : ""}${esc(o.namn || TYPER[o.typ].namn)} <span class="mono muted">${esc(o.id)}</span></b>`;
   h += names.length ? `<ul>${names.slice(0, 14).map(n => `<li>${esc(n)}</li>`).join("")}</ul>${names.length > 14 ? `<span class="muted">+${names.length - 14} till</span>` : ""}` : `<span class="muted">Inga artiklar placerade här</span>`;
   if (inCase.length) h += `<div class="muted">+${inCase.length} artiklar via case</div>`;
   tip.innerHTML = h; tip.hidden = false;
@@ -558,7 +619,7 @@ function renderBg(){
   $("#g-bg", svg).innerHTML = g;
 }
 function renderObjs(){
-  let h = "";
+  let h = ""; const zonEtiketter = [];
   for (const o of objsSorted()){
     const sel = S.view === "karta" && S.edit.selId === o.id;
     const cls = `obj ${o.typ}${sel ? " sel" : ""}`, st = `fill:${esc(o.farg)};stroke:${esc(o.farg)}`;
@@ -570,8 +631,29 @@ function renderObjs(){
     const label = o.namn || o.id;
     if (o.typ === "zon"){ // zonens namn i övre vänstra hörnet (på skärmen), så det inte hamnar under hyllorna
       const fs = Math.max(5, Math.min(14, bh * 0.3, bw / Math.max(3, label.length) * 1.6));
-      const [x0, y0] = unrotV([Math.min(...xs) + fs * 0.4, Math.min(...ys) + fs * 0.85]);
+      let vx = Math.min(...xs) + fs * 0.4, vy = Math.min(...ys) + fs * 0.85;
+      while (zonEtiketter.some(q => Math.abs(q[0] - vx) < 40 && Math.abs(q[1] - vy) < q[2] * 1.1)) vy += fs * 1.2; // två zoner med samma hörn
+      zonEtiketter.push([vx, vy, fs]);
+      const [x0, y0] = unrotV([vx, vy]);
       h += `<text class="olabel zl" x="${x0}" y="${y0}" font-size="${fs}"${upright(x0, y0)}>${esc(label)}</text>`;
+      continue;
+    }
+    const g = fackSidor(o);
+    if (g){ // fackindelning: streck mellan facken och fackets kod längs varje sida
+      const ang = Math.atan2(g.sidor[0].d[1], g.sidor[0].d[0]) * 180 / Math.PI;
+      let av = ((ang + ROT) % 360 + 360) % 360; if (av > 90 && av <= 270) av -= 180; // texten ska stå rätt på skärmen
+      const d0 = g.sidor[0].d, n0 = g.sidor[0].n;
+      for (let k = 1; k < g.F; k++){ const t = -g.L / 2 + k * g.L / g.F, mx = g.c.x + d0[0] * t, my = g.c.y + d0[1] * t;
+        h += `<line class="fackl" x1="${mx + n0[0] * g.W / 2}" y1="${my + n0[1] * g.W / 2}" x2="${mx - n0[0] * g.W / 2}" y2="${my - n0[1] * g.W / 2}"/>`; }
+      if (g.sidor.length === 2) h += `<line class="fackl mitt" x1="${g.c.x - d0[0] * g.L / 2}" y1="${g.c.y - d0[1] * g.L / 2}" x2="${g.c.x + d0[0] * g.L / 2}" y2="${g.c.y + d0[1] * g.L / 2}"/>`;
+      const bredd = g.W / g.sidor.length, fl = g.L / g.F;
+      for (const s of g.sidor){
+        const off = g.sidor.length === 2 ? g.W / 4 : 0;
+        for (let k = 1; k <= g.F; k++){ const t = -g.L / 2 + (k - 0.5) * fl, lab = s.kod + "-" + k;
+          const x = g.c.x + s.d[0] * t + s.n[0] * off, y = g.c.y + s.d[1] * t + s.n[1] * off;
+          const fs = Math.max(3, Math.min(bredd * 0.5, fl / lab.length * 1.5, 16));
+          h += `<text class="olabel fackt" x="${x}" y="${y}" font-size="${fs}"${upright(x, y, av)}>${esc(lab)}</text>`; }
+      }
       continue;
     }
     const upp = bh > bw * 1.4, [la, lb] = upp ? [bh, bw] : [bw, bh]; // smala stående hyllor får texten längs hyllan
@@ -942,12 +1024,18 @@ function renderEditPanel(){
       <label for="o-farg">Färg</label><input type="color" id="o-farg" value="${esc(o.farg)}" style="min-height:36px">
       ${o.form === "poly" ? `<span>Form</span><span class="muted">Fri form, ${o.punkter.length} hörn</span>` : `<label for="o-x">X, Y</label><span class="row" style="flex-wrap:nowrap"><input type="number" id="o-x" value="${o.x}"><input type="number" id="o-y" value="${o.y}"></span>
       <label for="o-w">Bredd, djup</label><span class="row" style="flex-wrap:nowrap"><input type="number" id="o-w" value="${o.w}"><input type="number" id="o-h" value="${o.h}"></span>`}
+      ${objKoder(o).length ? `<span>Hyllsidor</span><span class="mono">${esc(objKoder(o).join(" | "))}</span>
+      <label for="o-fack">Fack per sida</label><span class="row" style="flex-wrap:nowrap"><input type="number" id="o-fack" min="1" max="30" value="${o.fack || 1}">${o.fackUppskattat ? `<span class="muted" style="font-size:.8rem">uppskattat, räkna på plats</span>` : ""}</span>
+      ${objKoder(o).length === 1 ? `<label for="o-fram">Framsida</label><select id="o-fram"><option value="">Räkna ut</option>${[["n", "Norr (upp)"], ["s", "Söder (ner)"], ["v", "Väster (vänster)"], ["o", "Öster (höger)"]].map(([k, t]) => `<option value="${k}"${o.framsida === k ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}` :
+      `<span>Hyllsidor</span><span class="muted" style="font-size:.85rem">Börja namnet med hyllsidans kod, t.ex. "A2 | A3" eller "A15 Sorteringssystem", så får hyllan fack och lagerplatskoder.</span>`}
       <span>Placeringar</span><span>${n}</span></div>
       <div class="row" style="margin-top:10px">${ed.confirmDel ? `<button type="button" class="danger" data-act="odel2">Ja, ta bort ${esc(o.id)}</button><button type="button" data-act="odelno">Avbryt</button>` : `<button type="button" class="danger" data-act="odel">Ta bort objekt</button>`}</div>
       ${ed.confirmDel && n ? `<p class="muted" style="font-size:.85rem">${n} placeringar pekar på objektet. De behåller sina koordinater och objekt-ID, men objektet syns inte längre på kartan.</p>` : ""}`;
   } else if (ed.tool === "valj") h += `<p class="muted" style="margin:0">Tryck på ett objekt för att flytta, ändra storlek eller döpa om det. Dra på tom yta för att panorera.</p>`;
   el.innerHTML = h;
   const bind = (sel, fn) => { const i = $(sel, el); if (i) i.addEventListener("change", () => { const ob = clone(S.obj[ed.selId]); fn(ob, i.value); saveObj(ob); render(); }); };
+  bind("#o-fack", (ob, v) => { ob.fack = Math.max(1, Math.min(30, Math.round(+v) || 1)); delete ob.fackUppskattat; });
+  bind("#o-fram", (ob, v) => { if (v) ob.framsida = v; else delete ob.framsida; });
   bind("#o-typ", (ob, v) => { ob.typ = v; }); bind("#o-namn", (ob, v) => { ob.namn = v.trim(); }); bind("#o-farg", (ob, v) => { ob.farg = v; });
   bind("#o-x", (ob, v) => { ob.x = +v || 0; }); bind("#o-y", (ob, v) => { ob.y = +v || 0; }); bind("#o-w", (ob, v) => { ob.w = Math.max(5, +v || 5); }); bind("#o-h", (ob, v) => { ob.h = Math.max(5, +v || 5); });
 }
@@ -1037,10 +1125,13 @@ function riggApply(){
     const geo = riggGeo(it, R.T), old = byRigg[it.riggId];
     if (old){
       const o = clone(old); for (const k of ["x", "y", "w", "h", "punkter"]) delete o[k];
-      Object.assign(o, geo); if (it.namn) o.namn = it.namn; if (it.farg) o.farg = it.farg;
+      Object.assign(o, geo); if (it.farg) o.farg = it.farg;
+      // Namn som döpts om här (t.ex. till hyllsidans kod) skrivs inte över; bara ett namn som är oförändrat sedan förra inläsningen följer med.
+      if (it.namn && (!old.namn || old.namn === (old.riggNamn ?? it.namn))) o.namn = it.namn;
+      o.riggNamn = it.namn;
       if (old.typ !== "zon") o.typ = it.typ; // byggnadens namn avgör hylla, skåp eller dörr
       saveObj(o);
-    } else saveObj({id:newObjId(it.typ), typ:it.typ, namn:it.namn, farg:it.farg || TYPER[it.typ].farg, riggId:it.riggId, skapad:nu(), ...geo});
+    } else saveObj({id:newObjId(it.typ), typ:it.typ, namn:it.namn, riggNamn:it.namn, farg:it.farg || TYPER[it.typ].farg, riggId:it.riggId, skapad:nu(), ...geo});
   }
   const kvar = [];
   for (const o of R.saknas){ if (placeCount(o.id)) kvar.push(o.id); else { delete S.obj[o.id]; write("kartobjekt/" + o.id, () => S.db.doc("kartobjekt/" + o.id).delete()); } }
@@ -1261,12 +1352,17 @@ function exportRows(kind){
   const m = M(), H = ["Rentman-ID", "Namn", "Mapp", "Grupp", "Serienummer"];
   const base = (id, ser) => { const a = S.art[id]; return [id, a.namn, a.mapp || "", a.grupp || "", ser ?? ""]; };
   const out = [];
+  if (kind === "skyltar"){
+    out.push(["Kod", "Sort", "Hylla", "Objekt-ID"]);
+    for (const z of objsSorted()) if (z.typ === "zon" && rumKod(z)) out.push([rumKod(z), "Rum (dörrskylt)", z.namn, z.id]);
+    return out.concat(allaKoder());
+  }
   if (kind === "kartobjekt"){
     out.push(["Objekt-ID", "Typ", "Namn", "Färg", "Form", "Koordinater"]);
     for (const o of objsSorted().sort((a, b) => coll.compare(a.id, b.id))) out.push([o.id, TYPER[o.typ].namn, o.namn || "", o.farg, o.form === "poly" ? "fri form" : "rektangel", o.form === "poly" ? o.punkter.map(p => p.join(" ")).join("; ") : `${o.x} ${o.y}; ${o.x + o.w} ${o.y + o.h}`]);
     return out;
   }
-  if (kind === "placerade") out.push(H.concat(["Status", "Osäker", "Platstyp", "Objekt-ID", "Objektnamn", "Objekttyp", "X", "Y", "Zon (hörn)", "Höjd", "Antal", "Via case-ID", "Via case-namn", "Instruktion", "Senast ändrad"]));
+  if (kind === "placerade") out.push(H.concat(["Status", "Osäker", "Lagerplatskod", "Platstyp", "Objekt-ID", "Objektnamn", "Objekttyp", "X", "Y", "Zon (hörn)", "Höjd", "Antal", "Via case-ID", "Via case-namn", "Instruktion", "Senast ändrad"]));
   if (kind === "aterkom") out.push(H.concat(["Orsak", "Sparade platser", "Instruktion", "Senast ändrad"]));
   if (kind === "sorteras_ej") out.push(H.concat(["Instruktion", "Senast ändrad"]));
   if (kind === "kontroll") out.push(H.concat(["Sparade platser", "Instruktion", "Senast ändrad"]));
@@ -1276,8 +1372,8 @@ function exportRows(kind){
       const st = r ? r.status : (vc.length ? "placerad" : null);
       if (kind === "placerade" && st === "placerad"){
         for (const p of ((r && r.platser) || [])){ const o = S.obj[p.objektId];
-          out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", p.typ === "zon" ? "zon" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", p.hojd ?? "", p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
-        for (const v of vc) out.push(base(id, ser).concat(["Placerad", r && r.osaker ? "ja" : "", "via case", "", "", "", "", "", "", "", v.antal ?? "", v.caseId, S.art[v.caseId] ? S.art[v.caseId].namn : "", r ? r.text || "" : "", r ? r.andrad || "" : ""]));
+          out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", lagerkod(p), p.typ === "zon" ? "zon" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", p.hojd ?? "", p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
+        for (const v of vc) out.push(base(id, ser).concat(["Placerad", r && r.osaker ? "ja" : "", [...new Set(v.platser.map(lagerkod).filter(Boolean))].join(" "), "via case", "", "", "", "", "", "", "", v.antal ?? "", v.caseId, S.art[v.caseId] ? S.art[v.caseId].namn : "", r ? r.text || "" : "", r ? r.andrad || "" : ""]));
       }
       if (kind === "aterkom" && r && (r.status === "aterkom" || (r.osaker && r.status !== "kontroll")))
         out.push(base(id, ser).concat([r.osaker ? "osäker" : "utan plats", (r.platser || []).map(placeText).join(" | "), r.text || "", r.andrad || ""]));
@@ -1291,7 +1387,7 @@ async function doExport(kinds){
   let dl = null;
   try { dl = await window.claude.use("downloads"); } catch (e){ dl = null; }
   const dag = new Date().toISOString().slice(0, 10);
-  const names = {placerade:"Placerade", aterkom:"Aterkom", sorteras_ej:"Sorteras_ej", kontroll:"Finns_kvar", kartobjekt:"Kartobjekt"};
+  const names = {placerade:"Placerade", aterkom:"Aterkom", sorteras_ej:"Sorteras_ej", kontroll:"Finns_kvar", kartobjekt:"Kartobjekt", skyltar:"Skyltar"};
   if (!dl){ S.exportMsg = "Nedladdning är inte tillgänglig i den här vyn."; render(); return; }
   S.exportMsg = "";
   for (const k of kinds){
@@ -1316,7 +1412,7 @@ VIEWS.data = {
           <p class="muted" style="margin:0;font-size:.85rem">En kolumn med Rentman-ID i den ordning de ska komma i läget Fortsätt, efter alla case.</p></div></section>
       <section class="sec"><h2>Exportera datablad</h2>
         <div class="panel stack"><p style="margin:0">CSV-filer som öppnas i Google Sheets eller Numbers. Arkiverade och borttagna artiklar finns inte med.</p>
-          <div class="row"><button type="button" class="primary" data-exp="alla">Ladda ner alla fem</button><button type="button" data-exp="placerade">Placerade</button><button type="button" data-exp="aterkom">Återkom</button><button type="button" data-exp="sorteras_ej">Sorteras ej</button><button type="button" data-exp="kontroll">Finns kvar?</button><button type="button" data-exp="kartobjekt">Kartobjekt</button></div>
+          <div class="row"><button type="button" class="primary" data-exp="alla">Ladda ner alla fem</button><button type="button" data-exp="placerade">Placerade</button><button type="button" data-exp="aterkom">Återkom</button><button type="button" data-exp="sorteras_ej">Sorteras ej</button><button type="button" data-exp="kontroll">Finns kvar?</button><button type="button" data-exp="kartobjekt">Kartobjekt</button><button type="button" data-exp="skyltar" title="Alla rum, gavlar och fack, för att skriva ut skyltar">Skyltar</button></div>
           <p class="muted" id="expmsg" style="margin:0"></p></div></section>
       <section class="sec"><h2>Nollställ inmatning</h2>
         <div class="panel stack" id="wipebox"></div></section>`;
