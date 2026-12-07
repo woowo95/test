@@ -47,6 +47,80 @@ function kodIRutorna() {
   for (const p of living(s)) { ui.selected = p.id; las(`person ${p.name}`, () => personFlik.html!()); }
   return { n, fel: [...new Set(fel)] };
 }
+// förrådslistan slutar ovanför porträttraden (steg 16.3.63): mallens stilmall läses som webbläsaren läser den, med de regler som
+// gäller på en skärm av en viss bredd och med mus eller finger, och en lång lista får den största höjd som reglerna tillåter.
+// Listans nederkant jämförs med porträttradens överkant för porträttrader av olika höjd (--portHojd sätts av ui/portratt.ts)
+type CssRegel = { media: string; sel: string[]; dekl: Record<string, string> };
+function cssRegler(mall: string): CssRegel[] {
+  const stil = mall.slice(mall.indexOf('<style>') + 7, mall.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const ut: CssRegel[] = [];
+  const las = (fran: number, till: number, media: string) => {
+    let i = fran;
+    while (i < till) {
+      const o = stil.indexOf('{', i); if (o < 0 || o >= till) return;
+      const huvud = stil.slice(i, o).trim();
+      let d = 1, j = o + 1; while (d && j < till) { if (stil[j] === '{') d++; else if (stil[j] === '}') d--; j++; }
+      if (huvud.startsWith('@media')) las(o + 1, j - 1, huvud.slice(6).trim());
+      else if (!huvud.startsWith('@')) {
+        const dekl: Record<string, string> = {};
+        for (const del of stil.slice(o + 1, j - 1).split(';')) { const k = del.indexOf(':'); if (k > 0) dekl[del.slice(0, k).trim()] = del.slice(k + 1).trim(); }
+        ut.push({ media, sel: huvud.split(',').map(x => x.trim()), dekl });
+      }
+      i = j;
+    }
+  };
+  las(0, stil.length, '');
+  return ut;
+}
+type Skarm = { namn: string; bredd: number; hojd: number; finger: boolean };
+function mediaGaller(media: string, sk: Skarm) {
+  if (!media) return true;
+  return media.split(/\s+and\s+/).every(v => {
+    const m = /^\(([\w-]+):\s*([^)]+)\)$/.exec(v.trim()); if (!m) return false;
+    if (m[1] === 'pointer') return (m[2].trim() === 'coarse') === sk.finger;
+    if (m[1] === 'max-width') return sk.bredd <= parseFloat(m[2]);
+    if (m[1] === 'min-width') return sk.bredd >= parseFloat(m[2]);
+    return false;
+  });
+}
+function forradOvanforPortratten() {
+  const regler = cssRegler(readFileSync(new URL('../../template.html', import.meta.url), 'utf8'));
+  const varde = (sel: string, prop: string, sk: Skarm) => {
+    let v: string | undefined; for (const r of regler) if (r.sel.includes(sel) && prop in r.dekl && mediaGaller(r.media, sk)) v = r.dekl[prop]; return v;
+  };
+  // ett tal i punkter ur ett värde: var() slås upp på elementet och dess föräldrar, 100 % är kartans höjd
+  const tal = (uttr: string, sel: string, sk: Skarm, portHojd: number, H: number): number => {
+    let x = uttr;
+    for (let n = 0; n < 10 && x.includes('var('); n++) x = x.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (_, namn: string, fb?: string) => {
+      if (namn === '--portHojd') return `${portHojd}px`;
+      for (const s2 of [sel, '.mapwrap', 'body', ':root']) { const v = varde(s2, namn, sk); if (v !== undefined) return v; }
+      return fb ?? '0px';
+    });
+    x = x.replace(/calc\(/g, '(').replace(/100%/g, `${H}`).replace(/(\d+(\.\d+)?)px/g, '$1');
+    if (!/^[\d\s.+\-*/()]+$/.test(x)) return NaN;
+    return Function(`return (${x});`)() as number;
+  };
+  const SKARMAR: Skarm[] = [
+    { namn: 'datorn', bredd: 1400, hojd: 800, finger: false },
+    { namn: 'datorn, låg skärm', bredd: 1200, hojd: 520, finger: false },
+    { namn: 'plattan med fingret', bredd: 1024, hojd: 700, finger: true },
+    { namn: 'mobilen', bredd: 400, hojd: 640, finger: true },
+  ];
+  const fall: { namn: string; ok: boolean; text: string }[] = [];
+  for (const sk of SKARMAR) {
+    if (varde('.owned', 'display', sk) === 'none') { fall.push({ namn: sk.namn, ok: true, text: `${sk.namn}: listan visas inte` }); continue; }
+    for (const ph of [96, 150, 220]) {
+      const H = sk.hojd - 60; // kartan under sidhuvudet
+      const topp = tal(varde('.owned', 'top', sk) ?? '0px', '.owned', sk, ph, H), maxH = tal(varde('.owned', 'max-height', sk) ?? 'none', '.owned', sk, ph, H);
+      const pad = (varde('.owned', 'padding', sk) ?? '0px').split(/\s+/).map(v => parseFloat(v) || 0), padY = pad[0] + (pad[2] ?? pad[0]);
+      const yttre = maxH + (varde('.owned', 'box-sizing', sk) === 'border-box' ? 0 : padY); // en lång lista får den största höjden
+      const under = tal(varde('.ports', 'bottom', sk) ?? '0px', '.ports', sk, ph, H), radensTopp = H - under - ph;
+      const nederkant = topp + yttre;
+      fall.push({ namn: `${sk.namn} rad ${ph}`, ok: Number.isFinite(nederkant) && nederkant <= radensTopp, text: `${sk.namn}, porträttraden ${ph} punkter: listan slutar ${Math.round(nederkant)}, raden börjar ${Math.round(radensTopp)}` });
+    }
+  }
+  return fall;
+}
 // Styre-fliken får plats (steg 12.1.26): varje rad i ledarlistan har lika många delar som listan har kolumner, så att ingen del
 // hamnar på en egen rad utanför rutan, ingen text i den klipps, och rutorna står i en kolumn på en smal skärm
 function styretFarPlats() {
@@ -84,8 +158,9 @@ SCENARIER['ui-ren'] = {
     const sa = serialize(a), sb = serialize(b);
     let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
     // ingen ruta eller flik visar kod (steg 12.1.12): varje station, hus, lager, fält, ting och person i en testby, och flikarna
-    const kod = kodIRutorna(), st = styretFarPlats();
+    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten();
     return [
+      [`förrådslistan slutar ovanför porträttraden med en lång lista (steg 16.3.63): ${forr.map(f => f.text).join('; ')}`, forr.length > 6 && forr.every(f => f.ok)],
       [`Styre-fliken får plats (steg 12.1.26): ledarlistan har ${st.kol} kolumner och raderna ${st.rader.join(', ') || 'inga'} delar${st.klipps ? ', texten klipps' : ''}; rutorna i en kolumn på en smal skärm: ${st.smal ? 'ja' : 'nej'}`, st.ledare && st.kol === 3 && st.rader.length > 0 && st.rader.every(n => n === st.kol) && !st.klipps && st.smal],
       [`ingen ruta eller flik visar en kodkommentar (${kod.n} rutor${kod.fel.length ? `; "//" i: ${kod.fel.slice(0, 6).join(', ')}` : ''})`, kod.n > 50 && !kod.fel.length],
       [`gränssnittet läste ${n} gånger under ${DYGN} dygn (${DYGN} år i spelet), med ${living(a).length} invånare`, n > 100],

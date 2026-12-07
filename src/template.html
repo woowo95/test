@@ -80,7 +80,7 @@ header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; h
 .chips { position: absolute; right: calc(var(--stenar) + 10px); top: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
 .chips button.chip { pointer-events: auto; border: 0; font: inherit; font-size: 13px; cursor: pointer; }
 /* folket längst ner på kartan (steg 5.3.3.4) */
-.ports { position: absolute; left: 8px; right: calc(var(--stenar) + 8px + 132px); bottom: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; touch-action: pan-x; overscroll-behavior: contain; } /* zoomen står i hörnet till höger om raden (steg 6.8.13); raden står vid kartans nederkant (steg 12.1.25) */
+.ports { position: absolute; left: 8px; right: calc(var(--stenar) + 8px + 132px); bottom: var(--portUnder, 0px); display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; touch-action: pan-x; overscroll-behavior: contain; } /* zoomen står i hörnet till höger om raden (steg 6.8.13); raden står vid kartans nederkant (steg 12.1.25) */
 .port { flex: none; width: 84px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "d" "n" "a"; gap: 1px 0; justify-items: center; text-align: center;
   background: rgba(36, 32, 29, 0.72); color: #dad0bb; border: 1px solid transparent; border-radius: 4px; padding: 4px 4px; font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer; } /* smalt (steg 10.2.53): namnet under porträttet och det hen gör, så att fler får plats */
 .port:hover { background: rgba(36, 32, 29, 0.9); }
@@ -101,10 +101,12 @@ header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; h
 /* Förrådet öppnas med rikedomen i sidhuvudet (steg 5.3.3.4) */
 /* förrådsspalten är smal (steg 6.9.2): en rad är bara symbolen och antalet */
 /* listan har kartrutornas mörka bakgrund (steg 12.1.161), så att den går att läsa mot snön och den ljusa marken */
-.owned { position: absolute; left: 10px; top: 12px; width: 120px; max-height: calc(100% - 136px); display: block; overflow-y: auto; background: rgba(36, 32, 29, 0.82); color: #dad0bb; text-shadow: 0 1px 1px #24201d; border-radius: 4px; padding: 4px 7px; font-size: 12px; line-height: 1.4; scrollbar-width: thin; }
+/* listan slutar ovanför porträttraden (steg 16.3.63): kartans höjd minus listans plats överst, radens verkliga höjd (--portHojd ur
+   ui/portratt.ts), luften under raden (--portUnder) och 8 punkters luft; det som inte ryms rullas */
+.owned { position: absolute; left: 10px; top: 12px; width: 134px; box-sizing: border-box; max-height: calc(100% - 12px - var(--portHojd, 120px) - var(--portUnder, 0px) - 8px); display: block; overflow-y: auto; background: rgba(36, 32, 29, 0.82); color: #dad0bb; text-shadow: 0 1px 1px #24201d; border-radius: 4px; padding: 4px 7px; font-size: 12px; line-height: 1.4; scrollbar-width: thin; }
 /* med fingret (mobilen, plattan): större siffror som går att läsa (steg 12.1.161) */
 @media (pointer: coarse) { .konstigrad .konstig, .phuvud .oga, .grafallt { min-width: 44px; min-height: 44px; } .panelkropp a, .panelkropp [data-visa], .panelkropp [data-id] { padding-block: 8px; } } /* minst ett finger stort (steg 16.1.46) */
-@media (pointer: coarse) { .owned { width: 136px; font-size: 14px; max-height: calc(100% - 150px); } .owned .n, .forradlista .n { font-size: 15px; font-weight: 700; } }
+@media (pointer: coarse) { .owned { width: 150px; font-size: 14px; } .owned .n, .forradlista .n { font-size: 15px; font-weight: 700; } }
 .owned h4 { margin: 0 0 3px; font-size: 16px; opacity: 0.8; font-family: var(--display); font-weight: 400; }
 .owned .forradrub { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; text-shadow: inherit; } /* rubriken öppnar förrådets flik (steg 11.1.6) */
 .forradlista { list-style: none; padding: 0; margin: 0 0 8px; } .forradlista li { display: flex; gap: 6px; align-items: center; padding: 2px 0; } .forradlista .n { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -141,7 +143,7 @@ body.hOppen .ports { right: calc(var(--stenar) + 14px + min(360px, 100vw - var(-
 /* i mobilen (steg 16.1.148): zoomknapparna på en egen rad under porträtten, så att porträttraden får hela bredden utom stenarna;
    filtren och teckenförklaringen står ovanför porträtten */
 @media (max-width: 760px) {
-  .ports { right: calc(var(--stenar) + 8px); bottom: 44px; }
+  .mapwrap { --portUnder: 44px; } .ports { right: calc(var(--stenar) + 8px); }
   .zoom { bottom: 6px; }
   .filters { bottom: calc(var(--portHojd, 120px) + 50px); } .legend { bottom: calc(var(--portHojd, 120px) + 50px); }
   body .hoverBox.tryckt:not([hidden]) { bottom: calc(var(--portHojd, 120px) + 50px); }
