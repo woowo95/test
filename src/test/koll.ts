@@ -1,5 +1,5 @@
 // npm run koll: allt som ska kontrolleras efter en ändring, på en gång och med kort utskrift.
-// Typkontroll, de tre testbyarna mot facit (med samma-kollen, som jämför hela byns tillstånd i slutet av varje bit, steg
+// Typkontroll, räknaren för särfall (npm run undantag), de tre testbyarna mot facit (med samma-kollen, som jämför hela byns tillstånd i slutet av varje bit, steg
 // 10.2.105) och alla scenarier körs samtidigt. Scenarier som går igenom visas bara
 // som en siffra. "Annan utveckling" är väntat när spelet ändrats med avsikt. När allt är grönt (typkontrollen, inga vaktlarm,
 // ingen krasch och alla scenarier) sparas dagens utfall som nytt facit, så att byarna inte körs en gång till med npm run facit.
@@ -24,12 +24,13 @@ const t0 = Date.now();
 const tid = async <T>(f: Promise<T>) => { const a = Date.now(); const v = await f; return { v, ms: Date.now() - a }; };
 let avbrutet = '';
 const avbryt = (varfor: string) => { if (!avbrutet) { avbrutet = varfor; stoppaAlla(); } };
-const [typT, testT, scenT] = await Promise.all([
+const [typT, testT, scenT, undT] = await Promise.all([
   tid(typkontroll().then(u => { if (u.code) avbryt('typfel'); return u; })),
   tid(korSkript('test.ts', ['--utkast', FACIT]).then(u => { if (u.code === ALLVARLIGT || (u.code && !u.out.includes('Vakter: inga fel.'))) avbryt('en krasch eller ett vaktlarm i testbyarna'); return u; })),
   tid(korSkript('scenario.ts', ['--karta'])),
+  tid(korSkript('undantag.ts')), // särfallen mot test/undantag.json (steg B.79)
 ]);
-const typ = typT.v, test = testT.v, scen = scenT.v;
+const typ = typT.v, test = testT.v, scen = scenT.v, und = undT.v;
 console.log(typRad(typ));
 if (avbrutet) {
   // det som stoppades har inget att säga: bara felet som stoppade det skrivs ut
@@ -42,9 +43,13 @@ if (avbrutet) {
 const jobbRad = test.out.split('\n').find(r => r.startsWith('@@jobb '));
 console.log(test.out.split('\n').filter(r => !r.startsWith('@@jobb ')).join('\n').trim() || 'TESTET KRASCHADE:\n' + test.err.slice(-1500));
 console.log(scenarioSammanfattning(scen));
+console.log((und.out || 'UNDANTAG KRASCHADE:\n' + und.err.slice(-1500)).trim());
 // nytt facit bara när allt är grönt; utkastet finns bara om testbyarna gick utan krasch och vaktlarm
-const gront = !typ.code && !test.code && !scen.code && existsSync(FACIT);
+const gront = !typ.code && !test.code && !scen.code && !und.code && existsSync(FACIT);
 if (gront) {
+  // listan över särfall sänks när de blivit färre, som facit (steg B.79)
+  const ner = await korSkript('undantag.ts', ['--spara']);
+  console.log(ner.out.split('\n').filter(r => r.startsWith('Listan')).join('\n'));
   copyFileSync(FACIT, rot('test/facit.json'));
   // byarna i slutet av bitarna blir de sparade byarna som nästa körning börjar bitarna från (steg 9.2.17)
   const byar = rot('test/facit-byar/');
@@ -63,4 +68,4 @@ console.log(`(${sek(t0)} s, datorns tid)`);
 // avbryts inte och inga tester stryks; larmet säger att nästa steg blir att göra spelet eller testerna snabbare
 const GRANS_MIN = 20, min = (Date.now() - t0) / 60_000;
 if (min > GRANS_MIN) console.log(`TIDSVAKT: det stora testet tog ${Math.round(min)} min klocktid, mer än gränsen ${GRANS_MIN} min (datorns tid). ${langst} Gör spelet eller testerna snabbare (Testerna och deras tid i fliken Läget).`);
-process.exitCode = typ.code || test.code === ALLVARLIGT ? ALLVARLIGT : test.code || scen.code ? 1 : 0; // "annan utveckling" är väntad efter en ändring i spelet
+process.exitCode = typ.code || test.code === ALLVARLIGT ? ALLVARLIGT : test.code || scen.code || und.code ? 1 : 0; // "annan utveckling" är väntad efter en ändring i spelet

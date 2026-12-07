@@ -45,7 +45,8 @@
     "resor": "tsx src/test/resor.ts",
     "fardrisk": "tsx src/test/fardrisk.ts",
     "radanfall": "tsx src/test/radanfall.ts",
-    "dynamik": "tsx src/test/dynamik.ts"
+    "dynamik": "tsx src/test/dynamik.ts",
+    "undantag": "tsx src/test/undantag.ts"
   },
   "repository": {
     "type": "git",

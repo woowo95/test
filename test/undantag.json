@@ -1,0 +1,1035 @@
+{
+  "summa": 1276,
+  "tal": {
+    "src/sim/affar.ts": {
+      "silver": 3,
+      "stallaFram": 5
+    },
+    "src/sim/agande.ts": {
+      "vatten": 3,
+      "balte": 1,
+      "tomma_latrin": 1
+    },
+    "src/sim/arv.ts": {
+      "hund": 1
+    },
+    "src/sim/baner.ts": {
+      "baner": 4,
+      "rovare": 3
+    },
+    "src/sim/barsele.ts": {
+      "iselen": 2,
+      "sova": 1,
+      "buren": 1
+    },
+    "src/sim/behov.ts": {
+      "jordgubbar": 1,
+      "maltid": 1,
+      "strid": 2,
+      "sova": 2,
+      "mat": 4,
+      "silver": 8,
+      "jarn": 1
+    },
+    "src/sim/berattelser.ts": {
+      "val": 2,
+      "strid": 8,
+      "barn": 3,
+      "sjuk": 2,
+      "sang": 5,
+      "hylla": 6,
+      "tro": 7,
+      "rykte": 2,
+      "brand": 1,
+      "samtal": 1,
+      "resa": 3,
+      "marknad": 3,
+      "fangelse": 2,
+      "minne": 1,
+      "hand": 1,
+      "verkstad": 1,
+      "naringshus": 1,
+      "spjut": 1,
+      "kniv": 1,
+      "yxa": 1
+    },
+    "src/sim/bin.ts": {
+      "bikupa": 1,
+      "fackla": 1,
+      "strid": 1,
+      "flyBin": 1
+    },
+    "src/sim/bjorn.ts": {
+      "sova": 2,
+      "bjorn": 6,
+      "strid": 3,
+      "gris": 1,
+      "vargjakt": 1,
+      "bjornjakt": 2,
+      "doda": 2,
+      "rovare": 1,
+      "jakt": 1
+    },
+    "src/sim/blotved.ts": {
+      "ved": 2,
+      "rokeri": 1
+    },
+    "src/sim/boskap.ts": {
+      "levhons": 3
+    },
+    "src/sim/brand.ts": {
+      "oppning": 1,
+      "bar": 3,
+      "sova": 1,
+      "badd": 1,
+      "hjalpaBrinnande": 1,
+      "vatten": 1,
+      "slacka": 1
+    },
+    "src/sim/brann.ts": {
+      "blasterugn": 2,
+      "kolmila": 1
+    },
+    "src/sim/brasor.ts": {
+      "brasa": 1
+    },
+    "src/sim/brygg.ts": {
+      "bryggkar": 1,
+      "ol": 1,
+      "brygga": 2,
+      "sprit": 1
+    },
+    "src/sim/byflytt.ts": {
+      "kompost": 1,
+      "folk": 1
+    },
+    "src/sim/bygg.ts": {
+      "bygga": 1,
+      "oppning": 5,
+      "hugga": 1,
+      "lera": 1,
+      "jord": 1,
+      "naringshus": 2,
+      "virke": 1,
+      "plankor": 1,
+      "fangelse": 2
+    },
+    "src/sim/byggnad.ts": {
+      "oppning": 3
+    },
+    "src/sim/byggnader.ts": {
+      "scen": 1,
+      "ved": 2,
+      "tork": 1,
+      "docka": 1,
+      "sovsal": 3,
+      "forrad": 1,
+      "familjehus": 2,
+      "naringshus": 1,
+      "lera": 1,
+      "samling": 3,
+      "bygga": 1,
+      "fahus": 1
+    },
+    "src/sim/byggplan.ts": {
+      "sovsal": 4,
+      "byggsten": 2,
+      "sten": 2,
+      "forrad": 5,
+      "oppning": 10,
+      "lera": 1,
+      "familjehus": 2,
+      "sova": 2,
+      "vedbod": 1,
+      "brygga": 4,
+      "hyllaA": 3,
+      "lagerStorreA": 4,
+      "lagerNyA": 3,
+      "stockvagA": 3,
+      "bryggaA": 2,
+      "infartA": 3,
+      "omkringA": 1,
+      "nyttRum": 4,
+      "forradRumA": 7,
+      "battreGolv": 2,
+      "stenVaggA": 2,
+      "klinaA": 2,
+      "kopaHus": 3,
+      "nyttHus": 3,
+      "byggaUt": 4,
+      "stenvag": 2,
+      "latrin": 1,
+      "tra": 1
+    },
+    "src/sim/byggsten.ts": {
+      "byggsten": 3
+    },
+    "src/sim/byhandling.ts": {
+      "silver": 2,
+      "skog": 1,
+      "vagn": 2,
+      "mat": 1
+    },
+    "src/sim/bynamn.ts": {
+      "tro": 2,
+      "minne": 1
+    },
+    "src/sim/dagsarbete.ts": {
+      "oppning": 1,
+      "bygga": 1,
+      "varda": 1,
+      "lara": 1
+    },
+    "src/sim/djur.ts": {
+      "torka": 1,
+      "jakt": 1,
+      "radjur": 1,
+      "skog": 2,
+      "bjorn": 2,
+      "varg": 1
+    },
+    "src/sim/drommar.ts": {
+      "sova": 1
+    },
+    "src/sim/eld.ts": {
+      "ved": 1,
+      "grenar": 2,
+      "tanda": 2,
+      "sten": 4,
+      "bagborr": 1,
+      "flinta": 2,
+      "elda": 2,
+      "sova": 2,
+      "gomma": 1,
+      "torrgras": 3,
+      "samla": 1
+    },
+    "src/sim/eldflytt.ts": {
+      "flyttaeld": 1
+    },
+    "src/sim/fangelse.ts": {
+      "fangelse": 1,
+      "oppning": 1,
+      "lerkruka_stor": 1,
+      "fangvakt": 2,
+      "rymma": 2,
+      "barmat": 1,
+      "ved": 2
+    },
+    "src/sim/fangeval.ts": {
+      "mat": 3
+    },
+    "src/sim/fardfolk.ts": {
+      "rovare": 2,
+      "mat": 1
+    },
+    "src/sim/fardresa.ts": {
+      "torrkott": 1,
+      "kott": 1,
+      "vattensack": 1,
+      "talt": 1,
+      "torst": 1,
+      "leta": 1,
+      "slakta": 1
+    },
+    "src/sim/farg.ts": {
+      "ull": 1,
+      "baner": 1
+    },
+    "src/sim/fisk.ts": {
+      "skog": 1
+    },
+    "src/sim/flod.ts": {
+      "flod": 2,
+      "sova": 2,
+      "badd": 2,
+      "bara": 1,
+      "jord": 2,
+      "lera": 2
+    },
+    "src/sim/folk.ts": {
+      "minne": 1,
+      "handel": 1,
+      "odling": 1,
+      "sova": 1
+    },
+    "src/sim/fordon.ts": {
+      "bar": 1,
+      "hast": 1
+    },
+    "src/sim/foretag.ts": {
+      "naringshus": 2,
+      "disk": 1,
+      "betjana": 1,
+      "stallaFram": 1
+    },
+    "src/sim/foretagsgast.ts": {
+      "silver": 1,
+      "ko": 1
+    },
+    "src/sim/forradsmal.ts": {
+      "flinta": 1,
+      "ved": 4,
+      "grenar": 2,
+      "torrgras": 1,
+      "tecken": 1,
+      "bryggkar": 1,
+      "skrivpulpet": 1,
+      "bok": 1,
+      "baner": 1
+    },
+    "src/sim/forradsrum.ts": {
+      "familjehus": 1,
+      "forrad": 1
+    },
+    "src/sim/framber.ts": {
+      "hylla": 1
+    },
+    "src/sim/framtradande.ts": {
+      "tro": 2,
+      "upptrada": 4,
+      "scen": 1,
+      "sang": 1,
+      "lyssna": 4,
+      "hylla": 2
+    },
+    "src/sim/fynd.ts": {
+      "bar": 1,
+      "fiske": 1,
+      "kantarell": 1,
+      "spjut": 1,
+      "metspo": 3,
+      "nat": 1
+    },
+    "src/sim/gang.ts": {
+      "grava": 1
+    },
+    "src/sim/gast.ts": {
+      "baner": 2,
+      "hand": 1
+    },
+    "src/sim/gastliv.ts": {
+      "rovare": 3,
+      "barn": 1
+    },
+    "src/sim/gastvardag.ts": {
+      "rovare": 1,
+      "besok": 3,
+      "ko": 1,
+      "fangen": 1,
+      "vila": 1,
+      "torst": 1,
+      "sova": 1
+    },
+    "src/sim/gomma.ts": {
+      "gomma": 1
+    },
+    "src/sim/grav.ts": {
+      "begrava": 1,
+      "grava": 1,
+      "vatten": 3,
+      "bal": 3,
+      "jord": 1,
+      "avrusta": 1,
+      "gravvard": 1
+    },
+    "src/sim/hage.ts": {
+      "trad": 1,
+      "hund": 1
+    },
+    "src/sim/halsa.ts": {
+      "slade": 1,
+      "skatta": 1,
+      "bistick": 4,
+      "benbrott": 10,
+      "varda": 5,
+      "bett": 2,
+      "strid": 2,
+      "blamarke": 1,
+      "huvud": 2,
+      "brannskada": 2,
+      "medvetslos": 1,
+      "sang": 1,
+      "forband": 1,
+      "byta": 1,
+      "skolja": 1,
+      "buren": 3,
+      "rovare": 2,
+      "varg": 1,
+      "bjorn": 1,
+      "forlossa": 1
+    },
+    "src/sim/halsonotiser.ts": {
+      "benbrott": 2
+    },
+    "src/sim/hamtning.ts": {
+      "brygga": 1,
+      "ved": 1
+    },
+    "src/sim/handel.ts": {
+      "silver": 6,
+      "handla": 1,
+      "fackla": 1
+    },
+    "src/sim/handelsber.ts": {
+      "silver": 1
+    },
+    "src/sim/handlingar.ts": {
+      "vila": 1,
+      "skinn": 2,
+      "rovare": 1,
+      "varg": 1,
+      "sten": 1,
+      "gomma": 1,
+      "strand": 1,
+      "begrava": 1,
+      "forsok": 1,
+      "jakt": 1,
+      "bygga": 1
+    },
+    "src/sim/hons.ts": {
+      "levhons": 1
+    },
+    "src/sim/humor.ts": {
+      "sla": 1,
+      "slut": 2,
+      "elak": 1,
+      "supa": 2,
+      "krossa": 1,
+      "leka": 1
+    },
+    "src/sim/is.ts": {
+      "isborr": 1,
+      "brunn": 1
+    },
+    "src/sim/jakt.ts": {
+      "kanin": 1,
+      "fagel": 1,
+      "sten": 5,
+      "vildsvin": 1,
+      "strid": 1
+    },
+    "src/sim/jarnsaker.ts": {
+      "smedja": 2,
+      "jarn": 2,
+      "jarnyxa": 1,
+      "jarnskrot": 1
+    },
+    "src/sim/kartflytt.ts": {
+      "pris": 1
+    },
+    "src/sim/kartstrid.ts": {
+      "sova": 4,
+      "rovare": 2,
+      "strid": 12,
+      "sport": 1,
+      "buren": 2,
+      "vila": 3,
+      "skilja": 2,
+      "slagsmal": 1,
+      "undan": 1,
+      "medvetslos": 1,
+      "leka": 1
+    },
+    "src/sim/kassa.ts": {
+      "disk": 2,
+      "koaDisk": 2,
+      "foretag": 1,
+      "betjana": 2
+    },
+    "src/sim/klader.ts": {
+      "ull": 1
+    },
+    "src/sim/kopbuffert.ts": {
+      "mat": 1
+    },
+    "src/sim/kruka.ts": {
+      "krukaHem": 1,
+      "lerkruka_liten": 1,
+      "lerkruka_mellan": 1,
+      "blomma": 4,
+      "kruka": 1
+    },
+    "src/sim/kult.ts": {
+      "prastdrakt": 2,
+      "mask": 1,
+      "tecken": 1,
+      "ritual": 1
+    },
+    "src/sim/kunna.ts": {
+      "elda": 1
+    },
+    "src/sim/kvarlevor.ts": {
+      "grava": 1
+    },
+    "src/sim/kyrka.ts": {
+      "slakta": 1,
+      "falla": 1,
+      "ol": 1
+    },
+    "src/sim/lagar.ts": {
+      "hund": 1
+    },
+    "src/sim/lager.ts": {
+      "oppning": 2,
+      "bara": 4,
+      "resa": 1,
+      "ved": 4
+    },
+    "src/sim/lagervapen.ts": {
+      "sten": 1,
+      "rustning": 1,
+      "vapensmide": 1,
+      "hand": 2
+    },
+    "src/sim/landmarken.ts": {
+      "vagn": 1
+    },
+    "src/sim/lera.ts": {
+      "benspade": 1
+    },
+    "src/sim/liv.ts": {
+      "blasterugn": 1,
+      "foder": 1
+    },
+    "src/sim/ljus.ts": {
+      "fackla": 2,
+      "talgljus": 1,
+      "hylla": 1
+    },
+    "src/sim/lon.ts": {
+      "vakt": 1
+    },
+    "src/sim/marknad.ts": {
+      "marknad": 1
+    },
+    "src/sim/matlagning.ts": {
+      "vilt": 2,
+      "rokeri": 5,
+      "fisk": 2,
+      "lerkruka_stor": 1,
+      "salt": 1,
+      "tork": 1,
+      "ratlin": 1,
+      "fagel": 1,
+      "saltfisk": 1,
+      "jarngryta": 1,
+      "bakugn": 1,
+      "kokgrop": 1,
+      "grop": 1
+    },
+    "src/sim/mattimme.ts": {
+      "mat": 1
+    },
+    "src/sim/minne.ts": {
+      "flinta": 4,
+      "vatten": 3,
+      "samla": 2,
+      "jakt": 1,
+      "fiske": 4,
+      "pris": 2,
+      "flod": 6
+    },
+    "src/sim/mobler.ts": {
+      "sova": 1,
+      "sate": 1,
+      "stol": 1,
+      "pall": 1,
+      "toa": 1,
+      "naringshus": 1,
+      "hylla": 3,
+      "halmbadd": 2,
+      "ull": 1
+    },
+    "src/sim/motgang.ts": {
+      "stor": 1,
+      "torka": 2
+    },
+    "src/sim/odling.ts": {
+      "falt": 3
+    },
+    "src/sim/ort.ts": {
+      "folk": 1
+    },
+    "src/sim/paborjat.ts": {
+      "marknad": 1,
+      "station": 1,
+      "odla": 1,
+      "ljus": 1,
+      "uppsatt": 1,
+      "dorr": 1,
+      "dricka": 1,
+      "varda": 1,
+      "vatten": 1,
+      "tillbehor": 1,
+      "falla": 2
+    },
+    "src/sim/placering.ts": {
+      "skog": 1
+    },
+    "src/sim/priser.ts": {
+      "silver": 2,
+      "mat": 7
+    },
+    "src/sim/projekt.ts": {
+      "klyva": 2,
+      "silver": 1,
+      "falla": 1
+    },
+    "src/sim/protes.ts": {
+      "krycka": 5,
+      "benbrott": 1
+    },
+    "src/sim/prydnad.ts": {
+      "oppning": 2,
+      "gavel": 1
+    },
+    "src/sim/pynt.ts": {
+      "sova": 1
+    },
+    "src/sim/rad.ts": {
+      "mat": 1
+    },
+    "src/sim/radanfall.ts": {
+      "hand": 3,
+      "jarnskold": 2,
+      "mat": 1
+    },
+    "src/sim/rader.ts": {
+      "altare": 2,
+      "gudabild": 1
+    },
+    "src/sim/ratter.ts": {
+      "kott": 2,
+      "fisk": 2,
+      "grop": 2
+    },
+    "src/sim/redskap.ts": {
+      "spjut": 1,
+      "tvinna": 1,
+      "station": 1,
+      "rensa": 1,
+      "talgljus": 1,
+      "jarnnal": 4
+    },
+    "src/sim/religion.ts": {
+      "sova": 1
+    },
+    "src/sim/resa.ts": {
+      "resa": 5,
+      "bar": 2,
+      "gomma": 2,
+      "mat": 1,
+      "silver": 1,
+      "vakt": 1
+    },
+    "src/sim/rester.ts": {
+      "kompost": 2
+    },
+    "src/sim/rost.ts": {
+      "tro": 1,
+      "skuld": 2
+    },
+    "src/sim/rovare.ts": {
+      "sova": 3,
+      "rovare": 7,
+      "fackla": 1,
+      "vakt": 6,
+      "strid": 11,
+      "horn": 1,
+      "varna": 1,
+      "forsvarRovare": 5,
+      "forsvar": 1,
+      "gomma": 5,
+      "varda": 1,
+      "budRovare": 3,
+      "fly": 3,
+      "hjalpaRovare": 1,
+      "sla": 1,
+      "gaHem": 1,
+      "buren": 1,
+      "rymma": 2,
+      "fangen": 1,
+      "hand": 1,
+      "bjorn": 1
+    },
+    "src/sim/rum.ts": {
+      "sovrum": 1,
+      "naringshus": 1,
+      "hylla": 1,
+      "kista": 1,
+      "toa": 1,
+      "oppning": 1
+    },
+    "src/sim/rundmal.ts": {
+      "samla": 1
+    },
+    "src/sim/rus.ts": {
+      "sova": 1
+    },
+    "src/sim/rykten.ts": {
+      "sova": 1,
+      "leka": 1,
+      "arbete": 1,
+      "halsband": 1,
+      "mantel": 1,
+      "minne": 1,
+      "horn": 1,
+      "trumma": 1
+    },
+    "src/sim/samtal.ts": {
+      "samtal": 1,
+      "sport": 1,
+      "beratta": 1
+    },
+    "src/sim/sjo.ts": {
+      "fisk": 2,
+      "brygga": 1
+    },
+    "src/sim/skog.ts": {
+      "rojaSly": 1,
+      "falla": 1,
+      "stubbe": 1
+    },
+    "src/sim/skogsvard.ts": {
+      "plantera": 2
+    },
+    "src/sim/skrift.ts": {
+      "runsten": 1,
+      "minne": 9,
+      "sova": 1,
+      "kunskap": 2,
+      "blad": 2,
+      "bok": 3,
+      "strid": 1,
+      "flod": 1,
+      "lag": 1
+    },
+    "src/sim/slatter.ts": {
+      "ang": 1,
+      "fahus": 1
+    },
+    "src/sim/smedja.ts": {
+      "smedja": 1
+    },
+    "src/sim/smuts.ts": {
+      "toa": 6,
+      "sova": 1,
+      "slaktrens": 1,
+      "vaxtrest": 1,
+      "kompost": 1
+    },
+    "src/sim/special.ts": {
+      "grop": 1
+    },
+    "src/sim/sport.ts": {
+      "sport": 2,
+      "sova": 1,
+      "badd": 1,
+      "titta": 1
+    },
+    "src/sim/stada.ts": {
+      "toa": 1,
+      "stada": 2
+    },
+    "src/sim/stangning.ts": {
+      "sova": 2
+    },
+    "src/sim/stationer.ts": {
+      "skold": 2,
+      "docka": 1,
+      "rustningsstall": 1,
+      "rustning": 1,
+      "ringbrynja": 1,
+      "ylle": 3,
+      "scen": 5,
+      "halmbadd": 2,
+      "naringshus": 6,
+      "oppning": 4,
+      "hylla": 2,
+      "forrad": 1,
+      "station": 1,
+      "smedja": 1,
+      "maltid": 2,
+      "sang": 2,
+      "bikupa": 1,
+      "baraStation": 1,
+      "taIsar": 1
+    },
+    "src/sim/stationseld.ts": {
+      "ved": 1,
+      "rokeri": 1
+    },
+    "src/sim/steg.ts": {
+      "sova": 7,
+      "ved": 1,
+      "strid": 1,
+      "sang": 1,
+      "be": 1,
+      "ritual": 1,
+      "torst": 1,
+      "bistick": 1,
+      "forlossa": 1,
+      "foder": 1,
+      "tanda": 3,
+      "elda": 2,
+      "varda": 1,
+      "vatten": 1,
+      "bygga": 3,
+      "resa": 2,
+      "stallaFram": 1,
+      "bara": 1,
+      "besok": 1,
+      "flyttaeld": 1,
+      "samtal": 1,
+      "nat": 1,
+      "abborre": 1,
+      "rotter": 1,
+      "sten": 4,
+      "flinta": 1,
+      "kantarell": 1,
+      "spindling": 1,
+      "honung": 3,
+      "samla": 3,
+      "jakt": 1
+    },
+    "src/sim/strak.ts": {
+      "oppning": 1
+    },
+    "src/sim/strid.ts": {
+      "hand": 9,
+      "huvud": 2,
+      "fram": 2,
+      "strid": 2,
+      "bjornram": 1,
+      "bal": 1,
+      "krok": 2,
+      "bett": 1,
+      "vargbett": 1,
+      "slut": 1,
+      "pilar": 1,
+      "sten": 3,
+      "baner": 1,
+      "skog": 1
+    },
+    "src/sim/styre.ts": {
+      "strid": 3,
+      "val": 2
+    },
+    "src/sim/tamdjur.ts": {
+      "hund": 5,
+      "sova": 1
+    },
+    "src/sim/tatuering.ts": {
+      "tatuera": 1
+    },
+    "src/sim/teknik.ts": {
+      "hantverk": 1,
+      "lara": 2,
+      "forsok": 1
+    },
+    "src/sim/tjara.ts": {
+      "tjara": 1,
+      "staket": 2
+    },
+    "src/sim/torka.ts": {
+      "torka": 2
+    },
+    "src/sim/tornado.ts": {
+      "oppning": 2,
+      "jord": 1,
+      "sova": 1,
+      "badd": 1
+    },
+    "src/sim/torst.ts": {
+      "smalta": 3,
+      "dricka": 1,
+      "sova": 1,
+      "brygga": 2,
+      "brunn": 1,
+      "dryck": 2,
+      "ata_sno": 1,
+      "rovare": 1,
+      "torst": 1,
+      "odla": 1,
+      "vattensack": 3,
+      "vatten": 1,
+      "lerkruka_mellan": 1
+    },
+    "src/sim/torv.ts": {
+      "blottorv": 4,
+      "torv": 2
+    },
+    "src/sim/trana.ts": {
+      "trana": 5,
+      "bage": 2
+    },
+    "src/sim/troshus.ts": {
+      "sten": 1,
+      "trangt": 1,
+      "naringshus": 1,
+      "altare": 1,
+      "gudabild": 1,
+      "trosbank": 1
+    },
+    "src/sim/tunna.ts": {
+      "tunna": 1,
+      "vatten": 1
+    },
+    "src/sim/uppvaxt.ts": {
+      "leka": 1,
+      "odla": 1
+    },
+    "src/sim/utlysa.ts": {
+      "silver": 2
+    },
+    "src/sim/utpost.ts": {
+      "mat": 2
+    },
+    "src/sim/utrustning.ts": {
+      "balte": 2,
+      "korg": 1,
+      "huvud": 1,
+      "mantel": 1,
+      "prastdrakt": 2,
+      "mask": 2,
+      "tecken": 2,
+      "barnklader": 1,
+      "rock": 1,
+      "byxor": 1,
+      "rustning": 2,
+      "strid": 1,
+      "hjalm": 1
+    },
+    "src/sim/vackt.ts": {
+      "familjehus": 1,
+      "silver": 1,
+      "mat": 2,
+      "forrad": 1
+    },
+    "src/sim/vacktgast.ts": {
+      "besok": 1
+    },
+    "src/sim/vacktkronika.ts": {
+      "far": 1
+    },
+    "src/sim/vacktliv.ts": {
+      "gift": 1
+    },
+    "src/sim/vacktsomna.ts": {
+      "oppning": 1
+    },
+    "src/sim/vagran.ts": {
+      "fly": 3
+    },
+    "src/sim/vakt.ts": {
+      "hand": 1,
+      "sten": 1,
+      "strid": 1
+    },
+    "src/sim/vaktat.ts": {
+      "silver": 1
+    },
+    "src/sim/val.ts": {
+      "beratta": 1,
+      "elden": 6,
+      "brygga": 1,
+      "hantverk": 1,
+      "station": 4,
+      "sang": 3,
+      "vila": 7,
+      "bord": 2,
+      "kol": 3,
+      "strand": 2,
+      "fiske": 2,
+      "ang": 2,
+      "samla": 5,
+      "rovare": 1,
+      "hjalpaRovare": 1,
+      "bygga": 2,
+      "tappa": 4,
+      "branna": 3,
+      "vatten": 3,
+      "sprit": 1,
+      "malta": 2,
+      "mat": 5,
+      "ved": 7,
+      "grenar": 2,
+      "vittja": 1,
+      "tanda": 1,
+      "toa": 1,
+      "vakt": 4,
+      "samtal": 1,
+      "odla": 1,
+      "jakt": 1,
+      "falla": 1,
+      "hylla": 1,
+      "virke": 2,
+      "torrgras": 2,
+      "rep": 1,
+      "klyva": 3,
+      "korg": 3,
+      "slakta": 1,
+      "sova": 1,
+      "besok": 1,
+      "blad": 1,
+      "bok": 1,
+      "strid": 1
+    },
+    "src/sim/varde.ts": {
+      "skinn": 1,
+      "mat": 1
+    },
+    "src/sim/varg.ts": {
+      "sova": 6,
+      "vakt": 3,
+      "rovare": 4,
+      "vargjakt": 4,
+      "medvetslos": 1,
+      "oppning": 4,
+      "gomma": 2,
+      "rensa": 1,
+      "strid": 3,
+      "varg": 1,
+      "bett": 1,
+      "doda": 4
+    },
+    "src/sim/varld.ts": {
+      "ortkok": 1,
+      "kruka": 2,
+      "tjara": 4,
+      "salva": 2,
+      "benlim": 2,
+      "strid": 1,
+      "timmer": 1,
+      "rokeri": 1,
+      "tra": 1,
+      "station": 2,
+      "pris": 2,
+      "fangstbank": 1
+    },
+    "src/sim/varldslag.ts": {
+      "ko": 1
+    },
+    "src/sim/varme.ts": {
+      "elda": 1
+    },
+    "src/sim/vatskor.ts": {
+      "tunna": 2,
+      "vattensack": 1,
+      "naverask": 1,
+      "oljelampa": 1,
+      "sno": 3,
+      "vatten": 4,
+      "te": 1
+    },
+    "src/sim/vattenho.ts": {
+      "vattenho": 1,
+      "vatten": 1
+    },
+    "src/sim/vilsegang.ts": {
+      "silver": 1
+    }
+  },
+  "godkanda": []
+}
