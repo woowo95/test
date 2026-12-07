@@ -31,7 +31,7 @@ import { religion } from '../../ui/flikar/religion';
 import { seder } from '../../ui/flikar/seder';
 import { styre } from '../../ui/flikar/styre';
 import { tal } from '../../ui/flikar/tal';
-import { teknik } from '../../ui/flikar/teknik';
+import { teknik, tekInfo } from '../../ui/flikar/teknik';
 import { lagstBehov } from '../../ui/hjalp';
 
 // alla rutor och flikar i en testby, ritade som text: de som visar "//" (en kodkommentar som hamnat i en textmall)
@@ -139,7 +139,8 @@ function forradOvanforPortratten() {
 // Rutans bredd och luften bredvid den (fönstret minus runstenarna, --stenar, minus rutan) mäts också: placeraRuta i
 // ui/panel.ts lägger rutan med 8 punkter till vänster och 8 till runstenarna, så den ryms när luften är minst 16
 type Ritad = { bredd: number; luft: number; varden: { rader: number; text: string }[] };
-async function ritaRuta(html: string, borjar: string[], css: string, fonster = 1400): Promise<Ritad> {
+// html ritas i en ruta (.panel.ruta) med spelets stilmall i en webbläsare så bred som fönstret, och kod körs på sidan
+async function iWebblasaren<T>(html: string, css: string, fonster: number, kod: string): Promise<T> {
   const stil = [...css.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
   const typsnitt = /<link rel="stylesheet" href="([^"]+)">/.exec(css)?.[1];
   const { chromium } = await import('playwright');
@@ -148,7 +149,11 @@ async function ritaRuta(html: string, borjar: string[], css: string, fonster = 1
     const pg = await b.newPage({ viewport: { width: fonster, height: 800 } });
     await pg.setContent(`<!doctype html><html><head><meta charset="utf-8">${typsnitt ? `<link rel="stylesheet" href="${typsnitt}">` : ''}<style>${stil}</style></head><body><div class="panel ruta" style="top:0;left:0"><div class="panelkropp">${html}</div></div></body></html>`, { waitUntil: 'load', timeout: 15000 }).catch(() => undefined);
     await pg.evaluate('document.fonts && document.fonts.ready');
-    return await pg.evaluate(`(() => {
+    return await pg.evaluate(kod) as T;
+  } finally { await b.close(); }
+}
+async function ritaRuta(html: string, borjar: string[], css: string, fonster = 1400): Promise<Ritad> {
+  return iWebblasaren<Ritad>(html, css, fonster, `(() => {
       const ruta = document.querySelector('.panel.ruta'), stenar = parseFloat(getComputedStyle(document.body).getPropertyValue('--stenar')) || 0;
       const varden = ${JSON.stringify(borjar)}.map(t => {
         const el = [...document.querySelectorAll('.kv dd > div'), ...document.querySelectorAll('.kv dd')].find(d => (d.textContent || '').trim().startsWith(t));
@@ -157,8 +162,7 @@ async function ritaRuta(html: string, borjar: string[], css: string, fonster = 1
         return { rader: Math.round(el.getBoundingClientRect().height / lh), text: (el.textContent || '').replace(/\\s+/g, ' ').trim() };
       });
       return { bredd: ruta.offsetWidth, luft: innerWidth - stenar - ruta.getBoundingClientRect().right, varden };
-    })()`) as Ritad;
-  } finally { await b.close(); }
+    })()`);
 }
 const kvRader = async (html: string, borjar: string, css: string) => (await ritaRuta(html, [borjar], css)).varden[0];
 const MALLEN = () => readFileSync(new URL('../../template.html', import.meta.url), 'utf8');
@@ -175,6 +179,30 @@ export async function kuddeRader(css = MALLEN()) {
   const z0 = SIM.zonesOf(s)[0], st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', x: z0.x, y: z0.y, kvar: 0 };
   (s.stationer ??= []).push(st); SIM.touch(s); ui.stationId = st.id;
   return kvRader(stationFlik.html!(), 'Fjäderkudde', css);
+}
+// de som funderar på en teknik (steg 16.3.70): i teknikens ruta står varje persons namn, stapel och procent på samma rad
+// i rutnätet (raden ställer delarna i mitten, align-items: center, så att mitten och inte överkanten är lika för delar av
+// olika höjd), också när någon har "lärling hos …" eller "halvminne" under stapeln. Rutan ritas för en teknik som ingen kan, där tre
+// funderar: en lärling, en med halvminne och en utan något under
+export async function tankRader(css = MALLEN()) {
+  const s = createState(3, START); utanWebblasare(); setByn(s);
+  const ppl = living(s), t = TEKNIK.find(x => !ppl.some(p => (p.tek?.[x.id] ?? 0) >= 1))!;
+  const [a, b, c, mastare] = ppl;
+  a.tek = { ...a.tek, [t.id]: 0.6 }; a.lar = { av: mastare.id, tek: t.id };
+  b.tek = { ...b.tek, [t.id]: 0.4 }; b.halvminne = [t.id];
+  c.tek = { ...c.tek, [t.id]: 0.2 }; delete c.lar; c.halvminne = undefined;
+  const html = tekInfo(ppl, t.id);
+  const rader = await iWebblasaren<{ namn: string; toppar: number[]; under: number | null }[]>(html, css, 1400, `(() => {
+    const kids = [...document.querySelectorAll('.tinfo .tank > *')], ut = [];
+    kids.forEach((k, i) => {
+      if (!k.classList.contains('plink')) return;
+      const delar = [k, kids[i + 1], kids[i + 2]], under = kids[i + 3] && kids[i + 3].matches('small.muted') ? kids[i + 3] : null;
+      ut.push({ namn: k.textContent, toppar: delar.map(d => { if (!d) return -1; const r = d.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }),
+        under: !under ? null : under.getBoundingClientRect().top < kids[i + 1].getBoundingClientRect().bottom ? -1 : Math.round(under.getBoundingClientRect().left - kids[i + 1].getBoundingClientRect().left) });
+    });
+    return ut;
+  })()`);
+  return { rader, medUnder: [a, b].map(p => p.name) };
 }
 // rutan från kartan är 360 punkter bred på datorn (steg 16.3.68): i rutan för en sten står Skaffas och Bygger på färre rader
 // än i en ruta på 300 punkter, och i mobilen (390 punkter) ryms rutan bredvid runstenarna
@@ -221,8 +249,10 @@ SCENARIER['ui-ren'] = {
     const sa = serialize(a), sb = serialize(b);
     let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
     // ingen ruta eller flik visar kod (steg 12.1.12): varje station, hus, lager, fält, ting och person i en testby, och flikarna
-    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader(), kudde = await kuddeRader();
+    const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader(), kudde = await kuddeRader(), tank = await tankRader();
     return [
+      [`i teknikens ruta har varje persons namn, stapel och procent på samma rad (samma mitt), och lärling eller halvminne står under stapeln (steg 16.3.70): ${tank.rader.map(r => `${r.namn} ${r.toppar.join('/')}${r.under === -1 ? ' (texten under står inte under stapeln)' : r.under !== null ? ` (texten under ${r.under} punkter från stapelns vänsterkant)` : ''}`).join('; ') || 'inga rader'}`,
+        tank.rader.length === 3 && tank.rader.every(r => r.toppar.every(y => y === r.toppar[0]) && (tank.medUnder.includes(r.namn) ? r.under === 0 : r.under === null))],
       [`i rutan för en halmbädd står "${kudde.text}" på ${kudde.rader} rad${kudde.rader === 1 ? '' : 'er'}, en rad (steg 16.3.67: etikettkolumnen är så bred som etiketten)`, kudde.rader === 1 && kudde.text === 'Fjäderkudde, saknas'],
       [`värdet Görs av i rutan för en benflöjt står på ${gors.rader} rader, högst tre (steg 16.3.66): "${gors.text}"`, gors.rader >= 1 && gors.rader <= 3],
       [`förrådslistan slutar ovanför porträttraden med en lång lista (steg 16.3.63): ${forr.map(f => f.text).join('; ')}`, forr.length > 6 && forr.every(f => f.ok)],

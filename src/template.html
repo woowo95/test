@@ -323,7 +323,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .tmat i { color: var(--muted); font-style: normal; font-size: 12px; }
 .tmat .saknas { opacity: 0.35; filter: grayscale(1); }
 .tinfo .kan { color: var(--good); font-size: 13px; }
-.tinfo .tank { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; font-size: 13px; margin-top: 4px; }
+.tinfo .tank { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 8px; align-items: center; font-size: 13px; margin-top: 4px; }
+.tinfo .tank .plink { justify-self: start; text-align: left; } .tinfo .tank small.muted { grid-column: 2 / -1; } /* de som funderar: namn, stapel och procent på en rad, lärling eller halvminne under stapeln (steg 16.3.70) */
 .sedtop { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 /* sederna som köpmansvågar (steg 5.3.3.3, sedVag i flikar/seder.ts): balken, foten och två skålar; vikterna i senap */
 /* allt en person äger (steg 6.9.11): symbol, namn, antal, kvalitet, hållbarhet och värdet sist */
