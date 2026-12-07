@@ -259,7 +259,7 @@ function tornadoRuta() {
   const fran = tornadoPos(t, 0), fx = Math.round(fran.x), fy = Math.round(fran.y);
   const rad = (namn: string, n: number | undefined) => n ? `<dt>${namn}</dt><dd>${n}</dd>` : '';
   const gjort = rad('Träd fällda', t.trad) + rad('Saker lyfta', t.lyft) + rad('Väggar rivna', t.vagg) + rad('Saker sönder', t.sonder) + rad('Skadade', t.skadade) + rad('Döda', t.doda) + rad('Djur dödade', t.djur) + rad('Förstört', t.forstort);
-  return `<div class="phead"><div><h2 class="rutrub" data-passa="12">${iconImg('tornado', 20)} Tornadon</h2><p class="muted">${st}${t.test ? ' (testläget)' : ''}</p></div></div>
+  return `<div class="phead"><div><h2 class="rutrub" data-passa="12">${iconImg('tornado', 20)} Tornadon</h2></div></div><p class="muted">${st}${t.test ? ' (testläget)' : ''}</p>
     <dl class="kv"><dt>Kom från</dt><dd>Kartans kant ${esc(vaderstreck(s, fx, fy))} om elden</dd><dt>Kvar</dt><dd>${kvar} rutor, ${durTxt(tid)}</dd></dl>
     <h3>Hittills</h3>${gjort ? `<dl class="kv">${gjort}</dl>` : '<p class="muted">Inget än.</p>'}`;
 }

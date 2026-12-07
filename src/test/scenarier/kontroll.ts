@@ -21,6 +21,7 @@ import { station as stationFlik } from '../../ui/flikar/station';
 import { hus as husFlik } from '../../ui/flikar/hus';
 import { lager as lagerFlik } from '../../ui/flikar/lager';
 import { falt as faltFlik } from '../../ui/flikar/falt';
+import { sjo as sjoFlik } from '../../ui/flikar/sjo';
 import { person as personFlik } from '../../ui/flikar/person';
 import { eld } from '../../ui/flikar/eld';
 import { forrad } from '../../ui/flikar/forrad';
@@ -36,16 +37,28 @@ import { lagstBehov } from '../../ui/hjalp';
 // alla rutor och flikar i en testby, ritade som text: de som visar "//" (en kodkommentar som hamnat i en textmall)
 function kodIRutorna() {
   const s = SIM.cloneState(testBy(30)); utanWebblasare(); setByn(s); // en by efter 30 dygn har stationer, fält och många saker att läsa
-  const fel: string[] = []; let n = 0;
-  const las = (namn: string, html: () => string) => { n++; if (/(^|[^:])\/\/\s/.test(html())) fel.push(namn); };
+  const fel: string[] = [], iHuvudet: string[] = []; let n = 0, huvuden = 0;
+  // huvudet i en ruta (.phead) håller bara symbolen, rubriken och ?-knappen, och styckena står under det i hela rutans bredd (steg 16.3.69).
+  // Personrutan har ett eget huvud med porträttet och fakta bredvid (.phuvud) och räknas inte här
+  const las = (namn: string, html: () => string, huvud = true) => {
+    n++; const h = html();
+    if (/(^|[^:])\/\/\s/.test(h)) fel.push(namn);
+    if (huvud) for (const m of h.matchAll(/<div class="phead[^"]*"/g)) {
+      let d = 0, j = m.index!;
+      for (const x of h.slice(j).matchAll(/<(\/?)div\b[^>]*>/g)) { d += x[1] ? -1 : 1; if (!d) { j += x.index! + x[0].length; break; } }
+      huvuden++; if (/<p[\s>]/.test(h.slice(m.index!, j))) iHuvudet.push(namn);
+    }
+  };
   for (const [namn, f] of Object.entries({ eld, forrad, grannar, kronika, religion, seder, styre, tal, teknik })) las(namn, () => f.html!());
   for (const st of SIM.stationerOf(s)) { ui.stationId = st.id; las(`station ${st.k}`, () => stationFlik.html!()); }
   for (const h of SIM.housesOf(s)) { ui.husId = h.id; las(`hus ${h.id}`, () => husFlik.html!()); }
   SIM.zonesOf(s).forEach((z, i) => { ui.lagerNr = i; las(`lager ${z.namn ?? i}`, () => lagerFlik.html!()); });
-  for (const f of s.falt ?? []) { ui.faltId = f.id; ui.faltRuta = -1; las(`fält ${f.id}`, () => faltFlik.html!()); }
+  for (const f of s.falt ?? []) for (const k of [-1, 0, f.n - 1]) { ui.faltId = f.id; ui.faltRuta = k; las(`fält ${f.id}${k < 0 ? '' : ` ruta ${k}`}`, () => faltFlik.html!()); }
+  SIM.sjoarna(s.seed).rutor.forEach((_, i) => { ui.sjoNr = i; las(`sjö ${i}`, () => sjoFlik.html!()); });
+  ui.sak = 'tornado'; las('tornadon', () => sakFlik.html!());
   for (const tg of tingOf(s).slice(0, 60)) { ui.sak = `t:${tg.id}`; las(`sak ${tg.k}`, () => sakFlik.html!()); }
-  for (const p of living(s)) { ui.selected = p.id; las(`person ${p.name}`, () => personFlik.html!()); }
-  return { n, fel: [...new Set(fel)] };
+  for (const p of living(s)) { ui.selected = p.id; las(`person ${p.name}`, () => personFlik.html!(), false); }
+  return { n, fel: [...new Set(fel)], huvuden, iHuvudet: [...new Set(iHuvudet)] };
 }
 // förrådslistan slutar ovanför porträttraden (steg 16.3.63): mallens stilmall läses som webbläsaren läser den, med de regler som
 // gäller på en skärm av en viss bredd och med mus eller finger, och en lång lista får den största höjd som reglerna tillåter.
@@ -214,6 +227,7 @@ SCENARIER['ui-ren'] = {
       [`värdet Görs av i rutan för en benflöjt står på ${gors.rader} rader, högst tre (steg 16.3.66): "${gors.text}"`, gors.rader >= 1 && gors.rader <= 3],
       [`förrådslistan slutar ovanför porträttraden med en lång lista (steg 16.3.63): ${forr.map(f => f.text).join('; ')}`, forr.length > 6 && forr.every(f => f.ok)],
       [`Styre-fliken får plats (steg 12.1.26): ledarlistan har ${st.kol} kolumner och raderna ${st.rader.join(', ') || 'inga'} delar${st.klipps ? ', texten klipps' : ''}; rutorna i en kolumn på en smal skärm: ${st.smal ? 'ja' : 'nej'}`, st.ledare && st.kol === 3 && st.rader.length > 0 && st.rader.every(n => n === st.kol) && !st.klipps && st.smal],
+      [`i ${kod.huvuden} rutors huvud (.phead) står inga stycken, de står under huvudet i hela rutans bredd (steg 16.3.69)${kod.iHuvudet.length ? `; stycken i huvudet: ${kod.iHuvudet.slice(0, 8).join(', ')}` : ''}`, kod.huvuden > 50 && !kod.iHuvudet.length],
       [`ingen ruta eller flik visar en kodkommentar (${kod.n} rutor${kod.fel.length ? `; "//" i: ${kod.fel.slice(0, 6).join(', ')}` : ''})`, kod.n > 50 && !kod.fel.length],
       [`gränssnittet läste ${n} gånger under ${DYGN} dygn (${DYGN} år i spelet), med ${living(a).length} invånare`, n > 100],
       [`läsningarna skrev inget i byn (${andrat} av ${n} gånger ändrades sparfilen)`, andrat === 0],
