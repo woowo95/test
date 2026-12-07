@@ -205,7 +205,7 @@ const S = {
   nav:[], navPos:null, handled:new Set(), forra:null,
   sokFras:"", hplats:null, hAntal:"", hSok:"",
   edit:{tool:"valj", selId:null, draft:null, confirmDel:false},
-  vb:null, panMode:false, riggPrev:null, riggRes:null, riggRak:true, saving:0, fel:null, importPrev:null, importRes:null, confirmWipe:false,
+  vb:null, panMode:false, objDb:{}, riggPrev:null, riggRes:null, riggRak:true, saving:0, fel:null, importPrev:null, importRes:null, confirmWipe:false,
 };
 
 /* ---------- Skrivning med kö per dokument ---------- */
@@ -724,7 +724,15 @@ function newObjId(typ){
   return p + n;
 }
 function saveKarta(){ const d = {hojd:mapH(), raknare:S.karta.raknare || {}, rigg:S.karta.rigg || null, flytt:S.karta.flytt || {}}; write("config/karta", () => S.db.doc("config/karta").set(d)); }
-function saveObj(o){ S.obj[o.id] = o; invalidate(); const d = clone(o); write("kartobjekt/" + o.id, () => S.db.doc("kartobjekt/" + o.id).set(d)); }
+// Ett ändrat objekt sparas med bara de fält som skiljer sig från databasens senaste version, så att en ändring som gjorts
+// någon annanstans under tiden (t.ex. ett nytt namn) inte skrivs över av den här sidans äldre kopia.
+function saveObj(o){
+  S.obj[o.id] = o; invalidate();
+  const db = S.objDb[o.id], d = clone(o);
+  if (!db){ write("kartobjekt/" + o.id, () => S.db.doc("kartobjekt/" + o.id).set(d)); return; }
+  const diff = {}; for (const k of new Set([...Object.keys(d), ...Object.keys(db)])) if (JSON.stringify(d[k]) !== JSON.stringify(db[k])) diff[k] = d[k] === undefined ? null : d[k];
+  if (Object.keys(diff).length) write("kartobjekt/" + o.id, () => S.db.doc("kartobjekt/" + o.id).update(diff));
+}
 function editorDown(e, p){
   const ed = S.edit, t = e.target;
   if (ed.tool === "valj"){
@@ -1542,7 +1550,7 @@ window.addEventListener("resize", () => { if (S.vb) applyVB(); });
   }
   db.collection("kartobjekt").limit(1000).onSnapshot(s => {
     const drag = gest && gest.edit && S.edit.selId;
-    const o = {}; for (const d of s.docs) o[d.id] = d.data();
+    const o = {}; S.objDb = {}; for (const d of s.docs){ o[d.id] = d.data(); S.objDb[d.id] = d.data(); }
     if (drag && S.obj[S.edit.selId]) o[S.edit.selId] = S.obj[S.edit.selId];
     S.obj = o; invalidate();
     if (!S.objLoaded && s.docs.length){ S.objLoaded = true; fit(); }
