@@ -16,6 +16,7 @@ import * as path from 'path';
 import { ANSIKTSORD, drag, glomArv, rovarSkapad, skapad, skonNiva } from '../../ui/utseende';
 import { Koll, kor, klockan, uiLas, testBy, SCENARIER, barGrenar, utanWebblasare } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
+import { hallIhopText } from '../../ui/radbryt';
 import { sak as sakFlik } from '../../ui/flikar/sak';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { hus as husFlik } from '../../ui/flikar/hus';
@@ -249,7 +250,10 @@ SCENARIER['ui-ren'] = {
     let d = 0; while (d < sa.length && sa[d] === sb[d]) d++;
     // ingen ruta eller flik visar kod (steg 12.1.12): varje station, hus, lager, fält, ting och person i en testby, och flikarna
     const kod = kodIRutorna(), st = styretFarPlats(), forr = forradOvanforPortratten(), gors = await gorsAvRader(), kudde = await kuddeRader(), tank = await tankRader();
+    // talet och ordet samtal står ihop som de andra enheterna (steg 16.3.73), men "samtalet" är inget mått
+    const sam = [...hallIhopText('12 samtal, 3 samtalet')].map(c => c === '\u00a0' ? '_' : c).join('');
     return [
+      [`"12 samtal" står ihop med ett hårt mellanslag, "3 samtalet" bryts som förut (steg 16.3.73): ${sam}`, sam === '12_samtal, 3 samtalet'],
       [`i teknikens ruta har varje persons namn, stapel och procent samma överkant, och lärling eller halvminne står under stapeln (steg 16.3.70): ${tank.rader.map(r => `${r.namn} ${r.toppar.join('/')}${r.under === -1 ? ' (texten under står inte under stapeln)' : r.under !== null ? ` (texten under ${r.under} punkter från stapelns vänsterkant)` : ''}`).join('; ') || 'inga rader'}`,
         tank.rader.length === 3 && tank.rader.every(r => r.toppar.every(y => y === r.toppar[0]) && (tank.medUnder.includes(r.namn) ? r.under === 0 : r.under === null))],
       [`i rutan för en halmbädd står "${kudde.text}" på ${kudde.rader} rad${kudde.rader === 1 ? '' : 'er'}, en rad (steg 16.3.67: etikettkolumnen är så bred som etiketten)`, kudde.rader === 1 && kudde.text === 'Fjäderkudde, saknas'],

@@ -63,3 +63,7 @@ Kvar röda, och varför:
 ## Steg 16.3.72 Värdet i .thoughts behåller sin bredd (bara gränssnittet)
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (humörets och behovens förklaringar i personfliken, dator och mobil) på den senaste committen. För långa för molnet; scenariot `tankevarden` är grönt.
+
+## Steg 16.3.73 Talet och ordet samtal står ihop (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (Relationer i personfliken: "1037 samtal" på en rad, dator och mobil) på den senaste committen. För långa för molnet; scenariot `ui-ren` är grönt.
