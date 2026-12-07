@@ -248,7 +248,7 @@ SCENARIER.bortaar = {
     const s = createState(3, START); setByn(s);
     const fran = s.now; kor(s, 60);
     const t = s.now - 3 * HOUR, text = 'Rage Hittaren dog under en jakt.';
-    SIM.kronikaVid(s, t, text, 'dod');
+    SIM.kronikaVid(s, t, text, 'k_dog'); // en död som i spelet (die i liv.ts): den väger mest, så den får plats i årets stycke hur mycket annat som än hänt
     const ar = SIM.kalender(s, t).ar, st = bortaBerattelse(s, { fran, fodda: 0, doda: 0 } as never);
     const dar = st.find(x => x.includes(text)) ?? '', forra = st.find(x => x.includes(`år ${ar - 1}`)) ?? '';
     return [[`händelsen år ${ar} står i årets stycke och inte under år ${ar - 1}`, dar.includes(`år ${ar}`) && !forra.includes(text)]];

@@ -2577,11 +2577,12 @@ SCENARIER.framling = {
     const inst = () => SIM.klanerOf(s).map(k => k.inst);
     const i0 = inst(), pop0 = living(s).length;
     const g = SIM.framling(s, { tek: ny.id, ja: true })!;
-    const namn = g.name, start = { x: g.x, y: g.y }, eld = SIM.eldPlats(s);
+    const namn = g.name, blir = g.gast!.blir, start = { x: g.x, y: g.y }, eld = SIM.eldPlats(s);
     const somGast = g.id < 0 && g.gast?.sort === 'framling' && !living(s).includes(g) && living(s).length === pop0 && Math.hypot(start.x - eld.x, start.y - eld.y) > 25;
     let pratade = false, fas: string[] = [];
     kor(s, 30, x => { const q = x.people.find(p => p.name === namn); if (q?.gast?.fas && fas[fas.length - 1] !== q.gast.fas) fas.push(q.gast.fas); if (q?.gast?.fas === 'pratar') pratade = true; });
-    const p = living(s).find(q => q.name === namn);
+    // bybon med id:t som väntade på hen; hen kan ha dött senare under de 30 timmarna (en björn), och har ändå stannat
+    const p = s.people.find(q => q.id === blir && q.name === namn);
     const k = p ? SIM.klanById(s, p.fran) : undefined;
     const stannar = !!p && p.id > 0 && !p.gast && !!k && s.stat?.framling === 1 && pratade;
     const kan = !!p && SIM.knows(p, ny.id) && ny.krav.every(id => SIM.knows(p, id));

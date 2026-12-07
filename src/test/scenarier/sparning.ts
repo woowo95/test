@@ -27,7 +27,8 @@ SCENARIER.historik = {
     const sist = h.tim[h.tim.length - 1], fodda = h.kronika.filter(k => k[2] === 'k_fodd').length;
     const delar = serializeParts(s), hd = Object.keys(delar).filter(d => d.startsWith('historik-'));
     const storst = Math.max(...hd.map(d => new TextEncoder().encode(delar[d]).length)); // byte, som molndokumentet räknar
-    const ater = JSON.parse(joinParts(Object.values(delar))).hist;
+    // huvudbyns delar, som lasBy läser dem: en väckt by i världen har sin egen historik i delarna vackt<nr>-historik-N
+    const ater = JSON.parse(joinParts(Object.entries(delar).filter(([d]) => !SIM.arVacktDel(d)).map(([, t]) => t))).hist;
     const utan = JSON.parse(serialize(s)); delete utan.hist;
     // krönikans text beror inte på historiken: samma händelse ger samma text fast krönikan är kortare (kronikaBer)
     const ka = cloneState(s), kb = cloneState(s), p0 = living(s)[0];
