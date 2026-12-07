@@ -1,11 +1,11 @@
 import * as PIXI from 'pixi.js';
 import { eldSkuggor } from './eldskugga';
-import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, leraPaMarken, vaderNu, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats } from '../sim';
+import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, leraPaMarken, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats } from '../sim';
 import { s, ui } from './lage';
 import { posOf } from './manniskor';
 import { gaster } from './gaster';
 import { TS, app, figurLayer, husLayer, mork, pileLayer, terrainG, world } from './scen';
-import { ritaSkuggor, sattMoln, skuggLangd } from './skugga';
+import { ritaSkuggor, skuggLangd } from './skugga';
 import { stallNatt } from './natt';
 import { ljusIVyn } from './ljusvy';
 import { vaderMork } from './vaderbild';
@@ -168,8 +168,6 @@ export function drawNight(t: number) {
 // Efter att allt annat ställts på plats i bildrutan
 export function drawSkuggor() {
   tradSkuggor(skuggLangd());
-  const v = vaderNu(s, ui.nu);
-  sattMoln(v.moln, v.vind, lightLevel(ui.nu), performance.now()); // molnskuggorna (steg 5.1.10)
   ritaSkuggor(app.renderer as PIXI.Renderer, world, [pileLayer, figurLayer], [markytaLayer, husLayer], W * TS, H * TS);
 }
 // där personen med id syns i bilden: en bybo där bilden visar hen (posOf), en rövare eller annan gäst efter sin sparade väg

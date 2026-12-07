@@ -14,7 +14,7 @@
 // för punkt i samma sida ligger i granskning/prestanda/mat/
 import * as PIXI from 'pixi.js';
 import { iconCanvas } from '../ikoner';
-import { FARGER, MORKARE, LITE_MORKARE } from '../palett';
+import { FARGER, MORKARE } from '../palett';
 import { platt } from './pixel';
 
 // ---------- bilderna med och utan sin egen skugga ----------
@@ -115,21 +115,10 @@ uniform vec4 outputFrame;
 uniform vec3 uPal[32];
 uniform vec3 uM1[32];
 uniform vec3 uM2[32];
-uniform vec3 uML[32];
-uniform float uMolnKant;
 uniform vec2 uPos;
 uniform float uSkala;
 uniform vec2 uStorlek;
-uniform float uMoln;
-uniform vec2 uMolnPos;
-uniform float uMolnStorlek;
 uniform float uSol;
-float molnHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float molnBrus(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(molnHash(i), molnHash(i + vec2(1.0, 0.0)), f.x), mix(molnHash(i + vec2(0.0, 1.0)), molnHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 void main() {
   vec4 c = texture2D(uSampler, vTextureCoord);
   if (c.a < 0.004) { gl_FragColor = c; return; }
@@ -139,55 +128,25 @@ void main() {
   // den rörliga delen (folket och djuren) ligger i en liten bild över det som syns; utanför den finns ingen rörlig skugga
   vec2 uvR = (floor(w) - uRorPos + 0.5) / uRorStorlek;
   float r = uvR.x < 0.0 || uvR.y < 0.0 || uvR.x > 1.0 || uvR.y > 1.0 ? 0.0 : texture2D(uRor, uvR).a;
-  // ett rastermönster (Bayer 4 x 4): molnskuggans kant och solens skuggor som tonar ut i skymningen (steg 16.1.146)
+  // ett rastermönster (Bayer 4 x 4): solens skuggor som tonar ut i skymningen (steg 16.1.146)
   vec2 f = floor(w), b1 = mod(f, 2.0), b2 = mod(floor(f / 2.0), 2.0);
   float bayer = 4.0 * (2.0 * b1.x + 3.0 * b1.y - 4.0 * b1.x * b1.y) + 2.0 * b2.x + 3.0 * b2.y - 4.0 * b2.x * b2.y;
   float n = (step(0.5, max(max(texture2D(uSkugga, uv).a, texture2D(uTrad, uv).a), r)) + step(0.5, texture2D(uTak, uv).a)) * step((bayer + 0.5) / 16.0, uSol);
-  float ml = 0.0;
-  if (uMoln < 1.0) {
-    vec2 q = (f + uMolnPos) / uMolnStorlek;
-    float m = molnBrus(q) * 0.65 + molnBrus(q * 2.3 + 17.0) * 0.35;
-    // kanten: rastret över uMolnKant av bruset, så att skuggan tunnas ut mot kanten
-    ml = step((bayer + 0.5) / 16.0, clamp((m - uMoln) / uMolnKant + 0.5, 0.0, 1.0));
-  }
-  if (n < 0.5 && ml < 0.5) { gl_FragColor = c; return; }
+  if (n < 0.5) { gl_FragColor = c; return; }
   vec3 col = c.rgb / c.a, o = col;
   float bd = 1e9;
   for (int i = 0; i < 32; i++) {
     vec3 d = uPal[i] - col;
     float dd = dot(d, d);
-    if (dd < bd) { bd = dd; o = n > 1.5 || (n > 0.5 && ml > 0.5) ? uM2[i] : n > 0.5 ? uM1[i] : uML[i]; }
+    if (dd < bd) { bd = dd; o = n > 1.5 ? uM2[i] : uM1[i]; }
   }
   gl_FragColor = vec4(o * c.a, c.a);
 }`;
 let rt: PIXI.RenderTexture | undefined, rtTak: PIXI.RenderTexture | undefined, rtTrad: PIXI.RenderTexture | undefined, rtRor: PIXI.RenderTexture | undefined; // rtTrad: trädens skuggor (steg 12.1.181), rtRor: den rörliga delen (steg 12.1.182)
 let filter: PIXI.Filter | undefined; // görs först i webbläsaren (testerna läser träden utan att rita)
 const skuggFilter = () => filter ??= new PIXI.Filter(undefined, FRAG, {
-  uPal: platt(FARGER), uM1: platt(MORKARE[1]), uM2: platt(MORKARE[2]), uML: platt(LITE_MORKARE), uMolnKant: 0.08, uSol: 1, uPos: new Float32Array(2), uSkala: 1, uStorlek: new Float32Array([1, 1]), uSkugga: PIXI.Texture.EMPTY, uTak: PIXI.Texture.EMPTY, uTrad: PIXI.Texture.EMPTY, uRor: PIXI.Texture.EMPTY, uRorPos: new Float32Array(2), uRorStorlek: new Float32Array([1, 1]), uMoln: 2, uMolnPos: new Float32Array(2), uMolnStorlek: 1,
+  uPal: platt(FARGER), uM1: platt(MORKARE[1]), uM2: platt(MORKARE[2]), uSol: 1, uPos: new Float32Array(2), uSkala: 1, uStorlek: new Float32Array([1, 1]), uSkugga: PIXI.Texture.EMPTY, uTak: PIXI.Texture.EMPTY, uTrad: PIXI.Texture.EMPTY, uRor: PIXI.Texture.EMPTY, uRorPos: new Float32Array(2), uRorStorlek: new Float32Array([1, 1]),
 });
-
-// molnskuggorna (steg 5.1.10 och 6.8.19, Vädret under Tidsmodell): stora fläckar lite mörkare (LITE_MORKARE) med rastrad kant, som glider över marken med vinden. Några små
-// moln när det är klart, fler ju mulnare det blir; när himlen är helt mulen gör vaderbild.ts hela bilden mörkare i stället,
-// och på natten finns inga. Bara utseende: molnen räknas i webbläsarens tid, inte ur spelets
-export const MOLN = {
-  klart: 0.1, // så stor del av marken ligger i molnskugga när himlen är klar ...
-  mest: 0.5, // ... och så stor del när det mulnat på ...
-  mulet: 0.85, // ... vid så här mycket moln (vaderNu.moln); över det försvinner fläckarna mot helt mulet
-  storlek: 600, // ett moln (ungefär 37 rutor) är ungefär så här stort, i världens punkter (16 per ruta)
-  fart: 0.004, vindFart: 0.02, // så fort molnen glider, världens punkter per millisekund (datorns tid), och så mycket fortare i den hårdaste blåsten
-  riktning: [1, 0.35], // åt öster och lite söderut
-  kant: 0.08, // så stor del av bruset rastret vid kanten tar: ungefär tre rutor med molnets storlek
-};
-const molnPos = [0, 0];
-let molnTid = 0, molnGrans = 2;
-// moln = hur molnigt (0–1), vind = blåsten (0–1), ljus = dagsljuset (0–1), ms = datorns tid
-export function sattMoln(moln: number, vind: number, ljus: number, ms: number) {
-  const dt = molnTid ? Math.min(1000, ms - molnTid) : 0, v = MOLN.fart + MOLN.vindFart * vind;
-  molnTid = ms;
-  molnPos[0] = (molnPos[0]! - dt * v * MOLN.riktning[0]!) % 100000; molnPos[1] = (molnPos[1]! - dt * v * MOLN.riktning[1]!) % 100000;
-  const tack = ljus * (moln >= 1 ? 0 : (MOLN.klart + (MOLN.mest - MOLN.klart) * Math.min(1, moln / MOLN.mulet)) * Math.min(1, (1 - moln) / (1 - MOLN.mulet)));
-  molnGrans = tack <= 0.005 ? 2 : 0.5 + (0.5 - tack) * 0.55; // brusets gräns: över den är det moln
-}
 
 // det som ritas i skuggbilderna, i fyra delar som var och en ritas om bara när något i den ändrats: träden i en egen bild (steg
 // 12.1.181), som ritas om bara när en skuggas form eller väggarna ändrats; den fasta delen (väggarna och sakerna); den lilla
@@ -338,6 +297,5 @@ export function ritaSkuggor(renderer: PIXI.Renderer, varld: PIXI.Container, kast
   u.uSkugga = rt; u.uTak = rtTak; u.uTrad = rtTrad; u.uRor = rtRor; u.uRorPos[0] = x0; u.uRorPos[1] = y0; u.uRorStorlek[0] = rb; u.uRorStorlek[1] = rh; u.uPos[0] = varld.position.x; u.uPos[1] = varld.position.y; u.uSkala = varld.scale.x;
   u.uStorlek[0] = bredd; u.uStorlek[1] = hojd;
   u.uSol = sol;
-  u.uMoln = molnGrans; u.uMolnPos[0] = molnPos[0]; u.uMolnPos[1] = molnPos[1]; u.uMolnStorlek = MOLN.storlek; u.uMolnKant = MOLN.kant;
   for (const m of mottagare) if (!m.filters) m.filters = [f];
 }

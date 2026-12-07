@@ -66,10 +66,6 @@ export const MORKARE: readonly (readonly string[])[] = [
 ];
 // djup natt (steg 5.1.7.2): tre steg mörkare, skymningens steg och sedan nattens, så att nästan allt blir kolsvart och bara
 // elden lyser (det ljusaste, snön och halmen, syns svagt)
-// molnskuggan (steg 6.8.19, Vädret under Tidsmodell): svagare än ett helt steg, varje färg den närmaste lite mörkare färgen i
-// paletten; en färg utan någon närmare mörkare granne blir som ett helt steg
-export const LITE_MORKARE: readonly string[] = mork(([L, a, b]) => [L * 0.84, a * 0.9, b * 0.9 - 0.006])
-  .map((h, i) => h === FARGER[i] ? MORKARE[1][i] : h);
 // Mitt i natten något ljusare (steg 9.2.12): i stället för nattens steg två gånger (skymningens och sedan nattens, så att nästan
 // allt blev kolsvart) ett eget steg med ljusheten MORK_DJUP, aldrig ljusare än natten och aldrig mörkare än förut
 const MORK_DJUP = 0.46;
