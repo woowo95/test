@@ -432,6 +432,7 @@ h3 { font-family: var(--display); font-size: 16px; text-transform: uppercase; le
 .kv.stk { grid-template-columns: minmax(0, 1fr) max-content; } /* stackarna får panelens hela bredd och hållbarheten står längst till höger (steg 9.2.97) */
 .thoughts { margin-top: 8px; display: grid; gap: 3px; }
 .thoughts li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.thoughts li > span { flex: none; max-width: 60%; text-align: right; } /* värdet behåller sin bredd och texten bryts i stället (steg 16.3.72) */
 .thoughts .pos span { color: var(--good); } .thoughts .neg span { color: var(--bad); }
 .kv .klick { cursor: pointer; }
 .kv dt.klick { text-decoration: underline dotted; text-underline-offset: 3px; }

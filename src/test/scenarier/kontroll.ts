@@ -32,7 +32,7 @@ import { seder } from '../../ui/flikar/seder';
 import { styre } from '../../ui/flikar/styre';
 import { tal } from '../../ui/flikar/tal';
 import { teknik, tekInfo } from '../../ui/flikar/teknik';
-import { lagstBehov } from '../../ui/hjalp';
+import { lagstBehov, hjalpKlick, stangAllaHjalp } from '../../ui/hjalp';
 
 // alla rutor och flikar i en testby, ritade som text: de som visar "//" (en kodkommentar som hamnat i en textmall)
 function kodIRutorna() {
@@ -308,6 +308,38 @@ SCENARIER.andlista = {
       [`i mobilen står tron på en egen rad under stapeln, indragen och på högst två rader: ${visa(troende)}`, troende.length === 2 && troende.every(r => r.troTopp >= r.stapelBotten && r.troV > r.namnV && r.troRader <= 2)],
       [`i mobilen står – på samma rad som namnet: ${visa(utan)}`, utan.length > 0 && utan.every(r => r.troTopp < r.stapelBotten && r.troV > r.namnV)],
       [`i en bred panel står tron på samma rad som namnet och stapeln: ${visa(bred.filter(r => r.tro !== '–'))}`, bred.length === mobil.length && bred.every(r => r.troTopp < r.stapelBotten)],
+    ];
+  },
+};
+
+// listorna med en text och ett värde (steg 16.3.72): personens behov ritas med spelets stilmall i webbläsaren, i mobilen
+// (390 punkter) och på datorn, med alla behovens förklaringar utfällda. Per rad i .thoughts mäts hur många rader texten och
+// värdet (span) står på. En person som sover har den långa texten "Behovet växer, långsammare i sömnen" vid Toa
+type TankRad = { text: string; varde: string; textRader: number; vardeRader: number };
+export async function tankeVarden(css = MALLEN()) {
+  const s = SIM.cloneState(testBy(3)); utanWebblasare(); setByn(s);
+  const p = living(s).find(x => ageOf(x, s.now) >= SIM.UPPV.fran) ?? living(s)[0];
+  p.task = { ...(p.task ?? {}), act: 'sova', phase: 'do' } as Person['task'];
+  ui.selected = p.id; ui.personDel = 'behov'; stangAllaHjalp();
+  for (const k of ['torst', 'humor', 'hunger', 'rest', 'social', 'health', 'warm', 'toa']) hjalpKlick({ closest: () => ({ dataset: { hjalp: `b-${k}-${p.id}` } }) } as unknown as HTMLElement);
+  const html = personFlik.html!(); stangAllaHjalp();
+  const kod = `(() => [...document.querySelectorAll('.thoughts li')].filter(li => li.querySelector(':scope > span')).map(li => {
+    const sp = li.querySelector(':scope > span'), rg = document.createRange(), rv = document.createRange(); rg.setStart(li, 0); rg.setEndBefore(sp); rv.selectNodeContents(sp); // texten, inte flexradens höjd
+    const lh = parseFloat(getComputedStyle(li).lineHeight) || 21, rader = r => Math.round(r.height / lh);
+    return { text: rg.toString().trim(), varde: sp.textContent.trim(), textRader: rader(rg.getBoundingClientRect()), vardeRader: rader(rv.getBoundingClientRect()) };
+  }))()`;
+  return { mobil: await iWebblasaren<TankRad[]>(html, css, 390, kod), dator: await iWebblasaren<TankRad[]>(html, css, 1400, kod) };
+}
+SCENARIER.tankevarden = {
+  text: 'I listorna med en text och ett värde (humöret, behoven) står värdet på en rad och texten bryts i stället, också i mobilen',
+  kor: async () => {
+    const { mobil, dator } = await tankeVarden();
+    const visa = (rs: TankRad[]) => rs.map(r => `"${r.text}" ${r.textRader}/"${r.varde}" ${r.vardeRader}`).join('; ');
+    const lang = mobil.find(r => r.text.startsWith('Behovet växer, långsammare'));
+    return [
+      [`i mobilen står varje värde på en rad (text/värde, rader): ${visa(mobil)}`, mobil.length >= 5 && mobil.every(r => r.vardeRader === 1)],
+      [`i mobilen bryts den långa texten och värdet "${lang?.varde}" står på en rad: ${lang ? `${lang.textRader} och ${lang.vardeRader} rader` : 'raden saknas'}`, !!lang && lang.textRader >= 2 && lang.vardeRader === 1],
+      [`på datorn står varje värde på en rad: ${visa(dator)}`, dator.length === mobil.length && dator.every(r => r.vardeRader === 1)],
     ];
   },
 };

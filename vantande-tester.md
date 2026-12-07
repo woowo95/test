@@ -59,3 +59,7 @@ Kvar röda, och varför:
 - **Kvar från 16.1:**
   - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
   - Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
+
+## Steg 16.3.72 Värdet i .thoughts behåller sin bredd (bara gränssnittet)
+
+- Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (humörets och behovens förklaringar i personfliken, dator och mobil) på den senaste committen. För långa för molnet; scenariot `tankevarden` är grönt.
