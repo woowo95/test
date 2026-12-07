@@ -25,6 +25,10 @@
 
 - Kör `npm run samma` (spelet ska vara oförändrat) och `npm run utseende` (rutorna för hus, station, sjö och fält med styckena under huvudet i hela bredden) på den senaste committen. För långa för molnet; `ui-ren` är grön.
 
+## Steg 16.3.70 De som funderar på en teknik (bara gränssnittet)
+
+- Kört i molnet på commit aca06af9: `npm run samma` gav "Samma utveckling som förut" (1747 s). `npm run utseende` med FALL=dag LAGE=ljust (dator och mobil): inget larm gäller teknikens ruta (.tinfo .tank); larmen som finns (utanfor 3, rader 16, delat 15, liten 4, kontrast 14, palett 4, finger 35, tata 8, overlapp 4, avstand 2, skala 26, punkter utanför paletten på kartan) gäller andra rutor och flikar. Kör hela `npm run utseende` (alla fall och båda lägena) på MacBooken.
+
 ## Före v548 (system 16.1 och 16.3): röda scenarier
 
 Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.9, 16.3.16 och 16.3.25. 16.3.10 och 16.3.26 väntar på att 16.3.9 är grön.
