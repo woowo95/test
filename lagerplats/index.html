@@ -9,7 +9,7 @@
   --bg:#edf0f2; --panel:#fbfcfc; --ink:#17222a; --muted:#5a6873; --line:#d0d8dd;
   --accent:#0e6a87; --accent-soft:#d6e9f0; --accent-ink:#ffffff;
   --mark:#f0b400; --mark-ink:#1d1600;
-  --ok:#2d7a4c; --warn:#b4600f; --skip:#727a82; --danger:#b3261e;
+  --ok:#2d7a4c; --warn:#b4600f; --skip:#727a82; --check:#7b4fb0; --danger:#b3261e;
   --map-bg:#f7f9fa; --grid:#e1e6ea; --map-edge:#9aa7b0;
   --f-display:"Barlow Condensed","Arial Narrow",sans-serif;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
@@ -19,13 +19,13 @@
   --bg:#12181c; --panel:#1a2227; --ink:#e3e9ec; --muted:#93a1ab; --line:#2f3b42;
   --accent:#45a9cc; --accent-soft:#16323d; --accent-ink:#06141a;
   --mark:#f3c02b; --mark-ink:#1d1600;
-  --ok:#5bb882; --warn:#e3964f; --skip:#8d969e; --danger:#ef6b62;
+  --ok:#5bb882; --warn:#e3964f; --skip:#8d969e; --check:#b48ee6; --danger:#ef6b62;
   --map-bg:#161d22; --grid:#222c32; --map-edge:#4c5b65; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#12181c; --panel:#1a2227; --ink:#e3e9ec; --muted:#93a1ab; --line:#2f3b42;
   --accent:#45a9cc; --accent-soft:#16323d; --accent-ink:#06141a;
   --mark:#f3c02b; --mark-ink:#1d1600;
-  --ok:#5bb882; --warn:#e3964f; --skip:#8d969e; --danger:#ef6b62;
+  --ok:#5bb882; --warn:#e3964f; --skip:#8d969e; --check:#b48ee6; --danger:#ef6b62;
   --map-bg:#161d22; --grid:#222c32; --map-edge:#4c5b65; color-scheme:dark}
 
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
@@ -61,7 +61,7 @@ nav.tabs button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 -2px 0 
 .banner.err{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--panel))}
 .muted{color:var(--muted)}
 .chip{display:inline-flex;align-items:center;gap:.3em;border-radius:999px;padding:.05em .6em;font-size:.78rem;font-weight:600;border:1px solid currentColor;white-space:nowrap}
-.st-placerad,.st-viacase{color:var(--ok)} .st-aterkom{color:var(--warn)} .st-sorteras_ej{color:var(--skip)} .st-kvar{color:var(--muted)}
+.st-placerad,.st-viacase{color:var(--ok)} .st-aterkom{color:var(--warn)} .st-sorteras_ej{color:var(--skip)} .st-kontroll{color:var(--check)} .st-kvar{color:var(--muted)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .stack{display:flex;flex-direction:column;gap:10px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -181,8 +181,8 @@ const TYPER = {
   zon:     {p:"Z", namn:"Zon",     farg:"#4f9e78"},
   dorr:    {p:"D", namn:"Dörr/port", farg:"#669c35", ejPlats:true},
 };
-const STATUSNAMN = {placerad:"Placerad", aterkom:"Återkom", sorteras_ej:"Sorteras ej", viacase:"Via case", kvar:"Kvar"};
-const MODNAMN = {fortsatt:"Fortsätt", aterkom:"Återkom", kategori:"Kategori", sok:"Sök artikel"};
+const STATUSNAMN = {placerad:"Placerad", aterkom:"Återkom", sorteras_ej:"Sorteras ej", kontroll:"Finns kvar?", viacase:"Via case", kvar:"Kvar"};
+const MODNAMN = {fortsatt:"Fortsätt", aterkom:"Återkom", kontroll:"Finns kvar?", kategori:"Kategori", sok:"Sök artikel"};
 const coll = new Intl.Collator("sv", {numeric:true, sensitivity:"base"});
 const $ = (s, r=document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -269,12 +269,13 @@ function viaCase(id){
 function artStatus(id){
   if (isSplit(id)){
     const us = units(id).map(s => rec(keyOf(id, s)));
+    if (us.some(r => r && r.status === "kontroll")) return "kontroll";
     if (us.some(r => r && (r.status === "aterkom" || r.osaker))) return "aterkom";
     if (us.every(r => r && r.status)) return us.some(r => r.status === "placerad") ? "placerad" : "sorteras_ej";
     return "kvar";
   }
   const r = rec(id);
-  if (r){ if (r.status === "aterkom" || r.osaker) return "aterkom"; return r.status; }
+  if (r){ if (r.status === "kontroll") return "kontroll"; if (r.status === "aterkom" || r.osaker) return "aterkom"; return r.status; }
   return viaCase(id).length ? "viacase" : "kvar";
 }
 function allPlaces(){ // [{key, p}] egna platser för alla nycklar
@@ -301,13 +302,15 @@ function placeText(p){
 }
 
 /* ---------- Köer ---------- */
-function queue(limit, mode = S.mode){
-  const m = M(), keys = [], H = S.handled;
+function queue(limit, mode = S.mode, helaKon){ // helaKon: räkna hela kön, också det som redan gåtts igenom i den här omgången
+  const m = M(), keys = [], H = helaKon ? new Set() : S.handled;
   const push = k => { keys.push(k); return limit && keys.length >= limit; };
   if (mode === "fortsatt"){
     outer: for (const id of m.order) for (const k of expand(id)) if (!processed(k) && !H.has(k) && push(k)) break outer;
   } else if (mode === "aterkom"){
-    outer2: for (const id of m.order) for (const k of expand(id)){ const r = rec(k); if (r && (r.status === "aterkom" || r.osaker) && !H.has(k) && push(k)) break outer2; }
+    outer2: for (const id of m.order) for (const k of expand(id)){ const r = rec(k); if (r && (r.status === "aterkom" || (r.osaker && r.status !== "kontroll")) && !H.has(k) && push(k)) break outer2; }
+  } else if (mode === "kontroll"){ // saker som kanske inte finns kvar på firman, att gå igenom senare
+    outer3: for (const id of m.order) for (const k of expand(id)){ const r = rec(k); if (r && r.status === "kontroll" && !H.has(k) && push(k)) break outer3; }
   } else if (mode === "kategori"){
     const a = [], b = [];
     for (const id of m.act.filter(id => (S.art[id].mapp || "(utan mapp)") === S.kategori).sort(byMGN))
@@ -743,13 +746,13 @@ function renderBanners(){
 
 /* ---------- Vy: Översikt ---------- */
 function counts(ids){
-  const c = {total:0, placerad:0, viacase:0, aterkom:0, sorteras_ej:0, kvar:0};
+  const c = {total:0, placerad:0, viacase:0, aterkom:0, sorteras_ej:0, kontroll:0, kvar:0};
   for (const id of ids){ c.total++; c[artStatus(id)]++; }
   return c;
 }
 function barHtml(c, cls){
   const t = c.total || 1, seg = (n, col) => n ? `<i style="width:${n / t * 100}%;background:${col}"></i>` : "";
-  return `<div class="${cls}">${seg(c.placerad + c.viacase, "var(--ok)")}${seg(c.aterkom, "var(--warn)")}${seg(c.sorteras_ej, "var(--skip)")}</div>`;
+  return `<div class="${cls}">${seg(c.placerad + c.viacase, "var(--ok)")}${seg(c.aterkom, "var(--warn)")}${seg(c.sorteras_ej, "var(--skip)")}${seg(c.kontroll, "var(--check)")}</div>`;
 }
 const VIEWS = {};
 VIEWS.oversikt = {
@@ -758,21 +761,23 @@ VIEWS.oversikt = {
     const m = M(), c = counts(m.act);
     const mappar = {};
     for (const id of m.act){ const k = S.art[id].mapp || "(utan mapp)"; (mappar[k] = mappar[k] || []).push(id); }
-    const fq = queue(0, "fortsatt").length, aq = queue(0, "aterkom").length;
+    const fq = queue(0, "fortsatt", true).length, aq = queue(0, "aterkom", true).length, kq = queue(0, "kontroll", true).length;
     const rows = Object.keys(mappar).sort(coll.compare).map(k => { const cc = counts(mappar[k]);
-      return `<tr class="click" data-kat="${esc(k)}"><td>${esc(k)}</td><td class="n">${cc.total}</td><td class="n">${cc.placerad + cc.viacase}</td><td class="n">${cc.aterkom}</td><td class="n">${cc.sorteras_ej}</td><td class="n">${cc.kvar}</td><td>${barHtml(cc, "minibar")}</td></tr>`; }).join("");
+      return `<tr class="click" data-kat="${esc(k)}"><td>${esc(k)}</td><td class="n">${cc.total}</td><td class="n">${cc.placerad + cc.viacase}</td><td class="n">${cc.aterkom}</td><td class="n">${cc.sorteras_ej}</td><td class="n">${cc.kontroll}</td><td class="n">${cc.kvar}</td><td>${barHtml(cc, "minibar")}</td></tr>`; }).join("");
     $("#ov").innerHTML = `
       <div class="tiles">
         <div class="tile"><span>Aktiva artiklar</span><b>${c.total}</b></div>
         <div class="tile"><span>Placerade</span><b style="color:var(--ok)">${c.placerad + c.viacase}</b>${c.viacase ? `<small class="muted">varav ${c.viacase} bara via case</small>` : ""}</div>
         <div class="tile"><span>Återkom</span><b style="color:var(--warn)">${c.aterkom}</b></div>
         <div class="tile"><span>Sorteras ej</span><b style="color:var(--skip)">${c.sorteras_ej}</b></div>
+        <div class="tile"><span>Finns kvar?</span><b style="color:var(--check)">${c.kontroll}</b></div>
         <div class="tile"><span>Kvar</span><b>${c.kvar}</b></div>
       </div>
       ${barHtml(c, "bar")}
       <div class="modes">
         <button type="button" class="mode primary" data-mode="fortsatt"><strong>Fortsätt</strong><span>${fq} ej behandlade i standardordning: case, prioriteringslistan (${S.prio.length}), sedan mapp för mapp</span></button>
         <button type="button" class="mode" data-mode="aterkom"><strong>Återkom</strong><span>${aq} utan plats eller osäkra</span></button>
+        <button type="button" class="mode" data-mode="kontroll"><strong>Finns kvar?</strong><span>${kq} att kontrollera om de finns kvar på firman</span></button>
         <button type="button" class="mode" data-view="sok"><strong>Sök artikel</strong><span>Fritext på namn eller ID</span></button>
         <button type="button" class="mode" data-view="hylla"><strong>Hylla för hylla</strong><span>Välj en plats och lägg till det som står där</span></button>
         <button type="button" class="mode" data-view="karta"><strong>Karta</strong><span>${Object.keys(S.obj).length} objekt ritade</span></button>
@@ -780,7 +785,7 @@ VIEWS.oversikt = {
       </div>
       <h2>Per mapp</h2>
       <p class="muted" style="margin:2px 0 8px">Tryck på en mapp för att gå igenom bara den (läget Kategori).</p>
-      <div class="tablewrap"><table><thead><tr><th>Mapp</th><th class="n">Totalt</th><th class="n">Placerade</th><th class="n">Återkom</th><th class="n">Sorteras ej</th><th class="n">Kvar</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="7" class="muted">Inga artiklar inlästa. Läs in en Rentman-export under Import och export.</td></tr>`}</tbody></table></div>`;
+      <div class="tablewrap"><table><thead><tr><th>Mapp</th><th class="n">Totalt</th><th class="n">Placerade</th><th class="n">Återkom</th><th class="n">Sorteras ej</th><th class="n">Finns kvar?</th><th class="n">Kvar</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="8" class="muted">Inga artiklar inlästa. Läs in en Rentman-export under Import och export.</td></tr>`}</tbody></table></div>`;
   }
 };
 
@@ -801,6 +806,7 @@ VIEWS.inmatning = {
             <button type="button" data-cmd="bak">← Bakåt</button>
             <button type="button" data-cmd="fram">Framåt →</button>
             <button type="button" data-cmd="osaker" id="osakerBtn">Osäker</button>
+            <button type="button" data-cmd="kontroll" title="Osäker på om den finns kvar på firman: sparas för en senare genomgång">Finns kvar?<kbd>K</kbd></button>
           </div>
         </div>
         <aside class="side">
@@ -832,7 +838,7 @@ VIEWS.inmatning = {
         <div class="name">${esc(a.namn)}</div>
         <div class="meta"><span class="mono">ID ${esc(id)}</span>${ser != null ? `<span class="mono">SN ${esc(ser)}</span>` : ""}<span>${esc(a.mapp || "")}${a.grupp ? " › " + esc(a.grupp) : ""}</span>${us.length ? `<button type="button" data-cmd="dela" style="min-height:30px;padding:.1em .6em">${isSplit(id) ? "Slå ihop enheterna" : `Dela upp per enhet (${us.length} st)`}</button>` : ""}</div>
         ${fv.length ? `<div class="forval">${fv.join("")}</div>` : ""}
-        <div class="counters"><span>Läge <b>${esc(MODNAMN[S.mode])}${S.mode === "kategori" ? ": " + esc(S.kategori) : ""}</b></span><span>Klara <b>${c.placerad + c.viacase + c.sorteras_ej} / ${c.total}</b></span><span>Återkom <b>${c.aterkom}</b></span><span>Kvar i läget <b>${S.navPos != null ? "bläddrar bakåt" : qAll.length}</b></span></div>`;
+        <div class="counters"><span>Läge <b>${esc(MODNAMN[S.mode])}${S.mode === "kategori" ? ": " + esc(S.kategori) : ""}</b></span><span>Klara <b>${c.placerad + c.viacase + c.sorteras_ej} / ${c.total}</b></span><span>Återkom <b>${c.aterkom}</b></span><span>Finns kvar? <b>${c.kontroll}</b></span><span>Kvar i läget <b>${S.navPos != null ? "bläddrar bakåt" : qAll.length}</b></span></div>`;
     }
     $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:10}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="${i === 0 ? "Plan 0 (golvet)" : "Plan " + i}">${i}</button>`).join("");
     $("#osakerBtn").classList.toggle("on", S.osaker);
@@ -1173,7 +1179,8 @@ function parseImport(sheets, opt){
         const c = normId(cell(row, "caseId")); if (!c) continue;
         const ca = get(c); ca.arCase = true; ca.innehall.set(id, (ca.innehall.get(id) || 0) + (parseInt(cell(row, "antal")) || 1)); n++; continue;
       }
-      const a = get(id);
+      const a = get(id), nyttNamn = cell(row, "namn");
+      if (a.namn && nyttNamn && a.namn !== nyttNamn) log.push(`VARNING: koden ${id} används av både "${a.namn}" och "${nyttNamn}". Ge en av dem en ny kod i Rentman.`);
       for (const k of ["namn", "mapp", "grupp", "typ"]){ const v = cell(row, k); if (v && !a[k]) a[k] = v; }
       if (cols.arkiverad != null && yes(cell(row, "arkiverad"))) a.arkiverad = true;
       if (cols.arCase != null && yes(cell(row, "arCase"))) a.arCase = true;
@@ -1262,6 +1269,7 @@ function exportRows(kind){
   if (kind === "placerade") out.push(H.concat(["Status", "Osäker", "Platstyp", "Objekt-ID", "Objektnamn", "Objekttyp", "X", "Y", "Zon (hörn)", "Höjd", "Antal", "Via case-ID", "Via case-namn", "Instruktion", "Senast ändrad"]));
   if (kind === "aterkom") out.push(H.concat(["Orsak", "Sparade platser", "Instruktion", "Senast ändrad"]));
   if (kind === "sorteras_ej") out.push(H.concat(["Instruktion", "Senast ändrad"]));
+  if (kind === "kontroll") out.push(H.concat(["Sparade platser", "Instruktion", "Senast ändrad"]));
   for (const id of m.order){
     for (const k of expand(id)){
       const [, ser] = splitKey(k), r = rec(k), vc = viaCase(id);
@@ -1271,9 +1279,10 @@ function exportRows(kind){
           out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", p.typ === "zon" ? "zon" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", p.hojd ?? "", p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
         for (const v of vc) out.push(base(id, ser).concat(["Placerad", r && r.osaker ? "ja" : "", "via case", "", "", "", "", "", "", "", v.antal ?? "", v.caseId, S.art[v.caseId] ? S.art[v.caseId].namn : "", r ? r.text || "" : "", r ? r.andrad || "" : ""]));
       }
-      if (kind === "aterkom" && r && (r.status === "aterkom" || r.osaker))
+      if (kind === "aterkom" && r && (r.status === "aterkom" || (r.osaker && r.status !== "kontroll")))
         out.push(base(id, ser).concat([r.osaker ? "osäker" : "utan plats", (r.platser || []).map(placeText).join(" | "), r.text || "", r.andrad || ""]));
       if (kind === "sorteras_ej" && r && r.status === "sorteras_ej") out.push(base(id, ser).concat([r.text || "", r.andrad || ""]));
+      if (kind === "kontroll" && r && r.status === "kontroll") out.push(base(id, ser).concat([(r.platser || []).map(placeText).join(" | "), r.text || "", r.andrad || ""]));
     }
   }
   return out;
@@ -1282,7 +1291,7 @@ async function doExport(kinds){
   let dl = null;
   try { dl = await window.claude.use("downloads"); } catch (e){ dl = null; }
   const dag = new Date().toISOString().slice(0, 10);
-  const names = {placerade:"Placerade", aterkom:"Aterkom", sorteras_ej:"Sorteras_ej", kartobjekt:"Kartobjekt"};
+  const names = {placerade:"Placerade", aterkom:"Aterkom", sorteras_ej:"Sorteras_ej", kontroll:"Finns_kvar", kartobjekt:"Kartobjekt"};
   if (!dl){ S.exportMsg = "Nedladdning är inte tillgänglig i den här vyn."; render(); return; }
   S.exportMsg = "";
   for (const k of kinds){
@@ -1307,7 +1316,7 @@ VIEWS.data = {
           <p class="muted" style="margin:0;font-size:.85rem">En kolumn med Rentman-ID i den ordning de ska komma i läget Fortsätt, efter alla case.</p></div></section>
       <section class="sec"><h2>Exportera datablad</h2>
         <div class="panel stack"><p style="margin:0">CSV-filer som öppnas i Google Sheets eller Numbers. Arkiverade och borttagna artiklar finns inte med.</p>
-          <div class="row"><button type="button" class="primary" data-exp="alla">Ladda ner alla fyra</button><button type="button" data-exp="placerade">Placerade</button><button type="button" data-exp="aterkom">Återkom</button><button type="button" data-exp="sorteras_ej">Sorteras ej</button><button type="button" data-exp="kartobjekt">Kartobjekt</button></div>
+          <div class="row"><button type="button" class="primary" data-exp="alla">Ladda ner alla fem</button><button type="button" data-exp="placerade">Placerade</button><button type="button" data-exp="aterkom">Återkom</button><button type="button" data-exp="sorteras_ej">Sorteras ej</button><button type="button" data-exp="kontroll">Finns kvar?</button><button type="button" data-exp="kartobjekt">Kartobjekt</button></div>
           <p class="muted" id="expmsg" style="margin:0"></p></div></section>
       <section class="sec"><h2>Nollställ inmatning</h2>
         <div class="panel stack" id="wipebox"></div></section>`;
@@ -1350,14 +1359,14 @@ document.addEventListener("click", e => {
   else if (d.mode) startMode(d.mode);
   else if (d.kat != null) startMode("kategori", d.kat);
   else if (d.open){ startMode("sok", d.open); }
-  else if (d.cmd){ ({spara:() => cmdSpara(), samma:cmdSamma, sorteras_ej:() => cmdSpara("sorteras_ej"), angra:cmdAngra, bak:cmdBak, fram:cmdFram, osaker:cmdOsaker, dela:cmdDela})[d.cmd](); }
+  else if (d.cmd){ ({spara:() => cmdSpara(), samma:cmdSamma, sorteras_ej:() => cmdSpara("sorteras_ej"), kontroll:() => cmdSpara("kontroll"), angra:cmdAngra, bak:cmdBak, fram:cmdFram, osaker:cmdOsaker, dela:cmdDela})[d.cmd](); }
   else if (d.h != null && !t.closest("svg")) cmdHojd(+d.h);
   else if (d.prm != null){ S.sel.splice(+d.prm, 1); render(); }
   else if (d.hadd) hAdd(d.hadd);
   else if (d.hrm) hRemove(d.hrm, S.hplats && S.hplats.objektId);
   else if (d.tool){ S.edit.tool = d.tool; S.edit.draft = null; S.edit.confirmDel = false; if (d.tool !== "valj") S.edit.selId = null; render(); }
   else if (d.osel){ S.edit.selId = d.osel; S.edit.tool = "valj"; S.edit.confirmDel = false; render(); }
-  else if (d.exp) doExport(d.exp === "alla" ? ["placerade", "aterkom", "sorteras_ej", "kartobjekt"] : [d.exp]);
+  else if (d.exp) doExport(d.exp === "alla" ? ["placerade", "aterkom", "sorteras_ej", "kontroll", "kartobjekt"] : [d.exp]);
   else if (d.act){
     const a = d.act;
     if (a === "clearfel"){ S.fel = null; render(); }
@@ -1395,7 +1404,7 @@ document.addEventListener("keydown", e => {
   if (v !== "inmatning" && v !== "hylla") return;
   if (/^[0-9]$/.test(e.key)){ e.preventDefault(); cmdHojd(+e.key); return; }
   if (v !== "inmatning") return;
-  const map = {Enter:() => cmdSpara(), " ":cmdSamma, Backspace:() => cmdSpara("sorteras_ej"), Escape:cmdAngra, ArrowLeft:cmdBak, ArrowRight:cmdFram};
+  const map = {Enter:() => cmdSpara(), " ":cmdSamma, Backspace:() => cmdSpara("sorteras_ej"), k:() => cmdSpara("kontroll"), K:() => cmdSpara("kontroll"), Escape:cmdAngra, ArrowLeft:cmdBak, ArrowRight:cmdFram};
   if (map[e.key]){ e.preventDefault(); map[e.key](); }
 });
 window.addEventListener("resize", () => { if (S.vb) applyVB(); });
