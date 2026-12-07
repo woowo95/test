@@ -55,3 +55,18 @@ Ett steg skrivs först när både koden (senaste `fasb`) och designdokumentet ä
 - Är det oklart vad Björn menar, frågas han innan steget skrivs. Programmeraren ska inte behöva gissa.
 - Ingen egen regel för en sorts saker (Björn, 2026-12-07): ett förslag får aldrig ge en sak, ett plagg eller en grupp en egen väg som de andra sakerna inte har (eget ägande, eget lån, egen poäng). Lösningen är en rad i ett register som systemet redan läser, eller en ändring som gäller alla saker lika. Pröva varje steg mot CLAUDE.md (Samma regler för alla saker, Kärnan) innan det skrivs in; 16.3.60 om plaggen som blir byns togs bort av det skälet.
 - Var nya steg läggs (Björn, 2026-12-06): sist i det system som programmeras nu, aldrig i ett system där senare steg redan är byggda. Kolla först vilka steg som är byggda (git log på varld) och vilket som är det sista steget i det systemet i Färdplanen.
+
+## Särfallen: gaffatejp och för specifika regler (sedan 2026-12-07)
+
+Provet letar efter regler som bara en sak, handling, station eller annan rad har, fast de borde vara en del av ett generellt system, och efter gaffatejp. Det körs i fasens kodgenomgång, eller när Björn ber om det.
+
+1. **Kandidaterna**, mekaniskt (några sekunder): gör en worktree på den senaste `varld`, kopiera `skript/sarfall/sarfall.ts` till dess `src/test/` och kör `npx tsx src/test/sarfall.ts <ut.json>`. Skriptet läser registren ur koden och listar fem sorters kandidater:
+   - radnamn ur sakernas och handlingarnas register som jämförs i koden (`=== 'fackla'`), sorterade efter hur många filer de står i;
+   - fält som bara en rad i ett register har;
+   - rader som heter som en annan rad plus något;
+   - kommentarer som låter som gaffatejp.
+2. **Bedömningen**: kör `skript/sarfall/sarfall-workflow.js` med Workflow och args `{ fil, kod }`. Sex granskare tar var sin del, och sex skeptiker försöker motbevisa fynden. En lösning får aldrig själv vara en ny egen regel för en sort.
+3. **Efteråt**:
+   - Det som går emot designdokumentet blir steg.
+   - Resten listas numrerat för Björn att godkänna, som i GRANSKNING.md (del 4).
+   - Frågorna läggs på sidan Frågor och val.
