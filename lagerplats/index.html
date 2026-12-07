@@ -483,7 +483,8 @@ function fackSidor(o){ // hyllans sidor med normal (utåt), gångriktning medurs
   if (koder.length === 2) normaler = forst(n1, n2) <= 0 ? [n1, n2] : [n2, n1];
   else { const f = RIKTN[o.framsida] || framsidaAuto(o, c, n1, n2, W); normaler = [(n1[0] * f[0] + n1[1] * f[1]) >= (n2[0] * f[0] + n2[1] * f[1]) ? n1 : n2]; }
   const F = Math.max(1, Math.round(+o.fack || 1));
-  return {c, L, W, F, sidor:koder.map((kod, i) => { const n = normaler[i]; return {kod, n, d:[-n[1], n[0]]}; })};
+  const P = Math.max(1, Math.min(10, Math.round(+o.plan || 4))); // hyllplan (höjder) per fack, standard a–d
+  return {c, L, W, F, P, sidor:koder.map((kod, i) => { const n = normaler[i]; return {kod, n, d:[-n[1], n[0]]}; })};
 }
 function framsidaAuto(o, c, n1, n2, W){ // enkelsidig hylla: framsidan är den sida där det finns golv att stå på
   // Golv i samma rum som hyllan ger poäng; en annan hylla, ett skåp eller ett annat rum bakom väggen gör det inte.
@@ -510,7 +511,7 @@ function lagerkod(p){ // lagerplatskod för en plats (punkt eller zon), eller ""
 function allaKoder(){ // alla gavlar och fack, för skyltarna
   const ut = [];
   for (const o of objsSorted()){ const g = fackSidor(o); if (!g) continue;
-    for (const s of g.sidor){ ut.push([s.kod + "-0", "Gavel", o.namn, o.id]); for (let k = 1; k <= g.F; k++) ut.push([s.kod + "-" + k, "Fack", o.namn, o.id]); } }
+    for (const s of g.sidor){ ut.push([s.kod + "-0", "Gavel", o.namn, o.id]); for (let k = 1; k <= g.F; k++) ut.push([s.kod + "-" + k, "Fack", o.namn, o.id, HOJDBOKSTAV.slice(0, g.P)]); } }
   return ut.sort((a, b) => coll.compare(a[0], b[0]));
 }
 
@@ -649,7 +650,7 @@ function renderObjs(){
       const bredd = g.W / g.sidor.length, fl = g.L / g.F;
       for (const s of g.sidor){
         const off = g.sidor.length === 2 ? g.W / 4 : 0;
-        for (let k = 1; k <= g.F; k++){ const t = -g.L / 2 + (k - 0.5) * fl, lab = s.kod + "-" + k;
+        for (let k = 1; k <= g.F; k++){ const t = -g.L / 2 + (k - 0.5) * fl, lab = s.kod + "-" + k + HOJDBOKSTAV.slice(0, g.P); // t.ex. A1-1abcd: alla höjder i facket
           const x = g.c.x + s.d[0] * t + s.n[0] * off, y = g.c.y + s.d[1] * t + s.n[1] * off;
           const fs = Math.max(3, Math.min(bredd * 0.5, fl / lab.length * 1.5, 16));
           h += `<text class="olabel fackt" x="${x}" y="${y}" font-size="${fs}"${upright(x, y, av)}>${esc(lab)}</text>`; }
@@ -1026,6 +1027,7 @@ function renderEditPanel(){
       <label for="o-w">Bredd, djup</label><span class="row" style="flex-wrap:nowrap"><input type="number" id="o-w" value="${o.w}"><input type="number" id="o-h" value="${o.h}"></span>`}
       ${objKoder(o).length ? `<span>Hyllsidor</span><span class="mono">${esc(objKoder(o).join(" | "))}</span>
       <label for="o-fack">Fack per sida</label><span class="row" style="flex-wrap:nowrap"><input type="number" id="o-fack" min="1" max="30" value="${o.fack || 1}">${o.fackUppskattat ? `<span class="muted" style="font-size:.8rem">uppskattat, räkna på plats</span>` : ""}</span>
+      <label for="o-plan">Hyllplan per fack</label><span class="row" style="flex-wrap:nowrap"><input type="number" id="o-plan" min="1" max="10" value="${o.plan || 4}"><span class="muted" style="font-size:.8rem">a–${HOJDBOKSTAV[(o.plan || 4) - 1]}${o.plan ? "" : ", standard"}</span></span>
       ${objKoder(o).length === 1 ? `<label for="o-fram">Framsida</label><select id="o-fram"><option value="">Räkna ut</option>${[["n", "Norr (upp)"], ["s", "Söder (ner)"], ["v", "Väster (vänster)"], ["o", "Öster (höger)"]].map(([k, t]) => `<option value="${k}"${o.framsida === k ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}` :
       `<span>Hyllsidor</span><span class="muted" style="font-size:.85rem">Börja namnet med hyllsidans kod, t.ex. "A2 | A3" eller "A15 Sorteringssystem", så får hyllan fack och lagerplatskoder.</span>`}
       <span>Placeringar</span><span>${n}</span></div>
@@ -1035,6 +1037,7 @@ function renderEditPanel(){
   el.innerHTML = h;
   const bind = (sel, fn) => { const i = $(sel, el); if (i) i.addEventListener("change", () => { const ob = clone(S.obj[ed.selId]); fn(ob, i.value); saveObj(ob); render(); }); };
   bind("#o-fack", (ob, v) => { ob.fack = Math.max(1, Math.min(30, Math.round(+v) || 1)); delete ob.fackUppskattat; });
+  bind("#o-plan", (ob, v) => { ob.plan = Math.max(1, Math.min(10, Math.round(+v) || 4)); });
   bind("#o-fram", (ob, v) => { if (v) ob.framsida = v; else delete ob.framsida; });
   bind("#o-typ", (ob, v) => { ob.typ = v; }); bind("#o-namn", (ob, v) => { ob.namn = v.trim(); }); bind("#o-farg", (ob, v) => { ob.farg = v; });
   bind("#o-x", (ob, v) => { ob.x = +v || 0; }); bind("#o-y", (ob, v) => { ob.y = +v || 0; }); bind("#o-w", (ob, v) => { ob.w = Math.max(5, +v || 5); }); bind("#o-h", (ob, v) => { ob.h = Math.max(5, +v || 5); });
@@ -1353,7 +1356,7 @@ function exportRows(kind){
   const base = (id, ser) => { const a = S.art[id]; return [id, a.namn, a.mapp || "", a.grupp || "", ser ?? ""]; };
   const out = [];
   if (kind === "skyltar"){
-    out.push(["Kod", "Sort", "Hylla", "Objekt-ID"]);
+    out.push(["Kod", "Sort", "Hylla", "Objekt-ID", "Höjder"]);
     for (const z of objsSorted()) if (z.typ === "zon" && rumKod(z)) out.push([rumKod(z), "Rum (dörrskylt)", z.namn, z.id]);
     return out.concat(allaKoder());
   }
