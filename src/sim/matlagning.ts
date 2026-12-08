@@ -519,7 +519,10 @@ export const BAK = balans('bak', {
 });
 bakKrok.passivTim = () => KATEGORIER.brod.passiv / 60; // ugnens eld ska brinna medan degen gräddas (stationseld.ts)
 export const bakugnen = (s: State) => stationerOf(s).find(t => t.k === 'bakugn' && isKlar(t) && !t.deg);
-export const kanBaka = (s: State, p: Person, utanVatten = false) => knows(p, 'bakugn') && !!bakugnen(s) && amountOf(s, 'brod') < matPerDygn(s) * BAK.dygn && !!stationFor(s, 'baka', p) && getable(s, p, 'mjol') >= BAK.mjol && (getable(s, p, 'ved') >= BAK.ved || stationBrinner(bakugnen(s))) && (utanVatten || harReceptVatten(s)); // utanVatten: bakar hen om vattnet fanns (steg 15.1.214)
+// bröden byn vill ha: det den äter på BAK.dygn (steg 10.2.11), och hur mycket som fattas av det, 0–1 (raden baka i FORBATTRA, val.ts, steg 16.3.88)
+export const brodMal = (s: State) => matPerDygn(s) * BAK.dygn;
+export const brodBrist = (s: State) => { const m = brodMal(s); return m > 0 ? Math.max(0, 1 - amountOf(s, 'brod') / m) : 0; };
+export const kanBaka = (s: State, p: Person, utanVatten = false) => knows(p, 'bakugn') && !!bakugnen(s) && amountOf(s, 'brod') < brodMal(s) && !!stationFor(s, 'baka', p) && getable(s, p, 'mjol') >= BAK.mjol && (getable(s, p, 'ved') >= BAK.ved || stationBrinner(bakugnen(s))) && (utanVatten || harReceptVatten(s)); // utanVatten: bakar hen om vattnet fanns (steg 15.1.214)
 export function bakaKlar(s: State, p: Person) {
   const t = bakugnen(s);
   if (!t || !harReceptVatten(s) || getable(s, p, 'mjol') < BAK.mjol) return;

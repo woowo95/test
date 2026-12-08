@@ -2,7 +2,7 @@
 // En bränning (`Branning` i `s.branningar`, en per station) får sin sluttid när den tänds; raden bränningarna i TAKTER
 // (`branningSteg`) märker bara de som blivit klara. Handlingen `kola` gör båda leden vid stationen (`branningKlar`, KLAR
 // i steg.ts): en tom station laddas och tänds med det som hämtats dit (HAMTAS.kola, `branningHamtas`), en klar töms och
-// det som kom ut läggs i en hög där. Den klara töms av raden kolmila i ARBETEN (val.ts, `attTomma`); projektet kol
+// det som kom ut läggs i en hög där. Den klara töms av raden kolmila i FORBATTRA (val.ts, `attTomma`, vägd efter det den ger); projektet kol
 // (`laggTillProjekt`) har ingen egen brist och laddar en tom mila (`laddbar`) när kol ärvs, och dess recept är
 // bränningens, så att den som vill ha kol vill ha ved. Yrket Kolare (YRKEN i seder.ts). Tiderna syns i rutan under musen
 // (`branningText`, ui/interaktion.ts). Blästerugnen (steg 12.2.3) är raden `blasterugn` (8 malm och 10 kol blir 6 järn,
@@ -21,7 +21,7 @@ const stor = (t: string) => t[0].toUpperCase() + t.slice(1);
 // spelet), och till sist rivs den och töms (4 minuter): 10 kol. Blöt ved och torv går inte att kola. Ingen vill ha kol för dess
 // egen skull: projektet kol har ingen egen brist, och den som vill ha något som kräver kol vill ha kol (arv i projekt.ts), och
 // då ved till milan, eftersom projektets recept är bränningens (BRANNINGAR). En mila som brunnit klart töms av den som har tid
-// (raden kolmila i ARBETEN, val.ts)
+// (raden kolmila i FORBATTRA, val.ts)
 import { balans } from './balans';
 import { kronikaBer, personFalt } from './berattelser';
 import { gudHandelse, tecken } from './religion';
@@ -100,6 +100,8 @@ export function laddbar(s: State, p: Person, b: string) {
 }
 // en station vars bränning är klar och ska tömmas
 export const attTomma = (s: State) => branningsStationer(s).find(t => { const b = branningI(s, t); return !!b && b.slut <= s.now; });
+// det en bränning ger när stationen t töms (raden kolmila i FORBATTRA, val.ts, väger det efter vad byn saknar av det; steg 16.3.88)
+export const tommaGer = (t: Station): Readonly<Record<string, number>> => defFor(t)?.[1].ut ?? {};
 // uppgiften vid stationen t: ladda och tända, eller tömma
 export function branningUppgift(s: State, t: Station) {
   const b = branningI(s, t), d = defFor(t)![1];

@@ -1407,7 +1407,7 @@ SCENARIER.forbvillkor = {
   text: 'Steg 13.8.7: Förbättra har samma villkor för alla rader. Att bära ut sopor, att baka och slåttern gäller bara den som arbetar i dag och dämpas av kyla och svält, bygget dämpas inte längre utan yxa, och bryggningen, ullen, hamlingen, staketet och fågelskrämman vägs med poäng mot lärandet, prövandet och fritiden',
   kor: () => {
     const rad = (id: string) => SIM.ARBETEN.find(a => a.id === id);
-    const forbRader = ['sopor', 'baka', 'slatterForb'].filter(id => rad(id)?.forb && rad(id)?.niva === 8);
+    const forbRader = ['sopor', 'baka', 'slatterForb'].filter(id => (rad(id)?.forb || SIM.FORBATTRA.some(f => f.id === id)) && rad(id)?.niva === 8); // rader i FORBATTRA sedan steg 16.3.88, med samma villkor (forbNu)
     // klippningen är ett moget arbete på nivå 6 sedan steg 15.1.146, en egen rad i ARBETEN som också vägs med poäng
     const vagda = ['brygga', 'klippa', 'hamla', 'staket', 'skramma'];
     const iPoang = vagda.filter(id => (id === 'klippa' || SIM.FORBATTRA.some(f => f.id === id)) && !!rad(id)?.poang);

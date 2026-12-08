@@ -1109,3 +1109,45 @@ SCENARIER.raddaforst = {
     ];
   },
 };
+
+SCENARIER.forbvagt = {
+  text: 'Förbättra har ingen fast ordning efter projekten och Byggplanen (steg 16.3.88, Arbetsordningen: Förbättra är aldrig tom, i fliken Människan): kolmilan, örtkrukan, krukan som bärs hem, soporna, bakningen och slåttern är rader i FORBATTRA med en poäng ur det de ger och vägs som de andra. En by med både sopor att bära och ont om ved fyller veden först, och en by med nog ved bär soporna. Mellan bufferten och taket vägs soporna mot veden: lite sopor väntar när veden just räcker, och mycket ved väger mindre än soporna',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
+    setFood(s, 400);
+    for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
+    SIM.setAmount(s, 'torrgras', Math.ceil(SIM.materialTak(s, 'torrgras'))); // höet har nått taket, och grenarna (som också brinner) sin buffert
+    SIM.setAmount(s, 'grenar', Math.ceil(SIM.materialBuffert(s, 'grenar')));
+    for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); // projekten har det de behöver
+    const p = vuxna(s)[0], vBuf = SIM.buffert(s, 'ved');
+    const sopor = (n: number) => SIM.setAmount(s, 'slaktrens', SIM.resterMal(s) + n); // resterna över det djuren äter
+    // veden i dygn: det minsta antal ved som räcker längre än dygn
+    const vedTill = (dygn: number) => { for (let n = 1; n < 2000; n++) { SIM.setAmount(s, 'ved', n); if (SIM.woodDays(s) > dygn) break; } return SIM.woodDays(s); };
+    const valj = () => {
+      const n = { ved: 0, sopor: 0, annat: 0 };
+      for (let i = 0; i < 40; i++) {
+        p.task = undefined; Object.assign(p, { rest: 1, toa: 1, torst: 1, hunger: 1, social: 1, warm: 1 }); s.arbBehov = undefined;
+        SIM.chooseTask(s, p);
+        const t = p.task as SIM.Task | undefined;
+        if (t?.act === 'sopor') n.sopor++; else if (t?.why?.startsWith('Byn behöver ved') || t?.why?.startsWith('Mer ved till förrådet')) n.ved++; else n.annat++;
+      }
+      return n;
+    };
+    // hur ofta fyllaVed väger mer än soporna bland raderna på Förbättra, med personens brus
+    const vagning = () => { let ved = 0; for (let i = 0; i < 40; i++) { s.arbBehov = undefined; const k = SIM.forbattraKandidater(s, p); const v = k.find(x => x.id === 'fyllaVed')?.sc ?? 0, so = k.find(x => x.id === 'sopor')?.sc ?? 0; if (v > so) ved++; } return ved; };
+    const rader = ['kolmila', 'ortSatta', 'krukaHem', 'sopor', 'baka', 'slatterForb'];
+    const iForb = rader.filter(id => SIM.FORBATTRA.some(f => f.id === id) && !!SIM.ARBETEN.find(a => a.id === id)?.poang);
+    sopor(SIM.REST.full);
+    const ont = vedTill(vBuf * 0.8), ontVal = valj();
+    const nog = vedTill(SIM.lyxtak(s, 'ved') * 2), nogVal = valj(), nogVag = vagning();
+    sopor(SIM.REST.min);
+    const strax = vedTill(vBuf * 1.02), straxVag = vagning(), straxVal = valj();
+    return [
+      [`kolmilan, örtkrukan, krukan hem, soporna, bakningen och slåttern är vägda rader i FORBATTRA (${iForb.join(', ')})`, iForb.length === rader.length],
+      [`med sopor att bära och ont om ved (${ont.toFixed(2)} dygn, bufferten ${vBuf.toFixed(2)}) fylls veden först (${JSON.stringify(ontVal)})`, ontVal.ved > ontVal.sopor],
+      [`med nog ved (${nog.toFixed(2)} dygn) bärs soporna (${JSON.stringify(nogVal)})`, nogVal.sopor > 0 && nogVal.sopor > nogVal.ved],
+      [`med lite sopor (${SIM.REST.min}) och veden strax över bufferten (${strax.toFixed(2)} dygn) väger veden oftast mer än soporna (${straxVag} av 40) och fylls före dem (${JSON.stringify(straxVal)})`, straxVag > 20 && straxVal.ved > straxVal.sopor],
+      [`med mycket sopor (${SIM.REST.full}) och nog ved väger soporna mer än veden (veden ${nogVag} av 40)`, nogVag === 0],
+    ];
+  },
+};
