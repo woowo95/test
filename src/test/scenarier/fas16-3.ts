@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84 och 16.3.85).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85 och 16.3.106).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
@@ -1779,6 +1779,55 @@ SCENARIER.kokdelar = {
       [`den andra delen tar sin tid innan krukan ställs i elden (${del2 >= 0 && iElden >= 0 ? min(del2, iElden).toFixed(1) : '–'} av ${lagga.min} minuter)`, del2 >= 0 && iElden >= 0 && Math.abs(min(del2, iElden) - lagga.min) < 0.2],
       [`varje del är en liten sak i Arbetstider (${delMin.map(([k, ms]) => `${k} ${ms.join('+')}`).join(', ')})`, iRiktlinjen && !('delar' in SIM.TILLAGNING.grilla)],
       [`arbetet blir ungefär lika långt som den enda delen förut (${SIM.tillagMin('koka')} minuter mot 3)`, Math.abs(SIM.tillagMin('koka') - 3) <= 1],
+    ];
+  },
+};
+
+SCENARIER.vardfalt = {
+  text: 'Steg 16.3.106: det en behandling kräver står i vårdregistret. Villkoren och redskapen är fält på raderna i VARD (redskap, stump, vatska, nagot, balte, riva), och vardKan läser bara fälten. npm run vard visar samma behandlingar som förut, och vården gör det den gjorde: amputationen kräver ett redskap och ger den stump redskapet ger, salvan kräver salva i en behållare, förbandet en remsa eller mossa, bältets remsa eller i nöd ett plagg, och den som stannar hos den skadade har inte förrådets förband. Ett fält som läggs på en rad ändrar vad vardKan svarar',
+  kor: () => {
+    const { VARD, VARD_LIST, HALSA } = SIM;
+    const s = SIM.createState(1, START), [g, q] = vuxna(s);
+    utanStartKlader(s); SIM.setStock(s, { remsa: 0, mossa: 0, rep: 0 }); for (const t of SIM.tingOf(s).filter(t => t.bar === g.id || t.bar === q.id)) t.bar = undefined;
+    const vk = (k: string) => SIM.vardKan(s, g, VARD[k], q);
+    // samma behandlingar som förut, i samma brådska
+    const rader = ['dra_ut', 'trycka', 'forband', 'byta', 'avsnora', 'lossa', 'skolja', 'sy', 'salva', 'satta', 'spala', 'protes', 'forlossa', 'tvatta', 'te', 'amputera'];
+    // vardKan läser bara fälten: ingen rad nämns i den, och listan över amputationens redskap är fält på raden
+    const kod = SIM.vardKan.toString(), utanNamn = !/VARD\./.test(kod) && !/'(remsa|mossa|salva|nal|sag|kniv|yxa)'/.test(kod);
+    // amputationen: utan redskap går det inte, med yxan blir stumpen ampYxa och med sågen ampSag
+    const stump = (k?: string) => {
+      const c = SIM.cloneState(s), cg = c.people.find(x => x.id === g.id)!, cq = c.people.find(x => x.id === q.id)!;
+      if (k) SIM.addTool(c, k, cg);
+      const w = { d: 'handV', k: 'skarsar', g: 0.3, b: 0, inf: 0.9 } as SIM.Skada; cq.skador = [w];
+      if (!SIM.vardKan(c, cg, VARD.amputera, cq)) return undefined;
+      VARD.amputera.gor(c, cg, cq, w); return cq.skador?.[cq.skador.length - 1]?.g;
+    };
+    const ampUtan = stump(), ampYxa = stump('yxa'), ampSag = stump('sag');
+    // salvan: bara med salva i en behållare
+    const salvaUtan = vk('salva'); const ask = SIM.addTool(s, 'naverask', g); ask.inne = { v: 'salva', n: 1, q: 2 }; const salvaMed = vk('salva'); ask.inne = undefined;
+    // förbandet och bytet: utan remsa, mossa, bälte och plagg går det inte; med mossa går båda, men inte för den som stannar
+    const fUtan = vk('forband'), bUtan = vk('byta');
+    SIM.setAmount(s, 'mossa', 2); const fMossa = vk('forband'), bMossa = vk('byta');
+    g.task = { act: 'varda', phase: 'do', tx: g.x, ty: g.y, until: s.now, carry: 0, why: '', ref: q.id, stanna: true } as SIM.Task;
+    const fStanna = vk('forband'), bStanna = vk('byta');
+    g.forbandMed = 1; const fBalte = vk('forband'), bBalte = vk('byta'); g.forbandMed = undefined;
+    const plagg = SIM.newTing(s, 'tunika_lintyg', 1, q.id); plagg.bar = q.id; const fPlagg = vk('forband'), bPlagg = vk('byta'); plagg.bar = undefined;
+    g.task = undefined; SIM.setAmount(s, 'mossa', 0);
+    // ett fält ändrar svaret: bytet med bältets remsa när raden får fältet balte
+    g.forbandMed = 1; const fore = vk('byta'); VARD.byta.balte = true; const efter = vk('byta'); delete VARD.byta.balte; g.forbandMed = undefined;
+    // sömnaden: nålen är ett fält (redskap) på raden
+    const w = { d: 'armV', k: 'skarsar', g: 0.8, b: 0.5 } as SIM.Skada; q.skador = [w]; SIM.setAmount(s, 'rep', 1);
+    const syUtan = vk('sy'); SIM.addTool(s, 'nal', g); const syMed = vk('sy');
+    return [
+      [`vårdregistret har samma behandlingar som förut, mest brådskande först i npm run vard (${VARD_LIST.length})`, VARD_LIST.length === rader.length && rader.every(k => !!VARD[k])],
+      [`vardKan nämner ingen rad, inget material och inget redskap vid namn (${utanNamn})`, utanNamn],
+      [`amputationens redskap och stumpar är fält på raden (${VARD.amputera.redskap?.join(', ')})`, VARD.amputera.redskap?.[0] === 'sag' && VARD.amputera.stump?.sag === HALSA.ampSag && VARD.amputera.stump?.yxa === HALSA.ampYxa],
+      [`utan redskap amputerar ingen (${ampUtan}); med yxan blir stumpen ${ampYxa?.toFixed(2)}, med sågen ${ampSag?.toFixed(2)}`, ampUtan === undefined && Math.abs((ampYxa ?? 0) - HALSA.ampYxa) < 1e-9 && Math.abs((ampSag ?? 0) - HALSA.ampSag) < 1e-9],
+      [`salvan läggs bara när salvan finns i en behållare (utan ${salvaUtan}, med ${salvaMed})`, VARD.salva.vatska === 'salva' && !salvaUtan && salvaMed],
+      [`utan remsa, mossa, bälte och plagg läggs och byts inget förband (${fUtan}, ${bUtan}); med mossa går båda (${fMossa}, ${bMossa})`, !fUtan && !bUtan && fMossa && bMossa],
+      [`den som stannar hos den skadade har inte förrådets mossa (${fStanna}, ${bStanna}), men bältets remsa räcker för förbandet (${fBalte}) och i nöd ett plagg (${fPlagg}), inte för bytet (${bBalte}, ${bPlagg})`, !fStanna && !bStanna && fBalte && fPlagg && !bBalte && !bPlagg],
+      [`ett fält ändrar svaret: bytet med bältets remsa går inte (${fore}) förrän raden får fältet balte (${efter})`, !fore && efter],
+      [`sömnaden kräver nålen, ett fält på raden (utan ${syUtan}, med ${syMed})`, VARD.sy.redskap?.[0] === 'nal' && !syUtan && syMed],
     ];
   },
 };

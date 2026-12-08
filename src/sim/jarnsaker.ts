@@ -36,8 +36,8 @@
 // STATIONER; smeden lägger den där med `nyttVid`, och REDSKAPMAL vill ha en till varje tom plats). Klyvningen har en rad
 // för den i ACTS (`fart: 3`, `haller: 300` plankor) utan `tar`, så den tas aldrig med; `redskapVidAct` (stationer.ts)
 // ger det redskap vid stationen som går fortast, uppgiften i tillverk (projekt.ts) delar tiden med dess fart och KLAR
-// (steg.ts) sliter det med `slitRedskapVid`. Amputationen tar redskapet med det minsta såret ur `AMPUTERA_MED`
-// (halsa.ts: sågen, järnkniven, kniven, yxan; `ampMed`). Ullsaxen (steg 12.5.2): en rad i JARNSAKER och i klippningen
+// (steg.ts) sliter det med `slitRedskapVid`. Amputationen tar redskapet med det minsta såret ur fälten redskap och stump
+// (halsa.ts: sågen, järnkniven, kniven, yxan; raden amputera i VARD). Ullsaxen (steg 12.5.2): en rad i JARNSAKER och i klippningen
 // (ACTS.klippa: `fart: 3`, `haller: 400`, slits per får); raden klippa i ARBETEN (val.ts) tar en ledig sax före kniven
 // och delar tiden med dess fart, `klippVal` (boskap.ts) godtar kniven eller saxen, och REDSKAPMAL vill ha en när byn har
 // får och någon kan smida. Järnnålen (steg 12.5.3): en rad i JARNSAKER i bennålens grupp `nal` (i REDSKAPSGRUPPER, så

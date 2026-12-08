@@ -10,7 +10,7 @@ import { DAY, HOUR, MIN, Person, State } from './typer';
 import { balans } from './balans';
 import { ALDER, KROPP, ageOf, count, forstaGang, log } from './folk';
 import { isSick, SJUK } from './sjukdom';
-import { HALSA, hemma, salvaKrok, teKrok, vattenKrok } from './halsa';
+import { HALSA, hemma, teKrok, vardVatska, vattenKrok } from './halsa';
 import { teVarme, varm } from './varme';
 import { KATEGORIER } from './ratter';
 
@@ -38,9 +38,9 @@ export function drickTe(s: State, p: Person) {
   p.te = { till: s.now + TE.tim * HOUR, q };
   drack(s, p, 'te', VATSKOR.te.dryck);
 }
-// läkesalvan på såret (steg 9.5.10, halsa.ts): byns salva finns i näveraskarna och de små krukorna
-salvaKrok.har = s => vatskaAv(s, 'salva');
-salvaKrok.ta = s => { const k = medVatska(s, 'salva'); if (!k) return undefined; const q = k.inne!.q ?? 2; taVatska(s, 'salva', 1); return q; };
+// vätskan till vården (VardDef.vatska i halsa.ts, steg 9.5.10 och 16.3.106): läkesalvan finns i näveraskarna och de små krukorna
+vardVatska.har = (s, k) => k in VATSKOR ? vatskaAv(s, k as VatskaId) : 0;
+vardVatska.ta = (s, k) => { if (!(k in VATSKOR)) return undefined; const v = k as VatskaId, t = medVatska(s, v); if (!t) return undefined; const q = t.inne!.q ?? 2; taVatska(s, v, 1); return q; };
 // vattnet till sköljningen av ett sår (steg 9.5.25, halsa.ts): kokt vatten först, annars vanligt vatten i en behållare; det tas
 // såret tvättas med det som håller det rent längst av det byn har (steg 10.7.27); en hel del går åt och krukan blir kvar
 vattenKrok.ta = s => {
