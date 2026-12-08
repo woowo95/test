@@ -4,7 +4,7 @@ import { stor, tal } from './ord';
 // vuxen, tecknen i varje stadium, följderna, vården som hjälper, dödligheten per ålder och om man blir immun efteråt. Tiderna är
 // dygn (ett dygn är ett år i spelet och en dag i verkligheten).
 // Motståndet (steg 9.5.2): sjukdomen och kroppens motstånd är två tal 0–1 hos den sjuke, och båda växer varje slag. Motståndet
-// växer i radens takt (1 på radens längd för en frisk vuxen) gånger näringen (protein och vitaminer), vilan, värmen och läkeörten; sjukdomen växer i
+// växer i radens takt (1 på radens längd för en frisk vuxen) gånger näringen (protein och vitaminer), vilan, värmen, åldern och läkeörten; sjukdomen växer i
 // samma takt gånger radens farlighet för hens ålder och en slumpfaktor som dras när hen insjuknar, fortare för den som arbetar.
 // Når sjukdomen 1 först dör hen av sjukdomen (dödsorsaken heter som raden); når motståndet 1 först blir hen frisk, och immun om
 // raden säger det. Dödligheten per ålder ställs alltså in med farligheten, inte med en tärning vid slutet: farligheten f ger
@@ -113,6 +113,7 @@ export const SJUK = balans('sjuk', {
   naringMin: 0.4, // motståndet vid full brist på protein eller vitaminer (naringMot, steg 15.1.107): en svältande har ändå lite motstånd
   lakeort: 2, // läkeörten eller teet (9.5.6) gånger motståndet
   barnMot: 0.5, // motståndet gånger detta för barn under ALDER.barnsjuk (steg 15.1.112, Sjukdomar: Motståndet)
+  gammalMot: 0.6, // ... och för den som är över ALDER.sjukGammal (steg 16.3.109), som läkningen av såren (HALSA.gammalLak)
   // chansen att bli sjuk av orsaken, gånger det här: sjukdomarna varar dygn i stället för timmar som förut (steg 9.5.1), så
   // chansen är lika mycket mindre, och lika många är sjuka som förut. Vatten och skämd mat ger magsjuka, rått kött
   // matförgiftning och kylan förkylning
@@ -140,13 +141,16 @@ export const forkylning = (ai: number) => (iIstiden(ai) ? ARSTID.sjukIstid : ARS
 export interface Sjuk { k: SjukId; t0: number; tecken: number; grad: number; mot: number; r: number; why?: string; av?: number; st?: number } // av: den som smittade hen (9.5.3); st: stadiet som syns (9.5.4)
 
 const mellan = ([a, b]: [number, number], r: number) => a + (b - a) * r;
+// motståndets takt för åldern a: barn under fem och gamla över femtio långsammare (Sjukdomar: Motståndet, steg 15.1.112 och 16.3.109)
+const alderMot = (a: number) => a < ALDER.barnsjuk ? SJUK.barnMot : a > ALDER.sjukGammal ? SJUK.gammalMot : 1;
 // farligheten för p: f så att slumpfaktorn gånger f är större än motståndets vanliga takt för radens andel (dod), när
 // slumpfaktorn är jämnt fördelad kring 1
 function farlighet(d: SjukDef, p: Person, now: number) {
   const a = ageOf(p, now), dod = a < ALDER.barnsjuk ? d.dod.barn : a >= ALDER.gammal ? d.dod.gammal : d.dod.vuxen;
   // motståndet växer i snitt så här mycket fortare för den som sover en tredjedel av dygnet, som man brukar, och långsammare
-  // för barnet (SJUK.barnMot i sjukSteg): tabellens andel gäller då av sig själv, och barnMot gör bara sjukdomen längre (steg 15.1.196)
-  const vanligt = (1 + (SJUK.vila - 1) / 3) * (a < ALDER.barnsjuk ? SJUK.barnMot : 1);
+  // för barnet och den gamla (alderMot i sjukSteg): tabellens andel gäller då av sig själv, och åldern gör bara sjukdomen
+  // längre (steg 15.1.196 och 16.3.109)
+  const vanligt = (1 + (SJUK.vila - 1) / 3) * alderMot(a);
   return vanligt * (dod <= 0 ? 1 - SJUK.spann - 0.15 : 1 / (1 + SJUK.spann - 2 * SJUK.spann * clamp(dod, 0, 1)));
 }
 
@@ -263,7 +267,7 @@ export function sjukSteg(s: State, p: Person, dtSec: number, sover: boolean, arb
     else notis(s, 'sjuk', `${p.name} har insjuknat i ${SJUKDOMAR[j.k].bf}${symtomFras(p)}.`, [p.id]);
   }
   const d = SJUKDOMAR[j.k], h = dtSec / HOUR_S, bas = 1 / (((d.langd[0] + d.langd[1]) / 2) * 24); // i timmen: 1 på radens längd
-  const mot = bas * naringMot(p) * (sover ? SJUK.vila : 1) * (p.warm < KROPP.kallt ? SJUK.fryser : 1) * (ageOf(p, s.now) < ALDER.barnsjuk ? SJUK.barnMot : 1) * lakeort; // barn under fem har långsammare motstånd (steg 15.1.112)
+  const mot = bas * naringMot(p) * (sover ? SJUK.vila : 1) * (p.warm < KROPP.kallt ? SJUK.fryser : 1) * alderMot(ageOf(p, s.now)) * lakeort; // barn under fem och gamla över femtio har långsammare motstånd (steg 15.1.112 och 16.3.109)
   j.mot = Math.min(1, j.mot + mot * h);
   j.grad = Math.min(1, j.grad + bas * farlighet(d, p, s.now) * j.r * (arbetar ? SJUK.arbetar : 1) * h);
   if (j.grad >= 1 && j.mot < 1) {

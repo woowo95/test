@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107 och 16.3.108).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108 och 16.3.109).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
@@ -1912,6 +1912,34 @@ SCENARIER.gammallak = {
     return [
       [`60-åringens skärsår läker långsammare än 30-åringens (${gammal.tim.toFixed(1)} mot ${ung.tim.toFixed(1)} timmar, kvoten ${kvot.toFixed(2)}, HALSA.gammalLak ${HALSA.gammalLak})`, gammal.tim > ung.tim && Math.abs(kvot - HALSA.gammalLak) < 0.1],
       [`60-åringen får oftare ett bestående men av skärsåret (${(gammal.men * 100).toFixed(0)} % mot ${(ung.men * 100).toFixed(0)} %, väntat ${(HALSA.menChans * HALSA.gammalMen * 100).toFixed(0)} % mot ${(HALSA.menChans * 100).toFixed(0)} %)`, gammal.men > ung.men + 0.07],
+    ];
+  },
+};
+
+SCENARIER.gammalsjuk = {
+  text: 'Steg 16.3.109: gamla blir långsammare friska. Motståndet mot en sjukdom växer långsammare för den som är över 50 (SJUK.gammalMot), som för barnen, och farligheten sänks lika mycket, så att dödligheten blir den i tabellen (SJUKDOMAR.dod) som förut. Samma mätta och varma person med lunginflammation, som sover en tredjedel av dygnet, 200 gånger som 30-åring, 55-åring och 65-åring: de gamla är sjuka längre än den vuxna, och 65-åringen dör ungefär så ofta som tabellen säger',
+  kor: () => {
+    const s = SIM.createState(3, START), mall = vuxna(s)[0]!, d = SIM.SJUKDOMAR.lunginflammation;
+    // längden räknas bara för dem som blev friska: döden avbryter sjukdomen tidigare
+    const matt = (alder: number, n: number) => {
+      let dog = 0, tim = 0, friska = 0;
+      for (let i = 0; i < n; i++) {
+        const p: SIM.Person = { ...mall, id: 23500 + i, rngs: undefined, born: s.now - alder * SIM.DAY, sjuk: undefined, immun: undefined, naring: undefined, hunger: 1, warm: 1 };
+        const t0 = s.now; SIM.insjukna(s, p, 'lunginflammation'); p.sjuk!.tecken = s.now;
+        let tid = 0, dott = false;
+        while (p.sjuk && tid < 60 * SIM.DAY) { s.now += 600e3; tid += 600e3; p.born = s.now - alder * SIM.DAY; if (SIM.sjukSteg(s, p, 600, (tid / 3600e3 + i * 7) % 24 < 8, false)) { dott = true; break; } }
+        if (dott) dog++; else if (!p.sjuk) { friska++; tim += tid / 3600e3; }
+        s.now = t0;
+      }
+      return { dod: dog / n, dygn: tim / Math.max(1, friska) / 24 };
+    };
+    const vuxen = matt(30, 200), aldre = matt(55, 200), gammal = matt(65, 200);
+    const pr = (x: number) => `${Math.round(x * 100)} %`;
+    return [
+      [`55-åringen är sjuk längre än 30-åringen (${aldre.dygn.toFixed(1)} mot ${vuxen.dygn.toFixed(1)} dygn, SJUK.gammalMot ${SIM.SJUK.gammalMot})`, aldre.dygn > vuxen.dygn * 1.3],
+      [`65-åringen är sjuk längre än 30-åringen (${gammal.dygn.toFixed(1)} mot ${vuxen.dygn.toFixed(1)} dygn)`, gammal.dygn > vuxen.dygn * 1.3],
+      [`55-åringen dör ungefär som en vuxen (${pr(aldre.dod)} mot ${pr(vuxen.dod)}, tabellen ${pr(d.dod.vuxen)})`, Math.abs(aldre.dod - d.dod.vuxen) < 0.06],
+      [`65-åringen dör ungefär så ofta som tabellen säger om de gamla, som förut (${pr(gammal.dod)}, tabellen ${pr(d.dod.gammal)})`, Math.abs(gammal.dod - d.dod.gammal) < 0.1],
     ];
   },
 };

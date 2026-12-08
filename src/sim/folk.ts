@@ -112,6 +112,7 @@ export const ALDER = balans('alder', {
   aldre: 50, // över detta väger ens röst i sederna mest
   alderdom: 60, // från detta är den utslitna kroppens död ålderdom, före det dog man när kroppen gav upp (steg 15.1.224)
   gammal: 60, // över detta orkar man mindre i arbetet (EKONOMI.gammalArbete)
+  sjukGammal: 50, // över detta växer motståndet mot en sjukdom långsammare (SJUK.gammalMot, steg 16.3.109)
   lakGammal: 50, // över detta läker såren långsammare och lämnar oftare men (HALSA.gammalLak och gammalMen, steg 16.3.108)
   gangGammal: 65, // över detta går man långsammare
   trottGammal: 55, // över detta tröttnar man fortare (KROPP.gammalTrott, steg 13.8.11), och sover när man är trött som alla andra
