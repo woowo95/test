@@ -579,7 +579,7 @@ function utbyggnad(s: State, h: Hus, r: Rek, side: 'v' | 'o' | 'n' | 's', k: num
 // ---------- förbättringarna (steg 7.2.10) ----------
 // Byn stannar aldrig: när inget behov är akut föreslår Byggplanen ett bättre golv, ett eget rum åt en växande familj och en
 // utbyggnad åt den rika. Bitarna märks forb och byggs på nivån Förbättra i Arbetsordningen (val.ts)
-// golvet väljs efter rummet (steg 16.3.14, Byggsystemet: Golven): varje del av golvets nytta är en rad i GOLVDELAR med en vikt
+// golvet väljs efter rummet (steg 16.3.14 och 16.3.84, Byggsystemet: Golven): varje del av golvets nytta är en rad i GOLVDELAR med en vikt
 // i GOLV, vad materialet ger (del) och i vilka rum delen gäller (galler, ur rumInfo). Ett nytt hus får golvet ur byplanen (golvNu)
 export const GOLV = balans('golv', { fin: 0.3, ligga: 0.15, eld: 0.3, smuts: 0.2 });
 export const GOLVDELAR: { id: keyof typeof GOLV; del: (M: Material) => number; galler: (i: RumInfo) => boolean }[] = [
@@ -610,13 +610,20 @@ const battreGolv: AtgardDef = {
       const i = rumInfo(s, r);
       const rutor = r.tiles.map(t => g.at.get(t)).filter((q): q is Bit => q?.k === 'golv' && q.b >= 1).sort((a, c) => a.id - c.id);
       if (!rutor.length) continue;
-      let bast: string | undefined, bastP = -Infinity;
-      for (const m of golv) { const p = golvPoang(MATERIAL[m], i); if (p > bastP + 1e-9) { bast = m; bastP = p; } }
-      const j = rutor.find(q => q.m !== bast);
-      if (!bast || !j) continue;
-      const varde = bastP - golvPoang(MATERIAL[j.m], i);
-      if (varde <= 1e-9) continue;
-      ut.push({ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [{ x: j.x, y: j.y, m: bast }], oppnas: [], kostnad: vaggKostnad(s, bast), varde, plats: 0 });
+      // golvet byts när ett annat material gör mer nytta i rummet per kostnad (steg 16.3.84): för varje ruta det material
+      // vars ökning av poängen mot rutans golv är störst per kostnad, och rummet föreslår den ruta som ger mest
+      const P = new Map(golv.map(m => [m, golvPoang(MATERIAL[m], i)])), K = new Map(golv.map(m => [m, Math.max(PROJEKT_TAL.minKostnad, vaggKostnad(s, m))]));
+      let bast: { j: Bit; m: string; varde: number } | undefined, bastSc = 0;
+      for (const j of rutor) {
+        const nu = golvPoang(MATERIAL[j.m], i);
+        for (const m of golv) {
+          const varde = P.get(m)! - nu, sc = varde / K.get(m)!;
+          if (varde > 1e-9 && sc > bastSc + 1e-12) { bast = { j, m, varde }; bastSc = sc; }
+        }
+      }
+      if (!bast) continue;
+      const { j, m, varde } = bast;
+      ut.push({ at: 'battreGolv', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [{ x: j.x, y: j.y, m }], oppnas: [], kostnad: vaggKostnad(s, m), varde, plats: 0 });
     }
     return ut;
   },

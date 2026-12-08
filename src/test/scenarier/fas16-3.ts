@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26 och 16.3.84).
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { findPath } from '../../sim/vag';
@@ -435,7 +435,7 @@ SCENARIER.golvslag = {
 };
 
 SCENARIER.golvval = {
-  text: 'Steg 16.3.14: golvet väljs efter rummet. I en by som kan lägga trägolv, lergolv och stengolv föreslår byggplanen stengolv i köket med härd, lergolv i förrådet och trägolv i sovrummet, och ett rum som redan har det bästa golvet får inget förslag. Byggplanen lägger det förslag som ger mest per kostnad',
+  text: 'Steg 16.3.14 och 16.3.84: golvet väljs efter rummet. I en by som kan lägga trägolv, lergolv och stengolv byter byggplanen golvet ruta för ruta efter nyttan per kostnad tills köket med härd har stengolv, förrådet lergolv och sovrummet trägolv, och ett rum som redan har det bästa golvet får inget förslag. Byggplanen lägger det förslag som ger mest per kostnad',
   kor: () => {
     const { MATERIAL, BYGGATGARDER, gridOf, husById, rumInfo } = SIM;
     // rummen i färdiga hus: sovrum (folk sover, ingen eld) och förråd (saker ligger där, inget folk)
@@ -461,9 +461,20 @@ SCENARIER.golvval = {
     const g = gridOf(s), golvI = (r: SIM.Rum) => r.tiles.map(t => g.at.get(t)).filter((q): q is SIM.Bit => q?.k === 'golv' && q.b >= 1);
     for (const x of [kok, ff, sov]) for (const q of golvI(x.r)) { q.m = 'jord'; q.mat = 0; }
     SIM.touch(s);
-    const f = BYGGATGARDER.battreGolv.foresla(s, behov, () => true);
-    const forI = (r: SIM.Rum) => f.find(q => r.tiles.includes(q.ritning[0].y * SIM.W + q.ritning[0].x))?.ritning[0].m;
-    const kInfo = rumInfo(s, kok.r), mKok = forI(kok.r), mFor = forI(ff.r), mSov = forI(sov.r);
+    // golvet byts ruta för ruta när ett annat material gör mer nytta per kostnad (steg 16.3.84): förslagen läggs tills inget
+    // rum i de tre får fler, och rummets golv är då det som byggplanen till slut lägger där
+    const iRum = (r: SIM.Rum, q: { ritning: { x: number; y: number }[] }) => r.tiles.includes(q.ritning[0].y * SIM.W + q.ritning[0].x);
+    const forst = BYGGATGARDER.battreGolv.foresla(s, behov, () => true), forstI = (r: SIM.Rum) => forst.find(q => iRum(r, q))?.ritning[0].m ?? 'inget';
+    for (let n = 0; n < 500; n++) {
+      const fs = BYGGATGARDER.battreGolv.foresla(s, behov, () => true).filter(q => [kok, ff, sov].some(x => iRum(x.r, q)));
+      if (!fs.length) break;
+      for (const q of fs) { const b = SIM.bitAt(s, q.ritning[0].x, q.ritning[0].y)!; b.m = q.ritning[0].m; b.mat = 1; b.b = 1; }
+      SIM.touch(s);
+    }
+    const golvetI = (r: SIM.Rum) => { const ms = [...new Set(golvI(r).map(q => q.m))]; return ms.length === 1 ? ms[0] : ms.join('+'); };
+    const kInfo = rumInfo(s, kok.r), mKok = golvetI(kok.r), mFor = golvetI(ff.r), mSov = golvetI(sov.r);
+    for (const x of [kok, ff]) for (const q of golvI(x.r)) { q.m = 'jord'; q.mat = 0; }
+    SIM.touch(s);
     // sovrummet har redan trägolv: inget förslag där
     for (const q of golvI(sov.r)) { q.m = 'tra'; q.mat = 1; }
     SIM.touch(s);
@@ -473,11 +484,54 @@ SCENARIER.golvval = {
     const bast = [...f2].sort((p, q) => q.varde / q.kostnad - p.varde / p.kostnad)[0];
     const vald = SIM.planForbattra(s), lagd = bast && SIM.bitAt(s, bast.ritning[0].x, bast.ritning[0].y);
     return [
-      [`köket med härd får stengolv (${mKok ?? 'inget'}; eld ${kInfo.eld}, kök ${kInfo.kok})`, kInfo.eld >= 1 && mKok === 'stengolv'],
-      [`förrådet får lergolv (${mFor ?? 'inget'})`, mFor === 'lergolv'],
-      [`sovrummet får trägolv (${mSov ?? 'inget'})`, mSov === 'tra'],
+      [`köket med härd får till slut stengolv (${mKok}, först ${forstI(kok.r)}; eld ${kInfo.eld}, kök ${kInfo.kok})`, kInfo.eld >= 1 && mKok === 'stengolv'],
+      [`förrådet får lergolv (${mFor}, först ${forstI(ff.r)})`, mFor === 'lergolv'],
+      [`sovrummet får till slut trägolv (${mSov}, först ${forstI(sov.r)})`, mSov === 'tra'],
       [`ett rum som redan har trägolv får inget förslag (${sovEfter})`, sovEfter === 0],
       [`byggplanen lägger det bästa förslaget (${vald ?? 'inget'}, ${lagd ? `${MATERIAL[lagd.m].namn}, byggt ${lagd.b}` : '–'})`, vald === 'battreGolv' && !!lagd && lagd.m === bast!.ritning[0].m && lagd.b === 0 && !!lagd.forb],
+    ];
+  },
+};
+
+SCENARIER.golvkostnad = {
+  text: 'Steg 16.3.84: golvet byts när ett annat material gör mer nytta i rummet per kostnad. I en verkstad (folk arbetar där, ingen sover, ingen eld, inget förråd) ger stengolv lite mer än trägolv men kostar mycket mer: byggplanen föreslår trägolv, eftersom det ger mest per kostnad, och stengolv bara när byn inte kan lägga trägolv',
+  kor: () => {
+    const { MATERIAL, BYGGATGARDER, gridOf, husById, rumInfo, golvPoang } = SIM;
+    const rumMed = (b: SIM.State) => gridOf(b).rooms.filter(r => r.tiles.length >= 6 && husById(b, r.hus)?.klar && !husById(b, r.hus)?.ut).map(r => ({ r, i: rumInfo(b, r) }));
+    const forrad = (x: { i: SIM.RumInfo }) => x.i.sov + x.i.bord + x.i.kok + x.i.eld + x.i.arbete + (x.i.smedja ?? 0) === 0 && x.i.forvar >= 1;
+    const s = testBy(10, b => rumMed(b).some(forrad));
+    klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000);
+    const teknik = (tek: Record<string, number>) => { for (const q of living(s)) { q.tek = { ...q.tek, ...tek }; for (const k of Object.keys(tek)) if (!tek[k]) delete q.tek[k]; } };
+    teknik({ byggsten: 1, lerklining: 0 }); // lergolvet är inte med: valet står mellan trägolv och stengolv
+    if (SIM.stenFrakt(s) === Infinity) { const m = SIM.bynsMitt(s), g = SIM.newTing(s, 'kalke', 1, SIM.BYN); g.x = Math.floor(m.x); g.y = Math.floor(m.y); }
+    // verkstaden: ett förråd töms och får en snickarbänk
+    const v = rumMed(s).find(forrad)!, vRutor = new Set(v.r.tiles);
+    s.stackar = (s.stackar ?? []).filter(a => !vRutor.has(a.y * SIM.W + a.x));
+    s.stationer = SIM.stationerOf(s).filter(t => !vRutor.has(t.y * SIM.W + t.x) || !SIM.stationDef(t.k)?.forvar);
+    SIM.touch(s);
+    const upp = SIM.stationRutor(s).at, plats = v.r.tiles.find(i => [0, 1].every(d => vRutor.has(i + d) && !upp.has(i + d)));
+    if (plats === undefined) return [[`plats för en snickarbänk i verkstaden`, false]];
+    s.stationer.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'snickarbank', x: plats % SIM.W, y: Math.floor(plats / SIM.W), kvar: 0, inne: 1 } as SIM.Station);
+    const g = gridOf(s);
+    for (const t of v.r.tiles) { const q = g.at.get(t); if (q?.k === 'golv') { q.m = 'jord'; q.mat = 0; } }
+    SIM.touch(s);
+    const i = rumInfo(s, v.r), verkstad = i.arbete >= 1 && i.sov + i.eld + i.forvar + i.kok + (i.smedja ?? 0) + i.tork + i.krubba + i.slakt === 0;
+    const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
+    const forslag = () => BYGGATGARDER.battreGolv.foresla(s, behov, () => true).find(q => vRutor.has(q.ritning[0].y * SIM.W + q.ritning[0].x));
+    // utan trägolv: stengolvet gör nytta i verkstaden
+    teknik({ klyvplats: 0 }); SIM.touch(s);
+    const sten = forslag();
+    // med trägolv: trägolvet ger lite mindre men kostar mycket mindre
+    teknik({ klyvplats: 1 }); SIM.touch(s);
+    const tra = forslag();
+    const pS = golvPoang(MATERIAL.stengolv, i), pT = golvPoang(MATERIAL.tra, i);
+    const per = (f?: { varde: number; kostnad: number }) => f ? f.varde / f.kostnad : 0, txt = (f?: { varde: number; kostnad: number; ritning: { m: string }[] }) => f ? `${MATERIAL[f.ritning[0].m].namn.toLowerCase()}, värde ${f.varde.toFixed(2)}, kostnad ${f.kostnad.toFixed(2)}` : 'inget';
+    return [
+      [`rummet är en verkstad (arbete ${i.arbete}, sov ${i.sov}, eld ${i.eld}, förråd ${i.forvar})`, verkstad],
+      [`stengolvet har lite högre poäng i rummet än trägolvet (${pS.toFixed(2)} mot ${pT.toFixed(2)})`, pS > pT && pS < 1.5 * pT],
+      [`utan trägolv föreslås stengolv (${txt(sten)})`, sten?.ritning[0].m === 'stengolv'],
+      [`med trägolv föreslås trägolv och inte det dyra stengolvet (${txt(tra)})`, tra?.ritning[0].m === 'tra'],
+      [`trägolvet ger mer per kostnad (${per(tra).toFixed(3)} mot ${per(sten).toFixed(3)}), fast stengolvet ger mer och kostar mer`, !!tra && !!sten && per(tra) > per(sten) && sten.varde > tra.varde && sten.kostnad > tra.kostnad],
     ];
   },
 };
