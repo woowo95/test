@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106 och 16.3.107).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107 och 16.3.108).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
@@ -1884,6 +1884,34 @@ SCENARIER.ampsnor = {
       [`stumpen får ett förband efter amputationen, och repet lossas när förbandet ligger (förband ${med.stump?.f}, avsnörd ${med.stump?.av !== undefined})`, med.steg.indexOf('forband') > med.steg.indexOf('amputera') && !!med.stump?.f && med.steg.indexOf('lossa') > med.steg.indexOf('forband') && med.stump?.av === undefined],
       [`den med kallbrand snör inte av sin egen hand (${sjalv.join(', ') || 'inget'}), men en annan gör det (${annan.join(', ')})`, !sjalv.includes('avsnora') && !sjalv.includes('amputera') && annan.includes('avsnora') && !annan.includes('amputera')],
       [`avsnörningen sitter kvar medan amputationen väntar (${kvar}), men inte på ett litet sår som inget väntar på (${borta})`, kvar && borta],
+    ];
+  },
+};
+
+SCENARIER.gammallak = {
+  text: 'Steg 16.3.108: den som är över 50 läker långsammare och får oftare men, för alla skador. Samma person med ett skärsår av grad 0,8 på armen som slutat blöda (och därför inte infekteras), en gång 30 år och en gång 60 år, får såret många gånger om: 60-åringen läker långsammare (HALSA.gammalLak) och får oftare ett bestående men (HALSA.gammalMen) än 30-åringen',
+  kor: () => {
+    const { HALSA, DAY } = SIM;
+    const s = SIM.createState(1, START), p = vuxna(s)[0]!;
+    const N = 1500;
+    const prova = (ar: number) => {
+      p.born = s.now - ar * DAY;
+      let tim = 0, men = 0;
+      for (let i = 0; i < N; i++) {
+        p.men = undefined; p.task = undefined;
+        const w = { d: 'armV', k: 'skarsar', g: 0.8, g0: 0.8, b: 0, f: 2 } as SIM.Skada; p.skador = [w];
+        let h = 0;
+        while (w.g > 0 && h < 500) { SIM.halsaSteg(s, p, 3600); h++; }
+        tim += h; if (((p.men ?? []) as SIM.Men[]).some(m => m.d === 'armV')) men++;
+      }
+      p.skador = undefined; p.men = undefined;
+      return { tim: tim / N, men: men / N, ar: SIM.ageOf(p, s.now) };
+    };
+    const ung = prova(30), gammal = prova(60);
+    const kvot = ung.tim / gammal.tim;
+    return [
+      [`60-åringens skärsår läker långsammare än 30-åringens (${gammal.tim.toFixed(1)} mot ${ung.tim.toFixed(1)} timmar, kvoten ${kvot.toFixed(2)}, HALSA.gammalLak ${HALSA.gammalLak})`, gammal.tim > ung.tim && Math.abs(kvot - HALSA.gammalLak) < 0.1],
+      [`60-åringen får oftare ett bestående men av skärsåret (${(gammal.men * 100).toFixed(0)} % mot ${(ung.men * 100).toFixed(0)} %, väntat ${(HALSA.menChans * HALSA.gammalMen * 100).toFixed(0)} % mot ${(HALSA.menChans * 100).toFixed(0)} %)`, gammal.men > ung.men + 0.07],
     ];
   },
 };

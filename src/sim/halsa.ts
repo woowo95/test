@@ -153,8 +153,9 @@ export const HALSA = balans('halsa', {
   arrSkonhet: 1.2, // ... så här mycket skönhet upp eller ner, av 20
   arrBinamn: 0.25, // ... och ett ärr i ansiktet ger så här ofta ett binamn
   // benbrottet (steg 9.5.27): ett brott är öppet med chansen oppetBrott (ett stort sår dessutom); ett brott som inte satts inom
-  // sattTim timmar läker snett: dubbelt så länge och med menen snettMen; barn läker barnLak gånger fortare och gamla gammalLak
-  oppetBrott: 0.25, sattTim: 6, snettMen: 0.6, barnLak: 1.5, gammalLak: 0.6,
+  // sattTim timmar läker snett: dubbelt så länge och med menen snettMen. Åldern gäller alla sår (alderLak, steg 16.3.108): barn läker
+  // barnLak gånger fortare, och den som är över ALDER.lakGammal läker gammalLak gånger så fort och får men gammalMen gånger så ofta
+  oppetBrott: 0.25, sattTim: 6, snettMen: 0.6, barnLak: 1.5, gammalLak: 0.6, gammalMen: 1.5,
   // att sätta benet (steg 9.5.28): det går fel (läker snett) med chansen sattaFel för den som inte kan Läkekonst (vardGor), och det
   // gör ont; den spjälade armen halverar händigheten, och kryckan gör att ett brutet ben fattas krycka så mycket
   sattaFel: 0.4, spalaHand: 0.5, krycka: 0.5,
@@ -441,7 +442,7 @@ export const lakerFullt = (p: Person) => p.hunger > KROPP.lakerMat && p.torst > 
 // ikon och vard är pixelbildernas nycklar i ikoner.ts (skadan, och förbandet och rengjort)
 export interface SkadeRad { d: Kroppsdel; tecken: string; ikon: string; namn: string; grad: string; bloder: boolean; gjort: string[]; vard: string[]; gar: string; battre: boolean }
 export function skadeLista(p: Person, now: number): SkadeRad[] {
-  const lak = (lakerFullt(p) ? 1 : HALSA.lakSamre) * lakFaktor(p);
+  const lak = (lakerFullt(p) ? 1 : HALSA.lakSamre) * lakFaktor(p) * alderLak(now, p);
   const fast = (d: Kroppsdel, namn: string, tecken: string, gar: string): SkadeRad => ({ d, tecken, ikon: 's_' + tecken, namn, grad: 'bestående', bloder: false, gjort: [], vard: [], gar, battre: false });
   return [...(p.saknas ?? []).map(d => fast(d, `Saknar ${DEL[d].i}`, '🦴', 'kommer inte tillbaka')), ...(p.men ?? []).map(m => fast(m.d, `${MEN_NAMN(m)} (${DEL[m.d].i})`, '🩹', 'läkte fel, blir inte bättre')), ...(p.skador ?? []).map(w => {
     const sk = SKADA[w.k], ren = (w.ren ?? 0) > now, kall = (w.inf ?? 0) >= HALSA.kallbrand;
@@ -579,7 +580,7 @@ function laktSkada(s: State, p: Person, w: Skada) {
   if (w.k === 'bistick') return; // ett stick lämnar inget efter sig
   const g0 = w.g0 ?? 0;
   if (g0 >= HALSA.avbryt) { tanke(p, 'friskIgen', s.now); botad(s, p); } // en svår skada som läkt (steg 12.1.131)
-  if (g0 >= HALSA.menGrad && rnd(s, 'halsa', p) < (w.snett ? HALSA.snettMen : w.satt && w.spala ? 0 : HALSA.menChans)) { // ett snett läkt brott ger oftare ett bestående men (steg 9.5.27)
+  if (g0 >= HALSA.menGrad && rnd(s, 'halsa', p) < (w.snett ? HALSA.snettMen : w.satt && w.spala ? 0 : HALSA.menChans) * alderMen(s.now, p)) { // ett snett läkt brott ger oftare ett bestående men (steg 9.5.27), och den gamla kroppen får oftare men (steg 16.3.108)
     const ont = !GADELAR.includes(w.d) && !DEL[w.d].syn;
     (p.men ??= []).push({ d: w.d, fel: ont ? 0 : HALSA.menFel, ont: ont ? HALSA.menOnt : 0 });
     uppdateraSinnen(p); count(s, 'men');
@@ -626,7 +627,7 @@ export function halsaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undef
   svimmaSteg(s, p);
   if (!p.skador?.length) { if ((p.blod ?? 1) < 1 && lakerFullt(p)) p.blod = Math.min(1, p.blod! + dtSec / (HALSA.blodTillbaka * HOUR_S)); return undefined; }
   for (const w of p.skador) { if (w.tr !== undefined && !trycker(s, p, w.tr)) w.tr = undefined; /* den som tryckte har släppt (steg 15.1.101) */ w.fg = forbandGammalt(s, w) ? 1 : undefined; } // ett gammalt förband blöder igenom (steg 15.1.102)
-  const h = dtSec / HOUR_S, blod = blodning(p), mat = lakerFullt(p), lak = (mat ? 1 : HALSA.lakSamre) * vilaLak(s, p) * lakFaktor(p);
+  const h = dtSec / HOUR_S, blod = blodning(p), mat = lakerFullt(p), lak = (mat ? 1 : HALSA.lakSamre) * vilaLak(s, p) * lakFaktor(p) * alderLak(s.now, p); // åldern gäller alla sår (steg 16.3.108)
   p.blod = clamp((p.blod ?? 1) - blod * h, 0, 1);
   const kryper = !kanGa(p) && p.task !== undefined && p.task.phase !== 'do'; // den som kravlar lämnar ett släpspår (steg 3.7.19)
   if (p.ute === undefined) blodDroppar(s, p, blod, dtSec, kryper ? 'kryp' : 'blodning', kryper ? Math.atan2(p.task!.ty - p.y, p.task!.tx - p.x) : undefined);
@@ -638,7 +639,7 @@ export function halsaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undef
     infSteg(s, p, w, h, dtSec);
     if (w.k === 'benbrott' && !w.satt && !w.snett && !BARA_VILA.has(w.d) && w.t0 !== undefined && s.now - w.t0 > HALSA.sattTim * HOUR) w.snett = 1; // inte satt i tid: läker snett (steg 9.5.27)
     if (w.k === 'benbrott' && w.satt && !w.spala && delAnvands(p, w.d) && rnd(s, 'halsa', p) < 1 - Math.exp(-HALSA.glider * h)) { w.satt = undefined; w.snett = 1; w.gled = 1; count(s, 'benGled'); } // utan spjäla glider det satta benet (steg B.36)
-    if (w.inf === undefined) w.g -= h * lak / SKADA[w.k].lakTim * (w.k === 'brannskada' ? 1 + SALVA.bransk * salvaVerkan(w) : 1) * (w.k === 'benbrott' ? alderLak(s, p) * (w.snett ? 0.5 : 1) : 1); // ett infekterat sår läker inte; salvan hjälper brännskadan (steg 9.5.10)
+    if (w.inf === undefined) w.g -= h * lak / SKADA[w.k].lakTim * (w.k === 'brannskada' ? 1 + SALVA.bransk * salvaVerkan(w) : 1) * (w.snett ? 0.5 : 1); // ett infekterat sår läker inte; salvan hjälper brännskadan (steg 9.5.10)
   }
   if (p.skador.some(w => (w.inf ?? 0) >= 1)) return 'kallbrand';
   const gf = gift(s, p); p.gift = gf > 0 ? gf : undefined;
@@ -720,7 +721,9 @@ function infBotad(s: State, w: Skada) { w.inf = w.mot = w.r = w.ren = w.infNotis
 
 // benbrottet (steg 9.5.27): revbenen (bålen) och skallen (huvudet) sätts inte utan vilas bara; barn läker fortare och gamla långsammare
 export const BARA_VILA = new Set<Kroppsdel>(['bal', 'huvud']);
-const alderLak = (s: State, p: Person) => { const a = ageOf(p, s.now); return a < ALDER.vuxen ? HALSA.barnLak : a >= ALDER.gammal ? HALSA.gammalLak : 1; };
+// åldern och läkningen (steg 16.3.108): barn läker fortare, och den som är över ALDER.lakGammal läker långsammare, för alla sår
+const alderLak = (now: number, p: Person) => { const a = ageOf(p, now); return a < ALDER.vuxen ? HALSA.barnLak : a > ALDER.lakGammal ? HALSA.gammalLak : 1; };
+const alderMen = (now: number, p: Person) => ageOf(p, now) > ALDER.lakGammal ? HALSA.gammalMen : 1; // ... och får oftare men
 // infektionens tre stadier (steg 9.5.24): rodnad, feber och kallbrand, med en notis när det blir värre (en gång per stadium och sår)
 export const INFSTADIER = ['', 'Rodnad', 'Feber', 'Kallbrand'] as const;
 export const infStadium = (w: Skada) => w.inf === undefined ? 0 : w.inf < HALSA.feber ? 1 : w.inf < HALSA.kallbrand ? 2 : 3;
