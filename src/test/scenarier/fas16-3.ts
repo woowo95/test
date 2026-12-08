@@ -1673,3 +1673,29 @@ SCENARIER.soppvatten = {
     ];
   },
 };
+
+SCENARIER.rattinnehall = {
+  text: 'Steg 16.3.101: en rätt minns sina ingredienser, och rutan visar dem. En gryta av abborre, rötter och lök visar abborre och lök i rutan (rattAvText, som sak.ts och förrådet visar). En sats till av samma slag, lagad av fiskkött i stället för abborre, läggs på samma stack, och rätten minns båda fiskarna; stackarna blir inte fler än förut',
+  kor: () => {
+    const s = SIM.createState(1, START), p = vuxna(s)[0];
+    klockan(s, 10); setMat(s, {}); medVatten(s);
+    p.tek = { ...(p.tek ?? {}), kruka: 1 }; s.fire.lit = true; s.fire.fuel = 4; p.skill.matlagning = SIM.MATLAG.brannFull;
+    const kr = SIM.addTool(s, 'lerkruka_mellan', p); kr.hos = undefined;
+    const koka = (fisk: string) => {
+      SIM.setAmount(s, fisk, SIM.RATT.huvud); SIM.setAmount(s, 'rotter', SIM.RATT.andra); SIM.setAmount(s, 'lok', SIM.RATT.smak);
+      SIM.kokaKlar(s, p); const r = kr.kok?.r ?? '';
+      SIM.stepKok(s, SIM.KATEGORIER[SIM.rattInfo(r)?.kat ?? 'gryta'].passiv * 60 + 60);
+      return r;
+    };
+    const r1 = koka('abborre'), text1 = SIM.rattAvText(s, r1, SIM.sakNamn), n1 = SIM.amountOf(s, r1);
+    const stackar = () => SIM.stacksOf(s).filter(a => a.k === r1).length, st1 = stackar();
+    const r2 = koka('fisk'), text2 = SIM.rattAvText(s, r2, SIM.sakNamn), st2 = stackar();
+    const namn = r1 ? SIM.sakNamn(r1) : 'ingen';
+    return [
+      [`abborre, rötter och lök blir en gryta i förrådet (${namn}, ${n1} portioner)`, SIM.rattInfo(r1)?.kat === 'gryta' && n1 > 0],
+      [`rutan visar abborren och löken (${text1 || 'inget'})`, /abborre/.test(text1) && /lök/.test(text1) && /rötter/.test(text1)],
+      [`en sats av fiskkött blir samma slag (${r2 ? SIM.sakNamn(r2) : 'ingen'}) och läggs på samma stack (${st1} stack före, ${st2} efter)`, r2 === r1 && st1 >= 1 && st2 === st1],
+      [`rätten minns båda fiskarna (${text2 || 'inget'})`, /abborre/.test(text2) && /fiskkött/.test(text2) && /lök/.test(text2)],
+    ];
+  },
+};

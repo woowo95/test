@@ -1,5 +1,5 @@
 import { gen } from '../../sim/ord';
-import { runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, tileOf, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText } from '../../sim';
+import { runstenRubrik, tornadoAndel, tornadoPos, hageById, hageBete, djurIHagen, hageKant, harStaket, hageDygn, TAMDJUR, tamAlder, vaderstreck, kvOf, NORMAL, SKYDD, KROPPSDELAR, GravStil, GRAVAR, gravSkick, HELIGA_PLATSER, gravAt, heligAt, troNamn, troOf, kvarById, KVARLEVOR, DAY, amountOf, busksort, fallTid, living, tileOf, isTool, FOREST, stamAv, MARK, STADIER, VAG, groundOf, stadium, tradAlder, tradArt, STUBBE_LIV, grundvarde, tingVarde, klenod, sakBerattelse, kladSkydd, varmeText, BYN, HOUR, W, kortTal, Pile, SAKER, Slitage, Ting, byId, condOf, halvKlar, sakNamn, slitageNu, stationById, stationDef, temperature, tingOf, toaAt, toaInfo, viktOf, egetNamn, specialText, rattAvText } from '../../sim';
 import { iconImg, tecknet } from '../../ikoner';
 import { condBar, durTxt, esc, fallUt, hjalpText, kvOrd, kvText, pLink } from '../hjalp';
 import { piles, s, ui } from '../lage';
@@ -186,10 +186,12 @@ function slitageAvSlag(k: string) {
   return [...g].sort((a, b) => b[1].n - a[1].n).map(([namn, r]) => `<div>${esc(namn)}: ${Math.round(r.n)} st, ${Math.round(r.c / r.n * 100)} %${r.per > 0 ? `, ${perDygn(r.per / r.n)} % per år` : ''}</div>`).join('');
 }
 // ett slag i förrådet (steg 5.3.5.2): hur mycket byn har, vad det är värt och väger, vad det används till och hur man skaffar det
+// vad rätten är lagad av (steg 16.3.101, rattAvText i matlagning.ts)
+const avRad = (k: string) => { const a = rattAvText(s, k, sakNamn); return a ? `<p class="small">${esc(a)}</p>` : ''; };
 function slagIForradet(k: string) {
   const n = amountOf(s, k), v = grundvarde(k), ag = agareAvSlag(k), sl = slitageAvSlag(k);
   return `
-    <div class="phead">${iconImg(k, 32)}<div><h2 class="rutrub" data-passa="12">${esc(sakNamn(k))}</h2></div></div>
+    <div class="phead">${iconImg(k, 32)}<div><h2 class="rutrub" data-passa="12">${esc(sakNamn(k))}</h2></div></div>${avRad(k)}
     <dl class="kv">
       <dt>I förrådet</dt><dd>${isTool(k) ? Math.ceil(n - 1e-9) : Math.round(n)} st</dd>
       ${v ? `<dt title="Ungefär i arbetstimmar: det det tar att skaffa eller göra den">Värde</dt><dd>${tecknet('sym_vag', '⚖', 12)} ${kortTal(v)} styck</dd>` : ''}
@@ -230,7 +232,7 @@ export const sak: Flik = {
     const kv = t && !t.halv && t.q !== undefined ? `<dt>Kvalitet</dt><dd>${kvOrd(t) || 'Normal'}${kvOf(t) === NORMAL ? '' : ` <span class="muted">${esc(kvText(t).replace(/^[^:]*: /, ''))}</span>`}</dd>` : ''; // (steg 2.2.2)
     const ber = t && !t.halv ? sakBerattelse(s, t, sakNamn(k)) : ''; // mästerverken och de usla sakerna (steg 3.9.4)
     return `
-    <div class="phead">${iconImg(SAKER[k]?.bildyta && t?.ber?.mo ? k + '_malad' : k, 32)}<div><h2 class="rutrub" data-passa="12">${t?.helig !== undefined ? `<span title="Heligt i tron, står på altaret">${iconImg('heligt', 16)}</span> ` : ''}${t?.ber?.namn ? `★ ${esc(t.ber.namn)}: ` : ''}${egetNamn(s, k) ? `${esc(egetNamn(s, k)!)}: ` : ''}${esc(sakNamn(k))}${halv}</h2></div></div>${specialText(s, k, sakNamn) ? `<p class="small">${esc(specialText(s, k, sakNamn))}</p>` : ''}
+    <div class="phead">${iconImg(SAKER[k]?.bildyta && t?.ber?.mo ? k + '_malad' : k, 32)}<div><h2 class="rutrub" data-passa="12">${t?.helig !== undefined ? `<span title="Heligt i tron, står på altaret">${iconImg('heligt', 16)}</span> ` : ''}${t?.ber?.namn ? `★ ${esc(t.ber.namn)}: ` : ''}${egetNamn(s, k) ? `${esc(egetNamn(s, k)!)}: ` : ''}${esc(sakNamn(k))}${halv}</h2></div></div>${specialText(s, k, sakNamn) ? `<p class="small">${esc(specialText(s, k, sakNamn))}</p>` : ''}${avRad(k)}
     ${ber ? `<p class="besk">${esc(ber)}</p>` : ''}
     <dl class="kv">
       <dt class="klick falla" ${fallUt(skickId)} title="${esc(`${orsak}${sl.per > 0 ? `, ${perDygn(sl.per)} % per år` : ''}`)}">Skick</dt><dd>${condBar(c)}<span>${Math.round(c * 100)} %${haller ? ` · ${haller}` : ''}</span></dd>

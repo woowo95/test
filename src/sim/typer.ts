@@ -484,6 +484,7 @@ export interface State {
   bord?: Record<number, number>; // bördigheten på de rutor där den inte är full (steg 9.7.2, odling.ts)
   special?: import('./special').Special[]; // byns egna rätter och drycker (steg 10.7.29, special.ts)
   kockHand?: Record<string, number>; // hur skicklig kocken var, per slag av lagad mat i förrådet (0–1, steg 9.6.4, matlagning.ts)
+  rattAv?: Record<string, Record<string, number>>; // vad varje slag av rätt i förrådet är lagad av: råvaran → andelen av portionerna (steg 16.3.101, matlagning.ts)
   atTakt?: number; atSist?: number; // det byn äter per person och dygn (glidande snitt) och räknaren atit förra timmen (ekonomi.ts, atSteg)
   stat?: Record<string, number>; // räknare: svamp, fiskeförsök, napp, fångst med mera
   tekAntal?: Record<string, number>; // statistiken som teknikernas antal-sätt läser, som den var förra timmen (antalSteg i teknik.ts, steg 16.2.10)
