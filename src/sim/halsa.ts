@@ -742,7 +742,7 @@ export interface VardDef {
   // i bältet räcker; riva: i nöd rivs en remsa ur ett plagg som den skadade eller den som vårdar har på sig
   redskap?: string[]; stump?: Record<string, number>; vatska?: string; nagot?: string[]; balte?: true; riva?: true;
   // det som görs före (steg 16.3.107): fore är raderna som ska vara gjorda på såret innan raden gäller, och gjord säger om radens
-  // verkan sitter på såret (avsnörningen). En rad i fore gäller också när en rad som väntar på den behövs (VARD_FORE nedan); behov
+  // verkan sitter på såret (avsnörningen). En rad i fore gäller också när en rad som väntar på den behövs och kan göras (loopen efter vardKan); behov
   // är den väntande radens eget krav, utan det som ska göras före
   fore?: string[]; gjord?: (w: Skada) => boolean; behov?: VardDef['krav'];
   tid: number; risk: number; bradska: number; andra?: true; hel?: true; // hel = gäller hela människan, inte ett sår (w saknas)
@@ -763,8 +763,8 @@ export const salvaVerkan = (w: Skada) => w.salva === undefined ? 0 : Math.min(1.
 // tas (dess kvalitet)
 export const vardVatska = { har: (_s: State, _k: string) => 0, ta: (_s: State, _k: string): number | undefined => undefined };
 // var materialet till vården tas (steg 11.5.16): hemma ur byns förråd och det vårdaren bär, på resan ur sällskapets packning
-// (vardKalla.pack sätts medan sällskapet vårdar, resa.ts)
-export const vardKalla: { pack?: Record<string, number> } = {};
+// (vardKalla.pack sätts medan sällskapet vårdar, resa.ts), och rader är det som går att göra där (VAGVARD på resan; hemma allt)
+export const vardKalla: { pack?: Record<string, number>; rader?: VardDef[] } = {};
 const har = (s: State, g: Person, k: string) => vardKalla.pack ? Math.floor(vardKalla.pack[k] ?? 0) : getable(s, g, k);
 function ta(s: State, g: Person, k: string, n: number) {
   const pk = vardKalla.pack;
@@ -806,14 +806,6 @@ export const VARD: Record<string, VardDef> = {
     gor: (s, g, q, w) => amputera(s, g, q, w, 0), fel: (s, g, q, w) => amputera(s, g, q, w, HALSA.ampFel) }, // steg 8.2.3: med kniven går det bättre än med yxan (steg 9.5.25), och bäst med sågen (steg 12.5.1)
 };
 export const VARD_LIST = Object.keys(VARD);
-// det som görs före (steg 16.3.107, Vårdregistret): en rad med fore gäller först när raderna i fore är gjorda på såret, och en rad i
-// fore gäller också när den väntande raden behövs och dess verkan inte sitter på såret, om vårdaren får göra den väntande (andra)
-for (const v of Object.values(VARD)) if (v.fore) {
-  const behov = v.krav, fore = v.fore;
-  v.behov = behov;
-  v.krav = (s, q, w, g) => behov(s, q, w, g) && fore.every(f => VARD[f].gjord!(w));
-  for (const f of fore) { const d = VARD[f], eget = d.krav; d.krav = (s, q, w, g) => eget(s, q, w, g) || !d.gjord!(w) && (!v.andra || g !== q) && behov(s, q, w, g); }
-}
 // väntar en behandling på det som gjorts före på såret (steg 16.3.107): då sitter avsnörningen kvar också på ett sår som inte är stort
 export const vantarPaFore = (s: State, q: Person, w: Skada) => VARD_LIST.some(k => !!VARD[k].behov?.(s, q, w, q));
 // amputationen (steg 8.2.3): stumpen blir så stor som redskapet ger (VardDef.stump). Repet sitter kvar ovanför stumpen när den är
@@ -834,10 +826,19 @@ export const redskapMed = (s: State, g: Person, v: VardDef) => v.redskap?.find(k
 export const forbandAv = (s: State, g: Person, v: VardDef) => g.task?.stanna ? [] : (v.nagot ?? []).filter(m => har(s, g, m) >= 1);
 const plaggAtt = (s: State, q: Person, g: Person) => tingOf(s).some(k => (k.bar === q.id || k.bar === g.id) && !!SAKER[k.k]?.klad && k.c > 0.3);
 // kan g göra behandlingen v (steg 16.3.106): radens fält säger vad som krävs (händerna, redskapet, vätskan, förbandet, materialet
-// och färdigheten), och inget annat prövas här
-export const vardKan = (s: State, g: Person, v: VardDef, q?: Person) => (!v.andra || q !== g) && (!v.redskap || !!redskapMed(s, g, v)) && (!v.vatska || vardVatska.har(s, v.vatska) > 0)
+// och färdigheten), och platsen om vården görs utanför byn (vardKalla.rader), och inget annat prövas här
+export const vardKan = (s: State, g: Person, v: VardDef, q?: Person) => (!v.andra || q !== g) && (!vardKalla.rader || vardKalla.rader.includes(v)) && (!v.redskap || !!redskapMed(s, g, v)) && (!v.vatska || vardVatska.har(s, v.vatska) > 0)
   && (!v.nagot || !!v.balte && (g.forbandMed ?? 0) > 0 || forbandAv(s, g, v).length > 0 || !!v.riva && !!q && plaggAtt(s, q, g))
   && Object.entries(v.material ?? {}).every(([m, n]) => har(s, g, m) >= n) && (v.fardighet === undefined || g.skill.lakekonst >= v.fardighet);
+// det som görs före (steg 16.3.107, Vårdregistret): en rad med fore gäller först när raderna i fore är gjorda på såret, och en rad i
+// fore gäller också när den väntande raden behövs och dess verkan inte sitter på såret, om samma vårdare kan göra den väntande där
+// (vardKan: händerna, redskapet och platsen). Avsnörningen är ett led i amputationen och görs inte för sig själv
+for (const v of Object.values(VARD)) if (v.fore) {
+  const behov = v.krav, fore = v.fore;
+  v.behov = behov;
+  v.krav = (s, q, w, g) => behov(s, q, w, g) && fore.every(f => VARD[f].gjord!(w));
+  for (const f of fore) { const d = VARD[f], eget = d.krav; d.krav = (s, q, w, g) => eget(s, q, w, g) || !d.gjord!(w) && behov(s, q, w, g) && vardKan(s, g, v, q); }
+}
 // det vårdaren bär till den skadade (HAMTAS.varda i hamtning.ts, steg 11.1.74): ett förband (en remsa, annars mossa) till
 // varje sår som behöver ett, och materialet till behandlingarna. På resan tas det ur packningen
 export function vardHamtas(s: State, g: Person, t: Task) {

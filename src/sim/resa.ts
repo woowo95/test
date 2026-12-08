@@ -2252,14 +2252,14 @@ function kropparPaVagen(s: State, sl: Sallskap, t: number, dt: number) {
 export function vardaPaVagen(s: State, sl: Sallskap, q: Person, folk = resenarer(s, sl)) {
   if (!q.skador?.length) return;
   const andra = folk.filter(g => g !== q && kanGa(g)), g = andra.length ? andra.reduce((a, b) => (b.skill.lakekonst ?? 0) > (a.skill.lakekonst ?? 0) ? b : a) : q;
-  vardKalla.pack = sl.pack;
+  vardKalla.pack = sl.pack; vardKalla.rader = VAGVARD.map(k => VARD[k]!);
   let gjorde = false;
   try {
     for (const w of [...q.skador ?? []]) for (const k of VAGVARD) {
       const v = VARD[k]!, vem = v.andra && g === q ? undefined : g;
       if (vem && v.krav(s, q, w, vem) && vardKan(s, vem, v, q)) { vardGor(s, vem, q, w, k); gjorde = true; }
     }
-  } finally { vardKalla.pack = undefined; }
+  } finally { vardKalla.pack = undefined; vardKalla.rader = undefined; }
   if (!gjorde) return;
   count(s, 'resa vård');
   ova(s, g, 'lakekonst', HALSA.lakeOvning);
