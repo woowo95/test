@@ -149,7 +149,7 @@ function siteFor(s: State, form: Rek[], okAt: (i: number) => boolean, nara?: { x
     const near = Math.min(...reks.map(q => rektAvstand(f.x, f.y, q.x, q.y, q.w, q.h))), m = o.mitt;
     const eld = rektAvstand(f.x, f.y, x - 1, y - 1, w + 2, h + 2) === 0 ? ELDFLYTT.husStraff : 0; // där elden står bara om ingen annan plats finns: elden flyttas först
     const form0 = s.byplan?.form ?? 'ring', rad = form0 === 'rader' && reks.some(q => strakNara(s, q.x, q.y, q.w, q.h)) ? PLAN.raderVikt : 0;
-    const riv = PLAN.rivStation * new Set(reks.flatMap(q => stationerI(s, q.x, q.y, q.w, q.h))).size; // det som står ute där huset ska stå rivs (steg 10.2.77)
+    const riv = rivKostnad(s, reks); // det som står ute där huset ska stå rivs (steg 10.2.77)
     const sc = (nara ? PLAN.heligNara * Math.hypot(cx - nara.x, cy - nara.y) : 0) + riv + Math.max(0, BYGG.husAvst - near) + BYGG.utomVikt * Math.max(0, ut - Math.min(w, h) / 2) + (BYGG.mittVikt + (form0 === 'ring' ? PLAN.ringVikt : 0)) * Math.hypot(cx - m.x - 0.5, cy - m.y - 0.5) + eld - rad; // träden spelar ingen roll: de fälls som en del av bygget (steg 8.1.14)
     platser.push({ x, y, sc });
   }
@@ -1474,7 +1474,11 @@ function rivUtanfor(s: State, t: Station, f: { x: number; y: number; w: number; 
   log(s, `${i.map(n => stationDef(t.k)!.delar![n].namn.toLowerCase()).join(' och ')} i ${stationDef(t.k)!.namn.toLowerCase()} revs och byggs upp igen bredvid.`.replace(/^./, c => c.toUpperCase()), 'world');
   return true;
 }
-const stationerI = (s: State, x: number, y: number, w: number, h: number) => stationerOf(s).filter(t => !t.inne && t.k !== 'latrin' && delarAv(t).some(q => q.x < x + w && q.x + q.w > x && q.y < y + h && q.y + q.h > y));
+// det som står ute (inte inne i ett hus, fältet inne) och tar någon av rektangelns rutor. Alla stationer ute räknas lika, också de i
+// utkanten (latrinen och slaktbänken, utkant i STATIONER): ingen station är undantagen vid namn (steg 16.3.85)
+const stationerI = (s: State, x: number, y: number, w: number, h: number) => stationerOf(s).filter(t => !t.inne && delarAv(t).some(q => q.x < x + w && q.x + q.w > x && q.y < y + h && q.y + q.h > y));
+// vad det kostar i platsens poäng att riva det som står ute där ett hus med rektanglarna reks ska stå (steg 10.2.77): PLAN.rivStation per station
+export const rivKostnad = (s: State, reks: readonly { x: number; y: number; w: number; h: number }[]) => PLAN.rivStation * new Set(reks.flatMap(q => stationerI(s, q.x, q.y, q.w, q.h))).size;
 // ett nytt hus: ritningen blir bitar
 function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
   const row: Byggnad = BYGGNADER[u.fn as Fn], iw = f.w - 2, ih = f.h - 2, same = antalLika(s, u.fn as Fn, iw, ih);

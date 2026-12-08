@@ -1,9 +1,9 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26 och 16.3.84).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84 och 16.3.85).
 import * as SIM from '../../sim';
 import { START } from '../kor';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
-import { SCENARIER, byggKlart, byggare, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy, utanStartKlader } from './hjalp';
+import { SCENARIER, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy, utanStartKlader } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -977,6 +977,33 @@ SCENARIER.husbyteval = {
       [`att byta funktion på den tomma sovsalen ger mer per kostnad än ett nytt hus (${byte.toFixed(2)} mot ${nytt.toFixed(2)})`, byte > nytt],
       [`den tomma sovsalen blir förrådshus (${Bq.namn}), och inget nytt hus planeras`, blevForrad && ingetNytt],
       [`sovsalen där alla sover byter inte funktion (${Aq.namn})`, SIM.fnId(Aq) === 'sovsal'],
+    ];
+  },
+};
+
+SCENARIER.utkantriv = {
+  text: 'Steg 16.3.85: stationerna i utkanten räknas lika när byggplanen räknar vad ett hus river. Latrinen och slaktbänken har båda utkant i STATIONER, och ingen station är undantagen vid namn: var och en kostar lika mycket i platsens poäng när ett hus ska stå på den, och båda tas bort när ett hus byggs ut över dem',
+  kor: () => {
+    const kinds = ['slaktbank', 'latrin'];
+    const utkant = kinds.every(k => !!SIM.stationDef(k)?.utkant);
+    // kostnaden för ett hus vars rektangel tar stationens rutor
+    const s = SIM.createState(5, START); klockan(s);
+    const kostnad = kinds.map(k => { const t = medBank(s, k), d = SIM.stationDef(k)!; return SIM.rivKostnad(s, [{ x: t.x, y: t.y, w: t.rot ? d.h : d.w, h: t.rot ? d.w : d.h }]); });
+    // ett hus som byggs ut över stationen: den tas bort innan bygget, som allt annat som står ute (steg 10.2.77)
+    const utbyggd = kinds.map(k => {
+      const b = SIM.createState(5, START); klockan(b); medHus(b);
+      const h = housesOf(b).find(q => q.klar)!, st: SIM.Station = { id: b.nextStation = (b.nextStation ?? 0) + 1, k, x: h.x + h.w, y: h.y + 1, kvar: 0 };
+      (b.stationer ??= []).push(st); SIM.touch(b);
+      const f = SIM.BYGGATGARDER.byggaUt.foresla(b, { fn: SIM.fnId(h) as SIM.Fn, a: { v: 1, plats: 0, hus: h.id }, sc: 0 }, () => true).find(q => q.x === h.x && q.y === h.y && q.w > h.w && q.h === h.h);
+      if (!f) return 'ingen utbyggnad österut';
+      const riv = SIM.rivKostnad(b, f.rek ?? [f]);
+      SIM.byggUt(b, f, living(b)[0], false); SIM.stepStationer(b); flyttaKlart(b);
+      return `${SIM.stationerOf(b).some(q => q.id === st.id) ? 'står kvar' : 'borta'}, kostnad ${riv}`;
+    });
+    return [
+      [`latrinen och slaktbänken står båda i utkanten (utkant i STATIONER: ${utkant ? 'ja' : 'nej'})`, utkant],
+      [`ett hus på stationen kostar lika mycket för båda (slaktbänken ${kostnad[0]}, latrinen ${kostnad[1]}; PLAN.rivStation ${SIM.PLAN.rivStation})`, kostnad[0] === kostnad[1] && kostnad[0] === SIM.PLAN.rivStation],
+      [`en utbyggnad över stationen tar bort båda och räknar dem lika (slaktbänken: ${utbyggd[0]}; latrinen: ${utbyggd[1]})`, utbyggd[0] === utbyggd[1] && utbyggd[0].startsWith('borta') && utbyggd[0].endsWith(`kostnad ${SIM.PLAN.rivStation}`)],
     ];
   },
 };
