@@ -1151,3 +1151,32 @@ SCENARIER.forbvagt = {
     ];
   },
 };
+
+SCENARIER.barnniva = {
+  text: 'Steg 16.3.89: nivån styr ordningen i valet (Arbetsordningen: Nivåerna i fast ordning, Villkoren, i fliken Människan). Raderna i ARBETEN står i nivåordning, raden leka står bland Fritid, och vakten nivaFel larmar om en rad står före en rad med lägre nivå. Det små barn inte gör följer av åldersgränserna på raderna: i en by med grenar som ligger ute leker ett barn på fyra år och bär inte in, och ett barn på tio år bär in',
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s, 10); utanStartKlader(s); setFood(s, 200);
+    const f = SIM.zoneOf(s); let mark: { x: number; y: number } | undefined;
+    for (let r = 4; r < 12 && !mark; r++) for (let dx = -r; dx <= r && !mark; dx++) { const x = f.x + dx, y = f.y - r; if (SIM.usable(s, x, y) && !SIM.isStored(s, x, y)) mark = { x, y }; }
+    SIM.dropLoad(s, { act: 'samla', phase: 'do', tx: 0, ty: 0, until: s.now, carry: 0, items: { grenar: 3 } }, mark!.x + 0.5, mark!.y + 0.5);
+    const fyra = nyInvanare(s, 'k', 4), tio = nyInvanare(s, 'm', 10);
+    const valj = (p: SIM.Person) => {
+      const n: Record<string, number> = {};
+      for (let i = 0; i < 100; i++) {
+        Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined }); s.arbBehov = undefined;
+        SIM.chooseTask(s, p);
+        const act = (p.task as SIM.Task | undefined)?.act ?? 'inget'; n[act] = (n[act] ?? 0) + 1;
+      }
+      return n;
+    };
+    const v4 = valj(fyra), v10 = valj(tio);
+    const fel = SIM.nivaFel(), leka = SIM.ARBETEN.find(r => r.id === 'leka')!;
+    const flyttad = SIM.nivaFel([...SIM.ARBETEN.filter(r => r !== leka && r.niva < 5), leka, ...SIM.ARBETEN.filter(r => r !== leka && r.niva >= 5)]); // leka där den stod förut
+    return [
+      [`raderna i ARBETEN står i nivåordning (${fel.join('; ') || 'inga fel'})`, fel.length === 0],
+      [`vakten larmar när leka (nivå 9) står före Rädda (${flyttad[0] ?? 'inget larm'})`, flyttad.length === 1 && flyttad[0].includes('efter leka')],
+      [`barnet på fyra år leker och bär inte in (${JSON.stringify(v4)})`, (v4.bara ?? 0) === 0 && (v4.leka ?? 0) > 50],
+      [`barnet på tio år bär in (${JSON.stringify(v10)})`, (v10.bara ?? 0) > 0],
+    ];
+  },
+};

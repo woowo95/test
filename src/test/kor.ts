@@ -12,6 +12,7 @@ import { forLangtArbete } from '../sim/tider';
 import { utanFardighet } from '../sim/kunna';
 import { utanBruk } from '../sim/behov';
 import { forLangaInstruktioner } from './instruktioner';
+import { nivaFel } from '../sim/val';
 import { ihaligt } from './ihaligt';
 import { MALL, utanForm } from '../sim/folk';
 import { halMin, halVakt, islagt } from '../sim/is';
@@ -69,6 +70,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   const dag = () => ((s.now - START) / DAY).toFixed(1);
   // instruktionerna (steg 16.1.48): CLAUDE.md, ARKITEKTUR.md och TESTER.md är under sina gränser i ord
   for (const f of forLangaInstruktioner()) larm('instruktioner', () => f);
+  // nivåordningen (steg 16.3.89): ingen rad i ARBETEN står före en rad med lägre nivå
+  for (const f of nivaFel()) larm('nivåordning', () => f);
   // det ihåliga (steg 16.1.49): redskap utan handling, stationer som inte gör något och tekniker som inget låser upp
   for (const f of ihaligt()) larm('ihaligt', () => f);
   // texterna som skrivs går genom kontrollerna (steg 4.5.1.2), beskrivningarna också genom stilen (steg 4.5.1.4), och en gång per dygn skrivs de som bara visas när man trycker

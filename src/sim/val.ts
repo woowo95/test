@@ -577,7 +577,7 @@ function skyddVal(s: State, p: Person, v: Val, sk: ReturnType<typeof vargSkydd> 
 
 // Registret ARBETEN (steg 6.1.11, "Arbetsordningen" i designdokumentet): en rad per uppgift, i den ordning valet prövar dem.
 // Valet går igenom registret uppifrån och tar den första rad som gäller nu (nar: dag, natt eller båda) och väljer något.
-// Nivåerna (se Niva) säger vad raden är. Raderna vakt, leka och framtradande står före Rädda och prövas där; nivån styr inte var en rad prövas. Dagens pass (VAL.pass): på dagen kortas valets tid första gången en rad efter grundbehoven (över nivå 4) prövas. Nivå 6–9 på dagen är egna rader (steg 6.2.18): en rad per resurs under
+// Raderna står i nivåordning (se Niva; steg 16.3.89, vakten nivaFel), så att nivån styr var en rad prövas. Dagens pass (VAL.pass): på dagen kortas valets tid första gången en rad efter grundbehoven (över nivå 4) prövas. Nivå 6–9 på dagen är egna rader (steg 6.2.18): en rad per resurs under
 // Försörjning, som vägs mot varandra med poäng, bygget under Tak, projekten och raderna på Förbättra, och Fritid sist.
 // Man går sedan dit (steg.ts)
 // villkoren för vädret (steg 6.1.12): ingen torkning eller bad i regn, inget fiske i storm
@@ -701,7 +701,7 @@ export interface Arbete {
   vila?: true; // vinner raden görs inget på nivån, och valet går vidare till nästa (fritidHellre)
   arbetar?: true; // bara den som arbetar i dag (dag(c).works)
   forb?: true; // Förbättra (steg 10.11.20): den som arbetar i dag, och dämpas när kylan eller hungern är en fara (forbNu)
-  minAlder?: number; // bara den som är så här gammal
+  minAlder?: number; // bara den som är så här gammal; utan den gäller nivåns ålder (NIVA_ALDER)
   prova: (c: Ctx) => boolean | undefined; // true = raden valde något (v är ifyllt)
   // en rad med poäng (steg 6.2.18): raderna på samma nivå med poäng vägs mot varandra och den med högst poäng prövas.
   // 0 = raden gäller inte nu. full: raden har sina arbetare, och poängen blir VAL.fullRad gånger så stor; har alla rader
@@ -965,9 +965,6 @@ export const ARBETEN: readonly Arbete[] = [
   // hungrig, och maten ligger inte där hen står: hen går till den närmaste stacken med mat hen får ta och äter där (steg 11.1.77)
   { id: 'ata', niva: 4, poang: matPoang, prova: ({ s, p, v }) => ataVal(s, p, v) },
   { id: 'utbrott', niva: 4, nar: 'dag', poang: () => VAL.grundUtbrott, prova: ({ s, p, v }) => utbrottVal(s, p, v) },
-  // nattens vakt (byts varje natt kl. 7)
-  // barnen leker; de lite större hjälper till (raden arbete)
-  { id: 'leka', niva: 9, nar: 'dag', prova: ({ s, v, a }) => a < ALDER.hjalper && set(v, 'leka', lekText(s)) },
   // 5 Rädda (steg 16.3.87): varje rad har en poäng ur hur snart dess sak blir dålig (raddaPoang nedan), och raderna vägs mot
   // varandra med samma mått, så att det som blir dåligt först räddas först. Poängen är också chansen att raden blir av (chans):
   // det som blir dåligt inom raddaTim räddas alltid, och det som håller längre mer sällan
@@ -1137,15 +1134,23 @@ export const ARBETEN: readonly Arbete[] = [
   // allt på Förbättra är gjort och förråden har nått sina tak: tiden blir fritid (steg 6.2.15)
   { id: 'fullaForrad', niva: 8, inne: true, prova: c => { const d = dag(c), fr = faror(c); if (d.works && !fr.kyla && !fr.svalt) count(c.s, 'fullaForrad'); return false; } },
   // 9 Fritid: vila, hantverk, umgänge, promenad, bad eller att sitta vid stranden
+  // de små barnen leker (steg 16.3.89): raden står bland Fritid, och det de inte gör följer av åldersgränserna på raderna ovanför
+  { id: 'leka', niva: 9, nar: 'dag', prova: ({ s, v, a }) => a < ALDER.hjalper && set(v, 'leka', lekText(s)) },
   { id: 'fritid', niva: 9, nar: 'dag', prova: c => { leisure(c.s, c.p, c.v, c.a, false, dag(c).u, c.lazy); return true; } },
   // på natten håller man sig vid elden och berättar, gör handarbete, umgås eller sover
   { id: 'kvall', niva: 9, nar: 'natt', prova: ({ s, p, v, a }) => { leisure(s, p, v, a, true); return true; } },
 ];
 
+// vakten för nivåordningen (steg 16.3.89): valet prövar raderna i registrets ordning, så att ingen rad får stå före en rad med
+// lägre nivå. En rad per rad som står fel; tom när ordningen stämmer (larmar i npm test, kor.ts)
+export const nivaFel = (rader: readonly Arbete[] = ARBETEN) => rader.flatMap((r, i) => i > 0 && r.niva < rader[i - 1].niva ? [`${r.id} (nivå ${r.niva}) står efter ${rader[i - 1].id} (nivå ${rader[i - 1].niva})`] : []);
 // raderna med poäng per nivå (steg 6.2.18)
 const PASS = new Set(ARBETEN.flatMap(r => r.pass ? [r.pass] : [])); // handlingarna som är pass
 // villkoren på raden, på ett ställe: tiden på dygnet, vädret och minsta åldern (steg 13.10.8)
-const radGaller = (s: State, r: Arbete, a: number, nar: 'dag' | 'natt') => (!r.nar || r.nar === nar) && !(r.ute && nar === 'natt') && vaderTillater(s, r.vader) && !(r.minAlder !== undefined && a < r.minAlder);
+// Åldern på raden (steg 16.3.89): utan minAlder gäller nivåns ålder (NIVA_ALDER), så att arbetet på nivå 5–8 börjar när man
+// hjälper till (ALDER.hjalper) och de yngre går vidare till Fritid och leker
+const NIVA_ALDER: Record<Niva, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: ALDER.hjalper, 6: ALDER.hjalper, 7: ALDER.hjalper, 8: ALDER.hjalper, 9: 0 };
+const radGaller = (s: State, r: Arbete, a: number, nar: 'dag' | 'natt') => (!r.nar || r.nar === nar) && !(r.ute && nar === 'natt') && vaderTillater(s, r.vader) && a >= (r.minAlder ?? NIVA_ALDER[r.niva]);
 const POANGRADER = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, ARBETEN.filter(r => r.niva === n && r.poang)])) as Record<Niva, Arbete[]>;
 // den rad som har högst poäng; en rad som har sina arbetare väger VAL.fullRad. Har alla rader som gäller sina arbetare finns
 // ingen vinnare, och man går till nästa nivå. Lika poäng: registrets ordning
