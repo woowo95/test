@@ -39,7 +39,7 @@ import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberO
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat } from './folk';
 import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
-import { VARDRATT, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
+import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
 import { matKvot, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
@@ -1245,6 +1245,7 @@ function valjTask(s: State, p: Person) {
   p.task = { act: v.act, phase: 'go', tx: sp.x, ty: sp.y, until: s.now + v.dur + (startsOnArrival(v.act) ? GA_TID : 0), nod: farligaBehov(p), ...(vidE ? { eldText: true as const } : {}), ...(ACTS[v.act].framme ? { arbTid: v.dur } : {}), carry: 0, why: v.why, ...(v.paus && v.act === 'vila' ? { paus: true as const } : {}), dark: !light, ref: v.ref, tool: v.tool, site: v.site, sok: v.sok, tandmat: v.tandmat, fron: v.fron, hot: v.hot, falt: v.falt, sno: v.sno, ho: v.ho, gava: v.gava, skal: v.skal, hamtar: v.hamtar, lon: v.lon, brand: v.brand, kalla: v.kalla, stanna: v.stanna, eldFor: v.eldFor, pass: v.pass !== undefined ? s.now + v.pass : undefined };
   balteForband(s, p, p.task.act);
   vapenForst(s, p, p.task); // vapnet hämtas där det ligger, före platsen (steg 15.5.2)
+  skoljForst(s, p, p.task); // den som ska vårda sköljer händerna vid vattnet på vägen, när det hinns (steg 16.3.104)
   hamtaDirekt(s, p, p.task); // stenarna och pilarna vid larmet hämtas genast (steg 15.1.189)
   if (!light && p.guardDay === vaktDygn(s) && gattIn(s, p)) nattVakter(s); // vakten som fryser går in: en ny tar posten (steg 15.1.222)
   if (p.task.act === 'vakt') tarPassetIgen(s, p); // den som gick in är varm och står på posten igen: den som tog posten efter hen lämnar den

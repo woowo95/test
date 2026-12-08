@@ -1022,7 +1022,9 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
     if (spar.pa) sparaUppgift(p, now); // (bara för att visa)
     const tk = p.task!, d = ACTS[tk.act];
     let used: number;
-    if (tk.phase === 'go' || tk.phase === 'back') {
+    if ((tk.phase === 'go' || tk.phase === 'back') && tk.stilla !== undefined && tk.stilla > now) used = Math.min(left, (tk.stilla - now) / SEC, BIT); // ett moment på vägen: står still (sköljningen vid vattnet, steg 16.3.104)
+    else if (tk.phase === 'go' || tk.phase === 'back') {
+      tk.stilla = undefined;
       if ((tk.act === 'varda' && tk.phase === 'go' && !tk.site) || (tk.act === 'vatten' && tk.phase === 'back' && !tk.falt && !tk.ho) || d.foljer && tk.phase === 'go') vardMal(s, p, tk); // den skadade, eller den man går till, kan ha flyttat sig
       const w = walk(s, p, tk, left);
       used = w.used;

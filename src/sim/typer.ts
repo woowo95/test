@@ -148,6 +148,8 @@ export interface Thought { text: string; v: number; until: number; k?: string } 
 // Det en person håller på med (p.task, sparas med personen). Fälten utan frågetecken finns alltid
 export interface Task {
   vapenTing?: number; vapenVarv?: number; // på väg till vapnet som ska hämtas först, och hur många gånger vägen gått om (vakt.ts, steg 15.5.2)
+  skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
+  stilla?: number; // står still på vägen till den tiden: ett moment vid en plats på vägen, som sköljningen vid vattnet (steg 16.3.104)
   vg?: string[]; // varda: behandlingarna som gjorts under vården, en i taget (steg 15.1.104, halsa.ts)
   tillbaka?: true; // stallaFram: varan bärs från varubordet tillbaka till ägarens förråd (steg 15.1.99, affar.ts)
   eldFor?: Act; // tanda och elda: arbetet vid elden som elden tänds eller får ved för (ELDARBETEN i eld.ts)

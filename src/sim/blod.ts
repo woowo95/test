@@ -40,24 +40,23 @@ export const BLODFORM = {
 export type BlodForm = keyof typeof BLODFORM;
 const FORM: Record<string, FormDef> = BLODFORM;
 
-interface SortDef { namn: string; delar: [BlodForm, number][]; sprid: number; minst?: { f: BlodForm; m: number }; smutsar?: true }
+interface SortDef { namn: string; delar: [BlodForm, number][]; sprid: number; minst?: { f: BlodForm; m: number } }
 // delar = formerna och hur mycket av varje för en enhet (ett slaktat djur, en skada av grad 1, en timmes blödning);
 // sprid = hur långt från platsen (rutor) de hamnar; minst = så mycket av formen f blir det alltid när blodet har en riktning, alltså
-// vid ett slag i striden (läggs till den formens mängd, steg 15.1.62); smutsar = blodet kommer från ett slaktat eller jagat djur och
-// smutsar ett sår som fås eller vårdas på eller bredvid det (smutsigPlats i smuts.ts, steg 16.3.104)
+// vid ett slag i striden (läggs till den formens mängd, steg 15.1.62)
 export const BLOD = {
-  slakt: { namn: 'Slakt', delar: [['pol', 0.7], ['stank', 0.8]], sprid: 0.3, smutsar: true },
+  slakt: { namn: 'Slakt', delar: [['pol', 0.7], ['stank', 0.8]], sprid: 0.3 },
   skada: { namn: 'Skada', delar: [['stank', 1], ['pol', 0.3]], sprid: 0.2, minst: { f: 'stank', m: BLODET.minStank } },
   blodning: { namn: 'Blödning', delar: [['droppar', 1]], sprid: 0.15 },
   forblodning: { namn: 'Förblödning', delar: [['pol', 2.5], ['stank', 0.5]], sprid: 0.1 },
-  jakt: { namn: 'Jakt', delar: [['stank', 0.6], ['spar', 0.6]], sprid: 0.2, smutsar: true },
+  jakt: { namn: 'Jakt', delar: [['stank', 0.6], ['spar', 0.6]], sprid: 0.2 },
   kryp: { namn: 'Den som kryper', delar: [['spar', 1]], sprid: 0.05 }, // steg 3.7.19
 } satisfies Record<string, SortDef>;
 export type BlodSort = keyof typeof BLOD;
 
 // en fläck: platsen (rutor, med decimaler), formen, mängden m (1 = en vanlig fläck), när den kom (t, ms) och riktningen a
-// (radianer) för stänk och spår som går åt ett håll; s = där finns blod av en sort som smutsar (steg 16.3.104)
-export interface Blodflack { x: number; y: number; f: BlodForm; m: number; t: number; a?: number; s?: 1 }
+// (radianer) för stänk och spår som går åt ett håll
+export interface Blodflack { x: number; y: number; f: BlodForm; m: number; t: number; a?: number }
 
 export const blodOf = (s: State) => s.blod ?? [];
 // hur färsk fläcken är nu: 1 = alldeles färsk, 0 = borta
@@ -69,7 +68,7 @@ const hash = (a: number, b: number) => { const h = Math.sin(a * 12.9898 + b * 78
 // mängd m av formen f vid (x, y): i en fläck av samma form nära, annars en ny. Det som inte ryms rinner över bredvid
 // Platsen avrundas till åttondels rutor (bildens punkter) och talen så att en sparad by blir likadan
 const r8 = (v: number) => Math.round(v * 8) / 8;
-function lagg(s: State, f: BlodForm, x0: number, y0: number, m: number, a0: number | undefined, n = 0, sm = false) {
+function lagg(s: State, f: BlodForm, x0: number, y0: number, m: number, a0: number | undefined, n = 0) {
   const d = FORM[f]!, ut = blodOf(s), x = r8(x0), y = r8(y0), a = a0 === undefined ? undefined : r3(a0);
   let b = ut.find(g => g.f === f && Math.hypot(g.x - x, g.y - y) < d.nara && blodNu(g, s.now) > 0);
   if (b) {
@@ -77,12 +76,11 @@ function lagg(s: State, f: BlodForm, x0: number, y0: number, m: number, a0: numb
     b.t = Math.round(s.now - (s.now - b.t) * kvar / (kvar + m));
     b.m = r3(b.m + m);
     if (a !== undefined) b.a = a;
-    if (sm) b.s = 1;
-  } else ut.push(b = { x, y, f, m: r3(m), t: s.now, ...(a !== undefined ? { a } : {}), ...(sm ? { s: 1 as const } : {}) });
+  } else ut.push(b = { x, y, f, m: r3(m), t: s.now, ...(a !== undefined ? { a } : {}) });
   if (b.m > d.max && n < 6) {
     const over = r3(b.m - d.max), v = hash(x * 7 + n, y * 3 + s.now / MIN) * Math.PI * 2;
     b.m = d.max;
-    lagg(s, f, b.x + Math.cos(v) * d.nara * 1.6, b.y + Math.sin(v) * d.nara * 1.2, over, a, n + 1, sm);
+    lagg(s, f, b.x + Math.cos(v) * d.nara * 1.6, b.y + Math.sin(v) * d.nara * 1.2, over, a, n + 1);
   }
   s.blod = ut;
 }
@@ -98,7 +96,7 @@ export function blodas(s: State, x: number, y: number, sort: BlodSort, mangd: nu
     // stänk med en riktning hamnar åt det hållet (steg B.67), annat runt om
     const v = f === 'stank' && riktning !== undefined ? riktning : h1 * Math.PI * 2, r = def.sprid * h2;
     const a = f === 'stank' || f === 'spar' ? riktning ?? hash(x + i, y + s.now / HOUR) * Math.PI * 2 : undefined;
-    lagg(s, f, x + Math.cos(v) * r, y + Math.sin(v) * r, mangd * per + (def.minst?.f === f && riktning !== undefined ? def.minst.m : 0), a, 0, !!def.smutsar);
+    lagg(s, f, x + Math.cos(v) * r, y + Math.sin(v) * r, mangd * per + (def.minst?.f === f && riktning !== undefined ? def.minst.m : 0), a);
   });
   const ut = blodOf(s);
   if (ut.length > BLODET.max) s.blod = ut.sort((a, b) => b.t - a.t).slice(0, BLODET.max);

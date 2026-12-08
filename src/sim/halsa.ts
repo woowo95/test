@@ -39,13 +39,13 @@ import { fearPlace } from './minne';
 import { SJUK, SJUKDOMAR, foljd, isSick, ligger, naringMot } from './sjukdom';
 // febern av en sjukdom: medvetandet utan klockan (sjukdomen vet när tecknen kommit, st)
 const sjukFeber = (p: Person) => p.sjuk?.st !== undefined ? foljd(p, p.sjuk.tecken, 'feber') : 0;
-import { TORST } from './torst';
+import { TORST, drickPlats } from './torst';
 import { getable, takeMaterial } from './behov';
 import { bedFor } from './bygg';
 import { freeNear, roomAt } from './byggnad';
 import { tileOf } from './mark';
 import { fordonI } from './fordon';
-import { IS, isCm } from './is';
+import { IS, isCm, naVattnet } from './is';
 import { iVattnetNu } from './sjo';
 import { tamArt, tamdjurOf } from './tamdjur';
 import { eldPlats } from './karta';
@@ -131,6 +131,7 @@ export const HALSA = balans('halsa', {
   vardR: 30, // man går för att vårda den som är högst så här många rutor bort ...
   vardBort: 10, // den som vårdar sig själv när rövarna är nära prövar också platserna så här många rutor bort åt alla håll (steg 15.1.60)
   ropR: 45, ropTim: 1, // ... och den som ropat på hjälp den senaste timmen hörs så här långt (steg 9.5.16)
+  skoljMin: 0.5, // minuter det tar att skölja händerna vid vattnet på vägen till den skadade (steg 16.3.104)
   hamtaMarg: 1.5, hotTim: 3, /* hotet på vägen till lagret (0–1) väger så många timmars omväg (steg B.48) */ // vårdaren hämtar förband på vägen bara om tiden kvar räcker till vägen gånger detta (steg 9.5.16)
   ontGang: 0.3, // full smärta gör gången så här mycket långsammare (steg 9.5.12)
   vardHand: 0.5, // den som vårdar någon annan har minst så här bra händer
@@ -507,7 +508,7 @@ export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number,
   if (p.saknas?.includes(d)) d = (DEL[d].under as Kroppsdel | undefined) ?? 'bal'; // delen finns inte längre
   // en skråma där det redan finns ett likadant öppet sår gör det såret värre, och det blöder igen (steg B.10)
   p.skador ??= [];
-  const smutsig = p.ute === undefined && smutsigPlats(s, p.x, p.y); // platsen där såret fås, före blodet det själv ger (steg 16.3.104)
+  const smutsig = p.ute === undefined && smutsigPlats(s, p.x, p.y); // platsen som den är när såret fås (steg 16.3.104)
   const n0 = p.skador.length;
   const gammalt = g < HALSA.skrama && k !== 'benbrott' && k !== 'bistick' ? p.skador.find(w => w.d === d && w.k === k && !w.f && w.inf === undefined && !w.fast && w.av === undefined) : undefined;
   if (gammalt) { const var0 = arStort(gammalt); gammalt.g = Math.min(1, gammalt.g + g); gammalt.g0 = Math.max(gammalt.g0 ?? 0, gammalt.g); gammalt.o = dod; delete gammalt.a; delete gammalt.ar; delete gammalt.l; Object.assign(gammalt, olyckaAkt(p, kalla)); if (SKADA[k].blod > 0) gammalt.b = 1; if (!var0 && arStort(gammalt)) count(s, 'storaSar'); } // såret som blev värre får den nya orsaken (steg 15.1.108)
@@ -696,7 +697,7 @@ function infSteg(s: State, p: Person, w: Skada, h: number, dtSec: number) {
     if (!infOppet(w) || !chance(s, HALSA.infRisk * (SKADA[w.k].inf ?? 1) * (0.5 + w.g) * (vilaLak(s, p) > 1 ? HALSA.vilaRisk : 1) * (w.smuts ? HALSA.blodigt : 1) * (w.pl ? HALSA.infSmuts : 1) * (w.sh ? HALSA.smutsHand : 1) * ((w.ren ?? 0) > s.now ? HALSA.infRen : 1) * forbandRisk(w.f) * (forbandGammalt(s, w) ? HALSA.gammaltForband : 1) * (w.rh === 2 ? HALSA.tval : w.rh ? HALSA.renaHander : 1) * (w.fast ? HALSA.fastInf : 1) * (1 - SALVA.skydd * salvaVerkan(w)) / HOUR_S, dtSec, 'halsa', p)) return; // ett gammalt förband och rena händer (steg 9.5.25) // sårslaget, smutsen, rengöringen och förbandet (steg 9.5.24); läkesalvan sänker risken (steg 9.5.10)
     w.inf = 0; w.mot = 0; w.r = 1 - SJUK.spann + 2 * SJUK.spann * rnd(s, 'halsa', p); count(s, 'infektioner'); count(s, 'infektioner_' + w.k); // infektionens egen takt (steg 15.1.106), per sårslag (steg 15.1.135)
     const v = w.vardare !== undefined ? byId(s, w.vardare) : undefined; // den som vårdade såret förstår att händerna och redskapen inte var rena (steg 9.5.25)
-    if (v && alive(v) && kn(v, 'renahander') < 1) { learnK(v, 'renahander', HALSA.renaLar, s.now); count(s, 'renaHanderLart'); }
+    if (v && alive(v) && w.sh && kn(v, 'renahander') < 1) { learnK(v, 'renahander', HALSA.renaLar, s.now); count(s, 'renaHanderLart'); }
     if (w.g >= HALSA.logg) log(s, `${gen(p.name)} sår i ${DEL[w.d].i} blev infekterat.`, 'world', [p.id]);
     return;
   }
@@ -835,12 +836,32 @@ const vardNyckel = (q: Person, x: { k: string; w?: Skada }) => `${x.k}:${x.w ? (
 function vardTur(s: State, q: Person, g: Person, t: Task) { return vardNasta(s, q, g).find(x => x.k !== 'skolja' && !t.vg?.includes(vardNyckel(q, x))); }
 // g har vårdat eller burit mat och vatten till q: smittar q och syns det, vill den som kan Smittan tvätta sig (steg 13.10.18)
 export function vardatSjuk(s: State, g: Person, q: Person) { if (q !== g && q.sjuk && q.sjuk.st !== undefined && SJUKDOMAR[q.sjuk.k].smitta > 0) g.smittNara = s.now; }
-// smutsen i vården (steg 9.5.24, 16.3.104): den som kan Rena händer sköljer dem innan hen vårdar; den som vårdar med smutsiga
-// händer (Person.smutsH) smutsar såret, och vårdas det på en smutsig plats (smutsigPlats i smuts.ts) blir det smutsigt av platsen
+// smutsen i vården (steg 9.5.24, 16.3.104): den som vårdar med smutsiga händer (Person.smutsH) smutsar såret, och vårdas det på
+// en smutsig plats (smutsigPlats i smuts.ts) blir det smutsigt av platsen. Händerna sköljs vid vattnet på vägen (skoljForst)
 function vardSmuts(s: State, g: Person, q: Person, w: Skada) {
-  if (g.smutsH !== undefined && kn(g, 'renahander') >= 0.5) { g.smutsH = undefined; count(s, 'handerSkoljda'); }
   if (g.smutsH !== undefined) { w.sh = 1; count(s, 'smutsigaHanderVard'); }
   if (q.ute === undefined && smutsigPlats(s, q.x, q.y)) w.pl = 1;
+}
+// att skölja händerna (steg 9.5.24, 16.3.104): den som ska vårda, kan Rena händer och har smutsiga händer går om vattnet på vägen,
+// ett kort moment (HALSA.skoljMin), när det hinns: inte när vården brådskar (bradska: den skadade förblöder inom HALSA.kortTim, som
+// notisen säger, eller modern föder), och omvägen och momentet gånger HALSA.hamtaMarg ska rymmas i tiden den skadade har kvar
+// (tidKvar), som när förbandet hämtas på vägen (stannaHos). Den som stannar och trycker hinner inte.
+// Vattnet är det närmaste stället att dricka på (drickPlats i torst.ts, genom isen bara med ett hål). Vägen dit är en sträcka i
+// aktiviteten, som hämtningen (tk.site, hamtat i hamtning.ts), och händerna blir rena först vid vattnet (skoljtVid)
+export function skoljForst(s: State, g: Person, tk: Task) {
+  if (!ACTS[tk.act].skoljer || tk.stanna || tk.site || g.smutsH === undefined || kn(g, 'renahander') < 0.5) return;
+  const q = byId(s, tk.ref), v = q && naVattnet(s, g) ? drickPlats(s, g) : undefined;
+  if (!q || !v) return;
+  const omvag = (Math.hypot(v.x - g.x, v.y - g.y) + Math.hypot(tk.tx - v.x, tk.ty - v.y) - Math.hypot(tk.tx - g.x, tk.ty - g.y)) / GANG.fart / 3600 + HALSA.skoljMin * MIN / HOUR;
+  if (bradska(q) < 1 || tidKvar(q) < omvag * HALSA.hamtaMarg) { count(s, 'skoljHinnsInte'); return; }
+  tk.site = { x: tk.tx, y: tk.ty }; tk.tx = v.x; tk.ty = v.y; tk.hamta = {}; tk.skolj = 1;
+}
+// framme vid vattnet (hamtat i hamtning.ts): händerna sköljs medan hen står där (Task.stilla), och sedan går hen till den skadade
+export function skoljtVid(s: State, g: Person, tk: Task) {
+  tk.skolj = undefined; g.smutsH = undefined; count(s, 'handerSkoljda');
+  if (forstaGang(s, 'handerSkoljdaForsta')) log(s, `${g.name} sköljde händerna i vattnet innan ${han(g)} vårdade såret.`, 'world', [g.id]);
+  tk.stilla = s.now + HALSA.skoljMin * MIN;
+  const site = tk.site!; tk.tx = site.x; tk.ty = site.y; tk.site = undefined; tk.hamta = undefined; tk.phase = 'go';
 }
 // händerna efter en handling (taskStep i steg.ts, steg 16.3.104): den som slaktat, rensat fisk, tömt latrinen, gått på toa eller
 // tagit i en död kropp (smutsar i ACTS) har smutsiga händer tills hen badat (tvattar) eller sköljt dem

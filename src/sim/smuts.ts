@@ -250,13 +250,12 @@ export const ruttSmuts = (s: State, x: number, y: number) => {
 };
 
 // ---------- smutsen i vården (steg 9.5.24, 16.3.104) ----------
-// platsen (x, y) smutsar ett sår som fås eller vårdas där: på eller bredvid rutan ligger en toa-hög, blod av en sort som smutsar
-// (BLOD[sort].smutsar i blod.ts: slakten och jakten, inte den skadades eget blod) eller en station som smutsas ner av det som görs
-// där (smutsar i STATIONER: slaktbänken). Räknas bara när ett sår uppstår eller vårdas (halsa.ts)
+// platsen (x, y) smutsar ett sår som fås eller vårdas där: på eller bredvid rutan ligger en toa-hög, en blodfläck (blod.ts) eller en
+// station som smutsas ner av det som görs där (smutsar i STATIONER: slaktbänken). Räknas bara när ett sår uppstår eller vårdas (halsa.ts)
 export function smutsigPlats(s: State, x: number, y: number) {
   const tx = Math.floor(x), ty = Math.floor(y), nara = (bx: number, by: number) => Math.abs(Math.floor(bx) - tx) <= 1 && Math.abs(Math.floor(by) - ty) <= 1;
   if (toaNara(s, ty * W + tx) > 0) return true;
-  if (blodOf(s).some(b => b.s && nara(b.x, b.y) && blodNu(b, s.now) > 0)) return true;
+  if (blodOf(s).some(b => nara(b.x, b.y) && blodNu(b, s.now) > 0)) return true;
   return stationerOf(s).some(t => {
     if (!stationDef(t.k)?.smutsar) return false;
     const { w, h } = storlekAv(t);

@@ -10,7 +10,7 @@ import { getable, takeMaterial } from './behov';
 import { count } from './folk';
 import { halvOf } from './agande';
 import { amountOf, capacity, dropLoad, iBordan, iHelaForradet, iRackhall, load, mayTake, helaAv, narmasteMed, ownsAmount, ownsId, use, type Uttag, vedIBordan, forstaMat } from './lager';
-import { vardHamtas } from './halsa';
+import { skoljtVid, vardHamtas } from './halsa';
 import { fartVid, halvbyggd, nastaAv, stationBorja, stationDef, tillbehorDef } from './stationer';
 import { PROJEKT } from './projekt';
 import { DORRAR, type DorrSlag } from './byggnad';
@@ -171,6 +171,7 @@ export function taMed(s: State, p: Person, tk: Task) {
 // vid stacken: det som behövs tas ur stackarna inom räckhåll och läggs i det hen bär. Räckte det inte och fick hen något går
 // hen till nästa stack, annars till platsen
 export function hamtat(s: State, p: Person, tk: Task) {
+  if (tk.skolj) { skoljtVid(s, p, tk); return; } // vattnet där händerna sköljs före vården (steg 16.3.104, halsa.ts)
   if (tk.vapenTing !== undefined) { // vapnet som hämtas först (steg 15.5.2, vakt.ts): sedan till platsen, och det andra hämtas som vanligt
     if (!vapenHamtat(s, p, tk)) return; // inte framme vid vapnet än
     const site = tk.site!; tk.tx = site.x; tk.ty = site.y; tk.site = undefined; tk.hamta = undefined; tk.phase = 'go';
