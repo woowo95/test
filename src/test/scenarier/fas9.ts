@@ -1917,7 +1917,7 @@ SCENARIER.boskap = {
 };
 
 SCENARIER.hagflytt = {
-  text: 'Steg 9.8.6: flytta djuren. När hagen betats ner märker någon ut en ny hage, och handlingen valla leder ett djur i ett rep dit, eller hela flocken med en hund som är lojal nog; den gamla hagen står kvar och växer igen',
+  text: 'Steg 9.8.6: flytta djuren. När hagen betats ner märker någon ut en ny hage, och handlingen valla leder ett djur i ett rep dit, eller hela flocken med en hund som är lojal nog; den gamla hagen står kvar och växer igen av sig själv tills betet där räcker för flocken igen (steg 16.3.119)',
   kor: () => {
     const { nyttTamdjur, hagarOf, hageVal, hageKlar, vallaVal, vallaKlar, hageRutor, setAmount, groundOf, tamdjurOf, nedbetad, djurIHagen } = SIM;
     const matUt = () => { const u = SIM.hageUppgift(s, p); if (u?.ref === -1) hageKlar(s, p, -1); }; // hagen är ett projekt (steg 10.2.36)
@@ -1930,9 +1930,9 @@ SCENARIER.hagflytt = {
     matUt(); bygg(); medHo(s, hagarOf(s)[0]);
     for (let d = vallaVal(s, p); d; d = vallaVal(s, p)) vallaKlar(s, p, d.id);
     const h1 = hagarOf(s)[0];
-    // betet tar slut i hagen
+    // hagen har betats ner till bar jord (att djuren i en för liten hage betar ner den prövar scenariot hagtrang, steg 16.3.119)
     const g = groundOf(s);
-    for (const i of hageRutor(h1)) { g.cover[i] = 0; g.trees[i] = 0; if (g.buske) g.buske[i] = 0; }
+    for (const i of hageRutor(h1)) { g.cover[i] = SIM.BAR; g.trees[i] = 0; if (g.buske) g.buske[i] = 0; }
     const ned = nedbetad(s, h1);
     matUt();
     const ny = hagarOf(s).length;
@@ -1945,12 +1945,19 @@ SCENARIER.hagflytt = {
     const d2 = vallaVal(s, p);
     if (d2) vallaKlar(s, p, d2.id);
     const kvar = djurIHagen(s, h1).length;
+    // den gamla hagen växer igen av sig själv: bara markens egen rad i TAKTER räknas, timme för timme, tills betet där räcker för
+    // flocken igen så länge att den kan flyttas tillbaka (malHage, minst dubbelt flyttDygn), eller högst sex dygn (sex år i spelet)
+    const h2 = hagarOf(s).find(h => h !== h1)!, n = SIM.atarSom(SIM.betesdjurOf(s)), mat0 = SIM.hageMat(s, h1);
+    let tim = 0;
+    for (; tim < 6 * 24 && SIM.malHage(s, n, h2, true) !== h1; tim++) SIM.taktRader(s, ['growGround'], 3600);
+    const mat1 = SIM.hageMat(s, h1), tillbaka = SIM.malHage(s, n, h2, true) === h1;
     return [
       [`hagen är nedbetad när betet tar slut`, ned],
       [`någon märker ut en ny hage (${ny} hagar)`, ny === 2],
       [`valla leder ett djur i rep till den nya hagen (${3 - flyttad} av 3 flyttade)`, flyttad === 2],
       [`med en lojal hund flyttas resten på en gång (${kvar} kvar i den gamla)`, kvar === 0],
       [`den gamla hagen står kvar`, hagarOf(s).includes(h1) && tamdjurOf(s).length === 4],
+      [`den gamla hagen växer igen av sig själv, och betet kommer tillbaka (hunger betet stillar ${mat0.toFixed(1)} → ${mat1.toFixed(1)} på ${tim} timmar)`, mat1 > mat0 && tillbaka],
     ];
   },
 };

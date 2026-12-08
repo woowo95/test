@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116 och 16.3.117).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2062,6 +2062,44 @@ SCENARIER.hagvaxling = {
       [`förra årets hage är äng efter dygnet (ängar ${vid(angar)}, hagen var ${ra})`, angar.includes(ra) && !hagar.includes(ra)],
       [`djuren betar i den nya hagen (${iNya} av ${djur.length})`, iNya === djur.length],
       [`ingen ny mark har tagits (${hagar.length} hage, ${angar.length} äng)`, hagar.length === 1 && angar.length === 1],
+    ];
+  },
+};
+
+SCENARIER.hagtrang = {
+  text: 'Steg 16.3.119: djuren i en för liten hage betar ner den. Två likadana byar på sommaren med tolv får, i den ena i en hage på 4 × 4 rutor (de behöver 9 rutor var, HAGE.perDjur), i den andra i en på 10 × 10, båda med högt gräs och vid vattnet. Bara djurens, hagarnas och markens egna rader i TAKTER räknas, i slag på fem minuter, i fyra dygn (fyra år i spelet, fyra dagar i verkligheten): i den lilla hagen äts betet upp fortare än det växer, marken blir bar jord och djuren blir hungriga; i den stora räcker betet och djuren äter sig mätta',
+  kor: () => {
+    const TIM = 4 * 24, ANTAL = 12, RADER = ['growGround', 'stepTamdjur', 'stepHagar', 'betesdjuren', 'djurens törst'];
+    const by = (sida: number) => {
+      const s = SIM.createState(5, START); klockan(s, 10);
+      s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+      const pa = friPlats(s, sida, sida, []);
+      if (!pa) return undefined;
+      const A = SIM.nyHage(s, pa), g = SIM.groundOf(s);
+      for (const i of SIM.hageRutor(A)) { g.cover[i] = 1; g.trees[i] = 0; if (g.buske) g.buske[i] = 0; }
+      const djur = Array.from({ length: ANTAL }, (_, k) => SIM.nyttTamdjur(s, 'far', A.x + 0.5 + k % sida, A.y + 0.5 + Math.floor(k / sida), undefined, s.now - 3 * SIM.DAY));
+      for (const d of djur) { d.hage = A.id; d.hunger = 0; }
+      SIM.touch(s);
+      const rutor = SIM.hageRutor(A), bar0 = rutor.filter(i => g.cover[i] < SIM.BAR).length;
+      // hungern mäts som ett medel över det sista dygnet, eftersom djuret blir hungrigt och äter sig mätt om och om igen
+      let hunger = 0, matt = 0;
+      for (let t = 0; t < TIM; t++) {
+        for (let k = 0; k < 12; k++) SIM.taktRader(s, RADER, 300); // i slag på fem minuter, som spelet: djuren går till betet en bit i taget
+        if (t < TIM - 24) continue;
+        const lev = djur.filter(d => SIM.tamdjurOf(s).includes(d));
+        hunger += lev.reduce((a, d) => a + d.hunger, 0) / Math.max(1, lev.length); matt++;
+      }
+      const levande = djur.filter(d => SIM.tamdjurOf(s).includes(d)).length;
+      return { bar0, bar: rutor.filter(i => g.cover[i] < SIM.BAR).length, n: rutor.length, ned: SIM.nedbetad(s, A), hunger: hunger / matt, levande };
+    };
+    const liten = by(4), stor = by(10);
+    if (!liten || !stor) return [['en ledig plats för hagarna nära vattnet', false]];
+    const pr = (x: number) => x.toFixed(2);
+    return [
+      [`den lilla hagen har högt gräs i början (${liten.bar0} av ${liten.n} rutor bar jord)`, liten.bar0 === 0],
+      [`djuren betar ner den lilla hagen till bar jord (${liten.bar} av ${liten.n} rutor), och den är nedbetad`, liten.bar >= liten.n / 2 && liten.ned],
+      [`djuren i den lilla hagen blir hungriga (hungern ${pr(liten.hunger)} mot ${pr(stor.hunger)} i den stora)`, liten.hunger >= SIM.HAGE.bettMin * 2 && liten.hunger > stor.hunger],
+      [`i den stora hagen räcker betet (${stor.bar} av ${stor.n} rutor bar jord, ${stor.ned ? 'nedbetad' : 'inte nedbetad'}), och djuren där är mätta (hungern ${pr(stor.hunger)})`, !stor.ned && stor.hunger < SIM.HAGE.bettMin * 2],
     ];
   },
 };
