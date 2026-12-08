@@ -198,7 +198,7 @@ SCENARIER.lakekonst = {
 };
 
 SCENARIER.vardratt = {
-  text: 'Steg 9.5.9: rätten till vård. Vid Sammanhållning vårdas alla lika, vid Självförsörjning vårdar släkten sina egna först, vid Envälde går ledaren och hens släkt före, och vid Ättens växt barnen',
+  text: 'Steg 9.5.9 och 16.3.112: rätten till vård. Vårdaren väljer i en by med två skadade släktingen först under Självförsörjning och den svårast skadade under Sammanhållning. Vid Sammanhållning vårdas alla lika, vid Självförsörjning vårdar släkten sina egna först, vid Envälde går ledaren och hens släkt före, och vid Ättens växt barnen',
   kor: () => {
     const { vardRatt } = SIM;
     const s = createState(6, START), p = living(s).find(x => SIM.ageOf(x, s.now) >= 20)!;
@@ -220,7 +220,23 @@ SCENARIER.vardratt = {
     const sarad = (o: SIM.Dodsorsak): Person => ({ ...frammande, skador: [{ d: 'armV', k: 'skarsar', g: 0.3, b: 0, o }] });
     const kampar = (['rovare', 'varg', 'bjorn'] as const).map(o => vardRatt(s, p, sarad(o))), olycka = vardRatt(s, p, sarad('olycka'));
     const kampeFore = kampar.every(x => x > olycka) && Object.values(SIM.DODSORSAKER).filter(d => d.kampe).length === 3;
+    // valet i en by (steg 16.3.112, fynd 6F10): två skadade lika långt från vårdaren, en släkting med ett litet blödande sår och
+    // mycket tid kvar, och en annan som blöder mer och har en halvtimme kvar till förblödningen. Vårdaren väljer med vardVal, så
+    // avståndet, brådskan och rätten vägs ihop
+    const b = createState(7, START), vuxna = living(b).filter(x => SIM.ageOf(x, b.now) >= SIM.ALDER.vuxen);
+    const ar = (x: Person, y: Person) => x.partner === y.id || SIM.isParent(x, y) || SIM.isParent(y, x) || (x.mother !== undefined && x.mother === y.mother);
+    const g = vuxna.find(x => vuxna.some(y => y !== x && ar(x, y)) && vuxna.some(y => y !== x && !ar(x, y)))!;
+    const slakting = vuxna.find(y => y !== g && ar(g, y))!, annan = vuxna.find(y => y !== g && !ar(g, y))!;
+    slakting.x = g.x + 4; slakting.y = g.y; slakting.skador = [{ d: 'armV', k: 'skarsar', g: 0.2, b: 1 }];
+    annan.x = g.x - 4; annan.y = g.y; annan.skador = [{ d: 'bal', k: 'sticksar', g: 0.6, b: 1 }];
+    annan.blod = SIM.HALSA.blodDod + 0.5 * SIM.HALSA.kortTim * SIM.blodning(annan);
+    const sed2 = (v: number) => { for (const x of Object.keys(b.seder.v)) (b.seder.v as Record<string, number>)[x] = 0; b.seder.v.gemenskap = v; };
+    sed2(-1); const sjalvVal = SIM.vardVal(b, g, false);
+    sed2(1); const samVal = SIM.vardVal(b, g, false);
+    const namn = (v?: { ref: number }) => v ? SIM.byId(b, v.ref)?.name ?? '?' : 'ingen';
     return [
+      [`i byn under Självförsörjning går ${g.name} till släktingen ${slakting.name} först, fast ${annan.name} blöder mer (${namn(sjalvVal)})`, sjalvVal?.ref === slakting.id],
+      [`i byn under Sammanhållning går ${g.name} till den som är svårast skadad, ${annan.name} (${namn(samVal)})`, samVal?.ref === annan.id],
       ['vid Sammanhållning vårdas alla lika', lika],
       ['vid Självförsörjning vårdas släkten först', egen],
       ['vid Ättens växt vårdas barnen först', barnFore],
