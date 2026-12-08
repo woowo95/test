@@ -935,7 +935,8 @@ function bynOver(s: State, utom: readonly string[]): Vara[] {
     if (utom.includes(k) || !grundvarde(k)) continue;
     if (isTool(k)) {
       // byns redskap av slaget, så länge gruppen har fler än målet (REDSKAPMAL); utan mål också det sista, som då är värt mest (bynKvar, steg 12.1.188)
-      const g = gruppOf(k), egna = tingOf(s).filter(t => t.k === k && t.agare === BYN && t.halv === undefined && t.hos === undefined && t.bar === undefined && t.krok === undefined);
+      // det i bäst skick bjuds först (steg 16.3.114)
+      const g = gruppOf(k), egna = byFria(s, g).filter(t => t.k === k).sort((a, b) => b.c - a.c);
       let over = grupper.get(g) ?? byOver(s, g), nr = gruppNr.get(g) ?? 0;
       for (const t of egna) { if (over < 1) break; ut.push({ k, n: 1, t, nr: ++nr }); over--; } // varje redskap bär sitt ordningstal i gruppen (steg 12.1.201)
       grupper.set(g, over); gruppNr.set(g, nr);

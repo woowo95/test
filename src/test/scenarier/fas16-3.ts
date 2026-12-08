@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109 och 16.3.113).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113 och 16.3.114).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -1974,6 +1974,33 @@ SCENARIER.handlarknapp = {
       [`ju fler pälsar hen bär, desto lägre värderar hen nästa (${salt.map(x => `${x.v.toFixed(3)} när hen bar ${x.bar}`).join(', ')}, ${sen.toFixed(3)} när hen bar 3)`, a.v > b.v + 1e-9 && b.v > c.v + 1e-9 && c.v > sen + 1e-9],
       [`den tredje pälsen ger inte mer silver än den andra (${c.silver} mot ${b.silver})`, c.silver <= b.silver],
       [`hen tar fortfarande mer för en päls hen säljer (${ger.toFixed(2)}) än hen ger för en (${sen.toFixed(2)})`, ger > sen],
+    ];
+  },
+};
+
+SCENARIER.bynskick = {
+  text: 'Steg 16.3.114: byn bjuder ut redskapen i bäst skick först. Byn har tre lediga yxor, en sliten, en halvsliten och en nästan ny som skapades sist, och byn har fler yxor än målet (REDSKAPMAL). Två bybor saknar en yxa och får sina av byn först (byOver), så en yxa är över: den som handlar för byn bjuder ut den nästan nya, inte den som ligger först i listan. Är två över bjuds de två bästa',
+  kor: () => {
+    const prov = (over: number) => {
+      const s = SIM.createState(3, START); klockan(s, 12);
+      const g = SIM.gruppOf('yxa');
+      s.ting = SIM.tingOf(s).filter(x => SIM.gruppOf(x.k) !== g);
+      const f = SIM.forByn(s)!;
+      for (const q of living(s)) { q.task = undefined; q.x = 30; q.y = 30; }
+      // 3 - over bybor saknar en yxa och får en av byns först (byOver); de andra har sina egna, så byn har fler än målet (REDSKAPMAL)
+      const utan = vuxna(s).filter(q => q !== f).slice(0, 3 - over);
+      for (const q of living(s)) if (!q.gast && !utan.includes(q)) SIM.addTool(s, 'yxa', q);
+      const mal = SIM.villGrupp(s, g), saknar = living(s).filter(q => !q.gast && SIM.saknarNu(s, q).some(k => SIM.gruppOf(k) === g) && !SIM.tingOf(s).some(t => t.agare === q.id && SIM.gruppOf(t.k) === g)).length;
+      const skick = [0.3, 0.6, 0.95], yxor = skick.map(c => SIM.newTing(s, 'yxa', c, SIM.BYN)); // den bästa skapades sist
+      SIM.touch(s);
+      const bjuds = SIM.bynPart(s, f.x, f.y, f).over([]).filter(v => SIM.gruppOf(v.k) === g).map(v => v.t!);
+      return { mal, saknar, bjuds: bjuds.map(t => t.c), bast: yxor.slice().sort((a, b) => b.c - a.c).slice(0, over).map(t => t.c) };
+    };
+    const en = prov(1), tva = prov(2);
+    const txt = (x: typeof en) => `målet ${x.mal}, ${x.saknar} saknar en yxa, bjuds skick ${x.bjuds.map(c => c.toFixed(2)).join(' och ') || 'inget'}`;
+    return [
+      [`av tre yxor där byn har en för mycket bjuds den i bäst skick ut (${txt(en)})`, en.saknar === 2 && en.bjuds.length === 1 && en.bjuds[0] === 0.95],
+      [`är två över bjuds de två bästa (${txt(tva)})`, tva.saknar === 1 && tva.bjuds.length === 2 && tva.bjuds.every((c, i) => c === tva.bast[i])],
     ];
   },
 };
