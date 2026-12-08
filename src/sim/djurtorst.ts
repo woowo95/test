@@ -42,17 +42,21 @@ export function djurTorstSteg(s: State, dt: number) {
     }
   }
 }
-// hur många djur som ska dricka ur hon: djuren i hagen, och de djur som flyttas dit från en nedbetad hage (malHage, steg 15.1.198)
-function drickerUr(s: State, t: Station) {
+// hur många djur som ska dricka ur hon: djuren i hagen, och de djur som flyttas dit från en nedbetad hage (malHage, steg 15.1.198).
+// w: vad varje djur räknas som (1 för antalet, dricker för vattnet)
+function drickerUr(s: State, t: Station, w: (d: Tamdjur) => number = () => 1) {
   let n = 0;
-  const per = new Map<Hage, number>();
-  for (const d of tamdjurOf(s)) { const h = hageById(s, d.hage); if (!h) continue; if (hoI(s, h) === t) n++; per.set(h, (per.get(h) ?? 0) + 1); }
-  for (const [h, m] of per) if (hoI(s, h) !== t && nedbetad(s, h)) { const dit = malHage(s, m, h); if (dit && hoI(s, dit) === t) n += m; }
+  const per = new Map<Hage, Tamdjur[]>();
+  for (const d of tamdjurOf(s)) { const h = hageById(s, d.hage); if (!h) continue; if (hoI(s, h) === t) n += w(d); const l = per.get(h) ?? []; l.push(d); per.set(h, l); }
+  for (const [h, l] of per) if (hoI(s, h) !== t && nedbetad(s, h)) { const dit = malHage(s, l.length, h); if (dit && hoI(s, dit) === t) for (const d of l) n += w(d); }
   return n;
 }
+// timmarna tills vattenhon är tom med det djuren som dricker ur den dricker (dricker var TAM.torstTim timme, djurTorstSteg),
+// raden fyllaHo i val.ts (steg 16.3.87)
+export const hoKvar = (s: State, t: Station) => { const per = drickerUr(s, t, dricker) / TAM.torstTim; return per > 0 ? (t.vatten ?? 0) / per : Infinity; };
 // vattenhon som p fyller (raden fyllaHo i val.ts): den med störst poäng, TORST.hamtaDjur gånger hur tom hon är och hur många
 // djur som dricker ur den, där det kärl p bär får plats och ingen annan redan bär vatten dit. Och vattnet att fylla kärlet vid
-export function hoVal(s: State, p: Person): { spot: { x: number; y: number }; ref: number; karl: string } | undefined {
+export function hoVal(s: State, p: Person): { spot: { x: number; y: number }; ref: number; karl: string; tim: number } | undefined {
   if (ageOf(p, s.now) < ALDER.vuxen || !kanGa(p)) return undefined;
   const karl = vattenKarl(s, p);
   if (!karl) return undefined;
@@ -64,7 +68,7 @@ export function hoVal(s: State, p: Person): { spot: { x: number; y: number }; re
     if (sc > bs) { bs = sc; best = t; }
   }
   const spot = best && naVattnet(s, p) && drickPlats(s, p);
-  return best && spot ? { spot, ref: best.id, karl } : undefined;
+  return best && spot ? { spot, ref: best.id, karl, tim: hoKvar(s, best) } : undefined;
 }
 // framme vid vattnet: krukan eller säcken fylls och bärs till hon; framme vid hon hälls vattnet i, och kärlet blir kvar hos
 // den som bar det (torst.ts anropar)

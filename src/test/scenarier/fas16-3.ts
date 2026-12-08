@@ -1045,7 +1045,7 @@ SCENARIER.tillfallevikt = {
 };
 
 SCENARIER.raddaforst = {
-  text: 'Rädda tar det som blir dåligt först (steg 16.3.87, Arbetsordningen (Rädda) i fliken Människan): varje rad på Rädda har en poäng ur hur snart dess sak blir dålig, och raderna vägs mot varandra med samma mått. Fisk som ruttnar om en timme rensas före vilt som håller ett dygn, viltet som ruttnar om en timme slaktas före fisk som håller ett dygn, och en ny fiskart i DJUR rensas utan någon annan ändring',
+  text: 'Rädda tar det som blir dåligt först (steg 16.3.87, Arbetsordningen (Rädda) i fliken Människan): varje rad på Rädda har en poäng ur hur snart dess sak blir dålig, och raderna vägs mot varandra med samma mått. Fisk som ruttnar om en timme rensas före vilt som håller ett dygn, viltet som ruttnar om en timme slaktas före fisk som håller ett dygn, och en ny fiskart i DJUR rensas utan någon annan ändring. Festen som kokgropen måste läggas för om sex timmar går före fisk som ruttnar om tolv, men inte en fest om arton, och fåret som svälter om sex timmar matas före fisken',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
     medBank(s); setFood(s, 400); SIM.setAmount(s, 'kniv', 3);
@@ -1084,8 +1084,25 @@ SCENARIER.raddaforst = {
       (SIM.DJURARTER as SIM.Djurart[]).splice((SIM.DJURARTER as SIM.Djurart[]).indexOf(ny), 1);
       delete SIM.SAKER.testfisk;
     }
+    // festen och det hungriga djuret har sina egna timmar: festen tills gropen måste vara lagd (gropKvar), djuret tills det
+    // svälter (svaltKvar), mot fisk som ruttnar om tolv timmar
+    p.tek = { ...p.tek, kruka: 1, kokgrop: 1 };
+    s.stationer = [...(s.stationer ?? []), { id: 994, k: 'kokgrop', x: p.x + 2, y: p.y, kvar: 0 } as SIM.Station];
+    for (const [k, n] of [['kott', 6], ['rotter', 6], ['kal', 6], ['salt', 3]] as [string, number][]) { SIM.setAmount(s, k, n); if (SIM.timKvar(s, a => a.k === k) < Infinity) rutt(k, 1000); }
+    SIM.setAmount(s, 'abborre', 4); const fisk12 = rutt('abborre', 12);
+    const fest = (tim: number) => { s.ritualKo = []; s.ritual = undefined; SIM.nyRitual(s, 'brollop', { om: [], namn: 'Bröllopet', fran: s.now + (tim + SIM.KATEGORIER.grop.passiv * SIM.MIN / SIM.HOUR) * SIM.HOUR }); return SIM.gropKvar(s); };
+    const g6 = fest(6), festSnart = valj(), g18 = fest(18), festSent = valj();
+    s.ritualKo = []; s.ritual = undefined;
+    const far = SIM.nyttTamdjur(s, 'far', p.x + 1, p.y, p.id); SIM.setAmount(s, 'torrgras', 4);
+    far.hunger = 1 - 6 * SIM.TAM.hungerTim * SIM.tamArt('far').ater;
+    const m6 = SIM.svaltKvar(far), djurSnart = valj();
+    rutt('abborre', 1); const djurSent = valj();
     const tim = (t: number[]) => `fisken ${t[0].toFixed(1)} h, viltet ${t[1].toFixed(1)} h`;
     return [
+      [`festen som gropen måste läggas för om ${g6.toFixed(1)} timmar går före fisken som ruttnar om ${fisk12.toFixed(1)} (${JSON.stringify(festSnart)})`, Math.abs(g6 - 6) < 0.01 && (festSnart.gropa ?? 0) === 40],
+      [`festen om ${g18.toFixed(1)} timmar väntar efter fisken (${JSON.stringify(festSent)})`, Math.abs(g18 - 18) < 0.01 && (festSent.gropa ?? 0) === 0 && (festSent.rensa ?? 0) > 0],
+      [`fåret som svälter om ${m6.toFixed(1)} timmar matas före fisken som ruttnar om ${fisk12.toFixed(1)} (${JSON.stringify(djurSnart)})`, Math.abs(m6 - 6) < 0.01 && (djurSnart.mata ?? 0) === 40],
+      [`fisken som ruttnar om en timme rensas före fåret (${JSON.stringify(djurSent)})`, (djurSent.mata ?? 0) === 0 && (djurSent.rensa ?? 0) > 0],
       [`fisken som ruttnar om en timme rensas före viltet som håller ett dygn (${tim(t1)}: ${JSON.stringify(fiskForst)})`, (fiskForst.rensa ?? 0) === 40],
       [`viltet som ruttnar om en timme slaktas före fisken som håller ett dygn (${tim(t2)}: ${JSON.stringify(viltForst)})`, (viltForst.slakta ?? 0) === 40],
       [`en ny fiskart i DJUR rensas utan någon annan ändring (${JSON.stringify(nyVal)}; ${rensat} rensade)`, (nyVal.rensa ?? 0) === 40 && rensat >= 1],

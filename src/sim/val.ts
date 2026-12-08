@@ -972,11 +972,12 @@ export const ARBETEN: readonly Arbete[] = [
   // slåttern räddar gräset som annars går förlorat när istiden kommer (steg 10.11.21): på Rädda med timmarna kvar av
   // slåttertiden, annars på Förbättra
   { id: 'slatter', niva: 5, nar: 'dag', ute: true, chans: true, poang: c => slaVal(c.s, c.p) !== undefined ? raddaPoang(slatterKvar(c.s)) : 0, prova: c => slatterRad(c) }, // steg 9.8.9
-  { id: 'fyllaHo', niva: 5, chans: true, poang: ({ s, p }) => hoVal(s, p) ? raddaPoang() : 0, prova: ({ s, p, v }) => { const d = hoVal(s, p); if (!d) return false; v.spot = d.spot; v.ref = d.ref; v.tool = d.karl; v.dur = 0; v.ho = true; set(v, 'vatten', 'Hämtar vatten till vattenhon'); return true; } }, // steg 10.10.31
-  { id: 'mata', niva: 5, chans: true, poang: ({ s, p }) => mataVal(s, p) ? raddaPoang() : 0, prova: ({ s, p, v }) => { const d = mataVal(s, p); if (!d) return false; projektVal(v, { act: 'mata', text: `Ger ${tamArt(d.art).ord[3]} mat.`, min: TAM.mataMin / kunnaFart(s, p, 'mata'), spot: { x: d.x, y: d.y }, ref: d.id }, 'Djuren är hungriga'); return true; } }, // steg 9.8.1
+  { id: 'fyllaHo', niva: 5, chans: true, poang: ({ s, p }) => { const d = hoVal(s, p); return d ? raddaPoang(d.tim) : 0; }, prova: ({ s, p, v }) => { const d = hoVal(s, p); if (!d) return false; v.spot = d.spot; v.ref = d.ref; v.tool = d.karl; v.dur = 0; v.ho = true; set(v, 'vatten', 'Hämtar vatten till vattenhon'); return true; } }, // steg 10.10.31
+  { id: 'mata', niva: 5, chans: true, poang: ({ s, p }) => { const d = mataVal(s, p); return d ? raddaPoang(svaltKvar(d)) : 0; }, prova: ({ s, p, v }) => { const d = mataVal(s, p); if (!d) return false; projektVal(v, { act: 'mata', text: `Ger ${tamArt(d.art).ord[3]} mat.`, min: TAM.mataMin / kunnaFart(s, p, 'mata'), spot: { x: d.x, y: d.y }, ref: d.id }, 'Djuren är hungriga'); return true; } }, // steg 9.8.1
   { id: 'steka', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanSteka(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => !!SAKER[k]?.ra))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanSteka(s, p) && (projektVal(v, { act: 'steka', text: 'Steker kött eller fisk i talg på stekhällen.', min: STEK.min }, 'Det finns mat att steka'), true) }, // steg 9.6.21
-  // kokgropen: festen inom GROP.fore dygn (högst raddaTim) får ingen måltid om den inte läggs nu, så den hör till Rädda (steg 10.11.21)
-  { id: 'gropa', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGropa(s, p) ? raddaPoang() : 0, prova: ({ s, p, v, a }) => { if (!(a >= ALDER.grillar && kanGropa(s, p))) return false; const t = tomGrop(s, p)!; projektVal(v, { act: 'gropa', text: 'Lägger en festmåltid i kokgropen bland heta stenar.', min: GROP.prepMin, spot: vidStation(t), ref: t.id }, 'En fest väntar'); return true; } }, // steg 10.7.28
+  // kokgropen: festen inom GROP.fore dygn får ingen måltid om gropen inte läggs i tid, så den hör till Rädda (steg 10.11.21), med
+  // timmarna tills den måste vara lagd (gropKvar, steg 16.3.87)
+  { id: 'gropa', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGropa(s, p) ? raddaPoang(gropKvar(s)) : 0, prova: ({ s, p, v, a }) => { if (!(a >= ALDER.grillar && kanGropa(s, p))) return false; const t = tomGrop(s, p)!; projektVal(v, { act: 'gropa', text: 'Lägger en festmåltid i kokgropen bland heta stenar.', min: GROP.prepMin, spot: vidStation(t), ref: t.id }, 'En fest väntar'); return true; } }, // steg 10.7.28
   { id: 'koka_mat', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanKoka(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => !!INGREDIENSER[k] && SAKER[k]?.haller !== undefined))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanKoka(s, p) && (projektVal(v, { act: 'koka_mat', text: 'Lagar en rätt i lerkrukan över elden.', min: KOK.prepMin }, 'Det finns mat att laga'), true) }, // steg 9.6.3
   { id: 'grilla', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGrilla(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => RATTER.some(r => r.ra === k)))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanGrilla(s, p) && (grillVal(s, v, 'Det finns rått kött och rå fisk att grilla'), true) },
   // att vittja en mjärde med fisk i (steg 7.4.2; på Rädda som designdokumentet säger, steg 12.1.56), med timmarna tills den är full
@@ -1407,8 +1408,9 @@ export const torkAndel = (v: number) => 1 + VAL.torkPabud * v;
 torkAndelKrok.f = torkAndel; // påbudets verkan (steg 15.4.1)
 // Rädda (steg 16.3.87): radens poäng ur timmarna tim tills dess sak blir dålig, raddaTim / tim, gånger gang; det som ligger
 // ute också efter vad det är värt (varde 0–1, steg 10.2.6). Poängen är chansen att raden blir av (Arbete.chans). Det som inte
-// har en egen tid (kroppen och fiendens saker, djuren som är hungriga, törstiga eller går utanför hagen, festen som väntar)
-// blir dåligt nu, och räknas som det som blir dåligt inom raddaTim: det tas alltid, efter det som blir dåligt fortare
+// har en egen tid (kroppen, fiendens saker, djuret som går utanför hagen och djuret som ska avlivas) räknas som det som blir
+// dåligt inom raddaTim: det tas alltid, efter det som blir dåligt fortare. Festen (gropKvar), det hungriga djuret (svaltKvar)
+// och vattenhon (hoKvar) har sina egna timmar
 const raddaPoang = (tim = VAL.raddaTim, gang = 1, varde = 0) => gang * Math.max(varde, VAL.raddaTim / tim);
 // det en Rädda-rad räknat fram räknas en gång per val, så att poängen och valet blir samma sak (som Ctx.fb på Förbättra)
 const minns = <T,>(c: Ctx, id: string, f: () => T): T => { const m = (c.rd ??= {}); return (id in m ? m[id] : (m[id] = f())) as T; };
@@ -1988,12 +1990,12 @@ function vaktVal(s: State, p: Person, v: Val, a: number) {
   nattVakter(s, p); // fattas en vakt på posten väljs en bland de lediga, också den som väljer nu (steg 15.1.222)
   return p.guardDay === guardDay && a >= ALDER.vaktFran && set(v, 'vakt', 'Håller vakt i natt');
 }
-import { BAK, GROP, KOK, ROKAS, STEK, bakugnen as SIM_bakugn, kanBaka, kanGropa, kanKoka, kanSteka, tomGrop } from './matlagning';
+import { BAK, GROP, KOK, ROKAS, STEK, bakugnen as SIM_bakugn, gropKvar, kanBaka, kanGropa, kanKoka, kanSteka, tomGrop } from './matlagning';
 import { INGREDIENSER } from './ratter';
 import { BRYGD, BRYGG, bryggVal } from './brygg';
 import { REST, komposten, latrinAttTomma, resterOver, sophog } from './rester';
 import { SKADEDJUR, STAKET, skrammaVal, staketVal } from './odling';
-import { TAM, mataVal, tamArt, tamEg } from './tamdjur';
+import { TAM, mataVal, svaltKvar, tamArt, tamEg } from './tamdjur';
 import { HAGE, vallaVal } from './hage';
 import { VINTER, hamlaVal, hamlatPa, slaVal, slatterKvar } from './slatter';
 import { KRUKA, ORTKRUKA, krukaHemVal, ortPlockaVal, ortSattaVal } from './kruka';

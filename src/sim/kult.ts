@@ -291,8 +291,16 @@ export const RITUALER = {
 } satisfies Record<string, RitualDef>;
 export type RitualId = keyof typeof RITUALER;
 const RDEF: Record<RitualId, RitualDef> = RITUALER;
-// en ritual med mat pågår, eller väntar i kön och börjar inom inom ms (steg 10.7.28): högtidens tid och bröllopets är kända i förväg
-festKrok.vantar = (s, inom = Infinity) => (!!s.ritual && !!RDEF[s.ritual.k].mat?.(s.ritual)) || (s.ritualKo ?? []).some(r => !!RDEF[r.k].mat?.(r) && (r.fran ?? s.now) - s.now <= inom);
+// tiden tills en ritual med mat börjar: 0 när en pågår, annars den första i kön (steg 10.7.28): högtidens tid och bröllopets
+// är kända i förväg. Infinity när ingen väntar
+festKrok.om = s => {
+  if (s.ritual && RDEF[s.ritual.k].mat?.(s.ritual)) return 0;
+  let t = Infinity;
+  for (const r of s.ritualKo ?? []) if (RDEF[r.k].mat?.(r)) t = Math.min(t, Math.max(0, (r.fran ?? s.now) - s.now));
+  return t;
+};
+// en ritual med mat pågår, eller väntar i kön och börjar inom inom ms
+festKrok.vantar = (s, inom = Infinity) => { const t = festKrok.om(s); return t < Infinity && t <= inom; };
 // en rad i arbetsordningen (Tillfälle): den som ska vara med går dit medan ritualen pågår
 // ritualen som Tillfälle (steg 16.3.86): fönstret är ritualen, från start till slut, och på spel står festens storlek: de
 // som är med i den mot byn (alla utom de minsta barnen); för den ritualen gäller (om) står allt på spel (1)

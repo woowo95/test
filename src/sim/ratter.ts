@@ -180,8 +180,10 @@ export const RATT_SAKER = Object.keys(rattSaker());
 // behall: det p behåller av fröet till familjens fält, ar: fröet sås på fälten (BRUK_UTSADE i behov.ts, steg 15.1.210)
 export const utsadeKrok = { av: (_s: import('./typer').State, _k: string) => 0, behall: (_s: import('./typer').State, _p: import('./typer').Person, _k: string) => 0, ar: (_k: string) => false };
 // festmåltiden (steg 10.7.28): kult.ts säger om en ritual med mat väntar (eller pågår), och matlagning.ts öppnar kokgropen vid
-// ritualens måltid och ger var och en som är med en portion. servera svarar med dem som åt ur gropen
+// ritualens måltid och ger var och en som är med en portion. servera svarar med dem som åt ur gropen. om: tiden tills nästa
+// ritual med mat börjar (0 när en pågår, Infinity när ingen väntar), som kokgropens poäng i Rädda läser (steg 16.3.87)
 export const festKrok = {
   vantar: (_s: import('./typer').State, _inom?: number) => false,
+  om: (_s: import('./typer').State) => Infinity,
   servera: (_s: import('./typer').State, _med: import('./typer').Person[]): Set<number> => new Set(),
 };

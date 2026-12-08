@@ -423,6 +423,8 @@ export const kanKoka = (s: State, p: Person) => knows(p, 'kruka') && eldForst(s,
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: s => grillTid(s) / HOUR };
 ELDARBETEN.koka_mat = { eld: (s, p) => narmasteEld(s, p), tim: () => (KOK.prepMin + KATEGORIER.soppa.passiv) / 60 };
+// timmarna tills gropen måste vara lagd: tills ritualens måltid, minus tiden satsen ligger i gropen (raden gropa i val.ts, steg 16.3.87)
+export const gropKvar = (s: State) => Math.max(0, festKrok.om(s) - KATEGORIER.grop.passiv * MIN) / HOUR;
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas, och rätten ställs på elden i krukan
 export function kokaKlar(s: State, p: Person) {
   const r = kokRecept(s, p), t = ledigKruka(s);

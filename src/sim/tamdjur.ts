@@ -143,6 +143,8 @@ export function stepTamdjur(s: State, dt = 3600) {
   }
 }
 
+// timmarna tills djuret svälter (hungern når 1) med takten den växer i stepTamdjur; 0 när det redan svälter (raden mata i val.ts, steg 16.3.87)
+export const svaltKvar = (d: Tamdjur) => { const a = tamArt(d.art); return a.sjalv ? Infinity : Math.max(0, 1 - d.hunger) / (TAM.hungerTim * a.ater); };
 // ---------- att mata djuren ----------
 // Den som äger ett hungrigt djur (eller den som sköter byns djur) och har foder ger det en sak foder. Djurskötseln växer
 export function mataVal(s: State, p: Person) {
