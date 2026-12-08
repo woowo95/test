@@ -1369,7 +1369,7 @@ export function planForbattra(s: State, okAt = byggbart(s).okAt, byggare = livin
 export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boolean): Hus | undefined {
   const ppl = living(s);
   if (!ppl.length) return undefined;
-  const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA', 'bytaFn']); // ett nytt hus, inte ett som byter funktion
+  const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA', ...Object.keys(ATGARDER).filter(k => ATGARDER[k].gor)]); // ett nytt hus: inte en åtgärd utan ritning (gor)
   if (!f || (f.at !== 'nyttHus' && f.at !== 'byggaUt') || f.ny) return undefined; // ett nytt hus eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
   const n0 = housesOf(s).length;
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
