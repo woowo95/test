@@ -20,7 +20,9 @@
 // delningen (`s.delning.andel`, delning.ts). Byns rad `mat` mäter den mat byn äger (`bynsMatAndel` i behov.ts) mot
 // bufferten gånger andelen, och familjens rad `egenMat` den mat familjen äger (`familjMatDygn`, `familjOf`; den som
 // saknar familj är sin egen) mot resten, gånger `egenintresse` (projekt.ts). Golvet `VAL.egenDygn` gäller som förut. Så
-// samlar en fattig familj i en rik by medan en rik tar projekt (scenariot `delning`). Förråden till taket (steg 6.2.15):
+// samlar en fattig familj i en rik by medan en rik tar projekt (scenariot `delning`). Veden och materialen räknas på samma sätt
+// (steg 16.3.91): radens `bynsAndel` och `famDygn` (veden: `bynsVedAndel`, `familjVedDygn` i eld.ts) och `materialJag` för
+// materialen, så att byns buffert inte ändras av det en familj äger (raderna `ved` och `egenVed`, `materialKvar`; scenariot `buffertjag`). Förråden till taket (steg 6.2.15):
 // sist på Förbättra (`fylla` i val.ts, efter `forbattra`) fylls förråden mellan bufferten och taket, först det arbete
 // hen helst gör, sedan maten, veden, grenarna och höet; maten räknas som full också när all mat, den som ruttnar med,
 // når taket (`foodDaysAll` i ekonomi.ts, `matFullt`). Är allt vid taket blir tiden fritid (statistiken `fullaForrad`,
@@ -41,18 +43,18 @@ import { SKRIFT } from './skriftTal';
 import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
-import { ELD, VED, eldarOf, hearthOf, vedPerDygn, woodDays } from './eld';
+import { ELD, VED, bynsVedAndel, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
 import { foodDaysAll, matPerDygn } from './ekonomi';
-import { MAT, type Behov } from './behov';
+import { MAT, type Behov, bynsMatAndel, familjMatDygn } from './behov';
 import { ERSATT, SAKER, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { virkeKrok } from './skog';
-import { allows, amountOf as iForradet, iHelaForradet, ownsId, rymd, zonesOf } from './lager';
+import { allows, amountOf as iForradet, iHelaForradet, ownsAmount, ownsId, rymd, villageAmount, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
 const amountOf = (s: State, k: string) => iHelaForradet(() => (ERSATT[k] ?? []).reduce((n, q) => n + iForradet(s, q), iForradet(s, k)));
 import { Pabud, lagerAsikt, lakeBrist, legitimitet, nyttPabud, pabud } from './styre';
-import { ALDER, ageOf, living } from './folk';
+import { ALDER, ageOf, familjOf, living } from './folk';
 import { TORST } from './torst';
 import { harMyr } from './myr';
 import { sportFor } from './sport';
@@ -64,7 +66,7 @@ import { fahusHus } from './slatter';
 import { latrinBrist } from './smuts';
 import { faltOf } from './odling';
 import { saltVill, syraVill, torkBrist } from './matlagning';
-import { DAY, GREN, State, WEEK } from './typer';
+import { DAY, GREN, Person, State, WEEK } from './typer';
 import { TILLVERKA, TillverkDef } from './tillverka';
 import { malKrok } from './malnlatt';
 import { protesVill } from './protes';
@@ -139,10 +141,13 @@ export interface Forradsmal {
   egenFull?: number; // spärren för den egna maten (steg 13.9.6): så stor del av familjens buffert är gränsen
   behov: () => Behov; // behovet resursen fyller: dess slag i förrådet och hur mycket ett av slaget fyller (platsen i lagret, steg 16.3.90)
   perDygn: (s: State) => number; // så mycket av resursen byn gör av med på ett dygn (dygnen räknas mot den)
+  // bufferten per jag (steg 6.2.20, 16.3.91): hur stor del av resursen i förrådet byn äger, och hur många dygn det familjen fam äger räcker den
+  bynsAndel: (s: State) => number;
+  famDygn: (s: State, fam: readonly Person[]) => number;
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', behov: () => VED, perDygn: vedPerDygn },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 
@@ -288,6 +293,16 @@ export function materialTak(s: State, k: Materialslag) { return takOch(s, k).tak
 function takOch(s: State, k: Materialslag) {
   const m = s.arbBehov?.mal?.[k], b = materialBuffert(s, k, m);
   return { b, tak: Math.max(1, b, Math.min(FORRAD.materialMatt * b, m?.t ?? Infinity)) };
+}
+// bufferten per jag för materialet k (steg 6.2.20, 16.3.91, "Förråden"), som maten och veden: byn har sin del av bufferten,
+// så stor del som byn delar (delning.ts), för det byn äger, och p:s familj sin för det den äger: resten, efter hur stor del av
+// invånarna familjen är. Bufferten (materialBuffert) är hela byns, summan av jagens. a = andelen byn delar
+export function materialJag(s: State, p: Person, k: Materialslag) {
+  const a = s.delning?.andel ?? 1, b = materialBuffert(s, k), tak = Math.max(b + 1, materialTak(s, k)), fam = familjOf(s, p.id);
+  return iHelaForradet(() => ({
+    a, by: villageAmount(s, k), bBy: b * a, takBy: tak * a,
+    fam: fam.reduce((n, q) => n + ownsAmount(s, q, k), 0), bFam: b * (1 - a) * fam.length / Math.max(1, living(s).length),
+  }));
 }
 // vill byn ha mer av slaget k än det har (steg 7.2.18)? Målen före begränsningen mot platsen: lagret görs större bara för det som
 // fattas upp till lyxtaket, inte för allt som råkar ligga bredvid

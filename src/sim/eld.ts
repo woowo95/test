@@ -11,7 +11,7 @@ import { han } from './ord';
 import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
-import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, takeLimit, use, put } from './lager';
+import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
 import { materialBuffert, overOchUnder, tandBuffert } from './forradsmal';
 import { Behov, getable, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
@@ -132,8 +132,18 @@ export const igniterOf = (s: State, p?: Person) => {
   }
   return undefined;
 };
-// bränsle i förrådet räknat i ved: ved och grenar, och torven (steg 12.1.3, torv.ts)
-export const fuelStock = (s: State) => amountOf(s, 'ved') + amountOf(s, 'grenar') * GREN + (amountOf(s, 'torv') + amountOf(s, 'blottorv')) * TORV.varde;
+// bränsle i förrådet räknat i ved: ved och grenar, och torven (steg 12.1.3, torv.ts). n = mängden av varje slag (hela förrådet,
+// det byn äger eller det en person äger)
+const bransle = (n: (k: string) => number) => n('ved') + n('grenar') * GREN + (n('torv') + n('blottorv')) * TORV.varde;
+export const fuelStock = (s: State) => bransle(k => amountOf(s, k));
+// bufferten per jag (steg 16.3.91, "Förråden"), som maten (bynsMatAndel och familjMatDygn i behov.ts): hur stor del av bränslet
+// i förrådet som är byns (en tom by räknas som byns) ...
+export function bynsVedAndel(s: State) { const all = fuelStock(s); return all > 0 ? iHelaForradet(() => bransle(k => villageAmount(s, k))) / all : 1; }
+// ... och hur många dygn bränslet familjen fam äger räcker dess del av det elden bränner (familjens del av invånarna)
+export function familjVedDygn(s: State, fam: readonly Person[]) {
+  const per = vedPerDygn(s) * fam.length / Math.max(1, living(s).length);
+  return per > 0 ? iHelaForradet(() => fam.reduce((a, q) => a + bransle(k => ownsAmount(s, q, k)), 0)) / per : 0;
+}
 // Elden ägs av hela byn, men veden följer ägandet: man eldar med byns och sin egen. fran = den man stjäl av (behov.ts)
 // bränslet p får elda med, räknat i ved
 export const fuelFor = (s: State, p: Person, fran?: Person) => takeLimit(s, 'ved', p, fran) + takeLimit(s, 'grenar', p, fran) * GREN + (fran ? 0 : iBordan(p, 'ved') + iBordan(p, 'grenar') * GREN) // med det hen bär dit

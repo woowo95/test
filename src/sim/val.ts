@@ -43,7 +43,7 @@ import { VARDRATT, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBeh
 import { kopval, type Kopval } from './kopbuffert';
 import { matKvot, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
-import { DELA, MAT, brukKrok, bynsMatAndel, egnaMatDygn, familjMatDygn, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
+import { DELA, MAT, brukKrok, bynsMatAndel, egnaMatDygn, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
 import { type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
@@ -66,7 +66,7 @@ import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from '.
 // "Mer mat till förrådet". Scenariot `matdygn`.
 const lekText = (s: State) => snoPaMarken(s) > 0 ? 'Är barn och leker i snön' : 'Är barn och leker';
 import { varselSamla } from './motgang';
-import { FORRAD, FORRADSMAL, TROSKEL, buffert, foretagMal, lyxtak, materialTimme, materialTak, eldReserv, villHaAv } from './forradsmal';
+import { FORRAD, FORRADSMAL, TROSKEL, buffert, foretagMal, lyxtak, materialTimme, eldReserv, villHaAv } from './forradsmal';
 import { stallaVal, stallaTid } from './affar';
 import { behovAv, saknarNu } from './behov';
 import { betjanVal, erbjudandet, stallIKo, KASSA, type Erbjudande } from './kassa';
@@ -106,7 +106,7 @@ import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap 
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
-import { MATERIALMAL, Materialslag, arMaterial, materialBuffert, tandBuffert } from './forradsmal';
+import { MATERIALMAL, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, type Forradsmal, type Resurs } from './forradsmal';
 import { balans } from './balans';
 import { TRANGSEL, glesPlats } from './trangsel';
 export { TRANGSEL, glesPlats } from './trangsel';
@@ -739,7 +739,7 @@ export const FORBATTRA: readonly ForbRad[] = [
     const ta = tekArbete(s, p, a => WORK.includes(a) && (ACTS[a].vid !== 'vatten' || vaderTillater(s, 'lugnt')));
     if (!ta) return undefined;
     // gånger hur mycket byn vill ha mer av det arbetet ger (steg 16.1.101): ingen bär hem grenar långt över taket för teknikens skull
-    const g = ACTS[ta.act].ger, kvar = varansKvar(s, ta.act, g ? pavagAv(s, p, g) : 0);
+    const g = ACTS[ta.act].ger, kvar = varansKvar(s, p, ta.act, g ? pavagAv(s, p, g) : 0);
     return { sc: VAL.forbTek * kvar * brus(c), gor: () => arbeta(c, ta.act, `Byn har det den behöver. Kanske kommer ${han(p)} på ${ta.t.namn.toLowerCase()}`) };
   } },
   // varor att byta med handlaren (steg 10.5.13)
@@ -777,7 +777,7 @@ export const FORBATTRA: readonly ForbRad[] = [
   { id: 'kolmila', ute: true, kand: c => {
     const { s, v } = c; if (c.a < ALDER.vuxen) return undefined;
     const t = attTomma(s); if (!t) return undefined;
-    const ger = Object.keys(tommaGer(t)).reduce((m, k) => Math.max(m, arMaterial(k) ? materialKvar(s, k) : 1), 0);
+    const ger = Object.keys(tommaGer(t)).reduce((m, k) => Math.max(m, arMaterial(k) ? materialKvar(s, c.p, k) : 1), 0);
     return { sc: VAL.forbKol * ger * brus(c), gor: () => projektVal(v, branningUppgift(s, t), 'Kolmilan har brunnit klart') };
   } },
   // en växt i en ledig kruka (steg 10.10.11): örten efter byns brist på den, blomman efter lusten till pynt (krukPoang)
@@ -794,7 +794,7 @@ export const FORBATTRA: readonly ForbRad[] = [
   // brödet (steg 9.6.23): hur mycket som fattas av bröden byn vill ha (brodBrist)
   { id: 'baka', inne: true, natt: true, kand: c => { const { s, p, v } = c; if (!(c.a >= ALDER.grillar && kanBaka(s, p))) return undefined; const t = SIM_bakugn(s)!; return { sc: VAL.forbBaka * brodBrist(s) * brus(c), gor: () => projektVal(v, { act: 'baka', text: 'Gör en deg av mjöl och vatten och sätter in den i bakugnen.', min: BAK.min, spot: vidStation(t), ref: t.id }, 'Byn behöver bröd') }; } },
   // slåttern när inget går förlorat än (steg 10.11.21): höet efter vad byn vill ha mer av det
-  { id: 'slatterForb', ute: true, kand: c => { const i = slaVal(c.s, c.p); if (i === undefined) return undefined; return { sc: VAL.forbHo * materialKvar(c.s, 'torrgras') * brus(c), gor: () => { slatterRad(c, i); } }; } },
+  { id: 'slatterForb', ute: true, kand: c => { const i = slaVal(c.s, c.p); if (i === undefined) return undefined; return { sc: VAL.forbHo * materialKvar(c.s, c.p, 'torrgras') * brus(c), gor: () => { slatterRad(c, i); } }; } },
   // förråden mot taket: behovet över bufferten (dag: wBy och wWood sjunker mot taket) gånger lusten för det bästa arbetet
   { id: 'fyllaMat', fylla: true, kand: (c, d) => {
     const act = ACTS[d.best].behov === 'mat' ? d.best : d.rad.mat.act, M = FORRADSMAL.mat;
@@ -815,7 +815,7 @@ export const FORBATTRA: readonly ForbRad[] = [
   ...(['grenar', 'torrgras'] as const).map(k => ({ id: 'fylla_' + k, fylla: true as const, kand: (c: Ctx): ForbKand | undefined => {
     const { s, p } = c, pavag = pavagAv(s, p, k);
     // samma kurva som maten och veden (steg 13.8.4): fullt upp till bufferten, sedan ner mot vedens MinMatt vid taket och vidare mot noll
-    const kvar = materialKvar(s, k, pavag);
+    const kvar = materialKvar(s, p, k, pavag);
     if (!tandStalle(s, p, [k])) return undefined; // inget att hämta i närheten
     return { sc: VAL.forbFylla * kvar * brus(c), gor: () => arbeta(c, 'samla', `Mer ${k === 'grenar' ? 'grenar' : 'hö'} till förrådet`, { hamtar: k }) };
   } })),
@@ -1092,10 +1092,14 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'affar', niva: 6, inne: true, poang: c => { if (!c.s.foretag?.length || c.a < ALDER.hjalper || !saknarNu(c.s, c.p).length) return 0; const e = ((c.kunder ??= {}).affar = erbjudandet(c.s, c.p, 'affar')); return e ? VAL.tillAffar * Math.min(1, e.net) : 0; }, prova: ({ s, p, v, kunder }) => { const e = kunder?.affar; return !!e && koa(s, p, v, e); } },
   { id: 'stallaFram', niva: 6, inne: true, poang: c => { if (!c.s.foretag?.length || c.a < ALDER.vuxen) return 0; const d = (c.stall = stallaVal(c.s, c.p)); return d ? d.sc : 0; } /* vägs som annat arbete, utan tak (steg 15.1.155) */, prova: ({ v, stall: d, s, p }) => { if (!d) return false; v.spot = { x: d.h.x + 0.5, y: d.h.y + 0.5 }; v.dur = stallaTid(s, p); /* den skickliga fortare (steg 15.1.23) */ v.ref = d.f.id; v.tool = d.h.k; return set(v, 'stallaFram', d.h.tillbaka ? `Bär tillbaka varor som inte säljer: ${d.f.namn}` : `Ställer fram varor: ${d.f.namn}`); } }, // eller tillbaka till förrådet (steg 15.1.99)
   { id: 'kopaMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); if (!d.works || d.wEgen <= 0) return 0; const k = (c.kop = kopval(c.s, c.p, 'mat')); return k ? d.wFood * d.rad.mat.sc * k.faktor : 0; }, prova: c => kopa(c) },
-  { id: 'kopaVed', niva: 6, nar: 'dag', poang: c => { const d = dag(c); if (!d.works || d.wWood <= 0) return 0; const k = (c.kopV = kopval(c.s, c.p, 'ved')); return k ? d.wWood * d.rad.ved.sc * k.faktor : 0; }, prova: c => kopa(c, c.kopV) },
-  { id: 'ved', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.wd < buffert(c.s, 'ved') ? d.wWood * d.rad.ved.sc : 0; },
+  { id: 'kopaVed', niva: 6, nar: 'dag', poang: c => { const d = dag(c); if (!d.works || d.wVedEgen <= 0) return 0; const k = (c.kopV = kopval(c.s, c.p, 'ved')); return k ? d.wWood * d.rad.ved.sc * k.faktor : 0; }, prova: c => kopa(c, c.kopV) },
+  // byns ved under byns del av bufferten (bufferten per jag, steg 16.3.91), som maten: skälet säger hur länge byns egen ved räcker
+  { id: 'ved', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.wdBy < d.vedMalBy ? d.wWood * d.rad.ved.sc : 0; },
     full: c => radFull(c.s, c.p, 'ved') && !faror(c).kyla,
-    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, förrådet räcker ${dygn(d.wd)}`); return true; } },
+    prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${dygn(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } },
+  // den egna veden, som den egna maten: familjens ved under familjens del av bufferten, gånger det byn inte delar
+  { id: 'egenVed', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.ved.sc : 0; },
+    prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${dygn(d.vedEgen)}`); return true; } },
   { id: 'tand', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
     full: c => radFull(c.s, c.p, 'tand'),
     prova: c => { forByn(c); arbeta(c, dag(c).rad.tand.act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },
@@ -1309,7 +1313,7 @@ function dricka(s: State, p: Person, v: Val) {
 // dagen (nivå 6–9, steg 6.2.18): byns behov från timmens början (steg 6.1.12), poängen för varje arbete, bygget och om p
 // arbetar alls (flit och plikt mot hur akut byn behöver arbete). Räknas första gången en rad på nivå 6–9 frågar
 type Job = NonNullable<ReturnType<typeof buildJob>>;
-interface Dag { fd: number; fdBy: number; malBy: number; wd: number; tot: number; matBuf: number; best: Act; wBy: number; wEgen: number; wFood: number; egen: number; wWood: number; wTand: number; rad: Record<'mat' | 'ved' | 'tand', { act: Act; sc: number; ex?: number }>; job?: Job; u: number; works: boolean }
+interface Dag { fd: number; fdBy: number; malBy: number; wd: number; tot: number; matBuf: number; best: Act; wBy: number; wEgen: number; wFood: number; egen: number; wWood: number; wdBy: number; vedMalBy: number; wVedEgen: number; vedEgen: number; wTand: number; rad: Record<'mat' | 'ved' | 'tand', { act: Act; sc: number; ex?: number }>; job?: Job; u: number; works: boolean }
 // bygget väger mindre när hungern är en fara (steg 10.2.6), men inte i kylan (steg B.74); dämpningen utan yxa är borta sedan timret blev virke (steg 13.8.7)
 const byggDampning = (f: Faror) => f.svalt ? VAL.byggKyla : 1;
 function dag(c: Ctx): Dag {
@@ -1324,7 +1328,7 @@ function dag(c: Ctx): Dag {
   const sat = Math.min(p.hunger, p.rest, p.social); // hur väl de egna behoven är fyllda
   const works = rnd(s, 'val', p) < (1 - lazy) * (VAL.flitigBas + VAL.flitigAkut * u) + lazy * sat * (VAL.latBas + VAL.latAkut * u);
   // bufferten (forradsmal.ts), med p:s aning om en hård vinter
-  return c.d = { fd, fdBy: w.fdBy, malBy: w.malBy, wd, tot, matBuf: buffert(s, 'mat', p.varsel ? varselSamla(s, p) : 0), best: w.best, wBy: w.wBy, wEgen: w.wEgen, wFood: w.wFood, egen: w.egen, wWood: w.wWood, wTand: w.wTand, rad: w.rad, job, u, works };
+  return c.d = { fd, fdBy: w.fdBy, malBy: w.malBy, wd, tot, matBuf: buffert(s, 'mat', p.varsel ? varselSamla(s, p) : 0), best: w.best, wBy: w.wBy, wEgen: w.wEgen, wFood: w.wFood, egen: w.egen, wWood: w.wWood, wdBy: w.wdBy, vedMalBy: w.vedMalBy, wVedEgen: w.wVedEgen, vedEgen: w.vedEgen, wTand: w.wTand, rad: w.rad, job, u, works };
 }
 // ett arbete under Försörjning, Tak eller Förbättra: skälet, passet, redskapen (withTools) och det som hämtas
 // arbete för byns förråd: betalas ur förrådets del när lönelagen gäller, och det som bärs hem blir byns (steg 10.5.9, lon.ts)
@@ -1471,30 +1475,36 @@ const lagrat = (s: State, k: (k: string) => boolean) => (a: { k: string; x: numb
 // det mjuka taket (steg 10.2.4): från bufferten (b) sjunker behovet från min till minMatt vid taket (tak), och därefter vidare
 // som (tak / x)², aldrig tvärt till noll. Fritiden (VAL.forbFritid på Förbättra) väger mot det
 const mjuktTak = (x: number, b: number, tak: number, min: number, minMatt: number) => x <= tak ? min - (min - minMatt) * (x - b) / Math.max(1e-9, tak - b) : minMatt * (tak / x) ** 2;
-// hur mycket byn vill ha mer av materialet k (steg 13.8.4, 15.1.45): fullt upp till bufferten, sedan ner mot vedens minMatt vid
+// hur mycket p vill ha mer av materialet k (steg 13.8.4, 15.1.45): fullt upp till bufferten, sedan ner mot vedens minMatt vid
 // taket och vidare mot noll, som det mjuka taket. Det andra redan bär hem (pavag) räknas med. Samma fråga för varje arbete som ger
-// ett material, så att ingen skaffar det över taket (grenarna som bränsle också, MATERIALMAL.grenar)
-export function materialKvar(s: State, k: Materialslag, pavag = 0) {
-  const har = amountOf(s, k) + pavag, b = materialBuffert(s, k), V = FORRADSMAL.ved;
-  return har <= b ? 1 : mjuktTak(har, b, Math.max(b + 1, materialTak(s, k)), 1, V.minMatt / V.min);
+// ett material, så att ingen skaffar det över taket (grenarna som bränsle också, MATERIALMAL.grenar).
+// Bufferten per jag (steg 16.3.91), som maten: byns del mot det byn äger, gånger omtanken om byn, och familjens del mot det
+// familjen äger (fullt under den, sedan inget), vägda efter hur stor del av det som hämtas som går till byn (andelen a)
+export function materialKvar(s: State, p: Person, k: Materialslag, pavag = 0) {
+  const j = materialJag(s, p, k), V = FORRADSMAL.ved, har = j.by + pavag;
+  const by = har <= j.bBy ? 1 : mjuktTak(har, j.bBy, j.takBy, 1, V.minMatt / V.min);
+  return by * omtanke(s, p) * j.a + (j.fam < j.bFam ? 1 : 0) * (1 - j.a);
 }
-// hur mycket byn vill ha k, det som ett matarbete ger utöver maten (steg 16.2.8): efter det som fattas av förrådets buffert, eller
-// det projekten saknar när de som redan hämtar det (ute) inte räcker. Max och inte summa: repets buffert är redan det projekten saknar
+// hur mycket p vill ha k, det som ett matarbete ger utöver maten (steg 16.2.8): efter det som fattas av förrådets buffert per jag
+// (byns del gånger omtanken om byn och familjens del, som materialKvar), eller det projekten saknar när de som redan hämtar det
+// (ute) inte räcker. Max och inte summa: repets buffert är redan det projekten saknar
 export function materialVikt(s: State, p: Person, k: string, ute: number) {
-  const b = arMaterial(k) ? materialBuffert(s, k) : 0, forrad = b > 0 ? clamp(1 - amountOf(s, k) / b, 0, 1) : 0;
+  const om = omtanke(s, p), brist = (har: number, b: number) => b > 0 ? clamp(1 - har / b, 0, 1) : 0;
+  const j = arMaterial(k) ? materialJag(s, p, k) : undefined, forrad = j ? brist(j.by, j.bBy) * om * j.a + brist(j.fam, j.bFam) * (1 - j.a) : 0;
   const ps = s.projektSaknar?.[k], projekt = ps && ps.n - ute >= 1 ? ps.b : 0;
-  return omtanke(s, p) * FORRAD.behovTomt * Math.max(forrad, VAL.akutProjekt * projekt);
+  return FORRAD.behovTomt * Math.max(forrad, om * VAL.akutProjekt * projekt);
 }
 // hur mycket byn vill ha mer av maten (steg 16.1.101): fullt upp till bufferten, sedan det mjuka taket mot lyxtaket och vidare mot
 // noll. Samma kurva som bestWork väger maten med över bufferten (gånger FORRADSMAL.mat.min). Taket är byns del av lyxtaket (matTal),
 // aldrig större än matlagret rymmer (steg 16.3.90)
-const matKvar = (fdBy: number, malBy: number, takBy: number) => { const M = FORRADSMAL.mat; return malBy <= 0 ? M.minMatt / M.min : fdBy <= malBy ? 1 : mjuktTak(fdBy, malBy, takBy, 1, M.minMatt / M.min); };
+const resursKvar = (k: Resurs, by: number, malBy: number, takBy: number) => { const M = FORRADSMAL[k]; return malBy <= 0 ? M.minMatt / M.min : by <= malBy ? 1 : mjuktTak(by, malBy, takBy, 1, M.minMatt / M.min); };
+const matKvar = (fdBy: number, malBy: number, takBy: number) => resursKvar('mat', fdBy, malBy, takBy);
 // hur mycket byn vill ha mer av det arbetet act ger (steg 16.1.101): ett material efter sitt tak (materialKvar), maten efter sitt
 // lyxtak (matKvar), annat fullt. Det andra redan bär hem (pavag) räknas med. Ett ställe för alla arbeten som väljs för något annat
 // än varan (tekniken), och för raderna i bestWork
-export function varansKvar(s: State, act: Act, pavag = 0) {
+export function varansKvar(s: State, p: Person, act: Act, pavag = 0) {
   const d = ACTS[act];
-  if (d.ger && d.ger in MATERIALMAL) return materialKvar(s, d.ger as Materialslag, pavag);
+  if (d.ger && d.ger in MATERIALMAL) return materialKvar(s, p, d.ger as Materialslag, pavag);
   if (d.behov === 'mat') { const { fdBy, malBy, takBy } = matTal(s, foodDays(s)); return matKvar(fdBy, malBy, takBy); }
   return 1;
 }
@@ -1504,6 +1514,19 @@ const pavagAv = (s: State, p: Person, k: string) => living(s).reduce((n, q) => n
 // och lyxtaket på samma skala (takBy, aldrig större än matlagret rymmer, steg 16.3.90)
 hirdMatKrok.tal = s => matTal(s, foodDays(s)); // hirdens överskott (hird.ts, steg 15.5.5)
 export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.andel ?? 1; return { fdBy: fd * bynsMatAndel(s), malBy: buffert(s, 'mat', mer) * a, takBy: lyxtak(s, 'mat', mer) * a }; };
+// bufferten per jag för resursen k (steg 6.2.20, 16.3.91, "Förråden"), samma för maten och veden: byn har sin buffert för det byn
+// äger (radens bynsAndel av förrådets dygn), så stor del av hela bufferten som byn delar (delas, delning.ts), och vikten wBy växer
+// under den och sjunker över den mjukt mot byns del av lyxtaket (resursKvar), gånger omtanken om byn (steg 10.5.2). Familjen har
+// sin för det den äger (radens famDygn), resten gånger radens egenFull, och extraFam till (det ägarens företag sålt); wFam växer
+// under den och är noll över den. dygn = förrådets dygn, mer = p:s aning om en hård vinter
+function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: number, extraFam = 0) {
+  const R: Forradsmal = FORRADSMAL[k], delas = s.delning?.andel ?? 1, b = buffert(s, k, mer);
+  const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
+  const under = (x: number, mal: number) => clamp(FORRAD.behovTomt - x / mal * (FORRAD.behovTomt - R.min), R.min, FORRAD.behovMax);
+  const wBy = (malBy > 0 && by < malBy ? under(by, malBy) : R.min * resursKvar(k, by, malBy, takBy)) * omtanke(s, p);
+  const fam = R.famDygn(s, familjOf(s, p.id)), malFam = b * (1 - delas) * (R.egenFull ?? 1) + extraFam;
+  return { delas, by, malBy, wBy, fam, wFam: fam < malFam ? under(fam, malFam) : 0 };
+}
 function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: number, fara: Faror) {
   // en försiktig by vill ha större förråd, och ledarens påbud drar åt sitt håll (steg 3.5.2, styre.ts)
   // den som anar en hård vinter vill ha ännu större förråd, mer i en förutseende by (steg 3.8.1, motgang.ts)
@@ -1512,28 +1535,26 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   // (steg 3.10.9) som dämpas mot taket
   const M = FORRADSMAL.mat, V = FORRADSMAL.ved;
   const onskat = buffert(s, 'mat', mer);
-  // bufferten per jag (steg 6.2.20, "Förråden"): byn har sin buffert för den mat byn äger, så stor del av hela bufferten som
+  // bufferten per jag (steg 6.2.20, "Förråden", jagVikt): byn har sin buffert för den mat byn äger, så stor del av hela bufferten som
   // byn delar (delning.ts), och familjen sin för det den äger, resten. Byns väger gånger omtanken om byn, som projekten (projekt.ts, steg 10.5.2)
-  const delas = s.delning?.andel ?? 1, { fdBy, malBy, takBy } = matTal(s, fd, mer);
-  const om = omtanke(s, p), wBy = (malBy > 0 && fdBy < malBy ? clamp(FORRAD.behovTomt - fdBy / malBy * (FORRAD.behovTomt - M.min), M.min, FORRAD.behovMax)
-    : M.min * matKvar(fdBy, malBy, takBy)) * om; // över bufferten det mjuka taket (matKvar, samma som varansKvar)
-  // spärren för den egna maten (steg 13.9.6): raden för egen mat är full när familjen har sin gräns, egenFull gånger
-  // familjens buffert, och personen själv har lika stor del av bufferten. Över gränsen går hen vidare till bygget och projekten
   // maten ägarens servering och affär sålt är ägarens förrådsmål (steg 15.1.97): de dygn den räcker familjen läggs till gränsen
   const saljMat = s.foretag?.length ? FOOD.reduce((n, k) => n + foretagMal(s, p.id, k) * (MAT.per?.[k] ?? 1), 0) / Math.max(1e-6, MAT.kvar(s, p)) : 0;
-  const famDygn = familjMatDygn(s, familjOf(s, p.id)), malFam = onskat * (1 - delas) * M.egenFull + saljMat;
-  const wFam = famDygn < malFam ? clamp(FORRAD.behovTomt - famDygn / malFam * (FORRAD.behovTomt - M.min), M.min, FORRAD.behovMax) : 0;
-  // den som själv har mat (sin egen, byns och familjens) för kortare tid än gränsen arbetar för maten, hur fullt
+  const mj = jagVikt(s, p, 'mat', fd, mer, saljMat), delas = mj.delas, fdBy = mj.by, malBy = mj.malBy, wBy = mj.wBy, famDygn = mj.fam, wFam = mj.wFam;
+  // spärren för den egna maten (steg 13.9.6): raden för egen mat är full när familjen har sin gräns, egenFull gånger
+  // familjens buffert, och personen själv har lika stor del av bufferten. Över gränsen går hen vidare till bygget och projekten.
+  // Den som själv har mat (sin egen, byns och familjens) för kortare tid än gränsen arbetar för maten, hur fullt
   // byns förråd än är (steg 3.10.26, 13.8.6, 13.9.6)
   const nod = onskat * M.egenFull, egen = egnaMatDygn(s, p), wNod = egen < nod ? FORRAD.behovTomt - egen / nod * (FORRAD.behovTomt - M.min) : 0;
   const wEgen = Math.max(wNod, wFam);
   // matens vikt (steg 15.1.211): fångsten går till byn i den del byn delar (andelen) och resten till den egna maten, så vikten är
   // byns och den egnas vägda efter den delen
   const wFood = wBy * delas + wEgen * (1 - delas);
-  // veden över bufferten sjunker mjukt mot taket och vidare (steg 10.2.4), utan undantag för den som saknar yxa eller grenar vid taket;
-  // taket är lyxtaket, aldrig större än lagret rymmer (steg 16.3.90)
-  const vBuf = buffert(s, 'ved', mer); // bufferten i dygn (steg 13.8.4), större inför och under istiden (steg 13.8.6): där behovet nedan når V.min
-  const wWood = (wd < vBuf ? clamp(FORRAD.behovTomt - wd / vBuf * (FORRAD.behovTomt - V.min), V.min, FORRAD.behovMax) : mjuktTak(wd, vBuf, lyxtak(s, 'ved', mer), V.min, V.minMatt)) * om; // byns ved, gånger omtanken (steg 10.5.2) // inför och under istiden väger veden tyngre
+  // veden per jag på samma sätt (steg 16.3.91): byns ved mot byns del av bufferten, som sjunker mjukt mot taket och vidare (steg 10.2.4),
+  // utan undantag för den som saknar yxa eller grenar vid taket, och familjens ved mot familjens del. Bufferten i dygn (steg 13.8.4) är
+  // större inför och under istiden (steg 13.8.6), och taket är lyxtaket, aldrig större än lagret rymmer (steg 16.3.90)
+  const vj = jagVikt(s, p, 'ved', wd, mer), wVedEgen = vj.wFam;
+  const wWood = vj.wBy * vj.delas + wVedEgen * (1 - vj.delas);
+  const om = omtanke(s, p);
   const vikt = { mat: wFood, ved: wWood };
   // tändmaterialet (steg 13.8.5): behovet efter hur mycket som fattas av raden i FORRADSMAL, samma kurva som veden under bufferten
   const wTand = (['torrgras', 'grenar'] as const).reduce((m, k) => { const b = tandBuffert(s, k); return b > 0 && amountOf(s, k) < b ? Math.max(m, FORRAD.behovTomt - amountOf(s, k) / b * (FORRAD.behovTomt - V.min)) : m; }, 0) * om;
@@ -1562,7 +1583,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // maten som någon längtar efter är mer värd att hämta (steg 2.6.2)
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
     // det arbetet ger är ett material med ett tak (grenarna): behovet gånger det mjuka taket för materialet (materialKvar)
-    const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, w) : 1;
+    const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, p, w) : 1;
     const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onskan(p, w, s.now)) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
     // det matarbetet ger utöver maten (steg 16.2.8): skinnet, benen, talgen och repet, var och en efter vad byn saknar av det,
     // mätt i samlandets portioner som yieldR mäter maten. Det andra redan hämtar räknas med (paVagAv)
@@ -1577,7 +1598,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     if (tinder) radBast('tand', w, like);
     radBast(d.behov!, w, takF * (!d.resurs ? 1 : season * yieldR * onskan(p, w, s.now)) * like, ext * like);
   }
-  return { best, burg, wBy, wEgen, wFood, egen: wNod >= wFam ? egen : famDygn, fdBy, malBy, wWood, wTand, rad };
+  return { best, burg, wBy, wEgen, wFood, egen: wNod >= wFam ? egen : famDygn, fdBy, malBy, wWood, wdBy: vj.by, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.fam, wTand, rad };
 }
 
 // att bygga eller laga en del av ett hus. Saknas material hämtar man det först

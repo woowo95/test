@@ -67,6 +67,8 @@ SCENARIER.matandel = {
       for (const k of SIM.FOOD) SIM.setAmount(s, k, 0); // byn äger nästan ingen mat (som i 4634, där byn ägde 1 %) ...
       for (const p of vuxna) SIM.put(s, 'torrkott', 150, { [p.id]: 150 }); // ... och familjernas förråd är fulla
       SIM.put(s, 'torrkott', 2);
+      // byns egen ved räcker över bufferten, så att veden inte väljs i stället för maten (bufferten per jag för veden, steg 16.3.91)
+      SIM.put(s, 'ved', Math.ceil(SIM.vedPerDygn(s) * SIM.buffert(s, 'ved') * 1.5));
       for (const a of SIM.stacksOf(s)) if (!SIM.isStored(s, a.x, a.y)) a.n = 0; // inget ligger bredvid lagret och väntar
       s.falt = []; // inget fält är moget: skörden väljs utan att andelen spelar in
       SIM.touch(s); s.delning = { andel };
