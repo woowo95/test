@@ -237,6 +237,7 @@ export interface Jaktforsok {
 }
 
 export interface Person {
+  smutsH?: number; // smutsiga händer sedan den tiden (steg 16.3.104): efter en handling som smutsar (smutsar i ACTS), tills hen badat eller sköljt dem (halsa.ts)
   hird?: { ed?: number; t: number }; // med i hirden (hird.ts, steg 15.5.5): hersiren hen svurit trohet och när
   vapenHamta?: number; // vapnet p ska hämta innan hen går till platsen (vakt.ts, steg 15.5.2)
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
@@ -501,7 +502,7 @@ export interface State {
   eldar?: Fire[]; // lägereldarna efter den första (s.fire), med plats (at) och nummer (id), steg 4.5.6.8 (eld.ts, brasor.ts)
   flackar?: import('./smuts').Flack[]; // fläckar på marken som bleknar: toa-smutsen (smuts.ts)
   smutsMat?: Record<string, number>; // så mycket av förrådets mat (saken → mängd, vägd efter smutsen) som plockats där det var toa-smuts (steg 10.11.14)
-  blod?: import('./blod').Blodflack[]; // blodet på marken (bara utseende, blod.ts)
+  blod?: import('./blod').Blodflack[]; // blodet på marken (blod.ts): utseendet, maten som ruttnar och såren som smutsas (smuts.ts)
   hygien?: number; // hur mycket byn vet om att toa-smutsen gör vattnet sjukt (0–1, smuts.ts, steg 2.7.2)
   sankta?: { vem: number; namn: string; x: number; y: number; t: number; sjo: number; med?: string[]; gavor?: number; saker?: import('./kvarlevor').GravSak[] }[]; // de döda som sänkts i sjön (steg 10.4.5), och gåvorna vid stranden (steg 10.4.8)
   fangTagen?: number[]; // när byn tog fångar i strider de senaste FANG.domDygn dygnen (fangelsePlatser, steg 16.1.154)

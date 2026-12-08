@@ -249,6 +249,21 @@ export const ruttSmuts = (s: State, x: number, y: number) => {
   return toaNara(s, i) > 0 || blodRutor(s).has(i) ? SMUTS.rutt : 1;
 };
 
+// ---------- smutsen i vården (steg 9.5.24, 16.3.104) ----------
+// platsen (x, y) smutsar ett sår som fås eller vårdas där: på eller bredvid rutan ligger en toa-hög, blod av en sort som smutsar
+// (BLOD[sort].smutsar i blod.ts: slakten och jakten, inte den skadades eget blod) eller en station som smutsas ner av det som görs
+// där (smutsar i STATIONER: slaktbänken). Räknas bara när ett sår uppstår eller vårdas (halsa.ts)
+export function smutsigPlats(s: State, x: number, y: number) {
+  const tx = Math.floor(x), ty = Math.floor(y), nara = (bx: number, by: number) => Math.abs(Math.floor(bx) - tx) <= 1 && Math.abs(Math.floor(by) - ty) <= 1;
+  if (toaNara(s, ty * W + tx) > 0) return true;
+  if (blodOf(s).some(b => b.s && nara(b.x, b.y) && blodNu(b, s.now) > 0)) return true;
+  return stationerOf(s).some(t => {
+    if (!stationDef(t.k)?.smutsar) return false;
+    const { w, h } = storlekAv(t);
+    return tx >= t.x - 1 && tx <= t.x + w && ty >= t.y - 1 && ty <= t.y + h;
+  });
+}
+
 // ---------- latrinen ----------
 // den latrin p går till: en färdig som inte är full, efter avståndet och om den är ledig (steg 11.1.71): en där någon redan
 // är räknas som SMUTS.latrinUpptagen rutor längre bort, så att de latriner som finns används

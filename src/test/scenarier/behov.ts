@@ -1210,3 +1210,63 @@ SCENARIER.tiggare = {
     ];
   },
 };
+
+// smutsen i vården (steg 16.3.104): platsen och händerna
+SCENARIER.smutshander = {
+  text: 'Smutsen i vården (steg 16.3.104, 9.5.24): den som slaktat, rensat fisk, tömt latrinen, gått på toa eller tagit i en död kropp (smutsar i ACTS) har smutsiga händer tills hen badat eller sköljt dem, och ett sår som vårdas med dem blir oftare infekterat än ett som vårdas med rena händer; den som kan Rena händer sköljer dem innan hen vårdar. Ett sår som fås eller vårdas på eller bredvid en toa-hög, blod från slakten eller slaktbänken blir oftare infekterat än ett på en ren plats',
+  kor: () => {
+    const { halsaSteg, skada, vardGor, handerEfter, HALSA, smutsigPlats, blodas } = SIM;
+    const s = createState(5, START);
+    klockan(s, 10);
+    const [g, q] = treVuxna(s, 1);
+    g.kunskap = {};
+    const c = bynsMitt(s), x0 = c.x + 0.5, y0 = c.y + 2.5;
+    const fyll = (x: Person) => Object.assign(x, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, blod: 1, task: undefined });
+    // handlingarna som smutsar: toa genom taskStep (klar i steget), slakten, rensningen, latrinen och den döda kroppen genom raden i ACTS
+    fyll(g); g.smutsH = undefined; g.x = x0; g.y = y0;
+    g.task = { act: 'toa', phase: 'do', tx: g.x, ty: g.y, until: s.now + 1000, carry: 0, why: '' } as Person['task'];
+    step(s, BEAT);
+    const toaSmutsar = g.smutsH !== undefined;
+    const smutsar = (['slakta', 'rensa', 'tomma_latrin', 'begrava', 'avliva'] as SIM.Act[]).every(a => { g.smutsH = undefined; handerEfter(g, a, s.now); return g.smutsH !== undefined; });
+    handerEfter(g, 'bada', s.now); const badRen = g.smutsH === undefined;
+    handerEfter(g, 'slakta', s.now); handerEfter(g, 'hugga' as SIM.Act, s.now); const huggaSmutsig = g.smutsH !== undefined;
+    // många likadana stora bett vårdas med ett förband av mossa, med smutsiga eller rena händer, och får läka i sex timmar
+    // (blodet fylls på så att ingen förblöder); andelen som blir infekterade jämförs
+    // vet = vårdaren kan Rena händer (en infektion lär hen det, så kunskapen sätts om före varje sår)
+    const prov = (n: number, vet: boolean, forbered: () => void, plats?: () => void) => {
+      let inf = 0;
+      for (let i = 0; i < n; i++) {
+        g.kunskap = {}; if (vet) SIM.learnK(g, 'renahander', 1, s.now);
+        fyll(q); q.skador = undefined; q.x = x0 + 6; q.y = y0; s.blod = undefined; s.flackar = undefined;
+        plats?.();
+        skada(s, q, 'armV', 'bett', 0.7, 'jakt', '');
+        const w = q.skador![q.skador!.length - 1]!;
+        forbered();
+        setAmount(s, 'mossa', 2);
+        vardGor(s, g, q, w, 'forband');
+        for (let m = 0; m < 6 * 60 && w.inf === undefined; m++) { q.blod = 1; halsaSteg(s, q, 60); }
+        if (w.inf !== undefined) inf++;
+        s.now += 3 * HOUR;
+      }
+      return inf / n;
+    };
+    const N = 300;
+    setAmount(s, 'tval', 0);
+    const slaktat = prov(N, false, () => handerEfter(g, 'slakta', s.now));
+    const rena = prov(N, false, () => { g.smutsH = undefined; });
+    const vetSkoljer = prov(N, true, () => handerEfter(g, 'slakta', s.now));
+    const skoljde = g.smutsH === undefined;
+    // platsen: en toa-hög bredvid, blod från slakten, mot en ren plats (rena händer)
+    const toaHog = prov(N, false, () => { g.smutsH = undefined; }, () => { s.flackar = [{ k: 'toa', i: tileOf(q.x + 1, q.y), n: 1, t: s.now }]; });
+    const slaktBlod = (() => { s.blod = undefined; s.flackar = undefined; blodas(s, x0 + 6.5, y0 + 0.5, 'slakt', 1); const ja = smutsigPlats(s, x0 + 6, y0); s.blod = undefined; blodas(s, x0 + 6.5, y0 + 0.5, 'skada', 1); return ja && !smutsigPlats(s, x0 + 6, y0); })();
+    s.blod = undefined;
+    return [
+      [`den som går på toa har smutsiga händer när det är gjort (${toaSmutsar}), och slakten, fisken, latrinen och den döda kroppen smutsar dem (${smutsar}); badet gör dem rena (${badRen}), att hugga ved inte (${huggaSmutsig})`, toaSmutsar && smutsar && badRen && huggaSmutsig],
+      [`ett bett som vårdas av en som just slaktat blir oftare infekterat (${(slaktat * 100).toFixed(0)} %) än med rena händer (${(rena * 100).toFixed(0)} %)`, slaktat > rena * 1.4],
+      [`den som kan Rena händer sköljer dem innan hen vårdar (${skoljde}): efter slakten ${(vetSkoljer * 100).toFixed(0)} %, inte fler än med smutsiga händer`, skoljde && vetSkoljer < slaktat],
+      [`ett bett som fås och vårdas bredvid en toa-hög blir oftare infekterat (${(toaHog * 100).toFixed(0)} %) än på en ren plats (${(rena * 100).toFixed(0)} %)`, toaHog > rena * 1.4],
+      [`blod från slakten smutsar platsen, den skadades eget blod inte (${slaktBlod})`, slaktBlod],
+      [`smutsen dubblar risken (platsen ${HALSA.infSmuts}, händerna ${HALSA.smutsHand})`, HALSA.infSmuts === 2 && HALSA.smutsHand === 2],
+    ];
+  },
+};

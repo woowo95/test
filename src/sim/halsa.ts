@@ -64,7 +64,7 @@ import { tingOf } from './agande';
 import { SAKER } from './saker';
 import { forlossBradska } from './forlossning';
 import { LARMROLL, hotKrok, nyttILarmet, tryggast, vagMedHot } from './roller';
-import { toaNara } from './smuts';
+import { smutsigPlats } from './smuts';
 import { kn, learnK } from './kunskap';
 import { fangeMal } from './rovare'; // fången bärs till fängelset (steg 11.12.6)
 
@@ -110,9 +110,10 @@ export const HALSA = balans('halsa', {
   mossaRemsaTim: 24, // ... som blir gammalt efter så här många timmar i stället för bytaTim
   avsnoraTim: 2, // en avsnörning som sitter längre än så här många timmar skadar delen för alltid (steg 9.5.15)
   infTim: 72, // timmar för en infektion som inte rengörs att växa från ingenting till döden: ungefär tre dygn (steg 9.5.24)
-  // infektionens risk och stadier (steg 9.5.24): smutsen på marken gör risken infSmuts gånger större där toa-smutsen ligger, ett
-  // rengjort sår har risken infRen; stadierna är rodnad (under feber), feber och kallbrand (från kallbrand)
-  infSmuts: 2, infRen: 0.3, feber: 0.25,
+  // infektionens risk och stadier (steg 9.5.24): ett sår som fåtts eller vårdats på en smutsig plats (smutsigPlats i smuts.ts) har
+  // infSmuts gånger risken, och ett som vårdats med smutsiga händer smutsHand gånger (steg 16.3.104); ett rengjort sår har risken
+  // infRen; stadierna är rodnad (under feber), feber och kallbrand (från kallbrand)
+  infSmuts: 2, smutsHand: 2, infRen: 0.3, feber: 0.25,
   // vården mot infektion (steg 9.5.25): ett förband äldre än bytaTim timmar ger gammaltForband gånger risken; den som kan Rena händer
   // ger renaHander gånger risken på de sår hen vårdat; sköljt med kokt vatten håller såret sig rent kokt gånger längre och med vanligt
   // vatten vatten gånger, med sprit sprit gånger (steg 10.7.27), utan vatten torrt gånger; vila i värme gör att infektionen växer vilaInf så fort; amputationen ger en
@@ -230,7 +231,7 @@ const SKADA: Record<SkadaTyp, SkadaDef> = SKADOR;
 // en skada: del, typ, grad (0–1, sjunker när den läker) och blödningen kvar (1 = som nyss, 0 = levrad).
 // f = ett förband av mossa ligger på, inf = infektionen (0–1; vid 1 dör man), ren = rengjord till den tiden (steg 2.5.2)
 export interface Men { d: Kroppsdel; fel: number; ont: number }
-export interface Skada { fg?: 1; /* förbandet är gammalt och håller inte längre (steg 15.1.102, satt av halsaSteg) */ tr?: number; /* den som trycker på såret (steg 15.1.101) */ n?: number; /* bisticken: antalet stick på delen (steg 10.10.22) */ fT?: number; rh?: 1 | 2; /* rena händer, 2 = tvättade med tvål (steg 12.4.12) */ vardare?: number; d: Kroppsdel; k: SkadaTyp; g: number; b: number; g0?: number; f?: 1 | 2 | 3; inf?: number; ren?: number; fast?: 1; salva?: number; av?: number; sydd?: 1; drog?: number; infNotis?: number; oppet?: 1; satt?: 1; snett?: 1; t0?: number; spala?: 1; gled?: 1 /* benet gled utan spjäla (steg B.36) */; smuts?: 1 /* vapnet eller käften var blodig (steg 15.1.105) */; mot?: number; r?: number /* motståndet mot infektionen och infektionens takt (steg 15.1.106) */; o?: Dodsorsak /* dödsorsaken: det som gav såret (steg 15.1.108) */; a?: Act; ar?: number /* olyckan: det hen gjorde när den hände och uppgiftens ref (steg 15.2.3) */; l?: string /* olyckan kom av läget, en rad i OLYCKOR_LAGE (steg 16.1.65) */ } // benbrottet: öppet, satt (9.5.28) eller snett läkt (steg 9.5.27) // drog = vapnet drogs ut och såret blöder mer till den tiden (steg 9.5.21) // f: 1 mossa, 2 en remsa (steg 9.5.15); av = avsnört sedan den tiden, sydd = såret är sytt // salva = läkesalvan på såret, med salvans kvalitet (steg 9.5.10) // fast = ett spjut sitter kvar i såret (steg 3.7.7)
+export interface Skada { pl?: 1; /* såret fick man eller vårdades på en smutsig plats (steg 16.3.104) */ sh?: 1; /* vårdat med smutsiga händer (steg 16.3.104) */ fg?: 1; /* förbandet är gammalt och håller inte längre (steg 15.1.102, satt av halsaSteg) */ tr?: number; /* den som trycker på såret (steg 15.1.101) */ n?: number; /* bisticken: antalet stick på delen (steg 10.10.22) */ fT?: number; rh?: 1 | 2; /* rena händer, 2 = tvättade med tvål (steg 12.4.12) */ vardare?: number; d: Kroppsdel; k: SkadaTyp; g: number; b: number; g0?: number; f?: 1 | 2 | 3; inf?: number; ren?: number; fast?: 1; salva?: number; av?: number; sydd?: 1; drog?: number; infNotis?: number; oppet?: 1; satt?: 1; snett?: 1; t0?: number; spala?: 1; gled?: 1 /* benet gled utan spjäla (steg B.36) */; smuts?: 1 /* vapnet eller käften var blodig (steg 15.1.105) */; mot?: number; r?: number /* motståndet mot infektionen och infektionens takt (steg 15.1.106) */; o?: Dodsorsak /* dödsorsaken: det som gav såret (steg 15.1.108) */; a?: Act; ar?: number /* olyckan: det hen gjorde när den hände och uppgiftens ref (steg 15.2.3) */; l?: string /* olyckan kom av läget, en rad i OLYCKOR_LAGE (steg 16.1.65) */ } // benbrottet: öppet, satt (9.5.28) eller snett läkt (steg 9.5.27) // drog = vapnet drogs ut och såret blöder mer till den tiden (steg 9.5.21) // f: 1 mossa, 2 en remsa (steg 9.5.15); av = avsnört sedan den tiden, sydd = såret är sytt // salva = läkesalvan på såret, med salvans kvalitet (steg 9.5.10) // fast = ett spjut sitter kvar i såret (steg 3.7.7)
 const oppet = (w: Skada) => SKADA[w.k].blod > 0; // ett öppet sår (inte ett benbrott)
 export const harOppnaSar = (p: Person) => (p.skador ?? []).some(oppet); // näringen går åt till läkningen (steg 15.1.209)
 
@@ -506,11 +507,14 @@ export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number,
   if (p.saknas?.includes(d)) d = (DEL[d].under as Kroppsdel | undefined) ?? 'bal'; // delen finns inte längre
   // en skråma där det redan finns ett likadant öppet sår gör det såret värre, och det blöder igen (steg B.10)
   p.skador ??= [];
+  const smutsig = p.ute === undefined && smutsigPlats(s, p.x, p.y); // platsen där såret fås, före blodet det själv ger (steg 16.3.104)
+  const n0 = p.skador.length;
   const gammalt = g < HALSA.skrama && k !== 'benbrott' && k !== 'bistick' ? p.skador.find(w => w.d === d && w.k === k && !w.f && w.inf === undefined && !w.fast && w.av === undefined) : undefined;
   if (gammalt) { const var0 = arStort(gammalt); gammalt.g = Math.min(1, gammalt.g + g); gammalt.g0 = Math.max(gammalt.g0 ?? 0, gammalt.g); gammalt.o = dod; delete gammalt.a; delete gammalt.ar; delete gammalt.l; Object.assign(gammalt, olyckaAkt(p, kalla)); if (SKADA[k].blod > 0) gammalt.b = 1; if (!var0 && arStort(gammalt)) count(s, 'storaSar'); } // såret som blev värre får den nya orsaken (steg 15.1.108)
   else { p.skador.push({ d, k, g, b: SKADA[k].blod > 0 ? 1 : 0, g0: g, o: dod, ...(k === 'benbrott' ? { t0: s.now } : {}), ...olyckaAkt(p, kalla) }); if (g >= HALSA.storSar && SKADA[k].blod > 0) count(s, 'storaSar'); } // byn minns att den haft ett stort sår: nålens förrådsmål (steg 15.1.195)
   // ett öppet benbrott är ett stort sår dessutom (steg 9.5.27)
   if (k === 'benbrott' && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.oppetBrott) { p.skador[p.skador.length - 1].oppet = 1; p.skador.push({ d, k: 'skarsar', g: Math.max(HALSA.storSar, g), b: 1, g0: Math.max(HALSA.storSar, g), o: dod, ...olyckaAkt(p, kalla) }); count(s, 'storaSar'); } // såret är stort också efter steg 15.1.195, som läser g0
+  if (smutsig) for (const w of gammalt ? [gammalt] : p.skador.slice(n0)) w.pl = 1;
   uppdateraSinnen(p);
   if (SKADA[k].blod > 0 && g >= HALSA.vardFel) { p.ropT = s.now; nyttILarmet(s); } // den skadade ropar på hjälp (steg 9.5.16), och rollerna vid larmet väljs om (steg 9.5.19)
   if (!iStrid && (k === 'skarsar' || k === 'bett') && DEL[d].ute && g >= HALSA.forloraGrad && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.forloraChans) forlora(s, p, d, k === 'bett' ? 'bets av' : 'höggs av');
@@ -689,7 +693,7 @@ const infOppet = (w: Skada) => oppet(w) && !w.sydd && (w.b > 0 || w.av !== undef
 // ett öppet sår kan bli infekterat, mer ju större det är, mindre för den som vilar och mer om vapnet var blodigt (steg 15.1.105); infektionen växer tills den rengörs, och från kallbranden hjälper inte det
 function infSteg(s: State, p: Person, w: Skada, h: number, dtSec: number) {
   if (w.inf === undefined) {
-    if (!infOppet(w) || !chance(s, HALSA.infRisk * (SKADA[w.k].inf ?? 1) * (0.5 + w.g) * (vilaLak(s, p) > 1 ? HALSA.vilaRisk : 1) * (w.smuts ? HALSA.blodigt : 1) * (1 + HALSA.infSmuts * toaNara(s, tileOf(p.x, p.y))) * ((w.ren ?? 0) > s.now ? HALSA.infRen : 1) * forbandRisk(w.f) * (forbandGammalt(s, w) ? HALSA.gammaltForband : 1) * (w.rh === 2 ? HALSA.tval : w.rh ? HALSA.renaHander : 1) * (w.fast ? HALSA.fastInf : 1) * (1 - SALVA.skydd * salvaVerkan(w)) / HOUR_S, dtSec, 'halsa', p)) return; // ett gammalt förband och rena händer (steg 9.5.25) // sårslaget, smutsen, rengöringen och förbandet (steg 9.5.24); läkesalvan sänker risken (steg 9.5.10)
+    if (!infOppet(w) || !chance(s, HALSA.infRisk * (SKADA[w.k].inf ?? 1) * (0.5 + w.g) * (vilaLak(s, p) > 1 ? HALSA.vilaRisk : 1) * (w.smuts ? HALSA.blodigt : 1) * (w.pl ? HALSA.infSmuts : 1) * (w.sh ? HALSA.smutsHand : 1) * ((w.ren ?? 0) > s.now ? HALSA.infRen : 1) * forbandRisk(w.f) * (forbandGammalt(s, w) ? HALSA.gammaltForband : 1) * (w.rh === 2 ? HALSA.tval : w.rh ? HALSA.renaHander : 1) * (w.fast ? HALSA.fastInf : 1) * (1 - SALVA.skydd * salvaVerkan(w)) / HOUR_S, dtSec, 'halsa', p)) return; // ett gammalt förband och rena händer (steg 9.5.25) // sårslaget, smutsen, rengöringen och förbandet (steg 9.5.24); läkesalvan sänker risken (steg 9.5.10)
     w.inf = 0; w.mot = 0; w.r = 1 - SJUK.spann + 2 * SJUK.spann * rnd(s, 'halsa', p); count(s, 'infektioner'); count(s, 'infektioner_' + w.k); // infektionens egen takt (steg 15.1.106), per sårslag (steg 15.1.135)
     const v = w.vardare !== undefined ? byId(s, w.vardare) : undefined; // den som vårdade såret förstår att händerna och redskapen inte var rena (steg 9.5.25)
     if (v && alive(v) && kn(v, 'renahander') < 1) { learnK(v, 'renahander', HALSA.renaLar, s.now); count(s, 'renaHanderLart'); }
@@ -777,7 +781,7 @@ export const VARD: Record<string, VardDef> = {
   // tvålen mot smittan (steg 13.5.3): den som kan Smittan tvättar sig med 1 tvål när någon i huset smittar (smittaTimme i
   // sjukdom.ts) och efter att ha vårdat en sjuk (vardatSjuk, steg 13.10.18), och smittar och smittas sedan hälften så lätt i ett dygn
   tvatta: { namn: 'Tvätta sig med tvål', text: 'Tvättar sig med tvål efter att ha varit i samma hus som en som smittar, eller vårdat hen', krav: (s, q, _w, g) => g === q && kn(q, 'smitta') >= 0.5 && (q.smittNara ?? -Infinity) > s.now - HALSA.tvalTim * HOUR && !((q.tval ?? -Infinity) > s.now), material: { tval: 1 }, tid: 1, risk: 0, bradska: 1, hel: true, gor: (s, g) => {
-    ta(s, g, 'tval', 1); g.tval = s.now + HALSA.tvalTim * HOUR; count(s, 'tvalSmitta');
+    ta(s, g, 'tval', 1); g.tval = s.now + HALSA.tvalTim * HOUR; g.smutsH = undefined; count(s, 'tvalSmitta'); // händerna blir rena (steg 16.3.104)
     if (forstaGang(s, 'tvalSmittaForsta')) log(s, `${g.name} tvättade sig med tvål efter att ha varit hos de sjuka, så att smittan inte skulle fastna.`, 'world', [g.id]);
   } },
   // örtteet (steg 9.5.8, 10.2.34 och 13.8.1): den som är sjuk eller har ett infekterat sår och är hemma dricker te (teKrok sätts i
@@ -792,6 +796,7 @@ function amputera(s: State, g: Person, q: Person, w: Skada, fel: number) { const
 // (HALSA.lakeRisk), och då görs radens fel i stället. Materialet går åt ändå
 export function vardGor(s: State, g: Person, q: Person, w: Skada, k: string) {
   const v = VARD[k];
+  if (w && !v.hel) vardSmuts(s, g, q, w);
   if (v.fel && v.risk > 0 && rnd(s, 'halsa', g) < v.risk * Math.max(0, 1 - g.skill.lakekonst / HALSA.lakeRisk)) { v.fel(s, g, q, w); count(s, 'vardFel_' + k); return; }
   v.gor(s, g, q, w);
 }
@@ -830,6 +835,20 @@ const vardNyckel = (q: Person, x: { k: string; w?: Skada }) => `${x.k}:${x.w ? (
 function vardTur(s: State, q: Person, g: Person, t: Task) { return vardNasta(s, q, g).find(x => x.k !== 'skolja' && !t.vg?.includes(vardNyckel(q, x))); }
 // g har vårdat eller burit mat och vatten till q: smittar q och syns det, vill den som kan Smittan tvätta sig (steg 13.10.18)
 export function vardatSjuk(s: State, g: Person, q: Person) { if (q !== g && q.sjuk && q.sjuk.st !== undefined && SJUKDOMAR[q.sjuk.k].smitta > 0) g.smittNara = s.now; }
+// smutsen i vården (steg 9.5.24, 16.3.104): den som kan Rena händer sköljer dem innan hen vårdar; den som vårdar med smutsiga
+// händer (Person.smutsH) smutsar såret, och vårdas det på en smutsig plats (smutsigPlats i smuts.ts) blir det smutsigt av platsen
+function vardSmuts(s: State, g: Person, q: Person, w: Skada) {
+  if (g.smutsH !== undefined && kn(g, 'renahander') >= 0.5) { g.smutsH = undefined; count(s, 'handerSkoljda'); }
+  if (g.smutsH !== undefined) { w.sh = 1; count(s, 'smutsigaHanderVard'); }
+  if (q.ute === undefined && smutsigPlats(s, q.x, q.y)) w.pl = 1;
+}
+// händerna efter en handling (taskStep i steg.ts, steg 16.3.104): den som slaktat, rensat fisk, tömt latrinen, gått på toa eller
+// tagit i en död kropp (smutsar i ACTS) har smutsiga händer tills hen badat (tvattar) eller sköljt dem
+export function handerEfter(p: Person, act: Act, now: number) {
+  const d = ACTS[act];
+  if (d.smutsar) p.smutsH = now;
+  else if (d.tvattar) p.smutsH = undefined;
+}
 // vem som vårdat såret, och om hen kan Rena händer (steg 9.5.25)
 // den som kan Rena händer tvättar dem med en tvål om byn har någon (steg 12.4.12): rh = 2, och såret blir mer sällan infekterat
 function vardadAv(s: State, w: Skada, g: Person) {
