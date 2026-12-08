@@ -211,7 +211,8 @@ function snoSmalt(s: State, t: Ting) {
   t.inne = { v: 'vatten', n: t.inne.n, t: s.now };
   return true;
 }
-import { TORST, dryckKrok as torstDryck } from './torst';
+import { TORST, dryckKrok as torstDryck, karKrok } from './torst';
+karKrok.rymmer = karRymmer; // kärlet vattnet hämtas i till recepten fylls upp till det det rymmer (steg 16.3.100)
 import { nagonEld } from './eld';
 import { mattnad, naringOf } from './naring';
 // vinet och ölet för berusningen (rus.ts, steg 9.6.14)

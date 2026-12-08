@@ -8,7 +8,7 @@ import { PIX } from '../../ikoner';
 import { titta } from '../textkoll';
 import { TEKNIK } from '../../sim/teknik';
 import { LAGAR, straffNu, straffSteg } from '../../sim/lagar';
-import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, ritualMed, styreTimme, kyrkansTimme } from './hjalp';
+import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, ritualMed, styreTimme, kyrkansTimme, medVatten } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
@@ -3305,7 +3305,7 @@ SCENARIER.matbud = {
     const svalt = SIM.farorNu(s).svalt, m2 = SIM.takeFood(s, 1, p).per; for (const k in m2) SIM.matBrutet(s, p, k);
     const at = svalt && (m2.abborre ?? 0) > 0 && (p.skuld ?? 0) > skuld0;
     // kocken: den troende lagar inte fisken
-    setFood(s, 0); SIM.setAmount(s, 'abborre', 20); SIM.setAmount(s, 'rotter', 20); SIM.setAmount(s, 'bar', 20);
+    setFood(s, 0); SIM.setAmount(s, 'abborre', 20); SIM.setAmount(s, 'rotter', 20); SIM.setAmount(s, 'bar', 20); medVatten(s); // soppan och grytan kokas i vatten (steg 16.3.100)
     const annat = SIM.kokRecept(s, p), ickeTroende = SIM.kokRecept(s, q);
     const kock = ickeTroende?.hh === 'fisk' && !!annat && annat.hh !== 'fisk' && ![annat.huvud, annat.andra, annat.smak].includes('abborre');
     // högtiden: budets ingrediens först

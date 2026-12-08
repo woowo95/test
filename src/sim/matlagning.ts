@@ -363,19 +363,23 @@ const smakAv = (s: State, ok: (k: string) => boolean, tar: (k: string) => number
 // råvarorna som går i krukan som huvud eller andra råvara: de med grupper, utom smaken och det som har ejKruka på sin rad
 // (det redan grillade och det som först ska slaktas, steg 16.3.98)
 const iKrukan = (k: string) => !!INGREDIENSER[k] && !INGREDIENSER[k].ejKruka && !arSmak(k);
-export interface KokRecept { id: string; huvud: string; andra: string; smak?: string; kat: Kategori; niva: Maltidsniva; hh: RattHuvud; satser: number } // satser = så många satser som går i kärlet (järngrytan två, steg 12.5.5)
+export interface KokRecept { id: string; huvud: string; andra: string; smak?: string; kat: Kategori; niva: Maltidsniva; hh: RattHuvud; satser: number; vatten: number } // satser = så många satser som går i kärlet (järngrytan två, steg 12.5.5); vatten = det rätten kokas i, ur byns behållare (steg 16.3.100)
 // det som kan kokas nu, av det p kan ta (eller byn har): huvudingrediensen med högst poäng (ravaraPoang, steg 10.2.37), en
 // råvara ur en annan grupp (helst stärkelse), och smaken om den finns. I ett kärl som tar flera satser (järngrytan, steg 12.5.5)
 // kokas så många satser som råvarorna räcker till
 // den av råvarorna vars huvud (INGREDIENSER) kommer först i RATT_HUVUD_LIST (kött, fisk, säd, rot, svamp, bär): den rätten heter efter
 const huvudPlats = (k: string) => { const i = (RATT_HUVUD_LIST as string[]).indexOf(INGREDIENSER[k]?.huvud ?? ''); return i < 0 ? Infinity : i; };
 const rattHuvudForst = (ks: string[]) => ks.reduce((a, b) => huvudPlats(b) < huvudPlats(a) ? b : a);
-export function kokRecept(s: State, p?: Person): KokRecept | undefined {
+// Soppan och grytan kokas i vatten ur en behållare (KATEGORIER.vatten, steg 16.3.100): utan så mycket vatten i byn kokas den rätten
+// inte (utanVatten: det som skulle kokas om vattnet fanns, så att vattnet hämtas, receptVattenKrok nedan)
+export function kokRecept(s: State, p?: Person, utanVatten = false): KokRecept | undefined {
   const t = ledigKruka(s);
-  for (let m = t ? KOKKARL[t.k].satser : 1; m >= 1; m--) { const r = kokReceptAv(s, p, m); if (r) return r; }
+  for (let m = t ? KOKKARL[t.k].satser : 1; m >= 1; m--) { const r = kokReceptAv(s, p, m, utanVatten); if (r) return r; }
   return undefined;
 }
-function kokReceptAv(s: State, p: Person | undefined, m: number): KokRecept | undefined {
+// vattnet en sats av kategorin kokas i (KATEGORIER, steg 16.3.100)
+export const kokVatten = (kat: Kategori) => (KATEGORIER[kat] as { vatten?: number }).vatten ?? 0;
+function kokReceptAv(s: State, p: Person | undefined, m: number, utanVatten: boolean): KokRecept | undefined {
   const tar = (k: string) => (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k), har = (k: string, n: number) => tar(k) >= n * m;
   const fri = (k: string) => !(p && matAvstar(s, p, k)); // den troende kocken lagar inte med något tron förbjuder, vilken råvara det än är (steg 10.3.16)
   const huvuden = Object.keys(INGREDIENSER).filter(k => INGREDIENSER[k].huvud && iKrukan(k) && har(k, RATT.huvud) && fri(k) && (RATT_HUVUD_LIST as string[]).includes(INGREDIENSER[k].huvud!))
@@ -391,9 +395,11 @@ function kokReceptAv(s: State, p: Person | undefined, m: number): KokRecept | un
     const grupper = new Set([...g0, ...grupperAv(andra), ...(smak ? grupperAv(smak) : [])]), niva = nivaAvGrupper(grupper);
     if (niva !== 'lagad' && niva !== 'fin') continue;
     const kats = RATT_HUVUD[hh].kat as Kategori[], kat = grupperAv(andra).includes('starkelse') ? kats[0] : kats[kats.length - 1];
+    const vatten = kokVatten(kat) * m;
+    if (vatten > 0 && !utanVatten && !harReceptVatten(s, vatten)) continue;
     // rättens hållbarhet är medelvärdet av ingrediensernas (steg 9.6.7): med torkad råvara håller den länge
     const haller = hallerMedel([[huvud, RATT.huvud], [andra, RATT.andra], ...(smak ? [[smak, RATT.smak] as [string, number]] : [])]);
-    return { id: rattId(hh, kat, niva, haller), huvud, andra, smak, kat, niva, hh, satser: m };
+    return { id: rattId(hh, kat, niva, haller), huvud, andra, smak, kat, niva, hh, satser: m, vatten };
   }
   return undefined;
 }
@@ -426,7 +432,8 @@ export const saltVill = (s: State, blir: 'saltfisk' | 'saltkott') => { const ra 
 const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
 // p kan laga mat: kan krukan, elden brinner, en ledig kruka, något att koka, byn har för få rätter och ingen annan lagar mat
-export const kanKoka = (s: State, p: Person) => knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s) && ratterBehovs(s) && enTill(s, 'koka_mat', p) && !!kokRecept(s, p);
+// (utanVatten: skulle laga mat om vattnet fanns, steg 16.3.100)
+export const kanKoka = (s: State, p: Person, utanVatten = false) => knows(p, 'kruka') && eldForst(s, p, 'koka_mat').ok && !!ledigKruka(s) && ratterBehovs(s) && enTill(s, 'koka_mat', p) && !!kokRecept(s, p, utanVatten);
 // arbetena vid elden (ELDARBETEN i eld.ts): grillen står vid lägerelden, och krukan står i den närmaste elden som brinner tills
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: s => grillTid(s) / HOUR };
@@ -437,6 +444,7 @@ export const gropKvar = (s: State) => Math.max(0, festKrok.om(s) - KATEGORIER.gr
 export function kokaKlar(s: State, p: Person) {
   const r = kokRecept(s, p), t = ledigKruka(s), f = ELDARBETEN.koka_mat!.eld(s, p); // elden arbetet valde (steg 16.3.99)
   if (!r || !t || !f?.lit) return;
+  if (r.vatten > 0) taReceptVatten(s, r.vatten); // soppan och grytan: vattnet ur behållaren, som blir kvar tom (steg 16.3.100)
   const ag: Record<string, number> = {};
   for (const [k, n] of [[r.huvud, RATT.huvud], [r.andra, RATT.andra], ...(r.smak ? [[r.smak, RATT.smak]] : [])] as [string, number][]) addDel(ag, takeMaterial(s, p, k, n * r.satser), 1);
   const alla = RATT.portioner * r.satser; // järngrytan ger dubbelt (steg 12.5.5)
@@ -559,7 +567,7 @@ export function stepBak(s: State) {
     t.deg = undefined;
   }
 }
-import { harReceptVatten, taReceptVatten } from './agande';
+import { RECEPTVATTEN, harReceptVatten, taReceptVatten } from './agande';
 
 // ---------- festmåltiden i kokgropen (steg 10.7.28, Mat, matlagning och dryck: Festmåltiden) ----------
 // Kokgropen är en station ute med heta stenar. Inför en högtid med gille eller ett bröllop (festKrok.vantar, kult.ts) laddar en kock
@@ -676,4 +684,6 @@ import { TILLAGNING, rattInfo, smakSak } from './ratter';
 
 // vattnet till bakningen (steg 15.1.214)
 import { receptVattenKrok } from './torst';
-receptVattenKrok.vill.push((s, p) => kanBaka(s, p, true));
+receptVattenKrok.vill.push((s, p) => kanBaka(s, p, true) ? RECEPTVATTEN : 0);
+// soppan och grytan (steg 16.3.100): vattnet till det som skulle kokas om vattnet fanns
+receptVattenKrok.vill.push((s, p) => kanKoka(s, p, true) ? kokRecept(s, p, true)?.vatten ?? 0 : 0);

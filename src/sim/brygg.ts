@@ -17,7 +17,7 @@ import { Station, isKlar, stationerOf } from './stationer';
 import { DAY, HOUR, MIN, Person, State } from './typer';
 import { temperature } from './vader';
 import { getable, takeMaterial } from './behov';
-import { harReceptVatten, taReceptVatten } from './agande';
+import { RECEPTVATTEN, harReceptVatten, taReceptVatten } from './agande';
 import { VATSKOR, fyllVatska, karRymmer, ledigFor, taVatska, vatskaAv, VatskaId } from './vatskor';
 import { knows } from './teknik';
 import { olTillKyrkan } from './kyrka';
@@ -203,4 +203,4 @@ import { TILLVERKA } from './tillverka';
 
 // vattnet till bryggningen (steg 15.1.214): karet hämtar vatten när en sats med vatten skulle bryggas om vattnet fanns
 import { receptVattenKrok } from './torst';
-receptVattenKrok.vill.push((s, p) => { const b = bryggVal(s, p, { utanVatten: true }); return b?.act === 'brygga' && !!BRYGD[b.v].vatten; });
+receptVattenKrok.vill.push((s, p) => { const b = bryggVal(s, p, { utanVatten: true }); return b?.act === 'brygga' && !!BRYGD[b.v].vatten ? RECEPTVATTEN : 0; });

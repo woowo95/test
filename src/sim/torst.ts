@@ -37,7 +37,7 @@ import { Act, GRANNAR4, H, HOUR_S, Person, State, T, Task, W, inMap } from './ty
 import { balans } from './balans';
 import { hemma, kanGa, kroppLust, vardatSjuk } from './halsa';
 import { hjalperFange } from './fangelse';
-import { fylldSack, freeTools, toolsOf } from './agande';
+import { RECEPTVATTEN, Ting, freeTools, ledigtSom, toolsOf, vattenIByn } from './agande';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { tillverkVill } from './forradsmal';
 import { amountOf } from './lager';
@@ -274,16 +274,30 @@ const torrtFalt = (s: State, p: Person) => faltOf(s).find(f => (f.agare === p.id
 // örtköket behöver vatten (steg 7.6.6): ingen säck står fylld, ingen fyller en, och byn vill ha något som kokas med vatten och som
 // någon kan göra. ref = FYLL i uppgiften: säcken fylls och blir stående fylld
 const FYLL = 0;
-// de andra recepten som tar vatten (steg 15.1.214): bryggningen, bakningen och färgningen svarar ja när de skulle göras om vattnet
-// fanns. Varje fil lägger sin fråga här, så att vattnet hämtas till alla recept som tar vatten
-export const receptVattenKrok: { vill: ((s: State, p: Person) => boolean)[] } = { vill: [] };
-const villFylla = (s: State, p: Person) => !fylldSack(s) && enTillDar(s, 'vatten', p, t => !t.falt && !t.ho && t.ref === FYLL, -1) && (TILLVERKA_LIST.some(k => {
+// de andra recepten som tar vatten (steg 15.1.214): bryggningen, bakningen, färgningen och kokningen svarar med vattnet de skulle
+// ta om det fanns (0 = inget). Varje fil lägger sin fråga här, så att vattnet hämtas till alla recept som tar vatten, tills byns
+// behållare har så mycket som receptet som tar mest behöver (soppan tar mer än en säck, steg 16.3.100)
+export const receptVattenKrok: { vill: ((s: State, p: Person) => number)[] } = { vill: [] };
+const tillverkVatten = (s: State, p: Person) => TILLVERKA_LIST.some(k => {
   const d = TILLVERKA[k];
   return d.vatten && amountOf(s, d.ger) < tillverkVill(s, d) && kanGoras(s, d.act) && living(s).some(q => knows(q, d.tek)) && Object.entries(d.av).every(([m, n]) => getable(s, p, m) >= n);
-}) || receptVattenKrok.vill.some(f => f(s, p)));
+}) ? RECEPTVATTEN : 0;
+// kärlen vatten bärs i, det som tas först först (vattenKarl nedan), och om ett kärl har plats för mer (vatten i det, eller tomt)
+const FYLLKARL = ['vattensack', 'lerkruka_mellan'];
+// så mycket ett kärl rymmer (karRymmer, satt i vatskor.ts, som läses efter den här filen)
+export const karKrok = { rymmer: (_t: Ting) => 1 };
+const karRymmer = (t: Ting) => karKrok.rymmer(t);
+const harPlats = (t: Ting) => !t.inne || t.inne.v === 'vatten' && t.inne.n < karRymmer(t);
+const fyllKarl = (s: State, p: Person) => FYLLKARL.find(k => ledigtSom(s, p, k, harPlats));
+const villFylla = (s: State, p: Person) => {
+  if (!enTillDar(s, 'vatten', p, t => !t.falt && !t.ho && t.ref === FYLL, -1) || !fyllKarl(s, p)) return false;
+  const har = vattenIByn(s);
+  if (har < RECEPTVATTEN && tillverkVatten(s, p) > har) return true;
+  return receptVattenKrok.vill.some(f => f(s, p) > har);
+};
 // det som väljs (val.ts): den närmaste som behöver vatten och som ingen annan redan hämtar åt, och vattnet att fylla säcken vid
 // det kärl p bär vatten i (steg 9.4.12): vattensäcken, eller annars en mellanstor lerkruka som i säcken
-export const vattenKarl = (s: State, p: Person) => freeTools(s, p, 'vattensack') >= 1 ? 'vattensack' : freeTools(s, p, 'lerkruka_mellan') >= 1 ? 'lerkruka_mellan' : undefined;
+export const vattenKarl = (s: State, p: Person) => FYLLKARL.find(k => freeTools(s, p, k) >= 1);
 // spädbarnet vars mor är nära dricker av henne och behöver inget vatten (smabarnDricker)
 const ammas = (s: State, q: Person) => { const m = q.mother !== undefined ? byId(s, q.mother) : undefined; return !!m && paKartan(m) && Math.hypot(m.x - q.x, m.y - q.y) <= TORST.ammaNara; };
 // slag: 'torst' är vattnet åt den som inte kan gå (Nöd, nivå 2), 'odla' fältet och örtköket (Försörjning, steg 13.8.3); sc är poängen
@@ -307,7 +321,7 @@ export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst')
   // vem eller vad som får vattnet väljs med poäng (steg 10.2.37): den törstige efter hur törstig hen är, fältet efter hur torrt
   // det är och örtköket med ett fast tal; utan säck eller kruka bärs vattnet bara åt en törstig
   // fältet och örtköket brådskar inte: den som är skadad eller sjuk vill dem mindre, och den som hellre vilar inte alls (steg 12.1.46)
-  const odla = slag === 'odla', ft = odla && karl ? torrtFalt(s, p) : undefined, kk = odla && !!karl && villFylla(s, p), kl = kroppLust(p, s.now);
+  const odla = slag === 'odla', ft = odla && karl ? torrtFalt(s, p) : undefined, kk = odla && villFylla(s, p), kl = kroppLust(p, s.now);
   const vp = best ? TORST.hamtaTorst * (1 - best.torst) : 0, vf = ft ? TORST.hamtaFalt * faltTorrt(s, p, ft) * kl : 0, vk = kk ? TORST.hamtaKok * kl : 0;
   if (best && vp < Math.max(vf, vk)) best = undefined;
   const f = !best && ft && vf > 0 && vf >= vk ? ft : undefined, kok = !best && !f && vk > 0;
@@ -316,7 +330,7 @@ export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst')
   const sp = !spot && best && !naVattnet(s, p) ? snoPlats(s, p) : undefined;
   if (!spot) return sp ? { spot: sp, ref: best!.id, why: `Tar snö i händerna åt ${best!.name}`, sno: true, sc: vp } : undefined;
   const i = karl === 'vattensack' ? 'säcken' : karl ? 'krukan' : 'händerna';
-  if (kok) return { spot, ref: FYLL, why: `Fyller ${karl === 'vattensack' ? 'vattensäcken' : 'en lerkruka'} till örtköket`, karl, sc: vk };
+  if (kok) { const fk = fyllKarl(s, p); return { spot, ref: FYLL, why: `Fyller ${fk === 'vattensack' ? 'vattensäcken' : 'en lerkruka'} till örtköket`, karl: fk, sc: vk }; }
   return best ? { spot, ref: best.id, why: `Hämtar vatten i ${i} åt ${best.name}`, karl, sc: vp } : { spot, ref: f!.id, why: 'Hämtar vatten till sitt fält', falt: true, karl, sc: vf };
 }
 // säcken är fylld (KLAR i steg.ts): bär den till den törstige, eller låt den stå fylld till örtköket (FYLL). Utan säck i handen blir det inget
@@ -327,8 +341,10 @@ export const hoKrok = { fylld: (_s: State, _p: Person, _t: Task) => undefined as
 export function vattenFylld(s: State, p: Person, t: Task) {
   if (t.ho) { hoKrok.fylld(s, p, t); return; } // till vattenhon (djurtorst.ts, steg 10.10.31)
   if (t.ref === FYLL && !t.falt) { // till örtköket: säcken står fylld tills någon kokar med den
-    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id) ?? toolsOf(s, karl).find(q => !q.inne || q.inne.v === 'vatten'); // aldrig ett kärl med något annat i
-    if (t.tool && k) { k.inne = { v: 'vatten', n: 1 }; wearUsed(s, p, 1); count(s, 'sack fylld'); } // vattnet i säcken eller krukan (steg 9.4.14)
+    // kärlet i handen, eller annars ett med plats; aldrig ett kärl med något annat i. Vattnet läggs till det som redan finns i
+    // kärlet, upp till det kärlet rymmer (steg 16.3.100)
+    const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id && harPlats(q)) ?? toolsOf(s, karl).find(harPlats);
+    if (t.tool && k) { k.inne = { v: 'vatten', n: Math.min(karRymmer(k), (k.inne?.n ?? 0) + 1) }; wearUsed(s, p, 1); count(s, 'sack fylld'); } // vattnet i säcken eller krukan (steg 9.4.14)
     return;
   }
   if (t.falt) { const f = faltById(s, t.ref); if (!t.tool || !f) return; const r = faltRutor(f), i = r[Math.floor(r.length / 2)]; t.phase = 'back'; t.tx = i % W + 0.5; t.ty = Math.floor(i / W) + 0.5; t.why = 'Vattnar sitt fält'; return; }

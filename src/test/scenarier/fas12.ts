@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
-import { SCENARIER, klockan, kor, korTills, testBy, styreTimme, medBank, medHus, nyInvanare, setFood, setItems, setMat, tandEld, tandOchFlinta, egenVedDel } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, testBy, styreTimme, medBank, medHus, nyInvanare, setFood, setItems, setMat, tandEld, tandOchFlinta, egenVedDel, medVatten } from './hjalp';
 import { START } from '../kor';
 
 // en by med myr: det första fröet från start vars karta har myr (kartan räknas utan att byn skapas)
@@ -994,7 +994,7 @@ SCENARIER.gryta = {
       const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
       setMat(s, {});
       const ro = n + SIM.utsade(s, 'rolleka');
-      SIM.setAmount(s, 'fisk', 2 * n); SIM.setAmount(s, 'rotter', 2 * n); SIM.setAmount(s, 'rolleka', ro);
+      SIM.setAmount(s, 'fisk', 2 * n); SIM.setAmount(s, 'rotter', 2 * n); SIM.setAmount(s, 'rolleka', ro); medVatten(s); // grytan kokas i vatten (steg 16.3.100)
       p.tek = { ...(p.tek ?? {}), kruka: 1 }; s.fire.lit = true; p.skill.matlagning = SIM.MATLAG.brannFull;
       const kr = SIM.addTool(s, k, p); kr.hos = undefined;
       const r = SIM.kokRecept(s, p);

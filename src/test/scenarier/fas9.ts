@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { rovarGang, medVatska, SCENARIER, kor, klockan, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat } from './hjalp';
+import { rovarGang, medVatska, SCENARIER, kor, klockan, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
 import { falt as faltFlik } from '../../ui/flikar/falt';
 import { setByn, ui } from '../../ui/lage';
 
@@ -816,7 +816,7 @@ SCENARIER.kokning = {
   kor: () => {
     const { kokRecept, kokaKlar, stepKok, kanKoka, TILLAGNING, setAmount, addTool, chooseTask, SAKER, amountOf, rattId } = SIM;
     const s = createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
-    setMat(s, {});
+    setMat(s, {}); medVatten(s); // grytan kokas i vatten (steg 16.3.100)
     const ro = 2 + SIM.utsade(s, 'rolleka'); // (röllekan som sparas till sådden används inte i krukan)
     setAmount(s, 'fisk', 4); setAmount(s, 'rotter', 4); setAmount(s, 'rolleka', ro);
     p.tek = { ...(p.tek ?? {}), kruka: 1 }; s.fire.lit = true; p.skill.matlagning = SIM.MATLAG.brannFull; // en skicklig kock bränner inget (steg 9.6.4)
@@ -922,6 +922,7 @@ SCENARIER.ratthaller = {
   kor: () => {
     const { kokRecept, setAmount, SAKER, hallerMedel } = SIM;
     const s = createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
+    medVatten(s); // grytan kokas i vatten (steg 16.3.100)
     const prov = (k: string) => { setMat(s, {}); setAmount(s, k, 4); setAmount(s, 'rotter', 4); const r = kokRecept(s, p); return r ? { namn: SAKER[r.id]!.namn, haller: SAKER[r.id]!.haller!, medel: hallerMedel([[r.huvud, 2], [r.andra, 2]]) } : undefined; };
     const farsk = prov('fisk'), torr = prov('torrfisk');
     return [
@@ -1191,7 +1192,7 @@ SCENARIER.salt = {
     setAmount(s, 'fisk', 4); setAmount(s, 'salt', 2);
     KLAR_FOR[TILLVERKA.salta_fisk.act]!(s, p, p.task!, 0);
     const saltad = amountOf(s, 'saltfisk'), salt = amountOf(s, 'salt');
-    setAmount(s, 'fisk', 4); setAmount(s, 'rotter', 4); p.tek = { ...(p.tek ?? {}), kruka: 1 };
+    setAmount(s, 'fisk', 4); setAmount(s, 'rotter', 4); p.tek = { ...(p.tek ?? {}), kruka: 1 }; medVatten(s); // grytan kokas i vatten (steg 16.3.100)
     const r = kokRecept(s, p);
     return [
       [`handlarna har saltet med sig (${HANDLARVAROR.some(v => v.k === 'salt') ? 'ja' : 'nej'})`, HANDLARVAROR.some(v => v.k === 'salt')],

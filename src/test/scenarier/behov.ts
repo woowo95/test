@@ -7,7 +7,7 @@ import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
-import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet } from './hjalp';
+import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten } from './hjalp';
 
 SCENARIER.behov = {
   text: 'Behovsstegen: den som behöver något tar sitt eget, sedan byns, ber sedan någon i närheten om det, och stjäl först när hen håller på att dö. Hög empati stjäl aldrig, man stjäl helst av den man inte tycker om, och den bestulne märker det.',
@@ -778,7 +778,7 @@ SCENARIER.poangval = {
     // lika mycket, men fisken håller på att ruttna
     SIM.setAmount(s, 'kott', 12); SIM.pilesOf(s); for (const st of s.stackar!) if (st.k === 'fisk') st.c = 0.3;
     const ruttnar = SIM.grillVara(s)?.ra;
-    SIM.setAmount(s, 'rotter', 6);
+    SIM.setAmount(s, 'rotter', 6); medVatten(s); // grytan kokas i vatten (steg 16.3.100)
     const kok = SIM.kokRecept(s)?.huvud;
     return [
       [`mest kött: köttet grillas (${mestKott})`, mestKott === 'kott'],

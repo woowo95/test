@@ -136,6 +136,8 @@ export const hittaBy = (hogst: number, sedan: number, ai: number, duger: (b: Sta
 };
 // en behållare k (som ingen håller i) som p äger, med n av vätskan v
 export const medVatska = (s: State, p: Person, k: string, v: string, n: number) => { const t = SIM.addTool(s, k, p); t.hos = undefined; SIM.fyllVatska(s, v as SIM.VatskaId, n, t); return t; };
+// en stor lerkruka med n vatten i byn: soppan och grytan kokas i vatten ur en behållare (steg 16.3.100)
+export const medVatten = (s: State, n = 10) => medVatska(s, living(s)[0], 'lerkruka_stor', 'vatten', n);
 // g vårdar q och vården blir klar, med g bredvid q om flytta är satt
 export const vardPa = (s: State, g: Person, q: Person, flytta = true) => {
   if (flytta) { g.x = q.x; g.y = q.y; }

@@ -9,7 +9,7 @@
 // färg ligger i p.smak med 'f:' före (rykten.ts); var den kommer ifrån är steg 13.3.5.
 import { balans } from './balans';
 import { Person, State, Task } from './typer';
-import { Ting, allaTing, harReceptVatten, taReceptVatten, tingOf } from './agande';
+import { RECEPTVATTEN, Ting, allaTing, harReceptVatten, taReceptVatten, tingOf } from './agande';
 import { BYN } from './egendom';
 import { KLADMATERIAL, kladAv } from './klader';
 import { getable, takeMaterial } from './behov';
@@ -286,4 +286,4 @@ export function stepFargsmak(s: State, h = 1) {
 
 // vattnet till färgningen (steg 15.1.214)
 import { receptVattenKrok } from './torst';
-receptVattenKrok.vill.push((s, p) => !!fargVal(s, p, true));
+receptVattenKrok.vill.push((s, p) => fargVal(s, p, true) ? RECEPTVATTEN : 0);

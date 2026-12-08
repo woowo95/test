@@ -110,16 +110,23 @@ export const TILLAGNING = {
   grop: { namn: 'Gropbaka', behover: 'Kokgropen och heta stenar', tek: 'kokgrop', kategorier: ['grop'], gor: 'En stor sats med fyra grupper inför en högtid eller ett bröllop, som ligger i gropen utan kocken. Festmåltiden' }, // steg 10.7.28
   koka: { namn: 'Koka', behover: 'En mellanstor lerkruka i elden', tek: 'kruka', kategorier: ['gryta', 'soppa', 'grot'], gor: 'Två eller tre grupper i krukan, som står på elden utan kocken. Kokningen dödar smitta' },
 } satisfies Record<string, { namn: string; behover: string; tek: string; kategorier: string[]; gor: string }>;
-// kategorierna: namnet efter huvudingrediensen, symbolen och hur länge rätten står på elden (minuter, passiv tid)
+// vattnet som soppan och grytan tar ur en behållare (steg 16.3.100, Mat, matlagning och dryck: Rätterna och tillagningen):
+// soppan kokas i mycket vatten och grytan i lite, i hela delar per sats
+export const KOKVATTEN = balans('kokvatten', {
+  gryta: 1, // så många vatten tar en sats gryta
+  soppa: 2, // ... och en sats soppa
+});
+// kategorierna: namnet efter huvudingrediensen, symbolen, hur länge rätten står på elden (minuter, passiv tid) och vattnet den
+// kokas i (vatten, hela delar per sats; utan fältet tar den inget)
 export const KATEGORIER = {
   grillat: { namn: 'grillat', tecken: '🔥', passiv: 0 },
-  gryta: { namn: 'gryta', tecken: '🏺', passiv: 10 },
-  soppa: { namn: 'soppa', tecken: '🍽', passiv: 15, varm: 0 as number }, // soppan värmer den som fryser som teet: TE.varm, satt i vatskor.ts (steg 15.1.206)
+  gryta: { namn: 'gryta', tecken: '🏺', passiv: 10, vatten: KOKVATTEN.gryta },
+  soppa: { namn: 'soppa', tecken: '🍽', passiv: 15, vatten: KOKVATTEN.soppa, varm: 0 as number }, // soppan värmer den som fryser som teet: TE.varm, satt i vatskor.ts (steg 15.1.206)
   grot: { namn: 'gröt', tecken: '🍽', passiv: 5 },
   stek: { namn: 'stek', tecken: '🔥', passiv: 0 }, // på stekhällen (steg 9.6.21)
   brod: { namn: 'bröd', tecken: '🍽', passiv: 25, ett: true },
   grop: { namn: 'gropbakat', tecken: '🔥', passiv: 30 }, // i kokgropen med heta stenar (steg 10.7.28): bara på nivån Fest // degen jäser 20 minuter och gräddas 5 i bakugnen (steg 9.6.23)
-} satisfies Record<string, { namn: string; tecken: string; passiv: number; ett?: true; varm?: number }>;
+} satisfies Record<string, { namn: string; tecken: string; passiv: number; ett?: true; varm?: number; vatten?: number }>;
 export type Kategori = keyof typeof KATEGORIER;
 // huvudingredienserna (den som byn har mest av i värde väljs först, ravaraPoang i matlagning.ts, steg 10.2.37) och kategorierna de kan bli i krukan (den första när rätten har stärkelse,
 // annars den sista)

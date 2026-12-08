@@ -46,10 +46,12 @@ export const fylldSack = (s: State) => tingOf(s).find(t => t.inne?.v === 'vatten
 // som blir över står kvar i behållaren, så en tunna regnvatten räcker till många recept
 export const RECEPTVATTEN = 1;
 const vattenKar = (s: State) => tingOf(s).filter(t => t.inne?.v === 'vatten' && t.inne.n > 0 && !(t.agare !== undefined && t.agare < 0));
-export const harReceptVatten = (s: State) => vattenKar(s).reduce((a, t) => a + t.inne!.n, 0) >= RECEPTVATTEN;
-export function taReceptVatten(s: State) {
-  if (!harReceptVatten(s)) return false;
-  let kvar = RECEPTVATTEN;
+// vattnet i byns behållare, och om det räcker till ett recept som tar n (soppan och grytan tar efter kategorin, steg 16.3.100)
+export const vattenIByn = (s: State) => vattenKar(s).reduce((a, t) => a + t.inne!.n, 0);
+export const harReceptVatten = (s: State, n = RECEPTVATTEN) => vattenIByn(s) >= n;
+export function taReceptVatten(s: State, n = RECEPTVATTEN) {
+  if (!harReceptVatten(s, n)) return false;
+  let kvar = n;
   for (const t of vattenKar(s)) { const d = Math.min(kvar, t.inne!.n); t.inne!.n -= d; kvar -= d; if (t.inne!.n <= 0) t.inne = undefined; if (kvar <= 0) break; }
   return true;
 }
@@ -96,6 +98,8 @@ const freeOf = (s: State, p: Person, k: string) => toolsOf(s, k).filter(t => usa
 export const gravRedskap = { n: (_s: State, _p: Person, _k: string) => 0, ta: (_s: State, _p: Person, _k: string): Ting | undefined => undefined };
 // lediga redskap utan gravgodset: där redskapet bara gör arbetet snabbare eller bättre tar ingen det ur en grav
 export const ledigaRedskap = (s: State, p: Person, k: string) => freeOf(s, p, k).length;
+// finns ett ledigt ting av slaget k för p som uppfyller f (ett kärl med plats för mer vatten, torst.ts, steg 16.3.100)
+export const ledigtSom = (s: State, p: Person, k: string, f: (t: Ting) => boolean) => freeOf(s, p, k).some(f);
 export const freeTools = (s: State, p: Person, k: string) => freeOf(s, p, k).length || gravRedskap.n(s, p, k);
 // det lediga tinget av slaget k som p helst tar (sitt eget, byns, sist lånat), eller undefined (kälken, fordon.ts)
 export const ledigtTing = (s: State, p: Person, k: string) => freeOf(s, p, k).sort((a, b) => bast(a.k) - bast(b.k) || rank(p, a) - rank(p, b) || b.c - a.c)[0];
