@@ -1711,7 +1711,7 @@ SCENARIER.rattinnehall = {
 };
 
 SCENARIER.maltidsfalt = {
-  text: 'Steg 16.3.102: måltidens nivå står på sakens rad i SAKER (fältet niva), inte i ett mönster på id:t. Surkålen och surfisken äts som enkel mat, och vid en högtid som kräver fisk tas surfisken med det lagade före den råa fisken. Det grillade är en rätt (fältet kat) och visar nivån i namnet: Grillad gädda · Enkel. En ny mat får sin nivå ur raden och inte ur namnet',
+  text: 'Steg 16.3.102: måltidens nivå står på sakens rad i SAKER (fältet niva), inte i ett mönster på id:t. Surkålen och surfisken äts som enkel mat, och vid en högtid som kräver fisk tas surfisken med det lagade före den råa fisken. Det grillade och brödet är rätter (fältet kat) och visar nivån i namnet: Grillad gädda · Enkel, Bröd · Enkel. En ny mat får sin nivå ur raden och inte ur namnet',
   kor: () => {
     const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>;
     const utanFalt = SIM.FOOD.filter(k => S[k]!.niva === undefined && SIM.maltidsNiva(k) !== 'ratt');
@@ -1736,6 +1736,8 @@ SCENARIER.maltidsfalt = {
       [`rätterna ur krukan har nivån som fält och i namnet som förut (${S[gryta]!.namn}, ${S[gryta]!.niva})`, S[gryta]!.namn === 'Fiskgryta · Fin' && S[gryta]!.niva === 'fin' && SIM.maltidsNiva(gryta) === 'fin'],
       [`en ny mat utan fältet är rå även om id:t börjar som det grillade (${utan}), och med fältet enkel (${med})`, utan === 'ratt' && med === 'enkel'],
       [`texterna säger det som förut (${sakOrd('grillgadda').slice(1).join(', ')})`, sakOrd('grillgadda')[1] === 'grillad gädda'],
+      [`brödet är en rätt av kategorin bröd och visar nivån (${S.brod!.namn}, ${S.brod!.kat})`, S.brod!.namn === 'Bröd · Enkel' && S.brod!.kat === 'brod'],
+      [`texterna säger bröd som förut (${sakOrd('brod').join(', ')})`, sakOrd('brod')[0] === 'ett' && sakOrd('brod')[1] === 'bröd' && sakOrd('brod')[2] === 'bröd'],
     ];
   },
 };
