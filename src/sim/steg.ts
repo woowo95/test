@@ -72,7 +72,7 @@ import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRuta
 import { gastLever } from './gast';
 import { ALDER, KROPP, ageOf, alive, byId, count, dodKrok, forstaGang, gjort, isSick, living, log, mastareKrok, ova, stat } from './folk';
 import { missnojeDod } from './rost';
-import { BIN, binDod, binSteg, djurStickSteg, retadeSteg, skattaKlar, vaxUr } from './bin';
+import { BIN, binDod, binSteg, djurStickSteg, retadeSteg, skattaKlar } from './bin';
 import { SJUK, SJUKDOMAR, SJUK_DOD, forkylning, insjukna, sjukSteg, smittaTimme, smittaUtifranTimme, svartSjukNu } from './sjukdom';
 import { eldPlats, getMap } from './karta';
 import { ELDFLYTT, flyttaElden, stepEldFlytt } from './eldflytt';
@@ -2047,7 +2047,7 @@ import { mognadSteg, mognadVarde, tunnaRegn } from './tunna';
 import { vardeKrok } from './varde';
 import { skrotUr } from './jarnsaker';
 import { bladUr } from './skrift';
-vardeKrok.ur = k => vatskaUr(k) ?? djurUr(k) ?? vaxUr(k) ?? skrotUr(k) ?? bladUr(k); // det som har sitt recept i systemets egen fil: vätskorna (steg 15.1.34), det djuren och bina ger (steg 15.1.34 och 16.3.95), skrotet och bladet (steg 15.1.35)
+vardeKrok.ur = k => vatskaUr(k) ?? djurUr(k) ?? skrotUr(k) ?? bladUr(k); // det som har sitt recept i systemets egen fil: vätskorna (steg 15.1.34), det djuren och bina ger (steg 15.1.34 och 16.3.95), skrotet och bladet (steg 15.1.35)
 varaKrok.rymmer = k => karRymmer({ k } as Ting); // handlarens fulla kruka (steg 15.3.11)
 vardeKrok.inne = mognadVarde; // en mognad dryck är värd mer (steg 12.4.6): tunna.ts läses före varde.ts
 import { surnarSnart } from './vatskor';

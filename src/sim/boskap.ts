@@ -29,7 +29,7 @@ import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor } from './vatskor';
-import { GAMMAL_FRAN, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
+import { GAMMAL_FRAN, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
 
 export const BOSKAP = balans('boskap', {
   fodd: 1 / 60, // chansen i timmen på våren att en vuxen hona som inte är hungrig får ett ungt (ungefär ett vart tredje dygn)
@@ -301,16 +301,33 @@ export function avlivaKlar(s: State, p: Person, ref?: number) {
 }
 import { handelse } from './rykten';
 import { tanke } from './tankar';
-// det djuren ger (steg 15.1.34 och 16.3.95, varde.ts): saken, fältet på artens rad i TAMDJUR som säger hur mycket en gång ger, och
-// minuterna arbetet tar i BOSKAP. Grundvärdet är arbetet delat på det en gång ger, hos den första arten i registret som ger saken,
-// som för andra saker byn gör; djuret självt förbrukas inte och ingår inte. En ny sak från djuren är en ny rad
-export const AV_DJUREN: Record<string, { falt: 'ull' | 'mjolk'; min: () => number }> = {
-  ull: { falt: 'ull', min: () => BOSKAP.klippMin }, // klippningen (klippKlar)
-  mjolk: { falt: 'mjolk', min: () => BOSKAP.mjolkMin }, // mjölkningen (mjolkaKlar)
+// det djuren och bina ger (steg 15.1.34 och 16.3.95, varde.ts): en rad per sak. Raden säger vad en gång ger (ger), arbetet när
+// saken tas (skord, minuter), hur länge den växer fram till nästa gång (tim, timmar) och skötseln av djuret eller kupan under tiden,
+// per timme (skotsel: minuterna arbete och det som äts). Grundvärdet är som för andra saker byn gör: arbetet och det som går åt,
+// delat på det en gång ger, alltså skörden plus skötseln under hela växttiden. En ny sak från djuren är en ny rad
+export interface AvDjur { ger: number; skord: number; tim: number; skotsel: { min: number; av: Record<string, number> } }
+export const AV_DJUREN: Record<string, () => AvDjur | undefined> = {
+  ull: () => tamGang('ull', BOSKAP.klippMin, 1 / BOSKAP.ullTim), // klippningen (klippKlar) och ullen som växer ut på BOSKAP.ullTim
+  mjolk: () => tamGang('mjolk', BOSKAP.mjolkMin, 1 / BOSKAP.mjolkTim), // mjölkningen (mjolkaKlar) och mjölken som fylls på BOSKAP.mjolkTim
+  // skattningen (skattaKlar) av det som ligger över vinterhonungen i en full kupa, ett vax per BIN.vaxPer kakor. Kupan fylls av det
+  // bina samlar vid fullt drag minus det de äter (BIN.honungTim − BIN.aterTim), och under tiden äter bina av honungen (BIN.aterTim)
+  bivax: () => { const fyll = BIN.rymmer - BIN.vinter; return { ger: fyll / BIN.vaxPer, skord: BIN.skattaMin, tim: fyll / (BIN.honungTim - BIN.aterTim), skotsel: { min: 0, av: { honung: BIN.aterTim } } }; },
 };
-export function djurUr(k: string): Ur | undefined {
-  const r = AV_DJUREN[k], a = r && (Object.keys(TAMDJUR) as TamArtId[]).map(tamArt).find(x => (x[r.falt] ?? 0) > 0);
-  return r && a ? { av: {}, min: r.min(), ger: a[r.falt]! } : undefined;
+// ett tamdjur som ger saken (den första arten i TAMDJUR med fältet): det en gång ger står på artens rad, och skötseln är matningen,
+// TAM.hungerTim × ater gånger i timmen, med TAM.mataMin minuters arbete och en sak av artens foder (det första på raden) varje gång
+function tamGang(falt: 'ull' | 'mjolk', skord: number, tim: number): AvDjur | undefined {
+  const a = (Object.keys(TAMDJUR) as TamArtId[]).map(tamArt).find(x => (x[falt] ?? 0) > 0);
+  if (!a) return undefined;
+  const ggr = TAM.hungerTim * a.ater;
+  return { ger: a[falt]!, skord, tim, skotsel: { min: ggr * TAM.mataMin, av: a.foder[0] ? { [a.foder[0]]: ggr } : {} } };
 }
+export function djurUr(k: string): Ur | undefined {
+  const g = AV_DJUREN[k]?.();
+  if (!g) return undefined;
+  const av: Record<string, number> = {};
+  for (const j in g.skotsel.av) av[j] = g.skotsel.av[j]! * g.tim;
+  return { av, min: g.skord + g.skotsel.min * g.tim, ger: g.ger };
+}
+import { BIN } from './bin';
 import type { Ur } from './varde';
 import { grundvarde } from './varde';

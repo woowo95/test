@@ -1410,31 +1410,53 @@ SCENARIER.slaktrad = {
   },
 };
 
-// steg 16.3.95: ullen och vaxet har inga fasta värden i SAKER. Grundvärdet är arbetet som ger dem, ur registren: klippningen
-// (BOSKAP.klippMin delat på det ett får ger, ull på artens rad i TAMDJUR) och skattningen (BIN.skattaMin delat på det vax en full
-// kupas skattning ger). Värdet följer raden: tar klippningen dubbelt så lång tid är ullen värd dubbelt så mycket
+// steg 16.3.95: ullen och vaxet har inga fasta värden i SAKER. Grundvärdet räknas ur arbetet och djuret, som för andra saker byn
+// gör: skörden (klippningen, skattningen) och skötseln av fåren och kuporna under tiden saken växer fram (matningen och fodret på
+// artens rad i TAMDJUR, honungen bina äter), delat på det en gång ger. Scenariot ändrar raderna i registret AV_DJUREN och fodret på
+// fårets rad, och värdet ska följa: mer arbete, längre växttid eller dyrare foder ger dyrare ull och vax, och utan skötseln billigare
 SCENARIER.ullvarde = {
-  text: 'Steg 16.3.95: ull och bivax har inga fasta värden i SAKER; grundvärdet är arbetstiden i registret (klippningen och skattningen) delat på det en gång ger, och följer arbetstiden när raden ändras',
+  text: 'Steg 16.3.95: ull och bivax har inga fasta värden i SAKER; grundvärdet följer klippningen och skattningen, skötseln av fåren och kuporna (matningen, fodret, växttiden) och raden i registret när den ändras',
   kor: () => {
-    const far = (Object.keys(SIM.TAMDJUR) as SIM.TamArtId[]).map(SIM.tamArt).find(a => (a.ull ?? 0) > 0)!;
-    const ullVantat = SIM.BOSKAP.klippMin / 60 * SIM.ARBETE / far.ull!;
-    const vaxVantat = SIM.BIN.skattaMin / 60 * SIM.ARBETE / ((SIM.BIN.rymmer - SIM.BIN.vinter) / SIM.BIN.vaxPer);
-    const ull = SIM.grundvarde('ull'), vax = SIM.grundvarde('bivax');
-    const nara = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-    // raden för ullen får dubbelt så lång klippning: värdet räknas om ur raden
-    const rad = SIM.AV_DJUREN.ull!, min = rad.min;
-    let dubbel = 0;
-    try { rad.min = () => 2 * min(); SIM.nyaVarden(); dubbel = SIM.grundvarde('ull'); } finally { rad.min = min; SIM.nyaVarden(); }
+    const fore = (k: string) => SIM.grundvarde(k);
+    // värdet med raden ändrad, och raden och fodret tillbaka efteråt
+    const med = (k: string, f: (g: SIM.AvDjur) => SIM.AvDjur) => {
+      const rad = SIM.AV_DJUREN[k]!;
+      try { SIM.AV_DJUREN[k] = () => f(rad()!); SIM.nyaVarden(); return SIM.grundvarde(k); } finally { SIM.AV_DJUREN[k] = rad; SIM.nyaVarden(); }
+    };
+    const ull = fore('ull'), vax = fore('bivax'), ved = fore('ved');
+    const far = (Object.keys(SIM.TAMDJUR) as SIM.TamArtId[]).find(a => (SIM.tamArt(a).ull ?? 0) > 0)!;
+    const farRad = SIM.TAMDJUR[far] as SIM.TamArt, foder = farRad.foder;
+    // ett dyrare foder på fårets rad: det dyraste någon art i TAMDJUR äter
+    const dyr = [...new Set(Object.values(SIM.TAMDJUR as Record<string, SIM.TamArt>).flatMap(a => [...a.foder]))].sort((x, y) => fore(y) - fore(x))[0]!;
+    let dyrUll = 0;
+    try { farRad.foder = [dyr, ...foder]; SIM.nyaVarden(); dyrUll = SIM.grundvarde('ull'); } finally { farRad.foder = foder; SIM.nyaVarden(); }
+    const utan = (g: SIM.AvDjur) => ({ ...g, skotsel: { min: 0, av: {} } });
+    const mata2 = (g: SIM.AvDjur) => ({ ...g, skotsel: { ...g.skotsel, min: 2 * g.skotsel.min } });
+    const ata2 = (g: SIM.AvDjur) => ({ ...g, skotsel: { ...g.skotsel, av: Object.fromEntries(Object.entries(g.skotsel.av).map(([j, n]) => [j, 2 * n])) } });
+    const tim2 = (g: SIM.AvDjur) => ({ ...g, tim: 2 * g.tim });
+    const skord2 = (g: SIM.AvDjur) => ({ ...g, skord: 2 * g.skord });
+    const v = {
+      ullUtan: med('ull', utan), ullMata: med('ull', mata2), ullTim: med('ull', tim2), ullSkord: med('ull', skord2),
+      vaxUtan: med('bivax', utan), vaxAta: med('bivax', ata2), vaxTim: med('bivax', tim2), vaxSkord: med('bivax', skord2),
+    };
     const s = SIM.createState(3, START);
     SIM.setAmount(s, 'ull', 0); SIM.setAmount(s, 'bivax', 0);
-    const fore = SIM.rikedom(s); SIM.setAmount(s, 'ull', 10); SIM.setAmount(s, 'bivax', 10);
-    const okning = SIM.rikedom(s) - fore;
+    const rik = SIM.rikedom(s); SIM.setAmount(s, 'ull', 10); SIM.setAmount(s, 'bivax', 10);
+    const okning = SIM.rikedom(s) - rik;
+    const f = (x: number) => x.toFixed(3);
     return [
       ['ullen och bivaxet har inga fasta värden i SAKER', SIM.SAKER.ull!.varde === undefined && SIM.SAKER.bivax!.varde === undefined],
-      [`ullens värde är klippningen delat på ullen ett får ger (${ull.toFixed(4)}, väntat ${ullVantat.toFixed(4)})`, nara(ull, ullVantat)],
-      [`vaxets värde är skattningen delat på vaxet en full kupa ger (${vax.toFixed(4)}, väntat ${vaxVantat.toFixed(4)})`, nara(vax, vaxVantat)],
-      [`med dubbelt så lång klippning i raden är ullen värd dubbelt så mycket (${dubbel.toFixed(4)})`, nara(dubbel, 2 * ullVantat) && nara(SIM.grundvarde('ull'), ull)],
-      [`tio ull och tio bivax i förrådet ökar byns rikedom med sitt grundvärde (${okning.toFixed(3)})`, nara(okning, 10 * ull + 10 * vax)],
+      [`skötseln av fåren ingår: utan matningen och fodret är ullen billigare (${f(v.ullUtan)} mot ${f(ull)})`, v.ullUtan < ull],
+      [`längre matning ger dyrare ull (${f(v.ullMata)} mot ${f(ull)})`, v.ullMata > ull],
+      [`ett dyrare foder på fårets rad (${dyr}) ger dyrare ull (${f(dyrUll)} mot ${f(ull)})`, fore(dyr) > fore(foder[0]!) && dyrUll > ull],
+      [`ull som växer dubbelt så länge, med skötsel hela tiden, är dyrare (${f(v.ullTim)} mot ${f(ull)})`, v.ullTim > ull],
+      [`längre klippning ger dyrare ull (${f(v.ullSkord)} mot ${f(ull)})`, v.ullSkord > ull],
+      [`skötseln av kuporna ingår: utan honungen bina äter är vaxet billigare (${f(v.vaxUtan)} mot ${f(vax)})`, v.vaxUtan < vax],
+      [`bin som äter mer ger dyrare vax (${f(v.vaxAta)} mot ${f(vax)})`, v.vaxAta > vax],
+      [`en kupa som fylls dubbelt så långsamt ger dyrare vax (${f(v.vaxTim)} mot ${f(vax)})`, v.vaxTim > vax],
+      [`längre skattning ger dyrare vax (${f(v.vaxSkord)} mot ${f(vax)})`, v.vaxSkord > vax],
+      [`med raderna tillbaka är värdena som förut (ull ${f(fore('ull'))}, vax ${f(fore('bivax'))}; ved ${f(ved)})`, fore('ull') === ull && fore('bivax') === vax],
+      [`tio ull och tio bivax i förrådet ökar byns rikedom med sitt grundvärde (${f(okning)})`, Math.abs(okning - 10 * ull - 10 * vax) < 1e-9],
     ];
   },
 };
