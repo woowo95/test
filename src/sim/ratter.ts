@@ -8,7 +8,7 @@
 // `rattSaker` (rätterna som saker i saker.ts: `r_<huvud>_<kategori>_<nivå>`, `_l` för den som håller länge), VARIATION
 // (steg 9.6.5) och `smakSak`. Matlagningen själv (kokningen i lerkrukan `kokRecept`/`kokaKlar`/`stepKok`, kocken,
 // rökeriet, stekhällen och bakugnen) står i matlagning.ts. Scenarierna `matgrupper`, `maltidsniva`, `kokning`, `kocken`,
-// `ratthaller`, `stek`, `brod`.
+// `ratthaller`, `stek`, `brod`, `smakgrupp` (smaken ur gruppen och fältet ejKruka, steg 16.3.98).
 import type { SakDef } from './saker';
 import { KOTTSLAG } from './recept';
 import { balans } from './balans';
@@ -26,15 +26,17 @@ export const MATGRUPPER = {
 export type Matgrupp = keyof typeof MATGRUPPER;
 export const MATGRUPP_LIST = Object.keys(MATGRUPPER) as Matgrupp[];
 // råvarorna och deras grupper. En ny råvara blir en rad här (och en sak i saker.ts). huvud = vilket slags huvudingrediens den
-// är i en rätt (RATT_HUVUD), i den ordning huvudingrediensen väljs: kött och fisk, säd och rötter, grönt och bär
-export const INGREDIENSER: Record<string, { grupper: Matgrupp[]; huvud?: RattHuvud }> = {
-  vilt: { grupper: ['protein', 'fett'], huvud: 'kott' }, fagel: { grupper: ['protein'], huvud: 'kott' },
+// är i en rätt (RATT_HUVUD), i den ordning huvudingrediensen väljs: kött och fisk, säd och rötter, grönt och bär.
+// ejKruka = råvaran läggs inte i krukan, på stekhällen eller i gropen: det som först ska slaktas och det redan grillade (steg 16.3.98).
+// Smaken i rätten är det som hör till gruppen smak, så en ny smakråvara är bara en rad här
+export const INGREDIENSER: Record<string, { grupper: Matgrupp[]; huvud?: RattHuvud; ejKruka?: true }> = {
+  vilt: { grupper: ['protein', 'fett'], huvud: 'kott', ejKruka: true }, fagel: { grupper: ['protein'], huvud: 'kott', ejKruka: true },
   kott: { grupper: ['protein', 'fett'], huvud: 'kott' }, vargkott: { grupper: ['protein', 'fett'], huvud: 'kott' },
-  torrkott: { grupper: ['protein', 'fett'], huvud: 'kott' }, grillkott: { grupper: ['protein', 'fett'], huvud: 'kott' },
+  torrkott: { grupper: ['protein', 'fett'], huvud: 'kott' }, grillkott: { grupper: ['protein', 'fett'], huvud: 'kott', ejKruka: true },
   fisk: { grupper: ['protein'], huvud: 'fisk' }, abborre: { grupper: ['protein'], huvud: 'fisk' }, gaddkott: { grupper: ['protein'], huvud: 'fisk' },
   gadda: { grupper: ['protein'], huvud: 'fisk' }, mortkott: { grupper: ['protein', 'fett'], huvud: 'fisk' }, mort: { grupper: ['protein', 'fett'], huvud: 'fisk' },
   torrfisk: { grupper: ['protein'], huvud: 'fisk' }, rokfisk: { grupper: ['protein'], huvud: 'fisk' }, rokkott: { grupper: ['protein', 'fett'], huvud: 'kott' }, torrgadda: { grupper: ['protein'], huvud: 'fisk' }, torrmort: { grupper: ['protein', 'fett'], huvud: 'fisk' },
-  grillfisk: { grupper: ['protein'], huvud: 'fisk' }, grillgadda: { grupper: ['protein'], huvud: 'fisk' }, grillmort: { grupper: ['protein', 'fett'], huvud: 'fisk' },
+  grillfisk: { grupper: ['protein'], huvud: 'fisk', ejKruka: true }, grillgadda: { grupper: ['protein'], huvud: 'fisk', ejKruka: true }, grillmort: { grupper: ['protein', 'fett'], huvud: 'fisk', ejKruka: true },
   braxen: { grupper: ['protein', 'fett'], huvud: 'fisk' }, braxkott: { grupper: ['protein', 'fett'], huvud: 'fisk' }, sik: { grupper: ['protein', 'fett'], huvud: 'fisk' }, sikkott: { grupper: ['protein', 'fett'], huvud: 'fisk' }, // steg 9.6.17
   agg: { grupper: ['protein', 'fett'] }, arter: { grupper: ['protein', 'starkelse'] },
   korn: { grupper: ['starkelse'], huvud: 'sad' }, // steg 9.6.11

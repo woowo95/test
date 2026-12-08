@@ -352,9 +352,17 @@ export const KOK = balans('kokning', {
   prepMin: 3, // så många minuters arbete tar det att förbereda en rätt (2–4 minuter i designen)
   dygn: 1, // byn lagar mat när rätterna räcker kortare än så här många dygn av det byn äter (matPerDygn, steg 10.2.11)
 });
-const RATT_SMAK = ['lok', 'salt', 'rolleka']; // smaken i krukan (steg 9.6.3, 9.6.19 och 9.6.20)
-// råvarorna som går i krukan: de med grupper, utom det redan grillade och det som först ska slaktas
-const iKrukan = (k: string) => !!INGREDIENSER[k] && !k.startsWith('grill') && k !== 'vilt' && k !== 'fagel' && !RATT_SMAK.includes(k);
+// smaken i rätten (steg 16.3.98): råvarorna i gruppen smak (INGREDIENSER) som får läggas i maten, den med högst poäng
+// (ravaraPoang) av dem som räcker (ok). En ny smakråvara är bara en rad i INGREDIENSER
+const arSmak = (k: string) => grupperAv(k).includes('smak');
+const smakAv = (s: State, ok: (k: string) => boolean, tar: (k: string) => number) => {
+  let b: string | undefined, bv = -Infinity;
+  for (const k in INGREDIENSER) { if (INGREDIENSER[k].ejKruka || !arSmak(k) || !ok(k)) continue; const v = ravaraPoang(s, k, tar(k)); if (v > bv) { b = k; bv = v; } }
+  return b;
+};
+// råvarorna som går i krukan som huvud eller andra råvara: de med grupper, utom smaken och det som har ejKruka på sin rad
+// (det redan grillade och det som först ska slaktas, steg 16.3.98)
+const iKrukan = (k: string) => !!INGREDIENSER[k] && !INGREDIENSER[k].ejKruka && !arSmak(k);
 export interface KokRecept { id: string; huvud: string; andra: string; smak?: string; kat: Kategori; niva: Maltidsniva; hh: RattHuvud; satser: number } // satser = så många satser som går i kärlet (järngrytan två, steg 12.5.5)
 // det som kan kokas nu, av det p kan ta (eller byn har): huvudingrediensen med högst poäng (ravaraPoang, steg 10.2.37), en
 // råvara ur en annan grupp (helst stärkelse), och smaken om den finns. I ett kärl som tar flera satser (järngrytan, steg 12.5.5)
@@ -379,7 +387,7 @@ function kokReceptAv(s: State, p: Person | undefined, m: number): KokRecept | un
     // rätten heter efter den av de valda råvarorna som kommer först i RATT_HUVUD_LIST (steg 15.1.205): rötter och kött blir köttgryta
     const [huvud, andra] = rattHuvudForst([forst, andra1]) === andra1 ? [andra1, forst] : [forst, andra1];
     const hh = INGREDIENSER[huvud].huvud as RattHuvud, g0 = grupperAv(huvud);
-    const smak = RATT_SMAK.find(k => har(k, RATT.smak) && fri(k));
+    const smak = smakAv(s, k => har(k, RATT.smak) && fri(k), tar);
     const grupper = new Set([...g0, ...grupperAv(andra), ...(smak ? grupperAv(smak) : [])]), niva = nivaAvGrupper(grupper);
     if (niva !== 'lagad' && niva !== 'fin') continue;
     const kats = RATT_HUVUD[hh].kat as Kategori[], kat = grupperAv(andra).includes('starkelse') ? kats[0] : kats[kats.length - 1];
@@ -482,12 +490,12 @@ export const STEK = balans('stek', {
 export const stekhallen = (s: State) => s.eldar?.find(f => f.hearth === 'hard' && f.lit && f.med?.includes('stekhall'));
 export function stekRecept(s: State, p?: Person) {
   // den troende kocken steker inte med något tron förbjuder, som i kokRecept (steg 16.3.97)
-  const har = (k: string, n: number) => !(p && matAvstar(s, p, k)) && (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k) >= n;
+  const tar = (k: string) => (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k), har = (k: string, n: number) => !(p && matAvstar(s, p, k)) && tar(k) >= n;
   if (!har('talg', STEK.talg)) return undefined;
   for (const hh of ['kott', 'fisk'] as RattHuvud[]) {
     const huvud = Object.keys(INGREDIENSER).find(k => INGREDIENSER[k].huvud === hh && iKrukan(k) && SAKER[k]?.ra && har(k, STEK.huvud));
     if (!huvud) continue;
-    const smak = RATT_SMAK.find(k => har(k, RATT.smak));
+    const smak = smakAv(s, k => har(k, RATT.smak), tar);
     const niva = nivaAvGrupper(new Set([...grupperAv(huvud), 'fett', ...(smak ? grupperAv(smak) : [])]));
     return { id: rattId(hh, 'stek', niva, hallerMedel([[huvud, STEK.huvud], ['talg', STEK.talg], ...(smak ? [[smak, RATT.smak] as [string, number]] : [])])), huvud, smak, hh };
   }
@@ -563,7 +571,7 @@ export interface FestRecept { id: string; av: [string, number][] }
 // festmåltiden som kan lagas av det p kan ta: huvudingrediensen med högst poäng, smaken och två råvaror ur nya grupper
 export function festRecept(s: State, p?: Person): FestRecept | undefined {
   const g = GROP.ganger, tar = (k: string) => (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k), har = (k: string, n: number) => tar(k) >= n;
-  const smak = RATT_SMAK.find(k => har(k, RATT.smak * g) && !(p && matAvstar(s, p, k)));
+  const smak = smakAv(s, k => har(k, RATT.smak * g) && !(p && matAvstar(s, p, k)), tar);
   if (!smak) return undefined;
   const huvuden = Object.keys(INGREDIENSER).filter(k => INGREDIENSER[k].huvud && iKrukan(k) && har(k, RATT.huvud * g) && !(p && matAvstar(s, p, k)) && (RATT_HUVUD_LIST as string[]).includes(INGREDIENSER[k].huvud!))
     .map(k => ({ k, v: ravaraPoang(s, k, tar(k)) })).sort((a, b) => b.v - a.v);

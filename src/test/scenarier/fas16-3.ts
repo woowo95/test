@@ -1498,3 +1498,52 @@ SCENARIER.stektro = {
     ];
   },
 };
+
+// steg 16.3.98: smaken kommer ur gruppen smak i INGREDIENSER, och det som inte läggs i krukan är fältet ejKruka på råvarans rad.
+// En ny smakråvara (pepparrot, en rad i INGREDIENSER och en sak) kommer med i krukan, på stekhällen och i gropen utan någon annan
+// ändring, och rätten blir fin av den; utan raden blir rätten bara lagad. Viltet läggs inte i krukan så länge raden har fältet
+SCENARIER.smakgrupp = {
+  text: 'Steg 16.3.98: smaken kommer ur gruppen smak i INGREDIENSER, och det som inte läggs i krukan är ett fält på ingrediensens rad. En ny smakråvara i INGREDIENSER kommer med i maten utan någon annan ändring: grytan, steken och festmåltiden får den som smak och grytan blir fin, och utan raden blir grytan lagad. Viltet med fältet läggs inte i krukan, och utan fältet gör det det',
+  kor: () => {
+    const I = SIM.INGREDIENSER, S = SIM.SAKER as Record<string, SIM.SakDef | undefined>;
+    const s = SIM.createState(1, START), p = vuxna(s)[0];
+    klockan(s, 10);
+    p.tek = { ...(p.tek ?? {}), kruka: 1, stekhall: 1, kokgrop: 1 }; s.fire.lit = true; p.skill.matlagning = SIM.MATLAG.brannFull;
+    // ingen av de gamla smakerna finns
+    const tom = () => { setFood(s, 0); for (const k of Object.keys(I).filter(k => SIM.grupperAv(k).includes('smak'))) SIM.setAmount(s, k, 0); };
+    const gryta = () => { tom(); SIM.setAmount(s, 'fisk', 4); SIM.setAmount(s, 'rotter', 4); return SIM.kokRecept(s, p); };
+    const utan = gryta();
+    let med: SIM.KokRecept | undefined, stek: ReturnType<typeof SIM.stekRecept>, fest: SIM.FestRecept | undefined, kvar = 0, fin = 0, ratt = '';
+    I.pepparrot = { grupper: ['smak'] }; S.pepparrot = { ...S.rolleka!, namn: 'Pepparrot' }; SIM.nyaVarden();
+    try {
+      med = gryta(); SIM.setAmount(s, 'pepparrot', 3);
+      med = SIM.kokRecept(s, p);
+      const kr = SIM.addTool(s, 'lerkruka_mellan', p); kr.hos = undefined;
+      SIM.kokaKlar(s, p); kvar = SIM.amountOf(s, 'pepparrot'); ratt = kr.kok?.r ?? '';
+      SIM.stepKok(s, SIM.KATEGORIER[med?.kat ?? 'gryta'].passiv * 60 + 60);
+      fin = ratt ? SIM.amountOf(s, ratt) : 0;
+      // steken: fisk, talg och smaken
+      tom(); SIM.setAmount(s, 'abborre', 2); SIM.setAmount(s, 'talg', 1); SIM.setAmount(s, 'pepparrot', 1);
+      stek = SIM.stekRecept(s, p);
+      // festmåltiden: tre gånger krukans mängder och fyra grupper, smaken bland dem
+      tom(); SIM.setAmount(s, 'fisk', 6); SIM.setAmount(s, 'rotter', 6); SIM.setAmount(s, 'kal', 6); SIM.setAmount(s, 'pepparrot', 3);
+      fest = SIM.festRecept(s, p);
+    } finally { delete I.pepparrot; delete S.pepparrot; SIM.nyaVarden(); }
+    const efter = gryta();
+    // viltet: fältet ejKruka på raden avgör
+    const vilt = () => { tom(); SIM.setAmount(s, 'vilt', 4); SIM.setAmount(s, 'rotter', 4); return SIM.kokRecept(s, p); };
+    const viltMed = vilt();
+    const falt = I.vilt.ejKruka;
+    let viltUtan: SIM.KokRecept | undefined;
+    try { delete I.vilt.ejKruka; viltUtan = vilt(); } finally { I.vilt.ejKruka = falt; }
+    return [
+      [`utan smak blir fisk och rötter en lagad gryta (${utan?.niva ?? 'inget'}, smak ${utan?.smak ?? 'ingen'})`, utan?.niva === 'lagad' && !utan.smak],
+      [`med en ny rad pepparrot i gruppen smak får grytan den som smak och blir fin (${med?.niva ?? 'inget'}, smak ${med?.smak ?? 'ingen'})`, med?.smak === 'pepparrot' && med.niva === 'fin'],
+      [`kocken lägger pepparroten i krukan (${kvar} av 3 kvar) och grytan blir fina portioner i förrådet (${fin} ${ratt ? S[ratt]?.namn : ''})`, kvar === 2 && fin > 0 && SIM.rattInfo(ratt)?.niva === 'fin'],
+      [`steken får pepparroten som smak (${stek?.smak ?? 'ingen'})`, stek?.smak === 'pepparrot'],
+      [`festmåltiden får pepparroten som smak (${fest?.av.map(([k, n]) => `${n} ${k}`).join(', ') ?? 'ingen'})`, !!fest?.av.some(([k]) => k === 'pepparrot')],
+      [`utan raden blir grytan lagad igen (${efter?.niva ?? 'inget'})`, efter?.niva === 'lagad' && !efter.smak],
+      [`viltet med fältet ejKruka läggs inte i krukan (${viltMed?.huvud ?? 'inget'}), utan fältet gör det (${viltUtan?.huvud ?? 'inget'})`, viltMed?.huvud !== 'vilt' && viltUtan?.huvud === 'vilt'],
+    ];
+  },
+};
