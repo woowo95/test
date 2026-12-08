@@ -155,6 +155,7 @@ export interface Task {
   paus?: true; // vilan är en paus när inget annat lockar, inte trötthet (steg 11.1.72)
   fr?: number; // odla: rutan på fältet man arbetar på (steg 9.7.1, odling.ts)
   bytt?: true; // bytHos: bytet hos grannen är prövat (kopbuffert.ts, steg 15.1.20)
+  del?: number; // matlagningen: delen som görs nu, 0 = den första (matDelar i ratter.ts, steg 16.3.103)
   arbTid?: number; // ett arbete som räknas från framkomsten (framme i ACTS): så lång tid tar det när man är framme (steg 9.2.130)
   mortBete?: 0 | 1; // fiske: en mört används som bete (steg 7.4.4)
   blotVed?: number; // så stor del av veden som bärs som är blöt (steg 7.3.4)

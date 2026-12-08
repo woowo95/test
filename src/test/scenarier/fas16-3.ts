@@ -1741,3 +1741,44 @@ SCENARIER.maltidsfalt = {
     ];
   },
 };
+
+// steg 16.3.103: matlagningen är en följd av delar (TILLAGNING.delar, matDelar i ratter.ts, nastaMatDel i steg.ts): förberedelsen
+// (hacka, skära) och tillagningen (lägga i krukan), med var sin text och var sin tid, och sedan väntan. Kocken hackar först och
+// lägger sedan i krukan: krukan står inte på elden förrän den andra delen är klar
+SCENARIER.kokdelar = {
+  text: 'Steg 16.3.103: matlagningen är en följd av delar. Kocken hackar först (förberedelsen) och lägger sedan råvarorna i lerkrukan (tillagningen), med var sin text och var sin tid enligt Arbetstider (2–4 minuter var), och arbetet blir ungefär lika långt som den enda delen förut (3 minuter). Krukan ställs i elden först när den andra delen är klar, och står sedan på elden utan kocken. Varje sätt att laga mat som inte är ett pass vid grillen har två delar',
+  kor: () => {
+    const s = SIM.createState(1, START);
+    klockan(s, 8); tandEld(s, 8); medVatten(s);
+    for (const q of vuxna(s)) { q.tek = { ...(q.tek ?? {}), kruka: 1 }; q.skill.matlagning = SIM.MATLAG.brannFull; }
+    const kr = SIM.addTool(s, 'lerkruka_mellan', vuxna(s)[0]); kr.hos = undefined;
+    const [hacka, lagga] = SIM.TILLAGNING.koka.delar;
+    let kock: SIM.Person | undefined, del1 = -1, del2 = -1, iElden = -1, tidigt = false, ordning: string[] = [];
+    const t0 = s.now;
+    while (s.now - t0 < 2 * 24 * SIM.HOUR && iElden < 0) {
+      if (s.fire.fuel < 2) s.fire.fuel = 8; s.fire.lit = true; // elden hålls vid liv; här prövas kocken
+      for (const k of SIM.RATT_SAKER) SIM.setAmount(s, k, 0); // rätterna äts, så att byn vill laga mat
+      if (SIM.amountOf(s, 'fisk') < 8) SIM.setAmount(s, 'fisk', 8); if (SIM.amountOf(s, 'rotter') < 8) SIM.setAmount(s, 'rotter', 8);
+      SIM.step(s, 5);
+      kock ??= vuxna(s).find(q => q.task?.act === 'koka_mat');
+      const t = kock?.task;
+      if (t?.act === 'koka_mat' && t.phase === 'do') {
+        const text = t.why ?? '';
+        if (text.includes(hacka.text) && del1 < 0) { del1 = s.now; ordning.push('hackar'); }
+        if (text.includes(lagga.text) && del2 < 0) { del2 = s.now; ordning.push('lägger i krukan'); }
+      }
+      if (kr.kok && !kr.kok.klar) { if (del2 < 0) tidigt = true; iElden = s.now; ordning.push('krukan i elden'); }
+    }
+    const min = (a: number, b: number) => (b - a) / SIM.MIN;
+    const delMin = Object.entries(SIM.TILLAGNING).filter(([, t]) => 'delar' in t).map(([k, t]) => [k, (t as { delar: readonly SIM.MatDel[] }).delar.map(d => d.min)] as const);
+    const iRiktlinjen = delMin.every(([, ms]) => ms.length === 2 && ms.every(m => m >= SIM.TIDSLAG.liten.min && m <= SIM.TIDSLAG.liten.max));
+    return [
+      [`kocken hackar först och lägger sedan i krukan (${ordning.join(', ') || 'ingen lagade mat'})`, del1 >= 0 && del2 > del1 && iElden >= del2],
+      [`texten säger förberedelsen och sedan tillagningen (${kock?.name ?? 'ingen'}: "${hacka.text}" och sedan "${lagga.text}")`, del1 >= 0 && del2 > del1],
+      [`krukan står inte på elden medan kocken hackar (${tidigt ? 'i elden för tidigt' : 'inte före den andra delen'})`, !tidigt && iElden > 0],
+      [`den andra delen tar sin tid innan krukan ställs i elden (${del2 >= 0 && iElden >= 0 ? min(del2, iElden).toFixed(1) : '–'} av ${lagga.min} minuter)`, del2 >= 0 && iElden >= 0 && Math.abs(min(del2, iElden) - lagga.min) < 0.2],
+      [`varje del är en liten sak i Arbetstider (${delMin.map(([k, ms]) => `${k} ${ms.join('+')}`).join(', ')})`, iRiktlinjen && !('delar' in SIM.TILLAGNING.grilla)],
+      [`arbetet blir ungefär lika långt som den enda delen förut (${SIM.tillagMin('koka')} minuter mot 3)`, Math.abs(SIM.tillagMin('koka') - 3) <= 1],
+    ];
+  },
+};

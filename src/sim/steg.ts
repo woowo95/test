@@ -413,6 +413,20 @@ KLAR.skramma = (s, p, t) => skrammaKlar(s, p, t.ref); // fågelskrämman (odling
 KLAR.steka = (s, p) => stekaKlar(s, p);
 KLAR.baka = (s, p) => bakaKlar(s, p); // bakugnen (matlagning.ts, steg 9.6.23) // stekhällen (matlagning.ts, steg 9.6.21)
 KLAR.malta = (s, p, t) => maltaKlar(s, p, t.ref); KLAR.brygga = (s, p, t) => bryggKlar(s, p, t.ref); KLAR.tappa = (s, p, t) => bryggKlar(s, p, t.ref); KLAR.branna = (s, p, t) => brannKlar(s, p, t.ref); // bryggkaret (brygg.ts, steg 9.6.12) // rätten ställs på elden i lerkrukan (matlagning.ts, steg 9.6.3)
+// matlagningen är en följd av delar (steg 16.3.103, matDelar i ratter.ts): när en del är klar börjar nästa, med sin text och sin
+// tid, och den sista delen lagar maten (KLAR för handlingen). Gäller varje sätt att laga mat som har delar i TILLAGNING
+export function nastaMatDel(s: State, t: Task, delar: readonly MatDel[]) {
+  const i = t.del ?? 0, f = delar[i], n = delar[i + 1];
+  if (!n) return false;
+  t.del = i + 1; t.until = s.now + n.min * MIN;
+  t.why = t.why?.includes(f.text) ? t.why.replace(f.text, n.text) : n.text;
+  return true;
+}
+for (const { act } of Object.values(TILLAGNING)) {
+  const delar = matDelar(act), lagar = KLAR[act];
+  if (!delar || delar.length < 2) continue;
+  KLAR[act] = (s, p, t, x) => { if (!nastaMatDel(s, t, delar)) lagar?.(s, p, t, x); };
+}
 MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S); // torkställningen (matlagning.ts)
 MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S, 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
 // redskap som görs och träd som fälls: arbetet sparas om det avbryts (paborjat.ts)
@@ -2015,6 +2029,7 @@ function glomDod(s: State, p: Person) {
   if (p.thoughts.length) p.thoughts = [];
 }
 import { SYRA, bakaKlar, gropKlar, kokaKlar, stekaKlar, stepBak, stepKok } from './matlagning';
+import { type MatDel, TILLAGNING, matDelar } from './ratter';
 import { stepStationsEld } from './stationseld';
 import { vatskorTimme } from './vatskor';
 import { brannKlar, bryggKlar, maltaKlar, stepBrygg, vatskaUr } from './brygg';

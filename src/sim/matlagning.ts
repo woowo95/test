@@ -357,12 +357,11 @@ export function torka(s: State, p: Person, hours: number, k: TorkSlag = 'tork') 
 }
 
 // ---------- kokningen i lerkrukan (steg 9.6.3, ratter.ts) ----------
-// Den som lagar mat förbereder en rätt vid elden (KOK.prepMin minuters arbete): huvudingrediensen, en råvara ur en annan grupp
+// Den som lagar mat förbereder en rätt vid elden (delarna i TILLAGNING.koka, steg 16.3.103): huvudingrediensen, en råvara ur en annan grupp
 // och, om det finns, rölleka som smak. Rätten läggs i en mellanstor lerkruka som ställs i elden och står där den passiva tiden
 // (KATEGORIER: gröten 5 minuter, grytan 10 och soppan 15) utan kocken, så länge elden brinner. Sedan läggs portionerna i
 // förrådet, och den tomma krukan är ledig igen. Rätten är deras som ägde råvarorna
 export const KOK = balans('kokning', {
-  prepMin: 3, // så många minuters arbete tar det att förbereda en rätt (2–4 minuter i designen)
   dygn: 1, // byn lagar mat när rätterna räcker kortare än så här många dygn av det byn äter (matPerDygn, steg 10.2.11)
 });
 // smaken i rätten (steg 16.3.98): råvarorna i gruppen smak (INGREDIENSER) som får läggas i maten, den med högst poäng
@@ -455,7 +454,7 @@ export const kanKoka = (s: State, p: Person, utanVatten = false) => { if (!(know
 // arbetena vid elden (ELDARBETEN i eld.ts): grillen står vid lägerelden, och krukan står i den närmaste elden som brinner tills
 // rätten kokat (den längsta tiden i krukan, soppan)
 ELDARBETEN.grilla = { eld: s => s.fire, tim: s => grillTid(s) / HOUR };
-ELDARBETEN.koka_mat = { eld: (s, p) => narmasteEld(s, p), tim: () => (KOK.prepMin + KATEGORIER.soppa.passiv) / 60 };
+ELDARBETEN.koka_mat = { eld: (s, p) => narmasteEld(s, p), tim: () => (tillagMin('koka') + KATEGORIER.soppa.passiv) / 60 };
 // timmarna tills gropen måste vara lagd: tills ritualens måltid, minus tiden satsen ligger i gropen (raden gropa i val.ts, steg 16.3.87)
 export const gropKvar = (s: State) => Math.max(0, festKrok.om(s) - KATEGORIER.grop.passiv * MIN) / HOUR;
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas, och rätten ställs på elden i krukan
@@ -471,7 +470,7 @@ export function kokaKlar(s: State, p: Person) {
   t.kok = { r: r.id, n, kvar: KATEGORIER[r.kat].passiv * MIN, eld: f.id, ag, h: clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), av: [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])] };
   count(s, 'kokat'); gjort(s, p, 'kokat', 1);
   if (r.niva === 'fin') specialSats(s, p, r.id, [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])], ageIndex(s)); // byns egen rätt (steg 10.7.29)
-  ovaMat(s, p, KOK.prepMin / 60);
+  ovaMat(s, p, tillagMin('koka') / 60);
   if (forstaGang(s, 'kokForsta')) log(s, `${p.name} lagade byns första ${SAKER[r.id]!.namn.split(' · ')[0].toLowerCase()} i ${t.k === 'jarngryta' ? 'en järngryta' : 'en lerkruka'} över elden.`, 'world', [p.id]);
 }
 // det syrade ligger kvar i krukorna (steg 13.10.44): byns surkål och surfisk är det som ligger i dem, och det som äts eller byts
@@ -517,7 +516,6 @@ import { smakForgiftad } from './rykten';
 // En flat sten på härden inne i huset (tillbehöret stekhall, steg 10.2.87), och steken görs bara där när härden brinner. Kött eller fisk steks med talg (och smak, om det finns) till en
 // stek: protein och fett är två grupper, så steken är lagad, med smak fin. Den smakar bättre (STEK.glad när man äter den)
 export const STEK = balans('stek', {
-  min: 3, // så många minuters arbete
   huvud: 2, talg: 1, // av köttet eller fisken och talgen; det blir lika många portioner som köttet
   glad: 0.02, // tanken av att äta en stek, utöver måltidens nivå
 });
@@ -537,7 +535,7 @@ export function stekRecept(s: State, p?: Person) {
 }
 // härden med stekhällen, också när den inte brinner: den tänds för steken (ELDARBETEN i eld.ts)
 const stekHard = (s: State) => s.eldar?.find(f => f.hearth === 'hard' && f.med?.includes('stekhall'));
-ELDARBETEN.steka = { eld: stekHard, tim: () => STEK.min / 60 };
+ELDARBETEN.steka = { eld: stekHard, tim: () => tillagMin('steka') / 60 };
 export const kanSteka = (s: State, p: Person) => knows(p, 'stekhall') && !!stekHard(s) && eldForst(s, p, 'steka').ok && ratterBehovs(s) && !!stekRecept(s, p);
 export function stekaKlar(s: State, p: Person) {
   const r = stekRecept(s, p);
@@ -547,15 +545,14 @@ export function stekaKlar(s: State, p: Person) {
   const n = oBrant(s, p, STEK.huvud);
   count(s, 'brant', STEK.huvud - n); count(s, 'stekt', n);
   if (n > 0) { avI(s, r.id, [r.huvud, 'talg', ...(r.smak ? [r.smak] : [])], n, amountOf(s, r.id)); put(s, r.id, n, delaEfter(s, ag, n, false)); kockensHand(s, p, r.id, n); }
-  ovaMat(s, p, STEK.min / 60);
+  ovaMat(s, p, tillagMin('steka') / 60);
   if (forstaGang(s, 'stekForsta')) log(s, `${p.name} stekte byns första ${SAKER[r.id]!.namn.split(' · ')[0].toLowerCase()} på stekhällen.`, 'world', [p.id]);
 }
 
 // ---------- bakugnen och brödet (steg 9.6.23) ----------
-// Bagaren gör en deg av mjöl och vatten och eldar ugnen med en ved (BAK.min minuters arbete); degen jäser och gräddas sedan
+// Bagaren gör en deg av mjöl och vatten och eldar ugnen med en ved (delarna i TILLAGNING.baka, steg 16.3.103); degen jäser och gräddas sedan
 // i ugnen (KATEGORIER.brod: 25 minuter) utan bagaren, och brödet läggs i förrådet. Brödet håller sex dygn
 export const BAK = balans('bak', {
-  min: 3, // så många minuters arbete
   mjol: 4, ved: 1, // så mycket mjöl per sats, och så mycket ved behövs för att elda ugnen (den läggs i ugnens eld); vattnet tas ur en fylld behållare
   brod: 4, // så många bröd blir det
   dygn: 1, // byn bakar när bröden räcker kortare än så här många dygn av det byn äter (steg 10.2.11)
@@ -574,7 +571,7 @@ export function bakaKlar(s: State, p: Person) {
   const n = oBrant(s, p, BAK.brod);
   count(s, 'brant', BAK.brod - n);
   t.deg = { n, kvar: KATEGORIER.brod.passiv * MIN, ag };
-  ovaMat(s, p, BAK.min / 60);
+  ovaMat(s, p, tillagMin('baka') / 60);
   if (forstaGang(s, 'bakForsta')) log(s, `${p.name} satte in byns första deg i bakugnen.`, 'world', [p.id]);
 }
 // en gång i timmen (steg.ts): degen i ugnen jäser och gräddas, och brödet läggs i förrådet
@@ -593,7 +590,6 @@ import { RECEPTVATTEN, harReceptVatten, taReceptVatten } from './agande';
 // gånger krukans mängder. Satsen ligger GROP-kategorins passiva tid i gropen utan kocken och sedan kvar tills ritualens måltid,
 // då var och en som är med äter en portion. Det som blir över, och hela satsen om ritualen inte blir av, läggs i förrådet
 export const GROP = balans('kokgrop', {
-  prepMin: 4, // så många minuters arbete tar det att ladda gropen (Arbetstider: en stor sak)
   ganger: 3, // satsen är så många gånger krukans mängder och portioner
   grupper: 4, // så många grupper har en festmåltid
   fore: 1, // gropen laddas när en ritual med mat börjar inom så här många dygn (år i spelet)
@@ -638,7 +634,7 @@ export function gropKlar(s: State, p: Person, ref?: number) {
   t.grop = { r: r.id, n, kvar: KATEGORIER.grop.passiv * MIN, ag, h: clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1), av: r.av.map(([k]) => k) };
   count(s, 'gropat'); gjort(s, p, 'gropat', 1);
   specialSats(s, p, r.id, r.av.map(([k]) => k), ageIndex(s)); // byns egen rätt (steg 10.7.29)
-  ovaMat(s, p, GROP.prepMin / 60);
+  ovaMat(s, p, tillagMin('grop') / 60);
   if (forstaGang(s, 'gropForsta')) log(s, `${p.name} lade byns första festmåltid i kokgropen bland de heta stenarna.`, 'world', [p.id]);
 }
 // satsen läggs i förrådet som en vanlig rätt, med kockens hand och ägarna efter råvarorna
@@ -688,17 +684,17 @@ export function rattUr(id: string): Ur | undefined {
   if (r) {
     const huvud = smakSak(id), andra = ANDRA_I_RATT(r.huvud), fin = r.niva !== 'lagad', pa = r.niva === 'fest' ? VARDE.fest : fin ? VARDE.fin : 0;
     const av: Record<string, number> = {}, lagg = (k: string, n: number) => { av[k] = (av[k] ?? 0) + n; };
-    if (r.kat === 'stek') { lagg(huvud, STEK.huvud); lagg('talg', STEK.talg); if (fin) lagg(SMAK_I_RATT, RATT.smak); u = { av, min: STEK.min, ger: STEK.huvud, tek: TILLAGNING.steka.tek, pa }; }
+    if (r.kat === 'stek') { lagg(huvud, STEK.huvud); lagg('talg', STEK.talg); if (fin) lagg(SMAK_I_RATT, RATT.smak); u = { av, min: tillagMin('steka'), ger: STEK.huvud, tek: TILLAGNING.steka.tek, pa }; }
     else if (r.kat === 'grop') { // festen: krukans mängder gånger GROP.ganger, med två råvaror ur nya grupper
       lagg(huvud, RATT.huvud * GROP.ganger); lagg(andra, RATT.andra * GROP.ganger); lagg(['bar', 'kott', 'svamp'].find(k => k !== huvud && k !== andra)!, RATT.andra * GROP.ganger); lagg(SMAK_I_RATT, RATT.smak * GROP.ganger);
-      u = { av, min: GROP.prepMin, ger: RATT.portioner * GROP.ganger, tek: TILLAGNING.grop.tek, pa };
-    } else { lagg(huvud, RATT.huvud); lagg(andra, RATT.andra); if (fin) lagg(SMAK_I_RATT, RATT.smak); u = { av, min: KOK.prepMin, ger: RATT.portioner, tek: TILLAGNING.koka.tek, pa }; }
+      u = { av, min: tillagMin('grop'), ger: RATT.portioner * GROP.ganger, tek: TILLAGNING.grop.tek, pa };
+    } else { lagg(huvud, RATT.huvud); lagg(andra, RATT.andra); if (fin) lagg(SMAK_I_RATT, RATT.smak); u = { av, min: tillagMin('koka'), ger: RATT.portioner, tek: TILLAGNING.koka.tek, pa }; }
   }
   rattUrar.set(id, u);
   return u;
 }
 import { Ur, VARDE } from './varde';
-import { TILLAGNING, rattInfo, smakSak } from './ratter';
+import { TILLAGNING, rattInfo, smakSak, tillagMin } from './ratter';
 
 // vattnet till bakningen (steg 15.1.214)
 import { receptVattenKrok } from './torst';

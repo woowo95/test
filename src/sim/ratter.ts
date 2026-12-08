@@ -9,6 +9,7 @@
 // (steg 9.6.5) och `smakSak`. Matlagningen själv (kokningen i lerkrukan `kokRecept`/`kokaKlar`/`stepKok`, kocken,
 // rökeriet, stekhällen och bakugnen) står i matlagning.ts. Scenarierna `matgrupper`, `maltidsniva`, `kokning`, `kocken`,
 // `ratthaller`, `stek`, `brod`, `smakgrupp` (smaken ur gruppen och fältet ejKruka, steg 16.3.98).
+import type { Act } from './typer';
 import type { SakDef } from './saker';
 import { KOTTSLAG } from './recept';
 import { balans } from './balans';
@@ -94,13 +95,33 @@ export const nivaAvGrupper = (g: Set<Matgrupp>): Maltidsniva => g.size >= 3 && g
 // ---------- tillagningen och kategorierna (steg 9.6.3) ----------
 // sätten att laga mat: vad som behövs, tekniken och vilka kategorier det ger. Grillen är grillställningen över elden
 // (matlagning.ts), kokningen en mellanstor lerkruka i elden
+// Matlagningen är en följd av delar (steg 16.3.103, Mat, matlagning och dryck: Rätterna och tillagningen): act är handlingen
+// som lagar maten, och delar är arbetet i tur och ordning, förberedelsen (hacka, skära) och tillagningen (lägga i krukan, steka,
+// forma degen), med var sin text och var sin tid i minuter. Sedan kommer väntan (KATEGORIER.passiv), som inte är arbete. Den
+// sista delen gör maten (KLAR i steg.ts, nastaMatDel). Grillen har inga delar: där grillas en bit i taget under ett pass
+export const MATDEL = balans('matdelar', {
+  forbered: 2, // så många minuters arbete tar förberedelsen (hacka, skära), en liten sak i Arbetstider
+  tillaga: 2, // ... och tillagningen (lägga i krukan, steka, forma degen)
+});
+export interface MatDel { text: string; min: number }
 export const TILLAGNING = {
-  grilla: { namn: 'Grilla', behover: 'Grillställningen och elden', tek: 'grill', kategorier: ['grillat'], gor: 'En råvara i taget över elden. Rätten blir enkel' },
-  baka: { namn: 'Baka', behover: 'Bakugnen, mjöl och vatten', tek: 'bakugn', kategorier: ['brod'], gor: 'Degen jäser och gräddas i ugnen utan bagaren. Brödet håller sex dygn' }, // steg 9.6.23
-  steka: { namn: 'Steka', behover: 'Stekhällen på härden, och talg', tek: 'stekhall', kategorier: ['stek'], gor: 'Kött eller fisk med talg på den heta stenen. Steken smakar bättre' }, // steg 9.6.21
-  grop: { namn: 'Gropbaka', behover: 'Kokgropen och heta stenar', tek: 'kokgrop', kategorier: ['grop'], gor: 'En stor sats med fyra grupper inför en högtid eller ett bröllop, som ligger i gropen utan kocken. Festmåltiden' }, // steg 10.7.28
-  koka: { namn: 'Koka', behover: 'En mellanstor lerkruka i elden', tek: 'kruka', kategorier: ['gryta', 'soppa', 'grot'], gor: 'Två eller tre grupper i krukan, som står på elden utan kocken. Kokningen dödar smitta' },
-} satisfies Record<string, { namn: string; behover: string; tek: string; kategorier: string[]; gor: string }>;
+  grilla: { namn: 'Grilla', act: 'grilla', behover: 'Grillställningen och elden', tek: 'grill', kategorier: ['grillat'], gor: 'En råvara i taget över elden. Rätten blir enkel' },
+  baka: { namn: 'Baka', act: 'baka', behover: 'Bakugnen, mjöl och vatten', tek: 'bakugn', kategorier: ['brod'], gor: 'Degen jäser och gräddas i ugnen utan bagaren. Brödet håller sex dygn',
+    delar: [{ text: 'Blandar mjöl och vatten till en deg.', min: MATDEL.forbered }, { text: 'Formar degen och sätter in den i bakugnen.', min: MATDEL.tillaga }] }, // steg 9.6.23
+  steka: { namn: 'Steka', act: 'steka', behover: 'Stekhällen på härden, och talg', tek: 'stekhall', kategorier: ['stek'], gor: 'Kött eller fisk med talg på den heta stenen. Steken smakar bättre',
+    delar: [{ text: 'Skär köttet eller fisken och tar fram talgen.', min: MATDEL.forbered }, { text: 'Steker kött eller fisk i talg på stekhällen.', min: MATDEL.tillaga }] }, // steg 9.6.21
+  grop: { namn: 'Gropbaka', act: 'gropa', behover: 'Kokgropen och heta stenar', tek: 'kokgrop', kategorier: ['grop'], gor: 'En stor sats med fyra grupper inför en högtid eller ett bröllop, som ligger i gropen utan kocken. Festmåltiden',
+    delar: [{ text: 'Hackar och skär råvarorna till en festmåltid.', min: MATDEL.forbered }, { text: 'Lägger festmåltiden i kokgropen bland heta stenar.', min: MATDEL.tillaga }] }, // steg 10.7.28
+  koka: { namn: 'Koka', act: 'koka_mat', behover: 'En mellanstor lerkruka i elden', tek: 'kruka', kategorier: ['gryta', 'soppa', 'grot'], gor: 'Två eller tre grupper i krukan, som står på elden utan kocken. Kokningen dödar smitta',
+    delar: [{ text: 'Hackar och skär råvarorna till en rätt.', min: MATDEL.forbered }, { text: 'Lägger råvarorna i lerkrukan och ställer den i elden.', min: MATDEL.tillaga }] },
+} satisfies Record<string, { namn: string; act: Act; behover: string; tek: string; kategorier: string[]; gor: string; delar?: readonly MatDel[] }>;
+export type Tillagning = keyof typeof TILLAGNING;
+const TILLAGNING_DELAR = TILLAGNING as Record<Tillagning, { act: Act; delar?: readonly MatDel[] }>;
+// delarna för handlingen act, och hela arbetstiden för ett sätt att laga mat (summan av delarna, minuter)
+export const matDelar = (act: Act) => Object.values(TILLAGNING_DELAR).find(t => t.act === act)?.delar;
+export const tillagMin = (k: Tillagning) => (TILLAGNING_DELAR[k].delar ?? []).reduce((n, d) => n + d.min, 0);
+// valet av matlagningen: den första delens text och tid (val.ts)
+export const forstaDel = (k: Tillagning) => TILLAGNING_DELAR[k].delar![0];
 // vattnet som soppan och grytan tar ur en behållare (steg 16.3.100, Mat, matlagning och dryck: Rätterna och tillagningen):
 // soppan kokas i mycket vatten och grytan i lite, i hela delar per sats
 export const KOKVATTEN = balans('kokvatten', {
