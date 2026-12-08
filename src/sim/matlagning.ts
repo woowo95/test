@@ -481,7 +481,8 @@ export const STEK = balans('stek', {
 });
 export const stekhallen = (s: State) => s.eldar?.find(f => f.hearth === 'hard' && f.lit && f.med?.includes('stekhall'));
 export function stekRecept(s: State, p?: Person) {
-  const har = (k: string, n: number) => (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k) >= n;
+  // den troende kocken steker inte med något tron förbjuder, som i kokRecept (steg 16.3.97)
+  const har = (k: string, n: number) => !(p && matAvstar(s, p, k)) && (p ? getable(s, p, k) : amountOf(s, k)) - utsadeKrok.av(s, k) >= n;
   if (!har('talg', STEK.talg)) return undefined;
   for (const hh of ['kott', 'fisk'] as RattHuvud[]) {
     const huvud = Object.keys(INGREDIENSER).find(k => INGREDIENSER[k].huvud === hh && iKrukan(k) && SAKER[k]?.ra && har(k, STEK.huvud));

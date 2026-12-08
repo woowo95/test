@@ -4,6 +4,7 @@ import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
+import { medTro } from './kultur';
 import { SCENARIER, bearbetaVid, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -1457,6 +1458,43 @@ SCENARIER.ullvarde = {
       [`längre skattning ger dyrare vax (${f(v.vaxSkord)} mot ${f(vax)})`, v.vaxSkord > vax],
       [`med raderna tillbaka är värdena som förut (ull ${f(fore('ull'))}, vax ${f(fore('bivax'))}; ved ${f(ved)})`, fore('ull') === ull && fore('bivax') === vax],
       [`tio ull och tio bivax i förrådet ökar byns rikedom med sitt grundvärde (${f(okning)})`, Math.abs(okning - 10 * ull - 10 * vax) < 1e-9],
+    ];
+  },
+};
+
+// steg 16.3.97: stekningen följer tron. stekRecept frågar matAvstar för köttet, fisken och smaken, som kokRecept, festRecept och
+// grillVara redan gör. En kock vars tro förbjuder köttet steker inte fläsket men steker fisken, och den som inte tror steker fläsket
+SCENARIER.stektro = {
+  text: 'Steg 16.3.97: stekningen följer tron. En kock vars tro förbjuder fläsk (köttet) steker inte fläsket men steker fisken; den som inte tror steker fläsket',
+  kor: () => {
+    const { s, v, tr } = medTro(6, 3);
+    klockan(s, 12);
+    tr.bud = [...(tr.bud ?? []), { id: 'matForbud', v: 'kott', t: s.now }];
+    const p = v[1], q = v[2]; q.tro = undefined;
+    const hard: SIM.Fire = { ...SIM.newFire(), id: 995, at: { x: 6, y: 6 }, hearth: 'hard', folk: [], med: ['stekhall'], lit: true, fuel: 3 };
+    s.eldar = [...(s.eldar ?? []), hard];
+    for (const r of [p, q]) { r.skill.matlagning = SIM.MATLAG.brannFull; r.tek = { ...(r.tek ?? {}), stekhall: 1 }; }
+    const fyll = (fisk: number) => { setFood(s, 0); SIM.setAmount(s, 'bar', 60); SIM.setAmount(s, 'svinkott', 4); SIM.setAmount(s, 'abborre', fisk); SIM.setAmount(s, 'talg', 4); };
+    const stekt = (hh: string) => SIM.RATT_SAKER.filter(k => SIM.rattInfo(k)?.kat === 'stek' && SIM.rattInfo(k)?.huvud === hh).reduce((n, k) => n + SIM.amountOf(s, k), 0);
+    // bara fläsket: den troende har inget att steka, den som inte tror steker fläsket
+    fyll(0);
+    const svalt = SIM.farorNu(s).svalt, forbjudet = SIM.matAvstar(s, p, 'svinkott') && !SIM.matAvstar(s, q, 'svinkott');
+    const pBara = SIM.stekRecept(s, p), qBara = SIM.stekRecept(s, q), kanP = SIM.kanSteka(s, p);
+    // fläsket och fisken: den troende steker fisken och lämnar fläsket
+    fyll(4);
+    const r = SIM.stekRecept(s, p), kan = SIM.kanSteka(s, p);
+    SIM.stekaKlar(s, p);
+    const fiskStek = stekt('fisk'), kottStek = stekt('kott'), flask = SIM.amountOf(s, 'svinkott'), fisk = SIM.amountOf(s, 'abborre');
+    // den som inte tror steker fläsket först (köttet går före fisken i stekRecept)
+    fyll(4);
+    SIM.stekaKlar(s, q);
+    const qKott = stekt('kott'), qFlask = SIM.amountOf(s, 'svinkott');
+    return [
+      [`tron förbjuder fläsket för den troende men inte för den som inte tror, och byn svälter inte (${svalt ? 'svälter' : 'mat finns'})`, forbjudet && !svalt],
+      [`med bara fläsket har den troende kocken inget att steka (${pBara?.huvud ?? 'inget'}, kan steka: ${kanP ? 'ja' : 'nej'}), den som inte tror steker fläsket (${qBara?.huvud ?? 'inget'})`, !pBara && !kanP && qBara?.huvud === 'svinkott'],
+      [`med fläsk och fisk väljer den troende fisken (${r?.huvud ?? 'inget'}, kan steka: ${kan ? 'ja' : 'nej'})`, r?.hh === 'fisk' && r.huvud === 'abborre' && r.smak !== 'svinkott' && kan],
+      [`den troende steker fisken (${fiskStek} fiskstek, ${fisk} abborre kvar) och lämnar fläsket (${flask} kvar, ${kottStek} köttstek)`, fiskStek > 0 && fisk < 4 && flask === 4 && kottStek === 0],
+      [`den som inte tror steker fläsket (${qKott} köttstek, ${qFlask} fläsk kvar)`, qKott > 0 && qFlask < 4],
     ];
   },
 };
