@@ -52,7 +52,7 @@ Kvar röda, och varför:
   - hararna (v548x): på kartor i scenariernas och spelets storlek når alla kartor taket åtta grupper.
   - anfallet (v548y): gänget rör sig i 22 av 79 prov; striden är längre i den nya testbyn.
 - Körda: `npm run likhet` (4 av 4 byar exakt lika i 30 dygn), radregler och radhandel (inga fel; raden ligger långt från facit i folk, mat och rikedom, vilket hör till fasens Balans) och `npm run hus` (två textvakter rättade i 971ddb17).
-- Kvar att köra: `npm run varldgranska`, radmatt och fas 15:s resescenarier. Kedjan med koll körs när frågekorten är besvarade.
+- Kvar att köra: `npm run varldgranska`, radmatt och fas 15:s resescenarier. Kedjan med koll körs när frågekorten är besvarade, på MacBooken: i molnet (fyra kärnor) blev `npm run koll` inte klart på två timmar på 8a2ba454 (16.3.119). Stegen 16.3.100–119 är byggda sedan den senaste kedjan; 16.3.105, 110 och 118 väntar på frågekorten sp8–sp10.
 - **Väntar på annat:**
   - hogruta: högbilderna ritas om i bildstilen.
   - tidsord: facit sparas om när allt är grönt.
