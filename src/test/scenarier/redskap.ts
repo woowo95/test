@@ -5,7 +5,7 @@ import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
-import { setItems, setMat, setFood, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack } from './hjalp';
+import { setItems, setMat, setFood, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
 
 SCENARIER.stenring = {
   lang: true,
@@ -576,6 +576,7 @@ SCENARIER.kista = {
     const egna = [newTing(s, 'yxa', 1, p.id), newTing(s, 'kniv', 1, p.id), newTing(s, 'yxa', 1, p.id), newTing(s, 'kniv', 1, p.id)], byns = newTing(s, 'spjut', 1, BYN);
     placeTools(s);
     const vill = villKista(s, p), andra = living(s).filter(r => r !== p && villKista(s, r)).length, brist = PROJEKT.kista!.brist(s);
+    egenVedDel(s); // sedan har var och en sin ved (bufferten per jag, steg 16.3.91), så att det är kistan som prövas och inte den egna veden
     // kistan väger lite mot arbetet om maten; här väger den mer, så att p bygger den snart
     let h = 0; const vikt = PROJEKT.kista!.vikt; PROJEKT.kista!.vikt = 20;
     try { while (!(kistaOf(s, p) && isKlar(kistaOf(s, p)!)) && h < 72) { kor(s, 1); h++; } } finally { PROJEKT.kista!.vikt = vikt; }

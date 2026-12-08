@@ -642,6 +642,9 @@ function occupancy(s: State, ts = tingOf(s)) {
   return m;
 }
 const asStack = (t: Ting): Stack => ({ k: t.k, n: t.c, c: t.c, x: t.x!, y: t.y!, ag: t.agare !== BYN ? { [t.agare]: t.c } : undefined, gor: t.halv?.gor, klar: t.halv && halvKlar(t.halv), id: t.id, q: t.q });
+// slaget som ligger på varje ruta i lagerplatserna (en hög eller ett redskap), för platsen i lagret (forradsmal.ts): en ruta där
+// något annat ligger rymmer inget av slaget
+export function slagPaRutan(s: State) { const o = occupancy(s); return (x: number, y: number): string | undefined => o.get(key(x, y))?.k; }
 // allt som ligger på marken och i förrådet: stackarna och redskapen
 const things = (s: State): Stack[] => [...stacksOf(s), ...lying(s).map(asStack)];
 // ligger något på rutan (x, y), en stack eller ett redskap? (tornadon sprider saker bara till tomma rutor)

@@ -13,7 +13,7 @@ import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
 import { materialBuffert, overOchUnder, tandBuffert } from './forradsmal';
-import { Behov, getable, takeMaterial } from './behov';
+import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
 import { MOTGANG } from './motgang';
@@ -143,6 +143,13 @@ export function bynsVedAndel(s: State) { const all = fuelStock(s); return all > 
 export function familjVedDygn(s: State, fam: readonly Person[]) {
   const per = vedPerDygn(s) * fam.length / Math.max(1, living(s).length);
   return per > 0 ? iHelaForradet(() => fam.reduce((a, q) => a + bransle(k => ownsAmount(s, q, k)), 0)) / per : 0;
+}
+// ... och hur många dygn p själv har bränsle (egnaMatDygn i behov.ts): sitt eget, byns och det hen bär, och det familjen äger
+// (isFamily), mot p:s del av det elden bränner
+export function egnaVedDygn(s: State, p: Person) {
+  const per = vedPerDygn(s) / Math.max(1, living(s).length);
+  if (per <= 0) return 0;
+  return iHelaForradet(() => bransle(k => takeLimit(s, k, p) + iBordan(p, k)) + living(s).reduce((a, q) => q !== p && isFamily(q, p) ? a + bransle(k => ownsAmount(s, q, k)) : a, 0)) / per;
 }
 // Elden ägs av hela byn, men veden följer ägandet: man eldar med byns och sin egen. fran = den man stjäl av (behov.ts)
 // bränslet p får elda med, räknat i ved

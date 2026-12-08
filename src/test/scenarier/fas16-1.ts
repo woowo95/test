@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggare, byggKlart, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -719,18 +719,22 @@ SCENARIER.tekgrenar = {
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     for (const q of vuxna) { q.tek = { ...(q.tek ?? {}) }; for (const t of SIM.TEKNIK) if ((q.tek[t.id] ?? 0) < 1) delete q.tek[t.id]; q.tek.rep = 1; q.tek.balte = 0.9; } // bältet är närmast
     SIM.setAmount(s, 'rep', 5);
+    egenVedDel(s); // familjerna har sin ved (bufferten per jag, steg 16.3.91)
     SIM.arbetsTimme(s);
     const tak = SIM.materialTak(s, 'grenar');
     const rad = (n: number) => { SIM.setAmount(s, 'grenar', n); s.arbBehov = undefined; SIM.arbetsTimme(s); return SIM.forbattraKandidater(s, vuxna[0]).find(k => k.id === 'tekArbete')?.sc ?? 0; };
     const tom = rad(0), full = rad(Math.ceil(7 * tak));
-    const grenar0 = SIM.amountOf(s, 'grenar');
+    egenMaterialDel(s, 'grenar'); s.arbBehov = undefined; SIM.arbetsTimme(s); // och sina grenar
+    // grenarna i lagret och bredvid det (det familjerna fick och som bärs in räknas inte som nytt)
+    const grenarAlla = () => SIM.amountOf(s, 'grenar') + SIM.paMarken(s, 'grenar');
+    const grenar0 = grenarAlla();
     let tekTurer = 0;
     const t0 = s.now;
     while (s.now - t0 < 6 * SIM.HOUR) {
       SIM.step(s, SIM.BEAT);
       for (const q of vuxna) if (q.task?.act === 'ved' && /Kanske kommer/.test(q.task.why ?? '') && q.task.phase === 'go' && q.task.until - s.now > 0 && !(q.task as { _r?: true })._r) { tekTurer++; (q.task as { _r?: true })._r = true; }
     }
-    const grenar1 = SIM.amountOf(s, 'grenar');
+    const grenar1 = grenarAlla();
     return [
       [`med tomt lager väger raden tekniken (${tom.toFixed(3)})`, tom > 0],
       [`med sju gånger taket (${Math.ceil(7 * tak)} grenar) väger den nästan inget (${full.toFixed(4)})`, full < tom * 0.05],
@@ -1653,7 +1657,7 @@ SCENARIER.felrum = {
   text: 'Steg 16.1.160: en station eller möbel i ett rum där den inte får stå bärs dit den får stå, eller plockas isär. En sovsal med tre bäddar (två ägda av döda och en utan ägare), en slöjdbänk och ett bord blir ett förrådshus: bäddarna bärs till den andra sovsalen, där de som sover utan bädd får dem, och slöjdbänken plockas isär; i en by utan någon annan sovsal plockas bäddarna isär och ger tillbaka hälften av materialet.',
   kor: () => {
     const fall = (tva: boolean) => {
-      const s = SIM.createState(4, START); klockan(s);
+      const s = SIM.createState(4, START); klockan(s); egenVedDel(s); // var och en har sin ved (bufferten per jag, steg 16.3.91)
       const h1 = medHus(s)!; h1.fn = 'sovsal'; SIM.touch(s);
       // den andra sovsalen, ett färdigt hus en bit bort
       const fritt = (x: number, y: number) => { for (let yy = y - 1; yy <= y + 7; yy++) for (let xx = x - 1; xx <= x + 10; xx++) if (!SIM.ledig(s, xx, yy) || SIM.bitAt(s, xx, yy)) return false; return true; };

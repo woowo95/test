@@ -354,6 +354,19 @@ export const FORBATTRING = ['bygga', 'hantverk', 'kniv', 'promenad', 'bada', 'st
 export const MATMEDREDSKAP = [...MATARBETE, 'korg', 'spjut', 'metspo'];
 // en by så rik att folk behåller allt de skaffar (delning.ts), så att ägandet kan provas
 export const rikBy = (s: State) => { s.delning = { andel: 0 }; };
+// var och en äger ved för gånger hela vedens buffert delad på alla (bufferten per jag, steg 16.3.91): ingen behöver egen ved,
+// så att ett scenario om något annat inte får folk som hämtar egen ved
+export function egenVedDel(s: State, folk = living(s), gange = 2) {
+  const n = Math.ceil(SIM.vedPerDygn(s) * SIM.buffert(s, 'ved') * gange / living(s).length - 1e-9);
+  for (const q of folk) SIM.put(s, 'ved', n, { [q.id]: n });
+  SIM.touch(s);
+}
+// ... och av materialet k gånger hela materialets buffert delad på alla
+export function egenMaterialDel(s: State, k: SIM.Materialslag, folk = living(s), gange = 2) {
+  const n = Math.ceil(SIM.materialBuffert(s, k) * gange / living(s).length - 1e-9);
+  if (n > 0) for (const q of folk) SIM.put(s, k, n, { [q.id]: n });
+  SIM.touch(s);
+}
 
 // symbolerna i flikarna ritas på en canvas; utan webbläsare räcker en låtsad som ger en tom bild
 export function utanWebblasare() {

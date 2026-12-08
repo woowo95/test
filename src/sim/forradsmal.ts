@@ -21,8 +21,8 @@
 // bufferten gånger andelen, och familjens rad `egenMat` den mat familjen äger (`familjMatDygn`, `familjOf`; den som
 // saknar familj är sin egen) mot resten, gånger `egenintresse` (projekt.ts). Golvet `VAL.egenDygn` gäller som förut. Så
 // samlar en fattig familj i en rik by medan en rik tar projekt (scenariot `delning`). Veden och materialen räknas på samma sätt
-// (steg 16.3.91): radens `bynsAndel` och `famDygn` (veden: `bynsVedAndel`, `familjVedDygn` i eld.ts) och `materialJag` för
-// materialen, så att byns buffert inte ändras av det en familj äger (raderna `ved` och `egenVed`, `materialKvar`; scenariot `buffertjag`). Förråden till taket (steg 6.2.15):
+// (steg 16.3.91): radens `bynsAndel`, `famDygn` och `jagDygn` (veden: `bynsVedAndel`, `familjVedDygn` och `egnaVedDygn` i eld.ts;
+// personen sin för det egna, `jagVikt` i val.ts) och `materialJag` för materialen, så att byns buffert inte ändras av det en familj äger (raderna `ved` och `egenVed`, `materialKvar`; scenariot `buffertjag`). Förråden till taket (steg 6.2.15):
 // sist på Förbättra (`fylla` i val.ts, efter `forbattra`) fylls förråden mellan bufferten och taket, först det arbete
 // hen helst gör, sedan maten, veden, grenarna och höet; maten räknas som full också när all mat, den som ruttnar med,
 // når taket (`foodDaysAll` i ekonomi.ts, `matFullt`). Är allt vid taket blir tiden fritid (statistiken `fullaForrad`,
@@ -43,13 +43,13 @@ import { SKRIFT } from './skriftTal';
 import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
-import { ELD, VED, bynsVedAndel, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
+import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
 import { foodDaysAll, matPerDygn } from './ekonomi';
-import { MAT, type Behov, bynsMatAndel, familjMatDygn } from './behov';
+import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
 import { ERSATT, SAKER, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { virkeKrok } from './skog';
-import { allows, amountOf as iForradet, iHelaForradet, ownsAmount, ownsId, rymd, villageAmount, zonesOf } from './lager';
+import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
 const amountOf = (s: State, k: string) => iHelaForradet(() => (ERSATT[k] ?? []).reduce((n, q) => n + iForradet(s, q), iForradet(s, k)));
@@ -144,10 +144,11 @@ export interface Forradsmal {
   // bufferten per jag (steg 6.2.20, 16.3.91): hur stor del av resursen i förrådet byn äger, och hur många dygn det familjen fam äger räcker den
   bynsAndel: (s: State) => number;
   famDygn: (s: State, fam: readonly Person[]) => number;
+  jagDygn: (s: State, p: Person) => number; // och hur många dygn p själv har av den (sitt eget, byns och familjens)
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, jagDygn: egnaMatDygn },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 
@@ -245,29 +246,43 @@ export function actForbrukat(s: State, act: string, k: string, n: number) {
   const g = (s.actForbruk ??= {})[act] ??= {};
   g[k] = (g[k] ?? 0) + n;
 }
-// så mycket av slaget k lagerplatserna rymmer
+// rutorna i lagerplatserna: f(z, x, y) för varje ruta
+const lagerRutorna = (s: State, f: (z: Zone, x: number, y: number) => void) => { for (const z of zonesOf(s)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) f(z, x, y); };
+// det som ligger på rutan i lagerplatsen z och hör hemma där (pa = slaget på rutan, slagPaRutan): det tar rutans plats för maten och
+// veden (resursRymmer, lyxtaket är platsen i lagret, steg 16.3.90). Det som inte hör hemma där bärs därifrån när lagret sorteras, och
+// rutan räknas som ledig
+const upptagen = (z: Zone, o: string | undefined): o is string => o !== undefined && allows(z, o);
+// så mycket av slaget k lagerplatserna rymmer (materialens tak: en tom ruta och en ruta med ett annat material räknas, för materialen
+// delar lagerplatsen och sorteras om efter vad som finns)
 function rymmer(s: State, k: string) {
   let n = 0;
-  for (const z of zonesOf(s)) if (allows(z, k)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) n += rymd(s, x, y, k);
+  lagerRutorna(s, (z, x, y) => { if (allows(z, k)) n += rymd(s, x, y, k); });
   return n;
 }
-// så mycket av resursen k (maten, veden) lagerplatserna rymmer, i det behovet räknar (en gren är GREN ved): platsen för varje slag
-// i behovet, vägd efter hur mycket av förrådet det slaget är. Med ett tomt förråd räknas det första slaget (steg 16.3.90)
-function resursRymmer(s: State, k: Resurs) {
-  const { slag, per } = FORRADSMAL[k].behov();
-  let har = 0, plats = 0;
-  for (const q of slag) { const v = per?.[q] ?? 1, n = iForradet(s, q) * v; if (n > 0) { har += n; plats += n * rymmer(s, q) * v; } }
-  return har > 0 ? plats / har : rymmer(s, slag[0]) * (per?.[slag[0]] ?? 1);
+// så mycket av resursen k (maten, veden) lagerplatserna rymmer, i det behovet räknar (en gren är GREN ved): en ruta med ett slag i
+// behovet rymmer det slaget, en ruta där något annat som hör hemma där ligger inget, och en ledig ruta varje slag vägt efter hur mycket av förrådet det
+// slaget är. Med ett tomt förråd räknas det första slaget (steg 16.3.90)
+function resursRymmer(s: State, k: Resurs, pa: (x: number, y: number) => string | undefined) {
+  const { slag, per } = FORRADSMAL[k].behov(), v = (q: string) => per?.[q] ?? 1;
+  const andel = slag.map(q => ({ q, n: iForradet(s, q) * v(q) })).filter(a => a.n > 0), har = andel.reduce((n, a) => n + a.n, 0);
+  const tom = har > 0 ? andel : [{ q: slag[0], n: 1 }], tomHar = har > 0 ? har : 1;
+  let plats = 0;
+  lagerRutorna(s, (z, x, y) => {
+    const o = pa(x, y);
+    if (upptagen(z, o)) { if (slag.includes(o)) plats += rymd(s, x, y, o) * v(o); return; }
+    for (const a of tom) if (allows(z, a.q)) plats += a.n * rymd(s, x, y, a.q) * v(a.q) / tomHar;
+  });
+  return plats;
 }
 // bufferten och taket för varje material, räknade en gång i timmen (arbetsTimme i val.ts): b utan det minsta talet, t taket.
 // Maten och veden får sin plats i lagret här (t, steg 16.3.90), som lyxtaket begränsas av
 export function materialTimme(s: State): Record<string, { b: number; t: number }> {
-  const ut: Record<string, { b: number; t: number }> = {};
+  const ut: Record<string, { b: number; t: number }> = {}, pa = slagPaRutan(s);
   for (const k of MATERIAL_LIST) {
     const b = r3((s.forbruk?.[k] ?? 0) / FORRAD.forbrukDygn * FORRAD.materialDygn);
     ut[k] = { b, t: r3(rymmer(s, k)) };
   }
-  for (const k of Object.keys(FORRADSMAL) as Resurs[]) ut[k] = { b: 0, t: r3(resursRymmer(s, k)) };
+  for (const k of Object.keys(FORRADSMAL) as Resurs[]) ut[k] = { b: 0, t: r3(resursRymmer(s, k, pa)) };
   return ut;
 }
 // bufferten och taket för materialet k: det minsta talet räknas nu (elden kan ha tänts sedan timmens början)
@@ -298,10 +313,13 @@ function takOch(s: State, k: Materialslag) {
 // så stor del som byn delar (delning.ts), för det byn äger, och p:s familj sin för det den äger: resten, efter hur stor del av
 // invånarna familjen är. Bufferten (materialBuffert) är hela byns, summan av jagens. a = andelen byn delar
 export function materialJag(s: State, p: Person, k: Materialslag) {
-  const a = s.delning?.andel ?? 1, b = materialBuffert(s, k), tak = Math.max(b + 1, materialTak(s, k)), fam = familjOf(s, p.id);
+  const a = s.delning?.andel ?? 1, b = materialBuffert(s, k), tak = Math.max(b + 1, materialTak(s, k)), fam = familjOf(s, p.id), n = Math.max(1, living(s).length);
   return iHelaForradet(() => ({
     a, by: villageAmount(s, k), bBy: b * a, takBy: tak * a,
-    fam: fam.reduce((n, q) => n + ownsAmount(s, q, k), 0), bFam: b * (1 - a) * fam.length / Math.max(1, living(s).length),
+    fam: fam.reduce((m, q) => m + ownsAmount(s, q, k), 0), bFam: b * (1 - a) * fam.length / n,
+    // personen sin för det egna (som den egna maten, egnaMatDygn): det hen får ta (sitt eget och byns) och det familjen äger,
+    // mot hens del av hela bufferten
+    jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
   }));
 }
 // vill byn ha mer av slaget k än det har (steg 7.2.18)? Målen före begränsningen mot platsen: lagret görs större bara för det som

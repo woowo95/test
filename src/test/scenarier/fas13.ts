@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as SIM from '../../sim';
 import { husPa } from './byggnader';
-import { tvaVarianter, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack } from './hjalp';
+import { tvaVarianter, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
 import { GRAFER, grafHtml } from '../../ui/graf';
 import { setByn } from '../../ui/lage';
 import { lasBy } from '../delby';
@@ -1895,8 +1895,10 @@ SCENARIER.sparren = {
   text: 'Steg 13.9.6: spärren för den egna maten. Raden för egen mat är full när familjen har sin gräns (egenFull i FORRADSMAL, halva familjens buffert), så den som har mer än så går vidare till annat arbete. Den som har silver köper mat upp till gränsen av den som har mer, och den som säljer behåller lika mycket för sin egen familj. Den fattiga utan silver samlar själv.',
   kor: () => {
     const { MAT, FORRADSMAL, egenGrans, gain, ownsAmount, chooseTask, askForGift, payable } = SIM;
-    const s = SIM.createState(5, START); klockan(s, 10); tandEld(s); setFood(s, 40); SIM.setAmount(s, 'ved', 80); SIM.setAmount(s, 'grenar', Math.ceil(SIM.tandBuffert(s, 'grenar'))); SIM.setAmount(s, 'torrgras', Math.ceil(SIM.tandBuffert(s, 'torrgras'))); s.delning = { andel: 0 }; // tändmaterialet räcker, så att elden inte går före (provet gäller den egna maten); // byns mat under förrådets tak, så att det bybornas eget läggs i förrådet (steg 15.1.45)
+    const s = SIM.createState(5, START), z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); // lagret rymmer det var och en äger
+    klockan(s, 10); tandEld(s); setFood(s, 40); SIM.setAmount(s, 'ved', 80); SIM.setAmount(s, 'grenar', Math.ceil(SIM.tandBuffert(s, 'grenar'))); SIM.setAmount(s, 'torrgras', Math.ceil(SIM.tandBuffert(s, 'torrgras'))); s.delning = { andel: 0 }; // tändmaterialet räcker, så att elden inte går före (provet gäller den egna maten); // byns mat under förrådets tak, så att det bybornas eget läggs i förrådet (steg 15.1.45)
     const halv = nyInvanare(s, 'm', 30), fattig = nyInvanare(s, 'k', 30), kopare = nyInvanare(s, 'm', 30), odlare = nyInvanare(s, 'k', 30);
+    egenVedDel(s); // var och en har sin ved (bufferten per jag, steg 16.3.91), så att det är den egna maten som prövas
     const grans = egenGrans(s, halv), dygn = MAT.kvar(s, halv), full = grans / (FORRADSMAL.mat.egenFull ?? 1);
     const egenMat = (q: SIM.Person) => { let n = 0; for (let i = 0; i < 30; i++) { q.task = undefined; chooseTask(s, q); if ((q.task as SIM.Task | undefined)?.why?.startsWith('Behöver egen mat')) n++; } return n; };
     // en familj med mer än gränsen men mindre än hela bufferten

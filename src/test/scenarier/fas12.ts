@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
-import { SCENARIER, klockan, kor, korTills, testBy, styreTimme, medBank, medHus, nyInvanare, setFood, setItems, setMat, tandEld, tandOchFlinta } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, testBy, styreTimme, medBank, medHus, nyInvanare, setFood, setItems, setMat, tandEld, tandOchFlinta, egenVedDel } from './hjalp';
 import { START } from '../kor';
 
 // en by med myr: det första fröet från start vars karta har myr (kartan räknas utan att byn skapas)
@@ -188,10 +188,12 @@ SCENARIER.tillsyn = {
   kor: () => {
     const kolning = (medTillsyn: boolean) => {
       const s = SIM.createState(1, START), vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0];
+      const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); // lagret rymmer det var och en äger
       klockan(s, 9);
       for (const q of vuxna) (q.tek ??= {}).kolmila = 1;
       const t = medBank(s, 'kolmila');
       setMat(s, { bar: 400 }); SIM.setStock(s, { ved: 40 }); // mat nog, så att milan prövas och inte hungern
+      egenVedDel(s); // och var och en har sin ved (bufferten per jag, steg 16.3.91)
       SIM.branningKlar(s, p, { act: 'kola', phase: 'do', tx: t.x, ty: t.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task);
       if (!medTillsyn) for (const q of vuxna) q.tek!.kolmila = 0; // ingen kan se till milan
       const kol0 = SIM.amountOf(s, 'kol') + SIM.paMarken(s, 'kol');

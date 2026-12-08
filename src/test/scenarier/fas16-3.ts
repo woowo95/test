@@ -1114,6 +1114,8 @@ SCENARIER.forbvagt = {
   text: 'Förbättra har ingen fast ordning efter projekten och Byggplanen (steg 16.3.88, Arbetsordningen: Förbättra är aldrig tom, i fliken Människan): kolmilan, örtkrukan, krukan som bärs hem, soporna, bakningen och slåttern är rader i FORBATTRA med en poäng ur det de ger och vägs som de andra. En by med både sopor att bära och ont om ved fyller veden först, och en by med nog ved bär soporna. Mellan bufferten och taket vägs soporna mot veden: lite sopor väntar när veden just räcker, och mycket ved väger mindre än soporna',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
+    s.delning = { andel: 1 }; // byn delar allt: byns buffert är hela bufferten och ingen familj fyller sin egen del (bufferten per jag, steg 16.3.91)
+    const z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); // lagret har plats för veden mellan bufferten och lyxmålet (lyxtaket, steg 16.3.90)
     setFood(s, 400);
     for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
     SIM.setAmount(s, 'torrgras', Math.ceil(SIM.materialTak(s, 'torrgras'))); // höet har nått taket, och grenarna (som också brinner) sin buffert
@@ -1226,7 +1228,11 @@ SCENARIER.lyxplats = {
   kor: () => {
     // veden: ett vedlager som rymmer mer än bufferten men mindre än lyxmålet, och ett som rymmer tre gånger lyxmålet
     const v0 = lagerBy(1, undefined, 0, false), perRuta = SIM.rutaOf('ved') / SIM.vedPerDygn(v0.s), vBuf = SIM.buffert(v0.s, 'ved'), mal0 = SIM.lyxmal(v0.s, 'ved');
-    const sma = lagerBy(Math.ceil(vBuf * (1 + SIM.FORRADSMAL.ved.matt) / 2 / perRuta), undefined, 0, false), stor = lagerBy(Math.ceil(mal0 * 3 / perRuta), undefined, 0, false);
+    // rutorna i vedlagret är platsen för veden när inget annat ligger på dem: tändmaterialet (tandOchFlinta) tar sina rutor där,
+    // så det lilla lagret får så många rutor till
+    const rutor = Math.ceil(vBuf * (1 + SIM.FORRADSMAL.ved.matt) / 2 / perRuta), prov = lagerBy(rutor, undefined, 0, false).s, vl = prov.lagren!.find(z => z.slag === 'bransle')!;
+    const andra = SIM.stacksOf(prov).filter(a => a.n > 0 && a.k !== 'ved' && a.k !== 'grenar' && a.x >= vl.x && a.x < vl.x + vl.w && a.y >= vl.y && a.y < vl.y + vl.h).length;
+    const sma = lagerBy(rutor + andra, undefined, 0, false), stor = lagerBy(Math.ceil(mal0 * 3 / perRuta), undefined, 0, false);
     sma.vedTill(vBuf / 2); stor.vedTill(vBuf / 2);
     const plats0 = SIM.platsDygn(sma.s, 'ved'), tak0 = SIM.lyxtak(sma.s, 'ved');
     // fyllaVed på Förbättra, med veden på dygn dygn: poängen i snitt över 40 val (personens brus)
@@ -1261,9 +1267,12 @@ SCENARIER.lyxplats = {
 };
 
 SCENARIER.buffertjag = {
-  text: 'Steg 16.3.91: bufferten för ved och material räknas per jag, som maten. I en by där hälften av det man skaffar går till byn (andelen 0,5) och byns förråd är fullt av byns ved hämtar den vars familj inte äger någon ved egen ved, men inte när familjen äger sin del. Byns buffert ändras inte av det en familj äger: när byns egen ved är under byns del av bufferten hämtar folk ved åt byn också när familjerna äger mer ved än hela bufferten, och byns dygn är desamma. Grenarna (ett material) följer samma regel',
+  text: 'Steg 16.3.91: bufferten för ved och material räknas per jag, som maten: byn har sin för det byn äger, familjen sin för det familjen äger och personen sin för det egna. I en by där hälften av det man skaffar går till byn (andelen 0,5) och byns förråd är fullt av byns ved hämtar den vars familj inte äger någon ved egen ved, men inte när familjen äger sin del. Byns buffert ändras inte av det en familj äger: när byns egen ved är under byns del av bufferten hämtar folk ved åt byn också när familjerna äger mer ved än hela bufferten, och byns dygn är desamma. Den som är sin egen familj och äger familjens del men själv har ved för kortare tid än bufferten hämtar egen ved (personens del). Grenarna (ett material) följer samma regel',
   kor: () => {
-    const ny = () => { const s = SIM.createState(5, START); klockan(s, 10); tandEld(s); setFood(s, 300); tandOchFlinta(s); s.delning = { andel: 0.5 }; return s; };
+    // lagret rymmer byns och familjernas ved, så att det de äger ligger i förrådet och räknas
+    // var och en äger mat för hela bufferten, så att det är veden som prövas och inte den egna maten
+    const egenMat = (s: SIM.State, folk: readonly SIM.Person[]) => { const n = Math.ceil(SIM.matPerDygn(s) * SIM.buffert(s, 'mat') * 2 / living(s).length); for (const q of folk) SIM.put(s, 'torrkott', n, { [q.id]: n }); SIM.touch(s); };
+    const ny = () => { const s = SIM.createState(5, START), z = SIM.zoneOf(s); s.lagren = [{ ...z, w: 6, h: 6 }]; SIM.touch(s); klockan(s, 10); tandEld(s); setFood(s, 300); tandOchFlinta(s); s.delning = { andel: 0.5 }; egenMat(s, living(s)); return s; };
     const nollstall = (s: SIM.State) => { for (const q of living(s)) { Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); q.task = undefined; } s.arbBehov = undefined; };
     // så många gånger av n som p väljer ett arbete vars skäl börjar med why
     const val = (s: SIM.State, folk: SIM.Person[], why: string, n = 20) => {
@@ -1296,12 +1305,31 @@ SCENARIER.buffertjag = {
     const gTom = SIM.materialKvar(c, q, 'grenar');
     const gn = Math.ceil(SIM.materialJag(c, q, 'grenar').bFam); for (const r of SIM.familjOf(c, q.id)) SIM.put(c, 'grenar', gn, { [r.id]: gn }); SIM.touch(c);
     const gFull = SIM.materialKvar(c, q, 'grenar'), gj = SIM.materialJag(c, q, 'grenar');
+    // D: personen sin för det egna. En ny invånare utan familj äger familjens del av bufferten (hälften, andelen 0,5) och byn
+    // har ingen ved: familjens del är full, men det hen själv får ta räcker kortare än bufferten, och den egna veden väger.
+    // Grenarna på samma sätt: med familjens del men mindre än sin del av hela bufferten vill hen ha mer än byns del ger
+    const d = ny(), dBuf = SIM.buffert(d, 'ved'), en = nyInvanare(d, 'm', 30); egenMat(d, [en]);
+    // grenarna till tändningen ägs av en annan familj: elden har sitt tändmaterial, men byn har inget bränsle hen får ta
+    const tg = Math.ceil(SIM.tandBuffert(d, 'grenar') - 1e-9), annan = vuxna(d).find(r => r !== en)!;
+    SIM.setAmount(d, 'ved', 0); SIM.setAmount(d, 'grenar', 0); SIM.put(d, 'grenar', tg, { [annan.id]: tg }); SIM.touch(d);
+    const enVed = Math.ceil(vedDygn(d) * dBuf * 0.5 * 1.1 / living(d).length); SIM.put(d, 'ved', enVed, { [en.id]: enVed }); SIM.touch(d);
+    // vikten för den egna veden (jagVikt i val.ts, samma för maten): familjens del är full, personens inte
+    const enFam = SIM.familjVedDygn(d, SIM.familjOf(d, en.id)), enJag = SIM.egnaVedDygn(d, en), jv = SIM.jagVikt(d, en, 'ved', SIM.woodDays(d), 0);
+    // när hen själv äger mer än hela bufferten väger den egna veden inget
+    const mer = Math.ceil(vedDygn(d) * dBuf * 1.2 / living(d).length); SIM.put(d, 'ved', mer, { [en.id]: mer }); SIM.touch(d);
+    const merJag = SIM.egnaVedDygn(d, en), jvMer = SIM.jagVikt(d, en, 'ved', SIM.woodDays(d), 0);
+    SIM.setAmount(d, 'ved', 0); SIM.touch(d);
+    SIM.setAmount(d, 'grenar', 0); SIM.touch(d);
+    const dj0 = SIM.materialJag(d, en, 'grenar'), dg = Math.ceil(dj0.bFam * 1.1 + 1e-9); SIM.put(d, 'grenar', dg, { [en.id]: dg }); SIM.touch(d);
+    const dj = SIM.materialJag(d, en, 'grenar'), dKvar = SIM.materialKvar(d, en, 'grenar'), dBy = SIM.omtanke(d, en) * dj.a;
     return [
       [`byns förråd är fullt av byns ved (${fullBy.toFixed(1)} dygn mot bufferten ${buf.toFixed(1)}), och den vars familj inte äger någon ved (${tomFam.toFixed(1)} dygn) hämtar egen ved (${tomVal} av 20)`, fullBy > buf && tomFam === 0 && tomVal > 0],
       [`när familjen äger sin del (${fullFam.toFixed(1)} dygn) hämtar hen ingen egen ved (${fullVal} av 20)`, fullFam > 0 && fullVal === 0],
       [`byns egen ved räcker lika länge när familjerna äger ved (${fore.toFixed(2)} och ${efter.toFixed(2)} dygn, under byns del ${(bBuf / 2).toFixed(2)}; hela förrådet ${allt.toFixed(1)} mot bufferten ${bBuf.toFixed(1)})`, Math.abs(fore - efter) < 1e-6 && fore < bBuf / 2 && allt > bBuf],
       [`folk hämtar ved åt byn också när familjerna äger mer än hela bufferten (${efterVal} val, ${foreVal} när de inget äger)`, foreVal > 0 && efterVal > 0],
       [`grenarna: byns ${gj.by} grenar är över byns del av taket (${gj.takBy.toFixed(1)}, bufferten ${gb.toFixed(1)}), och den vars familj saknar grenar vill ändå ha (${gTom.toFixed(2)}), men inte när familjen har sin del (${gj.fam} mot ${gj.bFam.toFixed(1)}: ${gFull.toFixed(2)})`, gj.by > gj.takBy && gTom >= 0.5 - 1e-9 && gj.fam >= gj.bFam && gFull < 0.1],
+      [`personen sin för det egna: den som är sin egen familj och äger familjens del (${enFam.toFixed(2)} dygn mot ${(dBuf * 0.5).toFixed(2)}, familjens vikt ${jv.wFam.toFixed(2)}) men själv har ved för ${enJag.toFixed(2)} dygn, under bufferten ${dBuf.toFixed(2)}, vill ha egen ved (${jv.wEgen.toFixed(2)}, skälet räknar ${jv.egen.toFixed(2)} dygn), men inte när hen själv har ved för ${merJag.toFixed(2)} dygn (${jvMer.wEgen.toFixed(2)})`, SIM.familjOf(d, en.id).length === 1 && enFam >= dBuf * 0.5 && jv.wFam === 0 && enJag < dBuf && jv.wEgen > 0 && Math.abs(jv.egen - enJag) < 1e-9 && merJag >= dBuf && jvMer.wEgen === 0],
+      [`grenarna: med familjens del (${dj.fam} mot ${dj.bFam.toFixed(1)}) men mindre än sin del av hela bufferten (${dj.jag} mot ${dj.bJag.toFixed(1)}) vill hen ha mer (${dKvar.toFixed(2)}) än byns del ger (${dBy.toFixed(2)})`, dj.fam >= dj.bFam && dj.jag < dj.bJag && dKvar > dBy + 0.1],
     ];
   },
 };
