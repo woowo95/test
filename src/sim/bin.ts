@@ -32,6 +32,7 @@ import { avbryt } from './lager';
 import { kartStrider } from './kartstrid';
 import { tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
 import { FAROR } from './efterstrid';
+import type { Ur } from './varde';
 
 export const BIN = balans('bin', {
   r: 10, // bina flyger så här många rutor från samhället
@@ -230,6 +231,11 @@ export function skattaVal(s: State, p: Person) {
   }
   return b;
 }
+// saken som skärs bort ur kupan när den skattas, och dess värde (steg 16.3.95, varde.ts): arbetet att skatta en kupa delat på det
+// vax skattningen ger när den tar det som ligger över vinterhonungen i en full kupa (BIN.rymmer − BIN.vinter kakor, ett vax per
+// BIN.vaxPer kakor), som för andra saker byn gör. Honungen har sitt värde av samlandet; kupan och bina förbrukas inte
+const VAX = 'bivax';
+export const vaxUr = (k: string): Ur | undefined => k === VAX ? { av: {}, min: BIN.skattaMin, ger: (BIN.rymmer - BIN.vinter) / BIN.vaxPer } : undefined;
 // hen tar så många hela kakor hen kan bära; varannan skattad kaka ger ett bivax av de tomma vaxkakor som skärs bort.
 // Honungen och vaxet är ägarens, och arbetet övar djurskötseln
 export function skattaKlar(s: State, p: Person, ref?: number) {
@@ -241,7 +247,7 @@ export function skattaKlar(s: State, p: Person, ref?: number) {
   t.bi! -= n; put(s, 'honung', n, { [ag]: n }); t.skattare = p.id; useK(p, 'vinterhonung', s.now);
   t.skattat = (t.skattat ?? 0) + n;
   const vax = Math.floor(t.skattat / BIN.vaxPer);
-  if (vax > 0) { t.skattat -= vax * BIN.vaxPer; put(s, 'bivax', vax, { [ag]: vax }); count(s, 'bivax', vax); }
+  if (vax > 0) { t.skattat -= vax * BIN.vaxPer; put(s, VAX, vax, { [ag]: vax }); count(s, 'bivax', vax); }
   if (p.task?.tool === 'fackla') wearUsed(s, p, 1); // facklan slits som andra redskap
   ovaArbete(s, p, 'skatta', BIN.skattaMin); gjort(s, p, 'skattat'); count(s, 'honungKupa', n);
   if (forstaGang(s, 'forstaSkattning')) log(s, `${p.name} skattade byns första bikupa och fick ${antal(n, 'honung')}.`, 'world', [p.id]);

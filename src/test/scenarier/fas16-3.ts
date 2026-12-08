@@ -1409,3 +1409,32 @@ SCENARIER.slaktrad = {
     ];
   },
 };
+
+// steg 16.3.95: ullen och vaxet har inga fasta värden i SAKER. Grundvärdet är arbetet som ger dem, ur registren: klippningen
+// (BOSKAP.klippMin delat på det ett får ger, ull på artens rad i TAMDJUR) och skattningen (BIN.skattaMin delat på det vax en full
+// kupas skattning ger). Värdet följer raden: tar klippningen dubbelt så lång tid är ullen värd dubbelt så mycket
+SCENARIER.ullvarde = {
+  text: 'Steg 16.3.95: ull och bivax har inga fasta värden i SAKER; grundvärdet är arbetstiden i registret (klippningen och skattningen) delat på det en gång ger, och följer arbetstiden när raden ändras',
+  kor: () => {
+    const far = (Object.keys(SIM.TAMDJUR) as SIM.TamArtId[]).map(SIM.tamArt).find(a => (a.ull ?? 0) > 0)!;
+    const ullVantat = SIM.BOSKAP.klippMin / 60 * SIM.ARBETE / far.ull!;
+    const vaxVantat = SIM.BIN.skattaMin / 60 * SIM.ARBETE / ((SIM.BIN.rymmer - SIM.BIN.vinter) / SIM.BIN.vaxPer);
+    const ull = SIM.grundvarde('ull'), vax = SIM.grundvarde('bivax');
+    const nara = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+    // raden för ullen får dubbelt så lång klippning: värdet räknas om ur raden
+    const rad = SIM.AV_DJUREN.ull!, min = rad.min;
+    let dubbel = 0;
+    try { rad.min = () => 2 * min(); SIM.nyaVarden(); dubbel = SIM.grundvarde('ull'); } finally { rad.min = min; SIM.nyaVarden(); }
+    const s = SIM.createState(3, START);
+    SIM.setAmount(s, 'ull', 0); SIM.setAmount(s, 'bivax', 0);
+    const fore = SIM.rikedom(s); SIM.setAmount(s, 'ull', 10); SIM.setAmount(s, 'bivax', 10);
+    const okning = SIM.rikedom(s) - fore;
+    return [
+      ['ullen och bivaxet har inga fasta värden i SAKER', SIM.SAKER.ull!.varde === undefined && SIM.SAKER.bivax!.varde === undefined],
+      [`ullens värde är klippningen delat på ullen ett får ger (${ull.toFixed(4)}, väntat ${ullVantat.toFixed(4)})`, nara(ull, ullVantat)],
+      [`vaxets värde är skattningen delat på vaxet en full kupa ger (${vax.toFixed(4)}, väntat ${vaxVantat.toFixed(4)})`, nara(vax, vaxVantat)],
+      [`med dubbelt så lång klippning i raden är ullen värd dubbelt så mycket (${dubbel.toFixed(4)})`, nara(dubbel, 2 * ullVantat) && nara(SIM.grundvarde('ull'), ull)],
+      [`tio ull och tio bivax i förrådet ökar byns rikedom med sitt grundvärde (${okning.toFixed(3)})`, nara(okning, 10 * ull + 10 * vax)],
+    ];
+  },
+};

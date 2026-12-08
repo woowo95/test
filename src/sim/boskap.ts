@@ -301,7 +301,16 @@ export function avlivaKlar(s: State, p: Person, ref?: number) {
 }
 import { handelse } from './rykten';
 import { tanke } from './tankar';
-// mjölkens värde (steg 15.1.34, varde.ts): arbetet att mjölka en get, delat på mjölken den ger
-export const mjolkUr = (k: string): Ur | undefined => k === 'mjolk' ? { av: {}, min: BOSKAP.mjolkMin, ger: tamArt('get').mjolk! } : undefined;
+// det djuren ger (steg 15.1.34 och 16.3.95, varde.ts): saken, fältet på artens rad i TAMDJUR som säger hur mycket en gång ger, och
+// minuterna arbetet tar i BOSKAP. Grundvärdet är arbetet delat på det en gång ger, hos den första arten i registret som ger saken,
+// som för andra saker byn gör; djuret självt förbrukas inte och ingår inte. En ny sak från djuren är en ny rad
+export const AV_DJUREN: Record<string, { falt: 'ull' | 'mjolk'; min: () => number }> = {
+  ull: { falt: 'ull', min: () => BOSKAP.klippMin }, // klippningen (klippKlar)
+  mjolk: { falt: 'mjolk', min: () => BOSKAP.mjolkMin }, // mjölkningen (mjolkaKlar)
+};
+export function djurUr(k: string): Ur | undefined {
+  const r = AV_DJUREN[k], a = r && (Object.keys(TAMDJUR) as TamArtId[]).map(tamArt).find(x => (x[r.falt] ?? 0) > 0);
+  return r && a ? { av: {}, min: r.min(), ger: a[r.falt]! } : undefined;
+}
 import type { Ur } from './varde';
 import { grundvarde } from './varde';

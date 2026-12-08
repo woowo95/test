@@ -39,7 +39,9 @@ export const VARDE = balans('varde', {
 // för det som inte görs med en teknik (skrotet, som är det som blir kvar)
 export interface Ur { av: Record<string, number>; min: number; ger: number; tek?: string; pa?: number; niva?: number; tid?: undefined; act?: undefined; sallsynt?: undefined }
 const UR: Record<string, Ur> = {};
-export function vardeUr(k: string, u: Ur) { UR[k] = u; raVarde.clear(); varden.clear(); sakNiva.clear(); }
+export function vardeUr(k: string, u: Ur) { UR[k] = u; nyaVarden(); }
+// glömmer de räknade värdena, så att de räknas om ur registren nästa gång (när ett recept eller en rad ändrats)
+export function nyaVarden() { raVarde.clear(); varden.clear(); sakNiva.clear(); }
 // det som har sitt recept i systemets egen fil (vätskorna, steg 15.1.34; skrotet och bladet, steg 15.1.35): vardeKrok.ur, satt i steg.ts
 const urOf = (k: string): Ur | undefined => UR[k] ?? rattUr(k) ?? vardeKrok.ur(k);
 
