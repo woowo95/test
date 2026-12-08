@@ -9,14 +9,15 @@ import { gen } from './ord';
 // och när hagen betats ner (`nedbetad`) läggs en ny ut och djuren leds dit i handlingen `valla` (`vallaVal`,
 // `vallaKlar`), med rep eller en lojal hund (`vallaHund`). Ängen och hagen byter plats (steg 16.3.115): den slagna ängen
 // prövas som ny hage (`angSomHage`), och hela flocken leds ut ur hagen som vilar (`lamnas`, `Hage.vilar`), som blir äng
-// (`hageSomAng` i slatter.ts). Scenarierna `hage`, `hagflytt`, `hagvaxling`.
+// (`hageSomAng` i slatter.ts). Ett rymt djur strövar bort från byn in i skogen (`loståg`), och att hämta det är ett arbete tills det
+// är tillbaka (steg 16.3.116: `vallaTill`, `vallaLed`, `ledMed`, `vallaFram`). Scenarierna `hage`, `hagflytt`, `hagvaxling`, `djurrymt`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
 import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, annanGor } from './folk';
 import { getable, takeMaterial } from './behov';
 import { chansPer, rnd } from './slump';
-import { H, Person, State, T, W, inMap } from './typer';
+import { H, Person, State, T, Task, W, inMap } from './typer';
 import { groundOf } from './mark';
 import { BAR, FOREST } from './vag';
 import { tabortBuske } from './buskar';
@@ -42,7 +43,8 @@ export function stepHagar(s: State, dt = 3600) {
 // Hagen är ett projekt (raden hage i PROJEKT, projekt.ts, steg 10.2.36): någon märker ut den och sätter staketet.
 // Djuren äter det som redan finns i marken (mark.ts, buskar.ts): getterna helst buskar och ungträd, fåren gräset. Är hagen för
 // liten äts betet upp fortare än det växer, marken blir bar och djuren svälter. Staketet slits av vädret och djuren; ett hål
-// släpper ut djuren, som betar fritt tills någon lagat hålet och lett tillbaka dem med ett rep (handlingen valla)
+// släpper ut djuren, som strövar bort från byn in i skogen tills någon lagat hålet, hämtat dem och lett dem tillbaka med ett rep
+// (handlingen valla, steg 16.3.116)
 export interface Hage { id: number; x: number; y: number; w: number; h: number; vilar?: number } // vilar: när djuren började ledas ut ur den nedbetade hagen, som får vila (steg 16.3.115)
 // nästa lediga id bland hagarna eller ängarna, som kan tas bort när de byter plats (steg 16.3.115)
 export const nyttId = (l: { id: number }[]) => l.reduce((m, q) => Math.max(m, q.id), 0) + 1;
@@ -59,7 +61,6 @@ export const HAGE = balans('hage', {
   buskMat: 0.5, // en buske stillar så mycket hunger (geten äter upp den)
   tradMat: 0.3, // ett ungträd stillar så mycket hunger (geten äter upp det)
   vallaMin: 5, // minuter för att leda ett djur med rep in i hagen (en stor sak)
-  fri: 12, // ett djur utan hage strövar högst så här långt (rutor) från byns mitt
   flyttDygn: 1, // en hage vars bete räcker kortare än så här många dygn för djuren i den är nedbetad: djuren flyttas (steg 9.8.6)
   hundLojal: 0.6, // en hund som är minst så här lojal hjälper ägaren att valla hela flocken på en gång
   vattenVikt: 0.5, // platsen för en ny hage kostar 1 + vattenVikt × avståndet till vattnet / hagens sida gånger mer (steg 15.1.144)
@@ -231,6 +232,7 @@ function betesRuta(s: State, d: Tamdjur, rs: number[]) {
 function stepBete(s: State, d: Tamdjur, dt: number) {
   if (d.fahus !== undefined) return; // i fähuset i istiden betar djuret inte utan äter hö (steg 9.8.9, slatter.ts)
   if (spand(s, d.id)) return; // dragdjuret drar släden (steg 10.10.3)
+  if (leds(s, d)) return; // djuret leds i repet och går bredvid den som leder (steg 16.3.116)
   let h = hageById(s, d.hage);
   if (h && !(d.x >= h.x && d.x < h.x + h.w && d.y >= h.y && d.y < h.y + h.h)) { d.x = h.x + h.w / 2; d.y = h.y + h.h / 2; d.mal = undefined; } // efter turen går dragdjuret tillbaka in i sin hage
   if (h && !hageHel(s, h) && chansPer(s, HAGE.rymma, 3600, dt, 'tamdjur')) {
@@ -252,13 +254,13 @@ function stepBete(s: State, d: Tamdjur, dt: number) {
   }
   const b = betesRuta(s, d, rs);
   if (!b) {
-    if (!h) { const m = loståg(s, d, 1); if (m) d.mal = m; } // inget att äta här: djuret strövar vidare en ruta, mot byn om det kommit för långt bort
+    if (!h) { const m = loståg(s, d, 1); if (m) d.mal = m; } // inget att äta här: djuret strövar vidare en ruta, bort från byn
     return;
   }
   d.mal = { x: b.i % W + 0.5, y: Math.floor(b.i / W) + 0.5, i: b.i, slag: b.slag }; // djuret går dit och äter när det kommit fram (betesdjurSteg)
 }
 // rutan ett mätt djur strövar till: i hagen inom TAM.strovR rutor, helst med gräs (det bästa av några); ett löst djur bland rutorna
-// omkring sig, och mot byn när det kommit längre bort än HAGE.fri
+// omkring sig på sidan bort från byn (loståg)
 function stroval(s: State, d: Tamdjur, h: Hage | undefined) {
   if (!h) return loståg(s, d, TAM.strovR);
   const g = groundOf(s), t = getMap(s.seed).tiles, r = TAM.strovR;
@@ -272,10 +274,12 @@ function stroval(s: State, d: Tamdjur, h: Hage | undefined) {
   }
   return bi >= 0 ? { x: bi % W + 0.5, y: Math.floor(bi / W) + 0.5 } : undefined;
 }
+// Ett djur utan hage och utan någon som leder det strövar bort från byn in i skogen (steg 16.3.116): varje sträcka går åt något håll
+// på den halva av cirkeln som vetter bort från byns mitt, så att det kommer längre ut ju längre det går löst
 function loståg(s: State, d: Tamdjur, r: number) {
-  const m = bynsMitt(s), langt = Math.hypot(d.x - m.x, d.y - m.y) > HAGE.fri;
-  const v = rnd(s, 'tamdjur') * Math.PI * 2, n = langt ? 1 : 1 + Math.floor(rnd(s, 'tamdjur') * r);
-  const nx = langt ? d.x + Math.sign(m.x - d.x) * r : d.x + Math.round(Math.cos(v) * n), ny = langt ? d.y + Math.sign(m.y - d.y) * r : d.y + Math.round(Math.sin(v) * n);
+  const m = bynsMitt(s), bort = Math.atan2(d.y - m.y, d.x - m.x);
+  const v = bort + (rnd(s, 'tamdjur') - 0.5) * Math.PI, n = 1 + Math.floor(rnd(s, 'tamdjur') * r);
+  const nx = d.x + Math.round(Math.cos(v) * n), ny = d.y + Math.round(Math.sin(v) * n);
   return inMap(Math.floor(nx), Math.floor(ny)) && Math.floor(ny) < H && !blocked(s, nx, ny) ? { x: nx, y: ny } : undefined; // inte ut i vattnet eller in i en vägg
 }
 // djuret äter på betesrutan b: ett större djur blir hungrigt fortare och tar större tuggor av gräset (ater, steg 10.10.1)
@@ -292,6 +296,7 @@ export function betesdjurSteg(s: State, dt: number) {
   for (const d of betesdjurOf(s)) {
     const m = d.mal;
     if (!m) continue;
+    if (leds(s, d)) { d.mal = undefined; continue; } // i repet går djuret bredvid den som leder (ledMed)
     const h = hageById(s, d.hage);
     if (d.fahus !== undefined || spand(s, d.id) || (h && !(m.x >= h.x && m.x < h.x + h.w && m.y >= h.y && m.y < h.y + h.h))) { d.mal = undefined; continue; }
     const dx = m.x - d.x, dy = m.y - d.y, dd = Math.hypot(dx, dy), steg = TAM.betesFart * GANG.fart * dt;
@@ -303,12 +308,16 @@ export function betesdjurSteg(s: State, dt: number) {
 
 // ---------- valla: leda djuren med rep till en hage ----------
 // Den vuxne som har ett rep leder ett betesdjur som går utanför hagen (nyköpt eller rymt) in i en hel hage, eller från en
-// nedbetad hage till en hage med bete (steg 9.8.6). Har hen en hund som är lojal nog vallar hen hela flocken på en gång
+// nedbetad hage till en hage med bete (steg 9.8.6). Har hen en hund som är lojal nog vallar hen hela flocken på en gång.
+// Att hämta är ett arbete tills djuret är tillbaka (steg 16.3.116): hen går till djuret, där det är nu (vallaTill), sätter repet på
+// det (arbetet, HAGE.vallaMin), och leder det till hagen (vallaLed); djuret går bredvid (ledMed), och framme släpps det in (vallaKlar)
+// djuret leds i repet just nu (Task.leder)
+export const leds = (s: State, d: Tamdjur) => living(s).some(p => p.task?.leder?.includes(d.id));
 export const vallaHund = (s: State, p: Person) => tamdjurOf(s).find(d => d.art === 'hund' && d.agare === p.id && (d.lojal ?? 0) >= HAGE.hundLojal);
 // djuren som vallas tillsammans med d: med en hund alla i samma hage (eller alla lösa), annars bara d
 function flocken(s: State, p: Person, d: Tamdjur) {
   if (!vallaHund(s, p)) return [d];
-  return betesdjurOf(s).filter(q => q.hage === d.hage && (d.hage !== undefined || Math.hypot(q.x - d.x, q.y - d.y) <= TAM.mataR));
+  return betesdjurOf(s).filter(q => q.hage === d.hage && !leds(s, q) && (d.hage !== undefined || Math.hypot(q.x - d.x, q.y - d.y) <= TAM.mataR));
 }
 // hagen djuret d leds till med n djur: den med längst bete, och för ett löst djur annars den närmaste hela hage där djuren har både
 // bete och vatten en tid (hageDygn, steg 15.1.144)
@@ -319,9 +328,9 @@ function vallaMal(s: State, d: Tamdjur, n: number, fran?: Hage) {
 export function vallaVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || getable(s, p, 'rep') < 1 || !isLight(s.now)) return undefined;
   if (!hagarOf(s).some(h => hageHel(s, h))) return undefined;
-  let b: Tamdjur | undefined, bd = TAM.mataR * 2;
+  let b: Tamdjur | undefined, bd = Infinity; // ett rymt djur hämtas hur långt in i skogen det än gått (steg 16.3.116)
   for (const d of betesdjurOf(s)) {
-    if (d.fahus !== undefined || annanGor(s, p, 'valla', d.id)) continue; // djuren i fähuset står kvar
+    if (d.fahus !== undefined || annanGor(s, p, 'valla', d.id) || leds(s, d)) continue; // djuren i fähuset står kvar
     const h = hageById(s, d.hage);
     if (h ? !(lamnas(s, h) && malHage(s, flocken(s, p, d).length, h)) : !vallaMal(s, d, flocken(s, p, d).length)) continue; // ingen hage att leda det till
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
@@ -329,12 +338,46 @@ export function vallaVal(s: State, p: Person) {
   }
   return b;
 }
-export function vallaKlar(s: State, p: Person, ref?: number) {
+// på väg till djuret (gången i taskStep, foljer 'djur' i ACTS): målet följer djuret, som kan ha strövat vidare
+export function vallaTill(s: State, _p: Person, tk: Task) {
+  const d = tamdjurOf(s).find(q => q.id === tk.ref);
+  if (d && Math.hypot(d.x - tk.tx, d.y - tk.ty) > 1.5) { tk.tx = d.x; tk.ty = d.y; }
+}
+// repet sitter (KLAR för valla): p leder djuret, eller flocken med hunden, till hagen. Djuret har strövat ifrån hen medan hen arbetade:
+// det är inte fångat, och valet tar det igen
+export function vallaLed(s: State, p: Person, t: Task) {
+  const d = tamdjurOf(s).find(q => q.id === t.ref);
+  if (!d || Math.hypot(d.x - p.x, d.y - p.y) > TAM.strovR + 1.5) return;
+  const fran = hageById(s, d.hage);
+  if (fran && !lamnas(s, fran)) return;
+  const fl = flocken(s, p, d), h = vallaMal(s, d, fl.length, fran);
+  if (!h) return;
+  const rs = hageRutor(h), fria = rs.filter(i => !blocked(s, i % W + 0.5, Math.floor(i / W) + 0.5)), plats = fria.length ? fria : rs;
+  const i = plats.reduce((a, b) => Math.hypot(b % W + 0.5 - p.x, Math.floor(b / W) + 0.5 - p.y) < Math.hypot(a % W + 0.5 - p.x, Math.floor(a / W) + 0.5 - p.y) ? b : a); // in genom närmaste kanten
+  t.phase = 'back'; t.leder = fl.map(q => q.id); t.tx = i % W + 0.5; t.ty = Math.floor(i / W) + 0.5;
+  t.why = fl.length > 1 ? 'Leder djuren till hagen' : `Leder ${tamArt(d.art).ord[3]} till hagen i ett rep`;
+  for (const q of fl) q.mal = undefined;
+}
+// djuren i repet går bredvid den som leder. false: inget djur är kvar att leda (vargen tog det), och arbetet är slut
+export function ledMed(s: State, p: Person, t: Task) {
+  const fl = tamdjurOf(s).filter(q => t.leder!.includes(q.id));
+  if (!fl.length) { t.leder = undefined; p.task = undefined; return false; }
+  for (const q of fl) { q.x = p.x; q.y = p.y; q.mal = undefined; }
+  return true;
+}
+// framme vid hagen med djuren (LAMNA för valla)
+export function vallaFram(s: State, p: Person, t: Task) {
+  const fl = tamdjurOf(s).filter(q => t.leder?.includes(q.id));
+  t.leder = undefined; p.task = undefined;
+  if (fl.length) vallaKlar(s, p, fl[0].id, fl);
+}
+// djuret ref (och flocken fl som leddes med det) släpps in i hagen
+export function vallaKlar(s: State, p: Person, ref?: number, led?: Tamdjur[]) {
   const d = tamdjurOf(s).find(q => q.id === ref);
   if (!d) return;
   const fran = hageById(s, d.hage);
   if (fran && !lamnas(s, fran)) return;
-  const fl = flocken(s, p, d);
+  const fl = led ?? flocken(s, p, d);
   const h = vallaMal(s, d, fl.length, fran);
   if (!h) return;
   const rs = hageRutor(h);

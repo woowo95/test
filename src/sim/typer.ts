@@ -151,6 +151,7 @@ export interface Task {
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
   stilla?: number; // står still på vägen till den tiden: ett moment vid en plats på vägen, som sköljningen vid vattnet (steg 16.3.104)
   vg?: string[]; // varda: behandlingarna som gjorts under vården, en i taget (steg 15.1.104, halsa.ts)
+  leder?: number[]; // valla: djuren som leds i repet till hagen och går bredvid (steg 16.3.116, ledMed i hage.ts)
   tillbaka?: true; // stallaFram: varan bärs från varubordet tillbaka till ägarens förråd (steg 15.1.99, affar.ts)
   eldFor?: Act; // tanda och elda: arbetet vid elden som elden tänds eller får ved för (ELDARBETEN i eld.ts)
   sele?: number; // barnet som modern bär i bärselen (steg 13.2.3, barsele.ts)

@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114 och 16.3.115).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115 och 16.3.116).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2062,6 +2062,59 @@ SCENARIER.hagvaxling = {
       [`förra årets hage är äng efter dygnet (ängar ${vid(angar)}, hagen var ${ra})`, angar.includes(ra) && !hagar.includes(ra)],
       [`djuren betar i den nya hagen (${iNya} av ${djur.length})`, iNya === djur.length],
       [`ingen ny mark har tagits (${hagar.length} hage, ${angar.length} äng)`, hagar.length === 1 && angar.length === 1],
+    ];
+  },
+};
+
+SCENARIER.djurrymt = {
+  text: 'Steg 16.3.116: ett rymt djur går ut i skogen tills någon lagar hålet och hämtar det. En by på sommaren med ett får i en hage med ett hål i staketet: fåret rymmer genom hålet och strövar under ett dygn (ett år i spelet) bort från byn in i skogen, längre än de 12 rutor från byns mitt det förut stannade inom. När hålet är lagat går någon ut till fåret där det är, sätter repet på det och leder det tillbaka; fåret går bredvid hela vägen, och arbetet är slut först när det är inne i hagen',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 10);
+    s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+    SIM.setAmount(s, 'grenar', 400); SIM.setAmount(s, 'rep', 4); setFood(s, 600);
+    for (const q of vuxna(s)) (q.tek ??= {}).staket = 1;
+    const pa = friPlats(s, 6, 6, []);
+    if (!pa) return [['en ledig plats för hagen nära byn', false]];
+    const A = SIM.nyHage(s, pa), g = SIM.groundOf(s);
+    for (const i of SIM.hageRutor(A)) g.cover[i] = 1;
+    const far = SIM.nyttTamdjur(s, 'far', A.x + A.w / 2, A.y + A.h / 2, undefined, s.now - 3 * SIM.DAY); far.hage = A.id; far.hunger = 0;
+    SIM.touch(s);
+    const m = SIM.bynsMitt(s), bort = () => Math.hypot(far.x - m.x, far.y - m.y);
+    // ett hål på sidan bort från byn
+    const hal = SIM.hageKant(s, A).reduce((a, b) => Math.hypot(b % SIM.W - m.x, Math.floor(b / SIM.W) - m.y) > Math.hypot(a % SIM.W - m.x, Math.floor(a / SIM.W) - m.y) ? b : a);
+    SIM.rivStaket(s, hal);
+    const djuren = () => { SIM.stepHagar(s); SIM.betesdjurSteg(s, 3600); far.hunger = 0; far.torst = 0; };
+    let t = 0;
+    for (; t < 400 && far.hage !== undefined; t++) djuren();
+    const rymde = far.hage === undefined, d0 = bort();
+    for (let i = 0; i < 24; i++) djuren();
+    const d1 = bort();
+    const skog = (() => { let n = 0; const cx = Math.floor(far.x), cy = Math.floor(far.y); for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (SIM.inMap(cx + dx, cy + dy) && g.trees[(cy + dy) * SIM.W + cx + dx] >= SIM.FOREST) n++; return n; })(), ute = SIM.utanforByn(s, far.x, far.y);
+    // hålet lagas, och byn lever tills fåret är tillbaka
+    for (const i of SIM.hageKant(s, A)) if (!SIM.harStaket(s, i)) (s.staket ??= []).push(i);
+    const lagat = SIM.hageHel(s, A);
+    // i korta slag, så att gången dit, repet och gången tillbaka syns var för sig (ett vanligt slag i testerna är fem minuter i spelet)
+    let gick = false, leddes = 0, bredvid = true, vem: SIM.Person | undefined, h = 0, ledStart = d1;
+    for (; h < 12 * 3600 && far.hage !== A.id; h += 2) {
+      SIM.step(s, 2);
+      for (const p of living(s)) {
+        const tk = p.task;
+        if (tk?.act !== 'valla' || tk.ref !== far.id) continue;
+        if (tk.phase === 'go') gick = true;
+        if (tk.leder?.includes(far.id)) { if (!leddes) ledStart = bort(); leddes++; vem = p; bredvid &&= Math.hypot(far.x - p.x, far.y - p.y) < 0.01; }
+      }
+      far.hunger = Math.min(far.hunger, 0.2);
+    }
+    const tillbaka = far.hage === A.id && SIM.tamdjurOf(s).includes(far);
+    const arbete = !!vem && vem.task?.act !== 'valla';
+    return [
+      [`fåret rymmer genom hålet i staketet (efter ${t} timmar)`, rymde],
+      [`det strövar bort från byn: ${d0.toFixed(1)} → ${d1.toFixed(1)} rutor från byns mitt efter ett dygn, längre än de 12 det förut stannade inom`, d1 > d0 && d1 > 12],
+      [`det har gått ut ur byn (${ute.toFixed(1)} rutor utanför byns område) in i skogen (${skog} rutor med skog inom 6 rutor)`, ute > 0 && skog >= 10],
+      [`hålet lagas`, lagat],
+      [`någon går ut till fåret där det är`, gick],
+      [`hen leder det tillbaka i repet, ${ledStart.toFixed(1)} rutor från byns mitt, och fåret går bredvid hela vägen (${leddes} slag)`, leddes > 1 && bredvid],
+      [`fåret är tillbaka i hagen efter ${(h / 60).toFixed(0)} minuter, och arbetet var inte slut förrän dess`, tillbaka && arbete],
     ];
   },
 };

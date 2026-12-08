@@ -381,7 +381,7 @@ KLAR.sopor = (s, p) => soporKlar(s, p);
 KLAR.mata = (s, p, t) => mataKlar(s, p, t.ref); // de tama djuren (tamdjur.ts, steg 9.8.1)
 KLAR.hage = (s, p, t) => hageKlar(s, p, t.ref); // hagen (steg 9.8.4), eller att märka ut den (ref −1, steg 10.2.36)
 KLAR.ang = (s, p) => angKlar(s, p); // slåtterängen märks ut (steg 10.2.36)
-KLAR.valla = (s, p, t) => vallaKlar(s, p, t.ref);
+KLAR.valla = vallaLed; // repet sitter: djuret leds till hagen, och framme släpps det in (vallaFram i LAMNA, steg 16.3.116)
 KLAR.klippa = (s, p, t) => { klippKlar(s, p, t.ref); wearUsed(s, p, 1); }; // ullsaxen slits för varje får (steg 12.5.2)
 KLAR.tatuera = (s, p, t) => tatKlar(s, p, t.ref);
 KLAR.farga = fargaKlar; // färgbadet (farg.ts, steg 13.3.2)
@@ -476,6 +476,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   slacka: slackaFram, // vattnet i säcken på elden (brand.ts)
   plantera: plantaSatt, // plantan sätts i jorden (skogsvard.ts)
   krukaHem: krukaNer, // lerkrukan ställs i sovrummet (kruka.ts)
+  valla: vallaFram, // djuren släpps in i hagen (hage.ts, steg 16.3.116)
 };
 
 // ---------- huvudsteg ----------
@@ -1025,10 +1026,12 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
     if ((tk.phase === 'go' || tk.phase === 'back') && tk.stilla !== undefined && tk.stilla > now) used = Math.min(left, (tk.stilla - now) / SEC, BIT); // ett moment på vägen: står still (sköljningen vid vattnet, steg 16.3.104)
     else if (tk.phase === 'go' || tk.phase === 'back') {
       tk.stilla = undefined;
-      if ((tk.act === 'varda' && tk.phase === 'go' && !tk.site) || (tk.act === 'vatten' && tk.phase === 'back' && !tk.falt && !tk.ho) || d.foljer && tk.phase === 'go') vardMal(s, p, tk); // den skadade, eller den man går till, kan ha flyttat sig
+      if (d.foljer === 'djur' && tk.phase === 'go') vallaTill(s, p, tk); // djuret man ska hämta kan ha strövat vidare (steg 16.3.116)
+      else if ((tk.act === 'varda' && tk.phase === 'go' && !tk.site) || (tk.act === 'vatten' && tk.phase === 'back' && !tk.falt && !tk.ho) || d.foljer && tk.phase === 'go') vardMal(s, p, tk); // den skadade, eller den man går till, kan ha flyttat sig
       const w = walk(s, p, tk, left);
       used = w.used;
       if (tk.bar !== undefined && !barMed(s, p, tk)) { left -= used; continue; } // den som bärs följer med
+      if (tk.leder && !ledMed(s, p, tk)) { left -= used; continue; } // djuren i repet går bredvid (steg 16.3.116)
       if (w.framme) { s.now = t1 - (left - used) * SEC; arrive(s, p, tk, isLight(s.now)); }
     } else if (d.tur && tk.phase === 'do') used = turSteg(s, p, tk, left); // promenaden (steg 6.2.8)
     else if (d.runda && tk.phase === 'do') used = rundaSteg(s, p, tk, left, a, learn); // också den som letar flinta eller stenar, bland stenarna (steg 4.5.6.3)
@@ -2048,7 +2051,7 @@ function ortPlock(s: State, tk: Task, v: VildOrtRad, dt: number, bar: (k: string
 }
 import { krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
 import { mataKlar, stepTamdjur } from './tamdjur';
-import { betesdjurSteg, hageKlar, stepHagar, vallaKlar } from './hage';
+import { betesdjurSteg, hageKlar, ledMed, stepHagar, vallaFram, vallaLed, vallaTill } from './hage';
 import { avlivaKlar, djurUr, klippKlar, mjolkaKlar, stepBoskap } from './boskap';
 import { tatKlar } from './tatuering';
 import { barGillad, barOgillad, fargaKlar, FARG, stepFargsmak } from './farg';
