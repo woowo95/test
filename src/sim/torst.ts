@@ -344,7 +344,8 @@ export function vattenFylld(s: State, p: Person, t: Task) {
     // kärlet i handen, eller annars ett med plats; aldrig ett kärl med något annat i. Vattnet läggs till det som redan finns i
     // kärlet, upp till det kärlet rymmer (steg 16.3.100)
     const karl = t.tool ?? 'vattensack', k = toolsOf(s, karl).find(q => q.hos === p.id && harPlats(q)) ?? toolsOf(s, karl).find(harPlats);
-    if (t.tool && k) { k.inne = { v: 'vatten', n: Math.min(karRymmer(k), (k.inne?.n ?? 0) + 1) }; wearUsed(s, p, 1); count(s, 'sack fylld'); } // vattnet i säcken eller krukan (steg 9.4.14)
+    // kärlet ställs ned fyllt, så att den som kokar kan ta vattnet eller koka i krukan (steg 16.3.100)
+    if (t.tool && k) { k.inne = { v: 'vatten', n: Math.min(karRymmer(k), (k.inne?.n ?? 0) + 1) }; wearUsed(s, p, 1); count(s, 'sack fylld'); if (k.hos === p.id) k.hos = undefined; } // vattnet i säcken eller krukan (steg 9.4.14)
     return;
   }
   if (t.falt) { const f = faltById(s, t.ref); if (!t.tool || !f) return; const r = faltRutor(f), i = r[Math.floor(r.length / 2)]; t.phase = 'back'; t.tx = i % W + 0.5; t.ty = Math.floor(i / W) + 0.5; t.why = 'Vattnar sitt fält'; return; }

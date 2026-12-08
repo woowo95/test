@@ -5,7 +5,7 @@ import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
 import { medTro } from './kultur';
-import { SCENARIER, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten } from './hjalp';
+import { SCENARIER, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -1609,7 +1609,7 @@ SCENARIER.krukeld = {
 // grytan i lite. Utan vatten i byns behållare kokas ingen soppa, och vattnet hämtas till den (receptVattenKrok); med vatten tas det
 // ur krukan, som blir kvar tom
 SCENARIER.soppvatten = {
-  text: 'Steg 16.3.100: soppa och gryta tar vatten ur en behållare, soppan mycket och grytan lite, och den tomma behållaren blir kvar. Utan vatten i byns behållare kokas ingen soppa av fisk och kål, och någon går för att fylla vattensäcken till den. Med vatten i en stor lerkruka kokas soppan, och krukan står kvar tom. Grytan av fisk och rötter tar mindre: där räcker vattnet som inte räcker till soppan, och det som blir över står kvar i krukan',
+  text: 'Steg 16.3.100: soppa och gryta tar vatten ur en behållare, soppan mycket och grytan lite, och den tomma behållaren blir kvar. Utan vatten i byns behållare kokas ingen soppa av fisk och kål, och någon går för att fylla vattensäcken till den. Med vatten i en stor lerkruka kokas soppan, och krukan står kvar tom. Grytan av fisk och rötter tar mindre: där räcker vattnet som inte räcker till soppan, och det som blir över står kvar i krukan. I en by med bara en vattensäck och en mellanstor lerkruka hämtas vattnet i båda, och soppan kokas i krukan med vattnet som står i den',
   kor: () => {
     const s = SIM.createState(1, START), p = vuxna(s)[0];
     klockan(s, 10); setMat(s, {});
@@ -1640,6 +1640,25 @@ SCENARIER.soppvatten = {
     bk.inne = { v: 'vatten', n: SIM.KOKVATTEN.soppa };
     SIM.kokaKlar(s, p);
     const kvar = bk.inne?.n ?? 0, grIElden = kr.kok?.r ?? '';
+    // hela vägen: en by med en vattensäck och en mellanstor lerkruka, inget vatten och fisk och kål. Vattnet hämtas tills det räcker
+    // till soppan; krukan är också ett vattenkärl, och vattnet i den är det soppan kokas i
+    const b = SIM.createState(1, START), bp = vuxna(b)[0];
+    klockan(b, 8); tandEld(b, 8);
+    const KARL = ['vattensack', 'lerkruka_mellan', 'lerkruka_liten', 'lerkruka_stor', 'jarngryta', 'tunna'];
+    SIM.tingOf(b).splice(0, Infinity, ...SIM.tingOf(b).filter(t => !KARL.includes(t.k)));
+    for (const t of SIM.tingOf(b)) if (t.inne?.v === 'vatten') t.inne = undefined;
+    for (const q of vuxna(b)) { q.tek = { ...(q.tek ?? {}), kruka: 1 }; q.skill.matlagning = SIM.MATLAG.brannFull; }
+    const bkr = SIM.addTool(b, 'lerkruka_mellan', bp); bkr.hos = undefined;
+    const bs = SIM.addTool(b, 'vattensack', bp); bs.hos = undefined;
+    setMat(b, { fisk: 60, kal: 60 });
+    let raknar = -1, vantar = 0, sopIByn = '';
+    korTills(b, () => { const r = bkr.kok?.r; if (r && SIM.rattInfo(r)?.kat === 'soppa') { sopIByn = r; return true; } return false; }, 3 * 24 * SIM.HOUR / 1000, () => {
+      if (b.fire.fuel < 2) b.fire.fuel = 8; b.fire.lit = true; // elden hålls vid liv; här prövas vattnet
+      setMat(b, { fisk: 60, kal: 60 }); for (const k of SIM.RATT_SAKER) if (k !== sopIByn) SIM.setAmount(b, k, 0); // byn har bara fisk och kål, och rätterna äts
+      // krukan står med vatten i medan vattnet räcker till soppan och ingen soppa kokas i den
+      if (bkr.inne?.v === 'vatten' && SIM.vattenIByn(b) >= SIM.KOKVATTEN.soppa && !bkr.kok) { if (raknar < 0) raknar = b.now; vantar = Math.max(vantar, b.now - raknar); } else raknar = -1;
+    });
+    const hamtat = SIM.vattenIByn(b), vantarTim = vantar / SIM.HOUR;
     return [
       [`fisk och kål blir soppa (${omVatten ? SIM.SAKER[omVatten.id]?.namn : 'inget'}), som tar mer vatten än grytan (${SIM.KOKVATTEN.soppa} mot ${SIM.KOKVATTEN.gryta})`, omVatten?.kat === 'soppa' && omVatten.vatten === SIM.KOKVATTEN.soppa && SIM.KOKVATTEN.soppa > SIM.KOKVATTEN.gryta],
       [`utan vatten i byns behållare kokas ingen soppa (${utan ? SIM.SAKER[utan.id]?.namn : 'inget recept'}, ${kanUtan ? 'kan koka' : 'kan inte koka'}, ${ingen ? 'krukan tom och fisken kvar' : 'något kokades'})`, !utan && !kanUtan && ingen],
@@ -1649,6 +1668,8 @@ SCENARIER.soppvatten = {
       [`soppan kokar färdigt och läggs i förrådet (${soppor} ${SIM.SAKER[iElden]?.namn ?? ''}), och kokkrukan blir ledig`, soppor > 0 && ledig],
       [`med ${SIM.KOKVATTEN.gryta} vatten kokas ingen soppa (${sopLite ? 'soppa' : 'ingen'}) men en gryta (${gr ? SIM.SAKER[gr.id]?.namn : 'ingen'})`, !sopLite && gr?.kat === 'gryta'],
       [`grytan tar ${SIM.KOKVATTEN.gryta} av ${SIM.KOKVATTEN.soppa} vatten, och resten står kvar i krukan (${kvar})`, SIM.rattInfo(grIElden)?.kat === 'gryta' && kvar === SIM.KOKVATTEN.soppa - SIM.KOKVATTEN.gryta],
+      [`i en by med en vattensäck och en mellanstor lerkruka och inget vatten hämtas vattnet, och en soppa kokas i krukan (${sopIByn ? SIM.SAKER[sopIByn]?.namn : 'ingen soppa'}, ${hamtat} vatten kvar i byn)`, !!sopIByn && !bkr.inne],
+      [`krukan blir inte stående med vatten i medan soppan väntar (${vantarTim.toFixed(1)} timmar med vatten nog till soppan)`, !!sopIByn && vantarTim < 1],
     ];
   },
 };

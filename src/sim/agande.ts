@@ -41,18 +41,22 @@ export const allaTing = (s: State) => s.gastTing?.length ? tingOf(s).concat(s.ga
 export const halvKlar = (h: Halv) => Math.min(1, Math.max(0, 1 - h.kvar / ((SAKER[h.gor]?.skaffa?.min ?? 1) * MIN)));
 export const toolsOf = (s: State, k: string) => tingOf(s).filter(t => iSlag(t.k, k)); // en grupp (yxa, kniv, skara): alla i gruppen (steg 12.2.5)
 // en vattensäck som står fylld (steg 7.6.6): örtköket tar vattnet ur den, och säcken töms men finns kvar
-export const fylldSack = (s: State) => tingOf(s).find(t => t.inne?.v === 'vatten' && t.inne.n > 0); // en behållare med vatten i (steg 9.4.14)
+const harVatten = (t: Ting) => t.inne?.v === 'vatten' && t.inne.n > 0;
+// så mycket vatten som står i kärlet t (0 utan vatten, eller med något annat i), steg 16.3.100
+export const vattenI = (t: Ting) => harVatten(t) ? t.inne!.n : 0;
+export const fylldSack = (s: State) => tingOf(s).find(harVatten); // en behållare med vatten i (steg 9.4.14)
 // vattnet ett recept tar (steg 12.1.251): en fast mängd, så mycket som en vattensäck rymmer, ur byns behållare (inte kyrkans); det
 // som blir över står kvar i behållaren, så en tunna regnvatten räcker till många recept
 export const RECEPTVATTEN = 1;
-const vattenKar = (s: State) => tingOf(s).filter(t => t.inne?.v === 'vatten' && t.inne.n > 0 && !(t.agare !== undefined && t.agare < 0));
+const vattenKar = (s: State) => tingOf(s).filter(t => harVatten(t) && !(t.agare !== undefined && t.agare < 0));
 // vattnet i byns behållare, och om det räcker till ett recept som tar n (soppan och grytan tar efter kategorin, steg 16.3.100)
 export const vattenIByn = (s: State) => vattenKar(s).reduce((a, t) => a + t.inne!.n, 0);
 export const harReceptVatten = (s: State, n = RECEPTVATTEN) => vattenIByn(s) >= n;
-export function taReceptVatten(s: State, n = RECEPTVATTEN) {
+// forst: kärlet vattnet tas ur först (krukan rätten kokas i, steg 16.3.100)
+export function taReceptVatten(s: State, n = RECEPTVATTEN, forst?: Ting) {
   if (!harReceptVatten(s, n)) return false;
   let kvar = n;
-  for (const t of vattenKar(s)) { const d = Math.min(kvar, t.inne!.n); t.inne!.n -= d; kvar -= d; if (t.inne!.n <= 0) t.inne = undefined; if (kvar <= 0) break; }
+  for (const t of vattenKar(s).sort((a, b) => (a === forst ? 0 : 1) - (b === forst ? 0 : 1))) { const d = Math.min(kvar, t.inne!.n); t.inne!.n -= d; kvar -= d; if (t.inne!.n <= 0) t.inne = undefined; if (kvar <= 0) break; }
   return true;
 }
 export const nTools = (s: State, k: string) => tingOf(s).reduce((n, t) => n + (iSlag(t.k, k) ? 1 : 0), 0);
