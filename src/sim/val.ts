@@ -1486,22 +1486,24 @@ export function materialVikt(s: State, p: Person, k: string, ute: number) {
   return omtanke(s, p) * FORRAD.behovTomt * Math.max(forrad, VAL.akutProjekt * projekt);
 }
 // hur mycket byn vill ha mer av maten (steg 16.1.101): fullt upp till bufferten, sedan det mjuka taket mot lyxtaket och vidare mot
-// noll. Samma kurva som bestWork väger maten med över bufferten (gånger FORRADSMAL.mat.min)
-const matKvar = (fdBy: number, malBy: number) => { const M = FORRADSMAL.mat; return malBy <= 0 ? M.minMatt / M.min : fdBy <= malBy ? 1 : mjuktTak(fdBy, malBy, malBy * M.matt, 1, M.minMatt / M.min); };
+// noll. Samma kurva som bestWork väger maten med över bufferten (gånger FORRADSMAL.mat.min). Taket är byns del av lyxtaket (matTal),
+// aldrig större än matlagret rymmer (steg 16.3.90)
+const matKvar = (fdBy: number, malBy: number, takBy: number) => { const M = FORRADSMAL.mat; return malBy <= 0 ? M.minMatt / M.min : fdBy <= malBy ? 1 : mjuktTak(fdBy, malBy, takBy, 1, M.minMatt / M.min); };
 // hur mycket byn vill ha mer av det arbetet act ger (steg 16.1.101): ett material efter sitt tak (materialKvar), maten efter sitt
 // lyxtak (matKvar), annat fullt. Det andra redan bär hem (pavag) räknas med. Ett ställe för alla arbeten som väljs för något annat
 // än varan (tekniken), och för raderna i bestWork
 export function varansKvar(s: State, act: Act, pavag = 0) {
   const d = ACTS[act];
   if (d.ger && d.ger in MATERIALMAL) return materialKvar(s, d.ger as Materialslag, pavag);
-  if (d.behov === 'mat') { const { fdBy, malBy } = matTal(s, foodDays(s)); return matKvar(fdBy, malBy); }
+  if (d.behov === 'mat') { const { fdBy, malBy, takBy } = matTal(s, foodDays(s)); return matKvar(fdBy, malBy, takBy); }
   return 1;
 }
 // det de andra redan bär hem av k (fylla_ och tekniken)
 const pavagAv = (s: State, p: Person, k: string) => living(s).reduce((n, q) => n + (q !== p && q.task?.hamtar === k ? q.task.items?.[k] ?? 0 : 0), 0);
-// byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel)
+// byns egna mattal: maten byn äger i dygn, och bufferten byn vill ha av den, så stor del av hela bufferten som byn delar (mer: ett varsel),
+// och lyxtaket på samma skala (takBy, aldrig större än matlagret rymmer, steg 16.3.90)
 hirdMatKrok.tal = s => matTal(s, foodDays(s)); // hirdens överskott (hird.ts, steg 15.5.5)
-export const matTal = (s: State, fd: number, mer = 0) => ({ fdBy: fd * bynsMatAndel(s), malBy: buffert(s, 'mat', mer) * (s.delning?.andel ?? 1) });
+export const matTal = (s: State, fd: number, mer = 0) => { const a = s.delning?.andel ?? 1; return { fdBy: fd * bynsMatAndel(s), malBy: buffert(s, 'mat', mer) * a, takBy: lyxtak(s, 'mat', mer) * a }; };
 function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: number, fara: Faror) {
   // en försiktig by vill ha större förråd, och ledarens påbud drar åt sitt håll (steg 3.5.2, styre.ts)
   // den som anar en hård vinter vill ha ännu större förråd, mer i en förutseende by (steg 3.8.1, motgang.ts)
@@ -1512,9 +1514,9 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   const onskat = buffert(s, 'mat', mer);
   // bufferten per jag (steg 6.2.20, "Förråden"): byn har sin buffert för den mat byn äger, så stor del av hela bufferten som
   // byn delar (delning.ts), och familjen sin för det den äger, resten. Byns väger gånger omtanken om byn, som projekten (projekt.ts, steg 10.5.2)
-  const delas = s.delning?.andel ?? 1, { fdBy, malBy } = matTal(s, fd, mer);
+  const delas = s.delning?.andel ?? 1, { fdBy, malBy, takBy } = matTal(s, fd, mer);
   const om = omtanke(s, p), wBy = (malBy > 0 && fdBy < malBy ? clamp(FORRAD.behovTomt - fdBy / malBy * (FORRAD.behovTomt - M.min), M.min, FORRAD.behovMax)
-    : M.min * matKvar(fdBy, malBy)) * om; // över bufferten det mjuka taket (matKvar, samma som varansKvar)
+    : M.min * matKvar(fdBy, malBy, takBy)) * om; // över bufferten det mjuka taket (matKvar, samma som varansKvar)
   // spärren för den egna maten (steg 13.9.6): raden för egen mat är full när familjen har sin gräns, egenFull gånger
   // familjens buffert, och personen själv har lika stor del av bufferten. Över gränsen går hen vidare till bygget och projekten
   // maten ägarens servering och affär sålt är ägarens förrådsmål (steg 15.1.97): de dygn den räcker familjen läggs till gränsen
