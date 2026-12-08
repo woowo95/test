@@ -21,6 +21,13 @@ export const ARSTID = balans('arstid', {
   sjuk: 0.05, // annars
 });
 
+// ---------- tillfällets fönster ----------
+// Ett tillfälle (nivån Tillfälle i arbetsordningen, val.ts) har ett tidsfönster från fran till till och något som står på spel
+// (spel). Poängen är spel gånger hur nära fönstret stänger: 1 när det öppnar, 2 när det stänger (steg 16.3.86). Samma mått
+// väger tillsynen vid milan (passaVikt i brann.ts) och raderna vargjakt, björnjakt, resa, sport, ritual, bön, handel och lyssna
+export interface Fonster { spel: number; fran: number; till: number }
+export const fonsterVikt = (now: number, f: Fonster) => f.spel * (1 + Math.min(1, Math.max(0, (now - f.fran) / Math.max(1, f.till - f.fran))));
+
 // ---------- kalendern ----------
 // Ett år i spelet är ett dygn och byter vid midnatt. En tidsålder är en vecka, måndag 00.00 till söndag 24.00 (lokal tid).
 // Bytet räknas efter kalendern, så sommartid flyttar det inte. Byns kalender (s.kal): tidsåldern a0 började t0 och slutar

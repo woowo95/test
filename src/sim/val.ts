@@ -26,10 +26,10 @@ import { GANG, kroppFart } from './gang';
 import { iVattnetNu, sjoNamn, sjoVid, strandNu, vattenNu } from './sjo';
 import { freeTools, take } from './agande';
 import { PLATS } from './plats';
-import { vargLarm, vargSkydd, vargjaktVal } from './varg';
+import { vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
 import { hotKrok } from './roller';
-import { bjornjaktVal } from './bjorn';
-import { RESA, resaPlan, resaVal, samlaResa } from './resa';
+import { bjornjaktFonster, bjornjaktVal } from './bjorn';
+import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
 import { brandHetta, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, foodDaysAll } from './ekonomi';
@@ -101,7 +101,7 @@ import { duty, dygn, habitShare, habitTotal } from './seder';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
-import { ageIndex, isLight, yearNo } from './tid';
+import { type Fonster, ageIndex, fonsterVikt, isLight, yearNo } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap } from './typer';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT } from './recept';
@@ -118,14 +118,14 @@ import { latrinFor } from './smuts';
 import { stationBrukad, bordenOf, ledigPlats, moblerKrok, sittAt, stationAt, stationDef, stationFor, storlekAv, vidStation } from './stationer';
 import { RATTER, TORKAS, grillTid, kanGrilla, kanTorka, torkTid } from './matlagning';
 import { TEK, TEKTAL, forsokChans, forsokVal, knows, laraVal, tekArbete } from './teknik';
-import { sportListaVal, sportVal, sportVikt, tittaVal, tittaVikt } from './sport';
-import { handlaVal } from './handel';
-import { framVal, framVikt, lyssnaVal } from './framtradande';
+import { sportFonster, sportListaVal, sportVal, sportVikt, tittaVal, tittaVikt } from './sport';
+import { handlaFonster, handlaVal } from './handel';
+import { framVal, framVikt, lyssnaFonster, lyssnaVal } from './framtradande';
 import { utbrottBorjar, utbrottNu } from './humor';
 import { smakDrag } from './rykten';
 import { PAB, byHotKrok, pabud, pabudBrott, pabudPoang, skams, torkAndelKrok } from './styre';
 import { efterAnfall } from './rovare';
-import { BONER, bonFritid, bonNod, bonVikt, ritualVal, satFaror } from './kult';
+import { BONER, bonFonster, bonFritid, bonNod, bonVikt, ritualFonster, ritualVal, satFaror } from './kult';
 import { GRAV, avrustaVal, begravaVal, gravGava, gravbesokVal, gravvardVal } from './grav';
 import { budBrutet, budForbjuder, viltBikta, vilodagNu } from './kyrka';
 import { LAG, lagGaller } from './lagar';
@@ -169,9 +169,10 @@ export const VAL = balans('val', {
   // (1 + hur långt under gränsen man är, 0 till 1), så att en svag törst inte går före en svår hunger; det som dödar fortast väger mest
   nodHot: 4, /* ett gäng man vet om, gånger hotet (steg B.29) */ nodStrid: 3, nodKyla: 1.5, nodVarme: 1.2, nodSar: 1.3, nodTorst: 1.2, nodToa: 1.1, nodSvalt: 1, nodVarmeSpann: 0.3,
   nodVila: 0.6, nodVarda: 0.5, nodVatten: 0.45, nodBarmat: 0.4, // det som inte dödar en själv: sova som sjuk, svag eller litet barn, vårda andra, vatten åt den som inte kan gå, mat till fången
-  // Tillfälle (nivå 3, steg 13.8.10): det som står på spel. Jakten på besten skyddar byn, resan och bönen är redan bestämda,
-  // handeln och framträdandet går förlorade när handlaren eller berättaren går. Tillsynen vid milan och ugnen väger efter det
-  // som går förlorat (BRANNINGAR.miss) gånger tillPassa, och mer ju närmare den sista stunden (passaVikt i brann.ts)
+  // Tillfälle (nivå 3, steg 13.8.10, 16.3.86): skalan för varje rad. Poängen är skalan gånger det som står på spel (vargarna
+  // nära byn, det handlaren har som byn behöver, festens storlek; radens fönster i systemets fil, t.ex. handlaFonster) gånger
+  // hur nära tidsfönstret stänger (fonsterVikt i tid.ts: 1 när det öppnar, 2 när det stänger). Tillsynen vid milan och ugnen
+  // väger på samma sätt efter det som går förlorat (BRANNINGAR.miss) gånger tillPassa (passaVikt i brann.ts)
   tillJakt: 2, tillResa: 1.8, tillBon: 1.5, tillRitual: 1.2, tillHandla: 1, tillBetjana: 1, /* betjäna per kund i kön, vägt mot försörjningen (steg 15.1.100) */ tillAffar: 0.6, /* affären när köpet är värt ett silver mer än det kostar */ tillSport: 0.8, tillLyssna: 0.7, tillPassa: 0.5,
   // Grundbehov (nivå 4, steg 13.8.10): vikten gånger hur långt under gränsen man är (nodUnder). Gränsen är högre för den lata
   // (latToa, latVarme, TORST.lat, latVila), så den lata tar grundbehoven tidigare och väljer dem före de andra
@@ -710,6 +711,9 @@ export interface Arbete {
   // och bara Fara och Nöd (nivå 1–2) går före (fliken Människan, Nattvakten)
   pass?: Act;
 }
+// ett Tillfälle i poäng (steg 16.3.86): radens fasta tal (VAL.tillJakt och de andra) är skalan, gånger det som står på spel
+// och hur nära tidsfönstret stänger (fonsterVikt i tid.ts, som tillsynen vid milan). Inget fönster för p: raden gäller inte
+const tillPoang = (c: Ctx, skala: number, fonster: (s: State, p: Person) => Fonster | undefined) => { const f = fonster(c.s, c.p); return f ? skala * fonsterVikt(c.s.now, f) : 0; };
 // raderna på Förbättra med poäng (steg 10.2.3). Varje rad säger vad den skulle göra (kandidat: poängen och det som görs) eller
 // inget. Kandidaten räknas en gång per val (Ctx.fb), så att poängen och valet blir samma sak
 type ForbKand = { sc: number; gor: () => void };
@@ -867,42 +871,42 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'vatten', niva: 2, poang: () => VAL.nodVatten, prova: ({ s, p, v }) => hamtaVatten(s, p, v) }, // vatten i säcken åt den som inte kan gå (steg 2.10.1)
   { id: 'barmat', niva: 2, poang: () => VAL.nodBarmat, prova: ({ s, p, v }) => { const d = matTillFange(s, p); if (!d) return false; v.spot = d.spot; v.ref = d.ref; v.dur = MIN; if (d.ved) v.tool = 'ved'; return set(v, 'barmat', d.why); } }, // mat till fången och till den som inte kan gå (steg 11.12.2, fangelse.ts)
   // 3 Tillfälle (steg 6.1.14): det som går förlorat om ingen tar det nu. Den som ska följa med på vargjakten (varg.ts) går
-  { id: 'vargjakt', niva: 3, poang: () => VAL.tillJakt, prova: ({ s, p, v }) => {
+  { id: 'vargjakt', niva: 3, poang: c => tillPoang(c, VAL.tillJakt, vargjaktFonster), prova: ({ s, p, v }) => {
     const j = vargjaktVal(s, p);
     if (!j) return false;
     set(v, 'vargjakt', j.why); v.spot = j.spot; v.dur = j.dur; return true;
   } },
   // ... och den som ska följa med på björnjakten (bjorn.ts, steg 6.6.6)
-  { id: 'bjornjakt', niva: 3, poang: () => VAL.tillJakt, prova: ({ s, p, v }) => {
+  { id: 'bjornjakt', niva: 3, poang: c => tillPoang(c, VAL.tillJakt, bjornjaktFonster), prova: ({ s, p, v }) => {
     const j = bjornjaktVal(s, p);
     if (!j) return false;
     set(v, 'bjornjakt', j.why); v.spot = j.spot; v.dur = j.dur; return true;
   } },
   // ... och resenären i ett sällskap som packar eller går ut ur byn (resa.ts, steg 11.5.5)
-  { id: 'resa', niva: 3, poang: () => VAL.tillResa, prova: ({ s, p, v }) => {
+  { id: 'resa', niva: 3, poang: c => tillPoang(c, VAL.tillResa, resaFonster), prova: ({ s, p, v }) => {
     const r = resaVal(s, p);
     if (!r) return false;
     set(v, 'resa', r.why); v.spot = r.spot; v.dur = r.dur; v.ref = r.ref; return true;
   } },
   // ... och den som ville vara med när någon samlade till en match (sport.ts, steg 10.7.12)
-  { id: 'sport', niva: 3, poang: () => VAL.tillSport, prova: ({ s, p, v }) => {
+  { id: 'sport', niva: 3, poang: c => tillPoang(c, VAL.tillSport, sportFonster), prova: ({ s, p, v }) => {
     const sp = sportListaVal(s, p);
     if (!sp) return false;
     set(v, 'sport', sp.why); v.spot = sp.spot; v.dur = sp.dur; v.ref = sp.ref; v.tool = sp.tool; return true;
   } },
   // handlaren är här och byn har inte handlat (steg 4.4.1.3, handel.ts); på kvällen ligger filten ute (steg 4.5.4.11).
   // Som de andra tillfällena prövas raden på sin plats, före grundbehoven; den som står i kön eller handlar fortsätter
-  { id: 'ritual', niva: 3, poang: () => VAL.tillRitual, prova: ({ s, p, v }) => { const r = ritualVal(s, p); if (!r) return false; v.spot = r.spot; v.dur = r.dur; return set(v, 'ritual', r.why); } }, // ritualerna (steg 8.5.6)
-  { id: 'bonNod', niva: 3, poang: () => VAL.tillBon, prova: ({ s, p, v }) => { const b = bonNod(s, p); if (!b) return false; v.tool = b.id; v.ref = b.vem; v.spot = { x: p.x, y: p.y }; v.dur = BONER[b.id].min * MIN; return set(v, 'be', BONER[b.id].text(s, p, b.o)); } }, // bönen i nöd (steg 8.5.3)
+  { id: 'ritual', niva: 3, poang: c => tillPoang(c, VAL.tillRitual, ritualFonster), prova: ({ s, p, v }) => { const r = ritualVal(s, p); if (!r) return false; v.spot = r.spot; v.dur = r.dur; return set(v, 'ritual', r.why); } }, // ritualerna (steg 8.5.6)
+  { id: 'bonNod', niva: 3, poang: c => tillPoang(c, VAL.tillBon, bonFonster), prova: ({ s, p, v }) => { const b = bonNod(s, p); if (!b) return false; v.tool = b.id; v.ref = b.vem; v.spot = { x: p.x, y: p.y }; v.dur = BONER[b.id].min * MIN; return set(v, 'be', BONER[b.id].text(s, p, b.o)); } }, // bönen i nöd (steg 8.5.3)
   // Den som skäms får handla, också på kvällen (steg 13.8.10): handeln är ingen gemenskap (kön är skamfri i ACTS)
-  { id: 'handla', niva: 3, poang: () => VAL.tillHandla, prova: ({ s, p, v }) => {
+  { id: 'handla', niva: 3, poang: c => tillPoang(c, VAL.tillHandla, handlaFonster), prova: ({ s, p, v }) => {
     const hv = handlaVal(s, p);
     if (!hv) return false;
     set(v, hv.act, hv.why); v.spot = hv.spot; v.dur = hv.dur; v.ref = hv.ref; return true;
   } },
   { id: 'djurkop', niva: 3, nar: 'dag', poang: c => { if (c.a < ALDER.vuxen || !c.s.foretag?.some(f => f.verk.includes('djurhandel'))) return 0; const e = ((c.kunder ??= {}).djurkop = erbjudandet(c.s, c.p, 'djurhandel')); return e ? VAL.tillAffar * Math.min(1, e.net) : 0; }, prova: ({ s, p, v, kunder }) => { const e = kunder?.djurkop; return !!e && koa(s, p, v, e); } }, // ett djur (steg 14.1.12, verksamheter.ts)
   // ett framträdande (steg 10.7.9, framtradande.ts): den som ville lyssna vid kallelsen går dit, men inte den som skäms
-  { id: 'lyssna', niva: 3, poang: () => VAL.tillLyssna, prova: ({ s, p, v }) => {
+  { id: 'lyssna', niva: 3, poang: c => tillPoang(c, VAL.tillLyssna, lyssnaFonster), prova: ({ s, p, v }) => {
     const l = skams(p, s.now) ? undefined : lyssnaVal(s, p, q => spotFor(s, 'beratta', q));
     if (!l) return false;
     set(v, l.act, l.why); v.spot = l.spot; v.dur = l.dur; v.ref = l.ref; v.tool = l.tool; return true;

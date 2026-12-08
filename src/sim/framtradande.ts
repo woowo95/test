@@ -42,7 +42,7 @@ import { tingVarde } from './varde';
 import { predika, troende, troNamn, troOf } from './religion';
 import type { Tro } from './religion';
 import { clamp, rnd } from './slump';
-import { hourOf } from './tid';
+import { type Fonster, hourOf } from './tid';
 import { coldOf, nederbord, temperature } from './vader';
 import { Station, isKlar, moblerKrok, redskapVid, sittAt, stationById, stationerOf, storlekAv, vidStation } from './stationer';
 import { kvHaller } from './kvalitet';
@@ -436,6 +436,16 @@ function publikRuta(s: State, f: Fram, q: Person, plats: (q: Person) => { x: num
 }
 // nivån Tillfälle (val.ts, steg 10.7.9): den som ville lyssna vid kallelsen går dit, också om hen vaknar (är utvilad) medan
 // det är tillräckligt mycket kvar
+// framträdandet som Tillfälle (steg 16.3.86): fönstret är från kallelsen tills ingen ny går dit (FRAM.sent före slutet), och
+// på spel står festens storlek: de som ville lyssna och de som uppträder mot byn; för en medspelare står allt på spel (1)
+export function lyssnaFonster(s: State, p: Person): Fonster | undefined {
+  const f = framOppen(s);
+  if (!f || p.rest < KROPP.trottNatt) return undefined;
+  const med = f.grupp?.some(g => g.id === p.id);
+  if (!med && !f.lista?.includes(p.id)) return undefined;
+  const n = (f.lista?.length ?? 0) + (f.grupp?.length ?? 0) + 1;
+  return { spel: med ? 1 : Math.min(1, n / Math.max(1, living(s).length)), fran: f.start, till: f.slut - FRAM.sent * MIN };
+}
 export function lyssnaVal(s: State, p: Person, plats: (q: Person) => { x: number; y: number }) {
   const f = framOppen(s);
   if (!f || p.rest < KROPP.trottNatt) return undefined; // den som är trött sover vidare

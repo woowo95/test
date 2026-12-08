@@ -37,7 +37,7 @@ import { balans } from './balans';
 import { TIMMINNEN } from './timminne';
 import { LandmarkId } from './landmarken';
 import { H, HOUR, Person, State, Task, W } from './typer';
-import { ageIndex, iIstiden, isLight } from './tid';
+import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { temperature, vaderNu, vantadRegn, vantadTemp } from './vader';
 import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ova } from './folk';
 import { TORST } from './torst';
@@ -770,6 +770,14 @@ export function borjaPacka(s: State, sl: Sallskap): boolean {
   return true;
 }
 // nivån Tillfälle (val.ts): resenären i ett sällskap som packar går till samlingsplatsen, och när sällskapet går, till kanten
+// resan som Tillfälle (steg 16.3.86): resan är redan bestämd, så på spel står att följa med (1). Fönstret är skedets väntan:
+// ledaren samlar, packar och går med dem som kommit när RESA.samlaSek gått (samlasSteg, utanDeSomInteKom)
+export function resaFonster(s: State, p: Person): Fonster | undefined {
+  const sl = sallskapFor(s.varld, p.id);
+  if (!sl?.ut || (sl.skede !== 'samlas' && sl.skede !== 'packar' && sl.skede !== 'gar') || ute(p)) return undefined;
+  const fran = sl.skede === 'samlas' ? sl.borjan : sl.skede === 'packar' ? sl.packar ?? sl.borjan : sl.t;
+  return { spel: 1, fran, till: fran + RESA.samlaSek * SEC };
+}
 export function resaVal(s: State, p: Person): { spot: { x: number; y: number }; dur: number; why: string; ref: number } | undefined {
   const sl = sallskapFor(s.varld, p.id);
   if (!sl?.ut || (sl.skede !== 'samlas' && sl.skede !== 'packar' && sl.skede !== 'gar') || ute(p)) return undefined;

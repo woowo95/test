@@ -41,7 +41,7 @@ import { duty } from './seder';
 import { raddFor } from './radsla';
 import { kartStridAv, kartStridBorja } from './kartstrid';
 import { clamp, rnd } from './slump';
-import { DAG_SLUTAR, hourOf } from './tid';
+import { DAG_SLUTAR, type Fonster, hourOf } from './tid';
 import { snoPaMarken } from './vader';
 import { balans } from './balans';
 import { notis } from './notiser';
@@ -249,6 +249,13 @@ export function sportVal(s: State, p: Person): { why: string; spot: { x: number;
   return { why: ny ? `Vill ha ${d.namn.toLowerCase()} och samlar folk` : m.pris ? `Tävlar i ${d.namn.toLowerCase()} om ${prisNamn(m.pris.k)}` : `Är med i ${d.best}`, spot: platsFor(s, p, m), dur: m.slut - s.now, ref: m.start, tool: d.id };
 }
 // den som ville vara med vid ropet går till matchen (raden sport på nivån Tillfälle i val.ts), tills den har börjat
+// sporten som Tillfälle (steg 16.3.86) för den som ville vara med vid ropet: fönstret är väntan på spelarna (SPORT.vanta), och
+// på spel står att matchen blir av: sportens minsta antal spelare mot dem som ville vara med (1 när var och en behövs)
+export function sportFonster(s: State, p: Person): Fonster | undefined {
+  const m = s.sport;
+  if (!m || m.igang || s.now >= m.slut || !m.lista?.includes(p.id)) return undefined;
+  return { spel: Math.min(1, SPORT_AV[m.k].min / (m.lista.length + 1)), fran: m.start, till: m.start + SPORT.vanta * MIN };
+}
 export function sportListaVal(s: State, p: Person) {
   const m = s.sport;
   if (!m || m.igang || s.now >= m.slut || !m.lista?.includes(p.id)) return undefined;

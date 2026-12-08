@@ -1,9 +1,10 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84 och 16.3.85).
 import * as SIM from '../../sim';
-import { START } from '../kor';
+import { BEAT, START } from '../kor';
+import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
-import { SCENARIER, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy, utanStartKlader } from './hjalp';
+import { SCENARIER, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy, utanStartKlader } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -1004,6 +1005,41 @@ SCENARIER.utkantriv = {
       [`latrinen och slaktbänken står båda i utkanten (utkant i STATIONER: ${utkant ? 'ja' : 'nej'})`, utkant],
       [`ett hus på stationen kostar lika mycket för båda (slaktbänken ${kostnad[0]}, latrinen ${kostnad[1]}; PLAN.rivStation ${SIM.PLAN.rivStation})`, kostnad[0] === kostnad[1] && kostnad[0] === SIM.PLAN.rivStation],
       [`en utbyggnad över stationen tar bort båda och räknar dem lika (slaktbänken: ${utbyggd[0]}; latrinen: ${utbyggd[1]})`, utbyggd[0] === utbyggd[1] && utbyggd[0].startsWith('borta') && utbyggd[0].endsWith(`kostnad ${SIM.PLAN.rivStation}`)],
+    ];
+  },
+};
+
+SCENARIER.tillfallevikt = {
+  text: 'Tillfällena vägs efter det som står på spel och hur nära tidsfönstret stänger (steg 16.3.86, Arbetsordningen (Tillfälle) i fliken Människan): samma by går till handlaren före sporten när handlaren snart går och byn behöver något, och till sporten när handlaren nyss kommit',
+  kor: () => {
+    // en by där handlaren står vid filten med en yxa, som a saknar och har silver till; b ropar till brottning, och a vill vara med
+    const s = SIM.createState(6, START); utanStartKlader(s);
+    rikBy(s); SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!);
+    for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
+    const h = s.handlare!, [a, b] = vuxna(s);
+    h.bynKlar = true; h.varor = [{ k: 'yxa', n: 1 }];
+    SIM.put(s, 'silver', 40, { [a.id]: 40 });
+    const behov = SIM.behovAv(s, a, 'yxa');
+    const prova = (fran: number) => {
+      const n: Record<string, number> = {};
+      for (let i = 0; i < 50; i++) {
+        h.kom = s.now - fran * HOUR; h.gar = h.kom + 10 * HOUR; h.ko = []; delete h.affar; h.handlat = [];
+        s.sport = { k: 'brottning', x: b.x, y: b.y, start: s.now, slut: s.now + (SIM.SPORT.vanta + SIM.SPORT.minuter) * SIM.MIN, p: b.id, lista: [a.id] };
+        a.task = undefined; a.rest = 1; a.toa = 1; a.hunger = 1; a.torst = 1;
+        SIM.chooseTask(s, a);
+        const act = a.task ? (a.task as SIM.Task).act : 'inget', k = act === 'koa' ? 'handla' : act;
+        n[k] = (n[k] ?? 0) + 1;
+      }
+      return n;
+    };
+    const fonster = (fran: number) => { h.kom = s.now - fran * HOUR; h.gar = h.kom + 10 * HOUR; return SIM.handlaFonster(s, a); };
+    const nyss = prova(0.01), snart = prova(9.9), fNyss = fonster(0.01), fSnart = fonster(9.9);
+    const vikt = (f?: SIM.Fonster) => f ? (SIM.VAL.tillHandla * SIM.fonsterVikt(s.now, f)).toFixed(2) : '–';
+    return [
+      [`a saknar yxan som handlaren har (behovAv ${behov})`, behov >= SIM.DELA.saknar],
+      [`handelns poäng stiger när handlaren snart går (${vikt(fNyss)} när hen nyss kommit, ${vikt(fSnart)} när hen snart går; sporten ${SIM.VAL.tillSport})`, !!fNyss && !!fSnart && SIM.fonsterVikt(s.now, fSnart) > SIM.fonsterVikt(s.now, fNyss)],
+      [`när handlaren nyss kommit går a till sporten (${JSON.stringify(nyss)})`, (nyss.sport ?? 0) === 50],
+      [`när handlaren snart går går a till handlaren före sporten (${JSON.stringify(snart)})`, (snart.handla ?? 0) === 50],
     ];
   },
 };

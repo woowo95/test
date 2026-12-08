@@ -36,7 +36,7 @@ import { eldPlats, getMap, vaderstreck } from './karta';
 import { bitAt, blocked, freeNear } from './byggnad';
 import { ledig } from './stationer';
 import { clamp, pick, rnd } from './slump';
-import { iIstiden, ageIndex, hourOf, lightLevel } from './tid';
+import { type Fonster, iIstiden, ageIndex, hourOf, lightLevel } from './tid';
 import { morkFartVid } from './ljus';
 import { grundvarde, VARDE } from './varde';
 import { SAKER, isFood, isTool, viktOf } from './saker';
@@ -1015,6 +1015,17 @@ function glomAffar(s: State, h: Handlare) {
 // går en annan vuxen efter ett tag. När byn handlat ställer sig den som vill byta med sina egna saker i kö, och den första
 // i kön börjar sin affär när den före är helt klar. Den som har en affär går dit affären är (affarSteg)
 const HANDLA = 'handla' as const, KOA = 'koa' as const;
+// handeln som Tillfälle (steg 16.3.86): fönstret är handlarens besök, från att hen kom tills hen går (h.gar), och på spel står
+// det handlaren har som den som handlar behöver: det högsta värdet (Part.varde, behovAv) bland varorna, för byn när det är
+// byns affär som väntar, och minst det man har över (DELA.over), som går att sälja. Det delas med det högsta behovAv kan ge
+// (det man saknar nära döden, 2 × DELA.saknar), så att det man saknar står till hälften på spel och nöden helt
+export function handlaFonster(s: State, p: Person): Fonster | undefined {
+  const h = s.handlare;
+  if (!h || h.fas !== 'handlar' || ageOf(p, s.now) < ALDER.vuxen || h.bynKlar && h.handlat?.includes(p.id)) return undefined;
+  const M = h.affar?.vem === p.id ? kundPart(s, h.affar, p) : h.bynKlar ? bybonPart(s, p) : bynPart(s, p.x, p.y, p);
+  const nytta = Math.max(DELA.over, ...h.varor.map(w => w.skrift?.platser ? kartNytta(w, M) : M.varde(w.k)));
+  return { spel: nytta / (2 * DELA.saknar), fran: h.kom, till: h.gar }; // 1 nära döden: behovAv är högst DELA.saknar × 2
+}
 export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KOA; why: string; spot: { x: number; y: number }; dur: number; ref: number } | undefined {
   const h = s.handlare;
   if (!h || h.fas !== 'handlar' || ageOf(p, s.now) < ALDER.vuxen) return undefined;

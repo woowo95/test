@@ -33,7 +33,7 @@ import { DjurMed, KartStrid, kartStridBorja, kartStrider } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { kvarById } from './kvarlevor';
 import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
-import { ageIndex, iIstiden, isLight } from './tid';
+import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { coldOf, hardVinter, temperature } from './vader';
 import { MOTGANG } from './motgang';
 import { GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, Vargflock, W } from './typer';
@@ -627,6 +627,13 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[]) {
 }
 
 // nivån Tillfälle (val.ts, steg 6.1.14): den som ska följa med på vargjakten och ännu inte gått
+// vargjakten som Tillfälle (steg 16.3.86): fönstret är tiden att komma iväg (VARG.kallMin), och på spel står byn: 1, och upp
+// till 2 ju närmare byns område flocken är (VARG.naraByn rutor bort eller mer: 1)
+export function vargjaktFonster(s: State, p: Person): Fonster | undefined {
+  const f = flockarna(s).find(x => x.jagare?.includes(p.id));
+  if (!f || f.gor === 'flyr' || f.kallTill === undefined || s.now >= f.kallTill || s.now >= (f.jaktTill ?? 0)) return undefined;
+  return { spel: 1 + clamp(1 - utanforByn(s, f.x, f.y) / VARG.naraByn, 0, 1), fran: f.kallTill - VARG.kallMin * MIN, till: f.kallTill };
+}
 export function vargjaktVal(s: State, p: Person) {
   if (heligtAvstar(s, p, 'varg')) return undefined; // det heliga djuret jagas inte; den som blir anfallen försvarar sig (steg 10.3.15)
   const f = flockarna(s).find(x => x.jagare?.includes(p.id));

@@ -12,7 +12,7 @@ import { kronika } from './historik';
 import { tatKrok, upplev } from './uppvaxt';
 import { SKRIFT } from './skriftTal';
 import { TRO, Tro, andlighet, grunda, tecken, skalaV, troNamn, troOf, troende } from './religion';
-import { ageIndex, ageStart, dagNr, dygnStart } from './tid';
+import { type Fonster, ageIndex, ageStart, dagNr, dygnStart } from './tid';
 import { getMap } from './karta';
 import { groundOf } from './mark';
 import { myrOf } from './myr';
@@ -103,6 +103,16 @@ export function bonNod(s: State, p: Person): { id: BonId; o: string; vem?: numbe
   if (f.kyla) return { id: 'nod', o: 'kylan' };
   const q = living(s).find(o => o !== p && (p.partner === o.id || isParent(p, o) || isParent(o, p)) && (o.skador?.some(w => w.g >= 0.5) || isSick(o, s.now)));
   return q ? { id: 'for', o: q.name, vem: q.id } : undefined;
+}
+// bönen i nöd som Tillfälle (steg 16.3.86): den bes en gång per dygn (bonNodD), så fönstret är dygnet. På spel står nöden:
+// svälten och kylan hela (1), den nära som är sjuk (1) eller svårt skadad (den svåraste skadan, 0,5 till 1)
+export function bonFonster(s: State, p: Person): Fonster | undefined {
+  const b = bonNod(s, p);
+  if (!b) return undefined;
+  const q = b.vem !== undefined ? byId(s, b.vem) : undefined;
+  const spel = !q || isSick(q, s.now) ? 1 : Math.max(0, ...(q.skador ?? []).map(w => w.g));
+  const fran = dygnStart(s.now);
+  return { spel, fran, till: fran + DAY };
 }
 // bönen är klar (KLAR i steg.ts): humör, tro, och en bön i nöd får svar inom några dygn (steg 8.5.4)
 export function bonKlar(s: State, p: Person, t: { tool?: string; ref?: number; why?: string }) {
@@ -284,6 +294,13 @@ const RDEF: Record<RitualId, RitualDef> = RITUALER;
 // en ritual med mat pågår, eller väntar i kön och börjar inom inom ms (steg 10.7.28): högtidens tid och bröllopets är kända i förväg
 festKrok.vantar = (s, inom = Infinity) => (!!s.ritual && !!RDEF[s.ritual.k].mat?.(s.ritual)) || (s.ritualKo ?? []).some(r => !!RDEF[r.k].mat?.(r) && (r.fran ?? s.now) - s.now <= inom);
 // en rad i arbetsordningen (Tillfälle): den som ska vara med går dit medan ritualen pågår
+// ritualen som Tillfälle (steg 16.3.86): fönstret är ritualen, från start till slut, och på spel står festens storlek: de
+// som är med i den mot byn (alla utom de minsta barnen); för den ritualen gäller (om) står allt på spel (1)
+export function ritualFonster(s: State, p: Person): Fonster | undefined {
+  const r = s.ritual, vem = r && RDEF[r.k].vem(s, r);
+  if (!r || !vem?.includes(p)) return undefined;
+  return { spel: r.om?.includes(p.id) ? 1 : Math.min(1, vem.length / Math.max(1, overSmabarn(s).length)), fran: r.start, till: r.slut };
+}
 export function ritualVal(s: State, p: Person) {
   const r = s.ritual;
   if (!r || !RDEF[r.k].vem(s, r).includes(p)) return undefined;

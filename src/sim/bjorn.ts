@@ -25,7 +25,7 @@ import { djurStrid } from './kampar';
 import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
 import { bjornarOf, dodaDjur, halsaOf, satDjurHalsa } from './djur';
 import { alive, byId, count, forstaGang, livet, living, log, stat } from './folk';
-import { isLight, yearNo } from './tid';
+import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
 import { notis } from './notiser';
@@ -181,11 +181,20 @@ function jaktBeslut(s: State, bx: number, by: number) {
 function jaktSlut(s: State) { s.bjornJakt = undefined; }
 
 // nivån Tillfälle (val.ts): den som ska följa med på björnjakten och ännu inte gått
+// den vuxna björnen (inte ungarna), om den är här
+const denVuxna = (s: State) => bjornarOf(s).find(d => d.art === 'bjorn');
+// björnjakten som Tillfälle (steg 16.3.86): fönstret är tiden att komma iväg (BJORNJAKT.kallMin), och på spel står byn: 1, och
+// upp till 2 ju närmare byns område björnen går (BJORNMOTE.larmNara rutor bort eller mer: 1)
+export function bjornjaktFonster(s: State, p: Person): Fonster | undefined {
+  const j = s.bjornJakt, b = denVuxna(s);
+  if (!j?.jagare?.includes(p.id) || !b || j.kallTill === undefined || s.now >= j.kallTill || s.now >= (j.jaktTill ?? 0)) return undefined;
+  return { spel: 1 + Math.min(1, Math.max(0, 1 - utanforByn(s, b.x, b.y) / BJORNMOTE.larmNara)), fran: j.kallTill - BJORNJAKT.kallMin * MIN, till: j.kallTill };
+}
 export function bjornjaktVal(s: State, p: Person) {
   if (heligtAvstar(s, p, 'bjorn')) return undefined; // det heliga djuret jagas inte (steg 10.3.15)
   const j = s.bjornJakt;
   if (!j?.jagare?.includes(p.id) || p.task?.act === 'bjornjakt' || s.now >= (j.kallTill ?? 0) || s.now >= (j.jaktTill ?? 0)) return undefined;
-  const b = bjornarOf(s).find(d => d.art === 'bjorn');
+  const b = denVuxna(s);
   const sp = b && jaktPlats(s, b.x, b.y), k = j.kallare === undefined ? undefined : byId(s, j.kallare);
   if (!sp) return undefined;
   return { spot: sp, dur: j.jaktTill! - s.now, why: k ? `Följer ${k.name} på björnjakt` : 'Följer med på björnjakt' };
@@ -306,11 +315,11 @@ function bjornGarUndan(s: State, x: number, y: number) {
 }
 // slaget hålls så kort att den som är vaken och ute inte hinner gå förbi björnen (klocka.ts, steg 10.2.14)
 SLAGHINDER.push(s => {
-  const b = bjornarOf(s).find(d => d.art === 'bjorn');
+  const b = denVuxna(s);
   if (!b) return undefined;
   let L = Infinity;
   for (const p of living(s)) if (vaken(p)) L = Math.min(L, nasTid(Math.hypot(p.x - b.x, p.y - b.y) - BJORNMOTE.naraUngar, GANG.fart * 2));
   return L;
 });
 // björnen och en vaken bybo som kan nå varandra under ett slag, plus synhållet: byn går i korta steg (steg 10.2.18)
-FAROR.push(s => { const b = bjornarOf(s).find(d => d.art === 'bjorn'); return !!b && living(s).some(q => vaken(q) && kanNa(Math.hypot(q.x - b.x, q.y - b.y), GANG.fart, GANG.fart)); });
+FAROR.push(s => { const b = denVuxna(s); return !!b && living(s).some(q => vaken(q) && kanNa(Math.hypot(q.x - b.x, q.y - b.y), GANG.fart, GANG.fart)); });
