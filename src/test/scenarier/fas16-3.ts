@@ -1333,3 +1333,41 @@ SCENARIER.buffertjag = {
     ];
   },
 };
+
+SCENARIER.byggbrist = {
+  text: 'Steg 16.3.92: det ett bygge saknar räknas inte in i bufferten utan hämtas på projektets nivå. Ett rökeri påbörjas utan material (som när hämtningen börjar) och saknar lera, grenar och huggen sten. Det rökeriet väntar på står i projektens brist (projektSaknar) en gång, och den som kan bygga vidare får leran hämtad som projekt: rökeriet ärver leran, och leran grävs. Bufferten för lera ändras inte av bygget: utan projektens brist (förbrukningen, den minsta mängden och påbudet) är den densamma före och efter att rökeriet påbörjats',
+  kor: () => {
+    const f = { kyla: false, gras: 0 };
+    const s = SIM.createState(1, START); klockan(s, 8); medHus(s); tandEld(s); setFood(s, 400); SIM.setAmount(s, 'ved', 200);
+    const v = vuxna(s);
+    for (const q of v) (q.tek ??= {}).rokeri = 1;
+    SIM.setAmount(s, 'lera', 0); SIM.setAmount(s, 'huggen_sten', 3); SIM.touch(s);
+    SIM.projektSaknarRakna(s); SIM.arbetsTimme(s);
+    // bufferten utan projektens brist (förbrukningen, den minsta mängden och påbudet), före rökeriet
+    const utanProjekt = (k: SIM.Materialslag) => { const L = s.projektSaknar; s.projektSaknar = undefined; const b = SIM.materialBuffert(s, k); s.projektSaknar = L; return b; };
+    const lera0 = utanProjekt('lera');
+    // rökeriet påbörjas där det ska stå, utan material (stationBorja, som när hämtningen till det börjar)
+    const p = v[0];
+    const tk = { act: 'station', tool: 'rokeri', phase: 'go', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, dark: false, why: '' } as SIM.Task;
+    SIM.stationBorja(s, p, tk);
+    const t = SIM.stationerOf(s).find(q => q.k === 'rokeri');
+    p.task = undefined;
+    SIM.projektSaknarRakna(s); SIM.arbetsTimme(s);
+    const vantar = SIM.stationVantar(s, 'rokeri'), ps = s.projektSaknar?.lera, pab = !!t && !SIM.isKlar(t);
+    const lera1 = utanProjekt('lera');
+    // den som kan bygga vidare: rökeriet ärver leran, och leran är ett projekt som grävs
+    const fattas = SIM.fattas(s, p, 'rokeri', f), a = SIM.arv(s, p, 'rokeri', f);
+    // byn lever några timmar: leran grävs
+    const grav0 = (s.stat?.leraGravd as number | undefined) ?? 0;
+    kor(s, 6);
+    const grav = ((s.stat?.leraGravd as number | undefined) ?? 0) - grav0, lera = SIM.amountOf(s, 'lera') + SIM.stacksOf(s).filter(q => q.k === 'lera').reduce((n, q) => n + q.n, 0);
+    const t2 = SIM.stationerOf(s).find(q => q.k === 'rokeri');
+    return [
+      [`rökeriet är påbörjat (${pab ? 'ja' : 'nej'}) och väntar på ${JSON.stringify(vantar)}`, pab && (vantar.lera ?? 0) === 2],
+      [`leran rökeriet väntar på står i projektens brist en gång (${JSON.stringify(ps)})`, !!ps && ps.beh === 2 && ps.n >= 2],
+      [`rökeriet ärver leran (${fattas}), och leran är ett projekt (${a?.u?.act ?? a?.sak ?? 'inget'})`, fattas === 'lera' && a?.u?.act === 'lera'],
+      [`leran grävs (${grav} gånger, ${lera} lera; rökeriet ${t2 ? SIM.isKlar(t2) ? 'klart' : 'påbörjat' : 'inget'})`, grav > 0 || !!t2 && SIM.isKlar(t2)],
+      [`bufferten för lera utan projektens brist ändras inte av bygget (${lera0} och ${lera1})`, lera1 === lera0],
+    ];
+  },
+};

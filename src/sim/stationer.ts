@@ -1465,6 +1465,16 @@ function vidBygget(s: State, t: Station, m: string) {
 }
 // det som är kvar av en påbörjad station av sorten k som p kan bygga vidare på (steg 15.1.218): materialet som inte är taget och inte
 // ligger vid bygget, och arbetet kvar i minuter. Det som redan lagts ner kostar inget mer, så projektvalet (projekt.ts) räknar bara resten
+// det de påbörjade stationerna av sorten k väntar på (steg 16.3.92): nästa del, eller hela stationen som påbörjades utan material,
+// utom det som redan ligger vid bygget, vem som än får bygga vidare. Det är projektets brist (projektSaknar i projekt.ts), ingen buffert
+export function stationVantar(s: State, k: string): Record<string, number> {
+  const av: Record<string, number> = {};
+  for (const t of stationerOf(s)) {
+    if (t.k !== k || isKlar(t)) continue;
+    for (const [m, n] of Object.entries(nastaAv(k, t))) { const v = n - vidBygget(s, t, m); if (v > 0) av[m] = (av[m] ?? 0) + v; }
+  }
+  return av;
+}
 export function stationKvar(s: State, k: string, p?: Person): { av: Record<string, number>; min: number } | undefined {
   const t = halvbyggd(s, k, p), d = stationDef(k);
   if (!t || !d) return undefined;

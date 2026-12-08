@@ -5,8 +5,8 @@
 // räknas om en gång i timmen (och när ledarens påbud om förrådet ändras). Seden Förutseende och påbudet (styre.ts) höjer
 // båda. En ny resurs är en ny rad.
 // Materialen (steg 6.2.14): grenar, hö, sten, flinta och virke har var sin rad i MATERIALMAL. Bufferten är förbrukningen de
-// senaste dygnen (s.forbruk, räknad när något tas ur förrådet i lager.ts) gånger materialDygn, minst radens minsta tal, och
-// det som projekten och bygget väntar på. Taket är materialMatt gånger bufferten, aldrig mer än lagerplatserna rymmer. Under
+// senaste dygnen (s.forbruk, räknad när något tas ur förrådet i lager.ts) gånger materialDygn, minst radens minsta tal; det
+// projekten och de påbörjade stationerna saknar är projektens brist (projektSaknar) och hämtas på projektets nivå (steg 16.3.92). Taket är materialMatt gånger bufferten, aldrig mer än lagerplatserna rymmer. Under
 // bufferten är materialet ett behov under Försörjning, och över taket plockar ingen av det (eld.ts, val.ts, projekt.ts).
 // Målen räknas en gång i timmen med arbetarna (arbetsTimme i val.ts) och sparas i s.arbBehov, så att alla lägen räknar likadant.
 //
@@ -58,7 +58,7 @@ import { ALDER, ageOf, familjOf, living } from './folk';
 import { TORST } from './torst';
 import { harMyr } from './myr';
 import { sportFor } from './sport';
-import { foretagBord, STATION, STATIONER, StationDef, StationSlag, bordBrist, forvarBrist, hirdBrist, kupBrist, harStation, isKlar, nastaAv, pyntBrist, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
+import { foretagBord, STATION, STATIONER, StationDef, StationSlag, bordBrist, forvarBrist, hirdBrist, kupBrist, harStation, isKlar, pyntBrist, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
 import { nTools, tingOf } from './agande';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';
@@ -287,13 +287,12 @@ export function materialTimme(s: State): Record<string, { b: number; t: number }
 }
 // bufferten och taket för materialet k: det minsta talet räknas nu (elden kan ha tänts sedan timmens början)
 // Ett material utan buffert (steg 13.8.4) vill byn ha så mycket av som projekten och byggena saknar (s.projektSaknar, en gång i timmen)
-// Det de påbörjade stationerna väntar på räknas med (steg 15.1.43, 15.1.45): det är ett behov, och det som bärs dit bärs in igen
+// Det de påbörjade stationerna väntar på är ingen buffert (steg 16.3.92): det är deras projekts brist (stationVantar, projektSaknar)
+// och hämtas på projektets nivå
 export function materialBuffert(s: State, k: Materialslag, m = s.arbBehov?.mal?.[k]) {
   const r: Materialmal = MATERIALMAL[k];
-  return Math.max(r.min(s), r.buffert ? m?.b ?? 0 : s.projektSaknar?.[k]?.beh ?? 0, lagerAv(k, pabud(s, `lager_${k}`)), byggenVantar(s, k));
+  return Math.max(r.min(s), r.buffert ? m?.b ?? 0 : s.projektSaknar?.[k]?.beh ?? 0, lagerAv(k, pabud(s, `lager_${k}`)));
 }
-// så mycket av materialet k de påbörjade stationerna väntar på (nästa del, eller hela stationen som påbörjades utan material)
-function byggenVantar(s: State, k: string) { let n = 0; for (const t of stationerOf(s)) if (!isKlar(t)) n += nastaAv(t.k, t)[k] ?? 0; return n; }
 // påbudet Förråden för materialet k (steg 13.8.15): över noll ett lager som växer med talet, hela saker; under noll inget
 export const lagerAv = (k: string, v: number) => v > 0 ? Math.ceil(v * FORRAD.lager * (SAKER[k]?.stack ?? 1) - 1e-9) : 0;
 // talen i påbudet Förråden, ett per material (styre.ts), läggs till när alla filer är lästa (lagerPabud i val.ts)
