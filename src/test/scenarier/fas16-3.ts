@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85 och 16.3.106).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106 och 16.3.107).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
@@ -1828,6 +1828,44 @@ SCENARIER.vardfalt = {
       [`den som stannar hos den skadade har inte förrådets mossa (${fStanna}, ${bStanna}), men bältets remsa räcker för förbandet (${fBalte}) och i nöd ett plagg (${fPlagg}), inte för bytet (${bBalte}, ${bPlagg})`, !fStanna && !bStanna && fBalte && fPlagg && !bBalte && !bPlagg],
       [`ett fält ändrar svaret: bytet med bältets remsa går inte (${fore}) förrän raden får fältet balte (${efter})`, !fore && efter],
       [`sömnaden kräver nålen, ett fält på raden (utan ${syUtan}, med ${syMed})`, VARD.sy.redskap?.[0] === 'nal' && !syUtan && syMed],
+    ];
+  },
+};
+
+SCENARIER.ampsnor = {
+  text: 'Steg 16.3.107: amputationen görs med avsnörning före och förband efter. En del amputeras bara när den är avsnörd: utan rep att snöra av med amputeras inget, och med rep snörs delen av först, sedan amputeras den, och stumpen får ett förband innan repet lossas. Den som har kallbrand snör inte av sin egen del (amputationen görs av en annan), och avsnörningen sitter kvar medan amputationen väntar',
+  kor: () => {
+    const { VARD } = SIM;
+    const s = SIM.createState(1, START), [g, q] = vuxna(s);
+    utanStartKlader(s); SIM.setStock(s, { remsa: 0, mossa: 2, rep: 0 }); for (const t of SIM.tingOf(s).filter(t => t.bar === g.id || t.bar === q.id)) t.bar = undefined;
+    SIM.addTool(s, 'kniv', g); q.x = g.x; q.y = g.y;
+    const kallbrand = () => ({ d: 'handV', k: 'skarsar', g: 0.3, g0: 0.3, b: 0, inf: 0.9 } as SIM.Skada);
+    // vården som den går: en behandling i taget ur registret (vardKlar), tills inget mer görs
+    const varda = (c: SIM.State, cg: SIM.Person, cq: SIM.Person) => {
+      const t = { act: 'varda', phase: 'do', tx: cg.x, ty: cg.y, until: c.now, carry: 0, why: '', ref: cq.id } as SIM.Task; cg.task = t;
+      const steg: string[] = [];
+      for (let i = 0; i < 8; i++) { const n = t.vg?.length ?? 0; SIM.vardKlar(c, cg, t); if ((t.vg?.length ?? 0) === n) break; steg.push(t.vg![n]!.split(':')[0]!); }
+      cg.task = undefined; return steg;
+    };
+    const kor1 = (rep: number) => {
+      const c = SIM.cloneState(s), cg = c.people.find(x => x.id === g.id)!, cq = c.people.find(x => x.id === q.id)!;
+      SIM.setAmount(c, 'rep', rep); cq.skador = [kallbrand()];
+      const steg = varda(c, cg, cq), st = cq.skador?.find(w => w.d === 'armV');
+      return { steg, saknas: (cq.saknas ?? []).includes('handV'), stump: st, rep: SIM.amountOf(c, 'rep') };
+    };
+    const utan = kor1(0), med = kor1(1);
+    // den med kallbranden snör inte av sin egen hand: amputationen görs av en annan
+    q.skador = [kallbrand()]; SIM.setAmount(s, 'rep', 1);
+    const sjalv = SIM.vardNasta(s, q, q).map(x => x.k), annan = SIM.vardNasta(s, q, g).map(x => x.k);
+    // avsnörningen sitter kvar på den lilla kallbranden medan amputationen väntar, och försvinner från ett litet sår utan kallbrand
+    const w = q.skador[0]!; VARD.avsnora.gor(s, g, q, w); SIM.halsaSteg(s, q, 600); const kvar = w.av !== undefined;
+    const litet = { d: 'handH', k: 'skarsar', g: 0.3, g0: 0.3, b: 0, av: s.now } as SIM.Skada; q.skador.push(litet); SIM.halsaSteg(s, q, 600); const borta = litet.av === undefined;
+    return [
+      [`utan rep att snöra av med amputeras inget (${utan.steg.join(', ') || 'ingen vård'}; handen kvar: ${!utan.saknas})`, !utan.saknas && !utan.steg.includes('amputera') && !utan.steg.includes('avsnora')],
+      [`med rep snörs handen av först och amputeras sedan (${med.steg.join(', ')})`, med.saknas && med.steg[0] === 'avsnora' && med.steg[1] === 'amputera' && med.rep === 0],
+      [`stumpen får ett förband efter amputationen, och repet lossas när förbandet ligger (förband ${med.stump?.f}, avsnörd ${med.stump?.av !== undefined})`, med.steg.indexOf('forband') > med.steg.indexOf('amputera') && !!med.stump?.f && med.steg.indexOf('lossa') > med.steg.indexOf('forband') && med.stump?.av === undefined],
+      [`den med kallbrand snör inte av sin egen hand (${sjalv.join(', ') || 'inget'}), men en annan gör det (${annan.join(', ')})`, !sjalv.includes('avsnora') && !sjalv.includes('amputera') && annan.includes('avsnora') && !annan.includes('amputera')],
+      [`avsnörningen sitter kvar medan amputationen väntar (${kvar}), men inte på ett litet sår som inget väntar på (${borta})`, kvar && borta],
     ];
   },
 };

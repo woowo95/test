@@ -632,7 +632,7 @@ export function halsaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undef
   if (p.ute === undefined) blodDroppar(s, p, blod, dtSec, kryper ? 'kryp' : 'blodning', kryper ? Math.atan2(p.task!.ty - p.y, p.task!.tx - p.x) : undefined);
   for (const w of p.skador) {
     if (w.drog !== undefined && s.now >= w.drog) w.drog = undefined; // det utdragna såret blöder som vanligt igen (steg 9.5.21)
-    if (w.av !== undefined) { w.b = 0; if (!arStort(w)) w.av = undefined; else if (s.now - w.av > HALSA.avsnoraTim * HOUR) { (p.men ??= []).push({ d: w.d, fel: HALSA.menFel, ont: 0 }); w.av = undefined; w.b = arStort(w) ? 1 : 0; count(s, 'avsnorningSkadade'); log(s, `${gen(p.name)} ${DEL[w.d].i} skadades av att vara avsnört för länge.`, 'world', [p.id]); } } // avsnörningen (steg 9.5.15)
+    if (w.av !== undefined) { w.b = 0; if (!arStort(w) && !vantarPaFore(s, p, w)) w.av = undefined; else if (s.now - w.av > HALSA.avsnoraTim * HOUR) { (p.men ??= []).push({ d: w.d, fel: HALSA.menFel, ont: 0 }); w.av = undefined; w.b = arStort(w) ? 1 : 0; count(s, 'avsnorningSkadade'); log(s, `${gen(p.name)} ${DEL[w.d].i} skadades av att vara avsnört för länge.`, 'world', [p.id]); } } // avsnörningen (steg 9.5.15)
     const g0 = w.g0 ?? w.g; // levringen räknas ur sårets första grad (steg 15.1.103)
     if (w.b > 0 && g0 < HALSA.storSar) w.b = Math.max(0, w.b - h / (HALSA.levrar * (0.5 + g0) * (g0 < HALSA.smaSar ? 1 : HALSA.medelLevrar))); // ett stort sår levrar sig inte (steg 9.5.14)
     infSteg(s, p, w, h, dtSec);
@@ -741,6 +741,10 @@ export interface VardDef {
   // materialen (förbandet: remsa eller mossa), som den som stannar hos den skadade inte har ur förrådet (stannaHos); balte: remsan
   // i bältet räcker; riva: i nöd rivs en remsa ur ett plagg som den skadade eller den som vårdar har på sig
   redskap?: string[]; stump?: Record<string, number>; vatska?: string; nagot?: string[]; balte?: true; riva?: true;
+  // det som görs före (steg 16.3.107): fore är raderna som ska vara gjorda på såret innan raden gäller, och gjord säger om radens
+  // verkan sitter på såret (avsnörningen). En rad i fore gäller också när en rad som väntar på den behövs (VARD_FORE nedan); behov
+  // är den väntande radens eget krav, utan det som ska göras före
+  fore?: string[]; gjord?: (w: Skada) => boolean; behov?: VardDef['krav'];
   tid: number; risk: number; bradska: number; andra?: true; hel?: true; // hel = gäller hela människan, inte ett sår (w saknas)
   gor: (s: State, g: Person, q: Person, w: Skada) => void;
   fel?: (s: State, g: Person, q: Person, w: Skada) => void; // det som händer när behandlingen misslyckas, med chansen risk (vardGor, steg 15.1.110)
@@ -774,10 +778,10 @@ export const VARD: Record<string, VardDef> = {
   trycka: { namn: 'Trycka', text: 'Trycker på såret så att det slutar blöda', krav: (_s, _q, w, g) => stor(w) && w.b > 0 && w.tr !== g.id && (!w.f || !!w.fg), tid: 1, risk: 0, bradska: 5, gor: (s, g, _q, w) => { tryckPa(w, g.id); count(s, 'sar tryckta'); } },
   forband: { namn: 'Lägga förband', text: 'Lägger en remsa eller mossa på såret', krav: (_s, _q, w) => stor(w) && !w.f && w.inf === undefined, tid: 2, risk: 0, bradska: 3, nagot: ['remsa', 'mossa'], balte: true, riva: true, gor: (s, g, q, w) => { const av = forbandAv(s, g, VARD.forband); let remsa = false; if ((g.forbandMed ?? 0) > 0) { g.forbandMed! -= 1; if (!g.forbandMed) g.forbandMed = undefined; remsa = true; } else if (av.includes('remsa')) { ta(s, g, 'remsa', 1); remsa = true; } const mossa = av.includes('mossa'); if (mossa) ta(s, g, 'mossa', 1); if (!remsa && !mossa) { if (rivRemsa(s, q, g)) remsa = true; else return; } w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forband'); if (w.f === 3) count(s, 'forbandMossaRemsa'); } }, // mossan under remsan när båda finns (steg 12.1.6); i nöd rivs en remsa ur ett plagg (steg 9.5.15)
   byta: { namn: 'Byta förband', text: 'Byter det gamla förbandet', krav: (s, _q, w) => forbandGammalt(s, w), tid: 2, risk: 0, bradska: 2, nagot: ['remsa', 'mossa'], gor: (s, g, _q, w) => { const av = forbandAv(s, g, VARD.byta), remsa = av.includes('remsa'), mossa = av.includes('mossa'); if (!remsa && !mossa) return; if (remsa) ta(s, g, 'remsa', 1); if (mossa) ta(s, g, 'mossa', 1); w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; w.fg = undefined; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forbandBytt'); } }, // steg 9.5.25
-  avsnora: { namn: 'Avsnöra', text: 'Snör av armen eller benet ovanför såret', krav: (_s, _q, w) => oppet(w) && arStort(w) && !!DEL[w.d].ute && w.b > 0 && w.av === undefined && !w.sydd && !w.f, material: { rep: 1 }, tid: 1, risk: 0.1, bradska: 6, gor: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now; w.b = 0; count(s, 'avsnort'); },
+  avsnora: { namn: 'Avsnöra', text: 'Snör av armen eller benet ovanför såret', krav: (_s, _q, w) => oppet(w) && arStort(w) && !!DEL[w.d].ute && w.b > 0 && w.av === undefined && !w.sydd && !w.f, material: { rep: 1 }, tid: 1, risk: 0.1, bradska: 6, gjord: w => w.av !== undefined, gor: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now; w.b = 0; count(s, 'avsnort'); },
     fel: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now - HALSA.avsnoraTim * HOUR / 2; w.b = 0; count(s, 'avsnort'); } }, // för hårt: delen skadas efter halva tiden (steg 15.1.110) // ett stort sår i en arm eller ett ben (steg 9.5.15)
   // avsnörningen lossas när förbandet ligger (steg 15.1.102): förbandet håller flödet, och delen skadas inte
-  lossa: { namn: 'Lossa avsnörningen', text: 'Lossar repet runt armen eller benet när förbandet ligger', krav: (_s, _q, w) => w.av !== undefined && !!w.f, tid: 1, risk: 0, bradska: 3.5, gor: (s, _g, _q, w) => { w.av = undefined; w.b = arStort(w) ? 1 : 0; count(s, 'avsnorningLossad'); } },
+  lossa: { namn: 'Lossa avsnörningen', text: 'Lossar repet runt armen eller benet när förbandet ligger', krav: (s, q, w) => w.av !== undefined && !!w.f && !vantarPaFore(s, q, w), tid: 1, risk: 0, bradska: 3.5, /* inte medan amputationen väntar på avsnörningen (steg 16.3.107) */ gor: (s, _g, _q, w) => { w.av = undefined; w.b = arStort(w) ? 1 : 0; count(s, 'avsnorningLossad'); } },
   skolja: { namn: 'Skölja', text: 'Sköljer det infekterade såret rent', krav: (s, _q, w) => w.inf !== undefined && w.inf < HALSA.kallbrand && !((w.ren ?? 0) > s.now), tid: 3, risk: 0, bradska: 2, gor: (s, g, _q, w) => { const f = vardKalla.pack ? undefined : vattenKrok.ta(s); w.ren = s.now + HALSA.renTim * (1 + g.skill.lakekonst * HALSA.lakeRen) * (f ?? HALSA.torrt) * HOUR; vardadAv(s, w, g); count(s, 'sar rengjorda'); } }, // läkekonsten håller såret rent längre (steg 9.5.7); det som håller såret rent längst (VATSKOR.sar, steg 9.5.25 och 10.7.27)
   sy: { namn: 'Sy', text: 'Syr ihop såret med bennålen och en sena', krav: (_s, _q, w) => oppet(w) && arStort(w) && !w.sydd, material: { rep: 1 }, redskap: ['nal'], /* skickligheten avgör bara risken (steg 15.1.195) */ tid: 5, risk: 0.2, bradska: 4, andra: true, gor: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.sydd = 1; w.b = 0; w.av = undefined; w.g = Math.min(w.g, HALSA.storSar - 0.01); w.g0 = Math.min(w.g0 ?? w.g, HALSA.storSar - 0.01); /* det sydda såret levrar sig (steg 15.1.103) */ count(s, 'sytt'); },
     fel: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.g = Math.min(1, w.g + 0.05); } }, // sömnaden går fel: såret blir värre och syns inte ihop (steg 15.1.110) // det sydda såret är medelstort och levrar sig (steg 9.5.15)
@@ -796,14 +800,25 @@ export const VARD: Record<string, VardDef> = {
   // örtteet (steg 9.5.8, 10.2.34 och 13.8.1): den som är sjuk eller har ett infekterat sår och är hemma dricker te (teKrok sätts i
   // vatskor.ts). Teets värme är ett av sätten att bli varm (VARMA i varme.ts)
   te: { namn: 'Dricka örtte', text: 'Dricker örtte av rölleka mot sjukdomen eller såret', krav: (s, q, _w, g) => g === q && teKrok.vill(s, q), tid: 1, risk: 0, bradska: 1, hel: true, gor: (s, _g, q) => teKrok.drick(s, q) },
-  amputera: { namn: 'Amputera', text: 'Skär bort det som fått kallbrand, med sågen, kniven eller yxan, för att rädda livet', krav: (_s, q, w, g) => g !== q && (w.inf ?? 0) >= HALSA.kallbrand && !!DEL[w.d].ute, tid: 10, risk: 0.3, bradska: 1, andra: true,
+  amputera: { namn: 'Amputera', text: 'Skär bort det som fått kallbrand, med sågen, kniven eller yxan, för att rädda livet', krav: (_s, _q, w) => (w.inf ?? 0) >= HALSA.kallbrand && !!DEL[w.d].ute, tid: 10, risk: 0.3, bradska: 1, andra: true, fore: ['avsnora'], // en annan gör den (andra), på en avsnörd del (steg 16.3.107)
     // det man amputerar med och hur stort såret blir, det minsta först (steg 12.5.1): sågen, järnkniven, kniven och yxan
     redskap: ['sag', 'jarnkniv', 'kniv', 'jarnyxa', 'yxa'], stump: { sag: HALSA.ampSag, jarnkniv: HALSA.ampJarnkniv, kniv: HALSA.ampKniv, jarnyxa: HALSA.ampYxa, yxa: HALSA.ampYxa },
     gor: (s, g, q, w) => amputera(s, g, q, w, 0), fel: (s, g, q, w) => amputera(s, g, q, w, HALSA.ampFel) }, // steg 8.2.3: med kniven går det bättre än med yxan (steg 9.5.25), och bäst med sågen (steg 12.5.1)
 };
 export const VARD_LIST = Object.keys(VARD);
-// amputationen (steg 8.2.3): stumpen blir så stor som redskapet ger (VardDef.stump)
-function amputera(s: State, g: Person, q: Person, w: Skada, fel: number) { const v = VARD.amputera, m = redskapMed(s, g, v); forlora(s, q, w.d, 'amputerades'); const st = q.skador?.[q.skador.length - 1]; if (st && m) st.g = Math.min(1, (v.stump?.[m] ?? 1) + fel); count(s, 'amputerat'); if (m) count(s, 'amputerat_' + m); }
+// det som görs före (steg 16.3.107, Vårdregistret): en rad med fore gäller först när raderna i fore är gjorda på såret, och en rad i
+// fore gäller också när den väntande raden behövs och dess verkan inte sitter på såret, om vårdaren får göra den väntande (andra)
+for (const v of Object.values(VARD)) if (v.fore) {
+  const behov = v.krav, fore = v.fore;
+  v.behov = behov;
+  v.krav = (s, q, w, g) => behov(s, q, w, g) && fore.every(f => VARD[f].gjord!(w));
+  for (const f of fore) { const d = VARD[f], eget = d.krav; d.krav = (s, q, w, g) => eget(s, q, w, g) || !d.gjord!(w) && (!v.andra || g !== q) && behov(s, q, w, g); }
+}
+// väntar en behandling på det som gjorts före på såret (steg 16.3.107): då sitter avsnörningen kvar också på ett sår som inte är stort
+export const vantarPaFore = (s: State, q: Person, w: Skada) => VARD_LIST.some(k => !!VARD[k].behov?.(s, q, w, q));
+// amputationen (steg 8.2.3): stumpen blir så stor som redskapet ger (VardDef.stump). Repet sitter kvar ovanför stumpen när den är
+// en arm eller ett ben (steg 16.3.107), så att stumpen inte blöder förrän förbandet ligger och avsnörningen lossas
+function amputera(s: State, g: Person, q: Person, w: Skada, fel: number) { const v = VARD.amputera, m = redskapMed(s, g, v), av = w.av; forlora(s, q, w.d, 'amputerades'); const st = q.skador?.[q.skador.length - 1]; if (st && m) st.g = Math.min(1, (v.stump?.[m] ?? 1) + fel); if (st && av !== undefined && DEL[st.d].ute) { st.av = av; st.b = 0; } count(s, 'amputerat'); if (m) count(s, 'amputerat_' + m); }
 // behandlingen k på såret w (steg 15.1.110, Vårdregistret): den kan gå fel med radens risk, mindre för den med mer Läkekonst
 // (HALSA.lakeRisk), och då görs radens fel i stället. Materialet går åt ändå
 export function vardGor(s: State, g: Person, q: Person, w: Skada, k: string) {
