@@ -1528,9 +1528,10 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   // matens vikt (steg 15.1.211): fångsten går till byn i den del byn delar (andelen) och resten till den egna maten, så vikten är
   // byns och den egnas vägda efter den delen
   const wFood = wBy * delas + wEgen * (1 - delas);
-  // veden över bufferten sjunker mjukt mot taket och vidare (steg 10.2.4), utan undantag för den som saknar yxa eller grenar vid taket
+  // veden över bufferten sjunker mjukt mot taket och vidare (steg 10.2.4), utan undantag för den som saknar yxa eller grenar vid taket;
+  // taket är lyxtaket, aldrig större än lagret rymmer (steg 16.3.90)
   const vBuf = buffert(s, 'ved', mer); // bufferten i dygn (steg 13.8.4), större inför och under istiden (steg 13.8.6): där behovet nedan når V.min
-  const wWood = (wd < vBuf ? clamp(FORRAD.behovTomt - wd / vBuf * (FORRAD.behovTomt - V.min), V.min, FORRAD.behovMax) : mjuktTak(wd, vBuf, vBuf * V.matt, V.min, V.minMatt)) * om; // byns ved, gånger omtanken (steg 10.5.2) // inför och under istiden väger veden tyngre
+  const wWood = (wd < vBuf ? clamp(FORRAD.behovTomt - wd / vBuf * (FORRAD.behovTomt - V.min), V.min, FORRAD.behovMax) : mjuktTak(wd, vBuf, lyxtak(s, 'ved', mer), V.min, V.minMatt)) * om; // byns ved, gånger omtanken (steg 10.5.2) // inför och under istiden väger veden tyngre
   const vikt = { mat: wFood, ved: wWood };
   // tändmaterialet (steg 13.8.5): behovet efter hur mycket som fattas av raden i FORRADSMAL, samma kurva som veden under bufferten
   const wTand = (['torrgras', 'grenar'] as const).reduce((m, k) => { const b = tandBuffert(s, k); return b > 0 && amountOf(s, k) < b ? Math.max(m, FORRAD.behovTomt - amountOf(s, k) / b * (FORRAD.behovTomt - V.min)) : m; }, 0) * om;

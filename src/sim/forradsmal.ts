@@ -41,8 +41,9 @@ import { SKRIFT } from './skriftTal';
 import { trosMobelBrist } from './troshus';
 import { fargKrok } from './fargkrok';
 import { balans } from './balans';
-import { ELD, eldarOf, hearthOf, woodDays } from './eld';
-import { foodDaysAll } from './ekonomi';
+import { ELD, VED, eldarOf, hearthOf, vedPerDygn, woodDays } from './eld';
+import { foodDaysAll, matPerDygn } from './ekonomi';
+import { MAT, type Behov } from './behov';
 import { ERSATT, SAKER, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { virkeKrok } from './skog';
@@ -136,10 +137,12 @@ export interface Forradsmal {
   minMatt: number; // vid taket väger behovet så här lite
   pabud: Pabud; // ledarens påbud om förrådet (styre.ts)
   egenFull?: number; // spärren för den egna maten (steg 13.9.6): så stor del av familjens buffert är gränsen
+  behov: () => Behov; // behovet resursen fyller: dess slag i förrådet och hur mycket ett av slaget fyller (platsen i lagret, steg 16.3.90)
+  perDygn: (s: State) => number; // så mycket av resursen byn gör av med på ett dygn (dygnen räknas mot den)
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager' },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', behov: () => VED, perDygn: vedPerDygn },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 
@@ -150,7 +153,13 @@ export const onskatDygn = (k: Resurs, v: number, extra = 0) => { const r = FORRA
 // inför och under istiden är vedens buffert större (steg 13.8.6): veden som väger mer i kylan står i förrådsmålet, inte i vikten
 export const kallt = (s: State) => kallTid(ageIndex(s));
 export const buffert = (s: State, k: Resurs, extra = 0) => onskatDygn(k, pabud(s, FORRADSMAL[k].pabud), extra) * (k === 'ved' && kallt(s) ? FORRAD.kyla : 1);
-export const lyxtak = (s: State, k: Resurs, extra = 0) => FORRADSMAL[k].matt * buffert(s, k, extra);
+// lyxmålet: det byn skulle vilja ha, matt gånger bufferten, före platsen. Lyxtaket (steg 16.3.90) är aldrig större än lagret rymmer,
+// samma regel som för materialen (takOch): det minsta av målet och platsen i dygn, och aldrig under bufferten. Det byn vill ha över
+// platsen är byggbehovet (villHaMer)
+export const lyxmal = (s: State, k: Resurs, extra = 0) => FORRADSMAL[k].matt * buffert(s, k, extra);
+// så många dygn av resursen k lagerplatserna rymmer (räknat en gång i timmen i materialTimme, s.arbBehov.mal); okänt = ingen gräns
+export const platsDygn = (s: State, k: Resurs) => (s.arbBehov?.mal?.[k]?.t ?? Infinity) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
+export const lyxtak = (s: State, k: Resurs, extra = 0) => { const b = buffert(s, k, extra); return Math.max(b, Math.min(FORRADSMAL[k].matt * b, platsDygn(s, k))); };
 
 // ---------- företagens varor (steg 15.1.97) ----------
 // Det ett företag sålt av varje vara blir ägarens eget förrådsmål för varan, räknat ur försäljningen som byns mål räknas ur
@@ -237,13 +246,23 @@ function rymmer(s: State, k: string) {
   for (const z of zonesOf(s)) if (allows(z, k)) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) n += rymd(s, x, y, k);
   return n;
 }
-// bufferten och taket för varje material, räknade en gång i timmen (arbetsTimme i val.ts): b utan det minsta talet, t taket
+// så mycket av resursen k (maten, veden) lagerplatserna rymmer, i det behovet räknar (en gren är GREN ved): platsen för varje slag
+// i behovet, vägd efter hur mycket av förrådet det slaget är. Med ett tomt förråd räknas det första slaget (steg 16.3.90)
+function resursRymmer(s: State, k: Resurs) {
+  const { slag, per } = FORRADSMAL[k].behov();
+  let har = 0, plats = 0;
+  for (const q of slag) { const v = per?.[q] ?? 1, n = iForradet(s, q) * v; if (n > 0) { har += n; plats += n * rymmer(s, q) * v; } }
+  return har > 0 ? plats / har : rymmer(s, slag[0]) * (per?.[slag[0]] ?? 1);
+}
+// bufferten och taket för varje material, räknade en gång i timmen (arbetsTimme i val.ts): b utan det minsta talet, t taket.
+// Maten och veden får sin plats i lagret här (t, steg 16.3.90), som lyxtaket begränsas av
 export function materialTimme(s: State): Record<string, { b: number; t: number }> {
   const ut: Record<string, { b: number; t: number }> = {};
   for (const k of MATERIAL_LIST) {
     const b = r3((s.forbruk?.[k] ?? 0) / FORRAD.forbrukDygn * FORRAD.materialDygn);
     ut[k] = { b, t: r3(rymmer(s, k)) };
   }
+  for (const k of Object.keys(FORRADSMAL) as Resurs[]) ut[k] = { b: 0, t: r3(resursRymmer(s, k)) };
   return ut;
 }
 // bufferten och taket för materialet k: det minsta talet räknas nu (elden kan ha tänts sedan timmens början)
@@ -273,8 +292,8 @@ function takOch(s: State, k: Materialslag) {
 // vill byn ha mer av slaget k än det har (steg 7.2.18)? Målen före begränsningen mot platsen: lagret görs större bara för det som
 // fattas upp till lyxtaket, inte för allt som råkar ligga bredvid
 export function villHaMer(s: State, k: string) {
-  if (k === 'ved' || k === 'grenar') return woodDays(s) < lyxtak(s, 'ved');
-  if (isFood(k)) return foodDaysAll(s) < lyxtak(s, 'mat');
+  if (k === 'ved' || k === 'grenar') return woodDays(s) < lyxmal(s, 'ved');
+  if (isFood(k)) return foodDaysAll(s) < lyxmal(s, 'mat');
   if (k in MATERIALMAL) return amountOf(s, k) < FORRAD.materialMatt * Math.max(1, materialBuffert(s, k as Materialslag));
   return true;
 }

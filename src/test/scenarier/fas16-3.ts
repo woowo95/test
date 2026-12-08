@@ -4,7 +4,7 @@ import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
-import { SCENARIER, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, testBy, utanStartKlader } from './hjalp';
+import { SCENARIER, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, testBy, utanStartKlader } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -1177,6 +1177,50 @@ SCENARIER.barnniva = {
       [`vakten larmar när leka (nivå 9) står före Rädda (${flyttad[0] ?? 'inget larm'})`, flyttad.length === 1 && flyttad[0].includes('efter leka')],
       [`barnet på fyra år leker och bär inte in (${JSON.stringify(v4)})`, (v4.bara ?? 0) === 0 && (v4.leka ?? 0) > 50],
       [`barnet på tio år bär in (${JSON.stringify(v10)})`, (v10.bara ?? 0) > 0],
+    ];
+  },
+};
+
+// en by med ett vedlager på rutor rutor (maten och materialen har sina egna lagerplatser); vedTill ger byn ved för så många dygn
+function vedBy(rutor: number) {
+  const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s); tandEld(s);
+  setFood(s, 600);
+  for (const k of ['sten', 'flinta', 'mossa']) SIM.setAmount(s, k, 40);
+  for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f)); // projekten har det de behöver
+  const z = SIM.zoneOf(s), b = 2 * SIM.LAGER.bredvid + 1;
+  s.lagren = [{ ...z, slag: 'mat' }, { x: z.x + z.w + b, y: z.y, w: z.w, h: z.h, namn: 'Materiallagret', slag: 'material', prio: 1 }, { x: z.x, y: z.y + z.h + b, w: rutor, h: 1, namn: 'Vedlagret', slag: 'bransle', prio: 1 }];
+  SIM.touch(s); SIM.setAmount(s, 'grenar', 0);
+  const vedTill = (dygn: number) => { SIM.setAmount(s, 'ved', Math.ceil(dygn * SIM.vedPerDygn(s) - 1e-9)); s.arbBehov = undefined; SIM.arbetsTimme(s); return SIM.woodDays(s); };
+  return { s, vedTill };
+}
+
+SCENARIER.lyxplats = {
+  text: 'Steg 16.3.90: lyxtaket för mat och ved är aldrig större än det lagret rymmer (Förvaring och lager, i fliken Bygga, odla och äta, och Förråden i fliken Människan). lyxtak tar det minsta av målet och platsen i dygn, samma regel som för materialen, och lyxmålet före platsen är det som gör lagret större. En by med ett litet vedlager fyller veden till platsen och slutar: vid platsen väger det lika lite att fylla veden som vid lyxmålet i en by med ett stort lager, och över platsen mindre än i den stora byn med lika mycket ved, och det byn vill ha över platsen är byggbehovet som gör lagret större, inte ved som läggs ute. Maten följer samma regel med matlagret',
+  kor: () => {
+    const v0 = vedBy(1), perRuta = SIM.rutaOf('ved') / SIM.vedPerDygn(v0.s), vBuf = SIM.buffert(v0.s, 'ved'), mal0 = SIM.lyxmal(v0.s, 'ved');
+    const sma = vedBy(Math.ceil(vBuf * (1 + SIM.FORRADSMAL.ved.matt) / 2 / perRuta)), stor = vedBy(Math.ceil(mal0 * 3 / perRuta));
+    sma.vedTill(vBuf); stor.vedTill(vBuf);
+    const plats = SIM.platsDygn(sma.s, 'ved'), mal = SIM.lyxmal(sma.s, 'ved'), tak = SIM.lyxtak(sma.s, 'ved'), takStor = SIM.lyxtak(stor.s, 'ved');
+    // fyllaVed på Förbättra, med veden på dygn dygn: poängen i snitt över 40 val (personens brus)
+    const vagning = (b: ReturnType<typeof vedBy>, dygn: number) => {
+      const wd = b.vedTill(dygn), p = vuxna(b.s)[0]; let sc = 0;
+      for (let i = 0; i < 40; i++) { b.s.arbBehov = undefined; sc += SIM.forbattraKandidater(b.s, p).find(x => x.id === 'fyllaVed')?.sc ?? 0; }
+      return { wd, sc: sc / 40 };
+    };
+    const under = vagning(sma, (vBuf + plats) / 2), vid = vagning(sma, plats), over = vagning(sma, (plats + mal) / 2), overStor = vagning(stor, (plats + mal) / 2), vidMal = vagning(stor, mal);
+    // maten: samma regel, med matlagret som platsen
+    const mBuf0 = SIM.buffert(sma.s, 'mat'), mMal0 = SIM.lyxmal(sma.s, 'mat');
+    const ms = sma.s, ny = SIM.living(ms).length, mRum = ms.arbBehov!.mal!.mat.t;
+    ms.atTakt = mRum / ny / ((mBuf0 + mMal0) / 2); // byn äter så mycket att matlagret rymmer mat för mellan bufferten och lyxmålet
+    const mPlats = SIM.platsDygn(ms, 'mat'), mTak = SIM.lyxtak(ms, 'mat'), mMal = SIM.lyxmal(ms, 'mat'), mBuf = SIM.buffert(ms, 'mat');
+    // vid platsen vill den lilla byn ändå ha mer ved (lyxmålet): det är byggbehovet som gör lagret större, inte ved som läggs ute
+    sma.vedTill(plats); const merVed = SIM.villHaMer(sma.s, 'ved'), overVed = SIM.overTaket(sma.s, 'ved');
+    return [
+      [`lyxtaket i det lilla vedlagret är platsen (${tak.toFixed(2)} dygn), inte lyxmålet (${mal.toFixed(2)} dygn), och över bufferten (${vBuf.toFixed(2)}); i det stora lagret är det lyxmålet (${takStor.toFixed(2)})`, Math.abs(tak - plats) < 1e-9 && tak < mal && tak > vBuf && Math.abs(takStor - mal) < 1e-9],
+      [`över platsen (${over.wd.toFixed(2)} dygn) väger det mindre att fylla veden i den lilla byn (${over.sc.toFixed(3)}) än i den stora med lika mycket ved (${overStor.sc.toFixed(3)})`, over.sc < overStor.sc],
+      [`i den lilla byn väger veden vid platsen (${vid.sc.toFixed(3)}) lika lite som i den stora vid lyxmålet (${vidMal.sc.toFixed(3)}), och under platsen mer (${under.sc.toFixed(3)})`, Math.abs(vid.sc - vidMal.sc) <= 0.1 * vidMal.sc && under.sc > vid.sc],
+      [`maten följer samma regel: lyxtaket (${mTak.toFixed(2)} dygn) är platsen i matlagret (${mPlats.toFixed(2)}), inte lyxmålet (${mMal.toFixed(2)}), och över bufferten (${mBuf.toFixed(2)})`, Math.abs(mTak - mPlats) < 1e-9 && mBuf < mTak && mTak < mMal],
+      [`vid platsen är veden vid taket (ingen bär in mer till lagret: ${overVed}), och byn vill ändå ha mer upp till lyxmålet (${merVed}), som Byggplanen gör lagret större för`, overVed && merVed],
     ];
   },
 };
