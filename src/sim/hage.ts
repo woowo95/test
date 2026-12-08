@@ -7,7 +7,9 @@ import { gen } from './ord';
 // Hagen och betet (steg 9.8.4–9.8.6): byn med betesdjur märker ut en hage (`malHage`, `HAGE`) och sätter staket runt den
 // (`hageVal`, `hageKlar`); djuren betar gräset, buskarna och ungträden ur marken (`stepHagar`, `hageBete`, `hageDygn`),
 // och när hagen betats ner (`nedbetad`) läggs en ny ut och djuren leds dit i handlingen `valla` (`vallaVal`,
-// `vallaKlar`), med rep eller en lojal hund (`vallaHund`). Scenarierna `hage`, `hagflytt`.
+// `vallaKlar`), med rep eller en lojal hund (`vallaHund`). Ängen och hagen byter plats (steg 16.3.115): den slagna ängen
+// prövas som ny hage (`angSomHage`), och hela flocken leds ut ur hagen som vilar (`lamnas`, `Hage.vilar`), som blir äng
+// (`hageSomAng` i slatter.ts). Scenarierna `hage`, `hagflytt`, `hagvaxling`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
@@ -26,6 +28,7 @@ import { getMap } from './karta';
 import { blocked } from './byggnad';
 import { bynsMitt } from './omrade';
 import { TAM, Tamdjur, tamArt, tamdjurOf } from './tamdjur';
+import type { Ang } from './slatter';
 import { tjarFaktor } from './tjarlatt';
 
 // en timme för hagarna och betesdjuren (efter stepTamdjur): djuren betar, staketet slits
@@ -40,7 +43,9 @@ export function stepHagar(s: State, dt = 3600) {
 // Djuren äter det som redan finns i marken (mark.ts, buskar.ts): getterna helst buskar och ungträd, fåren gräset. Är hagen för
 // liten äts betet upp fortare än det växer, marken blir bar och djuren svälter. Staketet slits av vädret och djuren; ett hål
 // släpper ut djuren, som betar fritt tills någon lagat hålet och lett tillbaka dem med ett rep (handlingen valla)
-export interface Hage { id: number; x: number; y: number; w: number; h: number }
+export interface Hage { id: number; x: number; y: number; w: number; h: number; vilar?: number } // vilar: när djuren började ledas ut ur den nedbetade hagen, som får vila (steg 16.3.115)
+// nästa lediga id bland hagarna eller ängarna, som kan tas bort när de byter plats (steg 16.3.115)
+export const nyttId = (l: { id: number }[]) => l.reduce((m, q) => Math.max(m, q.id), 0) + 1;
 export const HAGE = balans('hage', {
   perDjur: 9, // en ny hage får så här många rutor bete per betesdjur i byn ...
   minSida: 4, maxSida: 10, // ... med sidan mellan så här många rutor
@@ -68,7 +73,7 @@ export function hageRutor(h: Hage) { const r: number[] = []; for (let y = h.y; y
 // rutorna runt hagen som ska ha staket (inte i vattnet)
 // en ny hage på rutorna q med staketet runt om (den väckta byn och minnesbilden, vacktfalt.ts och vacktsomna.ts)
 export function nyHage(s: State, q: { x: number; y: number; w: number; h: number }): Hage {
-  const h = { id: (s.hagar?.length ?? 0) + 1, ...q };
+  const h = { id: nyttId(hagarOf(s)), ...q };
   (s.hagar ??= []).push(h);
   for (const i of hageKant(s, h)) if (!(s.staket ?? []).includes(i)) (s.staket ??= []).push(i);
   return h;
@@ -106,6 +111,9 @@ export function hageDygn(s: State, h: Hage, extra = 0, baraBete = false) {
 export function hageMat(s: State, h: Hage) { const b = hageBete(s, h); return b.gras / HAGE.bett * HAGE.grasMat + b.buskar * HAGE.buskMat + b.unga * HAGE.tradMat; }
 // en hage med djur vars bete snart är slut (steg 9.8.6)
 export const nedbetad = (s: State, h: Hage) => djurIHagen(s, h).length > 0 && hageDygn(s, h, 0, true) < HAGE.flyttDygn;
+// en hage som djuren leds ut ur: den är nedbetad, eller djuren har börjat ledas ut ur den och den får vila (Hage.vilar, steg
+// 16.3.115), så att hela flocken flyttas fast betet räcker för de sista som är kvar
+export const lamnas = (s: State, h: Hage) => nedbetad(s, h) || h.vilar !== undefined && djurIHagen(s, h).length > 0;
 // den hela hagen (inte fran) där n djur till har bete längst, om betet där räcker minst dubbelt så länge som flyttDygn
 export function malHage(s: State, n: number, fran?: Hage, baraBete = false) {
   let b: Hage | undefined, bd = HAGE.flyttDygn * 2;
@@ -136,16 +144,41 @@ export function hageUppgift(s: State, p: Person) {
   const v = hageVal(s, p);
   if (v) return { act: 'hage' as const, text: 'Sätter staket runt hagen, så att djuren inte rymmer.', min: STAKET.min, spot: { x: v.i % W + 0.5, y: Math.floor(v.i / W) + 0.5 }, ref: v.i };
   if (!nyHageBehov(s) || annanGor(s, p, 'hage', -1)) return undefined;
+  const a = angSomHage(s);
+  if (a) return { act: 'hage' as const, text: 'Gör den slagna ängen till hage åt djuren.', min: HAGE.matMin, spot: { x: a.x + a.w / 2, y: a.y + a.h / 2 }, ref: -1 };
   const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt);
   return at && { act: 'hage' as const, text: 'Märker ut en hage åt djuren.', min: HAGE.matMin, spot: { x: at.x + 0.5, y: at.y + 0.5 }, ref: -1 };
 }
-// hagen märks ut (hageKlar med ref −1) på samma sorts plats som ett fält
+// Ängen och hagen byter plats mellan åren (steg 16.3.115, Djuren i detalj: Vintern): ängen som slagits betas. En äng som har
+// slagits (Ang.slagen) prövas som ny hage innan ny mark tas, när betet där räcker för djuren som ska flytta lika länge
+// som malHage kräver av en hage med bete; av flera den med mest bete. Djuren som ska flytta är de i de nedbetade hagarna, och
+// finns ingen sådan alla betesdjuren
+export function angSomHage(s: State): Ang | undefined {
+  const ned = betesdjurOf(s).filter(d => { const h = hageById(s, d.hage); return h && nedbetad(s, h); });
+  const n = atarSom(ned.length ? ned : betesdjurOf(s)) || 1;
+  let b: Ang | undefined, bd = HAGE.flyttDygn * 2;
+  for (const a of s.angar ?? []) {
+    if (a.slagen === undefined) continue;
+    const d = hageMat(s, a) / (n * TAM.hungerTim * 24);
+    if (d > bd) { b = a; bd = d; }
+  }
+  return b;
+}
+// hagen märks ut (hageKlar med ref −1): på den slagna ängen (angSomHage), annars på samma sorts plats som ett fält
 function laggUtHage(s: State, p: Person) {
   if (!nyHageBehov(s)) return;
-  const hs = hagarOf(s), n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt);
+  const hs = hagarOf(s), a = angSomHage(s);
+  if (a) {
+    s.angar = (s.angar ?? []).filter(q => q !== a);
+    (s.hagar ??= []).push({ id: nyttId(hs), x: a.x, y: a.y, w: a.w, h: a.h });
+    s.byggV = (s.byggV ?? 0) + 1; count(s, 'hagar'); count(s, 'angTillHage');
+    log(s, hs.length ? `Djuren hade betat ner hagen, och ${p.name} gjorde den slagna ängen till ny hage åt dem.` : `${p.name} gjorde den slagna ängen till hage åt djuren.`, 'world', [p.id]);
+    return;
+  }
+  const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt);
   if (!at) return;
   const y = faltRiktning(s, at.y) > 0 ? at.y : at.y - (n - 1);
-  (s.hagar ??= []).push({ id: (s.hagar?.length ?? 0) + 1, x: at.x, y, w: n, h: n });
+  (s.hagar ??= []).push({ id: nyttId(hs), x: at.x, y, w: n, h: n });
   s.byggV = (s.byggV ?? 0) + 1; count(s, 'hagar');
   log(s, hs.length ? `Djuren hade betat ner hagen, och ${p.name} märkte ut en ny hage åt dem.` : `${p.name} märkte ut en plats för en hage åt djuren.`, 'world', [p.id]);
 }
@@ -290,7 +323,7 @@ export function vallaVal(s: State, p: Person) {
   for (const d of betesdjurOf(s)) {
     if (d.fahus !== undefined || annanGor(s, p, 'valla', d.id)) continue; // djuren i fähuset står kvar
     const h = hageById(s, d.hage);
-    if (h ? !(nedbetad(s, h) && malHage(s, flocken(s, p, d).length, h)) : !vallaMal(s, d, flocken(s, p, d).length)) continue; // ingen hage att leda det till
+    if (h ? !(lamnas(s, h) && malHage(s, flocken(s, p, d).length, h)) : !vallaMal(s, d, flocken(s, p, d).length)) continue; // ingen hage att leda det till
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -300,13 +333,15 @@ export function vallaKlar(s: State, p: Person, ref?: number) {
   const d = tamdjurOf(s).find(q => q.id === ref);
   if (!d) return;
   const fran = hageById(s, d.hage);
-  if (fran && !nedbetad(s, fran)) return;
+  if (fran && !lamnas(s, fran)) return;
   const fl = flocken(s, p, d);
   const h = vallaMal(s, d, fl.length, fran);
   if (!h) return;
   const rs = hageRutor(h);
   const fria = rs.filter(i => !blocked(s, i % W + 0.5, Math.floor(i / W) + 0.5)), plats = fria.length ? fria : rs; // inte i ett träd eller en vägg
   for (const q of fl) { const i = plats[Math.floor(rnd(s, 'tamdjur') * plats.length)]; q.hage = h.id; q.x = i % W + 0.5; q.y = Math.floor(i / W) + 0.5; q.mal = undefined; }
+  h.vilar = undefined;
+  if (fran) fran.vilar ??= s.now; // den nedbetade hagen får vila (steg 16.3.115)
   ovaArbete(s, p, 'valla', HAGE.vallaMin); gjort(s, p, 'vallat'); count(s, 'vallat', fl.length);
   if (fl.length > 1) count(s, 'vallatMedHund');
   if (fran && forstaGang(s, 'hageFlytt')) log(s, `${p.name} flyttade ${fl.length > 1 ? 'djuren med hundens hjälp' : tamArt(d.art).ord[3]} till en ny hage, och den gamla fick växa igen.`, 'world', [p.id]);

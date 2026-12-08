@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113 och 16.3.114).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114 och 16.3.115).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2001,6 +2001,67 @@ SCENARIER.bynskick = {
     return [
       [`av tre yxor där byn har en för mycket bjuds den i bäst skick ut (${txt(en)})`, en.saknar === 2 && en.bjuds.length === 1 && en.bjuds[0] === 0.95],
       [`är två över bjuds de två bästa (${txt(tva)})`, tva.saknar === 1 && tva.bjuds.length === 2 && tva.bjuds.every((c, i) => c === tva.bast[i])],
+    ];
+  },
+};
+
+// en fri rektangel w × h minst 10 rutor utanför byns område (som växer) och utanför stråken, inte över rektanglarna i upptagna,
+// med en ruta land runt om utom där vattnet når kanten: djuren dricker vid stranden (hageVidVatten), så hagen behöver ingen
+// vattenho, som är en station och drar byns område ut över hagen. Den närmaste byns mitt
+function friPlats(s: SIM.State, w: number, h: number, upptagna: { x: number; y: number; w: number; h: number }[]) {
+  const m = SIM.bynsMitt(s), t = SIM.getMap(s.seed).tiles;
+  for (let r = 6; r < 70; r++) for (let v = 0; v < 64; v++) {
+    const x = Math.round(m.x + Math.cos(v / 64 * 2 * Math.PI) * r), y = Math.round(m.y + Math.sin(v / 64 * 2 * Math.PI) * r);
+    let ok = !upptagna.some(q => x - 1 < q.x + q.w + 1 && x + w + 1 > q.x - 1 && y - 1 < q.y + q.h + 1 && y + h + 1 > q.y - 1), vatten = false;
+    for (let dy = -1; dy <= h && ok; dy++) for (let dx = -1; dx <= w && ok; dx++) {
+      const a = x + dx, b = y + dy, inne = dx >= 0 && dx < w && dy >= 0 && dy < h;
+      ok = SIM.inMap(a, b) && b < SIM.H;
+      if (ok && !inne && t[b * SIM.W + a] === SIM.T.Vatten) { vatten = true; continue; }
+      ok &&= t[b * SIM.W + a] !== SIM.T.Vatten && !SIM.blocked(s, a + 0.5, b + 0.5) && !SIM.bitAt(s, a, b) && SIM.utanforByn(s, a + 0.5, b + 0.5) >= 10 && !SIM.paStrak(s, a, b) && !SIM.faltAt(s, a, b);
+    }
+    if (ok && vatten) return { x, y, w, h };
+  }
+  return undefined;
+}
+
+SCENARIER.hagvaxling = {
+  lang: true,
+  text: 'Steg 16.3.115: ängen och hagen byter plats mellan åren. En by på sommaren med tre får och en get i en hage som betats ner och en slåtteräng som slogs förra året och vuxit upp igen. Byn lever i ett dygn (ett år i spelet) och väljer själv: när djuren behöver en ny hage prövas den slagna ängen innan ny mark tas, och när ängen behövs blir den gamla hagen äng. Efter dygnet är förra årets hage äng och förra årets äng hage, djuren går i den, och ingen ny mark har tagits',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 10);
+    s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+    SIM.setAmount(s, 'grenar', 400); SIM.setAmount(s, 'rep', 4); SIM.setAmount(s, 'virke', 20); setFood(s, 600);
+    const v = vuxna(s); for (const q of v) (q.tek ??= {}).staket = 1;
+    SIM.addTool(s, 'skara', v[0]);
+    const m = SIM.bynsMitt(s);
+    const djur = [0, 1, 2].map(k => SIM.nyttTamdjur(s, 'far', m.x + k, m.y, undefined, s.now - 3 * SIM.DAY)).concat(SIM.nyttTamdjur(s, 'get', m.x, m.y + 1, undefined, s.now - 3 * SIM.DAY));
+    // förra årets hage, med staket och djuren i, och förra årets äng: båda vid vattnet, utanför byns område och stråken, där en
+    // äng får ligga
+    const pa = friPlats(s, 6, 6, []), pb = pa && friPlats(s, 5, 5, [pa]);
+    if (!pa || !pb) return [['en ledig plats för hagen och ängen nära byn', false]];
+    const A = SIM.nyHage(s, pa);
+    for (const d of djur) { d.hage = A.id; d.x = A.x + A.w / 2; d.y = A.y + A.h / 2; d.hunger = 0.3; }
+    // förra årets äng slogs förra sommaren och har vuxit upp igen till kort gräs
+    const B: SIM.Ang = { id: 1, ...pb, slagen: s.now - 20 * HOUR };
+    s.angar = [B]; s.byggV = (s.byggV ?? 0) + 1;
+    const g = SIM.groundOf(s);
+    for (const i of SIM.angRutor(B)) { g.cover[i] = 0.75; g.trees[i] = 0; if (g.buske) g.buske[i] = 0; }
+    // hagen har betats ner
+    for (const i of SIM.hageRutor(A)) { g.cover[i] = SIM.BAR; g.trees[i] = 0; if (g.buske) g.buske[i] = 0; }
+    SIM.touch(s);
+    const ned = SIM.nedbetad(s, A);
+    const ruta = (q: { x: number; y: number; w: number; h: number }) => `${q.x},${q.y},${q.w},${q.h}`, ra = ruta(A), rb = ruta(B);
+    kor(s, 24);
+    const hagar = SIM.hagarOf(s).map(ruta), angar = SIM.angarOf(s).map(ruta);
+    const nyHage = SIM.hagarOf(s).find(h => ruta(h) === rb);
+    const iNya = nyHage ? djur.filter(d => SIM.tamdjurOf(s).includes(d) && d.hage === nyHage.id).length : 0;
+    const vid = (l: string[]) => l.join(' ') || 'inga';
+    return [
+      [`förra årets hage är nedbetad i början`, ned],
+      [`förra årets äng är hage efter dygnet (hagar ${vid(hagar)}, ängen var ${rb})`, !!nyHage],
+      [`förra årets hage är äng efter dygnet (ängar ${vid(angar)}, hagen var ${ra})`, angar.includes(ra) && !hagar.includes(ra)],
+      [`djuren betar i den nya hagen (${iNya} av ${djur.length})`, iNya === djur.length],
+      [`ingen ny mark har tagits (${hagar.length} hage, ${angar.length} äng)`, hagar.length === 1 && angar.length === 1],
     ];
   },
 };

@@ -28,9 +28,9 @@ import { getMap } from './karta';
 import { gridOf, housesOf, Hus, husInne, husRutor, inneIHus } from './byggnad';
 import { rumTaggar } from './rum';
 import { komposten } from './rester';
-import { betesTal, betesdjurOf, hagarOf } from './hage';
-import { Tamdjur, tamArt, tamDor, tamEg } from './tamdjur';
-import { faltRiktning, faltSite } from './odling';
+import { Hage, betesTal, betesdjurOf, djurIHagen, hageBrist, hageKant, hagarOf, lamnas, malHage, nyttId, rivStaket } from './hage';
+import { Tamdjur, tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
+import { faltOf, faltRiktning, faltSite, staketRutor } from './odling';
 import { iByn } from './omrade';
 import { paStrak } from './strak';
 
@@ -55,7 +55,7 @@ export const VINTER = balans('vinter', {
 });
 
 // ---------- slåtterängen ----------
-export interface Ang { id: number; x: number; y: number; w: number; h: number }
+export interface Ang { id: number; x: number; y: number; w: number; h: number; slagen?: number } // slagen: när en ruta slogs senast (steg 16.3.115)
 export const angarOf = (s: State) => s.angar ?? [];
 export const angAt = (s: State, x: number, y: number) => angarOf(s).find(a => x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h);
 export function angRutor(a: Ang) { const r: number[] = []; for (let y = a.y; y < a.y + a.h; y++) for (let x = a.x; x < a.x + a.w; x++) r.push(y * W + x); return r; }
@@ -72,18 +72,49 @@ export const hoFattas = (s: State) => {
 };
 export const angBrist = (s: State) => betesdjurOf(s).length && hagarOf(s).length && angHar(s) * VINTER.angMarg < angBehov(s) ? 1 : 0;
 const angSida = (s: State) => Math.min(VINTER.angMax, Math.max(VINTER.angMin, Math.ceil(Math.sqrt(Math.max(1, angBehov(s) - angHar(s))))));
-// projektets arbete för p: att märka ut ängen
+// rutan ligger där ingen äng får ligga: i byns område eller på ett gångstråk (steg 10.10.28)
+const iVagen = (s: State, i: number) => iByn(s, i % W, Math.floor(i / W)) || paStrak(s, i % W, Math.floor(i / W));
+// Ängen och hagen byter plats mellan åren (steg 16.3.115, Djuren i detalj: Vintern): det som betats ner får vila som äng. En hage
+// som djuren leddes ut ur när den betats ner (Hage.vilar), där inga djur hör hemma och som ligger där en äng får ligga, prövas
+// som äng innan ny mark tas; av flera den som vilat längst
+export function hageSomAng(s: State): Hage | undefined {
+  let b: Hage | undefined;
+  for (const h of hagarOf(s)) {
+    if (h.vilar === undefined || tamdjurOf(s).some(d => d.hage === h.id) || angRutor(h).some(i => iVagen(s, i))) continue;
+    if (!b || h.vilar < b.vilar!) b = h;
+  }
+  return b;
+}
+// en hage som djuren snart leds ut ur (lamnas: den är nedbetad eller vilar, och det finns en hage med bete åt dem eller projektet
+// hage gör en ny): den blir äng, så ingen ny mark tas medan djuren flyttas
+const hageBlirLedig = (s: State) => hagarOf(s).some(h => lamnas(s, h) && !angRutor(h).some(i => iVagen(s, i)) && (!!malHage(s, djurIHagen(s, h).length, h, true) || hageBrist(s) > 0));
+// projektets arbete för p: att märka ut ängen, i första hand i den hage som vilar
 export function angUppgift(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !angBrist(s) || living(s).some(q => q !== p && q.task?.act === 'ang')) return undefined;
+  const h = hageSomAng(s);
+  if (h) return { act: 'ang' as const, text: 'Låter den nedbetade hagen vila som slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin, spot: { x: h.x + h.w / 2, y: h.y + h.h / 2 } };
+  if (hageBlirLedig(s)) return undefined;
   const n = angSida(s), at = faltSite(s, n, n * n, true);
   return at && { act: 'ang' as const, text: 'Märker ut en slåtteräng, där gräset får växa sig högt till hö åt djuren.', min: VINTER.angMatMin, spot: { x: at.x + 0.5, y: at.y + 0.5 } };
 }
 export function angKlar(s: State, p: Person) {
   if (!angBrist(s)) return;
+  const h = hageSomAng(s);
+  if (h) {
+    // hagen blir äng utan staket: pinnarna som inte också hägnar in en annan hage eller ett fält tas ner
+    s.hagar = hagarOf(s).filter(q => q !== h);
+    const kvar = new Set([...hagarOf(s).flatMap(q => hageKant(s, q)), ...faltOf(s).flatMap(f => staketRutor(s, f))]);
+    for (const i of hageKant(s, h)) if (!kvar.has(i)) rivStaket(s, i);
+    (s.angar ??= []).push({ id: nyttId(angarOf(s)), x: h.x, y: h.y, w: h.w, h: h.h });
+    s.byggV = (s.byggV ?? 0) + 1; count(s, 'angar'); count(s, 'hageTillAng');
+    log(s, `${p.name} lät den nedbetade hagen vila som slåtteräng, där gräset får växa sig högt till hö åt djuren.`, 'world', [p.id]);
+    return;
+  }
+  if (hageBlirLedig(s)) return;
   const n = angSida(s), at = faltSite(s, n, n * n, true);
   if (!at) return;
   const y = faltRiktning(s, at.y) > 0 ? at.y : at.y - (n - 1);
-  (s.angar ??= []).push({ id: angarOf(s).length + 1, x: at.x, y, w: n, h: n });
+  (s.angar ??= []).push({ id: nyttId(angarOf(s)), x: at.x, y, w: n, h: n });
   s.byggV = (s.byggV ?? 0) + 1; count(s, 'angar');
   log(s, `${p.name} märkte ut en slåtteräng, där gräset får växa sig högt till hö åt djuren i istiden.`, 'world', [p.id]);
 }
@@ -91,7 +122,7 @@ export function angKlar(s: State, p: Person) {
 // den eller går ett stråk över den flyttas den: den gamla blir vanlig mark där gräset plockas som annat hö, och projektet ang
 // märker ut en ny längre ut när ängarna inte räcker. En i timmen, som lagerplatsen i stråket (en rad i TAKTER)
 export function angIVagen(s: State) {
-  const a = angarOf(s).find(a => angRutor(a).some(i => iByn(s, i % W, Math.floor(i / W)) || paStrak(s, i % W, Math.floor(i / W))));
+  const a = angarOf(s).find(a => angRutor(a).some(i => iVagen(s, i)));
   if (!a) return;
   const iby = angRutor(a).some(i => iByn(s, i % W, Math.floor(i / W)));
   s.angar = angarOf(s).filter(q => q !== a); s.byggV = (s.byggV ?? 0) + 1;
@@ -126,6 +157,7 @@ export function slaKlar(s: State, p: Person, i?: number) {
   const g = groundOf(s);
   if (i === undefined || g.cover[i] < HIGH || getable(s, p, 'skara') < 1) return;
   g.cover[i] = BAR + 0.05; // stubben står kvar och växer upp igen till nästa år
+  const a = angAt(s, i % W, Math.floor(i / W)); if (a) a.slagen = s.now; // den slagna ängen kan bli hage (steg 16.3.115)
   gain(s, p, 'torrgras', VINTER.ho);
   ovaArbete(s, p, 'slatter', VINTER.slaMin); gjort(s, p, 'slagit'); count(s, 'angSlagen');
   if (forstaGang(s, 'slatter')) log(s, `${p.name} slog byns första äng med skäran och bar hem höet åt djuren.`, 'world', [p.id]);
