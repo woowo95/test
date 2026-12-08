@@ -71,7 +71,7 @@ function vem(id: number, byn?: boolean) {
 // grundvärdet mellan bybor. Hela silver, minst ett
 function pris(f: Filt, mot: Filt | undefined, k: string) {
   const h = s.handlare;
-  if (h && (f.handlare === h.id || mot?.handlare === h.id)) return handlarPris(k); // samma pris åt båda hållen
+  if (h && (f.handlare === h.id || mot?.handlare === h.id)) return handlarPris(k, undefined, f.handlare === h.id); // det hen tar för sitt och ger för det hen får
   return Math.max(1, Math.round(grundvarde(k)));
 }
 // en sida av bytet: vems, sakerna och (när det är ett byte) priserna och summan

@@ -2,7 +2,7 @@ import { tecknet } from '../ikoner';
 import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarVarde, kgOf, kortTal, rymmer, sakNamn, taskName } from '../sim';
+import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, kortTal, rymmer, sakNamn, taskName } from '../sim';
 import type { ByteMinne, GastLiv, GastRel, Person, Roll, State } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
@@ -42,8 +42,8 @@ const livFor = (s: State, klan: number | undefined, namn: string, sex: 'm' | 'k'
   const k = klanById(s, klan), nyckel = gastNyckel(klan, namn);
   return gastLiv(s.seed, nyckel, namn, sex, roll, k?.namn ?? (roll === 'rovare' ? 'en rövarflock' : 'en grannklan'), k?.hem ?? 'skogarna', fodd ?? foddNar(s.seed, nyckel, roll, s.now), s.now);
 };
-// handlarens pris i silver för en vara (det hen värderar den till, handlarVarde i handel.ts)
-export const handlarPris = (k: string, q?: number) => Math.max(1, Math.round(grundvarde(k) * handlarVarde(s, s.handlare!, k) * (q === undefined ? 1 : 0.6 + 0.2 * q)));
+// handlarens pris i silver för en vara: det hen tar för sina egna (ger, handlarGer i handel.ts) eller ger för det hen får (handlarVarde)
+export const handlarPris = (k: string, q?: number, ger = true) => Math.max(1, Math.round(grundvarde(k) * (ger ? handlarGer : handlarVarde)(s, s.handlare!, k) * (q === undefined ? 1 : 0.6 + 0.2 * q)));
 export const GASTER: ((s: State, t: number) => Gast[])[] = [
   // handlaren (steg 4.4.1.2)
   (s, t) => {

@@ -1,7 +1,7 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108 och 16.3.109).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109 och 16.3.113).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
-import { utanVantan } from './agande';
+import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
@@ -1940,6 +1940,38 @@ SCENARIER.gammalsjuk = {
       [`65-åringen är sjuk längre än 30-åringen (${gammal.dygn.toFixed(1)} mot ${vuxen.dygn.toFixed(1)} dygn)`, gammal.dygn > vuxen.dygn * 1.3],
       [`55-åringen dör ungefär som en vuxen (${pr(aldre.dod)} mot ${pr(vuxen.dod)}, tabellen ${pr(d.dod.vuxen)})`, Math.abs(aldre.dod - d.dod.vuxen) < 0.06],
       [`65-åringen dör ungefär så ofta som tabellen säger om de gamla, som förut (${pr(gammal.dod)}, tabellen ${pr(d.dod.gammal)})`, Math.abs(gammal.dod - d.dod.gammal) < 0.1],
+    ];
+  },
+};
+
+SCENARIER.handlarknapp = {
+  text: 'Steg 16.3.113: handlaren betalar inte extra för det hen redan har. Vinsten (HANDEL.vinst) gäller bara det hen ger bort, och det hen redan bär blir billigare att sälja till hen (Knapphet). Tre bybor säljer var sin björnpäls till samma handlare, en i taget och var och en med vetskap om handlarens bys pris just då, i en by som har gott om pälsar: handlaren betalar mindre silver för den tredje pälsen än för den första, och tar fortfarande mer för en päls hen säljer än hen ger för en',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    rikBy(s); tandEld(s); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'grenar', 30); SIM.setAmount(s, 'torrgras', 30); // ingen fara går före handeln
+    SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
+    for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
+    const h = s.handlare!, k = 'bjornskinn', saljare = vuxna(s).slice(0, 3);
+    h.bynKlar = true; h.varor = []; h.silver = 100; h.utr = 'vagn'; h.vagnar = 1; // en vagn: packningen rymmer alla pälsarna
+    for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
+    SIM.put(s, k, 20); // byns egna pälsar: byn har gott om dem hela tiden
+    for (const p of saljare) SIM.put(s, k, 1, { [p.id]: 1 });
+    const forst = SIM.handlarVarde(s, h, k), rad = SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.rad!;
+    // var och en säljer sin päls: silvret hen fick, och hur många pälsar handlaren bar innan
+    const salt = saljare.map(p => {
+      const bar = h.varor.find(w => w.k === k)?.n ?? 0, silver0 = SIM.ownsAmount(s, p, 'silver'), skinn0 = SIM.ownsAmount(s, p, k);
+      SIM.larPris(s, p, rad, k, 1); // säljaren vet vad handlarens by betalar nu, så att det är handlarens värdering som prövas
+      helAffar(s, p);
+      return { bar, silver: SIM.ownsAmount(s, p, 'silver') - silver0, n: skinn0 - SIM.ownsAmount(s, p, k) };
+    });
+    const [a, , c] = salt, sen = SIM.handlarVarde(s, h, k);
+    const ger = SIM.handlarGer(s, h, k);
+    const txt = salt.map(x => `${x.n} päls för ${x.silver} silver när hen bar ${x.bar}`).join(', ');
+    return [
+      [`alla tre sålde sin päls, en i taget (${txt})`, salt.every(x => x.n === 1 && x.silver >= 1) && c.bar === 2],
+      [`handlaren betalar mindre för den tredje pälsen än för den första (${c.silver} mot ${a.silver} silver)`, c.silver < a.silver],
+      [`det hen redan bär värderar hen lägre (${sen.toFixed(2)} mot ${forst.toFixed(2)} gånger grundvärdet)`, sen < forst - 1e-9],
+      [`hen tar fortfarande mer för en päls hen säljer (${ger.toFixed(2)}) än hen ger för en (${sen.toFixed(2)})`, ger > sen],
     ];
   },
 };
