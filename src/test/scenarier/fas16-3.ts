@@ -1945,32 +1945,34 @@ SCENARIER.gammalsjuk = {
 };
 
 SCENARIER.handlarknapp = {
-  text: 'Steg 16.3.113: handlaren betalar inte extra för det hen redan har. Vinsten (HANDEL.vinst) gäller bara det hen ger bort, och det hen redan bär blir billigare att sälja till hen (Knapphet). Tre bybor säljer var sin björnpäls till samma handlare, en i taget och var och en med vetskap om handlarens bys pris just då, i en by som har gott om pälsar: handlaren betalar mindre silver för den tredje pälsen än för den första, och tar fortfarande mer för en päls hen säljer än hen ger för en',
+  text: 'Steg 16.3.113: handlaren betalar inte extra för det hen redan har. Vinsten (HANDEL.vinst) gäller bara det hen ger bort, och det hen redan bär blir billigare att sälja till hen (Knapphet). Tre bybor säljer var sin björnpäls till samma handlare, en i taget och var och en med vetskap om handlarens bys pris just då, i en by som har gott om pälsar: ju fler pälsar handlaren redan bär, desto lägre värderar hen nästa, så hen betalar mindre silver för den tredje pälsen än för den första, och tar fortfarande mer för en päls hen säljer än hen ger för en',
   kor: () => {
     const s = SIM.createState(6, START);
     rikBy(s); tandEld(s); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'grenar', 30); SIM.setAmount(s, 'torrgras', 30); // ingen fara går före handeln
     SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
     const h = s.handlare!, k = 'bjornskinn', saljare = vuxna(s).slice(0, 3);
-    h.bynKlar = true; h.varor = []; h.silver = 100; h.utr = 'vagn'; h.vagnar = 1; // en vagn: packningen rymmer alla pälsarna
+    h.bynKlar = true; h.varor = []; h.silver = 100; h.utr = 'vagn'; h.vagnar = 1; // en vagn: packningen rymmer alla pälsarna, och var och en är en märkbar del av den (HANDEL.mycket)
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     SIM.put(s, k, 20); // byns egna pälsar: byn har gott om dem hela tiden
     for (const p of saljare) SIM.put(s, k, 1, { [p.id]: 1 });
     const forst = SIM.handlarVarde(s, h, k), rad = SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.rad!;
     // var och en säljer sin päls: silvret hen fick, och hur många pälsar handlaren bar innan
     const salt = saljare.map(p => {
-      const bar = h.varor.find(w => w.k === k)?.n ?? 0, silver0 = SIM.ownsAmount(s, p, 'silver'), skinn0 = SIM.ownsAmount(s, p, k);
+      const bar = h.varor.find(w => w.k === k)?.n ?? 0, v = SIM.handlarVarde(s, h, k), silver0 = SIM.ownsAmount(s, p, 'silver'), skinn0 = SIM.ownsAmount(s, p, k);
       SIM.larPris(s, p, rad, k, 1); // säljaren vet vad handlarens by betalar nu, så att det är handlarens värdering som prövas
       helAffar(s, p);
-      return { bar, silver: SIM.ownsAmount(s, p, 'silver') - silver0, n: skinn0 - SIM.ownsAmount(s, p, k) };
+      return { bar, v, silver: SIM.ownsAmount(s, p, 'silver') - silver0, n: skinn0 - SIM.ownsAmount(s, p, k) };
     });
-    const [a, , c] = salt, sen = SIM.handlarVarde(s, h, k);
+    const [a, b, c] = salt, sen = SIM.handlarVarde(s, h, k);
     const ger = SIM.handlarGer(s, h, k);
     const txt = salt.map(x => `${x.n} päls för ${x.silver} silver när hen bar ${x.bar}`).join(', ');
     return [
       [`alla tre sålde sin päls, en i taget (${txt})`, salt.every(x => x.n === 1 && x.silver >= 1) && c.bar === 2],
       [`handlaren betalar mindre för den tredje pälsen än för den första (${c.silver} mot ${a.silver} silver)`, c.silver < a.silver],
       [`det hen redan bär värderar hen lägre (${sen.toFixed(2)} mot ${forst.toFixed(2)} gånger grundvärdet)`, sen < forst - 1e-9],
+      [`ju fler pälsar hen bär, desto lägre värderar hen nästa (${salt.map(x => `${x.v.toFixed(3)} när hen bar ${x.bar}`).join(', ')}, ${sen.toFixed(3)} när hen bar 3)`, a.v > b.v + 1e-9 && b.v > c.v + 1e-9 && c.v > sen + 1e-9],
+      [`den tredje pälsen ger inte mer silver än den andra (${c.silver} mot ${b.silver})`, c.silver <= b.silver],
       [`hen tar fortfarande mer för en päls hen säljer (${ger.toFixed(2)}) än hen ger för en (${sen.toFixed(2)})`, ger > sen],
     ];
   },

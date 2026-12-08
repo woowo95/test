@@ -2015,7 +2015,7 @@ SCENARIER.grannklaner = {
       const hk = SIM.klanById(s, SIM.hp(s, h).gast!.klan)!;
       SIM.sattKlanPris(s, hk, { korg: 1 }); const kop1 = SIM.handlarVarde(s, h, 'korg');
       SIM.sattKlanPris(s, hk, { korg: 2 }); const kop2 = SIM.handlarVarde(s, h, 'korg');
-      h.varor.push({ k: 'korg', n: 1 }); const salj2 = SIM.handlarVarde(s, h, 'korg'); SIM.sattKlanPris(s, hk, { korg: 1 }); const salj1 = SIM.handlarVarde(s, h, 'korg');
+      h.varor.push({ k: 'korg', n: 1 }); const salj2 = SIM.handlarGer(s, h, 'korg'); SIM.sattKlanPris(s, hk, { korg: 1 }); const salj1 = SIM.handlarGer(s, h, 'korg');
       h.varor.pop();
       dyrt = kop1 > 0 && Math.abs(kop2 - 2 * kop1) < 1e-9 && Math.abs(salj2 - 2 * salj1) < 1e-9;
     }

@@ -95,6 +95,8 @@ export const HANDEL = balans('handel', {
   fylla: 0.7, // packningen fylls till så här stor del av det utrustningen rymmer, så att hen kan köpa något
   handel: [6, 14], // handlarens färdighet i Handel (0–20, steg 4.4.1.4)
   vinst: 0.25, // handlaren värderar sina egna varor så mycket över grundvärdet, och det byn har gott om så mycket under (steg 4.4.1.3)
+  mycket: 0.25, // fyller ett slag så stor del av det packningen rymmer har handlaren mycket av det: det hen redan bär värderar hen
+  // lägre i proportion till det, upp till (1 - vinst) vid så här mycket (Knapphet, steg 16.3.113)
   ensamTim: 2, // har den som handlar för byn inte kommit på så många timmar, går en annan vuxen
   egnaMax: 3, // en bybo vill köpa högst så många slag av saker i en affär (steg 4.4.1.5)
   egnaAvVarje: 2, // ... och högst så många av varje slag
@@ -693,9 +695,12 @@ export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
 // Byborna handlar med sina egna saker i steg 4.4.1.5, färdigheten Handel kommer i steg 4.4.1.4
 const klanAv = (s: State, h: Handlare) => klanById(s, hp(s, h).gast!.klan);
 export const ledigt = (h: Handlare) => rymmer(h) - kgOf(h.varor);
+// hur mycket handlaren redan har av slaget k (Knapphet, steg 16.3.113): vikten hen bär av det mot HANDEL.mycket av det packningen
+// rymmer, 0 när hen inte bär något och 1 när hen har mycket av det
+const barAndel = (h: Handlare, k: string) => Math.min(1, kgOf(h.varor.filter(w => w.k === k)) / Math.max(1e-9, HANDEL.mycket * rymmer(h)));
 // hur mycket handlaren värderar en av slaget k, gånger grundvärdet (Knapphet, steg 16.3.113). Det hen ger bort (ger, handlarGer):
 // klanens pris och vinsten (HANDEL.vinst). Det hen får (handlarVarde): klanens pris, lägre (1 - HANDEL.vinst) för det byn har
-// gott om och lika mycket lägre för det hen redan bär i packningen, och inget när packningen är full; vinsten gäller bara det
+// gott om, lägre ju mer hen redan bär av det (barAndel, upp till lika mycket), och inget när packningen är full; vinsten gäller bara det
 // hen ger bort. Silvret är värt sitt grundvärde. tro = kunden som räknar med det hen tror om klanens pris (trorPris, steg
 // 10.5.16); handlaren själv svarar efter det verkliga
 function handlarVardering(s: State, h: Handlare, k: string, ger: boolean, tro?: Person) {
@@ -703,8 +708,8 @@ function handlarVardering(s: State, h: Handlare, k: string, ger: boolean, tro?: 
   const kl = klanAv(s, h), pris = tro && kl ? trorPris(tro, kl.rad, k) : klanPris(s, kl, k); // klanens pris (steg 10.5.14), både för det hen säljer och det hen köper
   if (ger) return (1 + HANDEL.vinst) * pris;
   if (ledigt(h) < viktOf(k)) return 0; // ryggsäcken är full
-  const H = hp(s, h), gott = bynPart(s, H.x, H.y).varde(k) <= DELA.over, har = h.varor.some(w => w.k === k); // byn har gott om det, hen har det redan
-  return (gott ? 1 - HANDEL.vinst : 1) * (har ? 1 - HANDEL.vinst : 1) * pris;
+  const H = hp(s, h), gott = bynPart(s, H.x, H.y).varde(k) <= DELA.over; // byn har gott om det
+  return (gott ? 1 - HANDEL.vinst : 1) * (1 - HANDEL.vinst * barAndel(h, k)) * pris;
 }
 export const handlarVarde = (s: State, h: Handlare, k: string, tro?: Person) => handlarVardering(s, h, k, false, tro);
 export const handlarGer = (s: State, h: Handlare, k: string, tro?: Person) => handlarVardering(s, h, k, true, tro);
