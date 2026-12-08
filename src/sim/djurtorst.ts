@@ -1,8 +1,9 @@
 import { gen } from './ord';
 // Djurens törst (steg 10.10.31, Djuren i detalj: Djurens törst och vattenhon). Törsten växer per tid: på TAM.torstTim timmar
 // vill djuret dricka igen, och det dricker en hel mängd vatten efter artens tal (dricker på raden i TAMDJUR). Var vattnet
-// finns är rader i registret DJURVATTEN, prövade i ordning: snön när den ligger, stranden när hagen når vattnet (eller för
-// djuret som går löst), och vattenhon i hagen. Ett djur som inte får vatten ger ingen mjölk (boskap.ts) och dör efter
+// finns är rader i registret DJURVATTEN, prövade i ordning: snön när den ligger, stranden när hagen når vattnet (eller där
+// djuret som går löst står), och vattenhon i hagen. Det lösa djuret (hunden, grisen, det som rymt) går till sjön eller ån som folk
+// gör: det törstiga går till närmaste strandruta (strandMal) och dricker när det är framme (steg 16.3.117). Ett djur som inte får vatten ger ingen mjölk (boskap.ts) och dör efter
 // TAM.torstDod timmar gånger sin tålighet. Att fylla hon är ett arbete bredvid fodringen (hoVal, raden fyllaHo i val.ts)
 import { TAM, Tamdjur, tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
 import { Hage, hageById, malHage, nedbetad } from './hage';
@@ -18,13 +19,28 @@ import { toolsOf } from './agande';
 import { karRymmer } from './vatskor';
 import { notis } from './notiser';
 import { Ting } from './agande';
-import { HOUR_S, Person, State } from './typer';
+import { H, HOUR_S, Person, State, W, inMap } from './typer';
+import { strandNu } from './sjo';
+import { blocked } from './byggnad';
+import { tillVattnet } from './tamdjur';
 
 const dricker = (d: Tamdjur) => tamArt(d.art).dricker ?? 1;
+// djuret står på stranden (land intill vattnet, där folk dricker)
+const paStranden = (s: State, d: Tamdjur) => { const x = Math.floor(d.x), y = Math.floor(d.y); return inMap(x, y) && !!strandNu(s)[y * W + x]; };
+// närmaste strandruta från djuret, ring för ring, där det kan stå
+function strandMal(s: State, d: Tamdjur) {
+  const sh = strandNu(s), cx = Math.floor(d.x), cy = Math.floor(d.y);
+  for (let r = 0; r < Math.max(W, H); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const x = cx + dx, y = cy + dy;
+    if (inMap(x, y) && sh[y * W + x] && !blocked(s, x + 0.5, y + 0.5)) return { x: x + 0.5, y: y + 0.5 };
+  }
+  return undefined;
+}
 // var djuret dricker: namnet och om det fick vatten (dricka tar det ur hon)
 export const DJURVATTEN: { namn: string; dricka: (s: State, d: Tamdjur, h: Hage | undefined) => boolean }[] = [
   { namn: 'sno', dricka: s => snoPaMarken(s) > 0 }, // när snön ligger äter djuren snö
-  { namn: 'stranden', dricka: (s, d, h) => h ? hageVidVatten(s, h) : d.fahus === undefined }, // hagen når vattnet, eller djuret går löst och dricker vid sjön
+  { namn: 'stranden', dricka: (s, d, h) => h ? hageVidVatten(s, h) : d.fahus === undefined && paStranden(s, d) }, // hagen når vattnet, eller djuret går löst och står vid sjön eller ån
   { namn: 'vattenhon', dricka: (s, d, h) => { const t = h && hoI(s, h); if (!t || !isKlar(t) || (t.vatten ?? 0) < dricker(d)) return false; t.vatten! -= dricker(d); return true; } },
 ];
 export function djurTorstSteg(s: State, dt: number) {
@@ -33,7 +49,8 @@ export function djurTorstSteg(s: State, dt: number) {
     d.torst = Math.min(1, (d.torst ?? 0) + dt / HOUR_S / TAM.torstTim);
     if (d.torst < 1) continue;
     const h = hageById(s, d.hage), rad = DJURVATTEN.find(r => r.dricka(s, d, h));
-    if (rad) { d.torst = 0; d.torstTim = undefined; count(s, 'djurDrack_' + rad.namn); continue; }
+    if (rad) { d.torst = 0; d.torstTim = undefined; if (h === undefined && !d.mal?.slag) d.mal = undefined; count(s, 'djurDrack_' + rad.namn); continue; }
+    if (tillVattnet(d) && !d.mal) d.mal = strandMal(s, d); // det lösa djuret går till vattnet (betesdjurSteg flyttar det)
     d.torstTim = (d.torstTim ?? 0) + dt / HOUR_S;
     if (d.torstTim >= TAM.torstDod * tamEg(d).talighet) {
       const q = d.agare !== undefined ? byId(s, d.agare) : undefined;

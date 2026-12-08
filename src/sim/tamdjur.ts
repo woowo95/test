@@ -88,6 +88,9 @@ export function tamEg(d: Pick<Tamdjur, 'art'> & { id?: number }): Egenskaper {
   return { styrka: (a.styrka ?? 1) * v(1), snabbhet: (a.snabb ?? 1) * v(2), talighet: (a.tal ?? 1) * v(3), mod: Math.min(1, (a.mod ?? 0.5) * v(4)), tamhet: (a.tam ?? 1) * v(5) };
 }
 export const tamdjurOf = (s: State) => (s.tamdjur ??= []).filter(d => d.dog === undefined && d.ute === undefined); // ute: med ett sällskap på resa (steg 11.5.5, resa.ts)
+// djuret går löst (utan hage och fähus) och är törstigt: då går det till sjön eller ån och dricker där som folk gör, innan det
+// betar eller följer någon (djurTorstSteg i djurtorst.ts, steg 16.3.117)
+export const tillVattnet = (d: Tamdjur) => (d.torst ?? 0) >= 1 && d.hage === undefined && d.fahus === undefined;
 export const tamAlder = (s: State, d: Tamdjur) => (s.now - d.born) / DAY;
 export const arHona = (d: Tamdjur) => { const k = tamArt(d.art).kon; return k ? k !== 'hane' : d.hona ?? d.id % 2 === 0; }; // artens fasta kön (steg 15.1.203); äldre sparfiler: varannan efter id
 export const tamNamn = (d: Tamdjur) => tamArt(d.art).namn;
@@ -250,6 +253,7 @@ export function stepHund(s: State, d: Tamdjur, tim = 1) {
     } else hundRymmer(s, d, `${p.name} tog inte hand om sin hund.`);
     return;
   }
+  if (tillVattnet(d)) return; // den törstiga hunden går till vattnet (djurTorstSteg) i stället för att följa ägaren eller vakta
   // var hunden står avgörs av en poäng (steg 15.1.226): att följa ägaren väger lojaliteten, och att stanna vid djuren väger faran för
   // det djur som är i störst fara (hundFara). En vakthund som väger faran högre ställer sig vid djuret
   const fara = l >= VAKTHUND.lojal ? tamUte(s).filter(t => t.art !== 'hund').map(t => ({ t, f: hundFara(s, t) })).reduce<{ t: Tamdjur; f: number } | undefined>((a, b) => b.f > (a?.f ?? 0) ? b : a, undefined) : undefined;

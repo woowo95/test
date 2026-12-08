@@ -28,7 +28,7 @@ import { STAKET, faltOf, faltRiktning, faltSite, harStaket, staketRutor } from '
 import { getMap } from './karta';
 import { blocked } from './byggnad';
 import { bynsMitt } from './omrade';
-import { TAM, Tamdjur, tamArt, tamdjurOf } from './tamdjur';
+import { TAM, Tamdjur, tamArt, tamdjurOf, tillVattnet } from './tamdjur';
 import type { Ang } from './slatter';
 import { tjarFaktor } from './tjarlatt';
 
@@ -244,6 +244,7 @@ function stepBete(s: State, d: Tamdjur, dt: number) {
     log(s, `${q ? `${gen(q.name)}` : 'Byns'} ${tamArt(d.art).ord[1]} rymde genom ett hål i hagens staket.`, 'world', q ? [q.id] : []);
   }
   if (!isLight(s.now)) return; // på natten ligger djuret still (steg 16.1.163)
+  if (tillVattnet(d)) return; // det lösa djuret är törstigt och går till vattnet (djurTorstSteg) innan det betar
   if (d.hunger < HAGE.bettMin) { if (!d.mal && chansPer(s, TAM.strova, 3600, dt, 'tamdjur')) d.mal = stroval(s, d, h); return; } // ett mätt djur strövar
   let rs: number[];
   if (h) rs = hageRutor(h);
@@ -290,10 +291,11 @@ function bet(s: State, d: Tamdjur, b: { i: number; slag: 'buske' | 'trad' | 'gra
   else { if (g.cover[b.i] <= BAR) return; g.cover[b.i] = Math.max(0, g.cover[b.i] - HAGE.bett * at); d.hunger = Math.max(0, d.hunger - HAGE.grasMat * at); count(s, 'betadeGras'); } // en annan hann före: djuret väljer en ny ruta nästa timme
 }
 // varje slag (TAKTER betesdjuren): djuren som är på väg går mot sitt mål i TAM.betesFart av gångfarten, och äter när de kommit fram.
-// I fähuset, framför släden och på natten står djuret still; målet ligger alltid i djurets hage, så det går rakt dit
+// I fähuset, framför släden och på natten står djuret still; målet ligger i djurets hage, eller för det lösa djuret bredvid (loståg)
+// eller vid vattnet det går till för att dricka (djurTorstSteg, steg 16.3.117), så det går rakt dit
 export function betesdjurSteg(s: State, dt: number) {
   if (!isLight(s.now)) return;
-  for (const d of betesdjurOf(s)) {
+  for (const d of tamdjurOf(s)) {
     const m = d.mal;
     if (!m) continue;
     if (leds(s, d)) { d.mal = undefined; continue; } // i repet går djuret bredvid den som leder (ledMed)

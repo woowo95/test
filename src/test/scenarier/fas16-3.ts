@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115 och 16.3.116).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116 och 16.3.117).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2115,6 +2115,47 @@ SCENARIER.djurrymt = {
       [`någon går ut till fåret där det är`, gick],
       [`hen leder det tillbaka i repet, ${ledStart.toFixed(1)} rutor från byns mitt, och fåret går bredvid hela vägen (${leddes} slag)`, leddes > 1 && bredvid],
       [`fåret är tillbaka i hagen efter ${(h / 60).toFixed(0)} minuter, och arbetet var inte slut förrän dess`, tillbaka && arbete],
+    ];
+  },
+};
+
+SCENARIER.djurvatten = {
+  text: 'Steg 16.3.117: djur som går lösa går till vattnet som folk gör. En by på sommaren (ingen snö) med en lös hund som är törstig och står minst sex rutor från stranden: den dricker inte där den står, utan går till närmaste strandruta vid sjön eller ån och dricker där, och törsten är borta. Djuret går dit i sin egen takt, inte i ett hopp',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 9);
+    s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+    s.vader = { ...(s.vader ?? { fukt: 0.5 }), sno: 0 } as typeof s.vader;
+    setFood(s, 600);
+    const sh = SIM.strandNu(s);
+    // avståndet från (x, y) till närmaste strandruta
+    const tillStrand = (x: number, y: number) => { let b = Infinity; for (let i = 0; i < sh.length; i++) if (sh[i]) b = Math.min(b, Math.hypot(i % SIM.W + 0.5 - x, Math.floor(i / SIM.W) + 0.5 - y)); return b; };
+    const agare = vuxna(s)[0];
+    // en plats nära ägaren, minst sex rutor från stranden
+    let start: { x: number; y: number } | undefined;
+    for (let r = 0; r < 30 && !start; r++) for (let dy = -r; dy <= r && !start; dy++) for (let dx = -r; dx <= r && !start; dx++) {
+      const x = Math.floor(agare.x) + dx + 0.5, y = Math.floor(agare.y) + dy + 0.5;
+      if (SIM.inMap(Math.floor(x), Math.floor(y)) && !SIM.blocked(s, x, y) && tillStrand(x, y) >= 6) start = { x, y };
+    }
+    if (!start) return [['en plats minst sex rutor från stranden', false]];
+    const hund = SIM.nyttTamdjur(s, 'hund', start.x, start.y, agare.id, s.now - 3 * SIM.DAY);
+    hund.lojal = 1; hund.hunger = 0; hund.torst = 1;
+    const d0 = tillStrand(hund.x, hund.y), drack0 = s.stat?.djurDrack_stranden ?? 0;
+    SIM.djurTorstSteg(s, 60);
+    const intePaPlatsen = (s.stat?.djurDrack_stranden ?? 0) === drack0 && (hund.torst ?? 0) >= 1 && Math.hypot(hund.x - start.x, hund.y - start.y) < 0.01;
+    // i korta slag, så att gången syns (ett vanligt slag i testerna är fem minuter i spelet)
+    let h = 0, langst = 0, drack = false, vid = Infinity, px = hund.x, py = hund.y, slag = 0;
+    for (; h < 8 * 3600 && !drack; h += 2) {
+      SIM.step(s, 2);
+      if (Math.hypot(hund.x - px, hund.y - py) > 0) slag++;
+      hund.hunger = 0;
+      langst = Math.max(langst, Math.hypot(hund.x - px, hund.y - py)); px = hund.x; py = hund.y;
+      if ((s.stat?.djurDrack_stranden ?? 0) > drack0) { drack = true; vid = tillStrand(hund.x, hund.y); }
+    }
+    return [
+      [`hunden står ${d0.toFixed(1)} rutor från stranden och dricker inte där den står`, d0 >= 6 && intePaPlatsen],
+      [`den går till stranden och dricker där efter ${(h / 60).toFixed(0)} minuter (${vid.toFixed(1)} rutor från närmaste strandruta)`, drack && vid < 1],
+      [`törsten är borta (${(hund.torst ?? 0).toFixed(2)})`, drack && (hund.torst ?? 1) < 0.1 && SIM.tamdjurOf(s).includes(hund)],
+      [`den går dit i steg, inte i ett hopp (${slag} slag, längst ${langst.toFixed(2)} rutor på ett slag)`, slag > 3 && langst < 1],
     ];
   },
 };
