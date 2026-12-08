@@ -9,6 +9,7 @@ import { bedTile } from './byggnader';
 import { newFire, woodDays } from './eld';
 import { Station } from './stationer';
 import { RT } from './recept';
+import { krukorUrElden } from './matlagning';
 
 // ---------- fler lägereldar (steg 2.9.1, och 4.5.6.8: en brasa är en lägereld) ----------
 // Den första lägerelden är byns mitt och ligger kvar där den är. Men när byn vuxit och hyddorna ligger långt från den, och det
@@ -108,10 +109,11 @@ function stenPlats(s: State, at: { x: number; y: number }) {
   return freeNear(s, x0, y0, true);
 }
 // lägerelden tas isär och stenarna läggs i en hög där den stod (en stack, som bärs in i lagret, haulJob i lager.ts). Kolet i
-// den gamla elden blir kvar i högen med stenarna
+// den gamla elden blir kvar i högen med stenarna, och krukan som stod i den ställs i den närmaste elden
 export function taIsar(s: State, f: Fire) {
   s.eldar = (s.eldar ?? []).filter(q => q !== f);
   if (!s.eldar.length) s.eldar = undefined;
+  krukorUrElden(s, f); // krukan som står i den lyfts av och ställs i den närmaste elden (steg 16.3.99)
   s.byggV = (s.byggV ?? 0) + 1; // rutan är ledig igen: vägarna och platserna räknas om
   const { x, y } = stenPlats(s, f.at!), st = (s.stackar ??= []);
   let g = st.find(q => q.x === x && q.y === y && q.k === 'sten');

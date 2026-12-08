@@ -1549,7 +1549,7 @@ SCENARIER.smakgrupp = {
 };
 
 SCENARIER.krukeld = {
-  text: 'Steg 16.3.99: krukan kokar bara när elden den står i brinner. Kocken ställer krukan i elden arbetet valde (ELDARBETEN.koka_mat, den närmaste som brinner). Slocknar den står kokningen still, fast en annan eld i byn brinner, och när den tänds igen kokar rätten färdigt',
+  text: 'Steg 16.3.99: krukan kokar bara när elden den står i brinner. Kocken ställer krukan i elden arbetet valde (ELDARBETEN.koka_mat, den närmaste som brinner). Slocknar den står kokningen still, fast en annan eld i byn brinner, och när den tänds igen kokar rätten färdigt. Tas elden isär lyfts krukan av och ställs i den närmaste elden som finns kvar',
   kor: () => {
     const s = SIM.createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
     setMat(s, {});
@@ -1580,11 +1580,26 @@ SCENARIER.krukeld = {
     const iForsta = !!kr.kok && kr.kok.eld === s.fire.id;
     SIM.stepKok(s, passiv + 60);
     const forstaKlar = !kr.kok && SIM.amountOf(s, ratt) > 0;
+    // elden krukan står i tas isär (taIsar i brasor.ts): krukan lyfts av och ställs i den närmaste elden som finns kvar, lägerelden
+    // i byns mitt, och står still där tills den brinner; sedan kokar rätten färdigt och krukan blir ledig
+    SIM.setAmount(s, 'fisk', 4); SIM.setAmount(s, 'rotter', 4); SIM.setAmount(s, ratt, 0);
+    andra.lit = true; p.x = at.x + 0.5; p.y = at.y + 1.5;
+    SIM.kokaKlar(s, p);
+    const iAndra = !!kr.kok && kr.kok.eld === andra.id;
+    andra.lit = false; s.fire.lit = false; SIM.taIsar(s, andra);
+    const borta = !SIM.eldById(s, andra.id), flyttad = !!kr.kok && SIM.eldById(s, kr.kok.eld) === s.fire, kvar1 = kr.kok?.kvar ?? 0;
+    SIM.stepKok(s, passiv + 3600);
+    const stillFlyttad = !!kr.kok && kr.kok.kvar === kvar1 && SIM.amountOf(s, ratt) === 0;
+    s.fire.lit = true; SIM.stepKok(s, passiv + 60);
+    const isarKlar = !kr.kok && SIM.amountOf(s, ratt) > 0 && SIM.ledigKruka(s) === kr;
     return [
       [`kocken ställer krukan i elden arbetet valde, den närmaste som brinner (${kr ? 'eld ' + (vald === andra ? 'nr ' + andra.id : 'lägerelden') : ''})`, iVald],
       [`när den elden slocknat kokar krukan inte, fast lägerelden i byns mitt brinner (kvar ${Math.round((kr.kok?.kvar ?? 0) / SIM.MIN)} av ${Math.round(kvar0 / SIM.MIN)} minuter)`, still],
       [`när elden tänds igen kokar rätten färdigt och läggs i förrådet (${SIM.SAKER[ratt]?.namn ?? 'ingen'})`, klar],
       ['en kruka i lägerelden som brinner kokar färdigt när den andra elden är släckt', iForsta && forstaKlar],
+      [`när elden krukan står i tas isär lyfts krukan av och ställs i den närmaste elden som finns kvar, lägerelden i byns mitt (${borta ? 'elden borta' : 'elden kvar'}, ${flyttad ? 'krukan i lägerelden' : 'krukan utan eld'})`, iAndra && borta && flyttad],
+      [`där står kokningen still medan lägerelden är släckt (kvar ${Math.round((kr.kok?.kvar ?? kvar1) / SIM.MIN)} av ${Math.round(kvar1 / SIM.MIN)} minuter)`, stillFlyttad],
+      ['när lägerelden brinner kokar rätten färdigt, läggs i förrådet och krukan blir ledig igen', isarKlar],
     ];
   },
 };

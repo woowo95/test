@@ -1,7 +1,7 @@
 import { ELDARBETEN } from './eldarbeten';
-import { eldById, eldForst, narmasteEld } from './eld';
+import { eldById, eldForst, eldXY, eldarOf, narmasteEld } from './eld';
 import { matAvstar } from './kultlatt';
-import { DAY, HOUR, MIN, SEC, Person, State, Task } from './typer';
+import { DAY, Fire, HOUR, MIN, SEC, Person, State, Task } from './typer';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
 import { Del, addDel } from './egendom';
@@ -460,6 +460,13 @@ export function syratTas(s: State) {
     }
   }
 }
+// elden f tas isär (taIsar i brasor.ts): krukorna som står i den lyfts av och ställs i den närmaste eld som finns kvar, och följer
+// den sedan som vilken kruka som helst (står still tills den brinner). Den första lägerelden finns alltid, så krukan blir aldrig utan eld
+export function krukorUrElden(s: State, f: Fire) {
+  const at = f.at ?? eldXY(s, f), ny = eldarOf(s).filter(e => e !== f).sort((a, b) => avst(s, a, at) - avst(s, b, at))[0];
+  for (const t of kokarNu(s)) if (!t.kok!.syr && t.kok!.eld !== undefined && t.kok!.eld === f.id) t.kok!.eld = ny?.id;
+}
+const avst = (s: State, e: Fire, at: { x: number; y: number }) => { const p = eldXY(s, e); return Math.hypot(p.x - at.x, p.y - at.y); };
 // krukorna på elden kokar medan elden de står i brinner (t.kok.eld, steg 16.3.99): slocknar den står kokningen still tills den tänds
 // igen, vilka andra eldar i byn som än brinner (TAKTER i steg.ts, med tiden sedan sist dt i sekunder), och den färdiga rätten läggs i förrådet
 // Det som syras (steg 13.6.2) står utan eld och syras när det är varmt nog (SYRA.kall) eller krukan står inne i ett hus
