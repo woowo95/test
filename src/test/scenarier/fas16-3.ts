@@ -3,6 +3,7 @@ import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
+import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { medTro } from './kultur';
 import { SCENARIER, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
@@ -1705,6 +1706,36 @@ SCENARIER.rattinnehall = {
       [`en sats av fiskkött blir samma slag (${r2 ? SIM.sakNamn(r2) : 'ingen'}) och läggs på samma stack (${st1} stack före, ${st2} efter)`, r2 === r1 && st1 >= 1 && st2 === st1],
       [`rätten minns båda fiskarna (${text2 || 'inget'})`, /abborre/.test(text2) && /fiskkött/.test(text2) && /lök/.test(text2)],
       [`en grillad abborre visar sin råvara i rutan (${grN} grillfisk: ${textG || 'inget'})`, grN > 0 && /abborre/.test(textG)],
+    ];
+  },
+};
+
+SCENARIER.maltidsfalt = {
+  text: 'Steg 16.3.102: måltidens nivå står på sakens rad i SAKER (fältet niva), inte i ett mönster på id:t. Surkålen och surfisken äts som enkel mat, och vid en högtid som kräver fisk tas surfisken med det lagade före den råa fisken. Det grillade är en rätt (fältet kat) och visar nivån i namnet: Grillad gädda · Enkel. En ny mat får sin nivå ur raden och inte ur namnet',
+  kor: () => {
+    const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>;
+    const utanFalt = SIM.FOOD.filter(k => S[k]!.niva === undefined && SIM.maltidsNiva(k) !== 'ratt');
+    const tro = { bud: [{ id: 'matKrav', v: 'fisk' }] } as unknown as SIM.Tro;
+    const ordning = SIM.hogtidMat(tro), fore = (a: string, b: string) => ordning.indexOf(a) < ordning.indexOf(b);
+    // en ny mat: nivån kommer ur raden, inte ur ett id som börjar som det grillade
+    let utan = '', med = '', namn = '';
+    S.grillprov = { ...S.fisk!, namn: 'Provfisk' }; delete S.grillprov.ra;
+    try {
+      utan = SIM.maltidsNiva('grillprov');
+      S.grillprov.niva = 'enkel'; med = SIM.basta({ grillprov: 1 });
+    } finally { delete S.grillprov; }
+    namn = S.grillgadda!.namn;
+    const gryta = SIM.rattId('fisk', 'gryta', 'fin');
+    return [
+      [`varje mat som inte är rå har sin nivå som ett fält i SAKER (${utanFalt.join(', ') || 'alla'})`, utanFalt.length === 0],
+      [`surkål och surfisk har fältet och äts som enkel mat (${S.surkal!.niva}, ${S.surfisk!.niva}; en måltid av dem: ${SIM.basta({ surkal: 1, surfisk: 1 })})`, S.surkal!.niva === 'enkel' && S.surfisk!.niva === 'enkel' && SIM.basta({ surkal: 1, surfisk: 1 }) === 'enkel'],
+      [`en måltid av surfisk och rå fisk är enkel, inte rå (${SIM.basta({ surfisk: 1, fisk: 1 })})`, SIM.basta({ surfisk: 1, fisk: 1 }) === 'enkel'],
+      [`vid en högtid som kräver fisk tas surfisken med det lagade, före den råa fisken (surfisk ${ordning.indexOf('surfisk')}, grillad gädda ${ordning.indexOf('grillgadda')}, fisk ${ordning.indexOf('fisk')})`, fore('surfisk', 'fisk') && fore('grillgadda', 'fisk')],
+      [`den grillade gäddan heter ${namn}`, namn === 'Grillad gädda · Enkel'],
+      [`det grillade köttet och den grillade fisken visar nivån (${S.grillkott!.namn}, ${S.grillfisk!.namn}), det torkade inte (${S.torrfisk!.namn}, ${S.surkal!.namn})`, S.grillkott!.namn === 'Grillat kött · Enkel' && S.grillfisk!.namn === 'Grillad fisk · Enkel' && S.torrfisk!.namn === 'Torkad fisk' && S.surkal!.namn === 'Surkål'],
+      [`rätterna ur krukan har nivån som fält och i namnet som förut (${S[gryta]!.namn}, ${S[gryta]!.niva})`, S[gryta]!.namn === 'Fiskgryta · Fin' && S[gryta]!.niva === 'fin' && SIM.maltidsNiva(gryta) === 'fin'],
+      [`en ny mat utan fältet är rå även om id:t börjar som det grillade (${utan}), och med fältet enkel (${med})`, utan === 'ratt' && med === 'enkel'],
+      [`texterna säger det som förut (${sakOrd('grillgadda').slice(1).join(', ')})`, sakOrd('grillgadda')[1] === 'grillad gädda'],
     ];
   },
 };

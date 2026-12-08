@@ -4,7 +4,7 @@
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Rätterna (system 9.6), bara register: MATGRUPPER och INGREDIENSER (varje råvaras grupper, steg 9.6.1), MALTIDSNIVA
-// (rått, enkel, lagad, fin; `maltidsNiva`, `basta`, steg 9.6.2), TILLAGNING och KATEGORIER (steg 9.6.3), RATT_HUVUD och
+// (rått, enkel, lagad, fin, steg 9.6.2; nivån på en sak står i SAKER, steg 16.3.102), TILLAGNING och KATEGORIER (steg 9.6.3), RATT_HUVUD och
 // `rattSaker` (rätterna som saker i saker.ts: `r_<huvud>_<kategori>_<nivå>`, `_l` för den som håller länge), VARIATION
 // (steg 9.6.5) och `smakSak`. Matlagningen själv (kokningen i lerkrukan `kokRecept`/`kokaKlar`/`stepKok`, kocken,
 // rökeriet, stekhällen och bakugnen) står i matlagning.ts. Scenarierna `matgrupper`, `maltidsniva`, `kokning`, `kocken`,
@@ -74,16 +74,7 @@ export const MALTIDSNIVA = {
   fest: { namn: 'Fest', humor: MALTID.fest, tanke: 'Åt en festmåltid' }, // bara ur kokgropen (steg 10.7.28, matlagning.ts)
 } satisfies Record<string, { namn: string; humor: number; tanke: string }>;
 export type Maltidsniva = keyof typeof MALTIDSNIVA;
-// nivån för en lagad rätt med de här grupperna: två grupper är lagad, tre med smak bland dem är fin
-// nivån på en sak man äter: rätten i krukan har sin, det grillade och torkade är enkelt, annars är det rått
-export const maltidsNiva = (k: string): Maltidsniva => rattInfo(k)?.niva ?? (/^(grill|torr|rok|salt|brod)/.test(k) ? 'enkel' : 'ratt');
-const NIVA_ORDNING: Maltidsniva[] = ['ratt', 'enkel', 'lagad', 'fin', 'fest'];
-// den högsta nivån i det som ätits (per = av varje slag, behov.ts)
-export function basta(per: Record<string, number>): Maltidsniva {
-  let b: Maltidsniva = 'ratt';
-  for (const k in per) if (per[k] > 0 && NIVA_ORDNING.indexOf(maltidsNiva(k)) > NIVA_ORDNING.indexOf(b)) b = maltidsNiva(k);
-  return b;
-}
+// nivån på en sak man äter står i sakens rad (niva i saker.ts, `maltidsNiva` och `basta` där, steg 16.3.102)
 // variationen (steg 9.6.5): proteinet i det man åt, som ett namn (Fisk, Kött, Ägg, Ärter), eller undefined
 export function proteinAv(k: string, namn: (k: string) => string): string | undefined {
   const r = rattInfo(k); if (r) return r.huvud === 'kott' || r.huvud === 'fisk' ? RATT_HUVUD[r.huvud].namn : undefined;
@@ -153,8 +144,8 @@ export function rattInfo(id: string): RattInfo | undefined {
 }
 // hur länge rätten håller, i ord efter namnet (steg 16.1.41): två rätter som bara skiljer sig i hållbarheten går att skilja åt
 export const hallerOrd = (k: string) => { const i = rattInfo(k); return i ? `håller ${i.haller} år` : undefined; };
-// rättens namn: huvudingrediensen och kategorin, med nivån efter (Fiskgryta · Fin)
-export const rattNamn = (h: RattHuvud, k: Kategori, n: Maltidsniva) => `${k === 'grop' ? RATT_HUVUD[h].grop : RATT_HUVUD[h].namn + KATEGORIER[k].namn} · ${MALTIDSNIVA[n].namn}`;
+// rättens namn: huvudingrediensen och kategorin; nivån sätts efter i saker.ts (Fiskgryta · Fin)
+export const rattNamn = (h: RattHuvud, k: Kategori) => k === 'grop' ? RATT_HUVUD[h].grop : RATT_HUVUD[h].namn + KATEGORIER[k].namn;
 export const RATT = {
   ...balans('ratt', {
     tankeTim: 6, // tanken efter en lagad eller fin måltid varar så många timmar (steg 9.6.2)
@@ -176,7 +167,7 @@ const NARING: Record<RattHuvud, SakDef['naring']> = {
 };
 export function rattSaker(): Record<string, SakDef> {
   const ut: Record<string, SakDef> = {};
-  const rad = (h: RattHuvud, k: Kategori, n: Maltidsniva, haller: number) => { const ett = k === 'grop' ? (RATT_HUVUD[h] as { gropEtt?: true }).gropEtt : (KATEGORIER[k] as { ett?: true }).ett; ut[rattId(h, k, n, haller)] = { namn: rattNamn(h, k, n), ...(ett ? { ett } : {}), stack: 25, ruta: 75, mapp: 'Mat', mat: rattMat(haller), naring: NARING[h], haller }; };
+  const rad = (h: RattHuvud, k: Kategori, n: Maltidsniva, haller: number) => { const ett = k === 'grop' ? (RATT_HUVUD[h] as { gropEtt?: true }).gropEtt : (KATEGORIER[k] as { ett?: true }).ett; ut[rattId(h, k, n, haller)] = { namn: rattNamn(h, k), niva: n, kat: k, ...(ett ? { ett } : {}), stack: 25, ruta: 75, mapp: 'Mat', mat: rattMat(haller), naring: NARING[h], haller }; };
   for (const haller of HALLER_STEG) for (const n of ['lagad', 'fin'] as Maltidsniva[]) {
     for (const h of ['kott', 'fisk'] as RattHuvud[]) rad(h, 'stek', n, haller); // steken (steg 9.6.21)
     for (const h of RATT_HUVUD_LIST) for (const k of RATT_HUVUD[h].kat) rad(h, k, n, haller);

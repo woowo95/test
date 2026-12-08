@@ -1,7 +1,7 @@
 import type { TidSlag } from './tider';
 import { RECEPT } from './recept';
 import { kladSaker } from './klader';
-import { rattSaker } from './ratter';
+import { MALTIDSNIVA, rattSaker, type Maltidsniva } from './ratter';
 // ---------- saker ----------
 // Allt byn kan äga står här: mat, bränsle, sten och redskap. Lager, slitage, listorna i panelen och det som bärs hem
 // frågar registret. En ny sak läggs till här (och får en ikon i ikoner.ts).
@@ -26,6 +26,8 @@ export interface SakDef {
   mapp?: string; // mappen i listan över allt byn äger
   mat?: number; // mat: i vilken ordning den äts, lägst först (det som förstörs fortast)
   naring?: Partial<Record<import('./naring').Naring, number>>; // mat: hur mycket den har av varje näring, jämfört med de andra (naring.ts); en portion höjer ändå mättnaden lika mycket
+  niva?: import('./ratter').Maltidsniva; // mat: måltidens nivå när den äts (MALTIDSNIVA i ratter.ts, steg 16.3.102). Saknas = rått
+  kat?: import('./ratter').Kategori; // mat: en rätt av den kategorin (KATEGORIER i ratter.ts), så att nivån står efter namnet (Grillad gädda · Enkel)
   ra?: true; // rått kött eller rå fisk: den som äter det blir lite sur och kan bli matförgiftad (matlagning.ts, steg 2.8.1)
   levande?: true; // ett levande djur som köps, säljs och stjäls som en sak och blir ett djur i byn
   haller?: number; // mat och sådant som ruttnar som mat: hur många dygn (år i spelet) den håller i lagret i rumstemperatur och utan tak (LAGER i lager.ts)
@@ -163,10 +165,10 @@ const DEF = {
   mort: { namn: 'Mört', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, ra: true, haller: 1 }, // fångas i mjärden, och är ett bättre bete än masken (steg 7.4.4)
   gaddkott: { namn: 'Gäddkött', ett: true, skaffa: RECEPT.gaddkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, ra: true, haller: 1 },
   mortkott: { namn: 'Mörtkött', ett: true, skaffa: RECEPT.mortkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, ra: true, haller: 1 },
-  grillgadda: { namn: 'Grillad gädda', skaffa: RECEPT.grillgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, haller: 2 },
-  grillmort: { namn: 'Grillad mört', skaffa: RECEPT.grillmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, haller: 2 },
-  torrgadda: { namn: 'Torkad gädda', skaffa: RECEPT.torrgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.2 }, haller: 20 },
-  torrmort: { namn: 'Torkad mört', skaffa: RECEPT.torrmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.3 }, haller: 20 },
+  grillgadda: { namn: 'Grillad gädda', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, haller: 2 },
+  grillmort: { namn: 'Grillad mört', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, haller: 2 },
+  torrgadda: { namn: 'Torkad gädda', niva: 'enkel', skaffa: RECEPT.torrgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.2 }, haller: 20 },
+  torrmort: { namn: 'Torkad mört', niva: 'enkel', skaffa: RECEPT.torrmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.3 }, haller: 20 },
   mjarde: { namn: 'Mjärde', skaffa: RECEPT.mjarde, stack: 1, ruta: 1, mapp: 'Redskap' }, // en flätad korg som sätts ut i vattnet (steg 7.4.2)
   huggen_sten: { namn: 'Huggen sten', skaffa: RECEPT.huggen_sten, stack: 20, vikt: 4, mapp: 'Material' }, // steg 7.5.1
   plankor: { namn: 'Plankor', skaffa: RECEPT.plankor, stack: 20, vikt: 2, mapp: 'Material' },
@@ -242,18 +244,18 @@ const DEF = {
   benspade: { namn: 'Benspade', hanger: 'balte', skaffa: RECEPT.benspade, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'benspadarTrasiga', text: '{namn}s benspade gick sönder.' },
     gors: { text: 'Surrar ihop en benspade av ben, rep och en gren.', stat: 'benspadarGjorda', forsta: '{namn} gjorde byns första benspade av tre ben. Med den gräver man fram rötter fortare, och gropar.' } },
   // maten som grillats (steg 2.8.1, RATTER i matlagning.ts): en enkel rätt som håller längre än den råa och äts först
-  grillfisk: { namn: 'Grillad fisk', skaffa: RECEPT.grillfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, haller: 2 },
-  grillkott: { namn: 'Grillat kött', ett: true, skaffa: RECEPT.grillkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, haller: 3 },
+  grillfisk: { namn: 'Grillad fisk', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, haller: 2 },
+  grillkott: { namn: 'Grillat kött', niva: 'enkel', kat: 'grillat', ett: true, skaffa: RECEPT.grillkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, haller: 3 },
   // det torkade köttet och den torkade fisken (steg 2.8.2, TORKAS i matlagning.ts): håller så länge något får hålla i lagret
   // (LAGER.maxDygn) och äts sist
-  torrkott: { namn: 'Torkat kött', ett: true, skaffa: RECEPT.torrkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
-  torrfisk: { namn: 'Torkad fisk', skaffa: RECEPT.torrfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  torrkott: { namn: 'Torkat kött', niva: 'enkel', ett: true, skaffa: RECEPT.torrkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
+  torrfisk: { namn: 'Torkad fisk', niva: 'enkel', skaffa: RECEPT.torrfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
   // den torkade svampen och de torkade äpplena (steg 13.6.1): mättar och ger näring som de färska, håller som det torkade köttet och äts efter det färska
   // surkålen och surfisken (steg 13.6.2): syrade i en stor lerkruka, håller som det torkade; surkålen ger nästan kålens vitaminer
-  surkal: { namn: 'Surkål', skaffa: RECEPT.surkal, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.1, naring: { vitamin: 1.6, mineral: 0.8, energi: 0.6, protein: 0.3, fett: 0.1 }, haller: 20 },
-  surfisk: { namn: 'Surfisk', skaffa: RECEPT.surfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.05, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
-  torrsvamp: { namn: 'Torkad svamp', skaffa: RECEPT.torrsvamp, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.2, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 20 },
-  torrappel: { namn: 'Torkade äpplen', skaffa: RECEPT.torrappel, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.4, naring: { vitamin: 1.6, energi: 0.9, mineral: 0.3 }, haller: 20 },
+  surkal: { namn: 'Surkål', niva: 'enkel', skaffa: RECEPT.surkal, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.1, naring: { vitamin: 1.6, mineral: 0.8, energi: 0.6, protein: 0.3, fett: 0.1 }, haller: 20 },
+  surfisk: { namn: 'Surfisk', niva: 'enkel', skaffa: RECEPT.surfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.05, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  torrsvamp: { namn: 'Torkad svamp', niva: 'enkel', skaffa: RECEPT.torrsvamp, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.2, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 20 },
+  torrappel: { namn: 'Torkade äpplen', niva: 'enkel', skaffa: RECEPT.torrappel, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.4, naring: { vitamin: 1.6, energi: 0.9, mineral: 0.3 }, haller: 20 },
   // vattensäcken (steg 2.10.1): ett skinn som sys ihop till en säck vid slöjdbänken med bensylen. Med den hämtar man vatten
   // åt den som inte kan gå (torst.ts), och senare till fälten. Den tar en hand
   talgljus: { namn: 'Talgljus', ett: true, skaffa: RECEPT.talgljus, vikt: 0.3, stack: 10, mapp: 'Redskap', slits: 0.0003, redskap: true,
@@ -302,12 +304,12 @@ const DEF = {
   braxkott: { namn: 'Braxenkött', ett: true, skaffa: RECEPT.braxkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.9, fett: 0.9, mineral: 0.8, energi: 0.7, vitamin: 0.3 }, ra: true, haller: 1 },
   sikkott: { namn: 'Sikkött', ett: true, skaffa: RECEPT.sikkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 1.4, mineral: 0.7, energi: 0.8, vitamin: 0.6 }, ra: true, haller: 1 },
   lok: { namn: 'Lök', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.5, naring: { vitamin: 1.3, mineral: 0.6, energi: 0.6, protein: 0.2, fett: 0.1 }, haller: 10 }, // vildlöken (steg 9.6.20): smak i maten, och lökarna sätts på fältet
-  brod: { namn: 'Bröd', ett: true, skaffa: RECEPT.brod, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.8, naring: { energi: 1.7, protein: 0.6, mineral: 0.6, vitamin: 0.4, fett: 0.2 }, haller: 6 }, // brödet (steg 9.6.23): håller längre än annan lagad mat
+  brod: { namn: 'Bröd', niva: 'enkel', ett: true, skaffa: RECEPT.brod, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.8, naring: { energi: 1.7, protein: 0.6, mineral: 0.6, vitamin: 0.4, fett: 0.2 }, haller: 6 }, // brödet (steg 9.6.23): håller längre än annan lagad mat
   mjol: { namn: 'Mjöl', ett: true, skaffa: RECEPT.mjol, stack: 50, vikt: 0.05, mapp: 'Material', haller: 20 }, // mjölet (steg 9.6.22): malet korn som går att spara
   // saltet (steg 9.6.19): en handelsvara från byarna vid havet; saltat kött och saltad fisk håller längre, och saltet fyller mineralerna
   salt: { namn: 'Salt', ett: true, varde: 2, stack: 50, vikt: 0.05, mapp: 'Material' },
-  saltfisk: { namn: 'Saltad fisk', skaffa: RECEPT.saltfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.95, naring: { protein: 2, fett: 0.8, mineral: 1.4, energi: 0.6, vitamin: 0.2 }, haller: 20 },
-  saltkott: { namn: 'Saltat kött', ett: true, skaffa: RECEPT.saltkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.97, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 1.3, vitamin: 0.2 }, haller: 20 },
+  saltfisk: { namn: 'Saltad fisk', niva: 'enkel', skaffa: RECEPT.saltfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.95, naring: { protein: 2, fett: 0.8, mineral: 1.4, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  saltkott: { namn: 'Saltat kött', niva: 'enkel', ett: true, skaffa: RECEPT.saltkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.97, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 1.3, vitamin: 0.2 }, haller: 20 },
   // resterna (steg 9.7.5, rester.ts): ruttnar bort, och ger smuts så länge de ligger i byn
   slaktrens: { namn: 'Slaktrens', stack: 25, ruta: 50, mapp: 'Material', haller: 2 },
   vaxtrest: { namn: 'Växtrester', stack: 25, ruta: 50, mapp: 'Material', haller: 4 },
@@ -328,8 +330,8 @@ const DEF = {
   honung: { namn: 'Honungskaka', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6, naring: { energi: 2.2, vitamin: 0.2, mineral: 0.2 } }, // steg 10.7.25: vaxkakan med honungen i, från vildbin i skogen; ruttnar inte
   notter: { namn: 'Hasselnötter', skaffa: { act: 'samla' }, stack: 50, ruta: 100, mapp: 'Mat', mat: 6.8, naring: { fett: 2, protein: 1.2, energi: 1.2, mineral: 0.8, vitamin: 0.3 }, haller: 20 }, // steg 9.7.14: håller länge
   // det rökta (steg 9.6.8, matlagning.ts): håller som det torkade och smakar lite bättre
-  rokfisk: { namn: 'Rökt fisk', skaffa: RECEPT.rokfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.8, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
-  rokkott: { namn: 'Rökt kött', ett: true, skaffa: RECEPT.rokkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.9, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
+  rokfisk: { namn: 'Rökt fisk', niva: 'enkel', skaffa: RECEPT.rokfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.8, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  rokkott: { namn: 'Rökt kött', niva: 'enkel', ett: true, skaffa: RECEPT.rokkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.9, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
   // rätterna som kokas i lerkrukan (steg 9.6.3, ratter.ts): en rad per huvudingrediens, kategori och nivå
   ...rattSaker(),
   ulltrad: { namn: 'Ulltråd', skaffa: RECEPT.ulltrad, stack: 25, vikt: 0.1, mapp: 'Material' }, // steg 9.8.14: ullen spinns som linet
@@ -394,6 +396,17 @@ const DEF = {
 
 type Sak = keyof typeof DEF;
 export const SAKER: Record<string, SakDef | undefined> = DEF;
+// en rätt (kat) heter efter huvudingrediensen och kategorin, med måltidens nivå efter: "Fiskgryta · Fin", "Grillad gädda · Enkel"
+for (const k in SAKER) { const d = SAKER[k]!; if (d.kat && d.niva) d.namn = `${d.namn} · ${MALTIDSNIVA[d.niva].namn}`; }
+// måltidens nivå på en sak man äter (steg 9.6.2 och 16.3.102): fältet niva i registret, annars är den rå
+export const maltidsNiva = (k: string): Maltidsniva => SAKER[k]?.niva ?? 'ratt';
+const NIVA_ORDNING: Maltidsniva[] = ['ratt', 'enkel', 'lagad', 'fin', 'fest'];
+// den högsta nivån i det som ätits (per = av varje slag, behov.ts)
+export function basta(per: Record<string, number>): Maltidsniva {
+  let b: Maltidsniva = 'ratt';
+  for (const k in per) if (per[k] > 0 && NIVA_ORDNING.indexOf(maltidsNiva(k)) > NIVA_ORDNING.indexOf(b)) b = maltidsNiva(k);
+  return b;
+}
 export const SAK_LIST = Object.keys(DEF) as Sak[];
 // det som går att använda i stället för en sak (som i SAKER, steg 13.6.1): saken och de som ersätter den, den egna först
 export const ERSATT: Record<string, string[]> = {};

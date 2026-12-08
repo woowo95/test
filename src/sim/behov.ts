@@ -5,7 +5,7 @@ import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
 import { State, Person, HOUR, DAY, MIN } from './typer';
-import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, gruppOf, isTool, viktOf } from './saker';
+import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, basta, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf, usesTool } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
 import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isParent, familjOf, livet, living, log, ova, relKey, stat } from './folk';
@@ -1146,7 +1146,7 @@ export function genomfor(s: State, M: Part, G: Part, fatt: Vara[], betal: Vara[]
 // den som är skickligare lurar ibland den andra i ett byte M och G gått med på (handlaren, steg 4.5.7.4): betal kan ändras
 export const luraI = (s: State, M: Part, G: Part, betal: Vara[], utom: readonly string[], ger: number, fatt: Vara[] = []) => lura(s, M, G, betal, betalVaror(M, G, utom), ger, fatt);
 import { foodDays } from './ekonomi';
-import { KATEGORIER, MALTIDSNIVA, RATT, VARIATION, basta, maltidsNiva, proteinAv, rattInfo, smakSak } from './ratter';
+import { KATEGORIER, MALTIDSNIVA, RATT, VARIATION, proteinAv, rattInfo, smakSak } from './ratter';
 import { varm } from './varme';
 import { ROK, ROKAS, STEK, kockGlad } from './matlagning';
 import { smakFinMaltid } from './rykten';

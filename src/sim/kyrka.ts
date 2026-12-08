@@ -13,7 +13,7 @@ import { type Sed, drarSed, habitShare } from './seder';
 import { ata } from './naring';
 import { ALDER, KROPP, type BudTillfalle, ageOf, byId, count, getRel, living, log, relKey, satBudTillfalle, stat } from './folk';
 import { INTRYCK, beratta, paminn, ryktbarhet, samlatIntryck, handelse } from './rykten';
-import { FOOD, KOTTSLAG, sakNamn } from './saker';
+import { FOOD, KOTTSLAG, maltidsNiva, sakNamn } from './saker';
 import { type Ting, tingOf } from './agande';
 import { MASTERVERK, kvNamn } from './kvalitet';
 import { kronika } from './historik';
@@ -331,7 +331,7 @@ export function matBud(s: State, p: Person, k: string): AntagetBud | undefined {
 export function hogtidMat(tr: Tro): string[] {
   const krav = (tr.bud ?? []).filter(b => b.id === 'matKrav').map(b => String(b.v));
   if (!krav.length) return [...FOOD];
-  const rang = (k: string) => krav.includes(huvudAv(k) ?? '') ? (rattInfo(k) || /^(grill|torr|rok|salt)/.test(k) ? 0 : 1) : 2;
+  const rang = (k: string) => krav.includes(huvudAv(k) ?? '') ? (maltidsNiva(k) !== 'ratt' ? 0 : 1) : 2;
   return [...FOOD].sort((a, b) => rang(a) - rang(b));
 }
 export const hogtidKrav = (tr: Tro, k: string) => (tr.bud ?? []).some(b => b.id === 'matKrav' && b.v === huvudAv(k));
