@@ -1,5 +1,5 @@
 import { ELDARBETEN } from './eldarbeten';
-import { eldForst, nagonEld, narmasteEld } from './eld';
+import { eldById, eldForst, narmasteEld } from './eld';
 import { matAvstar } from './kultlatt';
 import { DAY, HOUR, MIN, SEC, Person, State, Task } from './typer';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
@@ -435,14 +435,14 @@ ELDARBETEN.koka_mat = { eld: (s, p) => narmasteEld(s, p), tim: () => (KOK.prepMi
 export const gropKvar = (s: State) => Math.max(0, festKrok.om(s) - KATEGORIER.grop.passiv * MIN) / HOUR;
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas, och rätten ställs på elden i krukan
 export function kokaKlar(s: State, p: Person) {
-  const r = kokRecept(s, p), t = ledigKruka(s);
-  if (!r || !t || !nagonEld(s)) return;
+  const r = kokRecept(s, p), t = ledigKruka(s), f = ELDARBETEN.koka_mat!.eld(s, p); // elden arbetet valde (steg 16.3.99)
+  if (!r || !t || !f?.lit) return;
   const ag: Record<string, number> = {};
   for (const [k, n] of [[r.huvud, RATT.huvud], [r.andra, RATT.andra], ...(r.smak ? [[r.smak, RATT.smak]] : [])] as [string, number][]) addDel(ag, takeMaterial(s, p, k, n * r.satser), 1);
   const alla = RATT.portioner * r.satser; // järngrytan ger dubbelt (steg 12.5.5)
   const n = oBrant(s, p, alla);
   count(s, 'brant', alla - n); if (r.satser > 1) count(s, 'kokat_' + t.k);
-  t.kok = { r: r.id, n, kvar: KATEGORIER[r.kat].passiv * MIN, ag, h: clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1) };
+  t.kok = { r: r.id, n, kvar: KATEGORIER[r.kat].passiv * MIN, eld: f.id, ag, h: clamp((p.skill.matlagning ?? 0) / MATLAG.brannFull, 0, 1) };
   count(s, 'kokat'); gjort(s, p, 'kokat', 1);
   if (r.niva === 'fin') specialSats(s, p, r.id, [r.huvud, r.andra, ...(r.smak ? [r.smak] : [])], ageIndex(s)); // byns egen rätt (steg 10.7.29)
   ovaMat(s, p, KOK.prepMin / 60);
@@ -460,14 +460,15 @@ export function syratTas(s: State) {
     }
   }
 }
-// krukorna på elden kokar medan elden brinner (TAKTER i steg.ts, med tiden sedan sist dt i sekunder), och den färdiga rätten läggs i förrådet
+// krukorna på elden kokar medan elden de står i brinner (t.kok.eld, steg 16.3.99): slocknar den står kokningen still tills den tänds
+// igen, vilka andra eldar i byn som än brinner (TAKTER i steg.ts, med tiden sedan sist dt i sekunder), och den färdiga rätten läggs i förrådet
 // Det som syras (steg 13.6.2) står utan eld och syras när det är varmt nog (SYRA.kall) eller krukan står inne i ett hus
 export function stepKok(s: State, dt: number) {
   syratTas(s);
   stepGrop(s, dt); // kokgropen (steg 10.7.28)
   const varmt = temperature(s) >= SYRA.kall;
   for (const t of kokarNu(s)) {
-    if (t.kok!.syr ? varmt || t.x !== undefined && roofed(s, Math.floor(t.x), Math.floor(t.y!)) : nagonEld(s)) t.kok!.kvar -= dt * SEC;
+    if (t.kok!.syr ? varmt || t.x !== undefined && roofed(s, Math.floor(t.x), Math.floor(t.y!)) : !!eldById(s, t.kok!.eld)?.lit) t.kok!.kvar -= dt * SEC;
     if (t.kok!.kvar > 0) continue;
     if (t.kok!.syr) { const k = t.kok!; put(s, k.r, k.n, delaEfter(s, k.ag, k.n)); count(s, 'syrat_' + k.r, k.n); t.kok = { r: k.r, n: k.n, kvar: 0, ag: {}, klar: 1 }; continue; }
     if (t.kok!.vatska) { t.inne = { v: t.kok!.r as import('./vatskor').VatskaId, n: t.kok!.n, q: t.kok!.q, t: s.now }; count(s, 'kokt_' + t.kok!.r, t.kok!.n); t.kok = undefined; continue; } // buljongen står kvar i krukan (steg 10.7.24)
