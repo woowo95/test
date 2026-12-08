@@ -5,7 +5,7 @@ import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
 import { medTro } from './kultur';
-import { SCENARIER, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten } from './hjalp';
+import { SCENARIER, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -1675,7 +1675,7 @@ SCENARIER.soppvatten = {
 };
 
 SCENARIER.rattinnehall = {
-  text: 'Steg 16.3.101: en rätt minns sina ingredienser, och rutan visar dem. En gryta av abborre, rötter och lök visar abborre och lök i rutan (rattAvText, som sak.ts och förrådet visar). En sats till av samma slag, lagad av fiskkött i stället för abborre, läggs på samma stack, och rätten minns båda fiskarna; stackarna blir inte fler än förut',
+  text: 'Steg 16.3.101: en rätt minns sina ingredienser, och rutan visar dem. En gryta av abborre, rötter och lök visar abborre och lök i rutan (rattAvText, som sak.ts och förrådet visar). En sats till av samma slag, lagad av fiskkött i stället för abborre, läggs på samma stack, och rätten minns båda fiskarna; stackarna blir inte fler än förut. En abborre som grillas över elden visar också sin råvara i rutan',
   kor: () => {
     const s = SIM.createState(1, START), p = vuxna(s)[0];
     klockan(s, 10); setMat(s, {}); medVatten(s);
@@ -1691,11 +1691,20 @@ SCENARIER.rattinnehall = {
     const stackar = () => SIM.stacksOf(s).filter(a => a.k === r1).length, st1 = stackar();
     const r2 = koka('fisk'), text2 = SIM.rattAvText(s, r2, SIM.sakNamn), st2 = stackar();
     const namn = r1 ? SIM.sakNamn(r1) : 'ingen';
+    // en abborre grillas över elden (grilla): den grillade biten visar sin råvara i rutan
+    const g = SIM.createState(1, START), q = vuxna(g)[0];
+    klockan(g, 10); setMat(g, {});
+    g.fire.lit = true; g.fire.fuel = 4; q.skill.matlagning = SIM.MATLAG.brannFull;
+    g.stationer = [...(g.stationer ?? []), { id: 999, k: 'grill', x: 1, y: 1, kvar: 0 } as SIM.Station];
+    SIM.setAmount(g, 'abborre', 6); vidStack(g, q, 'abborre');
+    for (let i = 0; i < 6; i++) SIM.grilla(g, q, 0.5);
+    const grN = SIM.amountOf(g, 'grillfisk'), textG = SIM.rattAvText(g, 'grillfisk', SIM.sakNamn);
     return [
       [`abborre, rötter och lök blir en gryta i förrådet (${namn}, ${n1} portioner)`, SIM.rattInfo(r1)?.kat === 'gryta' && n1 > 0],
       [`rutan visar abborren och löken (${text1 || 'inget'})`, /abborre/.test(text1) && /lök/.test(text1) && /rötter/.test(text1)],
       [`en sats av fiskkött blir samma slag (${r2 ? SIM.sakNamn(r2) : 'ingen'}) och läggs på samma stack (${st1} stack före, ${st2} efter)`, r2 === r1 && st1 >= 1 && st2 === st1],
       [`rätten minns båda fiskarna (${text2 || 'inget'})`, /abborre/.test(text2) && /fiskkött/.test(text2) && /lök/.test(text2)],
+      [`en grillad abborre visar sin råvara i rutan (${grN} grillfisk: ${textG || 'inget'})`, grN > 0 && /abborre/.test(textG)],
     ];
   },
 };

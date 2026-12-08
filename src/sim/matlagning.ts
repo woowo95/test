@@ -99,7 +99,7 @@ export function grilla(s: State, p: Person, hours: number) {
   for (let i = 0; i < hela; i++) {
     const vems = use(s, p, r.ra, 1);
     if (rnd(s, 'mat', p) < brannDel(p)) { brant++; continue; }
-    put(s, r.blir, 1, addDel({}, vems, 1)); kockensHand(s, p, r.blir, 1);
+    avI(s, r.blir, [r.ra], 1, amountOf(s, r.blir)); put(s, r.blir, 1, addDel({}, vems, 1)); kockensHand(s, p, r.blir, 1);
   }
   count(s, 'grillat', hela); count(s, 'brant', brant); gjort(s, p, 'grillat', hela);
   ovaMat(s, p, hours);
