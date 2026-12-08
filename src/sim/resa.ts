@@ -84,7 +84,6 @@ import { PAB, pabud } from './styre';
 import { avslutaUppdrag, kravPassar, ruinRad, saFynd, taRuin, uppdragDef, uppdragNr, uppdragVid, UPPDRAGTAL } from './uppdrag';
 import { handelse, ryktbarhet, RYKTE } from './rykten';
 import { DJUR } from './redskap';
-import { SLAKTAD } from './boskap';
 import { handelsPris } from './handel';
 import { notis } from './notiser';
 import { ARMAR, BEN, FOTTER, HANDER, HALSA, VARD, halsaSteg, skada, vardGor, vardKalla, vardKan, type Kroppsdel, type SkadaTyp } from './halsa';
@@ -2203,7 +2202,7 @@ export function matLage(s: State, sl: Sallskap, t = s.now): MatLage {
   const leta = RESA.dagTim * letaDag(s, sl, t); // en dag av letande (steg 15.1.90)
   let djur: MatLage['djur'];
   for (const d of (s.tamdjur ?? []).filter(x => sl.djur.includes(x.id) && x.dog === undefined)) {
-    const e = Object.values(DJUR).find(x => 'kott' in x && x.sak === SLAKTAD[d.art]) as { kott: string; slakt: Record<string, number> } | undefined;
+    const e = Object.values(DJUR).find(x => 'kott' in x && x.sak === tamArt(d.art).slaktas) as { kott: string; slakt: Record<string, number> } | undefined;
     if (!e) continue; // hästen slaktas inte
     const varde = tamArt(d.art).varde, m = e.slakt[e.kott] ?? 0;
     if (m > 0 && (!djur || varde / m < djur.varde / djur.m)) djur = { id: d.id, kott: e.kott, m, varde }; // det billigaste köttet

@@ -20,7 +20,6 @@ import { grundvarde } from './varde';
 import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
-import { SLAKTAD } from './boskap';
 import { tamArt } from './tamdjur';
 import { behovSteg, halsaPaVagen, sackarFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarPerSack, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
@@ -214,7 +213,7 @@ export function fardMatLage(s: State, vl: Varlden, f: RadFard, t: number): MatLa
   const bar = (f.n + (f.osald ?? 0)) * enhet(f.g) + (f.silver ?? 0) + (f.h && f.hn ? f.hn * enhet(f.h) : 0) + Object.entries(f.byte ?? {}).reduce((a, [g, n]) => a + (n ?? 0) * enhet(g as VarugruppId), 0);
   const varde = bar > 0 ? bar : RESA.seVarde; // det färden faktiskt bär, i grundvärde (steg 16.1.119)
   let djur: MatLage['djur'];
-  const art = djurAv(f) ? f.last!.djur! : undefined, x = art && Object.values(DJUR).find(y => 'kott' in y && y.sak === SLAKTAD[art]) as { kott: string; slakt: Record<string, number> } | undefined;
+  const art = djurAv(f) ? f.last!.djur! : undefined, x = art && Object.values(DJUR).find(y => 'kott' in y && y.sak === tamArt(art).slaktas) as { kott: string; slakt: Record<string, number> } | undefined;
   if (art && x && (x.slakt[x.kott] ?? 0) > 0) djur = { id: -1, kott: x.kott, m: x.slakt[x.kott]!, varde: tamArt(art).varde };
   return { n, kvar: Math.round(kvar * 100) / 100, hem: Math.round(hem * 100) / 100, hk, varde, leta: RESA.dagTim * letaTaktVid(s, f.vg?.ruta, n, 10, t), djur };
 }

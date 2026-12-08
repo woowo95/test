@@ -4,7 +4,7 @@ import { BEAT, START } from '../kor';
 import { utanVantan } from './agande';
 import { findPath } from '../../sim/vag';
 import { foretagBy } from './fas14';
-import { SCENARIER, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader } from './hjalp';
+import { SCENARIER, bearbetaVid, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -1368,6 +1368,44 @@ SCENARIER.byggbrist = {
       [`rökeriet ärver leran (${fattas}), och leran är ett projekt (${a?.u?.act ?? a?.sak ?? 'inget'})`, fattas === 'lera' && a?.u?.act === 'lera'],
       [`leran grävs (${grav} gånger, ${lera} lera; rökeriet ${t2 ? SIM.isKlar(t2) ? 'klart' : 'påbörjat' : 'inget'})`, grav > 0 || !!t2 && SIM.isKlar(t2)],
       [`bufferten för lera utan projektens brist ändras inte av bygget (${lera0} och ${lera1})`, lera1 === lera0],
+    ];
+  },
+};
+
+// steg 16.3.93: vad en art ger vid slakten står på artens rad i TAMDJUR (fältet slaktas). En ny art med fältet slaktas utan någon
+// annan ändring, och samma art utan fältet slaktas inte (som hästen)
+SCENARIER.slaktrad = {
+  text: 'Steg 16.3.93: en ny art i TAMDJUR med fältet slaktas avlivas när den är gammal och slaktas vid slaktbänken efter raden för slaktsaken i DJUR, utan någon annan ändring; samma art utan fältet slaktas inte',
+  kor: () => {
+    const T = SIM.TAMDJUR as unknown as Record<string, SIM.TamArt>;
+    const rad = (slaktas?: string): SIM.TamArt => ({ namn: 'Uroxe', ord: ['en', 'uroxe', 'uroxar', 'uroxen'], foder: ['torrgras'], bete: 'gras', liv: 15, vuxen: 2, varde: 40, ikon: 'radjur', ater: 2, ...(slaktas ? { slaktas } : {}) });
+    const prova = (slaktas?: string) => {
+      T.urtest = rad(slaktas);
+      try {
+        const s = SIM.createState(3, START); klockan(s, 10);
+        const p = vuxna(s)[0];
+        (s.stationer ??= []).push({ id: 9901, k: 'slaktbank', x: Math.floor(p.x) + 2, y: Math.floor(p.y), kvar: 0 }); SIM.touch(s);
+        (p.tek ??= {}).kniv = 1; SIM.setAmount(s, 'kniv', 1); SIM.setAmount(s, 'kott', 200);
+        const d = SIM.nyttTamdjur(s, 'urtest' as SIM.TamArtId, p.x + 1, p.y, undefined, s.now - 13 * SIM.DAY);
+        const orsak = SIM.slaktOrsak(s, d), val = SIM.avlivaVal(s, p);
+        if (val) SIM.avlivaKlar(s, p, val.id);
+        const kropp = slaktas ? SIM.amountOf(s, slaktas) : 0, kvar = SIM.tamdjurOf(s).includes(d);
+        // kroppen slaktas vid bänken efter den rad i DJUR som har slaktsaken, som viltet: allt på raden räknas, i lagret och i högarna
+        const art = Object.values(SIM.DJUR).find(x => x.sak === slaktas) as SIM.Djurart | undefined;
+        const ger = (k: string) => SIM.amountOf(s, k) + SIM.stacksOf(s).filter(q => q.k === k).reduce((n, q) => n + q.n, 0);
+        const fore = art ? Object.keys(art.slakt).map(ger) : [];
+        if (art && SIM.canProcess(s, p, art)) bearbetaVid(s, p, art, 2);
+        const fick = art ? Object.keys(art.slakt).map((k, i) => `${k} +${ger(k) - fore[i]}`) : [];
+        const allt = !!art && Object.keys(art.slakt).every((k, i) => ger(k) > fore[i]);
+        return { orsak, val: val === d, kropp, kvar, fick: fick.join(', '), allt };
+      } finally { delete T.urtest; }
+    };
+    const med = prova('slaktko'), utan = prova();
+    return [
+      [`den gamla uroxen med fältet slaktas väljs och avlivas (${med.orsak ?? '–'})`, med.orsak === 'gammal' && med.val && !med.kvar],
+      [`den avlivade uroxen blir saken på raden (${med.kropp} slaktad ko)`, med.kropp === 1],
+      [`den slaktas vid bänken som kon och ger det kon ger (${med.fick})`, med.allt],
+      [`samma art utan fältet slaktas inte, som hästen (${utan.orsak ?? '–'}, ${utan.val ? 'vald' : 'inte vald'})`, !utan.orsak && !utan.val && utan.kvar],
     ];
   },
 };
