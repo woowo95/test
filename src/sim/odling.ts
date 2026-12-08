@@ -205,6 +205,8 @@ export function faltKlar(f: Falt) {
   const r = rutorAv(f);
   return r.length ? r.filter(x => x.st !== f.steg).length / r.length : 1;
 }
+// timmarna tills den mogna grödan på fältet börjar bli övermogen (Rädda, steg 16.3.87): 0 när den redan blir det
+export const mogenKvar = (s: State, f: Falt) => f.mogen === undefined ? Infinity : Math.max(0, (f.mogen + ODLING.overDygn * DAY - s.now) / HOUR);
 // skörden som andel av den fulla: den minskar när grödan blivit övermogen
 export function skordAndel(s: State, f: Falt, k?: number) {
   const m = k === undefined ? (f.steg === 'mogen' ? f.mogen : undefined) : rutorAv(f)[k]?.st === 'mogen' ? rutorAv(f)[k].m : undefined;

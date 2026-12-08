@@ -1043,3 +1043,52 @@ SCENARIER.tillfallevikt = {
     ];
   },
 };
+
+SCENARIER.raddaforst = {
+  text: 'Rädda tar det som blir dåligt först (steg 16.3.87, Arbetsordningen (Rädda) i fliken Människan): varje rad på Rädda har en poäng ur hur snart dess sak blir dålig, och raderna vägs mot varandra med samma mått. Fisk som ruttnar om en timme rensas före vilt som håller ett dygn, viltet som ruttnar om en timme slaktas före fisk som håller ett dygn, och en ny fiskart i DJUR rensas utan någon annan ändring',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); utanStartKlader(s);
+    medBank(s); setFood(s, 400); SIM.setAmount(s, 'kniv', 3);
+    const p = vuxna(s)[0];
+    p.tek = { ...p.tek, kniv: 1, slaktbank: 1 };
+    // bara det som prövas ligger i förrådet: viltet och fisken, och det andra som ruttnar tas bort
+    for (const a of s.stackar ?? []) if (SIM.SAKER[a.k]?.haller !== undefined && a.k !== 'vilt' && a.k !== 'abborre') a.n = 0;
+    // stackarna av k i förrådet blir dåliga om tim timmar
+    const rutt = (k: string, tim: number) => { const t = SIM.timKvar(s, a => a.k === k); for (const a of s.stackar ?? []) if (a.k === k) a.c *= tim / t; return SIM.timKvar(s, a => a.k === k); };
+    const valj = () => {
+      const n: Record<string, number> = {};
+      for (let i = 0; i < 40; i++) {
+        p.task = undefined; p.rest = 1; p.toa = 1; p.hunger = 1; p.torst = 1; p.warm = 1; s.arbBehov = undefined;
+        SIM.chooseTask(s, p);
+        const act = p.task ? (p.task as SIM.Task).act : 'inget';
+        n[act] = (n[act] ?? 0) + 1;
+      }
+      return n;
+    };
+    SIM.setAmount(s, 'vilt', 4); SIM.setAmount(s, 'abborre', 4);
+    const t1 = [rutt('abborre', 1), rutt('vilt', 24)], fiskForst = valj();
+    const t2 = [rutt('abborre', 24), rutt('vilt', 1)], viltForst = valj();
+    // en ny fiskart: en rad i SAKER och en i DJUR, med samma arbete som abborren och ingen annan ändring
+    const ny: SIM.Djurart = { ...SIM.DJUR.abborre, sak: 'testfisk', stat: 'rensatTestfisk', forsta: '{namn} rensade byns första testfisk.' };
+    SIM.SAKER.testfisk = { ...SIM.SAKER.abborre!, namn: "Testfisk" };
+    (SIM.DJURARTER as SIM.Djurart[]).push(ny);
+    let nyVal: Record<string, number> = {}, rensat = 0;
+    try {
+      SIM.setAmount(s, 'vilt', 0); SIM.setAmount(s, 'abborre', 0); SIM.setAmount(s, 'testfisk', 4); rutt('testfisk', 2);
+      nyVal = valj();
+      p.task = undefined; SIM.chooseTask(s, p);
+      const fore = SIM.amountOf(s, 'testfisk');
+      for (let i = 0; i < 400 && (p.task as SIM.Task | undefined)?.act === 'rensa'; i++) { SIM.step(s, BEAT); utanVantan(s); }
+      rensat = fore - SIM.amountOf(s, 'testfisk');
+    } finally {
+      (SIM.DJURARTER as SIM.Djurart[]).splice((SIM.DJURARTER as SIM.Djurart[]).indexOf(ny), 1);
+      delete SIM.SAKER.testfisk;
+    }
+    const tim = (t: number[]) => `fisken ${t[0].toFixed(1)} h, viltet ${t[1].toFixed(1)} h`;
+    return [
+      [`fisken som ruttnar om en timme rensas före viltet som håller ett dygn (${tim(t1)}: ${JSON.stringify(fiskForst)})`, (fiskForst.rensa ?? 0) === 40],
+      [`viltet som ruttnar om en timme slaktas före fisken som håller ett dygn (${tim(t2)}: ${JSON.stringify(viltForst)})`, (viltForst.slakta ?? 0) === 40],
+      [`en ny fiskart i DJUR rensas utan någon annan ändring (${JSON.stringify(nyVal)}; ${rensat} rensade)`, (nyVal.rensa ?? 0) === 40 && rensat >= 1],
+    ];
+  },
+};
