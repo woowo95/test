@@ -1,12 +1,12 @@
 {
-  "summa": 1285,
+  "summa": 1250,
   "tal": {
     "src/sim/affar.ts": {
       "silver": 3,
       "stallaFram": 5
     },
     "src/sim/agande.ts": {
-      "vatten": 3,
+      "vatten": 2,
       "balte": 1,
       "tomma_latrin": 1
     },
@@ -61,7 +61,7 @@
     },
     "src/sim/bjorn.ts": {
       "sova": 2,
-      "bjorn": 6,
+      "bjorn": 4,
       "strid": 3,
       "gris": 1,
       "vargjakt": 1,
@@ -120,13 +120,12 @@
       "ved": 2,
       "tork": 1,
       "docka": 1,
-      "sovsal": 3,
+      "sovsal": 2,
       "forrad": 1,
-      "familjehus": 2,
+      "familjehus": 1,
       "naringshus": 1,
       "lera": 1,
-      "samling": 3,
-      "bygga": 1,
+      "samling": 1,
       "fahus": 1
     },
     "src/sim/byggplan.ts": {
@@ -156,7 +155,6 @@
       "nyttHus": 3,
       "byggaUt": 4,
       "stenvag": 2,
-      "latrin": 1,
       "tra": 1
     },
     "src/sim/byggsten.ts": {
@@ -339,7 +337,6 @@
       "slade": 1,
       "skatta": 1,
       "bistick": 5,
-      "benbrott": 10,
       "varda": 5,
       "skarsar": 1,
       "bett": 2,
@@ -350,13 +347,9 @@
       "forfrysning": 1,
       "medvetslos": 1,
       "sang": 1,
-      "forband": 1,
-      "byta": 1,
       "skolja": 1,
       "buren": 3,
-      "rovare": 2,
-      "varg": 1,
-      "bjorn": 1,
+      "rovare": 1,
       "forlossa": 1
     },
     "src/sim/halsonotiser.ts": {
@@ -504,14 +497,13 @@
       "silver": 3
     },
     "src/sim/matlagning.ts": {
-      "vilt": 2,
+      "vilt": 1,
       "rokeri": 5,
       "fisk": 2,
       "lerkruka_stor": 1,
       "salt": 1,
       "tork": 1,
       "ratlin": 1,
-      "fagel": 1,
       "saltfisk": 1,
       "jarngryta": 1,
       "bakugn": 1,
@@ -575,10 +567,6 @@
       "klyva": 2,
       "silver": 1,
       "falla": 1
-    },
-    "src/sim/protes.ts": {
-      "krycka": 5,
-      "benbrott": 1
     },
     "src/sim/prydnad.ts": {
       "oppning": 2,
@@ -739,8 +727,6 @@
       "skold": 2,
       "docka": 1,
       "rustningsstall": 1,
-      "rustning": 1,
-      "ringbrynja": 1,
       "ylle": 3,
       "scen": 5,
       "halmbadd": 2,
@@ -969,7 +955,6 @@
       "rep": 1,
       "klyva": 3,
       "korg": 3,
-      "slakta": 1,
       "sova": 1,
       "besok": 1,
       "blad": 1,

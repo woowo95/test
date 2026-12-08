@@ -247,7 +247,7 @@ export interface Person {
   te?: { till: number; q: number };
   larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
-  krycka?: 1; // hen har en krycka till sitt brutna ben (steg 9.5.28, protes.ts)
+  stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)
   rus?: number; supit?: number; fylla?: 1; bak?: number; // fylla = var full i kväll, bak = timmar bakfylla kvar (steg 9.6.15) // berusningen nu och det man supit på sistone (steg 9.6.14, rus.ts)
   ber?: Record<string, { v: number; t: number }>; abst?: 1; // beroendet per sak och abstinensen (steg 15.6.7, syner.ts)

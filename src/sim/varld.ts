@@ -338,6 +338,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [75, 'mattan är rummets och ingens egen (steg 16.3.3)', s => { for (const t of s.stationer ?? []) if (t.k.startsWith('matta_')) delete t.ag; }],
   [76, 'huset sparas som sina rektanglar (steg 16.3.4): en sparad by får en rektangel per hus, och en utbyggnad som pågår husets rektangel efter den', husRek],
   [77, 'hönsen blir individer (steg 16.3.60): en sparad flock blir lika många vuxna hönor med flockens ägare, utspridda runt flockens punkt', honsFranFlock],
+  [78, 'kryckan är en rad i PROTESER (steg 16.3.111): den som bar en krycka till sitt brutna ben (Person.krycka) bär den som sitt stöd (Person.stod)', s => {
+    for (const p of s.people) { const q = p as Person & { krycka?: 1 }; if (q.krycka) { p.stod = 'krycka'; delete q.krycka; } }
+  }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

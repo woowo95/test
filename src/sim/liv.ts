@@ -109,7 +109,8 @@ const MEDHAVT: Record<string, number> = { rotter: LIV.medhavd };
 // foljd (steg 13.9.3): upplevelsen de levande får av dödsfallet, när foljdNar gäller (en följd som drar en sed tillbaka, foljder i SEDER)
 // efter (steg 15.1.108): texten efter sättet när den som dog av blodförlust eller kallbrand fick såret så ("efter rövarnas anfall");
 // då tas följden, guden, sorgen och räknaren från orsaken. Varje orsak som kan stå som ett sårs o har efter (steg 15.1.197; vakten i kor.ts)
-interface DodDef { text: string; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string; sar?: true } // sar: döden kommer direkt ur olyckans sår, och krönikan säger vad hen gjorde (steg 16.1.65, 16.1.149)
+// kampe (steg 16.3.111): såret kom ur en strid för byn, och den som fått det är en kämpe i Vårdordningen (vardRatt i halsa.ts)
+interface DodDef { text: string; kampe?: true; sorg?: true; gud?: GudOmr; foljd?: UpplevelseTyp; foljdNar?: (s: State) => boolean; efter?: string; sar?: true } // sar: döden kommer direkt ur olyckans sår, och krönikan säger vad hen gjorde (steg 16.1.65, 16.1.149)
 const DOD = {
   svalt: { text: 'av svält', gud: 'skord', sorg: true, foljd: 'svaltVidSkog', foljdNar: s => foljdKrok.skogNara(s) && foljdKrok.viltNara(s) }, // med vilt och skog nära: mot det odlade (steg 15.1.159)
   kyla: { text: 'av kyla', gud: 'vintern', sorg: true, foljd: 'frosIhjal', foljdNar: s => amountOf(s, 'ved') >= 1 }, // medan andra hade ved
@@ -130,12 +131,12 @@ const DOD = {
   gungfly: { text: 'i gungflyet', gud: 'sjon', sorg: true, efter: 'efter fallet i gungflyet', sar: true }, // myren (OLYCKOR MYR i halsa.ts, steg 16.1.149)
   drunkning: { text: 'under isen', gud: 'vintern', sorg: true, efter: 'efter fallet genom isen' }, // genom isen (OLYCKOR_LAGE i halsa.ts, steg 12.1.141)
   barnsang: { text: 'i barnsäng', gud: 'atten' },
-  varg: { text: 'av vargar', gud: 'jakt', sorg: true, efter: 'efter vargarnas bett' }, // steg 3.7.1 (varg.ts)
-  bjorn: { text: 'av en björn', gud: 'jakt', sorg: true, efter: 'efter björnens anfall' }, // steg 6.6.5 (bjorn.ts)
+  varg: { text: 'av vargar', gud: 'jakt', kampe: true, sorg: true, efter: 'efter vargarnas bett' }, // steg 3.7.1 (varg.ts)
+  bjorn: { text: 'av en björn', gud: 'jakt', kampe: true, sorg: true, efter: 'efter björnens anfall' }, // steg 6.6.5 (bjorn.ts)
   tornado: { text: 'i en tornado', gud: 'aska', efter: 'efter tornadon' }, // steg 3.8.4 (tornado.ts)
   brand: { text: 'i en eldsvåda', gud: 'elden', efter: 'efter eldsvådan' },
   bistick: { text: 'av bistick', efter: 'efter bisticken' }, // steg 10.10.22 (halsa.ts binStick) // steg 3.8.5 (brand.ts)
-  rovare: { text: 'av rövare', gud: 'kriget', sorg: true, foljd: 'stupade', efter: 'efter rövarnas anfall' }, // steg 4.4.5 (rovare.ts)
+  rovare: { text: 'av rövare', gud: 'kriget', kampe: true, sorg: true, foljd: 'stupade', efter: 'efter rövarnas anfall' }, // steg 4.4.5 (rovare.ts)
   avrattad: { text: 'för sitt brott', gud: 'kriget' }, // dödsstraffet (steg 8.4.8)
   drap: { text: 'av våld', gud: 'kriget', efter: 'efter ett slagsmål', foljd: 'stupade' }, // den som dör på kartan i en strid utan ett STRIDSLAG dör av drap (kartstrid.ts, steg 15.1.123)
   forsvunnen: { text: 'på en resa', sorg: true }, // ett eget verb efter orsaken blir fel i krönikan (steg 15.1.115) // steg 11.5.18 (resa.ts)

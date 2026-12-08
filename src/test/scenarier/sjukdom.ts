@@ -215,11 +215,17 @@ SCENARIER.vardratt = {
     const l = living(s).find(x => x !== p && SIM.ageOf(x, s.now) >= 20)!;
     s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Hövding', fran: s.now }], oppna: ['rang'], ledare: l.id, sedan: s.now, titel: 'Hövding', satt: 1 };
     sed('rang', 1); const ledareFore = vardRatt(s, p, l) > vardRatt(s, p, frammande);
+    // Vårdordningen (steg 15.4.6): kämpen är den vars sår kom ur en strid för byn, ett fält på dödsorsaken (kampe i DODSORSAKER, steg 16.3.111)
+    sed('gemenskap', 1); s.styre.pabud = { vard_kampe: 1 }; s.styre.andel = 1;
+    const sarad = (o: SIM.Dodsorsak): Person => ({ ...frammande, skador: [{ d: 'armV', k: 'skarsar', g: 0.3, b: 0, o }] });
+    const kampar = (['rovare', 'varg', 'bjorn'] as const).map(o => vardRatt(s, p, sarad(o))), olycka = vardRatt(s, p, sarad('olycka'));
+    const kampeFore = kampar.every(x => x > olycka) && Object.values(SIM.DODSORSAKER).filter(d => d.kampe).length === 3;
     return [
       ['vid Sammanhållning vårdas alla lika', lika],
       ['vid Självförsörjning vårdas släkten först', egen],
       ['vid Ättens växt vårdas barnen först', barnFore],
       ['vid Envälde vårdas ledaren först', ledareFore],
+      [`Vårdordningen sätter kämparna först: den som skadats av rövare, vargar eller en björn före den som skadats i en olycka (${kampar.map(x => x.toFixed(2)).join(', ')} mot ${olycka.toFixed(2)})`, kampeFore],
     ];
   },
 };
