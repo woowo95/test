@@ -808,7 +808,7 @@ SCENARIER.lerstig = {
 };
 
 SCENARIER.vagtid = {
-  text: 'Steg 16.3.24: den som går på en bar stig i regn och snö lägger nytta på rutorna, den som går där i torrt väder ingen; på en väg läggs den tid vägen sparar; nyttan halveras på halvDygn; minnet är detsamma efter att byn sparats och lästs',
+  text: 'Steg 16.3.24 och 16.3.52: den som går på en bar stig i regn och snö lägger nytta på rutorna, och i torrt väder också, men mindre; på en väg läggs den tid vägen sparar; i torrt väder kommer den som går på vägen fram på 1 / GANG.vagFart av tiden på stigen bredvid; nyttan halveras på halvDygn; minnet är detsamma efter att byn sparats och lästs',
   kor: () => {
     const s = SIM.createState(4, START), p = living(s)[0], g = SIM.groundOf(s), { DAY, VAGNYTTA, nyttaNu } = SIM;
     // två rader med sex jordrutor: den övre en bar stig, den undre en stockväg (båda på bar jord), gräs runt om
@@ -824,11 +824,13 @@ SCENARIER.vagtid = {
     const ga = (y: number) => { // längs raden y, från första till sista rutan
       p.x = ax + 0.5; p.y = y + 0.5;
       const tk = { act: 'vila', phase: 'go', tx: ax + 5.5, ty: y + 0.5, until: s.now + DAY } as unknown as SIM.Task;
-      for (let k = 0; k < 400; k++) { const w = SIM.walk(s, p, tk, 0.5); if (w.framme) break; }
+      let tid = 0;
+      for (let k = 0; k < 400; k++) { const w = SIM.walk(s, p, tk, 0.5); tid += w.used; if (w.framme) break; }
+      return tid;
     };
     const rad = (y: number) => [0, 1, 2, 3, 4].reduce((n, d) => n + (s.vagnytta?.[y * SIM.W + ax + d]?.[0] ?? 0), 0);
-    s.vader = { fukt: 0.3, sno: 0 }; s.vagnytta = undefined; ga(ay);
-    const torr = rad(ay);
+    s.vader = { fukt: 0.3, sno: 0 }; s.vagnytta = undefined; const tStig = ga(ay);
+    const torr = rad(ay), tVag = ga(ay + 1), kvot = tVag / tStig;
     s.vader = { fukt: 1, sno: 0 }; s.vagnytta = undefined; ga(ay);
     const regn = rad(ay); ga(ay + 1);
     const vagRegn = rad(ay + 1);
@@ -837,8 +839,9 @@ SCENARIER.vagtid = {
     const e = s.vagnytta?.[ay * SIM.W + ax + 2], halv = e ? nyttaNu(e, e[1] + VAGNYTTA.halvDygn * DAY) / e[0] : 0;
     const fore = JSON.stringify(s.vagnytta), las = SIM.franOverlamning(SIM.overlamna(s)), efter = JSON.stringify(las.vagnytta);
     return [
-      [`i torrt väder läggs ingen nytta på den bara stigen (${torr})`, torr === 0],
-      [`i regn läggs nytta på den bara stigen (${regn.toFixed(2)} sekunder)`, regn > 0],
+      [`i torrt väder kommer den som går på vägen fram på 1 / GANG.vagFart av tiden på stigen bredvid (${tVag.toFixed(4)} mot ${tStig.toFixed(4)}, kvoten ${kvot.toFixed(3)}, 1 / ${SIM.GANG.vagFart})`, tStig > 0 && Math.abs(kvot - 1 / SIM.GANG.vagFart) < 0.02],
+      [`i torrt väder läggs nytta på den bara stigen (${torr.toFixed(2)} sekunder)`, torr > 0],
+      [`i regn läggs nytta på den bara stigen (${regn.toFixed(2)} sekunder), mer än i torrt väder`, regn > torr],
       [`i snö läggs nytta på den bara stigen (${sno.toFixed(2)} sekunder)`, sno > 0],
       [`på vägen läggs den tid vägen sparar (${vagRegn.toFixed(2)}), lika mycket som på stigen bredvid (${regn.toFixed(2)})`, vagRegn > 0 && Math.abs(vagRegn - regn) < 0.15 * regn],
       [`nyttan halveras på ${VAGNYTTA.halvDygn} dygn (${halv.toFixed(3)})`, Math.abs(halv - 0.5) < 1e-9],
@@ -847,8 +850,11 @@ SCENARIER.vagtid = {
   },
 };
 
+// resorna fram och tillbaka på stråket i torrt väder i scenariot vagnytta (steg 16.3.52): många som går där inom tiden minnet
+// halveras på (VAGNYTTA.halvDygn); hur många som behövs i en riktig by prövas i fasens Balans (GANG.vagFart)
+const TORRA_RESOR = 20000;
 SCENARIER.vagnytta = {
-  text: 'Steg 16.3.25: med mycket nytta i minnet på ett stråk föreslår planen en väg där utan virke i förrådet, med lite nytta ingen; rutorna med mest nytta kommer först; en by utan virke i förrådet får en högre kostnad än en med',
+  text: 'Steg 16.3.25: med mycket nytta i minnet på ett stråk föreslår planen en väg där utan virke i förrådet, med lite nytta ingen; rutorna med mest nytta kommer först; en by utan virke i förrådet får en högre kostnad än en med. Steg 16.3.52: ett stråk där många går i torrt väder får en väg, ett där få går ingen',
   kor: () => {
     const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
     const by = (sek: number) => {
@@ -873,7 +879,28 @@ SCENARIER.vagnytta = {
     const kostUtan = f?.kostnad ?? 0;
     SIM.setAmount(mycket.s, 'virke', 50);
     const kostMed = stockvag(mycket.s)?.kostnad ?? 0;
+    // steg 16.3.52: folk går fram och tillbaka längs ett stråk i torrt väder (rutor bredvid varandra på stråket), och nyttan de
+    // lägger när de går (walk i steg.ts) ger en väg där
+    const torrt = (resor: number) => {
+      const { s, rutor } = by(0), p = living(s)[0], pa = new Set(rutor);
+      SIM.setAmount(s, 'virke', 50); // virket finns i förrådet
+      s.vader = { fukt: 0.3, sno: 0 }; s.vagnytta = undefined;
+      const kedja = [rutor[0]];
+      for (let n = 0; n < 12; n++) { const i = kedja[kedja.length - 1], j = [i + 1, i - 1, i + SIM.W, i - SIM.W].find(q => pa.has(q) && !kedja.includes(q)); if (j === undefined) break; kedja.push(j); }
+      const ga = (i: number) => {
+        const tk = { act: 'vila', phase: 'go', tx: i % SIM.W + 0.5, ty: Math.floor(i / SIM.W) + 0.5, until: s.now + SIM.DAY } as unknown as SIM.Task;
+        for (let k = 0; k < 200; k++) if (SIM.walk(s, p, tk, 0.5).framme) break;
+      };
+      p.x = kedja[0] % SIM.W + 0.5; p.y = Math.floor(kedja[0] / SIM.W) + 0.5;
+      for (let k = 0; k < resor; k++) { for (const i of kedja.slice(1)) ga(i); for (const i of kedja.slice(0, -1).reverse()) ga(i); }
+      const lagt = Object.values(s.vagnytta ?? {}).reduce((n: number, e) => n + (e as SIM.Nytta)[0], 0);
+      const f = stockvag(s), paStraket = !!f && f.ritning.some(a => pa.has(a.y * SIM.W + a.x));
+      return { f, paStraket, lagt, langd: kedja.length };
+    };
+    const manga = torrt(TORRA_RESOR), fa = torrt(2);
     return [
+      [`ett stråk där många går i torrt väder får en väg (${TORRA_RESOR} resor fram och tillbaka längs ${manga.langd} rutor, ${manga.lagt.toFixed(0)} sekunder nytta, ${manga.f ? `${manga.f.ritning.length} rutor väg` : 'ingen väg'})`, manga.paStraket],
+      [`där få går i torrt väder blir det ingen väg (2 resor, ${fa.lagt.toFixed(0)} sekunder nytta, ${fa.f ? 'väg' : 'ingen väg'})`, !fa.f],
       [`med mycket nytta föreslår planen en stockväg utan virke i förrådet (${f?.ritning.length ?? 0} rutor, värde ${f?.varde.toFixed(3)})`, !!f && f.ritning.length > 0 && f.varde > 0],
       [`med lite nytta föreslås ingen väg (${fLite ? 'förslag' : 'inget'})`, !fLite],
       [`rutorna med mest nytta kommer först (${forsta.toFixed(0)} sekunder per dygn, mest bland de andra ${Math.max(0, ...utan).toFixed(0)})`, forstMest],

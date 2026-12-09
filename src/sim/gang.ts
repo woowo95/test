@@ -44,6 +44,7 @@ export const GANG = balans('gang', {
   fartHog: 0.9, // ... med högt gräs (kort gräs och stigar går man fortast på: 1)
   fartSaker: 0.9, // över lösa saker och högar på golvet (steg 2.3.6), gånger marken
   leraBroms: 0.05, // på en bar stig i den blötaste leran går man så här mycket långsammare (steg 16.3.23); inte på en färdig väg
+  vagFart: 1.25, // på en färdig väg går man så här mycket fortare än på stigen, också på torr mark (steg 16.3.52); snön och leran bromsar inte där
   snoBroms: 0.05, // med snö på hela marken går man så här mycket långsammare ute; under tak inget (snöskorna tar bort det mesta, snoTar i PLAGG)
   smidTerr: 0.3, // i skog och snår (marken långsammare än 1) tar den smidiga igen så här stor del av det man förlorar, gånger (smidigheten − 10) / 10 (steg 3.7.6)
 });
@@ -68,20 +69,28 @@ export function snoFart(s: State, p: Person) {
 // runt en eld och vid en brand har snön smält (steg 10.2.51): bromsen gånger det som är kvar av snön på rutan
 // farten av snön och leran på rutan i (steg 16.3.23), som om ingen väg låg där: snöbromsen utom där snön smält runt en eld, gånger
 // leran på en bar stig (jord med låg täckning); under tak 1. snoF = snoFart, lera = leraPaMarken (0 för den som kravlar)
-export function vaderFart(s: State, i: number, snoF: number, lera: number) {
+function barVader(s: State, i: number, snoF: number, lera: number) {
   if (snoF >= 1 && lera <= 0) return 1;
   const x = i % W + 0.5, y = Math.floor(i / W) + 0.5;
   if (roofed(s, x, y)) return 1;
   const g = groundOf(s), sno = snoF < 1 ? 1 - (1 - snoF) * (1 - snoSmalt(s, x, y)) : 1;
   return lera > 0 && isSoil(g.tiles[i]) && g.cover[i] < BAR ? sno * (1 - GANG.leraBroms * lera) : sno;
 }
-// den del av farten en färdig väg tar bort på rutan i (steg 16.3.24, vägnyttans minne): snön, leran och myren; 1 = ingen nytta
-export const vagSparar = (s: State, g: Ground, i: number, snoF: number, lera: number) => vaderFart(s, i, snoF, lera) * myrBroms(g, i);
+// farten på rutan i av vägen och vädret (steg 16.3.23 och 16.3.52): på en färdig väg GANG.vagFart, där varken snön eller leran
+// bromsar; annars snön och leran på den bara marken (barVader)
+export const vaderFart = (s: State, i: number, snoF: number, lera: number) => groundOf(s).vag?.[i] ? GANG.vagFart : barVader(s, i, snoF, lera);
+// den del av gångtiden på rutan i som en färdig väg sparar (steg 16.3.24 och 16.3.52, vägnyttans minne). f är farten utan väg
+// (snön, leran och myren) och vägens fart GANG.vagFart: på en bar ruta 1 − f / GANG.vagFart av tiden man gick där, och på en väg
+// GANG.vagFart / f − 1 (tiden man hade gått utan vägen, minus tiden man gick). 0 = ingen nytta
+export function vagSparar(s: State, g: Ground, i: number, snoF: number, lera: number) {
+  const r = barVader(s, i, snoF, lera) * myrBroms(g, i) / GANG.vagFart;
+  return Math.max(0, g.vag?.[i] ? 1 / r - 1 : 1 - r);
+}
 // leran på marken för p: den som kravlar har redan sin fasta fart
 export const leraFor = (s: State, p: Person) => kanGa(p) ? leraPaMarken(s) : 0;
 // snön på rutan där (x, y) ligger, 1 på en färdig väg (personrutan och scenarierna)
-export const snoPaRutan = (s: State, p: Person, x: number, y: number) => { const i = tileOf(x, y); return groundOf(s).vag?.[i] ? 1 : vaderFart(s, i, snoFart(s, p), 0); };
-const leraPaRutan = (s: State, p: Person, x: number, y: number) => { const i = tileOf(x, y); return groundOf(s).vag?.[i] ? 1 : vaderFart(s, i, 1, leraFor(s, p)); };
+export const snoPaRutan = (s: State, p: Person, x: number, y: number) => { const i = tileOf(x, y); return groundOf(s).vag?.[i] ? 1 : barVader(s, i, snoFart(s, p), 0); };
+const leraPaRutan = (s: State, p: Person, x: number, y: number) => { const i = tileOf(x, y); return groundOf(s).vag?.[i] ? 1 : barVader(s, i, 1, leraFor(s, p)); };
 export const GANGFART = {
   alder: { namn: 'Åldern', tecken: '🧒', kropp: true, varde: l => { const a = ageOf(l.p, l.now); return a < ALDER.gangBarn ? GANG.fartBarn / GANG.fart : a > ALDER.gangGammal ? GANG.fartGammal / GANG.fart : 1; }, text: l => ageOf(l.p, l.now) < ALDER.gangBarn ? 'Barn' : 'Gammal' },
   skador: { namn: 'Skadade ben och fötter', tecken: '🦵', kropp: true, varde: l => kanGa(l.p) ? rorlighetSkador(l.p) : 1 },
@@ -96,6 +105,7 @@ export const GANGFART = {
   } },
   sno: { namn: 'Snö på marken', tecken: '❄', varde: l => snoPaRutan(l.s, l.p, l.p.x, l.p.y) },
   lera: { namn: 'Lera på stigen', tecken: '🟫', varde: l => leraPaRutan(l.s, l.p, l.p.x, l.p.y) }, // steg 16.3.23
+  vag: { namn: 'Färdig väg', tecken: '🛤', varde: l => l.g.vag?.[l.i] ? GANG.vagFart : 1 }, // fortare på vägen (steg 16.3.52; steg.ts räknar den i gången genom vaderFart)
   fordon: { namn: 'Kälken eller släden på barmark', tecken: '📦', varde: l => { const fo = fordonI(l.s, l.p.task); return fo ? fartI(l.s, fo, l.p.x, l.p.y) : 1; } }, // steg 10.10.2–10.10.3 (fordon.ts; steg.ts räknar den i gången)
   saker: { namn: 'Saker på golvet', tecken: '📦', varde: l => kanGa(l.p) && l.g.lost?.[l.i] ? GANG.fartSaker : 1 },
   smidig: { namn: 'Smidigheten i skog och snår', tecken: '🤸', varde: l => { const sp0 = medSaker(l); return markFaktor(sp0, l.sm) / sp0; },

@@ -1131,11 +1131,11 @@ export function walk(s: State, p: Person, tk: Task, left: number) { // exportera
   for (;;) {
     const sist = !tk.path?.length, i = sist ? 0 : tk.path![0];
     const wx = sist ? tk.mx ?? tk.tx : (i % W) + 0.5 + off, wy = sist ? tk.my ?? tk.ty : Math.floor(i / W) + 0.5 - off;
-    const ci = tileOf(p.x, p.y), sp = rutFart(p, g, ci, sm) * morkFart(s, p) * (g.vag?.[ci] ? 1 : vaderFart(s, ci, snoF, lera)) * (fo ? fartI(s, fo, p.x, p.y) : 1); // i totalmörker går man långsammare (ljus.ts), och ute i snön och leran utom på en färdig väg (vaderFart i gang.ts, steg 16.3.23); kälken på barmark (fordon.ts)
+    const ci = tileOf(p.x, p.y), sp = rutFart(p, g, ci, sm) * morkFart(s, p) * vaderFart(s, ci, snoF, lera) * (fo ? fartI(s, fo, p.x, p.y) : 1); // i totalmörker går man långsammare (ljus.ts); på en färdig väg fortare, och annars ute i snön och leran långsammare (vaderFart i gang.ts, steg 16.3.23 och 16.3.52); kälken på barmark (fordon.ts)
     if (gangVakt.lyss) gangVakt.lyss(s, p, fart * sp, morkFart(s, p) < 1); // vakten i testerna (steg 9.2.101)
     const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy), can = budget * sp;
     wear(g, ci, MARK.nott * STEG.markNot * Math.min(d, can));
-    { const f = vagSparar(s, g, ci, snoF, lera); if (f < 1) nyttaLagg(s, ci, Math.min(d, can) / (fart * sp) * (g.vag?.[ci] ? 1 / f - 1 : 1 - f)); } // tiden en väg sparar här (vägnyttans minne, steg 16.3.24)
+    { const f = vagSparar(s, g, ci, snoF, lera); if (f > 0) nyttaLagg(s, ci, Math.min(d, can) / (fart * sp) * f); } // tiden en väg sparar här, också i torrt väder (vägnyttans minne, steg 16.3.24 och 16.3.52)
     if (d > can) { p.x += dx / d * can; p.y += dy / d * can; if (fo) dragdjurBredvid(p, fo); if (tk.act === 'resa') ridBredvid(s, p); return { used: left, framme: false }; } // tiden räckte inte hela vägen; dragdjuret går bredvid (steg 10.10.3)
     p.x = wx; p.y = wy; budget -= d / sp; if (fo) dragdjurBredvid(p, fo); if (tk.act === 'resa') ridBredvid(s, p); // ryttaren sitter på hästen ut ur byn (steg 11.11.4)
     if (sist) { tk.path = undefined; tk.pk = undefined; spara(s, p, klocka()); return { used: left - budget / fart, framme: true }; }
