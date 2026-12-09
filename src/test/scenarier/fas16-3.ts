@@ -2517,3 +2517,20 @@ SCENARIER.uppdragvantat = {
     ];
   },
 };
+
+SCENARIER.remsor = {
+  text: 'Steg 16.3.40: remsorna får sitt förrådsmål när någon kan kniven, inte när någon kommit en bit på väg mot den. Med kniven på 0,3 hos alla och ingen som kan den är remsans mål 0; när en kan kniven vill byn ha en remsa per invånare, och förrådet räknar då med dem',
+  kor: () => {
+    const s = SIM.cloneState(testBy(3)), folk = living(s);
+    const st = SIM.styreAv(s); if (st.pabud) st.pabud.lager_remsa = 0; // inget påbud om lagret: målet är remsans eget
+    s.projektSaknar = undefined;
+    for (const p of folk) (p.tek ??= {}).kniv = 0.3;
+    const pa = SIM.MATERIALMAL.remsa.min(s), bPa = SIM.materialBuffert(s, 'remsa'), nKan = folk.filter(p => SIM.knows(p, 'kniv')).length;
+    folk[0].tek!.kniv = 1;
+    const kan = SIM.MATERIALMAL.remsa.min(s), bKan = SIM.materialBuffert(s, 'remsa');
+    return [
+      [`ingen kan kniven, alla har kommit 0,3 på väg: remsans mål ${pa} (förrådet vill ha ${bPa}; ${nKan} kan kniven)`, pa === 0 && bPa === 0 && nKan === 0],
+      [`när en kan kniven vill byn ha en remsa per invånare: ${kan} av ${folk.length} (förrådet vill ha ${bKan})`, kan === folk.length && bKan >= folk.length],
+    ];
+  },
+};

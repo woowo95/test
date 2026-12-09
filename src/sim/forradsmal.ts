@@ -214,7 +214,7 @@ export const MATERIALMAL = {
   // och det de byggda blästerugnarna tar i en bränning (kolKrok.branning, brann.ts)
   kol: { min: s => kolKrok.eldar(s) + kolKrok.branning(s) },
   mossa: { min: s => harMyr(s) ? living(s).length : 0 }, // förbanden: en mossa per invånare där den går att få (steg 12.1.6)
-  remsa: { min: s => living(s).some(p => !!p.tek?.kniv) ? living(s).length : 0 }, // förbanden: en remsa per invånare när någon kan skära dem (steg 16.1.71)
+  remsa: { min: s => living(s).some(p => knows(p, 'kniv')) ? living(s).length : 0 }, // förbanden: en remsa per invånare när någon kan kniven och kan skära dem (steg 16.1.71, 16.3.40), inte när någon bara kommit en bit på väg mot den
   // det som görs för att förbrukas (salvan, tjäran, limmet, tvålen och dryckerna) har en buffert efter förbrukningen, och en att börja med
   salva: { min: () => 1, buffert: true }, tjara: { min: () => 1, buffert: true }, benlim: { min: () => 1, buffert: true }, tval: { min: () => 1, buffert: true },
   vin: { min: () => 1, buffert: true }, ol: { min: () => 1, buffert: true }, svagdricka: { min: () => 1, buffert: true }, cider: { min: () => 1, buffert: true }, mjod: { min: () => 1, buffert: true }, sprit: { min: () => 2, buffert: true }, buljong: { min: () => 1, buffert: true }, // dryckerna (brygg.ts): det som dricks räknas i taVatska
