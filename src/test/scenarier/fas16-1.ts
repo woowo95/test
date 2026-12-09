@@ -2207,14 +2207,16 @@ SCENARIER.utlager = {
     SIM.put(s, 'rovfron', SIM.rutaOf('rovfron') * 4);
     const fore = SIM.zonesOf(s).length, ny = SIM.lagerNy(s), ut = SIM.zonesOf(s).find(z => z.slag === 'utlager');
     const m = SIM.omrade(s).mitt, avst = ut ? Math.hypot(ut.x + ut.w / 2 - m.x - 0.5, ut.y + ut.h / 2 - m.y - 0.5) : 0;
-    // två rutor nära mitten blir lediga (bären äts): det nya byn samlar får plats där, och fröna bärs ändå till utlagret
-    let tomma = 0; for (const a of SIM.stacksOf(s)) if (tomma < 2 && a.k === 'bar' && SIM.zoneAt(s, a.x, a.y) === 0) { a.n = 0; tomma++; }
+    // fyra rutor nära mitten blir lediga (bären äts): det nya byn samlar (maten, och tändmaterialet till elden som hämtas lika ofta)
+    // får plats där, och fröna bärs ändå till utlagret
+    let tomma = 0; for (const a of SIM.stacksOf(s)) if (tomma < 4 && a.k === 'bar' && SIM.zoneAt(s, a.x, a.y) === 0) { a.n = 0; tomma++; }
     SIM.tidy(s);
     // ett par timmar: fröna bärs till utlagret
     const iUt = (a: { x: number; y: number }) => SIM.zonesOf(s).some(z => z.slag === 'utlager' && SIM.inZone(z, a.x, a.y)); // utlagret eller ett till som byn gjort
     let h = 0;
     const fron = () => SIM.stacksOf(s).filter(a => a.k === 'rovfron' && a.n > 0);
     while (h < 24 && !(fron().length && fron().every(iUt))) { anvand(); kor(s, 1); h++; }
+    anvand(); // förbrukningen som provet utgår från (byn räknar om den medan den går)
     // ny mat läggs nära mitten, inte i utlagret, när det finns plats där
     const bar = SIM.stacksOf(s).filter(a => a.k === 'bar' && a.n > 0);
     const nara: SIM.Zone = { ...SIM.zonesOf(s)[0], slag: undefined, prio: 0 }; // ett lager nära mitten med samma prioritet som utlagret
