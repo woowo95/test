@@ -1973,32 +1973,45 @@ SCENARIER.lagersort = {
 
 // steg 16.1.169: ordningen i lagret. Lika saker står i grupper, och det som hämtas oftast ligger närmast byns mitt
 SCENARIER.lagerordning = {
-  text: 'Steg 16.1.169: en tom lagerplats på 6 × 5 rutor fylls med fyra slag i blandad ordning. Varje hög som inte är ensam av sitt slag har en granne av samma slag, och det slag som förbrukas mest ligger närmast mitten',
+  text: 'Steg 16.1.169 och 16.3.51: en tom lagerplats på 6 × 5 rutor fylls med fyra slag i blandad ordning. Varje hög som inte är ensam av sitt slag har en granne av samma slag, och det slag som förbrukas mest ligger närmast mitten. Två slag med olika stora högar (flinta, 20 på en ruta, och virke, 2) kommer i samma ordning inne i lagret som när lagret väljs (oftaHamtas, per hög)',
   kor: () => {
-    const s = SIM.createState(1, START);
-    // en tom lagerplats på 6 × 5 rutor där marken går att använda, nära den första
-    const fri = (x: number, y: number) => { for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(s, x + i, y + j, true) || SIM.stationAt(s, x + i, y + j)) return false; return true; };
-    const at = iRing(SIM.omrade(s).mitt, 8, 24, 24, (x, y) => fri(x, y) && { x, y }); // vid sidan av byns mitt, som en lagerplats som läggs till
-    if (!at) return [['en fri plats på 6 × 5 rutor', false]];
-    s.lagren = [{ x: at.x, y: at.y, w: 6, h: 5, prio: 1 }];
-    s.stackar = []; s.ting = SIM.tingOf(s).filter(t => !((t.x ?? -1) >= at.x && (t.x ?? -1) < at.x + 6 && (t.y ?? -1) >= at.y && (t.y ?? -1) < at.y + 5));
-    SIM.touch(s);
-    s.forbruk = { sten: 10, lera: 5, flinta: 2, virke: 1 };
-    const STACK: Record<string, number> = { sten: 10, lera: 10, flinta: 20, virke: 2 };
+    // en by med en tom lagerplats på 6 × 5 rutor vid sidan av byns mitt, förbrukningen f och högarna i ordningen ks. Medelavståndet för
+    // varje slag till den ruta i lagret som är närmast byns mitt
+    const fyll = (f: Record<string, number>, STACK: Record<string, number>, ks: string[]) => {
+      const s = SIM.createState(1, START);
+      const fri = (x: number, y: number) => { for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) if (!SIM.inMap(x + i, y + j) || !SIM.usable(s, x + i, y + j, true) || SIM.stationAt(s, x + i, y + j)) return false; return true; };
+      const at = iRing(SIM.omrade(s).mitt, 8, 24, 24, (x, y) => fri(x, y) && { x, y }); // vid sidan av byns mitt, som en lagerplats som läggs till
+      if (!at) return undefined;
+      s.lagren = [{ x: at.x, y: at.y, w: 6, h: 5, prio: 1 }];
+      s.stackar = []; s.ting = SIM.tingOf(s).filter(t => !((t.x ?? -1) >= at.x && (t.x ?? -1) < at.x + 6 && (t.y ?? -1) >= at.y && (t.y ?? -1) < at.y + 5));
+      SIM.touch(s);
+      s.forbruk = { ...f };
+      for (const k of ks) SIM.put(s, k, STACK[k]);
+      const ps = SIM.pilesOf(s).filter(p => p.zone === 0), m = SIM.omrade(s).mitt; // byns mitt med den nya lagerplatsen
+      let mx = at.x, my = at.y, md = Infinity;
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) { const d = Math.hypot(at.x + i - m.x, at.y + j - m.y); if (d < md) { md = d; mx = at.x + i; my = at.y + j; } }
+      const avst = (k: string) => { const q = ps.filter(p => p.k === k); return q.reduce((a, p) => a + Math.hypot(p.x - mx, p.y - my), 0) / Math.max(1, q.length); };
+      return { s, at, ps, avst };
+    };
     const ordning = ['lera', 'virke', 'sten', 'flinta', 'sten', 'virke', 'lera', 'flinta', 'sten', 'lera', 'virke', 'flinta', 'sten', 'lera', 'virke', 'flinta', 'sten', 'virke'];
-    for (const k of ordning) SIM.put(s, k, STACK[k]);
-    const ps = SIM.pilesOf(s).filter(p => p.zone === 0), m = SIM.omrade(s).mitt; // byns mitt med den nya lagerplatsen
+    const a = fyll({ sten: 10, lera: 5, flinta: 2, virke: 1 }, { sten: 10, lera: 10, flinta: 20, virke: 2 }, ordning);
+    if (!a) return [['en fri plats på 6 × 5 rutor', false]];
+    const { ps, at, avst } = a;
     const grannar = (p: SIM.Pile) => ps.some(q => q !== p && q.k === p.k && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) === 1); // grannrutan, också på snedden
     const ensamma = ps.filter(p => ps.filter(q => q.k === p.k).length > 1 && !grannar(p));
-    // rutan i lagret närmast byns mitt, och medelavståndet dit för varje slag
-    let mx = at.x, my = at.y, md = Infinity;
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) { const d = Math.hypot(at.x + i - m.x, at.y + j - m.y); if (d < md) { md = d; mx = at.x + i; my = at.y + j; } }
-    const avst = (k: string) => { const q = ps.filter(p => p.k === k); return q.reduce((a, p) => a + Math.hypot(p.x - mx, p.y - my), 0) / Math.max(1, q.length); };
     const rad = ['sten', 'lera', 'flinta', 'virke'].map(k => `${k} ${avst(k).toFixed(1)}`).join(', ');
+    // steg 16.3.51: flintan tas mer av i hela saker (10 mot 2) men virket i högar (2 / 2 = 1 hög mot 10 / 20 = en halv). Valet av lager
+    // (oftaHamtas, som zonVarde läser) säger att virket hämtas oftare, och då ligger virket närmare mitten också inne i lagret
+    const b = fyll({ flinta: 10, virke: 2 }, { flinta: 20, virke: 2 }, ['flinta', 'virke', 'flinta', 'virke', 'flinta', 'virke', 'flinta', 'virke']);
+    if (!b) return [['en fri plats på 6 × 5 rutor', false]];
+    const ov = SIM.oftaHamtas(b.s, 'virke'), of = SIM.oftaHamtas(b.s, 'flinta');
     return [
       [`alla ${ordning.length} högar ligger i lagerplatsen (${ps.length})`, ps.length === ordning.length],
       [`varje hög som inte är ensam av sitt slag har en granne av samma slag (${ensamma.length} utan: ${ensamma.map(p => `${p.k} ${p.x - at.x},${p.y - at.y}`).join(', ')})`, ensamma.length === 0],
       [`stenen, som förbrukas mest, ligger närmast mitten (medelavstånd ${rad})`, ['lera', 'flinta', 'virke'].every(k => avst('sten') < avst(k))],
+      [`valet av lager räknar virket som oftare hämtat än flintan (oftaHamtas ${ov.toFixed(2)} mot ${of.toFixed(2)})`, ov > of],
+      [`alla 8 högar av flinta och virke ligger i lagerplatsen (${b.ps.length})`, b.ps.length === 8],
+      [`inne i lagret ligger virket också närmare mitten än flintan (medelavstånd virke ${b.avst('virke').toFixed(1)}, flinta ${b.avst('flinta').toFixed(1)})`, b.avst('virke') < b.avst('flinta')],
     ];
   },
 };

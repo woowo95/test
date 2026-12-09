@@ -774,15 +774,14 @@ function hemSpot(s: State, k: string, ag: Del, n: number, occ: Occ) {
 }
 const GRANNAR8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const; // grannrutorna, också på snedden
 // ordningen i lagret (steg 16.1.169, Sorteringen i förrådet: Ordningen): poängen för en tom ruta i lagerplatsen z åt en ny hög av
-// slaget k. Lika saker står i grupper (grannrutor med samma slag och samma mapp i SAKER), och det som hämtas oftast (förbrukningen
-// i forradsmal.ts, delad med den största bland slagen som lagret tar emot) ligger närmast den ruta i lagret som är närmast byns mitt
+// slaget k. Lika saker står i grupper (grannrutor med samma slag och samma mapp i SAKER), och det som hämtas oftast (oftaHamtas, samma
+// mått som när lagret väljs: per hög, mot alla slag) ligger närmast den ruta i lagret som är närmast byns mitt
 function ordning(s: State, z: Zone, k: string, occ: ReturnType<typeof occupancy>) {
-  const m = omrade(s).mitt, mapp = SAKER[k]?.mapp, f = s.forbruk ?? {};
-  let mx = 0, my = 0, md = Infinity, fMax = 0;
+  const m = omrade(s).mitt, mapp = SAKER[k]?.mapp;
+  let mx = 0, my = 0, md = Infinity;
   for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) { const d = Math.hypot(x - m.x, y - m.y); if (d < md) { md = d; mx = x; my = y; } }
-  for (const q in f) if (allows(z, q)) fMax = Math.max(fMax, f[q]); // slagen lagret tar emot
   // det som hämtas oftare än hälften så ofta som det vanligaste dras mot mitten, det som hämtas mer sällan läggs längre ut
-  const ofta = fMax > 0 ? 2 * (f[k] ?? 0) / fMax - 1 : 0;
+  const ofta = oftaHamtas(s, k);
   let forsta = true; // slagets första hög i lagret börjar en grupp där den har plats att växa (ordRum för varje ledig grannruta)
   for (let y = z.y; y < z.y + z.h && forsta; y++) for (let x = z.x; x < z.x + z.w; x++) if (occ.get(key(x, y))?.k === k) { forsta = false; break; }
   return (x: number, y: number) => {
