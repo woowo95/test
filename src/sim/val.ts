@@ -125,7 +125,7 @@ import { utbrottBorjar, utbrottNu } from './humor';
 import { smakDrag } from './rykten';
 import { PAB, byHotKrok, pabud, pabudBrott, pabudPoang, skams, torkAndelKrok } from './styre';
 import { efterAnfall } from './rovare';
-import { BONER, bonFonster, bonFritid, bonNod, bonVikt, ritualFonster, ritualVal, satFaror } from './kult';
+import { BONER, biktPlats, bonFonster, bonFritid, bonNod, bonVikt, ritualFonster, ritualVal, satFaror } from './kult';
 import { GRAV, avrustaVal, begravaVal, gravGava, gravbesokVal, gravvardVal } from './grav';
 import { budBrutet, budForbjuder, viltBikta, vilodagNu } from './kyrka';
 import { LAG, lagGaller } from './lagar';
@@ -1821,7 +1821,11 @@ export const FRITID: readonly FritidRad[] = [
     vikt: c => bonVikt(c.s, c.p),
     gor: c => {
       const { s, p, v } = c;
-      if (viltBikta(s, p)) { set(v, 'be', BONER.bikt.text()); v.tool = 'bikt'; v.dur = BONER.bikt.min * MIN; return true; } // bikten (steg 8.6.9)
+      if (viltBikta(s, p)) { // bikten (steg 8.6.9) hos prästen eller där bönen bes, i byn och i ljuset (steg 16.3.34)
+        const sp = biktPlats(s, p);
+        if (!sp || !ljust(c, sp)) return false;
+        set(v, 'be', BONER.bikt.text()); v.tool = 'bikt'; v.spot = sp; v.dur = BONER.bikt.min * MIN; return true;
+      }
       const b = bonFritid(s, p);
       if (!b || !ljust(c, b.spot ?? p)) return false; // på natten där det är ljust (steg 16.1.2)
       set(v, 'be', BONER[b.id].text(s, p, b.o)); v.tool = b.id; v.spot = b.spot ?? { x: p.x, y: p.y }; v.dur = BONER[b.id].min * MIN; return true;

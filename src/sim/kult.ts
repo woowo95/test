@@ -19,6 +19,7 @@ import { myrOf } from './myr';
 import { VAPEN } from './strid';
 import { FOREST } from './vag';
 import { freeNear, roomAt } from './byggnad';
+import { iByn } from './omrade';
 import { eldPlats } from './karta';
 import { amountOf, bordanAv, iBordan, iRackhall, mayTake, ownsAmount, ownsId, put, use } from './lager';
 import { kyrkaId } from './egendom';
@@ -86,11 +87,22 @@ const BDEF: Record<BonId, BonDef> = BONER;
 // vikten på fritiden: den andlige ber ofta, den oandlige aldrig
 export const bonVikt = (s: State, p: Person) => p.tro === undefined ? 0 : andlighet(s, p) / 100 * KULT.ofta;
 const dygnNr = dagNr;
+// var bönen bes: vid den närmaste heliga platsen, annars vid elden (steg 10.3.10)
+const bonPlats = (s: State, tr: Tro, p: Person) => helig(s, tr, p) ?? vidElden(s);
+// var bikten görs (steg 16.3.34): hos prästen när hen är inne i byn, annars där bönen bes. Platsen är i byn som bönens,
+// också på natten, och ljuset där prövas som för bönen (FRITID i val.ts)
+export function biktPlats(s: State, p: Person): { x: number; y: number } | undefined {
+  const tr = troOf(s, p.tro);
+  if (!tr) return undefined;
+  const pr = prastOf(s, tr);
+  if (pr && pr !== p && iByn(s, pr.x, pr.y)) return freeNear(s, Math.floor(pr.x) + 1.5, Math.floor(pr.y) + 0.5); // bredvid prästen
+  return bonPlats(s, tr, p);
+}
 // fritidens bön: en gång om dagen. Tacksägelsen går före; helst vid den heliga platsen
 export function bonFritid(s: State, p: Person): { id: BonId; o?: string; spot?: { x: number; y: number } } | undefined {
   const tr = troOf(s, p.tro);
   if (!tr) return undefined;
-  const spot = helig(s, tr, p) ?? vidElden(s); // vid den närmaste heliga platsen, annars vid elden (steg 10.3.10)
+  const spot = bonPlats(s, tr, p);
   if (p.tack) { const o = p.tack; p.tack = undefined; return { id: 'tack', o, spot }; }
   if (p.bonD === dygnNr(s.now)) return undefined;
   return { id: 'vardag', spot };
