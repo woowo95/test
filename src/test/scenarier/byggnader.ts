@@ -512,6 +512,8 @@ SCENARIER.bygg = {
     let omKlar = false, kronikaFore = 0, kronikaEfter = 0, gemFore = 0, gemEfter = 0;
     if (h?.klar) {
       const fardigt = () => (q.hist?.kronika ?? []).filter(k => k[2] === 'k_husKlar').length; // huset kan ha bytt namn med funktionen (steg 1.6.4)
+      // en utbyggnad som pågår (steg 7.2.5) görs klar först: huset är klart när alla bitar är byggda, och här prövas väggen som rasar
+      for (let k = 0; k < 3 && (h.ut || bitsOf(q).some(b => b.hus === h.id && b.b < 1)); k++) byggKlart(q, h);
       const vg = bitsOf(q).find(b => b.hus === h.id && b.k === 'vagg')!, by = living(q)[0];
       kronikaFore = fardigt(); gemFore = q.stat?.upp_byggdeHus ?? 0;
       vg.c = 1e-6; wearBuild(q, 1, ageIndex(q));
