@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { eldSkuggor } from './eldskugga';
-import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, leraPaMarken, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats } from '../sim';
+import { HIGH, angarOf, angRutor, myrOf, MORKER, eldRackvidd, sakerPaMarken, BJORK, BRAND, busksort, DAY, H, HOUR, STADIER, T, VAG, W, tradArt, valjArt, ageIndex, stadium, fireHeat, eldXY, eldarOf, groundOf, isCm, kalender, lightLevel, snoPaMarken, leraPaMarken, LJUSKALLOR, type Ljuspunkt, living, byId, rovarPlats, faltOf, faltRuta, rutorAv, type FaltSteg } from '../sim';
 import { s, ui } from './lage';
 import { posOf } from './manniskor';
 import { gaster } from './gaster';
@@ -10,7 +10,7 @@ import { stallNatt } from './natt';
 import { ljusIVyn } from './ljusvy';
 import { vaderMork } from './vaderbild';
 import { DJUPNATT } from '../palett';
-import { animMark, markytaLayer, ritaMark, stallMark } from './mark';
+import { animMark, FALT_GRAVD, FALT_ORJD, FALT_ROJD, markytaLayer, ritaMark, stallMark } from './mark';
 import { animBild } from './animation';
 import { fortsattTrad, type Lov, stallTrad, tradBild, tradSkuggor } from './trad';
 import { buskBild } from './buske';
@@ -53,8 +53,16 @@ function treeLevel(g: ReturnType<typeof groundOf>, i: number) {
   const st0 = stadium(g, i), st = st0 === 'planta' && busksort(g, i) ? null : st0; // en buske med en liten planta ritas som buske (steg 10.10.8)
   return st === null ? (busksort(g, i) ? 20 + (mognaBar(i) ? 1 : 0) : 0) : st === 'planta' || st === 'ungtrad' ? 1 + STAD[st] * 4 + Math.floor(g.trees[i] * 4) : 9 + STAD[st];
 }
+// fältens rutor i marken (steg 16.3.28): hur rutan ser ut i varje steg av fältet
+const FALT_MARK: Record<FaltSteg, number> = { roja: FALT_ORJD, bereda: FALT_ROJD, sa: FALT_GRAVD, vaxer: FALT_GRAVD, mogen: FALT_GRAVD };
+function faltMark() {
+  const r = new Uint8Array(W * H);
+  for (const f of faltOf(s)) { const R = rutorAv(f); for (let k = 0; k < f.n; k++) r[faltRuta(f, k)] = FALT_MARK[R[k].st]; }
+  return r;
+}
 function coverSig() {
   const g = groundOf(s); let h = 0;
+  for (const f of faltOf(s)) { const R = rutorAv(f); for (let k = 0; k < f.n; k++) h = (Math.imul(h, 31) + faltRuta(f, k) * 4 + FALT_MARK[R[k].st]) | 0; } // fältens steg (steg 16.3.28)
   for (let i = 0; i < g.cover.length; i++) h = (Math.imul(h, 31) + Math.floor((1 - g.cover[i]) * 16) * 16 + treeLevel(g, i)) | 0;
   for (const a of angarOf(s)) for (const i of angRutor(a)) h = (Math.imul(h, 31) + (g.cover[i] >= HIGH ? 1 : 0)) | 0; // ängens höga gräs (steg 13.7.4)
   return h;
@@ -91,7 +99,7 @@ export function drawTerrain(force = false, alla = force) {
     let svart: Map<number, number> | undefined;
     for (const [i, t] of s.aska ?? []) (svart ??= new Map()).set(i, Math.max(0, 0.75 * (1 - (s.now - t) / (BRAND.svart * DAY))));
     const ang = angRutorAv(); // slåtterängen ritas tätt med högt gräs (steg 13.7.4)
-    stallMark({ W, H, tiles: g.tiles, cover: g.cover, trees: g.trees, vatten: T.Vatten, sand: T.Sand, sten: T.Sten, lera: T.Lera, jord, ang: ang.r, hog: HIGH, myr: myrOf(s.seed), myrVatten: !!g.myrVatten }, mt, sno, is, `${s.seed}|${vat}|${ang.k}|${!!g.myrVatten}`, svart, lera);
+    stallMark({ W, H, tiles: g.tiles, cover: g.cover, trees: g.trees, vatten: T.Vatten, sand: T.Sand, sten: T.Sten, lera: T.Lera, jord, ang: ang.r, hog: HIGH, myr: myrOf(s.seed), myrVatten: !!g.myrVatten, falt: faltMark() }, mt, sno, is, `${s.seed}|${vat}|${ang.k}|${!!g.myrVatten}`, svart, lera);
     ritaTrad(g, sno, alla ? Infinity : TRAD_MS, synR);
   } else fortsattTrad(TRAD_MS);
   ritaMark(6, alla, syn);

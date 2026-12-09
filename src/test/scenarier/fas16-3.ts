@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.27, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.28, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -6,7 +6,9 @@ import { findPath } from '../../sim/vag';
 import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { medTro } from './kultur';
-import { SCENARIER, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
+import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
+import { FARGER } from '../../palett';
+import { SCENARIER, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -2255,6 +2257,69 @@ SCENARIER.faltrader = {
       [`fältet som växer får hela rader (${aFore} → ${a?.n ?? '-'} rutor, bredden ${a?.w})`, hel(a) && !!a && a.n > aFore],
       [`en rad med ett fält i vägen läggs inte till (${b?.n ?? '-'} rutor kvar)`, bVagen && b!.n === 8],
       [`det äldre fältet med en halv rad fyller den först (${cFore} → ${c?.n ?? '-'} rutor; de nya rutorna röjs)`, hel(c) && !!c && c.n >= 8 && c.r!.slice(cFore, c.n).every(r => r.st === 'roja') && c.r!.slice(0, cFore).every(r => r.st === 'vaxer')],
+    ];
+  },
+};
+
+SCENARIER.faltmark = {
+  text: 'Steg 16.3.28: fälten ritas i marken. På en karta med gräs ritas ett grävt, ett röjt och ett oröjt fält och ett fält där grävd och röjd jord möts. Den grävda jorden har mörka fåror som löper obrutna längs raderna över rutornas kanter, den röjda är ljusare och utan fåror, den oröjda är gräs som utan fält, kanten mot gräset är ojämn och mjuk över högst tre punkter, hörnen är rundade, en ren av nött gräs går runt fältet, och övergången mellan grävt och röjt är ojämn. Bara palettens färger',
+  kor: () => {
+    utanWebblasare();
+    const W = 24, H = 16, n = W * H, BP = BIT * 16, PW = W * 16;
+    const tiles = new Uint8Array(n).fill(SIM.T.Gras), cover = new Float32Array(n).fill(1), trees = new Float32Array(n);
+    const falt = new Uint8Array(n), satt = (x0: number, y0: number, x1: number, y1: number, v: number) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) falt[y * W + x] = v; };
+    satt(2, 2, 7, 4, FALT_GRAVD); // grävt
+    satt(12, 2, 17, 4, FALT_ROJD); // röjt
+    satt(2, 9, 7, 11, FALT_ORJD); // oröjt
+    satt(12, 9, 14, 11, FALT_GRAVD); satt(15, 9, 17, 11, FALT_ROJD); // grävt och röjt möts vid x = 15
+    const jord = (t: number) => t === SIM.T.Gras;
+    const bild = (medFalt: boolean) => {
+      stallMark({ W, H, tiles, cover, trees, vatten: SIM.T.Vatten, sand: SIM.T.Sand, sten: SIM.T.Sten, lera: SIM.T.Lera, jord, ...(medFalt ? { falt } : {}) }, { ny: 2, gammal: 2, frac: 1 }, 0, 0, medFalt ? 'falt' : 'utan', undefined);
+      const ut = new Int8Array(PW * H * 16), px = new Int8Array(BP * BP);
+      for (let by = 0; by * BIT < H; by++) for (let bx = 0; bx * BIT < W; bx++) {
+        rakna(bx * BP, by * BP, px);
+        for (let y = 0; y < BP; y++) for (let x = 0; x < BP; x++) { const X = bx * BP + x, Y = by * BP + y; if (X < PW && Y < H * 16) ut[Y * PW + X] = px[y * BP + x]; }
+      }
+      return ut;
+    };
+    const med = bild(true), utan = bild(false), P = (x: number, y: number) => med[y * PW + x];
+    const JORD = 4, OLIV = 16;
+    const morkJord = (c: number) => c === JORD;
+    // fårorna: varje rad y med y % 4 = 2 inne i det grävda fältet är mörk jord hela vägen, också över rutornas kanter
+    const faror: boolean[] = [];
+    for (let y = 2 * 16 + 6; y < 5 * 16 - 4; y++) if ((y & 3) === 2) { let hel = true; for (let x = 2 * 16 + 4; x < 8 * 16 - 4; x++) if (!morkJord(P(x, y))) hel = false; faror.push(hel); }
+    const mellan = (() => { let m = 0, t = 0; for (let y = 2 * 16 + 6; y < 5 * 16 - 4; y++) if ((y & 3) !== 2) for (let x = 2 * 16 + 4; x < 8 * 16 - 4; x++) { t++; if (morkJord(P(x, y))) m++; } return m / t; })();
+    // den röjda jorden: ingen rad helt mörk, och ljusare än den grävda (tonen 0–3 i jordens ramp)
+    const ton = (x0: number, y0: number, x1: number, y1: number) => { let s = 0, k = 0, rad = 0; for (let y = y0; y < y1; y++) { let hel = true; for (let x = x0; x < x1; x++) { const c = P(x, y); if (!morkJord(c)) hel = false; if (c >= JORD && c < JORD + 4) { s += c - JORD; k++; } } if (hel) rad++; } return { t: s / Math.max(1, k), andel: k / ((x1 - x0) * (y1 - y0)), rad }; };
+    const grav = ton(2 * 16 + 4, 2 * 16 + 6, 8 * 16 - 4, 5 * 16 - 4), rojd = ton(12 * 16 + 4, 2 * 16 + 6, 18 * 16 - 4, 5 * 16 - 4);
+    // den oröjda rutan: gräs som utan fält (inne i fältet, utan kanten)
+    let olika = 0; for (let y = 9 * 16 + 6; y < 12 * 16 - 6; y++) for (let x = 2 * 16 + 6; x < 8 * 16 - 6; x++) if (med[y * PW + x] !== utan[y * PW + x]) olika++;
+    // kanten mot gräset: den första jordpunkten från vänster på varje rad längs det röjda fältets vänstra kant
+    const forsta: number[] = [];
+    for (let y = 2 * 16 + 8; y < 5 * 16 - 8; y++) { let x = 12 * 16 - 8; while (x < 12 * 16 + 8 && !(P(x, y) >= JORD && P(x, y) < JORD + 4)) x++; forsta.push(x); }
+    const kMin = Math.min(...forsta), kMax = Math.max(...forsta);
+    // hörnet: punkterna i det yttersta hörnet av rutan är gräs, medan kanten mitt på är jord
+    const isJord = (x: number, y: number) => P(x, y) >= JORD && P(x, y) < JORD + 4;
+    let horn = 0; for (let y = 2 * 16; y < 2 * 16 + 3; y++) for (let x = 12 * 16; x < 12 * 16 + 3; x++) if (isJord(x, y)) horn++;
+    let mittKant = 0; for (let y = 3 * 16 + 4; y < 3 * 16 + 12; y++) for (let x = 12 * 16 + 2; x < 12 * 16 + 4; x++) if (isJord(x, y)) mittKant++;
+    // renen: punkterna en till två punkter utanför kanten är oftare nött gräs (oliv 1) än gräset långt bort
+    const andelNott = (x0: number, x1: number, y0: number, y1: number) => { let k = 0, t = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { t++; if (P(x, y) === OLIV + 1) k++; } return k / t; };
+    const ren = andelNott(12 * 16 - 4, 12 * 16 - 1, 3 * 16, 4 * 16), langtBort = andelNott(20 * 16, 23 * 16, 3 * 16, 4 * 16);
+    // övergången mellan grävt och röjt: var fåran slutar på varje fåra varierar
+    const slut: number[] = [];
+    for (let y = 9 * 16 + 6; y < 12 * 16 - 4; y++) if ((y & 3) === 2) { let x = 12 * 16 + 4; while (x < 18 * 16 && morkJord(P(x + 1, y))) x++; slut.push(x); }
+    const sMin = Math.min(...slut), sMax = Math.max(...slut);
+    const iPalett = [...med].every(c => c >= 0 && c < FARGER.length);
+    return [
+      [`fårorna löper obrutna över hela det grävda fältet (${faror.filter(f => f).length} av ${faror.length} rader)`, faror.length >= 8 && faror.every(f => f)],
+      [`mellan fårorna är jorden inte fåra (${(mellan * 100).toFixed(0)} % mörkast)`, mellan < 0.1],
+      [`den röjda jorden är ljusare (ton ${rojd.t.toFixed(2)} mot ${grav.t.toFixed(2)}) och utan fåror (${rojd.rad} hela mörka rader)`, rojd.andel > 0.9 && rojd.rad === 0 && rojd.t > grav.t + 0.5],
+      [`den oröjda rutan är gräs som utan fält (${olika} punkter skiljer)`, olika === 0],
+      [`kanten mot gräset är ojämn och mjuk (första jordpunkten ${kMin - 12 * 16}..${kMax - 12 * 16} punkter från rutans kant)`, kMax > kMin && kMin >= 12 * 16 - 3 && kMax <= 12 * 16 + 3],
+      [`hörnet är rundat (${horn} av 9 punkter i hörnet är jord, ${mittKant} av 16 mitt på kanten)`, horn <= 2 && mittKant >= 12],
+      [`en ren av nött gräs går runt fältet (${(ren * 100).toFixed(0)} % nött gräs mot ${(langtBort * 100).toFixed(0)} % långt bort)`, ren > 0.4 && ren > langtBort * 3],
+      [`grävd och röjd jord går över ojämnt (fårorna slutar ${sMin - 15 * 16}..${sMax - 15 * 16} punkter från rutornas gräns)`, sMax > sMin && sMin >= 15 * 16 - 4 && sMax <= 15 * 16 + 4],
+      ['bara palettens färger', iPalett],
     ];
   },
 };

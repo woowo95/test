@@ -143,11 +143,7 @@ function drawFalt() {
       const r = R[k], lin = r.g === 'lin', liten = r.st === 'vaxer' && (r.v ?? 0) < 0.5; // linet har egna bilder för fältet (steg 7.7.8)
       const trad = r.g === 'appeltrad' && KARTBILDER.appeltrad && (r.st === 'mogen' || (r.st === 'vaxer' && !liten)); // äppelträdet (Björns val, steg 11.14.1) när det vuxit till
       const bild = trad ? 'appeltrad' : r.st === 'mogen' && r.g ? (lin ? 'lin_mogen' : r.g === 'jordgubbar' ? 'jordgubbsruta' : GRODOR[r.g].sak) : r.st === 'vaxer' ? (lin ? ((r.v ?? 0) < 0.5 ? 'lin_ung' : 'lin_bla') : 'grodd') : undefined;
-      const i = faltRuta(f, k), X = (i % W) * TS, Y = Math.floor(i / W) * TS;
-      const rojd = r.st !== 'roja', grav = r.st !== 'roja' && r.st !== 'bereda';
-      if (!rojd) structG.lineStyle(1, 0x5e3c24).drawRect(X + 0.5, Y + 0.5, TS - 1, TS - 1).lineStyle(0);
-      else structG.beginFill(grav ? 0x5e3c24 : 0x7d5b40).drawRect(X, Y, TS, TS).endFill();
-      if (grav) for (let r = 0; r < 4; r++) structG.lineStyle(1, 0x3f2415).moveTo(X + 1, Y + 2.5 + r * 4).lineTo(X + TS - 1, Y + 2.5 + r * 4).lineStyle(0);
+      const i = faltRuta(f, k), X = (i % W) * TS, Y = Math.floor(i / W) * TS; // jorden ritas i marken (steg 16.3.28, ui/mark.ts)
       if ((r.st === 'vaxer' || r.st === 'mogen') && r.g && (GRODOR[r.g] as { drag?: number }).drag && pollinerad(s, i)) pileIcons.add('bisymbol', X + TS - iconCanvas('bisymbol').width, Y, 1); // bina når rutan (steg 10.10.25; Björns val, steg 11.14.1)
       if (bild && grodaPa(f, k)) { const kb = liten ? (bild === 'grodd' ? 'grodd_liten' : bild) : kartbild(bild) || bild, b = iconCanvas(kb).width, bh = iconCanvas(kb).height; pileIcons.add(kb, Math.round(X + (TS - b) / 2), Math.round(Y + (TS - bh) / 2), 1); }
     }

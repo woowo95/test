@@ -1,5 +1,5 @@
 // Marken i pixlar (steg 5.1.3.1, "Bildstil" under Gränssnitt i designdokumentet): gräset, vattnet, stranden, stigarna,
-// stenen, leran, askan och snön ritas punkt för punkt, 16 punkter per ruta, efter bildstilens godkända ritningar
+// stenen, leran, askan, snön och fälten (steg 16.3.28) ritas punkt för punkt, 16 punkter per ruta, efter bildstilens godkända ritningar
 // (bildstil/mark.js, steg 5.2.4.5: gräset version 1 som referens, vattnet och stranden version 1, stigarna och snön renare).
 // Marken ritas inte som rutor som upprepas: varje punkt räknas ur sin plats på kartan, och kanterna mellan vatten, strand,
 // stig och skog räknas ur mjuka fält mellan rutornas mitt (avståndet till vattnet, hur nött rutan är) med en långsam våg,
@@ -39,12 +39,17 @@ export interface MarkIn {
   vatten: number; sand: number; sten: number; lera: number; jord: (t: number) => boolean;
   ang?: Uint8Array; hog?: number; // slåtterängens rutor (1) och gränsen för högt gräs (steg 13.7.4)
   myr?: Uint8Array; myrVatten?: boolean; // myrens rutor och om den står under vatten efter regn (steg 13.7.5)
+  // fältens rutor (steg 16.3.28): FALT_ORJD, FALT_ROJD eller FALT_GRAVD efter rutans steg, 0 utanför fälten. Raderna löper
+  // alltid längs x (rutaXY i sim/odling.ts), så fårorna är vågräta
+  falt?: Uint8Array;
 }
+export const FALT_ORJD = 1, FALT_ROJD = 2, FALT_GRAVD = 3;
 // tid: 0 istid, 1 vår, 2 sommar, 3 höst, för punkten som räknas nu (steg 5.1.13: under det första dygnet av en ny
 // tidsålder har en del av marken ny tid och resten den förra, fläck för fläck, frac = hur mycket som bytt); sno = hur mycket
 // snö som ligger (0–1, vädret); is: 0 öppet vatten, 1 tunn is, 2 tjock is
 export interface MarkTid { ny: number; gammal: number; frac: number }
 let IN: MarkIn, W = 0, H = 0, tid = 2, is = 0, MT: MarkTid = { ny: 2, gammal: 2, frac: 1 }, SNO = 0, STIGLERA = 0;
+let FA = new Float32Array(0), FS = new Float32Array(0), FG = new Float32Array(0);
 let SD = new Float32Array(0), FD = new Float32Array(0), NOTT = new Float32Array(0), TRAD = new Uint8Array(0), ASKA = new Float32Array(0);
 const SDMAX = 3;
 // avståndet i rutor till kanten av det inne() säger, med tecken: över 0 inne, under 0 ute (högst SDMAX)
@@ -74,6 +79,12 @@ function avstand(inne: (i: number) => boolean) {
 // avståndet till vattnet (över 0 i vattnet) och till skogen (över 0 inne i skogen)
 const raknaSD = () => { SD = avstand(i => IN.tiles[i] === IN.vatten); };
 const raknaFD = () => { FD = avstand(i => TRAD[i] === 1); };
+// avståndet till kanten av fälten (FA), av jorden som är röjd (FS) och av den som är grävd (FG), över 0 innanför
+function raknaFalt() {
+  const f = IN.falt;
+  if (!f || !f.some(v => v > 0)) { FA = FS = FG = new Float32Array(0); return; }
+  FA = avstand(i => f[i] >= FALT_ORJD); FS = avstand(i => f[i] >= FALT_ROJD); FG = avstand(i => f[i] >= FALT_GRAVD);
+}
 // skogskanten i punkter: över 0 inne i skogen, lite ojämn
 const kantE = (x: number, y: number) => bil(FD, x, y) * 16 + (vn(x, y, 7, 590) - 0.5) * 8;
 // ett fält mellan rutornas mitt, för punkten x, y i världen
@@ -114,6 +125,28 @@ function myrPunkt(x: number, y: number, r: number) {
   if (flack(x, y, 5, 734, 0.62)) return r < 0.3 ? SENAP + 1 : r < 0.7 ? OLIV + 3 : OLIV + 2; // tuvorna med blekt gräs
   return flack(x, y, 14, 735, 0.62) ? (r < 0.15 ? JORD + 1 : OLIV) : r < 0.1 ? JORD + 2 : OLIV + 1; // mossan och torven
 }
+// ---------- fälten (steg 16.3.28) ----------
+// Fältet ritas i marken, inte som rutor: kanterna räknas ur avståndet till fältets kant mellan rutornas mitt (bil), så att
+// hörnen blir rundade, med brus (vn) och rastrering (bayer) över två till tre punkter. Den grävda jorden har mörka fåror var
+// fjärde punkt som löper obrutna längs raderna över hela fältet, den röjda är ljusare och utan fåror, och den oröjda rutan är
+// gräs. Runt fältet går en ren av nött gräs, en eller två punkter bred. Mellan rutor i olika steg går jorden över på samma sätt
+const FKANT = 2.6, FREN = 1.8; // kanten är mjuk över så många punkter, och renen så bred (punkter)
+const faltKant = (F: Float32Array, x: number, y: number, s: number) => bil(F, x, y) * 16 + (vn(x, y, 6, s) - 0.5) * 2.4 + (vn(x, y, 2, s + 1) - 0.5) * 0.8;
+const inom = (e: number, x: number, y: number) => bayer(x, y) < Math.min(1, Math.max(0, e / FKANT + 0.5));
+function faltPunkt(x: number, y: number, vinter: boolean, r: number): number {
+  if (!FA.length || bil(FA, x, y) < -0.4) return -1;
+  const ea = faltKant(FA, x, y, 611);
+  if (!inom(ea, x, y)) return !vinter && ea > -FKANT / 2 - FREN - (vn(x, y, 4, 615) < 0.5 ? 0 : 1) ? (r < 0.06 ? JORD + 2 : OLIV + 1) : -1; // renen av nött gräs
+  if (!inom(faltKant(FS, x, y, 612), x, y)) return -1; // den oröjda rutan: gräs
+  const fara = (y & 3) === 2;
+  if (inom(faltKant(FG, x, y, 613), x, y)) { // den grävda jorden: fåran, kammen ovanför den och jorden mellan
+    if (vinter) return fara ? BEN + 1 : BEN + 2;
+    return fara ? JORD : (y & 3) === 1 ? JORD + 2 : r < 0.05 ? JORD + 2 : JORD + 1;
+  }
+  if (vinter) return BEN + 2;
+  return r < 0.07 ? JORD + 3 : r > 0.95 ? JORD + 1 : JORD + 2; // den röjda jorden: ljusare, utan fåror
+}
+
 // ---------- en punkt ----------
 // sorten av punkten, så att tuvorna och vassen bara hamnar på gräs och i strandkanten
 const GRAS = 1, VASS = 2, KANT = 3, ANNAT = 0;
@@ -153,6 +186,7 @@ function punkt(x: number, y: number): number {
     if (vinter) c = BEN + 1;
     else { const sten = vn(x, y, 3, 548); c = sten > 0.62 ? (sten > 0.72 ? SKIFFER + 3 : SKIFFER + 2) : r < 0.3 ? JORD + 2 : r < 0.85 ? SENAP : JORD + 3; }
   } else if (sd > -0.75 && hash(x, y, 549) < 0.5 && !vinter) c = SENAP;
+  else if (IN.jord(IN.tiles[tileXY(x, y)]) && (c = faltPunkt(x, y, vinter, r)) >= 0) { /* fältet (steg 16.3.28) */ }
   else if (IN.jord(t) || t === IN.lera) {
     const nb = bil(NOTT, x, y), p = nb > 0.04 ? nb + (vn(x, y, 10, 561) - 0.5) * 0.3 : 0;
     if (vinter) { // snön: drivor med skugga på läsidan, stigen trampad
@@ -353,7 +387,7 @@ let nyckel = '';
 let sig = new Int32Array(0);
 const smutsiga = new Set<number>();
 // en rutas utseende i ett tal: sorten, hur nött, om det står träd och hur svart efter en brand
-const rutSig = (i: number, a: number) => IN.tiles[i] | Math.min(15, Math.floor((1 - IN.cover[i]) * 16)) << 4 | (IN.trees[i] >= 0.5 ? 1 : 0) << 8 | Math.min(15, Math.ceil(a * 15)) << 9 | (IN.ang?.[i] && IN.cover[i] >= (IN.hog ?? 1) ? 1 : 0) << 13; // och ängens höga gräs (steg 13.7.4)
+const rutSig = (i: number, a: number) => IN.tiles[i] | Math.min(15, Math.floor((1 - IN.cover[i]) * 16)) << 4 | (IN.trees[i] >= 0.5 ? 1 : 0) << 8 | Math.min(15, Math.ceil(a * 15)) << 9 | (IN.ang?.[i] && IN.cover[i] >= (IN.hog ?? 1) ? 1 : 0) << 13 | (IN.falt?.[i] ?? 0) << 14; // och ängens höga gräs (steg 13.7.4) och fältets steg (steg 16.3.28)
 // in: kartan nu; mt: tidsåldern och övergången; sno: snön (0–1); lera: den leriga stigen i steg 0–3 (steg 16.3.23); glob: det som ändrar hela marken (byn, vattnet); aska:
 // rutan -> hur svart (0–1)
 export function stallMark(inp: MarkIn, mt: MarkTid, sno: number, nyIs: number, glob: string, aska: Map<number, number> | undefined, lera = 0) {
@@ -365,14 +399,15 @@ export function stallMark(inp: MarkIn, mt: MarkTid, sno: number, nyIs: number, g
     raknaSD(); animBort();
     NOTT = new Float32Array(W * H); TRAD = new Uint8Array(W * H); ASKA = new Float32Array(W * H); sig = new Int32Array(W * H);
     for (let i = 0; i < W * H; i++) uppdatera(i, aska?.get(i) ?? 0);
-    raknaFD();
+    raknaFD(); raknaFalt();
     for (let i = 0; i < bw * bh; i++) smutsiga.add(i);
     return;
   }
-  let skog = false;
+  let skog = false, falt = false;
   for (let i = 0; i < W * H; i++) {
     const a = aska?.get(i) ?? 0, ns = rutSig(i, a);
     if (ns === sig[i]) continue;
+    if ((ns ^ sig[i]) >> 14) falt = true; // ett fält har fått eller bytt steg på rutan
     const fore = TRAD[i];
     uppdatera(i, a);
     if (TRAD[i] !== fore) { // skogskanten flyttar sig: avståndet räknas om, och kanten syns upp till tre rutor bort
@@ -385,6 +420,7 @@ export function stallMark(inp: MarkIn, mt: MarkTid, sno: number, nyIs: number, g
     for (let y = Math.max(0, ty - 1); y <= Math.min(H - 1, ty + 2); y++) for (let x = Math.max(0, tx - 1); x <= Math.min(W - 1, tx + 1); x++) smutsiga.add(((y / BIT) | 0) * bw + ((x / BIT) | 0));
   }
   if (skog) raknaFD();
+  if (falt) raknaFalt();
 }
 function uppdatera(i: number, a: number) {
   sig[i] = rutSig(i, a);

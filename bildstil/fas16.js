@@ -621,3 +621,23 @@
     } },
   ] });
 })();
+
+// fas 16: fälten ritas i marken (steg 16.3.28). Marken är spelets egen (ui/mark.ts), skriven av bildstil/faltmark.ts till
+// faltmark.json: gräs, en stig, ett oröjt, ett röjt och ett grävt fält och ett fält där stegen möts, och ett hus av timmer
+// bredvid (enkelt ritat här, bara som sammanhang), i spelets storlek
+(() => {
+  const M = typeof FALTMARK === 'undefined' ? null : FALTMARK;
+  if (!M) return;
+  VAL.push({ id: 'f16_faltmark', namn: 'Fälten i marken', typ: 'janej', slag: [], vad: 'Steg 16.3.28: fälten ritas inte längre som bruna fyrkanter ovanpå gräset utan i marken, punkt för punkt som gräset och stigarna. Överst från vänster: ett fält som ska röjas (gräs med en kant), ett röjt fält (ljus jord utan fåror) och ett grävt fält (mörka fåror som löper obrutna längs raderna). Nederst ett fält där grävd, röjd och oröjd jord möts, stigen och ett hus. Kanten mot gräset är mjuk och ojämn, hörnen är rundade och en smal ren av nött gräs går runt fältet. Grödorna, staketet och fågelskrämman ritas ovanpå som förut. Säg ja om fälten får se ut så, eller nej med en kommentar.', versioner: [
+    { text: 'Fälten i sina tre steg, ett fält där stegen möts, stigen och ett hus, i spelets storlek.', w: M.w, h: M.h, rita: (B, P) => {
+      M.rader.forEach((rad, y) => [...rad].forEach((ch, x) => { const k = M.tecken.indexOf(ch); B.satt(x, y, P.i(M.ramper[k >> 2], k & 3)); }));
+      // huset: timmerväggar 3 × 2 rutor med en dörr, ovanpå marken till höger om stigen
+      const x0 = 11 * 16, y0 = 5 * 16, w = 3 * 16, h = 2 * 16 + 8;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const kant = x < 2 || x >= w - 2 || y < 2 || y >= h - 2, fog = y % 4 === 3;
+        B.satt(x0 + x, y0 + y, kant ? P.i('jord', 0) : fog ? P.i('jord', 1) : (x + (y >> 2) * 5) % 11 === 0 ? P.i('jord', 1) : P.i('jord', 2));
+      }
+      for (let y = h - 14; y < h; y++) for (let x = 20; x < 28; x++) B.satt(x0 + x, y0 + y, x === 20 || x === 27 ? P.i('kol', 1) : P.i('jord', 0));
+    } },
+  ] });
+})();
