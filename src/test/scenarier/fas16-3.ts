@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.26, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.27, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2194,6 +2194,67 @@ SCENARIER.djurvatten = {
       [`den går till stranden och dricker där efter ${(h / 60).toFixed(0)} minuter (${vid.toFixed(1)} rutor från närmaste strandruta)`, drack && vid < 1],
       [`törsten är borta (${(hund.torst ?? 0).toFixed(2)})`, drack && (hund.torst ?? 1) < 0.1 && SIM.tamdjurOf(s).includes(hund)],
       [`den går dit i steg, inte i ett hopp (${slag} slag, längst ${langst.toFixed(2)} rutor på ett slag)`, slag > 3 && langst < 1],
+    ];
+  },
+};
+
+SCENARIER.faltrader = {
+  text: 'Steg 16.3.27: fälten har bara hela rader. Ett nytt fält som röjs och ett färdigt fält får n delbart med bredden w, inte fler rutor än ägaren har frön och behov till; ett fält som växer får en hel rad i taget när hela raden är fri; en rad med ett annat fält i vägen på en av rutorna läggs inte till (inte heller rutorna före hindret); ett äldre fält med en halv sista rad fyller den först',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 9);
+    const g = SIM.grodorNu(s)[0];
+    if (!g) return [['en gröda kan sås nu', false]];
+    const fro = SIM.GRODOR[g].fro, per = SIM.ODLING.froPerRuta;
+    // den vuxna med störst behov, så att fältet kan få flest rutor
+    const p = vuxna(s).sort((a, b) => SIM.faltBehov(s, b) - SIM.faltBehov(s, a))[0], behov = SIM.faltBehov(s, p);
+    for (const f of SIM.faltOf(s)) if (SIM.familjOf(s, p.id).some(q => q.id === f.agare)) f.agare = -1;
+    // frön till ett antal rutor som inte är delbart med bredden som fältet först prövas med
+    const w0 = SIM.bredder(s, (s.nextFalt ?? 0) + 1, behov)[0];
+    let n0 = behov; while (n0 > SIM.ODLING.faltMin && n0 % w0 === 0) n0--;
+    SIM.setAmount(s, fro, n0 * per);
+    // det nya fältet röjs där en plats för en stor rektangel med den bredden finns
+    const plats = SIM.faltSite(s, w0, w0 * SIM.ODLING.sidaMax) ?? SIM.faltSite(s, w0, n0);
+    if (!plats) return [['en plats för ett nytt fält', false]];
+    const antal = SIM.faltOf(s).length;
+    const tk = { act: 'odla', tool: 'roja', tx: plats.x + 0.5, ty: plats.y + 0.5, until: s.now + HOUR } as SIM.Task;
+    SIM.startOdla(s, p, tk);
+    const ny = SIM.faltOf(s).length > antal ? SIM.faltOf(s).at(-1) : undefined;
+    // ett färdigt fält (som i den väckta byn) med 23 rutor: inget av bredderna 3–12 delar 23
+    const fardigt = SIM.faltFardigt(s, p, 23, () => ({ st: 'sa' }));
+    // fälten som växer: gott om frön
+    SIM.setAmount(s, fro, 1000 * per);
+    const rad = 4; // plats för fyra rader
+    const nyttVid = (w: number, n: number, st: SIM.FaltSteg = 'vaxer'): SIM.Falt | undefined => {
+      s.byggV = (s.byggV ?? 0) + 1;
+      const at = SIM.faltSite(s, w, w * rad);
+      if (!at) return undefined;
+      const f = { id: s.nextFalt = (s.nextFalt ?? 0) + 1, x: at.x, y: at.y, w, dir: SIM.faltRiktning(s, at.y), n, agare: p.id, steg: st, klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: n }, () => ({ st, g, v: 0.5 })) } as SIM.Falt;
+      (s.falt ??= []).push(f); SIM.sammanfatta(f); s.byggV = (s.byggV ?? 0) + 1;
+      return f;
+    };
+    const vaxt = (f: SIM.Falt) => SIM.finishOdla(s, p, { act: 'odla', tool: 'vaxer', ref: f.id, until: s.now } as SIM.Task);
+    // ett fält med två hela rader växer
+    const a = nyttVid(4, 8), aFore = a?.n ?? 0;
+    if (a) vaxt(a);
+    // ett fält med två hela rader där den tredje raden har ett annat fält på den tredje rutan: raden läggs inte till
+    const b = nyttVid(4, 8);
+    let bVagen = false;
+    if (b) {
+      const r = { x: b.x + 2, y: b.y + b.dir * 2 };
+      (s.falt ??= []).push({ id: s.nextFalt = (s.nextFalt ?? 0) + 1, x: r.x, y: r.y, w: 1, dir: 1, n: 1, agare: -1, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: [{ st: 'vaxer', g, v: 0.5 }] } as SIM.Falt);
+      s.byggV = (s.byggV ?? 0) + 1; bVagen = true;
+      vaxt(b);
+    }
+    // ett äldre fält med en halv sista rad (sex rutor, bredden fyra)
+    const c = nyttVid(4, 6), cFore = c?.n ?? 0;
+    if (c) vaxt(c);
+    const hel = (f?: SIM.Falt) => !!f && f.n % f.w === 0;
+    return [
+      [`det nya fältet har hela rader (${ny ? `${ny.n} rutor, bredden ${ny.w}` : 'inget fält'}; frön till ${n0} rutor, behov ${behov})`, hel(ny) && !!ny && ny.n <= n0 && n0 % ny.w !== 0 && ny.n > n0 - ny.w],
+      [`det färdiga fältet har hela rader (${fardigt ? `${fardigt.n} rutor, bredden ${fardigt.w}` : 'inget fält'} av 23)`, hel(fardigt) && !!fardigt && fardigt.n <= 23 && fardigt.n > 23 - fardigt.w],
+      [`fältet som växer får hela rader (${aFore} → ${a?.n ?? '-'} rutor, bredden ${a?.w})`, hel(a) && !!a && a.n > aFore],
+      [`en rad med ett fält i vägen läggs inte till (${b?.n ?? '-'} rutor kvar)`, bVagen && b!.n === 8],
+      [`det äldre fältet med en halv rad fyller den först (${cFore} → ${c?.n ?? '-'} rutor; de nya rutorna röjs)`, hel(c) && !!c && c.n >= 8 && c.r!.slice(cFore, c.n).every(r => r.st === 'roja') && c.r!.slice(0, cFore).every(r => r.st === 'vaxer')],
     ];
   },
 };

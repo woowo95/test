@@ -316,8 +316,9 @@ export function bredder(s: State, nr: number, behov: number) {
   const i = Math.floor(hash(s.seed ^ 0x2f1d, nr, 0) * ok.length);
   return [...ok.slice(i), ...ok.slice(0, i)];
 }
-// ett fält med bredden w har högst sidaMax rader
-const iRader = (w: number, n: number) => Math.min(n, w * ODLING.sidaMax);
+// ett fält med bredden w har bara hela rader, för en fåra grävs över hela bredden (steg 16.3.27): n avrundas nedåt till hela
+// rader, minst en, och högst sidaMax rader
+const iRader = (w: number, n: number) => w * Math.min(Math.max(1, Math.floor(n / w)), ODLING.sidaMax);
 // var p:s nya fält läggs och hur brett det blir: den första bredden som får plats
 function nyttFalt(s: State, p: Person) {
   const n = storlek(s, p);
@@ -718,12 +719,13 @@ export function finishOdla(s: State, p: Person, tk: Task) {
   if (!rutorAv(f).some(r => r.st === 'roja' || r.st === 'mogen')) storre(s, p, f);
   sammanfatta(f);
 }
-// behöver ägaren ett större fält och har frön till det, växer fältet med de lediga rutorna i raderna utåt, som röjs först
+// behöver ägaren ett större fält och har frön till det, växer fältet utåt med en hel rad i taget, och bara när alla rutor i raden
+// är fria (steg 16.3.27); rutorna röjs först. Ett äldre fält med en halv sista rad fyller först den
 function storre(s: State, p: Person, f: Falt) {
-  const mal = Math.min(ODLING.faltMax, storlek(s, p), iRader(f.w, Infinity));
+  const mal = iRader(f.w, Math.min(ODLING.faltMax, storlek(s, p)));
   let n = f.n;
-  const gr = byGrans(s);
-  while (n < mal) { const r = rutaXY(f, n); if (!rutaFri(s, gr, r.x, r.y)) break; n++; }
+  const gr = byGrans(s), radFri = (fran: number, till: number) => { for (let k = fran; k < till; k++) { const r = rutaXY(f, k); if (!rutaFri(s, gr, r.x, r.y)) return false; } return true; };
+  for (let till = Math.ceil((n + 1) / f.w) * f.w; till <= mal && radFri(n, till); till += f.w) n = till;
   if (n <= f.n) return;
   const fore = f.n;
   rutorAv(f);
