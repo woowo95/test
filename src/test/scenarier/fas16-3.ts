@@ -2136,7 +2136,7 @@ SCENARIER.djurrymt = {
     let t = 0;
     for (; t < 400 && far.hage !== undefined; t++) djuren();
     const rymde = far.hage === undefined, d0 = bort();
-    for (let i = 0; i < 24; i++) djuren();
+    for (let i = 0; i < 24; i++) { s.now += SIM.HOUR; djuren(); } // klockan går ett dygn, så att fåret går vidare när stunden det står är slut (steg 16.3.49)
     const d1 = bort();
     const skog = (() => { let n = 0; const cx = Math.floor(far.x), cy = Math.floor(far.y); for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (SIM.inMap(cx + dx, cy + dy) && g.trees[(cy + dy) * SIM.W + cx + dx] >= SIM.FOREST) n++; return n; })(), ute = SIM.utanforByn(s, far.x, far.y);
     // hålet lagas, och byn lever tills fåret är tillbaka
@@ -2201,7 +2201,7 @@ SCENARIER.losdjur = {
     // ett dygn i korta slag, så att varje sträcka fåret går syns
     let inIHuset = 0, iVagg = 0, flyttat = 0, px = far.x, py = far.y;
     for (let i = 0; i < 24 * 60; i++) {
-      SIM.stepHagar(s, 60); SIM.betesdjurSteg(s, 60); far.hunger = 0; far.torst = 0;
+      s.now += 60 * SIM.SEC; SIM.stepHagar(s, 60); SIM.betesdjurSteg(s, 60); far.hunger = 0; far.torst = 0; // klockan går, så att fåret går vidare när stunden det står är slut (steg 16.3.49)
       if (inne.has(ruta())) inIHuset++;
       if (vagg.has(ruta())) iVagg++;
       flyttat += Math.hypot(far.x - px, far.y - py); px = far.x; py = far.y;

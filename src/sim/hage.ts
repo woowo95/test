@@ -16,8 +16,8 @@ import { balans } from './balans';
 import { spand } from './agande';
 import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, annanGor } from './folk';
 import { getable, takeMaterial } from './behov';
-import { chansPer, rnd } from './slump';
-import { H, Person, State, T, Task, W, inMap } from './typer';
+import { chansPer, hash3, rnd } from './slump';
+import { H, HOUR, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { groundOf } from './mark';
 import { BAR, FOREST } from './vag';
 import { tabortBuske } from './buskar';
@@ -244,8 +244,10 @@ function stepBete(s: State, d: Tamdjur, dt: number) {
     log(s, `${q ? `${gen(q.name)}` : 'Byns'} ${tamArt(d.art).ord[1]} rymde genom ett hål i hagens staket.`, 'world', q ? [q.id] : []);
   }
   if (!isLight(s.now)) return; // på natten ligger djuret still (steg 16.1.163)
+  if (d.mal?.until !== undefined && s.now >= d.mal.until) d.mal = undefined; // stunden djuret stod där är slut (steg 16.3.49)
   if (tillVattnet(d)) return; // det lösa djuret är törstigt och går till vattnet (djurTorstSteg) innan det betar
-  if (d.hunger < HAGE.bettMin) { if (!d.mal && chansPer(s, TAM.strova, 3600, dt, 'tamdjur')) d.mal = stroval(s, d, h); return; } // ett mätt djur strövar
+  if (d.mal) return; // djuret är på väg till sitt mål, eller står kvar där en stund (steg 16.3.49)
+  if (d.hunger < HAGE.bettMin) { d.mal = stroval(s, d, h); return; } // ett mätt djur strövar
   let rs: number[];
   if (h) rs = hageRutor(h);
   else {
@@ -307,6 +309,11 @@ function bet(s: State, d: Tamdjur, b: { i: number; slag: 'buske' | 'trad' | 'gra
   else if (b.slag === 'trad') { if (!(g.trees[b.i] > 0 && g.trees[b.i] < FOREST)) return; g.trees[b.i] = 0; d.hunger = Math.max(0, d.hunger - HAGE.tradMat); count(s, 'betadeTrad'); }
   else { if (g.cover[b.i] <= BAR) return; g.cover[b.i] = Math.max(0, g.cover[b.i] - HAGE.bett * at); d.hunger = Math.max(0, d.hunger - HAGE.grasMat * at); count(s, 'betadeGras'); } // en annan hann före: djuret väljer en ny ruta nästa timme
 }
+// hur länge djuret står och betar eller vilar där det kom fram (steg 16.3.49): i snitt 1 / TAM.strova timmar, olika för varje
+// gång, ur en blandning av djuret och tiden det kom fram (hash3), så att ingen slumpföljd dras när det kommer fram
+function standTid(d: Tamdjur, nu: number) {
+  return -Math.log(1 - hash3(d.id, Math.floor(nu / SEC), 0x5747)) / TAM.strova * HOUR;
+}
 // varje slag (TAKTER betesdjuren): djuren som är på väg går mot sitt mål i TAM.betesFart av gångfarten, och äter när de kommit fram.
 // I fähuset, framför släden och på natten står djuret still; målet ligger i djurets hage, eller för det lösa djuret bredvid (loståg)
 // eller vid vattnet det går till för att dricka (djurTorstSteg, steg 16.3.117), så det går rakt dit
@@ -319,8 +326,9 @@ export function betesdjurSteg(s: State, dt: number) {
     const h = hageById(s, d.hage);
     if (d.fahus !== undefined || spand(s, d.id) || (h && !(m.x >= h.x && m.x < h.x + h.w && m.y >= h.y && m.y < h.y + h.h))) { d.mal = undefined; continue; }
     const dx = m.x - d.x, dy = m.y - d.y, dd = Math.hypot(dx, dy), steg = TAM.betesFart * GANG.fart * dt;
+    if (m.until !== undefined) { if (s.now >= m.until) d.mal = undefined; continue; } // djuret står kvar där det kom fram (steg 16.3.49)
     if (dd > steg) { d.x += dx / dd * steg; d.y += dy / dd * steg; continue; }
-    d.x = m.x; d.y = m.y; d.mal = undefined;
+    d.x = m.x; d.y = m.y; d.mal = { x: m.x, y: m.y, until: s.now + standTid(d, s.now) };
     if (m.slag && m.i !== undefined) bet(s, d, { i: m.i, slag: m.slag });
   }
 }

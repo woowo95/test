@@ -1867,6 +1867,33 @@ SCENARIER.hage = {
       [`genom ett hål rymmer djuren (${rymt} av ${tamdjurOf(s).length})`, rymt > 0],
       [`ett rymt djur leds tillbaka när hålet lagats`, (() => { for (let v = hageVal(s, p); v; v = hageVal(s, p)) hageKlar(s, p, v.i); for (let d = vallaVal(s, p); d; d = vallaVal(s, p)) vallaKlar(s, p, d.id); return tamdjurOf(s).every(d => d.hage !== undefined); })()],
       [`fåret och geten lever (${[f1, f2].filter(d => d.dog === undefined).length})`, f1.dog === undefined && f2.dog === undefined],
+      ...(() => { /* steg 16.3.49: djuret står kvar där det kommit fram till until, och det hungriga behåller sitt mål tills det är framme */
+        if (!h) return [['en hage att pröva stunden i', false]] as [string, boolean][];
+        const W = SIM.W, rutor = hageRutor(h).filter(i => !SIM.blocked(s, i % W + 0.5, Math.floor(i / W) + 0.5));
+        const langst = (x: number, y: number) => rutor.reduce((b, i) => Math.hypot(i % W + 0.5 - x, Math.floor(i / W) + 0.5 - y) > Math.hypot(b % W + 0.5 - x, Math.floor(b / W) + 0.5 - y) ? i : b);
+        const d = f1, sek = (n: number) => { s.now += n * SIM.SEC; SIM.betesdjurSteg(s, n); };
+        // det hungriga fåret på väg till rutan längst bort i hagen: valet varje sekund ger det inget nytt mål förrän det är framme
+        d.hunger = 1; d.torst = 0;
+        const j = langst(d.x, d.y), mal = { x: j % W + 0.5, y: Math.floor(j / W) + 0.5, i: j, slag: 'gras' as const };
+        groundOf(s).cover[j] = 1; d.mal = { ...mal };
+        let beholl = true, t = 0;
+        for (; t < 3600 && d.mal?.until === undefined; t++) { stepHagar(s, 1); d.torst = 0; if (d.mal?.until === undefined && (d.mal?.x !== mal.x || d.mal?.y !== mal.y)) beholl = false; sek(1); }
+        const framme = d.mal?.until !== undefined && d.x === mal.x && d.y === mal.y;
+        // framme står det kvar till until, också när det är mätt och valet görs varje minut; sedan går det vidare
+        const tA = s.now, until = d.mal?.until ?? s.now, x0 = d.x, y0 = d.y;
+        let stod = true, vidare = false;
+        for (let k = 0; k < 3 * 3600 && !vidare; k += 10) {
+          d.hunger = 0; d.torst = 0;
+          if (k % 60 === 0) stepHagar(s, 60);
+          sek(10);
+          if (s.now < until && (d.x !== x0 || d.y !== y0 || d.mal?.until !== until)) stod = false;
+          if (s.now >= until && d.mal?.until !== until) vidare = true;
+        }
+        return [
+          [`det hungriga fåret behåller sitt mål tills det är framme (${beholl ? 'ja' : 'nej'}, framme efter ${t} sekunder: ${framme ? 'ja' : 'nej'})`, beholl && framme && t > 1],
+          [`framme står det kvar till until (${stod ? 'ja' : 'nej'}), och sedan får det ett nytt mål (${vidare ? 'ja' : 'nej'}, stunden ${((until - tA) / SIM.HOUR).toFixed(2)} timmar)`, stod && vidare && until > tA],
+        ] as [string, boolean][];
+      })(),
       (() => { /* staketet slits: en ruta går sönder av sig själv (chans per timme, HAGE.slit), så vi väntar tills det hänt */
         const sonder0 = Number(s.stat?.staketSonder ?? 0), rutor0 = s.staket?.length ?? 0; let t = 0;
         for (; t < 6000 && Number(s.stat?.staketSonder ?? 0) === sonder0; t++) { for (const d of tamdjurOf(s)) d.hunger = 0; stepTamdjur(s); }
