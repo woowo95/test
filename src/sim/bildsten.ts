@@ -64,7 +64,7 @@ export function bildHandelser(s: State, p: Person, finns: (om: number, t: number
   // det man minns om andra: bedrifterna i intrycken, gånger säkerheten
   for (const i of p.intryck ?? []) for (const e of i.bev ?? []) {
     const m = motivAvHandelse(e.h);
-    if (m && !e.falsk && HANDELSER[e.h].prestation) lagg(lust(s, HANDELSER[e.h].vikt, m, e.t, SKRIFT.andras * Math.min(1, i.c)), m, e.h, e.t, { id: i.om, namn: i.namn }, bevisText(e, i.namn).trim().replace(/\.$/, ''), { ...e, sett: undefined });
+    if (m && !e.falsk && HANDELSER[e.h].bedrift) lagg(lust(s, HANDELSER[e.h].vikt, m, e.t, SKRIFT.andras * Math.min(1, i.c)), m, e.h, e.t, { id: i.om, namn: i.namn }, bevisText(e, i.namn).trim().replace(/\.$/, ''), { ...e, sett: undefined });
   }
   // det man själv varit med om
   for (const u of p.upp ?? []) {

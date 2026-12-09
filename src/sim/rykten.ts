@@ -35,7 +35,7 @@ import { intryckKrok } from './kultlatt';
 // Rykten och intryck (steg 3.3, 3.4): registren `INTRYCK` (våldsam, tjuv, elak, lögnare, klåpare, lat, fattig, generös,
 // hjälpsam, skicklig, flitig, rik, rättvis, orättvis, stark, feg, vargdödare: namn, tecken ±, vad det gör med relationen
 // `op`, symbol `i_<slag>` i ikoner.ts; varje intryck har en pixelsymbol sedan steg 3.10.8, scenariot `ikoner`
-// kontrollerar det) och `HANDELSER` (vilket intryck, vikt, text med {om}/{sak}, `prestation`), blocket `RYKTE` (system
+// kontrollerar det) och `HANDELSER` (vilket intryck, vikt, text med {om}/{sak}, `prestation`, `bedrift`), blocket `RYKTE` (system
 // 'rykten') och slumpföljden `rykte`. `handelse(s, p, h, offer?, sak?)` ger vittnena (vakna inom `syn`, och den det
 // gällde) intrycket och ändrar deras relation till p; den det gällde har redan fått sin ändring. Krokar: stöld och gåvor
 // (behov.ts), elakhet, slag, misshandel och dråp (humor.ts), mästerverk och usla saker (kvalitet.ts). Spridning:
@@ -253,8 +253,9 @@ export function dampning(s: State, p: Person, om: number, val: Dampval) {
 }
 
 // händelserna: intrycket de ger och hur mycket (vikt), och texten i beviset ({om} = den det gällde, {sak} = saken).
-// `prestation` = man blir imponerad, eller avundsjuk (3.3.2)
-interface HandelseDef { i: IntryckTyp; vikt: number; text: string; prestation?: true }
+// `prestation` = man blir imponerad, eller avundsjuk (3.3.2). `bedrift` = en egen bedrift (p.bedrift) och något bildstenen kan
+// berätta om (bildsten.ts, steg 16.3.44): bärsärkagången är en bedrift men ingen prestation man avundas
+interface HandelseDef { i: IntryckTyp; vikt: number; text: string; prestation?: true; bedrift?: true }
 const HDEF = {
   budbrott: { i: 'valdsam', vikt: 0.2, text: 'bröt mot ett bud som är lag' }, // steg 8.6.12
   rymning: { i: 'valdsam', vikt: 0.3, text: 'slog sönder dörren och rymde ur fängelset' }, // steg 11.12.1
@@ -275,33 +276,33 @@ const HDEF = {
   gava: { i: 'generos', vikt: 0.04, text: 'gav {sak} till {om}' },
   pratadeIlla: { i: 'skvaller', vikt: 0.08, text: 'pratade illa om {om}' }, // steg 10.8.6
   hjalp: { i: 'hjalpsam', vikt: 0.5, text: 'gav {sak} till {om}, som höll på att dö' },
-  tavling: { i: 'skicklig', vikt: 0.3, text: 'vann tävlingen i {sak}', prestation: true }, // steg 10.7.20
-  masterverk: { i: 'skicklig', vikt: 0.4, text: 'gjorde ett mästerverk: {sak}', prestation: true },
-  perfekt: { i: 'skicklig', vikt: 0.8, text: 'gjorde ett perfekt mästerverk: {sak}', prestation: true },
+  tavling: { i: 'skicklig', vikt: 0.3, text: 'vann tävlingen i {sak}', prestation: true, bedrift: true }, // steg 10.7.20
+  masterverk: { i: 'skicklig', vikt: 0.4, text: 'gjorde ett mästerverk: {sak}', prestation: true, bedrift: true },
+  perfekt: { i: 'skicklig', vikt: 0.8, text: 'gjorde ett perfekt mästerverk: {sak}', prestation: true, bedrift: true },
   usel: { i: 'klapare', vikt: 0.3, text: 'gjorde {sak}' }, // {sak} med artikel och adjektiv i rätt genus (steg 4.5.1.2)
   logn: { i: 'logn', vikt: RYKTE.lognV, text: 'ljög om {om}' },
   overdrev: { i: 'logn', vikt: RYKTE.overdrevV, text: 'överdrev om {om}' },
   dom: { i: 'rattvis', vikt: 0.15, text: 'dömde {om} rättvist' },
   orattvisDom: { i: 'orattvis', vikt: 0.3, text: 'dömde {om} orättvist' },
   vadaskott: { i: 'klapare', vikt: 0.25, text: 'träffade {om} av misstag i en strid' }, // steg 3.7.7
-  vannSlagsmal: { i: 'stark', vikt: 0.3, text: 'vann ett slagsmål mot {om}', prestation: true },
+  vannSlagsmal: { i: 'stark', vikt: 0.3, text: 'vann ett slagsmål mot {om}', prestation: true, bedrift: true },
   backade: { i: 'feg', vikt: 0.2, text: 'backade från en strid med {om}' }, // steg 3.7.9
-  vargdodare: { i: 'vargdodare', vikt: 0.5, text: 'dödade en varg', prestation: true }, // steg 3.7.1
-  pahittig: { i: 'pahittig', vikt: 0.5, text: 'kom på {sak}', prestation: true }, // steg 10.4.9
+  vargdodare: { i: 'vargdodare', vikt: 0.5, text: 'dödade en varg', prestation: true, bedrift: true }, // steg 3.7.1
+  pahittig: { i: 'pahittig', vikt: 0.5, text: 'kom på {sak}', prestation: true, bedrift: true }, // steg 10.4.9
   forutseende: { i: 'forutseende', vikt: 0.5, text: 'tog byn väl genom vintern' }, // steg 10.4.9
-  bjorndodare: { i: 'bjorndodare', vikt: 1, text: 'dödade en björn', prestation: true }, // steg 6.6.6
-  turne: { i: 'skicklig', vikt: 0.4, text: 'uppträdde i {sak}', prestation: true }, // steg 11.8.18: turnén, berättad när hen kommer hem eller av handlare därifrån
-  uppdrag: { i: 'aventyrare', vikt: 0.5, text: 'klarade uppdraget {sak}', prestation: true }, // steg 11.8.17: berättas när sällskapet kommer hem
+  bjorndodare: { i: 'bjorndodare', vikt: 1, text: 'dödade en björn', prestation: true, bedrift: true }, // steg 6.6.6
+  turne: { i: 'skicklig', vikt: 0.4, text: 'uppträdde i {sak}', prestation: true, bedrift: true }, // steg 11.8.18: turnén, berättad när hen kommer hem eller av handlare därifrån
+  uppdrag: { i: 'aventyrare', vikt: 0.5, text: 'klarade uppdraget {sak}', prestation: true, bedrift: true }, // steg 11.8.17: berättas när sällskapet kommer hem
   pynt: { i: 'smakfull', vikt: 1, text: 'har pyntat sin sovplats med {sak}' }, // steg 4.3.4: vikten gånger pyntets (PYNT.syn i pynt.ts)
   // händelserna från de nya systemen (steg 12.1.134)
-  forsvarade: { i: 'forsvarare', vikt: 0.4, text: 'stod kvar och slogs när rövarna kom', prestation: true },
-  banerUpp: { i: 'forsvarare', vikt: 0.4, text: 'tog upp banret när bäraren föll', prestation: true }, // merkesmannen (steg 15.5.13, baner.ts)
+  forsvarade: { i: 'forsvarare', vikt: 0.4, text: 'stod kvar och slogs när rövarna kom', prestation: true, bedrift: true },
+  banerUpp: { i: 'forsvarare', vikt: 0.4, text: 'tog upp banret när bäraren föll', prestation: true, bedrift: true }, // merkesmannen (steg 15.5.13, baner.ts)
   sprang: { i: 'feg', vikt: 0.3, text: 'sprang när rövarna kom' },
-  botade: { i: 'botare', vikt: 0.4, text: 'botade {om}', prestation: true },
+  botade: { i: 'botare', vikt: 0.4, text: 'botade {om}', prestation: true, bedrift: true },
   vardDog: { i: 'daligLakare', vikt: 0.3, text: 'vårdade {om}, som dog ändå' },
-  scenBra: { i: 'scenBra', vikt: 0.25, text: 'fick publiken med sig', prestation: true }, // 'i föreläsning' är ingen svenska (steg 15.1.117)
+  scenBra: { i: 'scenBra', vikt: 0.25, text: 'fick publiken med sig', prestation: true, bedrift: true }, // 'i föreläsning' är ingen svenska (steg 15.1.117)
   scenDalig: { i: 'scenDalig', vikt: 0.2, text: 'tråkade ut publiken med {sak}' },
-  skrev: { i: 'skrivkunnig', vikt: 0.3, text: 'skrev {sak}', prestation: true },
+  skrev: { i: 'skrivkunnig', vikt: 0.3, text: 'skrev {sak}', prestation: true, bedrift: true },
   bad: { i: 'from', vikt: 0.05, text: 'bad och offrade till gudarna' },
   skandade: { i: 'gudlos', vikt: 0.5, text: 'skändade {sak}' },
   prastBrot: { i: 'hycklare', vikt: 0.4, text: 'bröt som präst mot budet {sak}' }, // steg 15.1.127
@@ -311,17 +312,17 @@ const HDEF = {
   rus: { i: 'suput', vikt: 0.1, text: 'tog {sak}' }, // flugsvampen eller bolmörten (steg 15.6.5, syner.ts): ett brott där lagen förbjuder det
   lurade: { i: 'lurendrejare', vikt: 0.5, text: 'lurade {om} i ett byte' },
   braPris: { i: 'hederlig', vikt: 0.1, text: 'gav {om} ett bra pris' },
-  reste: { i: 'vittberest', vikt: 0.4, text: 'kom hem efter en lång resa', prestation: true },
-  slackte: { i: 'brandslackare', vikt: 0.4, text: 'var med och släckte branden', prestation: true },
+  reste: { i: 'vittberest', vikt: 0.4, text: 'kom hem efter en lång resa', prestation: true, bedrift: true },
+  slackte: { i: 'brandslackare', vikt: 0.4, text: 'var med och släckte branden', prestation: true, bedrift: true },
   skotteDjur: { i: 'djurvan', vikt: 0.03, text: 'skötte {sak} väl' },
   satt: { i: 'fangelsekund', vikt: 0.6, text: 'satt i fängelset' },
-  overlevde: { i: 'seglivad', vikt: 0.6, text: 'överlevde {sak}', prestation: true }, // steg 15.3.16 (sjukdom.ts, halsa.ts)
-  smidde: { i: 'smed', vikt: 0.12, text: 'smidde {sak}', prestation: true }, // en fin järnsak eller bättre (steg 15.3.16, jarnsaker.ts)
+  overlevde: { i: 'seglivad', vikt: 0.6, text: 'överlevde {sak}', prestation: true, bedrift: true }, // steg 15.3.16 (sjukdom.ts, halsa.ts)
+  smidde: { i: 'smed', vikt: 0.12, text: 'smidde {sak}', prestation: true, bedrift: true }, // en fin järnsak eller bättre (steg 15.3.16, jarnsaker.ts)
   sistaAvAlder: { i: 'gammal', vikt: 1, text: 'har överlevt alla som föddes samtidigt' }, // steg 15.3.16 (rykteDod)
-  barsarkagang: { i: 'barsark', vikt: 0.4, text: 'gick bärsärkagång mot {om}', prestation: true }, // en bedrift, som kan bli en bildsten om strid (steg 16.1.125) // steg 15.6.6 (efterStrid i strid.ts): slogs med ett rusmedel i sig
+  barsarkagang: { i: 'barsark', vikt: 0.4, text: 'gick bärsärkagång mot {om}', bedrift: true }, // en bedrift, som kan bli en bildsten om strid (steg 16.1.125), men ingen prestation att avundas (steg 16.3.44) // steg 15.6.6 (efterStrid i strid.ts): slogs med ett rusmedel i sig
   slogNere: { i: 'barsark', vikt: 0.4, text: 'slog vidare på {om}, som redan låg' }, // steg 15.3.16 (efterStrid i strid.ts)
   // ämbetena (steg 15.4.9, ambete i styre.ts): fältet står i beviset
-  seger: { i: 'duglig', vikt: 0.3, text: 'ledde byn till seger', prestation: true }, // en bedrift, som kan bli en bildsten om strid (steg 16.1.125)
+  seger: { i: 'duglig', vikt: 0.3, text: 'ledde byn till seger', prestation: true, bedrift: true }, // en bedrift, som kan bli en bildsten om strid (steg 16.1.125)
   nederlag: { i: 'oduglig', vikt: 0.5, text: 'ledde byn till nederlag' },
   svalt: { i: 'oduglig', vikt: 0.6, text: 'lät {om} dö av svält' },
   utanSvalt: { i: 'duglig', vikt: 0.3, text: 'tog byn genom istiden utan att någon svalt' },
@@ -336,7 +337,7 @@ const HDEF = {
   fickMed: { i: 'medByn', vikt: 0.2, text: 'fick byn med sig om {sak}' }, // steg 15.4.15 (rost.ts)
   fickInteMed: { i: 'utanByn', vikt: 0.2, text: 'fick inte med sig byn om {sak}' },
   varnadeSyn: { i: 'siare', vikt: 0.6, text: 'såg {sak} komma i en syn' }, // steg 16.1.127 (motgang.ts)
-  marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true }, // steg 15.2.8 (marknadsgast.ts)
+  marknad: { i: 'marknadsvard', vikt: 0.4, text: 'kallade till en marknad som drog folk från {sak}', prestation: true, bedrift: true }, // steg 15.2.8 (marknadsgast.ts)
 } satisfies Record<string, HandelseDef>;
 export type HandelseTyp = keyof typeof HDEF;
 export const HANDELSER: Record<HandelseTyp, HandelseDef> = HDEF;
@@ -421,7 +422,7 @@ export function handelse(s: State, p: Person, h: HandelseTyp, offer?: Person, sa
   const b: Bevis = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}), sett: true };
   count(s, 'rykte_' + h);
   // en egen bedrift (steg 10.6.1): den största av de senaste blir kvar, och stoltheten över den ger lust att resa en runsten (skrift.ts)
-  if (d.prestation && (!p.bedrift || d.vikt >= HANDELSER[p.bedrift.h].vikt || s.now - p.bedrift.t > RYKTE.bedriftDygn * DAY)) p.bedrift = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}) };
+  if (d.bedrift && (!p.bedrift || d.vikt >= HANDELSER[p.bedrift.h].vikt || s.now - p.bedrift.t > RYKTE.bedriftDygn * DAY)) p.bedrift = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}) };
   for (const q of bara ? [bara] : vittnen(s, p, offer)) intryck(s, q, p, d.i, d.vikt * ganger, q === offer ? RYKTE.offerSaker : RYKTE.sjalvSaker, { ...b }, undefined, 0, q === offer, !!d.prestation);
   if (offer && d.i === 'valdsam') budTillfalle(s, 'skadad', offer, p); // hämnd är en plikt (budet, steg 8.6.6)
 }

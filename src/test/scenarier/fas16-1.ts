@@ -1080,7 +1080,7 @@ SCENARIER.kandakrymper = {
 };
 
 SCENARIER.bildstenstrid = {
-  text: 'Steg 16.1.125: bärsärkagången, banret som räddas och segern som hersiren leder kan bli en bildsten om en strid. Den som gått bärsärkagång, den som tagit upp banret när bäraren föll och hersiren som lett byn till seger kan var och en resa en bildsten om striden, och rutan säger vad stenen föreställer',
+  text: 'Steg 16.1.125 och 16.3.44: bärsärkagången, banret som räddas och segern som hersiren leder kan bli en bildsten om en strid. Den som gått bärsärkagång, den som tagit upp banret när bäraren föll och hersiren som lett byn till seger kan var och en resa en bildsten om striden, och rutan säger vad stenen föreställer. Bärsärkagången är en bedrift men inget man avundas: en rival som ser den blir inte avundsjuk, och relationen sjunker',
   kor: () => {
     const rader: [string, boolean][] = [];
     for (const h of ['barsarkagang', 'banerUpp', 'seger'] as const) {
@@ -1097,6 +1097,19 @@ SCENARIER.bildstenstrid = {
       const ting = SIM.BILDMOTIV.strid.ting[h]!;
       rader.push([`${h}: lusten gäller en strid om just det (${l?.motiv}, ${l?.k})`, l?.motiv === "strid" && l.k === h]);
       rader.push([`${h}: stenen visar ${ting}: "${sten?.text}"`, !!sten && sten.motiv === 'strid' && sten.text.includes(ting)]);
+    }
+    // steg 16.3.44: bärsärkagången är en bedrift men ingen prestation att avundas: en rival som ser den blir inte avundsjuk,
+    // och relationen sjunker som för andra som ser en bärsärk
+    {
+      const s = SIM.createState(7, START); klockan(s, 10);
+      const p = nyInvanare(s, 'm', 32), r = nyInvanare(s, 'm', 30);
+      r.x = p.x + 1; r.y = p.y; r.rivaler = [p.id]; r.intryck = []; r.thoughts = [];
+      const op0 = SIM.getRel(s, r, p).op;
+      SIM.handelse(s, p, 'barsarkagang', undefined, undefined, r);
+      const op1 = SIM.getRel(s, r, p).op, avund = r.thoughts.some(t => t.k === 'avundsjuk');
+      rader.push([`en rival som ser bärsärkagången blir inte avundsjuk (${avund ? 'avundsjuk' : 'ingen avund'})`, !avund]);
+      rader.push([`rivalens relation till bärsärken sjunker (${op0.toFixed(1)} → ${op1.toFixed(1)})`, op1 < op0]);
+      rader.push(['bärsärken har bedriften kvar för bildstenen', p.bedrift?.h === 'barsarkagang']);
     }
     return rader;
   },
