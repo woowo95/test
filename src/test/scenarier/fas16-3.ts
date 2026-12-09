@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2164,6 +2164,52 @@ SCENARIER.djurrymt = {
       [`någon går ut till fåret där det är`, gick],
       [`hen leder det tillbaka i repet, ${ledStart.toFixed(1)} rutor från byns mitt, och fåret går bredvid hela vägen (${leddes} slag)`, leddes > 1 && bredvid],
       [`fåret är tillbaka i hagen efter ${(h / 60).toFixed(0)} minuter, och arbetet var inte slut förrän dess`, tillbaka && arbete],
+    ];
+  },
+};
+
+SCENARIER.losdjur = {
+  text: 'Steg 16.3.47: ett löst djur går inte genom väggar, staket eller vatten. En by på sommaren med ett mätt får utan hage, bredvid väggen på ett hus utan dörr som står på sidan bort från byns mitt, dit det lösa djuret strövar. Under ett dygn (ett år i spelet) strövar fåret, men det kommer aldrig in i huset och står aldrig i en vägg',
+  kor: () => {
+    const s = SIM.createState(5, START); klockan(s, 10);
+    s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+    setFood(s, 600);
+    const m = SIM.bynsMitt(s), t = SIM.getMap(s.seed).tiles;
+    // huset: 5 × 5 väggar med 3 × 3 golv innanför, med väggen närmast byn intill fåret, på sidan bort från byns mitt
+    let plats: { fx: number; fy: number; x0: number; y0: number } | undefined;
+    for (let r = 8; r < 40 && !plats; r++) for (let v = 0; v < 32 && !plats; v++) {
+      const a = v / 32 * 2 * Math.PI, fx = Math.round(m.x + Math.cos(a) * r), fy = Math.round(m.y + Math.sin(a) * r);
+      const ux = Math.abs(Math.cos(a)) >= Math.abs(Math.sin(a)) ? Math.sign(Math.cos(a)) : 0, uy = ux ? 0 : Math.sign(Math.sin(a));
+      const x0 = ux > 0 ? fx + 1 : ux < 0 ? fx - 5 : fx - 2, y0 = uy > 0 ? fy + 1 : uy < 0 ? fy - 5 : fy - 2;
+      let ok = true;
+      for (let y = Math.min(y0, fy) - 1; y <= Math.max(y0 + 4, fy) + 1 && ok; y++) for (let x = Math.min(x0, fx) - 1; x <= Math.max(x0 + 4, fx) + 1 && ok; x++)
+        ok = SIM.inMap(x, y) && y < SIM.H && t[y * SIM.W + x] !== SIM.T.Vatten && !SIM.blocked(s, x + 0.5, y + 0.5) && !SIM.bitAt(s, x, y);
+      if (ok) plats = { fx, fy, x0, y0 };
+    }
+    if (!plats) return [['en ledig plats för huset nära byn', false]];
+    const { fx, fy, x0, y0 } = plats, by = SIM.bitsOf(s);
+    let id = 900000;
+    const inne = new Set<number>(), vagg = new Set<number>();
+    for (let y = y0; y < y0 + 5; y++) for (let x = x0; x < x0 + 5; x++) {
+      const kant = x === x0 || x === x0 + 4 || y === y0 || y === y0 + 4;
+      by.push({ id: id++, x, y, k: kant ? 'vagg' : 'golv', m: 'timmer', b: 1, mat: 1, c: 1 } as SIM.Bit);
+      (kant ? vagg : inne).add(y * SIM.W + x);
+    }
+    SIM.touch(s);
+    const far = SIM.nyttTamdjur(s, 'far', fx + 0.5, fy + 0.5, undefined, s.now - 3 * SIM.DAY); far.hunger = 0; far.torst = 0;
+    const ruta = () => Math.floor(far.y) * SIM.W + Math.floor(far.x);
+    // ett dygn i korta slag, så att varje sträcka fåret går syns
+    let inIHuset = 0, iVagg = 0, flyttat = 0, px = far.x, py = far.y;
+    for (let i = 0; i < 24 * 60; i++) {
+      SIM.stepHagar(s, 60); SIM.betesdjurSteg(s, 60); far.hunger = 0; far.torst = 0;
+      if (inne.has(ruta())) inIHuset++;
+      if (vagg.has(ruta())) iVagg++;
+      flyttat += Math.hypot(far.x - px, far.y - py); px = far.x; py = far.y;
+    }
+    return [
+      [`fåret strövar under dygnet (${flyttat.toFixed(1)} rutor)`, flyttat > 3],
+      [`fåret kommer aldrig in i huset (${inIHuset} minuter innanför väggarna)`, inIHuset === 0],
+      [`fåret står aldrig i en vägg (${iVagg} minuter)`, iVagg === 0],
     ];
   },
 };

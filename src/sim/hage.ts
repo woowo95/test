@@ -281,7 +281,24 @@ function loståg(s: State, d: Tamdjur, r: number) {
   const m = bynsMitt(s), bort = Math.atan2(d.y - m.y, d.x - m.x);
   const v = bort + (rnd(s, 'tamdjur') - 0.5) * Math.PI, n = 1 + Math.floor(rnd(s, 'tamdjur') * r);
   const nx = d.x + Math.round(Math.cos(v) * n), ny = d.y + Math.round(Math.sin(v) * n);
-  return inMap(Math.floor(nx), Math.floor(ny)) && Math.floor(ny) < H && !blocked(s, nx, ny) ? { x: nx, y: ny } : undefined; // inte ut i vattnet eller in i en vägg
+  return naRakt(s, d.x, d.y, nx, ny) ? { x: nx, y: ny } : undefined; // ett mål som inte nås väljs inte (steg 16.3.47)
+}
+// Djuret går rakt till sitt mål (betesdjurSteg), så målet nås bara om varje ruta på sträckan dit går att gå på (steg 16.3.47):
+// inte vatten eller en vägg (blocked) och inget staket (harStaket), och inte snett förbi en hörna, som vägsökningen (findPath).
+// Rutan djuret står på räknas inte, så att det kan gå bort från en ruta det hamnat på
+export function naRakt(s: State, x0: number, y0: number, x1: number, y1: number) {
+  if (!inMap(Math.floor(x1), Math.floor(y1)) || Math.floor(y1) >= H) return false;
+  const stopp = (x: number, y: number) => blocked(s, x + 0.5, y + 0.5) || harStaket(s, y * W + x);
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.1));
+  let px = Math.floor(x0), py = Math.floor(y0);
+  for (let k = 1; k <= n; k++) {
+    const x = Math.floor(x0 + (x1 - x0) * k / n), y = Math.floor(y0 + (y1 - y0) * k / n);
+    if (x === px && y === py) continue;
+    if (!inMap(x, y) || stopp(x, y)) return false;
+    if (x !== px && y !== py && (stopp(x, py) || stopp(px, y))) return false; // snett förbi en hörna
+    px = x; py = y;
+  }
+  return true;
 }
 // djuret äter på betesrutan b: ett större djur blir hungrigt fortare och tar större tuggor av gräset (ater, steg 10.10.1)
 function bet(s: State, d: Tamdjur, b: { i: number; slag: 'buske' | 'trad' | 'gras' }) {
