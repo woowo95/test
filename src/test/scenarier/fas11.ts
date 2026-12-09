@@ -651,6 +651,30 @@ SCENARIER.vagval = {
     const summa = rutor.slice(1).reduce((t, i, n) => t + (n === rutor.length - 2 ? SIM.malKostnad(vl, v, i, 'fots') : k[i]) * // målrutan kostar som ett mål (strand vid byn, steg 16.1.118)
        (i % v.w !== rutor[n] % v.w && Math.floor(i / v.w) !== Math.floor(rutor[n] / v.w) ? Math.SQRT2 : 1), 0);
     const sparad = !!vag && SIM.vagMellan(vl, v, a, mal!.y * v.w + mal!.x, 'fots', s.now + 1) === vag && vl.vagar!.length === 1 && JSON.parse(JSON.stringify(vl)).vagar[0].steg === vag.steg;
+    // steg 16.3.46: resans plan (vagDygn) räknar en målby på en flodruta som gången (gaLangs) gör, utan vadet på målrutan. En väg
+    // rakt fram (inga sneda steg), så att bara målrutan prövas
+    const rak = (r: number[]) => r.every((i, n) => n === 0 || i % v.w === r[n - 1] % v.w || Math.floor(i / v.w) === Math.floor(r[n - 1] / v.w));
+    let flod: { p: SIM.VarldPlats; fran: number; vd: SIM.VagDygn; vg: SIM.VarldVag } | undefined;
+    for (const p of vl.platser!.filter(q => q.k === 'by')) {
+      const m = p.y * v.w + p.x;
+      if (flod || !v.flod[m] || !(SIM.malKostnad(vl, v, m, 'fots') < k[m])) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 3; d >= 1 && !flod; d--) {
+        const x = p.x + dx * d, y = p.y + dy * d, f = y * v.w + x;
+        if (x < 0 || y < 0 || x >= v.w || y >= v.h || !isFinite(k[f])) continue;
+        const vd = SIM.vagDygn(s, f, m), vg = SIM.vagMellan(vl, v, f, m, 'fots', s.now);
+        if (vd && vg && vd.rutor.length > 1 && rak(vd.rutor)) flod = { p, fran: f, vd, vg };
+      }
+    }
+    // gången: den kortaste tiden i gång (i en frisk vuxens fart, utan att trampa leden) som når fram, i dygn som planen räknar dem
+    const gangDygn = (vg: SIM.VarldVag) => {
+      const fram = (tim: number) => SIM.gaLangs(s, { vag: { fran: vg.fran, till: vg.till, steg: vg.steg } }, 'fots', 1, 0, s.now, tim * 3600e3);
+      let lo = 0, hi = 24 * 30;
+      if (!fram(hi)) return Infinity;
+      for (let n = 0; n < 50; n++) { const mid = (lo + hi) / 2; if (fram(mid)) hi = mid; else lo = mid; }
+      return hi / SIM.RESA.dagTim;
+    };
+    const gd = flod ? gangDygn(flod.vg) : Infinity;
+    const medVad = flod ? flod.vd.rutor.slice(1).reduce((t, i) => t + k[i], 0) / SIM.VARLD.gangPerDygn : 0; // som planen räknade förut, med vadet på målrutan
     return [
       [`vägen går runt berget (kostnad ${bv?.kostnad.toFixed(1)})`, !!bv && !har(berg.v, bv.rutor, 'berg')],
       [`vägen går runt myren (kostnad ${mv?.kostnad.toFixed(1)})`, !!mv && !har(myr.v, mv.rutor, 'myr')],
@@ -659,6 +683,7 @@ SCENARIER.vagval = {
       [`i världen går vägen från huvudbyn till ${mal?.namn ?? 'ingen by'} ruta för ruta (${rutor.length} rutor)`, stegOk],
       [`vägens kostnad är summan av rutorna (${vag?.kostnad} och ${summa.toFixed(3)})`, !!vag && Math.abs(vag.kostnad - summa) < 0.01],
       ['vägen sparas i världen och räknas inte om', sparad],
+      [`resans plan till ${flod?.p.namn ?? 'ingen by på en flodruta'} på floden räknar som gången: ${flod?.vd.dygn.toFixed(3)} och ${gd.toFixed(3)} dygn (med vadet på målrutan ${medVad.toFixed(3)})`, !!flod && Math.abs(flod.vd.dygn - gd) < 1e-3 && medVad > flod.vd.dygn + 0.01],
     ];
   },
 };
