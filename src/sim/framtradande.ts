@@ -153,7 +153,7 @@ const larText = (x: FramLar) => 'tek' in x ? `hur man kan ${goraUtan(TEK[x.tek])
 function forelasLar(s: State, p: Person, b: Person, x: FramLar, h: number, q: number) {
   if (!kanLara(s, b) || !larAv(p, b, x)) return false;
   const n = FRAM.lar * h * q; // lika många lyckade samtal
-  if ('skill' in x) { b.skill[x.skill] = Math.min(p.skill[x.skill] - FRAM.kunskapGap, b.skill[x.skill] + n * FRAM.larSkill); count(s, 'forelasSkill'); return false; }
+  if ('skill' in x) { ova(s, b, x.skill, n * FRAM.larSkill, p.skill[x.skill] - FRAM.kunskapGap); count(s, 'forelasSkill'); return false; } // genom ova, så att den som når mästarens nivå blir mästare (steg 16.3.38)
   const t = TEK[x.tek];
   b.tek ??= {}; b.tek[t.id] = Math.min(1, (b.tek[t.id] ?? 0) + n * TEKTAL.larFramsteg * TEKTAL.larBas); count(s, 'forelasTek');
   if (b.tek[t.id]! < 1) return false;

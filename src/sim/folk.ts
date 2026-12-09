@@ -298,12 +298,12 @@ export const OVNING = balans('ovning', {
   tak: 20, // ... och färdigheten blir aldrig högre än så här
 });
 // en färdighet som en upplevelse gjort lättare lärs fortare (UPP_LAR i typer.ts, som uppvaxt.ts fyller ur UPPLEVELSER, steg 13.1.7)
-export function ovning(p: Person, k: Skill, vinst: number) { if (!(p.ovade ??= []).includes(k)) p.ovade.push(k); const lar = p.upp?.some(u => UPP_LAR.k[u.k] === k) ? UPP_LAR.fart : 1; p.skill[k] = clamp(p.skill[k] + vinst * lar * (1 - p.skill[k] / OVNING.mjuk), 0, OVNING.tak); }
+export function ovning(p: Person, k: Skill, vinst: number, tak: number = OVNING.tak) { if (!(p.ovade ??= []).includes(k)) p.ovade.push(k); const lar = p.upp?.some(u => UPP_LAR.k[u.k] === k) ? UPP_LAR.fart : 1; p.skill[k] = clamp(p.skill[k] + vinst * lar * (1 - p.skill[k] / OVNING.mjuk), 0, Math.min(tak, OVNING.tak)); }
 // all övning i spelet går genom ova (steg 16.1.52): den som når mästarens nivå (STEG.mastare) blir mästare, hur hen än övat.
-// blevMastare (steg.ts) sätts i kroken, så att folk.ts inte importerar steg.ts
+// blevMastare (steg.ts) sätts i kroken, så att folk.ts inte importerar steg.ts. tak: högst så här långt (den som lär ut, steg 16.3.38)
 export const mastareKrok: { grans: number; blev: (s: State, p: Person, sk: Skill) => void } = { grans: Infinity, blev: () => {} };
-export function ova(s: State, p: Person, sk: Skill, vinst: number) {
-  const f = p.skill[sk]; ovning(p, sk, vinst);
+export function ova(s: State, p: Person, sk: Skill, vinst: number, tak?: number) {
+  const f = p.skill[sk]; ovning(p, sk, vinst, tak);
   if (f < mastareKrok.grans && p.skill[sk] >= mastareKrok.grans) mastareKrok.blev(s, p, sk);
 }
 

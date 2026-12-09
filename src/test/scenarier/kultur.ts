@@ -400,7 +400,18 @@ SCENARIER.forelasning = {
     let aldrig = true;
     for (let i = 0; i < 40; i++) { const k = kvall(3 + i), a = k.v[0]!; for (const q of k.s.people) { lika(q); q.skill[SIM.FRAM_SKILL] = 8; } for (const q of k.s.people) if (q !== a) { q.tek ??= {}; for (const x of Object.keys(a.tek ?? {})) q.tek[x] = 1; } if (upptrad(k.s, a) && k.s.fram!.k === 'forelasning') aldrig = false; }
     const fr = SIM.TEKNIK.find(t => t.id === t2.id)!.namn.toLowerCase();
+    // steg 16.3.38: en föreläsare på 19 lyfter en åhörare från 15 över mästarens nivå (16), och åhöraren blir mästare med notis
+    const m = kvall(60), mp = m.v[0]!, mb = m.v[1]!, sk = SIM.SKILLS.find(k => k !== 'narstrid' && k !== 'traff' && k !== SIM.FRAM_SKILL)!;
+    for (const q of m.s.people) { lika(q); q.fame = q.fame.filter(f => !f.startsWith('Mästare')); }
+    mp.skill[sk] = 19; mp.skill[SIM.FRAM_SKILL] = 15; mb.skill[sk] = 15;
+    m.s.fram = { lar: { skill: sk }, k: 'forelasning', p: mp.id, start: m.s.now, slut: m.s.now + 8 * SIM.HOUR, publik: [mb.id], text: 'x', da: 'x', amne: 'x' };
+    mp.task = { act: 'upptrada', phase: 'do', tx: mp.x, ty: mp.y, until: m.s.now, carry: 0, why: '', ref: m.s.now, tool: 'forelasning' };
+    SIM.upptradaKlar(m.s, mp, mp.task);
+    const titel = `Mästare i ${SIM.SKILL_NAMES[sk].toLowerCase()}`, mNotis = (m.s.notiser?.lista ?? []).some(n => n.id === 'mastare' && n.rader.some(r => r.includes(mb.name)));
     return [
+      [`åhöraren lyfts från 15 över 16, inte förbi föreläsaren minus kunskapGap (${mb.skill[sk].toFixed(2)})`, mb.skill[sk] >= 16 && mb.skill[sk] <= 19 - SIM.FRAM.kunskapGap + 1e-9],
+      [`och blir ${titel.toLowerCase()} (${mb.fame.includes(titel) ? 'ja' : 'nej'})`, mb.fame.includes(titel)],
+      [`med notis (${mNotis ? 'ja' : 'nej'})`, mNotis],
       [`ämnet är tekniken på nivå 2 som bara föreläsaren kan (${amne && 'tek' in amne ? amne.tek : 'inget'})`, !!amne && 'tek' in amne && amne.tek === t2.id],
       [`fyra åhörare får samma framsteg i ${fr} (${fram.map(x => x.toFixed(2)).join(', ')})`, fram.every(x => x > 0 && Math.abs(x - fram[0]!) < 1e-9)],
       ['och i inget annat', efter.every((x, i) => x === fore[i])],
