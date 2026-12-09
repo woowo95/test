@@ -71,7 +71,7 @@ SCENARIER.samtalglest = {
 };
 
 SCENARIER.nattliv = {
-  text: 'Steg 16.1.2 och 16.3.34: nattens fritid som dokumentet säger. Leken, bönen och besöket vid graven gäller också på natten, där det är ljust. En natt i en by med en eld, en tro och barn: barn leker vid elden och någon ber, och ingen går utanför byns område för det. En troende med skuld i en by med präst och förlåtande tro biktar sig på natten hos prästen eller där bönen bes, inne i byn',
+  text: 'Steg 16.1.2, 16.3.34 och 16.3.35: nattens fritid som dokumentet säger. Leken, bönen och besöket vid graven gäller också på natten, där det är ljust. En natt i en by med en eld, en tro och barn: barn leker vid elden och någon ber, och ingen går utanför byns område för det. En troende med skuld i en by med präst och förlåtande tro biktar sig på natten hos prästen eller där bönen bes, inne i byn. Facklan gäller bara ute: ingen väljer slakten vid en slaktbänk i ett mörkt rum på natten (det räknas i nattMorkt), men väl när ett talgljus brinner där',
   kor: () => {
     const { s, v, tr } = medTro(); klockan(s, 23); tandEld(s);
     for (const k of ['m', 'k'] as const) nyInvanare(s, k, 6);
@@ -96,9 +96,58 @@ SCENARIER.nattliv = {
       [`någon ber på natten (${n.be ?? 0} gånger)`, (n.be ?? 0) > 0],
       [`ingen går utanför byns område för leken, bönen eller graven (${ute} av ${alla})`, ute === 0],
       [`en troende med skuld biktar sig på natten inne i byn, inte utanför byns område (${bikt} bikter, ${biktUte} utanför)`, bikt > 0 && biktUte === 0],
+      ...morktRum(),
     ];
   },
 };
+
+// steg 16.3.35: facklan gäller bara ute. En natt med en brinnande eld, en fri fackla per bybo och vilt att slakta, och en hydda
+// med slaktbänken så långt från elden att dess ljus inte når in: ingen väljer slakten (en inne-rad i ARBETEN) i det mörka rummet,
+// och valet räknas i nattMorkt. Med ett talgljus som brinner på ett bord i samma rum väljer någon slakten där. Kvällens
+// handarbete (hantRad i FRITID) går en egen väg och räknas inte här
+const SLAKT_ARBETE = 'Det finns vilt att slakta'; // skälet raden slakta i ARBETEN (val.ts) ger
+function morktRum() {
+  const kor = (ljus: boolean) => {
+    const s = createState(1, START); klockan(s, 23); tandEld(s, 30);
+    for (const q of living(s)) { q.tek = { ...q.tek, slaktbank: 1, fackla: 1 }; SIM.addTool(s, 'kniv', q); SIM.addTool(s, 'fackla', q).hos = undefined; } // en fri fackla var: alla kan lysa upp mörkret
+    for (const [k, n] of [['grenar', 20], ['ved', 40], ['vilt', 6]] as const) SIM.setAmount(s, k, n);
+    const e = SIM.eldXY(s, s.fire), d = Math.ceil(SIM.MORKER.eldR) + 7;
+    let hus: SIM.Hus | undefined;
+    for (let a = 0; a < 16 && !hus; a++) {
+      const x = Math.round(e.x + Math.cos(a / 16 * 6.283) * d), y = Math.round(e.y + Math.sin(a / 16 * 6.283) * d);
+      let fri = x > 2 && y > 2 && x + 8 < SIM.W - 2 && y + 6 < SIM.H - 2;
+      for (let yy = y - 1; fri && yy <= y + 5; yy++) for (let xx = x - 1; fri && xx <= x + 7; xx++) if (!SIM.ledig(s, xx, yy)) fri = false;
+      if (fri) hus = husPa(s, x, y, 7, 5, true);
+    }
+    const st: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'slaktbank', x: hus!.x + 1, y: hus!.y + 1, kvar: 0, inne: 1 };
+    (s.stationer ??= []).push(st);
+    if (ljus) {
+      const bord: SIM.Station = { id: s.nextStation = s.nextStation + 1, k: 'bord', x: hus!.x + 4, y: hus!.y + 3, kvar: 0, inne: 1 };
+      s.stationer.push(bord); (s.ljus ??= []).push({ st: bord.id, c: 1, tand: true });
+    }
+    SIM.touch(s);
+    const rum = SIM.roomAt(s, st.x, st.y), morktFore = s.stat?.nattMorkt ?? 0;
+    const mork = SIM.ljusAt(s, st.x + 0.5, st.y + 0.5) <= 0, ok = !!rum && SIM.iByn(s, st.x + 0.5, st.y + 0.5);
+    let slakt = 0, iRum = 0, lyser = true;
+    for (let i = 0; i < 30; i++) {
+      for (const p of living(s)) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; }
+      SIM.tidyTools(s);
+      for (const p of living(s)) {
+        lyser &&= SIM.kanLysa(s, p);
+        SIM.chooseTask(s, p); const t = p.task!;
+        if (t.act !== 'slakta' || !t.why?.startsWith(SLAKT_ARBETE)) continue; // raden slakta i ARBETEN, inte kvällens handarbete i FRITID
+        slakt++; if (SIM.roomAt(s, Math.floor(t.tx), Math.floor(t.ty)) === rum) iRum++;
+      }
+    }
+    return { slakt, iRum, mork, ok, lyser, morkt: (s.stat?.nattMorkt ?? 0) - morktFore };
+  };
+  const m = kor(false), l = kor(true);
+  return [
+    [`slaktbänken står i en hydda i byn (${m.ok}), där det är mörkt (${m.mork}), och byn har en fackla att tända (${m.lyser})`, m.ok && m.mork && m.lyser],
+    [`ingen väljer slakten i det mörka rummet på natten, och valen räknas i nattMorkt (${m.iRum} av ${m.slakt} slakter i rummet, nattMorkt ${m.morkt})`, m.iRum === 0 && m.morkt > 0],
+    [`med ett talgljus som brinner i rummet väljer någon slakten där (${l.iRum} gånger)`, l.iRum > 0],
+  ] as [string, boolean][];
+}
 
 SCENARIER.kvallsprom = {
   text: 'Steg 16.1.3: kvällspromenaden i byn. Promenaden gäller också på natten (vikten gånger VAL.nattProm), med punkterna inne i byns område och där det är ljust, eller med en fackla som den som går tänder. På natten går någon mellan husen och elden, och ingen punkt ligger utanför byns område',

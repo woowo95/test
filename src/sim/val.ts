@@ -1193,7 +1193,7 @@ function valjTask(s: State, p: Person) {
     const v0 = { ...v };
     if (!r.prova(c)) return false;
     const sp = v.spot ?? spotFor(s, v.act, p);
-    if (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && iByn(s, sp.x, sp.y)) { v.spot = sp; return true; } // i ljuset, eller inne i byn med en fackla (steg 16.1.3)
+    if (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && iByn(s, sp.x, sp.y) && !roomAt(s, sp.x, sp.y)) { v.spot = sp; return true; } // i ljuset, eller ute i byn med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
     for (const k in v) delete (v as unknown as Record<string, unknown>)[k];
     Object.assign(v, v0); count(s, 'nattMorkt');
     return false;
