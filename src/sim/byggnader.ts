@@ -242,7 +242,10 @@ export const fnOf = (h: Hus): Byggnad => BYGGNADER[fnId(h)] ?? BYGGNADER.sovsal;
 export const arHem = (h: Hus) => !!fnOf(h).sover; // ett hus man bor i (ett företags hus ägs också av en person, steg 14.1.5)
 // funktionen sitter på rummet (steg 7.2.1): rummets egen om den har någon, annars husets, så att ett hus från en gammal sparfil
 // blir ett rum med husets funktion. Ett rum utanför något hus räknas som en sovsal
-export const rumNyckel = (r: Rum) => String(r.tiles.length ? Math.min(...r.tiles) : -1);
+// rummets nyckel är dess minsta golvruta, färdig eller inte: ett rum behåller sin funktion medan en golvruta läggs om (bytMaterial
+// sätter b = 0), och köket är ett kök också då (steg 16.3.29)
+const rumGolv = (r: Rum) => r.golv ?? r.tiles;
+export const rumNyckel = (r: Rum) => { const g = rumGolv(r); return String(g.length ? Math.min(...g) : -1); };
 export function rumFnId(s: State, r: Rum): Fn {
   const h = husById(s, r.hus);
   return (h?.rumFn?.[rumNyckel(r)] ?? (h ? fnId(h) : 'sovsal')) as Fn;
@@ -257,7 +260,7 @@ export function rumFnKvar(h: Hus) {
 export function flyttRumFn(s: State, h: Hus) {
   if (!h.rumFn) return;
   const ny: Record<string, string> = {}, rum = gridOf(s).rooms.filter(r => r.hus === h.id);
-  for (const [k, fn] of Object.entries(h.rumFn)) { const r = rum.find(q => q.tiles.includes(+k)); if (r) ny[rumNyckel(r)] = fn; }
+  for (const [k, fn] of Object.entries(h.rumFn)) { const r = rum.find(q => rumGolv(q).includes(+k)); if (r) ny[rumNyckel(r)] = fn; }
   h.rumFn = Object.keys(ny).length ? ny : undefined;
 }
 // så många kan sova i huset: golvrutorna i rummen där man sover, räknade om till personer per rum (steg 16.3.6)

@@ -134,7 +134,7 @@ export function vagBort(s: State, b: Bit) {
 export const touch = (s: State) => { s.byggV = (s.byggV ?? 0) + 1; };
 
 // ---------- rutnätet: vad som står var, och vilka rum det blir ----------
-export interface Rum { id: number; tiles: number[]; walls: number[]; open: number; hus?: number }
+export interface Rum { id: number; tiles: number[]; walls: number[]; open: number; hus?: number; golv?: number[] } // tiles = de färdiga golvrutorna (under tak); golv = alla golvrutor i rummet, också de som läggs om (rummets nyckel, rumNyckel, steg 16.3.29)
 interface Grid { v: number; at: Map<number, Bit>; solid: Uint8Array; tak: Int32Array; rooms: Rum[]; brygga: Uint8Array }
 const grids = new WeakMap<State, Grid>();
 export function gridOf(s: State): Grid {
@@ -173,7 +173,8 @@ export function gridOf(s: State): Grid {
         if (!seen[n]) { seen[n] = 1; st.push(n); }
       }
     }
-    const r: Rum = { id: rooms.length, tiles: tiles.filter(i => at.get(i)?.k === 'golv' && at.get(i)!.b >= 1), walls: [...walls], open, hus: at.get(tiles[0])?.hus };
+    const golv = tiles.filter(i => at.get(i)?.k === 'golv');
+    const r: Rum = { id: rooms.length, tiles: golv.filter(i => at.get(i)!.b >= 1), golv, walls: [...walls], open, hus: at.get(tiles[0])?.hus };
     for (const i of r.tiles) tak[i] = r.id;
     rooms.push(r);
   }

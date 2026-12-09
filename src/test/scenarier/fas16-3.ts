@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.28, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2320,6 +2320,55 @@ SCENARIER.faltmark = {
       [`en ren av nött gräs går runt fältet (${(ren * 100).toFixed(0)} % nött gräs mot ${(langtBort * 100).toFixed(0)} % långt bort)`, ren > 0.4 && ren > langtBort * 3],
       [`grävd och röjd jord går över ojämnt (fårorna slutar ${sMin - 15 * 16}..${sMax - 15 * 16} punkter från rutornas gräns)`, sMax > sMin && sMin >= 15 * 16 - 4 && sMax <= 15 * 16 + 4],
       ['bara palettens färger', iPalett],
+    ];
+  },
+};
+
+SCENARIER.golvnyckel = {
+  text: 'Steg 16.3.29: ett rum behåller sin funktion medan golvet byts. Ett familjehus med kök (där en härd brinner) får stengolv lagt ruta för ruta av byggplanens förslag (battreGolv), som börjar med rutan med minst id, oftast rummets nyckelruta. Under hela bytet är rummet ett kök med samma nyckel, ingen bädd får ställas där, och köket blir inte ett sovrum',
+  kor: () => {
+    const f = parMedBarn(3, true), s = f.s;
+    const h = SIM.planeraHus(s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id });
+    const nyckel = h?.rumNy && Object.keys(h.rumNy).find(k => h.rumNy![k] === 'kok');
+    if (!h || !nyckel) return [['ett familjehus med kök planeras', false]];
+    byggKlart(s, h); SIM.rumNyKlar(s, h);
+    const g0 = SIM.gridOf(s), kok0 = g0.rooms.find(r => r.hus === h.id && SIM.rumNyckel(r) === nyckel);
+    if (!kok0 || SIM.rumFnId(s, kok0) !== 'kok') return [[`köket är ett kök när huset är klart (${kok0 ? SIM.rumFnId(s, kok0) : 'inget rum'})`, false]];
+    // en härd i köket, så att stengolvet gör mest nytta där, och byn kan lägga stengolv
+    const kR = new Set(kok0.tiles), upp = SIM.stationRutor(s).at;
+    const plats = kok0.tiles.find(i => [0, 1, SIM.W, SIM.W + 1].every(d => kR.has(i + d) && !upp.has(i + d)));
+    if (plats === undefined) return [['plats för en härd i köket', false]];
+    const hard: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'harden', x: plats % SIM.W, y: Math.floor(plats / SIM.W), kvar: 0, inne: 1 };
+    s.stationer = [...SIM.stationerOf(s), hard]; SIM.nyEld(s, hard, true); SIM.touch(s);
+    for (const q of vuxna(s)) q.tek = { ...q.tek, byggsten: 1 };
+    if (SIM.stenFrakt(s) === Infinity) { const m = SIM.bynsMitt(s), t = SIM.newTing(s, 'kalke', 1, SIM.BYN); t.x = Math.floor(m.x); t.y = Math.floor(m.y); }
+    const behov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov;
+    const badd = Object.keys(SIM.STATIONER).filter(k => SIM.stationDef(k)?.sover);
+    const kokNu = () => SIM.gridOf(s).rooms.find(r => r.hus === h.id && (r.golv ?? r.tiles).includes(+nyckel));
+    // golvet läggs om ruta för ruta: förslaget i köket byter rutan (bytMaterial, b = 0), och under bytet prövas rummet
+    let lagda = 0, forsta = -1, fel = '', nyckelLagd = false;
+    for (let n = 0; n < 200; n++) {
+      const kok = kokNu()!;
+      const fs = SIM.BYGGATGARDER.battreGolv.foresla(s, behov, () => true).filter(q => (kok.golv ?? kok.tiles).includes(q.ritning[0].y * SIM.W + q.ritning[0].x) && q.ritning[0].m === 'stengolv');
+      if (!fs.length) break;
+      const a = fs[0].ritning[0], b = SIM.bitAt(s, a.x, a.y)!;
+      if (forsta < 0) forsta = b.y * SIM.W + b.x;
+      if (String(b.y * SIM.W + b.x) === nyckel) nyckelLagd = true;
+      SIM.bytMaterial(b, a.m); SIM.touch(s);
+      const r = kokNu();
+      const fn = r ? SIM.rumFnId(s, r) : 'inget rum', k = r ? SIM.rumNyckel(r) : '-';
+      const bPlats = r ? badd.filter(d => SIM.siteInne(s, d, r)).length : 0;
+      const somSov = r ? SIM.rumFnOf(s, r).sover : false;
+      if (!fel && (fn !== 'kok' || k !== nyckel || bPlats > 0 || somSov)) fel = `ruta ${lagda + 1}: ${fn}, nyckel ${k}, ${bPlats} bäddar får plats`;
+      b.mat = SIM.MATERIAL[a.m].n; b.b = 1; SIM.touch(s); lagda++;
+    }
+    const kok = kokNu(), alla = kok ? kok.tiles.map(i => SIM.gridOf(s).at.get(i)!).every(q => q.m === 'stengolv') : false;
+    const iKok = kok ? SIM.stationerOf(s).filter(t => SIM.stationDef(t.k)?.sover && kok.tiles.includes(t.y * SIM.W + t.x)).length : -1;
+    return [
+      [`golvet i köket läggs om ruta för ruta till stengolv (${lagda} rutor, ${alla ? 'allt stengolv' : 'inte allt'})`, lagda >= 2 && alla],
+      [`nyckelrutan läggs också om (först ruta ${forsta}, nyckel ${nyckel}: ${nyckelLagd ? 'ja' : 'nej'})`, nyckelLagd],
+      [`under hela bytet är rummet ett kök med samma nyckel och ingen bädd får ställas där (${fel || 'ja'})`, !fel],
+      [`efter bytet är köket ett kök och ingen bädd står där (${kok ? SIM.rumFnId(s, kok) : 'inget rum'}, ${iKok} bäddar)`, !!kok && SIM.rumFnId(s, kok) === 'kok' && iKok === 0],
     ];
   },
 };
