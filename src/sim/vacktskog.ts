@@ -9,6 +9,7 @@ import { balans } from './balans';
 import { alive } from './folk';
 import { faltAt, faltOf, faltRuta } from './odling';
 import { hagarOf } from './hage';
+import { vidHage } from './hagruta';
 import { groundOf, MARK } from './mark';
 import { SKOG } from './skog';
 import { ledig } from './stationer';
@@ -61,7 +62,7 @@ export function byggSkog(b: State, r: VarldRad) {
   }
 }
 // rutan är ledig för att ha fällts: inget står där, inget fält och ingen hage
-const fri = (b: State, x: number, y: number) => ledig(b, x, y) && !faltAt(b, x, y) && !hagarOf(b).some(h => x >= h.x - 1 && x <= h.x + h.w && y >= h.y - 1 && y <= h.y + h.h);
+const fri = (b: State, x: number, y: number) => ledig(b, x, y) && !faltAt(b, x, y) && !hagarOf(b).some(h => vidHage(h, x, y));
 // den närmaste vattenrutan med land bredvid, inom VACKTSKOG.vattenR
 function vattnet(b: State, x0: number, y0: number) {
   const g = groundOf(b), R = VACKTSKOG.vattenR;

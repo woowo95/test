@@ -8,6 +8,7 @@ import { Ting, tingOf } from './agande';
 import { getMap } from './karta';
 import { Station, isKlar, ledig, stationerOf } from './stationer';
 import { Hage, betesdjurOf, hageHel, hageKrok, hagarOf } from './hage';
+import { inneIHage } from './hagruta';
 import { TAM, tamArt, tamdjurOf, tamEg } from './tamdjur';
 import { vaderNu } from './vader';
 import { blocked } from './byggnad';
@@ -30,10 +31,9 @@ export function hageVidVatten(s: State, h: Hage) {
   for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (x >= 0 && y >= 0 && x < W && y < H && t[y * W + x] === T.Vatten) return true;
   return false;
 }
-const iHagen = (h: Hage, x: number, y: number) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h;
 export const hoarOf = (s: State) => stationerOf(s).filter(t => t.k === 'vattenho');
 // hon i hagen, om det står en (färdig eller påbörjad)
-export const hoI = (s: State, h: Hage) => hoarOf(s).find(t => iHagen(h, t.x, t.y));
+export const hoI = (s: State, h: Hage) => hoarOf(s).find(t => inneIHage(h, t.x, t.y));
 // hagarna med djur som inte når vattnet (de behöver en ho), och de av dem som saknar en
 // En hel hage som inte når vattnet behöver en ho så snart byn har betesdjur, annars byggs hon aldrig (steg 15.1.144)
 const behoverHo = (s: State) => hagarOf(s).filter(h => (tamdjurOf(s).some(d => d.hage === h.id) || hageHel(s, h) && betesdjurOf(s).length > 0) && !hageVidVatten(s, h));

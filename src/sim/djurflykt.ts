@@ -6,6 +6,7 @@
 import { balans } from './balans';
 import { brinnande } from './brand';
 import { hageById } from './hage';
+import { inneIHage } from './hagruta';
 import { blocked } from './byggnad';
 import { avbryt } from './lager';
 import { tingOf } from './agande';
@@ -53,7 +54,7 @@ export function tamFaraSteg(s: State, dt: number) {
     if (st <= 0) continue;
     let nx = d.x + v[0] * st, ny = d.y + v[1] * st;
     const h = hageById(s, d.hage);
-    if (h && d.x >= h.x && d.x < h.x + h.w && d.y >= h.y && d.y < h.y + h.h) { nx = Math.min(h.x + h.w - 0.5, Math.max(h.x + 0.5, nx)); ny = Math.min(h.y + h.h - 0.5, Math.max(h.y + 0.5, ny)); }
+    if (h && inneIHage(h, d.x, d.y)) { nx = Math.min(h.x + h.w - 0.5, Math.max(h.x + 0.5, nx)); ny = Math.min(h.y + h.h - 0.5, Math.max(h.y + 0.5, ny)); }
     if (inMap(Math.floor(nx), Math.floor(ny)) && !blocked(s, nx, ny)) { d.x = nx; d.y = ny; count(s, 'djurFlyr'); }
   }
 }
