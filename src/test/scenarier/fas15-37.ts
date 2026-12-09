@@ -22,10 +22,17 @@ SCENARIER.grannmarknad = {
     // marknaden öppnar om två timmar på byns mitt, och från den närmaste kommer minst en
     const m = SIM.bynsMitt(s), t = s.now + 2 * SIM.HOUR;
     s.marknad = { x: m.x, y: m.y, t, slut: t + SIM.MARKNAD.timmar * SIM.HOUR, lust: Object.fromEntries(SIM.handelslust(s)), byten: 0, gaster: { ...gaster, [nara.id]: Math.max(1, vNara) } };
+    // de vuxna i byn saknar det gästerna på torget bär med sig (som i grannmarknadlust): så finns det något att byta, och provet
+    // hänger inte på att den som råkar gå till marknaden saknar just det grannbyn packade
+    const saknar = (x: SIM.State) => {
+      const t = Math.floor(x.now / SIM.HOUR), ks = [...new Set(x.people.filter(q => q.gast?.sort === 'torg').flatMap(q => Object.keys(q.gast!.varor ?? {})))];
+      for (const p of SIM.living(x)) if (!p.gast && SIM.ageOf(p, x.now) >= SIM.ALDER.vuxen) p.bruk = { t, k: ks.map(k => [0, k] as [number, string]) };
+    };
     const s0 = { ...s.stat }, d = (k: string) => (s.stat?.[k] ?? 0) - (s0[k] ?? 0);
     let pa = 0, fran = '', uteMest = 0, uteFel = 0;
     const ute0 = SIM.marknadsgasterUte(s);
     kor(s, 9, x => {
+      saknar(x);
       const mm = SIM.marknadOppen(x); if (mm) for (const q of SIM.paMarknaden(x, mm)) if (q.gast?.sort === 'torg') { pa++; fran ||= SIM.klanById(x, q.gast.klan)?.namn ?? ''; }
       const n = SIM.marknadsgasterUte(x), rakna = x.people.filter(q => q.gast?.sort === 'torg' && SIM.gastLever(q)).length; // räkningen följer gästerna (steg 16.1.68)
       uteMest = Math.max(uteMest, n); if (n < rakna) uteFel++;
