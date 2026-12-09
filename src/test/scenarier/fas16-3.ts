@@ -2416,3 +2416,70 @@ SCENARIER.omkringgolv = {
     ];
   },
 };
+
+SCENARIER.lhuskrona = {
+  text: 'Steg 16.3.32: trädkronorna och stubbarna räknas över husets rektanglar. Ett L-hus byggs där bara ett L-format område går att bygga på. Ett vuxet träd under L:ets tomma hörn, långt från båda rektanglarna, vars krona bara når in i det tomma hörnet, står kvar när huset är klart (kronaOver, husKlart). Ett träd i det tomma hörnet vars krona når in över en av rektanglarna fälls först: huset blir inte klart förrän det är borta. En stubbe i huset räknas mot husets rutor, inte mot den yttre rektangeln (stubbBrist)',
+  kor: () => {
+    // under det tomma hörnet: raden under den yttre rektangeln, i en kolumn där ingen rektangel når ner, minst två rutor från båda
+    // rektanglarna (utanför ramen runt dem)
+    const avst = (reks: SIM.Rek[], x: number, y: number) => Math.min(...reks.map(r => Math.max(r.x - x, x - (r.x + r.w - 1), r.y - y, y - (r.y + r.h - 1), 0)));
+    const yttreAv = (reks: SIM.Rek[]) => { const x = Math.min(...reks.map(q => q.x)), y = Math.min(...reks.map(q => q.y)); return { x, y, w: Math.max(...reks.map(q => q.x + q.w)) - x, h: Math.max(...reks.map(q => q.y + q.h)) - y }; };
+    const langtUnder = (reks: SIM.Rek[]) => { const y = yttreAv(reks); for (let x = y.x; x < y.x + y.w; x++) if (avst(reks, x, y.y + y.h) >= 2) return { x, y: y.y + y.h }; return undefined; };
+    // ett L-hus nära elden där bara L:ets rutor går att bygga på: formerna för familjer av olika storlek, också speglade, tills
+    // en har ett tomt hörn nedåt som är brett nog
+    let lh: SIM.Hus | undefined, ls: SIM.State | undefined;
+    for (let barn = 0; barn <= 3 && !lh; barn++) {
+      const o = parMedBarn(barn, true), h0 = SIM.planeraHus(o.s, 'familjehus', { v: 1, plats: o.n, ag: o.a.id });
+      if (!h0) continue;
+      const rum = SIM.BYGGNADER.familjehus.rum!(o.s, { v: 1, plats: o.n, ag: o.a.id }, o.n);
+      const mat = (k: string) => SIM.bitsOf(o.s).find(q => q.hus === h0.id && q.k === k)?.m ?? '';
+      const e0 = SIM.eldPlats(parMedBarn(barn, true).s);
+      for (const L of SIM.husFormer(rum, mat('vagg'), mat('golv')).filter(f => arL(f.form))) for (const fy of [false, true]) for (const fx of [false, true]) {
+        if (lh) break;
+        const y0 = yttreAv(L.form), form = L.form.map(q => ({ x: fx ? y0.w - q.x - q.w : q.x, y: fy ? y0.h - q.y - q.h : q.y, w: q.w, h: q.h }));
+        if (!langtUnder(form)) continue;
+        for (let r = 4; r < 16 && !lh; r++) for (let dy = -r; dy <= r && !lh; dy++) for (let dx = -r; dx <= r && !lh; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const px = e0.x + dx, py = e0.y + dy, reks = form.map(q => ({ x: q.x + px, y: q.y + py, w: q.w, h: q.h }));
+          const i = (x: number, y: number) => reks.some(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+          const f = parMedBarn(barn, true);
+          const q = SIM.planeraHus(f.s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id }, t => i(t % SIM.W, Math.floor(t / SIM.W)));
+          if (q && arL(q.rek) && langtUnder(q.rek)) { lh = q; ls = f.s; }
+        }
+      }
+    }
+    if (!lh || !ls) return [['ett L-hus med ett tomt hörn nedåt byggs där bara ett L går att bygga på', false]];
+    const s = ls, h = lh, g = SIM.groundOf(s), y1 = h.y + h.h;
+    const lu = langtUnder(h.rek)!, langt = lu.y * SIM.W + lu.x;
+    let nara: number | undefined;
+    // i det tomma hörnet direkt under en rektangel: kronan når in över den
+    for (let y = h.y; y < y1 && nara === undefined; y++) for (let x = h.x; x < h.x + h.w && nara === undefined; x++) if (!SIM.iHusRek(h, x, y) && SIM.iHusRek(h, x, y - 1)) nara = y * SIM.W + x;
+    if (nara === undefined || !SIM.inMap(lu.x, lu.y)) return [[`ett L-hus med plats för ett träd under det tomma hörnet (${JSON.stringify(h.rek)})`, false]];
+    // träden runt huset är borta (som när huset byggs), och två vuxna träd ställs
+    for (let y = h.y - 1; y <= y1 + 4; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
+    const tradPa = (i: number) => { g.trees[i] = 1; if (g.alder) g.alder[i] = 0; };
+    tradPa(langt); tradPa(nara);
+    const krona = SIM.kronaOver(s, h);
+    // huset byggs färdigt utan att träden fälls: alla bitar byggda
+    const bs = bitsOf(s).filter(b => b.hus === h.id), p = living(s)[0];
+    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = 1; }
+    SIM.touch(s);
+    SIM.husKlart(s, h, p);
+    const klarMedNara = h.klar !== undefined;
+    g.trees[nara] = 0; // trädet över huset fälls
+    SIM.husKlart(s, h, p);
+    const klar = h.klar !== undefined, star = g.trees[langt] >= 1, rojs = SIM.skaRojas(s).includes(langt);
+    // en stubbe på en av husets rutor: bristen räknas mot husets rutor
+    const ruta = SIM.husRutor(h)[0];
+    s.stubbar = [{ x: ruta % SIM.W, y: Math.floor(ruta / SIM.W), t: s.now, v: 1 }];
+    const brist = SIM.stubbBrist(s), vantat = 1 / SIM.husRutor(h).length, yttre = 1 / (h.w * h.h);
+    const xy = (i: number) => `${i % SIM.W},${Math.floor(i / SIM.W)}`;
+    return [
+      [`ett L-hus (${JSON.stringify(h.rek)})`, arL(h.rek)],
+      [`trädet under det tomma hörnet (${xy(langt)}) når inte över huset, trädet i hörnet under en rektangel (${xy(nara)}) gör det (${krona.map(xy).join(' ') || 'inga'})`, !krona.includes(langt) && krona.includes(nara)],
+      [`huset blir inte klart medan trädet över det står (${klarMedNara ? 'klart' : 'inte klart'})`, !klarMedNara],
+      [`huset blir klart när det är fällt, och trädet under det tomma hörnet står kvar och ska inte röjas (${klar ? 'klart' : 'inte klart'}, ${star ? 'står' : 'borta'}, ${rojs ? 'röjs' : 'röjs inte'})`, klar && star && !rojs],
+      [`en stubbe i huset räknas mot husets ${SIM.husRutor(h).length} rutor, inte den yttre rektangelns ${h.w * h.h} (${brist.toFixed(4)}, väntat ${vantat.toFixed(4)})`, Math.abs(brist - vantat) < 1e-9 && Math.abs(brist - yttre) > 1e-9],
+    ];
+  },
+};

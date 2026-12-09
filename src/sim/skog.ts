@@ -11,7 +11,7 @@ import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, Person, State, Stock, Task, W, inMap } from './typer';
-import { housesOf, iHusRek } from './byggnad';
+import { housesOf, husRutor, iHusRek, type Rek } from './byggnad';
 import { SNABBARE } from './handlingar';
 import { balans } from './balans';
 import { faltOf, faltRuta } from './odling';
@@ -55,14 +55,17 @@ export const fallTid = (s: State, i: number) => FALL_TID * Math.max(SKOG.fallMin
 // rutorna med vuxna träd som ska fällas för att något ska ligga där: lagerplatserna som lagts i skogen och fälten som
 // röjs, de rutor som inte är röjda än (steg 3.6.9)
 // träden vars krona når in över huset h (steg 9.2.49): kronan reser sig uppåt från stammen, en rad för ett vuxet träd, två för
-// ett gammalt och tre för ett jätteträd, så ett träd under huset kan skugga in över det fast stammen står utanför väggen
+// ett gammalt och tre för ett jätteträd, så ett träd under huset kan skugga in över det fast stammen står utanför väggen.
+// Kronan räknas över husets rektanglar (steg 16.3.32): ett träd under en rektangel vars krona når in i den, också i ett L:s tomma
+// hörn, men inte ett träd vars krona bara når in i det tomma hörnet
 const KRONA: Record<string, number> = { vuxet: 1, gammalt: 2, jatte: 3, torraka: 1 };
-export function kronaOver(s: State, h: { x: number; y: number; w: number; h: number }) {
-  const g = groundOf(s), ut: number[] = [];
-  for (let y = h.y + h.h; y <= h.y + h.h + 3; y++) for (let x = h.x; x < h.x + h.w; x++) {
-    if (!inMap(x, y)) continue;
+export function kronaOver(s: State, h: { x: number; y: number; w: number; h: number; rek?: Rek[] }) {
+  const g = groundOf(s), ut: number[] = [], rek = h.rek?.length ? h.rek : [h];
+  const inne = (x: number, y: number) => rek.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  for (const r of rek) for (let y = r.y + r.h; y <= r.y + r.h + 3; y++) for (let x = r.x; x < r.x + r.w; x++) {
+    if (!inMap(x, y) || inne(x, y)) continue; // (en stam i huset finns inte: den står i en annan rektangel)
     const i = y * W + x, st = g.trees[i] >= FOREST ? stadium(g, i) : null;
-    if (st && y - (KRONA[st] ?? 0) < h.y + h.h) ut.push(i);
+    if (st && y - (KRONA[st] ?? 0) < r.y + r.h && !ut.includes(i)) ut.push(i);
   }
   return ut;
 }
@@ -226,7 +229,7 @@ export function stubbBrist(s: State) {
   const ram = (x0: number, y0: number, w: number, h: number) => { const r: number[] = []; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (inMap(x, y)) { r.push(y * W + x); sett.add(y * W + x); } return r; };
   for (const z of s.lagren ?? []) pl.push(ram(z.x, z.y, z.w, z.h));
   for (const f of faltOf(s)) { const r: number[] = []; for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') { r.push(faltRuta(f, k)); sett.add(faltRuta(f, k)); } if (r.length) pl.push(r); }
-  for (const h of housesOf(s)) pl.push(ram(h.x, h.y, h.w, h.h));
+  for (const h of housesOf(s)) { const r = husRutor(h); for (const i of r) sett.add(i); pl.push(r); } // husets rektanglar, inte den yttre (steg 16.3.32)
   for (const t of s.stationer ?? []) { const { w, h } = storlekAv(t); pl.push(ram(t.x, t.y, w, h)); }
   const g = groundOf(s), annat: number[] = [];
   if (g.built) for (let i = 0; i < g.built.length; i++) if (g.built[i] && !sett.has(i)) annat.push(i);
