@@ -2534,3 +2534,32 @@ SCENARIER.remsor = {
     ];
   },
 };
+
+SCENARIER.vadby = {
+  text: 'Steg 16.3.45: en annan by på floden är inget gratis vadställe. Målets kostnad (malKostnad, stranden utan vadet) gäller bara där vägen slutar. En by på en flodruta ligger mellan två rutor nära den, där vägen genom byn vore billigare än vägen runt om byn inte kostade vadet. När båda är mål kostar vägen till den bortre lika mycket som vägen dit ensam, och den går inte genom byn utan vad',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!, v = SIM.varldMark(s)!, w = v.w, k = SIM.kostnader(vl, v, 'fots');
+    const ok = (i: number) => !v.flod[i] && isFinite(k[i]);
+    const vag = (a: number, b: number) => SIM.billigasteVag(vl, v, a, b, 'fots')?.kostnad ?? Infinity;
+    let fynd: { m: number; a: number; b: number; ensam: number; via: number } | undefined;
+    for (const p of vl.platser ?? []) {
+      const m = p.y * w + p.x;
+      if (fynd || p.k !== 'by' || !v.flod[m] || !(SIM.malKostnad(vl, v, m, 'fots') < k[m])) continue;
+      const nara: number[] = [];
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = p.x + dx, y = p.y + dy; if (x >= 0 && y >= 0 && x < w && y < v.h && ok(y * w + x)) nara.push(y * w + x); }
+      for (const a of nara) for (const b of nara) {
+        if (fynd || a >= b) continue;
+        const ensam = vag(a, b), via = vag(a, m) + vag(m, b); // via: genom byn, som om den inte kostade vadet att gå igenom
+        if (via < ensam - 0.1) fynd = { m, a, b, ensam, via };
+      }
+    }
+    if (!fynd) return [['en by på en flodruta där vägen genom den vore billigare utan vadet', false]];
+    const { m, a, b, ensam, via } = fynd;
+    const bada = SIM.narmasteMal(vl, v, a, new Set([m, b]), 2, 'fots').find(x => x.till === b);
+    return [
+      [`byn på floden kostar ${SIM.malKostnad(vl, v, m, 'fots').toFixed(2)} som mål och ${k[m].toFixed(2)} att gå igenom; genom den utan vad vore vägen ${via.toFixed(2)}, mot ${ensam.toFixed(2)}`, via < ensam],
+      [`med båda som mål kostar vägen till den bortre ${bada?.kostnad.toFixed(2)}, som vägen dit ensam (${ensam.toFixed(2)})`, !!bada && Math.abs(bada.kostnad - ensam) < 1e-3],
+      [`vägen går inte genom byn utan att vada (${bada?.rutor.includes(m) ? 'genom byn' : 'runt byn'})`, !!bada && (!bada.rutor.includes(m) || bada.kostnad >= ensam - 1e-3)],
+    ];
+  },
+};

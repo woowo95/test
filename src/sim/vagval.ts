@@ -85,10 +85,12 @@ const GRANNAR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, S2], [1, -
 // målets kostnad (steg 16.1.118): rutans kostnad när den är vägens mål, där en plats med strand inte kostar vadet
 export const malKostnad = (vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, frusen = !!vl.frusen) => rutKostnad(vl, v, i, fs, undefined, frusen, true) / ledFart(vl, i);
 const malKarta = (vl: Varlden, v: VarldMark, fs: Fardsatt, mal: Iterable<number>) => { const m = new Map<number, number>(); for (const i of mal) m.set(i, malKostnad(vl, v, i, fs)); return m; };
-// km: målens kostnad, när de är mål (malKostnad)
+// km: målens kostnad (malKostnad), som gäller bara när vägen slutar där (steg 16.3.45): att komma fram till ett mål är ett eget
+// läge (det sista lagret, NB), som sökningen stannar i och inte går vidare från, och klar frågas bara där. Den som går förbi
+// ett mål, som en annan by på floden mitt på vägen, betalar rutans kostnad k[j] med vadet. Utan km är varje läge en ankomst
 function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, est: (i: number) => number, klar: (i: number, li: number) => boolean, km?: Map<number, number>) {
-  const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten;
-  const g = new Float64Array(w * h * NB).fill(Infinity), fran = new Int32Array(w * h * NB).fill(-1), sett = new Uint8Array(w * h * NB);
+  const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten, S = NB + 1; // S: lägena per ruta, torrheten och ankomsten
+  const g = new Float64Array(w * h * S).fill(Infinity), fran = new Int32Array(w * h * S).fill(-1), sett = new Uint8Array(w * h * S);
   const hf: number[] = [], hi: number[] = []; // en binär hög med (f, läge)
   const upp = (f: number, i: number) => {
     let n = hf.length; hf.push(f); hi.push(i);
@@ -104,29 +106,34 @@ function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, 
     }
     return i;
   };
-  const a0 = a * NB; g[a0] = 0; upp(est(a), a0);
+  // ett steg in på ruta j med kostnaden kj, till torrhetens lager eller till ankomsten (fram)
+  const steg = (li: number, b: number, j: number, kj: number, f: number, fram: boolean) => {
+    const c = kj * f, nb = vat[j] ? 0 : Math.min(sist, b + Math.max(1, Math.round(c))), lj = j * S + (fram ? NB : nb);
+    if (sett[lj]) return;
+    const ng = g[li] + c * (nb === sist ? extra : 1);
+    if (ng < g[lj]) { g[lj] = ng; fran[lj] = li; upp(ng + est(j), lj); }
+  };
+  const a0 = a * S; g[a0] = 0; upp(est(a), a0);
   let mal = -1;
   while (hf.length) {
     const li = ta();
     if (sett[li]) continue;
     sett[li] = 1;
-    const i = Math.floor(li / NB), b = li - i * NB;
-    if (klar(i, li)) { mal = li; break; }
+    const i = Math.floor(li / S), b = li - i * S;
+    if ((b === NB || !km) && klar(i, li)) { mal = li; break; }
+    if (b === NB) continue; // vägen slutade här
     const x = i % w, y = Math.floor(i / w);
     for (const [dx, dy, f] of GRANNAR) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const j = ny * w + nx;
-      const kj = km?.get(j) ?? k[j];
-      if (!isFinite(kj)) continue;
       if (dx && dy && (!isFinite(k[y * w + nx]) || !isFinite(k[ny * w + x]))) continue; // inte snett förbi ett hörn
-      const steg = kj * f, nb = vat[j] ? 0 : Math.min(sist, b + Math.max(1, Math.round(steg))), lj = j * NB + nb;
-      if (sett[lj]) continue;
-      const ng = g[li] + steg * (nb === sist ? extra : 1);
-      if (ng < g[lj]) { g[lj] = ng; fran[lj] = li; upp(ng + est(j), lj); }
+      if (isFinite(k[j])) steg(li, b, j, k[j], f, false);
+      const mj = km?.get(j);
+      if (mj !== undefined && isFinite(mj)) steg(li, b, j, mj, f, true);
     }
   }
-  return { g, fran, NB, mal };
+  return { g, fran, NB: S, mal };
 }
 const spara = (fran: Int32Array, b: number, NB: number) => { const r: number[] = []; for (let i = b; i !== -1; i = fran[i]) r.push(Math.floor(i / NB)); return r.reverse(); };
 
