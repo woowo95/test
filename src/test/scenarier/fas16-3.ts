@@ -8,7 +8,7 @@ import { foretagBy } from './fas14';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { SCENARIER, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
+import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -2481,6 +2481,39 @@ SCENARIER.lhuskrona = {
       [`huset blir inte klart medan trädet över det står (${klarMedNara ? 'klart' : 'inte klart'})`, !klarMedNara],
       [`huset blir klart när det är fällt, och trädet under det tomma hörnet står kvar och ska inte röjas (${klar ? 'klart' : 'inte klart'}, ${star ? 'står' : 'borta'}, ${rojs ? 'röjs' : 'röjs inte'})`, klar && star && !rojs],
       [`en stubbe i huset räknas mot husets ${SIM.husRutor(h).length} rutor, inte den yttre rektangelns ${h.w * h.h} (${brist.toFixed(4)}, väntat ${vantat.toFixed(4)})`, Math.abs(brist - vantat) < 1e-9 && Math.abs(brist - yttre) > 1e-9],
+    ];
+  },
+};
+
+SCENARIER.uppdragvantat = {
+  text: 'Steg 16.3.37: en färd till ett uppdrag räknar med de färder som redan är på väg dit, som gruvfärden gör. Värdet av ett uppdrag eller en ruin minskas med det färderna på väg till samma uppdrag väntas ta (vant på färden). En stor by med många lediga vuxna skickar en färd mot ett utlyst uppdrag hos grannen och mot en liten ruin, och medan den är på väg skickar byn ingen till dit; en ruin med mer än en färd bär är fortfarande värd en färd till',
+  kor: () => {
+    const s = utanFarder(SIM.cloneState(testBy(3))), vl = s.varld!;
+    const r = vl.rader!.find(x => SIM.lever(vl, x) && x.nr !== vl.huvud && SIM.BYSORTER[x.sort].ledare && SIM.radGrannar(vl, x).filter(g => g.nr !== vl.huvud && SIM.BYSORTER[g.sort].folk).length >= 2);
+    if (!r) return [['en by med två grannbyar', false]];
+    const [d, m] = SIM.radGrannar(vl, r).filter(g => g.nr !== vl.huvud && SIM.BYSORTER[g.sort].folk);
+    r.tal.folk = 20; r.tal.styrka = 20; // många lediga vuxna: kanSkicka hindrar inte en andra färd
+    const ut = (c: SIM.ByCtx, id: (f: SIM.RadFard) => boolean) => { const n0 = vl.nastaFard ?? 0; SIM.BYHANDLINGAR.uppdrag.gor(c); return (vl.farder ?? []).filter(x => x.id > n0 && x.fran === r.nr && id(x)); };
+    // ett utlyst uppdrag hos grannen m
+    const u = SIM.utlys(vl, 'hjalp', SIM.byPlats(vl, m.nr)!.nr, { k: 'styre', rad: m.nr }, { silver: 300 }, s.now)!;
+    const cu = SIM.byCtx(s, vl, r, m, s.now), pu1 = SIM.BYHANDLINGAR.uppdrag.poang(cu);
+    const fu = ut(cu, x => x.uppdrag === u.id), pu2 = SIM.BYHANDLINGAR.uppdrag.poang(cu), fu2 = ut(cu, x => x.uppdrag === u.id);
+    // en liten ruin efter grannen d: mindre än en färd bär (BYHANDLING.last)
+    SIM.undergang(s, vl, d, s.now);
+    const rnr = SIM.byPlats(vl, d.nr)!.nr, ruin = SIM.ruinRad(vl, rnr)!;
+    const silver = (v: number) => { ruin.kvar = { silver: Math.max(1, Math.floor(v / SIM.grundvarde('silver'))) }; ruin.kvarT = s.now; };
+    silver(SIM.BYHANDLING.last * 0.75);
+    const cr = SIM.byCtx(s, vl, r, ruin, s.now), pr1 = SIM.BYHANDLINGAR.uppdrag.poang(cr);
+    const fr = ut(cr, x => x.uppdrag === SIM.fyndId(rnr)), pr2 = SIM.BYHANDLINGAR.uppdrag.poang(cr), fr2 = ut(cr, x => x.uppdrag === SIM.fyndId(rnr));
+    // en stor ruin: mer än två färder bär, så en färd till är värd resan medan den första är ute
+    silver(SIM.BYHANDLING.last * 3);
+    const pr3 = SIM.BYHANDLINGAR.uppdrag.poang(cr);
+    return [
+      [`${r.namn} skickar en färd mot uppdraget hos ${m.namn} (poängen ${pu1.toFixed(2)}, ${fu.length} färd, väntar ${fu[0]?.vant ?? 0})`, pu1 > 0 && fu.length === 1 && (fu[0].vant ?? 0) > 0],
+      [`medan den är på väg skickar byn ingen till dit (poängen ${pu2.toFixed(2)}, ${fu2.length} färder till)`, pu2 <= 0 && fu2.length === 0],
+      [`${r.namn} skickar en färd mot den lilla ruinen efter ${d.namn} (poängen ${pr1.toFixed(2)}, ${fr.length} färd, väntar ${fr[0]?.vant ?? 0})`, pr1 > 0 && fr.length === 1 && (fr[0].vant ?? 0) > 0],
+      [`medan den är på väg skickar byn ingen till dit (poängen ${pr2.toFixed(2)}, ${fr2.length} färder till)`, pr2 <= 0 && fr2.length === 0],
+      [`en ruin med mer än en färd bär är värd en färd till medan den första är ute (poängen ${pr3.toFixed(2)})`, pr3 > 0],
     ];
   },
 };
