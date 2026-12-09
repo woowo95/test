@@ -204,13 +204,11 @@ SCENARIER.familjehus = {
     const arv = h?.ag === b.id && h.namn === husNamn(b.name);
     b.left = s.now; stepByggnader(s);
     const byns = !!h && h.ag === undefined;
-    // vanliga byar: familjehus byggs när par fått barn och har råd
+    // vanliga byar: familjehus byggs när par fått barn och har råd. Testbyn efter fem dygn har par med barn, så det syns inom
+    // några dygn (en ny by kan gå över 40 dygn innan något par har barn och råd); det som räknas är de som planeras här
     let planerat = 0, dygn = 0;
-    for (const seed of [6, 4, 2]) {
-      const v = createState(seed, START);
-      for (dygn = 1; dygn <= 40 && !planerat; dygn++) { kor(v, 24); planerat = v.stat?.planerat_familjehus ?? 0; }
-      if (planerat) break;
-    }
+    const v = cloneState(testBy(5)), pl0 = v.stat?.planerat_familjehus ?? 0;
+    for (dygn = 1; dygn <= 10 && !planerat; dygn++) { kor(v, 24); planerat = (v.stat?.planerat_familjehus ?? 0) - pl0; }
     return [
       [`familjen är ägaren, partnern och barnen (${fam.length})`, fam.length === 3 && fam.includes(c.id)],
       ['en familj som inte har råd bygger inget eget hus', fattig],
@@ -385,15 +383,11 @@ SCENARIER.paborjat = {
     const valjs = !!sp && tileOf(sp.x, sp.y) === ti;
     const r = living(s).find(x => x !== p)!, rt = uppgift(r, 'falla'); rt.tx = ft.tx; rt.ty = ft.ty; startWork(s, r, rt);
     const kvar = rt.until - s.now === fallTid(s, ti) - 60 * SEC;
-    // i en vanlig by avbryts arbete och tas upp igen. Om det händer beror på byn: sedan toa-smutsen kom (steg 2.7.2) råkar
-    // inget tas upp igen i by 6 på 30 dygn, så nästa by prövas (by 4 och 5 har det 2–3 gånger)
-    let st: Record<string, number> = {};
-    for (const by of [6, 4, 5]) {
-      const v = createState(by, START);
-      kor(v, 30 * 24);
-      st = v.stat ?? {};
-      if ((st.fortsatt ?? 0) > 0 && (st.iSammaPass ?? 0) > 0) break;
-    }
+    // i en vanlig by avbryts arbete och tas upp igen: testbyn efter fem dygn, som redan har folk som gör redskap, körs tills
+    // båda har hänt (högst 30 dygn); det som räknas är det som händer här
+    const v = cloneState(testBy(5)), st0 = { ...v.stat }, st: Record<string, number> = {};
+    let pd = 0;
+    for (; pd < 30 && !(st.fortsatt > 0 && st.iSammaPass > 0); pd++) { kor(v, 24); for (const k of ['fortsatt', 'iSammaPass', 'upplost']) st[k] = (v.stat?.[k] ?? 0) - (st0[k] ?? 0); }
     return [
       ['materialet tas när arbetet börjar, och tiden räknas därifrån', tagit],
       ['det påbörjade slits medan ingen arbetar med det, och arbetet som gjorts finns kvar', slits],
@@ -405,8 +399,8 @@ SCENARIER.paborjat = {
       ['det påbörjade går i arv', arv],
       ['ett halvfällt träd står kvar och väljs först', heltid && valjs],
       ['den som fäller det färdigt gör bara det som är kvar', kvar],
-      [`i en vanlig by tas avbrutet arbete upp igen (${st.fortsatt ?? 0} gånger på 30 dygn, 30 år i spelet; ${st.upplost ?? 0} upplösta)`, (st.fortsatt ?? 0) > 0],
-      [`ett pass med redskap delas inte upp: när ett är klart görs ett till om byn vill ha fler (${st.iSammaPass ?? 0} gånger på 30 dygn; steg 2.3.8)`, (st.iSammaPass ?? 0) > 0],
+      [`i en vanlig by tas avbrutet arbete upp igen (${st.fortsatt ?? 0} gånger på ${pd} dygn, lika många år i spelet; ${st.upplost ?? 0} upplösta)`, (st.fortsatt ?? 0) > 0],
+      [`ett pass med redskap delas inte upp: när ett är klart görs ett till om byn vill ha fler (${st.iSammaPass ?? 0} gånger på ${pd} dygn; steg 2.3.8)`, (st.iSammaPass ?? 0) > 0],
     ];
   },
   lang: true,
