@@ -2372,3 +2372,39 @@ SCENARIER.golvnyckel = {
     ];
   },
 };
+
+SCENARIER.omkringgolv = {
+  text: 'Steg 16.3.30: ett hus byggt runt något kan få ett bättre golv. Ett torkhus byggs runt en torkställning (omkringA) och har då färre rutor inne än husreglerna (HUS.minSida) kräver av ett nytt hus. Byn kan lerklining och har lera. Byggplanens förbättringar (planForbattra) ger torkhuset ett lergolv, för husreglerna prövas bara för det som ändrar husets form (ett nytt hus, en utbyggnad), inte för ett nytt golv i ett färdigt hus',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    s.stationer = (s.stationer ?? []).filter(q => q.k !== 'vagn'); // grundarnas vagn står inte där torkhuset prövas
+    klockan(s); byggare(s);
+    SIM.planBuild(s); byggKlart(s);
+    const hu = housesOf(s)[0];
+    (s.stationer ??= []).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'tork', x: hu.x + hu.w + 6, y: hu.y, kvar: 0 } as SIM.Station);
+    SIM.touch(s);
+    s.byggBehov = undefined; s.ruttet = 10; s.byggSok = undefined;
+    SIM.planBuild(s);
+    const t = housesOf(s).find(h => h.fn === 'torkhus');
+    if (!t) return [['ett torkhus byggs runt torkställningen', false]];
+    byggKlart(s, t);
+    const iw = t.w - 2, ih = t.h - 2, smalt = Math.min(iw, ih) < SIM.HUS.minSida;
+    // byn kan lerklining och har lera
+    for (const q of vuxna(s)) q.tek = { ...q.tek, lerklining: 1 };
+    SIM.setAmount(s, 'lera', 40);
+    const golvT = () => bitsOf(s).filter(b => b.hus === t.id && b.k === 'golv');
+    const forslag = SIM.BYGGATGARDER.battreGolv.foresla(s, { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 } as SIM.ByggBehov, () => true).filter(f => f.hus?.id === t.id);
+    // förbättringarna görs en i taget tills torkhuset fått ett lergolv eller inget mer finns att göra
+    let lergolv = false, val = 0;
+    for (; val < 80 && !lergolv; val++) {
+      const at = SIM.planForbattra(s);
+      if (!at) break;
+      lergolv = golvT().some(b => b.m === 'lergolv');
+    }
+    return [
+      [`ett torkhus byggs runt torkställningen med ${iw}×${ih} rutor inne, färre än husreglerna kräver (minst ${SIM.HUS.minSida} på varje sida)`, smalt],
+      [`byggplanen föreslår ett lergolv i torkhuset (${forslag.map(f => f.ritning[0].m).join(', ') || 'inget'})`, forslag.some(f => f.ritning[0].m === 'lergolv')],
+      [`förbättringarna ger torkhuset ett lergolv (efter ${val} val: ${lergolv ? 'ja' : 'nej'})`, lergolv],
+    ];
+  },
+};

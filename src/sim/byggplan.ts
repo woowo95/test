@@ -1264,8 +1264,11 @@ function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean 
   if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA' || ATGARDER[f.at].gor) return true; // inga rutor ändras
   if (f.at === 'stockvagA' || f.at === 'bryggaA' || f.at === 'infartA') return f.ritning.length > 0;
   if (f.at === 'omkringA') return f.ritning.some(q => q.m === 'oppning') && f.ritning.every(q => MATERIAL[q.m]); // väggarna står runt det som redan står
-  // husreglerna för varje rektangel av huset, och golvrutorna sammanlagt (steg 16.3.6)
-  const reks = f.rek ?? f.hus?.rek ?? (f.w ? [{ x: f.x, y: f.y, w: f.w, h: f.h }] : []);
+  // husreglerna för varje rektangel av huset, och golvrutorna sammanlagt (steg 16.3.6), för det som ändrar husets form: ett nytt
+  // hus (rektangeln förslaget ritar) och en utbyggnad eller flygel (husets nya rektanglar, f.rek). En ändring av bitar i ett färdigt
+  // hus (golvet, väggarna, kliningen) ändrar inte formen, och då räcker att materialen finns (steg 16.3.30): ett hus byggt runt
+  // något (omkringA) behöver inte följa husreglerna för att få ett bättre golv
+  const reks = f.rek ?? (!f.hus && f.w ? [{ x: f.x, y: f.y, w: f.w, h: f.h }] : []);
   const fel = (r: Rek) => { const iw = r.w - 2, ih = r.h - 2; return Math.min(iw, ih) < HUS.minSida || Math.min(iw, ih) > HUS.maxSida || Math.max(iw, ih) > HUS.langSida * Math.min(iw, ih); };
   if (reks.some(fel) || reks.reduce((n, r) => n + (r.w - 2) * (r.h - 2), 0) > BYGG.maxInne) return false;
   if ((f.at === 'nyttRum' || f.at === 'forradRumA') && f.oppnas.length) return f.ritning.every(a => MATERIAL[a.m] && okAt(a.y * W + a.x)); // en flygel prövas som en utbyggnad (steg 16.3.10)
