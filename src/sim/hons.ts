@@ -11,7 +11,7 @@
 import { balans } from './balans';
 import { count, forstaGang, log } from './folk';
 import { put } from './lager';
-import { rnd } from './slump';
+import { r3, rnd } from './slump';
 import { DAY, HOUR_S, State, inMap } from './typer';
 import { blocked } from './byggnad';
 import { iIstiden, isLight, kalender } from './tid';
@@ -48,9 +48,11 @@ export function honsStrovar(s: State, dt: number) {
     if (!tamArt(d.art).sjalv || d.fahus !== undefined) continue;
     if (rnd(s, 'tamdjur') >= c) continue;
     const v = rnd(s, 'tamdjur') * Math.PI * 2, r = HONS.strovR * (0.4 + 0.6 * rnd(s, 'tamdjur'));
-    let x = d.x + Math.cos(v) * r, y = d.y + Math.sin(v) * r;
+    let x = r3(d.x) + Math.cos(v) * r, y = r3(d.y) + Math.sin(v) * r;
     const dx = x - m.x, dy = y - m.y, a = Math.hypot(dx, dy);
     if (a > HONS.r) { x = m.x + dx / a * HONS.r; y = m.y + dy / a * HONS.r; } // vid kanten vänder hon tillbaka mot byn
+    // platsen sparas med tre decimaler (avrunda i steg.ts), och hönan går från den sparade platsen: så räknar en sparad och inläst by likadant
+    x = r3(x); y = r3(y);
     if (inMap(Math.floor(x), Math.floor(y)) && !blocked(s, x, y)) { d.x = x; d.y = y; }
   }
 }
