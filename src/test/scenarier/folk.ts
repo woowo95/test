@@ -2661,22 +2661,26 @@ SCENARIER.berattare = {
   kor: () => {
     let prov = 0, medLyssnare = 0, ensamKvar = 0, bara = 0;
     for (const seed of [3, 8]) {
-      const s = createState(seed, START), ensamFore = new Set<object>();
-      for (let i = 0; i < 4 * 24 * 3600 / BEAT; i++) {
-        step(s, BEAT);
+      // hur länge varje berättelse har varit utan någon som hör räknas i korta steg (tio sekunder, fem slag), så att den som fick en
+      // lyssnare en stund mellan två prov inte räknas som ensam hela tiden; proven om lyssnarna görs var femte minut som förut
+      const s = createState(seed, START), ensam = new Map<object, number>(), kort = 10;
+      for (let i = 0; i < 4 * 24 * 3600 / kort; i++) {
+        step(s, kort);
         const ber = living(s).filter(p => p.task?.act === 'beratta' && p.task.phase === 'do');
         for (const p of ber) {
-          prov++;
           const hor = living(s).filter(q => q !== p && SIM.kanPrata(s, q) && SIM.horHar(s, p, q));
+          const e = hor.length ? 0 : (ensam.get(p.task!) ?? 0) + kort; ensam.set(p.task!, e);
+          if (e > SIM.SAMTAL.ensamSek + kort) ensamKvar++;
+          if ((i + 1) % (BEAT / kort)) continue;
+          prov++;
           if (hor.some(q => q.task!.act !== 'beratta')) medLyssnare++;
           if (hor.length && hor.every(q => q.task!.act === 'beratta')) bara++;
-          if (!hor.length) { if (ensamFore.has(p.task!)) ensamKvar++; ensamFore.add(p.task!); }
         }
       }
     }
     return [
       [`de som berättar har någon som lyssnar (${medLyssnare} av ${prov} prov under fyra dygn i två byar, fyra år i spelet)`, prov > 20 && medLyssnare >= prov * 0.8],
-      [`ingen berättar ensam längre än SAMTAL.ensamSek (${ensamKvar} gånger ensam i två prov i rad med samma berättelse)`, ensamKvar === 0],
+      [`ingen berättar ensam längre än SAMTAL.ensamSek (${ensamKvar} gånger ensam längre, räknat var tionde sekund)`, ensamKvar === 0],
       [`berättare berättar sällan bara för varandra (${bara} av ${prov})`, bara <= prov * 0.1],
     ];
   },
