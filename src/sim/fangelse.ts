@@ -23,7 +23,7 @@ export const FANG = balans('fangelse', {
   aggression: 0.04, // och ledarens aggression över mitten (10) så här mycket per steg
   bas: 0.5, // viljan börjar så här långt under noll
   galler: 0.33, // byn vill ha ett fängelse när viljan är över så här
-  akut: 0.6, // byggbehovets vikt när byn vill ha ett fängelse och saknar ett, eller det är fullt
+  akut: 0.6, // byggbehovets vikt när byn vill ha ett fängelse och dess fängelser har färre platser än fangelsePlatser
   bryt: 0.75, // fången börjar slå sönder dörren när viljan att komma ut går över detta
   modV: 0.04, // viljan att komma ut: modet över mitten (10), per steg ...
   humorV: 0.8, // ... lågt humör (1 − humöret) ...
@@ -90,11 +90,14 @@ export function fangTagna(s: State) {
 export const fangeTagen = (s: State) => { (s.fangTagen ??= []).push(s.now); };
 // platserna: det största av de som sitter där nu och de hårda domarna och tagna fångarna den senaste tiden, minst en (steg 16.1.154)
 export const fangelsePlatser = (s: State) => Math.max(1, fangar(s).length, hardaDomar(s) + fangTagna(s));
-// byggbehovet (BYGGNADER.fangelse): när byn vill ha ett fängelse och saknar ett, eller det som finns är fullt
+// platserna byns fängelser har: rutorna inne i dem
+export const fangelseHar = (s: State) => fangelseHus(s).reduce((n, h) => n + rutorI(s, h).length, 0);
+// byggbehovet (BYGGNADER.fangelse): när byn vill ha ett fängelse och behöver fler platser än dess fängelser har, innan det är
+// fullt (steg 16.3.50). Platsen är de som saknas
 export function fangelseAkut(s: State) {
   if (fangelseVilja(s) <= FANG.galler) return { v: 0, plats: 0 };
-  const hs = fangelseHus(s), fullt = hs.length > 0 && hs.every(h => rutorI(s, h).length > 0 && fangar(s, h).length >= rutorI(s, h).length);
-  return !hs.length || fullt ? { v: FANG.akut, plats: fangelsePlatser(s) } : { v: 0, plats: 0 };
+  const saknas = fangelsePlatser(s) - fangelseHar(s);
+  return saknas > 0 ? { v: FANG.akut, plats: saknas } : { v: 0, plats: 0 };
 }
 // ett byggt fängelse med ledig plats (straffet Fängelse kräver det, steg 11.12.3)
 export const fangelseLedigt = (s: State) => fangelseHus(s).find(h => fangelseKlart(s, h) && fangar(s, h).length < rutorI(s, h).length);

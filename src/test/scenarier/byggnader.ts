@@ -1139,7 +1139,7 @@ const fangelseBy = () => {
 SCENARIER.fangelse = {
   env: { BALANS: 'fangelse.vakt=0,fangelse.stoppBas=-9,bjornmote.anfall=0,bjornmote.anfallUngar=0' }, // ingen vaktar och ingen går dit (det prövar fangvakt); björnen anfaller inte: i by 6 dödar den annars de vuxna (sedan B.77)
   lang: true,
-  text: 'Fängelset (steg 11.12.1, fangelse.ts): ett hus med en trädörr, som byn vill bygga efter hårda domar (steg 12.1.27: inget påbud). Den som sitter inne går inte ut, en annan går in och ut, med lågt humör slår fången sönder dörren på 20 minuter, larmet rymning går, och byn hänger en ny dörr',
+  text: 'Fängelset (steg 11.12.1, fangelse.ts): ett hus med en trädörr, som byn vill bygga efter hårda domar (steg 12.1.27: inget påbud) och bygga ut innan det är fullt (steg 16.3.50). Den som sitter inne går inte ut, en annan går in och ut, med lågt humör slår fången sönder dörren på 20 minuter, larmet rymning går, och byn hänger en ny dörr',
   kor: () => {
     const s = createState(6, START); klockan(s, 10); medHus(s);
     // viljan (steg 12.1.27, inget påbud): utan hårda domar vill byn inget fängelse, inte heller med seden Rang ensam; med hårda domar
@@ -1152,6 +1152,15 @@ SCENARIER.fangelse = {
     const h = housesOf(s)[0]; h.fn = 'fangelse';
     const dorr = SIM.fangelseDorr(s, h)!; dorr.dorr = 'tradorr'; SIM.touch(s);
     const klart = SIM.fangelseKlart(s, h);
+    // steg 16.3.50: ett fängelse med en plats (bara ett golv lagt) och tre hårda domar planerar de två platser som saknas medan
+    // platsen är ledig; med tre platser och samma domar planeras inget
+    const golv = bitsOf(s).filter(b => b.hus === h.id && b.k === 'golv'), golvB = golv.map(b => b.b);
+    golv.forEach((b, i) => { if (i > 0) b.b = 0; }); SIM.touch(s);
+    s.styre.ratt = [0, 1, 2].map(i => ({ t: s.now - i * SIM.HOUR, led: l0.id, ledNamn: l0.name, om: l0.id, namn: l0.name, steg: 3 }) as never);
+    const enPlats = SIM.fangelseHar(s), ledig = !!SIM.fangelseLedigt(s), fler = SIM.fangelseAkut(s);
+    golv.forEach((b, i) => { if (i > 0 && i < 3) b.b = golvB[i]!; }); SIM.touch(s);
+    const trePlatser = SIM.fangelseHar(s), inga = SIM.fangelseAkut(s);
+    golv.forEach((b, i) => { b.b = golvB[i]!; }); s.styre.ratt = []; SIM.touch(s);
     const vuxna = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), [p, q] = vuxna as [SIM.Person, SIM.Person];
     SIM.satt(s, p, h, 'Dömd i scenariot', s.now + 3 * SIM.DAY);
     const inne = (r: SIM.Person) => SIM.roomAt(s, r.x, r.y)?.hus === h.id;
@@ -1173,6 +1182,7 @@ SCENARIER.fangelse = {
     return [
       [`utan domar och utan seden Rang vill byn inget fängelse (${utanLedare}), inte heller med Rang ensam (${utan}), och efter fyra hårda domar vill byn bygga ett (${med.v}, ${med.plats} plats)`, utanLedare === 0 && utan === 0 && med.v > 0 && med.plats >= 1],
       ['fängelset räknas som byggt när huset är klart och trädörren hänger', klart],
+      [`ett fängelse med ${enPlats} plats, ledig (${ledig ? 'ja' : 'nej'}), och tre hårda domar planerar fler platser (${fler.v}, ${fler.plats} platser); med ${trePlatser} platser planeras inget (${inga.v})`, enPlats === 1 && ledig && fler.v > 0 && fler.plats === 2 && trePlatser === 3 && inga.v === 0],
       ['den som sitter inne med gott humör går inte ut på sex timmar', satt6],
       ['en annan går in och ut som vanligt (sitter inte fast)', qUte],
       [`med lågt humör är dörren sönder efter ${min.toFixed(0)} minuter (20 och vägen till dörren, och hen väljer om när halvtimmen inne är slut), larmet rymning har gått och hen är fri`, sonder > 0 && min >= 20 && min <= 60 && fri && larm],
