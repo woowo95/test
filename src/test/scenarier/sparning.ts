@@ -157,7 +157,10 @@ async function molnProv(): Promise<Koll[]> {
   // en by med en väckt grannby (steg 11.13.9) kommer tillbaka ur molnet som den sparades: huvudbyns folk är huvudbyns, och den
   // väckta byn läses ur sina egna delar
   const v = SIM.cloneState(testBy(10)), m2 = nyttMoln(); dok.clear(); kasta = false;
-  kor(v, 24); // under dygnet väcks en grannby (som i historik)
+  // en grannby väcks (som testknappen gör) och går sex timmar i slagen med huvudbyn: om ett sällskap råkar ge sig av och väcka en
+  // by hänger på byns utveckling, och det som prövas här är att den väckta byn kommer tillbaka ur molnet
+  { const vl = v.varld!, r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q) && q.nr !== vl.huvud && q.tal.folk >= 1)[0]; if (r) SIM.vackTest(v, r.nr); }
+  kor(v, 6);
   await sparaMoln(db, 'v', serializeParts(v), m2);
   const r2 = await lasMoln(db, 'v'), v2 = r2 && 'delar' in r2 ? tolka({ delar: r2.delar }) : null;
   const ids = (x: State | null | undefined) => (x?.people ?? []).map(q => q.id).join();
