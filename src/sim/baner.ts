@@ -127,7 +127,7 @@ export function banerTimme(s: State) {
 ROVAT.baner = (s, f, t, r) => {
   banerTaget(s, t, f.ur);
   if (t.trofe !== undefined || !t.flagga) return false;
-  (s.gastTing ??= []).push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: t.c, agare: r.id, hos: r.id, flagga: t.flagga, ...(t.q !== undefined ? { q: t.q } : {}) });
+  (s.gastTing ??= []).push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'baner', c: t.c, agare: r.id, hos: r.id, flagga: t.flagga, ...(t.q !== undefined ? { q: t.q } : {}), ...(t.fargMal ? { fargMal: [...t.fargMal] } : {}) }); // färgerna som återstår följer med (steg 16.3.41)
   return true;
 };
 // rövaren som har byns baner faller eller ger upp: det kommer tillbaka till byn
@@ -136,7 +136,7 @@ ATERTAGET.baner = (s, t) => { if (t.trofe === undefined) tillByn(s, t); };
 // trofé med deras flagga (banerTrofe). p är bybon som tog det
 function tillByn(s: State, t: Ting, p?: Person) {
   s.gastTing = (s.gastTing ?? []).filter(q => q !== t);
-  const nt = newTing(s, 'baner', t.c, BYN); nt.flagga = t.flagga; if (t.q !== undefined) nt.q = t.q;
+  const nt = newTing(s, 'baner', t.c, BYN); nt.flagga = t.flagga; if (t.q !== undefined) nt.q = t.q; if (t.fargMal) nt.fargMal = [...t.fargMal];
   return banerTrofe(s, t.trofe ?? s.varld?.huvud, nt, p);
 }
 

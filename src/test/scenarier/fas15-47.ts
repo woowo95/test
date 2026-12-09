@@ -93,7 +93,7 @@ SCENARIER.baner = {
 };
 
 SCENARIER.banerbyte = {
-  text: 'Steg 15.5.14: ett baner som tas i strid blir en trofé hos vinnarna, som ger en stolt tanke hos den som ser det, och en skam hos förlorarna, med en rad i krönikan, ett rykte i världens krönika och en sämre relation till byn som tog det. Byn som förlorat sitt baner vill väva ett nytt',
+  text: 'Steg 15.5.14: ett baner som tas i strid blir en trofé hos vinnarna, som ger en stolt tanke hos den som ser det, och en skam hos förlorarna, med en rad i krönikan, ett rykte i världens krönika och en sämre relation till byn som tog det. Byn som förlorat sitt baner vill väva ett nytt. Ett baner med färgbad kvar som rövas och tas tillbaka behåller färgerna som återstår (steg 16.3.41)',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     s.ting = (s.ting ?? []).filter(t => t.k !== 'baner'); delete s.flagga; delete s.banerForlust;
@@ -108,6 +108,15 @@ SCENARIER.banerbyte = {
     const rel1 = SIM.relation(vl, vl.huvud!, rad.nr) ?? 0, v1 = SIM.projektVarde(s, 'baner');
     const rykte = (vl.kronika ?? []).find(h => h.k === 'baner' && h.by === rad.nr && h.mot === vl.huvud);
     const krona = (s.hist?.kronika ?? []).slice(bk0).some(k => /tog byns baner/.test(k[1]));
+    // steg 16.3.41: ett baner med två färgbad kvar rövas och tas tillbaka, och färgerna som återstår följer med
+    const sf = SIM.cloneState(testBy(10));
+    sf.ting = (sf.ting ?? []).filter(t => t.k !== 'baner'); delete sf.banerForlust;
+    const ofargat = SIM.newTing(sf, 'baner', 1, SIM.BYN); ofargat.flagga = SIM.flaggaNu(sf); ofargat.fargMal = ['blatt', 'rott'];
+    sf.ting = sf.ting!.filter(t => t !== ofargat);
+    SIM.ROVAT.baner(sf, { ur: rad.nr } as SIM.Rovarflock, ofargat, { id: -999 } as SIM.Person);
+    const hosRovaren = (sf.gastTing ?? []).find(t => t.k === 'baner' && t.hos === -999);
+    if (hosRovaren) SIM.ATERTAGET.baner(sf, hosRovaren, { id: -999 } as SIM.Person);
+    const tillbaka = (sf.ting ?? []).find(t => t.k === 'baner' && t.agare === SIM.BYN && t.trofe === undefined);
     // byn tar ett baner från grannbyn: en trofé med deras flagga, som byn äger
     const relT0 = SIM.relation(vl, rad.nr, vl.huvud!) ?? 0;
     const tr = SIM.banerTrofe(s, rad.nr);
@@ -128,6 +137,7 @@ SCENARIER.banerbyte = {
       [`en rad i byns krönika och ett rykte i världens krönika (${rykte ? SIM.varldHandelseText(vl, rykte) : 'inget'})`, krona && !!rykte],
       [`byns syn på dem som tog det sjunker (${rel0} till ${rel1})`, rel1 < rel0],
       [`byn vill väva ett nytt: värdet i projekten växer (${v0.toFixed(3)} till ${v1.toFixed(3)})`, v1 > v0],
+      [`banret som rövats och tagits tillbaka har färgerna kvar att bada (hos rövaren ${hosRovaren?.fargMal?.join(', ') ?? 'inga'}, tillbaka ${tillbaka?.fargMal?.join(', ') ?? 'inga'})`, !!hosRovaren && tillbaka?.fargMal?.join(',') === 'blatt,rott' && tillbaka.hos === undefined],
       [`trofén bär deras flagga och ägs av byn (${tr.flagga ? SIM.flaggText(tr.flagga) : 'ingen'})`, tr.agare === SIM.BYN && tr.trofe === rad.nr && !!tr.flagga && SIM.flaggNyckel(tr.flagga) === deras],
       [`förlorarnas syn på byn sjunker (${relT0} till ${relT1})`, relT1 < relT0],
       [`trofén räknas inte som byns eget baner (bristen ${brist.toFixed(2)})`, brist > 0],
