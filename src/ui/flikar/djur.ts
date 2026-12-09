@@ -46,8 +46,8 @@ function tamHtml() {
     <dl class="kv">
       ${rd('Ålder', `${alder} år gammal. ${tamNamn(d)} lever högst ${a.liv} år`, `${alder} år`)}
       ${a.sjalv ? '' : rad('Mättnad', 1 - d.hunger, pr(1 - d.hunger), d.hunger >= 1 ? 'Svälter' : d.hunger >= 0.5 ? 'Hungrig: behöver mat' : 'Mätt', d.hunger > 0.6 ? 'low' : '')}
-      ${a.sjalv ? rd('🌾', `Letar mat själv i byn, så ingen matar ${tamArt(d.art).ord[3]}`, 'Letar själv') : ''}
-      ${a.varper ? rd('🥚', iIstiden(kalender(s, ui.nu).ai) ? 'Inga ägg i istiden' : `Värper ${kortTal(HONS.agg * DAY / HOUR)} ägg om året, utom i istiden. Äggen blir ägarens`, `${iIstiden(kalender(s, ui.nu).ai) ? 0 : kortTal(HONS.agg * DAY / HOUR)} ägg/år`) : ''}
+      ${a.sjalv ? rd('Föda', `Letar mat själv i byn, så ingen matar ${tamArt(d.art).ord[3]}`, 'Letar själv') : ''}
+      ${a.varper ? rd('Ägg', iIstiden(kalender(s, ui.nu).ai) ? 'Inga ägg i istiden' : `Värper ${kortTal(HONS.agg * DAY / HOUR)} ägg om året, utom i istiden. Äggen blir ägarens`, `${iIstiden(kalender(s, ui.nu).ai) ? 0 : kortTal(HONS.agg * DAY / HOUR)} ägg/år`) : ''}
       ${a.dricker === 0 ? '' : rad('Vätska', 1 - (d.torst ?? 0), d.torstTim ? `${Math.floor(d.torstTim)} h utan` : pr(1 - (d.torst ?? 0)), d.torstTim ? `Har inte fått vatten på ${Math.floor(d.torstTim)} timmar och ger ingen mjölk` : 'Vätskan: djuret dricker när den är slut, vid stranden, ur vattenhon eller snö', d.torstTim ? 'low' : 'skill', true)}
       ${rd('Ägare', d.agare !== undefined ? 'Ägaren. Djuret ärvs och matas av hen' : 'Byn äger djuret', q ? pLink(q) : d.agare !== undefined ? '–' : 'Byn')}
       ${d.art === 'hund' && d.lojal !== undefined ? rad('Lojalitet', d.lojal, pr(d.lojal), 'Lojalitet mot ägaren: växer när ägaren matar och är nära, sjunker när hen är långt borta och när hunden är hungrig', 'skill') : ''}
