@@ -1776,6 +1776,10 @@ SCENARIER.husmarknad = {
     for (const q of bitsOf(s)) if (q.hus === h.id) q.c = 0.25;
     touch(s);
     const pris = SIM.saljPris(s, h), billigt = SIM.saljBehov(s, h) === 0 && pris < SIM.husVarde(s, h) * SIM.lage(s, h);
+    // skickligheten i handel räknas mot färdighetens tak (steg 16.3.43): en köpare 10 steg skickligare än säljaren betalar
+    // PLAN.prisSkill × 0,5 av spannet mellan säljarens lägsta och köparens högsta mindre
+    const handelPris = (steg: number) => { const r = SIM.cloneState(s), k = SIM.byId(r, a.id)!, sa = SIM.byId(r, d.id)!; sa.skill.handel = 5; k.skill.handel = 5 + steg; return SIM.husAffarPris(r, k, sa, undefined, 100, 300); };
+    const lika = handelPris(0), skickligare = handelPris(10), vantat = 200 * SIM.PLAN.prisSkill * 0.5;
     const fattig = mostUrgent(s)?.a.ag !== a.id && !SIM.byggbehov(s).some(q => q.a.ag === a.id);
     // ett tomt eget hus står till salu (steg 10.11.15): så länge någon vill köpa det rivs det inte, annars efter PLAN.rivDygn dygn
     // (ägaren är borta och ingen sover där)
@@ -1793,6 +1797,7 @@ SCENARIER.husmarknad = {
       [`ett hus mitt i byn är värt lite mer (${mitt.toFixed(2)} gånger), ett utanför byn inte (${kant.toFixed(2)})`, mitt > 1 && mitt <= 1 + SIM.PLAN.lageMax && kant === 1],
       [`ett hus som ägaren inte behöver säljs under värdet (${Math.round(pris)} av ${Math.round(SIM.husVarde(s, h) * SIM.lage(s, h))} med läget)`, billigt],
       ['en familj utan något att betala med vill inte ha något hus', fattig],
+      [`en köpare 10 steg skickligare i handel än säljaren betalar ${Math.round(vantat)} mindre av ett spann på 200 (${lika} → ${skickligare})`, Math.abs(lika - skickligare - vantat) <= 1],
       [`med silver nog för det begagnade huset men inte för ett nytt hos partnern vill familjen köpa (parets förmögenhet ${Math.round(kanBygga)})`, !!u && u.fn === 'familjehus' && !!u.a.kop],
       ['familjen bygger inget nytt utan gör upp om huset', affar && ingetNytt],
       [`och huset blir familjens (${h.namn})`, h.ag === a.id && (s.stat?.husKopt ?? 0) >= 1],

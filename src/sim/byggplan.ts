@@ -9,7 +9,7 @@ import { husNytt } from './byggnad';
 import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
-import { ALDER, EGENSKAP, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
+import { ALDER, EGENSKAP, OVNING, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
 import { type Bit, Hus, KLINA, MATERIAL, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
@@ -883,13 +883,17 @@ export const husKostnadAv = (n: number) => { const w = Math.max(HUS.minSida, Mat
 // den andras, handslag, en rad i loggen och krönikan, relationen och Handel som i alla byten. Priset hamnar mellan säljarens lägsta och
 // köparens högsta: vän eller släkt betalar mindre, och den skickligare får det bättre. Köparen betalar med det som hen behöver minst, i
 // hela saker, efter grundvärdet. Går det inte att betala blir det inget. Bara en bybo kan köpa (kanTaHus i byte.ts), aldrig en handlare
+// priset mellan säljarens lägsta och köparens högsta: relationen och skillnaden i handel, räknad mot färdighetens tak (OVNING.tak, steg 16.3.43)
+export function husAffarPris(s: State, kopare: Person, saljare: Person | undefined, bud: Person | undefined, salj: number, hog: number) {
+  const rel = saljare ? getRel(s, saljare, kopare).op / 100 : 0, skill = clamp(((kopare.skill.handel ?? 0) - ((saljare ?? bud)?.skill.handel ?? 0)) / OVNING.tak, -1, 1);
+  return Math.ceil(salj + (hog - salj) * clamp(0.5 - rel * PLAN.prisRel - skill * PLAN.prisSkill, 0, 1));
+}
 // affar = priserna, funktionen och namnet när det är ett företag som säljs (stangning.ts)
 export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { salj: number; hog: number; fn: Fn; namn: string }) {
   const kopare = byId(s, ag), saljare = h.ag !== undefined ? byId(s, h.ag) : undefined;
   if (!kopare || h.ag === ag) return false;
   const salj = affar?.salj ?? saljPris(s, h), hog = affar?.hog ?? kopPris(s, ag, nyttLika(s, h), h.ag);
-  const rel = saljare ? getRel(s, saljare, kopare).op / 100 : 0, skill = clamp(((kopare.skill.handel ?? 0) - ((saljare ?? bud)?.skill.handel ?? 0)) / 100, -1, 1);
-  const pris = Math.ceil(salj + (hog - salj) * clamp(0.5 - rel * PLAN.prisRel - skill * PLAN.prisSkill, 0, 1));
+  const pris = husAffarPris(s, kopare, saljare, bud, salj, hog);
   const M = personPart(s, kopare), G0 = saljare ? personPart(s, saljare) : bynPart(s, kopare.x, kopare.y, bud);
   if (!kanTaHus(M)) return false;
   const G = { ...G0, varde: () => 1 }; // betalningen räknas i grundvärdet
