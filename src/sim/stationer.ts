@@ -76,7 +76,7 @@ export const STATION = balans('station', {
   skrivFart: 1.5, // så många gånger fortare ett blad eller en del i en bok skrivs vid skrivpulpeten (steg 10.6.11)
   // dragningen mot mitten (steg 9.4.8): hur mycket en station ute används glöms på brukatDygn dygn; att flytta den är värt det
   // gånger hur många rutor närmare dem som använder den, delat med flyttFull, och den nya platsen ligger minst flyttMinste närmare
-  brukatDygn: 3, flyttFull: 60, flyttMin: 15, flyttMinste: 3,
+  brukatDygn: 3, flyttFull: 60, flyttMinste: 3,
   lyftMin: 2, // minuter att lyfta en möbel, och att ställa ner den (baraStation, steg 16.1.159)
   bordHemma: 10, // man äter helst där man bor: ett bord i någon annans familjehus är så här många rutor längre bort (steg 10.11.11)
   bordUte: 20, // när det är kallt eller regnar är ett bord ute så här många rutor längre bort än ett inne (steg 7.2.8)
