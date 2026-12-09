@@ -1443,6 +1443,7 @@ SCENARIER.notisover = {
 };
 
 SCENARIER.myrolycka = {
+  env: { BALANS: 'gift.chans=0' }, // hon gifter sig inte bort till en grannby under timmarna i myren: att lämna byn är ingen död
   text: 'Steg 16.1.149: olyckor vid milan och i myren. Den som gräver torv med hög risk kan sjunka och dö, och krönikan säger "när hon grävde torv i myren"; den som kolar kan bränna sig',
   kor: () => {
     const task = (act: SIM.Act): SIM.Task => ({ act, phase: 'do', tx: 0, ty: 0, until: Infinity, carry: 0, why: '' });
