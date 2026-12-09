@@ -360,6 +360,7 @@ SCENARIER.klining = {
 };
 
 SCENARIER.klinplan = {
+  lang: true,
   text: 'Steg 16.3.12: byggplanen klinar väggarna där folk sover. En by som kan lerklining och har lera planerar klining i rummet där flest sover först (mest värde per kostnad), ett rum där ingen sover får ingen, och de planerade väggarna blir klinade',
   kor: () => {
     // rummen i färdiga hus med oklinade timmerväggar, och hur många som sover i dem
