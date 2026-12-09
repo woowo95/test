@@ -1,6 +1,6 @@
 import { GRANNAR4, Person, State, Task } from './typer';
 import { balans } from './balans';
-import { type Bit, type Hus, bitAt, bitsOf, housesOf, husById, inneIHus, roomAt, touch, type Rum } from './byggnad';
+import { type Bit, type Hus, MATERIAL, bitAt, bitsOf, housesOf, husById, inneIHus, roomAt, touch, type Rum } from './byggnad';
 import { tingOf, ingenHar, type Ting } from './agande';
 import { count, forstaGang, log } from './folk';
 import { finBrist } from './forvantan';
@@ -14,11 +14,13 @@ import { prydKrok } from './forradsmal';
 // gaveln, där rummets brist på finhet är störst. Prydnaden sitter på biten (b.pryd) och räknas som pynt i rummet innanför
 // (finhetDelar, rum.ts); den försvinner med väggen. Sorterna är rader i PRYDNADER
 export const PRYDNAD = balans('prydnad', { min: 2 });
+// rutan är mark: ingen bit där, eller en väg eller brygga (MATERIAL.vag, steg 16.3.31)
+const arMark = (s: State, x: number, y: number) => { const u = bitAt(s, x, y); return !u || !!MATERIAL[u.m]?.vag; };
 // sidorna av en bit i husets yttervägg: rutan innanför (i huset) och rutan utanför (marken), eller undefined
 function ytterSidor(s: State, h: Hus, b: Bit) {
   for (const [dx, dy] of GRANNAR4) {
     const ix = b.x + dx, iy = b.y + dy, ux = b.x - dx, uy = b.y - dy;
-    if (inneIHus(h, ix, iy) && !inneIHus(h, ux, uy) && !bitAt(s, ux, uy)) return { inne: { x: ix, y: iy }, ute: { x: ux, y: uy } };
+    if (inneIHus(h, ix, iy) && !inneIHus(h, ux, uy) && arMark(s, ux, uy)) return { inne: { x: ix, y: iy }, ute: { x: ux, y: uy } };
   }
   return undefined;
 }

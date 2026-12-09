@@ -707,7 +707,7 @@ SCENARIER.snideri = {
 };
 
 SCENARIER.prydnad = {
-  text: 'Steg 16.3.20: prydnaderna på huset. En snidad sak sätts upp på 2 minuter, dörrposterna i en ytterdörr och gavelhuvudet på gaveln, där rummets brist på finhet är störst, och den räknas som pynt i rummet innanför. Ett familjehus under familjens förväntan (finBrist 0,8) och ett par dörrposter och ett gavelhuvud i byn: inom två dygn sätter någon i familjen upp dem, bitarna får sakernas kvalitet, sakerna är borta och rummets finhet stiger; ett hus över allas förväntan får inga, och REDSKAPMAL.dorrpost räknar ytterdörrarna som vill ha dem när inga finns',
+  text: 'Steg 16.3.20: prydnaderna på huset. En snidad sak sätts upp på 2 minuter, dörrposterna i en ytterdörr och gavelhuvudet på gaveln, där rummets brist på finhet är störst, och den räknas som pynt i rummet innanför. Ett familjehus under familjens förväntan (finBrist 0,8) och ett par dörrposter och ett gavelhuvud i byn: inom två dygn sätter någon i familjen upp dem, bitarna får sakernas kvalitet, sakerna är borta och rummets finhet stiger; ett hus över allas förväntan får inga, och REDSKAPMAL.dorrpost räknar ytterdörrarna som vill ha dem när inga finns. Steg 16.3.31: med en stockväg utanför ytterdörren är dörren ändå en plats för dörrposterna',
   kor: () => {
     const s = testBy(10, b => vuxna(b).some(p => { const h = hemma(b, p)?.h; return !!h?.klar && h.ag !== undefined; }));
     klockan(s, 8); setFood(s, 5000); SIM.setAmount(s, 'ved', 3000);
@@ -716,6 +716,13 @@ SCENARIER.prydnad = {
     const annat = SIM.housesOf(s).find(x => x.klar && x.id !== h.id && SIM.PRYDNADER.dorrpost.platser(s, x).length);
     s.rumBrist = {}; medBrist(s, fam.r, 0.8);
     const dorrar = SIM.PRYDNADER.dorrpost.platser(s, h).length, vill = SIM.REDSKAPMAL.dorrpost(s);
+    // steg 16.3.31: en stockväg utanför varje ytterdörr; dörrarna är ändå platser för dörrposterna, och gaveln har sin plats
+    const ute = SIM.PRYDNADER.dorrpost.platser(s, h).map(b => SIM.prydSidor(s, b)?.ute).filter(u => !!u);
+    const vagar = ute.map(u => ({ id: s.nextBit!++, x: u!.x, y: u!.y, k: 'golv' as const, m: 'stockvag', b: 1, mat: 1, c: 1 }));
+    SIM.bitsOf(s).push(...vagar); SIM.touch(s);
+    const medVag = SIM.PRYDNADER.dorrpost.platser(s, h).length, gavelVag = SIM.PRYDNADER.gavel.platser(s, h).length;
+    const vagUte = vagar.every(v => SIM.bitAt(s, v.x, v.y) === v);
+    s.byggen = SIM.bitsOf(s).filter(b => !vagar.includes(b as typeof vagar[number])); SIM.touch(s);
     const d = SIM.newTing(s, 'dorrposter', 1, SIM.BYN), g = SIM.newTing(s, 'gavelhuvud', 1, SIM.BYN); d.q = 3; g.q = 4;
     const fore = SIM.finhetDelar(s, fam.r).tal;
     const satte: SIM.Person[] = [], klar = SIM.KLAR_FOR.pryda!;
@@ -729,6 +736,7 @@ SCENARIER.prydnad = {
     const borta = !SIM.tingOf(s).includes(d) && !SIM.tingOf(s).includes(g);
     return [
       [`ytterdörrarna i familjens hus vill ha dörrposter när inga finns (REDSKAPMAL ${vill}, dörrar ${dorrar})`, dorrar >= 1 && vill === dorrar],
+      [`med en stockväg utanför varje ytterdörr är dörrarna ändå platser för dörrposterna och gaveln har sin plats (${vagar.length} vägar, ${medVag} av ${dorrar} dörrar, gavel ${gavelVag})`, vagar.length === dorrar && vagUte && medVag === dorrar && gavelVag === 1],
       [`inom två dygn sitter dörrposterna och gavelhuvudet på familjens hus (${t} timmar, ${bd ? 'dörrposter' : '–'}, ${bg ? 'gavel' : '–'})`, !!bd && !!bg],
       [`det är någon i familjen som satte upp dem (${satte.map(p => p.name).join(', ') || 'ingen'})`, satte.length > 0 && satte.every(p => familj.includes(p))],
       [`bitarna har sakernas kvalitet och sakerna är borta (${bd?.pryd?.q}, ${bg?.pryd?.q})`, bd?.pryd?.q === 3 && bg?.pryd?.q === 4 && borta],
