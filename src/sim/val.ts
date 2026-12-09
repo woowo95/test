@@ -978,7 +978,7 @@ export const ARBETEN: readonly Arbete[] = [
   } },
   // fältet (steg 2.10.3): den mogna grödan skördas innan den blir övermogen (mogenKvar i odling.ts) eller fryser
   // av fältarbetet hör bara skörden av det mogna till Rädda; att så, rensa och vattna är Försörjning (steg 13.8.3)
-  { id: 'falt', niva: 5, nar: 'dag', ute: true, chans: true, poang: c => { const sk = faltRadda(c), f = sk && faltById(c.s, sk.ref); return f ? raddaPoang(mogenKvar(c.s, f)) : 0; }, prova: c => {
+  { id: 'falt', niva: 5, ute: true, chans: true, poang: c => { const sk = faltRadda(c), f = sk && faltById(c.s, sk.ref); return f ? raddaPoang(mogenKvar(c.s, f)) : 0; }, prova: c => {
     const sk = faltRadda(c);
     if (!sk) return false;
     projektVal(c.v, { act: 'odla', text: sk.text, min: sk.min, tool: sk.tool, spot: sk.spot, ref: sk.ref }, sk.tool === 'mogen' ? 'Grödan på fältet är mogen' : 'Arbetar vidare på sitt fält'); return true;
@@ -988,11 +988,11 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'rensa', niva: 5, inne: true, chans: true, poang: c => bearbetPoang(c, rensaRad(c)), prova: c => { const fisk = rensaRad(c); if (!fisk) return false; processTask(c.s, c.v, fisk, 'Det finns fisk att rensa innan den blir dålig'); return true; } },
   { id: 'torka', niva: 5, inne: true, vader: 'torrt', chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanTorka(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => TORKAS.some(r => r.ra === k))), torkAndel(pabud(s, 'torkat'))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanTorka(s, p) && (torkVal(s, v, 'Det finns kött och fisk att torka'), true) },
   { id: 'roka', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanTorka(s, p, 'rokeri') ? raddaPoang(timKvar(s, lagrat(s, k => ROKAS.some(r => r.ra === k)))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanTorka(s, p, 'rokeri') && satsVal(v, 'roka', 'Det finns kött och fisk att röka', torkTid(s, 'rokeri')) }, // rökeriet, också i regn (steg 9.6.8)
-  { id: 'valla', niva: 5, nar: 'dag', ute: true, chans: true, poang: ({ s, p }) => vallaVal(s, p) ? raddaPoang() : 0, prova: ({ s, p, v }) => { const d = vallaVal(s, p); if (!d) return false; projektVal(v, { act: 'valla', text: d.hage !== undefined ? 'Flyttar djuren till en hage med mer bete.' : `Leder ${tamArt(d.art).ord[3]} in i hagen med ett rep.`, min: HAGE.vallaMin / kunnaFart(s, p, 'valla') / tamEg(d).tamhet, spot: { x: d.x, y: d.y }, ref: d.id }, d.hage !== undefined ? 'Djuren har betat ner hagen' : 'Ett djur går utanför hagen'); return true; } }, // steg 9.8.4, 9.8.6
+  { id: 'valla', niva: 5, ute: true, chans: true, poang: ({ s, p }) => vallaVal(s, p) ? raddaPoang() : 0, prova: ({ s, p, v }) => { const d = vallaVal(s, p); if (!d) return false; projektVal(v, { act: 'valla', text: d.hage !== undefined ? 'Flyttar djuren till en hage med mer bete.' : `Leder ${tamArt(d.art).ord[3]} in i hagen med ett rep.`, min: HAGE.vallaMin / kunnaFart(s, p, 'valla') / tamEg(d).tamhet, spot: { x: d.x, y: d.y }, ref: d.id }, d.hage !== undefined ? 'Djuren har betat ner hagen' : 'Ett djur går utanför hagen'); return true; } }, // steg 9.8.4, 9.8.6
   { id: 'avliva', niva: 5, nar: 'dag', chans: true, poang: ({ s, p }) => avlivaVal(s, p) ? raddaPoang() : 0, prova: ({ s, p, v }) => { const d = avlivaVal(s, p); if (!d) return false; projektVal(v, { act: 'avliva', text: `Avlivar ${tamArt(d.art).ord[3]} och bär ${tamArt(d.art).ord[0] === 'ett' ? 'det' : 'den'} till slaktbänken.`, min: SLAKTDJUR.min / kunnaFart(s, p, 'avliva'), tool: 'kniv', spot: { x: d.x, y: d.y }, ref: d.id }, { gammal: 'Djuret är gammalt', svalt: 'Byn behöver mat', host: 'Höet räcker inte över istiden', stold: 'Hungern driver till stöld' }[slaktOrsak(s, d, p)!] ?? 'Flocken är för stor'); return true; } }, // steg 9.8.7
   // slåttern räddar gräset som annars går förlorat när istiden kommer (steg 10.11.21): på Rädda med timmarna kvar av
   // slåttertiden, annars på Förbättra
-  { id: 'slatter', niva: 5, nar: 'dag', ute: true, chans: true, poang: c => slaVal(c.s, c.p) !== undefined ? raddaPoang(slatterKvar(c.s)) : 0, prova: c => slatterRad(c) }, // steg 9.8.9
+  { id: 'slatter', niva: 5, ute: true, chans: true, poang: c => slaVal(c.s, c.p) !== undefined ? raddaPoang(slatterKvar(c.s)) : 0, prova: c => slatterRad(c) }, // steg 9.8.9
   { id: 'fyllaHo', niva: 5, chans: true, poang: ({ s, p }) => { const d = hoVal(s, p); return d ? raddaPoang(d.tim) : 0; }, prova: ({ s, p, v }) => { const d = hoVal(s, p); if (!d) return false; v.spot = d.spot; v.ref = d.ref; v.tool = d.karl; v.dur = 0; v.ho = true; set(v, 'vatten', 'Hämtar vatten till vattenhon'); return true; } }, // steg 10.10.31
   { id: 'mata', niva: 5, chans: true, poang: ({ s, p }) => { const d = mataVal(s, p); return d ? raddaPoang(svaltKvar(d)) : 0; }, prova: ({ s, p, v }) => { const d = mataVal(s, p); if (!d) return false; projektVal(v, { act: 'mata', text: `Ger ${tamArt(d.art).ord[3]} mat.`, min: TAM.mataMin / kunnaFart(s, p, 'mata'), spot: { x: d.x, y: d.y }, ref: d.id }, 'Djuren är hungriga'); return true; } }, // steg 9.8.1
   { id: 'steka', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanSteka(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => !!SAKER[k]?.ra))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanSteka(s, p) && (projektVal(v, { act: 'steka', text: forstaDel('steka').text, min: forstaDel('steka').min }, 'Det finns mat att steka'), true) }, // steg 9.6.21
@@ -1002,7 +1002,7 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'koka_mat', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanKoka(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => !!INGREDIENSER[k] && SAKER[k]?.haller !== undefined))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanKoka(s, p) && (projektVal(v, { act: 'koka_mat', text: forstaDel('koka').text, min: forstaDel('koka').min }, 'Det finns mat att laga'), true) }, // steg 9.6.3
   { id: 'grilla', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGrilla(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => RATTER.some(r => r.ra === k)))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanGrilla(s, p) && (grillVal(s, v, 'Det finns rått kött och rå fisk att grilla'), true) },
   // att vittja en mjärde med fisk i (steg 7.4.2; på Rädda som designdokumentet säger, steg 12.1.56), med timmarna tills den är full
-  { id: 'vittja', niva: 5, nar: 'dag', ute: true, chans: true, poang: c => { const m = vittjaRad(c); return m ? raddaPoang(timTillFull(c.s, m)) : 0; }, prova: c => {
+  { id: 'vittja', niva: 5, ute: true, chans: true, poang: c => { const m = vittjaRad(c); return m ? raddaPoang(timTillFull(c.s, m)) : 0; }, prova: c => {
     const m = vittjaRad(c), { v } = c;
     if (!m) return false;
     set(v, 'vittja', trasig(m) ? `${fallNamn(m)} är utsliten och ska tömmas.` : `${fallNamn(m)} är snart full.`); v.ref = m.id; v.spot = { x: m.x + 0.5, y: m.y + 0.5 }; v.dur = VAL.vittjaMin * MIN;
@@ -1041,25 +1041,25 @@ export const ARBETEN: readonly Arbete[] = [
   // 6 Försörjning: mjölken är mat som geten ger varje dag (steg 9.8.6; flyttad från Rädda i steg 10.2.1). Mjölken, örten och
   // honungen vägs med poäng som de andra raderna (steg 13.8.2): det som är moget väger VAL.mognaVikt, och mjölken och honungen
   // dessutom som maten, så att den hungriga byn tar den mat som redan finns medan örten inte går före maten
-  { id: 'ortPlocka', niva: 6, nar: 'dag', ute: true, poang: c => dag(c).works && ortPlockaVal(c.s, c.p) ? VAL.mognaVikt : 0, prova: c => { const { s, p, v } = c; const t = ortPlockaVal(s, p); if (!t) return false; projektVal(v, { act: 'ortPlocka', text: 'Plockar den mogna örten i sin lerkruka.', min: ORTKRUKA.plockMin, spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id }, 'Örten i krukan är mogen'); return true; } }, // steg 10.10.11
+  { id: 'ortPlocka', niva: 6, ute: true, poang: c => dag(c).works && ortPlockaVal(c.s, c.p) ? VAL.mognaVikt : 0, prova: c => { const { s, p, v } = c; const t = ortPlockaVal(s, p); if (!t) return false; projektVal(v, { act: 'ortPlocka', text: 'Plockar den mogna örten i sin lerkruka.', min: ORTKRUKA.plockMin, spot: { x: t.x! + 0.5, y: t.y! + 0.5 }, ref: t.id }, 'Örten i krukan är mogen'); return true; } }, // steg 10.10.11
   { id: 'skatta', niva: 6, nar: 'dag', poang: c => dag(c).works && skattaVal(c.s, c.p) ? mognaMat(c) : 0, prova: c => { const { s, p, v } = c; const t = skattaVal(s, p); if (!t) return false; projektVal(v, { act: 'skatta', text: 'Skär honungskakor ur bikupan.', min: BIN.skattaMin / kunnaFart(s, p, 'skatta'), spot: { x: t.x + 0.5, y: t.y + 0.5 }, ref: t.id }, 'Kupan har honung över'); const fk = freeOfKinds(s, p, ['fackla']); if (fk) { v.tool = fk; v.why = v.why.replace(/\.$/, '') + '. ' + ACTS.skatta.redskap!.fackla.tar; } return true; } }, // steg 10.10.20
   // ullen är något moget som går förlorat när det väntar, som mjölken (steg 15.1.146): värt det byn eller personen behöver av ullen
-  { id: 'klippa', niva: 6, nar: 'dag', ute: true, poang: c => dag(c).works && klippVal(c.s, c.p) ? VAL.mognaVikt * behovAv(c.s, c.p, 'ull') / DELA.saknar * 2 : 0, prova: c => { const { s, p, v } = c; const d = klippVal(s, p); if (!d) return false; const sax = freeOfKinds(s, p, ['ullsax']); projektVal(v, { act: 'klippa', text: sax ? 'Klipper ullen av fåret med saxen.' : 'Klipper ullen av fåret med kniven.', min: BOSKAP.klippMin / kunnaFart(s, p, 'klippa') / tamEg(d).tamhet / redskapTal('klippa', sax).fart, tool: sax ?? 'kniv', spot: { x: d.x, y: d.y }, ref: d.id }, 'Fårets ull har vuxit ut'); return true; } }, // steg 9.8.5; med ullsaxen på en tredjedel av tiden (steg 12.5.2)
-  { id: 'mjolka', niva: 6, nar: 'dag', ute: true, poang: c => dag(c).works && mjolkaVal(c.s, c.p) ? mognaMat(c) : 0, prova: c => { const { s, p, v } = c; const d = mjolkaVal(s, p); if (!d) return false; projektVal(v, { act: 'mjolka', text: `Mjölkar ${tamArt(d.art).ord[3]} i en lerkruka.`, min: BOSKAP.mjolkMin / kunnaFart(s, p, 'mjolka') / tamEg(d).tamhet, spot: { x: d.x, y: d.y }, ref: d.id }, 'Geten har mjölk'); return true; } }, // steg 9.8.8
+  { id: 'klippa', niva: 6, ute: true, poang: c => dag(c).works && klippVal(c.s, c.p) ? VAL.mognaVikt * behovAv(c.s, c.p, 'ull') / DELA.saknar * 2 : 0, prova: c => { const { s, p, v } = c; const d = klippVal(s, p); if (!d) return false; const sax = freeOfKinds(s, p, ['ullsax']); projektVal(v, { act: 'klippa', text: sax ? 'Klipper ullen av fåret med saxen.' : 'Klipper ullen av fåret med kniven.', min: BOSKAP.klippMin / kunnaFart(s, p, 'klippa') / tamEg(d).tamhet / redskapTal('klippa', sax).fart, tool: sax ?? 'kniv', spot: { x: d.x, y: d.y }, ref: d.id }, 'Fårets ull har vuxit ut'); return true; } }, // steg 9.8.5; med ullsaxen på en tredjedel av tiden (steg 12.5.2)
+  { id: 'mjolka', niva: 6, ute: true, poang: c => dag(c).works && mjolkaVal(c.s, c.p) ? mognaMat(c) : 0, prova: c => { const { s, p, v } = c; const d = mjolkaVal(s, p); if (!d) return false; projektVal(v, { act: 'mjolka', text: `Mjölkar ${tamArt(d.art).ord[3]} i en lerkruka.`, min: BOSKAP.mjolkMin / kunnaFart(s, p, 'mjolka') / tamEg(d).tamhet, spot: { x: d.x, y: d.y }, ref: d.id }, 'Geten har mjölk'); return true; } }, // steg 9.8.8
   // fältarbetet, vattnet till fältet och örtköket och fisken i mjärden vägs med poäng under Försörjning (steg 13.8.3)
   // fältarbetet är en av matens rader (steg 15.1.213): matens vikt gånger vad en timme på fältet ger mot samlandets (mattimme.ts)
-  { id: 'faltArbete', niva: 6, nar: 'dag', ute: true, poang: c => { if (c.a < ALDER.vuxen || !dag(c).works) return 0; const u = faltNu(c.s, c.p, false); if (!u) return 0; const f = faltById(c.s, u.ref), g = faltGroda(c.s, c.p, f); return g ? dag(c).wFood * faltPerTimme(c.s, c.p, g, u.tool === 'mogen' && f ? Math.max(skordAndel(c.s, f), 1e-3) : 1) / perTimme(c.s, 'samla') : 0; },
+  { id: 'faltArbete', niva: 6, ute: true, poang: c => { if (c.a < ALDER.vuxen || !dag(c).works) return 0; const u = faltNu(c.s, c.p, false); if (!u) return 0; const f = faltById(c.s, u.ref), g = faltGroda(c.s, c.p, f); return g ? dag(c).wFood * faltPerTimme(c.s, c.p, g, u.tool === 'mogen' && f ? Math.max(skordAndel(c.s, f), 1e-3) : 1) / perTimme(c.s, 'samla') : 0; },
     prova: c => { const sk = faltNu(c.s, c.p, false); if (!sk) return false; projektVal(c.v, { act: 'odla', text: sk.text, min: sk.min, tool: sk.tool, spot: sk.spot, ref: sk.ref }, 'Arbetar vidare på sitt fält'); return true; } },
   // ett fält till (steg 13.9.13, odling.ts): vägs som fältarbetet, gånger det fältet är värt för familjen och farten på fältet
-  { id: 'faltTill', niva: 6, nar: 'dag', ute: true, poang: c => c.a >= ALDER.vuxen && dag(c).works && faltTillUppgift(c.s, c.p) ? dag(c).wFood * faltTillVarde(c.s, c.p) / perTimme(c.s, 'samla') : 0,
+  { id: 'faltTill', niva: 6, ute: true, poang: c => c.a >= ALDER.vuxen && dag(c).works && faltTillUppgift(c.s, c.p) ? dag(c).wFood * faltTillVarde(c.s, c.p) / perTimme(c.s, 'samla') : 0,
     prova: c => { const sk = faltTillUppgift(c.s, c.p); if (!sk) return false; projektVal(c.v, { act: 'odla', text: sk.text, min: sk.min, tool: sk.tool, spot: sk.spot }, 'Familjen behöver mer mat'); return true; } },
-  { id: 'vattna', niva: 6, nar: 'dag', ute: true, poang: c => { if (!dag(c).works) return 0; const d = vattenVal(c.s, c.p, 'odla'); return d ? d.sc : 0; },
+  { id: 'vattna', niva: 6, ute: true, poang: c => { if (!dag(c).works) return 0; const d = vattenVal(c.s, c.p, 'odla'); return d ? d.sc : 0; },
     prova: ({ s, p, v }) => hamtaVatten(s, p, v, 'odla') },
-  { id: 'vittjaMat', niva: 6, nar: 'dag', ute: true, poang: c => { return c.a < ALDER.vuxen || !dag(c).works || !mjardeAttTa(c.s, c.p) ? 0 : mognaMat(c); },
+  { id: 'vittjaMat', niva: 6, ute: true, poang: c => { return c.a < ALDER.vuxen || !dag(c).works || !mjardeAttTa(c.s, c.p) ? 0 : mognaMat(c); },
     prova: ({ s, p, v }) => { const m = mjardeAttTa(s, p); if (!m) return false; set(v, 'vittja', `${fallNamn(m)} har fångat något.`); v.ref = m.id; v.spot = { x: m.x + 0.5, y: m.y + 0.5 }; v.dur = VAL.vittjaMin * MIN; return true; } },
   // kolet i en utbrunnen lägereld och flintan och stenarna till elden är rader med poäng bland maten och veden (steg 10.11.13):
   // kolet efter hur lite elden behöver tändas, flintan efter bristen i förrådsmålet
-  { id: 'kol', niva: 6, nar: 'dag', ute: true, poang: c => { const e = kolEld(c), b = materialBuffert(c.s, 'kol'); return e && b > 0 ? VAL.kolVikt * clamp(1 - amountOf(c.s, 'kol') / b, 0, 1) : 0; }, // efter det som fattas (steg 13.8.6)
+  { id: 'kol', niva: 6, ute: true, poang: c => { const e = kolEld(c), b = materialBuffert(c.s, 'kol'); return e && b > 0 ? VAL.kolVikt * clamp(1 - amountOf(c.s, 'kol') / b, 0, 1) : 0; }, // efter det som fattas (steg 13.8.6)
     full: c => radFull(c.s, c.p, 'kol'),
     prova: c => {
       const { s, v } = c, e = kolEld(c)!;
@@ -1070,13 +1070,13 @@ export const ARBETEN: readonly Arbete[] = [
     } },
   // de vilda fröna (steg 2.10.11, 13.8.6): efter hur mycket av utsädet som växer vilt fälten och familjernas fält saknar (vildBrist i odling.ts),
   // vägt som flintan (VAL.fronVikt gånger bristen) och med platser efter bristen (steg 13.8.7). Där plockar man frön och kommer på odlingen
-  { id: 'fron', niva: 6, nar: 'dag', ute: true, poang: c => { const b = dag(c).works ? vildBrist(c.s) : 0; return b > 0 && vildFronPlats(c.s) ? VAL.fronVikt * b : 0; },
+  { id: 'fron', niva: 6, ute: true, poang: c => { const b = dag(c).works ? vildBrist(c.s) : 0; return b > 0 && vildFronPlats(c.s) ? VAL.fronVikt * b : 0; },
     prova: c => { const vf = vildFronPlats(c.s); if (!vf) return false; arbeta(c, 'samla', 'Byn vill ha frön att så'); c.v.spot = vf; c.v.fron = true; c.v.why = `${c.v.why.replace(/\.$/, '')}. Plockar vilda frön.`; return true; },
     full: c => radFull(c.s, c.p, 'fron') },
-  { id: 'leta', niva: 6, nar: 'dag', ute: true, minAlder: ALDER.ansvar, poang: c => dag(c).works ? VAL.letaVikt * (letaMest(c.s)?.brist ?? 0) : 0,
+  { id: 'leta', niva: 6, ute: true, minAlder: ALDER.ansvar, poang: c => dag(c).works ? VAL.letaVikt * (letaMest(c.s)?.brist ?? 0) : 0,
     full: c => radFull(c.s, c.p, 'leta'),
     prova: c => { const l = letaMest(c.s); if (!l) return false; arbeta(c, 'samla', letaSkal(c.s, l.k), { leta: l.k }); return true; } },
-  { id: 'mat', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.fdBy < d.malBy ? d.wFood * d.rad.mat.sc + (d.rad.mat.ex ?? 0) : 0; }, // matens vikt (steg 15.1.211), och det arbetet ger utöver maten (steg 16.2.8)
+  { id: 'mat', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.fdBy < d.malBy ? d.wFood * d.rad.mat.sc + (d.rad.mat.ex ?? 0) : 0; }, // matens vikt (steg 15.1.211), och det arbetet ger utöver maten (steg 16.2.8)
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
@@ -1094,13 +1094,13 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'kopaMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); if (!d.works || d.wEgen <= 0) return 0; const k = (c.kop = kopval(c.s, c.p, 'mat')); return k ? d.wFood * d.rad.mat.sc * k.faktor : 0; }, prova: c => kopa(c) },
   { id: 'kopaVed', niva: 6, nar: 'dag', poang: c => { const d = dag(c); if (!d.works || d.wVedEgen <= 0) return 0; const k = (c.kopV = kopval(c.s, c.p, 'ved')); return k ? d.wWood * d.rad.ved.sc * k.faktor : 0; }, prova: c => kopa(c, c.kopV) },
   // byns ved under byns del av bufferten (bufferten per jag, steg 16.3.91), som maten: skälet säger hur länge byns egen ved räcker
-  { id: 'ved', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.wdBy < d.vedMalBy ? d.wWood * d.rad.ved.sc : 0; },
+  { id: 'ved', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wdBy < d.vedMalBy ? d.wWood * d.rad.ved.sc : 0; },
     full: c => radFull(c.s, c.p, 'ved') && !faror(c).kyla,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${dygn(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } },
   // den egna veden, som den egna maten: familjens ved under familjens del av bufferten, gånger det byn inte delar
-  { id: 'egenVed', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.ved.sc : 0; },
+  { id: 'egenVed', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.ved.sc : 0; },
     prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${dygn(d.vedEgen)}`); return true; } },
-  { id: 'tand', niva: 6, nar: 'dag', ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
+  { id: 'tand', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
     full: c => radFull(c.s, c.p, 'tand'),
     prova: c => { forByn(c); arbeta(c, dag(c).rad.tand.act, 'Byn behöver tändmaterial till elden', { tandmat: true }); return true; } },
   // vakten vid fängelset (steg 11.12.5, fangelse.ts): dag och natt, med poäng bland maten och veden, mer ju farligare fången är
@@ -1109,7 +1109,7 @@ export const ARBETEN: readonly Arbete[] = [
     prova: c => { const at = fangvaktPlats(c.s); if (!at) return false; set(c.v, 'fangvakt', 'Vaktar fängelset'); c.v.spot = at; c.v.dur = FANG.vaktPass * MIN; taVapen(c.s, c.p); return true; } },
   // träningen (steg 15.5.1, trana.ts): vid träningsdockan eller bågmålet, med poäng av hotet, seden Fejd och påbudet Mönstring.
   // Hur många som tränar följer platserna vid stationerna (full), med samma mjuka tak som annat arbete
-  { id: 'trana', niva: 6, nar: 'dag', ute: true, minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) * (c.p.hird ? 1 + HIRD.plikt : 1) : 0, // hirdmannens plikt (steg 15.5.5)
+  { id: 'trana', niva: 6, ute: true, minAlder: ALDER.vuxen, poang: c => dag(c).works && kanGa(c.p) && tranaStationer(c.s).length ? TRANA.vikt * tranaLust(c.s) * (c.p.hird ? 1 + HIRD.plikt : 1) : 0, // hirdmannens plikt (steg 15.5.5)
     full: c => tranaFull(c.s, c.p),
     prova: c => { const t = tranaVal(c.s, c.p); if (!t) return false; set(c.v, 'trana', t.sk === 'traff' ? 'Tränar träffsäkerhet vid bågmålet' : 'Tränar närstrid vid dockan'); c.v.spot = t.spot; c.v.dur = tranaPass(c.s, c.p); c.v.ref = t.t.id; if (t.sk === 'traff') c.v.tool = 'bage'; else taVapen(c.s, c.p); return true; } },
   // 7 Tak: att bygga åt den som saknar sovplats och laga det som är slitet. När bygget har sina arbetare går man vidare
