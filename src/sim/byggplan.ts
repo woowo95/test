@@ -1366,8 +1366,7 @@ export function planBuild(s: State) {
     utfor(s, bast, u, byggare, ppl);
     okMinne.fill(-1);
   }
-  // ett behov för byn som väntar på en plats (spärren i byggSok) hindrar inte förbättringarna (steg 16.3.53, Byn stannar aldrig)
-  if (!byggbehov(s).some(b => b.a.ag === undefined && b.a.tro === undefined && s.now >= (sok[`${b.fn}:-1`] ?? 0)) && !upptagen(s, -1) && !bitsOf(s).some(b => b.forb) && !klara.has(-1) && s.now >= (sok['forbattra:-1'] ?? 0)) {
+  if (!byggbehov(s).some(b => b.a.ag === undefined && b.a.tro === undefined) && !upptagen(s, -1) && !bitsOf(s).some(b => b.forb) && !klara.has(-1) && s.now >= (sok['forbattra:-1'] ?? 0)) {
     if (planForbattra(s, okAt, byggare, ppl)) delete sok['forbattra:-1']; else sok['forbattra:-1'] = s.now + BYGG.omforsok * HOUR;
   }
   for (const k in sok) if (sok[k]! <= s.now) delete sok[k]; // spärrar som gått ut
