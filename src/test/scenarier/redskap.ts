@@ -143,12 +143,24 @@ SCENARIER.fiskespjut = {
       for (const k of ['fiskeForsok', 'spjutForsok', 'spjutFisk', 'fisk', 'spjutTrasiga', 'spjutGjorda']) st[k] = (st[k] ?? 0) + ((b.stat as Record<string, number>)[k] ?? 0) - (k === 'fiskeForsok' ? 1 : 0); // utan det försök byn fick från början
     }
     const hand = st.fiskeForsok - st.spjutForsok;
-    const takt = (f: number, n: number) => n ? f / n : 0;
+    // hur ofta byn fiskar med händerna beror på byn (den som har ett spjut tar det); därför prövas spjutet mot händerna vid den
+    // rikaste stranden i en ny by, med samma fiskare, 2000 försök var på var sin kopia (som metspöet i scenariot redskap)
+    const ny = createState(4, START), fiskare = living(ny).find(q => ageOf(q, ny.now) >= 18)!;
+    const strand = (() => { const m = getMap(ny.seed); let bast = 0, b = { x: 0, y: 0 };
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const v = richness(ny, 'fiske', x + 0.5, y + 0.5); if (v > bast && m.tiles[y * W + x] !== T.Vatten) { bast = v; b = { x: x + 0.5, y: y + 0.5 }; } }
+      return b; })();
+    const prova = (rd?: Parameters<typeof SIM.handFish>[5]) => {
+      const c = cloneState(ny), f = living(c).find(q => q.id === fiskare.id)!;
+      // en fångad fisk tar fisken på platsen (takeFrom); den läggs tillbaka, så att varje försök har samma chans
+      let n = 0; for (let i = 0; i < 2000; i++) { const k = SIM.handFish(c, f, strand.x, strand.y, 1, rd); n += k; if (k) takenOf(c).fiske?.fill(0); }
+      return n / 2000;
+    };
+    const spjutLika = prova(SIM.ACTS.fiske.redskap!.fiskespjut!), handLika = prova();
     return [
       ['spjutet täljs och det vassa verktyget finns kvar', gjort],
       ['en yxa i halvt skick räcker för att tälja ett spjut', sliten],
       [`spjutet används (${st.spjutForsok ?? 0} försök med spjut, ${hand} med händerna)`, (st.spjutForsok ?? 0) > 20],
-      [`spjut ger mer fisk per försök (${takt(st.spjutFisk ?? 0, st.spjutForsok ?? 0).toFixed(2)} mot ${takt((st.fisk ?? 0) - (st.spjutFisk ?? 0), hand).toFixed(2)})`, hand >= 20 && takt(st.spjutFisk ?? 0, st.spjutForsok ?? 0) > takt((st.fisk ?? 0) - (st.spjutFisk ?? 0), hand)],
+      [`spjut ger mer fisk per försök på samma plats (${(spjutLika * 100).toFixed(1)} % mot händernas ${(handLika * 100).toFixed(1)} %, 2000 försök var)`, spjutLika > handLika],
       [`spjuten går sönder efter ${SPJUT_FORSOK} försök (${st.spjutTrasiga ?? 0} trasiga, ${st.spjutGjorda ?? 0} täljda)`, (st.spjutTrasiga ?? 0) >= 1 && (st.spjutGjorda ?? 0) >= 2],
     ];
   },
