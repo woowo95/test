@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119 och 16.3.120, 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122 och 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -3022,5 +3022,55 @@ SCENARIER.silverrad = {
         [`för bybon är den värd som silvret (${utan} och ${utanS}), och mer med skatteskuld (${med.toFixed(3)})`, utan === utanS && med > utan],
       ] as [string, boolean][];
     } finally { delete SK.provmynt; LIST.splice(LIST.indexOf('provmynt'), 1); }
+  },
+};
+
+SCENARIER.bransle = {
+  text: 'Steg 16.3.122: varje bränsle har sitt värde som fältet bransle på sin rad i SAKER (ved 1, grenar 0,4, torv och blöt torv 0,5), och byns bränsle, VED-behovet, tändningen, ordningen man tar bränslet i och förrådsmålets tak räknas ur fältet. En by med torv men utan ved: den som fryser får torv av den som har över, torven räknas i bytena och har förrådsmålets tak. En ny sak med fältet och ingen annan ändring räknas som bränsle, tas i sin ordning och fyller VED-behovet',
+  kor: () => {
+    const { KROPP } = SIM;
+    // en by med torv men utan ved: g äger torven, m fryser vid elden och har inget bränsle
+    const s = SIM.createState(3, START);
+    klockan(s, 12);
+    for (const k of SIM.bransleSlag()) SIM.setAmount(s, k, 0);
+    const [g, m] = vuxna(s);
+    SIM.laggIn(s, 'torv', 40, g.id);
+    s.fire.lit = true; s.fire.fuel = 0.2;
+    const fore = SIM.ownsAmount(s, m, 'torv');
+    let fick = 0;
+    for (let i = 0; i < 400 && !fick; i++) {
+      m.warm = KROPP.fryser - 0.1; m.task = undefined; g.task = undefined; m.x = g.x; m.y = g.y; s.fire.fuel = 0.2;
+      SIM.stepFire(s, 1, living(s)); // önskan om ved på elden räknas (den som fryser vill ha mycket)
+      SIM.needLadder(s, m, 600);
+      fick = SIM.ownsAmount(s, m, 'torv') - fore + ((m.task as SIM.Task | undefined)?.act === 'elda' ? 1 : 0);
+    }
+    const torvRad = SIM.brukAv('torv'), vedRad = SIM.brukAv('ved');
+    // förrådsmålets tak: med mycket torv och ingen ved är bränslet över taket, för torven som för veden
+    const t = SIM.cloneState(s);
+    SIM.laggIn(t, 'torv', 4000, g.id);
+    const tak = [SIM.overTaket(t, 'torv'), SIM.overTaket(t, 'ved'), SIM.villHaMer(t, 'torv')];
+    // en ny sak med fältet bransle och ingen annan ändring
+    const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[];
+    SK.provbransle = { namn: 'Provbränsle', stack: 20, mapp: 'Bränsle', bransle: 0.8 };
+    LIST.push('provbransle');
+    try {
+      const u = SIM.createState(3, START);
+      for (const k of SIM.bransleSlag()) SIM.setAmount(u, k, 0);
+      const noll = SIM.fuelStock(u);
+      SIM.setAmount(u, 'provbransle', 10); SIM.setAmount(u, 'torv', 10);
+      const lager = SIM.fuelStock(u) - noll, ordning = [...SIM.bransleSlag()];
+      const togs = SIM.takeFuel(u, 4), kvar = SIM.amountOf(u, 'provbransle'), torvKvar = SIM.amountOf(u, 'torv');
+      const nyRad = SIM.brukAv('provbransle');
+      return [
+        [`fältet på raderna (ved ${SIM.bransleOf('ved')}, grenar ${SIM.bransleOf('grenar')}, torv ${SIM.bransleOf('torv')}, blöt torv ${SIM.bransleOf('blottorv')}, kol ${SIM.bransleOf('kol')}): kolet är inget bränsle för elden`, SIM.bransleOf('ved') === 1 && SIM.bransleOf('grenar') > 0 && SIM.bransleOf('torv') > 0 && SIM.bransleOf('blottorv') > 0 && SIM.bransleOf('kol') === 0],
+        [`den som fryser i en by utan ved får torv av den som har över (${fick > 0 ? `${SIM.ownsAmount(s, m, 'torv') - fore} torv` : 'ingen'})`, fick > 0 && SIM.ownsAmount(s, m, 'torv') > fore],
+        [`torven byts som veden (raden ${torvRad.id} i BRUK, veden ${vedRad.id})`, torvRad === vedRad],
+        [`torven har förrådsmålets tak: över taket med 4000 torv (${tak[0]}), som veden (${tak[1]}), och byn vill inte ha mer (${tak[2]})`, tak[0] && tak[1] && !tak[2]],
+        [`den nya saken räknas i byns bränsle (10 st ger ${lager - 5} ved utöver torven)`, Math.abs(lager - 5 - 8) < 1e-9],
+        [`den tas i sin ordning, efter veden och före torven (${ordning.join(', ')})`, ordning.indexOf('provbransle') === ordning.indexOf('ved') + 1 && ordning.indexOf('provbransle') < ordning.indexOf('torv')],
+        [`elden får den före torven (tog ${togs} ved: ${10 - kvar} av den nya, ${10 - torvKvar} torv)`, 10 - kvar === 5 && torvKvar === 10 && Math.abs(togs - 4) < 1e-9],
+        [`den fyller VED-behovet (raden ${nyRad.id}, ${SIM.VED.per?.provbransle} ved styck)`, nyRad === vedRad && SIM.VED.slag.includes('provbransle') && SIM.VED.per?.provbransle === 0.8],
+      ] as [string, boolean][];
+    } finally { delete SK.provbransle; LIST.splice(LIST.indexOf('provbransle'), 1); }
   },
 };

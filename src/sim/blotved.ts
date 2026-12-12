@@ -49,9 +49,9 @@ export function stepBlotVed(s: State, dtSec: number) {
   }
   if (nb) for (const t of stationerOf(s)) if (t.tork?.length && t.k !== 'rokeri' /* rökeriet arbetar i regn */ && !roofed(s, t.x, t.y)) for (const q of t.tork) q.t += dtSec * 1000;
 }
-// så mycket torr ved byn har
-export function torrVed(s: State) {
-  let n = amountOf(s, 'ved');
-  for (const a of stacksOf(s)) if (a.k === 'ved' && a.blot && isStored(s, a.x, a.y)) n -= a.n; // bara det som räknas i förrådet (steg 12.1.55)
+// så mycket torr ved byn har (k: det som ligger torrt av en annan sak; bara veden har blöta högar, steg 16.3.122)
+export function torrVed(s: State, k = 'ved') {
+  let n = amountOf(s, k);
+  for (const a of stacksOf(s)) if (a.k === k && a.blot && isStored(s, a.x, a.y)) n -= a.n; // bara det som räknas i förrådet (steg 12.1.55)
   return Math.max(0, n);
 }

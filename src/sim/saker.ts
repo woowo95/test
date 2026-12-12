@@ -2,6 +2,8 @@ import type { TidSlag } from './tider';
 import { RECEPT } from './recept';
 import { kladSaker } from './klader';
 import { MALTIDSNIVA, rattSaker, type Maltidsniva } from './ratter';
+import { GREN } from './typer';
+import { TORV } from './myr';
 // ---------- saker ----------
 // Allt byn kan äga står här: mat, bränsle, sten och redskap. Lager, slitage, listorna i panelen och det som bärs hem
 // frågar registret. En ny sak läggs till här (och får en ikon i ikoner.ts).
@@ -51,6 +53,8 @@ export interface SakDef {
   gravgava?: true; // får läggas på en grav vid ett besök (steg 10.4.8), som maten (mat), och följer helst den döda i graven (järnsakerna, steg 13.1.6)
   som?: string; // går att använda i stället för den saken i recepten och arbetena (den torkade röllekan som rölleka, steg 13.6.1); ERSATT nedan
   brinnerInte?: true; // brinner inte upp i en eldsvåda (brand.ts, steg 3.8.5); allt annat i förrådet gör det
+  bransle?: number; // bränsle (steg 16.3.122): så mycket en värmer på elden, räknat i ved (en ved är 1). Byns bränsle, VED-behovet, tändningen, ordningen man tar bränslet i och förrådsmålet läser fältet (eld.ts, forradsmal.ts)
+  blot?: true; // bränslet är blött (den blöta torven): det brinner och tänds som blöt ved och tas sist (eld.ts)
 }
 // ett klädesplagg: platsen på kroppen (PLATSER i utrustning.ts), så stor del mindre kyla för den som har det på sig, och hur
 // många dygn (år i spelet) det håller på kroppen
@@ -75,8 +79,8 @@ const DEF = {
   kott: { namn: 'Harkött', ett: true, skaffa: RECEPT.kott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 }, // slaktat vilt (en kanin, 2 fällt vilt i hela saker sedan steg 2.10.7, ger 3 kött, två ben och ett skinn; värdet är golvet för nivån, varde.ts); köttet håller ett par dygn, fisken ett (steg 2.2.9). Köttet är eget för varje art (steg 3.7.14): nyckeln kott är kaninens, så att sparade byar behåller det
   fisk: { namn: 'Fiskkött', ett: true, skaffa: RECEPT.fisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, ra: true, haller: 1 },
   svamp: { namn: 'Svamp', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 2 },
-  ved: { namn: 'Ved', skaffa: { act: 'hugga', tek: 'yxa' }, stack: 20, mapp: 'Bränsle', slits: 0.0004, blir: { k: 'grenar', per: 2 } },
-  grenar: { namn: 'Grenar', skaffa: { act: 'ved' }, stack: 50, mapp: 'Bränsle', slits: 0.0006 },
+  ved: { namn: 'Ved', skaffa: { act: 'hugga', tek: 'yxa' }, stack: 20, mapp: 'Bränsle', slits: 0.0004, blir: { k: 'grenar', per: 2 }, bransle: 1 },
+  grenar: { namn: 'Grenar', skaffa: { act: 'ved' }, stack: 50, mapp: 'Bränsle', slits: 0.0006, bransle: GREN },
   torrgras: { namn: 'Hö', ett: true, skaffa: { tid: 0.4, act: 'samla' }, stack: 50, mapp: 'Bränsle', slits: 0.006 }, // hö ruttnar på ett par dygn när det ligger utanför lagret (steg 2.2.9)
   kol: { namn: 'Kol', ett: true, skaffa: { tid: 0.3 }, stack: 25, vikt: 1, mapp: 'Bränsle' }, // vikten 1 (steg 12.2.1): kolet ur kolmilan och ur en slocknad eld
   flinta: { namn: 'Flinta', skaffa: { tid: 8, sallsynt: true, act: 'samla' }, stack: 20, mapp: 'Sten', brinnerInte: true },
@@ -340,8 +344,8 @@ const DEF = {
   ylle: { namn: 'Ylletyg', ett: true, skaffa: RECEPT.ylle, stack: 10, vikt: 0.6, mapp: 'Material' }, // och vävs i vävstolen
   lovkarve: { namn: 'Lövkärve', skaffa: { tid: 0.25, act: 'hamla' }, stack: 25, vikt: 0.3, mapp: 'Bränsle', slits: 0.006 }, // steg 9.8.16: skotten med lövet från ett hamlat träd, som djuren äter som hö
   // torven (steg 12.1.3, torv.ts): grävs blöt i myren och torkar till torv; en torv värmer som en halv ved
-  torv: { namn: 'Torv', skaffa: { tid: 0.05 }, stack: 20, vikt: 2, mapp: 'Bränsle' },
-  blottorv: { namn: 'Blöt torv', skaffa: { tid: 0.03 }, stack: 20, vikt: 2, mapp: 'Bränsle' },
+  torv: { namn: 'Torv', skaffa: { tid: 0.05 }, stack: 20, vikt: 2, mapp: 'Bränsle', get bransle() { return TORV.varde; } }, // läses när det behövs: myr.ts laddas efter registret
+  blottorv: { namn: 'Blöt torv', skaffa: { tid: 0.03 }, stack: 20, vikt: 2, mapp: 'Bränsle', get bransle() { return TORV.varde; }, blot: true },
   malm: { namn: 'Malm', skaffa: { tid: 0.1 }, stack: 10, vikt: 4, mapp: 'Sten', brinnerInte: true }, // steg 12.1.2: grävs i myren (malm.ts)
   jarn: { namn: 'Järn', ett: true, skaffa: { tid: 0.5 }, stack: 20, vikt: 2, mapp: 'Sten', brinnerInte: true }, // steg 12.2.3: blåses i blästerugnen (brann.ts)
   jarnskrot: { namn: 'Järnskrot', ett: true, skaffa: { tid: 0.25 }, stack: 20, vikt: 1, mapp: 'Sten', brinnerInte: true }, // steg 12.2.7: blir kvar när en järnsak går sönder, och smids om till järn
@@ -419,6 +423,18 @@ export const arPengar = (k: string) => !!SAKER[k]?.pengar;
 // alla saker som är pengar, i registrets ordning (silvret först)
 let pengarMinne: { n: number; k: string[] } | undefined;
 export const pengarSlag = () => pengarMinne?.n === SAK_LIST.length ? pengarMinne.k : (pengarMinne = { n: SAK_LIST.length, k: SAK_LIST.filter(k => arPengar(k)) }).k;
+// bränslet (steg 16.3.122): så mycket saken k värmer på elden, räknat i ved (fältet bransle; 0 = inget bränsle) ...
+export const bransleOf = (k: string) => SAKER[k]?.bransle ?? 0;
+// ... och alla saker med fältet, i den ordning de tas till elden: det torra före det blöta (fältet blot), och det som värmer mest
+// först (ved, torv, grenar, blöt torv). Samma lista är VED-behovets slag (eld.ts); per = vad ett av varje värmer
+let bransleMinne: { n: number; k: string[]; per: Record<string, number> } | undefined;
+const branslen = () => {
+  if (bransleMinne?.n === SAK_LIST.length) return bransleMinne;
+  const k = SAK_LIST.filter(q => bransleOf(q) > 0).sort((a, b) => +!!SAKER[a]!.blot - +!!SAKER[b]!.blot || bransleOf(b) - bransleOf(a));
+  return bransleMinne = { n: SAK_LIST.length, k, per: Object.fromEntries(k.map(q => [q, bransleOf(q)])) };
+};
+export const bransleSlag = (): readonly string[] => branslen().k;
+export const branslePer = (): Readonly<Record<string, number>> => branslen().per;
 export const sakNamn = (k: string) => SAKER[k]?.namn ?? (k === 'hus' ? 'Hus' : k); // huset är ingen sak, men ligger som en symbol på filten vid ett husbyte (steg 7.2.12)
 // namnet på ett ting: ett påbörjat redskap (paborjat.ts) heter som det ska bli
 // färgen i namnet (farg.ts, steg 13.3.2): "Blå tunika av lin". Satt av farg.ts, så att filerna inte importerar varandra

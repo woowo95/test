@@ -1,5 +1,5 @@
 {
-  "summa": 1231,
+  "summa": 1224,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -69,7 +69,7 @@
       "jakt": 1
     },
     "src/sim/blotved.ts": {
-      "ved": 2,
+      "ved": 1,
       "rokeri": 1
     },
     "src/sim/brand.ts": {
@@ -186,8 +186,7 @@
       "sova": 1
     },
     "src/sim/eld.ts": {
-      "ved": 1,
-      "grenar": 2,
+      "grenar": 1,
       "tanda": 2,
       "sten": 4,
       "bagborr": 1,
@@ -263,8 +262,8 @@
     },
     "src/sim/forradsmal.ts": {
       "flinta": 1,
-      "ved": 4,
-      "grenar": 2,
+      "ved": 1,
+      "grenar": 1,
       "torrgras": 1,
       "tecken": 1,
       "bryggkar": 1,

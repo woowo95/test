@@ -46,7 +46,7 @@ import { balans } from './balans';
 import { ELD, VED, bynsVedAndel, egnaVedDygn, eldarOf, familjVedDygn, hearthOf, vedPerDygn, woodDays } from './eld';
 import { foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
-import { ERSATT, SAKER, isFood } from './saker';
+import { ERSATT, SAKER, bransleOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
 import { virkeKrok } from './skog';
 import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
@@ -66,7 +66,7 @@ import { fahusHus } from './slatter';
 import { latrinBrist } from './smuts';
 import { faltOf } from './odling';
 import { saltVill, syraVill, torkBrist } from './matlagning';
-import { DAY, GREN, Person, State, WEEK } from './typer';
+import { DAY, Person, State, WEEK } from './typer';
 import { TILLVERKA, TillverkDef } from './tillverka';
 import { malKrok } from './malnlatt';
 import { protesVill } from './protes';
@@ -127,7 +127,7 @@ export function eldReserv(s: State, k: string) {
   const eldar = eldarOf(s).filter(f => f.lit || (f.want ?? 0) > 0);
   if (!eldar.length) return 0;
   if (k === 'ved') return Math.ceil(eldar.reduce((a, f) => a + hearthOf(f).burn, 0) * TROSKEL.eldTim);
-  if (k === 'grenar') return Math.ceil(ELD.tandBransle / GREN) * eldar.length;
+  if (k === 'grenar') return Math.ceil(ELD.tandBransle / bransleOf(k)) * eldar.length;
   if (k === 'torrgras') return MATERIALMAL.torrgras.min(s) > 0 ? TROSKEL.tandBrist : 0; // med näver tänds elden utan hö (steg 6.3.3): samma regel som förrådsmålet
   return 0;
 }
@@ -139,6 +139,7 @@ export interface Forradsmal {
   minMatt: number; // vid taket väger behovet så här lite
   pabud: Pabud; // ledarens påbud om förrådet (styre.ts)
   egenFull?: number; // spärren för den egna maten (steg 13.9.6): så stor del av familjens buffert är gränsen
+  kyla?: number; // inför och under istiden är bufferten så här många gånger större (veden, steg 13.8.6)
   behov: () => Behov; // behovet resursen fyller: dess slag i förrådet och hur mycket ett av slaget fyller (platsen i lagret, steg 16.3.90)
   perDygn: (s: State) => number; // så mycket av resursen byn gör av med på ett dygn (dygnen räknas mot den)
   // bufferten per jag (steg 6.2.20, 16.3.91): hur stor del av resursen i förrådet byn äger, och hur många dygn det familjen fam äger räcker den
@@ -148,7 +149,7 @@ export interface Forradsmal {
 }
 export const FORRADSMAL = {
   mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, jagDygn: egnaMatDygn },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
 
@@ -158,7 +159,7 @@ export const onskatDygn = (k: Resurs, v: number, extra = 0) => { const r = FORRA
 // bufferten och lyxtaket i dygn (räknade ur påbudet). extra: p:s aning om en hård vinter
 // inför och under istiden är vedens buffert större (steg 13.8.6): veden som väger mer i kylan står i förrådsmålet, inte i vikten
 export const kallt = (s: State) => kallTid(ageIndex(s));
-export const buffert = (s: State, k: Resurs, extra = 0) => onskatDygn(k, pabud(s, FORRADSMAL[k].pabud), extra) * (k === 'ved' && kallt(s) ? FORRAD.kyla : 1);
+export const buffert = (s: State, k: Resurs, extra = 0) => { const r: Forradsmal = FORRADSMAL[k]; return onskatDygn(k, pabud(s, r.pabud), extra) * (r.kyla && kallt(s) ? r.kyla : 1); };
 // lyxmålet: det byn skulle vilja ha, matt gånger bufferten, före platsen. Lyxtaket (steg 16.3.90) är aldrig större än lagret rymmer,
 // samma regel som för materialen (takOch): det minsta av målet och platsen i dygn, och aldrig under bufferten. Det byn vill ha över
 // platsen är byggbehovet (villHaMer)
@@ -259,7 +260,7 @@ function rymmer(s: State, k: string) {
   lagerRutorna(s, (z, x, y) => { if (allows(z, k)) n += rymd(s, x, y, k); });
   return n;
 }
-// så mycket av resursen k (maten, veden) lagerplatserna rymmer, i det behovet räknar (en gren är GREN ved): en ruta med ett slag i
+// så mycket av resursen k (maten, veden) lagerplatserna rymmer, i det behovet räknar (fältet bransle i SAKER: en gren är 0,4 ved): en ruta med ett slag i
 // behovet rymmer det slaget, en ruta där något annat som hör hemma där ligger inget, och en ledig ruta varje slag vägt efter hur mycket av förrådet det
 // slaget är. Med ett tomt förråd räknas det första slaget (steg 16.3.90)
 function resursRymmer(s: State, k: Resurs, pa: (x: number, y: number) => string | undefined) {
@@ -324,17 +325,17 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
 // vill byn ha mer av slaget k än det har (steg 7.2.18)? Målen före begränsningen mot platsen: lagret görs större bara för det som
 // fattas upp till lyxtaket, inte för allt som råkar ligga bredvid
 export function villHaMer(s: State, k: string) {
-  if (k === 'ved' || k === 'grenar') return woodDays(s) < lyxmal(s, 'ved');
+  if (bransleOf(k) > 0) return woodDays(s) < lyxmal(s, 'ved'); // allt bränsle (fältet bransle i SAKER, steg 16.3.122)
   if (isFood(k)) return foodDaysAll(s) < lyxmal(s, 'mat');
   if (k in MATERIALMAL) return amountOf(s, k) < FORRAD.materialMatt * Math.max(1, materialBuffert(s, k as Materialslag));
   return true;
 }
 // är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Det som är över taket bärs inte in och räknas inte till förrådet
-// (lager.ts). Ett material har sitt tak (materialTak, också grenarna som tändmaterial), veden och maten sitt lyxtak i dygn; det
+// (lager.ts). Ett material har sitt tak (materialTak, också grenarna som tändmaterial), bränslet (ved och torv) och maten sitt lyxtak i dygn; det
 // som saknar förrådsmål har inget tak. Samma fråga för alla saker
 export function overTaket(s: State, k: string) {
   if (k in MATERIALMAL) return overTak(s, k as Materialslag);
-  if (k === 'ved') return woodDays(s) >= lyxtak(s, 'ved');
+  if (bransleOf(k) > 0) return woodDays(s) >= lyxtak(s, 'ved'); // bränslet som inte är tändmaterial (ved och torv, steg 16.3.122)
   if (isFood(k)) return foodDaysAll(s) >= lyxtak(s, 'mat');
   return false;
 }
