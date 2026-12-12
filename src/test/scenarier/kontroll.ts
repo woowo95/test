@@ -1112,16 +1112,23 @@ SCENARIER.ordvis = {
   text: 'Vakten ordvis i radbrytningarna larmar när en text bryts nästan ord för ord, eller en spalt är för smal, fast det finns plats bredvid, och är tyst i rutorna som steg 16.3.66–16.3.79 rättade',
   kor: async () => {
     const nu = await ordvisVakt(), mall = MALLEN();
-    // de gamla reglerna: etikettkolumnen 100 punkter (16.3.67), värdet i .thoughts utan egen bredd (16.3.72) och mitten i Hälsa utan sin fulla bredd (16.3.75)
-    const gammal = await ordvisVakt(mall.replace('grid-template-columns: fit-content(100px) minmax(0, 1fr)', 'grid-template-columns: 100px minmax(0, 1fr)')
-      .replace(/\.thoughts li > span \{[^}]*\}/, '.thoughts li > span { }').replace(/(\.skador li \{[^}]*?grid-template-columns:)[^;]*;/, '$1 22px minmax(0, 1fr) auto;'));
+    // de gamla reglerna: etikettkolumnen 100 punkter (16.3.67), värdet i .thoughts utan egen bredd (16.3.72) och skaderaden i Hälsa
+    // som ett rutnät där mitten inte får sin fulla bredd (16.3.75; raden är en flexrad sedan 16.3.167)
+    const gamla: [RegExp | string, string][] = [
+      ['grid-template-columns: fit-content(100px) minmax(0, 1fr)', 'grid-template-columns: 100px minmax(0, 1fr)'],
+      [/\.thoughts li > span \{[^}]*\}/, '.thoughts li > span { }'],
+      [/\.skador li \{[^}]*\}/, '.skador li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; font-size: 14px; }'],
+    ];
+    const satta = gamla.filter(([a]) => typeof a === 'string' ? mall.includes(a) : a.test(mall)).length;
+    const gammal = await ordvisVakt(gamla.reduce((m, [a, b]) => m.replace(a, b), mall));
     const visa = (xs: { namn: string; larm: RadLarm[] }[]) => xs.map(x => `${x.namn}: ${x.larm.length ? x.larm.map(l => `${l.sak} (${l.matt})`).join(', ') : 'inget larm'}`).join('; ');
     const ja = ORDVIS_PROV.filter(p => p.larm).map(p => p.namn), nej = ORDVIS_PROV.filter(p => !p.larm).map(p => p.namn);
     return [
       [`vakten larmar för ${ja.join(', ')}: ${visa(nu.prov.filter(x => ja.includes(x.namn)))}`, nu.prov.filter(x => ja.includes(x.namn)).every(x => x.larm.length > 0)],
       [`vakten larmar inte för ${nej.join(', ')}: ${visa(nu.prov.filter(x => nej.includes(x.namn)))}`, nu.prov.filter(x => nej.includes(x.namn)).every(x => !x.larm.length)],
       [`inga larm i rutorna som steg 16.3.66–16.3.79 rättade, på datorn och i mobilen: ${visa(nu.vyer)}`, nu.vyer.length === 8 && nu.vyer.every(x => !x.larm.length)],
-      [`med de gamla reglerna larmar vakten i rutorna de rättade: ${visa(gammal.vyer.filter(x => x.larm.length))}`, gammal.vyer.filter(x => x.larm.length).length >= 2],
+      [`med de gamla reglerna (${satta} av ${gamla.length} satta tillbaka) larmar vakten i behoven och i Hälsa: ${visa(gammal.vyer.filter(x => x.larm.length))}`,
+        satta === gamla.length && ['behoven', 'Hälsa'].every(n => gammal.vyer.some(x => x.namn.startsWith(n) && x.larm.length))],
     ];
   },
 };
