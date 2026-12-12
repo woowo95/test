@@ -307,7 +307,7 @@ SCENARIER.passiv = {
     const dubbelt = SIM.TEKNIK.filter(t => t.forsok && SIM.tidSatt(t) && (SIM.tidSatt(t)!.omr ?? t.omr).some(a => a === 'hantverk' || a === 'forsok')).map(t => t.id);
     // smidet: järn som byn köper eller får räknas i jarnIn, och ett antal av det ger smidet
     const fore = b.s.stat?.jarnIn ?? 0, ut = { id: -1, namn: 'handlaren' } as unknown as SIM.Part;
-    SIM.genomfor(b.s, SIM.personPart(b.s, b.p, true), ut, [{ k: 'jarn', n: 3 }], [], 'handel', false, false, undefined, true);
+    SIM.genomfor(b.s, SIM.personPart(b.s, b.p), ut, [{ k: 'jarn', n: 3 }], [], 'handel', false, false, undefined, true);
     const jarnIn = (b.s.stat?.jarnIn ?? 0) - fore;
     const smide = (() => {
       const t = SIM.TEK.smedja, u = t.upptack.find(x => x.slag === 'antal' && x.stat === 'jarnIn');

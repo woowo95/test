@@ -5,7 +5,7 @@ import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
 import { State, Person, HOUR, DAY, MIN } from './typer';
-import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
+import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf, usesTool } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
 import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isParent, familjOf, livet, living, log, ova, relKey, stat } from './folk';
@@ -368,7 +368,7 @@ function bynByte(s: State, a: Person, b: Person) {
   if (!L || !f || (a !== f && b !== f)) return false;
   const g = a === f ? b : a;
   if (g.gast || osams(s, g, f) || !ansvarar(s, g)) return false; // barnen byter inte (steg 15.1.40)
-  for (const w of payable(s, g, ['silver'])) {
+  for (const w of payable(s, g, pengarSlag())) {
     const ps = L[w.k];
     if (w.t || !ps || ps.n < 1) continue;
     const n = bytaMed(s, bynPart(s, f.x, f.y, f), personPart(s, g), [{ k: w.k, n: Math.min(w.n, ps.n) }], { behov: bynBehov(s, w.k), minst: 1, fara: 0, typ: 'byn', utom: [w.k], delad: true });
@@ -933,8 +933,8 @@ export function payable(s: State, p: Person, utom: readonly string[]): Vara[] {
 // vad p kan betala med: silvret och det hen har över (payable), värderat efter grundvärdet (kunden vid disken, dagsarbetets lön)
 export const betalVarde = (s: State, p: Person) => payable(s, p, []).reduce((a, w) => a + (w.t ? 0 : w.n * grundvarde(w.k)), 0);
 // bybon p som part i ett byte (byte.ts). Silver går att betala med också inom byn (steg 7.2.13), värt sitt grundvärde för alla
-export function personPart(s: State, p: Person, silver = true): Part {
-  return { id: p.id, namn: p.name, p, x: p.x, y: p.y, handel: p.skill.handel ?? 0, varde: k => behovAv(s, p, k), kanner: nr => kannerOrt(s, p, nr), over: utom => payable(s, p, silver ? utom : [...utom, 'silver']) };
+export function personPart(s: State, p: Person): Part {
+  return { id: p.id, namn: p.name, p, x: p.x, y: p.y, handel: p.skill.handel ?? 0, varde: k => behovAv(s, p, k), kanner: nr => kannerOrt(s, p, nr), over: utom => payable(s, p, utom) };
 }
 // byn (det gemensamma förrådet) som part i ett byte med handlaren (steg 4.4.1.3). Byn värderar och bjuder efter förrådsmålen
 // (steg 10.5.12): mat och ved efter bufferten i FORRADSMAL (för den mat byn äger: så stor del av bufferten som byn delar),
@@ -1136,8 +1136,6 @@ function lurad(s: State, X: Part, L: Part) {
 }
 // växeln: G ger tillbaka så mycket pengar (fältet pengar i SAKER: silvret) som M betalat för mycket (for, för G), i hela
 // saker. Betalar M med pengarna blir det mindre av dem i stället
-let pengarMinne: { n: number; k: string[] } | undefined;
-const pengarSlag = () => pengarMinne?.n === SAK_LIST.length ? pengarMinne.k : (pengarMinne = { n: SAK_LIST.length, k: SAK_LIST.filter(k => arPengar(k)) }).k;
 function vaxelAv(G: Part, M: Part, for_: number, betal: Vara[]): Vara[] {
   const ut: Vara[] = [];
   for (const k of pengarSlag()) {

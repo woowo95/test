@@ -416,6 +416,9 @@ for (const k of SAK_LIST) { const m = SAKER[k]!.som; if (m) (ERSATT[m] ??= []).p
 export const sak = (k: string) => SAKER[k];
 // saken är pengar (fältet pengar, steg 16.3.120)
 export const arPengar = (k: string) => !!SAKER[k]?.pengar;
+// alla saker som är pengar, i registrets ordning (silvret först)
+let pengarMinne: { n: number; k: string[] } | undefined;
+export const pengarSlag = () => pengarMinne?.n === SAK_LIST.length ? pengarMinne.k : (pengarMinne = { n: SAK_LIST.length, k: SAK_LIST.filter(k => arPengar(k)) }).k;
 export const sakNamn = (k: string) => SAKER[k]?.namn ?? (k === 'hus' ? 'Hus' : k); // huset är ingen sak, men ligger som en symbol på filten vid ett husbyte (steg 7.2.12)
 // namnet på ett ting: ett påbörjat redskap (paborjat.ts) heter som det ska bli
 // färgen i namnet (farg.ts, steg 13.3.2): "Blå tunika av lin". Satt av farg.ts, så att filerna inte importerar varandra

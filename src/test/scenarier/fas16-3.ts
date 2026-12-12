@@ -3003,7 +3003,13 @@ SCENARIER.silverrad = {
       p.skatteskuld = 50;
       const med = SIM.behovAv(s, p, 'provmynt'), saknar = rad.saknar(s, p, 'provmynt');
       p.skatteskuld = skuld;
+      // handlaren: det bybon bjuder ut till försäljning (saljaAv) har inga pengar i sig, varken silvret eller den nya saken
+      SIM.skickaHandlare(s);
+      const h = s.handlare, ager = [{ k: 'provmynt', n: 40 }, { k: 'silver', n: 40 }, { k: 'ved', n: 30 }];
+      const S: SIM.Part = { ...SIM.personPart(s, p), over: utom => ager.filter(w => !utom.includes(w.k)) };
+      const salt = h ? SIM.saljaAv(s, h, S, p) : [];
       return [
+        [`en handlare kom, och bybon bjuder inte ut pengar till hen (${salt.map(w => `${w.n} ${w.k}`).join(', ') || 'inget'})`, !!h && !salt.some(w => SIM.arPengar(w.k))],
         [`silvret har raden pengar i BRUK (${silverRad.id}) och fältet pengar`, silverRad === SIM.BRUK_SILVER && !!SK.silver?.pengar],
         [`den nya saken får samma rad (${rad.id})`, rad === SIM.BRUK_SILVER],
         [`ingen behåller pengar, och ingen söker dem i samtalen (behåller ${rad.behall(s, p, 'provmynt')}, ${[...rad.kandidater(s, p)].length} kandidater)`, rad.behall(s, p, 'provmynt') === 0 && [...rad.kandidater(s, p)].length === 0],

@@ -102,7 +102,7 @@ SCENARIER.handelrad = {
     const rader = () => (s.hist?.kronika ?? []).filter(k => k[2] === 'k_handel').map(k => k[1] as string);
     for (let i = 0; i < 48; i++) {
       s.now += SIM.HOUR; // en ny timme ger en ny variant ur mallen
-      const byn = SIM.bynPart(s, a.x, a.y, a), b2 = SIM.personPart(s, b, true);
+      const byn = SIM.bynPart(s, a.x, a.y, a), b2 = SIM.personPart(s, b);
       if (i % 2) SIM.byteKlart(s, byn, b2, [{ k: 'ved', n: 20 }], [{ k: 'silver', n: 20 }]);
       else SIM.byteKlart(s, b2, byn, [{ k: 'ved', n: 20 }], [{ k: 'silver', n: 20 }]);
     }

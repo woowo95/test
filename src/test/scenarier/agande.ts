@@ -954,7 +954,7 @@ SCENARIER.bytessystem = {
 SCENARIER.bytesvikt = {
   text: 'Bytenas vikt efter värdet (B.41): ett byte under BYTE.stort i värde, båda sidornas med kvaliteten, ger ingen rad i krönikan också om ett redskap var med, och över det en enda rad vars vikt i sammanfattningen växer med värdet. Ett rep mot en fisk syns inte i sammanfattningen, ett hus mot silver gör det',
   kor: () => {
-    const { s, a, b } = bytesBy(), A = SIM.personPart(s, a, true), B = SIM.personPart(s, b, true);
+    const { s, a, b } = bytesBy(), A = SIM.personPart(s, a), B = SIM.personPart(s, b);
     const rader = () => (s.hist?.kronika ?? []).filter(k => k[2] === 'k_handel');
     const n0 = (s.hist?.kronika ?? []).length;
     SIM.byteKlart(s, A, B, [{ k: 'rep', n: 1 }], [{ k: 'rafisk', n: 1 }]);
@@ -988,7 +988,7 @@ SCENARIER.priser = {
       for (const x of s.people) x.lardomar = undefined;
       SIM.sattKlanPris(s, hk, { rep: 1.4 });
       SIM.put(s, 'rep', SIM.villHaAv(s, 'rep') + 3, { [p.id]: SIM.villHaAv(s, 'rep') + 3 });
-      SIM.genomfor(s, SIM.handlarPart(s, h), SIM.personPart(s, p, true), [{ k: 'rep', n: 2 }], [{ k: 'silver', n: 3 }], 'handel');
+      SIM.genomfor(s, SIM.handlarPart(s, h), SIM.personPart(s, p), [{ k: 'rep', n: 2 }], [{ k: 'silver', n: 3 }], 'handel');
       const l = SIM.findL(p, 'pris', hk.rad!, 'rep');
       affar = !!l && l.c === 1 && Math.abs(l.v - 1.4) < 1e-9 && l.src === undefined && SIM.klanPris(s, hk, 'rep') < 1.4; // priset före affären, som sedan sjönk
       SIM.prisIPrat(s, q, SIM.hp(s, h));
@@ -1068,9 +1068,9 @@ SCENARIER.handelsvaror = {
     let bjuds = false, silver = 0;
     if (h) {
       SIM.put(s, 'rep', SIM.villHaAv(s, 'rep') + 3, { [p.id]: SIM.villHaAv(s, 'rep') + 3 });
-      bjuds = SIM.personPart(s, p, true).over(['silver']).some(x => x.k === 'rep' && x.n >= 1);
+      bjuds = SIM.personPart(s, p).over(['silver']).some(x => x.k === 'rep' && x.n >= 1);
       const fore = SIM.ownsAmount(s, p, 'silver');
-      SIM.genomfor(s, SIM.handlarPart(s, h), SIM.personPart(s, p, true), [{ k: 'rep', n: 2 }], [{ k: 'silver', n: 3 }], 'handel');
+      SIM.genomfor(s, SIM.handlarPart(s, h), SIM.personPart(s, p), [{ k: 'rep', n: 2 }], [{ k: 'silver', n: 3 }], 'handel');
       silver = SIM.ownsAmount(s, p, 'silver') - fore;
     }
     // en sparad by med det gamla minnet laddas

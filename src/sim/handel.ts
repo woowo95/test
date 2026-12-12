@@ -39,7 +39,7 @@ import { clamp, pick, rnd } from './slump';
 import { type Fonster, iIstiden, ageIndex, hourOf, lightLevel } from './tid';
 import { morkFartVid } from './ljus';
 import { grundvarde, VARDE } from './varde';
-import { SAKER, arPengar, isFood, isTool, viktOf } from './saker';
+import { SAKER, arPengar, pengarSlag, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
 import { amountOf } from './lager';
 import { arMaterial, villHaAv } from './forradsmal';
@@ -792,7 +792,7 @@ vidLura.push((s, L, X, markt) => {
 // handlaren som kunden p tror att hen är (steg 10.5.16): samma part, med värderingen efter p:s tro om klanens priser
 const trodd = (s: State, h: Handlare, p: Person | undefined): Part => { const H_ = handlarPart(s, h); return p ? { ...H_, varde: k => handlarVarde(s, h, k, p), kvar: k => handlarGer(s, h, k, p) } : H_; };
 // bybon som part med handlaren: hen betalar också med sitt silver, och silvret är värt sitt grundvärde
-const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p, true), varde: k => arPengar(k) ? 1 : behovAv(s, p, k) });
+const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p), varde: k => arPengar(k) ? 1 : behovAv(s, p, k) });
 // det p har nytta av av det handlaren har, det hen saknar först
 // en karta (steg 11.7.5) är värd det den visar som köparen inte känner, som en andel av en full karta med bara kända platser
 const kartNytta = (w: Vara, M: Part) => w.skrift?.platser ? (vardeAv(w, M, true) - grundvarde('blad')) / (SKRIFT.kartMax * VARDE.kartKand) : 0;
@@ -806,7 +806,7 @@ export function saljaAv(s: State, h: Handlare, M: Part, tro: Person) {
   let plats = ledigt(h);
   // det som ger mest silver per vikt först (steg 10.5.17)
   const per = (k: string) => grundvarde(k) * handlarVarde(s, h, k, tro) / Math.max(1e-9, viktOf(k));
-  for (const w of M.over(['silver']).sort((a, b) => per(b.k) - per(a.k))) {
+  for (const w of M.over(pengarSlag()).sort((a, b) => per(b.k) - per(a.k))) {
     const v = handlarVarde(s, h, w.k, tro); // det kunden tror handlaren ger (steg 10.5.16)
     let n = Math.min(w.n, Math.floor(plats / viktOf(w.k) + 1e-9));
     // byn säljer inte det som är värt mer för den än handlaren ger: ju färre kvar, desto mer värd, och den sista mest (steg 12.1.188)

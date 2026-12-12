@@ -20,7 +20,7 @@ import { RADUPPDRAGKROK } from './byhandling';
 import { lagerVid, stulVarde, VAKTAT } from './vaktat';
 import { uppdragNr } from './uppdrag';
 import { BYHANDLING } from './byhandling';
-import { arPengar, isFood } from './saker';
+import { arPengar, isFood, pengarSlag } from './saker';
 import { ledareOf } from './styre';
 import { belonVarde, larUppdrag, UppdragId, uppdragen, UPPDRAGTAL, utlys } from './uppdrag';
 import { behalls, PLUNDRADKROK } from './vaktat';
@@ -98,7 +98,7 @@ PLUNDRADKROK.f = (s, L, tog) => {
 BUDGET.uppdrag = {
   namn: 'Uppdrag', sym: '📜', text: 'Belöningar för det byn förlorat: det rövarna tog och de saknade som ingen anhörig letar efter',
   finns: s => nodNu(s).length > 0,
-  saknar: s => { const v = nodNu(s).reduce((a, n) => a + n.varde, 0), m = Math.floor(UTLYSA.styre * v / grundvarde('silver')); const ut: Record<string, number> = {}; if (m >= 1) ut.silver = m; return ut; },
+  saknar: s => { const k = pengarSlag()[0], ut: Record<string, number> = {}; if (!k) return ut; const v = nodNu(s).reduce((a, n) => a + n.varde, 0), m = Math.floor(UTLYSA.styre * v / grundvarde(k)); if (m >= 1) ut[k] = m; return ut; }, // budgeten ber om pengar (fältet pengar i SAKER)
   ge: (s, k, n) => {
     const vl = s.varld, nod = nodNu(s), sum = nod.reduce((a, x) => a + x.varde, 0), led = ledareOf(s);
     if (!vl || !nod.length || sum <= 0) return 0;

@@ -136,11 +136,11 @@ SCENARIER.nyavaror = {
       const sarskilda = () => h.varor.filter(w => w.farg === 'blatt' || w.inne?.v === 'cider').length;
       h.varor.push(...varor.map(w => ({ ...w, inne: w.inne && { ...w.inne } })));
       const fore = sarskilda();
-      SIM.genomfor(b, SIM.personPart(b, p, true), SIM.handlarPart(b, h), varor, [{ k: 'silver', n: 300 }], 'handel'); // p får varorna och ger silvret
+      SIM.genomfor(b, SIM.personPart(b, p), SIM.handlarPart(b, h), varor, [{ k: 'silver', n: 300 }], 'handel'); // p får varorna och ger silvret
       const tun = SIM.tingOf(b).find(t => t.agare === p.id && t.k === 'tunika_lintyg' && t.farg === 'blatt'), kr = SIM.tingOf(b).find(t => t.agare === p.id && t.k === 'lerkruka_stor' && t.inne?.v === 'cider' && t.inne.n === 4);
       kopt = !!tun && !!kr && sarskilda() === fore - 2;
       if (tun && kr) {
-        SIM.genomfor(b, SIM.handlarPart(b, h), SIM.personPart(b, p, true), [{ k: tun.k, n: 1, t: tun }, { k: kr.k, n: 1, t: kr }], [{ k: 'silver', n: 1 }], 'handel');
+        SIM.genomfor(b, SIM.handlarPart(b, h), SIM.personPart(b, p), [{ k: tun.k, n: 1, t: tun }, { k: kr.k, n: 1, t: kr }], [{ k: 'silver', n: 1 }], 'handel');
         salt = sarskilda() === fore && !SIM.tingOf(b).includes(tun) && !SIM.tingOf(b).includes(kr);
       }
     }
