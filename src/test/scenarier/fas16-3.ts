@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119, 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118 och 16.3.119, 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2929,6 +2929,51 @@ SCENARIER.syfardighet = {
       [`en vårdare utan Läkekonst syr inte (${utan ? 'syr' : 'syr inte'}), inte heller strax under HALSA.syLak (${under ? 'syr' : 'syr inte'})`, !utan && !under],
       [`en vårdare med HALSA.syLak syr det stora såret (${med ? 'syr' : 'syr inte'})`, med],
       [`den skickligare misslyckas mer sällan (${pr(skicklig)} med 8 i Läkekonst mot ${pr(ovan)} med ${HALSA.syLak})`, skicklig < ovan],
+    ];
+  },
+};
+
+// steg 16.3.118: mjölkens grundvärde räknas ur alla arter som mjölkas, tillsammans (fynd 8F4). Förut tog raden mjolk i AV_DJUREN bara
+// den första arten i TAMDJUR med fältet (geten), så kons mjölk räknades inte. Nu är värdet medelvärdet av arternas värde per mjölk
+// (mjölkningen och skötseln under växttiden delat på det en mjölkning ger), och det är fast och detsamma i alla byar, vilka djur de
+// än har. Scenariot räknar värdet med en art i taget (fältet mjolk borttaget på de andras rader) och ändrar getens och kons rad
+SCENARIER.mjolkko = {
+  text: 'Steg 16.3.118: mjölkens grundvärde kommer ur både getens och kons rad (medelvärdet av arterna), och det är lika stort i en by med bara kor som i en by med bara getter',
+  kor: () => {
+    const arter = (Object.keys(SIM.TAMDJUR) as SIM.TamArtId[]).filter(a => (SIM.tamArt(a).mjolk ?? 0) > 0);
+    const rad = (a: SIM.TamArtId) => SIM.TAMDJUR[a] as SIM.TamArt;
+    // värdet med raderna ändrade, och raderna tillbaka efteråt
+    const med = (andra: Partial<Record<SIM.TamArtId, number | undefined>>) => {
+      const fore = arter.map(a => [a, rad(a).mjolk] as const);
+      try { for (const a in andra) rad(a as SIM.TamArtId).mjolk = andra[a as SIM.TamArtId]; SIM.nyaVarden(); return SIM.grundvarde('mjolk'); } finally { for (const [a, m] of fore) rad(a).mjolk = m; SIM.nyaVarden(); }
+    };
+    SIM.nyaVarden();
+    const alla = SIM.grundvarde('mjolk');
+    // varje art ensam: de andras fält mjolk borttaget
+    const ensam = arter.map(a => med(Object.fromEntries(arter.filter(b => b !== a).map(b => [b, undefined]))));
+    const medel = ensam.reduce((x, y) => x + y, 0) / Math.max(1, ensam.length);
+    const get = arter.find(a => a === 'get'), ko = arter.find(a => a === 'ko');
+    const getRik = get ? med({ get: 2 * rad(get).mjolk! }) : alla, koRik = ko ? med({ ko: 2 * rad(ko).mjolk! }) : alla;
+    // en by med bara kor och en med bara getter
+    const by = (art: SIM.TamArtId) => {
+      const s = SIM.createState(3, START);
+      s.tamdjur = [];
+      const a = living(s)[0]!;
+      for (let i = 0; i < 4; i++) SIM.nyttTamdjur(s, art, a.x + 0.5, a.y + 0.5);
+      SIM.nyaVarden();
+      return { v: SIM.grundvarde('mjolk'), n: (s.tamdjur ?? []).filter(d => d.art === art).length, andra: (s.tamdjur ?? []).filter(d => d.art !== art).length };
+    };
+    const koBy = by('ko'), getBy = by('get');
+    const f = (x: number) => x.toFixed(4);
+    return [
+      [`både geten och kon mjölkas (${arter.join(', ')})`, !!get && !!ko],
+      [`en mjölk från en get ensam och från en ko ensam är värd olika mycket (${ensam.map(f).join(' och ')})`, ensam.length >= 2 && Math.abs(ensam[0]! - ensam[1]!) > 1e-6],
+      [`mjölkens värde är medelvärdet av arterna (${f(alla)} mot ${f(medel)})`, Math.abs(alla - medel) < 1e-9],
+      [`kons mjölk räknas: mjölkens värde är inte getens ensam (${f(alla)} mot ${f(ensam[arter.indexOf('get')] ?? alla)})`, Math.abs(alla - (ensam[arter.indexOf('get')] ?? alla)) > 1e-6],
+      [`en get som ger dubbelt så mycket mjölk gör mjölken billigare (${f(getRik)} mot ${f(alla)})`, getRik < alla],
+      [`en ko som ger dubbelt så mycket mjölk gör mjölken billigare (${f(koRik)} mot ${f(alla)})`, koRik < alla],
+      [`en by med bara kor (${koBy.n} kor, ${koBy.andra} andra djur) och en med bara getter (${getBy.n} getter, ${getBy.andra} andra djur) värderar mjölken lika (${f(koBy.v)} och ${f(getBy.v)})`, koBy.n > 0 && getBy.n > 0 && koBy.andra === 0 && getBy.andra === 0 && koBy.v === getBy.v && koBy.v === alla],
+      [`med raderna tillbaka är värdet som förut (${f(SIM.grundvarde('mjolk'))})`, SIM.grundvarde('mjolk') === alla],
     ];
   },
 };

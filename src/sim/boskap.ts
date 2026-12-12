@@ -313,13 +313,21 @@ export const AV_DJUREN: Record<string, () => AvDjur | undefined> = {
   // bina samlar vid fullt drag minus det de äter (BIN.honungTim − BIN.aterTim), och under tiden äter bina av honungen (BIN.aterTim)
   bivax: () => { const fyll = BIN.rymmer - BIN.vinter; return { ger: fyll / BIN.vaxPer, skord: BIN.skattaMin, tim: fyll / (BIN.honungTim - BIN.aterTim), skotsel: { min: 0, av: { honung: BIN.aterTim } } }; },
 };
-// ett tamdjur som ger saken (den första arten i TAMDJUR med fältet): det en gång ger står på artens rad, och skötseln är matningen,
+// alla tamdjur som ger saken (varje art i TAMDJUR med fältet, steg 16.3.118), tillsammans: för varje art räknas arbetet och fodret
+// per sak (skörden och skötseln under växttiden delat på det en gång ger, det som står på artens rad), och raden är medelvärdet av
+// arterna per en sak (ger 1). Grundvärdet är då fast och detsamma i alla byar, vilka djur de än har. Skötseln är matningen,
 // TAM.hungerTim × ater gånger i timmen, med TAM.mataMin minuters arbete och en sak av artens foder (det första på raden) varje gång
 function tamGang(falt: 'ull' | 'mjolk', skord: number, tim: number): AvDjur | undefined {
-  const a = (Object.keys(TAMDJUR) as TamArtId[]).map(tamArt).find(x => (x[falt] ?? 0) > 0);
-  if (!a) return undefined;
-  const ggr = TAM.hungerTim * a.ater;
-  return { ger: a[falt]!, skord, tim, skotsel: { min: ggr * TAM.mataMin, av: a.foder[0] ? { [a.foder[0]]: ggr } : {} } };
+  const arter = (Object.keys(TAMDJUR) as TamArtId[]).map(tamArt).filter(x => (x[falt] ?? 0) > 0);
+  if (!arter.length) return undefined;
+  const n = arter.length, av: Record<string, number> = {};
+  let skordPer = 0, matPer = 0;
+  for (const a of arter) {
+    const ggr = TAM.hungerTim * a.ater, ger = a[falt]!;
+    skordPer += skord / ger / n; matPer += ggr * TAM.mataMin / ger / n;
+    if (a.foder[0]) av[a.foder[0]] = (av[a.foder[0]] ?? 0) + ggr / ger / n;
+  }
+  return { ger: 1, skord: skordPer, tim, skotsel: { min: matPer, av } };
 }
 export function djurUr(k: string): Ur | undefined {
   const g = AV_DJUREN[k]?.();
