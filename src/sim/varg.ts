@@ -42,7 +42,7 @@ import { vaderNu } from './vader';
 import { notis } from './notiser';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { tecken } from './religion';
-import { hotKrok, larmBleknar, larmGaller, LARMHOT, LARMROLL, rollVid, vagMedHot, viljaKrok } from './roller';
+import { hotKrok, larmBleknar, larmGaller, LARMHOT, LARMROLL, ROLLACT, rollVid, vagMedHot, viljaKrok } from './roller';
 import { glesPlats } from './trangsel';
 
 // ---------- vargen och vakten (steg 3.7.1) ----------
@@ -350,16 +350,16 @@ export function vargSkydd(s: State, p: Person): Skydd | undefined {
   if (fi) return { act: 'gomma', why: `${fi.vargar.length > 1 ? 'Vargarna' : 'Vargen'} väntar utanför dörren`, hot: 'varg', spot: { x: p.x, y: p.y }, dur: Math.max(MIN, fi.vantar! + VARG.vantaTim * HOUR - s.now) };
   const l = vargLarm(s, p);
   if (!l || !kanGa(p)) return;
-  const dur = VARG.skyddMin * MIN, fi2 = l.vad === 'rovare' ? 'Rövare' : 'Vargar';
+  const dur = VARG.skyddMin * MIN, fi2 = l.vad === 'rovare' ? 'Rövare' : 'Vargar', hot = l.vad === 'rovare' ? 'rovare' as const : 'varg' as const;
   if (l.vad === 'rovare' && rovarVal) return rovarVal(s, p, l.storlek, HOUR); // rövarna väljs med sina egna tal (steg 9.2.75, rovare.ts)
   // rollerna (steg 9.2.121): kämpe, hjälpare eller gömd, med samma värde som mot rövarna; ingen står och pratar vid elden
   const roll = rollVid(s, p, 'varg');
-  if (roll === 'kampe') return { act: 'forsvar', why: `${fi2} är nära, tar ${taVapen(s, p) ? 'ett vapen' : 'det som finns'} och väntar vid elden`, dur };
+  if (roll === 'kampe') return { act: ROLLACT.kampe, hot, why: `${fi2} är nära, tar ${taVapen(s, p) ? 'ett vapen' : 'det som finns'} och väntar vid elden`, dur };
   if (roll === 'hjalpare') {
     const e = eldPlats(s), vinkel = (p.id * 2.399) % (2 * Math.PI);
-    return { act: 'hjalpaRovare', why: `${fi2} är nära, håller sig bakom kämparna vid elden`, spot: freeNear(s, e.x + 0.5 + Math.cos(vinkel) * VARG.bakom, e.y + 0.5 + Math.sin(vinkel) * VARG.bakom), dur };
+    return { act: ROLLACT.hjalpare, hot, why: `${fi2} är nära, håller sig bakom kämparna vid elden`, spot: freeNear(s, e.x + 0.5 + Math.cos(vinkel) * VARG.bakom, e.y + 0.5 + Math.sin(vinkel) * VARG.bakom), dur };
   }
-  return gomSig(s, p, fi2, l.vad === 'rovare' ? 'rovare' : 'varg', dur);
+  return gomSig(s, p, fi2, hot, dur);
 }
 // den som inte slåss eller hjälper: sover hen i ett hus sover hen vidare, annars gömmer hen sig i närmaste hus och utan hus
 // vid elden nära de vuxna (mot vargarna och rövarna). Mot rövarna jämförs faran på själva platsen, huset mot elden, där huset

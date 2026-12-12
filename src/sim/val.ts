@@ -27,7 +27,7 @@ import { iVattnetNu, sjoNamn, sjoVid, strandNu, vattenNu } from './sjo';
 import { freeTools, take, tingOf } from './agande';
 import { PLATS } from './plats';
 import { vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
-import { hotKrok } from './roller';
+import { ROLLACT, hotKrok } from './roller';
 import { bjornjaktFonster, bjornjaktVal } from './bjorn';
 import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
@@ -569,7 +569,7 @@ kolKrok.eldar = s => { let n = 0; for (const t of stationerOf(s)) { const e = EL
 kolKrok.branning = s => { let n = 0; for (const t of branningsStationer(s)) for (const d of Object.values(BRANNINGAR)) if (d.station === t.k) n += d.in.kol ?? 0; return Math.ceil(n); };
 type Faror = ReturnType<typeof dangers>;
 // det som väljs: handlingen, varför, hur länge, och var om det inte följer av handlingen
-const BALTE_FORBAND = new Set<Act>(['jakt', 'vargjakt', 'bjornjakt', 'forsvar', 'forsvarRovare', 'strid']);
+const BALTE_FORBAND = new Set<Act>(['jakt', 'vargjakt', 'bjornjakt', 'forsvar', 'strid']);
 // den som ska i strid eller på jakt tar en remsa i bältet (steg 9.5.16), när det ligger en där hen står (steg 11.1.77)
 export function balteForband(s: State, p: Person, act: Act) { if (BALTE_FORBAND.has(act) && !p.forbandMed) iRackhall(p.x, p.y, () => { if (getable(s, p, 'remsa') >= 1) { takeMaterial(s, p, 'remsa', 1); p.forbandMed = 1; } }); }
 export interface Val { fron?: true; viloPlats?: true; eldFor?: Act; skal?: Task['skal']; paus?: true; /* vilan är en paus när inget annat lockar, inte trötthet (steg 11.1.72) */ fordon?: number; dragdjur?: number; stanna?: boolean; act: Act; why: string; dur: number; pass?: number; spot?: { x: number; y: number }; ref?: number; tool?: string; site?: { x: number; y: number }; sok?: true | 'sten' | 'flinta'; hot?: 'rovare' | 'varg'; tandmat?: true; falt?: true; sno?: true; ho?: true; gava?: true; hamtar?: string; lon?: string; brand?: Task['brand']; kalla?: number }
@@ -587,7 +587,7 @@ const paus = (v: Val, why: string) => { set(v, 'vila', why); v.paus = true; retu
 const varnatGang = (s: State, p: Person) => !!p.larm?.rovare?.varnat && vargLarm(s, p)?.vad === 'rovare';
 function skyddVal(s: State, p: Person, v: Val, sk: ReturnType<typeof vargSkydd> | ReturnType<typeof tornadoSkydd>) {
   if (!sk) return false;
-  if (sk.act === 'hjalpaRovare') { const d = vardVal(s, p, false), q = d && living(s).find(x => x.id === d.ref); if (q && vardBehov(s, q, p)?.blod && varda(s, p, v, false)) return true; }
+  if (sk.act === ROLLACT.hjalpare) { const d = vardVal(s, p, false), q = d && living(s).find(x => x.id === d.ref); if (q && vardBehov(s, q, p)?.blod && varda(s, p, v, false)) return true; }
   set(v, sk.act, sk.why); v.spot = sk.spot; v.dur = sk.dur; v.hot = 'hot' in sk ? sk.hot : undefined; return true;
 }
 

@@ -1,4 +1,5 @@
 import type { Skill, Stat, Task } from './typer';
+import { LARMHOT } from './roller';
 
 // ---------- handlingar ----------
 // Allt en person kan göra står här, med det som skiljer handlingarna åt. Resten av koden frågar registret i stället för
@@ -146,6 +147,7 @@ export interface ActDef {
   plats?: 'elden' | 'kol' | 'sang' | 'lek' | 'ang' | 'strand' | 'avsides' | 'skog' | 'vildmark' | 'station' | 'bord' | 'skugga' | 'hard'; // hard: vid en härd som har tillbehöret med (steg 10.2.87)
   med?: string; // tillbehöret i härden arbetet görs vid (plats hard)
   radie?: number; // avstånd från elden, för plats 'elden'
+  hotNamn?: string; // namnet när uppgiften har ett hot (Task.hot): {hot} blir hotets namn i LARMHOT (roller.ts), som "Väntar på rövarna med vapen" (steg 16.3.128)
   fortsatter?: readonly Larmslag[]; // larmen som inte avbryter handlingen (brand.ts, tornado.ts, varg.ts)
   nodFri?: true; // nöden (toa) avbryter den inte (steg.ts)
   varjeSlag?: true; // räknas varje slag fast man står på sin plats: striden, elden och den som brinner, vården och samtalet (steg.ts: vantar)
@@ -195,12 +197,12 @@ const DEF = {
   vakt: { vaksam: true, spanar: 1, motFara: true, ute: true, namn: 'Håller vakt', ansikte: 'lugn', yrke: 'Väktare', tecken: '👁️', ikon: 'a_vakt', social: true, skamfri: true, dygn: true, stilla: true, vapen: true, plats: 'elden', radie: 2.6, fortsatter: ['varg'] as const },
   // när vargar är nära (steg 3.7.15, varg.ts): de svaga gömmer sig i huset, de modiga väntar med vapen vid elden
   // nöden avbryter inte den som gömmer sig eller väntar med vapen (nodFri): faran väljer ändå samma sak igen, och förut valde den som behövde gå på toa om sin uppgift i varje slag så länge vargarna var nära
-  gomma: { vaksam: true, namn: 'Gömmer sig', ansikte: 'radd', tecken: '🫣', dygn: true, stilla: true, plats: 'sang', nodFri: true, fortsatter: ['varg'] as const },
-  forsvar: { vaksam: true, namn: 'Väntar på vargarna med vapen', ansikte: 'arg', tecken: '🛡️', social: true, tyst: true, skamfri: true, dygn: true, stilla: true, vapen: true, plats: 'elden', radie: 2.2, nodFri: true, fortsatter: ['varg'] as const, varjeSlag: true },
-  // mot rövare (steg 9.2.74, rovare.ts): man väntar vid förrådet, dit rövarna är på väg, och platsen sätts i rovarSkydd
-  budRovare: { vaksam: true, motFara: true, namn: 'Hämtar folk', tecken: '🏃', social: true, skamfri: true, dygn: true, fortsatter: ['varg'] as const }, // budbäraren (steg 9.2.117)
-  hjalpaRovare: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg'] as const }, // steg 9.2.116
-  forsvarRovare: { vaksam: true, namn: 'Väntar på rövarna med vapen', ansikte: 'arg', tecken: '🛡️', social: true, tyst: true, skamfri: true, dygn: true, stilla: true, vapen: true, nodFri: true, fortsatter: ['varg'] as const, varjeSlag: true },
+  gomma: { vaksam: true, namn: 'Gömmer sig', hotNamn: 'Gömmer sig för {hot}', ansikte: 'radd', tecken: '🫣', dygn: true, stilla: true, plats: 'sang', nodFri: true, fortsatter: ['varg'] as const },
+  // försvaret vid larmet (steg 16.3.128): en handling mot alla hot. Hotet står i uppgiftens fält hot och ger texten; platsen står i
+  // uppgiften (rovarSkydd i rovare.ts: vid förrådet dit rövarna är på väg), annars vid elden (vargarna, vargSkydd i varg.ts)
+  forsvar: { vaksam: true, namn: 'Väntar med vapen', hotNamn: 'Väntar på {hot} med vapen', ansikte: 'arg', tecken: '🛡️', social: true, tyst: true, skamfri: true, dygn: true, stilla: true, vapen: true, plats: 'elden', radie: 2.2, nodFri: true, fortsatter: ['varg'] as const, varjeSlag: true },
+  bud: { vaksam: true, motFara: true, namn: 'Hämtar folk', tecken: '🏃', social: true, skamfri: true, dygn: true, fortsatter: ['varg'] as const }, // budbäraren (steg 9.2.117)
+  hjalpa: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg'] as const }, // steg 9.2.116
   sova: { namn: 'Sover', sover: true, nara: true, slag: 'vila', under: { go: 'går och lägger sig' }, vila: true, stilla: true, plats: 'sang' },
   elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved' },
   tanda: { namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true },
@@ -484,8 +486,9 @@ export const isWork = (a: Act) => ACTS[a].arbete !== undefined;
 export const WORK = ACT_LIST.filter(a => ACTS[a].arbete === a);
 // den som prövar sig fram säger vad hen försöker komma på (steg 9.2.106; teknik.ts sätter texterna när modulen laddas)
 export const forsokVad: Record<string, string> = {};
-// den som gömmer sig gör det för hotet (steg 9.2.121), som står först i skälet (vargSkydd i varg.ts)
-const gomFor = (t: Task) => t.hot === 'rovare' ? 'Gömmer sig för rövarna' : t.hot === 'varg' ? 'Gömmer sig för vargarna' : undefined; // hotet står på uppgiften (steg 12.1.56)
+// den som gömmer sig eller väntar med vapen gör det mot hotet på uppgiften (steg 12.1.56 och 16.3.128): namnet ur handlingens
+// rad (hotNamn) och hotets namn i LARMHOT
+const hotNamnAv = (t: Task) => { const m = ACTS[t.act].hotNamn, h = t.hot && LARMHOT[t.hot]; return m && h ? m.replace('{hot}', h.namn.toLowerCase()) : undefined; };
 // den som går till en död säger vems kropp (steg 9.2.130): skälet är "Bär Kamar till graven"
 const tillKroppen = (why = '') => { const m = /^Bär (.+) till graven/.exec(why); return m ? `Går till ${/[sxz]$/i.test(m[1]) ? m[1] : m[1] + 's'} kropp` : undefined; };
 // den som sitter vid stranden ser ut över sjön eller tjärnen hen sitter vid, eller isen (steg 9.2.131; skälet sätts i val.ts)
@@ -493,7 +496,7 @@ const strandVy = (why = '') => /^Ser ut över /.test(why) ? `Sitter vid stranden
 // samlandet efter tändmaterial, en vild ört, vilda frön, flinta eller stenar (steg 12.1.39): målets rad i handlingens register (mal)
 type MalNyckel = keyof NonNullable<ActDef['mal']>;
 const malAv = (t: Task) => { const m = ACTS[t.act].mal; return !m ? undefined : t.tandmat ? m.tand : t.hamtar && t.hamtar in m ? m[t.hamtar as MalNyckel] : t.fron ? m.fron : t.sok ? m[t.sok === 'sten' ? 'sten' : 'flinta'] : undefined; };
-export const taskName = (t: Task) => malAv(t)?.namn || (t.act === 'gomma' ? gomFor(t) : t.act === 'strand' ? strandVy(t.why) : t.act === 'begrava' && t.phase === 'go' ? tillKroppen(t.why) : undefined) || (t.act === 'forsok' && t.tool && forsokVad[t.tool] ? `Försöker komma på ${forsokVad[t.tool]}` : undefined) || (t.tool && (ACTS[t.act].redskap?.[t.tool]?.namn ?? ACTS[t.act].verktyg?.[t.tool])) || ACTS[t.act].namn;
+export const taskName = (t: Task) => malAv(t)?.namn || (hotNamnAv(t) ?? (t.act === 'strand' ? strandVy(t.why) : t.act === 'begrava' && t.phase === 'go' ? tillKroppen(t.why) : undefined)) || (t.act === 'forsok' && t.tool && forsokVad[t.tool] ? `Försöker komma på ${forsokVad[t.tool]}` : undefined) || (t.tool && (ACTS[t.act].redskap?.[t.tool]?.namn ?? ACTS[t.act].verktyg?.[t.tool])) || ACTS[t.act].namn;
 // undertexten (steg 3.10.3): det uppgiften är i just nu, kort, som i "Jagar: letar efter byte". Handlingens rad (under) först,
 // annars på väg dit, med material till bygget och hem med det som bärs. Jakten efter försöket (jakt.ts)
 export function underText(t: Task): string | undefined {

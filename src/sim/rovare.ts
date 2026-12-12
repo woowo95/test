@@ -46,7 +46,7 @@ import { bjornStrid } from './bjorn';
 import { tingOf, type Ting } from './agande';
 import { isKlar, stationDef, stationerOf } from './stationer';
 import { viktOf } from './saker';
-import { LARMHOT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok } from './roller';
+import { LARMHOT, ROLLACT, hotKrok, larmBleknar, larmGaller, nyttILarmet, rollVid, viljaKrok, type LarmRoll } from './roller';
 import { KartStrid, djurIKartStrid, kartStridAv, kartStridBorja, kartStridMed, kartStrider } from './kartstrid';
 import { EFTER, FAROR, MED, gastKrok } from './efterstrid';
 import { tanke } from './tankar';
@@ -445,7 +445,10 @@ function varnaSteg(s: State, folk: Person[]) {
 const iByn = (s: State, f: Rovarflock) => Math.min(...rovarna(s, f).map(r => utanforByn(s, r.x, r.y))) < ROVARE.anfallUt;
 
 // den som väntar med vapen (mot rövarna eller vargarna)
-const forsvarar = (q: Person) => q.task?.act === 'forsvarRovare' || q.task?.act === 'forsvar';
+const forsvarar = (q: Person) => q.task?.act === ROLLACT.kampe;
+// uppgiften gäller rövarna (hotet på uppgiften), och den som har rollen roll mot dem (steg 16.3.128)
+const motRovarna = (t?: Task) => t?.hot === 'rovare';
+const iRollen = (q: Person, roll: LarmRoll) => q.task?.act === ROLLACT[roll] && motRovarna(q.task);
 // budbäraren (steg 9.2.117, "Anfallet nära byn" i designdokumentet): när flocken väntar utanför byn och några vuxna som kan slåss
 // inte hört ropet, springer den vuxna som har larmet och står närmast och hämtar dem, om hen hinner fram före anfallet. Ropet
 // sprids från hen på vägen. Budet är klart när den som skulle hämtas har larmet, eller när budMax timmar gått
@@ -513,16 +516,16 @@ hotKrok.plats = (s, p, x, y) => {
 // (steg 15.1.58): gänget har kommit dit
 function farligPlats(s: State, folk: Person[]) {
   for (const q of folk) {
-    const tk = q.task; if (!tk || !(tk.act === 'gomma' && tk.hot === 'rovare' || tk.act === 'varda' && tk.ref === q.id && !!q.larm?.rovare)) continue;
+    const tk = q.task; if (!tk || !(tk.act === ROLLACT.gomd && motRovarna(tk) || tk.act === 'varda' && tk.ref === q.id && !!q.larm?.rovare)) continue;
     const h = hotKrok.plats(s, q, tk.tx, tk.ty);
     if (tk.fara === undefined) tk.fara = h;
     else if (h - tk.fara > ROVARE.gomOm) { avbryt(s, q); q.task = undefined; count(s, 'rovarGomOm'); }
   }
 }
 // den som står redo, hjälper eller gömmer sig går tillbaka till sitt när inget gäng längre hotar: alla flyr
-const REDO = new Set<string>(['forsvarRovare', 'hjalpaRovare', 'gomma']);
+const REDO = new Set<string>(Object.values(ROLLACT));
 function lugnar(s: State, folk: Person[]) {
-  for (const q of folk) if (q.task && REDO.has(q.task.act) && q.larm?.rovare && (q.task.act !== 'gomma' || q.task.hot === 'rovare') && (!s.rovare || rovarHot(s, q) <= 0)) { avbryt(s, q); q.task = undefined; count(s, 'rovarLugn'); }
+  for (const q of folk) if (q.task && REDO.has(q.task.act) && q.larm?.rovare && motRovarna(q.task) && (!s.rovare || rovarHot(s, q) <= 0)) { avbryt(s, q); q.task = undefined; count(s, 'rovarLugn'); }
 }
 function budFor(s: State, p: Person) {
   const b = rovarFlockar(s).find(f => f.bud?.av === p.id)?.bud;
@@ -544,14 +547,14 @@ function budSteg(s: State, f: Rovarflock, folk: Person[]) {
     const b = byId(s, f.bud.av), t = byId(s, f.bud.till);
     const klar = !b || !alive(b) || !t || !alive(t) || harLarm(s, t) || s.now - f.bud.t > ROVARE.budMax * HOUR;
     if (!klar) {
-      if (b.task?.act !== 'budRovare') return;
+      if (b.task?.act !== 'bud') return;
       const hor = LARM.hor * (isLight(s.now) ? 1 : LARM.natt);
       if (folk.some(q => q !== b && alive(q) && !harLarm(s, q) && avst(q, b) <= hor) && hors(s, b, hor)) count(s, 'rovarBudRop');
       return;
     }
     if (t && alive(t) && harLarm(s, t)) count(s, 'rovarBudFram');
     f.bud = undefined;
-    if (b?.task?.act === 'budRovare') { avbryt(s, b); b.task = undefined; }
+    if (b?.task?.act === 'bud') { avbryt(s, b); b.task = undefined; }
     return;
   }
   const ute = folk.filter(q => alive(q) && vuxenKan(s, q) && !harLarm(s, q));
@@ -610,15 +613,14 @@ const narmasteFlock = (s: State, p: { x: number; y: number }) => rovarFlockar(s)
 // När alla på väg till raden är framme och ändå inte räcker räknas bara de som står där (steg B.47), tills fler fått larmet
 const medLarm = (s: State, f?: Rovarflock) => living(s).filter(q => vuxenKan(s, q) && harLarm(s, q, f));
 const ingenMer = (s: State, f?: Rovarflock) => f?.ingenMer !== undefined && medLarm(s, f).length <= f.ingenMer;
-const kanMota = (s: State, p: Person, f?: Rovarflock) => { const i = ingenMer(s, f), l = medLarm(s, f).filter(q => !i || q === p || q.task?.act === 'forsvarRovare'); return l.includes(p) ? l : [...l, p]; };
+const kanMota = (s: State, p: Person, f?: Rovarflock) => { const i = ingenMer(s, f), l = medLarm(s, f).filter(q => !i || q === p || iRollen(q, 'kampe')); return l.includes(p) ? l : [...l, p]; };
 LARMHOT.rovare = { namn: 'Rövarna', nara: (s, _p, l) => rovarFlockar(s).some(f => f.folk.length > 0 && (!l.om || l.om.includes(f.id))), plus: (s, p) => { if (ageOf(p, s.now) < ALDER.vaktFran || !vuxenKan(s, p)) return -Infinity; const f = narmasteFlock(s, p); return motVilja(s, p, p.larm?.rovare && vuxenKan(s, p) ? overmakt(s, ingenMer(s, f) ? f!.folk.length : p.larm.rovare.storlek ?? 1, f, kanMota(s, p, f)) : 1) - rovarVilja(s, p); }, kampe: () => ROVARE.kampeFran, hjalp: () => ROVARE.hjalpFran };
 // rollen som ändrats (fler har fått larmet, någon har skadats) ändrar också det hen gör (steg B.60)
-const ROLLACT: Record<string, string[]> = { kampe: ['forsvarRovare'], hjalpare: ['hjalpaRovare'], gomd: ['gomma'] };
 function rollByte(s: State, folk: Person[]) {
   for (const q of folk) {
     const tk = q.task;
-    if (!tk || !REDO.has(tk.act) || (tk.act === 'gomma' && tk.hot !== 'rovare') || !harLarm(s, q) || q.larmRoll?.hot !== 'rovare' || q.larmRoll.v === (s.larmV ?? 0)) continue;
-    if (ROLLACT[rollVid(s, q, 'rovare')].includes(tk.act)) continue;
+    if (!tk || !REDO.has(tk.act) || !motRovarna(tk) || !harLarm(s, q) || q.larmRoll?.hot !== 'rovare' || q.larmRoll.v === (s.larmV ?? 0)) continue;
+    if (ROLLACT[rollVid(s, q, 'rovare')] === tk.act) continue;
     avbryt(s, q); q.task = undefined; count(s, 'rovarRollByte');
   }
 }
@@ -626,7 +628,7 @@ function rovarSkydd(s: State, p: Person, _storlek: number, dur: number) {
   // den som vet men inte varnat än varnar först (steg 10.1.12)
   if (!!p.larm?.rovare && !p.larm.rovare.varnat && vaken(p) && ageOf(p, s.now) >= ALDER.smabarn) return { act: 'varna' as const, why: 'Varnar för rövare', spot: { x: p.x, y: p.y }, dur: ROVARE.varnaSek * SEC };
   const bud = budFor(s, p);
-  if (bud) return { act: 'budRovare' as const, why: `Rövare är nära, springer och hämtar ${bud.name}`, spot: { x: bud.x, y: bud.y }, dur };
+  if (bud) return { act: 'bud' as const, hot: 'rovare' as const, why: `Rövare är nära, springer och hämtar ${bud.name}`, spot: { x: bud.x, y: bud.y }, dur };
   if (rovarHot(s, p) <= 0) return undefined; // gänget flyr
   // rollen vid larmet (steg 9.5.19); den som nyss flytt eller gett upp i striden vill mindre (gavSigAvdrag)
   const roll = rollVid(s, p, 'rovare');
@@ -634,7 +636,7 @@ function rovarSkydd(s: State, p: Person, _storlek: number, dur: number) {
     // de gör sig redo i byn: kämparna vid förrådet med det vapen som finns, hjälparna en bit bakom. Den som ser rövarna går mot dem (flockVal)
     const vapen = taVapen(s, p) ? 'ett vapen' : 'det som finns', f = narmasteFlock(s, p);
     const spot = radPlats(s, p, f, roll === 'kampe' ? 0 : ROVARE.bakom, living(s));
-    return roll === 'kampe' ? { act: 'forsvarRovare' as const, why: `Rövare är nära, tar ${vapen} och väntar vid förrådet`, spot, dur } : { act: 'hjalpaRovare' as const, why: 'Rövare är nära, håller sig bakom kämparna vid förrådet', spot, dur };
+    return { act: ROLLACT[roll], hot: 'rovare' as const, why: roll === 'kampe' ? `Rövare är nära, tar ${vapen} och väntar vid förrådet` : 'Rövare är nära, håller sig bakom kämparna vid förrådet', spot, dur };
   }
   return gomSig(s, p, 'Rövare', 'rovare', dur);
 }
@@ -683,7 +685,7 @@ function vantPlats(s: State, f: Rovarflock, mal: { x: number; y: number }, ux: n
 function radMitt(s: State, f: Rovarflock | undefined, folk: Person[], bakom = false) {
   if (!f) return undefined;
   const g = flockStrid(s, f), l = radLinje(s, f);
-  const slass = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid') : [], kampar = folk.filter(q => alive(q) && q.task?.act === 'forsvarRovare' && narmasteFlock(s, q) === f), vantar = kampar.filter(q => q.task!.vantar);
+  const slass = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid') : [], kampar = folk.filter(q => alive(q) && iRollen(q, 'kampe') && narmasteFlock(s, q) === f), vantar = kampar.filter(q => q.task!.vantar);
   const rad = slass.length ? slass : vantar.length ? vantar : f.anfall && !f.anfaller ? kampar.filter(q => q.task!.phase === 'do') : [];
   const c = rad.length ? { x: rad.reduce((a, k) => a + k.x, 0) / rad.length, y: rad.reduce((a, k) => a + k.y, 0) / rad.length } : bakom && !kampar.length ? l.vantM : l.mitten;
   return { x: c.x, y: c.y, ux: l.ux, uy: l.uy };
@@ -1070,13 +1072,13 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
   // de andra (ROVARE.radIsar), så att den som kommer senare ställer sig bredvid och ingen möter gänget ensam. Står gänget inne i
   // byns område utan att anfalla går byn emot det (Anfallet nära byn). Striden börjar när en rövare kommer nära, var de än är
   // var och en möter det närmaste gänget, när det finns flera
-  const rad = folk.filter(q => alive(q) && vaken(q) && q.task?.act === 'forsvarRovare' && kanStaEmot(s, q) && narmasteFlock(s, q) === f).sort((a, b) => a.id - b.id);
+  const rad = folk.filter(q => alive(q) && vaken(q) && iRollen(q, 'kampe') && kanStaEmot(s, q) && narmasteFlock(s, q) === f).sort((a, b) => a.id - b.id);
   const fria = fo.filter(x => !gr(x).flytt); // den som flyr jagas inte
   const { ux, uy, mitten, vantM } = radLinje(s, f); // raden har ett mål och ett håll: gängets, inte var och ens närmaste rövares
   const moter = moterNu(s, f, rad, fria, mitten, vantM), star = new Set<number>(); // rutorna i raden som är tagna (steg B.49)
   rad.forEach((q, i) => {
     const r = [...fria].sort((a, b) => avst(a, q) - avst(b, q))[0];
-    if (!r || q.task?.act !== 'forsvarRovare') return; // (rollen kan ha valts om nyss, steg B.47)
+    if (!r || !iRollen(q, 'kampe')) return; // (rollen kan ha valts om nyss, steg B.47)
     const ser = avst(r, q) <= KLOCKA.faraSyn, vet = ser || harLarm(s, q, f);
     if (!vet) return;
     if (avst(r, q) < ROVARE.moter && !flockStrid(s, f)) { slaSteg({ s, f, r, folk, dt: dtSec, mal: r, fiende: q, hot: 1, last: 0, kvar: f.folk.length, brus: () => 0 }); return; } // (striden väljer inget, så inga slumptal)
@@ -1097,7 +1099,7 @@ function flockVal(s: State, f: Rovarflock, folk: Person[], dtSec: number, ev?: T
     star.add(hamtar ? tileOf(tk.site!.x, tk.site!.y) : tileOf(tk.tx, tk.ty));
   });
   // hjälparna följer raden och står kvar bakom den (steg B.14)
-  const hj = folk.filter(q => alive(q) && vaken(q) && q.task?.act === 'hjalpaRovare' && !!q.larm?.rovare && narmasteFlock(s, q) === f), mitt = hj.length ? radMitt(s, f, folk, true) : undefined;
+  const hj = folk.filter(q => alive(q) && vaken(q) && iRollen(q, 'hjalpare') && !!q.larm?.rovare && narmasteFlock(s, q) === f), mitt = hj.length ? radMitt(s, f, folk, true) : undefined;
   if (mitt && f.gor !== 'flyr') for (const q of hj) {
     const tk = q.task!, hamtar = !!(tk.hamta && tk.site), dx = (hamtar ? tk.site!.x : tk.tx) - mitt.x, dy = (hamtar ? tk.site!.y : tk.ty) - mitt.y, langs = -(dx * mitt.ux + dy * mitt.uy); // rutor bakom raden
     if (Math.abs(langs - ROVARE.bakom) <= ROVARE.radFlytt && Math.hypot(dx, dy) < ROVARE.bakom + ROVARE.radFlytt + hj.length * ROVARE.radIsar) continue;

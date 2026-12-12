@@ -152,7 +152,7 @@ export function vapenForst(s: State, p: Person, tk: Task) {
   tk.site = { x: tk.tx, y: tk.ty }; tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.hamta = {}; tk.vapenTing = t.id;
 }
 // handlingarna där man tar ett vapen utan att ha det i handen hela tiden (försvaret vid larmet)
-const VAPEN_ACTS = new Set<string>(['forsvarRovare', 'forsvar', 'vakt', 'fangvakt', 'trana']);
+const VAPEN_ACTS = new Set<string>(['forsvar', 'vakt', 'fangvakt', 'trana']);
 // framme där vapnet ligger (hamtat i hamtning.ts): det tas i handen om det ligger kvar och är bokat åt hen
 export function vapenHamtat(s: State, p: Person, tk: Task) {
   const t = tingOf(s).find(o => o.id === tk.vapenTing);

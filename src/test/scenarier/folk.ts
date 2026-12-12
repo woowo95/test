@@ -2955,7 +2955,7 @@ SCENARIER.rovarmote = {
     let gick = 0, strid: { x: number; y: number } | undefined;
     for (let i = 0; i < 600 && f.folk.length && !strid; i++) {
       step(s, 2);
-      for (const q of living(s)) if (q.task?.act === 'forsvarRovare' && /mellan rövarna/.test(q.task.why ?? '')) gick++;
+      for (const q of living(s)) if (q.task?.act === 'forsvar' && /mellan rövarna/.test(q.task.why ?? '')) gick++;
       const g = SIM.flockStrid(s, f); if (g) { const k = g.st.kampar[0]; strid = { x: k.x, y: k.y }; }
     }
     const fran = strid ? Math.hypot(strid.x - hem.x, strid.y - hem.y) : -1;
@@ -3057,7 +3057,7 @@ SCENARIER.anfallet = {
         const nu = SIM.rovarna(s, f).map(r => ({ x: r.x!, y: r.y! }));
         prov++; if (nu.some((p, j) => forra[j] && Math.hypot(p.x - forra[j].x, p.y - forra[j].y) > 0.5)) rorde++;
         forra = nu;
-        if (living(s).some(p => p.task?.act === 'forsvarRovare' || p.task?.act === 'strid')) redo++;
+        if (living(s).some(p => p.task?.act === 'forsvar' || p.task?.act === 'strid')) redo++;
       }
     }
     return [

@@ -173,7 +173,7 @@ SCENARIER.vapenstall = {
       const z = SIM.zoneOf(s)!, f = rovarGang(s, 3, { x: Math.min(SIM.W - 3, z.x + z.w + 30), y: z.y + z.h / 2 }, { anfaller: true }); f.sedd = s.now; f.anfallT = s.now;
       p.pot.mod = 16; p.health = 1; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } } as SIM.Person['larm']; p.task = undefined;
       SIM.chooseTask(s, p);
-      const tv = (p as { task?: SIM.Task }).task, forst = tv?.act === 'forsvarRovare' && tv.vapenTing === v.id, iHanden = v.hos === p.id;
+      const tv = (p as { task?: SIM.Task }).task, forst = tv?.act === 'forsvar' && tv.vapenTing === v.id, iHanden = v.hos === p.id;
       let narmast = Infinity, i = 0;
       korTills(s, () => v.hos === p.id || i++ > 400, 900, () => { narmast = Math.min(narmast, Math.hypot(p.x - hem.x - 0.5, p.y - hem.y - 0.5)); });
       const fick = v.hos === p.id;

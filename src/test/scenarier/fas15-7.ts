@@ -136,7 +136,7 @@ SCENARIER.stenkast = {
     const ligger0 = s.stat?.kastLigger ?? 0;
     let vidStart: { namn: string; n: number }[] | undefined; // de som gjort sig redo, och hur många stenar de har när striden börjar (steg 15.1.189)
     korTills(s, () => !s.rovare && !SIM.kartStrider(s).length, 900, () => {
-      if (!vidStart && SIM.kartStrider(s).length) vidStart = SIM.living(s).filter(p => !p.gast && (p.task?.act === 'forsvarRovare' || p.task?.act === 'hjalpaRovare' || p.task?.act === 'strid')).map(p => ({ namn: p.name, n: p.ammo?.sten?.n ?? 0 }));
+      if (!vidStart && SIM.kartStrider(s).length) vidStart = SIM.living(s).filter(p => !p.gast && (p.task?.act === 'forsvar' || p.task?.act === 'hjalpa' || p.task?.act === 'strid')).map(p => ({ namn: p.name, n: p.ammo?.sten?.n ?? 0 }));
       for (const p of SIM.living(s)) if (!p.gast && (p.ammo?.sten?.n ?? 0) >= 1) bar = Math.max(bar, p.ammo!.sten!.n);
       for (const g of SIM.kartStrider(s)) for (const k of g.st.kampar) if (k.sida === 0 && !k.gast && !sedda.has(k.id * 1000 + g.id)) { sedda.add(k.id * 1000 + g.id); if (k.vapen === 'sten') stenKampe++; }
       for (const g of SIM.kartStrider(s)) kast = Math.max(kast, g.st.logg.filter(r => r.kast && r.v === 'sten').length);

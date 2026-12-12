@@ -29,8 +29,8 @@ SCENARIER.stenhinner = {
   kor: () => {
     const nara = stenProv(6), langt = stenProv(80);
     return [
-      [`gänget ${nara.gang} rutor från målet, högen ${nara.hog}: hen går till platsen utan att hämta (${nara.act}, hämtar ${nara.hamtar})`, nara.act === 'forsvarRovare' && !nara.hamtar],
-      [`gänget ${langt.gang} rutor från målet: hen hämtar stenarna först (${langt.act}, hämtar ${langt.hamtar})`, langt.act === 'forsvarRovare' && langt.hamtar],
+      [`gänget ${nara.gang} rutor från målet, högen ${nara.hog}: hen går till platsen utan att hämta (${nara.act}, hämtar ${nara.hamtar})`, nara.act === 'forsvar' && !nara.hamtar],
+      [`gänget ${langt.gang} rutor från målet: hen hämtar stenarna först (${langt.act}, hämtar ${langt.hamtar})`, langt.act === 'forsvar' && langt.hamtar],
     ];
   },
 };

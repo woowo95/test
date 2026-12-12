@@ -17,7 +17,7 @@ import { VAR, nyKalender } from './tid';
 import { ageOf, getRel, iMallen, log, newPerson, startSkills } from './folk';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
-import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap } from './typer';
+import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap, type Act, type Task } from './typer';
 import { startSmak } from './rykten';
 import { hogtidForm, hogtidVarde, hogtider } from './kult';
 import { newFire } from './eld';
@@ -340,6 +340,15 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [77, 'hönsen blir individer (steg 16.3.60): en sparad flock blir lika många vuxna hönor med flockens ägare, utspridda runt flockens punkt', honsFranFlock],
   [78, 'kryckan är en rad i PROTESER (steg 16.3.111): den som bar en krycka till sitt brutna ben (Person.krycka) bär den som sitt stöd (Person.stod)', s => {
     for (const p of s.people) { const q = p as Person & { krycka?: 1 }; if (q.krycka) { p.stod = 'krycka'; delete q.krycka; } }
+  }],
+  [79, 'försvaret vid larmet är en handling mot alla hot (steg 16.3.128): forsvarRovare, hjalpaRovare och budRovare blir forsvar, hjalpa och bud med hotet på uppgiften, och vanorna läggs ihop', s => {
+    // hjälparen hade inget hot förut (mot både vargarna och rövarna): det hen senast fick en roll mot
+    const NYTT: Record<string, { act: Act; hot?: 'rovare' | 'varg' }> = { forsvarRovare: { act: 'forsvar', hot: 'rovare' }, forsvar: { act: 'forsvar', hot: 'varg' }, hjalpaRovare: { act: 'hjalpa' }, budRovare: { act: 'bud', hot: 'rovare' } };
+    for (const p of s.people) {
+      const t = p.task as (Omit<Task, 'act'> & { act: string }) | undefined, n = t && NYTT[t.act];
+      if (t && n) { t.act = n.act; t.hot ??= n.hot ?? (p.larmRoll?.hot as Task['hot']) ?? 'rovare'; }
+      for (const [gl, { act }] of Object.entries(NYTT)) if (gl !== act && p.habit?.[gl] !== undefined) { p.habit[act] = (p.habit[act] ?? 0) + p.habit[gl]; delete p.habit[gl]; }
+    }
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

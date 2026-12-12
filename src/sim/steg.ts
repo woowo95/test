@@ -2081,4 +2081,4 @@ import { drommar } from './drommar';
 import { gudlosDygn } from './rykten';
 import { slappAmmo, ammoIHanden, stenKrok } from './vakt';
 stenKrok.ta = takeMaterial;
-for (const act of ['forsvarRovare', 'hjalpaRovare', 'forsvar'] as const) MEDAN[act] ??= (s, p, t) => ammoIHanden(s, p, t); // stenarna och pilarna i handen (steg 15.1.69)
+for (const act of ['forsvar', 'hjalpa'] as const) MEDAN[act] ??= (s, p, t) => ammoIHanden(s, p, t); // stenarna och pilarna i handen (steg 15.1.69)

@@ -2121,7 +2121,7 @@ SCENARIER.rovare = {
     const vuxna = living(c).filter(p => SIM.ageOf(p, c.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, c.now) < SIM.ALDER.vaktTill).slice(0, 2);
     for (const p of living(c)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: c.now + 8 * HOUR, carry: 0 };
     const m = malet(c);
-    for (const p of vuxna) { Object.assign(p, SIM.freeNear(c, m.x, m.y)); p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: c.now + HOUR, carry: 0 }; }
+    for (const p of vuxna) { Object.assign(p, SIM.freeNear(c, m.x, m.y)); p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: c.now + HOUR, carry: 0 }; }
     korTills(c, () => !!SIM.flockStrid(c, fc), 1800);
     const gc = SIM.flockStrid(c, fc);
     const strid = (c.stat?.rovarStrid ?? 0) === 1 && !!gc && /rövare/.test(gc.orsak) && vuxna.some(p => p.task?.act === 'strid');
@@ -2131,7 +2131,7 @@ SCENARIER.rovare = {
     rovarGang(d, 2, { x: malet(d).x + 12, y: malet(d).y }, { anfaller: true });
     for (const p of living(d)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: d.now + 8 * HOUR, carry: 0 };
     const md = malet(d);
-    for (const p of living(d).filter(p => SIM.ageOf(p, d.now) >= SIM.ALDER.vaktFran).slice(0, 8)) { Object.assign(p, SIM.freeNear(d, md.x, md.y)); p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: d.now + 3 * HOUR, carry: 0 }; }
+    for (const p of living(d).filter(p => SIM.ageOf(p, d.now) >= SIM.ALDER.vaktFran).slice(0, 8)) { Object.assign(p, SIM.freeNear(d, md.x, md.y)); p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: d.now + 3 * HOUR, carry: 0 }; }
     korTills(d, () => !d.rovare, 3600);
     const vande = !d.rovare && (d.stat?.rovat ?? 0) === 0;
     const borta = !d.rovare && !d.people.some(p => p.gast?.sort === 'rovare' && SIM.gastLever(p)) && (d.stat?.rovarBorta ?? 0) + (d.stat?.rovarDoda ?? 0) >= 1;
@@ -2264,12 +2264,12 @@ SCENARIER.rovarbud = {
     let bud: string | undefined, iTid = false, budAct = false;
     korTills(s, () => !s.rovare || !!s.rovare.anfaller, 1800, () => {
       if (s.rovare?.bud && !bud) bud = byId(s, s.rovare.bud.av)?.name;
-      if (living(s).some(p => p.task?.act === 'budRovare')) budAct = true;
+      if (living(s).some(p => p.task?.act === 'bud')) budAct = true;
       if (borta.larm?.rovare !== undefined && !iTid) iTid = !!s.rovare && !s.rovare.anfaller;
     });
     return [
       [`den som arbetar ${avstand.toFixed(0)} rutor bort har inte hört ropet från början`, !fore],
-      [`en budbärare springer (${bud ?? 'ingen'}) med handlingen "${SIM.ACTS.budRovare.namn}"`, !!bud && budAct],
+      [`en budbärare springer (${bud ?? 'ingen'}) med handlingen "${SIM.ACTS.bud.namn}"`, !!bud && budAct],
       [`${borta.name} får larmet innan flocken anfaller (${s.stat?.rovarBudRop ?? 0} rop på vägen)`, iTid && (s.stat?.rovarBudRop ?? 0) > 0],
     ];
   },
@@ -2286,7 +2286,7 @@ SCENARIER.rovarstarkvar = {
       // alla sover långt bort i huset utom hen, som står vid förrådet och väntar med vapen (eller har gömt sig)
       for (const p of folk) { p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; if (p !== h) { Object.assign(p, SIM.freeNear(s, m.x + 30, m.y + 30)); p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; } }
       Object.assign(h, SIM.freeNear(s, m.x + 1, m.y));
-      h.task = { act: gommer ? 'gomma' : 'forsvarRovare', phase: 'do', tx: h.x, ty: h.y, until: s.now + HOUR, carry: 0 };
+      h.task = { act: gommer ? 'gomma' : 'forsvar', hot: 'rovare', phase: 'do', tx: h.x, ty: h.y, until: s.now + HOUR, carry: 0 };
       if (gommer) h.gavSig = s.now; // hen har nyss flytt och gömmer sig (rovarSkydd), så hen väljer inte att stå emot på nytt
       const f = rovarGang(s, 2, { x: m.x + 12, y: m.y }, { anfaller: true }); f.sedd = s.now;
       let slass = false, rovatFore = 0;
@@ -2343,7 +2343,7 @@ SCENARIER.rovarkommer = {
     for (const p of vuxna) p.pot.mod = 14; // alla vill slåss
     const [forst, langt, vakt] = vuxna;
     for (const p of living(s)) if (!vuxna.slice(0, 3).includes(p)) { Object.assign(p, SIM.freeNear(s, m.x + 45, m.y + 45)); p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; }
-    Object.assign(forst, SIM.freeNear(s, m.x + 1, m.y)); forst.task = { act: 'forsvarRovare', phase: 'do', tx: forst.x, ty: forst.y, until: s.now + HOUR, carry: 0 };
+    Object.assign(forst, SIM.freeNear(s, m.x + 1, m.y)); forst.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: forst.x, ty: forst.y, until: s.now + HOUR, carry: 0 };
     Object.assign(langt, SIM.freeNear(s, m.x - 9, m.y)); langt.task = { act: 'samla', phase: 'do', tx: langt.x, ty: langt.y, until: s.now + HOUR, carry: 0 };
     Object.assign(vakt, SIM.freeNear(s, m.x, m.y - 12)); vakt.task = { act: 'vakt', phase: 'do', tx: vakt.x, ty: vakt.y, until: s.now + 8 * HOUR, carry: 0 };
     for (let i = 0; i < vuxna.length; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN); // vapen så att alla som kommer kan få ett (var och en tar det bästa lediga)
@@ -2380,10 +2380,11 @@ SCENARIER.rovarforsvar = {
     // ropet: rövare är nära (två). Var och en väljer i tur och ordning
     const folk = living(s);
     for (const p of folk) { p.task = undefined; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; } // alla vet och har varnat: de väljer sin roll (steg 10.1.12–10.1.13)
-    for (const p of folk) { const v = SIM.vargSkydd(s, p); if (v) p.task = { act: v.act, phase: 'do', tx: v.spot?.x ?? p.x, ty: v.spot?.y ?? p.y, until: s.now + HOUR, carry: 0, why: v.why }; }
+    for (const p of folk) { const v = SIM.vargSkydd(s, p); if (v) p.task = { act: v.act, hot: v.hot, phase: 'do', tx: v.spot?.x ?? p.x, ty: v.spot?.y ?? p.y, until: s.now + HOUR, carry: 0, why: v.why }; }
     const friska = folk.filter(p => { const a = SIM.ageOf(p, s.now); return a >= SIM.ALDER.vaktFran && a < SIM.ALDER.gammal && !SIM.isSick(p, s.now) && SIM.halsa(p) > 0.9 && SIM.stat(p, 'mod', s.now) >= 10; });
-    const star = friska.filter(p => p.task?.act === 'forsvarRovare').length;
-    const forsv = folk.filter(p => p.task?.act === 'forsvarRovare');
+    const star = friska.filter(p => p.task?.act === 'forsvar').length;
+    const forsv = folk.filter(p => p.task?.act === 'forsvar');
+    const forsvNamn = forsv.map(p => SIM.taskName(p.task!));
     const vidForradet = forsv.length > 0 && forsv.every(p => Math.hypot(p.task!.tx - m.x, p.task!.ty - m.y) < 4);
     const barnGommer = folk.filter(p => SIM.ageOf(p, s.now) < SIM.ALDER.vaktFran).every(p => p.task?.act === 'gomma' || (p.task?.act === 'sova' && SIM.iHus(s, p)));
     // steg 9.2.116: en lite skadad med lågt mod stannar borta, en frisk med samma mod hjälper, hjälparna står bakom kämparna
@@ -2394,7 +2395,7 @@ SCENARIER.rovarforsvar = {
     const modSom = (p: SIM.Person, m: number) => { p.pot.mod *= m / SIM.stat(p, 'mod', u.now); };
     modSom(lag, 1.4); modSom(frisk, 1.4); lag.health = 0.8; // modet 1,4 (0,07 i viljan, 0,12 med någon att försvara): en hjälpare när hen är frisk (ROVARE.hjalpFran och kampeFran), gömd när hen är lite skadad
     const vl = SIM.vargSkydd(u, lag), vf = SIM.vargSkydd(u, frisk);
-    const kampar = folk.filter(p => p.task?.act === 'forsvarRovare'), hjalp = folk.filter(p => p.task?.act === 'hjalpaRovare');
+    const kampar = folk.filter(p => p.task?.act === 'forsvar'), hjalp = folk.filter(p => p.task?.act === 'hjalpa');
     const medel = (q: SIM.Person[]) => q.reduce((a, p) => a + Math.hypot(p.task!.tx - m.x, p.task!.ty - m.y), 0) / Math.max(1, q.length);
     const mh = medel(hjalp), mk = medel(kampar), bakom = hjalp.length === 0 || mh > mk + 1;
     const vakenBort = folk.every(p => !/vaken vid elden/.test(p.task?.why ?? ''));
@@ -2422,7 +2423,7 @@ SCENARIER.rovarforsvar = {
     const tv = living(t).filter(p => SIM.ageOf(p, t.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, t.now) < SIM.ALDER.gammal);
     for (const p of living(t)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: t.now + 20 * HOUR, carry: 0 };
     const [modig, feg] = tv;
-    for (const [p, dx] of [[modig, 0.6], [feg, -0.6]] as const) { p.x = tm.x + dx; p.y = tm.y; p.larm = { rovare: { t: t.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: t.now + HOUR, carry: 0 }; }
+    for (const [p, dx] of [[modig, 0.6], [feg, -0.6]] as const) { p.x = tm.x + dx; p.y = tm.y; p.larm = { rovare: { t: t.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: t.now + HOUR, carry: 0 }; }
     const tf = rovarGang(t, 2, { x: tm.x + 8, y: tm.y }, { anfaller: true }); tf.sedd = t.now;
     korTills(t, () => !!SIM.flockStrid(t, tf), 600);
     const tg = SIM.flockStrid(t, tf);
@@ -2434,12 +2435,12 @@ SCENARIER.rovarforsvar = {
     });
     if (tg) { const st = tg.st, r = st.logg.find(q => q.h === 'leder' && st.kampar.find(k => k.id === q.a)?.sida === 1); ledText = r ? SIM.stridText(st, r) : ''; }
     return [
-      [`handlingen heter "${SIM.ACTS.forsvarRovare.namn}"`, SIM.ACTS.forsvarRovare.namn === 'Väntar på rövarna med vapen'],
+      [`handlingen heter "${forsvNamn[0]}"`, forsvNamn.length > 0 && forsvNamn.every(n => n === 'Väntar på rövarna med vapen')],
       [`elden ligger ${eldAvst.toFixed(1)} rutor från förrådet`, eldAvst > 10],
       [`de som försvarar (${forsv.length}) väntar vid förrådet, inte vid elden`, vidForradet],
       ['barnen gömmer sig', barnGommer],
       [`de friska vuxna strider (${star} av ${friska.length}), ingen håller sig vaken vid elden`, friska.length > 0 && star === friska.length && vakenBort],
-      [`en lite skadad med lågt mod stannar borta (${vl?.act}, ${vl?.why}) men en frisk med samma mod hjälper (${vf?.act})`, vl?.act === 'gomma' && vf?.act === 'hjalpaRovare'],
+      [`en lite skadad med lågt mod stannar borta (${vl?.act}, ${vl?.why}) men en frisk med samma mod hjälper (${vf?.act})`, vl?.act === 'gomma' && vf?.act === 'hjalpa'],
       [`hjälparna (${hjalp.length}) står längre från förrådet (${mh.toFixed(1)} rutor) än kämparna (${mk.toFixed(1)})`, bakom],
       ['byn står emot vid förrådet: striden börjar', emot],
       ['striden börjar där sidorna möts', paPlats],
@@ -2480,7 +2481,7 @@ SCENARIER.rovartest = {
     const alla = living(a), nara = alla.filter(p => SIM.ageOf(p, a.now) >= SIM.ALDER.vaktFran).sort((p, q) => Math.hypot(p.x - ap!.x, p.y - ap!.y) - Math.hypot(q.x - ap!.x, q.y - ap!.y));
     // den närmaste vuxna är vaken och står vid förrådet med vapen; de andra sover
     const [vaken] = nara;
-    Object.assign(vaken, SIM.freeNear(a, ap!.x - 5, ap!.y)); vaken.task = { act: 'forsvarRovare', phase: 'do', tx: vaken.x, ty: vaken.y, until: a.now + HOUR, carry: 0 };
+    Object.assign(vaken, SIM.freeNear(a, ap!.x - 5, ap!.y)); vaken.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: vaken.x, ty: vaken.y, until: a.now + HOUR, carry: 0 };
     const af = rovarGang(a, 2, ap!, { anfaller: true });
     const fplats = { x: af.x, y: af.y }, fran = Math.hypot(fplats.x - am.x, fplats.y - am.y);
     SIM.step(a, SIM.nastaSteg(a));
@@ -2663,7 +2664,7 @@ SCENARIER.rovarflykt = {
     const { ROVARE, HOUR } = SIM;
     const ny = () => { const s = createState(6, START); klockan(s); for (const c of SIM.klanerOf(s)) c.inst = -60; for (const p of living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; return s; };
     const vuxna = (s: State) => living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill);
-    const stall = (s: State, p: Person, x: number, y: number, act: Act = 'forsvarRovare') => { Object.assign(p, SIM.freeNear(s, x, y)); p.pot.mod = 14; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 }; };
+    const stall = (s: State, p: Person, x: number, y: number, act: Act = 'forsvar') => { Object.assign(p, SIM.freeNear(s, x, y)); p.pot.mod = 14; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act, hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 }; };
     // mötet: en försvarare står vid förrådet, tolv rutor från gänget som kommer; en till står långt bakom och kommer fram under striden
     const s = ny(), z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
     const [a, b] = vuxna(s);
@@ -2726,7 +2727,7 @@ SCENARIER.rovarflyr = {
     const { HOUR } = SIM;
     const ny = (seed: number) => { const s = createState(seed, START); klockan(s); for (const c of SIM.klanerOf(s)) c.inst = -60; for (const p of living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; return s; };
     const vuxna = (s: State) => living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill);
-    const stall = (s: State, p: Person, x: number, y: number) => { Object.assign(p, SIM.freeNear(s, x, y)); p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 }; };
+    const stall = (s: State, p: Person, x: number, y: number) => { Object.assign(p, SIM.freeNear(s, x, y)); p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 }; };
     // 1) fyra med spjut mot två svaga rövare: byn vinner, gänget flyr, och ingen ny strid börjar mot dem som flyr
     let vann = 0, efterSeger = 0;
     for (const seed of [6, 7, 8, 9]) {
@@ -2792,7 +2793,7 @@ SCENARIER.rovarrop = {
       const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
       const vuxna = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill);
       for (let i = 0; i < 3; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN);
-      for (const p of vuxna.slice(0, 3)) { Object.assign(p, SIM.freeNear(s, m.x, m.y)); p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
+      for (const p of vuxna.slice(0, 3)) { Object.assign(p, SIM.freeNear(s, m.x, m.y)); p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
       const f = rovarGang(s, 3, { x: m.x + 6, y: m.y }, { anfaller: true }); f.sedd = s.now;
       const rov = SIM.rovarna(s, f);
       for (const p of vuxna) p.pot.styrka = p.pot.uthallighet = 20;
@@ -2827,7 +2828,7 @@ SCENARIER.samlas = {
       for (let i = 0; i < 4; i++) SIM.newTing(s, 'fiskespjut', 1, SIM.BYN);
       // fyra som står emot, utspridda i byn (någon närmare gänget än förrådet), och vet att gänget kommer
       const fyra = vuxna.slice(0, 4), hor = [{ x: 4, y: 0 }, { x: -4, y: 3 }, { x: 0, y: -5 }, { x: 7, y: 4 }];
-      fyra.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, mal.x + hor[i].x, mal.y + hor[i].y)); p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 }; });
+      fyra.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, mal.x + hor[i].x, mal.y + hor[i].y)); p.pot.mod = 16; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + 4 * HOUR, carry: 0 }; });
       const ut = { x: Math.min(SIM.W - 3, z.x + z.w + 14), y: mal.y };
       const f = rovarGang(s, 3, ut, { anfaller: true }); f.sedd = s.now;
       korTills(s, () => !!SIM.flockStrid(s, f), 1800);
@@ -2845,7 +2846,7 @@ SCENARIER.samlas = {
     for (const c of SIM.klanerOf(s)) c.inst = -60;
     const mal = SIM.malet(s), q = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill)[0];
     for (const p of living(s)) { p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; } // alla vet (ingen behöver hämtas)
-    Object.assign(q, SIM.freeNear(s, mal.x, mal.y)); q.pot.mod = 16; q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; q.task = { act: 'forsvarRovare', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0 };
+    Object.assign(q, SIM.freeNear(s, mal.x, mal.y)); q.pot.mod = 16; q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; q.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0 };
     let inne = { x: mal.x, y: mal.y };
     for (let r = 9; r >= 7 && inne.x === mal.x; r--) for (let v = 0; v < 32; v++) { const x = mal.x + Math.cos(v * 0.2) * r, y = mal.y + Math.sin(v * 0.2) * r; if (SIM.utanforByn(s, x, y) < 1 && !SIM.blocked(s, x, y)) { inne = { x, y }; break; } } // inne i byns område, en bit från förrådet
     Object.assign(q, SIM.freeNear(s, 2 * mal.x - inne.x, 2 * mal.y - inne.y)); q.task!.tx = q.x; q.task!.ty = q.y; // på andra sidan förrådet
@@ -2933,9 +2934,9 @@ SCENARIER.rovarstrid = {
     const vuxna = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill);
     for (const p of living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 };
     const [a, b, c] = vuxna;
-    for (const p of [a, b]) { Object.assign(p, SIM.freeNear(s, m.x + 0.5, m.y)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
+    for (const p of [a, b]) { Object.assign(p, SIM.freeNear(s, m.x + 0.5, m.y)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
     // en till står en bit bort och kommer fram under striden
-    Object.assign(c, SIM.freeNear(s, m.x - 5, m.y)); c.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; c.task = { act: 'forsvarRovare', phase: 'do', tx: c.x, ty: c.y, until: s.now + HOUR, carry: 0 };
+    Object.assign(c, SIM.freeNear(s, m.x - 5, m.y)); c.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; c.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: c.x, ty: c.y, until: s.now + HOUR, carry: 0 };
     for (const p of vuxna.slice(0, 3)) p.pot.mod = 14;
     const f = rovarGang(s, 3, { x: m.x + 9, y: m.y }, { anfaller: true }); f.sedd = s.now;
     korTills(s, () => !!SIM.flockStrid(s, f), 600);
@@ -3500,7 +3501,7 @@ SCENARIER.rovarstilla = {
       for (const c of SIM.klanerOf(s)) c.inst = -60;
       const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
       const vuxna = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vaktFran && SIM.ageOf(p, s.now) < SIM.ALDER.vaktTill).slice(0, 3);
-      for (const p of vuxna) { Object.assign(p, SIM.freeNear(s, m.x + 0.5, m.y)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
+      for (const p of vuxna) { Object.assign(p, SIM.freeNear(s, m.x + 0.5, m.y)); p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0 }; }
       const f = rovarGang(s, 4, { x: m.x + 14, y: m.y }, { anfaller: true }); f.sedd = s.now;
       const forra = new Map<number, string>(); let still = 0;
       korTills(s, () => !!f.klar || !SIM.rovarna(s, f).length, 900, () => {

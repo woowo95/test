@@ -1490,7 +1490,7 @@ SCENARIER.nodpoang = {
     s.vargar = undefined;
     const A = SIM.ARBETEN, i = (id: string) => A.findIndex(r => r.id === id);
     return [
-      [`utan sår gör man det vargarna kräver när de kommer (${utan})`, /forsvar|gomma|hjalpaRovare|skydd|gom/.test(utan.split(':')[0]!)],
+      [`utan sår gör man det vargarna kräver när de kommer (${utan})`, /forsvar|gomma|hjalpa|skydd|gom/.test(utan.split(':')[0]!)],
       [`den som blöder trycker på såret när vargarna kommer (${varg})`, /Trycker/.test(varg)],
       [`ordningen i Fara: brinner, bina, såret och sedan skyddet (${['brinner', 'binFly', 'blodar', 'skydd'].map(i).join(', ')})`, i('brinner') < i('binFly') && i('binFly') < i('blodar') && i('blodar') < i('skydd') && A[i('blodar')]!.niva === 1],
       [`striden tar den som blir biten: anfallet är en strid som valet inte avbryter (${SIM.ACTS.strid ? 'strid' : '-'})`, !!SIM.ACTS.strid],
@@ -2456,7 +2456,7 @@ SCENARIER.redo = {
         if (f.sedd === undefined || s.now - f.sedd < 3 * SIM.MIN) return; // larmet har gått runt och den som höll på är klar
         for (const p of vuxna()) { const ac = p.task?.act ?? '-'; tot++; if (SIM.ACTS[ac as SIM.Act]?.arbete) arb++; acts[ac] = (acts[ac] ?? 0) + 1; }
       });
-      const k = SIM.living(s).filter(p => p.task?.act === 'forsvarRovare'), rad = SIM.radLinje(s, f), framme = k.filter(p => p.task!.phase === 'do');
+      const k = SIM.living(s).filter(p => p.task?.act === 'forsvar'), rad = SIM.radLinje(s, f), framme = k.filter(p => p.task!.phase === 'do');
       const langst = Math.max(0, ...framme.map(p => Math.min(Math.hypot(p.x - rad.mitten.x, p.y - rad.mitten.y), Math.hypot(p.x - rad.vantM.x, p.y - rad.vantM.y))));
       return { arb: arb / Math.max(1, tot), vet: vuxna().length, k: k.length, framme: framme.length, beva: k.filter(p => SIM.tingOf(s).some(x => x.hos === p.id && x.k in SIM.VAPEN)).length, langst, acts: Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x, n]) => `${x} ${Math.round(n / Math.max(1, tot) * 100)} %`).join(', ') };
     };
@@ -2482,7 +2482,7 @@ SCENARIER.redo = {
       [`dagen: ingen arbetar (${visa(dag)})`, dag.vet > 1 && dag.arb < 0.05],
       [`natten likadant (${visa(natt)})`, natt.vet > 1 && natt.arb < 0.05],
       ['kämparna står med vapen i raden innan gänget anfaller', dag.k >= 2 && dag.framme >= dag.k - 1 && dag.beva >= 1 && dag.langst < 8],
-      [`nöden går före (nära att törsta ihjäl: ${t0}, lite törstig: ${t1})`, t0 === 'dricka' && ['forsvarRovare', 'hjalpaRovare', 'gomma'].includes(t1)],
+      [`nöden går före (nära att törsta ihjäl: ${t0}, lite törstig: ${t1})`, t0 === 'dricka' && ['forsvar', 'hjalpa', 'gomma'].includes(t1)],
       ['den som redan vet får inget nytt larm av striden', q.larm?.rovare?.t === gammal],
     ];
   },
@@ -2502,7 +2502,7 @@ SCENARIER.overraskning = {
       de.forEach((p, i) => {
         p.health = 1; p.skador = []; p.blod = 1; p.larmRoll = undefined;
         Object.assign(p, SIM.freeNear(s, m.x + i * 2 - 3, m.y + 2)); Object.assign(rov[i], SIM.freeNear(s, p.x, p.y - 3));
-        p.task = { act: snabbt ? 'hugga' : 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task;
+        p.task = { act: snabbt ? 'hugga' : 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task;
         p.larm = snabbt ? undefined : { rovare: { t: s.now - 5 * SIM.MIN, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } };
       });
       const g = SIM.kartStridBorja(s, 'skada', [de, rov], 'rövare i byn', { typ: 'rovare', egen: true, flock: f.id });
@@ -2516,7 +2516,7 @@ SCENARIER.overraskning = {
     // vakten och rövaren på rastplatsen
     const s = lasBy('test/rovarby.json.gz'); klockan(s, 11);
     const m = SIM.malet(s), [v, a] = SIM.living(s).filter(p => !p.gast && SIM.vuxenKan(s, p)), f = rovarGang(s, 2, { x: m.x, y: m.y }), rv = SIM.rovarna(s, f);
-    v.task = { act: 'vakt', phase: 'do', tx: v.x, ty: v.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; a.task = { act: 'forsvarRovare', phase: 'go', tx: v.x, ty: v.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task;
+    v.task = { act: 'vakt', phase: 'do', tx: v.x, ty: v.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; a.task = { act: 'forsvar', hot: 'rovare', phase: 'go', tx: v.x, ty: v.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task;
     a.larm = { rovare: { t: s.now - 5 * SIM.MIN, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; rv[0].gast!.gor = 'rasta'; rv[1].gast!.gor = 'sla';
     const g = SIM.kartStridBorja(s, 'skada', [[v, a], rv], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id }), ov = (p: SIM.Person) => !!g.st.kampar.find(k => k.pid === p.id)!.overraskad;
     // den som själv går in i striden mitt i ett arbete är inte överraskad (steg B.52)
@@ -2547,8 +2547,8 @@ SCENARIER.hjalpare = {
     korTills(s, () => !s.rovare || f.gor === 'flyr', 900, () => {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const fol = SIM.living(s).filter(p => !p.gast), g = SIM.flockStrid(s, f);
-      const rad: { x: number; y: number }[] = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && !k.hjalp && !k.backar) : fol.filter(p => p.task?.act === 'forsvarRovare' && p.task.phase === 'do');
-      const hj = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && k.hjalp) : fol.filter(p => p.task?.act === 'hjalpaRovare' && p.task.phase === 'do') as { x: number; y: number }[];
+      const rad: { x: number; y: number }[] = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && !k.hjalp && !k.backar) : fol.filter(p => p.task?.act === 'forsvar' && p.task.phase === 'do');
+      const hj = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && k.hjalp) : fol.filter(p => p.task?.act === 'hjalpa' && p.task.phase === 'do') as { x: number; y: number }[];
       const rov = SIM.rovarna(s, f).filter(r => !r.gast!.flytt), narm = <T extends { x: number; y: number }>(l: T[], c: { x: number; y: number }) => [...l].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
       if (rad.length && rov.length) for (const p of hj) { // bakom: längre från närmaste rövare än den närmaste kämpen är
         const c = narm(rad, p), q = narm(rov, p);
@@ -2557,7 +2557,7 @@ SCENARIER.hjalpare = {
       for (const r of rov) {
         if (['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '') && !g?.st.kampar.some(k => k.pid === r.id)) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
       }
-      for (const p of fol) if (p.task?.act === 'hjalpaRovare') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
+      for (const p of fol) if (p.task?.act === 'hjalpa') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
     });
     return [
       [`hjälparna står bakom raden (${bak} gånger bakom, ${fel} framför: ${exempel.join(', ')})`, bak > 20 && fel < bak * 0.1],
@@ -2638,7 +2638,7 @@ SCENARIER.samlad = {
     let forsta: number | undefined, borjade = 0, vantade = false, med = 0, flest = 0;
     korTills(s, () => !s.rovare || (forsta !== undefined && s.now - forsta > 90000), 600, () => {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
-      for (const p of sex) if (p.task?.act === 'forsvarRovare') vill.add(p.id);
+      for (const p of sex) if (p.task?.act === 'forsvar') vill.add(p.id);
       if (sex.some(p => p.task?.why === 'Väntar in de andra')) vantade = true;
       const st = SIM.kartStrider(s).filter(q => q.efter?.typ === 'rovare'); flest = Math.max(flest, st.length);
       if (!st.length) return;
@@ -2672,7 +2672,7 @@ SCENARIER.overmakt = {
       const acts = new Set<string>(), roller = de.map(p => SIM.rollVid(s, p, 'rovare')); let moter = false, strid = false;
       korTills(s, () => !s.rovare, 300, () => {
         if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
-        for (const p of de) { if (p.task) acts.add(p.task.act); if (p.task?.act === 'forsvarRovare' && p.task.vantar === false) moter = true; }
+        for (const p of de) { if (p.task) acts.add(p.task.act); if (p.task?.act === 'forsvar' && p.task.vantar === false) moter = true; }
         if (SIM.kartStrider(s).some(q => q.efter?.typ === 'rovare')) strid = true;
       });
       return { acts: [...acts], roller, moter, strid, over: SIM.overmakt(s, n, f, de) };
@@ -2685,7 +2685,7 @@ SCENARIER.overmakt = {
       s.people = s.people.filter(p => de.includes(p) || p.gast);
       const z = SIM.zoneOf(s)!, f = rovarGang(s, 4, { x: Math.min(SIM.W - 3, z.x + z.w + 25), y: z.y + z.h / 2 }, { anfaller: true }); f.sedd = s.now;
       de.forEach((p, i) => { p.health = 1; p.blod = 1; p.skador = []; p.larmRoll = undefined; p.gavSig = undefined; p.pot.mod = 9 + i; p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 4, led: 0, varnat: 1 } }; });
-      const r = new Map<number, string>(); for (const p of bak ? [...de].reverse() : de) { const q = SIM.rollVid(s, p, 'rovare'); r.set(p.id, q); p.task = q === 'kampe' ? { act: 'forsvarRovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 } : undefined; }
+      const r = new Map<number, string>(); for (const p of bak ? [...de].reverse() : de) { const q = SIM.rollVid(s, p, 'rovare'); r.set(p.id, q); p.task = q === 'kampe' ? { act: 'forsvar', hot: 'rovare', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0 } : undefined; }
       return de.map(p => r.get(p.id)).join(' ');
     });
     return [
@@ -3151,7 +3151,7 @@ SCENARIER.lugnefter = {
   kor: () => {
     const s = rovarBy(11), f = rovarGang(s, 3, landVid(s, 30)!); ettGang(s, f); f.vantat = true; f.till = s.now + 20 * SIM.MIN;
     for (const p of SIM.living(s)) if (!p.gast) p.larm = { varg: { t: s.now - 5 * SIM.HOUR, vad: 'varg', storlek: 3, led: 0 }, rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 1, varnat: 1 } };
-    const REDO = ['forsvarRovare', 'hjalpaRovare', 'gomma'], redo = () => vuxnaI(s).filter(p => REDO.includes(p.task?.act ?? '')).length;
+    const REDO = ['forsvar', 'hjalpa', 'gomma'], redo = () => vuxnaI(s).filter(p => REDO.includes(p.task?.act ?? '')).length;
     korTills(s, () => false, 240, () => ettGang(s, f));
     const fore = redo(), vuxna = vuxnaI(s).length;
     // gänget ger upp och lämnar kartan
@@ -3283,9 +3283,9 @@ SCENARIER.ingenvantan = {
       const v = vuxnaI(s).slice(0, kampar), m = SIM.malet(s);
       // de andra är borta: bara kämparna finns i byn
       for (const p of SIM.living(s)) if (!p.gast && !v.includes(p)) p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s.larmV ?? 0, t: s.now + SIM.HOUR };
-      v.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x + 4 + i, m.y)); p.pot.mod = 12; SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now }; p.task = { act: 'forsvarRovare', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; });
+      v.forEach((p, i) => { Object.assign(p, SIM.freeNear(s, m.x + 4 + i, m.y)); p.pot.mod = 12; SIM.horLarm(p, { t: s.now, vad: 'rovare', storlek: 6, led: 1, varnat: 1, om: [f.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s.larmV ?? 0, t: s.now }; p.task = { act: 'forsvar', hot: 'rovare', phase: 'go', tx: m.x, ty: m.y, until: s.now + SIM.HOUR, carry: 0, why: 'test' } as SIM.Task; });
       let sist = 0; const t0 = s.now;
-      korTills(s, () => false, 240, () => { ettGang(s, f); if (v.some(p => p.task?.act === 'forsvarRovare' && p.task.vantar)) sist = (s.now - t0) / 1000; });
+      korTills(s, () => false, 240, () => { ettGang(s, f); if (v.some(p => p.task?.act === 'forsvar' && p.task.vantar)) sist = (s.now - t0) / 1000; });
       return { sist, roller: v.map(p => p.larmRoll?.roll ?? '-') };
     };
     const a = [0, 1, 2].map(n => prov(n, 2)), b = prov(0, 7);
@@ -3344,7 +3344,7 @@ SCENARIER.egenplats = {
     for (const p of SIM.living(s2)) if (!p.gast && !v.includes(p)) p.larmRoll = { hot: 'rovare', roll: 'gomd', v: s2.larmV ?? 0, t: s2.now + SIM.HOUR };
     for (const p of v) { p.pot.mod = 16; SIM.horLarm(p, { t: s2.now, vad: 'rovare', storlek: 2, led: 1, varnat: 1, om: [f2.id] }); p.larmRoll = { hot: 'rovare', roll: 'kampe', v: s2.larmV ?? 0, t: s2.now + SIM.HOUR }; p.task = undefined; Object.assign(p, { hunger: 0.9, torst: 0.9, toa: 0.9, rest: 0.9 }); }
     korTills(s2, () => false, 120, () => ettGang(s2, f2));
-    const rad = v.filter(p => p.task?.act === 'forsvarRovare'), inne = rad.filter(p => SIM.roomAt(s2, Math.floor(p.x), Math.floor(p.y)) || SIM.zoneAt(s2, Math.floor(p.x), Math.floor(p.y)) >= 0);
+    const rad = v.filter(p => p.task?.act === 'forsvar'), inne = rad.filter(p => SIM.roomAt(s2, Math.floor(p.x), Math.floor(p.y)) || SIM.zoneAt(s2, Math.floor(p.x), Math.floor(p.y)) >= 0);
     const rutor = new Set(rad.map(p => Math.floor(p.y) * SIM.W + Math.floor(p.x)));
     return [
       [`plundrarna står på olika rutor (${samma} av ${tog} slag delar två en ruta; ${tagna.join(' ')})`, tog > 0 && samma === 0],
@@ -3445,7 +3445,7 @@ SCENARIER.langtlarm = {
     const s = rovarBy(10), f = rovarGang(s, 5, landVid(s, 45)!); f.vantat = true; f.till = s.now + 10 * SIM.HOUR; f.sedd = s.now;
     for (const q of SIM.living(s)) if (!q.gast) { q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 5, led: 0, varnat: 1, om: [f.id] } }; q.task = undefined; }
     const varnar = new Map<number, number>(); let prov = 0, under = 0, forraT = new Map<number, string | undefined>(); const annat: Record<string, number> = {};
-    const SKYDD = new Set(['gomma', 'forsvarRovare', 'hjalpaRovare', 'varna', 'budRovare', 'strid']);
+    const SKYDD = new Set(['gomma', 'forsvar', 'hjalpa', 'varna', 'bud', 'strid']);
     const t0 = s.now;
     korTills(s, () => s.now - t0 > 2.6 * SIM.HOUR, 2.8 * 3600, () => {
       ettGang(s, f); f.till = s.now + 10 * SIM.HOUR; f.sedd = s.now;

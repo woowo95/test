@@ -2,12 +2,14 @@
 // gömda, ur ett värde av ålder, mod och hälsa (viljan, rovarVilja i rovare.ts) plus det hotet lägger till. Varje hot är en rad i
 // LARMHOT med sina två gränser; vargarna och rövarna fyller i sina rader när allt är laddat. Rollen väljs när larmet går och väljs om
 // när något händer (någon skadas eller dör, s.larmV) eller efter LARMROLL.giltig timmar, och syns i kortet
-import { HOUR, MIN, Person, State } from './typer';
+import { HOUR, MIN, Person, State, type Act } from './typer';
 import { balans } from './balans';
 import type { Larm } from './rykten';
 
 export type LarmRoll = 'kampe' | 'hjalpare' | 'gomd';
 export const ROLLNAMN: Record<LarmRoll, string> = { kampe: 'Kämpe', hjalpare: 'Hjälpare', gomd: 'Gömmer sig' };
+// handlingen för varje roll (steg 16.3.128): samma handling mot alla hot, och hotet står i uppgiftens fält hot
+export const ROLLACT: Record<LarmRoll, Act> = { kampe: 'forsvar', hjalpare: 'hjalpa', gomd: 'gomma' };
 export interface LarmHot { namn: string; plus: (s: State, p: Person) => number; kampe: () => number; hjalp: () => number; nara: (s: State, p: Person, l: Larm) => boolean /* hotet i larmet finns kvar (steg B.59) */ }
 export const LARMHOT: Record<string, LarmHot> = {};
 export const LARMROLL = balans("larmroll", { efter: 3 /* minuter som larmet bleknar på när hotet gått (steg B.59) */, giltig: 1, hotVikt: 60 /* hotet på en plats och på vägen dit (0–1) väger så många rutors väg (steg B.48) */ }); // en roll gäller så här många timmar innan den väljs om

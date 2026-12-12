@@ -1,5 +1,5 @@
 {
-  "summa": 1178,
+  "summa": 1160,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -358,10 +358,7 @@
     "src/sim/handlingar.ts": {
       "vila": 1,
       "skinn": 2,
-      "rovare": 1,
-      "varg": 1,
       "sten": 1,
-      "gomma": 1,
       "strand": 1,
       "begrava": 1,
       "forsok": 1,
@@ -607,19 +604,15 @@
       "skuld": 2
     },
     "src/sim/rovare.ts": {
-      "rovare": 7,
+      "rovare": 5,
       "fackla": 1,
       "vakt": 4,
       "strid": 10,
       "horn": 1,
       "varna": 1,
-      "forsvarRovare": 5,
-      "forsvar": 1,
-      "gomma": 5,
+      "gomma": 2,
       "varda": 1,
-      "budRovare": 2,
       "fly": 3,
-      "hjalpaRovare": 1,
       "sla": 1,
       "gaHem": 1,
       "buren": 1,
@@ -909,7 +902,6 @@
       "ang": 2,
       "samla": 5,
       "rovare": 1,
-      "hjalpaRovare": 1,
       "bygga": 2,
       "tappa": 4,
       "branna": 3,

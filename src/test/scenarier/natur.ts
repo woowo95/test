@@ -2284,7 +2284,7 @@ SCENARIER.vargskydd = {
         nara++;
         for (const q of living(v)) if (q.larm?.varg !== undefined && ageOf(q, v.now) >= SIM.ALDER.vaktFran) { if (q.task?.act === 'samtal') prat++; }
       });
-      haller = living(s).filter(q => q.larm?.varg !== undefined && ['gomma', 'forsvar', 'hjalpaRovare'].includes(q.task?.act ?? '')).length;
+      haller = living(s).filter(q => q.larm?.varg !== undefined && ['gomma', 'forsvar', 'hjalpa'].includes(q.task?.act ?? '')).length;
       const roller = living(s).map(q => q.task ? SIM.taskName(q.task) : '').filter(n => /vargarna|bakom/.test(n));
       s.vargar = undefined; // flocken drar vidare
       const e = SIM.eldPlats(s);
