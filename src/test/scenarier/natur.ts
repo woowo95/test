@@ -149,6 +149,12 @@ SCENARIER.sjo = { // by 9: by 3 fiskade knappt efter steg 2.3.11, by 4 inte de f
     // den som sitter vid stranden ser ut över sjön eller tjärnen hen sitter vid (steg 9.2.131)
     const strandNamn = new Set<string>();
     kor(s, 6 * 24, v => { for (const p of living(v)) if (p.task?.act === 'strand') strandNamn.add(SIM.taskName(p.task)); });
+    // hur mycket byn själv fångar på sex dygn beror på slumpen; därför fiskar en vuxen också med ett träspjut vid den rikaste
+    // stranden, så att bokföringen prövas på riktiga fångster (fisken läggs tillbaka, så att varje försök har samma chans)
+    const forsok6 = s.stat?.fiskeForsok ?? 0;
+    { const fs = SIM.shoreOf(s.seed), fp = living(s).find(q => ageOf(q, s.now) >= 18)!, rd = SIM.ACTS.fiske.redskap!.fiskespjut!;
+      let fi = -1, fr = 0; for (let i = 0; i < W * H; i++) if (fs[i]) { const r = SIM.richness(s, 'fiske', i % W + 0.5, Math.floor(i / W) + 0.5); if (r > fr) { fr = r; fi = i; } }
+      for (let n = 0; n < 300; n++) if (SIM.handFish(s, fp, fi % W + 0.5, Math.floor(fi / W) + 0.5, 1, rd)) SIM.takenOf(s).fiske?.fill(0); }
     const st = Object.values(s.sjoar ?? {}), sum = (k: 'forsok' | 'napp' | 'fisk' | 'bad') => st.reduce((a, x) => a + x[k], 0);
     const fangst = s.people.reduce((a, p) => a + (p.fiske?.k ?? 0), 0);
     const perPers = st.every(x => Object.values(x.fiskare).reduce((a, n) => a + n, 0) === x.fisk && Object.values(x.badare).reduce((a, n) => a + n, 0) === x.bad);
@@ -175,7 +181,7 @@ SCENARIER.sjo = { // by 9: by 3 fiskade knappt efter steg 2.3.11, by 4 inte de f
       [`ett bad räknas vid sjön intill stranden (${SIM.sjoNamn(b, SIM.sjoVid(b, bx, by))}) och hos den som badade`, badSjo?.bad === 1 && badSjo.badare[bp.id] === 1 && badSjo.log[0]?.k === 'bad'],
       [`den som sitter vid stranden ser ut över vattnet med namn (${[...strandNamn].join('; ') || 'ingen satt vid stranden'})`, [...strandNamn].every(n => /över (isen på )?(sjön|.*tjärnen)/.test(n))],
       [`${sj.rutor.length} sjöar, varje ruta vatten hör till en, den största först (${SIM.sjoNamn(s, 0)})`, vatten && storst && SIM.sjoNamn(s, 0) === 'Sjön'],
-      [`alla fiskeförsök räknas vid en sjö (${sum('forsok')} av ${s.stat?.fiskeForsok ?? 0} på sex dygn, sex år i spelet)`, sum('forsok') > 0 && sum('forsok') === (s.stat?.fiskeForsok ?? 0)],
+      [`alla fiskeförsök räknas vid en sjö (${sum('forsok')} av ${s.stat?.fiskeForsok ?? 0} på sex dygn, sex år i spelet: ${forsok6} av byn och 300 med spjutet)`, forsok6 > 0 && sum('forsok') === (s.stat?.fiskeForsok ?? 0)],
       [`napp och fångade fiskar stämmer med byns och personernas räkning (${sum('napp')} napp, ${sum('fisk')} fiskar)`, sum('napp') === (s.stat?.fiskeNapp ?? 0) && sum('fisk') === fangst && fangst > 0],
       [`fångsterna och baden per person summerar till sjöns (${sum('bad')} bad)`, perPers],
       ['historiken är högst SJO_LOGG händelser per sjö', st.every(x => x.log.length <= SIM.SJO_LOGG)],
