@@ -12,7 +12,7 @@ import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { amountOf, capacity } from './lager';
-import { foretagBrist, koKrok, materialBuffert, stationBrist, tillverkVill, villAv, villHaAv } from './forradsmal';
+import { foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv } from './forradsmal';
 import { SAKER, viktOf } from './saker';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
 import { coldOf, temperature } from './vader';
@@ -28,7 +28,7 @@ import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
 import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
-import { SKOG, stamTill, fallTid, fellingTiles, klyvStam, stockOverHus, egenStock, fallVilja, rojSpot, rojBrist, slyBrist, slySpot, stubbBrist, stubbeSpot, stubbeUppgift, treeSpot } from './skog';
+import { SKOG, stamTill, fallTid, fellingTiles, klyvStam, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stubbBrist, stubbeSpot, stubbeUppgift, treeSpot } from './skog';
 import { freeTools, harReceptVatten, tingOf } from './agande';
 import { ACTS, redskapTal } from './handlingar';
 import { tileOf } from './mark';
@@ -300,8 +300,14 @@ export const PROJEKT: Record<string, ProjektDef> = {
   virke: {
     namn: SAKER.virke!.namn, vikt: PROJEKT_TAL.virke,
     brist: s => { const n = materialBuffert(s, 'virke'); return n > 0 ? clamp(1 - amountOf(s, 'virke') / n, 0, 1) : 0; }, // bufferten i FORRADSMAL (steg 6.2.14)
-    // det de som redan klyver bär hem (så mycket var och en orkar lyfta, minst ett), som en del av bufferten (steg 12.1.53)
-    paVag: (s, p) => { const n = materialBuffert(s, 'virke'); if (!(n > 0)) return 0; let v = 0; for (const q of living(s)) if (q !== p && q.task?.act === 'klyva') v += Math.max(1, Math.floor(capacity(s, q) / viktOf('virke') + 1e-9)); return v / n; },
+    // det de som redan klyver bär hem (så mycket var och en orkar lyfta, minst ett), som en del av bufferten (steg 12.1.53), och virket
+    // i de fällda stammarna som ligger i byn, lager på väg i förrådsmålet (steg 16.3.136); stammarna de andra redan klyver räknas en gång
+    paVag: (s, p) => {
+      const n = materialBuffert(s, 'virke'); if (!(n > 0)) return 0;
+      let v = 0; const tas = new Set<number>();
+      for (const q of living(s)) if (q !== p && q.task?.act === 'klyva') { v += Math.max(1, Math.floor(capacity(s, q) / viktOf('virke') + 1e-9)); if (q.task.ref !== undefined) tas.add(q.task.ref); }
+      return (v + materialPaVag(s, 'virke', k => tas.has(k.id))) / n;
+    },
     kostnad: () => grundvarde('virke'),
     kan: (s, p) => freeTools(s, p, 'yxa') > 0 && (!!klyvStam(s) || !!treeSpot(s, fellingTiles(s, p), p)),
     // finns ingen fälld stam fälls ett träd först (steg 6.2.19)
@@ -640,7 +646,7 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)
     const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {
-      const vf = (u?.act === 'falla' ? v * fallVilja(s) : v) * (u ? eldLockar(s, u.act) : 1); // färre fällningar när stammar ligger kvar (steg 9.2.87), och mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132)
+      const vf = v * (u ? eldLockar(s, u.act) : 1); // mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132)
       if (u && !(best && vf <= best.varde)) best = { k, varde: vf, u };
       continue;
     }

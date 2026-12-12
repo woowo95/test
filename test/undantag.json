@@ -1,5 +1,5 @@
 {
-  "summa": 1134,
+  "summa": 1133,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -540,8 +540,7 @@
     },
     "src/sim/projekt.ts": {
       "klyva": 2,
-      "silver": 1,
-      "falla": 1
+      "silver": 1
     },
     "src/sim/prydnad.ts": {
       "oppning": 2,

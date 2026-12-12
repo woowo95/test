@@ -48,7 +48,7 @@ import { foodDaysAll, matPerDygn } from './ekonomi';
 import { MAT, type Behov, bynsMatAndel, egnaMatDygn, familjMatDygn, isFamily } from './behov';
 import { ERSATT, SAKER, bransleOf, isFood } from './saker';
 import { kubbStalle, ljusPlatser, morkaPlatser } from './ljus';
-import { virkeKrok } from './skog';
+import { stockLager, virkeKrok } from './skog';
 import { type Zone, allows, amountOf as iForradet, iHelaForradet, mayTake, ownsAmount, ownsId, rymd, slagPaRutan, villageAmount, zonesOf } from './lager';
 // förrådsmålen gäller hela byns förråd, också när frågan ställs mitt i ett arbete där bara det inom räckhåll nås (steg 11.1.74)
 // det som kan användas i stället (ERSATT, den torkade röllekan, steg 13.6.1) räknas med
@@ -66,7 +66,7 @@ import { fahusHus } from './slatter';
 import { latrinBrist } from './smuts';
 import { faltOf } from './odling';
 import { saltVill, syraVill, torkBrist } from './matlagning';
-import { DAY, Person, State, WEEK } from './typer';
+import { DAY, Person, State, Stock, WEEK } from './typer';
 import { TILLVERKA, TillverkDef } from './tillverka';
 import { malKrok } from './malnlatt';
 import { protesVill } from './protes';
@@ -147,12 +147,21 @@ export interface Forradsmal {
   bynsAndel: (s: State) => number;
   famDygn: (s: State, fam: readonly Person[]) => number;
   jagDygn: (s: State, p: Person) => number; // och hur många dygn p själv har av den (sitt eget, byns och familjens)
+  paVag: (s: State) => number; // det som är på väg in i förrådet, i resursens enhet (steg 16.3.136): bränslet i stammarna som ligger i byn
 }
 export const FORRADSMAL = {
-  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, jagDygn: egnaMatDygn },
-  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn },
+  mat: { dygn: FORRAD.matDygn, min: FORRAD.matMin, matt: FORRAD.matMatt, minMatt: FORRAD.matMinMatt, pabud: 'matlager', egenFull: FORRAD.matEgenFull, behov: () => MAT, perDygn: matPerDygn, bynsAndel: bynsMatAndel, famDygn: familjMatDygn, jagDygn: egnaMatDygn, paVag: () => 0 },
+  ved: { dygn: FORRAD.vedDygn, min: FORRAD.vedMin, matt: FORRAD.vedMatt, minMatt: FORRAD.vedMinMatt, pabud: 'vedlager', kyla: FORRAD.kyla, behov: () => VED, perDygn: vedPerDygn, bynsAndel: bynsVedAndel, famDygn: familjVedDygn, jagDygn: egnaVedDygn, paVag: bransleVag },
 } as const satisfies Record<string, Forradsmal>;
 export type Resurs = keyof typeof FORRADSMAL;
+// Lager på väg (steg 16.3.136): det som ligger i de fällda stammarna i byn (stockLager i skog.ts) är på väg in i förrådet. Det räknas
+// med i förrådsmålet, så att det som fattas, och värdet av att fälla ett nytt träd, sjunker medan stammarna ligger kvar att huggas
+// bränslet på väg, räknat i ved: varje sak i stammarna gånger det den värmer (fältet bransle i SAKER)
+export function bransleVag(s: State) { const l = stockLager(s); let v = 0; for (const k in l) v += l[k] * bransleOf(k); return v; }
+// så många dygn det som är på väg av resursen k räcker
+export const paVagDygn = (s: State, k: Resurs) => FORRADSMAL[k].paVag(s) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
+// materialet k på väg in i förrådet, i hela saker: det i stammarna (virket), utom de stammar utom säger
+export const materialPaVag = (s: State, k: string, utom?: (k: Stock) => boolean) => stockLager(s, utom)[k] ?? 0;
 
 // bufferten i dygn för förrådsseden eller påbudet v, och extra (den som anar en hård vinter, motgang.ts)
 export const onskatDygn = (k: Resurs, v: number, extra = 0) => { const r = FORRADSMAL[k]; return r.dygn * (1 + FORRAD.forsiktig * v + extra); }; // talet på raden är bufferten i dygn (steg 13.8.4)

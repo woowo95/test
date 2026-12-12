@@ -31,7 +31,6 @@ export { stubbeOn, stubbRutor };
 export const SKOG = balans('skog', {
   stamVed: 6, // ett vuxet träd ger så här mycket trä ...
   stamGrenar: 5, // ... och så här många grenar
-  liggande: 0.35, // viljan att fälla ett nytt träd för ett projekt delas med 1 + så här mycket per fälld stam som ligger i byn (steg 9.2.87)
   virkeVed: 2, // ett virke (steg 4.5.5.2) tar så här mycket av stammens trä
   fallTim: 0.1, // så många timmar tar det att fälla ett träd, delat med SNABBARE: fyra minuter (steg 2.3.8; 48 minuter förut)
   fallMin: 0.5, // ett litet träd fälls fortare, men aldrig på mindre än så här stor del av tiden
@@ -179,8 +178,17 @@ export const stockOverHus = (s: State) => stocks(s).find(k => k.ved > 0 && overH
 export const stamTill = (s: State, k: Stock): 'klyva' | 'hugga' => k.ved >= SKOG.virkeVed && amountOf(s, 'virke') < virkeKrok.mal(s) ? 'klyva' : 'hugga';
 export const virkeKrok: { mal: (s: State) => number } = { mal: () => 0 }; // bufferten (sätts av forradsmal.ts)
 export const egenStock = (s: State, p: Person) => stocks(s).find(k => k.ved > 0 && k.av === p.id);
-// viljan att fälla ett nytt träd för ett projekt sjunker med antalet fällda stammar som ligger i byn (steg 9.2.87)
-export const fallVilja = (s: State) => 1 / (1 + SKOG.liggande * stocks(s).filter(k => k.ved > 0 && !utanforByn(s, k.x, k.y)).length);
+// det som ligger i de fällda stammarna i byn, i hela saker (steg 16.3.136): veden och virket som kan klyvas ur dem. Det räknas som
+// lager på väg i förrådsmålen (paVag i forradsmal.ts), så att värdet av att fälla ett nytt träd sjunker av sig självt genom bristen
+// medan stammarna ligger. Samma trä räknas i båda: stammen blir det byn saknar (stamTill). utom: stammar någon redan tar hand om
+export function stockLager(s: State, utom?: (k: Stock) => boolean): Record<string, number> {
+  let ved = 0, virke = 0;
+  for (const k of stocks(s)) {
+    if (!(k.ved > 0) || utanforByn(s, k.x, k.y) > 0 || utom?.(k)) continue;
+    ved += Math.floor(k.ved + 1e-9); virke += Math.floor(k.ved / SKOG.virkeVed + 1e-9);
+  }
+  return { ved, virke };
+}
 const nearestStock = (s: State, p?: Person) => {
   const over = stockOverHus(s) ?? (p && egenStock(s, p));
   if (over) return over;

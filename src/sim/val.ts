@@ -66,7 +66,7 @@ import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from '.
 // "Mer mat till förrådet". Scenariot `matdygn`.
 const lekText = (s: State) => snoPaMarken(s) > 0 ? 'Är barn och leker i snön' : 'Är barn och leker';
 import { varselSamla } from './motgang';
-import { FORRAD, FORRADSMAL, TROSKEL, buffert, foretagMal, lyxtak, materialTimme, eldReserv, villHaAv } from './forradsmal';
+import { FORRAD, FORRADSMAL, TROSKEL, buffert, paVagDygn, foretagMal, lyxtak, materialTimme, eldReserv, villHaAv } from './forradsmal';
 import { stallaVal, stallaTid } from './affar';
 import { behovAv, saknarNu } from './behov';
 import { betjanVal, erbjudandet, stallIKo, KASSA, type Erbjudande } from './kassa';
@@ -617,7 +617,8 @@ export function arbetsTimme(s: State) {
   const mat = r3(foodDays(s)), ved = r3(woodDays(s)), n = living(s).length || 1;
   // arbetarna för varje rad (steg 6.1.13), minst en: efter arbetet (det som fattas ÷ vad en person hinner på ett pass), per
   // invånare eller efter platserna (bygget: en per BYGG.rutorPerByggare rutor som går att bygga; kolet: varje utbrunnen eld)
-  const matFattas = Math.max(0, buffert(s, 'mat') - mat) * n, vedFattas = Math.max(0, buffert(s, 'ved') - ved); // bufferten med ledarens påbud, som raderna frågar (aningen om en hård vinter är personens egen, i dag())
+  // det som är på väg in i förrådet räknas med (steg 16.3.136): veden i stammarna som ligger i byn, så att färre går till veden när den bara ska huggas
+  const matFattas = Math.max(0, buffert(s, 'mat') - mat - paVagDygn(s, 'mat')) * n, vedFattas = Math.max(0, buffert(s, 'ved') - ved - paVagDygn(s, 'ved')); // bufferten med ledarens påbud, som raderna frågar (aningen om en hård vinter är personens egen, i dag())
   // platserna på bygget följer husets storlek (steg B.74): en per BYGG.rutorPerByggare rutor som är kvar att bygga eller laga och
   // har sitt material framme eller kan få det ur förrådet; ett hus som byggs upp på en ny plats lagas inte (steg 9.4.6)
   const rutor = new Map<number, number>();

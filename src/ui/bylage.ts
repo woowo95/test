@@ -1,6 +1,6 @@
 // Byns läge i text (steg 12.1.40): vad var och en gör, förråden mot sina mål och de öppna behoven. npm run by och granskaren
 // (12.1.44) skriver det, och rapporten Det här är konstigt (12.1.41) sparar det
-import { ACTS, MATERIAL_LIST, Person, State, ageOf, amountOf, bordSlag, buffert, byggbehov, foodDays, living, lyxtak, materialBuffert, materialTak, sakNamn, tingOf, woodDays } from '../sim';
+import { ACTS, MATERIAL_LIST, Person, State, ageOf, amountOf, bordSlag, buffert, byggbehov, foodDays, living, lyxtak, materialBuffert, materialPaVag, materialTak, paVagDygn, sakNamn, tingOf, woodDays } from '../sim';
 
 export const r1 = (v: number) => Math.round(v * 10) / 10, pr = (v: number) => `${Math.round(v * 100)}`;
 
@@ -19,8 +19,8 @@ export function folkNu(s: State) {
   return rader.join('\n');
 }
 export function forradNu(s: State) {
-  const r = [`mat ${r1(foodDays(s))} dagar (buffert ${r1(buffert(s, 'mat'))}, tak ${r1(lyxtak(s, 'mat'))}); ved ${r1(woodDays(s))} dagar (buffert ${r1(buffert(s, 'ved'))}, tak ${r1(lyxtak(s, 'ved'))})`];
-  for (const k of MATERIAL_LIST) r.push(`${sakNamn(k).toLowerCase()} ${Math.floor(amountOf(s, k))} (buffert ${Math.ceil(materialBuffert(s, k))}, tak ${Math.ceil(materialTak(s, k))})`);
+  const r = [`mat ${r1(foodDays(s))} dagar (buffert ${r1(buffert(s, 'mat'))}, tak ${r1(lyxtak(s, 'mat'))}); ved ${r1(woodDays(s))} dagar${paVagDygn(s, 'ved') > 0 ? ` och ${r1(paVagDygn(s, 'ved'))} på väg i stammarna` : ''} (buffert ${r1(buffert(s, 'ved'))}, tak ${r1(lyxtak(s, 'ved'))})`];
+  for (const k of MATERIAL_LIST) r.push(`${sakNamn(k).toLowerCase()} ${Math.floor(amountOf(s, k))}${materialPaVag(s, k) > 0 ? ` och ${materialPaVag(s, k)} på väg` : ''} (buffert ${Math.ceil(materialBuffert(s, k))}, tak ${Math.ceil(materialTak(s, k))})`);
   return r.join('\n  ');
 }
 export function behovNu(s: State) {

@@ -1603,7 +1603,7 @@ SCENARIER.stockhus = {
 };
 SCENARIER.liggande = {
   lang: true,
-  text: 'Steg 9.2.87: hela trädet tas om hand innan nästa fälls: den som fällt ett träd hugger helst stammen själv, och viljan att fälla ett nytt träd för ett projekt sjunker med antalet stammar som ligger i byn',
+  text: 'Steg 9.2.87 och 16.3.136: hela trädet tas om hand innan nästa fälls: den som fällt ett träd hugger helst stammen själv, och veden och virket i stammarna som ligger i byn räknas som lager på väg i förrådsmålen, så att värdet av att fälla sjunker genom bristen. Med många stammar liggande i byn fälls färre träd än utan',
   kor: () => {
     const s = createState(6, START);
     byggare(s); setAmount(s, 'yxa', 2);
@@ -1615,11 +1615,31 @@ SCENARIER.liggande = {
     const ax = SIM.axeTask(s, p), mal0 = SIM.virkeKrok.mal;
     SIM.virkeKrok.mal = q => SIM.amountOf(q, "virke") + 5; const virke = SIM.PROJEKT.virke.uppgift(s, p); SIM.virkeKrok.mal = mal0; // byn saknar virke (stamTill)
     const roj = SIM.PROJEKT.rojning.uppgift(s, p);
+    // förrådsmålet (steg 16.3.136): utan stammar är inget på väg; tre stammar med 6 trä i byn är 18 ved och 9 virke på väg, en stam
+    // långt utanför byn räknas inte. Byn har ingen ved och saknar 3 virke till sina projekt
+    setAmount(s, 'ved', 0); setAmount(s, 'virke', 0);
+    s.projektSaknar = { virke: { beh: 3, n: 3, b: 1 } };
     s.stockar = [];
-    const v0 = SIM.fallVilja(s);
-    s.stockar = [1, 2, 3].map(i => ({ id: 90 + i, x: c.x + i + 0.5, y: c.y + 0.5, ved: 6, grenar: 0 }));
-    const v3 = SIM.fallVilja(s);
-    s.stockar = [];
+    const tom = SIM.stockLager(s), vagTom = SIM.paVagDygn(s, 'ved'), virkeTom = SIM.personVarde(s, 'virke', [p], 1, p);
+    SIM.arbetsTimme(s); const arbTom = s.arbBehov!.arb.ved;
+    const langtBort: SIM.Stock = { id: 89, x: c.x + 60.5, y: c.y + 60.5, ved: 6, grenar: 0 };
+    s.stockar = [...[1, 2, 3].map(i => ({ id: 90 + i, x: c.x + i + 0.5, y: c.y + 0.5, ved: 6, grenar: 0 })), langtBort];
+    const tre = SIM.stockLager(s), vagTre = SIM.paVagDygn(s, 'ved'), virkeTre = SIM.personVarde(s, 'virke', [p], 1, p);
+    SIM.arbetsTimme(s); const arbTre = s.arbBehov!.arb.ved;
+    const vedDygn = 18 / SIM.vedPerDygn(s);
+    s.stockar = []; s.projektSaknar = undefined;
+    // samma by i ett dygn (ett år i spelet), med och utan tio stammar liggande i byn: träden som fälls
+    const fallt = (medStammar: boolean) => {
+      const q = createState(3, START);
+      byggare(q); setAmount(q, 'yxa', 2); put(q, 'bar', 150);
+      kor(q, 6);
+      const m = SIM.bynsMitt(q);
+      if (medStammar) q.stockar = [...(q.stockar ?? []), ...Array.from({ length: 10 }, (_, i) => ({ id: 900 + i, x: m.x - 2.5 + (i % 5), y: m.y + 2.5 + Math.floor(i / 5), ved: 6, grenar: 5 }))];
+      const f0 = q.fallda ?? 0;
+      kor(q, 24);
+      return (q.fallda ?? 0) - f0;
+    };
+    const utan = fallt(false), med10 = fallt(true);
     // en by i fyra dygn (fyra år i spelet): stammarna som ligger i byn räknas varje timme
     const b = createState(3, START);
     byggare(b); setAmount(b, 'yxa', 2); put(b, 'bar', 150);
@@ -1637,7 +1657,11 @@ SCENARIER.liggande = {
       [`yxbäraren hugger stammen hen själv fällt före en närmare (${ax?.ref})`, ax?.act === 'hugga' && ax.ref === 96],
       [`virket klyvs ur den egna stammen (${virke?.act} ${virke?.ref})`, virke?.act === 'klyva' && virke.ref === 96],
       [`röjningen hugger den egna stammen före nästa fällning (${roj?.act} ${roj?.ref})`, roj?.act === 'hugga' && roj.ref === 96],
-      [`viljan att fälla sjunker med stammarna i byn (${v0.toFixed(2)} → ${v3.toFixed(2)})`, v0 === 1 && v3 < 0.6],
+      [`utan stammar är inget på väg (ved ${tom.ved}, virke ${tom.virke}, ${vagTom} dygn ved)`, tom.ved === 0 && tom.virke === 0 && vagTom === 0],
+      [`tre stammar i byn är 18 ved och 9 virke på väg, och veden syns i förrådsmålet som ${vagTre.toFixed(2)} dygn (stammen utanför byn räknas inte)`, tre.ved === 18 && tre.virke === 9 && Math.abs(vagTre - vedDygn) < 1e-9],
+      [`färre behövs till veden när stammarna ligger (${arbTom} → ${arbTre} arbetare)`, arbTre < arbTom],
+      [`virket i stammarna fyller bristen, så virkets eget värde sjunker (${virkeTom.toFixed(3)} → ${virkeTre.toFixed(3)})`, virkeTom > 0 && virkeTre < virkeTom],
+      [`med tio stammar liggande i byn fälls färre träd på ett dygn än utan (${med10} mot ${utan})`, med10 < utan],
       ['en fälld stam vet vem som fällde den', avSatt],
       [`stammar i byn: median ${med}, högst ${max} (${fallda} träd fällda på fyra dygn)`, med <= 3 && max <= 14],
     ];
