@@ -14,7 +14,7 @@ import { tystFaktor } from './styre';
 import { lognOmLedaren, oppnaSed } from './rost';
 import type { Sed } from './seder';
 import { vanaSumma } from './vanor';
-import { ACTS, Act } from './handlingar';
+import { ACTS, Act, vaken } from './handlingar';
 import { isLight } from './tid';
 import { vaderNu } from './vader';
 import { fargKrok } from './fargkrok';
@@ -409,7 +409,7 @@ function intryck(s: State, p: Person, om: Person | { id: number; name: string },
 // de som ser det som p gör: levande och vakna inom RYKTE.syn rutor (inte p), och den det gäller (offer)
 export function vittnen(s: State, p: Person, offer?: Person) {
   const syn = RYKTE.syn * (1 - RYKTE.synDimma * vaderNu(s).dimma);
-  return living(s).filter(q => q !== p && (q === offer || (q.task?.act !== 'sova' && Math.hypot(q.x - p.x, q.y - p.y) < syn)));
+  return living(s).filter(q => q !== p && (q === offer || (vaken(q) && Math.hypot(q.x - p.x, q.y - p.y) < syn)));
 }
 // p gjorde händelsen h mot offer (eller med saken sak): de som såg det får intrycket. Den det gällde har redan fått sin ändring
 // i relationen (utanOp), och en rival eller den med låg empati blir avundsjuk på en prestation. ganger = vikten gånger så mycket

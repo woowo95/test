@@ -14,6 +14,7 @@ import { gen, honom } from './ord';
 // `mata` (`mataVal`, `mataKlar`, `foderFor`) övar Djurskötsel. Scenarierna `tamdjur`, `valp`, `hund`, `vakthund`.
 import { ovaArbete } from './kunna';
 import { notis } from './notiser';
+import { vaken } from './handlingar';
 import { balans } from './balans';
 import { farorNu } from './kult';
 import { KOTTSLAG, isFood } from './saker';
@@ -303,7 +304,7 @@ export const vakthundar = (s: State) => tamdjurOf(s).filter(d => d.art === 'hund
 // platsen (x, y) är vaktad för ett rovdjur (steg 9.8.12, 15.1.166 och 15.1.168): någon vaken är inom R rutor, eller en vakthund
 // inom VAKTHUND.skrammer × R. Samma prov för vargflocken och björnen, för djuren och förrådet
 export function vaktat(s: State, x: number, y: number, R: number, folk: Person[]) {
-  return folk.some(q => q.task?.act !== 'sova' && Math.hypot(q.x - x, q.y - y) < R)
+  return folk.some(q => vaken(q) && Math.hypot(q.x - x, q.y - y) < R)
     || vakthundar(s).some(d => Math.hypot(d.x - x, d.y - y) < VAKTHUND.skrammer * R);
 }
 // en vakthund som hör faran (avst: avståndet från hunden till faran), och ägaren som hör den skälla, eller undefined

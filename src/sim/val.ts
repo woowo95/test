@@ -33,7 +33,7 @@ import { RESA, resaFonster, resaPlan, resaVal, samlaResa } from './resa';
 import { tornadoSkydd } from './tornado';
 import { brandHetta, brandUndan, brandVal, hjalpaVal, slackaSigVal } from './brand';
 import { foodDays, foodDaysAll } from './ekonomi';
-import { ACTS, WORK, redskapTal, usesTool } from './handlingar';
+import { ACTS, WORK, redskapTal, usesTool, vaken } from './handlingar';
 import { flyttaEldVal } from './eldflytt';
 import { arTand, tandStalle, eldFor, eldForst, eldXY, nagonGlod, eldarOf, emberOn, vidEld, type LetaSak, letaMest, letaSkal, letaVid, woodDays, brinnerNara } from './eld';
 import { ALDER, KROPP, REL, ageOf, count, enTill, enTillDar, familjOf, isSick, living, relKey, stat } from './folk';
@@ -1762,10 +1762,10 @@ function projektVal(v: Val, u: Uppgift, why: string) {
 // Vikten är lusten; det raden kräver prövas när den dras. En ny fritidssak är en ny rad med en vikt.
 // besöket hos en vän på natten (steg 16.1.141): den som vill umgås kan gå hem till en vän som är vaken i sitt eget hus, i rummet
 // där vännens bädd står, i stället för till elden. Vännen väljs som samtalet (valVikt) bland dem som är vakna hemma i ett annat
-// rum än ens eget. Vaken är den som gör något annat än att sova och vila i bädden (pausen vid elden räknas som vaken)
+// rum än ens eget. Vaken är den som inte sover (vaken i handlingar.ts, steg 16.3.125): den som vilar eller hälsar på är vaken
 export const vakenHemma = (s: State, q: Person) => {
   const t = q.task;
-  if (!t || t.phase !== 'do' || t.act === 'sova' || t.act === 'besok' || t.act === 'vila' && !t.paus || !iByn(s, q.x, q.y)) return undefined;
+  if (!t || t.phase !== 'do' || !vaken(q) || !iByn(s, q.x, q.y)) return undefined;
   const b = bedFor(s, q), r = b && roomAt(s, b.x, b.y);
   return r && roomAt(s, q.x, q.y) === r ? r : undefined;
 };

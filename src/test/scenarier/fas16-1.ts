@@ -1361,14 +1361,14 @@ SCENARIER.grannbesok = {
       // en vän i varje hus sitter vaken vid härden, eller sover i sin bädd, hela natten
       const vanner: SIM.Person[] = [];
       for (const p of vuxna(s).sort((a, b) => a.id - b.id)) if (rumAv(s, p) && !vanner.some(v => rumAv(s, v) === rumAv(s, p))) vanner.push(p);
-      const sitt = (t: SIM.State, q: SIM.Person) => { const b = SIM.bedFor(t, q)!; q.x = b.x; q.y = b.y; q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: vaken ? 'Sitter vaken vid härden' : 'Sover', paus: vaken ? true : undefined, dark: true, med: besok ? undefined : -1 }; }; // med -1: upptagen, ingen kan hälsa på
+      const sitt = (t: SIM.State, q: SIM.Person) => { const b = SIM.bedFor(t, q)!; q.x = b.x; q.y = b.y; q.task = { act: vaken ? 'vila' : 'sova', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: vaken ? 'Sitter vaken vid härden' : 'Sover', paus: vaken ? true : undefined, dark: true, med: besok ? undefined : -1 }; }; // med -1: upptagen, ingen kan hälsa på
       for (const q of vanner) sitt(s, q);
       const e = SIM.eldXY(s, s.fire);
       let vidElden = 0, slag = 0, hos = 0, gast: SIM.Person | undefined, ihop = false;
       kor(s, 7, t => {
         slag++;
         for (const p of SIM.living(t)) if (p.task?.phase === 'do' && p.task.act !== 'vakt' && !SIM.roomAt(t, p.x, p.y) && Math.hypot(p.x - e.x, p.y - e.y) < 8) vidElden++; // ute vid elden (inte i husen), utom vakterna
-        for (const q of vanner) if (!(q.task?.act === 'samtal' && q.task.med !== undefined) && (q.task?.act !== 'vila' || q.task.until < t.now + 10 * SIM.MIN)) sitt(t, q); // vännen sitter kvar (eller sover) hela natten
+        for (const q of vanner) if (!(q.task?.act === 'samtal' && q.task.med !== undefined) && (q.task?.act !== (vaken ? 'vila' : 'sova') || q.task.until < t.now + 10 * SIM.MIN)) sitt(t, q); // vännen sitter kvar (eller sover, steg 16.3.125: den som vilar är vaken) hela natten
         for (const p of SIM.living(t)) {
           const q = p.task?.act === 'besok' ? vanner.find(v => v.id === p.task!.ref) : undefined;
           if (q) { gast ??= p; hos++; if (p.task!.med === q.id && q.task?.med === p.id && q.task.act === 'samtal') ihop = true; }

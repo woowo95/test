@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122 och 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125 och 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -3149,5 +3149,78 @@ SCENARIER.tandrad = {
       delete PB[pk]; SIM.PABUD_LIST.splice(SIM.PABUD_LIST.indexOf(pk), 1);
       for (const f of SIM.PABUD_FRAGOR) { const i = f.tal.indexOf(pk); if (i >= 0) f.tal.splice(i, 1); }
     }
+  },
+};
+
+SCENARIER.vaken = {
+  text: 'Steg 16.3.125: om en person sover är fältet sover i ACTS (sova, badd och medvetslos), och vaken(p) i handlingar.ts frågas av alla som ser eller hör något. Den som ligger sjuk i bädden märker björnen, vargarna, rövarna och branden likadant som den som sover (ingen av dem), och den som vilar är vaken och märker dem alla',
+  kor: () => {
+    const LAGEN = ['vila', 'badd', 'sova', 'medvetslos'] as const;
+    type Lage = typeof LAGEN[number];
+    const ligg = (s: SIM.State, p: SIM.Person, act: Lage | 'sova', x: number, y: number) => { p.x = x; p.y = y; p.task = { act, phase: 'do', tx: x, ty: y, until: s.now + 30 * HOUR, carry: 0 } as SIM.Task; };
+    // alla andra sover, så att bara p kan se eller höra något; inga hundar som skäller
+    const ensam = (s: SIM.State) => { const p = vuxna(s)[0]!; for (const q of living(s)) if (q !== p) ligg(s, q, 'sova', q.x, q.y); s.tamdjur = (s.tamdjur ?? []).filter(d => d.art !== 'hund'); return p; };
+    const land = (s: SIM.State, x: number, y: number) => SIM.inMap(x, y) && SIM.getMap(s.seed).tiles[Math.floor(y) * SIM.W + Math.floor(x)] !== SIM.T.Vatten && !SIM.roomAt(s, x, y);
+    const nara = (s: SIM.State, x: number, y: number, d: number) => { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (land(s, nx, ny)) return { x: nx, y: ny }; } return undefined; };
+    // björnen: p står en och en halv ruta från den, ute; möter hen den?
+    const bjorn = (act: Lage) => {
+      const s = SIM.createState(6, START);
+      let t0: number | undefined;
+      for (let t = s.now; t < s.now + 60 * SIM.DAY && t0 === undefined; t += 20 * SIM.MIN) if (SIM.bjornarOf(s, t).some(d => d.art === 'bjorn')) t0 = t;
+      if (t0 === undefined) return undefined;
+      s.now = t0;
+      const p = ensam(s), b = SIM.bjornarOf(s).find(d => d.art === 'bjorn')!, at = nara(s, b.x, b.y, 1.5);
+      if (!at) return undefined;
+      ligg(s, p, act, at.x, at.y);
+      SIM.bjornSteg(s, 0);
+      return !!s.bjornMott?.ids.includes(p.id);
+    };
+    // vargarna: en flock fyra rutor bort på dagen; ser p den?
+    const varg = (act: Lage) => {
+      const s = SIM.createState(1, START); klockan(s, 12);
+      const p = ensam(s), at = nara(s, p.x, p.y, 4);
+      if (!at) return undefined;
+      ligg(s, p, act, p.x, p.y);
+      const id = s.vargNr = (s.vargNr ?? 0) + 1;
+      (s.vargar ??= []).push({ id, vargar: [10_000_000 + id * 8, 10_000_001 + id * 8], x: at.x, y: at.y, mx: at.x, my: at.y, gar: s.now + 48 * HOUR, hunger: 0.2, gor: 'stryker' });
+      SIM.vargSteg(s, 1);
+      return !!p.larm?.varg;
+    };
+    // rövarna: gänget två rutor bort på dagen, tio minuter; ser p det?
+    const rovare = (act: Lage) => {
+      const s = SIM.createState(6, START); klockan(s, 12);
+      SIM.rovarnaKommer(s, 3);
+      const p = ensam(s), r = SIM.rovarna(s, s.rovare!)[0];
+      const at = r && nara(s, r.x, r.y, 2);
+      if (!at) return undefined;
+      for (let i = 0; i < 60 && !p.larm?.rovare; i++) { ligg(s, p, act, at.x, at.y); SIM.rovarSteg(s, 10); s.now += 10 * SIM.SEC; }
+      return !!p.larm?.rovare;
+    };
+    // branden: en brand tänds tre rutor bort på dagen; ser p den?
+    const brand = (act: Lage) => {
+      const s = SIM.createState(1, START); klockan(s, 12);
+      const p = ensam(s);
+      for (let r = 3; r < 15; r++) for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8, x = Math.floor(p.x + Math.cos(a) * r), y = Math.floor(p.y + Math.sin(a) * r);
+        if (!SIM.inMap(x, y) || !SIM.tandTest(s, x, y).ok) continue;
+        const at = nara(s, x + 0.5, y + 0.5, 3);
+        if (!at) return undefined;
+        ligg(s, p, act, at.x, at.y);
+        SIM.brandSteg(s, 1);
+        return !!SIM.larmNu(s, p, 'brand');
+      }
+      return undefined;
+    };
+    const FAROR = { björnen: bjorn, vargarna: varg, rövarna: rovare, branden: brand } as const;
+    const ut = Object.fromEntries(LAGEN.map(l => [l, Object.fromEntries(Object.entries(FAROR).map(([n, f]) => [n, f(l)]))])) as Record<Lage, Record<keyof typeof FAROR, boolean | undefined>>;
+    const rad = (l: Lage) => Object.entries(ut[l]).map(([n, v]) => `${n} ${v === undefined ? 'gick inte att ställa upp' : v ? 'ja' : 'nej'}`).join(', ');
+    const alla = (l: Lage, v: boolean) => Object.values(ut[l]).every(x => x === v);
+    return [
+      ['fältet sover står på sova, badd och medvetslos och inte på vila eller besök', !!SIM.ACTS.sova.sover && !!SIM.ACTS.badd.sover && !!SIM.ACTS.medvetslos.sover && !SIM.ACTS.vila.sover && !SIM.ACTS.besok.sover],
+      [`den som vilar märker dem alla (${rad('vila')})`, alla('vila', true)],
+      [`den som ligger sjuk i bädden märker dem likadant som den som sover: ingen (${rad('badd')})`, alla('badd', false)],
+      [`den som sover märker ingen (${rad('sova')})`, alla('sova', false)],
+      [`den som ligger medvetslös märker ingen (${rad('medvetslos')})`, alla('medvetslos', false)],
+    ] as [string, boolean][];
   },
 };

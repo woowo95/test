@@ -29,7 +29,7 @@ import { tamDor, tamdjurOf } from './tamdjur';
 import { bjornarOf, djurOf, dodaDjur, faglarOf, flockdjurOf } from './djur';
 import { isLight } from './tid';
 import { H, HOUR, MIN, SEC, Person, State, T, W, inMap } from './typer';
-import { larmAvbryter } from './handlingar';
+import { larmAvbryter, vaken } from './handlingar';
 import { tecken } from './religion';
 
 // Tornadon (steg 3.8.4, "Motgångarna i spelet" i designdokumentet): den enda stormen. En av motgångarna i registret
@@ -493,7 +493,7 @@ function karnan(s: State, t: Tornado, rutor: number[]) {
 // de som är vakna och ser tornadon ropar (som vid vargen)
 function ser(s: State, t: Tornado) {
   const pos = tornadoPos(t, t.u), sikt = TORNADO.sikt * (isLight(s.now) ? 1 : TORNADO.siktNatt);
-  const ser = living(s).filter(p => p.task?.act !== 'sova' && p.task?.act !== 'badd' && !larmNu(s, p, 'tornado') && Math.hypot(p.x - pos.x, p.y - pos.y) <= sikt);
+  const ser = living(s).filter(p => vaken(p) && !larmNu(s, p, 'tornado') && Math.hypot(p.x - pos.x, p.y - pos.y) <= sikt);
   if (!ser.length) return;
   if (!living(s).some(p => !!larmNu(s, p, 'tornado'))) count(s, 'tornado sedd');
   larma(s, 'tornado', 1, ser);

@@ -5,7 +5,7 @@ import { ALDER, ageOf, count, enTillDar, living, log } from './folk';
 import { motgangNu, motgangTal } from './motgang';
 import { bitsOf, roofed, touch } from './byggnad';
 import { avbryt, flodUndan, stacksOf, tidy } from './lager';
-import { larmAvbryter } from './handlingar';
+import { larmAvbryter, vaken } from './handlingar';
 import { forvarAt } from './stationer';
 import { isFood, viktOf } from './saker';
 import { iVattnetNu, narmasteLand, vattenNu } from './sjo';
@@ -117,7 +117,7 @@ const barUndan = (t: Task) => t.skal === 'flod';
 function serFloden(s: State) {
   if (!flodUndan(s)) return;
   for (const p of living(s)) {
-    if (!p.task || p.task.act === 'sova' || p.task.act === 'badd' || p.task.act === 'bara' || ageOf(p, s.now) < ALDER.vuxen || !larmAvbryter(p.task.act, 'brand')) continue;
+    if (!p.task || !vaken(p) || p.task.act === 'bara' || ageOf(p, s.now) < ALDER.vuxen || !larmAvbryter(p.task.act, 'brand')) continue;
     if (!enTillDar(s, 'bara', p, barUndan)) continue;
     avbryt(s, p); p.task = undefined; count(s, 'flod avbryter');
   }
@@ -178,7 +178,7 @@ export function flodRop(s: State, fore: Uint8Array, niva: number, efter: Uint8Ar
   for (let i = 0; i < efter.length; i++) if (efter[i] === T.Vatten && fore[i] !== T.Vatten) nya.push(i);
   const r = FLOD.husNara, hus = nya.some(i => { const x = i % W, y = Math.floor(i / W); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (roofed(s, x + dx, y + dy)) return true; return false; });
   if (!hus) return;
-  const ser = living(s).filter(p => p.ute === undefined && p.task?.act !== 'sova' && p.task?.act !== 'badd' && !larmNu(s, p, 'flod') && nya.some(i => Math.hypot(i % W + 0.5 - p.x, Math.floor(i / W) + 0.5 - p.y) <= FLOD.ser));
+  const ser = living(s).filter(p => p.ute === undefined && vaken(p) && !larmNu(s, p, 'flod') && nya.some(i => Math.hypot(i % W + 0.5 - p.x, Math.floor(i / W) + 0.5 - p.y) <= FLOD.ser));
   if (!ser.length) return;
   larma(s, 'flod', niva, ser);
   count(s, 'flod larm');

@@ -29,6 +29,7 @@ import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
 import { notis } from './notiser';
+import { vaken } from './handlingar';
 import { handelse, larma, larmNu } from './rykten';
 import { chansPer, clamp, rnd } from './slump';
 import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
@@ -80,7 +81,6 @@ export const BJORNJAKT = balans('bjornjakt', {
   gar: 0.2, // björnen märker jägarna och går undan innan de hinner fram med den här chansen
 });
 
-const vaken = (p: Person) => p.task?.act !== 'sova';
 const harSpjut = (s: State, p: Person) => VAPEN[personKampe(s, p, 0, 0, 0, 0).vapen].slag === 'stick';
 
 // varje slag (steg.ts): den som är vaken, ute och kommer nära björnen möter den
@@ -98,7 +98,7 @@ export function bjornSteg(s: State, dt = 0) {
     s.bjornHundT = s.now;
     const h = hundSkaller(s, d => Math.hypot(d.x - b.x, d.y - b.y));
     if (h && utanforByn(s, b.x, b.y) <= BJORNMOTE.larmNara) {
-      if (h.p.task?.act === 'sova') { avbryt(s, h.p); h.p.task = undefined; }
+      if (!vaken(h.p)) { avbryt(s, h.p); h.p.task = undefined; }
       if (!larmNu(s, h.p, 'bjorn')) { larma(s, 'bjorn', 1 + ungar.length, [h.p]); count(s, 'bjornHundLarm'); }
     }
   }

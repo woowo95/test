@@ -1,5 +1,5 @@
 {
-  "summa": 1216,
+  "summa": 1190,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -58,7 +58,6 @@
       "flyBin": 1
     },
     "src/sim/bjorn.ts": {
-      "sova": 2,
       "bjorn": 4,
       "strid": 3,
       "gris": 1,
@@ -75,8 +74,6 @@
     "src/sim/brand.ts": {
       "oppning": 1,
       "bar": 3,
-      "sova": 1,
-      "badd": 1,
       "hjalpaBrinnande": 1,
       "vatten": 1,
       "slacka": 1
@@ -233,8 +230,6 @@
     },
     "src/sim/flod.ts": {
       "flod": 2,
-      "sova": 2,
-      "badd": 2,
       "bara": 1,
       "jord": 2,
       "lera": 2
@@ -613,7 +608,6 @@
       "skuld": 2
     },
     "src/sim/rovare.ts": {
-      "sova": 3,
       "rovare": 7,
       "fackla": 1,
       "vakt": 6,
@@ -650,7 +644,6 @@
       "sova": 1
     },
     "src/sim/rykten.ts": {
-      "sova": 1,
       "leka": 1,
       "arbete": 1,
       "halsband": 1,
@@ -706,8 +699,6 @@
     },
     "src/sim/sport.ts": {
       "sport": 2,
-      "sova": 1,
-      "badd": 1,
       "titta": 1
     },
     "src/sim/stada.ts": {
@@ -797,8 +788,7 @@
       "val": 2
     },
     "src/sim/tamdjur.ts": {
-      "hund": 5,
-      "sova": 1
+      "hund": 5
     },
     "src/sim/tatuering.ts": {
       "tatuera": 1
@@ -817,9 +807,7 @@
     },
     "src/sim/tornado.ts": {
       "oppning": 2,
-      "jord": 1,
-      "sova": 1,
-      "badd": 1
+      "jord": 1
     },
     "src/sim/torst.ts": {
       "smalta": 3,
@@ -914,7 +902,7 @@
       "hantverk": 1,
       "station": 4,
       "sang": 3,
-      "vila": 7,
+      "vila": 6,
       "bord": 2,
       "kol": 3,
       "strand": 2,
@@ -944,8 +932,6 @@
       "rep": 1,
       "klyva": 3,
       "korg": 3,
-      "sova": 1,
-      "besok": 1,
       "blad": 1,
       "bok": 1,
       "strid": 1
@@ -955,7 +941,6 @@
       "mat": 1
     },
     "src/sim/varg.ts": {
-      "sova": 6,
       "vakt": 3,
       "rovare": 4,
       "vargjakt": 4,

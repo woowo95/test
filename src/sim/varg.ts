@@ -17,7 +17,7 @@ import { FLOCKARTER, dodaDjur, dragOf, djurOf, flockGrupper, flockOf, grupperOf,
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
-import { Act, larmAvbryter } from './handlingar';
+import { Act, larmAvbryter, vaken } from './handlingar';
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
@@ -155,7 +155,6 @@ function narmasteEld(s: State, f: Vargflock) {
   for (const e of eldarOf(s)) if (e.lit) { const p = eldXY(s, e), m = { x: p.x + 0.5, y: p.y + 0.5 }, d = avst(f, m); if (d < bd) { bd = d; b = m; } }
   return b;
 }
-const vaken = (p: Person) => p.task?.act !== 'sova';
 // flockens mod: vargarnas medelmod (0–1) gånger storleken
 function flockMod(f: Vargflock) {
   let m = 0;
@@ -284,7 +283,7 @@ function ses(s: State, f: Vargflock, folk: Person[]) {
   const natt = isLight(s.now) ? 1 : VARG.nattSer, dimma = 1 - VARG.dimmaSer * vaderNu(s).dimma;
   const ser = (q: Person) => vaken(q) && avst(q, f) < (q.task?.act === 'vakt' ? VARG.vaktSer : VARG.folkSer) * natt * dimma;
   const hund = folk.some(q => q.task?.act === 'vakt' && ser(q)) ? undefined : hundSkaller(s, d => avst(d, f)); // vakthunden hör flocken före vakten (steg 9.8.11)
-  if (hund && hund.p.task?.act === 'sova') { avbryt(s, hund.p); hund.p.task = undefined; }
+  if (hund && !vaken(hund.p)) { avbryt(s, hund.p); hund.p.task = undefined; }
   const vakt = folk.find(q => q.task?.act === 'vakt' && ser(q)) ?? hund?.p, p = vakt ?? folk.find(ser);
   if (!p) return;
   // den som ser flocken och redan vet förnyar larmet tyst; den första som inte vet ropar (steg B.59)
@@ -297,7 +296,7 @@ function ses(s: State, f: Vargflock, folk: Person[]) {
   // vakten väcker de vuxna som sover när flocken är nära byn
   if (vakt && utanforByn(s, f.x, f.y) < VARG.vack) {
     let n = 0;
-    for (const q of folk) if (q.task?.act === 'sova' && ageOf(q, s.now) >= ALDER.vaktFran && !(skyddas(s, q) && iHus(s, q))) { avbryt(s, q); q.task = undefined; horLarm(q, { t: s.now, vad: 'varg', storlek: f.vargar.length, led: 0 }); n++; }
+    for (const q of folk) if (!vaken(q) && ageOf(q, s.now) >= ALDER.vaktFran && !(skyddas(s, q) && iHus(s, q))) { avbryt(s, q); q.task = undefined; horLarm(q, { t: s.now, vad: 'varg', storlek: f.vargar.length, led: 0 }); n++; }
     if (n) { count(s, 'vargVackt', n); log(s, hund ? `${gen(vakt.name)} hund skällde och väckte byn: vargar nära.` : `${vakt.name} höll vakt och väckte byn: vargar nära.`, 'world', [vakt.id]); }
   }
   soker(s, [p, ...hort]);
@@ -366,7 +365,7 @@ export function vargSkydd(s: State, p: Person): Skydd | undefined {
 // vid elden nära de vuxna (mot vargarna och rövarna). Mot rövarna jämförs faran på själva platsen, huset mot elden, där huset
 // dämpar faran (hotKrok.plats, steg 15.1.58)
 export function gomSig(s: State, p: Person, vad: string, hot: 'rovare' | 'varg', dur: number): Skydd | undefined {
-  if (p.task?.act === 'sova' && iHus(s, p)) return;
+  if (!vaken(p) && iHus(s, p)) return;
   // i huset om det är varmare där än vid elden, som sovplatsen (val.ts, plats sang): ett kallt hus skyddar inte mot kylan
   const plats = husPlats(s, p), c = coldOf(temperature(s)), rum = plats && roomAt(s, plats.x, plats.y);
   const eld = gomdVidElden(s, p), hus = plats && (!rum || c === 0 || varmareInne(s, rum, c)) && (hot !== 'rovare' || hotKrok.plats(s, p, plats.x, plats.y) <= hotKrok.plats(s, p, eld.x, eld.y)) ? plats : undefined;
@@ -375,7 +374,7 @@ export function gomSig(s: State, p: Person, vad: string, hot: 'rovare' | 'varg',
 // den som hör ropet avbryter det hen gör och söker skydd (inte den som slåss, vårdar, bärs eller håller vakt)
 export function soker(s: State, folk: Person[]) {
   for (const q of folk) {
-    if (!q.task || !larmAvbryter(q.task.act, 'varg') || q.task.act === 'sova' && iHus(s, q) || !vargLarm(s, q)) continue; // den som sover i ett hus sover vidare
+    if (!q.task || !larmAvbryter(q.task.act, 'varg') || !vaken(q) && iHus(s, q) || !vargLarm(s, q)) continue; // den som sover i ett hus sover vidare
     avbryt(s, q); q.task = undefined; count(s, 'vargSkydd');
   }
 }
@@ -533,7 +532,7 @@ function borjaVanta(s: State, f: Vargflock, o: Bit, folk: Person[]) {
   count(s, 'vargVantar');
   const r = vantarVid(s, f), inne = folk.filter(q => r && roomAt(s, q.x, q.y) === r);
   // de som är vakna i huset slutar med det de gör och håller sig gömda
-  for (const q of inne) if (q.task && larmAvbryter(q.task.act, 'varg') && q.task.act !== 'sova') { avbryt(s, q); q.task = undefined; }
+  for (const q of inne) if (q.task && larmAvbryter(q.task.act, 'varg') && vaken(q)) { avbryt(s, q); q.task = undefined; }
   log(s, `${f.vargar.length > 1 ? 'Vargarna' : 'Vargen'} väntar utanför dörren${inne.length ? `, och ${och(inne.map(q => q.name))} är instängd${inne.length > 1 ? 'a' : ''}` : ''}.`, 'world', inne.map(q => q.id));
 }
 // de vuxna i huset som vågar gå ut och möta flocken: de vars roll vid larmet är kämpe (rollVid, som vargSkydd; steg 12.1.82)

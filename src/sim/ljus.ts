@@ -14,7 +14,7 @@ import { gruppOf } from './saker';
 import { BRAND, brandLjus } from './brand';
 import { eldXY, eldarOf, fireHeat, nagonEld, emberOn } from './eld';
 import { roomAt } from './byggnad';
-import { ACTS } from './handlingar';
+import { ACTS, vaken } from './handlingar';
 import { lightLevel } from './tid';
 import { DAY, HOUR, Person, State, TalgLjus, Task, Uppsatt, W } from './typer';
 import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
@@ -213,7 +213,6 @@ function brinnUppsatt(s: State, u: Uppsatt) {
   s.uppsatta = (s.uppsatta ?? []).filter(x => x !== u); facklaBrann(s);
   return true;
 }
-const vaken = (q: Person) => !(q.task && ACTS[q.task.act]?.vila);
 function uppsattaTimme(s: State, h: number) {
   const m = s.morkPlats, avta = UPPSATT.avta ** h; // avtar per timme sedan sist
   if (m) for (const k in m) { m[k] *= avta; if (m[k] < 0.05) delete m[k]; }

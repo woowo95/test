@@ -37,7 +37,7 @@ import { allaBarn, drabbadHus, upplev } from './uppvaxt';
 import { VAG, isSoil } from './vag';
 import { VADER, blixtNu, snoPaMarken, torrTim, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { larmAvbryter } from './handlingar';
+import { larmAvbryter, vaken } from './handlingar';
 import { tecken } from './religion';
 import { paSig } from './utrustning';
 import { notis } from './notiser';
@@ -536,7 +536,7 @@ function narmast(b: Brand, x: number, y: number, utom?: (i: number) => boolean) 
 // de som är vakna och ser elden ropar (som vid vargen och tornadon)
 function ser(s: State, b: Brand) {
   const sikt = BRAND.sikt * (isLight(s.now) ? 1 : BRAND.siktNatt);
-  const ser = living(s).filter(p => p.task?.act !== 'sova' && p.task?.act !== 'badd' && !larmNu(s, p, 'brand') && narmast(b, p.x, p.y).d <= sikt);
+  const ser = living(s).filter(p => vaken(p) && !larmNu(s, p, 'brand') && narmast(b, p.x, p.y).d <= sikt);
   if (!ser.length) return;
   if (!living(s).some(p => !!larmNu(s, p, 'brand'))) count(s, 'brand sedd');
   larma(s, 'brand', 1, ser);

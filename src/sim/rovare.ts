@@ -22,7 +22,7 @@ import { vattenNu } from './sjo';
 import { avst, clamp, hash3, rnd } from './slump';
 import { MITTKROPP, STRID, VAPEN, stridsvarde, stridsvardeAv, type Vapen, efterKampen, harSlagits, type Kampe } from './strid';
 import { isLight, lightLevel } from './tid';
-import { larmAvbryter } from './handlingar';
+import { larmAvbryter, vaken } from './handlingar';
 import { lagGaller } from './lagar';
 import { ledareOf } from './styre';
 import { MISS, missnojeMotgang } from './rost';
@@ -152,7 +152,6 @@ export interface Rovarflock { chans?: number; /* chansen att vinna som världen 
 
 // för mätningen av striderna (npm run strid, steg B.56): varje gäng som kommer (läses aldrig av spelet)
 export const rovarProv: { kom?: (f: Rovarflock, s: State) => void } = {};
-const vaken = (p: Person) => p.task?.act !== 'sova';
 const mellan = (s: State, [a, b]: readonly number[]) => a + rnd(s, 'rovare') * (b - a);
 
 // (steg 8.7.14) skyddet efter ett anfall avtar med tiden i stället för en fast vila
@@ -397,7 +396,7 @@ function seSteg(s: State, f: Rovarflock, folk: Person[], dtSec: number) {
     if (!alive(q) || harLarm(s, q, f)) continue;
     const viaHund = hund?.p === q;
     if (!ser(q) && !viaHund) continue;
-    if (viaHund && q.task?.act === 'sova') { avbryt(s, q); q.task = undefined; }
+    if (viaHund && !vaken(q)) { avbryt(s, q); q.task = undefined; }
     if (f.sedd === undefined) { // den första som ser dem gissar hur många de är (sämre på långt håll)
       const n = f.folk.length, fel = ROVARE.gissFel * Math.min(1, narmast(s, f, q) / Math.max(1, synhall(s, f, q))) * (rnd(s, 'rovare') * 2 - 1);
       f.sedd = s.now; f.gissning = Math.max(1, Math.round(n * (1 + fel))); f.sx = f.x; f.sy = f.y; // där flocken sågs (steg 9.2.122)
@@ -427,7 +426,7 @@ function hors(s: State, fran: Person, r: number) {
     count(s, 'larm_hort'); n++;
     if (vuxenKan(s, o)) nyttILarmet(s); // de egna blev fler: rollerna väljs om (steg B.60)
     if (!o.task) continue;
-    if (o.task.act === 'sova') { if (vuxenKan(s, o)) { avbryt(s, o); o.task = undefined; count(s, 'rovarVackt'); } continue; }
+    if (!vaken(o)) { if (vuxenKan(s, o)) { avbryt(s, o); o.task = undefined; count(s, 'rovarVackt'); } continue; }
     if (o.task.act === 'vakt' || larmAvbryter(o.task.act, 'varg')) { avbryt(s, o); o.task = undefined; }
   }
   return n;

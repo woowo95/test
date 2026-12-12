@@ -36,7 +36,7 @@ import { ledig } from './stationer';
 import { groundOf } from './mark';
 import { FOREST } from './vag';
 import { HALSA, kanGa, kroppLust } from './halsa';
-import { ACTS, isWork } from './handlingar';
+import { ACTS, isWork, vaken } from './handlingar';
 import { duty } from './seder';
 import { raddFor } from './radsla';
 import { kartStridAv, kartStridBorja } from './kartstrid';
@@ -268,7 +268,7 @@ export function sportListaVal(s: State, p: Person) {
 function horRopet(s: State, p: Person, q: Person) {
   const a = ageOf(q, s.now), t = q.task;
   return paKartan(q) && !q.gast && a >= ALDER.vuxen && Math.hypot(q.x - p.x, q.y - p.y) <= SPORT.nara && kanGa(q)
-    && !(t && (t.act === 'sport' || t.act === 'sova' || t.act === 'badd' || ACTS[t.act]?.fortsatter?.length)) && !kartStridAv(s, q) && !raddFor(s, q, 'sport') && !s.kvarlevor?.some(k => k.bars === q.id);
+    && vaken(q) && !(t && (t.act === 'sport' || ACTS[t.act]?.fortsatter?.length)) && !kartStridAv(s, q) && !raddFor(s, q, 'sport') && !s.kvarlevor?.some(k => k.bars === q.id);
 }
 // chansen att q vill vara med när p samlar: överskottet, kroppen (också skadan och sjukdomen, steg 12.1.46), tycket om p och, för den som arbetar, pliktkänslan
 const foljChans = (s: State, p: Person, q: Person) => SPORT.folj * overskott(foodDays(s), woodDays(s), SPORT.mat, SPORT.ved) * (stat(q, 'styrka', s.now) + stat(q, 'smidighet', s.now)) / 20 * kroppLust(q, s.now)
