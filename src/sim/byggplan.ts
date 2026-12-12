@@ -67,7 +67,6 @@ export const PLAN = balans('byggplan', {
   vagSaknas: 1, // det virke en väg behöver som inte ligger i förrådet kostar så här många gånger sitt grundvärde till (steg 16.3.25)
   vagBatch: 8, // så många rutor väg åt gången
   forbVag: 0.35, forbBrygga: 0.4, // hur mycket vägen och bryggan är värda
-  stenBrand: 3, // stenväggen (steg 10.10.7) är så här mycket mer värd när alla byns väggar brunnit (en del av det när en del brunnit)
   forbStenVagg: 0.3, // en timmervägg som byts till sten är så här mycket värd per ruta
   klinVarme: 12, // klinade väggar (steg 16.3.12): värdet per person som sover i rummet och per steg rummet håller värmen bättre
   bryggaRutor: 4, bryggaFolk: 10, // en brygga (så här många rutor) för varje så här många invånare
@@ -108,6 +107,13 @@ export const PLAN = balans('byggplan', {
   rivArbete: 0.25, // att riva tar så stor del av arbetet det tog att bygga
   bytFlytt: 0.5, // en station som inte får stå kvar när huset byter funktion kostar så stor del av vad den kostar att göra (den bärs eller plockas isär)
   forbRiv: 0.3, // hur mycket rivningen är värd när materialet som kommer tillbaka är värt dubbelt så mycket som rivningen kostar (0 till 1)
+});
+// väggens material (steg 16.3.83): poängen för varje vägg byn kan bygga, mätt mot den kallaste och mest slitna av dem (vaggPoang)
+export const VAGGPOANG = balans('vaggpoang', {
+  grund: 1, // värmen (isoleringen över den kallaste väggens) plus hållbarheten (den andel av slitaget som sparas) väger så här mycket
+  sed: 1, // seden Förutseende väger hållbarheten så här mycket mer (Dagens behov så här mycket mindre)
+  brand: 4, // en vägg som inte brinner är värd så här mycket per vägg som brunnit per dygn (år i spelet) sedan byn grundades
+  frakt: 0.15, // varje byggsten i väggen drar av så här mycket per steg frakt (stenens vikt gånger avståndet till berget delat med lasset)
 });
 
 // ---------- planering: byn bestämmer vad som byggs ----------
@@ -248,17 +254,30 @@ export function onskadPlats(s: State, b: ByggBehov) {
 }
 export const rikOf = (s: State, ag: number) => { if (!byId(s, ag)) return false; const f = formogenheter(s).egen, v = f.get(ag) ?? 0, alla = [...f.values()].sort((x, y) => x - y); return alla.length > 1 && v >= alla[Math.floor(alla.length * PLAN.rikKvartil)] * PLAN.rikGang; };
 
-// väggens material (steg 10.10.7): timmer eller sten, efter värdet mot kostnaden per tid väggen håller. Hur långt fram byn ser
-// beror på seden Förutseende (Dagens behov ser bara kostnaden nu); stenen är mer värd ju fler av byns väggar som brunnit, och
-// frakten av stenarna räknas i kostnaden. Utan berg inom räckhåll eller något att köra stenen på blir det timmer
-export function vaggVal(s: State): string {
-  if (!kanTek(s, 'byggsten') || stenFrakt(s) === Infinity) return 'timmer';
-  const fram = clamp(0.5 + 0.5 * (s.seder?.v?.forsiktighet ?? 0), 0, 1);
-  const brann = Math.min(1, (s.stat?.['brand vagg'] ?? 0) / Math.max(1, bitsOf(s).filter(b => b.k === 'vagg').length));
-  const sc = (m: string) => (MATERIAL[m].brinner ? 1 : 1 + PLAN.stenBrand * brann) * (1 + (MATERIAL.timmer.slit / MATERIAL[m].slit - 1) * fram) / vaggKostnad(s, m);
-  return ['timmer', 'stenfot', 'sten'].reduce((a, m) => sc(m) > sc(a) ? m : a); // stenfoten (steg 16.3.16) är ett tredje val
+// väggens material (steg 10.10.7, 16.3.16 och 16.3.83): en poäng för varje vägg i MATERIAL som byn kan bygga, och den högsta
+// väljs. Poängen är en grund för värmen och hållbarheten, plus seden Förutseende (som väger hållbarheten), plus väggarna som
+// brunnit per dygn sedan byn grundades (för en vägg som inte brinner), minus frakten av byggstenarna i väggen. Allt mäts mot den
+// kallaste, mest slitna och mest brännbara väggen byn kan bygga, så den får 0 och en annan vägg väljs när dess poäng är över noll.
+// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten
+const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // väggen och foten
+const vaggarByn = (s: State) => {
+  const alla = Object.keys(MATERIAL).filter(m => MATERIAL[m].k === 'vagg' && !MATERIAL[m].gammal);
+  const kan = alla.filter(m => { const M = MATERIAL[m]; return (!M.tek || kanTek(s, M.tek)) && (!vaggStenar(M) || stenFrakt(s) < Infinity); });
+  return kan.length ? kan : alla.slice(0, 1);
+};
+export function vaggPoang(s: State, m: string, valbara = vaggarByn(s)): number {
+  const Ms = valbara.map(v => MATERIAL[v]), M = MATERIAL[m];
+  const isolMin = Math.min(...Ms.map(v => v.isol ?? 0)), slitMax = Math.max(...Ms.map(v => v.slit)), brinnerMax = Math.max(...Ms.map(v => v.brinner ?? 0));
+  const varme = (M.isol ?? 0) - isolMin, hall = 1 - M.slit / slitMax, eldfast = brinnerMax ? 1 - (M.brinner ?? 0) / brinnerMax : 0;
+  const brannPerDygn = (s.stat?.['brand vagg'] ?? 0) / Math.max(1, (s.now - s.founded) / DAY), sten = vaggStenar(M);
+  return VAGGPOANG.grund * (varme + hall) + VAGGPOANG.sed * (s.seder?.v?.forsiktighet ?? 0) * hall + VAGGPOANG.brand * brannPerDygn * eldfast
+    - (sten ? VAGGPOANG.frakt * sten * stenFrakt(s) : 0);
 }
-const vaggKostnad = (s: State, m: string) => { const M = MATERIAL[m], f = M.fot; return ritningKostnad([{ x: 0, y: 0, m }]) + (M.item === 'byggsten' ? M.n * stenFraktKostnad(s) : 0) + (f ? f.n * (grundvarde(f.item) + stenFraktKostnad(s)) + f.min / 60 * ARBETE : 0); };
+export function vaggVal(s: State): string {
+  const valbara = vaggarByn(s);
+  return valbara.reduce((a, m) => vaggPoang(s, m, valbara) > vaggPoang(s, a, valbara) ? m : a);
+}
+const vaggKostnad = (s: State, m: string) => { const M = MATERIAL[m], f = M.fot, sten = vaggStenar(M); return ritningKostnad([{ x: 0, y: 0, m }]) + (sten ? sten * stenFraktKostnad(s) : 0) + (f ? f.n * grundvarde(f.item) + f.min / 60 * ARBETE : 0); };
 // husets väggar: trons hus efter planen (steg 10.3.21), annars byns val
 export const vaggFor = (s: State, h?: { tro?: number }) => { const tr = h?.tro !== undefined ? troOf(s, h.tro) : undefined; return (tr && planDel(s, tr, 'vagg')) || vaggVal(s); };
 VAGGVAL.f = vaggFor;

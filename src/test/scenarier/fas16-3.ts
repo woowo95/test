@@ -623,6 +623,36 @@ SCENARIER.stenfot = {
   },
 };
 
+SCENARIER.vaggpoang = {
+  text: 'Steg 16.3.83: väggens material väljs med en poäng: värmen och hållbarheten, plus seden Förutseende och väggarna som brunnit per dygn sedan byn grundades, minus frakten av stenarna. Av två väggar som kostar lika väljs den varmare, och en by där många väggar brunnit per dygn väljer sten; lika många brända väggar under mycket längre tid ger inte sten',
+  kor: () => {
+    const { MATERIAL, living, DAY } = SIM;
+    const by = () => {
+      const s = SIM.createState(3, START); klockan(s, 8);
+      for (const p of living(s)) Object.assign((p.tek ??= {}), { timmervagg: 1, byggsten: 1 });
+      s.seder = { ...(s.seder ?? {}), v: { ...(s.seder?.v ?? {}), forsiktighet: 1 } } as typeof s.seder;
+      const m = SIM.bynsMitt(s), k = SIM.newTing(s, 'kalke', 1, SIM.BYN); k.x = Math.floor(m.x); k.y = Math.floor(m.y);
+      return s;
+    };
+    // två väggar som är lika i allt (samma material, arbete och frakt) utom värmen
+    const s = by(), frakt = SIM.stenFrakt(s), utan = SIM.vaggVal(s);
+    MATERIAL.provKall = { ...MATERIAL.stenfot, isol: MATERIAL.stenfot.isol };
+    MATERIAL.provVarm = { ...MATERIAL.stenfot, isol: (MATERIAL.stenfot.isol ?? 0) + 0.1 };
+    let val = '', kall = 0, varm = 0;
+    try { val = SIM.vaggVal(s); kall = SIM.vaggPoang(s, 'provKall'); varm = SIM.vaggPoang(s, 'provVarm'); }
+    finally { delete MATERIAL.provKall; delete MATERIAL.provVarm; }
+    // bränderna: 10 väggar som brunnit på 5 dygn, och lika många på 200 dygn (år i spelet)
+    const brand = (dygn: number) => { const b = by(); (b.stat ??= {})['brand vagg'] = 10; b.founded = b.now - dygn * DAY; return SIM.vaggVal(b); };
+    const manga = brand(5), sallan = brand(200);
+    return [
+      [`utan bränder och med stenfrakt ${frakt.toFixed(1)} väljer den förutseende byn ${utan}, ingen stenvägg`, utan !== 'sten'],
+      [`av två väggar som kostar lika väljs den varmare (${val}; poäng ${varm.toFixed(2)} mot ${kall.toFixed(2)})`, val === 'provVarm' && varm > kall],
+      [`10 brända väggar på 5 dygn: byn väljer sten (${manga})`, manga === 'sten'],
+      [`10 brända väggar på 200 dygn: byn väljer inte sten (${sallan})`, sallan !== 'sten'],
+    ];
+  },
+};
+
 SCENARIER.malarfarg = {
   text: 'Steg 16.3.17: målarfärgen. En vuxen som kan Färgning blandar vid örtköket ett färgbads växter och 1 talg till 4 delar målarfärg i en mellanstor lerkruka, på 3 minuter, i den färg byn tycker bäst om bland dem växterna räcker till. I en by som tycker mest om blått, med 2 rölleka, 2 vejde och 1 talg, blir krukan blå och röllekan ligger kvar; utan en ledig mellanstor kruka blir inget gjort',
   kor: () => {
