@@ -1,5 +1,5 @@
 {
-  "summa": 1186,
+  "summa": 1178,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -59,10 +59,9 @@
     },
     "src/sim/bjorn.ts": {
       "bjorn": 4,
-      "strid": 3,
+      "strid": 2,
       "gris": 1,
-      "vargjakt": 1,
-      "bjornjakt": 2,
+      "bjornjakt": 1,
       "doda": 2,
       "rovare": 1,
       "jakt": 1
@@ -610,15 +609,15 @@
     "src/sim/rovare.ts": {
       "rovare": 7,
       "fackla": 1,
-      "vakt": 5,
-      "strid": 11,
+      "vakt": 4,
+      "strid": 10,
       "horn": 1,
       "varna": 1,
       "forsvarRovare": 5,
       "forsvar": 1,
       "gomma": 5,
       "varda": 1,
-      "budRovare": 3,
+      "budRovare": 2,
       "fly": 3,
       "hjalpaRovare": 1,
       "sla": 1,
@@ -942,12 +941,12 @@
     },
     "src/sim/varg.ts": {
       "rovare": 4,
-      "vargjakt": 4,
+      "vargjakt": 3,
       "medvetslos": 1,
       "oppning": 4,
       "gomma": 2,
       "rensa": 1,
-      "strid": 3,
+      "strid": 2,
       "varg": 1,
       "bett": 1,
       "doda": 4

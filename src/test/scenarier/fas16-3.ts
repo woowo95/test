@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126 och 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 och 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -3272,6 +3272,72 @@ SCENARIER.spanar = {
       [`en ny handling utan fältet ser dem inte (rövarna ${jn(fore.r)}, vargarna ${jn(fore.v)})`, !fore.r && !fore.v],
       [`samma handling med fältet spanar 1 ser rövarna (${jn(hel.r)}) och vargarna (${jn(hel.v)}) på vaktens avstånd (synhållet ${hel.rs} rutor)`, hel.r && hel.v && hel.rs === ROVARE.vaktSer],
       [`med siktfaktorn 0,6 ser den rövarna på 55 % av vaktens avstånd (${jn(lag.rIn)}) men inte på 65 % (${jn(lag.rUt)}), och vargarna likadant (${jn(lag.vIn)}, ${jn(lag.vUt)})`, lag.rIn && !lag.rUt && lag.vIn && !lag.vUt],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.motfara = {
+  text: 'Steg 16.3.127: vilka handlingar man inte avbryter för att gå mot en fara är fältet motFara i ACTS (striden, vargjakten, björnjakten, budet till rövarna och vakten), som björnen, vargarna och rövarna frågar genom samma hjälpare. Vakten står kvar på posten när byn kallar till björnjakt och vargjakt och när ett bud springer till den som inte hört om rövarna; samma folk som samlar går',
+  kor: () => {
+    const { HOUR: TIM, DAY, MIN } = SIM;
+    const satt = (s: SIM.State, l: SIM.Person[], act: string) => { for (const p of l) p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * TIM, carry: 0 } as SIM.Task; };
+    const kvar = (l: SIM.Person[]) => l.filter(p => p.task?.act === 'vakt').length;
+    // vargarna (som scenariot kallar): en flock på två som någon just sett, alla vuxna har spjut
+    const varg = (act: string) => {
+      const s = SIM.createState(1, START); s.kal = SIM.nyKalender(s.now, 0); klockan(s, 10); tandEld(s);
+      for (const [x, a] of [['m', 30], ['k', 28], ['m', 35], ['k', 24], ['m', 40]] as const) nyInvanare(s, x, a);
+      setMat(s, { vilt: 60, bar: 60 });
+      const vx = living(s).filter(q => ageOf(q, s.now) >= 18 && ageOf(q, s.now) < 55);
+      for (const q of vx) { SIM.addTool(s, 'flintspjut', q).hos = q.id; q.pot.mod = 16; q.pot.karisma = 10; }
+      const c = SIM.bynsMitt(s), id = s.vargNr = 1;
+      const f: SIM.Vargflock = { id, vargar: [10_000_008, 10_000_009], x: c.x + 14, y: c.y, mx: c.x + 14, my: c.y, gar: s.now + 48 * TIM, hunger: 0.5, gor: 'stryker', sedd: s.now, sag: vx[0].id };
+      s.vargar = [f];
+      satt(s, vx, act);
+      for (let i = 0; i < 40 && !f.jagare; i++) SIM.jaktBeslut(s, f, living(s));
+      return { n: vx.length, jagare: f.jagare?.length ?? 0, kvar: kvar(vx) };
+    };
+    // björnen (som scenariot bjornjakt): sex vuxna med spjut, björnen ute i dagsljus och någon har sett den
+    const s0 = SIM.createState(6, START);
+    let t0: number | undefined;
+    for (let t = s0.now; t < s0.now + 60 * DAY && t0 === undefined; t += 20 * MIN) { const b = SIM.bjornarOf(s0, t); if (b.length === 1 && SIM.isLight(t) && SIM.isLight(t + 4 * TIM)) t0 = t; }
+    const json = JSON.stringify(s0);
+    const bjorn = (act: string) => {
+      if (t0 === undefined) return { n: 0, jagare: 0, kvar: 0 };
+      const s = SIM.migrate(JSON.parse(json)); s.now = t0;
+      for (const [x, a] of [['m', 30], ['k', 28], ['m', 35], ['k', 24], ['m', 40], ['k', 33]] as const) nyInvanare(s, x, a);
+      setMat(s, { vilt: 30, bar: 30 });
+      const vx = living(s).filter(q => ageOf(q, s.now) >= 18 && ageOf(q, s.now) < 50);
+      for (const q of vx) { SIM.addTool(s, 'flintspjut', q).hos = q.id; SIM.addTool(s, 'kniv', q).hos = q.id; q.pot.mod = 18; q.pot.styrka = 16; (q.tek ??= {}).kniv = 1; }
+      satt(s, vx, act);
+      s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: vx[0].id };
+      for (let i = 0; i < 30 && !s.bjornJakt?.jagare; i++) { s.bjornJakt!.timme = undefined; SIM.bjornSteg(s); }
+      return { n: vx.length, jagare: s.bjornJakt?.jagare?.length ?? 0, kvar: kvar(vx) };
+    };
+    // rövarna (som scenariot rovarbud): gänget väntar utanför byn och har setts, alla utom en som arbetar långt bort har larmet
+    const rovare = (act: string) => {
+      const s = SIM.createState(6, START); klockan(s);
+      for (const c of SIM.klanerOf(s)) c.inst = -60;
+      const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
+      const vx = living(s).filter(p => ageOf(p, s.now) >= ALDER.vaktFran && ageOf(p, s.now) < ALDER.gammal && !SIM.isSick(p, s.now));
+      const borta = vx[vx.length - 1];
+      Object.assign(borta, SIM.freeNear(s, Math.floor(m.x) + 40, Math.floor(m.y))); borta.x += 0.5; borta.y += 0.5;
+      borta.task = { act: 'samla', phase: 'do', tx: borta.x, ty: borta.y, until: s.now + 4 * TIM, carry: 0 };
+      const f = rovarGang(s, 2, SIM.freeNear(s, Math.floor(m.x) - 22, Math.floor(m.y))); f.vantat = true; f.till = s.now + 20 * MIN; f.sedd = s.now; f.gissning = 2;
+      const hemma = living(s).filter(p => p !== borta);
+      for (const p of hemma) p.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } };
+      satt(s, hemma, act);
+      const med = vx.filter(p => p !== borta);
+      for (let i = 0; i < 5 && !f.bud; i++) SIM.rovarSteg(s, 1);
+      return { n: med.length, jagare: f.bud ? 1 : 0, kvar: kvar(med) };
+    };
+    const vv = varg('vakt'), vs = varg('samla'), bv = bjorn('vakt'), bs = bjorn('samla'), rv = rovare('vakt'), rs = rovare('samla');
+    const A = SIM.ACTS as Record<string, SIM.ActDef>;
+    return [
+      ['fältet motFara står på striden, vargjakten, björnjakten, budet till rövarna och vakten', ['strid', 'vargjakt', 'bjornjakt', 'budRovare', 'vakt'].every(a => A[a].motFara) && !A.samla.motFara],
+      [`samma vuxna som samlar kallas till vargjakt (${vs.jagare} av ${vs.n}) och till björnjakt (${bs.jagare} av ${bs.n}), och en av dem springer som bud till den som inte hört om rövarna (${rs.jagare ? 'ja' : 'nej'})`, vs.jagare > 0 && bs.jagare > 0 && rs.jagare === 1],
+      [`vargarna: vakterna kallas inte till vargjakt (${vv.jagare}) och står kvar på posten (${vv.kvar} av ${vv.n})`, vv.n > 0 && vv.jagare === 0 && vv.kvar === vv.n],
+      [`björnen: vakterna kallas inte till björnjakt (${bv.jagare}) och står kvar på posten (${bv.kvar} av ${bv.n})`, bv.n > 0 && bv.jagare === 0 && bv.kvar === bv.n],
+      [`rövarna: ingen vakt springer som bud (${rv.jagare ? 'en gör det' : 'ingen'}) och vakterna står kvar på posten (${rv.kvar} av ${rv.n})`, rv.n > 0 && rv.jagare === 0 && rv.kvar === rv.n],
     ] as [string, boolean][];
   },
 };

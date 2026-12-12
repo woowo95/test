@@ -29,7 +29,7 @@ import { type Fonster, isLight, yearNo } from './tid';
 import { kanSlass } from './halsa';
 import { avbryt, foodOf } from './lager';
 import { notis } from './notiser';
-import { vaken } from './handlingar';
+import { motFara, vaken } from './handlingar';
 import { handelse, larma, larmNu } from './rykten';
 import { chansPer, clamp, rnd } from './slump';
 import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
@@ -156,7 +156,7 @@ function jaktBeslut(s: State, bx: number, by: number) {
   const j = s.bjornJakt!;
   if (j.jagare || j.ar !== yearNo(s, s.now) || !isLight(s.now) || s.now - j.sedd > BJORNJAKT.vet * HOUR) return;
   const folk = living(s);
-  const kan = folk.filter(q => kanSlass(s, q) && q.task?.act !== 'strid' && q.task?.act !== 'vargjakt' && q.task?.act !== 'bjornjakt' && !larmNu(s, q, 'fara')?.falskt && harSpjut(s, q));
+  const kan = folk.filter(q => kanSlass(s, q) && !motFara(q) && !larmNu(s, q, 'fara')?.falskt && harSpjut(s, q));
   if (!kan.length) return;
   const kraftAv = (l: Person[]) => l.reduce((a, q) => a + BJORNJAKT.kraftBas + BJORNJAKT.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
   // hur många som vågar och om jakten blir av kommer ur jägarnas styrka mot björnens (steg 10.1.17), inte ur fasta antal

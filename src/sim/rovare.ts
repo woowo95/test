@@ -22,7 +22,7 @@ import { vattenNu } from './sjo';
 import { avst, clamp, hash3, rnd } from './slump';
 import { MITTKROPP, STRID, VAPEN, stridsvarde, stridsvardeAv, type Vapen, efterKampen, harSlagits, type Kampe } from './strid';
 import { isLight, lightLevel } from './tid';
-import { larmAvbryter, synhallAv, vaken } from './handlingar';
+import { larmAvbryter, motFara, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
 import { ledareOf } from './styre';
 import { MISS, missnojeMotgang } from './rost';
@@ -556,7 +556,7 @@ function budSteg(s: State, f: Rovarflock, folk: Person[]) {
   }
   const ute = folk.filter(q => alive(q) && vuxenKan(s, q) && !harLarm(s, q));
   if (!ute.length) return;
-  const kan = folk.filter(q => alive(q) && vaken(q) && vuxenKan(s, q) && harLarm(s, q) && q.task?.act !== 'vakt' && q.task?.act !== 'strid' && q.task?.act !== 'budRovare');
+  const kan = folk.filter(q => alive(q) && vaken(q) && vuxenKan(s, q) && harLarm(s, q) && !motFara(q));
   let bast: [Person, Person, number] | undefined;
   for (const q of kan) for (const t of ute) { const d = avst(q, t); if (!bast || d < bast[2]) bast = [q, t, d]; }
   if (!bast || tidDit(bast[2]) * ROVARE.budMarg > f.till - s.now) return;

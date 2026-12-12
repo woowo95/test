@@ -17,7 +17,7 @@ import { FLOCKARTER, dodaDjur, dragOf, djurOf, flockGrupper, flockOf, grupperOf,
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
-import { Act, larmAvbryter, spanar, synhallAv, vaken } from './handlingar';
+import { Act, larmAvbryter, motFara, spanar, synhallAv, vaken } from './handlingar';
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
@@ -602,7 +602,7 @@ const jaktPlats = (s: State, f: Vargflock) => jaktPlatsVid(s, f.x, f.y);
 // (steg 3.10.20). Hur många som följer beror också på gehöret för den som kallar
 export function jaktBeslut(s: State, f: Vargflock, folk: Person[]) {
   if (f.jagare || f.gor === 'flyr' || !isLight(s.now) || f.sedd === undefined || s.now - f.sedd > VARG.jaktVet * HOUR) return;
-  const kan = folk.filter(q => kanSlass(s, q) && q.task?.act !== 'strid' && q.task?.act !== 'vargjakt' && !larmNu(s, q, 'fara')?.falskt);
+  const kan = folk.filter(q => kanSlass(s, q) && !motFara(q) && !larmNu(s, q, 'fara')?.falskt);
   if (!kan.length) return;
   const vagar = (q?: Person) => !!q && kan.includes(q) && rollVid(s, q, 'varg') === 'kampe'; // rollen vid larmet (steg 12.1.82)
   const { kallar, led } = jaktKallare(s, kan, f.sag === undefined ? undefined : byId(s, f.sag), vagar);
