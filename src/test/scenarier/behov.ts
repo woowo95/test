@@ -1094,8 +1094,20 @@ SCENARIER.gorjustnu = {
     spar.pa = true;
     for (const seed of [3, 11, 42]) {
       const s = createState(seed, START);
+      // hur mycket byn själv bär beror på vad den råkar göra; därför går en vuxen ut och samlar på dagen vid den rikaste
+      // platsen nära byn, så att provet om bördan alltid har bärande att mäta
+      const samlare = living(s).find(q => ageOf(q, s.now) >= SIM.ALDER.vuxen)!, c = bynsMitt(s);
+      let mal = { x: c.x, y: c.y }, rik = 0;
+      for (let y = Math.floor(c.y) - 15; y <= c.y + 15; y++) for (let x = Math.floor(c.x) - 15; x <= c.x + 15; x++) {
+        if (x < 1 || y < 1 || x >= W - 1 || y >= SIM.H - 1 || SIM.blocked(s, x, y)) continue;
+        const r = SIM.richness(s, ACTS.samla.resurs!, x + 0.5, y + 0.5); if (r > rik) { rik = r; mal = { x: x + 0.5, y: y + 0.5 }; }
+      }
       for (let i = 0; i < 6 * 24 * 3600 / BEAT; i++) {
         const t0 = s.now;
+        if (samlare.died === undefined && samlare.task?.act !== 'samla' && isLight(s.now)) {
+          SIM.avbryt(s, samlare); Object.assign(samlare, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
+          samlare.task = { act: 'samla', phase: 'go', tx: mal.x, ty: mal.y, until: s.now + 3 * HOUR, carry: 0, dark: false, why: 'Samlar' } as SIM.Task;
+        }
         step(s, BEAT);
         for (const p of living(s)) { // bördan i slutet av slaget är den som visas just då (steg 6.1.1)
           const nu = hela(p.task);
