@@ -811,8 +811,9 @@ export function backSpot(s: State, t: Task) {
   if (z && allows(z, k)) { const sp = zoneSpot(s, k, zonVarde(s, z, k) + LAGER.flyttMarg); if (sp) return { x: sp.x + 0.5, y: sp.y + 0.5 }; if (roomIn(s, occupancy(s), x, y, k)) return { x: x + 0.5, y: y + 0.5 }; }
   return dropSpot(s, k);
 }
-// bär p något hem när arbetet är klart: bördan, eller redskapet som den som bär in saker tog upp (steg 12.1.49)
-export const barHem = (t: Task) => isCarrying(t) || !!t.ting?.length && t.act !== 'resa'; // det som följde med i bördan (kälken, plogen) ställs tillbaka (steg 13.7.2)
+// bär p något hem när arbetet är klart: bördan, eller redskapet som den som bär in saker tog upp (steg 12.1.49), och det som
+// följde med i bördan (kälken, plogen) ställs tillbaka (steg 13.7.2). Det handlingen behåller (behaller i ACTS) bärs inte hem (steg 16.3.137)
+export const barHem = (t: Task) => { const b = ACTS[t.act].behaller; return b !== 'borda' && (isCarrying(t) || !!t.ting?.length && b !== 'ting'); };
 // en ruta i ringen runt lagerplatserna där slaget k får plats (inte bredvid förrådshuset: där står väggarna)
 function ringSpot(s: State, k: string, occ: Occ) {
   const zs = zonesOf(s).filter(z => !fastZon(z)), base = zs.filter(z => allows(z, k));

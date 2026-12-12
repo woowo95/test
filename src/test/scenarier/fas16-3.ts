@@ -3552,3 +3552,57 @@ SCENARIER.egenlon = {
     ];
   },
 };
+
+// steg 16.3.137: det som lämnas hos ett mål går genom registret LAMNA, och att en handling behåller det den bär är ett fält i ACTS
+SCENARIER.lamnaborda = {
+  text: 'Steg 16.3.137: den som ställer fram varor lämnar dem på varubordet när hen kommer fram (LAMNA i steg.ts), och det som bärs tillbaka från varubordet läggs i förrådet som ägarens; att elden behåller bördan och resan vagnen är fältet behaller i ACTS, som barHem läser, och en annan handling med fältet behåller sin börda på samma sätt',
+  kor: () => {
+    // barHem ur fältet behaller
+    const uppgift = (act: SIM.Act, x: Partial<SIM.Task>) => ({ act, phase: 'do', tx: 0, ty: 0, until: 0, carry: 0, why: '', ...x }) as SIM.Task;
+    const ved = { items: { ved: 2 } }, ting = { ting: [1] };
+    const elda = SIM.barHem(uppgift('elda', ved)), bara = SIM.barHem(uppgift('bara', ved));
+    const resaTing = SIM.barHem(uppgift('resa', ting)), resaBorda = SIM.barHem(uppgift('resa', ved)), baraTing = SIM.barHem(uppgift('bara', ting));
+    const rad = SIM.ACTS.samla, fore = rad.behaller;
+    rad.behaller = 'borda'; const samlaMed = SIM.barHem(uppgift('samla', ved));
+    rad.behaller = fore; const samlaUtan = SIM.barHem(uppgift('samla', ved));
+    // i byn: ägaren bär en vara till varubordet och kommer fram
+    const { s, p, f, vux } = foretagBy(['affar']);
+    for (const q of s.people) q.task = undefined;
+    const v1 = SIM.stationSite(s, 'varubord')!;
+    s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x: v1.x, y: v1.y, rot: v1.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
+    const k = 'metspo';
+    s.ting = SIM.tingOf(s).filter(t => t.k !== k); for (const q of SIM.living(s)) q.bruk = undefined;
+    for (const q of vux) SIM.laggIn(s, 'silver', 60, q.id);
+    const a1 = SIM.addTool(s, k as never, p), a2 = SIM.addTool(s, k as never, p); a2.agare = a1.agare = p.id;
+    SIM.placeTools(s); for (const q of vux) SIM.saknarNu(s, q);
+    const val = a1.x !== undefined && a1.y !== undefined ? { h: { k, n: 1, x: a1.x, y: a1.y } } : undefined; // (metspöt i ägarens förråd)
+    const framme = (t: SIM.Task) => { const d = SIM.backSpot(s, t); t.phase = 'back'; t.tx = d.x; t.ty = d.y; p.x = d.x; p.y = d.y; SIM.step(s, 2); return d; };
+    let pa = false, slut = false, tillbakaHyllan = true, iForradet = false, tillbakaSlut = false;
+    if (val) {
+      const h = val.h;
+      p.x = h.x + 0.5; p.y = h.y + 0.5;
+      const t = p.task = { act: 'stallaFram', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: f.id, tool: h.k } as SIM.Task;
+      SIM.stallaKlar(s, p, t);
+      const d = framme(t), g = SIM.hyllan(s, f).find(q => q.k === k);
+      pa = !!g && g.x === Math.floor(d.x) && g.y === Math.floor(d.y); slut = p.task !== t;
+      // samma vara bärs tillbaka från varubordet: den läggs i förrådet som ägarens
+      if (g) {
+        p.x = g.x + 0.5; p.y = g.y + 0.5;
+        const u = p.task = { act: 'stallaFram', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: f.id, tool: k } as SIM.Task;
+        SIM.stallaKlar(s, p, u);
+        const e = framme(u);
+        tillbakaHyllan = SIM.hyllan(s, f).some(q => q.k === k);
+        iForradet = SIM.lying(s).some(q => q.k === k && q.agare === p.id && q.x === Math.floor(e.x) && q.y === Math.floor(e.y));
+        tillbakaSlut = p.task !== u;
+      }
+    }
+    return [
+      [`den som eldar behåller bördan, den som bär den bär hem den (${elda}, ${bara})`, !elda && bara],
+      [`resan behåller vagnen men bär hem bördan (${resaTing}, ${resaBorda}), den som bär ett redskap bär hem det (${baraTing})`, !resaTing && resaBorda && baraTing],
+      [`samlandet behåller bördan bara med fältet behaller på sin rad (${samlaMed}, ${samlaUtan})`, !samlaMed && samlaUtan],
+      [`metspöt ligger i ägarens förråd (${val?.h.x}, ${val?.h.y})`, !!val],
+      [`framme vid varubordet ställs varan där, och arbetet är klart`, pa && slut],
+      [`varan som bärs tillbaka hamnar i förrådet som ägarens och inte på varubordet`, !tillbakaHyllan && iForradet && tillbakaSlut],
+    ];
+  },
+};

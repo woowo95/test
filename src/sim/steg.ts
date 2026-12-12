@@ -478,6 +478,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   plantera: plantaSatt, // plantan sätts i jorden (skogsvard.ts)
   krukaHem: krukaNer, // lerkrukan ställs i sovrummet (kruka.ts)
   valla: vallaFram, // djuren släpps in i hagen (hage.ts, steg 16.3.116)
+  stallaFram: (s, p, t) => { if (stallaFramme(s, t)) passetKlart(s, p, t); else hemMedLast(s, p, t); }, // varan ställs på varubordet, eller bärs till förrådet (affar.ts, steg 16.3.137)
 };
 
 // ---------- huvudsteg ----------
@@ -1018,7 +1019,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
     const mustGo = t && nodAvbryter(p, t, a); // nöden avbryter det man håller på med (steg 15.1.4 och 15.1.181)
     const merTand = lightDone && t && tf && !tf.lit && t.phase === 'do' && t.until > now && !phaseFlip && !mustGo && merTandmaterial(s, p, t, tf);
     if (!merTand && (!t || (t.until <= now && t.phase !== 'back') || ((phaseFlip || mustGo) && t.phase !== 'back') || lightDone)) {
-      if (t && barHem(t) && t.act !== 'elda') { t.phase = 'back'; const d = backSpot(s, t); t.tx = d.x + sida(p, 0.2); t.ty = d.y + sida(p, -0.2); } // samma lagerplatser som när flytten valdes, och redskapet läggs tillbaka (steg 12.1.49)
+      if (t && barHem(t)) { t.phase = 'back'; const d = backSpot(s, t); t.tx = d.x + sida(p, 0.2); t.ty = d.y + sida(p, -0.2); } // samma lagerplatser som när flytten valdes, och redskapet läggs tillbaka (steg 12.1.49)
       else if (!(t?.med !== undefined && t.phase === 'do' && !phaseFlip && !mustGo && t.until <= now && skiljsAt(s, p))) chooseTask(s, p); // efter samtalet går man isär en bit (steg 4.5.6.7)
     }
     if (spar.pa) sparaUppgift(p, now); // (bara för att visa)
@@ -1033,7 +1034,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
       used = w.used;
       if (tk.bar !== undefined && !barMed(s, p, tk)) { left -= used; continue; } // den som bärs följer med
       if (tk.leder && !ledMed(s, p, tk)) { left -= used; continue; } // djuren i repet går bredvid (steg 16.3.116)
-      if (w.framme) { s.now = t1 - (left - used) * SEC; arrive(s, p, tk, isLight(s.now)); }
+      if (w.framme) { s.now = t1 - (left - used) * SEC; arrive(s, p, tk); }
     } else if (d.tur && tk.phase === 'do') used = turSteg(s, p, tk, left); // promenaden (steg 6.2.8)
     else if (d.runda && tk.phase === 'do') used = rundaSteg(s, p, tk, left, a, learn); // också den som letar flinta eller stenar, bland stenarna (steg 4.5.6.3)
     else {
@@ -1207,8 +1208,19 @@ function vidElden(s: State, p: Person, at: { x: number; y: number }) {
   const sidor = [{ x: at.x + 0.5 + sida(p, 0.6), y: at.y + 1.2 }, { x: at.x + 0.5 + sida(p, 0.6), y: at.y - 0.2 }, { x: at.x - 0.2, y: at.y + 0.5 }, { x: at.x + 1.2, y: at.y + 0.5 }];
   return sidor.find(v => !blocked(s, v.x, v.y)) ?? sidor[0];
 }
+// hemma med bördan: den läggs i förrådet. Det som bärs hem i arbete för byns förråd mot lön blir byns (steg 10.5.9)
+function hemMedLast(s: State, p: Person, tk: Task) {
+  storeLoad(s, tk, p.x, p.y, tk.lon === 'forradet' ? BYN : p.id);
+  passetKlart(s, p, tk);
+}
+// ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt
+function passetKlart(s: State, p: Person, tk: Task) {
+  const r = tk.res;
+  if (r && r.until > s.now + STEG.kvarMin * MIN && tk.dark === !isLight(s.now)) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
+  else p.task = undefined;
+}
 // framme vid målet: vid förrådet, vid bygget, hemma med bördan eller på platsen där arbetet görs
-function arrive(s: State, p: Person, tk: Task, light: boolean) {
+function arrive(s: State, p: Person, tk: Task) {
   const now = s.now;
   if (tk.act === 'tanda' && tk.brand && tk.phase === 'go' && !(tk.hamta && tk.site)) { // (vid stacken hämtas först, nedan)
     // eld från en eld som brinner (steg 10.6.12): vid elden som brinner tänds 1 gren, och vid eldstaden tar den fyr direkt
@@ -1259,13 +1271,8 @@ function arrive(s: State, p: Person, tk: Task, light: boolean) {
     }
   } else if (tk.hamta && tk.site && tk.phase === 'go') hamtat(s, p, tk); // vid stacken: materialet till arbetet (steg 11.1.74, hamtning.ts)
   else if (tk.phase === 'back' && LAMNA[tk.act]) LAMNA[tk.act]!(s, p, tk); // framme hos den man bär till (LAMNA)
-  else if (tk.phase === 'back') {
-    if (tk.act !== 'stallaFram' || !stallaFramme(s, tk)) storeLoad(s, tk, p.x, p.y, tk.lon === 'forradet' ? BYN : p.id); // det som bärs hem i arbete för byns förråd mot lön blir byns (steg 10.5.9)
-    // ett arbetspass är klart: gå tillbaka och fortsätt om arbetet inte är slut och dagen inte vänt
-    const r = tk.res;
-    if (r && r.until > now + STEG.kvarMin * MIN && tk.dark === !light) { tk.phase = 'go'; tk.tx = r.x; tk.ty = r.y; tk.until = r.until; tk.res = undefined; }
-    else p.task = undefined;
-  } else {
+  else if (tk.phase === 'back') hemMedLast(s, p, tk);
+  else {
     if (hamtaForst(s, p, tk)) return; // materialet hämtas först (steg 11.1.74, hamtning.ts)
     tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p)); tk.until = now; }
     if (tk.act === 'besok' && !tk.skiljs) besokFramme(s, p, tk); // hos vännen: vännen samtalar med gästen (steg 16.1.141). Den som gått isär efter samtalet är inte framme igen

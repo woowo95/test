@@ -1,5 +1,5 @@
 {
-  "summa": 1133,
+  "summa": 1130,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -442,7 +442,6 @@
     "src/sim/lager.ts": {
       "oppning": 2,
       "bara": 4,
-      "resa": 1,
       "ved": 4
     },
     "src/sim/lagervapen.ts": {
@@ -718,12 +717,11 @@
       "forlossa": 1,
       "foder": 1,
       "tanda": 3,
-      "elda": 2,
+      "elda": 1,
       "varda": 1,
       "vatten": 1,
       "bygga": 3,
       "resa": 2,
-      "stallaFram": 1,
       "bara": 1,
       "besok": 1,
       "flyttaeld": 1,
