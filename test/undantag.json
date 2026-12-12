@@ -1,5 +1,5 @@
 {
-  "summa": 1135,
+  "summa": 1134,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -465,9 +465,6 @@
       "fackla": 2,
       "talgljus": 1,
       "hylla": 1
-    },
-    "src/sim/lon.ts": {
-      "vakt": 1
     },
     "src/sim/marknad.ts": {
       "marknad": 1

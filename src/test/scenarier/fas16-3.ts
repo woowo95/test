@@ -8,7 +8,7 @@ import { foretagBy } from './fas14';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -3509,6 +3509,46 @@ SCENARIER.gastvapen = {
       [`och slåss med spjutet (${kampe.vapen})`, kampe.vapen === 'flintspjut'],
       [`den som bara har facklan i handen har inget vapen (${utan ?? 'inget'})`, utan === undefined],
       [`ett nytt vapen ersätter det gamla, och facklan blir kvar i handen (${iHanden.join(', ')})`, iHanden.join(',') === 'fackla,kniv' && SIM.gastVapen(s2, r2) === 'kniv'],
+    ];
+  },
+};
+
+SCENARIER.egenlon = {
+  text: 'Steg 16.3.135: den som får lön ur en del av budgeten vill att den delen är större, för alla delar med lön och med ett gemensamt balanstal (LON.egen), i stället för att bara den som står vakt just då vill ge mer till vakterna. En bärare som byn anställt för förrådet röstar för en större del till förrådet, och samma person utan lön röstar emot. Vaktens röst om vakternas del är densamma vare sig hen står på posten eller vilar, och den som står vakt utan lön vill inte ge vakterna mer än andra',
+  kor: () => {
+    const s = SIM.createState(6, START); utanStartKlader(s); klockan(s, 12);
+    const DAY = 24 * HOUR;
+    medLagar(s, [{ id: 'skatt', t: s.now - 3 * DAY, straff: 4, av: living(s)[0].id, om: '' }, { id: 'lon', t: s.now - DAY, straff: 0, av: living(s)[0].id, om: '' }]);
+    const [p, v] = vuxna(s);
+    const fr = SIM.FRAGOR.budget;
+    // budgeten har delarna förrådet och vakterna med den vikt p och v vill ge dem utan lön
+    p.anst = undefined; v.anst = undefined;
+    const pForr = SIM.budgetVill(s, p, 'forradet'), vVakt = SIM.budgetVill(s, v, 'vakter');
+    s.budget = { delar: [{ id: 'forradet', vikt: pForr }, { id: 'vakter', vikt: vVakt }] };
+    const storreForr = { id: 'forradet', v: Math.min(1, pForr + 0.25) }, storreVakt = { id: 'vakter', v: Math.min(1, vVakt + 0.25) };
+    const rost = (q: SIM.Person, d: Record<string, unknown>) => fr.rost(s, q, d as never).v;
+    const utanLon = rost(p, storreForr);
+    // bäraren anställs av byn för förrådet
+    p.anst = { av: SIM.BYN, arb: 'forradet', w: 0.5 };
+    const medLon = rost(p, storreForr), pForrLon = SIM.budgetVill(s, p, 'forradet');
+    // samma lön för vägarna och byggena: delen hen får lön ur är den hen vill ge mer
+    const pVag = SIM.budgetVill(s, p, 'vagar');
+    p.anst = { av: SIM.BYN, arb: 'vagar', w: 0.5 };
+    const pVagLon = SIM.budgetVill(s, p, 'vagar'), pForrVag = SIM.budgetVill(s, p, 'forradet');
+    // vakten: står på posten utan lön, och sedan anställd, på posten och vilande
+    const uppdrag = (act: SIM.Act) => { v.task = { act, phase: 'do', tx: v.x, ty: v.y, until: s.now + DAY, carry: 0 }; };
+    uppdrag('vakt'); const postUtan = SIM.budgetVill(s, v, 'vakter'), postUtanRost = rost(v, storreVakt);
+    v.anst = { av: SIM.BYN, arb: 'vakt', w: 0.5 };
+    const postMed = SIM.budgetVill(s, v, 'vakter'), postMedRost = rost(v, storreVakt);
+    uppdrag('vila'); const vilarMed = SIM.budgetVill(s, v, 'vakter'), vilarMedRost = rost(v, storreVakt);
+    const egen = SIM.LON.egen;
+    return [
+      [`bäraren med lön ur förrådet vill ge förrådet mer (${pForr} utan lön, ${pForrLon} med)`, Math.abs(pForrLon - Math.min(1, pForr + egen)) < 1e-9 && pForrLon > pForr],
+      [`och röstar för en större del till förrådet (${medLon}), medan samma person utan lön röstar emot (${utanLon})`, medLon > 0 && utanLon < 0],
+      [`den som får lön ur vägarna vill ge vägarna mer (${pVag} mot ${pVagLon}) och förrådet som utan lön (${pForrVag})`, pVagLon > pVag && Math.abs(pForrVag - pForr) < 1e-9],
+      [`den som står vakt utan lön vill inte ge vakterna mer (${postUtan} mot ${vVakt}) och röstar inte för mer (${postUtanRost})`, Math.abs(postUtan - vVakt) < 1e-9 && postUtanRost < 0],
+      [`vakten med lön vill ge vakterna mer, lika mycket på posten som när hen vilar (${postMed} och ${vilarMed})`, postMed > vVakt && Math.abs(postMed - vilarMed) < 1e-9],
+      [`och rösten är densamma på posten och vilande (${postMedRost} och ${vilarMedRost}), för en större del`, postMedRost > 0 && postMedRost === vilarMedRost],
     ];
   },
 };

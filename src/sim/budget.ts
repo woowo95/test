@@ -143,6 +143,9 @@ export const BUDGET: Record<string, BudgetDef> = {
   },
 };
 export const BUDGET_LIST = Object.keys(BUDGET);
+// det p vill att delen id får: delens egen vikt, och mer för den som får sin lön ur delen (steg 16.3.135; lon.ts sätter kroken)
+export const budgetEgenKrok: { f: (s: State, p: Person, id: string) => number } = { f: () => 0 };
+export const budgetVill = (s: State, p: Person, id: string) => fjardedel(BUDGET[id].vill(s, p) + budgetEgenKrok.f(s, p, id));
 // lönen en del är skyldig, i hela silver (lon.ts sätter den)
 export const budgetLonKrok: { f: (s: State, del: string) => number } = { f: () => 0 };
 // varje del äger det den fått som en egen ägare i förrådet, långt under kyrkornas (kyrkaId)
@@ -226,7 +229,7 @@ export const bynsAv = (s: State, k: string) => { let n = 0; for (const a of s.st
 function budgetForslag(s: State, p: Person) {
   if (!lagGaller(s, 'skatt') || !knows(p, 'lag')) return [];
   return BUDGET_LIST.flatMap(id => {
-    const def = BUDGET[id], d = delAv(s, id), vill = def.vill(s, p);
+    const def = BUDGET[id], d = delAv(s, id), vill = budgetVill(s, p, id);
     if (!d) return def.finns(s) && vill > 0 ? [{ fr: { f: 'budget', d: { id, v: vill }, fram: p.id }, prio: vill * BUDG.prio, varfor: `${p.name} vill att budgeten ger till ${def.namn.toLowerCase()}` }] : [];
     const steg = Math.abs(vill - d.vikt) * 4;
     return steg >= 1 ? [{ fr: { f: 'budget', d: { id, v: vill }, fram: p.id }, prio: clamp(steg / 3, 0, 1), varfor: `${p.name} vill ändra budgetens del för ${def.namn.toLowerCase()}` }] : [];
@@ -243,7 +246,7 @@ export function budgetRegister() {
     namn: (s, d) => `Budgeten: ${BUDGET[d.id as string].namn} ${delAv(s, d.id as string) ? `vikten ${d.v}` : 'blir en del'}`, om: (_s, d) => BUDGET[d.id as string].text, krets: 'byn',
     // var och en röstar efter om den nya vikten ligger närmare det hen vill än den gamla
     rost: (s, p, d) => {
-      const vill = BUDGET[d.id as string].vill(s, p), fore = delAv(s, d.id as string)?.vikt ?? 0, ny = d.v as number;
+      const vill = budgetVill(s, p, d.id as string), fore = delAv(s, d.id as string)?.vikt ?? 0, ny = d.v as number;
       const v = Math.abs(vill - fore) > Math.abs(vill - ny) + 1e-9 ? 0.5 : Math.abs(vill - fore) + 1e-9 < Math.abs(vill - ny) ? -0.5 : -0.05;
       return { v, why: v > 0 ? `Vill ge ${BUDGET[d.id as string].namn.toLowerCase()} vikten ${vill}` : 'Tycker att det är bra som det är' };
     },

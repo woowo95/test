@@ -10,9 +10,9 @@ import { ALDER, ageOf, count, living, log } from './folk';
 import { LAGAR, LagTalDef, lagGaller } from './lagar';
 import { fjardedel, lutning } from './seder';
 import { fromByn } from './lager';
-import { BUDGET, BUDGET_LIST, BudgetDef, budgetLonKrok } from './budget';
+import { BUDGET, BUDGET_LIST, BudgetDef, budgetEgenKrok, budgetLonKrok } from './budget';
 import { BYN } from './egendom';
-import { lonNu, skuldFor } from './dagsarbete';
+import { lonDel, lonNu, skuldFor } from './dagsarbete';
 import { heltOrd } from './ord';
 
 export const LON = balans('lon', {
@@ -23,6 +23,7 @@ export const LON = balans('lon', {
   medborgar: 2, // medborgarlönen: så mycket silver varje vuxen får per år, när delen fått det den saknar
   prio: 0.6, // hur väl lönelagen väcks som fråga när någon kan lön
   lutar: 0.3, // så mycket lutningen mot Sammanhållning flyttar rösten om lönelagen och lönen var och en vill ha
+  egen: 0.25, // den som får sin lön ur en del av budgeten vill ge den delen så här mycket mer vikt (steg 16.3.135)
 });
 
 const vuxna = (s: State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -41,7 +42,7 @@ const DELAR: Record<string, BudgetDef> = {
   vakter: {
     namn: 'Vakter och försvar', sym: '🛡️', text: 'Silver till lönen för dem som håller vakt',
     finns: lonNu, saknar: () => ({}),
-    vill: (s, p) => fjardedel(0.25 + 0.25 * lutning(s, p) + (p.task?.act === 'vakt' ? 0.25 : 0)),
+    vill: (s, p) => fjardedel(0.25 + 0.25 * lutning(s, p)),
   },
   forradet: {
     namn: 'Förrådet', sym: '📦', text: 'Silver till lönen för dem som bär mat, ved och tändmaterial till byns förråd',
@@ -66,6 +67,8 @@ const DELAR: Record<string, BudgetDef> = {
 export function lonRegister() {
   for (const id in DELAR) { BUDGET[id] = DELAR[id]; if (!BUDGET_LIST.includes(id)) BUDGET_LIST.push(id); }
   budgetLonKrok.f = skuldFor;
+  // den som får lön ur en del vill att den delen är större, vilken del det än är och vad hen gör just nu
+  budgetEgenKrok.f = (s, p, id) => lonNu(s) && lonDel(p) === id ? LON.egen : 0;
   LAGAR.lon = {
     namn: 'Lön', sym: '💰', text: 'Byn betalar den som arbetar för byn per timme, ur budgeten', straff: 0, om: 'att arbetet för byn inte gav något', tek: 'lon',
     kan: s => lagGaller(s, 'skatt'),

@@ -108,6 +108,8 @@ export const DAGSVERK: Record<string, Dagsverk> = {
     bud: s => living(s).filter(q => !q.gast && ageOf(q, s.now) >= ALDER.uppfinner).map(q => { const b = betalare(s, q); return { av: b.id, antal: 1, tim: ARBETE * DAGS.lara, tak: formaga(s, b.id), mal: q.id, kan: (m: Person) => q !== m && (q.lar ? q.lar.av === m.id : kanLaraUt(s, m, q)) }; }).filter(b => b.tak >= 1) },
 };
 const INGEN = {} as import('./byggnad').Bit;
+// budgetdelen p får sin lön ur i år, om byn anställt hen (steg 16.3.135)
+export const lonDel = (p: Person) => p.anst?.av === BYN ? DAGSVERK[p.anst.arb]?.del : undefined;
 // hur många vakter natten vill ha (val.ts sätter kroken)
 export const vaktAntalKrok: { f: (s: State) => number } = { f: () => 1 };
 // m kan en svår teknik som q kan lära sig, och har ingen annan lärling
