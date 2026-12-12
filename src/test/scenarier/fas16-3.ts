@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -8,7 +8,7 @@ import { foretagBy } from './fas14';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
+import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -2724,6 +2724,39 @@ SCENARIER.facklatek = {
       [`den som gör hantverk kommer på facklan (${kom ? `efter ${tim} arbetstimmar` : 'nej'})`, kom],
       [`utan yxan räknas nävern inte (${utanYxa ? 'ja' : 'nej'}) och tankarna står still efter 10 timmars hantverk (${tanktUtan.toFixed(2)})`, utanYxa && tanktUtan === 0],
       [`när byn går ett dygn kommer tankarna på facklan framåt i timmar utan näver i förrådet (${utan.toFixed(2)})`, utan > 0],
+    ];
+  },
+};
+
+SCENARIER.viltslakt = {
+  text: 'Steg 16.3.59: mat som blir mer när den förädlas äts inte som den är när byn kan förädla den. Poängen för en stack mat (matPoang i lager.ts) dras av med värdet av det slakten ger utöver maten (bitarPerPortion gånger grundvärdet, i samlandets portioner). En hungrig vuxen i en by med en slaktbänk, en kniv, två fällda vilt och fisk i förrådet äter fisken, och viltet slaktas inom ett halvt dygn (ett halvår i spelet). Samma by utan slaktbänk och kniv drar inget av, och den som svälter äter viltet när inget annat finns',
+  kor: () => {
+    const s = testBy(10); klockan(s, 10); tandEld(s, 40);
+    const [p] = vuxna(s);
+    slakteri(s, p);
+    setMat(s, {}); setMat(s, { vilt: 2, fisk: 10 }); SIM.setAmount(s, 'ved', 200); // all mat är byns
+    p.hunger = SIM.KROPP.hungrig * 0.35; // hungrig: utan förädlingen tar hen det som ruttnar först, viltet som ligger ute
+    const ai = SIM.ageIndex(s), bit = SIM.bitarPerPortion(s, 'vilt', ai);
+    // samma by utan slaktbänk och kniv: inget att förädla, viltet äts som det är
+    const u = SIM.cloneState(s); u.stationer = (u.stationer ?? []).filter(x => x.k !== 'slaktbank'); u.ting = (u.ting ?? []).filter(x => !SIM.iSlag(x.k, 'kniv'));
+    const utanBit = SIM.bitarPerPortion(u, 'vilt', ai);
+    // den som svälter i en by där bara viltet finns
+    const v = SIM.cloneState(s), pv = vuxna(v)[0]; setMat(v, { vilt: 2 }); pv.hunger = 0;
+    const svalt = SIM.forstaMat(v, pv);
+    const forst = SIM.forstaMat(s, p), mayVilt = SIM.mayTake(s, p, 'vilt');
+    const at = SIM.takeFood(s, 1, p).per;
+    const fore = s.stat?.slaktat ?? 0;
+    let h = 0;
+    for (; h < 12 && (s.stat?.slaktat ?? 0) === fore; h++) kor(s, 1);
+    const slaktat = (s.stat?.slaktat ?? 0) - fore;
+    return [
+      [`byn kan slakta viltet, och det ger något utöver maten (${JSON.stringify(bit)})`, Object.keys(bit).length > 0],
+      [`utan slaktbänk och kniv ger viltet inget utöver maten (${JSON.stringify(utanBit)})`, Object.keys(utanBit).length === 0],
+      [`den hungrige får äta båda (vilt ${SIM.mayTake(s, p, 'vilt')}, fisk ${SIM.mayTake(s, p, 'fisk')} före måltiden)`, mayVilt >= 1],
+      [`den hungrige väljer fisken före viltet (${forst})`, forst === 'fisk'],
+      [`och äter fisken, inte viltet (${JSON.stringify(at)})`, (at.fisk ?? 0) > 0 && !(at.vilt ?? 0)],
+      [`viltet slaktas inom ett halvt dygn (${slaktat ? `efter ${h} timmar, ${slaktat} vilt` : 'nej'})`, slaktat > 0],
+      [`den som svälter äter viltet när inget annat finns (${svalt})`, svalt === 'vilt'],
     ];
   },
 };

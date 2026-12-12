@@ -1099,7 +1099,9 @@ export function setStock(s: State, m: Record<string, number>) { for (const k in 
 // hungern: den hungrige tar det som ruttnar först, så att inget slängs, och den som nyss blivit hungrig det färskaste. Hur fort
 // räknas mot de andra stackarna i förrådet (v548c), så att det som ruttnar först väger lika mycket i kylan som i värmen. Mat som
 // kan ge magsjuka (under ATA.skamd) drar ner poängen med MATVAL.sjukVikt gånger hur mätt hen är, och avståndet till stacken
-// en liten del. Skicket för ett slag är snittet av stackarna i förrådet
+// en liten del. Skicket för ett slag är snittet av stackarna i förrådet. Mat som blir mer när den förädlas (ett djur med en rad i
+// DJUR, redskap.ts) drar av värdet av det förädlingen ger utöver maten när byn kan göra det (bitarPerPortion gånger grundvärdet,
+// mätt i samlandets portioner som valet av matarbete, steg 16.3.59): den hungrige äter annan mat före ett oslaktat djur
 export const MATVAL = balans('matval', {
   forst: 2, // hur mycket det som ruttnar först väger: poängen gånger e^(forst × (2h − 1) × u), h = hungern 0–1, och u = timmarna
   // den stack i förrådet som ruttnar först håller delat med timmarna den här stacken håller: 1 för den som ruttnar först, mindre för det som håller längre
@@ -1115,10 +1117,13 @@ function matPoang(s: State, p: Person) {
   const haller = (a: Stack) => { const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * ruttSmuts(s, a.x, a.y); return r > 0 ? a.c / r : Infinity; };
   let forst = Infinity; // timmarna den stack som ruttnar först håller
   for (const k of FOOD) for (const a of stored(s, k)) if (a.n > 1e-9) forst = Math.min(forst, haller(a));
+  const ai = ageIndex(s), samlaV = grundvarde(ACTS.samla.ger!), forlust: Record<string, number> = {};
+  // värdet av det en portion av slaget k ger utöver maten när byn förädlar det, i samlandets portioner (steg 16.3.59)
+  const forlorat = (k: string) => forlust[k] ??= Object.entries(bitarPerPortion(s, k, ai)).reduce((n, [m, v]) => n + v * grundvarde(m), 0) / samlaV;
   return (a: Stack) => {
     const tim = haller(a);
     const u = tim < Infinity ? Math.min(1, forst / tim) : 0, mattar = a.c >= ATA.halvSkick ? 1 : ATA.halvSkick + a.c;
-    return mattar * (1 + (bv?.get(a.k) ?? 0)) * Math.exp(vikt * u) - MATVAL.nara * Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) - (a.c < ATA.skamd ? MATVAL.sjukVikt * (1 - h) : 0);
+    return mattar * (1 + (bv?.get(a.k) ?? 0)) * Math.exp(vikt * u) - MATVAL.nara * Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) - (a.c < ATA.skamd ? MATVAL.sjukVikt * (1 - h) : 0) - forlorat(a.k);
   };
 }
 // budgetens matdelar (steg 10.5.8): ägarna i förrådet som p får äta ur, utöver sitt eget och byns (budget.ts)
@@ -1856,5 +1861,7 @@ export function pickUp(s: State, p: Person, t: Task, ryms: (b: Record<string, nu
 }
 import { clamp } from './slump';
 import { grundvarde } from './varde';
+import { bitarPerPortion } from './redskap';
+import { ageIndex } from './tid';
 import { angAt } from './slatter';
 import { tjarFaktor } from './tjarlatt';
