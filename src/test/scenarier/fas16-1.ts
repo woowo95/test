@@ -243,12 +243,35 @@ export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?
   return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), gjorda: s.stat?.facklorGjorda ?? 0, platser: n };
 }
 
+// steg 16.3.57: en by där elden lyser upp hela området (inga mörka platser, förrådsmålet en fackla) och en fackla i förrådet.
+// Tre går från elden ut i mörkret åt var sitt håll samtidigt (facklaVal, som i valet): en får facklan, och förrådsmålet blir
+// så många som samtidigt behövde en (facklaBehov)
+function treIMorkret() {
+  const s = createState(6, START); klockan(s, 23); tandEld(s);
+  while (living(s).length < 3) nyInvanare(s, 'm', 25);
+  s.ting = (s.ting ?? []).filter(t => t.k !== 'fackla');
+  SIM.newTing(s, 'fackla', 1, SIM.BYN);
+  const fore = SIM.REDSKAPMAL.fackla!(s), e = SIM.eldXY(s, s.fire), folk = living(s).slice(0, 3);
+  folk.forEach((p, i) => {
+    const [dx, dy] = [[25, 0], [-25, 0], [0, 25]][i]!;
+    p.x = e.x + 0.5; p.y = e.y + 1.5;
+    p.task = { act: 'samla', tx: e.x + dx! + 0.5, ty: e.y + dy! + 0.5 } as SIM.Task;
+  });
+  for (const p of folk) SIM.facklaVal(s, p);
+  const fick = SIM.tingOf(s).filter(t => t.k === 'fackla' && t.tand !== undefined).length;
+  return { fore, fick, mal: SIM.REDSKAPMAL.fackla!(s) };
+}
+
 SCENARIER.fackelmal = {
   lang: true,
-  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla',
+  text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla. Steg 16.3.57: målet är minst så många som samtidigt behövde en fackla det senaste dygnet och inte fick någon (facklaBehov): när tre går ut i mörkret samtidigt och bara en får byns fackla blir målet minst tre',
   kor: () => {
     const ny = fackelNatt({ naver: 20 }), gammal = fackelNatt({ naver: 20 }, () => { SIM.REDSKAPMAL.fackla = () => 1; });
-    return [[`i mörkret står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.natt.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.natt.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.natt > gammal.natt]];
+    const tre = treIMorkret();
+    return [
+      [`i mörkret står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.natt.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.natt.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.natt > gammal.natt],
+      [`steg 16.3.57: tre går ut i mörkret samtidigt i en by där elden lyser upp hela området (förrådsmålet ${tre.fore} innan) och ${tre.fick} får byns enda fackla: målet blir minst tre (${tre.mal})`, tre.fore === 1 && tre.fick === 1 && tre.mal >= 3],
+    ];
   },
 };
 

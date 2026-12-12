@@ -16,7 +16,7 @@ import { eldXY, eldarOf, fireHeat, nagonEld, emberOn } from './eld';
 import { roomAt } from './byggnad';
 import { ACTS } from './handlingar';
 import { lightLevel } from './tid';
-import { HOUR, Person, State, TalgLjus, Task, Uppsatt, W } from './typer';
+import { DAY, HOUR, Person, State, TalgLjus, Task, Uppsatt, W } from './typer';
 import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
 import { omrade } from './omrade';
 import { tileOf } from './mark';
@@ -162,9 +162,20 @@ export function facklaVal(s: State, p: Person) {
   if (t) { if (!behov) slack(s, t); return; }
   if (!behov || !nagonEld(s)) return;
   const fri = friFackla(s);
-  if (!fri) return;
+  if (!fri) { facklaSaknas(s); return; }
   fri.tand = p.id; fri.tandT = s.now; count(s, 'facklorTanda');
   if (forstaGang(s, 'facklaForsta')) log(s, `${p.name} tände en fackla vid elden och gick ut i mörkret.`, 'world', [p.id]);
+}
+// ingen ledig fackla när någon behöver en (steg 16.3.57): byn minns hur många som samtidigt behövde en fackla, de som bär en och
+// de som inte fick någon, med tiden, som tälten (taltBehov). Förrådsmålet (REDSKAPMAL.fackla, forradsmal.ts) tar det största antalet
+// det senaste dygnet (behovVill). Det som är äldre än ett dygn eller inte större än nu tas bort, så att listan är kort och det största blir kvar
+function facklaSaknas(s: State) {
+  const b = s.facklaBehov;
+  if (b?.length && b[b.length - 1]![0] === s.now) return; // räknat i samma ögonblick: alla som behöver ljus är redan med
+  let n = 0;
+  for (const q of living(s)) if (behoverLjus(s, q)) n++;
+  if (n <= 0) return;
+  (s.facklaBehov = (s.facklaBehov ?? []).filter(([t, m]) => t > s.now - DAY && m > n)).push([s.now, n]);
 }
 // en gång i timmen (steg.ts): facklorna brinner, och den som inte längre lever, sover eller behöver ljuset släcker sin
 export function facklorTimme(s: State, h = 1) {

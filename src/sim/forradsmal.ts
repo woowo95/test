@@ -427,8 +427,9 @@ export const REDSKAPMAL: Record<string, (s: State) => number> = {
   plog: s => tamdjurOf(s).some(d => tamArt(d.art).styrka) && faltOf(s).length > 0 ? 1 : 0, // en plog när byn har ett dragdjur och ett fält (steg 13.7.2)
   slade: s => tamdjurOf(s).some(d => tamArt(d.art).styrka) ? 1 : 0, // en släde när byn har ett dragdjur att spänna för (steg 10.10.3)
   // en till den som går ut i mörkret (steg 6.3.6) och de uppsatta byn saknar för ljus över hela området (morkaPlatser, steg 16.1.142); de som brunnit ut räknas som förbrukade
-  // i redskapens glidande medel (villAv), så att förrådet räcker till dem som brinner ut (steg 16.1.5, ljus.ts)
-  fackla: s => 1 + morkaPlatser(s).length,
+  // i redskapens glidande medel (villAv), så att förrådet räcker till dem som brinner ut (steg 16.1.5, ljus.ts); och minst så många
+  // som samtidigt behövde en fackla det senaste dygnet när någon inte fick någon (facklaBehov, facklaSaknas i ljus.ts, steg 16.3.57), som tälten
+  fackla: s => Math.max(1 + morkaPlatser(s).length, behovVill(s.facklaBehov, s.now)),
   talgljus: s => ljusPlatser(s).length, // ett till varje bord och hylla inne där folk är vakna i mörker (steg 6.3.8, ljus.ts)
   dorrpost: s => prydKrok.vill(s, 'dorrpost'), gavel: s => prydKrok.vill(s, 'gavel'), // snideriet (steg 16.3.19): platserna som vill ha prydnaden (prydnad.ts, steg 16.3.20)
   sate: s => finareKrok.sate(s), // pallar och stolar till de platser vid borden hemma som familjen har råd att göra finare (steg 12.4.4, mobler.ts)
