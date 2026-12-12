@@ -5,12 +5,12 @@ import { SCENARIER, klockan, kor, setMat, tandEld, tandOchFlinta } from './hjalp
 import { villGrupp } from '../../sim/behov';
 
 SCENARIER.storsar = {
-  text: 'Steg 15.1.195: ett stort sår kan sys och snöras av så länge det är stort (g0), sömnaden kräver ingen Läkekonst, och nålen blir förrådsmål när byn haft ett stort sår. En person med ett armsår g0 0,70 som läkt till 0,59, en vårdare och en nål i förrådet: såret snörs av eller sys, och personen lever efter tre timmar',
+  text: 'Steg 15.1.195: ett stort sår kan sys och snöras av så länge det är stort (g0), sömnaden kräver lite Läkekonst (HALSA.syLak, steg 16.3.105), och nålen blir förrådsmål när byn haft ett stort sår. En person med ett armsår g0 0,70 som läkt till 0,59, en vårdare och en nål i förrådet: såret snörs av eller sys, och personen lever efter tre timmar',
   kor: () => {
     const s = SIM.createState(3, START); klockan(s, 10); tandEld(s); SIM.setAmount(s, 'ved', 100); tandOchFlinta(s); setMat(s, { torrkott: 200 });
     const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), q = vuxna[0]!;
     const nalFore = villGrupp(s, 'nal');
-    for (const p of vuxna) p.skill.lakekonst = 0;
+    for (const p of vuxna) p.skill.lakekonst = SIM.HALSA.syLak; // vårdarna kan just så mycket som sömnaden kräver (steg 16.3.105)
     SIM.setAmount(s, 'rep', 4); SIM.setAmount(s, 'nal', 1);
     q.skador = [{ d: 'armV', k: 'skarsar', g: 0.59, b: 1, g0: 0.7 }];
     const w = q.skador[0]!;
@@ -25,7 +25,7 @@ SCENARIER.storsar = {
     const efter2 = villGrupp(s2, 'nal');
     return [
       [`ett sår med g0 0,70 och g 0,59 kan sys och snöras av`, krav],
-      [`sömnaden kräver ingen Läkekonst (${SIM.VARD.sy.fardighet ?? 'inget krav'})`, SIM.VARD.sy.fardighet === undefined],
+      [`sömnaden kräver HALSA.syLak i Läkekonst (${SIM.VARD.sy.fardighet ?? 'inget krav'}), och vårdaren har det`, SIM.VARD.sy.fardighet === SIM.HALSA.syLak && vuxna[1]!.skill.lakekonst >= SIM.VARD.sy.fardighet],
       [`avsnörningen sitter kvar fast graden är under storSar (${sitter ? 'ja' : 'nej'})`, sitter],
       [`såret snördes av eller syddes (${w.sydd ? 'sytt' : w.av !== undefined ? 'avsnört' : vardad ? 'vårdat' : 'nej'})`, vardad],
       [`personen lever efter tre timmar (${q.died === undefined ? 'ja' : q.cause})`, q.died === undefined],

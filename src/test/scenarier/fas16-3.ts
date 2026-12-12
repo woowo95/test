@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119, 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119, 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -1885,6 +1885,7 @@ SCENARIER.vardfalt = {
     g.forbandMed = 1; const fore = vk('byta'); VARD.byta.balte = true; const efter = vk('byta'); delete VARD.byta.balte; g.forbandMed = undefined;
     // sömnaden: nålen är ett fält (redskap) på raden
     const w = { d: 'armV', k: 'skarsar', g: 0.8, b: 0.5 } as SIM.Skada; q.skador = [w]; SIM.setAmount(s, 'rep', 1);
+    g.skill.lakekonst = HALSA.syLak; // vårdaren kan det sömnaden kräver (steg 16.3.105), så att bara nålen prövas
     const syUtan = vk('sy'); SIM.addTool(s, 'nal', g); const syMed = vk('sy');
     return [
       [`vårdregistret har samma behandlingar som förut, mest brådskande först i npm run vard (${VARD_LIST.length})`, VARD_LIST.length === rader.length && rader.every(k => !!VARD[k])],
@@ -2903,6 +2904,31 @@ SCENARIER.ovrigtbruk = {
       [`den som uppträder saknar ett instrument när byn inte har något (${instr.join(', ') || 'inget'})`, instr.length > 0],
       [`med ett slitet instrument (${slitet?.k ?? 'inget'} i skick 0,9) saknar hen inget (${medSlitet.join(', ') || 'inget'})`, !!slitet && medSlitet.length === 0],
       [`den som kokar salva saknar en behållare när ingen är ledig (${beh.join(', ') || 'ingen'})`, beh.length > 0],
+    ];
+  },
+};
+
+SCENARIER.syfardighet = {
+  text: 'Steg 16.3.105: bara den som kan lite Läkekonst syr ett sår. VARD.sy kräver HALSA.syLak i Läkekonst (fältet fardighet, som vardKan läser), och den skickligare syr bättre genom radens risk (risk × (1 − Läkekonst / HALSA.lakeRisk)). En vårdare utan Läkekonst får inte sömnaden bland det hen kan göra för ett stort sår, en med HALSA.syLak får det, och av 400 sydda sår misslyckas den med 8 i Läkekonst mer sällan än den med HALSA.syLak',
+  kor: () => {
+    const { VARD, HALSA } = SIM;
+    const s = SIM.createState(1, START), [g, q] = vuxna(s);
+    SIM.addTool(s, 'nal', g); SIM.setAmount(s, 'rep', 5);
+    const w: SIM.Skada = { d: 'armV', k: 'skarsar', g: 0.8, b: 1, g0: 0.8 }; q.skador = [w];
+    const syr = (lake: number) => { g.skill.lakekonst = lake; return SIM.vardNasta(s, q, g).some(x => x.k === 'sy'); };
+    const utan = syr(0), under = syr(HALSA.syLak - 0.1), med = syr(HALSA.syLak);
+    const fel = (lake: number, n: number) => {
+      g.skill.lakekonst = lake; let f = 0;
+      for (let i = 0; i < n; i++) { const x: SIM.Skada = { d: 'armV', k: 'skarsar', g: 0.8, b: 1, g0: 0.8 }; SIM.setAmount(s, 'rep', 5); SIM.vardGor(s, g, q, x, 'sy'); if (!x.sydd) f++; }
+      return f / n;
+    };
+    const ovan = fel(HALSA.syLak, 400), skicklig = fel(8, 400);
+    const pr = (x: number) => `${Math.round(x * 100)} %`;
+    return [
+      [`sömnaden kräver HALSA.syLak i Läkekonst (${VARD.sy.fardighet}, en fjärdedel av ROST.lakeSkill ${SIM.ROST.lakeSkill})`, VARD.sy.fardighet === HALSA.syLak && HALSA.syLak === 1.5],
+      [`en vårdare utan Läkekonst syr inte (${utan ? 'syr' : 'syr inte'}), inte heller strax under HALSA.syLak (${under ? 'syr' : 'syr inte'})`, !utan && !under],
+      [`en vårdare med HALSA.syLak syr det stora såret (${med ? 'syr' : 'syr inte'})`, med],
+      [`den skickligare misslyckas mer sällan (${pr(skicklig)} med 8 i Läkekonst mot ${pr(ovan)} med ${HALSA.syLak})`, skicklig < ovan],
     ];
   },
 };

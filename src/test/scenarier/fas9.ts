@@ -333,11 +333,11 @@ function forbanden(): [string, boolean][] {
   const snord = q.skador![0].av !== undefined && q.skador![0].b === 0;
   s.now += (HALSA.avsnoraTim + 0.5) * SIM.HOUR; halsaSteg(s, q, 300);
   const skadad = ((q.men ?? []) as SIM.Men[]).some(m => m.d === 'benV');
-  // sömnaden: med bennålen sys ett stort sår också utan Läkekonst (steg 15.1.195), och det blir medelstort
+  // sömnaden: med bennålen syr den som har HALSA.syLak i Läkekonst ett stort sår (steg 16.3.105), och det blir medelstort
   const t = SIM.cloneState(s), tg = t.people.find(r => r.id === g.id)!, tq = t.people.find(r => r.id === q.id)!;
   setAmount(t, 'rep', 2); tq.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, b: 1 }];
-  tg.skill.lakekonst = 0; addTool(t, 'nal', tg);
-  const kanUtan = SIM.VARD.sy.fardighet === undefined && SIM.VARD.sy.krav(t, tq, tq.skador![0]!, tg);
+  tg.skill.lakekonst = HALSA.syLak; addTool(t, 'nal', tg);
+  const kanSy = SIM.VARD.sy.fardighet === HALSA.syLak && SIM.VARD.sy.krav(t, tq, tq.skador![0]!, tg) && SIM.vardKan(t, tg, SIM.VARD.sy, tq);
   tg.skill.lakekonst = 20; vard(t, tg, tq); // skickligheten sänker bara risken att sömnaden misslyckas
   const sydd = !!tq.skador![0].sydd && tq.skador![0].g < HALSA.storSar;
   return [
@@ -345,7 +345,7 @@ function forbanden(): [string, boolean][] {
     [`remsan skyddar bättre mot infektion än mossan (${HALSA.remsa} mot ${HALSA.forband})`, remsa],
     [`utan remsa och mossa rivs en remsa ur ett plagg, som slits (${c0.toFixed(2)} → ${rock.c.toFixed(2)})`, plagg],
     [`ett stort sår i benet snörs av och slutar blöda (${snord ? 'ja' : 'nej'}), och sitter avsnörningen för länge skadas benet (${skadad ? 'ja' : 'nej'})`, snord && skadad],
-    [`ett stort sår kan sys också utan Läkekonst (${kanUtan ? 'ja' : 'nej'}), och det sydda blir medelstort (${sydd ? 'ja' : 'nej'})`, kanUtan && sydd],
+    [`ett stort sår kan sys av den som har HALSA.syLak i Läkekonst (${kanSy ? 'ja' : 'nej'}), och det sydda blir medelstort (${sydd ? 'ja' : 'nej'})`, kanSy && sydd],
   ];
 }
 
