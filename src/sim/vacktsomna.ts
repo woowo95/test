@@ -8,7 +8,7 @@
 import type { Fn } from './byggnader';
 import type { GravStil } from './kvarlevor';
 import type { HeligSlag } from './kult';
-import { bitsOf, housesOf, Hus, iHusRek, MATERIAL, type Rek, rekNara, setRek } from './byggnad';
+import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from './byggnad';
 import { count } from './folk';
 import { lasRad, radNr, RADTAL_IDS } from './radtal';
 import { State, useMap } from './typer';
@@ -75,7 +75,7 @@ export function byggMinne(b: State, m: VacktMinne | undefined, fardigt: (b: Stat
     b.nextBit ??= 1;
     const h: Hus = { id: b.nextBit++, namn: q.namn, rek: [], x: q.x, y: q.y, w: q.w, h: q.h, ...(q.fn ? { fn: q.fn as Fn } : {}), ...(q.rumFn ? { rumFn: { ...q.rumFn } } : {}) };
     setRek(h, rek); housesOf(b).push(h);
-    for (const [x, y, mt, dorr] of q.vaggar) bitsOf(b).push({ id: b.nextBit++, x, y, k: MATERIAL[mt]?.k ?? 'vagg', m: mt, b: mt === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: h.id, ...(dorr ? { dorr } : {}) });
+    for (const [x, y, mt, dorr] of q.vaggar) nyBit(b, x, y, mt, h.id, dorr ? { dorr } : undefined);
     fardigt(b, h);
   }
   for (const g of m.gravar) (b.gravar ??= []).push({ ...g, vem: 0 }); // (ingen i byn: vem 0 är ingen person)

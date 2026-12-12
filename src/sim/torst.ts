@@ -28,7 +28,7 @@ import { ALDER, KROPP, ageOf, alive, byId, count, enTillDar, familjOf, forstaGan
 import { areaOf, findL, observe } from './minne';
 import { magont, vattenSmuts } from './smuts';
 import { getMap, perKarta } from './karta';
-import { bitAt, gridOf } from './byggnad';
+import { arBrygga, bitAt, gridOf } from './byggnad';
 import { isKlar, stationRutor, stationerOf, vidStation } from './stationer';
 import { groundOf } from './mark';
 import { clamp, rnd } from './slump';
@@ -179,7 +179,7 @@ export function drickPlats(s: State, p: Person) {
   let best: { x: number; y: number } | undefined, bs = Infinity;
   const prova = (x: number, y: number, nara: boolean) => {
     const i = y * W + x;
-    if (!inMap(x, y) || !sh[i] || !nb[i] && m[i] !== T.Vatten && bitAt(s, x, y)?.m !== 'brygga' || bitAt(s, x, y) && bitAt(s, x, y)!.m !== 'brygga' || (mitt.size && !mitt.has(id[i]))) return;
+    if (!inMap(x, y) || !sh[i] || !nb[i] && m[i] !== T.Vatten && !arBrygga(bitAt(s, x, y)) || bitAt(s, x, y) && !arBrygga(bitAt(s, x, y)) || (mitt.size && !mitt.has(id[i]))) return;
     if (genomVak && !genomIsenVid(s, p, x + 0.5, y + 0.5)) return; // sjöns is är för tjock: bara där en vak går att hugga upp (steg 13.1.15)
     const a = areaOf(x, y);
     let t = tro.get(a);

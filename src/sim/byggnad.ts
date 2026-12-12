@@ -104,6 +104,17 @@ export const dorrDef = (k?: string): DorrDef | undefined => k ? (DORRAR as Recor
 export const dorrRang = (k?: string) => k ? DORR_LIST.indexOf(k as DorrSlag) : -1;
 
 export const bitsOf = (s: State) => (s.byggen ??= []);
+// bryggan och öppningen frågas genom fälten i MATERIAL (steg 16.3.131), aldrig genom materialets namn: en bit är en brygga
+// när materialet har fältet brygga, och ett material som inte kräver något arbete (tim: 0, öppningen) är klart direkt
+export const arBrygga = (b?: { m: string }) => !!b && !!MATERIAL[b.m]?.brygga;
+export const klarDirekt = (m: string) => MATERIAL[m]?.tim === 0;
+// en ny bit av materialet m i huset hus, med det som hör till den (extra), sist i byggena; klar direkt om den inte kräver arbete
+export function nyBit(s: State, x: number, y: number, m: string, hus?: number, extra?: Partial<Bit>): Bit {
+  s.nextBit ??= 1;
+  const b: Bit = { id: s.nextBit++, x, y, k: MATERIAL[m]?.k ?? 'vagg', m, b: klarDirekt(m) ? 1 : 0, mat: 0, c: 1, hus, ...extra };
+  bitsOf(s).push(b);
+  return b;
+}
 export const housesOf = (s: State) => (s.hus ??= []);
 export const husById = (s: State, id?: number) => housesOf(s).find(h => h.id === id);
 // ---------- husets rektanglar (steg 16.3.4) ----------

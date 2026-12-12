@@ -91,7 +91,7 @@ const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.sta
 import { allows, amountOf, avbryt, carryKind, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf } from './lager';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
-import { bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
+import { arBrygga, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
 import { FOR_SIG, arHem, fnOf, forSig, homeless, husIText, samlingRum, varmareInne } from './byggnader';
 import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
@@ -342,7 +342,7 @@ export function spotFor(s: State, act: Act, p: Person): { x: number; y: number }
 }
 // bryggan är en plats att vara på (steg 7.3.11): man sitter där och ser ut över vattnet, och man badar från den
 function bryggSpot(s: State, p: Person) {
-  const br = bitsOf(s).filter(b => b.m === 'brygga' && b.b >= 1);
+  const br = bitsOf(s).filter(b => arBrygga(b) && b.b >= 1);
   if (!br.length || rnd(s, 'val', p) >= VAL.bryggaSitt) return undefined;
   const b = pick(s, br, 'val', p);
   return { x: b.x + 0.5, y: b.y + 0.5 };

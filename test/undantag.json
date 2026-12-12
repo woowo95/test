@@ -1,5 +1,5 @@
 {
-  "summa": 1155,
+  "summa": 1140,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -97,7 +97,7 @@
     },
     "src/sim/bygg.ts": {
       "bygga": 1,
-      "oppning": 5,
+      "oppning": 3,
       "hugga": 1,
       "lera": 1,
       "jord": 1,
@@ -127,12 +127,11 @@
       "byggsten": 2,
       "sten": 2,
       "forrad": 5,
-      "oppning": 10,
+      "oppning": 7,
       "lera": 1,
       "familjehus": 2,
       "sova": 2,
       "vedbod": 1,
-      "brygga": 4,
       "hyllaA": 3,
       "lagerStorreA": 4,
       "lagerNyA": 3,
@@ -165,7 +164,6 @@
       "minne": 1
     },
     "src/sim/dagsarbete.ts": {
-      "oppning": 1,
       "bygga": 1,
       "varda": 1,
       "lara": 1
@@ -647,8 +645,7 @@
       "beratta": 1
     },
     "src/sim/sjo.ts": {
-      "fisk": 2,
-      "brygga": 1
+      "fisk": 2
     },
     "src/sim/skog.ts": {
       "rojaSly": 1,
@@ -802,7 +799,6 @@
       "smalta": 3,
       "dricka": 1,
       "sova": 1,
-      "brygga": 2,
       "brunn": 1,
       "dryck": 2,
       "ata_sno": 1,
@@ -870,9 +866,6 @@
     "src/sim/vacktliv.ts": {
       "gift": 1
     },
-    "src/sim/vacktsomna.ts": {
-      "oppning": 1
-    },
     "src/sim/vagran.ts": {
       "fly": 3
     },
@@ -887,7 +880,6 @@
     "src/sim/val.ts": {
       "beratta": 1,
       "elden": 6,
-      "brygga": 1,
       "hantverk": 1,
       "station": 4,
       "sang": 3,

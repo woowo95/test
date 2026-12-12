@@ -80,7 +80,7 @@ const bynsTak = (s: State, del: string) => {
 const bynsBud = (s: State, del: string, antal: number, timMax?: number): LonBud[] => lonNu(s) && antal > 0 ? [{ av: BYN, antal, tim: lagTal(s, 'lon', 'tim'), tak: bynsTak(s, del), timMax }] : [];
 const vuxna = (s: State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
 // timmarna som är kvar att bygga, och vems bygget är
-const byggTim = (b: import('./byggnad').Bit) => b.forb || b.k === 'oppning' ? 0 : (1 - b.b) * (MATERIAL[b.m]?.tim ?? 0);
+const byggTim = (b: import('./byggnad').Bit) => b.forb ? 0 : (1 - b.b) * (MATERIAL[b.m]?.tim ?? 0);
 const bitAgare = (s: State, b: import('./byggnad').Bit) => { const h = b.hus !== undefined ? husById(s, b.hus) : undefined; return h?.tro !== undefined ? kyrkaId(h.tro) : h?.ag ?? BYN; };
 const bygger = (s: State, tk?: Task) => tk?.act === 'bygga' ? bitById(s, tk.ref) : undefined;
 const tim = (s: State, f: (b: import('./byggnad').Bit) => boolean) => bitsOf(s).reduce((n, b) => n + (f(b) ? byggTim(b) : 0), 0);

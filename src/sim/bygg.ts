@@ -6,7 +6,7 @@ import { bestamd, gen, hans, husIMening, iMening, och, stor, tal } from './ord';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, byId, count, andraGor, forstaGang, livet, living, log } from './folk';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
-import { bitAt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
+import { bitAt, klarDirekt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
 import { groundOf, nyttVatten } from './mark';
 import { kunnighet } from './ekonomi';
@@ -357,9 +357,9 @@ function slutUt(s: State, h: Hus, p: Person) {
       if (!b) continue;
       gamla.push({ ...b });
       const M = MATERIAL[m];
-      b.m = m; b.k = M.k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = b.fot = b.fm = b.mal = b.pryd = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
+      b.m = m; b.k = M.k; b.b = klarDirekt(m) ? 1 : 0; b.mat = 0; b.c = 1; b.dorr = undefined; b.lp = b.lm = b.kl = b.klp = b.klm = b.fot = b.fm = b.mal = b.pryd = undefined; // en öppning är klar direkt, som i bytMaterial (steg 16.3.8)
     }
-    const bygga = ut.oppnas.some(([, , m]) => m !== 'oppning');
+    const bygga = ut.oppnas.some(([, , m]) => !klarDirekt(m));
     ut.oppnas = [];
     touch(s); flyttRumFn(s, h); // rummet som blev större behåller sin funktion (steg 16.3.5)
     // väggen finns inte längre: det materialet räknas inte till huset

@@ -10,7 +10,7 @@ import { faltAt } from './odling';
 import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, OVNING, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
-import { type Bit, Hus, KLINA, MATERIAL, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
+import { type Bit, Hus, KLINA, MATERIAL, arBrygga, klarDirekt, nyBit, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
 import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
@@ -1195,7 +1195,7 @@ const stockvagA: AtgardDef = {
     return ut.sort((a, c) => c.varde / c.kostnad - a.varde / a.kostnad);
   },
 };
-const antalBryggor = (s: State) => bitsOf(s).filter(q => q.m === 'brygga').length;
+const antalBryggor = (s: State) => bitsOf(s).filter(q => arBrygga(q)).length;
 const bryggaA: AtgardDef = {
   namn: 'Brygga', steg: 0,
   foresla: (s, b) => {
@@ -1203,11 +1203,11 @@ const bryggaA: AtgardDef = {
     if (antalBryggor(s) >= PLAN.bryggaRutor * Math.ceil(living(s).length / PLAN.bryggaFolk)) return [];
     const m = getMap(s.seed).tiles, o = omrade(s), sh = strandNu(s);
     // byggs ut: en brygga som är kortare än högst
-    for (const q of bitsOf(s)) if (q.m === 'brygga' && q.b >= 1) for (const [dx, dy] of GRANNAR4) {
+    for (const q of bitsOf(s)) if (arBrygga(q) && q.b >= 1) for (const [dx, dy] of GRANNAR4) {
       const x = q.x + dx, y = q.y + dy, bak = bitAt(s, q.x - dx, q.y - dy);
-      if (!inMap(x, y) || m[y * W + x] !== T.Vatten || gridOf(s).at.has(y * W + x) || bak?.m !== 'brygga') continue;
+      if (!inMap(x, y) || m[y * W + x] !== T.Vatten || gridOf(s).at.has(y * W + x) || !arBrygga(bak)) continue;
       let n = 1, kx = q.x - dx, ky = q.y - dy;
-      while (bitAt(s, kx, ky)?.m === 'brygga') { n++; kx -= dx; ky -= dy; }
+      while (arBrygga(bitAt(s, kx, ky))) { n++; kx -= dx; ky -= dy; }
       if (n < PLAN.bryggaMax) { const ritning = [{ x, y, m: 'brygga' }]; return [{ at: 'bryggaA', x: 0, y: 0, w: 0, h: 0, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: PLAN.forbBrygga, plats: 0 }]; }
     }
     let bast: Andring[] | undefined, bd = Infinity;
@@ -1455,7 +1455,7 @@ function husRitning(x0: number, y0: number, w: number, h: number, dorr: { x: num
 }
 // biten b byter material till m och byggs om från början, hel; en öppning är klar direkt. forb = en förbättring (steg 7.2.10)
 export function bytMaterial(b: Bit, m: string, forb = true) {
-  b.m = m; b.k = MATERIAL[m].k; b.b = m === 'oppning' ? 1 : 0; b.mat = 0; b.c = 1; b.kl = b.klp = b.klm = b.q = b.fot = b.fm = b.mal = b.pryd = undefined;
+  b.m = m; b.k = MATERIAL[m].k; b.b = klarDirekt(m) ? 1 : 0; b.mat = 0; b.c = 1; b.kl = b.klp = b.klm = b.q = b.fot = b.fm = b.mal = b.pryd = undefined;
   if (forb) b.forb = 1;
 }
 function utfor(s: State, f: Forslag, u: ByggBehov, byggare: Person[], ppl: Person[]) {
@@ -1530,7 +1530,7 @@ function bygg(s: State, f: Forslag, u: ByggBehov, by: Person) {
   const hus: Hus = { id: (s.nextBit ??= 1), namn: row.namnFor!(s, iw, ih, same, u.a), rek: f.rek ?? [{ x: f.x, y: f.y, w: f.w, h: f.h }], x: f.x, y: f.y, w: f.w, h: f.h, fn: u.fn, ag: u.a.ag, ...(u.a.tro !== undefined ? { tro: u.a.tro } : {}), ...(f.rumNy ? { rumNy: { ...f.rumNy } } : {}) }; // rummen i raden (steg 16.3.6)
   s.nextBit++;
   for (const a of f.ritning) { const v = bitAt(s, a.x, a.y); if (v && MATERIAL[v.m]?.vag) vagBort(s, v); } // vägen under huset tas bort (steg 10.10.6)
-  for (const a of f.ritning) bitsOf(s).push({ id: s.nextBit++, x: a.x, y: a.y, k: MATERIAL[a.m].k, m: a.m, b: a.m === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: hus.id });
+  for (const a of f.ritning) nyBit(s, a.x, a.y, a.m, hus.id);
   housesOf(s).push(hus); touch(s);
   // (torkhuset byggs runt torkställningarna, steg 9.2.137: det som står innanför väggarna står kvar)
   const innanfor = (t: Station) => !!row.omkring && delarAv(t).every(q => q.x > f.x && q.y > f.y && q.x + q.w < f.x + f.w && q.y + q.h < f.y + f.h);
@@ -1553,7 +1553,7 @@ function husFor(by: Person, h: Hus, iText = false) {
 export function byggUt(s: State, f: Forslag, by: Person, forb: boolean) {
   const h = f.hus!;
   s.nextBit ??= 1;
-  for (const a of f.ritning) bitsOf(s).push({ id: s.nextBit++, x: a.x, y: a.y, k: MATERIAL[a.m].k, m: a.m, b: a.m === 'oppning' ? 1 : 0, mat: 0, c: 1, hus: h.id, ...(forb ? { forb: 1 as const } : {}) });
+  for (const a of f.ritning) nyBit(s, a.x, a.y, a.m, h.id, forb ? { forb: 1 } : undefined);
   h.ut = { x: f.x, y: f.y, w: f.w, h: f.h, rek: f.rek ?? [{ x: f.x, y: f.y, w: f.w, h: f.h }], oppnas: f.oppnas.map(a => [a.x, a.y, a.m]) };
   // det som står ute där den nya delen ska stå rivs, som för ett nytt hus (steg 10.2.77)
   for (const t of stationerI(s, f.x, f.y, f.w, f.h)) rivUtanfor(s, t, f) || flyttUrVagen(s, t); // bärs undan eller plockas isär (steg 16.1.159)

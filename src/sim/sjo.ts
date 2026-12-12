@@ -12,6 +12,7 @@ import { getMap, perKarta, vnoise } from './karta';
 import { GRANNAR4, H, OX, OY, Person, State, T, W, inMap } from './typer';
 import { clamp } from './slump';
 import { balans } from './balans';
+import { arBrygga } from './byggnad';
 
 export interface SjoLogg { t: number; id: number; k: 'fisk' | 'bad' }
 export interface SjoStat {
@@ -151,7 +152,7 @@ function vattenOf(s: State) {
   // bryggorna (steg 7.3.9): rutan går att gå och stå på, och den räknas som strand, så att man fiskar och dricker där
   if (br) {
     if (tiles === m) tiles = m.slice();
-    for (const b of s.byggen ?? []) if (b.m === 'brygga' && b.b >= 1) tiles[b.y * W + b.x] = T.Lera;
+    for (const b of s.byggen ?? []) if (arBrygga(b) && b.b >= 1) tiles[b.y * W + b.x] = T.Lera;
   }
   c = { v, fl, br, tiles, strand: tiles === m ? strandStart(s.seed) : strandAv(tiles) };
   nu.set(s, c);
