@@ -26,7 +26,8 @@ import { addTool, ingenHar, tingOf } from './agande';
 import { type Rum, blocked, gridOf, roomAt, husById } from './byggnad';
 import { rumFnOf as rumFn, sjukKrok, sovKvar, sovPlats, utanBadd } from './byggnader';
 import { ELDSTATIONER, HARD_GNISTOR } from './stationseld';
-import { rumInfo, rumTaggar, sjukstugaKrav } from './rum';
+import { rumInfo, rumTaggar, sjukstugaKrav, stationRakning } from './rum';
+import { receptKostnad } from './projekt';
 import { coldOf, temperature, vaderKrok } from './vader';
 import { KLADMATERIAL, PLAGG, kladAv } from './klader';
 import { paSig } from './utrustning';
@@ -40,7 +41,7 @@ import { tileOf } from './mark';
 import { ACTS } from './handlingar';
 import { HOUR, Person, State } from './typer';
 import { TRANGSEL, sittTrangsel } from './trangsel';
-import { SATEN, STATION, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
+import { SATEN, STATION, STATIONER, kanTek, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
 
 // de enklare möblerna som möbeln k kan ersätta: färdiga, med en ägare vars familj har något över, p:s familj först, sedan det
 // största överskottet
@@ -201,12 +202,13 @@ finareKrok.finare = (s, k) => {
 export const iDass = (s: State, p: Person) => p.task?.act === 'toa' && p.task.phase === 'do' && !!stationDef(stationRutor(s).at.get(tileOf(p.x, p.y))?.k ?? '')?.dass;
 
 // ---------- sjukstugan (steg 12.4.10 och 13.1.14) ----------
-// Sjukstugan är ett rum (kombinationstaggen sjukstuga i RUMSTYPER, rum.ts): bäddar i ett varmt rum med en hylla eller kista, när byn
+// Sjukstugan är ett rum (kombinationstaggen sjukstuga i RUMSTYPER, rum.ts): bäddar i ett varmt rum med ett skåp, när byn
 // kan tekniken. Den som är sjuk med tecken eller har ett öppet sår eller ett benbrott går före de friska till bäddarna där (boende i
 // byggnader.ts) och läker STATION.sjukLak gånger fortare i dem (lakKrok i halsa.ts). En frisk kan sova där men vilar sämre (RUM_MINUS),
 // och eftersom smittan räknas per rum (sjukdom.ts) smittas hen lättare. Byn vill ha en sjukstuga när fler vill ligga i en än det finns
-// bäddar i byns sjukstugor, och byggplanen ställer det rummet kräver (en bädd, ett fyrfat om ingen härd värmer, en hylla) i ett rum där
-// ingen annan sover
+// bäddar i byns sjukstugor, och byggplanen ställer det rummet kräver (en bädd, ett fyrfat om ingen härd värmer, ett skåp) i ett rum där
+// ingen annan sover. Skåpet är varje möbel vars rad i STATIONER har rummet skap (hyllan och kistan, steg 16.3.130), och det som
+// byggs är den billigaste av dem som någon i byn kan bygga (receptKostnad)
 // behovet av sjukstugan (steg 12.1.235): timmarna läkning som sjukstugans bädd sparar mot den egna bädden (skadornas timmar kvar,
 // grad gånger lakTim, och sjukstugan läker STATION.sjukLak gånger fortare), och för den som är sjuk med tecken vad det är värt
 // att ligga för sig. Den som sparar mer än STATION.sjukVinst timmar vill ligga i sjukstugan, och de med störst behov får bäddarna först
@@ -223,7 +225,7 @@ lakKrok.badd = (s, p) => iSjukbadd(s, p) ? STATION.sjukLak : 1;
 // fler vill ligga i en sjukstuga än det finns bäddar där
 const stugaVill = (s: State) => living(s).some(q => knows(q, 'sjukstuga')) && living(s).filter(q => villSjukbadd(s, q)).length > sjukBaddar(s).length;
 // rummet som görs till en sjukstuga: en sjukstuga som finns och har plats för en bädd till, annars ett rum i byns hus där man sover
-// (inget familjehus) och ingen sover, eller som redan har ett fyrfat, en hylla eller en kista. Det som har mest av det rummet kräver först
+// (inget familjehus) och ingen sover, eller som redan har ett fyrfat eller ett skåp. Det som har mest av det rummet kräver först
 function sjukRum(s: State) {
   if (!stugaVill(s)) return undefined;
   let best: Rum | undefined, bs = -1;
@@ -238,20 +240,29 @@ function sjukRum(s: State) {
   }
   return best;
 }
-// det sjukstugan saknar: en bädd till, värme eller en hylla
+// det sjukstugan saknar: en bädd till, värme eller ett skåp
 const stugaSaknar = (s: State, r: Rum) => { const i = rumInfo(s, r, true); return { badd: arStuga(s, r) || !(i.badd ?? 0), varme: i.eld < 1, skap: !(i.skap ?? 0) }; };
 const paborjad = (s: State, k: string, r: Rum) => stationerOf(s).some(t => t.k === k && !isKlar(t) && roomAt(s, t.x, t.y) === r);
+// sjukstugans skåp (steg 16.3.130): möblerna vars rad i STATIONER har rummet skap, och av dem den billigaste som någon i byn kan
+// bygga (annars den billigaste)
+const arSkap = (k: string) => { const d = stationDef(k); return !!d && stationRakning(d).includes('skap'); };
+export function stugaSkapK(s: State): string | undefined {
+  const ks = Object.keys(STATIONER).filter(arSkap), kan = ks.filter(k => living(s).some(q => kanTek(q, stationDef(k)!)));
+  return (kan.length ? kan : ks).reduce<string | undefined>((a, k) => a === undefined || receptKostnad(stationDef(k)!) < receptKostnad(stationDef(a)!) ? k : a, undefined);
+}
+const skapPaborjat = (s: State, r: Rum) => stationerOf(s).some(t => arSkap(t.k) && !isKlar(t) && roomAt(s, t.x, t.y) === r);
 finareKrok.sjuk = s => { const r = sjukRum(s); return r && stugaSaknar(s, r).badd && !paborjad(s, 'halmbadd', r) ? 1 : 0; };
-finareKrok.stugaSkap = (s, k) => { if (k !== 'hylla') return 0; const r = sjukRum(s); return r && stugaSaknar(s, r).skap && !paborjad(s, k, r) ? 1 : 0; };
+finareKrok.stugaSkap = (s, k) => { if (!arSkap(k) || k !== stugaSkapK(s)) return 0; const r = sjukRum(s); return r && stugaSaknar(s, r).skap && !skapPaborjat(s, r) ? 1 : 0; };
 export const stugaVarme = (s: State) => { const r = sjukRum(s); return r && stugaSaknar(s, r).varme && !paborjad(s, 'fyrfat', r) ? r : undefined; };
-// var bädden och hyllan till sjukstugan står: i rummet, när det är den som behövs (en bädd bara när alla andra har en)
+// var bädden och skåpet till sjukstugan står: i rummet, när det är den som behövs (en bädd bara när alla andra har en)
 moblerKrok.stugaSite = (s, k) => {
-  if (k !== 'halmbadd' && k !== 'hylla') return undefined;
+  const skap = arSkap(k);
+  if (k !== 'halmbadd' && !skap) return undefined;
   const r = sjukRum(s);
   if (!r) return undefined;
   const sak = stugaSaknar(s, r);
   if (k === 'halmbadd' && sak.badd && !utanBadd(s)) return moblerKrok.inne(s, k, r);
-  if (k === 'hylla' && sak.skap) return moblerKrok.inne(s, k, r);
+  if (skap && sak.skap && k === stugaSkapK(s)) return moblerKrok.inne(s, k, r);
   return undefined;
 };
 

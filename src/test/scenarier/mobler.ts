@@ -394,6 +394,66 @@ SCENARIER.sjukstuga = {
   },
 };
 
+SCENARIER.stugaskap = {
+  text: 'Sjukstugans skåp (steg 16.3.130, rum.ts och mobler.ts): skåpet är varje möbel vars rad i STATIONER har rummet skap. En sjukstuga med en kista men ingen hylla är utrustad, en ny möbel med rummet skap räknas utan någon annan ändring, och byn bygger den billigaste skåpmöbeln i sjukstugan: hyllan, och kistan när den är billigast, som då är rummets och ingens egen',
+  kor: () => {
+    const s = SIM.createState(1, START), folk = SIM.living(s).filter(x => SIM.ageOf(x, s.now) >= SIM.ALDER.vuxen), [p, q] = folk;
+    klockan(s, 22);
+    const hus = medHus(s); if (!hus) return [['ett hus', false]];
+    p.tek = { ...p.tek, sjukstuga: 1 }; SIM.touch(s);
+    const t = medBank(s, 'halmbadd'), r = () => SIM.roomAt(s, t.x, t.y)!;
+    const andrat = () => { SIM.touch(s); s.byggV = (s.byggV ?? 0) + 1; };
+    const iRum = (k: string) => { const at = SIM.moblerKrok.inne(s, k, r()); if (!at) return undefined; const st = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x: at.x, y: at.y, kvar: 0, inne: 1, ...(at.rot ? { rot: 1 } : {}) } as SIM.Station; (s.stationer ??= []).push(st); andrat(); return st; };
+    const bort = (st: SIM.Station) => { s.stationer = SIM.stationerOf(s).filter(x => x !== st); andrat(); };
+    const stuga = () => SIM.rumTaggar(s, r()).has('sjukstuga');
+    if (!SIM.rumTaggar(s, r()).has('varmt') && !iRum('fyrfat')) return [['fyrfatet i bäddens rum', false]];
+    const utanSkap = !stuga();
+    // en kista men ingen hylla
+    const kista = iRum('kista'); if (!kista) return [['kistan i bäddens rum', false]];
+    const medKista = stuga() && !SIM.stationerOf(s).some(x => x.k === 'hylla' && SIM.roomAt(s, x.x, x.y) === r());
+    bort(kista);
+    // en ny möbel med rummet skap, utan någon annan ändring
+    const ST = SIM.STATIONER as unknown as Record<string, SIM.StationDef>;
+    ST.provskap = { ...ST.hylla, namn: 'Provskåp', forvar: undefined, rum: ['skap'] };
+    const ny = iRum('provskap'); if (!ny) { delete ST.provskap; return [['provskåpet i bäddens rum', false]]; }
+    const medNy = stuga();
+    bort(ny); delete ST.provskap;
+    const utanIgen = !stuga();
+    // två vill ligga i sjukstugan: byn vill ha ett skåp där, den billigaste skåpmöbeln
+    for (const x of [p, q]) { (x.skador ??= []).push({ d: 'hoger_ben', k: 'benbrott', g: 1, b: 0 } as unknown as SIM.Skada); }
+    andrat();
+    const iStugan = (k: string) => { const at = SIM.stationSite(s, k); return !!at && SIM.roomAt(s, at.x, at.y) === r(); };
+    const hyllaVill = SIM.finareKrok.stugaSkap(s, 'hylla'), kistaVill0 = SIM.finareKrok.stugaSkap(s, 'kista'), hyllaDar = iStugan('hylla'), kistaDar0 = iStugan('kista');
+    const hk = SIM.receptKostnad(ST.hylla), kk0 = SIM.receptKostnad(ST.kista);
+    // kistan blir billigast: då är det den byn vill ha i sjukstugan, och den byggs av den som bygger åt byn
+    const kistaAv = ST.kista.av; ST.kista.av = { plankor: 1 };
+    const kk = SIM.receptKostnad(ST.kista);
+    const kistaVill = SIM.finareKrok.stugaSkap(s, 'kista'), hyllaVill1 = SIM.finareKrok.stugaSkap(s, 'hylla'), kistaDar = iStugan('kista');
+    const w = folk.find(x => x !== p && x !== q && !SIM.villKista(s, x)) ?? folk.find(x => !SIM.villKista(s, x));
+    let kan = false, utanAgare = false, utrustad = false, iRummet = false;
+    if (w) {
+      w.tek = { ...w.tek, hylla: 1 }; w.task = undefined; SIM.setStock(s, { plankor: 5 }); andrat();
+      kan = SIM.kanBygga(s, w, 'kista');
+      const tk = { act: 'station', phase: 'go', tool: 'kista', tx: w.x, ty: w.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      SIM.stationBorja(s, w, tk);
+      const byggd = SIM.stationerOf(s).find(x => x.k === 'kista' && !SIM.isKlar(x));
+      iRummet = !!byggd && SIM.roomAt(s, byggd.x, byggd.y) === r();
+      utanAgare = !!byggd && byggd.ag === undefined;
+      if (byggd) { byggd.kvar = 0; byggd.utanMat = undefined; andrat(); utrustad = stuga(); }
+    }
+    ST.kista.av = kistaAv;
+    return [
+      [`utan skåp är rummet ingen sjukstuga (${utanSkap})`, utanSkap],
+      [`med en kista men ingen hylla är rummet en sjukstuga (${medKista})`, medKista],
+      [`en ny möbel med rummet skap gör rummet till en sjukstuga (${medNy}), och utan den är det ingen igen (${utanIgen})`, medNy && utanIgen],
+      [`hyllan är billigast (${hk.toFixed(2)} mot kistans ${kk0.toFixed(2)}): byn vill ha en hylla i sjukstugan (${hyllaVill}, där: ${hyllaDar}) och ingen kista (${kistaVill0}, där: ${kistaDar0})`, hk < kk0 && hyllaVill === 1 && hyllaDar && kistaVill0 === 0 && !kistaDar0],
+      [`när kistan är billigast (${kk.toFixed(2)}) vill byn ha den i sjukstugan (${kistaVill}, där: ${kistaDar}) och ingen hylla (${hyllaVill1})`, kk < hk && kistaVill === 1 && kistaDar && hyllaVill1 === 0],
+      [`den som inte vill ha en egen kista bygger den åt sjukstugan (${kan}), i rummet (${iRummet}), och den är ingens egen (${utanAgare})`, kan && iRummet && utanAgare],
+      [`när kistan är byggd är sjukstugan utrustad (${utrustad})`, utrustad],
+    ];
+  },
+};
+
 SCENARIER.fyrfat = {
   text: 'Fyrfatet (steg 12.4.11, mobler.ts): ett fat av 3 lera (10 minuter, tekniken Fyrfat) med glödande kol, som värmer ett litet rum utan härd; elden är en rad i ELDSTATIONER med bränslet kol, rymmer 3 kol och 1 kol räcker 8 timmar, och den gnistrar en tiondel så mycket som lägerelden',
   kor: () => {

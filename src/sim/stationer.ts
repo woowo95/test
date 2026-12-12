@@ -158,7 +158,7 @@ export const STATION = balans('station', {
 interface Utkant { drag?: true; till: number; avst: number; vatten?: true; falt?: true; tradFri?: true; faltNara?: true } // faltNara: så nära ett fält som möjligt (komposten, steg 10.2.93) // tradFri: söker en plats utan träd (bara latrinen, steg 8.1.14)
 interface Forvar { rymmer: number; redskap?: true; bara?: readonly string[]; tak?: true; stangd?: true; privat?: true }
 // vad en station räknas som i rummet (steg 15.5.1): räknaren i RumInfo (rum.ts) som den lägger till, eller ingen
-export type RumRakning = 'arbete' | 'scen' | 'tork' | 'slakt' | 'smedja' | 'ovning' | 'vapen';
+export type RumRakning = 'arbete' | 'scen' | 'tork' | 'slakt' | 'smedja' | 'ovning' | 'vapen' | 'skap'; // skap: ett skåp för salvan och förbanden i sjukstugan (steg 16.3.130)
 interface StationDel { namn: string; ikon?: string; w: number; h: number; arbete?: true; av?: Record<string, number>; min?: number; eld?: true } // en del i en station med delar (steg 9.4.1); av och min = delens eget bygge, eld = stationens eld hör till delen (steg 12.1.17)
 // byggNamn = uppgiftens namn när meningen bygger inte kan kortas till det (kortBygg)
 // ersatter = möbeln byts mot en av den sorten genom Hemmen blir finare (sängen mot halmbädden, steg 12.4.3, mobler.ts), vila = vilan per timme och tanken för den som sover i den, i stället för halmbäddens
@@ -326,12 +326,12 @@ export const STATIONER = {
   },
   // förvaringen (steg 2.3.6): står i en lagerplats, på en ruta där något redan ligger, och går inte att gå igenom
   hylla: { ljus: true, // ett talgljus kan stå här (ljusPlatser i ljus.ts, steg 12.1.107)
-    namn: 'Hylla', ikon: 'hylla', w: 1, h: 1, tek: ['hylla'], av: RECEPT.hylla.av, min: RECEPT.hylla.min, gor: [], mobel: true, flera: true, forvar: { rymmer: STATION.hyllaRymmer },
+    namn: 'Hylla', ikon: 'hylla', w: 1, h: 1, tek: ['hylla'], av: RECEPT.hylla.av, min: RECEPT.hylla.min, gor: [], mobel: true, flera: true, rum: ['skap'], forvar: { rymmer: STATION.hyllaRymmer },
     bygger: 'Bygger en hylla av virke och rep i lagret.',
     forsta: '{namn} byggde byns första hylla. På den ryms flera högar på samma plats, så att lagret tar mindre plats.',
   },
   kista: {
-    namn: 'Kista', ikon: 'kista', w: 1, h: 1, tek: ['hylla'], av: RECEPT.kista.av, min: RECEPT.kista.min, gor: [], mobel: true, flera: true, forvar: { rymmer: STATION.kistaRymmer, tak: true, stangd: true, privat: true },
+    namn: 'Kista', ikon: 'kista', w: 1, h: 1, tek: ['hylla'], av: RECEPT.kista.av, min: RECEPT.kista.min, gor: [], mobel: true, flera: true, rum: ['skap'], forvar: { rymmer: STATION.kistaRymmer, tak: true, stangd: true, privat: true },
     bygger: 'Bygger en kista åt sig själv, i rummet där man sover.',
     forsta: '{namn} byggde byns första kista, i rummet där {han} sover. Där ligger {hans} redskap och kläder när {han} inte använder dem, och de slits som under tak.',
   },
@@ -1449,6 +1449,9 @@ krubbaKrok.iRum = (s, r) => stationerOf(s).some(t => stationDef(t.k)?.fahus && s
 // ägaren är också byggaren (kistan, pyntet och det som ägs): bara hen bygger vidare. En säng som får den gamla bäddens ägare
 // kan byggas av vem som helst som får bygga i huset (steg 12.1.243)
 export const agarenBygger = (d: StationDef | undefined) => !!(d?.forvar?.privat || d?.pynt && !d.golv || d?.agd); // mattan är rummets (steg 16.3.3)
+// stationen k byggs åt sjukstugan på platsen at (steg 16.3.130): den är rummets och ingens egen, så en kista där byggs av den som
+// bygger åt byn, inte av den som vill ha en egen kista
+const atStugan = (s: State, k: string, at?: { x: number; y: number }) => { const st = moblerKrok.stugaSite(s, k); return !!st && (!at || st.x === at.x && st.y === at.y); };
 export const halvbyggd = (s: State, k: string, p?: Person) => stationerOf(s).find(t => t.k === k && !isKlar(t) && (t.ag === undefined || !agarenBygger(stationDef(k)) || t.ag === p?.id) && (t.tro === undefined || !p || t.tro === p.tro) && (!p || farBygga(s, husAv(s, t), p)));
 // en annan än p har tagit uppgiften att bygga en ny station av sorten k och har inte börjat på den än (steg 10.2.5)
 const nyPaVag = (s: State, k: string, p?: Person) => living(s).some(q => q !== p && q.task?.act === 'station' && q.task.tool === k);
@@ -1491,7 +1494,7 @@ export function kanBygga(s: State, p: Person, k: StationSlag) {
   const h = halvbyggd(s, k, p);
   if (h) return Object.entries(nastaAv(k, h)).every(([m, n]) => getable(s, p, m) + vidBygget(s, h, m) >= n); // nästa del tar sitt material (steg 12.1.17), och det som redan bars dit räknas (steg 15.1.43)
   if (nyPaVag(s, k, p)) return false; // en annan är redan på väg att bygga en ny av sorten: det byn saknar är under arbete
-  return (!d.forvar?.privat || villKista(s, p)) && (!d.pynt || villPynt(s, p, k)) && Object.entries(nastaAv(k)).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && !!stationSite(s, k, p);
+  return (!d.forvar?.privat || villKista(s, p) || atStugan(s, k)) && (!d.pynt || villPynt(s, p, k)) && Object.entries(nastaAv(k)).every(([m, n]) => getable(s, p, m) >= n + eldReserv(s, m)) && !!stationSite(s, k, p);
 }
 // trons möbler (steg 10.3.19): en vuxen troende, när trons hus saknar möbeln och kyrkan äger materialet (det hämtas aldrig)
 function kanByggaTro(s: State, p: Person, k: StationSlag) {
@@ -1509,7 +1512,7 @@ export function receptStation(s: State, p: Person, k: StationSlag): Recept | und
   const h = halvbyggd(s, k, p);
   if (h) { const av = nastaAv(k, h); return Object.keys(av).length ? { av } : undefined; } // nästa del av en station i delar (steg 12.1.17)
   if (nyPaVag(s, k, p)) return undefined;
-  if (d.forvar?.privat && !villKista(s, p) || d.pynt && !villPynt(s, p, k)) return undefined;
+  if (d.forvar?.privat && !villKista(s, p) && !atStugan(s, k) || d.pynt && !villPynt(s, p, k)) return undefined;
   return { av: nastaAv(k), verktyg: d.verktyg }; // ett redskap som fattas blir ett projekt på samma nivå (steg 6.2.19)
 }
 // bikupan (steg 10.10.16): byn vill ha en kupa till när ingen tom kupa står och draget på den bästa lediga platsen är minst
@@ -1541,7 +1544,7 @@ function nyStation(s: State, p: Person, k: string, at: NonNullable<ReturnType<ty
   if (delar && d.delar) { delar.forEach((q, i) => { q.kvar = delMin(d, i) * MIN; }); if (!utanMat) delar[0].mat = 1; summaKvar(t); } // varje del sitt bygge (steg 12.1.17)
   else if (utanMat) t.utanMat = 1;
   if (tro !== undefined) t.tro = tro;
-  if (agarenBygger(d)) t.ag = p.id; // kistan och pyntet är hens (steg 2.10.18, 4.3.4)
+  if (agarenBygger(d) && !atStugan(s, k, at)) t.ag = p.id; // kistan och pyntet är hens (steg 2.10.18, 4.3.4), utom sjukstugans skåp
   if (gammal) moblerKrok.ersatt(s, gammal, t); // halmbädden tas isär, och sängen får dess ägare och skinnfäll (mobler.ts)
   (s.stationer ??= []).push(t);
   if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); for (const z of zonesOf(s).filter(z => z.hus === undefined && rutorAv(t.x, t.y, w, h).some(q => inZone(z, q.x, q.y)))) flyttaLager(s, z); } // lagret i vägen (steg 8.1.15)

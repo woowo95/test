@@ -1,5 +1,5 @@
 {
-  "summa": 1160,
+  "summa": 1155,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -514,7 +514,6 @@
       "pall": 1,
       "toa": 1,
       "naringshus": 1,
-      "hylla": 3,
       "halmbadd": 2,
       "ull": 1
     },
@@ -624,8 +623,6 @@
     "src/sim/rum.ts": {
       "sovrum": 1,
       "naringshus": 1,
-      "hylla": 1,
-      "kista": 1,
       "toa": 1,
       "oppning": 1
     },

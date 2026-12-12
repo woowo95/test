@@ -155,7 +155,6 @@ export function rumInfo(s: State, r: Rum, utanFolk = false, utanLagret = false):
     // utom kökets stationer, som gör rummet till ett kök, och disken (steg 15.1.16)
     for (const rr of stationRakning(d)) i[rr] = (i[rr] ?? 0) + 1;
     if (d.sover) { i.badd = (i.badd ?? 0) + 1; if (husById(s, r.hus)?.fn === 'naringshus') i.sov++; } // nattlogiets bäddar är gästernas sovplatser (steg 14.1.12) // halmbädden och sängen
-    if (t.k === 'hylla' || t.k === 'kista') i.skap = (i.skap ?? 0) + 1; // för salvan och förbanden i sjukstugan (steg 13.1.14)
     if (d.fahus) i.krubba++;
     if (d.varmer) i.eld++; // fyrfatet värmer rummet som en härd (taggen Varmt, steg 12.4.11)
     if (d.kok) i.kok++;
