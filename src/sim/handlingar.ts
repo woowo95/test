@@ -119,6 +119,7 @@ export interface ActDef {
   trott?: number; // tröttar så här många gånger så mycket som annat tungt arbete (träningen, steg 15.5.1)
   vila?: true; // man återhämtar sig
   sover?: true; // personen sover och ser eller hör inget av det som händer runt omkring (vaken nedan, steg 16.3.125)
+  spanar?: number; // siktfaktorn: den som gör det spanar och ser rövare och vargar på så här många gånger vaktens avstånd (ROVARE.vaktSer, VARG.vaktSer), andra på folkets (synhallAv nedan, steg 16.3.126)
   lugn?: true; // ... men sitter och gör något annat än att vila (samtal, lyssna, äta, handarbete): vilan kommer långsamt (KROPP.restLugn, steg 16.1.140)
   nara?: true; // görs nära någon annan (samtalet, vården, lärlingen, kön, slagsmålet, sömnen i sängarna): trängseln räknas inte (npm run trangsel, steg B.21)
   hantverk?: true; // övar hantverk
@@ -190,7 +191,7 @@ const DEF = {
   lyssna: { namn: 'Lyssnar', nara: true, sitta: true, tecken: '👂', vila: true, lugn: true, dygn: true, stilla: true, plats: 'elden' },
   beratta: { namn: 'Berättar', nara: true, sitta: true, yrke: 'Berättare', slag: 'prata', social: true, tilltal: true, dygn: true, plats: 'elden' },
   hantverk: { namn: 'Gör handarbete', yrke: 'Hantverkare', slag: 'hantverk', verktyg: { rep: 'Tvinnar rep' }, vila: true, lugn: true, hantverk: true, kunna: 0.05, social: true, dygn: true, stilla: true, plats: 'elden' },
-  vakt: { vaksam: true, ute: true, namn: 'Håller vakt', ansikte: 'lugn', yrke: 'Väktare', tecken: '👁️', ikon: 'a_vakt', social: true, skamfri: true, dygn: true, stilla: true, vapen: true, plats: 'elden', radie: 2.6, fortsatter: ['varg'] as const },
+  vakt: { vaksam: true, spanar: 1, ute: true, namn: 'Håller vakt', ansikte: 'lugn', yrke: 'Väktare', tecken: '👁️', ikon: 'a_vakt', social: true, skamfri: true, dygn: true, stilla: true, vapen: true, plats: 'elden', radie: 2.6, fortsatter: ['varg'] as const },
   // när vargar är nära (steg 3.7.15, varg.ts): de svaga gömmer sig i huset, de modiga väntar med vapen vid elden
   // nöden avbryter inte den som gömmer sig eller väntar med vapen (nodFri): faran väljer ändå samma sak igen, och förut valde den som behövde gå på toa om sin uppgift i varje slag så länge vargarna var nära
   gomma: { vaksam: true, namn: 'Gömmer sig', ansikte: 'radd', tecken: '🫣', dygn: true, stilla: true, plats: 'sang', nodFri: true, fortsatter: ['varg'] as const },
@@ -469,6 +470,10 @@ export const ACT_LIST = Object.keys(DEF) as Act[];
 // är personen vaken (steg 16.3.125): den som gör något utan fältet sover. Alla som ser eller hör något frågar den (brand, flod,
 // tornado, sport, vargar, rövare, björnen, rykten, ljuset och vakenHemma); den som vilar eller hälsar på är vaken
 export const vaken = (p: { task?: Task }) => !(p.task && (ACTS as Record<string, ActDef>)[p.task.act]?.sover);
+// spanar personen (steg 16.3.126): siktfaktorn i handlingens rad, 0 för den som inte spanar
+export const spanar = (p: { task?: Task }) => (p.task && (ACTS as Record<string, ActDef>)[p.task.act]?.spanar) || 0;
+// så långt ser personen rövare och vargar: den som spanar vaktens avstånd gånger siktfaktorn, andra folkets
+export const synhallAv = (p: { task?: Task }, folk: number, vakt: number) => { const f = spanar(p); return f > 0 ? vakt * f : folk; };
 export const ACT_NAMES = Object.fromEntries(ACT_LIST.map(a => [a, ACTS[a].namn])) as Record<Act, string>;
 export const isWork = (a: Act) => ACTS[a].arbete !== undefined;
 // arbetena som väljs efter byns behov (de andra är sätt att göra dem, t.ex. att fälla och hugga är vedarbete med yxa)

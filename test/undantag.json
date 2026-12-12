@@ -1,5 +1,5 @@
 {
-  "summa": 1190,
+  "summa": 1186,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -610,7 +610,7 @@
     "src/sim/rovare.ts": {
       "rovare": 7,
       "fackla": 1,
-      "vakt": 6,
+      "vakt": 5,
       "strid": 11,
       "horn": 1,
       "varna": 1,
@@ -941,7 +941,6 @@
       "mat": 1
     },
     "src/sim/varg.ts": {
-      "vakt": 3,
       "rovare": 4,
       "vargjakt": 4,
       "medvetslos": 1,

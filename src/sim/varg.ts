@@ -17,7 +17,7 @@ import { FLOCKARTER, dodaDjur, dragOf, djurOf, flockGrupper, flockOf, grupperOf,
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
-import { Act, larmAvbryter, vaken } from './handlingar';
+import { Act, larmAvbryter, spanar, synhallAv, vaken } from './handlingar';
 import { brinnerNara, eldXY, eldarOf } from './eld';
 import { eldPlats, getMap } from './karta';
 import { groundOf, punktIRuta } from './mark';
@@ -281,10 +281,10 @@ function drasTillByn(s: State, f: Vargflock) {
 function ses(s: State, f: Vargflock, folk: Person[]) {
   if (f.sedd !== undefined && s.now - f.sedd < MIN) return;
   const natt = isLight(s.now) ? 1 : VARG.nattSer, dimma = 1 - VARG.dimmaSer * vaderNu(s).dimma;
-  const ser = (q: Person) => vaken(q) && avst(q, f) < (q.task?.act === 'vakt' ? VARG.vaktSer : VARG.folkSer) * natt * dimma;
-  const hund = folk.some(q => q.task?.act === 'vakt' && ser(q)) ? undefined : hundSkaller(s, d => avst(d, f)); // vakthunden hör flocken före vakten (steg 9.8.11)
+  const ser = (q: Person) => vaken(q) && avst(q, f) < synhallAv(q, VARG.folkSer, VARG.vaktSer) * natt * dimma; // den som spanar ser längst (fältet spanar i ACTS, steg 16.3.126)
+  const hund = folk.some(q => spanar(q) > 0 && ser(q)) ? undefined : hundSkaller(s, d => avst(d, f)); // vakthunden hör flocken före vakten (steg 9.8.11)
   if (hund && !vaken(hund.p)) { avbryt(s, hund.p); hund.p.task = undefined; }
-  const vakt = folk.find(q => q.task?.act === 'vakt' && ser(q)) ?? hund?.p, p = vakt ?? folk.find(ser);
+  const vakt = folk.find(q => spanar(q) > 0 && ser(q)) ?? hund?.p, p = vakt ?? folk.find(ser);
   if (!p) return;
   // den som ser flocken och redan vet förnyar larmet tyst; den första som inte vet ropar (steg B.59)
   const vet = new Set(folk.filter(q => larmGaller(s, q, 'varg'))), nytt = !vet.size;

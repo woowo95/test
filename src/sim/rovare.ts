@@ -22,7 +22,7 @@ import { vattenNu } from './sjo';
 import { avst, clamp, hash3, rnd } from './slump';
 import { MITTKROPP, STRID, VAPEN, stridsvarde, stridsvardeAv, type Vapen, efterKampen, harSlagits, type Kampe } from './strid';
 import { isLight, lightLevel } from './tid';
-import { larmAvbryter, vaken } from './handlingar';
+import { larmAvbryter, synhallAv, vaken } from './handlingar';
 import { lagGaller } from './lagar';
 import { ledareOf } from './styre';
 import { MISS, missnojeMotgang } from './rost';
@@ -370,10 +370,10 @@ function facklaSteg(s: State, f: Rovarflock) {
   if (!t) { const led = rovarna(s, f)[0]; if (!led) return; t = { id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k: 'fackla', c: 1, agare: led.id }; (s.gastTing ??= []).push(t); } // ett gäng går aldrig ut utan en fackla
   t.tand = t.agare; t.tandT = s.now; count(s, 'rovarFackla');
 }
-// så långt ser q gänget: vakten längst, kortare på natten (men längre bort när gänget har en tänd fackla) och i dimma
+// så långt ser q gänget: den som spanar längst (fältet spanar i ACTS, steg 16.3.126), kortare på natten (men längre bort när gänget har en tänd fackla) och i dimma
 export function synhall(s: State, f: Rovarflock, q: Person) {
   const ljus = lightLevel(s.now) > 0 ? 1 : facklaTand(s, f) ? ROVARE.fackelSer : ROVARE.nattSer;
-  return (q.task?.act === 'vakt' ? ROVARE.vaktSer : ROVARE.folkSer) * ljus * (1 - ROVARE.dimmaSer * vaderNu(s).dimma);
+  return synhallAv(q, ROVARE.folkSer, ROVARE.vaktSer) * ljus * (1 - ROVARE.dimmaSer * vaderNu(s).dimma);
 }
 // Att se dem: var och en som är vaken och ute och har gänget inom synhåll kan upptäcka det (en chans per tid) och vet sedan (larmet hos personen). Den som är långt borta vet
 // ingenting förrän hen själv ser dem eller hör en varning. Vakthunden hör dem före vakten (steg 9.8.11)

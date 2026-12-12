@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125 och 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126 och 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -8,7 +8,7 @@ import { foretagBy } from './fas14';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, utanStartKlader, medVatten, vidStack } from './hjalp';
+import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -3221,6 +3221,57 @@ SCENARIER.vaken = {
       [`den som ligger sjuk i bädden märker dem likadant som den som sover: ingen (${rad('badd')})`, alla('badd', false)],
       [`den som sover märker ingen (${rad('sova')})`, alla('sova', false)],
       [`den som ligger medvetslös märker ingen (${rad('medvetslos')})`, alla('medvetslos', false)],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.spanar = {
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,rovare.ser=100000' }, // den som har gänget inom synhåll ser det genast: provet gäller synhållet
+  text: 'Steg 16.3.126: vaktens längre syn kommer ur fältet spanar i ACTS (en siktfaktor gånger vaktens avstånd, ROVARE.vaktSer och VARG.vaktSer), inte ur handlingens namn. En ny handling med fältet och ingen annan ändring ser rövarna och vargarna på vaktens avstånd, där den som gör något annat inte ser dem; med en lägre siktfaktor ser den kortare',
+  kor: () => {
+    const { ROVARE, VARG } = SIM;
+    const A = SIM.ACTS as Record<string, SIM.ActDef>;
+    const ny = () => { const s = SIM.createState(6, START); klockan(s, 12); for (const c of SIM.klanerOf(s)) c.inst = -60; for (const p of living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; s.tamdjur = (s.tamdjur ?? []).filter(d => d.art !== 'hund'); return s; };
+    const gor = (s: SIM.State, p: SIM.Person, act: string, x: number, y: number) => { p.x = x; p.y = y; p.larm = undefined; p.task = { act, phase: 'do', tx: x, ty: y, until: s.now + 20 * HOUR, carry: 0 } as SIM.Task; };
+    const x0 = 10.5, y0 = 20.5;
+    // rövarna: gänget står på en punkt, p står d rutor bort och gör act. Ser hen gänget?
+    const rovare = (act: string, d: number) => {
+      const s = ny(), f = rovarGang(s, 3, { x: x0, y: y0 }), p = vuxna(s)[0];
+      SIM.rovarSteg(s, 1);
+      for (const r of SIM.rovarna(s, f)) { r.x = x0; r.y = y0; }
+      gor(s, p, act, x0 + d, y0);
+      SIM.rovarSteg(s, 1);
+      return p.larm?.rovare !== undefined;
+    };
+    // vargarna: en flock står d rutor bort på dagen. Ser p den?
+    const varg = (act: string, d: number) => {
+      const s = ny(), p = vuxna(s)[0];
+      gor(s, p, act, x0 + d, y0);
+      const id = s.vargNr = (s.vargNr ?? 0) + 1;
+      (s.vargar ??= []).push({ id, vargar: [10_000_000 + id * 8, 10_000_001 + id * 8], x: x0, y: y0, mx: x0, my: y0, gar: s.now + 48 * HOUR, hunger: 0.2, gor: 'stryker' });
+      SIM.vargSteg(s, 1);
+      return !!p.larm?.varg;
+    };
+    // avstånden: tre fjärdedelar av vaktens syn (längre än folkets), och för den lägre siktfaktorn 0,6 strax innanför och strax utanför
+    const rd = ROVARE.vaktSer * 0.75, vd = VARG.vaktSer * 0.75;
+    const vakt = { r: rovare('vakt', rd), v: varg('vakt', vd) };
+    const fore = { r: rovare('provspan', rd), v: varg('provspan', vd) };
+    A.provspan = { namn: 'Spanar (prov)', spanar: 1 };
+    let hel, lag;
+    try {
+      hel = { r: rovare('provspan', rd), v: varg('provspan', vd), rs: SIM.synhallAv({ task: { act: 'provspan' } as unknown as SIM.Task }, ROVARE.folkSer, ROVARE.vaktSer) };
+      A.provspan.spanar = 0.6;
+      lag = { rIn: rovare('provspan', ROVARE.vaktSer * 0.55), rUt: rovare('provspan', ROVARE.vaktSer * 0.65), vIn: varg('provspan', VARG.vaktSer * 0.55), vUt: varg('provspan', VARG.vaktSer * 0.65) };
+    } finally { delete A.provspan; }
+    const andra = { r: rovare('samla', rd), v: varg('samla', vd) };
+    const jn = (b: boolean) => b ? 'ja' : 'nej';
+    return [
+      [`avstånden ligger bortom folkets syn: rövarna ${rd.toFixed(0)} rutor (folk ser ${ROVARE.folkSer}), vargarna ${vd.toFixed(0)} rutor (folk ser ${VARG.folkSer})`, rd > ROVARE.folkSer && vd > VARG.folkSer && ROVARE.vaktSer * 0.55 > ROVARE.folkSer && VARG.vaktSer * 0.55 > VARG.folkSer],
+      [`vakten har fältet och ser rövarna (${jn(vakt.r)}) och vargarna (${jn(vakt.v)}) på det avståndet`, (A.vakt.spanar ?? 0) > 0 && vakt.r && vakt.v],
+      [`den som samlar ser varken rövarna (${jn(andra.r)}) eller vargarna (${jn(andra.v)}) där`, !andra.r && !andra.v],
+      [`en ny handling utan fältet ser dem inte (rövarna ${jn(fore.r)}, vargarna ${jn(fore.v)})`, !fore.r && !fore.v],
+      [`samma handling med fältet spanar 1 ser rövarna (${jn(hel.r)}) och vargarna (${jn(hel.v)}) på vaktens avstånd (synhållet ${hel.rs} rutor)`, hel.r && hel.v && hel.rs === ROVARE.vaktSer],
+      [`med siktfaktorn 0,6 ser den rövarna på 55 % av vaktens avstånd (${jn(lag.rIn)}) men inte på 65 % (${jn(lag.rUt)}), och vargarna likadant (${jn(lag.vIn)}, ${jn(lag.vUt)})`, lag.rIn && !lag.rUt && lag.vIn && !lag.vUt],
     ] as [string, boolean][];
   },
 };
