@@ -117,12 +117,15 @@ function utrusta(s: State, p: Person, r: () => number) {
   if (p.gast!.klan !== undefined) klanTatKrok.klan(s, p, p.gast!.klan, r); // klanens märken (steg 12.1.165)
   if (u.drakt) { const b = r(), skinn = r() < u.drakt.rovarskinn, bonad = b < u.drakt.luva ? 'luva' as const : b < u.drakt.luva + u.drakt.duk ? 'duk' as const : undefined; p.gast!.drakt = { ...(bonad ? { bonad } : {}), ...(skinn || !bonad ? { rovarskinn: true as const } : {}) }; } // var och en har något av gängets dräkt: den utan luva och duk har rocken (steg B.35)
 }
-// vapnet gästen har i handen (slaget), om något
-export const gastVapen = (s: State, p: Person) => (s.gastTing ?? []).find(t => t.hos === p.id && t.k !== 'baner')?.k; // gängets baner är inget vapen (steg 16.1.79)
-// gästen får vapnet k i handen i stället för det hen hade (en sparad by från före steg 10.1.8, och scenarierna)
+// ett ting är ett vapen när det är en sak (SAKER) med en rad i VAPEN (strid.ts); händerna och djurens bett är inga ting,
+// och facklan och gängets baner inga vapen (steg 16.3.134)
+export const arVapenTing = (k: string) => !!SAKER[k] && gastVapenKrok.ar(k);
+// vapnet gästen har i handen (slaget), om något: det ting hen bär i handen som är ett vapen
+export const gastVapen = (s: State, p: Person) => (s.gastTing ?? []).find(t => t.hos === p.id && arVapenTing(t.k))?.k;
+// gästen får vapnet k i handen i stället för det vapen hen hade (en sparad by från före steg 10.1.8, och scenarierna); det andra hen har i handen behåller hen
 export function gastVapenSatt(s: State, p: Person, k: string | undefined) {
-  s.gastTing = (s.gastTing ?? []).filter(t => t.hos !== p.id || t.k === 'baner');
-  if (k && k !== 'hand') s.gastTing.push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k, c: 1, agare: p.id, hos: p.id });
+  s.gastTing = (s.gastTing ?? []).filter(t => t.hos !== p.id || !arVapenTing(t.k));
+  if (k && arVapenTing(k)) s.gastTing.push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k, c: 1, agare: p.id, hos: p.id });
 }
 // det gästen bär lämnar kartan med hen. Den som dött tappar det hen höll i och bar löst: det ligger kvar på rutan som byns ting,
 // så att det går att ta; kläderna följer kroppen
@@ -232,4 +235,4 @@ export function gastTillbaka(s: State, p: Person) {
 // slaget hålls kort medan en gäst är i byn (klocka.ts, steg 10.2.14)
 SLAGHINDER.push(s => gasterNu(s).length ? KLOCKA.slag : undefined);
 // vapnets kast (strid.ts, som sätter kroken): en direkt import av strid.ts ger en importcirkel
-export const gastVapenKrok: { kast: (v: string) => { reserv?: true } | undefined } = { kast: () => undefined };
+export const gastVapenKrok: { kast: (v: string) => { reserv?: true } | undefined; ar: (k: string) => boolean } = { kast: () => undefined, ar: () => false };

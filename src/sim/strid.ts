@@ -1867,3 +1867,4 @@ import { kvOf } from './kvalitet';
 import { kn, learnK, useK } from './kunskap';
 import { tanke } from './tankar';
 gastVapenKrok.kast = v => (VAPEN as Record<string, { kast?: { reserv?: true } }>)[v]?.kast;
+gastVapenKrok.ar = k => k in VAPEN;

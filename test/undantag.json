@@ -1,5 +1,5 @@
 {
-  "summa": 1138,
+  "summa": 1135,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -285,10 +285,6 @@
     },
     "src/sim/gang.ts": {
       "grava": 1
-    },
-    "src/sim/gast.ts": {
-      "baner": 2,
-      "hand": 1
     },
     "src/sim/gastliv.ts": {
       "rovare": 3,

@@ -3481,3 +3481,34 @@ SCENARIER.fyndrad = {
     }
   },
 };
+
+SCENARIER.gastvapen = {
+  text: 'Steg 16.3.134: gästens vapen är det ting hen bär i handen som är ett vapen (en sak i SAKER med en rad i VAPEN), i stället för det första som inte är ett baner. En gäst som bär en fackla och ett spjut i händerna slåss med spjutet, och facklan blir kvar i handen när gästen får ett annat vapen',
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s, 12);
+    const f = rovarGang(s, 1), r = SIM.rovarna(s, f)[0];
+    // rövaren har facklan i handen först och spjutet efter, och inget annat
+    s.gastTing = (s.gastTing ?? []).filter(t => t.agare !== r.id);
+    const ge = (k: string) => s.gastTing!.push({ id: -(s.gastTingNr = (s.gastTingNr ?? 0) + 1), k, c: 1, agare: r.id, hos: r.id });
+    ge('fackla'); ge('flintspjut');
+    const vapen = SIM.gastVapen(s, r);
+    // striden mot en vuxen i byn: rövarens kämpe har spjutet
+    const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 }; SIM.stallUpp(s, f, m.x + 2, m.y);
+    const mot = vuxna(s).slice(0, 1); for (const p of mot) { Object.assign(p, SIM.freeNear(s, m.x - 1, m.y)); p.task = undefined; }
+    const strid = SIM.kartStridBorja(s, 'skada', [mot, [r]], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
+    const kampe = strid.st.kampar.find(k => k.sida === 1)!;
+    // bara facklan i handen: inget vapen. Ett nytt vapen i handen tar spjutets plats, och facklan blir kvar
+    const s2 = SIM.createState(3, START), f2 = rovarGang(s2, 1), r2 = SIM.rovarna(s2, f2)[0];
+    s2.gastTing = (s2.gastTing ?? []).filter(t => t.agare !== r2.id);
+    s2.gastTing.push({ id: -(s2.gastTingNr = (s2.gastTingNr ?? 0) + 1), k: 'fackla', c: 1, agare: r2.id, hos: r2.id });
+    const utan = SIM.gastVapen(s2, r2);
+    SIM.gastVapenSatt(s2, r2, 'flintspjut'); SIM.gastVapenSatt(s2, r2, 'kniv');
+    const iHanden = (s2.gastTing ?? []).filter(t => t.hos === r2.id).map(t => t.k).sort();
+    return [
+      [`gästen med facklan och spjutet i händerna har spjutet som vapen (${vapen ?? 'inget'})`, vapen === 'flintspjut'],
+      [`och slåss med spjutet (${kampe.vapen})`, kampe.vapen === 'flintspjut'],
+      [`den som bara har facklan i handen har inget vapen (${utan ?? 'inget'})`, utan === undefined],
+      [`ett nytt vapen ersätter det gamla, och facklan blir kvar i handen (${iHanden.join(', ')})`, iHanden.join(',') === 'fackla,kniv' && SIM.gastVapen(s2, r2) === 'kniv'],
+    ];
+  },
+};
