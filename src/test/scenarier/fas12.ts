@@ -330,9 +330,9 @@ SCENARIER.smedja = {
     const vid = SIM.vidStation(t); p.x = vid.x; p.y = vid.y;
     const tk = { act: 'smida', phase: 'do', tx: vid.x, ty: vid.y, until: s.now + 4 * SIM.MIN, carry: 0, why: '' } as SIM.Task;
     SIM.setStock(s, { kol: 0 });
-    const utanKol = SIM.eldaForst(s, p, tk), faktor0 = SIM.smidaFaktor(s, 'smida');
+    const utanKol = SIM.eldaForst(s, p, tk), faktor0 = SIM.eldLockar(s, 'smida');
     SIM.setStock(s, { kol: 6 });
-    const medKol = SIM.eldaForst(s, p, tk), brinner = SIM.stationBrinner(t), kolKvar = SIM.amountOf(s, 'kol'), iAssjan = t.eld?.ved ?? 0, faktor = SIM.smidaFaktor(s, 'smida');
+    const medKol = SIM.eldaForst(s, p, tk), brinner = SIM.stationBrinner(t), kolKvar = SIM.amountOf(s, 'kol'), iAssjan = t.eld?.ved ?? 0, faktor = SIM.eldLockar(s, 'smida');
     SIM.stepStationsEld(s, 3600); const efterTimme = t.eld?.ved ?? 0;
     return [
       [`smedjan står inne, 3 × 2 med ässjan och städet, av ${JSON.stringify(d.av)} på ${d.min} minuter, och allt smide görs bara där`, !!d.inne && d.w === 3 && d.h === 2 && d.delar?.map(q => q.namn).join() === 'Ässjan,Städet' && d.av.huggen_sten === 6 && d.av.lera === 2 && d.av.skinn === 2 && d.av.virke === 1 && d.av.jarn === 1 && d.min === 20 && !!d.bara?.includes('smida')],

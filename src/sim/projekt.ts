@@ -3,7 +3,7 @@ import { arVapen } from './lagervapen';
 import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
 import { eldForst, narmasteEld, woodDays } from './eld';
-import { eldKan } from './stationseld';
+import { STATIONSELD, eldKan, eldLockar } from './stationseld';
 import { LERA, leraBrist, leraPlats } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
 import { Act, Person, State } from './typer';
@@ -636,11 +636,11 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
     // kylan dämpar inget (steg B.74): den som fryser värmer sig först genom prioriteringen i valet, och det som skyddar mot
     // kylan väger mer ju kallare det är (kylFaktor)
     const d = PROJEKT[k], v = (egen ? personVarde(s, k, fam, 0, p) : personVarde(s, k, fam, om, p));
-    if (v <= 0 || best && v * Math.max(1, SMIDE.brinner) <= best.varde) continue; // (ässjan kan höja värdet efteråt, smidaFaktor)
+    if (v <= 0 || best && v * Math.max(1, STATIONSELD.brinner) <= best.varde) continue; // (en stationseld som brinner kan höja värdet efteråt, eldLockar)
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)
     const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {
-      const vf = (u?.act === 'falla' ? v * fallVilja(s) : v) * (u ? smidaFaktor(s, u.act) : 1); // färre fällningar när stammar ligger kvar (steg 9.2.87), och mer smide när ässjan brinner (steg 12.2.4)
+      const vf = (u?.act === 'falla' ? v * fallVilja(s) : v) * (u ? eldLockar(s, u.act) : 1); // färre fällningar när stammar ligger kvar (steg 9.2.87), och mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132)
       if (u && !(best && vf <= best.varde)) best = { k, varde: vf, u };
       continue;
     }
@@ -650,4 +650,3 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
   return best;
 }
 import { utsadeKrok } from './ratter';
-import { SMIDE, smidaFaktor } from './smedja';

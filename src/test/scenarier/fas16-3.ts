@@ -8,7 +8,7 @@ import { foretagBy } from './fas14';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, vidStack } from './hjalp';
+import { SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -3381,6 +3381,54 @@ SCENARIER.larmhandling = {
       [`rövarna: kämparna väntar vid förrådet, dit gänget är på väg (längst ${Math.max(0, ...rk.map(p => vid(p, m.x, m.y))).toFixed(1)} rutor)`, rk.length > 0 && rk.every(p => vid(p, m.x, m.y) < 4)],
       [`en sparad by: ${gamla.join(', ')} blir ${nyTask.join(', ')}`, nyTask.join() === 'forsvar/rovare,larmhjalp/rovare,larmbud/rovare,forsvar/varg'],
       [`och vanorna läggs ihop (${JSON.stringify(ny[0]?.habit)})`, ny.every(p => p.habit?.forsvar === 3 && p.habit.forsvarRovare === undefined)],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.eldlockar = {
+  text: 'Steg 16.3.132: en station som har sin egen eld och brinner gör arbetet vid den mer lockande, för alla stationseldar och inte bara smedjan: en faktor (STATIONSELD.brinner) i projektens poäng och i raderna i valet som säger sin handling (eldLockar i stationseld.ts). Den som bakar vid ugnen fortsätter hellre medan ugnen brinner, som smeden vid ässjan',
+  kor: () => {
+    const B = SIM.STATIONSELD.brinner;
+    // en by med bakugn, mjöl, vatten och ved, där brödet fattas; ugn: ugnens eld brinner redan
+    const by = (ugnBrinner: boolean) => {
+      const s = SIM.createState(1, START); klockan(s, 10);
+      const ugn = { id: 991, k: 'bakugn', x: 2, y: 8, kvar: 0 } as SIM.Station, ort = { id: 992, k: 'ortkok', x: 8, y: 2, kvar: 0 } as SIM.Station, smedja = { id: 993, k: 'smedja', x: 12, y: 8, kvar: 0 } as SIM.Station, rok = { id: 994, k: 'rokeri', x: 2, y: 2, kvar: 0 } as SIM.Station;
+      s.stationer = [...(s.stationer ?? []), ugn, ort, smedja, rok];
+      if (ugnBrinner) ugn.eld = { ved: 3, lit: 1 };
+      SIM.setAmount(s, 'ved', 100); SIM.setAmount(s, 'grenar', 60); SIM.setAmount(s, 'torrgras', 60); SIM.setAmount(s, 'mjol', 20); SIM.setAmount(s, 'brod', 0); setFood(s, 60);
+      for (const k of ['mossa', 'sten', 'flinta']) SIM.setAmount(s, k, 40); for (const f of SIM.FROSORTER) SIM.setAmount(s, f, SIM.utsade(s, f));
+      const vx = vuxna(s);
+      for (const p of vx) { p.tek = { ...(p.tek ?? {}), bakugn: 1 }; p.skill.matlagning = SIM.MATLAG.brannFull; }
+      medVatska(s, vx[0], 'vattensack', 'vatten', 1);
+      return { s, ugn, ort, smedja, rok, vx };
+    };
+    // bakningens poäng på Förbättra för samma person med samma slump, med kall och med brinnande ugn
+    const k = by(false), p = k.vx[0], rngs = JSON.stringify(p.rngs ?? {});
+    Object.assign(p, { rest: 1, toa: 1, torst: 1, hunger: 1, social: 1, warm: 1, task: undefined });
+    const bakSc = () => { p.rngs = JSON.parse(rngs); return SIM.forbattraKandidater(k.s, p).find(x => x.id === 'baka')?.sc ?? 0; };
+    const kall = bakSc(); k.ugn.eld = { ved: 3, lit: 1 }; const varm = bakSc(); k.ugn.eld = undefined;
+    // alla stationseldar: ugnen, örtköket, ässjan och rökeriet, men bara för arbetet vid den station som brinner
+    const lockar = (t: SIM.Station, act: string) => { const fore = SIM.eldLockar(k.s, act); t.eld = { ved: 1, lit: 1 }; const efter = SIM.eldLockar(k.s, act), annat = SIM.eldLockar(k.s, 'samla'); t.eld = undefined; return { fore, efter, annat }; };
+    const la = [lockar(k.ugn, 'baka'), lockar(k.ort, 'koka_salva'), lockar(k.smedja, 'smida'), lockar(k.rok, 'roka')];
+    const rokRad = SIM.ARBETEN.find(r => r.id === 'roka')?.act;
+    // verkan: samma by med samma slump, med kall och med brinnande ugn; hur ofta väljer de vuxna att baka
+    const valen = (ugnBrinner: boolean) => {
+      const b = by(ugnBrinner); let n = 0, alla = 0;
+      for (let varv = 0; varv < 40; varv++) for (const q of b.vx) {
+        Object.assign(q, { rest: 1, toa: 1, torst: 1, hunger: 1, social: 1, warm: 1, task: undefined });
+        SIM.chooseTask(b.s, q); alla++; if (q.task?.act === 'baka') n++;
+        q.task = undefined; b.s.now += SIM.MIN;
+        if (ugnBrinner) b.ugn.eld = { ved: 3, lit: 1 };
+      }
+      return { n, alla };
+    };
+    const vk = valen(false), vb = valen(true);
+    return [
+      [`balanstalet STATIONSELD.brinner (${B}) ersätter smedjans eget (SMIDE.brinner ${'brinner' in SIM.SMIDE ? 'finns kvar' : 'borta'}, smidaFaktor ${'smidaFaktor' in SIM ? 'finns kvar' : 'borta'})`, B > 1 && !('brinner' in SIM.SMIDE) && !('smidaFaktor' in SIM)],
+      [`varje stationseld lockar till arbetet vid den när den brinner: bakugnen, örtköket, ässjan och rökeriet (${la.map(x => `${x.fore}→${x.efter}`).join(', ')}), och inte till annat arbete (${la.map(x => x.annat).join(', ')})`, la.every(x => x.fore === 1 && x.efter === B && x.annat === 1)],
+      [`raden roka i ARBETEN säger sin handling (${rokRad}), så att rökeriets eld väger in i poängen`, rokRad === 'roka'],
+      [`bakningens poäng är ${B} gånger större när ugnen redan brinner (${kall.toFixed(3)} → ${varm.toFixed(3)})`, kall > 0 && Math.abs(varm - kall * B) < 1e-9],
+      [`den som bakar vid ugnen fortsätter hellre medan den brinner: de vuxna väljer att baka oftare (kall ugn ${vk.n} av ${vk.alla} val, brinnande ugn ${vb.n} av ${vb.alla})`, vb.n > vk.n],
     ] as [string, boolean][];
   },
 };

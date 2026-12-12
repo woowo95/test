@@ -13,6 +13,7 @@ import { STATION, Station, isKlar, stationDef, stationerOf, vidStation } from '.
 export const STATIONSELD = balans('stationseld', {
   glodTim: 2, // så många timmar glöder elden när veden brunnit upp; ved som läggs på då brinner utan att tändas
   tandMin: 2, // så många minuter tar det att tända en kall eld, före arbetet
+  brinner: 1.5, // en stationseld som redan brinner gör arbetet vid den så här mycket mer värt (eldLockar, steg 16.3.132)
 });
 // burn = ved i timmen, max = så många ved som ryms, varme/radie = hur mycket och hur långt den värmer (0 = inte alls),
 // tim = så många timmar elden behöver brinna för arbetet act (utöver arbetet självt), kravs = arbetet går inte utan elden
@@ -31,6 +32,11 @@ import { bakKrok, brannKrok, rokKrok } from './stationseldkrok';
 export { bakKrok, brannKrok, rokKrok };
 export const eldDef = (t: Station): EldStation | undefined => { const d = ELDSTATIONER[t.k]; return d && (!d.med || !!t.med?.includes(d.med)) ? d : undefined; };
 export const stationBrinner = (t?: Station) => !!t?.eld?.lit;
+// en station vars egen eld redan brinner gör arbetet act vid den mer lockande (steg 16.3.132, Eld och eldstäder): värdet av att
+// göra act gånger detta, STATIONSELD.brinner när en färdig station som gör act har en eld som brinner och arbetet använder den
+// (acts i ELDSTATIONER), annars 1. Så samlar smeden sina smiden medan ässjan brinner, och bagaren bakar hellre medan ugnen är
+// varm. En faktor i poängen för projekten (bastaProjekt i projekt.ts) och för raderna i valet som säger sin handling (val.ts)
+export const eldLockar = (s: State, act: string) => stationerOf(s).some(t => { const d = eldDef(t); return !!d && (!d.acts || d.acts.includes(act)) && isKlar(t) && stationBrinner(t) && !!stationDef(t.k)?.gor.includes(act as never); }) ? STATIONSELD.brinner : 1;
 const glod = (s: State, t: Station) => !t.eld?.lit && (t.eld?.glod ?? 0) > s.now;
 // stationen med eld som p står vid och arbetar med act
 export function eldStationVid(s: State, p: { x: number; y: number }, act: string) {

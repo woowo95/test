@@ -1,5 +1,5 @@
 {
-  "summa": 1140,
+  "summa": 1139,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -669,9 +669,6 @@
     "src/sim/slatter.ts": {
       "ang": 1,
       "fahus": 1
-    },
-    "src/sim/smedja.ts": {
-      "smedja": 1
     },
     "src/sim/smuts.ts": {
       "toa": 6,
