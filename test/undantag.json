@@ -1,5 +1,5 @@
 {
-  "summa": 1224,
+  "summa": 1216,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -186,7 +186,6 @@
       "sova": 1
     },
     "src/sim/eld.ts": {
-      "grenar": 1,
       "tanda": 2,
       "sten": 4,
       "bagborr": 1,
@@ -194,7 +193,7 @@
       "elda": 2,
       "sova": 2,
       "gomma": 1,
-      "torrgras": 3,
+      "torrgras": 2,
       "samla": 1
     },
     "src/sim/eldflytt.ts": {
@@ -263,8 +262,6 @@
     "src/sim/forradsmal.ts": {
       "flinta": 1,
       "ved": 1,
-      "grenar": 1,
-      "torrgras": 1,
       "tecken": 1,
       "bryggkar": 1,
       "skrivpulpet": 1,
@@ -934,7 +931,6 @@
       "malta": 2,
       "mat": 5,
       "ved": 7,
-      "grenar": 2,
       "vittja": 1,
       "tanda": 1,
       "toa": 1,
@@ -945,7 +941,6 @@
       "falla": 1,
       "hylla": 1,
       "virke": 2,
-      "torrgras": 2,
       "rep": 1,
       "klyva": 3,
       "korg": 3,

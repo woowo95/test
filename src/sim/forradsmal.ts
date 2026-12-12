@@ -127,8 +127,9 @@ export function eldReserv(s: State, k: string) {
   const eldar = eldarOf(s).filter(f => f.lit || (f.want ?? 0) > 0);
   if (!eldar.length) return 0;
   if (k === 'ved') return Math.ceil(eldar.reduce((a, f) => a + hearthOf(f).burn, 0) * TROSKEL.eldTim);
-  if (k === 'grenar') return Math.ceil(ELD.tandBransle / bransleOf(k)) * eldar.length;
-  if (k === 'torrgras') return MATERIALMAL.torrgras.min(s) > 0 ? TROSKEL.tandBrist : 0; // med näver tänds elden utan hö (steg 6.3.3): samma regel som förrådsmålet
+  const roll = tandRoll(k); // tändmaterialet efter den del av tändningen det fyller (fältet tand, steg 16.3.124)
+  if (roll === 'sticks') return Math.ceil(ELD.tandBransle / bransleOf(k)) * eldar.length;
+  if (roll === 'grass') return tandBuffert(s, k) > 0 ? TROSKEL.tandBrist : 0; // med näver tänds elden utan hö (steg 6.3.3): samma regel som förrådsmålet
   return 0;
 }
 
@@ -187,15 +188,19 @@ interface Materialmal {
   min: (s: State) => number; // byn vill alltid ha minst så här mycket (tändmaterialet till elden, flintan som tänder, det husen och eldringarna saknar)
   buffert?: boolean; // materialet har en buffert efter förbrukningen (steg 13.8.4): bara det byn behöver för att överleva och det som förbrukas
   // av sig självt; de andra hämtas när ett projekt eller bygge behöver dem (s.projektSaknar)
+  // tändmaterialet (steg 16.3.124): den del av tändningen materialet fyller, det som tar eld (grass) eller pinnarna som läggs i
+  // (sticks), med så många som tänddonets fält med samma namn säger (IGNITERS). Listan tandSlag byggs ur fältet
+  tand?: TandRoll;
 }
+export type TandRoll = 'grass' | 'sticks';
 const fargVill = (s: State, k: string) => living(s).some(p => knows(p, 'fargning')) ? fargKrok.vaxter[k] ?? 0 : 0;
 // bolmörten behövs av den som kokar drycken (ortkok) eller brygger ölet (ol, steg 16.1.93); drycken och ölet var för sig
 const bolmortVill = (s: State, n: number, tek: readonly string[] = ['ortkok', 'ol']) => living(s).some(p => tek.some(k => knows(p, k))) ? n : 0;
 const tand = (s: State) => s.fire.lit ? TROSKEL.tandVill : TROSKEL.tandVillSlocknad; // tändmaterialet invånarna vill ha
 const harNaver = (s: State) => amountOf(s, 'naver') >= TROSKEL.tandBrist || nTools(s, 'kniv') + nTools(s, 'yxa') > 0 && amountOf(s, 'ved') >= 1;
 export const MATERIALMAL = {
-  grenar: { min: tand, buffert: true },
-  torrgras: { min: s => harNaver(s) ? 0 : tand(s) * (kallt(s) || coldOf(temperature(s)) > 0 ? FORRAD.kyla : 1), buffert: true }, // hö till elden och åt djuren; kylan höjer reserven till elden (steg 13.8.6) // med näver, eller ett blad och ved att tälja den ur, behövs inget hö till tändningen (steg 6.3.3)
+  grenar: { min: tand, buffert: true, tand: 'sticks' },
+  torrgras: { min: s => harNaver(s) ? 0 : tand(s) * (kallt(s) || coldOf(temperature(s)) > 0 ? FORRAD.kyla : 1), buffert: true, tand: 'grass' }, // hö till elden och åt djuren; kylan höjer reserven till elden (steg 13.8.6) // med näver, eller ett blad och ved att tälja den ur, behövs inget hö till tändningen (steg 6.3.3)
   sten: { min: s => (s.fire.ring ? 0 : ELD.ring) + brasaStenMal(s) }, // de stenar eldringarna byn planerar saknar (steg 10.11.4)
   flinta: { min: s => (nTools(s, 'bagborr') > 0 ? 0 : TROSKEL.flintaMinsta) + flintaKrok.verktyg(s) }, // med en bågborr behövs ingen flinta till elden (steg 10.6.13), // och flintan till de redskap byn vill ha och saknar (steg 10.2.12)
   // virket och leran har ingen buffert (steg 13.8.12): det projekten saknar (projektSaknar), och det husen saknar hämtas av bygget
@@ -225,7 +230,19 @@ export const MATERIAL_LIST = Object.keys(MATERIALMAL) as Materialslag[];
 export const arMaterial = (k: string): k is Materialslag => k in MATERIALMAL;
 // det elden behöver av hö och kvistar (steg 12.1.39): tändningens del av förrådsmålet, inte det som går åt till korgar och rep.
 // Höet till de sakerna är en vanlig buffert efter förbrukningen och hör till deras projekt
-export const tandBuffert = (s: State, k: 'torrgras' | 'grenar') => MATERIALMAL[k].min(s);
+export const tandBuffert = (s: State, k: string) => (MATERIALMAL as Record<string, Materialmal>)[k]?.min(s) ?? 0;
+// tändmaterialet (steg 16.3.124): raderna med fältet tand, i tändningens ordning (det som tar eld före pinnarna: höet, sedan
+// grenarna; inom samma del i registrets ordning), och den del av tändningen det fyller. Listan byggs en gång ur fältet (och igen
+// om registret fått en rad); valet, tändningen och påfyllningen läser den
+const TAND_ORDNING: readonly TandRoll[] = ['grass', 'sticks'];
+let tandMinne: { n: number; k: Materialslag[] } | undefined;
+export const tandSlag = (): readonly Materialslag[] => {
+  const rader = MATERIALMAL as Record<string, Materialmal>, n = Object.keys(rader).length;
+  if (tandMinne?.n === n) return tandMinne.k;
+  const k = TAND_ORDNING.flatMap(roll => Object.keys(rader).filter(q => rader[q].tand === roll)) as Materialslag[];
+  return (tandMinne = { n, k }).k;
+};
+export const tandRoll = (k: string): TandRoll | undefined => (MATERIALMAL as Record<string, Materialmal>)[k]?.tand;
 
 // allt som tas ur förrådet räknas som förbrukat (lager.ts): materialens buffertar läser bara materialen (materialTimme), och
 // sorteringen i lagret (oftaHamtas och ordning i lager.ts) läser alla slag, så att maten och veden som hämtas varje dag ligger närmast

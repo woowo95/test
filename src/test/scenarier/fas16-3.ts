@@ -3093,3 +3093,61 @@ SCENARIER.grenmal = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.tandrad = {
+  text: 'Steg 16.3.124: tändmaterialet är raderna med fältet tand i förrådsmålen (MATERIALMAL: grenarna fyller pinnarna, höet det som tar eld), och listan tandSlag byggs ur fältet. Valet, tändningen och påfyllningen läser listan i stället för namnen. Ett nytt tändmaterial med fältet och ingen annan ändring vägs i valet när det fattas och används vid tändningen när höet saknas',
+  kor: () => {
+    const lista = [...SIM.tandSlag()];
+    const MM = SIM.MATERIALMAL as unknown as Record<string, { min: (s: SIM.State) => number; buffert?: boolean; tand?: 'grass' | 'sticks' }>;
+    const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[];
+    // valet: en by med mycket hö, grenar, ved och mat; hur många vuxna går ut efter tändmaterial?
+    const valet = (nytt: number) => {
+      const s = SIM.createState(1, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 60);
+      SIM.setAmount(s, 'grenar', 200); SIM.setAmount(s, 'torrgras', 200);
+      if (MM.provtand) SIM.setAmount(s, 'provtand', nytt);
+      let n = 0, alla = 0;
+      for (const p of vuxna(s)) {
+        Object.assign(p, { rest: 1, toa: 1, torst: 1, hunger: 1, social: 1, warm: 1, task: undefined });
+        SIM.chooseTask(s, p); alla++; if (p.task?.tandmat) n++;
+      }
+      return { n, alla, kort: SIM.tinderShort(s) };
+    };
+    // tändningen: ingen kniv eller yxa (ingen näver), inget hö, och det nya tändmaterialet (nytt) och höet (ho) i förrådet
+    const tandning = (nytt: number, ho: number) => {
+      const s = SIM.createState(3, START);
+      const p = vuxna(s)[0];
+      s.ting = (s.ting ?? []).filter(t => t.k !== 'kniv' && t.k !== 'yxa');
+      SIM.setAmount(s, 'torrgras', ho); SIM.setAmount(s, 'naver', 0); SIM.setAmount(s, 'ved', 10); SIM.setAmount(s, 'grenar', 20); SIM.setAmount(s, 'flinta', 2); SIM.setAmount(s, 'sten', 10);
+      if (MM.provtand) SIM.setAmount(s, 'provtand', nytt);
+      Object.assign(s.fire, { lit: false, emberUntil: undefined, fuel: 0 });
+      const kan = SIM.canLight(s), ig = SIM.igniterOf(s, p);
+      if (kan) SIM.tryLight(s, p);
+      return { kan, nytt: MM.provtand ? SIM.amountOf(s, 'provtand') : 0, ho: SIM.amountOf(s, 'torrgras'), gras: ig?.grass ?? 0 };
+    };
+    const fore = { val: valet(0), tand: tandning(10, 0) };
+    // ett nytt tändmaterial: en rad i förrådsmålen med fältet tand (det som tar eld) och en rad i SAKER, ingen annan ändring
+    MM.provtand = { min: () => 4, buffert: true, tand: 'grass' };
+    SK.provtand = { namn: 'Provtände', stack: 20, mapp: 'Bränsle' };
+    LIST.push('provtand');
+    SIM.lagerPabud(); // påbudets tal för den nya raden, som när alla filer är lästa (val.ts)
+    try {
+      const ny = [...SIM.tandSlag()] as string[];
+      const saknas = valet(0), finns = valet(50);
+      const utanHo = tandning(10, 0), medHo = tandning(10, 10);
+      return [
+        [`listan byggs ur fältet: ${lista.join(', ')} (höet tar eld, grenarna är pinnarna)`, lista.length === 2 && SIM.tandRoll('grenar') === 'sticks' && SIM.tandRoll('torrgras') === 'grass' && SIM.arTand('grenar') && SIM.arTand('torrgras') && !SIM.arTand('ved')],
+        [`före raden: med mycket hö och grenar går ingen efter tändmaterial (${fore.val.n} av ${fore.val.alla} vuxna), och utan hö går elden inte att tända (${fore.tand.kan ? 'ja' : 'nej'})`, fore.val.n === 0 && !fore.val.kort && !fore.tand.kan],
+        [`den nya raden kommer med i listan, efter höet och före pinnarna, i tändningens ordning (${ny.join(', ')})`, ny.length === 3 && ny.indexOf('provtand') === ny.indexOf('torrgras') + 1 && ny.indexOf('provtand') < ny.indexOf('grenar') && SIM.arTand('provtand')],
+        [`valet: när det nya tändmaterialet fattas går vuxna efter tändmaterial (${saknas.n} av ${saknas.alla}), fast höet och grenarna räcker`, saknas.kort && saknas.n > 0],
+        [`valet: med 50 av det går ingen (${finns.n} av ${finns.alla})`, !finns.kort && finns.n === 0],
+        [`tändningen: utan hö tänds elden med det nya (${utanHo.kan ? 'går' : 'går inte'}), och ett försök tar ${10 - utanHo.nytt} av det (tänddonet tar ${utanHo.gras})`, utanHo.kan && utanHo.gras > 0 && 10 - utanHo.nytt === utanHo.gras && utanHo.ho === 0],
+        [`tändningen: med hö tas höet först, i listans ordning (${10 - medHo.ho} hö, ${10 - medHo.nytt} av det nya)`, medHo.kan && 10 - medHo.ho === medHo.gras && medHo.nytt === 10],
+      ] as [string, boolean][];
+    } finally {
+      delete MM.provtand; delete SK.provtand; LIST.splice(LIST.indexOf('provtand'), 1);
+      const pk = 'lager_provtand' as SIM.Pabud, PB = SIM.PABUD as Record<string, unknown>;
+      delete PB[pk]; SIM.PABUD_LIST.splice(SIM.PABUD_LIST.indexOf(pk), 1);
+      for (const f of SIM.PABUD_FRAGOR) { const i = f.tal.indexOf(pk); if (i >= 0) f.tal.splice(i, 1); }
+    }
+  },
+};

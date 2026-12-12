@@ -106,7 +106,7 @@ import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap 
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
-import { MATERIALMAL, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, type Forradsmal, type Resurs } from './forradsmal';
+import { MATERIALMAL, MATERIAL_LIST, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, tandSlag, type Forradsmal, type Resurs } from './forradsmal';
 import { balans } from './balans';
 import { TRANGSEL, glesPlats } from './trangsel';
 export { TRANGSEL, glesPlats } from './trangsel';
@@ -608,7 +608,7 @@ function vaderTillater(s: State, krav?: Vaderkrav) {
 // tändmaterialet (steg 12.1.39): så många som behövs för att bära hem det som fattas till elden, efter hur mycket en bybo
 // bär i de fria händerna (bordPlats), som de andra materialen i förrådsmålen. Fattas en famn går en
 function tandArbetare(s: State) {
-  const fattas = (['torrgras', 'grenar'] as const).reduce((a, k) => a + Math.max(0, tandBuffert(s, k) - amountOf(s, k)) * viktOf(k), 0);
+  const fattas = tandSlag().reduce((a, k) => a + Math.max(0, tandBuffert(s, k) - amountOf(s, k)) * viktOf(k), 0);
   if (fattas <= 0) return 1;
   const folk = living(s), bar = folk.reduce((a, q) => a + bordPlats(s, q), 0) / Math.max(1, folk.length);
   return Math.max(1, Math.ceil(fattas / Math.max(1e-9, bar) - 1e-9));
@@ -827,13 +827,14 @@ export const FORBATTRA: readonly ForbRad[] = [
   } },
   // fritiden (steg 10.2.4): vinner den gör man inget av detta, utan valet går vidare till fritiden
   { id: 'fritidHellre', vila: true, kand: c => ({ sc: VAL.forbFritid * brus(c), gor: () => undefined }) },
-  // grenarna och höet mot sitt tak; det andra redan bär hem räknas med, så att inte flera fyller över taket samtidigt
-  ...(['grenar', 'torrgras'] as const).map(k => ({ id: 'fylla_' + k, fylla: true as const, kand: (c: Ctx): ForbKand | undefined => {
+  // tändmaterialet (raderna med fältet tand, steg 16.3.124: grenarna och höet, i förrådsmålens ordning) mot sitt tak; det andra
+  // redan bär hem räknas med, så att inte flera fyller över taket samtidigt
+  ...MATERIAL_LIST.filter(k => arTand(k)).map(k => ({ id: 'fylla_' + k, fylla: true as const, kand: (c: Ctx): ForbKand | undefined => {
     const { s, p } = c, pavag = pavagAv(s, p, k);
     // samma kurva som maten och veden (steg 13.8.4): fullt upp till bufferten, sedan ner mot vedens MinMatt vid taket och vidare mot noll
     const kvar = materialKvar(s, p, k, pavag);
     if (!tandStalle(s, p, [k])) return undefined; // inget att hämta i närheten
-    return { sc: VAL.forbFylla * kvar * brus(c), gor: () => arbeta(c, 'samla', `Mer ${k === 'grenar' ? 'grenar' : 'hö'} till förrådet`, { hamtar: k }) };
+    return { sc: VAL.forbFylla * kvar * brus(c), gor: () => arbeta(c, 'samla', `Mer ${sakNamn(k).toLowerCase()} till förrådet`, { hamtar: k }) };
   } })),
 ];
 // raderna på Förbättra för en person, med poängen och det som görs (för scenarierna; valet går genom ARBETEN)
@@ -1396,7 +1397,7 @@ function bygg(c: Ctx, job = dag(c).job!) {
   }
   // det som görs vid en station (plankorna till trägolvet, steg 10.2.90): det görs där, och går det inte nu väntar bygget
   // (förut föll det tillbaka på att samla grenar, och veden ur stammarna fyllde förrådet, steg 10.2.102)
-  if (it && it !== 'torrgras' && it !== 'ved' && it !== 'grenar' && it !== 'virke') {
+  if (it && !arTand(it) && it !== 'ved' && it !== 'virke') {
     const pk = Object.keys(TILLVERKA).find(k => TILLVERKA[k].ger === it);
     // saknas stationen görs den först, och saknas något till den går man ett steg till (arv, steg 12.1.56)
     const u = pk && PROJEKT[pk] ? arv(c.s, c.p, pk, faror(c))?.u : undefined;
@@ -1405,7 +1406,7 @@ function bygg(c: Ctx, job = dag(c).job!) {
     return true;
   }
   if (arTand(it) && !tandStalle(c.s, c.p, [it])) return false; // inget att hämta: bygget väntar
-  arbeta(c, 'ved', `Bygget behöver ${it === 'torrgras' ? 'hö' : it === 'ved' ? 'ved' : 'grenar'}`, { hamtar: it, job: it === 'ved' ? job : undefined });
+  arbeta(c, 'ved', `Bygget behöver ${arTand(it) ? sakNamn(it).toLowerCase() : it === 'ved' ? 'ved' : 'grenar'}`, { hamtar: it, job: it === 'ved' ? job : undefined });
   return true;
 }
 // projektet (Förbättra, steg 6.1.17): det mest värda projekt byn eller p saknar (projekt.ts). Fattas ett material som går att
@@ -1574,7 +1575,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   const om = omtanke(s, p);
   const vikt = { mat: wFood, ved: wWood };
   // tändmaterialet (steg 13.8.5): behovet efter hur mycket som fattas av raden i FORRADSMAL, samma kurva som veden under bufferten
-  const wTand = (['torrgras', 'grenar'] as const).reduce((m, k) => { const b = tandBuffert(s, k); return b > 0 && amountOf(s, k) < b ? Math.max(m, FORRAD.behovTomt - amountOf(s, k) / b * (FORRAD.behovTomt - V.min)) : m; }, 0) * om;
+  const wTand = tandSlag().reduce((m, k) => { const b = tandBuffert(s, k); return b > 0 && amountOf(s, k) < b ? Math.max(m, FORRAD.behovTomt - amountOf(s, k) / b * (FORRAD.behovTomt - V.min)) : m; }, 0) * om;
   let best: Act = 'samla', bs = -1, burg = 0;
   // det bästa arbetet för varje rad under Försörjning (steg 6.2.18) och dess poäng utan behovet: lusten, nyttan och bruset
   const rad: Dag['rad'] = { mat: { act: 'samla', sc: 0 }, ved: { act: 'ved', sc: 0 }, tand: { act: 'samla', sc: 0 } };

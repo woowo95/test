@@ -12,7 +12,7 @@ import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
-import { materialBuffert, overOchUnder, tandBuffert } from './forradsmal';
+import { type Materialslag, type TandRoll, materialBuffert, overOchUnder, tandBuffert, tandRoll, tandSlag } from './forradsmal';
 import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
@@ -39,7 +39,7 @@ import { ARSTID, ageIndex, iIstiden, isLight } from './tid';
 import { ACTS, type Act, SNABBARE } from './handlingar';
 import { ELDARBETEN } from './eldarbeten';
 const ACT_NAMN = (a: Act) => ACTS[a].namn;
-import { DAY, Fire, FireLog, GREN, HEARTHS, HOUR, HOUR_S, IGNITERS, Person, SEC, State, T, Task, W, H } from './typer';
+import { DAY, Fire, FireLog, HEARTHS, HOUR, HOUR_S, IGNITERS, Person, SEC, State, T, Task, W, H } from './typer';
 import { balans } from './balans';
 import { vedPerEld, BRASA, brasaStenMal, stenOver } from './brasor';
 import { iVattnetNu } from './sjo';
@@ -274,7 +274,7 @@ function fireWish(s: State, p: Person, vc: number, f: Fire, vid: boolean, l = el
 }
 // hö eller kvistar räcker inte till det elden behöver (tandBuffert i forradsmal.ts), med det den som samlar redan bär (tk).
 // Höet som går åt till korgar och rep räknas inte här (steg 12.1.39): det är ett vanligt material under sin buffert
-export const tinderShort = (s: State, tk?: Task) => (['torrgras', 'grenar'] as const).some(k => amountOf(s, k) + (tk?.items?.[k] ?? 0) < tandBuffert(s, k));
+export const tinderShort = (s: State, tk?: Task) => tandSlag().some(k => amountOf(s, k) + (tk?.items?.[k] ?? 0) < tandBuffert(s, k));
 // den första elden läggs i en ring av stenar; ringen ligger kvar när elden slocknat. Stenar behövs också till en lägereld till (brasor.ts).
 // Båda är förrådsmålet för stenen (steg 10.11.4). Stenarna som någon bär hem räknas, så att ingen samlar fler än ringen behöver
 // och de som ligger på marken utanför lagret (burna till eldplatsen i flera vändor, eller från en lägereld som tagits isär)
@@ -303,15 +303,20 @@ export const stenTill = (s: State) => ringenSaknas(s) ? ' till en eldring' : bra
 export const letaSkal = (s: State, k: LetaSak, till?: string) => ACTS.samla.mal![k]!.skal! + (till ?? (k === 'sten' ? stenTill(s) : ''));
 // ... och var: "Letar efter stenar till en eldring vid stenarna", med dar efter (där hen vet att det finns flinta)
 export const letaVid = (s: State, k: LetaSak, dar = '') => { const l = ACTS.samla.mal![k]!.leta; return `${l[0]!.toUpperCase()}${l.slice(1)}${k === 'sten' ? stenTill(s) : ''} vid stenarna${dar}.`; };
+// tändmaterialet till en del av tändningen (fältet tand i MATERIALMAL, steg 16.3.124): det första i listan (tandSlag) som fyller
+// delen roll och räcker till n av det man har (has), annars inget ...
+const tandTill = (has: (k: string) => number, roll: TandRoll, n: number) => tandSlag().find(k => tandRoll(k) === roll && has(k) >= n);
+// ... och det första som fyller delen, det som tas när inget räcker
+const forstaTand = (roll: TandRoll) => tandSlag().find(k => tandRoll(k) === roll)!;
 // kan elden tändas (av p: med det p kan få, behov.ts)? Bränslet räknas efter att grenarna till tändningen tagits (tryLight)
 export function canLight(s: State, p?: Person, f = s.fire) {
   const ig = igniterOf(s, p), has = (k: string) => p ? getable(s, p, k) : amountOf(s, k);
   if (!ig) return false;
-  const pinnar = has('grenar') >= ig.sticks; // annars ersätter kol grenarna
+  const gras = tandTill(has, 'grass', ig.grass), pinne = tandTill(has, 'sticks', ig.sticks); // annars ersätter kol pinnarna
   const naver = has('naver') >= 1, talja = !naver && kanTalja(s) && has('ved') >= 1; // nävern täljs ur en ved som annars hade brunnit
   // bränslet räknas som resten av tändningen, med det hen kan få (getable), som när det hämtas (tandHamtas): annars bär hen dit
   // grenar som sedan inte räknas och går efter mer, om och om igen (granskaren efter 16.3)
-  return (!!f.ring || has('sten') >= ELD.ring) && (naver || talja || has('torrgras') >= ig.grass) && (pinnar || has('kol') >= 1) && (p ? bransle(has) : fuelStock(s)) - (pinnar ? ig.sticks * GREN : 0) - (talja && !(has('torrgras') >= ig.grass) ? 1 : 0) >= ELD.tandVedMin;
+  return (!!f.ring || has('sten') >= ELD.ring) && (naver || talja || !!gras) && (!!pinne || has('kol') >= 1) && (p ? bransle(has) : fuelStock(s)) - (pinne ? ig.sticks * bransleOf(pinne) : 0) - (talja && !gras ? 1 : 0) >= ELD.tandVedMin;
 }
 // det som bärs till elden som ska tändas (HAMTAS, hamtning.ts, steg 11.1.75): tändmaterialet till ELD.hamtaForsok försök,
 // bränslet som läggs i och stenarna till ringen. Med en brand från en eld som brinner bara grenen som tänds där
@@ -326,10 +331,11 @@ export function tandHamtas(s: State, p: Person, tk: Task) {
   if (tk.brand) { if (tk.brand !== 'hamta') return undefined; av.grenar = (av.grenar ?? 0) + 1; if (!f.ring) av.sten = ELD.ring; return av; }
   const ig = igniterOf(s, p);
   if (!ig) return undefined;
+  const gras = tandTill(has, 'grass', ig.grass), pinne = tandTill(has, 'sticks', ig.sticks);
   if (has('naver') >= 1) av.naver = k;
-  else if (has('torrgras') >= ig.grass) av.torrgras = ig.grass * k;
+  else if (gras) av[gras] = ig.grass * k;
   else if (kanTalja(s) && has('ved') >= 1) av.ved = (av.ved ?? 0) + 1;
-  if (has('grenar') >= ig.sticks) av.grenar = ig.sticks * k + (av.grenar ?? 0); else av.kol = k;
+  if (pinne) av[pinne] = ig.sticks * k + (av[pinne] ?? 0); else av.kol = k;
   if (!SAKER[ig.id]?.redskap) av[ig.id] = 1;
   if (ig.med) av[ig.med] = 1; // flintan som eldstålet slås mot (steg 12.2.12): utan den går det inte att tända framme vid elden
   if (!f.ring) av.sten = ELD.ring;
@@ -411,11 +417,13 @@ export function tryLight(s: State, p: Person, f = s.fire) {
   const ig = igniterOf(s, p)!;
   // en näver ersätter höet (steg 6.3.3); finns ingen täljs fyra ur en ved med kniven eller yxan
   laggRing(s, p, f); // ringen läggs före det första försöket
-  if (getable(s, p, 'naver') < 1 && getable(s, p, 'torrgras') < ig.grass && kanTalja(s) && getable(s, p, 'ved') >= 1) taljaNaver(s, p);
-  const naver = getable(s, p, 'naver') >= 1;
+  const has = (k: string) => getable(s, p, k), gras = tandTill(has, 'grass', ig.grass); // tändmaterialet i listans ordning (steg 16.3.124)
+  if (has('naver') < 1 && !gras && kanTalja(s) && has('ved') >= 1) taljaNaver(s, p);
+  const naver = has('naver') >= 1;
   if (naver) takeMaterial(s, p, 'naver', 1, true);
-  else takeMaterial(s, p, 'torrgras', ig.grass, true);
-  if (getable(s, p, 'grenar') >= ig.sticks) takeMaterial(s, p, 'grenar', ig.sticks, true);
+  else takeMaterial(s, p, gras ?? forstaTand('grass'), ig.grass, true);
+  const pinne = tandTill(has, 'sticks', ig.sticks);
+  if (pinne) takeMaterial(s, p, pinne, ig.sticks, true);
   else takeMaterial(s, p, 'kol', 1, true); // lite kol kan ersätta grenarna
 
   f.tries++; f.tryTotal++; gjort(s, p, 'tandForsok');
@@ -635,12 +643,12 @@ export function forageItems(s: State, p: Person, dtSec: number, fart = 1): Recor
 }
 // turens mål (steg 13.10.7): det den som samlar gick ut efter och plockar tills händerna är fulla eller passet är slut. Hö och
 // kvistar åt den som hämtar tändmaterial, annars höet eller grenarna uppgiften hämtar till ett bygge, ett projekt eller förrådet
-export const arTand = (k?: string): k is Tand => k === 'torrgras' || k === 'grenar';
-export const turMal = (t: Task): Tand[] | undefined => t.tandmat ? TANDMAL : t.act === 'samla' && arTand(t.hamtar) ? [t.hamtar] : undefined;
-const TANDMAL: Tand[] = ['torrgras', 'grenar'];
+// (tändmaterialet är raderna med fältet tand i MATERIALMAL, tandSlag i forradsmal.ts, steg 16.3.124)
+export const arTand = (k?: string): k is Tand => !!k && tandRoll(k) !== undefined;
+export const turMal = (t: Task): readonly Tand[] | undefined => t.tandmat ? tandSlag() : t.act === 'samla' && arTand(t.hamtar) ? [t.hamtar] : undefined;
 // den närmaste rutan från p med allt turen är till för (steg 12.1.39): dit går den som hämtar tändmaterial, hö eller grenar först.
 // Hö och kvistar finns nästan överallt, så det är oftast ett par rutor bort
-export function tandStalle(s: State, p: Person, slag: readonly Tand[] = TANDMAL, r = 12): { x: number; y: number } | undefined {
+export function tandStalle(s: State, p: Person, slag: readonly Tand[] = tandSlag(), r = 12): { x: number; y: number } | undefined {
   const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
   let bast: { x: number; y: number } | undefined, bd = Infinity;
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -654,7 +662,7 @@ export function tandStalle(s: State, p: Person, slag: readonly Tand[] = TANDMAL,
 }
 // ---------- tändmaterialet på rutan (steg 9.3.4) ----------
 // Höet är gräset självt (hoPaRutan, steg 10.10.9) och kvistarna ligger på all mark, flera hela saker per ruta efter årstiden. Det som plockats (s.plockat, som för grenarna och stenarna i steg.ts) växer tillbaka, ELD.tandAter per dygn
-export type Tand = 'torrgras' | 'grenar';
+export type Tand = Materialslag; // ett tändmaterial (tandSlag i forradsmal.ts, steg 16.3.124)
 const kvistKey = (i: number) => `kvist:${i}`; // höet tas ur gräset, så bara kvistarna har en rad i s.plockat
 // det som plockats på en ruta (s.plockat, nyckeln key) och inte vuxit tillbaka, när ater saker växer tillbaka per dygn. En rad
 // som vuxit tillbaka helt tas bort. Kvistarna här och grenarna och stenarna i rundan (steg.ts) använder den
