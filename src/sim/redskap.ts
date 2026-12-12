@@ -1,6 +1,7 @@
 import { gen } from './ord';
 import { KROPP, count, enTill, forstaGang, gjort, living, log } from './folk';
-import { hantSkill, knows } from './teknik';
+import { harSak, hantSkill, knows } from './teknik';
+import { NARA } from './nara';
 import { kunnaVikt } from './kunna';
 import { clamp, rnd } from './slump';
 import { Act, HOUR, State, Person } from './typer';
@@ -102,6 +103,10 @@ export function twineRope(s: State, p: Person, hours: number, vill: number = vil
 // ---------- nävern (steg 16.3.54) ----------
 // Nävern täljs ur en ved med kniven eller yxan (RECEPT.naver: verktyget och hur många näver en ved ger) när byns projekt saknar
 // den (facklan, näveraskan; projektet naver i projekt.ts). Verktyget är det första i receptet som p har ledigt
+// Nävern räknas som till hands nära byn (NARA, naraByn i fynd.ts, steg 16.3.55) när den kan täljas: materialet i receptet finns
+// i byn (veden) och någon har ett av verktygen (kniven eller yxan), som virket ur en fälld stam (skog.ts). Så kommer man på det
+// som görs av näver (facklan) också när ingen näver ligger i förrådet
+NARA.naver = s => (r => Object.keys(r.av ?? {}).every(k => harSak(s, k)) && Object.keys(r.verktyg ?? {}).some(k => harSak(s, k)))(SAKER.naver!.skaffa!);
 export const naverVerktyg = (s: State, p: Person) => Object.keys(SAKER.naver!.skaffa!.verktyg ?? {}).find(k => freeTools(s, p, k) > 0);
 // arbetet är klart: veden tas, nävern läggs i förrådet och verktyget i handen slits
 export function taljaKlar(s: State, p: Person) {

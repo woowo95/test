@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2690,6 +2690,40 @@ SCENARIER.naverfackla = {
       [`byn har en kniv (${SIM.nTools(s, 'kniv')}) och ingen näver från början`, SIM.nTools(s, 'kniv') >= 1],
       [`någon täljer näver ur en ved i arbetet talja (${s.stat?.naverTaljd ?? 0} näver täljda, ${SIM.RECEPT.naver.ger} ur en ved)`, (s.stat?.naverTaljd ?? 0) >= SIM.RECEPT.naver.ger!],
       [`en fackla görs inom en natt (${gjorda ? `efter ${h} timmar` : 'nej'})`, gjorda >= 1],
+    ];
+  },
+};
+
+SCENARIER.facklatek = {
+  text: 'Steg 16.3.55: man kommer på facklan också när nävern inte ligger i förrådet. Nävern räknas som något byn har när det finns ved och någon har en kniv eller yxa (NARA.naver, som harSak läser). En testby med ved, grenar och en yxa men ingen kniv och ingen näver, där ingen kan facklan: den vuxne som gör hantverk kommer på facklan genom arbetet (inom 200 arbetstimmar), men inte i samma by utan yxan, och när byn går ett dygn (ett år i spelet) kommer tankarna på facklan framåt medan ingen näver ligger i förrådet',
+  kor: () => {
+    const { HOUR_S } = SIM;
+    const s = testBy(5); klockan(s, 8);
+    for (const q of living(s)) { const t = { ...q.tek }; delete t.fackla; q.tek = t; }
+    for (const [k, n] of Object.entries({ grenar: 40, ved: 200, naver: 0 })) SIM.setAmount(s, k, n);
+    s.ting = (s.ting ?? []).filter(t => !SIM.iSlag(t.k, 'kniv') && t.k !== 'fackla');
+    if (SIM.nTools(s, 'yxa') < 1) SIM.addTool(s, 'yxa', vuxna(s)[0]);
+    const t = SIM.TEK.fackla, yxor = SIM.nTools(s, 'yxa'), knivar = SIM.nTools(s, 'kniv'), naver = SIM.amountOf(s, 'naver'), harNu = SIM.harSak(s, 'naver'), matNu = SIM.hasMaterial(s, t);
+    // samma by utan yxan: ingen kan tälja näver, så den räknas inte och tankarna står still
+    const u = SIM.cloneState(s); u.ting = (u.ting ?? []).filter(q => !SIM.iSlag(q.k, 'yxa'));
+    const pu = vuxna(u)[0], utanYxa = !SIM.harSak(u, 'naver');
+    for (let i = 0; i < 10; i++) SIM.thinkWhileWorking(u, pu, 'hantverk', HOUR_S);
+    const tanktUtan = pu.tek?.fackla ?? 0;
+    // den vuxne som gör hantverk i byn med yxan
+    const k = SIM.cloneState(s), p = vuxna(k)[0];
+    let tim = 0;
+    while (!SIM.knows(p, 'fackla') && tim < 200) { SIM.thinkWhileWorking(k, p, 'hantverk', HOUR_S); tim++; }
+    const kom = SIM.knows(p, 'fackla');
+    // byn går ett dygn: tankarna på facklan under timmar då ingen näver låg i förrådet
+    const tankt = () => living(s).reduce((a, q) => a + (q.tek?.fackla ?? 0), 0);
+    let utan = 0;
+    for (let h = 0; h < 24; h++) { const fore = tankt(), tom = SIM.amountOf(s, 'naver') === 0; kor(s, 1); if (tom && SIM.amountOf(s, 'naver') === 0) utan += Math.max(0, tankt() - fore); }
+    return [
+      [`byn har en yxa (${yxor}), ingen kniv (${knivar}) och ingen näver i förrådet (${naver}) från början`, yxor >= 1 && knivar === 0 && naver === 0],
+      [`nävern räknas som något byn har (${harNu ? 'ja' : 'nej'}), så materialet för facklan finns (${matNu ? 'ja' : 'nej'})`, harNu && matNu],
+      [`den som gör hantverk kommer på facklan (${kom ? `efter ${tim} arbetstimmar` : 'nej'})`, kom],
+      [`utan yxan räknas nävern inte (${utanYxa ? 'ja' : 'nej'}) och tankarna står still efter 10 timmars hantverk (${tanktUtan.toFixed(2)})`, utanYxa && tanktUtan === 0],
+      [`när byn går ett dygn kommer tankarna på facklan framåt i timmar utan näver i förrådet (${utan.toFixed(2)})`, utan > 0],
     ];
   },
 };
