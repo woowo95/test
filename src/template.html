@@ -452,9 +452,11 @@ dd .ont { color: var(--g-rost); font-weight: 700; }
 .kroppinfo { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .kropp .forkl { margin: 0 0 4px; padding: 6px 8px; border-radius: 6px; background: var(--barbg); font-size: 14px; }
 .skador { display: grid; gap: 4px; margin: 4px 0 8px; padding: 0; list-style: none; }
-.skador li { display: grid; grid-template-columns: 22px minmax(min-content, max-content) minmax(min-content, 1fr); gap: 6px; align-items: baseline; font-size: 14px; }
+/* en skaderad (steg 16.3.167): symbolen, namnet i sin fulla bredd och texten till höger delar raden; får namnet och texten inte plats bredvid varandra står texten under namnet i hela radens bredd, så att ingen av dem bryts ord för ord. Texten står bredvid när den får minst 8em (ett par ord per rad) och bryts då inom sig */
+.skador li { display: flex; flex-wrap: wrap; column-gap: 6px; align-items: baseline; font-size: 14px; }
+.skador li > .tecken { flex: 0 0 22px; } .skador li > span:nth-child(2) { flex: 0 1 auto; min-width: 0; }
 .skador li small { display: block; }
-.skador .gar { font-size: 13px; justify-self: end; text-align: right; } .skador .pos .gar { color: var(--good); } .skador .neg .gar { color: var(--bad); }
+.skador .gar { flex: 1 1 8em; font-size: 13px; text-align: right; } .skador .pos .gar { color: var(--good); } .skador .neg .gar { color: var(--bad); }
 /* temperaturen: rutorna går från kallt (skiffer) till varmt (rost), och den där kroppen är lyser */
 .bar.temp > i { opacity: 0.4; }
 .bar.temp > .t0, .bar.temp > .t1, .bar.temp > .t2 { background: #61767a; } .bar.temp > .t3, .bar.temp > .t4 { background: #8a9c9e; }
