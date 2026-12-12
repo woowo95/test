@@ -1,5 +1,5 @@
 import { husById } from './byggnad';
-import { type Fn, HUS, bedTile, rumNyckel, sjukKrok, sovplatser } from './byggnader';
+import { type Byggnad, type Fn, BYGGNADER, HUS, bedTile, rumNyckel, sjukKrok, sovRutorFor, sovplatser } from './byggnader';
 import { type Bit, Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
 import { balans } from './balans';
 import { brasorOf } from './brasor';
@@ -48,6 +48,10 @@ export const RUM = balans('rum', {
   plusLjust: 0.04, // tanken för den som sover eller äter i ett varmt och ljust rum
   plusEget: 0.06, // så mycket bättre man vilar i ett eget rum
   plusLast: 0.03, // tanken för den som sover i ett rum med en låst dörr (steg 15.3.4)
+  // rummens storlek (steg 16.3.81, Rumstyperna): ett rum som delas med något annat behöver så här mycket av summan av funktionernas
+  // storlek, eftersom de delar golv ...
+  delat: 0.8,
+  delatRutor: 2, // ... och köket och förrådet räknas där som så här många rutor var (raden delad i RUMSTYPER)
 });
 
 // det som står i rummet, räknat en gång per rum
@@ -61,22 +65,26 @@ export interface RumsTyp {
   krav: (i: RumInfo, t: Set<string>) => boolean;
   delar?: string[]; // kombinationen visas i stället för de här taggarna
   fn?: Fn; // rummets funktion när de som sover flyttar ut (Nytt rum, steg 16.3.9): köket blir ett kök, verkstaden en verkstad
+  // storleken (steg 16.3.81): minsta storlek i rutor när folk sover i rummet (saknas: ingen utöver minsta sidan), minsta sida i
+  // rutor, storleken i ett rum som delas med något annat (saknas: som annars) och de funktioner raden brukar dela rum med. Listan
+  // förbjuder inget: ett delat rum ger minus som annars (RUM_MINUS)
+  rutor?: (folk: number) => number; sida?: () => number; delad?: () => number; delarMed?: string[];
 }
 export const RUMSTYPER = {
-  sovrum: { namn: 'Sovrum', ikon: '🛏️', slag: 'grund', om: 'En eller två sover här', krav: i => i.sov >= 1 && i.sov <= RUM.sovrumMax },
-  sovsal: { namn: 'Sovsal', ikon: '🛏️', slag: 'grund', om: 'Tre eller fler kan sova här', krav: i => i.sov > RUM.sovrumMax },
-  matsal: { namn: 'Matsal', ikon: 'bord', slag: 'grund', om: 'Här står ett bord, så att man kan äta under tak', krav: i => i.bord >= 1 },
-  kok: { namn: 'Kök', ikon: 'lagereld', slag: 'grund', om: 'Här finns en härd, ett örtkök, en bakugn eller en kvarnsten', krav: i => i.eld >= 1 || i.kok >= 1, fn: 'kok' }, // steg 10.2.92
-  forrad: { namn: 'Förråd', ikon: '📦', slag: 'grund', om: 'Hyllor, kistor, ställ eller lagerrutor', krav: i => i.forvar >= RUM.forradMin },
-  verkstad: { namn: 'Verkstad', ikon: 'verkstad', slag: 'grund', om: 'Här står en arbetsbänk', krav: i => i.arbete >= 1, fn: 'verkstad' },
-  affar: { namn: 'Affär', ikon: 'varubord', slag: 'grund', om: 'Här står ett varubord med det som är till salu', krav: i => !!i.vara },
-  scensal: { namn: 'Scensal', ikon: 'scen', slag: 'grund', om: 'Här står en scen', krav: i => i.scen >= 1 },
-  vedbod: { namn: 'Vedbod', ikon: 'ved', slag: 'grund', om: 'Bara ved på golvet', krav: i => i.bara.size === 1 && i.bara.has('ved') && i.sov === 0 },
-  slakteri: { namn: 'Slakteri', ikon: 'slaktbank', slag: 'grund', om: 'Här står en slaktbänk', krav: i => i.slakt >= 1 },
-  fahus: { namn: 'Fähus', ikon: 'krubba', slag: 'grund', om: 'Här står en krubba med hö, och här står djuren i istiden', krav: i => i.krubba >= 1 }, // steg 10.2.88
-  torkhus: { namn: 'Torkhus', ikon: 'tork', slag: 'grund', om: 'En torkställning under tak', krav: i => i.tork >= 1 },
-  smedja: { namn: 'Smedja', ikon: 'smedja', slag: 'grund', om: 'Här står en ässja och ett städ', krav: i => (i.smedja ?? 0) >= 1 }, // steg 12.2.4 (smedja.ts)
-  ovningssal: { namn: 'Övningssal', ikon: 'docka', slag: 'grund', om: 'Här står en träningsdocka, där man tränar under tak', krav: i => (i.ovning ?? 0) >= 1 }, // steg 15.5.3
+  sovrum: { namn: 'Sovrum', ikon: '🛏️', slag: 'grund', om: 'En eller två sover här', krav: i => i.sov >= 1 && i.sov <= RUM.sovrumMax, rutor: n => sovRutorFor(n), sida: () => HUS.minSida, delarMed: ['kok', 'forrad'] },
+  sovsal: { namn: 'Sovsal', ikon: '🛏️', slag: 'grund', om: 'Tre eller fler kan sova här', krav: i => i.sov > RUM.sovrumMax, rutor: n => sovRutorFor(n), sida: () => HUS.minSida, delarMed: ['kok', 'forrad', 'matsal'] },
+  matsal: { namn: 'Matsal', ikon: 'bord', slag: 'grund', om: 'Här står ett bord, så att man kan äta under tak', krav: i => i.bord >= 1, rutor: () => HUS.salMin, sida: () => HUS.minSida, delarMed: ['kok', 'sovsal'] },
+  kok: { namn: 'Kök', ikon: 'lagereld', slag: 'grund', om: 'Här finns en härd, ett örtkök, en bakugn eller en kvarnsten', krav: i => i.eld >= 1 || i.kok >= 1, fn: 'kok', rutor: () => HUS.kokRutor, sida: () => HUS.minSida, delad: () => RUM.delatRutor, delarMed: ['matsal', 'sovrum', 'sovsal', 'forrad'] }, // steg 10.2.92
+  forrad: { namn: 'Förråd', ikon: '📦', slag: 'grund', om: 'Hyllor, kistor, ställ eller lagerrutor', krav: i => i.forvar >= RUM.forradMin, rutor: () => HUS.forradPlats, sida: () => HUS.minSida, delad: () => RUM.delatRutor, delarMed: ['kok', 'sovrum', 'sovsal', 'verkstad'] },
+  verkstad: { namn: 'Verkstad', ikon: 'verkstad', slag: 'grund', om: 'Här står en arbetsbänk', krav: i => i.arbete >= 1, fn: 'verkstad', sida: () => HUS.minSida, delarMed: ['forrad'] },
+  affar: { namn: 'Affär', ikon: 'varubord', slag: 'grund', om: 'Här står ett varubord med det som är till salu', krav: i => !!i.vara, sida: () => HUS.minSida },
+  scensal: { namn: 'Scensal', ikon: 'scen', slag: 'grund', om: 'Här står en scen', krav: i => i.scen >= 1, sida: () => HUS.minSida },
+  vedbod: { namn: 'Vedbod', ikon: 'ved', slag: 'grund', om: 'Bara ved på golvet', krav: i => i.bara.size === 1 && i.bara.has('ved') && i.sov === 0, sida: () => HUS.minSida },
+  slakteri: { namn: 'Slakteri', ikon: 'slaktbank', slag: 'grund', om: 'Här står en slaktbänk', krav: i => i.slakt >= 1, sida: () => HUS.minSida },
+  fahus: { namn: 'Fähus', ikon: 'krubba', slag: 'grund', om: 'Här står en krubba med hö, och här står djuren i istiden', krav: i => i.krubba >= 1, sida: () => HUS.minSida }, // steg 10.2.88
+  torkhus: { namn: 'Torkhus', ikon: 'tork', slag: 'grund', om: 'En torkställning under tak', krav: i => i.tork >= 1, sida: () => HUS.minSida },
+  smedja: { namn: 'Smedja', ikon: 'smedja', slag: 'grund', om: 'Här står en ässja och ett städ', krav: i => (i.smedja ?? 0) >= 1, sida: () => HUS.minSida }, // steg 12.2.4 (smedja.ts)
+  ovningssal: { namn: 'Övningssal', ikon: 'docka', slag: 'grund', om: 'Här står en träningsdocka, där man tränar under tak', krav: i => (i.ovning ?? 0) >= 1, sida: () => HUS.minSida }, // steg 15.5.3
   varmt: { namn: 'Varmt', ikon: 'lagereld', slag: 'egenskap', om: 'Härden värmer rummet', krav: i => i.eld >= 1 },
   prytt: { namn: 'Prytt', ikon: 'kruka', slag: 'egenskap', om: 'Minst tre saker pryder rummet', krav: i => i.pynt >= RUM.pryttMin },
   trangt: { namn: 'Trångt', ikon: '👥', slag: 'egenskap', om: 'Fler sover här än ytan räcker till', krav: i => i.folk > i.sov },
@@ -185,6 +193,33 @@ export function rumTaggar(s: State, r: Rum): Set<RumTagg> {
   t = taggarAv(rumInfo(s, r));
   c.m.set(key, t);
   return t;
+}
+// ---------- rummens storlek (steg 16.3.81, Rumstyperna) ----------
+// Ett rum med funktionerna t (taggar i RUMSTYPER), där folk sover, måste ha minst rutor golvrutor och minst sida rutor på den
+// kortaste sidan: summan av grundtaggarnas storlek (raden rutor), och i ett rum med flera grundtaggar RUM.delat av summan, där
+// en rad med delad räknas så. Byggplanens kontroll av ritningen (ritningOk i byggplan.ts) prövar varje rum en ritning gör
+export interface RumPlan { t: Iterable<string>; folk: number; rutor: number; sida: number }
+export function rumKrav(t: Iterable<string>, folk: number): { rutor: number; sida: number } {
+  const g = [...new Set(t)].map(k => TYPER[k]).filter(d => d?.slag === 'grund'), delat = g.length > 1;
+  const sum = g.reduce((n, d) => n + (delat && d.delad ? d.delad() : d.rutor?.(folk) ?? 0), 0);
+  return { rutor: Math.ceil((delat ? RUM.delat : 1) * sum - 1e-9), sida: Math.max(0, ...g.map(d => d.sida?.() ?? 0)) };
+}
+export const rumRymmer = (r: RumPlan) => { const k = rumKrav(r.t, r.folk); return r.rutor >= k.rutor && r.sida >= k.sida; };
+// grundtaggarna i ett rum med byggnadens funktion fn (en rad i BYGGNADER) där folk sover: en sovplats om man sover där, annars
+// radens rumstyp
+export function fnTaggar(fn: string, folk: number): RumTagg[] {
+  const b = (BYGGNADER as Record<string, Byggnad>)[fn];
+  if (!b) return [];
+  if (b.sover) return [folk > RUM.sovrumMax ? 'sovsal' : 'sovrum'];
+  return b.rumstyp && b.rumstyp in TYPER ? [b.rumstyp as RumTagg] : [];
+}
+// grundtaggarna ur det som står i ett rum
+export const grundTaggar = (i: RumInfo): RumTagg[] => [...taggarAv(i)].filter(k => TYPER[k].slag === 'grund');
+// den kortaste sidan av rutorna (deras yttre rektangel)
+export function sidaAv(tiles: number[]) {
+  if (!tiles.length) return 0;
+  const xs = tiles.map(i => i % W), ys = tiles.map(i => Math.floor(i / W));
+  return Math.min(Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1);
 }
 // taggarna ur det som står i ett rum (också ett tänkt rum: sidorna av en mellanvägg, steg 16.3.9)
 export function taggarAv(i: RumInfo): Set<RumTagg> {

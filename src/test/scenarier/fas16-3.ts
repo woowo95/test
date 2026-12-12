@@ -2760,3 +2760,47 @@ SCENARIER.viltslakt = {
     ];
   },
 };
+
+// Rumstyperna får sin storlek (steg 16.3.81): ett familjehus för plats sovplatser där paret sover, med stationerna k i ena änden
+// (2 kolumner eller rader in från kortsidan), och byggplanens förslag Nytt rum: alla och de som kontrollen av ritningen godtar
+function rumMedKok(plats: number, k: string[]) {
+  const { s, a } = parMedBarn(0, true), h = familjensHus(s, a, plats), lang = h.w >= h.h;
+  const ix = lang ? h.x + h.w - 3 : h.x + 1, iy = lang ? h.y + 1 : h.y + h.h - 3; // ändens översta vänstra golvruta
+  let o = 0;
+  for (const [n, kk] of k.entries()) {
+    const { w: sw, h: sh } = SIM.storlekAv({ k: kk, x: 0, y: 0 } as never);
+    (s.stationer ??= []).push({ id: 9e5 + n, k: kk, x: lang ? ix : ix + o, y: lang ? iy + o : iy, kvar: 0, inne: 1 });
+    o += lang ? sh : sw;
+  }
+  SIM.touch(s);
+  // köket i ett förslag: rummets rutor på samma sida av mellanväggen som kökets nyckelruta (rumNy)
+  const kokRutor = (f: { ritning: { x: number; y: number }[]; rumNy?: Record<string, string> }) => {
+    const nyckel = Object.entries(f.rumNy ?? {}).find(([, fn]) => fn === 'kok')?.[0];
+    if (nyckel === undefined) return undefined;
+    const r = husRum(s, h)[0], lodratt = f.ritning.every(q => q.x === f.ritning[0].x), linje = lodratt ? f.ritning[0].x : f.ritning[0].y;
+    const sida = (i: number) => Math.sign((lodratt ? i % SIM.W : Math.floor(i / SIM.W)) - linje);
+    return r.tiles.filter(i => sida(i) === sida(+nyckel)).length;
+  };
+  const vaggar = (fs: ReturnType<typeof nyttRumFor>) => fs.filter(f => !f.oppnas.length).map(kokRutor).filter((n): n is number => n !== undefined);
+  return { s, h, alla: vaggar(nyttRumFor(s, h)), godkanda: vaggar(SIM.godkandaForslag(s, 'nyttRum', forbB, () => true).filter(f => f.hus === h)), folk: SIM.rumInfo(s, husRum(s, h)[0]).folk };
+}
+SCENARIER.rumsstorlek = {
+  text: 'Steg 16.3.81: rumstyperna får sin storlek (RUMSTYPER, rum.ts), och byggplanens kontroll av ritningen prövar att varje rum har den storlek dess funktioner kräver. I ett familjehus där paret sover och en härd står i ena änden föreslår Nytt rum en mellanvägg som ger ett kök på 6 rutor, men byggplanen ritar inget eget kök mindre än 8 (HUS.kokRutor). Ett rum med kök och matsal behöver 80 % av summan, där köket räknas som 2 rutor: en mellanvägg som ger härden och bordet 8 rutor godtas. En hydda för tre med sovplats, kök och förråd ryms i 12 rutor (RUM.hyddaMax)',
+  kor: () => {
+    const kok = rumMedKok(5, ['harden']);
+    const sal = rumMedKok(6, ['harden', 'bord']);
+    const salKrav = SIM.rumKrav(['kok', 'matsal'], 0).rutor, salVantat = Math.ceil(0.8 * (2 + SIM.HUS.salMin) - 1e-9);
+    // en hydda för tre: byns hus för tre som sover, och ett rum med sovplatser, kök och förråd
+    const hs = SIM.createState(6, START); klockan(hs);
+    const hydda = SIM.planeraHus(hs, 'sovsal', { v: 1, plats: 3 }), inne = hydda ? (hydda.w - 2) * (hydda.h - 2) : 0;
+    const hyddaRum = { t: ['sovsal', 'kok', 'forrad'], folk: 3, rutor: inne, sida: hydda ? Math.min(hydda.w, hydda.h) - 2 : 0 };
+    const hyddaKrav = SIM.rumKrav(hyddaRum.t, 3).rutor;
+    return [
+      [`paret sover i huset (${kok.folk}) och Nytt rum föreslår en mellanvägg med ett kök mindre än 8 rutor (köken ${kok.alla.join(', ') || 'inga'})`, kok.folk >= 1 && kok.alla.some(n => n < SIM.HUS.kokRutor)],
+      [`byggplanen ritar inget eget kök mindre än 8 rutor (de godkända köken ${kok.godkanda.join(', ') || 'inga'})`, kok.godkanda.every(n => n >= SIM.HUS.kokRutor)],
+      [`ett rum med kök och matsal behöver 80 % av summan, köket som 2 rutor (${salKrav}, väntat ${salVantat})`, salKrav === salVantat && salKrav < SIM.HUS.kokRutor + SIM.HUS.salMin],
+      [`en mellanvägg som ger härden och bordet ${sal.alla.join(', ') || 'inga'} rutor godtas (${sal.godkanda.join(', ') || 'inga'})`, sal.godkanda.some(n => n >= salKrav && n < 2 + SIM.HUS.salMin) && sal.godkanda.every(n => n >= salKrav)],
+      [`en hydda för tre ritas med ${inne} rutor, och med sovplats, kök och förråd behöver den ${hyddaKrav}, inom RUM.hyddaMax ${SIM.RUM.hyddaMax}`, !!hydda && inne <= SIM.RUM.hyddaMax && SIM.rumRymmer(hyddaRum) && hyddaKrav <= SIM.RUM.hyddaMax && !SIM.rumRymmer({ ...hyddaRum, rutor: hyddaKrav - 1 })],
+    ];
+  },
+};

@@ -104,6 +104,7 @@ export interface Byggnad {
   // rummen i ett nytt hus, i en rad (steg 16.3.6): funktion och golvrutor per rum, där want är den önskade platsen (onskadPlats).
   // Saknas: huset är ett rum med husets funktion
   rum?: (s: State, a: Akut, want: number) => { fn: string; rutor: number }[]; // fn = en rad här
+  rumstyp?: string; // rummet med den här funktionen är den här raden i RUMSTYPER (rum.ts), och dess storlek gäller (steg 16.3.81). Man sover här: en sovplats
 }
 // företagens hus (foretag.ts sätter kroken, eftersom den läses efter den här filen)
 export const foretagKrok: { akut: (s: State) => Akut; namn: (s: State, a: Akut) => string } = { akut: () => ({ v: 0, plats: 0 }), namn: () => 'Företaget' };
@@ -115,7 +116,7 @@ export const BYGGNADER = {
     namnFor: (_s, w, h, same) => { const big = sovPersoner(w * h) >= HUS.langhus; return same ? `${big ? 'Långhus' : 'Hydda'} ${same + 1}` : big ? 'Långhuset' : 'Hyddan'; },
   },
   forrad: {
-    namn: 'Förrådshus', ikon: '📦', behov: 'Maten ruttnar eller förrådet är fullt: under tak ruttnar och slits det mindre', fara: false, vikt: 2, lager: true,
+    namn: 'Förrådshus', ikon: '📦', behov: 'Maten ruttnar eller förrådet är fullt: under tak ruttnar och slits det mindre', fara: false, vikt: 2, lager: true, rumstyp: 'forrad',
     // en tom sovsal någon annanstans tar inte bort behovet (steg 12.1.18)
     akut: s => { const a = forradBehov(s); return { ...a, v: a.v * pabudGanger(s, 'bygg_forrad', PAB.byggSort) }; }, // Byggordningen (steg 15.4.7)
     namnFor: (_s, _w, _h, same) => same ? `Förrådshus ${same + 1}` : 'Förrådshuset',
@@ -143,7 +144,7 @@ export const BYGGNADER = {
     ],
   },
   samling: {
-    namn: 'Samlingshus', ikon: '🪑', behov: 'En plats att umgås under tak när det är kallt', fara: false, vikt: 1,
+    namn: 'Samlingshus', ikon: '🪑', behov: 'En plats att umgås under tak när det är kallt', fara: false, vikt: 1, rumstyp: 'matsal',
     // en sovsal som ingen sover i blir ett samlingshus (steg 1.6.4). När scenen finns vill byn ha en sal under tak (steg 7.2.7):
     // den blir byns mötesplats i stället för elden, och scenen kan stå där (en samlingssal med en scen är en gillesal)
     akut: s => stationerOf(s).some(t => t.k === 'scen' && isKlar(t)) && !housesOf(s).some(h => h.fn === 'samling') ? { v: HUS.salAkut, plats: Math.max(HUS.salMin, living(s).length) } : { v: 0, plats: 0 },
@@ -152,12 +153,12 @@ export const BYGGNADER = {
   // torkhuset och vedboden (steg 7.3.5, 7.3.6 och 9.2.137): vanliga hus med timmerväggar, en dörr och jordgolv runt det som redan
   // står ute, torkställningarna eller vedhögarna. Byggs av Byggplanens åtgärd omkring (byggplan.ts)
   torkhus: {
-    namn: 'Torkhus', ikon: 'tork', behov: 'Under tak torkar maten i alla väder', fara: false, vikt: 0.8, omkring: s => torkUte(s).map(rutorAv),
+    namn: 'Torkhus', ikon: 'tork', behov: 'Under tak torkar maten i alla väder', fara: false, vikt: 0.8, omkring: s => torkUte(s).map(rutorAv), rumstyp: 'torkhus',
     akut: s => torkUte(s).length ? { v: omkringAkut(torkForlust(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Torkhus ${same + 1}` : 'Torkhuset',
   },
   vedbod: {
-    namn: 'Vedbod', ikon: 'ved', behov: 'Under tak blir veden aldrig blöt och torkar fortare', fara: false, vikt: 0.8,
+    namn: 'Vedbod', ikon: 'ved', behov: 'Under tak blir veden aldrig blöt och torkar fortare', fara: false, vikt: 0.8, rumstyp: 'vedbod',
     omkring: s => zonesOf(s).filter(z => z.hus === undefined && vedUte(s).some(a => a.x >= z.x && a.x < z.x + z.w && a.y >= z.y && a.y < z.y + z.h)).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
     akut: s => vedUte(s).length ? { v: omkringAkut(vedForlust(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Vedbod ${same + 1}` : 'Vedboden',
@@ -165,18 +166,18 @@ export const BYGGNADER = {
   // hirdhuset (steg 15.5.3, Striden i detalj: Hären): ett rum med en träningsdocka, ett vapenställ och ett rustningsställ, där ingen
   // sover. Det byggs runt en docka som står ute, som torkhuset runt torkställningarna, och hersirens påbud Bygg hirdhus gör det mer akut
   hirdhus: {
-    namn: 'Hirdhus', ikon: 'docka', behov: 'Under tak tränar man i alla väder, och där förvaras byns vapen och rustningar', fara: false, vikt: 0.8, omkring: s => dockaUte(s).map(t => ({ x: t.x - 1, y: t.y - 1, w: 3, h: 3 })), // dockan med golv runt om, där vapenstället och rustningsstället får stå
+    namn: 'Hirdhus', ikon: 'docka', behov: 'Under tak tränar man i alla väder, och där förvaras byns vapen och rustningar', fara: false, vikt: 0.8, omkring: s => dockaUte(s).map(t => ({ x: t.x - 1, y: t.y - 1, w: 3, h: 3 })), rumstyp: 'ovningssal', // dockan med golv runt om, där vapenstället och rustningsstället får stå
     akut: s => dockaUte(s).length && !housesOf(s).some(h => h.fn === 'hirdhus' && h.klar) ? { v: Math.min(1, HUS.hirdAkut * hirdKrok.ganger(s)), plats: 0 } : { v: 0, plats: 0 },
     namnFor: (_s, _w, _h, same) => same ? `Hirdhus ${same + 1}` : 'Hirdhuset',
   },
   // fähuset (steg 9.8.9, slatter.ts): djuren står där i istiden och fryser inte. Byggs när byn har betesdjur som inte får plats
   fahus: {
-    namn: 'Fähus', ikon: 'fahus', behov: 'Djuren står under tak i istiden och fryser inte', fara: false, vikt: 1.2,
+    namn: 'Fähus', ikon: 'fahus', behov: 'Djuren står under tak i istiden och fryser inte', fara: false, vikt: 1.2, rumstyp: 'fahus',
     akut: s => fahusAkut(s),
     namnFor: (_s, _w, _h, same) => same ? `Fähus ${same + 1}` : 'Fähuset',
   },
   verkstad: {
-    namn: 'Verkstad', ikon: 'verkstad', behov: 'Plats inne för en station som inte får plats i något annat hus (slöjdbänken)', fara: false, vikt: 1,
+    namn: 'Verkstad', ikon: 'verkstad', behov: 'Plats inne för en station som inte får plats i något annat hus (slöjdbänken)', fara: false, vikt: 1, rumstyp: 'verkstad',
     // steg 2.2.17: byn vill bygga en station som står inne, men inget hus har plats för den (sovsalarna är fulla och i ett
     // förrådshus står inga stationer). Huset rymmer stationen, golvet framför den och lite till. Ingen sover där. Står det en
     // verkstad utan station byggs ingen ny
@@ -216,7 +217,7 @@ export const BYGGNADER = {
     namnFor: (s, _w, _h, _same, a) => { const tr = (s.tron ?? []).find(q => q.id === a.tro); return tr ? troshusBestamd(s, tr) : 'Trons hus'; },
   },
   // ett rum i ett hus, aldrig ett eget hus: bygget ger rummet funktionen när huset är klart (Hus.rumNy, steg 16.3.5)
-  kok: { namn: 'Kök', ikon: 'lagereld', behov: 'Ett rum för härden och matlagningen, där ingen sover', fara: false, vikt: 0 },
+  kok: { namn: 'Kök', ikon: 'lagereld', behov: 'Ett rum för härden och matlagningen, där ingen sover', fara: false, vikt: 0, rumstyp: 'kok' },
 } satisfies Record<string, Byggnad>;
 // torkställningarna ute utan tak, och vedhögarna ute i lagret utan tak
 // det som går förlorat per dygn utan tak (grundvärde, steg 10.11.6): maten som ruttnat (s.ruttet glöms med hälften per dygn, så

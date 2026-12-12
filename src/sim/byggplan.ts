@@ -1,6 +1,6 @@
 import { finhetPris } from './forvantan';
 import { FORRADSRUM, forradRum, forradSparat, husetsHogar, husetsSaker } from './forradsrum';
-import { type RumInfo, type RumTagg, husFinhet, nyttRumVila, rumInfo, taggFn, taggarAv } from './rum';
+import { type RumInfo, type RumPlan, type RumTagg, fnTaggar, grundTaggar, husFinhet, nyttRumVila, rumInfo, rumRymmer, sidaAv, taggFn, taggarAv } from './rum';
 import { skuldFaktor } from './skatt';
 import { troOf } from './religion';
 import { helig } from './kult';
@@ -212,7 +212,8 @@ const strakNara = (s: State, x: number, y: number, w: number, h: number) => stra
 // per kostnad, med samma formel som projekten (vikt × brist / kostnad). Ritningen är en lista med rutändringar, och den prövas
 // av kontrollen (ritningOk) innan den godtas. En ny åtgärd blir en rad.
 interface Andring { x: number; y: number; m: string } // m = det rutan ska bli (en rad i MATERIAL)
-interface Forslag { at: Atgard; hus?: Hus; x: number; y: number; w: number; h: number; rek?: Rek[]; rumNy?: Record<string, string>; ritning: Andring[]; oppnas: Andring[]; kostnad: number; varde: number; plats: number; ny?: { x: number; y: number } }
+// rum = rummen ritningen gör och vad de ska vara (steg 16.3.81): kontrollen prövar att vart och ett har den storlek dess funktioner kräver
+interface Forslag { at: Atgard; hus?: Hus; x: number; y: number; w: number; h: number; rek?: Rek[]; rumNy?: Record<string, string>; rum?: RumPlan[]; ritning: Andring[]; oppnas: Andring[]; kostnad: number; varde: number; plats: number; ny?: { x: number; y: number } }
 interface AtgardDef {
   namn: string;
   steg: number; // viktad ordning (Vägarna till mer plats): varje steg längre ner kostar PLAN.stegPaslag mer
@@ -230,6 +231,8 @@ export function ritningKostnad(ritning: Andring[]) {
 const sover = (b: ByggBehov) => !!(BYGGNADER as Record<string, Byggnad>)[b.fn]?.sover;
 const rutorFor = (b: ByggBehov, plats: number) => sover(b) ? sovRutorFor(plats) : plats;
 const platsAv = (b: ByggBehov, rutor: number) => sover(b) ? sovPersoner(rutor) : rutor;
+// ett nytt rum med byggnadens funktion fn och de inre måtten iw×ih, som kontrollen prövar (steg 16.3.81): där man sover så många som ryms
+const nyttRumPlan = (fn: string, iw: number, ih: number): RumPlan => { const folk = (BYGGNADER as Record<string, Byggnad>)[fn]?.sover ? sovPersoner(iw * ih) : 0; return { t: fnTaggar(fn, folk), folk, rutor: iw * ih, sida: Math.min(iw, ih) }; };
 // önskad storlek (steg 7.2.6): efter behovet nu, lite större med seden Förutseende, mindre med Dagens behov, större för den rika
 export function onskadPlats(s: State, b: ByggBehov) {
   if (b.a.tro !== undefined) return Math.min(BYGG.maxInne, Math.max(1, b.a.plats)); // trons hus: det planen säger (steg 10.3.19)
@@ -331,7 +334,8 @@ const nyttHus: AtgardDef = {
       const f = ny ?? e, dorr = dorrPlats(s, at.x, at.y, w + 2, h + 2, f);
       if (!dorr) continue;
       const ritning = husRitning(at.x, at.y, w + 2, h + 2, dorr, vagg, golvNu(s));
-      return [{ at: 'nyttHus', x: at.x, y: at.y, w: w + 2, h: h + 2, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: Math.min(1, platsAv(b, w * h) / Math.max(1, want)), plats: platsAv(b, w * h), ny }];
+      if (!rumRymmer(nyttRumPlan(b.fn, w, h))) continue; // (kontrollen prövar det också: här söks nästa storlek)
+      return [{ at: 'nyttHus', x: at.x, y: at.y, w: w + 2, h: h + 2, rum: [nyttRumPlan(b.fn, w, h)], ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: Math.min(1, platsAv(b, w * h) / Math.max(1, want)), plats: platsAv(b, w * h), ny }];
     }
     return [];
   },
@@ -380,7 +384,7 @@ function radHus(s: State, b: ByggBehov, okAt: (i: number) => boolean, want: numb
       // rummen med en annan funktion än husets får den när huset är klart (Hus.rumNy, steg 16.3.5): nyckeln är rummets översta vänstra golvruta
       rum.forEach((r, i) => { if (r.fn !== b.fn) rumNy[String((reks[i].y + 1) * W + reks[i].x + 1)] = r.fn; });
       const plats = rum.reduce((a, r, i) => a + ((BYGGNADER as Record<string, Byggnad>)[r.fn]?.sover ? sovPersoner((reks[i].w - 2) * (reks[i].h - 2)) : 0), 0);
-      return [{ at: 'nyttHus', x: at.x, y: at.y, w: W2, h: H2, rek: reks, ...(Object.keys(rumNy).length ? { rumNy } : {}), ritning, oppnas: [], kostnad, varde: Math.min(1, plats / Math.max(1, want)), plats, ny }];
+      return [{ at: 'nyttHus', x: at.x, y: at.y, w: W2, h: H2, rek: reks, ...(Object.keys(rumNy).length ? { rumNy } : {}), rum: rum.map((r, i) => nyttRumPlan(r.fn, reks[i].w - 2, reks[i].h - 2)), ritning, oppnas: [], kostnad, varde: Math.min(1, plats / Math.max(1, want)), plats, ny }];
     }
   }
   return [];
@@ -502,7 +506,7 @@ const byggaUt: AtgardDef = {
         const f = flygel(s, h, r, side, t, iw, ih, okAt);
         if (!f) continue;
         const plats = platsAv(b, iw * ih);
-        ut.push({ ...f, plats, varde: Math.min(1, plats / Math.max(1, want)) });
+        ut.push({ ...f, rum: [nyttRumPlan(fnId(h), iw, ih)], plats, varde: Math.min(1, plats / Math.max(1, want)) });
         if (plats >= want) break;
       }
     }
@@ -700,7 +704,9 @@ function nyFlygel(s: State, h: Hus, r: Rum, okAt: (i: number) => boolean): Forsl
       const sov = sovPersoner(iw * ih), t2 = taggarAv({ rutor: iw * ih, sov, folk: info.folk, bord: 0, eld: 0, arbete: 0, forvar: 0, scen: 0, tork: 0, pynt: 0, smuts: 0, slakt: 0, krubba: 0, kok: 0, bara: new Set() });
       const vila = nyttRumVila(s, r, [{ t: t2, folk: info.folk }]);
       if (vila <= 1e-9) break;
-      ut.push({ ...f, at: 'nyttRum', rumNy: { [String(Math.min(...r.tiles))]: fn }, varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
+      // flygeln där de sover, och det gamla rummet med funktionerna av det som står där (steg 16.3.81)
+      const rum: RumPlan[] = [{ t: t2, folk: info.folk, rutor: iw * ih, sida: Math.min(iw, ih) }, { t: grundTaggar({ ...info, sov: 0, folk: 0 }), folk: 0, rutor: r.tiles.length, sida: sidaAv(r.tiles) }];
+      ut.push({ ...f, at: 'nyttRum', rumNy: { [String(Math.min(...r.tiles))]: fn }, rum, varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
       break; // den minsta flygeln som ryms på den här platsen
     }
   }
@@ -739,19 +745,22 @@ function mellanvaggar(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRut
   if (folk < 1) return ut;
   for (const { info, ritning } of rakaLinjer(s, h, r, st)) {
     // en sida utan bäddar med en tagg som har en funktion blir det rummet; de andra är sovsidor
-    const rumNy: Record<string, string> = {}, sov: { t: Set<RumTagg>; plats: number; folk: number }[] = [];
+    const rumNy: Record<string, string> = {}, sov: { t: Set<RumTagg>; plats: number; folk: number; rum: RumPlan }[] = [], rum: RumPlan[] = [];
     for (const q of info) {
       const fn = !q.i.badd ? taggFn(taggarAv({ ...q.i, sov: 0, folk: 0 })) : undefined, nyckel = String(Math.min(...q.t));
+      // sidan som rum (steg 16.3.81): funktionerna av det som står där, och på en sovsida de som sover där (fördelas nedan)
+      const plan: RumPlan = { t: grundTaggar(fn ? { ...q.i, sov: 0, folk: 0 } : q.i), folk: 0, rutor: q.t.length, sida: sidaAv(q.t) };
+      rum.push(plan);
       if (fn) rumNy[nyckel] = fn;
-      else { sov.push({ t: taggarAv(q.i), plats: q.i.sov, folk: 0 }); if (rumFnId(s, r) !== fnId(h)) rumNy[nyckel] = rumFnId(s, r); } // en sovsida behåller rummets funktion
+      else { sov.push({ t: taggarAv(q.i), plats: q.i.sov, folk: 0, rum: plan }); if (rumFnId(s, r) !== fnId(h)) rumNy[nyckel] = rumFnId(s, r); } // en sovsida behåller rummets funktion
     }
     if (!sov.length || sov.reduce((n, q) => n + q.plats, 0) < folk) continue; // alla som sover i rummet ska rymmas på sovsidorna
     // de som sover fördelas på sovsidorna, först där de får ett eget rum
     let kvar = folk;
-    for (const q of [...sov].sort((p, o) => (o.t.has('sovrum') ? 1 : 0) - (p.t.has('sovrum') ? 1 : 0))) { q.folk = Math.min(kvar, q.plats); kvar -= q.folk; }
+    for (const q of [...sov].sort((p, o) => (o.t.has('sovrum') ? 1 : 0) - (p.t.has('sovrum') ? 1 : 0))) { q.folk = Math.min(kvar, q.plats); kvar -= q.folk; q.rum.folk = q.folk; }
     const vila = nyttRumVila(s, r, sov);
     if (vila <= 1e-9) continue; // ett rum utan något att vinna får ingen ritning
-    ut.push({ at: 'nyttRum', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ...(Object.keys(rumNy).length ? { rumNy } : {}), ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
+    ut.push({ at: 'nyttRum', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ...(Object.keys(rumNy).length ? { rumNy } : {}), rum, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
   }
   return ut;
 }
@@ -797,7 +806,8 @@ const forradRumA: AtgardDef = {
           if (f.i.badd || f.t.length < n || f.t.some(i => st.at.has(i)) || folk > a.i.sov) continue;
           const rumNy: Record<string, string> = { [String(Math.min(...f.t))]: 'forrad' };
           if (rumFnId(s, r) !== fnId(h)) rumNy[String(Math.min(...a.t))] = rumFnId(s, r); // den andra sidan behåller rummets funktion
-          fs.push({ at: 'forradRumA', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rumNy, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: 0, plats: 0 });
+          const rum: RumPlan[] = [{ t: ['forrad'], folk: 0, rutor: f.t.length, sida: sidaAv(f.t) }, { t: grundTaggar(a.i), folk, rutor: a.t.length, sida: sidaAv(a.t) }]; // förrådet och den andra sidan (steg 16.3.81)
+          fs.push({ at: 'forradRumA', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rumNy, rum, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: 0, plats: 0 });
         }
       }
       // som en flygel: den minsta som rymmer högarna, på varje plats
@@ -807,7 +817,7 @@ const forradRumA: AtgardDef = {
       for (const rek of h.rek) for (const side of ['v', 'o', 'n', 's'] as const) for (const t of [0, 0.5, 1]) for (const { iw, ih } of matt) {
         const f = flygel(s, h, rek, side, t, iw, ih, okAt);
         if (!f) continue;
-        fs.push({ ...f, at: 'forradRumA', rumNy: { [String((f.y + 1) * W + f.x + 1)]: 'forrad' } }); // flygelns rum: dess översta vänstra golvruta
+        fs.push({ ...f, at: 'forradRumA', rumNy: { [String((f.y + 1) * W + f.x + 1)]: 'forrad' }, rum: [nyttRumPlan('forrad', iw, ih)] }); // flygelns rum: dess översta vänstra golvruta
         break;
       }
       for (const f of fs) if (sparat > f.kostnad) ut.push({ ...f, varde: FORRADSRUM.varde * Math.min(1, (sparat - f.kostnad) / f.kostnad) });
@@ -1264,7 +1274,9 @@ const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 // ---------- kontrollen av ritningen (steg 7.2.4) ----------
 // Varje ritning prövas av samma kontroll innan den godtas: husets regler (balanstal i HUS och BYGG), en ytterdörr, inget i vattnet,
 // på elden eller där vattnet steg sist, inga väggar över en annan byggnad. Då kan en ny åtgärd i registret inte göra ett trasigt hus.
+// Varje rum ritningen gör har den storlek dess funktioner kräver (steg 16.3.81, rumRymmer i rum.ts)
 function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean {
+  if (f.rum?.some(r => !rumRymmer(r))) return false;
   if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA' || ATGARDER[f.at].gor) return true; // inga rutor ändras
   if (f.at === 'stockvagA' || f.at === 'bryggaA' || f.at === 'infartA') return f.ritning.length > 0;
   if (f.at === 'omkringA') return f.ritning.some(q => q.m === 'oppning') && f.ritning.every(q => MATERIAL[q.m]); // väggarna står runt det som redan står
@@ -1390,6 +1402,8 @@ export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boole
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
   return f.at === 'byggaUt' ? f.hus : housesOf(s).length > n0 ? housesOf(s)[housesOf(s).length - 1] : undefined;
 }
+// åtgärdens förslag för behovet u som kontrollen av ritningen godtar (för scenarierna, steg 16.3.81)
+export const godkandaForslag = (s: State, at: Atgard, u: ByggBehov, okAt = byggbart(s).okAt) => ATGARDER[at].foresla(s, u, okAt).filter(f => ritningOk(s, f, okAt));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
   let bast: Forslag | undefined, bs = -Infinity;
