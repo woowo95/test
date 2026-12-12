@@ -12,7 +12,7 @@ import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isP
 import { forsorjAlder } from './skatt';
 import { VARDRATT, kanGa, mindreMat } from './halsa';
 import { chance, clamp, pickViktat, rnd } from './slump';
-import { Ting, newTing, tingOf } from './agande';
+import { Ting, nTools, newTing, tingOf } from './agande';
 import { kvEffekt } from './kvalitet';
 import { bordVid, moblerKrok } from './stationer';
 import { BYN, Del, addDel, sumOf } from './egendom';
@@ -725,7 +725,7 @@ export const BRUK_LEKSAK: BrukRad = {
 // instrumenten (framtradande.ts, steg 4.3.2.2): den som uppträder i sitt arbete med en form som spelas saknar ett instrument när
 // byn inte har något hen kan spela på, och behåller ett hen äger
 const instrumenten = sakerSom(k => ovrigtKrok.instrument(k));
-const spelarPaNagot = (s: State, p: Person) => instrumenten().some(q => ovrigtKrok.spelar(s, p, q) && amountOf(s, q) >= 1);
+const spelarPaNagot = (s: State, p: Person) => instrumenten().some(q => ovrigtKrok.spelar(s, p, q) && nTools(s, q) >= 1);
 export const BRUK_INSTRUMENT: BrukRad = {
   id: 'instrument', namn: 'instrument', ar: k => ovrigtKrok.instrument(k), ting: true,
   saknar: (s, p, k) => ovrigtKrok.spelar(s, p, k) && !spelarPaNagot(s, p) ? 1 : 0,

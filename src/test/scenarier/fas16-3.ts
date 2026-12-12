@@ -2884,6 +2884,10 @@ SCENARIER.ovrigtbruk = {
     const spel = vuxna(s).find(q => q !== a && q !== g)!;
     SIM.addHabit(spel, 'upptrada', 30, 3); spel.bruk = undefined;
     const instr = saknarNu(s, spel).filter(k => k in SIM.INSTRUMENT);
+    // ett slitet instrument (spelandet sliter det) är ändå ett att spela på
+    const slitet = instr[0] ? newTing(s, instr[0], 0.9, spel.id) : undefined; spel.bruk = undefined;
+    const medSlitet = saknarNu(s, spel).filter(k => k in SIM.INSTRUMENT);
+    if (slitet) s.ting = s.ting.filter(t => t !== slitet);
     // behållaren: den som kokar salva saknar en ask eller kruka när byn inte har någon ledig
     s.ting = s.ting.filter(t => !SIM.VATSKOR.salva.i.includes(t.k));
     const kok = vuxna(s).find(q => q !== a && q !== g && q !== spel)!;
@@ -2897,6 +2901,7 @@ SCENARIER.ovrigtbruk = {
       [`den som fått en kruka saknar ingen mer`, mett],
       [`föräldern saknar en leksak när byn inte har någon (${lekUtan ? 'ja' : 'nej'}), men inte när det finns en (${lekMed ? 'ja' : 'nej'})`, lekUtan && !lekMed],
       [`den som uppträder saknar ett instrument när byn inte har något (${instr.join(', ') || 'inget'})`, instr.length > 0],
+      [`med ett slitet instrument (${slitet?.k ?? 'inget'} i skick 0,9) saknar hen inget (${medSlitet.join(', ') || 'inget'})`, !!slitet && medSlitet.length === 0],
       [`den som kokar salva saknar en behållare när ingen är ledig (${beh.join(', ') || 'ingen'})`, beh.length > 0],
     ];
   },
