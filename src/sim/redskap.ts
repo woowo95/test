@@ -99,6 +99,21 @@ export function twineRope(s: State, p: Person, hours: number, vill: number = vil
   if (bank) count(s, 'repBank', n);
 }
 
+// ---------- nävern (steg 16.3.54) ----------
+// Nävern täljs ur en ved med kniven eller yxan (RECEPT.naver: verktyget och hur många näver en ved ger) när byns projekt saknar
+// den (facklan, näveraskan; projektet naver i projekt.ts). Verktyget är det första i receptet som p har ledigt
+export const naverVerktyg = (s: State, p: Person) => Object.keys(SAKER.naver!.skaffa!.verktyg ?? {}).find(k => freeTools(s, p, k) > 0);
+// arbetet är klart: veden tas, nävern läggs i förrådet och verktyget i handen slits
+export function taljaKlar(s: State, p: Person) {
+  const r = SAKER.naver!.skaffa!, av = r.av ?? {};
+  if (saknatAv(s, p, av, () => 0)) return;
+  for (const [q, n] of Object.entries(av)) takeMaterial(s, p, q, n);
+  const n = r.ger ?? 1;
+  gain(s, p, 'naver', n); count(s, 'naver', n); count(s, 'naverTaljd', n); // det som täljts i arbetet, utan nävern vid tändningen (eld.ts)
+  wearUsed(s, p, 1);
+  if (forstaGang(s, 'naverTalja')) log(s, `${p.name} täljde näver ur en ved till byns förråd.`, 'world', [p.id]);
+}
+
 // ---------- redskap: metspö ----------
 // Ett metspö görs av en gren, ett rep och en krok av ben. Mask grävs fram före fisket och sätts på kroken; varje napp
 // tar en mask. Med metspö nappar fisken oftare och sitter kvar bättre än på spjutet.

@@ -20,8 +20,8 @@ export const KOTTSLAG: readonly string[] = ['kott', 'vargkott', 'radjurkott', 'f
 // Väggarna och golven (MATERIAL i byggnad.ts) räknas per ruta och står kvar där. Det som slaktas (kött, skinn, ben) har
 // bara arbetet: materialet är djuret.
 // bank = stationen där det görs fortare och bättre än för hand (steg 9.4.5), bara = det görs bara där, kniv = det täljs och kräver
-// kniven som ligger på bänken
-export interface ReceptRad { var: 'sak' | 'station' | 'tillbehor' | 'dorr' | 'plagg'; av?: Record<string, number>; ger?: number; min: number; slag?: TidSlag; tek?: string; verktyg?: Record<string, string>; mangd?: number; bank?: 'snickarbank' | 'drejskiva'; bara?: true; kniv?: true }
+// kniven som ligger på bänken. act = handlingen som gör saken när den inte görs i ett eget register (nävern täljs, steg 16.3.54)
+export interface ReceptRad { var: 'sak' | 'station' | 'tillbehor' | 'dorr' | 'plagg'; av?: Record<string, number>; ger?: number; min: number; slag?: TidSlag; tek?: string; verktyg?: Record<string, string>; mangd?: number; bank?: 'snickarbank' | 'drejskiva'; bara?: true; kniv?: true; act?: string }
 
 // Balanstal (regel 8): materialet och minuterna för stationerna, möblerna, tillbehören och dörrarna
 export const RT = balans('recept', {
@@ -156,7 +156,7 @@ const DEF = {
   slanda: { var: 'sak', av: { grenar: 1, sten: 1 }, min: 3, slag: 'liten', tek: 'slanda', bank: 'snickarbank' }, // steg 7.7.8: en pinne med en tyngd av sten
   fackla: { var: 'sak', av: { grenar: 1, naver: 1 }, min: 2, slag: 'liten', tek: 'fackla' },
   vattensack: { var: 'sak', av: { skinn: 2, rep: 1 }, min: 5, slag: 'stor', tek: 'vattensack' },
-  naver: { var: 'sak', av: { ved: 1 }, ger: 4, min: 2, slag: 'liten', verktyg: { kniv: 'kniven', yxa: 'yxan' } },
+  naver: { var: 'sak', av: { ved: 1 }, ger: 4, min: 2, slag: 'liten', verktyg: { kniv: 'kniven', yxa: 'yxan' }, act: 'talja' }, // täljs när projekten saknar den (steg 16.3.54)
   // stationerna och möblerna (stationer.ts)
   slaktbank: { var: 'station', av: { virke: RT.slaktbankVirke }, min: RT.slaktbankMin },
   flatarbank: { var: 'station', av: { virke: RT.flatarbankVirke, grenar: RT.flatarbankGrenar }, min: RT.flatarbankMin },

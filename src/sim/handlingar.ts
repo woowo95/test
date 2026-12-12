@@ -334,6 +334,7 @@ const DEF = {
   lerkruka: { namn: 'Bygger upp en lerkruka', slag: 'hantverk', hantverk: true, fardighet: 'krukmakeri', verb: 'formar', plats: 'elden' }, // steg 9.4.11, kruka.ts: på drejskivan om byn har en (steg 12.4.1, platsFor i val.ts), annars för hand vid elden
   slanda: { namn: 'Gör en slända', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // steg 7.7.8
   fackla: { namn: 'Gör en fackla', slag: 'hantverk', hantverk: true, verb: 'binder', plats: 'station' }, // steg 6.3.6 (ljus.ts)
+  talja: { namn: 'Täljer näver', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'elden', redskap: { jarnkniv: { haller: 1000, kravs: true, fart: 3 }, kniv: { haller: 250, kravs: true }, jarnyxa: { haller: 400, kravs: true, fart: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'täljningar', per: 'gang' } }, // nävern ur en ved (RECEPT.naver, steg 16.3.54): projektet naver i projekt.ts
   trumma: { namn: 'Gör en trumma', slag: 'hantverk', hantverk: true, verb: 'spänner', plats: 'station' },
   benflojt: { namn: 'Skär en benflöjt', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'station' },
   bok: { namn: 'Binder en bok', slag: 'hantverk', hantverk: true, verb: 'binder', plats: 'station' }, // vid snickarbänken (steg 10.6.6)

@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2670,6 +2670,26 @@ SCENARIER.forbattravantar = {
       [`byn vill ha ett torkhus (${tork ? 'ja' : 'nej'}) och folk sover i ett färdigt rum (${sover ? 'ja' : 'nej'})`, tork && sover],
       [`med spärren på torkhuset planeras klining inom ett dygn (${klinar ? `efter ${h} timmar` : 'nej'}), och inget torkhus (${torkMed ? 'ja' : 'nej'})`, klinar && !torkMed],
       [`utan spärren planeras torkhuset först (${torkU ? 'ja' : 'nej'}) och ingen klining (${klinU ? 'ja' : 'nej'})`, torkU && !klinU],
+    ];
+  },
+};
+
+SCENARIER.naverfackla = {
+  text: 'Steg 16.3.54: nävern täljs när den behövs. En by med ved, en kniv, grenar och torrt hö men ingen näver, där facklan saknas, täljer näver ur en ved (handlingen talja, projektet naver) och gör en fackla inom en natt (kl. 17 till 9, ett år i spelet är ett dygn)',
+  kor: () => {
+    const s = SIM.createState(2, START); klockan(s, 17); tandEld(s, 40);
+    for (const q of living(s)) q.tek = { ...q.tek, fackla: 1 };
+    for (const [k, n] of Object.entries({ grenar: 40, ved: 60, torrgras: 20, naver: 0 })) SIM.setAmount(s, k, n);
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'fackla');
+    if (SIM.nTools(s, 'kniv') < 1) SIM.addTool(s, 'kniv', vuxna(s)[0]);
+    const fore = s.stat?.facklorGjorda ?? 0;
+    let h = 0;
+    for (; h < 16 && (s.stat?.facklorGjorda ?? 0) === fore; h++) kor(s, 1);
+    const gjorda = (s.stat?.facklorGjorda ?? 0) - fore;
+    return [
+      [`byn har en kniv (${SIM.nTools(s, 'kniv')}) och ingen näver från början`, SIM.nTools(s, 'kniv') >= 1],
+      [`någon täljer näver ur en ved i arbetet talja (${s.stat?.naverTaljd ?? 0} näver täljda, ${SIM.RECEPT.naver.ger} ur en ved)`, (s.stat?.naverTaljd ?? 0) >= SIM.RECEPT.naver.ger!],
+      [`en fackla görs inom en natt (${gjorda ? `efter ${h} timmar` : 'nej'})`, gjorda >= 1],
     ];
   },
 };

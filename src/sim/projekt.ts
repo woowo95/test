@@ -20,7 +20,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, ersattAv, freeOfKinds, harAv, makeTask, minOf, receptTill, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, ersattAv, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -91,6 +91,7 @@ export const PROJEKT_TAL = balans('projekt', {
   stenhuggarplats: 0.4, klyvplats: 0.4, ortkok: 0.3, snickarbank: 0.4, garvning: 0.3, vavstol: 0.3, harden: 0.5, snara: 0.5, bur: 0.4, grop: 0.4,
   mjarde: 0.7, fangstbank: 0.5, // ... mjärdarna och fångstbänken (steg 7.4.1 och 7.4.2)
   rep: 0.5, // ... repet när förrådet är tomt
+  naver: 0.5, // ... nävern när projekten saknar den, som repet (steg 16.3.54)
   virke: 0.8, // ... virket när förrådet saknar det byn vill bygga av (steg 4.5.5.2)
   stubbe: 1, // ... att gräva bort stubbarna där något ska byggas (steg 6.5.7, skog.ts)
   plantera: 0.6, // ... att flytta plantor när de närmaste träden att fälla står långt bort (steg 6.5.2, skogsvard.ts)
@@ -148,6 +149,9 @@ export interface ProjektDef {
   paVag?(s: State, p?: Person): number; // den del av bristen (0 till 1) som de andra (inte p) som redan gör det fyller när de är klara (steg 12.1.53): räknas varje gång, inte en gång i timmen som bristen
 }
 
+// så många näver byns projekt saknar (projektSaknar, en gång i timmen, steg 16.3.54). Nävern täljs tills förrådet har så många, och
+// minst en när ett projekt väntar på den (arv)
+const naverVill = (s: State) => s.projektSaknar?.naver?.beh ?? 0;
 // ett redskap i gruppen g: bristen är hur stor del av det byn vill ha som saknas
 const NAMN: Record<string, string> = { kniv: 'Kniv', yxa: 'Yxa', spjut: 'Spjut', metspo: 'Metspö', korg: 'Korg', ...Object.fromEntries(PLAGG_LIST.map(pl => [pl, PLAGG[pl].namn])) };
 // vikten: ett plagg som värmer väger efter hur mycket det värmer, mätt mot rocken (steg B.72): barnens dräkt, som klär både
@@ -277,6 +281,20 @@ export const PROJEKT: Record<string, ProjektDef> = {
     kan: (s, p) => wantsRope(s, p),
     ko: { act: 'tvinna', min: SAKER.rep!.skaffa!.min!, saknas: s => Math.max(0, Math.ceil(villHaAv(s, 'rep') - amountOf(s, 'rep') - 1e-9)) },
     uppgift: () => ({ act: 'tvinna', text: 'Tvinnar rep av hö.' }),
+  },
+  // nävern (steg 16.3.54): täljs ur en ved med kniven eller yxan (RECEPT.naver), som repet när projekten saknar den (projektSaknar:
+  // facklan och näveraskan). Saknas nävern till ett projekt hämtas den genom arv, som annat material
+  naver: {
+    namn: SAKER.naver!.namn, vikt: PROJEKT_TAL.naver,
+    brist: s => { const v = naverVill(s); return v > 0 ? clamp(1 - amountOf(s, 'naver') / v, 0, 1) : 0; },
+    kostnad: () => grundvarde('naver'),
+    arbete: { act: 'talja', k: 'naver', min: SAKER.naver!.skaffa!.min! },
+    kan: (s, p) => amountOf(s, 'naver') < Math.max(1, naverVill(s)) && !!naverVerktyg(s, p) && !saknatAv(s, p, SAKER.naver!.skaffa!.av!) && enTill(s, 'talja', p),
+    recept: (s, p) => ({ av: SAKER.naver!.skaffa!.av!, ...(naverVerktyg(s, p) ? {} : { verktyg: Object.keys(SAKER.naver!.skaffa!.verktyg!)[0] }) }),
+    uppgift: (s, p) => {
+      const t = naverVerktyg(s, p);
+      return t ? { act: 'talja', text: `Täljer näver ur en ved med ${SAKER.naver!.skaffa!.verktyg![t]}.`, min: SAKER.naver!.skaffa!.min! / kunnaFart(s, p, 'talja', 'naver') / redskapTal('talja', t).fart, tool: t } : undefined;
+    },
   },
   // virket (steg 4.5.5.2): kluvet ur en fälld stam med yxa, när byn vill bygga en station, möbel eller dörr av virke
   virke: {
