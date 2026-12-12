@@ -147,12 +147,10 @@ export function vapenForst(s: State, p: Person, tk: Task) {
   if (id === undefined) return;
   p.vapenHamta = undefined;
   const t = tingOf(s).find(o => o.id === id);
-  if (!t || t.bokad !== p.id || t.x === undefined || t.y === undefined || tk.site || !ACTS[tk.act].vapen && !VAPEN_ACTS.has(tk.act)) { if (t?.bokad === p.id) t.bokad = undefined; return; }
+  if (!t || t.bokad !== p.id || t.x === undefined || t.y === undefined || tk.site || !ACTS[tk.act].vapen) { if (t?.bokad === p.id) t.bokad = undefined; return; }
   const at = freeNear(s, t.x + 0.5, t.y + 0.5); // bredvid stället eller där det ligger, på mark man kan gå på
   tk.site = { x: tk.tx, y: tk.ty }; tk.tx = at.x; tk.ty = at.y; tk.phase = 'go'; tk.hamta = {}; tk.vapenTing = t.id;
 }
-// handlingarna där man tar ett vapen utan att ha det i handen hela tiden (försvaret vid larmet)
-const VAPEN_ACTS = new Set<string>(['forsvar', 'vakt', 'fangvakt', 'trana']);
 // framme där vapnet ligger (hamtat i hamtning.ts): det tas i handen om det ligger kvar och är bokat åt hen
 export function vapenHamtat(s: State, p: Person, tk: Task) {
   const t = tingOf(s).find(o => o.id === tk.vapenTing);
