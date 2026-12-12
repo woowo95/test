@@ -126,7 +126,7 @@ SCENARIER.harbestand = {
 };
 
 SCENARIER.jaktpavag = {
-  text: 'Steg 16.2.7: det som är på väg räknas för alla jägare. Den som jagar efter mat bär också hem skinn och ben, så projektets arv (arv i projekt.ts) skickar ingen extra jägare efter skinnet när någon annan redan jagar. När ingen annan jagar och inget vilt ligger blir skinnet något att hämta',
+  text: 'Steg 16.2.7: det som är på väg räknas för alla jägare. Den som jagar efter mat bär också hem skinn och ben, så projektets arv (arv i projekt.ts) skickar ingen extra jägare efter skinnet när någon annan redan jagar. När ingen annan jagar och inget vilt ligger blir skinnet något att hämta. Steg 16.3.58: det fällda viltet räknas i skinn (en hare är två vilt och ett skinn), så med två vilt i förrådet och två skinn som saknas jagar någon',
   kor: () => {
     const s = testBy(10); klockan(s, 10);
     SIM.setAmount(s, 'vilt', 0);
@@ -135,11 +135,18 @@ SCENARIER.jaktpavag = {
     for (const r of living(s)) r.task = undefined;
     const ingen = SIM.arv(s, p, 'skinn', f);
     q.task = { act: 'jakt', phase: 'go', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0 }; // jagar efter mat: inget hamtar
-    const annan = SIM.arv(s, p, 'skinn', f);
+    const annan = SIM.arv(s, p, 'skinn', f), andra = SIM.paVagAv(s, p, 'jakt', 'vilt', 'skinn');
+    // steg 16.3.58: det som är på väg räknas i skinn. Två fällda vilt är en hare och ett skinn, så när två skinn saknas och byn
+    // kan slakta (slaktbänk och kniv) jagar någon efter det andra
+    q.task = undefined; slakteri(s, p);
+    SIM.setAmount(s, 'vilt', 2); s.projektSaknar = { skinn: { beh: 2, n: 2, b: 1 } };
+    const tva = SIM.arv(s, p, 'skinn', f), skinnPaVag = SIM.paVagAv(s, p, 'jakt', 'vilt', 'skinn'), benPaVag = SIM.paVagAv(s, p, 'jakt', 'vilt', 'ben');
     return [
       [`när ingen annan jagar och inget vilt ligger blir skinnet något att hämta (${JSON.stringify(ingen)})`, ingen?.sak === 'skinn'],
       [`när en annan bybo jagar efter mat skickas ingen till (${JSON.stringify(annan)})`, annan === undefined],
-      ['paVagAv räknar den andra jägaren', SIM.paVagAv(s, p, 'jakt', 'vilt') === 1],
+      [`paVagAv räknar den andra jägaren (${andra})`, andra === 1],
+      [`två fällda vilt i förrådet är ett skinn på väg (${skinnPaVag}) och två ben (${benPaVag})`, skinnPaVag === 1 && benPaVag === 2],
+      [`med två fällda vilt i förrådet och två skinn som saknas jagar någon (${JSON.stringify(tva)})`, tva?.sak === 'skinn'],
     ];
   },
 };

@@ -189,17 +189,29 @@ export function forstRuttnar(s: State, arter: Djurart[]): Djurart | undefined {
 }
 // det råa köttet och skinnet som bara arten ger (steg 10.3.15): kultlatt.ts frågar om det är heligt
 for (const d of DJURARTER as Djurart[]) if (d.art) for (const k of [...Object.keys(d.slakt), ...Object.values(d.vinter ?? {})]) if (k === d.kott || k in (d.skinn ?? {}) || /skinn$/.test(k)) SAK_ART[k] = d.art;
-// det en portion av saken sak (det arbetet ger, jaktens 'vilt') ger utöver maten när den slaktas (steg 16.2.8): skinnet, benen,
-// talgen och repet av senorna per portion kött. Under istiden den sort som vintern ger (vinter). Inget när byn inte kan slakta
-// (stationen eller kniven saknas): då äts viltet som det är
+// det ett djur av arten ger utöver maten när det slaktas: skinnet, benen, talgen och repet av senorna (chansen per djur, när någon
+// kan tekniken Rep). Under istiden den sort som vintern ger (vinter)
+export function slaktBitar(s: State, dj: Djurart, ai: number): Record<string, number> {
+  const ut: Record<string, number> = {}, vinter = iIstiden(ai);
+  for (const [k, v] of Object.entries(dj.slakt)) if (!isFood(k)) { const kk = vinter ? dj.vinter?.[k] ?? k : k; ut[kk] = (ut[kk] ?? 0) + v; }
+  if (dj.rep > 0 && living(s).some(p => knows(p, 'rep'))) ut.rep = (ut.rep ?? 0) + dj.rep;
+  return ut;
+}
+// så mycket av materialet m en enhet av saken sak (ett fällt vilt) ger när den slaktas (steg 16.3.58): det djuret ger delat med
+// hur många enheter av saken djuret är (mat; en hare är två fällt vilt och ger ett skinn och två ben). En sak som inte är ett djur är sig själv
+export function slaktPerSak(s: State, sak: string, m: string): number {
+  const dj = DJURARTER.find(d => d.sak === sak);
+  return dj ? (slaktBitar(s, dj, ageIndex(s))[m] ?? 0) / dj.mat : sak === m ? 1 : 0;
+}
+// det en portion av saken sak (det arbetet ger, jaktens 'vilt') ger utöver maten när den slaktas (steg 16.2.8), per portion kött.
+// Inget när byn inte kan slakta (stationen eller kniven saknas): då äts viltet som det är
 export function bitarPerPortion(s: State, sak: string, ai: number): Record<string, number> {
   const dj = DJURARTER.find(d => d.sak === sak), ut: Record<string, number> = {};
   if (!dj || !kanGoras(s, dj.act) || dj.kniv && nTools(s, 'kniv') < 1) return ut;
   const F = Object.entries(dj.slakt).reduce((n, [k, v]) => n + (isFood(k) ? v : 0), 0);
   if (F <= 0) return ut;
-  const vinter = iIstiden(ai);
-  for (const [k, v] of Object.entries(dj.slakt)) if (!isFood(k)) { const kk = vinter ? dj.vinter?.[k] ?? k : k; ut[kk] = (ut[kk] ?? 0) + v / F; }
-  if (dj.rep > 0 && living(s).some(p => knows(p, 'rep'))) ut.rep = (ut.rep ?? 0) + dj.rep / F;
+  const b = slaktBitar(s, dj, ai);
+  for (const k in b) ut[k] = b[k] / F;
   return ut;
 }
 export const KANIN = DJUR.kanin.mat; // så mycket mat en kanin är, uppäten som den är: två fällt vilt (saker.ts)

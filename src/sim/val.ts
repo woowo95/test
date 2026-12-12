@@ -1590,7 +1590,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     // mätt i samlandets portioner som yieldR mäter maten. Det andra redan hämtar räknas med (paVagAv)
     let ext = 0;
     const bit = d.behov === 'mat' && d.ger ? bitarPerPortion(s, d.ger, ai) : undefined;
-    if (bit && Object.keys(bit).length) { const ute = paVagAv(s, p, w, d.ger!); for (const k in bit) ext += materialVikt(s, p, k, ute) * bit[k] * grundvarde(k) / samlaV; ext *= season * yieldR; }
+    if (bit && Object.keys(bit).length) { for (const k in bit) ext += materialVikt(s, p, k, paVagAv(s, p, w, d.ger!, k)) * bit[k] * grundvarde(k) / samlaV; ext *= season * yieldR; }
     const col = (tinder ? Math.max(colEget, wTand * fullVikt(s, p, 'tand')) : colEget) + ext * fullVikt(s, p, 'mat');
     const like = lust(s, p, w as Skill, ACTS[w].egenskap!, [w], tot) * (VAL.brusMin + rnd(s, 'val', p) * VAL.brusSpann) * bredvidVikt(s, p, w, ppl); // egen lust och vana, och vad vänner och ovänner gör (steg 3.1.1)
     const sc = col * like;
