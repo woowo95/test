@@ -323,11 +323,12 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
   }));
 }
 // vill byn ha mer av slaget k än det har (steg 7.2.18)? Målen före begränsningen mot platsen: lagret görs större bara för det som
-// fattas upp till lyxtaket, inte för allt som råkar ligga bredvid
+// fattas upp till lyxtaket, inte för allt som råkar ligga bredvid. Ett slag har ett mål, i samma ordning som overTaket: ett material
+// (också grenarna, som brinner men är material) sitt eget, bränslet som inte är material (ved och torv) vedens och maten matens (steg 16.3.123)
 export function villHaMer(s: State, k: string) {
-  if (bransleOf(k) > 0) return woodDays(s) < lyxmal(s, 'ved'); // allt bränsle (fältet bransle i SAKER, steg 16.3.122)
-  if (isFood(k)) return foodDaysAll(s) < lyxmal(s, 'mat');
   if (k in MATERIALMAL) return amountOf(s, k) < FORRAD.materialMatt * Math.max(1, materialBuffert(s, k as Materialslag));
+  if (bransleOf(k) > 0) return woodDays(s) < lyxmal(s, 'ved'); // bränslet (fältet bransle i SAKER, steg 16.3.122)
+  if (isFood(k)) return foodDaysAll(s) < lyxmal(s, 'mat');
   return true;
 }
 // är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Det som är över taket bärs inte in och räknas inte till förrådet

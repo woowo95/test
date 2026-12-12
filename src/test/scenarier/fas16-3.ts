@@ -3074,3 +3074,22 @@ SCENARIER.bransle = {
     } finally { delete SK.provbransle; LIST.splice(LIST.indexOf('provbransle'), 1); }
   },
 };
+
+SCENARIER.grenmal = {
+  text: 'Steg 16.3.123: grenarna räknas bara som material i förrådsmålen, inte också som ved. villHaMer frågar grenarnas eget mål (materialet) som overTaket, så att lagret för grenar inte görs större för att veden är låg, och växer när grenarna fattas fast veden räcker',
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 10); tandEld(s);
+    // låg ved, och grenar långt över sitt eget mål (materialets tak)
+    SIM.setAmount(s, 'ved', 0);
+    const tak = SIM.materialTak(s, 'grenar'), mal = SIM.FORRAD.materialMatt * Math.max(1, SIM.materialBuffert(s, 'grenar'));
+    SIM.setAmount(s, 'grenar', Math.ceil(Math.max(tak, mal) * 3));
+    const vedLag = SIM.woodDays(s) < SIM.lyxmal(s, 'ved'), lagGren = SIM.villHaMer(s, 'grenar'), lagGrenOver = SIM.overTaket(s, 'grenar'), lagVed = SIM.villHaMer(s, 'ved');
+    // mycket ved, och inga grenar
+    SIM.setAmount(s, 'ved', 5000); SIM.setAmount(s, 'grenar', 0);
+    const vedFull = SIM.woodDays(s) >= SIM.lyxmal(s, 'ved'), fullGren = SIM.villHaMer(s, 'grenar'), fullGrenOver = SIM.overTaket(s, 'grenar'), fullVed = SIM.villHaMer(s, 'ved');
+    return [
+      [`veden är låg (${vedLag}) och grenarna över sitt mål: byn vill inte ha fler grenar (${lagGren}), som overTaket (över taket: ${lagGrenOver}), men mer ved (${lagVed})`, vedLag && !lagGren && lagGrenOver && lagVed],
+      [`veden räcker (${vedFull}) och grenarna fattas: byn vill ha fler grenar (${fullGren}, över taket: ${fullGrenOver}), men inte mer ved (${fullVed})`, vedFull && fullGren && !fullGrenOver && !fullVed],
+    ] as [string, boolean][];
+  },
+};
