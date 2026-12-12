@@ -542,19 +542,21 @@ function barnRop(s: State, folk: Person[]) {
   }
 }
 const tidDit = (d: number) => d / GANG.fart * SEC; // spelets tid för att gå d rutor
+// budbäraren springer fortfarande med budet: uppgiften går mot rövarna och är en sådan man inte avbryter för en fara (motFara i ACTS)
+const springer = (b?: Person) => !!b && motFara(b) && motRovarna(b.task);
 function budSteg(s: State, f: Rovarflock, folk: Person[]) {
   if (f.bud) {
     const b = byId(s, f.bud.av), t = byId(s, f.bud.till);
     const klar = !b || !alive(b) || !t || !alive(t) || harLarm(s, t) || s.now - f.bud.t > ROVARE.budMax * HOUR;
     if (!klar) {
-      if (b.task?.act !== 'bud') return;
+      if (!springer(b)) return;
       const hor = LARM.hor * (isLight(s.now) ? 1 : LARM.natt);
       if (folk.some(q => q !== b && alive(q) && !harLarm(s, q) && avst(q, b) <= hor) && hors(s, b, hor)) count(s, 'rovarBudRop');
       return;
     }
     if (t && alive(t) && harLarm(s, t)) count(s, 'rovarBudFram');
     f.bud = undefined;
-    if (b?.task?.act === 'bud') { avbryt(s, b); b.task = undefined; }
+    if (springer(b)) { avbryt(s, b!); b!.task = undefined; }
     return;
   }
   const ute = folk.filter(q => alive(q) && vuxenKan(s, q) && !harLarm(s, q));
@@ -628,7 +630,7 @@ function rovarSkydd(s: State, p: Person, _storlek: number, dur: number) {
   // den som vet men inte varnat än varnar först (steg 10.1.12)
   if (!!p.larm?.rovare && !p.larm.rovare.varnat && vaken(p) && ageOf(p, s.now) >= ALDER.smabarn) return { act: 'varna' as const, why: 'Varnar för rövare', spot: { x: p.x, y: p.y }, dur: ROVARE.varnaSek * SEC };
   const bud = budFor(s, p);
-  if (bud) return { act: 'bud' as const, hot: 'rovare' as const, why: `Rövare är nära, springer och hämtar ${bud.name}`, spot: { x: bud.x, y: bud.y }, dur };
+  if (bud) return { act: 'larmbud' as const, hot: 'rovare' as const, why: `Rövare är nära, springer och hämtar ${bud.name}`, spot: { x: bud.x, y: bud.y }, dur };
   if (rovarHot(s, p) <= 0) return undefined; // gänget flyr
   // rollen vid larmet (steg 9.5.19); den som nyss flytt eller gett upp i striden vill mindre (gavSigAvdrag)
   const roll = rollVid(s, p, 'rovare');

@@ -2264,12 +2264,12 @@ SCENARIER.rovarbud = {
     let bud: string | undefined, iTid = false, budAct = false;
     korTills(s, () => !s.rovare || !!s.rovare.anfaller, 1800, () => {
       if (s.rovare?.bud && !bud) bud = byId(s, s.rovare.bud.av)?.name;
-      if (living(s).some(p => p.task?.act === 'bud')) budAct = true;
+      if (living(s).some(p => p.task?.act === 'larmbud')) budAct = true;
       if (borta.larm?.rovare !== undefined && !iTid) iTid = !!s.rovare && !s.rovare.anfaller;
     });
     return [
       [`den som arbetar ${avstand.toFixed(0)} rutor bort har inte hört ropet från början`, !fore],
-      [`en budbärare springer (${bud ?? 'ingen'}) med handlingen "${SIM.ACTS.bud.namn}"`, !!bud && budAct],
+      [`en budbärare springer (${bud ?? 'ingen'}) med handlingen "${SIM.ACTS.larmbud.namn}"`, !!bud && budAct],
       [`${borta.name} får larmet innan flocken anfaller (${s.stat?.rovarBudRop ?? 0} rop på vägen)`, iTid && (s.stat?.rovarBudRop ?? 0) > 0],
     ];
   },
@@ -2395,7 +2395,7 @@ SCENARIER.rovarforsvar = {
     const modSom = (p: SIM.Person, m: number) => { p.pot.mod *= m / SIM.stat(p, 'mod', u.now); };
     modSom(lag, 1.4); modSom(frisk, 1.4); lag.health = 0.8; // modet 1,4 (0,07 i viljan, 0,12 med någon att försvara): en hjälpare när hen är frisk (ROVARE.hjalpFran och kampeFran), gömd när hen är lite skadad
     const vl = SIM.vargSkydd(u, lag), vf = SIM.vargSkydd(u, frisk);
-    const kampar = folk.filter(p => p.task?.act === 'forsvar'), hjalp = folk.filter(p => p.task?.act === 'hjalpa');
+    const kampar = folk.filter(p => p.task?.act === 'forsvar'), hjalp = folk.filter(p => p.task?.act === 'larmhjalp');
     const medel = (q: SIM.Person[]) => q.reduce((a, p) => a + Math.hypot(p.task!.tx - m.x, p.task!.ty - m.y), 0) / Math.max(1, q.length);
     const mh = medel(hjalp), mk = medel(kampar), bakom = hjalp.length === 0 || mh > mk + 1;
     const vakenBort = folk.every(p => !/vaken vid elden/.test(p.task?.why ?? ''));
@@ -2440,7 +2440,7 @@ SCENARIER.rovarforsvar = {
       [`de som försvarar (${forsv.length}) väntar vid förrådet, inte vid elden`, vidForradet],
       ['barnen gömmer sig', barnGommer],
       [`de friska vuxna strider (${star} av ${friska.length}), ingen håller sig vaken vid elden`, friska.length > 0 && star === friska.length && vakenBort],
-      [`en lite skadad med lågt mod stannar borta (${vl?.act}, ${vl?.why}) men en frisk med samma mod hjälper (${vf?.act})`, vl?.act === 'gomma' && vf?.act === 'hjalpa'],
+      [`en lite skadad med lågt mod stannar borta (${vl?.act}, ${vl?.why}) men en frisk med samma mod hjälper (${vf?.act})`, vl?.act === 'gomma' && vf?.act === 'larmhjalp'],
       [`hjälparna (${hjalp.length}) står längre från förrådet (${mh.toFixed(1)} rutor) än kämparna (${mk.toFixed(1)})`, bakom],
       ['byn står emot vid förrådet: striden börjar', emot],
       ['striden börjar där sidorna möts', paPlats],

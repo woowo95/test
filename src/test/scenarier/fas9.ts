@@ -490,7 +490,7 @@ SCENARIER.undsattning = {
     const g = SIM.kartStridBorja(s, 'skada', [[a, b], [rov]], 'rövare vid byn', { typ: 'rovare', egen: true, flock: f.id });
     const kb = g.st.kampar.find(k => k.pid === b.id)!;
     kb.lage = 'nere'; kb.skador = [{ d: 'bal', k: 'sticksar', g: 0.8, ny: 1 }];
-    hp.task = { act: 'hjalpa', hot: 'rovare', phase: 'do', tx: hp.x, ty: hp.y, until: s.now + SIM.HOUR, carry: 0, why: 'Rövare är nära' };
+    hp.task = { act: 'larmhjalp', hot: 'rovare', phase: 'do', tx: hp.x, ty: hp.y, until: s.now + SIM.HOUR, carry: 0, why: 'Rövare är nära' };
     let gickIn = false, bars = false, foljer = true, kartLyft = false, kartRaddad = false, hpSlogs = false;
     for (let i = 0; i < 400 && !g.st.slut && !kartRaddad; i++) {
       SIM.step(s, SIM.nastaSteg(s));

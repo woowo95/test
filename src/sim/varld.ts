@@ -341,9 +341,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [78, 'kryckan är en rad i PROTESER (steg 16.3.111): den som bar en krycka till sitt brutna ben (Person.krycka) bär den som sitt stöd (Person.stod)', s => {
     for (const p of s.people) { const q = p as Person & { krycka?: 1 }; if (q.krycka) { p.stod = 'krycka'; delete q.krycka; } }
   }],
-  [79, 'försvaret vid larmet är en handling mot alla hot (steg 16.3.128): forsvarRovare, hjalpaRovare och budRovare blir forsvar, hjalpa och bud med hotet på uppgiften, och vanorna läggs ihop', s => {
+  [79, 'försvaret vid larmet är en handling mot alla hot (steg 16.3.128): forsvarRovare, hjalpaRovare och budRovare blir forsvar, larmhjalp och larmbud med hotet på uppgiften, och vanorna läggs ihop', s => {
     // hjälparen hade inget hot förut (mot både vargarna och rövarna): det hen senast fick en roll mot
-    const NYTT: Record<string, { act: Act; hot?: 'rovare' | 'varg' }> = { forsvarRovare: { act: 'forsvar', hot: 'rovare' }, forsvar: { act: 'forsvar', hot: 'varg' }, hjalpaRovare: { act: 'hjalpa' }, budRovare: { act: 'bud', hot: 'rovare' } };
+    const NYTT: Record<string, { act: Act; hot?: 'rovare' | 'varg' }> = { forsvarRovare: { act: 'forsvar', hot: 'rovare' }, forsvar: { act: 'forsvar', hot: 'varg' }, hjalpaRovare: { act: 'larmhjalp' }, budRovare: { act: 'larmbud', hot: 'rovare' } };
     for (const p of s.people) {
       const t = p.task as (Omit<Task, 'act'> & { act: string }) | undefined, n = t && NYTT[t.act];
       if (t && n) { t.act = n.act; t.hot ??= n.hot ?? (p.larmRoll?.hot as Task['hot']) ?? 'rovare'; }

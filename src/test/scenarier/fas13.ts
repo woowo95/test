@@ -2482,7 +2482,7 @@ SCENARIER.redo = {
       [`dagen: ingen arbetar (${visa(dag)})`, dag.vet > 1 && dag.arb < 0.05],
       [`natten likadant (${visa(natt)})`, natt.vet > 1 && natt.arb < 0.05],
       ['kämparna står med vapen i raden innan gänget anfaller', dag.k >= 2 && dag.framme >= dag.k - 1 && dag.beva >= 1 && dag.langst < 8],
-      [`nöden går före (nära att törsta ihjäl: ${t0}, lite törstig: ${t1})`, t0 === 'dricka' && ['forsvar', 'hjalpa', 'gomma'].includes(t1)],
+      [`nöden går före (nära att törsta ihjäl: ${t0}, lite törstig: ${t1})`, t0 === 'dricka' && ['forsvar', 'larmhjalp', 'gomma'].includes(t1)],
       ['den som redan vet får inget nytt larm av striden', q.larm?.rovare?.t === gammal],
     ];
   },
@@ -2548,7 +2548,7 @@ SCENARIER.hjalpare = {
       if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const fol = SIM.living(s).filter(p => !p.gast), g = SIM.flockStrid(s, f);
       const rad: { x: number; y: number }[] = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && !k.hjalp && !k.backar) : fol.filter(p => p.task?.act === 'forsvar' && p.task.phase === 'do');
-      const hj = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && k.hjalp) : fol.filter(p => p.task?.act === 'hjalpa' && p.task.phase === 'do') as { x: number; y: number }[];
+      const hj = g ? g.st.kampar.filter(k => k.sida === 0 && k.lage === 'strid' && k.hjalp) : fol.filter(p => p.task?.act === 'larmhjalp' && p.task.phase === 'do') as { x: number; y: number }[];
       const rov = SIM.rovarna(s, f).filter(r => !r.gast!.flytt), narm = <T extends { x: number; y: number }>(l: T[], c: { x: number; y: number }) => [...l].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
       if (rad.length && rov.length) for (const p of hj) { // bakom: längre från närmaste rövare än den närmaste kämpen är
         const c = narm(rad, p), q = narm(rov, p);
@@ -2557,7 +2557,7 @@ SCENARIER.hjalpare = {
       for (const r of rov) {
         if (['hota', 'taBorda', 'sla'].includes(r.gast!.gor ?? '') && !g?.st.kampar.some(k => k.pid === r.id)) { const a = foljt.get(r.id) ?? foljt.set(r.id, { x: r.x, y: r.y }).get(r.id)!; langst = Math.max(langst, Math.hypot(r.x - a.x, r.y - a.y)); } else foljt.delete(r.id);
       }
-      for (const p of fol) if (p.task?.act === 'hjalpa') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
+      for (const p of fol) if (p.task?.act === 'larmhjalp') storst = Math.max(storst, Math.hypot(p.x - m.x, p.y - m.y));
     });
     return [
       [`hjälparna står bakom raden (${bak} gånger bakom, ${fel} framför: ${exempel.join(', ')})`, bak > 20 && fel < bak * 0.1],
@@ -3151,7 +3151,7 @@ SCENARIER.lugnefter = {
   kor: () => {
     const s = rovarBy(11), f = rovarGang(s, 3, landVid(s, 30)!); ettGang(s, f); f.vantat = true; f.till = s.now + 20 * SIM.MIN;
     for (const p of SIM.living(s)) if (!p.gast) p.larm = { varg: { t: s.now - 5 * SIM.HOUR, vad: 'varg', storlek: 3, led: 0 }, rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 1, varnat: 1 } };
-    const REDO = ['forsvar', 'hjalpa', 'gomma'], redo = () => vuxnaI(s).filter(p => REDO.includes(p.task?.act ?? '')).length;
+    const REDO = ['forsvar', 'larmhjalp', 'gomma'], redo = () => vuxnaI(s).filter(p => REDO.includes(p.task?.act ?? '')).length;
     korTills(s, () => false, 240, () => ettGang(s, f));
     const fore = redo(), vuxna = vuxnaI(s).length;
     // gänget ger upp och lämnar kartan
@@ -3445,7 +3445,7 @@ SCENARIER.langtlarm = {
     const s = rovarBy(10), f = rovarGang(s, 5, landVid(s, 45)!); f.vantat = true; f.till = s.now + 10 * SIM.HOUR; f.sedd = s.now;
     for (const q of SIM.living(s)) if (!q.gast) { q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 5, led: 0, varnat: 1, om: [f.id] } }; q.task = undefined; }
     const varnar = new Map<number, number>(); let prov = 0, under = 0, forraT = new Map<number, string | undefined>(); const annat: Record<string, number> = {};
-    const SKYDD = new Set(['gomma', 'forsvar', 'hjalpa', 'varna', 'bud', 'strid']);
+    const SKYDD = new Set(['gomma', 'forsvar', 'larmhjalp', 'varna', 'larmbud', 'strid']);
     const t0 = s.now;
     korTills(s, () => s.now - t0 > 2.6 * SIM.HOUR, 2.8 * 3600, () => {
       ettGang(s, f); f.till = s.now + 10 * SIM.HOUR; f.sedd = s.now;

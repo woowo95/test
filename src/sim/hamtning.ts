@@ -105,7 +105,7 @@ HAMTAS.fiske = { av: (s, p): Record<string, number> | undefined => mayTake(s, p,
 // det man kastar och skjuter när larmet gått (steg 15.1.69, vakt.ts): pilarna till bågen, stenarna till slungan, och stenarna att
 // kasta för den som inget vapen fick, av byns först. Väl framme tar hen dem i handen (ammoIHanden)
 HAMTAS.forsvar = { av: (s, p) => ammoVidLarm(s, p), byns: true, direkt: true, hinner: hinnerHamta }; // hämtas genast när larmet går (steg 15.1.189), när hen hinner tillbaka innan gänget är framme
-HAMTAS.hjalpa = HAMTAS.forsvar;
+HAMTAS.larmhjalp = HAMTAS.forsvar;
 // jägaren med båge eller slunga tar med sig pilarna eller stenarna, som allt man bär till ett arbete (steg 15.1.133); det som blir
 // kvar bärs hem med bördan
 HAMTAS.jakt = { av: (s, p, tk) => tk.tool ? ammoTill(s, p, tk.tool) : undefined, byns: true };
