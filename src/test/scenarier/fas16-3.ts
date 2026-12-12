@@ -3606,3 +3606,54 @@ SCENARIER.lamnaborda = {
     ];
   },
 };
+
+// steg 16.3.138: tänddonens slitage går genom registret IGNITERS (fälten slits och slar), och det som går sönder skriver sin
+// text ur sin rad i SAKER (fältet trasig)
+SCENARIER.tanddon = {
+  env: { BALANS: 'eld.flintSprack=0.2' },
+  text: 'Steg 16.3.138: bågborren slits genom fältet slits i IGNITERS som eldstålet och går sönder efter sina försök, och texten i loggen kommer ur borrens rad i SAKER; flintan som slår (utan redskap) och flintan som stålet slås mot spricker genom fältet slar med samma chans och samma villkor: lika ofta mot stål som mot sten vid misslyckade försök, och aldrig när elden tar',
+  kor: () => {
+    const { IGNITERS, ELD, SAKER, tryLight, igniterOf, newTing, nTools, amountOf, setAmount, BYN } = SIM;
+    const ny = () => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s, 6);
+      setAmount(s, 'torrgras', 4000); setAmount(s, 'grenar', 4000); setAmount(s, 'ved', 400); setAmount(s, 'naver', 0); setAmount(s, 'flinta', 2000);
+      const p = vuxna(s)[0]; s.people = [p]; // bara hen, så att ingen annan tar hö och grenar
+      return { s, p };
+    };
+    const forsok = (s: SIM.State, p: SIM.Person) => { s.fire.lit = false; s.fire.tries = 0; return tryLight(s, p); };
+    // bågborren: fältet slits på sin rad, och den går sönder efter sina försök
+    const bo = IGNITERS.find(i => i.id === 'bagborr')!, st = IGNITERS.find(i => i.id === 'eldstal')!;
+    const b = ny(); newTing(b.s, 'bagborr', 1, BYN); b.p.tek = { ...b.p.tek, bagborr: 1 };
+    const tr = SAKER.bagborr!.trasig!, text0 = tr.text;
+    tr.text = 'Provtext: {namn}s borr gick av.'; // texten läses ur raden i SAKER
+    const c0 = bo.chance; bo.chance = 0;
+    const med = igniterOf(b.s, b.p)?.id;
+    let n = 0;
+    while (nTools(b.s, 'bagborr') > 0 && n < 300) { forsok(b.s, b.p); n++; }
+    bo.chance = c0; tr.text = text0;
+    const iLoggen = b.s.log.some(e => e.text.startsWith('Provtext: ') && e.text.includes('borr gick av')), raknad = (b.s.stat?.[tr.stat] ?? 0) === 1;
+    // flintan spricker lika ofta mot stål som mot sten (chansen höjd i env så att det syns på några hundra försök)
+    const spricker = (stal: boolean, chans: number, N: number) => {
+      const { s, p } = ny();
+      const t = stal ? newTing(s, 'eldstal', 1, BYN) : undefined;
+      if (stal) p.tek = { ...p.tek, smedja: 1 };
+      const ig = igniterOf(s, p)!, c = ig.chance; ig.chance = chans;
+      const fl0 = amountOf(s, 'flinta');
+      for (let i = 0; i < N; i++) { if (t) t.c = 1; forsok(s, p); }
+      ig.chance = c;
+      return { ig: ig.id, n: fl0 - amountOf(s, 'flinta'), stat: s.stat?.[SAKER.flinta!.trasig!.stat] ?? 0, eld: s.fire.log.some(e => e.k === 'sprack'), logg: s.log.some(e => e.text === `Flintan som ${p.name} slog med sprack.`) };
+    };
+    const sten = spricker(false, 0, 600), stal = spricker(true, 0, 600);
+    const stenTar = spricker(false, 1000, 200), stalTar = spricker(true, 1000, 200); // chansen så hög att varje försök tar
+    const kvot = stal.n / Math.max(1, sten.n);
+    return [
+      [`bågborren har fältet slits (${bo.slits}) som eldstålet (${st.slits}), och flintan slår och slås mot (${IGNITERS.find(i => i.id === 'flinta')?.slar}, ${st.slar})`, bo.slits === 60 && st.slits === 400 && IGNITERS.find(i => i.id === 'flinta')?.slar === 'flinta' && st.slar === 'flinta'],
+      [`den som kan tekniken tänder med borren (${med}), och den går sönder efter ${n} försök`, med === 'bagborr' && n >= 50 && n <= 70],
+      [`när borren går sönder räknas den och syns i loggen med texten ur sin rad i SAKER`, iLoggen && raknad],
+      [`flintan spricker vid misslyckade försök med båda tänddonen (${sten.ig}: ${sten.n} av 600, ${stal.ig}: ${stal.n} av 600)`, sten.ig === 'flinta' && stal.ig === 'eldstal' && sten.n > 60 && stal.n > 60 && ELD.flintSprack === 0.2],
+      [`lika ofta mot stål som mot sten (kvoten ${kvot.toFixed(2)})`, kvot > 0.8 && kvot < 1.25],
+      [`varje sprucken flinta räknas (${sten.stat} och ${stal.stat}) och syns i eldens logg och i byns logg med texten ur flintans rad i SAKER`, sten.stat === sten.n && stal.stat === stal.n && sten.eld && stal.eld && sten.logg && stal.logg],
+      [`när elden tar spricker ingen flinta, med stål eller sten (${stenTar.n} och ${stalTar.n} av 200)`, stenTar.n === 0 && stalTar.n === 0 && stenTar.ig === 'flinta' && stalTar.ig === 'eldstal'],
+    ];
+  },
+};

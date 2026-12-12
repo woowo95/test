@@ -79,8 +79,7 @@ export const ELD = balans('eld', {
   tandKol: 1.5, // ... gånger Kol på en gammal kolhög, gånger tidsåldern, och gånger 1 plus (misslyckade försök - 1) / ForsokLara
   forsokLara: 10, // efter så här många misslyckade försök sedan elden brann är chansen dubbelt så stor
   naverChans: 1.5, // en näver i stället för höet gör chansen att lyckas så många gånger större (steg 6.3.3)
-  flintSprack: 0.004, // chansen att flintan spricker vid ett misslyckat försök
-  borrForsok: 60, // så många försök håller bågborren (steg 10.6.13)
+  flintSprack: 0.004, // chansen att det som slår eller slås mot (IGNITERS.slar) spricker vid ett misslyckat försök
   tandGlad: 0.15, tandGladDygn: 0.5, // glädjen över att tända elden och hur länge den varar (dygn)
   // samla tändmaterial, stenar och flinta (forageItems): per arbetstimme gånger kunnigheten
   hoTakt: 3, // hö (gånger tidsålderns ARSTID.hoPerTid)
@@ -429,17 +428,21 @@ export function tryLight(s: State, p: Person, f = s.fire) {
   f.tries++; f.tryTotal++; gjort(s, p, 'tandForsok');
   const c = tandChans(s, p, f, naver) * (1 + (f.tries - 1) / ELD.forsokLara); // varje misslyckat försök sedan elden brann gör nästa lättare
   const lyckas = rnd(s, 'eld', p) < c;
-  if (ig.id === 'bagborr' && wearTool(s, p, 'bagborr', 1 / ELD.borrForsok)) { // borren slits av varje försök (steg 10.6.13)
-    count(s, 'bagborrarTrasiga'); log(s, `${gen(p.name)} bågborr gick sönder.`, 'world', [p.id]);
-  }
-  if (ig.slits && wearTool(s, p, ig.id, 1 / ig.slits)) { count(s, ig.id + 'Trasiga'); log(s, `${gen(p.name)} ${ig.name.split(' ')[0].toLowerCase()} var slitet.`, 'world', [p.id]); } // eldstålet slits av varje försök (steg 12.2.12)
-  if (ig.med === 'flinta' && rnd(s, 'eld', p) < ELD.flintSprack) { use(s, p, 'flinta', 1, true); count(s, 'flintaSprackStal'); } // flintan som stålet slås mot kan spricka
+  if (ig.slits && wearTool(s, p, ig.id, 1 / ig.slits)) gickSonder(s, p, ig.id); // redskapet slits av varje försök (IGNITERS.slits: bågborren steg 10.6.13, eldstålet steg 12.2.12)
   if (lyckas) { gjort(s, p, 'tande'); lightFire(s, p, f); return true; }
-  if (ig.id === 'flinta' && rnd(s, 'eld', p) < ELD.flintSprack) {
-    use(s, p, 'flinta', 1, true); fireLog(s, { k: 'sprack', id: p.id }, f);
-    log(s, `Flintan som ${p.name} slog med sprack.`, 'world', [p.id]);
+  // det som slår eller slås mot (IGNITERS.slar: flintan, med eller utan stålet) kan spricka vid ett misslyckat försök (steg 16.3.138)
+  if (ig.slar && rnd(s, 'eld', p) < ELD.flintSprack) {
+    use(s, p, ig.slar, 1, true); fireLog(s, { k: 'sprack', id: p.id }, f);
+    gickSonder(s, p, ig.slar);
   }
   return false;
+}
+// en sak som gick sönder vid tändningen räknas och skriver sin text ur sin rad i SAKER (fältet trasig, steg 16.3.138)
+function gickSonder(s: State, p: Person, k: string) {
+  const tr = SAKER[k]?.trasig;
+  if (!tr) return;
+  count(s, tr.stat);
+  if (tr.text) log(s, tr.text.replace('{namn}s', gen(p.name)).replace('{namn}', p.name), 'world', [p.id]);
 }
 // en ved blir fyra näver (SAKER.naver.skaffa.ger), med kniven eller yxan, när elden ska tändas (steg 6.3.3)
 function taljaNaver(s: State, p: Person) {

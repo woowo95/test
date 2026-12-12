@@ -1,5 +1,5 @@
 {
-  "summa": 1130,
+  "summa": 1127,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -182,8 +182,6 @@
     "src/sim/eld.ts": {
       "tanda": 2,
       "sten": 4,
-      "bagborr": 1,
-      "flinta": 2,
       "elda": 2,
       "sova": 2,
       "gomma": 1,

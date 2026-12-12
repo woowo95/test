@@ -599,11 +599,11 @@ export const HEARTHS: Hearth[] = [
   { id: 'hard', name: 'Härd', desc: 'Stensatt härd i golvet med rökhål i taket. Den första elden som går att ha inomhus.', indoor: true, maxFuel: 10, burn: 0.4, radius: 6, comfort: 0.07, spread: 0.3 },
 ];
 // chance = chans per försök, grass/sticks = tändmaterial per försök, minutes = tid per försök
-export interface Igniter { id: string; name: string; chance: number; grass: number; sticks: number; minutes: number; tek?: string; med?: string; slits?: number } // tek = tekniken den som tänder ska kunna (annars id), med = det som behövs bredvid (flintan som stålet slås mot), slits = så många försök redskapet håller (steg 12.2.12)
+export interface Igniter { id: string; name: string; chance: number; grass: number; sticks: number; minutes: number; tek?: string; med?: string; slits?: number; slar?: string } // tek = tekniken den som tänder ska kunna (annars id), med = det som behövs bredvid (flintan som stålet slås mot), slits = så många försök redskapet håller (steg 12.2.12), slar = saken som slår eller slås mot och kan spricka vid ett misslyckat försök (ELD.flintSprack, steg 16.3.138)
 export const IGNITERS: Igniter[] = [
-  { id: 'flinta', name: 'Flinta', chance: 0.035, grass: 3, sticks: 3, minutes: 2 },
-  { id: 'bagborr', name: 'Bågborr', chance: 0.13, grass: 2, sticks: 1, minutes: 2 }, // steg 10.6.13: ungefär tre försök där flintan tar tretton; håller ELD.borrForsok försök
-  { id: 'eldstal', name: 'Eldstål och flinta', chance: 0.45, grass: 1, sticks: 1, minutes: 2, tek: 'smedja', med: 'flinta', slits: 400 }, // steg 12.2.12: smids i smedjan
+  { id: 'flinta', name: 'Flinta', chance: 0.035, grass: 3, sticks: 3, minutes: 2, slar: 'flinta' },
+  { id: 'bagborr', name: 'Bågborr', chance: 0.13, grass: 2, sticks: 1, minutes: 2, slits: 60 }, // steg 10.6.13: ungefär tre försök där flintan tar tretton; håller 60 försök
+  { id: 'eldstal', name: 'Eldstål och flinta', chance: 0.45, grass: 1, sticks: 1, minutes: 2, tek: 'smedja', med: 'flinta', slits: 400, slar: 'flinta' }, // steg 12.2.12: smids i smedjan
 ];
 
 // nyckeltalen i tal-ordning: [tid, värde, värde, …] per timme och per dygn, och krönikans rader [tid, text]
