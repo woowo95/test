@@ -55,7 +55,8 @@ export const KUBBE = balans('kubbe', {
 });
 
 // en ljuskälla just nu: platsen (rutans mitt), hur långt den lyser och rummet den lyser upp (en eld inne)
-export interface Ljuspunkt { x: number; y: number; r: number; rum?: unknown; bar?: number } // bar = den som bär ljuset (en fackla)
+// bar = den som bär ljuset (en fackla); fran = det som ger ljuset, för den som frågar hur ljust det är utan det (ljusAt, steg 16.3.56)
+export interface Ljuspunkt { x: number; y: number; r: number; rum?: unknown; bar?: number; fran?: unknown }
 interface Ljuskalla { namn: string; kallor(s: State): Ljuspunkt[] }
 export const LJUSKALLOR = {
   eld: { namn: 'Elden', kallor: s => {
@@ -70,7 +71,7 @@ export const LJUSKALLOR = {
   } },
   fackla: { namn: 'Facklan', kallor: s => {
     const ut: Ljuspunkt[] = [];
-    for (const t of allaTing(s)) { if (t.tand === undefined) continue; const p = byId(s, t.tand); /* också rövarnas facklor (steg 10.1.10) */ if (p) ut.push({ x: p.x, y: p.y, r: FACKLA.r, bar: p.id }); }
+    for (const t of allaTing(s)) { if (t.tand === undefined) continue; const p = byId(s, t.tand); /* också rövarnas facklor (steg 10.1.10) */ if (p) ut.push({ x: p.x, y: p.y, r: FACKLA.r, bar: p.id, fran: p.id }); }
     return ut;
   } },
   ljus: { namn: 'Talgljusen', kallor: s => (s.ljus ?? []).filter(l => l.tand).flatMap(l => { const st = stationById(s, l.st); return st ? [{ x: st.x + 0.5, y: st.y + 0.5, r: LJUS.r, rum: roomAt(s, st.x, st.y) }] : []; }) },
@@ -79,7 +80,7 @@ export const LJUSKALLOR = {
   // kolmilan och blästerugnen som brinner (brann.ts): lite ljus mitt i stationen
   branning: { namn: 'Kolmilan och blästerugnen', kallor: s => (s.branningar ?? []).filter(b => b.slut > s.now).flatMap(b => { const t = stationById(s, b.st); return t ? [{ x: t.x + 1, y: t.y + 1, r: MORKER.branningR }] : []; }) },
   handlare: { namn: 'Handlarens fackla', kallor: s => s.handlare?.fackla ? [{ x: s.handlare.fackla.x + 0.5, y: s.handlare.fackla.y + 0.5, r: FACKLA.r }] : [] }, // uppsatt vid lägret när det är mörkt (steg 12.1.152, handel.ts)
-  uppsatt: { namn: 'Uppsatta facklor', kallor: s => (s.uppsatta ?? []).filter(u => u.tand).map(u => ({ x: u.x + 0.5, y: u.y + 0.5, r: FACKLA.r, rum: roomAt(s, u.x, u.y) })) }, // inne lyser den upp rummet (steg 9.2.11)
+  uppsatt: { namn: 'Uppsatta facklor', kallor: s => (s.uppsatta ?? []).filter(u => u.tand).map(u => ({ x: u.x + 0.5, y: u.y + 0.5, r: FACKLA.r, rum: roomAt(s, u.x, u.y), fran: u })) }, // inne lyser den upp rummet (steg 9.2.11)
 } satisfies Record<string, Ljuskalla>;
 const KALLOR = Object.values(LJUSKALLOR) as Ljuskalla[];
 // hur långt en eld lyser just nu (steg 12.1.169): en som brinner efter hur het den är, glöden lite, en släckt inte alls.
@@ -89,11 +90,12 @@ export function eldRackvidd(s: State, f: Parameters<typeof fireHeat>[1]) {
   return I > 0 ? MORKER.eldR * (MORKER.eldMin + (1 - MORKER.eldMin) * I) : emberOn(s, f) ? MORKER.glodR : 0;
 }
 
-// hur ljust det är på platsen från ljuskällorna (0–1; dagsljuset räknas inte). utan = den vars egen fackla inte räknas
-export function ljusAt(s: State, x: number, y: number, utan?: number) {
+// hur ljust det är på platsen från ljuskällorna (0–1; dagsljuset räknas inte). utan = ljuset som inte räknas: den vars egen
+// fackla inte räknas (personens id) och en uppsatt fackla (steg 16.3.56)
+export function ljusAt(s: State, x: number, y: number, ...utan: unknown[]) {
   let v = 0, rum: unknown;
   for (const k of KALLOR) for (const l of k.kallor(s)) {
-    if (utan !== undefined && l.bar === utan) continue;
+    if (l.fran !== undefined && utan.includes(l.fran)) continue;
     if (l.rum) { rum ??= roomAt(s, Math.floor(x), Math.floor(y)) ?? null; if (rum === l.rum) return 1; }
     const d = Math.hypot(x - l.x, y - l.y);
     if (d < l.r) v = Math.max(v, 1 - d / l.r);
@@ -103,9 +105,9 @@ export function ljusAt(s: State, x: number, y: number, utan?: number) {
 // totalmörker på platsen: natt och inget ljus där
 export const iMorker = (s: State, x: number, y: number) => lightLevel(s.now) <= 0 && ljusAt(s, x, y) <= 0;
 // i det svaga skenet (steg 12.1.177): utanför varje ljuskällas räckvidd men inom MORKER.skenUt av den utanför, som bilden ritar
-export function iSkenet(s: State, x: number, y: number, utan?: number) {
+export function iSkenet(s: State, x: number, y: number, ...utan: unknown[]) {
   for (const k of KALLOR) for (const l of k.kallor(s)) {
-    if (utan !== undefined && l.bar === utan) continue;
+    if (l.fran !== undefined && utan.includes(l.fran)) continue;
     if (Math.hypot(x - l.x, y - l.y) < l.r * (1 + MORKER.skenUt)) return true;
   }
   return false;
@@ -153,7 +155,7 @@ export const kanLysa = (s: State, p: Person) => !!facklaHos(s, p) || (nagonEld(s
 // när p valt vad hen ska göra (chooseTask i val.ts): facklan tänds eller släcks
 export function facklaVal(s: State, p: Person) {
   if (p.task && !ACTS[p.task.act]?.vila) {
-    for (const u of s.uppsatta ?? []) if (nara(u, p.task.tx, p.task.ty) || nara(u, p.x, p.y)) tand(s, u); // de uppsatta dit hen går
+    for (const u of s.uppsatta ?? []) if (behoverUppsatt(s, u, p)) tand(s, u); // de uppsatta där det är mörkt dit hen går
     for (const l of s.ljus ?? []) if (iRummet(s, l, p.task)) tand(s, l); // och ljuset i rummet dit hen går
   }
   const t = facklaHos(s, p), behov = behoverLjus(s, p);
@@ -177,10 +179,17 @@ export function facklorTimme(s: State, h = 1) {
 // ---------- de uppsatta facklorna (steg 6.3.7) ----------
 // Byn räknar var folk är vakna i mörker ute (morkPlats, i morkHumor ovan), och timmarna avtar. Där det händer ofta (latrinen,
 // husens dörrar, bänken på kvällen, stigen dit) blir det ett behov i projekten (raden uppsatt i PROJEKT, projekt.ts) att
-// sätta upp en av byns facklor, på väggen om en vägg finns intill, annars i marken. Den tänds när det är mörkt och någon
-// vaken är nära eller ska dit, brinner ner som den burna facklan och släcks när ingen vaken är kvar. När den brunnit ut
+// sätta upp en av byns facklor, på väggen om en vägg finns intill, annars i marken. Den tänds när någon vaken är i mörkret
+// där den lyser eller ska dit (behoverUppsatt, steg 16.3.56), brinner ner som den burna facklan och släcks när ingen vaken är kvar. När den brunnit ut
 // blir platsen mörk igen, och byn sätter upp en ny
 const nara = (u: Uppsatt, x: number, y: number) => Math.hypot(x - u.x - 0.5, y - u.y - 0.5) <= FACKLA.r + UPPSATT.nara;
+// den uppsatta facklan behövs för q (steg 16.3.56): natt, q är vaken och står eller ska där den lyser, och det är mörkt där utan
+// den och utan q:s egen fackla, som facklan i handen (behoverLjus). Den som sitter i ljuset från elden tänder den inte
+function behoverUppsatt(s: State, u: Uppsatt, q: Person) {
+  if (lightLevel(s.now) > 0 || !vaken(q)) return false;
+  const mork = (x: number, y: number) => nara(u, x, y) && ljusAt(s, x, y, u, q.id) <= 0;
+  return mork(q.x, q.y) || !!q.task && mork(q.task.tx, q.task.ty);
+}
 function tand(s: State, u: Uppsatt | TalgLjus) {
   if (u.tand || lightLevel(s.now) > 0) return;
   u.tand = true; u.tandT = s.now; count(s, 'uppsattaTanda');
@@ -199,8 +208,7 @@ function uppsattaTimme(s: State, h: number) {
   if (m) for (const k in m) { m[k] *= avta; if (m[k] < 0.05) delete m[k]; }
   for (const u of (s.uppsatta ?? []).slice()) {
     if (u.tand && brinnUppsatt(s, u)) continue;
-    const behov = lightLevel(s.now) <= 0 && living(s).some(q => vaken(q) && (nara(u, q.x, q.y) || !!q.task && nara(u, q.task.tx, q.task.ty)));
-    tandEfter(s, u, behov);
+    tandEfter(s, u, living(s).some(q => behoverUppsatt(s, u, q)));
   }
 }
 // platsen där en fackla behövs mest: där folk varit vakna i mörker flest timmar (rutan och de fyra intill), minst UPPSATT.trosk,

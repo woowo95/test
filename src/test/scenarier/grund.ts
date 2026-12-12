@@ -359,6 +359,19 @@ SCENARIER.uppsatt = {
     const vidVal = !!upp?.tand;
     klockan(s, 12); if (upp) upp.tandT = s.now; SIM.facklorTimme(s);
     const dag = !!upp && !upp.tand;
+    // steg 16.3.56: en uppsatt fackla tänds bara där det är mörkt utan den. En inom ljuset från den brinnande elden tänds inte när
+    // folk sitter vid elden; en i mörkret tänds när någon vaken är där
+    klockan(s, 23); Object.assign(s.fire, { lit: true, fuel: 4 });
+    const vid: SIM.Uppsatt = { x: e.x + 3, y: e.y, c: 1 }, bx = e.x + 25 < SIM.W ? e.x + 25 : e.x - 25;
+    const morkU: SIM.Uppsatt = { x: bx, y: e.y, c: 1 };
+    s.uppsatta = [vid, morkU];
+    for (const r of living(s)) { r.x = e.x + 30 * Math.sign(e.x - bx); r.task = { act: 'sova', tx: r.x, ty: e.y } as SIM.Task; }
+    p.x = e.x + 1.5; p.y = e.y + 1.5; p.task = { act: 'samla', tx: p.x, ty: p.y } as SIM.Task;
+    q.x = bx + 1.5; q.y = e.y + 0.5; q.task = { act: 'samla', tx: q.x, ty: q.y } as SIM.Task;
+    const eldLjus = SIM.ljusAt(s, p.x, p.y);
+    s.now += SIM.HOUR; SIM.facklorTimme(s);
+    const vidSlackt = !vid.tand, morkTand = !!morkU.tand;
+    const vidEjVal = (SIM.facklaVal(s, p), !vid.tand);
     return [
       [`där någon varit vaken i mörker fyra timmar behövs en fackla (${stalle ? `${stalle.x - e.x}, ${stalle.y - e.y} från elden` : 'ingen'})`, !!stalle && stalle.x === x && stalle.y === y],
       ['utan en fackla i byn kan ingen sätta upp en', !utan && med],
@@ -369,6 +382,8 @@ SCENARIER.uppsatt = {
       ['den släcks när alla sover långt bort, och har brunnit lite', slackt],
       ['den tänds när någon väljer att gå dit', vidVal],
       ['på dagen släcks den', dag],
+      [`en uppsatt fackla i eldens ljus tänds inte när folk sitter vid elden (ljuset där ${eldLjus.toFixed(2)})`, eldLjus > 0 && vidSlackt && vidEjVal],
+      ['en uppsatt fackla i mörkret tänds när någon vaken är där', morkTand],
     ];
   },
 };
