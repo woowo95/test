@@ -65,7 +65,7 @@ import { DJURARTER, REDSKAP, SLAGVILL, bearbeta, forstRuttnar, taljaKlar, twineR
 import { GOR_ACTS, finishHalf, startWork, stepPaborjat, workHalf } from './paborjat';
 import { antalSteg, arbetaBredvid, forsokKlar, forsokSteg, haftSteg, hantSkill, stepLarlingar, thinkWhileWorking } from './teknik';
 import { arbetsformaga, atSteg, foodDays, workRate } from './ekonomi';
-import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagren, stoneDist, packFynd, richness, richnessDelar, richnessFor, type Lager, takeFrom } from './fynd';
+import { FYND, fyndAt, type FyndId, type Kind, svampPlock, toppOf, TRY_SEC, flintFactor, growFynd, handFish, lagrenPa, stoneDist, packFynd, richness, richnessDelar, richnessFor, takeFrom } from './fynd';
 import { halMin, halVal, isKost, isNiva, islagt, stepIs, halGjort } from './is';
 import { blotSteg, coldOf, forVarm, stepVader, temperature, VADER, vaderGrader, vaderNu, vaxtFaktor } from './vader';
 import { ELD, VED, brinnerNara, type Tand, turMal, brandTand, vidEld, tandPaRutan, addFuel, canLight, eldById, eldXY, giveBack, letaFattas, letaSkal, letaVid, letarNu, fireWant, forageItems, fuelFor, heatAt, varmasteHard, igniterOf, stepFire, takeCoal, takeFuel, tryLight, plockatKvar } from './eld';
@@ -1483,9 +1483,8 @@ export function sakerPaRutan(s: State, tk: Task, x: number, y: number): { k: str
 // slump), och bär, rötter och svamp ur rikedomen v i saker, där resten avgör om det ligger en sak till (rutan och dygnet)
 const grenarPa = (s: State, tk: Task, i: number, tr: number) => { const h = hash3(s.seed, i, 977), bas = tr >= FOREST && h < RUNDA.grenTat ? 1 + Math.floor(h / RUNDA.grenTat * RUNDA.grenSaker) : 0; return Math.max(0, Math.min(RUNDA.grenSaker, bas) - plockatPa(s, plockKey(tk, i))); };
 const saker = (s: State, n: number, i: number, dag: number, v: number) => { const hel = Math.floor(v); return hel + (hash3(s.seed + n, i, dag) < v - hel ? 1 : 0); };
-// lagren med saker på rutan för den som samlar res: bär och rötter, och svampen som växer där
-const LAGREN_PA: Partial<Record<string, readonly FyndId[]>> = {};
-const lagrenPa = (res: Lager) => LAGREN_PA[res] ??= [...lagren(res), ...(res === 'samla' ? ['kantarell', 'spindling', 'honung'] as FyndId[] : [])]; // honungen i vildbona räknas som svampen (steg 10.10.15)
+// lagren med saker på rutan för den som samlar res (lagrenPa i fynd.ts, ur fälten samlas och utanRikedom i FYND): bär och
+// rötter, och svampen och honungen som växer där
 // sakerPa för den som frågar om många rutor på en gång utan att något i byn ändras emellan (nästa mål, sträckan): väggarna, dygnet
 // och det som gäller hela kartan hämtas en gång, och inga listor byggs. Samma antal som sakerPa
 // stenarna eller flintan på rutan: det som bara beror på byn (vad som letas efter och om det fattas) räknas en gång

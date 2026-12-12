@@ -1,6 +1,6 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 och 16.3.96).
 import * as SIM from '../../sim';
-import { BEAT, START } from '../kor';
+import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { sakOrd } from '../../sim/ord';
@@ -3430,5 +3430,54 @@ SCENARIER.eldlockar = {
       [`bakningens poäng är ${B} gånger större när ugnen redan brinner (${kall.toFixed(3)} → ${varm.toFixed(3)})`, kall > 0 && Math.abs(varm - kall * B) < 1e-9],
       [`den som bakar vid ugnen fortsätter hellre medan den brinner: de vuxna väljer att baka oftare (kall ugn ${vk.n} av ${vk.alla} val, brinnande ugn ${vb.n} av ${vb.alla})`, vb.n > vk.n],
     ] as [string, boolean][];
+  },
+};
+
+SCENARIER.fyndrad = {
+  text: 'Steg 16.3.133: det samlaren tar ur marken står på fyndens rader i FYND (fältet samlas, och utanRikedom för det som inte räknas i rikedomen, som svampen och honungen), och listorna lagren och lagrenPa byggs ur fälten. Ett nytt fynd med fältet samlas och ingen annan ändring ligger på rutorna och plockas av den som samlar, och räknas i rikedomen bara utan utanRikedom',
+  kor: () => {
+    const F = SIM.FYND as unknown as Record<string, unknown>, IDS = SIM.FYND_IDS as string[], UT = SIM.UTTAG_IDS as string[];
+    const fore = { ur: [...SIM.lagren('samla')], pa: [...SIM.lagrenPa('samla')] };
+    const medFalt = IDS.filter(k => (SIM.FYND as Record<string, { samlas?: string }>)[k].samlas === 'samla');
+    // två nya fynd: rader i FYND med fältet samlas (det ena med utanRikedom), som växer överallt på land utanför byn och växer
+    // inte tillbaka under provet; ingen annan ändring (raderna med uttag läggs sist, som i DEF)
+    const rad = (namn: string, utan: boolean) => ({
+      namn, grupp: 'vaxter', ikon: 'svamp', farg: 0x808080, topp: 1, saker: 2, samlas: 'samla', ...(utan ? { utanRikedom: true } : {}),
+      bas: (s: SIM.State, i: number) => SIM.groundOf(s).tiles[i] === SIM.T.Vatten ? 0 : 1,
+      uttag: { full: 1, reach: 0, regrow: [0, 0, 0, 0] },
+    });
+    F.provbar = rad('Provbär', false); F.provsvamp = rad('Provsvamp', true);
+    IDS.push('provbar', 'provsvamp'); UT.push('provbar', 'provsvamp');
+    try {
+      const ur = [...SIM.lagren('samla')] as string[], pa = [...SIM.lagrenPa('samla')] as string[];
+      // en vuxen samlar i tre timmar på den rikaste platsen nära byn
+      const s = SIM.createState(3, START); klockan(s, 9);
+      const p = vuxna(s)[0], c = SIM.bynsMitt(s);
+      let mal = { x: c.x, y: c.y }, mest = 0;
+      for (let y = Math.floor(c.y) - 15; y <= c.y + 15; y++) for (let x = Math.floor(c.x) - 15; x <= c.x + 15; x++) {
+        if (x < 1 || y < 1 || x >= SIM.W - 1 || y >= SIM.H - 1 || SIM.blocked(s, x, y)) continue;
+        const n = SIM.sakerPaMarken(s, 'samla', x, y).reduce((a, q) => a + q.n, 0); if (n > mest) { mest = n; mal = { x: x + 0.5, y: y + 0.5 }; }
+      }
+      const paRutan = SIM.sakerPaMarken(s, 'samla', Math.floor(mal.x), Math.floor(mal.y));
+      const nya = (k: string) => paRutan.find(q => q.k === k)?.n ?? 0;
+      const rikNy = SIM.richness(s, 'samla', mal.x, mal.y), rikBar = SIM.richness(s, 'provbar' as SIM.Lager, mal.x, mal.y), rikGamla = fore.ur.reduce((a, j) => a + SIM.richness(s, j as SIM.FyndId, mal.x, mal.y), 0);
+      let h = 0;
+      while (h < 3 * STEG_TIM) {
+        if (p.task?.act !== 'samla') { SIM.avbryt(s, p); Object.assign(p, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 }); p.task = { act: 'samla', phase: 'go', tx: mal.x, ty: mal.y, until: s.now + 3 * HOUR, carry: 0, dark: false, why: 'Samlar' } as SIM.Task; }
+        SIM.step(s, BEAT); h++;
+      }
+      const tagit = (k: string) => (SIM.takenOf(s) as Record<string, Float32Array>)[k]?.reduce((a, v) => a + v, 0) ?? 0;
+      const tb = tagit('provbar'), ts = tagit('provsvamp');
+      return [
+        [`fälten står på raderna: ${medFalt.join(', ')} har samlas, och lagren (${fore.ur.join(', ')}) och lagrenPa (${fore.pa.join(', ')}) är desamma som förut`, fore.ur.join() === 'bar,rotter' && fore.pa.join() === 'bar,rotter,kantarell,spindling,honung'],
+        [`de nya raderna kommer med: i rikedomen den utan utanRikedom (${ur.join(', ')}), på rutan båda (${pa.join(', ')})`, ur.includes('provbar') && !ur.includes('provsvamp') && pa.includes('provbar') && pa.includes('provsvamp')],
+        [`rikedomen för samlaren räknar det nya fyndet (${rikNy.toFixed(2)} = ${rikGamla.toFixed(2)} + ${rikBar.toFixed(2)}), inte det utanför rikedomen`, rikBar > 0 && Math.abs(rikNy - rikGamla - rikBar) < 1e-9],
+        [`båda ligger som saker på rutan (provbär ${nya('provbar')}, provsvamp ${nya('provsvamp')})`, nya('provbar') > 0 && nya('provsvamp') > 0],
+        [`samlaren plockar dem på tre timmar: uttaget ur provbären ${tb.toFixed(2)} och provsvampen ${ts.toFixed(2)}`, tb > 0 && ts > 0],
+      ] as [string, boolean][];
+    } finally {
+      delete F.provbar; delete F.provsvamp;
+      for (const k of ['provbar', 'provsvamp']) { IDS.splice(IDS.indexOf(k), 1); UT.splice(UT.indexOf(k), 1); }
+    }
   },
 };

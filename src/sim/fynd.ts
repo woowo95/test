@@ -113,6 +113,12 @@ interface FyndDef {
   saker?: number; // så många hela saker har en full ruta (steg 9.2.53, sakerPaRutan i steg.ts): rikedomen delad med topp gånger det, nedåt
   vatten?: number; // lagret finns i vattnet; man står på stranden och når så många rutor ut
   ruta?: () => number; // fyndet ligger samlat på en enda ruta (vildboet): så många saker i timmen tas där (samlarens tur, steg 12.1.263)
+  // den som samlar med den handlingens resurs (resurs i ACTS: 'samla') tar fyndet ur marken (steg 16.3.133): lagren för
+  // handlingen (lagren och lagrenPa) byggs ur fältet
+  samlas?: Kind;
+  // fyndet räknas inte i platsens rikedom för den som samlar (lagren), men ligger på rutan som saker att plocka (lagrenPa):
+  // svampen och honungen i vildbona
+  utanRikedom?: true;
   regn?: true; // platsen fylls bara på när det regnar, mer ju mer det regnar, och vattnet i en översvämning lämnar det där det står (leran, steg 9.4.10)
 }
 const SVAMP_SEASON = [0, 0.15, 0.8, 1.5];
@@ -146,7 +152,7 @@ const DEF = {
       const g = groundOf(s);
       return busksort(g, i)?.bar ? BAR_PASSAR[markslag(g, i)] * 4 * Math.max(m, BUSKTAL.barGolv) : 0;
     },
-    uttag: { full: FANGST.barFull, reach: 1, regrow: [0, 1 / 120, 1 / 48, 1 / 60] }, saker: 0.07,
+    uttag: { full: FANGST.barFull, reach: 1, regrow: [0, 1 / 120, 1 / 48, 1 / 60] }, saker: 0.07, samlas: 'samla',
   },
   // kaniner trivs bäst i gräs, högt eller lågt, men finns också i skogen. Glest över stora områden som vandrar
   jakt: {
@@ -169,14 +175,14 @@ const DEF = {
     namn: 'Kantarell', grupp: 'vaxter', ikon: 'svamp', farg: 0xffd21f, topp: 0.8, arstid: SVAMP_SEASON, torka: 0.1,
     monster: { salt: 83, skala: 8, period: 28, troskel: 0.66, gles: 0.5 }, // hälften så många rutor som med 0,5 före steg 3.10.23.7
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? 0.9 * m : 0,
-    uttag: SVAMP_UTTAG, saker: SVAMP_SAKER,
+    uttag: SVAMP_UTTAG, saker: SVAMP_SAKER, samlas: 'samla', utanRikedom: true,
   },
   // den giftiga orangea spindlingen liknar kantarellen. Den har egna områden som kan gå in i kantarellens
   spindling: {
     namn: 'Orange spindling (giftig)', grupp: 'vaxter', ikon: 'spindling', farg: 0xff2d6f, topp: 0.8, arstid: SVAMP_SEASON, torka: 0.1,
     monster: { salt: 89, skala: 8, period: 28, troskel: 0.685, gles: 0.35 }, // som kantarellen, hälften så många rutor (0,55 före steg 3.10.23.7)
     bas: (s, i, m) => land(s, i) && groundOf(s).trees[i] >= FOREST ? 0.9 * m : 0,
-    uttag: SVAMP_UTTAG, saker: SVAMP_SAKER,
+    uttag: SVAMP_UTTAG, saker: SVAMP_SAKER, samlas: 'samla', utanRikedom: true,
   },
   // flinta vid stenarna, ibland i sanden vid stranden och sällan annars. Den växer sakta tillbaka och flyttar sig aldrig
   flinta: {
@@ -192,7 +198,7 @@ const DEF = {
       if (!land(s, i)) return 0;
       return ROTTER_PASSAR[markslag(groundOf(s), i)] * m;
     },
-    uttag: { full: 0.35, reach: 1, regrow: [1 / 600, 1 / 180, 1 / 180, 1 / 240] }, saker: 0.07,
+    uttag: { full: 0.35, reach: 1, regrow: [1 / 600, 1 / 180, 1 / 180, 1 / 240] }, saker: 0.07, samlas: 'samla',
   },
   // de vilda grödorna (steg 2.10.2, odling.ts): vild rova (åkerkål) i fläckar på ängarna (högt gräs) och vilda ärter i
   // skogsbrynet (gräs eller ungskog intill skogen). Inget i istiden; de växer under sommaren och mognar på hösten. Den som samlar
@@ -262,7 +268,7 @@ const DEF = {
     // honungen finns bara i ett bo: där lagret är så rikt att boet syns (BIN.boSyns), annars ingen alls (steg 10.10.15)
     bas: (s, i, m) => { const v = land(s, i) && groundOf(s).trees[i] >= FOREST ? m * orortOf(s)[i] : 0; return v >= vildboKrok.syns() ? v : 0; },
     uttag: { full: 1, reach: 1, regrow: [0, 0, 1 / 400, 1 / 400] },
-    ruta: () => vildboKrok.tim(),
+    ruta: () => vildboKrok.tim(), samlas: 'samla', utanRikedom: true, // honungen i vildbona räknas som svampen (steg 10.10.15)
   },
   // torven (steg 12.1.3, torv.ts): på hela myren, och den tar aldrig slut
   torv: {
@@ -315,11 +321,26 @@ export const FYND: Record<FyndId, FyndDef> = DEF;
 export const RUTFYND = (Object.keys(FYND) as FyndId[]).filter(j => FYND[j].ruta);
 export const FYND_IDS = Object.keys(FYND) as FyndId[];
 export const UTTAG_IDS = FYND_IDS.filter(k => FYND[k].uttag);
-// en handling kan ta ur flera lager: den som samlar tar både bär och rötter. Tabellen byggs en gång,
-// eftersom lagren frågas efter för varje ruta
+// en handling kan ta ur flera lager: den som samlar tar både bär och rötter. Tabellerna byggs ur fälten samlas och utanRikedom
+// på fyndens rader (steg 16.3.133), en gång (och igen om registret fått en rad), eftersom lagren frågas efter för varje ruta.
+// Ett lager är sig självt, och en handling (Kind) är fynden den samlar: lagren de som räknas i rikedomen, lagrenPa också de som
+// bara ligger på rutan som saker (svampen och honungen), i FYNDs ordning
 export type Lager = FyndId | Kind;
-const LAGREN: Record<Lager, readonly FyndId[]> = { ...Object.fromEntries(FYND_IDS.map(k => [k, [k]])) as Record<FyndId, FyndId[]>, samla: ['bar', 'rotter'] };
-export const lagren = (k: Lager) => LAGREN[k];
+let lagerMinne: { n: number; ur: Record<Lager, readonly FyndId[]>; pa: Record<Lager, readonly FyndId[]> } | undefined;
+function lagerTabell() {
+  if (lagerMinne?.n === FYND_IDS.length) return lagerMinne;
+  const ur = {} as Record<Lager, readonly FyndId[]>, pa = {} as Record<Lager, readonly FyndId[]>;
+  const samlasAv = (k: Lager) => FYND_IDS.filter(j => FYND[j].samlas === k);
+  for (const k of [...FYND_IDS, ...FYND_IDS.map(j => FYND[j].samlas).filter((x): x is Kind => !!x)] as Lager[]) {
+    const egen = (FYND_IDS as Lager[]).includes(k) ? [k as FyndId] : [], av = samlasAv(k);
+    ur[k] = [...egen, ...av.filter(j => !FYND[j].utanRikedom)];
+    pa[k] = [...ur[k], ...av.filter(j => FYND[j].utanRikedom)];
+  }
+  return lagerMinne = { n: FYND_IDS.length, ur, pa };
+}
+export const lagren = (k: Lager) => lagerTabell().ur[k];
+// fynden som ligger på rutan som saker för den som samlar k (sakerPaRutan i steg.ts): de i lagren och de utanför rikedomen
+export const lagrenPa = (k: Lager) => lagerTabell().pa[k];
 const summa = (k: Lager, fn: (j: FyndId) => number) => { let v = 0; for (const j of lagren(k)) v += fn(j); return v; };
 // ungefär vad en mycket rik ruta har, och hur fort platsen växer tillbaka (det snabbaste lagret)
 export const toppOf = (k: Lager) => summa(k, j => FYND[j].topp);
