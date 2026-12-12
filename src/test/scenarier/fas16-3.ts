@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117 och 16.3.119, 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2844,6 +2844,60 @@ SCENARIER.rumsstorlek = {
       [`byggplanen ritar ingen verkstad mindre än ${vMin} rutor (förslagen ${vf.join(', ') || 'inga'}, verkstaden byggs med ${vInne})`, vf.length > 0 && vf.every(n => n >= vMin) && vInne >= vMin],
       [`verkstaden på ${vInne} rutor föreslås som samlingshus genom Byta funktion (${tillSal ? 'ja' : 'nej'}), men kontrollen godtar det inte (${tillSalOk ? 'godtas' : 'godtas inte'}) för en matsal behöver ${SIM.HUS.salMin}`, vInne < SIM.HUS.salMin && tillSal && !tillSalOk],
       [`en hydda för tre ritas med ${inne} rutor, och med sovplats, kök och förråd behöver den ${hyddaKrav}, inom RUM.hyddaMax ${SIM.RUM.hyddaMax}`, !!hydda && inne <= SIM.RUM.hyddaMax && SIM.rumRymmer(hyddaRum) && hyddaKrav <= SIM.RUM.hyddaMax && !SIM.rumRymmer({ ...hyddaRum, rutor: hyddaKrav - 1 })],
+    ];
+  },
+};
+
+SCENARIER.ovrigtbruk = {
+  text: 'Steg 16.3.96: det övriga har ett bruk, och en sak kan ha flera. Den vuxna som sover inne och inte har något pynt saknar en lerkruka (pyntet i BRUK) och byter till sig en, och den som har en som pynt i rummet behåller den, fast krukan också är ett redskap hen knappt använder. Föräldern saknar en leksak när byn inte har någon, den som uppträder saknar ett instrument och den som kokar salva saknar en behållare när byn inte har någon ledig',
+  kor: () => {
+    const { bedTile, brukAv, behovAv, saknarNu, askForGift, newTing, tingOf, getRel, gain, DELA } = SIM;
+    const s = SIM.createState(6, START); klockan(s, 10); tandEld(s); medHus(s);
+    s.ting = (s.ting ?? []).filter(t => !t.k.startsWith('lerkruka_'));
+    const [a, g] = vuxna(s).filter(q => bedTile(s, q) !== undefined);
+    getRel(s, a, g).op = 30; getRel(s, g, a).op = 30; gain(s, a, 'silver', 30);
+    const kruka = 'lerkruka_liten', rum = SIM.sovrum(s, g)!;
+    const ruta = rum.tiles.find(i => !SIM.stationAt(s, i % SIM.W, Math.floor(i / SIM.W)))!;
+    const hem = newTing(s, kruka, 1, g.id); hem.x = ruta % SIM.W; hem.y = Math.floor(ruta / SIM.W);
+    const rader = brukAv(kruka).id, pyntRad = SIM.BRUK_PYNT.ar(kruka) && SIM.BRUK_REDSKAP.ar(kruka);
+    a.bruk = undefined;
+    const saknar = saknarNu(s, a).includes(kruka), varde = behovAv(s, a, kruka);
+    const harA = () => tingOf(s).some(t => t.k === kruka && t.agare === a.id);
+    // g har bara krukan i rummet: den behåller hon
+    for (let i = 0; i < 20 && !harA(); i++) { a.bruk = undefined; askForGift(s, a, g); }
+    const behollEn = hem.agare === g.id && !harA();
+    // med en kruka till i förrådet får a den, och g behåller pyntet i rummet
+    newTing(s, kruka, 1, g.id);
+    for (let i = 0; i < 20 && !harA(); i++) { a.bruk = undefined; askForGift(s, a, g); }
+    const fick = harA(), kvar = hem.agare === g.id && SIM.krukaHemma(s, g) === hem;
+    // a har nu pynt och saknar inget mer
+    a.bruk = undefined;
+    const mett = !saknarNu(s, a).includes(kruka);
+    // leksaken: föräldern till ett barn saknar en när byn inte har någon
+    const barn = SIM.living(s).find(q => ageOf(q, s.now) < ALDER.vuxen), far = barn && SIM.living(s).find(q => SIM.isParent(q, barn));
+    SIM.setAmount(s, 'leksak', 0); if (far) far.bruk = undefined;
+    const lekUtan = !!far && saknarNu(s, far).includes('leksak');
+    SIM.setAmount(s, 'leksak', 1); if (far) far.bruk = undefined;
+    const lekMed = !!far && saknarNu(s, far).includes('leksak');
+    // instrumentet: den som uppträder i sitt arbete saknar ett när byn inte har något
+    s.ting = s.ting.filter(t => !(t.k in SIM.INSTRUMENT));
+    const spel = vuxna(s).find(q => q !== a && q !== g)!;
+    SIM.addHabit(spel, 'upptrada', 30, 3); spel.bruk = undefined;
+    const instr = saknarNu(s, spel).filter(k => k in SIM.INSTRUMENT);
+    // behållaren: den som kokar salva saknar en ask eller kruka när byn inte har någon ledig
+    s.ting = s.ting.filter(t => !SIM.VATSKOR.salva.i.includes(t.k));
+    const kok = vuxna(s).find(q => q !== a && q !== g && q !== spel)!;
+    SIM.addHabit(kok, 'koka_salva', 30, 3); kok.bruk = undefined;
+    const beh = saknarNu(s, kok).filter(k => SIM.VATSKOR.salva.i.includes(k));
+    return [
+      [`krukan är både redskap och pynt (sättet att byta: ${rader})`, pyntRad],
+      [`den som sover inne utan pynt saknar en lerkruka (${saknar ? 'ja' : 'nej'}, värd ${varde.toFixed(1)} för hen)`, saknar && varde === DELA.saknar],
+      [`den som bara har sin kruka i rummet behåller den`, behollEn],
+      [`med en kruka till byter den som saknar pynt till sig en (${fick ? 'ja' : 'nej'}), och pyntet i rummet blir kvar (${kvar ? 'ja' : 'nej'})`, fick && kvar],
+      [`den som fått en kruka saknar ingen mer`, mett],
+      [`föräldern saknar en leksak när byn inte har någon (${lekUtan ? 'ja' : 'nej'}), men inte när det finns en (${lekMed ? 'ja' : 'nej'})`, lekUtan && !lekMed],
+      [`den som uppträder saknar ett instrument när byn inte har något (${instr.join(', ') || 'inget'})`, instr.length > 0],
+      [`den som kokar salva saknar en behållare när ingen är ledig (${beh.join(', ') || 'ingen'})`, beh.length > 0],
     ];
   },
 };

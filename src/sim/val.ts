@@ -10,9 +10,9 @@ import { FARG, FARGER, fargTool, fargVal } from './farg';
 import { han, hans } from './ord';
 import { flintaKrok, kolKrok } from './forradsmal';
 import { ELDSTATIONER } from './stationseld';
-import { isKlar, pyntLust, stationerOf } from './stationer';
+import { isKlar, krukaHemma, pyntLust, pyntOf, stationerOf, villPynt } from './stationer';
 import { flintaTillVerktyg } from './redskap';
-import { VATSKOR, type VatskaId, ar_vatska, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
+import { VATSKOR, type VatskaDef, type VatskaId, ar_vatska, ledigFor, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
 import { budHindrar } from './kyrka';
 import { RUS, kvallsDryck, kvallsVikt, rusAv } from './rus';
 import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, synPabud, type RusmedelId } from './syner';
@@ -24,7 +24,7 @@ import { OMRADE, bynsAvstand, bynsMitt, iByn, omrade, platsIByn, utanforByn } fr
 import { SKRIFT, lasVal, skrivPlats, skrivVal } from './skrift';
 import { GANG, kroppFart } from './gang';
 import { iVattnetNu, sjoNamn, sjoVid, strandNu, vattenNu } from './sjo';
-import { freeTools, take } from './agande';
+import { freeTools, take, tingOf } from './agande';
 import { PLATS } from './plats';
 import { vargLarm, vargSkydd, vargjaktFonster, vargjaktVal } from './varg';
 import { hotKrok } from './roller';
@@ -43,7 +43,7 @@ import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppL
 import { kopval, type Kopval } from './kopbuffert';
 import { matKvot, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
-import { DELA, MAT, brukKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
+import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
 import { type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
@@ -120,7 +120,7 @@ import { RATTER, TORKAS, grillTid, kanGrilla, kanTorka, torkTid } from './matlag
 import { TEK, TEKTAL, forsokChans, forsokVal, knows, laraVal, tekArbete } from './teknik';
 import { sportFonster, sportListaVal, sportVal, sportVikt, tittaVal, tittaVikt } from './sport';
 import { handlaFonster, handlaVal } from './handel';
-import { framVal, framVikt, lyssnaFonster, lyssnaVal } from './framtradande';
+import { INSTRUMENT, framVal, framVikt, lyssnaFonster, lyssnaVal, spelarPa } from './framtradande';
 import { utbrottBorjar, utbrottNu } from './humor';
 import { smakDrag } from './rykten';
 import { PAB, byHotKrok, pabud, pabudBrott, pabudPoang, skams, torkAndelKrok } from './styre';
@@ -544,6 +544,22 @@ Object.assign(brukKrok, {
     return ut;
   },
   ravara: (k: string) => (ravaror ??= new Set([...Object.values(RECEPT as Record<string, { av?: Record<string, number> }>), ...Object.values(TILLVERKA), ...Object.values(SAKER).map(d => d!.skaffa ?? {})].flatMap(r => Object.keys((r as { av?: Record<string, number> }).av ?? {})))).has(k),
+});
+// det övriga efter vad det används till (steg 16.3.96, behov.ts): pyntet ur villPynt och pyntOf (alla vuxna som sover inne tycker
+// om pynt, och krukan är pynt), instrumenten ur framträdandena och behållarna ur vätskorna man gör i sitt arbete (TILLVERKA)
+const egenKruka = (s: State, p: Person) => tingOf(s).find(t => t.agare === p.id && !!krukaAv(t.k) && t.ler === undefined);
+let vatskaGors: typeof TILLVERKA[string][] | undefined; // raderna i TILLVERKA som gör en vätska, räknade första gången
+const vatskaRader = () => vatskaGors ??= TILLVERKA_LIST.map(a => TILLVERKA[a]).filter(d => ar_vatska(d.ger));
+Object.assign(ovrigtKrok, {
+  pynt: (k: string) => !!krukaAv(k),
+  pyntHar: (s: State, p: Person) => krukaHemma(s, p) ?? (pyntOf(s, p) || !villPynt(s, p, 'kruka') ? undefined : egenKruka(s, p)),
+  pyntVill: (s: State, p: Person) => villPynt(s, p, 'kruka') && !pyntOf(s, p) && !egenKruka(s, p),
+  instrument: (k: string) => k in INSTRUMENT,
+  spelar: spelarPa,
+  behallare: (k: string) => Object.values(VATSKOR as Record<string, VatskaDef>).some(v => v.i.includes(k)),
+  vatskorAv: (_s: State, p: Person) => { const tot = habitTotal(p); return vatskaRader().filter(d => habitShare(p, [d.act], tot) > DELA.yrke).map(d => d.ger); },
+  rymmer: (v: string, k: string) => !!(VATSKOR as Record<string, VatskaDef>)[v]?.i.includes(k),
+  ledig: (s: State, v: string) => !!ledigFor(s, v as VatskaId),
 });
 const receptMinne = new WeakMap<Person, { now: number; ut: Record<string, number>[] }>();
 let ravaror: Set<string> | undefined; // det som går åt i något recept, räknat när det frågas första gången
@@ -2050,7 +2066,7 @@ import { SKADEDJUR, STAKET, skrammaVal, staketVal } from './odling';
 import { TAM, mataVal, svaltKvar, tamArt, tamEg } from './tamdjur';
 import { HAGE, vallaVal } from './hage';
 import { VINTER, hamlaVal, hamlatPa, slaVal, slatterKvar } from './slatter';
-import { KRUKA, ORTKRUKA, krukPoang, krukaHemVal, ortPlockaVal, ortSattaVal } from './kruka';
+import { KRUKA, ORTKRUKA, krukPoang, krukaAv, krukaHemVal, ortPlockaVal, ortSattaVal } from './kruka';
 import { BIN, flyFranBin, retatNara, skattaVal } from './bin';
 import { BOSKAP, SLAKTDJUR, avlivaVal, klippVal, mjolkaVal, slaktOrsak } from './boskap';
 import { TORV, torvHellre } from './torv';

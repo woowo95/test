@@ -32,6 +32,7 @@ export interface SakDef {
   levande?: true; // ett levande djur som köps, säljs och stjäls som en sak och blir ett djur i byn
   haller?: number; // mat och sådant som ruttnar som mat: hur många dygn (år i spelet) den håller i lagret i rumstemperatur och utan tak (LAGER i lager.ts)
   slits?: number; // det som försvinner av skicket per timme
+  lek?: true; // en leksak: ett barn i en by med en får färre utbrott (humor.ts), och föräldern saknar en (BRUK_LEKSAK i behov.ts, steg 16.3.96)
   blir?: { k: string; per: number }; // det den faller sönder till när skicket är slut, och hur många av den per styck
   bildyta?: true; // en bildyta (steg 10.7.1): saken får ett målat motiv redan från fin kvalitet, andra saker först som mästerverk
   redskap?: true; // räknas styckvis; skicket är hur mycket som finns kvar av redskapet
@@ -197,7 +198,7 @@ const DEF = {
   trad: { namn: 'Lintråd', skaffa: RECEPT.trad, stack: 25, vikt: 0.1, mapp: 'Material' }, // steg 7.7.8
   lintyg: { namn: 'Lintyg', ett: true, skaffa: RECEPT.lintyg, stack: 10, vikt: 0.5, mapp: 'Material' }, // steg 7.7.9
   vargtand: { namn: 'Vargtand', skaffa: RECEPT.vargtand, stack: 25, vikt: 0.05, mapp: 'Material' }, // steg 7.7.5
-  leksak: { namn: 'Leksak', skaffa: RECEPT.leksak, stack: 10, vikt: 0.2, mapp: 'Redskap' }, // steg 7.5.4
+  leksak: { namn: 'Leksak', skaffa: RECEPT.leksak, stack: 10, vikt: 0.2, mapp: 'Redskap', lek: true }, // steg 7.5.4
   snara: { namn: 'Snara', skaffa: RECEPT.snara, stack: 5, vikt: 0.2, mapp: 'Redskap' }, // steg 7.5.10
   bur: { namn: 'Bur', skaffa: RECEPT.bur, stack: 1, vikt: 1, mapp: 'Redskap' }, // steg 10.10.13
   ridsadel: { namn: 'Ridsadel', skaffa: RECEPT.ridsadel, stack: 1, vikt: 4, mapp: 'Redskap' }, // ridsadeln (steg 11.11.4): läggs på hästen för den som rider ut på en resa

@@ -609,6 +609,7 @@ export interface BrukRad {
   saknar: (s: State, p: Person, k: string) => number; // så många av k som p saknar (0: inget)
   behall: (s: State, p: Person, k: string) => number; // så många av k som p vill ha kvar innan hen ger eller byter bort något
   over?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g har över (ting)
+  haller?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g behåller för det här bruket (pyntet i rummet), som inte går bort för ett annat bruk
   djur?: (s: State, g: Person, k: string) => number | undefined; // djuret g har över av den levande varan k (id i tamdjuren, steg 15.1.164)
   byn?: (s: State, k: string) => Vara | undefined; // det byn har över av k och säljer till en bybo som saknar det (bynBruk)
   kandidater: (s: State, p: Person) => Iterable<string>; // det p kan sakna, för timmens räkning
@@ -675,7 +676,7 @@ export const BRUK_MATERIAL: BrukRad = {
   id: 'material', namn: 'material', ar: k => arMaterial(k) || brukKrok.ravara(k),
   saknar: (s, p, k) => { let n = 0; for (const av of egnaRecept(s, p)) if (av[k]) n = Math.max(n, Math.ceil(av[k] - mayTake(s, p, k) - 1e-9)); return n; }, // det hen får ta, utan att stjäla
   behall: (s, p, k) => { let n = 0; for (const av of egnaRecept(s, p)) n = Math.max(n, av[k] ?? 0); return n; },
-  kandidater: (s, p) => { const k = new Set<string>(); for (const av of egnaRecept(s, p)) for (const m in av) if ((arMaterial(m) || brukAv(m) === BRUK_MATERIAL) && mayTake(s, p, m) < av[m] - 1e-9) k.add(m); return k; },
+  kandidater: (s, p) => { const k = new Set<string>(); for (const av of egnaRecept(s, p)) for (const m in av) if ((arMaterial(m) || brukAv(m).id === BRUK_MATERIAL.id) && mayTake(s, p, m) < av[m] - 1e-9) k.add(m); return k; },
 };
 // utsädet (steg 15.1.210): fröna till fälten. Var och en behåller det familjens fält behöver (utsadeBehall i odling.ts), så att
 // ingen betalar med utsädet. Ingen saknar det i ett byte; det som fattas plockas (froBrist). Fröna som är mat (löken, kornet)
@@ -684,11 +685,91 @@ export const BRUK_UTSADE: BrukRad = {
   id: 'utsade', namn: 'utsäde', ar: k => utsadeKrok.ar(k), saknar: () => 0,
   behall: (s, p, k) => utsadeKrok.behall(s, p, k), kandidater: () => [],
 };
-// det övriga: ingen saknar det, och ingen behöver behålla det
+// det övriga efter vad det används till (steg 16.3.96, Arbetsdelningen: Alla saker byts efter samma regler): pyntet, leksakerna,
+// instrumenten och behållarna, ur behoven och sederna som redan finns. Systemen som äger bruket läses efter den här filen, så
+// krokarna sätts i val.ts: pyntet (villPynt och pyntOf i stationer.ts, KRUKOR i kruka.ts), framträdandena (INSTRUMENT och
+// FRAMTRADANDEN i framtradande.ts) och vätskorna (VATSKOR i vatskor.ts och raderna i TILLVERKA som gör en vätska)
+export const ovrigtKrok = {
+  pynt: (_k: string) => false, // saken är pynt
+  pyntHar: (_s: State, _p: Person): Ting | undefined => undefined, // pyntet p har i rummet eller ska ställa där: det hen behåller
+  pyntVill: (_s: State, _p: Person) => false, // p vill ha pynt och har inget (vuxen, sover inne, alla tycker om pynt: steg 16.3.1)
+  instrument: (_k: string) => false, // saken är ett instrument
+  spelar: (_s: State, _p: Person, _k: string) => false, // p uppträder i sitt arbete med en form som kan spelas på k
+  behallare: (_k: string) => false, // saken rymmer en vätska
+  vatskorAv: (_s: State, _p: Person): readonly string[] => [], // vätskorna p gör i sitt arbete
+  rymmer: (_v: string, _k: string) => false, // behållaren k rymmer vätskan v
+  ledig: (_s: State, _v: string) => true, // byn har en ledig behållare för vätskan v
+};
+// ett ting av slaget k som g äger och kan lämna ifrån sig: färdigt, tomt, inte i någons hand och inte det g behåller (utom)
+const ledigtTing = (s: State, g: Person, k: string, utom: readonly (Ting | undefined)[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && t.ler === undefined && t.inne === undefined && t.kok === undefined && t.hos === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined && t.bar === undefined).sort((a, b) => b.c - a.c)[0];
+const sakerSom = (ar: (k: string) => boolean) => { let l: string[] | undefined; return () => l ??= SAK_LIST.filter(ar); };
+// pyntet (pynt.ts): den vuxna som sover inne och inte har något pynt saknar ett, och behåller det hen har
+const pyntSaker = sakerSom(k => ovrigtKrok.pynt(k));
+export const BRUK_PYNT: BrukRad = {
+  id: 'pynt', namn: 'pynt', ar: k => ovrigtKrok.pynt(k), ting: true,
+  saknar: (s, p) => ovrigtKrok.pyntVill(s, p) ? 1 : 0,
+  behall: (s, p, k) => ovrigtKrok.pyntHar(s, p)?.k === k ? 1 : 0,
+  haller: (s, p, k) => { const t = ovrigtKrok.pyntHar(s, p); return t?.k === k ? t : undefined; },
+  kandidater: (s, p) => ovrigtKrok.pyntVill(s, p) ? pyntSaker() : [],
+};
+// leksakerna (humor.ts, steg 7.5.4): ett barn i en by med en leksak får färre utbrott. Föräldern till ett barn saknar en när byn
+// inte har någon, och behåller en
+const leksaker = sakerSom(k => !!SAKER[k]?.lek);
+const harBarn = (s: State, p: Person) => living(s).some(c => isParent(p, c) && ageOf(c, s.now) < ALDER.vuxen);
+export const BRUK_LEKSAK: BrukRad = {
+  id: 'leksak', namn: 'leksaker', ar: k => !!SAKER[k]?.lek,
+  saknar: (s, p, k) => harBarn(s, p) && amountOf(s, k) < 1 ? 1 : 0,
+  behall: (s, p) => harBarn(s, p) ? 1 : 0,
+  kandidater: s => leksaker().filter(k => amountOf(s, k) < 1),
+};
+// instrumenten (framtradande.ts, steg 4.3.2.2): den som uppträder i sitt arbete med en form som spelas saknar ett instrument när
+// byn inte har något hen kan spela på, och behåller ett hen äger
+const instrumenten = sakerSom(k => ovrigtKrok.instrument(k));
+const spelarPaNagot = (s: State, p: Person) => instrumenten().some(q => ovrigtKrok.spelar(s, p, q) && amountOf(s, q) >= 1);
+export const BRUK_INSTRUMENT: BrukRad = {
+  id: 'instrument', namn: 'instrument', ar: k => ovrigtKrok.instrument(k), ting: true,
+  saknar: (s, p, k) => ovrigtKrok.spelar(s, p, k) && !spelarPaNagot(s, p) ? 1 : 0,
+  behall: (s, p, k) => ovrigtKrok.spelar(s, p, k) ? 1 : 0,
+  kandidater: (s, p) => instrumenten().filter(k => ovrigtKrok.spelar(s, p, k)),
+};
+// behållarna (vatskor.ts): den som gör en vätska i sitt arbete saknar en behållare som rymmer den när byn inte har någon ledig,
+// och behåller en
+const behallarna = sakerSom(k => ovrigtKrok.behallare(k));
+export const BRUK_BEHALLARE: BrukRad = {
+  id: 'behallare', namn: 'behållare', ar: k => ovrigtKrok.behallare(k), ting: true,
+  saknar: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k) && !ovrigtKrok.ledig(s, v)) ? 1 : 0,
+  behall: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k)) ? 1 : 0,
+  kandidater: (s, p) => { const v = ovrigtKrok.vatskorAv(s, p).filter(q => !ovrigtKrok.ledig(s, q)); return v.length ? behallarna().filter(k => v.some(q => ovrigtKrok.rymmer(q, k))) : []; },
+};
+// det som inte har något av bruken: ingen saknar det, och ingen behöver behålla det
 export const BRUK_OVRIGT: BrukRad = { id: 'ovrigt', namn: 'saker', ar: () => true, saknar: () => 0, behall: () => 0, kandidater: () => [] };
-export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_OVRIGT];
+export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_PYNT, BRUK_LEKSAK, BRUK_INSTRUMENT, BRUK_BEHALLARE, BRUK_OVRIGT];
 const brukMinne = new Map<string, BrukRad>();
-export const brukAv = (k: string) => { let r = brukMinne.get(k); if (!r) brukMinne.set(k, r = BRUK.find(q => q.ar(k))!); return r; };
+// sakens bruk (steg 16.3.96): en sak kan ha flera bruk (lerkrukan är redskap, pynt och behållare), och det en person saknar och
+// vill behålla av den är det största av det raderna säger. Raden för sättet att byta (mat och ved efter behovet, djuren, ting
+// eller mängd) är den första som tar saken; mat, ved och djur har bara den raden
+export const brukAv = (k: string) => { let r = brukMinne.get(k); if (!r) brukMinne.set(k, r = brukRad(k)); return r; };
+function brukRad(k: string): BrukRad {
+  const forst = BRUK.find(q => q.ar(k))!;
+  if (forst.behov || forst.djur) return forst;
+  const rader = BRUK.filter(q => q !== BRUK_OVRIGT && !q.behov && !q.djur && q.ar(k));
+  if (rader.length < 2) return forst;
+  const behall = (s: State, p: Person, q: string) => Math.max(...rader.map(r => r.behall(s, p, q)));
+  return {
+    id: forst.id, namn: forst.namn, ar: forst.ar, ting: rader.some(r => r.ting) || undefined, byn: forst.byn, kandidater: forst.kandidater,
+    saknar: (s, p, q) => Math.max(...rader.map(r => r.saknar(s, p, q))),
+    behall,
+    haller: (s, p, q) => { for (const r of rader) { const t = r.haller?.(s, p, q); if (t) return t; } },
+    // g har ett över när inget bruk vill behålla alla: det första ett bruk har över, eller ett annat ledigt, aldrig det ett bruk behåller
+    over: (s, g, q) => {
+      const n = ownedKind(s, g, q);
+      if (n < 1 || behall(s, g, q) > n - 1) return;
+      const utom = rader.map(r => r.haller?.(s, g, q));
+      for (const r of rader) { const t = r.over?.(s, g, q); if (t && !utom.includes(t)) return t; }
+      return ledigtTing(s, g, q, utom);
+    },
+  };
+}
 // vakten för skickligheten (steg 13.9.10): varje sak har sin rad i BRUK, och det som går åt i ett recept är ett material, ett
 // redskap, ett plagg, mat eller ved, aldrig det övriga som ingen saknar. Larmar i npm test och npm run balans (kor.ts)
 export const utanBruk = (ravara = brukKrok.ravara) => Object.keys(SAKER).filter(k => !brukAv(k) || ravara(k) && brukAv(k) === BRUK_OVRIGT).map(k => `${k}: går åt i ett recept men har ingen rad i BRUK`);
@@ -722,7 +803,7 @@ function brukByte(s: State, a: Person, b: Person, rader: readonly BrukRad[], nu 
 }
 // m byter till sig eller får tinget av slaget k som g har över
 function tingFran(s: State, m: Person, g: Person, r: BrukRad, k: string, kopa: boolean): 'gåva' | 'byte' | undefined {
-  const t = r.over!(s, g, k);
+  const t = brukAv(k).over?.(s, g, k); // det sakens alla bruk har över (steg 16.3.96), inte bara radens
   if (!t) return;
   if (kopa && !osams(s, g, m) && byte(s, m, g, [{ k, n: 1, t }], { behov: DELA.saknar, minst: 1, fara: 0, typ: r.id, utom: [k] })) return 'byte';
   if (rnd(s, 'dela', g) >= willing(s, g, m, ownedKind(s, g, k))) return;
@@ -829,7 +910,7 @@ export function payable(s: State, p: Person, utom: readonly string[]): Vara[] {
   for (const k of SAK_LIST) {
     if (utom.includes(k) || !grundvarde(k)) continue;
     const r = brukAv(k);
-    if (r.ting) { const t = harTing ? r.over!(s, p, k) : undefined; if (t) ut.push({ k, n: 1, t }); continue; }
+    if (r.ting) { const t = harTing ? r.over?.(s, p, k) : undefined; if (t) ut.push({ k, n: 1, t }); continue; }
     const own = ownsAmount(s, p, k), b = r.behov?.();
     if (own <= 1e-9) continue;
     if (!b) { const n = r.behall(s, p, k) > 0 ? helt(own - r.behall(s, p, k)) : own; if (n > 1e-9) ut.push({ k, n }); continue; } // materialet utöver det ens arbete behöver

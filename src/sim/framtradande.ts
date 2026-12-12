@@ -30,7 +30,8 @@ import { ACTS } from './handlingar';
 import { antal, enEtt, goraUtan, honom, och, stor, tal } from './ord';
 import { ALDER, KROPP, ageOf, alive, byId, count, getRel, gjort, isSick, living, log, ova, relKey, stat } from './folk';
 import { budHindrar, kyrkErbjuder, kyrkFram } from './kyrka';
-import { personPart } from './behov';
+import { DELA, personPart } from './behov';
+import { habitShare } from './seder';
 import { vardeAv } from './byte';
 import { FEST, festFram, festNu } from './kultlatt';
 import { avbryt } from './lager';
@@ -342,6 +343,9 @@ export function scenen(s: State) {
 const instrumentVid = (s: State, sc: Station) => Object.keys(INSTRUMENT).filter(k => redskapVid(s, sc, k).length).sort((a, b) => INSTRUMENT[b].kval - INSTRUMENT[a].kval);
 // instrumentet till formen d: sången behöver ett man kan sjunga till
 const instrumentFor = (d: FramDef, inst: string[]) => inst.find(k => d.id !== 'sang' || INSTRUMENT[k].sang);
+// p uppträder i sitt arbete (vanan, DELA.yrke som för recepten i bruket) med en form som kan spelas på instrumentet k: instrumentets
+// bruk (BRUK_INSTRUMENT i behov.ts, steg 16.3.96)
+export const spelarPa = (s: State, p: Person, k: string) => ageOf(p, s.now) >= ALDER.vuxen && habitShare(p, ['upptrada']) > DELA.yrke && FRAMTRADANDEN.some(d => d.instrument && (d.min ?? 0) <= p.skill[FRAM_SKILL] && !!instrumentFor(d, [k]));
 // formerna den som uppträder kan: färdigheten räcker, och ett instrument finns vid scenen när formen behöver ett
 // föreläsningen bara med ett ämne (steg 10.6.9)
 const kan = (p: Person, inst: string[], lar?: FramLar) => FRAMTRADANDEN.filter(d => (d.min ?? 0) <= p.skill[FRAM_SKILL] && (!d.instrument || !!instrumentFor(d, inst)) && (d.id !== 'forelasning' || !!lar));

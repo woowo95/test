@@ -1996,8 +1996,10 @@ SCENARIER.sammabyte = {
     const leraKopt = ownsAmount(s, kruk, 'lera') - leraFore;
     // krukan och yxan följer samma rad
     const kruka = Object.keys(SIM.SAKER).find(k => k.startsWith('lerkruka_'))!;
-    const sammaRad = brukAv(kruka) === brukAv('yxa');
-    // handlaren ser samma värde och får rocken över bjuden som allt annat
+    const sammaRad = brukAv(kruka).id === brukAv('yxa').id; // krukan har fler bruk än yxan (pyntet, steg 16.3.96), men byts som ett redskap
+    // handlaren ser samma värde och får rocken över bjuden som allt annat. Hennes enda rock behåller hon för att bära den (plaggets
+    // bruk, steg 16.3.96), så hon syr en till
+    newTing(s, rock, 1, som.id);
     const sp = payable(s, som, []).some(v => v.k === rock), pv = personPart(s, kopare).varde(rock) === behovAv(s, kopare, rock);
     return [
       [`registret har en rad per bruk (${BRUK.map(r => r.id).join(', ')})`, BRUK.length >= 6],
