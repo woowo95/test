@@ -16,7 +16,7 @@ import { SAKER, SAK_LIST } from './saker';
 import { rnd } from './slump';
 import { knows } from './teknik';
 import { iIstiden, kalender } from './tid';
-import { nyttTamdjur, TAMDJUR, TamArtId, tamArt } from './tamdjur';
+import { nyttTamdjur, TamArtId, tamArt, tamVarde } from './tamdjur';
 import { DAY, Person, State } from './typer';
 import type { VarldRad } from './radtal';
 
@@ -79,21 +79,21 @@ function byggDjuren(b: State, r: VarldRad) {
   const m = bynsMitt(b), fodd = (a: TamArtId) => b.now - (tamArt(a).vuxen + rnd(b, 'vackt') * Math.max(0, tamArt(a).liv / 2 - tamArt(a).vuxen)) * DAY;
   let budget = Math.floor(r.tal.rikedom * VACKTDJUR.andel);
   // hundarna
-  for (const h of hushallen(b)) if (budget >= TAMDJUR.hund.varde && rnd(b, 'vackt') < VACKTDJUR.hund) { nyttTamdjur(b, 'hund', m.x, m.y, h.id, fodd('hund')); budget -= TAMDJUR.hund.varde; }
+  for (const h of hushallen(b)) if (budget >= tamVarde('hund') && rnd(b, 'vackt') < VACKTDJUR.hund) { nyttTamdjur(b, 'hund', m.x, m.y, h.id, fodd('hund')); budget -= tamVarde('hund'); }
   // hönsen
   const hona = tamArt('hona');
   if (rnd(b, 'vackt') < VACKTDJUR.hons) {
-    const n = Math.min(hona.flock ?? Infinity, VACKTDJUR.honsMin + Math.floor(rnd(b, 'vackt') * (VACKTDJUR.honsMax - VACKTDJUR.honsMin + 1)), Math.floor(budget / hona.varde));
-    if (n >= 1) { const ag = agare(); for (let i = 0; i < n; i++) nyttTamdjur(b, 'hona', m.x, m.y, ag, fodd('hona')); budget -= n * hona.varde; } // hönorna går lösa och strövar ut från byns mitt (honsStrovar)
+    const n = Math.min(hona.flock ?? Infinity, VACKTDJUR.honsMin + Math.floor(rnd(b, 'vackt') * (VACKTDJUR.honsMax - VACKTDJUR.honsMin + 1)), Math.floor(budget / tamVarde('hona')));
+    if (n >= 1) { const ag = agare(); for (let i = 0; i < n; i++) nyttTamdjur(b, 'hona', m.x, m.y, ag, fodd('hona')); budget -= n * tamVarde('hona'); } // hönorna går lösa och strövar ut från byns mitt (honsStrovar)
   }
   // betesdjuren och dragdjuren, i hagen
   const nya = [];
   for (let i = 0; i < 200 && arter.length; i++) {
-    const l = arter.filter(a => tamArt(a).varde <= budget);
+    const l = arter.filter(a => tamVarde(a) <= budget);
     if (!l.length) break;
     const a = l[Math.floor(rnd(b, 'vackt') * l.length)];
     nya.push(nyttTamdjur(b, a, m.x, m.y, agare(), fodd(a)));
-    budget -= tamArt(a).varde;
+    budget -= tamVarde(a);
   }
   if (!nya.length) return;
   const gammal = hagarOf(b)[0]; // hagen ur minnesbilden (steg 11.13.22)

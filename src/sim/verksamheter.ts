@@ -14,7 +14,7 @@ import { foretagBord, isKlar, stationDef, stationerOf, stationRum, type Station 
 import { grundvarde } from './varde';
 import { behovAv, DELA } from './behov';
 import { iHelaForradet, ownsId, use } from './lager';
-import { TAM_LIST, TAMDJUR, arHona, tamAlder, tamArt, tamdjurOf, type TamArtId, type Tamdjur } from './tamdjur';
+import { TAM_LIST, TAMDJUR, arHona, tamAlder, tamArt, tamdjurOf, tamVarde, type TamArtId, type Tamdjur } from './tamdjur';
 import { radPaslag } from './priser';
 import { gastRad } from './klaner';
 import { skick } from './foretag';
@@ -91,10 +91,10 @@ VERKSAMHETER.djurhandel = {
   varor: arter,
   noje: (s, p, k) => {
     const a = tamArt(k as TamArtId);
-    if (p.gast) { const r = gastRad(s, p); return r && a.lev ? a.varde * Math.max(0, radPaslag(s, r, a.lev) - 1) : 0; } // det hembyn betalar mer
-    return a.lev ? a.varde * Math.max(0, behovAv(s, p, a.lev) - DELA.over) : 0; // som en sak i affären: det djuret ger mot det hen saknar (BRUK_DJUR, steg 15.1.164)
+    if (p.gast) { const r = gastRad(s, p); return r && a.lev ? tamVarde(k as TamArtId) * Math.max(0, radPaslag(s, r, a.lev) - 1) : 0; } // det hembyn betalar mer
+    return a.lev ? tamVarde(k as TamArtId) * Math.max(0, behovAv(s, p, a.lev) - DELA.over) : 0; // som en sak i affären: det djuret ger mot det hen saknar (BRUK_DJUR, steg 15.1.164)
   },
-  snitt: k => tamArt(k as TamArtId).varde * VERK.djurlust * 0.25, grund: k => tamArt(k as TamArtId).varde,
+  snitt: k => tamVarde(k as TamArtId) * VERK.djurlust * 0.25, grund: k => tamVarde(k as TamArtId),
   perDygn: (_s, p) => p.gast ? 0 : VERK.djurDygn,
   kunnande: p => skick((p.skill.skotsel + p.skill.handel) / 2),
   egen: {

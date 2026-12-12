@@ -1812,7 +1812,7 @@ SCENARIER.insatser = {
     return [
       [`egna saker med värde (${egen?.n} skinn, ${egen?.varde})`, !!egen && egen.n === 25 && egen === igen && egen.varde === Math.round(25 * SIM.grundvarde('skinn'))],
       [`ur byns förråd i hela saker (${by?.n} bröd)`, by?.n === 24 && by.agare === 'by' && !noll],
-      [`en annans häst, en gång (${dj?.varde})`, !!dj && !dj2 && dj.agare === c!.id && dj.varde === SIM.tamArt('hast').varde && sl.djur.includes(hast.id)],
+      [`en annans häst, en gång (${dj?.varde})`, !!dj && !dj2 && dj.agare === c!.id && dj.varde === SIM.tamVarde('hast') && sl.djur.includes(hast.id)],
       ['ägaren till hästen följer inte med', !sl.medl.includes(c!.id) && per.get(c!.id) === dj?.varde],
       ['sakerna ligger i den gemensamma packningen', sl.pack.skinn === 25 && sl.pack.brod === 24],
       ['allt i boken är hela saker', sl.insatser.every(x => Number.isInteger(x.n) && Number.isInteger(x.varde))],

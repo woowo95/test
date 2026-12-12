@@ -79,12 +79,17 @@ const raVarde = new Map<string, number>();
 // ett fällt eller slaktat djur: raden i DJUR (redskap.ts) där det slaktas med kniven. Läses först när ett värde räknas
 let djurMap: Map<string, Djurart> | undefined;
 const djurOf = (k: string) => (djurMap ??= new Map(Object.values(DJUR as Record<string, Djurart>).filter(d => d.kniv).map(d => [d.sak, d]))).get(k);
+// ett levande djur: arten vars levande vara (lev) eller fångade unge (fangas) saken är. Läses först när ett värde räknas
+let levMap: Map<string, TamArtId> | undefined;
+const levArt = (k: string) => (levMap ??= new Map(Object.entries(TAMDJUR as Record<string, TamArt>).flatMap(([a, r]) => [r.lev, r.fangas].filter((x): x is string => !!x).map(x => [x, a as TamArtId])))).get(k);
 function rakna(k: string): number {
   let v = raVarde.get(k);
   if (v !== undefined) return v;
   const f = urOf(k) ?? SAKER[k]?.skaffa;
   const dj = djurOf(k);
-  if (SAKER[k]?.varde !== undefined) v = SAKER[k]!.varde!; // silvret
+  const lev = levArt(k);
+  if (lev) v = tamVarde(lev); // ett levande djur är värt det som slaktas ur det, som arten (steg 16.3.94)
+  else if (SAKER[k]?.varde !== undefined) v = SAKER[k]!.varde!; // silvret
   else if (dj) v = varuVarde(dj.slakt) / dj.mat; // ett djur är värt det som slaktas ur det (steg 15.1.31)
   else if (!f) v = 0;
   else {
@@ -107,7 +112,7 @@ export function grundvarde(k: string): number {
   v = rakna(k);
   const n = nivaOf(k), mapp = SAKER[k]?.mapp;
   if (n > 0 && mapp) { // golvet: mer än de enkla råvarorna av samma slag
-    const ra = SAK_LIST.filter(j => SAKER[j]!.mapp === mapp && nivaOf(j) === 0 && !(urOf(j) ?? SAKER[j]!.skaffa)?.av && SAKER[j]!.varde === undefined && !djurOf(j)).map(rakna); // det köpta med fast värde (saltet) och hela djur (steg 15.1.31) höjer inte golvet
+    const ra = SAK_LIST.filter(j => SAKER[j]!.mapp === mapp && nivaOf(j) === 0 && !(urOf(j) ?? SAKER[j]!.skaffa)?.av && SAKER[j]!.varde === undefined && !djurOf(j) && !levArt(j)).map(rakna); // det köpta med fast värde (saltet), hela djur (steg 15.1.31) och levande djur (steg 16.3.94) höjer inte golvet
     if (ra.length) v = Math.max(v, Math.max(...ra) * (1 + VARDE.nivaPaslag * n));
   }
   // och mer än det den ersätter (steg 15.1.30): den sämre saken i samma grupp (lägre rang) gånger påslaget för nivåerna emellan,
@@ -170,7 +175,7 @@ export function formogenheter(s: State) {
   const lagg = (id: number, v: number) => egen.set(id, (egen.get(id) ?? 0) + v);
   for (const t of tingOf(s)) if (t.agare) lagg(t.agare, tingVarde(t));
   for (const h of housesOf(s)) if (h.ag !== undefined) lagg(h.ag, husVarde(s, h));
-  for (const d of tamdjurOf(s)) if (d.agare !== undefined) lagg(d.agare, tamArt(d.art).varde); // djuren (steg 9.8.1)
+  for (const d of tamdjurOf(s)) if (d.agare !== undefined) lagg(d.agare, tamVarde(d.art)); // djuren (steg 9.8.1)
   for (const t of samhallen(s)) if (t.ag !== undefined) lagg(t.ag, BIN.varde); // bisamhällena (steg 10.10.17)
   egen.delete(0); // byns del räknas som resten
   let sum = 0; for (const v of egen.values()) sum += v;
@@ -187,7 +192,7 @@ export function formogenhetDelar(s: State, id: number) {
   for (const h of housesOf(s)) if (h.ag === id) hus += husVarde(s, h);
   return { redskap, klader, forrad, hus, sum: redskap + klader + forrad + hus };
 }
-import { djurVarde, tamArt, tamdjurOf } from './tamdjur';
+import { TAMDJUR, TamArt, TamArtId, djurVarde, tamVarde, tamdjurOf } from './tamdjur';
 import { BIN, samhallen } from './bin';
 import { DJUR, Djurart } from './redskap';
 import { rattUr } from './matlagning';

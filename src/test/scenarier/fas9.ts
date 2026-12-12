@@ -2212,7 +2212,7 @@ SCENARIER.hons = {
       [`i istiden värper de inte (${istid})`, istid === 0],
       [`hönorna strövar (${flyttat} av ${honor.length} har flyttat sig) högst ${langst.toFixed(1)} rutor från mitten (HONS.r ${HONS.r}) och aldrig på en blockerad ruta (${pa})`, flyttat === honor.length && langst <= HONS.r + 0.01 && pa === 0],
       [`hönorna går ute, så vargen och rövarna kan ta dem (${ute} av 4)`, ute === 4],
-      [`de räknas i ägarens förmögenhet (${Math.round(varde)})`, varde >= 3 * tamArt('hona').varde - 0.01],
+      [`de räknas i ägarens förmögenhet (${Math.round(varde)})`, varde >= 3 * SIM.tamVarde('hona') - 0.01],
       [`en sparad flock om fem blir fem vuxna hönor med flockens ägare (${gHonor.length}), på fria rutor, och flocken är borta`, gHonor.length === 5 && gHonor.every(d => d.agare === r.id && tamAlder(g, d) >= tamArt(d.art).vuxen - 1e-9 && !blocked(g, d.x, d.y)) && (g as { hons?: unknown }).hons === undefined],
     ];
   },

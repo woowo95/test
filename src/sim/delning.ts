@@ -7,7 +7,7 @@
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // `stepDelning` (varje timme i `steg.ts`, och när en by skapas) sätter `s.delning = { andel }`, där andelen går jämnt
-// från 1 (en by utan något) till 0 vid `DELNING.rik` (600, ungefär arbetstimmar). `shareOf` i lager.ts (och så `gain`,
+// från 1 (en by utan något) till 0 vid `DELNING.rik` (3000, ungefär arbetstimmar). `shareOf` i lager.ts (och så `gain`,
 // `storeLoad`, `dropLoad`) ger byn den andelen av det som annars blivit ens eget. Inget annat slår på eller av
 // delningen. Gränsen står i blocket `DELNING` överst i filen
 import { clamp } from './slump';

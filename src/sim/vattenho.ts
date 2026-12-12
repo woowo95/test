@@ -9,7 +9,7 @@ import { getMap } from './karta';
 import { Station, isKlar, ledig, stationerOf } from './stationer';
 import { Hage, betesdjurOf, hageHel, hageKrok, hagarOf } from './hage';
 import { inneIHage } from './hagruta';
-import { TAM, tamArt, tamdjurOf, tamEg } from './tamdjur';
+import { TAM, tamdjurOf, tamEg, tamVarde } from './tamdjur';
 import { vaderNu } from './vader';
 import { blocked } from './byggnad';
 import { bynsMitt } from './omrade';
@@ -48,7 +48,7 @@ const utanHo = (s: State) => behoverHo(s).filter(h => !hoI(s, h));
 export const hoSpel = (s: State) => {
   const utan = new Set(utanHo(s).map(h => h.id));
   let v = 0;
-  for (const d of tamdjurOf(s)) if (d.hage !== undefined && utan.has(d.hage)) v += tamArt(d.art).varde * ((d.torst ?? 0) + (d.torstTim ?? 0) / (TAM.torstDod * tamEg(d).talighet));
+  for (const d of tamdjurOf(s)) if (d.hage !== undefined && utan.has(d.hage)) v += tamVarde(d.art) * ((d.torst ?? 0) + (d.torstTim ?? 0) / (TAM.torstDod * tamEg(d).talighet));
   return v;
 };
 export function hoBrist(s: State) {

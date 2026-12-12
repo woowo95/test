@@ -26,17 +26,47 @@ SCENARIER.prisniva = {
 };
 
 SCENARIER.djurvarde = {
-  text: 'Steg 15.1.31: ett fällt eller slaktat djur är värt summan av det som slaktas ur det, för de vilda och de tama, och djuren höjer inte golvet för nivån',
+  text: 'Steg 15.1.31 och 16.3.94: ett fällt eller slaktat djur är värt summan av det som slaktas ur det, för de vilda och de tama, och djuren höjer inte golvet för nivån. Ett levande tamdjur är värt det som slaktas ur det: kons och fårets värde följer slakten (raden i DJUR), byns rikedom och förmögenheten räknar det, och en ny art får sitt värde utan ett eget tal',
   kor: () => {
     const fel: string[] = [], djur = Object.values(SIM.DJUR as Record<string, SIM.Djurart>).filter(d => d.kniv);
     for (const d of djur) { const delar = SIM.varuVarde(d.slakt) / d.mat; if (Math.abs(v(d.sak) - delar) > 0.01) fel.push(`${d.sak} ${t(v(d.sak))} mot delarna ${t(delar)}`); }
     const delar = (k: string) => { const d = djur.find(x => x.sak === k)!; return t(SIM.varuVarde(d.slakt) / d.mat); };
+    // steg 16.3.94: de levande tamdjuren
+    const tv = SIM.tamVarde;
+    const D = SIM.DJUR as unknown as Record<string, SIM.Djurart>;
+    // värdet med en rad i DJUR ändrad (mer kött ur slakten), och raden tillbaka efteråt
+    const merKott = (art: string, n: number) => {
+      const r = D[art]!, kott = (r as { kott: string }).kott, slakt = r.slakt as Record<string, number>, fore = slakt[kott]!;
+      slakt[kott] = fore + n; SIM.nyaVarden();
+      try { return { djur: tv(art as SIM.TamArtId), lev: v(SIM.tamArt(art as SIM.TamArtId).lev!), kott: v(kott) }; } finally { slakt[kott] = fore; SIM.nyaVarden(); }
+    };
+    const ko0 = tv('ko'), far0 = tv('far'), ko1 = merKott('ko', 10), far1 = merKott('far', 5);
+    // byns rikedom och ägarens förmögenhet: en ko till räknas med artens värde
+    const s = SIM.createState(3, START), p = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const r0 = SIM.rikedom(s), f0 = SIM.formogenhetDelar(s, p.id).redskap;
+    SIM.nyttTamdjur(s, 'ko', p.x + 1, p.y, p.id, s.now - 3 * SIM.DAY);
+    const rik = SIM.rikedom(s) - r0, form = SIM.formogenhetDelar(s, p.id).redskap - f0;
+    // en ny art med fältet slaktas och utan värde
+    const T = SIM.TAMDJUR as unknown as Record<string, SIM.TamArt>;
+    T.urtest = { namn: 'Uroxe', ord: ['en', 'uroxe', 'uroxar', 'uroxen'], foder: ['torrgras'], bete: 'gras', liv: 15, vuxen: 2, ikon: 'radjur', ater: 2, slaktas: 'slaktko' };
+    let ny: number;
+    try { ny = tv('urtest' as SIM.TamArtId); } finally { delete T.urtest; }
+    const nara = (a: number, b: number) => Math.abs(a - b) < 1e-6;
     return [
       [`vargen (${t(v('varg'))}, delarna ${delar('varg')}) och rådjuret (${t(v('radjur'))}, delarna ${delar('radjur')}) är värda sina delar`, !fel.some(x => /^(varg|radjur) /.test(x))],
       [`det slaktade fåret (${t(v('slaktfar'))}, delarna ${delar('slaktfar')}) och kon (${t(v('slaktko'))}) räknas likadant`, !fel.some(x => /^slakt/.test(x))],
       [`varje djur som slaktas är värt sina delar${fel.length ? ': ' + fel.join(', ') : ''}`, fel.length === 0 && djur.length >= 10],
       [`en varg (${t(v('varg'))}) är värd mer än en kanin (${t(v('vilt') * SIM.KANIN)})`, v('varg') > v('vilt') * SIM.KANIN],
       [`djuren höjer inte golvet: odlat korn är värt ${t(v('korn'))}, inte omkring 40`, v('korn') < 5],
+      [`kon är värd det som slaktas ur den (${ko0.toFixed(1)} = slaktad ko ${v('slaktko').toFixed(1)}), och den levande kon lika mycket (${v('levko').toFixed(1)})`, nara(ko0, v('slaktko')) && nara(v('levko'), ko0) && ko0 !== 60],
+      [`fåret är värt det som slaktas ur det (${far0.toFixed(1)} = slaktat får ${v('slaktfar').toFixed(1)}), och det levande fåret lika mycket (${v('levfar').toFixed(1)})`, nara(far0, v('slaktfar')) && nara(v('levfar'), far0) && far0 !== 25],
+      [`tio bitar kött till ur kon höjer kons värde med köttets (${ko0.toFixed(1)} → ${ko1.djur.toFixed(1)}, kött ${ko1.kott.toFixed(1)}), också den levande varans (${ko1.lev.toFixed(1)})`, nara(ko1.djur - ko0, 10 * ko1.kott) && nara(ko1.lev, ko1.djur)],
+      [`fem bitar kött till ur fåret höjer fårets värde med köttets (${far0.toFixed(1)} → ${far1.djur.toFixed(1)})`, nara(far1.djur - far0, 5 * far1.kott) && nara(far1.lev, far1.djur)],
+      [`raden tillbaka ger värdet tillbaka (${tv('ko').toFixed(1)}, ${tv('far').toFixed(1)})`, nara(tv('ko'), ko0) && nara(tv('far'), far0)],
+      [`en ko till höjer byns rikedom (${rik.toFixed(1)}) och ägarens förmögenhet (${form.toFixed(1)}) med kons värde`, nara(rik, ko0) && nara(form, ko0)],
+      [`en ny art med fältet slaktas och inget eget tal är värd sin slaktsak (${ny.toFixed(1)})`, ny > 0 && nara(ny, v('slaktko'))],
+      [`hästen och hönan, som köps och inte slaktas, behåller 80 och 4 (${tv('hast')}, ${tv('hona')}, levande ${v('levhast')}, ${v('levhons')})`, tv('hast') === 80 && tv('hona') === 4 && v('levhast') === 80 && v('levhons') === 4],
+      [`hunden är värd lika mycket som en slaktad get (${tv('hund').toFixed(1)} = ${v('slaktget').toFixed(1)})`, nara(tv('hund'), v('slaktget'))],
     ];
   },
 };

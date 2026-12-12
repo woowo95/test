@@ -54,7 +54,7 @@ import { Varlden, varldMark } from './varlden';
 import { LANDMARKEN, byPlats, kandPlats, varldPlatserPa, varldPlatsNr, type VarldPlats } from './landmarken';
 import { clamp } from './slump';
 import { ryggsack } from './utrustning';
-import { Tamdjur, tamArt, tamdjurOf, tamEg } from './tamdjur';
+import { Tamdjur, tamArt, tamdjurOf, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv, lediga, taFordon, valjDragfordon, type FordonRad, type Underlag } from './fordon';
 import { ledigtTing, tingOf, type Ting } from './agande';
 import type { Fardsatt } from './varldmark';
@@ -581,7 +581,7 @@ export function satsaDjur(s: State, sl: Sallskap, djurId: number): Insats | unde
   const d = tamdjurOf(s).find(q => q.id === djurId);
   if (!d || sl.insatser.some(x => x.djur === djurId)) return undefined;
   djurMed(sl, djurId);
-  const ny: Insats = { agare: d.agare ?? 'by', sak: d.art, n: 1, varde: tamArt(d.art).varde, djur: djurId };
+  const ny: Insats = { agare: d.agare ?? 'by', sak: d.art, n: 1, varde: tamVarde(d.art), djur: djurId };
   sl.insatser.push(ny);
   return ny;
 }
@@ -2205,7 +2205,7 @@ export function matLage(s: State, sl: Sallskap, t = s.now): MatLage {
   for (const d of (s.tamdjur ?? []).filter(x => sl.djur.includes(x.id) && x.dog === undefined)) {
     const e = Object.values(DJUR).find(x => 'kott' in x && x.sak === tamArt(d.art).slaktas) as { kott: string; slakt: Record<string, number> } | undefined;
     if (!e) continue; // hästen slaktas inte
-    const varde = tamArt(d.art).varde, m = e.slakt[e.kott] ?? 0;
+    const varde = tamVarde(d.art), m = e.slakt[e.kott] ?? 0;
     if (m > 0 && (!djur || varde / m < djur.varde / djur.m)) djur = { id: d.id, kott: e.kott, m, varde }; // det billigaste köttet
   }
   return { n, kvar: Math.round(kvar * 100) / 100, hem: Math.round((sl.skede === 'ute' ? harifran : kvar) * 100) / 100, hk, varde: sl.varde ?? RESA.seVarde, leta, djur };

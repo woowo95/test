@@ -29,7 +29,7 @@ import { gridOf, housesOf, Hus, husInne, husRutor, inneIHus } from './byggnad';
 import { rumTaggar } from './rum';
 import { komposten } from './rester';
 import { Hage, betesTal, betesdjurOf, djurIHagen, hageBrist, hageKant, hagarOf, lamnas, malHage, nyttId, rivStaket } from './hage';
-import { Tamdjur, tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
+import { Tamdjur, tamDor, tamEg, tamdjurOf, tamVarde } from './tamdjur';
 import { faltOf, faltRiktning, faltSite, staketRutor } from './odling';
 import { iByn } from './omrade';
 import { paStrak } from './strak';
@@ -68,7 +68,7 @@ const angHar = (s: State) => angarOf(s).reduce((n, a) => n + a.w * a.h, 0);
 export const hoFattas = (s: State) => {
   const beh = betesTal(s) * VINTER.hoPerDjur;
   if (!angarOf(s).length || beh <= 0) return 0;
-  return Math.max(0, 1 - amountOf(s, 'torrgras') / beh) * betesdjurOf(s).reduce((a, d) => a + tamArt(d.art).varde, 0);
+  return Math.max(0, 1 - amountOf(s, 'torrgras') / beh) * betesdjurOf(s).reduce((a, d) => a + tamVarde(d.art), 0);
 };
 export const angBrist = (s: State) => betesdjurOf(s).length && hagarOf(s).length && angHar(s) * VINTER.angMarg < angBehov(s) ? 1 : 0;
 const angSida = (s: State) => Math.min(VINTER.angMax, Math.max(VINTER.angMin, Math.ceil(Math.sqrt(Math.max(1, angBehov(s) - angHar(s))))));

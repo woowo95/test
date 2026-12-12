@@ -24,7 +24,7 @@ import { grundvarde, husVarde, tingVarde, varuVarde } from './varde';
 import { housesOf } from './byggnad';
 import { husNamn } from './byggnader';
 import { Person, State } from './typer';
-import { tamArt, tamdjurOf } from './tamdjur';
+import { tamArt, tamdjurOf, tamVarde } from './tamdjur';
 import { stationDef, stationerOf } from './stationer';
 import { BIN } from './bin';
 
@@ -65,7 +65,7 @@ export function inherit(s: State, p: Person) {
   const tools = tingOf(s).filter(t => t.agare === p.id).sort((a, b) => tingVarde(b) - tingVarde(a) || a.id - b.id);
   for (const t of tools) ge(tingNamn(t).toLowerCase(), tingVarde(t), id => { t.agare = id; }, tingNamn(t) === sakNamn(t.k) ? t.k : undefined); // vanliga saker räknas ihop per slag
   // djuren (steg 9.8.1) ärvs som redskapen, ett i taget till den som hittills fått minst. Hunden ärvs inte: den går till den som matat den mest (steg 9.8.3, tamdjur.ts)
-  for (const d of tamdjurOf(s).filter(d => d.agare === p.id && d.art !== 'hund').sort((a, b) => a.id - b.id)) ge(`${tamArt(d.art).ord[0]} ${tamArt(d.art).ord[1]}`, tamArt(d.art).varde, id => { d.agare = id; });
+  for (const d of tamdjurOf(s).filter(d => d.agare === p.id && d.art !== 'hund').sort((a, b) => a.id - b.id)) ge(`${tamArt(d.art).ord[0]} ${tamArt(d.art).ord[1]}`, tamVarde(d.art), id => { d.agare = id; });
   // bikupan (steg 10.10.16) ärvs som djuren, en kupa i taget till den som hittills fått minst
   for (const t of stationerOf(s).filter(t => t.ag === p.id && stationDef(t.k)?.agd).sort((a, b) => a.id - b.id)) ge(stationDef(t.k)!.namn.toLowerCase(), varuVarde(stationDef(t.k)!.av) + (t.bi !== undefined ? BIN.varde : 0), id => { t.ag = id; }, t.k); // räknas ihop per slag: "två bikupor"
   const eget = ownedAll(s, p.id);

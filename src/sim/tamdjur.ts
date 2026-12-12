@@ -29,10 +29,11 @@ import { tanke } from './tankar';
 import { handelse } from './rykten';
 import { kronikaBer } from './berattelser';
 import { varpa } from './hons';
+import { grundvarde } from './varde';
 
 // en art av tamdjur. ord = en/ett, ett djur, flera, det bestämda; foder = det man matar djuret med, det bästa först (hela saker); bete = djuret betar i hagen (steg 9.8.4),
-// och betet det helst äter; liv = hur många dygn (år i spelet) det lever, vuxen = när det är fullvuxet, varde = vad det är värt i
-// silver (byns rikedom och arvet); ater = hur mycket det äter mot ett får (hungern, betet, höet och hagen räknar det, steg 10.10.1);
+// och betet det helst äter; liv = hur många dygn (år i spelet) det lever, vuxen = när det är fullvuxet, varde = det fasta värdet i
+// silver för en art som inte slaktas och som köps av handlaren (hästen, hönan; tamVarde), vardeAv = saken arten är värd lika mycket som när den inte slaktas (hunden, steg 16.3.94); ater = hur mycket det äter mot ett får (hungern, betet, höet och hagen räknar det, steg 10.10.1);
 // mjolk = mjölk per mjölkning, ull = ull per klippning, unge = vad ungen heter (en, ord; utan unge får arten inga ungar), lev = varan handlaren säljer det som;
 // styrka och snabb = dragdjurets styrka (lasset för släden är styrkan gånger FORDON_TAL.lassPerStyrka) och fart mot människans (steg 10.10.3);
 // dricker = så många hela vatten djuret dricker var TAM.torstTim timme (steg 10.10.31); tal, mod och tam = artens tålighet, mod (0–1) och tamhet, som individen får sina egna kring (tamEg, steg 10.10.29);
@@ -42,17 +43,17 @@ import { varpa } from './hons';
 // värper (varpa i hons.ts); flock = byn håller högst så många av arten och saknar den tills den har ett (levMal i boskap.ts); skygg = så nära
 // (rutor) någon kan komma innan djuret springer undan i bilden, som de vilda fåglarna (steg 16.3.60)
 // slaktas = saken det avlivade djuret blir, som slaktas vid slaktbänken efter sin rad i DJUR (redskap.ts); utan fältet slaktas arten inte (hästen, hunden, steg 16.3.93)
-export interface TamArt { slaktas?: string; sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde: number; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
+export interface TamArt { slaktas?: string; sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde?: number; vardeAv?: string; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
 export const TAMDJUR = {
-  hund: { namn: 'Hund', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, varde: 30, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
-  far: { namn: 'Får', slaktas: 'slaktfar', ord: ['ett', 'får', 'får', 'fåret'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 10, vuxen: 1, varde: 25, ikon: 'radjur', ater: 1, pals: 0.15, dricker: 1, tal: 1, mod: 0.3, tam: 1, ull: 2, unge: 'ett lamm', lev: 'levfar', spark: 0.2 },
-  get: { namn: 'Get', slaktas: 'slaktget', ord: ['en', 'get', 'getter', 'geten'], foder: ['lovkarve', 'torrgras'], bete: 'buskar', liv: 12, vuxen: 1, varde: 25, ikon: 'radjur', ater: 1, pals: 0.4, dricker: 1, tal: 1.2, mod: 0.5, tam: 0.8, mjolk: 2, unge: 'en killing', lev: 'levget', spark: 0.3 },
+  hund: { namn: 'Hund', vardeAv: 'slaktget', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
+  far: { namn: 'Får', slaktas: 'slaktfar', ord: ['ett', 'får', 'får', 'fåret'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 10, vuxen: 1, ikon: 'radjur', ater: 1, pals: 0.15, dricker: 1, tal: 1, mod: 0.3, tam: 1, ull: 2, unge: 'ett lamm', lev: 'levfar', spark: 0.2 },
+  get: { namn: 'Get', slaktas: 'slaktget', ord: ['en', 'get', 'getter', 'geten'], foder: ['lovkarve', 'torrgras'], bete: 'buskar', liv: 12, vuxen: 1, ikon: 'radjur', ater: 1, pals: 0.4, dricker: 1, tal: 1.2, mod: 0.5, tam: 0.8, mjolk: 2, unge: 'en killing', lev: 'levget', spark: 0.3 },
   // kon (steg 10.10.1): äter som två får, ger mest mjölk och mest slakt, och lever längst
-  ko: { namn: 'Ko', slaktas: 'slaktko', ord: ['en', 'ko', 'kor', 'kon'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, varde: 60, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1, mod: 0.5, tam: 1, mjolk: 4, unge: 'en kalv', lev: 'levko', spark: 1 },
+  ko: { namn: 'Ko', slaktas: 'slaktko', ord: ['en', 'ko', 'kor', 'kon'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1, mod: 0.5, tam: 1, mjolk: 4, unge: 'en kalv', lev: 'levko', spark: 1 },
   // dragdjuren (steg 10.10.3): oxen är billigare, starkare och långsammare och får inga ungar; hästen är dyrare och snabbare, får föl och slaktas inte (inget fält slaktas); oxen slaktas som kon
-  oxe: { namn: 'Oxe', slaktas: 'slaktko', ord: ['en', 'oxe', 'oxar', 'oxen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, varde: 50, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, lev: 'levoxe', styrka: 4, snabb: 0.7, spark: 1.2, kon: 'hane' },
+  oxe: { namn: 'Oxe', slaktas: 'slaktko', ord: ['en', 'oxe', 'oxar', 'oxen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, lev: 'levoxe', styrka: 4, snabb: 0.7, spark: 1.2, kon: 'hane' },
   // grisen (steg 10.10.13): kultingen fångas i buren och går lös i byn; ägaren ger den rester från slakten och skörden, och rötter när de inte räcker. Inga ungar
-  gris: { namn: 'Gris', slaktas: 'slaktgris', ord: ['en', 'gris', 'grisar', 'grisen'], foder: ['slaktrens', 'vaxtrest', 'rotter'], liv: 10, vuxen: 1, varde: 30, ikon: 'vildsvin', ater: 1, pals: 0.8, dricker: 1, tal: 1, mod: 0.6, tam: 0.7, ute: true, fangas: 'kulting', spark: 0.5 },
+  gris: { namn: 'Gris', slaktas: 'slaktgris', ord: ['en', 'gris', 'grisar', 'grisen'], foder: ['slaktrens', 'vaxtrest', 'rotter'], liv: 10, vuxen: 1, ikon: 'vildsvin', ater: 1, pals: 0.8, dricker: 1, tal: 1, mod: 0.6, tam: 0.7, ute: true, fangas: 'kulting', spark: 0.5 },
   hast: { namn: 'Häst', ord: ['en', 'häst', 'hästar', 'hästen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 20, vuxen: 3, varde: 80, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 0.9, mod: 0.4, tam: 0.8, unge: 'ett föl', lev: 'levhast', styrka: 3, snabb: 1, rids: true, spark: 1.2 },
   // hönan (steg 9.8.10 och 16.3.60): köps av handlaren, går lös i byn, letar mat själv, dricker så lite att det inte räknas och värper ägg. Inga kycklingar
   hona: { namn: 'Höna', ord: ['en', 'höna', 'hönor', 'hönan'], foder: [], liv: 6, vuxen: 0.5, varde: 4, ikon: 'fagel', ater: 0, pals: 0.5, dricker: 0, tal: 0.8, mod: 0.2, tam: 1, ute: true, kon: 'hona', lev: 'levhons', sjalv: true, varper: 'agg', flock: 20, skygg: 1.5 },
@@ -175,7 +176,11 @@ export function mataKlar(s: State, p: Person, ref?: number) {
   if (forstaGang(s, 'matatDjur')) log(s, `${p.name} matade byns ${tamArt(d.art).ord[1]} för första gången.`, 'world', [p.id]);
 }
 // vad byns djur är värda (byns rikedom, varde.ts) och vad en persons djur är värda (förmögenheten)
-export const djurVarde = (s: State, agare?: number) => tamdjurOf(s).reduce((a, d) => a + (agare === undefined || d.agare === agare ? tamArt(d.art).varde : 0), 0);
+export const djurVarde = (s: State, agare?: number) => tamdjurOf(s).reduce((a, d) => a + (agare === undefined || d.agare === agare ? tamVarde(d.art) : 0), 0);
+// vad ett djur av arten är värt i silver (steg 16.3.94, Grundvärdet): summan av det som slaktas ur det, alltså grundvärdet av
+// slaktsaken (slaktas, varde.ts), eller av saken arten är värd lika mycket som (vardeAv); det fasta värdet bara för det som
+// inte slaktas och köps av handlaren (varde). Den levande varan är värd lika mycket (grundvarde i varde.ts)
+export function tamVarde(a: TamArtId): number { const r: TamArt = TAMDJUR[a], k = r.slaktas ?? r.vardeAv; return k ? grundvarde(k) : r.varde ?? 0; }
 
 // ---------- vargvalpen blir hund (steg 9.8.2, Djuren i detalj: Hunden) ----------
 // Det finns ingen lya: i sällsynta fall går en valp med vargflocken (VALP.chans när flocken kommer, varg.ts), och när jägarna
