@@ -26,12 +26,21 @@ SCENARIER.befolkning = {
     kor(s, 1);
     const ny = living(s).length;
     kor(s, 10 * 24);
-    // nybyggare kommer slumpvis: räkna i tre små byar så att slumpen inte avgör
-    let inv = s.stat?.invandrade ?? 0;
-    for (const seed of [10, 11]) { const b = createState(seed, START); for (const p of b.people) p.died = b.now; kor(b, 10 * 24 + 1); inv += b.stat?.invandrade ?? 0; }
+    // nybyggare kommer slumpvis (regulate i liv.ts): räkna i åtta små byar som just grundats på
+    // nytt och i åtta stora byar (LIV.nybyggareUnder + 2 invånare) under samma tid, tio dygn, så att slumpen inte avgör. Byarna
+    // räknar bara flytten och nybyggarna (regulate en gång i timmen, som i fas13), så att det går fort; den som grundade byn på
+    // nytt räknas inte
+    const nybyggare = (b: State) => (b.stat?.invandrade ?? 0) - (b.stat?.atergrundad ?? 0);
+    const tioDygn = (b: State) => { const n0 = nybyggare(b); for (let i = 0; i < 10 * 24; i++) { b.now += HOUR; regulate(b, 3600); } return nybyggare(b) - n0; };
+    let inv = 0, invStor = 0, liten = 0, storN = 0;
+    for (const seed of [10, 11, 12, 13, 14, 15, 16, 17]) {
+      const b = createState(seed, START); for (const p of b.people) p.died = b.now; kor(b, 1); liten += living(b).length; inv += tioDygn(b);
+      const st = createState(seed, START); for (let i = 0; i < 40 && living(st).length < SIM.LIV.nybyggareUnder + 2; i++) SIM.immigrate(st, false);
+      storN += living(st).length; invStor += tioDygn(st);
+    }
     return [
       [`en vandrare grundar byn på nytt (${s.stat?.atergrundad ?? 0} gång)`, ny >= 1 && (s.stat?.atergrundad ?? 0) >= 1],
-      [`fler nybyggare kommer till den lilla byn (${inv} på tio dygn i tre byar)`, inv >= 6],
+      [`fler nybyggare kommer till den lilla byn (${inv} på tio dygn i åtta byar med ${(liten / 8).toFixed(1)} invånare, ${invStor} i åtta byar med ${(storN / 8).toFixed(1)}; i den nya byn ${nybyggare(s)})`, inv > invStor],
       ['en trång by vill ha färre barn, en liten fler', birthWish(40) < 0.6 && birthWish(4) > 1 && birthWish(22) === 1],
       ['trängsel får folk att flytta, mer om de är missnöjda', emigrationRate(10, 0.6) === 0 && emigrationRate(40, 0.65) > 0.2 && emigrationRate(40, 0.4) > emigrationRate(40, 0.65) * 3],
       ['humöret betyder mindre i en liten by', emigrationRate(8, 0.4) < emigrationRate(36, 0.4) / 5],
