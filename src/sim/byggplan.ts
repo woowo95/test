@@ -233,6 +233,9 @@ const rutorFor = (b: ByggBehov, plats: number) => sover(b) ? sovRutorFor(plats) 
 const platsAv = (b: ByggBehov, rutor: number) => sover(b) ? sovPersoner(rutor) : rutor;
 // ett nytt rum med byggnadens funktion fn och de inre måtten iw×ih, som kontrollen prövar (steg 16.3.81): där man sover så många som ryms
 const nyttRumPlan = (fn: string, iw: number, ih: number): RumPlan => { const folk = (BYGGNADER as Record<string, Byggnad>)[fn]?.sover ? sovPersoner(iw * ih) : 0; return { t: fnTaggar(fn, folk), folk, rutor: iw * ih, sida: Math.min(iw, ih) }; };
+// ett hus som står, som ett rum med byggnadens funktion fn där folk sover: alla golvrutor innanför väggarna och den kortaste inre
+// sidan (Byta funktion och Köpa ett hus, steg 16.3.81)
+const husRumPlan = (h: Hus, fn: string, folk: number): RumPlan => ({ t: fnTaggar(fn, folk), folk, rutor: husInne(h), sida: Math.min(...h.rek.map(r => Math.min(r.w, r.h) - 2)) });
 // önskad storlek (steg 7.2.6): efter behovet nu, lite större med seden Förutseende, mindre med Dagens behov, större för den rika
 export function onskadPlats(s: State, b: ByggBehov) {
   if (b.a.tro !== undefined) return Math.min(BYGG.maxInne, Math.max(1, b.a.plats)); // trons hus: det planen säger (steg 10.3.19)
@@ -883,7 +886,7 @@ const kopaHus: AtgardDef = {
       if (h.ag === b.a.ag || !kopbart(s, h)) continue;
       const plats = husSovPersoner(s, h), salj = saljPris(s, h), kop = kopPris(s, b.a.ag, nyttLika(s, h), h.ag); // köparens högsta: ett nytt lika stort hus på samma läge (som i kopHus)
       if (plats < b.a.plats || kop < salj) continue;
-      ut.push({ at: 'kopaHus', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad: (salj + kop) / 2, varde: Math.min(1, plats / Math.max(1, want)), plats });
+      ut.push({ at: 'kopaHus', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rum: [husRumPlan(h, b.fn, b.a.plats)], ritning: [], oppnas: [], kostnad: (salj + kop) / 2, varde: Math.min(1, plats / Math.max(1, want)), plats });
     }
     return ut;
   },
@@ -1241,7 +1244,7 @@ const bytaFn: AtgardDef = {
       if (!andringsbart(h, b.a.ag) || fnId(h) === b.fn || ny.sover && fnOf(h).sover) continue;
       const plats = platsAv(b, husInne(h));
       if (plats <= 0) continue;
-      ut.push({ at: 'bytaFn', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, ritning: [], oppnas: [], kostnad: flyttKostnad(s, h, b.fn) + forlorat(s, h), varde: Math.min(1, plats / Math.max(1, want)), plats });
+      ut.push({ at: 'bytaFn', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rum: [husRumPlan(h, b.fn, sover(b) ? plats : 0)], ritning: [], oppnas: [], kostnad: flyttKostnad(s, h, b.fn) + forlorat(s, h), varde: Math.min(1, plats / Math.max(1, want)), plats });
     }
     return ut;
   },
@@ -1274,7 +1277,8 @@ const ATGARDER = BYGGATGARDER as Record<string, AtgardDef>;
 // ---------- kontrollen av ritningen (steg 7.2.4) ----------
 // Varje ritning prövas av samma kontroll innan den godtas: husets regler (balanstal i HUS och BYGG), en ytterdörr, inget i vattnet,
 // på elden eller där vattnet steg sist, inga väggar över en annan byggnad. Då kan en ny åtgärd i registret inte göra ett trasigt hus.
-// Varje rum ritningen gör har den storlek dess funktioner kräver (steg 16.3.81, rumRymmer i rum.ts)
+// Varje rum ritningen gör, och ett hus som står och får en ny funktion eller ägare (Byta funktion, Köpa ett hus), har den storlek
+// dess funktioner kräver (steg 16.3.81, rumRymmer i rum.ts). Ett hus byggt runt något (omkringA) följer inte husreglerna (steg 16.3.30)
 function ritningOk(s: State, f: Forslag, okAt: (i: number) => boolean): boolean {
   if (f.rum?.some(r => !rumRymmer(r))) return false;
   if (f.at === 'hyllaA' || f.at === 'lagerStorreA' || f.at === 'lagerNyA' || ATGARDER[f.at].gor) return true; // inga rutor ändras

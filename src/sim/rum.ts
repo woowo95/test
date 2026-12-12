@@ -1,12 +1,12 @@
 import { husById } from './byggnad';
-import { type Byggnad, type Fn, BYGGNADER, HUS, bedTile, rumNyckel, sjukKrok, sovRutorFor, sovplatser } from './byggnader';
+import { type Byggnad, type Fn, BYGGNADER, HUS, bedTile, rumNyckel, sjukKrok, sovRutorFor, sovplatser, verkstadPlats } from './byggnader';
 import { type Bit, Hus, MATERIAL, Rum, dorrDef, gridOf } from './byggnad';
 import { balans } from './balans';
 import { brasorOf } from './brasor';
 import { eldPlats } from './karta';
 import { SMUTS, flackNu, flackarOf } from './smuts';
 import { blodNu, blodOf } from './blod';
-import { isKlar, krukaHemma, sovrum, stationDef, stationerOf, storlekAv } from './stationer';
+import { STATIONER, type StationDef, isKlar, krukaHemma, sovrum, stationDef, stationerOf, storlekAv } from './stationer';
 import { FIN, PERFEKT, kvOf } from './kvalitet';
 import { krukaPyntQ } from './kruka';
 import { PYNT } from './pynt';
@@ -76,7 +76,7 @@ export const RUMSTYPER = {
   matsal: { namn: 'Matsal', ikon: 'bord', slag: 'grund', om: 'Här står ett bord, så att man kan äta under tak', krav: i => i.bord >= 1, rutor: () => HUS.salMin, sida: () => HUS.minSida, delarMed: ['kok', 'sovsal'] },
   kok: { namn: 'Kök', ikon: 'lagereld', slag: 'grund', om: 'Här finns en härd, ett örtkök, en bakugn eller en kvarnsten', krav: i => i.eld >= 1 || i.kok >= 1, fn: 'kok', rutor: () => HUS.kokRutor, sida: () => HUS.minSida, delad: () => RUM.delatRutor, delarMed: ['matsal', 'sovrum', 'sovsal', 'forrad'] }, // steg 10.2.92
   forrad: { namn: 'Förråd', ikon: '📦', slag: 'grund', om: 'Hyllor, kistor, ställ eller lagerrutor', krav: i => i.forvar >= RUM.forradMin, rutor: () => HUS.forradPlats, sida: () => HUS.minSida, delad: () => RUM.delatRutor, delarMed: ['kok', 'sovrum', 'sovsal', 'verkstad'] },
-  verkstad: { namn: 'Verkstad', ikon: 'verkstad', slag: 'grund', om: 'Här står en arbetsbänk', krav: i => i.arbete >= 1, fn: 'verkstad', sida: () => HUS.minSida, delarMed: ['forrad'] },
+  verkstad: { namn: 'Verkstad', ikon: 'verkstad', slag: 'grund', om: 'Här står en arbetsbänk', krav: i => i.arbete >= 1, fn: 'verkstad', rutor: () => verkstadMin(), sida: () => HUS.minSida, delarMed: ['forrad'] },
   affar: { namn: 'Affär', ikon: 'varubord', slag: 'grund', om: 'Här står ett varubord med det som är till salu', krav: i => !!i.vara, sida: () => HUS.minSida },
   scensal: { namn: 'Scensal', ikon: 'scen', slag: 'grund', om: 'Här står en scen', krav: i => i.scen >= 1, sida: () => HUS.minSida },
   vedbod: { namn: 'Vedbod', ikon: 'ved', slag: 'grund', om: 'Bara ved på golvet', krav: i => i.bara.size === 1 && i.bara.has('ved') && i.sov === 0, sida: () => HUS.minSida },
@@ -153,7 +153,7 @@ export function rumInfo(s: State, r: Rum, utanFolk = false, utanLagret = false):
     if (d.pynt) i.pynt++;
     // vad stationen räknas som i rummet står på dess rad i STATIONER (steg 15.5.1); en station där något görs är annars en arbetsbänk,
     // utom kökets stationer, som gör rummet till ett kök, och disken (steg 15.1.16)
-    for (const rr of d.rum ?? (d.gor.length && !d.kok && !d.disk ? ['arbete' as const] : [])) i[rr] = (i[rr] ?? 0) + 1;
+    for (const rr of stationRakning(d)) i[rr] = (i[rr] ?? 0) + 1;
     if (d.sover) { i.badd = (i.badd ?? 0) + 1; if (husById(s, r.hus)?.fn === 'naringshus') i.sov++; } // nattlogiets bäddar är gästernas sovplatser (steg 14.1.12) // halmbädden och sängen
     if (t.k === 'hylla' || t.k === 'kista') i.skap = (i.skap ?? 0) + 1; // för salvan och förbanden i sjukstugan (steg 13.1.14)
     if (d.fahus) i.krubba++;
@@ -195,6 +195,11 @@ export function rumTaggar(s: State, r: Rum): Set<RumTagg> {
   return t;
 }
 // ---------- rummens storlek (steg 16.3.81, Rumstyperna) ----------
+// vad en station räknas som i rummet: raden rum i STATIONER, annars en arbetsbänk när något görs vid den, utom kökets stationer och disken
+export const stationRakning = (d: StationDef) => d.rum ?? (d.gor.length && !d.kok && !d.disk ? ['arbete' as const] : []);
+// verkstadens minsta storlek: den minsta arbetsbänken som står inne, med golvet framför och det verkstaden har till (verkstadPlats i byggnader.ts)
+let vMin: number | undefined;
+export const verkstadMin = () => vMin ??= Math.min(...Object.entries(STATIONER as Record<string, StationDef>).filter(([, d]) => !!d.inne && (stationRakning(d) as string[]).includes('arbete')).map(([k]) => verkstadPlats(k)));
 // Ett rum med funktionerna t (taggar i RUMSTYPER), där folk sover, måste ha minst rutor golvrutor och minst sida rutor på den
 // kortaste sidan: summan av grundtaggarnas storlek (raden rutor), och i ett rum med flera grundtaggar RUM.delat av summan, där
 // en rad med delad räknas så. Byggplanens kontroll av ritningen (ritningOk i byggplan.ts) prövar varje rum en ritning gör

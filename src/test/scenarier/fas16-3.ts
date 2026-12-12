@@ -2785,7 +2785,7 @@ function rumMedKok(plats: number, k: string[]) {
   return { s, h, alla: vaggar(nyttRumFor(s, h)), godkanda: vaggar(SIM.godkandaForslag(s, 'nyttRum', forbB, () => true).filter(f => f.hus === h)), folk: SIM.rumInfo(s, husRum(s, h)[0]).folk };
 }
 SCENARIER.rumsstorlek = {
-  text: 'Steg 16.3.81: rumstyperna får sin storlek (RUMSTYPER, rum.ts), och byggplanens kontroll av ritningen prövar att varje rum har den storlek dess funktioner kräver. I ett familjehus där paret sover och en härd står i ena änden föreslår Nytt rum en mellanvägg som ger ett kök på 6 rutor, men byggplanen ritar inget eget kök mindre än 8 (HUS.kokRutor). Ett rum med kök och matsal behöver 80 % av summan, där köket räknas som 2 rutor: en mellanvägg som ger härden och bordet 8 rutor godtas. En hydda för tre med sovplats, kök och förråd ryms i 12 rutor (RUM.hyddaMax)',
+  text: 'Steg 16.3.81: rumstyperna får sin storlek (RUMSTYPER, rum.ts), och byggplanens kontroll av ritningen prövar att varje rum har den storlek dess funktioner kräver. I ett familjehus där paret sover och en härd står i ena änden föreslår Nytt rum en mellanvägg som ger ett kök på 6 rutor, men byggplanen ritar inget eget kök mindre än 8 (HUS.kokRutor). Ett rum med kök och matsal behöver 80 % av summan, där köket räknas som 2 rutor: en mellanvägg som ger härden och bordet 8 rutor godtas. En hydda för tre med sovplats, kök och förråd ryms i 12 rutor (RUM.hyddaMax). En verkstad behöver minst den minsta arbetsbänken med golvet framför och det verkstaden har till (verkstadPlats), så byggplanen ritar ingen verkstad på 2×2 rutor, och kontrollen prövar också ett hus som står: en verkstad på färre än 8 rutor blir inte samlingshus genom Byta funktion',
   kor: () => {
     const kok = rumMedKok(5, ['harden']);
     const sal = rumMedKok(6, ['harden', 'bord']);
@@ -2795,11 +2795,24 @@ SCENARIER.rumsstorlek = {
     const hydda = SIM.planeraHus(hs, 'sovsal', { v: 1, plats: 3 }), inne = hydda ? (hydda.w - 2) * (hydda.h - 2) : 0;
     const hyddaRum = { t: ['sovsal', 'kok', 'forrad'], folk: 3, rutor: inne, sida: hydda ? Math.min(hydda.w, hydda.h) - 2 : 0 };
     const hyddaKrav = SIM.rumKrav(hyddaRum.t, 3).rutor;
+    // en verkstad (raden verkstad: den minsta arbetsbänken med golvet framför och det verkstaden har till, verkstadPlats) i en by
+    // med en hydda: byggplanen ritar ingen verkstad mindre än så, och verkstaden blir inte samlingshus genom Byta funktion, för
+    // en matsal behöver HUS.salMin rutor (kontrollen av ritningen prövar också ett hus som står)
+    const vs = SIM.createState(6, START); klockan(vs); byggare(vs); SIM.planBuild(vs); byggKlart(vs);
+    const vMin = SIM.verkstadMin(), liten = { t: SIM.fnTaggar('verkstad', 0), folk: 0, rutor: 2 * 2, sida: 2 };
+    const vf = SIM.godkandaForslag(vs, 'nyttHus', { fn: 'verkstad', a: { v: 1, plats: 2 * 2 }, sc: 0 }).map(f => (f.w - 2) * (f.h - 2));
+    const verk = SIM.planeraHus(vs, 'verkstad', { v: 1, plats: 2 * 2 }), vInne = verk ? (byggKlart(vs, verk), SIM.husInne(verk)) : 0;
+    const salB: SIM.ByggBehov = { fn: 'samling', a: { v: 1, plats: SIM.HUS.salMin }, sc: 0 };
+    const tillSal = SIM.BYGGATGARDER.bytaFn.foresla(vs, salB, SIM.byggbart(vs).okAt).some(f => f.hus === verk);
+    const tillSalOk = SIM.godkandaForslag(vs, 'bytaFn', salB).some(f => f.hus === verk);
     return [
       [`paret sover i huset (${kok.folk}) och Nytt rum föreslår en mellanvägg med ett kök mindre än 8 rutor (köken ${kok.alla.join(', ') || 'inga'})`, kok.folk >= 1 && kok.alla.some(n => n < SIM.HUS.kokRutor)],
       [`byggplanen ritar inget eget kök mindre än 8 rutor (de godkända köken ${kok.godkanda.join(', ') || 'inga'})`, kok.godkanda.every(n => n >= SIM.HUS.kokRutor)],
       [`ett rum med kök och matsal behöver 80 % av summan, köket som 2 rutor (${salKrav}, väntat ${salVantat})`, salKrav === salVantat && salKrav < SIM.HUS.kokRutor + SIM.HUS.salMin],
       [`en mellanvägg som ger härden och bordet ${sal.alla.join(', ') || 'inga'} rutor godtas (${sal.godkanda.join(', ') || 'inga'})`, sal.godkanda.some(n => n >= salKrav && n < 2 + SIM.HUS.salMin) && sal.godkanda.every(n => n >= salKrav)],
+      [`en verkstad behöver minst ${vMin} rutor (den minsta arbetsbänken), så en verkstad på 2×2 rutor ryms inte`, vMin > 2 * 2 && SIM.rumKrav(['verkstad'], 0).rutor === vMin && !SIM.rumRymmer(liten)],
+      [`byggplanen ritar ingen verkstad mindre än ${vMin} rutor (förslagen ${vf.join(', ') || 'inga'}, verkstaden byggs med ${vInne})`, vf.length > 0 && vf.every(n => n >= vMin) && vInne >= vMin],
+      [`verkstaden på ${vInne} rutor föreslås som samlingshus genom Byta funktion (${tillSal ? 'ja' : 'nej'}), men kontrollen godtar det inte (${tillSalOk ? 'godtas' : 'godtas inte'}) för en matsal behöver ${SIM.HUS.salMin}`, vInne < SIM.HUS.salMin && tillSal && !tillSalOk],
       [`en hydda för tre ritas med ${inne} rutor, och med sovplats, kök och förråd behöver den ${hyddaKrav}, inom RUM.hyddaMax ${SIM.RUM.hyddaMax}`, !!hydda && inne <= SIM.RUM.hyddaMax && SIM.rumRymmer(hyddaRum) && hyddaKrav <= SIM.RUM.hyddaMax && !SIM.rumRymmer({ ...hyddaRum, rutor: hyddaKrav - 1 })],
     ];
   },
