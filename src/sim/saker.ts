@@ -47,6 +47,7 @@ export interface SakDef {
   klad?: Klad; // ett klädesplagg (steg 2.3.2, utrustning.ts)
   mark?: true; // ligger kvar på marken där den hamnade: ingen bär, äger eller lagrar den (toa-högen, smuts.ts)
   varde?: number; // ett fast grundvärde, när saken inte skaffas i byn (silvret, steg 4.4.1.3)
+  pengar?: true; // pengar (silvret, steg 16.3.120): betalas först, värt sitt grundvärde för byn och handlaren, och har raden BRUK_SILVER (behov.ts)
   gravgava?: true; // får läggas på en grav vid ett besök (steg 10.4.8), som maten (mat), och följer helst den döda i graven (järnsakerna, steg 13.1.6)
   som?: string; // går att använda i stället för den saken i recepten och arbetena (den torkade röllekan som rölleka, steg 13.6.1); ERSATT nedan
   brinnerInte?: true; // brinner inte upp i en eldsvåda (brand.ts, steg 3.8.5); allt annat i förrådet gör det
@@ -284,7 +285,7 @@ const DEF = {
   artfron: { namn: 'Ärtfrön', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', haller: 20 }, // fröna från de vilda ärterna (steg 3.10.23.8), som rovfröna
   // silvret (steg 4.4.1.3, handel.ts): det enda som är pengar. Det kommer med handlarna och är värt en arbetstimme styck. Det
   // byts bara med handlaren än; silver mellan byborna kommer i steg 9.5.1.2
-  silver: { namn: 'Silver', ett: true, varde: 1, stack: 200, mapp: 'Silver', brinnerInte: true },
+  silver: { namn: 'Silver', ett: true, varde: 1, pengar: true, stack: 200, mapp: 'Silver', brinnerInte: true },
   // virket (steg 4.5.5.2): kluvna stockar som klyvs ur de fällda stammarna med yxa (klyva i handlingar.ts). Stationerna och
   // möblerna byggs av virke; veden är bränsle och små saker
   virke: { namn: 'Virke', ett: true, skaffa: { act: 'klyva', tek: 'yxa' }, stack: 2, vikt: 16, lyft: true, mapp: 'Material', slits: 0.0002, blir: { k: 'ved', per: 5 } },
@@ -413,6 +414,8 @@ export const SAK_LIST = Object.keys(DEF) as Sak[];
 export const ERSATT: Record<string, string[]> = {};
 for (const k of SAK_LIST) { const m = SAKER[k]!.som; if (m) (ERSATT[m] ??= []).push(k); }
 export const sak = (k: string) => SAKER[k];
+// saken är pengar (fältet pengar, steg 16.3.120)
+export const arPengar = (k: string) => !!SAKER[k]?.pengar;
 export const sakNamn = (k: string) => SAKER[k]?.namn ?? (k === 'hus' ? 'Hus' : k); // huset är ingen sak, men ligger som en symbol på filten vid ett husbyte (steg 7.2.12)
 // namnet på ett ting: ett påbörjat redskap (paborjat.ts) heter som det ska bli
 // färgen i namnet (farg.ts, steg 13.3.2): "Blå tunika av lin". Satt av farg.ts, så att filerna inte importerar varandra

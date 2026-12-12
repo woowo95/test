@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118 och 16.3.119, 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119 och 16.3.120, 16.3.96).
 import * as SIM from '../../sim';
 import { BEAT, START } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -2975,5 +2975,46 @@ SCENARIER.mjolkko = {
       [`en by med bara kor (${koBy.n} kor, ${koBy.andra} andra djur) och en med bara getter (${getBy.n} getter, ${getBy.andra} andra djur) värderar mjölken lika (${f(koBy.v)} och ${f(getBy.v)})`, koBy.n > 0 && getBy.n > 0 && koBy.andra === 0 && getBy.andra === 0 && koBy.v === getBy.v && koBy.v === alla],
       [`med raderna tillbaka är värdet som förut (${f(SIM.grundvarde('mjolk'))})`, SIM.grundvarde('mjolk') === alla],
     ];
+  },
+};
+
+SCENARIER.silverrad = {
+  text: 'Steg 16.3.120: silvret har raden BRUK_SILVER (det man saknar är skatteskulden, inget behålls, allt är över) och fältet pengar i SAKER, som värdet, betalningen och utlysningen läser. En ny sak med fältet pengar och ingen annan ändring får samma rad, betalas först och är värd sitt grundvärde (1 gånger grundvärdet) för byn och handlaren',
+  kor: () => {
+    const s = SIM.createState(3, START);
+    const p = vuxna(s)[0]!;
+    const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[];
+    // en ny betalande sak: bara en rad i SAKER med fältet pengar och ett fast grundvärde
+    SK.provmynt = { namn: 'Provmynt', ett: true, varde: 3, pengar: true, stack: 200, mapp: 'Silver', brinnerInte: true };
+    LIST.push('provmynt');
+    try {
+      const rad = SIM.brukAv('provmynt'), silverRad = SIM.brukAv('silver');
+      // betalningen: den som betalar ger pengarna först, också när de står sist bland det hen har över
+      const M: SIM.Part = { ...SIM.personPart(s, p), over: () => [{ k: 'ved', n: 30 }, { k: 'stock', n: 10 }, { k: 'provmynt', n: 4 }] };
+      const G = SIM.bynPart(s, p.x, p.y);
+      const varor = SIM.betalVaror(M, G, []);
+      const betalt = SIM.betalaAv(varor, G, SIM.grundvarde('provmynt') * 2).betal;
+      // utlysningen: belöningen läggs undan med pengarna först
+      SIM.laggIn(s, 'provmynt', 4, p.id); SIM.laggIn(s, 'ved', 30, p.id);
+      const undan = SIM.laggUndan(s, p, SIM.grundvarde('provmynt') * 2);
+      // värdet: för byn, för den som köper av handlaren och för den som säljer (behovAv) som silvret
+      const skuld = p.skatteskuld;
+      const utan = SIM.behovAv(s, p, 'provmynt'), utanS = SIM.behovAv(s, p, 'silver');
+      p.skatteskuld = 50;
+      const med = SIM.behovAv(s, p, 'provmynt'), saknar = rad.saknar(s, p, 'provmynt');
+      p.skatteskuld = skuld;
+      return [
+        [`silvret har raden pengar i BRUK (${silverRad.id}) och fältet pengar`, silverRad === SIM.BRUK_SILVER && !!SK.silver?.pengar],
+        [`den nya saken får samma rad (${rad.id})`, rad === SIM.BRUK_SILVER],
+        [`ingen behåller pengar, och ingen söker dem i samtalen (behåller ${rad.behall(s, p, 'provmynt')}, ${[...rad.kandidater(s, p)].length} kandidater)`, rad.behall(s, p, 'provmynt') === 0 && [...rad.kandidater(s, p)].length === 0],
+        [`det man saknar är skatteskulden (${saknar} provmynt för en skuld på 50)`, saknar === Math.ceil(50 / SIM.grundvarde('provmynt'))],
+        [`den nya saken betalas först (${varor.map(w => w.k).join(', ')}; betalt ${betalt.map(w => `${w.n} ${w.k}`).join(', ')})`, varor[0]?.k === 'provmynt' && betalt[0]?.k === 'provmynt' && betalt.length === 1],
+        [`belöningen läggs undan med den nya saken först (${Object.entries(undan).map(([k, n]) => `${n} ${k}`).join(', ')})`, Object.keys(undan)[0] === 'provmynt'],
+        [`byn värderar den till 1 (behovet ${SIM.bynBehov(s, 'provmynt')}, det som blir kvar ${SIM.bynKvar(s, 'provmynt', 1)})`, SIM.bynBehov(s, 'provmynt') === 1 && SIM.bynKvar(s, 'provmynt', 1) === 1],
+        [`handlaren värderar den till 1, både det hen ger och det hen får (${SIM.handlarVarde(s, {} as SIM.Handlare, 'provmynt')}, ${SIM.handlarGer(s, {} as SIM.Handlare, 'provmynt')})`, SIM.handlarVarde(s, {} as SIM.Handlare, 'provmynt') === 1 && SIM.handlarGer(s, {} as SIM.Handlare, 'provmynt') === 1],
+        [`ingen köper den i en affär (${SIM.vilMangd(s, p, 'provmynt')})`, SIM.vilMangd(s, p, 'provmynt') === 0],
+        [`för bybon är den värd som silvret (${utan} och ${utanS}), och mer med skatteskuld (${med.toFixed(3)})`, utan === utanS && med > utan],
+      ] as [string, boolean][];
+    } finally { delete SK.provmynt; LIST.splice(LIST.indexOf('provmynt'), 1); }
   },
 };

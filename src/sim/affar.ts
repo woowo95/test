@@ -13,7 +13,7 @@ import { arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, bes
 import { betjanar, diskarAv, prisAv, saljPart } from './kassa';
 import { foretagBord, isKlar, type Station, stationDef, stationerOf, stationRum } from './stationer';
 import { grundvarde } from './varde';
-import { isTool, viktOf } from './saker';
+import { arPengar, isTool, viktOf } from './saker';
 import { ryms } from './utrustning';
 import { tingOf, type Ting } from './agande';
 import type { Part } from './byte';
@@ -45,7 +45,7 @@ export function hyllan(s: State, f: Foretag): HyllVara[] {
 // så många av k som p skulle köpa: det hen saknar till sitt arbete och sina behov
 export function vilMangd(s: State, p: Person, k: string): number {
   const r = brukAv(k);
-  if (k === 'silver') return 0;
+  if (arPengar(k)) return 0; // pengar köps inte (steg 16.3.120)
   if (r.behov) { const b = r.behov(); return Math.ceil(Math.max(r.saknar(s, p, b.id), r.behall(s, p, k) - ownFor(s, p, b)) / (b.per?.[k] ?? 1) - 1e-9); } // upp till det hen vill ha kvar (maten till den egna gränsen, steg 14.1.15)
   return Math.ceil(r.saknar(s, p, k) - 1e-9);
 }
@@ -113,7 +113,7 @@ export function attStalla(s: State, f: Foretag, utanRuta = false, p?: Person): (
   // högen, och för den som bär det som ryms i händerna)
   const vantar: (HyllVara & { tal: (rum: number) => number })[] = [];
   for (const w of G.over([])) {
-    if (w.k === 'silver' || w.n < 1) continue;
+    if (arPengar(w.k) || w.n < 1) continue;
     if (w.t) { const t = lying(s).find(q => q.k === w.k && q.agare === f.ag && !r.has(q.y! * W + q.x!)); if (t) vantar.push({ k: w.k, n: 1, x: t.x!, y: t.y!, t, tal: () => 1 }); continue; }
     if (isTool(w.k)) continue;
     const a = stacksOf(s).find(q => q.k === w.k && !r.has(q.y * W + q.x) && !tas.has(q.y * W + q.x) && arAgd(q, f.ag) >= 1);
@@ -141,7 +141,7 @@ function kvarAttStalla(s: State, f: Foretag): number {
   const G = saljPart(s, f);
   if (!G) return 0;
   const m = efterfragat(s, f.ag), fram = new Set(hyllan(s, f).map(h => h.k));
-  const varor = G.over([]).filter(w => w.k !== 'silver' && w.n >= 1 && !fram.has(w.k) && lust(m, w.k) > 0 && (!!w.t || !isTool(w.k))).length;
+  const varor = G.over([]).filter(w => !arPengar(w.k) && w.n >= 1 && !fram.has(w.k) && lust(m, w.k) > 0 && (!!w.t || !isTool(w.k))).length;
   const upp = new Set(stacksOf(s).filter(a => a.n > 1e-6).map(a => a.y * W + a.x));
   for (const t of tingOf(s)) if (t.x !== undefined && t.hos === undefined) upp.add(t.y! * W + t.x);
   for (const q of living(s)) if (q.task?.act === 'stallaFram') upp.add(Math.floor(q.task.ty) * W + Math.floor(q.task.tx));

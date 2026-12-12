@@ -20,7 +20,7 @@ import { RADUPPDRAGKROK } from './byhandling';
 import { lagerVid, stulVarde, VAKTAT } from './vaktat';
 import { uppdragNr } from './uppdrag';
 import { BYHANDLING } from './byhandling';
-import { isFood } from './saker';
+import { arPengar, isFood } from './saker';
 import { ledareOf } from './styre';
 import { belonVarde, larUppdrag, UppdragId, uppdragen, UPPDRAGTAL, utlys } from './uppdrag';
 import { behalls, PLUNDRADKROK } from './vaktat';
@@ -41,11 +41,11 @@ export function harOver(s: State, p: Person): [string, number][] {
   return Object.entries(ownedStock(s, p)).filter(([k, n]) => !isFood(k) && Math.floor(n) >= 1 && grundvarde(k) > 0).map(([k, n]) => [k, Math.floor(n)] as [string, number]);
 }
 export const overVarde = (s: State, p: Person) => harOver(s, p).reduce((a, [k, n]) => a + n * grundvarde(k), 0);
-// p lägger undan en belöning värd högst mal (grundvärde) ur det hen har över: silvret först, sedan det som är värt mest
+// p lägger undan en belöning värd högst mal (grundvärde) ur det hen har över: pengarna (silvret) först, sedan det som är värt mest
 export function laggUndan(s: State, p: Person, mal: number): Record<string, number> {
   const ut: Record<string, number> = {};
   let v = 0;
-  for (const [k, n] of harOver(s, p).sort((a, b) => (b[0] === 'silver' ? 1 : 0) - (a[0] === 'silver' ? 1 : 0) || grundvarde(b[0]) - grundvarde(a[0]) || a[0].localeCompare(b[0]))) {
+  for (const [k, n] of harOver(s, p).sort((a, b) => +arPengar(b[0]) - +arPengar(a[0]) || grundvarde(b[0]) - grundvarde(a[0]) || a[0].localeCompare(b[0]))) {
     const m = Math.min(n, Math.floor((mal - v) / grundvarde(k)));
     if (m < 1) continue;
     use(s, undefined, k, m, true, p.id);

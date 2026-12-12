@@ -1,8 +1,7 @@
 {
-  "summa": 1250,
+  "summa": 1231,
   "tal": {
     "src/sim/affar.ts": {
-      "silver": 3,
       "stallaFram": 5
     },
     "src/sim/agande.ts": {
@@ -28,7 +27,6 @@
       "strid": 2,
       "sova": 2,
       "mat": 4,
-      "silver": 8,
       "jarn": 1
     },
     "src/sim/berattelser.ts": {
@@ -360,7 +358,7 @@
       "ved": 1
     },
     "src/sim/handel.ts": {
-      "silver": 8,
+      "silver": 2,
       "handla": 1,
       "fackla": 1
     },
@@ -865,9 +863,6 @@
     "src/sim/uppvaxt.ts": {
       "leka": 1,
       "odla": 1
-    },
-    "src/sim/utlysa.ts": {
-      "silver": 2
     },
     "src/sim/utpost.ts": {
       "mat": 2

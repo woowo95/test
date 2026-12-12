@@ -5,7 +5,7 @@ import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
 import { State, Person, HOUR, DAY, MIN } from './typer';
-import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, basta, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
+import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
 import { ACTS, actsOf, usesTool } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
 import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isParent, familjOf, livet, living, log, ova, relKey, stat } from './folk';
@@ -612,6 +612,7 @@ export interface BrukRad {
   haller?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g behåller för det här bruket (pyntet i rummet), som inte går bort för ett annat bruk
   djur?: (s: State, g: Person, k: string) => number | undefined; // djuret g har över av den levande varan k (id i tamdjuren, steg 15.1.164)
   byn?: (s: State, k: string) => Vara | undefined; // det byn har över av k och säljer till en bybo som saknar det (bynBruk)
+  varde?: (s: State, p: Person, k: string) => number; // hur mycket p behöver en till av k, gånger grundvärdet (behovAv), när raden säger det själv
   kandidater: (s: State, p: Person) => Iterable<string>; // det p kan sakna, för timmens räkning
 }
 const behovRad = (b: () => Behov): BrukRad => ({
@@ -741,9 +742,18 @@ export const BRUK_BEHALLARE: BrukRad = {
   behall: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k)) ? 1 : 0,
   kandidater: (s, p) => { const v = ovrigtKrok.vatskorAv(s, p).filter(q => !ovrigtKrok.ledig(s, q)); return v.length ? behallarna().filter(k => v.some(q => ovrigtKrok.rymmer(q, k))) : []; },
 };
+// pengarna (steg 16.3.120, Stegen mot pengar): det man saknar är skatteskulden, inget behålls och allt är över. Ingen söker
+// pengar i samtalen (inga kandidater), men skulden gör dem mer värda för den som har den (skuldFaktor, steg 10.5.5)
+export const BRUK_SILVER: BrukRad = {
+  id: 'pengar', namn: 'pengar', ar: k => arPengar(k),
+  saknar: (_s, p, k) => p.skatteskuld ? Math.ceil(p.skatteskuld / Math.max(1e-9, grundvarde(k)) - 1e-9) : 0,
+  behall: () => 0,
+  varde: (s, p) => DELA.over * skuldFaktor(s, p),
+  kandidater: () => [],
+};
 // det som inte har något av bruken: ingen saknar det, och ingen behöver behålla det
 export const BRUK_OVRIGT: BrukRad = { id: 'ovrigt', namn: 'saker', ar: () => true, saknar: () => 0, behall: () => 0, kandidater: () => [] };
-export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_PYNT, BRUK_LEKSAK, BRUK_INSTRUMENT, BRUK_BEHALLARE, BRUK_OVRIGT];
+export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_PYNT, BRUK_LEKSAK, BRUK_INSTRUMENT, BRUK_BEHALLARE, BRUK_SILVER, BRUK_OVRIGT];
 const brukMinne = new Map<string, BrukRad>();
 // sakens bruk (steg 16.3.96): en sak kan ha flera bruk (lerkrukan är redskap, pynt och behållare), och det en person saknar och
 // vill behålla av den är det största av det raderna säger. Raden för sättet att byta (mat och ved efter behovet, djuren, ting
@@ -887,7 +897,7 @@ export function behovAv(s: State, p: Person, k: string) {
   if (r.ting) return r.saknar(s, p, k) > 0 ? DELA.saknar : !r.over?.(s, p, k) && r.behall(s, p, k) > 0 ? 1 : DELA.over; // ett ting hen har över är värt som det över
   const b = r.behov?.();
   if (!b) {
-    if (k === 'silver' && p.skatteskuld) return DELA.over * skuldFaktor(s, p); // skatteskulden gör silvret mer värt (steg 10.5.5)
+    if (r.varde) return r.varde(s, p, k); // pengarna: skatteskulden gör dem mer värda (BRUK_SILVER, steg 10.5.5)
     return r.saknar(s, p, k) > 0 ? DELA.saknar : ownsAmount(s, p, k) < r.behall(s, p, k) + 1 - 1e-9 && r.behall(s, p, k) > 0 ? 1 : DELA.over;
   }
   const own = ownFor(s, p, b);
@@ -972,7 +982,7 @@ const byOver = (s: State, g: string) => Math.min(iGruppen(s, g).length - villGru
 // DELA.over. Så säljs den sista bara när någon betalar riktigt bra, och det byn nyss köpt för att den saknade det säljs inte
 // tillbaka till samma pris
 export function bynKvar(s: State, k: string, i: number) {
-  if (k === 'silver') return 1;
+  if (arPengar(k)) return 1;
   if (isTool(k)) { const g = gruppOf(k), n = iGruppen(s, g).length - i; return n < 1 ? DELA.saknar : n < villGrupp(s, g) || byFria(s, g).length - i < saknarGrupp(s, g) ? 1 : DELA.over; }
   if (arLevande(k)) { const n = levAntal(s, k) - i, m = levMal(s, k); return n < m.behover - 2e-6 ? DELA.saknar : n < m.buf ? 1 : DELA.over; } // djuren i byn räknas (steg 15.1.143)
   const b = behovMed(k);
@@ -981,7 +991,7 @@ export function bynKvar(s: State, k: string, i: number) {
   return har - d < behover ? DELA.saknar : hb - d < buf ? 1 : DELA.over;
 }
 export function bynBehov(s: State, k: string) {
-  if (k === 'silver') return 1;
+  if (arPengar(k)) return 1;
   // det byns projekt saknar (steg 10.5.17, projekt.ts): från grundvärdet upp till DELA.saknar efter projektets brist
   const ps = s.projektSaknar?.[k];
   if (ps && ps.n >= 1) return Math.max(bynBehovUtan(s, k), 1 + (DELA.saknar - 1) * ps.b);
@@ -1031,7 +1041,7 @@ function bynOver(s: State, utom: readonly string[]): Vara[] {
       const r = rest.get(b) ?? (() => { const { har, buf } = bynBuffert(s, b); return har - buf; })();
       n = Math.min(n, helt(r / perOf(b, k)));
       rest.set(b, r - Math.max(0, n) * perOf(b, k));
-    } else if (k !== 'silver') n = Math.min(n, helt(amountOf(s, k) - behalla(s, k))); // över bufferten; utan buffert också det sista, som då är värt mest (bynKvar, steg 12.1.188)
+    } else if (!arPengar(k)) n = Math.min(n, helt(amountOf(s, k) - behalla(s, k))); // över bufferten; utan buffert också det sista, som då är värt mest (bynKvar, steg 12.1.188)
     if (n >= 1) ut.push({ k, n });
   }
   return ut;
@@ -1124,16 +1134,23 @@ function lurad(s: State, X: Part, L: Part) {
   log(s, `${p.name} märkte att ${L.namn} hade lurat ${honom(p)} i ett byte.`, 'rel', [p.id, ...(L.p ? [L.p.id] : [])]);
   return true;
 }
-// växeln: G ger tillbaka så mycket silver som M betalat för mycket (for, för G), i hela silver. Betalar M med silver blir det
-// mindre silver i stället
-function vaxelSilver(G: Part, M: Part, for_: number, betal: Vara[]) {
-  const per = grundvarde('silver') * G.varde('silver');
-  if (for_ < per || M.varde('silver') <= 0) return 0; // den som fått för mycket betalt ger växel i hela silver (steg 7.2.13)
-  let n = Math.floor(for_ / per + 1e-9);
-  const b = betal.find(w => w.k === 'silver');
-  if (b) { const m = Math.min(n, b.n - 1); b.n -= m; n -= m; if (n <= 0) return 0; }
-  const har = G.over([]).find(w => w.k === 'silver')?.n ?? 0;
-  return Math.min(n, Math.floor(har));
+// växeln: G ger tillbaka så mycket pengar (fältet pengar i SAKER: silvret) som M betalat för mycket (for, för G), i hela
+// saker. Betalar M med pengarna blir det mindre av dem i stället
+let pengarMinne: { n: number; k: string[] } | undefined;
+const pengarSlag = () => pengarMinne?.n === SAK_LIST.length ? pengarMinne.k : (pengarMinne = { n: SAK_LIST.length, k: SAK_LIST.filter(k => arPengar(k)) }).k;
+function vaxelAv(G: Part, M: Part, for_: number, betal: Vara[]): Vara[] {
+  const ut: Vara[] = [];
+  for (const k of pengarSlag()) {
+    const per = grundvarde(k) * G.varde(k);
+    if (for_ < per || M.varde(k) <= 0) continue; // den som fått för mycket betalt ger växel i hela silver (steg 7.2.13)
+    let n = Math.floor(for_ / per + 1e-9);
+    const b = betal.find(w => w.k === k);
+    if (b) { const m = Math.min(n, b.n - 1); b.n -= m; n -= m; if (n <= 0) continue; }
+    const har = G.over([]).find(w => w.k === k)?.n ?? 0;
+    n = Math.min(n, Math.floor(har));
+    if (n > 0) { ut.push({ k, n }); for_ -= n * per; }
+  }
+  return ut;
 }
 // samma byte för alla parter (steg 4.4.1.1): M byter till sig vill av G. Bybor, byn och handlaren (handel.ts) går hit
 export function bytaMed(s: State, M: Part, G: Part, vill: Vara[], v: Villkor): number {
@@ -1156,7 +1173,7 @@ export function bytaMed(s: State, M: Part, G: Part, vill: Vara[], v: Villkor): n
   if (v.delad ? far * del <= kost : far * del < (1 - DELA.ojamn) * kost && !desperat && !nara(M, G)) return 0;
   // silvret jämnar ut skillnaden (steg 4.4.1.3): betalade M mer än det G gav (man betalar med hela saker), ger G tillbaka
   // silver, om G har silver att ge (handlaren och byn; bybor byter inte silver än)
-  const vaxel = vaxelSilver(G, M, fick - ger * del, betal);
+  const vaxel = vaxelAv(G, M, fick - ger * del, betal);
   if (v.delad && del === 1) { // M betalar hälften av sin vinst till G, med det som är värt mest för G
     let extra = (far - kost) * andelAv(M, G); // hälften när båda är lika skickliga i Handel (steg 4.4.1.4)
     for (const w of varor) {
@@ -1170,7 +1187,7 @@ export function bytaMed(s: State, M: Part, G: Part, vill: Vara[], v: Villkor): n
   }
   if (vill.reduce((x, w) => x + w.n * vardeOf(w), 0) * del < DELA.byteMinst) return 0;
   const fatt = vill.map(w => ({ ...w, n: w.t ? 1 : helt(w.n * del) })).filter(w => w.n > 0);
-  if (vaxel > 0) fatt.push({ k: 'silver', n: vaxel });
+  fatt.push(...vaxel);
   if (!fatt.length || !betal.length) return 0; // ett byte är något mot något: blev ena sidan noll hela saker blir det inget byte
   return genomfor(s, M, G, fatt, betal, v.typ, desperat, !!v.delad, lura(s, M, G, betal, varor, ger * del, fatt));
 }
@@ -1178,7 +1195,7 @@ export function bytaMed(s: State, M: Part, G: Part, vill: Vara[], v: Villkor): n
 export function betalVaror(M: Part, G: Part, utom: readonly string[]) {
   // in = den första som M ger; kostar de följande M mer (byn, steg 12.1.188) räknar inN det som går åt
   return M.over(utom).map(w => ({ ...w, ut: vardeAv(w, G, true), in: Math.max(1e-9, gerVarde(w, M, 1)), ...M.kvar && !w.t ? { inN: (n: number) => gerVarde(w, M, n) } : {} }))
-    .filter(w => w.ut > 1e-9).sort((a, b) => +(b.k === 'silver') - +(a.k === 'silver') || b.ut / b.in - a.ut / a.in || +!!a.t - +!!b.t); // silvret först, sedan varorna (steg 15.1.29)
+    .filter(w => w.ut > 1e-9).sort((a, b) => +arPengar(b.k) - +arPengar(a.k) || b.ut / b.in - a.ut / a.in || +!!a.t - +!!b.t); // silvret först, sedan varorna (steg 15.1.29)
 }
 // det M betalar för att G ska få mal (för G), i hela saker: man betalar hellre lite för mycket (steg 2.10.7). fick = värt för G, kost = värt för M
 // Kan G bara bära en viss vikt (handlaren, steg 4.4.1.3) räknas vikten först (steg 12.1.148): frigjord är vikten av det G ger

@@ -39,7 +39,7 @@ import { clamp, pick, rnd } from './slump';
 import { type Fonster, iIstiden, ageIndex, hourOf, lightLevel } from './tid';
 import { morkFartVid } from './ljus';
 import { grundvarde, VARDE } from './varde';
-import { SAKER, isFood, isTool, viktOf } from './saker';
+import { SAKER, arPengar, isFood, isTool, viktOf } from './saker';
 import { GORS, canMake } from './redskap';
 import { amountOf } from './lager';
 import { arMaterial, villHaAv } from './forradsmal';
@@ -161,7 +161,7 @@ const handelsSlag = () => prisSlagen ??= HANDELSVAROR.flatMap(slagAv).filter(k =
 export function prisIPrat(s: State, p: Person, g: Person, extra: string[] = []) {
   const hem = g.gast?.klan, kl = klanerOf(s);
   if (hem === undefined || !kl.length || p.gast) return;
-  const slag = [...new Set([...handelsSlag(), ...extra.filter(k => k !== 'silver' && grundvarde(k) > 0)])];
+  const slag = [...new Set([...handelsSlag(), ...extra.filter(k => !arPengar(k) && grundvarde(k) > 0)])];
   const sl = pick(s, slag, 'handel'), annan = kl.length > 1 && rnd(s, 'handel', p) < MINNE.prisGranne;
   const k = annan ? pick(s, kl.filter(x => x.id !== hem), 'handel') : klanById(s, hem);
   const gr = rnd(s, 'handel', p) < MINNE.prisGrupp ? gruppAvKrok(sl) : undefined; // ibland hela gruppen: "maten är dyr hos oss" (steg 11.6.4)
@@ -704,7 +704,7 @@ const barAndel = (h: Handlare, k: string) => Math.min(1, kgOf(h.varor.filter(w =
 // hen ger bort. Silvret är värt sitt grundvärde. tro = kunden som räknar med det hen tror om klanens pris (trorPris, steg
 // 10.5.16); handlaren själv svarar efter det verkliga
 function handlarVardering(s: State, h: Handlare, k: string, ger: boolean, tro?: Person) {
-  if (k === 'silver') return 1;
+  if (arPengar(k)) return 1;
   const kl = klanAv(s, h), pris = tro && kl ? trorPris(tro, kl.rad, k) : klanPris(s, kl, k); // klanens pris (steg 10.5.14), både för det hen säljer och det hen köper
   if (ger) return (1 + HANDEL.vinst) * pris;
   if (ledigt(h) < viktOf(k)) return 0; // ryggsäcken är full
@@ -761,7 +761,7 @@ vidByte.push((s, m, g, fatt, betal, minne) => {
   if (k) klanHandelse(s.varld, k, 'handel');
   // den som handlade lär sig klanens pris på det som byttes (steg 10.5.15), före prisets ändring: det var det priset som gällde
   const kund = kop ? g : m, kp = kund.p ?? (h.affar?.vem !== undefined ? byId(s, h.affar.vem) : undefined);
-  if (k?.rad !== undefined && kp) for (const w of [...fatt, ...betal]) if (w.k !== 'silver' && grundvarde(w.k) > 0) larPris(s, kp, k.rad, w.k, 1);
+  if (k?.rad !== undefined && kp) for (const w of [...fatt, ...betal]) if (!arPengar(w.k) && grundvarde(w.k) > 0) larPris(s, kp, k.rad, w.k, 1);
   if (kp) horOmGast(s, kp, hp(s, h), 1); // och var handlaren bor (steg 11.4.2)
   // det handlaren köpte blir billigare hos klanen och det hen sålde dyrare (steg 10.5.14)
   if (k) for (const [v, upp] of [[kop ? fatt : betal, -1], [kop ? betal : fatt, 1]] as const) for (const w of v) prisAndras(s, k, w.k, (w.t ? 1 : w.n) * vardeOf(w), upp);
@@ -792,7 +792,7 @@ vidLura.push((s, L, X, markt) => {
 // handlaren som kunden p tror att hen är (steg 10.5.16): samma part, med värderingen efter p:s tro om klanens priser
 const trodd = (s: State, h: Handlare, p: Person | undefined): Part => { const H_ = handlarPart(s, h); return p ? { ...H_, varde: k => handlarVarde(s, h, k, p), kvar: k => handlarGer(s, h, k, p) } : H_; };
 // bybon som part med handlaren: hen betalar också med sitt silver, och silvret är värt sitt grundvärde
-const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p, true), varde: k => k === 'silver' ? 1 : behovAv(s, p, k) });
+const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p, true), varde: k => arPengar(k) ? 1 : behovAv(s, p, k) });
 // det p har nytta av av det handlaren har, det hen saknar först
 // en karta (steg 11.7.5) är värd det den visar som köparen inte känner, som en andel av en full karta med bara kända platser
 const kartNytta = (w: Vara, M: Part) => w.skrift?.platser ? (vardeAv(w, M, true) - grundvarde('blad')) / (SKRIFT.kartMax * VARDE.kartKand) : 0;
@@ -988,7 +988,7 @@ function slut(s: State, h: Handlare, a: Affar, p: Person | undefined) {
   const bytt = a.byt !== undefined;
   // de blev inte överens: kunden har ändå hört handlarens priser på slagen i affären (ett byte lär ut dem i vidByte, steg 10.5.16)
   const kl = klanAv(s, h);
-  if (p && kl?.rad !== undefined && !bytt) for (const k of new Set((a.forsok ?? []).flatMap(f => [...f.vill, ...f.bud].map(w => w.k)))) if (k !== 'silver' && grundvarde(k) > 0) larPris(s, p, kl.rad, k, 1);
+  if (p && kl?.rad !== undefined && !bytt) for (const k of new Set((a.forsok ?? []).flatMap(f => [...f.vill, ...f.bud].map(w => w.k)))) if (!arPengar(k) && grundvarde(k) > 0) larPris(s, p, kl.rad, k, 1);
   if (a.byn) {
     if (bytt) count(s, 'handelByten');
     // byns andra affär (steg 10.5.17): efter köpet säljer den som handlar för byn det byn kan avvara
@@ -1078,6 +1078,6 @@ export function handlaKlar(s: State, p: Person, t: Task) {
 // priserna i ett byte med handlaren (steg 4.5.4.17): det hen tar för sina varor och det hen ger för det en bybo säljer, som på filten
 BYTESPRIS.push((s, fran, till, k) => {
   const h = s.handlare;
-  if (!h || (fran.id !== h.id && till.id !== h.id) || k === 'silver') return;
+  if (!h || (fran.id !== h.id && till.id !== h.id) || arPengar(k)) return;
   return grundvarde(k) * (fran.id === h.id ? handlarGer(s, h, k) : handlarVarde(s, h, k));
 });
