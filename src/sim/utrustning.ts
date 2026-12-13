@@ -38,7 +38,7 @@
 import { rundMal } from './rundmal';
 import { rovarFlockar } from './rovare';
 import { HOUR, Person, State, Task } from './typer';
-import { KLAD_SLAG, SAKER, viktOf } from './saker';
+import { KLAD_SLAG, SAKER, gruppOf, viktOf } from './saker';
 import { heldBy, iKroken, Ting, allaTing, redskapSlitet, tingOf } from './agande';
 import { kvEffekt, kvHaller } from './kvalitet';
 import { ACTS } from './handlingar';
@@ -187,13 +187,24 @@ function medRygg(pl: HandPlats[], ri: number, b: Record<string, number>): Fordel
   }
   return undefined;
 }
-// ryggsäcken i stället för korgen (steg 7.1.3): den som har en ryggsäck på sig och arbetar utan korg i ett arbete där korgen
-// hjälper plockar rakt ner i ryggsäcken och får det korgen ger (korgens rad i handlingen, handlingar.ts)
-export function ryggKorg(s: State, p: Person, tk?: Task) {
-  const rad = tk && tk.tool !== 'korg' ? ACTS[tk.act].redskap?.korg : undefined, t = rad && ryggsack(s, p);
-  return t ? { t, rad: rad! } : undefined;
+// plagget p har på sig som ersätter redskapsgruppen g (fältet ersatter i PLAGG, klader.ts): ryggsäcken ersätter korgen
+// (steg 7.1.3 och 16.3.150)
+export const ersattAv = (s: State, p: Person, g: string) => allaTing(s).find(t => t.bar === p.id && SAKER[t.k]?.klad?.ersatter === g);
+// plagget i stället för redskapet (steg 7.1.3): den som har ett plagg på sig som ersätter ett redskap och arbetar utan det
+// redskapet i ett arbete där det hjälper (ryggsäcken och korgen) får det redskapet ger (redskapets rad i handlingen,
+// handlingar.ts). Av gruppen räknas den första raden, den bästa, som i valet (toolGroups i redskap.ts)
+export function ersattRedskap(s: State, p: Person, tk?: Task) {
+  const rader = tk && ACTS[tk.act].redskap;
+  if (!rader) return undefined;
+  for (const k in rader) {
+    const g = gruppOf(k);
+    if (tk.tool && gruppOf(tk.tool) === g) continue;
+    const t = ersattAv(s, p, g);
+    if (t) return { t, rad: rader[k]! };
+  }
+  return undefined;
 }
-// ryggsäcken slits som korgen, för det som samlas i den (y), och läggs bort när den är utsliten
+// plagget slits som redskapet det ersätter (ryggsäcken som korgen), för det som samlas i den (y), och läggs bort när den är utsliten
 export function slitRygg(s: State, t: Ting, y: number, haller: number) {
   t.c -= y / haller / kvHaller(t) / (KLADMATERIAL[kladAv(t.k)?.mat ?? 'kaninskinn']?.hallbar ?? 1); // lädret håller längre (steg 13.2.3)
   if (t.c > 1e-9) return;

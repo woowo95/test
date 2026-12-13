@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148 och 16.3.149).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149 och 16.3.150).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4183,5 +4183,50 @@ SCENARIER.byggsak = {
         [`byggaren plockar röllekan (${ute > 0 ? 'ja' : 'nej'}) och golvet läggs av den (${b.b >= 1 ? `klart efter ${h2} timmar` : `${Math.round(b.b * 100)} %`}, ${b.mat} rölleka i golvet)`, ute > 0 && b.b >= 1 && b.mat >= 2],
       ] as [string, boolean][];
     } finally { delete M.provgolv; }
+  },
+};
+
+// steg 16.3.150: ryggsäcken ersätter korgen genom fältet ersatter i PLAGG, som ersattAv frågar. En ny väska med fältet
+// (en sak med klad.ersatter, som kladSaker gör den ur PLAGG) ersätter korgen utan någon annan ändring: den som bär den tar
+// ingen korg, valet räknar med det korgen ger, och samlandet ger det korgen ger
+const ERSATT_BRA = { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 };
+SCENARIER.ersatter = {
+  text: 'Steg 16.3.150: ryggsäcken ersätter korgen genom ett fält i PLAGG (ersatter) och funktionen ersattAv, som valet av redskap (withTools, redskapFor, toolGain) och samlandet (ersattRedskap) frågar. En ny väska med fältet och ingen annan ändring ersätter korgen: den som bär väskan tar ingen korg ur förrådet, valet räknar med det korgen ger fast byn saknar korgar, och den som samlar med väskan och utan korg får det korgen ger. Utan fältet gör väskan inget av det',
+  kor: () => {
+    const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>;
+    const reg = SIM.PLAGG.ryggsack.ersatter === 'korg' && SIM.SAK_LIST.filter(k => k.startsWith('ryggsack_')).every(k => S[k]!.klad?.ersatter === 'korg') && SIM.SAK_LIST.filter(k => S[k]!.klad?.ersatter).every(k => k.startsWith('ryggsack_'));
+    S.provvaska = { ...S.axelrem_kaninskinn!, namn: 'Väska', grupp: 'provvaska', klad: { plats: 'hoft', varme: 0, dygn: 10, ersatter: 'korg' } };
+    const vaska = S.provvaska!.klad!;
+    try {
+      const s = SIM.createState(2, START); tandEld(s); klockan(s, 9);
+      const v = vuxna(s), p = v[0]!, fara = SIM.dangers(s);
+      for (const t of SIM.tingOf(s)) if (t.bar === p.id && S[t.k]?.klad?.ersatter) t.bar = undefined;
+      SIM.addTool(s, 'provvaska', p).bar = p.id;
+      for (const q of living(s)) { const { korg: _k, ...ov } = q.tek ?? {}; q.tek = ov; } // ingen kan fläta en korg, så redskapet finns bara som korgarna i förrådet
+      for (const t of SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) === 'korg')) s.ting = SIM.tingOf(s).filter(x => x !== t);
+      const korgGer = SIM.redskapGer('samla', 'korg');
+      // valet utan korgar i byn: med fältet räknas det korgen ger, utan fältet inget
+      const med = { ger: SIM.toolGain(s, p, 'samla', fara), for: SIM.redskapFor(s, p, 'samla', fara).tool };
+      delete vaska.ersatter;
+      const utan = { ger: SIM.toolGain(s, p, 'samla', fara), for: SIM.redskapFor(s, p, 'samla', fara).tool };
+      vaska.ersatter = 'korg';
+      // korgar i förrådet: den som samlar med väskan tar ingen, utan fältet tar hen en
+      SIM.newTing(s, 'korg', 1, SIM.BYN); SIM.newTing(s, 'korg', 1, SIM.BYN);
+      setMat(s, { bar: 0 });
+      const valen = () => { const r: SIM.Task[] = []; for (let i = 0; i < 40; i++) { Object.assign(p, ERSATT_BRA, { task: undefined }); SIM.chooseTask(s, p); if (p.task?.act === 'samla') r.push(p.task); p.task = undefined; } return r; };
+      const vMed = valen(); delete vaska.ersatter; const vUtan = valen(); vaska.ersatter = 'korg';
+      // verkan: arbetet räknar med det redskap plagget ersätter (ersattRedskap, som arbetets takt i steg.ts frågar), och inte
+      // när korgen redan är i handen
+      const tk = { act: 'samla', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task;
+      const vMedT = SIM.ersattRedskap(s, p, tk), vKorg = SIM.ersattRedskap(s, p, { ...tk, tool: 'korg' });
+      delete vaska.ersatter; const vUtanT = SIM.ersattRedskap(s, p, tk);
+      vaska.ersatter = 'korg';
+      return [
+        ['ryggsäckens rad i PLAGG ersätter korgen, och bara den', reg],
+        [`utan korgar i byn räknar valet med det korgen ger med väskan (${med.ger.toFixed(2)}, ${med.for ?? '–'}) men inte utan fältet (${utan.ger.toFixed(2)}, ${utan.for ?? '–'})`, Math.abs(med.ger - korgGer) < 1e-9 && med.for === 'korg' && utan.ger === 1 && utan.for === undefined],
+        [`den som bär väskan tar ingen korg ur förrådet (${vMed.filter(t => t.tool === 'korg').length} av ${vMed.length} samlanden), utan fältet tar hen en (${vUtan.filter(t => t.tool === 'korg').length} av ${vUtan.length})`, vMed.length > 0 && vMed.every(t => t.tool !== 'korg') && vUtan.length > 0 && vUtan.every(t => t.tool === 'korg')],
+        [`den som samlar med väskan och utan korg får det korgen ger (${vMedT?.rad.ger ?? 1} gånger, ${vMedT?.t.k ?? '–'}), men inte med korgen i handen (${vKorg ? 'ja' : 'nej'}) eller utan fältet (${vUtanT ? 'ja' : 'nej'})`, vMedT?.rad.ger === korgGer && vMedT.t.k === 'provvaska' && !vKorg && !vUtanT],
+      ] as [string, boolean][];
+    } finally { delete S.provvaska; }
   },
 };

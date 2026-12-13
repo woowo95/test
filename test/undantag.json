@@ -1,5 +1,5 @@
 {
-  "summa": 1072,
+  "summa": 1068,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -792,7 +792,6 @@
     },
     "src/sim/utrustning.ts": {
       "balte": 2,
-      "korg": 1,
       "huvud": 1,
       "mantel": 1,
       "prastdrakt": 2,
@@ -862,7 +861,6 @@
       "virke": 1,
       "rep": 1,
       "klyva": 3,
-      "korg": 3,
       "blad": 1,
       "bok": 1,
       "strid": 1

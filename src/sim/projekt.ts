@@ -20,7 +20,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, ersattAv, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -170,7 +170,7 @@ const redskap = (g: string): ProjektDef => {
       if (har < v) return clamp((v - har) / v, 0, 1);
       const tak = takAv(s, g); // taket gäller också det som ersätter ett sämre: det sämre finns kvar tills det slits ut
       if (har >= tak) return 0;
-      return PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + ersattAv(s, g) / v);
+      return PROJEKT_TAL.overBuffert * Math.min(1, (tak > v ? (tak - har) / (tak - v) : 0) + utbytbara(s, g) / v);
     },
     ko: { act: g as Act, get min() { return (RECEPT as Record<string, { min?: number } | undefined>)[g]?.min ?? 0; }, saknas: s => Math.max(0, Math.ceil(villAv(s, g) - harAv(s, g) - 1e-9)) },
     egen: (s, fam) => villAv(s, g) > 0 && !tingOf(s).some(t => t.agare !== undefined && GORS[g].includes(t.k) && fam.some(q => q.id === t.agare)) ? 1 : 0, // ingen i familjen äger ett

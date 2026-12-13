@@ -80,7 +80,7 @@ import { anstByn, vaktAntalKrok } from './dagsarbete';
 import { beredRedskap, faltById, faltGroda, faltPerTimme, skordAndel, faltNu, mogenKvar, faltTillUppgift, faltTillVarde, vildBrist, vildFronPlats, froBrist } from './odling';
 import { type Tur, areaOf, bestKnown, flintArea, pickSpot, prospectFor } from './minne';
 import { eldPlats, getMap } from './karta';
-import { bordPlats, kladFor, kladPlatser, plaggPoang, rustaVal, ryggsack, ryms } from './utrustning';
+import { bordPlats, ersattAv, kladFor, kladPlatser, plaggPoang, rustaVal, ryms } from './utrustning';
 import { KLADER } from './klader';
 import { taFordon, valjFordon } from './fordon';
 // p orkar bära en av saken k (virket lyfts med båda händerna, steg 10.2.89)
@@ -1697,7 +1697,7 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
   const rader = v.sok ? undefined : ACTS[v.act].redskap; // den som letar efter stenar eller flinta letar (steg 13.10.25)
   if (rader) for (const [g, ks] of Object.entries(toolGroups(v.act))) {
     if (!rader[ks[0]].tar) continue; // yxan väljs med arbetet (axeTask)
-    if (g === 'korg' && ryggsack(s, p)) continue; // den som har en ryggsäck på sig tar ingen korg (steg 7.1.3)
+    if (ersattAv(s, p, g)) continue; // den som har ett plagg på sig som ersätter redskapet tar inget: med ryggsäcken ingen korg (steg 7.1.3, 16.3.150)
     if (!ammoFinns(s, p, ks[0])) continue; // bågen utan pilar och slungan utan stenar (steg 15.1.133)
     const k = freeOfKinds(s, p, ks);
     if (k) { v.tool = k; v.why = v.why.replace(/\.$/, '') + '. ' + rader[k].tar; return; }
@@ -1710,7 +1710,7 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
 // redskapet p tar till arbetet act, som toolGain väljer det, och hur säkert hen får det (andel); händerna när inget finns
 export function redskapFor(s: State, p: Person, act: Act, fara: Faror): { tool?: string; andel: number } {
   for (const [g, ks] of Object.entries(toolGroups(act))) {
-    if (g === 'korg' && ryggsack(s, p)) return { tool: ks[0], andel: 1 };
+    if (ersattAv(s, p, g)) return { tool: ks[0], andel: 1 }; // plagget som ersätter redskapet (steg 16.3.150)
     if (!ammoFinns(s, p, ks[0])) continue;
     if (freeOfKinds(s, p, ks)) return { tool: ks[0], andel: 1 };
     if (GORS[g] && PROJEKT[g].kan(s, p, fara)) return { tool: ks[0], andel: 1 };
@@ -1719,7 +1719,7 @@ export function redskapFor(s: State, p: Person, act: Act, fara: Faror): { tool?:
 }
 export function toolGain(s: State, p: Person, act: Act, fara: Faror) {
   for (const [g, ks] of Object.entries(toolGroups(act))) {
-    if (g === 'korg' && ryggsack(s, p)) return redskapGer(act, ks[0]); // ryggsäcken ger det korgen ger (steg 7.1.3)
+    if (ersattAv(s, p, g)) return redskapGer(act, ks[0]); // plagget ger det redskapet det ersätter ger: ryggsäcken det korgen ger (steg 7.1.3, 16.3.150)
     const ger = redskapGer(act, ks[0]); // fiskeredskapen ur napp och fäste (v548a)
     if (!ammoFinns(s, p, ks[0])) continue; // bågen utan pilar och slungan utan stenar (steg 15.1.133)
     if (freeOfKinds(s, p, ks)) return ger;
