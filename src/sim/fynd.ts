@@ -318,7 +318,7 @@ barKrok.saUt = (s, g) => {
 export type FyndId = keyof typeof DEF;
 export const FYND: Record<FyndId, FyndDef> = DEF;
 // fynden som ligger samlade på en enda ruta (vildboet): samlaren väger dem efter vad rutan ger per timme (steg 12.1.263)
-export const RUTFYND = (Object.keys(FYND) as FyndId[]).filter(j => FYND[j].ruta);
+export const SAMLADE_FYND = (Object.keys(FYND) as FyndId[]).filter(j => FYND[j].ruta);
 export const FYND_IDS = Object.keys(FYND) as FyndId[];
 export const UTTAG_IDS = FYND_IDS.filter(k => FYND[k].uttag);
 // en handling kan ta ur flera lager: den som samlar tar både bär och rötter. Tabellerna byggs ur fälten samlas och utanRikedom
@@ -339,6 +339,8 @@ function lagerTabell() {
   return lagerMinne = { n: FYND_IDS.length, ur, pa };
 }
 export const lagren = (k: Lager) => lagerTabell().ur[k];
+// tabellerna byggs om efter en ändring i fälten samlas och utanRikedom under körningen (ett scenario som lägger en sak på rundan)
+export const lagrenOm = () => { lagerMinne = undefined; };
 // fynden som ligger på rutan som saker för den som samlar k (sakerPaRutan i steg.ts): de i lagren och de utanför rikedomen
 export const lagrenPa = (k: Lager) => lagerTabell().pa[k];
 const summa = (k: Lager, fn: (j: FyndId) => number) => { let v = 0; for (const j of lagren(k)) v += fn(j); return v; };

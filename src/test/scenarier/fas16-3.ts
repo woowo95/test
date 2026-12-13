@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150 och 16.3.151).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151 och 16.3.152).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4252,6 +4252,68 @@ SCENARIER.startrad = {
       [`den skickliga ställer fram ett talgljus fortare än nybörjaren (${f(ljus)} minuter)`, ljus[0] < ljus[1]],
       [`dörren tar sin tid efter skickligheten som förut (${f(dorr)} minuter)`, dorr[0] < dorr[1]],
       [`att dricka har ingen färdighet och tar lika lång tid för båda (${f(dricka)} minuter)`, dricka[0] > 0 && Math.abs(dricka[0] - dricka[1]) < 1e-9],
+    ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.152: det som plockas på rundan går genom sakens rad i RUTFYND (steg.ts, fältet plock med antal och räknare),
+// i stället för en egen gren per sak. En ny sak på rundan (röllekan, som får fältet samlas i FYND så att den ligger på rutan för
+// den som samlar) och en rad i RUTFYND, och ingen annan ändring: samlaren plockar den och den räknas med radens räknare.
+// Utan raderna ligger röllekan inte på rundan och räknas inte
+SCENARIER.plockrad = {
+  text: 'Steg 16.3.152: det som plockas på rundan går genom en rad i RUTFYND (fältet plock med antal och räknare), i stället för en egen gren per sak; flintan, svampen och honungen har var sin krok i raden. Varje sak som ligger på rundan har en rad. En ny sak på rundan, röllekan med fältet samlas i FYND och en rad i RUTFYND med räknaren plockat_rolleka, och ingen annan ändring: samlaren som går till röllekan plockar den (den kommer i bördan som det plockade) och plocken räknas, och röllekan räknas inte som bär. Utan raderna plockas ingen rölleka och inget räknas',
+  kor: () => {
+    const F = SIM.FYND as unknown as Record<string, { samlas?: string }>, R = SIM.RUTFYND;
+    const paRundan = [...SIM.lagrenPa('samla'), 'sten', 'flinta'];
+    const reg = paRundan.every(k => !!R[k]?.plock);
+    const prov = (ny: boolean) => {
+      if (ny) { F.rolleka.samlas = 'samla'; R.rolleka = { plock: { raknare: 'plockat_rolleka', gjort: 'samlat' } }; SIM.lagrenOm(); }
+      try {
+        const s = SIM.createState(2, START); // (röllekan växer inom tolv rutor från byn)
+        s.kal = SIM.nyKalender(s.now, 1); klockan(s, 9); tandEld(s); setFood(s, 400); SIM.setAmount(s, 'ved', 150);
+        const p = vuxna(s)[0]!, c = SIM.bynsMitt(s);
+        // rutan med mest rölleka nära byn
+        let mal = { x: c.x, y: c.y }, rik = 0;
+        for (let y = Math.floor(c.y) - 15; y <= c.y + 15; y++) for (let x = Math.floor(c.x) - 15; x <= c.x + 15; x++) {
+          if (!SIM.inMap(x, y) || SIM.blocked(s, x, y)) continue;
+          const r = SIM.richness(s, 'rolleka', x + 0.5, y + 0.5); if (r > rik) { rik = r; mal = { x: x + 0.5, y: y + 0.5 }; }
+        }
+        for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * HOUR, carry: 0, why: '' } as SIM.Task;
+        // de första plocken på en ruta där bara röllekan ligger (sakerPaMarken): de ger rölleka och inget bär, och räknas inte som bär
+        let ensam: { x: number; y: number } | undefined;
+        for (let y = Math.floor(c.y) - 15; y <= c.y + 15 && !ensam; y++) for (let x = Math.floor(c.x) - 15; x <= c.x + 15 && !ensam; x++) {
+          if (!SIM.inMap(x, y) || SIM.blocked(s, x, y)) continue;
+          const pa = SIM.sakerPaMarken(s, 'samla', x, y);
+          if (pa.some(q => q.k === 'rolleka' && q.n > 0) && pa.every(q => q.k === 'rolleka' || q.n === 0)) ensam = { x, y };
+        }
+        let forsta: { carry: number; rolleka: number; bar: number; raknat: number } | undefined;
+        if (ensam) {
+          const b = SIM.cloneState(s), q = vuxna(b)[0]!;
+          for (const o of living(b)) if (o !== q) o.task = { act: 'sova', phase: 'do', tx: o.x, ty: o.y, until: b.now + 60 * HOUR, carry: 0, why: '' } as SIM.Task;
+          Object.assign(q, { x: ensam.x + 0.5, y: ensam.y + 0.5, hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
+          const tk = q.task = { act: 'samla', phase: 'do', tx: ensam.x + 0.5, ty: ensam.y + 0.5, until: b.now + HOUR, carry: 0, dark: false, why: 'Samlar' } as SIM.Task;
+          const bar1 = b.stat?.samlat_bar ?? 0, n1 = b.stat?.plockat_rolleka ?? 0;
+          for (let i = 0; i < 6 && q.task === tk && (b.stat?.plockat_rolleka ?? 0) === n1; i++) SIM.step(b, 10);
+          forsta = { carry: tk.carry, rolleka: tk.items?.rolleka ?? 0, bar: (b.stat?.samlat_bar ?? 0) - bar1, raknat: (b.stat?.plockat_rolleka ?? 0) - n1 };
+        }
+        for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * HOUR, carry: 0, why: '' } as SIM.Task;
+        let plockad = 0, iBordan = 0;
+        for (let h = 0; h < 4; h++) kor(s, 1, () => {
+          const tk = p.task;
+          if (tk?.act !== 'samla') { SIM.avbryt(s, p); Object.assign(p, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 }); p.task = { act: 'samla', phase: 'go', tx: mal.x, ty: mal.y, until: s.now + 3 * HOUR, carry: 0, dark: false, why: 'Samlar' } as SIM.Task; return; }
+          if (tk.plockat?.includes('rolleka')) plockad++;
+          iBordan = Math.max(iBordan, tk.items?.rolleka ?? 0);
+        });
+        return { rik, n: s.stat?.plockat_rolleka ?? 0, plockad, iBordan, ensam: !!ensam, forsta };
+      } finally { if (ny) { delete F.rolleka.samlas; delete R.rolleka; SIM.lagrenOm(); } }
+    };
+    const med = prov(true), utan = prov(false);
+    return [
+      [`varje sak som ligger på rundan (${paRundan.join(', ')}) har en rad i RUTFYND`, reg],
+      [`med raderna plockar samlaren röllekan (${med.plockad > 0 ? 'ja' : 'nej'}, högst ${med.iBordan.toFixed(0)} i bördan, rutan har ${med.rik.toFixed(2)})`, med.plockad > 0 && med.iBordan >= 1],
+      [`och plocken räknas med radens räknare (${med.n} plock av rölleka)`, med.n >= 1],
+      [`röllekan räknas inte som bär: de första plocken på en ruta med bara rölleka (${med.ensam ? 'finns' : 'saknas'}) ger ${med.forsta?.rolleka.toFixed(0) ?? '–'} rölleka och ${med.forsta?.carry ?? '–'} bär i bördan, räknas som ${med.forsta?.raknat ?? '–'} plock av rölleka och ${med.forsta?.bar ?? '–'} av bär`, !!med.forsta && med.forsta.raknat >= 1 && med.forsta.rolleka >= med.forsta.raknat && med.forsta.carry === 0 && med.forsta.bar === 0],
+      [`utan raderna plockas ingen rölleka på rundan (${utan.plockad > 0 ? 'jo' : 'nej'}) och inget räknas (${utan.n})`, utan.plockad === 0 && utan.n === 0],
     ] as [string, boolean][];
   },
 };

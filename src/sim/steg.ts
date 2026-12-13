@@ -1365,20 +1365,11 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
     else { tk.carry += got.ved / SKOG.virkeVed; if (med) bar('grenar', got.grenar); laggPaRutan(s, 'grenar', got.kvar, got.x, got.y); if (got.done) tk.until = s.now; }
     return true;
   },
-  samla: (s, p, tk, { rd, dtSec, bar, slag: plockSlag }) => {
-    { // på rundan (steg 9.2.55): det som plockades, en hel sak. Allt samlande går på rundan, så slaget är alltid satt ('' medan plocket pågår)
-      if (plockSlag === 'rotter') { bar('rotter', rd?.rotter ?? 1, true); count(s, 'samlat_rotter', 1); gjort(s, p, 'samlat', 1); }
-      else if (plockSlag === 'sten') bar('sten', 1, true);
-      else if (plockSlag === 'flinta') { // flintan vid stenarna eller i sanden: bara här hittas flinta, och då står det i loggen (steg 12.1.55)
-        const ff = flintFactor(s, tk.tx, tk.ty), slut = amountOf(s, 'flinta') === 0; count(s, ff > ELD.flintaStenar ? 'flintaSten' : 'flintaAnnan'); bar('flinta', 1, true); // slut: byn hade ingen flinta (steg 15.1.117)
-        if (ff > ELD.flintaStenar) observe(s, p, 'flinta', tk.tx, tk.ty);
-        loggBer(s, 'l_flinta', p.id, { namn: p.name, plats: ff > ELD.flintaStenar ? 'vid stenarna' : ff > ELD.flintaSand ? 'i sanden vid stranden' : '', slut }, 'world', [p.id]);
-        if (ff <= ELD.flintaSand) tecken(s, p, 'fynd', 'flintan där ingen trodde att den fanns'); // fyndet på den märkliga platsen (steg 8.5.18)
-      }
-      else if (plockSlag === 'kantarell' || plockSlag === 'spindling') { const f = svampPlock(s, p, plockSlag); for (const k in f) bar(k, f[k], true); }
-      else if (plockSlag === 'honung') { const g = BIN.vildTim * dtSec / HOUR_S; takeFrom(s, 'honung', Math.floor(tk.tx) + 0.5, Math.floor(tk.ty) + 0.5, g); bar('honung', g, true); binStick(s, p, dtSec, BIN.vildStick * fyndAt(s, 'honung', Math.floor(tk.ty) * W + Math.floor(tk.tx))); count(s, 'honungVild', g); if (g > 0 && !s.stat?.vildboHittat && forstaGang(s, 'vildboHittat')) log(s, `${p.name} hittade ett bo med vildbin och tog honung ur det.`, 'world', [p.id]); } // vildboet (steg 10.10.15)
-      else if (plockSlag) { tk.carry += 1; count(s, 'samlat_bar', 1); gjort(s, p, 'samlat', 1); }
-    }
+  samla: (s, p, tk, b) => {
+    const { dtSec, bar } = b;
+    // på rundan (steg 9.2.55): det som plockades, en hel sak, går genom sakens rad i RUTFYND (steg 16.3.152). Allt samlande går
+    // på rundan, så slaget är alltid satt ('' medan plocket pågår)
+    if (b.slag) rundPlock(s, p, tk, b, b.slag);
     // på rundan hittar man det andra (hö, kvistar, ägg, frön) under hela tiden ute, också gången sedan förra plocket (tk.letat)
     const pa = dtSec + (tk.letat ?? 0);
     tk.letat = undefined;
@@ -1415,6 +1406,44 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
     return true;
   },
 };
+// det som plockas på rundan (steg 16.3.152, Värmekartor i fliken Världen): en rad per sak som ligger på rutan (sakerPaRutan),
+// med fältet plock. antal är hur många ett plock ger (1 utan fältet; redskapet i handen kan ge fler), raknare byns statistik
+// för varje plock och gjort det personen gjort. Det arbetet ger (ger i ACTS: bären för den som samlar) går i bördan som det
+// arbetet bär, allt annat bredvid. En sak med krok gör det kroken säger i stället: flintan, svampen och honungen. En sak utan
+// rad plockas som en sak i bördan och räknas inte
+export interface Rutfynd { plock: { antal?: (rd: Arbetsbit['rd']) => number; raknare?: string; gjort?: string; krok?: (s: State, p: Person, tk: Task, b: Arbetsbit) => void } }
+// flintan vid stenarna eller i sanden: bara här hittas flinta, och då står det i loggen (steg 12.1.55)
+const flintKrok = (s: State, p: Person, tk: Task, { bar }: Arbetsbit) => {
+  const ff = flintFactor(s, tk.tx, tk.ty), slut = amountOf(s, 'flinta') === 0; count(s, ff > ELD.flintaStenar ? 'flintaSten' : 'flintaAnnan'); bar('flinta', 1, true); // slut: byn hade ingen flinta (steg 15.1.117)
+  if (ff > ELD.flintaStenar) observe(s, p, 'flinta', tk.tx, tk.ty);
+  loggBer(s, 'l_flinta', p.id, { namn: p.name, plats: ff > ELD.flintaStenar ? 'vid stenarna' : ff > ELD.flintaSand ? 'i sanden vid stranden' : '', slut }, 'world', [p.id]);
+  if (ff <= ELD.flintaSand) tecken(s, p, 'fynd', 'flintan där ingen trodde att den fanns'); // fyndet på den märkliga platsen (steg 8.5.18)
+};
+// svampen: kantarellen är mat, och den giftiga spindlingen låter den stå som känner igen den (svampPlock i fynd.ts)
+const svampKrok = (s: State, p: Person, _tk: Task, { bar, slag }: Arbetsbit) => { const f = svampPlock(s, p, slag as 'kantarell' | 'spindling'); for (const k in f) bar(k, f[k], true); };
+// vildboet (steg 10.10.15): honungen tas i takt, BIN.vildTim kakor i timmen, och bina sticker
+const honungKrok = (s: State, p: Person, tk: Task, { dtSec, bar }: Arbetsbit) => {
+  const g = BIN.vildTim * dtSec / HOUR_S; takeFrom(s, 'honung', Math.floor(tk.tx) + 0.5, Math.floor(tk.ty) + 0.5, g); bar('honung', g, true); binStick(s, p, dtSec, BIN.vildStick * fyndAt(s, 'honung', Math.floor(tk.ty) * W + Math.floor(tk.tx))); count(s, 'honungVild', g);
+  if (g > 0 && !s.stat?.vildboHittat && forstaGang(s, 'vildboHittat')) log(s, `${p.name} hittade ett bo med vildbin och tog honung ur det.`, 'world', [p.id]);
+};
+export const RUTFYND: Record<string, Rutfynd> = {
+  bar: { plock: { raknare: 'samlat_bar', gjort: 'samlat' } },
+  rotter: { plock: { antal: rd => rd?.rotter ?? 1, raknare: 'samlat_rotter', gjort: 'samlat' } }, // benspaden gräver fram fler (steg 2.7.2)
+  sten: { plock: {} },
+  flinta: { plock: { krok: flintKrok } },
+  kantarell: { plock: { krok: svampKrok } },
+  spindling: { plock: { krok: svampKrok } },
+  honung: { plock: { krok: honungKrok } },
+};
+// ett plock av slaget k på rundan, efter sakens rad i RUTFYND
+function rundPlock(s: State, p: Person, tk: Task, b: Arbetsbit, k: string) {
+  const r = RUTFYND[k]?.plock ?? {};
+  if (r.krok) { r.krok(s, p, tk, b); return; }
+  const n = r.antal?.(b.rd) ?? 1;
+  if (k === carryKind(tk.act)) tk.carry += n; else b.bar(k, n, true);
+  if (r.raknare) count(s, r.raknare, 1);
+  if (r.gjort) gjort(s, p, r.gjort, 1);
+}
 // hur mycket arbetet ger i sekunden just nu, och platsens värde (del) när platsen har ett förråd
 // utan yxa samlas grenar på marken (ved, takt 2); med yxa huggs trä ur en fälld stam (hugga, takt 1,5). Båda har arbetet ved
 // som bas (handlingar.ts). På den tid det tar att hugga en ved samlas alltså 1,33 grenar, värda 0,53 ved som bränsle (GREN)
@@ -1547,7 +1576,7 @@ export const sakerPaMarken = (s: State, slag: 'samla' | 'grenar', x: number, y: 
 export const sakerPa = (s: State, tk: Task, x: number, y: number) => sakerPaRutan(s, tk, x, y).reduce((a, q) => a + q.n, 0);
 // ett plock (steg 9.2.55): en sak tas från rutan, den som det finns mest av. Svarar med slaget, eller undefined om rutan är tom
 function plockaEn(s: State, tk: Task, x: number, y: number): string | undefined {
-  const fore = sakerPaRutan(s, tk, x, y).filter(q => q.k !== 'honung').sort((a, b) => b.n - a.n)[0]; // honungen tas i takt (vildboet i rundaRuta)
+  const fore = sakerPaRutan(s, tk, x, y).filter(q => !FYND[q.k as FyndId]?.ruta).sort((a, b) => b.n - a.n)[0]; // det som ligger samlat på en ruta (honungen i vildboet) tas i takt (rundaRuta)
   if (!fore || fore.n <= 0) return undefined;
   const res = ACTS[tk.act].resurs, i = y * W + x;
   if (res && !tk.sok) {
@@ -1647,12 +1676,13 @@ function rundaRutaIn(s: State, p: Person, tk: Task, left: number, a: number, lea
   }
   const x = Math.floor(tk.tx), y = Math.floor(tk.ty), full = fullBorda(s, p, tk);
   if (tk.sok) { const k = letarNu(s, tk); if (!k) { tk.until = s.now; return 1e-3; } if (k !== tk.sok) tk.why = `${letaSkal(s, k)} ${letaVid(s, k)}`; tk.sok = k; } // byn har nog; ett nytt mål ger ett nytt skäl (steg 16.1.95)
-  // vildboet (steg 10.10.15): intill ett bo tas honungen i takt, BIN.vildTim kakor i timmen, tills det inte finns någon kaka kvar där
-  if (!full && (sakerPaRutan(s, tk, x, y).find(q => q.k === 'honung')?.n ?? 0) > 0) {
+  // vildboet (steg 10.10.15): det som ligger samlat på en ruta (fältet ruta i FYND: honungen) tas i takt, tills inget finns kvar där
+  const iTakt = full ? undefined : sakerPaRutan(s, tk, x, y).find(q => q.n > 0 && FYND[q.k as FyndId]?.ruta);
+  if (iTakt) {
     tk.plock = undefined; rundaTid = 'plock';
     const used = Math.max(1e-3, Math.min(left, slut, BIT));
     s.now = now + used * SEC;
-    workStep(s, p, tk, used, a, learn, { n: 0, slag: 'honung' });
+    workStep(s, p, tk, used, a, learn, { n: 0, slag: iTakt.k });
     return used;
   }
   // plocka (steg 9.2.55): stå still och plocka rutan tom, en hel sak per RUNDA.plock sekunder

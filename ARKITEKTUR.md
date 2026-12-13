@@ -16,7 +16,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | Fil | Vad den gör |
 |---|---|
 | `typer.ts` | Alla typer (State, Person, Task) och konstanterna för tid (`SEC`, `MIN`, `HOUR`, `DAY`) och kartans storlek. |
-| `steg.ts` | Motorn: `step()`, slagen, registret `TAKTER` (hur ofta varje system räknas), `taskStep`, `START` (fylls här, frågas av `startWork` i `paborjat.ts`), `MEDAN`, `KLAR`, `UTFALL`, `LAMNA` och sparningens delar (`serializeParts`, `joinParts`, `cloneState`). |
+| `steg.ts` | Motorn: `step()`, slagen, registret `TAKTER` (hur ofta varje system räknas), `taskStep`, `START` (fylls här, frågas av `startWork` i `paborjat.ts`), `MEDAN`, `KLAR`, `UTFALL`, `RUTFYND` (det som plockas på rundan), `LAMNA` och sparningens delar (`serializeParts`, `joinParts`, `cloneState`). |
 | `val.ts` | Vad en person väljer att göra: `ARBETEN` (nivåerna), `bestWork`, `FRITID`, natten. |
 | `handlingar.ts` | Registret `ACTS` över allt en person kan göra. |
 | `saker.ts` | Registret `SAKER` över allt byn kan äga. |

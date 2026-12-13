@@ -44,7 +44,7 @@ import { kopval, type Kopval } from './kopbuffert';
 import { matKvot, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
 import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
-import { type FyndId, Kind, RUTFYND, flintSpot, richness, richnessFor } from './fynd';
+import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richness, richnessFor } from './fynd';
 import { coldOf, forVarm, nederbord, snoPaMarken, temperature, vaderNu } from './vader';
 // barnen leker i snön när den ligger, som de vuxna har snöbollskrig (steg 4.3.1.3, sport.ts)
 //
@@ -428,7 +428,7 @@ function platsFor(s: State, act: Act, p: Person): { x: number; y: number } {
   }
   // fynden som ligger samlade på en enda ruta (vildboet, steg 12.1.263) syns på håll: samlaren väger varje sådan ruta inom en
   // halv dags gång, så som de slumpade rutorna
-  if (d.resurs === 'samla') for (const j of RUTFYND) {
+  if (d.resurs === 'samla') for (const j of SAMLADE_FYND) {
     const rik = richnessFor(s, [j]);
     for (let y = Math.max(0, Math.floor(mid.y - PLATS.dagY)); y <= Math.min(H - 1, Math.floor(mid.y + PLATS.dagY)); y++) for (let x = Math.max(0, Math.floor(mid.x - PLATS.dagX)); x <= Math.min(W - 1, Math.floor(mid.x + PLATS.dagX)); x++) {
       if (!(rik(0, y * W + x) > 0) || bitAt(s, x, y)) continue;

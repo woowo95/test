@@ -1,5 +1,5 @@
 {
-  "summa": 1057,
+  "summa": 1049,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -693,12 +693,7 @@
       "samtal": 1,
       "nat": 1,
       "abborre": 1,
-      "rotter": 1,
-      "sten": 4,
-      "flinta": 1,
-      "kantarell": 1,
-      "spindling": 1,
-      "honung": 3,
+      "sten": 3,
       "samla": 2,
       "jakt": 1
     },
