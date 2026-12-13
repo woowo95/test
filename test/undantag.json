@@ -1,5 +1,5 @@
 {
-  "summa": 1110,
+  "summa": 1108,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -500,8 +500,7 @@
       "ull": 1
     },
     "src/sim/motgang.ts": {
-      "stor": 1,
-      "torka": 2
+      "stor": 1
     },
     "src/sim/odling.ts": {
       "falt": 3

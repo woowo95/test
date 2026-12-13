@@ -3911,3 +3911,41 @@ SCENARIER.dragrad = {
     } finally { delete T.jak; }
   },
 };
+
+SCENARIER.motgangslut = {
+  text: 'Steg 16.3.144: när en motgång tar slut läser slutet krönikans mall, barnens upplevelse och tecknet ur motgångens rad i MOTGANGAR (fälten kronika, holdBarn och slutTecken). En ny motgång med fälten och ingen annan ändring får sin krönika, sitt tecken och föräldrarnas upplevelse när den tar slut; samma motgång utan fälten får bara raden om att den tog slut',
+  kor: () => {
+    const M = SIM.MOTGANGAR as unknown as Record<string, SIM.MotgangDef | undefined>;
+    const bas: SIM.MotgangDef = { namn: 'Skyfall', om: 'ett skyfall', tecken: '🌧️', ikon: 'm_oversvamning', tider: [0, 1, 2, 3], chans: 1, text: 'Det regnar som aldrig förr.', anar: 'Ser att molnen tornar upp sig', borjar: 'Ett skyfall har kommit. Regnet öser ner.', slutar: 'Skyfallet är över.' };
+    const ch = SIM.UPPLEVELSER.holdBarn.chans, U = SIM.UPPLEVELSER as unknown as Record<string, unknown>;
+    U.skyfall = { ...SIM.UPPLEVELSER.torka, text: 'Var med om ett skyfall' }; // barnens upplevelse när motgången börjar (allaBarn), som varje motgång har
+    // en by där skyfallet börjar och tar slut: en mor med ett barn som formas, och hur slutet syns
+    const prova = (def: SIM.MotgangDef) => {
+      M.skyfall = def;
+      const s = SIM.createState(3, START); s.founded -= 20 * SIM.DAY;
+      let k = SIM.kalender(s, s.now);
+      for (let i = 0; i < 12 && SIM.motgangNu(s, k.slut + HOUR)?.id !== ('skyfall' as SIM.MotgangId); i++) k = SIM.kalender(s, k.slut + HOUR);
+      k = SIM.kalender(s, k.slut + HOUR);
+      s.now = k.start + HOUR;
+      const mor = nyInvanare(s, 'k', 30), barn = nyInvanare(s, 'm', 2); barn.mother = mor.id; // barnet formas ännu när motgången tagit slut, en tidsålder (sju år) senare
+      SIM.stepMotgang(s);
+      const borjade = s.motgang?.pagar?.k === ('skyfall' as SIM.MotgangId);
+      const n0 = s.hist?.kronika.length ?? 0, tk0 = { ...s.stat };
+      s.now = k.slut + HOUR; SIM.stepMotgang(s);
+      const nya = (s.hist?.kronika ?? []).slice(n0), tecknen = Object.keys(s.stat ?? {}).filter(x => x.startsWith('tecken_') && (s.stat![x] ?? 0) > ((tk0 as Record<string, number>)[x] ?? 0));
+      return { borjade, slut: s.motgang?.pagar?.k !== ('skyfall' as SIM.MotgangId) || s.motgang.pagar.t !== k.start, slag: nya.map(r => r[2] ?? ''), text: nya.map(r => r[1]).join(' '), tecknen, hold: mor.upp?.find(u => u.k === 'holdBarn')?.om };
+    };
+    try {
+      SIM.UPPLEVELSER.holdBarn.chans = 1; // så att modern säkert minns det
+      const med = prova({ ...bas, kronika: 'k_tornado', holdBarn: 'skyfallet', slutTecken: 'flodSlut' });
+      const utan = prova({ ...bas });
+      return [
+        [`skyfallet kom och tog slut (${med.borjade}, ${med.slut}; utan fälten ${utan.borjade}, ${utan.slut})`, med.borjade && med.slut && utan.borjade && utan.slut],
+        [`slutet står i krönikan ur motgångens mall (${med.slag.join(', ') || 'ingen rad'}: ${med.text})`, med.slag.includes('k_tornado')],
+        [`de som var med får motgångens tecken (${med.tecknen.join(', ') || 'inget'})`, med.tecknen.includes('tecken_flodSlut')],
+        [`modern höll sitt barn vid liv genom skyfallet (${med.hold ?? 'ingen upplevelse'})`, med.hold === 'skyfallet'],
+        [`utan fälten: bara raden om att den tog slut (${utan.slag.join(', ') || 'ingen rad'}: ${utan.text}), inget tecken (${utan.tecknen.join(', ') || 'inget'}) och ingen upplevelse (${utan.hold ?? 'ingen'})`, !utan.slag.includes('k_tornado') && utan.slag.includes('motgang') && /Skyfall tog slut/.test(utan.text) && !utan.tecknen.length && utan.hold === undefined],
+      ] as [string, boolean][];
+    } finally { delete M.skyfall; delete U.skyfall; SIM.UPPLEVELSER.holdBarn.chans = ch; }
+  },
+};

@@ -1,7 +1,7 @@
 import { stor, tal } from './ord';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, count, isParent, livet, living, log, stat } from './folk';
-import { delade, kronikaBer } from './berattelser';
+import { delade, kronikaBer, type MallId } from './berattelser';
 import { kronika } from './historik';
 import { clamp, hash3, rnd } from './slump';
 import { kalender } from './tid';
@@ -63,8 +63,11 @@ export const MOTGANG = balans('motgang', {
 // namn och tecken: i gränssnittet (ikon = pixelsymbolen i ikoner.ts), tider: tidsåldrarna den kan komma i
 // (0 istid, 1 vår, 2 sommar, 3 höst), chans: att den kommer en sådan tidsålder, varsel: att de äldsta anar den,
 // text: vad som händer (när musen är över symbolen), anar: vad den som anar den tänker, borjar och slutar: händelseloggen,
-// tid: när den pågår i tidsåldern som börjar vid start, om den inte pågår hela tidsåldern (tornadon)
-interface MotgangDef { namn: string; om: string; tecken: string; ikon: string; tider: number[]; chans: number; varsel?: true; text: string; anar: string; borjar: string; slutar: string; tid?: (s: State, start: number) => { fran: number; till: number }; borjarNu?: (s: State, start: number) => string }
+// tid: när den pågår i tidsåldern som börjar vid start, om den inte pågår hela tidsåldern (tornadon).
+// När den tar slut (steg 16.3.144): kronika = krönikans mall för slutet (utan den en rad om att den tog slut), holdBarn =
+// den bestämda formen i barnens upplevelse 'Höll sina barn vid liv genom {om}' (utan den ingen sådan upplevelse) och
+// slutTecken = tecknet i TECKEN för dem som var med om den (det oförklarliga, steg 4.1.2.1; utan det inget tecken)
+export interface MotgangDef { namn: string; om: string; tecken: string; ikon: string; tider: number[]; chans: number; varsel?: true; text: string; anar: string; borjar: string; slutar: string; tid?: (s: State, start: number) => { fran: number; till: number }; borjarNu?: (s: State, start: number) => string; kronika?: MallId; holdBarn?: string; slutTecken?: TeckenTyp }
 export const MOTGANGAR = {
   hardVinter: {
     namn: 'Hård vinter', om: 'en hård vinter', tecken: '🥶', ikon: 'm_hardVinter', tider: [0], chans: 0.2, varsel: true,
@@ -72,6 +75,7 @@ export const MOTGANGAR = {
     anar: 'Känner i lederna att vintern blir hård',
     borjar: 'En hård vinter har kommit. Kylan biter hårdare än någon minns.',
     slutar: 'Den hårda vintern är över.',
+    holdBarn: 'den hårda vintern', slutTecken: 'vinterSlut',
   },
   torka: {
     namn: 'Torka', om: 'en torka', tecken: '🏜️', ikon: 'm_torka', tider: [2], chans: 0.15, varsel: true,
@@ -79,6 +83,7 @@ export const MOTGANGAR = {
     anar: 'Ser på himlen och växterna att sommaren blir torr',
     borjar: 'En torka har kommit. Himlen är klar dag efter dag och marken spricker.',
     slutar: 'Torkan är över. Regnet kommer tillbaka.',
+    holdBarn: 'torkan', slutTecken: 'torkaSlut',
   },
   oversvamning: {
     namn: 'Översvämning', om: 'en översvämning', tecken: '🌊', ikon: 'm_oversvamning', tider: [1, 3], chans: 0.1,
@@ -86,6 +91,7 @@ export const MOTGANGAR = {
     anar: 'Ser på sjön att vattnet kommer att stiga',
     borjar: 'Det har regnat länge och sjön är full till brädden.',
     slutar: 'Tiden med högvatten är över.',
+    kronika: 'k_flod', slutTecken: 'flodSlut',
   },
   tornado: {
     namn: 'Tornado', om: 'en tornado', tecken: '🌪️', ikon: 'm_tornado', tider: [2, 3], chans: 0.05,
@@ -93,13 +99,13 @@ export const MOTGANGAR = {
     anar: 'Känner att luften är tung och att något kommer',
     borjar: 'En tornado kommer. Himlen är svart och det dånar.',
     slutar: 'Tornadon har dragit förbi.',
+    kronika: 'k_tornado',
     tid: (s: State, start: number) => tornadoTid(s, start),
     borjarNu: (s: State, start: number) => tornadoStorlek(s, start) === 'stor' ? 'En stor tornado kommer. Himlen är svart och det dånar.' : 'En tornado kommer. Himlen är svart och det dånar.', // steg 6.4.15
   },
 } satisfies Record<string, MotgangDef>;
 export type MotgangId = keyof typeof MOTGANGAR;
 const DEF: Record<MotgangId, MotgangDef> = MOTGANGAR;
-const IDS = Object.keys(DEF) as MotgangId[];
 
 // ett tal mellan 0 och 1 ur byns frö och tidsålderns början (som vädret, hash3 i slump.ts)
 const hash = hash3;
@@ -111,7 +117,7 @@ export function motgangVid(s: State, start: number, ai: number): MotgangId | und
   if (start < s.founded + MOTGANG.forstaDygn * DAY) return;
   const u = hash(s.seed, timNr(start), 3801);
   let acc = 0;
-  for (const k of IDS) {
+  for (const k of Object.keys(DEF) as MotgangId[]) {
     const d = DEF[k];
     if (!d.tider.includes(ai)) continue;
     acc += d.chans;
@@ -188,7 +194,6 @@ export const varslade = (s: State, start: number) => living(s).filter(p => p.var
 // ---------- varje timme (steg.ts) ----------
 // en förälder vars barn alla levde genom svälten (steg 4.1.1.2): hen har barn som fortfarande formas och inget av hens barn dog
 // sedan motgången började (t)
-const SLUT_TECKEN: Partial<Record<string, TeckenTyp>> = { hardVinter: 'vinterSlut', torka: 'torkaSlut', oversvamning: 'flodSlut' };
 function holdBarn(s: State, t: number, om: string) {
   for (const p of living(s)) {
     if (!living(s).some(q => isParent(p, q) && formas(s, q))) continue;
@@ -215,12 +220,11 @@ export function stepMotgang(s: State) {
   if (m.pagar && m.pagar.t !== nu?.start) {
     const dog = deadCount(s) - m.pagar.dog, d = DEF[m.pagar.k];
     log(s, `${d.slutar}${dog ? ` ${stor(tal(dog))} dog under den.` : ' Alla klarade sig.'}`, 'world');
-    const km = m.pagar.k === 'tornado' ? 'k_tornado' : m.pagar.k === 'oversvamning' ? 'k_flod' : undefined; // tornadon och översvämningen har sina mallar (steg 12.1.135)
-    if (km) kronikaBer(s, km, m.pagar.t, { doda: dog ? ` ${stor(tal(dog))} dog.` : '' });
+    if (d.kronika) kronikaBer(s, d.kronika, m.pagar.t, { doda: dog ? ` ${stor(tal(dog))} dog.` : '' }); // motgångens mall (steg 12.1.135 och 16.3.144)
     else kronika(s, `${d.namn} tog slut${dog ? `. ${stor(tal(dog))} dog under den` : ' och alla klarade sig'}.`, 'motgang');
     for (const p of living(s)) if (p.born < m.pagar.t) livet(s, p, 'mg:' + m.pagar.k); // de som klarade den (steg 3.9.8)
-    if (m.pagar.k === 'hardVinter' || m.pagar.k === 'torka') holdBarn(s, m.pagar.t, m.pagar.k === 'torka' ? 'torkan' : 'den hårda vintern');
-    const tk = SLUT_TECKEN[m.pagar.k]; // det oförklarliga (steg 4.1.2.1): motgången tog slut
+    if (d.holdBarn) holdBarn(s, m.pagar.t, d.holdBarn);
+    const tk = d.slutTecken; // det oförklarliga (steg 4.1.2.1): motgången tog slut
     if (tk) for (const p of living(s)) if (p.born < m.pagar.t) tecken(s, p, tk);
     delete m.pagar;
   }
