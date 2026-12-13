@@ -3657,3 +3657,47 @@ SCENARIER.tanddon = {
     ];
   },
 };
+
+// steg 16.3.139: ett misslyckat försök att tända gör inte nästa lättare; försöket övar hantverket som andra handlingar
+SCENARIER.tandovning = {
+  env: { BALANS: 'eld.flintSprack=0' },
+  text: 'Steg 16.3.139: ett misslyckat försök att tända gör inte nästa lättare. Med samma skicklighet lyckas det tionde försöket sedan elden brann lika ofta som det första (förut nästan dubbelt så ofta), och den väntade tiden för försöken är tiden för ett försök delad med chansen. Varje försök övar hantverket som andra handlingar: den som försöker tända många gånger blir skickligare, får större chans och kortare väntad tid, medan den som inte tänder står still',
+  kor: () => {
+    const { IGNITERS, ELD, tryLight, igniterOf, forsokTid, setAmount } = SIM;
+    const ny = () => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s, 6);
+      for (const k of ['torrgras', 'grenar', 'ved', 'flinta']) setAmount(s, k, 40000);
+      setAmount(s, 'naver', 0);
+      const v = vuxna(s), p = v[0]!, q = v[1]!; s.people = [p, q]; // bara de två, så att ingen annan tar hö och grenar
+      return { s, p, q };
+    };
+    // andelen lyckade försök när elden har misslyckats fore gånger sedan den brann, med samma skicklighet varje gång
+    const andel = (fore: number, N: number) => {
+      const { s, p } = ny(), sk = p.skill.hantverk, ig = igniterOf(s, p)!, c0 = ig.chance;
+      s.fire.lit = false; s.fire.tries = 0;
+      const c1 = ig.minutes * 60 / forsokTid(s, p, s.fire); // chansen för ett försök (forsokTid = försökets tid / chansen)
+      ig.chance = c0 * 0.3 / c1; // runt 0,3 så att skillnaden syns på några tusen försök
+      let ja = 0;
+      for (let i = 0; i < N; i++) { p.skill.hantverk = sk; s.fire.lit = false; s.fire.tries = fore; if (tryLight(s, p)) ja++; }
+      ig.chance = c0;
+      return ja / N;
+    };
+    const forsta = andel(0, 4000), tionde = andel(9, 4000), kvot = tionde / forsta;
+    // övningen: p försöker 400 gånger utan att lyckas, q gör inget
+    const { s, p, q } = ny(), ig = igniterOf(s, p)!, c0 = ig.chance;
+    s.fire.lit = false; s.fire.tries = 0;
+    const p0 = p.skill.hantverk, q0 = q.skill.hantverk, t0 = forsokTid(s, p, s.fire);
+    ig.chance = 0;
+    for (let i = 0; i < 400; i++) { s.fire.lit = false; tryLight(s, p); }
+    ig.chance = c0;
+    const t1 = forsokTid(s, p, s.fire), p1 = p.skill.hantverk, q1 = q.skill.hantverk;
+    const gammal = 'forsokLara' in (ELD as Record<string, unknown>);
+    return [
+      [`balanstalet för lärandet av försöken finns inte (ELD.forsokLara) och tänddonen är kvar (${IGNITERS.length})`, !gammal && IGNITERS.length > 0],
+      [`det tionde försöket lyckas lika ofta som det första för samma skicklighet (${forsta.toFixed(3)} och ${tionde.toFixed(3)}, kvoten ${kvot.toFixed(2)})`, forsta > 0.25 && forsta < 0.35 && kvot > 0.88 && kvot < 1.12],
+      [`den som försöker tända 400 gånger blir skickligare i hantverket (${p0.toFixed(2)} -> ${p1.toFixed(2)})`, p1 - p0 > 0.3],
+      [`den som inte tänder står still (${q0.toFixed(2)} -> ${q1.toFixed(2)})`, Math.abs(q1 - q0) < 1e-9],
+      [`skickligheten gör nästa tändning lättare för hen själv: väntad tid ${(t0 / 60).toFixed(1)} -> ${(t1 / 60).toFixed(1)} min`, t1 < t0],
+    ];
+  },
+};

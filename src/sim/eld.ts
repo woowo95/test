@@ -37,6 +37,7 @@ import { clamp, rnd } from './slump';
 import { BLOTVED, torrVed } from './blotved';
 import { ARSTID, ageIndex, iIstiden, isLight } from './tid';
 import { ACTS, type Act, SNABBARE } from './handlingar';
+import { ovaArbete } from './kunna';
 import { ELDARBETEN } from './eldarbeten';
 const ACT_NAMN = (a: Act) => ACTS[a].namn;
 import { DAY, Fire, FireLog, HEARTHS, HOUR, HOUR_S, IGNITERS, Person, SEC, State, T, Task, W, H } from './typer';
@@ -76,8 +77,7 @@ export const ELD = balans('eld', {
   tandTim: 3, // den som ska tända har tre timmar på sig
   arbeteMarg: 0.5, // arbetet vid elden lägger på ved först när bränslet är under så stor del av det arbetet behöver (ELDARBETEN)
   tandBas: 0.5, tandSkill: 20, tandInt: 40, // chansen att lyckas: tänddonets gånger (Bas + hantverket / Skill + intelligensen / Int) ...
-  tandKol: 1.5, // ... gånger Kol på en gammal kolhög, gånger tidsåldern, och gånger 1 plus (misslyckade försök - 1) / ForsokLara
-  forsokLara: 10, // efter så här många misslyckade försök sedan elden brann är chansen dubbelt så stor
+  tandKol: 1.5, // ... gånger Kol på en gammal kolhög och gånger tidsåldern; ett misslyckat försök gör inte nästa lättare (steg 16.3.139)
   naverChans: 1.5, // en näver i stället för höet gör chansen att lyckas så många gånger större (steg 6.3.3)
   flintSprack: 0.004, // chansen att det som slår eller slås mot (IGNITERS.slar) spricker vid ett misslyckat försök
   tandGlad: 0.15, tandGladDygn: 0.5, // glädjen över att tända elden och hur länge den varar (dygn)
@@ -366,10 +366,9 @@ function lightFire(s: State, p: Person, f: Fire, brand?: string) {
   if (f === s.fire && f.lightings === 1) { p.fame.push('Tände byns första eld'); allaBarn(s, 'uppfinning', 'tände sin första eld'); kronikaBer(s, 'k_forstaEld', p.id, { ...personFalt(p), forsok: tal(f.tries), forsokN: f.tries, ring: !!f.ring, antal: tal(living(s).length), antalN: living(s).length }); } // försöken, ringen och hur liten byn var (steg 15.1.115)
   f.tries = 0;
 }
-// Varje misslyckat försök sedan elden senast brann gör nästa lättare: man får kläm på det och tändmaterialet blir
-// varmt och torrt. Efter ELD.forsokLara försök är chansen dubbelt så stor, så att otur inte kan hålla elden släckt i dygn
-// chansen för ett försök med byns bästa tänddon, före lärandet av försöken. Eldandet är ingen egen färdighet (steg 3.10.8):
-// chansen räknas ur hantverket, och ingen övar av att tända eller fylla på
+// chansen för ett försök med byns bästa tänddon. Eldandet är ingen egen färdighet (steg 3.10.8): chansen räknas ur hantverket.
+// Ett misslyckat försök gör inte nästa lättare (steg 16.3.139): chansen är densamma vid varje försök för samma skicklighet, och
+// varje försök övar hantverket som andra handlingar (ovaArbete i kunna.ts), så att den som tänder ofta blir skickligare
 function tandChans(s: State, p: Person, f: Fire, naver: boolean) {
   return igniterOf(s, p)!.chance * (ELD.tandBas + p.skill.hantverk / ELD.tandSkill + stat(p, 'intelligens', s.now) / ELD.tandInt) * (iIstiden(ageIndex(s)) ? ARSTID.tandIstid : 1) * ((f.ash ?? 0) >= 1 ? ELD.tandKol : 1) * (blottBransle(s) ? BLOTVED.tand : 1) // en gammal kolhög tar lättare fyr
     * (naver ? ELD.naverChans : 1); // nävern tar lättare eld än höet
@@ -383,13 +382,12 @@ const brandBar = (s: State, p: Person | undefined, f: Fire) => (!!f.ring || (p ?
 const brandKallor = (s: State, f: Fire) => eldarOf(s).filter(e => e !== f && e.lit && !eldIVatten(s, e));
 // kan elden tändas, med tänddonet eller med en brand från en annan eld (eller p:s fackla)
 export const kanTanda = (s: State, p: Person | undefined, f: Fire) => canLight(s, p, f) || brandBar(s, p, f) && (!!p && facklaHos(s, p) || brandKallor(s, f).length > 0 && (p ? getable(s, p, 'grenar') : amountOf(s, 'grenar')) >= 1);
-// väntad tid (sekunder) för försöken med byns bästa tänddon: summan av chansen att inte ha lyckats före varje försök
+// väntad tid (sekunder) för försöken med byns bästa tänddon
 export function forsokTid(s: State, p: Person, f: Fire) {
   if (!canLight(s, p, f)) return Infinity;
   const naver = getable(s, p, 'naver') >= 1 || kanTalja(s) && getable(s, p, 'ved') >= 1, c0 = tandChans(s, p, f, naver);
-  let kvar = 1, n = 0;
-  for (let k = 0; k < 2000 && kvar > 1e-4; k++) { n += kvar; kvar *= 1 - Math.min(1, c0 * (1 + k / ELD.forsokLara)); }
-  return n * igniterOf(s, p)!.minutes * 60;
+  if (!(c0 > 0)) return Infinity;
+  return igniterOf(s, p)!.minutes * 60 / Math.min(1, c0); // lika stor chans vid varje försök: i snitt 1 / chansen försök
 }
 // hur p tänder f: med facklan, med en brand från elden kalla, med tänddonet ({}), eller inte alls (undefined)
 export function tandSatt(s: State, p: Person, f: Fire): { kalla?: Fire; fackla?: true } | undefined {
@@ -426,8 +424,8 @@ export function tryLight(s: State, p: Person, f = s.fire) {
   else takeMaterial(s, p, 'kol', 1, true); // lite kol kan ersätta grenarna
 
   f.tries++; f.tryTotal++; gjort(s, p, 'tandForsok');
-  const c = tandChans(s, p, f, naver) * (1 + (f.tries - 1) / ELD.forsokLara); // varje misslyckat försök sedan elden brann gör nästa lättare
-  const lyckas = rnd(s, 'eld', p) < c;
+  const lyckas = rnd(s, 'eld', p) < tandChans(s, p, f, naver); // samma chans vid varje försök (steg 16.3.139)
+  ovaArbete(s, p, 'tanda', ig.minutes); // försöket övar hantverket som andra handlingar
   if (ig.slits && wearTool(s, p, ig.id, 1 / ig.slits)) gickSonder(s, p, ig.id); // redskapet slits av varje försök (IGNITERS.slits: bågborren steg 10.6.13, eldstålet steg 12.2.12)
   if (lyckas) { gjort(s, p, 'tande'); lightFire(s, p, f); return true; }
   // det som slår eller slås mot (IGNITERS.slar: flintan, med eller utan stålet) kan spricka vid ett misslyckat försök (steg 16.3.138)
