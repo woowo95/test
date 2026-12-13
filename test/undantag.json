@@ -1,5 +1,5 @@
 {
-  "summa": 1076,
+  "summa": 1072,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -850,7 +850,7 @@
       "sprit": 1,
       "malta": 2,
       "mat": 5,
-      "ved": 7,
+      "ved": 4,
       "tanda": 1,
       "toa": 1,
       "vakt": 4,
@@ -859,7 +859,7 @@
       "jakt": 1,
       "falla": 1,
       "hylla": 1,
-      "virke": 2,
+      "virke": 1,
       "rep": 1,
       "klyva": 3,
       "korg": 3,

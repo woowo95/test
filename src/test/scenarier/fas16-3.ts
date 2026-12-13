@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147 och 16.3.148).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148 och 16.3.149).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4144,5 +4144,44 @@ SCENARIER.permal = {
       [`med perMal 2 går två till kroppen (högst ${tva.mest} på en gång, aldrig fler än två)`, tva.mest === 2],
       [`med perMal 2 bär två den döde till graven på en gång (${tva.barMest} på en gång, ${tva.barare} som bar) och hen begravs (${tva.begravd ? `efter ${tva.h} timmar` : 'nej'})`, tva.barMest === 2 && tva.begravd],
     ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.149: det bygget saknar väljs genom registren. Ett nytt byggmaterial (en rad i MATERIAL) av en sak som samlas
+// (röllekan, skaffa.act i SAKER) hämtas till bygget utan någon annan ändring, och skälet tar sakens namn
+const BYGGSAK_BRA = { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 };
+const byggsakVal = (s: SIM.State, p: SIM.Person) => { Object.assign(p, BYGGSAK_BRA, { task: undefined }); SIM.chooseTask(s, p); return p.task as SIM.Task | undefined; };
+SCENARIER.byggsak = {
+  text: 'Steg 16.3.149: det bygget hämtar väljs genom registret: en sak som görs vid en station i TILLVERKA görs där, annars hämtas den med arbetet som skaffar den, och texten tar sakens namn. Ett nytt golv i MATERIAL av rölleka (som samlas, och växer inom tolv rutor), och ingen annan ändring: bygget saknar röllekan, den som bygger går ut och plockar den med skälet "Bygget behöver rölleka", och när de andra sover blir golvet lagt av den röllekan hen plockade',
+  kor: () => {
+    const M = SIM.MATERIAL as Record<string, SIM.Material>;
+    M.provgolv = { namn: 'Röllekagolv', k: 'golv', item: 'rolleka', n: 2, tim: 5 / 60, slit: 0, farg: 0x88aa66 };
+    try {
+      const s = SIM.createState(2, START); // (röllekan växer inom tolv rutor från byn, så att den finns att hämta)
+      const h = medHus(s)!;
+      s.kal = SIM.nyKalender(s.now, 1); klockan(s, 9); tandEld(s);
+      SIM.setAmount(s, 'rolleka', 0); tandOchFlinta(s); SIM.setAmount(s, 'sten', 20); SIM.setAmount(s, 'ved', 150); setFood(s, 400);
+      const v = vuxna(s);
+      s.styre = { historia: [], oppna: [], sedan: s.now, titel: '', satt: 0, pabud: { bygg: 1 }, lagar: [], ledare: v[0]!.id } as unknown as SIM.State['styre']; // byn har påbud om bygget, så att det väljs
+      const st = SIM.stationRutor(s), g = SIM.gridOf(s), rum = g.rooms.find(r => r.hus === h.id && r.tiles.length)!;
+      const b = rum.tiles.filter(i => !st.at.has(i)).map(i => g.at.get(i)!).find(x => x?.k === 'golv')!;
+      Object.assign(b, { m: 'provgolv', b: 0, mat: 0, c: 1 }); SIM.touch(s);
+      const jobb = SIM.buildJob(s, v[0]!);
+      // valet: den som bygger plockar röllekan till bygget
+      const val: SIM.Task[] = [];
+      for (let i = 0; i < 40; i++) { const p = v[i % v.length]!, t = byggsakVal(s, p); if (t?.why?.startsWith('Bygget behöver')) val.push(t); p.task = undefined; }
+      const plock = val.filter(t => t.act === 'samla' && t.hamtar === 'rolleka');
+      // byn lever, och bara byggaren är vaken: röllekan plockas till bygget och golvet läggs
+      const p = v[0]!;
+      for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      SIM.setAmount(s, 'rolleka', 0);
+      let ute = 0, h2 = 0;
+      for (; h2 < 48 && b.b < 1; h2++) kor(s, 1, () => { if (p.task?.act === 'samla' && p.task.hamtar === 'rolleka') ute++; });
+      return [
+        [`bygget saknar röllekan (${jobb?.item}, ${jobb?.missing ? 'saknas' : 'finns'})`, jobb?.item === 'rolleka' && !!jobb.missing],
+        [`den som bygger går ut och plockar röllekan med skälet "${plock[0]?.why ?? val[0]?.why ?? '–'}" (${plock.length} av ${val.length} val för bygget)`, plock.length > 0 && plock.length === val.length && plock.every(t => /^Bygget behöver rölleka/.test(t.why ?? ''))],
+        [`byggaren plockar röllekan (${ute > 0 ? 'ja' : 'nej'}) och golvet läggs av den (${b.b >= 1 ? `klart efter ${h2} timmar` : `${Math.round(b.b * 100)} %`}, ${b.mat} rölleka i golvet)`, ute > 0 && b.b >= 1 && b.mat >= 2],
+      ] as [string, boolean][];
+    } finally { delete M.provgolv; }
   },
 };

@@ -1389,28 +1389,45 @@ function bygg(c: Ctx, job = dag(c).job!) {
     if (uy) { projektVal(c.v, uy, 'Bygget behöver virke och en yxa att klyva det med'); return true; }
     return false; // ingen yxa finns eller kan göras: bygget väntar, och p gör något annat som behövs (steg 13.8.12)
   }
-  // ett material som är ett eget projekt (byggstenen, steg 13.8.12): bygget hämtar det själv, och saknas något till det går man
-  // ett steg till (arv). Det som redan ligger i högarna vid berget körs hem (raden bara) i stället för att fler bryts
-  if (it && PROJEKT[it] && !TILLVERKA_LIST.some(k => TILLVERKA[k].ger === it)) {
+  if (!it) return false;
+  // det bygget saknar väljs genom registren (steg 16.3.149): en sak som görs vid en station i TILLVERKA (plankorna till trägolvet,
+  // steg 10.2.90) görs där, och saknas stationen görs den först och saknas något till den går man ett steg till (arv, steg 12.1.56);
+  // går det inte nu väntar bygget (förut föll det tillbaka på att samla grenar, och veden ur stammarna fyllde förrådet, steg 10.2.102)
+  const skal = `Bygget behöver ${sakNamn(it).toLowerCase()}`;
+  const pk = TILLVERKA_LIST.find(k => TILLVERKA[k].ger === it);
+  if (pk) {
+    const u = PROJEKT[pk] ? arv(c.s, c.p, pk, faror(c))?.u : undefined;
+    if (!u) return false;
+    projektVal(c.v, u, skal);
+    return true;
+  }
+  // annars genom arbetet som skaffar den. Ett material som är ett eget projekt (byggstenen och leran, steg 13.8.12): bygget hämtar
+  // det själv, och saknas något till det går man ett steg till (arv). Det som redan ligger i högarna vid berget körs hem (raden
+  // bara) i stället för att fler bryts
+  if (PROJEKT[it]) {
     const hog = (c.s.stackar ?? []).filter(q => q.k === it).reduce((a, q) => a + q.n, 0);
     if (hog >= job.need) return false;
     const u = arv(c.s, c.p, it, faror(c))?.u;
     if (!u) return false;
-    projektVal(c.v, u, `Bygget behöver ${sakNamn(it).toLowerCase()}`);
+    projektVal(c.v, u, skal);
     return true;
   }
-  // det som görs vid en station (plankorna till trägolvet, steg 10.2.90): det görs där, och går det inte nu väntar bygget
-  // (förut föll det tillbaka på att samla grenar, och veden ur stammarna fyllde förrådet, steg 10.2.102)
-  if (it && !arTand(it) && it !== 'ved' && it !== 'virke') {
-    const pk = Object.keys(TILLVERKA).find(k => TILLVERKA[k].ger === it);
-    // saknas stationen görs den först, och saknas något till den går man ett steg till (arv, steg 12.1.56)
-    const u = pk && PROJEKT[pk] ? arv(c.s, c.p, pk, faror(c))?.u : undefined;
-    if (!u) return false;
-    projektVal(c.v, u, `Bygget behöver ${sakNamn(it).toLowerCase()}`);
+  // det andra hämtas med arbetet i sakens rad i SAKER (skaffa.act, hamtas i projekt.ts), som det ett projekt saknar: hö och grenar
+  // samlas, ved huggs, en vild ört plockas
+  return hamtaSak(c, it, skal, ' till bygget', job);
+}
+// det som hämtas med arbetet som skaffar det (hamtas i projekt.ts), till ett projekt eller ett bygge: det sällsynta (flintan) letas
+// bara av dem som raden leta ger plats åt, och finns inget att hämta i närheten väntar det, och p går vidare på nivån
+function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
+  const hamta = hamtas(sak);
+  if (!hamta) return false;
+  if (hamta.leta) {
+    if (radFull(c.s, c.p, 'leta')) return false; // så många som raden leta ger plats åt, efter värdet (steg 13.8.6)
+    arbeta(c, 'samla', letaSkal(c.s, sak as LetaSak, till), { leta: sak as LetaSak });
     return true;
   }
-  if (arTand(it) && !tandStalle(c.s, c.p, [it])) return false; // inget att hämta: bygget väntar
-  arbeta(c, 'ved', `Bygget behöver ${arTand(it) ? sakNamn(it).toLowerCase() : it === 'ved' ? 'ved' : 'grenar'}`, { hamtar: it, job: it === 'ved' ? job : undefined });
+  if (rundMal({ act: 'samla', hamtar: sak }) && !malStalle(c.s, c.p, { act: 'samla', hamtar: sak })) return false; // inget att hämta i närheten
+  arbeta(c, hamta.act, skal, { hamtar: sak, job });
   return true;
 }
 // projektet (Förbättra, steg 6.1.17): det mest värda projekt byn eller p saknar (projekt.ts). Fattas ett material som går att
@@ -1419,16 +1436,9 @@ function projektArbete(c: Ctx) {
   const { s, p, v } = c, pr = bastaProjekt(s, p, faror(c));
   if (!forbNu(c)) return false; // kylan stoppar inte plaggen som värmer (steg 10.2.71)
   if (pr?.u) { projektVal(v, pr.u, PROJEKT[pr.k].skal ?? `Byn saknar ${PROJEKT[pr.k].namn.toLowerCase()}`); if (anstByn(p, 'byggen')) v.lon = 'byggen'; return true; }
-  const hamta = pr?.sak ? hamtas(pr.sak) : undefined;
-  if (!hamta) return false;
-  if (hamta.leta) {
-    if (radFull(s, p, 'leta')) return false; // så många som raden leta ger plats åt, efter projektets värde (steg 13.8.6)
-    arbeta(c, 'samla', letaSkal(c.s, 'flinta', ` till ${PROJEKT[pr!.k].namn.toLowerCase()}`), { leta: 'flinta' });
-    return true;
-  }
-  if (rundMal({ act: 'samla', hamtar: pr!.sak }) && !malStalle(s, p, { act: 'samla', hamtar: pr!.sak })) return false; // inget att hämta i närheten: projektet väntar
-  arbeta(c, hamta.act, `${PROJEKT[pr!.k].namn} behöver ${sakNamn(pr!.sak!).toLowerCase()}`, { hamtar: pr!.sak });
-  return true;
+  if (!pr?.sak) return false;
+  const namn = PROJEKT[pr.k].namn;
+  return hamtaSak(c, pr.sak, `${namn} behöver ${sakNamn(pr.sak).toLowerCase()}`, ` till ${namn.toLowerCase()}`);
 }
 
 // Sist på Förbättra (steg 6.2.15): förråden fylls mellan bufferten och taket i FORRADSMAL. Först det arbete p helst gör om dess
