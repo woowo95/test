@@ -1,5 +1,5 @@
 {
-  "summa": 1033,
+  "summa": 1031,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -98,8 +98,7 @@
       "jord": 1,
       "naringshus": 2,
       "virke": 1,
-      "plankor": 1,
-      "fangelse": 2
+      "plankor": 1
     },
     "src/sim/byggnad.ts": {
       "oppning": 3

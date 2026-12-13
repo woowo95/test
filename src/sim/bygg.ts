@@ -433,8 +433,10 @@ export const dorrOppningar = (s: State) => bitsOf(s).filter(b => {
   const h = husById(s, b.hus);
   return !!h?.klar && !fnOf(h).lager;
 });
-// öppningarna som saknar dörren k eller en bättre (en skinndörr ersätter aldrig en trädörr)
-export const utanDorr = (s: State, k: DorrSlag) => dorrOppningar(s).filter(b => dorrRang(b.dorr) < dorrRang(k)).sort((a, b) => +(husById(s, b.hus)?.fn === 'fangelse') - +(husById(s, a.hus)?.fn === 'fangelse')); // fängelset först (steg 11.12.1)
+// öppningarna som saknar dörren k eller en bättre (en skinndörr ersätter aldrig en trädörr), efter husets dörrvikt (fältet dorr
+// i BYGGNADER, steg 16.3.156): öppningarna i huset med högst vikt först
+const dorrVikt = (s: State, b: Bit) => { const h = husById(s, b.hus); return h ? fnOf(h).dorr ?? 0 : 0; };
+export const utanDorr = (s: State, k: DorrSlag) => dorrOppningar(s).filter(b => dorrRang(b.dorr) < dorrRang(k)).sort((a, b) => dorrVikt(s, b) - dorrVikt(s, a));
 // p kan hänga dörren: p kan tekniken, det finns fler öppningar utan den än de som redan hänger en, och p kan få tag i materialet
 // receptet till en dörr av sorten k som någon öppning saknar, när p kunde hänga den om materialet fanns (steg 6.2.19)
 export function receptDorr(s: State, p: Person, k: DorrSlag): Recept | undefined {

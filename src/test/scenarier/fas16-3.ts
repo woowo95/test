@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152 och 16.3.153).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 och 16.3.156).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4363,6 +4363,48 @@ SCENARIER.kopjamfor = {
       [`en timme för veden ger mer i byn med torv (${f(med.tim)} mot ${f(utan.tim)}, ${turer} turer torv)`, !!t && turer > 0 && med.tim > utan.tim],
       [`köpet av ved väger mindre i byn med torv (${f(med.kop?.faktor)} mot ${f(utan.kop?.faktor)} gånger en timme samlande)`, !!med.kop && !!utan.kop && med.kop.faktor < utan.kop.faktor],
       [`det som tas ur mjärden räknas som det en timme för maten ger (${f(mjarde)})`, (mjarde ?? 0) > 0],
+    ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.156: vilka hus som får dörr först avgörs av fältet dorr på husets rad i BYGGNADER (en vikt), i stället för en
+// sortering på namnet fängelse. En by med två färdiga hus där folk bor och inga dörrar: i det ena huset (en sovsal, vikt 0)
+// och det andra (fängelset, vikt 1) hänger den som kan trädörren en dörr. Den hamnar i fängelset. Får samlingshusets rad en
+// högre vikt och det första huset blir ett samlingshus, hamnar dörren där i stället, och utan vikter i den ordning öppningarna har
+SCENARIER.dorrvikt = {
+  text: 'Steg 16.3.156: vilka hus som får dörr först avgörs av en vikt på husets rad i BYGGNADER (fältet dorr) i stället för namnet fängelse. Två färdiga hus utan dörrar: den första trädörren hängs i fängelset (vikt 1) före sovsalen (ingen vikt); ges samlingshusets rad vikten 2 och den andra blir ett samlingshus hängs den där före fängelset; utan vikter i öppningarnas egen ordning',
+  kor: () => {
+    const B = SIM.BYGGNADER as Record<string, SIM.Byggnad>;
+    const bas = testBy(5, b => new Set(SIM.dorrOppningar(b).map(o => o.hus)).size >= 2);
+    const prov = (fn: (s: SIM.State, a: SIM.Hus, b: SIM.Hus) => void) => {
+      const s = SIM.cloneState(bas);
+      const opp = SIM.dorrOppningar(s), forsta = SIM.husById(s, opp[0]!.hus)!, andra = SIM.husById(s, opp.find(o => o.hus !== forsta.id)!.hus)!;
+      for (const b of SIM.bitsOf(s)) if (b.k === 'oppning') b.dorr = undefined;
+      for (const h of [forsta, andra]) h.fn = 'sovsal';
+      fn(s, forsta, andra); SIM.touch(s);
+      const p = vuxna(s)[0]!; Object.assign((p.tek ??= {}), { tradorr: 1 });
+      SIM.setAmount(s, 'plankor', 20);
+      SIM.finishDorr(s, p, { act: 'dorr', tool: 'tradorr' } as SIM.Task);
+      const i = (h: SIM.Hus) => SIM.bitsOf(s).filter(b => b.hus === h.id && b.k === 'oppning' && b.dorr).length;
+      return { forsta: i(forsta), andra: i(andra), namn: `${SIM.fnOf(forsta).namn} ${i(forsta)}, ${SIM.fnOf(andra).namn} ${i(andra)}` };
+    };
+    const fangelse = prov((_s, a) => { a.fn = 'fangelse'; });
+    const fangelseSist = prov((_s, _a, b) => { b.fn = 'fangelse'; });
+    const gammal = B.samling.dorr;
+    let samling: ReturnType<typeof prov>, utan: ReturnType<typeof prov>;
+    try {
+      B.samling.dorr = 2;
+      samling = prov((_s, a, b) => { a.fn = 'fangelse'; b.fn = 'samling'; });
+      B.samling.dorr = undefined;
+      const f = B.fangelse.dorr; B.fangelse.dorr = undefined;
+      try { utan = prov((_s, _a, b) => { b.fn = 'fangelse'; }); } finally { B.fangelse.dorr = f; }
+    } finally { B.samling.dorr = gammal; }
+    return [
+      [`fängelset har vikten ${B.fangelse.dorr} och sovsalen ingen`, (B.fangelse.dorr ?? 0) > (B.sovsal.dorr ?? 0)],
+      [`fängelset först i öppningarnas ordning: dörren hängs där (${fangelse.namn})`, fangelse.forsta === 1 && fangelse.andra === 0],
+      [`fängelset sist i öppningarnas ordning: dörren hängs ändå där (${fangelseSist.namn})`, fangelseSist.forsta === 0 && fangelseSist.andra === 1],
+      [`ett samlingshus med vikten 2 får dörren före fängelset (${samling.namn})`, samling.forsta === 0 && samling.andra === 1],
+      [`utan vikter hängs dörren i den första öppningen (${utan.namn})`, utan.forsta === 1 && utan.andra === 0],
     ] as [string, boolean][];
   },
 };

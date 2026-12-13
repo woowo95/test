@@ -104,6 +104,7 @@ export interface Byggnad {
   // rummen i ett nytt hus, i en rad (steg 16.3.6): funktion och golvrutor per rum, där want är den önskade platsen (onskadPlats).
   // Saknas: huset är ett rum med husets funktion
   rum?: (s: State, a: Akut, want: number) => { fn: string; rutor: number }[]; // fn = en rad här
+  dorr?: number; // dörrens vikt (steg 16.3.156): öppningarna i ett hus med högre vikt får dörr före de andra (utanDorr i bygg.ts). Saknas: 0
   rumstyp?: string; // rummet med den här funktionen är den här raden i RUMSTYPER (rum.ts), och dess storlek gäller (steg 16.3.81). Man sover här: en sovplats
 }
 // företagens hus (foretag.ts sätter kroken, eftersom den läses efter den här filen)
@@ -199,6 +200,7 @@ export const BYGGNADER = {
   // fängelset (steg 11.12.1, 12.1.27 och 16.3.50, fangelse.ts): när byn vill ha ett och behöver fler platser än fängelserna har
   fangelse: {
     namn: 'Fängelse', ikon: 'fangelse', behov: 'Byn vill kunna hålla den som dömts inlåst', fara: false, vikt: 1,
+    dorr: 1, // ett fängelse håller ingen inlåst förrän dörren stänger (fangelseKlart i fangelse.ts): dess öppningar får dörr först
     akut: s => fangelseAkut(s),
     namnFor: (_s, _w, _h, same) => same ? `Fängelse ${same + 1}` : 'Fängelset',
   },
