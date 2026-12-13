@@ -12,7 +12,7 @@ import { flintaKrok, kolKrok } from './forradsmal';
 import { ELDSTATIONER, eldLockar } from './stationseld';
 import { isKlar, krukaHemma, pyntLust, pyntOf, stationerOf, villPynt } from './stationer';
 import { flintaTillVerktyg } from './redskap';
-import { VATSKOR, type VatskaDef, type VatskaId, ar_vatska, ledigFor, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
+import { VATSKOR, type VatskaDef, type VatskaId, ar_vatska, arBehallare, ledigFor, taVatska, vatskaAv, vatskaKrok, } from './vatskor';
 import { budHindrar } from './kyrka';
 import { RUS, kvallsDryck, kvallsVikt, rusAv } from './rus';
 import { RUSMEDEL, SYN, rusmedelPlats, rusmedelVal, rusmedelVikt, synPabud, type RusmedelId } from './syner';
@@ -556,7 +556,7 @@ Object.assign(ovrigtKrok, {
   pyntVill: (s: State, p: Person) => villPynt(s, p, 'kruka') && !pyntOf(s, p) && !egenKruka(s, p),
   instrument: (k: string) => k in INSTRUMENT,
   spelar: spelarPa,
-  behallare: (k: string) => Object.values(VATSKOR as Record<string, VatskaDef>).some(v => v.i.includes(k)),
+  behallare: arBehallare,
   vatskorAv: (_s: State, p: Person) => { const tot = habitTotal(p); return vatskaRader().filter(d => habitShare(p, [d.act], tot) > DELA.yrke).map(d => d.ger); },
   rymmer: (v: string, k: string) => !!(VATSKOR as Record<string, VatskaDef>)[v]?.i.includes(k),
   ledig: (s: State, v: string) => !!ledigFor(s, v as VatskaId),

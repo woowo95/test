@@ -3701,3 +3701,64 @@ SCENARIER.tandovning = {
     ];
   },
 };
+
+// steg 16.3.140: en sak är en behållare när den står i något VATSKOR[v].i, och hur mycket den rymmer och vad den heter i texten
+// står i fältet kar på dess rad i SAKER; resans packning väljer bland sakerna med klunkar
+SCENARIER.karrad = {
+  text: 'Steg 16.3.140: en sak är en behållare när den står i något VATSKOR[v].i, och hur mycket den rymmer och vad den heter i texten står i fältet kar på dess rad i SAKER. Resans packning väljer bland sakerna med fältet klunkar i stället för att fråga efter vattensäcken, och inga klunkar ligger på lerkrukorna. En ny behållare med fälten (lägeln) och ingen annan ändring fylls till det den rymmer, töms och blir kvar tom, och packas för resan i stället för vattensäcken när byn har den',
+  kor: () => {
+    const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[], VI = SIM.VATSKOR.vatten.i as string[];
+    const krukorUtan = ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'].every(k => SK[k]?.klunkar === undefined && (SK[k]?.kar?.rymmer ?? 0) > 1);
+    const fore = SIM.vattenSak();
+    // en ny behållare: bara en rad i SAKER med fälten kar och klunkar, och raden i VATSKOR.vatten.i
+    SK.lagel = { namn: 'Lägel', skaffa: { av: { virke: 1, rep: 1 }, min: 5, tek: 'tunna' }, vikt: 2, klunkar: 12, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, kar: { rymmer: 3, den: 'lägeln', en: 'lägeln' } };
+    LIST.push('lagel'); VI.push('lagel');
+    try {
+      // fylls, töms och blir kvar: en by där lägeln är den enda behållaren
+      const s = SIM.createState(3, START), p = vuxna(s)[0]!;
+      s.ting = SIM.tingOf(s).filter(t => !SIM.arBehallare(t.k));
+      const l = SIM.addTool(s, 'lagel', p);
+      const ledig = SIM.ledigFor(s, 'vatten') === l, fylld = SIM.fyllVatska(s, 'vatten', 10) === l, i = l.inne?.n ?? 0;
+      const tog = SIM.taVatska(s, 'vatten', 5), tom = !l.inne && SIM.tingOf(s).includes(l) && SIM.ledigFor(s, 'vatten') === l;
+      // packningen: samma by och samma mål med vattensäckar och med lägeln
+      const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, v = SIM.varldMark(s0)!, hb = SIM.byPlats(vl0, vl0.huvud!)!;
+      klockan(s0, 10);
+      const [a, b] = SIM.living(s0).filter(q => SIM.ageOf(q, s0.now) >= 18 && SIM.kanGa(q) && q.pregnantSince === undefined);
+      const by = (sack: number, lag: number) => {
+        const t = SIM.cloneState(s0);
+        t.ting = SIM.tingOf(t).filter(q => q.k !== 'vattensack' && q.k !== 'lagel');
+        for (let j = 0; j < sack; j++) SIM.addTool(t, 'vattensack', a!);
+        for (let j = 0; j < lag; j++) SIM.addTool(t, 'lagel', a!);
+        return t;
+      };
+      // målet: den plats inom tre dygn med den längsta sträckan utan vatten där säckarna behövs
+      let mal: number | undefined, torr = 0;
+      for (const q of vl0.platser ?? []) {
+        const vd = q.nr === hb.nr ? undefined : SIM.vagDygn(s0, hb.y * v.w + hb.x, q.y * v.w + q.x);
+        if (!vd || vd.dygn > 3 || vd.torr <= torr) continue;
+        const t = by(4, 0), sl = SIM.nyttSallskap(t, t.people.find(x => x.id === a!.id)!, q.nr, 'handel')!; SIM.foljMed(t.varld!, sl, t.people.find(x => x.id === b!.id)!);
+        const pb = SIM.packbehov(t, sl);
+        if (pb && pb.vatten > 0 && pb.vatten < 2 * SIM.RESA.sackar) { mal = q.nr; torr = vd.torr; }
+      }
+      const packa = (sack: number, lag: number) => {
+        const t = by(sack, lag), sl = SIM.nyttSallskap(t, t.people.find(x => x.id === a!.id)!, mal!, 'handel')!; SIM.foljMed(t.varld!, sl, t.people.find(x => x.id === b!.id)!);
+        const pb = SIM.packbehov(t, sl), ok = SIM.borjaPacka(t, sl);
+        return { pb, ok, att: { ...sl.att } };
+      };
+      const sack = packa(4, 0), lag = packa(0, 4), bada = packa(4, 4);
+      const klunkar = (x: typeof sack) => (x.pb?.vatten ?? 0) * SIM.klunkarAv(x.pb?.vattenSak ?? '');
+      return [
+        [`inga klunkar på lerkrukorna, som rymmer det fältet kar säger, och utan den nya saken packas vattensäcken (${fore})`, krukorUtan && fore === 'vattensack'],
+        [`lägeln är en behållare för vatten men inte för vin, rymmer ${SIM.karRymmer(l)} och heter "${SIM.karText('lagel', 'den')}" i texten`, SIM.arBehallare('lagel') && !(SIM.VATSKOR.vin.i as string[]).includes('lagel') && SIM.karRymmer(l) === 3 && SIM.karText('lagel', 'den') === 'lägeln'],
+        [`lägeln är den lediga behållaren och fylls till det den rymmer (${i} av 10)`, ledig && fylld && i === 3],
+        [`den töms (${tog} tagna av 5) och blir kvar tom och ledig`, tog === 3 && tom],
+        [`ett mål med en torr sträcka (${torr.toFixed(2)} dygn) där vatten packas`, mal !== undefined],
+        [`med vattensäckar packas ${sack.att.vattensack ?? 0} säckar (${klunkar(sack)} klunkar)`, sack.ok && sack.pb?.vattenSak === 'vattensack' && (sack.att.vattensack ?? 0) === sack.pb.vatten && !sack.att.lagel],
+        [`med lägeln packas ${lag.att.lagel ?? 0} läglar (${klunkar(lag)} klunkar) och ingen säck`, lag.ok && lag.pb?.vattenSak === 'lagel' && (lag.att.lagel ?? 0) === lag.pb.vatten && lag.pb.vatten > 0 && !lag.att.vattensack],
+        [`med båda väljs lägeln, som rymmer flest klunkar för sin vikt (${bada.pb?.vattenSak})`, bada.ok && bada.pb?.vattenSak === 'lagel' && (bada.att.lagel ?? 0) > 0 && !bada.att.vattensack],
+        [`vattnet räcker lika långt: ${klunkar(lag)} klunkar i läglarna mot ${klunkar(sack)} i säckarna, i färre läglar (${lag.pb?.vatten} mot ${sack.pb?.vatten})`, klunkar(lag) >= klunkar(sack) - SIM.klunkarAv('lagel') && (lag.pb?.vatten ?? 0) <= (sack.pb?.vatten ?? 0)],
+        [`full lägel i packningen ger sina klunkar (${SIM.fullaKlunkar({ lagel: 2, vattensack: 1 })}), sällskapet säljer den inte, och en by i världen packar den när den kan göra den`, SIM.fullaKlunkar({ lagel: 2, vattensack: 1 }) === 32 && !SIM.saljbar('lagel') && SIM.vattenSakFor(['vattensack']) === 'vattensack' && SIM.vattenSakFor(['vattensack', 'tunna']) === 'lagel'],
+      ] as [string, boolean][];
+    } finally { delete SK.lagel; LIST.splice(LIST.indexOf('lagel'), 1); VI.splice(VI.indexOf('lagel'), 1); }
+  },
+};

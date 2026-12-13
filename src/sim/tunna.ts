@@ -1,5 +1,5 @@
 // Tunnan (steg 12.4.6, Arbetsstationer och möbler: Tunnan). Tunnan är ett laggat kärl av plankor och rep som görs bara vid
-// snickarbänken (SAKER, gruppen tunna), och en behållare (vatskor.ts) som rymmer TUNNA.rymmer delar vin, mjöd, öl, svagdricka eller
+// snickarbänken (SAKER, gruppen tunna), och en behållare (vatskor.ts) som rymmer så många delar som fältet kar på dess rad i SAKER säger (20) vin, mjöd, öl, svagdricka eller
 // vatten. Den bärs inte full: det som hälls i den hälls i där den står.
 // Mognaden: vinet och mjödet blir bättre med tiden i sin behållare. Registret MOGNAD har en rad per dryck och behållare, med
 // dygnen (år i spelet) till varje kvalitet; en dryck börjar på MOGNAD_START. Vinet i krukan blir bäst efter 15 dygn, i tunnan ett
@@ -15,10 +15,10 @@ import { tingOf, ingenHar, type Ting } from './agande';
 import { roofed } from './byggnad';
 import { count } from './folk';
 import { vaderNu } from './vader';
+import { karRymmerAv } from './saker';
 import { DAY, HOUR_S, State } from './typer';
 
 export const TUNNA = balans('tunna', {
-  rymmer: 20, // så många delar ryms i tunnan
   regnTim: 2, // så många vatten i timmen fyller regnet en tunna ute med, när det regnar som mest (som vattenhon)
   mognGlad: 0.5, // tanken av att dricka är så här mycket bättre för varje steg drycken mognat
   mognVarde: 0.3, // och värdet av en del så här mycket mer per steg
@@ -53,9 +53,9 @@ export function tunnaRegn(s: State, dt: number) {
   for (const t of tingOf(s)) {
     if (t.k !== 'tunna' || t.x === undefined || t.y === undefined || !ingenHar(t) || t.inne && t.inne.v !== 'vatten' || roofed(s, t.x, t.y)) continue;
     const har = t.inne?.n ?? 0;
-    if (har >= TUNNA.rymmer) { t.regn = undefined; continue; }
+    if (har >= karRymmerAv(t.k)) { t.regn = undefined; continue; }
     t.regn = (t.regn ?? 0) + TUNNA.regnTim * v.nb * dt / HOUR_S;
-    const n = Math.min(Math.floor(t.regn), TUNNA.rymmer - har);
+    const n = Math.min(Math.floor(t.regn), karRymmerAv(t.k) - har);
     if (n > 0) { t.inne = { v: 'vatten', n: har + n, t: s.now }; t.regn -= n; count(s, 'tunnaRegn', n); }
   }
 }

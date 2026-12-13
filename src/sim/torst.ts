@@ -24,6 +24,7 @@ import { eldForst, narmasteEld } from './eld';
 // historiken `torst`. Scenarierna `torst` och `vattensack`
 import { strandNu } from './sjo';
 import { ACTS } from './handlingar';
+import { karText } from './saker';
 import { ALDER, KROPP, ageOf, alive, byId, count, enTillDar, familjOf, forstaGang, isSick, living, log, paKartan } from './folk';
 import { areaOf, findL, observe } from './minne';
 import { magont, vattenSmuts } from './smuts';
@@ -329,8 +330,8 @@ export function vattenVal(s: State, p: Person, slag: 'torst' | 'odla' = 'torst')
   // isen är för tjock för det byn har och ingen brunn finns: den törstige får snö i händerna, som den som själv äter snö
   const sp = !spot && best && !naVattnet(s, p) ? snoPlats(s, p) : undefined;
   if (!spot) return sp ? { spot: sp, ref: best!.id, why: `Tar snö i händerna åt ${best!.name}`, sno: true, sc: vp } : undefined;
-  const i = karl === 'vattensack' ? 'säcken' : karl ? 'krukan' : 'händerna';
-  if (kok) { const fk = fyllKarl(s, p); return { spot, ref: FYLL, why: `Fyller ${fk === 'vattensack' ? 'vattensäcken' : 'en lerkruka'} till örtköket`, karl: fk, sc: vk }; }
+  const i = karl ? karText(karl, 'den') : 'händerna'; // vad kärlet heter i texten står på dess rad i SAKER (steg 16.3.140)
+  if (kok) { const fk = fyllKarl(s, p); return { spot, ref: FYLL, why: `Fyller ${fk ? karText(fk, 'en') : 'händerna'} till örtköket`, karl: fk, sc: vk }; }
   return best ? { spot, ref: best.id, why: `Hämtar vatten i ${i} åt ${best.name}`, karl, sc: vp } : { spot, ref: f!.id, why: 'Hämtar vatten till sitt fält', falt: true, karl, sc: vf };
 }
 // säcken är fylld (KLAR i steg.ts): bär den till den törstige, eller låt den stå fylld till örtköket (FYLL). Utan säck i handen blir det inget
@@ -375,7 +376,7 @@ export function vattenFram(s: State, p: Person, t: Task) {
     q.torst = t.tool ? 1 : Math.min(1, q.torst + TORST.hander); // (forstaGang räknar 'bar vatten' varje gång)
     if (q.gast && t.tool) gastSackKrok.fyll(q); // gästen får också sin säck fylld, så att hen har vatten på vägen (steg 12.1.228)
     tanke(q, 'gavVatten', s.now, { namn: p.name }); count(s, t.tool ? 'bar vatten' : 'bar vatten i handerna');
-    if (forstaGang(s, 'bar vatten')) log(s, `${p.name} bar vatten ${t.tool === 'vattensack' ? 'i säcken' : t.tool ? 'i en kruka' : 'i händerna'} till ${q.name}, ${q.gast ? 'som var gäst i byn' : ageOf(q, s.now) < ALDER.smabarn ? 'som var för liten att gå själv' : q.foder ? 'som födde barn' : 'som inte kunde gå'}.`, 'world', [p.id, q.id]);
+    if (forstaGang(s, 'bar vatten')) log(s, `${p.name} bar vatten i ${t.tool ? karText(t.tool, 'den') : 'händerna'} till ${q.name}, ${q.gast ? 'som var gäst i byn' : ageOf(q, s.now) < ALDER.smabarn ? 'som var för liten att gå själv' : q.foder ? 'som födde barn' : 'som inte kunde gå'}.`, 'world', [p.id, q.id]);
     if (t.vatten !== undefined) smutsigt(s, q, t.vatten);
     if (t.tool) wearUsed(s, p, 1);
   }

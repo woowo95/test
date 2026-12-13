@@ -46,7 +46,7 @@ import { varldMark } from './varlden';
 import type { VarldPlats } from './landmarken';
 import { radHor, radKanner } from './ort';
 import { silverKvar } from './gruva';
-import { gruvPlanFor, klunkarPerSack, margAv, RESA, sallskapNu, silverPlan, tomGruva, vagDygn } from './resa';
+import { gruvPlanFor, klunkarAv, vattenSakFor, margAv, RESA, sallskapNu, silverPlan, tomGruva, vagDygn } from './resa';
 import { anfallUtfall, BYANFALL, enhet, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
 import { varldHandelse } from './varldkronika';
 import { flockKrok } from './rovare';
@@ -238,8 +238,9 @@ function gruvAffar(c: ByCtx): { silver: number; nere: number; dygn: number } | u
   if (dygn === undefined) return undefined;
   // vattnet (steg 15.1.86): saknar gruvan vatten räcker tiden nere så länge som säckarna, högst två per bärare, när byn kan sy dem
   const v = varldMark(s), h = byPlats(vl, r.nr), vd = v && h ? vagDygn(s, h.y * v.w + h.x, q.y * v.w + q.x) : undefined;
-  const sackar = r.tek.includes('vattensack') ? BYHANDLING.barare * RESA.sackar : 0;
-  const plan = silverPlan(BYHANDLING.barare, BYHANDLING.barare * RESA.hander - sackar * viktOf('vattensack'), dygn, RESA.margMitt, 'silvergruva', vd?.slut ?? 0, sackar * klunkarPerSack());
+  const vs = vattenSakFor(r.tek); // en av sakerna med klunkar som byn kan göra (steg 16.3.140)
+  const sackar = vs ? BYHANDLING.barare * RESA.sackar : 0;
+  const plan = silverPlan(BYHANDLING.barare, BYHANDLING.barare * RESA.hander - (vs ? sackar * viktOf(vs) : 0), dygn, RESA.margMitt, 'silvergruva', vd?.slut ?? 0, vs ? sackar * klunkarAv(vs) : 0);
   const kvar = Math.floor(silverKvar(q) - gruvVantat(s, vl, q) + 1e-9), silver = Math.min(plan?.silver ?? 0, kvar);
   return plan && silver >= 1 ? { silver, nere: plan.nere, dygn } : undefined;
 }

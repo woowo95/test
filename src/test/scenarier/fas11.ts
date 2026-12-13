@@ -3039,7 +3039,7 @@ SCENARIER.vagmote = {
     const ruta = SIM.fardSpar(vl, f, tb - H, tb, w).filter(r => !byRuta.has(r))[0]!;
     const a = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18 && SIM.kanGa(q))[0]!;
     a.lardomar = (a.lardomar ?? []).filter(l => !((l.k === 'ort' && l.a === A.nr) || (l.k === 'pris' && l.a === A.by)));
-    const sak = (Object.keys(SIM.MATERIALMAL) as string[]).find(k => !SIM.FOOD.includes(k as never) && SIM.grundvarde(k) >= 2 && SIM.grundvarde(k) <= 20 && !SIM.BEHALL.includes(k))!;
+    const sak = (Object.keys(SIM.MATERIALMAL) as string[]).find(k => !SIM.FOOD.includes(k as never) && SIM.grundvarde(k) >= 2 && SIM.grundvarde(k) <= 20 && !SIM.BEHALL.includes(k) && !SIM.klunkarAv(k))!;
     const sl = SIM.nyttSallskap(s, a, B.nr, 'handel')!;
     sl.skede = 'ute'; sl.ruta = ruta; sl.pack = { [sak]: 6 };
     const kunde = SIM.kannerOrt(s, a, A.nr), forut = SIM.relation(vl, A.by!, B.by!);

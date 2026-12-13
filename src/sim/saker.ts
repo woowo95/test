@@ -23,7 +23,8 @@ export interface SakDef {
   fordon?: true; // ett fordon i registret FORDON (fordon.ts): följer med i bördan och drar det tunga (kälken, steg 10.10.2)
   hander?: 1 | 2; // låst till så många händer (som pilbågen); annars räknas det fram ur vikten och styrkan (utrustning.ts)
   rymmer?: number; // det som hålls i en hand rymmer så mycket vikt, av vilka slag som helst (korgen)
-  klunkar?: number; // en behållare för vatten på resan rymmer så många klunkar; en klunk släcker törsten en gång (vattensäcken, resa.ts)
+  klunkar?: number; // en behållare för vatten på resan rymmer så många klunkar; en klunk släcker törsten en gång. Resans packning väljer bland sakerna med klunkar (vattenSak i resa.ts, steg 16.3.140)
+  kar?: { rymmer: number; den: string; en: string }; // en behållare för vätskor (den står i något VATSKOR[v].i, vatskor.ts, steg 16.3.140): så många hela delar den rymmer, och vad den heter i texten (bar vatten i säcken, fyller vattensäcken)
   ruta?: number; // hur mycket som ryms i en stack på en ruta i lagret; saknas = en börda
   mapp?: string; // mappen i listan över allt byn äger
   mat?: number; // mat: i vilken ordning den äts, lägst först (det som förstörs fortast)
@@ -112,14 +113,14 @@ const DEF = {
   remsa: { namn: 'Remsa', skaffa: RECEPT.remsa, stack: 20, vikt: 0.05, mapp: 'Material' },
   nal: { namn: 'Bennål', skaffa: RECEPT.nal, vikt: 0.05, stack: 1, mapp: 'Redskap', slits: 0.0005, redskap: true, trasig: { stat: 'nalarTrasiga', text: '{namn}s bennål gick av.' }, gors: { text: 'Slipar en nål av ben mot {verktyg}.', stat: 'nalarGjorda', forsta: '{namn} slipade byns första bennål. Med den kan ett stort sår sys ihop.' } },
   // näveraskan (steg 9.4.13): en liten ask av näver och rep, behållaren för salvan och benlimmet (vatskor.ts, steg 9.4.14)
-  naverask: { namn: 'Näverask', skaffa: RECEPT.naverask, vikt: 0.2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'naveraskarTrasiga', text: '{namn}s näverask gick sönder.' },
+  naverask: { namn: 'Näverask', skaffa: RECEPT.naverask, vikt: 0.2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, kar: { rymmer: 1, den: 'asken', en: 'en näverask' }, trasig: { stat: 'naveraskarTrasiga', text: '{namn}s näverask gick sönder.' },
     gors: { text: 'Viker en ask av näver och syr ihop den med rep.', stat: 'naveraskarGjorda', forsta: '{namn} vek byns första näverask. I den håller sig salvan och limmet.' } },
   // lerkrukan i tre storlekar (steg 9.4.11, KRUKOR i kruka.ts): ett ting med ägare, skick och kvalitet, som torkar och bränns
-  lerkruka_liten: { namn: 'Liten lerkruka', skaffa: RECEPT.lerkruka_liten, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
+  lerkruka_liten: { namn: 'Liten lerkruka', skaffa: RECEPT.lerkruka_liten, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, kar: { rymmer: 2, den: 'krukan', en: 'en lerkruka' }, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
     gors: { text: 'Bygger upp en liten lerkruka av lera med sand i.', stat: 'krukorGjorda', forsta: '{namn} byggde upp byns första lerkruka av lera. Den ska torka och brännas i elden.' } },
-  lerkruka_mellan: { namn: 'Mellanstor lerkruka', skaffa: RECEPT.lerkruka_mellan, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
+  lerkruka_mellan: { namn: 'Mellanstor lerkruka', skaffa: RECEPT.lerkruka_mellan, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, kar: { rymmer: 5, den: 'krukan', en: 'en lerkruka' }, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
     gors: { text: 'Bygger upp en mellanstor lerkruka av lera med sand i.', stat: 'krukorGjorda', forsta: '{namn} byggde upp byns första lerkruka av lera. Den ska torka och brännas i elden.' } },
-  lerkruka_stor: { namn: 'Stor lerkruka', skaffa: RECEPT.lerkruka_stor, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
+  lerkruka_stor: { namn: 'Stor lerkruka', skaffa: RECEPT.lerkruka_stor, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, kar: { rymmer: 10, den: 'krukan', en: 'en lerkruka' }, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
     gors: { text: 'Bygger upp en stor lerkruka av lera med sand i.', stat: 'krukorGjorda', forsta: '{namn} byggde upp byns första lerkruka av lera. Den ska torka och brännas i elden.' } },
   lera: { namn: 'Lera', skaffa: { tid: 0.8 }, stack: 10, mapp: 'Sten', brinnerInte: true }, // steg 9.4.10: grävs vid stranden (fynd.ts), till lerkrukorna
   rep: { namn: 'Rep', ett: true, skaffa: RECEPT.rep, stack: 40, mapp: 'Material', slits: 0.0003 },
@@ -274,7 +275,7 @@ const DEF = {
   // sländan (steg 7.7.8): med den spinner man lin till tråd var som helst, och i vävstolen fortare (steg 7.7.9)
   slanda: { namn: 'Slända', hanger: 'balte', skaffa: RECEPT.slanda, vikt: 0.3, stack: 5, mapp: 'Redskap', slits: 0.002, redskap: true, trasig: { stat: 'slandorTrasiga', text: '{namn}s slända gick sönder.' },
     gors: { text: 'Gör en slända av en pinne och en tyngd av sten.', stat: 'slandorGjorda', forsta: '{namn} gjorde byns första slända. Med den spinner man lin till tråd var som helst.' } },
-  vattensack: { namn: 'Vattensäck', hanger: 'axel', skaffa: RECEPT.vattensack, vikt: 2, klunkar: 8, hander: 1, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'vattensackarTrasiga', text: '{namn}s vattensäck gick sönder.' },
+  vattensack: { namn: 'Vattensäck', hanger: 'axel', skaffa: RECEPT.vattensack, vikt: 2, klunkar: 8, hander: 1, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, kar: { rymmer: 1, den: 'säcken', en: 'vattensäcken' }, trasig: { stat: 'vattensackarTrasiga', text: '{namn}s vattensäck gick sönder.' },
     gors: { text: 'Syr en vattensäck av skinn.', stat: 'vattensackarGjorda', forsta: '{namn} sydde byns första vattensäck. Med den kan man bära vatten till den som inte kan gå.' } },
   // fröna (steg 2.10.2, odling.ts): tas med från de vilda grödorna när man samlar, rovfrön från den vilda rovan och ärtfrön
   // (artfron, sist i registret) från de vilda ärterna (steg 3.10.23.8; rovfröna hette frön förut och har deras plats). De kan
@@ -366,15 +367,15 @@ const DEF = {
   jarnkniv: { gravgava: true, namn: 'Järnkniv', hanger: 'balte', grupp: 'kniv', rang: 1, skaffa: RECEPT.jarnkniv, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.00007, redskap: true, trasig: { stat: 'jarnknivarTrasiga', text: '{namn}s järnkniv gick sönder.' } },
   lie: { namn: 'Lie', hanger: 'axel', grupp: 'skara', rang: 1, skaffa: RECEPT.lie, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.00007, redskap: true, trasig: { stat: 'liarTrasiga', text: '{namn}s lie gick sönder.' } },
   // oljelampan (steg 12.4.2, ljus.ts): en liten lampa av lera, som torkar och bränns som krukan, och en behållare för brännoljan (vatskor.ts)
-  oljelampa: { namn: 'Oljelampa', skaffa: RECEPT.oljelampa, vikt: 0.3, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'lamporTrasiga', text: '{namn}s oljelampa sprack.' },
+  oljelampa: { namn: 'Oljelampa', skaffa: RECEPT.oljelampa, vikt: 0.3, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, kar: { rymmer: 1, den: 'lampan', en: 'oljelampan' }, trasig: { stat: 'lamporTrasiga', text: '{namn}s oljelampa sprack.' },
     gors: { text: 'Formar en liten oljelampa av lera.', stat: 'lamporGjorda', forsta: '{namn} formade byns första oljelampa av lera. Den ska torka och brännas i elden, och sedan brinner den på brännolja.' } },
   // osten (steg 12.4.7): mjölken ystad i en kruka vid elden; håller så länge något får hålla i lagret och mättar som torkat kött
   ost: { namn: 'Ost', skaffa: RECEPT.ost, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 2, energi: 0.6, mineral: 0.6, vitamin: 0.2 }, haller: 20 }, // håller så länge något får hålla i lagret (LAGER.maxDygn, steg 12.1.193)
   // fjäderpennan (steg 12.4.14, skrift.ts): ligger vid skrivpulpeten, och det som skrivs med den blir oftare bra; håller 20 blad
   penna: { namn: 'Fjäderpenna', skaffa: RECEPT.penna, vikt: 0.05, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'pennorTrasiga', text: '{namn}s fjäderpenna var utsliten.' },
     gors: { text: 'Skär en penna av en fjäder med {verktyg}.', stat: 'pennorGjorda', forsta: '{namn} skar byns första fjäderpenna. Med den skrivs bladen jämnare.' } },
-  // tunnan (steg 12.4.6, tunna.ts): ett laggat kärl som rymmer 20 delar, där vinet och mjödet mognar längre
-  tunna: { namn: 'Tunna', skaffa: RECEPT.tunna, vikt: 6, stack: 1, mapp: 'Redskap', slits: 0.00005, redskap: true, trasig: { stat: 'tunnorTrasiga', text: '{namn}s tunna sprack.' },
+  // tunnan (steg 12.4.6, tunna.ts): ett laggat kärl som rymmer 20 delar (kar.rymmer), där vinet och mjödet mognar längre
+  tunna: { namn: 'Tunna', skaffa: RECEPT.tunna, vikt: 6, stack: 1, mapp: 'Redskap', slits: 0.00005, redskap: true, kar: { rymmer: 20, den: 'tunnan', en: 'en tunna' }, trasig: { stat: 'tunnorTrasiga', text: '{namn}s tunna sprack.' },
     gors: { text: 'Laggar en tunna av plankor och binder den med rep.', stat: 'tunnorGjorda', forsta: '{namn} laggade byns första tunna. I den mognar vinet längre än i krukan.' } },
   // pallen och stolen (steg 12.4.4, mobler.ts): sittplatserna vid bordet, i gruppen sate; stolen är den bättre
   stol: { namn: 'Stol', grupp: 'sate', rang: 1, skaffa: RECEPT.stol, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true,
@@ -445,6 +446,10 @@ export const tingNamn = (t: { k: string; halv?: { gor: string }; farg?: string }
 // stacken (en vanlig hand bär 5 grenar, 2 ved, 2 bär och 1 sten), eller det som står i registret (redskapen, viltet, virket)
 export const VIKT_STACK = 100;
 export const viktOf = (k: string) => SAKER[k]?.vikt ?? VIKT_STACK / stackOf(k);
+// så många hela delar behållaren k rymmer (fältet kar, steg 16.3.140); en del när fältet saknas
+export const karRymmerAv = (k: string) => SAKER[k]?.kar?.rymmer ?? 1;
+// vad behållaren k heter i texten (fältet kar): den = "i säcken", en = "fyller vattensäcken"; annars namnet
+export const karText = (k: string, f: 'den' | 'en') => SAKER[k]?.kar?.[f] ?? sakNamn(k).toLowerCase();
 export const STACK: Record<string, number> = Object.fromEntries(SAK_LIST.filter(k => SAKER[k]!.stack).map(k => [k, SAKER[k]!.stack!]));
 export const STACK_ORDER = Object.keys(STACK);
 export const RUTA: Record<string, number> = Object.fromEntries(STACK_ORDER.map(k => [k, SAKER[k]!.ruta ?? STACK[k]])); // hur mycket som ryms på en ruta
@@ -454,10 +459,12 @@ export const rutaOf = (k: string) => RUTA[k] ?? STACK_STD;
 export { KOTTSLAG } from './recept';
 export const FOOD = SAK_LIST.filter(k => SAKER[k]!.mat !== undefined).sort((a, b) => SAKER[a]!.mat! - SAKER[b]!.mat!) as string[]; // i den ordning de äts
 // mat, redskap och grupp slås upp i mängder som byggs ur registret en gång: frågorna ställs miljontals gånger (steg 15.1.231)
-const MAT_SET = new Set<string>(FOOD), REDSKAP_SET = new Set<string>(SAK_LIST.filter(k => !!SAKER[k]!.redskap));
+// (redskapen byggs om när registret fått en rad, som bränslet och pengarna: en ny sak med fältet redskap räknas styckvis)
+const MAT_SET = new Set<string>(FOOD), redskapSet = () => SAK_LIST.filter(k => !!SAKER[k]!.redskap);
+let REDSKAP_SET = new Set<string>(redskapSet()), redskapN = SAK_LIST.length;
 const GRUPP = new Map<string, string>(SAK_LIST.flatMap(k => SAKER[k]!.grupp !== undefined ? [[k, SAKER[k]!.grupp!] as [string, string]] : []));
 export const isFood = (k: string) => MAT_SET.has(k);
-export const isTool = (k: string) => REDSKAP_SET.has(k);
+export const isTool = (k: string) => (redskapN === SAK_LIST.length ? REDSKAP_SET : (redskapN = SAK_LIST.length, REDSKAP_SET = new Set<string>(redskapSet()))).has(k);
 export const REDSKAP_SLAG = SAK_LIST.filter(isTool); // alla redskapsslag, i registrets ordning
 export const gruppOf = (k: string) => GRUPP.get(k) ?? k;
 // redskapens grupper (steg 12.2.5, Järnet: Järnsakerna): yxorna, knivarna och skärorna. Den som frågar efter gruppens namn

@@ -1,5 +1,5 @@
 {
-  "summa": 1127,
+  "summa": 1118,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -210,7 +210,6 @@
     "src/sim/fardresa.ts": {
       "torrkott": 1,
       "kott": 1,
-      "vattensack": 1,
       "talt": 1,
       "torst": 1,
       "leta": 1,
@@ -790,7 +789,6 @@
       "rovare": 1,
       "torst": 1,
       "odla": 1,
-      "vattensack": 3,
       "vatten": 1,
       "lerkruka_mellan": 1
     },
@@ -939,10 +937,6 @@
       "elda": 1
     },
     "src/sim/vatskor.ts": {
-      "tunna": 2,
-      "vattensack": 1,
-      "naverask": 1,
-      "oljelampa": 1,
       "sno": 3,
       "vatten": 4,
       "te": 1

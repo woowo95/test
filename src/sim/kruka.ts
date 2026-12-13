@@ -16,11 +16,11 @@ import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
 import { HOUR, Person, State, Task, W } from './typer';
 
-export interface KrukaDef { namn: string; lera: number; rymmer: number; vikt: number; min: number }
+export interface KrukaDef { namn: string; lera: number; vikt: number; min: number } // hur mycket krukan rymmer står i fältet kar på dess rad i SAKER (steg 16.3.140)
 export const KRUKOR = {
-  liten: { namn: 'Liten lerkruka', lera: 1, rymmer: 2, vikt: 0.5, min: 3 },
-  mellan: { namn: 'Mellanstor lerkruka', lera: 2, rymmer: 5, vikt: 1, min: 4 },
-  stor: { namn: 'Stor lerkruka', lera: 4, rymmer: 10, vikt: 2, min: 4 },
+  liten: { namn: 'Liten lerkruka', lera: 1, vikt: 0.5, min: 3 },
+  mellan: { namn: 'Mellanstor lerkruka', lera: 2, vikt: 1, min: 4 },
+  stor: { namn: 'Stor lerkruka', lera: 4, vikt: 2, min: 4 },
 } satisfies Record<string, KrukaDef>;
 export const krukaAv = (sak: string): KrukaDef | undefined => (KRUKOR as Record<string, KrukaDef>)[sak.replace(/^lerkruka_/, '')] && sak.startsWith('lerkruka_') ? (KRUKOR as Record<string, KrukaDef>)[sak.replace(/^lerkruka_/, '')] : undefined;
 export const KRUKA = balans('kruka', {

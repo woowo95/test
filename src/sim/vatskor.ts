@@ -13,6 +13,7 @@ import { isSick, SJUK } from './sjukdom';
 import { HALSA, hemma, teKrok, vardVatska, vattenKrok } from './halsa';
 import { teVarme, varm } from './varme';
 import { KATEGORIER } from './ratter';
+import { karRymmerAv } from './saker';
 
 // örtteet (steg 9.5.8, Hälsosystemet i detalj: Teet och salvan): den som fryser eller är sjuk och är i byn dricker en del ur en
 // kruka med te. Det värmer, och den sjuke står emot bättre en stund (SJUK.lakeort i sjukdom.ts), mer ju bättre teet är, men
@@ -100,11 +101,12 @@ export const VATSKOR = {
 } satisfies Record<string, VatskaDef>;
 export type VatskaId = keyof typeof VATSKOR;
 export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
-// så mycket en behållare rymmer: krukans storlek (KRUKOR), annars en del (säcken och asken)
-export const karRymmer = (t: Ting) => krukaAv(t.k)?.rymmer ?? (t.k === 'tunna' ? TUNNA.rymmer : 1); // tunnan (steg 12.4.6)
-const behallare = (t: Ting) => t.k === 'vattensack' || t.k === 'naverask' || t.k === 'oljelampa' || t.k === 'tunna' || !!krukaAv(t.k); // oljelampan rymmer en brännolja (steg 12.4.2)
+// en sak är en behållare när den står i något VATSKOR[v].i (steg 16.3.140), och hur mycket den rymmer står i fältet kar på dess
+// rad i SAKER (karRymmerAv i saker.ts; en del när fältet saknas)
+export const arBehallare = (k: string) => (Object.values(VATSKOR) as VatskaDef[]).some(v => v.i.includes(k));
+export const karRymmer = (t: Ting) => karRymmerAv(t.k);
 // en ledig behållare som passar vätskan v: tom, färdig (inte en kruka som torkar) och inte i någons hand
-export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => behallare(t) && !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && (VATSKOR[v].i as string[]).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
+export const ledigaFor = (s: State, v: VatskaId) => tingOf(s).filter(t => !t.inne && !t.vaxt && !t.kok && t.ler === undefined && ingenHar(t) && (VATSKOR[v].i as string[]).includes(t.k)).sort((a, b) => mognarI(v, b.k) - mognarI(v, a.k) || karRymmer(a) - karRymmer(b) || a.id - b.id); // där drycken mognar först (tunnan, steg 12.4.6), sedan minst först
 export const ledigFor = (s: State, v: VatskaId) => ledigaFor(s, v)[0];
 // hur mycket av vätskan byn har, i alla behållare
 // kyrkans krukor (steg 10.3.23): ingen annan dricker ur dem
@@ -236,7 +238,7 @@ export function fyllLampa(s: State, p: Person, tk: { ref?: number }) {
   if (forstaGang(s, 'lampaFylldForsta')) log(s, `${p.name} fyllde oljelampan med brännolja igen.`, 'world', [p.id]);
 }
 import { LJUSSORTER, ljusSort } from './ljus';
-import { TUNNA, mognarI } from './tunna';
+import { mognarI } from './tunna';
 // ---------- osten (steg 12.4.7) ----------
 // mjölken som annars skulle surna: den del av en vätska med hållbarhet som stått mer än OSTEN.surnar av sin tid
 export const OSTEN = balans('osten', { surnar: 0.5 });
