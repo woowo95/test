@@ -5,6 +5,7 @@
 // över köper därför hellre, och den fattiga samlar. Maten köps upp till familjens gräns för egen mat, veden till det man själv
 // vill ha, och det köpta är köparens. Marknaden går man till på fritiden (marknad.ts), och bytena när man möts är kvar.
 import { type Act, MIN, type Person, type State, type Task } from './typer';
+import { ACTS, ACT_LIST } from './handlingar';
 import { balans } from './balans';
 import { ageOf, ALDER, alive, byId, count, living } from './folk';
 import { type Behov, behovAv, betalaAv, betalVaror, bytaHos, MAT, overEget, osams, personPart } from './behov';
@@ -23,14 +24,18 @@ export const KOPBUFFERT = balans('kopbuffert', {
   nara: 4, // så nära måste grannen vara när man kommer fram
   medel: 24, // det glidande medlet av vad en timme samlande ger glömmer hälften på så många timmar (steg 15.1.19)
 });
-// arbetena som skaffar maten och veden själv (steg 15.1.19): det köpet vägs mot
-export const SAMLAR: Record<'mat' | 'ved', readonly Act[]> = { mat: ['samla', 'jakt', 'fiske'], ved: ['ved', 'hugga'] };
+// arbetena som skaffar maten och veden själv (steg 15.1.19 och 16.3.153): det köpet vägs mot. De står i ACTS: handlingen som
+// fyller behovet (behov), eller arbetet (arbete) som ger något av behovets slag (ger): maten, och allt bränsle i SAKER, så att
+// torven och mjärdarna räknas som veden och fisket
+const behovet = (id: 'mat' | 'ved'): Behov => id === 'mat' ? MAT : VED;
+export const fyllerBehov = (a: Act, id: 'mat' | 'ved') => { const d = ACTS[a]; return d.behov === id || (!!d.arbete && !!d.ger && behovet(id).slag.includes(d.ger)); };
+export const samlar = (id: 'mat' | 'ved'): readonly Act[] => ACT_LIST.filter(a => fyllerBehov(a, id));
 // en gång i timmen (TAKTER): värdet som burits hem i arbetena och timmarna i dem (de som arbetar nu, gånger tiden sedan sist)
 // läggs till det glidande medlet
 export function samlaTimme(s: State, dtSec: number) {
   const h = dtSec / 3600, kvar = Math.pow(0.5, h / KOPBUFFERT.medel), folk = living(s);
   for (const id of ['mat', 'ved'] as const) {
-    const arb = SAMLAR[id], v = arb.reduce((a, k) => a + (s.hemburet?.[k] ?? 0), 0), tim = folk.filter(p => p.task && arb.includes(p.task.act)).length * h;
+    const arb = samlar(id), v = arb.reduce((a, k) => a + (s.hemburet?.[k] ?? 0), 0), tim = folk.filter(p => p.task && arb.includes(p.task.act)).length * h;
     const m = (s.samlaGer ??= {})[id] ??= { v: 0, h: 0 };
     m.v = m.v * kvar + v; m.h = m.h * kvar + tim;
   }
@@ -39,7 +44,6 @@ export function samlaTimme(s: State, dtSec: number) {
 // vad en timme samlande av behovet id ger, i grundvärde: medlet, eller utan mätningar inget svar
 export const samlaPerTimme = (s: State, id: 'mat' | 'ved') => { const m = s.samlaGer?.[id]; return m && m.h >= 1 ? m.v / m.h : undefined; };
 export interface Kopval { faktor: number; kund?: Erbjudande; granne?: number; k?: string; spot?: { x: number; y: number }; dur: number }
-const behovet = (id: 'mat' | 'ved'): Behov => id === 'mat' ? MAT : VED;
 // köpets värde per timme, med vägen dit i köparens fart (gang.ts, steg 15.1.55), mot vad en timme samlande ger, värderat som p värderar varan k (steg 15.1.19); utan mätningar mot det en
 // timme åt sig själv är värd
 const perTimme = (s: State, p: Person, id: 'mat' | 'ved', k: string, net: number, d: number, min: number) => { const g = samlaPerTimme(s, id); return net / (d / kroppFart(p, s.now) / 3600 + min / 60) / Math.max(0.01, g !== undefined ? g * behovAv(s, p, k) : egetVarde(s, p)); };

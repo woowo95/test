@@ -104,6 +104,7 @@ export interface ActDef {
   bas?: number; sasong?: number[]; egenskap?: Stat; // hur mycket en arbetstimme ger, per tidsålder, och egenskapen som hjälper
   fart?: number; // samlandet (steg 2.12.4): så många gånger fortare går arbetet, både det platsen ger och det man hittar där (svamp, mossa, frön), så att en full börda samlas på 10–20 minuter. Platsen töms lika mycket per bär, och rundan går vidare till nästa ruta
   // arbetet fyller byns förråd av mat eller ved, och förrådet avgör hur mycket arbetet behövs (bestWork i val.ts, steg 2.12.3)
+  // det handlingen fyller, eller det ett arbete ger (ger, när det är mat eller bränsle), är det köpet vägs mot (samlar i kopbuffert.ts, steg 16.3.153)
   behov?: 'mat' | 'ved';
   tand?: true; // den som gör arbetet samlar också tändmaterial åt en släckt eld
   vid?: 'vatten'; // görs vid vattnet: går bara när man når det (genom isen bara med ett hål), och vad det ger räknas som allt matarbete (mattimme.ts)
@@ -309,7 +310,7 @@ const DEF = {
   skjorta: { namn: 'Syr en skjorta', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' },
   hatt: { namn: 'Flätar en hatt', slag: 'hantverk', hantverk: true, stilla: true, verb: 'flätar', plats: 'station' }, // halmhatten (steg 12.1.34)
   mjarde: { namn: 'Flätar en mjärde', slag: 'hantverk', hantverk: true, verb: 'flätar', plats: 'station' }, // bara vid fångstbänken (stationer.ts, steg 7.4.2)
-  vittja: { namn: 'Vittjar mjärden', slag: 'fiska', verb: 'vittjar', plats: 'skog' },
+  vittja: { namn: 'Vittjar mjärden', slag: 'fiska', verb: 'vittjar', behov: 'mat', plats: 'skog' }, // fällan ger mat (det köpet vägs mot, kopbuffert.ts, steg 16.3.153)
   korg: { namn: 'Flätar en korg av hö', slag: 'hantverk', hantverk: true, verb: 'flätar', plats: 'station' }, // bara vid slöjdbänken (stationer.ts)
   bensyl: { namn: 'Slipar en bensyl', slag: 'hantverk', hantverk: true, verb: 'slipar', plats: 'station' }, // steg 2.3.2
   rock: { namn: 'Syr en rock', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // bara vid slöjdbänken med bensylen (stationer.ts). Plaggen heter som i PLAGG (klader.ts, steg 3.10.12)
@@ -407,7 +408,7 @@ const DEF = {
   lera: { namn: 'Gräver lera', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // vid stranden (lera.ts, steg 9.4.10)
   plockaMossa: { namn: 'Plockar mossa', slag: 'samla', arbete: 'samla', takt: 0, framme: true }, // i myren, för hand (mossa.ts, steg 12.1.6)
   malm: { namn: 'Gräver malm', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren (malm.ts, steg 12.1.2)
-  torv: { namn: 'Gräver torv', slag: 'tra', arbete: 'ved', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren, när byn behöver ved (torv.ts, steg 12.1.3)
+  torv: { namn: 'Gräver torv', slag: 'tra', arbete: 'ved', ger: 'blottorv', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren, när byn behöver ved (torv.ts, steg 12.1.3)
   kola: { namn: 'Kolar', yrke: 'Kolare', slag: 'hantverk', fardighet: 'smide', tungt: true, plats: 'station', verb: 'kolar' }, // vid kolmilan (brann.ts, steg 12.2.1)
   blasa: { namn: 'Blåser järn', yrke: 'Smed', slag: 'hantverk', fardighet: 'smide', tungt: true, plats: 'station', verb: 'blåser' }, // vid blästerugnen (brann.ts, steg 12.2.3)
   jarnhjalm: { namn: 'Smider en järnhjälm', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, ringbrynja: { namn: 'Smider en ringbrynja', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, // i smedjan (steg 12.2.9)

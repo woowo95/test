@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { forstaGang, count, living, log } from './folk';
 import { Lager, richness, takeFrom } from './fynd';
-import { put } from './lager';
+import { arbetetGav, put } from './lager';
 import { ageIndex } from './tid';
 import { chansPer, rnd } from './slump';
 import { H, Person, State, T, W, inMap } from './typer';
@@ -128,6 +128,7 @@ export const sattUtMjarde = (s: State, p: Person) => sattUt(s, p, 'mjarde');
 // den som vittjar tar det som finns i fällan
 export function vittja(s: State, p: Person, m: Mjarde) {
   for (const k in m.fisk) if (m.fisk[k] > 0) put(s, k, m.fisk[k], { [p.id]: m.fisk[k] });
+  arbetetGav(s, 'vittja', m.fisk); // det fällan gav räknas som det samlandet ger (kopbuffert.ts, steg 16.3.153)
   m.fisk = {}; m.n = 0;
   if (trasig(m)) s.mjardar = s.mjardar?.filter(q => q !== m);
   count(s, 'mjardeVittjad');

@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151 och 16.3.152).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152 och 16.3.153).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4314,6 +4314,55 @@ SCENARIER.plockrad = {
       [`och plocken räknas med radens räknare (${med.n} plock av rölleka)`, med.n >= 1],
       [`röllekan räknas inte som bär: de första plocken på en ruta med bara rölleka (${med.ensam ? 'finns' : 'saknas'}) ger ${med.forsta?.rolleka.toFixed(0) ?? '–'} rölleka och ${med.forsta?.carry ?? '–'} bär i bördan, räknas som ${med.forsta?.raknat ?? '–'} plock av rölleka och ${med.forsta?.bar ?? '–'} av bär`, !!med.forsta && med.forsta.raknat >= 1 && med.forsta.rolleka >= med.forsta.raknat && med.forsta.carry === 0 && med.forsta.bar === 0],
       [`utan raderna plockas ingen rölleka på rundan (${utan.plockad > 0 ? 'jo' : 'nej'}) och inget räknas (${utan.n})`, utan.plockad === 0 && utan.n === 0],
+    ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.153: köpet jämförs med allt byn kan skaffa själv. Arbetena som skaffar mat och ved tas ur ACTS (behovet handlingen
+// fyller, eller det ett arbete ger när det är mat eller bränsle), så att också torven och mjärdarna räknas. Två likadana byar
+// där en granne har ved över och en annan vill köpa: i båda bär en hem grenar i en timme, och i byn med torv gräver en till
+// torv i myren lika länge. Byn med torv får mer ut av en timme för veden och köper därför mindre ved
+SCENARIER.kopjamfor = {
+  text: 'Steg 16.3.153: köpet jämförs med allt byn kan skaffa själv: arbetena som skaffar mat och ved tas ur ACTS (det de ger och behovet de fyller) i stället för en lista, så att också torv och mjärdar räknas. Två likadana byar där grannen har ved över och en bybo med silver vill ha ved (köpet utan sitt tak KOPBUFFERT.mest, så att skillnaden syns): i båda bär en hem tre bördor grenar på en timme, och i den ena gräver en till torv i myren en timme (så många turer som torvTakt ger). En timme för veden ger mer i byn med torv, och köpet av ved väger mindre där än i byn utan. Mjärden räknas till maten: det som tas ur den räknas som det en timme för maten ger',
+  env: { BALANS: 'kopbuffert.mest=100' }, // utan taket för köpet: tre ved hos grannen intill ger mer än tre gånger det en timme grenar eller torv ger, och över taket väger köpet lika i båda byarna
+  kor: () => {
+    const s = SIM.createState(1, START); klockan(s, 10); medHus(s);
+    const [b, g, , t] = vuxna(s);
+    for (const q of living(s)) q.task = undefined;
+    // den som vill ha ved, och grannen intill med ved över (som i kopgranne)
+    for (const k of SIM.bransleSlag()) { const n = SIM.ownsAmount(s, b, k); if (n > 0) SIM.use(s, undefined, k, n, true, b.id); }
+    SIM.put(s, 'silver', 200, { [b.id]: 200 }); SIM.put(s, 'ved', 20, { [g.id]: 20 }); SIM.changed(s);
+    g.x = b.x + 1; g.y = b.y;
+    for (const [x, y] of [[b, g], [g, b]]) SIM.getRel(s, x, y).op = Math.max(SIM.getRel(s, x, y).op, 0);
+    const uppg = (act: SIM.Act, p: SIM.Person) => ({ act, phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task);
+    const turer = Math.floor(60 * SIM.torvTakt(s) / (SIM.TORV.perTur * SIM.TORV.varde));
+    const by = (torv: boolean) => {
+      const c = SIM.cloneState(s), [cb, , cw, ct] = vuxna(c);
+      c.samlaGer = undefined; c.hemburet = undefined;
+      // grenarna: tre fulla bördor på timmen
+      const borda = Math.floor(SIM.bordPlats(c, cw) / SIM.viktOf('grenar'));
+      for (let i = 0; i < 3; i++) { const tk = uppg('ved', cw); tk.carry = borda; cw.task = tk; SIM.storeLoad(c, tk, cw.x, cw.y, cw.id); }
+      cw.task = uppg('ved', cw);
+      // torven: turerna i myren, som KLAR gör dem
+      if (torv && ct) { const at = SIM.torvPlats(c)!; ct.x = at.x; ct.y = at.y; for (let i = 0; i < turer; i++) { const tk = uppg('torv', ct); ct.task = tk; SIM.torvGravd(c, ct, tk); } ct.task = uppg('torv', ct); }
+      SIM.samlaTimme(c, 3600);
+      return { tim: SIM.samlaPerTimme(c, 'ved') ?? 0, kop: SIM.kopval(c, cb, 'ved') };
+    };
+    const utan = by(false), med = by(true);
+    // mjärden: det som tas ur den räknas för maten
+    const c = SIM.cloneState(s), cw = vuxna(c)[2]!;
+    c.samlaGer = undefined; c.hemburet = undefined;
+    const m = { id: 1, k: 'mjarde', x: Math.floor(cw.x), y: Math.floor(cw.y), ag: cw.id, fisk: { abborre: 3 }, n: 3 } as SIM.Mjarde; SIM.mjardarOf(c).push(m);
+    cw.task = uppg('vittja', cw); SIM.vittja(c, cw, m); SIM.samlaTimme(c, 3600);
+    const mjarde = SIM.samlaPerTimme(c, 'mat');
+    const f = (x?: number) => (x ?? 0).toFixed(4);
+    const samlar = (id: 'mat' | 'ved'): readonly string[] => (SIM as unknown as { samlar?: (id: 'mat' | 'ved') => readonly string[] }).samlar?.(id) ?? []; // (finns inte i den gamla koden)
+    return [
+      [`arbetena tas ur ACTS: maten ${samlar('mat').join(', ')}, veden ${samlar('ved').join(', ')}`, samlar('ved').includes('torv') && samlar('mat').includes('vittja')],
+      [`grannen säljer ved i båda byarna (${utan.kop?.granne === g.id}, ${med.kop?.granne === g.id})`, utan.kop?.granne === g.id && med.kop?.granne === g.id],
+      [`en timme för veden ger mer i byn med torv (${f(med.tim)} mot ${f(utan.tim)}, ${turer} turer torv)`, !!t && turer > 0 && med.tim > utan.tim],
+      [`köpet av ved väger mindre i byn med torv (${f(med.kop?.faktor)} mot ${f(utan.kop?.faktor)} gånger en timme samlande)`, !!med.kop && !!utan.kop && med.kop.faktor < utan.kop.faktor],
+      [`det som tas ur mjärden räknas som det en timme för maten ger (${f(mjarde)})`, (mjarde ?? 0) > 0],
     ] as [string, boolean][];
   },
 };
