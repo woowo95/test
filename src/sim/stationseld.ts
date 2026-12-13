@@ -95,10 +95,12 @@ export function stepStationsEld(s: State, dt: number) {
     if (e.ved <= 1e-9) { e.ved = 0; e.lit = undefined; e.glod = s.now - (dt * SEC - ms) + STATIONSELD.glodTim * HOUR; count(s, 'stationsEldUt'); }
   }
 }
-// rökeriet behöver ved (matlagning.ts väljer då att röka): något hänger och röks inte klart innan elden slocknar, och p har ved
-export function rokVed(s: State, p: Person, klart: (t: Station) => number) {
-  if (getable(s, p, 'ved') < 1) return false;
-  return stationerOf(s).some(t => t.k === 'rokeri' && isKlar(t) && (t.tork?.length ?? 0) > 0 && (t.eld?.ved ?? 0) / ELDSTATIONER.rokeri.burn < klart(t) && (t.eld?.ved ?? 0) <= ELDSTATIONER.rokeri.max - 1);
+// en torkande station med eld (rökeriet, TORK_RAD i matlagning.ts) av slaget k behöver bränsle (matlagning.ts väljer då att
+// arbeta där): något hänger och torkar inte klart innan elden slocknar, det ryms ett till i elden, och p har bränslet
+export function rokVed(s: State, p: Person, k: string, klart: (t: Station) => number) {
+  const d = ELDSTATIONER[k];
+  if (!d || getable(s, p, d.bransle ?? 'ved') < 1) return false;
+  return stationerOf(s).some(t => t.k === k && eldDef(t) === d && isKlar(t) && (t.tork?.length ?? 0) > 0 && (t.eld?.ved ?? 0) / d.burn < klart(t) && (t.eld?.ved ?? 0) <= d.max - 1);
 }
 // värmen från stationernas eldar på platsen (x, y), som lagerelden: avtar med avståndet ut till radien
 export function stationsVarme(s: State, x: number, y: number) {

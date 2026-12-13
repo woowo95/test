@@ -6,6 +6,7 @@ import { amountOf, isStored, stacksOf } from './lager';
 import { HOUR_S, State } from './typer';
 import { nederbord, temperature, vaderNu } from './vader';
 import { stationerOf } from './stationer';
+import { TORK_RAD } from './matlagning';
 
 // ---------- blöt ved (steg 7.3.4) ----------
 // Ved är antingen helt torr eller helt blöt, inga grader. En vedhög ute utan tak blir blöt efter en kort stund i regn och snö. Den
@@ -47,7 +48,7 @@ export function stepBlotVed(s: State, dtSec: number) {
     a.tork = (a.tork ?? 0) + h * fart / BLOTVED.torkTim;
     if (a.tork >= 1) { a.blot = undefined; a.tork = undefined; }
   }
-  if (nb) for (const t of stationerOf(s)) if (t.tork?.length && t.k !== 'rokeri' /* rökeriet arbetar i regn */ && !roofed(s, t.x, t.y)) for (const q of t.tork) q.t += dtSec * 1000;
+  if (nb) for (const t of stationerOf(s)) if (t.tork?.length && !TORK_RAD[t.k]?.regn /* rökeriet arbetar i regn (TORK_RAD, matlagning.ts) */ && !roofed(s, t.x, t.y)) for (const q of t.tork) q.t += dtSec * 1000;
 }
 // så mycket torr ved byn har (k: det som ligger torrt av en annan sak; bara veden har blöta högar, steg 16.3.122)
 export function torrVed(s: State, k = 'ved') {

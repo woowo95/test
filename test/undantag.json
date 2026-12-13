@@ -1,5 +1,5 @@
 {
-  "summa": 1108,
+  "summa": 1101,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -64,8 +64,7 @@
       "jakt": 1
     },
     "src/sim/blotved.ts": {
-      "ved": 1,
-      "rokeri": 1
+      "ved": 1
     },
     "src/sim/brand.ts": {
       "oppning": 1,
@@ -465,7 +464,6 @@
     },
     "src/sim/matlagning.ts": {
       "vilt": 1,
-      "rokeri": 5,
       "fisk": 2,
       "lerkruka_stor": 1,
       "salt": 1,
@@ -693,8 +691,7 @@
       "taIsar": 1
     },
     "src/sim/stationseld.ts": {
-      "ved": 1,
-      "rokeri": 1
+      "ved": 1
     },
     "src/sim/steg.ts": {
       "sova": 7,

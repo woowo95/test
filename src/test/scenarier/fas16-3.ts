@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 och 16.3.96).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96 och 16.3.145).
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -3947,5 +3947,70 @@ SCENARIER.motgangslut = {
         [`utan fälten: bara raden om att den tog slut (${utan.slag.join(', ') || 'ingen rad'}: ${utan.text}), inget tecken (${utan.tecknen.join(', ') || 'inget'}) och ingen upplevelse (${utan.hold ?? 'ingen'})`, !utan.slag.includes('k_tornado') && utan.slag.includes('motgang') && /Skyfall tog slut/.test(utan.text) && !utan.tecknen.length && utan.hold === undefined],
       ] as [string, boolean][];
     } finally { delete M.skyfall; delete U.skyfall; SIM.UPPLEVELSER.holdBarn.chans = ch; }
+  },
+};
+
+SCENARIER.torkrad = {
+  text: 'Steg 16.3.145: varje torkande station är en hel rad i TORK_RAD (handlingen, räknaren, tiden och om den torkar i regn), och tiden räknas med eld när stationen har en rad i ELDSTATIONER. Raden avgör, utan villkor på stationens namn: en torkställning vars rad torkar i regn torkar vidare i regnet, en torkställning med en rad i ELDSTATIONER torkar bara medan elden brinner, ett rökeri utan en rad där röker utan eld, och tiden, räknaren och handlingen kommer ur raden. Rökeriet och torkställningen som förut',
+  kor: () => {
+    const R = SIM.TORK_RAD, E = SIM.ELDSTATIONER as Record<string, SIM.EldStation | undefined>, { torrDel, DAY } = SIM;
+    const sparR = { tork: { ...R.tork }, rokeri: { ...R.rokeri } }, sparE = E.rokeri, raderna = { ...E }; // raderna i sin ordning
+    const s = SIM.createState(1, START), p = vuxna(s)[0];
+    const v = SIM.vaderNu(s);
+    let x = 2;
+    // en färdig station av slaget k ute, med en fisk som hängs upp nu
+    const station = (k: string) => { const t = { id: s.nextStation = (s.nextStation ?? 0) + 1, k, x, y: 2, kvar: 0, tork: [{ k: 'fisk', n: 1, t: s.now, ag: {} }] } as SIM.Station; x += 4; (s.stationer ??= []).push(t); SIM.touch(s); return t; };
+    const del = (t: SIM.Station, k: SIM.TorkSlag) => torrDel(s, t.tork![0], k);
+    // tolv timmar regn över stationerna
+    const regna = () => { v.nb = 1; v.sno = false; v.lage = 'regn'; SIM.stepBlotVed(s, 12 * 3600); s.now += 12 * HOUR; v.nb = 0; v.lage = 'klart'; };
+    try {
+      // regnet: torkställningens rad torkar inte i regn, rökeriets gör det; med regn på torkställningens rad torkar den vidare
+      const ute = station('tork'), rok = station('rokeri'), t0 = rok.tork![0].t;
+      const tomt = SIM.roofed(s, ute.x, ute.y) || SIM.roofed(s, rok.x, rok.y);
+      regna();
+      const stod = del(ute, 'tork'), rokStod = rok.tork![0].t === t0;
+      R.tork.regn = true; const ute2 = station('tork'); regna();
+      const vidare = del(ute2, 'tork'), vantat = 12 / (SIM.TORK.dygn * 24);
+      R.tork.regn = false;
+      // elden: rökeriet med sin rad i ELDSTATIONER röks inte utan eld; utan raden räknas tiden från när fisken hängdes upp
+      const rok2 = station('rokeri'); s.now += DAY;
+      const utanEld = del(rok2, 'rokeri');
+      delete E.rokeri;
+      const utanRad = del(rok2, 'rokeri');
+      // tiden ur raden: två dygn i stället för ett, så halva tiden har gått
+      R.rokeri.dygn = () => 2; const halv = del(rok2, 'rokeri');
+      R.rokeri.dygn = sparR.rokeri.dygn; E.rokeri = sparE;
+      // en torkställning med en rad i ELDSTATIONER torkar bara medan dess eld brinner
+      E.tork = { ...sparE! };
+      const ute3 = station('tork'); s.now += DAY;
+      const ingenEld = del(ute3, 'tork');
+      SIM.setAmount(s, 'ved', 20); SIM.elda(s, p, ute3, 24); SIM.stepStationsEld(s, 6 * 3600);
+      const medEld = del(ute3, 'tork'), eldVantat = 6 / (SIM.TORK.dygn * 24);
+      delete E.tork; for (const t of SIM.stationerOf(s)) if (t.k === 'tork') t.eld = undefined;
+      // räknaren ur raden: det rökta som tas ner räknas i radens räknare
+      R.rokeri.raknare = 'provRokt';
+      const rok3 = station('rokeri'); rok3.tork![0].rok = 2 * DAY; rok3.tork![0].n = 2;
+      for (const t of [rok, rok2]) t.tork = [];
+      SIM.torka(s, p, 1, 'rokeri');
+      const raknat = (s.stat?.provRokt as number) ?? 0;
+      R.rokeri.raknare = sparR.rokeri.raknare;
+      // handlingen ur raden: med en handling som byn inte har någon station för kan ingen torka vid torkställningen
+      p.tek = { ...(p.tek ?? {}), tork: 1 };
+      for (const t of SIM.stationerOf(s)) if (t.k === 'tork') t.tork = [{ k: 'fisk', n: 1, t: s.now - 10 * DAY, ag: {} }];
+      const kanTorka = SIM.kanTorka(s, p, 'tork');
+      for (const t of SIM.stationerOf(s)) if (t.k === 'rokeri') t.kvar = 1; // rökerierna är inte färdiga
+      SIM.touch(s);
+      R.tork.act = 'roka'; const kanAnnan = SIM.kanTorka(s, p, 'tork');
+      return [
+        [`stationerna står ute (${tomt ? 'under tak' : 'ute'})`, !tomt],
+        [`i regnet står torkningen på torkställningen still (${stod.toFixed(3)}), rökeriet arbetar i regn (${rokStod ? 'tiden flyttas inte' : 'tiden flyttas'})`, stod < 1e-9 && rokStod],
+        [`med regn på torkställningens rad torkar den vidare i regnet (${vidare.toFixed(3)} av ${vantat.toFixed(3)})`, Math.abs(vidare - vantat) < 1e-6],
+        [`rökeriet med en rad i ELDSTATIONER röker inte utan eld (${utanEld.toFixed(2)}), och utan raden har ett dygn gått (${utanRad.toFixed(2)})`, utanEld === 0 && utanRad === 1],
+        [`tiden kommer ur raden: två dygn på rökeriets rad ger halva efter ett dygn (${halv.toFixed(2)})`, Math.abs(halv - 0.5) < 1e-9],
+        [`en torkställning med en rad i ELDSTATIONER torkar inte utan eld (${ingenEld.toFixed(3)}) men medan elden brinner (${medEld.toFixed(3)} av ${eldVantat.toFixed(3)})`, ingenEld === 0 && Math.abs(medEld - eldVantat) < 1e-6],
+        [`det rökta som tas ner räknas i radens räknare (${raknat})`, raknat === 2],
+        [`handlingen ur raden: med torka kan byn torka (${kanTorka ? 'ja' : 'nej'}), med en handling utan station inte (${kanAnnan ? 'ja' : 'nej'})`, kanTorka && !kanAnnan],
+      ] as [string, boolean][];
+    } finally { Object.assign(R.tork, sparR.tork); Object.assign(R.rokeri, sparR.rokeri); for (const k in E) delete E[k]; Object.assign(E, raderna); }
   },
 };
