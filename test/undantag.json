@@ -1,5 +1,5 @@
 {
-  "summa": 1118,
+  "summa": 1111,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -8,9 +8,6 @@
       "vatten": 2,
       "balte": 1,
       "tomma_latrin": 1
-    },
-    "src/sim/arv.ts": {
-      "hund": 1
     },
     "src/sim/baner.ts": {
       "baner": 4,
@@ -309,8 +306,7 @@
       "gravvard": 1
     },
     "src/sim/hage.ts": {
-      "trad": 1,
-      "hund": 1
+      "trad": 1
     },
     "src/sim/halsa.ts": {
       "slade": 1,
@@ -756,9 +752,6 @@
     "src/sim/styre.ts": {
       "strid": 3,
       "val": 2
-    },
-    "src/sim/tamdjur.ts": {
-      "hund": 5
     },
     "src/sim/tatuering.ts": {
       "tatuera": 1

@@ -50,10 +50,10 @@ function tamHtml() {
       ${a.varper ? rd('Ägg', iIstiden(kalender(s, ui.nu).ai) ? 'Inga ägg i istiden' : `Värper ${kortTal(HONS.agg * DAY / HOUR)} ägg om året, utom i istiden. Äggen blir ägarens`, `${iIstiden(kalender(s, ui.nu).ai) ? 0 : kortTal(HONS.agg * DAY / HOUR)} ägg/år`) : ''}
       ${a.dricker === 0 ? '' : rad('Vätska', 1 - (d.torst ?? 0), d.torstTim ? `${Math.floor(d.torstTim)} h utan` : pr(1 - (d.torst ?? 0)), d.torstTim ? `Har inte fått vatten på ${Math.floor(d.torstTim)} timmar och ger ingen mjölk` : 'Vätskan: djuret dricker när den är slut, vid stranden, ur vattenhon eller snö', d.torstTim ? 'low' : 'skill', true)}
       ${rd('Ägare', d.agare !== undefined ? 'Ägaren. Djuret ärvs och matas av hen' : 'Byn äger djuret', q ? pLink(q) : d.agare !== undefined ? '–' : 'Byn')}
-      ${d.art === 'hund' && d.lojal !== undefined ? rad('Lojalitet', d.lojal, pr(d.lojal), 'Lojalitet mot ägaren: växer när ägaren matar och är nära, sjunker när hen är långt borta och när hunden är hungrig', 'skill') : ''}
+      ${a.lojal && d.lojal !== undefined ? rad('Lojalitet', d.lojal, pr(d.lojal), `Lojalitet mot ägaren: växer när ägaren matar och är nära, sjunker när hen är långt borta och när ${a.ord[3]} är hungrig`, 'skill') : ''}
       ${tamArt(d.art).ull ? rad('Ull', d.ull ?? 0, pr(d.ull ?? 0), (d.ull ?? 0) >= 1 ? 'Ullen är full och kan klippas' : 'Ullen växer ut och klipps med kniven', 'skill') : ''}
       ${tamArt(d.art).mjolk ? rad('Mjölk', d.mjolk ?? 0, pr(d.mjolk ?? 0), (d.mjolk ?? 0) >= 1 ? 'Full av mjölk och kan mjölkas' : `Mjölken växer till, och ${tamArt(d.art).ord[3]} mjölkas två gånger om året`, 'skill') : ''}
-      ${d.art !== 'hund' ? plats : ''}
+      ${a.lojal ? '' : plats}
       ${egRader(tamEg(d), tamEg({ art: d.art }), !!tamArt(d.art).styrka)}
     </dl>`;
 }

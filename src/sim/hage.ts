@@ -340,7 +340,8 @@ export function betesdjurSteg(s: State, dt: number) {
 // det (arbetet, HAGE.vallaMin), och leder det till hagen (vallaLed); djuret går bredvid (ledMed), och framme släpps det in (vallaKlar)
 // djuret leds i repet just nu (Task.leder)
 export const leds = (s: State, d: Tamdjur) => living(s).some(p => p.task?.leder?.includes(d.id));
-export const vallaHund = (s: State, p: Person) => tamdjurOf(s).find(d => d.art === 'hund' && d.agare === p.id && (d.lojal ?? 0) >= HAGE.hundLojal);
+// det trogna djuret som vallar (fältet vallar på artens rad, steg 16.3.141)
+export const vallaHund = (s: State, p: Person) => tamdjurOf(s).find(d => !!tamArt(d.art).vallar && d.agare === p.id && (d.lojal ?? 0) >= HAGE.hundLojal);
 // djuren som vallas tillsammans med d: med en hund alla i samma hage (eller alla lösa), annars bara d
 function flocken(s: State, p: Person, d: Tamdjur) {
   if (!vallaHund(s, p)) return [d];
@@ -414,6 +415,7 @@ export function vallaKlar(s: State, p: Person, ref?: number, led?: Tamdjur[]) {
   if (fran) fran.vilar ??= s.now; // den nedbetade hagen får vila (steg 16.3.115)
   ovaArbete(s, p, 'valla', HAGE.vallaMin); gjort(s, p, 'vallat'); count(s, 'vallat', fl.length);
   if (fl.length > 1) count(s, 'vallatMedHund');
-  if (fran && forstaGang(s, 'hageFlytt')) log(s, `${p.name} flyttade ${fl.length > 1 ? 'djuren med hundens hjälp' : tamArt(d.art).ord[3]} till en ny hage, och den gamla fick växa igen.`, 'world', [p.id]);
+  const hj = fl.length > 1 ? vallaHund(s, p) : undefined; // djuret som hjälpte till att valla
+  if (fran && forstaGang(s, 'hageFlytt')) log(s, `${p.name} flyttade ${fl.length > 1 ? `djuren${hj ? ` med ${gen(tamArt(hj.art).ord[3])} hjälp` : ''}` : tamArt(d.art).ord[3]} till en ny hage, och den gamla fick växa igen.`, 'world', [p.id]);
   else if (forstaGang(s, 'vallatDjur')) log(s, `${p.name} ledde ${tamArt(d.art).ord[3]} in i hagen med ett rep.`, 'world', [p.id]);
 }

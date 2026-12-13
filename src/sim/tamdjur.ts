@@ -1,4 +1,4 @@
-import { gen, honom } from './ord';
+import { gen, honom, stor } from './ord';
 // ---------- de tama djuren (fas 9.8, Djuren i detalj) ----------
 // De tama djuren är rader i registret TAMDJUR, som de vilda arterna i DJUR (redskap.ts): hunden, fåren och getterna är
 // individer med art, ålder, hunger och ägare (s.tamdjur), också hönsen (steg 16.3.60). Inga personligheter, ingen avel på
@@ -44,9 +44,13 @@ import { grundvarde } from './varde';
 // värper (varpa i hons.ts); flock = byn håller högst så många av arten och saknar den tills den har ett (levMal i boskap.ts); skygg = så nära
 // (rutor) någon kan komma innan djuret springer undan i bilden, som de vilda fåglarna (steg 16.3.60)
 // slaktas = saken det avlivade djuret blir, som slaktas vid slaktbänken efter sin rad i DJUR (redskap.ts); utan fältet slaktas arten inte (hästen, hunden, steg 16.3.93)
-export interface TamArt { slaktas?: string; sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde?: number; vardeAv?: string; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
+// lojal = djuret är troget en enda person: lojaliteten (0–1) växer när ägaren matar det och är nära och sjunker när det är hungrigt eller lämnas,
+// under HUND.grans byter det till den som matat det mer eller rymmer, och när ägaren dör går det till den som matat det mest i stället för att ärvas
+// (stepHund; arv.ts); vild = det djuret blir när det rymmer till skogen; vaktar = det lojala djuret vaktar: hör faror och skäller, skrämmer
+// rovdjuren och ställer sig vid djuren i fara (vakthundar, hundSkaller); vallar = det lojala djuret vallar ägarens flock på en gång (vallaHund i hage.ts) (steg 16.3.141)
+export interface TamArt { lojal?: true; vild?: string; vaktar?: true; vallar?: true; slaktas?: string; sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde?: number; vardeAv?: string; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
 export const TAMDJUR = {
-  hund: { namn: 'Hund', vardeAv: 'slaktget', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
+  hund: { namn: 'Hund', lojal: true, vild: 'varg', vaktar: true, vallar: true, vardeAv: 'slaktget', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
   far: { namn: 'Får', slaktas: 'slaktfar', ord: ['ett', 'får', 'får', 'fåret'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 10, vuxen: 1, ikon: 'radjur', ater: 1, pals: 0.15, dricker: 1, tal: 1, mod: 0.3, tam: 1, ull: 2, unge: 'ett lamm', lev: 'levfar', spark: 0.2 },
   get: { namn: 'Get', slaktas: 'slaktget', ord: ['en', 'get', 'getter', 'geten'], foder: ['lovkarve', 'torrgras'], bete: 'buskar', liv: 12, vuxen: 1, ikon: 'radjur', ater: 1, pals: 0.4, dricker: 1, tal: 1.2, mod: 0.5, tam: 0.8, mjolk: 2, unge: 'en killing', lev: 'levget', spark: 0.3 },
   // kon (steg 10.10.1): äter som två får, ger mest mjölk och mest slakt, och lever längst
@@ -145,7 +149,7 @@ export function stepTamdjur(s: State, dt = 3600) {
     const alder = tamAlder(s, d);
     if (alder > a.liv * GAMMAL_FRAN && chansPer(s, dorAvAlderTim(a), 3600, dt, 'tamdjur')) { tamDor(s, d, 'alder'); continue; }
     if (a.varper) varpa(s, d, a.varper, dt); // hönan värper (steg 16.3.60)
-    if (d.art === 'hund') stepHund(s, d, tim);
+    if (a.lojal) stepHund(s, d, tim); // det trogna djuret (steg 16.3.141)
   }
 }
 
@@ -172,7 +176,7 @@ export function mataKlar(s: State, p: Person, ref?: number) {
   takeMaterial(s, p, k, 1, d.agare !== p.id); // ett eget djur äter ägarens foder först och sedan byns, byns djur byns (steg 15.1.164)
   d.hunger = 0; // en sak foder gör djuret mätt
   (d.matad ??= {})[p.id] = (d.matad[p.id] ?? 0) + 1;
-  if (d.art === 'hund' && d.agare === p.id) d.lojal = Math.min(1, (d.lojal ?? HUND.start) + HUND.mata);
+  if (tamArt(d.art).lojal && d.agare === p.id) d.lojal = Math.min(1, (d.lojal ?? HUND.start) + HUND.mata);
   ovaArbete(s, p, 'mata', TAM.mataMin); gjort(s, p, 'matat'); handelse(s, p, 'skotteDjur', undefined, tamArt(d.art).ord[3]); // (steg 12.1.134)
   if (forstaGang(s, 'matatDjur')) log(s, `${p.name} matade byns ${tamArt(d.art).ord[1]} för första gången.`, 'world', [p.id]);
 }
@@ -228,21 +232,22 @@ export const HUND = balans('hund', {
   folj: 2, // en hund som följer håller sig inom så här många rutor från ägaren
 });
 const hundRymmer = (s: State, d: Tamdjur, varfor: string) => {
+  const a = tamArt(d.art);
   count(s, 'hundRymde');
-  log(s, `${varfor} Hunden sprang ut i skogen och blev varg igen.`, 'world', d.agare !== undefined ? [d.agare] : []);
+  log(s, `${varfor} ${stor(a.ord[3])} sprang ut i skogen och blev ${a.vild ?? 'vild'} igen.`, 'world', d.agare !== undefined ? [d.agare] : []);
   tamDor(s, d, 'rymde');
 };
 // den som matat hunden mest och lever (inte ägaren)
 const mestMatat = (s: State, d: Tamdjur, utom?: number) => Object.entries(d.matad ?? {}).map(([id, n]) => [Number(id), n] as const)
   .filter(([id, n]) => id !== utom && n > 0 && byId(s, id)?.died === undefined).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
 export function stepHund(s: State, d: Tamdjur, tim = 1) {
-  const p = d.agare !== undefined ? byId(s, d.agare) : undefined;
+  const p = d.agare !== undefined ? byId(s, d.agare) : undefined, ord = tamArt(d.art).ord;
   if (!p || p.died !== undefined) {
     const ny = mestMatat(s, d, d.agare);
-    if (!ny) { hundRymmer(s, d, p ? `${p.name} var död, och ingen annan hade matat hunden.` : 'Ingen tog hand om hunden.'); return; }
+    if (!ny) { hundRymmer(s, d, p ? `${p.name} var död, och ingen annan hade matat ${ord[3]}.` : `Ingen tog hand om ${ord[3]}.`); return; }
     const q = byId(s, ny[0])!;
     d.agare = q.id; d.lojal = HUND.byte; count(s, 'hundArv');
-    log(s, `${p ? `${gen(p.name)}` : 'Byns'} hund gick till ${q.name}, som hade matat den mest.`, 'world', [q.id]);
+    log(s, `${p ? `${gen(p.name)}` : 'Byns'} ${ord[1]} gick till ${q.name}, som hade matat den mest.`, 'world', [q.id]);
     return;
   }
   let l = d.lojal ?? HUND.start;
@@ -255,14 +260,14 @@ export function stepHund(s: State, d: Tamdjur, tim = 1) {
     if (ny && ny[1] > egen) {
       const q = byId(s, ny[0])!;
       d.agare = q.id; d.lojal = HUND.byte; count(s, 'hundBytte');
-      log(s, `${gen(p.name)} hund slutade lyda ${honom(p)} och följer nu ${q.name}, som matat den mer.`, 'world', [p.id, q.id]);
-    } else hundRymmer(s, d, `${p.name} tog inte hand om sin hund.`);
+      log(s, `${gen(p.name)} ${ord[1]} slutade lyda ${honom(p)} och följer nu ${q.name}, som matat den mer.`, 'world', [p.id, q.id]);
+    } else hundRymmer(s, d, `${p.name} tog inte hand om sin ${ord[1]}.`);
     return;
   }
   if (tillVattnet(d)) return; // den törstiga hunden går till vattnet (djurTorstSteg) i stället för att följa ägaren eller vakta
   // var hunden står avgörs av en poäng (steg 15.1.226): att följa ägaren väger lojaliteten, och att stanna vid djuren väger faran för
   // det djur som är i störst fara (hundFara). En vakthund som väger faran högre ställer sig vid djuret
-  const fara = l >= VAKTHUND.lojal ? tamUte(s).filter(t => t.art !== 'hund').map(t => ({ t, f: hundFara(s, t) })).reduce<{ t: Tamdjur; f: number } | undefined>((a, b) => b.f > (a?.f ?? 0) ? b : a, undefined) : undefined;
+  const fara = tamArt(d.art).vaktar && l >= VAKTHUND.lojal ? tamUte(s).filter(t => !tamArt(t.art).vaktar).map(t => ({ t, f: hundFara(s, t) })).reduce<{ t: Tamdjur; f: number } | undefined>((a, b) => b.f > (a?.f ?? 0) ? b : a, undefined) : undefined;
   if (fara && VAKTHUND.stanna * fara.f > l) {
     if (Math.hypot(d.x - fara.t.x, d.y - fara.t.y) > 1.5) { const hx = fara.t.x + 1, hy = fara.t.y + 0.5; if (inMap(Math.floor(hx), Math.floor(hy)) && !blocked(s, hx, hy)) { d.x = hx; d.y = hy; } else { d.x = fara.t.x; d.y = fara.t.y; } }
     count(s, 'hundVaktarDjur');
@@ -300,7 +305,7 @@ export function hundFara(s: State, t: Tamdjur) {
   return f;
 }
 // de vakthundar som vaktar nu: lojala nog, ute och med en ägare som lever
-export const vakthundar = (s: State) => tamdjurOf(s).filter(d => d.art === 'hund' && (d.lojal ?? HUND.start) >= VAKTHUND.lojal && d.fahus === undefined && d.agare !== undefined && byId(s, d.agare)?.died === undefined);
+export const vakthundar = (s: State) => tamdjurOf(s).filter(d => !!tamArt(d.art).vaktar && (d.lojal ?? HUND.start) >= VAKTHUND.lojal && d.fahus === undefined && d.agare !== undefined && byId(s, d.agare)?.died === undefined);
 // platsen (x, y) är vaktad för ett rovdjur (steg 9.8.12, 15.1.166 och 15.1.168): någon vaken är inom R rutor, eller en vakthund
 // inom VAKTHUND.skrammer × R. Samma prov för vargflocken och björnen, för djuren och förrådet
 export function vaktat(s: State, x: number, y: number, R: number, folk: Person[]) {
@@ -310,10 +315,10 @@ export function vaktat(s: State, x: number, y: number, R: number, folk: Person[]
 // en vakthund som hör faran (avst: avståndet från hunden till faran), och ägaren som hör den skälla, eller undefined
 export function hundSkaller(s: State, avst: (d: Tamdjur) => number) {
   for (const d of tamdjurOf(s)) {
-    if (d.art !== 'hund' || (d.lojal ?? HUND.start) < VAKTHUND.lojal || d.fahus !== undefined || d.agare === undefined || avst(d) >= VAKTHUND.hor) continue;
+    if (!tamArt(d.art).vaktar || (d.lojal ?? HUND.start) < VAKTHUND.lojal || d.fahus !== undefined || d.agare === undefined || avst(d) >= VAKTHUND.hor) continue;
     const p = byId(s, d.agare);
     if (!p || p.died !== undefined) continue;
-    if (forstaGang(s, 'hundSkallde')) log(s, `${gen(p.name)} hund skällde: den hade hört något ute i mörkret.`, 'world', [p.id]);
+    if (forstaGang(s, 'hundSkallde')) log(s, `${gen(p.name)} ${tamArt(d.art).ord[1]} skällde: den hade hört något ute i mörkret.`, 'world', [p.id]);
     return { hund: d, p };
   }
   return undefined;

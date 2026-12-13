@@ -3767,3 +3767,58 @@ SCENARIER.karrad = {
     } finally { delete SK.lagel; LIST.splice(LIST.indexOf('lagel'), 1); VI.splice(VI.indexOf('lagel'), 1); }
   },
 };
+
+SCENARIER.lojalart = {
+  text: 'Steg 16.3.141: hundens trohet, vakt och vallning är fälten lojal, vaktar och vallar på artens rad i TAMDJUR, och arvet, vakthundarna och hagen frågar fälten i stället för arten. En ny art med fälten och ingen annan ändring blir trogen den som matar den (lojaliteten växer, och den byter till den som matat den mer när ägaren svälter den), går till den som matat den mest när ägaren dör, hör vargarna och skäller så att ägaren vaknar, och vallar flocken; samma art utan fälten gör inget av det',
+  kor: () => {
+    const T = SIM.TAMDJUR as unknown as Record<string, SIM.TamArt | undefined>;
+    const bas: SIM.TamArt = { namn: 'Spets', ord: ['en', 'spets', 'spetsar', 'spetsen'], foder: ['kott'], liv: 12, vuxen: 1, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 };
+    T.spets = { ...bas, lojal: true, vild: 'räv', vaktar: true, vallar: true };
+    T.spetsutan = { ...bas, namn: 'Spets utan fälten' };
+    const art = (a: string) => a as SIM.TamArtId;
+    try {
+      // trogen den som matar den
+      const s = SIM.createState(3, START); klockan(s, 10); SIM.setAmount(s, 'kott', 50);
+      const [a, b] = vuxna(s);
+      const h = SIM.nyttTamdjur(s, art('spets'), a.x + 20, a.y, a.id); h.lojal = 0.5; h.hunger = 0.6;
+      const u = SIM.nyttTamdjur(s, art('spetsutan'), a.x + 20, a.y + 1, a.id); u.hunger = 0.6;
+      SIM.mataKlar(s, a, h.id); SIM.mataKlar(s, a, u.id);
+      const efterMat = h.lojal!;
+      for (let i = 0; i < 3; i++) { h.hunger = 0.6; SIM.mataKlar(s, b, h.id); u.hunger = 0.6; SIM.mataKlar(s, b, u.id); }
+      let bytte = false;
+      for (let i = 0; i < 200 && !bytte; i++) { h.hunger = 1; h.svalt = 0; u.hunger = 0; SIM.stepTamdjur(s); bytte = h.agare === b.id; }
+      const utanBytte = u.agare !== a.id || u.lojal !== undefined;
+      b.died = s.now; SIM.stepTamdjur(s);
+      const arv = SIM.tamdjurOf(s).find(d => d.id === h.id)?.agare === a.id;
+      // vaktar: byn sover, en flock 28 rutor bort
+      const vakt = (a2: string) => {
+        const t = SIM.createState(2, START); klockan(t, 2);
+        const folk = SIM.living(t), p = folk.filter(r => SIM.ageOf(r, t.now) >= SIM.ALDER.vuxen)[0];
+        for (const q of folk) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: t.now + 8 * SIM.HOUR, carry: 0 };
+        const d = SIM.nyttTamdjur(t, art(a2), p.x + 1, p.y, p.id); d.lojal = 0.9;
+        const f: SIM.Vargflock = { id: t.vargNr = 1, vargar: [10_000_008, 10_000_009], x: d.x + 28, y: d.y, mx: d.x + 28, my: d.y, gar: t.now + 48 * SIM.HOUR, hunger: 0.5, gor: 'stryker' };
+        (t.vargar ??= []).push(f);
+        const iVakt = SIM.vakthundar(t).includes(d);
+        SIM.vargSteg(t, 1);
+        return { sedd: f.sedd !== undefined, vaken: p.task?.act !== 'sova', iVakt, skall: t.stat?.hundSkallde ?? 0, valla: SIM.vallaHund(t, p) === d };
+      };
+      const ja = vakt('spets'), nej = vakt('spetsutan');
+      // arvet: den döda ägarens trogna djur ärvs inte som ett redskap (det går till den som matat det, stepHund), arten utan fältet ärvs av barnet
+      const r = SIM.createState(1, START); klockan(r, 10);
+      const [ra, rb] = vuxna(r);
+      const rh = SIM.nyttTamdjur(r, art('spets'), ra.x, ra.y, ra.id), ru = SIM.nyttTamdjur(r, art('spetsutan'), ra.x, ra.y + 1, ra.id);
+      ra.partner = undefined; rb.mother = ra.id;
+      SIM.die(r, ra, 'sjukdom');
+      const arvet = rh.agare === ra.id && ru.agare === rb.id;
+      return [
+        [`lojaliteten växer när ägaren matar den (0,5 → ${efterMat.toFixed(2)}), och arten utan fältet får ingen (${u.lojal ?? 'ingen'})`, efterMat > 0.5 && u.lojal === undefined],
+        ['den svultna byter till den som matat den mer, arten utan fältet byter inte', bytte && !utanBytte],
+        ['när ägaren dör går den till den som också matat den', arv],
+        [`den lojala hör flocken 28 rutor bort, skäller (${ja.skall}) och ägaren vaknar (${ja.vaken ? 'ja' : 'nej'})`, ja.iVakt && ja.sedd && ja.vaken && ja.skall >= 1],
+        [`arten utan fältet vaktar inte: ingen ser flocken (${nej.sedd ? 'sedd' : 'inte sedd'}) och ägaren sover`, !nej.iVakt && !nej.sedd && !nej.vaken && nej.skall === 0],
+        [`den trogna ärvs inte som ett redskap (ägare ${rh.agare === ra.id ? 'den döda' : 'arvingen'}), arten utan fältet ärvs av barnet (${ru.agare === rb.id ? 'ja' : 'nej'})`, arvet],
+        [`den lojala vallar ägarens flock (${ja.valla ? 'ja' : 'nej'}), arten utan fältet inte (${nej.valla ? 'ja' : 'nej'})`, ja.valla && !nej.valla],
+      ] as [string, boolean][];
+    } finally { delete T.spets; delete T.spetsutan; }
+  },
+};
