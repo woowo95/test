@@ -15,7 +15,7 @@
 // när hen går hem eller dör anropas `handlarKrok.hem`/`borta`, som byhandling.ts sätter; någon klocka för handlaren
 // finns inte längre. Scenarierna `byhandlingar`, `handelsfard`, `handlarby` och `handlarlast`; `npm run radhandel` mäter
 // handeln i världen (steg 11.6.7) och handlarna som skickats. Steg 11.6.10: `radHandlarSort(s, r)` väljer sorten i
-// `HANDLARSORTER` (handel.ts) efter radens rikedom per person, djur (`radDjur`: slätt oxe, skog häst) och tekniker;
+// `HANDLARSORTER` (handel.ts) efter radens rikedom per person, djur (`radDjur`: dragdjuret vars fält mark i TAMDJUR är byns mark) och tekniker;
 // `packaRad` fyller till sortens bärförmåga (`HANDLAR_UTR`), och `handlarKrok.sorter` ger grannarnas sorter till
 // handelsmålen. Steg 11.6.14: raden `gava` (gavaAffar: det byn har mest över, högst BYHANDLING.gava) går som en färd med
 // `gava: true`; vid fardFram läggs gåvan i mottagarens förråd och syn höjs med `gavaRel` (byrel.ts: värdet i tiotal
@@ -59,7 +59,7 @@ import { valjDragfordon } from './fordon';
 import { ageIndex, iIstiden } from './tid';
 import { RECEPT } from './recept';
 import { HANDEL, HANDLARSORTER, HANDLARVAROR, handlarVaraAv, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
-import type { TamArtId } from './tamdjur';
+import { TAMDJUR, tamArt, type TamArtId } from './tamdjur';
 import { gaLangs, orkFart, type Gang, type ResBehov } from './resa';
 import { FARDKROK, fardBehov, fardLetaFart, fardRisk, packaFard, packaUr } from './fardresa';
 import { snoPaMarken } from './vader';
@@ -567,11 +567,12 @@ function skickaFard(c: ByCtx, a: FardAffar, gava = false) {
   skicka(s, vl, f, BYHANDLING.barare);
   count(s, gava ? 'radgava_ut' : huvud ? 'handlare_skickad' : 'radhandel_ut');
 }
-// handlarsorten (steg 11.6.10): byns dragdjur kommer ur marken där den ligger, oxen på slätten och hästen i skogen (bete åt
-// dem); på annan mark har byn inga. Byn skickar den sista sorten i HANDLARSORTER som den är rik nog för och kan utrusta
-export function radDjur(s: State, r: VarldRad): 'oxe' | 'hast' | undefined {
+// handlarsorten (steg 11.6.10): byns dragdjur kommer ur marken där den ligger: dragdjuret (styrka på artens rad i TAMDJUR) vars
+// fält mark är byns mark (steg 16.3.143); på annan mark har byn inga. Byn skickar den sista sorten i HANDLARSORTER som den är
+// rik nog för och kan utrusta
+export function radDjur(s: State, r: VarldRad): TamArtId | undefined {
   const m = radMarkId(s, r);
-  return m === 'slatt' ? 'oxe' : m === 'skog' ? 'hast' : undefined;
+  return m ? (Object.keys(TAMDJUR) as TamArtId[]).find(a => tamArt(a).styrka && tamArt(a).mark === m) : undefined;
 }
 export function radHandlarSort(s: State, r: VarldRad): string {
   const per = r.tal.rikedom / Math.max(1, r.tal.folk) / RAD.rikPer, djur = !!radDjur(s, r);

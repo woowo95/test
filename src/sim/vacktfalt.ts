@@ -16,7 +16,7 @@ import { SAKER, SAK_LIST } from './saker';
 import { rnd } from './slump';
 import { knows } from './teknik';
 import { iIstiden, kalender } from './tid';
-import { nyttTamdjur, TamArtId, tamArt, tamVarde } from './tamdjur';
+import { nyttTamdjur, TamArtId, TAMDJUR, tamArt, tamVarde } from './tamdjur';
 import { DAY, Person, State } from './typer';
 import type { VarldRad } from './radtal';
 
@@ -27,7 +27,6 @@ export const VACKTDJUR = balans('vacktdjur', {
   honsMin: 4, honsMax: 12, // ... med så här många hönor
   vuxit: 0.9, // grödan på fälten har vuxit högst så långt
 });
-const BETE: TamArtId[] = ['far', 'get', 'ko'], DRAG: TamArtId[] = ['oxe', 'hast'];
 
 // hushållen: ett par (den med lägst id) eller en vuxen utan partner och utan föräldrar i byn
 export function hushallen(b: State): Person[] {
@@ -75,7 +74,8 @@ function byggDjuren(b: State, r: VarldRad) {
   if (!vuxna.length) return;
   const tek = new Set(r.tek), agare = () => vuxna[Math.floor(rnd(b, 'vackt') * vuxna.length)].id;
   const staket = vuxna.some(p => knows(p, 'staket')), fordon = SAK_LIST.some(k => SAKER[k]!.fordon && (!SAKER[k]!.skaffa?.tek || tek.has(SAKER[k]!.skaffa!.tek!)));
-  const arter = staket ? [...BETE, ...(fordon ? DRAG : [])] : [];
+  // betesdjuren (bete på artens rad i TAMDJUR) i hagen, och bland dem dragdjuren (styrka) där byn kan göra ett fordon (steg 16.3.143)
+  const arter = staket ? (Object.keys(TAMDJUR) as TamArtId[]).filter(a => tamArt(a).bete && (fordon || !tamArt(a).styrka)) : [];
   const m = bynsMitt(b), fodd = (a: TamArtId) => b.now - (tamArt(a).vuxen + rnd(b, 'vackt') * Math.max(0, tamArt(a).liv / 2 - tamArt(a).vuxen)) * DAY;
   let budget = Math.floor(r.tal.rikedom * VACKTDJUR.andel);
   // hundarna

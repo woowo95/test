@@ -3864,3 +3864,50 @@ SCENARIER.hundslakt = {
     ] as [string, boolean][];
   },
 };
+// steg 16.3.143: betesdjuren och dragdjuren i världen som väcks, och radens dragdjur, väljs ur TAMDJUR (bete, styrka och fältet
+// mark) i stället för listor med namn (vacktfalt.ts och radDjur i byhandling.ts)
+SCENARIER.dragrad = {
+  text: 'Steg 16.3.143: betesdjuren och dragdjuren i världen som väcks, och radens dragdjur, väljs ur TAMDJUR: bete, styrka och fältet mark (den mark dragdjuret hör till). En ny art med styrka och mark och ingen annan ändring blir dragdjuret för en by på sin mark: byn skickar en handlare med den som packdjur, och den bär efter sin styrka; samma art utan mark är ingen bys dragdjur. I den väckta byn står den nya arten i hagen där byn kan göra ett fordon, men inte där byn inte kan det; oxen på slätten och hästen i skogen är som förut',
+  kor: () => {
+    const T = SIM.TAMDJUR as unknown as Record<string, SIM.TamArt | undefined>;
+    const bas: SIM.TamArt = { namn: 'Jak', ord: ['en', 'jak', 'jakar', 'jaken'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, varde: 1, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, styrka: 6, snabb: 0.6 };
+    T.jak = { ...bas, mark: 'berg' };
+    const art = (a: string) => a as SIM.TamArtId;
+    try {
+      // radens dragdjur: byns ruta i världen får marken m
+      const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!, v = SIM.varldMark(s)!;
+      const r = vl.rader!.filter(q => q.sort === 'by' && SIM.lever(vl, q) && q.x !== undefined).sort((a, b) => b.tal.folk - a.tal.folk)[0];
+      const paMark = (m: SIM.MarkId) => { v.mark[r.y! * v.w + r.x!] = SIM.MARK_IDS.indexOf(m); return SIM.radDjur(s, r); };
+      const berg = paMark('berg'), slatt = paMark('slatt'), skog = paMark('skog'), myr = paMark('myr');
+      paMark('berg');
+      r.tal.rikedom = Math.round(1.2 * SIM.RAD.rikPer * Math.max(1, r.tal.folk)); r.tek = [...new Set([...r.tek, 'ryggsack'])];
+      const sort = SIM.radHandlarSort(s, r);
+      const over = () => 10000, l = SIM.packaRad(SIM.cloneState(s).varld!.rader!.find(x => x.nr === r.nr)!, () => 0.5, over, sort, SIM.radDjur(s, r));
+      const jakBar = SIM.utrVikt('packdjur', art('jak')), oxeBar = SIM.utrVikt('packdjur', 'oxe');
+      T.jak = { ...bas };
+      const utanMark = SIM.radDjur(s, r);
+      T.jak = { ...bas, mark: 'berg' };
+      // den väckta byn: med och utan fordon
+      const vacka = (fordon: boolean) => {
+        const t = SIM.createState(6, Date.UTC(2026, 0, 1)), tvl = t.varld!;
+        const q = tvl.rader!.filter(x => x.sort === 'by' && SIM.lever(tvl, x)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
+        q.tal.folk = 24; q.tal.rikedom = 6000; q.tal.mat = 1200;
+        const fordonTek = new Set(SIM.SAK_LIST.filter(k => SIM.SAKER[k]!.fordon).map(k => SIM.SAKER[k]!.skaffa?.tek).filter(Boolean) as string[]);
+        q.tek = Object.values(SIM.TEK).filter(x => x.niva <= 3).map(x => x.id).filter(x => fordon || !fordonTek.has(x));
+        if (fordon) q.tek = [...new Set([...q.tek, ...fordonTek, 'staket'])]; else q.tek = [...new Set([...q.tek, 'staket'])];
+        const b = SIM.vackBy(t, q.nr)!;
+        const djur = SIM.tamdjurOf(b);
+        return { jak: djur.filter(d => d.art === art('jak')).length, iHagen: djur.filter(d => d.art === art('jak')).every(d => d.hage !== undefined), bete: SIM.betesdjurOf(b).filter(d => !SIM.tamArt(d.art).styrka).length, drag: djur.filter(d => SIM.tamArt(d.art).styrka).length };
+      };
+      const med = vacka(true), utan = vacka(false);
+      return [
+        [`på berget är jaken byns dragdjur (${berg ?? 'inget'}), oxen på slätten (${slatt ?? 'inget'}), hästen i skogen (${skog ?? 'inget'}) och på myren inget (${myr ?? 'inget'})`, berg === art('jak') && slatt === 'oxe' && skog === 'hast' && myr === undefined],
+        [`den rika byn på berget skickar en handlare med jaken som packdjur (${sort}, ${l.djur ?? 'inget djur'})`, sort !== 'vandrande' && l.djur === art('jak')],
+        [`jaken bär efter sin styrka: ${jakBar} vikt mot oxens ${oxeBar}`, jakBar > oxeBar],
+        [`samma art utan mark är ingen bys dragdjur (${utanMark ?? 'inget'})`, utanMark === undefined],
+        [`i den väckta byn som kan göra ett fordon står jaken i hagen (${med.jak} jakar, ${med.drag} dragdjur, ${med.bete} andra betesdjur)`, med.jak > 0 && med.iHagen],
+        [`där byn inte kan göra ett fordon finns inga dragdjur men betesdjur (${utan.drag} dragdjur, ${utan.bete} betesdjur)`, utan.drag === 0 && utan.bete > 0],
+      ] as [string, boolean][];
+    } finally { delete T.jak; }
+  },
+};

@@ -31,6 +31,7 @@ import { handelse } from './rykten';
 import { kronikaBer } from './berattelser';
 import { varpa } from './hons';
 import { grundvarde } from './varde';
+import type { MarkId } from './varldmark';
 
 // en art av tamdjur. ord = en/ett, ett djur, flera, det bestämda; foder = det man matar djuret med, det bästa först (hela saker); bete = djuret betar i hagen (steg 9.8.4),
 // och betet det helst äter; liv = hur många dygn (år i spelet) det lever, vuxen = när det är fullvuxet, varde = det fasta värdet i
@@ -48,7 +49,9 @@ import { grundvarde } from './varde';
 // under HUND.grans byter det till den som matat det mer eller rymmer, och när ägaren dör går det till den som matat det mest i stället för att ärvas
 // (stepHund; arv.ts); vild = det djuret blir när det rymmer till skogen; vaktar = det lojala djuret vaktar: hör faror och skäller, skrämmer
 // rovdjuren och ställer sig vid djuren i fara (vakthundar, hundSkaller); vallar = det lojala djuret vallar ägarens flock på en gång (vallaHund i hage.ts) (steg 16.3.141)
-export interface TamArt { lojal?: true; vild?: string; vaktar?: true; vallar?: true; slaktas?: string; sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde?: number; vardeAv?: string; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
+// mark = dragdjuret (en art med styrka) hör till den marken i världen: en by där har det som dragdjur och packdjur (radDjur i
+// byhandling.ts) (steg 16.3.143)
+export interface TamArt { mark?: MarkId; lojal?: true; vild?: string; vaktar?: true; vallar?: true; slaktas?: string; sjalv?: true; varper?: string; flock?: number; skygg?: number; namn: string; ord: [string, string, string, string]; foder: readonly string[]; bete?: 'gras' | 'buskar'; liv: number; vuxen: number; varde?: number; vardeAv?: string; ikon: string; ater: number; mjolk?: number; ull?: number; unge?: string; lev?: string; styrka?: number; snabb?: number; ute?: true; fangas?: string; pals?: number; dricker?: number; tal?: number; mod?: number; tam?: number; rids?: true; spark?: number; kon?: 'hane' | 'hona' } // kon: könet när arten bara har ett (oxen är en kastrerad tjur, steg 15.1.203) // spark: hur mycket risken för en spark gäller den som sköter djuret (OLYCKOR, steg 12.1.141) // rids: kan bära en ryttare med ridsadel (steg 11.11.4)
 export const TAMDJUR = {
   hund: { namn: 'Hund', lojal: true, vild: 'varg', vaktar: true, vallar: true, slaktas: 'varg', vardeAv: 'slaktget', ord: ['en', 'hund', 'hundar', 'hunden'], foder: ['slaktrens', ...KOTTSLAG, 'gaddkott', 'braxkott'], liv: 12, vuxen: 1, ikon: 'varg', ater: 1, pals: 0.2, dricker: 1, tal: 1, mod: 0.8, tam: 1 },
   far: { namn: 'Får', slaktas: 'slaktfar', ord: ['ett', 'får', 'får', 'fåret'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 10, vuxen: 1, ikon: 'radjur', ater: 1, pals: 0.15, dricker: 1, tal: 1, mod: 0.3, tam: 1, ull: 2, unge: 'ett lamm', lev: 'levfar', spark: 0.2 },
@@ -56,10 +59,10 @@ export const TAMDJUR = {
   // kon (steg 10.10.1): äter som två får, ger mest mjölk och mest slakt, och lever längst
   ko: { namn: 'Ko', slaktas: 'slaktko', ord: ['en', 'ko', 'kor', 'kon'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1, mod: 0.5, tam: 1, mjolk: 4, unge: 'en kalv', lev: 'levko', spark: 1 },
   // dragdjuren (steg 10.10.3): oxen är billigare, starkare och långsammare och får inga ungar; hästen är dyrare och snabbare, får föl och slaktas inte (inget fält slaktas); oxen slaktas som kon
-  oxe: { namn: 'Oxe', slaktas: 'slaktko', ord: ['en', 'oxe', 'oxar', 'oxen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, lev: 'levoxe', styrka: 4, snabb: 0.7, spark: 1.2, kon: 'hane' },
+  oxe: { namn: 'Oxe', slaktas: 'slaktko', ord: ['en', 'oxe', 'oxar', 'oxen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 15, vuxen: 2, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 1.2, mod: 0.7, tam: 0.9, lev: 'levoxe', mark: 'slatt', styrka: 4, snabb: 0.7, spark: 1.2, kon: 'hane' },
   // grisen (steg 10.10.13): kultingen fångas i buren och går lös i byn; ägaren ger den rester från slakten och skörden, och rötter när de inte räcker. Inga ungar
   gris: { namn: 'Gris', slaktas: 'slaktgris', ord: ['en', 'gris', 'grisar', 'grisen'], foder: ['slaktrens', 'vaxtrest', 'rotter'], liv: 10, vuxen: 1, ikon: 'vildsvin', ater: 1, pals: 0.8, dricker: 1, tal: 1, mod: 0.6, tam: 0.7, ute: true, fangas: 'kulting', spark: 0.5 },
-  hast: { namn: 'Häst', ord: ['en', 'häst', 'hästar', 'hästen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 20, vuxen: 3, varde: 80, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 0.9, mod: 0.4, tam: 0.8, unge: 'ett föl', lev: 'levhast', styrka: 3, snabb: 1, rids: true, spark: 1.2 },
+  hast: { namn: 'Häst', ord: ['en', 'häst', 'hästar', 'hästen'], foder: ['torrgras', 'lovkarve'], bete: 'gras', liv: 20, vuxen: 3, varde: 80, ikon: 'radjur', ater: 2, pals: 0.8, dricker: 2, tal: 0.9, mod: 0.4, tam: 0.8, unge: 'ett föl', lev: 'levhast', mark: 'skog', styrka: 3, snabb: 1, rids: true, spark: 1.2 },
   // hönan (steg 9.8.10 och 16.3.60): köps av handlaren, går lös i byn, letar mat själv, dricker så lite att det inte räknas och värper ägg. Inga kycklingar
   hona: { namn: 'Höna', ord: ['en', 'höna', 'hönor', 'hönan'], foder: [], liv: 6, vuxen: 0.5, varde: 4, ikon: 'fagel', ater: 0, pals: 0.5, dricker: 0, tal: 0.8, mod: 0.2, tam: 1, ute: true, kon: 'hona', lev: 'levhons', sjalv: true, varper: 'agg', flock: 20, skygg: 1.5 },
 } as const satisfies Record<string, TamArt>;

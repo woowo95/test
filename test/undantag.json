@@ -1,5 +1,5 @@
 {
-  "summa": 1111,
+  "summa": 1110,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -152,7 +152,6 @@
     },
     "src/sim/byhandling.ts": {
       "silver": 2,
-      "skog": 1,
       "vagn": 2,
       "mat": 1
     },
