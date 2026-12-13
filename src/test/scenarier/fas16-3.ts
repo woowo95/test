@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146 och 16.3.147).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147 och 16.3.148).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4104,6 +4104,45 @@ SCENARIER.saltrad = {
       [`med raden finns handlingen (${m.act ?? 'ingen'}) och raden i TILLVERKA, med saltfiskens recept och braxenköttet i stället för fisken (${JSON.stringify(m.rad?.av)}, ${m.rad?.text ?? 'ingen text'})`, m.act === 'Saltar in braxenkött' && m.rad?.ger === 'saltfisk' && m.rad.n === g && m.rad.av.braxkott === SIM.RECEPT.saltfisk.av!.fisk && m.rad.av.salt === SIM.RECEPT.saltfisk.av!.salt && m.rad.av.fisk === undefined],
       [`överskottet går till saltningen i hela recept: ${m.fordelat} braxenkött av två recept, och byn vill ha ${m.saltVill} saltad fisk (projektets mål ${m.vill}, brist ${m.brist})`, m.fordelat === 2 * g && m.saltVill === 2 * g && m.vill === 2 * g && m.brist > 0],
       [`arbetet går att välja (${m.uppgift ?? 'inget'}) och tar braxenkött och salt och ger saltad fisk (braxenkött ${m.fore.brax} → ${m.efter.brax}, salt ${m.fore.salt} → ${m.efter.salt}, saltad fisk ${m.fore.saltfisk} → ${m.efter.saltfisk})`, m.uppgift === 'salta_braxkott' && m.efter.brax === m.fore.brax - SIM.RECEPT.saltfisk.av!.fisk && m.efter.salt === m.fore.salt - 1 && m.efter.saltfisk === m.fore.saltfisk + g],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.permal = {
+  text: 'Steg 16.3.148: hur många som kan göra en handling mot samma mål är fältet perMal på handlingens rad i ACTS (1 utan fältet), och hjälparen upptagen i folk.ts frågar det i stället för att varje handling skriver sitt eget villkor. Utan fältet bär en den döde till graven; när begrava har perMal 2 och ingen annan ändring går två till kroppen och bär den, och den begravs',
+  kor: () => {
+    const rad = SIM.ACTS.begrava, fore = rad.perMal;
+    // en by där en dör: hur många som på en gång går till kroppen (begrava) eller bär den till graven (grava), och om den begravs
+    const prov = (perMal?: number) => {
+      if (perMal === undefined) delete rad.perMal; else rad.perMal = perMal;
+      try {
+        const s = SIM.createState(6, START), v = vuxna(s), d = v[1]!;
+        klockan(s, 10); tandEld(s); setFood(s, 200);
+        SIM.die(s, d, 'alderdom');
+        const kr = s.kvarlevor!.find(k => k.k === 'kropp' && k.vem === d.id)!;
+        kr.naraT = kr.annanT = s.now; // alla vill bära hen genast, så att fler än en hinner välja det
+        // hjälparen själv: en annan går redan till kroppen
+        const a = v[2]!, b = v[3]!, t0 = a.task;
+        a.task = { act: 'begrava', phase: 'go', tx: kr.x, ty: kr.y, until: s.now + HOUR, carry: 0, ref: kr.id, why: '' } as SIM.Task;
+        const upp = SIM.upptagen(s, b, ['begrava', 'grava'], kr.id);
+        a.task = t0;
+        let mest = 0, barMest = 0, h = 0; const barare = new Set<number>();
+        while (s.kvarlevor?.some(k => k.id === kr.id) && h < 72 * 12) {
+          kor(s, 1 / 12); h++;
+          const med = living(s).filter(p => (p.task?.act === 'begrava' || p.task?.act === 'grava') && p.task.ref === kr.id);
+          const bar = med.filter(p => p.task!.act === 'grava');
+          for (const p of bar) barare.add(p.id);
+          mest = Math.max(mest, med.length); barMest = Math.max(barMest, bar.length);
+        }
+        return { upp, mest, barMest, barare: barare.size, begravd: !!s.gravar?.some(g => g.vem === d.id), h: Math.round(h / 12) };
+      } finally { if (fore === undefined) delete rad.perMal; else rad.perMal = fore; }
+    };
+    const en = prov(), tva = prov(2);
+    return [
+      [`utan fältet är kroppen upptagen när en annan redan går dit (${en.upp}), och med perMal 2 inte (${tva.upp})`, en.upp && !tva.upp],
+      [`utan fältet tar en hand om den döde i taget (högst ${en.mest} på en gång) och hen begravs (${en.begravd ? `efter ${en.h} timmar` : 'nej'})`, en.mest === 1 && en.begravd],
+      [`med perMal 2 går två till kroppen (högst ${tva.mest} på en gång, aldrig fler än två)`, tva.mest === 2],
+      [`med perMal 2 bär två den döde till graven på en gång (${tva.barMest} på en gång, ${tva.barare} som bar) och hen begravs (${tva.begravd ? `efter ${tva.h} timmar` : 'nej'})`, tva.barMest === 2 && tva.begravd],
     ] as [string, boolean][];
   },
 };

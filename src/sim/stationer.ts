@@ -8,7 +8,7 @@ import { clamp, hash3 } from './slump';
 import { Act, DAY, type Skill, Fire, GRANNAR4, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { eldPlats, eldensRutor, getMap } from './karta';
 import { knows } from './teknik';
-import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log } from './folk';
+import { ALDER, ageOf, alive, byId, count, andraGor, enTill, familjOf, forstaGang, gjort, living, log, upptagen } from './folk';
 import { han, hans, sinOrd, stor } from './ord';
 import { getable, isFamily, Recept, takeMaterial } from './behov';
 import { byBrist, eldReserv, materialBuffert, stationBrist } from './forradsmal';
@@ -754,7 +754,7 @@ export function mattaAt(s: State, x: number, y: number) {
 // är rutan en plats vid ett bord (en stubbe)?
 export const sittAt = (s: State, x: number, y: number) => !!s.stationer?.length && x >= 0 && y >= 0 && x < W && stationRutor(s).sitt.has(Math.floor(y) * W + Math.floor(x));
 // den färdiga station där handlingen görs, om byn har en. Med p: bara en station där det finns plats åt p (steg 4.5.3.6)
-export const stationFor = (s: State, act: Act, p?: Person) => stationerOf(s).find(t => isKlar(t) && helStation(s, t) && stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !upptagen(s, t, p))); // bara en hel station (steg 9.4.2)
+export const stationFor = (s: State, act: Act, p?: Person) => stationerOf(s).find(t => isKlar(t) && helStation(s, t) && stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p))); // bara en hel station (steg 9.4.2)
 // hur många som kan arbeta vid stationen samtidigt (steg 4.5.3.6): registrets `samtidigt`, annars en vid en arbetsstation
 // (arbetsbänkarna) och hur många som helst vid de andra
 const samtidigt = (d?: StationDef) => d?.samtidigt ?? (arbetar(d) ? 1 : Infinity);
@@ -777,7 +777,7 @@ export function trangtVidStation(s: State): string | undefined {
   }
   return undefined;
 }
-export const upptagen = (s: State, t: Station, p?: Person) => living(s).filter(q => q !== p && arbetarVid(t, q)).length >= samtidigt(stationDef(t.k));
+export const stationFull = (s: State, t: Station, p?: Person) => living(s).filter(q => q !== p && arbetarVid(t, q)).length >= samtidigt(stationDef(t.k));
 // rutorna framför en arbetsstation (steg 3.6.6): där står den som arbetar, och där får inget annat stå än sittplatsen.
 // Inte förvaringen, sängarna, borden (stubbarna runt), grillen över elden eller en lägereld som läggs
 const arbetar = (d?: StationDef) => !!d && d.gor.length > 0 && !d.forvar && !d.sover && !d.platser && !d.eld && !d.brasa;
@@ -1456,7 +1456,7 @@ const egetBehov = (s: State, p: Person, k: string) => { const d = stationDef(k);
 const forEget = (s: State, p: Person, k: string) => agarenBygger(stationDef(k)) && egetBehov(s, p, k);
 export const halvbyggd = (s: State, k: string, p?: Person) => stationerOf(s).find(t => t.k === k && !isKlar(t) && (t.ag === undefined || !agarenBygger(stationDef(k)) || t.ag === p?.id) && (t.tro === undefined || !p || t.tro === p.tro) && (!p || farBygga(s, husAv(s, t), p)));
 // en annan än p har tagit uppgiften att bygga en ny station av sorten k och har inte börjat på den än (steg 10.2.5)
-const nyPaVag = (s: State, k: string, p?: Person) => living(s).some(q => q !== p && q.task?.act === 'station' && q.task.tool === k);
+const nyPaVag = (s: State, k: string, p?: Person) => upptagen(s, p, 'station', t => t.tool === k);
 // p kan bygga (eller bygga vidare på) en station av sorten k som byn saknar (det byn kan ha flera av: om projektet säger att byn
 // saknar fler, projekt.ts)
 // den som bygger en station kan en av dess tekniker; en station utan tekniker (disken, varubordet) kan alla bygga, och ett vrak
@@ -2065,7 +2065,7 @@ export const flyttUrVagen = (s: State, t: Station) => stationMal(s, t, utan(s, t
 // värdet av ett mål (0 till 1); malVarde = värdet av stationens mål, att bäras eller plockas isär
 export const flyttVarde = (m: { skal: FlyttSkal; vinst?: number }) => m.skal === 'narmare' ? Math.min(1, (m.vinst ?? 0) / STATION.flyttFull) : FLYTTSKAL[m.skal].varde;
 const malVarde = (t: Station) => t.flytt ? flyttVarde(t.flytt) : t.isar ? flyttVarde({ skal: t.isar, vinst: t.isarVinst }) : 0;
-const tagen = (s: State, t: Station, p?: Person) => s.people.some(q => q !== p && (q.task?.act === 'baraStation' || q.task?.act === 'taIsar') && (q.task.ref === t.id || q.task.station?.id === t.id));
+const tagen = (s: State, t: Station, p?: Person) => upptagen(s, p, ['baraStation', 'taIsar'], q => q.ref === t.id || q.station?.id === t.id);
 // det p kan göra: det mål som är värt mest, som ingen annan redan tagit och som p orkar bära
 export function flyttJobb(s: State, p: Person) {
   let b: { t: Station; isar: boolean; v: number } | undefined;

@@ -1,7 +1,7 @@
 import { Person, State, Task, W } from './typer';
 import { malKrok, maladNu } from './malnlatt';
 import { type Bit, bitsOf, gridOf, husById } from './byggnad';
-import { annanGor, count, forstaGang, log, ova } from './folk';
+import { upptagen, count, forstaGang, log, ova } from './folk';
 import { finBrist } from './forvantan';
 import { prydSidor } from './prydnad';
 import { farBygga } from './stationer';
@@ -29,7 +29,7 @@ export function malaPlatser(s: State, p?: Person): MalaPlats[] {
       if (!b || b.k !== 'vagg' || b.b < 1) continue;
       const brist = fb * (1 - maladNu(s, b.mal));
       if (brist <= 0 || (ut.get(b.id)?.brist ?? 0) >= brist) continue;
-      if (annanGor(s, p as Person, 'mala', b.id)) continue;
+      if (upptagen(s, p as Person, 'mala', b.id)) continue;
       const x = i % W, y = Math.floor(i / W);
       const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => (y + dy) * W + x + dx).find(j => golv.has(j));
       if (n === undefined) continue;
@@ -40,7 +40,7 @@ export function malaPlatser(s: State, p?: Person): MalaPlats[] {
   for (const b of bitsOf(s)) {
     if (!b.pryd || !husById(s, b.hus)?.klar) continue;
     const sid = prydSidor(s, b), brist = sid ? finBrist(s, sid.r) * (1 - maladNu(s, b.pryd.mal)) : 0;
-    if (!sid || brist <= 0 || annanGor(s, p as Person, 'mala', -b.id)) continue;
+    if (!sid || brist <= 0 || upptagen(s, p as Person, 'mala', -b.id)) continue;
     ut.set(-b.id, { b, brist, hus: b.hus!, spot: { x: sid.ute.x + 0.5, y: sid.ute.y + 0.5 }, pryd: true });
   }
   return [...ut.values()];

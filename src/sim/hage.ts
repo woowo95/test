@@ -14,7 +14,7 @@ import { gen } from './ord';
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
-import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, annanGor } from './folk';
+import { ALDER, ageOf, byId, count, forstaGang, gjort, living, log, upptagen } from './folk';
 import { getable, takeMaterial } from './behov';
 import { chansPer, hash3, rnd } from './slump';
 import { H, HOUR, Person, SEC, State, T, Task, W, inMap } from './typer';
@@ -144,7 +144,7 @@ export function hageUppgift(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, 'staket')) return undefined;
   const v = hageVal(s, p);
   if (v) return { act: 'hage' as const, text: 'Sätter staket runt hagen, så att djuren inte rymmer.', min: STAKET.min, spot: { x: v.i % W + 0.5, y: Math.floor(v.i / W) + 0.5 }, ref: v.i };
-  if (!nyHageBehov(s) || annanGor(s, p, 'hage', -1)) return undefined;
+  if (!nyHageBehov(s) || upptagen(s, p, 'hage', -1)) return undefined;
   const a = angSomHage(s);
   if (a) return { act: 'hage' as const, text: 'Gör den slagna ängen till hage åt djuren.', min: HAGE.matMin, spot: { x: a.x + a.w / 2, y: a.y + a.h / 2 }, ref: -1 };
   const n = hageSida(s), at = faltSite(s, n, n * n, false, HAGE.vattenVikt);
@@ -187,7 +187,7 @@ function laggUtHage(s: State, p: Person) {
 export function hageVal(s: State, p: Person) {
   if (!knows(p, 'staket') || getable(s, p, 'grenar') < STAKET.grenar || !isLight(s.now)) return undefined;
   for (const h of hagarOf(s)) {
-    const i = hageKant(s, h).find(j => !harStaket(s, j) && !annanGor(s, p, 'hage', j));
+    const i = hageKant(s, h).find(j => !harStaket(s, j) && !upptagen(s, p, 'hage', j));
     if (i !== undefined) return { h, i };
   }
   return undefined;
@@ -358,7 +358,7 @@ export function vallaVal(s: State, p: Person) {
   if (!hagarOf(s).some(h => hageHel(s, h))) return undefined;
   let b: Tamdjur | undefined, bd = Infinity; // ett rymt djur hämtas hur långt in i skogen det än gått (steg 16.3.116)
   for (const d of betesdjurOf(s)) {
-    if (d.fahus !== undefined || annanGor(s, p, 'valla', d.id) || leds(s, d)) continue; // djuren i fähuset står kvar
+    if (d.fahus !== undefined || upptagen(s, p, 'valla', d.id) || leds(s, d)) continue; // djuren i fähuset står kvar
     const h = hageById(s, d.hage);
     if (h ? !(lamnas(s, h) && malHage(s, flocken(s, p, d).length, h)) : !vallaMal(s, d, flocken(s, p, d).length)) continue; // ingen hage att leda det till
     const dd = Math.hypot(d.x - p.x, d.y - p.y);

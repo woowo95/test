@@ -5,7 +5,7 @@ import { han } from './ord';
 // dygnen, och lusten är TATU.bas + TATU.sed gånger byns värde i motivets sed. En annan vuxen gör det med en bennål (fynd 502), och
 // väljer arbetet som andra arbeten, där färdigheten hantverk väger. Tatueringen ger inget annat än att den syns i porträttet och
 // står i personens berättelse
-import { ALDER, ageOf, alive, count, forstaGang, gjort, living, log, ova } from './folk';
+import { ALDER, ageOf, alive, count, forstaGang, gjort, living, log, ova, upptagen } from './folk';
 import { balans } from './balans';
 import { DAY, MIN, Person, State } from './typer';
 import type { Sed } from './seder';
@@ -67,7 +67,7 @@ export function tatVal(s: State, g: Person) {
   let bast: { q: Person; v: { m: TatMotiv; t: number }; l: number } | undefined;
   for (const q of living(s)) {
     if (q === g || !q.tatV?.length || q.gast || Math.hypot(q.x - g.x, q.y - g.y) > TATU.radie) continue;
-    if (living(s).some(o => o !== g && o.task?.act === 'tatuera' && o.task.ref === q.id)) continue;
+    if (upptagen(s, g, 'tatuera', q.id)) continue;
     for (const v of q.tatV) { const l = tatLust(s, v); if (l > (bast?.l ?? 0)) bast = { q, v, l }; }
   }
   if (!bast) return undefined;

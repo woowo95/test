@@ -4,6 +4,7 @@ import { freeNear } from './byggnad';
 import { Strom, clamp, gauss, pick, rnd } from './slump';
 import { Act, DAY, HANT_SKILLS, HOUR, LogEntry, Person, Rel, SKILLS, STATS, Skill, Stat, State, Task, UPP_LAR } from './typer';
 import { balans } from './balans';
+import { ACTS } from './handlingar';
 import { fodTro, nyAndlighet } from './religion';
 import { RYKTE, ryktbarhet } from './rykten';
 import { hourOf } from './tid';
@@ -237,7 +238,7 @@ export function byId(s: State, id?: number) { return id === undefined ? undefine
 // arbetsordningens mjuka tak för det som annars bara en i hela byn fick göra (steg 10.2.5): en till tar handlingen med chansen
 // ARBETARE.fler upphöjt till så många andra som redan gör den. Talet räknas ur personen, minuten och handlingen (hash3, inte
 // slumpens ström), så att samma fråga ger samma svar i ett och samma val och också från gränssnittet. Det som är en regel för
-// världen gäller ändå: en station rymmer sina arbetare (upptagen i stationer.ts), en sak eller ruta har en som arbetar med den
+// världen gäller ändå: en station rymmer sina arbetare (stationFull i stationer.ts), en sak eller ruta har en som arbetar med den
 export const ARBETARE = balans('arbetare', {
   fler: 1 / 3, // chansen att en till tar en sak som en annan redan gör, per person som gör den (arbetsordningens VAL.fullRad)
 });
@@ -254,8 +255,17 @@ export function enTillDar(s: State, act: Act, p: Person, ar: (t: Task) => boolea
 }
 // byns vuxna (de som lever i byn, gästerna med)
 export const vuxnaOf = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
-// gör någon annan än p handlingen act med målet ref just nu
-export const annanGor = (s: State, p: Person, act: Act, ref: number) => living(s).some(q => q !== p && q.task?.act === act && q.task.ref === ref);
+// är målet upptaget för p (steg 16.3.148): så många andra som handlingens perMal i ACTS (1 utan fältet) gör den redan mot
+// samma mål. acts är handlingen som väljs, eller den och de handlingar samma uppgift blir mot samma mål (kroppen som bärs blir
+// graven som grävs); perMal läses på den första. mal är målets id (task.ref), eller det som säger att en annans uppgift har samma
+// mål; utan mal är handlingen själv målet. Den enda regeln för hur många som tar samma sak, så att en handling som får fler
+// arbetare bara ändrar sin rad
+export function upptagen(s: State, p: Person | undefined, acts: Act | readonly Act[], mal?: number | ((t: Task, q: Person) => boolean)) {
+  const l: readonly Act[] = typeof acts === 'string' ? [acts] : acts, max = ACTS[l[0]!].perMal ?? 1;
+  let n = 0;
+  for (const q of living(s)) if (q !== p && q.task && l.includes(q.task.act) && (mal === undefined || (typeof mal === 'number' ? q.task.ref === mal : mal(q.task, q))) && ++n >= max) return true;
+  return false;
+}
 // så många andra som gör handlingen just nu (och, med ar, med det målet)
 export function andraGor(s: State, act: Act, utom?: Person, ar?: (t: Task) => boolean) { let n = 0; for (const q of s.people) if (q !== utom && alive(q) && q.task?.act === act && (!ar || ar(q.task))) n++; return n; }
 

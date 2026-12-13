@@ -14,7 +14,7 @@
 // som hö). Balanstalen i blocket `VINTER`. Scenarierna `slatter`, `hamla`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
-import { ALDER, ageOf, count, forstaGang, gjort, living, log, annanGor } from './folk';
+import { ALDER, ageOf, count, forstaGang, gjort, living, log, upptagen } from './folk';
 import { getable } from './behov';
 import { amountOf, gain } from './lager';
 import { DAY, H, HOUR, Person, State, T, W } from './typer';
@@ -148,7 +148,7 @@ export function slaVal(s: State, p: Person) {
   const g = groundOf(s), t = getMap(s.seed).tiles;
   for (const a of angarOf(s)) for (const i of angRutor(a)) {
     if (t[i] === T.Vatten || g.cover[i] < HIGH) continue;
-    if (annanGor(s, p, 'slatter', i)) continue;
+    if (upptagen(s, p, 'slatter', i)) continue;
     return i;
   }
   return undefined;
@@ -227,15 +227,15 @@ export const hamladeOf = (s: State) => s.hamlade ?? [];
 export const hamlatPa = (s: State, i: number) => hamladeOf(s).some(h => h.i === i);
 const lovtid = (s: State) => !iIstiden(kalender(s).ai); // i istiden har björken inga löv
 const moget = (s: State, h: Hamlat) => s.now - h.t >= VINTER.lovDygn * DAY;
-const upptagen = (s: State, p: Person, i: number) => annanGor(s, p, 'hamla', i);
+const iArbete = (s: State, p: Person, i: number) => upptagen(s, p, 'hamla', i);
 // trädet p ska hamla eller skära skotten på: ett hamlat träd med skott först, annars en ny björk när höet inte räcker
 export function hamlaVal(s: State, p: Person): number | undefined {
   if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || !lovtid(s) || !betesdjurOf(s).length) return undefined;
-  for (const h of hamladeOf(s)) if (moget(s, h) && !upptagen(s, p, h.i)) return h.i;
+  for (const h of hamladeOf(s)) if (moget(s, h) && !iArbete(s, p, h.i)) return h.i;
   // en ny björk när höet och lövet som de hamlade träden ger nästa gång inte räcker åt djuren: antalet följer höbristen (steg 10.2.44)
   if (hoAv(s) + hamladeOf(s).length * VINTER.lov >= betesTal(s) * VINTER.hoPerDjur) return undefined;
   const i = nyBjork(s);
-  return i !== undefined && !upptagen(s, p, i) ? i : undefined;
+  return i !== undefined && !iArbete(s, p, i) ? i : undefined;
 }
 // björken som hamlas härnäst: den närmaste vuxna björken nära byn. Samma för alla under timmen (regel 4), så att inte varje vuxen
 // söker igenom hela kartan i sitt val

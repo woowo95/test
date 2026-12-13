@@ -14,7 +14,7 @@ import { gen, sinOrd } from './ord';
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
-import { ALDER, ageOf, byId, count, forstaGang, gjort, log, annanGor, alive } from './folk';
+import { ALDER, ageOf, byId, count, forstaGang, gjort, log, upptagen, alive } from './folk';
 import { brukAv, desperatMat, getable, levKrok } from './behov';
 import { BYN } from './egendom';
 import { satDjurFlytt } from './byte';
@@ -155,7 +155,7 @@ export function klippVal(s: State, p: Person) {
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!tamArt(d.art).ull || (d.ull ?? 0) < 1 || !vuxen(s, d) || (d.agare !== undefined && d.agare !== p.id)) continue;
-    if (annanGor(s, p, 'klippa', d.id)) continue;
+    if (upptagen(s, p, 'klippa', d.id)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -178,7 +178,7 @@ export function mjolkaVal(s: State, p: Person) {
   let b: Tamdjur | undefined, bd = 40;
   for (const d of tamdjurOf(s)) {
     if (!tamArt(d.art).mjolk || (d.mjolk ?? 0) < 1 || (d.agare !== undefined && d.agare !== p.id)) continue;
-    if (annanGor(s, p, 'mjolka', d.id)) continue;
+    if (upptagen(s, p, 'mjolka', d.id)) continue;
     const dd = Math.hypot(d.x - p.x, d.y - p.y);
     if (dd < bd) { b = d; bd = dd; }
   }
@@ -295,7 +295,7 @@ export function avlivaVal(s: State, p: Person) {
   const svalt = farorNu(s).svalt, minst = new Map<string, Tamdjur | undefined>();
   for (const d of tamdjurOf(s)) {
     if (heligtAvstar(s, p, d.art, svalt)) continue; // det heliga djuret avlivas inte, utom i svält (steg 10.3.15)
-    if (annanGor(s, p, 'avliva', d.id)) continue;
+    if (upptagen(s, p, 'avliva', d.id)) continue;
     if (slaktOrsak(s, d, p, minst)) return d;
   }
   return undefined;

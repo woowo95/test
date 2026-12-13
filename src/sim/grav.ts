@@ -3,7 +3,7 @@ import { enOrd, heltOrd } from './ord';
 import { DAY, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
 import { BYN } from './egendom';
-import { byId, count, getRel, isParent, living, log, relKey } from './folk';
+import { byId, count, getRel, isParent, living, log, relKey, upptagen } from './folk';
 import { rnd } from './slump';
 import { getMap } from './karta';
 import { sjoVid } from './sjo';
@@ -170,7 +170,8 @@ function sokPlats(s: State, r: PlatsRad) {
 }
 // en rad i arbetsordningen: någon bär en död till graven, helst någon nära (steg 8.5.1)
 export function begravaVal(s: State, p: Person) {
-  const ledig = (k: Kvarleva) => k.bars === undefined && !living(s).some(o => o !== p && (o.task?.act === 'begrava' || o.task?.act === 'grava') && o.task.ref === k.id);
+  // kroppen är ledig så länge färre än raden begravas perMal går till den eller bär den (upptagen i folk.ts, steg 16.3.148)
+  const ledig = (k: Kvarleva) => !upptagen(s, p, ['begrava', 'grava'], k.id);
   // den fallne fienden bärs ut i skogen när sakerna tagits om hand (steg 10.4.7); den som redan ligger där tas upp bara av den som vill ge hen en grav
   // en kropp som redan burits ut eller skändats tas upp igen bara av den som vill ge den en grav (steg 10.4.13)
   const igen = (k: Kvarleva) => !k.utburen || ODEN[odeFor(s, p, k)].grav;
@@ -310,7 +311,7 @@ function strandPlats(s: State, x0: number, y0: number) {
 const orena = (s: State, p: Person) => { const tr = troOf(s, p.tro); return budIn(tr, 'orena') && foljer(p, 'orena'); };
 const avrustbart = (s: State, p: Person, k: Kvarleva) => (k.saker ? Object.values(k.saker).reduce((a, b) => a + b, 0) : 0) + (k.ting && !orena(s, p) ? k.ting.length : 0);
 export function avrustaVal(s: State, p: Person) {
-  const q = s.kvarlevor?.find(k => k.k === 'fiende' && avrustbart(s, p, k) > 0 && !living(s).some(o => o !== p && o.task?.act === 'avrusta' && o.task.ref === k.id));
+  const q = s.kvarlevor?.find(k => k.k === 'fiende' && avrustbart(s, p, k) > 0 && !upptagen(s, p, 'avrusta', k.id));
   if (!q) return undefined;
   return { spot: { x: q.x + 0.5, y: q.y + 0.5 }, ref: q.id, min: GRAV.avrustaMin * avrustbart(s, p, q), why: `Tar hand om det ${q.namn} bar` };
 }
@@ -397,7 +398,7 @@ export function gravvardVal(s: State, p: Person) {
   for (const g of s.gravar) {
     const w = minns(s, p, g.vem); if (!w || (best && w <= best.w)) continue;
     const k = g.borjad ?? vardFor(s, g); if (!k || !g.borjad && !Object.entries(GRAVAR[k].mat).every(([m, n]) => getable(s, p, m) >= n)) continue;
-    if (living(s).some(o => o !== p && o.task?.act === 'gravvard' && o.task.ref === g.vem)) continue;
+    if (upptagen(s, p, 'gravvard', g.vem)) continue;
     best = { g, k, w };
   }
   if (!best) return undefined;

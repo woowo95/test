@@ -19,7 +19,7 @@ import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
 import { MOTGANG } from './motgang';
 import { isWall, roomAt } from './byggnad';
 import { ligger } from './sjukdom';
-import { ALDER, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, stat } from './folk';
+import { ALDER, KROPP, ageOf, alive, count, forstaGang, gjort, living, log, stat, upptagen } from './folk';
 import { allaTing, nTools, wearTool } from './agande';
 import { kroppFart } from './gang';
 import { SAKER, bransleOf, bransleSlag, branslePer } from './saker';
@@ -480,7 +480,7 @@ const blottBransle = (s: State) => { const k = bransleSlag().find(q => amountOf(
 // p går till förrådet efter en famn ved och sedan till elden (steg.ts), när någon tar en annans ved (stöld, behov.ts).
 // f = elden (den p hör till om ingen anges); en i taget vid varje eld
 export function fetchFuel(s: State, p: Person, why: string, fran?: Person, f = hemEld(s, p)) {
-  if (living(s).some(q => q.task?.act === 'elda' && q.task.ref === f.id)) return;
+  if (upptagen(s, undefined, 'elda', f.id)) return;
   const k = hamtaSlag(s, p, fran), at = fetchSpot(s, k, p, () => takeLimit(s, k, p, fran));
   avbryt(s, p); // bördan läggs ner där hen står, den försvinner inte
   p.task = { act: 'elda', phase: 'go', tx: at.x, ty: at.y, until: s.now + ELD.hamtaTim * HOUR, carry: 0, why, dark: !isLight(s.now) };
@@ -574,7 +574,7 @@ export function eldaVal(s: State, p: Person): { spot: { x: number; y: number }; 
   const ppl = living(s), vc = byFryser(ppl);
   let bast: { f: Fire; why: string; mal: number } | undefined, bs = 0;
   for (const f of eldarFor(s, p)) {
-    if (!(f.lit || emberOn(s, f)) || eldIVatten(s, f) || !skots(s, f) || ppl.some(q => q.task?.act === 'elda' && q.task.ref === f.id)) continue;
+    if (!(f.lit || emberOn(s, f)) || eldIVatten(s, f) || !skots(s, f) || upptagen(s, undefined, 'elda', f.id)) continue;
     const w = fireWish(s, p, vc, f, sitterVid(s, p, f));
     if (w.v < f.fuel * ELD.fyllMarg + ELD.fyllPlus) continue;
     const e = eldXY(s, f), sc = (w.v - f.fuel) / hearthOf(f).maxFuel * (ELD.valjPlikt + duty(s, p)) - Math.hypot(p.x - e.x - 0.5, p.y - e.y - 0.5) / ELD.valjAvstand;
@@ -591,7 +591,7 @@ export function tandaVal(s: State, p: Person): { spot: { x: number; y: number };
   const ppl = living(s), vc = byFryser(ppl);
   for (const f of eldarFor(s, p)) {
     const h = hearthOf(f);
-    if (f.lit || emberOn(s, f) || (f.want ?? 0) < h.maxFuel * ELD.tandVill || eldIVatten(s, f) || !skots(s, f) || ppl.some(q => q !== p && q.task?.act === 'tanda' && (q.task.ref ?? s.fire.id) === f.id && iHelaForradet(() => canLight(s, q, f)))) continue; // en annan tänder redan, om hen kan
+    if (f.lit || emberOn(s, f) || (f.want ?? 0) < h.maxFuel * ELD.tandVill || eldIVatten(s, f) || !skots(s, f) || upptagen(s, p, 'tanda', (t, q) => (t.ref ?? s.fire.id) === f.id && iHelaForradet(() => canLight(s, q, f)))) continue; // en annan tänder redan, om hen kan
     const w = fireWish(s, p, vc, f, sitterVid(s, p, f));
     if (w.v < h.maxFuel * ELD.tandKandidat || !kanTanda(s, p, f)) continue;
     const sa = tandSatt(s, p, f);
@@ -613,7 +613,7 @@ export function eldForst(s: State, p: Person, act: Act): { ok: boolean; gor?: { 
   const e = ELDARBETEN[act], f = e?.eld(s, p);
   if (!e || !f) return { ok: true }; // ingen eld behövs (vid stationen har arbetet sin egen)
   if (eldIVatten(s, f)) return { ok: false };
-  const ppl = living(s), andra = (a: Act) => ppl.some(q => q !== p && q.task?.act === a && (q.task.ref ?? s.fire.id) === f.id);
+  const andra = (a: Act) => upptagen(s, p, a, t => (t.ref ?? s.fire.id) === f.id);
   const vad = ACT_NAMN(act), why = (gor: string) => `${vad}, men först ${gor}`;
   if (!f.lit && !emberOn(s, f)) {
     if (andra('tanda') || ageOf(p, s.now) < ALDER.ansvar || !kanTanda(s, p, f)) return { ok: false };

@@ -1,5 +1,5 @@
 {
-  "summa": 1093,
+  "summa": 1076,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -69,7 +69,6 @@
     "src/sim/brand.ts": {
       "oppning": 1,
       "bar": 3,
-      "hjalpaBrinnande": 1,
       "vatten": 1,
       "slacka": 1
     },
@@ -175,9 +174,8 @@
       "sova": 1
     },
     "src/sim/eld.ts": {
-      "tanda": 2,
+      "tanda": 1,
       "sten": 4,
-      "elda": 2,
       "sova": 2,
       "gomma": 1,
       "torrgras": 2,
@@ -190,9 +188,8 @@
       "fangelse": 1,
       "oppning": 1,
       "lerkruka_stor": 1,
-      "fangvakt": 2,
+      "fangvakt": 1,
       "rymma": 2,
-      "barmat": 1,
       "ved": 2
     },
     "src/sim/fangeval.ts": {
@@ -295,13 +292,9 @@
       "gomma": 1
     },
     "src/sim/grav.ts": {
-      "begrava": 1,
-      "grava": 1,
       "vatten": 3,
       "bal": 3,
-      "jord": 1,
-      "avrusta": 1,
-      "gravvard": 1
+      "jord": 1
     },
     "src/sim/hage.ts": {
       "trad": 1
@@ -310,7 +303,7 @@
       "slade": 1,
       "skatta": 1,
       "bistick": 5,
-      "varda": 5,
+      "varda": 4,
       "skarsar": 1,
       "bett": 2,
       "strid": 2,
@@ -678,13 +671,10 @@
       "oppning": 4,
       "hylla": 2,
       "forrad": 1,
-      "station": 1,
       "smedja": 1,
       "maltid": 2,
       "sang": 2,
-      "bikupa": 1,
-      "baraStation": 1,
-      "taIsar": 1
+      "bikupa": 1
     },
     "src/sim/stationseld.ts": {
       "ved": 1
@@ -743,9 +733,6 @@
     "src/sim/styre.ts": {
       "strid": 3,
       "val": 2
-    },
-    "src/sim/tatuering.ts": {
-      "tatuera": 1
     },
     "src/sim/teknik.ts": {
       "hantverk": 1,
@@ -856,7 +843,7 @@
       "ang": 2,
       "samla": 5,
       "rovare": 1,
-      "bygga": 2,
+      "bygga": 1,
       "tappa": 4,
       "branna": 3,
       "vatten": 3,
@@ -864,7 +851,6 @@
       "malta": 2,
       "mat": 5,
       "ved": 7,
-      "vittja": 1,
       "tanda": 1,
       "toa": 1,
       "vakt": 4,

@@ -8,7 +8,7 @@ import { clamp, rnd } from './slump';
 import { Del, addDel } from './egendom';
 import { amountOf, harTillHands, iHelaForradet, put, skickAv, use } from './lager';
 import { grundvarde } from './varde';
-import { Station, isKlar, kanGoras, stationFor, stationerOf, upptagen } from './stationer';
+import { Station, isKlar, kanGoras, stationFor, stationerOf, stationFull } from './stationer';
 import { matPerDygn } from './ekonomi';
 import { ageIndex, kallTid } from './tid';
 import { KOTTSLAG, SAKER } from './saker';
@@ -607,8 +607,8 @@ export const GROP = balans('kokgrop', {
   fore: 1, // gropen laddas när en ritual med mat börjar inom så här många dygn (år i spelet)
 });
 export const kokgropar = (s: State) => stationerOf(s).filter(t => t.k === 'kokgrop' && isKlar(t));
-// en tom grop som ingen annan redan arbetar vid (en station rymmer sina arbetare, upptagen i stationer.ts)
-export const tomGrop = (s: State, p?: Person) => kokgropar(s).find(t => !t.grop && !(p && upptagen(s, t, p)));
+// en tom grop som ingen annan redan arbetar vid (en station rymmer sina arbetare, stationFull i stationer.ts)
+export const tomGrop = (s: State, p?: Person) => kokgropar(s).find(t => !t.grop && !(p && stationFull(s, t, p)));
 export interface FestRecept { id: string; av: [string, number][] }
 // festmåltiden som kan lagas av det p kan ta: huvudingrediensen med högst poäng, smaken och två råvaror ur nya grupper
 export function festRecept(s: State, p?: Person): FestRecept | undefined {

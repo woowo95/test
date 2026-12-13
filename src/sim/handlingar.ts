@@ -124,6 +124,7 @@ export interface ActDef {
   motFara?: true; // den som gör det avbryts inte för att gå mot en fara: kallas inte till björnjakt eller vargjakt och springer inte som bud till rövarna (motFara nedan, steg 16.3.127)
   spanar?: number; // siktfaktorn: den som gör det spanar och ser rövare och vargar på så här många gånger vaktens avstånd (ROVARE.vaktSer, VARG.vaktSer), andra på folkets (synhallAv nedan, steg 16.3.126)
   lugn?: true; // ... men sitter och gör något annat än att vila (samtal, lyssna, äta, handarbete): vilan kommer långsamt (KROPP.restLugn, steg 16.1.140)
+  perMal?: number; // så många kan göra handlingen mot samma mål på en gång (upptagen i folk.ts, steg 16.3.148); saknas = 1
   nara?: true; // görs nära någon annan (samtalet, vården, lärlingen, kön, slagsmålet, sömnen i sängarna): trängseln räknas inte (npm run trangsel, steg B.21)
   hantverk?: true; // övar hantverk
   kunna?: number; // hur mycket skickligheten betyder för farten och kvaliteten, där sakens nivå ger fel eller saknas (KUNNA i kunna.ts, steg 13.9.8; 0,05 som nivå 1, vakten för skickligheten 13.9.10)

@@ -3,7 +3,7 @@ import { isLight } from './tid';
 import { DAY, HOUR, MIN, Person, State, W } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
-import { KROPP, REL, byId, count, isKin, log, relKey, stat, living } from './folk';
+import { KROPP, REL, byId, count, isKin, log, relKey, stat, living, upptagen } from './folk';
 import { ingenHar, tingOf } from './agande';
 import { bitsOf, dorrDef, gridOf, housesOf, husById, type Hus } from './byggnad';
 import { moodOf } from './humor';
@@ -239,7 +239,7 @@ export function fangvaktPoang(s: State, p: Person) {
   return f * FANG.vakt;
 }
 // någon annan vaktar redan (raden har sin arbetare)
-export const fangvaktFull = (s: State, p: Person) => s.people.some(q => q !== p && q.task?.act === 'fangvakt');
+export const fangvaktFull = (s: State, p: Person) => upptagen(s, p, 'fangvakt');
 // platsen för vakten: utanför dörren till det fängelse där den farligaste fången sitter
 export function fangvaktPlats(s: State) {
   const q = fangar(s).sort((a, b) => stat(b, 'aggression', s.now) - stat(a, 'aggression', s.now))[0], h = q && husById(s, q.fange!.hus);
@@ -297,7 +297,7 @@ export function matTillFange(s: State, p: Person): { spot: { x: number; y: numbe
   if (p.fange || !kanGa(p)) return undefined;
   let best: Person | undefined, bn = 0, ved = false;
   for (const q of [...fangar(s), ...living(s).filter(o => !o.fange && (!kanGa(o) || o.foder) && hemma(s, o) && !utanVard(s, o))]) {
-    if (q === p || s.people.some(o => o !== p && o.task?.act === 'barmat' && o.task.ref === q.id)) continue;
+    if (q === p || upptagen(s, p, 'barmat', q.id)) continue;
     const nod = 1 - q.hunger, kold = !q.fange || fangEldBrinner(s, q.fange.hus) ? 0 : (1 - q.warm) * FANG.eld;
     if (nod > bn && hjalperFange(s, p, q, nod)) { best = q; bn = nod; ved = false; }
     if (kold > bn && hjalperFange(s, p, q, kold)) { best = q; bn = kold; ved = true; }

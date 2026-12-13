@@ -11,7 +11,7 @@ import { tingOf, Ting, ingenHar } from './agande';
 import { arMaterial, villAv, villHaAv } from './forradsmal';
 import { krukaHemma, pyntLust, pyntOf, sittAt, sovrum, stationAt } from './stationer';
 import { temperature, vaderNu } from './vader';
-import { ALDER, ageOf, count, forstaGang, living, log, ova, annanGor } from './folk';
+import { ALDER, ageOf, count, forstaGang, living, log, ova, upptagen } from './folk';
 import { clamp, rnd } from './slump';
 import { PERFEKT, kvOf } from './kvalitet';
 import { HOUR, Person, State, Task, W } from './typer';
@@ -57,7 +57,7 @@ export function stepKrukor(s: State, dt = 3600) {
 // igen. Raden krukaHem i FORBATTRA (val.ts) väger det efter lusten till pynt mot det andra man gör för att göra byn bättre; hen går till krukan, tar upp den
 // (KLAR i steg.ts), bär den till en fri ruta i rummet och ställer ner den där (LAMNA i steg.ts)
 const fri = (s: State, x: number, y: number) => !stationAt(s, x, y) && !sittAt(s, x, y) && !tingOf(s).some(t => t.x === x && t.y === y) && !(s.stackar ?? []).some(a => a.x === x && a.y === y) && !eldRutor(s).has(y * W + x); // inte i husets härd (steg B.54)
-const barsHem = (s: State, p: Person, t: Ting) => annanGor(s, p, 'krukaHem', t.id);
+const barsHem = (s: State, p: Person, t: Ting) => upptagen(s, p, 'krukaHem', t.id);
 export function krukaHemVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || pyntOf(s, p)) return undefined;
   const rum = sovrum(s, p), k = rum && tingOf(s).find(t => t.k.startsWith('lerkruka_') && t.agare === p.id && t.ler === undefined && t.kok === undefined /* en rätt som lagas på elden flyttas inte */ && ingenHar(t) && t.krok === undefined && t.x !== undefined && t.y !== undefined && !barsHem(s, p, t));
@@ -128,9 +128,9 @@ export const krukaPyntQ = (t: Ting) => Math.min(PERFEKT, kvOf(t) + (krukaBlommar
 // krukan står på en ruta (inte i någons händer, på en kälke eller i en möbel): bara där sätts och plockas något (steg 10.10.11)
 const paRuta = (q: Ting) => q.hos === undefined && q.lass === undefined && q.vid === undefined && q.x !== undefined && q.y !== undefined;
 // någon annan arbetar redan vid krukan
-const upptagen = (s: State, p: Person, t: Ting) => annanGor(s, p, 'ortPlocka', t.id) || annanGor(s, p, 'ortSatta', t.id);
+const iArbete = (s: State, p: Person, t: Ting) => upptagen(s, p, ['ortPlocka', 'ortSatta'], t.id);
 // p:s lediga kruka, där en växt kan sättas
-const ledigKruka = (s: State, p: Person) => tingOf(s).find(q => q.agare === p.id && (q.k === 'lerkruka_liten' || q.k === 'lerkruka_mellan') && q.ler === undefined && !q.inne && !q.vaxt && !q.kok && paRuta(q) && !upptagen(s, p, q));
+const ledigKruka = (s: State, p: Person) => tingOf(s).find(q => q.agare === p.id && (q.k === 'lerkruka_liten' || q.k === 'lerkruka_mellan') && q.ler === undefined && !q.inne && !q.vaxt && !q.kok && paRuta(q) && !iArbete(s, p, q));
 // poängen för växten g i p:s kruka
 export function krukPoang(s: State, p: Person, g: GrodaSlag) {
   const d = GRODOR[g] as GrodaDef;
@@ -172,7 +172,7 @@ export function stepOrtKrukor(s: State, dt = 3600) {
 // ägaren plockar den mogna örten (Försörjning i valet av aktivitet, bredvid mjölkningen) ...
 export function ortPlockaVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen) return undefined;
-  return tingOf(s).find(t => t.agare === p.id && t.vaxt && !(GRODOR[t.vaxt.g as GrodaSlag] as GrodaDef).blom && t.vaxt.v >= 1 && paRuta(t) && !upptagen(s, p, t));
+  return tingOf(s).find(t => t.agare === p.id && t.vaxt && !(GRODOR[t.vaxt.g as GrodaSlag] as GrodaDef).blom && t.vaxt.v >= 1 && paRuta(t) && !iArbete(s, p, t));
 }
 export function ortPlockaKlar(s: State, p: Person, ref?: number) {
   const t = tingOf(s).find(q => q.id === ref);

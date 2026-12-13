@@ -13,7 +13,7 @@ import { hearthOf, heatAt } from './eld';
 import { rasar } from './bygg';
 import { Bit, MATERIAL, bitAt, bitsOf, blocked, dorrDef, gridOf, touch, vagBort } from './byggnad';
 import { Station, stationAt, stationDef, stationerOf, taBort } from './stationer';
-import { ALDER, ageOf, alive, count, livet, living, log, byId } from './folk';
+import { ALDER, ageOf, alive, count, livet, living, log, byId, upptagen } from './folk';
 import { Kroppsdel, kanGa, skada } from './halsa';
 import { naVattnet } from './is';
 import { eldPlats, vaderstreck } from './karta';
@@ -637,7 +637,7 @@ export function hjalpaVal(s: State, p: Person) {
   let m: Person | undefined, md = Infinity;
   for (const q of living(s)) {
     if (q.brinner === undefined || q === p || !hjalpare(s, p, q)) continue;
-    if (living(s).some(o => o !== p && o.task?.act === 'hjalpaBrinnande' && o.task.ref === q.id)) continue; // någon annan hjälper redan
+    if (upptagen(s, p, 'hjalpaBrinnande', q.id)) continue; // någon annan hjälper redan
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < md) { md = d; m = q; }
   }

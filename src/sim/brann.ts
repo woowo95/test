@@ -25,7 +25,7 @@ const stor = (t: string) => t[0].toUpperCase() + t.slice(1);
 import { balans } from './balans';
 import { kronikaBer, personFalt } from './berattelser';
 import { gudHandelse, tecken } from './religion';
-import { ALDER, ageOf, alive, byId, count, forstaGang, livet, log, annanGor } from './folk';
+import { ALDER, ageOf, alive, byId, count, forstaGang, livet, log, upptagen } from './folk';
 import { fonsterVikt, hourOf, isLight } from './tid';
 import { HOUR, Person, State, Task } from './typer';
 import { Station, isKlar, stationerOf, vidStation } from './stationer';
@@ -96,7 +96,7 @@ const harIn = (s: State, p: Person, d: BranningDef) => Object.entries(d.in).ever
 export function laddbar(s: State, p: Person, b: string) {
   const d = BRANNINGAR[b];
   if (!d || ageOf(p, s.now) < ALDER.vuxen || !knows(p, d.tek) || !harIn(s, p, d)) return undefined;
-  return branningsStationer(s, b).find(t => !branningI(s, t) && !annanGor(s, p, d.act, t.id)); // (den som någon annan redan går till väljs inte)
+  return branningsStationer(s, b).find(t => !branningI(s, t) && !upptagen(s, p, d.act, t.id)); // (den som någon annan redan går till väljs inte)
 }
 // en station vars bränning är klar och ska tömmas
 export const attTomma = (s: State) => branningsStationer(s).find(t => { const b = branningI(s, t); return !!b && b.slut <= s.now; });
@@ -189,7 +189,7 @@ export function passaVal(s: State, p: Person) {
   for (const b of branningarOf(s)) {
     const d = BRANNINGAR[b.b], n = tillsynNu(s, b), t = stationerOf(s).find(x => x.id === b.st);
     if (!n || !t || !knows(p, d.tek)) continue;
-    if (annanGor(s, p, 'passa', t.id)) continue;
+    if (upptagen(s, p, 'passa', t.id)) continue;
     return { b, t, n, d };
   }
   return undefined;
@@ -233,7 +233,7 @@ export function branningSteg(s: State) {
 }
 // en bränning av sorten b som brunnit klart och ska tömmas, för den vuxna p: att ta ut det som kommit ut är arbete för samma
 // projekt som att ladda, och har kolets eller järnets värde
-const klarI = (s: State, p: Person, b: string) => ageOf(p, s.now) >= ALDER.vuxen ? branningsStationer(s, b).find(t => { const x = branningI(s, t); return !!x && x.slut <= s.now && !annanGor(s, p, BRANNINGAR[b].act, t.id); }) : undefined;
+const klarI = (s: State, p: Person, b: string) => ageOf(p, s.now) >= ALDER.vuxen ? branningsStationer(s, b).find(t => { const x = branningI(s, t); return !!x && x.slut <= s.now && !upptagen(s, p, BRANNINGAR[b].act, t.id); }) : undefined;
 // kolet som projekt: ingen egen brist, men den som vill ha något som kräver kol kolar, och vill då ha ved till milan (receptet)
 laggTillProjekt({
   kol: {
