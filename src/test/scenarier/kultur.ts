@@ -4461,3 +4461,48 @@ function nyaYrken(): [string, boolean][] {
     ...fick.map(([y, namn, tag]): [string, boolean] => [`${namn} kallas ${tag} (ska vara ${y})`, tag === y]),
   ];
 }
+
+// vem ett plagg passar och vad det är i tron står i PLAGG (fälten for och roll, steg 16.3.155), och plaggens poäng, prästdräkten
+// och tecknen frågar fälten. Ett nytt plagg för prästen (en krans med for prast och rollerna dräkt och tecken) och ingen annan
+// ändring: prästen tar på sig den, ingen annan troende gör det, prästen leder i den som i sin dräkt, och bönen blir starkare
+SCENARIER.rollplagg = {
+  text: 'Steg 16.3.155: vem ett plagg passar (fältet for) och vad det är i tron (fältet roll) står i PLAGG, och plaggens poäng, prästdräkten och tecknen frågar fälten i stället för plaggnamn. Ett nytt plagg för prästen, en krans med fälten och ingen annan ändring, ligger fritt i byn: prästen tar på sig den och ingen annan troende gör det, prästen bär den som sin dräkt, och bönen hon ber i den blir starkare. Utan rollen tar prästen inte på sig kransen, och utan for tar en annan troende den',
+  kor: () => {
+    const S = SIM.SAKER as Record<string, SIM.SakDef | undefined>, P = SIM.PLAGG;
+    const reg = P.prastdrakt.for === 'prast' && P.mask.for === 'prast' && P.tecken.for === 'tro' && P.barnklader.for === 'barn' && P.rock.for === 'vuxen' && P.byxor.for === 'vuxen'
+      && !!P.prastdrakt.roll?.includes('drakt') && !!P.prastdrakt.roll.includes('tecken') && !!P.mask.roll?.includes('drakt') && !P.mask.roll.includes('tecken') && !!P.tecken.roll?.includes('tecken') && !P.tecken.roll.includes('drakt')
+      && SIM.KLAD_SLAG.every(k => S[k]!.klad!.for === (SIM.kladAv(k) && P[SIM.kladAv(k)!.plagg].for));
+    S.provkrans = { ...S.mask_kaninskinn!, namn: 'Krans', grupp: 'provkrans', klad: { plats: 'huvud', varme: 0, dygn: 10, for: 'prast', roll: ['drakt', 'tecken'] } };
+    const krans = S.provkrans!.klad!, kl = SIM.KLAD_SLAG as string[];
+    kl.push('provkrans');
+    // en by med en tro och en präst (den sista av de troende, så att de andra får välja först); kransen ligger fritt i byn
+    const kor = () => {
+      const { s, v, tr } = medTro(), pr = v[v.length - 1]!;
+      tr.prast = pr.id;
+      for (const t of SIM.tingOf(s)) if (t.bar !== undefined && S[t.k]?.klad?.plats === 'huvud') t.bar = undefined;
+      const t = SIM.newTing(s, 'provkrans', 1, SIM.BYN);
+      SIM.stepKlader(s);
+      const bar = t.bar !== undefined ? SIM.byId(s, t.bar) : undefined;
+      return { s, v, pr, t, bar };
+    };
+    try {
+      const med = kor();
+      const drakt = SIM.barDrakt(med.s, med.pr);
+      // bönen: prästen ber en vardagsbön med och utan kransen
+      const bon = (pa: boolean) => { med.t.bar = pa ? med.pr.id : undefined; med.pr.troStyrka = 10; SIM.bonKlar(med.s, med.pr, { tool: 'vardag' }); return med.pr.troStyrka - 10; };
+      const bonMed = bon(true), bonUtan = bon(false);
+      const roll = krans.roll; delete krans.roll;
+      let utanRoll; try { utanRoll = kor(); } finally { krans.roll = roll; }
+      const fr = krans.for; delete krans.for;
+      let utanFor; try { utanFor = kor(); } finally { krans.for = fr; }
+      return [
+        ['prästdräkten och masken passar prästen och är hens dräkt, tecknet och prästdräkten stärker bönen, tecknet passar den som tror, barnkläderna barnen och rocken och byxorna de vuxna; plaggens saker har fältet från sin rad', reg],
+        [`prästen tar på sig kransen (${med.bar?.name ?? 'ingen'}, prästen är ${med.pr.name})`, med.bar === med.pr],
+        [`prästen bär kransen som sin dräkt (${drakt ? 'ja' : 'nej'})`, drakt],
+        [`bönen i kransen ger mer tro (${bonMed.toFixed(2)}) än utan den (${bonUtan.toFixed(2)})`, bonMed > bonUtan && bonUtan > 0],
+        [`utan rollen tar prästen inte på sig kransen (${utanRoll.bar?.name ?? 'ingen'})`, utanRoll.bar === undefined],
+        [`utan for tar en annan troende kransen (${utanFor.bar?.name ?? 'ingen'}, prästen är ${utanFor.pr.name})`, !!utanFor.bar && utanFor.bar !== utanFor.pr],
+      ] as [string, boolean][];
+    } finally { delete S.provkrans; kl.splice(kl.indexOf('provkrans'), 1); }
+  },
+};

@@ -28,7 +28,7 @@ import { budIn, foljer, gravolKan, gravolSlut, hogtidKrav, hogtidMat, hogtidOlKv
 import { kvarById, nara } from './kvarlevor';
 import { FOOD, SAKER } from './saker';
 import { takeMaterial } from './behov';
-import { PLAGG, kladAv } from './klader';
+import { PLAGG, kladAv, type PlaggRoll } from './klader';
 import { BYTA, FEST, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
 import { tamdjurOf } from './tamdjur';
 import { grundvarde, tingVarde, varuVarde } from './varde';
@@ -140,9 +140,11 @@ export function bonKlar(s: State, p: Person, t: { tool?: string; ref?: number; w
 // ber p i trons hus där ett heligt ting står på altaret (steg 10.3.20)?
 const vidHeligtTing = (s: State, p: Person) => { const tr = troOf(s, p.tro); if (!tr || !(s.ting ?? []).some(t => t.helig === tr.id)) return false; const r = troshusRum(s, tr); return !!r && roomAt(s, Math.floor(p.x), Math.floor(p.y)) === r; };
 const rokelse = (s: State, p: Person) => { if (amountOf(s, 'rokelse') < 1 || rnd(s, 'tro', p) > KULT.rokelse) return false; takeMaterial(s, p, 'rokelse', 1); return true; };
-// bär prästen sin dräkt eller sin mask (steg 10.3.11)
-export const barDrakt = (s: State, p: Person) => (s.ting ?? []).some(t => t.bar === p.id && (kladAv(t.k)?.plagg === 'prastdrakt' || kladAv(t.k)?.plagg === 'mask'));
-const barTecken = (s: State, p: Person) => (s.ting ?? []).some(t => t.bar === p.id && (kladAv(t.k)?.plagg === 'tecken' || kladAv(t.k)?.plagg === 'prastdrakt'));
+// bär p ett plagg med rollen r i tron (fältet roll i PLAGG, steg 16.3.155): dräkten prästen leder i (prästdräkten och masken,
+// steg 10.3.11) och tecknet som gör bönen starkare (trons tecken och prästdräkten)
+const barRoll = (s: State, p: Person, r: PlaggRoll) => (s.ting ?? []).some(t => t.bar === p.id && !!SAKER[t.k]?.klad?.roll?.includes(r));
+export const barDrakt = (s: State, p: Person) => barRoll(s, p, 'drakt');
+const barTecken = (s: State, p: Person) => barRoll(s, p, 'tecken');
 // bönen i andligheten (steg 8.5.4): en bön i nöd som hjälpte eller inte hjälpte blir en upplevelse
 function bonSvar(s: State, p: Person) {
   const b = p.bonVan;

@@ -1,5 +1,5 @@
 {
-  "summa": 1046,
+  "summa": 1033,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -404,9 +404,6 @@
       "kruka": 1
     },
     "src/sim/kult.ts": {
-      "prastdrakt": 2,
-      "mask": 1,
-      "tecken": 1,
       "ritual": 1
     },
     "src/sim/kunna.ts": {
@@ -779,12 +776,6 @@
       "balte": 2,
       "huvud": 1,
       "mantel": 1,
-      "prastdrakt": 2,
-      "mask": 2,
-      "tecken": 2,
-      "barnklader": 1,
-      "rock": 1,
-      "byxor": 1,
       "strid": 1
     },
     "src/sim/vackt.ts": {

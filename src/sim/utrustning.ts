@@ -50,7 +50,7 @@ import { bordSlag, carryKind, handOrkar } from './lager';
 import { balans } from './balans';
 import { SAK_ART, arPrast, heligtAvstar, heligtBrutet, heligtFor } from './kultlatt';
 import { farorNu } from './kult';
-import { KLADER, KLADMATERIAL, NAKEN_PLATS, arRustning, kladAv, kladSkyddStrid, skyddSumma } from './klader';
+import { KLADER, KLADMATERIAL, NAKEN_PLATS, arRustning, kladAv, kladSkyddStrid, skyddSumma, type PlaggFor } from './klader';
 import { fordonI, rymsI } from './fordon';
 
 export const UTRUSTNING = balans('utrustning', {
@@ -297,10 +297,15 @@ const rang = (p: Person, t: Ting) => t.agare === p.id ? 0 : t.agare === BYN ? 1 
 // varje timme: den som saknar ett plagg på en plats tar på sig ett som är fritt (ingen har det på sig, i handen eller i
 // bördan), och som hen får ta
 const arMantel = (k: string) => kladAv(k)?.plagg === 'mantel';
-// plagg som bara vissa bär: prästens dräkt och masken åt prästen, trons tecken åt de troende (system 8.5)
-// vem plagget passar: prästens dräkt prästen, tecknet den som tror, och barnkläderna barnen och de vuxnas rock och byxor de
-// som vuxit ur dem (steg 13.2.4)
-export const kladFor = (s: State, p: Person, k: string) => { const pl = kladAv(k)?.plagg; return pl === 'prastdrakt' || pl === 'mask' ? arPrast(s, p) : pl === 'tecken' ? p.tro !== undefined : pl === 'barnklader' ? ageOf(p, s.now) < ALDER.barnklad : pl === 'rock' || pl === 'byxor' ? ageOf(p, s.now) >= ALDER.barnklad : true; };
+// vem plagget passar (fältet for i PLAGG, steg 16.3.155): en rad per sort, och utan fältet passar plagget alla. Prästens
+// dräkt och masken prästen, tecknet den som tror, barnkläderna barnen och de vuxnas rock och byxor de som vuxit ur dem (steg 13.2.4)
+export const PASSAR: Record<PlaggFor, (s: State, p: Person) => boolean> = {
+  prast: (s, p) => arPrast(s, p),
+  tro: (_s, p) => p.tro !== undefined,
+  barn: (s, p) => ageOf(p, s.now) < ALDER.barnklad,
+  vuxen: (s, p) => ageOf(p, s.now) >= ALDER.barnklad,
+};
+export const kladFor = (s: State, p: Person, k: string) => { const f = SAKER[k]?.klad?.for; return !f || PASSAR[f](s, p); };
 // platserna på kroppen som plagget täcker (barnkläderna både kroppen och benen, steg 13.2.4)
 export const kladPlatser = (k: string) => { const d = SAKER[k]!.klad!; return d.ocksa ? [d.plats, ...d.ocksa] : [d.plats]; };
 // plagget av det heliga djurets skinn (steg 10.3.15): den som följer budet bär det inte, utom när kylan är en fara
@@ -316,7 +321,7 @@ export function plaggPoang(s: State, p: Person, k: string, t: Ting | undefined, 
   const kd = SAKER[k]?.klad, bar = KLADER.valBar * ((kd?.krok ?? 0) + (kd?.axel ?? 0)) + KLADER.valRygg * (kd?.rygg ?? 0)
     + (kd?.sele ? (spadbarnAv(s, p).length ? KLADER.valSele : -KLADER.valSele) : 0) // bärselen till modern med ett spädbarn (steg 13.2.3)
     + (kd?.snoTar ? KLADER.valSno * kd.snoTar * (snoPaMarken(s) > 0 ? snoPaMarken(s) : -1) : 0); // snöskorna i snön, inte på bar mark (steg 13.2.5)
-  const roll = r && (r.plagg === 'mask' || r.plagg === 'prastdrakt' || r.plagg === 'tecken') && kladFor(s, p, k) ? KLADER.valRoll : 0, pynt = pl === 'smycke' ? KLADER.valPynt : 0;
+  const roll = kd?.roll?.length && kladFor(s, p, k) ? KLADER.valRoll : 0, pynt = pl === 'smycke' ? KLADER.valPynt : 0;
   return KLADER.valVarme * kladSkydd(k, t) * (KLADER.valIdeal - temp) / KLADER.valSpann + KLADER.valSkydd * sk + KLADER.valFin * (r ? KLADMATERIAL[r.mat].finhet : 0) + (naken ? KLADER.valNaken : 0) + bar + roll + pynt;
 }
 // den som vuxit ur ett plagg ger det till det yngsta syskonet som det passar och som saknar ett, annars till byn (steg 13.2.4)
