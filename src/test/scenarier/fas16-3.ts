@@ -3822,3 +3822,45 @@ SCENARIER.lojalart = {
     } finally { delete T.spets; delete T.spetsutan; }
   },
 };
+// steg 16.3.142: hunden slaktas när byn svälter, men sist av djuren: fältet slaktas på hundens rad, och värdet att behålla den
+// räknas med hur trogen den är (BOSKAP.trogen i behallVarde)
+SCENARIER.hundslakt = {
+  text: 'Steg 16.3.142: hunden kan slaktas när byn svälter, men sist av djuren. Hunden har fältet slaktas (den slaktas som vargen den är) och är värd lika mycket silver som en get, och värdet att behålla den räknas med hur trogen den är. I en svältande by med getter och en trogen hund slaktas geten först och hunden när ingen get är kvar att slakta; samma hund som inte är trogen slaktas före geten, och i en by som inte svälter slaktas hunden inte',
+  kor: () => {
+    // en by med en slaktbänk, en get och en bock och en vuxen hund som inte är gammal (8 av 12 dygn), med lojaliteten l
+    const by = (l: number, mat: number) => {
+      const s = SIM.createState(3, START); klockan(s, 10);
+      const p = vuxna(s)[0];
+      (s.stationer ??= []).push({ id: 9901, k: 'slaktbank', x: Math.floor(p.x) + 2, y: Math.floor(p.y), kvar: 0 }); SIM.touch(s);
+      (p.tek ??= {}).kniv = 1; SIM.setAmount(s, 'kniv', 1); setFood(s, mat);
+      const get = SIM.nyttTamdjur(s, 'get', p.x + 1, p.y, undefined, s.now - 3 * SIM.DAY), bock = SIM.nyttTamdjur(s, 'get', p.x + 1, p.y + 1, undefined, s.now - 3 * SIM.DAY);
+      get.hona = true; bock.hona = false;
+      const hund = SIM.nyttTamdjur(s, 'hund', p.x, p.y + 1, p.id, s.now - 8 * SIM.DAY); hund.hona = false; hund.lojal = l;
+      return { s, p, hund };
+    };
+    // djuren som avlivas, i tur och ordning, tills inget mer väljs
+    const slakta = (s: SIM.State, p: SIM.Person) => {
+      const ordning: string[] = [];
+      for (let i = 0; i < 5; i++) { const d = SIM.avlivaVal(s, p); if (!d) break; ordning.push(d.art); SIM.avlivaKlar(s, p, d.id); }
+      return ordning;
+    };
+    const t = by(0.9, 0), svalt = SIM.farorNu(t.s).svalt, vTrogen = SIM.behallVarde(t.s, t.hund), trogen = slakta(t.s, t.p);
+    const kvarGet = SIM.tamdjurOf(t.s).filter(d => d.art === 'get').length;
+    // den slaktade hunden ligger vid bänken och slaktas där efter vargens rad i DJUR
+    const kropp = SIM.amountOf(t.s, 'varg'), kott0 = SIM.amountOf(t.s, 'vargkott');
+    if (kropp && SIM.canProcess(t.s, t.p, SIM.DJUR.varg)) bearbetaVid(t.s, t.p, SIM.DJUR.varg, 2);
+    const kott = SIM.amountOf(t.s, 'vargkott') - kott0;
+    const o = by(0, 0), vOtrogen = SIM.behallVarde(o.s, o.hund), otrogen = slakta(o.s, o.p);
+    const m = by(0.9, 5000), mOrsak = SIM.slaktOrsak(m.s, m.hund), mSlakt = slakta(m.s, m.p);
+    const vHund = SIM.tamVarde('hund'), vGet = SIM.tamVarde('get');
+    return [
+      [`byn svälter (${svalt ? 'ja' : 'nej'})`, svalt],
+      [`den trogna hunden är mer värd att behålla än den otrogna (${vTrogen.toFixed(2)} mot ${vOtrogen.toFixed(2)})`, vTrogen > vOtrogen],
+      [`med en trogen hund slaktas geten först och hunden sist (${trogen.join(', ') || 'inget'}), när bara den sista geten är kvar (${kvarGet})`, trogen.length === 2 && trogen[0] === 'get' && trogen[1] === 'hund' && kvarGet === 1],
+      [`den slaktade hunden slaktas vid bänken som vargen (kropp ${kropp}, kött +${kott})`, kropp === 1 && kott > 0],
+      [`samma hund som inte är trogen slaktas före geten (${otrogen.join(', ') || 'inget'})`, otrogen[0] === 'hund'],
+      [`i en by som inte svälter slaktas hunden inte (${mOrsak ?? '–'}, ${mSlakt.join(', ') || 'inget'})`, !mOrsak && !mSlakt.includes('hund')],
+      [`hunden är värd lika mycket silver som en get (${vHund} och ${vGet})`, vHund === vGet && vHund > 0],
+    ] as [string, boolean][];
+  },
+};

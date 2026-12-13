@@ -10,7 +10,7 @@ import { gen, sinOrd } from './ord';
 // Ur den långa kodkartan (steg 16.1.47):
 // Fåren klipps (`klippVal`, `klippKlar`: ull), getterna mjölkas (`mjolkaVal`, `mjolkaKlar`: mjölk i en lerkruka), och
 // gamla djur, hanar i en för stor flock och djur när byn svälter avlivas (`slaktOrsak`, `avlivaVal`, `avlivaKlar`:
-// saken i fältet slaktas på artens rad i TAMDJUR) och slaktas vid slaktbänken. Scenarierna `boskap`, `tamslakt`, `slaktrad`, `mjolk`.
+// saken i fältet slaktas på artens rad i TAMDJUR) och slaktas vid slaktbänken. Scenarierna `boskap`, `tamslakt`, `slaktrad`, `hundslakt`, `mjolk`.
 import { ovaArbete } from './kunna';
 import { balans } from './balans';
 import { spand } from './agande';
@@ -29,13 +29,14 @@ import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor } from './vatskor';
-import { GAMMAL_FRAN, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
+import { GAMMAL_FRAN, HUND, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
 
 export const BOSKAP = balans('boskap', {
   fodd: 1 / 60, // chansen i timmen på våren att en vuxen hona som inte är hungrig får ett ungt (ungefär ett vart tredje dygn)
   hungrig: 0.5, // en hona med minst så här mycket hunger får inga unga
   beteDygn: 2, // ett ungt föds bara när betet i någon hage räcker så här många dygn också för det (steg 10.2.33)
   sistVarde: 5, // det sista djuret av sitt kön i arten är så här mycket mer värt att behålla
+  trogen: 20, // det trogna djuret (lojal i TAMDJUR) är 1 + så här många gånger lojaliteten mer värt att behålla (steg 16.3.142)
   ullTim: 1 / 48, // ullen växer ut på två dygn (två år i spelet)
   klippMin: 5, // minuter det tar att klippa ett får (en stor sak i Arbetstider)
   mjolkTim: 1 / 12, // en vuxen get har mjölk att ge två gånger om dygnet (utom i istiden)
@@ -205,7 +206,8 @@ const mjolkKar = (s: State, n: number) => {
 // Ett får eller en get avlivas och slaktas vid slaktbänken som viltet (raderna far och get i DJUR, redskap.ts): kött, ben, skinn,
 // talg och horn, och slaktrensen blir mat åt hunden. Byn slaktar det gamla djuret, ett av hanarna när flocken blivit för stor
 // (en hane blir kvar), när byn svälter det som inte behövs för att flocken ska leva vidare (ett par blir kvar), och på hösten
-// de djur byn inte har hö till över istiden (steg 9.8.9)
+// de djur byn inte har hö till över istiden (steg 9.8.9). Av alla djur som kan slaktas av samma skäl tas det som är minst värt att
+// behålla, vilken art det än är, så att den trogna hunden slaktas sist (steg 16.3.142)
 export const SLAKTDJUR = balans('slaktdjur', {
   kvarLiv: 0.2, // ett djur slaktas när mindre än så här stor del av livet är kvar (steg 10.2.33; förr vid 75 %)
   min: 5, // minuter det tar att avliva djuret och bära det till slaktbänken (en stor sak)
@@ -219,10 +221,12 @@ export const foderRacker = (s: State, art: TamArtId) => {
 // betet och höet räcker för ett djur till: någon hage har bete för det i BOSKAP.beteDygn dygn, och höet räcker över istiden (steg 10.2.33)
 export const rymsEnTill = (s: State, art: TamArtId = 'far') => { const at = tamArt(art).ater; return hagarOf(s).some(h => hageDygn(s, h, at) >= BOSKAP.beteDygn) && hoAv(s) >= (betesTal(s) + at) * VINTER.hoPerDjur; };
 // värdet av att behålla djuret: honan och den vuxna mer, det sista av sitt kön mycket mer (så att ett par blir kvar så länge
-// något annat finns att slakta), mindre ju närmare slutet av livet det är
+// något annat finns att slakta), mindre ju närmare slutet av livet det är, och det trogna djuret (lojal på artens rad) mer ju
+// trognare det är sin ägare (BOSKAP.trogen, steg 16.3.142), så att en trogen hund slaktas sist av djuren
 export function behallVarde(s: State, d: Tamdjur) {
   const a = tamArt(d.art), arten = tamdjurOf(s).filter(q => q.art === d.art), sitt = arten.filter(q => hona(q) === hona(d) && vuxen(s, q));
-  return (hona(d) ? 2 : 1) * (vuxen(s, d) ? 1 : 0.7) * (sitt.length === 1 && sitt[0] === d ? BOSKAP.sistVarde : 1) * Math.max(0.05, 1 - tamAlder(s, d) / a.liv);
+  const trogen = a.lojal ? 1 + BOSKAP.trogen * (d.lojal ?? HUND.start) : 1;
+  return (hona(d) ? 2 : 1) * (vuxen(s, d) ? 1 : 0.7) * (sitt.length === 1 && sitt[0] === d ? BOSKAP.sistVarde : 1) * Math.max(0.05, 1 - tamAlder(s, d) / a.liv) * trogen;
 }
 // varför djuret ska slaktas, eller undefined (steg 10.2.33): när byn svälter (samma mått som valet av aktivitet), när betet inte
 // räcker eller på hösten när höet inte räcker över istiden slaktas det som är minst värt att behålla, ett i taget; och det
@@ -248,33 +252,47 @@ export function avelVarde(s: State, d: Tamdjur): { ung: number; dor: number } {
   const ungar = t1 > t0 ? BOSKAP.fodd * (ig(t1) - ig(t0)) : 0, per = hona(d) ? 1 : andra.length / Math.max(1, samma);
   return { ung: ungar * per * grundvarde(a.lev), dor: 1 - lever(t1) };
 }
-// det minst värda att behålla av arten (de som slaktas), det första vid lika; värdet räknas en gång per djur (steg 12.1.104)
-function minstVart(s: State, art: Tamdjur['art']) {
-  const arten = tamdjurOf(s).filter(q => q.art === art && tamArt(q.art).slaktas);
-  let m: Tamdjur | undefined, mv = Infinity;
-  for (const q of arten) { const v = behallVarde(s, q); if (!m || v < mv) { m = q; mv = v; } }
-  return { n: arten.length, minst: m };
+// varför det inte är gammalt djuret ändå kan slaktas, eller undefined: när byn svälter, när betet inte räcker (de djur som betar)
+// eller på hösten när fodret inte räcker över istiden (höet för betesdjuren, fodret i förrådet för de andra)
+function slaktSkal(s: State, d: Tamdjur): 'svalt' | 'bete' | 'host' | undefined {
+  const a = tamArt(d.art);
+  if (farorNu(s).svalt) return 'svalt';
+  if (a.bete) {
+    const bete = hagarOf(s).filter(h => djurIHagen(s, h).length);
+    if (bete.length && bete.every(h => hageDygn(s, h) < HAGE.flyttDygn) && !hagarOf(s).some(h => hageDygn(s, h, 1) >= BOSKAP.beteDygn)) return 'bete';
+  }
+  if (kalender(s).ai === HOST && !(a.bete ? hoRacker(s) : foderRacker(s, d.art))) return 'host'; // höstslakten (steg 9.8.9): höet för betesdjuren, fodret i förrådet för grisen (steg 10.10.13)
+  return undefined;
 }
-// minst = minstVart per art, som avlivaVal räknar en gång för alla djuren
-export function slaktOrsak(s: State, d: Tamdjur, p?: Person, minst?: Map<string, ReturnType<typeof minstVart>>): string | undefined {
+// djuret kan slaktas för något annat än åldern: arten slaktas, det drar inte släden, och av den art som får ungar blir ett kvar
+const slaktbar = (s: State, d: Tamdjur) => { const a = tamArt(d.art); return !!a.slaktas && !spand(s, d.id) && !(a.unge && tamdjurOf(s).filter(q => q.art === d.art).length < 2); };
+// av byns djur som kan slaktas av samma skäl det minst värda att behålla, det första vid lika, bland alla arter (steg 16.3.142);
+// värdet räknas en gång per djur (steg 12.1.104)
+function minstVart(s: State, skal: string) {
+  let m: Tamdjur | undefined, mv = Infinity;
+  for (const q of tamdjurOf(s)) {
+    if (!slaktbar(s, q) || slaktSkal(s, q) !== skal) continue;
+    const v = behallVarde(s, q); if (!m || v < mv) { m = q; mv = v; }
+  }
+  return m;
+}
+// minst = minstVart per skäl, som avlivaVal räknar en gång för alla djuren
+export function slaktOrsak(s: State, d: Tamdjur, p?: Person, minst?: Map<string, Tamdjur | undefined>): string | undefined {
   const a = tamArt(d.art);
   if (!a.slaktas || spand(s, d.id)) return undefined; // inte dragdjuret som drar släden (steg 10.10.3)
   if (p && d.agare !== undefined && d.agare !== p.id) return desperatMat(s, p) ? 'stold' : undefined;
   // det gamla djuret som kan få ungar nästa vår är värt mer levande när ungarna är värda mer än köttet det kan dö ifrån (steg 15.1.225)
   if (tamAlder(s, d) > a.liv * (1 - SLAKTDJUR.kvarLiv)) { const av = avelVarde(s, d); if (!(av.ung > grundvarde(a.slaktas) * av.dor)) return 'gammal'; }
-  let mv = minst?.get(d.art);
-  if (!mv) { mv = minstVart(s, d.art); minst?.set(d.art, mv); }
-  if (a.unge && mv.n < 2) return undefined; // ett par blir kvar av den art som får ungar (grisen får inga, steg 10.10.13)
-  if (mv.minst !== d) return undefined;
-  if (farorNu(s).svalt) return 'svalt';
-  const bete = hagarOf(s).filter(h => djurIHagen(s, h).length);
-  if (bete.length && bete.every(h => hageDygn(s, h) < HAGE.flyttDygn) && !hagarOf(s).some(h => hageDygn(s, h, 1) >= BOSKAP.beteDygn)) return 'bete';
-  if (kalender(s).ai === HOST && !(a.bete ? hoRacker(s) : foderRacker(s, d.art))) return 'host'; // höstslakten (steg 9.8.9): höet för betesdjuren, fodret i förrådet för grisen (steg 10.10.13)
-  return undefined;
+  if (!slaktbar(s, d)) return undefined; // ett blir kvar av den art som får ungar (grisen får inga, steg 10.10.13)
+  const skal = slaktSkal(s, d);
+  if (!skal) return undefined;
+  let mv = minst?.get(skal);
+  if (!minst?.has(skal)) { mv = minstVart(s, skal); minst?.set(skal, mv); }
+  return mv === d ? skal : undefined;
 }
 export function avlivaVal(s: State, p: Person) {
   if (ageOf(p, s.now) < ALDER.vuxen || !kanGoras(s, 'slakta', p) || getable(s, p, 'kniv') < 1 || !isLight(s.now)) return undefined;
-  const svalt = farorNu(s).svalt, minst = new Map<string, ReturnType<typeof minstVart>>();
+  const svalt = farorNu(s).svalt, minst = new Map<string, Tamdjur | undefined>();
   for (const d of tamdjurOf(s)) {
     if (heligtAvstar(s, p, d.art, svalt)) continue; // det heliga djuret avlivas inte, utom i svält (steg 10.3.15)
     if (annanGor(s, p, 'avliva', d.id)) continue;
