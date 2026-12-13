@@ -21,7 +21,7 @@ import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
 import { tamArt, tamVarde } from './tamdjur';
-import { behovSteg, halsaPaVagen, sackarFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { behovSteg, halsaPaVagen, karlFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD } from './varldmark';
@@ -48,7 +48,7 @@ function ditOchHem(s: State, v: { w: number }, a: { x: number; y: number }, b: {
 // det en färd från byn r packar och väntas behöva (steg 16.1.61, ett ställe för packaFard och fardRisk): n personer går från a
 // till mal och ger sig av t0 i farten fart. Dygnen dit (och hem, när hem; de som flyttar går bara dit) och tiden nere i
 // gruvan, i farten med den väntade orken och tälten när byn kan sy dem (vantadOrkFart); vattensäckarna så att resan inte ger
-// någon skada av törst, i klocktid med nätterna och färdens fart delad med ledarens marginal marg (sackarFor i resa.ts);
+// någon skada av törst, i klocktid med nätterna och färdens fart delad med ledarens marginal marg (karlFor i resa.ts);
 // bärförmågan, där last (handlarens varor) tar plats; och maten (steg 15.1.95): det som håller av radens mat är torkat kött,
 // resten färskt kött, och varje portion ska hålla till dagen den äts (packaMat, steg 15.1.93)
 export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number; y: number }, mal: { x: number; y: number }, o: { n: number; t0: number; fart: number; last?: number; nere?: number; marg: number; hem: boolean }) {
@@ -62,7 +62,7 @@ export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number
   const fl = vagForlustLangs(s, vd.rutor, n), vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
   const vo = { rutor: vd.rutor, t0, fart: o.fart / marg, n, stanna: nere * 24, hem, utan: utanTak, forlust: fl.tim, matForlust: fl.mat };
   let bar = n * (RESA.hander + (kan('ryggsack') ? RESA.rygg : 0)) - (o.last ?? 0);
-  const sackar = vs ? sackarFor(s, { ...vo, mat: vill }, Math.floor(Math.max(0, bar) / vV + 1e-9), klunkarAv(vs)) : 0;
+  const sackar = vs ? karlFor(s, { ...vo, mat: vill }, [[vs, Math.floor(Math.max(0, bar) / vV + 1e-9)]])[vs] ?? 0 : 0;
   bar -= sackar * vV;
   const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h;
   const pm = packaMat(s, n, Math.max(0, Math.min(vill, Math.floor(Math.max(0, bar)))), k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0, t0);
@@ -114,7 +114,7 @@ export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y
   const matHall = pm && Object.entries(pm.tar).map(([k, m]): [number, number] => [m, hallerDygn(s, k, s.now)]);
   // törsten och svälten: resan i klocktid med nätterna, orken, vägens väntade förluster, säckarna och maten (vattenLangsVagen); skadan
   // av alla torra och hungriga timmar räknas ihop mot läkningen, och den är andelen som väntas dö
-  const vo1 = { ...plan.vo, klunkar: plan.vs ? sackar * klunkarAv(plan.vs) : 0, matHall }, dod = vagSkada(s, vo1, fl);
+  const vo1 = { ...plan.vo, klunkar: plan.vs ? sackar * klunkarAv(plan.vs) : 0, perKar: plan.vs ? klunkarAv(plan.vs) : 0, matHall }, dod = vagSkada(s, vo1, fl);
   FARDMATT.risk?.(s, vo1, fl);
   return { kost: n * (RESA.lamnaKost * dod + RESA.hungerKost * utanMat), dod };
 }

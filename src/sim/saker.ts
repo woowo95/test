@@ -23,7 +23,7 @@ export interface SakDef {
   fordon?: true; // ett fordon i registret FORDON (fordon.ts): följer med i bördan och drar det tunga (kälken, steg 10.10.2)
   hander?: 1 | 2; // låst till så många händer (som pilbågen); annars räknas det fram ur vikten och styrkan (utrustning.ts)
   rymmer?: number; // det som hålls i en hand rymmer så mycket vikt, av vilka slag som helst (korgen)
-  klunkar?: number; // en behållare för vatten på resan rymmer så många klunkar; en klunk släcker törsten en gång. Resans packning väljer bland sakerna med klunkar (vattenSak i resa.ts, steg 16.3.140)
+  klunkar?: number; // en behållare för vatten på resan rymmer så många klunkar; en klunk släcker törsten en gång. Resans packning väljer bland sakerna med klunkar (resKarl och karlFor i resa.ts, steg 16.3.140)
   kar?: { rymmer: number; den: string; en: string }; // en behållare för vätskor (den står i något VATSKOR[v].i, vatskor.ts, steg 16.3.140): så många hela delar den rymmer, och vad den heter i texten (bar vatten i säcken, fyller vattensäcken)
   ruta?: number; // hur mycket som ryms i en stack på en ruta i lagret; saknas = en börda
   mapp?: string; // mappen i listan över allt byn äger

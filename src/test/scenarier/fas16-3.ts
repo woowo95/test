@@ -3732,30 +3732,35 @@ SCENARIER.karrad = {
         return t;
       };
       // målet: den plats inom tre dygn med den längsta sträckan utan vatten där säckarna behövs
-      let mal: number | undefined, torr = 0;
+      // och målet med den kortaste vägen där säckarna ensamma behöver mer vatten än en lägel rymmer (minst två säckar)
+      let mal: number | undefined, torr = 0, mal2: number | undefined, dygn2 = Infinity;
       for (const q of vl0.platser ?? []) {
         const vd = q.nr === hb.nr ? undefined : SIM.vagDygn(s0, hb.y * v.w + hb.x, q.y * v.w + q.x);
-        if (!vd || vd.dygn > 3 || vd.torr <= torr) continue;
+        if (!vd) continue;
         const t = by(4, 0), sl = SIM.nyttSallskap(t, t.people.find(x => x.id === a!.id)!, q.nr, 'handel')!; SIM.foljMed(t.varld!, sl, t.people.find(x => x.id === b!.id)!);
         const pb = SIM.packbehov(t, sl);
+        if (pb && pb.ryms && pb.vatten * SIM.klunkarAv('vattensack') > 12 && pb.vatten < 2 * SIM.RESA.sackar && vd.dygn < dygn2) { mal2 = q.nr; dygn2 = vd.dygn; }
+        if (vd.dygn > 3 || vd.torr <= torr) continue;
         if (pb && pb.vatten > 0 && pb.vatten < 2 * SIM.RESA.sackar) { mal = q.nr; torr = vd.torr; }
       }
-      const packa = (sack: number, lag: number) => {
-        const t = by(sack, lag), sl = SIM.nyttSallskap(t, t.people.find(x => x.id === a!.id)!, mal!, 'handel')!; SIM.foljMed(t.varld!, sl, t.people.find(x => x.id === b!.id)!);
+      const packa = (sack: number, lag: number, m = mal) => {
+        const t = by(sack, lag), sl = SIM.nyttSallskap(t, t.people.find(x => x.id === a!.id)!, m!, 'handel')!; SIM.foljMed(t.varld!, sl, t.people.find(x => x.id === b!.id)!);
         const pb = SIM.packbehov(t, sl), ok = SIM.borjaPacka(t, sl);
         return { pb, ok, att: { ...sl.att } };
       };
-      const sack = packa(4, 0), lag = packa(0, 4), bada = packa(4, 4);
-      const klunkar = (x: typeof sack) => (x.pb?.vatten ?? 0) * SIM.klunkarAv(x.pb?.vattenSak ?? '');
+      const sack = packa(4, 0), lag = packa(0, 4), bada = packa(4, 4), sack2 = packa(4, 0, mal2), blandat = packa(4, 1, mal2);
+      const klunkar = (x: typeof sack) => SIM.fullaKlunkar(x.pb?.vattenPack ?? {}), packat = (x: typeof sack) => SIM.fullaKlunkar(x.att);
+      const bara = (x: typeof sack, k: string) => Object.keys(x.pb?.vattenPack ?? {}).every(q => q === k);
       return [
         [`inga klunkar på lerkrukorna, som rymmer det fältet kar säger, och utan den nya saken packas vattensäcken (${fore})`, krukorUtan && fore === 'vattensack'],
         [`lägeln är en behållare för vatten men inte för vin, rymmer ${SIM.karRymmer(l)} och heter "${SIM.karText('lagel', 'den')}" i texten`, SIM.arBehallare('lagel') && !(SIM.VATSKOR.vin.i as string[]).includes('lagel') && SIM.karRymmer(l) === 3 && SIM.karText('lagel', 'den') === 'lägeln'],
         [`lägeln är den lediga behållaren och fylls till det den rymmer (${i} av 10)`, ledig && fylld && i === 3],
         [`den töms (${tog} tagna av 5) och blir kvar tom och ledig`, tog === 3 && tom],
         [`ett mål med en torr sträcka (${torr.toFixed(2)} dygn) där vatten packas`, mal !== undefined],
-        [`med vattensäckar packas ${sack.att.vattensack ?? 0} säckar (${klunkar(sack)} klunkar)`, sack.ok && sack.pb?.vattenSak === 'vattensack' && (sack.att.vattensack ?? 0) === sack.pb.vatten && !sack.att.lagel],
-        [`med lägeln packas ${lag.att.lagel ?? 0} läglar (${klunkar(lag)} klunkar) och ingen säck`, lag.ok && lag.pb?.vattenSak === 'lagel' && (lag.att.lagel ?? 0) === lag.pb.vatten && lag.pb.vatten > 0 && !lag.att.vattensack],
-        [`med båda väljs lägeln, som rymmer flest klunkar för sin vikt (${bada.pb?.vattenSak})`, bada.ok && bada.pb?.vattenSak === 'lagel' && (bada.att.lagel ?? 0) > 0 && !bada.att.vattensack],
+        [`med vattensäckar packas ${sack.att.vattensack ?? 0} säckar (${klunkar(sack)} klunkar)`, sack.ok && !!sack.pb && bara(sack, 'vattensack') && (sack.att.vattensack ?? 0) === sack.pb.vatten && !sack.att.lagel],
+        [`med lägeln packas ${lag.att.lagel ?? 0} läglar (${klunkar(lag)} klunkar) och ingen säck`, lag.ok && !!lag.pb && bara(lag, 'lagel') && (lag.att.lagel ?? 0) === lag.pb.vatten && lag.pb.vatten > 0 && !lag.att.vattensack],
+        [`med båda väljs lägeln först, som rymmer flest klunkar för sin vikt (${bada.att.lagel ?? 0} läglar, ${bada.att.vattensack ?? 0} säckar)`, bada.ok && bara(bada, 'lagel') && (bada.att.lagel ?? 0) > 0 && !bada.att.vattensack],
+        [`till ett mål där säckarna ensamma behöver ${sack2.att.vattensack ?? 0} säckar (${packat(sack2)} klunkar, ${dygn2.toFixed(2)} dygn dit) packas med en lägel och fyra säckar lägeln och säckar till (${blandat.att.lagel ?? 0} lägel, ${blandat.att.vattensack ?? 0} säckar, ${packat(blandat)} klunkar), högst ${SIM.RESA.sackar} var`, mal2 !== undefined && sack2.ok && blandat.ok && blandat.att.lagel === 1 && (blandat.att.vattensack ?? 0) >= 1 && packat(blandat) >= packat(sack2) && SIM.karlIPack(blandat.att) <= 2 * SIM.RESA.sackar],
         [`vattnet räcker lika långt: ${klunkar(lag)} klunkar i läglarna mot ${klunkar(sack)} i säckarna, i färre läglar (${lag.pb?.vatten} mot ${sack.pb?.vatten})`, klunkar(lag) >= klunkar(sack) - SIM.klunkarAv('lagel') && (lag.pb?.vatten ?? 0) <= (sack.pb?.vatten ?? 0)],
         [`full lägel i packningen ger sina klunkar (${SIM.fullaKlunkar({ lagel: 2, vattensack: 1 })}), sällskapet säljer den inte, och en by i världen packar den när den kan göra den`, SIM.fullaKlunkar({ lagel: 2, vattensack: 1 }) === 32 && !SIM.saljbar('lagel') && SIM.vattenSakFor(['vattensack']) === 'vattensack' && SIM.vattenSakFor(['vattensack', 'tunna']) === 'lagel'],
       ] as [string, boolean][];

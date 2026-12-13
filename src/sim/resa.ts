@@ -213,17 +213,34 @@ export function vattenSak(har: (k: string) => boolean = () => true): string | un
   for (const k of Object.keys(SAKER)) if (klunkarAv(k) > 0 && har(k) && (!b || klunkarAv(k) / viktOf(k) > klunkarAv(b) / viktOf(b))) b = k;
   return b;
 }
-// klunkarna i en full behållare av sorten k (den som packas när k saknas)
-export const klunkarPerSack = (k = vattenSak()) => k ? klunkarAv(k) : 1;
 // den vattenbehållare en by i världen packar: bland dem den kan göra (tekniken i sakens recept; tek = byns tekniker)
 export const vattenSakFor = (tek: readonly string[]) => vattenSak(k => { const t = SAKER[k]?.skaffa?.tek; return !t || tek.includes(t); });
-// den vattenbehållare byn packar: bland dem byn har (amountOf), annars bland alla med klunkar
-export const byVattenSak = (s: State) => vattenSak(k => Math.floor(amountOf(s, k) + 1e-9) >= 1) ?? vattenSak();
+// behållarna för vatten som finns (har: hur många av sorten k), i hela stycken: den som rymmer flest klunkar för sin vikt först
+export function resKarl(har: (k: string) => number): [string, number][] {
+  return Object.keys(SAKER).filter(k => klunkarAv(k) > 0).map((k): [string, number] => [k, Math.floor(har(k) + 1e-9)]).filter(([, m]) => m >= 1)
+    .sort((a, b) => klunkarAv(b[0]) / viktOf(b[0]) - klunkarAv(a[0]) / viktOf(a[0]));
+}
+// behållarna i pack som väger högst vikt, de som rymmer flest klunkar för sin vikt först
+export const tagKarlVikt = (pack: Record<string, number>, vikt: number) => {
+  const ut: Record<string, number> = {};
+  let rum = vikt;
+  for (const [k, n] of resKarl(k => pack[k] ?? 0)) { const m = Math.min(n, Math.floor(Math.max(0, rum) / viktOf(k) + 1e-9)); if (m > 0) { ut[k] = m; rum -= m * viktOf(k); } }
+  return ut;
+};
+// högst max behållare ur sorterna i deras ordning (resKarl), sorten och antalet
+export function tagKarl(sorter: [string, number][], max: number) {
+  const pack: Record<string, number> = {};
+  let m = 0;
+  for (const [k, har] of sorter) { const n = Math.min(har, max - m); if (n > 0) { pack[k] = (pack[k] ?? 0) + n; m += n; } }
+  return pack;
+}
+// vikten av behållarna i packningen (sakerna med klunkar)
+export const karlVikt = (pack: Record<string, number>) => Object.entries(pack).reduce((a, [k, n]) => a + (klunkarAv(k) > 0 ? Math.floor(n ?? 0) * viktOf(k) : 0), 0);
 // behållarna för vatten i packningen, i hela stycken
 export const karlIPack = (pack: Record<string, number>) => Object.entries(pack).reduce((a, [k, n]) => a + (klunkarAv(k) > 0 ? Math.floor(n ?? 0) : 0), 0);
 // vattensäckarna för en sträcka utan vatten på torr dygn: så många som rymmer de klunkar n resenärer dricker på den, när den är
 // längre än RESA.utanVatten, och högst RESA.sackar per resenär
-export const packVatten = (n: number, torr: number) => torr > RESA.utanVatten ? Math.min(n * RESA.sackar, Math.ceil(Math.ceil(n * torr * drickPerResenar() - 1e-9) / klunkarPerSack() - 1e-9)) : 0;
+export const packVatten = (n: number, torr: number, per: number) => torr > RESA.utanVatten ? Math.min(n * RESA.sackar, Math.ceil(Math.ceil(n * torr * drickPerResenar() - 1e-9) / per - 1e-9)) : 0;
 // klunkarna i säckarna när de fylls: alla packade säckar fulla
 // hälsans läge på vägen ur mättnaden och vätskan (steg 16.1.62): svälten först, sedan törsten, och med mat och vatten nog läker
 // hälsan, i samma ordning som halsaLage i steg.ts. Prognosen (vattenLangsVagen), kroppBarResan och fardKropp (fardresa.ts) frågar den
@@ -238,7 +255,7 @@ export const fullaKlunkar = (pack: Record<string, number>) => Object.entries(pac
 // samma väg tillbaka. Orken följer gången, natten och kölden utan tak, och hungern och törsten drar den som på vägen, och låg
 // ork sänker farten (orkFart). Maten i packningen äts som på vägen, och vägens händelser tar sina väntade timmar (vagForlust) och
 // vargarna sin väntade mat. Svarar med den största skadan av törst och svält (0 = ingen, 1 = döden) och timmarna utan vatten.
-export interface VattenResa { rutor: number[]; t0: number; fart: number; n: number; klunkar: number; vatska?: number; halsa?: number; stanna?: number; hem?: boolean; fs?: Fardsatt; mat?: number; matHall?: [number, number][]; utan?: number; ork?: number; forlust?: number; matForlust?: number; stot?: { t: number; tim: number; mat: number; klunkar?: number } } // stot: en händelse på vägen vid t, som tar tim timmar och mat portioner på en gång (fardRisk, steg 15.2.14); mat: portionerna i packningen (utan: mat nog); matHall: portionerna och dygnen från t0 de håller (hallerDygn), som ruttnar på vägen (steg 15.2.14); utan: den del som inte ryms i tälten; forlust: väntade timmar per dygn som vägens händelser tar; matForlust: väntade portioner per dygn som vargarna tar
+export interface VattenResa { rutor: number[]; t0: number; fart: number; n: number; klunkar: number; vatska?: number; halsa?: number; stanna?: number; hem?: boolean; fs?: Fardsatt; mat?: number; matHall?: [number, number][]; utan?: number; ork?: number; forlust?: number; matForlust?: number; stot?: { t: number; tim: number; mat: number; klunkar?: number }; perKar?: number } // stot: en händelse på vägen vid t, som tar tim timmar och mat portioner på en gång (fardRisk, steg 15.2.14); mat: portionerna i packningen (utan: mat nog); matHall: portionerna och dygnen från t0 de håller (hallerDygn), som ruttnar på vägen (steg 15.2.14); utan: den del som inte ryms i tälten; forlust: väntade timmar per dygn som vägens händelser tar; matForlust: väntade portioner per dygn som vargarna tar; perKar: klunkarna i en av de behållare som packats, de som försvinner när en tappas (vagSkada)
 export function vattenLangsVagen(s: State, o: VattenResa): { skada: number; utanTim: number; tim: number } {
   const vl = s.varld, v = varldMark(s);
   if (!vl || !v || o.rutor.length < 1 || o.n <= 0) return { skada: 0, utanTim: 0, tim: 0 };
@@ -293,7 +310,7 @@ export function vattenLangsVagen(s: State, o: VattenResa): { skada: number; utan
 // utan händelser och det varje händelse lägger till, vägt med chansen att den kommer under resan
 // En tappad sak är en vattensäck när färden bär sådana (klunkarna i den försvinner), annars inget som räknas här
 export function vagSkada(s: State, o: VattenResa, fl: { per: VagStot[] }) {
-  const bas = { ...o, forlust: 0, matForlust: 0 }, r0 = vattenLangsVagen(s, bas), sack = o.klunkar > 0 ? klunkarPerSack() : 0;
+  const bas = { ...o, forlust: 0, matForlust: 0 }, r0 = vattenLangsVagen(s, bas), sack = o.klunkar > 0 ? o.perKar ?? 0 : 0; // klunkarna i en av behållarna färden packat
   let skada = r0.skada;
   for (const h of fl.per) {
     const lam = h.dygn * r0.tim / 24;
@@ -318,12 +335,18 @@ export function vagForlustLangs(s: State, rutor: number[], n: number) {
   }
   return { tim: tim / m, mat: mat / m, per: [...per.values()].map(h => ({ ...h, dygn: h.dygn / m })) };
 }
-// så många vattensäckar (behållare med per klunkar) som behövs för att resan inte ska ge någon skada av törst (vattenLangsVagen),
-// högst RESA.sackar per resenär och högst har; räcker inga, så många som går
-export function sackarFor(s: State, o: Omit<VattenResa, 'klunkar'>, har = Infinity, per = klunkarPerSack()) {
-  const max = Math.min(o.n * RESA.sackar, Math.floor(har + 1e-9));
-  for (let m = 0; m <= max; m++) if (vattenLangsVagen(s, { ...o, klunkar: m * per }).skada <= 1e-9) return m;
-  return max;
+// de behållare för vatten (sakerna med klunkar) som behövs för att resan inte ska ge någon skada av törst (vattenLangsVagen):
+// en i taget ur sorterna i deras ordning (resKarl: flest klunkar för vikten först, så många som finns av var), högst
+// RESA.sackar per resenär sammanlagt; räcker de inte, så många som går. Svarar med sorten och antalet
+export function karlFor(s: State, o: Omit<VattenResa, 'klunkar'>, sorter: [string, number][]) {
+  const max = o.n * RESA.sackar, pack: Record<string, number> = {};
+  if (vattenLangsVagen(s, { ...o, klunkar: 0 }).skada <= 1e-9) return pack;
+  let m = 0, kl = 0;
+  for (const [k, har] of sorter) for (let j = 0; j < har && m < max; j++) {
+    pack[k] = (pack[k] ?? 0) + 1; m++; kl += klunkarAv(k);
+    if (vattenLangsVagen(s, { ...o, klunkar: kl }).skada <= 1e-9) return pack;
+  }
+  return pack;
 }
 // det sällskapet behåller för vägen och inte säljer (maten säljs inte heller, och inte behållarna för vatten: fältet klunkar)
 export const BEHALL = ['torrgras', 'talt', 'silver', 'packsadel', 'ridsadel', 'vagn'];
@@ -497,7 +520,7 @@ export function harNatt(t0: number, dygn: number) {
 }
 // packningens behov för en resa: maten, vattensäckarna och fodret i hela saker, dygnen och bärförmågan. Går inte allt in tas
 // maten före fodret, och vattnet först (utan vatten kommer ingen fram)
-export interface Packbehov { dygn: number; mat: number; vatten: number; vattenSak?: string; /* behållaren vattnet packas i (byVattenSak, steg 16.3.140) */ foder: number; talt: number; taltBehov: number; bar: number; vikt: number; behov: number; ryms: boolean } // talt: tälten som packas (de byn har), taltBehov: de som behövs (steg 11.11.1)
+export interface Packbehov { dygn: number; mat: number; vatten: number; vattenPack: Record<string, number>; /* behållarna vattnet packas i, sorten och antalet (karlFor, steg 16.3.140); vatten är dem alla */ foder: number; talt: number; taltBehov: number; bar: number; vikt: number; behov: number; ryms: boolean } // talt: tälten som packas (de byn har), taltBehov: de som behövs (steg 11.11.1)
 export function packbehov(s: State, sl: Sallskap): Packbehov | undefined {
   const vl = s.varld, v = varldMark(s), hem = slHem(s, sl), mal = slMal(s, sl);
   if (!vl || !v || !hem || !mal) return undefined;
@@ -515,23 +538,27 @@ export function packbehov(s: State, sl: Sallskap): Packbehov | undefined {
   void torr;
   const marg = led ? marginal(led) : RESA.margMitt, matPlan = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9), fl = vagForlustLangs(s, vd.rutor, n);
   const tak = harNatt(s.now, dygn) ? Math.min(Math.ceil(n / RESA.talt), Math.floor(amountOf(s, 'talt') + 1e-9)) : 0;
-  const vs = byVattenSak(s); // behållaren vattnet packas i: en av sakerna med klunkar (steg 16.3.140)
-  let vatten = vs ? sackarFor(s, { rutor: vd.rutor, t0: s.now, fart: fart / orkFart(sl) / marg, n, stanna: stannarFor(sl) * 24, hem: true, fs: fardsatt(sl), mat: matPlan, utan: n ? Math.max(0, n - RESA.talt * tak) / n : 0, forlust: fl.tim, matForlust: fl.mat }, Infinity, klunkarAv(vs)) : 0;
+  // behållarna för vattnet (steg 16.3.140): ur alla sakerna med klunkar som byn har, den som rymmer flest klunkar för sin vikt
+  // först; det som fattas därutöver räknas i den bästa av dem (eller bland alla när byn har ingen), det behovet väger och byn saknar
+  const har = resKarl(k => amountOf(s, k)), fattas = har[0]?.[0] ?? vattenSak();
+  let vattenPack = karlFor(s, { rutor: vd.rutor, t0: s.now, fart: fart / orkFart(sl) / marg, n, stanna: stannarFor(sl) * 24, hem: true, fs: fardsatt(sl), mat: matPlan, utan: n ? Math.max(0, n - RESA.talt * tak) / n : 0, forlust: fl.tim, matForlust: fl.mat }, fattas ? [...har, [fattas, Infinity]] : har);
   let mat = Math.ceil(n * matPerResenar() * dygn * (led ? marginal(led) : RESA.margMitt) - 1e-9);
   let foder = Math.ceil(sl.djur.length * RESA.foderPerDygn * 2 * vd.utanBete - 1e-9);
   // tälten (steg 11.11.1): ett per RESA.talt resenärer när resan har en natt på vägen, så många som byn har
   const taltBehov = harNatt(s.now, dygn) ? Math.ceil(n / RESA.talt) : 0;
   let talt = Math.min(taltBehov, Math.floor(amountOf(s, 'talt') + 1e-9));
-  const vMat = 1, vVatten = vs ? viktOf(vs) : 0, vFoder = viktOf('torrgras'), vTalt = viktOf('talt');
-  const behov = mat * vMat + vatten * vVatten + foder * vFoder + talt * vTalt, ryms = behov <= bar;
+  const vMat = 1, vFoder = viktOf('torrgras'), vTalt = viktOf('talt');
+  const behov = mat * vMat + karlVikt(vattenPack) + foder * vFoder + talt * vTalt, ryms = behov <= bar;
   if (!ryms) { // vattnet först, sedan maten, tälten och fodret
-    vatten = Math.min(vatten, Math.floor(bar / vVatten + 1e-9)); // inte mer än sällskapet bär (steg 15.1.88)
-    let rum = bar - vatten * vVatten;
+    // inte mer vatten än sällskapet bär (steg 15.1.88): behållarna med flest klunkar för sin vikt först
+    let rum = bar;
+    vattenPack = tagKarlVikt(vattenPack, rum); rum -= karlVikt(vattenPack);
     mat = Math.max(0, Math.min(mat, Math.floor(rum / vMat))); rum -= mat * vMat;
     talt = Math.max(0, Math.min(talt, Math.floor(rum / vTalt))); rum -= talt * vTalt;
     foder = Math.max(0, Math.min(foder, Math.floor(rum / vFoder)));
   }
-  return { dygn: Math.round(dygn * 100) / 100, mat, vatten, vattenSak: vs, foder, talt, taltBehov, bar, behov, vikt: mat * vMat + vatten * vVatten + foder * vFoder + talt * vTalt, ryms };
+  const vatten = karlIPack(vattenPack);
+  return { dygn: Math.round(dygn * 100) / 100, mat, vatten, vattenPack, foder, talt, taltBehov, bar, behov, vikt: mat * vMat + karlVikt(vattenPack) + foder * vFoder + talt * vTalt, ryms };
 }
 
 // ---------- maten som ruttnar i packningen (steg 15.1.93, Flera samhällen: Maten som ruttnar) ----------
@@ -767,8 +794,8 @@ export function borjaPacka(s: State, sl: Sallskap): boolean {
   if (!pb) return false;
   // maten som håller till dagen den äts, den som är värd minst för byn först (steg 15.1.93)
   for (const [k, n] of Object.entries(packaMat(s, sl.medl.length, pb.mat, k => amountOf(s, k)).tar).sort((a, b) => a[0] < b[0] ? -1 : 1)) taIPackning(s, sl, k, n, led);
-  const vs = pb.vattenSak, sack = vs ? Math.min(pb.vatten, Math.floor(amountOf(s, vs) + 1e-9)) : 0; // vattensäckarna (steg 15.1.88): byns behållare med klunkar (steg 16.3.140), så många som finns
-  if (vs && sack > 0) taIPackning(s, sl, vs, sack, led);
+  // vattnet (steg 15.1.88): behållarna i packbehovet, av varje sort så många som byn har (steg 16.3.140)
+  for (const [k, m] of Object.entries(pb.vattenPack)) { const n = Math.min(m, Math.floor(amountOf(s, k) + 1e-9)); if (n > 0) taIPackning(s, sl, k, n, led); }
   const ho = Math.min(pb.foder, Math.floor(amountOf(s, 'torrgras')));
   if (ho > 0) taIPackning(s, sl, 'torrgras', ho, led);
   if (pb.talt > 0) taIPackning(s, sl, 'talt', pb.talt, led); // tälten (steg 11.11.1)
@@ -1035,8 +1062,8 @@ export function gruvPlanFor(s: State, sl: Sallskap) {
   if (!pb) return undefined;
   const led = s.people.find(p => p.id === sl.ledare), vag = pb.dygn / 2, n = sl.medl.length;
   const v = varldMark(s)!, hem = slHem(s, sl)!, mal = slMal(s, sl)!, vd = vagDygn(s, hem.y * v.w + hem.x, mal.y * v.w + mal.x, fardsatt(sl));
-  const vs = pb.vattenSak, sackar = vs ? Math.min(n * RESA.sackar, Math.floor(amountOf(s, vs) + 1e-9)) : 0; // de säckar byn har, högst två var
-  return silverPlan(n, pb.bar - sackar * (vs ? viktOf(vs) : 0) - pb.foder * viktOf('torrgras') - pb.talt * viktOf('talt'), vag, led ? marginal(led) : RESA.margMitt, gruvaFor(s, sl), vd?.slut ?? 0, sackar * klunkarPerSack(vs));
+  const kar = tagKarl(resKarl(k => amountOf(s, k)), n * RESA.sackar); // behållarna för vatten byn har, högst RESA.sackar var, flest klunkar för vikten först
+  return silverPlan(n, pb.bar - karlVikt(kar) - pb.foder * viktOf('torrgras') - pb.talt * viktOf('talt'), vag, led ? marginal(led) : RESA.margMitt, gruvaFor(s, sl), vd?.slut ?? 0, fullaKlunkar(kar));
 }
 // sällskapets bärförmåga nu: resenärerna och djuren
 const barNu = (s: State, sl: Sallskap) => resenarer(s, sl).reduce((a, p) => a + barResenar(s, p), 0) + barDjurAlla(s, sl);

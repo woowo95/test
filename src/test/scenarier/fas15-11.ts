@@ -57,7 +57,7 @@ SCENARIER.packresa = {
       const vd = q.nr === hb.nr ? undefined : SIM.vagDygn(s0, hb.y * v.w + hb.x, q.y * v.w + q.x);
       if (!vd || vd.dygn > 3 || vd.torr <= torr) continue;
       const y = paVagen(s0, [a!.id, b!.id], q.nr, 'se'), p = SIM.packbehov(y.s, y.sl);
-      if (p?.ryms && p.vatten > 0 && p.vatten < 2 * SIM.RESA.sackar) { x = y; pb = p; torr = vd.torr; } // säckarna räcker (sackarFor når inte taket RESA.sackar per resenär)
+      if (p?.ryms && p.vatten > 0 && p.vatten < 2 * SIM.RESA.sackar) { x = y; pb = p; torr = vd.torr; } // säckarna räcker (karlFor når inte taket RESA.sackar per resenär)
     }
     const kropp = SIM.kroppensMat(a!, s0.now);
     x!.sl.pack = { brod: pb!.mat, vattensack: pb!.vatten };
@@ -68,11 +68,11 @@ SCENARIER.packresa = {
     return [
       [`en vuxen äter ${SIM.matPerResenar().toFixed(2)} portioner per dygn på vägen, som kroppen i byn (${kropp.toFixed(2)})`, Math.abs(SIM.matPerResenar() - kropp) < 1e-9 && SIM.matPerResenar() > 1.8 && SIM.matPerResenar() < 2.2],
       [`två resenärer i ${pb!.dygn} dygn med marginalen 1,25 tar ${pb!.mat} portioner`, pb!.mat >= mat(pb!.dygn - 0.01) && pb!.mat <= mat(pb!.dygn + 0.01)],
-      [`den längsta sträckan utan vatten (${torr.toFixed(2)} dygn dit) ger ${pb!.vatten} vattensäckar med ${pb!.vatten * SIM.klunkarPerSack()} klunkar, mer än tre per resenär och dygn och högst ${SIM.RESA.sackar} säckar var`, pb!.vatten * SIM.klunkarPerSack() >= 2 * 3 * torr && pb!.vatten <= 2 * SIM.RESA.sackar],
+      [`den längsta sträckan utan vatten (${torr.toFixed(2)} dygn dit) ger ${pb!.vatten} vattensäckar med ${pb!.vatten * SIM.klunkarAv('vattensack')} klunkar, mer än tre per resenär och dygn och högst ${SIM.RESA.sackar} säckar var`, pb!.vatten * SIM.klunkarAv('vattensack') >= 2 * 3 * torr && pb!.vatten <= 2 * SIM.RESA.sackar],
       [`resan kom hem (${x!.sl.skede})`, x!.sl.skede === 'hemma'],
       [`maten räckte: ingen tom mättnad (lägst ${minMatt.toFixed(2)}, ${st('resa utan mat')} gånger utan mat)`, minMatt > 0 && st('resa utan mat') === 0],
       [`packningen ryms (${pb!.vikt} av ${pb!.bar})`, pb!.ryms],
-      // säckarna räknas så att törsten aldrig skadar (sackarFor, steg 15.1.86): vätskan tar aldrig slut, men en stund törstig utan klunk får de vara
+      // säckarna räknas så att törsten aldrig skadar (karlFor, steg 15.1.86): vätskan tar aldrig slut, men en stund törstig utan klunk får de vara
       [`vattnet räckte: de drack ur säckarna (${st('resa dricker ur säcken')} gånger) och vätskan tog aldrig slut (lägst ${minVatska.toFixed(2)}; törstiga utan klunk ${st('resa utan vatten')} gånger)`, minVatska > 0 && (pb!.vatten === 0 || st('resa dricker ur säcken') >= 1)],
       [`och det mesta gick åt (${(x!.sl.pack.brod ?? 0)} av ${pb!.mat} portioner kvar)`, (x!.sl.pack.brod ?? 0) <= pb!.mat * 0.4 + 2],
     ];
@@ -141,7 +141,7 @@ SCENARIER.letaresa = {
       const x = paVagen(s0, ids, mal.nr, 'se'); sommar(x);
       const w = SIM.varldMark(x.s)!; for (const i of SIM.vagenRutor(x.s, x.sl)) w.mark[i] = SIM.MARK_IDS.indexOf('skog'); SIM.markAndrad(w); // skog längs hela vägen, där letandet ger mest (och inget vatten: säckarna räcker)
       for (const p of x.folk) { p.pot = { ...p.pot, flit: 10, mod: 10 }; p.skill.samla = 20; } // skickliga samlare
-      x.sl.pack = { ...pack, vattensack: Math.ceil(24 / SIM.klunkarPerSack()) * ids.length, ved: Math.ceil(16 * ids.length / SIM.viktOf('ved')), talt: Math.ceil(ids.length / SIM.RESA.talt) }; // vatten nog för sju dygn, 24 klunkar var (här prövas maten), en last som tynger, så att resan tar några dygn, och tält, så att de kalla nätterna inte tar orken (här prövas letandet, inte kylan)
+      x.sl.pack = { ...pack, vattensack: Math.ceil(24 / SIM.klunkarAv('vattensack')) * ids.length, ved: Math.ceil(16 * ids.length / SIM.viktOf('ved')), talt: Math.ceil(ids.length / SIM.RESA.talt) }; // vatten nog för sju dygn, 24 klunkar var (här prövas maten), en last som tynger, så att resan tar några dygn, och tält, så att de kalla nätterna inte tar orken (här prövas letandet, inte kylan)
       const t0 = x.s.now, st0 = { ...x.s.stat }; // byns statistik räknar också de resor testbyn redan gjort
       let framme = 0, matFramme = 0; // maten just innan de kom fram (framme blir de gäster på platsens karta och lämnar maten där)
       if (!leta) x.sl.letaNasta = Infinity; // ledaren väger aldrig att leta

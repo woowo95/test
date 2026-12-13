@@ -962,7 +962,7 @@ SCENARIER.radbar = {
 SCENARIER.gruvvatten = {
   text: 'Steg 16.1.110: gruvfärdens plan räknar vattnet som alla resor: säckarnas klunkar plus den tid kroppen klarar utan att dricka (VATTENKROK.dygn). Två bärare med två vattensäckar var får en plan med silver till en gruva utan vatten två och en halv dags väg från det sista vattnet, där säckarna ensamma inte räcker dit och tillbaka, och en by utan säckar får en plan till en gruva några timmar från vattnet',
   kor: () => {
-    const n = SIM.BYHANDLING.barare, sackar = n * SIM.RESA.sackar, rum = n * SIM.RESA.hander - sackar * SIM.viktOf('vattensack'), klunkar = sackar * SIM.klunkarPerSack();
+    const n = SIM.BYHANDLING.barare, sackar = n * SIM.RESA.sackar, rum = n * SIM.RESA.hander - sackar * SIM.viktOf('vattensack'), klunkar = sackar * SIM.klunkarAv('vattensack');
     const lang = SIM.silverPlan(n, rum, 2.5, SIM.RESA.margMitt, 'silvergruva', 2.5, klunkar);
     const nara = SIM.silverPlan(n, n * SIM.RESA.hander, 0.1, SIM.RESA.margMitt, 'silvergruva', 0.1, 0);
     const torr = n * 2 * 2.5 * SIM.drickPerResenar(); // det vägen dit och tillbaka dricker om kroppen inte räknas
