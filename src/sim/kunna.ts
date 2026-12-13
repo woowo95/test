@@ -50,6 +50,9 @@ export function utanFardighet(acts: Record<string, ActDef> = ACTS, gors: Record<
   }
   return ut;
 }
+// handlingen act har en färdighet för fart och kvalitet: den gör något och hör inte till de äldre arbetena (samma prov som vakten).
+// Tiden för det som händer när ett arbete börjar (START i steg.ts) går genom kunnaFart för dem (steg 16.3.151)
+export const harFardighet = (act: Act) => !!ACTS[act] && gorNagot(ACTS[act], GORS[act] ?? []) && !FORE_KUNNA.has(act);
 // hur mycket skickligheten betyder när act gör k: handlingens eget kunnande, annars nivåns rad i KUNNA
 export const kunnaVikt = (act: Act, k?: string) => ACTS[act]?.kunna ?? KUNNA[TEK[tekAv(act, k) ?? '']?.niva ?? 1] ?? 1;
 // färdigheten handlingen act övar och arbetar med

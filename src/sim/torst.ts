@@ -98,7 +98,6 @@ export const DRICKA_ACTS = new Set<Act>(DRICKA.map(d => d.act));
 // snön i en lerkruka (steg 10.2.50, vatskor.ts): finns en ledig kruka, fyll den med snö vid elden (ger krukans id), och drick ur den när snön smält
 export const dryckKrok: { finns: (s: State) => boolean; drick: (s: State, p: Person, k?: string) => void; snoKruka: (s: State) => boolean; snoIn: (s: State, p: Person) => number | undefined; snoDrick: (s: State, id: number) => boolean } = { finns: () => false, drick: () => undefined, snoKruka: () => false, snoIn: () => undefined, snoDrick: () => false };
 // framme vid elden (paborjat.ts): en ledig lerkruka fylls med snö och ställs vid elden (steg 10.2.50)
-export function startSmalta(s: State, p: Person, tk: Task) { if (tk.act === 'smalta') tk.ref = dryckKrok.snoIn(s, p); }
 // så många minuter man dricker när man kommit fram (paborjat.ts: tiden räknas från framkomsten), med hålet i isen
 export const drickMin = (s: State, p: Person, act: Act) => (DRICKA.find(d => d.act === act)?.min() ?? 0) + (act === 'dricka' && p.task ? halMin(s, p, p.task.tx, p.task.ty) : 0); // vid brunnen inget hål (steg 12.4.8)
 

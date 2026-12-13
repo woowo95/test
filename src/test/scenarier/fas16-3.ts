@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149 och 16.3.150).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150 och 16.3.151).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4228,5 +4228,30 @@ SCENARIER.ersatter = {
         [`den som samlar med väskan och utan korg får det korgen ger (${vMedT?.rad.ger ?? 1} gånger, ${vMedT?.t.k ?? '–'}), men inte med korgen i handen (${vKorg ? 'ja' : 'nej'}) eller utan fältet (${vUtanT ? 'ja' : 'nej'})`, vMedT?.rad.ger === korgGer && vMedT.t.k === 'provvaska' && !vKorg && !vUtanT],
       ] as [string, boolean][];
     } finally { delete S.provvaska; }
+  },
+};
+
+// steg 16.3.151: det som händer när ett arbete börjar står i registret START (paborjat.ts, fyllt i steg.ts bredvid MEDAN och
+// KLAR), och tiden går genom kunnaFart för varje handling med en färdighet. Den skickliga sätter upp en fackla och ställer fram
+// ett talgljus fortare än nybörjaren; att dricka har ingen färdighet och tar lika lång tid för båda
+SCENARIER.startrad = {
+  text: 'Steg 16.3.151: det som händer när ett arbete börjar står i ett register START bredvid MEDAN och KLAR, och tiden går genom kunnaFart för alla handlingar med en färdighet. Två vuxna står på samma ruta, den ena skicklig i hantverk (15) och den andra nybörjare (0): den skickliga sätter upp en fackla och ställer fram ett talgljus fortare än nybörjaren, men bara lite (kunnandet 0,05), och dörren tar som förut sin tid efter skickligheten. Att dricka vid vattnet har ingen färdighet och tar lika lång tid för båda',
+  kor: () => {
+    const s = SIM.createState(2, START); klockan(s, 9);
+    const [a, b] = vuxna(s);
+    a.skill.hantverk = 15; b.skill.hantverk = 0; b.x = a.x; b.y = a.y;
+    // tiden från framkomsten när p börjar act (startWork, som steg.ts kör när man kommit fram)
+    const tid = (p: SIM.Person, act: SIM.Act, tool?: string) => { const tk = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', tool } as SIM.Task; SIM.startWork(s, p, tk); return (tk.until - s.now) / SIM.MIN; };
+    const fackla = [tid(a, 'uppsatt'), tid(b, 'uppsatt')], ljus = [tid(a, 'ljus'), tid(b, 'ljus')];
+    const dorr = [tid(a, 'dorr', 'tradorr'), tid(b, 'dorr', 'tradorr')], dricka = [tid(a, 'dryck'), tid(b, 'dryck')];
+    const reg = (['station', 'odla', 'ljus', 'uppsatt', 'dorr', 'tillbehor', 'varda', 'vatten', 'falla', ...SIM.DRICKA_ACTS] as SIM.Act[]).every(k => !!SIM.START_ARBETE[k]);
+    const f = (x: number[]) => x.map(v => v.toFixed(2)).join(' mot ');
+    return [
+      ['varje handling som börjar med något eget har sin rad i START', reg],
+      [`den skickliga sätter upp en fackla fortare än nybörjaren (${f(fackla)} minuter), men bara lite`, fackla[0] < fackla[1] && fackla[0] > fackla[1] * 0.8],
+      [`den skickliga ställer fram ett talgljus fortare än nybörjaren (${f(ljus)} minuter)`, ljus[0] < ljus[1]],
+      [`dörren tar sin tid efter skickligheten som förut (${f(dorr)} minuter)`, dorr[0] < dorr[1]],
+      [`att dricka har ingen färdighet och tar lika lång tid för båda (${f(dricka)} minuter)`, dricka[0] > 0 && Math.abs(dricka[0] - dricka[1]) < 1e-9],
+    ] as [string, boolean][];
   },
 };

@@ -1,5 +1,5 @@
 {
-  "summa": 1068,
+  "summa": 1057,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -497,16 +497,7 @@
     },
     "src/sim/paborjat.ts": {
       "marknad": 1,
-      "station": 1,
-      "odla": 1,
-      "ljus": 1,
-      "uppsatt": 1,
-      "dorr": 1,
-      "dricka": 1,
-      "varda": 1,
-      "vatten": 1,
-      "tillbehor": 1,
-      "falla": 2
+      "falla": 1
     },
     "src/sim/placering.ts": {
       "skog": 1
@@ -751,7 +742,7 @@
       "jord": 1
     },
     "src/sim/torst.ts": {
-      "smalta": 3,
+      "smalta": 2,
       "dricka": 1,
       "sova": 1,
       "brunn": 1,

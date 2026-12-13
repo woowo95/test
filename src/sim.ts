@@ -142,6 +142,8 @@ export * from './sim/berattelser';
 export * from './sim/is';
 export * from './sim/redskap';
 export * from './sim/paborjat';
+export { START } from './sim/varld'; // START i paborjat.ts (det som händer när ett arbete börjar) heter likadant och finns här som START_ARBETE
+export { START as START_ARBETE } from './sim/paborjat';
 export * from './sim/hamtning';
 export * from './sim/stationer';
 export * from './sim/recept';

@@ -16,7 +16,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | Fil | Vad den gör |
 |---|---|
 | `typer.ts` | Alla typer (State, Person, Task) och konstanterna för tid (`SEC`, `MIN`, `HOUR`, `DAY`) och kartans storlek. |
-| `steg.ts` | Motorn: `step()`, slagen, registret `TAKTER` (hur ofta varje system räknas), `taskStep`, `MEDAN`, `KLAR`, `UTFALL`, `LAMNA` och sparningens delar (`serializeParts`, `joinParts`, `cloneState`). |
+| `steg.ts` | Motorn: `step()`, slagen, registret `TAKTER` (hur ofta varje system räknas), `taskStep`, `START` (fylls här, frågas av `startWork` i `paborjat.ts`), `MEDAN`, `KLAR`, `UTFALL`, `LAMNA` och sparningens delar (`serializeParts`, `joinParts`, `cloneState`). |
 | `val.ts` | Vad en person väljer att göra: `ARBETEN` (nivåerna), `bestWork`, `FRITID`, natten. |
 | `handlingar.ts` | Registret `ACTS` över allt en person kan göra. |
 | `saker.ts` | Registret `SAKER` över allt byn kan äga. |
@@ -61,7 +61,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 
 ## Hur man lägger till något
 
-- **En handling:** en rad i `DEF` i `handlingar.ts`. Det som händer medan den görs läggs i `MEDAN` och när den är klar i `KLAR` (`steg.ts`), det den ger i `UTFALL`. När den väljs läggs i `val.ts` (ett behov, en rad i `ARBETEN` eller en rad i `FRITID`). Den får ett `slag` (symbolen över huvudet) och en färdighet (`ovar`).
+- **En handling:** en rad i `DEF` i `handlingar.ts`. Det som händer när den börjar läggs i `START`, medan den görs i `MEDAN` och när den är klar i `KLAR` (`steg.ts`), det den ger i `UTFALL`. När den väljs läggs i `val.ts` (ett behov, en rad i `ARBETEN` eller en rad i `FRITID`). Den får ett `slag` (symbolen över huvudet) och en färdighet (`ovar`).
 - **Ett recept:** en rad i `DEF` i `recept.ts`, som sakens, stationens eller plaggets rad läser. Kontrollera med `npm run recept`.
 - **En sak:** en rad sist i `DEF` i `saker.ts` och en pixelbild med sakens id i `ikoner.ts`. Det som skaffas läggs i förrådet med `gain` och tas med `use`; ändra aldrig en summa direkt. Ett redskap skapas som ett ting med `addTool`.
 - **En byggnad:** en rad i `BYGGNADER` i `byggnader.ts`.
