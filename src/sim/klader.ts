@@ -33,6 +33,7 @@ export const KLADER = balans('klader', {
   gottOm: 2, // det finns gott om ett material när det räcker till så här många plagg till, utöver det som behövs (punkt 4)
   dyrt: 1.5, // ett plagg som kostar så här många gånger det billigaste är dyrt och sparas (punkt 5)
   skyddTak: 0.9, // ett plagg tar som mest så här stor del av en skada (kodgenomgången 3.10.25: talet stod löst)
+  rustning: 0.25, // ett plagg som tar minst så här stor del av varje slag ett vapen gör är en rustning (arRustning, steg 16.3.147)
   // vikterna i valet av material (valMaterial, steg 10.2.38): punkterna vägs ihop, och de första väger mest
   vKyla: 8, vHot: 5, vSaknas: 3, vGottOm: 2, vDyrt: 1.5, vFin: 1, vVarde: 0.5,
   // klädseln (steg 12.1.149): vad man har på sig väljs med en poäng per plagg. Värmen gånger hur kallt det är (positivt under
@@ -193,6 +194,19 @@ export function kladSkyddStrid(k: string) {
   if (!r || !sk) return undefined;
   const f = KLADMATERIAL[r.mat].skydd;
   return { delar: sk.delar, tar: Object.fromEntries(Object.entries(sk.tar).map(([sl, v]) => [sl, Math.min(KLADER.skyddTak, v! * f)])) as Partial<Record<Slag, number>> };
+}
+// vad som är en rustning (steg 16.3.147, Striden i detalj: Utrustning): ett plagg vars skydd i striden tar minst KLADER.rustning
+// av varje slag ett vapen gör, det vassa (hugg och stick) och det trubbiga (slag). Ett ställe för valet vid larmet, manteln,
+// hirdens brist, rustningslagret och krönikan, i stället för var sin lista med plaggnamn
+const VAPENSLAG: readonly Slag[] = ['hugg', 'stick', 'slag'];
+export function arRustning(k: string) {
+  const sk = kladSkyddStrid(k);
+  return !!sk && VAPENSLAG.every(sl => (sk.tar[sl] ?? 0) >= KLADER.rustning);
+}
+// hur mycket plagget k tar i striden, alla slag ihop (det bästa skyddet väljs vid larmet)
+export function skyddSumma(k: string) {
+  const sk = kladSkyddStrid(k);
+  return sk ? Object.values(sk.tar).reduce((a, b) => a + (b ?? 0), 0) : 0;
 }
 // saken i förrådet som plagget k görs av (rocken av vargskinn: vargskinnet)
 export const materialSak = (k: string) => { const r = kladAv(k); return r && KLADMATERIAL[r.mat].sak; };

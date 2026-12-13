@@ -1,5 +1,5 @@
 import { antal, heltOrd, lista, och, sakOrd, stor, tal } from './ord';
-import { kladAv, PLAGG } from './klader';
+import { arRustning, kladAv, PLAGG } from './klader';
 import { kartaBorta, larOrt, rovareSedda, gastensPlatser } from './ort';
 import { SKRIFT } from './skriftTal';
 import { runtByn, utanforByn } from './omrade';
@@ -1224,7 +1224,7 @@ export function rustatText(rov: Pick<Kampe, 'vapen' | 'klader' | 'skold' | 'skol
   const vap = new Map<string, number>();
   for (const k of rov) if (k.vapen !== 'hand') vap.set(k.vapen, (vap.get(k.vapen) ?? 0) + 1);
   const skydd = new Map<string, number>();
-  for (const k of rov) { for (const c of k.klader) { const r = kladAv(c), pl = r && PLAGG[r.plagg as keyof typeof PLAGG]; if (pl && ['rustning', 'hjalm', 'jarnhjalm', 'ringbrynja'].includes(r!.plagg)) skydd.set(pl.namn.toLowerCase(), (skydd.get(pl.namn.toLowerCase()) ?? 0) + 1); } if (k.skold) skydd.set(k.skoldJarn ? 'järnsköld' : 'sköld', (skydd.get(k.skoldJarn ? 'järnsköld' : 'sköld') ?? 0) + 1); }
+  for (const k of rov) { for (const c of k.klader) { const r = kladAv(c), pl = r && PLAGG[r.plagg as keyof typeof PLAGG]; if (pl && arRustning(c)) skydd.set(pl.namn.toLowerCase(), (skydd.get(pl.namn.toLowerCase()) ?? 0) + 1); } if (k.skold) skydd.set(k.skoldJarn ? 'järnsköld' : 'sköld', (skydd.get(k.skoldJarn ? 'järnsköld' : 'sköld') ?? 0) + 1); }
   const v = [...vap].sort((a, b) => b[1] - a[1]).map(([k, m]) => { const [, en, fler] = sakOrd(k); return m > 1 ? fler : en; });
   const sk = [...skydd].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const de = rov.length > 1 ? 'De' : 'Rövaren'; // ett namn och inte hen om en viss person

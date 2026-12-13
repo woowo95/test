@@ -8,7 +8,7 @@
 // slungor när byn kan göra dem. Kläderna mot kylan kommer ur GASTUTRUSTNING (gast.ts), utom på platser där skyddet sitter
 import { gastAv, gastTingOf, LAGERKROK } from './gast';
 import { BYANFALL, byKanGora, radKastvapen, radUtrustning } from './radanfall';
-import { kladAv, PLAGG } from './klader';
+import { arRustning, kladAv, PLAGG } from './klader';
 import { gruppAv, radHar, radTar, radTaUr } from './priser';
 import { SAKER } from './saker';
 import { SKYDD, TVA_HAND, VAPEN, VAPEN_LIST } from './strid';
@@ -20,10 +20,10 @@ import { grundvarde } from './varde';
 // vapnen en rövare kan bära, det bästa först (slagets skada, eller kastets för det som mest kastas eller skjuts), och skydden, ett av varje slag
 const styrka = (k: string) => { const v = VAPEN[k as keyof typeof VAPEN] as { skada: number; kast?: { skada: number } }; return Math.max(v.skada, v.kast?.skada ?? 0); };
 export const LAGERVAPEN = VAPEN_LIST.filter(k => k !== 'sten' && SAKER[k]?.redskap).sort((a, b) => styrka(b) - styrka(a)) as string[];
-// skydden ur registret (steg 15.1.178): för kroppen och huvudet de plagg i SKYDD (strid.ts) som rustningen eller vapensmidet gör,
+// skydden ur registret (steg 15.1.178): för kroppen och huvudet de plagg i SKYDD (strid.ts) som är rustningar,
 // det som tar mest först, och sist sköldarna
 const skyddSumma = (k: string) => Object.values(SKYDD[k].tar).reduce((a, b) => a + (b ?? 0), 0);
-const skyddPa = (plats: string) => Object.keys(SKYDD).filter(k => { const r = kladAv(k), pl = r && PLAGG[r.plagg]; return !!pl && pl.plats === plats && (pl.tek === 'rustning' || pl.tek === 'vapensmide'); }).sort((a, b) => skyddSumma(b) - skyddSumma(a));
+const skyddPa = (plats: string) => Object.keys(SKYDD).filter(k => arRustning(k) && SAKER[k]?.klad?.plats === plats).sort((a, b) => skyddSumma(b) - skyddSumma(a)); // rustningarna (arRustning i klader.ts, steg 16.3.147)
 export const LAGERSKYDD: readonly (readonly string[])[] = [skyddPa('yttre'), skyddPa('huvud'), ['jarnskold', 'skold']];
 rustningsKrok.skydd = () => LAGERSKYDD; // rustningsstället i hirdhuset tar samma skydd (steg 16.3.64)
 const ALLA_SKYDD = LAGERSKYDD.flat();

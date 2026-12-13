@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145 och 16.3.146).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146 och 16.3.147).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1000,6 +1000,65 @@ SCENARIER.rustningsstall = {
       [`två läderrustningar och en ringbrynja: byn vill ha tre rustningsställ (${tre})`, tre === 3],
       [`med ett ställ byggt i hirdhuset vill byn ha två till (${tva})`, tva === 2],
       [`stället hänger en rustning när det är byggt (${efter} av ${rust.length} på stället)`, efter >= 1],
+    ];
+  },
+};
+
+SCENARIER.rustlarm = {
+  text: 'Steg 16.3.147: vad som är en rustning avgörs på ett ställe, arRustning i klader.ts, ur plaggens skydd i strid: ett plagg som tar minst KLADER.rustning av varje slag ett vapen gör. Valet vid larmet, manteln, hirdens brist, rustningslagret och krönikan frågar den i stället för var sin lista med plaggnamn. Vid larm tar den som har en järnhjälm och en ringbrynja på sig båda, och hellre brynjan än byns läderrustning som ligger närmare; ledaren behåller ringbrynjan under manteln men tar manteln över en rock; ett plagg med samma skydd som en rustning blir en rustning utan någon annan ändring',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10); SIM.setAmount(s, 'ved', 100); setFood(s, 200);
+    // registret: läderrustningen, läderhjälmen, järnhjälmen och ringbrynjan är rustningar, inte en rock av björnskinn eller skorna
+    const rustningar: string[] = SIM.KLAD_SLAG.filter(k => SIM.arRustning(k));
+    const fyra = ['rustning_lader', 'hjalm_lader', 'jarnhjalm_jarn', 'ringbrynja_jarn'];
+    const ratt = fyra.every(k => rustningar.includes(k)) && rustningar.length === fyra.length;
+    const lager = SIM.LAGERSKYDD.slice(0, 2).flat();
+    const lagret = fyra.every(k => lager.includes(k)) && lager.length === fyra.length;
+    // ett plagg som får samma skydd som läderrustningen blir en rustning, utan någon annan ändring
+    const rock = SIM.PLAGG.rock as { skydd?: { delar: SIM.Kroppsdel[]; tar: Record<string, number> } }, forut = rock.skydd;
+    const rockFore = SIM.arRustning('rock_vargskinn');
+    let rockRustning = false;
+    try { rock.skydd = { delar: forut!.delar, tar: { ...(SIM.PLAGG.rustning as { skydd: { tar: Record<string, number> } }).skydd.tar } }; rockRustning = SIM.arRustning('rock_vargskinn'); } finally { rock.skydd = forut; }
+    // krönikan: rövarnas skydd står i texten om hur de var rustade
+    const text = SIM.rustatText([{ vapen: 'hand', klader: ['ringbrynja_jarn', 'jarnhjalm_jarn', 'rock_vargskinn'], skold: false, skoldJarn: false } as unknown as SIM.Kampe]);
+    const kronika = text.includes('ringbrynja') && text.includes('järnhjälm') && !text.includes('rock');
+    // vid larm: p äger en järnhjälm och en ringbrynja som ligger en bit bort, och byns läderrustning ligger närmare
+    kor(s, 1); // klädseln har just gått igenom (en gång i timmen), så att det är larmet som tar fram rustningen
+    const p = vuxna(s)[0]!;
+    for (const t of SIM.paSig(s, p)) if (SIM.SAKER[t.k]?.klad?.plats === 'yttre' || SIM.SAKER[t.k]?.klad?.plats === 'huvud') t.bar = undefined;
+    const lagg = (k: string, agare: number, dx: number) => { const t = SIM.newTing(s, k, 1, agare); const q = SIM.freeNear(s, p.x + dx, p.y); t.x = Math.floor(q.x); t.y = Math.floor(q.y); t.hos = undefined; t.bar = undefined; return t; };
+    const lad = lagg('rustning_lader', SIM.BYN, 2), brynja = lagg('ringbrynja_jarn', p.id, 6), hjalm = lagg('jarnhjalm_jarn', p.id, 7);
+    SIM.touch(s);
+    for (const q of living(s)) { q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 2, led: 0, varnat: 1 } }; q.task = undefined; }
+    const forsta = SIM.rustaVal(s, p);
+    const valjerBrynja = forsta?.ref === brynja.id;
+    let hamtade = false;
+    korTills(s, () => brynja.bar === p.id && hjalm.bar === p.id, 600, () => { if (p.task?.act === 'rusta') hamtade = true; });
+    const bada = brynja.bar === p.id && hjalm.bar === p.id, ladKvar = lad.bar !== p.id;
+    const enPerPlats = SIM.paSig(s, p).filter(t => SIM.SAKER[t.k]?.klad?.plats === 'yttre').length === 1;
+    const igen = SIM.rustaVal(s, p) === undefined; // med brynjan och järnhjälmen på sig finns inget bättre att hämta
+    // manteln: ledaren i ringbrynja behåller den; med en rock tar hen manteln över den
+    const l = vuxna(s)[1]!;
+    s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: [], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1 };
+    for (const t of SIM.paSig(s, l)) if (SIM.SAKER[t.k]?.klad?.plats === 'yttre') t.bar = undefined;
+    const lb = SIM.newTing(s, 'ringbrynja_jarn', 1, l.id); lb.bar = l.id; lb.x = lb.y = lb.vid = undefined; lb.hos = undefined;
+    const mantel = SIM.newTing(s, 'mantel_kaninskinn', 1, SIM.BYN); const mq = SIM.freeNear(s, l.x + 3, l.y); mantel.x = Math.floor(mq.x); mantel.y = Math.floor(mq.y); mantel.hos = undefined; mantel.bar = undefined;
+    SIM.stepKlader(s);
+    const behaller = lb.bar === l.id && mantel.bar !== l.id;
+    lb.bar = undefined; lb.x = mantel.x; lb.y = mantel.y;
+    const lr = SIM.newTing(s, SIM.KLADER_AV.find(q => q.plagg === 'rock')!.k, 1, l.id); lr.bar = l.id; lr.x = lr.y = lr.vid = undefined; lr.hos = undefined;
+    SIM.stepKlader(s);
+    const overRock = mantel.bar === l.id;
+    return [
+      [`rustningarna är läderrustningen, läderhjälmen, järnhjälmen och ringbrynjan (${rustningar.join(', ')})`, ratt],
+      [`rustningslagret och rustningsstället tar samma plagg (${lager.join(', ')})`, lagret],
+      [`en rock med läderrustningens skydd blir en rustning utan någon annan ändring (förut ${rockFore}, sedan ${rockRustning})`, !rockFore && rockRustning],
+      [`krönikan nämner brynjan och hjälmen men inte rocken (${text.trim()})`, kronika],
+      [`vid larm väljer ${p.name} sin ringbrynja före byns läderrustning som ligger närmare`, valjerBrynja],
+      [`${p.name} hämtar rustningen vid larm (${hamtade}) och har både järnhjälmen och ringbrynjan på sig (${bada})`, hamtade && bada],
+      [`läderrustningen tas inte över brynjan (${ladKvar}), ett plagg på bålen (${enPerPlats}), och inget mer att hämta (${igen})`, ladKvar && enPerPlats && igen],
+      [`ledaren behåller ringbrynjan under manteln (${behaller})`, behaller],
+      [`ledaren med en rock tar manteln över den (${overRock})`, overRock],
     ];
   },
 };

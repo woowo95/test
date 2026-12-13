@@ -1,5 +1,5 @@
 {
-  "summa": 1098,
+  "summa": 1093,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -437,8 +437,6 @@
     },
     "src/sim/lagervapen.ts": {
       "sten": 1,
-      "rustning": 1,
-      "vapensmide": 1,
       "hand": 2
     },
     "src/sim/landmarken.ts": {
@@ -816,9 +814,7 @@
       "barnklader": 1,
       "rock": 1,
       "byxor": 1,
-      "rustning": 2,
-      "strid": 1,
-      "hjalm": 1
+      "strid": 1
     },
     "src/sim/vackt.ts": {
       "familjehus": 1,
