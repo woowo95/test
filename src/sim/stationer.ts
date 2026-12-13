@@ -230,8 +230,8 @@ const mattaId = (k: MattaStorlek, tyg: MattaTyg) => `matta_${k}_${MATTA_TYG[tyg]
 const MATTA_ST = Object.fromEntries(MATTA_LIST.flatMap(k => MATTA_TYG_LIST.map(tyg => { const m: MattaDef = MATTOR[k]; return [mattaId(k, tyg), {
   namn: m.namn, ikon: mattaId(k, tyg), w: m.w, h: m.h, tek: ['matta'], av: { [tyg]: m.tyg }, min: m.min, gor: [], inne: true, mobel: true, flera: true, pynt: true, golv: true, smak: 'matta',
   ...(m.pyntQ ? { pyntQ: m.pyntQ } : {}), ...(m.rund ? { rund: true } : {}),
-  bygger: `Väver en ${m.namn.toLowerCase()} av ${tyg === 'ylle' ? 'ylle' : 'lintyg'} och lägger den på golvet.`,
-  forsta: `{namn} vävde byns första matta, av ${tyg === 'ylle' ? 'ylle' : 'lintyg'}, och lade den på golvet där {han} sover. Den är bara till för att vara vacker.`,
+  bygger: `Väver en ${m.namn.toLowerCase()} av ${SAKER[tyg]!.namn.toLowerCase()} och lägger den på golvet.`, // texten tar tygets namn (steg 16.3.154)
+  forsta: `{namn} vävde byns första matta, av ${SAKER[tyg]!.namn.toLowerCase()}, och lade den på golvet där {han} sover. Den är bara till för att vara vacker.`,
 } satisfies StationDef]; }))) as unknown as Record<MattaSlag, StationDef>;
 export const STATIONER = {
   slaktbank: {
@@ -1260,6 +1260,11 @@ export const mattaEgen = (s: State, p: Person) => { const r = mattaRum(s, p); re
 // mattan p vill väva (steg 10.7.6): tyget efter vad byn har (lintyg eller ylle, mest först, och annars det som finns att väva av), och
 // storleken efter en poäng bland dem som får plats på golvet i rummet där p sover: lusten efter pynt gånger värdet (en stor eller rund
 // matta är finare) och p:s smak, mot bristen på tyg gånger hur mycket den tar. Samma svar inom samma ögonblick
+// så mycket tyget t byn har eller kan väva: tyget och det som går att väva ur det tygets recept tar (RECEPT), räknat i tyg (steg 16.3.154)
+function tygHar(s: State, t: string) {
+  const av = Object.entries((RECEPT as Record<string, ReceptRad>)[t]?.av ?? {});
+  return amountOf(s, t) + (av.length ? Math.min(...av.map(([m, a]) => amountOf(s, m) / a)) : 0);
+}
 const mattaCache = new WeakMap<State, { now: number; v: number; m: Map<number, string | undefined> }>();
 export function mattaVal(s: State, p: Person): string | undefined {
   let c = mattaCache.get(s);
@@ -1268,12 +1273,14 @@ export function mattaVal(s: State, p: Person): string | undefined {
   const rum = mattaRum(s, p);
   let val: string | undefined;
   if (rum) {
-    const har = (t: MattaTyg) => amountOf(s, t) + amountOf(s, t === 'ylle' ? 'ulltrad' : 'trad') / 3;
-    const tyg = MATTA_TYG_LIST.reduce((b, t) => har(t) > har(b) ? t : b), brist = Math.max(0, 1 - amountOf(s, tyg) / STATION.mattaTygMal), lust = mattaLust(s, p);
+    const tyg = MATTA_TYG_LIST.reduce((b, t) => tygHar(s, t) > tygHar(s, b) ? t : b), lust = mattaLust(s, p);
+    const brist = (t: string) => Math.max(0, 1 - amountOf(s, t) / STATION.mattaTygMal);
     let bs = -Infinity;
     MATTA_LIST.forEach((k, i) => {
       const m: MattaDef = MATTOR[k], id = mattaId(k, tyg);
-      const sc = lust * (1 + (m.pyntQ ? STATION.mattaFin : 0) + hash3(s.seed, p.id, 60 + i) * STATION.mattaStorlek) - STATION.mattaTyg * brist * m.tyg;
+      // bristen räknas ur mattans recept: vad den görs av och hur mycket (steg 16.3.154)
+      const kostar = Object.entries(stationDef(id)?.av ?? {}).reduce((n, [t, a]) => n + STATION.mattaTyg * brist(t) * a, 0);
+      const sc = lust * (1 + (m.pyntQ ? STATION.mattaFin : 0) + hash3(s.seed, p.id, 60 + i) * STATION.mattaStorlek) - kostar;
       if (sc > bs && siteMatta(s, id, rum)) { bs = sc; val = id; }
     });
   }

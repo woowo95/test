@@ -959,6 +959,42 @@ SCENARIER.pynt = {
     ];
   },
 };
+// mattans tyg räknas ur receptet (steg 16.3.154): tyget byn kan väva räknas ur tygets recept (tråden och hur mycket), och bristen på tyg
+// ur mattans recept (vad den görs av och hur mycket). Ändras ett recept följer mattans val med, utan någon annan ändring
+SCENARIER.mattrecept = {
+  text: 'Mattans tyg räknas ur receptet (steg 16.3.154): vilket tyg mattan vävs av följer tygets recept (hur mycket tråd ett tyg tar), och vilken storlek den får följer mattans recept (hur mycket tyg den tar), så att ett ändrat recept ändrar mattans val; texten tar tygets namn',
+  kor: () => {
+    const { RECEPT, STATIONER, mattaVal, stationDef, bedTile } = SIM;
+    const s = createState(6, START); klockan(s); tandEld(s); medHus(s);
+    setFood(s, 300); SIM.setAmount(s, 'ved', 40);
+    const p = vuxna(s).find(q => bedTile(s, q) !== undefined)!;
+    s.rumBrist = {}; s.rumBrist[SIM.rumNyckel(SIM.sovrum(s, p)!)] = SIM.FORVANTAN.bristTim / SIM.FORVANTAN.brist;
+    for (const q of vuxna(s)) q.tek = { ...q.tek }; p.tek = { ...p.tek, matta: 1 };
+    // inget tyg, men tråd: 3 lintråd (ett lintyg) och 2 ulltråd (mindre än ett ylletyg)
+    for (const k of ['lintyg', 'ylle']) SIM.setAmount(s, k, 0);
+    SIM.setAmount(s, 'trad', 3); SIM.setAmount(s, 'ulltrad', 2);
+    let n = 0;
+    const val = () => { const x = SIM.cloneState(s); x.now += ++n; return mattaVal(x, x.people.find(q => q.id === p.id)!) ?? ''; };
+    const fore = val();
+    // ylletyget vävs av en ulltråd i stället för tre: nu räcker ulltråden till två ylletyg, mer än lintyget
+    const ylle = RECEPT.ylle as { av?: Record<string, number> }, yav = ylle.av;
+    ylle.av = { ulltrad: 1 };
+    let efter: string;
+    try { efter = val(); } finally { ylle.av = yav; }
+    // mattan som väljs tar mycket mer tyg: då väljs en annan storlek, eftersom bristen på tyg räknas ur mattans recept
+    const st = (STATIONER as Record<string, { av: Record<string, number> }>)[fore], sav = st?.av;
+    let annan = '';
+    if (st) { st.av = Object.fromEntries(Object.entries(sav!).map(([k, a]) => [k, a * 20])); try { annan = val(); } finally { st.av = sav!; } }
+    const tillbaka = val();
+    const d = stationDef(fore), text = d?.bygger ?? '';
+    return [
+      [`med 3 lintråd och 2 ulltråd väljs en matta av lin (${fore || 'ingen'})`, fore.endsWith('_lin')],
+      [`tar ylletyget en ulltråd i stället för tre väljs en matta av ylle (${efter || 'ingen'})`, efter.endsWith('_ylle')],
+      [`tar mattan (${fore}) tjugo gånger så mycket tyg väljs en annan storlek (${annan || 'ingen'}), och med receptet som förut samma igen (${tillbaka})`, !!annan && annan !== fore && tillbaka === fore],
+      [`texten tar tygets namn: ${text}`, text.includes(SIM.SAKER.lintyg!.namn.toLowerCase())],
+    ];
+  },
+};
 
 SCENARIER.framrapport = {
   text: 'Framträdandets redogörelse (steg 5.4.7.1): när framträdandet slutar sparas vem, formen, publiken och mottagningen (glädjen, vad publiken tycker om den som uppträdde före och efter, ryktet, ledaren efter en hyllning, vilka tron övertygade), och raden i Händelser och notisen pekar dit. Kommer ingen säger redogörelsen det. Högst upp en berättelse i löpande text ur det som hände (steg 5.4.7.2)',
