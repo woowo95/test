@@ -1,4 +1,9 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96 och 16.3.145).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145 och 16.3.146).
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -4012,5 +4017,34 @@ SCENARIER.torkrad = {
         [`handlingen ur raden: med torka kan byn torka (${kanTorka ? 'ja' : 'nej'}), med en handling utan station inte (${kanAnnan ? 'ja' : 'nej'})`, kanTorka && !kanAnnan],
       ] as [string, boolean][];
     } finally { Object.assign(R.tork, sparR.tork); Object.assign(R.rokeri, sparR.rokeri); for (const k in E) delete E[k]; Object.assign(E, raderna); }
+  },
+};
+
+SCENARIER.saltrad = {
+  text: 'Steg 16.3.146: saltningen är ett register, SALTAS (vad som saltas och vad det blir), med receptet ur RECEPT; handlingen, raden i TILLVERKA, överskottet som går till saltningen (sparRader) och förrådsmålet (saltVill) räknas ur det. Ett nytt köttslag (braxenköttet) som läggs i SALTAS innan spelet laddas, och ingen annan ändring, saltas: byn med mer än den hinner äta och salt vill salta det i hela recept, har arbetet att välja, och arbetet tar braxenköttet och saltet och ger saltad fisk. Utan raden saltas det inte',
+  kor: () => {
+    const { SALTAS, saltRecept, TILLVERKA, ACTS } = SIM;
+    // raderna som finns: varje rad har sin handling och sin rad i TILLVERKA, med receptet ur RECEPT och råvaran i stället
+    const rader = SALTAS.map(r => { const t = TILLVERKA[`salta_${r.ra}`], d = saltRecept(r); return { r, ok: !!(ACTS as Record<string, unknown>)[`salta_${r.ra}`] && !!t && t.ger === r.blir && t.n === d.ger && t.min === d.min && JSON.stringify(t.av) === JSON.stringify(d.av) }; });
+    const fiskAv = JSON.stringify(TILLVERKA.salta_fisk?.av), vargAv = JSON.stringify(TILLVERKA.salta_vargkott?.av);
+    // utan raden: braxenköttet som byn inte hinner äta saltas inte
+    const s = SIM.createState(1, START);
+    for (const q of living(s)) q.tek = { ...(q.tek ?? {}), tork: 1 };
+    setMat(s, { braxkott: 60 }); SIM.setAmount(s, 'salt', 2);
+    const utan = SIM.sparFordelning(s).salt.braxkott ?? 0, utanVill = SIM.saltVill(s, 'saltfisk'), utanAct = !!(ACTS as Record<string, unknown>).salta_braxkott;
+    // med raden, i en egen process där raden läggs i SALTAS innan spelet laddas
+    const dir = mkdtempSync(join(tmpdir(), 'saltrad-')), ut = join(dir, 'ut.json');
+    execFileSync(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('../saltprov.ts', import.meta.url)), ut]);
+    const m = JSON.parse(readFileSync(ut, 'utf8')) as { act?: string; rad?: { ger: string; n: number; av: Record<string, number>; min: number; text: string }; fordelat: number; vill: number; saltVill: number; brist: number; uppgift?: string; fore: Record<string, number>; efter: Record<string, number> };
+    rmSync(dir, { recursive: true, force: true });
+    const g = SIM.RECEPT.saltfisk.ger!;
+    return [
+      [`varje rad i SALTAS har sin handling och sin rad i TILLVERKA med receptet ur RECEPT (${rader.filter(x => !x.ok).map(x => x.r.ra).join(', ') || 'alla'})`, rader.every(x => x.ok)],
+      [`receptet som förut: fisken ${fiskAv}, vargköttet ${vargAv}`, fiskAv === JSON.stringify(SIM.RECEPT.saltfisk.av) && vargAv === JSON.stringify({ vargkott: SIM.RECEPT.saltkott.av!.kott, salt: SIM.RECEPT.saltkott.av!.salt })],
+      [`utan raden saltas inget braxenkött (${utan}), byn vill inte ha saltad fisk av det (${utanVill}) och ingen handling finns (${utanAct ? 'finns' : 'nej'})`, utan === 0 && utanVill === 0 && !utanAct],
+      [`med raden finns handlingen (${m.act ?? 'ingen'}) och raden i TILLVERKA, med saltfiskens recept och braxenköttet i stället för fisken (${JSON.stringify(m.rad?.av)}, ${m.rad?.text ?? 'ingen text'})`, m.act === 'Saltar in braxenkött' && m.rad?.ger === 'saltfisk' && m.rad.n === g && m.rad.av.braxkott === SIM.RECEPT.saltfisk.av!.fisk && m.rad.av.salt === SIM.RECEPT.saltfisk.av!.salt && m.rad.av.fisk === undefined],
+      [`överskottet går till saltningen i hela recept: ${m.fordelat} braxenkött av två recept, och byn vill ha ${m.saltVill} saltad fisk (projektets mål ${m.vill}, brist ${m.brist})`, m.fordelat === 2 * g && m.saltVill === 2 * g && m.vill === 2 * g && m.brist > 0],
+      [`arbetet går att välja (${m.uppgift ?? 'inget'}) och tar braxenkött och salt och ger saltad fisk (braxenkött ${m.fore.brax} → ${m.efter.brax}, salt ${m.fore.salt} → ${m.efter.salt}, saltad fisk ${m.fore.saltfisk} → ${m.efter.saltfisk})`, m.uppgift === 'salta_braxkott' && m.efter.brax === m.fore.brax - SIM.RECEPT.saltfisk.av!.fisk && m.efter.salt === m.fore.salt - 1 && m.efter.saltfisk === m.fore.saltfisk + g],
+    ] as [string, boolean][];
   },
 };

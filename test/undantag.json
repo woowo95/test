@@ -1,5 +1,5 @@
 {
-  "summa": 1101,
+  "summa": 1098,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -464,12 +464,10 @@
     },
     "src/sim/matlagning.ts": {
       "vilt": 1,
-      "fisk": 2,
       "lerkruka_stor": 1,
       "salt": 1,
       "tork": 1,
       "ratlin": 1,
-      "saltfisk": 1,
       "jarngryta": 1,
       "bakugn": 1,
       "kokgrop": 1,

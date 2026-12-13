@@ -260,3 +260,27 @@ const DEF = {
 export const RECEPT: { [K in keyof typeof DEF]: typeof DEF[K] & ReceptRad } = DEF;
 export type ReceptId = keyof typeof DEF;
 export const RECEPT_LIST = Object.keys(DEF) as ReceptId[];
+
+// ---------- saltningen (steg 16.3.146, Mat, matlagning och dryck) ----------
+// Registret SALTAS: det som saltas (ra) och vad det blir (blir), bredvid torkningen, rökningen och syrningen (TORKAS, ROKAS och
+// SYRAS i matlagning.ts), och vad råvaran heter i texterna (namn; den = det saltade är en den, som fisken, annars ett det).
+// Receptet är den saltade sakens rad i RECEPT, med råvaran i stället för den råvara receptet står med (saltRecept). Handlingen
+// salta_<ra> (ACTS), raden i TILLVERKA, överskottet som går till saltningen (sparRader) och förrådsmålet (saltVill) räknas ur
+// registret. Det står här och inte i matlagning.ts, eftersom handlingarna och TILLVERKA byggs ur det när filerna laddas.
+// Svinet står före kon, som raderna i TILLVERKA alltid stått (projekten tar den första vid lika värde).
+export interface SaltRad { readonly ra: string; readonly blir: string; readonly namn: string; readonly den?: true }
+export const SALTAS = [
+  { ra: 'fisk', blir: 'saltfisk', namn: 'fisk', den: true },
+  { ra: 'kott', blir: 'saltkott', namn: 'kött' }, { ra: 'vargkott', blir: 'saltkott', namn: 'vargkött' }, { ra: 'radjurkott', blir: 'saltkott', namn: 'rådjurskött' },
+  { ra: 'farkott', blir: 'saltkott', namn: 'fårkött' }, { ra: 'getkott', blir: 'saltkott', namn: 'getkött' }, { ra: 'svinkott', blir: 'saltkott', namn: 'fläsk' },
+  { ra: 'kokott', blir: 'saltkott', namn: 'nötkött' }, { ra: 'fagelkott', blir: 'saltkott', namn: 'fågelkött' }, { ra: 'bjornkott', blir: 'saltkott', namn: 'björnkött' },
+] as const satisfies readonly SaltRad[];
+export type SaltRa = typeof SALTAS[number]['ra'];
+// raderna i SALTAS (också de som lagts till efter att filen laddats)
+export const saltRader = (): readonly SaltRad[] => SALTAS;
+// receptet för att salta raden r: den saltade sakens recept, där den råvara som saltas till samma sak byts mot r.ra
+export function saltRecept(r: SaltRad) {
+  const d = (RECEPT as Record<string, ReceptRad>)[r.blir], av: Record<string, number> = {};
+  for (const [m, n] of Object.entries(d.av ?? {})) av[saltRader().some(q => q.ra === m && q.blir === r.blir) ? r.ra : m] = n;
+  return { av, ger: d.ger ?? 1, min: d.min };
+}

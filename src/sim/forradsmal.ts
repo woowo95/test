@@ -66,6 +66,7 @@ import { fahusHus } from './slatter';
 import { latrinBrist } from './smuts';
 import { faltOf } from './odling';
 import { saltVill, syraVill, torkBrist } from './matlagning';
+import { saltRader } from './recept';
 import { DAY, Person, State, Stock, WEEK } from './typer';
 import { TILLVERKA, TillverkDef } from './tillverka';
 import { malKrok } from './malnlatt';
@@ -485,7 +486,7 @@ const TILLVERKVILL: Record<string, (s: State) => number> = {
   ridsadel: s => tamdjurOf(s).filter(d => tamArt(d.art).rids && tamAlder(s, d) >= tamArt(d.art).vuxen).length, // en ridsadel per vuxen häst (steg 11.11.4)
   packsadel: s => behovVill(s.sadelBehov, s.now), // packsadlarna: så många djur som byns största sällskap ville lasta det senaste året (steg 11.11.3)
   ost: s => amountOf(s, 'ost') + Math.floor(ostKrok.surnar(s) / (TILLVERKA.ysta.vatska?.n ?? 1)) /* mjölken till en ost, ur receptet (steg 12.1.255) */, // osten (steg 12.4.7): mjölken som annars skulle surna
-  saltfisk: s => saltVill(s, 'saltfisk'), saltkott: s => saltVill(s, 'saltkott'), // det överskott som går till saltningen (steg 15.1.208)
+  ...Object.fromEntries([...new Set(saltRader().map(r => r.blir))].map(b => [b, (s: State) => saltVill(s, b)])), // det överskott som går till saltningen (steg 15.1.208), för det varje rad i SALTAS blir (steg 16.3.146)
   surkal: s => syraVill(s, 'surkal', TILLVERKA.syra_kal.n), surfisk: s => syraVill(s, 'surfisk', TILLVERKA.syra_fisk.n), // det som annars ruttnar syras (steg 13.6.2)
   malarfarg: s => malKrok.vill(s) ? TILLVERKA.blanda_farg.n : 0, // en kruka målarfärg när något vill målas (steg 16.3.18)
   talt: taltVill, // tälten: så många som byns största sällskap med en natt på vägen behövde det senaste året (steg 11.11.1)

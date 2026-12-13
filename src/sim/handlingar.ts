@@ -1,5 +1,6 @@
 import type { Skill, Stat, Task } from './typer';
 import { LARMHOT } from './roller';
+import { type SaltRa, saltRader } from './recept';
 
 // ---------- handlingar ----------
 // Allt en person kan göra står här, med det som skiljer handlingarna åt. Resten av koden frågar registret i stället för
@@ -160,9 +161,6 @@ export type Larmslag = 'brand' | 'tornado' | 'varg';
 // egenskap i registret)
 export const larmAvbryter = (act: string, larm: Larmslag) => !(ACTS as Record<string, ActDef>)[act]?.fortsatter?.includes(larm);
 
-// köttslagen som saltas och vad köttet heter i texterna (steg 9.6.19 och 10.3.14), i den ordning raderna står i ACTS och TILLVERKA
-// (tillverka.ts). Harens kött heter bara kött
-export const SALTKOTT = { kott: 'kött', vargkott: 'vargkött', radjurkott: 'rådjurskött', farkott: 'fårkött', getkott: 'getkött', kokott: 'nötkött', svinkott: 'fläsk', fagelkott: 'fågelkött', bjornkott: 'björnkött' } as const;
 // hudarna som garvas vid garvningsställningen (steg 13.2.1): vad huden heter i texterna och hur många hela läderbitar den ger, efter
 // storleken. Harens skinn garvas av raden garva, de andra av garva_<hud>, i den ordning raderna står i ACTS och TILLVERKA
 export const GARVHUD = { skinn: { namn: 'ett harskinn', lader: 1 }, vitskinn: { namn: 'ett vitt harskinn', lader: 1 }, farskinn: { namn: 'ett fårskinn', lader: 1 }, getskinn: { namn: 'ett getskinn', lader: 1 }, svinskinn: { namn: 'ett svinskinn', lader: 1 }, radjursskinn: { namn: 'ett rådjursskinn', lader: 1 }, vargskinn: { namn: 'ett vargskinn', lader: 2 }, bjornskinn: { namn: 'ett björnskinn', lader: 2 }, kohud: { namn: 'en kohud', lader: 3 } } as const;
@@ -171,8 +169,9 @@ export const GARVA_ACTS = (Object.keys(GARVHUD) as (keyof typeof GARVHUD)[]).map
 function garvas() {
   return Object.fromEntries((Object.keys(GARVHUD) as (keyof typeof GARVHUD)[]).filter(h => h !== 'skinn').map(h => [garvAct(h), { namn: 'Garvar ' + GARVHUD[h].namn, slag: 'hantverk' as const, hantverk: true as const, fardighet: 'somnad' as const, verb: 'garvar', plats: 'station' as const }])) as Record<`garva_${Exclude<keyof typeof GARVHUD, 'skinn'>}`, ActDef>;
 }
+// varje rad i SALTAS (recept.ts) saltas av sin egen handling, salta_<råvaran> (steg 9.6.19, 10.3.14 och 16.3.146)
 function saltas() {
-  return Object.fromEntries(Object.entries(SALTKOTT).map(([k, namn]) => ['salta_' + k, { namn: 'Saltar in ' + namn, slag: 'hantverk' as const, hantverk: true as const, verb: 'saltar', plats: 'elden' as const }])) as Record<`salta_${keyof typeof SALTKOTT}`, ActDef>;
+  return Object.fromEntries(saltRader().map(r => ['salta_' + r.ra, { namn: 'Saltar in ' + r.namn, slag: 'hantverk' as const, hantverk: true as const, verb: 'saltar', plats: 'elden' as const }])) as Record<`salta_${SaltRa}`, ActDef>;
 }
 const DEF = {
   samla: { syn: true, namn: 'Samlar bär och rötter', yrke: 'Samlare', slag: 'samla', redskap: { korg: { namn: 'Samlar bär och rötter med korg', tar: 'Tar en korg.', ger: 1.9, haller: 32 }, benspade: { namn: 'Gräver rötter med spaden', tar: 'Tar benspaden.', rotter: 2, haller: 40 } }, slits: { enhet: 'bär och rötter', per: 'ger' }, arbete: 'samla', behov: 'mat', tand: true, bas: 0.4, sasong: [0.4, 1.0, 1.25, 1.4], egenskap: 'uthallighet', ger: 'bar', resurs: 'samla', fart: 100, runda: { r: 3, leta: 'letar efter bär', plock: 'plockar bär' }, mal: { tand: { namn: 'Samlar tändmaterial', leta: 'letar efter hö och kvistar', plock: 'plockar hö och kvistar' }, torrgras: { namn: 'Samlar hö', leta: 'letar efter hö', plock: 'plockar hö' }, grenar: { namn: 'Samlar grenar', leta: 'letar efter grenar', plock: 'plockar grenar' }, flinta: { namn: 'Letar efter flinta', leta: 'letar efter flinta', plock: 'letar bland stenarna', skal: 'Byn behöver flinta' }, sten: { namn: 'Letar efter stenar', leta: 'letar efter stenar', plock: 'letar bland stenarna', skal: 'Byn behöver stenar' }, fron: { namn: 'Plockar vilda frön', leta: 'letar efter vilda grödor', plock: 'plockar frön' }, rolleka: { namn: 'Plockar rölleka', leta: 'letar efter rölleka', plock: 'plockar rölleka' }, blomma: { namn: 'Plockar blommor', leta: 'letar efter blommor', plock: 'plockar blommor' }, mara: { namn: 'Plockar måra', leta: 'letar efter måra', plock: 'plockar måra' }, bolmort: { namn: 'Plockar bolmört', leta: 'letar efter bolmört', plock: 'plockar bolmört' }, flugsvamp: { namn: 'Plockar flugsvamp', leta: 'letar efter flugsvamp', plock: 'plockar flugsvamp' } }, tungt: true, dygn: true, plats: 'ang' },
@@ -261,8 +260,7 @@ const DEF = {
   hugga_sten: { namn: 'Hugger sten', slag: 'hantverk', hantverk: true, verb: 'hugger', plats: 'station' }, // vid stenhuggarplatsen (steg 7.5.1)
   klyva_plank: { namn: 'Klyver plankor', slag: 'hantverk', hantverk: true, verb: 'klyver', plats: 'station', redskap: { sag: { haller: 300, fart: 3 } } }, // vid klyvplatsen; sågen som ligger där gör en planka på en tredjedel av tiden (steg 12.5.1)
   koka_vatten: { namn: 'Kokar vatten', slag: 'hantverk', hantverk: true, verb: 'kokar', plats: 'station' }, // i en lerkruka vid elden eller i örtköket (steg 9.5.25)
-  salta_fisk: { namn: 'Saltar in fisk', slag: 'hantverk', hantverk: true, verb: 'saltar', plats: 'elden' }, // steg 9.6.19
-  ...saltas(), // varje köttslag saltas för sig (steg 10.3.14)
+  ...saltas(), // fisken (steg 9.6.19) och varje köttslag (steg 10.3.14) saltas för sig, en rad i SALTAS var (steg 16.3.146)
   krossa_saft: { namn: 'Gör saft', slag: 'hantverk', hantverk: true, verb: 'krossar bär', plats: 'elden' }, // bär till saft i en lerkruka (steg 9.6.9)
   syra_kal: { namn: 'Syrar kål', slag: 'hantverk', hantverk: true, verb: 'syrar kål', plats: 'elden' }, syra_fisk: { namn: 'Syrar fisk', slag: 'hantverk', hantverk: true, verb: 'syrar fisk', plats: 'elden' }, // kål eller fisk med salt i en stor lerkruka (steg 13.6.2, TILLVERKA)
   koka_buljong: { namn: 'Kokar buljong', slag: 'hantverk', hantverk: true, verb: 'kokar buljong', plats: 'elden' }, // ben och svamp eller kål sjuder i en lerkruka (steg 10.7.24)

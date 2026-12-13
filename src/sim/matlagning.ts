@@ -12,7 +12,7 @@ import { Station, isKlar, kanGoras, stationFor, stationerOf, upptagen } from './
 import { matPerDygn } from './ekonomi';
 import { ageIndex, kallTid } from './tid';
 import { KOTTSLAG, SAKER } from './saker';
-import { RECEPT } from './recept';
+import { RECEPT, saltRader, saltRecept } from './recept';
 import { loggBer } from './berattelser';
 import { balans } from './balans';
 import { SJUK, insjukna } from './sjukdom';
@@ -232,7 +232,7 @@ function sparRader(): { satt: SparSatt; ra: string; blir: string; min: number; g
   return [
     ...TORKAS.map(r => ({ satt: 'tork' as const, ra: r.ra, blir: r.blir, min: hangMin(), ger: 1 })),
     ...ROKAS.map(r => ({ satt: 'rokeri' as const, ra: r.ra, blir: r.blir, min: hangMin(), ger: 1 })),
-    ...['fisk', ...KOTTSLAG].map(ra => { const d = ra === 'fisk' ? RECEPT.saltfisk : RECEPT.saltkott; return { satt: 'salt' as const, ra, blir: ra === 'fisk' ? 'saltfisk' : 'saltkott', min: d.min / d.ger!, ger: d.ger! }; }),
+    ...saltRader().map(r => { const d = saltRecept(r); return { satt: 'salt' as const, ra: r.ra, blir: r.blir, min: d.min / d.ger, ger: d.ger }; }), // SALTAS (recept.ts, steg 16.3.146)
     ...SYRAS.map(r => { const d = (RECEPT as Record<string, { min: number; ger?: number }>)[r.blir]; return { satt: 'syra' as const, ra: r.ra, blir: r.blir, min: d.min / d.ger!, ger: d.ger! }; }),
   ].filter(r => SAKER[r.ra] && SAKER[r.blir] && !ejMat(r.ra));
 }
@@ -453,8 +453,10 @@ export const SYRA = balans('syrning', {
 export const SYRAS: readonly Ratt[] = [{ ra: 'kal', blir: 'surkal' }, { ra: 'fisk', blir: 'surfisk' }];
 // så många byn vill ha av det syrade blir (forradsmal.ts): det som finns och syras, och en hel kruka till för varje kruka av råvaran som finns över
 export const syraVill = (s: State, blir: string, n: number) => { const r = SYRAS.find(q => q.blir === blir)!; return amountOf(s, blir) + iKrukorna(s, blir) + Math.floor(overskottTill(s, 'syra', [r.ra]) / n) * n; }; // steg 15.1.208
-// så många byn vill ha av det saltade (forradsmal.ts): det som finns och det överskott som går till saltningen, i hela recept (steg 15.1.208)
-export const saltVill = (s: State, blir: 'saltfisk' | 'saltkott') => { const ra = blir === 'saltfisk' ? ['fisk'] : KOTTSLAG, g = RECEPT[blir].ger!; return amountOf(s, blir) + Math.floor(overskottTill(s, 'salt', ra) / g) * g; };
+// saltningen: registret SALTAS står i recept.ts, eftersom handlingarna och TILLVERKA byggs ur det när filerna laddas (steg 16.3.146)
+// så många byn vill ha av det saltade blir (forradsmal.ts): det som finns och det överskott av råvarorna som saltas till det (raderna
+// i SALTAS) som går till saltningen, i hela recept (steg 15.1.208)
+export const saltVill = (s: State, blir: string) => { const rader = saltRader().filter(r => r.blir === blir); if (!rader.length) return 0; const g = saltRecept(rader[0]).ger; return amountOf(s, blir) + Math.floor(overskottTill(s, 'salt', rader.map(r => r.ra)) / g) * g; };
 // rätterna i förrådet och i krukorna, i mat (steg 10.2.11): mot det byn äter
 const rattMat = (s: State) => RATT_SAKER.reduce((n, k) => n + amountOf(s, k), 0) + kokarNu(s).reduce((n, t) => n + (t.kok!.vatska || t.kok!.syr ? 0 : t.kok!.n), 0);
 const ratterBehovs = (s: State) => rattMat(s) < matPerDygn(s) * KOK.dygn;
