@@ -141,6 +141,8 @@ svg .mkz{fill:var(--mark);fill-opacity:.28;stroke:var(--mark);stroke-width:2;str
 svg .mkc{fill:var(--panel);stroke:var(--accent);stroke-width:2.5;vector-effect:non-scaling-stroke}
 svg .mkt{fill:var(--mark-ink);font-family:var(--f-mono);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 svg .mkct{fill:var(--accent);font-family:var(--f-mono);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+svg .mkd{fill:var(--mark);fill-opacity:.22;stroke:var(--mark);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
+svg .hov{fill:var(--accent);fill-opacity:.18;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
 svg .draft{fill:var(--accent);fill-opacity:.15;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 3;vector-effect:non-scaling-stroke}
 svg .handle{fill:var(--panel);stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;cursor:nwse-resize}
 svg .other{fill:var(--muted);fill-opacity:.45}
@@ -185,7 +187,7 @@ const TYPER = {
   dorr:    {p:"D", namn:"Dörr/port", farg:"#669c35", ejPlats:true},
 };
 const STATUSNAMN = {placerad:"Placerad", aterkom:"Återkom", sorteras_ej:"Sorteras ej", kontroll:"Finns kvar?", viacase:"Via case", kvar:"Kvar"};
-const MODNAMN = {fortsatt:"Fortsätt", aterkom:"Återkom", kontroll:"Finns kvar?", kategori:"Kategori", sok:"Sök artikel"};
+const MODNAMN = {fortsatt:"Fortsätt", aterkom:"Återkom", kontroll:"Finns kvar?", kolla:"Kontrollera platser", kategori:"Kategori", sok:"Sök artikel"};
 const coll = new Intl.Collator("sv", {numeric:true, sensitivity:"base"});
 const $ = (s, r=document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -315,6 +317,8 @@ function queue(limit, mode = S.mode, helaKon){ // helaKon: räkna hela kön, ock
     outer2: for (const id of m.order) for (const k of expand(id)){ const r = rec(k); if (r && (r.status === "aterkom" || (r.osaker && r.status !== "kontroll")) && !H.has(k) && push(k)) break outer2; }
   } else if (mode === "kontroll"){ // saker som kanske inte finns kvar på firman, att gå igenom senare
     outer3: for (const id of m.order) for (const k of expand(id)){ const r = rec(k); if (r && r.status === "kontroll" && !H.has(k) && push(k)) break outer3; }
+  } else if (mode === "kolla"){ // platser som var otydliga när de sorterades in i hylldelar
+    outer4: for (const id of m.order) for (const k of expand(id)){ const r = rec(k); if (r && r.kolla && r.kolla.length && !H.has(k) && push(k)) break outer4; }
   } else if (mode === "kategori"){
     const a = [], b = [];
     for (const id of m.act.filter(id => (S.art[id].mapp || "(utan mapp)") === S.kategori).sort(byMGN))
@@ -385,7 +389,7 @@ function cmdSpara(status){
   const [id] = splitKey(k);
   const st = status || ((S.sel.length || viaCase(id).length) ? "placerad" : "aterkom");
   const behall = S.varOsaker && !S.osakerVald && !status && JSON.stringify(S.sel) === S.selVidLoad; // Enter utan val: osäker ligger kvar
-  writeRec(k, {status:st, osaker:S.osaker || behall, text:S.text, platser:clone(S.sel), andrad:nu()});
+  writeRec(k, {status:st, osaker:S.osaker || behall, text:S.text, platser:clone(S.sel), kolla:null, andrad:nu()}); // sparad = platsen är kontrollerad
   logg(st, k, {platser:S.sel.length, osaker:S.osaker});
   if (S.sel.length) S.forra = clone(S.sel);
   S.handled.add(k);
@@ -420,6 +424,7 @@ function cmdDela(){
 function addPlace(p){
   if (S.view === "hylla"){ S.hplats = p; S.hojd = null; render(); return; }
   if (!S.cur) return;
+  if (p.typ === "del" && S.sel.some(q => samDel(q, p) && (q.hojd ?? null) === (p.hojd ?? null))){ S.hojd = null; render(); return; } // redan vald
   S.sel.push(p); S.hojd = null; render();
 }
 
@@ -427,7 +432,7 @@ function addPlace(p){
 const svgNS = "http://www.w3.org/2000/svg";
 const svg = document.createElementNS(svgNS, "svg");
 svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-svg.innerHTML = '<g id="g-rot"><g id="g-bg"></g><g id="g-obj"></g><g id="g-mk"></g><g id="g-draft"></g></g>';
+svg.innerHTML = '<g id="g-rot"><g id="g-bg"></g><g id="g-obj"></g><g id="g-hov"></g><g id="g-mk"></g><g id="g-draft"></g></g>';
 const gRot = svg.querySelector("#g-rot");
 // Vridning av kartan (0/90/180/270°) gäller bara visningen och sparas per skärm i webbläsaren; koordinaterna i databasen är desamma.
 let ROT = 0;
@@ -541,7 +546,8 @@ function framsidaAuto(o, c, n1, n2, W){ // enkelsidig hylla: framsidan är den s
     let p = 0; for (const z of Object.values(S.obj)) if (z.id !== o.id && inPoly(q, objPts(z))) p += z.typ !== "zon" ? -2 : inPoly(c, objPts(z)) ? 2 : 0; return p; };
   return poang(n1) >= poang(n2) ? n1 : n2;
 }
-function lagerkod(p){ // lagerplatskod för en plats (punkt eller zon), eller "" om platsen inte ligger i ett märkt rum
+function lagerkod(p){ // lagerplatskod för en plats (hylldel, punkt eller zon), eller "" om platsen inte ligger i ett märkt rum
+  if (p.typ === "del") return delKod(p);
   const c = p.typ === "zon" && p.polygon ? centroid(p.polygon) : p;
   const o = p.objektId && S.obj[p.objektId] && S.obj[p.objektId].typ !== "zon" ? S.obj[p.objektId] : objectAt(c);
   if (o && o.typ === "golvyta" && objKoder(o).length) return golvKod(o); // golvplats: ett eget fack, ingen höjd
@@ -558,6 +564,101 @@ function lagerkod(p){ // lagerplatskod för en plats (punkt eller zon), eller ""
   const fack = Math.min(g.F, Math.floor(t / (g.L / g.F)) + 1) + sida.off;
   return sida.kod + "-" + fack + (p.hojd != null ? HOJDBOKSTAV[p.hojd] || "" : "");
 }
+/* ---------- Hylldelar ---------- */
+// En plats är en hylldel: ett fack eller en gavel på en hyllsida, en golvplats, ett skåp eller ett rum.
+// {typ:"del", objektId, sida, fack, hojd, antal, x, y}: sida = index bland hyllans sidor, fack = 1, 2 … räknat inom just
+// den hyllan (0 = gaveln). Koden och läget räknas fram ur kartan, så de följer med när hyllor döps om eller flyttas.
+const yta = pts => Math.abs(pts.reduce((a, p, j) => { const q = pts[(j + 1) % pts.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+function rumVid(c){ // minsta rummet med kod som punkten ligger i
+  const z = Object.values(S.obj).filter(z => z.typ === "zon" && rumKod(z) && inPoly(c, objPts(z))).sort((a, b) => yta(objPts(a)) - yta(objPts(b)))[0];
+  return z ? rumKod(z) : "";
+}
+function zonVid(c){ const z = Object.values(S.obj).filter(z => z.typ === "zon" && inPoly(c, objPts(z))).sort((a, b) => yta(objPts(a)) - yta(objPts(b)))[0]; return z || null; }
+function delVid(c, o){ // hylldelen under en punkt på kartan (o: hyllan, om den redan är känd)
+  o = o || objectAt(c);
+  if (!o || o.typ === "zon"){ const z = zonVid(c); return {objektId:z ? z.id : null}; }
+  const g = fackSidor(o); if (!g) return {objektId:o.id};
+  const v = [c.x - g.c.x, c.y - g.c.y];
+  const i = g.sidor.length === 2 && (v[0] * g.sidor[1].n[0] + v[1] * g.sidor[1].n[1]) > 0 ? 1 : 0, s = g.sidor[i];
+  const t = v[0] * s.d[0] + v[1] * s.d[1] + g.L / 2, gav = Math.min(0.25 * enhet(), g.L * 0.1);
+  if (t < gav && s.forst) return {objektId:o.id, sida:i, fack:0};
+  if (t > g.L - gav && g.sidor.length === 2) return {objektId:o.id, sida:1 - i, fack:0};
+  return {objektId:o.id, sida:i, fack:Math.max(1, Math.min(g.F, Math.floor(t / (g.L / g.F)) + 1))};
+}
+function delGeo(d){ // hylldelens yta (hörn) och mittpunkt på kartan
+  const o = d.objektId && S.obj[d.objektId]; if (!o) return null;
+  const g = o.typ !== "zon" && d.sida != null && fackSidor(o);
+  if (!g){ const pts = objPts(o); return {c:centroid(pts), poly:pts}; }
+  const s = g.sidor[d.sida] || g.sidor[0], gav = Math.min(0.25 * enhet(), g.L * 0.1), fl = g.L / g.F, f = Math.min(d.fack, g.F);
+  const [t0, t1] = f === 0 ? [0, gav] : [(f - 1) * fl, f * fl], [w0, w1] = g.sidor.length === 2 ? [0, g.W / 2] : [-g.W / 2, g.W / 2];
+  const P = (t, w) => [g.c.x + s.d[0] * (t - g.L / 2) + s.n[0] * w, g.c.y + s.d[1] * (t - g.L / 2) + s.n[1] * w];
+  const poly = [P(t0, w0), P(t1, w0), P(t1, w1), P(t0, w1)];
+  return {c:centroid(poly), poly};
+}
+function delKod(p){
+  const o = p.objektId && S.obj[p.objektId];
+  if (!o) return p.x != null ? rumVid(p) : "";
+  if (o.typ === "zon") return rumKod(o) || rumVid(centroid(objPts(o)));
+  if (o.typ === "golvyta" && objKoder(o).length) return golvKod(o);
+  const g = p.sida != null && fackSidor(o); if (!g) return rumVid(centroid(objPts(o)));
+  const s = g.sidor[p.sida] || g.sidor[0];
+  if (p.fack === 0) return s.kod + "-0";
+  return s.kod + "-" + (Math.min(p.fack, g.F) + s.off) + (p.hojd != null ? HOJDBOKSTAV[p.hojd] || "" : "");
+}
+function nyDel(c){ const d = delVid(c), geo = delGeo(d), m = geo ? geo.c : c; return {typ:"del", ...d, hojd:S.hojd, antal:null, x:r1(m.x), y:r1(m.y)}; }
+function platsMitt(p){ if (p.typ === "zon" && p.polygon) return centroid(p.polygon); if (p.typ === "del"){ const g = delGeo(p); if (g) return g.c; } return {x:p.x, y:p.y}; }
+
+// Inflyttning av de gamla platserna (exakta klick) till hylldelar. Hyllorna som rätades mot väggarna 2026-12-07 flyttades
+// efter att platserna lagts in, så platser på dem flyttas lika mycket först. Otydliga platser får en lista "kolla".
+const RATNING_TID = "2026-12-07T16:21:00Z", RATNING_FLYTT = {"G1": [-10, 0], "G2": [-1.8, 4.8], "G3": [5, 5], "G4": [-3.7, 0], "G5": [0, 2.3], "G6": [1.8, 0], "G7": [4.5, 0], "H13": [1.6, 0], "H14": [-6.3, 0], "H15": [-0.7, 6.1], "H20": [1.4, 0.4], "H21": [1.4, 0], "H22": [1.7, 0], "H23": [-1.3, 0.4], "H24": [1.3, 0], "H25": [-1.3, 0.4], "H26": [-2.0, 6.0], "H27": [-5.7, 5.9], "H29": [3.6, -1.6], "H30": [-1.7, -1.6], "H31": [-1.4, -1.6], "H4": [6.0, 11.5], "H5": [0, 6.4], "H6": [6.3, 0], "H7": [0, 8.8], "H8": [-0.6, 1.4], "H9": [0, -6], "S1": [-1.3, 0], "S4": [-1.7, 4.7]};
+function rumMedHyllor(z){ return Object.values(S.obj).some(o => o.typ !== "zon" && TYPER[o.typ] && !TYPER[o.typ].ejPlats && objKoder(o).length && inPoly(centroid(objPts(o)), objPts(z))); }
+function delFranPunkt(p, andrad){
+  const E = enhet(), q = {x:p.x, y:p.y}, f = RATNING_FLYTT[p.objektId], kolla = [];
+  if (f && (andrad || "") < RATNING_TID){ q.x += f[0]; q.y += f[1]; }
+  let o = p.objektId && S.obj[p.objektId];
+  if (p.objektId && !o) kolla.push("hyllan den låg på finns inte längre");
+  if (o && o.typ !== "zon" && !inPoly(q, objPts(o))){ kolla.push("platsen låg utanför " + (o.namn || o.id)); }
+  const vid = objectAt(q); if (!o || o.typ === "zon" || !inPoly(q, objPts(o))) o = vid;
+  const d = delVid(q, o);
+  const g = o && o.typ !== "zon" && fackSidor(o);
+  if (g){
+    const v = [q.x - g.c.x, q.y - g.c.y], s0 = g.sidor[0], t = v[0] * s0.d[0] + v[1] * s0.d[1] + g.L / 2, fl = g.L / g.F;
+    const kant = g.F > 1 ? Math.min(...Array.from({length:g.F - 1}, (_, k) => Math.abs(t - (k + 1) * fl))) : 1e9;
+    if (kant < 0.1 * E) kolla.push(`klicket låg ${Math.round(kant / E * 100)} cm från gränsen mellan två fack`);
+    if (g.sidor.length === 2 && Math.abs(v[0] * s0.n[0] + v[1] * s0.n[1]) < 0.1 * E) kolla.push("klicket låg mitt på en dubbelsidig hylla, sidan är gissad");
+    const gav = Math.min(0.25 * E, g.L * 0.1); if (Math.abs(t - gav) < 0.08 * E || Math.abs(t - (g.L - gav)) < 0.08 * E) kolla.push("klicket låg på gränsen mot gaveln");
+  } else if (!o || o.typ === "zon"){
+    const z = zonVid(q);
+    if (z && rumMedHyllor(z)) kolla.push(`ligger på golvet i ${z.namn || z.id}, inte på en hylla`);
+    if (!z) kolla.push("ligger utanför alla rum");
+  } else if (!objKoder(o).length && o.typ !== "golvyta") kolla.push((o.namn || o.id) + " har ingen lagerkod");
+  else if (o.typ === "golvyta" && !objKoder(o).length) kolla.push("golvytan " + (o.namn || o.id) + " har ingen lagerkod");
+  const geo = delGeo(d), m = geo ? geo.c : q;
+  return {del:{typ:"del", ...d, hojd:p.hojd ?? null, antal:p.antal ?? null, x:r1(m.x), y:r1(m.y)}, kolla};
+}
+function inflyttning(){ // [{id, doc}] dokument som ändras, och antal platser och otydliga
+  const ut = []; let n = 0, otydliga = 0;
+  for (const id in S.gg){
+    const g = S.gg[id]; let andrat = false; const d = clone(g);
+    const gor = r => { if (!(r.platser || []).some(p => p.typ === "punkt")) return; const k = [];
+      const sett = new Map();
+      r.platser = r.platser.map(p => { if (p.typ !== "punkt") return p; n++; const {del, kolla} = delFranPunkt(p, r.andrad || d.andrad); if (kolla.length) k.push(lagerkod(del) + ": " + kolla.join(", ")); return del; })
+        .filter(p => { // två klick i samma hylldel och på samma höjd blir en plats
+          if (p.typ !== "del") return true; const nyckel = JSON.stringify([p.objektId, p.sida, p.fack, p.hojd]), f = sett.get(nyckel);
+          if (!f){ sett.set(nyckel, p); return true; } if (f.antal && p.antal) f.antal += p.antal; else f.antal = null; return false; });
+      if (k.length){ r.kolla = [...new Set(k)]; otydliga++; } andrat = true; };
+    gor(d); if (d.enheter) for (const s in d.enheter) gor(d.enheter[s]);
+    if (andrat) ut.push({id, doc:d});
+  }
+  return {ut, n, otydliga};
+}
+async function korInflyttning(){
+  const {ut} = inflyttning(); S.inflyttar = {klara:0, av:ut.length}; render();
+  for (const {id, doc} of ut){ S.gg[id] = doc; await S.db.doc("genomgang/" + id).set(doc); S.inflyttar.klara++; if (S.inflyttar.klara % 20 === 0) render(); }
+  logg("inflyttning_hylldelar", null, {dokument:ut.length}); S.inflyttar = null; invalidate();
+}
+function gamlaPlatser(){ let n = 0; for (const id in S.gg){ const g = S.gg[id], rr = [g].concat(g.enheter ? Object.values(g.enheter) : []); for (const r of rr) for (const p of (r.platser || [])) if (p.typ === "punkt") n++; } return n; }
+function samDel(a, b){ return a.typ === "del" && b.typ === "del" ? a.objektId === b.objektId && (a.sida ?? null) === (b.sida ?? null) && (a.fack ?? null) === (b.fack ?? null) : a.objektId === b.objektId; }
 function allaKoder(){ // alla gavlar och fack, för skyltarna
   const ut = [];
   for (const o of objsSorted()){
@@ -630,8 +731,7 @@ function endPtr(e){
   if (!g.moved && selEl && S.view === "inmatning"){ const q = S.sel[+selEl.dataset.sel];
     if (q){ addPlace({...clone(q), hojd:S.hojd, antal:null}); return; } }
   if (!g.moved){
-    const o = objectAt(p);
-    addPlace({typ:"punkt", objektId:o ? o.id : null, x:r1(p.x), y:r1(p.y), hojd:S.hojd, antal:null});
+    addPlace(nyDel(p)); // ett klick väljer hela hylldelen under markören (fack, gavel, golvplats, skåp eller rum)
   } else if (g.zone){
     $("#g-draft", svg).innerHTML = "";
     const z = g.zone, x1 = Math.min(z.x1, z.x2), x2 = Math.max(z.x1, z.x2), y1 = Math.min(z.y1, z.y2), y2 = Math.max(z.y1, z.y2);
@@ -642,16 +742,24 @@ function endPtr(e){
 }
 svg.addEventListener("pointerup", endPtr);
 svg.addEventListener("pointercancel", endPtr);
-svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && !ptrs.size) hideTip(); });
+svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && !ptrs.size){ hideTip(); hoverDel(null); } });
 
-function hoverTip(e){ const p = toMap(e.clientX, e.clientY); if (objectAt(p)) showTip(p, e.clientX, e.clientY); else hideTip(); }
+function hoverTip(e){ const p = toMap(e.clientX, e.clientY); hoverDel(p); if (objectAt(p)) showTip(p, e.clientX, e.clientY); else hideTip(); }
+let hovSenast = "";
+function hoverDel(p){ // lys upp hylldelen som ett klick skulle välja
+  const g = $("#g-hov", svg);
+  if (!p || !(S.view === "inmatning" && S.cur || S.view === "hylla")){ if (hovSenast){ g.innerHTML = ""; hovSenast = ""; } return; }
+  const d = delVid(p), geo = d.objektId && delGeo(d), k = geo ? JSON.stringify(d) : "";
+  if (k === hovSenast) return; hovSenast = k;
+  g.innerHTML = geo ? `<polygon class="hov" points="${geo.poly.map(q => q.map(r1).join(",")).join(" ")}"/>` : "";
+}
 function showTip(p, cx, cy){
   const o = objectAt(p); if (!o){ hideTip(); return; }
   const keys = [...(objIdx()[o.id] || [])];
   const inCase = [];
   for (const k of keys){ const [id] = splitKey(k); if (S.art[id] && S.art[id].arCase) for (const it of (S.art[id].innehall || [])) inCase.push(it.id); }
   const names = keys.map(keyName).sort(coll.compare);
-  const kod = lagerkod({typ:"punkt", x:p.x, y:p.y, hojd:S.hojd, objektId:null});
+  const kod = lagerkod(nyDel(p));
   let h = `<b>${kod ? `<span class="mono">${esc(kod)}</span> · ` : ""}${esc(o.namn || TYPER[o.typ].namn)} <span class="mono muted">${esc(o.id)}</span></b>`;
   h += names.length ? `<ul>${names.slice(0, 14).map(n => `<li>${esc(n)}</li>`).join("")}</ul>${names.length > 14 ? `<span class="muted">+${names.length - 14} till</span>` : ""}` : `<span class="muted">Inga artiklar placerade här</span>`;
   if (inCase.length) h += `<div class="muted">+${inCase.length} artiklar via case</div>`;
@@ -724,6 +832,10 @@ function mkPoint(p, cls, tcls, label, dataSel){
   return h;
 }
 function mkPlace(p, label, dataSel, via){
+  if (p.typ === "del"){
+    const geo = delGeo(p), c = geo ? geo.c : p;
+    return (geo && !via ? `<polygon class="mkd" points="${geo.poly.map(q => q.map(r1).join(",")).join(" ")}"/>` : "") + mkPoint({x:c.x, y:c.y, hojd:p.hojd}, via ? "mkc" : "mk", via ? "mkct" : "mkt", label, dataSel);
+  }
   if (p.typ === "zon" && p.polygon){
     const ds = dataSel != null ? ` data-sel="${dataSel}"` : "";
     const c = centroid(p.polygon);
@@ -739,7 +851,7 @@ function renderMarks(){
     // Platser på samma ställe (olika hyllplan) ritas bredvid varandra så att alla syns och går att trycka på; de sparas med samma koordinat.
     const R = S.vb ? S.vb.w / 70 : 14, seen = [];
     S.sel.forEach((p, i) => {
-      const c = p.typ === "zon" && p.polygon ? centroid(p.polygon) : p;
+      const c = platsMitt(p);
       const k = seen.filter(q => Math.hypot(q.x - c.x, q.y - c.y) < R * 0.8).length; seen.push({x:c.x, y:c.y});
       if (!k){ h += mkPlace(p, String(i + 1), i, false); return; }
       const [dx, dy] = unrotV([k * R * 2.3, 0]);
@@ -905,7 +1017,7 @@ VIEWS.oversikt = {
     const m = M(), c = counts(m.act);
     const mappar = {};
     for (const id of m.act){ const k = S.art[id].mapp || "(utan mapp)"; (mappar[k] = mappar[k] || []).push(id); }
-    const ses = S.sessionSparad, fq = queue(0, "fortsatt", true).length, aq = queue(0, "aterkom", true).length, kq = queue(0, "kontroll", true).length;
+    const ses = S.sessionSparad, lq = queue(0, "kolla", true).length, gamla = gamlaPlatser(), fq = queue(0, "fortsatt", true).length, aq = queue(0, "aterkom", true).length, kq = queue(0, "kontroll", true).length;
     const rows = Object.keys(mappar).sort(coll.compare).map(k => { const cc = counts(mappar[k]);
       return `<tr class="click" data-kat="${esc(k)}"><td>${esc(k)}</td><td class="n">${cc.total}</td><td class="n">${cc.placerad + cc.viacase}</td><td class="n">${cc.aterkom}</td><td class="n">${cc.sorteras_ej}</td><td class="n">${cc.kontroll}</td><td class="n">${cc.kvar}</td><td>${barHtml(cc, "minibar")}</td></tr>`; }).join("");
     $("#ov").innerHTML = `
@@ -922,6 +1034,8 @@ VIEWS.oversikt = {
         ${ses && ses.mode ? `<button type="button" class="mode primary" data-act="resume"><strong>Fortsätt där du var</strong><span>${esc(MODNAMN[ses.mode] || "")}${ses.mode === "kategori" ? ": " + esc(ses.kategori) : ""}${ses.cur && S.art[splitKey(ses.cur)[0]] ? " · " + esc(keyName(ses.cur)) : ""}${ses.sel && ses.sel.length ? ` · ${ses.sel.length} ${ses.sel.length > 1 ? "platser ej sparade" : "plats ej sparad"}` : ""}${ses.andrad ? " · " + esc(new Date(ses.andrad).toLocaleString("sv-SE", {dateStyle:"short", timeStyle:"short"})) : ""}</span></button>` : ""}
         <button type="button" class="mode${ses && ses.mode ? "" : " primary"}" data-mode="fortsatt"><strong>${ses && ses.mode ? "Fortsätt, ny omgång" : "Fortsätt"}</strong><span>${fq} ej behandlade i standardordning: case, prioriteringslistan (${S.prio.length}), sedan mapp för mapp</span></button>
         <button type="button" class="mode" data-mode="aterkom"><strong>Återkom</strong><span>${aq} utan plats eller osäkra</span></button>
+        ${gamla ? `<button type="button" class="mode primary" data-act="infl"><strong>Sortera in i hylldelar</strong><span>${S.inflyttar ? `Sorterar in … ${S.inflyttar.klara} av ${S.inflyttar.av}` : `${gamla} platser är inlagda som exakta klick. De flyttas till facket, gaveln, golvplatsen eller rummet de ligger i.`}</span></button>` : ""}
+        ${lq ? `<button type="button" class="mode" data-mode="kolla"><strong>Kontrollera platser</strong><span>${lq} artiklar där platsen var otydlig vid insorteringen i hylldelar</span></button>` : ""}
         <button type="button" class="mode" data-mode="kontroll"><strong>Finns kvar?</strong><span>${kq} att kontrollera om de finns kvar på firman</span></button>
         <button type="button" class="mode" data-view="sok"><strong>Sök artikel</strong><span>Fritext på namn eller ID</span></button>
         <button type="button" class="mode" data-view="hylla"><strong>Hylla för hylla</strong><span>Välj en plats och lägg till det som står där</span></button>
@@ -978,6 +1092,7 @@ VIEWS.inmatning = {
       if (r) fv.push(`<span class="chip st-${r.osaker ? "aterkom" : r.status}">Sparad: ${STATUSNAMN[r.status]}${r.osaker ? ", osäker" : ""}</span>`);
       for (const v of vc) fv.push(`<span class="chip" style="color:var(--accent)">via case ${esc(S.art[v.caseId] ? S.art[v.caseId].namn : v.caseId)} · ${v.antal || 1} st</span>`);
       if (S.forvalNote) fv.push(`<span class="chip muted">${esc(S.forvalNote)}</span>`);
+      if (r && r.kolla && r.kolla.length) fv.push(`<span class="chip" style="color:var(--warn);white-space:normal">Kontrollera platsen, ${esc(r.kolla.join("; "))}. Enter bekräftar, eller ta bort och klicka rätt hylldel.</span>`);
       if (a.arCase) fv.push(`<span class="chip" style="color:var(--accent)">Case med ${(a.innehall || []).length} artiklar</span>`);
       $("#card").innerHTML = `
         <div class="name">${esc(a.namn)}</div>
@@ -989,7 +1104,7 @@ VIEWS.inmatning = {
     $("#osakerBtn").classList.toggle("on", S.osaker);
     const vcl = k ? viaCase(splitKey(k)[0]) : [];
     $("#places").innerHTML = (vcl.map(v => `<li class="via"><span class="pin c">C</span><span>via case ${esc(S.art[v.caseId] ? S.art[v.caseId].namn : v.caseId)}<br><small class="muted">${esc(v.platser.map(placeText).join(", "))}</small></span><span class="muted" style="font-size:.8rem">${v.antal || 1} st</span></li>`).join("")) +
-      (S.sel.map((p, i) => `<li><span class="pin">${i + 1}</span><span>${esc((lagerkod(p) ? lagerkod(p) + " · " : "") + placeText({...p, hojd:null, antal:null}).replace(/^\S+ · /, ""))}${p.typ === "zon" ? "" : `<br><small class="muted mono">${p.x}, ${p.y}</small>`}</span><span class="ctl">
+      (S.sel.map((p, i) => `<li><span class="pin">${i + 1}</span><span>${esc((lagerkod(p) ? lagerkod(p) + " · " : "") + placeText({...p, hojd:null, antal:null}).replace(/^\S+ · /, ""))}${p.typ === "punkt" ? `<br><small class="muted mono">${p.x}, ${p.y}</small>` : ""}</span><span class="ctl">
         <select data-ph="${i}" aria-label="Höjd"><option value="">–</option>${Array.from({length:6}, (_, n) => `<option value="${n}"${p.hojd === n ? " selected" : ""}>${HOJDBOKSTAV[n]}</option>`).join("")}</select>
         <input type="number" min="1" inputmode="numeric" data-pa="${i}" value="${p.antal || ""}" placeholder="st" aria-label="Antal">
         <button type="button" data-prm="${i}" aria-label="Ta bort plats">✕</button></span></li>`).join("")) ||
@@ -1031,13 +1146,13 @@ function hAdd(k){
   if (!S.hplats) return;
   const r = clone(rec(k)) || {platser:[], text:"", osaker:false};
   r.platser = (r.platser || []).concat([{...clone(S.hplats), antal:S.hAntal ? +S.hAntal : null}]);
-  r.status = "placerad"; r.osaker = false; r.andrad = nu(); // inlagd på en plats: osäkerheten är löst
+  r.status = "placerad"; r.osaker = false; r.kolla = null; r.andrad = nu(); // inlagd på en plats: osäkerheten är löst
   writeRec(k, r); logg("hylla_lagg_till", k, {objektId:S.hplats.objektId});
   S.hAntal = ""; render();
 }
-function hRemove(k, oid){
-  const r = clone(rec(k)); if (!r) return;
-  r.platser = (r.platser || []).filter(p => p.objektId !== oid);
+function hRemove(k, plats){
+  const r = clone(rec(k)); if (!r || !plats) return; const oid = plats.objektId;
+  r.platser = (r.platser || []).filter(p => !samDel(p, plats));
   if (!r.platser.length && !viaCase(splitKey(k)[0]).length && r.status === "placerad") r.status = "aterkom";
   r.andrad = nu(); writeRec(k, r); logg("hylla_ta_bort", k, {objektId:oid}); render();
 }
@@ -1058,16 +1173,16 @@ VIEWS.hylla = {
   },
   update(){
     const p = S.hplats;
-    $("#hpanel").innerHTML = p ? `<span class="lbl">Vald plats</span><div style="font-size:1.1rem;font-weight:600">${esc(placeText(p))}</div><div class="muted mono" style="font-size:.8rem">${p.typ === "zon" ? "zon" : p.x + ", " + p.y}</div><div class="row"><button type="button" data-act="hclear">Välj annan plats</button></div>`
-      : `<span class="lbl">Vald plats</span><div class="muted">Klicka på kartan för att välja plats, eller dra för en zon. Välj höjd med siffra 0–9 före klicket.</div>`;
+    $("#hpanel").innerHTML = p ? `<span class="lbl">Vald plats</span><div style="font-size:1.1rem;font-weight:600">${esc(placeText(p))}</div>${p.typ === "punkt" ? `<div class="muted mono" style="font-size:.8rem">${p.x}, ${p.y}</div>` : ""}<div class="row"><button type="button" data-act="hclear">Välj annan plats</button></div>`
+      : `<span class="lbl">Vald plats</span><div class="muted">Klicka på en hylldel på kartan (fack, gavel, golvplats eller rum). Välj höjd med a–f före klicket.</div>`;
     $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
     const ids = search(S.hSok, 25);
     const keys = []; for (const id of ids) for (const k of expand(id)) keys.push(k);
     $("#hres").innerHTML = !p ? `<li class="muted">Välj först en plats på kartan.</li>` : keys.slice(0, 30).map(k => { const [id] = splitKey(k); const st = processed(k) ? rec(k).status : artStatus(id);
       return `<li><button type="button" data-hadd="${esc(k)}"><span>${esc(keyName(k))}<small class="mono">${esc(id)} · ${esc(S.art[id].mapp || "")}</small></span><span class="chip st-${st}">+ Lägg till</span></button></li>`; }).join("") || `<li class="muted">${S.hSok ? "Ingen träff." : "Skriv för att söka."}</li>`;
     const oid = p && p.objektId;
-    const here = oid ? [...(objIdx()[oid] || [])].sort((a, b) => coll.compare(keyName(a), keyName(b))) : [];
-    $("#hhere").innerHTML = !oid ? `<li class="muted">Platsen ligger inte på något ritat objekt.</li>` : here.map(k => `<li><button type="button" data-hrm="${esc(k)}"><span>${esc(keyName(k))}<small>${esc((rec(k).platser || []).filter(q => q.objektId === oid).map(placeText).join(", "))}</small></span><span class="chip" style="color:var(--danger)">Ta bort</span></button></li>`).join("") || `<li class="muted">Inget placerat här ännu.</li>`;
+    const here = oid ? [...(objIdx()[oid] || [])].filter(k => (rec(k).platser || []).some(q => samDel(q, p))).sort((a, b) => coll.compare(keyName(a), keyName(b))) : [];
+    $("#hhere").innerHTML = !oid ? `<li class="muted">Platsen ligger inte på något ritat objekt.</li>` : here.map(k => `<li><button type="button" data-hrm="${esc(k)}"><span>${esc(keyName(k))}<small>${esc((rec(k).platser || []).filter(q => samDel(q, p)).map(placeText).join(", "))}</small></span><span class="chip" style="color:var(--danger)">Ta bort</span></button></li>`).join("") || `<li class="muted">Inget placerat här ännu.</li>`;
     renderBg(); renderObjs(); renderMarks(); renderDraft();
   }
 };
@@ -1489,7 +1604,7 @@ function exportRows(kind){
       const st = r ? r.status : (vc.length ? "placerad" : null);
       if (kind === "placerade" && st === "placerad"){
         for (const p of ((r && r.platser) || [])){ const o = S.obj[p.objektId];
-          out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", lagerkod(p), p.typ === "zon" ? "zon" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", p.hojd ?? "", p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
+          out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", lagerkod(p), p.typ === "zon" ? "zon" : p.typ === "del" ? "hylldel" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", p.hojd ?? "", p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
         for (const v of vc) out.push(base(id, ser).concat(["Placerad", r && r.osaker ? "ja" : "", [...new Set(v.platser.map(lagerkod).filter(Boolean))].join(" "), "via case", "", "", "", "", "", "", "", v.antal ?? "", v.caseId, S.art[v.caseId] ? S.art[v.caseId].namn : "", r ? r.text || "" : "", r ? r.andrad || "" : ""]));
       }
       if (kind === "aterkom" && r && (r.status === "aterkom" || (r.osaker && r.status !== "kontroll")))
@@ -1576,13 +1691,14 @@ document.addEventListener("click", e => {
   else if (d.h != null && !t.closest("svg")) cmdHojd(+d.h);
   else if (d.prm != null){ S.sel.splice(+d.prm, 1); render(); }
   else if (d.hadd) hAdd(d.hadd);
-  else if (d.hrm) hRemove(d.hrm, S.hplats && S.hplats.objektId);
+  else if (d.hrm) hRemove(d.hrm, S.hplats);
   else if (d.tool){ S.edit.tool = d.tool; S.edit.draft = null; S.edit.confirmDel = false; if (d.tool !== "valj") S.edit.selId = null; render(); }
   else if (d.osel){ S.edit.selId = d.osel; S.edit.tool = "valj"; S.edit.confirmDel = false; render(); }
   else if (d.exp) doExport(d.exp === "alla" ? ["placerade", "aterkom", "sorteras_ej", "kontroll", "kartobjekt"] : [d.exp]);
   else if (d.act){
     const a = d.act;
     if (a === "resume") fortsattDarDuVar();
+    else if (a === "infl"){ if (!S.inflyttar) korInflyttning(); }
     else if (a === "clearfel"){ S.fel = null; render(); }
     else if (a === "hclear"){ S.hplats = null; render(); }
     else if (a === "polydone") finishPoly();

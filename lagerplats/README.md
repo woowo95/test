@@ -15,7 +15,9 @@ Programmet körs som en Claude-artifact: https://claude.ai/artifact/TFC2rzdhv9fs
 | `logg` | ett per session | varje åtgärd med tid |
 | `session` | `senaste` | den pågående genomgången: läge, kategori, genomgångna nycklar, historik bakåt, artikeln på skärmen med osparade platser och text (för Fortsätt där du var) |
 
-En plats är `{typ: "punkt" | "zon", objektId, x, y | polygon, hojd, antal}` i kartans koordinatsystem (x 0–1000, y 0–kartans djup). Platser "via case" lagras inte. De räknas fram från casets egna platser, så de följer med när caset flyttas.
+En plats är en hylldel: `{typ: "del", objektId, sida, fack, hojd, antal, x, y}`. `sida` är index bland hyllans sidor, `fack` räknas inom just den hyllan (0 = gaveln), och för golvplatser, skåp och rum finns bara `objektId`. Lagerkoden och läget räknas fram ur kartan, så de följer med när hyllor döps om eller flyttas; `x`, `y` är hylldelens mitt när den valdes. Ett klick på kartan väljer hela hylldelen under markören.
+
+Äldre platser är `{typ: "punkt" | "zon", objektId, x, y | polygon, hojd, antal}`, exakta klick i kartans koordinatsystem (x 0–1000, y 0–kartans djup). Knappen "Sortera in i hylldelar" på översikten gör om dem till hylldelar. Platser på hyllor som rätades mot väggarna 2026-12-07 flyttas lika mycket först. Två klick i samma hylldel på samma höjd blir en plats. Otydliga platser (inom 10 cm från en fackgräns, mitt på en dubbelsidig hylla, vid gaveln, utanför sin hylla eller på golvet i ett rum med hyllor) får en lista `kolla` och hamnar i läget "Kontrollera platser"; den töms när artikeln sparas. Platser "via case" lagras inte. De räknas fram från casets egna platser, så de följer med när caset flyttas.
 
 ## Lagerplatskoder
 
