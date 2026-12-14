@@ -1705,8 +1705,10 @@ SCENARIER.ortkruka = {
     const kort = kr.vaxt!.v - v0; kr.vaxt!.v = v0;
     stepOrtKrukor(s, 3600);
     const lang = kr.vaxt!.v - v0;
-    // i byn: ägaren väljer att plocka den mogna örten
+    // i byn: ägaren väljer att plocka den mogna örten. Örten plockas efter hur mycket byn behöver den (steg 16.3.165): ägaren
+    // kokar örtte, och röllekan hen plockade har gått åt
     kr.vaxt!.v = 1; const st0 = s.stat?.ortKruka ?? 0;
+    p.habit = { ...p.habit, koka_te: 10 }; setAmount(s, 'rolleka', 0);
     tandEld(s, 20);
     setFood(s, 400); setAmount(s, 'ved', 60); // byn har mat och ved, så att Försörjningen kommer i tur
     for (const r of SIM.living(s)) SIM.put(s, 'torrkott', 60, { [r.id]: 60 }); // var och en har egen mat

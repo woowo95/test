@@ -4753,3 +4753,34 @@ SCENARIER.stationsolycka = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.mogen = {
+  text: 'Steg 16.3.165: det som är moget att ta (örten, honungen, mjölken, ullen) vägs på ett sätt, VAL.mognaVikt gånger behovet av det raden ger: matens behov för maten och behovet i BRUK för sakerna. Örten plockas efter hur mycket byn behöver den: den som kokar örtte och har en mogen rölleka i krukan plockar den när byn saknar rölleka, men letar hellre flinta när hen redan har gott om rölleka',
+  kor: () => {
+    // samma by två gånger: en vuxen kokar örtte (röllekan går åt i hens arbete) och har en kruka med mogen rölleka. Byn har mat,
+    // ved och tändmaterial, men saknar en flinta, så att letandet efter flinta är det andra arbetet på Försörjning.
+    // full: hen har tio rölleka; saknar: byn har ingen
+    const prova = (full: boolean) => {
+      const s = SIM.createState(1, START); klockan(s, 10);
+      const p = vuxna(s)[0]!;
+      p.tek = { ...(p.tek ?? {}), odling: 1, orte: 1 }; p.habit = { koka_te: 10, samla: 10 };
+      const kr = SIM.addTool(s, 'lerkruka_liten', p); kr.hos = undefined; kr.x = Math.floor(p.x); kr.y = Math.floor(p.y); kr.vaxt = { g: 'rolleka', v: 1 };
+      tandEld(s, 20); setFood(s, 400); SIM.setAmount(s, 'ved', 60);
+      for (const k of ['tand', 'torrgras', 'grenar', 'sten']) SIM.setAmount(s, k, 40);
+      SIM.setAmount(s, 'flinta', SIM.materialBuffert(s, 'flinta') - 1);
+      SIM.setAmount(s, 'rolleka', 0); if (full) SIM.put(s, 'rolleka', 10, { [p.id]: 10 });
+      const c = { s, p, v: { act: 'vila', why: '', dur: 0 }, a: ageOf(p, s.now), lazy: 0, light: true } as never;
+      const sc = (id: string) => SIM.ARBETEN.find(r => r.id === id)!.poang!(c);
+      const ort = sc('ortPlocka'), leta = sc('leta'), behov = SIM.behovAv(s, p, 'rolleka');
+      SIM.chooseTask(s, p);
+      return { ort, leta, behov, act: p.task?.act, sok: p.task?.sok };
+    };
+    const full = prova(true), saknar = prova(false), V = SIM.VAL.mognaVikt;
+    return [
+      [`örten väger VAL.mognaVikt gånger behovet i BRUK: ${saknar.ort} = ${V} × ${saknar.behov} när byn saknar röllekan, ${full.ort} = ${V} × ${full.behov} när hen har gott om den`, Math.abs(saknar.ort - V * saknar.behov) < 1e-9 && Math.abs(full.ort - V * full.behov) < 1e-9 && saknar.ort > full.ort],
+      [`letandet efter flinta väger mitt emellan (${full.leta.toFixed(3)})`, full.leta === saknar.leta && full.leta > full.ort && full.leta < saknar.ort],
+      [`byn som saknar röllekan plockar den mogna örten (${saknar.act})`, saknar.act === 'ortPlocka'],
+      [`med gott om rölleka plockas den inte, och hen letar flinta i stället (${full.act}, ${full.sok})`, full.act !== 'ortPlocka' && full.sok === 'flinta'],
+    ] as [string, boolean][];
+  },
+};
