@@ -12,7 +12,8 @@ import { balans } from './balans';
 import { SAKER, isFood } from './saker';
 import { foodDays } from './ekonomi';
 import { buffert, villHaAv, Materialslag } from './forradsmal';
-import { count, forstaGang, gjort, log } from './folk';
+import { count, forstaGang, gjort, living, log } from './folk';
+import { satKo } from './stationfalt';
 import { Station, isKlar, stationerOf } from './stationer';
 import { DAY, HOUR, MIN, Person, State } from './typer';
 import { temperature } from './vader';
@@ -80,6 +81,15 @@ export function bryggVal(s: State, p: Person, opt?: { utanVatten?: true }): { ac
   if (kar0 && tork && maltV && !maltHanger(s) && getable(s, p, 'korn') - utsadeKrok.av(s, 'korn') >= BRYGG.maltKorn) return { act: 'malta', kar: tork, v: maltV };
   return undefined;
 }
+// kön vid bryggkaren (KO, steg 16.3.159): satserna som saknas av dryckerna någon i byn kan brygga, mot det byn vill ha och med
+// det som jäser inräknat, gånger arbetet att lägga och tappa en sats; satserna som jäst klart och ska tappas; och spriten som saknas
+const kanNagon = (s: State, tek: string) => living(s).some(p => knows(p, tek));
+const iKaren = (s: State, v: BrygdId) => karen(s).reduce((n, k) => n + (k.sats?.v === v ? k.sats.n : 0), 0);
+satKo({
+  brygga: s => BRYGD_LIST.reduce((m, v) => m + (kanNagon(s, BRYGD[v].tek) ? Math.max(0, Math.ceil((villHaAv(s, v as Materialslag) - vatskaAv(s, v) - iKaren(s, v)) / BRYGD[v].ger - 1e-9)) * (BRYGG.prepMin + BRYGG.tappMin) : 0), 0),
+  tappa: s => karen(s).filter(k => k.sats?.klar || k.bran && k.bran.kvar <= 0).length * BRYGG.tappMin,
+  branna: s => kanNagon(s, 'sprit') && karen(s).some(k => k.med?.includes('brannpanna')) ? Math.max(0, Math.ceil(villHaAv(s, 'sprit' as Materialslag) - vatskaAv(s, 'sprit') - 1e-9)) * BRYGG.brannMin : 0,
+});
 const maltHanger = (s: State) => torkarna(s).some(t => (t.tork ?? []).some(q => q.k === MALTKORN));
 export const MALTKORN = 'maltkorn'; // det blötta kornet som hänger på torkställningen
 // kornet blöts och hängs upp (KLAR för malta)

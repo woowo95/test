@@ -35,6 +35,7 @@ import { tileOf } from './mark';
 import { Recept, bynsDel, getable, saknatAv } from './behov';
 import { BUDGET, budgetAndel, budgetNu } from './budget';
 import { FALLOR, fallPlats, fallorAv, mjardarVill } from './fisk';
+import { KO } from './stationfalt';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT } from './recept';
 import { forsokSaknar, knows } from './teknik';
@@ -264,6 +265,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     return {
       namn: SAKER[k]!.namn, vikt: viktAv(k, 0.5),
       brist: s => { const v = mjardarVill(s); return v > 0 ? clamp((v - fallorAv(s, k).length) / v, 0, 1) : 0; },
+      ko: { act: k as Act, min: r.min, saknas: s => Math.max(0, mjardarVill(s) - fallorAv(s, k).length) }, // fällorna som saknas, vid fångstbänken (steg 16.3.159)
       kostnad: () => receptKostnad(r),
       kan: (s, p) => kan(s, p) && Object.entries(r.av).every(([q, n]) => getable(s, p, q) >= n),
       recept: (s, p) => kan(s, p) ? { av: r.av } : undefined,
@@ -492,6 +494,9 @@ koKrok.vid = (s, k) => {
   // och djuren som väntar på att slaktas eller rensas där (DJUR i redskap.ts, steg 16.3.159): så många som ligger, delat med hur
   // många som hinns på en timme
   for (const art of DJURARTER) if (gor.includes(art.act)) n += djurKvar(s, art) / art.timme * 60;
+  // och arbetet som väntar för handlingarna där vars arbete inte är ett projekt (KO i stationfalt.ts, steg 16.3.159): kolet som
+  // saknas, det som ska rökas, bröden och dryckerna
+  for (const a of gor) n += KO[a]?.(s) ?? 0;
   return n;
 };
 // det byns projekt saknar (steg 10.5.17), en gång i timmen (TAKTER): per material det projekten behöver (beh: receptets

@@ -4419,7 +4419,7 @@ SCENARIER.bristrad = {
   kor: () => {
     const ST = SIM.STATIONER as Record<string, SIM.StationDef & { provBrist?: number }>;
     const s = testBy(5);
-    const egna = ['vattenho', 'disk', 'varubord', 'docka', 'bagmal', 'sang', 'vagga', 'utedass', 'fyrfat', 'harden', 'hogsate', 'bank', 'kubbe', 'krubba', 'brasa', 'halmbadd', 'latrin', 'tork', 'altare', 'gudabild', 'trosbank', 'bord', 'hylla', 'kista', 'vapenstall', 'bikupa', 'matta_liten_lin', 'kolmila'];
+    const egna = ['vattenho', 'disk', 'varubord', 'docka', 'bagmal', 'sang', 'vagga', 'utedass', 'fyrfat', 'harden', 'hogsate', 'bank', 'kubbe', 'krubba', 'brasa', 'halmbadd', 'latrin', 'tork', 'altare', 'gudabild', 'trosbank', 'bord', 'hylla', 'kista', 'vapenstall', 'bikupa', 'matta_liten_lin'];
     const utan = egna.filter(k => !ST[k]?.brist);
     const ho = ST.vattenho.brist!(s, 'vattenho'), hoNu = SIM.hoBrist(s);
     const nyBrist = (k: string) => SIM.stationBrist(s, k as SIM.StationSlag), byns = (k: string) => SIM.byBrist(s, k as SIM.StationSlag);
@@ -4433,7 +4433,7 @@ SCENARIER.bristrad = {
       ett = nyBrist('skrin'); tva = nyBrist('skrin2'); by = byns('skrin');
     } finally { delete ST.skrin; delete ST.skrin2; }
     return [
-      [`varje station med en egen mätning har fältet brist (${utan.length ? 'saknas: ' + utan.join(', ') : 'alla ' + egna.length}), en station utan mätning har det inte (slaktbänken: ${!ST.slaktbank.brist}; slöjdbänken följer kön som de andra, steg 16.3.159: ${!ST.flatarbank.brist})`, !utan.length && !ST.slaktbank.brist && !ST.flatarbank.brist],
+      [`varje station med en egen mätning har fältet brist (${utan.length ? 'saknas: ' + utan.join(', ') : 'alla ' + egna.length}), en station utan mätning har det inte (slaktbänken: ${!ST.slaktbank.brist}; slöjdbänken följer kön som de andra, steg 16.3.159: ${!ST.flatarbank.brist}; kolmilan har bara sitt värde när den saknas, fältet saknas: ${!ST.kolmila.brist && !!ST.kolmila.saknas})`, !utan.length && !ST.slaktbank.brist && !ST.flatarbank.brist && !ST.kolmila.brist && !!ST.kolmila.saknas],
       [`vattenhons fält, satt från vattenho.ts som läses före stationer.ts, ger samma som mätningen (${ho} och ${hoNu})`, ho === hoNu],
       [`en ny möbel utan fältet är en station byn saknar: brist ${tom}`, tom === 1],
       [`med fältet satt utan ändring i forradsmal.ts får den sitt värde: ${ett}`, ett === 0.3],
@@ -4503,7 +4503,7 @@ SCENARIER.platsrad = {
   },
 };
 SCENARIER.kostation = {
-  text: 'Steg 16.3.159: alla arbetsstationer vill ha en till när arbetet som väntar vid dem är mer än de hinner (STATION.hinner minuter var), som slöjdbänken: köns brist räknas för varje station med arbeten och utan egen brist, och bara högsätet är ett per by. Kön vid slaktbänken är djuren som väntar på slakt (DJUR). En by med lång kö vid slaktbänken (tjugo slaktade kor, tio timmars arbete) bygger en slaktbänk till inom tre timmar; med en kort kö (två kor, en timme) gör den det inte',
+  text: 'Steg 16.3.159: alla arbetsstationer vill ha en till när arbetet som väntar vid dem är mer än de hinner (STATION.hinner minuter var), som slöjdbänken: köns brist räknas för varje station med arbeten och utan egen brist, och bara högsätet är ett per by. Kön vid slaktbänken är djuren som väntar på slakt (DJUR), och vid en station vars arbete inte är ett projekt det byn saknar som görs där (KO): det råa som ska rökas vid rökeriet, kolningarna som saknas vid kolmilan. En by med lång kö vid slaktbänken (tjugo slaktade kor, tio timmars arbete) bygger en slaktbänk till inom tre timmar; med en kort kö (två kor, en timme) gör den det inte',
   kor: () => {
     const { STATION, STATIONER, koKrok, stationBrist, stationerOf, isKlar } = SIM;
     // en by med en slaktbänk, en kniv, virke och mat, där alla vuxna kan bygga en slaktbänk
@@ -4528,6 +4528,24 @@ SCENARIER.kostation = {
     const v = by(0); medBank(v, 'vavstol');
     const medKo = (k: SIM.StationSlag, min: number) => { const f = koKrok.vid; koKrok.vid = () => min; try { return stationBrist(v, k); } finally { koKrok.vid = f; } };
     const vav = [medKo('vavstol', hinner * 0.8), medKo('vavstol', hinner * 1.5)];
+    // en station vars arbete inte är ett projekt (KO, steg 16.3.159): rökeriet, där kön är det råa som finns över, och kolmilan,
+    // där kön är kolningarna som saknas mot det byn vill ha av kolet gånger kolningens minuter
+    const rokBy = (fisk: number) => {
+      const r = SIM.createState(1, START); klockan(r, 8); tandEld(r);
+      for (const p of vuxna(r)) p.tek = { ...p.tek, rokeri: 1 };
+      medBank(r, 'rokeri'); SIM.setAmount(r, 'fisk', fisk);
+      return { vid: koKrok.vid(r, 'rokeri'), brist: stationBrist(r, 'rokeri') };
+    };
+    const rokMycket = rokBy(200), rokLite = rokBy(10);
+    const kolBy = (kol: number, milor: number) => {
+      const r = SIM.createState(1, START); klockan(r, 8); tandEld(r);
+      for (let i = 0; i < milor; i++) medBank(r, 'kolmila');
+      for (let i = 0; i < 6; i++) medBank(r, 'blasterugn'); // sex blästerugnar vill ha 60 kol i förrådet
+      SIM.setAmount(r, 'kol', kol);
+      return { vill: SIM.villHaAv(r, 'kol'), vid: koKrok.vid(r, 'kolmila'), brist: stationBrist(r, 'kolmila') };
+    };
+    const kolMin = (d => d.ladda + d.tomma + d.tillsyn.length * SIM.BRANN.tillsynMin)(SIM.BRANNINGAR.kolmila), kolUt = SIM.BRANNINGAR.kolmila.ut.kol;
+    const kolTom = kolBy(0, 1), kolNastan = kolBy(55, 1), kolTva = kolBy(0, 2), kolIngen = kolBy(0, 0);
     // högsätet är ett per by; allt annat kan byn ha flera av
     const enda = Object.entries(STATIONER as Record<string, SIM.StationDef>).filter(([, d]) => d.enda).map(([k]) => k);
     // i byn: lång kö bygger en slaktbänk till, kort kö gör det inte
@@ -4541,6 +4559,9 @@ SCENARIER.kostation = {
       [`en bänk hinner ${hinner} minuter: med 8 kor vill byn ha en till (${b8.toFixed(2)}), med 2 inte (${b2.toFixed(2)})`, b8 > 0 && b2 === 0],
       [`med två bänkar räcker det för 3 kor (${tva3.toFixed(2)}), men inte för 8 (${tva8.toFixed(2)})`, tva3 === 0 && tva8 > 0],
       [`vävstolen följer samma regel: ${vav.map(x => x.toFixed(2)).join(' och ')} när ${0.8 * hinner} och ${1.5 * hinner} minuter väntar`, vav[0] === 0 && vav[1] > 0],
+      [`rökeriet, utan projekt: med mycket rått över väntar ${rokMycket.vid.toFixed(0)} minuter och byn vill ha ett till (${rokMycket.brist.toFixed(2)}), med lite ${rokLite.vid.toFixed(0)} minuter och inte (${rokLite.brist.toFixed(2)})`, rokMycket.brist > 0 && rokLite.brist === 0],
+      [`kolmilan: byn vill ha ${kolTom.vill} kol och har inget, så kön är ${kolTom.vid} minuter (${Math.ceil(kolTom.vill / kolUt)} kolningar à ${kolMin}) och byn vill ha en till (${kolTom.brist.toFixed(2)})`, kolTom.vid === Math.ceil(kolTom.vill / kolUt) * kolMin && kolTom.brist > 0],
+      [`med 55 kol väntar en kolning (${kolNastan.vid} minuter) och ingen till (${kolNastan.brist.toFixed(2)}); med två milor räcker det (${kolTva.brist.toFixed(2)}); utan mila är den värd kolet som saknas (${kolIngen.brist.toFixed(2)})`, kolNastan.vid === kolMin && kolNastan.brist === 0 && kolTva.brist === 0 && kolIngen.brist === 1],
       [`bara högsätet är ett per by (${enda.join(', ')})`, enda.length === 1 && enda[0] === 'hogsate'],
       [`med lång kö byggs en slaktbänk till (${banker(lang).length} bänkar efter ${(tidLang / 60).toFixed(0)} minuter, ${klarLang} klara)`, banker(lang).length >= 2 && klarLang >= 2],
       [`med kort kö byggs ingen (${banker(kort).length})`, banker(kort).length === 1],

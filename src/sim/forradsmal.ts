@@ -526,12 +526,12 @@ export function stationBrist(s: State, k: StationSlag) {
 // eget behov, inte byns
 export const byBrist = (s: State, k: StationSlag) => { const d: StationDef = STATIONER[k]; return Math.max(nyBrist(s, k, d, true), finareKrok.stugaSkap(s, k)); };
 // stationens brist ur fältet brist på dess rad i STATIONER (steg 16.3.157). Utan fältet är en station som byn saknar värd
-// arbetet som väntar vid den (steg 16.1.157), och en arbetsstation som byn har vill ha en till när kön är längre än de hinner
-// (koBrist, steg 16.3.159)
+// arbetet som väntar vid den, eller fältet saknas när den har ett eget mått (kolmilan, steg 16.1.157), och en arbetsstation som
+// byn har vill ha en till när kön är längre än de hinner (koBrist, steg 16.3.159)
 function nyBrist(s: State, k: StationSlag, d: StationDef, utanEgen = false) {
   if (d.brist) return d.brist(s, k, utanEgen);
   const har = stationerOf(s).filter(t => t.k === k && isKlar(t)).length;
-  if (!har) return koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1;
+  if (!har) return d.saknas ? d.saknas(s, k, utanEgen) : koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1;
   return d.gor.length ? koBrist(s, k, har) : 0;
 }
 // bristerna som mäts här, en per sort som har en egen mätning (steg 16.3.157)

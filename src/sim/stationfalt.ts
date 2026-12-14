@@ -1,5 +1,6 @@
 // Stationernas fält som sätts från filen som äger regeln: brist (steg 16.3.157), byns brist i förrådsmålen, som nyBrist i
-// forradsmal.ts frågar, och plats (steg 16.3.158), var stationen ställs, som stationSite i stationer.ts frågar. Den här filen
+// forradsmal.ts frågar, och plats (steg 16.3.158), var stationen ställs, som stationSite i stationer.ts frågar. Här står också
+// kön för handlingarna vars arbete inte är ett projekt (KO, steg 16.3.159). Den här filen
 // importerar inget, så att en fil som läses före stationer.ts kan sätta fälten: de väntar här tills raderna finns (stationRader,
 // som stationer.ts anropar när STATIONER är byggt).
 import type { Person, State } from './typer';
@@ -24,3 +25,9 @@ export function satBrist(r: Partial<Record<StationSlag, Brist>>) { satAlla((bris
 export function satPlats(r: Partial<Record<StationSlag, PlatsRegel>>) { satAlla((plats: PlatsRegel) => ({ plats }), r); }
 // raderna i STATIONER, när de finns: det som väntar sätts nu
 export function stationRader(r: Rader) { rader = r; for (const [k, f] of vantar.splice(0)) sat(r, k, f); }
+// kön för en handling vars arbete inte är ett projekt (steg 16.3.159): arbetet som väntar, i minuter, efter det som byn saknar
+// och som görs med handlingen, satt från filen som äger arbetet (kolningen i brann.ts, rökningen och bakningen i matlagning.ts,
+// bryggningen i brygg.ts). Kön vid en station (koKrok.vid i projekt.ts) räknar raderna för handlingarna som görs där
+export type Ko = (s: State) => number;
+export const KO: Record<string, Ko> = {};
+export function satKo(r: Record<string, Ko>) { for (const [a, f] of Object.entries(r)) { if (KO[a]) throw new Error(`kön: handlingen ${a} har redan en rad`); KO[a] = f; } }
