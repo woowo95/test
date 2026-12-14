@@ -18,8 +18,8 @@ import { stor, tal } from './ord';
 // (varje slag i steg.ts) låter sjukdomen och motståndet växa: vinner sjukdomen dör hen av den (dödsorsaken heter som
 // raden, liv.ts), annars blir hen frisk. Följderna (steg 9.5.4): `foljd(p, now, feber|hosta|diarre)`: febern sänker
 // medvetandet (halsa.ts), hostan orken (`sjukOrkar`) och diarrén ökar törsten (torst.ts); den sjuke vilar hellre
-// (`vilaHellre`) och lägger sig med feber (`ligger`, val.ts); notiserna sjuk och smitta; kopporna lämnar ärr och ibland
-// ett förlorat öga. Smittan utifrån (steg 9.5.5): `barSmitta` ger handlaren (`h.smitta`, `smittaUtifranTimme`) eller
+// (`vilaHellre`) och lägger sig med feber (`ligger`, val.ts); notiserna sjuk och smitta; radens `efter` (`sjukEfter`) är det
+// den lämnar: kopporna ärr och ibland ett öga. Smittan utifrån (steg 9.5.5): `barSmitta` ger handlaren (`h.smitta`, `smittaUtifranTimme`) eller
 // främlingen (liv.ts) mässlingen eller kopporna ibland; kunskapen Smittan (KUNSKAPER, kunskap.ts) lärs när flera i samma
 // hus blir sjuka, och den som kan den smittas mindre; den sjuke sover då i ett tomt hus (`sjukBadd` i byggnader.ts);
 // krönikan skriver om epidemin (`s.epidemi`). Scenarierna sjukdom, smitta, sjukfoljd och epidemi.
@@ -45,6 +45,8 @@ import { kronikaBer } from './berattelser';
 
 export type SjukOrsak = 'vatten' | 'skamd' | 'ratt' | 'svamp' | 'kyla' | 'smitta' | 'rus';
 export interface SjukStadium { fran: number; text: string; fras: string } // från hur långt sjukdomen kommit (0–1): det kortet säger, och fras = symtomen som en verbfras för notiserna (steg 16.1.25)
+/** det en sjukdom lämnar hos den som blir frisk (steg 9.5.4 och 16.3.110): ärren, och med chansen andel en av delarna som går förlorad */
+export interface SjukEfter { arr?: { d: import('./halsa').Kroppsdel; n: number }[]; forlorar?: { delar: import('./halsa').Kroppsdel[]; andel: number } }
 export interface SjukDef {
   bf: string; // namnet i bestämd form, för berättelserna ("magsjukan", steg 15.1.117)
   namn: string; orsak: SjukOrsak[]; utifran?: true; // utifran = uppstår aldrig i byn, kommer med handlare och främlingar (9.5.5)
@@ -56,6 +58,7 @@ export interface SjukDef {
   foljd: { feber?: number; hosta?: number; diarre?: number }; // följderna (9.5.4): feber sänker medvetandet, hosta orken, diarré ökar törsten
   vard: string[]; // det som hjälper (vården, 9.5.29 och 9.5.33)
   immun?: true;
+  efter?: SjukEfter; // det sjukdomen lämnar hos den som överlever den (steg 16.3.110): kopporna ärr i ansiktet och ibland ett förlorat öga
   arbete: number; // så mycket orkar den sjuke i arbetet
   resa?: string; // dagbokens text när en resenär får sjukdomen på vägen ('förkyld i kylan'); bara rader med resa kan drabba ett sällskap på resa (resa.ts, steg 16.3.166)
   gift?: true; // ett gift i kroppen (svampförgiftningen): den förgiftade får giftets tid i p.poisonUntil (forgiftad i syner.ts, steg 16.3.166)
@@ -100,6 +103,7 @@ const DEF = {
   koppor: {
     namn: 'Kopporna', bf: 'kopporna', orsak: ['smitta'], utifran: true, smitta: 0.2, inkubation: [0.5, 1], langd: [6, 8],
     dod: { barn: 0.33, vuxen: 0.33, gammal: 0.33 }, foljd: { feber: 1 }, vard: ['vila', 'vatten'], immun: true, arbete: 0.1,
+    efter: { arr: [{ d: 'huvud', n: 3 }], forlorar: { delar: ['ogaV', 'ogaH'], andel: 0.1 } }, // ärr i ansiktet, och var tionde förlorar ett öga
     stadier: [{ fran: 0, text: 'Kopporna, hög feber', fras: 'har hög feber' }, { fran: 0.3, text: 'Kopporna, utslag över hela kroppen', fras: 'har utslag över hela kroppen' }, { fran: 0.7, text: 'Kopporna, blåsor som torkar', fras: 'har blåsor som torkar' }],
   },
 } satisfies Record<string, SjukDef>;
@@ -128,7 +132,6 @@ export const SJUK = balans('sjuk', {
   hosta: 0.3, diarre: 1,
   vilaFran: 0.3, // från så här långt kommen sjukdom vilar den sjuke hellre (vilaHellre), och lägger sig med feber
   ligga: 0.6, // ... och utan feber när sjukdomen kommit så här långt
-  kopparOga: 0.1, // så stor del av dem som överlever kopporna förlorar ett öga
   // smittan utifrån (steg 9.5.5): risken att en handlare eller främling bär mässlingen eller kopporna, och hur stor del av dem
   // som är mässlingen
   utifran: 0.03, massling: 0.7,
@@ -154,6 +157,16 @@ function farlighet(d: SjukDef, p: Person, now: number) {
   // längre (steg 15.1.196 och 16.3.109)
   const vanligt = (1 + (SJUK.vila - 1) / 3) * alderMot(a);
   return vanligt * (dod <= 0 ? 1 - SJUK.spann - 0.15 : 1 / (1 + SJUK.spann - 2 * SJUK.spann * clamp(dod, 0, 1)));
+}
+
+// det en sjukdom lämnar hos den som överlevt den (radens fält efter, steg 16.3.110): ärren, och med chansen andel en av delarna
+export function sjukEfter(s: State, p: Person, e: SjukEfter): void {
+  for (const a of e.arr ?? []) (p.arr ??= []).push({ ...a });
+  const f = e.forlorar;
+  if (f && f.delar.length && rnd(s, 'halsa', p) < f.andel) {
+    const o = f.delar[Math.min(f.delar.length - 1, Math.floor(rnd(s, 'halsa', p) * f.delar.length))];
+    if (!p.saknas?.includes(o)) (p.saknas ??= []).push(o);
+  }
 }
 
 // p insjuknar i k (ingen blir sjuk i två saker samtidigt; den som är immun blir inte sjuk). why = orsaken i texten ("av
@@ -294,11 +307,7 @@ export function sjukSteg(s: State, p: Person, dtSec: number, sover: boolean, arb
     if (d.immun) (p.immun ??= {})[j.k] = 1;
     count(s, 'frisk_' + j.k); p.sjuk = undefined; tanke(p, 'friskIgen', s.now); botad(s, p); // (steg 12.1.131, 12.1.134)
     if (j.grad >= RYKTE.seglivSjuk) handelse(s, p, 'overlevde', undefined, d.bf); // nästan dräpt av sjukdomen: seglivad (steg 15.3.16)
-    // kopporna lämnar ärr i ansiktet, och var tionde förlorar ett öga (steg 9.5.4)
-    if (j.k === 'koppor') {
-      (p.arr ??= []).push({ d: 'huvud', n: 3 });
-      if (rnd(s, 'halsa', p) < SJUK.kopparOga) { const o = rnd(s, 'halsa', p) < 0.5 ? 'ogaV' : 'ogaH'; if (!p.saknas?.includes(o)) (p.saknas ??= []).push(o); }
-    }
+    if (d.efter) sjukEfter(s, p, d.efter); // det sjukdomen lämnar: kopporna ärr och ibland ett öga (steg 16.3.110)
     notis(s, 'sjuk', `${p.name} har blivit frisk från ${d.namn.toLowerCase()}.`, [p.id]);
     return undefined;
   }

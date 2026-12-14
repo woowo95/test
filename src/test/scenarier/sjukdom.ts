@@ -110,7 +110,7 @@ SCENARIER.smitta = {
 // kör byn h timmar, med fn efter varje timme
 
 SCENARIER.sjukfoljd = {
-  text: 'Steg 9.5.4: febern sänker medvetandet, hostan orken och diarrén ökar törsten; den sjuke vilar när tecknen är tydliga och lägger sig med hög feber; kortet säger stadiet, notiserna följer insjuknandet, när det blir sämre och när hen blir frisk, och kopporna lämnar ärr',
+  text: 'Steg 9.5.4: febern sänker medvetandet, hostan orken och diarrén ökar törsten; den sjuke vilar när tecknen är tydliga och lägger sig med hög feber; kortet säger stadiet, notiserna följer insjuknandet, när det blir sämre och när hen blir frisk, och kopporna lämnar ärr. Steg 16.3.110: det sjukdomen lämnar står i radens fält efter',
   kor: () => {
     const { insjukna, sjukSteg, medvetande, torstDelar, sjukOrkar, ligger } = SIM;
     const s = createState(3, START), [p] = living(s).filter(q => SIM.ageOf(q, s.now) >= 20);
@@ -130,12 +130,29 @@ SCENARIER.sjukfoljd = {
     insjukna(s, q, 'koppor'); s.now = q.sjuk!.tecken + 1; sjukSteg(s, q, 1, false, false); q.sjuk!.mot = 0.999; q.sjuk!.grad = 0;
     sjukSteg(s, q, 3600, true, false);
     const arr = !q.sjuk && !!q.arr?.some(a => a.d === 'huvud') && !!q.immun?.koppor;
+    // följderna står på raden (steg 16.3.110): en annan rad med fältet efter lämnar sina ärr och sin förlorade del, och kopporna
+    // med chansen 1 tar ett öga; utan fältet lämnar sjukdomen inget
+    const { SJUKDOMAR } = SIM, frisk = (x: Person, k: 'massling' | 'koppor') => { x.immun = undefined; insjukna(s, x, k); s.now = x.sjuk!.tecken + 1; sjukSteg(s, x, 1, false, false); x.sjuk!.mot = 0.999; x.sjuk!.grad = 0; sjukSteg(s, x, 3600, true, false); };
+    const u = p, v = p, w = q; // samma två vuxna som ovan: p har inga ärr, q har koppornas
+    const mEfter = SJUKDOMAR.massling.efter, kEfter = SJUKDOMAR.koppor.efter!;
+    let utan = false, annan = false, oga = false;
+    try {
+      const u0 = u.arr?.length ?? 0; frisk(u, 'massling'); utan = (u.arr?.length ?? 0) === u0 && !u.saknas?.length;
+      SJUKDOMAR.massling.efter = { arr: [{ d: 'armV', n: 2 }], forlorar: { delar: ['handV'], andel: 1 } };
+      frisk(v, 'massling'); annan = !!v.arr?.some(a => a.d === 'armV') && !!v.saknas?.includes('handV') && !v.arr?.some(a => a.d === 'huvud');
+      SJUKDOMAR.koppor.efter = { ...kEfter, forlorar: { ...kEfter.forlorar!, andel: 1 } };
+      w.saknas?.splice(0); const w0 = w.arr?.length ?? 0;
+      frisk(w, 'koppor'); oga = !!w.saknas?.some(d => kEfter.forlorar!.delar.includes(d)) && (w.arr?.length ?? 0) > w0 && !!w.arr?.some(a => a.d === 'huvud');
+    } finally { SJUKDOMAR.massling.efter = mEfter; SJUKDOMAR.koppor.efter = kEfter; }
     return [
       [`febern sänker medvetandet (${med0.toFixed(2)} → ${med1.toFixed(2)}) och hostan orken (${ork0.toFixed(2)} → ${ork1.toFixed(2)})`, med1 < med0 - 0.05 && ork1 < ork0],
       ['med hög feber lägger hen sig', lagg],
       [`diarrén ökar törsten (${torst0.toFixed(3)} → ${torst1.toFixed(3)} i timmen)`, torst1 > torst0 * 1.2],
       [`notiserna följer sjukdomen (${notiser})`, notiser >= 2],
       ['den som överlevt kopporna har ärr och är immun', arr],
+      ['mässlingen utan fältet efter lämnar inga ärr', utan],
+      ['en rad med fältet efter lämnar sina ärr och sin förlorade del (påhittad på mässlingen)', annan],
+      ['kopporna med chansen 1 tar ett öga och lämnar ärr i ansiktet', oga],
     ];
   },
 };
