@@ -37,7 +37,7 @@ import { BUDGET, budgetAndel, budgetNu } from './budget';
 import { FALLOR, fallPlats, fallorAv, mjardarVill } from './fisk';
 import { KO } from './stationfalt';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
-import { RECEPT } from './recept';
+import { RECEPT, ettAv, type Eller } from './recept';
 import { forsokSaknar, knows } from './teknik';
 import { foodDays } from './ekonomi';
 import { STATION, fartVid, redskapVidAct, kanGoras, stationSomFattas, stationDef, flyttBrist, flyttJobb, flyttStorst, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
@@ -113,8 +113,8 @@ export const PROJEKT_TAL = balans('projekt', {
 });
 // vikten för projektet k i PROJEKT_TAL, eller annars om det inte har en egen rad
 const viktAv = (k: string, annars: number) => (PROJEKT_TAL as Record<string, number>)[k] ?? annars;
-// det ett recept kostar: materialets värde och arbetstiden (varde.ts)
-export const receptKostnad = (d: { av: Record<string, number>; min: number }) => varuVarde(d.av, d.min / 60 * ARBETE);
+// det ett recept kostar: materialets värde och arbetstiden (varde.ts). Ett av eller räknas med det första, som värdet (ettAv, steg 16.3.163)
+export const receptKostnad = (d: { av?: Record<string, number>; eller?: Eller; min: number }) => varuVarde(ettAv(d), d.min / 60 * ARBETE);
 
 // projektet k som uppgift, om p kan göra det nu (steg 6.2.17): ett redskap görs bara så, i arbetet som behöver det
 // (withTools i val.ts), på Förbättra eller som pyssel på fritiden. undefined annars

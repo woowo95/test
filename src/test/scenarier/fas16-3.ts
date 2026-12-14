@@ -2710,12 +2710,15 @@ SCENARIER.remsor = {
     let skar = 0, skinnNar = 0;
     const tid = korTills(l, () => SIM.amountOf(l, 'remsa') >= 2, 3 * SIM.DAY / 1000, () => { for (const p of living(l)) if (p.task?.act === 'skara_remsor') { skar++; skinnNar = Math.max(skinnNar, SIM.amountOf(l, 'skinn')); } });
     const remsor = SIM.amountOf(l, 'remsa'), lin = SIM.amountOf(l, 'lintyg');
+    // kostnaden i valet av projekt läser eller som värdet: ett skinn och arbetet, som när receptet var av skinn
+    const kostnad = proj.kostnad(l), fore = SIM.receptKostnad({ av: { skinn: 1 }, min: SIM.RECEPT.remsa.min });
     return [
       [`ingen kan kniven, alla har kommit 0,3 på väg: remsans mål ${pa} (förrådet vill ha ${bPa}; ${nKan} kan kniven)`, pa === 0 && bPa === 0 && nKan === 0],
       [`när en kan kniven vill byn ha en remsa per invånare: ${kan} av ${folk.length} (förrådet vill ha ${bKan})`, kan === folk.length && bKan >= folk.length],
       [`remsorna har ett recept och en handling (${handlingar.join(', ')}): av ett skinn eller ett lintyg (${JSON.stringify(SIM.RECEPT.remsa.eller)})`, handlingar.length === 1 && !('remsa_lin' in SIM.RECEPT)],
       [`utan skinn och med lintyg skärs remsorna av lintyget (${JSON.stringify(avLin)}); med 9 skinn och 6 lintyg av skinnet (${JSON.stringify(avSkinn)})`, avLin?.lintyg === 1 && !avLin.skinn && avSkinn?.skinn === 1 && !avSkinn.lintyg],
       [`byn utan skinn skär remsor av lintyget när den går: ${remsor} remsor efter ${(tid / 3600).toFixed(1)} timmar, lintyget ${6} -> ${lin}, skinn när de skar ${skinnNar}`, skar > 0 && remsor >= 2 && lin < 6 && skinnNar === 0],
+      [`projektets kostnad är ett skinn och arbetet, som förut: ${kostnad.toFixed(3)} (ett skinn och ${SIM.RECEPT.remsa.min} minuter ${fore.toFixed(3)})`, Math.abs(kostnad - fore) < 1e-9 && fore > SIM.PROJEKT_TAL.minKostnad],
     ];
   },
 };
