@@ -13,7 +13,7 @@ import { hotNu } from './forradsmal';
 import { PAB, pabudGanger } from './styre';
 import { hirdKrok } from './byggnader';
 import { harStation, hirdHot, isKlar, stationById, stationDef, stationerOf, vidStation, type Station } from './stationer';
-import { satBrist } from './stationbrist';
+import { satBrist } from './stationfalt';
 import { roomAt } from './byggnad';
 import { coldOf, temperature, vaderNu } from './vader';
 import { bynsMitt } from './omrade';

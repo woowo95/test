@@ -27,7 +27,7 @@ import { drickAlkohol } from './rus';
 import { foretagOf, type Foretag, foretagare, foretagRum, FORETAG, oppna, startPoang, troAvAgare, VERKSAMHETER } from './foretag';
 import { receptKostnad } from './projekt';
 import { foretagBord, STATIONER, isKlar, ledigPlats, stationerOf, stationRum, storlekAv, type Station, vidStation } from './stationer';
-import { satBrist } from './stationbrist';
+import { satBrist } from './stationfalt';
 import { tanke } from './tankar';
 import { kvOf, kvVarde } from './kvalitet';
 

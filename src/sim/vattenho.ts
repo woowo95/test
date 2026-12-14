@@ -7,7 +7,7 @@ import { balans } from './balans';
 import { Ting, tingOf } from './agande';
 import { getMap } from './karta';
 import { Station, isKlar, ledig, stationerOf } from './stationer';
-import { satBrist } from './stationbrist';
+import { satBrist, satPlats } from './stationfalt';
 import { Hage, betesdjurOf, hageHel, hageKrok, hagarOf } from './hage';
 import { inneIHage } from './hagruta';
 import { TAM, tamdjurOf, tamEg, tamVarde } from './tamdjur';
@@ -57,6 +57,7 @@ export function hoBrist(s: State) {
   return behov.length ? behov.filter(h => !hoI(s, h)).length / behov.length : 0;
 }
 satBrist({ vattenho: hoBrist }); // en ho i hagen som inte når vattnet (steg 10.10.30, 16.3.157)
+satPlats({ vattenho: s => siteHo(s) }); // i en hage som saknar en (siteHo, steg 16.3.158)
 // platsen för hon: en ledig ruta i en hage som saknar en, så nära byns mitt som möjligt (kort väg för den som fyller den)
 export function siteHo(s: State) {
   const m = bynsMitt(s);

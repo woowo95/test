@@ -12,7 +12,7 @@ import { balans } from './balans';
 import { clamp } from './slump';
 import { ALDER, EGENSKAP, ageOf, alive, byId, count, familjOf, forstaGang, living, log, stat } from './folk';
 import { gridOf, housesOf, husById, type Hus, type Rum } from './byggnad';
-import { type Akut, foretagKrok, husKostnad } from './byggnader';
+import { type Akut, foretagKrok, husKostnad, utanBadd } from './byggnader';
 import { BYN, kyrkaId } from './egendom';
 import { kronika } from './historik';
 import { ledareOf } from './styre';
@@ -27,7 +27,8 @@ import { MALTIDSNIVA } from './ratter';
 import { DRYCKER, dryckAv, vatskaAv, type VatskaId } from './vatskor';
 import { DAGSVERK, egetVarde, formaga } from './dagsarbete';
 import { rumTaggar } from './rum';
-import { foretagBord, isKlar, stationerOf, stationRum, storlek } from './stationer';
+import { foretagBord, iRummet, isKlar, stationerOf, stationRum, storlek } from './stationer';
+import { satPlats } from './stationfalt';
 import { RECEPT } from './recept';
 import { saljKrok } from './forradsmal';
 import { fardighetFor, gorKostnad, kanSkaffaVaror, varuOrd } from './foretagsvaror';
@@ -278,6 +279,15 @@ export const foretagRum = (s: State, f: Foretag): Rum[] => f.hus === undefined |
 // så många kunder väntas samtidigt, och så många platser vid bord vill företaget ha
 export const vantadeKunder = (s: State, f: Foretag) => f.verk.reduce((n, v) => n + Math.max(f.salt?.[v] ?? 0, living(s).length * FORETAG.andel), 0);
 foretagBord.rum = s => foretagOf(s).flatMap(f => f.verk.some(v => rumAv(v).includes('matsal')) ? foretagRum(s, f).slice(0, 1).map(r => ({ r, folk: Math.max(2, Math.min(FORETAG.bordKunder, Math.round(vantadeKunder(s, f) * FORETAG.samtidigt * 2))) })) : []);
+// företagens stationer (steg 16.3.158): disken (kassa.ts) och varubordet (affar.ts) står bara i rummet hos ett företag som saknar
+// en (finns inget sådant rum med plats står de ingenstans), och nattlogiets bädd (verksamheter.ts) står i logiets rum när alla
+// bybor har en bädd, annars där byns bäddar står och sedan i logiet
+const logiBadd = (s: State, k: string) => iRummet(s, k, foretagBord.baddRum(s));
+satPlats({
+  disk: (s, k) => iRummet(s, k, foretagBord.diskRum(s)),
+  varubord: (s, k) => iRummet(s, k, foretagBord.varuRum(s)),
+  halmbadd: (s, k, _p, allman) => (utanBadd(s) ? undefined : logiBadd(s, k)) ?? allman() ?? logiBadd(s, k),
+});
 const rumAv = (v: string): readonly string[] => (r => r === undefined ? [] : typeof r === 'string' ? [r] : r)(VERKSAMHETER[v]?.rum);
 // verksamheterna som är öppna: rummet har sin rumstyp
 export function oppna(s: State, f: Foretag): string[] {

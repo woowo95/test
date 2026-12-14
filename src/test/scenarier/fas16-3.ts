@@ -4442,3 +4442,63 @@ SCENARIER.bristrad = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.158: var en station ställs kommer ur fältet plats på dess rad i STATIONER, satt från filen som äger regeln och med den
+// allmänna platsen som argument. Varje station med en egen regel har fältet (också vattenhon, som sätts från en fil som läses före
+// stationer.ts, och som ger samma plats som siteHo), och en station som följer den allmänna regeln har det inte. En ny möbel
+// (skrinet, en kopia av klyvplatsen) utan fältet ställs på den allmänna platsen; med fältet satt med satPlats, utan någon ändring i
+// stationer.ts, påbörjas den där fältet säger: tre rutor från den allmänna platsen (regeln får den som argument), vid fötterna på den
+// som bygger (regeln får byggaren), eller ingenstans när regeln inte ger någon plats
+SCENARIER.platsrad = {
+  text: 'Steg 16.3.158: var en station ställs kommer ur fältet plats på dess rad i STATIONER, satt från filen som äger regeln och med den allmänna platsen som argument, i stället för flaggor och namn i sokSite. Varje station med en egen regel har fältet, vattenhons ger samma plats som siteHo; en ny möbel utan fältet ställs på den allmänna platsen, och med fältet satt (satPlats, ingen ändring i stationer.ts) påbörjas den där fältet säger',
+  kor: () => {
+    const ST = SIM.STATIONER as Record<string, SIM.StationDef>;
+    const s = testBy(5), p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const egna = ['vattenho', 'disk', 'varubord', 'halmbadd', 'sang', 'vagga', 'fyrfat', 'kubbe', 'hogsate', 'bank', 'scen', 'vapenstall', 'rustningsstall', 'bord', 'bord2', 'bord3', 'kista', 'hylla', 'vagn', 'stall', 'bokhylla', 'brasa', 'grill', 'altare', 'gudabild', 'trosbank', 'krubba', 'matta_liten_lin', 'matta_rund_ylle'];
+    const allmanna = ['flatarbank', 'harden', 'slaktbank', 'klyvplats', 'kolmila'];
+    const utan = egna.filter(k => !ST[k]?.plats), med = allmanna.filter(k => ST[k]?.plats);
+    const j = (v: unknown) => JSON.stringify(v ?? null);
+    const { plats: _p, ...klyv } = ST.klyvplats;
+    // p påbörjar skrinet (stationBorja: platsen ligger fast när hämtningen av materialet börjar); var det står
+    const borja = () => {
+      const tk = { act: 'station', tool: 'skrin', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, dark: false, why: '' } as SIM.Task;
+      SIM.stationBorja(s, p, tk);
+      const t = SIM.stationerOf(s).find(q => q.k === 'skrin');
+      if (t) s.stationer = SIM.stationerOf(s).filter(q => q !== t);
+      return t && { x: t.x, y: t.y };
+    };
+    const regel = (f: SIM.PlatsRegel) => SIM.satPlats({ skrin: f } as Partial<Record<SIM.StationSlag, SIM.PlatsRegel>>); // utan ändring i stationer.ts
+    let allman: { x: number; y: number } | undefined, utanFalt: { x: number; y: number } | undefined, flyttad: typeof allman, vidFot: typeof allman, ingen: typeof allman = { x: -1, y: -1 }, fot = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    try {
+      ST.skrin = { ...klyv, namn: 'Skrin', flera: true };
+      allman = SIM.stationSite(s, 'skrin', p); utanFalt = borja();
+      regel((_s, _k, _q, a) => { const q = a(); return q && { x: q.x + 3, y: q.y }; });
+      flyttad = borja();
+      regel((_s, _k, q) => q && { x: Math.floor(q.x), y: Math.floor(q.y) });
+      fot = { x: Math.floor(p.x), y: Math.floor(p.y) }; vidFot = borja();
+      regel(() => undefined);
+      ingen = borja();
+    } finally { delete ST.skrin; }
+    // en by med en hel hage utan ho som inte når vattnet (som medHage i fas15-15.ts), så att det finns en plats för hon
+    let hb: SIM.State | undefined;
+    for (let seed = 30; seed < 60 && !hb; seed++) {
+      const b = SIM.createState(seed, START); klockan(b, 8); const q = SIM.living(b).filter(r => SIM.ageOf(r, b.now) >= SIM.ALDER.vuxen)[0];
+      SIM.setAmount(b, 'levfar', 1); SIM.stepBoskap(b);
+      for (const r of SIM.living(b)) (r.tek ??= {}).staket = 1;
+      SIM.setAmount(b, 'grenar', 400); SIM.setAmount(b, 'rep', 4);
+      const mat = SIM.hageUppgift(b, q); if (mat?.ref === -1) SIM.hageKlar(b, q, -1);
+      for (let v = SIM.hageVal(b, q), n = 0; v && n < 200; v = SIM.hageVal(b, q), n++) SIM.hageKlar(b, q, v.i);
+      const h = SIM.hagarOf(b)[0];
+      if (h && SIM.hageHel(b, h) && !SIM.hageVidVatten(b, h) && SIM.siteHo(b)) hb = b;
+    }
+    const ho = hb && j(ST.vattenho.plats?.(hb, 'vattenho', undefined, () => undefined)), hoNu = hb && j(SIM.siteHo(hb)), hoSite = hb && j(SIM.stationSite(hb, 'vattenho'));
+    return [
+      [`varje station med en egen regel har fältet plats (${utan.length ? 'saknas: ' + utan.join(', ') : 'alla ' + egna.length}), de som följer den allmänna regeln har det inte (${med.length ? 'har: ' + med.join(', ') : allmanna.join(', ')})`, !utan.length && !med.length],
+      [`vattenhons fält, satt från vattenho.ts som läses före stationer.ts, ger samma plats som siteHo (${ho}, ${hoNu}, stationSite ${hoSite})`, !!hb && ho === hoNu && hoSite === hoNu],
+      [`skrinet utan fältet påbörjas på den allmänna platsen (${j(utanFalt)}, allmänt ${j(allman)})`, !!allman && j(utanFalt) === j({ x: allman.x, y: allman.y })],
+      [`med fältet satt, som får den allmänna platsen, påbörjas det tre rutor därifrån (${j(flyttad)})`, !!allman && j(flyttad) === j({ x: allman.x + 3, y: allman.y })],
+      [`med fältet satt, som får byggaren, påbörjas det vid hens fötter (${j(vidFot)}, ${j(fot)})`, j(vidFot) === j(fot)],
+      [`ger fältet ingen plats påbörjas inget (${j(ingen)})`, ingen === undefined],
+    ] as [string, boolean][];
+  },
+};

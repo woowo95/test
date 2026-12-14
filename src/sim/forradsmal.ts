@@ -58,7 +58,7 @@ import { TORST } from './torst';
 import { harMyr } from './myr';
 import { sportFor } from './sport';
 import { foretagBord, STATION, STATIONER, StationDef, StationSlag, harStation, isKlar, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
-import { satBrist } from './stationbrist';
+import { satBrist } from './stationfalt';
 import { nTools, tingOf } from './agande';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';

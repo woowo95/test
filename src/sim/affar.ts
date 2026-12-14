@@ -12,7 +12,7 @@ import { FORETAG, foretagare, foretagOf, foretagRum, type Foretag } from './fore
 import { arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
 import { betjanar, diskarAv, prisAv, saljPart } from './kassa';
 import { foretagBord, isKlar, type Station, stationDef, stationerOf, stationRum } from './stationer';
-import { satBrist } from './stationbrist';
+import { satBrist } from './stationfalt';
 import { grundvarde } from './varde';
 import { arPengar, isTool, viktOf } from './saker';
 import { ryms } from './utrustning';

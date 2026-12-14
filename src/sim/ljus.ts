@@ -299,7 +299,7 @@ function kubbTimme(s: State, h: number) {
 }
 // platsen där en kubbe behövs mest: där folk stått utan sittplats vid elden flest timmar (rutan och de fyra intill som inte
 // redan är sittplatser), minst KUBBE.trosk, på en ledig ruta ute vid en brinnande lägereld. undefined = ingen.
-// Stationernas plats frågar den genom moblerKrok.vidEld (satt i mobler.ts, som läses efter stationer.ts)
+// Kubbens rad i STATIONER har den som sin plats (fältet plats, satt i mobler.ts, steg 16.3.158)
 export function kubbStalle(s: State): { x: number; y: number; rot?: 1 } | undefined {
   const m = s.staPlats;
   if (!m) return undefined;

@@ -146,7 +146,7 @@ export { START } from './sim/varld'; // START i paborjat.ts (det som händer nä
 export { START as START_ARBETE } from './sim/paborjat';
 export * from './sim/hamtning';
 export * from './sim/stationer';
-export * from './sim/stationbrist';
+export * from './sim/stationfalt';
 export * from './sim/recept';
 export * from './sim/smuts';
 export * from './sim/blod';

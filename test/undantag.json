@@ -1,5 +1,5 @@
 {
-  "summa": 1031,
+  "summa": 1027,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -651,8 +651,7 @@
       "skold": 2,
       "docka": 1,
       "rustningsstall": 1,
-      "scen": 5,
-      "halmbadd": 2,
+      "scen": 3,
       "naringshus": 6,
       "oppning": 4,
       "hylla": 2,

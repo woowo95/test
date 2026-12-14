@@ -41,8 +41,8 @@ import { tileOf } from './mark';
 import { ACTS } from './handlingar';
 import { HOUR, Person, State } from './typer';
 import { TRANGSEL, sittTrangsel } from './trangsel';
-import { SATEN, STATION, STATIONER, kanTek, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
-import { satBrist } from './stationbrist';
+import { SATEN, STATION, STATIONER, iRummet, kanTek, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
+import { satBrist, satPlats } from './stationfalt';
 
 // de enklare möblerna som möbeln k kan ersätta: färdiga, med en ägare vars familj har något över, p:s familj först, sedan det
 // största överskottet
@@ -80,7 +80,7 @@ export function bredvidKaresta(s: State, p: Person) {
   if (!a || !b || a === b || !stationDef(a.k)?.vila || !stationDef(b.k)?.vila || !intill(a, b)) return;
   tanke(p, 'bredvidKaresta', s.now, { v: STATION.bredvidGlad, tid: STATION.bredvidTim * HOUR });
 }
-moblerKrok.site = siteErsatt; moblerKrok.ersatt = ersatt;
+moblerKrok.ersatt = ersatt;
 import { finareKrok } from './forradsmal';
 
 // ---------- pallen och stolen (steg 12.4.4) ----------
@@ -163,7 +163,6 @@ export function sattaKlar(s: State, p: Person, tk: Task) {
   if (forstaGang(s, 'sateForsta_' + f.k)) log(s, `${p.name} ställde ${f.k === 'stol' ? 'en stol' : 'en pall'} vid bordet, där det förut stod en ${gammal === 'pall' ? 'pall' : 'stubbe'}.`, 'world', [p.id]);
 }
 finareKrok.sate = sateMal;
-moblerKrok.vidEld = kubbStalle; // kubbens plats vid elden (steg 16.1.139, ljus.ts)
 moblerKrok.vilPlats = vilPlats; moblerKrok.sittGlad = sittGlad; moblerKrok.sattaPlats = sattaPlats;
 
 // ---------- vaggan (steg 12.4.5) ----------
@@ -183,7 +182,6 @@ function vaggaRummen(s: State) {
   return ut;
 }
 export const vaggaRum = (s: State) => vaggaRummen(s)[0];
-moblerKrok.vaggaRum = vaggaRum;
 
 // ---------- utedasset (steg 12.4.9) ----------
 // Utedasset är en latrin med väggar och tak (raden utedass i STATIONER): det töms till komposten och står kvar (rester.ts), smutsar
@@ -287,10 +285,13 @@ export function fyrfatKol(s: State) {
   for (const q of living(s)) { const i = sovPlats(s, q); const r = i !== undefined ? roomAt(s, i % W, Math.floor(i / W)) : undefined; if (r) sover.add(r); }
   return fyrfaten(s).find(t => isKlar(t) && (t.eld?.ved ?? 0) < 1 && sover.has(roomAt(s, t.x, t.y)!));
 }
-moblerKrok.fyrfatRum = s => fyrfatRum(s); moblerKrok.fyrfatKol = fyrfatKol;
+moblerKrok.fyrfatKol = fyrfatKol;
 // möblernas brist i förrådsmålen (steg 16.3.157): sängen i stället för halmbädden (12.4.3), en vagga i varje rum där ett spädbarn
 // sover (12.4.5), utedasset i stället för latrinen (12.4.9) och fyrfatet i ett rum utan eld (12.4.11)
 satBrist({ sang: finareBrist, vagga: s => vaggaRummen(s).length ? 1 : 0, utedass: utedassBrist, fyrfat: s => fyrfatRum(s) ? 1 : 0 });
+// möblernas plats (steg 16.3.158): sängen där den enklare bädden står, vaggan i rummet där ett spädbarn sover utan vagga, fyrfatet i
+// ett rum utan eld och kubben i ringen runt lägerelden (kubbStalle i ljus.ts)
+satPlats({ sang: (s, k, p) => siteErsatt(s, k, p), vagga: (s, k) => iRummet(s, k, vaggaRum(s)), fyrfat: (s, k) => iRummet(s, k, fyrfatRum(s)), kubbe: s => kubbStalle(s) });
 
 // ---------- ylle och väta (steg 12.4.13, Fler kläder: Ylle och väta) ----------
 // den som är blöt fryser som om det vore kallare (vaderGrader i vader.ts); under ett ytterplagg av ylle (kappan eller manteln)

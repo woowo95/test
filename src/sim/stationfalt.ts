@@ -1,0 +1,26 @@
+// Stationernas fält som sätts från filen som äger regeln: brist (steg 16.3.157), byns brist i förrådsmålen, som nyBrist i
+// forradsmal.ts frågar, och plats (steg 16.3.158), var stationen ställs, som stationSite i stationer.ts frågar. Den här filen
+// importerar inget, så att en fil som läses före stationer.ts kan sätta fälten: de väntar här tills raderna finns (stationRader,
+// som stationer.ts anropar när STATIONER är byggt).
+import type { Person, State } from './typer';
+import type { StationSlag } from './stationer';
+
+// byns brist på en station av sorten k, 0 till 1: utanEgen = bara byns, utan dem som vill ha en egen (byBrist i forradsmal.ts).
+// Samma funktion kan stå på flera rader, eftersom den får sorten
+export type Brist = (s: State, k: string, utanEgen?: boolean) => number;
+// platsen för en station av sorten k som p bygger (p saknas: byns). allman ger den allmänna platsen (inne i ett av byns hus om raden
+// står inne, i utkanten om den har utkant, annars ute nära byn), som raden kan falla tillbaka på. Utan plats finns ingen
+export type StationPlats = { x: number; y: number; rot?: 1; inne?: 1 } | undefined;
+export type PlatsRegel = (s: State, k: string, p: Person | undefined, allman: () => StationPlats) => StationPlats;
+interface Falt { brist?: Brist; plats?: PlatsRegel }
+type Rader = Record<string, Falt>;
+let rader: Rader | undefined;
+const vantar: [string, Falt][] = [];
+const sat = (r: Rader, k: string, f: Falt) => { if (!r[k]) throw new Error(`stationsfält: ingen station ${k}`); Object.assign(r[k], f); };
+const satAlla = (f: (v: never) => Falt, r: Partial<Record<StationSlag, unknown>>) => { for (const [k, v] of Object.entries(r)) { const x = f(v as never); if (rader) sat(rader, k, x); else vantar.push([k, x]); } };
+// sätter fältet brist på raderna, från filen som äger mätningen
+export function satBrist(r: Partial<Record<StationSlag, Brist>>) { satAlla((brist: Brist) => ({ brist }), r); }
+// sätter fältet plats på raderna, från filen som äger regeln för var stationen står (steg 16.3.158)
+export function satPlats(r: Partial<Record<StationSlag, PlatsRegel>>) { satAlla((plats: PlatsRegel) => ({ plats }), r); }
+// raderna i STATIONER, när de finns: det som väntar sätts nu
+export function stationRader(r: Rader) { rader = r; for (const [k, f] of vantar.splice(0)) sat(r, k, f); }
