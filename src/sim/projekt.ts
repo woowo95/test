@@ -4,15 +4,15 @@ import { bestamd, han } from './ord';
 import { ELDARBETEN } from './eldarbeten';
 import { eldForst, narmasteEld, woodDays } from './eld';
 import { STATIONSELD, eldKan, eldLockar } from './stationseld';
-import { LERA, leraBrist, leraPlats } from './lera';
+import { LERA, leraBrist, leraPlats, leraTur } from './lera';
 import { BYGGSTEN, bergPlats } from './byggsten';
-import { Act, Person, State } from './typer';
+import { Act, HOUR, Person, State } from './typer';
 import { kunnaFart } from './kunna';
 import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { amountOf, capacity } from './lager';
-import { foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv } from './forradsmal';
+import { foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, viktOf } from './saker';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
 import { coldOf, temperature } from './vader';
@@ -20,7 +20,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, REP_TIMME, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -40,7 +40,7 @@ import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT } from './recept';
 import { forsokSaknar, knows } from './teknik';
 import { foodDays } from './ekonomi';
-import { STATION, redskapVidAct, kanGoras, stationSomFattas, stationDef, flyttBrist, flyttJobb, flyttStorst, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
+import { STATION, fartVid, redskapVidAct, kanGoras, stationSomFattas, stationDef, flyttBrist, flyttJobb, flyttStorst, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
 import { bedTile, soverIBadd } from './byggnader';
 import { LJUS, LJUSSORTER, UPPSATT, friFackla, friLjus, ljusPlatser, morkStalle, tommaLampor } from './ljus';
 import { ALDER, ageOf, enTill, living } from './folk';
@@ -147,7 +147,19 @@ export interface ProjektDef {
   // vintern). Projektet ärver det som vikt, gånger PROJEKT_TAL.spel, på samma väg som det ärver värde och brist av materialet
   spel?(s: State): number;
   vantar?(s: State): Record<string, number>; // det de påbörjade väntar på, vem som än bygger vidare (steg 16.3.92): projektets brist i projektSaknar, ingen buffert
-  paVag?(s: State, p?: Person): number; // den del av bristen (0 till 1) som de andra (inte p) som redan gör det fyller när de är klara (steg 12.1.53): räknas varje gång, inte en gång i timmen som bristen
+  // det projektet ger till ett material med en buffert (steg 16.3.160): materialet k, handlingarna som ger det, hur mycket var och en
+  // som gör det bär hem när hen är klar (en om per saknas) och det som ligger på väg utanför förrådet (ligger: de fällda stammarna,
+  // utom dem som tas). Det de andra redan är på väg att skaffa räknas bort från bristen (paVagDel), för alla sådana projekt lika
+  ger?: { k: Materialslag; acts: readonly Act[]; per?(s: State, q: Person): number; ligger?(s: State, tas: ReadonlySet<number>): number };
+}
+// den del av bristen (0 till 1) som de andra (inte p) som redan skaffar projektets material fyller när de är klara (steg 12.1.53,
+// 16.3.160): det de bär hem och det som ligger på väg, mot materialets buffert. Räknas varje gång, inte en gång i timmen som bristen
+export function paVagDel(s: State, d: ProjektDef, p?: Person) {
+  const g = d.ger, n = g ? materialBuffert(s, g.k) : 0;
+  if (!g || !(n > 0)) return 0;
+  let v = 0; const tas = new Set<number>();
+  for (const q of living(s)) if (q !== p && q.task && g.acts.includes(q.task.act)) { v += g.per ? g.per(s, q) : 1; if (q.task.ref !== undefined) tas.add(q.task.ref); }
+  return (v + (g.ligger?.(s, tas) ?? 0)) / n;
 }
 
 // så många näver byns projekt saknar (projektSaknar, en gång i timmen, steg 16.3.54). Nävern täljs tills förrådet har så många, och
@@ -281,6 +293,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     brist: s => { const v = villHaAv(s, 'rep'); return v > 0 ? clamp(1 - amountOf(s, 'rep') / v, 0, 1) : 0; }, // det projekten saknar (steg 13.8.4)
     kostnad: () => grundvarde('rep'),
     kan: (s, p) => wantsRope(s, p),
+    ger: { k: 'rep', acts: ['tvinna'], per: (s, q) => Math.max(0, (q.task!.until - s.now) / HOUR * REP_TIMME * fartVid(s, q, 'tvinna')) }, // det som hinner tvinnas (steg 16.3.160)
     ko: { act: 'tvinna', min: SAKER.rep!.skaffa!.min!, saknas: s => Math.max(0, Math.ceil(villHaAv(s, 'rep') - amountOf(s, 'rep') - 1e-9)) },
     uppgift: () => ({ act: 'tvinna', text: 'Tvinnar rep av hö.' }),
   },
@@ -304,12 +317,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     brist: s => { const n = materialBuffert(s, 'virke'); return n > 0 ? clamp(1 - amountOf(s, 'virke') / n, 0, 1) : 0; }, // bufferten i FORRADSMAL (steg 6.2.14)
     // det de som redan klyver bär hem (så mycket var och en orkar lyfta, minst ett), som en del av bufferten (steg 12.1.53), och virket
     // i de fällda stammarna som ligger i byn, lager på väg i förrådsmålet (steg 16.3.136); stammarna de andra redan klyver räknas en gång
-    paVag: (s, p) => {
-      const n = materialBuffert(s, 'virke'); if (!(n > 0)) return 0;
-      let v = 0; const tas = new Set<number>();
-      for (const q of living(s)) if (q !== p && q.task?.act === 'klyva') { v += Math.max(1, Math.floor(capacity(s, q) / viktOf('virke') + 1e-9)); if (q.task.ref !== undefined) tas.add(q.task.ref); }
-      return (v + materialPaVag(s, 'virke', k => tas.has(k.id))) / n;
-    },
+    ger: { k: 'virke', acts: ['klyva'], per: (s, q) => Math.max(1, Math.floor(capacity(s, q) / viktOf('virke') + 1e-9)), ligger: (s, tas) => materialPaVag(s, 'virke', k => tas.has(k.id)) },
     kostnad: () => grundvarde('virke'),
     kan: (s, p) => freeTools(s, p, 'yxa') > 0 && (!!klyvStam(s) || !!treeSpot(s, fellingTiles(s, p), p)),
     // finns ingen fälld stam fälls ett träd först (steg 6.2.19)
@@ -345,7 +353,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
     namn: 'Byggsten', vikt: PROJEKT_TAL.byggsten,
     brist: s => { const n = materialBuffert(s, 'byggsten'); return n > 0 ? clamp(1 - (amountOf(s, 'byggsten') + (s.stackar ?? []).filter(q => q.k === 'byggsten').reduce((a, q) => a + q.n, 0)) / n, 0, 1) : 0; },
     kostnad: () => grundvarde('byggsten'),
-    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'byggsten') && enTill(s, 'bryta', p) && !!bergPlats(s),
+    ger: { k: 'byggsten', acts: ['bryta'] }, // en sten per tur (stenBruten), steg 16.3.160
+    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'byggsten') && !!bergPlats(s),
     uppgift: (s, p) => { const at = bergPlats(s), h = freeOfKinds(s, p, ['jarnhacka']); return at && { act: 'bryta', text: h ? 'Bryter en byggsten med hackan vid berget.' : 'Bryter en byggsten vid berget.', min: BYGGSTEN.min / redskapTal('bryta', h).fart, tool: h, spot: at }; }, // med järnhackan tre gånger så fort (steg 12.5.4)
   },
   // leran (steg 9.4.10, lera.ts): en tur vid stranden när förrådet saknar den byn gör av med
@@ -353,7 +362,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
     namn: 'Lera', vikt: PROJEKT_TAL.lera,
     brist: s => leraBrist(s),
     kostnad: () => grundvarde('lera') * LERA.perTur,
-    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && leraBrist(s) > 0 && enTill(s, 'lera', p) && !!leraPlats(s),
+    ger: { k: 'lera', acts: ['lera'], per: (s, q) => leraTur(s, q.task!) }, // det turen ger (steg 16.3.160)
+    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && leraBrist(s) > 0 && !!leraPlats(s),
     uppgift: (s, p) => { const at = leraPlats(s); return at && { act: 'lera', text: 'Gräver lera vid stranden.', min: LERA.max, tool: freeTools(s, p, 'benspade') > 0 ? 'benspade' : undefined, spot: at }; },
   },
   // en station eller möbel som ska stå någon annanstans bärs dit, eller plockas isär om den är för tung (steg 16.1.159, stationer.ts):
@@ -572,7 +582,7 @@ const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? 
 export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
   const d = PROJEKT[k], e = Math.min(1, (d.egen ? d.egen(s, fam, p) : 0) + (p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0));
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
-  const b = om ? Math.max(0, bristNu(s, k) - (d.paVag?.(s, p) ?? 0)) : 0;
+  const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
   return viktNu(s, d) * (b * om + e) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
 }
 // kostnaden för p (steg 13.9.8): arbetet räknas i p:s egna timmar, så den skicklige ser mer värde per timme i det hen är bra på

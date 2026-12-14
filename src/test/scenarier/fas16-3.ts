@@ -4623,3 +4623,58 @@ SCENARIER.kostation = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.pavag = {
+  text: 'Steg 16.3.160: det som de andra redan är på väg att skaffa räknas bort från bristen för alla projekt som ger ett material med en buffert (fältet ger, paVagDel i projekt.ts), inte bara virket, och spärren enTill för byggstenen och leran är borta. Byggplanen vill ha 3 byggstenar: med två som redan bryter är bristen en tredjedel, med tre ingen, och den som väljer får ändå alltid bryta när det behövs. Väljer byns vuxna en i taget bryter så många som bufferten kräver och inte fler, och när två redan bryter väljer bara en till att bryta. Den som gräver lera och den som tvinnar rep räknas på samma sätt',
+  // stenen får en hög vikt, som i scenariot byggsten, så att det är det som är på väg som avgör och inte de andra projekten
+  env: { BALANS: 'projekt.byggsten=100' },
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s, 8);
+    const v = vuxna(s), d = SIM.PROJEKT.byggsten!, f = { kyla: false, gras: 0 };
+    for (const p of v) p.tek = { ...p.tek, byggsten: 1 };
+    for (const q of living(s)) q.task = undefined;
+    SIM.STENBEHOV.pavag = () => 3; // Byggplanen har planerat tre byggstenar
+    try {
+      SIM.touch(s);
+      const buff = SIM.materialBuffert(s, 'byggsten');
+      const bryter = (q: SIM.Person) => { const u = d.uppgift(s, q)!; q.task = { ...u, tx: u.spot!.x, ty: u.spot!.y, phase: 'do', carry: 0, until: s.now + SIM.BYGGSTEN.min * 60000 } as SIM.Task; };
+      const [a, b, c, p] = v;
+      const varde = () => SIM.personVarde(s, 'byggsten', [p!], 1, p);
+      const v0 = varde(); bryter(a!); const v1 = varde(); bryter(b!); const v2 = varde();
+      // utan spärren: den som väljer kan bryta varje minut, fast två redan bryter
+      const t0 = s.now; let kanAlla = true;
+      for (let m = 0; m < 30; m++) { s.now = t0 + m * 60000; kanAlla &&= d.kan(s, p!, f); }
+      s.now = t0;
+      bryter(c!); const v3 = varde();
+      // de vuxna väljer en i taget, först i en by där ingen bryter, sedan där två redan bryter
+      const valjer = (redan: number) => {
+        for (const q of living(s)) q.task = undefined;
+        for (const q of v.slice(0, redan)) bryter(q);
+        let n = 0;
+        for (const q of v.slice(redan)) { const bp = SIM.bastaProjekt(s, q, f); if (bp?.k === 'byggsten' && bp.u) { bryter(q); n++; } }
+        return n;
+      };
+      const fran0 = valjer(0), fran2 = valjer(2);
+      // leran och repet räknas genom samma fält: det en tur ger och det som hinner tvinnas, mot det projekten saknar
+      for (const q of living(s)) q.task = undefined;
+      s.projektSaknar = { lera: { beh: 4, n: 4, b: 1 }, rep: { beh: 4, n: 4, b: 1 } } as typeof s.projektSaknar;
+      const lera0 = SIM.paVagDel(s, SIM.PROJEKT.lera!, p), rep0 = SIM.paVagDel(s, SIM.PROJEKT.rep!, p);
+      const m0 = SIM.bynsMitt(s);
+      a!.task = { act: 'lera', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + SIM.LERA.max * 60000, arbTid: SIM.LERA.max * 60000 } as SIM.Task;
+      b!.task = { act: 'tvinna', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + 60 * 60000 } as SIM.Task;
+      const lera1 = SIM.paVagDel(s, SIM.PROJEKT.lera!, p), rep1 = SIM.paVagDel(s, SIM.PROJEKT.rep!, p), leraTur = SIM.leraTur(s, a!.task!);
+      return [
+        [`byggplanen vill ha 3 byggstenar (${buff}) och byn har ${v.length} vuxna`, buff === 3 && v.length >= 4],
+        [`ingen bryter: stenen är värd något (${v0.toFixed(3)})`, v0 > 0],
+        [`en bryter: två tredjedelar kvar (${(v1 / v0).toFixed(3)})`, Math.abs(v1 / v0 - 2 / 3) < 1e-6],
+        [`två bryter: en tredjedel kvar (${(v2 / v0).toFixed(3)})`, Math.abs(v2 / v0 - 1 / 3) < 1e-6],
+        [`tre bryter: inget kvar (${v3})`, v3 === 0],
+        ['spärren enTill är borta: den fjärde kan bryta varje minut fast två bryter', kanAlla],
+        [`när ingen bryter väljer så många som bufferten kräver att bryta (${fran0})`, fran0 === buff],
+        [`när två redan bryter väljer bara en till att bryta (${fran2})`, fran2 === buff - 2],
+        [`leran: ingen gräver ${lera0}, en tur på väg är ${leraTur} av 4 (${lera1})`, lera0 === 0 && Math.abs(lera1 - leraTur / 4) < 1e-9],
+        [`repet: ingen tvinnar ${rep0}, en timmes tvinnande är på väg (${rep1.toFixed(3)})`, rep0 === 0 && rep1 > 0],
+      ] as [string, boolean][];
+    } finally { delete SIM.STENBEHOV.pavag; }
+  },
+};
