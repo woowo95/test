@@ -4503,7 +4503,7 @@ SCENARIER.platsrad = {
   },
 };
 SCENARIER.kostation = {
-  text: 'Steg 16.3.159: alla arbetsstationer vill ha en till när arbetet som väntar vid dem är mer än de hinner (STATION.hinner minuter var), som slöjdbänken: köns brist räknas för varje station med arbeten och utan egen brist, och bara högsätet är ett per by. Kön vid slaktbänken är djuren som väntar på slakt (DJUR), och vid en station vars arbete inte är ett projekt det byn saknar som görs där (KO): det råa som ska rökas vid rökeriet, kolningarna som saknas vid kolmilan. En by med lång kö vid slaktbänken (tjugo slaktade kor, tio timmars arbete) bygger en slaktbänk till inom tre timmar; med en kort kö (två kor, en timme) gör den det inte',
+  text: 'Steg 16.3.159: alla arbetsstationer vill ha en till när arbetet som väntar vid dem är mer än de hinner (STATION.hinner minuter var), som slöjdbänken: köns brist räknas för varje station med arbeten och utan egen brist, och bara högsätet är ett per by. Kön vid slaktbänken är djuren som väntar på slakt (DJUR), och vid en station vars arbete inte är ett projekt det byn saknar som görs där (KO): det råa som ska rökas vid rökeriet, kolningarna som saknas vid kolmilan, det råa som måste grillas inom timmen för att inte ruttna innan det äts vid grillen och satsen till festen vid kokgropen. En by med lång kö vid slaktbänken (tjugo slaktade kor, tio timmars arbete) bygger en slaktbänk till inom tre timmar; med en kort kö (två kor, en timme) gör den det inte',
   kor: () => {
     const { STATION, STATIONER, koKrok, stationBrist, stationerOf, isKlar } = SIM;
     // en by med en slaktbänk, en kniv, virke och mat, där alla vuxna kan bygga en slaktbänk
@@ -4546,6 +4546,24 @@ SCENARIER.kostation = {
     };
     const kolMin = (d => d.ladda + d.tomma + d.tillsyn.length * SIM.BRANN.tillsynMin)(SIM.BRANNINGAR.kolmila), kolUt = SIM.BRANNINGAR.kolmila.ut.kol;
     const kolTom = kolBy(0, 1), kolNastan = kolBy(55, 1), kolTva = kolBy(0, 2), kolIngen = kolBy(0, 0);
+    // grillen: kön är det råa som ruttnar innan byn hinner äta det, och av det det som måste grillas inom timmen; ett vanligt
+    // förråd av fisk som håller ett dygn ger ingen grill till, ett berg av fisk gör det
+    const grillBy = (fisk: number) => {
+      const r = SIM.createState(1, START); klockan(r, 8); tandEld(r);
+      for (const p of vuxna(r)) p.tek = { ...p.tek, grill: 1 };
+      if (!stationerOf(r).some(t => t.k === 'grill')) medBank(r, 'grill');
+      SIM.setAmount(r, 'fisk', fisk);
+      return { vid: koKrok.vid(r, 'grill'), brist: stationBrist(r, 'grill'), grillar: stationerOf(r).filter(t => t.k === 'grill').length };
+    };
+    const grill50 = grillBy(50), grillBerg = grillBy(1500);
+    // kokgropen: kön är satsen som väntar till ritualen med mat när ingen grop är laddad, gånger förberedelsens minuter
+    const g = SIM.createState(1, START); klockan(g, 8); const grop = medBank(g, 'kokgrop');
+    const vantar = SIM.festKrok.vantar; let gropFest = 0, gropBrist = 1, gropLaddad = 1, gropUtan = 1;
+    try {
+      SIM.festKrok.vantar = () => true; gropFest = koKrok.vid(g, 'kokgrop'); gropBrist = stationBrist(g, 'kokgrop');
+      grop.grop = { r: 'x', n: 12, kvar: 0, ag: {}, h: 0, av: [] }; gropLaddad = koKrok.vid(g, 'kokgrop'); grop.grop = undefined;
+      SIM.festKrok.vantar = () => false; gropUtan = koKrok.vid(g, 'kokgrop');
+    } finally { SIM.festKrok.vantar = vantar; }
     // högsätet är ett per by; allt annat kan byn ha flera av
     const enda = Object.entries(STATIONER as Record<string, SIM.StationDef>).filter(([, d]) => d.enda).map(([k]) => k);
     // i byn: lång kö bygger en slaktbänk till, kort kö gör det inte
@@ -4562,6 +4580,8 @@ SCENARIER.kostation = {
       [`rökeriet, utan projekt: med mycket rått över väntar ${rokMycket.vid.toFixed(0)} minuter och byn vill ha ett till (${rokMycket.brist.toFixed(2)}), med lite ${rokLite.vid.toFixed(0)} minuter och inte (${rokLite.brist.toFixed(2)})`, rokMycket.brist > 0 && rokLite.brist === 0],
       [`kolmilan: byn vill ha ${kolTom.vill} kol och har inget, så kön är ${kolTom.vid} minuter (${Math.ceil(kolTom.vill / kolUt)} kolningar à ${kolMin}) och byn vill ha en till (${kolTom.brist.toFixed(2)})`, kolTom.vid === Math.ceil(kolTom.vill / kolUt) * kolMin && kolTom.brist > 0],
       [`med 55 kol väntar en kolning (${kolNastan.vid} minuter) och ingen till (${kolNastan.brist.toFixed(2)}); med två milor räcker det (${kolTva.brist.toFixed(2)}); utan mila är den värd kolet som saknas (${kolIngen.brist.toFixed(2)})`, kolNastan.vid === kolMin && kolNastan.brist === 0 && kolTva.brist === 0 && kolIngen.brist === 1],
+      [`grillen: 50 fisk i förrådet ger ${grill50.vid.toFixed(0)} minuter i kön och ingen grill till (${grill50.brist.toFixed(2)}, ${grill50.grillar} grill); 1500 fisk som ruttnar inom ett dygn ger ${grillBerg.vid.toFixed(0)} minuter och en till (${grillBerg.brist.toFixed(2)})`, grill50.grillar === 1 && grill50.brist === 0 && grillBerg.brist > 0],
+      [`kokgropen: när en fest väntar är kön förberedelsen (${gropFest} minuter, ${SIM.tillagMin('grop')}) och ingen grop till (${gropBrist.toFixed(2)}); laddad ${gropLaddad}, utan fest ${gropUtan}`, gropFest === SIM.tillagMin('grop') && gropFest > 0 && gropBrist === 0 && gropLaddad === 0 && gropUtan === 0],
       [`bara högsätet är ett per by (${enda.join(', ')})`, enda.length === 1 && enda[0] === 'hogsate'],
       [`med lång kö byggs en slaktbänk till (${banker(lang).length} bänkar efter ${(tidLang / 60).toFixed(0)} minuter, ${klarLang} klara)`, banker(lang).length >= 2 && klarLang >= 2],
       [`med kort kö byggs ingen (${banker(kort).length})`, banker(kort).length === 1],

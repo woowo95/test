@@ -6,10 +6,10 @@ import type { Act } from './handlingar';
 import { alive, byId, count, enTill, forstaGang, gjort, living, log, ova, stat } from './folk';
 import { clamp, rnd } from './slump';
 import { Del, addDel } from './egendom';
-import { amountOf, harTillHands, iHelaForradet, put, skickAv, use } from './lager';
+import { amountOf, harTillHands, iHelaForradet, put, ruttnarForst, skickAv, use } from './lager';
 import { satKo } from './stationfalt';
 import { grundvarde } from './varde';
-import { Station, isKlar, kanGoras, stationFor, stationerOf, stationFull } from './stationer';
+import { STATION, Station, isKlar, kanGoras, stationFor, stationerOf, stationFull } from './stationer';
 import { matPerDygn } from './ekonomi';
 import { ageIndex, kallTid } from './tid';
 import { KOTTSLAG, SAKER } from './saker';
@@ -82,8 +82,15 @@ export const ravaraPoang = (s: State, k: string, n = amountOf(s, k)) => n * grun
 export const grillVara = (s: State, p?: Person, hand = false) => { let b: Ratt | undefined, bv = 0; for (const r of RATTER) { if ((hand && p ? harTillHands(s, p, r.ra) : amountOf(s, r.ra)) < MATLAG.min || p && matAvstar(s, p, r.ra)) continue; const v = ravaraPoang(s, r.ra); if (!b || v > bv) { b = r; bv = v; } } return b; };
 // p kan grilla: byn har grillen, elden brinner, det finns något att grilla och ingen annan grillar
 export const kanGrilla = (s: State, p: Person) => kanGoras(s, 'grilla', p) && eldForst(s, p, 'grilla').ok && !!grillVara(s, p) && !!stationFor(s, 'grilla', p); // en grill rymmer sin arbetare (steg 10.2.5)
-// kön vid grillen (KO, steg 16.3.159): det råa som väntar på att grillas, i minuter efter hur mycket som grillas i timmen
-satKo({ grilla: s => { let n = 0; for (const r of RATTER) n += amountOf(s, r.ra); return n >= MATLAG.min ? n / MATLAG.timme * 60 : 0; } });
+// kön vid grillen (KO, steg 16.3.159): det råa som ruttnar innan byn hinner äta det (ruttnarForst i lager.ts), och av det den del
+// som måste grillas inom den tid stationerna mäts mot (STATION.hinner) för att hinna före röta, i minuter efter hur mycket som
+// grillas i timmen. Rått som håller ett dygn ger en tjugofjärdedel i timmen; det som ruttnar inom timmen väntar helt
+const GRILLAS = new Set(RATTER.map(r => r.ra));
+satKo({ grilla: s => {
+  const h = STATION.hinner / 60; let n = 0;
+  for (const r of ruttnarForst(s, matPerDygn(s) / 24)) if (GRILLAS.has(r.k)) n += r.n * Math.min(1, h / Math.max(1e-9, r.tim));
+  return n / MATLAG.timme * 60;
+} });
 // hur länge ett pass vid grillen varar
 export const grillTid = (s: State) => { const r = grillVara(s); return Math.min(MATLAG.maxTim * HOUR, (r ? amountOf(s, r.ra) / MATLAG.timme : 0) * HOUR + MATLAG.passExtra * MIN); };
 // så stor del av maten p bränner
@@ -642,6 +649,9 @@ export function festRecept(s: State, p?: Person): FestRecept | undefined {
   return undefined;
 }
 // p kan ladda gropen: kan kokgropen, en tom grop, en ritual med mat väntar, ingen annan laddar den och det finns råvaror
+// kön vid kokgropen (KO, steg 16.3.159): satsen som väntar till ritualen med mat (festKrok.vantar, inom GROP.fore dygn) när
+// ingen grop är laddad, gånger förberedelsens minuter
+satKo({ gropa: s => festKrok.vantar(s, GROP.fore * DAY) && !kokgropar(s).some(t => t.grop) ? tillagMin('grop') : 0 });
 export const kanGropa = (s: State, p: Person) => knows(p, 'kokgrop') && !!tomGrop(s, p) && festKrok.vantar(s, GROP.fore * DAY) && !kokgropar(s).some(t => t.grop) && enTill(s, 'gropa', p) && !!festRecept(s, p);
 // förberedelsen är klar (KLAR i steg.ts): råvarorna tas och satsen läggs i gropen
 export function gropKlar(s: State, p: Person, ref?: number) {

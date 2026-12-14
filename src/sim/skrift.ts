@@ -27,6 +27,7 @@ import { troshusAv } from './troshus';
 import { LAGAR, type Lag, lagTak, lagarNu, skrivenLag } from './lagar';
 import { STRAFF_NAMN } from './styre';
 import { kvVid, stationDef, stationFor, vidStation } from './stationer';
+import { satKo } from './stationfalt';
 import { O_BESOKT, O_KANT, O_RYKTE, kannerOrt, larOrt, ortensRad, platsText, radVid } from './ort';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { tanke } from './tankar';
@@ -498,6 +499,9 @@ function skriv(s: State, p: Person, l: SkrivLust): { titel: string; text: string
   if (l.slag === 'helig') return { titel: `De heliga kvädena (${om.toLowerCase()})`, text: troOf(s, l.tro!)?.kvade?.text ?? '' };
   return { titel: `Berättelsen om ${om}`, text: `${om} ${vad}.` };
 }
+// kön vid skrivpulpeten (KO, steg 16.3.159): bladen och delarna i böckerna som byns folk vill skriva (skrivLust, en var) när det
+// finns bläck, gånger skrivningens minuter
+satKo({ skriva: s => { if (!harAtt(s)) return 0; let n = 0; for (const p of living(s)) { const l = skrivLust(s, p); if (l && l.w > 0) n += l.fran ? SKRIFT.kopiaMin : SKRIFTER[l.slag].min ?? SKRIFT.skrivMin; } return n; } });
 // var och hur länge hen skriver (steg 10.6.11): vid en ledig skrivpulpet fortare, annars för hand där hen är (at, vid elden)
 export function skrivPlats(s: State, p: Person, at: { x: number; y: number }, min: number = SKRIFT.skrivMin) {
   const st = stationFor(s, 'skriva', p);

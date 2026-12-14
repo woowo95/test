@@ -26,7 +26,7 @@ export function satPlats(r: Partial<Record<StationSlag, PlatsRegel>>) { satAlla(
 // raderna i STATIONER, när de finns: det som väntar sätts nu
 export function stationRader(r: Rader) { rader = r; for (const [k, f] of vantar.splice(0)) sat(r, k, f); }
 // kön för en handling vars arbete inte är ett projekt (steg 16.3.159): arbetet som väntar, i minuter, efter det som byn saknar
-// och som görs med handlingen, satt från filen som äger arbetet (kolningen i brann.ts, rökningen och bakningen i matlagning.ts,
+// och som görs med handlingen, satt från filen som äger arbetet (kolningen i brann.ts, rökningen, grillen, kokgropen och bakningen i matlagning.ts, skrivningen i skrift.ts,
 // bryggningen i brygg.ts). Kön vid en station (koKrok.vid i projekt.ts) räknar raderna för handlingarna som görs där
 export type Ko = (s: State) => number;
 export const KO: Record<string, Ko> = {};

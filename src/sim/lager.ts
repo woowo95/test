@@ -1242,17 +1242,21 @@ export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?
 // hur mycket av maten i förrådet som hinner ätas innan den ruttnar (steg 3.10.9), när byn äter perTim portioner i timmen och
 // tar det som ruttnar först först. En stack ruttnar bort när skicket är slut: den håller så många timmar som skicket räcker
 // med det som sliter på den just nu (temperaturen, taket, vädret och smutsen, som i wearStore)
-export function matSomHaller(s: State, perTim: number) {
-  const temp = temperature(s), st: { tim: number; n: number }[] = [], g = lagerRutor(s);
+export function matSomHaller(s: State, perTim: number) { return atOrdning(s, perTim).atit; }
+// det av maten i förrådet som ruttnar innan det hinner ätas (steg 16.3.159, kön vid grillen i matlagning.ts): samma ordning som
+// matSomHaller, och för varje stack sorten, hur mycket som blir över och hur många timmar den håller
+export function ruttnarForst(s: State, perTim: number) { return atOrdning(s, perTim).rest; }
+function atOrdning(s: State, perTim: number) {
+  const temp = temperature(s), st: { k: string; tim: number; n: number }[] = [], g = lagerRutor(s);
   for (const a of summa(s).st) {
     if (a.n <= 0 || !isFood(a.k) || !lagradI(s, g, a.x, a.y)) continue;
     const r = wearAt(a.k, wearMult(s, a.x, a.y), true, temp) * ruttSmuts(s, a.x, a.y);
-    st.push({ tim: r > 0 ? a.c / r : Infinity, n: a.n });
+    st.push({ k: a.k, tim: r > 0 ? a.c / r : Infinity, n: a.n });
   }
   st.sort((a, b) => a.tim - b.tim);
-  let atit = 0;
-  for (const a of st) atit += Math.max(0, Math.min(a.n, perTim * a.tim - atit));
-  return atit;
+  let atit = 0; const rest: { k: string; n: number; tim: number }[] = [];
+  for (const a of st) { const n = Math.max(0, Math.min(a.n, perTim * a.tim - atit)); atit += n; if (a.n - n > 1e-9 && a.tim < Infinity) rest.push({ k: a.k, n: a.n - n, tim: a.tim }); }
+  return { atit, rest };
 }
 // hur många timmar det dröjer innan den första stacken som pass godtar är förstörd, med det som sliter på den just nu
 // (temperaturen, taket, vädret och smutsen, som i wearStore); Infinity om ingen slits (steg 6.1.15, Rädda i val.ts)
