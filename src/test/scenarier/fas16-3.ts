@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157 och 16.3.159).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159 och 16.3.168).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4837,5 +4837,44 @@ SCENARIER.sjukrad = {
       [`kylan i berättelsen kommer ur radens orsak (förkylningen ${kylaI('forkylning')}, lunginflammationen ${kylaI('lunginflammation')})`, kylaI('forkylning') && !kylaI('lunginflammation')],
       [`giftet i kroppen står på raden: bara svampförgiftningen har fältet gift (${SIM.SJUK_IDS.filter(k => SIM.SJUKDOMAR[k].gift).join(', ')})`, SIM.SJUK_IDS.filter(k => SIM.SJUKDOMAR[k].gift).join() === 'svampforgiftning'],
     ] as [string, boolean][];
+  },
+};
+
+SCENARIER.talighet = {
+  text: 'Steg 16.3.168: uthålligheten gör att man tål mer smärta. Två kämpar med samma sår och uthållighet 6 och 16: samma lätta slag fäller den med 6 men inte den med 16, som träffar, parerar och slår hårdare än den med 6. Det gäller djuren också (en varg med mer uthållighet känner mindre av samma sår), och stridsvärdet räknar med tåligheten',
+  kor: () => {
+    const kampe = (id: number, sida: 0 | 1, uthallighet: number) => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet, mod: 10, smidighet: 10, skicklighet: 10 }, vapen: 'hand' as SIM.Vapen, klader: [] as string[], fart: 1, x: sida ? 6 : 5, y: 4 });
+    const sar = () => [{ d: 'bal', k: 'krossar', g: 1, ny: 0 }, { d: 'armV', k: 'krossar', g: 1, ny: 0 }] as never;
+    const prov = (uth: number) => {
+      const st = SIM.nyStrid({ avsikt: 'skada', w: 12, h: 8, kampar: [kampe(1, 0, uth), kampe(2, 1, 10)] }, 4242);
+      const a = st.kampar[0]!, b = st.kampar[1]!;
+      a.skador = sar();
+      const ont = SIM.smartaAv(a), traff = SIM.kroppTraff(a), varj = SIM.kroppVarj(a), kraft = SIM.kroppSkada(a);
+      SIM.TRAFFDEL_PROV.del = 'bal';
+      SIM.traffa(st, a, b, 0.3, 'slag'); // den sårade slår ...
+      const gjort = a.gjort;
+      SIM.traffa(st, b, a, 0.02, 'slag'); // ... och tar ett lätt slag
+      SIM.TRAFFDEL_PROV.del = undefined;
+      return { ont, traff, varj, kraft, gjort, star: SIM.starKvar(a), tal: SIM.talighet(a.st) };
+    };
+    const svag = prov(6), seg = prov(16);
+    // djuren: samma sår på två vargar, den ena med mindre uthållighet
+    const varg = SIM.djurKampe('varg', 1, 0, 0, 0), varg6 = { ...varg, st: { ...varg.st, uthallighet: 6 } };
+    const ont = (k: typeof varg) => SIM.smartaAv({ ...SIM.nyStrid({ avsikt: 'skada', w: 12, h: 8, kampar: [k, kampe(2, 1, 10)] }, 1).kampar[0]!, skador: sar() });
+    const ontVarg = ont(varg), ontVarg6 = ont(varg6);
+    // stridsvärdet: kroppen gånger tåligheten
+    const sv = (uth: number) => SIM.stridsvardeAv({ st: { ...SIM.MITTKROPP, uthallighet: uth }, vapen: 'hand', klader: [] });
+    const utan = (1 + SIM.STRIDSVARDE.uthallighet * 0.6) / Math.max(SIM.STRIDSVARDE.golv, 1 - SIM.STRIDSVARDE.uthallighet * 0.4); // kvoten utan tåligheten
+    const kvot = sv(16) / sv(6), medTal = utan * seg.tal / svag.tal;
+    const t = SIM.kortTal;
+    return [
+      [`tåligheten följer uthålligheten (${t(svag.tal)} med 6, ${t(seg.tal)} med 16)`, svag.tal < 1 && seg.tal > 1],
+      [`samma sår gör mindre ont för den uthållige (${t(seg.ont)} mot ${t(svag.ont)}, faller vid ${SIM.STRID.nere})`, seg.ont < svag.ont],
+      [`samma lätta slag fäller den med 6 (${svag.star ? 'står kvar' : 'faller'}) men inte den med 16 (${seg.star ? 'står kvar' : 'faller'})`, !svag.star && seg.star],
+      [`den med 16 träffar bättre (${t(seg.traff)} mot ${t(svag.traff)}) och parerar oftare (${t(seg.varj)} mot ${t(svag.varj)})`, seg.traff > svag.traff && seg.varj > svag.varj],
+      [`och slår hårdare med samma slag (${t(seg.gjort)} mot ${t(svag.gjort)}, kroppen ${t(seg.kraft)} mot ${t(svag.kraft)})`, seg.gjort > svag.gjort && seg.kraft > svag.kraft],
+      [`vargen med uthållighet ${varg.st.uthallighet} känner mindre av samma sår än en med 6 (${t(ontVarg)} mot ${t(ontVarg6)})`, ontVarg < ontVarg6],
+      [`stridsvärdet räknar med tåligheten (${t(sv(16))} med 16 mot ${t(sv(6))} med 6, kvoten ${t(kvot)} = ${t(medTal)})`, Math.abs(kvot - medTal) < 1e-9 && sv(10) === SIM.stridsvardeAv({ st: SIM.MITTKROPP, vapen: 'hand', klader: [] })],
+    ];
   },
 };

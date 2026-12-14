@@ -153,6 +153,10 @@ export const STRID = balans('strid', {
   blodSlag: 0.25, // ett öppet sår tar så här mycket blod direkt (gånger skadans blod och grad) ...
   blodSek: 0.002, // ... och sedan så här mycket per sekund av slagens takt (stridTakt) medan det blöder, i striden utanför kartan; på kartan blöder kroppen i hälsan (HALSA.stridBlod)
   nere: 1.5, // den som har så här ont faller och kan inte slåss längre
+  // tåligheten (steg 16.3.168, Så går ett slag till): uthålligheten gör att man tål mer smärta. Smärtan delas med
+  // max(talighetGolv, 1 + talighet × (uthållighet − 10) / 10), för människor och djur, så att den uthållige faller senare och tappar
+  // mindre träff, parering och kraft av samma sår
+  talighet: 0.3, talighetGolv: 0.5,
   modStart: 0.4, // stridsmodet när striden börjar: modStart + mod / 20 × modMod
   modMod: 0.6,
   modSkada: 3, // stridsmodet sjunker så här mycket gånger den del av ett sår som är djupare än en skråma (HALSA.skrama, steg B.65) ...
@@ -335,6 +339,7 @@ export function stridsvardeAv(k: SvKampe): number {
   const kr = kraftFrisk(k.st, vapenVarde(k.vapen, k.kv?.[k.vapen] ?? 1)); // kraften (hotet nedan) för en frisk och utvilad
   let kropp = 1;
   for (const id of SV_KROPP) kropp *= Math.max(STRIDSVARDE.golv, 1 + STRIDSVARDE[id] * (k.st[id] - 10) / 10);
+  kropp *= talighet(k.st); // den uthållige tål mer smärta innan hen faller (steg 16.3.168)
   const kl = skyddAndel(k.klader), sk = k.skold ? (k.skoldJarn ? STRID.jarnSkoldSlag : STRID.skoldSlag) : 0;
   const skydd = Math.min(STRIDSVARDE.skyddTak, STRIDSVARDE.skydd * (kl + (1 - kl) * sk));
   return STRIDSVARDE.skala * kr * kropp / (1 - skydd);
@@ -528,15 +533,17 @@ export function nyStrid(u: Uppstallning, fro: number): Strid {
 }
 
 // ---------- kroppen i striden ----------
-export const smartaAv = (k: Kampe) => k.skador.reduce((a, w) => a + SKADOR[w.k].smarta * (w.ont ?? w.g), 0) * (k.dov ?? 1); // den som går bärsärkagång känner mindre (steg 15.6.6)
+// tåligheten ur uthålligheten (steg 16.3.168): smärtan delas med den
+export const talighet = (st: KampeStats) => Math.max(STRID.talighetGolv, 1 + STRID.talighet * (st.uthallighet - 10) / 10);
+export const smartaAv = (k: Kampe) => k.skador.reduce((a, w) => a + SKADOR[w.k].smarta * (w.ont ?? w.g), 0) * (k.dov ?? 1) / talighet(k.st); // den som går bärsärkagång känner mindre (steg 15.6.6), och den uthållige tål mer (steg 16.3.168)
 const delFel = (k: Kampe, d: Kroppsdel) => Math.min(1, k.skador.reduce((a, w) => a + (w.d === d ? SKADOR[w.k].fel * w.g : 0), 0));
 // kroppen i striden (steg B.22): smärtan som andel av den som fäller (STRID.nere), och hur skadad armen med vapnet är (den högra,
 // och hälften av den vänstra). Den skadade träffar sämre, värjer sig sämre och slår svagare
 const ontAv = (k: Kampe) => clamp(smartaAv(k) / STRID.nere, 0, 1);
 const armAv = (k: Kampe) => Math.min(1, Math.max(delFel(k, 'armH'), delFel(k, 'handH')) + 0.5 * Math.max(delFel(k, 'armV'), delFel(k, 'handV')));
 export const kroppTraff = (k: Kampe) => (1 - STRID.ontTraff * ontAv(k)) * (1 - STRID.armTraff * armAv(k));
-const kroppVarj = (k: Kampe) => (1 - STRID.ontVarj * ontAv(k)) * (1 - STRID.armVarj * armAv(k));
-const kroppSkada = (k: Kampe) => (1 - STRID.ontSkada * ontAv(k)) * (1 - STRID.armSkada * armAv(k));
+export const kroppVarj = (k: Kampe) => (1 - STRID.ontVarj * ontAv(k)) * (1 - STRID.armVarj * armAv(k));
+export const kroppSkada = (k: Kampe) => (1 - STRID.ontSkada * ontAv(k)) * (1 - STRID.armSkada * armAv(k));
 const smidFart = (k: Kampe) => 1 + STRID.smidFart * (k.st.smidighet - 10); // den smidiga är snabbare (steg 3.7.6)
 function rorlighet(k: Kampe) {
   let v = 0;
