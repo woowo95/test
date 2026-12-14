@@ -2427,7 +2427,7 @@ const MDEF = {
     'En svår sjukdom har drabbat {namn}.',
     { t: '{namn} ligger med feber och orkar inte resa sig.', om: f => f.feber === true },
     '{namn} är mycket sjuk, och de andra oroar sig.',
-    { t: 'Kylan tog {namn}, som blev svårt sjuk.', om: f => !!f.kallt && f.forkyld === true },
+    { t: 'Kylan tog {namn}, som blev svårt sjuk.', om: f => !!f.kallt && f.kyla === true }, // kyla: sjukdomen har kylan som orsak (SJUKDOMAR, steg 16.3.166)
     '{namn} ligger sjuk, och det är allvarligt.',
     'Sjukdomen har tagit hårt på {namn}.',
     { t: '{namn} ligger illa till med {sjukdom}.', om: f => !!f.sjukdom },

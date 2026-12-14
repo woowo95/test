@@ -33,7 +33,7 @@ import { DAY, HOUR, HOUR_S, Person, State } from './typer';
 import { kn, learnK, useK } from './kunskap';
 import { amountOf, iHelaForradet, mayTake, stackarAv, use } from './lager';
 import { forbrukat } from './forradsmal';
-import { insjukna } from './sjukdom';
+import { insjukna, SJUKDOMAR } from './sjukdom';
 import { tanke } from './tankar';
 import { FANGST } from './fynd';
 import { isLight } from './tid';
@@ -174,7 +174,7 @@ export function rusDos(s: State, p: Person, id: RusmedelId, mangd: number, styrk
 function forgiftad(s: State, p: Person, r: Rusmedel) {
   count(s, 'rusGift'); count(s, 'rusGift_' + r.mal);
   insjukna(s, p, r.sjuk);
-  if (r.sjuk === 'svampforgiftning') p.poisonUntil = s.now + (FANGST.giftSjukMin + rnd(s, 'halsa', p) * FANGST.giftSjukSpann) * HOUR;
+  if (SJUKDOMAR[r.sjuk].gift) p.poisonUntil = s.now + (FANGST.giftSjukMin + rnd(s, 'halsa', p) * FANGST.giftSjukSpann) * HOUR;
   p.sickWhy = `Förgiftad av ${r.bf}`;
   p.health = clamp(p.health - SYN.giftHalsa, 0, 1);
   tanke(p, 'rusGift', s.now, { vad: r.bf, v: FANGST.giftTanke, tid: FANGST.giftTankeDygn * DAY });

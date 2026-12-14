@@ -4784,3 +4784,58 @@ SCENARIER.mogen = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.sjukrad = {
+  text: 'Steg 16.3.166: sjukdomarnas tre särfall är fält på raderna i SJUKDOMAR. Resan väljer sjukdomen efter radens orsak (kyla när det är kallt, annars vatten) bland raderna med en text för resan (fältet resa), och dagboken skriver radens text; berättelsen om den svårt sjuke får kylan ur radens orsak, och förgiftningen med ett gift i kroppen står i fältet gift. En påhittad sjukdomsrad med orsaken kyla och en text för resan väljs på en kall resa och ger sin egen text i dagboken, utan att något annat i koden ändras',
+  kor: () => {
+    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, [a, b] = living(s0).filter(q => ageOf(q, s0.now) >= 20 && ageOf(q, s0.now) < 50);
+    const hb = SIM.byPlats(vl0, vl0.huvud!)!, mal = hb.grannar![0]!.nr;
+    const ny = () => {
+      const s = SIM.cloneState(s0), p = s.people.find(q => q.id === a!.id)!, q = s.people.find(x => x.id === b!.id)!;
+      const sl = SIM.nyttSallskap(s, p, mal, 'handel')!; SIM.foljMed(s.varld!, sl, q);
+      for (const x of [p, q]) { SIM.gaBort(s, x); x.skador = undefined; x.sjuk = undefined; x.immun = undefined; }
+      sl.skede = 'framme'; sl.framme = s.now;
+      return { s, sl, p, q };
+    };
+    // en kall och en varm tid under tidsåldrarna som kommer (fyra veckor: istiden till sommaren)
+    let kall = -1, varm = -1;
+    for (let t = s0.now; t < s0.now + 28 * SIM.DAY && (kall < 0 || varm < 0); t += HOUR) {
+      const g = SIM.temperature(s0, t);
+      if (kall < 0 && g < SIM.RESA.koldFran - 2) kall = t;
+      if (varm < 0 && g > SIM.RESA.koldFran + 2) varm = t;
+    }
+    // resan: sällskapet blir sjukt gång på gång (den sjuke blir frisk emellan); vilka sjukdomar och vilka rader i dagboken
+    const resa = (t: number, n: number, fard = false) => {
+      const r = ny(), k: string[] = [];
+      for (let i = 0; i < n; i++) {
+        const d0 = r.sl.dagbok.length;
+        if (fard) SIM.VAGHANDELSER.sjukdom!.fard!(r.s, r.sl, t); else SIM.VAGHANDELSER.sjukdom!.gor(r.s, r.sl, t);
+        const sjuk = [r.p, r.q].find(x => x.sjuk);
+        k.push((fard ? '' : sjuk?.sjuk?.k ?? '-') + '|' + r.sl.dagbok.slice(d0).map(x => x[1]).join(' '));
+        for (const x of [r.p, r.q]) { x.sjuk = undefined; x.immun = undefined; }
+      }
+      return k;
+    };
+    const RAD = SIM.SJUKDOMAR as Record<string, SIM.SjukDef>, TEXT = 'frossa i snålblåsten';
+    const fore = { kall: resa(kall, 1), varm: resa(varm, 1) };
+    let med: string[] = [], medVarm: string[] = [], medFard: string[] = [];
+    try {
+      RAD.frossa = { ...RAD.forkylning!, namn: 'Frossa', bf: 'frossan', orsak: ['kyla'], resa: TEXT, blir: undefined, stadier: [{ fran: 0, text: 'Frossa', fras: 'fryser och skakar' }] };
+      med = resa(kall, 30); medFard = resa(kall, 30, true);
+      medVarm = resa(varm, 10);
+    } finally { delete RAD.frossa; }
+    const frossa = med.filter(x => x.startsWith('frossa|')), forkyld = med.filter(x => x.startsWith('forkylning|'));
+    // berättelsen om den svårt sjuke: kylan ur radens orsak
+    const kylaI = (k: string) => SIM.SJUKDOMAR[k as SIM.SjukId].orsak.includes('kyla');
+    return [
+      [`det finns en kall (${SIM.temperature(s0, kall).toFixed(0)} grader) och en varm tid (${SIM.temperature(s0, varm).toFixed(0)} grader)`, kall >= 0 && varm >= 0],
+      [`utan den påhittade raden blir resenären förkyld i kylan och magsjuk i värmen, med radernas text (${fore.kall[0]}; ${fore.varm[0]})`, !!fore.kall[0]?.startsWith('forkylning|') && fore.kall[0]!.includes(SIM.SJUKDOMAR.forkylning.resa!) && !!fore.varm[0]?.startsWith('magsjuka|') && fore.varm[0]!.includes(SIM.SJUKDOMAR.magsjuka.resa!)],
+      [`på en kall resa väljs den påhittade raden med orsaken kyla (${frossa.length} av ${med.length} gånger, förkylningen ${forkyld.length})`, frossa.length > 0 && forkyld.length > 0 && frossa.length + forkyld.length === med.length],
+      [`den påhittade raden ger sin egen text i dagboken (${frossa[0]})`, frossa.length > 0 && frossa.every(x => x.includes(TEXT))],
+      [`färdfolket på en kall resa får också radens text (${medFard.filter(x => x.includes(TEXT)).length} av ${medFard.length})`, medFard.some(x => x.includes(TEXT)) && medFard.every(x => x.includes(TEXT) || x.includes(SIM.SJUKDOMAR.forkylning.resa!))],
+      [`på en varm resa väljs den inte, bara magsjukan (${[...new Set(medVarm.map(x => x.split('|')[0]))].join(', ')})`, medVarm.length > 0 && medVarm.every(x => x.startsWith('magsjuka|'))],
+      [`kylan i berättelsen kommer ur radens orsak (förkylningen ${kylaI('forkylning')}, lunginflammationen ${kylaI('lunginflammation')})`, kylaI('forkylning') && !kylaI('lunginflammation')],
+      [`giftet i kroppen står på raden: bara svampförgiftningen har fältet gift (${SIM.SJUK_IDS.filter(k => SIM.SJUKDOMAR[k].gift).join(', ')})`, SIM.SJUK_IDS.filter(k => SIM.SJUKDOMAR[k].gift).join() === 'svampforgiftning'],
+    ] as [string, boolean][];
+  },
+};

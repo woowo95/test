@@ -87,7 +87,7 @@ import { DJUR } from './redskap';
 import { handelsPris } from './handel';
 import { notis } from './notiser';
 import { ARMAR, BEN, FOTTER, HANDER, HALSA, VARD, halsaSteg, skada, vardGor, vardKalla, vardKan, type Kroppsdel, type SkadaTyp } from './halsa';
-import { SJUKDOMAR, SJUK_DOD, insjukna, sjukSteg, type SjukId } from './sjukdom';
+import { SJUKDOMAR, SJUK_DOD, insjukna, sjukPaResan, sjukSteg } from './sjukdom';
 import { DODSORSAKER, die, type Dodsorsak } from './liv';
 import { GRODOR, rutorAv } from './odling';
 import { TORKA } from './torka';
@@ -1973,17 +1973,18 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     gor: (s, sl, t) => {
       const folk = resenarer(s, sl).filter(p => !p.sjuk);
       if (!folk.length) return;
-      const p = folk[Math.floor(resRnd(s, sl) * folk.length)]!, k: SjukId = temperature(s, t) < RESA.koldFran ? 'forkylning' : 'magsjuka';
-      if (!insjukna(s, p, k, 'på resan')) return;
+      const p = folk[Math.floor(resRnd(s, sl) * folk.length)]!, k = sjukPaResan(temperature(s, t) < RESA.koldFran ? 'kyla' : 'vatten', () => resRnd(s, sl));
+      if (!k || !insjukna(s, p, k, 'på resan')) return;
       p.sjuk!.tecken = s.now; p.sjuk!.st = 0; // på vägen märks det genast, och byn hemma vet inget om det (ingen smitta dit)
       count(s, 'resa sjuk');
-      dagbok(s, sl, 'skada', `${p.name} blev sjuk: ${k === 'forkylning' ? 'förkyld i kylan' : 'ont i magen av maten och vattnet'}.`, t);
+      dagbok(s, sl, 'skada', `${p.name} blev sjuk: ${SJUKDOMAR[k].resa}.`, t);
     },
     // en av färdfolket blir sjuk och dör med sjukdomens dödlighet för en vuxen (färdfolket är vuxna), i hela personer
     fard: (s, sl, t) => {
-      const k: SjukId = temperature(s, t) < RESA.koldFran ? 'forkylning' : 'magsjuka';
+      const k = sjukPaResan(temperature(s, t) < RESA.koldFran ? 'kyla' : 'vatten', () => resRnd(s, sl));
+      if (!k) return;
       count(s, 'resa sjuk');
-      dagbok(s, sl, 'skada', `En av dem blev sjuk: ${k === 'forkylning' ? 'förkyld i kylan' : 'ont i magen av maten och vattnet'}.`, t);
+      dagbok(s, sl, 'skada', `En av dem blev sjuk: ${SJUKDOMAR[k].resa}.`, t);
       if (resRnd(s, sl) < SJUKDOMAR[k].dod.vuxen) FARDVAG.dor?.(s, sl, 1, SJUK_DOD[k], t);
     },
   },

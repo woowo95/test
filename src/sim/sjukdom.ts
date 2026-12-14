@@ -57,12 +57,14 @@ export interface SjukDef {
   vard: string[]; // det som hjälper (vården, 9.5.29 och 9.5.33)
   immun?: true;
   arbete: number; // så mycket orkar den sjuke i arbetet
+  resa?: string; // dagbokens text när en resenär får sjukdomen på vägen ('förkyld i kylan'); bara rader med resa kan drabba ett sällskap på resa (resa.ts, steg 16.3.166)
+  gift?: true; // ett gift i kroppen (svampförgiftningen): den förgiftade får giftets tid i p.poisonUntil (forgiftad i syner.ts, steg 16.3.166)
   blir?: { k: string; why: string }; // den som förlorar mot sjukdomen dör inte av den utan får den här (steg 10.10.12: förkylningen blir lunginflammation)
 }
 const DEF = {
   magsjuka: {
     namn: 'Magsjuka', bf: 'magsjukan', orsak: ['vatten', 'skamd', 'smitta'], smitta: 0.02, inkubation: [0.1, 0.3], langd: [1, 2],
-    dod: { barn: 0.08, vuxen: 0, gammal: 0.05 }, foljd: { diarre: 1 }, vard: ['vatten', 'vila'], arbete: 0.4,
+    dod: { barn: 0.08, vuxen: 0, gammal: 0.05 }, foljd: { diarre: 1 }, vard: ['vatten', 'vila'], arbete: 0.4, resa: 'ont i magen av maten och vattnet',
     stadier: [{ fran: 0, text: 'Magsjuk, ont i magen', fras: 'har ont i magen' }, { fran: 0.5, text: 'Magsjuk, diarré och kräkningar', fras: 'har diarré och kräkningar' }],
   },
   matforgiftning: {
@@ -72,7 +74,7 @@ const DEF = {
   },
   svampforgiftning: {
     namn: 'Svampförgiftning', bf: 'svampförgiftningen', orsak: ['svamp'], smitta: 0, inkubation: [0.05, 0.1], langd: [0.8, 1.2],
-    dod: { barn: 0.4, vuxen: 0.15, gammal: 0.3 }, foljd: { feber: 0.5, diarre: 1 }, vard: ['motgift', 'vatten', 'vila'], arbete: 0.2,
+    dod: { barn: 0.4, vuxen: 0.15, gammal: 0.3 }, foljd: { feber: 0.5, diarre: 1 }, vard: ['motgift', 'vatten', 'vila'], arbete: 0.2, gift: true,
     stadier: [{ fran: 0, text: 'Förgiftad av svamp, ont i magen', fras: 'har ont i magen' }, { fran: 0.5, text: 'Förgiftad av svamp, svag och yr', fras: 'är svag och yr' }],
   },
   bolmortforgiftning: { // för mycket bolmört (steg 15.6.2, syner.ts): torr mun, förvirring och hjärtat som slår fort
@@ -82,7 +84,7 @@ const DEF = {
   },
   forkylning: {
     namn: 'Förkylning', bf: 'förkylningen', orsak: ['kyla', 'smitta'], smitta: 0.04, inkubation: [0.3, 0.6], langd: [2, 3],
-    dod: { barn: 0, vuxen: 0, gammal: 0 }, foljd: { hosta: 0.5 }, vard: ['vila', 'varme'], arbete: 0.7, blir: { k: 'lunginflammation', why: 'efter en förkylning som inte vilades bort' },
+    dod: { barn: 0, vuxen: 0, gammal: 0 }, foljd: { hosta: 0.5 }, vard: ['vila', 'varme'], arbete: 0.7, resa: 'förkyld i kylan', blir: { k: 'lunginflammation', why: 'efter en förkylning som inte vilades bort' },
     stadier: [{ fran: 0, text: 'Förkyld, snuvig', fras: 'är snuvig' }, { fran: 0.4, text: 'Förkyld, hostar', fras: 'hostar' }],
   },
   lunginflammation: {
@@ -164,6 +166,12 @@ export function insjukna(s: State, p: Person, k: SjukId, why?: string) {
   return true;
 }
 // har tecknen kommit (efter inkubationen): bara då är hen sjuk för sig själv och de andra
+// sjukdomen en resenär får av orsaken o (resa.ts, steg 16.3.166): en av raderna med orsaken o och en text för resan (fältet
+// resa); finns flera dras en med slumpen (slump ger 0–1), finns ingen blir ingen sjuk
+export function sjukPaResan(o: SjukOrsak, slump: () => number): SjukId | undefined {
+  const k = (Object.keys(SJUKDOMAR) as SjukId[]).filter(id => SJUKDOMAR[id].resa && SJUKDOMAR[id].orsak.includes(o));
+  return k.length > 1 ? k[Math.floor(slump() * k.length)] : k[0];
+}
 export const isSick = (p: Person, now: number) => !!p.sjuk && now >= p.sjuk.tecken;
 // det kortet säger: stadiet och orsaken
 // symtomen som en verbfras efter sjukdomen ("och hostar"), för notiserna (steg 15.1.118)
