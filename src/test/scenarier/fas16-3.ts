@@ -4570,7 +4570,16 @@ SCENARIER.kostation = {
     for (let i = 0; SIM.living(sm).length < 30; i++) nyInvanare(sm, i % 2 ? 'k' : 'm', 20 + (i * 7) % 30); // en stor by, som vill ha många järnsaker
     for (const p of vuxna(sm)) p.tek = { ...p.tek, smedja: 1 };
     const jarnSaknas = Object.keys(SIM.JARNSAKER).filter(k => SIM.bristNu(sm, k) > 0).length;
+    // järnsakernas egen del av kön, ur fältet ko på deras projekt: ensam ska den vara mer än en smedja hinner, så att det är
+    // järnsakerna (och inte rustningarna och pilarna) som gör att byn vill ha en smedja till
+    const jarnKo = Object.keys(SIM.JARNSAKER).filter(k => SIM.bristNu(sm, k) > 0)
+      .reduce((a, k) => { const ko = SIM.PROJEKT[k]?.ko; return a + (ko && ko.act === 'smida' ? ko.saknas(sm) * ko.min : 0); }, 0);
     const smVid = koKrok.vid(sm, 'smedja'), smBrist = stationBrist(sm, 'smedja'), smForut = SIM.KO.smida(sm);
+    // samma kö utan järnsakernas fält ko: skillnaden ska vara just järnsakernas del, och utan den räcker en smedja
+    const jarnKoFalt = Object.keys(SIM.JARNSAKER).map(k => [k, SIM.PROJEKT[k]?.ko] as const);
+    let smUtan = smVid, smBristUtan = smBrist;
+    try { for (const [k] of jarnKoFalt) if (SIM.PROJEKT[k]) SIM.PROJEKT[k]!.ko = undefined; smUtan = koKrok.vid(sm, 'smedja'); smBristUtan = stationBrist(sm, 'smedja'); }
+    finally { for (const [k, ko] of jarnKoFalt) if (SIM.PROJEKT[k]) SIM.PROJEKT[k]!.ko = ko; }
     SIM.setAmount(sm, 'jarnskrot', 10); sm.projektSaknar = { ...sm.projektSaknar, jarn: { ...sm.projektSaknar?.jarn, beh: 3, n: 3, b: 1 } as SIM.ProjektSaknar };
     const omsmid = SIM.KO.smida(sm);
     SIM.setAmount(sm, 'jarnskrot', 2); const omsmidLite = SIM.KO.smida(sm);
@@ -4604,7 +4613,8 @@ SCENARIER.kostation = {
       [`med 55 kol väntar en kolning (${kolNastan.vid} minuter) och ingen till (${kolNastan.brist.toFixed(2)}); med två milor räcker det (${kolTva.brist.toFixed(2)}); utan mila är den värd kolet som saknas (${kolIngen.brist.toFixed(2)})`, kolNastan.vid === kolMin && kolNastan.brist === 0 && kolTva.brist === 0 && kolIngen.brist === 1],
       [`grillen: 50 fisk i förrådet ger ${grill50.vid.toFixed(0)} minuter i kön och ingen grill till (${grill50.brist.toFixed(2)}, ${grill50.grillar} grill); 1500 fisk som ruttnar inom ett dygn ger ${grillBerg.vid.toFixed(0)} minuter och en till (${grillBerg.brist.toFixed(2)})`, grill50.grillar === 1 && grill50.brist === 0 && grillBerg.brist > 0],
       [`kokgropen: när en fest väntar är kön förberedelsen (${gropFest} minuter, ${SIM.tillagMin('grop')}) och ingen grop till (${gropBrist.toFixed(2)}); laddad ${gropLaddad}, utan fest ${gropUtan}`, gropFest === SIM.tillagMin('grop') && gropFest > 0 && gropBrist === 0 && gropLaddad === 0 && gropUtan === 0],
-      [`smedjan i en by med 30 invånare: ${jarnSaknas} sorters järnsaker saknas, så kön är ${smVid.toFixed(0)} minuter och byn vill ha en till (${smBrist.toFixed(2)})`, jarnSaknas > 0 && smVid > 0 && smBrist > 0],
+      [`smedjan i en by med 30 invånare: ${jarnSaknas} sorters järnsaker saknas, ${jarnKo.toFixed(0)} minuters smide (mer än de ${hinner} en smedja hinner), så kön är ${smVid.toFixed(0)} minuter och byn vill ha en till (${smBrist.toFixed(2)})`, jarnSaknas > 0 && jarnKo > hinner && Math.abs(smVid - smUtan - jarnKo) < 1e-6 && smBrist > 0],
+      [`utan järnsakerna i kön är den ${smUtan.toFixed(0)} minuter (${(smVid - smUtan).toFixed(0)} mindre) och byn vill ha ${smBristUtan.toFixed(2)} smedjor till, mindre än med dem`, smBristUtan < smBrist],
       [`omsmidet: utan skrot ${smForut} minuter, med 10 skrot och 3 järn som saknas ${omsmid} (3 omgångar à ${SIM.JARNSAK.omMin}), med 2 skrot ${omsmidLite}`, smForut === 0 && omsmid === 3 * SIM.JARNSAK.omMin && omsmidLite === SIM.JARNSAK.omMin],
       [`färgningen: 25 tunikor av lin och vejde är ${farg25.ko} minuter i kön och byn vill ha ett örtkök till (${farg25.brist.toFixed(2)}); utan växter ${fargUtan.ko}, med 2 tunikor ${farg2.ko}`, farg25.ko === 25 * SIM.FARG.min && farg25.brist > 0 && fargUtan.ko === 0 && farg2.ko === 2 * SIM.FARG.min],
       [`bara högsätet är ett per by (${enda.join(', ')})`, enda.length === 1 && enda[0] === 'hogsate'],
