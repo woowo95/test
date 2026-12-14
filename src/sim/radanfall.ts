@@ -49,10 +49,11 @@ export const BYANFALL = balans('byanfall', {
 // antalet upphöjt till BYANFALL.antalVikt, och chansen att vinna är den egna styrkan i kvadrat delad med båda sidornas
 // kan byn göra saken k: tekniken finns, och det den görs av kan byn också göra (eller samla utan teknik)
 export function byKanGora(tek: readonly string[], k: string, djup = 0): boolean {
-  const sk = SAKER[k]?.skaffa as { tek?: string; av?: Record<string, number> } | undefined;
+  const sk = SAKER[k]?.skaffa;
   if (!sk) return false;
   if (sk.tek && !tek.includes(sk.tek)) return false;
-  return djup > 4 || Object.keys(sk.av ?? {}).every(m => !SAKER[m]?.skaffa || byKanGora(tek, m, djup + 1));
+  const kan = (m: string) => !SAKER[m]?.skaffa || byKanGora(tek, m, djup + 1);
+  return djup > 4 || (Object.keys(sk.av ?? {}).every(kan) && (!sk.eller || sk.eller.av.some(kan))); // eller: ett av dem räcker (steg 16.3.163)
 }
 export interface RadUtr { vapen: Vapen; klader: string[]; skold?: true; skoldJarn?: true }
 const SKOLDAR = ['jarnskold', 'skold'];

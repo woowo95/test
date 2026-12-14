@@ -329,7 +329,7 @@ const DEF = {
   stallaFram: { namn: 'Ställer fram varor', slag: 'hantverk', verb: 'ställer fram varor', fardighet: 'handel', kunna: 0.2 }, // till varubordet (affar.ts, steg 14.1.8)
   betjana: { namn: 'Betjänar', yrke: 'Värd', nara: true, slag: 'prata', verb: 'betjänar', fardighet: 'handel', kunna: 0.2, stilla: true, framme: true }, // vid disken (kassa.ts, steg 14.1.6)
   slagtra: { namn: 'Täljer ett slagträ', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' },
-  skara_remsor: { namn: 'Skär remsor', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'elden' }, skara_lin: { namn: 'Skär remsor av lin', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'elden' }, nal: { namn: 'Slipar en bennål', slag: 'hantverk', hantverk: true, verb: 'slipar', plats: 'station' }, // förbanden (steg 9.5.15)
+  skara_remsor: { namn: 'Skär remsor', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'elden' }, nal: { namn: 'Slipar en bennål', slag: 'hantverk', hantverk: true, verb: 'slipar', plats: 'station' }, // förbanden (steg 9.5.15)
   kalke: { namn: 'Gör en kälke', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // steg 10.10.2
   vagn: { namn: 'Gör en vagn', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // steg 11.11.2
   plog: { namn: 'Gör en plog', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // steg 13.7.2

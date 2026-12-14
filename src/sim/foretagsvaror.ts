@@ -6,7 +6,7 @@ import { sakOrd } from './ord';
 import { SKILLS, type Act, type Person, type Skill, type State } from './typer';
 import { ACTS } from './handlingar';
 import { SAKER, gruppOf } from './saker';
-import { RECEPT } from './recept';
+import { RECEPT, ettAv } from './recept';
 import { TILLVERKA } from './tillverka';
 import { DJUR, GORS, canMake } from './redskap';
 import { knows } from './teknik';
@@ -22,7 +22,7 @@ function sattFor(k: string): Satt[] {
   if (!SATT) {
     const m = new Map<string, Satt[]>(), lagg = (q: string, x: Satt) => { const l = m.get(q) ?? []; l.push(x); m.set(q, l); };
     for (const g in GORS) for (const q of GORS[g]!) { const r = (RECEPT as Record<string, { av?: Record<string, number>; min: number; ger?: number }>)[q] ?? SAKER[q]?.skaffa; lagg(q, { act: g as Act, av: r?.av ?? {}, ger: r?.ger ?? 1, min: r?.min, tek: SAKER[q]?.skaffa?.tek, gor: true }); }
-    for (const d of Object.values(TILLVERKA)) lagg(d.ger, { act: d.act, av: d.av, ger: d.n, min: d.min, tek: d.tek });
+    for (const d of Object.values(TILLVERKA)) lagg(d.ger, { act: d.act, av: ettAv(d), ger: d.n, min: d.min, tek: d.tek });
     for (const q in SAKER) { const f = SAKER[q]!.skaffa; if (f?.act && !f.av && ACTS[f.act as Act]) lagg(q, { act: f.act as Act, av: {}, ger: 1, tek: f.tek }); }
     for (const art of Object.values(DJUR) as { sak: string; slakt: Record<string, number> }[]) { const f = SAKER[art.sak]?.skaffa; if (f?.act && ACTS[f.act as Act]) for (const q in art.slakt) lagg(q, { act: f.act as Act, av: {}, ger: art.slakt[q]!, tek: f.tek }); }
     SATT = m;

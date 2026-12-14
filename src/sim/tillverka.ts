@@ -1,4 +1,4 @@
-import { RECEPT, saltRader, saltRecept } from './recept';
+import { RECEPT, saltRader, saltRecept, type Eller } from './recept';
 import { fargKrok } from './fargkrok';
 import { Act } from './typer';
 import { GARVHUD, garvAct } from './handlingar';
@@ -14,12 +14,11 @@ import { GARVHUD, garvAct } from './handlingar';
 // Ur den långa kodkartan (steg 16.1.47):
 // Det som tillverkas till lagret och inte hör till ett annat system (steg 7.5–7.7): registret `TILLVERKA`, med vad byn
 // vill ha och vid vilken station.
-export interface TillverkDef { vatska?: { v: string; n: number }; kruka?: string; act: Act; ger: string; n: number; av: Record<string, number>; min: number; tek: string; vill: number; text: string; forsta: string; vatten?: true; verktyg?: string; eld?: true; eller?: { av: string[]; n: number }; sjud?: number; syr?: true; farg?: true } // farg = växterna till en färg läggs till (målarfärgen, steg 16.3.17: fargKrok.malarAv) // eld = kokas vid en eld som brinner, om inte vid stationen; eller = en av de här också (den byn har mest av); sjud = minuter vätskan sjuder i krukan på elden utan någon som arbetar (kokningen, matlagning.ts)
+export interface TillverkDef { vatska?: { v: string; n: number }; kruka?: string; act: Act; ger: string; n: number; av: Record<string, number>; min: number; tek: string; vill: number; text: string; forsta: string; vatten?: true; verktyg?: string; eld?: true; eller?: Eller; sjud?: number; syr?: true; farg?: true } // farg = växterna till en färg läggs till (målarfärgen, steg 16.3.17: fargKrok.malarAv) // eld = kokas vid en eld som brinner, om inte vid stationen; eller = en av de här också (den byn har mest av); sjud = minuter vätskan sjuder i krukan på elden utan någon som arbetar (kokningen, matlagning.ts)
 export const TILLVERKA: Record<string, TillverkDef> = {
   hugga_sten: { act: 'hugga_sten', ger: 'huggen_sten', n: 1, av: RECEPT.huggen_sten.av!, min: RECEPT.huggen_sten.min, tek: 'stenhuggarplats', vill: 8, text: 'Hugger till en sten.', forsta: '{namn} högg byns första huggna sten.' },
   klyva_plank: { act: 'klyva_plank', ger: 'plankor', n: 2, av: RECEPT.plankor.av!, min: RECEPT.plankor.min, tek: 'klyvplats', vill: 8, text: 'Klyver virke till plankor.', forsta: '{namn} klöv byns första plankor.' },
-  skara_remsor: { act: 'skara_remsor', ger: 'remsa', n: 2, av: RECEPT.remsa.av!, min: RECEPT.remsa.min, tek: 'kniv', vill: 4, text: 'Skär remsor av ett skinn till förband.', forsta: '{namn} skar byns första remsor till förband.' }, // steg 9.5.15
-  skara_lin: { act: 'skara_lin', ger: 'remsa', n: 2, av: RECEPT.remsa_lin.av!, min: RECEPT.remsa_lin.min, tek: 'kniv', vill: 4, text: 'Skär remsor av lintyg till förband.', forsta: '{namn} skar byns första remsor av lin.' }, // går först när byn har lintyg
+  skara_remsor: { act: 'skara_remsor', ger: 'remsa', n: RECEPT.remsa.ger, av: RECEPT.remsa.av, eller: RECEPT.remsa.eller, min: RECEPT.remsa.min, tek: 'kniv', vill: 4, text: 'Skär remsor av ett skinn eller ett lintyg till förband.', forsta: '{namn} skar byns första remsor till förband.' }, // steg 9.5.15; av skinn eller lintyg, det man har mest av (steg 16.3.163)
   koka_vatten: { act: 'koka_vatten', ger: 'kokt', n: 1, av: {}, min: 2, tek: 'kruka', vill: 4, vatten: true, eld: true, text: 'Kokar vatten i en lerkruka.', forsta: '{namn} kokade vatten för första gången, så att det blev rent.' }, // steg 9.5.25
   mala_korn: { act: 'mala_korn', ger: 'mjol', n: RECEPT.mjol.ger!, av: RECEPT.mjol.av!, min: RECEPT.mjol.min, tek: 'kvarnsten', vill: 8, text: 'Mal korn till mjöl vid kvarnstenen.', forsta: '{namn} malde byns första mjöl.' }, // steg 9.6.22
   // fisken och varje köttslag saltas för sig, en rad i SALTAS (recept.ts) var, med receptet ur RECEPT och råvaran i stället för den

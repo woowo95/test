@@ -21,7 +21,12 @@ export const KOTTSLAG: readonly string[] = ['kott', 'vargkott', 'radjurkott', 'f
 // bara arbetet: materialet är djuret.
 // bank = stationen där det görs fortare och bättre än för hand (steg 9.4.5), bara = det görs bara där, kniv = det täljs och kräver
 // kniven som ligger på bänken. act = handlingen som gör saken när den inte görs i ett eget register (nävern täljs, steg 16.3.54)
-export interface ReceptRad { var: 'sak' | 'station' | 'tillbehor' | 'dorr' | 'plagg'; av?: Record<string, number>; ger?: number; min: number; slag?: TidSlag; tek?: string; verktyg?: Record<string, string>; mangd?: number; bank?: 'snickarbank' | 'drejskiva'; bara?: true; kniv?: true; act?: string }
+export interface ReceptRad { var: 'sak' | 'station' | 'tillbehor' | 'dorr' | 'plagg'; av?: Record<string, number>; ger?: number; min: number; slag?: TidSlag; tek?: string; verktyg?: Record<string, string>; mangd?: number; bank?: 'snickarbank' | 'drejskiva'; bara?: true; kniv?: true; act?: string; eller?: Eller }
+// eller = en av de här också, n av den (steg 16.3.163): den som gör saken tar det hen har mest av (tillverkAv i tillverka.ts).
+// ettAv är receptet med det första av dem, där ett recept räknas utan en by (värdet); alltAv har alla, där det frågas vad som går åt till saken
+export interface Eller { av: string[]; n: number }
+export const ettAv = (r: { av?: Record<string, number>; eller?: Eller }): Record<string, number> => r.eller ? { ...r.av, [r.eller.av[0]!]: r.eller.n } : r.av ?? {};
+export const alltAv = (r: { av?: Record<string, number>; eller?: Eller }): Record<string, number> => r.eller ? { ...r.av, ...Object.fromEntries(r.eller.av.map(m => [m, r.eller!.n])) } : r.av ?? {};
 
 // Balanstal (regel 8): materialet och minuterna för stationerna, möblerna, tillbehören och dörrarna
 export const RT = balans('recept', {
@@ -230,8 +235,8 @@ const DEF = {
   plog: { var: 'sak', av: { virke: 2, rep: 1 }, min: 5, slag: 'stor', tek: 'plog', bank: 'snickarbank', bara: true }, // steg 13.7.2: en årder av virke som ett dragdjur drar över fältet
   bagborr: { var: 'sak', av: { ved: 1, grenar: 2, rep: 1 }, min: 3, slag: 'liten', tek: 'bagborr', bank: 'snickarbank', bara: true }, // steg 10.6.13: en båge av gren och rep, en pinne och en skiva
   krok: { var: 'sak', av: { virke: 1 }, min: 3, slag: 'liten', tek: 'protes', bank: 'snickarbank', bara: true }, ogonlapp: { var: 'sak', av: { skinn: 1 }, min: 3, slag: 'liten' },
-  // förbanden (steg 9.5.15): remsor av skinn eller lin (två av varje), och nålen av ben som såret sys med
-  remsa: { var: 'sak', av: { skinn: 1 }, ger: 2, min: 2, slag: 'liten', tek: 'kniv' }, remsa_lin: { var: 'sak', av: { lintyg: 1 }, ger: 2, min: 2, slag: 'liten', tek: 'kniv' },
+  // förbanden (steg 9.5.15): remsor av ett skinn eller ett lintyg, det man har mest av (två av varje, steg 16.3.163), och nålen av ben som såret sys med
+  remsa: { var: 'sak', av: {}, eller: { av: ['skinn', 'lintyg'], n: 1 }, ger: 2, min: 2, slag: 'liten', tek: 'kniv' },
   nal: { var: 'sak', av: { ben: 1 }, min: 3, slag: 'liten', tek: 'bensyl', verktyg: { sten: 'en sten', flinta: 'en flinta' } },
   naverask: { var: 'sak', av: { naver: 1, rep: 1 }, min: 3, slag: 'liten', tek: 'naverask' }, // näveraskan (steg 9.4.13): viks av näver och sys ihop med rep, för hand eller fortare vid slöjdbänken
   lerkruka_liten: { var: 'sak', av: { lera: 1 }, min: 3, slag: 'liten', tek: 'kruka', bank: 'drejskiva' }, lerkruka_mellan: { var: 'sak', av: { lera: 2 }, min: 4, slag: 'liten', tek: 'kruka', bank: 'drejskiva' }, lerkruka_stor: { var: 'sak', av: { lera: 4 }, min: 4, slag: 'liten', tek: 'kruka', bank: 'drejskiva' }, // lerkrukan i tre storlekar (steg 9.4.11, KRUKOR i kruka.ts): byggs upp för hand av lera med sand i

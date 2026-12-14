@@ -350,6 +350,13 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
       for (const [gl, { act }] of Object.entries(NYTT)) if (gl !== act && p.habit?.[gl] !== undefined) { p.habit[act] = (p.habit[act] ?? 0) + p.habit[gl]; delete p.habit[gl]; }
     }
   }],
+  [80, 'remsorna skärs i ett recept av skinn eller lintyg (steg 16.3.163): den som skar remsor av lin (skara_lin) skär remsor (skara_remsor), och vanorna läggs ihop', s => {
+    for (const p of s.people) {
+      const t = p.task as (Omit<Task, 'act'> & { act: string }) | undefined;
+      if (t?.act === 'skara_lin') t.act = 'skara_remsor';
+      if (p.habit?.skara_lin !== undefined) { p.habit.skara_remsor = (p.habit.skara_remsor ?? 0) + p.habit.skara_lin; delete p.habit.skara_lin; }
+    }
+  }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

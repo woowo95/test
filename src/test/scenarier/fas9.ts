@@ -316,7 +316,7 @@ function forbanden(): [string, boolean][] {
   const { HALSA, RECEPT: R, halsaSteg, addTool, setAmount } = SIM;
   const s = createState(1, START), [g, q] = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
   const vard = vardPa;
-  const recept = R.remsa.av.skinn === 1 && R.remsa.ger === 2 && R.remsa_lin.av.lintyg === 1;
+  const recept = R.remsa.eller.n === 1 && R.remsa.eller.av.includes('skinn') && R.remsa.eller.av.includes('lintyg') && R.remsa.ger === 2; // ett skinn eller ett lintyg ger två remsor (steg 16.3.163)
   // remsan ensam skyddar bättre än mossan ensam (mossa under en remsa är bäst, steg 12.1.6, scenariot myrmossa)
   setAmount(s, 'remsa', 1); setAmount(s, 'mossa', 0);
   q.skador = [{ d: 'bal', k: 'skarsar', g: 0.4, b: 1 }]; vard(s, g, q);

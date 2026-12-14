@@ -104,7 +104,7 @@ import { vilPlats } from './mobler';
 import { type Fonster, ageIndex, fonsterVikt, isLight, yearNo } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap } from './typer';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
-import { RECEPT } from './recept';
+import { RECEPT, alltAv } from './recept';
 import { TILLVERKA, TILLVERKA_LIST } from './tillverka';
 import { MATERIALMAL, MATERIAL_LIST, Materialslag, arMaterial, materialBuffert, materialJag, tandBuffert, tandSlag, type Forradsmal, type Resurs } from './forradsmal';
 import { balans } from './balans';
@@ -539,11 +539,11 @@ Object.assign(brukKrok, {
     const c = receptMinne.get(p);
     if (c && c.now === s.now) return c.ut;
     const tot = habitTotal(p), ut: Record<string, number>[] = [];
-    for (const k of PROJEKT_LIST) { const a = PROJEKT[k].arbete, av = a && ((RECEPT as Record<string, { av?: Record<string, number> }>)[a.k ?? k]?.av ?? TILLVERKA[k]?.av); if (av && habitShare(p, [a.act], tot) > DELA.yrke) ut.push(av); }
+    for (const k of PROJEKT_LIST) { const a = PROJEKT[k].arbete, av = a && ((RECEPT as Record<string, { av?: Record<string, number> }>)[a.k ?? k]?.av ?? (TILLVERKA[k] && alltAv(TILLVERKA[k]))); if (av && habitShare(p, [a.act], tot) > DELA.yrke) ut.push(av); }
     receptMinne.set(p, { now: s.now, ut });
     return ut;
   },
-  ravara: (k: string) => (ravaror ??= new Set([...Object.values(RECEPT as Record<string, { av?: Record<string, number> }>), ...Object.values(TILLVERKA), ...Object.values(SAKER).map(d => d!.skaffa ?? {})].flatMap(r => Object.keys((r as { av?: Record<string, number> }).av ?? {})))).has(k),
+  ravara: (k: string) => (ravaror ??= new Set([...Object.values(RECEPT as Record<string, { av?: Record<string, number> }>), ...Object.values(TILLVERKA), ...Object.values(SAKER).map(d => d!.skaffa ?? {})].flatMap(r => Object.keys(alltAv(r as { av?: Record<string, number> }))))).has(k),
 });
 // det övriga efter vad det används till (steg 16.3.96, behov.ts): pyntet ur villPynt och pyntOf (alla vuxna som sover inne tycker
 // om pynt, och krukan är pynt), instrumenten ur framträdandena och behållarna ur vätskorna man gör i sitt arbete (TILLVERKA)

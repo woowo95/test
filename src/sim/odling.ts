@@ -1,3 +1,4 @@
+import { alltAv } from './recept';
 import { iHageRuta } from './hagruta';
 import { notis } from './notiser';
 import { stubbeOn } from './stubbar';
@@ -265,8 +266,8 @@ function gorsAv(k: string) {
   if (!gjorsAv) {
     gjorsAv = new Map();
     const lagg = (m: string, x: string, per: number) => { const l = gjorsAv!.get(m) ?? []; if (!l.some(e => e.x === x)) l.push({ x, per }); gjorsAv!.set(m, l); };
-    for (const x in SAKER) { const sk = SAKER[x]!.skaffa; for (const m in sk?.av ?? {}) lagg(m, x, sk!.av![m] / (sk!.ger ?? 1)); }
-    for (const d of Object.values(TILLVERKA)) for (const m in d.av) lagg(m, d.ger, d.av[m] / (d.n || 1));
+    for (const x in SAKER) { const sk = SAKER[x]!.skaffa, av = sk ? alltAv(sk) : {}; for (const m in av) lagg(m, x, av[m]! / (sk!.ger ?? 1)); } // alltAv: remsan görs av skinn eller lintyg (steg 16.3.163)
+    for (const d of Object.values(TILLVERKA)) { const av = alltAv(d); for (const m in av) lagg(m, d.ger, av[m]! / (d.n || 1)); }
   }
   return gjorsAv.get(k) ?? [];
 }

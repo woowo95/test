@@ -13,7 +13,7 @@ for (const g of Object.keys(GRUPP) as ReceptRad['var'][]) {
   console.log(`\n${GRUPP[g]} (${rader.length})`);
   for (const id of rader) {
     const r = RECEPT[id] as ReceptRad;
-    const av = Object.entries(r.av ?? {}).map(([k, n]) => `${n} ${k}`).join(' + ') || '—';
+    const av = [...Object.entries(r.av ?? {}).map(([k, n]) => `${n} ${k}`), ...(r.eller ? [`${r.eller.n} ${r.eller.av.join(' eller ')}`] : [])].join(' + ') || '—'; // eller: steg 16.3.163
     const extra = [r.ger && r.ger !== 1 ? `ger ${r.ger}` : '', r.mangd ? `mängd ${r.mangd}` : '', r.tek ? `kräver ${r.tek}` : '',
       r.verktyg ? 'verktyg ' + Object.values(r.verktyg).join('/') : '', r.slag ? `tid: ${r.slag}` : ''].filter(Boolean).join(', ');
     console.log(`  ${id.padEnd(16)} ${av.padEnd(34)} ${String(r.min).padStart(4)} min${extra ? '  ' + extra : ''}`);

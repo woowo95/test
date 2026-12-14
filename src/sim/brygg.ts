@@ -8,6 +8,7 @@
 // Bryggningen (steg 9.6.12–9.6.13): registret BRYGD (vin och öl), bryggkaret som station med satsen i sig
 // (`Station.sats`), `bryggVal` (lägga i, hälla upp, malta), `bryggKlar`, `maltaKlar`, `stepBrygg` (jäsningen) och
 // `olUpptackt`. Scenarierna `vin` och `ol`.
+import { ettAv } from './recept';
 import { balans } from './balans';
 import { SAKER, isFood } from './saker';
 import { foodDays } from './ekonomi';
@@ -202,7 +203,7 @@ export function vatskaUr(k: string): Ur | undefined {
   if (vatskeUr.has(k)) return vatskeUr.get(k);
   let u: Ur | undefined;
   const t = Object.values(TILLVERKA).find(d => d.ger === k && (!SAKER[k] || d.vatska));
-  if (t) u = { av: { ...t.av, ...(t.eller ? { [t.eller.av[0]!]: t.eller.n } : {}), ...(t.vatska ? { [t.vatska.v]: t.vatska.n } : {}) }, min: t.min, ger: t.n, tek: t.tek };
+  if (t) u = { av: { ...ettAv(t), ...(t.vatska ? { [t.vatska.v]: t.vatska.n } : {}) }, min: t.min, ger: t.n, tek: t.tek };
   else if (k === 'sprit') u = { av: { vin: BRYGG.brannVin }, min: BRYGG.brannMin + BRYGG.tappMin, ger: 1, tek: 'sprit' };
   else if (BRYGD[k]) u = { av: BRYGD[k]!.av, min: BRYGG.prepMin + BRYGG.tappMin, ger: BRYGD[k]!.ger, tek: BRYGD[k]!.tek };
   vatskeUr.set(k, u);

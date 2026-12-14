@@ -12,6 +12,7 @@
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Värde (sedan v43, steg 1.4.1). Visas som ⚖ i rubriken och per sak i förrådslistan
+import { ettAv } from './recept';
 import { ACTS, SNABBARE } from './handlingar';
 import { SAKER, SAK_LIST, gruppOf } from './saker';
 import { TEK } from './teknik';
@@ -60,7 +61,7 @@ export function nivaOf(k: string): number {
   let n = sakNiva.get(k);
   if (n === undefined) {
     const f = urOf(k) ?? SAKER[k]?.skaffa;
-    n = f && 'niva' in f && f.niva !== undefined ? f.niva : Math.max(f?.tek ? nivaOfTek(f.tek) : 0, ...Object.keys(f?.av ?? {}).map(nivaOf));
+    n = f && 'niva' in f && f.niva !== undefined ? f.niva : Math.max(f?.tek ? nivaOfTek(f.tek) : 0, ...Object.keys(f ? ettAv(f) : {}).map(nivaOf));
     sakNiva.set(k, n);
   }
   return n;
@@ -95,10 +96,11 @@ function rakna(k: string): number {
   else {
     // en sak med egen tid (hö, flinta) räknas på den; arbetet (act) säger då bara vem som skaffar den (steg 6.2.19)
     let x = (f.tid ?? 0) / SNABBARE + (f.act && f.tid === undefined ? actTid(f.act) : 0) + (f.min ?? 0) / 60 * ARBETE;
-    for (const j in f.av ?? {}) x += f.av![j] * grundvarde(j);
+    const av = ettAv(f); // remsan av skinn eller lintyg räknas av det första (steg 16.3.163)
+    for (const j in av) x += av[j]! * grundvarde(j);
     x /= f.ger ?? 1; // ett recept som ger flera (en ved blir fyra näver)
     // påslaget räknas bara för de nivåer saken ligger över sitt högsta material: materialets värde bär redan sina (steg 15.1.30)
-    const matNiva = Math.max(0, ...Object.keys(f.av ?? {}).map(nivaOf));
+    const matNiva = Math.max(0, ...Object.keys(av).map(nivaOf));
     v = x * (1 + VARDE.nivaPaslag * Math.max(0, nivaOf(k) - matNiva)) * (f.sallsynt ? VARDE.sallsynt : 1) * (1 + (urOf(k)?.pa ?? 0));
   }
   raVarde.set(k, v);

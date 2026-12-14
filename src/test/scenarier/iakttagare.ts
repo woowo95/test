@@ -24,7 +24,7 @@ export const SALLSYNT: Record<string, string> = {
   koka_te: 'örtteet (steg 9.5.8) kräver tekniken Örtte på nivå 4 och en lerkruka; scenariot vatskor prövar det',
   orte: 'som koka_te; scenariot vatskor prövar det',
   protes: 'proteserna (steg 9.5.11) görs först när någon förlorat en del och byn har snickarbänken; scenariot protes prövar dem', krycka: 'som protes; scenarierna protes och benbrott prövar den', traben: 'som protes; scenariot protes prövar det', krok: 'som protes; scenariot protes prövar den', ogonlapp: 'görs bara åt den som förlorat ett öga (steg 9.5.11); scenariot protes prövar den',
-  nal: 'nålen (steg 9.5.15) görs när ett stort sår ska sys; scenariot pilisaret prövar den', koka_vatten: 'kokat vatten (steg 9.5.25) kräver lerkrukan och ett infekterat sår; scenariot infektion prövar det', skara_lin: 'remsor av lin kräver lintyg (steg 9.5.15); scenariot pilisaret prövar dem', lakesalva: 'läkesalvan (steg 9.5.10) är en teknik på nivå 5; scenariot salva prövar den',
+  nal: 'nålen (steg 9.5.15) görs när ett stort sår ska sys; scenariot pilisaret prövar den', koka_vatten: 'kokat vatten (steg 9.5.25) kräver lerkrukan och ett infekterat sår; scenariot infektion prövar det', lakesalva: 'läkesalvan (steg 9.5.10) är en teknik på nivå 5; scenariot salva prövar den',
   snickarbank: 'snickarbänken (steg 9.4.4) kräver klyvplatsen, sällan på 35 dygn; scenariot snickarbank prövar den',
   halsband_fjaderband: 'fjädrarna kommer bara från fåglarna, som få byar fångar, och halsbanden är få; scenariot fjaderband prövar det',
   fangeVantar: 'rövaren som ger upp i en strid väntar på hur striden slutar (steg 11.12.6), och rövarna ger sällan upp på 50 dygn; scenarierna fangar och fangeval prövar det',

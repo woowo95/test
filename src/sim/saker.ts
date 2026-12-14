@@ -1,5 +1,5 @@
 import type { TidSlag } from './tider';
-import { RECEPT } from './recept';
+import { RECEPT, type Eller } from './recept';
 import { kladSaker, type PlaggFor, type PlaggRoll } from './klader';
 import { MALTIDSNIVA, rattSaker, type Maltidsniva } from './ratter';
 import { GREN } from './typer';
@@ -69,7 +69,7 @@ interface Gors { text: string; stat: string; forsta: string; fame?: string; igen
 // eller görs av andra saker (av = så många av varje, min = minuters arbete; det är också så lång tid det tar att göra ett redskap
 // eller ett rep; slag = vilket slag av arbete tiden hör till, med minuterna i TIDSLAG i tider.ts, steg 2.12.8). tek = tekniken som behövs, sallsynt = svår att hitta,
 // verktyg = något av dem behövs men finns kvar (det första som finns används), med ordet för det i texterna, ger = så många blir det av receptet (nävern, steg 6.3.3)
-interface Skaffa { ger?: number; act?: string; tid?: number; av?: Record<string, number>; min?: number; slag?: TidSlag; tek?: string; sallsynt?: true; verktyg?: Record<string, string> }
+interface Skaffa { ger?: number; act?: string; tid?: number; av?: Record<string, number>; min?: number; slag?: TidSlag; tek?: string; sallsynt?: true; verktyg?: Record<string, string>; eller?: Eller } // eller: recept.ts (steg 16.3.163)
 
 // Nya saker läggs sist, och ordningen ska inte ändras. Den styr i vilken ordning saker betalas i ett byte (payable i behov.ts),
 // i vilken ordning mapparna visas (FOLDERS) och vilket av två

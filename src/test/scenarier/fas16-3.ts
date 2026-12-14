@@ -2688,7 +2688,7 @@ SCENARIER.uppdragvantat = {
 };
 
 SCENARIER.remsor = {
-  text: 'Steg 16.3.40: remsorna får sitt förrådsmål när någon kan kniven, inte när någon kommit en bit på väg mot den. Med kniven på 0,3 hos alla och ingen som kan den är remsans mål 0; när en kan kniven vill byn ha en remsa per invånare, och förrådet räknar då med dem',
+  text: 'Steg 16.3.40: remsorna får sitt förrådsmål när någon kan kniven, inte när någon kommit en bit på väg mot den. Med kniven på 0,3 hos alla och ingen som kan den är remsans mål 0; när en kan kniven vill byn ha en remsa per invånare, och förrådet räknar då med dem. Steg 16.3.163: remsorna skärs i ett recept av ett skinn eller ett lintyg, det man har mest av, och en by med lintyg men utan skinn skär remsor av lintyget',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), folk = living(s);
     const st = SIM.styreAv(s); if (st.pabud) st.pabud.lager_remsa = 0; // inget påbud om lagret: målet är remsans eget
@@ -2697,9 +2697,25 @@ SCENARIER.remsor = {
     const pa = SIM.MATERIALMAL.remsa.min(s), bPa = SIM.materialBuffert(s, 'remsa'), nKan = folk.filter(p => SIM.knows(p, 'kniv')).length;
     folk[0].tek!.kniv = 1;
     const kan = SIM.MATERIALMAL.remsa.min(s), bKan = SIM.materialBuffert(s, 'remsa');
+    // steg 16.3.163: remsorna skärs i ett recept av ett skinn eller ett lintyg, det man har mest av. En by med lintyg men utan
+    // skinn, där alla kan kniven, skär remsor av lintyget när den går
+    const l = SIM.cloneState(testBy(3)), lf = living(l), lst = SIM.styreAv(l); if (lst.pabud) lst.pabud.lager_remsa = 0;
+    for (const p of lf) (p.tek ??= {}).kniv = 1;
+    SIM.setAmount(l, 'skinn', 0); SIM.setAmount(l, 'lintyg', 6); SIM.setAmount(l, 'remsa', 0); tandOchFlinta(l); SIM.touch(l);
+    const lv = vuxna(l)[0]!, proj = SIM.PROJEKT.skara_remsor!, avLin = proj.recept!(l, lv, { kyla: false, gras: 0 })?.av;
+    const handlingar = Object.keys(SIM.TILLVERKA).filter(k => SIM.TILLVERKA[k]!.ger === 'remsa');
+    // med både skinn och lintyg tas det man har mest av
+    const b = SIM.cloneState(l); SIM.setAmount(b, 'skinn', 9); SIM.touch(b);
+    const avSkinn = proj.recept!(b, vuxna(b)[0]!, { kyla: false, gras: 0 })?.av;
+    let skar = 0, skinnNar = 0;
+    const tid = korTills(l, () => SIM.amountOf(l, 'remsa') >= 2, 3 * SIM.DAY / 1000, () => { for (const p of living(l)) if (p.task?.act === 'skara_remsor') { skar++; skinnNar = Math.max(skinnNar, SIM.amountOf(l, 'skinn')); } });
+    const remsor = SIM.amountOf(l, 'remsa'), lin = SIM.amountOf(l, 'lintyg');
     return [
       [`ingen kan kniven, alla har kommit 0,3 på väg: remsans mål ${pa} (förrådet vill ha ${bPa}; ${nKan} kan kniven)`, pa === 0 && bPa === 0 && nKan === 0],
       [`när en kan kniven vill byn ha en remsa per invånare: ${kan} av ${folk.length} (förrådet vill ha ${bKan})`, kan === folk.length && bKan >= folk.length],
+      [`remsorna har ett recept och en handling (${handlingar.join(', ')}): av ett skinn eller ett lintyg (${JSON.stringify(SIM.RECEPT.remsa.eller)})`, handlingar.length === 1 && !('remsa_lin' in SIM.RECEPT)],
+      [`utan skinn och med lintyg skärs remsorna av lintyget (${JSON.stringify(avLin)}); med 9 skinn och 6 lintyg av skinnet (${JSON.stringify(avSkinn)})`, avLin?.lintyg === 1 && !avLin.skinn && avSkinn?.skinn === 1 && !avSkinn.lintyg],
+      [`byn utan skinn skär remsor av lintyget när den går: ${remsor} remsor efter ${(tid / 3600).toFixed(1)} timmar, lintyget ${6} -> ${lin}, skinn när de skar ${skinnNar}`, skar > 0 && remsor >= 2 && lin < 6 && skinnNar === 0],
     ];
   },
 };
@@ -4669,15 +4685,15 @@ SCENARIER.pavag = {
       const salvaDel0 = SIM.paVagDel(s, salva, p), salvaV0 = sv();
       c!.task = { act: salva.arbete!.act, text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + salva.arbete!.min * 60000 } as SIM.Task;
       const salvaDel1 = SIM.paVagDel(s, salva, p), salvaV1 = sv(), salvaBuff = SIM.materialBuffert(s, 'salva'), salvaN = SIM.TILLVERKA.koka_salva!.n;
-      // remsorna görs av två rader i TILLVERKA (av skinn och av lin, båda ger remsa): den som skär remsor av lin räknas bort från
-      // bristen för remsorna av skinn. Byn kan kniven, så att remsans buffert är större än 0
+      // remsorna: en annan som skär remsor (av skinn eller lintyg, ett recept, steg 16.3.163) räknas bort från bristen.
+      // Byn kan kniven, så att remsans buffert är större än 0
       for (const q of living(s)) q.tek = { ...q.tek, kniv: 1 };
       SIM.touch(s);
       const remsor = SIM.PROJEKT.skara_remsor!, rv = () => SIM.personVarde(s, 'skara_remsor', [p!], 1, p);
       a!.task = undefined;
       const remsDel0 = SIM.paVagDel(s, remsor, p), remsV0 = rv();
-      a!.task = { act: 'skara_lin', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + SIM.TILLVERKA.skara_lin!.min * 60000 } as SIM.Task;
-      const remsDel1 = SIM.paVagDel(s, remsor, p), remsV1 = rv(), remsBuff = SIM.materialBuffert(s, 'remsa'), linN = SIM.TILLVERKA.skara_lin!.n;
+      a!.task = { act: 'skara_remsor', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + SIM.TILLVERKA.skara_remsor!.min * 60000 } as SIM.Task;
+      const remsDel1 = SIM.paVagDel(s, remsor, p), remsV1 = rv(), remsBuff = SIM.materialBuffert(s, 'remsa'), linN = SIM.TILLVERKA.skara_remsor!.n;
       // mossan (mossa.ts, ett eget projekt i en by med myr) också: det turen vid platsen ger
       const ms = SIM.createState(myrBy().seed, START); klockan(ms, 8);
       for (const q of SIM.living(ms)) q.task = undefined;
@@ -4698,7 +4714,7 @@ SCENARIER.pavag = {
         [`leran: ingen gräver ${lera0}, en tur på väg är ${leraTur} av 4 (${lera1})`, lera0 === 0 && Math.abs(lera1 - leraTur / 4) < 1e-9],
         [`repet: ingen tvinnar ${rep0}, en timmes tvinnande är på väg (${rep1.toFixed(3)})`, rep0 === 0 && rep1 > 0],
         [`salvan: ingen kokar ${salvaDel0}, en omgång om ${salvaN} på väg är ${salvaDel1.toFixed(3)} av bufferten ${salvaBuff}, och salvan är värd mindre för den som väljer (${salvaV0.toFixed(3)} -> ${salvaV1.toFixed(3)})`, salvaDel0 === 0 && salvaBuff > 0 && Math.abs(salvaDel1 - salvaN / salvaBuff) < 1e-9 && salvaV0 > 0 && salvaV1 < salvaV0],
-        [`remsorna: ingen skär ${remsDel0}, en som skär remsor av lin har en omgång om ${linN} på väg, ${remsDel1.toFixed(3)} av bufferten ${remsBuff} för remsorna av skinn, och de är värda mindre för den som väljer (${remsV0.toFixed(3)} -> ${remsV1.toFixed(3)})`, remsDel0 === 0 && remsBuff > 0 && Math.abs(remsDel1 - linN / remsBuff) < 1e-9 && remsV0 > 0 && remsV1 < remsV0],
+        [`remsorna: ingen skär ${remsDel0}, en annan som skär remsor har en omgång om ${linN} på väg, ${remsDel1.toFixed(3)} av bufferten ${remsBuff}, och de är värda mindre för den som väljer (${remsV0.toFixed(3)} -> ${remsV1.toFixed(3)})`, remsDel0 === 0 && remsBuff > 0 && Math.abs(remsDel1 - linN / remsBuff) < 1e-9 && remsV0 > 0 && remsV1 < remsV0],
         [`mossan: ingen plockar ${mossDel0}, en tur på väg är ${mossTur} av bufferten ${mossBuff} (${mossDel1.toFixed(3)}), och mossan är värd mindre (${mossV0.toFixed(3)} -> ${mossV1.toFixed(3)})`, mossDel0 === 0 && mossTur > 0 && mossBuff > 0 && Math.abs(mossDel1 - mossTur / mossBuff) < 1e-9 && mossV0 > 0 && mossV1 < mossV0],
       ] as [string, boolean][];
     } finally { delete SIM.STENBEHOV.pavag; }
