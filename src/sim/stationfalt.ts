@@ -5,6 +5,7 @@
 // som stationer.ts anropar när STATIONER är byggt).
 import type { Person, State } from './typer';
 import type { StationSlag } from './stationer';
+import type { OlyckaDef } from './halsa';
 
 // byns brist på en station av sorten k, 0 till 1: utanEgen = bara byns, utan dem som vill ha en egen (byBrist i forradsmal.ts).
 // Samma funktion kan stå på flera rader, eftersom den får sorten
@@ -13,7 +14,7 @@ export type Brist = (s: State, k: string, utanEgen?: boolean) => number;
 // står inne, i utkanten om den har utkant, annars ute nära byn), som raden kan falla tillbaka på. Utan plats finns ingen
 export type StationPlats = { x: number; y: number; rot?: 1; inne?: 1 } | undefined;
 export type PlatsRegel = (s: State, k: string, p: Person | undefined, allman: () => StationPlats) => StationPlats;
-interface Falt { brist?: Brist; plats?: PlatsRegel }
+interface Falt { brist?: Brist; plats?: PlatsRegel; olycka?: OlyckaDef }
 type Rader = Record<string, Falt>;
 let rader: Rader | undefined;
 const vantar: [string, Falt][] = [];
@@ -23,6 +24,9 @@ const satAlla = (f: (v: never) => Falt, r: Partial<Record<StationSlag, unknown>>
 export function satBrist(r: Partial<Record<StationSlag, Brist>>) { satAlla((brist: Brist) => ({ brist }), r); }
 // sätter fältet plats på raderna, från filen som äger regeln för var stationen står (steg 16.3.158)
 export function satPlats(r: Partial<Record<StationSlag, PlatsRegel>>) { satAlla((plats: PlatsRegel) => ({ plats }), r); }
+// sätter fältet olycka på raderna, från filen som äger olyckorna (halsa.ts, steg 16.3.164): risken i arbetet vid stationen,
+// för en handling som saknar en egen rad i OLYCKOR
+export function satOlycka(r: Partial<Record<StationSlag, OlyckaDef>>) { satAlla((olycka: OlyckaDef) => ({ olycka }), r); }
 // raderna i STATIONER, när de finns: det som väntar sätts nu
 export function stationRader(r: Rader) { rader = r; for (const [k, f] of vantar.splice(0)) sat(r, k, f); }
 // kön för en handling vars arbete inte är ett projekt (steg 16.3.159): arbetet som väntar, i minuter, efter det som byn saknar

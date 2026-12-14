@@ -33,6 +33,8 @@ import { gebinamn } from './berattelser';
 // 0,12 (en ruta på fem sekunder, i byn och i striden), `GADELAR` (benen och fötterna) och den som kravlar mot ett mål
 // lämnar släpspåret `kryp` (blod.ts) i stället för droppar.
 import { ACTS } from './handlingar';
+import { STATION_LIST, stationDef, stationVid } from './stationer'; // bara inne i funktioner
+import { satOlycka } from './stationfalt';
 import { ALDER, KROPP, ageOf, alive, byId, count, forstaGang, franMitt, gjort, isParent, livet, living, log, ova, raddAkt, paKartan, upptagen } from './folk';
 import { amountOf, avbryt, fetchSpot } from './lager';
 import { fearPlace } from './minne';
@@ -247,7 +249,7 @@ export const harOppnaSar = (p: Person) => (p.skador ?? []).some(oppet); // näri
 // spann (de flesta skador är lätta: min + slump² × (max − min)), dödsorsaken om den dödar direkt och när det hände
 // fardighet = färdigheten som sänker risken (annars arbetets), lugnar = redskapen som lugnar och hur stor del av risken som blir kvar
 // med dem (steg 10.10.22), riskAv = hur risken växer med det man arbetar vid, bistick = skadan är bistick, ett antal per kroppsdel
-interface OlyckaDef { risk: number; typer: SkadaTyp[]; delar: Kroppsdel[]; delarAv?: Partial<Record<SkadaTyp, Kroppsdel[]>>; min: number; max: number; dod: Dodsorsak; nar: string; fardighet?: Skill; lugnar?: Record<string, number>; riskAv?: (s: State, p: Person) => number; bistick?: true; lage?: (s: State, p: Person) => number }
+export interface OlyckaDef { risk: number; typer: SkadaTyp[]; delar: Kroppsdel[]; delarAv?: Partial<Record<SkadaTyp, Kroppsdel[]>>; min: number; max: number; dod: Dodsorsak; nar: string; fardighet?: Skill; lugnar?: Record<string, number>; riskAv?: (s: State, p: Person) => number; bistick?: true; lage?: (s: State, p: Person) => number }
 let skattaRisk: number | undefined; // ett prov kan sätta risken (BIN.stick annars)
 // djuret man sköter sparkar: hur mycket efter arten (spark i TAMDJUR, tamdjur.ts), djurskötseln sänker risken
 const SPARK: OlyckaDef = { risk: 0.02, typer: ['blamarke', 'krossar', 'benbrott'], delar: [...BEN, ...ARMAR, 'bal', 'huvud'], min: 0.05, max: 0.9, dod: 'olycka', nar: 'när ett djur sparkade hen', fardighet: 'skotsel', riskAv: (s, p) => { const d = tamdjurOf(s).find(q => q.id === p.task?.ref); return d ? tamArt(d.art).spark ?? 0 : 0; } };
@@ -256,6 +258,9 @@ const SPARK: OlyckaDef = { risk: 0.02, typer: ['blamarke', 'krossar', 'benbrott'
 const MILA: OlyckaDef = { risk: 0.02, typer: ['brannskada'], delar: [...HANDER, ...ARMAR], min: 0.05, max: 0.7, dod: 'olycka', nar: 'vid milan' };
 const MYR: OlyckaDef = { risk: 0.01, typer: ['kalltvatten', 'benbrott'], delar: ['lungor', ...BEN], delarAv: { kalltvatten: ['lungor'], benbrott: [...BEN] }, min: 0.2, max: 1, dod: 'gungfly', nar: 'i myren' };
 const SMEDJA: OlyckaDef = { risk: 0.02, typer: ['brannskada'], delar: [...HANDER, ...ARMAR], min: 0.05, max: 0.7, dod: 'olycka', nar: 'vid smedjan', fardighet: 'smide' }; // smidet (steg 13.9.7)
+// olyckan står på stationen (fältet olycka i STATIONER, steg 16.3.164): allt arbete vid smedjan och blästerugnen som saknar en
+// egen rad i OLYCKOR kan ge brännskador
+satOlycka({ smedja: SMEDJA, blasterugn: SMEDJA });
 // olyckorna som hör till läget och inte till handlingen (steg 12.1.141): lage ger hur mycket av risken som gäller just nu (0 = ingen)
 export const OLYCKOR_LAGE: Record<string, OlyckaDef> = {
   // den som kör eller åker en vagn eller släde och är på väg faller av; djurskötseln sänker risken
@@ -271,10 +276,9 @@ export const OLYCKOR: Partial<Record<Act, OlyckaDef>> = {
   rensa: { risk: 0.01, typer: ['skarsar'], delar: HANDER, min: 0.05, max: 0.6, dod: 'olycka', nar: 'när hen rensade fisk' },
   kniv: { risk: 0.02, typer: ['skarsar'], delar: HANDER, min: 0.05, max: 0.7, dod: 'olycka', nar: 'när hen slog flinta' },
   // bisticken vid kupan (steg 10.10.22): BIN.stick stick i timmen för den ovana vid ett fullt bo, gånger honungen i kupan
-  // fler olyckor (steg 12.1.141): sparken av ett stort tamdjur (djurets spark i TAMDJUR) och brännskadan vid smedjan
+  // fler olyckor (steg 12.1.141): sparken av ett stort tamdjur (djurets spark i TAMDJUR); brännskadan vid smedjan står på stationen
   mjolka: SPARK, klippa: SPARK, valla: SPARK, mata: SPARK,
   kola: MILA, passa: MILA, torv: MYR, malm: MYR, plockaMossa: MYR, // milan och myren (steg 16.1.149)
-  blasa: SMEDJA, smida: SMEDJA, smida_pilar: SMEDJA, jarnhjalm: SMEDJA, ringbrynja: SMEDJA, spanne: SMEDJA,
   skatta: { get risk() { return skattaRisk ?? BIN.stick; }, set risk(v: number) { skattaRisk = v; }, typer: ['bistick'], delar: [...HANDER, ...ARMAR, 'huvud'], min: 1, max: 1, dod: 'bistick', nar: 'vid bikupan', fardighet: 'skotsel', get lugnar() { return { fackla: BIN.rok }; }, riskAv: (s, p) => { const t = kupor(s).find(q => q.id === p.task?.ref); return t?.bi ? t.bi / BIN.rymmer : 0; }, bistick: true },
 };
 // bina sticker den som arbetar vid ett bo (steg 10.10.22): risken per timme (rad = olyckans rad, storlek = boets storlek gånger det
@@ -600,9 +604,19 @@ function laktSkada(s: State, p: Person, w: Skada) {
     if (ansikte && !p.binamn && rnd(s, 'halsa', p) < HALSA.arrBinamn) gebinamn(s, p, 'arrig', 1);
   }
 }
-// olyckor i det farliga arbete man gör just nu (OLYCKOR) och i läget man är i (OLYCKOR_LAGE, steg 12.1.141)
+// handlingarna som görs vid en station med en olycka (fältet olycka i STATIONER): räknas första gången det frågas, när raderna är satta
+let vidOlycka: Set<Act> | undefined;
+const stationerMedOlycka = () => vidOlycka ??= new Set(STATION_LIST.flatMap(k => stationDef(k)?.olycka ? stationDef(k)!.gor : []));
+// olyckan i arbetet p gör (steg 16.3.164): handlingens egen rad i OLYCKOR, annars olyckan på stationen hen står och arbetar vid
+export function arbetsOlycka(s: State, p: Person, act: Act): OlyckaDef | undefined {
+  const o = OLYCKOR[act];
+  if (o || !stationerMedOlycka().has(act)) return o;
+  const st = stationVid(s, p, act);
+  return st ? stationDef(st.k)?.olycka : undefined;
+}
+// olyckor i det farliga arbete man gör just nu (OLYCKOR och stationens olycka) och i läget man är i (OLYCKOR_LAGE, steg 12.1.141)
 function olyckaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undefined {
-  const t = p.task, o = t && t.phase === 'do' ? OLYCKOR[t.act] : undefined;
+  const t = p.task, o = t && t.phase === 'do' ? arbetsOlycka(s, p, t.act) : undefined;
   if (o?.bistick) { binStick(s, p, dtSec, o.riskAv ? o.riskAv(s, p) : 1, o); return undefined; } // bisticken (steg 10.10.22)
   if (o) {
     const pd = ACTS[t!.act], dod = olycka(s, p, dtSec, o, o.fardighet ?? pd.arbete ?? pd.fardighet ?? (pd.hantverk ? 'hantverk' : undefined), o.riskAv ? o.riskAv(s, p) : 1, true);

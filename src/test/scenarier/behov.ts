@@ -7,7 +7,7 @@ import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
-import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten } from './hjalp';
+import { testBy, medLagar, medTal, setMat, setFood, kor, klockan, tandEld, tomtForrad, treVuxna, bastaJaktruta, SCENARIER, rikBy, tandOchFlinta, vidForradet, medVatten, medBank } from './hjalp';
 
 SCENARIER.behov = {
   text: 'Behovsstegen: den som behöver något tar sitt eget, sedan byns, ber sedan någon i närheten om det, och stjäl först när hen håller på att dö. Hög empati stjäl aldrig, man stjäl helst av den man inte tycker om, och den bestulne märker det.',
@@ -624,7 +624,7 @@ SCENARIER.kropp = {
     let vantat = 0, skador = 0, blod = 0;
     for (const seed of [1, 2]) {
       const b = createState(seed, START);
-      kor(b, 240, v => { for (const q of living(v)) { const t = q.task, o = t?.phase === 'do' ? OLYCKOR[t.act] : undefined; if (!o) continue; const pd = ACTS[t!.act], sk = pd.arbete ?? (pd.hantverk ? 'hantverk' : undefined); vantat += o.risk * (1 - (sk ? q.skill[sk] : 0) / HALSA.skicklig) * BEAT / 3600; } });
+      kor(b, 240, v => { for (const q of living(v)) { const t = q.task, o = t?.phase === 'do' ? SIM.arbetsOlycka(v, q, t.act) : undefined; if (!o) continue; const pd = ACTS[t!.act], sk = pd.arbete ?? (pd.hantverk ? 'hantverk' : undefined); vantat += o.risk * (1 - (sk ? q.skill[sk] : 0) / HALSA.skicklig) * BEAT / 3600; } });
       skador += b.stat?.olyckor as number ?? 0; blod += b.stat?.['dog av blodförlust'] as number ?? 0;
     }
     return [
@@ -659,7 +659,7 @@ SCENARIER.olyckor = {
     const hund = prov((s, p) => { const d = nyttTamdjur(s, 'hund', p.x, p.y); p.task = task('mata', d.id); }, 300);
     const risk = (sk: number) => { const s = klona(bas), p = living(s).find(q => ageOf(q, s.now) >= 18)!; const d = nyttTamdjur(s, 'ko', p.x, p.y); p.task = task('valla', d.id); p.skill.skotsel = sk; return OLYCKOR.valla!.riskAv!(s, p) * OLYCKOR.valla!.risk * (1 - sk / HALSA.skicklig); };
     // smedjan
-    const smed = prov((_s, p) => { p.task = task('smida'); });
+    const smed = prov((s, p) => { const at = SIM.vidStation(medBank(s, 'smedja')); p.x = at.x; p.y = at.y; p.task = task('smida'); }); // vid städet: olyckan står på stationen (steg 16.3.164)
     // vagnen: läget räknar bara den som är på väg med en vagn
     const vagnLage = (med: boolean, fas: 'go' | 'do' = 'go') => { const s = klona(bas), p = living(s)[0]!; p.task = { ...task('bara'), phase: fas }; if (med) p.task.ting = [SIM.addTool(s, 'vagn', p).id]; return OLYCKOR_LAGE.vagn!.lage!(s, p); };
     // isen: tunn is på en vattenruta, tjock is och öppet vatten ger ingen risk

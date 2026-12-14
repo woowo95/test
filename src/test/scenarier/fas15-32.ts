@@ -125,8 +125,8 @@ SCENARIER.olyckstext = {
       ut.push([`${act}${st ? ' vid ' + st : ''}: ${rad}`, re.test(rad) && !/[{}]|undefined/.test(rad)]);
     }
     // smeden som smider pilar: olyckan per tid vid smedjan ger en brännskada, och hen dör av den när den blir infekterad
-    const rad = SIM.OLYCKOR.smida_pilar, risk0 = rad?.risk ?? 0;
-    const a = ny(), t = medBank(a.s, 'smedja');
+    const rad = SIM.stationDef('smedja')?.olycka, risk0 = rad?.risk ?? 0;
+    const a = ny(), t = medBank(a.s, 'smedja'), vid = SIM.vidStation(t); a.p.x = vid.x; a.p.y = vid.y; // vid städet (steg 16.3.164)
     a.p.task = { act: 'smida_pilar', phase: 'do', tx: t.x, ty: t.y, until: a.s.now + SIM.HOUR, carry: 0, why: '', ref: t.id } as SIM.Task;
     if (rad) rad.risk = 1e6;
     try { SIM.halsaSteg(a.s, a.p, 60); } finally { if (rad) rad.risk = risk0; }
@@ -152,7 +152,7 @@ SCENARIER.olyckstext = {
     c.s.now += SIM.HOUR; SIM.die(c.s, c.p, 'blod');
     const sar = krona(c.s);
     return [...ut,
-      [`smida_pilar har smedjans olycka`, SIM.OLYCKOR.smida_pilar === SIM.OLYCKOR.smida],
+      [`smida_pilar har smedjans olycka`, !!rad && SIM.arbetsOlycka(a.s, a.p, 'smida_pilar') === rad && SIM.arbetsOlycka(a.s, a.p, 'smida') === rad],
       [`smeden som smider pilar brände sig och dog av det: "${smed}"`, !!bran && /smidde pilar/.test(smed)],
       [`den som föll av vagnen på väg efter torv får vagnens text: "${vagn}"`, dod === 'olycka' && /vagnen/.test(vagn) && !/myren/.test(vagn)],
       [`döden av såret efter olyckan säger smidet (${sar})`, /smidde/.test(sar) && /olycka/.test(sar)],

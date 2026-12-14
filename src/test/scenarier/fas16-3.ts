@@ -4723,3 +4723,33 @@ SCENARIER.pavag = {
     } finally { delete SIM.STENBEHOV.pavag; }
   },
 };
+
+SCENARIER.stationsolycka = {
+  text: 'Steg 16.3.164: risken för brännskador står på stationen (fältet olycka i STATIONER), inte på varje handling: smedjan och blästerugnen har olyckan, och inget arbete vid dem har en egen rad i OLYCKOR. Den som gör ett arbete vid smedjan (också ett som bara finns där för att plagget ska smidas där, som järnhjälmen) kan bränna händer eller armar vid städet; samma arbete långt från stationen ger ingen brännskada',
+  kor: () => {
+    const smedja = SIM.stationDef('smedja')!, ugn = SIM.stationDef('blasterugn')!, rad = smedja.olycka, risk0 = rad?.risk ?? 0;
+    const utanRad = [...smedja.gor, ...ugn.gor].filter(a => !SIM.OLYCKOR[a]);
+    // ett arbete vid stationen, en timme i taget, tills hen bränt sig (risken uppskruvad); var = vid stationen eller långt bort
+    const prova = (k: string, act: SIM.Act, vid: boolean) => {
+      const s = SIM.createState(2, START); klockan(s, 10);
+      const p = vuxna(s)[0]!, t = medBank(s, k), at = SIM.vidStation(t);
+      if (vid) { p.x = at.x; p.y = at.y; } else { p.x = at.x > 30 ? 2 : 60; p.y = at.y > 30 ? 2 : 60; }
+      let w: SIM.Skada | undefined;
+      for (let i = 0; i < 20 && !w; i++) { p.task = { act, phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.HOUR, carry: 0, why: '', ref: t.id } as SIM.Task; SIM.halsaSteg(s, p, 60); w = p.skador?.find(q => q.k === 'brannskada'); }
+      return w;
+    };
+    let hjalm: SIM.Skada | undefined, borta: SIM.Skada | undefined, blasa: SIM.Skada | undefined;
+    try {
+      if (rad) rad.risk = 1e6;
+      hjalm = prova('smedja', 'jarnhjalm', true); borta = prova('smedja', 'jarnhjalm', false); blasa = prova('blasterugn', 'blasa', true);
+    } finally { if (rad) rad.risk = risk0; }
+    const handArm = (w?: SIM.Skada) => !!w && !!rad && rad.delar.includes(w.d);
+    return [
+      [`smedjan och blästerugnen har olyckan i STATIONER (${rad?.nar})`, !!rad && ugn.olycka === rad && rad.typer.includes('brannskada')],
+      [`inget arbete vid dem har en egen rad i OLYCKOR (${utanRad.length} av ${smedja.gor.length + ugn.gor.length} utan)`, utanRad.length === smedja.gor.length + ugn.gor.length && utanRad.includes('jarnhjalm')],
+      [`den som smider en järnhjälm vid städet bränner sig (${hjalm ? `${hjalm.k} i ${hjalm.d}` : 'ingen'})`, handArm(hjalm)],
+      [`samma arbete långt från smedjan ger ingen brännskada (${borta ? borta.d : 'ingen'})`, !borta],
+      [`den som blåser järn vid blästerugnen bränner sig (${blasa ? `${blasa.k} i ${blasa.d}` : 'ingen'})`, handArm(blasa)],
+    ] as [string, boolean][];
+  },
+};
