@@ -70,6 +70,8 @@ import { isKlar, kvVid, nyttVid, stationerOf, vidStation } from './stationer';
 import { eldKan } from './stationseld';
 import { laggTillProjekt } from './projekt';
 import { villAv } from './forradsmal';
+import { satKo } from './stationfalt';
+import { amountOf } from './lager';
 import { grundvarde } from './varde';
 import { FIN, MASTERVERK, kvOf, nyKvalitet } from './kvalitet';
 import { gudHandelse, tecken } from './religion';
@@ -141,6 +143,8 @@ laggTillProjekt(Object.fromEntries(Object.entries(JARNSAKER).map(([k, d]) => [k,
   kan: (s: State, p: Person) => kanSmida(s, p, k),
   recept: (s: State, p: Person) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'smedja') && knows(p, d.tek) && stationerOf(s).some(t => t.k === 'smedja' && isKlar(t)) ? { av: { ...receptAv(k) } } : undefined,
   uppgift: (s: State, p: Person) => { const t = smedjan(s, p); return t && { act: 'smida' as const, text: d.text, min: SAKER[k]!.skaffa!.min!, tool: k, spot: vidStation(t), ref: t.id }; },
+  // kön vid smedjan (koKrok.vid, steg 16.3.159): järnsakerna som saknas mot det byn vill ha av gruppen, gånger receptets minuter
+  ko: { act: 'smida' as const, get min() { return SAKER[k]!.skaffa!.min!; }, saknas: (s: State) => Math.max(0, Math.ceil(villAv(s, d.grupp) - nTools(s, k) - 1e-9)) },
 }])));
 
 // ---------- järnskrotet (steg 12.2.7, Järnet: Järnskrotet) ----------
@@ -164,3 +168,6 @@ function omsmidKlar(s: State, p: Person) {
 // Skrotet görs inte med någon teknik (nivå 0): det är det som blir kvar
 export const skrotUr = (k: string): Ur | undefined => k === 'jarnskrot' ? { av: { jarn: 1 }, min: -JARNSAK.omMin, ger: JARNSAK.omSkrot, niva: 0 } : undefined;
 import type { Ur } from './varde';
+// kön vid smedjan för omsmidet (KO, steg 16.3.159): omgångarna som skrotet räcker till och som järnet saknas (det byns projekt
+// saknar av järnet när förrådet dragits av, projektSaknar; järnet har ingen egen buffert), gånger minuterna för en omgång
+satKo({ smida: s => Math.max(0, Math.min(Math.floor(amountOf(s, 'jarnskrot') / JARNSAK.omSkrot), Math.ceil((s.projektSaknar?.jarn?.n ?? 0) - 1e-9))) * JARNSAK.omMin });

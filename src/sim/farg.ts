@@ -31,6 +31,7 @@ import { gudarOf, troOf, type GudOmr } from './religion';
 import { arPrast } from './kultlatt';
 import { clamp } from './slump';
 import { personHand } from './personlogg';
+import { satKo } from './stationfalt';
 
 export const FARG = balans('farg', {
   min: 3, // ett bad tar så här många minuter (Arbetstider: en liten sak)
@@ -114,26 +115,44 @@ function badbart(s: State, p: Person): Badbart[] {
 // (raden farga i FORBATTRA, val.ts). Bara den vuxna som kan Färgning, med ett örtkök, vatten och en ledig kruka. Mattan ger
 // inget anseende; den bärs till örtköket och badas hel, med samma växter som ett plagg
 export function fargVal(s: State, p: Person, utanVatten = false) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, 'fargning') || !stationFor(s, 'farga', p) || !(utanVatten || harReceptVatten(s)) || !ledigKruka(s)) return undefined; // utanVatten: färgar hen om vattnet fanns (steg 15.1.214)
+  if (!kanFarga(s, p) || !stationFor(s, 'farga', p) || !(utanVatten || harReceptVatten(s)) || !ledigKruka(s)) return undefined; // utanVatten: färgar hen om vattnet fanns (steg 15.1.214)
   const saker = badbart(s, p);
   if (!saker.length) return undefined;
-  const hunger = clamp(1 - foodDaysAll(s) / Math.max(1e-9, buffert(s, 'mat')), 0, 1);
-  let bast: { t: Badbart; bad: FargId; blir: FargId; sc: number } | undefined;
+  const hunger = byHunger(s);
+  let bast: BastaBad | undefined;
+  for (const t of saker) { const b = bastaBad(s, p, t, hunger); if (b && b.sc > (bast?.sc ?? 0)) bast = b; }
+  return bast;
+}
+const kanFarga = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.vuxen && knows(p, 'fargning');
+const byHunger = (s: State) => clamp(1 - foodDaysAll(s) / Math.max(1e-9, buffert(s, 'mat')), 0, 1);
+type BastaBad = { t: Badbart; bad: FargId; blir: FargId; sc: number };
+// det bästa badet p kan ge saken t nu (växterna finns), med poängen, eller inget när inget bad gör den bättre
+function bastaBad(s: State, p: Person, t: Badbart, hunger: number): BastaBad | undefined {
+  let bast: BastaBad | undefined;
   for (const bad of BAD) {
     const a = badAv(s, p, bad);
     if (!a) continue;
     const kost = FARG.vMat * matI(a) * (FARG.matMatt + hunger);
-    for (const t of saker) {
-      if (t.baner && t.baner.fargMal![0] !== bad) continue; // banret badas i flaggans färger, en i taget i flaggans ordning
-      const blir = efterBad(t.farg, bad) as FargId;
-      if (blir === t.farg) continue;
-      const ans = t.matta || t.baner ? 0 : FARG.vAns * (fargAnseende(s, blir) - fargAnseende(s, t.farg));
-      const r = t.matta && stationRum(s, t.matta), sc = (FARG.vSmak * (fargSmak(p, blir) - fargSmak(p, t.farg)) + ans + FARG.vVarde * (fargVarde(blir) - fargVarde(t.farg)) / Math.max(1e-9, t.varde) - kost) * (r ? rumAngar(s, p, r) : 1); // mattan: så mycket rummet angår hen
-      if (sc > (bast?.sc ?? 0)) bast = { t, bad, blir, sc };
-    }
+    if (t.baner && t.baner.fargMal![0] !== bad) continue; // banret badas i flaggans färger, en i taget i flaggans ordning
+    const blir = efterBad(t.farg, bad) as FargId;
+    if (blir === t.farg) continue;
+    const ans = t.matta || t.baner ? 0 : FARG.vAns * (fargAnseende(s, blir) - fargAnseende(s, t.farg));
+    const r = t.matta && stationRum(s, t.matta), sc = (FARG.vSmak * (fargSmak(p, blir) - fargSmak(p, t.farg)) + ans + FARG.vVarde * (fargVarde(blir) - fargVarde(t.farg)) / Math.max(1e-9, t.varde) - kost) * (r ? rumAngar(s, p, r) : 1); // mattan: så mycket rummet angår hen
+    if (sc > (bast?.sc ?? 0)) bast = { t, bad, blir, sc };
   }
   return bast;
 }
+// kön vid örtköket för färgningen (KO, steg 16.3.159): baden som väntar, det som byns folk som kan Färgning har att bada
+// (badbart) och som ett bad med växterna som finns gör bättre (bastaBad), en gång var (mattorna och banret delas), gånger FARG.min.
+// Örtköket, vattnet och krukan räknas inte: kön är arbetet som väntar på dem
+satKo({ farga: s => {
+  const hunger = byHunger(s), sedd = new Set<number>();
+  for (const p of living(s)) {
+    if (!kanFarga(s, p)) continue;
+    for (const t of badbart(s, p)) if (!sedd.has(t.id) && bastaBad(s, p, t, hunger)) sedd.add(t.id);
+  }
+  return sedd.size * FARG.min;
+} });
 // arbetets tool: färgen i badet, med matta: före när det är en matta som badas (ref är då stationen, inte ett plagg)
 export const fargTool = (bad: string, matta: boolean, baner = false) => (matta ? 'matta:' : baner ? 'baner:' : '') + bad;
 const lasTool = (tool?: string) => ({ matta: !!tool?.startsWith('matta:'), baner: !!tool?.startsWith('baner:'), bad: tool?.replace(/^(matta|baner):/, '') });
