@@ -27,6 +27,7 @@ import { drickAlkohol } from './rus';
 import { foretagOf, type Foretag, foretagare, foretagRum, FORETAG, oppna, startPoang, troAvAgare, VERKSAMHETER } from './foretag';
 import { receptKostnad } from './projekt';
 import { foretagBord, STATIONER, isKlar, ledigPlats, stationerOf, stationRum, storlekAv, type Station, vidStation } from './stationer';
+import { satBrist } from './stationbrist';
 import { tanke } from './tankar';
 import { kvOf, kvVarde } from './kvalitet';
 
@@ -68,7 +69,7 @@ foretagBord.diskEgen = (s, fam) => {
   for (const f of utanDisk(s)) if (fam.some(q => q === foretagare(s, f.ag))) v = Math.max(v, diskVinstNu(s, f) / Math.max(1e-9, receptKostnad(STATIONER.disk)));
   return Math.max(0, v);
 };
-foretagBord.diskBrist = s => Math.min(1, utanDisk(s).length / Math.max(1, hushall(s))); // som ett hushåll som saknar den (steg 16.1.156)
+satBrist({ disk: s => Math.min(1, utanDisk(s).length / Math.max(1, hushall(s))) }); // som ett hushåll som saknar den (steg 16.1.156)
 // var kunden i kön står: rummets lediga rutor, närmast disken först, inte där betjänaren eller en annan kund står
 export function koPlats(s: State, t: Station, upptagna: { x: number; y: number }[] = []): { x: number; y: number } {
   const bak = vidStation(t), bi = Math.floor(bak.y) * W + Math.floor(bak.x), cx = t.x + (t.rot ? 0.5 : 1), cy = t.y + (t.rot ? 1 : 0.5);

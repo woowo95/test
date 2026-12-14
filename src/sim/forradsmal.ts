@@ -33,7 +33,6 @@
 // `forsokVed`). Inga sådana tal står i andra filer. Ett redskap görs bara som projekt (`projektNu` i projekt.ts): i
 // arbetet som behöver det (withTools och yxan till veden i val.ts; `axeTask` i skog.ts fäller och hugger bara), i ett
 // pass till (`nastaRedskap`), på Förbättra och underhållet, och som pyssel på fritiden (craft).
-import { hoBrist } from './vattenho';
 import { ageIndex, kallTid } from './tid';
 import { coldOf, temperature } from './vader';
 import { clamp, r3 } from './slump';
@@ -58,7 +57,8 @@ import { ALDER, ageOf, familjOf, living } from './folk';
 import { TORST } from './torst';
 import { harMyr } from './myr';
 import { sportFor } from './sport';
-import { foretagBord, STATION, STATIONER, StationDef, StationSlag, bordBrist, forvarBrist, hirdBrist, kupBrist, harStation, isKlar, pyntBrist, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
+import { foretagBord, STATION, STATIONER, StationDef, StationSlag, harStation, isKlar, pyntLust, stationerOf, tommaPlatser, villPynt } from './stationer';
+import { satBrist } from './stationbrist';
 import { nTools, tingOf } from './agande';
 import { brasaBrist, brasaStenMal } from './brasor';
 import { BYGGNADER, fahusUtanKrubba, fnId, langhusRum, sovplatser, utanBadd } from './byggnader';
@@ -501,11 +501,11 @@ export function taltVill(s: State) { return behovVill(s.taltBehov, s.now); }
 // som är kvar upp till 1, så att den görs klar också när ingen längre vill ha en ny, men annat kan gå före
 const harBrist = (s: State) => { const n = (s.eldar ?? []).filter(f => f.hearth === 'hard').length, hus = (s.hus ?? []).filter(h => h.klar && !(BYGGNADER as Record<string, { omkring?: unknown }>)[fnId(h)]?.omkring).length; /* torkhuset och vedboden har ingen härd */ return n < hus ? 0.5 : 0; };
 // långhusets möbler (steg 10.2.68): ett högsäte i byn, och en bänk per STATION.bankPer sovplatser i långhuset
-function langhusBrist(s: State, k: StationSlag) {
+function langhusBrist(s: State, k: string) {
   const r = langhusRum(s);
   if (!r) return 0;
   const har = stationerOf(s).filter(t => t.k === k).length;
-  if ((STATIONER[k] as StationDef).enda) return har ? 0 : 1;
+  if ((STATIONER[k as StationSlag] as StationDef).enda) return har ? 0 : 1;
   const vill = Math.ceil(sovplatser(s, r) / STATION.bankPer);
   return vill > 0 ? Math.max(0, (vill - har) / vill) : 0;
 }
@@ -518,8 +518,6 @@ function koBrist(s: State, k: StationSlag, hinner: number) {
   if (!har) return 1;
   return clamp(koKrok.vid(s, k) / (har * hinner) - 1, 0, 1);
 }
-// byns lust att träna (tranaLust i trana.ts, som sätter kroken: trana.ts läser hotet här)
-export const tranaBrist = { lust: (_s: State) => 0 };
 export function stationBrist(s: State, k: StationSlag) {
   const d: StationDef = STATIONER[k], b = Math.max(nyBrist(s, k, d), finareKrok.stugaSkap(s, k)); // och sjukstugans skåp, varje möbel med rummet skap (steg 13.1.14, 16.3.130, mobler.ts)
   return !d.brasa && stationerOf(s).some(t => t.k === k && !isKlar(t)) ? b + (1 - b) * FORRAD.halvbyggd : b;
@@ -528,30 +526,29 @@ export function stationBrist(s: State, k: StationSlag) {
 // (nyStation i stationer.ts). Den privata förvaringen räknas i forvarBrist på dem som vill ha en egen (villKista), och det är deras
 // eget behov, inte byns
 export const byBrist = (s: State, k: StationSlag) => { const d: StationDef = STATIONER[k]; return Math.max(nyBrist(s, k, d, true), finareKrok.stugaSkap(s, k)); };
+// stationens brist ur fältet brist på dess rad i STATIONER (steg 16.3.157); en station utan fältet är en station byn saknar,
+// värd arbetet som väntar vid den (steg 16.1.157)
 function nyBrist(s: State, k: StationSlag, d: StationDef, utanEgen = false) {
-  if (d.brist) return d.brist(s); // stationens egen brist (steg 16.1.157)
-  if (d.tro) return Math.max(0, ...(s.tron ?? []).map(tr => trosMobelBrist(s, tr, k))); // trons möbler i trons hus (steg 10.3.19)
-  if (d.vara) return foretagBord.varuBrist(s); // affärernas varubord (steg 14.1.8)
-  if (d.disk) return foretagBord.diskBrist(s); // företagens diskar (steg 14.1.6)
-  if (d.varmer) return finareKrok.fyrfat(s); // fyrfatet i ett rum utan eld (steg 12.4.11, mobler.ts)
-  if (d.finare) return finareKrok.finare(s, k); // utedasset i stället för latrinen (steg 12.4.9, mobler.ts)
-  if (d.vagga) return finareKrok.vagga(s); // en vagga i varje rum där ett spädbarn sover (steg 12.4.5, mobler.ts)
-  if (d.ersatter) return finareKrok.brist(s, k); // sängen i stället för halmbädden (steg 12.4.3, mobler.ts)
-  if (d.hard) return harBrist(s); // härden: ett hus där folk sover utan en härd (steg 7.5.3)
-  if (d.langhus) return langhusBrist(s, k); // högsätet och bänkarna i långhuset (steg 10.2.68)
-  if (d.utkant?.drag) return kupBrist(s, k); // bikupan (steg 10.10.16)
-  if (d.vidEld) return kubbStalle(s) ? 1 : 0; // kubben där folk brukar stå vid elden utan sittplats (steg 16.1.139, ljus.ts)
-  if (d.hage) return hoBrist(s); // vattenhon i hagen som inte når vattnet (steg 10.10.30)
-  if (d.hird) return hirdBrist(s, k); // vapenstället och rustningsstället i hirdhuset (steg 15.5.3, stationer.ts)
-  if (d.trana) return harStation(s, k) ? 0 : tranaBrist.lust(s); // träningsdockan och bågmålet efter byns lust att träna (steg 15.5.1, trana.ts)
-  if (d.hinner) return koBrist(s, k, d.hinner); // slöjdbänken: arbetet som väntar vid den (steg 12.1.150)
-  if (d.fahus) { const n = fahusHus(s).length; return Math.max(foretagBord.krubbaBrist(s), n ? fahusUtanKrubba(s).length / n : 0); } // en krubba i varje fähus (steg 10.2.88)
-  return d.pynt ? pyntBrist(s, k) : d.brasa ? brasaBrist(s) : d.sover ? Math.max(living(s).length ? utanBadd(s) / living(s).length : 0, finareKrok.sjuk(s), foretagBord.baddBrist(s)) /* och en bädd i sjukstugan (steg 13.1.14, mobler.ts) */ : d.platser ? bordBrist(s, k)
-    : d.forvar ? forvarBrist(s, k, utanEgen) : d.gor.includes('toa') ? latrinBrist(s) : d.gor.includes('torka') ? torkBrist(s) : harStation(s, k) ? 0 : koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1; // en station byn saknar är värd arbetet som väntar vid den (steg 16.1.157)
+  if (d.brist) return d.brist(s, k, utanEgen);
+  return harStation(s, k) ? 0 : koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1;
 }
-// sängen i stället för halmbädden (steg 12.4.3): bristen sätts i mobler.ts, som läses efter den här filen
+// bristerna som mäts här, en per sort som har en egen mätning (steg 16.3.157)
+const trosBrist = (s: State, k: string) => Math.max(0, ...(s.tron ?? []).map(tr => trosMobelBrist(s, tr, k))); // trons möbler i trons hus (steg 10.3.19)
+const hinnerBrist = (s: State, k: string) => koBrist(s, k as StationSlag, (STATIONER[k as StationSlag] as StationDef).hinner ?? 0); // slöjdbänken: arbetet som väntar vid den (steg 12.1.150)
+satBrist({
+  harden: harBrist, // ett hus där folk sover utan en härd (steg 7.5.3)
+  hogsate: langhusBrist, bank: langhusBrist, // högsätet och bänkarna i långhuset (steg 10.2.68)
+  kubbe: s => kubbStalle(s) ? 1 : 0, // där folk brukar stå vid elden utan sittplats (steg 16.1.139, ljus.ts)
+  flatarbank: hinnerBrist,
+  krubba: s => { const n = fahusHus(s).length; return Math.max(foretagBord.krubbaBrist(s), n ? fahusUtanKrubba(s).length / n : 0); }, // en krubba i varje fähus (steg 10.2.88)
+  brasa: brasaBrist,
+  halmbadd: s => Math.max(living(s).length ? utanBadd(s) / living(s).length : 0, finareKrok.sjuk(s), foretagBord.baddBrist(s)), // och en bädd i sjukstugan (steg 13.1.14, mobler.ts)
+  latrin: s => latrinBrist(s),
+  tork: s => torkBrist(s),
+  altare: trosBrist, gudabild: trosBrist, trosbank: trosBrist,
+});
 // platserna på husen som vill ha en prydnad av sorten k (satt i prydnad.ts, steg 16.3.20)
 export const prydKrok = { vill: (_s: State, _k: string) => 0 };
-export const finareKrok = { brist: (_s: State, _k: string) => 0, sate: (_s: State) => 0, vagga: (_s: State) => 0, finare: (_s: State, _k: string) => 0, sjuk: (_s: State) => 0, stugaSkap: (_s: State, _k: string) => 0, fyrfat: (_s: State) => 0, toa: (s: State) => latrinBrist(s) };
+export const finareKrok = { sate: (_s: State) => 0, sjuk: (_s: State) => 0, stugaSkap: (_s: State, _k: string) => 0, toa: (s: State) => latrinBrist(s) };
 // mjölken som annars skulle surna (surnarSnart i vatskor.ts, steg 12.4.7), satt i steg.ts eftersom vatskor.ts läses före den här filen
 export const ostKrok = { surnar: (_s: State) => 0 };

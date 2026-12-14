@@ -1651,7 +1651,7 @@ SCENARIER.foretagsbrist = {
     const granne = vux.find(q => !SIM.familjOf(s, q.id).includes(p))!;
     const agare = SIM.personVarde(s, 'halmbadd', SIM.familjOf(s, p.id), 0, p), hos = SIM.personVarde(s, 'halmbadd', SIM.familjOf(s, granne.id), 0, granne);
     s.stationer = s.stationer!.filter(t => t.k !== 'disk'); SIM.touch(s);
-    const disk = SIM.foretagBord.diskBrist(s);
+    const disk = (SIM.STATIONER.disk as SIM.StationDef).brist!(s, 'disk');
     return [
       [`ett nattlogi utan bädd i en by med ${H} hushåll ger halmbädden bristen ${badd.toFixed(3)} (1/${H})`, H >= 2 && Math.abs(badd - 1 / H) < 1e-9],
       [`ägarens värde för halmbädden är högre än grannens (${agare.toFixed(3)} mot ${hos.toFixed(3)})`, agare > hos],

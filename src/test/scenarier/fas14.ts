@@ -308,7 +308,7 @@ SCENARIER.affar = {
     for (const q of s.people) q.task = undefined;
     for (const m of SIM.FOOD) if (m !== fin) SIM.setAmount(s, m, 0); // (bara ägaren har mat)
     const v1 = SIM.stationSite(s, 'varubord')!;
-    const brist0 = SIM.foretagBord.varuBrist(s), utan = SIM.oppna(s, f).includes('affar');
+    const brist0 = (SIM.STATIONER.varubord as SIM.StationDef).brist!(s, 'varubord'), utan = SIM.oppna(s, f).includes('affar');
     const vb = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x: v1.x, y: v1.y, rot: v1.rot, kvar: 0, inne: 1 } as unknown as SIM.Station; s.stationer!.push(vb); SIM.touch(s);
     const vr = (i: number) => vb.rot ? { x: vb.x, y: vb.y + i } : { x: vb.x + i, y: vb.y };
     // de andra har inget metspö längre, och ägaren har två

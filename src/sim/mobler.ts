@@ -42,6 +42,7 @@ import { ACTS } from './handlingar';
 import { HOUR, Person, State } from './typer';
 import { TRANGSEL, sittTrangsel } from './trangsel';
 import { SATEN, STATION, STATIONER, kanTek, type Station, bordPlatser, ditTask, bordenOf, moblerKrok, isKlar, sateNiva, stationDef, stationRutor, stationerOf, storlekAv, sittAt, taBort } from './stationer';
+import { satBrist } from './stationbrist';
 
 // de enklare möblerna som möbeln k kan ersätta: färdiga, med en ägare vars familj har något över, p:s familj först, sedan det
 // största överskottet
@@ -81,7 +82,6 @@ export function bredvidKaresta(s: State, p: Person) {
 }
 moblerKrok.site = siteErsatt; moblerKrok.ersatt = ersatt;
 import { finareKrok } from './forradsmal';
-finareKrok.brist = finareBrist;
 
 // ---------- pallen och stolen (steg 12.4.4) ----------
 // bordet och platsens nummer på rutan (x, y)
@@ -183,7 +183,6 @@ function vaggaRummen(s: State) {
   return ut;
 }
 export const vaggaRum = (s: State) => vaggaRummen(s)[0];
-finareKrok.vagga = s => vaggaRummen(s).length ? 1 : 0;
 moblerKrok.vaggaRum = vaggaRum;
 
 // ---------- utedasset (steg 12.4.9) ----------
@@ -192,7 +191,7 @@ moblerKrok.vaggaRum = vaggaRum;
 // Det byggs i stället för latrinen när byn har något över (finare): det största överskottet bland familjerna med eget hus,
 // när byn behöver en toalett eller har fler grävda latriner kvar än utedass (steg 12.1.244)
 export const byOverskott = (s: State) => { let m = 0; for (const h of (s.hus ?? [])) if (h.ag !== undefined && byId(s, h.ag)) m = Math.max(m, hemOverskott(s, h.ag)); return Math.min(1, m); };
-finareKrok.finare = (s, k) => {
+const utedassBrist = (s: State, k: string) => {
   const d = stationDef(k)!, gammal = d.finare!;
   const st = stationerOf(s), kvar = st.filter(t => t.k === gammal && isKlar(t)).length - st.filter(t => t.k === k).length; // latrinerna som inget utedass ersatt (steg 12.1.244)
   const behov = Math.max(Math.min(1, Math.max(0, kvar)), finareKrok.toa(s));
@@ -289,7 +288,9 @@ export function fyrfatKol(s: State) {
   return fyrfaten(s).find(t => isKlar(t) && (t.eld?.ved ?? 0) < 1 && sover.has(roomAt(s, t.x, t.y)!));
 }
 moblerKrok.fyrfatRum = s => fyrfatRum(s); moblerKrok.fyrfatKol = fyrfatKol;
-finareKrok.fyrfat = s => fyrfatRum(s) ? 1 : 0;
+// möblernas brist i förrådsmålen (steg 16.3.157): sängen i stället för halmbädden (12.4.3), en vagga i varje rum där ett spädbarn
+// sover (12.4.5), utedasset i stället för latrinen (12.4.9) och fyrfatet i ett rum utan eld (12.4.11)
+satBrist({ sang: finareBrist, vagga: s => vaggaRummen(s).length ? 1 : 0, utedass: utedassBrist, fyrfat: s => fyrfatRum(s) ? 1 : 0 });
 
 // ---------- ylle och väta (steg 12.4.13, Fler kläder: Ylle och väta) ----------
 // den som är blöt fryser som om det vore kallare (vaderGrader i vader.ts); under ett ytterplagg av ylle (kappan eller manteln)

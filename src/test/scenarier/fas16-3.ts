@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 och 16.3.156).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156 och 16.3.157).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4405,6 +4405,40 @@ SCENARIER.dorrvikt = {
       [`fängelset sist i öppningarnas ordning: dörren hängs ändå där (${fangelseSist.namn})`, fangelseSist.forsta === 0 && fangelseSist.andra === 1],
       [`ett samlingshus med vikten 2 får dörren före fängelset (${samling.namn})`, samling.forsta === 0 && samling.andra === 1],
       [`utan vikter hängs dörren i den första öppningen (${utan.namn})`, utan.forsta === 1 && utan.andra === 0],
+    ] as [string, boolean][];
+  },
+};
+
+// steg 16.3.157: varje stations brist i förrådsmålen kommer ur fältet brist på dess rad i STATIONER, satt från filen som äger
+// mätningen. Varje station med en egen mätning har fältet (också vattenhon, som sätts från en fil som läses före stationer.ts), och
+// det ger samma värde som mätningen. En ny möbel (skrinet, en hylla utan förvaring och utan fältet) är en station byn saknar
+// (brist 1). Sätts fältet med satBrist, utan någon ändring i forradsmal.ts, får möbeln sitt värde, och två nya möbler delar en
+// funktion som får sorten och läser varsitt tal på raden; byns brist (byBrist) får utanEgen
+SCENARIER.bristrad = {
+  text: 'Steg 16.3.157: stationens brist i förrådsmålen kommer ur fältet brist på dess rad i STATIONER, satt från filen som äger mätningen, i stället för en kedja av flaggor och namn i nyBrist. Varje station med en egen mätning har fältet och samma värde som mätningen; en ny möbel utan fältet har bristen 1 (byn saknar den); med fältet satt (satBrist, ingen ändring i forradsmal.ts) får den sitt värde, två nya möbler delar en funktion som får sorten, och byns brist får utanEgen',
+  kor: () => {
+    const ST = SIM.STATIONER as Record<string, SIM.StationDef & { provBrist?: number }>;
+    const s = testBy(5);
+    const egna = ['vattenho', 'disk', 'varubord', 'docka', 'bagmal', 'sang', 'vagga', 'utedass', 'fyrfat', 'harden', 'hogsate', 'bank', 'kubbe', 'flatarbank', 'krubba', 'brasa', 'halmbadd', 'latrin', 'tork', 'altare', 'gudabild', 'trosbank', 'bord', 'hylla', 'kista', 'vapenstall', 'bikupa', 'matta_liten_lin', 'kolmila'];
+    const utan = egna.filter(k => !ST[k]?.brist);
+    const ho = ST.vattenho.brist!(s, 'vattenho'), hoNu = SIM.hoBrist(s);
+    const nyBrist = (k: string) => SIM.stationBrist(s, k as SIM.StationSlag), byns = (k: string) => SIM.byBrist(s, k as SIM.StationSlag);
+    const { brist: _b, forvar: _f, ...hylla } = ST.hylla;
+    let tom = -1, ett = -1, tva = -1, by = -1;
+    try {
+      ST.skrin = { ...hylla, namn: 'Skrin', provBrist: 0.3 }; ST.skrin2 = { ...hylla, namn: 'Stort skrin', provBrist: 0.7 };
+      tom = nyBrist('skrin');
+      const delad: SIM.Brist = (_s, k, utanEgen) => utanEgen ? 0.1 : ST[k].provBrist ?? 0;
+      SIM.satBrist({ skrin: delad, skrin2: delad } as Partial<Record<SIM.StationSlag, SIM.Brist>>);
+      ett = nyBrist('skrin'); tva = nyBrist('skrin2'); by = byns('skrin');
+    } finally { delete ST.skrin; delete ST.skrin2; }
+    return [
+      [`varje station med en egen mätning har fältet brist (${utan.length ? 'saknas: ' + utan.join(', ') : 'alla ' + egna.length}), en station utan mätning har det inte (slaktbänken: ${!ST.slaktbank.brist})`, !utan.length && !ST.slaktbank.brist],
+      [`vattenhons fält, satt från vattenho.ts som läses före stationer.ts, ger samma som mätningen (${ho} och ${hoNu})`, ho === hoNu],
+      [`en ny möbel utan fältet är en station byn saknar: brist ${tom}`, tom === 1],
+      [`med fältet satt utan ändring i forradsmal.ts får den sitt värde: ${ett}`, ett === 0.3],
+      [`två möbler delar en funktion som får sorten: ${ett} och ${tva}`, tva === 0.7],
+      [`byns brist (byBrist) får utanEgen: ${by}`, by === 0.1],
     ] as [string, boolean][];
   },
 };

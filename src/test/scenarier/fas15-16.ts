@@ -96,12 +96,12 @@ SCENARIER.tvadiskar = {
   kor: () => {
     const { s, p, f, vux, disk, r } = foretagBy(['affar']);
     for (const q of s.people) q.task = undefined;
-    const brist0 = SIM.foretagBord.diskBrist(s);
+    const brist0 = (SIM.STATIONER.disk as SIM.StationDef).brist!(s, 'disk');
     // fyra kunder står framme i kön
     const kunder = vux.slice(0, 4);
     f.ko = [];
     kunder.forEach((q, i) => { const sp = SIM.koPlats(s, disk, kunder.slice(0, i).map(k => ({ x: k.x, y: k.y }))); q.x = sp.x; q.y = sp.y; q.task = { act: 'koaDisk', phase: 'do', tx: sp.x, ty: sp.y, until: s.now + 8 * SIM.MIN, carry: 0, why: '', ref: f.id }; f.ko!.push({ p: q.id, v: 'affar', k: 'virke', n: 1, t: s.now }); });
-    const brist = SIM.foretagBord.diskBrist(s), rum = SIM.foretagBord.diskRum(s);
+    const brist = (SIM.STATIONER.disk as SIM.StationDef).brist!(s, 'disk'), rum = SIM.foretagBord.diskRum(s);
     // en disk till i rummet
     const W = SIM.W, upp = new Set([disk.y * W + disk.x, disk.y * W + disk.x + 1, ...kunder.map(q => Math.floor(q.y) * W + Math.floor(q.x)), ...SIM.stationerOf(s).flatMap(t => [t.y * W + t.x, t.y * W + t.x + 1])]);
     const i = new Set(r.tiles), d1 = r.tiles.find(t => [0, 1].every(d => i.has(t + d) && !upp.has(t + d)) && i.has(t + W) && i.has(t + W + 1) && !upp.has(t + W) && !upp.has(t + W + 1) && Math.abs(Math.floor(t / W) - disk.y) >= 2)!;
@@ -158,7 +158,7 @@ SCENARIER.affartak = {
     f.saltVara = Object.fromEntries(fler.map(k => [k, 2]));
     SIM.changed(s);
     for (const q of SIM.living(s)) { q.bruk = undefined; SIM.saknarNu(s, q); }
-    const n = SIM.stationerOf(s).filter(t => t.k === 'varubord').length, brist = SIM.foretagBord.varuBrist(s), vill = SIM.foretagBord.varuRum(s);
+    const n = SIM.stationerOf(s).filter(t => t.k === 'varubord').length, brist = (SIM.STATIONER.varubord as SIM.StationDef).brist!(s, 'varubord'), vill = SIM.foretagBord.varuRum(s);
     // en rik gäst från grannbyn
     const k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, rad = s.varld!.rader!.find(q => q.nr === k.rad)!;
     k.inst = 20; rad.tal.silver = 2000; rad.egen = { ...rad.egen, ...Object.fromEntries(sorter.map(q => [q, 3])) }; // hemma är sakerna värda mycket: de lockar

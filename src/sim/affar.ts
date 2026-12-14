@@ -12,6 +12,7 @@ import { FORETAG, foretagare, foretagOf, foretagRum, type Foretag } from './fore
 import { arAgd, taUrStack, lying, rymdPa, stacksOf, changed, tidy, dropSpot, besokLager, stallPaRutan, iHelaForradet } from './lager';
 import { betjanar, diskarAv, prisAv, saljPart } from './kassa';
 import { foretagBord, isKlar, type Station, stationDef, stationerOf, stationRum } from './stationer';
+import { satBrist } from './stationbrist';
 import { grundvarde } from './varde';
 import { arPengar, isTool, viktOf } from './saker';
 import { ryms } from './utrustning';
@@ -32,7 +33,7 @@ const affarer = (s: State) => foretagOf(s).filter(f => f.verk.includes('affar') 
 const vill = (s: State, f: Foretag) => { const rum = foretagRum(s, f), n = stationerOf(s).filter(t => stationDef(t.k)?.vara && rum.includes(stationRum(s, t)!)).length; return !n || diskarAv(s, f).length > 0 && !ledigRuta(s, f) && !!attStalla(s, f, true); }; // inget tak (steg 15.1.155): borden följer det ägaren har att sälja, och rummet sätter gränsen när inget bord får plats
 foretagBord.varuRum = s => { const f = affarer(s).find(q => vill(s, q)); return f && foretagRum(s, f)[0]; };
 foretagBord.varuEgen = (s, fam) => affarer(s).some(f => vill(s, f) && fam.some(q => q === foretagare(s, f.ag))) ? 1 : 0; // ägarens familj saknar varubordet i sin affär
-foretagBord.varuBrist = s => Math.min(1, affarer(s).filter(f => vill(s, f)).length / Math.max(1, hushall(s))); // som ett hushåll som saknar det (steg 16.1.156)
+satBrist({ varubord: s => Math.min(1, affarer(s).filter(f => vill(s, f)).length / Math.max(1, hushall(s))) }); // som ett hushåll som saknar det (steg 16.1.156)
 // ---------- det som är till salu ----------
 export interface HyllVara { k: string; n: number; x: number; y: number; t?: Ting; tillbaka?: true /* bärs från varubordet till förrådet (steg 15.1.99) */ }
 export function hyllan(s: State, f: Foretag): HyllVara[] {
