@@ -12,7 +12,7 @@ import { familjOf } from './folk';
 import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { amountOf, capacity } from './lager';
-import { foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
+import { arMaterial, foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
 import { SAKER, viktOf } from './saker';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
 import { coldOf, temperature } from './vader';
@@ -255,6 +255,8 @@ const tillverk = (k: string): ProjektDef => {
     brist: s => { const v = vill(s); return v > 0 ? clamp(1 - antal(s) / v, 0, 1) : 0; },
     arbete: { act: d.act, min: d.min },
     ko: { act: d.act, min: d.min, saknas: s => Math.max(0, Math.ceil((vill(s) - antal(s)) / d.n - 1e-9)) }, // omgångar om n
+    // det som kokas eller skärs till ett material med en buffert (salvan, tjäran, remsorna ...): en omgång om n är på väg (steg 16.3.160)
+    ger: arMaterial(d.ger) ? { k: d.ger, acts: [d.act], per: () => d.n } : undefined,
     kostnad: () => receptKostnad(d),
     kan: (s, p) => { const av = har(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
     recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },

@@ -10,6 +10,7 @@ import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
+import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
@@ -4625,7 +4626,7 @@ SCENARIER.kostation = {
 };
 
 SCENARIER.pavag = {
-  text: 'Steg 16.3.160: det som de andra redan är på väg att skaffa räknas bort från bristen för alla projekt som ger ett material med en buffert (fältet ger, paVagDel i projekt.ts), inte bara virket, och spärren enTill för byggstenen och leran är borta. Byggplanen vill ha 3 byggstenar: med två som redan bryter är bristen en tredjedel, med tre ingen, och den som väljer får ändå alltid bryta när det behövs. Väljer byns vuxna en i taget bryter så många som bufferten kräver och inte fler, och när två redan bryter väljer bara en till att bryta. Den som gräver lera och den som tvinnar rep räknas på samma sätt',
+  text: 'Steg 16.3.160: det som de andra redan är på väg att skaffa räknas bort från bristen för alla projekt som ger ett material med en buffert (fältet ger, paVagDel i projekt.ts), inte bara virket, och spärren enTill för byggstenen och leran är borta. Byggplanen vill ha 3 byggstenar: med två som redan bryter är bristen en tredjedel, med tre ingen, och den som väljer får ändå alltid bryta när det behövs. Väljer byns vuxna en i taget bryter så många som bufferten kräver och inte fler, och när två redan bryter väljer bara en till att bryta. Den som gräver lera, tvinnar rep, kokar salva (alla tillverk-projekt som ger ett material med buffert) och plockar mossa räknas på samma sätt',
   // stenen får en hög vikt, som i scenariot byggsten, så att det är det som är på väg som avgör och inte de andra projekten
   env: { BALANS: 'projekt.byggsten=100' },
   kor: () => {
@@ -4663,6 +4664,19 @@ SCENARIER.pavag = {
       a!.task = { act: 'lera', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + SIM.LERA.max * 60000, arbTid: SIM.LERA.max * 60000 } as SIM.Task;
       b!.task = { act: 'tvinna', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + 60 * 60000 } as SIM.Task;
       const lera1 = SIM.paVagDel(s, SIM.PROJEKT.lera!, p), rep1 = SIM.paVagDel(s, SIM.PROJEKT.rep!, p), leraTur = SIM.leraTur(s, a!.task!);
+      // salvan (ett tillverk-projekt, TILLVERKA i tillverka.ts) räknas genom samma fält: en omgång som en annan kokar är på väg
+      const salva = SIM.PROJEKT.koka_salva!, sv = () => SIM.personVarde(s, 'koka_salva', [p!], 1, p);
+      const salvaDel0 = SIM.paVagDel(s, salva, p), salvaV0 = sv();
+      c!.task = { act: salva.arbete!.act, text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + salva.arbete!.min * 60000 } as SIM.Task;
+      const salvaDel1 = SIM.paVagDel(s, salva, p), salvaV1 = sv(), salvaBuff = SIM.materialBuffert(s, 'salva'), salvaN = SIM.TILLVERKA.koka_salva!.n;
+      // mossan (mossa.ts, ett eget projekt i en by med myr) också: det turen vid platsen ger
+      const ms = SIM.createState(myrBy().seed, START); klockan(ms, 8);
+      for (const q of SIM.living(ms)) q.task = undefined;
+      SIM.touch(ms);
+      const mp = vuxna(ms), mo = SIM.PROJEKT.mossplock!, mv = () => SIM.personVarde(ms, 'mossplock', [mp[1]!], 1, mp[1]);
+      const mossDel0 = SIM.paVagDel(ms, mo, mp[1]), mossV0 = mv(), at = SIM.mossaPlats(ms)!;
+      mp[0]!.task = { act: 'plockaMossa', text: '', tx: at.x, ty: at.y, phase: 'do', carry: 0, until: ms.now + SIM.MOSSA.min * 60000 } as SIM.Task;
+      const mossDel1 = SIM.paVagDel(ms, mo, mp[1]), mossV1 = mv(), mossTur = SIM.mossaTur(ms, mp[0]!.task!), mossBuff = SIM.materialBuffert(ms, 'mossa');
       return [
         [`byggplanen vill ha 3 byggstenar (${buff}) och byn har ${v.length} vuxna`, buff === 3 && v.length >= 4],
         [`ingen bryter: stenen är värd något (${v0.toFixed(3)})`, v0 > 0],
@@ -4674,6 +4688,8 @@ SCENARIER.pavag = {
         [`när två redan bryter väljer bara en till att bryta (${fran2})`, fran2 === buff - 2],
         [`leran: ingen gräver ${lera0}, en tur på väg är ${leraTur} av 4 (${lera1})`, lera0 === 0 && Math.abs(lera1 - leraTur / 4) < 1e-9],
         [`repet: ingen tvinnar ${rep0}, en timmes tvinnande är på väg (${rep1.toFixed(3)})`, rep0 === 0 && rep1 > 0],
+        [`salvan: ingen kokar ${salvaDel0}, en omgång om ${salvaN} på väg är ${salvaDel1.toFixed(3)} av bufferten ${salvaBuff}, och salvan är värd mindre för den som väljer (${salvaV0.toFixed(3)} -> ${salvaV1.toFixed(3)})`, salvaDel0 === 0 && salvaBuff > 0 && Math.abs(salvaDel1 - salvaN / salvaBuff) < 1e-9 && salvaV0 > 0 && salvaV1 < salvaV0],
+        [`mossan: ingen plockar ${mossDel0}, en tur på väg är ${mossTur} av bufferten ${mossBuff} (${mossDel1.toFixed(3)}), och mossan är värd mindre (${mossV0.toFixed(3)} -> ${mossV1.toFixed(3)})`, mossDel0 === 0 && mossTur > 0 && mossBuff > 0 && Math.abs(mossDel1 - mossTur / mossBuff) < 1e-9 && mossV0 > 0 && mossV1 < mossV0],
       ] as [string, boolean][];
     } finally { delete SIM.STENBEHOV.pavag; }
   },

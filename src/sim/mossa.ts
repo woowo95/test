@@ -45,13 +45,20 @@ function sok(s: State) {
   return bast;
 }
 // turen är klar: mossan tas ur rutorna runt platsen, den rikaste först, och läggs i en hög där den plockades
-export function mossaPlockad(s: State, p: Person, t: Task) {
+// det turen vid platsen t ger: rutorna runt den, den rikaste först, högst perTur. ta tar det ur rutorna (mossaPlockad); utan ta räknas
+// det bara (det som är på väg, fältet ger på projektet, steg 16.3.160)
+export function mossaTur(s: State, t: { tx: number; ty: number }, ta = false) {
   let n = 0;
   for (let dy = -1; dy <= 1 && n < MOSSA.perTur; dy++) for (let dx = -1; dx <= 1 && n < MOSSA.perTur; dx++) {
     const x = Math.floor(t.tx) + dx + 0.5, y = Math.floor(t.ty) + dy + 0.5, m = Math.min(MOSSA.perTur - n, Math.floor(richness(s, 'mossa', x, y) + 1e-9));
     if (m <= 0) continue;
-    takeFrom(s, 'mossa', x, y, m); n += m;
+    if (ta) takeFrom(s, 'mossa', x, y, m);
+    n += m;
   }
+  return n;
+}
+export function mossaPlockad(s: State, p: Person, t: Task) {
+  const n = mossaTur(s, t, true);
   if (n <= 0) return;
   t.items = { ...(t.items ?? {}), mossa: (t.items?.mossa ?? 0) + n };
   dropLoad(s, t, p.x, p.y);
@@ -65,6 +72,7 @@ laggTillProjekt({
     namn: 'Mossa', vikt: 1,
     brist,
     kostnad: () => grundvarde('mossa') * MOSSA.perTur,
+    ger: { k: 'mossa', acts: ['plockaMossa'], per: (s, q) => mossaTur(s, q.task!) }, // det turen ger (steg 16.3.160)
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && brist(s) > 0 && !!mossaPlats(s),
     uppgift: s => { const at = mossaPlats(s); return at && { act: 'plockaMossa', text: 'Plockar mossa i myren.', min: MOSSA.min, spot: at }; },
   },
