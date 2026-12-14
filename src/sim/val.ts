@@ -692,7 +692,7 @@ const varmeRad = (c: Ctx, why: string) => {
   const { s, p, v } = c;
   const h: VarmeGor = {
     v, why, satt: (act, w) => set(v, act, w), vidEld: f => ringVid(s, p, ACTS.varma.radie, eldXY(s, f)), iRum: rum => isarIRum(s, p, rum.tiles),
-    mjuk: rad => mjuk(s, p, rad), arbeta: (act, w, leta) => { arbeta(c, act, w, { leta }); return true; },
+    mjuk: rad => mjuk(s, p, rad), tand: () => dag(c).rad.tand.act, arbeta: (act, w, leta) => { arbeta(c, act, w, { leta }); return true; },
   };
   return varmeSatt(s, p).satt.some(x => x.gor(h));
 };
