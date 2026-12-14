@@ -189,14 +189,16 @@ SCENARIER.slojdbankar = {
     const utanKo = gor.filter(a => !med1.includes(a));
     s.projektSaknar = { ...s.projektSaknar, rep: { beh: 3, n: 3, b: 1 } }; // repet görs när ett projekt behöver det (steg 13.8.4): här tre
     const rep = SIM.PROJEKT.rep.ko!, repSaknas = Math.ceil(SIM.villHaAv(s, 'rep') - SIM.amountOf(s, 'rep') - 1e-9);
-    const hinner = SIM.STATIONER.flatarbank.hinner!;
+    const hinner = SIM.STATION.hinner; // det gemensamma talet för alla arbetsstationer (steg 16.3.159)
     // med ett bestämt arbete som väntar
     const med = (min: number, n: number) => { const f = SIM.koKrok.vid; SIM.koKrok.vid = () => min; try { bank(n); return SIM.stationBrist(s, 'flatarbank'); } finally { SIM.koKrok.vid = f; } };
     return [
       [`arbetet som väntar vid bänken räknas ur projekten (${vid.toFixed(1)} minuter, väntat ${vantat.toFixed(1)}${nan.length ? `; brist som inte går att räkna hoppas över: ${nan.join(', ')}` : ''})`, Math.abs(vid - vantat) < 1e-9 && Number.isFinite(vid)],
       [`allt som görs vid bänken finns i kön genom projektens handling${utanKo.length ? ` (saknas: ${utanKo.join(', ')})` : ''}`, utanKo.length === 0],
       [`repet räknas i antal: ${repSaknas} rep saknas gånger ${rep.min} minuter`, rep.act === 'tvinna' && rep.saknas(s) === Math.max(0, repSaknas) && repSaknas > 1],
-      ['utan slöjdbänk vill byn ha en, också när inget väntar', med(0, 0) === 1],
+      // utan bänk gäller samma regel som för varje station byn saknar (steg 16.1.157, 16.3.159): den är värd arbetet som väntar vid den
+      ['utan slöjdbänk och utan arbete som väntar vill byn ingen', med(0, 0) === 0],
+      ['utan slöjdbänk vill byn ha en när en timme arbete väntar', med(SIM.STATION.forstaHinner, 0) === 1],
       ['en bänk räcker när mindre väntar än den hinner', med(hinner * 0.8, 1) === 0],
       [`mer än en bänk hinner: byn vill ha en till (${med(hinner * 1.5, 1)})`, med(hinner * 1.5, 1) > 0],
       ['med två bänkar är det nog', med(hinner * 1.5, 2) === 0],

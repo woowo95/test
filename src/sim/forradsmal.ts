@@ -512,11 +512,10 @@ function langhusBrist(s: State, k: string) {
 // arbetet som väntar vid stationen k (steg 12.1.150), i minuter: projekt.ts fyller i kroken (bristen i projekten för det som görs
 // där gånger receptets minuter), eftersom projekten läser den här filen
 export const koKrok = { vid: (_s: State, _k: StationSlag) => 0, harKo: (_k: StationSlag) => false }; // harKo: något projekt görs vid stationen (steg 16.1.157)
-// utan en färdig station vill byn ha en; annars är bristen hur mycket mer som väntar än stationerna hinner (hinner minuter var)
-function koBrist(s: State, k: StationSlag, hinner: number) {
-  const har = stationerOf(s).filter(t => t.k === k && isKlar(t)).length;
-  if (!har) return 1;
-  return clamp(koKrok.vid(s, k) / (har * hinner) - 1, 0, 1);
+// köns brist (steg 12.1.150, 16.3.159): hur mycket mer arbete som väntar vid stationerna av sorten k än de hinner
+// (STATION.hinner minuter var); väntar dubbelt så mycket är bristen full
+function koBrist(s: State, k: StationSlag, har: number) {
+  return clamp(koKrok.vid(s, k) / (har * STATION.hinner) - 1, 0, 1);
 }
 export function stationBrist(s: State, k: StationSlag) {
   const d: StationDef = STATIONER[k], b = Math.max(nyBrist(s, k, d), finareKrok.stugaSkap(s, k)); // och sjukstugans skåp, varje möbel med rummet skap (steg 13.1.14, 16.3.130, mobler.ts)
@@ -526,20 +525,21 @@ export function stationBrist(s: State, k: StationSlag) {
 // (nyStation i stationer.ts). Den privata förvaringen räknas i forvarBrist på dem som vill ha en egen (villKista), och det är deras
 // eget behov, inte byns
 export const byBrist = (s: State, k: StationSlag) => { const d: StationDef = STATIONER[k]; return Math.max(nyBrist(s, k, d, true), finareKrok.stugaSkap(s, k)); };
-// stationens brist ur fältet brist på dess rad i STATIONER (steg 16.3.157); en station utan fältet är en station byn saknar,
-// värd arbetet som väntar vid den (steg 16.1.157)
+// stationens brist ur fältet brist på dess rad i STATIONER (steg 16.3.157). Utan fältet är en station som byn saknar värd
+// arbetet som väntar vid den (steg 16.1.157), och en arbetsstation som byn har vill ha en till när kön är längre än de hinner
+// (koBrist, steg 16.3.159)
 function nyBrist(s: State, k: StationSlag, d: StationDef, utanEgen = false) {
   if (d.brist) return d.brist(s, k, utanEgen);
-  return harStation(s, k) ? 0 : koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1;
+  const har = stationerOf(s).filter(t => t.k === k && isKlar(t)).length;
+  if (!har) return koKrok.harKo(k) ? clamp(koKrok.vid(s, k) / STATION.forstaHinner, 0, 1) : 1;
+  return d.gor.length ? koBrist(s, k, har) : 0;
 }
 // bristerna som mäts här, en per sort som har en egen mätning (steg 16.3.157)
 const trosBrist = (s: State, k: string) => Math.max(0, ...(s.tron ?? []).map(tr => trosMobelBrist(s, tr, k))); // trons möbler i trons hus (steg 10.3.19)
-const hinnerBrist = (s: State, k: string) => koBrist(s, k as StationSlag, (STATIONER[k as StationSlag] as StationDef).hinner ?? 0); // slöjdbänken: arbetet som väntar vid den (steg 12.1.150)
 satBrist({
   harden: harBrist, // ett hus där folk sover utan en härd (steg 7.5.3)
   hogsate: langhusBrist, bank: langhusBrist, // högsätet och bänkarna i långhuset (steg 10.2.68)
   kubbe: s => kubbStalle(s) ? 1 : 0, // där folk brukar stå vid elden utan sittplats (steg 16.1.139, ljus.ts)
-  flatarbank: hinnerBrist,
   krubba: s => { const n = fahusHus(s).length; return Math.max(foretagBord.krubbaBrist(s), n ? fahusUtanKrubba(s).length / n : 0); }, // en krubba i varje fähus (steg 10.2.88)
   brasa: brasaBrist,
   halmbadd: s => Math.max(living(s).length ? utanBadd(s) / living(s).length : 0, finareKrok.sjuk(s), foretagBord.baddBrist(s)), // och en bädd i sjukstugan (steg 13.1.14, mobler.ts)

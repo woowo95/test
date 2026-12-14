@@ -20,7 +20,7 @@ import { ARBETE, grundvarde, varuVarde } from './varde';
 import { MALNING, malaPlats } from './malning';
 import { PRYDNAD, prydPlats } from './prydnad';
 import { balans } from './balans';
-import { DJURARTER, GORS, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
+import { DJURARTER, GORS, djurKvar, utbytbara, freeOfKinds, harAv, makeTask, minOf, naverVerktyg, receptTill, slaktPerSak, takAv, wantsRope, wantsTool } from './redskap';
 import { foretagBord, moblerKrok, STATIONER, STATION_LIST, StationDef, StationSlag, TILLBEHOR, TILLBEHOR_LIST, TillbehorDef, TillbehorSlag, kanBygga, stationKvar, stationVantar, kanGoraTillbehor, receptStation, receptTillbehor, stationSpot, medPlatsMinne, villKista, mattaVal, mattaEgen, mattaLust, tillbehorSpot, tillbehorStationer, utanTillbehor } from './stationer';
 import { DORRAR, DORR_LIST, DorrDef, DorrSlag, freeNear } from './byggnad';
 import { dorrOppningar, dorrSpot, kanHangaDorr, receptDorr, utanDorr } from './bygg';
@@ -480,7 +480,7 @@ export const PROJEKT_LIST = Object.keys(PROJEKT);
 const MED_KO = new Map<string, boolean>();
 koKrok.harKo = k => { let v = MED_KO.get(k); if (v === undefined) MED_KO.set(k, v = PROJEKT_LIST.some(g => { const ko = PROJEKT[g].ko; return !!ko && (STATIONER[k].gor as readonly string[]).includes(ko.act); })); return v; };
 koKrok.vid = (s, k) => {
-  // arbetet som väntar vid stationerna av sorten k (steg 12.1.212): för varje projekt som görs där (handlingen i projektets ko)
+  // arbetet som väntar vid stationerna av sorten k, i minuter (steg 12.1.212): för varje projekt som görs där (handlingen i projektets ko)
   // de omgångar som saknas gånger minuterna, så att tjugo rockar som fattas väger tjugo gånger mer än en
   const gor = STATIONER[k].gor as readonly string[];
   let n = 0;
@@ -489,6 +489,9 @@ koKrok.vid = (s, k) => {
     if (!ko || !gor.includes(ko.act) || !(bristNu(s, g) > 0)) continue; // också en brist som inte går att räkna (NaN) hoppas över
     n += ko.saknas(s) * ko.min;
   }
+  // och djuren som väntar på att slaktas eller rensas där (DJUR i redskap.ts, steg 16.3.159): så många som ligger, delat med hur
+  // många som hinns på en timme
+  for (const art of DJURARTER) if (gor.includes(art.act)) n += djurKvar(s, art) / art.timme * 60;
   return n;
 };
 // det byns projekt saknar (steg 10.5.17), en gång i timmen (TAKTER): per material det projekten behöver (beh: receptets

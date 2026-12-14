@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156 och 16.3.157).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157 och 16.3.159).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4419,7 +4419,7 @@ SCENARIER.bristrad = {
   kor: () => {
     const ST = SIM.STATIONER as Record<string, SIM.StationDef & { provBrist?: number }>;
     const s = testBy(5);
-    const egna = ['vattenho', 'disk', 'varubord', 'docka', 'bagmal', 'sang', 'vagga', 'utedass', 'fyrfat', 'harden', 'hogsate', 'bank', 'kubbe', 'flatarbank', 'krubba', 'brasa', 'halmbadd', 'latrin', 'tork', 'altare', 'gudabild', 'trosbank', 'bord', 'hylla', 'kista', 'vapenstall', 'bikupa', 'matta_liten_lin', 'kolmila'];
+    const egna = ['vattenho', 'disk', 'varubord', 'docka', 'bagmal', 'sang', 'vagga', 'utedass', 'fyrfat', 'harden', 'hogsate', 'bank', 'kubbe', 'krubba', 'brasa', 'halmbadd', 'latrin', 'tork', 'altare', 'gudabild', 'trosbank', 'bord', 'hylla', 'kista', 'vapenstall', 'bikupa', 'matta_liten_lin', 'kolmila'];
     const utan = egna.filter(k => !ST[k]?.brist);
     const ho = ST.vattenho.brist!(s, 'vattenho'), hoNu = SIM.hoBrist(s);
     const nyBrist = (k: string) => SIM.stationBrist(s, k as SIM.StationSlag), byns = (k: string) => SIM.byBrist(s, k as SIM.StationSlag);
@@ -4433,7 +4433,7 @@ SCENARIER.bristrad = {
       ett = nyBrist('skrin'); tva = nyBrist('skrin2'); by = byns('skrin');
     } finally { delete ST.skrin; delete ST.skrin2; }
     return [
-      [`varje station med en egen mätning har fältet brist (${utan.length ? 'saknas: ' + utan.join(', ') : 'alla ' + egna.length}), en station utan mätning har det inte (slaktbänken: ${!ST.slaktbank.brist})`, !utan.length && !ST.slaktbank.brist],
+      [`varje station med en egen mätning har fältet brist (${utan.length ? 'saknas: ' + utan.join(', ') : 'alla ' + egna.length}), en station utan mätning har det inte (slaktbänken: ${!ST.slaktbank.brist}; slöjdbänken följer kön som de andra, steg 16.3.159: ${!ST.flatarbank.brist})`, !utan.length && !ST.slaktbank.brist && !ST.flatarbank.brist],
       [`vattenhons fält, satt från vattenho.ts som läses före stationer.ts, ger samma som mätningen (${ho} och ${hoNu})`, ho === hoNu],
       [`en ny möbel utan fältet är en station byn saknar: brist ${tom}`, tom === 1],
       [`med fältet satt utan ändring i forradsmal.ts får den sitt värde: ${ett}`, ett === 0.3],
@@ -4470,7 +4470,7 @@ SCENARIER.platsrad = {
     const regel = (f: SIM.PlatsRegel) => SIM.satPlats({ skrin: f } as Partial<Record<SIM.StationSlag, SIM.PlatsRegel>>); // utan ändring i stationer.ts
     let allman: { x: number; y: number } | undefined, utanFalt: { x: number; y: number } | undefined, flyttad: typeof allman, vidFot: typeof allman, ingen: typeof allman = { x: -1, y: -1 }, fot = { x: Math.floor(p.x), y: Math.floor(p.y) };
     try {
-      ST.skrin = { ...klyv, namn: 'Skrin', flera: true };
+      ST.skrin = { ...klyv, namn: 'Skrin' };
       allman = SIM.stationSite(s, 'skrin', p); utanFalt = borja();
       regel((_s, _k, _q, a) => { const q = a(); return q && { x: q.x + 3, y: q.y }; });
       flyttad = borja();
@@ -4499,6 +4499,51 @@ SCENARIER.platsrad = {
       [`med fältet satt, som får den allmänna platsen, påbörjas det tre rutor därifrån (${j(flyttad)})`, !!allman && j(flyttad) === j({ x: allman.x + 3, y: allman.y })],
       [`med fältet satt, som får byggaren, påbörjas det vid hens fötter (${j(vidFot)}, ${j(fot)})`, j(vidFot) === j(fot)],
       [`ger fältet ingen plats påbörjas inget (${j(ingen)})`, ingen === undefined],
+    ] as [string, boolean][];
+  },
+};
+SCENARIER.kostation = {
+  text: 'Steg 16.3.159: alla arbetsstationer vill ha en till när arbetet som väntar vid dem är mer än de hinner (STATION.hinner minuter var), som slöjdbänken: köns brist räknas för varje station med arbeten och utan egen brist, och bara högsätet är ett per by. Kön vid slaktbänken är djuren som väntar på slakt (DJUR). En by med lång kö vid slaktbänken (tjugo slaktade kor, tio timmars arbete) bygger en slaktbänk till inom tre timmar; med en kort kö (två kor, en timme) gör den det inte',
+  kor: () => {
+    const { STATION, STATIONER, koKrok, stationBrist, stationerOf, isKlar } = SIM;
+    // en by med en slaktbänk, en kniv, virke och mat, där alla vuxna kan bygga en slaktbänk
+    const by = (kor: number) => {
+      const s = SIM.createState(1, START); klockan(s, 8); tandEld(s); tandOchFlinta(s);
+      setFood(s, 300); SIM.setAmount(s, 'ved', 100); SIM.setAmount(s, 'virke', 30); // (förrådet rymmer korna)
+      slakteri(s, vuxna(s)[0]);
+      for (const p of vuxna(s)) p.tek = { ...p.tek, slaktbank: 1 };
+      SIM.setAmount(s, 'slaktko', kor);
+      return s;
+    };
+    const banker = (s: SIM.State) => stationerOf(s).filter(t => t.k === 'slaktbank');
+    const hinner = STATION.hinner, enKo = 60 / SIM.DJUR.ko.timme; // minuterna för en ko
+    // kön: korna som väntar gånger minuterna för en
+    const s = by(8), vid8 = koKrok.vid(s, 'slaktbank'), b8 = stationBrist(s, 'slaktbank');
+    SIM.setAmount(s, 'slaktko', 2); const b2 = stationBrist(s, 'slaktbank');
+    SIM.setAmount(s, 'slaktko', 3);
+    const andra = { ...banker(s)[0], id: (s.nextStation = (s.nextStation ?? 0) + 1), x: banker(s)[0].x, y: banker(s)[0].y + 3 };
+    s.stationer!.push(andra); SIM.touch(s);
+    const tva3 = stationBrist(s, 'slaktbank'); SIM.setAmount(s, 'slaktko', 8); const tva8 = stationBrist(s, 'slaktbank');
+    // en annan arbetsstation med kö genom projekten (vävstolen): samma regel och samma tal
+    const v = by(0); medBank(v, 'vavstol');
+    const medKo = (k: SIM.StationSlag, min: number) => { const f = koKrok.vid; koKrok.vid = () => min; try { return stationBrist(v, k); } finally { koKrok.vid = f; } };
+    const vav = [medKo('vavstol', hinner * 0.8), medKo('vavstol', hinner * 1.5)];
+    // högsätet är ett per by; allt annat kan byn ha flera av
+    const enda = Object.entries(STATIONER as Record<string, SIM.StationDef>).filter(([, d]) => d.enda).map(([k]) => k);
+    // i byn: lång kö bygger en slaktbänk till, kort kö gör det inte
+    const lang = by(20), kort = by(2);
+    const tidLang = korTills(lang, () => banker(lang).length >= 2, 3 * 3600);
+    korTills(kort, () => banker(kort).length >= 2, 3 * 3600);
+    if (banker(lang).length >= 2) korTills(lang, () => banker(lang).filter(t => isKlar(t)).length >= 2, 3600); // och den blir klar
+    const klarLang = banker(lang).filter(t => isKlar(t)).length;
+    return [
+      [`kön vid slaktbänken är djuren som väntar: 8 kor är ${vid8} minuter (${enKo} var)`, Math.abs(vid8 - 8 * enKo) < 1e-9],
+      [`en bänk hinner ${hinner} minuter: med 8 kor vill byn ha en till (${b8.toFixed(2)}), med 2 inte (${b2.toFixed(2)})`, b8 > 0 && b2 === 0],
+      [`med två bänkar räcker det för 3 kor (${tva3.toFixed(2)}), men inte för 8 (${tva8.toFixed(2)})`, tva3 === 0 && tva8 > 0],
+      [`vävstolen följer samma regel: ${vav.map(x => x.toFixed(2)).join(' och ')} när ${0.8 * hinner} och ${1.5 * hinner} minuter väntar`, vav[0] === 0 && vav[1] > 0],
+      [`bara högsätet är ett per by (${enda.join(', ')})`, enda.length === 1 && enda[0] === 'hogsate'],
+      [`med lång kö byggs en slaktbänk till (${banker(lang).length} bänkar efter ${(tidLang / 60).toFixed(0)} minuter, ${klarLang} klara)`, banker(lang).length >= 2 && klarLang >= 2],
+      [`med kort kö byggs ingen (${banker(kort).length})`, banker(kort).length === 1],
     ] as [string, boolean][];
   },
 };

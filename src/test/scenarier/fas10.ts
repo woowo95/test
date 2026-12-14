@@ -625,7 +625,7 @@ SCENARIER.bikupa = {
     const { RECEPT, STATIONER, TEK, BIN, STATION, drag, kupBrist, stationSite, forsokVal, startStation, inherit, heirsOf, takenOf, groundOf, BUSKE, BARBUSKE, nyKalender, SOMMAR, HOST, living, ageOf, ALDER, utanforByn, setAmount } = SIM;
     const s = createState(5, START), W = SIM.W; klockan(s, 10);
     s.kal = nyKalender(s.now, SOMMAR);
-    const r = RECEPT.bikupa, recept = r.av.torrgras === 4 && r.av.grenar === 2 && r.min === 10 && STATIONER.bikupa.flera;
+    const r = RECEPT.bikupa, recept = r.av.torrgras === 4 && r.av.grenar === 2 && r.min === 10 && !(STATIONER.bikupa as SIM.StationDef).enda; // byn kan ha flera (steg 16.3.159)
     const tek = TEK.bikupa, krav = tek.krav.includes('korg') && tek.niva === 4 && tek.forsok?.vid.includes('flatarbank') && tek.forsok.skill === 'hantverk';
     // försöken: en skicklig slöjdare som kan korgen, vid slöjdbänken, med hö och grenar
     const p = living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen && heirsOf(s, q).length > 0) ?? living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen)!;
