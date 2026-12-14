@@ -1,5 +1,5 @@
 {
-  "summa": 1026,
+  "summa": 1023,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -302,7 +302,7 @@
       "slade": 1,
       "skatta": 1,
       "bistick": 5,
-      "varda": 4,
+      "varda": 3,
       "skarsar": 1,
       "bett": 2,
       "strid": 2,
@@ -677,8 +677,6 @@
       "foder": 1,
       "tanda": 3,
       "elda": 1,
-      "varda": 1,
-      "vatten": 1,
       "bygga": 3,
       "resa": 2,
       "bara": 1,

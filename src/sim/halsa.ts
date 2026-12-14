@@ -1031,9 +1031,10 @@ export function vardRatt(s: State, p: Person, q: Person) {
   }
   return Math.max(0.1, x);
 }
-// på väg till den skadade, som kanske har flyttat sig (walk i steg.ts). Den som vårdar sig själv går till platsen hen valt
+// på väg till personen task.ref, som kanske har flyttat sig (walk i steg.ts, foljer i ACTS). Den som gör det för sig själv
+// (vårdar sig själv) går till platsen hen valt
 export function vardMal(s: State, p: Person, tk: Task) {
-  if (tk.act === 'varda' && tk.ref === p.id) return;
+  if (tk.ref === p.id) return;
   const q = byId(s, tk.ref);
   if (q && Math.hypot(q.x - tk.tx, q.y - tk.ty) > 1.5) { const f = freeNear(s, q.x, q.y); tk.tx = f.x; tk.ty = f.y; }
 }
