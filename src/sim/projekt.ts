@@ -240,6 +240,8 @@ const dorr = (k: DorrSlag): ProjektDef => {
   };
 };
 // det som görs av material vid en station (TILLVERKA, tillverka.ts): bristen är hur mycket av det byn vill ha som saknas
+// handlingarna i TILLVERKA som ger materialet m (steg 16.3.160)
+const gerActs = (m: string): Act[] => TILLVERKA_LIST.filter(j => TILLVERKA[j].ger === m).map(j => TILLVERKA[j].act);
 const tillverk = (k: string): ProjektDef => {
   const d = TILLVERKA[k];
   // tjäran, salvan och limmet räknas i sina behållare och behöver en ledig som passar (steg 9.4.14, vatskor.ts)
@@ -255,8 +257,9 @@ const tillverk = (k: string): ProjektDef => {
     brist: s => { const v = vill(s); return v > 0 ? clamp(1 - antal(s) / v, 0, 1) : 0; },
     arbete: { act: d.act, min: d.min },
     ko: { act: d.act, min: d.min, saknas: s => Math.max(0, Math.ceil((vill(s) - antal(s)) / d.n - 1e-9)) }, // omgångar om n
-    // det som kokas eller skärs till ett material med en buffert (salvan, tjäran, remsorna ...): en omgång om n är på väg (steg 16.3.160)
-    ger: arMaterial(d.ger) ? { k: d.ger, acts: [d.act], per: () => d.n } : undefined,
+    // det som kokas eller skärs till ett material med en buffert (salvan, tjäran, remsorna ...): en omgång om n är på väg för var och
+    // en som gör en handling i TILLVERKA som ger samma material (remsorna av skinn och av lin, steg 16.3.160)
+    ger: arMaterial(d.ger) ? { k: d.ger, acts: gerActs(d.ger), per: (_s, q) => TILLVERKA_LIST.map(j => TILLVERKA[j]).find(e => e.act === q.task!.act && e.ger === d.ger)?.n ?? 0 } : undefined,
     kostnad: () => receptKostnad(d),
     kan: (s, p) => { const av = har(s, p) && kar(s) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q) - utsadeKrok.av(s, q), s) : undefined; return !!av && Object.entries(av).every(([q, n]) => getable(s, p, q) - utsadeKrok.av(s, q) >= n); }, // utsädet sparas (steg 9.6.22)
     recept: (s, p) => { const av = har(s, p) && (antal(s) < vill(s) || foretagBrist(s, p.id, [d.ger]) > 0) ? tillverkAv(d, q => getable(s, p, q), s) : undefined; return av ? { av } : undefined; },

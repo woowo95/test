@@ -4669,6 +4669,15 @@ SCENARIER.pavag = {
       const salvaDel0 = SIM.paVagDel(s, salva, p), salvaV0 = sv();
       c!.task = { act: salva.arbete!.act, text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + salva.arbete!.min * 60000 } as SIM.Task;
       const salvaDel1 = SIM.paVagDel(s, salva, p), salvaV1 = sv(), salvaBuff = SIM.materialBuffert(s, 'salva'), salvaN = SIM.TILLVERKA.koka_salva!.n;
+      // remsorna görs av två rader i TILLVERKA (av skinn och av lin, båda ger remsa): den som skär remsor av lin räknas bort från
+      // bristen för remsorna av skinn. Byn kan kniven, så att remsans buffert är större än 0
+      for (const q of living(s)) q.tek = { ...q.tek, kniv: 1 };
+      SIM.touch(s);
+      const remsor = SIM.PROJEKT.skara_remsor!, rv = () => SIM.personVarde(s, 'skara_remsor', [p!], 1, p);
+      a!.task = undefined;
+      const remsDel0 = SIM.paVagDel(s, remsor, p), remsV0 = rv();
+      a!.task = { act: 'skara_lin', text: '', tx: m0.x, ty: m0.y, phase: 'do', carry: 0, until: s.now + SIM.TILLVERKA.skara_lin!.min * 60000 } as SIM.Task;
+      const remsDel1 = SIM.paVagDel(s, remsor, p), remsV1 = rv(), remsBuff = SIM.materialBuffert(s, 'remsa'), linN = SIM.TILLVERKA.skara_lin!.n;
       // mossan (mossa.ts, ett eget projekt i en by med myr) också: det turen vid platsen ger
       const ms = SIM.createState(myrBy().seed, START); klockan(ms, 8);
       for (const q of SIM.living(ms)) q.task = undefined;
@@ -4689,6 +4698,7 @@ SCENARIER.pavag = {
         [`leran: ingen gräver ${lera0}, en tur på väg är ${leraTur} av 4 (${lera1})`, lera0 === 0 && Math.abs(lera1 - leraTur / 4) < 1e-9],
         [`repet: ingen tvinnar ${rep0}, en timmes tvinnande är på väg (${rep1.toFixed(3)})`, rep0 === 0 && rep1 > 0],
         [`salvan: ingen kokar ${salvaDel0}, en omgång om ${salvaN} på väg är ${salvaDel1.toFixed(3)} av bufferten ${salvaBuff}, och salvan är värd mindre för den som väljer (${salvaV0.toFixed(3)} -> ${salvaV1.toFixed(3)})`, salvaDel0 === 0 && salvaBuff > 0 && Math.abs(salvaDel1 - salvaN / salvaBuff) < 1e-9 && salvaV0 > 0 && salvaV1 < salvaV0],
+        [`remsorna: ingen skär ${remsDel0}, en som skär remsor av lin har en omgång om ${linN} på väg, ${remsDel1.toFixed(3)} av bufferten ${remsBuff} för remsorna av skinn, och de är värda mindre för den som väljer (${remsV0.toFixed(3)} -> ${remsV1.toFixed(3)})`, remsDel0 === 0 && remsBuff > 0 && Math.abs(remsDel1 - linN / remsBuff) < 1e-9 && remsV0 > 0 && remsV1 < remsV0],
         [`mossan: ingen plockar ${mossDel0}, en tur på väg är ${mossTur} av bufferten ${mossBuff} (${mossDel1.toFixed(3)}), och mossan är värd mindre (${mossV0.toFixed(3)} -> ${mossV1.toFixed(3)})`, mossDel0 === 0 && mossTur > 0 && mossBuff > 0 && Math.abs(mossDel1 - mossTur / mossBuff) < 1e-9 && mossV0 > 0 && mossV1 < mossV0],
       ] as [string, boolean][];
     } finally { delete SIM.STENBEHOV.pavag; }
