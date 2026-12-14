@@ -13,6 +13,7 @@ import { tingOf } from './agande';
 import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
 import { balans } from './balans';
 import { naraByn } from './fynd';
+import { GRODOR } from './odling';
 import { ACTS, ACT_LIST, forsokVad } from './handlingar';
 import type { SamtalDef } from './samtal';
 import { lartUt } from './relationer';
@@ -328,10 +329,21 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
   const m = Object.values(MATERIAL).find(d => d.tek === id && d.item);
   return m?.item ? { av: { [m.item]: m.n }, verktyg: [] } : undefined;
 };
+// det som behövs för att komma igång med saken k i receptet till tekniken id (steg 16.3.169, Kunskapsträdet): en sak som
+// skaffas med tekniken själv (skaffa.tek) finns inte i byn innan någon kommit på den, så i stället räknas det den görs av
+// (skaffa.av), och för det som skördas det grödan sås med (fro i GRODOR), tills det är något som går att skaffa utan tekniken.
+// Linet görs av rått lin, som skördas av linet, som sås med linfrön: tekniken lin kräver linfröna
+export function igang(k: string, id: string, sett = new Set<string>()): string[] {
+  const sk = SAKER[k]?.skaffa;
+  if (sk?.tek !== id || sett.has(k)) return [k];
+  sett.add(k);
+  const fran = sk.av ? Object.keys(sk.av) : Object.values(GRODOR as Record<string, { sak: string; fro: string }>).filter(g => g.sak === k).map(g => g.fro);
+  return fran.length ? [...new Set(fran.flatMap(m => igang(m, id, sett)))] : [k];
+}
 const MAT: Record<string, string[][]> = {};
 export const materialOf = (t: Tek) => MAT[t.id] ??= (r => {
   if (!r) return [];
-  const alla = r.av === varianter(t.id)[0]?.skaffa?.av ? varianter(t.id).map(d => Object.keys(d.skaffa?.av ?? {})) : [Object.keys(r.av)];
+  const alla = (r.av === varianter(t.id)[0]?.skaffa?.av ? varianter(t.id).map(d => Object.keys(d.skaffa?.av ?? {})) : [Object.keys(r.av)]).map(l => [...new Set(l.flatMap(k => igang(k, t.id)))]);
   const gemensamt = alla[0].filter(k => alla.every(l => l.includes(k))), eller = [...new Set(alla.flat())].filter(k => !gemensamt.includes(k));
   return [...gemensamt.map(k => [k]), ...(eller.length ? [eller] : []), ...(r.verktyg.length ? [r.verktyg] : [])];
 })(recept(t.id));
@@ -442,8 +454,8 @@ export function framsteg(s: State, p: Person, t: Tek, andel: number) {
 // Det nya kommer man inte på av sig själv i det vanliga arbetet: den skicklige prövar sig fram vid en station som redan finns.
 // Försöket tar en hel sak av materialet och ger ingenting, men för hen närmare tekniken (som framat, räknat i försökstimmar)
 const stationForsok = (s: State, t: Tek) => stationerOf(s).find(q => t.forsok!.vid.includes(q.k) && isKlar(q) && framFri(s, q));
-// det i receptet som går åt i ett försök: sakerna, inte verktygen
-const forbrukas = (t: Tek) => Object.keys(recept(t.id)?.av ?? {}).filter(k => !isTool(k));
+// det i receptet som går åt i ett försök: sakerna, inte verktygen, räknat som det som behövs för att komma igång (igang)
+const forbrukas = (t: Tek) => [...new Set(Object.keys(recept(t.id)?.av ?? {}).flatMap(k => igang(k, t.id)))].filter(k => !isTool(k));
 const kanForsoka = (s: State, p: Person, t: Tek) => !!t.forsok && !tillfalle(t) && ageOf(p, s.now) >= ALDER.uppfinner && canThink(p, t) && hasMaterial(s, t) && oppen(s, t)
   && p.skill[t.forsok.skill] >= TEKTAL.forsokSkill && (r => !r.length || r.some(k => amountOf(s, k) >= 1))(forbrukas(t)) && (!t.forsok.vid.length || !!stationForsok(s, t));
 // försöken som väntar på materialet (steg 15.1.216): tekniker som någon i byn kunde pröva (canThink, oppen och färdigheten) men där

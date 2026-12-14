@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159 och 16.3.168).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159 och 16.3.168).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
+import { teknikUtanStart } from '../ihaligt';
 import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
@@ -4875,6 +4876,43 @@ SCENARIER.talighet = {
       [`och slår hårdare med samma slag (${t(seg.gjort)} mot ${t(svag.gjort)}, kroppen ${t(seg.kraft)} mot ${t(svag.kraft)})`, seg.gjort > svag.gjort && seg.kraft > svag.kraft],
       [`vargen med uthållighet ${varg.st.uthallighet} känner mindre av samma sår än en med 6 (${t(ontVarg)} mot ${t(ontVarg6)})`, ontVarg < ontVarg6],
       [`stridsvärdet räknar med tåligheten (${t(sv(16))} med 16 mot ${t(sv(6))} med 6, kvoten ${t(kvot)} = ${t(medTal)})`, Math.abs(kvot - medTal) < 1e-9 && sv(10) === SIM.stridsvardeAv({ st: SIM.MITTKROPP, vapen: 'hand', klader: [] })],
+    ];
+  },
+};
+
+SCENARIER.linstart = {
+  text: 'Steg 16.3.169: linet går att komma på igen. Teknikens material räknas ur det som behövs för att komma igång (igang i teknik.ts): linet görs av rått lin, som bara linet ger, så tekniken lin kräver linfröna, som handlaren säljer. En by med odling och linfrön men inget rått lin och inget lin, där ingen kan linet: materialet finns, och den vuxne som odlar kommer på linet; i samma by utan linfrön står tankarna still. Byn går också två dygn (två år i spelet) och kommer på linet av sig själv. Vakten för teknikerna (teknikUtanStart i ihaligt.ts) är tyst för registren och larmar för en teknik som kräver rått lin, som linet gjorde före steget',
+  kor: () => {
+    const { HOUR_S } = SIM;
+    const s = testBy(10); klockan(s, 8);
+    for (const q of living(s)) { const t = { ...q.tek }; delete t.lin; t.odling = 1; q.tek = t; }
+    for (const [k, n] of Object.entries({ ratlin: 0, lin: 0, linfron: 4 })) SIM.setAmount(s, k, n);
+    if (s.stat) delete s.stat.tek_lin;
+    const t = SIM.TEK.lin, mat = SIM.materialOf(t), harMat = SIM.hasMaterial(s, t);
+    // samma by utan linfrön: inget att komma igång med
+    const u = SIM.cloneState(s); SIM.setAmount(u, 'linfron', 0);
+    const pu = vuxna(u)[0], utanMat = !SIM.hasMaterial(u, t);
+    for (let i = 0; i < 10; i++) SIM.thinkWhileWorking(u, pu, 'odla', HOUR_S);
+    const tanktUtan = pu.tek?.lin ?? 0;
+    // den vuxne som odlar i byn med linfröna
+    const k = SIM.cloneState(s), p = vuxna(k)[0];
+    let tim = 0;
+    while (!SIM.knows(p, 'lin') && tim < 200) { SIM.thinkWhileWorking(k, p, 'odla', HOUR_S); tim++; }
+    const kom = SIM.knows(p, 'lin');
+    // byn går två dygn med linfröna och utan rått lin
+    const b = SIM.cloneState(s);
+    let h = 0;
+    for (; h < 48 && !living(b).some(q => SIM.knows(q, 'lin')); h++) kor(b, 1);
+    const byKom = living(b).some(q => SIM.knows(q, 'lin'));
+    const vakt = teknikUtanStart(), fore = teknikUtanStart([t], () => [['ratlin']]);
+    return [
+      [`linet kräver linfröna och inte rått lin (${JSON.stringify(mat)})`, mat.length === 1 && mat[0].includes('linfron') && !mat.flat().includes('ratlin')],
+      [`byn har linfrön (${SIM.amountOf(s, 'linfron')}) men inget rått lin (${SIM.amountOf(s, 'ratlin')}), och materialet för linet finns (${harMat ? 'ja' : 'nej'})`, SIM.amountOf(s, 'ratlin') === 0 && harMat],
+      [`den som odlar kommer på linet (${kom ? `efter ${tim} timmar` : 'nej'})`, kom],
+      [`utan linfrön finns inget material (${utanMat ? 'ja' : 'nej'}) och tankarna står still efter 10 timmars odling (${tanktUtan.toFixed(2)})`, utanMat && tanktUtan === 0],
+      [`byn kommer på linet av sig själv (${byKom ? `efter ${h} timmar` : 'inte på 48 timmar'})`, byKom],
+      [`vakten för teknikerna är tyst för registren (${vakt.join('; ') || 'inget'})`, vakt.length === 0],
+      [`vakten larmar för en teknik som kräver rått lin (${fore.join('; ')})`, fore.length === 1],
     ];
   },
 };

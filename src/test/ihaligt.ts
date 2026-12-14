@@ -3,7 +3,8 @@
 // eller genom redskapets grupp), en station i STATIONER som inte gör något (tom gor och inget recept som görs vid den,
 // utom möbler och pynt som har sin verkan i rummet), och en teknik i TEKNIK som inget kräver och inget i registren låser
 // upp: tek i en registerrad (RECEPT, MATERIAL, STATIONER, PLAGG och alla andra rader med tek eller kravTek i koden),
-// krav i en annan teknik, eller ett anrop till knows eller kanTek med teknikens namn.
+// krav i en annan teknik, eller ett anrop till knows eller kanTek med teknikens namn. Den larmar också för en teknik som
+// kräver ett material som bara tekniken själv ger (teknikUtanStart, steg 16.3.169).
 // Det som med avsikt saknar en sådan länk, för att det har sin verkan genom ett eget system, står i registren MED_AVSIKT
 // med skälet, en rad per sak. Det vakten hittar rättas i systemet det hör till eller skrivs som steg, inte här.
 // Larmar i npm test (kor.ts) och prövas i scenariot ihaligt.
@@ -16,7 +17,8 @@ import { STATIONER } from '../sim/stationer';
 import { RECEPT } from '../sim/recept';
 import { MATERIAL } from '../sim/byggnad';
 import { PLAGG } from '../sim/klader';
-import { TEKNIK } from '../sim/teknik';
+import { TEKNIK, materialOf, type Tek } from '../sim/teknik';
+import { HANDLARVAROR } from '../sim/handel';
 
 /** redskapen som har sin verkan genom ett eget system i stället för en handlings redskap */
 export const REDSKAP_MED_AVSIKT: Record<string, string> = {
@@ -116,9 +118,19 @@ export function teknikUtanVerkan(): string[] {
   return TEKNIK.filter(t => !ref.has(t.id) && !TEKNIK_MED_AVSIKT[t.id]).map(t => `tekniken ${t.id} låser inte upp något`);
 }
 
+/** teknikerna som kräver ett material som bara tekniken själv ger (steg 16.3.169): en grupp i materialOf där varje sak skaffas
+ * med tekniken eller en teknik som kräver den (skaffa.tek i SAKER) och ingen handlare säljer den. En sådan teknik kommer ingen
+ * by på, eftersom materialet inte kan finnas innan någon kan tekniken (linet före steget: rått lin, som bara linet ger) */
+export function teknikUtanStart(tekniker: readonly Tek[] = TEKNIK, mat: (t: Tek) => string[][] = materialOf): string[] {
+  const salj = new Set(HANDLARVAROR.map(v => v.k));
+  const efter = (id: string, tek: string | undefined, sett = new Set<string>()): boolean => !!tek && !sett.has(tek) && (sett.add(tek), tek === id || (TEKNIK.find(q => q.id === tek)?.krav ?? []).some(k => efter(id, k, sett)));
+  const bara = (t: Tek, k: string) => !salj.has(k) && efter(t.id, (SAKER as Record<string, { skaffa?: { tek?: string } } | undefined>)[k]?.skaffa?.tek);
+  return tekniker.flatMap(t => mat(t).filter(g => g.length && g.every(k => bara(t, k))).map(g => `tekniken ${t.id} kräver ${g.join(' eller ')}, som bara går att skaffa med tekniken själv`));
+}
+
 /** alla larm, och raderna i registren med avsikt som inte längre behövs */
 export function ihaligt(): string[] {
-  const ut = [...redskapUtanHandling(), ...stationerUtanVerkan(), ...teknikUtanVerkan()];
+  const ut = [...redskapUtanHandling(), ...stationerUtanVerkan(), ...teknikUtanVerkan(), ...teknikUtanStart()];
   for (const k of Object.keys(REDSKAP_MED_AVSIKT)) if (!(k in SAKER)) ut.push(`REDSKAP_MED_AVSIKT har ${k}, som inte finns i SAKER`);
   for (const k of Object.keys(STATIONER_MED_AVSIKT)) if (!(k in STATIONER)) ut.push(`STATIONER_MED_AVSIKT har ${k}, som inte finns i STATIONER`);
   return ut;
