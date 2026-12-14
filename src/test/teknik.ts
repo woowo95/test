@@ -1,19 +1,22 @@
-// npm run teknik -- [by …]: när byarna kommer på varje teknik under 90 dygn (90 år i spelet), räknat från när den blev
+// npm run teknik -- [--dygn n] [by …]: när byarna kommer på varje teknik under 90 dygn (90 år i spelet), räknat från när den blev
 // öppen (någon som är gammal nog kan kraven och materialet finns i byn), och arbetstimmarna byn lade på den under tiden
 // (stat tekTim_, teknik.ts), och det byn gjort mot ett antal-sätt (tekAntal_, steg 16.2.10). En by utan timmar och utan antal räknas som ointresserad, inte som långsam (steg 2.12.9).
-// Byarna körs samtidigt, en per processorkärna (ca 40 s datortid per by)
+// Byarna körs samtidigt, en per processorkärna
+// Teknikerna som ingen arbetar mot (steg 16.3.170): en teknik med sättet tid som varit öppen med materialet i byn minst målet för
+// nivån men där byn har färre arbetstimmar i sättets arbete än radens tid, i fler än hälften av byarna (utanTimmar; scenariot tekniktimmar)
 import './utc';
-import { createState, step, living, TEKNIK, TEK, TEKTAL, knows, canThink, hasMaterial, ageOf, ALDER, DAY, tingOf, amountOf, stationerOf, isKlar, skaRojas } from '../sim';
+import { fileURLToPath } from 'node:url';
+import { createState, step, living, TEKNIK, TEK, TEKTAL, knows, canThink, hasMaterial, oppen as tekOppen, tidSatt, ageOf, ALDER, DAY, tingOf, amountOf, stationerOf, isKlar, skaRojas } from '../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from './kor';
 import { korJson, pool } from './pool';
 
-interface Rad { oppen?: number; pa?: number; tim: number; antal?: number } // antal: det byn gjort av ett antal-sätts statistik medan tekniken var öppen (steg 16.2.10)
-const DYGN = 90;
+interface Rad { oppen?: number; pa?: number; tim: number; antal?: number; mat?: number } // mat: timmarna tekniken var öppen med materialet i byn innan någon kom på den (steg 16.3.170) // antal: det byn gjort av ett antal-sätts statistik medan tekniken var öppen (steg 16.2.10)
+const DYGN_ALLA = 90;
 const dygn = (s: { now: number; founded: number }) => Math.round((s.now - s.founded) / DAY * 10) / 10;
 
 // det som görs av ben (steg 12.1.151): hur många sylar, nålar och benspadar byn gjort (statistiken), och flest snaror samtidigt
 const BENSAKER = { bensyl: 'bensylGjorda', nal: 'nalarGjorda', benspade: 'benspadarGjorda' }, SNARA = 'snara';
-function enBy(seed: number) {
+export function enBy(seed: number, DYGN = DYGN_ALLA) {
   const s = createState(seed, START), r: Record<string, Rad> = Object.fromEntries(TEKNIK.map(t => [t.id, { tim: 0 }]));
   let snaror = 0, bank: number | undefined; // bank: dygnet då byn först hade en färdig slaktbänk (steg 12.1.174)
   for (let i = 0; i < DYGN * STEG_DYGN; i++) {
@@ -26,6 +29,7 @@ function enBy(seed: number) {
       const x = r[t.id];
       if (x.pa === undefined && living(s).some(p => knows(p, t.id))) x.pa = dygn(s);
       if (x.oppen === undefined && (x.pa !== undefined || (hasMaterial(s, t) && vuxna.some(p => canThink(p, t))))) x.oppen = x.pa ?? dygn(s);
+      if (x.pa === undefined && tidSatt(t) && tekOppen(s, t) && hasMaterial(s, t) && vuxna.some(p => canThink(p, t))) x.mat = (x.mat ?? 0) + 1;
     }
   }
   for (const t of TEKNIK) { r[t.id].tim = Math.round(((s.stat?.['tekTim_' + t.id] as number) ?? 0) * 10) / 10; const a = s.stat?.['tekAntal_' + t.id]; if (a) r[t.id].antal = Math.round(a * 10) / 10; }
@@ -33,6 +37,24 @@ function enBy(seed: number) {
   // röjningen (steg 12.1.174): stubbarna som grävts bort och träden som står kvar där byn vill ha fritt i slutet
   const roj = { stubbar: Math.round((s.stat?.stubbarGravda as number) ?? 0), tradKvar: skaRojas(s).length };
   return { seed, folk: living(s).length, r, ben, bank, roj };
+}
+
+export type By = ReturnType<typeof enBy>;
+// byarna med fröna, var och en i en egen process, samtidigt
+export const byarAv = (seeds: number[], DYGN = DYGN_ALLA) => pool(seeds.map(n => () => korJson<By>('teknik.ts', ['--en', String(n), String(DYGN)], `by ${n}`)));
+// teknikerna som ingen arbetar mot (steg 16.3.170): en teknik med sättet tid räknas i en by som varit öppen länge nog när den var
+// öppen med materialet i byn minst målet för nivån (TEKTAL.nivaDygn, i timmar), och den har nästan inga timmar där när byns
+// arbetstimmar i sättets arbete är färre än radens tid. Den kommer med när den har nästan inga timmar i fler än hälften av
+// testbyarna
+export function utanTimmar(byar: By[]): { id: string; byar: string[] }[] {
+  const ut: { id: string; byar: string[] }[] = [];
+  for (const t of TEKNIK) {
+    if (!tidSatt(t)) continue;
+    const mal = TEKTAL.nivaDygn[Math.min(TEKTAL.nivaDygn.length, t.niva) - 1] * 24;
+    const lange = byar.filter(b => (b.r[t.id]?.mat ?? 0) >= mal), fa = lange.filter(b => b.r[t.id].tim < t.tid);
+    if (fa.length * 2 > byar.length) ut.push({ id: t.id, byar: lange.map(b => `by ${b.seed}: ${b.r[t.id].tim} tim på ${b.r[t.id].mat} öppna`) });
+  }
+  return ut;
 }
 
 // medianen, med medelvärdet av de två mittersta (median i nyckeltal.ts tar det övre) och NaN för en tom lista (skrivs –)
@@ -43,9 +65,10 @@ const f = (n: number) => Number.isNaN(n) ? '–' : String(Math.round(n * 10) / 1
 const NAMN = Math.max(...TEKNIK.map(t => t.namn.length)) + 2;
 async function main() {
   const args = process.argv.slice(2);
-  if (args[0] === '--en') { console.log(JSON.stringify(enBy(Number(args[1])))); return; }
+  if (args[0] === '--en') { console.log(JSON.stringify(enBy(Number(args[1]), args[2] ? Number(args[2]) : undefined))); return; }
+  const d = args.indexOf('--dygn'), DYGN = d >= 0 ? Number(args.splice(d, 2)[1]) : DYGN_ALLA;
   const seeds = args.length ? args.map(Number) : [1, 2, 3, 4, 5, 6];
-  const byar = await pool(seeds.map(n => () => korJson<ReturnType<typeof enBy>>('teknik.ts', ['--en', String(n)], `by ${n}`)));
+  const byar = await byarAv(seeds, DYGN);
   console.log(`${byar.length} byar i ${DYGN} dygn (${DYGN} år i spelet). Dygn = år i spelet; timmar = byns arbetstimmar i arbetet som låser upp, medan tekniken var öppen.`);
   console.log('✗ = medianen är längre än målet för nivån (TEKTAL.nivaDygn: ' + TEKTAL.nivaDygn.join(', ') + ' dygn för nivå 1, 2 …)');
   console.log('  ' + 'teknik'.padEnd(NAMN) + 'nivå  påkommen  öppen→påkommen dygn (median, längst)  timmar (median)  ointresserade  aldrig öppen');
@@ -57,6 +80,10 @@ async function main() {
     const mal = TEKTAL.nivaDygn[Math.min(TEKTAL.nivaDygn.length, TEK[t.id].niva) - 1];
     console.log(`${med(tid) > mal ? '✗' : ' '} ${t.namn.padEnd(NAMN)}${String(TEK[t.id].niva).padEnd(6)}${`${pa.length}/${xs.length}`.padEnd(10)}${`${f(med(tid))}, ${f(tid.length ? Math.max(...tid) : NaN)}${langsam ? ` (+${langsam} öppna utan att komma på den)` : ''}`.padEnd(38)}${`${f(med(pa.map(x => x.tim)))}${xs.some(x => x.antal) ? ` (antal ${f(med(xs.filter(x => x.antal).map(x => x.antal!)))})` : ''}`.padEnd(17)}${String(ointr).padEnd(15)}${xs.filter(x => x.oppen === undefined).length}`);
   }
+  // teknikerna som ingen arbetar mot (steg 16.3.170)
+  const utan = utanTimmar(byar);
+  console.log(`Öppna med materialet minst målet för nivån men färre timmar i arbetet än radens tid, i de flesta byarna: ${utan.length ? '' : 'inga'}`);
+  for (const u of utan) console.log(`✗ ${TEK[u.id].namn} (tid i ${(tidSatt(TEK[u.id])!.omr ?? TEK[u.id].omr).join(', ')}, ${TEK[u.id].tid} tim): ${u.byar.join('; ')}`);
   // den längsta tiden utan något nytt (öppna tekniker fanns men ingen kom på något)
   for (const b of byar) {
     const pa = Object.values(b.r).map(x => x.pa).filter((x): x is number => x !== undefined).sort((x, y) => x - y);
@@ -73,4 +100,4 @@ async function main() {
   for (const b of byar) console.log(`  by ${b.seed}: slaktbänken ${b.bank === undefined ? 'aldrig' : `dygn ${f(b.bank)}`}, stubbar ${b.roj.stubbar}, träd kvar ${b.roj.tradKvar}`);
   console.log(`  ${byar.filter(b => b.bank !== undefined).length} av ${byar.length} byar byggde slaktbänken`);
 }
-main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(); // scenariot tekniktimmar läser bara utanTimmar

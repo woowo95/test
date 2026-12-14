@@ -9,6 +9,7 @@ import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { teknikUtanStart } from '../ihaligt';
+import { byarAv, utanTimmar } from '../teknik';
 import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
@@ -4913,6 +4914,23 @@ SCENARIER.linstart = {
       [`byn kommer på linet av sig själv (${byKom ? `efter ${h} timmar` : 'inte på 48 timmar'})`, byKom],
       [`vakten för teknikerna är tyst för registren (${vakt.join('; ') || 'inget'})`, vakt.length === 0],
       [`vakten larmar för en teknik som kräver rått lin (${fore.join('; ')})`, fore.length === 1],
+    ];
+  },
+};
+
+// steg 16.3.170: testbyarna i tekniktimmar, lika många dygn som målet för nivå 4 och några till
+const TIMBYAR = [1, 2, 3, 4, 5, 6], TIMDYGN = 40;
+SCENARIER.tekniktimmar = {
+  lang: true, // sex byar i 40 dygn i egna processer: en till två timmar på datorn
+  text: `Steg 16.3.170: teknikerna som ingen arbetar mot. En teknik med sättet tid kommer man på genom timmar i arbetet som står i sättet, så arbetet måste vara ett som görs i byn. Varje sätt pekar på handlingar som finns i ACTS, och i testbyarna (${TIMBYAR.length} byar i ${TIMDYGN} dygn, ${TIMDYGN} år i spelet) har varje teknik med sättet tid, som varit öppen med materialet minst målet för nivån (TEKTAL.nivaDygn), minst radens tid i timmar i arbetet i de flesta byarna (utanTimmar i teknik.ts, samma lista som npm run teknik skriver ut)`,
+  kor: async () => {
+    const utanAct = SIM.TEKNIK.flatMap(t => { const u = SIM.tidSatt(t); return u ? (u.omr ?? t.omr).filter(a => !(a in SIM.ACTS)).map(a => `${t.id}: ${a}`) : []; });
+    const byar = await byarAv(TIMBYAR, TIMDYGN), utan = utanTimmar(byar);
+    const prov = SIM.TEKNIK.filter(t => SIM.tidSatt(t) && byar.some(b => (b.r[t.id]?.mat ?? 0) > 0)).length;
+    return [
+      [`varje sätt med tid pekar på handlingar som finns (${utanAct.join(', ') || 'alla finns'})`, utanAct.length === 0],
+      [`i testbyarna var ${prov} tekniker med sättet tid öppna med materialet`, prov > 0],
+      [`varje öppen teknik med sättet tid får timmar i de flesta testbyarna (${utan.map(u => `${u.id}: ${u.byar.join('; ')}`).join(' | ') || 'alla'})`, utan.length === 0],
     ];
   },
 };
