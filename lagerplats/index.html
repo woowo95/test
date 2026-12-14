@@ -302,7 +302,7 @@ function objName(oid){ if (!oid) return "fri punkt"; const o = S.obj[oid]; retur
 function placeText(p){
   const kod = lagerkod(p);
   let t = (kod ? kod + " · " : "") + (p.typ === "zon" ? "Zon" + (p.objektId ? " i " : "") : "") + (p.typ === "zon" && !p.objektId ? "" : objName(p.objektId));
-  if (p.hojd != null) t += " · höjd " + HOJDBOKSTAV[p.hojd];
+  if (p.hojd != null) t += " · höjd " + hojdText(p);
   if (p.antal) t += " · " + p.antal + " st";
   return t;
 }
@@ -333,7 +333,7 @@ function queue(limit, mode = S.mode, helaKon){ // helaKon: räkna hela kön, ock
 /* ---------- Inmatningskommandon ---------- */
 function load(k){
   const prevSel = S.sel;
-  S.cur = k; S.hojd = null; S.forvalNote = ""; S.varOsaker = false; S.osakerVald = false;
+  S.cur = k; S.hojd = null; S.hojdTill = null; S.forvalNote = ""; S.varOsaker = false; S.osakerVald = false;
   if (!k){ S.sel = []; S.text = ""; S.osaker = false; }
   else {
     const r = rec(k), [id, ser] = splitKey(k);
@@ -406,7 +406,13 @@ function cmdBak(){
 }
 function cmdFram(){ if (S.navPos == null) return; S.navPos++; if (S.navPos >= S.nav.length) S.navPos = null; gotoCurrent(); }
 function cmdOsaker(){ if (!S.cur) return; S.osaker = !S.osaker; S.osakerVald = true; render(); }
-function cmdHojd(n){ S.hojd = S.hojd === n ? null : n; render(); }
+// En bokstav väljer höjden för nästa klick. En andra bokstav gör det till ett spann (b och sedan d = bcd); samma bokstav igen tar bort valet.
+function cmdHojd(n){
+  if (S.hojd == null || S.hojdTill != null){ S.hojd = n; S.hojdTill = null; }
+  else if (n === S.hojd){ S.hojd = null; }
+  else S.hojdTill = n;
+  render();
+}
 function cmdDela(){
   if (!S.cur) return;
   const [id] = splitKey(S.cur);
@@ -422,10 +428,11 @@ function cmdDela(){
   render();
 }
 function addPlace(p){
-  if (S.view === "hylla"){ S.hplats = p; S.hojd = null; render(); return; }
+  if (S.view === "hylla"){ S.hplats = p; S.hojd = null; S.hojdTill = null; render(); return; }
   if (!S.cur) return;
-  if (p.typ === "del" && S.sel.some(q => samDel(q, p) && (q.hojd ?? null) === (p.hojd ?? null))){ S.hojd = null; render(); return; } // redan vald
-  S.sel.push(p); S.hojd = null; render();
+  S.hojd = null; S.hojdTill = null;
+  if (p.typ === "del" && S.sel.some(q => samDel(q, p) && hojdText(q) === hojdText(p))){ render(); return; } // redan vald
+  S.sel.push(p); render();
 }
 
 /* ---------- Kartan: SVG, zoom, panorering, klick ---------- */
@@ -492,7 +499,10 @@ function objsSorted(){ return Object.values(S.obj).sort((a, b) => (LAGER[a.typ] 
 function objectAt(p, allaTyper){ const os = objsSorted(); for (let i = os.length - 1; i >= 0; i--){ const o = os[i]; if ((allaTyper || !TYPER[o.typ].ejPlats) && inPoly(p, objPts(o))) return o; } return null; }
 function centroid(pts){ let x = 0, y = 0; for (const [a, b] of pts){ x += a; y += b; } return {x:x / pts.length, y:y / pts.length}; }
 
-/* ---------- Lagerplatskoder (Riktlinje för uppmärkning: rum + hyllsida – fack + höjd, t.ex. A2-1b) ---------- */
+/* ---------- Lagerplatskoder (Riktlinje för uppmärkning: rum + hyllsida : fack + höjd, t.ex. A2:1b, spann A2:1-3bc) ---------- */
+// Höjden skrivs med bokstäverna i följd (b–d = "bcd"), så en kod har högst ett bindestreck: mellan första och sista facket.
+function hojdText(p){ if (!p || p.hojd == null) return ""; const b = p.hojdTill != null && p.hojdTill > p.hojd ? p.hojdTill : p.hojd; return HOJDBOKSTAV.slice(p.hojd, b + 1); }
+function hojdNu(){ if (S.hojd == null) return {hojd:null, hojdTill:null}; const t = S.hojdTill ?? S.hojd, a = Math.min(S.hojd, t), b = Math.max(S.hojd, t); return {hojd:a, hojdTill:b > a ? b : null}; }
 // Namnet styr koderna: "A2 | A3" är en fristående hylla med två sidor, "A15 Sorteringssystem" en sida med en etikett.
 // Fristående hyllor: västra (eller norra) sidan får första koden. Varje sida räknas medurs runt hyllan och börjar
 // vid sin egen gavel (fack 0); facken 1, 2, 3 … följer längs sidan. Höjden är en bokstav nedifrån: plan 0 = a, 1 = b …
@@ -518,7 +528,7 @@ function kodGrupp(kod){
     ut[x.id] = {off, forst:!!g && !sett}; if (g) sett = true; off += g ? g.F : 1; }
   return ut;
 }
-function golvKod(o){ const kod = objKoder(o)[0]; return kod ? kod + "-" + (kodGrupp(kod)[o.id].off + 1) : ""; } // golvplats, t.ex. B1-1
+function golvKod(o){ const kod = objKoder(o)[0]; return kod ? kod + ":" + (kodGrupp(kod)[o.id].off + 1) : ""; } // golvplats, t.ex. B1:1
 function fackSidor(o){
   const g = fackSidorBas(o); if (!g || g.sidor.length !== 1) return g;
   const s = g.sidor[0], info = kodGrupp(s.kod)[o.id];
@@ -559,10 +569,10 @@ function lagerkod(p){ // lagerplatskod för en plats (hylldel, punkt eller zon),
   const v = [c.x - g.c.x, c.y - g.c.y];
   const i = g.sidor.length === 2 && (v[0] * g.sidor[1].n[0] + v[1] * g.sidor[1].n[1]) > 0 ? 1 : 0, sida = g.sidor[i];
   const t = v[0] * sida.d[0] + v[1] * sida.d[1] + g.L / 2, gav = Math.min(0.25 * enhet(), g.L * 0.1);
-  if (t < gav && sida.forst) return sida.kod + "-0";
-  if (t > g.L - gav && g.sidor.length === 2) return g.sidor[1 - i].kod + "-0";
+  if (t < gav && sida.forst) return sida.kod + ":0";
+  if (t > g.L - gav && g.sidor.length === 2) return g.sidor[1 - i].kod + ":0";
   const fack = Math.min(g.F, Math.floor(t / (g.L / g.F)) + 1) + sida.off;
-  return sida.kod + "-" + fack + (p.hojd != null ? HOJDBOKSTAV[p.hojd] || "" : "");
+  return sida.kod + ":" + fack + hojdText(p);
 }
 /* ---------- Hylldelar ---------- */
 // En plats är en hylldel: ett fack eller en gavel på en hyllsida, en golvplats, ett skåp eller ett rum.
@@ -589,8 +599,8 @@ function delGeo(d){ // hylldelens yta (hörn) och mittpunkt på kartan
   const o = d.objektId && S.obj[d.objektId]; if (!o) return null;
   const g = o.typ !== "zon" && d.sida != null && fackSidor(o);
   if (!g){ const pts = objPts(o); return {c:centroid(pts), poly:pts}; }
-  const s = g.sidor[d.sida] || g.sidor[0], gav = Math.min(0.25 * enhet(), g.L * 0.1), fl = g.L / g.F, f = Math.min(d.fack, g.F);
-  const [t0, t1] = f === 0 ? [0, gav] : [(f - 1) * fl, f * fl], [w0, w1] = g.sidor.length === 2 ? [0, g.W / 2] : [-g.W / 2, g.W / 2];
+  const s = g.sidor[d.sida] || g.sidor[0], gav = Math.min(0.25 * enhet(), g.L * 0.1), fl = g.L / g.F, f = Math.min(d.fack, g.F), f2 = d.fackTill ? Math.min(d.fackTill, g.F) : f;
+  const [t0, t1] = f === 0 ? [0, gav] : [(f - 1) * fl, f2 * fl], [w0, w1] = g.sidor.length === 2 ? [0, g.W / 2] : [-g.W / 2, g.W / 2];
   const P = (t, w) => [g.c.x + s.d[0] * (t - g.L / 2) + s.n[0] * w, g.c.y + s.d[1] * (t - g.L / 2) + s.n[1] * w];
   const poly = [P(t0, w0), P(t1, w0), P(t1, w1), P(t0, w1)];
   return {c:centroid(poly), poly};
@@ -602,10 +612,15 @@ function delKod(p){
   if (o.typ === "golvyta" && objKoder(o).length) return golvKod(o);
   const g = p.sida != null && fackSidor(o); if (!g) return rumVid(centroid(objPts(o)));
   const s = g.sidor[p.sida] || g.sidor[0];
-  if (p.fack === 0) return s.kod + "-0";
-  return s.kod + "-" + (Math.min(p.fack, g.F) + s.off) + (p.hojd != null ? HOJDBOKSTAV[p.hojd] || "" : "");
+  if (p.fack === 0) return s.kod + ":0";
+  const f1 = Math.min(p.fack, g.F), f2 = p.fackTill ? Math.min(p.fackTill, g.F) : f1;
+  return s.kod + ":" + (f1 + s.off) + (f2 > f1 ? "-" + (f2 + s.off) : "") + hojdText(p);
 }
-function nyDel(c){ const d = delVid(c), geo = delGeo(d), m = geo ? geo.c : c; return {typ:"del", ...d, hojd:S.hojd, antal:null, x:r1(m.x), y:r1(m.y)}; }
+function nyDel(c, slut){ // slut: där ett drag längs hyllan slutade, för flera fack i följd
+  const d = delVid(c);
+  if (slut && d.sida != null){ const e = delVid(slut, S.obj[d.objektId]);
+    if (e.objektId === d.objektId && e.sida === d.sida){ const a = Math.max(1, Math.min(d.fack, e.fack)), b = Math.max(1, d.fack, e.fack); d.fack = a; if (b > a) d.fackTill = b; } }
+  const geo = delGeo(d), m = geo ? geo.c : c; return {typ:"del", ...d, ...hojdNu(), antal:null, x:r1(m.x), y:r1(m.y)}; }
 function platsMitt(p){ if (p.typ === "zon" && p.polygon) return centroid(p.polygon); if (p.typ === "del"){ const g = delGeo(p); if (g) return g.c; } return {x:p.x, y:p.y}; }
 
 // Inflyttning av de gamla platserna (exakta klick) till hylldelar. Hyllorna som rätades mot väggarna 2026-12-07 flyttades
@@ -644,7 +659,7 @@ function inflyttning(){ // [{id, doc}] dokument som ändras, och antal platser o
       const sett = new Map();
       r.platser = r.platser.map(p => { if (p.typ !== "punkt") return p; n++; const {del, kolla} = delFranPunkt(p, r.andrad || d.andrad); if (kolla.length) k.push(lagerkod(del) + ": " + kolla.join(", ")); return del; })
         .filter(p => { // två klick i samma hylldel och på samma höjd blir en plats
-          if (p.typ !== "del") return true; const nyckel = JSON.stringify([p.objektId, p.sida, p.fack, p.hojd]), f = sett.get(nyckel);
+          if (p.typ !== "del") return true; const nyckel = JSON.stringify([p.objektId, p.sida, p.fack, p.fackTill, p.hojd, p.hojdTill]), f = sett.get(nyckel);
           if (!f){ sett.set(nyckel, p); return true; } if (f.antal && p.antal) f.antal += p.antal; else f.antal = null; return false; });
       if (k.length){ r.kolla = [...new Set(k)]; otydliga++; } andrat = true; };
     gor(d); if (d.enheter) for (const s in d.enheter) gor(d.enheter[s]);
@@ -658,13 +673,13 @@ async function korInflyttning(){
   logg("inflyttning_hylldelar", null, {dokument:ut.length}); S.inflyttar = null; invalidate();
 }
 function gamlaPlatser(){ let n = 0; for (const id in S.gg){ const g = S.gg[id], rr = [g].concat(g.enheter ? Object.values(g.enheter) : []); for (const r of rr) for (const p of (r.platser || [])) if (p.typ === "punkt") n++; } return n; }
-function samDel(a, b){ return a.typ === "del" && b.typ === "del" ? a.objektId === b.objektId && (a.sida ?? null) === (b.sida ?? null) && (a.fack ?? null) === (b.fack ?? null) : a.objektId === b.objektId; }
+function samDel(a, b){ return a.typ === "del" && b.typ === "del" ? a.objektId === b.objektId && (a.sida ?? null) === (b.sida ?? null) && (a.fack ?? null) === (b.fack ?? null) && (a.fackTill ?? null) === (b.fackTill ?? null) : a.objektId === b.objektId; }
 function allaKoder(){ // alla gavlar och fack, för skyltarna
   const ut = [];
   for (const o of objsSorted()){
     if (o.typ === "golvyta" && objKoder(o).length){ ut.push([golvKod(o), "Golvplats", o.namn, o.id, ""]); continue; }
     const g = fackSidor(o); if (!g) continue;
-    for (const s of g.sidor){ if (s.forst) ut.push([s.kod + "-0", "Gavel", o.namn, o.id]); for (let k = 1; k <= g.F; k++) ut.push([s.kod + "-" + (k + s.off), "Fack", o.namn, o.id, HOJDBOKSTAV.slice(0, g.P)]); } }
+    for (const s of g.sidor){ if (s.forst) ut.push([s.kod + ":0", "Gavel", o.namn, o.id]); for (let k = 1; k <= g.F; k++) ut.push([s.kod + ":" + (k + s.off), "Fack", o.namn, o.id, HOJDBOKSTAV.slice(0, g.P)]); } }
   return ut.sort((a, b) => coll.compare(a[0], b[0]));
 }
 
@@ -709,10 +724,11 @@ svg.addEventListener("pointermove", e => {
   if (gest.type !== "tap" || !gest.moved) return;
   const p = toMap(e.clientX, e.clientY);
   if (S.view === "karta"){ editorMove(p); return; }
-  if (gest.target.closest && gest.target.closest("[data-sel]")) return;
-  gest.zone = {x1:gest.p0.x, y1:gest.p0.y, x2:p.x, y2:p.y};
-  const z = gest.zone;
-  $("#g-draft", svg).innerHTML = `<rect class="draft" x="${Math.min(z.x1, z.x2)}" y="${Math.min(z.y1, z.y2)}" width="${Math.abs(z.x2 - z.x1)}" height="${Math.abs(z.y2 - z.y1)}"/>`;
+  // Ett drag som börjar på en hylla väljer flera fack i följd längs samma hyllsida; annars panoreras kartan.
+  if (gest.spann === undefined){ const d = delVid(gest.p0); gest.spann = d.sida != null; if (!gest.spann){ gest.type = "pan"; hideTip(); return; } }
+  gest.slut = p;
+  const d = nyDel(gest.p0, p), geo = delGeo(d);
+  $("#g-draft", svg).innerHTML = geo ? `<polygon class="draft" points="${geo.poly.map(q => q.map(r1).join(",")).join(" ")}"/>` : "";
 });
 function endPtr(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
@@ -729,15 +745,12 @@ function endPtr(e){
   // Klick på en vald plats tar bort den, utom när en höjd är vald: då läggs en ny plats till på samma ställe (hyllplan ovanför varandra).
   if (!g.moved && selEl && S.view === "inmatning" && S.hojd == null){ S.sel.splice(+selEl.dataset.sel, 1); render(); return; }
   if (!g.moved && selEl && S.view === "inmatning"){ const q = S.sel[+selEl.dataset.sel];
-    if (q){ addPlace({...clone(q), hojd:S.hojd, antal:null}); return; } }
+    if (q){ addPlace({...clone(q), ...hojdNu(), antal:null}); return; } }
   if (!g.moved){
     addPlace(nyDel(p)); // ett klick väljer hela hylldelen under markören (fack, gavel, golvplats, skåp eller rum)
-  } else if (g.zone){
+  } else if (g.spann && g.slut){
     $("#g-draft", svg).innerHTML = "";
-    const z = g.zone, x1 = Math.min(z.x1, z.x2), x2 = Math.max(z.x1, z.x2), y1 = Math.min(z.y1, z.y2), y2 = Math.max(z.y1, z.y2);
-    if (x2 - x1 < 2 || y2 - y1 < 2) return;
-    const o = objectAt({x:(x1 + x2) / 2, y:(y1 + y2) / 2});
-    addPlace({typ:"zon", objektId:o ? o.id : null, polygon:[[r1(x1), r1(y1)], [r1(x2), r1(y1)], [r1(x2), r1(y2)], [r1(x1), r1(y2)]], hojd:S.hojd, antal:null});
+    addPlace(nyDel(g.p0, g.slut));
   }
 }
 svg.addEventListener("pointerup", endPtr);
@@ -810,7 +823,7 @@ function renderObjs(){
       const bredd = g.W / g.sidor.length, fl = g.L / g.F;
       for (const s of g.sidor){
         const off = g.sidor.length === 2 ? g.W / 4 : 0;
-        for (let k = 1; k <= g.F; k++){ const t = -g.L / 2 + (k - 0.5) * fl, lab = s.kod + "-" + (k + s.off) + HOJDBOKSTAV.slice(0, g.P); // t.ex. A1-1abcd: alla höjder i facket
+        for (let k = 1; k <= g.F; k++){ const t = -g.L / 2 + (k - 0.5) * fl, lab = s.kod + ":" + (k + s.off) + HOJDBOKSTAV.slice(0, g.P); // t.ex. A1:1abcd: alla höjder i facket
           const x = g.c.x + s.d[0] * t + s.n[0] * off, y = g.c.y + s.d[1] * t + s.n[1] * off;
           const fs = Math.max(3, Math.min(bredd * 0.5, fl / lab.length * 1.5, 16));
           h += `<text class="olabel fackt" x="${x}" y="${y}" font-size="${fs}"${upright(x, y, av)}>${esc(lab)}</text>`; }
@@ -828,18 +841,18 @@ function mkPoint(p, cls, tcls, label, dataSel){
   const ds = dataSel != null ? ` data-sel="${dataSel}"` : "";
   let h = `<circle class="${cls}"${ds} cx="${p.x}" cy="${p.y}" r="${R}"/><text class="${tcls}" x="${p.x}" y="${p.y}" font-size="${R * 1.05}"${upright(p.x, p.y)}>${esc(label)}</text>`;
   if (p.hojd != null){ const [dx, dy] = unrotV([R * 1.25, -R * 1.1]), hx = p.x + dx, hy = p.y + dy;
-    h += `<text class="${tcls}" x="${hx}" y="${hy}" font-size="${R * 0.95}" style="fill:var(--ink)"${upright(hx, hy)}>${HOJDBOKSTAV[p.hojd]}</text>`; }
+    h += `<text class="${tcls}" x="${hx}" y="${hy}" font-size="${R * 0.95}" style="fill:var(--ink)"${upright(hx, hy)} text-anchor="start">${hojdText(p)}</text>`; }
   return h;
 }
 function mkPlace(p, label, dataSel, via){
   if (p.typ === "del"){
     const geo = delGeo(p), c = geo ? geo.c : p;
-    return (geo && !via ? `<polygon class="mkd" points="${geo.poly.map(q => q.map(r1).join(",")).join(" ")}"/>` : "") + mkPoint({x:c.x, y:c.y, hojd:p.hojd}, via ? "mkc" : "mk", via ? "mkct" : "mkt", label, dataSel);
+    return (geo && !via ? `<polygon class="mkd" points="${geo.poly.map(q => q.map(r1).join(",")).join(" ")}"/>` : "") + mkPoint({x:c.x, y:c.y, hojd:p.hojd, hojdTill:p.hojdTill}, via ? "mkc" : "mk", via ? "mkct" : "mkt", label, dataSel);
   }
   if (p.typ === "zon" && p.polygon){
     const ds = dataSel != null ? ` data-sel="${dataSel}"` : "";
     const c = centroid(p.polygon);
-    return `<polygon class="${via ? "draft" : "mkz"}"${ds} points="${p.polygon.map(q => q.join(",")).join(" ")}"/>` + mkPoint({x:c.x, y:c.y, hojd:p.hojd}, via ? "mkc" : "mk", via ? "mkct" : "mkt", label, dataSel);
+    return `<polygon class="${via ? "draft" : "mkz"}"${ds} points="${p.polygon.map(q => q.join(",")).join(" ")}"/>` + mkPoint({x:c.x, y:c.y, hojd:p.hojd, hojdTill:p.hojdTill}, via ? "mkc" : "mk", via ? "mkct" : "mkt", label, dataSel);
   }
   return mkPoint(p, via ? "mkc" : "mk", via ? "mkct" : "mkt", label, dataSel);
 }
@@ -855,13 +868,13 @@ function renderMarks(){
       const k = seen.filter(q => Math.hypot(q.x - c.x, q.y - c.y) < R * 0.8).length; seen.push({x:c.x, y:c.y});
       if (!k){ h += mkPlace(p, String(i + 1), i, false); return; }
       const [dx, dy] = unrotV([k * R * 2.3, 0]);
-      h += mkPoint({x:c.x + dx, y:c.y + dy, hojd:p.hojd}, "mk", "mkt", String(i + 1), i);
+      h += mkPoint({x:c.x + dx, y:c.y + dy, hojd:p.hojd, hojdTill:p.hojdTill}, "mk", "mkt", String(i + 1), i);
     });
   }
   if (S.view === "hylla" && S.hplats) h += mkPlace(S.hplats, "•", null, false);
   $("#g-mk", svg).innerHTML = h;
   hbadge.hidden = S.hojd == null || S.view === "karta";
-  if (S.hojd != null) hbadge.textContent = "Höjd " + HOJDBOKSTAV[S.hojd] + " för nästa klick";
+  if (S.hojd != null) hbadge.textContent = "Höjd " + hojdText(hojdNu()) + " för nästa klick" + (S.hojdTill == null ? " · tryck en bokstav till för flera höjder" : "");
 }
 
 /* ---------- Kartredigering ---------- */
@@ -1100,15 +1113,15 @@ VIEWS.inmatning = {
         ${fv.length ? `<div class="forval">${fv.join("")}</div>` : ""}
         <div class="counters"><span>Läge <b>${esc(MODNAMN[S.mode])}${S.mode === "kategori" ? ": " + esc(S.kategori) : ""}</b></span><span>Klara <b>${c.placerad + c.viacase + c.sorteras_ej} / ${c.total}</b></span><span>Återkom <b>${c.aterkom}</b></span><span>Finns kvar? <b>${c.kontroll}</b></span><span>Kvar i läget <b>${S.navPos != null ? "bläddrar bakåt" : qAll.length}</b></span></div>`;
     }
-    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
+    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${hojdText(hojdNu()).includes(HOJDBOKSTAV[i]) ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
     $("#osakerBtn").classList.toggle("on", S.osaker);
     const vcl = k ? viaCase(splitKey(k)[0]) : [];
     $("#places").innerHTML = (vcl.map(v => `<li class="via"><span class="pin c">C</span><span>via case ${esc(S.art[v.caseId] ? S.art[v.caseId].namn : v.caseId)}<br><small class="muted">${esc(v.platser.map(placeText).join(", "))}</small></span><span class="muted" style="font-size:.8rem">${v.antal || 1} st</span></li>`).join("")) +
       (S.sel.map((p, i) => `<li><span class="pin">${i + 1}</span><span>${esc((lagerkod(p) ? lagerkod(p) + " · " : "") + placeText({...p, hojd:null, antal:null}).replace(/^\S+ · /, ""))}${p.typ === "punkt" ? `<br><small class="muted mono">${p.x}, ${p.y}</small>` : ""}</span><span class="ctl">
-        <select data-ph="${i}" aria-label="Höjd"><option value="">–</option>${Array.from({length:6}, (_, n) => `<option value="${n}"${p.hojd === n ? " selected" : ""}>${HOJDBOKSTAV[n]}</option>`).join("")}</select>
+        <select data-ph="${i}" aria-label="Höjd från"><option value="">–</option>${Array.from({length:6}, (_, n) => `<option value="${n}"${p.hojd === n ? " selected" : ""}>${HOJDBOKSTAV[n]}</option>`).join("")}</select>${p.hojd != null ? `<select data-pht="${i}" aria-label="Höjd till" title="Till och med höjd"><option value="">–</option>${Array.from({length:6}, (_, n) => n > p.hojd ? `<option value="${n}"${p.hojdTill === n ? " selected" : ""}>${HOJDBOKSTAV[n]}</option>` : "").join("")}</select>` : ""}
         <input type="number" min="1" inputmode="numeric" data-pa="${i}" value="${p.antal || ""}" placeholder="st" aria-label="Antal">
         <button type="button" data-prm="${i}" aria-label="Ta bort plats">✕</button></span></li>`).join("")) ||
-      `<li class="muted" style="border:none;display:block">Klicka på kartan för en plats, dra för en zon. Ligger artikeln på flera höjder: välj bokstav (a–f) och klicka på samma ställe igen. Enter utan plats = Återkom.</li>`;
+      `<li class="muted" style="border:none;display:block">Klicka på en hylldel. Dra längs hyllan för flera fack i följd. Höjd: tryck en bokstav (a–f) före klicket, och två bokstäver (t.ex. b och d) för flera höjder i följd. Enter utan plats = Återkom.</li>`;
     const nq = queue(4).filter(x => x !== k).slice(0, 3);
     $("#nextq").innerHTML = S.navPos != null ? `<li class="muted">Du bläddrar bakåt. Framåt → går tillbaka.</li>` : (nq.map(x => `<li>${esc(keyName(x))}</li>`).join("") || `<li class="muted">Inga fler</li>`);
     $("#hist").innerHTML = S.nav.slice(-3).reverse().map(x => { const r = rec(x); return `<li>${esc(keyName(x))}<br><small class="muted">${r ? esc(r.status === "placerad" ? ((r.platser || []).map(placeText).join(", ") || "via case") : STATUSNAMN[r.status]) : ""}</small></li>`; }).join("") || `<li class="muted">Inget ännu</li>`;
@@ -1175,7 +1188,7 @@ VIEWS.hylla = {
     const p = S.hplats;
     $("#hpanel").innerHTML = p ? `<span class="lbl">Vald plats</span><div style="font-size:1.1rem;font-weight:600">${esc(placeText(p))}</div>${p.typ === "punkt" ? `<div class="muted mono" style="font-size:.8rem">${p.x}, ${p.y}</div>` : ""}<div class="row"><button type="button" data-act="hclear">Välj annan plats</button></div>`
       : `<span class="lbl">Vald plats</span><div class="muted">Klicka på en hylldel på kartan (fack, gavel, golvplats eller rum). Välj höjd med a–f före klicket.</div>`;
-    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${S.hojd === i ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
+    $("#heights").innerHTML = `<span class="lbl" style="margin:0 6px 0 0">Höjd för nästa klick</span>` + Array.from({length:6}, (_, i) => `<button type="button" data-h="${i}" class="${hojdText(hojdNu()).includes(HOJDBOKSTAV[i]) ? "on" : ""}" title="Höjd ${HOJDBOKSTAV[i]}${i === 0 ? " (golvet)" : ""}: tryck ${HOJDBOKSTAV[i]} eller ${i}">${HOJDBOKSTAV[i]}<kbd>${i}</kbd></button>`).join("");
     const ids = search(S.hSok, 25);
     const keys = []; for (const id of ids) for (const k of expand(id)) keys.push(k);
     $("#hres").innerHTML = !p ? `<li class="muted">Välj först en plats på kartan.</li>` : keys.slice(0, 30).map(k => { const [id] = splitKey(k); const st = processed(k) ? rec(k).status : artStatus(id);
@@ -1604,7 +1617,7 @@ function exportRows(kind){
       const st = r ? r.status : (vc.length ? "placerad" : null);
       if (kind === "placerade" && st === "placerad"){
         for (const p of ((r && r.platser) || [])){ const o = S.obj[p.objektId];
-          out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", lagerkod(p), p.typ === "zon" ? "zon" : p.typ === "del" ? "hylldel" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", p.hojd ?? "", p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
+          out.push(base(id, ser).concat(["Placerad", r.osaker ? "ja" : "", lagerkod(p), p.typ === "zon" ? "zon" : p.typ === "del" ? "hylldel" : "punkt", p.objektId || "", o ? (o.namn || "") : (p.objektId ? "(borttaget objekt)" : ""), o ? TYPER[o.typ].namn : "", p.typ === "zon" ? "" : p.x, p.typ === "zon" ? "" : p.y, p.typ === "zon" ? p.polygon.map(q => q.join(" ")).join("; ") : "", hojdText(p), p.antal ?? "", "", "", r.text || "", r.andrad || ""])); }
         for (const v of vc) out.push(base(id, ser).concat(["Placerad", r && r.osaker ? "ja" : "", [...new Set(v.platser.map(lagerkod).filter(Boolean))].join(" "), "via case", "", "", "", "", "", "", "", v.antal ?? "", v.caseId, S.art[v.caseId] ? S.art[v.caseId].namn : "", r ? r.text || "" : "", r ? r.andrad || "" : ""]));
       }
       if (kind === "aterkom" && r && (r.status === "aterkom" || (r.osaker && r.status !== "kontroll")))
@@ -1719,7 +1732,8 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target;
-  if (t.dataset.ph != null){ const p = S.sel[+t.dataset.ph]; if (p){ p.hojd = t.value === "" ? null : +t.value; renderMarks(); } }
+  if (t.dataset.ph != null){ const p = S.sel[+t.dataset.ph]; if (p){ p.hojd = t.value === "" ? null : +t.value; if (p.hojd == null || (p.hojdTill != null && p.hojdTill <= p.hojd)) p.hojdTill = null; render(); } }
+  if (t.dataset.pht != null){ const p = S.sel[+t.dataset.pht]; if (p){ p.hojdTill = t.value === "" ? null : +t.value; render(); } }
   if (t.dataset.pa != null){ const p = S.sel[+t.dataset.pa]; if (p) p.antal = t.value ? +t.value : null; }
 });
 document.addEventListener("keydown", e => {
