@@ -31,6 +31,7 @@ Simuleringen importerar aldrig från `ui/`. Gränssnittet importerar bara från 
 | `varde.ts` | Grundvärdet och rikedomen. |
 | `folk.ts` | Personerna, ålder, `log`, `count` och byns statistik. |
 | `halsa.ts` | Kroppen, skadorna och vården (`KROPPSDELAR`, `SKADOR`, `VARD`). |
+| `sjukdom.ts` | Sjukdomarna (`SJUKDOMAR`): orsak, smitta, förlopp, följder och vad raden gör på resan (`resa`) och som gift (`gift`). |
 | `teknik.ts` | Teknikerna (`TEKNIK`), att komma på dem, försöken och spridningen. |
 | `fynd.ts` | Värmekartorna (`FYND`): var bär, vilt, fisk och flinta finns. |
 | `rundmal.ts` | Turens mål (`rundMal`, `malStalle`): det samlaren gick ut efter och det enda hen tar med sig (hö, grenar, en vild ört i `VILDA_ORTER`, vilda frön). |
