@@ -2382,7 +2382,7 @@ SCENARIER.djurvatten = {
 };
 
 SCENARIER.faltrader = {
-  text: 'Steg 16.3.27: fälten har bara hela rader. Ett nytt fält som röjs och ett färdigt fält får n delbart med bredden w, inte fler rutor än ägaren har frön och behov till; ett fält som växer får en hel rad i taget när hela raden är fri; en rad med ett annat fält i vägen på en av rutorna läggs inte till (inte heller rutorna före hindret); ett äldre fält med en halv sista rad fyller den först',
+  text: 'Steg 16.3.27 och 16.3.177: fälten har bara hela rader. Ett nytt fält som röjs och ett färdigt fält får n delbart med bredden w, inte fler rutor än ägaren har frön och behov till; ett fält som växer får en hel rad i taget när hela raden är fri; en rad med ett hinder på en av rutorna läggs inte till (inte heller rutorna före hindret), vare sig hindret är ett annat fält, en väggbit (ett hus: rutan blir upptagen och hör till byns område) eller en sten som redan finns på kartan (där resten av raden är fri, så att det är stenen som stoppar den); kartans delade cache ändras inte; ett äldre fält med en halv sista rad fyller den först',
   kor: () => {
     const s = SIM.createState(5, START); klockan(s, 9);
     const g = SIM.grodorNu(s)[0];
@@ -2428,6 +2428,41 @@ SCENARIER.faltrader = {
       s.byggV = (s.byggV ?? 0) + 1; bVagen = true;
       vaxt(b);
     }
+    // resten av den tredje raden är fri (rutaFri), så att det är hindret på rutan j som stoppar raden
+    const restenFri = (f: SIM.Falt, j: number) => { const gr = SIM.byGrans(s); return [0, 1, 2, 3].filter(k => k !== j).every(k => SIM.rutaFri(s, gr, f.x + k, f.y + f.dir * 2)); };
+    // ett fält med två hela rader där den tredje raden har en väggbit (ett hus) på den tredje rutan: raden läggs inte till
+    const d = nyttVid(4, 8);
+    let dVagen = false, dLedig = false;
+    if (d) {
+      const vx = d.x + 2, vy = d.y + d.dir * 2, fore = SIM.ledig(s, vx, vy);
+      const bits = SIM.bitsOf(s), id = Math.max(0, ...bits.map(q => q.id)) + 1;
+      bits.push({ id, x: d.x + 2, y: d.y + d.dir * 2, k: 'vagg', m: 'timmer', b: 1, mat: 5, c: 1 });
+      SIM.touch(s); s.byggV = (s.byggV ?? 0) + 1;
+      // väggbiten gör rutan upptagen (ledig: något står där) och räknas till byns område (OMRADE_DELAR, bygge), så raden är inte fri
+      dLedig = fore && !SIM.ledig(s, vx, vy); dVagen = !SIM.rutaFri(s, SIM.byGrans(s), vx, vy);
+      vaxt(d);
+    }
+    // ett fält med två hela rader där den tredje raden har en sten som redan finns på kartan (T.Sten): platsen söks bland kartans
+    // stenar, där fältets två första rader och resten av den tredje är fria. Kartan ändras inte
+    const karta = SIM.getMap(s.seed).tiles, gr0 = SIM.byGrans(s);
+    let e: SIM.Falt | undefined, sten = -1, eResten = false;
+    for (let i = 0; i < karta.length && !e; i++) {
+      if (karta[i] !== SIM.T.Sten || gr0.nara[i]) continue;
+      const sx = i % SIM.W, sy = (i - sx) / SIM.W;
+      for (const dir of [1, -1]) for (let j = 0; j < 4 && !e; j++) {
+        const x = sx - j, y = sy - 2 * dir;
+        if (y < 0 || y >= SIM.H || SIM.faltRiktning(s, y) !== dir) continue;
+        let fri = true;
+        for (let k = 0; k < 8 && fri; k++) fri = SIM.rutaFri(s, gr0, x + k % 4, y + dir * Math.floor(k / 4));
+        const f = { id: 0, x, y, w: 4, dir, n: 8 } as SIM.Falt;
+        if (!fri || !restenFri(f, j)) continue;
+        f.id = s.nextFalt = (s.nextFalt ?? 0) + 1;
+        Object.assign(f, { agare: p.id, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: 8 }, () => ({ st: 'vaxer', g, v: 0.5 })) });
+        (s.falt ??= []).push(f); SIM.sammanfatta(f); s.byggV = (s.byggV ?? 0) + 1;
+        e = f; sten = i; eResten = restenFri(f, j);
+      }
+    }
+    if (e) vaxt(e);
     // ett äldre fält med en halv sista rad (sex rutor, bredden fyra)
     const c = nyttVid(4, 6), cFore = c?.n ?? 0;
     if (c) vaxt(c);
@@ -2437,6 +2472,9 @@ SCENARIER.faltrader = {
       [`det färdiga fältet har hela rader (${fardigt ? `${fardigt.n} rutor, bredden ${fardigt.w}` : 'inget fält'} av 23)`, hel(fardigt) && !!fardigt && fardigt.n <= 23 && fardigt.n > 23 - fardigt.w],
       [`fältet som växer får hela rader (${aFore} → ${a?.n ?? '-'} rutor, bredden ${a?.w})`, hel(a) && !!a && a.n > aFore],
       [`en rad med ett fält i vägen läggs inte till (${b?.n ?? '-'} rutor kvar)`, bVagen && b!.n === 8],
+      [`en rad med en väggbit i vägen läggs inte till (${d?.n ?? '-'} rutor kvar; rutan var ledig före väggen och inte efter: ${dLedig})`, dLedig && dVagen && d!.n === 8],
+      [`en rad med en sten på kartan i vägen läggs inte till, fast resten av raden är fri (${e ? `${e.n} rutor kvar` : 'ingen plats med en sten hittades'})`, !!e && eResten && e.n === 8],
+      [`kartans delade cache ändras inte (stenen är kvar)`, sten >= 0 && SIM.getMap(s.seed).tiles[sten] === SIM.T.Sten],
       [`det äldre fältet med en halv rad fyller den först (${cFore} → ${c?.n ?? '-'} rutor; de nya rutorna röjs)`, hel(c) && !!c && c.n >= 8 && c.r!.slice(cFore, c.n).every(r => r.st === 'roja') && c.r!.slice(0, cFore).every(r => r.st === 'vaxer')],
     ];
   },

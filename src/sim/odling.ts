@@ -368,8 +368,9 @@ export function byGrans(s: State): Grans {
 // ligger rutan utanför byns område, med plats för en stig emellan?
 const utanfor = (s: State, g: Grans, x: number, y: number) => !g.nara[y * W + x] && !iByn(s, x, y);
 // kan rutan bli en del av ett fält: jord (inte sand eller sten) utan stora träd, ledig, utanför byns gräns och inte på ett annat fält
-// yxa: om byn har en yxa (nTools), och upp: upptagna(s), som en sökning som prövar många rutor räknar en gång
-function rutaFri(s: State, g: Grans, x: number, y: number, yxa = nTools(s, 'yxa') > 0, upp?: Set<number>) {
+// yxa: om byn har en yxa (nTools), och upp: upptagna(s), som en sökning som prövar många rutor räknar en gång. Exporteras för
+// scenariot faltrader, som prövar att resten av en rad med ett hinder är fri
+export function rutaFri(s: State, g: Grans, x: number, y: number, yxa = nTools(s, 'yxa') > 0, upp?: Set<number>) {
   if (!inMap(x, y) || x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false;
   const i = y * W + x, t = getMap(s.seed).tiles[i];
   return (t === T.Gras || t === T.Skog) && !paMyr(s, i) && (groundOf(s).trees[i] < FOREST || yxa) && utanfor(s, g, x, y) && ledig(s, x, y, upp) && !faltAt(s, x, y) && !iHageRuta(s, x, y)
