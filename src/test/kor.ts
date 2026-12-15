@@ -54,6 +54,7 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   const t0 = performance.now();
   const tiles = () => vattenNu(s); // vattnet som det är nu: under en torka går man på torr sjöbotten (steg 3.8.2)
   const fel = new Map<string, { n: number; forsta: string }>();
+  const dag = () => ((s.now - START) / DAY).toFixed(1);
   // texten görs bara första gången ett larm går, så att vakterna inte tar tid när allt är rätt
   const larm = (typ: string, text: () => string) => { const f = fel.get(typ); if (f) f.n++; else fel.set(typ, { n: 1, forsta: `dag ${dag()}: ${text()}` }); };
   // ingen rör sig mycket långsamt med gånganimationen utan flera skäl (steg 9.2.101)
@@ -67,7 +68,6 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
   for (const f of [...utanFardighet(), ...utanBruk()]) larm('skicklighet', () => f);
   let hunger = 0, humor = 0, humorN = 0, lit = 0, steg = 0, vintermat = Infinity, vinterved = Infinity, forraAlder = ageIndex(s);
   const ok01 = (v: number) => Number.isFinite(v) && v >= -1e-6 && v <= 1 + 1e-6;
-  const dag = () => ((s.now - START) / DAY).toFixed(1);
   // instruktionerna (steg 16.1.48): CLAUDE.md, ARKITEKTUR.md och TESTER.md är under sina gränser i ord
   for (const f of forLangaInstruktioner()) larm('instruktioner', () => f);
   // nivåordningen (steg 16.3.89): ingen rad i ARBETEN står före en rad med lägre nivå

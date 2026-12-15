@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171 och 16.3.172).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172 och 16.3.173).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,7 @@ import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { teknikUtanStart } from '../ihaligt';
 import { byarAv, utanTimmar } from '../teknik';
+import { troMatare, troMalRader } from '../tromal';
 import { sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
@@ -5011,6 +5012,73 @@ SCENARIER.dromtecken = {
       [`drömmen ger tecken i byn genom spelets steg (${sovandeTecken} på fyra dygn, väntat ${vantat.toFixed(1)} ur ${(hSov / 3600).toFixed(1)} sovtimmar)`, sovandeTecken > 0 && sovandeTecken <= vantat * 3 + 2],
       [`bland 20 vuxna under 20 dygn ger drömmen tecken (${sovna}, ungefär ett var)`, sovna >= 10 && sovna <= 40],
       [`20 vuxna som är vakna lika länge drömmer inga tecken (${vakna})`, vakna === 0],
+    ];
+  },
+};
+
+SCENARIER.trofaste = {
+  text: 'Steg 16.3.173: npm run balans visar de tre målen i Tron får fäste, mätta medan byn körs (tromal.ts). En by med minst 20 vuxna som fått en tro efter 30 dygn räknas, en som fick den efter 36 dygn inte, och en by med färre än 20 vuxna räknas bara bland alla byar. Andelen vuxna med en tro mäts när byn haft en tro i 20 dygn (20 år i spelet), inte när körningen slutar, också om den första tron tagit slut. Flera trosriktningar räknas bland de levande. Mätaren ändrar inte byn, och balansens rader visar målen',
+  kor: () => {
+    const { DAY } = SIM;
+    const bas = testBy(20);
+    const tro = (s: SIM.State, id: number, t: number): SIM.Tro => {
+      const g = vuxna(s)[0];
+      return { id, grundare: g.id, gnamn: g.name, t, ar: 1, k: 'drom', bakom: 'Rösten', vill: 'att man lyssnar', svek: 'det blir tyst', natur: 60, manga: 40, bekr: t };
+    };
+    // en by som grundades t0 = nu − fore dygn, med n vuxna, utan tro
+    const by = (fore: number, n: number) => {
+      const s = SIM.cloneState(bas); s.tron = [];
+      for (const p of SIM.living(s)) { p.tro = undefined; p.troStyrka = undefined; }
+      let v = vuxna(s);
+      while (v.length < n) { nyInvanare(s, v.length % 2 ? 'k' : 'm', 30); v = vuxna(s); }
+      const kvar = new Set(v.slice(0, n)); s.people = s.people.filter(p => kvar.has(p)); // bara n vuxna, så att ingen hinner växa upp medan klockan flyttas fram
+      return { s, t0: s.now - fore * DAY };
+    };
+    const tick = (m: ReturnType<typeof troMatare>, s: SIM.State, d: number) => { s.now += d * DAY; m.steg(s); };
+    // A: 20 vuxna, tron grundas efter 30 dygn, och hälften tror; 20 dygn senare tror hälften, sedan alla
+    const a = by(30, 20), ma = troMatare(a.t0);
+    a.s.tron = [tro(a.s, 1, a.s.now)];
+    vuxna(a.s).forEach((p, i) => { if (i % 2) p.tro = 1; });
+    ma.steg(a.s);
+    tick(ma, a.s, 6); // 36 dygn
+    tick(ma, a.s, 13.9); // 49,9 dygn: tron har funnits i 19,9 dygn
+    const fore20 = ma.ut(SIM.cloneState(a.s)).tjugo;
+    tick(ma, a.s, 0.1); // tron har funnits i 20 dygn
+    for (const p of vuxna(a.s)) p.tro = 1;
+    tick(ma, a.s, 10);
+    const ra = ma.ut(a.s);
+    // B: 20 vuxna, tron grundas först efter 36 dygn, tar slut och en ny grundas; två levande trosriktningar
+    const b = by(36, 20), mb = troMatare(b.t0);
+    const fore = SIM.cloneState(b.s), fore36 = troMatare(b.t0).ut(fore);
+    b.s.tron = [{ ...tro(b.s, 1, b.s.now), slut: b.s.now + DAY }];
+    for (const p of vuxna(b.s)) p.tro = 1;
+    mb.steg(b.s);
+    tick(mb, b.s, 2); b.s.tron.push(tro(b.s, 2, b.s.now), tro(b.s, 3, b.s.now)); for (const p of vuxna(b.s)) p.tro = 2;
+    tick(mb, b.s, 18);
+    const rb = mb.ut(b.s);
+    // C: 12 vuxna, tron efter 30 dygn
+    const c = by(30, 12), mc = troMatare(c.t0);
+    c.s.tron = [tro(c.s, 1, c.s.now)];
+    tick(mc, c.s, 6);
+    const rc = mc.ut(c.s);
+    // mätaren ändrar inte byn: samma by före och efter steg och ut
+    const d = by(5, 20), fore2 = JSON.stringify(d.s.now), md = troMatare(d.t0), json0 = JSON.stringify(d.s.tron) + JSON.stringify(SIM.living(d.s).map(p => [p.id, p.tro]));
+    md.steg(d.s); md.ut(d.s);
+    const orord = JSON.stringify(d.s.tron) + JSON.stringify(SIM.living(d.s).map(p => [p.id, p.tro])) === json0 && fore2 === JSON.stringify(d.s.now);
+    const rader = troMalRader([ra, rb, rc], 35), kort = troMalRader([ra, rb, rc], 20);
+    console.log(rader.join('\n'));
+    return [
+      [`by A (20 vuxna, tro efter 30 dygn): de vuxna räknas efter 35 dygn (${ra.vuxna35}) och tron efter ${ra.forsta?.toFixed(1)} dygn`, ra.vuxna35 === 20 && Math.abs((ra.forsta ?? -1) - 30) < 1e-6],
+      [`andelen mäts inte innan tron funnits i 20 dygn (${JSON.stringify(fore20)})`, fore20 === undefined],
+      [`andelen mäts när tron funnits i 20 dygn, inte när körningen slutar (${ra.tjugo?.troende} av ${ra.tjugo?.vuxna}; vid slutet ${ra.troende} av ${ra.vuxna})`, ra.tjugo?.vuxna === 20 && ra.tjugo.troende === 10 && ra.troende === 20],
+      [`by B: tron efter 36 dygn är inte inom 35 dygn (${rb.forsta?.toFixed(1)}), och innan någon tro grundats finns ingen (${fore36.forsta})`, Math.abs((rb.forsta ?? -1) - 36) < 1e-6 && fore36.forsta === undefined],
+      [`by B: andelen mäts 20 dygn efter den första tron, också när den tagit slut (${rb.tjugo?.troende} av ${rb.tjugo?.vuxna}), och två levande trosriktningar räknas (${rb.tron})`, rb.tjugo?.vuxna === 20 && rb.tjugo.troende === 20 && rb.tron === 2],
+      [`by C: 12 vuxna efter 35 dygn (${rc.vuxna35}), tro efter 30 dygn, ingen tro i 20 dygn ännu (${JSON.stringify(rc.tjugo)})`, rc.vuxna35 === 12 && rc.tjugo === undefined],
+      [`balansens första mål: 1 av 2 byar med minst 20 vuxna, alla byar 2 av 3 (${rader[1]})`, rader[1].includes('1 av 2 byar med minst 20 vuxna (alla byar: 2 av 3)')],
+      [`balansens andra mål: 50 och 100 %, minst 90 % i 1 av 2 byar (${rader[2]})`, rader[2].includes('50 100 %, minst 90 % i 1 av 2 byar')],
+      [`balansens tredje mål: flera trosriktningar i 1 av 3 byar (${rader[3]})`, rader[3].includes('1 av 3 byar')],
+      [`en körning kortare än 35 dygn mäter inte det första målet (${kort[1]})`, kort[1].includes('ej mätt')],
+      ['mätaren ändrar inte byn', orord],
     ];
   },
 };
