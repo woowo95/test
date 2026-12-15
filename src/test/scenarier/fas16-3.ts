@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168 och 16.3.171).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171 och 16.3.172).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -4973,6 +4973,44 @@ SCENARIER.stubbhus = {
       [`stubben grävs bort (${gravd ? 'ja' : 'nej'})`, gravd],
       [`huset blir klart inom ett dygn (${h.klar !== undefined ? `efter ${(t / 3600).toFixed(1)} timmar` : 'inte klart'})`, h.klar !== undefined],
       [`en stubbe i en lagerplats där inget saknar plats har ingen brist (${lagerBrist})`, lagerBrist === 0],
+    ];
+  },
+};
+
+// steg 16.3.172: drömmen som tecken räknas per tid man sover, inte per timme på klockan
+SCENARIER.dromtecken = {
+  text: 'Steg 16.3.172: chansen att drömma något man inte kan förklara (TRO.drom) räknas per tid man sover. En testby med minst tio vuxna körs fyra dygn (fyra år i spelet): de vuxna sover, en vuxen drömmer med den tiden ett tecken ungefär en gång på 20 dygn (mellan var 10:e och var 40:e), och drömmen ger tecken i byn genom spelets steg. Bland 20 vuxna som sover så länge under 20 dygn (20 år i spelet) ger drömmen tecken, ungefär ett var, och 20 vakna lika länge ger inga',
+  lang: true,
+  kor: () => {
+    const tecknen = (b: SIM.State) => (b.stat?.tecken_drom ?? 0) + (b.stat?.tecken_dodDrom ?? 0);
+    const TRO = SIM.TRO;
+    const s = testBy(20, b => vuxna(b).length >= 10);
+    const vaken0 = SIM.cloneState(s);
+    // fyra dygn i byn (fyra år i spelet): hur länge de vuxna sover, och tecknen som kommer genom spelets steg medan någon sover
+    let sovS = 0, vd = 0, hSov = 0;
+    const t00 = tecknen(s);
+    kor(s, 4 * 24, b => {
+      for (const p of vuxna(b)) { vd += BEAT / 86400; if (!SIM.vaken(p)) sovS += BEAT; }
+      for (const p of SIM.living(b)) if (!p.gast && !SIM.vaken(p) && ageOf(p, b.now) >= SIM.UPPV.fran) hSov += BEAT;
+    });
+    const timPerDygn = sovS / 3600 / Math.max(vd, 1e-9), per20 = 20 * timPerDygn * TRO.drom;
+    const sovandeTecken = tecknen(s) - t00, vantat = hSov / 3600 * TRO.drom;
+    // 20 vuxna som sover lika länge som byns vuxna under 20 dygn, i behovens steg (30 sekunder)
+    const sov = SIM.cloneState(vaken0), folk = vuxna(sov), dt = 30;
+    const tjugo = Array.from({ length: 20 }, (_, i) => folk[i % folk.length]);
+    const sovTid = 20 * timPerDygn * 3600, t0 = tecknen(sov);
+    const somn = (p: SIM.Person) => { p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: sov.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; };
+    for (const p of tjugo) { somn(p); for (let t = 0; t < sovTid; t += dt) SIM.dromTecken(sov, p, dt); }
+    const sovna = tecknen(sov) - t0;
+    const vak = SIM.cloneState(vaken0), vfolk = vuxna(vak), v0 = tecknen(vak);
+    for (let i = 0; i < 20; i++) { const p = vfolk[i % vfolk.length]; p.task = undefined; for (let t = 0; t < sovTid; t += dt) SIM.dromTecken(vak, p, dt); }
+    const vakna = tecknen(vak) - v0;
+    return [
+      [`de vuxna sover i byn (${timPerDygn.toFixed(2)} timmar på klockan per vuxen och dygn)`, timPerDygn > 0],
+      [`en vuxen drömmer ett tecken ungefär en gång på 20 dygn (${per20.toFixed(2)} tecken på 20 dygn)`, per20 >= 0.5 && per20 <= 2],
+      [`drömmen ger tecken i byn genom spelets steg (${sovandeTecken} på fyra dygn, väntat ${vantat.toFixed(1)} ur ${(hSov / 3600).toFixed(1)} sovtimmar)`, sovandeTecken > 0 && sovandeTecken <= vantat * 3 + 2],
+      [`bland 20 vuxna under 20 dygn ger drömmen tecken (${sovna}, ungefär ett var)`, sovna >= 10 && sovna <= 40],
+      [`20 vuxna som är vakna lika länge drömmer inga tecken (${vakna})`, vakna === 0],
     ];
   },
 };

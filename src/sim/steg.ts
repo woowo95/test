@@ -40,7 +40,7 @@ import { addDel } from './egendom';
 import { RECEPT } from './recept';
 import { stepBlotVed } from './blotved';
 import { stepUppvaxt, upplev } from './uppvaxt';
-import { stepReligion, tecken } from './religion';
+import { dromTecken, stepReligion, tecken } from './religion';
 import { stepMotgang } from './motgang';
 import { stepTorka } from './torka';
 import { stepFlod } from './flod';
@@ -703,6 +703,7 @@ export const TAKTER: Takt[] = [
       if (!alive(p)) continue; // dödad tidigare i samma slag (av vargar eller i ett slagsmål)
       const a = ageOf(p, c.now);
       needsStep(s, p, a, dt, coldRate, inRum, temp);
+      dromTecken(s, p, dt); // den som sover kan drömma något hen inte kan förklara, ett tecken (religion.ts, steg 16.3.172)
       if (p.task?.act !== 'strid') needLadder(s, p, dt); // äta: sitt eget, byns, och i yttersta nöd andras (behov.ts). Inte mitt i en strid (strid.ts)
       if (healthStep(s, p, a, c.ai, dt)) continue; // dog
       pregnancy(s, p, a, c.ppl.length, dt);

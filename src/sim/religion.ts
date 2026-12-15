@@ -3,7 +3,8 @@ import { notis } from './notiser';
 import { chansTid, clamp, gauss, pick, rnd } from './slump';
 import { SKRIFT } from './skriftTal';
 import { troshusKlart } from './troshus';
-import { DAY, HOUR, Person, Rel, State } from './typer';
+import { DAY, HOUR, HOUR_S, Person, Rel, State } from './typer';
+import { vaken } from './handlingar';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, count, isParent, living, log, relKey, stat } from './folk';
 import { influence, vagSida } from './seder';
@@ -28,7 +29,7 @@ import { kronikaBer } from './berattelser';
 // först när den första tron finns (`andligSyns`). Barnet föds in i föräldrarnas tro, oftare den starkare om de tror
 // olika (`fodTro` i newPerson, steg 12.1.22; scenariot `barntro`). Den första tron (steg 4.1.2): registret `TECKEN` (det
 // oförklarliga: blixten och elden i brand.ts, haren med bara händerna i jakt.ts, slutet på hård vinter, torka och
-// översvämning i motgang.ts, barnet som blev friskt och drömmen i `stepReligion`; tolkningen bakom/vill/svek, skalan
+// översvämning i motgang.ts, barnet som blev friskt i `stepReligion`, och drömmen per tid man sover i `dromTecken`; tolkningen bakom/vill/svek, skalan
 // Natur – Människa, symbolen och namnen). `predika` (samtal.ts) sprider den; när `TRO.namn` tror får den namn, symbol
 // och berättelse (`namnge`). Lärdomen fara har `kat: 'tro'` (minne.ts) och står under Tro i personrutan. Nivåerna (steg
 // 4.1.4): registret `NIVAER` (personlig tro, delad tro, seder, präst, kyrka, som väntar på hovet i 7.2.10; blocket
@@ -60,7 +61,7 @@ export const TRO = balans('tro', {
   namn: 3, // när så här många tror får tron ett namn, en symbol och en berättelse (steg 4.1.2.3)
   styrka: 60, // så stark är tron hos den som grundar den (0–100)
   bekrafta: 10, // ett nytt tecken gör tron så här mycket starkare hos den som redan tror
-  drom: 0.004, // chansen per sovtimme att någon drömmer något hen inte kan förklara (bara den mycket andliga tolkar det)
+  drom: 0.05, // chansen per timme man sover att drömma något man inte kan förklara (steg 16.3.172: en vuxen sover ungefär en timme på klockan per dygn, så ungefär en gång på 20 dygn); bara den mycket andliga tolkar det
   samma: 24, // den som var med om samma sak inom så här många timmar efter att någon tolkade den delar den tron
   skalaSlump: 15, // så mycket (gånger gauss) en ny tros skalor skiljer sig från tecknets
   // tron sprids i samtal (steg 4.1.2.2)
@@ -597,14 +598,18 @@ export function gastPredika(s: State, g: Person, b: Person, rt: import('./radtal
   log(s, `${g.name} från ${fran} har övertygat ${b.name}: ${tr.bakom} vill ${tr.vill}.`, 'rel', [b.id]);
 }
 
+// drömmen som tecken (steg 16.3.172): chansen TRO.drom räknas per tid man sover (vaken i handlingar.ts), med dtSec sekunder
+// sedan sist (behoven i steg.ts), och inte per timme på klockan, för en människa sover bara en liten del av klockans tid
+export function dromTecken(s: State, p: Person, dtSec: number) {
+  if (vaken(p) || rnd(s, 'tro', p) >= chansTid(TRO.drom, HOUR_S, dtSec)) return;
+  const d = p.partner === undefined ? s.people.find(q => !alive(q) && q.died !== undefined && s.now - q.died < ANDE.dromDygn * DAY && (s.rels[relKey(p.id, q.id)]?.op ?? 0) > ANDE.dromOp) : undefined;
+  if (d) tecken(s, p, 'dodDrom', d.name); else tecken(s, p, 'drom');
+}
+
 // ---------- varje timme (steg.ts) ----------
-// drömmarna, barnet som blev friskt, tron som fick sitt namn och tron som dog med sin sista troende
+// barnet som blev friskt, tron som fick sitt namn och tron som dog med sin sista troende
 export function stepReligion(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
   for (const p of living(s)) {
-    if (p.task?.act === 'sova' && rnd(s, 'tro', p) < chansTid(TRO.drom, 1, h)) {
-      const d = p.partner === undefined ? s.people.find(q => !alive(q) && q.died !== undefined && s.now - q.died < ANDE.dromDygn * DAY && (s.rels[relKey(p.id, q.id)]?.op ?? 0) > ANDE.dromOp) : undefined;
-      if (d) tecken(s, p, 'dodDrom', d.name); else tecken(s, p, 'drom');
-    }
     if (p.svartSjuk && !isSick(p, s.now)) {
       p.svartSjuk = undefined;
       if (formas(s, p)) for (const q of living(s)) if (isParent(q, p)) tecken(s, q, 'barnFrisk', p.name);
