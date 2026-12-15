@@ -2506,7 +2506,7 @@ SCENARIER.faltmark = {
 };
 
 SCENARIER.golvnyckel = {
-  text: 'Steg 16.3.29: ett rum behåller sin funktion medan golvet byts. Ett familjehus med kök (där en härd brinner) får stengolv lagt ruta för ruta av byggplanens förslag (battreGolv), som börjar med rutan med minst id, oftast rummets nyckelruta. Under hela bytet är rummet ett kök med samma nyckel, ingen bädd får ställas där, och köket blir inte ett sovrum',
+  text: 'Steg 16.3.29: ett rum behåller sin funktion medan golvet byts. Ett familjehus med kök (där en härd brinner) får stengolv lagt ruta för ruta av byggplanens förslag (battreGolv), som börjar med rutan med minst id, oftast rummets nyckelruta. Under hela bytet är rummet ett kök med samma nyckel, ingen bädd får ställas där, och köket blir inte ett sovrum. Steg 16.3.176: en flygel som föreslås medan rummets minsta golvruta läggs om får rummets nyckel (rumNyckel), så att rummet är ett kök när flygeln är klar',
   kor: () => {
     const f = parMedBarn(3, true), s = f.s;
     const h = SIM.planeraHus(s, 'familjehus', { v: 1, plats: f.n, ag: f.a.id });
@@ -2545,14 +2545,40 @@ SCENARIER.golvnyckel = {
     }
     const kok = kokNu(), alla = kok ? kok.tiles.map(i => SIM.gridOf(s).at.get(i)!).every(q => q.m === 'stengolv') : false;
     const iKok = kok ? SIM.stationerOf(s).filter(t => SIM.stationDef(t.k)?.sover && kok.tiles.includes(t.y * SIM.W + t.x)).length : -1;
+    const fl = flygelUnderGolv();
     return [
       [`golvet i köket läggs om ruta för ruta till stengolv (${lagda} rutor, ${alla ? 'allt stengolv' : 'inte allt'})`, lagda >= 2 && alla],
       [`nyckelrutan läggs också om (först ruta ${forsta}, nyckel ${nyckel}: ${nyckelLagd ? 'ja' : 'nej'})`, nyckelLagd],
       [`under hela bytet är rummet ett kök med samma nyckel och ingen bädd får ställas där (${fel || 'ja'})`, !fel],
       [`efter bytet är köket ett kök och ingen bädd står där (${kok ? SIM.rumFnId(s, kok) : 'inget rum'}, ${iKok} bäddar)`, !!kok && SIM.rumFnId(s, kok) === 'kok' && iKok === 0],
+      [`steg 16.3.176: en flygel som föreslås medan köksgolvets minsta ruta läggs om ger köket sin funktion när flygeln är klar (${fl.text})`, fl.ok],
     ];
   },
 };
+// Steg 16.3.176: ett par sover vid härden i ett litet hus, och rummets minsta golvruta läggs om (bytMaterial, b = 0) när byggplanen
+// föreslår en flygel (nyFlygel). Flygelns rumNy har rummets nyckel (rumNyckel), och när flygeln och golvet är klara är rummet ett kök
+function flygelUnderGolv(): { ok: boolean; text: string } {
+  const { s, a } = parMedBarn(0, false), h = SIM.planeraHus(s, 'familjehus', { v: 1, plats: 2, ag: a.id });
+  if (!h) return { ok: false, text: 'paret får inget hus' };
+  byggKlart(s, h);
+  const r0 = husRum(s, h)[0], xs = r0.tiles.map(i => i % SIM.W), ys = r0.tiles.map(i => Math.floor(i / SIM.W));
+  const ix = Math.min(...xs), iy = Math.min(...ys), ax = Math.max(...xs), ay = Math.max(...ys);
+  // härden (2 × 2 rutor) i rummets nedre högra hörn och bädden i det övre vänstra, så att den minsta golvrutan är fri
+  (s.stationer ??= []).push({ id: 9e5, k: 'harden', x: ax - 1, y: ay - 1, kvar: 0, inne: 1 });
+  s.stationer.push({ id: 9e5 + 1, k: 'halmbadd', x: ix, y: iy + 1, kvar: 0, inne: 1, ag: a.id } as SIM.Station); SIM.touch(s);
+  const nyckel = SIM.rumNyckel(r0), min = +nyckel, b = SIM.bitAt(s, min % SIM.W, Math.floor(min / SIM.W));
+  if (!b || b.k !== 'golv') return { ok: false, text: 'ingen golvruta på nyckeln' };
+  SIM.bytMaterial(b, b.m); SIM.touch(s); // golvet läggs om: rutan är inte färdig, och rummets färdiga rutor saknar den
+  const r1 = husRum(s, h)[0];
+  if (!r1 || r1.tiles.includes(min) || SIM.rumNyckel(r1) !== nyckel) return { ok: false, text: 'nyckelrutan läggs inte om' };
+  const fl = nyttRumFor(s, h).find(f => f.oppnas.length);
+  if (!fl) return { ok: false, text: 'ingen flygel föreslås' };
+  const nyck = Object.keys(fl.rumNy ?? {});
+  SIM.byggUt(s, fl, a, true); h.rumNy = { ...h.rumNy, ...fl.rumNy }; byggKlart(s, h); byggKlart(s, h);
+  const gamla = SIM.gridOf(s).rooms.find(r => r.hus === h.id && SIM.rumNyckel(r) === nyckel), fn = gamla ? SIM.rumFnId(s, gamla) : 'inget rum';
+  const klart = !h.ut && !SIM.bitsOf(s).some(q => q.hus === h.id && q.b < 1);
+  return { ok: klart && nyck.includes(nyckel) && fn === 'kok' && !h.rumNy, text: `flygelns nyckel ${nyck.join(', ')}, rummets ${nyckel}; ${klart ? 'allt byggt' : 'inte klart'}, rummet ${fn}` };
+}
 
 SCENARIER.omkringgolv = {
   text: 'Steg 16.3.30: ett hus byggt runt något kan få ett bättre golv. Ett torkhus byggs runt en torkställning (omkringA) och har då färre rutor inne än husreglerna (HUS.minSida) kräver av ett nytt hus. Byn kan lerklining och har lera. Byggplanens förbättringar (planForbattra) ger torkhuset ett lergolv, för husreglerna prövas bara för det som ändrar husets form (ett nytt hus, en utbyggnad), inte för ett nytt golv i ett färdigt hus',

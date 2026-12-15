@@ -247,7 +247,7 @@ export const arHem = (h: Hus) => !!fnOf(h).sover; // ett hus man bor i (ett för
 // blir ett rum med husets funktion. Ett rum utanför något hus räknas som en sovsal
 // rummets nyckel är dess minsta golvruta, färdig eller inte: ett rum behåller sin funktion medan en golvruta läggs om (bytMaterial
 // sätter b = 0), och köket är ett kök också då (steg 16.3.29)
-const rumGolv = (r: Rum) => r.golv ?? r.tiles;
+export const rumGolv = (r: Rum) => r.golv ?? r.tiles;
 export const rumNyckel = (r: Rum) => { const g = rumGolv(r); return String(g.length ? Math.min(...g) : -1); };
 export function rumFnId(s: State, r: Rum): Fn {
   const h = husById(s, r.hus);

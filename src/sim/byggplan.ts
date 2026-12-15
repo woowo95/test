@@ -23,7 +23,7 @@ import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, rumGolv, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
@@ -728,7 +728,7 @@ function nyFlygel(s: State, h: Hus, r: Rum, okAt: (i: number) => boolean): Forsl
       if (vila <= 1e-9) break;
       // flygeln där de sover, och det gamla rummet med funktionerna av det som står där (steg 16.3.81)
       const rum: RumPlan[] = [{ t: t2, folk: info.folk, rutor: iw * ih, sida: Math.min(iw, ih) }, { t: grundTaggar({ ...info, sov: 0, folk: 0 }), folk: 0, rutor: r.tiles.length, sida: sidaAv(r.tiles) }];
-      ut.push({ ...f, at: 'nyttRum', rumNy: { [String(Math.min(...r.tiles))]: fn }, rum, varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
+      ut.push({ ...f, at: 'nyttRum', rumNy: { [rumNyckel(r)]: fn }, rum, varde: Math.min(1, PLAN.nyttRum * vila), plats: 0 });
       break; // den minsta flygeln som ryms på den här platsen
     }
   }
@@ -737,9 +737,10 @@ function nyFlygel(s: State, h: Hus, r: Rum, okAt: (i: number) => boolean): Forsl
 // de raka linjerna tvärs över rummet r där en mellanvägg kan stå, som förslag med värde
 // de raka linjerna tvärs över rummet r där en mellanvägg kan stå (Nytt rum, steg 16.3.9, och förrådsrummet, steg 16.3.26): alla
 // rutor golv i rummet i ett stycke från vägg till vägg, ingen station, ingen ruta bredvid en öppning och minst HUS.minSida rutor
-// på varje sida. ritning: väggen med öppningen på den ruta närmast mitten som har fritt golv på båda sidor
+// på varje sida. ritning: väggen med öppningen på den ruta närmast mitten som har fritt golv på båda sidor. nyckel: varje sidas
+// nyckel som rum efter delningen, den minsta av alla sidans golvrutor, också de som läggs om (rumNyckel, steg 16.3.176)
 function rakaLinjer(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRutor>) {
-  const rutor = new Set(r.tiles), ut: { sidor: number[][]; info: { t: number[]; i: RumInfo }[]; ritning: Andring[] }[] = [];
+  const rutor = new Set(r.tiles), ut: { sidor: number[][]; info: { t: number[]; i: RumInfo; nyckel: string }[]; ritning: Andring[] }[] = [];
   const oppningVid = (i: number) => GRANNAR4.some(([dx, dy]) => bitAt(s, i % W + dx, Math.floor(i / W) + dy)?.k === 'oppning');
   const xs = r.tiles.map(i => i % W), ys = r.tiles.map(i => Math.floor(i / W));
   for (const lodratt of [true, false]) {
@@ -757,7 +758,8 @@ function rakaLinjer(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRutor
       const mitt = (linje.length - 1) / 2, dorr = [...linje.keys()].sort((p, q) => Math.abs(p - mitt) - Math.abs(q - mitt)).find(k => fritt(linje[k] - (lodratt ? 1 : W)) && fritt(linje[k] + (lodratt ? 1 : W)));
       if (dorr === undefined) continue;
       const ritning: Andring[] = linje.map((i, k) => ({ x: i % W, y: Math.floor(i / W), m: k === dorr ? 'oppning' : 'timmer' }));
-      ut.push({ sidor, info: sidor.map(t => ({ t, i: rumInfo(s, { id: -1, tiles: t, walls: [], open: 0, hus: h.id }) })), ritning });
+      const pa = (i: number) => lodratt ? i % W : Math.floor(i / W), golv = [rumGolv(r).filter(i => pa(i) < a), rumGolv(r).filter(i => pa(i) > a)];
+      ut.push({ sidor, info: sidor.map((t, j) => ({ t, i: rumInfo(s, { id: -1, tiles: t, walls: [], open: 0, hus: h.id }), nyckel: String(Math.min(...golv[j])) })), ritning });
     }
   }
   return ut;
@@ -769,7 +771,7 @@ function mellanvaggar(s: State, h: Hus, r: Rum, st: ReturnType<typeof stationRut
     // en sida utan bäddar med en tagg som har en funktion blir det rummet; de andra är sovsidor
     const rumNy: Record<string, string> = {}, sov: { t: Set<RumTagg>; plats: number; folk: number; rum: RumPlan }[] = [], rum: RumPlan[] = [];
     for (const q of info) {
-      const fn = !q.i.badd ? taggFn(taggarAv({ ...q.i, sov: 0, folk: 0 })) : undefined, nyckel = String(Math.min(...q.t));
+      const fn = !q.i.badd ? taggFn(taggarAv({ ...q.i, sov: 0, folk: 0 })) : undefined, nyckel = q.nyckel;
       // sidan som rum (steg 16.3.81): funktionerna av det som står där, och på en sovsida de som sover där (fördelas nedan)
       const plan: RumPlan = { t: grundTaggar(fn ? { ...q.i, sov: 0, folk: 0 } : q.i), folk: 0, rutor: q.t.length, sida: sidaAv(q.t) };
       rum.push(plan);
@@ -826,8 +828,8 @@ const forradRumA: AtgardDef = {
         for (const { info, ritning } of rakaLinjer(s, h, r, st)) for (let j = 0; j < 2; j++) {
           const f = info[j], a = info[1 - j];
           if (f.i.badd || f.t.length < n || f.t.some(i => st.at.has(i)) || folk > a.i.sov) continue;
-          const rumNy: Record<string, string> = { [String(Math.min(...f.t))]: 'forrad' };
-          if (rumFnId(s, r) !== fnId(h)) rumNy[String(Math.min(...a.t))] = rumFnId(s, r); // den andra sidan behåller rummets funktion
+          const rumNy: Record<string, string> = { [f.nyckel]: 'forrad' };
+          if (rumFnId(s, r) !== fnId(h)) rumNy[a.nyckel] = rumFnId(s, r); // den andra sidan behåller rummets funktion
           const rum: RumPlan[] = [{ t: ['forrad'], folk: 0, rutor: f.t.length, sida: sidaAv(f.t) }, { t: grundTaggar(a.i), folk, rutor: a.t.length, sida: sidaAv(a.t) }]; // förrådet och den andra sidan (steg 16.3.81)
           fs.push({ at: 'forradRumA', hus: h, x: h.x, y: h.y, w: h.w, h: h.h, rumNy, rum, ritning, oppnas: [], kostnad: ritningKostnad(ritning), varde: 0, plats: 0 });
         }
