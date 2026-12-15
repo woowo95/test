@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173 och 16.3.174).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174 och 16.3.175).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { findPath } from '../../sim/vag';
 import { teknikUtanStart } from '../ihaligt';
 import { byarAv, utanTimmar } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
-import { sakOrd } from '../../sim/ord';
+import { husIMening, sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
 import { medTro } from './kultur';
@@ -5126,6 +5126,44 @@ SCENARIER.forbattravag = {
       [`by A planerar vägen före behovet (${vagA} rutor väg, nya hus: ${nyttA.join(', ') || 'inga'})`, vagA > 0 && !nyttA.includes('samling')],
       [`by B har ett akut behov, folk utan sovplats (poäng ${sovB?.sc.toFixed(2) ?? 'inget behov'})`, !!sovB && sovB.sc >= SIM.HUS.faraBonus],
       [`by B planerar behovet först (nya hus: ${nyttB.join(', ') || 'inga'}) och ingen väg (${vagB} rutor)`, nyttB.some(f => (f ?? '').startsWith('sovsal')) && vagB === 0],
+    ];
+  },
+};
+
+SCENARIER.verkstadshylla = {
+  text: 'Steg 16.3.175: verkstadens hyllor är riktiga hyllor. I en verkstad med en slöjdbänk heter lagerplatsen Lagerplatsen i verkstaden och inte hylla, byn vill ha en hylla där (hyllans brist) och platsen för hyllan är lagerplatsen; byn bygger hyllan inom två dygn (två år i spelet), det slöjdbänken använder ligger på hyllan och lagerplatsen heter då Hyllan i verkstaden',
+  kor: () => {
+    const s = SIM.createState(1, START); const hus = medHus(s); if (hus) { hus.fn = 'verkstad'; SIM.touch(s); }
+    const p = s.people[0]; p.skill[SIM.kunnaSkill('station')] = SIM.KUNTAL.mitt;
+    for (const [m, n] of Object.entries((SIM.STATIONER.flatarbank as SIM.StationDef).av ?? {})) SIM.setAmount(s, m, SIM.amountOf(s, m) + n);
+    const tk = (): SIM.Task => ({ act: 'station', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', tool: 'flatarbank' });
+    let bank: SIM.Station | undefined;
+    for (let n = 0; n < 4; n++) { const q = tk(); SIM.startStation(s, p, q); bank = SIM.stationById(s, q.ref); if (!bank) break; SIM.workStation(s, p, q, (q.until - s.now) / 1000 + 1); SIM.finishStation(s, p, q); if (SIM.isKlar(bank)) break; }
+    if (!bank || !SIM.isKlar(bank)) return [['slöjdbänken byggs', false]];
+    s.actForbruk = { korg: { grenar: 4 }, tvinna: { torrgras: 3 } };
+    SIM.stepByggnader(s);
+    const z = SIM.zonesOf(s).find(q => q.hus === hus?.id && q.w * q.h <= 1);
+    if (!z) return [['verkstaden får en lagerplats', false]];
+    const namn0 = z.namn ?? '', brist0 = SIM.forvarBrist(s, 'hylla'), plats = SIM.stationSite(s, 'hylla');
+    // byn kan göra hyllor och har det hyllan kräver och det slöjdbänken använder
+    for (const q of s.people) q.tek = { ...q.tek, hylla: 1 };
+    for (const [m, n] of Object.entries(SIM.RECEPT.hylla.av ?? {})) SIM.setAmount(s, m, SIM.amountOf(s, m) + 2 * n);
+    SIM.setAmount(s, 'grenar', SIM.amountOf(s, 'grenar') + 20); SIM.setAmount(s, 'torrgras', SIM.amountOf(s, 'torrgras') + 20);
+    setFood(s, 500); SIM.setAmount(s, 'ved', SIM.amountOf(s, 'ved') + 60);
+    const hylla = () => SIM.stationerOf(s).find(t => t.k === 'hylla' && t.x === z.x && t.y === z.y && SIM.isKlar(t));
+    let t = 0;
+    while (t < 48 && !hylla()) { kor(s, 1); t++; }
+    kor(s, 12);
+    const anv = SIM.stationAnv(s, 'flatarbank'), pa = SIM.pilesOf(s).filter(q => q.x === z.x && q.y === z.y && q.n > 1e-9);
+    const andra = SIM.stationerOf(s).filter(q => q.k === 'hylla' && !(q.x === z.x && q.y === z.y)).length;
+    return [
+      [`utan hylla heter lagerplatsen inte hylla (${namn0})`, namn0.startsWith('Lagerplatsen') && !/hylla/i.test(namn0)],
+      [`byn vill ha en hylla i verkstaden (bristen ${brist0.toFixed(2)})`, brist0 >= 1],
+      [`platsen för hyllan är verkstadens lagerplats (${plats ? `${plats.x - z.x},${plats.y - z.y}` : 'ingen'})`, !!plats && plats.x === z.x && plats.y === z.y],
+      [`hyllan står i verkstaden efter ${t} timmar`, !!hylla()],
+      [`ingen hylla byggs någon annanstans (${andra})`, andra === 0],
+      [`det slöjdbänken använder ligger på hyllan (${pa.map(q => `${q.k} ${q.n}`).join(', ') || 'tom'})`, pa.length > 0 && pa.every(q => anv.includes(q.k))],
+      [`lagerplatsen heter nu ${z.namn}`, z.namn === `Hyllan i ${husIMening(hus!.namn)}`],
     ];
   },
 };

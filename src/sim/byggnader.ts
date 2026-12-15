@@ -1,5 +1,5 @@
 import { PAB, pabudGanger } from './styre';
-import { antal, iMening, stor, husIMening } from './ord';
+import { antal, bestamd, iMening, stor, husIMening } from './ord';
 import { fangelseAkut } from './fangelse';
 import { husNytt } from './byggnad';
 import { ALDER, KROPP, ageOf, alive, byId, count, familjOf, living, log } from './folk';
@@ -21,7 +21,7 @@ import { SAKER, rutaOf } from './saker';
 import { RECEPT, RECEPT_LIST, type ReceptRad } from './recept';
 import { ACTS } from './handlingar';
 import { strakI } from './strak';
-import { forvarAt, framfor, inneUtanPlats, isKlar, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
+import { forvarAt, framfor, inneUtanPlats, isKlar, mobelRuta, stationDef, stationRum, stationRutor, stationerOf, storlek, storlekAv } from './stationer';
 import { SJUKDOMAR } from './sjukdom';
 import { kn } from './kunskap';
 import { knows } from './teknik';
@@ -578,13 +578,19 @@ export function stationensHyllor(s: State) {
     const hyllor = zs.filter(z => z.hus === h.id && z.w * z.h <= 1);
     if (!st.length) { for (const z of hyllor) if (z.bara?.length) { z.bara = []; changed(s); } continue; }
     const bara = [...new Set(st.flatMap(t => anvAv(t.k)))].sort();
-    for (const z of hyllor) if (z.slag || z.bara?.join() !== bara.join()) { z.slag = undefined; z.bara = bara; z.prio = HUS.hyllaPrio; changed(s); }
+    for (const z of hyllor) {
+      if (z.slag || z.bara?.join() !== bara.join() || z.mobel !== VERKSTAD_MOBEL) { z.slag = undefined; z.bara = bara; z.prio = HUS.hyllaPrio; z.mobel = VERKSTAD_MOBEL; changed(s); }
+      const namn = lagerNamn(s, z, h);
+      if (z.namn !== namn) z.namn = namn;
+    }
     const vill = Math.ceil(st.length / HUS.verkstadHyllor);
     if (hyllor.length >= vill) continue;
     const r = gridOf(s).rooms.find(q => q.hus === h.id && q.tiles.length);
-    const i = r?.tiles.find(t => !upp.at.has(t) && !upp.sitt.has(t) && !zs.some(z => z.x === t % W && z.y === Math.floor(t / W)));
+    const i = r?.tiles.find(t => !upp.at.has(t) && !upp.sitt.has(t) && !zs.some(z => z.x === t % W && z.y === Math.floor(t / W)) && mobelRuta(s, t % W, Math.floor(t / W))); // där hyllan kan stå (steg 16.3.175)
     if (i === undefined) continue;
-    zs.push({ x: i % W, y: Math.floor(i / W), w: 1, h: 1, namn: `Hyllan i ${husIMening(h.namn)}`, bara, prio: HUS.hyllaPrio, hus: h.id });
+    const ny: Zone = { x: i % W, y: Math.floor(i / W), w: 1, h: 1, bara, prio: HUS.hyllaPrio, hus: h.id, mobel: VERKSTAD_MOBEL };
+    ny.namn = lagerNamn(s, ny, h);
+    zs.push(ny);
     changed(s); enPerRuta(s); count(s, 'verkstadHylla'); // det som redan låg där blir en sak per ruta, som i förrådshuset
   }
   // stationerna ute: en lagerruta bredvid var och en som använder något, och ingen kvar när stationen är borta
@@ -606,6 +612,15 @@ export function stationensHyllor(s: State) {
     zs.push({ ...ruta, w: 1, h: 1, namn: `Lagret vid ${stationDef(t.k)!.namn.toLowerCase()}`, bara, prio: HUS.hyllaPrio, stn: t.id });
     changed(s); enPerRuta(s); count(s, 'stationLager'); // det som redan låg där och bredvid blir en sak per ruta, som vid hyllan
   }
+}
+// möbeln som stationens lagerplats i ett hus vill ha (steg 16.3.175): en hylla (raden hylla i STATIONER) på varje lagerplats, genom
+// möbelns brist (forvarBrist i stationer.ts), och materialet läggs på den
+export const VERKSTAD_MOBEL = 'hylla';
+// namnet på stationens lagerplats i huset h (steg 16.3.175): Hyllan i verkstaden när möbeln den vill ha står färdig där, annars
+// Lagerplatsen i verkstaden
+function lagerNamn(s: State, z: Zone, h: Hus) {
+  const t = stationerOf(s).find(q => q.x === z.x && q.y === z.y);
+  return t && t.k === z.mobel && isKlar(t) ? `${stor(bestamd(stationDef(t.k)!.namn)[0])} i ${husIMening(h.namn)}` : `Lagerplatsen i ${husIMening(h.namn)}`;
 }
 // det stationen av sorten k använder: materialet och verktygen i recepten som görs där (RECEPT.bank), det arbetet vid den
 // tagit ur förrådet (actForbruk, minst HUS.hyllaAnv), redskapen arbetet kräver och det som hör till stationen (vid)

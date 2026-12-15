@@ -1204,9 +1204,13 @@ export const forvarBrist = (s: State, k: string, utanEgen = false) => { // utanE
   if (!f) return 0;
   if (f.privat) return utanEgen ? 0 : +living(s).some(p => villKista(s, p));
   if (k === 'hylla' && hyllPlanFri(s)) return 1; // byggplanen har valt en hylla (steg B.37)
+  const vill = mobelLager(s, k), utan = vill.filter(z => mobelRuta(s, z.x, z.y)).length; // utan möbel, och en kan stå där
   const fulla = Math.min(1, golvet(s, k).length / (f.redskap ? STATION.forvarLosa : STATION.forvarFulla));
-  return f.redskap || !golvet(s, k, true).length ? fulla : Math.max(fulla, golvFullt(s));
+  const golv = f.redskap || !golvet(s, k, true).length ? fulla : Math.max(fulla, golvFullt(s));
+  return vill.length ? Math.max(golv, utan / vill.length) : golv; // lagerplatserna som vill ha möbeln (verkstadens hyllor, steg 16.3.175)
 };
+// lagerplatserna som vill ha en möbel av sorten k på sin ruta (Zone.mobel: verkstadens hylla, steg 16.3.175) och tar emot något
+const mobelLager = (s: State, k: string) => zonesOf(s).filter(z => z.mobel === k && !!z.bara?.length);
 // ---------- kistan i sovrummet (steg 2.10.18) ----------
 // Den som sover inne och har minst kistaVill egna redskap och kläder som ingen använder bygger en kista åt sig själv, i
 // rummet där hen sover. Där ligger det egna som ingen använder (vid, som kniven vid slaktbänken), så många som kistan rymmer,
@@ -1401,9 +1405,15 @@ function nas(s: State, z: Zone, extra: number) {
 // rutorna där en hylla kan stå i förrådshusen, de mot en vägg först (hyllan ställs mot väggen, som i siteForvar)
 const motVagg = (s: State, q: { x: number; y: number }) => GRANNAR4.some(([dx, dy]) => bitAt(s, q.x + dx, q.y + dy)?.k === 'vagg') ? 0 : 1;
 export const hyllPlatser = (s: State) => golvet(s, 'hylla').filter(q => housesOf(s).some(h => h.id === q.z.hus && h.fn === 'forrad' && h.klar) && !iIngang(s, q.x, q.y, 1, 1) && nas(s, q.z, q.y * W + q.x)).sort((a, b) => motVagg(s, a) - motVagg(s, b));
+// en möbel som inte går att gå igenom kan stå på rutan (x, y) i ett hus: ingen station står där, den är inte innanför en dörr
+// (steg 12.1.36) och allt runt den nås fortfarande (nas). Verkstadens lagerplats läggs där en hylla kan stå (steg 16.3.175)
+export const mobelRuta = (s: State, x: number, y: number) => !stationAt(s, x, y) && !iIngang(s, x, y, 1, 1) && nas(s, { x, y, w: 1, h: 1 }, y * W + x);
 function siteForvar(s: State, k: string) {
   const hp = k === 'hylla' ? hyllPlanFri(s) : undefined;
   if (hp) return { x: hp.x, y: hp.y, rot: undefined, inne: 1 as const };
+  // en lagerplats som vill ha möbeln och inte har någon (verkstadens hylla, steg 16.3.175), dit man kommer åt
+  const mz = mobelLager(s, k).find(z => mobelRuta(s, z.x, z.y));
+  if (mz) return { x: mz.x, y: mz.y, rot: undefined, inne: 1 as const };
   const zs = zonesOf(s), mot = (q: { x: number; y: number }) => motVagg(s, q);
   const c = golvet(s, k, !stationDef(k)?.forvar?.redskap && golvFullt(s) > 0)
     .sort((a, b) => mot(a) - mot(b) || +b.full - +a.full || ((b.z.prio ?? 0) - (a.z.prio ?? 0)) || zs.indexOf(a.z) - zs.indexOf(b.z) || a.y - b.y || a.x - b.x);
