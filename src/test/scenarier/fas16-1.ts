@@ -1608,7 +1608,7 @@ SCENARIER.fangelseplatser = {
 SCENARIER.fangkruka = {
   env: { BALANS: 'fangelse.bryt=100' }, // fången bryter sig inte ut: rymningen prövas i rovarrymmer och fangelse
   lang: true,
-  text: 'Steg 16.1.155: den som sitter i fängelset går på en stor lerkruka inne i fängelset, och den som bär mat dit tömmer den. En dömd sitter två dygn i ett fängelse med en kruka: hens toa når aldrig botten, uppgiften görs inte om mer än var FANG.fangenMin, krukan töms av den som bär mat, och utan kruka blir rummet smutsigt och byn vill ha en kruka till',
+  text: 'Steg 16.1.155: den som sitter i fängelset går på en stor lerkruka inne i fängelset, och den som bär mat dit tömmer den. En dömd sitter två dygn i ett fängelse med en kruka: hens toa når aldrig botten, uppgiften görs inte om mer än var FANG.fangenMin (mellan två fånguppgifter i följd), krukan töms av den som bär mat, och utan kruka blir rummet smutsigt och byn vill ha en kruka till. Steg 16.3.179: en arg bybo utanför ett låst fängelse slår inte fången genom väggen, men en annan inom 15 rutor som hen kan gå fram till',
   kor: () => {
     const by = (kruka: boolean) => {
       const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60);
@@ -1620,10 +1620,26 @@ SCENARIER.fangkruka = {
       SIM.satt(s, p, h, 'Dömd i scenariot', s.now + 5 * SIM.DAY);
       return { s, h, p };
     };
-    const a = by(true), sett = new Set<SIM.Task>(), byten: number[] = [];
+    // en arg bybo utanför ett låst fängelse slår inte fången genom väggen, men en annan inom HUMOR.malAvst som hen kan gå fram till (steg 16.3.179)
+    const v = by(false), vs = v.s, vh = v.h; SIM.fangelseDorr(vs, vh)!.dorr = 'lasdorr'; SIM.touch(vs);
+    const fp = SIM.fangePlats(vs, v.p)!; v.p.x = fp.x; v.p.y = fp.y;
+    const ute = SIM.utanforDorr(vs, vh)!, fria = SIM.living(vs).filter(q => q !== v.p && SIM.ageOf(q, vs.now) >= SIM.ALDER.vuxen);
+    const arg = fria.find(q => !SIM.living(vs).some(c => SIM.isParent(q, c))) ?? fria[0]!, annan = fria.find(q => q !== arg)!;
+    arg.x = ute.x; arg.y = ute.y;
+    const nara = iRing({ x: Math.floor(ute.x), y: Math.floor(ute.y) }, 2, 6, 24, (x, y) => SIM.ledig(vs, x, y) && !SIM.roomAt(vs, x, y) ? { x, y } : undefined)!;
+    annan.x = nara.x + 0.5; annan.y = nara.y + 0.5;
+    for (const q of SIM.living(vs)) if (q !== arg && q !== v.p && q !== annan) { q.x = 1.5; q.y = 1.5; }
+    SIM.getRel(vs, arg, v.p).op = -100; SIM.getRel(vs, arg, annan).op = -40;
+    arg.ubr = { k: 'sla', t: vs.now };
+    const fd = Math.hypot(v.p.x - arg.x, v.p.y - arg.y), ad = Math.hypot(annan.x - arg.x, annan.y - arg.y);
+    const valt = SIM.utbMal(vs, arg, true), utb = SIM.utbrottNu(vs, arg);
+    const a = by(true), sett = new Set<SIM.Task>(), byten: { act: string; t: number; nod?: number; dark?: boolean }[] = [];
     let minToa = 1;
-    kor(a.s, 48, () => { minToa = Math.min(minToa, a.p.toa); if (a.p.task && !sett.has(a.p.task)) { sett.add(a.p.task); byten.push(a.p.task.act === 'fangen' ? a.p.task.until - SIM.FANG.fangenMin * SIM.MIN : a.s.now); } });
-    const tatast = Math.min(...byten.slice(1).map((t, i) => t - byten[i]!)), k = SIM.fangKruka(a.s, a.h.id);
+    kor(a.s, 48, () => { minToa = Math.min(minToa, a.p.toa); if (a.p.task && !sett.has(a.p.task)) { sett.add(a.p.task); byten.push({ act: a.p.task.act, nod: a.p.task.nod, dark: a.p.task.dark, t: a.p.task.act === 'fangen' ? a.p.task.until - SIM.FANG.fangenMin * SIM.MIN : a.s.now }); } });
+    // tiden mellan två fånguppgifter som följer på varandra (steg 16.3.179): något annat som händer fången bryter raden, en annan
+    // uppgift (ett slagsmål), ett nytt farligt behov (task.nod, nöden avbryter i steg.ts) eller att dag blir natt (task.dark, ACTS.fangen.dygn)
+    const foljd = byten.slice(1).flatMap((b, i) => { const f = byten[i]!; return b.act === 'fangen' && f.act === 'fangen' && (b.nod ?? 0) === (f.nod ?? 0) && b.dark === f.dark ? [b.t - f.t] : []; });
+    const tatast = Math.min(...foljd), k = SIM.fangKruka(a.s, a.h.id);
     const b = by(false), mal0 = SIM.REDSKAPMAL.lerkruka!(b.s);
     // den som gör en kruka när fängelset saknar en gör en stor (SLAGVILL i redskap.ts)
     const kr = SIM.cloneState(b.s), kp = SIM.living(kr).find(q => SIM.ageOf(q, kr.now) >= SIM.ALDER.vuxen)!; (kp.tek ??= {}).kruka = 1; SIM.setAmount(kr, 'lera', 20);
@@ -1632,7 +1648,8 @@ SCENARIER.fangkruka = {
     const c = by(true), mal1 = SIM.REDSKAPMAL.lerkruka!(c.s);
     return [
       [`med en kruka går fången på den (${a.s.stat?.fange_kruka ?? 0} gånger) och hens toa når aldrig botten (lägst ${minToa.toFixed(2)}, ${a.s.stat?.fange_golv ?? 0} gånger på golvet)`, (a.s.stat?.fange_kruka ?? 0) >= 2 && minToa > 0.05 && !(a.s.stat?.fange_golv)],
-      [`uppgiften görs inte om oftare än var FANG.fangenMin (${byten.length} uppgifter, tätast ${Math.round(tatast / SIM.MIN)} min)`, !!a.p.fange && tatast >= SIM.FANG.fangenMin * SIM.MIN - 1],
+      [`uppgiften görs inte om oftare än var FANG.fangenMin (${byten.length} uppgifter, ${foljd.length} i följd, tätast ${Math.round(tatast / SIM.MIN)} min)`, !!a.p.fange && foljd.length >= 2 && tatast >= SIM.FANG.fangenMin * SIM.MIN - 1],
+      [`en arg bybo utanför det låsta fängelset (fången ${fd.toFixed(1)} rutor bort, relationen -100) slår inte fången utan ${annan.name} (${ad.toFixed(1)} rutor bort): valt ${valt?.name ?? 'ingen'}, utbrottet ${utb?.k ?? 'inget'} mot ${utb?.mal?.name ?? 'ingen'}`, fd < SIM.HUMOR.malAvst && ad < SIM.HUMOR.malAvst && valt === annan && utb?.k === 'sla' && utb.mal === annan],
       [`den som bär mat tömmer krukan (${a.s.stat?.fange_kruka_tomd ?? 0} gånger; ${a.s.stat?.['bar mat till fangen'] ?? 0} måltider) och ställer tillbaka den (${k ? (k.hos === undefined ? 'i fängelset' : 'bärs') : 'borta'})`, (a.s.stat?.fange_kruka_tomd ?? 0) >= 1 && !!k && k.hos === undefined && k.x !== undefined],
       [`utan kruka går fången på golvet (${b.s.stat?.fange_golv ?? 0} gånger) och rummet blir smutsigt (${b.s.stat?.toafläckar ?? 0} fläckar)`, (b.s.stat?.fange_golv ?? 0) >= 1 && (b.s.stat?.toafläckar ?? 0) >= 1],
       [`utan kruka vill byn ha en lerkruka till (${mal1} med, ${mal0} utan)`, mal0 === mal1 + 1],

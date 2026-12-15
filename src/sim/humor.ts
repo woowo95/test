@@ -12,9 +12,11 @@ import { isLight } from './tid';
 import { Ting, tingOf } from './agande';
 import { Act } from './handlingar';
 import { SAKER } from './saker';
-import { DAY, HOUR, MIN, Person, State, Task } from './typer';
+import { DAY, H, HOUR, MIN, Person, State, Task, W } from './typer';
 import { Station, isKlar, rivStation, stationDef, stationerOf, vidStation } from './stationer';
 import { roomAt } from './byggnad';
+import { groundOf } from './mark';
+import { nasbara } from './vag';
 import { formogenheter } from './varde';
 import { balans } from './balans';
 import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
@@ -50,7 +52,8 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // `utbrottChans(s, p)` är risken per timme: mindre med en förälder nära (`foraldNara`, `foraldRisk`) och en stund efter
 // lek (`p.lekt`, satt medan barnet leker; `lekTim`, `lekRisk`). Slumpen i följden `humor`. Hämnden (steg 3.7.17):
 // `utbMal(s, p, true)` tar helst den inom `malAvst` som p är arg på (relationen högst `HUMOR.argOp`), till exempel
-// tjuven, annars den närmaste. Scenarierna `utbrott`, `vald`, `barnutbrott` och `ran`
+// tjuven, annars den närmaste. Utbrottet går bara ut över den p kan gå fram till (`kanGaFram`, steg 16.3.179): inte genom
+// fängelsets vägg, och dit vägsökningen når. Scenarierna `utbrott`, `vald`, `barnutbrott`, `ran` och `fangkruka`
 
 // ---------- balanstal (regel 8) ----------
 export const HUMOR = balans('humor', {
@@ -143,16 +146,24 @@ const UTB: Record<Utbrott, UtbDef> = UTBROTT;
 const UTB_LISTA = Object.keys(UTBROTT) as Utbrott[], VUXNAS = UTB_LISTA.filter(k => !UTB[k].barn), BARNENS = UTB_LISTA.filter(k => UTB[k].barn);
 export const UTBROTT_ACTS = [...new Set(UTB_LISTA.filter(k => k !== 'flytta').map(k => UTB[k].act))] as Act[];
 
-// den närmaste p kan vara elak mot (eller slå), och en sak p kan slå sönder (sin egen helst, annars byns; ingen som någon har i
-// handen, på sig eller i en börda)
+// den p kan gå fram till (steg 16.3.179): genom fängelsets vägg når ingen (Person.fange: båda i samma fängelse eller ingen av
+// dem), och i övrigt dit vägsökningen når (nasbara i vag.ts, räknad en gång och bara om den behövs)
+export function kanGaFram(s: State, p: Person) {
+  let nas: Uint8Array | undefined;
+  const ruta = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v)));
+  return (q: Person) => p.fange?.hus === q.fange?.hus && (nas ??= nasbara(groundOf(s), p.x, p.y))[ruta(q.y, H) * W + ruta(q.x, W)]! > 0;
+}
+// den närmaste p kan vara elak mot (eller slå) och gå fram till, och en sak p kan slå sönder (sin egen helst, annars byns; ingen
+// som någon har i handen, på sig eller i en börda)
 // arg: helst den nära som p är arg på (tjuven efter en upptäckt stöld, steg 3.7.17)
-export function utbMal(s: State, p: Person, arg = false) {
+export function utbMal(s: State, p: Person, arg = false, nar = kanGaFram(s, p)) {
   let b: Person | undefined, bd = HUMOR.malAvst, a: Person | undefined, ao = HUMOR.argOp;
   for (const q of living(s)) {
     if (q === p || ageOf(q, s.now) < ALDER.smabarn) continue;
     const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d >= HUMOR.malAvst || !nar(q)) continue;
     if (d < bd) { bd = d; b = q; }
-    const op = arg && d < HUMOR.malAvst ? s.rels[relKey(p.id, q.id)]?.op : undefined;
+    const op = arg ? s.rels[relKey(p.id, q.id)]?.op : undefined;
     if (op !== undefined && op <= ao) { ao = op; a = q; }
   }
   return a ?? b;
@@ -178,16 +189,16 @@ export function utbStation(s: State, p: Person): Station | undefined {
 // den det går ut över: den närmaste (den som slår tar ibland sitt eget barn, steg 3.2.3), partnern eller bästa vännen, eller
 // ärkefienden om hen är nära
 function malFor(s: State, p: Person, k: Utbrott, m: Mal) {
-  const nar = (q: Person) => Math.hypot(q.x - p.x, q.y - p.y) < HUMOR.malAvst;
-  if (m === 'nara') return living(s).find(q => q.id === p.partner) ?? living(s).find(q => q.id === p.bast);
+  const fram = kanGaFram(s, p), nar = (q: Person) => Math.hypot(q.x - p.x, q.y - p.y) < HUMOR.malAvst && fram(q);
+  if (m === 'nara') return living(s).find(q => q.id === p.partner && fram(q)) ?? living(s).find(q => q.id === p.bast && fram(q));
   if (m === 'arke') return living(s).find(q => q.id === p.arke && nar(q));
-  if (m === 'skvaller') { const l = utbMal(s, p); return l && skitsnackOm(s, p, l) ? l : undefined; }
+  if (m === 'skvaller') { const l = utbMal(s, p, false, fram); return l && skitsnackOm(s, p, l) ? l : undefined; }
   if (m === 'syskon') return living(s).find(q => q !== p && ((q.mother !== undefined && q.mother === p.mother) || (q.father !== undefined && q.father === p.father)) && ageOf(q, s.now) >= ALDER.smabarn && nar(q));
   if (k === 'sla' && rnd(s, 'humor', p) < HUMOR.barnSla) {
     const barn = living(s).filter(c => isParent(p, c) && ageOf(c, s.now) >= ALDER.smabarn && ageOf(c, s.now) < ALDER.vuxen && nar(c));
     if (barn.length) return barn[Math.floor(rnd(s, 'humor', p) * barn.length)];
   }
-  return utbMal(s, p, true);
+  return utbMal(s, p, true, fram);
 }
 // blodtörsten (steg 3.7.6): aggressionen, låg empati och dåligt humör, 0–1
 export const blodtorst = (s: State, p: Person) => clamp(HUMOR.torstAgg * franMitt(p, 'aggression', s.now) - HUMOR.torstEmp * franMitt(p, 'empati', s.now) + HUMOR.torstHumor * (0.5 - moodOf(p, s.now)) * 2, 0, 1);
