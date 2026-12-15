@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172 och 16.3.173).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173 och 16.3.174).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -2761,7 +2761,7 @@ SCENARIER.vadby = {
 };
 
 SCENARIER.forbattravantar = {
-  text: 'Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren planeras torkhuset först och ingen klining',
+  text: 'Steg 16.3.53: ett behov som inte går att bygga nu hindrar inte förbättringarna. En by med ett torkhus som saknar plats (spärren satt i byggSok, som när valj inte hittat en plats) och ett rum där folk sover, som kan Lerklining och har lera, planerar klining inom ett dygn (ett år i spelet); utan spärren vägs torkhuset mot kliningen med samma poäng (steg 16.3.174), och det som är värt mest planeras',
   kor: () => {
     const s = SIM.createState(6, START);
     s.stationer = (s.stationer ?? []).filter(q => q.k !== 'vagn'); // grundarnas vagn står inte där torkhuset prövas
@@ -2787,12 +2787,15 @@ SCENARIER.forbattravantar = {
     // utan spärren för torkhuset: i samma planering tas torkhuset först
     sparr(utan, 'torkhus');
     const foreU = utan.stat?.klinaPlan ?? 0;
+    // byns behov och förbättringarna vägs med samma poäng (steg 16.3.174): behovets vikt gånger värdet per kostnad
+    const okU = SIM.byggbart(utan).okAt, tbU = SIM.byggbehov(utan).find(b => b.fn === 'torkhus' && b.a.ag === undefined), tv = tbU && SIM.valjPoang(utan, tbU, okU);
+    const pTork = tbU && tv ? tbU.sc * tv.sc : 0, pForb = SIM.valjPoang(utan, { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 1 }, okU)?.sc ?? 0;
     SIM.planBuild(utan);
     const torkU = housesOf(utan).some(q => q.fn === 'torkhus'), klinU = (utan.stat?.klinaPlan ?? 0) > foreU;
     return [
       [`byn vill ha ett torkhus (${tork ? 'ja' : 'nej'}) och folk sover i ett färdigt rum (${sover ? 'ja' : 'nej'})`, tork && sover],
       [`med spärren på torkhuset planeras klining inom ett dygn (${klinar ? `efter ${h} timmar` : 'nej'}), och inget torkhus (${torkMed ? 'ja' : 'nej'})`, klinar && !torkMed],
-      [`utan spärren planeras torkhuset först (${torkU ? 'ja' : 'nej'}) och ingen klining (${klinU ? 'ja' : 'nej'})`, torkU && !klinU],
+      [`utan spärren vägs torkhuset (poäng ${pTork.toFixed(3)}) mot kliningen (${pForb.toFixed(3)}), och det som är värt mest planeras: torkhuset ${torkU ? 'ja' : 'nej'}, klining ${klinU ? 'ja' : 'nej'}`, pTork > 0 && pForb > 0 && (pTork > pForb ? torkU && !klinU : klinU && !torkU)],
     ];
   },
 };
@@ -5079,6 +5082,50 @@ SCENARIER.trofaste = {
       [`balansens tredje mål: flera trosriktningar i 1 av 3 byar (${rader[3]})`, rader[3].includes('1 av 3 byar')],
       [`en körning kortare än 35 dygn mäter inte det första målet (${kort[1]})`, kort[1].includes('ej mätt')],
       ['mätaren ändrar inte byn', orord],
+    ];
+  },
+};
+
+SCENARIER.forbattravag = {
+  text: 'Steg 16.3.174: förbättringen vägs mot behovet. En by som kan stockvägen och har virke i ett förrådshus, med en mycket trampad stig (mycket nytta i vägnyttans minne på stråket) och ett litet behov (en samlingssal när byn har en scen): byggplanen planerar vägen före behovet, för vägen är värd mer per kostnad. Samma by med ett akut behov (folk utan sovplats, en fara) planerar behovet först (en ny eller större sovsal) och ingen väg, och utan behov planerar den vägen',
+  kor: () => {
+    const s = SIM.createState(3, START); klockan(s); byggare(s);
+    for (const p of living(s)) Object.assign((p.tek ??= {}), { stockvag: 1 });
+    SIM.planBuild(s); byggKlart(s);
+    SIM.planeraHus(s, 'forrad', { v: 1, plats: 16 }); byggKlart(s); SIM.stepByggplan(s); // ett förrådshus, så att virket ligger under tak och förrådet inte är ett behov
+    SIM.setAmount(s, 'virke', 16);
+    const st = SIM.straken(s);
+    s.vagnytta = {};
+    for (let i = 0; i < SIM.W * SIM.H; i++) if (st.ruta[i] > 0 && !SIM.gridOf(s).at.has(i)) s.vagnytta[i] = [1e6, s.now];
+    // ett behov har funnits länge nog (PLAN.behovTim) innan det byggs för
+    const mogna = (q: SIM.State) => { SIM.stepBehov(q); q.now += (SIM.PLAN.behovTim + 1) * HOUR; SIM.stepBehov(q); q.byggSok = undefined; };
+    const vagar = (q: SIM.State) => bitsOf(q).filter(b => b.forb && SIM.MATERIAL[b.m]?.vag).length;
+    // A: ett litet behov, samlingssalen
+    const a = SIM.cloneState(s);
+    const scen = medBank(a, 'scen'); scen.kvar = 0;
+    mogna(a);
+    const bynA = SIM.byggbehov(a).filter(q => q.a.ag === undefined && q.a.tro === undefined), salA = bynA.find(b => b.fn === 'samling'), husA = housesOf(a).length, vagA0 = vagar(a);
+    SIM.planBuild(a);
+    const vagA = vagar(a) - vagA0, nyttA = housesOf(a).slice(husA).map(h => h.fn);
+    // B: ett akut behov, fem utan sovplats
+    const b = SIM.cloneState(s);
+    for (let k = 0; k < 5; k++) nyInvanare(b, k % 2 ? 'k' : 'm', 25);
+    mogna(b);
+    const sovB = SIM.byggbehov(b).find(q => q.fn === 'sovsal'), husB = housesOf(b).length, vagB0 = vagar(b), utB0 = housesOf(b).filter(h => h.ut).length;
+    SIM.planBuild(b);
+    // en ny sovsal eller en sovsal som byggs ut
+    const vagB = vagar(b) - vagB0, nyttB = [...housesOf(b).slice(husB).map(h => h.fn), ...housesOf(b).filter(h => h.ut).slice(utB0).map(h => `${h.fn} byggs ut`)];
+    // samma by utan behov planerar vägen (förbättringen finns att välja)
+    const c = SIM.cloneState(s); mogna(c);
+    const utanBehov = SIM.byggbehov(c).filter(q => q.a.ag === undefined && q.a.tro === undefined).map(q => q.fn), vagC0 = vagar(c);
+    SIM.planBuild(c);
+    const vagC = vagar(c) - vagC0;
+    return [
+      [`byn utan behov för byn (${utanBehov.join(', ') || 'inga'}) planerar en väg (${vagC} rutor)`, !utanBehov.length && vagC > 0],
+      [`by A har ett litet behov, en samlingssal (poäng ${salA?.sc.toFixed(2) ?? 'inget behov'}), och inget annat behov för byn (${bynA.map(q => q.fn).join(', ')})`, !!salA && salA.sc < 1 && bynA.length === 1],
+      [`by A planerar vägen före behovet (${vagA} rutor väg, nya hus: ${nyttA.join(', ') || 'inga'})`, vagA > 0 && !nyttA.includes('samling')],
+      [`by B har ett akut behov, folk utan sovplats (poäng ${sovB?.sc.toFixed(2) ?? 'inget behov'})`, !!sovB && sovB.sc >= SIM.HUS.faraBonus],
+      [`by B planerar behovet först (nya hus: ${nyttB.join(', ') || 'inga'}) och ingen väg (${vagB} rutor)`, nyttB.some(f => (f ?? '').startsWith('sovsal')) && vagB === 0],
     ];
   },
 };

@@ -1387,13 +1387,25 @@ export function planBuild(s: State) {
   const behov = byggbehov(s).filter(b => moget(s, b));
   // går det att bygga på rutan? Räknas först när sökningen frågar, och sparas under planeringen (steg 6.2.21). Elden flyttas bara om den kan tändas igen
   const { okAt, okMinne } = byggbart(s);
-  // det mest akuta behovet för byn och för varje familj (steg 7.2.17), det första som går att göra något åt; är inget akut för byn, en förbättring
+  // det mest akuta behovet för varje familj (steg 7.2.17), det första som går att göra något åt. Byns behov och förbättringarna
+  // vägs mot varandra med samma poäng (steg 16.3.174, Byn stannar aldrig): när byns första behov kommer i ordningen, eller efter
+  // familjernas om byn inget behov har, görs det av dem som är värt mest
   planSkadat(s, okAt, byggare); // ett skadat hus som är värt mer på en ny plats (steg 9.4.6)
   const klara = new Set<number>();
+  const bynsTur = () => {
+    if (klara.has(-1) || upptagen(s, -1)) return;
+    klara.add(-1);
+    const v = bynsVal(s, behov, okAt, sok);
+    if (!v) return;
+    delete sok[`${v.u.fn}:-1`];
+    utfor(s, v.f, v.u, byggare, ppl);
+    okMinne.fill(-1);
+  };
   for (const u of behov) {
     const ag = u.a.tro !== undefined ? TRO_AG - u.a.tro : u.a.ag ?? -1;
+    if (ag === -1) { bynsTur(); continue; }
     const nyckel = `${u.fn}:${ag}`;
-    if (klara.has(ag) || upptagen(s, ag) || s.husAffar?.ag === ag || u.fn === 'forrad' && hyllaPaVag(s) || s.now < (sok[nyckel] ?? 0)) continue; // den som väntar på att köpa ett hus bygger inget under tiden
+    if (klara.has(ag) || upptagen(s, ag) || s.husAffar?.ag === ag || s.now < (sok[nyckel] ?? 0)) continue; // den som väntar på att köpa ett hus bygger inget under tiden
     const bast = valj(s, u, okAt);
     if (!bast) { sok[nyckel] = s.now + BYGG.omforsok * HOUR; continue; } // ingen plats för just det här behovet nu: det försöker igen om ett tag (steg 15.1.47)
     delete sok[nyckel];
@@ -1401,15 +1413,33 @@ export function planBuild(s: State) {
     utfor(s, bast, u, byggare, ppl);
     okMinne.fill(-1);
   }
-  // ett behov för byn som väntar på en plats (spärren i byggSok) hindrar inte förbättringarna (steg 16.3.53, Byn stannar aldrig)
-  if (!byggbehov(s).some(b => b.a.ag === undefined && b.a.tro === undefined && s.now >= (sok[`${b.fn}:-1`] ?? 0)) && !upptagen(s, -1) && !bitsOf(s).some(b => b.forb) && !klara.has(-1) && s.now >= (sok['forbattra:-1'] ?? 0)) {
-    if (planForbattra(s, okAt, byggare, ppl)) delete sok['forbattra:-1']; else sok['forbattra:-1'] = s.now + BYGG.omforsok * HOUR;
-  }
+  bynsTur(); // byn har inget behov: en förbättring
   for (const k in sok) if (sok[k]! <= s.now) delete sok[k]; // spärrar som gått ut
+}
+// en förbättring väger som ett behov med vikten 1 som är helt akut (steg 16.3.174): förslagens värde (0 till 1) säger hur mycket
+// den är värd, som för behoven, och ett behov väger sin poäng i byggbehov (vikten gånger hur akut det är, och en fara HUS.faraBonus till)
+const forbattring = (): ByggBehov => ({ fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 1 });
+// byns val (steg 16.3.174, Byn stannar aldrig): byns mogna behov och förbättringarna jämförs med samma poäng, värde per kostnad
+// (valj) gånger behovets vikt, och det som är värt mest görs. Ett behov eller en förbättring som inget förslag har (ingen plats)
+// försöker igen om ett tag (spärren i byggSok) och hindrar inget. Medan en förbättring byggs (bitarna märkta forb) föreslås ingen
+// ny, men byns behov vägs som förut
+function bynsVal(s: State, behov: ByggBehov[], okAt: (i: number) => boolean, sok: Record<string, number>) {
+  let bast: { f: Forslag; u: ByggBehov; sc: number } | undefined;
+  const prova = (u: ByggBehov) => {
+    const nyckel = `${u.fn}:-1`;
+    if (s.now < (sok[nyckel] ?? 0)) return;
+    const v = valjPoang(s, u, okAt);
+    if (!v) { sok[nyckel] = s.now + BYGG.omforsok * HOUR; return; }
+    const sc = u.sc * v.sc;
+    if (!bast || sc > bast.sc) bast = { f: v.f, u, sc };
+  };
+  for (const u of behov) if (u.a.ag === undefined && u.a.tro === undefined && !(u.fn === 'forrad' && hyllaPaVag(s)) && s.husAffar?.ag !== -1) prova(u);
+  if (!bitsOf(s).some(b => b.forb)) prova(forbattring());
+  return bast;
 }
 // en förbättring (steg 7.2.10): förslaget med mest värde per kostnad bland förbättringarna görs. Svarar åtgärden, eller undefined
 export function planForbattra(s: State, okAt = byggbart(s).okAt, byggare = living(s).filter(p => canBuildWalls(p, s)), ppl = living(s)) {
-  const u: ByggBehov = { fn: 'forbattra', a: { v: 1, plats: 0 }, sc: 0 }, f = valj(s, u, okAt);
+  const u = forbattring(), f = valj(s, u, okAt);
   if (f) utfor(s, f, u, byggare, ppl);
   return f?.at;
 }
@@ -1429,6 +1459,10 @@ export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boole
 export const godkandaForslag = (s: State, at: Atgard, u: ByggBehov, okAt = byggbart(s).okAt) => ATGARDER[at].foresla(s, u, okAt).filter(f => ritningOk(s, f, okAt));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
+  return valjPoang(s, u, okAt, utan)?.f;
+}
+// ... och dess poäng (värdet per kostnad), som byns val väger med behovets vikt (steg 16.3.174)
+export function valjPoang(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
   let bast: Forslag | undefined, bs = -Infinity;
   for (const k of Object.keys(ATGARDER)) {
     if (utan.includes(k)) continue;
@@ -1442,7 +1476,7 @@ function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string
       if (sc > bs) { bs = sc; bast = f; }
     }
   }
-  return bast;
+  return bast && { f: bast, sc: bs };
 }
 // ritningen till ett hus med yttermåtten w×h vid (x, y): väggar av vagg längs kanten, dörren och golv av golv innanför
 function husRitning(x0: number, y0: number, w: number, h: number, dorr: { x: number; y: number }, vagg: string, golv: string): Andring[] {

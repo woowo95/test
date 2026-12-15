@@ -2340,6 +2340,7 @@ SCENARIER.byggplan2 = {
     // ett bättre golv
     const j = bitsOf(s).find(b => b.hus === h.id && b.k === 'golv' && !SIM.vidElden(s, b.x, b.y))!;
     s.stubbar = []; j.m = 'jord'; SIM.touch(s);
+    s.byggSok = undefined; // golvet ändrades efter den första planeringen, där förbättringarna inte hade något att föreslå och fick vänta (steg 16.3.174)
     SIM.planBuild(s);
     for (let k = 0; k < 3 && j.m !== 'tra'; k++) { byggKlart(s); SIM.planBuild(s); } // veden kan göra förrådshuset mer akut först (steg 10.2.67)
     const golvForb = j.m === 'tra' && j.forb === 1 && !SIM.buildJob(s, living(s)[0])?.bit.forb && SIM.buildJob(s, living(s)[0], true)?.bit === j;
