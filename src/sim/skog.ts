@@ -5,16 +5,16 @@ import { bynsMitt, utanforByn } from './omrade';
 import { freeTools } from './agande';
 import { budTillfalle, count, forstaGang, gjort, living, log } from './folk';
 import { wearUsed } from './redskap';
-import { amountOf } from './lager';
+import { allows, amountOf, lagerFullt, overflow, type Zone } from './lager';
 import { groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, Person, State, Stock, Task, W, inMap } from './typer';
-import { housesOf, husRutor, iHusRek, type Rek } from './byggnad';
+import { bitAt, housesOf, iHusRek, type Rek } from './byggnad';
 import { SNABBARE } from './handlingar';
 import { balans } from './balans';
-import { faltOf, faltRuta } from './odling';
+import { faltBrist, faltOf, faltRuta } from './odling';
 import { stubbeOn, stubbRutor } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
 import { heligRuta } from './kultlatt';
@@ -228,29 +228,41 @@ export function skaGravas(s: State) {
   const lager = (x: number, y: number) => (s.lagren ?? []).some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
   return s.stubbar.filter(k => { const i = k.y * W + k.x; return !!g.built?.[i] || falt.has(i) || lager(k.x, k.y); });
 }
-// bristen i projektet stubbe (steg 12.1.174): hur stor del av en plats där något ska stå (en lagerplats, ett fält, ett hus eller en
-// station) som har stubbar kvar, den plats där mest är kvar. Det andra som byggs (vägarna) räknas som en egen plats
-export function stubbBrist(s: State) {
+// det stubben står i vägen för, och bristen den ärver av det (steg 16.3.171), som projekten ärver värde och brist av materialet:
+// på en ruta där något ska byggas och biten inte är klar (ett hus, en väg) är det bygget, som väger 1 som det byggena saknar i
+// projektSaknar (projekt.ts); på ett fält som röjs är det fältets brist (faltBrist); i en lagerplats det som ligger utanför och
+// inte får plats någon annanstans men får ligga här (lagerFullt). En stubbe som inte står i vägen för något har ingen brist
+export function stubbHinder(s: State): { k: { x: number; y: number }; b: number }[] {
   const kvar = skaGravas(s);
-  if (!kvar.length) return 0;
-  const sk = new Set(kvar.map(k => k.y * W + k.x)), sett = new Set<number>(), pl: number[][] = [];
-  const ram = (x0: number, y0: number, w: number, h: number) => { const r: number[] = []; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (inMap(x, y)) { r.push(y * W + x); sett.add(y * W + x); } return r; };
-  for (const z of s.lagren ?? []) pl.push(ram(z.x, z.y, z.w, z.h));
-  for (const f of faltOf(s)) { const r: number[] = []; for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') { r.push(faltRuta(f, k)); sett.add(faltRuta(f, k)); } if (r.length) pl.push(r); }
-  for (const h of housesOf(s)) { const r = husRutor(h); for (const i of r) sett.add(i); pl.push(r); } // husets rektanglar, inte den yttre (steg 16.3.32)
-  for (const t of s.stationer ?? []) { const { w, h } = storlekAv(t); pl.push(ram(t.x, t.y, w, h)); }
-  const g = groundOf(s), annat: number[] = [];
-  if (g.built) for (let i = 0; i < g.built.length; i++) if (g.built[i] && !sett.has(i)) annat.push(i);
-  pl.push(annat);
+  if (!kvar.length) return [];
+  const g = groundOf(s), falt = new Set<number>(), lagerB = new Map<Zone, number>();
+  for (const f of faltOf(s)) for (let k = 0; k < f.n; k++) if (rutorAv(f)[k].st === 'roja') falt.add(faltRuta(f, k));
+  let fb: number | undefined, over: { k: string }[] | undefined;
+  const lagret = (z: Zone) => {
+    let b = lagerB.get(z);
+    if (b === undefined) { over ??= overflow(s); b = over.some(a => allows(z, a.k) && lagerFullt(s, a.k)) ? 1 : 0; lagerB.set(z, b); }
+    return b;
+  };
+  return kvar.map(k => {
+    const i = k.y * W + k.x, bit = g.built?.[i] ? bitAt(s, k.x, k.y) : undefined;
+    let b = g.built?.[i] && !(bit && bit.b >= 1) ? 1 : 0;
+    if (b < 1 && falt.has(i)) b = Math.max(b, fb ??= faltBrist(s));
+    if (b < 1) for (const z of s.lagren ?? []) if (k.x >= z.x && k.x < z.x + z.w && k.y >= z.y && k.y < z.y + z.h) b = Math.max(b, lagret(z));
+    return { k, b };
+  });
+}
+// bristen i projektet stubbe (steg 16.3.171): den största bristen en stubbe ärver av det den står i vägen för (stubbHinder), så att
+// en enda stubbe under en golvruta i ett hus väger som det som fattas för att huset ska bli klart
+export function stubbBrist(s: State) {
   let b = 0;
-  for (const r of pl) if (r.length) b = Math.max(b, r.filter(i => sk.has(i)).length / r.length);
+  for (const h of stubbHinder(s)) b = Math.max(b, h.b);
   return b;
 }
-// den närmaste stubbe att gräva bort som ingen annan gräver
+// den stubbe att gräva bort som ingen annan gräver: av dem som står i vägen för något, den med kortast väg per brist
 export function stubbeSpot(s: State, p: Person) {
   const tagen = new Set(living(s).filter(q => q !== p && q.task?.act === 'stubbe').map(q => q.task!.ref));
   let best: { x: number; y: number } | undefined, bd = Infinity;
-  for (const k of skaGravas(s)) { const i = k.y * W + k.x; if (tagen.has(i)) continue; const d = utanforByn(s, k.x, k.y); if (d < bd) { bd = d; best = k; } }
+  for (const { k, b } of stubbHinder(s)) { const i = k.y * W + k.x; if (b <= 0 || tagen.has(i)) continue; const d = utanforByn(s, k.x, k.y) / b; if (d < bd) { bd = d; best = k; } }
   return best;
 }
 // uppgiften: gräva bort stubben, fortare med benspaden

@@ -405,7 +405,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
   // stubbarna där något ska stå grävs bort först (steg 6.5.7, skog.ts)
   stubbe: {
     namn: 'Gräva bort stubbar', vikt: PROJEKT_TAL.stubbe, skal: 'Stubbar står där något ska byggas',
-    brist: s => stubbBrist(s), // hur stor del som är kvar att gräva bort (steg 12.1.174)
+    brist: s => stubbBrist(s), // bristen av det stubbarna står i vägen för: ett bygge, ett fält eller en lagerplats (steg 16.3.171)
     kostnad: () => SKOG.stubbeMin / 60 * ARBETE,
     kan: (s, p) => !!stubbeSpot(s, p),
     uppgift: (s, p) => stubbeUppgift(s, p),

@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159 och 16.3.168).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168 och 16.3.171).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -2590,7 +2590,7 @@ SCENARIER.omkringgolv = {
 };
 
 SCENARIER.lhuskrona = {
-  text: 'Steg 16.3.32: trädkronorna och stubbarna räknas över husets rektanglar. Ett L-hus byggs där bara ett L-format område går att bygga på. Ett vuxet träd under L:ets tomma hörn, långt från båda rektanglarna, vars krona bara når in i det tomma hörnet, står kvar när huset är klart (kronaOver, husKlart). Ett träd i det tomma hörnet vars krona når in över en av rektanglarna fälls först: huset blir inte klart förrän det är borta. En stubbe i huset räknas mot husets rutor, inte mot den yttre rektangeln (stubbBrist)',
+  text: 'Steg 16.3.32: trädkronorna och stubbarna räknas över husets rektanglar. Ett L-hus byggs där bara ett L-format område går att bygga på. Ett vuxet träd under L:ets tomma hörn, långt från båda rektanglarna, vars krona bara når in i det tomma hörnet, står kvar när huset är klart (kronaOver, husKlart). Ett träd i det tomma hörnet vars krona når in över en av rektanglarna fälls först: huset blir inte klart förrän det är borta. En stubbe på en ruta i huset som inte är byggd står i vägen för huset och ärver husets brist; en stubbe i L:ets tomma hörn, inom den yttre rektangeln men utanför husets rutor, står inte i vägen för huset (stubbBrist, steg 16.3.171)',
   kor: () => {
     // under det tomma hörnet: raden under den yttre rektangeln, i en kolumn där ingen rektangel når ner, minst två rutor från båda
     // rektanglarna (utanför ramen runt dem)
@@ -2641,17 +2641,22 @@ SCENARIER.lhuskrona = {
     g.trees[nara] = 0; // trädet över huset fälls
     SIM.husKlart(s, h, p);
     const klar = h.klar !== undefined, star = g.trees[langt] >= 1, rojs = SIM.skaRojas(s).includes(langt);
-    // en stubbe på en av husets rutor: bristen räknas mot husets rutor
-    const ruta = SIM.husRutor(h)[0];
+    // en stubbe på en av husets rutor där biten inte är byggd: den står i vägen för huset (steg 16.3.171)
+    const ruta = SIM.husRutor(h)[0], rb = SIM.bitAt(s, ruta % SIM.W, Math.floor(ruta / SIM.W))!;
+    rb.b = 0; SIM.touch(s); SIM.gridOf(s);
     s.stubbar = [{ x: ruta % SIM.W, y: Math.floor(ruta / SIM.W), t: s.now, v: 1 }];
-    const brist = SIM.stubbBrist(s), vantat = 1 / SIM.husRutor(h).length, yttre = 1 / (h.w * h.h);
+    const brist = SIM.stubbBrist(s);
+    // en stubbe i det tomma hörnet, inom den yttre rektangeln men utanför husets rutor
+    s.stubbar = [{ x: nara % SIM.W, y: Math.floor(nara / SIM.W), t: s.now, v: 1 }];
+    const hornBrist = SIM.stubbBrist(s), iYttre = nara % SIM.W >= h.x && nara % SIM.W < h.x + h.w && Math.floor(nara / SIM.W) >= h.y && Math.floor(nara / SIM.W) < y1;
     const xy = (i: number) => `${i % SIM.W},${Math.floor(i / SIM.W)}`;
     return [
       [`ett L-hus (${JSON.stringify(h.rek)})`, arL(h.rek)],
       [`trädet under det tomma hörnet (${xy(langt)}) når inte över huset, trädet i hörnet under en rektangel (${xy(nara)}) gör det (${krona.map(xy).join(' ') || 'inga'})`, !krona.includes(langt) && krona.includes(nara)],
       [`huset blir inte klart medan trädet över det står (${klarMedNara ? 'klart' : 'inte klart'})`, !klarMedNara],
       [`huset blir klart när det är fällt, och trädet under det tomma hörnet står kvar och ska inte röjas (${klar ? 'klart' : 'inte klart'}, ${star ? 'står' : 'borta'}, ${rojs ? 'röjs' : 'röjs inte'})`, klar && star && !rojs],
-      [`en stubbe i huset räknas mot husets ${SIM.husRutor(h).length} rutor, inte den yttre rektangelns ${h.w * h.h} (${brist.toFixed(4)}, väntat ${vantat.toFixed(4)})`, Math.abs(brist - vantat) < 1e-9 && Math.abs(brist - yttre) > 1e-9],
+      [`en stubbe på en obyggd ruta i huset ärver husets brist (${brist.toFixed(4)}, väntat 1)`, brist === 1],
+      [`en stubbe i L:ets tomma hörn (${xy(nara)}, i den yttre rektangeln: ${iYttre ? 'ja' : 'nej'}) står inte i vägen för huset (${hornBrist.toFixed(4)})`, iYttre && hornBrist === 0],
     ];
   },
 };
@@ -4931,6 +4936,43 @@ SCENARIER.tekniktimmar = {
       [`varje sätt med tid pekar på handlingar som finns (${utanAct.join(', ') || 'alla finns'})`, utanAct.length === 0],
       [`i testbyarna var ${prov} tekniker med sättet tid öppna med materialet`, prov > 0],
       [`varje öppen teknik med sättet tid får timmar i de flesta testbyarna (${utan.map(u => `${u.id}: ${u.byar.join('; ')}`).join(' | ') || 'alla'})`, utan.length === 0],
+    ];
+  },
+};
+
+SCENARIER.stubbhus = {
+  text: 'Steg 16.3.171: stubben som stoppar ett hus. Projektet stubbe ärver bristen och värdet av det stubben står i vägen för, som projekten ärver av materialet (stubbHinder i skog.ts). Ett hus där allt är byggt utom en golvruta med en stubbe: stubben ärver husets brist (1, inte den del av huset den står på), den grävs bort och huset blir klart inom ett dygn (ett år i spelet). En stubbe i en lagerplats där inget ligger utanför och saknar plats står inte i vägen för något och har ingen brist',
+  kor: () => {
+    // en by som levt länge, där många projekt väger mot stubben
+    const s = utanFarder(SIM.cloneState(testBy(20))); klockan(s, 8);
+    let h = housesOf(s).find(q => !q.klar);
+    if (!h) { byggare(s); s.byggSok = undefined; SIM.planBuild(s); h = housesOf(s).find(q => !q.klar); }
+    if (!h) return [['ett hus är planerat', false]];
+    const bs = bitsOf(s).filter(b => b.hus === h.id), g0 = bs.find(b => b.k === 'golv');
+    if (!g0) return [['huset har en golvruta', false]];
+    const g = SIM.groundOf(s);
+    for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
+    for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
+    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === g0 ? 0 : 1; }
+    s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h, Math.floor(k.x), Math.floor(k.y)));
+    s.stubbar = [{ x: g0.x, y: g0.y, t: s.now, v: 1 }];
+    SIM.touch(s); SIM.gridOf(s); // rutnätet räknas om: g.built visar husets rutor
+    const brist = SIM.stubbBrist(s), andel = 1 / SIM.husRutor(h).length;
+    // samma stubbe i en lagerplats där inget saknar plats
+    const l = SIM.cloneState(s), z = (l.lagren ?? [])[0];
+    let lagerBrist = -1;
+    if (z) {
+      l.stubbar = [];
+      for (let y = z.y; y < z.y + z.h && !l.stubbar.length; y++) for (let x = z.x; x < z.x + z.w && !l.stubbar.length; x++) if (!(l.stackar ?? []).some(a => Math.floor(a.x) === x && Math.floor(a.y) === y) && !SIM.groundOf(l).built?.[y * SIM.W + x]) l.stubbar.push({ x, y, t: l.now, v: 1 });
+      lagerBrist = SIM.overflow(l).length ? -1 : SIM.stubbBrist(l);
+    }
+    const t = korTills(s, () => h.klar !== undefined, 24 * 3600);
+    const gravd = !SIM.stubbeOn(s, g0.x, g0.y);
+    return [
+      [`stubben på golvrutan ärver husets brist (${brist.toFixed(3)}), inte den del av huset den står på (${andel.toFixed(3)})`, brist === 1],
+      [`stubben grävs bort (${gravd ? 'ja' : 'nej'})`, gravd],
+      [`huset blir klart inom ett dygn (${h.klar !== undefined ? `efter ${(t / 3600).toFixed(1)} timmar` : 'inte klart'})`, h.klar !== undefined],
+      [`en stubbe i en lagerplats där inget saknar plats har ingen brist (${lagerBrist})`, lagerBrist === 0],
     ];
   },
 };
