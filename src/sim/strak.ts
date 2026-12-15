@@ -10,7 +10,8 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `straken(s)` (sparad per by med områdets nyckel och fälten) ger `ruta` (1 = stråk, 2 = rutan framför en dörr) och
 // `vagar`: från rutan utanför varje dörr (en öppning i ett hus) den kortaste vägen (bredden först, fyra grannar, inom
-// `STRAK.sok` rutor från området) till det närmaste av varje mål: elden (rutorna runt den), en lagerplats (dess första
+// `STRAK.sok` rutor från området) till det närmaste av varje mål: elden (rutorna runt eldens ruta, som är så bred som
+// stationen som står på elden, steg 16.3.178), en lagerplats (dess första
 // ruta), latrinen och vattnet. Det som redan står i vägen (träd, buskar) tas inte bort ännu. I testläget ritas stråken
 // som en tunn linje (ui/omradebild.ts, platshållare tills Björn valt `f6_strak` i bildstilen). `siteFor` räknar i byns
 // statistik `strakSamre` (den bästa platsen hindrades av ett stråk), `strakOm` (ett stråk drogs om runt huset) och
@@ -21,7 +22,7 @@ import { eldPlats, getMap } from './karta';
 import { flyttaLager, zonesOf } from './lager';
 import { faltAt } from './odling';
 import { omrade } from './omrade';
-import { stationAt } from './stationer';
+import { STATIONER, StationDef, stationAt } from './stationer';
 import { H, State, T, W, inMap } from './typer';
 import { count } from './folk';
 
@@ -59,13 +60,25 @@ function dorrar(s: State) {
   return [...new Set(ut)];
 }
 
+// eldens ruta (steg 16.3.178): eldplatsen plus halva bredden (och höjden) hos raden i STATIONER som står på elden (eld,
+// grillen med elden i mitten, siteEld i stationer.ts), också innan stationen finns, så att inget stråk slutar där den ska stå
+let eldHalv: { x: number; y: number } | undefined;
+function eldRuta() {
+  if (eldHalv) return eldHalv;
+  let x = 0, y = 0;
+  for (const d of Object.values(STATIONER as Record<string, StationDef>)) if (d.eld) { x = Math.max(x, Math.floor(d.w / 2)); y = Math.max(y, Math.floor(d.h / 2)); }
+  return eldHalv = { x, y };
+}
+
 // vilket mål är rutan i (-1 = inget), och kan man gå där? Målen nås men man går inte vidare genom dem
 interface Sok { mal: Int8Array; gang: Uint8Array; x0: number; y0: number; x1: number; y1: number }
 function sokData(s: State): Sok {
   const o = omrade(s), R = STRAK.sok, m = getMap(s.seed), g = gridOf(s), f = eldPlats(s);
   const x0 = Math.max(0, o.x0 - R), y0 = Math.max(0, o.y0 - R), x1 = Math.min(W - 1, o.x1 + R), y1 = Math.min(H - 1, o.y1 + R);
   const mal = new Int8Array(W * H).fill(-1), gang = new Uint8Array(W * H);
-  const zs = zonesOf(s);
+  const zs = zonesOf(s), e = eldRuta();
+  // avståndet (i rutor, åtta grannar) från eldens ruta: 0 = i den, 1 = intill den (målet)
+  const tillEld = (x: number, y: number) => Math.max(Math.max(0, Math.abs(x - f.x) - e.x), Math.max(0, Math.abs(y - f.y) - e.y));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * W + x, t = m.tiles[i];
     if (t === T.Vatten || t === T.Sten || g.at.has(i) && !MATERIAL[g.at.get(i)!.m].vag) continue; // på en väg går stråket som förut
@@ -73,11 +86,11 @@ function sokData(s: State): Sok {
     // genom det, och en lagerplats som ett stråk går igenom flyttas (lagerIStraket)
     const lag = zs.some(z => z.hus === undefined && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
     if (lag) mal[i] = MAL.indexOf('lager');
-    if (stationAt(s, x, y) || faltAt(s, x, y) || x === f.x && y === f.y) continue;
+    if (stationAt(s, x, y) || faltAt(s, x, y) || tillEld(x, y) === 0) continue;
     if (lag) { gang[i] = 1; continue; }
     if (s.torg && x >= s.torg.x && y >= s.torg.y && x < s.torg.x + s.torg.w && y < s.torg.y + s.torg.h) { mal[i] = MAL.indexOf('torg'); continue; }
     gang[i] = 1;
-    if (Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) === 1) mal[i] = MAL.indexOf('eld');
+    if (tillEld(x, y) === 1) mal[i] = MAL.indexOf('eld');
     else if ([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => inMap(x + dx, y + dy) && m.tiles[(y + dy) * W + x + dx] === T.Vatten)) mal[i] = MAL.indexOf('vatten');
   }
   return { mal, gang, x0, y0, x1, y1 };

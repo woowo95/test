@@ -1114,7 +1114,16 @@ SCENARIER.strak = {
       if (!vag || !p) return false; gc.trees[vag.rutor[1]] = 1; // ett träd i ett stråk
       const z = (c.lagren ?? [])[0]; if (z) { z.rojs = true; z.hus = undefined; gc.trees[z.y * W + z.x] = 1; } // och ett på en lagerplats som röjs
       const val = SIM.rojSpot(c, p); return !!val && !!SIM.straken(c).ruta[val.i]; })();
+    // steg 16.3.178: i en by utan grill slutar stråket till elden utanför rutorna där grillen ska stå (stationen som står på
+    // elden, med elden i mitten), och inget stråk går genom dem
+    const grillFri = (() => { const c = cloneState(s); c.stationer = (c.stationer ?? []).filter(q => !SIM.stationDef(q.k)?.eld); touch(c);
+      const f = SIM.eldPlats(c), rader = Object.values(SIM.STATIONER as Record<string, SIM.StationDef>).filter(d => d.eld);
+      const rutor = rader.flatMap(d => { const hx = Math.floor(d.w / 2), hy = Math.floor(d.h / 2), ut: number[] = []; for (let y = f.y - hy; y <= f.y + hy; y++) for (let x = f.x - hx; x <= f.x + hx; x++) ut.push(y * W + x); return ut; });
+      const st2 = SIM.straken(c), tillEld = st2.vagar.filter(q => q.mal === 'eld');
+      const slutI = tillEld.filter(q => rutor.includes(q.rutor[q.rutor.length - 1])).length, genom = rutor.filter(i => st2.ruta[i]).length;
+      return { n: tillEld.length, rutor: rutor.length, slutI, genom, grill: SIM.stationerOf(s).some(q => SIM.stationDef(q.k)?.eld) }; })();
     return [
+      [`i en by utan grill slutar stråket till elden utanför grillens ${grillFri.rutor} rutor (${grillFri.slutI} av ${grillFri.n} stråk slutar där, ${grillFri.genom} rutor är stråk; byn hade ${grillFri.grill ? 'en grill, som togs bort' : 'ingen grill'})`, grillFri.rutor >= 3 && grillFri.n > 0 && grillFri.slutI === 0 && grillFri.genom === 0],
       [`träden i stråken fälls: ${tradFore - tradIStrak} av ${tradFore} i stråken som fanns tre dygn före slutet (resten väntar på sin tur i röjningen)`, tradFore > 0 && tradIStrak < tradFore],
       ['röjningen tar ett träd i ett stråk före ett på en lagerplats', forst],
       [`efter 5 dygn (5 år i spelet) har husen dörrar med stråk (${hus.length} färdiga hus, ${dorrar.size} dörrar, som mest ${maxRutor} rutor stråk; ett hus som byggs har sin dörr och sitt stråk)`, dorrar.size > 0],
