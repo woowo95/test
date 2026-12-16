@@ -3396,7 +3396,9 @@ SCENARIER.rovarperson = {
     korTills(s, () => !!strid.st.slut, 900);
     const doda = s.stat?.rovarDoda ?? 0, kvar = SIM.rovarna(s, f).length;
     const gav = strid.st.kampar.filter(k => k.sida === 1 && k.lage === 'ger').length; // den som ger upp får gå och lämnar flocken (upp_rovareBort är barnen som såg det, steg 12.1.133)
-    const fallna = doda >= 1 && kvar + doda + gav === 4 && f.folk.length === kvar && s.people.filter(p => p.gast?.sort === 'rovare').length === kvar;
+    // de som flydde från striden (lage borta, strid.ts) och redan hunnit ut ur kartan är inte längre i folket (tåligheten, steg 16.3.168, gör att fler hinner fly)
+    const flydda = strid.st.kampar.filter(k => k.sida === 1 && k.lage === 'borta' && !s.people.some(p => p.id === k.pid)).length;
+    const fallna = doda >= 1 && kvar + doda + gav + flydda === 4 && f.folk.length === kvar && s.people.filter(p => p.gast?.sort === 'rovare').length === kvar;
     // flykten: de som når kanten är borta ur folket
     for (const r of SIM.rovarna(s, f)) r.gast!.flytt = true;
     for (let i = 0; i < 4000 && s.rovare === f && f.folk.length; i++) SIM.step(s, SIM.nastaSteg(s)); // (korta slag: upp till en halvtimme)
@@ -3406,7 +3408,7 @@ SCENARIER.rovarperson = {
       [`byns invånare räknar bara byborna (${living(s).length} av ${folk0})`, utanByn],
       ['flocken minns bara rövarnas id, och ingen bybo har samma id', unika],
       [`i striden räknas rövaren som en bybo (styrka ${kampar[0]?.st.styrka.toFixed(1)}, skicklighet ${kampar[0]?.st.skicklighet})`, somBybo],
-      [`den som faller tas ur folket (${doda} döda, ${gav} gav upp och gick, ${kvar} kvar)`, fallna],
+      [`den som faller tas ur folket (${doda} döda, ${gav} gav upp och gick, ${flydda} flydde ut ur kartan, ${kvar} kvar)`, fallna],
       ['de som flyr ut ur kartan är borta ur folket', borta],
     ];
   },
