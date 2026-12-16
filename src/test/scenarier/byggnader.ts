@@ -2434,7 +2434,9 @@ SCENARIER.brygga = {
     for (let i = 0; i < 3 && SIM.BYGGNADER.forrad.akut(s).v > 0; i++) { s.byggSok = undefined; SIM.planBuild(s); byggKlart(s); }
     // virket som inte fick plats i den lilla lagerplatsen låg utanför och räknas inte: det läggs i förrådshuset nu när det finns
     SIM.stacksOf(s).filter(q => q.k === 'virke' && !isStored(s, q.x, q.y)).forEach(q => { q.n = 0; }); SIM.touch(s); put(s, 'virke', SIM.PLAN.vagVirke - amountOf(s, 'virke'));
-    s.byggBehov = undefined; SIM.planBuild(s);
+    s.byggBehov = undefined;
+    s.byggSok = undefined; // virket kom efter de första planeringarna, där förbättringarna saknade virke och fick vänta (steg 16.3.174)
+    SIM.planBuild(s);
     const vag = bitsOf(s).filter(b => b.m === 'stockvag'), bryggaBit = bitsOf(s).filter(b => b.m === 'brygga');
     const valdes = vag.length + bryggaBit.length > 0;
     const forb = [...vag, ...bryggaBit].every(b => b.forb === 1 && b.hus === undefined);
