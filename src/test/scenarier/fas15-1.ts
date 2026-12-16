@@ -31,7 +31,8 @@ function litetHus(b: SIM.State, h: SIM.Hus) {
   const n = SIM.gridOf(b).rooms.filter(r => r.hus === h.id).reduce((a, r) => a + r.tiles.length, 0);
   if (!h.klar || h.fn === 'naringshus' || h.tro !== undefined || n < 4 || SIM.foretagPlats(STORA) - n <= SIM.foretagPlats(['affar'])) return false;
   const a = { v: 1, plats: SIM.foretagPlats(STORA) - n, hus: h.id };
-  return SIM.BYGGATGARDER.byggaUt.foresla(b, { fn: 'naringshus', a, sc: 0 } as Parameters<typeof SIM.BYGGATGARDER.byggaUt.foresla>[1], SIM.byggbart(b).okAt).length > 0;
+  // som byggplanen frågar: förslagen som klarar kontrollen av ritningen (ritningOk), så att en flygel för liten för rummet den blir inte räknas (steg 16.3.81)
+  return SIM.godkandaForslag(b, 'byggaUt', { fn: 'naringshus', a, sc: 0 } as Parameters<typeof SIM.BYGGATGARDER.byggaUt.foresla>[1]).length > 0;
 }
 
 SCENARIER.foretagshus = {
