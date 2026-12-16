@@ -2037,7 +2037,7 @@ SCENARIER.ko = {
     const { nyttTamdjur, stepTamdjur, stepBoskap, mjolkaVal, mjolkaKlar, addTool, setAmount, amountOf, tamdjurOf, hoRacker, betesTal, HANDLARVAROR, DJUR, canProcess, tamArt, DAY, VINTER } = SIM;
     const s = createState(4, START); klockan(s, 10);
     const p = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)[0];
-    const iHandeln = HANDLARVAROR.some(w => w.k === 'levko'), pris = SIM.SAKER.levko?.varde ?? 0;
+    const iHandeln = HANDLARVAROR.some(w => w.k === 'levko'), pris = SIM.grundvarde('levko'), farPris = SIM.grundvarde('levfar'); // den levande varan är värd det som slaktas ur arten (steg 16.3.94)
     // den köpta kon blir ett djur
     setAmount(s, 'levko', 1); stepBoskap(s);
     const ko = tamdjurOf(s).find(d => d.art === 'ko');
@@ -2069,7 +2069,7 @@ SCENARIER.ko = {
     if (kan) bearbetaVid(s, p, DJUR.ko, DJUR.ko.maxTim);
     const kott = amountOf(s, 'kokott'), hud = amountOf(s, 'kohud'), ben = amountOf(s, 'ben'), talg = amountOf(s, 'talg');
     return [
-      [`handlaren säljer kor, dyrare än fåren (${pris} mot ${SIM.SAKER.levfar?.varde})`, iHandeln && pris > (SIM.SAKER.levfar?.varde ?? 0)],
+      [`handlaren säljer kor, dyrare än fåren (${pris.toFixed(1)} mot ${farPris.toFixed(1)})`, iHandeln && pris > 0 && pris > farPris],
       ['den köpta kon blir byns ko', !!ko && amountOf(s, 'levko') === 0],
       [`kon blir hungrig dubbelt så fort som fåret (${hk.toFixed(3)} mot ${hf.toFixed(3)})`, Math.abs(hk - 2 * hf) < 1e-9 && hf > 0],
       [`en ko och ett får äter som tre får (${tal}), och höet räcker först vid ${3 * VINTER.hoPerDjur} (${for1} → ${for2})`, tal === 3 && !for1 && for2],
