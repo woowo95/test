@@ -1511,8 +1511,9 @@ SCENARIER.myrolycka = {
 };
 
 SCENARIER.rovarrymmer = {
+  lang: true,
   env: { BALANS: 'fangelse.bryt=-100' }, // stor vilja att komma ut
-  text: 'Steg 16.1.150: en rövare som tagits till fånga kan slå sönder fängelsets dörr och komma ut, som en dömd bybo. I ett fängelse utan vakt slår hen sönder dörren efter 20 minuter, larmet rymning går och hen lämnar byn; med en vakt vid dörren stoppas hen som förut',
+  text: 'Steg 16.1.150: en rövare som tagits till fånga kan slå sönder fängelsets dörr och komma ut, som en dömd bybo. I ett fängelse utan vakt slår hen sönder dörren efter 20 minuter, larmet rymning går och hen lämnar byn; med en vakt vid dörren stoppas hen som förut. Steg 16.3.180: den som slåss väljer inget nytt förrän striden är slut, och fången som gett upp mot vakten sitter kvar på sin plats FANG.fangenMin innan hen väljer igen, så hen startar högst 5 slagsmål på 2 timmar och är aldrig med i två strider samtidigt',
   kor: () => {
     const fall = (vakt: boolean) => {
       const s = SIM.createState(6, START); klockan(s, 10); medHus(s);
@@ -1524,16 +1525,28 @@ SCENARIER.rovarrymmer = {
       const v = SIM.living(s).find(q => !q.gast && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
       const hall = () => { if (!vakt) { for (const q of s.people) if (q.task?.act === 'fangvakt') q.task = undefined; } else if (SIM.alive(v)) { v.x = d.x + 0.5; v.y = d.y + 1.5; v.task = { act: 'fangvakt', phase: 'do', tx: v.x, ty: v.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task; } };
       const rym: number[] = [];
+      // steg 16.3.180: hur många strider fången är med i på en gång, mätt varje slag, och uppgiften efter varje strid där hen gav upp eller vakten vann
+      let mest = 0, efter = 0, fel = 0, forra: SIM.KartStrid[] = [];
       hall();
-      korTills(s, () => !r.fange, 2 * 3600, () => { hall(); if (r.task?.act === 'rymma' && rym[rym.length - 1] !== r.task.until) rym.push(r.task.until); });
+      korTills(s, () => !r.fange, 2 * 3600, () => {
+        hall(); if (r.task?.act === 'rymma' && rym[rym.length - 1] !== r.task.until) rym.push(r.task.until);
+        const nu = SIM.kartStrider(s).filter(g => g.st.kampar.some(k => k.pid === r.id));
+        mest = Math.max(mest, nu.length);
+        for (const g of forra) if (!nu.includes(g) && r.fange && r.died === undefined && (g.st.slut?.vinnare === 0 || g.st.kampar.find(k => k.pid === r.id)?.lage === 'ger')) { efter++; if (r.task?.act !== 'fangen') fel++; }
+        forra = nu;
+      });
+      const stopp = s.stat?.fangelse_stoppad ?? 0; // slagsmålen på de 2 timmarna
       const ute = korTills(s, () => !s.people.includes(r), 3 * 3600) < 3 * 3600;
-      return { s, r, d, rym, ute };
+      return { s, r, d, rym, ute, mest, efter, fel, stopp };
     };
     const a = fall(false), b = fall(true);
     return [
       [`utan vakt slår rövaren sönder dörren (${a.rym.length} rymningar, stoppad ${a.s.stat?.fangelse_stoppad ?? 0} gånger, dörren ${a.d.dorr ?? 'sönder'})`, !a.r.fange && !a.d.dorr && a.rym.length === 1 && (a.s.stat?.rymning ?? 0) >= 1],
       [`och lämnar byn`, a.ute],
       [`med en vakt vid dörren stoppas hen (${b.s.stat?.fangelse_stoppad ?? 0} gånger) och dörren står kvar`, (b.s.stat?.fangelse_stoppad ?? 0) >= 1 && !!b.d.dorr && !(b.s.stat?.rymning)],
+      [`steg 16.3.180: fången startar minst ett och högst ${2 * 60 / SIM.FANG.fangenMin + 1} slagsmål på 2 timmar (${b.stopp})`, b.stopp >= 1 && b.stopp <= 2 * 60 / SIM.FANG.fangenMin + 1],
+      [`fången är aldrig med i mer än en strid åt gången (som mest ${b.mest})`, b.mest === 1],
+      [`efter varje strid där fången gav upp eller vakten vann har hen uppgiften fangen (${b.efter - b.fel} av ${b.efter})`, b.efter >= 1 && b.fel === 0],
     ];
   },
 };

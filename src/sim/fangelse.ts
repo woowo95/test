@@ -10,6 +10,8 @@ import { moodOf } from './humor';
 import { tanke } from './tankar';
 import { hemma, kanGa, utanVard, vardatSjuk } from './halsa';
 import { handelse } from './rykten';
+import { EFTER } from './efterstrid';
+import type { KartStrid } from './kartstrid';
 
 // ---------- fängelset (steg 11.12.1, Fångar och fängelset i designdokumentet) ----------
 // Ett hus med funktionen Fängelse och en trädörr. Styret vill ha det genom påbudet Fängelse, och byn bygger det som ett projekt
@@ -59,8 +61,9 @@ export const FANG = balans('fangelse', {
   stoppMin: 15, // larmet räknas så här många minuter
   nattVakt: 0.5, // varje fånge räknas som så här mycket mer hot när byn väljer nattens vakter (vaktHot i val.ts)
 });
-// larmet, brottet och branden sätts av steg.ts, så att den här filen inte drar in dem (och importerna inte går runt)
-export const fangelseKrok: { larma(s: State, p: Person): void; brott(s: State, p: Person): void; brinner(s: State, x: number, y: number): boolean; matStack(s: State, p: Person, ved?: boolean): { x: number; y: number } | undefined; slass(s: State, vakter: Person[], q: Person): void; taMat(s: State, p: Person, ved?: boolean): string | undefined; ata(s: State, q: Person, k: string): void; upplev(s: State, p: Person, om: string, ggr: number): void; golv(s: State, p: Person): void; tomStalle(s: State, p: Person): { x: number; y: number; id: number; min: number } | undefined } = { larma: () => undefined, brott: () => undefined, brinner: () => false, matStack: () => undefined, taMat: () => undefined, ata: () => undefined, upplev: () => undefined, slass: () => undefined, golv: () => undefined, tomStalle: () => undefined };
+// larmet, brottet och branden sätts av steg.ts, så att den här filen inte drar in dem (och importerna inte går runt).
+// iStrid: p är med i en strid på kartan (kartStridAv i kartstrid.ts, steg 16.3.180)
+export const fangelseKrok: { larma(s: State, p: Person): void; brott(s: State, p: Person): void; brinner(s: State, x: number, y: number): boolean; matStack(s: State, p: Person, ved?: boolean): { x: number; y: number } | undefined; slass(s: State, vakter: Person[], q: Person): void; taMat(s: State, p: Person, ved?: boolean): string | undefined; ata(s: State, q: Person, k: string): void; upplev(s: State, p: Person, om: string, ggr: number): void; golv(s: State, p: Person): void; tomStalle(s: State, p: Person): { x: number; y: number; id: number; min: number } | undefined; iStrid(s: State, p: Person): boolean } = { larma: () => undefined, brott: () => undefined, brinner: () => false, matStack: () => undefined, taMat: () => undefined, ata: () => undefined, upplev: () => undefined, slass: () => undefined, golv: () => undefined, tomStalle: () => undefined, iStrid: () => false };
 // domarna till ett hårt straff (fältet hard i STRAFF_REG, styre.ts, som sätter hardStraff när den laddas: styre.ts läser fangelse.ts)
 let hardStraff: (steg: number) => boolean = () => false;
 export const satHardStraff = (f: typeof hardStraff) => { hardStraff = f; };
@@ -121,6 +124,7 @@ export function utVilja(s: State, p: Person) {
 export function fangeVal(s: State, p: Person): boolean {
   const f = p.fange;
   if (!f) return false;
+  if (fangelseKrok.iStrid(s, p)) return true; // den som slåss är upptagen av striden och behåller uppgiften tills den är slut (steg 16.3.180)
   const h = husById(s, f.hus), dorr = h && fangelseDorr(s, h);
   if (!h || !dorr || !dorrDef(dorr.dorr)?.stanger) { slapps(s, p); count(s, 'fangelse_ut_oppet'); return false; }
   if (f.till !== undefined && s.now >= f.till) { slapps(s, p); count(s, 'fangelse_slappt'); log(s, `${p.name} släpptes ur fängelset.`, 'world', [p.id]); return false; }
@@ -141,10 +145,24 @@ export function fangeVal(s: State, p: Person): boolean {
     fangelseKrok.larma(s, p); // slagen mot dörren hörs (steg 11.12.5)
     return true;
   }
-  const i = rutor[platsNr(p, rutor.length)];
-  p.task = { act: 'fangen', phase: 'go', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5, until: s.now + FANG.fangenMin * MIN, carry: 0, why: f.varfor, dark: !isLight(s.now) };
+  fangenUppgift(s, p);
   return true;
 }
+// fångens vanliga uppgift: att sitta på sin ruta i FANG.fangenMin minuter innan hen väljer igen (fangeVal och EFTER.fangelse)
+function fangenUppgift(s: State, p: Person) {
+  const h = p.fange && husById(s, p.fange.hus), rutor = h ? rutorI(s, h) : [];
+  if (!rutor.length) return;
+  const i = rutor[platsNr(p, rutor.length)];
+  p.task = { act: 'fangen', phase: 'go', tx: i % W + 0.5, ty: Math.floor(i / W) + 0.5, until: s.now + FANG.fangenMin * MIN, carry: 0, why: p.fange!.varfor, dark: !isLight(s.now) };
+}
+// slagsmålet med vakten eller den som kom vid larmet är slut (fangelseKrok.slass i steg.ts, steg 16.3.180): lever fången och
+// sitter kvar, och gav hen upp eller vann vakterna (sida 0), sitter hen kvar på sin plats lika länge som annars innan hen väljer igen
+EFTER.fangelse = (s, e, vinnare, strid) => {
+  const p = byId(s, Number(e.fange));
+  if (!p || p.died !== undefined || !p.fange) return;
+  const k = (strid as KartStrid).st.kampar.find(x => x.pid === p.id);
+  if (k?.lage === 'ger' || vinnare === 0) fangenUppgift(s, p);
+};
 // fångens ruta inne i fängelset (samma som fangeVal väljer), eller undefined för den som inte sitter inne: där föder hen (steg 16.1.152)
 export function fangePlats(s: State, p: Person) {
   const h = p.fange && husById(s, p.fange.hus), rutor = h ? rutorI(s, h) : [];
