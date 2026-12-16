@@ -63,7 +63,8 @@ SCENARIER['ingen-yxa'] = {
     setAmount(s, 'flinta', 1);
     // flintan i en påbörjad yxa räknas inte i förrådet (materialet tas när arbetet börjar, 1.5.14), så den tas bort också
     // handlaren säljer ingen yxa här: sedan steg 4.5.4.16 köper byn ett redskap den saknar
-    kor(s, 30 * 24, s => { if (amountOf(s, 'flinta') > 1) setAmount(s, 'flinta', 1); if (tingOf(s).some(t => t.halv?.gor === 'yxa')) s.ting = tingOf(s).filter(t => t.halv?.gor !== 'yxa'); if (s.handlare) s.handlare.varor = s.handlare.varor.filter(w => w.k !== 'yxa'); });
+    // skyddet gäller hela gruppen yxa (järnyxan sedan steg 13.1.12): efter varje steg tas halvgjorda och färdiga yxor bort (en flintyxa kan bli färdig inom ett steg; alla yxor är ting: i förrådet, hos folket och på marken), och handlaren säljer ingen
+    kor(s, 30 * 24, s => { if (amountOf(s, 'flinta') > 1) setAmount(s, 'flinta', 1); const yxa = (t: { k: string; halv?: { gor?: string } }) => SIM.iSlag(t.k, 'yxa') || SIM.iSlag(t.halv?.gor ?? '', 'yxa'); if (tingOf(s).some(yxa)) s.ting = tingOf(s).filter(t => !yxa(t)); if (s.handlare) s.handlare.varor = s.handlare.varor.filter(w => !SIM.iSlag(w.k, 'yxa')); });
     return [
       ['ingen yxa', !(amountOf(s, 'yxa'))],
       ['inga träd fällda', !(s.fallda ?? 0)],
