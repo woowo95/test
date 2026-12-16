@@ -134,7 +134,7 @@ SCENARIER.aktivitet = {
     klockan(s); // mitt på dagen, så att ingen går hem för att det blir mörkt
     setAmount(s, 'ved', 20); tandEld(s, 0.5); // tänd eld och ved i förrådet, så att den som fryser matar elden
     const m = getMap(s.seed);
-    let utanfor = 0, vatten = 0, tungt = 0, eldMax = 0, arbete = 0;
+    let utanfor = 0, vatten = 0, tungt = 0, eldMax = 0, arbete = 0, famnar = 0, delar = 0;
     let prov: Person[] = [];
     spar.pa = true; spar.v = new WeakMap(); // vägen folk går spelas in som i spelet, så att hela vägen kan kontrolleras
     const vatt = (x: number, y: number) => m.tiles[Math.floor(y) * W + Math.floor(x)] === T.Vatten;
@@ -155,6 +155,8 @@ SCENARIER.aktivitet = {
         });
       }
       for (const e of s.fire.log) if (e.k === 'fyll' && e.t > s.now - BEAT * 1000) eldMax = Math.max(eldMax, e.n ?? 0); // varje påfyllning i takten
+      // bränslet tas ur förrådet i hela saker: bränslevärdet i elden får ha decimaler (en gren är GREN ved, steg 16.3.122), men av varje sort ligger hela saker kvar
+      if (s.fire.log.some(e => e.k === 'fyll' && e.t > s.now - BEAT * 1000)) { famnar++; for (const k of SIM.bransleSlag()) if (Math.abs(amountOf(s, k) - Math.round(amountOf(s, k))) > 1e-9) delar++; }
       for (const p of living(s)) {
         const t = p.task, v = spar.v.get(p) ?? [];
         for (let k = 0; k < v.length; k += 3) if (vatt(v[k + 1], v[k + 2])) vatten++;
@@ -175,7 +177,7 @@ SCENARIER.aktivitet = {
       [`ingen bär mer från arbetet än som ryms i de fria händerna (${tungt} för tunga)`, tungt === 0],
       [`man håller sig nära platsen (${utanfor} gånger utanför)`, utanfor === 0],
       [`ingen går ut i vattnet, längs hela vägen (${vatten} punkter i vattnet)`, vatten === 0],
-      [`elden matas med det den vill ha och man orkar bära, i hela vedträn (högst ${eldMax.toFixed(1)} på en gång; steg 10.2.7)`, eldMax > 0 && Number.isInteger(eldMax) && eldMax <= Math.max(...SIM.HEARTHS.map(h => h.maxFuel))],
+      [`elden matas med det den vill ha och man orkar bära, i hela vedträn och grenar (högst ${eldMax.toFixed(1)} på en gång; ${delar} gånger en del av en sak kvar i förrådet efter ${famnar} påfyllningar; steg 10.2.7)`, eldMax > 0 && famnar > 0 && delar === 0 && eldMax <= Math.max(...SIM.HEARTHS.map(h => h.maxFuel))],
     ];
   },
 };
