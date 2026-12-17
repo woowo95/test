@@ -41,7 +41,7 @@ import { type Fonster, ageIndex, iIstiden, isLight } from './tid';
 import { temperature, vaderNu, vantadRegn, vantadTemp } from './vader';
 import { KROPP, count, alive, ageOf, ALDER, makeName, getRel, isSick, living, stat, log, ova } from './folk';
 import { TORST } from './torst';
-import { SAKER, sakNamn } from './saker';
+import { SAKER } from './saker';
 import { BYN } from './egendom';
 import { amountOf, capacity, dropLoad, iHelaForradet, laggIn, load, ruttTemp } from './lager';
 import { FOOD } from './saker';
@@ -965,7 +965,7 @@ function behovBit(s: State, sl: Sallskap, t: number, dt: number) {
   if (sl.skede !== 'framme' && t >= (sl.letaNasta ?? 0)) letaVag(s, sl, t); // hur stor del av dagen sällskapet letar mat (steg 15.1.90)
   if (sl.skede !== 'framme' && isLight(t)) ga(s, sl, t, dt);
   else if (sl.skede === 'framme' && t - (sl.framme ?? t) >= stannarFor(sl) * 24 * HOUR) {
-    if (sl.skal === 'hamta') { const k = gruvSakFor(s, sl); dagbok(s, sl, 'fram', `Kom upp ur gruvan med ${sl.pack[k] ?? 0} ${sakNamn(k).toLowerCase()}.`, t); }
+    if (sl.skal === 'hamta') { const k = gruvSakFor(s, sl); dagbok(s, sl, 'fram', `Kom upp ur gruvan med ${antal(sl.pack[k] ?? 0, k)}.`, t); }
     vackKrok.vander?.(s, sl, t); // ut ur den väckta byn, med det som ändrats (steg 11.13.10)
     if (sl.hjalp) hjalpSlut(s, sl, t);
     sl.skede = 'hemat'; satVag(s, sl, false); dagbok(s, sl, 'ut', 'Vänder hem.', t);
