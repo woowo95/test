@@ -1291,12 +1291,12 @@ SCENARIER.blodsmuts = {
 
 // små sår levrar sig, och knytnävens krossår blöder lite (steg 16.3.182)
 SCENARIER.smasar = {
-  text: 'Små sår levrar sig (steg 16.3.182, Tre storlekar): ett litet skärsår (grad under HALSA.vardFel) slutar blöda av sig självt utan vård, medan ett medelstort blöder längre. Knytnäven spräcker huden lite (VAPEN.hud): i ett slagsmål med knytnävar blir slagen på ett blåmärke krossår, och de blöder så lite att ingen tappar mycket blod. Samma krossår på en människa levrar sig utan vård och ingen ropar på hjälp, medan ett lika svårt krossår av en sten är ett stort sår som blöder tills någon vårdar det',
+  text: 'Små sår levrar sig (steg 16.3.182, Tre storlekar): ett litet skärsår (grad under HALSA.vardFel) slutar blöda av sig självt utan vård, medan ett medelstort blöder längre. Knytnäven spräcker huden lite (VAPEN.hud): slagsmålen i vredesmod (misshandeln, humor.ts) ger krossår med knytnävens hud, och de levrar sig utan vård utan att någon ropar på hjälp eller tappar mycket blod. Slagsmål med knytnävar i striden ger ingen stor blödning, och ett lika svårt krossår av en sten är ett stort sår som blöder tills någon vårdar det',
   kor: () => {
-    const { skada, halsaSteg, blodning, sarStorlek, nyStrid, stridTillSlut, vapenHud } = SIM;
+    const { skada, halsaSteg, blodning, sarStorlek, nyStrid, stridTillSlut, vapenHud, utbrottBorjar } = SIM;
     const s = createState(5, START);
     klockan(s, 10);
-    const [q] = treVuxna(s, 1);
+    const [q, p] = treVuxna(s, 1);
     const fyll = () => Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, blod: 1, task: undefined, skador: undefined, ropT: undefined });
     // timmarna utan vård tills blödningen slutat (Infinity om den inte slutat inom tim timmar)
     const utanVard = (tim: number) => { for (let m = 0; m < tim * 60; m++) { if (blodning(q) === 0) return m / 60; halsaSteg(s, q, 60); } return blodning(q) === 0 ? tim : Infinity; };
@@ -1305,23 +1305,28 @@ SCENARIER.smasar = {
     const litet = sarStorlek(q.skador![0]!), litetTim = utanVard(3), litetBlod = q.blod!;
     fyll(); skada(s, q, 'armV', 'skarsar', 0.4, 'olycka', '');
     const medelTim = utanVard(3);
-    // slagsmål med knytnävar: slagen samlas på samma del, och ett slag på ett blåmärke blir ett krossår
+    // misshandeln i vredesmod: p slår q med knytnävarna, och såren får ligga utan vård
+    let kross = 0, allaHud = true, levrar = 0, ropar = 0, blodKvar = 1, prov = 0, blodProv = 0;
+    for (let i = 0; i < 40; i++) {
+      fyll(); p.angr = undefined;
+      utbrottBorjar(s, p, 'misshandel', q);
+      const kr = (q.skador ?? []).filter(w => w.k === 'krossar');
+      if (!kr.length) continue;
+      prov++; kross += kr.length;
+      if (!kr.every(w => w.hud === vapenHud('hand'))) allaHud = false;
+      if (q.ropT !== undefined) ropar++;
+      for (let m = 0; m < 180 && kr.some(w => w.b > 0); m++) halsaSteg(s, q, 60);
+      if (kr.every(w => w.b <= 0)) levrar++;
+      // ett benbrott som går upp är ett eget stort sår (halsa.ts, oppetBrott): blodet mäts där bara krossåren blöder
+      if ((q.skador ?? []).every(w => w.k === 'krossar' || SIM.SKADOR[w.k].blod === 0)) { blodProv++; blodKvar = Math.min(blodKvar, q.blod!); }
+    }
+    // slagsmål med knytnävar i striden: ingen tappar mycket blod
     const m = (id: number, sida: 0 | 1, styrka: number) => ({ id, namn: `K${id}`, sida, st: { styrka, uthallighet: 12, mod: 14, smidighet: 12, skicklighet: 12 }, vapen: 'hand' as SIM.Vapen, klader: [], fart: 1, x: sida ? 12 : 8, y: 7 });
-    let kross = 0, minBlod = 1; const krossar: { d: SIM.Kroppsdel; g: number; hud?: number }[] = [];
+    let minBlod = 1, traffar = 0;
     for (let f = 1; f <= 200; f++) {
       const st = stridTillSlut(nyStrid({ avsikt: 'slagsmal', w: 20, h: 14, kampar: [m(1, 0, 10 + (f % 9)), m(2, 1, 10 + ((f * 7) % 9))] }, f));
-      for (const k of st.kampar) { minBlod = Math.min(minBlod, k.blod); for (const w of k.skador) if (w.k === 'krossar') { kross++; krossar.push(w); } }
+      for (const k of st.kampar) { minBlod = Math.min(minBlod, k.blod); traffar += k.skador.length; }
     }
-    const allaHud = krossar.every(w => (w.hud ?? 1) === vapenHud('hand'));
-    // knytnävens krossår på en människa: levrar sig utan vård, och ingen ropar
-    let levrar = 0, ropar = 0, blodKvar = 1;
-    for (const w of krossar.slice(0, 40)) {
-      fyll(); skada(s, q, w.d, 'krossar', w.g, 'drap', 'i ett slagsmål', true, undefined, undefined, w.hud);
-      if (q.ropT !== undefined) ropar++;
-      if (utanVard(3) <= 3) levrar++;
-      blodKvar = Math.min(blodKvar, q.blod!);
-    }
-    const prov = Math.min(40, krossar.length);
     // misshandelns svåra krossår (graden 0,3–0,7): av knytnäven ett litet sår, av en sten ett stort
     fyll(); skada(s, q, 'bal', 'krossar', 0.65, 'drap', '', false, undefined, undefined, vapenHud('hand'));
     const naveStorlek = sarStorlek(q.skador![0]!), naveTim = utanVard(3), naveBlod = q.blod!;
@@ -1330,9 +1335,9 @@ SCENARIER.smasar = {
     return [
       [`ett litet skärsår (${litet}) slutar blöda utan vård (efter ${litetTim.toFixed(1)} timmar, blodet ${litetBlod.toFixed(3)})`, litet === 'litet' && litetTim <= 1.5 && litetBlod > 0.97],
       [`ett medelstort skärsår blöder längre (${medelTim === Infinity ? 'mer än 3' : medelTim.toFixed(1)} timmar)`, medelTim > litetTim * 2],
-      [`slagsmålen med knytnävar ger krossår (${kross} st i 200 slagsmål), alla med knytnävens hud ${vapenHud('hand')} (${allaHud})`, kross > 0 && allaHud],
-      [`ingen tappar mycket blod i slagsmålen (som minst ${minBlod.toFixed(3)} kvar)`, minBlod > 0.95],
-      [`knytnävens krossår levrar sig utan vård (${levrar} av ${prov}), ingen ropar på hjälp (${ropar}) och blodet är som minst ${blodKvar.toFixed(3)}`, prov > 0 && levrar === prov && ropar === 0 && blodKvar > 0.97],
+      [`misshandeln med knytnävar ger krossår (${kross} st i ${prov} av 40 misshandlar), alla med knytnävens hud ${vapenHud('hand')} (${allaHud})`, prov >= 10 && allaHud],
+      [`knytnävens krossår levrar sig utan vård inom tre timmar (${levrar} av ${prov}), ingen ropar på hjälp (${ropar}) och blodet är som minst ${blodKvar.toFixed(3)} (i ${blodProv} där bara krossåren blöder)`, prov > 0 && levrar === prov && ropar === 0 && blodProv >= 10 && blodKvar > 0.97],
+      [`ingen tappar mycket blod i 200 slagsmål med knytnävar i striden (${traffar} sår, som minst ${minBlod.toFixed(3)} blod kvar)`, traffar > 0 && minBlod > 0.95],
       [`ett krossår av grad 0,65 av knytnäven är ${naveStorlek} och levrar sig (${naveTim.toFixed(1)} timmar, blodet ${naveBlod.toFixed(3)})`, naveStorlek === 'litet' && naveTim <= 1.5 && naveBlod > 0.95],
       [`samma krossår av en sten är ${stenStorlek} och blöder utan vård (${stenTim === Infinity ? 'mer än 3' : stenTim.toFixed(1)} timmar, blodet ${stenBlod.toFixed(3)})`, stenStorlek === 'stort' && stenTim === Infinity && stenBlod < naveBlod],
     ];

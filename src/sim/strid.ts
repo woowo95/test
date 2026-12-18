@@ -1112,10 +1112,7 @@ export function traffa(st: Strid, a: Kampe, b: Kampe, skada0: number, sl: Slag, 
   a.traffar++;
   const kf = kast ? 1 as const : undefined;
   if (ont < STRID.ingen) { st.logg.push({ t: st.t, h: 'tog', a: a.id, b: b.id, d, v: a.vapen, kl, kast: kf }); return; }
-  // såret efter hur illa delen är efter slaget (steg 16.3.182): ett slag där ett sår av samma slags slag redan sitter räknas
-  // ovanpå det, så att knytnävarna som slår på ett blåmärke spräcker huden till ett krossår
-  const forrDel = b.skador.reduce((m, w) => w.d === d && SLAGEN[sl].skada.some(r => r[1] === w.k) ? Math.max(m, w.g) : m, 0);
-  const k = skadaAv(sl, g + forrDel, d);
+  const k = skadaAv(sl, g, d);
   const hud = kast ? 1 : vapenHud(a.vapen); // knogarna spräcker huden mindre än vapnen (VAPEN.hud)
   const fast = kastad?.fastnar && sl === 'stick' && g >= STRID.fastnaGrad && slump(st) < STRID.fastna ? 1 as const : undefined;
   // olyckshugget (steg 9.5.22): vapnets skärpa, slagets kraft och skyddet på delen
