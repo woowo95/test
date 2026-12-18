@@ -1,6 +1,6 @@
 import { amountOf, foodOf } from './lager';
 import { personHand, satHumor } from './personlogg';
-import { ALDER, ageOf, count, franMitt, getRel, isParent, livet, living, log, relKey, stat } from './folk';
+import { ALDER, ageOf, alive, count, franMitt, getRel, isParent, livet, living, log, relKey, stat } from './folk';
 import { Kroppsdel, SkadaTyp, halsa, skada } from './halsa';
 import type { Vapen } from './strid';
 import { vapenKrok } from './vapenkrok';
@@ -55,7 +55,9 @@ import { LARM, handelse, larma, skitsnack, skitsnackOm } from './rykten';
 // lek (`p.lekt`, satt medan barnet leker; `lekTim`, `lekRisk`). Slumpen i följden `humor`. Hämnden (steg 3.7.17):
 // `utbMal(s, p, true)` tar helst den inom `malAvst` som p är arg på (relationen högst `HUMOR.argOp`), till exempel
 // tjuven, annars den närmaste. Utbrottet går bara ut över den p kan gå fram till (`kanGaFram`, steg 16.3.179): inte genom
-// fängelsets vägg, och dit vägsökningen når. Scenarierna `utbrott`, `vald`, `barnutbrott`, `ran` och `fangkruka`
+// fängelsets vägg, och dit vägsökningen når. Slaget (handlingarna med `foljer` i ACTS) landar först när den arge gått fram
+// (`utbrottStart` när det börjar, `utbrottFramme` i START vid framkomsten, steg 16.3.186). Scenarierna `utbrott`, `vald`,
+// `barnutbrott`, `ran`, `fangkruka` och `utbrottgang`
 
 // ---------- balanstal (regel 8) ----------
 export const HUMOR = balans('humor', {
@@ -99,6 +101,7 @@ export const HUMOR = balans('humor', {
   elakOp: 6, // ... och relationen sjunker så mycket
   malAvst: 15, // den man är elak mot är den närmaste inom så många rutor ...
   argOp: -25, // ... eller den inom malAvst man tycker minst om, om relationen är högst så här (hämnd, steg 3.7.17)
+  naAvst: 2, // den arge går fram till den hen slår, och slaget landar bara om den andra står inom så många rutor när hen är framme (steg 16.3.186)
   // de allvarliga utbrotten (steg 3.2.3)
   grad3: 1, grad4: 1.25, grad5: 1.5, // allvaret från vilket det blir grad 3 (bädden, göra slut, slå), 4 (misshandel, flytta ut) och 5 (dråp)
   drapEmp: 6, drapUtb: 2, // dråp bara för den som har högst så här mycket empati och minst så här många utbrott nyss (annars misshandel)
@@ -245,32 +248,50 @@ function slar(s: State, p: Person, q: Person, k: Utbrott, v: Vald) {
 
 // när utbrottet börjar: loggen, statistiken och den som får ta emot det
 export function utbrottBorjar(s: State, p: Person, k: Utbrott, mal?: Person, ting?: Ting, stn?: Station) {
+  utbrottStart(s, p, k);
+  if (mal) utbrottMot(s, p, k, mal);
+  else if (stn) log(s, `I vredesmod slår ${p.name} sönder ${(stationDef(stn.k)?.namn ?? stn.k).toLowerCase()}.`, 'rel', [p.id]);
+  else log(s, `${p.name} mår dåligt och ${UTB[k].text}${ting ? (ting.agare === p.id ? (SAKER[ting.k]?.ett ? ' sitt eget ' : ' sin egen ') : ' byns ') + (SAKER[ting.k]?.namn ?? ting.k).toLowerCase() : ''}.`, 'rel', [p.id]);
+}
+// utbrottet börjar i p: statistiken, utbrotten nyss och ibland ett falskt larm
+export function utbrottStart(s: State, p: Person, k: Utbrott) {
   const rad = UTB[k];
   count(s, 'utbrott'); count(s, 'utb_' + k);
   p.utb = (p.utb ?? 0) + 1;
   if (!rad.barn && rad.grad >= 2 && rnd(s, 'humor', p) < LARM.falskt) larma(s, 'fara', 1 + Math.floor(rnd(s, 'humor', p) * 5), [p], true); // ett falskt larm (steg 3.7.11)
-  if (mal) {
-    const van = k === 'slut' && p.partner !== mal.id;
-    const op0 = getRel(s, p, mal).op; // relationen innan, till skulden
-    log(s, rad.grad >= 4 ? `I vredesmod ${rad.text.split(' ')[0]} ${p.name}${rad.text.includes(' ') ? ' ' + rad.text.split(' ').slice(1).join(' ') : ''} ${mal.name}.` : `${p.name} mår dåligt och ${van ? 'bryter vänskapen med' : rad.text} ${mal.name}.`, 'rel', [p.id, mal.id]); // ett svårt dåd står för sig, utan "mår dåligt" (steg 12.1.121)
-    if (van) { personHand(s, p, 'relation', `Bröt vänskapen med ${mal.name}.`, 'ont'); personHand(s, mal, 'relation', `${p.name} bröt vänskapen.`, 'ont'); } // steg 9.2.107
-    if (k === 'elak') {
-      tanke(mal, 'elakMot', s.now, { namn: p.name, v: -HUMOR.elakHumor, tid: HUMOR.elakTim * HOUR });
-      { const r = getRel(s, p, mal); r.op = clamp(r.op - HUMOR.elakOp, -100, 100); }
-      handelse(s, p, 'elak', mal);
-    } else if (k === 'skitsnack') {
-      skitsnack(s, p, mal);
-    } else if (k === 'puttas') {
-      tanke(mal, 'puttade', s.now, { namn: p.name, v: -HUMOR.puttHumor, tid: HUMOR.puttTim * HOUR });
-      { const r = getRel(s, p, mal); r.op = clamp(r.op - HUMOR.puttOp, -100, 100); }
-    } else if (k === 'slut') {
-      const r = getRel(s, p, mal);
-      if (!van) skiljas(s, p, mal, r);
-      else { r.op = clamp(r.op - HUMOR.brytOp, -100, 100); tanke(mal, 'brotVanskap', s.now, { namn: p.name, v: -HUMOR.brytTanke, tid: HUMOR.brytDygn * DAY }); }
-    } else if (rad.vald) slar(s, p, mal, k, rad.vald);
-    if (rad.skuld) angra(s, p, mal, rad.skuld, van ? 'bröt vänskapen med' : rad.angrar ?? rad.text, op0); // efter det, så att skammen räknar dem som såg
-  } else if (stn) log(s, `I vredesmod slår ${p.name} sönder ${(stationDef(stn.k)?.namn ?? stn.k).toLowerCase()}.`, 'rel', [p.id]);
-  else log(s, `${p.name} mår dåligt och ${rad.text}${ting ? (ting.agare === p.id ? (SAKER[ting.k]?.ett ? ' sitt eget ' : ' sin egen ') : ' byns ') + (SAKER[ting.k]?.namn ?? ting.k).toLowerCase() : ''}.`, 'rel', [p.id]);
+}
+// den arge är framme hos den hen går på (START i steg.ts, för utbrottens handlingar med foljer i ACTS, steg 16.3.186): slaget
+// landar bara om den andra lever, står inom HUMOR.naAvst och går att gå fram till (kanGaFram, som när målet valdes); annars
+// har hen kommit undan, och utbrottet slutar utan slag. Ger tiden utbrottet tar från framkomsten
+export function utbrottFramme(s: State, p: Person, tk: Task) {
+  const tid = tk.arbTid ?? 0, q = tk.ref === undefined ? undefined : s.people.find(x => x.id === tk.ref), k = tk.tool as Utbrott;
+  tk.arbTid = undefined;
+  if (!q || !alive(q) || !(k in UTBROTT) || Math.hypot(q.x - p.x, q.y - p.y) > HUMOR.naAvst || !kanGaFram(s, p)(q)) { count(s, 'utb_undan'); return 0; }
+  utbrottMot(s, p, k, q);
+  return tid;
+}
+// utbrottet går ut över mal: loggen, det som händer den andra (elakheten, skvallret, slaget) och skulden
+function utbrottMot(s: State, p: Person, k: Utbrott, mal: Person) {
+  const rad = UTB[k];
+  const van = k === 'slut' && p.partner !== mal.id;
+  const op0 = getRel(s, p, mal).op; // relationen innan, till skulden
+  log(s, rad.grad >= 4 ? `I vredesmod ${rad.text.split(' ')[0]} ${p.name}${rad.text.includes(' ') ? ' ' + rad.text.split(' ').slice(1).join(' ') : ''} ${mal.name}.` : `${p.name} mår dåligt och ${van ? 'bryter vänskapen med' : rad.text} ${mal.name}.`, 'rel', [p.id, mal.id]); // ett svårt dåd står för sig, utan "mår dåligt" (steg 12.1.121)
+  if (van) { personHand(s, p, 'relation', `Bröt vänskapen med ${mal.name}.`, 'ont'); personHand(s, mal, 'relation', `${p.name} bröt vänskapen.`, 'ont'); } // steg 9.2.107
+  if (k === 'elak') {
+    tanke(mal, 'elakMot', s.now, { namn: p.name, v: -HUMOR.elakHumor, tid: HUMOR.elakTim * HOUR });
+    { const r = getRel(s, p, mal); r.op = clamp(r.op - HUMOR.elakOp, -100, 100); }
+    handelse(s, p, 'elak', mal);
+  } else if (k === 'skitsnack') {
+    skitsnack(s, p, mal);
+  } else if (k === 'puttas') {
+    tanke(mal, 'puttade', s.now, { namn: p.name, v: -HUMOR.puttHumor, tid: HUMOR.puttTim * HOUR });
+    { const r = getRel(s, p, mal); r.op = clamp(r.op - HUMOR.puttOp, -100, 100); }
+  } else if (k === 'slut') {
+    const r = getRel(s, p, mal);
+    if (!van) skiljas(s, p, mal, r);
+    else { r.op = clamp(r.op - HUMOR.brytOp, -100, 100); tanke(mal, 'brotVanskap', s.now, { namn: p.name, v: -HUMOR.brytTanke, tid: HUMOR.brytDygn * DAY }); }
+  } else if (rad.vald) slar(s, p, mal, k, rad.vald);
+  if (rad.skuld) angra(s, p, mal, rad.skuld, van ? 'bröt vänskapen med' : rad.angrar ?? rad.text, op0); // efter det, så att skammen räknar dem som såg
 }
 
 // symbolen för utbrottets grad (steg 3.10.13): utbrottet är uppgiftens task.tool (val.ts)

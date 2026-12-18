@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174 och 16.3.175).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175 och 16.3.186).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
+import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
 import { byarAv, utanTimmar } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
@@ -5286,6 +5287,52 @@ SCENARIER.silverkassa = {
       [`ingen gammal kassa finns kvar (Handlare.silver, gästens silver)`, !kvarKassa],
       [`handlaren betalar bybon med silvret bland varorna (bybon sålde ${salde ? 'pälsen' : 'inget'} och fick ${fick} silver, handlaren har ${hKvar} kvar)`, salde && fick >= 1 && hKvar === 100 - fick],
       [`100 silver väger ${kg.toFixed(2)} kg, under 1 kg`, kg < 1],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.utbrottgang = {
+  text: 'Steg 16.3.186: den arge går fram innan slaget. Slaget i ett utbrott landar först när den arge har gått fram till den hen slår (inom HUMOR.naAvst), och den som inte går att nå blir inte slagen (som i 16.3.179). En arg bybo väljer att slå en annan 8 rutor bort: i valet blir ingen slagen, hen går dit och slår där. Sätts den andra i ett låst fängelse medan den arge är på väg, blir hen inte slagen alls',
+  kor: () => {
+    const by = () => {
+      const s = SIM.createState(6, START); klockan(s, 10); medHus(s); setFood(s, 60); tandEld(s); SIM.setAmount(s, 'ved', 40);
+      const h = SIM.housesOf(s)[0]!; h.fn = 'fangelse'; SIM.fangelseDorr(s, h)!.dorr = 'lasdorr'; SIM.touch(s);
+      const p = nyInvanare(s, 'm', 30), q = nyInvanare(s, 'm', 30);
+      // två lediga rutor 8 rutor isär utomhus, utanför fängelset
+      const c = SIM.utanforDorr(s, h)!, fri = (x: number, y: number) => SIM.ledig(s, x, y) && !SIM.roomAt(s, x, y);
+      let pl: { x: number; y: number } | undefined;
+      for (let r = 3; r < 30 && !pl; r++) for (let a = 0; a < 16 && !pl; a++) { const x = Math.floor(c.x + r * Math.cos(a * Math.PI / 8)), y = Math.floor(c.y + r * Math.sin(a * Math.PI / 8)); if (fri(x, y) && fri(x + 8, y)) pl = { x, y }; }
+      p.x = pl!.x + 0.5; p.y = pl!.y + 0.5; q.x = p.x + 8; q.y = p.y;
+      SIM.getRel(s, p, q).op = -60; // hämnden: den arge tar den hen är arg på (utbMal)
+      for (const o of living(s)) if (o !== p && o !== q) { o.x = 1.5; o.y = 1.5; }
+      p.hunger = p.rest = p.torst = p.warm = 0.95; p.ubr = { k: 'sla', t: s.now };
+      return { s, h, p, q };
+    };
+    // när den arge kommer fram (raden i START): hur långt bort den andra stod, och om slaget redan landat eller landar nu
+    const framme: { d: number; fore: boolean; efter: boolean }[] = [], start = VID_START.sla!;
+    const slagen = (s: SIM.State, p: SIM.Person, q: SIM.Person, op0: number) => SIM.getRel(s, p, q).op <= op0 - SIM.UTBROTT.sla.vald.op / 2; // slaget sänker relationen med vald.op (relationerna glider lite under tiden)
+    // den arge går fram och slår där
+    const a = by(), op0 = SIM.getRel(a.s, a.p, a.q).op, d0 = Math.hypot(a.q.x - a.p.x, a.q.y - a.p.y), sar0 = a.q.skador?.length ?? 0;
+    VID_START.sla = (s, p, t) => { const fore = slagen(s, p, a.q, op0), d = Math.hypot(a.q.x - p.x, a.q.y - p.y), tid = start(s, p, t); framme.push({ d, fore, efter: slagen(s, p, a.q, op0) }); return tid; };
+    SIM.chooseTask(a.s, a.p);
+    const tk = a.p.task, valt = tk?.act === 'sla' && tk.ref === a.q.id, fas = tk?.phase, iValet = slagen(a.s, a.p, a.q, op0) || (a.q.skador?.length ?? 0) > sar0;
+    kor(a.s, 1);
+    VID_START.sla = start;
+    const sar = (a.q.skador?.length ?? 0) - sar0, f = framme[0];
+    // den andra sätts i ett låst fängelse medan den arge är på väg: hen blir inte slagen
+    const b = by(), bop0 = SIM.getRel(b.s, b.p, b.q).op;
+    SIM.chooseTask(b.s, b.p);
+    const bvalt = b.p.task?.act === 'sla' && b.p.task.ref === b.q.id;
+    SIM.satt(b.s, b.q, b.h, 'Dömd i scenariot', b.s.now + 5 * SIM.DAY);
+    const fp = SIM.fangePlats(b.s, b.q)!; b.q.x = fp.x; b.q.y = fp.y;
+    let bSlagen = false;
+    kor(b.s, 2, () => { if (slagen(b.s, b.p, b.q, bop0) || (b.q.skador?.length ?? 0) > 0) bSlagen = true; });
+    return [
+      [`den arge väljer att slå den andra ${d0.toFixed(1)} rutor bort och går dit (${tk?.act ?? 'inget'}, fas ${fas ?? '-'})`, valt && fas === 'go' && d0 > SIM.HUMOR.naAvst],
+      [`i valet blir ingen slagen (${iValet ? 'slagen direkt' : 'inget slag än'})`, !iValet],
+      [`hen kommer fram ${framme.length} gång och den andra står då ${f ? f.d.toFixed(1) : '-'} rutor bort (högst HUMOR.naAvst ${SIM.HUMOR.naAvst}); slaget hade ${f?.fore ? 'redan landat' : 'inte landat'} på vägen`, framme.length === 1 && !!f && f.d <= SIM.HUMOR.naAvst && !f.fore],
+      [`slaget landar där, när hen är framme (${f?.efter ? 'slagen' : 'inte slagen'}), och den slagne har ${sar} nya sår`, !!f?.efter && sar >= 1],
+      [`den som sätts i ett låst fängelse medan den arge är på väg blir inte slagen (valt ${bvalt ? 'hen' : 'någon annan'}, slagen ${bSlagen ? 'ja' : 'nej'}, ${b.s.stat?.utb_undan ?? 0} gång kom hen undan)`, bvalt && !bSlagen && (b.s.stat?.utb_undan ?? 0) >= 1],
     ] as [string, boolean][];
   },
 };

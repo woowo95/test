@@ -674,7 +674,7 @@ SCENARIER.forlatelse = {
   },
 };
 SCENARIER.vald = {
-  text: 'De allvarliga utbrotten (steg 3.2.3): ligga kvar i bädden, göra slut, slå (ett barn minns det alltid), misshandel, flytta ut och dråp, och de som ser det ogillar den som slår (steg 3.3.1)',
+  text: 'De allvarliga utbrotten (steg 3.2.3): ligga kvar i bädden, göra slut, slå (ett barn minns det alltid), misshandel, flytta ut och dråp, och de som ser det ogillar den som slår (steg 3.3.1). Den som slår går fram till den andra först (steg 16.3.186)',
   kor: () => {
     // en vuxen långt från de andra, med en till bredvid sig
     const by = () => {
@@ -684,7 +684,8 @@ SCENARIER.vald = {
       p.x += 12; q.x = p.x + 1; q.y = p.y; w.x = p.x + 4; w.y = p.y; // w ser det, r är för långt bort
       return { t, p, q, r, w };
     };
-    const utbrott = (t: State, p: Person, k: string) => { p.ubr = { k, t: t.now }; SIM.chooseTask(t, p); return p.task?.act; };
+    // den som slår går fram till den andra, och slaget landar först där (steg 16.3.186): byn går tills hen är framme
+    const utbrott = (t: State, p: Person, k: string) => { p.ubr = { k, t: t.now }; SIM.chooseTask(t, p); const tk = p.task, act = tk?.act; if (tk && SIM.ACTS[tk.act].foljer) korTills(t, () => p.task !== tk || tk.phase !== 'go', 600); return act; };
     // bädden
     const b = by(), badd = utbrott(b.t, b.p, 'badd') === 'badd';
     // att slå: ett blåmärke, relationen och byn
@@ -697,6 +698,7 @@ SCENARIER.vald = {
     for (const k of SIM.STATS) c.pot[k] = 10; // mitt på skalan, så att inget slår i taket
     utbrott(s2.t, s2.p, 'sla');
     const forst = c.upp?.some(u => u.k === 'slagen') ?? false;
+    c.x = s2.p.x + 0.5; c.y = s2.p.y; // barnet står bredvid igen (det kan ha gått undan medan föräldern gick fram, steg 16.3.186)
     utbrott(s2.t, s2.p, 'sla');
     const igen = c.upp?.some(u => u.k === 'slagenIgen') ?? false;
     const flytt = SIM.STATS.reduce((a, k) => a + Math.abs(c.pot[k] - (c.anlag?.[k] ?? c.pot[k])), 0);

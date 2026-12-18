@@ -48,7 +48,7 @@ import { tornadoSteg } from './tornado';
 import { fallTanke, plantaSatt, plantaUppgravd, skogFoljdTimme, vindfallen } from './skogsvard';
 import { askaSteg, brandHetta, blixtTimme, brandSteg, brinnerSteg, hjalpaKlar, slackaFram, slackaFylld, slackaSigKlar, slackaSteg } from './brand';
 import { berattelse, loggBer, stepBerattelser } from './berattelser';
-import { UTBROTT_ACTS, moodOf, stepHumor, utbrottKlar } from './humor';
+import { UTBROTT_ACTS, moodOf, stepHumor, utbrottFramme, utbrottKlar } from './humor';
 import { glomRykten, handelseKrok, stepRykten } from './rykten';
 import { STR, gastStal, kvallForeStyret, pabudBrott, stepStyre, styretsKvall } from './styre';
 import { bildKrok, gralBlirSlagsmal, kartStridAv, kartStridBorja, lekSteg, kartStridSteg, nastaSteg, serStriden } from './kartstrid';
@@ -342,6 +342,7 @@ fangKrokForrad.krukor = fangKrukorSaknas;
 SLAGVILL.lerkruka = fangKrukaSlag; // fängelset saknar en stor kruka (steg 16.1.155)
 fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // tiden inne (steg 11.12.4)
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
+for (const a of UTBROTT_ACTS) if (ACTS[a].foljer) START[a] = utbrottFramme; // framme hos den hen slår: slaget landar (humor.ts, steg 16.3.186)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)
 MEDAN.buren = burenSteg; // den som bärs hem väntar så länge någon bär hen
 // att dricka (torst.ts): en gång när man kommit fram, och törsten hålls släckt så länge man dricker

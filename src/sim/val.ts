@@ -121,7 +121,7 @@ import { TEK, TEKTAL, forsokChans, forsokVal, knows, laraVal, tekArbete } from '
 import { sportFonster, sportListaVal, sportVal, sportVikt, tittaVal, tittaVikt } from './sport';
 import { handlaFonster, handlaVal } from './handel';
 import { INSTRUMENT, framVal, framVikt, lyssnaFonster, lyssnaVal, spelarPa } from './framtradande';
-import { utbrottBorjar, utbrottNu } from './humor';
+import { utbrottBorjar, utbrottNu, utbrottStart } from './humor';
 import { smakDrag } from './rykten';
 import { PAB, byHotKrok, pabud, pabudBrott, pabudPoang, skams, torkAndelKrok } from './styre';
 import { efterAnfall } from './rovare';
@@ -1292,15 +1292,17 @@ function valjTask(s: State, p: Person) {
 
 // ett utbrott som väntar (steg 3.2.2, humor.ts), när grundbehoven är klara: den som är hungrig, törstig, fryser eller är
 // trött letar mat, vatten, värme eller vila först (needs och arbetet). Den som flyr går ut i skogen, den som är elak går
-// till den andra och den som slår sönder något gör det där hen står
+// till den andra och den som slår sönder något gör det där hen står. Den som slår (handlingen har foljer i ACTS) går fram till
+// den andra, och slaget landar först där (utbrottFramme i START, steg 16.3.186)
 function utbrottVal(s: State, p: Person, v: Val) {
   if (!p.ubr || p.hunger < KROPP.hungrig || torstig(p, 0) || p.warm < KROPP.kallt || p.rest < KROPP.trottDag) return false;
   const u = utbrottNu(s, p);
   if (!u) return false;
-  utbrottBorjar(s, p, u.k, u.mal, u.ting, u.stn);
+  if (u.mal && ACTS[u.rad.act].foljer) utbrottStart(s, p, u.k);
+  else utbrottBorjar(s, p, u.k, u.mal, u.ting, u.stn);
   set(v, u.rad.act, 'Mår mycket dåligt');
   v.dur = u.dur; v.tool = u.k; // utbrottet: symbolen över huvudet (utbIkon) och namnet (verktyg)
-  if (u.mal) v.spot = { x: u.mal.x, y: u.mal.y };
+  if (u.mal) { v.spot = { x: u.mal.x, y: u.mal.y }; v.ref = u.mal.id; }
   else if (u.ting) { v.spot = { x: p.x, y: p.y }; v.ref = u.ting.id; }
   else if (u.stn) { v.spot = vidStation(u.stn); v.ref = u.stn.id; } // stationen eller möbeln (steg 16.1.179)
   return true;
