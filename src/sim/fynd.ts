@@ -728,6 +728,15 @@ export function naraByn(s: State, k: string) {
   if (!c || c.h !== h) m.set(s, c = { h, v: {} });
   return c.v[k] ??= !!NARA[k]?.(s);
 }
+// växer det vilda k nära byn just nu (steg 16.3.42): en ruta inom en dags arbete där värmekartan för k har något (richness),
+// som naraMark. Räknas en gång i timmen per lager, som naraByn (färgväxterna till banret, flaggVaxter i flagga.ts)
+const vildCache = tvaDelar<{ h: number; v: Record<string, boolean> }>();
+export function vildNaraByn(s: State, k: FyndId) {
+  const h = Math.floor(s.now / HOUR), m = egen(vildCache);
+  let c = m.get(s);
+  if (!c || c.h !== h) m.set(s, c = { h, v: {} });
+  return c.v[k] ??= naraMark(s, (_g, i) => richness(s, k, i % W + 0.5, Math.floor(i / W) + 0.5) > 0);
+}
 // finns det en ruta inom en dags arbete från byn (som prospect) där f säger ja
 function naraMark(s: State, f: (g: Ground, i: number) => boolean) {
   const m = bynsMitt(s), g = groundOf(s), lager = bynsAvstand(s);

@@ -7,9 +7,9 @@
 // ser ut när det vävs (flaggaNu i flagga.ts), och den blir byns flagga (s.flagga).
 import { balans } from './balans';
 import { DAY, HOUR, type Person, type State } from './typer';
-import { type Ting, allaTing, newTing, tingOf } from './agande';
+import { type Ting, allaTing, halvOf, newTing, tingOf } from './agande';
 import { BYN } from './egendom';
-import { flaggaNu, flaggText, radFlagga } from './flagga';
+import { flaggaNu, flaggText, flaggVaxter, flaggVaxterFinns, radFlagga } from './flagga';
 import { ALDER, ageOf, byId, count, forstaGang, living, log, relKey, soverNu, stat } from './folk';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
@@ -59,7 +59,17 @@ GJORD.baner = (s: State, p: Person, t: Ting) => {
 };
 // projektet: som de andra redskapen, med en egen vikt och det som står på spel. Banret är byns: ingen familj saknar ett eget
 // (egen), så det görs för byns skull och inte som pyssel på fritiden
-if (PROJEKT.baner) laggTillProjekt({ baner: { ...PROJEKT.baner, vikt: BANER.vikt, spel: banerSpel, egen: () => 0 } });
+// Färgerna i flaggan är material som banret behöver (steg 16.3.42): växterna till färgerna byn kan få (flaggVaxter i flagga.ts) står
+// i receptet bredvid yllet och virket, så att projektet saknar dem (projektSaknar) och byn skördar eller samlar dem som annat
+// material, och banret vävs när de finns i förrådet. Vävningen tar dem inte: flaggFarger räknar dem när banret vävs, och baden vid
+// örtköket tar dem (farg.ts). Ett påbörjat baner vävs färdigt
+if (PROJEKT.baner) {
+  const bas = PROJEKT.baner;
+  laggTillProjekt({ baner: { ...bas, vikt: BANER.vikt, spel: banerSpel, egen: () => 0,
+    kan: (s, p, f) => bas.kan(s, p, f) && (!!halvOf(s, p, ['baner']) || flaggVaxterFinns(s)),
+    recept: (s, p, f) => { const r = bas.recept?.(s, p, f); return r && { ...r, av: { ...r.av, ...flaggVaxter(s) } }; },
+  } });
+}
 
 // ---------- banret som byte (steg 15.5.14, Striden i detalj: Banret som byte) ----------
 // Ett baner som tas i strid är ett byte. Vinnarna hänger det i hirdhuset eller långhuset som en trofé, och den som ser det får en

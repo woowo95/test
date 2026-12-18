@@ -1,6 +1,6 @@
 // Scenarier för fas 15, grupp 47 (byns flagga, banret, banret som byte och merkesmannen, steg 15.5.11–15.5.14).
 import * as SIM from '../../sim';
-import { SCENARIER, klockan, kor, medBank, testBy } from './hjalp';
+import { SCENARIER, klockan, kor, korTills, medBank, testBy } from './hjalp';
 import { readFileSync } from 'node:fs';
 import { FK, FLAGGMOTIV, flaggPal, flaggRader } from '../../ui/flaggbild';
 import { ritaPergament } from '../../ui/pergament';
@@ -39,6 +39,16 @@ SCENARIER.flagga = {
     let skiljer = 0;
     for (let i = 0; i < b0.data.length; i += 4) if (b0.data[i] !== b1.data[i] || b0.data[i + 1] !== b1.data[i + 1]) skiljer++;
     const kod = readFileSync(new URL('../../ui/varldskarta.ts', import.meta.url), 'utf8');
+    // färgväxterna är material som banret behöver (steg 16.3.42): en hotad by med vejde mogen på åkern men ingen i förrådet
+    const vb = vejdeBy(), fore = SIM.flaggVaxter(vb.s), bv = SIM.PROJEKT.baner, ingenFarg = SIM.cloneState(vb.s);
+    const kanFore = SIM.living(vb.s).some(p => SIM.ageOf(p, vb.s.now) >= SIM.ALDER.vuxen && bv.kan(vb.s, p, { kyla: false, gras: 0 }));
+    SIM.projektSaknarRakna(vb.s);
+    const saknas = vb.s.projektSaknar?.vejde?.beh ?? 0;
+    let skordat = 0;
+    const tim = korTills(vb.s, () => SIM.banerOf(vb.s).length > 0, 72 * 3600, () => { skordat = Math.max(skordat, SIM.amountOf(vb.s, 'vejde')); });
+    const vb1 = SIM.banerOf(vb.s)[0];
+    // samma by utan någon som kan Färgning: växterna behövs inte, och banret vävs ofärgat
+    for (const p of SIM.living(ingenFarg)) if (p.tek) delete p.tek.fargning;
     return [
       [`olika frön ger olika flaggor i en by utan minnen (${nycklar.size} av 40), och byarna i världen olika (${radNyck.size} av ${rader.length})`, nycklar.size >= 30 && radNyck.size >= Math.min(rader.length, Math.ceil(rader.length * 0.7))],
       ['två byar med olika frö har olika flaggor', SIM.flaggNyckel(SIM.flaggaNu(a)) !== SIM.flaggNyckel(SIM.flaggaNu(s))],
@@ -48,6 +58,9 @@ SCENARIER.flagga = {
       [`varje flagga är 16 × 16 punkter i paletten (${alla.length} flaggor), formerna skiljer sig och varje motiv har en platshållare`, form && formBild.size === Object.keys(SIM.FLAGGDELAR.form).length && motivOk],
       [`flaggan ritas vid byn på världskartan (${skiljer} punkter)`, skiljer >= 40],
       ['kartan ritar flaggan över färderna och sällskapen och i byns ruta', /radensFlagga\(s, f\.fran\)/.test(kod) && /byFlagga\(s\); g\.drawImage\(flaggBild/.test(kod) && /class="vkFlagga"/.test(kod)],
+      [`vejden på åkern är material som banret behöver när någon kan Färgning (${Object.entries(fore).map(([k, n]) => `${n} ${k}`).join(', ') || 'inget'}; projekten saknar ${saknas} vejde), och banret vävs inte innan den finns`, !!vb.f && fore.vejde === 2 && saknas >= 2 && !kanFore],
+      [`utan någon som kan Färgning behöver banret inga växter (${Object.keys(SIM.flaggVaxter(ingenFarg)).join(', ') || 'inga'})`, !Object.keys(SIM.flaggVaxter(ingenFarg)).length],
+      [`byn skördar vejden (${skordat} i förrådet som mest) och väver ett baner efter ${(tim / 3600).toFixed(1)} timmar som väntar på ${vb1?.fargMal?.join(' och ') ?? 'inga bad'}`, skordat >= 2 && !!vb1 && !!vb1.fargMal?.includes('blatt')],
     ];
   },
 };
@@ -63,6 +76,16 @@ export const banerBy = (hotad: boolean) => {
   s.seder.v.fejd = hotad ? 1 : -0.5;
   if (!hotad) { s.vargar = []; delete s.rovare; delete s.bjornJakt; } // inga rovdjur eller rövare nära
   return s;
+};
+// banerBy(true) med en som kan Färgning, inga färgväxter i förrådet och ett fält med vejde som är mogen (steg 16.3.42)
+const vejdeBy = () => {
+  const s = banerBy(true);
+  for (const k of ['naver', 'malm', 'bar', 'rolleka', 'mara', 'krapp', 'vejde']) SIM.setAmount(s, k, 0);
+  const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = folk[0];
+  p.tek = { ...p.tek, fargning: 1 };
+  const f = SIM.faltOf(s)[0];
+  if (f) { f.r = SIM.rutorAv(f).map(() => ({ st: 'mogen' as const, g: 'vejde' as const, m: s.now })); SIM.sammanfatta(f); }
+  return { s, f };
 };
 SCENARIER.baner = {
   lang: true,
