@@ -1018,12 +1018,13 @@ export function vardVal(s: State, p: Person, sjalv: boolean): { spot: { x: numbe
 }
 // ropet på hjälp (steg 9.5.16 och 16.3.183, Själv eller andra): den som skadas, svimmar eller börjar föda ropar, och larmet hörs
 // inom HALSA.ropR rutor. Den närmaste vakna som vill gå till hen (vardVal: vuxen, kan gå, har händer som duger och ingen annan går
-// redan dit) avbryter det hen gör och väljer om, som den som ser en strid (serStriden) eller vattnet stiga. Det som fortsätter i en
-// brand fortsätter också nu (larmAvbryter): den som vårdar, föder, slåss eller bärs
+// redan dit) avbryter det hen gör och väljer om, som den som ser en strid (serStriden) eller vattnet stiga. Den som har något mer
+// brådskande för sig eller själv är i fara fortsätter (larmAvbryter, 'rop' i fältet fortsatter i ACTS): den som vårdar, föder,
+// slåss, bärs, släcker en eld, går undan eller gömmer sig
 export function ropaPaHjalp(s: State, q: Person) {
   q.ropT = s.now;
   const nara = (p: Person) => Math.hypot(p.x - q.x, p.y - q.y);
-  const hor = living(s).filter(p => p !== q && p.task && vaken(p) && larmAvbryter(p.task.act, 'brand') && nara(p) < HALSA.ropR).sort((a, b) => nara(a) - nara(b));
+  const hor = living(s).filter(p => p !== q && p.task && vaken(p) && larmAvbryter(p.task.act, 'rop') && nara(p) < HALSA.ropR).sort((a, b) => nara(a) - nara(b));
   for (const p of hor) if (vardVal(s, p, false)?.ref === q.id) { avbryt(s, p); count(s, 'ropet hördes'); return; }
 }
 // rätten till vård (steg 9.5.9, "Rätt till vård" i designdokumentet): hur mycket före de andra p vårdar q, efter sederna och
