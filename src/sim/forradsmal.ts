@@ -172,8 +172,8 @@ export const onskatDygn = (k: Resurs, v: number, extra = 0) => { const r = FORRA
 export const kallt = (s: State) => kallTid(ageIndex(s));
 export const buffert = (s: State, k: Resurs, extra = 0) => { const r: Forradsmal = FORRADSMAL[k]; return onskatDygn(k, pabud(s, r.pabud), extra) * (r.kyla && kallt(s) ? r.kyla : 1); };
 // lyxmålet: det byn skulle vilja ha, matt gånger bufferten, före platsen. Lyxtaket (steg 16.3.90) är aldrig större än lagret rymmer,
-// samma regel som för materialen (takOch): det minsta av målet och platsen i dygn, och aldrig under bufferten. Det byn vill ha över
-// platsen är byggbehovet (villHaMer)
+// samma regel som för materialen (takOch): det minsta av målet och platsen i dygn, och aldrig under bufferten. Byggbehovet för
+// lagret frågar inte målen utan det som tar skada ute utan plats (lagerBehov i byggplan.ts, steg 16.3.123)
 export const lyxmal = (s: State, k: Resurs, extra = 0) => FORRADSMAL[k].matt * buffert(s, k, extra);
 // så många dygn av resursen k lagerplatserna rymmer (räknat en gång i timmen i materialTimme, s.arbBehov.mal); okänt = ingen gräns
 export const platsDygn = (s: State, k: Resurs) => (s.arbBehov?.mal?.[k]?.t ?? Infinity) / Math.max(1e-9, FORRADSMAL[k].perDygn(s));
@@ -349,17 +349,9 @@ export function materialJag(s: State, p: Person, k: Materialslag) {
     jag: mayTake(s, p, k) + living(s).reduce((m, q) => q !== p && isFamily(q, p) ? m + ownsAmount(s, q, k) : m, 0), bJag: b / n,
   }));
 }
-// vill byn ha mer av slaget k än det har (steg 7.2.18)? Målen före begränsningen mot platsen: lagret görs större bara för det som
-// fattas upp till lyxtaket, inte för allt som råkar ligga bredvid. Ett slag har ett mål, i samma ordning som overTaket: ett material
-// (också grenarna, som brinner men är material) sitt eget, bränslet som inte är material (ved och torv) vedens och maten matens (steg 16.3.123)
-export function villHaMer(s: State, k: string) {
-  if (k in MATERIALMAL) return amountOf(s, k) < FORRAD.materialMatt * Math.max(1, materialBuffert(s, k as Materialslag));
-  if (bransleOf(k) > 0) return woodDays(s) < lyxmal(s, 'ved'); // bränslet (fältet bransle i SAKER, steg 16.3.122)
-  if (isFood(k)) return foodDaysAll(s) < lyxmal(s, 'mat');
-  return true;
-}
 // är förrådet av slaget k vid eller över sitt tak (steg 15.1.45)? Det som är över taket bärs inte in och räknas inte till förrådet
-// (lager.ts). Ett material har sitt tak (materialTak, också grenarna som tändmaterial), bränslet (ved och torv) och maten sitt lyxtak i dygn; det
+// (lager.ts). Ett slag har ett mål: ett material sitt tak (materialTak, också grenarna, som brinner men räknas som material och inte
+// också som ved, steg 16.3.123), bränslet (ved och torv) och maten sitt lyxtak i dygn; det
 // som saknar förrådsmål har inget tak. Samma fråga för alla saker
 export function overTaket(s: State, k: string) {
   if (k in MATERIALMAL) return overTak(s, k as Materialslag);

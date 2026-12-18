@@ -51,8 +51,7 @@ import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 // (`nyEld`, `finishStation`, `flyttaElden`).
 export const LAGER = balans('lager', {
   utanDygn: 1, // det som legat på marken utan plats räknas som ett medel över så här många dygn (steg 12.1.18)
-  utanMin: 0.25, // ... och lagret växer när medlet är minst så här många saker
-  uteDygn: 10, // byggplanen räknar slitaget på det som saknar plats över så här många dygn (lagret ute mot hyllan och huset, steg 16.1.173)
+  uteDygn: 10, // byggplanen räknar slitaget på det som saknar plats över så här många dygn: mot vad en utbyggnad kostar (steg 16.3.123) och lagret ute mot hyllan och huset (steg 16.1.173)
   tomBort: 1, // en lagerplats ute som stått helt tom så här många dygn tas bort, utom byns sista (steg 16.1.173)
   // lagerplatserna (zoner)
   forradFran: 4, // med så här många vanliga lagerplatser är ett förrådshus värt mer än en lagerplats till (inget tak på lagerplatserna, steg 7.2.18)
@@ -1362,15 +1361,24 @@ export function tidyStore(s: State) {
   }
   changed(s);
 }
-// ---------- förråden växer med det som inte får plats (steg 12.1.18, Förvaring: Förråden växer) ----------
-// Varje timme räknas det som ligger utanför lagret utan någon ledig ruta att bäras till, och medlet över de senaste dygnen
-// (LAGER.utanDygn) är behovet av mer förvaring, oavsett om byn vill ha mer av saken
+// ---------- förråden växer med det som tar skada ute (steg 12.1.18 och 16.3.123, Förvaring: Förråden växer) ----------
+// Det som ligger utanför lagret utan någon ledig ruta att bäras till och tar skada där (ruttnar, blir blött eller multnar) är
+// behovet av mer förvaring, oavsett om byn vill ha mer av saken. Det som inte tar skada ute (sten, flinta) ger inget behov
+// det som saknar plats och tar skada där det ligger
+export const utanPlatsSkadas = (s: State) => overflow(s).filter(a => wearRate(a.k) > 0 && lagerFullt(s, a.k));
+// vad högen a förlorar per timme där den ligger, i grundvärde: skicket den tappar (som slitaget räknar det, wearAt och wearMult)
+// gånger värdet
+export const forlustPerTim = (s: State, a: Stack, temp = temperature(s)) => grundvarde(a.k) * a.n * wearAt(a.k, wearMult(s, a.x, a.y), true, temp);
+// Varje timme räknas högarna och förlusten, och medlet över de senaste dygnen (LAGER.utanDygn) är behovet: v högar (förrådshuset,
+// byggnader.ts) och f grundvärde per timme (lagret, lagerBehov i byggplan.ts)
 export function matUtanPlats(s: State) {
-  const n = overflow(s).filter(a => lagerFullt(s, a.k)).length, u = s.utanPlats ?? { v: 0, t: s.now };
+  const ute = utanPlatsSkadas(s), temp = temperature(s), u = s.utanPlats ?? { v: 0, t: s.now };
+  const forlust = ute.reduce((v, a) => v + forlustPerTim(s, a, temp), 0);
   const f = Math.exp(-Math.max(0, s.now - u.t) / (LAGER.utanDygn * DAY));
-  s.utanPlats = { v: u.v * f + n * (1 - f), t: s.now };
+  s.utanPlats = { v: u.v * f + ute.length * (1 - f), f: (u.f ?? 0) * f + forlust * (1 - f), t: s.now };
 }
 export const utanPlatsNu = (s: State) => s.utanPlats?.v ?? 0;
+export const utanForlustNu = (s: State) => s.utanPlats?.f ?? 0;
 // finns ingen ledig ruta i någon lagerplats där saken får ligga?
 // en ruta där ett träd ännu står i ett lager i skogen, eller en stubbe, rymmer inget än (roomIn). Trädet fälls ändå (rojPlatser i
 // skog.ts), så när byn frågar om lagret är fullt är rutan snart ledig: annars växte lagret in i skogen, fick fler träd och växte
@@ -1393,8 +1401,8 @@ export function lagerStorre(s: State) {
   const zs = zonesOf(s);
   let grew = -1;
   for (let rep = 0; rep < LAGER.vaxSteg; rep++) {
-    // bara det som inte har någon ledig ruta: det andra väntar bara på att bäras in
-    const o = overflow(s).filter(a => lagerFullt(s, a.k)), i = zs.findIndex((z, j) => !fastZon(z) && o.some(a => allows(z, a.k)) && growOf(s, j));
+    // bara det som inte har någon ledig ruta och tar skada ute: det andra väntar bara på att bäras in, eller klarar sig ute
+    const o = utanPlatsSkadas(s), i = zs.findIndex((z, j) => !fastZon(z) && o.some(a => allows(z, a.k)) && growOf(s, j));
     if (i < 0) break;
     zs[i] = growOf(s, i)!; grew = i;
   }
@@ -1439,7 +1447,7 @@ export function flyttaLager(s: State, z: Zone) {
 export function lagerUteKostnad(s: State) {
   let v = 0;
   const d = LAGER.ute * vaderSlit(s) - LAGER.inne;
-  for (const a of overflow(s)) if (lagerFullt(s, a.k)) v += grundvarde(a.k) * a.n * wearRate(a.k) * 24 * LAGER.uteDygn * d;
+  for (const a of utanPlatsSkadas(s)) v += grundvarde(a.k) * a.n * wearRate(a.k) * 24 * LAGER.uteDygn * d;
   return Math.max(0, v);
 }
 // så många rutor lagerStorre skulle lägga till, utan att ändra något
@@ -1449,7 +1457,7 @@ export function lagerVaxRutor(s: State) {
   let n = 0;
   try {
     for (let rep = 0; rep < LAGER.vaxSteg; rep++) {
-      const o = overflow(s).filter(a => lagerFullt(s, a.k)), i = kopia.findIndex((z, j) => !fastZon(z) && o.some(a => allows(z, a.k)) && growOf(s, j));
+      const o = utanPlatsSkadas(s), i = kopia.findIndex((z, j) => !fastZon(z) && o.some(a => allows(z, a.k)) && growOf(s, j));
       if (i < 0) break;
       const g = growOf(s, i)!; n += g.w * g.h - kopia[i].w * kopia[i].h; kopia[i] = g;
     }

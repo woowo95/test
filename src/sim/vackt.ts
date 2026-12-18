@@ -18,7 +18,7 @@ import { radVaror, sakerIGrupp, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { isFood, SAK_LIST, SAKER } from './saker';
 import { rattInfo, TILLAGNING } from './ratter';
 import { ar_vatska } from './vatskor';
-import { amountOf, isStored, laggIn, lagerNy, lagerStorre, stacksOf } from './lager';
+import { amountOf, isStored, laggIn, lagerNy, lagerStorre, stacksOf, wearRate } from './lager';
 import { newTing } from './agande';
 import { planeraHus } from './byggplan';
 import { bitsOf, housesOf, Hus, MATERIAL, husRutor, iHusRek, touch } from './byggnad';
@@ -375,7 +375,7 @@ export function byggForrad(b: State, r: VarldRad) {
 function iLagret(b: State, hus = true) {
   for (let n = 0; n < 40; n++) {
     const ute = stacksOf(b).filter(a => !isStored(b, a.x, a.y));
-    if (!ute.length) break;
+    if (!ute.some(a => wearRate(a.k) > 0)) break; // det som inte tar skada ute ger inget lagerbehov (steg 16.3.123)
     if (!lagerStorre(b) && !lagerNy(b)) break;
     b.stackar = (b.stackar ?? []).filter(a => !ute.includes(a));
     for (const a of ute) put(b, a.k, a.n, a.ag, a.c);

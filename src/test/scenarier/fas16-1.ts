@@ -2191,7 +2191,7 @@ SCENARIER.lagerutevag = {
     if (!h || !z) return [['byn har ett förrådshus', false]];
     for (const k of ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.setAmount(s, k, 0);
     SIM.setAmount(s, 'plankor', 4); SIM.setAmount(s, 'rep', 4);
-    const fyll = (v: SIM.State, n: number) => { SIM.setAmount(v, 'skinn', SIM.rutaOf('skinn') * n); v.utanPlats = { v: 5, t: v.now }; };
+    const fyll = (v: SIM.State, n: number) => { SIM.setAmount(v, 'skinn', SIM.rutaOf('skinn') * n); v.utanPlats = { v: 5, f: SIM.utanPlatsSkadas(v).reduce((m, a) => m + SIM.forlustPerTim(v, a), 0), t: v.now }; }; // skinnen har legat ute utan plats en tid och tar skada (steg 16.3.123)
     const allaRutor = SIM.zonesOf(s).reduce((n, q) => n + q.w * q.h, 0);
     fyll(s, allaRutor + 12);
     for (const p of s.people) p.tek = { ...p.tek, hylla: 1 };

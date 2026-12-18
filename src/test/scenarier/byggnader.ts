@@ -48,23 +48,23 @@ SCENARIER.byggnader = {
 
 // kläderna från början (steg 10.2.73) tas bort i prov som räknar med familjernas förmögenhet utan dem
 SCENARIER.fulltforrad = {
-  text: 'Steg 12.1.18: förråden växer med det som inte får plats. Det som legat på marken utan plats de senaste dygnen räknas som ett medel, lagerplatsen växer av det också när byn har mer än sitt mål, och förrådshuset får både en utbyggnad och ett nytt hus som förslag',
+  text: 'Steg 12.1.18 och 16.3.123: förråden växer med det som inte får plats och tar skada ute. Det som legat på marken utan plats de senaste dygnen räknas som ett medel, lagerplatsen växer av det också när byn har mer än sitt mål, och förrådshuset får både en utbyggnad och ett nytt hus som förslag',
   kor: () => {
     const s = createState(1, START);
     const zs = SIM.zonesOf(s), upptagen = new Set(SIM.stacksOf(s).map(a => a.y * SIM.W + a.x));
-    // alla lagerplatser fulla av sten, och tre stenar bredvid den första utan plats
+    // alla lagerplatser fulla av sten, och tre högar fisk (som ruttnar ute) bredvid den första utan plats
     for (const z of zs) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!upptagen.has(y * SIM.W + x)) { (s.stackar ??= []).push({ k: SIM.allows(z, 'sten') ? 'sten' : 'bar', n: SIM.allows(z, 'sten') ? 40 : 1, x, y, c: 1 } as NonNullable<SIM.State["stackar"]>[number]); upptagen.add(y * SIM.W + x); }
     const z0 = zs[0], bredvid: { x: number; y: number }[] = [];
     for (let x = z0.x - 1; x <= z0.x + z0.w && bredvid.length < 3; x++) for (const y of [z0.y - 1, z0.y + z0.h]) if (bredvid.length < 3 && SIM.usable(s, x, y) && !upptagen.has(y * SIM.W + x) && SIM.zoneAt(s, x, y) < 0) { bredvid.push({ x, y }); upptagen.add(y * SIM.W + x); }
-    for (const q of bredvid) s.stackar!.push({ k: 'sten', n: 1, x: q.x, y: q.y, c: 1 } as NonNullable<SIM.State["stackar"]>[number]);
+    for (const q of bredvid) s.stackar!.push({ k: 'abborre', n: 20, x: q.x, y: q.y, c: 1 } as NonNullable<SIM.State["stackar"]>[number]);
     SIM.changed(s);
     const utan = SIM.overflow(s).filter(a => SIM.lagerFullt(s, a.k)).length;
     SIM.matUtanPlats(s);
     const forst = SIM.utanPlatsNu(s);
     s.now += 6 * SIM.HOUR; SIM.matUtanPlats(s); const sex = SIM.utanPlatsNu(s);
     s.now += 18 * SIM.HOUR; SIM.matUtanPlats(s); const dygn = SIM.utanPlatsNu(s);
-    // byn har mer sten än den vill ha, och lagret växer ändå
-    const mal = !SIM.villHaMer(s, 'sten'), yta = () => SIM.zonesOf(s).reduce((n, z) => n + z.w * z.h, 0), fore = yta(), antal = SIM.zonesOf(s).length;
+    // byn har mer mat än sitt mål, och lagret växer ändå
+    const mal = SIM.overTaket(s, 'abborre'), yta = () => SIM.zonesOf(s).reduce((n, z) => n + z.w * z.h, 0), fore = yta(), antal = SIM.zonesOf(s).length;
     SIM.planLager(s);
     const vaxte = yta() > fore || SIM.zonesOf(s).length > antal;
     // förrådshuset: det som legat utan plats ökar behovet, och behovet pekar inte ut ett hus att bygga ut
@@ -75,7 +75,7 @@ SCENARIER.fulltforrad = {
     return [
       [`det som ligger bredvid lagret utan ledig ruta räknas (${utan} saker)`, utan === bredvid.length && bredvid.length === 3],
       [`medlet växer med tiden: ${forst.toFixed(2)} direkt, ${sex.toFixed(2)} efter sex timmar och ${dygn.toFixed(2)} efter ett dygn`, forst < 1e-9 && sex > 0.5 && dygn > sex && dygn < 3],
-      [`lagret växer av det, också när byn har mer sten än sitt mål (${mal ? 'mer än målet' : 'under målet'}, ${fore} rutor blev ${yta()})`, mal && vaxte],
+      [`lagret växer av det, också när byn har mer mat än sitt mål (${mal ? 'mer än målet' : 'under målet'}, ${fore} rutor blev ${yta()})`, mal && vaxte],
       [`behovet av förrådshus växer med det som legat utan plats (${a0.plats} mot ${a1.plats} rutor, ${a0.v.toFixed(2)} mot ${a1.v.toFixed(2)})`, a1.plats > a0.plats || a1.v > a0.v],
       [`förrådsbehovet pekar inte ut ett hus: utbyggnaden och ett nytt hus är båda förslag (${nytt} nya hus föreslås)`, a1.hus === undefined && nytt > 0],
     ];
@@ -621,12 +621,12 @@ SCENARIER.lager = {
     // när lagret växer över marken där någon lagt flera saker på en ruta (grenar och ved av ett fällt träd) ligger det
     // sedan bara en sak på varje ruta i förrådet, och inget försvinner (riktad-körningen i steg 3.10.25, by 8920)
     const vx = createState(3, START), vz = zoneOf(vx), ut = br + 1, tot = () => (vx.stackar ?? []).reduce((a, q) => a + q.n, 0);
-    vx.ting = []; vx.stackar = [{ k: 'sten', n: 1, c: 1, x: vz.x - 1, y: vz.y }]; // bredvid lagerplatsen: lagret är fullt och växer
+    vx.ting = []; vx.stackar = [{ k: 'abborre', n: 1, c: 1, x: vz.x - 1, y: vz.y }]; // bredvid lagerplatsen: lagret är fullt och växer för fisken som ruttnar ute (steg 16.3.123)
     for (let y = vz.y; y < vz.y + vz.h; y++) for (let x = vz.x; x < vz.x + vz.w; x++) vx.stackar.push({ k: 'grenar', n: 1, c: 1, x, y });
     for (let y = vz.y - ut; y < vz.y + vz.h + ut; y++) for (let x = vz.x - ut; x < vz.x + vz.w + ut; x++) if (!isStored(vx, x, y) && usable(vx, x, y)) vx.stackar.push({ k: 'grenar', n: 1, c: 1, x, y }, { k: 'ved', n: 1, c: 1, x, y });
     const vxFore = tot(), vxYta = vz.w * vz.h;
-    vx.utanPlats = { v: 1, t: vx.now }; // stenen har legat där utan plats en tid (steg 12.1.18)
-    (SIM.planLager(vx), SIM.tidyStore(vx));
+    vx.utanPlats = { v: 1, f: SIM.utanPlatsSkadas(vx).reduce((m, a) => m + SIM.forlustPerTim(vx, a), 0), t: vx.now }; // fisken har legat där utan plats en tid (steg 12.1.18)
+    (SIM.lagerStorre(vx), SIM.tidyStore(vx)); // lagret görs större (byggplanen väljer mellan det och en ny lagerplats, planLager)
     const vxRutor = new Map<number, number>();
     for (const q of vx.stackar) if (isStored(vx, q.x, q.y)) vxRutor.set(q.y * SIM.W + q.x, (vxRutor.get(q.y * SIM.W + q.x) ?? 0) + 1);
     const vxTva = [...vxRutor.values()].filter(n => n > 1).length, vxStor = zoneOf(vx).w * zoneOf(vx).h;

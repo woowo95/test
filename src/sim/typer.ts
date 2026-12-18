@@ -541,7 +541,7 @@ export interface State {
   takter?: Record<string, number>; // när varje rad i TAKTER räknades sist (steg 10.2.14, steg.ts)
   bjornUndan?: { fran: number; till: number; x0: number; y0: number; x1: number; y1: number }; // björnen går bort efter en strid (steg 9.2.30)
   larmV?: number; // ökar när något händer i ett larm (någon skadas eller dör), så att rollerna väljs om (steg 9.5.19, roller.ts)
-  utanPlats?: { v: number; t: number }; // det som legat på marken utan plats i lagret, ett medel över de senaste dygnen (steg 12.1.18, lager.ts)
+  utanPlats?: { v: number; f?: number; t: number }; // det som legat på marken utan plats i lagret och tar skada där, ett medel över de senaste dygnen: v högar och f grundvärde förlorat per timme (steg 12.1.18 och 16.3.123, lager.ts)
   plockat?: Record<string, { n: number; t: number }>; // det som plockats av grenar och stenar på en ruta och när (steg 9.2.53, steg.ts); det växer tillbaka
   testTorr?: 1; // testläget: marken är torkad helt (steg 9.2.24, brand.ts); bara i kopian av byn
   nedslag?: { x: number; y: number; t: number }[]; // blixtens senaste nedslag (steg 9.2.21, brand.ts): gränssnittet ritar blixten där

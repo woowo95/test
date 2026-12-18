@@ -18,7 +18,7 @@ import { PLATS, rektAvstand } from './plats';
 import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
 import { arFlertal, artikel, heltOrd, stor, tal, husIMening } from './ord';
 import { harSak, knows } from './teknik';
-import { LAGER, isStored, stacksOf, matUtanPlats, utanPlatsNu, amountOf, changed, flyttaLager, inZone, lagerFullt, lagerNy, overflow, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
+import { LAGER, isStored, stacksOf, matUtanPlats, utanForlustNu, utanPlatsSkadas, amountOf, changed, flyttaLager, inZone, lagerNy, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
 import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
@@ -321,8 +321,14 @@ const lagerForslag = (s: State, b: ByggBehov, at: 'lagerStorreA' | 'lagerNyA', r
 };
 const lagerStorreA: AtgardDef = { namn: 'En större lagerplats', steg: 0, foresla: (s, b) => lagerForslag(s, b, 'lagerStorreA', lagerVaxRutor(s)) };
 const lagerNyA: AtgardDef = { namn: 'En ny lagerplats', steg: 0, foresla: (s, b) => lagerForslag(s, b, 'lagerNyA', LAGER.nyBredd * LAGER.nyHojd) };
-// det som legat utan plats (steg 12.1.18) och inte har en ledig ruta
-const lagerBehov = (s: State) => utanPlatsNu(s) >= LAGER.utanMin && overflow(s).some(a => lagerFullt(s, a.k));
+// det som legat ute utan plats tar skada (steg 12.1.18 och 16.3.123): förlusten per timme (ett medel, utanForlustNu) över
+// LAGER.uteDygn dygn, i grundvärde, är minst vad den minsta utbyggnaden av lagret kostar i mark. Det som inte tar skada ute (sten)
+// ger inget behov, och byns förrådsmål frågas inte
+const lagerBehov = (s: State) => {
+  if (!utanPlatsSkadas(s).length) return false;
+  const rutor = lagerVaxRutor(s) || LAGER.nyBredd * LAGER.nyHojd;
+  return utanForlustNu(s) * 24 * LAGER.uteDygn >= rutor * PLAN.markRuta;
+};
 // hyllan byggplanen valt är på väg: den byggs som ett projekt (forvarBrist i stationer.ts). Den glöms när den står där, när högen
 // är borta eller när ingen hunnit bygga den på PLAN.husVanta dygn
 function hyllPlanNu(s: State) {

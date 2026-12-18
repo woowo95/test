@@ -1398,7 +1398,7 @@ SCENARIER.lyxplats = {
       [`och slutar: inget arbete för veden börjar när förrådet är vid platsen (${overPlats.map(x => `${x.wd.toFixed(2)} mot ${x.plats.toFixed(2)}`).join(', ') || 'inget'}), och veden når aldrig lyxmålet (som mest ${ls.hogstWd.toFixed(2)} dygn mot ${ls.mal.toFixed(2)})`, overPlats.length === 0 && ls.hogstWd < ls.mal],
       [`över platsen (${over.wd.toFixed(2)} dygn) väger det mindre att fylla veden i den lilla byn (${over.sc.toFixed(3)}) än i en by med ett stort vedlager och lika mycket ved (${overStor.sc.toFixed(3)})`, over.sc < overStor.sc],
       [`ingen ved läggs ute utanför lagerplatserna (som mest ${ls.ute.toFixed(1)} ved i den lilla byn)`, ls.ute < 1],
-      [`vid platsen vill byn ändå ha mer ved (lyxmålet), byggbehovet som gör lagret större: ${SIM.villHaMer(sma.s, 'ved')}`, ls.wd < ls.mal && SIM.villHaMer(sma.s, 'ved')],
+      [`vid platsen är veden ändå under lyxmålet (${ls.wd.toFixed(2)} mot ${ls.mal.toFixed(2)} dygn)`, ls.wd < ls.mal],
       [`maten med ${ms.fd.toFixed(2)} dygn mat, över platsen i det lilla matlagret (${mPlats.toFixed(2)}): lyxtaket ${ms.tak.toFixed(2)} mot ${mst.tak.toFixed(2)} i det stora, fyllaMat väger ${ms.sc.toFixed(3)} mot ${mst.sc.toFixed(3)} och varansKvar för en matsyssla ${ms.kvar.toFixed(3)} mot ${mst.kvar.toFixed(3)}`, Math.abs(ms.fd - mst.fd) < 0.05 * mst.fd && ms.fd > mPlats && ms.sc < mst.sc && ms.kvar < mst.kvar],
     ];
   },
@@ -3207,7 +3207,7 @@ SCENARIER.bransle = {
     // förrådsmålets tak: med mycket torv och ingen ved är bränslet över taket, för torven som för veden
     const t = SIM.cloneState(s);
     SIM.laggIn(t, 'torv', 4000, g.id);
-    const tak = [SIM.overTaket(t, 'torv'), SIM.overTaket(t, 'ved'), SIM.villHaMer(t, 'torv')];
+    const tak = [SIM.overTaket(t, 'torv'), SIM.overTaket(t, 'ved')];
     // en ny sak med fältet bransle och ingen annan ändring
     const SK = SIM.SAKER as Record<string, SIM.SakDef | undefined>, LIST = SIM.SAK_LIST as string[];
     SK.provbransle = { namn: 'Provbränsle', stack: 20, mapp: 'Bränsle', bransle: 0.8 };
@@ -3224,7 +3224,7 @@ SCENARIER.bransle = {
         [`fältet på raderna (ved ${SIM.bransleOf('ved')}, grenar ${SIM.bransleOf('grenar')}, torv ${SIM.bransleOf('torv')}, blöt torv ${SIM.bransleOf('blottorv')}, kol ${SIM.bransleOf('kol')}): kolet är inget bränsle för elden`, SIM.bransleOf('ved') === 1 && SIM.bransleOf('grenar') > 0 && SIM.bransleOf('torv') > 0 && SIM.bransleOf('blottorv') > 0 && SIM.bransleOf('kol') === 0],
         [`den som fryser i en by utan ved får torv av den som har över (${fick > 0 ? `${SIM.ownsAmount(s, m, 'torv') - fore} torv` : 'ingen'})`, fick > 0 && SIM.ownsAmount(s, m, 'torv') > fore],
         [`torven byts som veden (raden ${torvRad.id} i BRUK, veden ${vedRad.id})`, torvRad === vedRad],
-        [`torven har förrådsmålets tak: över taket med 4000 torv (${tak[0]}), som veden (${tak[1]}), och byn vill inte ha mer (${tak[2]})`, tak[0] && tak[1] && !tak[2]],
+        [`torven har förrådsmålets tak: över taket med 4000 torv (${tak[0]}), som veden (${tak[1]})`, tak[0] && tak[1]],
         [`den nya saken räknas i byns bränsle (10 st ger ${lager - 5} ved utöver torven)`, Math.abs(lager - 5 - 8) < 1e-9],
         [`den tas i sin ordning, efter veden och före torven (${ordning.join(', ')})`, ordning.indexOf('provbransle') === ordning.indexOf('ved') + 1 && ordning.indexOf('provbransle') < ordning.indexOf('torv')],
         [`elden får den före torven (tog ${togs} ved: ${10 - kvar} av den nya, ${10 - torvKvar} torv)`, 10 - kvar === 5 && torvKvar === 10 && Math.abs(togs - 4) < 1e-9],
@@ -3235,20 +3235,37 @@ SCENARIER.bransle = {
 };
 
 SCENARIER.grenmal = {
-  text: 'Steg 16.3.123: grenarna räknas bara som material i förrådsmålen, inte också som ved. villHaMer frågar grenarnas eget mål (materialet) som overTaket, så att lagret för grenar inte görs större för att veden är låg, och växer när grenarna fattas fast veden räcker',
+  text: 'Steg 16.3.123: lagret växer när det som ligger ute tar skada. Byggbehovet räknas ur vad det som ligger ute utan plats förlorar per tid i grundvärde (ruttnar, blir blött), mot vad en utbyggnad kostar, oavsett förrådsmålen. I en by med ett fullt lager växer lagret för fisk som ruttnar ute, men inte för sten som ligger ute, och inte för grenar bara för att veden är låg. Grenarna räknas som material i förrådsmålen, inte också som ved',
   kor: () => {
+    // en by med alla lagerplatser fulla av sten, och tre högar av slaget k bredvid den första utan ledig ruta; ett dygn går
+    // (fyll = det som fyller lagret: sten, eller ved så att veden räcker). Inget annat ligger i byn
+    const fullBy = (k: string, n: number, fyll: 'sten' | 'ved') => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s);
+      s.stackar = []; SIM.changed(s);
+      const zs = SIM.zonesOf(s), upptagen = new Set<number>();
+      for (const z of zs) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!upptagen.has(y * SIM.W + x)) { s.stackar.push({ k: fyll, n: SIM.rutaOf(fyll), x, y, c: 1 }); upptagen.add(y * SIM.W + x); }
+      const z0 = zs[0], bredvid: { x: number; y: number }[] = [];
+      for (let x = z0.x - 1; x <= z0.x + z0.w && bredvid.length < 3; x++) for (const y of [z0.y - 1, z0.y + z0.h]) if (bredvid.length < 3 && SIM.usable(s, x, y) && !upptagen.has(y * SIM.W + x) && SIM.zoneAt(s, x, y) < 0) { bredvid.push({ x, y }); upptagen.add(y * SIM.W + x); }
+      for (const q of bredvid) s.stackar!.push({ k, n, x: q.x, y: q.y, c: 1 });
+      SIM.changed(s);
+      const yta = () => SIM.zonesOf(s).reduce((m, z) => m + z.w * z.h, 0) + SIM.zonesOf(s).length * 1000, fore = yta();
+      for (let h = 0; h <= 24; h++) { SIM.matUtanPlats(s); s.now += SIM.HOUR; }
+      const utan = SIM.overflow(s).filter(a => a.k === k && SIM.lagerFullt(s, a.k)).length, forlust = SIM.utanForlustNu(s);
+      SIM.planLager(s);
+      return { s, utan, forlust, vaxte: yta() > fore };
+    };
+    const fisk = fullBy('abborre', 10, 'sten'), sten = fullBy('sten', 40, 'sten');
+    const grenLag = fullBy('grenar', 30, 'sten'), grenFull = fullBy('grenar', 30, 'ved');
+    // grenarna i förrådsmålen: låg ved och grenar över sitt eget tak (materialets): grenarna är över taket, veden inte
     const s = SIM.createState(1, START); klockan(s, 10); tandEld(s);
-    // låg ved, och grenar långt över sitt eget mål (materialets tak)
     SIM.setAmount(s, 'ved', 0);
-    const tak = SIM.materialTak(s, 'grenar'), mal = SIM.FORRAD.materialMatt * Math.max(1, SIM.materialBuffert(s, 'grenar'));
-    SIM.setAmount(s, 'grenar', Math.ceil(Math.max(tak, mal) * 3));
-    const vedLag = SIM.woodDays(s) < SIM.lyxmal(s, 'ved'), lagGren = SIM.villHaMer(s, 'grenar'), lagGrenOver = SIM.overTaket(s, 'grenar'), lagVed = SIM.villHaMer(s, 'ved');
-    // mycket ved, och inga grenar
-    SIM.setAmount(s, 'ved', 5000); SIM.setAmount(s, 'grenar', 0);
-    const vedFull = SIM.woodDays(s) >= SIM.lyxmal(s, 'ved'), fullGren = SIM.villHaMer(s, 'grenar'), fullGrenOver = SIM.overTaket(s, 'grenar'), fullVed = SIM.villHaMer(s, 'ved');
+    SIM.setAmount(s, 'grenar', Math.ceil(SIM.materialTak(s, 'grenar') * 3));
+    const gOver = SIM.overTaket(s, 'grenar'), vOver = SIM.overTaket(s, 'ved');
     return [
-      [`veden är låg (${vedLag}) och grenarna över sitt mål: byn vill inte ha fler grenar (${lagGren}), som overTaket (över taket: ${lagGrenOver}), men mer ved (${lagVed})`, vedLag && !lagGren && lagGrenOver && lagVed],
-      [`veden räcker (${vedFull}) och grenarna fattas: byn vill ha fler grenar (${fullGren}, över taket: ${fullGrenOver}), men inte mer ved (${fullVed})`, vedFull && fullGren && !fullGrenOver && !fullVed],
+      [`fisk som ruttnar bredvid ett fullt lager (${fisk.utan} högar, ${fisk.forlust.toFixed(3)} i grundvärde per timme): lagret växer (${fisk.vaxte})`, fisk.utan === 3 && fisk.forlust > 0 && fisk.vaxte],
+      [`sten bredvid ett fullt lager (${sten.utan} högar utan plats, förlust ${sten.forlust.toFixed(3)} per timme): lagret växer inte (${sten.vaxte})`, sten.forlust === 0 && !sten.vaxte],
+      [`grenar bredvid ett fullt lager: lagret växer lika med låg ved (${grenLag.vaxte}, veden ${SIM.woodDays(grenLag.s).toFixed(2)} dygn) som med mycket ved (${grenFull.vaxte}, ${SIM.woodDays(grenFull.s).toFixed(2)} dygn), och förlusten är densamma (${grenLag.forlust.toFixed(4)} mot ${grenFull.forlust.toFixed(4)})`, grenLag.vaxte === grenFull.vaxte && Math.abs(grenLag.forlust - grenFull.forlust) < 1e-9 && SIM.woodDays(grenLag.s) < SIM.lyxmal(grenLag.s, 'ved') && SIM.woodDays(grenFull.s) >= SIM.lyxmal(grenFull.s, 'ved')],
+      [`grenarna räknas som material i förrådsmålen: över sitt tak med låg ved (grenarna ${gOver}, veden ${vOver})`, gOver && !vOver],
     ] as [string, boolean][];
   },
 };
