@@ -44,3 +44,18 @@ Dokumentet: Fliken Samhället, Kultur, sport och konst, Bildstenens motiv (steg 
 Fynd: Raden helig har upplevelserna bonHjalpte, tecken och syn samt trons gudar (gud: true), men ingen händelse eller upplevelse för en högtid. Raden byn har slackte, forutseende, hardVinter, svalt, brand, oversvamning och tornado, men inget om byns grundande. Det finns heller ingen sådan upplevelse i UPPLEVELSER som skulle kunna kopplas in. En bildsten om en högtid eller om grundandet kan alltså aldrig resas.  
 Prövaren: BILDMOTIV i bildsten.ts har raden helig med bonHjalpte, tecken och syn, och trons gudar läggs till via gudarOf (för grundaren som egen händelse, vilket delvis täcker trons grundande). Raden byn har slackte, forutseende, hardVinter, svalt, brand, oversvamning och tornado. Det finns ingen rad för en högtid och ingen för byns grundande, och i UPPLEVELSER (uppvaxt.ts) finns ingen upplevelse för någon av dem. Den närmaste är fester, som inte är kopplad till BILDMOTIV. Dokumentet nämner uttryckligen ”en högtid” och ”grundandet” bland motiven, så sådana bildstenar kan aldrig resas. Fyndet håller delvis: trons grundande täcks till en del av gudarna.
 
+
+## Sorteringen
+
+**kulturen-1**: Dokumentet rättat. Steg 13.8.8 (v536, avbockat) gjorde framträdandet till en rad i FRITID, och koden hänvisar till det steget. Jag rättade Samhället, Kultur, sport och konst, Framträdandet som händelse (Kallelsen). Där står nu att viljan att uppträda är raden framträdande i kvällens dragning i registret FRITID, klockan 18 till 23 och högst ett framträdande per kväll. Vikten är FRAM.vilja (0,05) gånger kvaliteten, och på festdagen gånger FEST.lust. FRAM.viljaTim och tiden sedan förra försöket är borttagna ur texten. Dragningen görs bara när personen väljer fritid, inte varje slag, så den beror inte på slagets längd.
+
+**kulturen-2, kulturen-2-1**: Dokumentet rättat. Steg 12.1.84 (avbockat) tog bort SPORT.alderTill och lät kroppen avgöra (fynd 557). Jag rättade Samhället, Kultur, sport och konst, Matchen som händelse (Samlingen). "De vuxna upp till SPORT.alderTill inom hörhåll" blev "De vuxna inom hörhåll", och efter formeln står nu "Det finns ingen åldersgräns uppåt: styrkan och smidigheten avgör." Kodkartan överst i src/sim/sport.ts nämner fortfarande SPORT.alderTill. Den är bara en kommentar, och jag har inte ändrat den eftersom ingen kod fick ändras.
+
+**kulturen-3**: Dokumentet rättat. Steg 16.3.86 (avbockat) gör att alla Tillfällen vägs efter det som står på spel och hur nära fönstret är att stänga, och koden hänvisar till det steget i sportFonster. Jag rättade Samhället, Kultur, sport och konst, Matchen som händelse (Samlingen). "(efter vargjakten, utan brådska)" är borta. Där står nu att raden sport, som de andra Tillfällena, vägs efter det som står på spel (att matchen blir av) och att brådskan stiger under väntan som hos handlaren.
+
+**kulturen-4**: Steg 16.3.264.
+
+**kulturen-5**: Dokumentet rättat. Andra ställen i samma avsnitt nämner redan kvädet som en form utan instrument (gruppen och glädjen, steg 10.7.10, v528). Kvädet har funnits sedan steg 4.3.2. Jag rättade Samhället, Kultur, sport och konst, Scenen: "utan instrument blir det bara teater, tal eller föreläsningar" blev "utan instrument blir det bara kväde, tal, föreläsning eller teater".
+
+**kulturen-2-3**: Steg 16.3.265.
+

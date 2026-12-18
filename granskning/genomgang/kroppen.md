@@ -92,3 +92,36 @@ Dokumentet: Fliken Människan, "Ylle och väta (steg 12.4.13)": "Under ett ytter
 Fynd: Varje plagg på platsen yttre av materialslaget ull räknas, och då också tunikan av ylle (PLAGG.tunika har plats 'yttre' och slag tyg/ull). Tunikan av ylle ger alltså samma skydd mot väta som kappan och manteln.  
 Prövaren: Stämmer. ylleYtter räknar varje plagg som bärs med plats 'yttre' och materialslag 'ull'. PLAGG.tunika har plats 'yttre' och slag ['tyg', 'ull'], så tunikan av ylle halverar kylan av väta som kappan och manteln. Dokumentet nämner bara kappan och manteln. Skillnaden är liten, och det går att rätta i dokumentet eller i koden.
 
+
+## Sorteringen
+
+**kroppen-1**: Steg 16.3.250.
+
+**kroppen-2**: Steg 16.3.251.
+
+**kroppen-3**: Steg 16.3.252.
+
+**kroppen-4**: Kort gg23 på Frågor och val.
+
+**kroppen-5**: Steg 16.3.253.
+
+**kroppen-6**: Steg 16.3.254.
+
+**kroppen-7**: Steg 16.3.255.
+
+**kroppen-8**: Steg 16.3.256.
+
+**kroppen-9**: Dokumentet rättat. Steg 13.8.9 är byggt (v537), och stycket Nivåerna i fast ordning är redan omskrivet. Jag rättade stycket Törst i fliken Människan: när törsten är nästan slut blir den en nöd (nivå 2, Nöd och vård). Där vägs den mot kylan, såret, toanöden och svälten efter hur nära döden var och en för. Texten "före allt annat utom toanöden" är borta.
+
+**kroppen-2-1**: Dokumentet rättat. Steg 10.2.38 är byggt (v526) och gjorde valet till en viktad summa. Jag rättade Valet av material i stycket Plagg och material, fliken Människan. Den som syr väger ihop punkterna med var sin vikt (KLADER). De första väger mest, men flera senare kan tillsammans väga upp en tidigare. Sista meningen säger nu att kylan och striden väger mest och att smaken väger minst. "Men bara när det inte tar från något ovan" är borta.
+
+**kroppen-2-2**: Dokumentet rättat. Steg 10.2.72 är byggt (v527), efter 7.7.11 (v507). Det säger att tanken gäller även när ingen annan har kläder. Jag rättade två ställen i fliken Människan. I Fler kläder, punkten Naken (7.7.11), gäller tanken nu även när ingen annan i byn har kläder, med en hänvisning till Kläderna är ett behov. I Humör, stycket Naken (steg 7.7.11), är tanken lika stark när ingen annan har kläder, och den som saknar plagg på en del får en svagare tanke för varje del.
+
+**kroppen-2-3**: Dokumentet rättat. Steg 13.2.2 är byggt (v536) och säger att stövlarna håller dubbelt så länge som skor. Stövlarna görs bara av läder, och plaggets tal är dubbelt (16 mot 8). Jag rättade punkten Stövlarna (13.2.2) i Fler kläder, fliken Människan: de håller dubbelt så länge som skor av läder, 24 dygn mot 12 (24 och 12 år i spelet).
+
+**kroppen-2-4**: Dokumentet rättat. B.72 är byggt (v546), efter 13.2.2. Där står att skorna sys för hand var som helst på 5 minuter och fortare och bättre vid slöjdbänken, och stövlarna hör till skornas grupp. Jag rättade punkten Stövlarna (13.2.2) i Fler kläder, fliken Människan: stövlarna sys av 2 läder och 1 rep, som skorna för hand var som helst på 5 minuter, och fortare och bättre vid slöjdbänken (De enkla kläderna).
+
+**kroppen-2-5**: Kort gg24 på Frågor och val.
+
+**kroppen-2-6**: Dokumentet rättat. Steg 12.4.13 är byggt och säger "ett ytterplagg av ylle". Tunikan sitter på samma plats som kappan och manteln, och enligt Plagg och material kan den göras av ull. Jag rättade stycket Ylle och väta (steg 12.4.13) i fliken Människan: "Under ett ytterplagg av ylle (tunikan, kappan eller manteln)".
+

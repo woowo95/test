@@ -80,3 +80,30 @@ Dokumentet: Människan, Arbetstakten och det man bär (Målet för en tur): "En 
 Fynd: TIDSLAG har inget slag för en tur, och samlandet räknas som en stund. Kommentaren säger: "Turerna när man samlar (en full börda på 10–20 minuter) väntar på Björns svar i steg 2.12.4 och står inte här än". Det strider mot 3–10 minuter och mot att 6.1.5 är byggt. Ingen fast längsta tid per tur finns; målet nås bara genom takten.  
 Prövaren: Samma sak som arbetet-10. TIDSLAG saknar ett slag för en tur, samlandet är en stund, och turen har ingen längsta tid. Kommentaren om 10–20 minuter och väntan på 2.12.4 strider mot 3–10 minuter och mot att 2.12.4 och 6.1.5 är byggda. Dokumentets avsnitt Målet för en tur kräver en längsta tid, men 6.1.10 tog bort turens fasta tid.
 
+
+## Sorteringen
+
+**arbetet-1**: Steg 16.3.257.
+
+**arbetet-2**: Steg 16.3.258.
+
+**arbetet-3**: Kort gg25 på Frågor och val.
+
+**arbetet-4**: Steg 16.3.259.
+
+**arbetet-6**: Dokumentet rättat. Människan, Behov och arbete, Samlandet, en gång för alla, stycket Mängden: hö är struket ur listan över lagren i FYND, eftersom höet är gräset sedan 10.10.9 (v529). Listan lyder nu "(bär, rötter, svamp, grenar, kvistar och flinta)", med kvistarna från 9.3.4 (v521), och en mening är tillagd: "Höet är gräset och räknas ur gräsets täcke (Mark, stigar och skog: Höet är gräset)." Att talen för grenar, kvistar, stenar och flinta ligger utanför FYND är koden, och det står i steget nedan.
+
+**arbetet-6, arbetet-11**: Steg 16.3.260.
+
+**arbetet-7**: Steg 16.3.261.
+
+**arbetet-8**: Dokumentet rättat. Människan, Behov och arbete, Samlandet, en gång för alla, stycket Allt räknas i saker. Röllekan blev ett lager i FYND i 9.7.15 (v522), och mossan finns bara i myren sedan 12.1.6 (5d0ef148). Därför är "Frön, mossa och rölleka hittas som i dag med en chans per plock, inte per timme" utbytt mot: "Röllekan och de andra vilda örterna växer i sina lager i FYND och plockas som saker på rutan, som svampen, och mossan plockas i myren (Myrar: Mossan). Frön hittas med en chans per plock, inte per timme." Att örterna, fröna och äggen räknas per tid i koden står i steget nedan.
+
+**arbetet-8**: Steg 16.3.262.
+
+**arbetet-9**: Kort gg26 på Frågor och val.
+
+**arbetet-10, arbetet-2-7**: Dokumentet rättat. Steg 6.1.10 (v385) tog bort turens fasta tid. Dokumentet var gammalt på tre ställen i fliken Människan. (1) Arbetstider (riktlinje): "En tur att samla får aldrig ta längre än turens längsta tid (6.1.5)." är utbytt mot "Turen att samla är också en stund: den har ingen fast tid, och man går hem när händerna är fulla, när arbetet är slut eller när något går före (6.1.10, Hem när händerna är fulla). Att en full börda tar 3–10 minuter kommer ur takten och mängden på kartan." (2) Arbetstakten och det man bär, Målet för en tur: "men aldrig längre än turens längsta tid (steg 6.1.5) ...; sedan går man hem med det man har" är utbytt mot "När det är ont om något tar turen längre. Turen har ingen fast längsta tid: man går hem med det man har när händerna är fulla, när arbetet är slut eller när något går före (Hem när händerna är fulla)." (3) Hem när händerna är fulla: "Turens fasta tid (tur i handlingsregistret) tas bort." lyder nu "Turen har ingen fast tid." Kommentaren ovanför TIDSLAG i src/sim/tider.ts ("10–20 minuter, väntar på Björns svar i steg 2.12.4") är inaktuell. Den skrivs om nästa gång tider.ts ändras (se kortet för arbetet-9).
+
+**arbetet-2-2, arbetet-2-3**: Steg 16.3.263.
+

@@ -67,3 +67,28 @@ Kod: `src/sim/vackt.ts, vackBy och BYGGARE; src/sim/vakt.ts`
 Dokumentet: Samhället, Flera samhällen, "Den väckta byn i tal": "En vakt kontrollerar efter bygget att invånarna är radens antal, att rikedomen och maten ligger nära raden, att alla har ett hem och att alla resurser är hela."  
 Fynd: Ingen vakt i spelet kontrollerar den väckta byn efter bygget; vakt.ts nämner inte väckta byar. Antalet invånare, rikedomen och maten mot raden kontrolleras bara i scenarierna i src/test/scenarier/fas11.ts och visas i mätverktyget test/vacktmatt.ts. En by som byggs fel i ett vanligt spel eller i npm test larmar därför inte.  
 Prövaren: Varken vackt.ts eller någon vakt i src/test (formvakter, tackvakt med flera) kontrollerar den väckta byn efter bygget. grep på vackta, vackBy och vackTest i testkoden ger bara scenarierna (fas11, fas16-1, fas16-3, sparning), mätverktyget vacktmatt.ts, varldkostnad.ts och textkoll.ts. sim/vakt.ts är byns vaktroll, inte en testvakt. Dokumentets 'En vakt kontrollerar efter bygget att invånarna är radens antal ...' finns alltså bara som scenarier och mätning, inte som en vakt som larmar i ett vanligt spel eller i npm test.
+
+## Sorteringen
+
+**varlden-1**: Dokumentet rättat. Fliken Samhället, Flera samhällen, stycket Radens regler. Steg 15.1.77 (v544) ändrade det, och kodens kommentar nämner steget. Meningen om istiden säger nu att bara överskottet är en bråkdel (RAD.istid, 0,3) och att bristen över bärkraften är lika stor som annars. Nya meningar om kylan: utan skydd dör RAD.kyla (2 %) av folket per dygn (ett år i spelet), elden tar bort hälften (RAD.kylaGrund), och teknikernas kolumn för värme tar bort mer. När skyddet når 1 dör ingen av kylan.
+
+**varlden-1-2**: Steg 16.3.266.
+
+**varlden-1-3**: Dokumentet rättat. Fliken Samhället, Flera samhällen, stycket Packningen i tal. Kodens kommentar i packbehov nämner steg 15.1.86 (v544), som är byggt efter 15.1.88 (v543), och det ändrade sättet att räkna. Ny text: Vattnet är så många behållare att vägen dit, tiden framme och vägen hem inte ger någon skada av törst. Resan prövas timme för timme med nätterna, i sällskapets fart delad med ledarens marginal. En behållare läggs till i taget, den som rymmer flest klunkar för sin vikt först, och en resenär bär högst två (RESA.sackar). Det döda talet RESA.utanVatten och packVatten bör tas bort vid nästa kodgenomgång.
+
+**varlden-1-4**: Steg 16.3.267.
+
+**varlden-1-5**: Steg 16.3.268.
+
+**varlden-1-6**: Steg 16.3.269.
+
+**varlden-2-1**: Steg 16.3.270.
+
+**varlden-2-2**: Kort gg27 på Frågor och val.
+
+**varlden-2-3**: Steg 16.3.271.
+
+**varlden-2-4**: Steg 16.3.272.
+
+**varlden-2-6**: Steg 16.3.273.
+

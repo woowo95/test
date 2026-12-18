@@ -74,3 +74,28 @@ Dokumentet: Världen, Byns område (Gångstråken): "... den kortaste vägen (en
 Fynd: vagarFran är en vanlig bredden-först-sökning, där alla rutor man kan gå på kostar lika mycket och grannarna prövas i fast ordning. Inget får sökningen att föredra rutorna mellan husen framför andra vägar som är lika korta.  
 Prövaren: Stämmer. vagarFran (strak.ts:110–135) är en vanlig bredden-först-sökning med fyra grannar i fast ordning: norr, öster, söder, väster. Alla rutor man kan gå på kostar lika mycket, och av två lika korta vägar vinner den som sökningen når först i grannarnas ordning. Inget i sokData eller vagarFran föredrar mellanrummen mellan husen. Ledet 'helst i mellanrummen mellan husen' finns alltså inte i koden.
 
+
+## Sorteringen
+
+**omradet-1,omradet-2-4**: Steg 16.3.274.
+
+**omradet-2**: Dokumentet rättat. Världen, Byns område (Området): "Latrinen, slaktbänken och fälten räknas inte." är omskrivet till "Stationerna som står i byns utkant (som latrinen, slaktbänken, komposten och kolmilan), lagerrutan bredvid en sådan station, utlagret och fälten räknas inte." Grund: steg 16.1.171 (v548) säger att lagerrutan bredvid en station i utkanten inte räknas, och steg 16.1.175 (v548) säger att utlagret inte räknas. Koden följer registret (utkant i STATIONER), så alla åtta stationerna i utkanten räknas bort.
+
+**omradet-3**: Dokumentet rättat. Världen, Byns område (Området): meningen om första dygnet lyder nu "Elden räknas som en byggnad. Byn första dygnet (första året i spelet) är därför elden och den första lagerplatsen, där grundarnas trasiga vagn står, och kanten runt dem." Grund: steg 11.6.13 (v532) ställer grundarnas vagn på startplatsen med de första resurserna. Den första lagerplatsen (kartans stock) räknas med i området.
+
+**omradet-4,omradet-2-5**: Steg 16.3.275.
+
+**omradet-5**: Steg 16.3.276.
+
+**omradet-2-1**: Dokumentet rättat. Världen, Byns område (Frågorna): meningen "Inget räknas från elden eller byns mitt ..." är omskriven. Den lyder nu: "Alla system frågar området, och avståndet till byn räknas från området. Det som behöver en punkt att utgå från, som husen som dras mot mitten, ordningen i lagren och djuren som strövar i byn, utgår från byns mitt: torget när det finns, annars områdets mitt. Från elden räknas bara det som är elden själv: värmen, ljuset, att sitta vid den och att lägga på ved." Grund: flera byggda steg använder byns mitt som punkt. Det är 6.2.4 (v399, husen nära byns mitt, blixten och tornadon), 7.3.13 (v507, torget är byns centrum), 9.2.109, 16.1.169 och 16.1.175 (v548, lagren efter avståndet till mitten) och 16.3.60 (hönsen inom HONS.r från byns mitt). Bolmörten, torven och tändmaterialet räknar fortfarande avståndet till byn från elden eller mitten. De är fel även mot den nya texten och har fått ett eget steg (nästa post med samma id).
+
+**omradet-2-1**: Steg 16.3.277.
+
+**omradet-2-2**: Kort gg28 på Frågor och val.
+
+**omradet-2-3**: Steg 16.3.278.
+
+**omradet-2-6**: Steg 16.3.279.
+
+**omradet-2-7**: Steg 16.3.280.
+

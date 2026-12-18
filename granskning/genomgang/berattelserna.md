@@ -74,3 +74,28 @@ Dokumentet: Fliken Spelaren och bilden, Krönikans kategorier (steg 9.2.73): "�
 Fynd: Ett mästerverk ger bara en notis ('masterverk') och en rad i loggen; ingen rad skrivs i krönikan (kvalitet.ts anropar aldrig kronika). Fritid i Krönikan visar bara fritidLista med framträdanden och matcher, så mästerverken syns inte i någon del av krönikan.  
 Prövaren: nyKvalitet (kvalitet.ts 84–98) gör en notis, en loggrad, handelse, gudHandelse och upplev för ett mästerverk, men anropar aldrig kronika eller kronikaBer, och någon k_mastarverk finns inte. Fritid i KRONIKA_KAT har slagen fritid, hedersnamn, oknamn, slaktnamn och k_skadadLek. Krönikans Fritid-del (ui/flikar/kronika.ts:74) visar bara fritidLista med framträdanden och matcher. Dokumentet (Krönikans kategorier, 9.2.73) räknar mästerverk till Fritid, men de syns ingenstans i krönikan.
 
+
+## Sorteringen
+
+**berattelserna-1,berattelserna-2-1**: Steg 16.3.281.
+
+**berattelserna-2**: Steg 16.3.282.
+
+**berattelserna-3**: Steg 16.3.283.
+
+**berattelserna-4,berattelserna-2-3**: Dokumentet rättat. Fliken Människan, Berättelser (flavortext), Mer i beskrivningarna, punkten Vem hen är i byn (3.9.7). Meningen om att bestående skador inte finns än är bytt mot: "Det kroppen bär efter livet står också med för den som lever: ärren och de kroppsdelar hen förlorat ("har två ärr i vänstra benet och har förlorat fingrarna på vänster hand")." Grund: delen skador i BESK_DELAR med skadorText och besk_skador, som kodens kommentar knyter till det byggda steget 12.1.119.
+
+**berattelserna-5**: Inget behövs. Meningen som fyndet citerar ("bara 25 intryck sina binamn ... Inget binamn har kommit till sedan fas 10") fanns inte när jag sökte i fliken Människan (sökt på Tomskål, Folktalaren och de andra namnen och på avsnittet Binamnen från de senare faserna under Kunskap och lärdomar). Den är redan omskriven eller borta. BINAMN har de 14 intrycken och yrkesnamnen, och 15.3.14–15.3.16 är avbockade (v546), så inget behöver göras.
+
+**berattelserna-2-2**: Steg 16.3.284.
+
+**berattelserna-2-4**: Steg 16.3.285.
+
+**berattelserna-2-5**: Dokumentet rättat. Fliken Människan, Berättelser (flavortext), Mer i beskrivningarna, punkten Orden i DRAG. Texten säger nu att uthålligheten heter "uthållig" och "snabbt trött", och att ordet seg inte används, varken i DRAG eller när texten säger vad en upplevelse gjorde med hen, eftersom seg också kan betyda långsam. Grund: det byggda steget 5.5.4 (v375) bytte "lätt att trötta ut" mot "snabbt trött" (vaktlarmet "ut ut i fingerspetsarna"). Ordet segare i BLEV är kvar som kodfel; det står som steg i nästa rad med samma id. Det fyndet kallar "jämförelsen för arvet" är BLEV, minnets jämförelse (berattelser.ts:3050).
+
+**berattelserna-2-5**: Steg 16.3.286.
+
+**berattelserna-2-6**: Steg 16.3.287.
+
+**berattelserna-2-7**: Steg 16.3.288.
+

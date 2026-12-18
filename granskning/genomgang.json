@@ -122,20 +122,44 @@
    "namn": "Kroppen, kläderna och törsten",
    "filer": "klader, utrustning, torst, rus, liv, uppvaxt, forlossning, protes",
    "avsnitt": "Människan: individer, hälsa och behov",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.250",
+    "16.3.251",
+    "16.3.252",
+    "16.3.253",
+    "16.3.254",
+    "16.3.255",
+    "16.3.256"
+   ],
+   "kort": [
+    "gg23",
+    "gg24"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/kroppen.md"
   },
   {
    "id": "arbetet",
    "namn": "Arbetet, gången och turerna",
    "filer": "gang, vag, vagval, strak, hamtning, rundmal, fynd, dagsarbete, tider, mattimme",
    "avsnitt": "Människan: behov och arbete (Arbetstider, Arbetstakten och det man bär); Världen: värmekartor",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.257",
+    "16.3.258",
+    "16.3.259",
+    "16.3.260",
+    "16.3.261",
+    "16.3.262",
+    "16.3.263"
+   ],
+   "kort": [
+    "gg25",
+    "gg26"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/arbetet.md"
   },
   {
    "id": "hantverket",
@@ -283,10 +307,14 @@
    "namn": "Kulturen, sporten och scenen",
    "filer": "framtradande, sport, tatuering, bildsten, kultur",
    "avsnitt": "Samhället: kultur",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.264",
+    "16.3.265"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/kulturen.md"
   },
   {
    "id": "gasterna",
@@ -341,10 +369,22 @@
    "namn": "Världen, grannbyarna och resorna",
    "filer": "resa, fardresa, rad, rader, radperson, radsla, radtal, varlden, varldslag, varldkronika, grannbyar, grannat, klaner, byrel, nyvarld, utpost, fordon",
    "avsnitt": "Samhället: flera samhällen",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.266",
+    "16.3.267",
+    "16.3.268",
+    "16.3.269",
+    "16.3.270",
+    "16.3.271",
+    "16.3.272",
+    "16.3.273"
+   ],
+   "kort": [
+    "gg27"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/varlden.md"
   },
   {
    "id": "vackt",
@@ -361,20 +401,41 @@
    "namn": "Kartan, byns område och platserna",
    "filer": "karta, kartflytt, kartrecept, omrade, placering, plats, platsbygge, landmarken, leder, byflytt, trangsel",
    "avsnitt": "Världen: landskapet och byns område",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.274",
+    "16.3.275",
+    "16.3.276",
+    "16.3.277",
+    "16.3.278",
+    "16.3.279",
+    "16.3.280"
+   ],
+   "kort": [
+    "gg28"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/omradet.md"
   },
   {
    "id": "berattelserna",
    "namn": "Berättelserna, krönikan och notiserna",
    "filer": "berattelser, historik, ord, notiser, halsonotiser, personlogg, bynamn, matchber, handelsber, forhistoria",
    "avsnitt": "Människan: berättelser; Spelaren och bilden: statistik",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.281",
+    "16.3.282",
+    "16.3.283",
+    "16.3.284",
+    "16.3.285",
+    "16.3.286",
+    "16.3.287",
+    "16.3.288"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/berattelserna.md"
   },
   {
    "id": "motorn",
