@@ -276,8 +276,7 @@ export interface Handlare {
   djur?: TamArtId; // packdjurets art, häst eller oxe som hembyn har (steg 11.11.5); djuret är hens utrustning och inget djur i byn
   fordon?: string; // släden i snö (steg 11.11.8)
   vagnar?: number; folj?: number[]; lager?: { x: number; y: number }; // karavanen (steg 11.11.6): vagnarna, följets id och lägret
-  varor: HVara[];
-  silver: number;
+  varor: HVara[]; // packningen: varorna och silvret bland dem (steg 16.3.121)
   bynKlar?: true; // byn har handlat med hen på det här besöket
   affar?: Affar; // affären som pågår (steg 4.5.7.4): en kund i taget
   ko?: number[]; // byborna som står i kö vid filten, först till kvarn (steg 4.4.1.5), utan den som handlar nu
@@ -346,8 +345,8 @@ export function packa(s: State, kg: number): HVara[] {
 
 // lasten ur byns rad (steg 11.6.9): packas i byhandling.ts (packaRad), och det hen har kvar och har köpt går hem till raden
 export interface HandlarLast { varor: HVara[]; silver: number; sort: string; djur?: TamArtId; vagnar?: number; folk?: number; fordon?: string } // djur: packdjurets art (steg 11.11.5); vagnar och folk: karavanen (steg 11.11.6)
-// det handlaren bär hem till raden: varorna och silvret (fardHem i byhandling.ts)
-export const handlarHemLast = (h: Handlare): HandlarLast => ({ varor: h.varor.map(w => ({ ...w })), silver: Math.floor(h.silver), sort: h.sort ?? 'vandrande', ...h.djur ? { djur: h.djur } : {}, ...h.vagnar ? { vagnar: h.vagnar, folk: 1 + (h.folj?.length ?? 0) } : {} });
+// det handlaren bär hem till raden: packningen, silvret bland varorna (fardHem i byhandling.ts tar dem i raden med radTar)
+export const handlarHemLast = (h: Handlare): HandlarLast => ({ varor: h.varor.map(w => ({ ...w })), silver: 0, sort: h.sort ?? 'vandrande', ...h.djur ? { djur: h.djur } : {}, ...h.vagnar ? { vagnar: h.vagnar, folk: 1 + (h.folj?.length ?? 0) } : {} });
 
 // platsen för handeln (steg 4.5.7.3): där handlaren står, med hens filt framför sig, bybons filt mitt emot och den som handlar
 // bakom den (BYTE.bakom, FILT_MOT). Allt det ska ligga på fri mark: ingen byggnad, station, möbel, lagerplats, hög, fält, stock
@@ -392,7 +391,7 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   const nr = s.handlarNr = (s.handlarNr ?? 0) + 1;
   const h: Handlare = {
     id: -nr, mx: mal.x, my: mal.y, fran: { x: ut.x, y: ut.y, t: s.now }, framme: 0,
-    fas: 'kommer', kom: 0, gar: 0, ut: { x: ut.x, y: ut.y }, utr, sort, varor: [], silver: last ? last.silver : heltMellan(s, HANDLARSORTER[sort].silver),
+    fas: 'kommer', kom: 0, gar: 0, ut: { x: ut.x, y: ut.y }, utr, sort, varor: [],
     ...last?.djur && HANDLAR_UTR[utr]?.fordon ? { djur: last.djur } : {}, // packdjuret hembyn gav hen (steg 11.11.5)
     ...last?.vagnar && last.djur ? { vagnar: last.vagnar } : {}, // karavanens vagnar (steg 11.11.6)
     ...last?.fordon ? { fordon: last.fordon } : {}, // släden i snö (steg 11.11.8)
@@ -406,7 +405,8 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   if (s.varld?.huvud !== undefined) { const hb = byPlats(s.varld, s.varld.huvud); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); { const hr = radNr(s.varld, kh.klan.rad), hv = radNr(s.varld, s.varld.huvud); if (hr && hv) radHor(s.varld, hr, hv); } trampaFard(s, kh.klan.rad, s.varld.huvud, sallskapTyngd(last?.folk ?? 1)); } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
   gastensPlatser(s, hpers); // det hens by känner (steg 11.4.11); handlaren själv, inte den sista i följet (steg 12.1.64)
-  h.varor = last ? last.varor : packa(s, rymmer(h));
+  sattAntal(h.varor, 'silver', last ? last.silver : heltMellan(s, HANDLARSORTER[sort].silver)); // silvret ligger bland varorna i packningen (steg 16.3.121)
+  h.varor.push(...last ? last.varor : packa(s, ledigt(h)));
   handlarKarta(s, h); // ibland en karta över det hens by känner (steg 11.7.5)
   turnePrat(s, kh.klan.rad, hpers); // hen talar om den som uppträdde i hens by (steg 11.8.18)
   if (fard) delete fard.last; // lasten bärs nu av hen
@@ -536,9 +536,8 @@ export function handlarenDog(s: State, h: Handlare) {
   // lasten är herrelös där hen dog, och byn får ta den (steg 11.11.7); djuren och vagnarna går hem med följet
   const P = gastAv(s, h.id), items: Record<string, number> = {};
   for (const w of h.varor) if (w.n >= 1) items[w.k] = (items[w.k] ?? 0) + Math.floor(w.n);
-  if (h.silver >= 1 && SAKER.silver) items.silver = (items.silver ?? 0) + Math.floor(h.silver);
   if (P && Object.keys(items).length) { dropLoad(s, { act: 'bara', phase: 'do', tx: P.x, ty: P.y, until: s.now, carry: 0, items } as Task, P.x, P.y); count(s, 'handlarlast_herrelos'); }
-  h.varor = []; h.silver = 0;
+  h.varor = [];
   s.handlare = undefined;
 }
 
@@ -695,6 +694,14 @@ export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
 // Byborna handlar med sina egna saker i steg 4.4.1.5, färdigheten Handel kommer i steg 4.4.1.4
 const klanAv = (s: State, h: Handlare) => klanById(s, hp(s, h).gast!.klan);
 export const ledigt = (h: Handlare) => rymmer(h) - kgOf(h.varor);
+// hur många av slaget k det finns i varorna v, och att sätta det till n (silvret bland handlarens varor, steg 16.3.121)
+export const antalI = (v: readonly { k: string; n: number }[], k: string) => v.reduce((a, w) => a + (w.k === k ? w.n : 0), 0);
+// det handlaren säljer: varorna utom pengarna, som inte köps (steg 16.3.120)
+const tillSalu = (h: Handlare) => h.varor.filter(w => !arPengar(w.k));
+export function sattAntal(v: HVara[], k: string, n: number) {
+  for (let i = v.length - 1; i >= 0; i--) if (v[i].k === k) v.splice(i, 1);
+  if (n >= 1) v.push({ k, n });
+}
 // hur mycket handlaren redan har av slaget k (Knapphet, steg 16.3.113): vikten hen bär av det mot HANDEL.mycket av det packningen
 // rymmer, 0 när hen inte bär något och 1 när hen har mycket av det
 const barAndel = (h: Handlare, k: string) => Math.min(1, kgOf(h.varor.filter(w => w.k === k)) / Math.max(1e-9, HANDEL.mycket * rymmer(h)));
@@ -723,10 +730,9 @@ export function handlarPart(s: State, h: Handlare): Part {
   return {
     id: h.id, namn: hp(s, h).name, x: hp(s, h).x, y: hp(s, h).y, handel: hp(s, h).skill.handel,
     varde: k => handlarVarde(s, h, k), kvar: k => handlarGer(s, h, k), kanner: nr => kannerOrt(s, hp(s, h), nr),
-    over: utom => [...h.varor.filter(w => !utom.includes(w.k)).map(w => ({ k: w.k, n: w.n, q: w.q, ...varaExtra(w) })), ...(h.silver >= 1 && !utom.includes('silver') ? [{ k: 'silver', n: h.silver }] : [])],
-    lamna: w => { if (w.k === 'silver') h.silver -= w.n; else taBort(h, w); return w; },
+    over: utom => h.varor.filter(w => !utom.includes(w.k)).map(w => ({ k: w.k, n: w.n, q: w.q, ...varaExtra(w) })), // silvret ligger bland varorna (steg 16.3.121)
+    lamna: w => { taBort(h, w); return w; },
     ta: w => {
-      if (w.k === 'silver') { h.silver += w.n; return; }
       if (isTool(w.k)) { const q = w.t?.q ?? w.q, ex = varaExtra(w.t ?? w); if (w.t) { s.ting = tingOf(s).filter(t => t !== w.t); kartaBorta(s, w.t); } for (let i = 0; i < (w.t ? 1 : w.n); i++) h.varor.push({ k: w.k, n: 1, q, ...ex }); return; }
       const f = h.varor.find(x => x.k === w.k);
       if (f) f.n += w.n; else h.varor.push({ k: w.k, n: w.n });
@@ -796,7 +802,7 @@ const bybonPart = (s: State, p: Person): Part => ({ ...personPart(s, p), varde: 
 // det p har nytta av av det handlaren har, det hen saknar först
 // en karta (steg 11.7.5) är värd det den visar som köparen inte känner, som en andel av en full karta med bara kända platser
 const kartNytta = (w: Vara, M: Part) => w.skrift?.platser ? (vardeAv(w, M, true) - grundvarde('blad')) / (SKRIFT.kartMax * VARDE.kartKand) : 0;
-const vill = (s: State, h: Handlare, p: Person) => h.varor.map(w => ({ w, v: w.skrift?.platser ? kartNytta(w, bybonPart(s, p)) : behovAv(s, p, w.k) })).filter(x => x.v >= HANDEL.nytta).sort((a, b) => b.v - a.v).map(x => x.w);
+const vill = (s: State, h: Handlare, p: Person) => tillSalu(h).map(w => ({ w, v: w.skrift?.platser ? kartNytta(w, bybonPart(s, p)) : behovAv(s, p, w.k) })).filter(x => x.v >= HANDEL.nytta).sort((a, b) => b.v - a.v).map(x => x.w);
 // det p har mycket mer av än hen behöver och handlaren vill ha, för silver (steg 4.5.4.14): det p har över av ett slag (det hen
 // inte behöver själv, payable i behov.ts) som är värt minst ett helt silver för handlaren, så mycket som hen kan bära.
 // Samma för byn (det byn har gott om), när den handlar (steg 4.5.7.4)
@@ -821,7 +827,7 @@ export function saljaAv(s: State, h: Handlare, M: Part, tro: Person) {
 export function handlarNu(s: State, p: Person): { bybo: string[]; handlare: string[] } | undefined {
   const h = s.handlare, a = h?.affar, t = p.task;
   if (!h || !a || a.vem !== p.id || t?.act !== 'handla' || t.ref !== h.id || t.phase !== 'do') return undefined;
-  if (a.fas === 'fraga') return { bybo: ['a_prata'], handlare: h.varor.map(w => w.k) };
+  if (a.fas === 'fraga') return { bybo: ['a_prata'], handlare: tillSalu(h).map(w => w.k) };
   if (a.fas === 'bud') return { bybo: a.bud.map(w => w.k), handlare: a.kop.map(w => w.k) };
   return undefined;
 }
@@ -890,7 +896,7 @@ function valj(s: State, h: Handlare, a: Affar, M: Part, p: Person) {
   // Det som redan valts i köpet dras från behovets brist innan nästa slag får sitt antal (valt, steg 12.1.217)
   const valt = new Map<Behov, number>();
   const byKop = (w: Vara) => { if (w.skrift) return w.n; const n = Math.min(w.n, Math.max(lista?.[w.k]?.n ?? 0, bynKopAntal(s, w.k, valt))); kopValt(valt, w.k, n); return n; };
-  a.kop = a.andra ? [] : (a.byn ? h.varor.filter(w => (w.skrift?.platser ? kartNytta(w, M) >= HANDEL.nytta : M.varde(w.k) >= DELA.saknar) || (lista?.[w.k]?.n ?? 0) >= 1).sort((x, y) => M.varde(y.k) - M.varde(x.k)) : vill(s, h, p).slice(0, HANDEL.egnaMax))
+  a.kop = a.andra ? [] : (a.byn ? tillSalu(h).filter(w => (w.skrift?.platser ? kartNytta(w, M) >= HANDEL.nytta : M.varde(w.k) >= DELA.saknar) || (lista?.[w.k]?.n ?? 0) >= 1).sort((x, y) => M.varde(y.k) - M.varde(x.k)) : vill(s, h, p).slice(0, HANDEL.egnaMax))
     .map(w => ({ k: w.k, n: isTool(w.k) ? 1 : a.byn ? byKop(w) : Math.min(w.n, HANDEL.egnaAvVarje), q: w.q, ...varaExtra(w) })).filter(w => w.n >= 1);
   if (a.kop.length && budNu(s, h, a, M)) return true;
   const sal = saljaAv(s, h, M, p);
@@ -1035,7 +1041,7 @@ export function handlaFonster(s: State, p: Person): Fonster | undefined {
   const h = s.handlare;
   if (!h || h.fas !== 'handlar' || ageOf(p, s.now) < ALDER.vuxen || h.bynKlar && h.handlat?.includes(p.id)) return undefined;
   const M = h.affar?.vem === p.id ? kundPart(s, h.affar, p) : h.bynKlar ? bybonPart(s, p) : bynPart(s, p.x, p.y, p);
-  const nytta = Math.max(DELA.over, ...h.varor.map(w => w.skrift?.platser ? kartNytta(w, M) : M.varde(w.k)));
+  const nytta = Math.max(DELA.over, ...tillSalu(h).map(w => w.skrift?.platser ? kartNytta(w, M) : M.varde(w.k)));
   return { spel: nytta / (2 * DELA.saknar), fran: h.kom, till: h.gar }; // 1 nära döden: behovAv är högst DELA.saknar × 2
 }
 export function handlaVal(s: State, p: Person): { act: typeof HANDLA | typeof KOA; why: string; spot: { x: number; y: number }; dur: number; ref: number } | undefined {

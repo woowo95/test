@@ -290,7 +290,7 @@ const DEF = {
   artfron: { namn: 'Ärtfrön', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', haller: 20 }, // fröna från de vilda ärterna (steg 3.10.23.8), som rovfröna
   // silvret (steg 4.4.1.3, handel.ts): det enda som är pengar. Det kommer med handlarna och är värt en arbetstimme styck. Det
   // byts bara med handlaren än; silver mellan byborna kommer i steg 9.5.1.2
-  silver: { namn: 'Silver', ett: true, varde: 1, pengar: true, stack: 200, mapp: 'Silver', brinnerInte: true },
+  silver: { namn: 'Silver', ett: true, varde: 1, pengar: true, vikt: 0.005, stack: 200, mapp: 'Silver', brinnerInte: true },
   // virket (steg 4.5.5.2): kluvna stockar som klyvs ur de fällda stammarna med yxa (klyva i handlingar.ts). Stationerna och
   // möblerna byggs av virke; veden är bränsle och små saker
   virke: { namn: 'Virke', ett: true, skaffa: { act: 'klyva', tek: 'yxa' }, stack: 2, vikt: 16, lyft: true, mapp: 'Material', slits: 0.0002, blir: { k: 'ved', per: 5 } },

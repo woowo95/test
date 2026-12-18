@@ -466,15 +466,15 @@ SCENARIER.foretagsgast = {
     // gästen kommer, ställer sig i kön, köper, äter och går hem
     s.finhet = { ...s.finhet, [SIM.rumNyckel(r)]: 0.5 };
     rad.tal.silver = 200; const s0 = rad.tal.silver;
-    const g = SIM.nyForetagsgast(s, f, k, 'rik')!, medSig = g.gast!.silver!, ur = s0 - rad.tal.silver, kom = { x: g.x, y: g.y };
-    const vanlig = SIM.nyForetagsgast(s, f, k, 'vanlig')!, forv = [vanlig.finForv!, g.finForv!], silv = [vanlig.gast!.silver!, medSig];
+    const g = SIM.nyForetagsgast(s, f, k, 'rik')!, medSig = g.gast!.varor?.silver ?? 0, ur = s0 - rad.tal.silver, kom = { x: g.x, y: g.y };
+    const vanlig = SIM.nyForetagsgast(s, f, k, 'vanlig')!, forv = [vanlig.finForv!, g.finForv!], silv = [vanlig.gast!.varor?.silver ?? 0, medSig];
     SIM.gastHemIgen(s, vanlig);
     const o = SIM.koPlats(s, disk); g.x = o.x; g.y = o.y; g.hunger = 0.1;
     for (let i = 0; i < 5 && g.gast!.gor !== 'ko'; i++) SIM.foretagsgastSteg(s, 1);
     const iko = f.ko?.some(q => q.p === g.id) ?? false, varor0 = SIM.ownsId(s, p.id, fin), agSilver0 = SIM.ownsAmount(s, p, 'silver');
     const ro = f.ko?.find(q => q.p === g.id); let kopt = false;
     if (ro) { p.task = { act: 'betjana', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '', ref: f.id }; const v = SIM.vidStation(disk); p.x = v.x; p.y = v.y; SIM.use(s, undefined, ro.k, 1, true, p.id); p.task.items = { [ro.k]: 1 }; p.task.ag = { [ro.k]: { [p.id]: 1 } }; SIM.betjanaKlar(s, p, p.task); p.task = undefined; kopt = !!g.gast!.gjort; }
-    const betalt = medSig - g.gast!.silver!, fick = SIM.ownsAmount(s, p, 'silver') - agSilver0, ater = g.gast!.gor, bem = g.gast!.bemott?.v ?? 0;
+    const betalt = medSig - (g.gast!.varor?.silver ?? 0), fick = SIM.ownsAmount(s, p, 'silver') - agSilver0, ater = g.gast!.gor, bem = g.gast!.bemott?.v ?? 0;
     const inst0 = k.inst; SIM.gastHemIgen(s, g); const instG = k.inst, kvarS = rad.tal.silver, borta = !s.people.includes(g), ryktG = SIM.ryktetI(f, k.rad!);
     // den som får vänta förgäves går missnöjd; hövdingens dåliga bemötande väger mest
     const missnojd = (rang: 'vanlig' | 'hovding') => { if (!k.personer.some(q => /hövding/i.test(q.roll))) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hövding' }); k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, rang)!; h.gast!.bemott = { v: -1, n: 1 }; SIM.gastHemIgen(s, h); return k.inst; };
@@ -519,7 +519,7 @@ SCENARIER.verksamheter = {
     const sattNer = (kk: string, q?: { x: number; y: number; rot?: 1 }) => { if (q) { s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: kk, x: q.x, y: q.y, rot: q.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s); } return !!q && r.tiles.includes(Math.floor(q.y) * W + Math.floor(q.x)); };
     const iRum = [sattNer('halmbadd', site), sattNer('krubba', SIM.stationSite(s, 'krubba'))], opp = SIM.oppna(s, f);
     // den trötta gästen köper en bädd, sover och går upp
-    const g = SIM.nyForetagsgast(s, f, k, 'rik')!; const trott = g.rest; g.rest = 0.1; g.gast!.riddjur = undefined; g.gast!.varor = undefined; // betalar med silvret (varorna prövas i gastbetalar)
+    const g = SIM.nyForetagsgast(s, f, k, 'rik')!; const trott = g.rest; g.rest = 0.1; g.gast!.riddjur = undefined; g.gast!.varor = { silver: g.gast!.varor?.silver ?? 0 }; // betalar med silvret, som ligger bland varorna (steg 16.3.121; varorna prövas i gastbetalar)
     const pigg = V.nattlogi.noje(s, { ...g, rest: 0.95 } as typeof g, 'natt'), tr = V.nattlogi.noje(s, g, 'natt');
     const o = SIM.koPlats(s, disk); g.x = o.x; g.y = o.y; g.gast!.fas = 'pratar';
     const e = SIM.erbjudandet(s, g, 'nattlogi', f);
@@ -538,7 +538,7 @@ SCENARIER.verksamheter = {
     SIM.setAmount(s, 'ull', 0); const recept0 = SIM.brukKrok.recept; SIM.brukKrok.recept = (s2, q) => q === kund ? [{ ull: 2 }, ...recept0(s2, q)] : recept0(s2, q); kund.bruk = undefined;
     const eD = SIM.erbjudandet(s, kund, 'djurhandel'), kd = kop(kund, 'djurhandel', 'far'), agare = djur.filter(d => d.agare === kund.id).length;
     SIM.brukKrok.recept = recept0;
-    g.gast!.silver = 100; const kg = kop(g, 'djurhandel', 'far'), hemMed = g.gast!.kop?.levfar ?? 0, kvar = SIM.tamdjurOf(s).filter(d => d.agare === p.id).length, slut = SIM.tillSalu(s, p.id, 'far');
+    (g.gast!.varor ??= {}).silver = 100; const kg = kop(g, 'djurhandel', 'far'), hemMed = g.gast!.kop?.levfar ?? 0, kvar = SIM.tamdjurOf(s).filter(d => d.agare === p.id).length, slut = SIM.tillSalu(s, p.id, 'far');
     return [
       [`nattlogiet räknar med gästerna (${g0.kunder.toFixed(2)} per dygn), och utan företag kommer inga (${ingen})`, g0.kunder > 0 && ingen === 0],
       [`tillägget är värt mer än ett nytt hus (${till.toFixed(2)} mot ${start.toFixed(2)}), och det bästa väljs (${u?.verk ?? 'inget'})`, till > start && (!u || u.poang > 0)],

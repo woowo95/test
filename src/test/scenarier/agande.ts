@@ -1109,7 +1109,7 @@ SCENARIER.handlare = {
     SIM.handlarFram(s, vanligBy(s, fran.rad!));
     for (let i = 0; i < 30 && s.handlare?.fas !== 'handlar' && s.handlare?.fas !== 'vantar'; i++) step(s, BEAT);
     // kvällsmarknaden (steg 4.5.4.11): på dagen väntar hen vid filtens plats till kvällen och går på morgonen
-    const v0 = s.handlare, med = v0 && { varor: structuredClone(v0.varor), silver: v0.silver }, dagNu = SIM.hourOf(s.now), vantar = !!v0 && v0.fas === 'vantar' && !(s.filtar ?? []).some(f => f.handlare === v0.id) && SIM.hourOf(v0.kvall!) === SIM.HANDEL.kvall && SIM.handlarFas(v0) === 'Väntar på kvällen';
+    const v0 = s.handlare, med = v0 && { varor: structuredClone(v0.varor), silver: SIM.antalI(v0.varor, 'silver') }, dagNu = SIM.hourOf(s.now), vantar = !!v0 && v0.fas === 'vantar' && !(s.filtar ?? []).some(f => f.handlare === v0.id) && SIM.hourOf(v0.kvall!) === SIM.HANDEL.kvall && SIM.handlarFas(v0) === 'Väntar på kvällen';
     for (let i = 0; i < 30 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); }
     const h = s.handlare, hNamn = h ? SIM.hp(s, h).name : '', morgon = !!h && Math.abs(SIM.hourOf(h.gar) - SIM.HANDEL.morgon) < 0.05;
     const kom = !!h && !!med && h.id < 0 && med.varor.length > 0 && SIM.kgOf(med.varor) <= SIM.rymmer(h) && med.silver >= SIM.HANDEL.silver[0] // det hen kom med (byn kan redan ha handlat)
@@ -1158,7 +1158,7 @@ function byHandel(): [string, boolean][] {
   SIM.projektSaknarRakna(s);
   const behov = s.projektSaknar?.flinta?.n ?? 0;
   const tar = Math.max(behov, SIM.bynKopAntal(s, 'flinta')); // och så många som byn tar emot innan det blir över (steg 12.1.48)
-  h.varor = [{ k: 'flinta', n: behov + 1 }]; h.silver = 40; // (lite flinta, så att handlaren har plats för betalningen i ryggsäcken)
+  h.varor = [{ k: 'flinta', n: behov + 1 }]; SIM.sattAntal(h.varor, 'silver', 40); // (lite flinta, så att handlaren har plats för betalningen i ryggsäcken)
   const b0 = s.stat?.handelByten ?? 0;
   vuxen(s).skill.handel = 20; // (en skicklig som handlar för byn: affären går igenom)
   kannerPriser(s, h);
@@ -1174,7 +1174,7 @@ function byHandel(): [string, boolean][] {
   SIM.projektSaknarRakna(t);
   const utan = cloneState(t); utan.projektSaknar = undefined; setAmount(utan, 'skinn', skinn + 1); // en till
   const annars = SIM.bynPart(utan, 30, 30).over([]).some(w => w.k === 'skinn'); // utan projekten hade byn sålt skinnen
-  g.varor = []; g.silver = 40;
+  g.varor = []; SIM.sattAntal(g.varor, 'silver', 40);
   kannerPriser(t, g);
   helAffar(t, vuxen(t), true);
   const behollSkinn = skinn >= 1 && Math.round(amountOf(t, 'skinn')) === skinn && !g.varor.some(w => w.k === 'skinn');
@@ -1190,14 +1190,14 @@ SCENARIER.silver = {
   text: 'Handeln med silver (steg 4.4.1.3, handel.ts): byn handlar med handlaren genom ledaren eller den äldsta vuxna, som går till filten. Byn säljer det den har gott om och köper det den saknar, i samma byte som alla andra (bytaMed), och silvret jämnar ut skillnaden. Handlaren går aldrig med på ett byte till sin nackdel och köper aldrig mer än hen kan bära: är ryggsäcken full blir det vara mot vara eller silver.',
   kor: () => {
     const fram = (s: State) => { rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!)); /* (ingen fara går före handeln) */ for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); } s.handlare!.utr = 'packdjur'; return s.handlare!; }; // (en handlare med packdjur, steg 11.6.10: testets varor ryms inte hos en vandrande)
-    const varde = (h: SIM.Handlare) => h.varor.reduce((a, w) => a + w.n * grundvarde(w.k), 0) + h.silver * grundvarde('silver');
+    const varde = (h: SIM.Handlare) => h.varor.reduce((a, w) => a + w.n * grundvarde(w.k), 0);
     const vuxen = (s: State) => living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!;
     const handla = (s: State, _h: SIM.Handlare) => { helAffar(s, vuxen(s), true); };
     // byn har gott om torkad fisk och saknar rep; handlaren har rep
     let s = createState(6, START);
     const h = fram(s);
     setAmount(s, 'torrfisk', 120); setAmount(s, 'rep', 0); setAmount(s, 'flinta', 0); setAmount(s, 'silver', 0);
-    h.varor = [{ k: 'rep', n: 6 }, { k: 'flinta', n: 2 }]; h.silver = 30;
+    h.varor = [{ k: 'rep', n: 6 }, { k: 'flinta', n: 2 }]; SIM.sattAntal(h.varor, 'silver', 30);
     const fore = varde(h);
     handla(s, h);
     const salde = h.varor.some(w => w.k !== 'rep' && w.k !== 'flinta'); // något av det byn har gott om (fisken, bären eller höet: lättare saker sedan steg 4.5.5.1)
@@ -1205,16 +1205,16 @@ SCENARIER.silver = {
     // har handlaren inget byn vill ha, betalar hen med silver
     const s2 = createState(6, START), h2 = fram(s2);
     setAmount(s2, 'torrfisk', 120); setAmount(s2, 'silver', 0);
-    h2.varor = []; h2.silver = 30;
+    h2.varor = []; SIM.sattAntal(h2.varor, 'silver', 30);
     handla(s2, h2);
-    const silver = amountOf(s2, 'silver') >= 1 && h2.silver === 30 - Math.round(amountOf(s2, 'silver')) && h2.varor.length > 0; // fisken, bären eller höet
+    const silver = amountOf(s2, 'silver') >= 1 && SIM.antalI(h2.varor, 'silver') === 30 - Math.round(amountOf(s2, 'silver')) && h2.varor.some(w => !SIM.arPengar(w.k)); // fisken, bären eller höet
     const vinst = varde(h) >= fore - 1e-9;
     const bara = SIM.kgOf(h.varor) <= SIM.rymmer(h) + 1e-9;
     const filt = (s.filtar ?? []).some(f => f.handlare === h.id && f.varor.length === 0) && (s.filtar ?? []).length === 1;
     // ryggsäcken är full: handlaren köper inget som väger, men byn kan ändå köpa (vara mot vara eller silver)
     const t = createState(6, START), g = fram(t);
     setAmount(t, 'torrfisk', 120); setAmount(t, 'rep', 0);
-    g.varor = [{ k: 'rep', n: 4 }]; g.silver = 5;
+    g.varor = [{ k: 'rep', n: 4 }]; SIM.sattAntal(g.varor, 'silver', 5);
     for (const j of ['sten', 'ben', 'torrgras']) { const n = Math.floor((SIM.rymmer(g) - SIM.kgOf(g.varor)) / viktOf(j) + 1e-9); if (n >= 1) g.varor.push({ k: j, n }); } // (full: det lediga är lättare än allt byn kan sälja)
     const kg0 = SIM.kgOf(g.varor);
     handla(t, g);
@@ -1227,7 +1227,7 @@ SCENARIER.silver = {
     return [
       [`byn säljer det den har gott om (handlaren har nu ${h.varor.map(w => `${w.n} ${SIM.sakNamn(w.k).toLowerCase()}`).join(', ')})`, salde],
       [`byn köper det den saknar (rep ${Math.round(amountOf(s, 'rep'))}, flinta ${Math.round(amountOf(s, 'flinta'))})`, kopte],
-      [`har handlaren inget byn vill ha betalar hen med silver (byns silver ${Math.round(amountOf(s2, 'silver'))}, handlarens ${h2.silver})`, silver],
+      [`har handlaren inget byn vill ha betalar hen med silver (byns silver ${Math.round(amountOf(s2, 'silver'))}, handlarens ${SIM.antalI(h2.varor, 'silver')})`, silver],
       [`handlaren förlorar inget på handeln (grundvärde ${fore.toFixed(1)} → ${varde(h).toFixed(1)})`, vinst],
       [`handlaren bär inte mer än ryggsäcken rymmer (${SIM.kgOf(h.varor).toFixed(1)} av ${SIM.rymmer(h)} kg)`, bara],
       ['efter affären är handlarens filt tom igen och byns filt hopplockad', filt],
@@ -1243,7 +1243,7 @@ SCENARIER.handelsfardighet = {
     const fram = (s: State) => { rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!); /* (ingen fara går före handeln) */ for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); } s.handlare!.utr = 'vagn'; return s.handlare!; }; // (en handlare med packdjur, steg 11.6.10: testets varor ryms inte hos en vandrande)
     const vuxna = (s: State) => living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const bas = createState(6, START), h0 = fram(bas);
-    setAmount(bas, 'torrfisk', 120); setAmount(bas, 'silver', 0); h0.varor = []; h0.silver = 400; SIM.hp(bas, h0).skill.handel = 10;
+    setAmount(bas, 'torrfisk', 120); setAmount(bas, 'silver', 0); h0.varor = []; SIM.sattAntal(h0.varor, 'silver', 400); SIM.hp(bas, h0).skill.handel = 10;
     if (bas.styre) bas.styre.ledare = undefined;
     // byn säljer fisk för silver med en ovan och en skicklig i Handel
     const salj = (skill: number, i = 0, fisk = 120) => {
@@ -1294,7 +1294,7 @@ SCENARIER.handelsko = {
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     // torkat kött som båda har nytta av, och något över att betala med
     const k = 'torrkott';
-    h.varor = [{ k, n: 2 }]; h.silver = 20;
+    h.varor = [{ k, n: 2 }]; SIM.sattAntal(h.varor, 'silver', 20);
     const hk = SIM.klanById(s, SIM.hp(s, h).gast!.klan); if (hk) SIM.sattKlanPris(s, hk, { [k]: 1, skinn: 1 }); // (klanens priser som grundvärdet: kön prövas, inte priset)
     SIM.hp(s, h).skill.handel = 0; // (en ovan handlare: det prövade beror inte på vem som kom)
     SIM.put(s, 'skinn', 12, { [a.id]: 12 }); SIM.put(s, 'silver', 20, { [b.id]: 20 }); // b har bara silver: inget att sälja, så det enda b vill är köttet (a har inget silver: den som har silver betalar med det först, steg 15.1.29, och här prövas köpet med egna saker)
@@ -1305,7 +1305,7 @@ SCENARIER.handelsko = {
     const ko = affar()?.vem === a.id && h.ko?.[0] === b.id && va.why.startsWith('Frågar vad') && vb.why.startsWith('Står i kö');
     const bubbla = !!SIM.handlarNu(s, a) && !SIM.handlarNu(s, b);
     SIM.handlaKlar(s, b, b.task!); // b väntade bara: inget händer
-    const vantade = !h.handlat?.includes(b.id) && h.varor.length === 1 && affar()?.vem === a.id;
+    const vantade = !h.handlat?.includes(b.id) && h.varor.filter(w => !SIM.arPengar(w.k)).length === 1 && affar()?.vem === a.id; // (silvret ligger bland varorna, steg 16.3.121)
     const gang = helAffar(s, a).steg;
     const kopte = ownsAmount(s, a, k) >= 2 && !h.varor.some(w => w.k === k);
     const minns = (h.bytt ?? []).some(x => x.vem === a.name);
@@ -1558,7 +1558,7 @@ SCENARIER.forhandling = {
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     // a och b vill ha torkat kött; de betalar med det de har i sina högar
     const [a, b] = andra, k = 'torrkott';
-    h.varor = [{ k, n: 2 }, { k: 'rep', n: 3 }]; h.silver = 20;
+    h.varor = [{ k, n: 2 }, { k: 'rep', n: 3 }]; SIM.sattAntal(h.varor, 'silver', 20);
     const hk = SIM.klanById(s, SIM.hp(s, h).gast!.klan); if (hk) SIM.sattKlanPris(s, hk, { [k]: 1, rep: 1, skinn: 1 }); // (klanens priser som grundvärdet: förhandlingen prövas, inte priset)
     SIM.hp(s, h).skill.handel = 0; // (en ovan handlare: det prövade beror inte på vem som kom)
     for (const p of [a, b]) SIM.put(s, 'skinn', 12, { [p.id]: 12 }); // (inget silver: den som har silver betalar med det först, steg 15.1.29, och här prövas förhandlingen med varor)
@@ -1566,7 +1566,7 @@ SCENARIER.forhandling = {
     const uppgift = (p: Person, v: Handla) => { handlaUppgift(s, p, v); return v; };
     const v1 = uppgift(a, SIM.handlaVal(s, a)!);
     const hn = SIM.handlarNu(s, a);
-    const fraga = v1.why.startsWith('Frågar vad') && !!hn && hn.bybo[0] === 'a_prata' && hn.handlare.join() === h.varor.map(w => w.k).join();
+    const fraga = v1.why.startsWith('Frågar vad') && !!hn && hn.bybo[0] === 'a_prata' && hn.handlare.join() === h.varor.filter(w => !SIM.arPengar(w.k)).map(w => w.k).join(); // (pengar säljs inte, steg 16.3.120 och 16.3.121)
     SIM.handlaKlar(s, a, a.task!); SIM.visaFiltar(s, h);
     const kop = !!aff() && aff()!.kop.some(w => w.k === k) && hf()!.varor.some(w => w.k === k);
     const v2 = uppgift(a, SIM.handlaVal(s, a)!);
@@ -1624,7 +1624,7 @@ SCENARIER.forhandling = {
       th.bynKlar = true; delete th.affar;
       for (const q of living(t)) if (q.task?.act === 'handla') q.task = undefined;
       const q = living(t).filter(x => SIM.ageOf(x, t.now) >= SIM.ALDER.vuxen)[1];
-      th.varor = [{ k, n: 2 }]; th.silver = 20; SIM.sattKlanPris(t, kl, { [k]: 1, skinn: pris });
+      th.varor = [{ k, n: 2 }]; SIM.sattAntal(th.varor, 'silver', 20); SIM.sattKlanPris(t, kl, { [k]: 1, skinn: pris });
       SIM.put(t, 'skinn', 15, { [q.id]: 15 });
       q.lardomar = tro === undefined ? undefined : [{ k: 'pris', a: kl.rad!, sl: 'skinn', v: tro, c: 1, t: t.now, led: 0 }];
       helAffar(t, q);
@@ -1804,7 +1804,7 @@ SCENARIER.overflod = {
     rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); /* (ingen fara går före handeln) */ SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); }
     const h = s.handlare!, [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
-    h.bynKlar = true; h.varor = []; h.silver = 100;
+    h.bynKlar = true; h.varor = []; SIM.sattAntal(h.varor, 'silver', 100);
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     const k = 'skinn';
     SIM.put(s, k, 12, { [a.id]: 12 }); // a har mycket mer än hen behöver
@@ -1882,8 +1882,8 @@ SCENARIER.kopta = {
     rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); /* (ingen fara går före handeln) */ SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); }
     const h = s.handlare!, [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
-    const sort = !!h.sort && h.varor.every(w => SIM.HANDLARVAROR.some(v => v.k === w.k)); // (sorten följer byns rikedom)
-    h.bynKlar = true; h.silver = 0;
+    const sort = !!h.sort && h.varor.every(w => SIM.arPengar(w.k) || SIM.HANDLARVAROR.some(v => v.k === w.k)); // (silvret ligger bland varorna, steg 16.3.121) // (sorten följer byns rikedom)
+    h.bynKlar = true; SIM.sattAntal(h.varor, 'silver', 0);
     s.ting = tingOf(s).filter(q => q.k !== 'yxa' && q.k !== 'kniv'); // byn har ingen yxa eller kniv och kan inte göra dem
     for (const p of living(s)) { if (p.task?.act === 'handla') p.task = undefined; p.tek = { ...p.tek, yxa: 0, kniv: 0 }; p.hopp = undefined; }
     const saknar = SIM.behovAv(s, a, 'yxa') === SIM.DELA.saknar;
@@ -1942,7 +1942,7 @@ SCENARIER.handslag = {
     rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); /* (ingen fara går före handeln) */ SIM.handlarFram(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!);
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { step(s, BEAT); utanVantan(s); }
     const h = s.handlare!, [c] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
-    h.bynKlar = true; h.varor = []; h.silver = 100;
+    h.bynKlar = true; h.varor = []; SIM.sattAntal(h.varor, 'silver', 100);
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     SIM.put(s, 'skinn', 12, { [c.id]: 12 });
     helAffar(s, c);
@@ -3346,7 +3346,7 @@ SCENARIER.gastperson = {
     const folk0 = living(s).length;
     const sk = SIM.skickaHandlare(s), h = s.handlare!, p = s.people.find(q => q.id === h?.id);
     const rad = !!p && p.gast?.sort === 'handlare' && p.gast.klan !== undefined && !!p.gast.hem && p.id < 0;
-    const bara = !!h && !('namn' in h) && !('hem' in h) && !('x' in h) && !('handel' in h) && Array.isArray(h.varor) && typeof h.silver === 'number' && !!h.fas;
+    const bara = !!h && !('namn' in h) && !('hem' in h) && !('x' in h) && !('handel' in h) && Array.isArray(h.varor) && !('silver' in h) && !!h.fas;
     const kropp = !!p && p.skill.handel > 0 && SIM.STATS.every(k => p.pot[k] >= 1 && p.pot[k] <= 20) && p.health === 1 && p.blod === 1;
     const utanByn = living(s).length === folk0 && !living(s).includes(p!) && !SIM.alive(p!) && SIM.gastLever(p!);
     // samma person ur samma frö och nyckel, utan att byns slumpföljder rör sig
@@ -3537,7 +3537,7 @@ SCENARIER.bihandel = {
     for (const p of living(s)) { if (p.task?.act === 'handla') p.task = undefined; p.hopp = undefined; }
     // en by utan honung och utan mat nog byter till sig kakor: honungen är mat, och en by med mat nog köper ingen
     setAmount(s, 'honung', 0); setAmount(s, 'bivax', 0); setMat(s, {});
-    h.bynKlar = undefined; h.varor = [{ k: 'honung', n: 4 }]; h.silver = 0;
+    h.bynKlar = undefined; h.varor = [{ k: 'honung', n: 4 }];
     SIM.hp(s, h).skill.handel = 0; // (en ovan handlare: det prövade beror inte på vem som kom)
     SIM.put(s, 'silver', 300, { [BYN]: 300 }); // byns silver
     const ka = helAffar(s, a, true).forsta;
@@ -3547,7 +3547,7 @@ SCENARIER.bihandel = {
     // en by med vax över det den behöver säljer det
     const over = 6; // byn har inget mål för vaxet: allt är över
     setAmount(s, 'bivax', over);
-    h.affar = undefined; h.bynKlar = undefined; h.varor = []; h.silver = 300; delete h.handlat;
+    h.affar = undefined; h.bynKlar = undefined; h.varor = []; SIM.sattAntal(h.varor, 'silver', 300); delete h.handlat;
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     const kb = helAffar(s, b, true).forsta;
     const kvar = amountOf(s, 'bivax');

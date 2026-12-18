@@ -75,7 +75,7 @@ SCENARIER.handlarbyte = {
     SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
     const h = s.handlare!, [a] = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
-    h.bynKlar = true; h.silver = 0; h.varor = [{ k: 'ved', n: 6 }]; // handlaren har inget silver, bara ved
+    h.bynKlar = true; h.varor = [{ k: 'ved', n: 6 }]; // handlaren har inget silver, bara ved
     for (const p of SIM.living(s)) if (p.task?.act === 'handla') p.task = undefined;
     const k = 'skinn';
     SIM.put(s, k, 12, { [a.id]: 12 }); // a har mycket mer än hen behöver

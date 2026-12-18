@@ -2089,7 +2089,7 @@ SCENARIER.handlarknapp = {
     SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
     for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
     const h = s.handlare!, k = 'bjornskinn', saljare = vuxna(s).slice(0, 3);
-    h.bynKlar = true; h.varor = []; h.silver = 100; h.utr = 'vagn'; h.vagnar = 1; // en vagn: packningen rymmer alla pälsarna, och var och en är en märkbar del av den (HANDEL.mycket)
+    h.bynKlar = true; h.varor = []; SIM.sattAntal(h.varor, 'silver', 100); h.utr = 'vagn'; h.vagnar = 1; // en vagn: packningen rymmer alla pälsarna, och var och en är en märkbar del av den (HANDEL.mycket)
     for (const p of living(s)) if (p.task?.act === 'handla') p.task = undefined;
     SIM.put(s, k, 20); // byns egna pälsar: byn har gott om dem hela tiden
     for (const p of saljare) SIM.put(s, k, 1, { [p.id]: 1 });
@@ -5229,5 +5229,46 @@ SCENARIER.verkstadshylla = {
       [`det slöjdbänken använder ligger på hyllan (${pa.map(q => `${q.k} ${q.n}`).join(', ') || 'tom'})`, pa.length > 0 && pa.every(q => anv.includes(q.k))],
       [`lagerplatsen heter nu ${z.namn}`, z.namn === `Hyllan i ${husIMening(hus!.namn)}`],
     ];
+  },
+};
+
+SCENARIER.silverkassa = {
+  text: 'Steg 16.3.121: handlarens, marknadsgästens och företagsgästens silver ligger bland deras varor i stället för i en egen kassa, så att det som ges, lämnas och tas inte har egna grenar för silvret. En sparad by med silver i den gamla kassan (Handlare.silver och gästens silver) har samma silver bland varorna efter uppgraderingen, och handlaren betalar med det: en bybo säljer en päls och får silvret, som går ur handlarens varor. Silvret väger 0,005 kg per bit, så 100 silver väger under 1 kg',
+  kor: () => {
+    const s = SIM.createState(6, START);
+    rikBy(s); tandEld(s); SIM.setAmount(s, 'ved', 40); SIM.setAmount(s, 'grenar', 30); SIM.setAmount(s, 'torrgras', 30); // ingen fara går före handeln
+    SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
+    for (let i = 0; i < 40 && s.handlare?.fas !== 'handlar'; i++) { SIM.step(s, BEAT); utanVantan(s); }
+    const h0 = s.handlare!, kl = SIM.klanById(s, SIM.hp(s, h0).gast!.klan)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+    h0.bynKlar = true; h0.varor = [{ k: 'rep', n: 2 }]; h0.utr = 'vagn'; h0.vagnar = 1;
+    // en marknadsgäst från samma grannby, med silver ur hembyn
+    rad.tal.silver = 200;
+    const c = SIM.bynsMitt(s), g0 = SIM.nyMarknadsgast(s, kl, { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 })!;
+    const gSilver = g0.gast?.varor?.silver ?? 0;
+    // den sparade byn från versionen före: silvret i den gamla kassan, inget bland varorna
+    const json = JSON.parse(JSON.stringify(s)) as SIM.State & { handlare: SIM.Handlare & { silver?: number } };
+    json.handlare.silver = 100; json.handlare.varor = json.handlare.varor.filter(w => w.k !== 'silver');
+    const gj = json.people.find(p => p.id === g0.id)!.gast! as NonNullable<SIM.Person['gast']> & { silver?: number };
+    gj.silver = gSilver; delete gj.varor!.silver;
+    json.v = 80;
+    const t = SIM.migrate(json), h = t.handlare!, g = t.people.find(p => p.id === g0.id)!;
+    const hSilver = SIM.antalI(h.varor, 'silver'), gEfter = g.gast?.varor?.silver ?? 0;
+    const kvarKassa = 'silver' in h || 'silver' in g.gast!;
+    // handlaren betalar med silvret bland varorna: en bybo säljer en björnpäls till hen
+    for (const p of living(t)) if (p.task?.act === 'handla') p.task = undefined;
+    const p = vuxna(t)[0]!, k = 'bjornskinn';
+    SIM.put(t, k, 1, { [p.id]: 1 });
+    SIM.larPris(t, p, kl.rad!, k, 1);
+    const silver0 = SIM.ownsAmount(t, p, 'silver');
+    helAffar(t, p);
+    const fick = SIM.ownsAmount(t, p, 'silver') - silver0, hKvar = SIM.antalI(h.varor, 'silver'), salde = SIM.ownsAmount(t, p, k) === 0;
+    const kg = SIM.kgOf([{ k: 'silver', n: 100 }]);
+    return [
+      [`marknadsgästen kom med silvret bland varorna (${gSilver})`, gSilver >= 1],
+      [`efter uppgraderingen har handlaren samma silver bland varorna (${hSilver} av 100) och gästen sitt (${gEfter} av ${gSilver})`, hSilver === 100 && gEfter === gSilver],
+      [`ingen gammal kassa finns kvar (Handlare.silver, gästens silver)`, !kvarKassa],
+      [`handlaren betalar bybon med silvret bland varorna (bybon sålde ${salde ? 'pälsen' : 'inget'} och fick ${fick} silver, handlaren har ${hKvar} kvar)`, salde && fick >= 1 && hKvar === 100 - fick],
+      [`100 silver väger ${kg.toFixed(2)} kg, under 1 kg`, kg < 1],
+    ] as [string, boolean][];
   },
 };

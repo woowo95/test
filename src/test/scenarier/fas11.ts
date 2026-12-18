@@ -2922,7 +2922,7 @@ SCENARIER.handlarlast = {
     SIM.KOHANDELSER.fardFram(s, vl, fardPost(vl, f, 'fardFram')!);
     korTills(s, () => !!s.handlare, 3 * 3600);
     const h = s.handlare!;
-    const samma = !!h && h.silver === last.silver && h.varor.map(w => w.k).join() === last.varor.map(w => w.k).join();
+    const samma = !!h && SIM.antalI(h.varor, 'silver') === last.silver && h.varor.filter(w => !SIM.arPengar(w.k)).map(w => w.k).join() === last.varor.map(w => w.k).join();
     // hen köper fem ved och går hem
     h.varor.push({ k: 'ved', n: 5 });
     korTills(s, () => !s.handlare, 3 * 86400);
@@ -4395,8 +4395,8 @@ SCENARIER.silvergruva = {
     const s = utanFarder(SIM.cloneState(testBy(3, b => naraGranne(b) && naraGruva(b)))), vl = s.varld!, v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!;
     const gruvor = (vl.platser ?? []).filter(q => q.k === 'silvergruva');
     const iBerg = gruvor.every(q => SIM.MARK_IDS[v.mark[q.y * v.w + q.x]] === 'berg');
-    // planen: mer bärförmåga ger mer silver, en längre väg en längre tid nere, och resan slår arbetet hemma
-    const p1 = SIM.silverPlan(2, 25, 2, 1.25)!, p2 = SIM.silverPlan(2, 120, 2, 1.25)!, kort = SIM.silverPlan(2, 120, 1, 1.25)!, lang = SIM.silverPlan(2, 120, 6, 1.25)!;
+    // planen: mer bärförmåga ger mer silver (silvret väger nästan inget sedan steg 16.3.121, så det är maten för en längre tid nere som tar rummet), en längre väg en längre tid nere, och resan slår arbetet hemma
+    const p1 = SIM.silverPlan(2, 18, 2, 1.25)!, p2 = SIM.silverPlan(2, 120, 2, 1.25)!, kort = SIM.silverPlan(2, 120, 1, 1.25)!, lang = SIM.silverPlan(2, 120, 6, 1.25)!;
     const perDygn = p2.silver * SIM.grundvarde('silver') / 2 / (2 * 2 + p2.nere);
     // ett sällskap vid gruvan
     const g = gruvor.sort((a, b) => Math.hypot(a.x - hem.x, a.y - hem.y) - Math.hypot(b.x - hem.x, b.y - hem.y)).find(q => SIM.vagDygn(s, hem.y * v.w + hem.x, q.y * v.w + q.x));

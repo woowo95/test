@@ -171,7 +171,7 @@ SCENARIER.gastbetalar = {
     SIM.gastHemIgen(s, g);
     const radEfter = SIM.VARUGRUPP_IDS.map(q => SIM.radHar(rad, q)), vaxte = radEfter.some((x, i) => x > radFore[i]! + 1e-9) && radEfter.every((x, i) => x >= radFore[i]! - 1e-9);
     return [
-      [`gästen kommer utan silver (${g.gast!.silver ?? 0}) men med varor ur hembyns överskott (${JSON.stringify(med)}, matöverskott ${mat0})`, (g.gast!.silver ?? 0) === 0 && Object.keys(med).length > 0],
+      [`gästen kommer utan silver (${med.silver ?? 0}) men med varor ur hembyns överskott (${JSON.stringify(med)}, matöverskott ${mat0})`, (med.silver ?? 0) === 0 && Object.keys(med).length > 0],
       [`gästen köpte en måltid och betalade med varor (${gav} saker)`, !!ro && gav >= 1 && SIM.ownsId(s, p.id, fin) === varor0 - 1],
       [`det som blev över (${fore} saker) går hem till raden`, fore === 0 || vaxte],
     ];

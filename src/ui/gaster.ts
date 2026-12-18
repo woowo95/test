@@ -2,7 +2,7 @@ import { tecknet } from '../ikoner';
 import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, kortTal, rymmer, sakNamn, taskName } from '../sim';
+import { RANG, ROVARHANDLINGAR, type RovarGor, hp, gastLever, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, foddNar, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, rovarna, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
 import type { ByteMinne, GastLiv, GastRel, Person, Roll, State } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
@@ -54,10 +54,10 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
       id: h.id, namn: hp(s, h).name, sex: hp(s, h).sex, sort: 'Handlare', x: p.x, y: p.y, gor: handlarFas(h), // (platsen i bilden: handlarPlats)
       fran: `${klanById(s, hp(s, h).gast!.klan)?.namn ?? 'en grannklan'} vid ${hp(s, h).gast!.hem!}`,
       rader: [
-        { namn: 'Silver', varde: `${iconImg('silver', 12)} ${Math.round(h.silver)}`, title: 'Silvret handlaren har med sig' },
+        { namn: 'Silver', varde: `${iconImg('silver', 12)} ${Math.round(antalI(h.varor, 'silver'))}`, title: 'Silvret handlaren har med sig' },
         { namn: 'Packning', varde: `${kortTal(kgOf(h.varor))} / ${rymmer(h)} kg`, title: `${utr}: så mycket bär hen och så mycket rymmer den` },
         ...ko ? [{ namn: 'Kö', varde: String(ko), title: 'Så många står i kö vid filten' }] : [],
-        ...h.varor.length ? [{ namn: 'Varor', varde: h.varor.map(w => `<span title="${esc(`${sakNamn(w.k)}: ungefär ${handlarPris(w.k, w.q)} silver styck (hen tar ${Math.round(HANDEL.vinst * 100)} % över värdet)`)}">${iconImg(w.k, 12)}${w.n > 1 ? w.n : ''}</span>`).join(' '), title: 'Det handlaren har i packningen' }] : [],
+        ...h.varor.some(w => !arPengar(w.k)) ? [{ namn: 'Varor', varde: h.varor.filter(w => !arPengar(w.k)).map(w => `<span title="${esc(`${sakNamn(w.k)}: ungefär ${handlarPris(w.k, w.q)} silver styck (hen tar ${Math.round(HANDEL.vinst * 100)} % över värdet)`)}">${iconImg(w.k, 12)}${w.n > 1 ? w.n : ''}</span>`).join(' '), title: 'Det handlaren har i packningen' }] : [],
       ],
       p: hp(s, h),
       byten: (h.bytt ?? []).flatMap(b => b.m ? [b.m] : []),
@@ -100,13 +100,13 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
   }),
   // grannbyarnas folk på marknaden (steg 15.2.15, marknadsgast.ts)
   s => s.people.filter(p => p.gast?.sort === 'torg' && gastLever(p)).map(p => {
-    const g = p.gast!, k = klanById(s, g.klan), med = Object.entries(g.varor ?? {}).filter(([, n]) => n >= 1), kop = Object.entries(g.kop ?? {});
+    const g = p.gast!, k = klanById(s, g.klan), med = Object.entries(g.varor ?? {}).filter(([q, n]) => n >= 1 && !arPengar(q)), kop = Object.entries(g.kop ?? {}).filter(([q, n]) => n >= 1 && !arPengar(q));
     const lista = (l: [string, number][]) => l.map(([q, n]) => `<span title="${esc(sakNamn(q))}">${iconImg(q, 12)}${n > 1 ? n : ''}</span>`).join(' ');
     return {
       id: p.id, namn: p.name, sex: p.sex, sort: 'Marknadsgäst', ...rovarPlats(p, ui.nu), p,
       gor: g.fas === 'gar' ? 'Går hem' : g.fas === 'kommer' ? 'På väg till marknaden' : p.task ? taskName(p.task) : 'Väntar på att marknaden öppnar', // det hen gör när hen är framme (steg 16.1.165)
       fran: k ? `${k.namn} vid ${k.hem}` : undefined,
-      rader: [{ namn: 'Silver', varde: `${iconImg('silver', 12)}${g.silver ?? 0}`, title: 'Silvret gästen har med sig' },
+      rader: [{ namn: 'Silver', varde: `${iconImg('silver', 12)}${Math.round((g.varor?.silver ?? 0) + (g.kop?.silver ?? 0))}`, title: 'Silvret gästen har med sig' },
         ...med.length ? [{ namn: 'Har med sig', varde: lista(med), title: 'Det gästen har med sig att byta bort' }] : [],
         ...kop.length ? [{ namn: 'Fått', varde: lista(kop), title: 'Det gästen bytt till sig och bär hem' }] : []],
       liv: livFor(s, g.klan, p.name, p.sex, 'gast', p.born),
@@ -119,7 +119,7 @@ export const GASTER: ((s: State, t: number) => Gast[])[] = [
       id: p.id, namn: p.name, sex: p.sex, sort: RANG[g.rang ?? 'vanlig'].namn, ...rovarPlats(p, ui.nu), p,
       gor: g.fas === 'pratar' ? g.gor === 'ko' ? 'Väntar vid disken' : g.gor === 'ater' ? 'Äter vid bordet' : 'Ser sig om' : g.fas === 'gar' ? 'Går hem' : `På väg till ${f?.namn ?? 'byn'}`,
       fran: k ? `${k.namn} vid ${k.hem}` : undefined,
-      rader: [{ namn: 'Silver', varde: `${iconImg('silver', 12)}${g.silver ?? 0}`, title: 'Silvret gästen har med sig' },
+      rader: [{ namn: 'Silver', varde: `${iconImg('silver', 12)}${Math.round(g.varor?.silver ?? 0)}`, title: 'Silvret gästen har med sig' },
         ...Object.keys(g.kop ?? {}).length ? [{ namn: 'Köpt', varde: Object.entries(g.kop!).map(([q, n]) => `<span title="${esc(sakNamn(q))}">${iconImg(q, 12)}${n > 1 ? n : ''}</span>`).join(' '), title: 'Det gästen köpt och bär hem' }] : []],
       liv: livFor(s, g.klan, p.name, p.sex, 'gast', p.born),
     };

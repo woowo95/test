@@ -1,5 +1,5 @@
 {
-  "summa": 1022,
+  "summa": 1015,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -236,7 +236,6 @@
       "stallaFram": 1
     },
     "src/sim/foretagsgast.ts": {
-      "silver": 2,
       "ko": 1
     },
     "src/sim/forradsmal.ts": {
@@ -325,7 +324,6 @@
       "ved": 1
     },
     "src/sim/handel.ts": {
-      "silver": 2,
       "handla": 1,
       "fackla": 1
     },
@@ -445,9 +443,6 @@
     },
     "src/sim/marknad.ts": {
       "marknad": 1
-    },
-    "src/sim/marknadsgast.ts": {
-      "silver": 3
     },
     "src/sim/matlagning.ts": {
       "vilt": 1,

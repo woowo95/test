@@ -60,7 +60,7 @@ function varldSilver(s: SIM.State) {
   const vl = s.varld!;
   const rader = (vl.rader ?? []).filter(r => r.nr !== vl.huvud).reduce((a, r) => a + r.tal.silver, 0);
   const farder = (vl.farder ?? []).reduce((a, f) => a + (f.silver ?? 0) + (f.last?.silver ?? 0) + (f.hem ?? []).filter(w => w.k === 'silver').reduce((b, w) => b + w.n, 0), 0);
-  const handlare = s.handlare?.silver ?? 0;
+  const handlare = SIM.antalI(s.handlare?.varor ?? [], 'silver');
   return rader + farder + handlare + SIM.amountOf(s, 'silver');
 }
 SCENARIER.utflyttsilver = {

@@ -138,13 +138,13 @@ SCENARIER.stallfoder = {
     if (q) { s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'krubba', x: q.x, y: q.y, rot: q.rot, kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s); }
     s.finhet = { ...s.finhet, [SIM.rumNyckel(SIM.foretagRum(s, f)[0])]: 0.6 };
     SIM.put(s, 'torrgras', 3, { [p.id]: 3 }); f.pris = { ...f.pris, stall: 0.5 };
-    const gast = () => { const g = SIM.nyForetagsgast(s, f, k, 'rik')!; g.gast!.riddjur = 1; g.gast!.varor = undefined; g.gast!.silver = 50; const o = SIM.koPlats(s, disk); g.x = o.x; g.y = o.y; g.gast!.fas = 'pratar'; return g; };
+    const gast = () => { const g = SIM.nyForetagsgast(s, f, k, 'rik')!; g.gast!.riddjur = 1; g.gast!.varor = { silver: 50 }; const o = SIM.koPlats(s, disk); g.x = o.x; g.y = o.y; g.gast!.fas = 'pratar'; return g; };
     // gästen med riddjur köper foder
     const a = gast(), oppet = SIM.oppna(s, f).includes('stall'), e = SIM.erbjudandet(s, a, 'stall', f);
     const kopt = SIM.iHelaForradet(() => SIM.kopVid(s, f, a, { p: a.id, v: 'stall', k: 'djurvard', n: 1, t: s.now }, p)), fodd = a.gast!.rodd === 1 && a.gast!.riddjur === undefined;
     // den vars riddjur inte får foder: stallet har inget foder kvar, och hen har redan köpt allt hen ville
     SIM.put(s, 'torrgras', -SIM.ownsId(s, p.id, 'torrgras'), { [p.id]: -SIM.ownsId(s, p.id, 'torrgras') });
-    const b = gast(); b.gast!.gjort = 1; b.gast!.silver = 0; b.gast!.bemott = { v: 0.5, n: 1 };
+    const b = gast(); b.gast!.gjort = 1; b.gast!.varor = {}; b.gast!.bemott = { v: 0.5, n: 1 };
     const u0 = s.stat?.riddjurUtanFoder ?? 0; SIM.foretagsgastSteg(s, 1);
     const missnojd = (b.gast!.bemott?.v ?? 0) / (b.gast!.bemott?.n ?? 1) < 0.5 && (s.stat?.riddjurUtanFoder ?? 0) === u0 + 1 && b.gast!.fas === 'gar';
     // på väg hem: den med fött riddjur går fortare

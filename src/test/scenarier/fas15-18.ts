@@ -88,7 +88,7 @@ SCENARIER.egetdjur = {
     const h = s.handlare!; h.utr = 'vagn'; h.bynKlar = true; delete h.affar;
     for (const p of SIM.living(s)) if (p.task?.act === 'handla') p.task = undefined;
     const vuxna = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen), [a, b] = vuxna;
-    h.varor = [{ k: 'levfar', n: 1 }]; h.silver = 20;
+    h.varor = [{ k: 'levfar', n: 1 }]; SIM.sattAntal(h.varor, 'silver', 20);
     const hk = SIM.klanById(s, SIM.hp(s, h).gast!.klan); if (hk) SIM.sattKlanPris(s, hk, { levfar: 1 }); // (klanens pris som grundvärdet)
     SIM.setAmount(s, 'ull', 0); for (const p of [a, b]) SIM.put(s, 'silver', 60, { [p.id]: 60 });
     // a väver ylle (ett recept som behöver ull), b gör inget med ull

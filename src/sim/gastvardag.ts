@@ -214,8 +214,8 @@ function ledigaNara(s: State, p: Person, m: Marknad, oppen: boolean) {
   return s.people.filter(q => q !== p && q.died === undefined && q.left === undefined && Math.hypot(q.x - ref.x, q.y - ref.y) <= r
     && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : !!q.task && friAkter!.has(q.task.act) && q.task.act !== 'sova'));
 }
-// det gästen har kvar att byta (0–1): varorna och silvret mot det hen kan bära
-const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, (Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) + (g.silver ?? 0)) / 10);
+// det gästen har kvar att byta (0–1): varorna, silvret bland dem (steg 16.3.121), mot det hen kan bära
+const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) / 10);
 // ett slag för en marknadsgäst som är framme (marknadsgastSteg): välj när valet är slut eller något nytt syns, gå dit och samtala
 export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, dtSec: number, t0: number) {
   const g = p.gast!;

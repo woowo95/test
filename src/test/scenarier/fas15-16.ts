@@ -162,7 +162,7 @@ SCENARIER.affartak = {
     // en rik gäst från grannbyn
     const k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, rad = s.varld!.rader!.find(q => q.nr === k.rad)!;
     k.inst = 20; rad.tal.silver = 2000; rad.egen = { ...rad.egen, ...Object.fromEntries(sorter.map(q => [q, 3])) }; // hemma är sakerna värda mycket: de lockar
-    const g = SIM.nyForetagsgast(s, f, k, 'rik')!; g.gast!.silver = 400; g.gast!.varor = {}; // med silver och utan last, så att hen orkar bära det hen köper
+    const g = SIM.nyForetagsgast(s, f, k, 'rik')!; g.gast!.varor = { silver: 400 }; // med silver och utan last, så att hen orkar bära det hen köper
     const o = SIM.koPlats(s, disk); g.x = o.x; g.y = o.y;
     f.pris = { affar: 0.5 }; // (ett lågt pris, så att köpet inte hänger på vad gästen råkar ha att betala med)
     let kop = 0;

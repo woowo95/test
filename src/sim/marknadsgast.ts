@@ -34,7 +34,7 @@ import { radOverskott, radPaslag, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
 import { grundvarde } from './varde';
-import { viktOf } from './saker';
+import { arPengar, viktOf } from './saker';
 import { tingOf } from './agande';
 import { ansvarar, behovAv, brukAv, bytaMed, DELA, payable, perOf, personPart, saknarNu } from './behov';
 import { gastHemIgen } from './foretagsgast';
@@ -123,16 +123,18 @@ marknadKrok.gaster = (s, folk, ut) => {
 };
 
 // ---------- gästen som part i bytet ----------
+// det gästen g bär av varje slag: det hen kom med och det hen fått
+const bar = (g: NonNullable<Person['gast']>) => { const m = new Map<string, number>(); for (const l of [g.varor, g.kop]) for (const k in l) m.set(k, (m.get(k) ?? 0) + l[k]); return m; };
 const buret = (p: Person) => { const g = p.gast!; let kg = 0; for (const k in g.varor) kg += g.varor[k] * viktOf(k); for (const k in g.kop) kg += g.kop[k] * viktOf(k); return kg; };
 export function torgPart(s: State, p: Person): Part {
   const g = p.gast!, r = gastRad(s, p);
   return {
     id: p.id, namn: loggNamn(p), x: p.x, y: p.y, handel: p.skill.handel ?? 0,
-    varde: k => k === 'silver' ? 1 : r ? radPaslag(s, r, k) : 1, // hemma är saken värd det byn betalar för den
-    over: utom => [...(g.silver ?? 0) >= 1 && !utom.includes('silver') ? [{ k: 'silver', n: g.silver! }] : [], ...Object.entries(g.varor ?? {}).filter(([k, n]) => n >= 1 && !utom.includes(k)).map(([k, n]) => ({ k, n }))],
-    lamna: w => { if (w.k === 'silver') g.silver = (g.silver ?? 0) - w.n; else if (g.varor) g.varor[w.k] = (g.varor[w.k] ?? 0) - w.n; return w; },
+    varde: k => arPengar(k) ? 1 : r ? radPaslag(s, r, k) : 1, // hemma är saken värd det byn betalar för den; pengarna sitt grundvärde
+    // allt hen bär: det hen kom med, silvret bland det, och det hen fått (steg 16.3.121). Det hen ger tas ur det hen kom med först
+    over: utom => [...bar(g)].filter(([k, n]) => n >= 1 && !utom.includes(k)).map(([k, n]) => ({ k, n })),
+    lamna: w => { let n = w.n; for (const l of [g.varor, g.kop]) if (l && n > 0) { const d = Math.min(n, l[w.k] ?? 0); l[w.k] = (l[w.k] ?? 0) - d; n -= d; } return w; },
     ta: w => {
-      if (w.k === 'silver') { g.silver = (g.silver ?? 0) + w.n; return; }
       if (w.t) s.ting = tingOf(s).filter(t => t !== w.t); // tinget följer med hem
       const kop = g.kop ??= {}; kop[w.k] = (kop[w.k] ?? 0) + (w.t ? 1 : w.n);
     },
@@ -205,9 +207,9 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
   if (kp?.kropp) gastTillbaka(s, p);
   p.rest = Math.min(1, Math.max(0.1, p.rest - MGAST.vag * (k.dygn ?? 0))); // trött av vägen
   const g = p.gast!, sil = silverAv(r);
-  if (sil > 0) { g.silver = sil; radTar(r, 'silver', -sil); }
   let i = 0;
   const pack = packa(r, () => u(20 + i++), true);
+  if (sil > 0) { pack.silver = (pack.silver ?? 0) + sil; radTar(r, 'silver', -sil); } // silvret ligger bland varorna (steg 16.3.121)
   if (Object.keys(pack).length) g.varor = pack;
   // sin plats kring marknadens mitt, som byborna (marknadVal)
   const a = Math.abs(p.id) * 2.4 % 6.28, rr = 1.5 + Math.abs(p.id) % 3, q = freeNear(s, m.x + Math.cos(a) * rr, m.y + Math.sin(a) * rr);

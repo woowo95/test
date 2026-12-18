@@ -27,6 +27,7 @@ import { tanke, tankeNyckel } from './tankar';
 import { ACTS } from './handlingar';
 import { grannarBada } from './grannat';
 import { honsFranFlock } from './hons';
+import type { Handlare } from './handel';
 
 // ---------- skapa värld ----------
 // storlek: kartans storlek, för testerna av äldre byar (en ny by får KARTA.bredd × KARTA.hojd, kartflytt.ts)
@@ -355,6 +356,16 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
       const t = p.task as (Omit<Task, 'act'> & { act: string }) | undefined;
       if (t?.act === 'skara_lin') t.act = 'skara_remsor';
       if (p.habit?.skara_lin !== undefined) { p.habit.skara_remsor = (p.habit.skara_remsor ?? 0) + p.habit.skara_lin; delete p.habit.skara_lin; }
+    }
+  }],
+  [81, 'handlarens, marknadsgästens och företagsgästens silver ligger bland deras varor (steg 16.3.121): silvret i den gamla kassan (Handlare.silver, gast.silver) flyttas till varorna', s => {
+    const h = s.handlare as (Handlare & { silver?: number }) | undefined;
+    if (h) { const n = Math.floor(h.silver ?? 0); delete h.silver; if (n >= 1) h.varor.push({ k: 'silver', n }); } // silvret låg aldrig bland varorna förut
+    for (const p of s.people) {
+      const g = p.gast as (Person['gast'] & { silver?: number }) | undefined;
+      if (!g || g.silver === undefined) continue;
+      if (g.silver >= 1) (g.varor ??= {}).silver = (g.varor?.silver ?? 0) + g.silver;
+      delete g.silver;
     }
   }],
 ];
