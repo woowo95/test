@@ -1,6 +1,6 @@
 # Bestarna och jakten på rovdjur: 10 fynd som höll
 
-Genomgångens Leta för delen bestar: 32 påståenden prövades, 13 fynd, 10 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen bestar: 32 påståenden prövades, 13 fynd, 10 höll mot prövaren. Sorteringen står sist i filen.
 
 **bestar-1-1** (delvis, märkbart)  
 Kod: `src/sim/strid.ts flyTid och stegningen (rad ~1376–1378), src/sim/kampar.ts KAMPAR.varg, src/sim/varg.ts vargStrid`  
@@ -61,4 +61,24 @@ Kod: `src/sim/strid.ts VAPEN.bjornram och träffen (rad 970, STRID.bjornBett)`
 Dokumentet: Människan, Viltet, björnen och rövarna, Björnen: "Björnens ramar ger i dag skärsår, för de räknas som hugg; med steg 9.5.13 ger de klösmärken (slaget riv) och dess käftar bett, som vargens käftar redan ger."  
 Fynd: Det är redan byggt. bjornram har slag: 'riv', och vart tredje slag (STRID.bjornBett) blir ett bett. Ramarna ger inga skärsår längre, så texten om hur det är "i dag" är gammal.  
 Prövaren: Stämmer. VAPEN.bjornram har slag: 'riv' (strid.ts rad 270), och vart STRID.bjornBett (3) träff blir ett bett (rad 106 och 970). Steg 9.5.13 är avbockat (v522). Stycket Björnen säger fortfarande att ramarna 'i dag' ger skärsår och att steg 9.5.13 ska ändra det, så texten är gammal.
+
+## Sorteringen
+
+**bestar-1-1**: Dokumentet rättat. Fliken Människan, Viltet, björnen och rövarna, stycket Vargen (v158): meningen om att flocken flyr när ledarvargen faller är omskriven efter Djuren i striden, som redan är omskrivet (steg B.11 och B.25, B.25 i commit 523b7cec). Den lyder nu: "En varg flyr efter i snitt 20 minuter när den är hel och 5 minuter när den är svårt skadad, och flocken flyr på halva tiden när hälften inte står kvar (Djuren i striden)." Kodens kommentar överst i src/sim/varg.ts ("ledaren faller (STRID.flock)") är också gammal, men ingen kod är ändrad. Observera också att B.25 inte är avbockad i Färdplanen, fast koden är byggd.
+
+**bestar-1-2,bestar-2-5**: Dokumentet rättat. Fliken Människan, stycket Trädörren och vargen (steg 3.7.21): steg 10.2.90 (v527) bytte virke och ved mot plankor och lade klyvplatsen till teknikens krav. Texten lyder nu: "med tekniken Trädörr efter timmerväggen, repet och klyvplatsen, av 2 plankor och 1 rep och 20 minuters arbete."
+
+**bestar-1-3**: Dokumentet rättat. Fliken Människan, stycket Vargen (v158): steg 3.10.20 (v202) och stycket Vem som kallar till vargjakt säger hur det är. Meningen lyder nu: "I dagsljus kallar den som såg flocken till vargjakt om hen vågar, annars ledaren eller den modigaste; vilka som följer beror på mod, tycke, seden om strid, matbristen och gehöret för den som kallar (Vem som kallar till vargjakt)."
+
+**bestar-1-5**: Dokumentet rättat. Fliken Människan, stycket Vargen (v158): steg 10.10.29 (v529) gav alla djur samma fem egenskaper (stycket Djurens egenskaper). Meningen lyder nu: "Varje varg har ålder, styrka, snabbhet, tålighet och mod (Djurens egenskaper i fliken Bygga, odla och äta), och hungern räknas för hela flocken."
+
+**bestar-2-6**: Dokumentet rättat. Fliken Människan, stycket Björnen: steg 9.5.13 är byggt (v522). Meningen lyder nu: "Björnens ramar ger klösmärken (slaget riv), och vart tredje slag är ett bett med käftarna, som vargens käftar ger."
+
+**bestar-2-3**: Dokumentet rättat. Fliken Bygga, odla och äta, stycket Djuren i motgångarna (steg 10.10.10): steg 10.10.29 är byggt efter 10.10.10 i samma version (v529), och kodens kommentar i src/sim/djurflykt.ts nämner det. Steget gav djuren flykt för faror, och elden är en av dem enligt Djurens egenskaper. Meningen "Djuren flyr inte elden." lyder nu: "Djuren flyr för elden efter sitt mod (Djurens egenskaper), och det som inte hinner undan dör."
+
+**bestar-2-1**: Steg 16.3.191.
+
+**bestar-2-2**: Steg 16.3.192.
+
+**bestar-2-4**: Steg 16.3.193.
 

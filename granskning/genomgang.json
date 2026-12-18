@@ -71,20 +71,32 @@
    "namn": "Bestarna och jakten på rovdjur",
    "filer": "varg, bjorn, rovdjursjakt, djurflykt",
    "avsnitt": "Världen: bestar",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.191",
+    "16.3.192",
+    "16.3.193"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/bestar.md"
   },
   {
    "id": "motgangar",
    "namn": "Motgångarna: brand, flod, storm, torka och isen",
    "filer": "motgang, brand, brann, flod, tornado, torka, is, vader",
    "avsnitt": "Världen: motgångar och tidsmodellen (vädret)",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.194",
+    "16.3.195",
+    "16.3.196"
+   ],
+   "kort": [
+    "gg1"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/motgangar.md"
   },
   {
    "id": "elden",
@@ -131,20 +143,37 @@
    "namn": "Odlingen, marken och skogen",
    "filer": "odling, mark, slatter, trad, skog, skogsvard, buskar, stubbar, mossa, myr, ort",
    "avsnitt": "Bygga, odla och äta: odlingen; Världen: mark och skog",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.198",
+    "16.3.199",
+    "16.3.200",
+    "16.3.201",
+    "16.3.202"
+   ],
+   "kort": [
+    "gg4",
+    "gg5",
+    "gg6"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/odlingen.md"
   },
   {
    "id": "naturen",
    "namn": "Viltet, fisket och sjön",
    "filer": "djur, djurtorst, fisk, bin, vildbo, sjo",
    "avsnitt": "Världen: landskapet och djuren",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.197"
+   ],
+   "kort": [
+    "gg2",
+    "gg3"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/naturen.md"
   },
   {
    "id": "tron",

@@ -1,6 +1,6 @@
 # Motgångarna: brand, flod, storm, torka och isen: 12 fynd som höll
 
-Genomgångens Leta för delen motgangar: 48 påståenden prövades, 13 fynd, 12 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen motgangar: 48 påståenden prövades, 13 fynd, 12 höll mot prövaren. Sorteringen står sist i filen.
 
 **motgangar-1-1** (stämmer inte, litet)  
 Kod: `src/sim/is.ts, stepIs (balanstalet IS.vakIgen = 0.5)`  
@@ -73,4 +73,28 @@ Kod: `src/sim/tornado.ts, stormen (TORNADO.stormTrad); src/sim/skogsvard.ts, vin
 Dokumentet: Stormen: medan tornadon är på kartan blåser det hårt överallt, och varje vuxet träd på kartan har en liten risk att falla (talet i TORNADO, delat med vindfällena). (fliken Världen, Motgångar, punkten Stormen)  
 Fynd: Talen delas inte. Stormen använder TORNADO.stormTrad (0,01 per tornado, gånger storlekens storm). Vindfällena har ett eget block VINDFALL (chans 0,0002 i timmen, från 0,8) och räknas inte alls medan en tornado pågår. stormTrad används ingen annanstans.  
 Prövaren: stormen() använder TORNADO.stormTrad (0,01 × storlekens storm). Det talet används bara där (grep). Vindfällena i skogsvard.ts har ett eget block, VINDFALL (chans och fran), och slås helt av medan tornadon pågår (rad 147: return om tornadoNu). Talet delas alltså inte med vindfällena, som dokumentet säger.
+
+## Sorteringen
+
+**motgangar-1-1**: Dokumentet rättat. Fliken Världen, Tidsmodell, stycket Vädret (vakarna). Steg 15.1.219 är byggt (v544) och bytte talet mot en del av isens tjocklek runt omkring, och koden har 0,5. Meningen lyder nu: "En vak som frusit till hälften så tjock som isen runt omkring har vuxit ihop med sjön och finns inte längre (talet vakIgen i blocket IS), och när isen går upp försvinner alla vakar."
+
+**motgangar-1-2**: Dokumentet rättat. Fliken Världen, Motgångar, punkten Tornado. Zonerna som byggdes i 6.4.10 och 6.4.11 (v427, v428) gav sträckorna i TORNADO.flygNara och flygUtkant. "tre till åtta rutor från banan" lyder nu: "åt sidan bort från banan, fem till tio rutor från där de låg när de lyfts nära banan och två till fyra rutor i utkanten".
+
+**motgangar-1-3,motgangar-2-2**: Steg 16.3.194.
+
+**motgangar-2-1**: Dokumentet rättat. Fliken Världen, Motgångar, stycket Brandens fart. Steg 10.2.17 är byggt (v526), och kodens kommentar säger att talet var 0,03 före det steget. Talet är nu BRAND.sprid (0,008).
+
+**motgangar-2-3**: Steg 16.3.195.
+
+**motgangar-2-4**: Steg 16.3.196.
+
+**motgangar-2-5**: Dokumentet rättat. Fliken Världen, Motgångar, punkten Eldsvåda och skogsbrand. Steg 9.2.26 är byggt (v513), och stycket Brandens spår beskriver redan stubben och den kolnade stammen. Meningen lyder nu: "Där skogen brann blir marken svart i tre dygn (tre år i spelet). Ett stort träd blir en kolnad stam och ett litet en svart stubbe (Brandens spår), och skogen kommer tillbaka med den vanliga återväxten."
+
+**motgangar-2-6**: Dokumentet rättat. Fliken Världen, Motgångar, punkten Eldsvåda och skogsbrand. Steg 6.4.4 är byggt (v421), och koden hänvisar till det när gnistorna flyttas med vinden. Meningen lyder nu: "Gnistorna flyger högst två rutor från elden i stiltje och upp till tre rutor till med vinden i full blåst".
+
+**motgangar-2-7**: Dokumentet rättat. Fliken Världen, Motgångar, punkten Eldsvåda och skogsbrand. Steg 6.4.2 är byggt och gav kort gräs talet 4 (väldigt lätt att släcka), och 9.9.4 (v524) satte BRAND.hand till 120 rutor i timmen. Texten lyder nu: "ungefär åtta sekunder i spelet för en ruta kort gräs och knappt två minuter i spelet för skog".
+
+**motgangar-2-8**: Kort gg1 på Frågor och val.
+
+**motgangar-2-9**: Dokumentet rättat. Fliken Världen, Motgångar, punkten Stormen. Steg 6.5.5 byggdes efter stormen (v438) och gav vindfällena ett eget block VINDFALL, som inte räknas under en tornado (skogsvard.ts). Parentesen lyder nu: "(talet stormTrad i TORNADO, gånger tornadons storlek; vindfällena har egna tal i blocket VINDFALL och räknas inte medan tornadon är på kartan)".
 

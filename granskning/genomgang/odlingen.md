@@ -1,6 +1,6 @@
 # Odlingen, marken och skogen: 15 fynd som höll
 
-Genomgångens Leta för delen odlingen: 33 påståenden prövades, 15 fynd, 15 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen odlingen: 33 påståenden prövades, 15 fynd, 15 höll mot prövaren. Sorteringen står sist i filen.
 
 **odlingen-1** (stämmer inte, märkbart)  
 Kod: `src/sim/odling.ts, stepOdling`  
@@ -91,4 +91,34 @@ Kod: `src/sim/mark.ts growGround (grannräkningen med !inMap(x + dx, y + dy))`
 Dokumentet: Världen, Mark, stigar och skog (Senare): "Kartkanten räknas som skog där rutan innanför kanten är jord. Även om all skog på kartan huggs ner kan ny skog då sprida sig in från kanten."  
 Fynd: Det är redan byggt (steg 6.5.8, v441): en granne utanför kartan räknas som skog när ett frö ska gro. Ändå står meningen under rubriken "Senare", alltså som om det inte vore byggt.  
 Prövaren: Stämmer. growGround (mark.ts:217) räknar en granne utanför kartan som skog (`!inMap(...) || trees >= FOREST`), och steg 6.5.8 är avbockat (v441). Ändå står punkten under rubriken "Senare" i Mark, stigar och skog. Det är bara en rubrik i dokumentet som är fel; spelet påverkas inte.
+
+## Sorteringen
+
+**odlingen-1**: Steg 16.3.198.
+
+**odlingen-2,odlingen-8**: Steg 16.3.199.
+
+**odlingen-3**: Dokumentet rättat. Steg 16.3.27 är byggt: hela rader, minst en (n = w × max(1, floor(storlek / w))), och avsnittet Fältens form och utseende säger redan "minst en". Rättat i fliken Bygga, odla och äta, Odlingen i detalj. I "Odlingen: det som är byggt" står nu "16–64 rutor", och "Fältet har 3–12 rader och 3–12 rutor i bredd" är ersatt med: bredden 3–12 rutor väljs så att fältet får 3–12 rader när det har alla sina rutor, och ett nytt fält får bara de hela rader som fröna räcker till, minst en. Det kan därför börja med färre än 16 rutor och växer sedan en rad i taget. I stycket Fältet: "det ska ha 16–64 rutor, men ett nytt fält börjar med de hela rader som ägarens frön räcker till."
+
+**odlingen-4**: Dokumentet rättat. Steg 6.2.4 är byggt (v399): fynden räknar "nära byn" från byns område med mindre tal. Rättat i fliken Bygga, odla och äta, Odlingen i detalj, "Odlingen: det som är byggt". Där står nu att de vilda grödorna inte växer inom 2 rutor från byns område och växer helt först 7 rutor bort.
+
+**odlingen-5**: Dokumentet rättat. Steg 13.9.13 är byggt (v541): ett fält till är en rad under Försörjning. Rättat i fliken Bygga, odla och äta, Odlingen i detalj, "Odlingen: det som är byggt". "En familj har ett fält." är ersatt med "En familj röjer först ett fält, och ett fält till när familjen och de andra i byn saknar mat (Arbetsdelningen: Maten åt resten i fliken Människan)."
+
+**odlingen-6**: Dokumentet rättat. Steg 9.7.8 är byggt (v522), och kodens kommentar till kravFaktor nämner det: utanför sina temperaturer växer grödan hälften så fort. Rättat i fliken Bygga, odla och äta, Odlingen i detalj, Kyla och årstider. Där står nu att grödorna växer när det är varmare än 4 grader (ODLING.vaxGrad), och att kål (2–18 grader) och bönor (12–28 grader) har ett fönster där de växer bäst och växer hälften så fort utanför det.
+
+**odlingen-7**: Steg 16.3.200.
+
+**odlingen-9**: Kort gg4 på Frågor och val.
+
+**odlingen-10**: Kort gg5 på Frågor och val.
+
+**odlingen-2-1**: Kort gg6 på Frågor och val.
+
+**odlingen-2-2**: Steg 16.3.201.
+
+**odlingen-2-3**: Steg 16.3.202.
+
+**odlingen-2-4**: Dokumentet rättat. Steg 6.2.7 är byggt (v402) med talen i avsnittet Gångfarten (sten 1, sand 0,9). Rättat i fliken Världen, Mark, stigar och skog, Byggt nu, raden Fart: "Sand är som högt gräs, och på sten går man som på kort gräs (Gångfarten)."
+
+**odlingen-2-5**: Dokumentet rättat. Steg 6.5.8 är byggt (v441). Rättat i fliken Världen, Mark, stigar och skog. Raden om kartkanten under Senare är borttagen, och under Byggt nu har raden "Skogen sprider sig som en våg" fått meningen "Kartkanten räknas som skog där rutan innanför kanten är jord, så att ny skog kan sprida sig in från kanten även om all skog på kartan huggits ner (steg 6.5.8)."
 

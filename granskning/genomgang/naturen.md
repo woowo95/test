@@ -1,6 +1,6 @@
 # Viltet, fisket och sjön: 13 fynd som höll
 
-Genomgångens Leta för delen naturen: 30 påståenden prövades, 13 fynd, 13 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen naturen: 30 påståenden prövades, 13 fynd, 13 höll mot prövaren. Sorteringen står sist i filen.
 
 **naturen-1-1** (stämmer inte, märkbart)  
 Kod: `src/sim/djur.ts, KANINER (grupperMax, ytaPerGrupp) och kaningrupper`  
@@ -79,4 +79,26 @@ Kod: `src/sim/steg.ts: UTFALL.fiske`
 Dokumentet: Världen, Värmekartor, Fiskarter och fiskkött: "Det som fångas är en hel fisk av en art, och den första arten är abborre"  
 Fynd: Koden väljer var fångsten hamnar med villkoret if (k === 'abborre') tk.carry += fick; else bar(k, fick). Arten nämns vid namn, fast registret redan säger vad fisket ger (ACTS.fiske.ger = 'abborre'). Lägger man till en art som handlingen ger, måste villkoret ändras.  
 Prövaren: steg.ts rad 1340: if (k === 'abborre') tk.carry += fick; else bar(k, fick). Det motsvarar ACTS.fiske.ger = 'abborre', men arten står vid namn i stället för d.ger. Koden fungerar i dag, och dokumentet motsägs inte ('den första arten är abborre'). Det är ett litet särfall som bara spelar roll om handlingens ger ändras.
+
+## Sorteringen
+
+**naturen-1-1,naturen-1-2,naturen-2-1**: Dokumentet rättat. Fliken Världen, Kartan växer (Djuren, steg 9.1.2): KANINER.grupper är struket. Texten säger nu att vargflockarna, rådjuren, fåglarna och björnen är fasta per karta, och att hararna följer marken (steg 16.2.4): en hargrupp per KANINER.ytaPerGrupp (450) rutor bra harmark, minst en och högst KANINER.grupperMax (8), så att en större karta med mer harmark får fler grupper upp till taket. Raden om scenariot djurantal säger bara att det prövar 120 och 240 rutor. Fliken Världen, Värmekartor (Harar: kartan och grupperna, Gränser): "högst 4 grupper" är ersatt med en grupp per 450 rutor bra harmark, minst en och högst 8 (steg 16.2.4), och 2–6 harar i varje när beståndet är fullt, färre när det är lägre. Att observera: 16.2.4 är byggt (commit 4c2393fc, och koden nämner steget) men är inte avbockat i Färdplanen. Scenariot djurantal (src/test/scenarier/fas9.ts) kontrollerar fortfarande att kartan med 240 rutor och den med 120 har lika många hargrupper, och det stämmer inte med 16.2.4.
+
+**naturen-1-4**: Dokumentet rättat. Fliken Världen, Värmekartor (Reglerna för lagren, Harar): "jagas de försvinner de där och sprider sig tillbaka om platsen lämnas i fred" är ersatt. Nu står det att jakten inte tar något ur kartan, att hararna ligger i ett bestånd för hela kartan som flockarterna (steg 15.1.200, v544), och att en fälld hare är borta ur sin grupp och beståndet då har ett djur mindre och växer tillbaka med tiden över hela kartan. Under Gränser står nu att en grupp som jagas krymper eftersom de fällda hararna är borta ur den, och att en grupp som jagats slut kommer tillbaka på en ny plats när dess tid är slut, med en storlek efter beståndet då. Kommentarerna överst i src/sim/djur.ts ("Den krymper när den jagas (där lagret är tömt)") och vid grupperOf säger fortfarande det gamla. Det är koden och har inte rättats här.
+
+**naturen-1-5**: Dokumentet rättat. Fliken Världen, Värmekartor (Djur, byggt v29): "kaninen ger 3 kött, 1 ben" är ändrat till "3 kött, 2 ben, 1 skinn och 1 talg (steg 12.1.151)". Steg 12.1.151 är avbockat och säger att kaninen ger 2 ben.
+
+**naturen-2-4**: Dokumentet rättat. Fliken Världen, Värmekartor (Fiskarter och fiskkött): "som senare kan bli agn" är ändrat till att fiskrensen är agn (steg 9.8.7, v523): den som har fiskrens med sig tar den före mörten, och fiskrensen ger lika många fler napp som mörten.
+
+**naturen-2-6**: Dokumentet rättat. Fliken Världen, Värmekartor (Fiske i steg, raden Byggt): om metspöet står nu att det nappar oftare än spjutet och att fisken sitter bättre, inte att det nappar oftast och håller fisken bäst. Efter meningen om mjärden och nätet (steg 9.6.16, v522) står nu att nätet nappar oftast av redskapen och håller fisken bäst. Järnspjutet nämns inte i dokumentet. Det är inte ändrat här.
+
+**naturen-2-7**: Dokumentet rättat. Fliken Bygga, odla och äta, Djuren i detalj (Bikupan, steg 10.10.16): nu står det att tekniken Bikupa kräver korgen, kommer när byn tagit 6 honungskakor ur vildbon (se Teknikernas passiva sätt i fliken Samhället, där tabellen redan säger 6 sedan steg 16.2.11) och också kan prövas fram vid slöjdbänken med hantverket. Kommentaren i teknik.ts ("3 honungskakor") är kod och har inte rättats här.
+
+**naturen-1-3**: Kort gg2 på Frågor och val.
+
+**naturen-2-2,naturen-2-3**: Kort gg3 på Frågor och val.
+
+**naturen-2-8**: Steg 16.3.197.
+
+**naturen-2-5**: Inget behövs. Det dokumentet säger om mörten stämmer med koden: ungefär en tredjedel fler napp (MJARDE.beteNapp 1,33) och en mört per fisketur, för alla redskap och arter, som det avbockade steget 7.4.4 säger. Att masken ändå sitter på kroken när man metar säger inte emot texten, eftersom "bättre än masken" beskriver hur mycket mer det nappar.
 
