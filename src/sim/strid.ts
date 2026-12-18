@@ -56,7 +56,8 @@ import { kronikaBer, loggBer, personFalt } from './berattelser';
 // Hotet (steg 3.7.9): hela tiden jämför varje sida sin styrka (hur många som står, deras styrka, vapen och smärta) med
 // motståndarnas, och de främstas mod drar med de andra. Det läggs till var och ens stridsmod (modNu): den som är svagare
 // eller vars främsta tvekar ger upp eller flyr tidigare, i början, mitten eller slutet, och före första slaget kan den som
-// är rädd dra sig undan utan strid. Den som är rädd drar sig bakom vännerna medan de håller striden. Leken
+// är rädd dra sig undan utan strid. Den som är rädd drar sig bakom vännerna medan de håller striden: hen väljer en plats och
+// går dit, och väljer om först när hen är framme eller något nytt syns (backaPlats, steg 16.3.187). Leken
 // följer inte hotet. Ropen räknas med när larmen kommer (3.7.11), och behovet (hunger, att försvara hemmet) med rovdjuren
 // (3.7.1) och räderna (11.2.5).
 import { balans } from './balans';
@@ -99,6 +100,7 @@ export const STRID = balans('strid', {
   tryckSjalv: 0.5, raddaEmp: 10, raddaFri: 3,
   hjalpBakom: 3, hjalpNara: 2, // hjälparen står så här långt bakom vännen som slåss, och den som slåss går bara på en hjälpare som är så här nära (steg B.14): annars jagas ingen som inte slåss
   backaAvst: 6, // den som backar undan stannar så här långt från fienden (steg B.14)
+  backaFramme: 0.5, // den som backar är framme vid sin plats så här nära, och väljer då en ny (steg 16.3.187)
   hjalpAvst: 4, draUndan: 1.5, // hjälparna (steg 9.5.20) håller sig så här långt från fienderna, och drar den fallne så här långt bort
   barFart: 0.5, // den som bär en fallen går så här mycket långsammare, som med en tung börda (steg 12.1.87)
   // olyckshugget (steg 9.5.22): vid varje träff är risken skärpan × graden² × hugg, mindre med skydd på delen (skyddHugg); en arm,
@@ -455,6 +457,7 @@ export interface Kampe {
   emp?: number; raddar?: number; // empatin, och den blödande vän hen är på väg till (steg 9.5.18)
   hjalp?: true; // en hjälpare: slåss inte, väntar på avstånd och drar undan den som fallit (steg 9.5.20)
   hjVan?: number; // vännen hjälparen står bakom (v548d): den närmaste när hen valdes, kvar tills vännen inte längre står i striden
+  backaP?: { x: number; y: number; ser: string }; // platsen den som backar går till, och vilka som stod i striden när hen valde den (backaPlats, steg 16.3.187)
   bar?: number; // hjälparen bär den fallne med detta id till väntplatsen: går långsammare och kan inte värja sig (steg 12.1.87)
   jagar?: number; // hämnden riktar sig mot just den personen (steg 8.8.5)
   skold?: boolean; // håller en sköld (steg 8.7.3)
@@ -1172,7 +1175,7 @@ function knuffa(st: Strid, a: Kampe, b: Kampe, fall = 1) {
 }
 // k faller omkull (knuffad av av, annars halkade hen) och kan tappa vapnet
 function omkull(st: Strid, k: Kampe, av?: Kampe) {
-  k.ligger = STRID.ligga * (1 + ontAv(k)); k.bocker = undefined; k.haller = undefined; k.backar = undefined;
+  k.ligger = STRID.ligga * (1 + ontAv(k)); k.bocker = undefined; k.haller = undefined; k.backar = undefined; k.backaP = undefined;
   st.logg.push(av ? { t: st.t, h: 'omkull', a: av.id, b: k.id } : { t: st.t, h: 'halkar', a: k.id });
   if (slump(st) < STRID.tappaFall) tappa(st, k);
 }
@@ -1291,6 +1294,16 @@ const farten = (k: Kampe) => STRID.fart * k.fart * smidFart(k) * rorlighet(k);
 export function vagarSlass(u: Uppstallning): number {
   const st = nyStrid(u, 1), h = hotet(st);
   return clamp(Math.min(...st.kampar.map(k => modMed(k, h) - STRID.avsta)) / (1 - STRID.avsta), 0, 1);
+}
+// Den som backar (steg B.14 och 16.3.187) väljer en plats och går dit: bakom den närmaste vännen som slåss, sett från målet m,
+// annars bort från målet till STRID.backaAvst. Platsen väljs om när hen är framme (inom STRID.backaFramme) eller något nytt
+// syns: någon har kommit in i striden eller lämnat den, eller en vän har slutat slåss (backaSer). Valdes platsen varje slag
+// efter var vännen och målet stod just då kunde hen vända fram och tillbaka
+const backaSer = (st: Strid, k: Kampe) => st.kampar.filter(o => o !== k && iStrid(o)).map(o => o.id + (o.backar || o.hjalp ? 'b' : '')).join(',');
+function backaPlats(st: Strid, k: Kampe, m: Kampe, ser: string) {
+  const v = st.kampar.filter(o => o !== k && o.sida === k.sida && iStrid(o) && !o.backar && !o.hjalp).sort((a, b) => dist(a, k) - dist(b, k))[0] as Kampe | undefined;
+  const fran = v ?? k, l = Math.max(0.01, dist(fran, m)), r = v ? STRID.hjalpBakom : Math.max(0, STRID.backaAvst - l);
+  return { x: clamp(fran.x + (fran.x - m.x) / l * r, KANT, st.w - KANT), y: clamp(fran.y + (fran.y - m.y) / l * r, KANT, st.h - KANT), ser };
 }
 // den som kan kasta (steg 3.7.7): håller avståndet och kastar. Den som nåtts av en fiende backar om hen är snabbare, byter
 // annars till reservvapnet eller slår med det hen har (och minns att hen saknade en reserv). Spjutet kastas bara av den som
@@ -1426,13 +1439,14 @@ export function stridSteg(st: Strid) {
     const v = VAP[k.vapen], d = dist(k, m);
     // den som är rädd backar undan medan en vän håller striden igång (steg 3.7.2; striden har ingen ork, steg B.22)
     const vanKvar = st.kampar.some(o => o.sida === k.sida && o !== k && iStrid(o) && !o.backar && !o.hjalp); // någon som håller striden igång medan hen hämtar sig
-    if (k.backar && (mod >= STRID.backaModTill || !vanKvar)) k.backar = undefined;
+    if (k.backar && (mod >= STRID.backaModTill || !vanKvar)) { k.backar = undefined; k.backaP = undefined; }
     else if (!k.backar && !avs.lek && !fl && mod < STRID.backaMod && vanKvar) { k.backar = true; st.logg.push({ t: st.t, h: 'backar', a: k.id }); }
-    if (k.backar) { // bakom den närmaste vännen som slåss, annars undan tills hen är långt nog bort (steg B.14)
-      const v = st.kampar.filter(o => o !== k && o.sida === k.sida && iStrid(o) && !o.backar && !o.hjalp).sort((a, b) => dist(a, k) - dist(b, k))[0] as Kampe | undefined;
-      const f = farten(k) * dt * 0.6, l = v ? Math.max(0.01, dist(v, m)) : d || 1;
-      if (v) { const x = v.x + (v.x - m.x) / l * STRID.hjalpBakom, y = v.y + (v.y - m.y) / l * STRID.hjalpBakom, q = Math.hypot(x - k.x, y - k.y); if (q > 0.5) ga(st, k, x, y, Math.min(q, f)); }
-      else if (d < STRID.backaAvst) ga(st, k, k.x - (m.x - k.x) / l * 3, k.y - (m.y - k.y) / l * 3, f);
+    if (k.backar) { // till sin plats, och en ny plats först när hen är framme eller något nytt syns (steg 16.3.187)
+      const ser = backaSer(st, k);
+      let p = k.backaP;
+      if (!p || p.ser !== ser || Math.hypot(p.x - k.x, p.y - k.y) <= STRID.backaFramme) p = k.backaP = backaPlats(st, k, m, ser);
+      const q = Math.hypot(p.x - k.x, p.y - k.y);
+      if (q > STRID.backaFramme) ga(st, k, p.x, p.y, Math.min(q, farten(k) * dt * 0.6));
       continue;
     }
     if (avstandSteg(st, k, m, d, dt)) continue;

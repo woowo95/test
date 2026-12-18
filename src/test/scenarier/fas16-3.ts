@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175 och 16.3.186).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.186 och 16.3.187).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5333,6 +5333,79 @@ SCENARIER.utbrottgang = {
       [`hen kommer fram ${framme.length} gång och den andra står då ${f ? f.d.toFixed(1) : '-'} rutor bort (högst HUMOR.naAvst ${SIM.HUMOR.naAvst}); slaget hade ${f?.fore ? 'redan landat' : 'inte landat'} på vägen`, framme.length === 1 && !!f && f.d <= SIM.HUMOR.naAvst && !f.fore],
       [`slaget landar där, när hen är framme (${f?.efter ? 'slagen' : 'inte slagen'}), och den slagne har ${sar} nya sår`, !!f?.efter && sar >= 1],
       [`den som sätts i ett låst fängelse medan den arge är på väg blir inte slagen (valt ${bvalt ? 'hen' : 'någon annan'}, slagen ${bSlagen ? 'ja' : 'nej'}, ${b.s.stat?.utb_undan ?? 0} gång kom hen undan)`, bvalt && !bSlagen && (b.s.stat?.utb_undan ?? 0) >= 1],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.backa = {
+  text: 'Steg 16.3.187: den som backar går till en plats. Den rädda som backar ur en strid väljer en plats bakom vännen och går dit, och väljer om först när hen är framme eller något nytt syns (någon kommer in i striden eller lämnar den). Flyttar sig fienden medan hen går, går hen vidare åt samma håll; utan platsen (vald om varje slag) vänder hen. I vanliga strider går hen en sträcka åt ett håll och vänder inte fram och tillbaka varje slag',
+  kor: () => {
+    type K = SIM.Uppstallning['kampar'][number];
+    const m = (id: number, sida: 0 | 1, vapen: SIM.Vapen, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen, klader: [], fart: 1, x: sida ? 13 : 7, y: 7, ...o });
+    const fram = SIM.STRID.backaFramme;
+    // en strid där den rädda (1) backar bakom vännen (2), som slåss med fienden (3); glom = platsen glöms före varje slag
+    const prov = (glom: boolean) => {
+      const st = SIM.nyStrid({ avsikt: 'skada', w: 24, h: 18, kampar: [m(1, 0, 'kniv', { x: 10.5, y: 11.5 }, { uthallighet: 20 }), m(2, 0, 'kniv', { x: 11, y: 9 }, { mod: 20, uthallighet: 20 }), m(3, 1, 'kniv', { x: 12.5, y: 9 }, { mod: 20, uthallighet: 20 })] }, 41);
+      const k = st.kampar.find(q => q.id === 1)!, f = st.kampar.find(q => q.id === 3)!, v = st.kampar.find(q => q.id === 2)!;
+      // vännen och fienden slår det första slaget, och sedan har den rädda nästan inget mod kvar (under STRID.backaMod med hotet)
+      while (!st.logg.some(r => r.h === 'miss' || r.h === 'traff' || r.h === 'parera')) SIM.stridSteg(st);
+      k.modNu = 0.05; k.x = 10.5; k.y = 11.5;
+      for (let i = 0; i < 4 && !k.backaP; i++) SIM.stridSteg(st);
+      const p0 = k.backaP && { ...k.backaP }, x0 = k.x, y0 = k.y;
+      // fienden går runt till andra sidan om vännen: platsen bakom vännen sett från fienden ligger nu åt andra hållet
+      f.x = v.x; f.y = v.y - 1.4;
+      let vand = 0, steg = 0, sammaPlats = true, forr: [number, number] | undefined;
+      for (let i = 0; i < 6; i++) {
+        if (glom) k.backaP = undefined;
+        const ax = k.x, ay = k.y; f.x = v.x; f.y = v.y - 1.4; SIM.stridSteg(st);
+        const dx = k.x - ax, dy = k.y - ay;
+        if (Math.hypot(dx, dy) > 0.005) { steg++; if (p0 && (dx * (p0.x - ax) + dy * (p0.y - ay)) < 0) vand++; if (forr && dx * forr[0] + dy * forr[1] < 0) vand++; forr = [dx, dy]; }
+        if (!glom && (!k.backaP || !p0 || k.backaP.x !== p0.x || k.backaP.y !== p0.y)) sammaPlats = false;
+      }
+      return { st, k, f, v, p0, d0: p0 ? Math.hypot(p0.x - x0, p0.y - y0) : 0, vand, steg, sammaPlats };
+    };
+    const med = prov(false), utan = prov(true);
+    // framme: hen går vidare tills hen är framme, och väljer då en ny plats bakom vännen, sett från fienden där den står nu
+    let framme = false, nyPlats = false;
+    { const { st, k, f, v, p0 } = med;
+      for (let i = 0; i < 200 && !st.slut && k.backar && !framme; i++) { f.x = v.x; f.y = v.y - 1.4; const p = k.backaP; SIM.stridSteg(st); if (p && p0 && p.x === p0.x && p.y === p0.y && k.backaP !== p) { framme = Math.hypot(k.x - p0.x, k.y - p0.y) <= fram + 0.3; nyPlats = !!k.backaP && k.backaP.y > v.y; } } }
+    // något nytt syns: en ny fiende kommer in i striden, och platsen väljs om på en gång
+    const ny = prov(false);
+    const fore = ny.k.backaP; SIM.laggTill(ny.st, m(4, 1, 'kniv', { x: 4, y: 4 }, { mod: 20 })); SIM.stridSteg(ny.st);
+    const nyttSyns = !!fore && !!ny.k.backaP && ny.k.backaP !== fore;
+    // i vanliga strider: hur ofta den som backar vänder, och hur långt hen går mellan vändningarna
+    const vanliga = (kampar: () => K[]) => {
+      let steg = 0, vand = 0; const strackor: number[] = [];
+      for (let i = 0; i < 150; i++) {
+        const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: kampar() }, i * 7919 + 9), k = st.kampar.find(q => q.id === 1)!;
+        let forr: [number, number] | undefined, sedan = 0;
+        while (!st.slut) {
+          const ax = k.x, ay = k.y, b0 = !!k.backar, n0 = st.logg.length;
+          SIM.stridSteg(st);
+          const rord = st.logg.slice(n0).some(r => (r as { b?: number }).b === 1 || (r.h === 'trycks' && r.a === 1)); // träffad eller knuffad bakåt räknas inte
+          if (!(b0 && k.backar && k.lage === 'strid') || rord) { if (sedan > 0) strackor.push(sedan); forr = undefined; sedan = 0; continue; }
+          const dx = k.x - ax, dy = k.y - ay, l = Math.hypot(dx, dy);
+          if (l < 0.005) continue;
+          steg++;
+          if (forr && dx * forr[0] + dy * forr[1] < -0.5 * l * Math.hypot(forr[0], forr[1])) { vand++; strackor.push(sedan); sedan = 0; }
+          sedan += l; forr = [dx, dy];
+        }
+        if (sedan > 0) strackor.push(sedan);
+      }
+      strackor.sort((a, b) => a - b);
+      return { steg, vand, median: strackor[strackor.length >> 1] ?? 0 };
+    };
+    const tva = vanliga(() => [m(1, 0, 'kniv', {}, { mod: 1, uthallighet: 20 }), m(2, 0, 'kniv', { y: 9 }, { mod: 20 }), m(3, 1, 'kniv', {}, { mod: 20 }), m(4, 1, 'kniv', { y: 4 }, { mod: 20 })]);
+    const sex = vanliga(() => [m(1, 0, 'kniv', {}, { mod: 1, uthallighet: 20 }), m(2, 0, 'kniv', { y: 10 }, { mod: 20 }), m(5, 0, 'yxa', { y: 4 }, { mod: 20 }), m(3, 1, 'kniv', {}, { mod: 20 }), m(4, 1, 'kniv', { y: 4 }, { mod: 20 }), m(6, 1, 'kniv', { y: 10 }, { mod: 20 })]);
+    const t = (x: number) => x.toFixed(1);
+    return [
+      [`den rädda backar och väljer en plats bakom vännen (${med.p0 ? `${t(med.d0)} rutor bort` : 'ingen plats'})`, !!med.p0 && med.d0 > fram],
+      [`fienden går runt vännen medan hen går: hen behåller platsen och går vidare åt samma håll (${med.vand} vändningar på ${med.steg} steg, platsen ${med.sammaPlats ? 'densamma' : 'bytt'})`, med.steg >= 4 && med.vand === 0 && med.sammaPlats],
+      [`utan platsen, vald om varje slag, vänder hen (${utan.vand} vändningar på ${utan.steg} steg)`, utan.vand > 0],
+      [`hen väljer en ny plats när hen är framme (${framme ? 'framme' : 'inte framme'}), bakom vännen sett från fienden där den står nu (${nyPlats ? 'ja' : 'nej'})`, framme && nyPlats],
+      [`något nytt syns (en ny fiende kommer in i striden): platsen väljs om på en gång (${nyttSyns ? 'ja' : 'nej'})`, nyttSyns],
+      [`två mot två: den som backar vänder ${tva.vand} gånger på ${tva.steg} steg och går i mitten ${t(tva.median)} rutor åt ett håll`, tva.steg > 500 && tva.vand <= tva.steg * 0.03 && tva.median >= 1],
+      [`tre mot tre: ${sex.vand} vändningar på ${sex.steg} steg, i mitten ${t(sex.median)} rutor åt ett håll`, sex.steg > 500 && sex.vand <= sex.steg * 0.03 && sex.median >= 1],
     ] as [string, boolean][];
   },
 };
