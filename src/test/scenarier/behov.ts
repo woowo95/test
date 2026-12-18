@@ -1225,9 +1225,73 @@ SCENARIER.tiggare = {
   },
 };
 
+// blodet blir smuts när det ruttnar (steg 16.3.181)
+SCENARIER.blodsmuts = {
+  text: 'Blodet blir smuts när det ruttnar (steg 16.3.181, Smutsen i vården): en sårad som vårdas där hen blödde får inget sår smutsat av platsen, för färskt blod är ingen smuts, oavsett vems det är. Samma plats en dag senare i spelet, när blodet legat så länge att det börjat ruttna (BLODET.haller), är smutsig, och ett sår som vårdas där blir smutsigt av platsen och oftare infekterat',
+  kor: () => {
+    const { skada, vardGor, smutsigPlats, blodas, blodOf, blodNu, blodRuttet, BLODET, DAY } = SIM;
+    const s = createState(5, START);
+    klockan(s, 10);
+    const [g, q] = treVuxna(s, 1);
+    g.kunskap = {}; g.smutsH = undefined;
+    s.blod = undefined; s.flackar = undefined;
+    const c = bynsMitt(s), x0 = c.x + 6.5, y0 = c.y + 6.5;
+    const fyll = (x: Person) => Object.assign(x, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, blod: 1, task: undefined });
+    fyll(g); fyll(q); q.skador = undefined;
+    q.x = x0; q.y = y0; g.x = x0 + 0.6; g.y = y0;
+    const renForst = !smutsigPlats(s, x0, y0);
+    // q får ett bett och blöder på platsen; g vårdar hen där med rena händer
+    skada(s, q, 'armV', 'bett', 0.7, 'jakt', '');
+    const w = q.skador![q.skador!.length - 1]!;
+    const blodHar = blodOf(s).filter(b => Math.abs(b.x - x0) <= 1.5 && Math.abs(b.y - y0) <= 1.5 && blodNu(b, s.now) > 0).length;
+    setAmount(s, 'mossa', 4);
+    vardGor(s, g, q, w, 'forband');
+    const forstRen = w.pl === undefined && w.sh === undefined, platsNu = smutsigPlats(s, x0, y0);
+    // någon annans färska blod bredvid (en slakt) är inte heller smuts
+    const t0 = s.now;
+    blodas(s, x0 + 1, y0, 'slakt', 1);
+    const annatFarskt = smutsigPlats(s, x0, y0);
+    s.blod = blodOf(s).filter(b => b.t !== t0 || Math.abs(b.x - (x0 + 1)) > 0.5); // slaktblodet tas bort igen, bettets blod blir kvar
+    // en dag senare i spelet: blodet ligger kvar men har börjat ruttna
+    s.now += DAY;
+    const kvar = blodOf(s).filter(b => Math.abs(b.x - x0) <= 1.5 && Math.abs(b.y - y0) <= 1.5 && blodNu(b, s.now) > 0);
+    const ruttet = kvar.some(b => blodRuttet(b, s.now)), senare = smutsigPlats(s, x0, y0);
+    fyll(q); q.skador = undefined; q.x = x0; q.y = y0;
+    skada(s, q, 'armH', 'bett', 0.7, 'jakt', '');
+    const w2 = q.skador![q.skador!.length - 1]!;
+    vardGor(s, g, q, w2, 'forband');
+    const sedanSmutsig = w2.pl === 1;
+    // verkan: andelen infekterade sår som vårdas på platsen med färskt eget blod mot på samma plats med ruttet blod
+    const lak = (x: SIM.Skada) => { for (let m = 0; m < 6 * 60 && x.inf === undefined; m++) { q.blod = 1; SIM.halsaSteg(s, q, 60); } return x.inf !== undefined ? 1 : 0; };
+    const prov = (n: number, alder: number) => {
+      let inf = 0;
+      for (let i = 0; i < n; i++) {
+        s.blod = undefined; s.flackar = undefined; fyll(q); q.skador = undefined; q.x = x0; q.y = y0;
+        const nu = s.now; s.now -= alder; skada(s, q, 'armV', 'skarsar', 0.05, 'jakt', ''); q.skador = undefined; s.now = nu; // blodet som ligger där sedan förut
+        skada(s, q, 'armV', 'bett', 0.7, 'jakt', '');
+        const x = q.skador![q.skador!.length - 1]!;
+        setAmount(s, 'mossa', 2);
+        vardGor(s, g, q, x, 'forband');
+        inf += lak(x);
+        s.now += 3 * HOUR;
+      }
+      return inf / n;
+    };
+    const N = 300, farskt = prov(N, 0), gammalt = prov(N, BLODET.haller * DAY + HOUR);
+    return [
+      [`platsen är ren innan någon blöder där (${renForst}), och bettet lägger blod där (${blodHar} fläckar)`, renForst && blodHar > 0],
+      [`den sårade vårdas där hen blödde utan att platsen räknas som smutsig (platsen ${platsNu}, såret rent ${forstRen})`, !platsNu && forstRen],
+      [`någon annans färska blod bredvid räknas inte heller som smuts (${annatFarskt})`, !annatFarskt],
+      [`en dag senare i spelet ligger blodet kvar (${kvar.length} fläckar) och har börjat ruttna (${ruttet}), och platsen räknas som smutsig (${senare})`, kvar.length > 0 && ruttet && senare],
+      [`ett sår som vårdas där då blir smutsigt av platsen (${sedanSmutsig})`, sedanSmutsig],
+      [`sår som vårdas på ruttet blod blir oftare infekterade (${(gammalt * 100).toFixed(0)} %) än sår som vårdas i färskt blod (${(farskt * 100).toFixed(0)} %)`, gammalt > farskt * 1.4],
+    ];
+  },
+};
+
 // smutsen i vården (steg 16.3.104): platsen och händerna
 SCENARIER.smutshander = {
-  text: 'Smutsen i vården (steg 16.3.104, 9.5.24): den som slaktat, rensat fisk, tömt latrinen, gått på toa eller tagit i en död kropp (smutsar i ACTS) har smutsiga händer tills hen badat eller sköljt dem, och ett sår som vårdas med dem blir oftare infekterat än ett som vårdas med rena händer. Den som kan Rena händer går om vattnet på vägen och sköljer dem när det hinns, och hens sår blir mer sällan infekterade; när den skadade förblöder går hen direkt. Ett sår som fås eller vårdas på eller bredvid en blodfläck, en toa-hög eller slaktbänken blir oftare infekterat än ett på en ren plats',
+  text: 'Smutsen i vården (steg 16.3.104, 9.5.24): den som slaktat, rensat fisk, tömt latrinen, gått på toa eller tagit i en död kropp (smutsar i ACTS) har smutsiga händer tills hen badat eller sköljt dem, och ett sår som vårdas med dem blir oftare infekterat än ett som vårdas med rena händer. Den som kan Rena händer går om vattnet på vägen och sköljer dem när det hinns, och hens sår blir mer sällan infekterade; när den skadade förblöder går hen direkt. Ett sår som fås eller vårdas på eller bredvid blod som börjat ruttna, en toa-hög eller slaktbänken blir oftare infekterat än ett på en ren plats',
   kor: () => {
     const { halsaSteg, skada, vardGor, handerEfter, blodas, skoljForst, drickPlats } = SIM;
     const s = createState(5, START);
@@ -1272,9 +1336,11 @@ SCENARIER.smutshander = {
     const slaktat = prov(N, () => handerEfter(g, 'slakta', s.now));
     const rena = prov(N, rent);
     // platsen: blodet, toa-högen och slaktbänken bredvid rutan där såret fås, och blodet bredvid rutan där det vårdas
-    const blodFas = prov(N, rent, () => blodas(s, A.x + 1, A.y, 'skada', 1));
+    // blodet bredvid har legat så länge att det börjat ruttna (steg 16.3.181: färskt blod är ingen smuts)
+    const gammaltBlod = (x: number, y: number, sort: SIM.BlodSort) => { const nu = s.now; s.now -= SIM.BLODET.haller * SIM.DAY + HOUR; blodas(s, x, y, sort, 1); s.now = nu; };
+    const blodFas = prov(N, rent, () => gammaltBlod(A.x + 1, A.y, 'skada'));
     const toaFas = prov(N, rent, () => { s.flackar = [{ k: 'toa', i: tileOf(A.x + 1, A.y), n: 1, t: s.now }]; });
-    const blodVas = prov(N, rent, undefined, () => blodas(s, B.x + 1, B.y, 'slakt', 1));
+    const blodVas = prov(N, rent, undefined, () => gammaltBlod(B.x + 1, B.y, 'slakt'));
     const bank: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'slaktbank', x: Math.floor(A.x) + 1, y: Math.floor(A.y), kvar: 0 };
     (s.stationer ??= []).push(bank); SIM.touch(s);
     const bankFas = prov(N, rent);

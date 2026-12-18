@@ -16,7 +16,7 @@
 // riktning `a`), högst `BLODET.max`; `blodNu` (1 = färsk, 0 = borta), `blodVid` (stationsfliken). Balanstalen i blocket
 // `BLODET`. Scenariot `blod` (i natur.ts) Steg 3.7.19: sorten `kryp` (släpspåret), och `blodDroppar` tar sorten och
 // riktningen.
-import { HOUR, MIN, Person, SEC, State } from './typer';
+import { DAY, HOUR, MIN, Person, SEC, State } from './typer';
 import { clamp, r3 } from './slump';
 import { balans } from './balans';
 
@@ -26,6 +26,7 @@ export const BLODET = balans('blod', {
   dropparVar: 20, // den som blöder tappar droppar var så här många minuter i spelet ...
   dropparMin: 0.02, // ... om hen blöder mer än så här i timmen (1 = allt blod) ...
   dropparPer: 3, dropparMax: 1.5, // ... så här mycket (droppar) för varje blod i timmen, och som mest så här mycket
+  haller: 0.5, // blodet börjar ruttna efter så här många dygn på marken, som maten (haller i SAKER); först då är det smuts i vården (steg 16.3.181)
 });
 
 interface FormDef { namn: string; bleknar: number; nara: number; max: number }
@@ -55,12 +56,15 @@ export const BLOD = {
 export type BlodSort = keyof typeof BLOD;
 
 // en fläck: platsen (rutor, med decimaler), formen, mängden m (1 = en vanlig fläck), när den kom (t, ms) och riktningen a
-// (radianer) för stänk och spår som går åt ett håll
-export interface Blodflack { x: number; y: number; f: BlodForm; m: number; t: number; a?: number }
+// (radianer) för stänk och spår som går åt ett håll. r = när blodet kom (ms) räknat för röten: regnet och golvet som får t att
+// blekna fortare (smuts.ts) ändrar inte r, och en sparad by utan r räknar med t (steg 16.3.181)
+export interface Blodflack { x: number; y: number; f: BlodForm; m: number; t: number; a?: number; r?: number }
 
 export const blodOf = (s: State) => s.blod ?? [];
 // hur färsk fläcken är nu: 1 = alldeles färsk, 0 = borta
 export const blodNu = (b: Blodflack, now: number) => clamp(1 - (now - b.t) / (FORM[b.f]!.bleknar * HOUR), 0, 1);
+// blodet har legat så länge att det börjat ruttna (BLODET.haller), oavsett vems det är, och finns kvar (steg 16.3.181)
+export const blodRuttet = (b: Blodflack, now: number) => now - (b.r ?? b.t) >= BLODET.haller * DAY && blodNu(b, now) > 0;
 
 // ett tal 0–1 som bara beror på a och b, utan byns slumpföljder
 const hash = (a: number, b: number) => { const h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return h - Math.floor(h); };
@@ -73,10 +77,11 @@ function lagg(s: State, f: BlodForm, x0: number, y0: number, m: number, a0: numb
   let b = ut.find(g => g.f === f && Math.hypot(g.x - x, g.y - y) < d.nara && blodNu(g, s.now) > 0);
   if (b) {
     const kvar = b.m * blodNu(b, s.now); // det gamla väger mindre ju mer det bleknat: fläcken blir färskare
+    b.r = Math.round(s.now - (s.now - (b.r ?? b.t)) * kvar / (kvar + m)); // det färska blodet blandas med det gamla också för röten
     b.t = Math.round(s.now - (s.now - b.t) * kvar / (kvar + m));
     b.m = r3(b.m + m);
     if (a !== undefined) b.a = a;
-  } else ut.push(b = { x, y, f, m: r3(m), t: s.now, ...(a !== undefined ? { a } : {}) });
+  } else ut.push(b = { x, y, f, m: r3(m), t: s.now, r: s.now, ...(a !== undefined ? { a } : {}) });
   if (b.m > d.max && n < 6) {
     const over = r3(b.m - d.max), v = hash(x * 7 + n, y * 3 + s.now / MIN) * Math.PI * 2;
     b.m = d.max;
