@@ -451,6 +451,7 @@ export type Handelse = keyof typeof STRIDHANDELSER;
 export interface KampeStats { styrka: number; uthallighet: number; mod: number; smidighet: number; skicklighet: number; torst?: number; sikte?: number; vana?: number /* stridsvanan, 0–1 (steg 15.5.4) */ }
 export type KampeLage = 'strid' | 'nere' | 'ger' | 'flykt' | 'borta' | 'dod';
 export interface Kampe {
+  fara?: number; // hur stor faran ser ut för hen när hen väger striden (fiendernas styrka och modfallen), 1 = som den är: den berusade ser den mindre (rusFara, steg 16.3.185)
   emp?: number; raddar?: number; // empatin, och den blödande vän hen är på väg till (steg 9.5.18)
   hjalp?: true; // en hjälpare: slåss inte, väntar på avstånd och drar undan den som fallit (steg 9.5.20)
   hjVan?: number; // vännen hjälparen står bakom (v548d): den närmaste när hen valdes, kvar tills vännen inte längre står i striden
@@ -521,8 +522,9 @@ const kampeAv = (k: Uppstallning['kampar'][number]): Kampe => ({
   modNu: clamp(STRID.modStart + (k.st.mod / 20) * STRID.modMod + (k.st.torst ?? 0) * STRID.torst + (k.st.vana ?? 0) * VANA.mod /* den vane börjar med mer mod (steg 15.5.4) */, 0.05, 1), lage: 'strid', vant: 0, slag: 0, traffar: 0, gjort: 0,
 });
 // hur stort ett modfall blir för k (steg B.23): den vane tappar mindre (steg 15.5.4), den modiga mindre och den räddhågade mer (steg 9.2.116),
-// och den som har mycket på spel mindre (STRIDSPEL). Samma för såren, vännerna som faller eller flyr och dem som ger upp
-const modFall = (k: Kampe) => (1 - VANA.fall * (k.st.vana ?? 0)) * clamp(1 + STRID.modFeg * (10 - k.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg) * (k.spel ? STRIDSPEL[k.spel].fall() : 1);
+// och den som har mycket på spel mindre (STRIDSPEL), och den berusade, som ser faran som mindre, mindre (kämpens fara, steg 16.3.185).
+// Samma för såren, vännerna som faller eller flyr och dem som ger upp
+const modFall = (k: Kampe) => (1 - VANA.fall * (k.st.vana ?? 0)) * clamp(1 + STRID.modFeg * (10 - k.st.mod) / 10, 1 - STRID.modFeg, 1 + STRID.modFeg) * (k.spel ? STRIDSPEL[k.spel].fall() : 1) * (k.fara ?? 1);
 export function nyStrid(u: Uppstallning, fro: number): Strid {
   const kampar: Kampe[] = u.kampar.map(kampeAv);
   const st: Strid = { avsikt: u.avsikt, t: 0, w: u.w, h: u.h, r: fro | 0, vind: u.vind ?? 0, dimma: u.dimma ?? 0, halt: u.halt ?? 0, marken: [], kampar, logg: [{ t: 0, h: 'borjar' }] };
@@ -1248,10 +1250,11 @@ function modFran(k: Kampe, ger: Ger[]) {
   for (const g of ger) if (g.k.sida === k.sida && g.mod > b && (g.k === k ? g.sjalv || g.rack === undefined : g.rack === undefined || dist(g.k, k) <= g.rack)) b = g.mod;
   return b;
 }
-// underläget nära en själv (steg B.23): den egna sidans andel av styrkan bland dem som står inom STRID.hotNara rutor; utan fiender där ½
+// underläget nära en själv (steg B.23): den egna sidans andel av styrkan bland dem som står inom STRID.hotNara rutor; utan fiender där ½.
+// Fiendernas styrka som hen ser den: gånger kämpens fara (den berusade ser den mindre, steg 16.3.185)
 function andelNara(k: Kampe, h: ReturnType<typeof hotet>) {
   let eg = 0, fi = 0;
-  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v; }
+  for (const [o, v] of h.kraft) if (Math.hypot(o.x - k.x, o.y - k.y) <= STRID.hotNara) { if (o.sida === k.sida) eg += v; else fi += v * (k.fara ?? 1); }
   return fi > 0 ? eg / (eg + fi) : 0.5;
 }
 const modMed = (k: Kampe, h: ReturnType<typeof hotet>) => k.modNu + STRID.hot * (andelNara(k, h) - 0.5) * 2 + STRID.framst * (h.framst[k.sida] - 0.5) + modFran(k, h.ger);
@@ -1652,6 +1655,7 @@ export function personKampe(s: State, p: Person, id: number, sida: 0 | 1, x: num
   return {
     ...(Object.keys(kan).length ? { kan } : {}),
     ...(rusDov(p) < 1 ? { dov: rusDov(p) } : {}), // bärsärkagången (steg 15.6.6)
+    ...(rusFara(p) < 1 ? { fara: rusFara(p) } : {}), // den berusade ser faran som mindre (steg 16.3.185)
     emp: stat(p, 'empati', s.now), id, namn: loggNamn(p), sida, pid: p.id, blod0: p.blod, vapen, reserv, ledare: ledareOf(s) === p ? ledarPlats(s, p) : undefined /* rövarna har ingen ledare (steg 10.2.25) */, hersir: arHersir(s, p) ? true : undefined, gast: p.gast ? 1 : undefined, kv: Object.keys(kv).length ? kv : undefined, pil, har, skoldJarn: bar.includes('jarnskold') && !TVA_HAND.has(vapen) && !banret ? true : undefined, skold: (bar.includes('skold') || bar.includes('jarnskold')) && !TVA_HAND.has(vapen) && !banret ? true : undefined, ...(banret ? { baner: sida } : {}), klader: [...new Set(paSig(s, p).map(q => q.k))].filter(k => SKYDD[k]), fart: 1, x, y, tung: clamp(paSigVikt(s, p) / UTRUSTNING.kropp / Math.max(1, capacity(s, p)), 0, 1),
     st: { styrka: stat(p, 'styrka', s.now), uthallighet: stat(p, 'uthallighet', s.now), mod: stat(p, 'mod', s.now) + rusMod(p), smidighet: stat(p, 'smidighet', s.now) - paSig(s, p).reduce((a, q) => a + (PLAGG[kladAv(q.k)?.plagg as keyof typeof PLAGG]?.smid ?? 0), 0) - rusSmid(p), skicklighet: 5 + (p.skill.narstrid ?? 0) / 2 + STRID.tyckeSkick * smakAv(p, 'v:' + vapen) - rusTraff(p), sikte: (5 + (p.skill.traff ?? 0) / 2) * syn(p) * blodFaktor(p) - rusTraff(p), /* ruset (steg 9.6.14) */ torst: blodtorst(s, p), vana: p.vana ?? 0 },
   };
@@ -1872,7 +1876,7 @@ export function efterStrid(s: State, st: Strid, k: Kampe, p: Person, mot: Person
   if (!lek && vinnare !== -1 && mot[0]) tanke(p, k.sida === vinnare ? 'vannSlagsmal' : 'forloradeSlagsmal', s.now, { namn: mot[0].name, v: k.sida === vinnare ? SLAGSMAL.vann : -SLAGSMAL.forlora, tid: SLAGSMAL.tankeTim * HOUR });
 }
 
-import { rusSmid, rusTraff } from './rus';
+import { rusFara, rusSmid, rusTraff } from './rus';
 import { rusDov, rusMod } from './syner';
 import { kvOf } from './kvalitet';
 import { kn, learnK, useK } from './kunskap';

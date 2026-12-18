@@ -418,10 +418,41 @@ SCENARIER.ruslag = {
   },
 };
 
+// steg 16.3.185: samma person och vän mot två, i samma strider (samma slump), nykter och berusad. Svarar med hur ofta hen flydde
+// och hur många sår hen tog, och hur ofta hen dog
+// (utanFara: berusad men med faran som den är, kämpens fara borttagen)
+function striderMedRus(s: State, vuxna: Person[], rus: number, n: number, utanFara = false) {
+  const [a, b, c, d] = vuxna; let flykt = 0, sar = 0, dog = 0;
+  for (let i = 0; i < n; i++) {
+    a!.rus = rus || undefined; const ka = SIM.personKampe(s, a!, 1, 0, 3, 4); a!.rus = undefined;
+    if (utanFara) delete ka.fara;
+    const kampar = [ka, SIM.personKampe(s, b!, 2, 0, 3, 6), SIM.personKampe(s, c!, 3, 1, 9, 4), SIM.personKampe(s, d!, 4, 1, 9, 6)];
+    for (const k of kampar.slice(2)) k.st = { ...k.st, styrka: k.st.styrka + 4 }; // motståndarna är starkare, så att någon flyr
+    const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 12, h: 8, kampar }, 104729 * (i + 1)));
+    const k = st.kampar.find(q => q.pid === a!.id)!;
+    if (k.lage === 'flykt' || k.lage === 'borta' || k.lage === 'ger') flykt++;
+    sar += k.skador.length; if (k.lage === 'dod') dog++;
+  }
+  return { flykt, sar, dog };
+}
+
 SCENARIER.stridrus = {
-  text: 'Steg 16.1.91: npm run strid visar kämparna med synernas rus mot de nyktra. I strider där någon gått bärsärkagång har raden för ruset färre träffar per slag och färre som flydde än de nyktra',
+  text: 'Steg 16.1.91: npm run strid visar kämparna med synernas rus mot de nyktra. I strider där någon gått bärsärkagång har raden för ruset färre träffar per slag och färre som flydde än de nyktra. Steg 16.3.185: samma person nykter och berusad i samma strider, där hen berusad ser faran som mindre, flyr mer sällan och tar fler sår; berusad men med faran som den är (kämpens fara borttagen) flyr hen inte mer sällan',
   kor: () => {
     const s = SIM.createState(6, START);
+    // ruset gör faran mindre (steg 16.3.185): samma person nykter och berusad i samma strider
+    const alla = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), N = 200;
+    const nykter1 = striderMedRus(s, alla, 0, N), full = striderMedRus(s, alla, 1, N);
+    const utan = striderMedRus(s, alla, 1, N, true);
+    const faraNykter = SIM.personKampe(s, alla[0]!, 1, 0, 3, 4).fara; alla[0]!.rus = 1;
+    const faraFull = SIM.personKampe(s, alla[0]!, 1, 0, 3, 4).fara; alla[0]!.rus = undefined;
+    const rusRader: [string, boolean][] = [
+      [`den berusade ser faran som mindre (${SIM.kortTal(faraFull ?? 1)} av den, nykter ${SIM.kortTal(faraNykter ?? 1)})`, (faraFull ?? 1) < 1 && faraNykter === undefined],
+      [`berusad flyr eller ger hen upp mer sällan: ${full.flykt} av ${N} mot ${nykter1.flykt} nykter`, full.flykt < nykter1.flykt * 0.8],
+      [`och tar fler sår: ${full.sar} mot ${nykter1.sar} nykter (dog ${full.dog} mot ${nykter1.dog} gånger)`, full.sar > nykter1.sar],
+      [`det är faran som ser mindre ut: berusad med faran som den är flyr hen ${utan.flykt} gånger, inte mer sällan än nykter (${nykter1.flykt})`, utan.flykt >= nykter1.flykt * 0.9],
+    ];
+
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
     const rus = tomRusgrupp(), nykter = tomRusgrupp();
     // två mot två, hundra gånger: på byns sida har den ena synernas rus, och den andra sidan är nykter
@@ -436,6 +467,7 @@ SCENARIER.stridrus = {
     return [
       [`ruset slår sämre: ${SIM.kortTal(perSlag(rus))} träffar per slag mot ${SIM.kortTal(perSlag(nykter))} för de nyktra`, rus.n > 0 && perSlag(rus) < perSlag(nykter)],
       [`och flyr mer sällan: ${rus.flykt} av ${rus.n} mot ${nykter.flykt} av ${nykter.n}`, fl(rus) < fl(nykter)],
+      ...rusRader,
     ];
   },
 };

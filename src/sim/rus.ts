@@ -1,6 +1,7 @@
 // Berusningen (steg 9.6.14, Mat, matlagning och dryck: Alkohol och droger). Ett tillstånd i hälsosystemet: p.rus växer med
 // varje dryck med alkohol (registret ALKOHOL) och sjunker med tiden. Det sänker förmågorna mer ju mer man druckit: gånghastigheten
-// (rorlighet i halsa.ts), handlaget i arbetet (handighet), smidigheten och träffsäkerheten i striden (strid.ts). Den som dricker
+// (rorlighet i halsa.ts), handlaget i arbetet (handighet), smidigheten och träffsäkerheten i striden (strid.ts), och den berusade
+// ser faran som mindre när hen väger striden (rusFara, steg 16.3.185). Den som dricker
 // mycket under lång tid (p.supit, ett minne som bleknar) får sämre hälsa. Man dricker på kvällen vid elden när byn har vin eller öl.
 //
 // Ur den långa kodkartan (steg 16.1.47):
@@ -32,6 +33,7 @@ export const RUS = balans('rus', {
   fart: 0.35, // gången och händigheten sjunker så här mycket per hel rus (1 = mycket full) ...
   smid: 6, traff: 4, // ... smidigheten och träffsäkerheten i striden så här många poäng per hel rus
   golv: 0.4, // aldrig under så här stor del av förmågan
+  fara: 0.8, faraGolv: 0.2, // den berusade ser faran (fiendernas styrka och modfallen av sår och vänner som faller) så här mycket mindre per hel rus när hen väger striden, aldrig under faraGolv av den (steg 16.3.185)
   kvall: 0.1, // vikten för en dryck i kvällens dragning i FRITID (steg 13.8.8, kvallsVikt) för den vuxne som är hemma när byn har en, gånger lusten ...
   // lusten till rus (steg 12.1.175, rusLust): 1 + humör + vana − plikt + uppväxt, mellan lustMin och lustMax
   lustHumor: 0.6, // den som mår dåligt (humöret 0) dricker så här mycket hellre, den som mår bra (1) så här mycket mindre
@@ -62,6 +64,8 @@ export const rusAv = (p: Person) => p.rus ?? 0;
 // synernas rus (steg 15.6.1, syner.ts) sänker förmågorna mer än alkoholens
 export const rusFaktor = (p: Person) => Math.max(RUS.golv, 1 - RUS.fart * rusAv(p) - SYN.fart * (p.syn ?? 0)) * (p.bak ? RUS.bakFaktor : 1) * (p.abst ? BER.abstFaktor : 1); // och abstinensen (steg 15.6.7) // och bakfyllan (steg 9.6.15)
 export const rusSmid = (p: Person) => RUS.smid * rusAv(p) + SYN.smid * (p.syn ?? 0);
+// hur stor faran ser ut för p när hen väger striden (kämpens fara i strid.ts: fiendernas styrka och modfallen), 1 = som den är (steg 16.3.185)
+export const rusFara = (p: Person) => Math.max(RUS.faraGolv, 1 - RUS.fara * rusAv(p) - SYN.fara * (p.syn ?? 0)); // synernas rus också (syner.ts)
 export const rusTraff = (p: Person) => RUS.traff * rusAv(p) + SYN.traff * (p.syn ?? 0);
 // p dricker en dryck med alkohol
 // följer p budet Inget rus nu (steg 10.3.22): då tas ingen dryck med alkohol (vatskor.ts)
