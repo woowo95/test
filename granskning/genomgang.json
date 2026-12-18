@@ -103,10 +103,19 @@
    "namn": "Elden, ljuset och värmen",
    "filer": "eld, eldarbeten, eldflytt, brasor, stationseld, ljus, varme, torv, blotved",
    "avsnitt": "Bygga, odla och äta: eld; Människan: behov (värme)",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.203",
+    "16.3.204",
+    "16.3.205",
+    "16.3.206",
+    "16.3.207"
+   ],
+   "kort": [
+    "gg7"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/elden.md"
   },
   {
    "id": "kroppen",
@@ -133,10 +142,20 @@
    "namn": "Hantverket, stationerna och kvaliteten",
    "filer": "stationer, recept, tillverka, kvalitet, smedja, malm, gruva, mobler, pynt, prydnad, lera, kruka, tjara, vatskor, malning",
    "avsnitt": "Bygga, odla och äta: arbetsstationer, förvaring, vätskor och behållare",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.208",
+    "16.3.209",
+    "16.3.210",
+    "16.3.211",
+    "16.3.212"
+   ],
+   "kort": [
+    "gg8",
+    "gg9"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/hantverket.md"
   },
   {
    "id": "odlingen",
@@ -180,10 +199,33 @@
    "namn": "Tron, kulten och gravarna",
    "filer": "religion, kult, kultlatt, kyrka, kyrkuppdrag, troshus, trotext, syner, drommar, grav, gravfynd, kvarlevor",
    "avsnitt": "Samhället: religion",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.213",
+    "16.3.214",
+    "16.3.215",
+    "16.3.216",
+    "16.3.217",
+    "16.3.218",
+    "16.3.219",
+    "16.3.220",
+    "16.3.221",
+    "16.3.222",
+    "16.3.223",
+    "16.3.224",
+    "16.3.225"
+   ],
+   "kort": [
+    "gg10",
+    "gg11",
+    "gg12",
+    "gg13",
+    "gg14",
+    "gg15",
+    "gg16"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/tron.md"
   },
   {
    "id": "sederna",
@@ -220,10 +262,21 @@
    "namn": "Kunskapen, teknikerna och skriften",
    "filer": "teknik, kunskap, kunna, special, skrift, skriftTal",
    "avsnitt": "Människan: kunskap; Samhället: teknologi",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.226",
+    "16.3.227",
+    "16.3.228",
+    "16.3.229",
+    "16.3.230",
+    "16.3.231",
+    "16.3.232"
+   ],
+   "kort": [
+    "gg17"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/kunskapen.md"
   },
   {
    "id": "kulturen",
@@ -240,20 +293,48 @@
    "namn": "Gästerna och främlingarna",
    "filer": "gast, gastliv, gastrel, gastvardag, fardfolk, framber, marknadsgast, foretagsgast",
    "avsnitt": "Samhället: flera samhällen (gäster)",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.241",
+    "16.3.242",
+    "16.3.243",
+    "16.3.244",
+    "16.3.245",
+    "16.3.246",
+    "16.3.247",
+    "16.3.248",
+    "16.3.249"
+   ],
+   "kort": [
+    "gg22"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/gasterna.md"
   },
   {
    "id": "ekonomin",
    "namn": "Ekonomin, företagen och marknaden",
    "filer": "ekonomi, foretag, foretagsrykte, foretagsvaror, kassa, lon, marknad, konkurrens, verksamheter, affar, kopbuffert",
    "avsnitt": "Människan: ekonomi och ägande",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.233",
+    "16.3.234",
+    "16.3.235",
+    "16.3.236",
+    "16.3.237",
+    "16.3.238",
+    "16.3.239",
+    "16.3.240"
+   ],
+   "kort": [
+    "gg18",
+    "gg19",
+    "gg20",
+    "gg21"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/ekonomin.md"
   },
   {
    "id": "varlden",

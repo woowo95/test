@@ -1,6 +1,6 @@
 # Hantverket och stationerna: 16 fynd som höll
 
-Genomgångens Leta för delen hantverket: 64 påståenden prövades, 18 fynd, 16 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen hantverket: 64 påståenden prövades, 18 fynd, 16 höll mot prövaren. Sorteringen står sist i filen.
 
 **hantverket-1-1** (stämmer inte, märkbart)  
 Kod: `src/sim/stationer.ts, STATIONER.fangstbank (gor/bara/fart)`  
@@ -97,4 +97,38 @@ Kod: `src/sim/saker.ts, viktOf och VIKT_STACK; raderna ved, virke, skinn, vilt, 
 Dokumentet: Bygga, odla och äta, Arbetsstationer och möbler, Stackarna efter vikt och volym: "Träet är delat i ved (bränsle, vedträn, 20 i en stack, 1 kg styck) och virke (... 16 kg styck, ...)" och "Andra stackar: harskinn 30 (0,3 kg), fällt vilt 5 (4 kg), flinta 20 (1 kg), rep 40 (0,5 kg) och ben 40 (0,5 kg)."  
 Fynd: Antalet i varje stack stämmer, men vikten är VIKT_STACK (100) delat med stacken när raden saknar egen vikt. Det ger ved 5, flinta 5, harskinn 3,3, rep och ben 2,5, och viltet har vikt 8. Virket har 16 på samma skala, som en hand bär (LAGER.handBas 5 + styrkan/2). Mot veden är virket alltså drygt 3 gånger så tungt i koden, men 16 gånger enligt dokumentet. Koden kallar talet "påhittat, inte kg".  
 Prövaren: Stämmer. viktOf ger VIKT_STACK/stack när raden saknar egen vikt: ved 5, flinta 5, harskinn 3,3, rep och ben 2,5. Viltet har vikt 8 och virket 16, på samma skala som en hand bär (handBas 5 + styrka/2, högst cirka 15). Virket är alltså 3,2 gånger veden och viltet 1,6 gånger, mot 16 och 4 gånger enligt dokumentets kg. Det spelar roll i spelet: med dokumentets tal skulle en hand bära 10 till 15 ved, men i koden bär den 2 till 3.
+
+## Sorteringen
+
+**hantverket-1-1**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler, Fångstbänken: nu står att mjärdar och burar görs bara vid bänken. Snaran görs för hand var som helst och fortare och bättre vid bänken, av 1 rep, 2 grenar och 1 ben på 4 minuter. Tekniken Snaran kräver bara repet och kommer genom jakten, och en snara av bättre kvalitet slits långsammare. Steg 16.2.3 är byggt i koden (commit 6aa54979, scenariot snaratidig) och stegets text i Färdplanen säger detsamma. Det är inte avbockat än, eftersom fas 16 inte är publicerad. Avbockningen görs vid publiceringen.
+
+**hantverket-1-2**: Dokumentet rättat. Bygga, odla och äta, tabellen Arbetsstationer, raden Slöjdbänk: Bara här säger nu kläderna av lin och ull i stället för kläderna av skinn, lin och ull. Under Fortare och bättre här (1,25 gånger) står nu kläderna av skinn (rocken, byxorna, skorna, mössan och barnkläderna) och snöskorna. B.72 (v546) ändrade det efter 13.1.1.
+
+**hantverket-1-3**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler, Var stationerna och förvaringen står: "och byn bygger fler, högst fyra" heter nu "och byn bygger en till när det råa som ska torkas inte får plats på dem som finns". Steg 16.3.159 (avbockat) säger att kön avgör hur många stationer det blir.
+
+**hantverket-1-4**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler, Var stationerna och förvaringen står: latringropen står nu "aldrig närmare än 5" i stället för 2, som STATION.latrinAvst. Kodens kommentar hänvisar till det byggda steget 4.5.4.5 (v259), och 6.2.9 (v404) behöll latrinen 8 rutor bort.
+
+**hantverket-1-5**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler, Det som står ute rivs för husen: "Möbler och stationer går inte att lyfta: de tas isär …" heter nu "En möbel eller station som den starkaste vuxna orkar bära bärs bort, och en som är för tung plockas isär och ger det material en rivning ger (Vikten och flytten)". Stycket Vikten och flytten i samma avsnitt är redan omskrivet, och 16.1.158–16.1.159 är byggda i koden (commit c5ee1659 och b32bb218).
+
+**hantverket-1-6**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler: Regeln för stationerna säger nu att varje station byggs med en teknik i teknikträdet. Flera stationer och möbler kan dela en teknik, som sängen och vaggan, och några enkla har ingen, som kubben och vattenhon. Stationerna i nivå 1 säger nu "hör till en teknik … Flera kan dela en teknik, och några enkla har ingen". Andra ställen i dokumentet säger redan detta: vaggan följer tekniken Säng, täcket och kudden har ingen egen teknik, och inte heller kubben och vattenhon.
+
+**hantverket-1-8**: Inget behövs. Det som spelet ger stämmer med dokumentet. Rökningen räknas bara medan rökeriets eld brinner: stepStationsEld lägger till q.rok bara när elden är tänd, och veden går åt där som 10.2.85 säger. Med kravs: false går det också att hänga upp och ta ner när elden är släckt. Det är bärande och inget rökarbete, och ingen rökning går fortare av det.
+
+**hantverket-2-1**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler, Fyrfatet: nu står "kastar gnistor som härden, tre tiondelar så många som lägerelden (13.1.10)". Steg 13.1.10 (v535) gav fyrfatet härdens gnistor, alltså härdens spread 0,3 mot lägereldens 1. Kommentaren i mobler.ts som säger "en tiondel" är gammal men ändrades inte, eftersom ingen kod fick röras.
+
+**hantverket-2-2**: Dokumentet rättat. Bygga, odla och äta, Arbetsstationer och möbler, Osten: nu står "Osten håller 20 dygn (20 år i spelet), lika länge som det torkade och så länge något håller i lagret (mjölken 1 dygn). Den mättar …". Steg 12.1.193 (avbockat) satte ostens tal efter lagrets tak, LAGER.maxDygn 20.
+
+**hantverket-2-3**: Kort gg8 på Frågor och val.
+
+**hantverket-2-4**: Steg 16.3.208.
+
+**hantverket-2-5**: Steg 16.3.209.
+
+**hantverket-2-6**: Steg 16.3.210.
+
+**hantverket-2-7**: Steg 16.3.211.
+
+**hantverket-2-8**: Steg 16.3.212.
+
+**hantverket-2-9**: Kort gg9 på Frågor och val.
 

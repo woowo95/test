@@ -1,6 +1,6 @@
 # Tron och kyrkan: 22 fynd som höll
 
-Genomgångens Leta för delen tron: 48 påståenden prövades, 24 fynd, 22 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen tron: 48 påståenden prövades, 24 fynd, 22 höll mot prövaren. Sorteringen står sist i filen.
 
 **tron-1** (stämmer inte, märkbart)  
 Kod: `src/sim/religion.ts, TRO.grunda och tecken()`  
@@ -133,4 +133,50 @@ Kod: `src/sim/kultlatt.ts, FEST (balans 'fest')`
 Dokumentet: Samhället, Religion, Ritualerna, Högtiden: "Hela festdagen, från morgonen till midnatt, är lusten att samla till en match och att uppträda 3 gånger större (KULT.festLust) ... och blir gladare av den (glädjen gånger KULT.festDans 1,3)."  
 Fynd: Talen heter FEST.lust (3) och FEST.dans (1,3) i blocket fest. KULT har inga tal festLust eller festDans, så de namn dokumentet ger finns inte i npm run talen.  
 Prövaren: Talen är FEST.lust = 3 och FEST.dans = 1.3 i balansblocket 'fest' (kultlatt.ts:22). KULT.festLust och KULT.festDans finns inte (festDans finns bara som en räknare i statistiken). Värdena stämmer, bara namnen i dokumentet är fel.
+
+## Sorteringen
+
+**tron-1**: Dokumentet rättat. Samhället, Religion > Den första tron (stycket Tecknen som finns): 'andlighet 70 eller mer' har ändrats till 'andlighet 60 eller mer (TRO.grunda)'. Det byggda steget 12.6.6 (v534) satte grunda till 60.
+
+**tron-2**: Kort gg10 på Frågor och val.
+
+**tron-4**: Kort gg11 på Frågor och val.
+
+**tron-5**: Steg 16.3.213.
+
+**tron-6**: Steg 16.3.214.
+
+**tron-7**: Steg 16.3.215.
+
+**tron-8**: Steg 16.3.216.
+
+**tron-9**: Steg 16.3.217.
+
+**tron-2-1**: Steg 16.3.218.
+
+**tron-2-2**: Kort gg12 på Frågor och val.
+
+**tron-2-3**: Steg 16.3.219.
+
+**tron-2-4**: Steg 16.3.220.
+
+**tron-2-5**: Steg 16.3.221.
+
+**tron-2-6**: Steg 16.3.222.
+
+**tron-2-7**: Kort gg13 på Frågor och val.
+
+**tron-2-8**: Kort gg14 på Frågor och val.
+
+**tron-2-9**: Kort gg15 på Frågor och val.
+
+**tron-2-10**: Steg 16.3.223.
+
+**tron-2-11**: Kort gg16 på Frågor och val.
+
+**tron-2-12**: Steg 16.3.224.
+
+**tron-2-13**: Steg 16.3.225.
+
+**tron-2-14**: Dokumentet rättat. Samhället, Religion > Ritualerna, Högtiden: 'KULT.festLust' har ändrats till 'fest.lust' och 'KULT.festDans 1,3' till 'fest.dans, 1,3'. Det är namnen i balansblocket fest från det byggda steget 10.7.19 (kultlatt.ts), och talen stämmer.
 

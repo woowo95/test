@@ -1,6 +1,6 @@
 # Gästerna och färdfolket: 15 fynd som höll
 
-Genomgångens Leta för delen gasterna: 32 påståenden prövades, 15 fynd, 15 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen gasterna: 32 påståenden prövades, 15 fynd, 15 höll mot prövaren. Sorteringen står sist i filen.
 
 **gasterna-1** (stämmer inte, märkbart)  
 Kod: `src/sim/handel.ts, handlarPrat (rad 682) med gastIgen och gastTillbaka i src/sim/gast.ts; gastPredika i src/sim/religion.ts`  
@@ -91,4 +91,28 @@ Kod: `src/sim/ort.ts gastensPlatser, anropad i rovare.ts, handel.ts och liv.ts f
 Dokumentet: Fliken Samhället, Platsen i minnet (blocket ORT): "En plats blir besökt för alla i ett sällskap som når den, och en gäst har sin hemby som besökt."  
 Fynd: Bara rövaren, handlaren och främlingen får platserna i hembyn (gastensPlatser). Sändebudet (liv.ts sandebud), marknadsgästen (marknadsgast.ts nyMarknadsgast) och företagets gäst (foretagsgast.ts nyForetagsgast) får ingen lärdom om sin hemby och kan inte berätta om den i samtalen.  
 Prövaren: Fyndet stämmer, som gasterna-6. gastensPlatser anropas bara för rövaren, handlaren och främlingen. Sändebudet, marknadsgästen och företagets gäst får ingen lärdom om sin hemby, så de har den inte med sig i samtalen med byborna. En begränsning: horOmGast tar hembyn ur klanen, inte ur gästens lärdomar, så ledaren som pratar med ett sändebud får ändå veta var det kommer ifrån (liv.ts rad 381).
+
+## Sorteringen
+
+**gasterna-1,gasterna-2-7**: Steg 16.3.241.
+
+**gasterna-2**: Steg 16.3.242.
+
+**gasterna-3**: Dokumentet rättat. Fliken Samhället, Flera samhällen, tribut och diplomati, listan "Från de byggda stegen": punkten om invandring är omskriven. De byggda stegen 11.3.5 (v531) och 11.6.13 (v532) gör att främlingarna kommer med flytten mellan byarna, och 4.4.4.2 (v244) låter ledaren avgöra. Nu står det: "den som flyttar från en by i världen till huvudbyn kommer som främling (11.3.5, 11.6.13). Det finns ingen egen takt för främlingarna; de kommer när folk flyttar. Ledaren avgör om hen får stanna, efter byns vilja att ta emot och påbudet Gäster och främlingar, och utan ledare avgör byn. Byn röstar inte om främlingen." Resten av punkten, om utbrytningen, är kvar. Att notera: koden i framlingBeslut har redan det som står i det obockade steget 16.1.77 (lydnaden hos den som talat med främlingen, och brottet läggs på hen). Steget kan behöva bockas av eller strykas av den som går igenom Färdplanen.
+
+**gasterna-4,gasterna-2-1**: Steg 16.3.243.
+
+**gasterna-5,gasterna-2-2**: Steg 16.3.244.
+
+**gasterna-6,gasterna-2-8**: Steg 16.3.245.
+
+**gasterna-7**: Steg 16.3.246.
+
+**gasterna-2-3**: Steg 16.3.247.
+
+**gasterna-2-4**: Steg 16.3.248.
+
+**gasterna-2-5**: Kort gg22 på Frågor och val.
+
+**gasterna-2-6**: Steg 16.3.249.
 

@@ -1,6 +1,6 @@
 # Elden och värmen: 16 fynd som höll
 
-Genomgångens Leta för delen elden: 38 påståenden prövades, 16 fynd, 16 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen elden: 38 påståenden prövades, 16 fynd, 16 höll mot prövaren. Sorteringen står sist i filen.
 
 **elden-1** (stämmer inte, märkbart)  
 Kod: `src/sim/eld.ts, ELD.glodTim och brinner()`  
@@ -97,3 +97,38 @@ Kod: `src/sim/ljus.ts, LJUSKALLOR`
 Dokumentet: Bygga, odla och äta, Eld och elden > Glöden, nävern och ljuset > Ljuskällorna: "Ljuskällorna är rader i ett register med hur långt de lyser, hur länge de brinner och vad de kostar."  
 Fynd: En rad i LJUSKALLOR har bara namn och en funktion kallor som ger platserna och räckvidden. Brinntiden finns i andra block (FACKLA.brinnTim, LJUS och LJUSSORTER), och kostnaden finns i RECEPT. Registret säger alltså inte hur länge en källa brinner eller vad den kostar.  
 Prövaren: LJUSKALLOR (ljus.ts 61–83) har för varje rad bara namn och kallor, som ger platserna och räckvidden r. Brinntiden finns i FACKLA.brinnTim, LJUS och LJUSSORTER, och kostnaden i RECEPT. Registret säger alltså inte hur länge en källa brinner eller vad den kostar, som dokumentet säger. Det märks inte i spelet. Det gäller registrets form.
+
+## Sorteringen
+
+**elden-1**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, Byggt nu: "glöder elden i en timme" blev "glöder elden i 12 timmar (ett halvt år i spelet)". Steg 6.3.2 (v417, avbockat) säger 12 timmar, och det gör också stycket Glöden.
+
+**elden-2**: Steg 16.3.203.
+
+**elden-3**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, Byggt nu (stycket Tändning med flinta): "påverkas av färdigheten Eldkonst och intelligens" blev "påverkas av hantverket och intelligensen ... Eldandet är ingen egen färdighet." Steg 3.10.8 (v190, avbockat) och kommentaren i tandChans säger samma sak.
+
+**elden-4**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, tabellen Tänddon: bågborrens grundchans 0,2 blev 0,13. Steg 10.6.13 (v528) och tabellens egen kolumn säger ungefär 3 försök, och det ger 0,13 när flintan med 0,035 tar ungefär 13. Med 0,2 vore det ungefär 2. Koden har alltid haft 0,13. Byggda steget 10.6.13 säger fortfarande "flintans sexton" (före ändringen till 0,035); det rördes inte.
+
+**elden-5**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, Byggt nu (stycket Bränsle): texten säger nu att bränsle är allt som har ett bränslevärde på sin rad i SAKER (ved, grenar och torv). Invånarna tar först de grenar som ligger över det tändningen behöver och sedan i bränslets ordning (det torra före det blöta, det som värmer mest först). Det som inte får plats går tillbaka som samma hela saker till samma ägare. Det följer de byggda stegen 16.3.122, 12.1.52 och 12.1.215.
+
+**elden-6**: Kort gg7 på Frågor och val.
+
+**elden-7**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, Byggt nu: "Hen hämtar en famn ved (högst 3)" blev "Hen hämtar så mycket ved som elden vill ha och hen orkar bära, i hela vedträn". Steg 10.2.7 (v526) tog bort regeln om en famn i taget. "En i taget vid varje eld" står kvar; koden gör så (fylls i varme.ts).
+
+**elden-8**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, stycket Elden flyttas (v116): "den släcks ... och elden tänds igen med flinta" blev att glöden bärs med och glöder på den nya platsen i 12 timmar (ett halvt år i spelet), så att den som lägger på ved blåser liv i den. En släckt eld tänds som andra eldar, med byns bästa tänddon eller en brand. Det följer kodens kommentar om steg 10.2.8 och de byggda stegen 10.6.12 och 10.6.13.
+
+**elden-9**: Dokumentet rättat. Bygga, odla och äta, Eld och eldstäder, stycket Värmen styr lite (v121): plaggen väljs efter temperaturen utan någon egen gräns. Över 1,7 svalkar man sig på det sätt som gör en svalast de närmaste timmarna: i skuggan, i ett hus, i samlingshuset, i vattnet eller genom att ta av sig ett plagg (registret SVALKA). Det följer steg 13.8.1 (v536).
+
+**elden-10**: Steg 16.3.204.
+
+**elden-2-1**: Steg 16.3.205.
+
+**elden-2-2**: Dokumentet rättat. Bygga, odla och äta, Eld och elden > Glöden, nävern och ljuset > Varje eld har sina egna: "Inget extra lager tändmaterial samlas inför vintern" blev att höets buffert är 1,5 gånger större inför och under istiden och när det är kallt ute (FORRAD.kyla), som en reserv till elden (steg 13.8.6). I övrigt bestämmer ledarens påbud hur stora lagren är. Steg 13.8.6 (v536) är byggt och yngre än 6.3.1 (v417).
+
+**elden-2-3**: Steg 16.3.206.
+
+**elden-2-4**: Steg 16.3.207.
+
+**elden-2-5**: Dokumentet rättat. Bygga, odla och äta, Glöden, nävern och ljuset > Uppsatta facklor: "längre än en facklas sken från elden och de uppsatta facklorna" blev "längre än en och en halv facklas räckvidd (18 rutor) från en eldplats eller en uppsatt fackla ... (steg 16.1.142)". Steg 16.1.142 säger FACKLA.r × 1,5 och är byggt i koden (commit 45b3156a med kommentaren i ljus.ts) men står inte avbockat i Färdplanen; det bör bockas av. Att 1,5 är ett fast tal i koden och inget balanstal ändrar inte vad spelet gör.
+
+**elden-2-6**: Inget behövs. Det betyder inget i spelet. Ljuskällorna är ett register (LJUSKALLOR, steg 6.3.4) med plats och räckvidd. Brinntiderna står i samma fil (FACKLA, LJUS och LJUSSORTER i ljus.ts) och kostnaden i RECEPT, där alla recept hör hemma enligt principen om ett ställe per sak. En ny ljuskälla blir ändå en rad där och ett recept.
+

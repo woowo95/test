@@ -1,6 +1,6 @@
 # Ekonomin och företagen: 17 fynd som höll
 
-Genomgångens Leta för delen ekonomin: 30 påståenden prövades, 18 fynd, 17 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen ekonomin: 30 påståenden prövades, 18 fynd, 17 höll mot prövaren. Sorteringen står sist i filen.
 
 **ekonomin-1** (saknas, märkbart)  
 Kod: `src/sim/foretag.ts: interface Foretag (fältet hus?: number), foretagTimme, foretagRum, foretagKrok.akut`  
@@ -103,3 +103,32 @@ Kod: `src/sim/verksamheter.ts, VERK.baddar och villBadd; src/sim/foretag.ts, FOR
 Dokumentet: Fliken Människan, Ekonomi och handel, En vid varje disk, och inga tak (steg 15.1.154–15.1.155): "Antalet varubord, hur många gånger en gäst köper och hur mycket det väger att ställa fram har inga tak: borden följer vad ägaren har att sälja och rummets storlek, gästen köper så länge hen har silver, orkar bära och något lockar, och att ställa fram vägs som annat arbete."  
 Fynd: Varubordet saknar tak, men nattlogiets bäddar har ett fast tak, VERK.baddar = 4 ('så många bäddar har ett nattlogi högst'), och serveringens bordsplatser FORETAG.bordKunder = 6 ('vill ett företag högst ha'). Båda är 'högst N' i stället för att följa efterfrågan (gästerna som är trötta, kunderna samtidigt) och rummets storlek. Dokumentet nämner bara varubordet vid namn, så det här är en fråga om samma princip.  
 Prövaren: Koden har båda taken. villBadd kräver n < VERK.baddar (4), och foretagBord.rum tar Math.min(FORETAG.bordKunder (6), …), som biter redan vid ungefär 30 invånare med två verksamheter. Dokumentets mening om 'inga tak' nämner bara varubord, köp och att ställa fram, inte bäddar eller bordsplatser. Därför är det här principen (CLAUDE.md: 'högst N' om val är en varningsflagga, borden ska följa efterfrågan och rummets storlek) och inte en uttrycklig text. Det ska listas för Björn som en hård regel.
+
+## Sorteringen
+
+**ekonomin-1**: Kort gg18 på Frågor och val.
+
+**ekonomin-2,ekonomin-2-4**: Steg 16.3.233.
+
+**ekonomin-3**: Steg 16.3.234.
+
+**ekonomin-4**: Steg 16.3.235.
+
+**ekonomin-5,ekonomin-2-3**: Steg 16.3.236.
+
+**ekonomin-6**: Steg 16.3.237.
+
+**ekonomin-7**: Steg 16.3.238.
+
+**ekonomin-8,ekonomin-2-6**: Dokumentet rättat. Fliken Människan, Ekonomi och handel, Företagen, Att starta: meningen 'Företaget får namn efter det det väntas sälja mest av, till exempel Hildulfs krukor.' blev 'En affär får namn efter varan den väntas sälja mest av, till exempel Hildulfs krukor. Andra företag heter efter sina verksamheter, till exempel Hildulfs servering eller Hildulfs taverna.' Steg 15.1.96 (v543) gav namnet efter varan bara till affären, och avsnittet säger själv att taverna är namnet på ett företag med servering och dryck. Att en servering som tar upp dryck inte byter namn till taverna tas med i steget för ekonomin-5.
+
+**ekonomin-9,ekonomin-2-1**: Steg 16.3.239.
+
+**ekonomin-10**: Steg 16.3.240.
+
+**ekonomin-2-2**: Kort gg19 på Frågor och val.
+
+**ekonomin-2-5**: Kort gg20 på Frågor och val.
+
+**ekonomin-2-7**: Kort gg21 på Frågor och val.
+

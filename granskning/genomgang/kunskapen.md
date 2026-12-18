@@ -1,6 +1,6 @@
 # Kunskapen och teknikerna: 18 fynd som höll
 
-Genomgångens Leta för delen kunskapen: 45 påståenden prövades, 19 fynd, 18 höll mot prövaren. Sorteringen (dokumentet rättas, steg sist i 16.3 eller kort på Frågor och val) skrivs in här när den är gjord.
+Genomgångens Leta för delen kunskapen: 45 påståenden prövades, 19 fynd, 18 höll mot prövaren. Sorteringen står sist i filen.
 
 **kunskapen-1** (stämmer inte, märkbart)  
 Kod: `src/sim/teknik.ts, registret TEKNIK`  
@@ -109,4 +109,34 @@ Kod: `src/sim/saker.ts, SAKER.pergament och SAKER.blad`
 Dokumentet: Samhället, Skriften › Så byggs skriften (Pergamentet): "Bladet ligger i hög om 20, väger 0,1 och slits dubbelt så fort som skinnet i väta."  
 Fynd: Pergamentet har vikt 0.05 och det skrivna bladet 0.05. Det är hälften av dokumentets vikt. Högen om 20 och slitaget (dubbelt skinnets) stämmer.  
 Prövaren: SAKER.pergament och SAKER.blad har vikt 0.05 i saker.ts. Avsnittet Så byggs skriften säger att bladet väger 0,1, och att det skrivna bladet har samma vikt som pergamentet. Högen om 20 och slitaget 0.0012 stämmer. Skillnaden betyder lite i spelet, men talet stämmer inte.
+
+## Sorteringen
+
+**kunskapen-1,kunskapen-2-2,kunskapen-2-3**: Dokumentet rättat. Fliken Samhället, Teknologi och kunskap, Teknikernas passiva sätt. Tabellen har nu kodens tal: grop 2, bur nivå 4 och antal 1, rökeri 4 tim, torkställning 2 tim, ost 2, hyllor 2 tim, vagn 15, plog 8, ridning 9, lyra 4, oljelampa 2, fyrfat 1, brunn 15, sjukstuga 4, skinnfäll 1 tim och tält 1. Smidet har fått sitt andra sätt (antal jarnIn: köpt eller fått {n} järn, 12). Under punkten Tid i ett arbete står nu att tabellen visar talen efter inmätningen mot målen (16.2.11–16.2.15), och att tiden eller antalet där är lägre än starten när byarna var för långsamma. Det är därför tabellen inte längre krockar med startvärdena i texten (6 tim på nivå 4, 8 på nivå 5). Talen sänktes av de byggda stegen 16.2.11–16.2.13 och 16.2.15 (inmätningen i npm run teknik, enligt commitarna). Burens nivå ändrades efter regeln i 2.12.9: nivån är ett mer än det högsta kravet. Steg 16.2.13 gav smidet jarnIn.
+
+**kunskapen-2,kunskapen-2-9**: Steg 16.3.226.
+
+**kunskapen-3**: Dokumentet rättat. Fliken Samhället, Teknologi och kunskap, punkten Det episka ögonblicket. En mening är tillagd: en teknik som byn förstår av det som hänt (sädesodlingen, ölet, mjödet och komposten, 13.10.9) har ingen uppfinnare. Alla som kan grunden kan den på en gång, krönikan får en vanlig rad och ingen blir den första mästaren. Det byggda steget 13.10.9 (v537) bestämde detta, men avsnittet hade inte skrivits om. Fälten episk på raderna öl, mjöd och kompost i TEKNIK läses aldrig. De är död data som kan tas bort vid nästa kodgenomgång.
+
+**kunskapen-4**: Steg 16.3.227.
+
+**kunskapen-5,kunskapen-2-10**: Dokumentet rättat. Fliken Samhället, Teknologi och kunskap, Teknikernas passiva sätt, punkten Ett antal. "Alla vuxna som kan kraven" lyder nu "Alla i byn som inte är gäster, är minst 12 år (ALDER.uppfinner, samma ålder som för tid i ett arbete) och kan kraven". Det byggda steget 16.2.10 säger själv att framsteget ges till den som är minst ALDER.uppfinner gammal, och scenariot antal prövar att barnet under den åldern inget får. Tid-sättet har samma gräns i thinkWhileWorking.
+
+**kunskapen-6**: Dokumentet rättat. Fliken Samhället, Teknologi och kunskap, Teknikernas takt. "Teknikrädet har fem kolumner" lyder nu "Teknikrädet har en kolumn för varje steg av krav bland de tekniker som syns, högst sju, och skrollar i sidled". Samma stycke har redan skrivits om till sju nivåer. Kolumnerna har alltid följt kravdjupet, och fem gällde bara när det fanns fem nivåer.
+
+**kunskapen-2-1**: Dokumentet rättat. Fliken Samhället, Skriften, Så byggs skriften (Pergamentet). Pergamentet står nu på nivå 4 och boken på nivå 5. Meningen om ett sjätte och sjunde mål är ersatt av: "Nivån är ett mer än det högsta kravet, så målen för hur länge de får dröja är 5 och 6 dygn (5 och 6 år i spelet)." Regeln i det byggda steget 2.12.9 säger att nivån är ett mer än det högsta kravet. Garvningen har nivå 3 och stenhuggarplatsen nivå 2, så pergamentet får 4. Koden byggdes om efter regeln (commit f67a401c: garvning 3, pergament 4, bok 5), och tabellen i Teknikernas passiva sätt säger redan 4 och 5.
+
+**kunskapen-2-4**: Täcks av ett steg som finns. Steg 16.10.3 slår ihop berättandet med skaldskapet, och då följer allt som skrivs skaldskap utom stenen, som dokumentet säger.
+
+**kunskapen-2-5**: Steg 16.3.228.
+
+**kunskapen-2-6**: Steg 16.3.229.
+
+**kunskapen-2-7**: Kort gg17 på Frågor och val.
+
+**kunskapen-2-8**: Steg 16.3.230.
+
+**kunskapen-2-11**: Steg 16.3.231.
+
+**kunskapen-2-13**: Steg 16.3.232.
 
