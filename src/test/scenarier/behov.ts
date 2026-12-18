@@ -596,7 +596,7 @@ SCENARIER.kropp = {
     for (let i = 0; i < 2000 && !(s.stat?.skador); i++) halsaSteg(s, p, MIN60 * 30);
     const olycka = (s.stat?.skador ?? 0) >= 1;
     // ett lätt skärsår blöder en stund och levrar sig; ett mycket svårt kan förblöda
-    fyll(); p.task = undefined; skada(s, p, 'handH', 'skarsar', 0.25, 'olycka', ''); p.skador![0]!.ren = s.now + HALSA.renTim * HOUR; // sköljt, så att det inte blir infekterat (det prövas i infektion); ett lätt, medelstort sår (smaSar är 0,15 sedan steg 15.1.103) levrar sig långsamt av sig själv (steg 9.5.14)
+    fyll(); p.task = undefined; skada(s, p, 'handH', 'skarsar', 0.25, 'olycka', ''); p.skador![0]!.ren = s.now + HALSA.renTim * HOUR; // sköljt, så att det inte blir infekterat (det prövas i infektion); ett lätt, medelstort sår (ett litet sår är under HALSA.vardFel, 0,15) levrar sig långsamt av sig själv (steg 9.5.14)
     const blodNy = blodning(p), dogLatt = timmar(4), blodLatt = p.blod, levrat = blodning(p) === 0;
     const hFore = halsa(p);
     const laktTid = (() => { for (let h = 1; h <= 24; h++) { timmar(1); if (!p.skador) return h; } return 99; })();
@@ -1285,6 +1285,56 @@ SCENARIER.blodsmuts = {
       [`en dag senare i spelet ligger blodet kvar (${kvar.length} fläckar) och har börjat ruttna (${ruttet}), och platsen räknas som smutsig (${senare})`, kvar.length > 0 && ruttet && senare],
       [`ett sår som vårdas där då blir smutsigt av platsen (${sedanSmutsig})`, sedanSmutsig],
       [`sår som vårdas på ruttet blod blir oftare infekterade (${(gammalt * 100).toFixed(0)} %) än sår som vårdas i färskt blod (${(farskt * 100).toFixed(0)} %)`, gammalt > farskt * 1.4],
+    ];
+  },
+};
+
+// små sår levrar sig, och knytnävens krossår blöder lite (steg 16.3.182)
+SCENARIER.smasar = {
+  text: 'Små sår levrar sig (steg 16.3.182, Tre storlekar): ett litet skärsår (grad under HALSA.vardFel) slutar blöda av sig självt utan vård, medan ett medelstort blöder längre. Knytnäven spräcker huden lite (VAPEN.hud): i ett slagsmål med knytnävar blir slagen på ett blåmärke krossår, och de blöder så lite att ingen tappar mycket blod. Samma krossår på en människa levrar sig utan vård och ingen ropar på hjälp, medan ett lika svårt krossår av en sten är ett stort sår som blöder tills någon vårdar det',
+  kor: () => {
+    const { skada, halsaSteg, blodning, sarStorlek, nyStrid, stridTillSlut, vapenHud } = SIM;
+    const s = createState(5, START);
+    klockan(s, 10);
+    const [q] = treVuxna(s, 1);
+    const fyll = () => Object.assign(q, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, blod: 1, task: undefined, skador: undefined, ropT: undefined });
+    // timmarna utan vård tills blödningen slutat (Infinity om den inte slutat inom tim timmar)
+    const utanVard = (tim: number) => { for (let m = 0; m < tim * 60; m++) { if (blodning(q) === 0) return m / 60; halsaSteg(s, q, 60); } return blodning(q) === 0 ? tim : Infinity; };
+    // ett litet och ett medelstort skärsår utan vård
+    fyll(); skada(s, q, 'armV', 'skarsar', 0.1, 'olycka', '');
+    const litet = sarStorlek(q.skador![0]!), litetTim = utanVard(3), litetBlod = q.blod!;
+    fyll(); skada(s, q, 'armV', 'skarsar', 0.4, 'olycka', '');
+    const medelTim = utanVard(3);
+    // slagsmål med knytnävar: slagen samlas på samma del, och ett slag på ett blåmärke blir ett krossår
+    const m = (id: number, sida: 0 | 1, styrka: number) => ({ id, namn: `K${id}`, sida, st: { styrka, uthallighet: 12, mod: 14, smidighet: 12, skicklighet: 12 }, vapen: 'hand' as SIM.Vapen, klader: [], fart: 1, x: sida ? 12 : 8, y: 7 });
+    let kross = 0, minBlod = 1; const krossar: { d: SIM.Kroppsdel; g: number; hud?: number }[] = [];
+    for (let f = 1; f <= 200; f++) {
+      const st = stridTillSlut(nyStrid({ avsikt: 'slagsmal', w: 20, h: 14, kampar: [m(1, 0, 10 + (f % 9)), m(2, 1, 10 + ((f * 7) % 9))] }, f));
+      for (const k of st.kampar) { minBlod = Math.min(minBlod, k.blod); for (const w of k.skador) if (w.k === 'krossar') { kross++; krossar.push(w); } }
+    }
+    const allaHud = krossar.every(w => (w.hud ?? 1) === vapenHud('hand'));
+    // knytnävens krossår på en människa: levrar sig utan vård, och ingen ropar
+    let levrar = 0, ropar = 0, blodKvar = 1;
+    for (const w of krossar.slice(0, 40)) {
+      fyll(); skada(s, q, w.d, 'krossar', w.g, 'drap', 'i ett slagsmål', true, undefined, undefined, w.hud);
+      if (q.ropT !== undefined) ropar++;
+      if (utanVard(3) <= 3) levrar++;
+      blodKvar = Math.min(blodKvar, q.blod!);
+    }
+    const prov = Math.min(40, krossar.length);
+    // misshandelns svåra krossår (graden 0,3–0,7): av knytnäven ett litet sår, av en sten ett stort
+    fyll(); skada(s, q, 'bal', 'krossar', 0.65, 'drap', '', false, undefined, undefined, vapenHud('hand'));
+    const naveStorlek = sarStorlek(q.skador![0]!), naveTim = utanVard(3), naveBlod = q.blod!;
+    fyll(); skada(s, q, 'bal', 'krossar', 0.65, 'drap', '');
+    const stenStorlek = sarStorlek(q.skador![0]!), stenTim = utanVard(3), stenBlod = q.blod!;
+    return [
+      [`ett litet skärsår (${litet}) slutar blöda utan vård (efter ${litetTim.toFixed(1)} timmar, blodet ${litetBlod.toFixed(3)})`, litet === 'litet' && litetTim <= 1.5 && litetBlod > 0.97],
+      [`ett medelstort skärsår blöder längre (${medelTim === Infinity ? 'mer än 3' : medelTim.toFixed(1)} timmar)`, medelTim > litetTim * 2],
+      [`slagsmålen med knytnävar ger krossår (${kross} st i 200 slagsmål), alla med knytnävens hud ${vapenHud('hand')} (${allaHud})`, kross > 0 && allaHud],
+      [`ingen tappar mycket blod i slagsmålen (som minst ${minBlod.toFixed(3)} kvar)`, minBlod > 0.95],
+      [`knytnävens krossår levrar sig utan vård (${levrar} av ${prov}), ingen ropar på hjälp (${ropar}) och blodet är som minst ${blodKvar.toFixed(3)}`, prov > 0 && levrar === prov && ropar === 0 && blodKvar > 0.97],
+      [`ett krossår av grad 0,65 av knytnäven är ${naveStorlek} och levrar sig (${naveTim.toFixed(1)} timmar, blodet ${naveBlod.toFixed(3)})`, naveStorlek === 'litet' && naveTim <= 1.5 && naveBlod > 0.95],
+      [`samma krossår av en sten är ${stenStorlek} och blöder utan vård (${stenTim === Infinity ? 'mer än 3' : stenTim.toFixed(1)} timmar, blodet ${stenBlod.toFixed(3)})`, stenStorlek === 'stort' && stenTim === Infinity && stenBlod < naveBlod],
     ];
   },
 };

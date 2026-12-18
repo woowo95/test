@@ -77,10 +77,10 @@ export const HALSA = balans('halsa', {
   forbandStor: [1, 0.4, 0.25, 0.15], // ett stort, osytt sår utan avsnörning blöder så här mycket under förbandet: inget, mossa, remsa, mossa under remsa (steg 15.1.102)
   tryck: 0.5, // ett stort sår blöder så här mycket medan någon trycker på det (steg 15.1.101); ett som inte är stort stoppas
   levrar: 1.5, // ... och har levrat sig efter levrar × (0,5 + graden) timmar
-  // blödningens tre storlekar (steg 9.5.14): ett litet sår (grad under smaSar) levrar sig fort, ett medelstort (under storSar)
+  // blödningens tre storlekar (steg 9.5.14): ett litet sår (grad under vardFel) levrar sig fort, ett medelstort (under storSar)
   // långsamt (medelLevrar gånger längre), och ett stort inte alls; när tiden kvar till förblödning är under kortTim syns den
   skrama: 0.2, // en skada under den här graden, där det redan finns ett likadant sår utan förband, gör det såret värre i stället för att bli ett nytt (steg B.10)
-  smaSar: 0.15, storSar: 0.6, // smaSar som vardFel (steg 15.1.103)
+  storSar: 0.6, // ett litet sår är ett under HALSA.vardFel (steg 15.1.103 och 16.3.182)
   medelLevrar: 3, kortTim: 1, blodsTim: 24, // blodsTim: den som förblöder inom så många timmar blöder så att det syns i notiserna (steg 9.5.31)
   blodDod: 0.4, // under så här mycket blod förblöder man
   // blodförlusten i steg (steg 9.5.17): över blek inget; under blek blek och yr (arbetet och träffen gånger blekFaktor); under
@@ -240,7 +240,7 @@ const SKADA: Record<SkadaTyp, SkadaDef> = SKADOR;
 // en skada: del, typ, grad (0–1, sjunker när den läker) och blödningen kvar (1 = som nyss, 0 = levrad).
 // f = ett förband av mossa ligger på, inf = infektionen (0–1; vid 1 dör man), ren = rengjord till den tiden (steg 2.5.2)
 export interface Men { d: Kroppsdel; fel: number; ont: number }
-export interface Skada { pl?: 1; /* såret fick man eller vårdades på en smutsig plats (steg 16.3.104) */ sh?: 1; /* vårdat med smutsiga händer (steg 16.3.104) */ fg?: 1; /* förbandet är gammalt och håller inte längre (steg 15.1.102, satt av halsaSteg) */ tr?: number; /* den som trycker på såret (steg 15.1.101) */ n?: number; /* bisticken: antalet stick på delen (steg 10.10.22) */ fT?: number; rh?: 1 | 2; /* rena händer, 2 = tvättade med tvål (steg 12.4.12) */ vardare?: number; d: Kroppsdel; k: SkadaTyp; g: number; b: number; g0?: number; f?: 1 | 2 | 3; inf?: number; ren?: number; fast?: 1; salva?: number; av?: number; sydd?: 1; drog?: number; infNotis?: number; oppet?: 1; satt?: 1; snett?: 1; t0?: number; spala?: 1; gled?: 1 /* benet gled utan spjäla (steg B.36) */; smuts?: 1 /* vapnet eller käften var blodig (steg 15.1.105) */; mot?: number; r?: number /* motståndet mot infektionen och infektionens takt (steg 15.1.106) */; o?: Dodsorsak /* dödsorsaken: det som gav såret (steg 15.1.108) */; a?: Act; ar?: number /* olyckan: det hen gjorde när den hände och uppgiftens ref (steg 15.2.3) */; l?: string /* olyckan kom av läget, en rad i OLYCKOR_LAGE (steg 16.1.65) */ } // benbrottet: öppet, satt (9.5.28) eller snett läkt (steg 9.5.27) // drog = vapnet drogs ut och såret blöder mer till den tiden (steg 9.5.21) // f: 1 mossa, 2 en remsa (steg 9.5.15); av = avsnört sedan den tiden, sydd = såret är sytt // salva = läkesalvan på såret, med salvans kvalitet (steg 9.5.10) // fast = ett spjut sitter kvar i såret (steg 3.7.7)
+export interface Skada { hud?: number; /* så mycket av graden som spräckte huden (steg 16.3.182) */ pl?: 1; /* såret fick man eller vårdades på en smutsig plats (steg 16.3.104) */ sh?: 1; /* vårdat med smutsiga händer (steg 16.3.104) */ fg?: 1; /* förbandet är gammalt och håller inte längre (steg 15.1.102, satt av halsaSteg) */ tr?: number; /* den som trycker på såret (steg 15.1.101) */ n?: number; /* bisticken: antalet stick på delen (steg 10.10.22) */ fT?: number; rh?: 1 | 2; /* rena händer, 2 = tvättade med tvål (steg 12.4.12) */ vardare?: number; d: Kroppsdel; k: SkadaTyp; g: number; b: number; g0?: number; f?: 1 | 2 | 3; inf?: number; ren?: number; fast?: 1; salva?: number; av?: number; sydd?: 1; drog?: number; infNotis?: number; oppet?: 1; satt?: 1; snett?: 1; t0?: number; spala?: 1; gled?: 1 /* benet gled utan spjäla (steg B.36) */; smuts?: 1 /* vapnet eller käften var blodig (steg 15.1.105) */; mot?: number; r?: number /* motståndet mot infektionen och infektionens takt (steg 15.1.106) */; o?: Dodsorsak /* dödsorsaken: det som gav såret (steg 15.1.108) */; a?: Act; ar?: number /* olyckan: det hen gjorde när den hände och uppgiftens ref (steg 15.2.3) */; l?: string /* olyckan kom av läget, en rad i OLYCKOR_LAGE (steg 16.1.65) */ } // benbrottet: öppet, satt (9.5.28) eller snett läkt (steg 9.5.27) // drog = vapnet drogs ut och såret blöder mer till den tiden (steg 9.5.21) // f: 1 mossa, 2 en remsa (steg 9.5.15); av = avsnört sedan den tiden, sydd = såret är sytt // salva = läkesalvan på såret, med salvans kvalitet (steg 9.5.10) // fast = ett spjut sitter kvar i såret (steg 3.7.7)
 const oppet = (w: Skada) => SKADA[w.k].blod > 0; // ett öppet sår (inte ett benbrott)
 export const harOppnaSar = (p: Person) => (p.skador ?? []).some(oppet); // näringen går åt till läkningen (steg 15.1.209)
 
@@ -400,7 +400,11 @@ export function blodSteg(p: Person) { const b = p.blod ?? 1; return b >= HALSA.b
 export const blodFaktor = (p: Person) => blodSteg(p) >= 1 ? HALSA.blekFaktor : 1;
 // sårets storlek i blödningen (steg 9.5.14): litet, medelstort eller stort
 // ett stort sår efter graden när det kom (steg 15.1.101): trycket stoppar det inte
-export const arStort = (w: Skada) => (w.g0 ?? w.g) >= HALSA.storSar;
+// blödningens grad (steg 16.3.182): sårets grad när det kom gånger hur mycket av den som spräckte huden (hud, VAPEN.hud i strid.ts);
+// knytnävens krossår är därför ett litet sår som levrar sig, fast det gör ont som ett stort
+export const hudAv = (w: Skada) => w.hud ?? 1;
+const blodGrad = (w: Skada) => (w.g0 ?? w.g) * hudAv(w);
+export const arStort = (w: Skada) => blodGrad(w) >= HALSA.storSar;
 // att trycka på ett sår gör samma sak vem som än trycker (steg 16.1.53): ett stort sår blöder hälften så mycket så länge id trycker
 // (w.tr), ett som inte är stort slutar blöda
 export function tryckPa(w: Skada, id: number) { if (arStort(w)) w.tr = id; else w.b = 0; }
@@ -413,7 +417,7 @@ function trycker(s: State, p: Person, id: number) {
   return !!g && alive(g) && g.task?.act === 'varda' && g.task.ref === p.id && Math.hypot(g.x - p.x, g.y - p.y) <= 2;
 }
 // efter graden när såret kom (g0, steg 15.1.103): ett stort sår som läker blir inte medelstort och levrar sig inte
-export const sarStorlek = (w: Skada) => (g => g < HALSA.smaSar ? 'litet' : g < HALSA.storSar ? 'medelstort' : 'stort')(w.g0 ?? w.g);
+export const sarStorlek = (w: Skada) => (g => g < HALSA.vardFel ? 'litet' : g < HALSA.storSar ? 'medelstort' : 'stort')(blodGrad(w));
 // timmar tills hen förblöder med den blödning hen har nu (Infinity när ingen blöder). Räknas varje slag (kortet och notisen)
 export function tidKvar(p: Person) { const b = blodning(p); return b > 0 ? Math.max(0, ((p.blod ?? 1) - HALSA.blodDod) / b) : Infinity; }
 // blodet som syns på personen (steg B.67): 0 = inget, 1 = en strimma när ett sår blöder, 2 = på ansiktet och kläderna hos den som
@@ -422,7 +426,7 @@ export const blodSyns = (p: Person) => blodSteg(p) >= 1 ? Math.min(3, blodSteg(p
 // blodet personen förlorar i timmen just nu
 // orsaken till döden av ett sår (steg 15.1.108, Döden): vid blödningen det sår som blöder mest (annars det största), vid
 // kallbranden det mest infekterade. die (liv.ts) skriver orsaken efter sättet ("av blodförlust efter rövarnas anfall")
-const sarBlod = (w: Skada) => SKADA[w.k].blod * w.g * w.b * (w.fast ? HALSA.fastPlugg : 1) * (w.drog !== undefined ? HALSA.draBlod : 1);
+const sarBlod = (w: Skada) => SKADA[w.k].blod * w.g * hudAv(w) * w.b * (w.fast ? HALSA.fastPlugg : 1) * (w.drog !== undefined ? HALSA.draBlod : 1);
 export function sarOrsak(p: Person, satt: Dodsorsak): Dodsorsak | undefined { return satt === 'blod' || satt === 'kallbrand' ? sarDod(p, satt)?.o : undefined; }
 // såret som tog livet av p (sättet satt är blodförlust eller kallbrand, eller olyckan som dödade direkt), eller inget
 export function sarDod(p: Person, satt: Dodsorsak, direkt = false): Skada | undefined {
@@ -513,7 +517,8 @@ export const narOm = (nar: string, p: Person) => nar.replace(/(slog|straffade|sp
 // (kalla = radens namn i OLYCKOR_LAGE). Krönikan säger det om hen dör av såret
 type Kalla = true | string | undefined;
 const olyckaAkt = (p: Person, kalla: Kalla) => kalla === true ? (p.task ? { a: p.task.act, ...(p.task.ref !== undefined ? { ar: p.task.ref } : {}) } : {}) : kalla ? { l: kalla } : {};
-export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number, dod: Dodsorsak, nar: string, iStrid = false, riktning?: number, kalla?: Kalla): Dodsorsak | undefined {
+// hud: så mycket av graden som spräckte huden (VAPEN.hud i strid.ts, steg 16.3.182), 1 för allt utom knytnäven
+export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number, dod: Dodsorsak, nar: string, iStrid = false, riktning?: number, kalla?: Kalla, hud = 1): Dodsorsak | undefined {
   d = finDel(s, p, d, k);
   if (p.saknas?.includes(d)) d = (DEL[d].under as Kroppsdel | undefined) ?? 'bal'; // delen finns inte längre
   // en skråma där det redan finns ett likadant öppet sår gör det såret värre, och det blöder igen (steg B.10)
@@ -521,16 +526,16 @@ export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number,
   const smutsig = p.ute === undefined && smutsigPlats(s, p.x, p.y); // platsen som den är när såret fås (steg 16.3.104)
   const n0 = p.skador.length;
   const gammalt = g < HALSA.skrama && !SKADA[k].satts && k !== 'bistick' ? p.skador.find(w => w.d === d && w.k === k && !w.f && w.inf === undefined && !w.fast && w.av === undefined) : undefined;
-  if (gammalt) { const var0 = arStort(gammalt); gammalt.g = Math.min(1, gammalt.g + g); gammalt.g0 = Math.max(gammalt.g0 ?? 0, gammalt.g); gammalt.o = dod; delete gammalt.a; delete gammalt.ar; delete gammalt.l; Object.assign(gammalt, olyckaAkt(p, kalla)); if (SKADA[k].blod > 0) gammalt.b = 1; if (!var0 && arStort(gammalt)) count(s, 'storaSar'); } // såret som blev värre får den nya orsaken (steg 15.1.108)
-  else { p.skador.push({ d, k, g, b: SKADA[k].blod > 0 ? 1 : 0, g0: g, o: dod, ...(SKADA[k].satts ? { t0: s.now } : {}), ...olyckaAkt(p, kalla) }); if (g >= HALSA.storSar && SKADA[k].blod > 0) count(s, 'storaSar'); } // byn minns att den haft ett stort sår: nålens förrådsmål (steg 15.1.195)
+  if (gammalt) { const var0 = arStort(gammalt); gammalt.g = Math.min(1, gammalt.g + g); gammalt.g0 = Math.max(gammalt.g0 ?? 0, gammalt.g); gammalt.o = dod; delete gammalt.a; delete gammalt.ar; delete gammalt.l; Object.assign(gammalt, olyckaAkt(p, kalla)); if (SKADA[k].blod > 0) gammalt.b = 1; if (hud > hudAv(gammalt)) gammalt.hud = hud < 1 ? hud : undefined; if (!var0 && arStort(gammalt)) count(s, 'storaSar'); } // såret som blev värre får den nya orsaken (steg 15.1.108)
+  else { p.skador.push({ d, k, g, b: SKADA[k].blod > 0 ? 1 : 0, g0: g, o: dod, ...(SKADA[k].satts ? { t0: s.now } : {}), ...(hud < 1 ? { hud } : {}), ...olyckaAkt(p, kalla) }); if (g * hud >= HALSA.storSar && SKADA[k].blod > 0) count(s, 'storaSar'); } // byn minns att den haft ett stort sår: nålens förrådsmål (steg 15.1.195)
   // ett öppet benbrott är ett stort sår dessutom (steg 9.5.27): oppnas i SKADOR säger vilket
   const oppnas = SKADA[k].oppnas as SkadaTyp | undefined;
   if (oppnas && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.oppetBrott) { p.skador[p.skador.length - 1].oppet = 1; p.skador.push({ d, k: oppnas, g: Math.max(HALSA.storSar, g), b: 1, g0: Math.max(HALSA.storSar, g), o: dod, ...olyckaAkt(p, kalla) }); count(s, 'storaSar'); } // såret är stort också efter steg 15.1.195, som läser g0
   if (smutsig) for (const w of gammalt ? [gammalt] : p.skador.slice(n0)) w.pl = 1;
   uppdateraSinnen(p);
-  if (SKADA[k].blod > 0 && g >= HALSA.vardFel) { p.ropT = s.now; nyttILarmet(s); } // den skadade ropar på hjälp (steg 9.5.16), och rollerna vid larmet väljs om (steg 9.5.19)
+  if (SKADA[k].blod > 0 && g * hud >= HALSA.vardFel) { p.ropT = s.now; nyttILarmet(s); } // den skadade ropar på hjälp (steg 9.5.16), och rollerna vid larmet väljs om (steg 9.5.19)
   if (!iStrid && (k === 'skarsar' || k === 'bett') && DEL[d].ute && g >= HALSA.forloraGrad && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.forloraChans) forlora(s, p, d, k === 'bett' ? 'bets av' : 'höggs av');
-  if (SKADA[k].blod > 0 && p.ute === undefined) blodas(s, p.x, p.y, 'skada', g * SKADA[k].blod, riktning); // den som är på resa blöder inte på byns karta
+  if (SKADA[k].blod > 0 && p.ute === undefined) blodas(s, p.x, p.y, 'skada', g * hud * SKADA[k].blod, riktning); // den som är på resa blöder inte på byns karta
   count(s, 'skador'); count(s, 'skada ' + SKADA[k].namn.toLowerCase());
   if (g >= UPPV.skadaGrad) livet(s, p, 'skadad', true); // det hen överlevt (steg 3.9.8)
   nar = narOm(nar, p); // "när hen slaktade" blir "när han slaktade", "när Ask slog hen" "när Ask slog henne" (ordlagret, steg 6.7.2)
@@ -654,8 +659,8 @@ export function halsaSteg(s: State, p: Person, dtSec: number): Dodsorsak | undef
   for (const w of p.skador) {
     if (w.drog !== undefined && s.now >= w.drog) w.drog = undefined; // det utdragna såret blöder som vanligt igen (steg 9.5.21)
     if (w.av !== undefined) { w.b = 0; if (!arStort(w) && !vantarPaFore(s, p, w)) w.av = undefined; else if (s.now - w.av > HALSA.avsnoraTim * HOUR) { (p.men ??= []).push({ d: w.d, fel: HALSA.menFel, ont: 0 }); w.av = undefined; w.b = arStort(w) ? 1 : 0; count(s, 'avsnorningSkadade'); log(s, `${gen(p.name)} ${DEL[w.d].i} skadades av att vara avsnört för länge.`, 'world', [p.id]); } } // avsnörningen (steg 9.5.15)
-    const g0 = w.g0 ?? w.g; // levringen räknas ur sårets första grad (steg 15.1.103)
-    if (w.b > 0 && g0 < HALSA.storSar) w.b = Math.max(0, w.b - h / (HALSA.levrar * (0.5 + g0) * (g0 < HALSA.smaSar ? 1 : HALSA.medelLevrar))); // ett stort sår levrar sig inte (steg 9.5.14)
+    const g0 = blodGrad(w); // levringen räknas ur sårets första grad (steg 15.1.103) och det som spräckte huden (steg 16.3.182)
+    if (w.b > 0 && g0 < HALSA.storSar) w.b = Math.max(0, w.b - h / (HALSA.levrar * (0.5 + g0) * (g0 < HALSA.vardFel ? 1 : HALSA.medelLevrar))); // ett stort sår levrar sig inte (steg 9.5.14)
     infSteg(s, p, w, h, dtSec);
     if (SKADA[w.k].satts && !w.satt && !w.snett && !BARA_VILA.has(w.d) && w.t0 !== undefined && s.now - w.t0 > HALSA.sattTim * HOUR) w.snett = 1; // inte satt i tid: läker snett (steg 9.5.27)
     if (SKADA[w.k].spjalas && w.satt && !w.spala && delAnvands(p, w.d) && rnd(s, 'halsa', p) < 1 - Math.exp(-HALSA.glider * h)) { w.satt = undefined; w.snett = 1; w.gled = 1; count(s, 'benGled'); } // utan spjäla glider det satta benet (steg B.36)
@@ -772,7 +777,7 @@ export interface VardDef {
   gor: (s: State, g: Person, q: Person, w: Skada) => void;
   fel?: (s: State, g: Person, q: Person, w: Skada) => void; // det som händer när behandlingen misslyckas, med chansen risk (vardGor, steg 15.1.110)
 }
-const stor = (w: Skada) => oppet(w) && w.g >= HALSA.vardFel;
+const stor = (w: Skada) => oppet(w) && w.g * hudAv(w) >= HALSA.vardFel; // ett litet sår behöver ingen vård (steg 9.5.14 och 16.3.182)
 // läkesalvan (steg 9.5.10, Hälsosystemet i detalj: Resten av hälsan): görs bara i örtköket, har kvalitet och läggs på såret. Den sänker
 // risken för infektion (skydd), dämpar en infektion som börjat (dampa) och hjälper brännskador att läka (bransk), mer ju bättre den är
 export const SALVA = balans('salva', {

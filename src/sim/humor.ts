@@ -2,6 +2,8 @@ import { amountOf, foodOf } from './lager';
 import { personHand, satHumor } from './personlogg';
 import { ALDER, ageOf, count, franMitt, getRel, isParent, livet, living, log, relKey, stat } from './folk';
 import { Kroppsdel, SkadaTyp, halsa, skada } from './halsa';
+import type { Vapen } from './strid';
+import { vapenKrok } from './vapenkrok';
 import { die, leave } from './liv';
 import { flyttRad, sattFlyttSkal } from './flyttskal';
 import { skiljas } from './samtal';
@@ -118,7 +120,7 @@ export const HUMOR = balans('humor', {
 // De som såg det får intrycket att den som slog är våldsam (rykten.ts, steg 3.3.1). `hard` = våldsamt: den aggressiva väljer det hellre (steg 3.7.6). `skvaller` = den närmaste att snacka skit
 // med, om det finns någon man ogillar. Att flytta ut händer direkt (utbrottRisk)
 type Mal = 'nast' | 'nara' | 'arke' | 'syskon' | 'skvaller';
-interface Vald { g: [number, number]; n: number; typer: SkadaTyp[]; delar: Kroppsdel[]; op: number; tanke: number; dygn: number }
+interface Vald { vapen?: Vapen; /* det man slår med (VAPEN i strid.ts): knytnäven spräcker huden lite (steg 16.3.182) */ g: [number, number]; n: number; typer: SkadaTyp[]; delar: Kroppsdel[]; op: number; tanke: number; dygn: number }
 interface UtbDef { skuld?: number; angrar?: string; grad: number; act: Act; min: number; spann: number; text: string; mal?: Mal; ting?: true; annars?: string; vald?: Vald; barn?: true; hard?: true; stn?: true }
 export const UTBROTT = {
   grata: { grad: 1, act: 'grata', min: 20, spann: 20, text: 'brister i gråt' },
@@ -130,8 +132,8 @@ export const UTBROTT = {
   fly: { grad: 2, act: 'fly', min: 90, spann: 90, text: 'flyr ut i skogen' },
   badd: { grad: 3, act: 'badd', min: 240, spann: 240, text: 'lägger sig och orkar inte gå upp' },
   slut: { skuld: 0.4, angrar: 'gjorde slut med', grad: 3, act: 'slut', min: 10, spann: 10, text: 'gör slut med', mal: 'nara', annars: 'elak' },
-  sla: { skuld: 0.4, angrar: 'slog', grad: 3, act: 'sla', min: 5, spann: 5, text: 'slår', mal: 'nast', hard: true, vald: { g: [0.1, 0.3], n: 1, typer: ['blamarke'], delar: ['huvud', 'bal', 'armV', 'armH'], op: 15, tanke: 0.15, dygn: 2 } },
-  misshandel: { skuld: 0.7, angrar: 'misshandlade', grad: 4, act: 'sla', min: 10, spann: 10, text: 'misshandlar', mal: 'nast', hard: true, vald: { g: [0.3, 0.7], n: 2, typer: ['blamarke', 'krossar', 'benbrott'], delar: ['huvud', 'bal', 'armV', 'armH', 'benV', 'benH'], op: 35, tanke: 0.3, dygn: 5 } },
+  sla: { skuld: 0.4, angrar: 'slog', grad: 3, act: 'sla', min: 5, spann: 5, text: 'slår', mal: 'nast', hard: true, vald: { vapen: 'hand', g: [0.1, 0.3], n: 1, typer: ['blamarke'], delar: ['huvud', 'bal', 'armV', 'armH'], op: 15, tanke: 0.15, dygn: 2 } },
+  misshandel: { skuld: 0.7, angrar: 'misshandlade', grad: 4, act: 'sla', min: 10, spann: 10, text: 'misshandlar', mal: 'nast', hard: true, vald: { vapen: 'hand', g: [0.3, 0.7], n: 2, typer: ['blamarke', 'krossar', 'benbrott'], delar: ['huvud', 'bal', 'armV', 'armH', 'benV', 'benH'], op: 35, tanke: 0.3, dygn: 5 } },
   flytta: { grad: 4, act: 'fly', min: 0, spann: 0, text: 'står inte ut längre och lämnar byn', annars: 'fly' },
   rasera: { grad: 4, act: 'krossa', min: 10, spann: 0, text: 'slår sönder', stn: true, hard: true, annars: 'misshandel' }, // en station eller möbel utan eld (steg 16.1.179)
   drap: { skuld: 1, angrar: 'dräpte', grad: 5, act: 'sla', min: 10, spann: 10, text: 'slår ihjäl', mal: 'arke', annars: 'misshandel', vald: { g: [1, 1], n: 0, typer: [], delar: [], op: 0, tanke: 0, dygn: 0 } },
@@ -231,7 +233,7 @@ function slar(s: State, p: Person, q: Person, k: Utbrott, v: Vald) {
   if (k === 'drap') { count(s, 'drap'); blodas(s, q.x, q.y, 'skada', 1); die(s, q, 'drap'); return; }
   for (let i = 0; i < v.n; i++) {
     const t = v.typer[Math.floor(rnd(s, 'humor', p) * v.typer.length)], d = v.delar[Math.floor(rnd(s, 'humor', p) * v.delar.length)];
-    const dod = skada(s, q, d, t, v.g[0] + rnd(s, 'humor', p) * (v.g[1] - v.g[0]), 'drap', `när ${p.name} slog hen`);
+    const dod = skada(s, q, d, t, v.g[0] + rnd(s, 'humor', p) * (v.g[1] - v.g[0]), 'drap', `när ${p.name} slog hen`, false, undefined, undefined, v.vapen ? vapenKrok.hud(v.vapen) : 1);
     if (dod) { count(s, 'drap'); die(s, q, dod); return; }
   }
   tanke(q, 'slogMig', s.now, { namn: p.name, v: -v.tanke, tid: v.dygn * DAY });
