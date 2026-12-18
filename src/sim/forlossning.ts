@@ -14,6 +14,7 @@ import { bedFor } from './bygg';
 import { fangePlats } from './fangelse';
 import { rnd } from './slump';
 import { HOUR, Person, State } from './typer';
+import { ropaPaHjalp } from './halsa';
 
 export interface ForloppDef { namn: string; p: number; tim: number; mor: number; barn: number; text: string; tva?: true; fel?: true } // fel = det har gått fel: hjälpen brådskar som vid en blödning
 export const FORLOPP: Record<string, ForloppDef> = {
@@ -44,7 +45,7 @@ export function borjaForlossning(s: State, m: Person) {
   let x = rnd(s, 'halsa', m), f = FORLOPP_LIST[0];
   for (const k of FORLOPP_LIST) { x -= FORLOPP[k].p; if (x <= 0) { f = k; break; } }
   const till = s.now + FORLOPP[f].tim * HOUR, bad = fangePlats(s, m) ?? bedFor(s, m) ?? { x: m.x, y: m.y }; // den som sitter i fängelset föder där inne (steg 16.1.152)
-  m.foder = { f, till }; m.ropT = s.now;
+  m.foder = { f, till }; ropaPaHjalp(s, m); // modern ropar på hjälp (steg 16.3.183)
   avbryt(s, m);
   m.task = { act: 'foder', phase: 'go', tx: bad.x, ty: bad.y, until: till, carry: 0, why: 'Föder barn' };
   count(s, 'forlossning_' + f);

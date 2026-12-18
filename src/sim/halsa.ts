@@ -32,7 +32,7 @@ import { gebinamn } from './berattelser';
 // det som sänker det och vad det påverkar). Scenarierna `kropp`, `vard` och `halsoflik` Steg 3.7.19: `GANG.krypFart`
 // 0,12 (en ruta på fem sekunder, i byn och i striden), `GADELAR` (benen och fötterna) och den som kravlar mot ett mål
 // lämnar släpspåret `kryp` (blod.ts) i stället för droppar.
-import { ACTS } from './handlingar';
+import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { STATION_LIST, stationDef, stationVid } from './stationer'; // bara inne i funktioner
 import { satOlycka } from './stationfalt';
 import { ALDER, KROPP, ageOf, alive, byId, count, forstaGang, franMitt, gjort, isParent, livet, living, log, ova, raddAkt, paKartan, upptagen } from './folk';
@@ -533,7 +533,7 @@ export function skada(s: State, p: Person, d: Kroppsdel, k: SkadaTyp, g: number,
   if (oppnas && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.oppetBrott) { p.skador[p.skador.length - 1].oppet = 1; p.skador.push({ d, k: oppnas, g: Math.max(HALSA.storSar, g), b: 1, g0: Math.max(HALSA.storSar, g), o: dod, ...olyckaAkt(p, kalla) }); count(s, 'storaSar'); } // såret är stort också efter steg 15.1.195, som läser g0
   if (smutsig) for (const w of gammalt ? [gammalt] : p.skador.slice(n0)) w.pl = 1;
   uppdateraSinnen(p);
-  if (SKADA[k].blod > 0 && g * hud >= HALSA.vardFel) { p.ropT = s.now; nyttILarmet(s); } // den skadade ropar på hjälp (steg 9.5.16), och rollerna vid larmet väljs om (steg 9.5.19)
+  if (SKADA[k].blod > 0 && g * hud >= HALSA.vardFel) { ropaPaHjalp(s, p); nyttILarmet(s); } // den skadade ropar på hjälp (steg 9.5.16), och rollerna vid larmet väljs om (steg 9.5.19)
   if (!iStrid && (k === 'skarsar' || k === 'bett') && DEL[d].ute && g >= HALSA.forloraGrad && !HALSA_PROV.grov && rnd(s, 'halsa', p) < HALSA.forloraChans) forlora(s, p, d, k === 'bett' ? 'bets av' : 'höggs av');
   if (SKADA[k].blod > 0 && p.ute === undefined) blodas(s, p.x, p.y, 'skada', g * hud * SKADA[k].blod, riktning); // den som är på resa blöder inte på byns karta
   count(s, 'skador'); count(s, 'skada ' + SKADA[k].namn.toLowerCase());
@@ -700,7 +700,7 @@ function svimmaSteg(s: State, p: Person) {
   if (!p.svimmat) {
     if (medvetande(p) >= HALSA.svimma && blodSteg(p) < 4) return; // under HALSA.svim svimmar man av blodförlusten (steg 9.5.17)
     p.svimmat = true; avbryt(s, p); p.task = undefined; count(s, 'svimmat');
-    p.ropT = s.now; nyttILarmet(s); // den som svimmar ropar som en skada gör, och hjälpen kommer (steg 15.1.104)
+    ropaPaHjalp(s, p); nyttILarmet(s); // den som svimmar ropar som en skada gör, och hjälpen kommer (steg 15.1.104)
     log(s, `${loggNamn(p)} svimmade.`, 'world', [p.id]);
   } else if (medvetande(p) >= HALSA.vakna && blodSteg(p) < 4) { p.svimmat = undefined; if (p.task?.act === 'medvetslos') p.task = undefined; }
 }
@@ -802,8 +802,10 @@ function ta(s: State, g: Person, k: string, n: number) {
 export const teKrok = { vill: (_s: State, _q: Person) => false, drick: (_s: State, _q: Person) => {}, faktor: (_s: State, _q: Person) => 1 }; // faktor: teet gånger motståndet (steg 15.1.106)
 export const VARD: Record<string, VardDef> = {
   dra_ut: { namn: 'Dra ut pilen', text: 'Drar ut det som sitter fast i såret', krav: (_s, _q, w) => stor(w) && !!w.fast, tid: 1, risk: 0, bradska: 4, gor: (s, _g, _q, w) => { w.fast = undefined; w.drog = s.now + HALSA.draTim * HOUR; w.b = Math.max(w.b, 1); count(s, 'spjut utdragna'); } }, // den som vårdar tar ut det som fastnat (steg 3.7.7): det blöder mer en stund (steg 9.5.21)
-  // ett sår som inte är stort slutar blöda; på ett stort halverar trycket flödet så länge vårdaren trycker (steg 15.1.101)
-  trycka: { namn: 'Trycka', text: 'Trycker på såret så att det slutar blöda', krav: (_s, _q, w, g) => stor(w) && w.b > 0 && w.tr !== g.id && (!w.f || !!w.fg), tid: 1, risk: 0, bradska: 5, gor: (s, g, _q, w) => { tryckPa(w, g.id); count(s, 'sar tryckta'); } },
+  // ett sår som inte är stort slutar blöda; på ett stort halverar trycket flödet så länge vårdaren trycker (steg 15.1.101), också
+  // under förbandet. Ett stort sår som blöder behöver trycket så länge det blöder, också av den som redan trycker: hen trycker vidare
+  // när hen väljer igen, och en behandling görs en gång per vård (t.vg i vardKlar) (steg 16.3.183)
+  trycka: { namn: 'Trycka', text: 'Trycker på såret så att det slutar blöda', krav: (_s, _q, w) => stor(w) && w.b > 0, tid: 1, risk: 0, bradska: 5, gor: (s, g, _q, w) => { tryckPa(w, g.id); count(s, 'sar tryckta'); } },
   forband: { namn: 'Lägga förband', text: 'Lägger en remsa eller mossa på såret', krav: (_s, _q, w) => stor(w) && !w.f && w.inf === undefined, tid: 2, risk: 0, bradska: 3, nagot: ['remsa', 'mossa'], balte: true, riva: true, gor: (s, g, q, w) => { const av = forbandAv(s, g, VARD.forband); let remsa = false; if ((g.forbandMed ?? 0) > 0) { g.forbandMed! -= 1; if (!g.forbandMed) g.forbandMed = undefined; remsa = true; } else if (av.includes('remsa')) { ta(s, g, 'remsa', 1); remsa = true; } const mossa = av.includes('mossa'); if (mossa) ta(s, g, 'mossa', 1); if (!remsa && !mossa) { if (rivRemsa(s, q, g)) remsa = true; else return; } w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forband'); if (w.f === 3) count(s, 'forbandMossaRemsa'); } }, // mossan under remsan när båda finns (steg 12.1.6); i nöd rivs en remsa ur ett plagg (steg 9.5.15)
   byta: { namn: 'Byta förband', text: 'Byter det gamla förbandet', krav: (s, _q, w) => forbandGammalt(s, w), tid: 2, risk: 0, bradska: 2, nagot: ['remsa', 'mossa'], gor: (s, g, _q, w) => { const av = forbandAv(s, g, VARD.byta), remsa = av.includes('remsa'), mossa = av.includes('mossa'); if (!remsa && !mossa) return; if (remsa) ta(s, g, 'remsa', 1); if (mossa) ta(s, g, 'mossa', 1); w.f = (remsa && mossa ? 3 : remsa ? 2 : 1) as 1 | 2 | 3; w.fT = s.now; w.fg = undefined; if (!arStort(w)) w.b = 0; /* steg 15.1.102 */ vardadAv(s, w, g); count(s, 'forbandBytt'); } }, // steg 9.5.25
   avsnora: { namn: 'Avsnöra', text: 'Snör av armen eller benet ovanför såret', krav: (_s, _q, w) => oppet(w) && arStort(w) && !!DEL[w.d].ute && w.b > 0 && w.av === undefined && !w.sydd && !w.f, material: { rep: 1 }, tid: 1, risk: 0.1, bradska: 6, gjord: w => w.av !== undefined, gor: (s, g, _q, w) => { ta(s, g, 'rep', 1); w.av = s.now; w.b = 0; count(s, 'avsnort'); },
@@ -1013,6 +1015,16 @@ export function vardVal(s: State, p: Person, sjalv: boolean): { spot: { x: numbe
   // förblöder, går hen direkt och trycker (stanna); annars tar hen förband på vägen (sakerna tas ur förrådet)
   const stanna = b.blod && stannaHos(s, p, best);
   return { spot: { x: best.x, y: best.y }, ref: best.id, stanna, why: b.forlossa && !b.blod ? `Går för att hjälpa ${best.name} att föda` : b.protes && !b.blod && !b.rengor && !b.forband && !b.bara ? `Sätter en protes på ${best.name}` : b.bara && !b.blod && !b.rengor ? `Går för att bära hem ${best.name}` : stanna ? `Springer till ${best.name} och trycker på såret` : `Tar hand om ${gen(best.name)} sår` };
+}
+// ropet på hjälp (steg 9.5.16 och 16.3.183, Själv eller andra): den som skadas, svimmar eller börjar föda ropar, och larmet hörs
+// inom HALSA.ropR rutor. Den närmaste vakna som vill gå till hen (vardVal: vuxen, kan gå, har händer som duger och ingen annan går
+// redan dit) avbryter det hen gör och väljer om, som den som ser en strid (serStriden) eller vattnet stiga. Det som fortsätter i en
+// brand fortsätter också nu (larmAvbryter): den som vårdar, föder, slåss eller bärs
+export function ropaPaHjalp(s: State, q: Person) {
+  q.ropT = s.now;
+  const nara = (p: Person) => Math.hypot(p.x - q.x, p.y - q.y);
+  const hor = living(s).filter(p => p !== q && p.task && vaken(p) && larmAvbryter(p.task.act, 'brand') && nara(p) < HALSA.ropR).sort((a, b) => nara(a) - nara(b));
+  for (const p of hor) if (vardVal(s, p, false)?.ref === q.id) { avbryt(s, p); count(s, 'ropet hördes'); return; }
 }
 // rätten till vård (steg 9.5.9, "Rätt till vård" i designdokumentet): hur mycket före de andra p vårdar q, efter sederna och
 // styret. Vid Sammanhållning vårdas alla lika; vid Självförsörjning vårdar släkten sina egna; vid Envälde går ledaren och hens

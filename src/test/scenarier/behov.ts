@@ -1344,6 +1344,56 @@ SCENARIER.smasar = {
   },
 };
 
+// varför ingen vårdade (steg 16.3.183): ropet når den närmaste, och det stora såret under förbandet trycks på
+SCENARIER.blodvard = {
+  text: 'Varför ingen vårdade (steg 16.3.183, Själv eller andra och Tiden kvar): den som skadas ropar, och den närmaste vakna vuxna avbryter det hen gör och går dit. Ett stort sår blöder också under förbandet, så trycket behövs så länge det blöder: den som vårdar trycker vidare, och den skadade själv likaså, i stället för att gå därifrån. En blödande i byn med en frisk vuxen intill får vård',
+  kor: () => {
+    const { skada, blodning, HALSA, vardNasta } = SIM;
+    const prov = (seed: number, del: SIM.Kroppsdel, slag: SIM.SkadaTyp, g: number) => {
+      const s = createState(seed, START);
+      klockan(s, 10);
+      for (let i = 0; i < 12; i++) step(s, BEAT); // byn är i gång en timme
+      // den friska vuxna mitt i ett längre arbete, och den skadade bredvid
+      const vuxna = living(s).filter(r => ageOf(r, s.now) >= SIM.ALDER.vuxen && kanGa(r) && SIM.vaken(r));
+      const h = vuxna.find(r => r.task && r.task.act !== 'varda' && SIM.larmAvbryter(r.task.act, 'brand') && r.task.until > s.now + 10 * 60e3) ?? vuxna[1];
+      const q = vuxna.find(r => r !== h)!;
+      const forut = h.task?.act ?? 'inget', till = h.task?.until ?? s.now;
+      Object.assign(q, { task: undefined, x: h.x + 1, y: h.y, rest: 1, toa: 1, hunger: 1, torst: 1, warm: 1, health: 1, blod: 1 });
+      skada(s, q, del, slag, g, 'olycka', '');
+      const { d: sd, k: sk } = q.skador![q.skador!.length - 1]!, t0 = s.now; // delen kan bli en finare del (finDel i halsa.ts)
+      const sar = () => q.skador?.find(x => x.d === sd && x.k === sk);
+      let kom = -1, trycktAvAndra = 0, prov2 = 0, slutadeMin = -1;
+      for (let m = 1; m <= 60; m++) {
+        step(s, 60);
+        if (kom < 0 && living(s).some(r => r !== q && r.task?.act === 'varda' && r.task.ref === q.id)) kom = m;
+        const w = sar();
+        if (w && w.b === 0 && slutadeMin < 0) slutadeMin = m;
+        if (m >= 20 && w && w.b > 0) { prov2++; if (w.tr !== undefined) trycktAvAndra++; }
+      }
+      const w = sar()!;
+      const full = blodning({ ...q, skador: [{ ...w, tr: undefined, f: undefined }] } as SIM.Person);
+      return { s, q, h, forut, kom, avbrot: kom >= 0 && till > t0 + kom * 60e3, trycktAvAndra, prov2, slutadeMin, flode: blodning(q), full, w };
+    };
+    // ett stort sticksår i bålen: det går inte att snöra av, och byn har ingen nål att sy med
+    const stora = [5, 1, 2].map(seed => prov(seed, 'bal', 'sticksar', 0.7));
+    // ett medelstort skärsår i armen: förbandet stoppar det
+    const medel = [5, 1].map(seed => prov(seed, 'armV', 'skarsar', 0.4));
+    // ett stort sår under ett förband som håller blöder, och trycket står i vården för den som vårdar och den skadade själv
+    const st = stora[0], forband = { ...st.w, f: 2 as const, fT: st.s.now, tr: st.h.id, fg: undefined };
+    const listan = (g: SIM.Person) => vardNasta(st.s, { ...st.q, skador: [forband] } as SIM.Person, g).map(x => x.k);
+    const bada = listan(st.h).includes('trycka') && listan(st.q).includes('trycka');
+    const vem = (r: ReturnType<typeof prov>) => `${r.h.name} från ${r.forut}`;
+    return [
+      [`den närmaste vuxna avbryter det hen gör och går till den som skadats: ${stora.concat(medel).map(r => `${vem(r)} efter ${r.kom} min${r.avbrot ? '' : ' (inget avbrott)'}`).join(', ')}`, stora.concat(medel).every(r => r.kom >= 1 && r.kom <= 5 && r.avbrot)],
+      [`det medelstora såret får förband och slutar blöda inom tio minuter (${medel.map(r => `${r.slutadeMin} min`).join(', ')})`, medel.every(r => r.slutadeMin >= 1 && r.slutadeMin <= 10)],
+      [`det stora såret i bålen trycks på nästan hela tiden från tjugo minuter, av vårdaren eller den skadade själv (${stora.map(r => `${r.trycktAvAndra} av ${r.prov2} min`).join(', ')})`, stora.every(r => r.prov2 > 0 && r.trycktAvAndra >= r.prov2 * 0.9)],
+      [`under trycket blöder det stora såret som HALSA.tryck gånger förbandets del av flödet (${stora.map(r => `${(r.flode / r.full).toFixed(3)} mot ${(HALSA.tryck * HALSA.forbandStor[r.w.f ?? 0]!).toFixed(3)}`).join(', ')})`, stora.every(r => r.w.tr !== undefined && Math.abs(r.flode / r.full - HALSA.tryck * HALSA.forbandStor[r.w.f ?? 0]!) < 0.01)],
+      [`ett stort sår under ett förband som håller kan tryckas på, av den som vårdar och av den skadade själv (${bada ? 'ja' : 'nej'})`, bada],
+      [`på en timme förlorar den med det stora såret högst 60 % av det hen hade förlorat utan tryck (${stora.map(r => `${(1 - (r.q.blod ?? 1)).toFixed(2)} mot ${r.full.toFixed(2)}`).join(', ')})`, stora.every(r => 1 - (r.q.blod ?? 1) <= 0.6 * r.full)],
+    ];
+  },
+};
+
 // smutsen i vården (steg 16.3.104): platsen och händerna
 SCENARIER.smutshander = {
   text: 'Smutsen i vården (steg 16.3.104, 9.5.24): den som slaktat, rensat fisk, tömt latrinen, gått på toa eller tagit i en död kropp (smutsar i ACTS) har smutsiga händer tills hen badat eller sköljt dem, och ett sår som vårdas med dem blir oftare infekterat än ett som vårdas med rena händer. Den som kan Rena händer går om vattnet på vägen och sköljer dem när det hinns, och hens sår blir mer sällan infekterade; när den skadade förblöder går hen direkt. Ett sår som fås eller vårdas på eller bredvid blod som börjat ruttna, en toa-hög eller slaktbänken blir oftare infekterat än ett på en ren plats',
