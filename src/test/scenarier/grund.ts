@@ -2254,7 +2254,7 @@ SCENARIER.vindfall = {
 
 SCENARIER.stubbar = {
   lang: true,
-  text: 'Steg 6.5.7: stubbarna. Stubben blir alltid kvar när ett träd fälls, också där ett hus ska stå. Där något ska byggas grävs den bort först, fortare med benspaden, och ger 1–2 trä men inga grenar. Inget byggs eller läggs på en stubbe',
+  text: 'Steg 6.5.7: stubbarna. Stubben blir alltid kvar när ett träd fälls, också där ett hus ska stå. Där något ska byggas grävs den bort först, fortare med benspaden, och ger 1–2 ved på marken men inga grenar och ingen stock (steg 16.3.188). Inget byggs eller läggs på en stubbe',
   kor: () => {
     const s = createState(1, START), g = groundOf(s), p = living(s)[0];
     // ett vuxet träd där ett hus ska stå fälls: stubben blir kvar
@@ -2265,9 +2265,11 @@ SCENARIER.stubbar = {
     const kvar = SIM.stubbeOn(s, x, y), ska = SIM.skaGravas(s).some(k => k.x === x && k.y === y);
     const u = SIM.stubbeUppgift(s, p);
     // stubben grävs bort: lite trä och inga grenar
-    const stammar = SIM.stocks(s).length;
+    // (veden läggs som saker på marken där stubben stod, steg 16.3.188)
+    const stammar = SIM.stocks(s).length, vidRutan = (k: string) => SIM.stacksOf(s).filter(q => q.k === k && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1).reduce((a, q) => a + q.n, 0);
+    const ved0 = vidRutan('ved'), gren0 = vidRutan('grenar');
     SIM.stubbeGravd(s, p, { act: 'stubbe', ref: u?.ref } as SIM.Task);
-    const ny = SIM.stocks(s).length > stammar ? SIM.stocks(s)[SIM.stocks(s).length - 1] : undefined, borta = !SIM.stubbeOn(s, x, y);
+    const ved = vidRutan('ved') - ved0, grenar = vidRutan('grenar') - gren0, nyStock = SIM.stocks(s).length > stammar, borta = !SIM.stubbeOn(s, x, y);
     g.built = fore;
     // i en hel by: stubbarna där husen ska stå grävs bort, och inget hus byggs på en stubbe
     const b = createState(3, START); let pa = 0;
@@ -2278,7 +2280,7 @@ SCENARIER.stubbar = {
       ['den ska grävas bort', ska],
       [`att gräva tar ${u?.min} minuter för hand, kortare med benspaden`, u?.min === SIM.SKOG.stubbeMin && SIM.SKOG.stubbeSpade < 1],
       ['stubben är borta när den grävts bort', borta],
-      [`den ger ${ny?.ved} trä (trädet gav ${stor}) och inga grenar`, !!ny && ny.ved === (stor >= SIM.SKOG.stamVed * SIM.SKOG.stubbeStor ? 2 : 1) && ny.grenar === 0],
+      [`den ger ${ved} ved på marken (trädet gav ${stor}), ${grenar} grenar och ${nyStock ? 'en' : 'ingen'} stock`, ved === (stor >= SIM.SKOG.stamVed * SIM.SKOG.stubbeStor ? 2 : 1) && grenar === 0 && !nyStock],
       [`byn gräver bort stubbar på ${Math.round((b.now - START) / DAY)} dygn (${gravda})`, gravda > 0],
       [`inget byggs på en stubbe (${pa})`, pa === 0],
     ];

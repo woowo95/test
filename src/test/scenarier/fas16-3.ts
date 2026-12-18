@@ -5409,3 +5409,60 @@ SCENARIER.backa = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.188: stubben ger ved på marken, ingen liggande stock
+SCENARIER.stubbved = {
+  text: 'Steg 16.3.188: stubben ger ved. En uppbruten stubbe blir 1–2 ved efter trädets storlek (1 efter ett litet träd, 2 efter ett stort) som vanliga saker på marken där den stod, inga grenar och ingen liggande stock (stubbeGravd i skog.ts). I en by där en stubbe står på en golvruta i ett hus som byggs gräver byn bort den genom projektet, och när den är borta ligger veden på marken vid rutan och ingen ny stock har lagts där',
+  kor: () => {
+    // ved som ligger som saker på marken (en hög, också på en lagerplats) inom en ruta från (x, y), stammarna och grenarna där
+    const vedVid = (b: SIM.State, x: number, y: number) => SIM.stacksOf(b).filter(q => q.k === 'ved' && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1).reduce((a, q) => a + q.n, 0);
+    const grenVid = (b: SIM.State, x: number, y: number) => SIM.stacksOf(b).filter(q => q.k === 'grenar' && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1).reduce((a, q) => a + q.n, 0);
+    const stockVid = (b: SIM.State, x: number, y: number) => SIM.stocks(b).filter(k => Math.abs(Math.floor(k.x) - x) <= 1 && Math.abs(Math.floor(k.y) - y) <= 1).length;
+    // en stubbe efter ett litet och en efter ett stort träd grävs bort på en fri ruta utanför lagret
+    const bas = utanFarder(SIM.cloneState(testBy(20))); klockan(bas, 8);
+    const e = SIM.eldPlats(bas), g0 = SIM.groundOf(bas);
+    let fri: { x: number; y: number } | undefined;
+    for (let r = 4; r < 20 && !fri; r++) for (let y = e.y - r; y <= e.y + r && !fri; y++) for (let x = e.x - r; x <= e.x + r && !fri; x++) {
+      if (!SIM.inMap(x, y) || !SIM.usable(bas, x, y) || SIM.isStored(bas, x, y) || g0.trees[y * SIM.W + x] > 0 || g0.built?.[y * SIM.W + x]) continue;
+      if (vedVid(bas, x, y) || grenVid(bas, x, y) || stockVid(bas, x, y) || SIM.stacksOf(bas).some(q => Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1)) continue;
+      fri = { x, y };
+    }
+    if (!fri) return [['en fri ruta nära byn', false]];
+    const grav = (v: number) => {
+      const b = SIM.cloneState(bas), stammar = SIM.stocks(b).length;
+      b.stubbar = [{ x: fri!.x, y: fri!.y, t: b.now, v }];
+      SIM.stubbeGravd(b, vuxna(b)[0], { act: 'stubbe', ref: fri!.y * SIM.W + fri!.x } as SIM.Task);
+      return { ved: vedVid(b, fri!.x, fri!.y), grenar: grenVid(b, fri!.x, fri!.y), nyaStammar: SIM.stocks(b).length - stammar, borta: !SIM.stubbeOn(b, fri!.x, fri!.y) };
+    };
+    const liten = grav(1), stor = grav(2);
+    // stubbens storlek efter trädet: ett fullvuxet träd ger en stubbe som blir 2 ved, ett litet 1
+    const sb = SIM.cloneState(bas); sb.stubbar = [];
+    SIM.nyStubbe(sb, fri.x, fri.y, SIM.SKOG.stamVed); SIM.nyStubbe(sb, fri.x, fri.y, 1);
+    const vStor = sb.stubbar![0].v, vLiten = sb.stubbar![1].v;
+    // i en by: en stubbe på en golvruta i ett hus som byggs grävs bort genom projektet
+    const s = utanFarder(SIM.cloneState(testBy(20))); klockan(s, 8);
+    let h = housesOf(s).find(q => !q.klar);
+    if (!h) { byggare(s); s.byggSok = undefined; SIM.planBuild(s); h = housesOf(s).find(q => !q.klar); }
+    if (!h) return [['ett hus är planerat', false]];
+    const bs = bitsOf(s).filter(b => b.hus === h!.id), gb = bs.find(b => b.k === 'golv');
+    if (!gb) return [['huset har en golvruta', false]];
+    const g = SIM.groundOf(s);
+    for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
+    for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
+    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === gb ? 0 : 1; }
+    s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h!, Math.floor(k.x), Math.floor(k.y)));
+    s.stackar = (s.stackar ?? []).filter(q => !(Math.abs(q.x - gb.x) <= 1 && Math.abs(q.y - gb.y) <= 1));
+    s.stubbar = [{ x: gb.x, y: gb.y, t: s.now, v: 2 }];
+    SIM.touch(s); SIM.gridOf(s);
+    const stammar0 = stockVid(s, gb.x, gb.y), gravda0 = s.stat?.stubbarGravda ?? 0;
+    let efter: { ved: number; stammar: number } | undefined;
+    korTills(s, () => !!efter, 24 * 3600, () => { if (!efter && (s.stat?.stubbarGravda ?? 0) > gravda0) { efter = { ved: vedVid(s, gb.x, gb.y), stammar: stockVid(s, gb.x, gb.y) }; } });
+    return [
+      [`stubben efter ett fullvuxet träd blir ${vStor} ved och den efter ett litet ${vLiten}`, vStor === 2 && vLiten === 1],
+      [`den lilla stubben ger ${liten.ved} ved på marken, ${liten.grenar} grenar och ${liten.nyaStammar} nya stammar`, liten.borta && liten.ved === 1 && liten.grenar === 0 && liten.nyaStammar === 0],
+      [`den stora stubben ger ${stor.ved} ved på marken, ${stor.grenar} grenar och ${stor.nyaStammar} nya stammar`, stor.borta && stor.ved === 2 && stor.grenar === 0 && stor.nyaStammar === 0],
+      [`byn gräver bort stubben i huset inom ett dygn (${efter ? 'ja' : 'nej'})`, !!efter],
+      [`när den är borta ligger ${efter?.ved ?? 0} ved på marken vid rutan och ${(efter?.stammar ?? 0) - stammar0} nya stammar`, !!efter && efter.ved === 2 && efter.stammar === stammar0],
+    ] as [string, boolean][];
+  },
+};

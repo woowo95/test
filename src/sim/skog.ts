@@ -5,7 +5,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { freeTools } from './agande';
 import { budTillfalle, count, forstaGang, gjort, living, log } from './folk';
 import { wearUsed } from './redskap';
-import { allows, amountOf, lagerFullt, overflow, type Zone } from './lager';
+import { allows, amountOf, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
 import { groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
@@ -272,15 +272,16 @@ export function stubbeUppgift(s: State, p: Person) {
   const spade = freeTools(s, p, 'benspade') > 0;
   return { act: 'stubbe' as const, text: 'Gräver bort en stubbe där något ska byggas.', min: SKOG.stubbeMin * (spade ? SKOG.stubbeSpade : 1), tool: spade ? 'benspade' : undefined, spot: { x: k.x + 0.5, y: k.y + 0.5 }, ref: k.y * W + k.x };
 }
-// stubben är bortgrävd (KLAR i steg.ts): den ger 1–2 trä men inga grenar, som ett litet stycke stam att hugga
+// stubben är bortgrävd (KLAR i steg.ts): den ger 1–2 ved efter trädets storlek men inga grenar, som vanliga saker på marken
+// där den stod, och ingen liggande stock (steg 16.3.188)
 export function stubbeGravd(s: State, p: Person, t: Task) {
   const i = t.ref ?? -1, x = i % W, y = Math.floor(i / W), k = (s.stubbar ?? []).find(q => q.x === x && q.y === y);
   if (!k) return;
   s.stubbar = s.stubbar!.filter(q => q !== k);
-  stocks(s).push({ id: (s.nextStock = (s.nextStock ?? 0) + 1), x: x + 0.5, y: y + 0.5, ved: k.v ?? 1, grenar: 0 });
+  laggPaRutan(s, 'ved', k.v ?? 1, x, y);
   if (t.tool) wearUsed(s, p, 1);
   count(s, 'stubbarGravda');
-  if (forstaGang(s, 'stubbeForsta')) log(s, `${p.name} grävde bort en stubbe där byn ska bygga. Rötterna blir lite trä.`, 'world', [p.id]);
+  if (forstaGang(s, 'stubbeForsta')) log(s, `${p.name} grävde bort en stubbe där byn ska bygga. Rötterna blir lite ved.`, 'world', [p.id]);
 }
 export function rotStumps(s: State) {
   if (s.stubbar?.length) s.stubbar = s.stubbar.filter(k => s.now - k.t < STUBBE_LIV);
