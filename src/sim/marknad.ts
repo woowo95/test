@@ -9,7 +9,8 @@
 import { HOUR, MIN, type Person, type State, type Task } from './typer';
 import { balans } from './balans';
 import { ageOf, ALDER, count, log, living } from './folk';
-import { brukAv, bytenMellan, DELA, materialOver, overOf, saknarNu } from './behov';
+import { brukAv, bytenMellan, DELA, materialOver, overOf, personPart, saknarNu } from './behov';
+import type { Part } from './byte';
 import { grundvarde } from './varde';
 import { hourOf } from './tid';
 import { freeNear } from './byggnad';
@@ -36,6 +37,8 @@ export const marknadKrok = {
   byt: (_s: State, _p: Person, _g: Person): 'byte' | undefined => undefined,
   // marknaden m är slut (steg 15.2.8)
   slut: (_s: State, _m: Marknad) => {},
+  // gästen g som part i ett byte (torgPart), så att köpvalet kan handla med hen (steg 16.3.304)
+  part: (_s: State, _g: Person): Part | undefined => undefined,
 };
 export const marknadOppen = (s: State) => s.marknad && s.now >= s.marknad.t && s.now < s.marknad.slut ? s.marknad : undefined;
 // det g har över av slaget (eller behovet) k, så att p kan få det: samma fråga som bytet (overOf, Alla saker byts efter samma regler)
@@ -84,6 +87,8 @@ export const paMarknaden = (s: State, m: Marknad) => [
   ...living(s).filter(q => !q.gast && q.task?.act === 'marknad' && q.task.phase === 'do' && Math.hypot(q.x - m.x, q.y - m.y) <= MARKNAD.radie),
   ...s.people.filter(q => q.gast?.sort === 'torg' && q.gast.fas === 'pratar' && q.died === undefined && q.left === undefined && Math.hypot(q.x - m.x, q.y - m.y) <= MARKNAD.radie),
 ];
+// säljaren g på marknaden som part i ett byte: en bybo som i alla byten, en gäst med det hen bär (steg 16.3.304)
+export const saljarPart = (s: State, g: Person) => g.gast ? marknadKrok.part(s, g) : personPart(s, g);
 // p byter med alla som står på marknaden, med den hen vinner mest hos först i BRUK:s ordning (steg 15.1.22): när hen kommer fram och
 // när besöket är slut, så att två som är där samtidigt byter vem som än kom först. Bytet gäller allt de äger, inte bara det inom
 // räckhåll (som köpet hos grannen). Antalet byten under besöket räknas på uppgiften (prog)

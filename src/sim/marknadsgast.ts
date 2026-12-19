@@ -141,6 +141,7 @@ export function torgPart(s: State, p: Person): Part {
     rymmer: () => Math.max(0, MGAST.kg - buret(p)),
   };
 }
+marknadKrok.part = (s, g) => g.gast?.sort === 'torg' ? torgPart(s, g) : undefined; // köpvalet handlar med gästen (steg 16.3.304)
 // bybon p och gästen g byter: först det p saknar som g har med sig, sedan det p har över som g:s hemby betalar mer för.
 // Ett byte i taget, efter samma regler som allt annat (bytaMed)
 marknadKrok.byt = (s, p, g) => {

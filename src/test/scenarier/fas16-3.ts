@@ -5839,3 +5839,55 @@ SCENARIER.verkbort = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.304: säljarna på marknaden räknas i köpvalet, med deras pris och gången dit, som affären och grannen
+SCENARIER.marknadkop = {
+  text: 'Steg 16.3.304: kopval räknar också med säljarna på marknaden när den är öppen, med deras pris och gången dit. Med affären dyr och marknaden stängd köper personen i affären; när marknaden öppnar och en säljare där har mat billigare än affären köper hen maten på marknaden, och väl framme byter hen till sig maten. Är affären billigast köper hen i affären också när marknaden är öppen',
+  kor: () => {
+    const { s, p, f, r, vux } = foretagBy(['affar'], 0), W = SIM.W;
+    const rik = vux[0]!, sal = vux.find(q => q !== rik && !SIM.familjOf(s, rik.id).includes(q))!;
+    // ingen har mat utom ägaren; köparen har silver, säljaren mat över
+    for (const q of SIM.living(s)) { q.task = undefined; for (const k of SIM.FOOD) { const n = SIM.ownsAmount(s, q, k); if (n > 0 && q !== p) SIM.use(s, undefined, k, n, true, q.id); } }
+    for (const q of SIM.living(s)) if (q !== p) { const n = SIM.ownsAmount(s, q, 'silver'); if (n > 0) SIM.use(s, undefined, 'silver', n, true, q.id); }
+    SIM.laggIn(s, 'silver', 200, rik.id);
+    const mat = 'notter' in SIM.SAKER ? 'notter' : SIM.FOOD[0];
+    SIM.laggIn(s, mat, 60, p.id); SIM.laggIn(s, mat, 60, sal.id);
+    for (const [a, b] of [[rik, sal], [sal, rik], [rik, p], [p, rik]]) SIM.getRel(s, a, b).op = Math.max(SIM.getRel(s, a, b).op, 0);
+    // affären med mat på varubordet
+    const d0 = r.tiles.find(t => !s.stationer!.some(q => Math.abs(q.x - t % W) < 3 && Math.abs(q.y - Math.floor(t / W)) < 2) && r.tiles.includes(t + 1))!;
+    s.stationer!.push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'varubord', x: d0 % W, y: Math.floor(d0 / W), kvar: 0, inne: 1 } as unknown as SIM.Station); SIM.touch(s);
+    s.stackar!.push({ x: d0 % W, y: Math.floor(d0 / W), k: mat, n: 20, ag: { [p.id]: 20 } } as never);
+    SIM.changed(s); p.task = undefined; SIM.foretagTimme(s);
+    const d = r.tiles[0]; rik.x = d % W + 0.5; rik.y = Math.floor(d / W) + 0.5;
+    p.x = rik.x; p.y = rik.y; p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, why: '' } as never; // ägaren är ingen granne att byta med
+    for (const q of SIM.living(s)) if (q !== p && q !== rik && q !== sal) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now, carry: 0, why: '' } as never; // ingen annan granne
+    // säljaren står långt bort, längre än man går till en granne (KOPBUFFERT.langd), där marknaden ska stå
+    const ut = SIM.KOPBUFFERT.langd + 5, vinkel = [...Array(16).keys()].map(i => i * Math.PI / 8).find(a => { const x = rik.x + Math.cos(a) * ut, y = rik.y + Math.sin(a) * ut; return x >= 1 && y >= 1 && x < SIM.W - 1 && y < SIM.H - 1; }) ?? 0;
+    const mx = Math.floor(rik.x + Math.cos(vinkel) * ut), my = Math.floor(rik.y + Math.sin(vinkel) * ut);
+    sal.x = mx + 0.5; sal.y = my + 0.5; sal.task = undefined;
+    s.samlaGer = { mat: { v: 2000, h: 10 } }; // samlandet ger mycket: köpens värde per timme under taket (KOPBUFFERT.mest), så att de går att jämföra
+    const langt = Math.hypot(sal.x - rik.x, sal.y - rik.y);
+    f.pris = { affar: 1.5 }; // affären är dyr
+    const stangd = SIM.kopval(s, rik, 'mat');
+    // marknaden öppnar där säljaren står, och säljaren handlar där
+    s.marknad = { x: mx, y: my, t: s.now - SIM.HOUR, slut: s.now + 4 * SIM.HOUR, lust: {}, byten: 0 };
+    sal.task = { act: 'marknad', phase: 'do', tx: sal.x, ty: sal.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as never;
+    const pa = SIM.paMarknaden(s, s.marknad).includes(sal);
+    const oppen = SIM.kopval(s, rik, 'mat');
+    f.pris = { affar: 0.3 }; // affären billigast
+    const billig = SIM.kopval(s, rik, 'mat');
+    f.pris = { affar: 1.5 };
+    // framme på marknaden: bytet
+    const m0 = SIM.FOOD.reduce((a, k) => a + SIM.ownsAmount(s, rik, k), 0), st0 = s.stat?.kopMarknad ?? 0;
+    rik.x = sal.x + 1; rik.y = sal.y;
+    if (oppen?.k) SIM.iHelaForradet(() => SIM.bytHosKlar(s, rik, { act: 'bytHos', phase: 'do', tx: rik.x, ty: rik.y, until: s.now, carry: 0, why: '', ref: oppen.granne, tool: oppen.k } as never));
+    const m1 = SIM.FOOD.reduce((a, k) => a + SIM.ownsAmount(s, rik, k), 0);
+    return [
+      [`säljaren står längre bort än man går till en granne (${langt.toFixed(0)} rutor mot ${SIM.KOPBUFFERT.langd}) och på marknaden när den är öppen (${pa})`, langt > SIM.KOPBUFFERT.langd && pa],
+      [`marknaden stängd och affären dyr: köpet i affären (${stangd?.kund ? 'affären' : stangd?.granne !== undefined ? 'granne' : 'inget'}, ${stangd?.faktor.toFixed(2)})`, !!stangd?.kund],
+      [`marknaden öppen med mat billigare än affären: köpet på marknaden hos säljaren (${oppen?.marknad ? 'marknaden' : oppen?.kund ? 'affären' : 'inget'}, ${oppen?.faktor.toFixed(2)} mot affärens ${stangd?.faktor.toFixed(2)})`, !!oppen?.marknad && oppen.granne === sal.id && !oppen.kund && oppen.faktor > (stangd?.faktor ?? 0)],
+      [`affären billigast: köpet i affären också när marknaden är öppen (${billig?.kund ? 'affären' : billig?.marknad ? 'marknaden' : 'inget'})`, !!billig?.kund],
+      [`framme på marknaden byter hen till sig maten (${m0} → ${m1}, köp på marknaden ${(s.stat?.kopMarknad ?? 0) - st0})`, m1 > m0 && (s.stat?.kopMarknad ?? 0) > st0],
+    ] as [string, boolean][];
+  },
+};

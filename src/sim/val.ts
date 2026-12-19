@@ -578,7 +578,7 @@ const koa = (s: State, p: Person, v: Val, e: Erbjudande) => { const k = stallIKo
 const kopa = (c: Ctx, k = c.kop) => { // affären eller grannen (kopbuffert.ts)
   if (!k) return false;
   if (k.kund) return koa(c.s, c.p, c.v, k.kund);
-  set(c.v, 'bytHos', `Köper ${sakNamn(k.k!).toLowerCase()} av en granne`); c.v.spot = k.spot; c.v.dur = k.dur; c.v.ref = k.granne; c.v.tool = k.k; return true;
+  set(c.v, 'bytHos', `Köper ${sakNamn(k.k!).toLowerCase()} ${k.marknad ? 'på marknaden' : 'av en granne'}`); c.v.spot = k.spot; c.v.dur = k.dur; c.v.ref = k.granne; c.v.tool = k.k; return true;
 };
 // skälet för nattens vila får platsen på slutet när den är vald: i huset eller vid elden (steg 13.10.22)
 const viloSkal = (v: Val) => (v.viloPlats = true);
