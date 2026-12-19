@@ -5536,3 +5536,51 @@ SCENARIER.stockval = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.krukbranning = {
+  text: 'Steg 16.3.294: krukan bränns vid elden. En torr lerkruka bärs till en eld som brinner och bränns där, i stället för där den står (stepKrukor, krukaBranna i kruka.ts). Bränningen tar KRUKA.brannTim timmar medan elden brinner; slocknar elden under den spricker krukan KRUKA.slocknad gånger oftare, och en sprucken kruka är borta. Krukor som bränns vid en eld som hålls vid liv spricker som KRUKA.spricka säger, krukor vid en eld som slocknar minst dubbelt så ofta, en torr kruka långt från elden bränns inte, och ägaren väljer att bära den till elden',
+  kor: () => {
+    const { KRUKA } = SIM;
+    // n krukor av kvaliteten q bredvid den första elden; slocknar = elden slocknar en timme mitt i bränningen och tänds igen
+    const branna = (n: number, q: number, slocknar: boolean) => {
+      const s = SIM.createState(1, START), p = vuxna(s)[0], e = SIM.eldXY(s, s.fire);
+      s.fire.lit = true; s.fire.fuel = 1000;
+      const krukor = Array.from({ length: n }, () => { const t = SIM.addTool(s, 'lerkruka_mellan', p); Object.assign(t, { ler: 1, q, hos: undefined, x: e.x + 1, y: e.y }); return t; });
+      let h = 0;
+      for (; h < KRUKA.brannTim * 4 && krukor.some(t => SIM.tingOf(s).includes(t) && t.ler !== undefined); h++) {
+        s.fire.lit = !(slocknar && h === 1);
+        SIM.stepKrukor(s, 3600); s.now += HOUR;
+      }
+      const kvar = krukor.filter(t => SIM.tingOf(s).includes(t));
+      return { sprack: (n - kvar.length) / n, klara: kvar.every(t => t.ler === undefined), h };
+    };
+    const n = 600, q = 1, vantat = KRUKA.spricka[q];
+    const hall = branna(n, q, false), slock = branna(n, q, true);
+    // en torr kruka i förrådet långt från elden: den bränns inte, och ägaren bär den till elden när hen väljer vad hen ska göra
+    const s = SIM.createState(1, START); klockan(s, 10);
+    const p = vuxna(s)[0], e = SIM.eldXY(s, s.fire);
+    s.fire.lit = true; s.fire.fuel = 1000;
+    const k = SIM.addTool(s, 'lerkruka_mellan', p); k.ler = 1; k.q = 3; k.hos = undefined; k.x = k.y = undefined; SIM.placeTools(s);
+    const langt = k.x !== undefined && Math.hypot(k.x - e.x, k.y! - e.y) > KRUKA.nara;
+    for (let i = 0; i < 6; i++) { SIM.stepKrukor(s, 3600); s.now += HOUR; }
+    const obrand = k.ler === 1;
+    const rad = SIM.forbattraKandidater(s, p).find(c => c.id === 'krukaBranna');
+    const val = SIM.krukaBrannaVal(s, p);
+    // ägaren väljer den: alla andra vuxna är upptagna, och hen har allt annat hen behöver
+    for (const q2 of vuxna(s)) if (q2 !== p) q2.task = { act: 'vila', phase: 'do', tx: q2.x, ty: q2.y, until: s.now + 24 * HOUR, carry: 0, why: '' } as SIM.Task;
+    let bar = false, vidElden = false, h = 0;
+    for (; h < 24 && k.ler !== undefined && SIM.tingOf(s).includes(k); h++) {
+      kor(s, 1, s2 => { s2.fire.lit = true; s2.fire.fuel = Math.max(s2.fire.fuel, 50); if (p.task?.act === 'krukaBranna') bar = true; if (k.x !== undefined && Math.hypot(k.x - e.x, k.y! - e.y) <= KRUKA.nara) vidElden = true; });
+    }
+    const brand = !SIM.tingOf(s).includes(k) || k.ler === undefined;
+    const pct = (x: number) => `${Math.round(x * 100)} %`;
+    return [
+      [`${n} krukor av kvaliteten ${q} vid en eld som hålls vid liv: ${pct(hall.sprack)} spricker (KRUKA.spricka säger ${pct(vantat)}), de andra är färdiga efter ${hall.h} timmar`, Math.abs(hall.sprack - vantat) < 0.06 && hall.klara],
+      [`... vid en eld som slocknar under bränningen spricker ${pct(slock.sprack)}, minst dubbelt så många`, slock.sprack >= 2 * hall.sprack && slock.klara],
+      [`... och bränningen står still medan elden är släckt (${slock.h} timmar mot ${hall.h})`, slock.h > hall.h],
+      [`en torr kruka i förrådet långt från elden (${langt ? 'långt' : 'nära'}) bränns inte på 6 timmar (${obrand ? "fortfarande torr och obränd" : "bränd"})`, langt && obrand],
+      [`ägaren kan bära den till elden (raden krukaBranna i Förbättra ${rad ? 'finns' : 'saknas'}, ${val ? `rutan ${val.at.x},${val.at.y} vid elden` : 'ingen ruta'})`, !!rad && !!val],
+      [`ägaren väljer att bära den (${bar ? 'bar den' : 'bar den inte'}), den står vid elden (${vidElden}) och är bränd efter ${h} timmar (${brand ? 'bränd' : 'obränd'})`, bar && vidElden && brand],
+    ] as [string, boolean][];
+  },
+};

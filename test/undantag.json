@@ -1,5 +1,5 @@
 {
-  "summa": 1015,
+  "summa": 1014,
   "tal": {
     "src/sim/affar.ts": {
       "stallaFram": 5
@@ -394,7 +394,6 @@
       "mat": 1
     },
     "src/sim/kruka.ts": {
-      "krukaHem": 1,
       "lerkruka_liten": 1,
       "lerkruka_mellan": 1,
       "blomma": 4,

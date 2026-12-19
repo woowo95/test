@@ -133,6 +133,7 @@ function lerkrukan(): [string, boolean][] {
   s.fire.lit = true; s.fire.fuel = 50;
   toolDone(s, p, 'lerkruka_mellan');
   const k = tingOf(s).filter(t => t.k === 'lerkruka_mellan').pop()!, ra = k.ler === 0;
+  const e = SIM.eldXY(s, s.fire); k.x = e.x + 1; k.y = e.y; // den står vid elden, dit den bärs när den är torr (steg 16.3.294, scenariot krukbranning)
   let timmar = 0;
   while (k.ler !== undefined && tingOf(s).includes(k) && timmar < 24 * 6) { s.fire.lit = (k.ler ?? 0) >= 1; stepKrukor(s); s.now += SIM.HOUR; timmar++; }
   const klar = !tingOf(s).includes(k) || k.ler === undefined;

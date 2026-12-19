@@ -415,6 +415,7 @@ KLAR.mjolka = (s, p, t) => mjolkaKlar(s, p, t.ref);
 KLAR.skatta = (s, p, t) => skattaKlar(s, p, t.ref); // bikupan (bin.ts, steg 10.10.20)
 KLAR.ortPlocka = (s, p, t) => ortPlockaKlar(s, p, t.ref); // örtkrukan (kruka.ts, steg 10.10.11)
 KLAR.ortSatta = (s, p, t) => ortSattaKlar(s, p, t.ref);
+KLAR.krukaBranna = krukaBrannUpp; // den torra krukan tas upp och bärs till elden (kruka.ts, steg 16.3.294)
 KLAR.krukaHem = krukaUpp; // lerkrukan tas upp och bärs till sovrummet (kruka.ts, steg 10.11.17)
 KLAR.slatter = (s, p, t) => slaKlar(s, p, t.ref);
 KLAR.hamla = (s, p, t) => hamlaKlar(s, p, t.ref);
@@ -496,6 +497,7 @@ const LAMNA: Partial<Record<Act, (s: State, p: Person, tk: Task) => void>> = {
   slacka: slackaFram, // vattnet i säcken på elden (brand.ts)
   plantera: plantaSatt, // plantan sätts i jorden (skogsvard.ts)
   krukaHem: krukaNer, // lerkrukan ställs i sovrummet (kruka.ts)
+  krukaBranna: krukaNer, // den torra krukan ställs vid elden (kruka.ts, steg 16.3.294)
   valla: vallaFram, // djuren släpps in i hagen (hage.ts, steg 16.3.116)
   stallaFram: (s, p, t) => { if (stallaFramme(s, t)) passetKlart(s, p, t); else hemMedLast(s, p, t); }, // varan ställs på varubordet, eller bärs till förrådet (affar.ts, steg 16.3.137)
 };
@@ -2111,7 +2113,7 @@ function ortPlock(s: State, tk: Task, v: VildOrtRad, dt: number, bar: (k: string
   const g = r.v * dt / HOUR_S * RUNDA.rolleka;
   takeFrom(s, v.k, r.x, r.y, g); bar(v.k, g); if (v.stat) count(s, v.stat, g);
 }
-import { krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
+import { krukaBrannUpp, krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
 import { mataKlar, stepTamdjur } from './tamdjur';
 import { betesdjurSteg, hageKlar, ledMed, stepHagar, vallaFram, vallaLed, vallaTill } from './hage';
 import { avlivaKlar, djurUr, klippKlar, mjolkaKlar, stepBoskap } from './boskap';
