@@ -5723,3 +5723,36 @@ SCENARIER.troshusnamn = {
     ] as [string, boolean][];
   },
 };
+SCENARIER.trosfarg = {
+  text: 'Steg 16.3.299: trons färg följer guden. Färgen står i fältet farg på varje rad i GUDAR (GUDFARG finns inte längre), och trosFarg tar färgen från den gud tron senast bekräftade, annars grundarens gud. En tro som bekräftar en ny gud byter färg till den gudens, och de troendes tycke följer med',
+  kor: () => {
+    const { s, tr, v } = medTro(6, 1);
+    const fargerOk = (Object.keys(SIM.GUDAR) as SIM.GudOmr[]).every(o => SIM.GUD_OMR[o].farg in SIM.FARGER);
+    // grundarens gud är åskguden; jaktguden finns men har inte bekräftats sedan tron föddes
+    tr.gudar = [
+      { omr: ['aska'], namn: 'Dunvald', form: 'gud', t: s.now, ar: 1, bekr: s.now, ber: '' },
+      { omr: ['jakt'], namn: 'Vargmund', form: 'gud', t: s.now - SIM.DAY, ar: 1, bekr: s.now - SIM.DAY, ber: '' },
+    ];
+    const forst = SIM.trosFarg(s, tr.id);
+    const pr = v[0]; for (const p of v) { p.smak = {}; p.troStyrka = 100; } tr.prast = pr.id;
+    // något i jaktens område händer: tron bekräftar jaktguden (gudHandelse, samma väg som i spelet)
+    s.now += SIM.HOUR; SIM.gudHandelse(s, 'jakt', 'en stor jakt');
+    const jakt = SIM.trosFarg(s, tr.id);
+    for (let i = 0; i < 48; i++) SIM.stepFargsmak(s, 1);
+    const gront = SIM.smakAv(pr, 'f:gront'), bla = SIM.smakAv(pr, 'f:blatt');
+    // åskan slår ner: åskguden bekräftas igen och färgen går tillbaka
+    s.now += SIM.HOUR; SIM.gudHandelse(s, 'aska', 'blixten');
+    const aska = SIM.trosFarg(s, tr.id);
+    // när ingen gud lever kvar är färgen grundarens guds
+    for (const g of tr.gudar) g.slut = s.now;
+    const ingen = SIM.trosFarg(s, tr.id);
+    return [
+      [`varje rad i GUDAR har en färg ur FARGER, och GUDFARG finns inte längre`, fargerOk && !('GUDFARG' in SIM)],
+      [`innan jaktguden bekräftats har tron grundarens guds färg (${forst})`, forst === 'blatt'],
+      [`när tron bekräftar jaktguden byter den färg till dennes (${jakt})`, jakt === 'gront'],
+      [`prästen får tycke för den nya färgen (grönt ${gront.toFixed(2)}, blått ${bla.toFixed(2)})`, gront > 0 && gront > bla],
+      [`när åskguden bekräftas igen går färgen tillbaka (${aska})`, aska === 'blatt'],
+      [`utan levande gudar är färgen grundarens guds (${ingen})`, ingen === 'blatt'],
+    ] as [string, boolean][];
+  },
+};

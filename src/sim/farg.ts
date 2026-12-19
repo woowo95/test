@@ -27,7 +27,7 @@ import { buffert } from './forradsmal';
 import { getRel, isParent } from './folk';
 import { hash3 } from './slump';
 import { drarSed } from './seder';
-import { gudarOf, troOf, type GudOmr } from './religion';
+import { GUD_OMR, gudarOf, troOf, type Gud } from './religion';
 import { arPrast } from './kultlatt';
 import { clamp } from './slump';
 import { personHand } from './personlogg';
@@ -227,13 +227,13 @@ export const FARGSMAK = {
 } satisfies Record<string, FargSmakDef>;
 // våldet som ger avsmak för den våldsammes färg (handelserna i rykten.ts)
 const VALD = new Set(['ranVald', 'sla', 'misshandel']);
-// trons färg: guden tron föddes med, eller den äldsta som finns kvar (GUDAR i religion.ts, Trons färg i fliken Samhället)
-export const GUDFARG: Record<GudOmr, FargId> = { aska: 'blatt', sjon: 'blatt', skord: 'gult', doden: 'svart', jakt: 'gront', elden: 'rott', vintern: 'blatt', solen: 'gult', atten: 'brunt', kriget: 'rott', hantverk: 'brunt' };
+// trons färg: färgen hos den gud tron senast bekräftade (bekr på guden), annars grundarens gud, den tron föddes med
+// (farg på raden i GUDAR i religion.ts, Trons färg i fliken Samhället)
 export function trosFarg(s: State, troId: number | undefined): FargId | undefined {
   const tr = troOf(s, troId);
   if (!tr?.gudar?.length) return undefined;
-  const g = tr.gudar[0].slut === undefined ? tr.gudar[0] : gudarOf(tr)[0];
-  return g ? GUDFARG[g.omr[0]] : undefined;
+  const g = gudarOf(tr).reduce<Gud | undefined>((b, x) => !b || x.bekr > b.bekr ? x : b, undefined) ?? tr.gudar[0];
+  return GUD_OMR[g.omr[0]].farg;
 }
 
 // smaken för färgen f växer (eller sjunker) med d; när den växer sjunker de andra färgerna hen tycker om lika mycket tillsammans
