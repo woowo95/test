@@ -16,7 +16,8 @@ import { PROJEKT } from './projekt';
 import { DORRAR, type DorrSlag } from './byggnad';
 import { troOf } from './religion';
 import { addDel, kyrkaId, sumOf } from './egendom';
-import { SAKER, isTool, viktOf } from './saker';
+import { SAKER, isTool } from './saker';
+import { iBorda } from './utrustning';
 import { DJURARTER, GORS, REP_TIMME, borjaTool, djurKvar, forstRuttnar, verktygFor } from './redskap';
 import { REST, RESTER, resterOver } from './rester';
 import { farorNu, heligtAvstar } from './kultlatt';
@@ -190,7 +191,7 @@ export function hamtat(s: State, p: Person, tk: Task) {
   iRackhall(p.x, p.y, () => {
     for (const [k, n] of Object.entries(av)) {
       // så mycket hen orkar bära, och en sak i taget också när den är tyngre än så (ett helt djur dras)
-      let v = Math.min(Math.ceil(n - (tk.items?.[k] ?? 0) - 1e-9), Math.max(tk.items ? 0 : 1, Math.floor((capacity(s, p) - load(tk, s)) / viktOf(k) + 1e-9)));
+      let v = Math.min(Math.ceil(n - (tk.items?.[k] ?? 0) - 1e-9), Math.max(tk.items ? 0 : 1, Math.floor(iBorda(k, capacity(s, p) - load(tk, s), tk.items?.[k] ?? 0) + 1e-9)));
       if (v <= 0 || torr === k && (v = Math.min(v, Math.floor(torrVed(s, k) + 1e-9))) <= 0) continue; // det som ska vara torrt: så mycket som ligger torrt här
       // bara hela saker bärs, för varje ägare: en ägares del av en sak (påbörjad) blir kvar som påbörjad
       // det som är en annan ägares (kyrkans mat vid högtiden) tas av hens, resten som vanligt
@@ -203,7 +204,7 @@ export function hamtat(s: State, p: Person, tk: Task) {
       (tk.items ??= {})[k] = (tk.items[k] ?? 0) + g; addDel((tk.ag ??= {})[k] ??= {}, d); fick += g;
     }
   });
-  const fattas = Object.keys(av).filter(k => av[k] - (tk.items?.[k] ?? 0) > 1e-9), ryms = (k: string) => load(tk, s) + viktOf(k) <= capacity(s, p) + 1e-9;
+  const fattas = Object.keys(av).filter(k => av[k] - (tk.items?.[k] ?? 0) > 1e-9), ryms = (k: string) => iBorda(k, capacity(s, p) - load(tk, s), tk.items?.[k] ?? 0) >= 1 - 1e-9;
   const kvar = fattas.filter(ryms), nasta = fick > 0 && kvar.length ? narmasteMed(s, p, kvar, agareAlla(fran, kvar, tk), fanns(s, p, kvar, agareAlla(fran, kvar, tk))) : undefined;
   if (nasta) { tk.tx = nasta.x; tk.ty = nasta.y; tk.hamtad = 1; return; } // det hen redan bär räknas på vägen till nästa stack
   const site = tk.site!;

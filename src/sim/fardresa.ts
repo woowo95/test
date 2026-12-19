@@ -49,8 +49,9 @@ function ditOchHem(s: State, v: { w: number }, a: { x: number; y: number }, b: {
 // till mal och ger sig av t0 i farten fart. Dygnen dit (och hem, när hem; de som flyttar går bara dit) och tiden nere i
 // gruvan, i farten med den väntade orken och tälten när byn kan sy dem (vantadOrkFart); vattensäckarna så att resan inte ger
 // någon skada av törst, i klocktid med nätterna och färdens fart delad med ledarens marginal marg (karlFor i resa.ts);
-// bärförmågan, där last (handlarens varor) tar plats; och maten (steg 15.1.95): det som håller av radens mat är torkat kött,
-// resten färskt kött, och varje portion ska hålla till dagen den äts (packaMat, steg 15.1.93)
+// bärförmågan, där last (handlarens varor, i kilo) tar plats; och maten (steg 15.1.95): det som håller av radens mat är torkat
+// kött, resten färskt kött, och varje portion ska hålla till dagen den äts (packaMat, steg 15.1.93) och ta sina kilo av
+// bärförmågan (viktOf, steg 16.3.295)
 export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number; y: number }, mal: { x: number; y: number }, o: { n: number; t0: number; fart: number; last?: number; nere?: number; marg: number; hem: boolean }) {
   const vd = vagDygn(s, a.y * v.w + a.x, mal.y * v.w + mal.x, 'fots', o.t0);
   if (!vd) return undefined;
@@ -64,10 +65,16 @@ export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number
   let bar = n * (RESA.hander + (kan('ryggsack') ? RESA.rygg : 0)) - (o.last ?? 0);
   const sackar = vs ? karlFor(s, { ...vo, mat: vill }, [[vs, Math.floor(Math.max(0, bar) / vV + 1e-9)]])[vs] ?? 0 : 0;
   bar -= sackar * vV;
-  const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h;
-  const pm = packaMat(s, n, Math.max(0, Math.min(vill, Math.floor(Math.max(0, bar)))), k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0, t0);
+  const pm = packaMat(s, n, vill, radMatHar(r), t0, Math.max(0, bar));
   return { vd, fart, dygn, fl, vill, vo, sackar, vs, bar, pm };
 }
+// maten byn r har att packa (fardPlan och silverPlan i byhandling.ts): det som håller av radens mat är torkat kött, resten färskt
+export function radMatHar(r: VarldRad): (k: string) => number {
+  const h = Math.min(Math.floor(r.hallbar ?? 0), Math.floor(r.tal.mat)), farsk = Math.floor(r.tal.mat) - h;
+  return k => k === 'torrkott' ? h : k === 'kott' ? farsk : 0;
+}
+// handlarens varor i kilo (viktOf, steg 16.3.295)
+const lastKg = (f: RadFard) => (f.last?.varor ?? []).reduce((x, w) => x + w.n * viktOf(w.k), 0);
 // färden packar ur byns förråd när den ger sig av (byhandling.ts, skicka)
 export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   const r = radNr(vl, f.fran), v = varldMark(s), a = platsFor(vl, f.fran), b = fardDit(vl, f); // gruvfärdens mål är gruvans plats
@@ -75,12 +82,12 @@ export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
   const n = fardAntal(f, BYHANDLING.barare), e = fardLedEg(vl, f), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt;
   const kan = (k: string) => r.tek.includes(k), vT = viktOf('talt');
   // dygnen, vattensäckarna, bärförmågan och maten räknas som i prognosen (fardPlan, steg 16.1.61); handlarens varor tar plats
-  const plan = fardPlan(s, v, r, a, b, { n, t0: f.t0, fart, last: (f.last?.varor ?? []).reduce((x, w) => x + w.n, 0), nere: f.gruva ? f.nere ?? 0 : 0, marg, hem: !f.flytt });
+  const plan = fardPlan(s, v, r, a, b, { n, t0: f.t0, fart, last: lastKg(f), nere: f.gruva ? f.nere ?? 0 : 0, marg, hem: !f.flytt });
   if (!plan) return;
   const { vd, dygn, sackar: vatten, vs, pm } = plan;
   let bar = plan.bar;
-  const mat = (pm.tar.torrkott ?? 0) + (pm.tar.kott ?? 0); bar -= mat;
-  if (pm.saknas > 0 && plan.vill <= Math.floor(Math.max(0, bar + mat))) (r.resMat ??= []).push([f.t0, pm.saknas]);
+  const mat = (pm.tar.torrkott ?? 0) + (pm.tar.kott ?? 0); bar -= pm.kg;
+  if (pm.saknas > 0 && !pm.fullt) (r.resMat ??= []).push([f.t0, pm.saknas]);
   const talt = kan('talt') && harNatt(f.t0, dygn) ? Math.max(0, Math.min(Math.ceil(n / RESA.talt), Math.floor(Math.max(0, bar) / vT + 1e-9))) : 0;
   // fodret ur byns förråd, i hela saker och högst det hö byn har; räcker det inte går djuren utan foder på vägen (steg 16.1.60)
   const hoG = gruppAv('torrgras'), hoHar = hoG ? Math.floor(radHar(r, hoG) / grundvarde('torrgras') + 1e-9) : 0;
@@ -108,8 +115,8 @@ export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y
   const hem = o.hem ?? true, marg = o.marg ?? RESA.margMitt, sno = snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1;
   const plan = fardPlan(s, v, r, a, mal, { n, t0: s.now, fart: sno, nere: o.nere, marg, hem });
   if (!plan) return { kost: 0, dod: 0 };
-  const { vill, sackar, fl } = plan, bar = Math.max(0, Math.floor(plan.bar)), pm = o.mat === false ? undefined : plan.pm;
-  const saknas = pm ? vill - Math.min(vill, bar) + pm.saknas : 0, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)
+  const { sackar, fl } = plan, pm = o.mat === false ? undefined : plan.pm;
+  const saknas = pm ? pm.saknas : 0, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)
   // maten de packar ruttnar på vägen när resan tar längre tid än den håller (hallerDygn), som i packningen (steg 15.2.14)
   const matHall = pm && Object.entries(pm.tar).map(([k, m]): [number, number] => [m, hallerDygn(s, k, s.now)]);
   // törsten och svälten: resan i klocktid med nätterna, orken, vägens väntade förluster, säckarna och maten (vattenLangsVagen); skadan

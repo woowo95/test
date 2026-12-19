@@ -147,7 +147,7 @@ import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
 import { LARM, handelse, larma } from './rykten';
 import { tal, horsel, barMed, binStick, burenSteg, halsa, halsaSteg, handerEfter, harOppnaSar, hemma, lakerFullt, lamnaAv, vardKlar, vardMal, vardTid } from './halsa';
-import { bordPlats, fullBorda, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ersattRedskap, ryms, slitRygg, stepKlader } from './utrustning';
+import { bordPlats, iBorda, fullBorda, rymsTurMer, kladVarme, klaAvKlar, klaPaKlar, rustaKlar, ersattRedskap, ryms, slitRygg, stepKlader } from './utrustning';
 import { dragdjurBredvid, fartI, fordonI, rymsI } from './fordon';
 import { KLADER, NAKEN_PLATS, PLAGG, kladAv } from './klader';
 import { allaTing, type Ting } from './agande';
@@ -1273,7 +1273,7 @@ function arrive(s: State, p: Person, tk: Task) {
       // stacken här har tömts sedan hen valde den: till nästa stack där hen får ta, som när en hög väljs (fetchSpot)
       const dit = bransle < 1 && e && fuelFor(s, p, fran) >= 1 ? narmasteMed(s, p, [...bransleSlag()], undefined, (x, y) => iRackhall(x, y, () => fuelFor(s, p, fran)) >= 1) : undefined;
       if (dit) { tk.tx = dit.x; tk.ty = dit.y; return; }
-      const n = !e || e.fuel >= fireWant(s, e) ? 0 : Math.max(Math.min(1, bransle), Math.floor(Math.min(fireWant(s, e) - e.fuel, capacity(s, p) / viktOf('ved'), bransle)));
+      const n = !e || e.fuel >= fireWant(s, e) ? 0 : Math.max(Math.min(1, bransle), Math.floor(Math.min(fireWant(s, e) - e.fuel, iBorda('ved', capacity(s, p)), bransle)));
       if (n <= 0 || !e) p.task = undefined;
       else {
         const at = eldXY(s, e);
@@ -1287,7 +1287,7 @@ function arrive(s: State, p: Person, tk: Task) {
     if (!b || !k || avail(s, k, p, b.hus, b) < n) avbryt(s, p); // det man redan bar läggs i lagret där man står
     else { // det som togs, inte mer, till det man redan har i händerna. Byggaren tar också till nästa bitar av samma material i
       // samma hus, så mycket hen orkar bära (steg 10.2.21 C), så att hen inte går till lagret för varje bit
-      const mer = Math.max(0, Math.min(byggMer(s, b, k), Math.floor(capacity(s, p) / viktOf(k)) - har - n, Math.floor(avail(s, k, p, b.hus, b) - n)));
+      const mer = Math.max(0, Math.min(byggMer(s, b, k), Math.floor(iBorda(k, capacity(s, p)) + 1e-9) - har - n, Math.floor(avail(s, k, p, b.hus, b) - n)));
       // ur stackarna hen står vid (steg 11.1.76); räckte de inte till biten går hen till nästa stack med materialet
       tk.kom ??= {}; const kom = tk.kom, ag = iRackhall(p.x, p.y, () => takeForHouse(s, p, b.hus, k, n + mer, kom, b)), mitt = (tk.ag ??= {})[k] ??= {};
       for (const id in ag) mitt[id] = (mitt[id] ?? 0) + ag[id];

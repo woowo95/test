@@ -4404,7 +4404,11 @@ SCENARIER.silvergruva = {
     const gruvor = (vl.platser ?? []).filter(q => q.k === 'silvergruva');
     const iBerg = gruvor.every(q => SIM.MARK_IDS[v.mark[q.y * v.w + q.x]] === 'berg');
     // planen: mer bärförmåga ger mer silver (silvret väger nästan inget sedan steg 16.3.121, så det är maten för en längre tid nere som tar rummet), en längre väg en längre tid nere, och resan slår arbetet hemma
-    const p1 = SIM.silverPlan(2, 18, 2, 1.25)!, p2 = SIM.silverPlan(2, 120, 2, 1.25)!, kort = SIM.silverPlan(2, 120, 1, 1.25)!, lang = SIM.silverPlan(2, 120, 6, 1.25)!;
+    const kottKg = (m: number) => m * SIM.viktOf('kott'); // maten väger sina kilo (steg 16.3.295)
+    const p2 = SIM.silverPlan(2, 120, 2, 1.25, kottKg)!;
+    // mindre bärförmåga: det p2 bär hem (maten för tiden nere och vägen dit, och silvret) utom tio silver
+    const p2kg = kottKg(Math.ceil(2 * SIM.matPerResenar() * (p2.nere + 2) * 1.25 - 1e-9)) + p2.silver * SIM.viktOf('silver');
+    const p1 = SIM.silverPlan(2, p2kg - 10 * SIM.viktOf('silver'), 2, 1.25, kottKg)!, kort = SIM.silverPlan(2, 120, 1, 1.25, kottKg)!, lang = SIM.silverPlan(2, 120, 6, 1.25, kottKg)!;
     const perDygn = p2.silver * SIM.grundvarde('silver') / 2 / (2 * 2 + p2.nere);
     // ett sällskap vid gruvan
     const g = gruvor.sort((a, b) => Math.hypot(a.x - hem.x, a.y - hem.y) - Math.hypot(b.x - hem.x, b.y - hem.y)).find(q => SIM.vagDygn(s, hem.y * v.w + hem.x, q.y * v.w + q.x));

@@ -542,7 +542,8 @@ SCENARIER.jarngruva = {
   kor: () => {
     const s = SIM.createState(6, START), vl = s.varld!, v = SIM.varldMark(s)!;
     const gruvor = (vl.platser ?? []).filter(p => p.k === 'jarngruva'), berg = gruvor.every(p => SIM.MARK_IDS[v.mark[p.y * v.w + p.x]] === 'berg');
-    const plan = SIM.silverPlan(3, 120, 2, 1, 'jarngruva'), silver = SIM.silverPlan(3, 120, 2, 1);
+    const kottKg = (m: number) => m * SIM.viktOf('kott'); // maten väger sina kilo (steg 16.3.295)
+    const plan = SIM.silverPlan(3, 120, 2, 1, kottKg, 'jarngruva'), silver = SIM.silverPlan(3, 120, 2, 1, kottKg);
     // en värld som sparats före järngruvorna får dem
     vl.platser = (vl.platser ?? []).filter(p => p.k !== 'jarngruva'); delete vl.jarnLagd;
     SIM.jarngruvorSteg(s);

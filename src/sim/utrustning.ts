@@ -22,7 +22,8 @@
 // barn, gamla och sjuka; `capacity` = två händer). `handPlatser(s, p)` = de fria händerna och
 // vad var och en rymmer (en korg i handen rymmer `rymmer`); `fordela` lägger bördan i dem, ett slag per hand (ett slag
 // får ta båda, korgen rymmer flera slag), `ryms(s, p)` säger om en börda får plats, `fullBorda` om en sak till av det
-// arbetet ger ryms, och `bordPlats` = summan. `pickUp` i lager.ts tar hela saker så länge de ryms, och workStep lägger
+// arbetet ger ryms, och `bordPlats` = summan. `iBorda(k, kg)` = hur många av en sak en börda i händerna rymmer (kilona eller
+// stacken, det som tar slut först) och `bordaAv(s, p, k)` = i alla platserna; allt som räknar en börda i antal frågar dem. `pickUp` i lager.ts tar hela saker så länge de ryms, och workStep lägger
 // något annat än det arbetet ger i bördan bara om det ryms (utom ett sällsynt fynd). En börda räknas i vikt (`load(task,
 // s)`, `bordSlag`); arv.ts packar också efter vikten. `utrustning(s, p, bar)` säger vad som finns på varje plats och
 // visas som en rad rutor under Utrustning i personfliken (`gearHtml`), med vikten i kg. `stepKlader` (varje timme i
@@ -160,6 +161,18 @@ export function fordela(pl: HandPlats[], b: Record<string, number>): Fordelning 
   if (slag.length > pl.length) return undefined;
   for (let i = 0; i < slag.length; i++) { if ((slag[i][1] > pl[i].kap + E || !iStack(slag[i][0], slag[i][1])) && !en) return undefined; r[i].push(slag[i]); }
   return r;
+}
+// hur många av slaget k som ryms i en börda i händerna med kg fria kilo, när har redan ligger där: kilona eller det som fattas
+// till stacken, det som tar slut först (Stackarna efter vikt och volym, steg 16.3.295), som fordela räknar. per = kilona en sak
+// tar med det som följer med den (grenarna med veden). Allt som räknar en börda i antal frågar den
+export const iBorda = (k: string, kg: number, har = 0, per = viktOf(k)) => Math.max(0, Math.min(Math.max(0, kg) / per, stackOf(k) - har));
+// hur många av slaget k som ryms i alla p:s platser för bördan (handPlatser): i de fria händerna en börda (iBorda), i korgen
+// och ryggsäcken deras kilon (det som lyfts med båda händerna bara i händerna, som i lyftas)
+export function bordaAv(s: State, p: Person, k: string): number {
+  const lyft = !!SAKER[k]?.lyft;
+  let hand = 0, mer = 0;
+  for (const x of handPlatser(s, p)) if (x.korg || x.hand === 'rygg') { if (!lyft) mer += x.kap / viktOf(k); } else hand += x.kap;
+  return iBorda(k, hand) + mer;
 }
 // det som lyfts med båda händerna (virket, steg 10.2.89): bara det, i båda de fria händerna, av den som orkar det; aldrig i
 // korgen eller ryggsäcken, och utan undantaget för en enda sak

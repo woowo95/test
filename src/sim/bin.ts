@@ -23,7 +23,7 @@ import { ALDER, ageOf, alive, byId, gjort, living } from './folk';
 import { kn, learnK, useK } from './kunskap';
 import { isLight } from './tid';
 import { capacity, put } from './lager';
-import { viktOf } from './saker';
+import { iBorda } from './utrustning';
 import { wearUsed } from './redskap';
 import type { Person } from './typer';
 import { blocked } from './byggnad';
@@ -219,7 +219,7 @@ export const attTa = (t: Station, p: Person) => t.bi === undefined ? 0 : Math.ma
 // ägaren skattar den av sina kupor där det finns mest att ta (en kupa utan ägare skattas av vem som helst), och två tar aldrig
 // samma kupa. Ingen regel säger när på året: på våren finns inget över, och överskottet kommer på sommaren
 export function skattaVal(s: State, p: Person) {
-  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || capacity(s, p) < viktOf('honung')) return undefined;
+  if (ageOf(p, s.now) < ALDER.vuxen || !isLight(s.now) || iBorda('honung', capacity(s, p)) < 1 - 1e-9) return undefined;
   let b: Station | undefined, bn = 0, bd = Infinity;
   for (const t of samhallen(s)) {
     if (t.ag !== undefined && t.ag !== p.id) continue;
@@ -235,7 +235,7 @@ export function skattaVal(s: State, p: Person) {
 export function skattaKlar(s: State, p: Person, ref?: number) {
   const t = kupor(s).find(q => q.id === ref);
   if (!t) return;
-  const n = Math.min(attTa(t, p), Math.floor(capacity(s, p) / viktOf('honung') + 1e-9));
+  const n = Math.min(attTa(t, p), Math.floor(iBorda('honung', capacity(s, p)) + 1e-9));
   if (n < 1) return;
   const ag = t.ag ?? p.id;
   t.bi! -= n; put(s, 'honung', n, { [ag]: n }); t.skattare = p.id; useK(p, 'vinterhonung', s.now);

@@ -547,18 +547,23 @@ export function packbehov(s: State, sl: Sallskap): Packbehov | undefined {
   // tälten (steg 11.11.1): ett per RESA.talt resenärer när resan har en natt på vägen, så många som byn har
   const taltBehov = harNatt(s.now, dygn) ? Math.ceil(n / RESA.talt) : 0;
   let talt = Math.min(taltBehov, Math.floor(amountOf(s, 'talt') + 1e-9));
-  const vMat = 1, vFoder = viktOf('torrgras'), vTalt = viktOf('talt');
-  const behov = mat * vMat + karlVikt(vattenPack) + foder * vFoder + talt * vTalt, ryms = behov <= bar;
+  // maten väger det packaMat väljer ur förrådet, i kilo (viktOf, steg 16.3.295), som när den packas (borjaPacka)
+  const maten = (kg = Infinity) => packaMat(s, n, mat, k => amountOf(s, k), s.now, kg);
+  const vFoder = viktOf('torrgras'), vTalt = viktOf('talt');
+  let matKg = maten().kg;
+  const behov = matKg + karlVikt(vattenPack) + foder * vFoder + talt * vTalt, ryms = behov <= bar;
   if (!ryms) { // vattnet först, sedan maten, tälten och fodret
     // inte mer vatten än sällskapet bär (steg 15.1.88): behållarna med flest klunkar för sin vikt först
     let rum = bar;
     vattenPack = tagKarlVikt(vattenPack, rum); rum -= karlVikt(vattenPack);
-    mat = Math.max(0, Math.min(mat, Math.floor(rum / vMat))); rum -= mat * vMat;
+    const pm = maten(Math.max(0, rum)); // maten som ryms: det som saknas i förrådet väger inget, det som inte ryms packas inte
+    if (pm.fullt) mat = mat - pm.saknas;
+    matKg = pm.kg; rum -= matKg;
     talt = Math.max(0, Math.min(talt, Math.floor(rum / vTalt))); rum -= talt * vTalt;
     foder = Math.max(0, Math.min(foder, Math.floor(rum / vFoder)));
   }
   const vatten = karlIPack(vattenPack);
-  return { dygn: Math.round(dygn * 100) / 100, mat, vatten, vattenPack, foder, talt, taltBehov, bar, behov, vikt: mat * vMat + karlVikt(vattenPack) + foder * vFoder + talt * vTalt, ryms };
+  return { dygn: Math.round(dygn * 100) / 100, mat, vatten, vattenPack, foder, talt, taltBehov, bar, behov, vikt: matKg + karlVikt(vattenPack) + foder * vFoder + talt * vTalt, ryms };
 }
 
 // ---------- maten som ruttnar i packningen (steg 15.1.93, Flera samhällen: Maten som ruttnar) ----------
@@ -589,21 +594,28 @@ export function hallerDygn(s: State, k: string, t = s.now, q = 1) {
 // maten n resenärer kan packa för mat portioner: varje portion (den i:te äts på dygn i / (n · det en resenär äter per dygn))
 // räknas bara om den håller till dess, och av den mat som håller väljs den som är värd minst för byn (resans värde är
 // RESA.behovVarde så länge maten håller, och inget efter det: poängen är behovVarde minus grundvärdet). Det som inte håller
-// packas inte, och det som saknas är dagar utan mat i resans poäng (resMal)
-export function packaMat(s: State, n: number, mat: number, har: (k: string) => number, t = s.now): { tar: Record<string, number>; saknas: number } {
+// packas inte, och det som saknas är dagar utan mat i resans poäng (resMal). Maten väger sina kilo (viktOf, steg 16.3.295):
+// kg är bärförmågan maten får ta, och en portion som inte ryms där packas inte (fullt). vikt[i] = kilona för de i första
+// portionerna, så att den som planerar ser vad en del av maten väger (silverPlan); kg = det som packas
+export interface MatPack { tar: Record<string, number>; saknas: number; kg: number; vikt: number[]; fullt: boolean }
+export function packaMat(s: State, n: number, mat: number, har: (k: string) => number, t = s.now, kg = Infinity): MatPack {
   const fore = FOOD.map(k => ({ k, kvar: Math.floor(har(k) + 1e-9), d: 0, v: grundvarde(k) })).filter(x => x.kvar > 0);
   for (const x of fore) x.d = hallerDygn(s, x.k, t);
-  const tar: Record<string, number> = {}, per = Math.max(1e-9, n * matPerResenar());
-  let i = 0;
+  const tar: Record<string, number> = {}, per = Math.max(1e-9, n * matPerResenar()), vikt = [0];
+  let i = 0, fullt = false;
   for (; i < mat; i++) {
     const dag = i / per;
     let bast: (typeof fore)[number] | undefined;
     for (const x of fore) if (x.kvar > 0 && x.d > dag && (!bast || RESA.behovVarde - x.v > RESA.behovVarde - bast.v + 1e-9 || Math.abs(x.v - bast.v) < 1e-9 && x.d < bast.d)) bast = x;
     if (!bast) break;
-    bast.kvar--; tar[bast.k] = (tar[bast.k] ?? 0) + 1;
+    const w = vikt[i]! + viktOf(bast.k);
+    if (w > kg + 1e-9) { fullt = true; break; }
+    bast.kvar--; tar[bast.k] = (tar[bast.k] ?? 0) + 1; vikt.push(w);
   }
-  return { tar, saknas: mat - i };
+  return { tar, saknas: mat - i, kg: vikt[i]!, vikt, fullt };
 }
+// kilona för m portioner ur en packning med vikt (packaMat): det som inte finns packas inte och väger inget
+export const matKgAv = (vikt: number[]) => (m: number) => vikt[Math.max(0, Math.min(Math.floor(m), vikt.length - 1))]!;
 
 // ---------- boken över insatserna (steg 11.5.4, Andelarna i tal) ----------
 // Vem som satsat vad i sällskapet: egna saker, något ur byns förråd ('by') eller ett djur (en annans häst), i hela saker med
@@ -1039,20 +1051,24 @@ function kroppBarResan(s: State, sl: Sallskap, b: ResBehov, t: number, dt: numbe
 // rum = bärförmågan som blir över när vattnet och fodret är packade, vag = dygnen dit, marg = ledarens marginal. Saknar gruvan
 // vatten (slut = dygnen från det sista vattnet dit) räcker tiden nere bara så länge som klunkarna i säckarna (vatten): sträckan
 // dit och tillbaka och tiden nere dricks ur dem, som på resan (packbehov), utom den tid kroppen klarar utan att dricka (steg 16.1.110:
-// vätskan räcker VATTENKROK.dygn, samma tal ur törsten som vägen och vagSkada räknar med)
-export function silverPlan(n: number, rum: number, vag: number, marg: number, gruva = 'silvergruva', slut = 0, vatten = Infinity): { nere: number; silver: number } | undefined {
+// vätskan räcker VATTENKROK.dygn, samma tal ur törsten som vägen och vagSkada räknar med). Maten väger sina kilo: matKg(m) =
+// vad m portioner väger av den mat som packas (packaMat och matKgAv, steg 16.3.295)
+export function silverPlan(n: number, rum: number, vag: number, marg: number, matKg: (m: number) => number, gruva = 'silvergruva', slut = 0, vatten = Infinity): { nere: number; silver: number } | undefined {
   const g = GRUVSAK[gruva] ?? GRUVSAK.silvergruva, vs = viktOf(g.sak); // järngruvan ger malm (steg 12.2.13)
   let bast: { nere: number; silver: number; v: number } | undefined;
   for (let h = 1; h <= SILVER.maxDygn * 24; h++) {
     if (slut > 0 && n * Math.max(0, 2 * slut + h / 24 - VATTENKROK.dygn!()) * drickPerResenar() > vatten + 1e-9) break; // vattnet räcker inte längre nere
     const dygn = 2 * vag + h / 24, mat = Math.ceil(n * matPerResenar() * (h / 24 + vag) * marg - 1e-9); // maten för vägen dit är uppäten framme
-    const silver = Math.min(Math.floor(n * g.mellan(0, h) + 1e-9), Math.floor((rum - mat) / vs + 1e-9));
+    const silver = Math.min(Math.floor(n * g.mellan(0, h) + 1e-9), Math.floor((rum - matKg(mat)) / vs + 1e-9));
     if (silver <= 0) continue;
     const v = silver / dygn;
     if (!bast || v > bast.v + 1e-9) bast = { nere: h / 24, silver, v };
   }
   return bast && { nere: bast.nere, silver: bast.silver };
 }
+// kilona för maten till gruvan (silverPlan): den mat n resenärer packar ur har för den längsta tiden nere och vägen dit
+export const silverMatKg = (s: State, n: number, vag: number, marg: number, har: (k: string) => number, t = s.now) =>
+  matKgAv(packaMat(s, n, Math.ceil(n * matPerResenar() * (SILVER.maxDygn + vag) * marg - 1e-9), har, t).vikt);
 // planen för ett sällskap som samlats: dess resenärer, bärförmåga och väg
 export function gruvPlanFor(s: State, sl: Sallskap) {
   const nere = sl.nere;
@@ -1063,7 +1079,8 @@ export function gruvPlanFor(s: State, sl: Sallskap) {
   const led = s.people.find(p => p.id === sl.ledare), vag = pb.dygn / 2, n = sl.medl.length;
   const v = varldMark(s)!, hem = slHem(s, sl)!, mal = slMal(s, sl)!, vd = vagDygn(s, hem.y * v.w + hem.x, mal.y * v.w + mal.x, fardsatt(sl));
   const kar = tagKarl(resKarl(k => amountOf(s, k)), n * RESA.sackar); // behållarna för vatten byn har, högst RESA.sackar var, flest klunkar för vikten först
-  return silverPlan(n, pb.bar - karlVikt(kar) - pb.foder * viktOf('torrgras') - pb.talt * viktOf('talt'), vag, led ? marginal(led) : RESA.margMitt, gruvaFor(s, sl), vd?.slut ?? 0, fullaKlunkar(kar));
+  const marg = led ? marginal(led) : RESA.margMitt;
+  return silverPlan(n, pb.bar - karlVikt(kar) - pb.foder * viktOf('torrgras') - pb.talt * viktOf('talt'), vag, marg, silverMatKg(s, n, vag, marg, k => amountOf(s, k)), gruvaFor(s, sl), vd?.slut ?? 0, fullaKlunkar(kar));
 }
 // sällskapets bärförmåga nu: resenärerna och djuren
 const barNu = (s: State, sl: Sallskap) => resenarer(s, sl).reduce((a, p) => a + barResenar(s, p), 0) + barDjurAlla(s, sl);
@@ -1608,7 +1625,7 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
     // silvergruvan (steg 11.10.1): silvret personen väntar sig bära hem efter den bästa tiden nere, mindre för ett rykte
     let nere: number | undefined;
     if (!skal && (RESMAL.hamta.mal as readonly string[]).includes(q.k)) {
-      const g = silverPlan(1, barResenar(s, p), dygnDit(s, hem, q), marginal(p), q.k);
+      const g = silverPlan(1, barResenar(s, p), dygnDit(s, hem, q), marginal(p), silverMatKg(s, 1, dygnDit(s, hem, q), marginal(p), k => amountOf(s, k)), q.k);
       if (g) { skal = 'hamta'; nere = g.nere; varde = g.silver * grundvarde(GRUVSAK[q.k]?.sak ?? 'silver') * (niva === O_RYKTE ? SILVER.rykte : 1); }
     }
     if (!skal && niva === O_RYKTE && (RESMAL.se.mal as readonly string[]).includes(q.k)) { skal = 'se'; varde = RESA.seVarde * ny / 10; }

@@ -818,7 +818,7 @@ SCENARIER.svarmning = {
 SCENARIER.skattning = {
   text: 'Steg 10.10.20: skattningen. Ägaren skattar den av sina kupor där mest finns att ta, tar de hela kakor som ligger över den kaka hen lämnar åt bina och så många hen kan bära, och varannan kaka ger ett bivax räknat på kupan. Honungen och vaxet är ägarens, arbetet övar djurskötseln, en annans kupa skattas inte, en kupa utan ägare skattas av vem som helst men aldrig av två, och på våren finns inget att ta',
   kor: () => {
-    const { skattaVal, skattaKlar, capacity, viktOf, ownedAll, ALDER, ageOf } = SIM;
+    const { skattaVal, skattaKlar, capacity, ownedAll, ALDER, ageOf } = SIM;
     const s = createState(5, START); klockan(s, 10);
     const vuxna = SIM.living(s).filter(q => ageOf(q, s.now) >= ALDER.vuxen), [p, q] = vuxna;
     const kupa = (bi: number | undefined, ag?: number, x = 60): SIM.Station => { const t: SIM.Station = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'bikupa', x, y: 60, kvar: 0, bi, ag }; (s.stationer ??= []).push(t); return t; };
@@ -833,8 +833,8 @@ SCENARIER.skattning = {
     const ovat = p.skill.skotsel > sk0, gjordes = SIM.gjortDygn(s, p, 'skattat') >= 1;
     // varannan kaka: en kaka i taget två gånger ger ett vax
     rensa(); const en = kupa(2.5, p.id); const v1 = agt(p.id, 'bivax'); skattaKlar(s, p, en.id); const efterEn = agt(p.id, 'bivax') - v1; en.bi = 2.5; skattaKlar(s, p, en.id); const efterTva = agt(p.id, 'bivax') - v1;
-    // bärförmågan: så många som ryms
-    const orkar = Math.floor(capacity(s, p) / viktOf('honung') + 1e-9);
+    // bärförmågan: så många som ryms, kilona eller stacken (iBorda, steg 16.3.295)
+    const orkar = Math.floor(SIM.iBorda('honung', capacity(s, p)) + 1e-9);
     rensa(); const full = kupa(1 + orkar + 3, p.id); const h1 = agt(p.id, 'honung'); skattaKlar(s, p, full.id); const bar = agt(p.id, 'honung') - h1;
     // utan ägare: vem som helst, men aldrig två
     rensa(); const fri = kupa(5); const qVal = skattaVal(s, q);

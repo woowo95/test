@@ -208,7 +208,7 @@ export function stamTakt(s: State, p: Person, act: StamAct, ved: number, grenar:
   const yxa = ledigtTing(s, p, 'yxa')?.k, rad = yxa ? ACTS[act].redskap?.[yxa] : undefined;
   const takt = workRate(s, p, act) * (rad?.ger ?? 1) * (ACTS[act].takt ?? 1); // saker i sekunden (arbetsTakt i steg.ts)
   const sak = ACTS[act].ger!, gren = grenarKrok.med(s) * (grenar / ved) * STAM_GER[act].tra; // grenarna per sak
-  const bar = Math.max(1, Math.floor(capacity(s, p) / (viktOf(sak) + gren * viktOf('grenar')) + 1e-9)), turer = Math.ceil(n / bar - 1e-9);
+  const bar = Math.max(1, Math.floor(iBorda(sak, capacity(s, p), 0, viktOf(sak) + gren * viktOf('grenar')) + 1e-9)), turer = Math.ceil(n / bar - 1e-9);
   const hem = bynsMitt(s), v = kroppFart(p, s.now);
   const gang = (Math.hypot(x - p.x, y - p.y) + (2 * turer - 1) * Math.hypot(x - hem.x - 0.5, y - hem.y - 0.5)) / v; // sekunder
   const tid = gang + n / Math.max(1e-9, takt) + (fall > 0 ? fall / SEC / redskapTal('falla', yxa).fart / kunnaFart(s, p, 'falla', yxa) : 0);
@@ -360,4 +360,5 @@ import { rutorAv } from './odling';
 import { fyndAt } from './fynd';
 import { BIN, retaBo } from './bin';
 import { iSlag, viktOf } from './saker';
+import { iBorda } from './utrustning';
 import { tanke } from './tankar';

@@ -4436,7 +4436,7 @@ SCENARIER.plockrad = {
 // där en granne har ved över och en annan vill köpa: i båda bär en hem grenar i en timme, och i byn med torv gräver en till
 // torv i myren lika länge. Byn med torv får mer ut av en timme för veden och köper därför mindre ved
 SCENARIER.kopjamfor = {
-  text: 'Steg 16.3.153: köpet jämförs med allt byn kan skaffa själv: arbetena som skaffar mat och ved tas ur ACTS (det de ger och behovet de fyller) i stället för en lista, så att också torv och mjärdar räknas. Två likadana byar där grannen har ved över och en bybo med silver vill ha ved (köpet utan sitt tak KOPBUFFERT.mest, så att skillnaden syns): i båda bär en hem tre bördor grenar på en timme, och i den ena gräver en till torv i myren en timme (så många turer som torvTakt ger). En timme för veden ger mer i byn med torv, och köpet av ved väger mindre där än i byn utan. Mjärden räknas till maten: det som tas ur den räknas som det en timme för maten ger',
+  text: 'Steg 16.3.153: köpet jämförs med allt byn kan skaffa själv: arbetena som skaffar mat och ved tas ur ACTS (det de ger och behovet de fyller) i stället för en lista, så att också torv och mjärdar räknas. Två likadana byar där grannen har ved över och en bybo med silver vill ha ved (köpet utan sitt tak KOPBUFFERT.mest, så att skillnaden syns): i båda bär en hem en full börda grenar (kilona eller stacken, bordaAv) på en timme, och i den ena gräver en till torv i myren en timme (så många turer som torvTakt ger). En timme för veden ger mer i byn med torv, och köpet av ved väger mindre där än i byn utan. Mjärden räknas till maten: det som tas ur den räknas som det en timme för maten ger',
   env: { BALANS: 'kopbuffert.mest=100' }, // utan taket för köpet: tre ved hos grannen intill ger mer än tre gånger det en timme grenar eller torv ger, och över taket väger köpet lika i båda byarna
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 10); medHus(s);
@@ -4452,10 +4452,9 @@ SCENARIER.kopjamfor = {
     const by = (torv: boolean) => {
       const c = SIM.cloneState(s), [cb, , cw, ct] = vuxna(c);
       c.samlaGer = undefined; c.hemburet = undefined;
-      // grenarna: tre turer med tio grenar på timmen, som samlandet ger (hur många grenar en timme ger beror på hur fort man
-      // plockar, inte på vikten; med vikten i kilo, steg 16.3.295, ryms fler i en börda än en timme ger)
-      const borda = 10;
-      for (let i = 0; i < 3; i++) { const tk = uppg('ved', cw); tk.carry = borda; cw.task = tk; SIM.storeLoad(c, tk, cw.x, cw.y, cw.id); }
+      // grenarna: en full börda på timmen, kilona eller stacken, det som tar slut först (bordaAv, steg 16.3.295)
+      const borda = Math.floor(SIM.bordaAv(c, cw, 'grenar') + 1e-9);
+      { const tk = uppg('ved', cw); tk.carry = borda; cw.task = tk; SIM.storeLoad(c, tk, cw.x, cw.y, cw.id); }
       cw.task = uppg('ved', cw);
       // torven: turerna i myren, som KLAR gör dem
       if (torv && ct) { const at = SIM.torvPlats(c)!; ct.x = at.x; ct.y = at.y; for (let i = 0; i < turer; i++) { const tk = uppg('torv', ct); ct.task = tk; SIM.torvGravd(c, ct, tk); } ct.task = uppg('torv', ct); }
