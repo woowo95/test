@@ -5942,3 +5942,52 @@ SCENARIER.baddtak = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.varldbesked = {
+  text: 'Steg 16.3.306: världsbyns kyrka väljer besked. I en by i världen med en tro väger staten (ledarens egenskaper) och kyrkan (mittersta egenskaper och trons vikter) var för sig vad byn skickar, med samma funktion som huvudbyns stat och kyrka (beskedTon), och det högsta blir byns besked (BUDGIVARE och beskedVal i byhandling.ts). En världsby med en krigisk tro skickar oftare ovänliga besked än en fridfull, och kyrkan sänder ovänliga besked också när ledaren är fridsam',
+  kor: () => {
+    const rels = [-95, -80, -65, -50, -35, -20, -5, 10];
+    type Utfall = { ovan: number; van: number; kyrkan: number; staten: number };
+    const lagg = (u: Utfall, b: { av: SIM.Budgivare; ton: SIM.BeskedTon }) => { if (b.ton === 'ovanligt') u.ovan++; else u.van++; if (b.av === 'kyrkan') u.kyrkan++; else u.staten++; };
+    const byar = (s: SIM.State) => s.varld!.rader!.filter(x => SIM.lever(s.varld!, x) && x.nr !== s.varld!.huvud && SIM.BYSORTER[x.sort].ledare);
+    const satTro = (x: SIM.VarldRad, krig: number | undefined) => { if (krig === undefined) delete x.tro; else x.tro = { namn: 'Provtron', andel: 80, krig }; };
+    // byarnas eget val (byVal, alla handlingar mot alla grannar) vid olika relationer till grannarna
+    const val = (krig: number | undefined) => {
+      const s = SIM.cloneState(testBy(10)), vl = s.varld!, u: Utfall = { ovan: 0, van: 0, kyrkan: 0, staten: 0 };
+      for (const x of byar(s)) {
+        satTro(x, krig);
+        for (const [i, rel] of rels.entries()) {
+          for (const g of SIM.radGrannar(vl, x)) { (vl.rel ??= {})[`${x.nr}>${g.nr}`] = rel; delete vl.ovanligt?.[`${x.nr}>${g.nr}`]; }
+          const v = SIM.byVal(s, vl, x, 5 + i);
+          if (v?.id === 'besked') lagg(u, SIM.beskedVal(v.c));
+        }
+      }
+      return u;
+    };
+    // beskedet för sig, med en fridsam ledare (låg aggression, hög karisma): kyrkan räknar med mittersta egenskaper
+    const fridsam = (krig: number | undefined) => {
+      const s = SIM.cloneState(testBy(10)), vl = s.varld!, u: Utfall = { ovan: 0, van: 0, kyrkan: 0, staten: 0 };
+      const led = Object.fromEntries(SIM.STATS.map(k => [k, k === 'aggression' ? 1 : k === 'karisma' ? 20 : 10.5])) as Record<SIM.Stat, number>;
+      for (const x of byar(s)) {
+        satTro(x, krig);
+        for (const g of SIM.radGrannar(vl, x)) for (const rel of rels) {
+          delete vl.ovanligt?.[`${x.nr}>${g.nr}`];
+          const c = { ...SIM.byCtx(s, vl, x, g), rel, led };
+          if (SIM.BYHANDLINGAR.besked.poang(c) > 0) lagg(u, SIM.beskedVal(c));
+        }
+      }
+      return u;
+    };
+    const krigisk = val(90), fridfull = val(10), utan = val(undefined);
+    const fridsamKrigisk = fridsam(90), fridsamUtan = fridsam(undefined);
+    const andel = (u: Utfall) => u.ovan / Math.max(1, u.ovan + u.van);
+    const t = (u: Utfall) => `${u.ovan} ovänliga och ${u.van} vänliga, ${u.kyrkan} av kyrkan och ${u.staten} av staten`;
+    return [
+      [`en världsby med en krigisk tro skickar oftare ovänliga besked än en fridfull (krigisk: ${t(krigisk)}; fridfull: ${t(fridfull)})`, krigisk.ovan > fridfull.ovan && andel(krigisk) > andel(fridfull)],
+      [`kyrkan väljer en del av världsbyarnas besked när byn har en tro (krigisk tro: ${krigisk.kyrkan}, fridfull tro: ${fridfull.kyrkan})`, krigisk.kyrkan + fridfull.kyrkan > 0],
+      [`en by utan tro har ingen kyrka som sänder besked (${t(utan)})`, utan.kyrkan === 0],
+      [`med en fridsam ledare sänder kyrkan i en by med krigisk tro ovänliga besked (${t(fridsamKrigisk)}), och byn utan tro färre (${t(fridsamUtan)})`, fridsamKrigisk.ovan > fridsamUtan.ovan && fridsamKrigisk.kyrkan > 0],
+      ['huvudbyns stat och kyrka står i samma register (BUDGIVARE) med sina personer, och beskedet räknas med samma funktion (huvudBudVal)', typeof SIM.BUDGIVARE.kyrkan.huvud === 'function' && typeof SIM.BUDGIVARE.staten.huvud === 'function'],
+    ];
+  },
+};

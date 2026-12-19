@@ -3475,7 +3475,7 @@ SCENARIER.bykrig = {
       const k = `${x.nr}>${g.nr}`; prov++;
       vl2.rel![k] = -80; delete vl2.ovanligt?.[k];
       const v1 = SIM.byVal(s2, vl2, x, 5);
-      if (v1 && v1.c.mot === g && (v1.id === 'gava' || (v1.id === 'besked' && SIM.beskedTon(v1.c).ton === 'besked'))) vanlig++;
+      if (v1 && v1.c.mot === g && (v1.id === 'gava' || (v1.id === 'besked' && SIM.beskedVal(v1.c).ton === 'besked'))) vanlig++;
       if (v1?.id !== 'besked' || v1.c.mot !== g) continue;
       SIM.BYHANDLINGAR.besked.gor(v1.c);
       vl2.rel![k] = -90; // (en räd eller ett gräl till)

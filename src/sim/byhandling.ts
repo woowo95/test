@@ -34,7 +34,9 @@ import { koNu, PERIODRADER, varldSlump, varldRakna } from './varldslag';
 import { SAKER, isFood, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { Varlden } from './varlden';
-import { DAY, SEC, Stat, State } from './typer';
+import { DAY, Person, SEC, Stat, State } from './typer';
+import { ledarenNu } from './liv';
+import { overstePrast } from './kyrka';
 import { radHar, gruppAv, radLaggTill, radMarkId, radOverskott, radTaUr, sakGrupp, radGruppPaslag, radTar, radVill, VARUGRUPP_IDS, VarugruppId } from './priser';
 import { RAD, radDoda, rikMal } from './rad';
 import { KOHANDELSER, laggIKo, periodSlut, PERIODER } from './varldslag';
@@ -126,8 +128,8 @@ export const BYHANDLINGAR = {
   // och beskedet verkar efter samtalet med ledaren (liv.ts). Ett vänligt bud bär byns gåva när den har något över
   besked: {
     namn: 'Skicka besked',
-    poang: c => c.r.nr === c.vl.huvud || !kanSkicka(c.vl, c.r, 1) || beskedUte(c.vl, c.r.nr, c.mot.nr) || beskedGivet(c) || restid(c.vl, c.r, c.mot) === undefined ? -1 : beskedTon(c).p,
-    gor: c => skickaBud(c, beskedTon(c).ton),
+    poang: c => c.r.nr === c.vl.huvud || !kanSkicka(c.vl, c.r, 1) || beskedUte(c.vl, c.r.nr, c.mot.nr) || beskedGivet(c) || restid(c.vl, c.r, c.mot) === undefined ? -1 : beskedVal(c).p,
+    gor: c => { const v = beskedVal(c); skickaBud(c, v.ton, v.av); },
   },
   // plundringen (steg 11.6.16): en flock ur byns styrka anfaller en granne den ser ner på (en fejd), eller som den inte är vän med
   // när den själv saknar mat (svälten) eller när grannen är mycket rikare per person (avunden, steg B.66), mer av en aggressiv ledare och en krigisk tro, när bytet väger mer än de döda man väntar sig; anfallet avgörs när flocken kommer fram (radanfall.ts)
@@ -379,6 +381,26 @@ export function beskedTon(c: ByCtx): { ton: BeskedTon; p: number } {
   return ovan > van ? { ton: 'ovanligt', p: ovan } : { ton: 'besked', p: van };
 }
 export type BeskedTon = 'besked' | 'ovanligt';
+// de som kan sända ett besked för en by (steg 11.6.23 och 16.3.306): staten med den som har makten och kyrkan med trons ledare.
+// Var och en räknar beskedet med samma funktion (beskedTon) och sina egna egenskaper, och det högsta blir byns besked. I huvudbyn
+// är båda personer (huvud, huvudBudVal i sandebud.ts). I en by i världen (rad) räknar staten med ledarens egenskaper (c.led), och
+// kyrkan, när byn har en tro, med mittersta egenskaper, eftersom ingen sådan person finns där, och trons vikter (c.krig)
+export const BUDGIVARE = {
+  staten: { namn: 'Staten', huvud: (s: State) => ledarenNu(s), rad: (c: ByCtx) => ({ led: c.led }) },
+  kyrkan: { namn: 'Kyrkan', huvud: (s: State) => overstePrast(s), rad: (c: ByCtx) => c.r.tro ? { led: undefined } : undefined },
+} as const satisfies Record<string, { namn: string; huvud: (s: State) => Person | undefined; rad: (c: ByCtx) => { led?: Record<Stat, number> } | undefined }>;
+export type Budgivare = keyof typeof BUDGIVARE;
+// det högsta beskedet bland givarna i en by i världen: givaren, tonen och poängen
+export function beskedVal(c: ByCtx): { av: Budgivare; ton: BeskedTon; p: number } {
+  let bast: { av: Budgivare; ton: BeskedTon; p: number } | undefined;
+  for (const av of Object.keys(BUDGIVARE) as Budgivare[]) {
+    const g = BUDGIVARE[av].rad(c);
+    if (!g) continue;
+    const b = beskedTon({ ...c, led: g.led });
+    if (!bast || b.p > bast.p) bast = { av, ...b };
+  }
+  return bast!;
+}
 // byn har skickat ett ovänligt besked till grannen och ser fortfarande lika illa på den (steg 12.1.114): beskedet är inte längre ett
 // val mot den grannen, och kriget är det. vl.ovanligt har relationen när beskedet skickades; har relationen stigit över gränsen
 // för beskedet (det hjälpte) gäller det inte längre
@@ -392,7 +414,7 @@ function fientlig(vl: Varlden, a: number, b: number) {
 // ett bud från byn a till b är redan på väg
 const beskedUte = (vl: Varlden, a: number, b: number) => !!vl.farder?.some(f => f.besked && f.fran === a && f.till === b);
 // budet ger sig av: en färd utan last, med byns gåva när beskedet är vänligt och byn har något över
-function skickaBud(c: ByCtx, ton: BeskedTon) {
+function skickaBud(c: ByCtx, ton: BeskedTon, av: Budgivare) {
   const { s, vl, r, mot } = c, dygn = restid(vl, r, mot);
   if (dygn === undefined) return;
   const t0 = c.t, f: RadFard = { id: fardNr(vl), fran: r.nr, till: mot.nr, g: 'mat', n: 0, t0, t1: t0 + dygn * DAY, besked: ton };
@@ -403,7 +425,7 @@ function skickaBud(c: ByCtx, ton: BeskedTon) {
     else { f.g = a.g; f.n = a.n; radTaUr(r, a.g, a.n); f.gava = true; }
   }
   skicka(s, vl, f, 1);
-  count(s, 'radbesked_ut');
+  count(s, 'radbesked_ut'); count(s, `radbesked_${av}_${ton}`);
 }
 // kriget gäller två byar i världen, inte huvudbyn (den väljer själv, senare)
 const krigUte = (c: ByCtx) => c.r.nr === c.vl.huvud || c.mot.nr === c.vl.huvud;
