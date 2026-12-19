@@ -1150,7 +1150,8 @@ SCENARIER.latriner = {
   lang: true,
   text: 'Latrinerna efter antalet (steg 13.8.17): byn vill ha en latrin per åtta invånare, avrundat uppåt, i stället för att väntan i kön räknas. Den som kommer till en upptagen latrin väntar eller går till en annan, och en latrin som inte använts på länge växer igen. En by med 18 invånare har 3 latriner när de projekt som gick före latrinen är byggda (steg 16.1.124), inom 15 dygn (15 år i spelet)',
   kor: () => {
-    const s = testBy(15, b => living(b).length >= 15);
+    // scenariot ställer själv upp byn (steg 16.3.190): en ny by (fröet 6) med elden tänd, och nya vuxna tills den har 18 invånare
+    const s = createState(6, START); klockan(s); tandEld(s);
     while (living(s).length < 18) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 25);
     if (!SIM.latriner(s).length) medBank(s, 'latrin');
     for (const p of living(s)) if (ageOf(p, s.now) >= 18) p.tek = { ...p.tek, latrin: 1, benspade: 1 };

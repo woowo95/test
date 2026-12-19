@@ -1006,14 +1006,22 @@ SCENARIER.avskuren = {
   },
 };
 
-// en by på våren med en översvämning där vattnet stiger minst två rutor (scenarierna oversvamning och flodrest)
-const flodBy = () => hittaBy(800, HOUR, 1, b => {
-  const m = SIM.motgangNu(b);
-  if (m?.id !== 'oversvamning') return false;
-  let topp = 0;
-  for (let t = m.start; t < m.slut; t += HOUR) topp = Math.max(topp, SIM.flodNiva(b, t));
-  return topp >= 2;
-});
+// en by på våren med en översvämning där vattnet stiger minst två rutor (scenarierna oversvamning och flodrest). Scenariot ställer
+// själv upp läget (steg 16.3.190): en by (fröet 6), tjugo dygn gammal, och en kalender där vårtiden började för högst elva timmar
+// sedan, timmen vald så att den våren har en översvämning som når två rutor och vattnet inte börjat stiga än. Översvämningen är
+// spelets egen (motgangNu och flodNiva ur byns frö och tidsålderns början); inget söks bland andra byar
+const flodBy = () => {
+  const b = SIM.createState(6, START); b.founded -= 20 * DAY;
+  for (let h = 1; h <= 11; h++) {
+    b.kal = SIM.nyKalender(b.now - h * HOUR, 1);
+    const m = SIM.motgangNu(b);
+    if (m?.id !== 'oversvamning' || SIM.flodNiva(b)) continue;
+    let topp = 0;
+    for (let t = m.start; t < m.slut; t += HOUR) topp = Math.max(topp, SIM.flodNiva(b, t));
+    if (topp >= 2) return b;
+  }
+  return undefined;
+};
 SCENARIER.oversvamning = {
   lang: true,
   text: 'Steg 3.8.3: översvämningen kommer ibland på våren och hösten. Efter ett långt regn stiger sjön en ruta i taget en till tre rutor upp på land, står kvar ett par dygn och sjunker. Maten under vatten förstörs, lätta saker (grenar) flyter bort ute, tunga saker (sten) ligger kvar och slits fortare, fält under vatten dör och ingen står i vattnet. Efteråt är stranden som förut',

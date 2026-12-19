@@ -11,7 +11,7 @@ import { iSangen } from '../../ui/stalle';
 import { skapad } from '../../ui/utseende';
 import { KARNA } from '../../portrattkarna';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, familjen, iRing, medLagar, setItems, setFood, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
+import { testBy, familjen, iRing, medLagar, setItems, setFood, setMat, kor, klockan, tandEld, byggare, byggKlart, flyttaKlart, nyInvanare, medBank, medHus, rovarGang, korTills, STOCKHOLM, SCENARIER, utanWebblasare, utanStartKlader } from './hjalp';
 
 SCENARIER.byggnader = {
   text: 'Varje sorts byggnad är en rad i ett register med behov och vikt. Byn bygger för det mest akuta behovet, faror först: den som saknar tak över huvudet får en sovsal',
@@ -98,6 +98,9 @@ SCENARIER.hyllorforst = {
     for (const k of ['ved', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.setAmount(s, k, 0);
     SIM.setAmount(s, 'grenar', 0); SIM.setAmount(s, 'virke', 60); SIM.setAmount(s, 'plankor', 4); SIM.setAmount(s, 'rep', 4);
     SIM.setAmount(s, 'grenar', SIM.rutaOf('grenar') * (z.w * z.h + 12));
+    // byn har mat och elden brinner (steg 16.3.190): utan mat svälter den lilla byn, blir arg och slåss, och då byggs inget. Scenariot
+    // ställer upp en by där hyllan är det som prövas
+    setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
     const brist = () => BYGGNADER.forrad.akut!(s).plats;
     const plan = (mat: boolean, tek: boolean) => {
       const v = SIM.cloneState(s);

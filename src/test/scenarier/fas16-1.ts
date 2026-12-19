@@ -1,7 +1,7 @@
 // Scenarier för fas 16.1: natten i byn och rättningarna efter Björns by (steg 16.1.1–16.1.149).
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, tandEld, testBy, vidStack } from './hjalp';
+import { SCENARIER, byggare, byggKlart, egenMaterialDel, egenVedDel, utanWebblasare, klockan, kor, korTills, iRing, medBank, medHus, naraGranne, nyInvanare, rovarGang, setFood, setMat, tandEld, testBy, vidStack } from './hjalp';
 import { medTro } from './kultur';
 import { foretagBy } from './fas14';
 import { husPa } from './byggnader';
@@ -2153,6 +2153,9 @@ SCENARIER.hyllautanplanka = {
     for (const k of ['ved', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin']) SIM.setAmount(s, k, 0);
     SIM.setAmount(s, 'virke', 20); SIM.setAmount(s, 'plankor', 0); SIM.setAmount(s, 'rep', 4);
     SIM.setAmount(s, 'grenar', SIM.rutaOf('grenar') * (z.w * z.h + 12));
+    // byn har mat och elden brinner (steg 16.3.190): utan mat svälter den lilla byn, blir arg och slåss, och då byggs inget. Scenariot
+    // ställer upp en by där hyllan är det som prövas
+    setMat(s, { torkat: 60, bar: 40 }); tandEld(s);
     for (const p of s.people) p.tek = { ...p.tek, hylla: 1, klyvplats: 1 };
     // en klyvplats ute, där plankorna klyvs
     const { w, h: hh } = SIM.storlekAv({ k: 'klyvplats' } as SIM.Station);

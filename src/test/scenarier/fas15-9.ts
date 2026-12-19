@@ -112,6 +112,9 @@ SCENARIER.hyllval = {
     const k = vux.find(q => SIM.erbjudandet(s, q, 'affar')), e = k && SIM.erbjudandet(s, k, 'affar');
     let hFore = 0, hEfter = 0, rFore = 0, rEfter = 0, kopt = false;
     if (k && e) {
+      // kunden och säljaren känner varandra lite (relationen 0, som två som inte är släkt och inte pratat): i den sparade byn kan
+      // relationen redan vara så hög den kan bli, och då syns det inte att den växer (steg 16.3.190)
+      SIM.getRel(s, k, p).op = 0;
       hFore = p.skill.handel; rFore = SIM.getRel(s, k, p).op;
       kopt = SIM.kopVid(s, f, k, { p: k.id, v: 'affar', k: e.k, n: e.n, t: s.now }, p);
       hEfter = p.skill.handel; rEfter = SIM.getRel(s, k, p).op;
