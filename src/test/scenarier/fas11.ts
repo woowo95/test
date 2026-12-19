@@ -5676,8 +5676,8 @@ SCENARIER.aterbygge = {
     SIM.vackTest(s, r.nr);
     const d = bild(SIM.vackTest(s, r.nr)!);
     const lika = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
-    // en lagerplats ligger kvar där den låg; den kan ha gjorts större när förråden inte fick plats, som när byn lever (steg 15.2.12)
-    const kvar = (z: string, l: string[]) => { const [x, y, w, h] = z.split(',').map(Number); return l.some(q => { const [qx, qy, qw, qh] = q.split(',').map(Number); return qx === x && qy === y && qw >= w && qh >= h; }); };
+    // en lagerplats ligger kvar där den låg; den kan ha gjorts större åt vilket håll som helst när förråden inte fick plats, som när byn lever (steg 15.2.12)
+    const kvar = (z: string, l: string[]) => { const [x, y, w, h] = z.split(',').map(Number); return l.some(q => { const [qx, qy, qw, qh] = q.split(',').map(Number); return qx <= x && qy <= y && qx + qw >= x + w && qy + qh >= y + h; }); };
     return [
       ['platsen är densamma', a.eld.x === c.eld.x && a.eld.y === c.eld.y],
       [`invånarna är radens antal (${c.folk} mot ${Math.round(r.tal.folk)})`, Math.abs(c.folk - Math.round(r.tal.folk)) <= 1],
