@@ -186,9 +186,11 @@ const NARING: Record<RattHuvud, SakDef['naring']> = {
   svamp: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.9, fett: 0.2 },
   bar: { energi: 1.1, vitamin: 1.6, mineral: 0.4, protein: 0.2, fett: 0.1 },
 };
+// en portion av en lagad rätt väger ett halvt kilo (steg 16.3.295)
+const RATT_VIKT = 0.5;
 export function rattSaker(): Record<string, SakDef> {
   const ut: Record<string, SakDef> = {};
-  const rad = (h: RattHuvud, k: Kategori, n: Maltidsniva, haller: number) => { const ett = k === 'grop' ? (RATT_HUVUD[h] as { gropEtt?: true }).gropEtt : (KATEGORIER[k] as { ett?: true }).ett; ut[rattId(h, k, n, haller)] = { namn: rattNamn(h, k), niva: n, kat: k, ...(ett ? { ett } : {}), stack: 25, ruta: 75, mapp: 'Mat', mat: rattMat(haller), naring: NARING[h], haller }; };
+  const rad = (h: RattHuvud, k: Kategori, n: Maltidsniva, haller: number) => { const ett = k === 'grop' ? (RATT_HUVUD[h] as { gropEtt?: true }).gropEtt : (KATEGORIER[k] as { ett?: true }).ett; ut[rattId(h, k, n, haller)] = { namn: rattNamn(h, k), niva: n, kat: k, ...(ett ? { ett } : {}), vikt: RATT_VIKT, stack: 25, ruta: 75, mapp: 'Mat', mat: rattMat(haller), naring: NARING[h], haller }; };
   for (const haller of HALLER_STEG) for (const n of ['lagad', 'fin'] as Maltidsniva[]) {
     for (const h of ['kott', 'fisk'] as RattHuvud[]) rad(h, 'stek', n, haller); // steken (steg 9.6.21)
     for (const h of RATT_HUVUD_LIST) for (const k of RATT_HUVUD[h].kat) rad(h, k, n, haller);

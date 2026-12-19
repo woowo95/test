@@ -10,15 +10,15 @@ import { TORV } from './myr';
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // `REDSKAP_SLAG` är alla redskapsslag i registrets ordning; `stackOf`/`rutaOf` ger stackens och rutans storlek
-// (`STACK_STD` = 25 för ett slag som saknar egen). Vikten (steg 2.3.1): `vikt` per styck (saknas den väger en full stack
-// `VIKT_STACK` = 100), `hander` (låst antal händer) och `rymmer` (korgen); `viktOf` = vikten (steg 6.1.8)
+// (`STACK_STD` = 25 för ett slag som saknar egen). Vikten (steg 2.3.1, i kilo sedan steg 16.3.295): `vikt` per styck på
+// varje rad, `hander` (låst antal händer) och `rymmer` (korgen); `viktOf` = vikten (steg 6.1.8)
 export interface SakDef {
   namn: string;
   ord?: readonly ['en' | 'ett', string, string]; // artikel, ental och flertal när namnet inte går att räkna (barnkläder: en barndräkt, steg 16.1.18)
   par?: true; // ett par (skor, byxor, stövlar): "ett par skor av harskinn" (steg 13.2.2)
   ett?: true; // ett ett-ord (ett rep, ett bär); annars ett en-ord. För kontrollen av texterna (steg 4.5.1.2)
   stack?: number; // en full börda: vad en normalstark vuxen bär. Saknas = ingen egen stack
-  vikt?: number; // hur mycket en styck tar av en hand (steg 6.1.8; en vanlig hand orkar 10, utrustning.ts). Saknas = VIKT_STACK delat med stacken
+  vikt: number; // vad en styck väger, i kilo efter vad saken är på riktigt (steg 16.3.295; en vanlig hand orkar 10 kg, handOrkar i lager.ts). Stacken räknas inte om till vikt
   lyft?: true; // bärs med båda händerna, en i taget, av den som orkar den, aldrig i korgen eller ryggsäcken (virket, steg 10.2.89)
   fordon?: true; // ett fordon i registret FORDON (fordon.ts): följer med i bördan och drar det tunga (kälken, steg 10.10.2)
   hander?: 1 | 2; // låst till så många händer (som pilbågen); annars räknas det fram ur vikten och styrkan (utrustning.ts)
@@ -75,29 +75,29 @@ interface Skaffa { ger?: number; act?: string; tid?: number; av?: Record<string,
 // i vilken ordning mapparna visas (FOLDERS) och vilket av två
 // matslag med samma `mat` som äts först (FOOD). Var en ny stack hamnar i förrådet avgörs inte av ordningen (zoneSpot i lager.ts)
 const DEF = {
-  bar: { namn: 'Bär', ett: true, skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 4, naring: { energi: 0.8, vitamin: 2, mineral: 0.3, protein: 0.1, fett: 0.1 }, haller: 3 },
-  rotter: { namn: 'Rötter', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5, naring: { energi: 1.4, mineral: 0.6, vitamin: 0.8, protein: 0.3, fett: 0.1 }, haller: 6 },
-  kott: { namn: 'Harkött', ett: true, skaffa: RECEPT.kott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 }, // slaktat vilt (en kanin, 2 fällt vilt i hela saker sedan steg 2.10.7, ger 3 kött, två ben och ett skinn; värdet är golvet för nivån, varde.ts); köttet håller ett par dygn, fisken ett (steg 2.2.9). Köttet är eget för varje art (steg 3.7.14): nyckeln kott är kaninens, så att sparade byar behåller det
-  fisk: { namn: 'Fiskkött', ett: true, skaffa: RECEPT.fisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, ra: true, haller: 1 },
-  svamp: { namn: 'Svamp', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 2 },
-  ved: { namn: 'Ved', skaffa: { act: 'hugga', tek: 'yxa' }, stack: 20, mapp: 'Bränsle', slits: 0.0004, blir: { k: 'grenar', per: 2 }, bransle: 1 },
-  grenar: { namn: 'Grenar', skaffa: { act: 'ved' }, stack: 50, mapp: 'Bränsle', slits: 0.0006, bransle: GREN },
-  torrgras: { namn: 'Hö', ett: true, skaffa: { tid: 0.4, act: 'samla' }, stack: 50, mapp: 'Bränsle', slits: 0.006 }, // hö ruttnar på ett par dygn när det ligger utanför lagret (steg 2.2.9)
+  bar: { vikt: 0.3, namn: 'Bär', ett: true, skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 4, naring: { energi: 0.8, vitamin: 2, mineral: 0.3, protein: 0.1, fett: 0.1 }, haller: 3 },
+  rotter: { vikt: 0.5, namn: 'Rötter', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5, naring: { energi: 1.4, mineral: 0.6, vitamin: 0.8, protein: 0.3, fett: 0.1 }, haller: 6 },
+  kott: { vikt: 0.5, namn: 'Harkött', ett: true, skaffa: RECEPT.kott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 }, // slaktat vilt (en kanin, 2 fällt vilt i hela saker sedan steg 2.10.7, ger 3 kött, två ben och ett skinn; värdet är golvet för nivån, varde.ts); köttet håller ett par dygn, fisken ett (steg 2.2.9). Köttet är eget för varje art (steg 3.7.14): nyckeln kott är kaninens, så att sparade byar behåller det
+  fisk: { vikt: 0.5, namn: 'Fiskkött', ett: true, skaffa: RECEPT.fisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, ra: true, haller: 1 },
+  svamp: { vikt: 0.3, namn: 'Svamp', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 2 },
+  ved: { vikt: 1, namn: 'Ved', skaffa: { act: 'hugga', tek: 'yxa' }, stack: 20, mapp: 'Bränsle', slits: 0.0004, blir: { k: 'grenar', per: 2 }, bransle: 1 },
+  grenar: { vikt: 0.3, namn: 'Grenar', skaffa: { act: 'ved' }, stack: 50, mapp: 'Bränsle', slits: 0.0006, bransle: GREN },
+  torrgras: { vikt: 0.3, namn: 'Hö', ett: true, skaffa: { tid: 0.4, act: 'samla' }, stack: 50, mapp: 'Bränsle', slits: 0.006 }, // hö ruttnar på ett par dygn när det ligger utanför lagret (steg 2.2.9)
   kol: { namn: 'Kol', ett: true, skaffa: { tid: 0.3 }, stack: 25, vikt: 1, mapp: 'Bränsle' }, // vikten 1 (steg 12.2.1): kolet ur kolmilan och ur en slocknad eld
-  flinta: { namn: 'Flinta', skaffa: { tid: 8, sallsynt: true, act: 'samla' }, stack: 20, mapp: 'Sten', brinnerInte: true, trasig: { stat: 'flintorSpruckna', text: 'Flintan som {namn} slog med sprack.' } }, // spricker när den slår eller slås mot vid tändningen (IGNITERS.slar, eld.ts)
-  yxa: { namn: 'Flintyxa', hanger: 'balte', skaffa: RECEPT.yxa, vikt: 6, stack: 1, mapp: 'Redskap', slits: 0.0004, redskap: true, trasig: { stat: 'yxorTrasiga', text: '{namn}s yxa gick sönder.' },
+  flinta: { vikt: 1, namn: 'Flinta', skaffa: { tid: 8, sallsynt: true, act: 'samla' }, stack: 20, mapp: 'Sten', brinnerInte: true, trasig: { stat: 'flintorSpruckna', text: 'Flintan som {namn} slog med sprack.' } }, // spricker när den slår eller slås mot vid tändningen (IGNITERS.slar, eld.ts)
+  yxa: { namn: 'Flintyxa', hanger: 'balte', skaffa: RECEPT.yxa, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0004, redskap: true, trasig: { stat: 'yxorTrasiga', text: '{namn}s yxa gick sönder.' },
     gors: { text: 'Gör en flintyxa.', stat: 'yxa1', forsta: '{namn} gjorde byns första yxa av en pinne och en flintsten. Nu kan byn fälla träd.', fame: 'Gjorde byns första yxa', igen: '{namn} gjorde en flintyxa.' } },
-  fiskespjut: { namn: 'Träspjut', hanger: 'axel', ett: true, skaffa: RECEPT.fiskespjut, vikt: 5, stack: 1, mapp: 'Redskap', slits: 0.001, redskap: true, grupp: 'spjut', trasig: { stat: 'spjutTrasiga', text: '{namn}s träspjut gick sönder. Träspjuten håller inte länge.' },
+  fiskespjut: { namn: 'Träspjut', hanger: 'axel', ett: true, skaffa: RECEPT.fiskespjut, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.001, redskap: true, grupp: 'spjut', trasig: { stat: 'spjutTrasiga', text: '{namn}s träspjut gick sönder. Träspjuten håller inte länge.' },
     gors: { text: 'Täljer ett träspjut med {verktyg}.', stat: 'spjutGjorda', forsta: '{namn} täljde byns första träspjut med {verktyg}. Nu går fisket lättare.' } },
-  korg: { namn: 'Korg', skaffa: RECEPT.korg, vikt: 2, rymmer: 15, stack: 1, mapp: 'Redskap', slits: 0.001, redskap: true, trasig: { stat: 'korgarTrasiga', text: '{namn}s korg gick sönder.' },
+  korg: { namn: 'Korg', skaffa: RECEPT.korg, vikt: 0.5, rymmer: 15, stack: 1, mapp: 'Redskap', slits: 0.001, redskap: true, trasig: { stat: 'korgarTrasiga', text: '{namn}s korg gick sönder.' },
     gors: { text: 'Flätar en korg av hö.', stat: 'korgarGjorda', forsta: '{namn} flätade byns första korg av hö.' } },
   // giftig svamp som av misstag hamnat i förrådet bland den ätliga (fynd.ts). Den ligger i svampstacken och syns inte
-  giftsvamp: { namn: 'Giftig svamp', haller: 2, dold: true, i: 'svamp' },
-  sten: { namn: 'Sten', skaffa: { tid: 0.8 }, stack: 10, mapp: 'Sten', brinnerInte: true },
+  giftsvamp: { vikt: 0.3, namn: 'Giftig svamp', haller: 2, dold: true, i: 'svamp' },
+  sten: { vikt: 2, namn: 'Sten', skaffa: { tid: 0.8 }, stack: 10, mapp: 'Sten', brinnerInte: true },
   byggsten: { namn: 'Byggsten', skaffa: { act: 'bryta', tek: 'byggsten' }, vikt: 40, lyft: true, stack: 4, mapp: 'Sten', brinnerInte: true }, // steg 10.10.5: bryts vid berget och körs hem på kälken eller släden (byggsten.ts)
   // proteserna (steg 9.5.11, protes.ts): den som förlorat en del får en när byn har en ledig, och har den på sig
-  krycka: { namn: 'Krycka', skaffa: RECEPT.krycka, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'proteserTrasiga', text: '{namn}s krycka gick sönder.' }, gors: { text: 'Täljer en krycka.', stat: 'kryckorGjorda', forsta: '{namn} täljde byns första krycka. Med den kan den som förlorat ett ben gå igen.' } },
-  traben: { namn: 'Träben', ett: true, skaffa: RECEPT.traben, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'proteserTrasiga', text: '{namn}s träben gick sönder.' }, gors: { text: 'Täljer ett träben och binder fast remmar av rep.', stat: 'trabenGjorda', forsta: '{namn} täljde byns första träben.' } },
+  krycka: { namn: 'Krycka', skaffa: RECEPT.krycka, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'proteserTrasiga', text: '{namn}s krycka gick sönder.' }, gors: { text: 'Täljer en krycka.', stat: 'kryckorGjorda', forsta: '{namn} täljde byns första krycka. Med den kan den som förlorat ett ben gå igen.' } },
+  traben: { namn: 'Träben', ett: true, skaffa: RECEPT.traben, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'proteserTrasiga', text: '{namn}s träben gick sönder.' }, gors: { text: 'Täljer ett träben och binder fast remmar av rep.', stat: 'trabenGjorda', forsta: '{namn} täljde byns första träben.' } },
   kalke: { fordon: true, namn: 'Kälke', skaffa: RECEPT.kalke, vikt: 8, hander: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'kalkarTrasiga', text: '{namn}s kälke gick sönder.' },
     gors: { text: 'Gör en kälke av virke och rep.', stat: 'kalkarGjorda', forsta: '{namn} gjorde byns första kälke. Nu går det tunga att dra hem.' } }, // steg 10.10.2: dras med båda händerna (FORDON, fordon.ts)
   slade: { fordon: true, namn: 'Släde', skaffa: RECEPT.slade, vikt: 20, hander: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'sladarTrasiga', text: '{namn}s släde gick sönder.' },
@@ -122,61 +122,61 @@ const DEF = {
     gors: { text: 'Bygger upp en mellanstor lerkruka av lera med sand i.', stat: 'krukorGjorda', forsta: '{namn} byggde upp byns första lerkruka av lera. Den ska torka och brännas i elden.' } },
   lerkruka_stor: { namn: 'Stor lerkruka', skaffa: RECEPT.lerkruka_stor, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, kar: { rymmer: 10, den: 'krukan', en: 'en lerkruka' }, grupp: 'lerkruka', trasig: { stat: 'krukorTrasiga', text: '{namn}s lerkruka sprack.' },
     gors: { text: 'Bygger upp en stor lerkruka av lera med sand i.', stat: 'krukorGjorda', forsta: '{namn} byggde upp byns första lerkruka av lera. Den ska torka och brännas i elden.' } },
-  lera: { namn: 'Lera', skaffa: { tid: 0.8 }, stack: 10, mapp: 'Sten', brinnerInte: true }, // steg 9.4.10: grävs vid stranden (fynd.ts), till lerkrukorna
-  rep: { namn: 'Rep', ett: true, skaffa: RECEPT.rep, stack: 40, mapp: 'Material', slits: 0.0003 },
-  talg: { namn: 'Talg', ett: true, skaffa: RECEPT.talg, stack: 30, mapp: 'Material' }, // djurfett från slakten, i hela stycken (steg 6.3.5): blir facklor och ljus
-  ben: { namn: 'Ben', ett: true, skaffa: RECEPT.ben, stack: 40, mapp: 'Material', brinnerInte: true },
-  flintspjut: { namn: 'Flintspjut', hanger: 'axel', ett: true, skaffa: RECEPT.flintspjut, vikt: 5, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, grupp: 'spjut', trasig: { stat: 'spjutTrasiga', text: '{namn}s flintspjut gick sönder.' },
+  lera: { vikt: 2, namn: 'Lera', skaffa: { tid: 0.8 }, stack: 10, mapp: 'Sten', brinnerInte: true }, // steg 9.4.10: grävs vid stranden (fynd.ts), till lerkrukorna
+  rep: { vikt: 0.5, namn: 'Rep', ett: true, skaffa: RECEPT.rep, stack: 40, mapp: 'Material', slits: 0.0003 },
+  talg: { vikt: 0.5, namn: 'Talg', ett: true, skaffa: RECEPT.talg, stack: 30, mapp: 'Material' }, // djurfett från slakten, i hela stycken (steg 6.3.5): blir facklor och ljus
+  ben: { vikt: 0.5, namn: 'Ben', ett: true, skaffa: RECEPT.ben, stack: 40, mapp: 'Material', brinnerInte: true },
+  flintspjut: { namn: 'Flintspjut', hanger: 'axel', ett: true, skaffa: RECEPT.flintspjut, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, grupp: 'spjut', trasig: { stat: 'spjutTrasiga', text: '{namn}s flintspjut gick sönder.' },
     gors: { text: 'Gör ett flintspjut med flinta och rep.', stat: 'flintspjutGjorda', forsta: '{namn} gjorde byns första flintspjut: en flintspets surrad med rep vid en pinne. Det håller mycket längre än ett träspjut.' } },
-  nat: { namn: 'Nät', ett: true, skaffa: RECEPT.nat, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'natTrasiga', text: '{namn}s nät gick sönder.' },
+  nat: { namn: 'Nät', ett: true, skaffa: RECEPT.nat, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'natTrasiga', text: '{namn}s nät gick sönder.' },
     gors: { text: 'Knyter ett nät av lintråd.', stat: 'natGjorda', forsta: '{namn} knöt byns första fiskenät av lintråd.' } }, // steg 9.6.16
-  metspo: { namn: 'Metspö', hanger: 'axel', ett: true, skaffa: RECEPT.metspo, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0005, redskap: true, trasig: { stat: 'metspoTrasiga' },
+  metspo: { namn: 'Metspö', hanger: 'axel', ett: true, skaffa: RECEPT.metspo, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0005, redskap: true, trasig: { stat: 'metspoTrasiga' },
     gors: { text: 'Gör ett metspö med en krok av ben.', stat: 'metspoGjorda', forsta: '{namn} gjorde byns första metspö, med en krok av ben.' } },
   // ett fällt djur, helt som det är (vilket djur det än är). En kanin fyller famnen, så stacken är en kanin
-  vilt: { namn: 'Fällt vilt', ett: true, skaffa: { act: 'jakt' }, stack: 5, vikt: 8, ruta: 20, mapp: 'Mat', mat: 1.5, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
-  kniv: { namn: 'Flintkniv', hanger: 'balte', skaffa: RECEPT.kniv, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'knivarTrasiga', text: '{namn}s flintkniv gick sönder.' },
+  vilt: { namn: 'Fällt vilt', ett: true, skaffa: { act: 'jakt' }, stack: 5, vikt: 4, ruta: 20, mapp: 'Mat', mat: 1.5, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
+  kniv: { namn: 'Flintkniv', hanger: 'balte', skaffa: RECEPT.kniv, vikt: 0.2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'knivarTrasiga', text: '{namn}s flintkniv gick sönder.' },
     gors: { text: 'Gör en flintkniv.', stat: 'knivarGjorda', forsta: '{namn} gjorde byns första flintkniv. Nu kan viltet slaktas.' } },
-  skinn: { namn: 'Harskinn', ett: true, skaffa: RECEPT.skinn, stack: 30, mapp: 'Material', slits: 0.0006 }, // lätt men skrymmande (steg 4.5.5.1); nyckeln skinn är kaninens (steg 3.7.14)
+  skinn: { vikt: 0.3, namn: 'Harskinn', ett: true, skaffa: RECEPT.skinn, stack: 30, mapp: 'Material', slits: 0.0006 }, // lätt men skrymmande (steg 4.5.5.1); nyckeln skinn är kaninens (steg 3.7.14)
   // vargen (steg 3.7.14, vargen själv i 3.7.1): den fällda vargen bärs hem hel och slaktas med kniv till vargkött, ben och ett
   // vargskinn. Den äts inte som den är. Vargskinnet är tjockare än kaninens och blir kläder av vargskinn (klader.ts), som värmer mer
-  varg: { vikt: 15, namn: 'Fälld varg', skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 }, // en varg är en full famn
+  varg: { vikt: 35, namn: 'Fälld varg', skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 }, // en varg är en full famn
   // eget kött per art (steg 10.3.14): kött = true gör saken till ett köttslag (KOTTSLAG), som grillas, torkas, röks och saltas till samma saker
-  radjurkott: { namn: 'Rådjurskött', ett: true, skaffa: RECEPT.radjurkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2.2, fett: 0.7, energi: 0.8, mineral: 0.7, vitamin: 0.3 }, ra: true, haller: 2 },
-  farkott: { namn: 'Fårkött', ett: true, skaffa: RECEPT.farkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 1.8, fett: 1.5, energi: 0.9, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
-  svinkott: { namn: 'Fläsk', ett: true, skaffa: RECEPT.svinkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 1.8, fett: 1.6, energi: 1.1, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 }, // vildsvinet (steg 10.10.4) och grisen (10.10.13)
-  kokott: { namn: 'Nötkött', ett: true, skaffa: RECEPT.kokott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1.2, energi: 0.9, mineral: 0.7, vitamin: 0.3 }, ra: true, haller: 2 }, // steg 10.10.1
-  getkott: { namn: 'Getkött', ett: true, skaffa: RECEPT.getkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 0.9, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
-  fagelkott: { namn: 'Fågelkött', ett: true, skaffa: RECEPT.fagelkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 0.8, energi: 0.7, mineral: 0.5, vitamin: 0.3 }, ra: true, haller: 2 },
-  bjornkott: { namn: 'Björnkött', ett: true, skaffa: RECEPT.bjornkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1.6, energi: 0.9, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
-  farskinn: { namn: 'Fårskinn', ett: true, skaffa: RECEPT.farskinn, stack: 10, mapp: 'Material', slits: 0.0006 }, // fårets och getens egna skinn (steg 10.3.14)
-  getskinn: { namn: 'Getskinn', ett: true, skaffa: RECEPT.getskinn, stack: 10, mapp: 'Material', slits: 0.0006 },
-  svinskinn: { namn: 'Svinskinn', ett: true, skaffa: RECEPT.svinskinn, stack: 10, mapp: 'Material', slits: 0.0005 }, // vildsvinets borstiga skinn (steg 10.10.4)
-  kohud: { namn: 'Kohud', skaffa: RECEPT.kohud, stack: 10, mapp: 'Material', slits: 0.0005 }, // kons tjocka hud (steg 10.10.1)
-  vitskinn: { namn: 'Vitt harskinn', ett: true, skaffa: RECEPT.vitskinn, stack: 30, mapp: 'Material', slits: 0.0006 }, // harens vinterpäls (steg 10.7.22): en hare som slaktas under istiden
-  vargkott: { namn: 'Vargkött', ett: true, skaffa: RECEPT.vargkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1.2, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
-  vargskinn: { namn: 'Vargskinn', ett: true, skaffa: RECEPT.vargskinn, stack: 5, mapp: 'Material', slits: 0.0006 },
-  slaktfar: { vikt: 12, namn: 'Slaktat får', ett: true, stack: 1, mapp: 'Material', haller: 3 }, slaktget: { vikt: 12, namn: 'Slaktad get', stack: 1, mapp: 'Material', haller: 3 }, slaktko: { vikt: 40, namn: 'Slaktad ko', stack: 1, mapp: 'Material', haller: 3 }, // steg 9.8.7: ett tamdjur som avlivats, slaktas vid slaktbänken som viltet
-  djurhorn: { namn: 'Djurhorn', ett: true, skaffa: RECEPT.djurhorn, stack: 20, vikt: 0.2, mapp: 'Material' }, fiskrens: { namn: 'Fiskrens', stack: 25, ruta: 50, mapp: 'Material', haller: 2 }, // steg 9.8.7: hornen från fåren och getterna, och fiskrensen som blir agn
-  radjur: { vikt: 15, namn: 'Fällt rådjur', ett: true, skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 }, // steg 6.6.2: en full famn, som vargen
-  fagel: { namn: 'Fälld fågel', skaffa: { act: 'jakt' }, stack: 5, vikt: 8, ruta: 20, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 0.8, energi: 0.7, mineral: 0.5, vitamin: 0.3 }, ra: true, haller: 2 }, // steg 6.6.3: orre, ripa eller skogsduva, samma sak
-  fjadrar: { namn: 'Fjädrar', skaffa: RECEPT.fjadrar, stack: 50, mapp: 'Material' }, // steg 6.6.3: från fåglarna, till pilar och prydnader senare
-  agg: { namn: 'Ägg', ett: true, skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.2, fett: 0.8, energi: 0.5, mineral: 0.3, vitamin: 0.4 }, haller: 3 }, // steg 6.6.3: hittas ibland på våren när man samlar. Inte ra: bara rått kött och rå fisk ger matförgiftning (steg 15.1.227)
-  radjursskinn: { namn: 'Rådjursskinn', ett: true, skaffa: RECEPT.radjursskinn, stack: 5, mapp: 'Material', slits: 0.0006 },
+  radjurkott: { vikt: 0.5, namn: 'Rådjurskött', ett: true, skaffa: RECEPT.radjurkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2.2, fett: 0.7, energi: 0.8, mineral: 0.7, vitamin: 0.3 }, ra: true, haller: 2 },
+  farkott: { vikt: 0.5, namn: 'Fårkött', ett: true, skaffa: RECEPT.farkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 1.8, fett: 1.5, energi: 0.9, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
+  svinkott: { vikt: 0.5, namn: 'Fläsk', ett: true, skaffa: RECEPT.svinkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 1.8, fett: 1.6, energi: 1.1, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 }, // vildsvinet (steg 10.10.4) och grisen (10.10.13)
+  kokott: { vikt: 0.5, namn: 'Nötkött', ett: true, skaffa: RECEPT.kokott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1.2, energi: 0.9, mineral: 0.7, vitamin: 0.3 }, ra: true, haller: 2 }, // steg 10.10.1
+  getkott: { vikt: 0.5, namn: 'Getkött', ett: true, skaffa: RECEPT.getkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 0.9, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
+  fagelkott: { vikt: 0.5, namn: 'Fågelkött', ett: true, skaffa: RECEPT.fagelkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 0.8, energi: 0.7, mineral: 0.5, vitamin: 0.3 }, ra: true, haller: 2 },
+  bjornkott: { vikt: 0.5, namn: 'Björnkött', ett: true, skaffa: RECEPT.bjornkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1.6, energi: 0.9, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
+  farskinn: { vikt: 2, namn: 'Fårskinn', ett: true, skaffa: RECEPT.farskinn, stack: 10, mapp: 'Material', slits: 0.0006 }, // fårets och getens egna skinn (steg 10.3.14)
+  getskinn: { vikt: 1.5, namn: 'Getskinn', ett: true, skaffa: RECEPT.getskinn, stack: 10, mapp: 'Material', slits: 0.0006 },
+  svinskinn: { vikt: 2, namn: 'Svinskinn', ett: true, skaffa: RECEPT.svinskinn, stack: 10, mapp: 'Material', slits: 0.0005 }, // vildsvinets borstiga skinn (steg 10.10.4)
+  kohud: { vikt: 5, namn: 'Kohud', skaffa: RECEPT.kohud, stack: 10, mapp: 'Material', slits: 0.0005 }, // kons tjocka hud (steg 10.10.1)
+  vitskinn: { vikt: 0.3, namn: 'Vitt harskinn', ett: true, skaffa: RECEPT.vitskinn, stack: 30, mapp: 'Material', slits: 0.0006 }, // harens vinterpäls (steg 10.7.22): en hare som slaktas under istiden
+  vargkott: { vikt: 0.5, namn: 'Vargkött', ett: true, skaffa: RECEPT.vargkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 2, naring: { protein: 2, fett: 1.2, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, ra: true, haller: 2 },
+  vargskinn: { vikt: 1.5, namn: 'Vargskinn', ett: true, skaffa: RECEPT.vargskinn, stack: 5, mapp: 'Material', slits: 0.0006 },
+  slaktfar: { vikt: 20, namn: 'Slaktat får', ett: true, stack: 1, mapp: 'Material', haller: 3 }, slaktget: { vikt: 15, namn: 'Slaktad get', stack: 1, mapp: 'Material', haller: 3 }, slaktko: { vikt: 200, namn: 'Slaktad ko', stack: 1, mapp: 'Material', haller: 3 }, // steg 9.8.7: ett tamdjur som avlivats, slaktas vid slaktbänken som viltet
+  djurhorn: { namn: 'Djurhorn', ett: true, skaffa: RECEPT.djurhorn, stack: 20, vikt: 0.2, mapp: 'Material' }, fiskrens: { vikt: 0.3, namn: 'Fiskrens', stack: 25, ruta: 50, mapp: 'Material', haller: 2 }, // steg 9.8.7: hornen från fåren och getterna, och fiskrensen som blir agn
+  radjur: { vikt: 25, namn: 'Fällt rådjur', ett: true, skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 }, // steg 6.6.2: en full famn, som vargen
+  fagel: { namn: 'Fälld fågel', skaffa: { act: 'jakt' }, stack: 5, vikt: 1, ruta: 20, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 0.8, energi: 0.7, mineral: 0.5, vitamin: 0.3 }, ra: true, haller: 2 }, // steg 6.6.3: orre, ripa eller skogsduva, samma sak
+  fjadrar: { vikt: 0.02, namn: 'Fjädrar', skaffa: RECEPT.fjadrar, stack: 50, mapp: 'Material' }, // steg 6.6.3: från fåglarna, till pilar och prydnader senare
+  agg: { vikt: 0.06, namn: 'Ägg', ett: true, skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.2, fett: 0.8, energi: 0.5, mineral: 0.3, vitamin: 0.4 }, haller: 3 }, // steg 6.6.3: hittas ibland på våren när man samlar. Inte ra: bara rått kött och rå fisk ger matförgiftning (steg 15.1.227)
+  radjursskinn: { vikt: 1.5, namn: 'Rådjursskinn', ett: true, skaffa: RECEPT.radjursskinn, stack: 5, mapp: 'Material', slits: 0.0006 },
   // björnen (steg 6.6.6, bjorn.ts): den fällda björnen väger som fyra vargar och styckas alltid där den föll, i sex stycken.
   // Björnskinnet är det tjockaste skinnet och blir den varmaste klädern (klader.ts)
-  bjorn: { vikt: 60, namn: 'Fälld björn', skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 },
-  bjornskinn: { namn: 'Björnskinn', ett: true, skaffa: RECEPT.bjornskinn, stack: 5, mapp: 'Material', slits: 0.0006 },
+  bjorn: { vikt: 250, namn: 'Fälld björn', skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 },
+  bjornskinn: { vikt: 6, namn: 'Björnskinn', ett: true, skaffa: RECEPT.bjornskinn, stack: 5, mapp: 'Material', slits: 0.0006 },
   // en hel fisk som den fångats (DJUR i redskap.ts). Den rensas vid elden till fiskkött (fisk), som är det man äter;
   // bara när inget annat finns äts den som den är
-  gadda: { namn: 'Gädda', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 2.4, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, ra: true, haller: 1 }, // steg 7.4.3: större, ger 2 gäddkött
-  mort: { namn: 'Mört', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, ra: true, haller: 1 }, // fångas i mjärden, och är ett bättre bete än masken (steg 7.4.4)
-  gaddkott: { namn: 'Gäddkött', ett: true, skaffa: RECEPT.gaddkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, ra: true, haller: 1 },
-  mortkott: { namn: 'Mörtkött', ett: true, skaffa: RECEPT.mortkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, ra: true, haller: 1 },
-  grillgadda: { namn: 'Grillad gädda', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, haller: 2 },
-  grillmort: { namn: 'Grillad mört', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, haller: 2 },
-  torrgadda: { namn: 'Torkad gädda', niva: 'enkel', skaffa: RECEPT.torrgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.2 }, haller: 20 },
-  torrmort: { namn: 'Torkad mört', niva: 'enkel', skaffa: RECEPT.torrmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.3 }, haller: 20 },
-  mjarde: { namn: 'Mjärde', skaffa: RECEPT.mjarde, stack: 1, ruta: 1, mapp: 'Redskap' }, // en flätad korg som sätts ut i vattnet (steg 7.4.2)
+  gadda: { vikt: 2, namn: 'Gädda', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 2.4, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, ra: true, haller: 1 }, // steg 7.4.3: större, ger 2 gäddkött
+  mort: { vikt: 0.3, namn: 'Mört', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, ra: true, haller: 1 }, // fångas i mjärden, och är ett bättre bete än masken (steg 7.4.4)
+  gaddkott: { vikt: 0.5, namn: 'Gäddkött', ett: true, skaffa: RECEPT.gaddkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, ra: true, haller: 1 },
+  mortkott: { vikt: 0.2, namn: 'Mörtkött', ett: true, skaffa: RECEPT.mortkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, ra: true, haller: 1 },
+  grillgadda: { vikt: 0.4, namn: 'Grillad gädda', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.3 }, haller: 2 },
+  grillmort: { vikt: 0.2, namn: 'Grillad mört', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.4 }, haller: 2 },
+  torrgadda: { vikt: 0.2, namn: 'Torkad gädda', niva: 'enkel', skaffa: RECEPT.torrgadda, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2.2, fett: 0.3, mineral: 0.7, energi: 0.5, vitamin: 0.2 }, haller: 20 },
+  torrmort: { vikt: 0.1, namn: 'Torkad mört', niva: 'enkel', skaffa: RECEPT.torrmort, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 1.8, fett: 1.2, mineral: 0.9, energi: 0.7, vitamin: 0.3 }, haller: 20 },
+  mjarde: { vikt: 2, namn: 'Mjärde', skaffa: RECEPT.mjarde, stack: 1, ruta: 1, mapp: 'Redskap' }, // en flätad korg som sätts ut i vattnet (steg 7.4.2)
   huggen_sten: { namn: 'Huggen sten', skaffa: RECEPT.huggen_sten, stack: 20, vikt: 4, mapp: 'Material' }, // steg 7.5.1
   plankor: { namn: 'Plankor', skaffa: RECEPT.plankor, stack: 20, vikt: 2, mapp: 'Material' },
   blomma: { namn: 'Blomma', skaffa: { act: 'samla' }, stack: 25, vikt: 0.1, mapp: 'Material' }, // ängsblommor till krukorna (steg 10.7.3): ger inget att skörda, bara pynt
@@ -211,7 +211,7 @@ const DEF = {
   packsadel: { namn: 'Packsadel', skaffa: RECEPT.packsadel, stack: 1, vikt: 6, mapp: 'Redskap' }, // packsadeln (steg 11.11.3): läggs på hästen eller oxen på en resa
   talt: { namn: 'Tält', ett: true, skaffa: RECEPT.talt, stack: 1, vikt: 10, mapp: 'Redskap' }, // tältet (steg 11.11.1): rymmer fyra en natt på resan
   grop: { namn: 'Fångstgrop', skaffa: RECEPT.grop, stack: 1, vikt: 1, mapp: 'Redskap' }, // steg 7.5.11
-  abborre: { namn: 'Abborre', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 1.2, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, ra: true, haller: 1 }, // den hela fisken äts strax efter fiskköttet: innan byn har en slaktbänk rensas den inte (steg 2.2.8)
+  abborre: { vikt: 0.4, namn: 'Abborre', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 1.2, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, ra: true, haller: 1 }, // den hela fisken äts strax efter fiskköttet: innan byn har en slaktbänk rensas den inte (steg 2.2.8)
   // ett redskap som någon har börjat göra men inte gjort klart (paborjat.ts). Det slits och värderas där, inte här
   paborjat: { namn: 'Påbörjat', ett: true, vikt: 2, stack: 1, mapp: 'Redskap', redskap: true },
   // bensylen (steg 2.3.2): ett ben som slipas spetsigt mot en sten. Den ligger på slöjdbänken (stationer.ts), och med den sys kläderna
@@ -222,22 +222,22 @@ const DEF = {
   // (bältet, steg 2.3.3). Den som gjort dem äger dem och har dem på sig
   ...kladSaker(),
   // mossan (steg 2.5.2): hittas när man letar i naturen och ibland när ett träd fälls. Ett förband av mossa på ett sår (halsa.ts)
-  mossa: { namn: 'Mossa', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', slits: 0.0006 },
+  mossa: { vikt: 0.1, namn: 'Mossa', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', slits: 0.0006 },
   // sportens föremål (steg 4.3.1.2, sport.ts): bollen sys av ett skinn fyllt med hö, slagträet täljs av trä och målet är
   // en ring av grenar med rep. De är byns och slits när man spelar
-  boll: { namn: 'Boll', skaffa: RECEPT.boll, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'bollarTrasiga', text: 'Bollen gick sönder i spelet.' },
+  boll: { namn: 'Boll', skaffa: RECEPT.boll, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'bollarTrasiga', text: 'Bollen gick sönder i spelet.' },
     gors: { text: 'Syr ihop ett skinn fyllt med hö till en boll.', stat: 'bollarGjorda', forsta: '{namn} sydde byns första boll. Nu kan man spela bollspel.' } },
-  slagtra: { namn: 'Slagträ', ett: true, skaffa: RECEPT.slagtra, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'slagtraTrasiga', text: 'Slagträet gick av i spelet.' },
+  slagtra: { namn: 'Slagträ', ett: true, skaffa: RECEPT.slagtra, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'slagtraTrasiga', text: 'Slagträet gick av i spelet.' },
     gors: { text: 'Täljer ett slagträ av ett stycke trä med {verktyg}.', stat: 'slagtraGjorda', forsta: '{namn} täljde byns första slagträ. Med det slår man bollen.' } },
   mal: { namn: 'Mål', ett: true, skaffa: RECEPT.mal, vikt: 5, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'malTrasiga', text: 'Målet föll isär.' },
     gors: { text: 'Binder en ring av grenar med rep till ett mål att kasta mot.', stat: 'malGjorda', forsta: '{namn} band byns första mål av grenar. Nu tävlar man i att kasta.' } },
   // instrumenten (steg 4.3.2.2, framtradande.ts): trumman spänns av ett skinn över en ring av trä, benflöjten skärs av ett ben
   // och lyran av trä med strängar av rep. De är byns och ligger vid scenen (stationer.ts); med dem blir det sång och musik
-  trumma: { namn: 'Trumma', skaffa: RECEPT.trumma, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'trummorTrasiga', text: 'Trumman sprack.' },
+  trumma: { namn: 'Trumma', skaffa: RECEPT.trumma, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'trummorTrasiga', text: 'Trumman sprack.' },
     gors: { text: 'Spänner ett skinn över en ring av trä till en trumma.', stat: 'trummorGjorda', forsta: '{namn} spände byns första trumma. Nu kan man sjunga och spela till den vid scenen.' } },
   benflojt: { namn: 'Benflöjt', skaffa: RECEPT.benflojt, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'benflojterTrasiga', text: 'Benflöjten sprack.' },
     gors: { text: 'Skär hål i ett ben till en flöjt med {verktyg}.', stat: 'benflojterGjorda', forsta: '{namn} skar byns första benflöjt. Nu kan man spela vid scenen.' } },
-  lyra: { namn: 'Lyra', skaffa: RECEPT.lyra, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'lyrorTrasiga', text: 'Lyrans ram sprack.' },
+  lyra: { namn: 'Lyra', skaffa: RECEPT.lyra, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'lyrorTrasiga', text: 'Lyrans ram sprack.' },
     gors: { text: 'Täljer en lyra av trä med {verktyg} och spänner strängar av rep.', stat: 'lyrorGjorda', forsta: '{namn} gjorde byns första lyra. Sången till den gör de som lyssnar gladare än något annat.' } },
   // benspaden (steg 2.7.2): tre ben som ett blad, surrade med rep vid en gren, görs vid slöjdbänken. Med den grävs latrinen
   // (stationer.ts) och rötterna fortare (samla i handlingar.ts)
@@ -246,23 +246,23 @@ const DEF = {
   slunga: { namn: 'Slunga', hanger: 'balte', skaffa: RECEPT.slunga, vikt: 0.2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, gors: { text: 'Gör en slunga.', stat: 'slungorGjorda', forsta: '{namn} gjorde byns första slunga.' }, trasig: { stat: 'slungorTrasiga', text: '{namn}s slunga gick sönder.' } },
   horn: { namn: 'Horn', ett: true, hanger: 'balte', skaffa: RECEPT.horn, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, gors: { text: 'Gör ett horn.', stat: 'hornGjorda', forsta: '{namn} gjorde byns första horn.' }, trasig: { stat: 'hornTrasiga', text: '{namn}s horn gick sönder.' } }, // steg 8.7.11
   pilar: { namn: 'Pilar', skaffa: RECEPT.pilar, vikt: 0.1, stack: 20, mapp: 'Redskap' },
-  skara: { namn: 'Skära', hanger: 'balte', skaffa: RECEPT.skara, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'skarorTrasiga', text: '{namn}s skära gick sönder.' },
+  skara: { namn: 'Skära', hanger: 'balte', skaffa: RECEPT.skara, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'skarorTrasiga', text: '{namn}s skära gick sönder.' },
     gors: { text: 'Fäster en vass flintegg på ett krokigt skaft med rep.', stat: 'skarorGjorda', forsta: '{namn} gjorde byns första skära. Med den slås ängen till hö åt djuren.' } }, // steg 9.8.9
-  benspade: { namn: 'Benspade', hanger: 'balte', skaffa: RECEPT.benspade, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'benspadarTrasiga', text: '{namn}s benspade gick sönder.' },
+  benspade: { namn: 'Benspade', hanger: 'balte', skaffa: RECEPT.benspade, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, trasig: { stat: 'benspadarTrasiga', text: '{namn}s benspade gick sönder.' },
     gors: { text: 'Surrar ihop en benspade av ben, rep och en gren.', stat: 'benspadarGjorda', forsta: '{namn} gjorde byns första benspade av tre ben. Med den gräver man fram rötter fortare, och gropar.' } },
   // maten som grillats (steg 2.8.1, RATTER i matlagning.ts): en enkel rätt som håller längre än den råa och äts först
-  grillfisk: { namn: 'Grillad fisk', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, haller: 2 },
-  grillkott: { namn: 'Grillat kött', niva: 'enkel', kat: 'grillat', ett: true, skaffa: RECEPT.grillkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, haller: 3 },
+  grillfisk: { vikt: 0.4, namn: 'Grillad fisk', niva: 'enkel', kat: 'grillat', skaffa: RECEPT.grillfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.5, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.3 }, haller: 2 },
+  grillkott: { vikt: 0.4, namn: 'Grillat kött', niva: 'enkel', kat: 'grillat', ett: true, skaffa: RECEPT.grillkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 0.6, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.3 }, haller: 3 },
   // det torkade köttet och den torkade fisken (steg 2.8.2, TORKAS i matlagning.ts): håller så länge något får hålla i lagret
   // (LAGER.maxDygn) och äts sist
-  torrkott: { namn: 'Torkat kött', niva: 'enkel', ett: true, skaffa: RECEPT.torrkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
-  torrfisk: { namn: 'Torkad fisk', niva: 'enkel', skaffa: RECEPT.torrfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  torrkott: { vikt: 0.2, namn: 'Torkat kött', niva: 'enkel', ett: true, skaffa: RECEPT.torrkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
+  torrfisk: { vikt: 0.2, namn: 'Torkad fisk', niva: 'enkel', skaffa: RECEPT.torrfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
   // den torkade svampen och de torkade äpplena (steg 13.6.1): mättar och ger näring som de färska, håller som det torkade köttet och äts efter det färska
   // surkålen och surfisken (steg 13.6.2): syrade i en stor lerkruka, håller som det torkade; surkålen ger nästan kålens vitaminer
-  surkal: { namn: 'Surkål', niva: 'enkel', skaffa: RECEPT.surkal, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.1, naring: { vitamin: 1.6, mineral: 0.8, energi: 0.6, protein: 0.3, fett: 0.1 }, haller: 20 },
-  surfisk: { namn: 'Surfisk', niva: 'enkel', skaffa: RECEPT.surfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.05, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
-  torrsvamp: { namn: 'Torkad svamp', niva: 'enkel', skaffa: RECEPT.torrsvamp, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.2, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 20 },
-  torrappel: { namn: 'Torkade äpplen', niva: 'enkel', skaffa: RECEPT.torrappel, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.4, naring: { vitamin: 1.6, energi: 0.9, mineral: 0.3 }, haller: 20 },
+  surkal: { vikt: 0.5, namn: 'Surkål', niva: 'enkel', skaffa: RECEPT.surkal, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.1, naring: { vitamin: 1.6, mineral: 0.8, energi: 0.6, protein: 0.3, fett: 0.1 }, haller: 20 },
+  surfisk: { vikt: 0.4, namn: 'Surfisk', niva: 'enkel', skaffa: RECEPT.surfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.05, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  torrsvamp: { vikt: 0.1, namn: 'Torkad svamp', niva: 'enkel', skaffa: RECEPT.torrsvamp, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.2, naring: { protein: 0.6, mineral: 0.8, vitamin: 1, energi: 0.5, fett: 0.1 }, haller: 20 },
+  torrappel: { vikt: 0.1, namn: 'Torkade äpplen', niva: 'enkel', skaffa: RECEPT.torrappel, stack: 25, ruta: 75, mapp: 'Mat', mat: 7.4, naring: { vitamin: 1.6, energi: 0.9, mineral: 0.3 }, haller: 20 },
   // vattensäcken (steg 2.10.1): ett skinn som sys ihop till en säck vid slöjdbänken med bensylen. Med den hämtar man vatten
   // åt den som inte kan gå (torst.ts), och senare till fälten. Den tar en hand
   talgljus: { namn: 'Talgljus', ett: true, skaffa: RECEPT.talgljus, vikt: 0.3, stack: 10, mapp: 'Redskap', slits: 0.0003, redskap: true,
@@ -280,14 +280,14 @@ const DEF = {
   // fröna (steg 2.10.2, odling.ts): tas med från de vilda grödorna när man samlar, rovfrön från den vilda rovan och ärtfrön
   // (artfron, sist i registret) från de vilda ärterna (steg 3.10.23.8; rovfröna hette frön förut och har deras plats). De kan
   // inte ätas, och de sås på fälten
-  rovfron: { namn: 'Rovfrön', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', haller: 20 }, // förstörs som maten: nästan inte i kylan, så att de klarar istiden (steg 2.12.2)
+  rovfron: { vikt: 0.05, namn: 'Rovfrön', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', haller: 20 }, // förstörs som maten: nästan inte i kylan, så att de klarar istiden (steg 2.12.2)
   // grödorna från fälten (steg 2.10.3, odling.ts). Rovorna håller en vinter i lagret, de torkade ärterna flera år. Ärterna har
   // kornets plats och tal (steg 3.10.23.8), men mer protein och mindre energi
-  rovor: { namn: 'Rovor', skaffa: { tid: 0.2, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6, naring: { energi: 1.4, vitamin: 1, mineral: 0.6, protein: 0.2, fett: 0.1 }, haller: 8 },
-  arter: { namn: 'Ärter', skaffa: { tid: 0.25, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.5, naring: { protein: 1.6, energi: 1.4, mineral: 0.7, vitamin: 0.4, fett: 0.1 }, haller: 20 }, // håller så länge något får hålla (LAGER.maxDygn), men det torkade äts sist
+  rovor: { vikt: 0.3, namn: 'Rovor', skaffa: { tid: 0.2, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6, naring: { energi: 1.4, vitamin: 1, mineral: 0.6, protein: 0.2, fett: 0.1 }, haller: 8 },
+  arter: { vikt: 0.2, namn: 'Ärter', skaffa: { tid: 0.25, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.5, naring: { protein: 1.6, energi: 1.4, mineral: 0.7, vitamin: 0.4, fett: 0.1 }, haller: 20 }, // håller så länge något får hålla (LAGER.maxDygn), men det torkade äts sist
   // toa-högen (steg 2.10.5): en toa-fläck på marken (FLACKAR i smuts.ts), som går att trycka på. Den bleknar bort av sig själv
-  toa: { namn: 'Avträdeshög', mark: true },
-  artfron: { namn: 'Ärtfrön', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', haller: 20 }, // fröna från de vilda ärterna (steg 3.10.23.8), som rovfröna
+  toa: { vikt: 2, namn: 'Avträdeshög', mark: true },
+  artfron: { vikt: 0.05, namn: 'Ärtfrön', skaffa: { act: 'samla' }, stack: 50, mapp: 'Material', haller: 20 }, // fröna från de vilda ärterna (steg 3.10.23.8), som rovfröna
   // silvret (steg 4.4.1.3, handel.ts): det enda som är pengar. Det kommer med handlarna och är värt en arbetstimme styck. Det
   // byts bara med handlaren än; silver mellan byborna kommer i steg 9.5.1.2
   silver: { namn: 'Silver', ett: true, varde: 1, pengar: true, vikt: 0.005, stack: 200, mapp: 'Silver', brinnerInte: true },
@@ -295,82 +295,82 @@ const DEF = {
   // möblerna byggs av virke; veden är bränsle och små saker
   virke: { namn: 'Virke', ett: true, skaffa: { act: 'klyva', tek: 'yxa' }, stack: 2, vikt: 16, lyft: true, mapp: 'Material', slits: 0.0002, blir: { k: 'ved', per: 5 } },
   // nävern (steg 6.3.3, eld.ts): täljs ur en ved med kniv eller yxa när elden ska tändas, fyra av en ved; en näver ersätter höet och tar lättare eld
-  naver: { namn: 'Näver', skaffa: RECEPT.naver, stack: 50, mapp: 'Bränsle', slits: 0.0006 },
+  naver: { vikt: 0.1, namn: 'Näver', skaffa: RECEPT.naver, stack: 50, mapp: 'Bränsle', slits: 0.0006 },
   // styckdelen (steg 6.6.1, styckning.ts): en bit av ett stort djur som var för tungt att bära helt och styckades där det
   // föll. Delarna är fortfarande vilt och slaktas vid slaktbänken (raden vargdel i DJUR, redskap.ts)
-  vargdel: { namn: 'Vargstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 10, stack: 1, mapp: 'Material', haller: 3 },
-  vildsvin: { vikt: 25, namn: 'Fällt vildsvin', ett: true, skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 }, // steg 10.10.4: styckas i tre stycken
-  vildsvindel: { namn: 'Vildsvinsstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 9, lyft: true, stack: 1, mapp: 'Material', haller: 3 }, // bärs ett i taget med båda händerna
-  radjurdel: { namn: 'Rådjursstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 10, stack: 1, mapp: 'Material', haller: 3 },
-  bjorndel: { namn: 'Björnstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 10, stack: 1, mapp: 'Material', haller: 3 }, // steg 6.6.6
+  vargdel: { namn: 'Vargstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 18, stack: 1, mapp: 'Material', haller: 3 },
+  vildsvin: { vikt: 80, namn: 'Fällt vildsvin', ett: true, skaffa: { act: 'jakt' }, stack: 1, mapp: 'Material', haller: 3 }, // steg 10.10.4: styckas i tre stycken
+  vildsvindel: { namn: 'Vildsvinsstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 27, lyft: true, stack: 1, mapp: 'Material', haller: 3 }, // bärs ett i taget med båda händerna
+  radjurdel: { namn: 'Rådjursstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 13, stack: 1, mapp: 'Material', haller: 3 },
+  bjorndel: { namn: 'Björnstycke', ett: true, skaffa: { act: 'jakt' }, vikt: 42, stack: 1, mapp: 'Material', haller: 3 }, // steg 6.6.6
   korn: { namn: 'Korn', ett: true, skaffa: { tid: 0.25, tek: 'sadesodling' }, stack: 50, vikt: 0.05, mapp: 'Material', haller: 20 }, // säden (steg 9.6.11): köps av handlarna, sås och blir gröt
   malt: { namn: 'Malt', ett: true, skaffa: RECEPT.malt, stack: 50, vikt: 0.05, mapp: 'Material', haller: 20 }, // kornet som grott och torkat (steg 9.6.13): till ölet
   // braxen och sik (steg 9.6.17, fisk.ts): fångas mest i nätet och rensas till eget kött
-  braxen: { namn: 'Braxen', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 2.3, naring: { protein: 1.9, fett: 0.9, mineral: 0.8, energi: 0.7, vitamin: 0.3 }, ra: true, haller: 1 },
-  sik: { namn: 'Sik', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 1.3, naring: { protein: 2, fett: 1.4, mineral: 0.7, energi: 0.8, vitamin: 0.6 }, ra: true, haller: 1 },
-  braxkott: { namn: 'Braxenkött', ett: true, skaffa: RECEPT.braxkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.9, fett: 0.9, mineral: 0.8, energi: 0.7, vitamin: 0.3 }, ra: true, haller: 1 },
-  sikkott: { namn: 'Sikkött', ett: true, skaffa: RECEPT.sikkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 1.4, mineral: 0.7, energi: 0.8, vitamin: 0.6 }, ra: true, haller: 1 },
-  lok: { namn: 'Lök', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.5, naring: { vitamin: 1.3, mineral: 0.6, energi: 0.6, protein: 0.2, fett: 0.1 }, haller: 10 }, // vildlöken (steg 9.6.20): smak i maten, och lökarna sätts på fältet
-  brod: { namn: 'Bröd', niva: 'enkel', kat: 'brod', ett: true, skaffa: RECEPT.brod, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.8, naring: { energi: 1.7, protein: 0.6, mineral: 0.6, vitamin: 0.4, fett: 0.2 }, haller: 6 }, // brödet (steg 9.6.23): håller längre än annan lagad mat
+  braxen: { vikt: 1.5, namn: 'Braxen', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 2.3, naring: { protein: 1.9, fett: 0.9, mineral: 0.8, energi: 0.7, vitamin: 0.3 }, ra: true, haller: 1 },
+  sik: { vikt: 1, namn: 'Sik', skaffa: { act: 'fiske' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 1.3, naring: { protein: 2, fett: 1.4, mineral: 0.7, energi: 0.8, vitamin: 0.6 }, ra: true, haller: 1 },
+  braxkott: { vikt: 0.5, namn: 'Braxenkött', ett: true, skaffa: RECEPT.braxkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 1.9, fett: 0.9, mineral: 0.8, energi: 0.7, vitamin: 0.3 }, ra: true, haller: 1 },
+  sikkott: { vikt: 0.5, namn: 'Sikkött', ett: true, skaffa: RECEPT.sikkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 1, naring: { protein: 2, fett: 1.4, mineral: 0.7, energi: 0.8, vitamin: 0.6 }, ra: true, haller: 1 },
+  lok: { vikt: 0.1, namn: 'Lök', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.5, naring: { vitamin: 1.3, mineral: 0.6, energi: 0.6, protein: 0.2, fett: 0.1 }, haller: 10 }, // vildlöken (steg 9.6.20): smak i maten, och lökarna sätts på fältet
+  brod: { vikt: 0.4, namn: 'Bröd', niva: 'enkel', kat: 'brod', ett: true, skaffa: RECEPT.brod, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.8, naring: { energi: 1.7, protein: 0.6, mineral: 0.6, vitamin: 0.4, fett: 0.2 }, haller: 6 }, // brödet (steg 9.6.23): håller längre än annan lagad mat
   mjol: { namn: 'Mjöl', ett: true, skaffa: RECEPT.mjol, stack: 50, vikt: 0.05, mapp: 'Material', haller: 20 }, // mjölet (steg 9.6.22): malet korn som går att spara
   // saltet (steg 9.6.19): en handelsvara från byarna vid havet; saltat kött och saltad fisk håller längre, och saltet fyller mineralerna
   salt: { namn: 'Salt', ett: true, varde: 2, stack: 50, vikt: 0.05, mapp: 'Material' },
-  saltfisk: { namn: 'Saltad fisk', niva: 'enkel', skaffa: RECEPT.saltfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.95, naring: { protein: 2, fett: 0.8, mineral: 1.4, energi: 0.6, vitamin: 0.2 }, haller: 20 },
-  saltkott: { namn: 'Saltat kött', niva: 'enkel', ett: true, skaffa: RECEPT.saltkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.97, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 1.3, vitamin: 0.2 }, haller: 20 },
+  saltfisk: { vikt: 0.4, namn: 'Saltad fisk', niva: 'enkel', skaffa: RECEPT.saltfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.95, naring: { protein: 2, fett: 0.8, mineral: 1.4, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  saltkott: { vikt: 0.4, namn: 'Saltat kött', niva: 'enkel', ett: true, skaffa: RECEPT.saltkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.97, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 1.3, vitamin: 0.2 }, haller: 20 },
   // resterna (steg 9.7.5, rester.ts): ruttnar bort, och ger smuts så länge de ligger i byn
-  slaktrens: { namn: 'Slaktrens', stack: 25, ruta: 50, mapp: 'Material', haller: 2 },
-  vaxtrest: { namn: 'Växtrester', stack: 25, ruta: 50, mapp: 'Material', haller: 4 },
-  kompost: { namn: 'Kompost', skaffa: { av: { slaktrens: 10 }, min: 2, slag: 'liten' }, stack: 25, ruta: 50, mapp: 'Material' }, // färdig kompost (steg 9.7.6): gödslar fältet
+  slaktrens: { vikt: 0.5, namn: 'Slaktrens', stack: 25, ruta: 50, mapp: 'Material', haller: 2 },
+  vaxtrest: { vikt: 0.5, namn: 'Växtrester', stack: 25, ruta: 50, mapp: 'Material', haller: 4 },
+  kompost: { vikt: 1, namn: 'Kompost', skaffa: { av: { slaktrens: 10 }, min: 2, slag: 'liten' }, stack: 25, ruta: 50, mapp: 'Material' }, // färdig kompost (steg 9.7.6): gödslar fältet
   // kålen och bönorna (steg 9.7.8, odling.ts): nya grödor, med fröna från handlarna
-  kal: { namn: 'Kål', skaffa: { tid: 0.25, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.2, naring: { vitamin: 1.8, mineral: 0.8, energi: 0.7, protein: 0.3, fett: 0.1 }, haller: 6 },
-  bonor: { namn: 'Bönor', skaffa: { tid: 0.25, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.6, naring: { protein: 1.8, energi: 1.3, mineral: 0.7, vitamin: 0.4, fett: 0.2 }, haller: 20 },
+  kal: { vikt: 1, namn: 'Kål', skaffa: { tid: 0.25, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 5.2, naring: { vitamin: 1.8, mineral: 0.8, energi: 0.7, protein: 0.3, fett: 0.1 }, haller: 6 },
+  bonor: { vikt: 0.2, namn: 'Bönor', skaffa: { tid: 0.25, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.6, naring: { protein: 1.8, energi: 1.3, mineral: 0.7, vitamin: 0.4, fett: 0.2 }, haller: 20 },
   kalfron: { namn: 'Kålfrön', skaffa: { tid: 0.25, tek: 'odling' }, stack: 50, vikt: 0.05, mapp: 'Material', haller: 20 },
-  jordgubbar: { namn: 'Jordgubbar', skaffa: { tid: 0.3, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3.5, naring: { vitamin: 1.4, energi: 0.9, mineral: 0.4, fett: 0.1 }, haller: 2 }, // steg 9.7.9: mättar lite men gör folk glada
+  jordgubbar: { vikt: 0.2, namn: 'Jordgubbar', skaffa: { tid: 0.3, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3.5, naring: { vitamin: 1.4, energi: 0.9, mineral: 0.4, fett: 0.1 }, haller: 2 }, // steg 9.7.9: mättar lite men gör folk glada
   jordgubbsplanta: { namn: 'Jordgubbsplanta', varde: 1, stack: 25, vikt: 0.1, mapp: 'Material', haller: 20 },
-  appel: { namn: 'Äpplen', skaffa: { tid: 0.3, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3.8, naring: { vitamin: 1.6, energi: 0.9, mineral: 0.3 }, haller: 8 }, // steg 9.7.13
+  appel: { vikt: 0.2, namn: 'Äpplen', skaffa: { tid: 0.3, tek: 'odling' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 3.8, naring: { vitamin: 1.6, energi: 0.9, mineral: 0.3 }, haller: 8 }, // steg 9.7.13
   ull: { namn: 'Ull', stack: 20, vikt: 0.2, mapp: 'Material' }, // klipps av fåren (steg 9.8.5, boskap.ts)
   levfar: { namn: 'Levande får', levande: true, ett: true, stack: 1, vikt: 0, mapp: 'Material' }, levget: { namn: 'Levande get', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, levko: { namn: 'Levande ko', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, // kon (steg 10.10.1)
-  levoxe: { namn: 'Levande oxe', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, levhast: { namn: 'Levande häst', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, kulting: { namn: 'Kulting', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, slaktgris: { vikt: 15, namn: 'Slaktad gris', stack: 1, mapp: 'Material', haller: 3 }, // grisen (steg 10.10.13) // dragdjuren (steg 10.10.3)
+  levoxe: { namn: 'Levande oxe', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, levhast: { namn: 'Levande häst', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, kulting: { namn: 'Kulting', levande: true, stack: 1, vikt: 0, mapp: 'Material' }, slaktgris: { vikt: 60, namn: 'Slaktad gris', stack: 1, mapp: 'Material', haller: 3 }, // grisen (steg 10.10.13) // dragdjuren (steg 10.10.3)
   levhons: { namn: 'Höna', levande: true, stack: 20, vikt: 0, mapp: 'Material' }, // köps av handlaren och blir ett djur (steg 9.8.5)
   appelplanta: { namn: 'Äppelplanta', varde: 2, stack: 10, vikt: 0.5, mapp: 'Material', haller: 20 },
   bivax: { namn: 'Bivax', ett: true, stack: 30, vikt: 0.2, mapp: 'Material' }, // de tomma vaxkakorna som skärs bort när bikupan skattas (steg 10.10.20): blir vaxljus
-  honung: { namn: 'Honungskaka', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6, naring: { energi: 2.2, vitamin: 0.2, mineral: 0.2 } }, // steg 10.7.25: vaxkakan med honungen i, från vildbin i skogen; ruttnar inte
-  notter: { namn: 'Hasselnötter', skaffa: { act: 'samla' }, stack: 50, ruta: 100, mapp: 'Mat', mat: 6.8, naring: { fett: 2, protein: 1.2, energi: 1.2, mineral: 0.8, vitamin: 0.3 }, haller: 20 }, // steg 9.7.14: håller länge
+  honung: { vikt: 0.3, namn: 'Honungskaka', skaffa: { act: 'samla' }, stack: 25, ruta: 75, mapp: 'Mat', mat: 6, naring: { energi: 2.2, vitamin: 0.2, mineral: 0.2 } }, // steg 10.7.25: vaxkakan med honungen i, från vildbin i skogen; ruttnar inte
+  notter: { vikt: 0.1, namn: 'Hasselnötter', skaffa: { act: 'samla' }, stack: 50, ruta: 100, mapp: 'Mat', mat: 6.8, naring: { fett: 2, protein: 1.2, energi: 1.2, mineral: 0.8, vitamin: 0.3 }, haller: 20 }, // steg 9.7.14: håller länge
   // det rökta (steg 9.6.8, matlagning.ts): håller som det torkade och smakar lite bättre
-  rokfisk: { namn: 'Rökt fisk', niva: 'enkel', skaffa: RECEPT.rokfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.8, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
-  rokkott: { namn: 'Rökt kött', niva: 'enkel', ett: true, skaffa: RECEPT.rokkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.9, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
+  rokfisk: { vikt: 0.3, namn: 'Rökt fisk', niva: 'enkel', skaffa: RECEPT.rokfisk, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.8, naring: { protein: 2, fett: 0.8, mineral: 0.7, energi: 0.6, vitamin: 0.2 }, haller: 20 },
+  rokkott: { vikt: 0.3, namn: 'Rökt kött', niva: 'enkel', ett: true, skaffa: RECEPT.rokkott, stack: 25, ruta: 75, mapp: 'Mat', mat: 6.9, naring: { protein: 2, fett: 1, energi: 0.8, mineral: 0.6, vitamin: 0.2 }, haller: 20 },
   // rätterna som kokas i lerkrukan (steg 9.6.3, ratter.ts): en rad per huvudingrediens, kategori och nivå
   ...rattSaker(),
   ulltrad: { namn: 'Ulltråd', skaffa: RECEPT.ulltrad, stack: 25, vikt: 0.1, mapp: 'Material' }, // steg 9.8.14: ullen spinns som linet
   ylle: { namn: 'Ylletyg', ett: true, skaffa: RECEPT.ylle, stack: 10, vikt: 0.6, mapp: 'Material' }, // och vävs i vävstolen
   lovkarve: { namn: 'Lövkärve', skaffa: { tid: 0.25, act: 'hamla' }, stack: 25, vikt: 0.3, mapp: 'Bränsle', slits: 0.006 }, // steg 9.8.16: skotten med lövet från ett hamlat träd, som djuren äter som hö
   // torven (steg 12.1.3, torv.ts): grävs blöt i myren och torkar till torv; en torv värmer som en halv ved
-  torv: { namn: 'Torv', skaffa: { tid: 0.05 }, stack: 20, vikt: 2, mapp: 'Bränsle', get bransle() { return TORV.varde; } }, // läses när det behövs: myr.ts laddas efter registret
-  blottorv: { namn: 'Blöt torv', skaffa: { tid: 0.03 }, stack: 20, vikt: 2, mapp: 'Bränsle', get bransle() { return TORV.varde; }, blot: true },
+  torv: { namn: 'Torv', skaffa: { tid: 0.05 }, stack: 20, vikt: 0.5, mapp: 'Bränsle', get bransle() { return TORV.varde; } }, // läses när det behövs: myr.ts laddas efter registret
+  blottorv: { namn: 'Blöt torv', skaffa: { tid: 0.03 }, stack: 20, vikt: 1, mapp: 'Bränsle', get bransle() { return TORV.varde; }, blot: true },
   malm: { namn: 'Malm', skaffa: { tid: 0.1 }, stack: 10, vikt: 4, mapp: 'Sten', brinnerInte: true }, // steg 12.1.2: grävs i myren (malm.ts)
   jarn: { namn: 'Järn', ett: true, skaffa: { tid: 0.5 }, stack: 20, vikt: 2, mapp: 'Sten', brinnerInte: true }, // steg 12.2.3: blåses i blästerugnen (brann.ts)
   jarnskrot: { namn: 'Järnskrot', ett: true, skaffa: { tid: 0.25 }, stack: 20, vikt: 1, mapp: 'Sten', brinnerInte: true }, // steg 12.2.7: blir kvar när en järnsak går sönder, och smids om till järn
   // järnredskapen (steg 12.2.6, jarnsaker.ts): i redskapens grupper med högre rang än stensaken, smids i smedjan
   // järnvapnen (steg 12.2.8, jarnsaker.ts): järnspjutet smids, järnskölden görs vid snickarbänken
-  jarnspjut: { namn: 'Järnspjut', hanger: 'axel', ett: true, grupp: 'spjut', rang: 1, skaffa: RECEPT.jarnspjut, vikt: 5, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'jarnspjutTrasiga', text: '{namn}s järnspjut gick sönder.' } },
+  jarnspjut: { namn: 'Järnspjut', hanger: 'axel', ett: true, grupp: 'spjut', rang: 1, skaffa: RECEPT.jarnspjut, vikt: 2.5, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'jarnspjutTrasiga', text: '{namn}s järnspjut gick sönder.' } },
   jarnskold: { namn: 'Järnsköld', bildyta: true, hanger: 'balte', grupp: 'skold', rang: 1, skaffa: RECEPT.jarnskold, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0003, redskap: true, gors: { text: 'Gör en rundsköld med järnbuckla och läderkant.', stat: 'jarnskoldarGjorda', forsta: '{namn} gjorde byns första järnsköld, med en buckla av järn mitt på.' } },
   isborr: { namn: 'Isborr', hanger: 'balte', skaffa: RECEPT.isborr, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true }, // steg 12.2.11: borrar genom den tjockaste isen, smids i smedjan
   sag: { namn: 'Såg', hanger: 'balte', grupp: 'sag', skaffa: RECEPT.sag, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true }, // steg 12.5.1: handsågen ligger vid klyvplatsen, smids i smedjan
   ullsax: { namn: 'Ullsax', hanger: 'balte', grupp: 'ullsax', skaffa: RECEPT.ullsax, vikt: 0.5, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true }, // steg 12.5.2: klipper fåren, smids i smedjan
   jarnnal: { namn: 'Järnnål', grupp: 'nal', rang: 1, skaffa: RECEPT.jarnnal, vikt: 0.05, stack: 1, mapp: 'Redskap', slits: 0.000125, redskap: true, trasig: { stat: 'jarnnalarTrasiga', text: '{namn}s järnnål gick av.' } }, // steg 12.5.3: en bättre bennål som håller fyra gånger så länge, smids i smedjan
-  jarnhacka: { namn: 'Järnhacka', hanger: 'axel', grupp: 'jarnhacka', skaffa: RECEPT.jarnhacka, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, trasig: { stat: 'jarnhackorTrasiga', text: '{namn}s järnhacka gick sönder.' } }, // steg 12.5.4: bryter byggsten, smids i smedjan
+  jarnhacka: { namn: 'Järnhacka', hanger: 'axel', grupp: 'jarnhacka', skaffa: RECEPT.jarnhacka, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, trasig: { stat: 'jarnhackorTrasiga', text: '{namn}s järnhacka gick sönder.' } }, // steg 12.5.4: bryter byggsten, smids i smedjan
   jarngryta: { namn: 'Järngryta', skaffa: RECEPT.jarngryta, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.00004, redskap: true, trasig: { stat: 'jarngrytorTrasiga', text: '{namn}s järngryta rostade sönder.' } }, // steg 12.5.5: tar dubbel sats och spricker inte, smids i smedjan
   las: { namn: 'Lås', skaffa: RECEPT.las, vikt: 0.5, stack: 10, mapp: 'Material', brinnerInte: true }, // steg 12.5.6: smids i smedjan och går in i den låsta dörren
   eldstal: { namn: 'Eldstål', ett: true, hanger: 'balte', skaffa: RECEPT.eldstal, vikt: 0.3, stack: 1, mapp: 'Redskap', slits: 0.00005, redskap: true, trasig: { stat: 'eldstalTrasiga', text: '{namn}s eldstål var slitet.' } }, // steg 12.2.12: tänddonet som slås mot flinta, smids i smedjan
-  svard: { gravgava: true, namn: 'Svärd', ett: true, hanger: 'balte', skaffa: RECEPT.svard, vikt: 3, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true }, // steg 12.2.9: byns första rena vapen, smids i smedjan
-  jarnyxa: { namn: 'Järnyxa', hanger: 'balte', grupp: 'yxa', rang: 1, skaffa: RECEPT.jarnyxa, vikt: 6, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, trasig: { stat: 'jarnyxorTrasiga', text: '{namn}s järnyxa gick sönder.' } },
-  jarnkniv: { gravgava: true, namn: 'Järnkniv', hanger: 'balte', grupp: 'kniv', rang: 1, skaffa: RECEPT.jarnkniv, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.00007, redskap: true, trasig: { stat: 'jarnknivarTrasiga', text: '{namn}s järnkniv gick sönder.' } },
-  lie: { namn: 'Lie', hanger: 'axel', grupp: 'skara', rang: 1, skaffa: RECEPT.lie, vikt: 4, stack: 1, mapp: 'Redskap', slits: 0.00007, redskap: true, trasig: { stat: 'liarTrasiga', text: '{namn}s lie gick sönder.' } },
+  svard: { gravgava: true, namn: 'Svärd', ett: true, hanger: 'balte', skaffa: RECEPT.svard, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true }, // steg 12.2.9: byns första rena vapen, smids i smedjan
+  jarnyxa: { namn: 'Järnyxa', hanger: 'balte', grupp: 'yxa', rang: 1, skaffa: RECEPT.jarnyxa, vikt: 1.5, stack: 1, mapp: 'Redskap', slits: 0.0001, redskap: true, trasig: { stat: 'jarnyxorTrasiga', text: '{namn}s järnyxa gick sönder.' } },
+  jarnkniv: { gravgava: true, namn: 'Järnkniv', hanger: 'balte', grupp: 'kniv', rang: 1, skaffa: RECEPT.jarnkniv, vikt: 0.2, stack: 1, mapp: 'Redskap', slits: 0.00007, redskap: true, trasig: { stat: 'jarnknivarTrasiga', text: '{namn}s järnkniv gick sönder.' } },
+  lie: { namn: 'Lie', hanger: 'axel', grupp: 'skara', rang: 1, skaffa: RECEPT.lie, vikt: 2, stack: 1, mapp: 'Redskap', slits: 0.00007, redskap: true, trasig: { stat: 'liarTrasiga', text: '{namn}s lie gick sönder.' } },
   // oljelampan (steg 12.4.2, ljus.ts): en liten lampa av lera, som torkar och bränns som krukan, och en behållare för brännoljan (vatskor.ts)
   oljelampa: { namn: 'Oljelampa', skaffa: RECEPT.oljelampa, vikt: 0.3, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, kar: { rymmer: 1, den: 'lampan', en: 'oljelampan' }, trasig: { stat: 'lamporTrasiga', text: '{namn}s oljelampa sprack.' },
     gors: { text: 'Formar en liten oljelampa av lera.', stat: 'lamporGjorda', forsta: '{namn} formade byns första oljelampa av lera. Den ska torka och brännas i elden, och sedan brinner den på brännolja.' } },
   // osten (steg 12.4.7): mjölken ystad i en kruka vid elden; håller så länge något får hålla i lagret och mättar som torkat kött
-  ost: { namn: 'Ost', skaffa: RECEPT.ost, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 2, energi: 0.6, mineral: 0.6, vitamin: 0.2 }, haller: 20 }, // håller så länge något får hålla i lagret (LAGER.maxDygn, steg 12.1.193)
+  ost: { vikt: 0.5, namn: 'Ost', skaffa: RECEPT.ost, stack: 25, ruta: 75, mapp: 'Mat', mat: 8, naring: { protein: 2, fett: 2, energi: 0.6, mineral: 0.6, vitamin: 0.2 }, haller: 20 }, // håller så länge något får hålla i lagret (LAGER.maxDygn, steg 12.1.193)
   // fjäderpennan (steg 12.4.14, skrift.ts): ligger vid skrivpulpeten, och det som skrivs med den blir oftare bra; håller 20 blad
   penna: { namn: 'Fjäderpenna', skaffa: RECEPT.penna, vikt: 0.05, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'pennorTrasiga', text: '{namn}s fjäderpenna var utsliten.' },
     gors: { text: 'Skär en penna av en fjäder med {verktyg}.', stat: 'pennorGjorda', forsta: '{namn} skar byns första fjäderpenna. Med den skrivs bladen jämnare.' } },
@@ -442,10 +442,9 @@ export const sakNamn = (k: string) => SAKER[k]?.namn ?? (k === 'hus' ? 'Hus' : k
 export const namnKrok = { farg: (_t: { k: string; farg?: string }): string | undefined => undefined };
 export const tingNamn = (t: { k: string; halv?: { gor: string }; farg?: string }) => t.halv ? `${sakNamn(t.halv.gor)} (inte klar)` : (t.farg && namnKrok.farg(t)) || sakNamn(t.k);
 
-// vikten (steg 6.1.8): ett påhittat tal för hur mycket en sak tar av en hand, inte kg. En sak väger VIKT_STACK delat med
-// stacken (en vanlig hand bär 5 grenar, 2 ved, 2 bär och 1 sten), eller det som står i registret (redskapen, viltet, virket)
-export const VIKT_STACK = 100;
-export const viktOf = (k: string) => SAKER[k]?.vikt ?? VIKT_STACK / stackOf(k);
+// vikten i kilo (steg 6.1.8 och 16.3.295): det som står på sakens rad. Allt som frågar vad något väger (händerna, bördan,
+// stackarna, lastdjuren, kälken och vagnen, packningen) frågar här. Det som inte är en sak väger inget
+export const viktOf = (k: string) => SAKER[k]?.vikt ?? 0;
 // så många hela delar behållaren k rymmer (fältet kar, steg 16.3.140); en del när fältet saknas
 export const karRymmerAv = (k: string) => SAKER[k]?.kar?.rymmer ?? 1;
 // vad behållaren k heter i texten (fältet kar): den = "i säcken", en = "fyller vattensäcken"; annars namnet

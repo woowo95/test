@@ -17,9 +17,9 @@
 // En ny plats blir en rad i PLATSER.
 //
 // Ur den långa kodkartan (steg 16.1.47):
-// Utrustningsplatserna (steg 2.3.1). Allt räknas i vikt (steg 6.1.8): `viktOf(k)` i saker.ts (en saks egen `vikt`,
-// annars väger en stack `VIKT_STACK` = 100), och en hand orkar `handOrkar(s, p)` i lager.ts (`LAGER.handBas` + Styrka ×
-// `handStyrka`, mindre för barn, gamla och sjuka; `capacity` = två händer). `handPlatser(s, p)` = de fria händerna och
+// Utrustningsplatserna (steg 2.3.1). Allt räknas i kilo (steg 6.1.8 och 16.3.295): `viktOf(k)` i saker.ts (vikten på
+// sakens rad), och en hand orkar `handOrkar(s, p)` kilo i lager.ts (`LAGER.handBas` + Styrka / `handStyrka`, mindre för
+// barn, gamla och sjuka; `capacity` = två händer). `handPlatser(s, p)` = de fria händerna och
 // vad var och en rymmer (en korg i handen rymmer `rymmer`); `fordela` lägger bördan i dem, ett slag per hand (ett slag
 // får ta båda, korgen rymmer flera slag), `ryms(s, p)` säger om en börda får plats, `fullBorda` om en sak till av det
 // arbetet ger ryms, och `bordPlats` = summan. `pickUp` i lager.ts tar hela saker så länge de ryms, och workStep lägger

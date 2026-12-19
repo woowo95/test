@@ -2462,7 +2462,7 @@ SCENARIER.utvagar = {
     tung.s.now += 21 * SIM.DAY; SIM.platserUpphor(tung.s.varld!, tung.s.now);
     const kvarG = (tung.s.varld!.platser ?? []).filter(p => p.k === 'gomma').length;
     // släppa undantar inget (steg 12.1.145): handelsvarorna släpps före maten resan behöver, och mat den inte behöver får släppas
-    const handel = ny(2, { pack: { skinn: 10, vattensack: 2 } }); delete handel.sk.skador; handel.sl.pack.brod = 6;
+    const handel = ny(2, { pack: { kohud: 10, vattensack: 2 } }); delete handel.sk.skador; handel.sl.pack.brod = 6;
     const hl = SIM.utvagLage(handel.s, handel.sl)!, hb2 = SIM.resBehov(handel.sl, SIM.matLage(handel.s, handel.sl).kvar, 2);
     const hMat = Object.keys(hl.slapp).some(k => SIM.FOOD.includes(k));
     const mycket = ny(2, { pack: { brod: 2000 } }); delete mycket.sk.skador;
@@ -2475,7 +2475,7 @@ SCENARIER.utvagar = {
     return [
       [`packsadeln släpps inte, eftersom hästen då inte bär (${Object.entries(sl2.slapp).map(([k, n]) => `${n} ${k}`).join(', ') || 'inget'} släpps; bärförmågan ${lageBar.bar} med sadeln och ${utanSadel.bar} utan, lasten bromsar sedan ${sadEfter.toFixed(2)})`, !sl2.slapp.packsadel && utanSadel.bar < lageBar.bar && (sl2.slapp.sten ?? 0) > 0 && sadEfter === 1],
       [`maten väger en per portion i packningen (bröd ${brodVikt})`, brodVikt === 1],
-      [`handelsvarorna släpps före maten resan behöver (${Object.entries(hl.slapp).map(([k, n]) => `${n} ${k}`).join(', ') || 'inget'}; 6 bröd av behovet ${hb2.mat})`, (hl.slapp.skinn ?? 0) > 0 && (!hMat || hl.slapp.skinn === 10)],
+      [`handelsvarorna släpps före maten resan behöver (${Object.entries(hl.slapp).map(([k, n]) => `${n} ${k}`).join(', ') || 'inget'}; 6 bröd av behovet ${hb2.mat})`, (hl.slapp.kohud ?? 0) > 0 && (!hMat || hl.slapp.kohud === 10)],
       [`mat resan inte behöver får släppas, och vattnet den behöver först när maten är nere i behovet (${ml.slapp.brod ?? 0} bröd och ${ml.slapp.vattensack ?? 0} vattensäckar släpps, ${matKvar} bröd kvar av behovet ${mb.mat})`, (ml.slapp.brod ?? 0) > 0 && (!(ml.slapp.vattensack ?? 0) || matKvar <= mb.mat!)],
       [`på väg mot ${mal.namn} är den med brutna ben långsam (${fartSkadad.toFixed(2)} mot gränsen ${SIM.RESA.langsam})`, fartSkadad < SIM.RESA.langsam],
       [`med en häst rider den skadade (${val[0]}: ${texter[0]})`, val[0] === 'djur'],
@@ -4557,14 +4557,14 @@ SCENARIER.packsadel = {
     sl.pack = { packsadel: 1 }; sl.djur = [];
     const f0 = SIM.sallskapFart(s, sl); sl.djur = [oxe.id]; const f1 = SIM.sallskapFart(s, sl);
     const lang = Math.min(1, SIM.personFart(s, p)), oxFart = SIM.tamEg(oxe).snabbhet;
-    // packskedet: mycket skinn att sälja, en sadel i byn och hästen ledig
+    // packskedet: mycket kohudar att sälja (tunga, steg 16.3.295), en sadel i byn och hästen ledig
     const s2 = SIM.cloneState(testBy(3, naraGranne)), p2 = s2.people.find(q => q.id === p.id)!;
     for (const d of SIM.tamdjurOf(s2)) d.agare = -1;
     const h2 = SIM.nyttTamdjur(s2, 'hast', m.x, m.y, undefined, s2.now - 5 * SIM.DAY); h2.agare = undefined;
-    SIM.setAmount(s2, 'packsadel', 1); SIM.setAmount(s2, 'skinn', 200); SIM.setAmount(s2, 'virke', 20); SIM.setAmount(s2, 'brod', 60);
+    SIM.setAmount(s2, 'packsadel', 1); SIM.setAmount(s2, 'kohud', 200); SIM.setAmount(s2, 'virke', 20); SIM.setAmount(s2, 'brod', 60);
     const vill0 = SIM.tillverkVill(s2, SIM.TILLVERKA.sy_packsadel!);
     const sl2 = SIM.nyttSallskap(s2, p2, mal, 'handel')!;
-    sl2.varor = [['virke', 5], ['skinn', 60]];
+    sl2.varor = [['virke', 5], ['kohud', 60]];
     const ok = packatSomISpelet(s2, sl2), bar2 = SIM.packbehov(s2, sl2)!.bar;
     const vill1 = SIM.tillverkVill(s2, SIM.TILLVERKA.sy_packsadel!);
     // i byn: bara en packsadel som ting
@@ -4579,7 +4579,7 @@ SCENARIER.packsadel = {
       [`med ryggsäck och en vanlig häst växer en resenärs bärförmåga från 40 till ${SIM.RESA.hander + SIM.RESA.rygg + vanligHast}; här ${ensam} blir ${utanSadel} med hästen utan sadel och ${medSadel.toFixed(1)} med (${SIM.lassAv(ps, hast).toFixed(1)} för just den hästen)`, SIM.RESA.hander + SIM.RESA.rygg === 40 && SIM.RESA.hander + SIM.RESA.rygg + vanligHast === 100 && utanSadel === ensam && Math.abs(medSadel - ensam - SIM.lassAv(ps, hast)) < 1e-9],
       [`lasten bromsar efter hela packningen mot hela bärförmågan (${lf.toFixed(3)} vid ${(x * 100).toFixed(0)} %)`, x > SIM.RESA.lastFran && Math.abs(lf - vantat) < 1e-9 && lf < 1],
       [`en packoxe sänker farten till oxens (${f0.toFixed(3)} → ${f1.toFixed(3)}, oxen ${oxFart.toFixed(3)})`, oxFart < lang && Math.abs(f1 / f0 - oxFart / lang) < 1e-9],
-      [`packskedet tar hästen med sadeln när skinnet inte ryms (${sl2.djur.length} djur, ${sl2.pack.packsadel ?? 0} sadel, ${sl2.pack.skinn ?? 0} skinn, bär ${bar2.toFixed(0)})`, ok && sl2.djur.includes(h2.id) && sl2.pack.packsadel === 1 && (sl2.pack.skinn ?? 0) * SIM.viktOf('skinn') > SIM.barResenar(s2, p2) && sl2.insatser.some(i => i.djur === h2.id)],
+      [`packskedet tar hästen med sadeln när kohudarna inte ryms (${sl2.djur.length} djur, ${sl2.pack.packsadel ?? 0} sadel, ${sl2.pack.kohud ?? 0} kohudar, bär ${bar2.toFixed(0)})`, ok && sl2.djur.includes(h2.id) && sl2.pack.packsadel === 1 && (sl2.pack.kohud ?? 0) * SIM.viktOf('kohud') > SIM.barResenar(s2, p2) && sl2.insatser.some(i => i.djur === h2.id)],
       [`virket läggs inte på sadeln: en resenär bär bara det som ryms i händerna (${sl2.pack.virke ?? 0} virke)`, (sl2.pack.virke ?? 0) * SIM.viktOf('virke') <= SIM.RESA.hander],
       [`byn vill ha packsadlar när ett sällskap ville lasta djur (${vill0} → ${vill1})`, vill0 === 0 && vill1 >= 1],
       [`i byn väljs sadeln aldrig för körningarna (${iByn?.g.k ?? 'händerna'})`, iByn?.g.k !== 'packsadel' && !ps.tar],
@@ -4665,16 +4665,16 @@ SCENARIER.resvagn = {
       for (const g of SIM.tingOf(s)) if (SIM.fordonRad(g.k)) g.hos = -99;
       const hast = SIM.nyttTamdjur(s, 'hast', m.x, m.y, undefined, s.now - 5 * SIM.DAY); hast.agare = undefined;
       const g = SIM.newTing(s, 'vagn', 1, SIM.BYN); g.x = Math.floor(m.x) + 2; g.y = Math.floor(m.y);
-      SIM.setAmount(s, 'packsadel', sadlar); SIM.setAmount(s, 'skinn', 300); SIM.setAmount(s, 'brod', 60);
+      SIM.setAmount(s, 'packsadel', sadlar); SIM.setAmount(s, 'kohud', 300); SIM.setAmount(s, 'brod', 60);
       const sl = SIM.nyttSallskap(s, p, mal!, 'handel')!;
-      sl.varor = [['skinn', skinn]];
+      sl.varor = [['kohud', skinn]];
       const ok = packatSomISpelet(s, sl);
       return { s, p, hast, g, sl, ok };
     };
-    // mycket skinn: vagnen tas, också när det finns en packsadel
+    // mycket kohudar (tunga, steg 16.3.295): vagnen tas, också när det finns en packsadel
     const A = ny(1, 60), barA = SIM.packbehov(A.s, A.sl)!.bar, lass = SIM.lassAv(SIM.FORDON.vagn!, A.hast);
     // lite mer än en resenär bär: packsadeln räcker och går fortare än vagnen i terrängen
-    const B = ny(1, Math.floor((SIM.barResenar(A.s, A.p) * 0.5) / SIM.viktOf('skinn')) + 2);
+    const B = ny(1, Math.floor((SIM.barResenar(A.s, A.p) * 0.5) / SIM.viktOf('kohud')) + 2);
     // den som kör hämtar vagnen och kör den till samlingsplatsen
     const { s, p, g, sl, hast } = A, ut = sl.ut!;
     p.x = ut.samla.x; p.y = ut.samla.y;

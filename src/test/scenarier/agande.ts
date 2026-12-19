@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { hasIcon } from '../../ikoner';
 // Scenarier. Ägande och ekonomi: ägande, gåvor, byte, egendom, delning, arv och värde.
 import { isDeepStrictEqual } from 'node:util';
-import { Person, Act, Task, createState, ownedBy, tidyTools, addTool, toolsOf, heldBy, take, usesTool, wearTool, freeSpear, getRel, isTool, BYN, makeTool, step, living, pilesOf, amountOf, capacity, handOrkar, ryms, VIKT_STACK, isLight, isStored, spears, HOUR, State, migrate, die, bitsOf, KANIN, DJUR, askForTool, askForGift, gain, takeFood, takeFuel, ownsAmount, ownedStock, ownedSum, sumOf, addTo, setAmount, foodOf, STACK_ORDER, needLadder, takeMaterial, stepDelning, rikedom, rikedomDelar, grundvarde, nivaOf, DELNING, packUp, releaseOwner, willing, tingOf, placeTools, SAK_LIST, ownedAll, leave, chooseTask, stackOf, birth, SAKER, viktOf, handerFor, bordPlats, utrustning, bordaIHander, PLATS_LIST, cloneState, pickUp, load, byId } from '../../sim';
+import { Person, Act, Task, createState, ownedBy, tidyTools, addTool, toolsOf, heldBy, take, usesTool, wearTool, freeSpear, getRel, isTool, BYN, makeTool, step, living, pilesOf, amountOf, capacity, handOrkar, ryms, isLight, isStored, spears, HOUR, State, migrate, die, bitsOf, KANIN, DJUR, askForTool, askForGift, gain, takeFood, takeFuel, ownsAmount, ownedStock, ownedSum, sumOf, addTo, setAmount, foodOf, STACK_ORDER, needLadder, takeMaterial, stepDelning, rikedom, rikedomDelar, grundvarde, nivaOf, DELNING, packUp, releaseOwner, willing, tingOf, placeTools, SAK_LIST, ownedAll, leave, chooseTask, stackOf, birth, SAKER, viktOf, handerFor, bordPlats, utrustning, bordaIHander, PLATS_LIST, cloneState, pickUp, load, byId } from '../../sim';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from '../kor';
 import { lasBy } from '../delby';
@@ -524,12 +524,12 @@ SCENARIER.utrustning = {
   text: 'Steg 2.3.1: var och en har platser för utrustning (två händer, kroppen i två lager, huvud, ben och fötter). Varje sak väger något, och hur många händer den tar räknas fram ur vikten och styrkan. Bördan bärs i de fria händerna: den som håller yxan bär mindre, och korgen tar en hand men rymmer så mycket att en vuxen med korg bär minst lika mycket som utan redskap',
   kor: () => {
     const s = createState(4, START);
-    setItems(s, { grenar: 20, flinta: 2, sten: 30 });
+    setItems(s, { grenar: 200, flinta: 2, sten: 30 });
     const p = living(s).sort((a, b) => capacity(s, b) - capacity(s, a))[0]!; // den starkaste
-    // vikten: varje redskap har en egen, och en stack av vad som helst är en full famn
+    // vikten: varje sak har sin egen vikt i kilo på raden (steg 16.3.295), och varje redskap väger något
     const redskap = SAK_LIST.filter(k => SAKER[k]?.redskap);
-    const vikt = redskap.every(k => SAKER[k]!.vikt! > 0) && STACK_ORDER.every(k => SAKER[k]?.redskap || SAKER[k]?.vikt !== undefined || Math.abs(stackOf(k) * viktOf(k) - VIKT_STACK) < 1e-9); // en stack väger VIKT_STACK, om inte vikten står i registret (steg 6.1.8)
-    const kniv1 = handerFor(s, p, 'kniv') === 1, vilt2 = handerFor(s, p, 'varg') === (viktOf('varg') <= handOrkar(s, p) ? 1 : 2);
+    const vikt = redskap.every(k => SAKER[k]!.vikt > 0) && STACK_ORDER.every(k => typeof SAKER[k]?.vikt === 'number' && viktOf(k) === SAKER[k]!.vikt);
+    const kniv1 = handerFor(s, p, 'kniv') === 1, vilt2 = handerFor(s, p, 'varg') === (viktOf('varg') <= handOrkar(s, p) ? 1 : viktOf('varg') <= 2 * handOrkar(s, p) ? 2 : 0);
     // händerna och bördan
     const fri = bordPlats(s, p);
     const yxa = addTool(s, 'yxa', p); take(s, p, 'yxa');
@@ -562,8 +562,8 @@ SCENARIER.utrustning = {
     const hander = tva.hoger?.k === 'sten' && tva.vanster?.k === 'flinta' && lite.hoger?.k === 'flinta' && !lite.vanster
       && mycket.hoger?.k === 'grenar' && mycket.vanster?.k === 'grenar' && !iYxa.hoger && iYxa.vanster?.k === 'sten';
     return [
-      ['varje redskap har en vikt, och en stack av något annat väger lika mycket (steg 6.1.8)', vikt],
-      ['kniven tar en hand, och en fälld varg tar båda händerna om den väger mer än en hand orkar', kniv1 && vilt2],
+      ['varje sak har sin vikt i kilo på raden, och varje redskap väger något (steg 6.1.8 och 16.3.295)', vikt],
+      [`kniven tar en hand, och en fälld varg (${viktOf('varg')} kg) tar båda händerna om den väger mer än en hand orkar, och går inte att hålla om den väger mer än båda orkar`, kniv1 && vilt2],
       [`med yxan i handen ryms mindre i händerna (${medYxa.toFixed(1)} mot ${fri.toFixed(1)} vikt)`, medYxa < fri - 1e-6],
       [`med korgen bär man minst lika mycket som med fria händer (${medKorg.toFixed(1)} vikt)`, medKorg >= fri - 1e-6],
       ['yxan sitter i höger hand och bördan i den vänstra; kroppens platser är tomma', platser],
@@ -2980,7 +2980,7 @@ SCENARIER.rovarbyte = {
     const s = createState(6, START);
     const z = SIM.zoneOf(s)!, m = { x: z.x + z.w / 2, y: z.y + z.h / 2 };
     for (const p of living(s)) { Object.assign(p, SIM.freeNear(s, m.x + 40, m.y + 40)); p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 }; } // alla sover långt bort: ingen står emot
-    addTo(s, 'skinn', 30); addTo(s, 'rep', 30);
+    addTo(s, 'skinn', 300); addTo(s, 'rep', 300); // mer än tre rövare orkar (skinn och rep är lätta, steg 16.3.295)
     const fore = SAK_LIST.reduce((n, k) => n + (SAKER[k]!.redskap ? 0 : amountOf(s, k)), 0);
     const f = rovarGang(s, 3, { x: m.x + 3, y: m.y }, { anfaller: true });
     korTills(s, () => !s.rovare || !!f.klar, 1800);
@@ -2995,7 +2995,8 @@ SCENARIER.rovarbyte = {
     const bort = folk2.length === 3 && folk2.every((r, j) => Math.hypot(r.x! - m.x, r.y! - m.y) > fran0[j] + 1);
     // tornadon dödar dem: bytet ligger där de föll
     const platser = folk2.map(r => ({ x: Math.floor(r.x!), y: Math.floor(r.y!) }));
-    const hogar = () => SIM.pilesOf(s).filter(a => platser.some(q => q.x === a.x && q.y === a.y) && !SAKER[a.k]!.redskap).reduce((n, a) => n + a.n, 0);
+    // högarna där de föll och på rutorna runt (det som inte ryms i en stack läggs intill)
+    const hogar = () => SIM.pilesOf(s).filter(a => platser.some(q => Math.abs(q.x - a.x) <= 3 && Math.abs(q.y - a.y) <= 3) && !SAKER[a.k]!.redskap).reduce((n, a) => n + a.n, 0);
     const h0 = hogar();
     SIM.rovarTornado(s, s.rovare!, 0, 1, 0, [0, 0], () => 0);
     const tappat = !s.rovare && Math.round(hogar() - h0) === (s.stat?.rovarTappat ?? 0) && (s.stat?.rovarTappat ?? 0) > 0;

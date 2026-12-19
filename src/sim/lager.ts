@@ -81,7 +81,7 @@ export const LAGER = balans('lager', {
   // utan tak håller det så mycket kortare som ute och inne säger
   blirSkick: 0.5, // skicket på grenarna som veden faller sönder till
   // bära
-  handBas: 5, handStyrka: 2, // en hand orkar Bas + styrkan / Styrka vikt (steg 6.1.8; vikten står i saker.ts)
+  handBas: 5, handStyrka: 2, // en hand orkar Bas + styrkan / Styrka kilo (steg 6.1.8 och 16.3.295; vikten i kilo står i saker.ts)
   barBarn: 10, barBarnDel: 0.5, // ... en under Barn år orkar så här stor del av det ...
   barUng: 15, barUngDel: 0.75, // ... en under Ung år så här stor del ...
   barGammal: 0.75, barSjuk: 0.6, // ... en gammal (över ALDER.gammal) och en sjuk så här stor del
@@ -1564,14 +1564,14 @@ export function homeKind(t: Task) {
   if (t.carry > 0 || !t.items) return carryKind(t.act);
   return Object.keys(t.items).sort((a, b) => t.items![b] - t.items![a])[0] ?? carryKind(t.act);
 }
-// hur mycket en hand orkar, i vikt (steg 6.1.8): en normalstark vuxen 10, barn, gamla och sjuka mindre. Hur bördan delas
+// hur mycket en hand orkar, i kilo (steg 6.1.8 och 16.3.295): en normalstark vuxen 10 kg, barn, gamla och sjuka mindre. Hur bördan delas
 // på händerna står i utrustning.ts
 export function handOrkar(s: State, p: Person) {
   const a = ageOf(p, s.now);
   return (LAGER.handBas + stat(p, 'styrka', s.now) / LAGER.handStyrka) * (a < LAGER.barBarn ? LAGER.barBarnDel : a < LAGER.barUng ? LAGER.barUngDel : a > ALDER.gammal ? LAGER.barGammal : 1)
     * (isSick(p, s.now) ? LAGER.barSjuk : 1);
 }
-// hur mycket en person orkar med båda händerna, i vikt
+// hur mycket en person orkar med båda händerna, i kilo
 export const capacity = (s: State, p: Person) => 2 * handOrkar(s, p);
 // bördans slag och vikt (redskapen i bördan räknas för sig, se load)
 export function bordSlag(t: Task): Record<string, number> {

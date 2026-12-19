@@ -2325,18 +2325,20 @@ SCENARIER.styckning = {
     const svag = vuxna[0], stark = vuxna[1];
     svag.pot = { ...svag.pot, styrka: 1 }; stark.pot = { ...stark.pot, styrka: 20 };
     const x = 5, y = 5;
-    const bar = (p: Person) => { p.x = x + 0.5; p.y = y + 0.5; p.task = { act: 'vargjakt', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 1, prog: 1, why: 'Bär hem en fälld varg' }; return p.task; };
-    const hogar = () => SIM.stacksOf(s).filter(g => g.x === x && g.y === y && g.n > 0).map(g => `${g.k} ${g.n}`).sort().join(', ');
-    const tStark = bar(stark), kvarStark = SIM.styckaFallt(s, stark, tStark, 'varg');
-    const tSvag = bar(svag), kvarSvag = SIM.styckaFallt(s, svag, tSvag, 'varg');
+    const bar = (p: Person) => { p.x = x + 0.5; p.y = y + 0.5; p.task = { act: 'vargjakt', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 1, prog: 1, why: 'Bär hem ett fällt djur' }; return p.task; };
+    // högen på platsen och rutorna runt (en stack styckdelar är en del, så delarna ligger på var sin ruta)
+    const hogar = () => { const n: Record<string, number> = {}; for (const g of SIM.stacksOf(s)) if (Math.abs(g.x - x) <= 3 && Math.abs(g.y - y) <= 3 && g.n > 0) n[g.k] = (n[g.k] ?? 0) + g.n; return Object.entries(n).map(([k, v]) => `${k} ${v}`).sort().join(', '); };
+    // den starka bär ett rådjur, som väger mindre än hen orkar; vargen väger mer än den svaga orkar (vikterna i kilo, steg 16.3.295)
+    const tStark = bar(stark), kvarStark = SIM.styckaFallt(s, stark, tStark, 'radjur');
+    const tSvag = bar(svag), kvarSvag = SIM.styckaFallt(s, svag, tSvag, 'varg'), delar = Math.ceil(SIM.viktOf('varg') / SIM.viktOf('vargdel') - 1e-9);
     const hog = hogar();
     // delarna slaktas vid bänken
     setMat(s, {}); setAmount(s, 'vargkott', 0); setAmount(s, 'vargdel', 2);
     bearbetaVid(s, svag, SIM.DJUR.vargdel, 2);
     const kott = amountOf(s, 'vargkott');
     return [
-      [`den starka (orkar ${SIM.bordPlats(s, stark).toFixed(0)}) bär vargen hel`, kvarStark === 0 && tStark.carry === 1 && !tStark.items],
-      [`den svaga (orkar ${SIM.bordPlats(s, svag).toFixed(0)}) styckar den i två delar och bär ${tSvag.items?.vargdel ?? 0}`, tSvag.carry === 0 && (tSvag.items?.vargdel ?? 0) >= 1 && (tSvag.items?.vargdel ?? 0) + kvarSvag === 2],
+      [`den starka (orkar ${SIM.bordPlats(s, stark).toFixed(0)} kg) bär rådjuret (${SIM.viktOf('radjur')} kg) helt`, SIM.viktOf('radjur') <= SIM.bordPlats(s, stark) && kvarStark === 0 && tStark.carry === 1 && !tStark.items],
+      [`den svaga (orkar ${SIM.bordPlats(s, svag).toFixed(0)} kg) styckar vargen (${SIM.viktOf('varg')} kg) i ${delar} delar och bär ${tSvag.items?.vargdel ?? 0}`, tSvag.carry === 0 && (tSvag.items?.vargdel ?? 0) >= 1 && (tSvag.items?.vargdel ?? 0) + kvarSvag === delar],
       [`styckningen tar tid (${((tSvag.until - s.now) / SIM.MIN).toFixed(0)} min)`, tSvag.until > s.now],
       [`högen på platsen: ${hog}`, hog.includes('vargskinn 1') && (kvarSvag === 0 || hog.includes(`vargdel ${kvarSvag}`))],
       [`två delar slaktade gav ${kott} vargkött`, kott >= 10],

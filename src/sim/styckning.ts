@@ -1,5 +1,6 @@
 // Styckning (steg 6.6.1): ett fällt djur som väger mer än bäraren orkar med båda händerna styckas där det ligger, med kniv
-// och en kort stund per del. En styckdel väger STYCK.delVikt, så djuret blir vikten delat med den, avrundat uppåt. Bäraren
+// och en kort stund per del. En styckdel väger det som står på delens rad i SAKER, så djuret blir sin vikt delat med delens
+// vikt, avrundat uppåt (steg 16.3.295: båda i kilo, så att delarna tillsammans är djuret). Bäraren
 // tar så många delar som händerna orkar (minst en), och resten ligger kvar som en hög på platsen tillsammans med skinnet,
 // som dras av när djuret styckas. Högen hämtas i fler turer (bärandet i lager.ts) och kan tas av vargar eller ruttna.
 // Delarna är fortfarande vilt och slaktas vid slaktbänken (raden för delen i DJUR, redskap.ts). Vilka arter som styckas och
@@ -22,7 +23,6 @@ import { MIN, Person, State, Task } from './typer';
 import { bordPlats } from './utrustning';
 
 export const STYCK = balans('styckning', {
-  delVikt: 10, // en styckdel väger så här mycket; djuret blir vikten / delVikt delar, avrundat uppåt
   minPerDel: 3, // så här många minuter tar det att skära loss en del (en liten sak)
 });
 
@@ -38,7 +38,7 @@ const kanStycka = (s: State, p: Person, art: Djurart) => !!art.del && knows(p, '
 export function styckaFallt(s: State, p: Person, t: Task, k: string): number {
   const art = artAv(k);
   if (!art || !art.del || viktOf(k) <= bordPlats(s, p) + 1e-9 || !kanStycka(s, p, art)) return 0;
-  const delar = Math.ceil(viktOf(k) / STYCK.delVikt), dv = viktOf(art.del);
+  const dv = viktOf(art.del), delar = Math.max(1, Math.ceil(viktOf(k) / dv - 1e-9));
   const bar = SAKER[art.del]?.lyft ? 1 : Math.max(1, Math.min(delar, Math.floor(bordPlats(s, p) / dv + 1e-9))); // det som lyfts med båda händerna bärs ett i taget
   // djuret ligger i bördan (carry) eller bland sakerna (rådjuret från jakten, steg 6.6.2)
   const items = { ...(t.items ?? {}) };

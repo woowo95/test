@@ -1010,22 +1010,22 @@ SCENARIER.skogsrojning = {
 };
 
 SCENARIER.stackar = {
-  text: 'Stacken och vikten (steg 4.5.5.1, 6.1.8): en sak väger VIKT_STACK delat med stacken, om inte vikten står i registret, så en full stack av vad som helst väger lika mycket. Den som plockar upp tar så många hela saker som händerna orkar',
+  text: 'Stacken och vikten (steg 4.5.5.1, 6.1.8, 16.3.295): varje sak väger sina kilo på raden i SAKER, och stacken räknas inte om till vikt, så en full stack väger stacken gånger sakens vikt. Den som plockar upp tar så många hela saker som händerna orkar',
   kor: () => {
-    // en full stack av vad som helst väger lika mycket (det som inte har en egen vikt)
+    // en full stack väger stacken gånger sakens vikt i kilo
     const s = createState(1, START);
     const famn = (k: string) => load({ act: 'bara', phase: 'back', tx: 0, ty: 0, until: s.now, carry: 0, items: { [k]: STACK[k] } } as Task, s);
-    const fulla = ['skinn', 'flinta', 'rep', 'ben', 'sten', 'grenar'].filter(k => Math.abs(famn(k) - SIM.VIKT_STACK) > 1e-9);
-    // den som plockar upp harskinn tar så många som båda händerna orkar
+    const fulla = ['skinn', 'flinta', 'rep', 'ben', 'sten', 'grenar'].filter(k => Math.abs(famn(k) - STACK[k] * SIM.SAKER[k]!.vikt) > 1e-9);
+    // den som plockar upp kohudar tar så många som båda händerna orkar
     const p = living(s).find(q => ageOf(q, s.now) >= 18)!;
-    put(s, 'skinn', 60);
-    const g = (s.stackar ?? []).find(x => x.k === 'skinn')!;
+    put(s, 'kohud', 60);
+    const g = (s.stackar ?? []).find(x => x.k === 'kohud')!, hog = g.n;
     const t: Task = { act: 'bara', phase: 'go', tx: g.x + 0.5, ty: g.y + 0.5, until: s.now + HOUR, carry: 0, why: 'test', dark: false };
     SIM.pickUp(s, p, t, SIM.ryms(s, p));
-    const tog = t.items?.skinn ?? 0, orkar = Math.floor(SIM.capacity(s, p) / SIM.viktOf('skinn') + 1e-9);
+    const tog = t.items?.kohud ?? 0, orkar = Math.floor(SIM.capacity(s, p) / SIM.viktOf('kohud') + 1e-9);
     return [
-      [`en full stack väger ${SIM.VIKT_STACK}${fulla.length ? ` (fel: ${fulla.join(', ')})` : ''}`, fulla.length === 0],
-      [`ur en hög med 60 harskinn tar man så många som båda händerna orkar (${tog} av ${orkar})`, tog === orkar],
+      [`en full stack väger stacken gånger sakens kilo${fulla.length ? ` (fel: ${fulla.join(', ')})` : ''}`, fulla.length === 0],
+      [`ur en hög kohudar (${hog} på rutan) tar man så många som båda händerna orkar (${tog} av ${orkar})`, tog === orkar && orkar < hog],
     ];
   },
 };
