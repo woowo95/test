@@ -2,17 +2,20 @@ import { NARA } from './nara';
 import { tingOf } from './agande';
 import { straken } from './strak';
 import { bynsMitt, utanforByn } from './omrade';
-import { freeTools } from './agande';
+import { freeTools, ledigtTing } from './agande';
 import { budTillfalle, count, forstaGang, gjort, living, log } from './folk';
 import { wearUsed } from './redskap';
-import { allows, amountOf, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
+import { allows, amountOf, capacity, laggPaRutan, lagerFullt, overflow, type Zone } from './lager';
 import { groundOf, isForest, tileOf } from './mark';
 import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
-import { Act, DAY, H, HOUR, Person, State, Stock, Task, W, inMap } from './typer';
+import { Act, DAY, H, HOUR, HOUR_S, Person, SEC, State, Stock, Task, W, inMap } from './typer';
 import { bitAt, housesOf, iHusRek, type Rek } from './byggnad';
-import { SNABBARE } from './handlingar';
+import { ACTS, SNABBARE, redskapTal } from './handlingar';
+import { workRate } from './ekonomi';
+import { kroppFart } from './gang';
+import { kunnaFart } from './kunna';
 import { balans } from './balans';
 import { faltBrist, faltOf, faltRuta } from './odling';
 import { stubbeOn, stubbRutor } from './stubbar';
@@ -189,12 +192,51 @@ export function stockLager(s: State, utom?: (k: Stock) => boolean): Record<strin
   }
   return { ved, virke };
 }
-const nearestStock = (s: State, p?: Person) => {
+// Stock och träd väger lika (steg 16.3.293): vad en stam ger per timme i hela saker (ved när den huggs, virke när den klyvs) för p,
+// med gången dit, alla turerna hem med det p orkar bära, klyvningen eller huggandet och, för ett träd som står, fällningen.
+// ved och grenar = det som finns i stammen, fall = fällningens tid i ms (0 för en stam som redan ligger). Bördan på en tur är
+// saken och grenarna som följer med den (grenarMed i steg.ts). Hem är byns mitt, dit veden bärs
+export const grenarKrok: { med: (s: State) => number } = { med: () => 1 }; // den del av grenarna som följer med (sätts av steg.ts)
+// Det en stam ger: en rad per handling, med hur mycket av stammens trä en sak tar (tra) och om bara hela saker räknas (hel: virket
+// kluvs bara ur en stam som räcker till ett, klyvStam). Saken är det handlingen ger (ger i ACTS)
+export type StamAct = 'hugga' | 'klyva';
+const STAM_GER: Record<StamAct, { tra: number; hel?: true }> = { hugga: { tra: 1 }, klyva: { tra: SKOG.virkeVed, hel: true } };
+const stamSaker = (act: StamAct, ved: number) => { const r = STAM_GER[act]; return r.hel ? Math.floor(ved / r.tra + 1e-9) : ved / r.tra; };
+export function stamTakt(s: State, p: Person, act: StamAct, ved: number, grenar: number, x: number, y: number, fall = 0) {
+  const n = stamSaker(act, ved);
+  if (n <= 0) return 0;
+  const yxa = ledigtTing(s, p, 'yxa')?.k, rad = yxa ? ACTS[act].redskap?.[yxa] : undefined;
+  const takt = workRate(s, p, act) * (rad?.ger ?? 1) * (ACTS[act].takt ?? 1); // saker i sekunden (arbetsTakt i steg.ts)
+  const sak = ACTS[act].ger!, gren = grenarKrok.med(s) * (grenar / ved) * STAM_GER[act].tra; // grenarna per sak
+  const bar = Math.max(1, Math.floor(capacity(s, p) / (viktOf(sak) + gren * viktOf('grenar')) + 1e-9)), turer = Math.ceil(n / bar - 1e-9);
+  const hem = bynsMitt(s), v = kroppFart(p, s.now);
+  const gang = (Math.hypot(x - p.x, y - p.y) + (2 * turer - 1) * Math.hypot(x - hem.x - 0.5, y - hem.y - 0.5)) / v; // sekunder
+  const tid = gang + n / Math.max(1e-9, takt) + (fall > 0 ? fall / SEC / redskapTal('falla', yxa).fart / kunnaFart(s, p, 'falla', yxa) : 0);
+  return n / tid * HOUR_S;
+}
+// den liggande stam p helst tar hand om: den över ett färdigt hus och den p själv fällt först (steg 9.2.86, 9.2.87), sedan de där
+// ett hus ska stå, och annars den som ger mest per timme (stamTakt)
+const nearestStock = (s: State, p?: Person, act: StamAct = 'hugga') => {
   const over = stockOverHus(s) ?? (p && egenStock(s, p));
   if (over) return over;
-  const b = groundOf(s).built, onSite = (k: Stock) => b?.[tileOf(k.x, k.y)] ? 0 : 1; // stammarna där huset ska stå först
-  return stocks(s).filter(k => k.ved > 0).sort((a, c) => onSite(a) - onSite(c) || utanforByn(s, a.x, a.y) - utanforByn(s, c.x, c.y))[0];
+  const b = groundOf(s).built, kvar = stocks(s).filter(k => stamSaker(act, k.ved) > 0);
+  const site = kvar.filter(k => b?.[tileOf(k.x, k.y)]); // stammarna där huset ska stå först
+  if (site.length || !p) return (site.length ? site : kvar).sort((a, c) => utanforByn(s, a.x, a.y) - utanforByn(s, c.x, c.y))[0];
+  let best: Stock | undefined, bv = -1;
+  for (const k of kvar) { const t = stamTakt(s, p, act, k.ved, k.grenar, k.x, k.y); if (t > bv) { bv = t; best = k; } }
+  return best;
 };
+// stammen att ta hand om eller trädet att fälla (steg 16.3.293): det som ger mest ved eller virke per timme vinner, och ingen av dem
+// går först. Stammen över ett färdigt hus och den p själv fällt tas om hand före nästa fällning (steg 9.2.86, 9.2.87)
+export function stamEllerTrad(s: State, p: Person, act: StamAct): { stam: Stock } | { trad: { x: number; y: number } } | undefined {
+  const k = nearestStock(s, p, act);
+  if (k && (k === stockOverHus(s) || k === egenStock(s, p))) return { stam: k };
+  const t = treeSpot(s, fellingTiles(s, p), p);
+  if (!t) return k && { stam: k };
+  if (!k) return { trad: t };
+  const i = tileOf(t.x, t.y), st = stamAv(groundOf(s), i), tradT = stamTakt(s, p, act, st.ved, st.grenar, t.x, t.y, fallTid(s, i));
+  return stamTakt(s, p, act, k.ved, k.grenar, k.x, k.y) >= tradT ? { stam: k } : { trad: t };
+}
 
 // trädet faller: det blir en liggande stam, och där det stod växer högt gräs
 export function fellTree(s: State, p: Person, x: number, y: number) {
@@ -308,15 +350,14 @@ export const klyvStam = (s: State) => (s.stockar ?? []).filter(k => k.ved >= SKO
 // (withTools i val.ts, steg 6.2.17), eller samlas grenar
 export function axeTask(s: State, p: Person): { act: Act; x: number; y: number; ref?: number; dur?: number; why: string } | undefined {
   if (freeTools(s, p, 'yxa') > 0) { // en yxa som ingen annan fäller eller hugger med
-    const k = nearestStock(s, p);
-    if (k) return { act: 'hugga', x: k.x + 0.3, y: k.y + 0.2, ref: k.id, why: 'Hugger ved av en fälld stam' };
-    const t = treeSpot(s, fellingTiles(s, p), p);
-    if (t) return { act: 'falla', x: t.x, y: t.y, dur: fallTid(s, tileOf(t.x, t.y)), why: 'Har en yxa och fäller ett träd' };
+    const v = stamEllerTrad(s, p, 'hugga'); // det som ger mest ved per timme (steg 16.3.293)
+    if (v && 'stam' in v) { const k = v.stam; return { act: 'hugga', x: k.x + 0.3, y: k.y + 0.2, ref: k.id, why: 'Hugger ved av en fälld stam' }; }
+    if (v) { const t = v.trad; return { act: 'falla', x: t.x, y: t.y, dur: fallTid(s, tileOf(t.x, t.y)), why: 'Har en yxa och fäller ett träd' }; }
   }
   return undefined;
 }
 import { rutorAv } from './odling';
 import { fyndAt } from './fynd';
 import { BIN, retaBo } from './bin';
-import { iSlag } from './saker';
+import { iSlag, viktOf } from './saker';
 import { tanke } from './tankar';

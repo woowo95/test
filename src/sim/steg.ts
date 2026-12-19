@@ -57,7 +57,7 @@ import { lyssnaSteg, upptradaKlar, upptradaSteg } from './framtradande';
 import { tittaSteg } from './sport';
 import { harReceptVatten, redskapIHanden, taReceptVatten, tidyTools } from './agande';
 import { kvEffekt } from './kvalitet';
-import { SKOG, chopStock, fallTid, fellTree, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
+import { SKOG, chopStock, fallTid, fellTree, grenarKrok, rotStumps, stocks, slyRojt, stubbeGravd } from './skog';
 import { needLadder, noticeTheft, stole, takeMaterial, getable, ataPortion, brukTimme } from './behov';
 import { iHelaForradet, laggPaRutan, stacksOf, isStored, capacity, mayTake, avbryt, backSpot, barHem, bordSlag, carryKind, fetchSpot, helaIBordan, isCarrying, load, pickUp, placeTools, sakerPaGolvet, storeLoad, tidyStore, wearStore, ownsAmount, use, put, amountOf, harTillHands, iRackhall, iBordan, bordanAv, narmasteMed, uttagVakt } from './lager';
 import { FOOD, SAKER, bransleSlag, isFood, viktOf } from './saker';
@@ -1009,10 +1009,13 @@ function pregnancy(s: State, p: Person, a: number, pop: number, dtSec: number) {
 // den del av grenarna från en stam som huggs eller klyvs som följer med hem (steg 12.1.52, 13.8.4, 15.1.45): alla under grenarnas
 // materialtak, och över det en allt mindre del, (taket / det byn har)², som det mjuka taket i valet; resten lämnas på marken.
 // Grenarna som bränsle räknas i materialtaket (MATERIALMAL.grenar), inte i vedens
-export const grenarMed = (s: State, tk: Task) => {
-  const har = forradAv(s, 'grenar') + (tk.items?.grenar ?? 0), tak = materialTak(s, 'grenar');
+export const grenarMed = (s: State, tk: Task) => grenarAndel(s, tk.items?.grenar ?? 0);
+// ... med bar grenar redan i händerna. Valet mellan stock och träd räknar bördan med samma andel (stamTakt i skog.ts, steg 16.3.293)
+function grenarAndel(s: State, bar: number) {
+  const har = forradAv(s, 'grenar') + bar, tak = materialTak(s, 'grenar');
   return har < tak ? 1 : (tak / Math.max(1e-9, har)) ** 2;
-};
+}
+grenarKrok.med = s => grenarAndel(s, 0);
 // den som tänder och fått slut på tändmaterialet behåller flintan och hämtar bara mer av det som fattas (steg 13.10.27). Finns
 // det inget mer i förrådet ger hen upp och bär hem flintan
 function merTandmaterial(s: State, p: Person, t: Task, f: Fire) {
