@@ -9,7 +9,7 @@ import { gridOf } from './byggnad';
 import { getMap } from './karta';
 import { iByn } from './omrade';
 import { kvHaller } from './kvalitet';
-import { strandNu } from './sjo';
+import { iVattnetNu, strandNu } from './sjo';
 import { fangaRadjur, radjurNara, radjurVagNu } from './djur';
 
 // ---------- fiskarterna (steg 7.4.3) ----------
@@ -19,13 +19,14 @@ import { fangaRadjur, radjurNara, radjurVagNu } from './djur';
 // Ur den långa kodkartan (steg 16.1.47):
 // Fisken (steg 7.4): registret `FISKAR` med arterna och årstiderna, mjärden (`MJARDE`, sätts ut och vittjas) och
 // fällorna (`FALLOR`, snaran och gropen).
-export interface FiskDef { namn: string; sak: string; sasong: [number, number, number, number]; slit: number; mjarde?: true; nat?: number } // nat = så här många gånger oftare i nätet än annars (steg 9.6.17)
+export interface FiskDef { namn: string; sak: string; sasong: [number, number, number, number]; slit: number; ute: number; mjarde?: true; nat?: number } // nat = så här många gånger oftare i nätet än annars (steg 9.6.17)
+// ute = så här många gånger så gärna nappar arten MJARDE.uteRutor rutor eller längre från land som vid stranden (steg 16.3.292); däremellan jämnt
 export const FISKAR: Record<string, FiskDef> = {
-  abborre: { namn: 'Abborre', sak: 'abborre', sasong: [1, 0.6, 1, 0.6], slit: 1 },
-  gadda: { namn: 'Gädda', sak: 'gadda', sasong: [0.1, 0.6, 0.15, 0.6], slit: 2 },
-  mort: { namn: 'Mört', sak: 'mort', sasong: [0.2, 1, 1, 0.8], slit: 1, mjarde: true },
-  braxen: { namn: 'Braxen', sak: 'braxen', sasong: [0.05, 0.08, 0.1, 0.06], slit: 1, nat: 12 }, // steg 9.6.17: nästan bara i nätet
-  sik: { namn: 'Sik', sak: 'sik', sasong: [0.08, 0.05, 0.04, 0.1], slit: 1, nat: 12 },
+  abborre: { namn: 'Abborre', sak: 'abborre', sasong: [1, 0.6, 1, 0.6], slit: 1, ute: 1 },
+  gadda: { namn: 'Gädda', sak: 'gadda', sasong: [0.1, 0.6, 0.15, 0.6], slit: 2, ute: 0.5 },
+  mort: { namn: 'Mört', sak: 'mort', sasong: [0.2, 1, 1, 0.8], slit: 1, ute: 0.5, mjarde: true },
+  braxen: { namn: 'Braxen', sak: 'braxen', sasong: [0.05, 0.08, 0.1, 0.06], slit: 1, ute: 2, nat: 12 }, // steg 9.6.17: nästan bara i nätet
+  sik: { namn: 'Sik', sak: 'sik', sasong: [0.08, 0.05, 0.04, 0.1], slit: 1, ute: 2, nat: 12 },
 };
 const FISK_LIST = Object.keys(FISKAR);
 export const MJARDE = balans('mjarde', {
@@ -39,11 +40,23 @@ export const MJARDE = balans('mjarde', {
   andel: 0.1, // byn vill ha så många mjärdar att de ger så här stor del av maten den äter (steg 10.2.12)
   rikMax: 1.5, // rikare vatten än så här räknas inte
   beteNapp: 1.33, // den som har en mört med sig får så här många gånger fler napp (steg 7.4.4), och en mört går åt per fisketur
+  uteRutor: 2, // så här många rutor från land nappar arterna fullt ut så som FISKAR.ute säger (steg 16.3.292)
 });
-// vilken fisk det blev: med metspö, spjut eller händerna efter årstiden; mörten bara i mjärden
-export function valjFisk(s: State, p: Person, iMjarde = false, nat = false) {
-  const ai = ageIndex(s), kand = FISK_LIST.filter(k => iMjarde ? FISKAR[k].mjarde : !FISKAR[k].mjarde);
-  const v = (k: string) => FISKAR[k].sasong[ai] * (nat ? FISKAR[k].nat ?? 1 : 1); // braxen och sik nästan bara i nätet (steg 9.6.17)
+// hur många rutor rutan (x, y) ligger från land, högst MJARDE.uteRutor (steg 16.3.292): land är det som inte är vatten nu,
+// och bryggan räknas inte som land, så den som fiskar längst ut på bryggan eller genom isen fiskar långt ut
+export function franLand(s: State, x: number, y: number) {
+  const fx = Math.floor(x), fy = Math.floor(y), br = gridOf(s).brygga;
+  for (let r = 0; r < MJARDE.uteRutor; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const nx = fx + dx, ny = fy + dy, i = ny * W + nx;
+    if (inMap(nx, ny) && !iVattnetNu(s, i) && !br[i]) return r;
+  }
+  return MJARDE.uteRutor;
+}
+// vilken fisk det blev på platsen (x, y): med metspö, spjut, nät eller händerna efter årstiden och avståndet från land; mörten bara i mjärden
+export function valjFisk(s: State, p: Person, x: number, y: number, iMjarde = false, nat = false) {
+  const ai = ageIndex(s), kand = FISK_LIST.filter(k => iMjarde ? FISKAR[k].mjarde : !FISKAR[k].mjarde), ut = franLand(s, x, y) / MJARDE.uteRutor;
+  const v = (k: string) => FISKAR[k].sasong[ai] * (nat ? FISKAR[k].nat ?? 1 : 1) * (1 + (FISKAR[k].ute - 1) * ut); // braxen och sik nästan bara i nätet (steg 9.6.17), och arterna nappar olika gärna långt ut (steg 16.3.292)
   let sum = 0;
   for (const k of kand) sum += v(k);
   let r = rnd(s, 'arbete', p) * sum;
@@ -53,9 +66,9 @@ export function valjFisk(s: State, p: Person, iMjarde = false, nat = false) {
 // ---------- fällorna (steg 7.4.2, 7.5.10 och 7.5.11) ----------
 // En fälla görs vid fångstbänken och sätts ut, och fångstgropen grävs där den ska ligga (steg 10.2.84). Den fångar medan ingen är där och vittjas av den som går förbi (arbetet vittja). Varje
 // sort är en rad: var den sätts (vid vattnet eller i skogen), vad den fångar och chansen per timme gånger hur rikt det är där
-export interface FallaDef { namn: string; namnDen: string; plats: 'strand' | 'skog'; lager: string; fangst: number; ger: (s: State, p: Person) => string; slits: number; gravs?: true; rik?: (s: State, x: number, y: number) => number; vag?: (s: State) => (x: number, y: number) => number; fangad?: (s: State, x: number, y: number) => void } // rik = det som kan fångas nära nu (annars lagret i värmekartan), vag = var djuren går nu, för platsen, och fangad = djuret som fångades är borta (steg 13.4.3) // gravs: grävs där den ska ligga, med benspaden (fångstgropen, steg 10.2.84)
+export interface FallaDef { namn: string; namnDen: string; plats: 'strand' | 'skog'; lager: string; fangst: number; ger: (s: State, p: Person, x: number, y: number) => string; slits: number; gravs?: true; rik?: (s: State, x: number, y: number) => number; vag?: (s: State) => (x: number, y: number) => number; fangad?: (s: State, x: number, y: number) => void } // rik = det som kan fångas nära nu (annars lagret i värmekartan), vag = var djuren går nu, för platsen, och fangad = djuret som fångades är borta (steg 13.4.3) // gravs: grävs där den ska ligga, med benspaden (fångstgropen, steg 10.2.84)
 export const FALLOR: Record<string, FallaDef> = {
-  mjarde: { namn: 'Mjärde', namnDen: 'Mjärden', plats: 'strand', lager: 'fiske', fangst: MJARDE.fangst, ger: (s, p) => valjFisk(s, p, true), slits: 0 },
+  mjarde: { namn: 'Mjärde', namnDen: 'Mjärden', plats: 'strand', lager: 'fiske', fangst: MJARDE.fangst, ger: (s, p, x, y) => valjFisk(s, p, x, y, true), slits: 0 },
   snara: { namn: 'Snara', namnDen: 'Snaran', plats: 'skog', lager: 'jakt', fangst: MJARDE.snaraFangst, ger: (s, p) => rnd(s, 'arbete', p) < MJARDE.snaraFagel ? 'fagel' : 'vilt', slits: MJARDE.snaraSlit },
   bur: { namn: 'Bur', namnDen: 'Buren', plats: 'skog', lager: 'jakt', fangst: MJARDE.burFangst, ger: () => 'kulting', slits: MJARDE.snaraSlit }, // kultingen bärs hem levande och blir byns gris (steg 10.10.13)
   grop: { namn: 'Fångstgrop', namnDen: 'Fångstgropen', plats: 'skog', lager: 'jakt', fangst: MJARDE.gropFangst, ger: () => 'radjur', slits: 0, gravs: true, rik: radjurNara, vag: radjurVagNu, fangad: fangaRadjur }, // där rådjuren går (steg 13.4.3)
@@ -78,7 +91,7 @@ export function stepMjardar(s: State, dt = 3600) {
     if (!p) return;
     const rik = d.rik ? d.rik(s, m.x, m.y) : Math.min(MJARDE.rikMax, richness(s, d.lager as 'fiske', m.x, m.y));
     if (!chansPer(s, d.fangst * rik, 3600, dt, 'arbete', p)) continue;
-    const k = d.ger(s, p);
+    const k = d.ger(s, p, m.x, m.y);
     m.fisk[k] = (m.fisk[k] ?? 0) + 1; m.n++;
     if (d.fangad) d.fangad(s, m.x, m.y); else takeFrom(s, d.lager as Lager, m.x + 0.5, m.y + 0.5, 1); // det fångade är borta ur lagret (steg 15.1.129)
     if (forstaGang(s, 'fallaFangst_' + (m.k ?? 'mjarde'))) log(s, `Byns första ${d.namn.toLowerCase()} fångade något.`, 'world');

@@ -463,7 +463,7 @@ SCENARIER.bur = {
     const r = RECEPT.bur, recept = r.av.grenar === 4 && r.av.rep === 2 && r.min === 4;
     const tek = TEK.bur, krav = !!tek && tek.krav.includes('fangstbank') && tek.krav.includes('snara');
     const bank = STATIONER.fangstbank.gor.includes('bur') && STATIONER.fangstbank.bara.includes('bur');
-    const f = FALLOR.bur, fall = f.fangst === 0.005 && f.plats === 'skog' && f.ger(s, p) === 'kulting' && f.slits > 0;
+    const f = FALLOR.bur, fall = f.fangst === 0.005 && f.plats === 'skog' && f.ger(s, p, 0, 0) === 'kulting' && f.slits > 0;
     const m = sattUt(s, p, 'bur')!, ute = !!m && !iByn(s, m.x, m.y);
     m.fisk = { kulting: 1 }; m.n = 1; vittja(s, p, m); stepBoskap(s);
     const g = tamdjurOf(s).find(d => d.art === 'gris');

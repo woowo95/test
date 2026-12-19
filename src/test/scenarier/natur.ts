@@ -2763,7 +2763,7 @@ SCENARIER.mjarde = {
     SIM.vittja(s, p, m);
     const fick = SIM.amountOf(s, 'mort') === 2 && m.n === 0;
     // rensa
-    let napp = 0; for (let i = 0; i < 400; i++) if (SIM.valjFisk(s, p, true) === 'mort') napp++;
+    let napp = 0; for (let i = 0; i < 400; i++) if (SIM.valjFisk(s, p, m.x, m.y, true) === 'mort') napp++;
     return [
       ['fångstbänken är 3×2 rutor, och där görs mjärden', bankOk],
       ['gäddan sliter mer och nappar bäst på våren och hösten, abborren på sommaren, mörten i mjärden', artOk],

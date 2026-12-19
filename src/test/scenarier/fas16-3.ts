@@ -5470,3 +5470,38 @@ SCENARIER.stubbved = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.fiskdjup = {
+  text: 'Steg 16.3.292: fisken nappar efter avståndet från land. Varje art har en kolumn i FISKAR för hur gärna den nappar långt ut, och valjFisk väger arterna med avståndet från land till platsen där man fiskar: sik och braxen nappar dubbelt så gärna 2 rutor eller längre ut som vid stranden, gädda och mört dubbelt så gärna nära stranden, och abborren lika överallt. Samma by fiskar med nät 200 gånger från stranden och 200 gånger 3 rutor ut på våren',
+  kor: () => {
+    const { FISKAR, valjFisk, franLand, iVattnetNu, strandNu, inMap } = SIM;
+    const s = SIM.createState(1, START); klockan(s, 10); // byn vid den stora sjön
+    const { W, H } = SIM; // kartans storlek först när byn finns
+    s.now = SIM.ageStart(s, 1) + 3 * SIM.HOUR; // våren: alla arter nappar, och nätet tar braxen och sik
+    const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    // hur många rutor det är till land (ring för ring, som franLand men utan taket)
+    const tillLand = (x: number, y: number) => { for (let r = 0; r < 20; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const nx = x + dx, ny = y + dy; if (inMap(nx, ny) && !iVattnetNu(s, ny * W + nx)) return r; } return 99; };
+    const sh = strandNu(s);
+    let strand: { x: number; y: number } | undefined, ute: { x: number; y: number } | undefined, bs = Infinity, bu = Infinity;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (sh[y * W + x] && d < bs) { bs = d; strand = { x, y }; }
+      if (iVattnetNu(s, y * W + x) && d < bu && tillLand(x, y) === 3) { bu = d; ute = { x, y }; }
+    }
+    if (!strand || !ute) return [['byn har en strand och vatten 3 rutor ut', false]];
+    // samma by på båda platserna (en kopia var, så att slumpen drar samma tal): skillnaden kommer då bara av platsen
+    const fiska = (at: { x: number; y: number }) => { const b = SIM.cloneState(s), q = SIM.living(b).find(r => r.id === p.id)!, n: Record<string, number> = {}; for (let i = 0; i < 200; i++) { const k = valjFisk(b, q, at.x, at.y, false, true); n[k] = (n[k] ?? 0) + 1; } return n; };
+    const vs = fiska(strand), vu = fiska(ute);
+    const per = (n: Record<string, number>, ks: string[]) => ks.reduce((a, k) => a + (n[k] ?? 0), 0) / Math.max(1, n.abborre ?? 0);
+    const sbS = per(vs, ['sik', 'braxen']), sbU = per(vu, ['sik', 'braxen']), gmS = per(vs, ['gadda', 'mort']), gmU = per(vu, ['gadda', 'mort']);
+    const visa = (n: Record<string, number>) => Object.keys(FISKAR).map(k => `${n[k] ?? 0} ${FISKAR[k].namn.toLowerCase()}`).join(', ');
+    return [
+      [`FISKAR har en kolumn för hur gärna arten nappar långt ut: sik ${FISKAR.sik.ute}, braxen ${FISKAR.braxen.ute}, gädda ${FISKAR.gadda.ute}, mört ${FISKAR.mort.ute}, abborre ${FISKAR.abborre.ute}`, FISKAR.sik.ute === 2 && FISKAR.braxen.ute === 2 && FISKAR.gadda.ute === 0.5 && FISKAR.mort.ute === 0.5 && FISKAR.abborre.ute === 1],
+      [`stranden ligger ${franLand(s, strand.x, strand.y)} rutor från land och platsen ute ${franLand(s, ute.x, ute.y)} (taket ${SIM.MJARDE.uteRutor})`, franLand(s, strand.x, strand.y) === 0 && franLand(s, ute.x, ute.y) === SIM.MJARDE.uteRutor],
+      [`vid stranden: ${visa(vs)}`, true],
+      [`3 rutor ut: ${visa(vu)}`, true],
+      [`ute kommer ${(sbU / Math.max(1e-9, sbS)).toFixed(2)} gånger så många sik och braxen per abborre som vid stranden (${sbU.toFixed(2)} mot ${sbS.toFixed(2)}, minst 1,8)`, sbU >= 1.8 * sbS && sbS > 0],
+      [`vid stranden kommer ${(gmS / Math.max(1e-9, gmU)).toFixed(2)} gånger så många gäddor och mörtar per abborre som ute (${gmS.toFixed(2)} mot ${gmU.toFixed(2)}, minst 1,8)`, gmS >= 1.8 * gmU && gmU > 0],
+    ];
+  },
+};
