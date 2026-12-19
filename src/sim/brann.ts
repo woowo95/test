@@ -126,6 +126,9 @@ export function branningUppgift(s: State, t: Station) {
 }
 // det som hämtas till stationen (HAMTAS i hamtning.ts): det som läggs in, när stationen är tom
 export const branningHamtas = (s: State, tk: Task) => { const t = stationerOf(s).find(x => x.id === tk.ref), d = t && defFor(t)?.[1]; return d && !branningI(s, t!) ? { ...d.in } : undefined; };
+// det av det som hämtas som ska vara torrt (fältet torr i BRANNINGAR): hämtningen räknar och tar det bara ur de torra högarna,
+// som harIn räknar det (Hamtas.torr i hamtning.ts, steg 16.3.291)
+export const branningTorr = (s: State, tk: Task) => { const t = stationerOf(s).find(x => x.id === tk.ref); return t && defFor(t)?.[1].torr; };
 // arbetet är klart (KLAR i steg.ts): en tom station laddas och tänds, en klar töms och det som kom ut läggs i en hög där
 export function branningKlar(s: State, p: Person, tk: Task) {
   const t = stationerOf(s).find(x => x.id === tk.ref), e = t && defFor(t);

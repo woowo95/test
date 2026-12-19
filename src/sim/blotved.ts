@@ -2,7 +2,7 @@ import { balans } from './balans';
 import { roofed } from './byggnad';
 import { KROPP } from './folk';
 import { heatAt } from './eld';
-import { amountOf, isStored, stacksOf } from './lager';
+import { amountOf, blotAv, stacksOf } from './lager';
 import { HOUR_S, State } from './typer';
 import { nederbord, temperature, vaderNu } from './vader';
 import { stationerOf } from './stationer';
@@ -50,9 +50,6 @@ export function stepBlotVed(s: State, dtSec: number) {
   }
   if (nb) for (const t of stationerOf(s)) if (t.tork?.length && !TORK_RAD[t.k]?.regn /* rökeriet arbetar i regn (TORK_RAD, matlagning.ts) */ && !roofed(s, t.x, t.y)) for (const q of t.tork) q.t += dtSec * 1000;
 }
-// så mycket torr ved byn har (k: det som ligger torrt av en annan sak; bara veden har blöta högar, steg 16.3.122)
-export function torrVed(s: State, k = 'ved') {
-  let n = amountOf(s, k);
-  for (const a of stacksOf(s)) if (a.k === k && a.blot && isStored(s, a.x, a.y)) n -= a.n; // bara det som räknas i förrådet (steg 12.1.55)
-  return Math.max(0, n);
-}
+// så mycket torr ved byn har (k: det som ligger torrt av en annan sak; bara veden har blöta högar, steg 16.3.122), där frågan
+// ställs: i förrådet (steg 12.1.55), eller inom räckhåll (iRackhall i lager.ts, steg 16.3.291)
+export const torrVed = (s: State, k = 'ved') => Math.max(0, amountOf(s, k) - blotAv(s, k));

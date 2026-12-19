@@ -37,7 +37,7 @@ import { SKRIFT } from './skriftTal';
 import { resaHamtas } from './resa';
 import { fargaHamtas } from './farg';
 
-export interface Hamtas { av: (s: State, p: Person, tk: Task) => Record<string, number> | undefined; borja?: (s: State, p: Person, tk: Task) => void; /* när hämtningen börjar (stationen påbörjas, steg 15.1.43) */ byns?: boolean; fran?: (s: State, p: Person, tk: Task) => Fran; direkt?: true; hinner?: (s: State, p: Person, tk: Task, dit: { x: number; y: number }) => boolean } // hinner = hämtningen väger tiden: går hen till stacken eller till platsen med det hen har (steg 15.1.189) // direkt = hämtningen börjar när uppgiften väljs, inte när hen är framme (larmet: platsen i raden flyttas medan hen går, steg 15.1.189) // fran = den som äger det (en tro, steg 10.3.19), för alla slag eller per slag
+export interface Hamtas { av: (s: State, p: Person, tk: Task) => Record<string, number> | undefined; torr?: (s: State, p: Person, tk: Task) => string | undefined; /* slaget som ska vara torrt: det räknas och tas bara ur torra högar (torrVed, steg 16.3.291) */ borja?: (s: State, p: Person, tk: Task) => void; /* när hämtningen börjar (stationen påbörjas, steg 15.1.43) */ byns?: boolean; fran?: (s: State, p: Person, tk: Task) => Fran; direkt?: true; hinner?: (s: State, p: Person, tk: Task, dit: { x: number; y: number }) => boolean } // hinner = hämtningen väger tiden: går hen till stacken eller till platsen med det hen har (steg 15.1.189) // direkt = hämtningen börjar när uppgiften väljs, inte när hen är framme (larmet: platsen i raden flyttas medan hen går, steg 15.1.189) // fran = den som äger det (en tro, steg 10.3.19), för alla slag eller per slag
 // vems det som hämtas är: en ägare för allt, eller per slag en ägare och hur många av dem som är hens (resten tas som vanligt)
 export type Fran = number | Record<string, [number, number]> | undefined;
 // ägaren att leta efter i stackarna: den vars del av slaget k ännu inte hämtats
@@ -130,12 +130,16 @@ const INGEN_FARA = { kyla: false, gras: 0 };
 const hamtasFor = (act: Act): Hamtas | undefined => HAMTAS[act] ?? (PROJEKT[act]?.recept ? { av: (s, p) => PROJEKT[act]!.recept!(s, p, INGEN_FARA)?.av } : undefined);
 
 // en stack där p kan få något av slagen (getable), som när veden till elden hämtas: inte en stack med bara kyrkans
-const fanns = (s: State, p: Person, slag: string[], fran?: number | Record<string, number>) => (x: number, y: number) => iRackhall(x, y, () => slag.some(k => { const a = typeof fran === 'object' ? fran[k] : fran; return a !== undefined ? ownsId(s, a, k) >= 1 : getable(s, p, k) - iBordan(p, k) >= 1; })); // (och det som ska vara en bestämd ägares: en stack med hens)
+const fanns = (s: State, p: Person, slag: string[], fran?: number | Record<string, number>) => (x: number, y: number) => iRackhall(x, y, () => slag.some(k => { const a = typeof fran === 'object' ? fran[k] : fran; return a !== undefined ? ownsId(s, a, k) >= 1 : kanFa(s, p, k) - iBordan(p, k) >= 1; })); // (och det som ska vara en bestämd ägares: en stack med hens)
+// det p kan få av slaget k där frågan ställs (getable), och av det som ska vara torrt bara det torra (torrVed) och det hen bär
+// (som harIn i brann.ts räknar det)
+const torrSlag = (s: State, p: Person) => { const tk = p.task; return tk && hamtasFor(tk.act)?.torr?.(s, p, tk); };
+const kanFa = (s: State, p: Person, k: string) => torrSlag(s, p) === k ? Math.min(getable(s, p, k) - iBordan(p, k), torrVed(s, k)) + iBordan(p, k) : getable(s, p, k);
 // det av materialet som inte finns inom räckhåll från där p står, eller i det hen bär
 // Det som ska vara en bestämd ägares (fran: kyrkans mat vid högtiden, den egna maten) finns bara om det är hens
 function saknas(s: State, p: Person, av: Record<string, number>) {
   const ut: Record<string, number> = {}, tk = p.task, fran = tk && hamtasFor(tk.act)?.fran?.(s, p, tk);
-  iRackhall(p.x, p.y, () => { for (const [k, n] of Object.entries(av)) { const a = tk && agareAv(fran, k, tk), v = Math.max(n - getable(s, p, k) - (tk?.hamtad ? 0 : tk?.items?.[k] ?? 0), a === undefined ? 0 : (typeof fran === 'object' ? fran[k]![1] : n) - ownsId(s, a, k) - (tk?.ag?.[k]?.[a] ?? 0)); if (v > 1e-9) ut[k] = v; } });
+  iRackhall(p.x, p.y, () => { for (const [k, n] of Object.entries(av)) { const a = tk && agareAv(fran, k, tk), v = Math.max(n - kanFa(s, p, k) - (tk?.hamtad ? 0 : tk?.items?.[k] ?? 0), a === undefined ? 0 : (typeof fran === 'object' ? fran[k]![1] : n) - ownsId(s, a, k) - (tk?.ag?.[k]?.[a] ?? 0)); if (v > 1e-9) ut[k] = v; } });
   return ut;
 }
 // när uppgiften väljs: det som hämtas direkt (Hamtas.direkt) hämtas genast, så att platsen (tk.site) kan flytta medan hen går (steg 15.1.189)
@@ -179,19 +183,19 @@ export function hamtat(s: State, p: Person, tk: Task) {
     hamtaDirekt(s, p, tk);
     return;
   }
-  const av = tk.hamta!, h = hamtasFor(tk.act), byns = h?.byns ?? false, fran = h?.fran?.(s, p, tk);
+  const av = tk.hamta!, h = hamtasFor(tk.act), byns = h?.byns ?? false, fran = h?.fran?.(s, p, tk), torr = h?.torr?.(s, p, tk);
   let fick = 0;
   // vid stacken tas det ur stackarna, inte ur det hen redan bär (annars går det ur bördan och tillbaka i den, om och om igen)
   tk.hamtad = undefined;
   iRackhall(p.x, p.y, () => {
     for (const [k, n] of Object.entries(av)) {
       // så mycket hen orkar bära, och en sak i taget också när den är tyngre än så (ett helt djur dras)
-      const v = Math.min(Math.ceil(n - (tk.items?.[k] ?? 0) - 1e-9), Math.max(tk.items ? 0 : 1, Math.floor((capacity(s, p) - load(tk, s)) / viktOf(k) + 1e-9)));
-      if (v <= 0) continue;
+      let v = Math.min(Math.ceil(n - (tk.items?.[k] ?? 0) - 1e-9), Math.max(tk.items ? 0 : 1, Math.floor((capacity(s, p) - load(tk, s)) / viktOf(k) + 1e-9)));
+      if (v <= 0 || torr === k && (v = Math.min(v, Math.floor(torrVed(s, k) + 1e-9))) <= 0) continue; // det som ska vara torrt: så mycket som ligger torrt här
       // bara hela saker bärs, för varje ägare: en ägares del av en sak (påbörjad) blir kvar som påbörjad
       // det som är en annan ägares (kyrkans mat vid högtiden) tas av hens, resten som vanligt
       const fk = agareAv(fran, k, tk), nf = fk === undefined ? 0 : typeof fran === 'object' ? Math.min(v, Math.ceil(fran[k]![1] - (tk.ag?.[k]?.[fk] ?? 0) - 1e-9)) : v;
-      const had = tk.items?.[k] ?? 0, ut: Uttag = { blot: 0, hela: true };
+      const had = tk.items?.[k] ?? 0, ut: Uttag = { blot: 0, hela: true, torr: torr === k || undefined };
       const a = nf > 0 ? use(s, p, k, nf, true, fk, ut) : {}, b = v - sumOf(a) > 1e-9 && (typeof fran === 'object' || fk === undefined) ? takeMaterial(s, p, k, v - sumOf(a), byns, undefined, ut) : {};
       const d = helaAv(s, k, { ...a, ...Object.fromEntries(Object.entries(b).map(([o, x]) => [o, x + (a[+o] ?? 0)])) }), g = sumOf(d);
       if (g <= 1e-9) continue;
@@ -213,9 +217,10 @@ function laggVid(s: State, p: Person, tk: Task) {
   tk.vanda = undefined; tk.hamtad = undefined;
 }
 // kolmilan (steg 12.2.1, brann.ts): veden som reses till milan, när den är tom
-HAMTAS.kola = { av: (s, _p, tk) => branningHamtas(s, tk) };
+HAMTAS.kola = { av: (s, _p, tk) => branningHamtas(s, tk), torr: (s, _p, tk) => branningTorr(s, tk) }; // det som ska vara torrt (torr i BRANNINGAR, steg 16.3.291)
 HAMTAS.blasa = HAMTAS.kola; // malmen och kolet till blästerugnen (steg 12.2.3)
-import { branningHamtas } from './brann';
+import { branningHamtas, branningTorr } from './brann';
+import { torrVed } from './blotved';
 // järnredskapen som smids (steg 12.2.6, jarnsaker.ts): materialet i receptet
 HAMTAS.smida = { av: (_s, _p, tk) => smidaHamtas(tk) };
 import { smidaHamtas } from './jarnsaker';
