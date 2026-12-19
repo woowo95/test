@@ -5821,11 +5821,21 @@ SCENARIER.verkbort = {
     dygn(SIM.STANG.prova - 1); const provar = f.verk.includes('affar');
     dygn(SIM.STANG.prova + SIM.STANG.vanta + 2);
     const resS = f.verkRes?.servering ?? 0, kvar = SIM.foretagOf(s).includes(f);
+    // en verksamhet som sålt något tas bort: dygnet efter ska företagets kunder mot boken inte bli negativa
+    const b2 = foretagBy(['servering']), f2 = b2.f, s2 = b2.s;
+    SIM.utoka(s2, f2, ['affar']);
+    const dygn2 = (n: number, salj: boolean) => { for (let i = 0; i < n; i++) { s2.now += SIM.DAY; if (salj) { f2.vinst = (f2.vinst ?? 0) + 60; (f2.salt ??= {}).servering = (f2.salt.servering ?? 0) + 10; f2.salt.affar = (f2.salt.affar ?? 0) + 6; } const alla = [...s2.foretag ?? []]; SIM.foretagDygn(s2); s2.foretag = s2.foretag!.filter(q => alla.includes(q)); } };
+    dygn2(3, true);
+    const bokAffar = f2.verkBok?.affar ?? 0;
+    SIM.taBortVerk(s2, f2, 'affar');
+    const diff = SIM.saltAv(f2) - (f2.bok?.kunder ?? 0);
+    dygn2(1, false);
     return [
       [`ägaren prövar affären först (${provar})`, provar],
       [`affären som ingen köper av tas bort (${f.verk.join(', ')}; borttagna ${s.stat?.foretagVerkBort ?? 0})`, !f.verk.includes('affar') && (s.stat?.foretagVerkBort ?? 0) === 1],
       [`serveringen som går bra står kvar (resultat ${resS.toFixed(1)} per dygn), och företaget med den (${kvar}, ${f.namn})`, kvar && f.verk.includes('servering') && resS > 0 && f.salu === undefined],
       [`rummet blir kvar: huset är fortfarande ett näringshus (${fn0} → ${h.fn})`, h.fn === 'naringshus' && f.hus === h.id],
+      [`en verksamhet som sålt (${bokAffar.toFixed(1)} kvar i boken) tas bort, och dygnet efter är kunderna mot boken inte negativa (${diff.toFixed(2)})`, bokAffar > 0 && diff >= -1e-9 && !f2.verk.includes('affar') && f2.verk.includes('servering')],
     ] as [string, boolean][];
   },
 };

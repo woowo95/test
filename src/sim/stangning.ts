@@ -102,6 +102,8 @@ export function verkResultat(s: State, f: Foretag, h: Hus, v: string, vinst: num
 export function taBortVerk(s: State, f: Foretag, v: string) {
   lar(s, f, [v]); // byn har sett hur många som köpte mot vad den räknat med, som när ett företag stängs
   f.verk = f.verk.filter(q => q !== v);
+  // boken har kvar det verksamheten sålt sedan förra dygnet; det tas bort med den, så att nästa dygn räknar kunderna som stängningen
+  if (f.bok) f.bok.kunder = Math.max(0, f.bok.kunder - (f.verkBok?.[v] ?? 0));
   for (const r of [f.salt, f.verkBok, f.verkRes, f.verkForlust, f.verkT]) if (r) delete r[v];
   if (f.vantat) for (const k in f.vantat) if (k === v || k.startsWith(v + ':')) delete f.vantat[k];
   const p = foretagare(s, f.ag), tx = `${f.namn} slutade med ${VERKSAMHETER[v]?.namn.toLowerCase() ?? v}: det lönade sig inte.`;
