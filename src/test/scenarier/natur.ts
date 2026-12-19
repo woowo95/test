@@ -1587,7 +1587,7 @@ SCENARIER.brasa = {
       // när den första elden inte brinner
       if (e && !istid) { b.kal = SIM.nyKalender(b.now, SIM.ISTID); istid = true; }
       if (e && !e.lit && !living(b).some(r => r.task?.act === 'tanda')) for (const q of living(b).filter(r => ageOf(r, b.now) >= 18).slice(0, 2)) { Object.assign(q, { x: e.at!.x + 0.5, y: e.at!.y + 2.5, warm: SIM.KROPP.kallt - 0.05, task: undefined }); }
-      kor(b, 1); if (!e) { b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 3); } else b.fire.lit = false; /* tills ringen är lagd brinner den första elden; sedan är den nya närmast för dem som fryser */ setAmount(b, 'ved', Math.max(amountOf(b, 'ved'), 150)); setAmount(b, 'torrgras', Math.max(amountOf(b, 'torrgras'), 10)); h++; e = brasorOf(b).find(f => f.lit) ?? brasorOf(b)[0]; }
+      kor(b, 1); if (!e) { b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 3); } else b.fire.lit = false; /* tills ringen är lagd brinner den första elden; sedan är den nya närmast för dem som fryser */ setAmount(b, 'ved', Math.max(amountOf(b, 'ved'), 150)); setAmount(b, 'torrgras', Math.max(amountOf(b, 'torrgras'), 200)); b.vargar = []; /* tändmaterial som veden, och inga vargar: provet gäller lägerelden, inte tändningens tur eller försvaret */ h++; e = brasorOf(b).find(f => f.lit) ?? brasorOf(b)[0]; }
     const fire = getMap(b.seed).fire;
     const byggd = !!e && !stationerOf(b).some(t => t.k === 'brasa' && t.id === e!.id), tand = !!e?.lit && ((b.stat?.brasaTand as number) ?? 0) > 0;
     const flyttad = !!e && Math.hypot(e.at!.x - fire.x, e.at!.y - fire.y) >= STATION.brasaFran;

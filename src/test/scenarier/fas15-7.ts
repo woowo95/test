@@ -14,7 +14,7 @@ SCENARIER.hjalpavstand = {
   kor: () => {
     const A = SIM.STRID.hjalpAvst;
     let tick = 0, nara = 0, langst = 0, varv = 0, pend = 0; const ex: string[] = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 200; i++) {
       // två kämpar och en hjälpare mot tre rövare; hjälparen står strax bakom vännerna när striden börjar
       const st = SIM.nyStrid({ avsikt: 'skada', w: 40, h: 30, kampar: [
         kampe(1, 0, 'yxa', 18, 14, {}, { mod: 16 }), kampe(2, 0, 'yxa', 18, 16.5, {}, { mod: 16 }), kampe(3, 0, 'hand', 16.5, 15.3, { hjalp: true }),
