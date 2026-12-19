@@ -44,7 +44,7 @@ import { kronikaBer } from './berattelser';
 
 // ---------- balanstal (regel 8) ----------
 export const ANDE = balans('andlighet', {
-  dromDygn: 7, dromOp: 50, // den som sover ensam drömmer om en död hen stått nära (bättre relation än dromOp) som dött de senaste dromDygn dygnen
+  dromDygn: 10, dromOp: 50, // den som drömmer, vem hen än sover bredvid, drömmer om en död hen stått nära (bättre relation än dromOp) som dött de senaste dromDygn dygnen (steg 16.3.297)
   arv: 0.6, // så stor del av ett barns andlighet kommer från föräldrarnas snitt; resten från byns andlighet (steg 15.1.126)
   arvSlump: 12, // så mycket (gånger gauss) det ärvda ändras
   // upplevelserna som flyttar andligheten (steg 4.1.1.3, "Andlighetens riktning" i designdokumentet)
@@ -602,7 +602,7 @@ export function gastPredika(s: State, g: Person, b: Person, rt: import('./radtal
 // sedan sist (behoven i steg.ts), och inte per timme på klockan, för en människa sover bara en liten del av klockans tid
 export function dromTecken(s: State, p: Person, dtSec: number) {
   if (vaken(p) || rnd(s, 'tro', p) >= chansTid(TRO.drom, HOUR_S, dtSec)) return;
-  const d = p.partner === undefined ? s.people.find(q => !alive(q) && q.died !== undefined && s.now - q.died < ANDE.dromDygn * DAY && (s.rels[relKey(p.id, q.id)]?.op ?? 0) > ANDE.dromOp) : undefined;
+  const d = s.people.find(q => !alive(q) && q.died !== undefined && s.now - q.died < ANDE.dromDygn * DAY && (s.rels[relKey(p.id, q.id)]?.op ?? 0) > ANDE.dromOp);
   if (d) tecken(s, p, 'dodDrom', d.name); else tecken(s, p, 'drom');
 }
 

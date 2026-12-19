@@ -5666,3 +5666,34 @@ SCENARIER.brasakyla = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.297: drömmen om den döda, i tio dygn och också för den som har en partner
+SCENARIER.dromdod = {
+  text: 'Steg 16.3.297: drömmen om den döda. En person med partner som sover och drömmer något hen inte kan förklara drömmer om en nära vän (relationen över ANDE.dromOp) som dog för 8 dygn sedan (8 år i spelet), inom ANDE.dromDygn (10 dygn). En död som stod hen fjärran (relationen under dromOp) ger ingen dröm om den döda, bara en vanlig dröm, och inte heller en nära vän som dog för mer än 10 dygn sedan',
+  kor: () => {
+    const { ANDE, DAY } = SIM;
+    const b = SIM.createState(6, START); klockan(b);
+    const [a, partner, van] = vuxna(b);
+    for (const q of SIM.living(b)) if (q !== a && q !== partner && (q.partner === a.id || q.partner === partner.id)) q.partner = undefined;
+    a.partner = partner.id; partner.partner = a.id;
+    // den döda van, som dog dagar dygn sedan, med relationen op till a; vad a drömmer när en dröm kommer
+    const drom = (dagar: number, op: number) => {
+      const s = SIM.cloneState(b), p = s.people.find(q => q.id === a.id)!, d = s.people.find(q => q.id === van.id)!;
+      d.died = s.now - dagar * DAY; d.cause = 'av ålder';
+      const r = (s.rels[SIM.relKey(p.id, d.id)] ??= { chem: 0, op: 0, rom: 0, talks: 0, flags: 0 }); r.op = op;
+      p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + DAY, carry: 0, why: '' } as SIM.Task;
+      const n = () => (s.stat?.tecken_drom ?? 0) + (s.stat?.tecken_dodDrom ?? 0), n0 = n(), dod0 = s.stat?.tecken_dodDrom ?? 0;
+      for (let t = 0; t < 1000 * HOUR && n() === n0; t += 30) SIM.dromTecken(s, p, 30);
+      return { drom: n() > n0, omDod: (s.stat?.tecken_dodDrom ?? 0) > dod0, partner: p.partner !== undefined && SIM.alive(s.people.find(q => q.id === p.partner)!) };
+    };
+    const nara = drom(8, ANDE.dromOp + 30), fjarran = drom(8, ANDE.dromOp - 30), gammal = drom(ANDE.dromDygn + 2, ANDE.dromOp + 30);
+    const ja = (v: boolean) => v ? 'ja' : 'nej';
+    return [
+      [`tiden man kan drömma om en död är 10 dygn (${ANDE.dromDygn})`, ANDE.dromDygn === 10],
+      [`drömmaren har en partner som lever (${ja(nara.partner)})`, nara.partner],
+      [`hen drömmer om en nära vän som dog för 8 dygn sedan (dröm ${ja(nara.drom)}, om den döda ${ja(nara.omDod)})`, nara.drom && nara.omDod],
+      [`en som stod hen fjärran ger ingen dröm om den döda (dröm ${ja(fjarran.drom)}, om den döda ${ja(fjarran.omDod)})`, fjarran.drom && !fjarran.omDod],
+      [`en nära vän som dog för ${ANDE.dromDygn + 2} dygn sedan ger ingen dröm om den döda (dröm ${ja(gammal.drom)}, om den döda ${ja(gammal.omDod)})`, gammal.drom && !gammal.omDod],
+    ] as [string, boolean][];
+  },
+};
