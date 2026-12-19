@@ -851,6 +851,13 @@ SCENARIER.radmat = {
     liten.tal.folk = 4; liten.tal.mat = 30;
     trang.tal.folk = Math.round(bk(trang) * 3); trang.tal.mat = 0;
     const huvud = vl.rader!.find(r => r.nr === vl.huvud)!, huvudFore = JSON.stringify(huvud.tal);
+    // växten (kortet sp29): alla levande byar får fyra personer och gott om mat i en egen kopia av världen
+    const vax = SIM.cloneState(s), vvl = vax.varld!, vv = SIM.varldMark(vax)!;
+    const vaxRader = vvl.rader!.filter(r => SIM.lever(vvl, r));
+    for (const r of vaxRader) { r.tal.folk = 4; r.tal.mat = 30; }
+    for (let h = 1; h <= 30 * 24; h++) { vax.now += 3600e3; SIM.varldSteg(vax); }
+    const vaxFolk = vaxRader.map(r => r.tal.folk), mitten = [...vaxFolk].sort((a, b) => a - b)[Math.floor(vaxFolk.length / 2)];
+    const overBk = vaxRader.filter(r => r.tal.folk > SIM.barkraft(vv, r) * 1.5).map(r => `${r.tal.folk} mot ${Math.round(SIM.barkraft(vv, r))}`);
     const ikapp = SIM.cloneState(s);
     let hela = true, trangMin = trang.tal.folk;
     for (let h = 1; h <= 30 * 24; h++) { // 30 dygn (30 år i spelet), en timme i taget
@@ -864,7 +871,8 @@ SCENARIER.radmat = {
     const foljer = rader.every(r => !r.syn || r.syn.folk === r.tal.folk);
     const tak = rader.every(r => r.tal.mat <= SIM.forradTak(r));
     return [
-      [`en liten by växer mot sin bärkraft (4 → ${liten.tal.folk}, bärkraften ${Math.round(bk(liten))})`, liten.tal.folk > 8 && liten.tal.folk < bk(liten) * 1.5],
+      [`små byar växer mot sin bärkraft: alla levande byar med 4 personer och gott om mat blir ${vaxFolk.join(', ')} på 30 dygn, mittenbyn ${mitten} (minst 6)`, vaxRader.length > 0 && mitten >= 6],
+      [`ingen by växer över 1,5 gånger vad marken bär${overBk.length ? ' (' + overBk.join(', ') + ')' : ''}`, overBk.length === 0],
       [`en trång by utan mat svälter (${Math.round(bk(trang) * 3)} → ${trangMin}, Svält ${svalt} gånger i världens krönika)`, trangMin < bk(trang) * 2 && svalt > 0],
       ['talen är alltid hela och aldrig under noll', hela],
       ['maten ryms i förrådet', tak],

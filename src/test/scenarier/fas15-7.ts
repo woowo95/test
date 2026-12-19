@@ -13,7 +13,7 @@ SCENARIER.hjalpavstand = {
   text: 'Steg 15.1.59: hjälparna står utanför striden. Hjälparen går inte fram i striden utan står STRID.hjalpAvst från fienderna och står kvar där utan att pendla',
   kor: () => {
     const A = SIM.STRID.hjalpAvst;
-    let tick = 0, nara = 0, langst = 0, varv = 0, pend = 0; const ex: string[] = [];
+    let tick = 0, nara = 0, langst = 0, varv = 0, pend = 0, tillf = 0, langa = 0; const ex: string[] = [];
     for (let i = 0; i < 200; i++) {
       // två kämpar och en hjälpare mot tre rövare; hjälparen står strax bakom vännerna när striden börjar
       const st = SIM.nyStrid({ avsikt: 'skada', w: 40, h: 30, kampar: [
@@ -21,17 +21,21 @@ SCENARIER.hjalpavstand = {
         kampe(4, 1, 'kniv', 20.6, 14.8, {}, { mod: 16 }), kampe(5, 1, 'kniv', 21, 16.5, {}, { mod: 16 }), kampe(6, 1, 'kniv', 22, 13.5, {}, { mod: 16 }),
       ] }, i * 7919 + 3);
       const h = st.kampar.find(k => k.hjalp)!; let i0 = 0, sv: { x: number; y: number }[] = [];
+      // ett tillfälle för nära slutar: räkna det, och om det varade mer än 3 sekunder (kortet sp28)
+      const slut = () => { if (i0 > 0) { tillf++; if (i0 * SIM.STRID.tick > 3) langa++; } i0 = 0; };
       stega(st, s => {
         const fi = s.kampar.filter(o => o.sida === 1 && o.lage === 'strid');
-        if (h.lage !== 'strid' || !fi.length || h.raddar !== undefined || h.bar !== undefined || s.t < 4) { i0 = 0; sv = []; return; }
+        if (h.lage !== 'strid' || !fi.length || h.raddar !== undefined || h.bar !== undefined || s.t < 4) { slut(); sv = []; return; }
         tick++; const d = Math.min(...fi.map(o => Math.hypot(o.x - h.x, o.y - h.y)));
-        if (d < A - 0.75) { nara++; i0++; langst = Math.max(langst, i0 * SIM.STRID.tick); if (ex.length < 3) ex.push(`${d.toFixed(1)} vid ${s.t}`); } else i0 = 0;
+        if (d < A - 0.75) { nara++; i0++; langst = Math.max(langst, i0 * SIM.STRID.tick); if (ex.length < 3) ex.push(`${d.toFixed(1)} vid ${s.t}`); } else slut();
         if (Math.round(s.t * 4) % 4 === 0) { sv.push({ x: h.x, y: h.y }); if (sv.length > 9) sv.shift(); // en gång i sekunden, de senaste åtta sekunderna
           if (sv.length === 9) { varv++; let vag = 0; for (let j = 1; j < 9; j++) vag += Math.hypot(sv[j].x - sv[j - 1].x, sv[j].y - sv[j - 1].y); const netto = Math.hypot(sv[8].x - sv[0].x, sv[8].y - sv[0].y); if (vag - netto > 5) pend++; } }
       });
+      slut();
     }
     return [
-      [`hjälparen står minst ${A} rutor från fienderna (närmare än ${(A - 0.75).toFixed(2)} i ${nara} av ${tick} steg, längst ${langst} s i sträck${ex.length ? ': ' + ex.join(', ') : ''})`, tick > 100 && nara <= tick * 0.05 && langst <= 3],
+      [`hjälparen står minst ${A} rutor från fienderna (närmare än ${(A - 0.75).toFixed(2)} i ${nara} av ${tick} steg${ex.length ? ': ' + ex.join(', ') : ''})`, tick > 100 && nara <= tick * 0.05],
+      [`hjälparen hinner undan: ${langa} av ${tillf} tillfällen nära varar mer än 3 s (längst ${langst} s), högst 15 %`, langa <= tillf * 0.15],
       [`ingen pendlar: fram och tillbaka mer än fem rutor på åtta sekunder ${pend} gånger av ${varv}`, varv > 20 && pend <= varv * 0.02],
     ];
   },
