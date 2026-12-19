@@ -18,7 +18,8 @@ import { krukorUrElden } from './matlagning';
 // Ringen byggs som ett projekt (projekt.ts) av vilken vuxen som helst, med sex stenar: medan den läggs är den en påbörjad
 // station (STATIONER.brasa i stationer.ts), och när den är klar blir den en lägereld (nyEld) och stationen finns inte längre.
 // Det byn vill ha (s.brasa) räknas varje timme: de som har sin sovplats långt från alla lägereldar, och nära varandra. I en by
-// där var och en håller sig för sig själv (seden gemenskap) räcker ett kortare avstånd för att vilja ha en egen eld.
+// där var och en håller sig för sig själv (seden gemenskap) räcker ett kortare avstånd för att vilja ha en egen eld. Kylan ute
+// är en faktor i önskan och ingen gräns: ju kallare, desto mer värd är en eld till, och utan kyla vill ingen ha en (steg 16.3.296).
 // Varje lägereld efter den första hör till dem som har sin sovplats närmast den (Fire.folk). Önskan om ved på en eld räknas
 // från dem som hör till den och dem som sitter vid den (stepFire i eld.ts, steg 6.3.1); alla eldar är lika. När bränslet
 // tryter (slackDygn) sköts bara den eld som flest använder. Dess folk värmer sig, arbetar och samtalar vid den när den brinner
@@ -33,8 +34,8 @@ export const BRASA = balans('brasa', {
   grupp: 2, // byn vill ha en brasa när så många har sin sovplats långt från elden och nära varandra ...
   samman: 4, // ... inom så här många rutor från varandra ...
   gruppFull: 4, // ... och vill ha den fullt ut när så många har det
-  kyla: 0, // bara när kylan ute (coldOf i vader.ts) är över detta ...
-  vedDygn: 4, // ... och bränslet i förrådet räcker så här många dygn (år i spelet) för varje eld, den nya brasan medräknad
+  kylaFull: 1, // kylan ute (coldOf i vader.ts) är en faktor i önskan: den växer med kylan och är full vid så här mycket (steg 16.3.296)
+  vedDygn: 4, // bränslet i förrådet räcker så här många dygn (år i spelet) för varje eld, den nya brasan medräknad
   slackDygn: 2, // när bränslet tryter sköts så många eldar som veden räcker till i så här många dygn var, de mest använda först (eld.ts)
   tomDygn: 3, // en släckt brasa som ingen sover nära tas isär efter så här många dygn
 });
@@ -73,7 +74,8 @@ export function nyEld(s: State, t: Station, hard = false) {
 // vem som hör till vilken brasa, de som sover långt från elden, vad byn vill ha, och brasorna som tas isär
 export function stepBrasor(s: State) {
   const br = brasorOf(s);
-  if (!br.length && !s.brasa && !(coldOf(temperature(s)) > BRASA.kyla && s.fire.lit)) return;
+  const kyla = Math.min(1, coldOf(temperature(s)) / BRASA.kylaFull); // kylan som en faktor i önskan (steg 16.3.296)
+  if (!br.length && !s.brasa && !(kyla > 0 && s.fire.lit)) return; // ingen önskan att räkna och ingen brasa att sköta
   const L = langt(s);
   const eldar = [{ x: eldPlats(s).x + 0.5, y: eldPlats(s).y + 0.5 }, ...br.map(f => ({ x: f.at!.x + 0.5, y: f.at!.y + 0.5 }))];
   for (const f of br) f.folk = [];
@@ -94,8 +96,10 @@ export function stepBrasor(s: State) {
     if (g.length > grupp.length) grupp = g;
   }
   const tomma = br.filter(f => !f.lit && !f.folk!.length && f.hearth !== 'hard'); // härden står kvar i huset (steg 7.5.3)
-  const vill = grupp.length >= BRASA.grupp && s.fire.lit && coldOf(temperature(s)) > BRASA.kyla && vedPerEld(s, 1 - tomma.length) >= BRASA.vedDygn; // så många brasor som veden räcker till (steg 10.2.10)
-  s.brasa = vill ? { vill: Math.min(1, grupp.length / BRASA.gruppFull), x: grupp.reduce((n, b) => n + b.x, 0) / grupp.length, y: grupp.reduce((n, b) => n + b.y, 0) / grupp.length } : undefined;
+  // önskan: gruppen gånger kylan (steg 16.3.296); gruppen och veden avgör om den finns, så många brasor som veden räcker till (steg 10.2.10)
+  const grad = Math.min(1, grupp.length / BRASA.gruppFull) * kyla;
+  const vill = grupp.length >= BRASA.grupp && s.fire.lit && grad > 0 && vedPerEld(s, 1 - tomma.length) >= BRASA.vedDygn;
+  s.brasa = vill ? { vill: grad, x: grupp.reduce((n, b) => n + b.x, 0) / grupp.length, y: grupp.reduce((n, b) => n + b.y, 0) / grupp.length } : undefined;
   // en lägereld som ingen sover nära tas isär: genast om byn vill ha en annanstans, annars när den stått släckt i tomDygn
   for (const f of tomma) if (vill || s.now - (f.ut ?? f.klar ?? s.now) >= BRASA.tomDygn * DAY) taIsar(s, f);
 }

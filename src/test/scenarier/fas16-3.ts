@@ -5634,3 +5634,35 @@ SCENARIER.barkilo = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.brasakyla = {
+  text: 'Steg 16.3.296: kylan blir en faktor i lägerelden. Lusten att samlas vid en egen brasa (s.brasa i stepBrasor, brasor.ts) växer med kylan i stället för att kylan är en gräns: vill är min(1, grupp / BRASA.gruppFull) gånger min(1, coldOf(temperaturen) / BRASA.kylaFull). Samma by, med hus och gott om ved och den första elden tänd, vill samlas vid brasan mer en kall kväll än en ljum, och inte alls en kväll när det inte är kallt',
+  env: { BALANS: 'brasa.langt=0' }, // alla sovplatser räknas som långt från elden, så att gruppen finns: provet gäller kylan
+  kor: () => {
+    const { BRASA } = SIM;
+    const b = SIM.createState(1, START); klockan(b, 0); tandEld(b);
+    SIM.setAmount(b, 'ved', 400);
+    medHus(b);
+    // varje timme i två dygn (två år i spelet, över alla årstider och dygnets kalla och varma timmar), med kylan ute då
+    const kvallar: { t: number; kyla: number }[] = [];
+    for (let h = 0; h < 48; h++) { const t = b.now + h * HOUR; kvallar.push({ t, kyla: SIM.coldOf(SIM.temperature(b, t)) }); }
+    const kall = kvallar.reduce((a, k) => k.kyla > a.kyla ? k : a);
+    const ljum = kvallar.filter(k => k.kyla > 0 && k.kyla < Math.min(kall.kyla, BRASA.kylaFull) / 2).sort((x, y) => y.kyla - x.kyla)[0];
+    const varm = kvallar.find(k => k.kyla === 0);
+    // samma by vid den tiden: lusten att samlas vid en brasa
+    const lust = (k: { t: number; kyla: number } | undefined) => {
+      if (!k) return undefined;
+      const s = SIM.cloneState(b); s.now = k.t; s.fire.lit = true; s.fire.fuel = Math.max(s.fire.fuel, 3); s.brasa = undefined;
+      SIM.stepBrasor(s);
+      return (s.brasa as SIM.State['brasa'])?.vill ?? 0;
+    };
+    const vk = lust(kall), vl = lust(ljum), vv = lust(varm);
+    const f = (v: number | undefined) => v === undefined ? 'ingen sådan kväll' : v.toFixed(2);
+    return [
+      [`det finns en kall, en ljum och en varm kväll (kylan ${kall.kyla.toFixed(2)}, ${ljum?.kyla.toFixed(2) ?? '-'} och ${varm?.kyla.toFixed(2) ?? '-'})`, !!ljum && !!varm],
+      [`en kall kväll vill byn samlas vid en brasa (${f(vk)})`, vk !== undefined && vk > 0],
+      [`en ljum kväll vill den det mindre (${f(vl)} mot ${f(vk)})`, vl !== undefined && vk !== undefined && vl > 0 && vl < vk],
+      [`en kväll när det inte är kallt vill den inte alls (${f(vv)})`, vv === 0],
+    ] as [string, boolean][];
+  },
+};

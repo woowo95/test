@@ -1566,7 +1566,7 @@ SCENARIER.bagborr = {
 
 SCENARIER.brasa = {
   text: 'Flera lägereldar (steg 2.9.1, 4.5.6.8): när två eller fler sover långt från elden och det är kallt vill byn ha en lägereld till nära dem. Fattas stenarna blir de förrådsmålet för stenen (steg 10.11.4) och samlas som annat material; sedan läggs ringen av sex stenar. När den är klar är den en lägereld som den första: den tänds med flintan, värmer dem som sover nära och glöder. En släckt lägereld som ingen sover nära tas isär, och stenarna läggs i en hög som används igen',
-  env: { BALANS: 'brasa.langt=0,brasa.kyla=-99' }, // alla sovplatser räknas som långt från elden, och det är alltid kallt nog
+  env: { BALANS: 'brasa.langt=0' }, // alla sovplatser räknas som långt från elden
   kor: () => {
     const { BRASA, stepBrasor, brasaStenMal, needStones, brasorOf, fireHeat, heatAt, PROJEKT, dangers, stationerOf } = SIM;
     const b = createState(1, START); klockan(b); tandEld(b);
