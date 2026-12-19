@@ -323,7 +323,8 @@ function starkastBev(s: State, p: Person) {
   }
   return bast;
 }
-// p:s lust att skriva ett blad av varje slag, den starkaste gånger slagets färdighet; halveras för varje blad p redan skrivit
+// p:s lust att skriva ett blad av varje slag, den starkaste gånger slagets färdighet. Den halveras inte för varje blad p redan
+// skrivit, som lusten efter stenen (steg 16.3.302): lusten faller av sig själv när det som annars skulle gå förlorat är skrivet
 export function skrivLust(s: State, p: Person): SkrivLust | undefined {
   if (p.gast || ageOf(p, s.now) < ALDER.vuxen) return undefined;
   const c: SkrivLust[] = [], alla = skrifter(s); // skrifterna hämtas en gång (steg 12.1.104): inget skrivs medan lusten räknas
@@ -367,13 +368,13 @@ export function skrivLust(s: State, p: Person): SkrivLust | undefined {
   if (bl) c.push(bl);
   const ko = kopiaLust(s);
   if (ko) c.push(ko);
-  const avtar = SKRIFT.avtar ** alla.filter(k => k.av.id === p.id).length, blad = getable(s, p, 'pergament') >= 1;
+  const blad = getable(s, p, 'pergament') >= 1;
   let best: SkrivLust | undefined;
   for (const l of c) {
     const bok = bokPlats(s, l.slag); // en ledig del i en bok framför ett blad
     if (!bok && !(blad && SKRIFTER[l.slag].stadier.includes('pergament'))) continue;
     if (bok) l.bok = bok;
-    l.w *= avtar * p.skill[SKRIFTER[l.slag].skill] / SKRIFT.skrivDiv;
+    l.w *= p.skill[SKRIFTER[l.slag].skill] / SKRIFT.skrivDiv;
     if (!best || l.w > best.w) best = l;
   }
   return best;

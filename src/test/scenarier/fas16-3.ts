@@ -5781,3 +5781,31 @@ SCENARIER.kyrkfattig = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.302: lusten att skriva halveras bara för stenar, inte för blad och delar av böcker
+SCENARIER.skrivlust = {
+  text: 'Steg 16.3.302: halveringen för varje sak man redan gjort gäller bara runstenar. Den som skrivit tre blad vill skriva ett fjärde lika gärna, och den som rest tre stenar vill resa en fjärde hälften så gärna',
+  kor: () => {
+    const s = SIM.createState(6, START), v = vuxna(s);
+    const p = v[0]!, d = nyInvanare(s, 'm', 50); d.died = s.now;
+    for (const q of v) { q.sorg = []; q.bedrift = undefined; q.intryck = []; q.lardomar = []; }
+    p.sorg = [{ namn: d.name, vem: d.id, ord: 'vän', v: -1, dygn: 5, t0: s.now }];
+    s.ting = SIM.tingOf(s).filter(t => !t.skrift && !t.delar); s.runstenar = [];
+    SIM.setAmount(s, 'pergament', 2); SIM.setAmount(s, 'black', 2); p.skill.berattande = 10; (p.tek ??= {}).stenhuggarplats = 1;
+    const av = { id: p.id, namn: p.name };
+    // tre blad som p redan skrivit, om andra (de döda hen sörjer står inte på dem)
+    const blad0 = SIM.skrivLust(s, p);
+    for (let i = 0; i < 3; i++) { const t = SIM.newTing(s, 'blad', 1, p.id); t.skrift = { slag: 'poesi', av, t: s.now, titel: `Dikt ${i}`, text: '', om: { id: 900 + i, namn: `Någon ${i}` } }; t.av = p.id; }
+    const blad3 = SIM.skrivLust(s, p);
+    // stenar som p redan rest, om andra
+    const sten = (n: number) => { for (let i = SIM.runstenarOf(s).length; i < n; i++) SIM.runstenarOf(s).push({ id: 500 + i, x: i, y: 0, t: s.now, slag: 'minne', av, om: { id: 800 + i, namn: `Någon ${i}` }, text: '', runor: '' }); return SIM.runstenLust(s, p); };
+    const sten0 = sten(0), sten2 = sten(2), sten3 = sten(3);
+    const w = (l?: { w: number }) => l?.w ?? 0;
+    return [
+      [`den som sörjer vill skriva ett blad om den döda (${blad0?.slag ?? 'inget'}, ${w(blad0).toFixed(3)})`, blad0?.slag === 'minne' && w(blad0) > 0],
+      [`efter tre egna blad vill hen skriva det fjärde lika gärna (${w(blad3).toFixed(3)} mot ${w(blad0).toFixed(3)})`, blad3?.slag === 'minne' && Math.abs(w(blad3) - w(blad0)) < 1e-9],
+      [`den som sörjer vill resa en sten efter den döda (${sten0?.slag ?? 'inget'}, ${w(sten0).toFixed(3)})`, sten0?.slag === 'minne' && w(sten0) > 0],
+      [`efter tre egna stenar vill hen resa den fjärde hälften så gärna som efter två (${w(sten3).toFixed(4)} mot ${w(sten2).toFixed(4)})`, sten3?.slag === 'minne' && Math.abs(w(sten3) - w(sten2) / 2) < 1e-9 && Math.abs(w(sten3) - w(sten0) / 8) < 1e-9],
+    ] as [string, boolean][];
+  },
+};
