@@ -43,7 +43,6 @@ export const FORETAG = balans('foretag', {
   timKund: 0.04, // så många timmar arbete tar en kund
   ar: 30, // huset ska vara betalt på så många dygn (år i spelet)
   pung: 15, // det kunden kan betala med räcker så många dygn
-  bordKunder: 6, // så många platser vid bord vill ett företag högst ha
   samtidigt: 0.15, // så stor del av dygnets kunder kommer samtidigt
   akut: 0.6, // hur akut ett företags hus är att bygga (familjens hus är HUS.familjAkut)
   minne: 0.5, // så mycket av det företaget säljer på ett dygn glöms till nästa
@@ -277,9 +276,9 @@ foretagKrok.akut = s => {
 };
 foretagKrok.namn = (s, a: Akut) => foretagOf(s).find(q => a.hus !== undefined ? q.hus === a.hus : q.hus === undefined && (a.tro !== undefined ? q.ag === kyrkaId(a.tro) : q.ag === (a.ag ?? BYN)))?.namn ?? 'Företaget';
 export const foretagRum = (s: State, f: Foretag): Rum[] => f.hus === undefined || !husById(s, f.hus)?.klar ? [] : gridOf(s).rooms.filter(r => r.hus === f.hus && r.tiles.length);
-// så många kunder väntas samtidigt, och så många platser vid bord vill företaget ha
+// så många kunder väntas samtidigt, och så många platser vid bord vill företaget ha: inget tak, rummet sätter gränsen (bordVal, steg 16.3.305)
 export const vantadeKunder = (s: State, f: Foretag) => f.verk.reduce((n, v) => n + Math.max(f.salt?.[v] ?? 0, living(s).length * FORETAG.andel), 0);
-foretagBord.rum = s => foretagOf(s).flatMap(f => f.verk.some(v => rumAv(v).includes('matsal')) ? foretagRum(s, f).slice(0, 1).map(r => ({ r, folk: Math.max(2, Math.min(FORETAG.bordKunder, Math.round(vantadeKunder(s, f) * FORETAG.samtidigt * 2))) })) : []);
+foretagBord.rum = s => foretagOf(s).flatMap(f => f.verk.some(v => rumAv(v).includes('matsal')) ? foretagRum(s, f).slice(0, 1).map(r => ({ r, folk: Math.max(2, Math.round(vantadeKunder(s, f) * FORETAG.samtidigt * 2)) })) : []);
 // företagens stationer (steg 16.3.158): disken (kassa.ts) och varubordet (affar.ts) står bara i rummet hos ett företag som saknar
 // en (finns inget sådant rum med plats står de ingenstans), och nattlogiets bädd (verksamheter.ts) står i logiets rum när alla
 // bybor har en bädd, annars där byns bäddar står och sedan i logiet

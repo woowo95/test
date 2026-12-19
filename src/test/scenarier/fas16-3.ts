@@ -5891,3 +5891,54 @@ SCENARIER.marknadkop = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.305: nattlogiets bäddar och serveringens bordsplatser har inget tak; de följer gästerna och kunderna, och rummet sätter gränsen
+SCENARIER.baddtak = {
+  text: 'Steg 16.3.305: bäddar och bord utan tak. Ett nattlogi med många gäster ställer in en bädd till varje gång alla bäddar är upptagna av sovande gäster, och vill ingen när en bädd är ledig, tills rummet är fullt: fler än 4 bäddar när rummet räcker. En servering med många kunder vill ha fler än 6 bordsplatser, och borden ställs där så länge rummet räcker',
+  kor: () => {
+    // nattlogiet: rummet utan bord, så att bäddarna får plats
+    const { s, f } = foretagBy(['nattlogi']), rutor = (q: SIM.State, x: SIM.Foretag) => new Set(SIM.foretagRum(q, x).flatMap(z => z.tiles)), W = SIM.W; // (rummen räknas om när en station ställs dit; W efter att byn laddats)
+    for (const q of SIM.living(s)) (q.tek ??= {}).halmbadd = 1;
+    const r0 = rutor(s, f); s.stationer = s.stationer!.filter(t => !(SIM.stationDef(t.k)?.platser && r0.has(t.y * W + t.x))); SIM.touch(s); SIM.changed(s);
+    const k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
+    const iLogi = () => SIM.stationerOf(s).filter(t => !!SIM.stationDef(t.k)?.sover && rutor(s, f).has(t.y * W + t.x));
+    let ledigUtanBrist = true, utanforRummet = 0;
+    for (let i = 0; i < 30; i++) {
+      const rum = SIM.foretagBord.baddRum(s);
+      if (!rum) break;
+      const at = SIM.iRummet(s, 'halmbadd', rum);
+      if (!at) break;
+      if (!rutor(s, f).has(Math.floor(at.y) * W + Math.floor(at.x))) utanforRummet++;
+      const t = { id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'halmbadd', kvar: 0, ...at } as unknown as SIM.Station;
+      s.stationer!.push(t); SIM.touch(s); SIM.changed(s);
+      // bädden är ledig: då vill logiet ingen till
+      if (SIM.foretagBord.baddRum(s) || SIM.foretagBord.baddBrist(s) > 0) ledigUtanBrist = false;
+      // en gäst lägger sig i den
+      const g = SIM.nyForetagsgast(s, f, k, 'rik')!;
+      g.gast!.gor = 'sover'; g.gast!.vx = t.x + 0.5; g.gast!.vy = t.y + 0.5;
+    }
+    const baddar = iLogi().length, full = !SIM.iRummet(s, 'halmbadd', SIM.foretagRum(s, f)[0]), brist = SIM.foretagBord.baddBrist(s);
+    // serveringen: många kunder
+    const b2 = foretagBy(['servering']), s2 = b2.s, f2 = b2.f;
+    (f2.salt ??= {}).servering = 100;
+    const folk = SIM.foretagBord.rum(s2).find(q => q.r.hus === f2.hus)?.folk ?? 0;
+    const platserI = () => SIM.bordenOf(s2).filter(t => rutor(s2, f2).has(t.y * W + t.x)).reduce((a, t) => a + SIM.platserAv(t.k), 0);
+    const platser0 = platserI();
+    // borden ställs där de gör mest nytta (bordVal), i byns hus och i serveringen, tills inget bord fyller fler platser
+    for (let i = 0; i < 80; i++) {
+      const v = SIM.bordVal(s2, 'bord');
+      if (!v) break;
+      const at = v.r ? SIM.siteInne(s2, 'bord', v.r) : SIM.stationSite(s2, 'bord');
+      if (!at) break;
+      s2.stationer!.push({ id: s2.nextStation = (s2.nextStation ?? 0) + 1, k: 'bord', kvar: 0, ...at } as unknown as SIM.Station); SIM.touch(s2); SIM.changed(s2);
+    }
+    const platser = platserI(), rumFullt = !SIM.siteInne(s2, 'bord', SIM.foretagRum(s2, f2)[0]);
+    return [
+      [`nattlogiet ställer in fler än 4 bäddar när gästerna fyller dem (${baddar} bäddar i rummet, ${utanforRummet} utanför)`, baddar > 4 && utanforRummet === 0],
+      [`en ledig bädd ger ingen brist på fler (${ledigUtanBrist})`, ledigUtanBrist],
+      [`när rummet är fullt vill logiet ingen bädd till (fullt: ${full}, bristen ${brist.toFixed(3)})`, full && brist === 0 && !SIM.foretagBord.baddRum(s)],
+      [`serveringen med många kunder vill ha fler än 6 platser (${folk})`, folk > 6],
+      [`borden ställs i serveringens rum tills det räcker eller är fullt (${platser0} → ${platser} platser, fullt: ${rumFullt})`, platser > 6 && (platser >= folk || rumFullt)],
+    ] as [string, boolean][];
+  },
+};

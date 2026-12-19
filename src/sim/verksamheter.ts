@@ -10,7 +10,7 @@ import { count, hushall, living } from './folk';
 import { BYN } from './egendom';
 import { knows } from './teknik';
 import { foretagare, foretagOf, foretagRum, gastFlode, VERKSAMHETER, type Foretag } from './foretag';
-import { foretagBord, isKlar, stationDef, stationerOf, stationRum, type Station } from './stationer';
+import { foretagBord, iRummet, isKlar, stationDef, stationerOf, stationRum, type Station } from './stationer';
 import { grundvarde } from './varde';
 import { behovAv, DELA } from './behov';
 import { iHelaForradet, ownsId, use } from './lager';
@@ -24,7 +24,6 @@ export const VERK = balans('verksamheter', {
   natt: 6, // en natt i en bädd är värd så många silver för den som är helt utmattad
   trott: 0.5, // så stor del av gästerna räknar man med är trötta
   stall: 5, // så många silver är det värt för gästen att djuret får foder och vila
-  baddar: 4, // så många bäddar har ett nattlogi högst
   par: 2, // så många av en djurart behåller ägaren
   djurlust: 0.4, // efterfrågans snitt: så stor del av djurets värde en kund väntas vinna (snitt nedan; kunden själv: BRUK_DJUR)
   djurDygn: 0.05, // så ofta per dygn (år i spelet) köper man ett djur
@@ -37,7 +36,9 @@ const mitt = (t: Station) => ({ x: t.x + 0.5, y: t.y + 0.5 });
 const ligger = (p: Person, t: Station) => p.gast?.gor === 'sover' && Math.floor(p.gast.vx ?? -1) === t.x && Math.floor(p.gast.vy ?? -1) === t.y;
 export const ledigaBaddar = (s: State, f: Foretag): Station[] => iRum(s, f, arBadd).filter(t => !s.people.some(p => ligger(p, t)));
 const login = (s: State, v: string) => foretagOf(s).filter(f => f.verk.includes(v) && foretagRum(s, f).length);
-const villBadd = (s: State, f: Foretag) => { const n = iRum(s, f, arBadd, true).length; return !n || n < VERK.baddar && n === iRum(s, f, arBadd).length && !ledigaBaddar(s, f).length; };
+// inget tak (steg 16.3.305): en bädd till behövs när alla i logiet är upptagna av gäster som sover där, och rummet sätter gränsen
+// när ingen bädd till får plats (som borden, bordVal i stationer.ts)
+const villBadd = (s: State, f: Foretag) => { const n = iRum(s, f, arBadd, true).length; return (!n || n === iRum(s, f, arBadd).length && !ledigaBaddar(s, f).length) && !!iRummet(s, VERKSAMHETER.nattlogi.sak!, foretagRum(s, f)[0]); }; // logiets sak (raden nedan)
 foretagBord.baddRum = s => { const f = login(s, 'nattlogi').find(q => villBadd(s, q)); return f && foretagRum(s, f)[0]; };
 foretagBord.baddBrist = s => Math.min(1, login(s, 'nattlogi').filter(f => villBadd(s, f)).length / Math.max(1, hushall(s))); // som ett hushåll som saknar en bädd (steg 16.1.156)
 foretagBord.baddEgen = (s, fam) => login(s, 'nattlogi').some(f => villBadd(s, f) && fam.some(q => q === foretagare(s, f.ag))) ? 1 : 0; // ägarens familj saknar bädden i sitt nattlogi
