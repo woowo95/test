@@ -10,6 +10,7 @@ import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
 import { tingOf } from './agande';
+import { materialSak } from './klader';
 import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
 import { balans } from './balans';
 import { naraByn } from './fynd';
@@ -347,7 +348,13 @@ export const materialOf = (t: Tek) => MAT[t.id] ??= (r => {
   const gemensamt = alla[0].filter(k => alla.every(l => l.includes(k))), eller = [...new Set(alla.flat())].filter(k => !gemensamt.includes(k));
   return [...gemensamt.map(k => [k]), ...(eller.length ? [eller] : []), ...(r.verktyg.length ? [r.verktyg] : [])];
 })(recept(t.id));
-export const hasMaterial = (s: State, t: Tek) => materialOf(t).every(g => g.some(k => harSak(s, k)));
+// det man bär är material man känner (steg 16.3.189, De enkla kläderna): ett plagg på någon i byn (Ting.bar) räknas som det
+// material plagget är gjort av (materialSak, KLADMATERIAL i klader.ts), så grundarnas skinnkläder betyder att skinn finns
+export function barsMaterial(s: State) { const m = new Set<string>(); for (const t of tingOf(s)) if (t.bar !== undefined) { const k = materialSak(t.k); if (k) m.add(k); } return m; }
+export function hasMaterial(s: State, t: Tek) {
+  let bar: Set<string> | undefined; // räknas bara när något i förrådet saknas, och då en gång
+  return materialOf(t).every(g => g.some(k => harSak(s, k)) || g.some(k => (bar ??= barsMaterial(s)).has(k)));
+}
 export const canThink = (p: Person, t: Tek) => !knows(p, t.id) && t.krav.every(k => knows(p, k));
 // teknikträdet växer med de nya resurserna (steg 12.1.4, Teknologi och kunskap): en teknik med haft är stängd tills byn har
 // haft sakerna. Att byn haft en sak räknas en gång, när den först finns i förrådet (haftSteg, raden bränningarna i TAKTER),

@@ -96,10 +96,27 @@ SCENARIER.radkyla = {
 // första slits ut. Ingen vuxen och inget barn är utan rock (eller barndräkt) mer än ett dygn (ett år i spelet), och efter 30
 // dygn (30 år i spelet) saknar högst en av tio något plagg på kroppen
 SCENARIER.kladerforst = {
-  text: 'Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, och någon kommer på kniven inom 2 dygn (2 år i spelet). När skinnkläderna kommer, när nya kläder sys och hur länge någon är utan rock skrivs som information tills kläderna i 16.1 är byggda',
+  text: 'Steg 16.3.189: en by vars enda skinn sitter i grundarnas kläder kan komma på skinnkläderna. Steg B.77: ingen grundare kan kniven eller skinnkläderna när byn grundas, och någon kommer på kniven inom 2 dygn (2 år i spelet). När skinnkläderna kommer, när nya kläder sys och hur länge någon är utan rock skrivs som information tills kläderna i 16.1 är byggda',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=1' },
   kor: () => {
+    // det man bär är material man känner (steg 16.3.189): en by vars enda skinn sitter i grundarnas kläder kan komma på
+    // skinnkläderna. Repet finns i förrådet, allt skinn i förrådet tas bort, och den som tänker kan kniven (kravet). Samma by utan
+    // kläderna på sig (plaggen borta) är jämförelsen: där finns inget skinn, och tanken på skinnkläderna kommer ingenstans
+    const tek = SIM.TEK.skinnklader, skinnSlag = SIM.materialOf(tek).find(g => g.includes('skinn'))!;
+    const prova = (utanKlader: boolean) => {
+      const b = SIM.createState(3, START);
+      for (const k of skinnSlag) SIM.setAmount(b, k, 0);
+      SIM.setAmount(b, 'rep', 5);
+      if (utanKlader) b.ting = SIM.tingOf(b).filter(t => t.bar === undefined);
+      const p = SIM.living(b).filter(q => SIM.ageOf(q, b.now) >= SIM.ALDER.uppfinner)[0];
+      for (const k of tek.krav) (p.tek ??= {})[k] = 1;
+      const iForradet = skinnSlag.some(k => SIM.amountOf(b, k) > 0), bar = SIM.tingOf(b).filter(t => t.bar !== undefined && SIM.materialSak(t.k) === 'skinn').length;
+      const mat = SIM.hasMaterial(b, tek);
+      SIM.tankePa(b, p, tek.id, tek.tid * 3600 / 2);
+      return { iForradet, bar, mat, fram: p.tek?.[tek.id] ?? 0 };
+    };
+    const klad = prova(false), naken = prova(true);
     const s = SIM.createState(3, START);
     const ingen = SIM.living(s).every(q => !SIM.knows(q, 'kniv') && !SIM.knows(q, 'skinnklader'));
     const PLATSER = ['yttre', 'ben', 'fotter'];
@@ -122,6 +139,9 @@ SCENARIER.kladerforst = {
     }
     const folk = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 1), saknar = folk.filter(q => { const b = bar(q); return PLATSER.some(pl => !b.has(pl)); });
     return [
+      [`steg 16.3.189: byn har inget skinn i förrådet (${klad.iForradet ? 'har' : 'inget'}) men grundarna bär ${klad.bar} plagg av harskinn`, !klad.iForradet && klad.bar > 0],
+      [`... och då finns materialet till skinnkläderna (hasMaterial ${klad.mat}), men inte i samma by utan kläderna på sig (${naken.mat})`, klad.mat && !naken.mat],
+      [`... och den som kan kniven kommer en bit på väg mot skinnkläderna när hen tänker på dem (${klad.fram.toFixed(2)}), men inte utan kläderna (${naken.fram.toFixed(2)})`, klad.fram > 0 && naken.fram === 0],
       ['ingen grundare kan kniven eller skinnkläderna när byn grundas', ingen],
       [`en rock sys av två harskinn (${SIM.materialTill('rock', 'kaninskinn')}, steg 16.2.2)`, SIM.materialTill('rock', 'kaninskinn') === 2],
       [`en rock sys av ett rådjursskinn (${SIM.materialTill('rock', 'radjursskinn')}, steg 16.2.6)`, SIM.materialTill('rock', 'radjursskinn') === 1],
