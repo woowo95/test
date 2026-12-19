@@ -52,7 +52,7 @@ export const FORETAG = balans('foretag', {
 // resultat = medlet av vinsten mot vad ägaren kunde tjäna på annat, bok = det som var kvar sedan förra dygnet, salu = till salu sedan (stangning.ts)
 // byar = ryktet i grannbyarna, efter radens nummer (foretagsrykte.ts)
 // det företaget sålt: n = kunder och v = värdet, per dygn (glöms med FORETAG.minne)
-export interface Foretag { bra?: number; /* sedan när det gått med vinst i följd, -1 när ägaren formats av det (steg 15.3.2, stangning.ts) */ id: number; ag: number; hus?: number; verk: string[]; namn: string; t: number; salt?: Record<string, number>; saltVara?: Record<string, number>; /* det sålda per vara, halveras varje dygn (steg 15.1.13) */ vantat?: Record<string, number>; /* kunderna per dygn det väntade sig när verksamheten togs upp, per verksamhet och vara (steg 15.1.13) */ vinst?: number; pris?: Record<string, number>; ko?: import('./kassa').KoRad[]; lamnat?: number; kallad?: number; dag?: Record<string, { salt?: number; nej?: number[]; gatt?: number }>; gap?: { n: number; v: number; vem: number[] }; enkelt?: number; byar?: Record<number, { v: number }>; bok?: { vinst: number; kunder: number }; resultat?: number; oppnat?: number; salu?: number }
+export interface Foretag { bra?: number; /* sedan när det gått med vinst i följd, -1 när ägaren formats av det (steg 15.3.2, stangning.ts) */ id: number; ag: number; hus?: number; verk: string[]; namn: string; t: number; salt?: Record<string, number>; saltVara?: Record<string, number>; /* det sålda per vara, halveras varje dygn (steg 15.1.13) */ vantat?: Record<string, number>; /* kunderna per dygn det väntade sig när verksamheten togs upp, per verksamhet och vara (steg 15.1.13) */ vinst?: number; pris?: Record<string, number>; ko?: import('./kassa').KoRad[]; lamnat?: number; kallad?: number; dag?: Record<string, { salt?: number; nej?: number[]; gatt?: number }>; gap?: { n: number; v: number; vem: number[] }; enkelt?: number; byar?: Record<number, { v: number }>; bok?: { vinst: number; kunder: number }; resultat?: number; oppnat?: number; salu?: number; verkT?: Record<string, number>; /* när verksamheten togs upp, utöver de första (steg 16.3.303) */ verkBok?: Record<string, number>; /* det sålda per verksamhet som var kvar sedan förra dygnet */ verkRes?: Record<string, number>; /* medlet av resultatet per verksamhet */ verkForlust?: Record<string, number> /* sedan när verksamheten gått med förlust (stangning.ts) */ }
 export const foretagOf = (s: State): Foretag[] => s.foretag ?? [];
 export const foretagAvHus = (s: State, hus?: number) => hus === undefined ? undefined : foretagOf(s).find(f => f.hus === hus);
 
@@ -238,6 +238,7 @@ export function bastaUtok(s: State): Utok | undefined {
 export function utoka(s: State, f: Foretag, verk: string[]) {
   f.vantat = { ...f.vantat, ...vantas(s, f.ag, verk) };
   f.verk = [...f.verk, ...verk];
+  for (const v of verk) (f.verkT ??= {})[v] = s.now; // verksamhetens provtid börjar nu (steg 16.3.303)
   count(s, 'foretagUtok'); for (const v of verk) count(s, 'foretagUtok_' + v);
   const p = foretagare(s, f.ag);
   log(s, `${f.namn} tog upp något nytt: ${verk.map(v => VERKSAMHETER[v].namn.toLowerCase()).join(' och ')}.`, 'world', p ? [p.id] : []);

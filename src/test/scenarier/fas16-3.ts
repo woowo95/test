@@ -5809,3 +5809,23 @@ SCENARIER.skrivlust = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.verkbort = {
+  text: 'Steg 16.3.303: ägaren prövar varje verksamhet för sig, som stängningen prövar hela företaget. Ett företag med en servering som går bra och en affär som ingen köper av tar bort affären efter provtiden och står kvar med serveringen i samma hus',
+  kor: () => {
+    const { s, f, h } = foretagBy(['servering']);
+    SIM.utoka(s, f, ['affar']);
+    const fn0 = h.fn;
+    // serveringen säljer och går med vinst; ingen köper i affären
+    const dygn = (n: number) => { for (let i = 0; i < n; i++) { s.now += SIM.DAY; f.vinst = (f.vinst ?? 0) + 60; (f.salt ??= {}).servering = (f.salt.servering ?? 0) + 10; const alla = [...s.foretag ?? []]; SIM.foretagDygn(s); s.foretag = s.foretag!.filter(q => alla.includes(q)); } };
+    dygn(SIM.STANG.prova - 1); const provar = f.verk.includes('affar');
+    dygn(SIM.STANG.prova + SIM.STANG.vanta + 2);
+    const resS = f.verkRes?.servering ?? 0, kvar = SIM.foretagOf(s).includes(f);
+    return [
+      [`ägaren prövar affären först (${provar})`, provar],
+      [`affären som ingen köper av tas bort (${f.verk.join(', ')}; borttagna ${s.stat?.foretagVerkBort ?? 0})`, !f.verk.includes('affar') && (s.stat?.foretagVerkBort ?? 0) === 1],
+      [`serveringen som går bra står kvar (resultat ${resS.toFixed(1)} per dygn), och företaget med den (${kvar}, ${f.namn})`, kvar && f.verk.includes('servering') && resS > 0 && f.salu === undefined],
+      [`rummet blir kvar: huset är fortfarande ett näringshus (${fn0} → ${h.fn})`, h.fn === 'naringshus' && f.hus === h.id],
+    ] as [string, boolean][];
+  },
+};

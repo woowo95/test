@@ -2,7 +2,8 @@
 // Ägaren jämför vinsten de senaste åren med vad hen kunde tjäna på annat: kundernas pengar utöver varorna, minus timmarna vid
 // disken och det huset är värt. Är den sämre länge säljs företaget på husmarknaden (kopHus i byggplan.ts), och ett gott rykte gör
 // det värt mer än husen. Köparen räknar med samma poäng som den som startar ett nytt. Vill ingen köpa stängs det, och huset
-// blir ägarens familjehus eller byns sovsal, som sedan följer behovet som alla andra hus.
+// blir ägarens familjehus eller byns sovsal, som sedan följer behovet som alla andra hus. Varje verksamhet prövas också för
+// sig, och den som går med förlust länge tas bort (steg 16.3.303).
 import { DAY, type Person, type State } from './typer';
 import { balans } from './balans';
 import { ageOf, ALDER, byId, count, living, log } from './folk';
@@ -14,7 +15,7 @@ import { kronika } from './historik';
 import { ledareOf } from './styre';
 import { egetVarde } from './dagsarbete';
 import { BYN } from './egendom';
-import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, saltAv, sortNamn, startPoang } from './foretag';
+import { dygnet, efterfragan, FORETAG, type Foretag, foretagare, foretagOf, foretagPlats, saltAv, sortNamn, startPoang, VERKSAMHETER } from './foretag';
 import { ryktet } from './foretagsrykte';
 import { notis } from './notiser';
 import { upplev, UPPV } from './uppvaxt';
@@ -58,11 +59,11 @@ export function foretagKopare(s: State, f: Foretag, h: Hus): Person | undefined 
 }
 // byn lär sig av ett företag som stängs eller säljs (steg 15.1.21): hur stor del av den väntade efterfrågan, räknad utan
 // företaget, som köptes (f.salt per dygn). Efterfrågan räknas redan med det byn lärt sig förut, så det nya är en del av den
-function lar(s: State, f: Foretag) {
+function lar(s: State, f: Foretag, verk = f.verk) {
   const alla = s.foretag;
   s.foretag = foretagOf(s).filter(q => q !== f);
   try {
-    for (const v of f.verk) {
+    for (const v of verk) {
       const e = efterfragan(s, v, f.ag).kunder, fore = s.foretagLart?.[v] ?? 1;
       if (e > 0) (s.foretagLart ??= {})[v] = Math.min(1, fore * (f.salt?.[v] ?? 0) * FORETAG.minne / e);
     }
@@ -90,6 +91,35 @@ export function stangForetag(s: State, f: Foretag) {
   notis(s, 'foretagStanger', `${f.namn} stängde: det lönade sig inte.`, p ? [p.id] : [], h); // (steg 15.2.7)
   if (h && h.tro === undefined) bytFn(s, h, h.ag === undefined || f.ag === BYN ? 'sovsal' : 'familjehus');
 }
+// ---------- en verksamhet som går dåligt tas bort (steg 16.3.303) ----------
+// Ägaren prövar varje verksamhet för sig, som hela företaget: dygnets vinst delas efter det var och en sålt (f.salt), minus
+// timmarna vid disken för dess kunder och den del av huset bara den tar (golvet och stationen företaget klarar sig utan).
+// Rummet blir kvar och kan få en annan verksamhet.
+export function verkResultat(s: State, f: Foretag, h: Hus, v: string, vinst: number, kunder: number, kunderV: number) {
+  const p = foretagare(s, f.ag), plats = foretagPlats(f.verk), utan = foretagPlats(f.verk.filter(q => q !== v));
+  return (kunder > 0 ? vinst * kunderV / kunder : 0) - (p ? kunderV * FORETAG.timKund * egetVarde(s, p) : 0) - husKostnad(husInne(h)) * (plats - utan) / plats / FORETAG.ar;
+}
+export function taBortVerk(s: State, f: Foretag, v: string) {
+  lar(s, f, [v]); // byn har sett hur många som köpte mot vad den räknat med, som när ett företag stängs
+  f.verk = f.verk.filter(q => q !== v);
+  for (const r of [f.salt, f.verkBok, f.verkRes, f.verkForlust, f.verkT]) if (r) delete r[v];
+  if (f.vantat) for (const k in f.vantat) if (k === v || k.startsWith(v + ':')) delete f.vantat[k];
+  const p = foretagare(s, f.ag), tx = `${f.namn} slutade med ${VERKSAMHETER[v]?.namn.toLowerCase() ?? v}: det lönade sig inte.`;
+  count(s, 'foretagVerkBort'); log(s, tx, 'world', p ? [p.id] : []);
+}
+function provaVerk(s: State, f: Foretag, h: Hus, vinst: number, kunder: number) {
+  const res = (f.verkRes ??= {}), bok = (f.verkBok ??= {}), forlust = (f.verkForlust ??= {});
+  for (const v of f.verk) {
+    const salt = f.salt?.[v] ?? 0, r = verkResultat(s, f, h, v, vinst, kunder, salt - (bok[v] ?? 0));
+    bok[v] = salt * (1 - FORETAG.minne);
+    res[v] = res[v] === undefined ? r : res[v]! + (r - res[v]!) * STANG.minne;
+    if (s.now - (f.verkT?.[v] ?? f.oppnat ?? s.now) < STANG.prova * DAY || res[v]! >= 0) delete forlust[v];
+    else forlust[v] ??= s.now;
+  }
+  // ett företag med en verksamhet prövas som helhet (säljs eller stängs); annars tas den som gått sämst längst bort
+  const bort = f.verk.filter(v => forlust[v] !== undefined && s.now - forlust[v]! >= STANG.vanta * DAY).sort((a, b) => res[a]! - res[b]!);
+  for (const v of bort) if (f.verk.length > 1) taBortVerk(s, f, v);
+}
 // en gång per dygn: vinsten jämförs, och det som är till salu för länge stängs
 dygnet.push(s => {
   for (const v in s.foretagLart) { s.foretagLart[v] += (1 - s.foretagLart[v]) * STANG.lart; if (s.foretagLart[v] > 0.98) delete s.foretagLart[v]; }
@@ -100,6 +130,7 @@ dygnet.push(s => {
     const r = dygnsResultat(s, f, vinst - b.vinst, kunder - b.kunder);
     f.bok = { vinst: vinst * (1 - FORETAG.minne), kunder: kunder * (1 - FORETAG.minne) }; // foretagDygn låter vinsten blekna med FORETAG.minne efter dygnet-raderna, så boken räknar med samma förfall
     f.resultat = f.resultat === undefined ? r : f.resultat + (r - f.resultat) * STANG.minne;
+    provaVerk(s, f, h, vinst - b.vinst, kunder - b.kunder);
     if (f.oppnat === undefined) { // företaget har sitt hus och öppnar (steg 15.2.7)
       f.oppnat = s.now;
       const q = foretagare(s, f.ag);
