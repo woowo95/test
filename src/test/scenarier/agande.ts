@@ -2749,12 +2749,16 @@ SCENARIER.rovarflyr = {
     }
     // 2) den som gömt sig i huset när gänget går förbi utanför
     let gomda = 0, drogs = 0, hotad = 0, kvar = 0;
-    for (const seed of [6, 7, 8]) {
+    // (FRON=6,7,…,13 prövar fler frön, steg 16.3.290)
+    for (const seed of (process.env.FRON ? process.env.FRON.split(',').map(Number) : [6, 7, 8])) {
       const s = ny(seed); medHus(s);
       for (const p of living(s)) p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * HOUR, carry: 0 };
       const rum = SIM.gridOf(s).rooms[0]; if (!rum) continue;
       const i = rum.tiles[0], q = vuxna(s)[0];
       q.x = i % SIM.W + 0.5; q.y = Math.floor(i / SIM.W) + 0.5; q.pot.mod = 3;
+      // en gammal med lite mod gömmer sig också när fler fått larmet och rollerna väljs om (steg B.60: övermakten krymper, men viljan
+      // räcker ändå inte till att hjälpa), så att det är gömmandet som prövas och inte ett rollbyte
+      q.born = s.now - (SIM.ALDER.gammal + 5) * SIM.DAY;
       q.larm = { rovare: { t: s.now, vad: 'rovare', storlek: 3, led: 0, varnat: 1 } };
       q.task = { act: 'gomma', phase: 'do', tx: q.x, ty: q.y, until: s.now + 4 * HOUR, carry: 0 };
       q.larmRoll = { hot: 'rovare', roll: 'gomd', v: s.larmV ?? 0, t: s.now }; // hen har valt att gömma sig

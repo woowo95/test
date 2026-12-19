@@ -522,10 +522,11 @@ function farligPlats(s: State, folk: Person[]) {
     else if (h - tk.fara > ROVARE.gomOm) { avbryt(s, q); q.task = undefined; count(s, 'rovarGomOm'); }
   }
 }
-// den som står redo, hjälper eller gömmer sig går tillbaka till sitt när inget gäng längre hotar: alla flyr
+// den som står redo, hjälper eller gömmer sig går tillbaka till sitt när larmet inte längre gäller (larmGaller i roller.ts, steg B.59):
+// gänget har lämnat kartan och LARMROLL.efter minuter har gått. Ett gäng som bär hem bytet och sedan vänder är kvar i byn (steg 16.3.290)
 const REDO = new Set<string>(Object.values(ROLLACT));
 function lugnar(s: State, folk: Person[]) {
-  for (const q of folk) if (q.task && REDO.has(q.task.act) && q.larm?.rovare && motRovarna(q.task) && (!s.rovare || rovarHot(s, q) <= 0)) { avbryt(s, q); q.task = undefined; count(s, 'rovarLugn'); }
+  for (const q of folk) if (q.task && REDO.has(q.task.act) && q.larm?.rovare && motRovarna(q.task) && !larmGaller(s, q, 'rovare')) { avbryt(s, q); q.task = undefined; count(s, 'rovarLugn'); }
 }
 function budFor(s: State, p: Person) {
   const b = rovarFlockar(s).find(f => f.bud?.av === p.id)?.bud;
