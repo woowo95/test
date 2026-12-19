@@ -1150,8 +1150,8 @@ export function personFart(s: State, p: Person) {
   const a = ageOf(p, s.now), ben = Math.max(0, ...GADELAR.map(d => clamp(delFel(p, d), 0, 1)));
   return Math.min(a < ALDER.vuxen ? RESA.fartBarn : a >= ALDER.gammal ? RESA.fartGammal : 1, 1 - (1 - RESA.fartBen) * ben);
 }
-// vad en sak väger i packningen: maten en per portion, som i packbehov, annars sakens vikt (steg 12.1.250)
-export const packViktAv = (k: string) => FOOD.includes(k) ? 1 : viktOf(k);
+// vad en sak väger i packningen: sakens vikt i kilo på raden i SAKER, för maten som för allt annat (steg 12.1.250 och 16.3.295)
+export const packViktAv = (k: string) => viktOf(k);
 // packningens vikt
 export const packVikt = (sl: Sallskap, pack = sl.pack) => Object.entries(pack).reduce((a, [k, n]) => a + n * packViktAv(k), 0);
 // en utväg som prövas (UTVAGAR, steg 11.5.17): de som bärs, den som lämnas, packningen och orken som de blir om den väljs

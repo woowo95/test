@@ -5587,9 +5587,9 @@ SCENARIER.krukbranning = {
 };
 
 SCENARIER.barkilo = {
-  text: 'Steg 16.3.295: vikten i kilo. Varje rad i SAKER har sin vikt i kilo (ved 1, virke 16, harskinn 0,3, fällt vilt 4, flinta 1, rep och ben 0,5; flintyxan 1 och kniven 0,2), och en hand orkar 5 + Styrka / 2 kilo. En vuxen med Styrka 10 och kniven i ena handen bär 10 kg ved i den andra men inte 11, och en stark bär fler ved än en svag, också ur samma hög',
+  text: 'Steg 16.3.295: vikten i kilo. Varje rad i SAKER har sin vikt i kilo (ved 1, virke 16, harskinn 0,3, fällt vilt 4, flinta 1, rep och ben 0,5; flintyxan 1 och kniven 0,2), och en hand orkar 5 + Styrka / 2 kilo. En vuxen med Styrka 10 och kniven i ena handen bär 10 kg ved i den andra men inte 11, och en stark bär fler ved än en svag, också ur samma hög. En börda är kilona händerna orkar eller stacken, det som tar slut först: en stark som orkar långt fler harskinn än en stack tar ändå bara en stack ur en stor hög',
   kor: () => {
-    const { SAKER, viktOf } = SIM;
+    const { SAKER, viktOf, stackOf } = SIM;
     // registret: varje rad har en vikt, och dokumentets kilon
     const utan = SIM.SAK_LIST.filter(k => typeof SAKER[k]?.vikt !== 'number' || viktOf(k) !== SAKER[k]!.vikt);
     const dok: Record<string, number> = { ved: 1, virke: 16, skinn: 0.3, vilt: 4, flinta: 1, rep: 0.5, ben: 0.5, yxa: 1, kniv: 0.2 };
@@ -5608,24 +5608,30 @@ SCENARIER.barkilo = {
     const fria = SIM.handPlatser(s, p).filter(x => x.hand !== 'rygg'), r = SIM.ryms(s, p);
     const tio = r({ ved: 10 * viktOf('ved') }), elva = r({ ved: 11 * viktOf('ved') });
     // en stark och en svag plockar ved ur samma hög (var sin kopia av byn)
-    const plocka = (st: number) => {
+    const plocka = (st: number, k = 'ved', n = 20) => {
       const b = SIM.createState(1, START), q = person(b, st);
-      SIM.put(b, 'ved', 20);
-      const g = (b.stackar ?? []).find(x => x.k === 'ved')!, hog = g.n;
+      SIM.put(b, k, n);
+      const hogar = (b.stackar ?? []).filter(x => x.k === k), g = hogar[0]!;
+      for (const h of hogar) { h.x = g.x; h.y = g.y; } // hela högen på en ruta
+      const hog = hogar.reduce((a, h) => a + h.n, 0);
       const t: SIM.Task = { act: 'bara', phase: 'go', tx: g.x + 0.5, ty: g.y + 0.5, until: b.now + HOUR, carry: 0, why: 'test', dark: false };
       const rq = SIM.ryms(b, q);
-      let max = 0; while (max < 200 && rq({ ved: (max + 1) * viktOf('ved') })) max++; // så många ved båda händerna orkar
+      let max = 0; while (max < 400 && rq({ [k]: (max + 1) * viktOf(k) })) max++; // så många båda händerna bär
       SIM.pickUp(b, q, t, rq);
-      return { n: t.items?.ved ?? 0, kg: SIM.capacity(b, q), max, hog };
+      return { n: t.items?.[k] ?? 0, kg: SIM.capacity(b, q), max, hog };
     };
     const stark = plocka(18), svag = plocka(4);
+    // ett lätt skrymmande slag: kilona räcker till långt fler harskinn än en stack, men bördan är en stack
+    const skinn = plocka(18, 'skinn', 3 * stackOf('skinn')), skinnKg = Math.floor(skinn.kg / viktOf('skinn') + 1e-9);
+    const vedMax = (kg: number) => Math.min(Math.floor(kg / viktOf('ved') + 1e-9), stackOf('ved'));
     return [
       [`varje rad i SAKER har sin vikt i kilo${utan.length ? ` (saknas: ${utan.slice(0, 5).join(', ')})` : ''}`, utan.length === 0],
       [`dokumentets kilon: ${Object.keys(dok).map(k => `${k} ${viktOf(k)}`).join(', ')}${fel.length ? ` (fel: ${fel.join(', ')})` : ''}, och björnen väger hundratals kilo (${bjorn})`, fel.length === 0 && bjorn >= 100],
       [`en vuxen med Styrka ${styrka} orkar ${hand} kg i en hand (5 + Styrka / 2)`, styrka === 10 && Math.abs(hand - 10) < 1e-9],
       [`med kniven i ena handen är en hand fri (${fria.length}, ${fria.map(x => x.kap).join(', ')} kg): den bär 10 kg ved (${tio ? 'ja' : 'nej'}) men inte 11 (${elva ? 'ja' : 'nej'})`, fria.length === 1 && tio && !elva],
-      [`den starka (Styrka 18) orkar ${stark.kg} kg och bär ${stark.max} ved, den svaga (Styrka 4) ${svag.kg} kg och ${svag.max} ved`, stark.max === Math.floor(stark.kg / viktOf('ved') + 1e-9) && svag.max === Math.floor(svag.kg / viktOf('ved') + 1e-9) && stark.max > svag.max],
+      [`den starka (Styrka 18) orkar ${stark.kg} kg och bär ${stark.max} ved, den svaga (Styrka 4) ${svag.kg} kg och ${svag.max} ved (kilona eller stacken ${stackOf('ved')}, det som tar slut först)`, stark.max === vedMax(stark.kg) && svag.max === vedMax(svag.kg) && stark.max > svag.max],
       [`ur en hög med ${svag.hog} ved tar den starka ${stark.n} och den svaga ${svag.n}`, stark.n === Math.min(stark.max, stark.hog) && svag.n === Math.min(svag.max, svag.hog) && stark.n > svag.n],
+      [`den starka orkar ${skinn.kg} kg, ${skinnKg} harskinn, men en börda är en stack (${stackOf('skinn')}): hen bär ${skinn.max} och tar ${skinn.n} ur en hög med ${skinn.hog}`, skinnKg > stackOf('skinn') && skinn.max === stackOf('skinn') && skinn.hog > stackOf('skinn') && skinn.n === stackOf('skinn')],
     ] as [string, boolean][];
   },
 };

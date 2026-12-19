@@ -38,7 +38,7 @@
 import { rundMal } from './rundmal';
 import { rovarFlockar } from './rovare';
 import { HOUR, Person, State, Task } from './typer';
-import { KLAD_SLAG, SAKER, gruppOf, viktOf } from './saker';
+import { KLAD_SLAG, SAKER, gruppOf, stackOf, viktOf } from './saker';
 import { heldBy, iKroken, Ting, allaTing, redskapSlitet, tingOf } from './agande';
 import { kvEffekt, kvHaller } from './kvalitet';
 import { ACTS } from './handlingar';
@@ -126,8 +126,13 @@ function iHanderna(s: State, p: Person): HandPlats[] {
 }
 // hur bördan b (slag → vikt) läggs i platserna: det som ligger i varje plats, eller undefined om den inte ryms. Varje
 // hand tar ett slag; ett enda slag med två fria händer får ta båda. I korgen ryms alla slag, och den andra handen tar
-// ett. Man bär alltid minst en sak, hur tung den än är för en (barnet med en sten)
+// ett. Man bär alltid minst en sak, hur tung den än är för en (barnet med en sten). Bördan i händerna är kilona de
+// orkar eller stacken, det som tar slut först (Stackarna efter vikt och volym, steg 16.3.295): ett slag i en hand, eller i
+// båda, är högst en stack, hur lätt saken än är. Korgen och ryggsäcken rymmer sin vikt (rymmer, klad.rygg), mer än handen
 export type Fordelning = [string, number][][];
+// en stack av slaget k i kilo: det mesta av slaget som ryms i en börda i händerna för den skrymmande sakens skull
+const stackKg = (k: string) => stackOf(k) * viktOf(k);
+const iStack = (k: string, v: number) => v <= stackKg(k) + 1e-9;
 export function fordela(pl: HandPlats[], b: Record<string, number>): Fordelning | undefined {
   const tung = Object.keys(b).find(k => b[k] > 1e-9 && SAKER[k]?.lyft);
   if (tung) return lyftas(pl, b, tung);
@@ -141,18 +146,19 @@ export function fordela(pl: HandPlats[], b: Record<string, number>): Fordelning 
   const en = slag.length === 1 && Math.abs(slag[0][1] - viktOf(slag[0][0])) < E; // en enda sak
   if (ki >= 0) {
     const fri = pl.findIndex(x => !x.korg), alla = slag.reduce((a, x) => a + x[1], 0);
-    for (const c of fri >= 0 ? slag : []) if (c[1] <= pl[fri].kap + E && alla - c[1] <= pl[ki].kap + E) { r[fri].push(c); r[ki].push(...slag.filter(x => x !== c)); return r; }
+    for (const c of fri >= 0 ? slag : []) if (c[1] <= pl[fri].kap + E && iStack(c[0], c[1]) && alla - c[1] <= pl[ki].kap + E) { r[fri].push(c); r[ki].push(...slag.filter(x => x !== c)); return r; }
     if (alla <= pl[ki].kap + E || en) { r[ki].push(...slag); return r; }
     return undefined;
   }
   if (slag.length === 1 && pl.length === 2) {
     const [k, v] = slag[0];
+    if (!iStack(k, v) && !en) return undefined; // båda händerna om ett slag är en börda
     if (v <= pl[0].kap + E) { r[0].push([k, v]); return r; }
     if (v <= pl[0].kap + pl[1].kap + E || en) { r[0].push([k, v / 2]); r[1].push([k, v / 2]); return r; }
     return undefined;
   }
   if (slag.length > pl.length) return undefined;
-  for (let i = 0; i < slag.length; i++) { if (slag[i][1] > pl[i].kap + E && !en) return undefined; r[i].push(slag[i]); }
+  for (let i = 0; i < slag.length; i++) { if ((slag[i][1] > pl[i].kap + E || !iStack(slag[i][0], slag[i][1])) && !en) return undefined; r[i].push(slag[i]); }
   return r;
 }
 // det som lyfts med båda händerna (virket, steg 10.2.89): bara det, i båda de fria händerna, av den som orkar det; aldrig i
@@ -160,7 +166,7 @@ export function fordela(pl: HandPlats[], b: Record<string, number>): Fordelning 
 function lyftas(pl: HandPlats[], b: Record<string, number>, k: string): Fordelning | undefined {
   if (Object.keys(b).some(q => q !== k && b[q] > 1e-9)) return undefined;
   const h = pl.map((x, i) => [x, i] as const).filter(([x]) => x.hand !== 'rygg' && !x.korg);
-  if (h.length < 2 || b[k] > h[0][0].kap + h[1][0].kap + 1e-9) return undefined;
+  if (h.length < 2 || b[k] > h[0][0].kap + h[1][0].kap + 1e-9 || !iStack(k, b[k])) return undefined;
   const r: Fordelning = pl.map(() => []);
   r[h[0][1]].push([k, b[k] / 2]); r[h[1][1]].push([k, b[k] / 2]);
   return r;

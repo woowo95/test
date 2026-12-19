@@ -730,9 +730,10 @@ SCENARIER.ryggsack = {
       // lika för alla: säcken på någon annan rymmer också 20
       const q = living(s).find(x => x !== p);
       if (q) { for (const t of tingOf(s)) if (t.bar === q.id || t.hos === q.id) { t.bar = undefined; t.hos = undefined; } const u0 = bordPlats(s, q); r.bar = q.id; lika = Math.abs(bordPlats(s, q) - u0 - 20) < 1e-9; r.bar = p.id; }
-      // bördan: en full säck och fulla händer ryms, mer gör det inte; bär ligger i säcken först
+      // bördan: en full säck och fulla händer ryms, mer gör det inte; bär ligger i säcken först. I händerna malm, som är
+      // tung nog att kilona tar slut före stacken (en börda i händerna är också högst en stack, steg 16.3.295)
       const ok = ryms(s, p), H = handOrkar(s, p);
-      ryms20 = ok({ bar: 20 + 2 * H - 0.5 }) && !ok({ bar: 20 + 2 * H + 3 }) && ok({ bar: 20, ved: H });
+      ryms20 = ok({ bar: 20, malm: 2 * H - 0.5 }) && !ok({ bar: 20, malm: 2 * H + 3 }) && ok({ bar: 20, ved: H });
       const u = utrustning(s, p, true);
       paRyggen = u.rygg.ting === r && u.rygg.borda === true && u.hoger.borda === true && u.vanster.borda === true;
       // med axelremmen och spjutet på axeln
