@@ -96,6 +96,10 @@ export const MINNE = balans('minne', {
   prisGlom: 6, // priser glöms så här många gånger så långsamt som platser
   prisMax: 8, // så många priser minns man högst (utöver max); det minst säkra trängs undan
   prisGrupp: 0.3, // småpratet handlar så här ofta om en hel varugrupp i stället för en sak (steg 11.6.4)
+  // tilliten till hörsagor (steg 16.3.308, En tom hörsaga): en plats man hört om som visar sig tom gör att man litar mindre på det man hört
+  tomBerattare: 0.5, // tilliten till den som berättade blir så här stor del av vad den var ...
+  tomAndra: 0.75, // ... och tilliten till alla andra hörsagor så här stor del
+  tillitDygn: 2, // tilliten växer tillbaka från ingen till full på så här många dygn (år i spelet)
 });
 
 // Kunskap och lärdomar.
@@ -220,6 +224,7 @@ export function observe(s: State, p: Person, k: LKind, x: number, y: number, c =
   if (l) {
     const fel = arFynd(k) && relOf(k, Math.min(MINNE.vMax, hoped(s, l))) - relOf(k, v) > MINNE.felGrans;
     if (fel) count(s, 'rattat');
+    if (fel && l.src !== undefined) tomHorsaga(s, p, l.src); // en plats hen hört om var tom (steg 16.3.308)
     l.v = v; l.g = g; l.c = Math.max(c, l.src === undefined ? l.c : 0); l.t = s.now; l.src = undefined; l.led = 0;
     if (fel) l.ny = s.now; else delete l.ny;
     return;
@@ -258,11 +263,37 @@ export function hoped(s: State, l: Lardom) {
   return l.g - (l.g - l.v) * Math.exp(-r * (s.now - l.t) / HOUR);
 }
 // syns: vad rutan ser ut att kunna ge, pot: samma för hela området
-const believed = (s: State, l: Lardom | undefined, syns: number, u: number, pot = syns) => l ? Math.min(MINNE.vMax, hoped(s, l)) * l.c * Math.min(MINNE.synsMax, syns / Math.max(MINNE.synsMin, pot)) + syns * u * (1 - l.c) : syns * u;
+// värdet av en hörsaga har tilliten till den som berättade som en faktor (litarPa, steg 16.3.308)
+const believed = (s: State, p: Person, l: Lardom | undefined, syns: number, u: number, pot = syns) => l ? Math.min(MINNE.vMax, hoped(s, l)) * l.c * litarPa(p, l.src) * Math.min(MINNE.synsMax, syns / Math.max(MINNE.synsMin, pot)) + syns * u * (1 - l.c) : syns * u;
+// tilliten till hörsagor (steg 16.3.308, En tom hörsaga i fliken Människan): hur mycket personen litar på det hen hört av src, 1 när
+// hen inte blivit lurad. Den som berättade en tom hörsaga litar hen minst på (av), alla andra mindre (alla); det lägsta gäller
+export function litarPa(p: Person, src: number | undefined) {
+  const h = p.horTillit;
+  return src === undefined || !h ? 1 : Math.min(h.alla, h.av?.[src] ?? 1);
+}
+// en plats hen hört om av src var tom: tilliten till src och till alla andra hörsagor sjunker
+function tomHorsaga(s: State, p: Person, src: number) {
+  const h = p.horTillit ??= { alla: 1 };
+  h.alla *= MINNE.tomAndra;
+  (h.av ??= {})[src] = (h.av[src] ?? 1) * MINNE.tomBerattare;
+  count(s, 'tomHorsaga');
+}
+// tilliten växer tillbaka med tiden (raden i TAKTER), från ingen till full på MINNE.tillitDygn dygn
+export function tillitVaxer(s: State, hours: number) {
+  const d = hours / (24 * MINNE.tillitDygn);
+  for (const p of s.people) {
+    const h = p.horTillit;
+    if (!h) continue;
+    if (p.died !== undefined || p.left !== undefined) { p.horTillit = undefined; continue; }
+    h.alla = Math.min(1, h.alla + d);
+    if (h.av) { for (const k in h.av) { h.av[k] = Math.min(1, h.av[k] + d); if (h.av[k] >= 1) delete h.av[k]; } if (!Object.keys(h.av).length) delete h.av; }
+    if (h.alla >= 1 && !h.av) p.horTillit = undefined;
+  }
+}
 // sight, u (trustUnknown) och syns (synsOf för k) räknas en gång när samma person frågas om många rutor
 function perceive(s: State, p: Person, k: Kind, x: number, y: number, sight: number, u: number, syns: (i: number) => number, utanRadsla = false) {
   const a = areaOf(x, y);
-  const v = sees(s, p, x, y, sight) ? richness(s, k, x + 0.5, y + 0.5) : believed(s, findL(p, k, a), standAt(s, k, x, y, syns), u, areaValue(s, k, a, 'syns'));
+  const v = sees(s, p, x, y, sight) ? richness(s, k, x + 0.5, y + 0.5) : believed(s, p, findL(p, k, a), standAt(s, k, x, y, syns), u, areaValue(s, k, a, 'syns'));
   return utanRadsla ? v : v - fear(s, p, a);
 }
 // rädsla för ett område: den modige bryr sig mindre
@@ -292,7 +323,7 @@ export function trorOm(s: State, p: Person, k: Lager, lage?: 'osedda'): (x: numb
     let o = ar === sistA ? sist : omr.get(ar);
     if (!o) { // i samma ordning som perceive: lärdomen, områdets värde, och sist rädslan
       const l = findL(p, kind, ar), pot = areaValue(s, kind, ar, 'syns');
-      o = { l: !!l, a: l ? Math.min(MINNE.vMax, hoped(s, l)) * l.c : 0, den: Math.max(MINNE.synsMin, pot), b: l ? 1 - l.c : 0, fear: fear(s, p, ar) };
+      o = { l: !!l, a: l ? Math.min(MINNE.vMax, hoped(s, l)) * l.c * litarPa(p, l.src) : 0, den: Math.max(MINNE.synsMin, pot), b: l ? 1 - l.c : 0, fear: fear(s, p, ar) }; // en hörsaga med tilliten som faktor (litarPa)
       omr.set(ar, o);
     }
     sistA = ar; sist = o;
@@ -313,7 +344,7 @@ export function bestKnown(s: State, p: Person, k: Kind) {
   let best = 0;
   for (let j = 0; j < o.a.length; j++) {
     const a = o.a[j];
-    best = Math.max(best, believed(s, findL(p, k, a), areaValue(s, k, a, 'syns'), u) - o.d[j] * PLATS.avstandPris - fear(s, p, a));
+    best = Math.max(best, believed(s, p, findL(p, k, a), areaValue(s, k, a, 'syns'), u) - o.d[j] * PLATS.avstandPris - fear(s, p, a));
   }
   return best;
 }

@@ -85,6 +85,57 @@ SCENARIER.samlarmal = {
   },
 };
 
+// en tom hörsaga (steg 16.3.308, En tom hörsaga i fliken Människan): samlaren har hört av samma person om tre platser längre ut
+// från byn, som alla är tomma på riktigt. Utan att ha varit där väljer hen en av dem som nästa mål. Kommer hen till de två andra
+// och finner dem tomma (lookAround, som när platsen är färdig) litar hen mindre på den personen och lite mindre på andra, och går
+// i stället till marken närmare byn som hen sett själv; tilliten växer sedan tillbaka på två dygn (raden i TAKTER)
+SCENARIER.horsagatom = {
+  text: 'Steg 16.3.308: efter två tomma hörsagor från samma person går samlaren till mark närmare byn i stället för till nästa plats den personen berättat om, litar minst på den som berättade och litar fullt igen efter två dygn',
+  kor: () => {
+    let fall = 0, narmare = 0, minst = 0, tillbaka = 0, halvvags = 0;
+    const lager = [...SIM.lagren('samla'), 'kantarell', 'spindling'] as const;
+    for (const seed of [42, 7, 3, 1, 5, 11, 13, 17, 23, 29]) {
+      const s = createState(seed, START), at = tomPlats(s);
+      if (!at) continue;
+      const bm = bynsMitt(s), ut = Math.atan2(at.y + 0.5 - bm.y, at.x + 0.5 - bm.x), tiles = getMap(s.seed).tiles;
+      const [p, x, y] = living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+      // tre platser utåt (rakt ut och 60 grader åt var sida), elva rutor bort: bortom synvidden och inom det nästa mål söks bland
+      const omr: number[] = [];
+      for (const v of [0, -Math.PI / 3, Math.PI / 3]) {
+        const hx = Math.floor(at.x + 0.5 + Math.cos(ut + v) * 11), hy = Math.floor(at.y + 0.5 + Math.sin(ut + v) * 11), a = areaOf(hx, hy);
+        if (!inMap(hx, hy) || tiles[hy * W + hx] === T.Vatten || a === areaOf(at.x, at.y) || omr.includes(a)) continue;
+        omr.push(a);
+      }
+      // och mark närmare byn som hen själv sett (en egen lärdom, värd hälften så mycket som hörsagorna), nio rutor inåt
+      const nx = Math.floor(at.x + 0.5 - Math.cos(ut) * 9), ny = Math.floor(at.y + 0.5 - Math.sin(ut) * 9), na = areaOf(nx, ny);
+      if (omr.length < 3 || !inMap(nx, ny) || tiles[ny * W + nx] === T.Vatten || na === areaOf(at.x, at.y) || omr.includes(na)) continue;
+      // platserna är tomma på riktigt: allt samlaren plockar är taget där
+      for (const a of omr) { const c = SIM.areaCenter(a); for (let dy = -SIM.AREA; dy <= SIM.AREA; dy++) for (let dx = -SIM.AREA; dx <= SIM.AREA; dx++) if (inMap(c.x + dx, c.y + dy) && areaOf(c.x + dx, c.y + dy) === a) for (const k of lager) takenOf(s)[k]![SIM.tileOf(c.x + dx, c.y + dy)] = 1; }
+      Object.assign(p, { x: at.x + 0.5, y: at.y + 0.5, lardomar: [...omr.map(a => ({ k: 'samla' as const, a, v: 3, c: 0.8, t: s.now, led: 1, src: x.id })), { k: 'samla' as const, a: na, v: 1.5, c: 0.8, t: s.now, led: 0 }], horTillit: undefined });
+      p.task = { act: 'samla', phase: 'do', tx: at.x + 0.5, ty: at.y + 0.5, until: s.now + 2 * SIM.HOUR, carry: 0, why: 'prov' };
+      const m0 = SIM.nastaMal(s, p, p.task, at.x, at.y, () => 0);
+      if (!m0 || !omr.includes(areaOf(m0.x, m0.y))) continue; // hörsagan vann inte ens från början (vatten eller kal mark)
+      fall++;
+      // hen kommer till de två andra platserna och finner dem tomma
+      for (const a of omr.filter(a => a !== areaOf(m0.x, m0.y))) { const c = SIM.areaCenter(a); Object.assign(p, { x: c.x, y: c.y }); SIM.lookAround(s, p, c.x, c.y); }
+      Object.assign(p, { x: at.x + 0.5, y: at.y + 0.5 });
+      const m = SIM.nastaMal(s, p, p.task, at.x, at.y, () => 0);
+      if (m && !omr.includes(areaOf(m.x, m.y)) && Math.hypot(m.x + 0.5 - bm.x, m.y + 0.5 - bm.y) < Math.hypot(m0.x + 0.5 - bm.x, m0.y + 0.5 - bm.y)) narmare++;
+      if (SIM.litarPa(p, x.id) < SIM.litarPa(p, y.id) && SIM.litarPa(p, y.id) < 1) minst++;
+      SIM.tillitVaxer(s, 24);
+      if (SIM.litarPa(p, x.id) < 1) halvvags++;
+      SIM.tillitVaxer(s, 24);
+      if (SIM.litarPa(p, x.id) === 1 && SIM.litarPa(p, y.id) === 1 && p.horTillit === undefined) tillbaka++;
+    }
+    return [
+      [`efter två tomma hörsagor går samlaren till mark närmare byn i stället för till den tredje platsen (${narmare} av ${fall} gånger)`, fall >= 3 && narmare >= fall * 0.75],
+      [`hen litar minst på den som berättade och mindre på andra (${minst} av ${fall})`, fall >= 3 && minst === fall],
+      [`tilliten växer tillbaka: inte full efter ett dygn (${halvvags} av ${fall}), full efter två (${tillbaka} av ${fall})`, fall >= 3 && halvvags === fall && tillbaka === fall],
+      ['tilliten växer i en rad i TAKTER', SIM.TAKTER.some(t => t.namn === 'tilliten till hörsagor')],
+    ];
+  },
+};
+
 // samlare i klunga (steg 12.1.33): fem samlare som börjar på samma ruta vid en strand med bärbuskar, följda sekund för sekund.
 // Orsaken till klungan: inom synvidden valde var och en sin sträcka (strackaFran) bara efter avståndet, utan att se vart de andra
 // gick, så alla fem gick samma väg och stod på samma ruta, buske för buske; bara nästa mål längre bort (nastaMal) räknade de andra

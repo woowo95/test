@@ -85,7 +85,7 @@ import { SAMTAL, TalkEvent, converse, horHar, kanPrata, skiljsAt } from './samta
 import { HABIT_FADE, addHabit, stepSeder, updateTags } from './seder';
 import { skrivVanor } from './vanor';
 import { RELT, stepRelationer } from './relationer';
-import { MINNE, turKrok, areaOf, fearPlace, forget, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
+import { MINNE, turKrok, areaOf, fearPlace, forget, tillitVaxer, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
 import { VAR, ageIndex, hourOf, isLight } from './tid';
@@ -626,6 +626,7 @@ export const TAKTER: Takt[] = [
   { namn: 'binas stick hos djuren', sek: 600, fn: (s, dt) => djurStickSteg(s, dt) }, // läker (bin.ts, steg 10.10.27)
   { namn: 'bina', sek: 14400, fn: (s, dt) => { binSteg(s, dt); } }, // svärmarna (bin.ts, steg 10.10.17)
   { namn: 'forget', sek: 14400, fn: (s, dt) => { forget(s, dt / HOUR_S); } },
+  { namn: 'tilliten till hörsagor', sek: 14400, fn: (s, dt) => tillitVaxer(s, dt / HOUR_S) }, // tilliten växer tillbaka efter en tom hörsaga (minne.ts, steg 16.3.308)
   { namn: 'det byn vet', sek: 3600, fn: s => raknaBynVet(s) },
   { namn: 'byarnas historik', sek: 3600, fn: s => sparaHistorik(s) }, // en bild per by var femte dygn (ort.ts, steg 11.4.8) // om platserna i världen (ort.ts, steg 11.4.6)
   { namn: 'stepRykten', sek: 3600, fn: (s, dt) => { stepRykten(s, moodOf, dt / HOUR_S); } },
