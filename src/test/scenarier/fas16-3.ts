@@ -10,7 +10,7 @@ import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
 import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
-import { byarAv, utanTimmar } from '../teknik';
+import { provAv } from '../teknik';
 import { troMatare, troMalRader } from '../tromal';
 import { husIMening, sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
@@ -5009,19 +5009,23 @@ SCENARIER.linstart = {
   },
 };
 
-// steg 16.3.170: testbyarna i tekniktimmar, lika många dygn som målet för nivå 4 och några till
-const TIMBYAR = [1, 2, 3, 4, 5, 6], TIMDYGN = 40;
+// steg 16.3.170 och 16.3.190: varje teknik med sättet tid prövas för sig i en testby där den är öppen med materialet (provTeknik i teknik.ts)
 SCENARIER.tekniktimmar = {
-  lang: true, // sex byar i 40 dygn i egna processer: en till två timmar på datorn
-  text: `Steg 16.3.170: teknikerna som ingen arbetar mot. En teknik med sättet tid kommer man på genom timmar i arbetet som står i sättet, så arbetet måste vara ett som görs i byn. Varje sätt pekar på handlingar som finns i ACTS, och i testbyarna (${TIMBYAR.length} byar i ${TIMDYGN} dygn, ${TIMDYGN} år i spelet) har varje teknik med sättet tid, som varit öppen med materialet minst målet för nivån (TEKTAL.nivaDygn), minst radens tid i timmar i arbetet i de flesta byarna (utanTimmar i teknik.ts, samma lista som npm run teknik skriver ut)`,
+  lang: true, // en testby per teknik, i egna processer: ett par dygn i spelet var
+  text: 'Steg 16.3.170 och 16.3.190: teknikerna som ingen arbetar mot. En teknik med sättet tid kommer man på genom timmar i arbetet som står i sättet, så arbetet måste vara ett som görs i byn. Varje sätt pekar på handlingar som finns i ACTS. Scenariot ställer själv upp läget: varje teknik med sättet tid prövas för sig i en testby som börjar på våren (en teknik vars arbete bara kan göras under istiden börjar på hösten), där de som är gamla nog kan teknikens krav och materialet finns i byn hela tiden. Dör alla som kunde komma på den, prövas den i nästa by (PROV_FRON i teknik.ts). Inom målet för nivån (TEKTAL.nivaDygn, i dygn och år i spelet) kommer någon på tekniken eller får arbetet minst radens tid i timmar',
   kor: async () => {
     const utanAct = SIM.TEKNIK.flatMap(t => { const u = SIM.tidSatt(t); return u ? (u.omr ?? t.omr).filter(a => !(a in SIM.ACTS)).map(a => `${t.id}: ${a}`) : []; });
-    const byar = await byarAv(TIMBYAR, TIMDYGN), utan = utanTimmar(byar);
-    const prov = SIM.TEKNIK.filter(t => SIM.tidSatt(t) && byar.some(b => (b.r[t.id]?.mat ?? 0) > 0)).length;
+    const ids = SIM.TEKNIK.filter(t => SIM.tidSatt(t)).map(t => t.id), prov = await provAv(ids);
+    const fel = prov.filter(r => r.pa === undefined && r.tim < r.tid);
+    const ARSTID = ['istiden', 'våren', 'sommaren', 'hösten'];
+    const felVar = prov.filter(r => ARSTID[r.borjan] !== (r.host ? 'hösten' : 'våren'));
+    const stangd = prov.filter(r => r.mat < r.timmar);
     return [
       [`varje sätt med tid pekar på handlingar som finns (${utanAct.join(', ') || 'alla finns'})`, utanAct.length === 0],
-      [`i testbyarna var ${prov} tekniker med sättet tid öppna med materialet`, prov > 0],
-      [`varje öppen teknik med sättet tid får timmar i de flesta testbyarna (${utan.map(u => `${u.id}: ${u.byar.join('; ')}`).join(' | ') || 'alla'})`, utan.length === 0],
+      [`${prov.length} tekniker med sättet tid prövas var för sig, ${prov.filter(r => r.host).length} av dem från hösten (${fel.length ? '' : 'alla gröna'})`, prov.length === ids.length && prov.length > 0],
+      [`varje testby börjar på våren, eller på hösten för det som bara görs under istiden (${felVar.map(r => `${r.id}: ${ARSTID[r.borjan]}`).join(', ') || 'ja'})`, felVar.length === 0],
+      [`tekniken är öppen med materialet varje timme i sin testby (${stangd.map(r => `${r.id}: ${r.mat} av ${r.timmar} timmar i by ${r.fro}`).join(', ') || 'ja'})`, stangd.length === 0],
+      [`varje teknik kommer någon på, eller får radens tid i timmar i arbetet, inom målet för nivån (${fel.map(r => `${r.id}: ${r.tim} av ${r.tid} tim på ${r.timmar} timmar i by ${r.fro}`).join(' | ') || 'alla'})`, fel.length === 0],
     ];
   },
 };

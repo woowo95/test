@@ -6,7 +6,9 @@
 // nivån men där byn har färre arbetstimmar i sättets arbete än radens tid, i fler än hälften av byarna (utanTimmar; scenariot tekniktimmar)
 import './utc';
 import { fileURLToPath } from 'node:url';
-import { createState, step, living, TEKNIK, TEK, TEKTAL, knows, canThink, hasMaterial, oppen as tekOppen, tidSatt, ageOf, ALDER, DAY, tingOf, amountOf, stationerOf, isKlar, skaRojas } from '../sim';
+import { cpus } from 'node:os';
+import { createState, step, living, TEKNIK, TEK, TEKTAL, knows, canThink, hasMaterial, oppen as tekOppen, tidSatt, ageOf, ALDER, DAY, tingOf, amountOf, stationerOf, isKlar, skaRojas, cloneState, materialOf, harSak, isTool, addTool, setAmount, count, kalender, iIstiden, dagNr, HOST, FOOD } from '../sim';
+import type { Act, State, Tek } from '../sim';
 import { BEAT, START, STEG_DYGN, STEG_TIM } from './kor';
 import { korJson, pool } from './pool';
 
@@ -57,6 +59,69 @@ export function utanTimmar(byar: By[]): { id: string; byar: string[] }[] {
   return ut;
 }
 
+// Varje teknik för sig (steg 16.3.190): scenariot tekniktimmar ställer själv upp läget det prövar, en testby där tekniken är
+// öppen med materialet från början, i stället för att vänta på att det händer i en by. Byn (det första fröet i PROV_FRON) börjar på våren,
+// med mat (PROV_MAT) och tänd eld; alla som är gamla nog att komma på något kan teknikens krav och allt de i sin tur kräver,
+// sakerna i haft har byn haft, och materialet (materialOf, ett av varje grupp) finns i byn och fylls på varje timme när det
+// tagit slut, så att tekniken är öppen hela tiden. Byn går målet för nivån (TEKTAL.nivaDygn, i dygn) och slutar när någon kommit
+// på tekniken eller arbetet gett radens tid i timmar (tekTim_). En teknik vars arbete bara kan göras under istiden
+// (ISTIDSARBETE) börjar på hösten, och dygnen fram till istiden läggs till målet (jämför steg 16.3.170)
+const PROV_MAT = { torkat: 60, bar: 40 };
+// handlingarna som bara kan göras under istiden: att smälta snö när sjön är frusen (torst.ts)
+export const ISTIDSARBETE: readonly Act[] = ['smalta'];
+const kravAlla = (t: Tek, ut = new Set<string>()): Set<string> => { for (const k of t.krav) if (!ut.has(k)) { ut.add(k); kravAlla(TEK[k], ut); } return ut; };
+export const istidsTeknik = (t: Tek) => (tidSatt(t)?.omr ?? t.omr).every(a => ISTIDSARBETE.includes(a));
+// dygnets nummer för den första måndagen efter dagen n (dag 0, 1 januari 1970, var en torsdag), som kalendern i tid.ts
+const nastaMandag = (n: number) => n + 1 + (7 - (n + 4) % 7) % 7;
+export interface Prov { id: string; fro: number; tid: number; tim: number; pa?: number; mat: number; timmar: number; host: boolean; borjan: number }
+// den nya byn grundas en gång per process och frö (förhistorien tar en stund) och varje teknik prövas i en kopia
+const provBas = new Map<number, State>();
+// Det som i sig är slump prövas i flera byar: dör alla som kunde komma på tekniken (en björn, en sjukdom), prövas den i nästa by
+// i PROV_FRON, så att tekniken prövas i en by där den varit öppen hela tiden
+export const PROV_FRON = [6, 7, 8];
+export function provTeknik(id: string): Prov {
+  let r: Prov | undefined;
+  for (const fro of PROV_FRON) { r = provIBy(id, fro); if (r.mat >= r.timmar) break; }
+  return r!;
+}
+function provIBy(id: string, fro: number): Prov {
+  if (!provBas.has(fro)) provBas.set(fro, createState(fro, START));
+  const t = TEK[id], s: State = cloneState(provBas.get(fro)!), host = istidsTeknik(t);
+  if (host) s.kal = { t0: s.now, a0: HOST, b0: nastaMandag(dagNr(s.now)) }; // hösten, och istiden från nästa måndag
+  const borjan = kalender(s).ai;
+  for (const k of FOOD) setAmount(s, k, PROV_MAT[k as keyof typeof PROV_MAT] ?? 0);
+  Object.assign(s.fire, { lit: true, fuel: 4, ring: true });
+  const krav = kravAlla(t);
+  for (const p of living(s)) if (ageOf(p, s.now) >= ALDER.uppfinner) for (const k of krav) (p.tek ??= {})[k] = 1;
+  for (const k of t.haft ?? []) count(s, k + 'Haft');
+  const fyll = () => {
+    for (const g of materialOf(t)) if (!g.some(k => harSak(s, k))) {
+      const k = g[0], p = living(s).find(q => ageOf(q, s.now) >= ALDER.vuxen) ?? living(s)[0];
+      if (isTool(k)) addTool(s, k, p); else setAmount(s, k, Math.max(amountOf(s, k), TEKTAL.materialMin));
+    }
+  };
+  fyll();
+  const mal = TEKTAL.nivaDygn[Math.min(TEKTAL.nivaDygn.length, t.niva) - 1] * 24, fore = s.now;
+  let timmar = mal, h = 0, mat = 0, pa: number | undefined;
+  const tim = () => (s.stat?.['tekTim_' + t.id] as number) ?? 0;
+  for (; h < timmar && pa === undefined && tim() < t.tid; h++) {
+    if (host && !iIstiden(kalender(s).ai)) timmar = h + 1 + mal; // målet räknas från när istiden börjar
+    fyll();
+    const vuxna = living(s).filter(p => ageOf(p, s.now) >= ALDER.uppfinner);
+    if (tekOppen(s, t) && hasMaterial(s, t) && vuxna.some(p => canThink(p, t))) mat++;
+    for (let i = 0; i < STEG_TIM; i++) step(s, BEAT);
+    if (living(s).some(p => knows(p, t.id))) pa = Math.round((s.now - fore) / 36e5 * 10) / 10;
+  }
+  return { id, fro, tid: t.tid, tim: Math.round(tim() * 10) / 10, pa, mat, timmar: h, host, borjan };
+}
+// teknikerna delas på lika många processer som datorn har kärnor, och varje process prövar sina en i taget. Testbyn är en ny by
+// som i spelet (kartan, kläderna och förhistorien), inte scenariernas by på 120 × 120 utan kläder (scenarier/storlek.ts): BALANS
+// som scenarierna satt följer inte med. Utan kläder var alla vuxna i testbyn döda efter ett dygn, och då prövades inget
+export const provAv = async (ids: string[]) => {
+  const n = Math.max(1, Math.min(cpus().length, ids.length)), delar = Array.from({ length: n }, (_, i) => ids.filter((_, j) => j % n === i));
+  return (await pool(delar.map(d => () => korJson<Prov[]>('teknik.ts', ['--prova', d.join(',')], `teknik ${d.join(', ')}`, { BALANS: '' })))).flat();
+};
+
 // medianen, med medelvärdet av de två mittersta (median i nyckeltal.ts tar det övre) och NaN för en tom lista (skrivs –)
 const med = (xs: number[]) => { if (!xs.length) return NaN; const a = [...xs].sort((x, y) => x - y); return a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2; };
 const f = (n: number) => Number.isNaN(n) ? '–' : String(Math.round(n * 10) / 10);
@@ -65,6 +130,7 @@ const f = (n: number) => Number.isNaN(n) ? '–' : String(Math.round(n * 10) / 1
 const NAMN = Math.max(...TEKNIK.map(t => t.namn.length)) + 2;
 async function main() {
   const args = process.argv.slice(2);
+  if (args[0] === '--prova') { console.log(JSON.stringify(args[1].split(',').map(provTeknik))); return; }
   if (args[0] === '--en') { console.log(JSON.stringify(enBy(Number(args[1]), args[2] ? Number(args[2]) : undefined))); return; }
   const d = args.indexOf('--dygn'), DYGN = d >= 0 ? Number(args.splice(d, 2)[1]) : DYGN_ALLA;
   const seeds = args.length ? args.map(Number) : [1, 2, 3, 4, 5, 6];
