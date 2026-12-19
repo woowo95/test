@@ -297,7 +297,7 @@ SCENARIER.slump = {
         for (let i = 0; i < 200; i++) {
           const p = hv()[i % hv().length];
           Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
-          chooseTask(h, p); if (p.task) sett.add(p.task.sok ? 'flinta' : p.task.act); p.task = undefined;
+          chooseTask(h, p); if (p.task) sett.add(p.task.sok ? 'flinta' : p.task.act); p.task = undefined; h.sport = undefined;
         }
       }
     });
