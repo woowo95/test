@@ -37,7 +37,7 @@ export function huvudBudVal(s: State, vl: Varlden, n: number): { av: Budgivare; 
     gr.forEach((g, i) => {
       const pl = byPlats(vl, g.nr);
       if (!pl || kannerOrt(s, p, pl.nr) === undefined) return; // bara till en by givaren känner till
-      const b = beskedTon({ ...byCtx(s, vl, h, g, t), led });
+      const b = beskedTon({ ...byCtx(s, vl, h, g, t), led }, BUDGIVARE[av].tro);
       const v = b.p + (varldSlump(vl, h.nr, n, 0x5342 + i * 8 + j) - 0.5) * 2 * BYHANDLING.slump;
       if (v > 0 && (!bast || v > bast.p)) bast = { av, mot: g.nr, ton: b.ton, p: v };
     });

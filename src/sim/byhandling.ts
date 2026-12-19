@@ -374,21 +374,34 @@ const fejdMot = (c: ByCtx) => clamp((-c.rel - BYHANDLING.beskedRel) / BYHANDLING
 // viljan att vara vänlig (gåvan och det vänliga beskedet): den växer ju längre relationen är under målet, men bara ner till
 // fejdens gräns (−beskedRel); därunder växer den inte mer, och fejden tar den ner till noll (steg 12.6.8)
 const vanVilja = (c: ByCtx, mal: number) => clamp(mal - c.rel, 0, mal + BYHANDLING.beskedRel) / 100 * (1 - fejdMot(c));
-export function beskedTon(c: ByCtx): { ton: BeskedTon; p: number } {
-  const fejd = fejdMot(c);
-  const van = vanVilja(c, BYHANDLING.beskedMal) * (0.5 + ledDrag(c, 'karisma')) * radsla(c) * (1 - c.krig / 2) - BYHANDLING.beskedKostnad;
-  const ovan = fejd * (0.5 + ledDrag(c, 'aggression')) * (0.5 + c.krig) / radsla(c) - BYHANDLING.beskedKostnad;
+// hur de två byarnas tro förhåller sig (steg 16.3.306), ur den största och näst största tron i varje by (RadTro, andelen i procent):
+// lik är den del av folket som har samma tro i båda (0–1), annan den del av mottagarens folk som har en tro givarbyn inte har
+export function troMot(r: VarldRad, mot: VarldRad): { lik: number; annan: number } {
+  const andel = (x: VarldRad) => { const m = new Map<string, number>(); for (const t of [x.tro, x.tro?.annan]) if (t) m.set(t.namn, clamp(t.andel / 100, 0, 1)); return m; };
+  const a = andel(r), b = andel(mot);
+  let lik = 0, annan = 0;
+  for (const [n, v] of b) { const u = a.get(n) ?? 0; lik += Math.min(u, v); annan += Math.max(0, v - u); }
+  return { lik: clamp(lik, 0, 1), annan: clamp(annan, 0, 1) };
+}
+// tro: hur tungt tron väger för den som sänder (BUDGIVARE): det vänliga växer med hur lika byarnas tro är, och trons Krigisk
+// växer mot en by med annan tro
+export function beskedTon(c: ByCtx, tro = 0): { ton: BeskedTon; p: number } {
+  const fejd = fejdMot(c), m = tro ? troMot(c.r, c.mot) : { lik: 0, annan: 0 };
+  const van = vanVilja(c, BYHANDLING.beskedMal) * (0.5 + ledDrag(c, 'karisma')) * radsla(c) * (1 - c.krig / 2) * (1 + tro * m.lik) - BYHANDLING.beskedKostnad;
+  const ovan = fejd * (0.5 + ledDrag(c, 'aggression')) * (0.5 + c.krig * (1 + tro * m.annan)) / radsla(c) - BYHANDLING.beskedKostnad;
   return ovan > van ? { ton: 'ovanligt', p: ovan } : { ton: 'besked', p: van };
 }
 export type BeskedTon = 'besked' | 'ovanligt';
 // de som kan sända ett besked för en by (steg 11.6.23 och 16.3.306): staten med den som har makten och kyrkan med trons ledare.
-// Var och en räknar beskedet med samma funktion (beskedTon) och sina egna egenskaper, och det högsta blir byns besked. I huvudbyn
-// är båda personer (huvud, huvudBudVal i sandebud.ts). I en by i världen (rad) räknar staten med ledarens egenskaper (c.led), och
-// kyrkan, när byn har en tro, med mittersta egenskaper, eftersom ingen sådan person finns där, och trons vikter (c.krig)
+// Var och en räknar beskedet med samma funktion (beskedTon), sina egna egenskaper och hur tungt tron väger (tro: 0 för staten,
+// 1 för kyrkan, som väger hur lika byarnas tro är i det vänliga och trons Krigisk mot en by med annan tro i det ovänliga), och
+// det högsta blir byns besked. I huvudbyn är båda personer (huvud, huvudBudVal i sandebud.ts). I en by i världen (rad) räknar
+// staten med ledarens egenskaper (c.led), och kyrkan, när byn har en tro, med mittersta egenskaper, eftersom ingen sådan person
+// finns där, och trons vikter (c.krig)
 export const BUDGIVARE = {
-  staten: { namn: 'Staten', huvud: (s: State) => ledarenNu(s), rad: (c: ByCtx) => ({ led: c.led }) },
-  kyrkan: { namn: 'Kyrkan', huvud: (s: State) => overstePrast(s), rad: (c: ByCtx) => c.r.tro ? { led: undefined } : undefined },
-} as const satisfies Record<string, { namn: string; huvud: (s: State) => Person | undefined; rad: (c: ByCtx) => { led?: Record<Stat, number> } | undefined }>;
+  staten: { namn: 'Staten', tro: 0, huvud: (s: State) => ledarenNu(s), rad: (c: ByCtx) => ({ led: c.led }) },
+  kyrkan: { namn: 'Kyrkan', tro: 1, huvud: (s: State) => overstePrast(s), rad: (c: ByCtx) => c.r.tro ? { led: undefined } : undefined },
+} as const satisfies Record<string, { namn: string; tro: number; huvud: (s: State) => Person | undefined; rad: (c: ByCtx) => { led?: Record<Stat, number> } | undefined }>;
 export type Budgivare = keyof typeof BUDGIVARE;
 // det högsta beskedet bland givarna i en by i världen: givaren, tonen och poängen
 export function beskedVal(c: ByCtx): { av: Budgivare; ton: BeskedTon; p: number } {
@@ -396,7 +409,7 @@ export function beskedVal(c: ByCtx): { av: Budgivare; ton: BeskedTon; p: number 
   for (const av of Object.keys(BUDGIVARE) as Budgivare[]) {
     const g = BUDGIVARE[av].rad(c);
     if (!g) continue;
-    const b = beskedTon({ ...c, led: g.led });
+    const b = beskedTon({ ...c, led: g.led }, BUDGIVARE[av].tro);
     if (!bast || b.p > bast.p) bast = { av, ...b };
   }
   return bast!;
