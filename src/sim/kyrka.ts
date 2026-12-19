@@ -40,7 +40,7 @@ import { hp } from './gast';
 import type { Handlare } from './handel';
 
 export const KYRKA = balans('kyrka', {
-  utgiftFran: 60, utgiftUnder: 40, // kyrkan försörjer prästen över utgiftFran i skalan, ger åt de fattiga och betalar ett framträdande under utgiftUnder
+  utgiftFran: 60, utgiftUnder: 40, // kyrkan försörjer prästen över utgiftFran i skalan och betalar ett framträdande under utgiftUnder
   valsignOp: 20, // översteprästen välsignar ledaren över så här god relation och fördömer under minus detta
   offerChans: 0.03, // chansen per timme att en andlig ger en gåva till kyrkan ...
   offerAnde: 55, // ... från den här andligheten
@@ -395,8 +395,9 @@ export const KYRKUTGIFTER: Record<string, KyrkUtgift> = {
   // försörja prästen (Präster)
   prast: { namn: 'försörja prästen', vikt: (s, tr) => { const v = skalaV(tr, 'prast') ?? 50; return v > KYRKA.utgiftFran && prastOf(s, tr) && kyrkansMat(s, tr, 1) ? (v - 50) / 50 : 0; },
     gor: (s, tr) => { const pr = prastOf(s, tr), m = kyrkansMat(s, tr, 1); if (pr && m && kyrkanTar(s, tr, m, 1)) { ata(pr, { [m]: KROPP.mattar }); count(s, 'atit', 1); tanke(pr, 'prastMat', s.now); } } }, // prästen äter den (steg 12.1.61)
-  // gåvor till de fattiga (Öppen)
-  fattig: { namn: 'ge åt de fattiga', vikt: (s, tr) => { const v = skalaV(tr, 'oppen') ?? 50; return v < KYRKA.utgiftUnder && kyrkansMat(s, tr, 2) ? (50 - v) / 50 : 0; },
+  // gåvor till de fattiga (steg 16.3.300): vägs av både Öppen och Sprider sig, medlet av hur långt tron står åt var och en
+  // (det som står på andra sidan räknas som noll), så att en sluten tro som vill sprida sig också ger
+  fattig: { namn: 'ge åt de fattiga', vikt: (s, tr) => { const at = (k: 'oppen' | 'sprid') => Math.max(0, (50 - (skalaV(tr, k) ?? 50)) / 50); return kyrkansMat(s, tr, 2) ? (at('oppen') + at('sprid')) / 2 : 0; },
     gor: (s, tr) => { const q = living(s).filter(p => p.hunger < 0.6).sort((a, b) => a.hunger - b.hunger)[0], m = kyrkansMat(s, tr, 1); if (q && m && kyrkanTar(s, tr, m, 1)) { ata(q, { [m]: KROPP.mattar }); count(s, 'atit', 1); tanke(q, 'trosMat', s.now); } } }, // en portion som äts (steg 10.11.10)
   // ett framträdande som sprider tron eller minnet av en död troende (Sprider sig, steg 10.7.18): kyrkan lägger undan
   // KYRKA.framPris hela saker av det den har mest av, och den troende som nästa gång uppträder med ett budskap får dem (kyrkFram)

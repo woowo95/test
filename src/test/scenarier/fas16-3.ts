@@ -5756,3 +5756,28 @@ SCENARIER.trosfarg = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.300: kyrkan ger åt de fattiga efter två drag, Öppen och Sprider sig
+SCENARIER.kyrkfattig = {
+  text: 'Steg 16.3.300: raden fattig i KYRKUTGIFTER vägs av både Öppen och Sprider sig (medlet av (50 − skalan)/50 för var och en, där det är över noll), så att en sluten tro som vill sprida sig också ger åt de fattiga. En tro som varken är öppen eller sprider sig ger inte',
+  kor: () => {
+    const prova = (oppen: number, sprid: number) => {
+      const { s, tr, v } = medTro(6, 3), k = SIM.kyrkaId(tr.id);
+      tr.sk = { ...tr.sk, oppen, sprid, prast: 50 };
+      setFood(s, 30); SIM.put(s, 'bar', 5, { [k]: 5 });
+      tr.framPris = 'bar'; // kyrkan har redan lagt undan till ett framträdande, så att den raden inte tävlar
+      const hungrig = v[1]!; for (const p of SIM.living(s)) p.hunger = 1; hungrig.hunger = 0.2;
+      const vikt = SIM.KYRKUTGIFTER.fattig!.vikt(s, tr), vad = SIM.utgiftNu(s, tr), fore = SIM.kyrkansAv(s, tr, 'bar');
+      if (vad === 'fattig') SIM.KYRKUTGIFTER.fattig!.gor(s, tr);
+      return { vikt, vad, gav: fore - SIM.kyrkansAv(s, tr, 'bar'), matt: hungrig.hunger > 0.2 };
+    };
+    const slutenSprid = prova(85, 15), ingen = prova(85, 85), oppenArvs = prova(15, 85), bada = prova(15, 15);
+    return [
+      [`en sluten tro som sprider sig väger gåvorna till de fattiga (${slutenSprid.vikt.toFixed(2)}) och kyrkan väljer dem (${slutenSprid.vad ?? 'inget'})`, Math.abs(slutenSprid.vikt - 0.35) < 1e-9 && slutenSprid.vad === 'fattig'],
+      [`kyrkan ger den hungriga en portion ur sin mat (${slutenSprid.gav} bär, matt ${slutenSprid.matt ? 'ja' : 'nej'})`, slutenSprid.gav === 1 && slutenSprid.matt],
+      [`en tro som varken är öppen eller sprider sig ger inte (vikt ${ingen.vikt.toFixed(2)}, ${ingen.vad ?? 'inget'}, ${ingen.gav} bär)`, ingen.vikt === 0 && ingen.vad !== 'fattig' && ingen.gav === 0],
+      [`en öppen tro som ärvs ger också (vikt ${oppenArvs.vikt.toFixed(2)})`, Math.abs(oppenArvs.vikt - 0.35) < 1e-9 && oppenArvs.gav === 1],
+      [`en tro som är både öppen och sprider sig väger gåvorna tyngst (${bada.vikt.toFixed(2)})`, Math.abs(bada.vikt - 0.7) < 1e-9 && bada.vikt > slutenSprid.vikt],
+    ] as [string, boolean][];
+  },
+};
