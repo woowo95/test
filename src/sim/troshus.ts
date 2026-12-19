@@ -12,6 +12,7 @@ import { kyrkaId } from './egendom';
 import { ownsId } from './lager';
 import { knows } from './teknik';
 import { isKlar, stationerOf, vidStation, type Station } from './stationer';
+import { BUD } from './kyrka';
 
 // ---------- trons hus: planen (steg 10.3.18, "Trons hus" i fliken Samhället) ----------
 // Det finns en sorts religiös byggnad, trons hus. Hur det ska se ut bestäms del för del i trons krets: varje rad i
@@ -80,6 +81,7 @@ export const planDel = (s: State, tr: Tro, d: TrosDel) => tr.plan?.[d] ?? TROSHU
 export const TROSHUSNAMN: { namn: string; bestamd: string; passar(s: State, tr: Tro): boolean }[] = [
   { namn: 'Tempel', bestamd: 'Templet', passar: (s, tr) => planDel(s, tr, 'vagg') === 'sten' }, // stenväggarna kommer i 10.10.7
   { namn: 'Kyrka', bestamd: 'Kyrkan', passar: (_s, tr) => sida0(tr, 'manga') < 0 && sida0(tr, 'prast') < 0 }, // en enda gud och präster
+  { namn: 'Blothus', bestamd: 'Blothuset', passar: (_s, tr) => sida0(tr, 'krig') < 0 && !!tr.bud?.some(b => BUD[b.id].sort === 'offer') }, // en krigisk tro med ett bud om offer (steg 16.3.298)
   { namn: 'Helgedom', bestamd: 'Helgedomen', passar: (_s, tr) => sida0(tr, 'natur') >= 0.4 }, // andarna i naturen
   { namn: 'Vé', bestamd: 'Vét', passar: (s, tr) => planDel(s, tr, 'storlek') === 'trangt' }, // en liten helig inhägnad
   { namn: 'Hörg', bestamd: 'Hörgen', passar: (_s, tr) => tr.plan?.gudabild === 'nej' && tr.plan?.bank === 'nej' }, // ett altare och inget mer

@@ -5697,3 +5697,29 @@ SCENARIER.dromdod = {
     ] as [string, boolean][];
   },
 };
+
+// steg 16.3.298: Blothuset, ett troshus där tron är Krigisk och har ett bud om offer
+SCENARIER.troshusnamn = {
+  text: 'Steg 16.3.298: Blothuset. TROSHUSNAMN har raden Blothus före Helgedom: en krigisk tro (skalan Fridsam – Krigisk åt Krigisk) med ett bud om offer (en rad i BUD med sorten offer) får ett Blothus, och samma tro utan offerbud får det namn den fick förut. En fridsam tro med samma offerbud får inget Blothus',
+  kor: () => {
+    const { s, tr } = medTro(6, 3);
+    // många gudar (ingen Kyrka) och naturens andar: utan offerbud blir huset en Helgedom
+    tr.manga = 80; tr.natur = 20; tr.sk = { ...tr.sk, krig: 80 }; tr.bud = [];
+    const forut = SIM.troshusNamn(s, tr);
+    const offerBud = (Object.keys(SIM.BUD) as SIM.BudId[]).filter(k => SIM.BUD[k].sort === 'offer');
+    const med = (id: SIM.BudId) => { tr.bud = [{ id, t: s.now }]; const n = SIM.troshusNamn(s, tr); tr.bud = []; return n; };
+    const alla = offerBud.map(id => ({ id, n: med(id) }));
+    tr.bud = [{ id: 'tacka', t: s.now }]; const ickeOffer = SIM.troshusNamn(s, tr);
+    tr.bud = []; const utan = SIM.troshusNamn(s, tr);
+    tr.sk = { ...tr.sk, krig: 20 }; const fridsam = med('djuroffer');
+    tr.sk = { ...tr.sk, krig: 80 }; tr.bud = [{ id: 'djuroffer', t: s.now }]; const bestamd = SIM.troshusBestamd(s, tr);
+    return [
+      [`utan offerbud blir huset ${forut}`, forut === 'Helgedom'],
+      [`en krigisk tro med ett bud om offer får ett Blothus, vilket offerbud det än är (${alla.map(a => `${a.id}: ${a.n}`).join(', ')})`, alla.length > 1 && alla.every(a => a.n === 'Blothus')],
+      [`ett bud som inte är ett offer ändrar inte namnet (${ickeOffer})`, ickeOffer === forut],
+      [`samma tro utan offerbud får det namn den fick förut (${utan})`, utan === forut],
+      [`en fridsam tro med samma offerbud får inget Blothus (${fridsam})`, fridsam === forut],
+      [`i bestämd form heter det ${bestamd}`, bestamd === 'Blothuset'],
+    ] as [string, boolean][];
+  },
+};
