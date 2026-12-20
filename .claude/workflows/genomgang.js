@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'När Björn säger "kör genomgången" (CLAUDE.md, Genomgången). Inga args behövs; läget står i granskning/genomgang.json',
   phases: [
     { title: 'Läget', detail: 'läser granskning/genomgang.json och Björns svar på genomgångens kort' },
-    { title: 'Rätta', detail: 'workflowet bygg för delens steg som inte väntar på ett kort' },
+    { title: 'Rätta', detail: 'workflowet bygg för delens steg; det som behöver Björn blir kort, och resten byggs' },
     { title: 'Testa', detail: 'testerna för delen när alla dess steg är byggda (CLAUDE.md, Tester)' },
     { title: 'Återkoll', detail: 'bara fynden som var fel prövas igen, med en prövare som försöker visa att de inte är rättade' },
     { title: 'Leta', detail: 'en läsare per halva av delen jämför dokumentet med koden, en prövare försöker fälla fynden' },
@@ -146,17 +146,22 @@ Rör inte obesvarade kort. Ändra inga filer i koden.`, { label: 'Björns svar',
   if (r.besvarade.length) log(`Björn har svarat på ${r.besvarade.join(', ')}`)
 }
 
-// rätta: bygg tar stegen som inte väntar; stannar bygg, stannar genomgången
+// rätta: bygg får alla steg som inte är avbockade; bygg tar själv in Björns svar på sina kort, hoppar över det som väntar
+// och lägger nya frågor som kort. Genomgången stannar bara när bygg stannar (typkontrollen röd eller en agent avbröts)
+const ordning = a => a.slice().sort((x, y) => { const p = String(x).split('.').map(Number), q = String(y).split('.').map(Number); for (let i = 0; i < Math.max(p.length, q.length); i++) { const k = (p[i] || 0) - (q[i] || 0); if (k) return k } return 0 })
 const ratta = async d => {
   const s = await agent(`${GEMENSAMT}\n\nLäs stegen ${d.steg.join(', ')} i Färdplanen (designdokumentet, länken i CLAUDE.md; sök på numren). Svara med de steg som inte är avbockade, i Färdplanens ordning: de som väntar på ett kort ("Väntar på kortet …") i vantar och de andra i obyggda. Ändra inget.`, { label: `stegen i ${d.id}`, phase: 'Rätta', schema: STEGLAGE, effort: 'low' })
   if (!s) return { stopp: 'stegen gick inte att läsa' }
-  if (!s.obyggda.length) return { klara: !s.vantar.length, vantar: s.vantar }
-  log(`${d.id}: bygger ${s.obyggda.length} steg (${s.obyggda[0]}–${s.obyggda[s.obyggda.length - 1]})${s.vantar.length ? `, ${s.vantar.length} väntar på kort` : ''}`)
-  const b = await workflow('bygg', { steg: s.obyggda, ...(A.byggare ? { byggare: A.byggare } : {}), ...(A.granskare ? { granskare: A.granskare } : {}) })
-  const rader = (b && b.steg) || []
-  const stopp = rader.find(r => !r.klart)
-  if (stopp) return { stopp: `bygg stannade vid ${stopp.steg}: ${stopp.stopp}${stopp.fraga ? ` (fråga: ${stopp.fraga})` : ''}`, bygg: rader }
-  return { klara: !s.vantar.length, vantar: s.vantar, bygg: rader }
+  const kvar = ordning([...s.obyggda, ...s.vantar])
+  if (!kvar.length) return { klara: true, vantar: [] }
+  log(`${d.id}: bygger ${s.obyggda.length} steg${s.vantar.length ? `, ${s.vantar.length} väntar på kort` : ''}`)
+  const b = await workflow('bygg', { steg: kvar, ...(A.byggare ? { byggare: A.byggare } : {}), ...(A.granskare ? { granskare: A.granskare } : {}) })
+  if (!b) return { stopp: 'bygg avbröts' }
+  const rader = b.steg || []
+  if (b.stopp) return { stopp: `bygg stannade: ${b.stopp}`, bygg: rader }
+  const ejKlara = rader.filter(r => !r.klart).map(r => r.steg)
+  if (b.kort && b.kort.length) log(`${d.id}: nya kort från bygget: ${b.kort.join(', ')}`)
+  return { klara: !ejKlara.length, vantar: ejKlara, bygg: rader }
 }
 
 const testa = d => agent(`${GEMENSAMT}
@@ -205,7 +210,7 @@ Skriv sedan fynden i ${d.fyndfil || `granskning/genomgang/${d.id}.md`} (${sort =
 // en del med steg: rätta, testa när allt är byggt, återkolla; fynd som inte är rättade blir nya steg
 const drivDel = async (d, rad) => {
   const r = await ratta(d)
-  if (r.bygg) rad.bygg = [...(rad.bygg || []), ...r.bygg.map(x => `${x.steg}: ${x.klart ? 'ja' : 'nej'}${x.tillBjorn ? ' – ' + x.tillBjorn : ''}`)]
+  if (r.bygg) rad.bygg = [...(rad.bygg || []), ...r.bygg.filter(x => !x.redan).map(x => `${x.steg}: ${x.klart ? 'ja' : x.vantar ? 'väntar på ' + x.vantar : x.beroende ? 'väntar på steg ' + x.beroende : 'kort ' + (x.kort || '')}${x.tillBjorn ? ' – ' + x.tillBjorn : ''}`)]
   if (r.stopp) return r.stopp
   if (!r.klara) { rad.vantar = [...(rad.vantar || []), ...r.vantar]; return '' }
   const t = await testa(d)

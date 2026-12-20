@@ -23,11 +23,14 @@ Spelet bestämmer bara hur världen är: vad saker kräver, hur kroppen fungerar
 
 ## Arbetsgången: bygg, granska, bocka av
 
-Björn säger t.ex. "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2". Chatten som får det bygger inte själv: den kör workflowet `bygg` (`.claude/workflows/bygg.js`, `args: { steg: ["2.5.1", …] }`), som tar ett steg i taget och stannar efter det sista.
+Björn säger t.ex. "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2". Chatten som får det bygger inte själv: den kör workflowet `bygg` (`.claude/workflows/bygg.js`, `args: { steg: ["2.5.1", …] }`), som tar ett steg i taget och stannar efter det sista. Kedjan stannar inte för ett steg som behöver Björn: steget får ett kort på Frågor och val och väntar, och kedjan går vidare med nästa.
 
 - **En ny byggare per steg** läser reglerna, steget och avsnitten färskt, bygger bara det steget, kör typkontrollen och stegets scenario och committar.
-- **En granskare som inte sett byggarens resonemang** läser steget, avsnitten och ändringen och svarar ja eller nej: gör koden det dokumentet säger, går det nya genom registren och systemen som finns, är koden fri från särfall för en viss sak, art eller handling, och prövar scenariot det dokumentet säger. Vid nej går punkterna till en ny byggare, högst tre varv; sedan stannar kedjan, och Björn får punkterna.
-- **Undantagen räknas** (`npm run undantag`): talet får bara gå ner. Ett nytt undantag stoppar steget tills Björn sagt ja på ett frågekort.
+- **En granskare som inte sett byggarens resonemang** läser steget, avsnitten och ändringen och svarar ja eller nej: gör koden det dokumentet säger, går det nya genom registren och systemen som finns, är koden fri från särfall för en viss sak, art eller handling, och prövar scenariot det dokumentet säger. Vid nej går punkterna till en ny byggare, högst tre varv; sedan skrivs det som är kvar i steget, Björn får ett kort med punkterna, och kedjan går vidare.
+- **Undantagen räknas** (`npm run undantag`): talet får bara gå ner. Ett nytt undantag stoppar steget, inte kedjan, tills Björn sagt ja på ett frågekort.
+- **Frågor blir kort.** Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något, lägger byggaren frågan som ett kort på Frågor och val (systemet "Frågor från bygget"), med sin rekommendation först. En liten fråga som är lätt att ändra senare (ett tal, ett namn, var något visas) byggs efter rekommendationen, och kortet säger det; väljer Björn något annat blir det ett nytt steg sist i rättningssystemet. En fråga som ändrar hur spelet fungerar väntar: steget säger "Väntar på kortet …" och hoppas över. Ett steg som inte blev klart, eller som granskaren sagt nej till tre gånger, väntar på samma sätt; är typkontrollen eller scenariot rött tas stegets ändring tillbaka först. Ett steg som bygger på ett steg som väntar hoppas över.
+- **Björns svar tas in först.** Varje körning av `bygg` börjar med att läsa Björns svar på byggets kort: steget som väntat skrivs om efter svaret och byggs i samma körning, och kortet tas bort från sidan.
+- **Kedjan stannar bara** när typkontrollen är röd och inte går att få grön genom att ta tillbaka ett steg, eller när en agent avbryts.
 - **Byggaren bockar aldrig av sitt eget steg.** Det bockas av efter granskarens ja, med committen efter, och Björn får en rad per steg: granskarens svar och talet för undantag.
 - Ett rött test eller ett typfel rättar chatten själv. Allt som ändrar hur spelet fungerar går genom `bygg`.
 
@@ -37,13 +40,13 @@ Björn säger "kör genomgången". Chatten som programmerar kör då workflowet 
 
 Ett varv:
 - **Björns svar:** korten genomgången ställt på Frågor och val läses. Ett besvarat kort genomförs i dokumentet, stegen som väntat på det skrivs om, och kortet tas bort från sidan.
-- **Rätta:** för varje del med steg kör genomgången `bygg` på stegen som inte väntar på ett kort.
+- **Rätta:** för varje del med steg kör genomgången `bygg` på stegen som inte är avbockade. `bygg` tar in Björns svar, hoppar över det som väntar och lägger nya frågor som kort.
 - **Testa:** när alla en dels steg är byggda testas delen som ett system, som reglerna under Tester säger (i molnet skrivs testerna in i `vantande-tester.md`).
 - **Återkoll:** bara fynden som var fel prövas igen på den nya koden, med en prövare som försöker visa att de inte är rättade. Det som inte är rättat blir nya steg.
 - **Leta:** nästa del. Två läsare tar var sin halva av delens avsnitt och prövar ungefär tolv påståenden var mot koden; en prövare försöker fälla fynden. Var tredje varv tas i stället ett nytt stickprov av en del som redan är klar.
 - **Sortera:** är dokumentet gammalt (dokumentet självt visar det) rättas texten. Är koden fel blir det ett steg sist i rättningssystemet (`rattsystem` i läget, nu 16.3). Är det oklart blir det ett kort på Frågor och val, och ett steg som behövs oavsett svaret väntar på kortet.
 
-Genomgången stannar bara när något behöver Björn: `bygg` stannar (en fråga eller granskarens nej tre gånger), testerna är röda efter tre försök, allt som är kvar väntar på hans kort, eller alla delar är klara. Chatten säger då till Björn vad som gjordes och varför det stannade, och skickar en notis enligt reglerna överst. Kort som väntar stoppar inte resten: genomgången går vidare med nästa del.
+Genomgången stannar bara när inget mer går att göra utan Björn: `bygg` stannar (typkontrollen röd), testerna är röda efter tre försök, allt som är kvar väntar på hans kort, eller alla delar är klara. En fråga eller ett nej från granskaren stoppar bara sitt steg. Chatten säger då till Björn vad som gjordes och varför det stannade, och skickar en notis enligt reglerna överst. Kort som väntar stoppar inte resten: genomgången går vidare med nästa del.
 
 ## Innan du programmerar (varje prompt)
 
@@ -52,7 +55,7 @@ Björn förklarar inte var fakta finns. Gör därför så här innan du skriver 
 1. Läs "Läget just nu" i designdokumentet: vad som är byggt, vad som programmeras nu och kända brister. Sök i fliken där avsnittet ligger: Läget, Färdplan, Människan (individen, hälsan, arbetet, ekonomin, kunskap, seder), Samhället (lagar, styre, religion, teknologi, kultur), Världen (tid, motgångar, djur, landskapet), Bygga, odla och äta (byggen, odling, mat, stationer, eld) och Spelaren och bilden (statistik, bilden, panelerna).
 2. Hitta steget i Färdplanen (sök på numret). Nämner Björn inget nummer: hitta systemet som berörs och se om det redan finns ett steg.
 3. Läs avsnitten som stegets "Läs:" pekar på, och sök i dokumentet på orden prompten handlar om. Det som står gäller.
-4. Fråga först om steget säger "Björn avgör", om dokumentet säger emot sig självt eller prompten, eller om något saknas. Säg vad som saknas.
+4. Säger steget "Björn avgör", säger dokumentet emot sig självt eller saknas något: stanna inte. `bygg` lägger frågan som ett kort på Frågor och val och går vidare med nästa steg. Fråga Björn direkt i chatten bara när prompten själv är oklar.
 5. Läs `ARKITEKTUR.md` och sedan bara de filer som berörs.
 
 ## Nya system och kommentarer från Björn
