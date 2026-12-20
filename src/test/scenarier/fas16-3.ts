@@ -6172,3 +6172,59 @@ SCENARIER.fardmat = {
     ];
   },
 };
+
+SCENARIER.strakgang = {
+  text: 'Steg 16.3.312: stråken där folk går. Sökningen för gångstråken (strak.ts) är den billigaste vägen, och en ruta kostar som i vägsökningen (VAG.stigBas + VAG.stigTacke * marktäcket): trampad mark är billigare än orörd, och i mellanrummen mellan husen (intill ett hus) kostar marken som bar jord. I en by där allt runt husen är högt gräs går ett stråk rakt över fältet; trampar folk en stig bredvid ligger stråket på stigen i stället. Det blir inte fler stråk, och en större del av dem ligger intill husen',
+  kor: () => {
+    const s0 = SIM.cloneState(testBy(3, b => SIM.straken(b).vagar.some(v => v.rutor.length >= 10))), W = SIM.W; // kartans bredd när byn är laddad
+    // en kopia av byn där all mark i stråkens sökruta är högt gräs, och sedan ändrar(g) på marken
+    const med = (andra?: (cover: Float32Array) => void) => {
+      const c = SIM.cloneState(s0), g = SIM.groundOf(c), st0 = SIM.straken(s0);
+      for (let y = st0.y0; y <= st0.y1; y++) for (let x = st0.x0; x <= st0.x1; x++) g.cover[y * W + x] = 1;
+      andra?.(g.cover);
+      return SIM.straken(c);
+    };
+    const fore = med(), sok = fore.sok!;
+    // en väg över fältet, och en stig bredvid den: den kortaste vägen (fyra grannar, på rutor stråken kan gå) från samma dörr till
+    // samma mål som inte går genom vägens rutor emellan. Upptrampad kostar stigen klart mindre än vägen i högt gräs
+    const runt = (v: SIM.Straken['vagar'][number]) => {
+      const mal = v.rutor[v.rutor.length - 1]!, inne = new Set(v.rutor.slice(1, -1)), fran = new Map<number, number>([[v.dorr, -1]]), ko = [v.dorr];
+      for (let k = 0; k < ko.length && !fran.has(mal); k++) {
+        const i = ko[k]!, x = i % W, y = Math.floor(i / W);
+        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+          const nx = x + dx, ny = y + dy, j = ny * W + nx;
+          if (nx < sok.x0 || ny < sok.y0 || nx > sok.x1 || ny > sok.y1 || fran.has(j) || inne.has(j) || !sok.gang[j] && j !== mal) continue;
+          fran.set(j, i); ko.push(j);
+        }
+      }
+      if (!fran.has(mal)) return undefined;
+      const rutor: number[] = [];
+      for (let i = mal; i >= 0; i = fran.get(i)!) rutor.push(i);
+      return rutor.reverse();
+    };
+    // vad vägen kostar i högt gräs (sökningens kost per ruta, intill husen som bar jord), och stigen när den är bar jord
+    const kost = (r: number[]) => r.slice(1).reduce((a, i) => a + sok.kost[i]!, 0);
+    const kandidat = fore.vagar.filter(v => v.rutor.length >= 8).map(v => ({ v, stig: runt(v) }))
+      .find(x => x.stig && (x.stig.length - 1) * SIM.VAG.stigBas < 0.7 * kost(x.v.rutor));
+    const v = kandidat?.v, stig = kandidat?.stig ?? [], paStig = new Set(stig);
+    // folk har trampat stigen till bar jord
+    const efter = med(cover => { for (const i of stig) cover[i] = 0; });
+    const ny = v && efter.vagar.find(q => q.dorr === v.dorr && q.mal === v.mal);
+    // rutorna på den gamla vägen som ligger i högt gräs, över fältet
+    const falt = new Set(v ? v.rutor.slice(1, -1).filter(i => sok.kost[i]! > SIM.VAG.stigBas + 1e-6) : []), overFalt = (r: number[]) => r.filter(i => falt.has(i)).length;
+    const andelPa = (r: number[]) => r.length > 2 ? r.slice(1, -1).filter(i => paStig.has(i)).length / (r.length - 2) : 0;
+    // mellanrummen: samma by i högt gräs, jämförd med samma by där all mark är bar jord och kostar lika
+    const intill = (st: SIM.Straken) => { const g = SIM.gridOf(s0); return [...new Set(st.vagar.flatMap(q => q.rutor))].filter(i => [-1, 0, 1].some(dy => [-1, 0, 1].some(dx => { const b = g.at.get(i + dy * W + dx); return !!b && b.hus !== undefined && !SIM.MATERIAL[b.m].vag; }))).length; };
+    // där all mark är bar jord kostar varje ruta lika mycket, också intill husen, och stråken blir de kortaste vägarna
+    const st0 = SIM.straken(s0), lika = med(cover => { for (let y = st0.y0; y <= st0.y1; y++) for (let x = st0.x0; x <= st0.x1; x++) cover[y * W + x] = 0; });
+    const rutor = (st: SIM.Straken) => st.ruta.reduce((a, x) => a + (x ? 1 : 0), 0);
+    return [
+      [`ett stråk över fältet (${v ? `${v.mal}, ${v.rutor.length} rutor` : 'inget'}) och en stig runt det (${stig.length} rutor)`, !!v && stig.length > 0],
+      [`i högt gräs går stråket rakt över fältet, inte på stigen (${v ? (andelPa(v.rutor) * 100).toFixed(0) : '–'} % på stigen)`, !!v && andelPa(v.rutor) === 0],
+      [`när stigen är upptrampad ligger stråket på den (${ny ? (andelPa(ny.rutor) * 100).toFixed(0) : '–'} % på stigen, ${ny?.rutor.length ?? '–'} rutor)`, !!ny && andelPa(ny.rutor) >= 0.75],
+      [`och inte över fältet (${ny ? overFalt(ny.rutor) : '–'} av den gamla vägens ${falt.size} rutor i högt gräs)`, !!ny && falt.size > 0 && overFalt(ny.rutor) === 0],
+      [`det blir inte fler stråk (${fore.vagar.length} vägar före, ${efter.vagar.length} med stigen, ${lika.vagar.length} på bar jord)`, efter.vagar.length === fore.vagar.length && lika.vagar.length === fore.vagar.length],
+      [`en större del av stråken ligger intill husen, i mellanrummen (${intill(fore)} rutor av ${rutor(fore)}), än när all mark är bar jord och kostar lika (${intill(lika)} av ${rutor(lika)})`, intill(fore) / rutor(fore) > intill(lika) / rutor(lika) + 0.05],
+    ];
+  },
+};

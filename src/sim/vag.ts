@@ -54,8 +54,9 @@ const stepCost = (g: Ground, i: number) => (isSoil(g.tiles[i]) ? VAG.stigBas + V
 const stop = (g: Ground, i: number) => g.tiles[i] === T.Vatten || g.solid?.[i] === 1 || g.hinder?.[i] === 1;
 const stopIs = (g: Ground, i: number, is?: number) => g.tiles[i] === T.Vatten && is === undefined || g.solid?.[i] === 1 || g.hinder?.[i] === 1; // på isen går man förbi vattnets hörn
 
-// heapen ligger i typade fält som växer vid behov (kodgenomgången 3.10.25); jämförelserna är desamma som förut
-class Heap {
+// heapen ligger i typade fält som växer vid behov (kodgenomgången 3.10.25); jämförelserna är desamma som förut. Stråkens
+// sökning (strak.ts, steg 16.3.312) använder samma heap
+export class Heap {
   private ids = new Int32Array(1024); private keys = new Float64Array(1024); private n = 0;
   get size() { return this.n; }
   clear() { this.n = 0; }

@@ -6,10 +6,14 @@
 // Stråken viker för husen: ett planerat stråk hindrar inte ett hus om vägen kan dras om runt huset med högst
 // STRAK.omvag rutors omväg (strakHindrar). Rutan framför en dörr står fast, liksom ett stråk som inte går att dra om.
 // Stråken räknas om när något byggs, flyttas eller rivs (samma nyckel som området, och fälten), och sparas per by.
+// Stråken läggs där folk redan går (steg 16.3.312): sökningen är den billigaste vägen, inte den med minst rutor, och en
+// ruta kostar som i vägsökningen (VAG.stigBas + VAG.stigTacke * marktäcket, vag.ts), så att trampad mark är billigare än
+// orörd. I mellanrummen mellan husen (en ruta intill ett hus) kostar marken som bar jord: där får inget annat plats, och
+// där går man redan. Det blir inte fler stråk, bara bättre placerade.
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // `straken(s)` (sparad per by med områdets nyckel och fälten) ger `ruta` (1 = stråk, 2 = rutan framför en dörr) och
-// `vagar`: från rutan utanför varje dörr (en öppning i ett hus) den kortaste vägen (bredden först, fyra grannar, inom
+// `vagar`: från rutan utanför varje dörr (en öppning i ett hus) den billigaste vägen (steg 16.3.312, fyra grannar, inom
 // `STRAK.sok` rutor från området) till det närmaste av varje mål: elden (rutorna runt eldens ruta, som är så bred som
 // stationen som står på elden, steg 16.3.178), en lagerplats (dess första
 // ruta), latrinen och vattnet. Det som redan står i vägen (träd, buskar) tas inte bort ännu. I testläget ritas stråken
@@ -20,11 +24,13 @@ import { balans } from './balans';
 import { MATERIAL, bitsOf, gridOf } from './byggnad';
 import { eldPlats, getMap } from './karta';
 import { flyttaLager, zonesOf } from './lager';
+import { groundOf } from './mark';
 import { faltAt } from './odling';
 import { omrade } from './omrade';
 import { STATIONER, StationDef, stationAt } from './stationer';
 import { H, State, T, W, inMap } from './typer';
 import { count } from './folk';
+import { Heap, VAG, isSoil } from './vag';
 
 export const STRAK = balans('strak', {
   omvag: 3, // ett stråk dras om runt ett nytt hus om omvägen blir högst så här många rutor; annars får huset inte stå där
@@ -71,17 +77,22 @@ function eldRuta() {
 }
 
 // vilket mål är rutan i (-1 = inget), och kan man gå där? Målen nås men man går inte vidare genom dem
-interface Sok { mal: Int8Array; gang: Uint8Array; x0: number; y0: number; x1: number; y1: number }
+// kost = vad det kostar att gå in på rutan (steg 16.3.312): som i vägsökningen, VAG.stigBas + VAG.stigTacke * marktäcket
+// (orörd mark 1, en upptrampad stig stigBas), och intill ett hus som bar jord
+interface Sok { mal: Int8Array; gang: Uint8Array; kost: Float32Array; x0: number; y0: number; x1: number; y1: number }
 function sokData(s: State): Sok {
   const o = omrade(s), R = STRAK.sok, m = getMap(s.seed), g = gridOf(s), f = eldPlats(s);
   const x0 = Math.max(0, o.x0 - R), y0 = Math.max(0, o.y0 - R), x1 = Math.min(W - 1, o.x1 + R), y1 = Math.min(H - 1, o.y1 + R);
-  const mal = new Int8Array(W * H).fill(-1), gang = new Uint8Array(W * H);
+  const mal = new Int8Array(W * H).fill(-1), gang = new Uint8Array(W * H), kost = new Float32Array(W * H), cover = groundOf(s).cover;
   const zs = zonesOf(s), e = eldRuta();
+  // mellanrummen mellan husen: en ruta intill (åtta grannar) en del av ett hus
+  const intillHus = (x: number, y: number) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const b = (dx || dy) && inMap(x + dx, y + dy) ? g.at.get((y + dy) * W + x + dx) : undefined; if (b && b.hus !== undefined && !MATERIAL[b.m].vag) return true; } return false; };
   // avståndet (i rutor, åtta grannar) från eldens ruta: 0 = i den, 1 = intill den (målet)
   const tillEld = (x: number, y: number) => Math.max(Math.max(0, Math.abs(x - f.x) - e.x), Math.max(0, Math.abs(y - f.y) - e.y));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * W + x, t = m.tiles[i];
     if (t === T.Vatten || t === T.Sten || g.at.has(i) && !MATERIAL[g.at.get(i)!.m].vag) continue; // på en väg går stråket som förut
+    kost[i] = VAG.stigBas + VAG.stigTacke * (intillHus(x, y) ? 0 : isSoil(t) ? cover[i] : 1);
     // vägarna dras utan hänsyn till lagerplatserna (steg 9.2.15): lagret är ett mål, men stråken till de andra målen går
     // genom det, och en lagerplats som ett stråk går igenom flyttas (lagerIStraket)
     const lag = zs.some(z => z.hus === undefined && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
@@ -93,31 +104,39 @@ function sokData(s: State): Sok {
     if (tillEld(x, y) === 1) mal[i] = MAL.indexOf('eld');
     else if ([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => inMap(x + dx, y + dy) && m.tiles[(y + dy) * W + x + dx] === T.Vatten)) mal[i] = MAL.indexOf('vatten');
   }
-  return { mal, gang, x0, y0, x1, y1 };
+  return { mal, gang, kost, x0, y0, x1, y1 };
 }
 
-// sökningens arbetsminne (steg 9.1.8), som i vägsökningen: en ruta har ett värde i fran bara om sett har sökningens nummer,
-// så att inget fält stort som kartan skapas och fylls för varje dörr. Nytt minne när kartans storlek ändras
-let sokNr = 0, franW = 0, franH = 0, franF = new Int32Array(0), sett = new Uint32Array(0);
-// den kortaste vägen från dörren till det närmaste av varje mål, med rektangeln hinder (ett nytt hus) i vägen
+// sökningens arbetsminne (steg 9.1.8), som i vägsökningen: en ruta har ett värde i fran och dist bara om sett har sökningens
+// nummer (och är klar om klar har det), så att inget fält stort som kartan skapas och fylls för varje dörr. Nytt minne när
+// kartans storlek ändras
+let sokNr = 0, franW = 0, franH = 0, franF = new Int32Array(0), sett = new Uint32Array(0), klar = new Uint32Array(0), dist = new Float64Array(0);
+let koH: Heap | undefined; // skapas vid första sökningen (vag.ts laddas efter den här filen)
+// den billigaste vägen (steg 16.3.312) från dörren till det närmaste av varje mål, med rektangeln hinder (ett nytt hus) i vägen
 type Rekt = { x: number; y: number; w: number; h: number };
 const iRekt = (rs: Rekt[], i: number) => { const x = i % W, y = (i / W) | 0; return rs.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); };
 function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
   const ute = (i: number) => !!hinder && iRekt(hinder, i);
-  if (franW !== W || franH !== H) { franF = new Int32Array(W * H); sett = new Uint32Array(W * H); franW = W; franH = H; sokNr = 0; }
-  if (++sokNr === 0xffffffff) { sett.fill(0); sokNr = 1; }
-  const nr = sokNr, fran = franF, ko = [dorr], hittad = new Map<Mal, number>();
-  fran[dorr] = -1; sett[dorr] = nr;
-  for (let k = 0; k < ko.length && hittad.size < MAL.length; k++) {
-    const i = ko[k], mi = d.mal[i];
+  if (franW !== W || franH !== H) { franF = new Int32Array(W * H); sett = new Uint32Array(W * H); klar = new Uint32Array(W * H); dist = new Float64Array(W * H); franW = W; franH = H; sokNr = 0; }
+  if (++sokNr === 0xffffffff) { sett.fill(0); klar.fill(0); sokNr = 1; }
+  const nr = sokNr, fran = franF, hittad = new Map<Mal, number>();
+  const ko = koH ??= new Heap();
+  fran[dorr] = -1; sett[dorr] = nr; dist[dorr] = 0; ko.clear(); ko.push(dorr, 0);
+  while (ko.size && hittad.size < MAL.length) {
+    const i = ko.pop();
+    if (klar[i] === nr) continue;
+    klar[i] = nr;
+    const mi = d.mal[i];
     if (mi >= 0 && !hittad.has(MAL[mi])) hittad.set(MAL[mi], i);
-    const x = i % W, y = (i / W) | 0;
+    const x = i % W, y = (i / W) | 0, di = dist[i];
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
       const nx = x + dx, ny = y + dy;
       if (nx < d.x0 || ny < d.y0 || nx > d.x1 || ny > d.y1) continue;
       const j = ny * W + nx;
-      if (sett[j] === nr || !d.gang[j] && d.mal[j] < 0 || ute(j)) continue;
-      fran[j] = i; sett[j] = nr; ko.push(j);
+      if (klar[j] === nr || !d.gang[j] && d.mal[j] < 0 || ute(j)) continue;
+      const nd = di + d.kost[j];
+      if (sett[j] === nr && dist[j] <= nd) continue;
+      fran[j] = i; sett[j] = nr; dist[j] = nd; ko.push(j, nd);
     }
   }
   const ut = new Map<Mal, number[]>();
