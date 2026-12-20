@@ -32,7 +32,8 @@
 // bort, raden blir kvar för krönikan, 'lager' och 'upplost' i VARLDSHANDELSER). Styrkan i en rad utan barn går mot
 // RAD.styrkaUtanBarn av folket (rad.ts).
 import { balans } from './balans';
-import { fardRisk } from './fardresa';
+import { fardRisk, flyttGang } from './fardresa';
+import { personFart } from './resa';
 import { mots, nyttSlaktband, relation, grundlage } from './byrel';
 import { emigrationRate, hungerFlyttAv, LIV, matGottAv } from './liv';
 import { barkraft, lever, matDygn, styrkaMal } from './rad';
@@ -242,7 +243,7 @@ export function radFlytt(s: State, vl: Varlden, r: VarldRad, n: number) {
   r.tal.folk -= ant;
   if (val.r.sort === 'rovarlager') lagerProv.kom?.(vl, val.r, r, ant, 'hunger');
   mots(vl, r.nr, val.r.nr);
-  skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn); // de går dit som en färd (steg 15.1.85)
+  skickaFlytt(s, vl, r.nr, val.r.nr, ant, periodSlut(vl, 'timme', n), val.dygn, undefined, flyttGang(r)); // de går dit som en färd (steg 15.1.85), med barn och gamla (steg 16.3.310)
 }
 
 // de som lämnar huvudbyn (emigrate i liv.ts) väljer en by i världen på samma sätt och kommer fram efter restiden; slumpen är
@@ -277,7 +278,7 @@ radKrok.utflytt = (s, n, o) => {
   for (const m of mal) { x -= m.vikt; if (x < 0) { val = m; break; } }
   if (val.r.sort === 'rovarlager') { lagerProv.kom?.(vl, val.r, h, n, skal); count(s, 'tillLager', n); }
   mots(vl, h.nr, val.r.nr);
-  skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn, o?.bar); // de går dit som en färd (steg 15.1.85), med det de bär (steg 15.1.192)
+  skickaFlytt(s, vl, h.nr, val.r.nr, n, s.now, val.dygn, o?.bar, o?.med.length ? Math.min(1, ...o.med.map(p => personFart(s, p))) : 1); // de går dit som en färd (steg 15.1.85), med det de bär (steg 15.1.192), i den långsammastes fart (steg 16.3.310)
 };
 // nybyggarna till huvudbyn (immigrate i liv.ts) kommer ur en by i grannätet inom räckhåll som har fler än de n som går, oftare
 // ur en by nära (steg 11.6.13); finns ingen sådan by kommer ingen

@@ -19,6 +19,7 @@ import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -6038,6 +6039,57 @@ SCENARIER.tidvakt = {
       [`och vakten larmar inte för hen (${langsam.larm ?? 'inget larm'}), men hade larmat utan att räkna bort takten (${utanTakt ?? 'inget larm'})`, !langsam.larm && !!utanTakt],
       [`ett recept på ${max + 2} minuter för en stor sak larmar för en vanlig vuxen (${lang!.larm ?? 'inget larm'})`, Math.abs(lang!.min - (max + 2)) < 1e-6 && !!lang!.larm],
       ['ingen marginal: vakten jämför med slagets längsta tid', SIM.forLangtArbete({ act: 'yxa', until: s.now + (max + 0.01) * SIM.MIN }, s.now) !== undefined && SIM.forLangtArbete({ act: 'yxa', until: s.now + max * SIM.MIN }, s.now) === undefined],
+    ];
+  },
+};
+
+SCENARIER.fardfart = {
+  text: 'Steg 16.3.310: färdens fart är sällskapets. En färd från en by i världen räknar farten med samma funktioner som huvudbyns sällskap (resFart i resa.ts, fardFart i fardresa.ts): den långsammaste av dem som går, packdjuret och vagnen, gånger lastens, snöns och orkens fart. I en flyttfärd går barn och gamla, så den kommer fram senare än en handelsfärd med lika många samma väg; en färd med vagn på väg bär lasten på vagnen och går fortare än en som bär samma last till fots',
+  kor: () => {
+    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!;
+    // en by i världen med barn (BYSORTER) och den närmaste grannbyn i världen minst ett dygn bort dit en vagn kommer fram
+    const v0 = SIM.varldMark(s0)!, rutaAv = (r: SIM.VarldRad) => { const p = SIM.byPlats(vl0, r.nr)!; return p.y * v0.w + p.x; };
+    // vagnens väg är lika lång som gångens, så att det bara är farten som skiljer
+    const vagnKan = (r: SIM.VarldRad, g: SIM.VarldRad) => { const d = (fs: 'fots' | 'vagn') => SIM.vagDygn(s0, rutaAv(r), rutaAv(g), fs)?.dygn; return d('vagn') !== undefined && Math.abs(d('vagn')! - d('fots')!) < 0.01; };
+    const rader = vl0.rader!.filter(q => q.nr !== vl0.huvud && SIM.lever(vl0, q) && SIM.BYSORTER[q.sort].barn);
+    const par = rader.flatMap(r => SIM.radGrannar(vl0, r).filter(g => g.nr !== vl0.huvud && SIM.lever(vl0, g)).map(g => ({ r, g, d: SIM.byPlats(vl0, r.nr)?.grannar?.find(x => x.nr === SIM.byPlats(vl0, g.nr)?.nr)?.dygn ?? Infinity }))).filter(x => x.d >= 1 && isFinite(x.d) && vagnKan(x.r, x.g)).sort((a, b) => a.d - b.d)[0]!;
+    // färderna ger sig av samtidigt i dagsljuset och går utan vägens händelser tills alla är framme
+    const ga = (gor: (s: SIM.State, vl: SIM.Varlden) => SIM.RadFard[]) => {
+      const s = SIM.cloneState(s0), vl = s.varld!;
+      s.now = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * SIM.HOUR; SIM.varldTill(s, s.now);
+      const fs = gor(s, vl), t0 = s.now, fram = new Map<SIM.RadFard, number>(), fart = fs.map(f => SIM.fardFart(s, vl, f));
+      utanHandelser(() => {
+        for (let m = 0; m < 30 * 24 * 6 && fram.size < fs.length; m++) {
+          s.now += 10 * SIM.MIN; SIM.varldTill(s, s.now);
+          for (const f of fs) if (!fram.has(f) && f.gar !== 'ut') fram.set(f, s.now);
+        }
+      });
+      return fs.map((f, i) => ({ fart: fart[i]!, dygn: fram.has(f) ? (fram.get(f)! - t0) / SIM.DAY : Infinity }));
+    };
+    let utan = 0; // färder som inte fick någon väg
+    const ny = (s: SIM.State, vl: SIM.Varlden, f: SIM.RadFard) => { (vl.farder ??= []).push(f); SIM.packaFard(s, vl, f); if (!SIM.gaUt(s, vl, f, f.fran, f.till, 'ut')) utan++; return f; };
+    // en flyttfärd med tre ur byn (barn och gamla) och en handelsfärd med tre, samma väg
+    const [flytt, handel] = ga((s, vl) => {
+      SIM.skickaFlytt(s, vl, par.r.nr, par.g.nr, 3, s.now, par.d, undefined, SIM.flyttGang(par.r));
+      const f = vl.farder![vl.farder!.length - 1]!;
+      return [f, ny(s, vl, { id: 99801, fran: par.r.nr, till: par.g.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + par.d * SIM.DAY, folk: ['A', 'B', 'C'] })];
+    });
+    // två färder med två som går och samma tunga last (fyra virke): den ena bär den själv, den andra har den på en vagn med en häst;
+    // hela världen är väg, så att vagnen går i full fart på sitt underlag
+    const last = (vagn: boolean): SIM.HandlarLast => ({ varor: [{ k: 'virke', n: 4 }], silver: 0, sort: 'vandrande', ...vagn ? { djur: 'hast' as const, vagnar: 1 } : {} });
+    const [fots, vagn] = ga((s, vl) => {
+      const v = SIM.varldMark(s)!;
+      vl.leder = {}; for (let i = 0; i < v.w * v.h; i++) vl.leder[i] = [1e9, s.now, SIM.LED_IDS.indexOf('vag')];
+      vl.ledVer = (vl.ledVer ?? 0) + 1;
+      return [false, true].map((x, i) => ny(s, vl, { id: 99811 + i, fran: par.r.nr, till: par.g.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + par.d * SIM.DAY, folk: ['A', 'B'], last: last(x) }));
+    });
+    const d = (x: { fart: number; dygn: number }) => `fart ${x.fart.toFixed(2)}, framme efter ${x.dygn.toFixed(2)} dygn`;
+    return [
+      [`flyttfärden går i barnens och de gamlas fart (${d(flytt!)}), handelsfärden i en frisk vuxens (${d(handel!)})`, Math.abs(flytt!.fart - Math.min(SIM.RESA.fartBarn, SIM.RESA.fartGammal) * handel!.fart) < 0.05],
+      ['flyttfärden kommer fram senare än handelsfärden samma väg', flytt!.dygn > handel!.dygn + 1 / 24 && isFinite(flytt!.dygn)],
+      [`färden till fots bromsas av lasten (${d(fots!)}), färden med vagn på väg inte (${d(vagn!)})`, fots!.fart < 1 - 1e-6 && vagn!.fart > fots!.fart + 0.05],
+      ['färden med vagn på väg kommer fram före den till fots', vagn!.dygn < fots!.dygn - 1 / 24 && isFinite(fots!.dygn)],
+      [`alla färder gick längs en väg (${utan} utan)`, utan === 0],
     ];
   },
 };

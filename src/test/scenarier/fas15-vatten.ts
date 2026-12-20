@@ -18,7 +18,7 @@ export function radFard(s0: SIM.State, opt: { min?: number; pack?: Record<string
     const f: SIM.RadFard = { id: 99990, fran: r.nr, till: q!, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, besked: 'besked', folk: ['A', 'B', 'C'] };
     (vl.farder ??= []).push(f);
     const fore = r.tal.mat;
-    SIM.packaFard(s, vl, f, SIM.fardFart(s));
+    SIM.packaFard(s, vl, f);
     if (opt.pack) { f.pack = { ...opt.pack }; f.behov = { matt: 1, vatska: 1, ork: 1, fulla: SIM.fullaKlunkar(f.pack), foder: 0 }; }
     if (!SIM.gaUt(s, vl, f, f.fran, f.till, 'ut')) { vl.farder = vl.farder.filter(x => x !== f); continue; }
     return { s, vl, r, f, fore };
@@ -192,10 +192,10 @@ SCENARIER.radhallbar = {
     // en färd från en by med bara färsk mat: den packar det som håller, och det som saknas blir radens behov
     const y = radFard(testBy(3), { min: 3 })!; delete y.r.hallbar; delete y.r.resMat; // en färd på några dygn, där färskt kött inte håller hela vägen
     const f2: SIM.RadFard = { id: 99991, fran: y.r.nr, till: y.f.till, g: 'mat', n: 0, t0: y.s.now, t1: y.s.now + SIM.DAY, besked: 'besked', folk: ['D', 'E'] };
-    (y.vl.farder ??= []).push(f2); SIM.packaFard(y.s, y.vl, f2, SIM.fardFart(y.s));
+    (y.vl.farder ??= []).push(f2); SIM.packaFard(y.s, y.vl, f2);
     const farsk = { ...f2.pack }, saknas = SIM.radResMat(y.r, y.s.now);
     // och från en by med mat som håller: torkat kött
-    y.r.hallbar = 100; const f3: SIM.RadFard = { ...f2, id: 99992 }; (y.vl.farder ??= []).push(f3); SIM.packaFard(y.s, y.vl, f3, SIM.fardFart(y.s));
+    y.r.hallbar = 100; const f3: SIM.RadFard = { ...f2, id: 99992 }; (y.vl.farder ??= []).push(f3); SIM.packaFard(y.s, y.vl, f3);
     return [
       [`utan torkning, rökning och syrning håller inget (${utan}); med torkställningen ${med} av 300 portioner`, utan === 0 && med > 0 && med <= Math.ceil(300 * SIM.RAD.hallbarDel) && Number.isInteger(med)],
       [`färdernas behov lägger mer av arbetet på maten som håller (${behov} mot ${med})`, behov > med],

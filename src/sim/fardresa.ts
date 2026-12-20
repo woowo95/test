@@ -10,7 +10,7 @@
 import type { RadFard } from './byhandling';
 import { BYHANDLING, fardDit, fardSort } from './byhandling';
 import { fardAntal, fardDoda } from './fardfolk';
-import { radNr, VarldRad } from './radtal';
+import { BYSORTER, radNr, VarldRad } from './radtal';
 import { ledEg } from './vacktfasta';
 import { radDoda } from './rad';
 import { gruppAv, radHar, radTaUr, radTar } from './priser';
@@ -20,11 +20,12 @@ import { grundvarde } from './varde';
 import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
-import { tamArt, tamVarde } from './tamdjur';
-import { behovSteg, halsaPaVagen, karlFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { tamArt, tamEg, tamVarde } from './tamdjur';
+import { FORDON, lassAv } from './fordon';
+import { lastFartAv, resFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaFartAv, letaTaktVid, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
-import { VARLD } from './varldmark';
+import { VARLD, type Fardsatt } from './varldmark';
 import { kostnader, vagRutor } from './vagval';
 import { KROPP, count } from './folk';
 import { TORST } from './torst';
@@ -40,10 +41,40 @@ const platsFor = (vl: Varlden, nr: number) => byPlats(vl, nr) ?? varldPlatsNr(vl
 const fardLedEg = (vl: Varlden, f: RadFard) => f.folk?.[0] !== undefined ? ledEg(radNr(vl, f.fran), f.t0, f.folk[0]) : undefined;
 const djurAv = (f: RadFard) => f.last?.djur && !f.last.vagnar ? 1 : 0;
 // dygnen dit och hem i gången (vagDygn), hem räknat från när de väntas vända, så att marken som tinat på vägen räknas (steg 15.2.14)
-function ditOchHem(s: State, v: { w: number }, a: { x: number; y: number }, b: { x: number; y: number }, dit: number, t0: number, fart: number, nere: number, hem: boolean) {
+function ditOchHem(s: State, v: { w: number }, a: { x: number; y: number }, b: { x: number; y: number }, dit: number, t0: number, fart: number, nere: number, hem: boolean, fs: Fardsatt = 'fots') {
   if (!hem) return dit;
-  const d = vagDygn(s, b.y * v.w + b.x, a.y * v.w + a.x, 'fots', t0 + (dit / Math.max(0.05, fart) + nere) * DAY);
+  const d = vagDygn(s, b.y * v.w + b.x, a.y * v.w + a.x, fs, t0 + (dit / Math.max(0.05, fart) + nere) * DAY);
   return dit + (d?.dygn ?? dit);
+}
+// ---------- färdens fart (steg 16.3.310, Alla resor i ett system och Farten i tal) ----------
+// En färd går som huvudbyns sällskap (resFart i resa.ts): den långsammaste av dem som går, packdjuret och vagnen, gånger lastens,
+// snöns och orkens fart. Färdfolket är friska vuxna (1); i en flyttfärd går barn och gamla, och den långsammaste av dem sätter
+// farten (f.gang, flyttGang). Packdjuret går i sin arts snabbhet och vagnen i sin fart på rutans underlag (vagnFartPa).
+// Lasten är packningen, handlarens varor och silver och det de som flyttar bär, mot bärförmågan: händerna och ryggsäckarna
+// (när byn kan göra dem), packsadeln och vagnarnas lass (lastFartAv). Färdsättet (fots, packdjur eller vagn) väljer vägen och
+// rutornas kostnad, som för sällskapet (fardsatt i resa.ts)
+const fardFordon = (f: RadFard) => f.last?.vagnar && f.last.djur ? FORDON[f.last.fordon ?? 'vagn'] : undefined;
+export const fardsattAv = (f: RadFard): Fardsatt => { const fr = fardFordon(f); return fr ? fr.fardsatt ?? 'vagn' : djurAv(f) ? 'packdjur' : 'fots'; };
+// den långsammaste gångfarten bland dem som flyttar ur byn r: en by flyttar med barn och gamla (BYSORTER.barn); de som
+// lämnar huvudbyn är kända personer, och deras fart räknas med personFart (byflytt.ts)
+export const flyttGang = (r: VarldRad) => BYSORTER[r.sort].barn ? Math.min(RESA.fartBarn, RESA.fartGammal) : 1;
+// det färden bär, i kilo (viktOf): packningen, handlarens varor och silver, det som bärs hem eller till den nya byn
+function fardVikt(f: RadFard) {
+  const kg = (k: string, n: number) => n * viktOf(k);
+  return Object.entries(f.pack ?? {}).reduce((a, [k, n]) => a + kg(k, n), 0) + lastKg(f) + kg('silver', (f.last?.silver ?? 0) + (f.silver ?? 0)) + (f.hem ?? []).reduce((a, w) => a + kg(w.k, w.n), 0);
+}
+// färdens bärförmåga i kilo: händerna och ryggsäckarna (RESA.hander och rygg), packsadeln och vagnarnas lass (lassAv)
+function fardBar(vl: Varlden, f: RadFard) {
+  const r = radNr(vl, f.fran), art = f.last?.djur, fr = fardFordon(f);
+  const djur = art && djurAv(f) ? lassAv(FORDON.packsadel!, { art }) : 0, vagnar = fr && art ? (f.last!.vagnar ?? 0) * lassAv(fr, { art }) : 0;
+  return fardAntal(f, BYHANDLING.barare) * (RESA.hander + (r?.tek.includes('ryggsack') ? RESA.rygg : 0)) + djur + vagnar;
+}
+// färdens fart nu; utanLast: när färden packar, före lasten och orken (som sällskapets i packbehov)
+export function fardFart(s: State, vl: Varlden, f: RadFard, o: { utanLast?: true } = {}) {
+  const art = f.last?.djur, fr = fardFordon(f), farter = [f.gang ?? 1];
+  if (art && djurAv(f)) farter.push(tamEg({ art }).snabbhet);
+  if (fr && art && f.vg?.ruta !== undefined) farter.push(vagnFartPa(s, fr, { art }, f.vg.ruta));
+  return o.utanLast ? resFart(s, farter, 1, 1, {}) : resFart(s, farter, 1, lastFartAv(fardBar(vl, f), fardVikt(f)), f);
 }
 // det en färd från byn r packar och väntas behöva (steg 16.1.61, ett ställe för packaFard och fardRisk): n personer går från a
 // till mal och ger sig av t0 i farten fart. Dygnen dit (och hem, när hem; de som flyttar går bara dit) och tiden nere i
@@ -52,13 +83,13 @@ function ditOchHem(s: State, v: { w: number }, a: { x: number; y: number }, b: {
 // bärförmågan, där last (handlarens varor, i kilo) tar plats; och maten (steg 15.1.95): det som håller av radens mat är torkat
 // kött, resten färskt kött, och varje portion ska hålla till dagen den äts (packaMat, steg 15.1.93) och ta sina kilo av
 // bärförmågan (viktOf, steg 16.3.295)
-export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number; y: number }, mal: { x: number; y: number }, o: { n: number; t0: number; fart: number; last?: number; nere?: number; marg: number; hem: boolean }) {
-  const vd = vagDygn(s, a.y * v.w + a.x, mal.y * v.w + mal.x, 'fots', o.t0);
+export function fardPlan(s: State, v: { w: number }, r: VarldRad, a: { x: number; y: number }, mal: { x: number; y: number }, o: { n: number; t0: number; fart: number; fs?: Fardsatt; last?: number; nere?: number; marg: number; hem: boolean }) {
+  const vd = vagDygn(s, a.y * v.w + a.x, mal.y * v.w + mal.x, o.fs ?? 'fots', o.t0);
   if (!vd) return undefined;
   const { n, t0, marg, hem } = o, nere = o.nere ?? 0, kan = (k: string) => r.tek.includes(k), utanTak = kan('talt') ? 0 : 1;
   // behållaren för vattnet: en av sakerna med klunkar som byn kan göra (tekniken i dess recept, steg 16.3.140)
   const vs = vattenSakFor(r.tek), vV = vs ? viktOf(vs) : 0;
-  const vag = ditOchHem(s, v, a, mal, vd.dygn, t0, o.fart, nere, hem);
+  const vag = ditOchHem(s, v, a, mal, vd.dygn, t0, o.fart, nere, hem, o.fs);
   const fart = o.fart * vantadOrkFart(s, t0, vag / o.fart, utanTak), dygn = vag / fart + nere; // farten utan orken: orken räknas i vattenLangsVagen
   const fl = vagForlustLangs(s, vd.rutor, n), vill = Math.ceil(n * matPerResenar() * dygn * marg - 1e-9);
   const vo = { rutor: vd.rutor, t0, fart: o.fart / marg, n, stanna: nere * 24, hem, utan: utanTak, forlust: fl.tim, matForlust: fl.mat };
@@ -76,13 +107,13 @@ export function radMatHar(r: VarldRad): (k: string) => number {
 // handlarens varor i kilo (viktOf, steg 16.3.295)
 const lastKg = (f: RadFard) => (f.last?.varor ?? []).reduce((x, w) => x + w.n * viktOf(w.k), 0);
 // färden packar ur byns förråd när den ger sig av (byhandling.ts, skicka)
-export function packaFard(s: State, vl: Varlden, f: RadFard, fart: number) {
+export function packaFard(s: State, vl: Varlden, f: RadFard) {
   const r = radNr(vl, f.fran), v = varldMark(s), a = platsFor(vl, f.fran), b = fardDit(vl, f); // gruvfärdens mål är gruvans plats
   if (!r || r.nr === vl.huvud || !v || !a || !b) return;
   const n = fardAntal(f, BYHANDLING.barare), e = fardLedEg(vl, f), marg = e ? margAv(e.flit, e.mod) : RESA.margMitt;
   const kan = (k: string) => r.tek.includes(k), vT = viktOf('talt');
   // dygnen, vattensäckarna, bärförmågan och maten räknas som i prognosen (fardPlan, steg 16.1.61); handlarens varor tar plats
-  const plan = fardPlan(s, v, r, a, b, { n, t0: f.t0, fart, last: lastKg(f), nere: f.gruva ? f.nere ?? 0 : 0, marg, hem: !f.flytt });
+  const plan = fardPlan(s, v, r, a, b, { n, t0: f.t0, fart: fardFart(s, vl, f, { utanLast: true }), fs: fardsattAv(f), last: lastKg(f), nere: f.gruva ? f.nere ?? 0 : 0, marg, hem: !f.flytt });
   if (!plan) return;
   const { vd, dygn, sackar: vatten, vs, pm } = plan;
   let bar = plan.bar;
@@ -209,7 +240,7 @@ function fardLeta(s: State, f: RadFard, n: number, t: number, dt: number) {
 function dygnKvar(s: State, vl: Varlden, f: RadFard) {
   const v = varldMark(s), rutor = v && f.vg?.vag ? vagRutor(f.vg.vag as Parameters<typeof vagRutor>[0], v.w) : [];
   if (!v || !rutor.length) return { fram: 0, gatt: 0 };
-  const k = kostnader(vl, v, 'fots'), pos = f.vg!.pos ?? 0, kost = (i: number) => isFinite(k[i]!) ? k[i]! : 1;
+  const k = kostnader(vl, v, fardsattAv(f)), pos = f.vg!.pos ?? 0, kost = (i: number) => isFinite(k[i]!) ? k[i]! : 1;
   let fram = -(f.vg!.gang ?? 0), gatt = 0;
   for (let i = 1; i < rutor.length; i++) (i <= pos ? (gatt += kost(rutor[i]!)) : (fram += kost(rutor[i]!)));
   return { fram: Math.max(0, fram) / VARLD.gangPerDygn, gatt: gatt / VARLD.gangPerDygn };

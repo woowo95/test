@@ -507,7 +507,7 @@ export const vagnLass = (s: State, sl: Sallskap) => { const f = vagnRad(sl), d =
 // underlaget på världsrutan i för ett fordon: en väg, en stig eller led, annars terrängen
 const ledUnderlag = (vl: Varlden, i: number): Underlag => { const k = ledKlass(vl, i); return k === 'vag' ? 'vag' : k === 'obanad' ? 'terrang' : 'stig'; };
 // fordonets fart på världsrutan i med dragdjuret d, som i byn (fordonFart): underlagets och snöns, gånger djurets snabbhet
-export function vagnFartPa(s: State, f: FordonRad, d: Tamdjur, i: number) {
+export function vagnFartPa(s: State, f: FordonRad, d: Pick<Tamdjur, 'art'> & { id?: number }, i: number) {
   const sno = Math.min(1, snoPaMarken(s)), u = ledUnderlag(s.varld!, i);
   return (f.fart[u] * (1 - sno) + f.fart.sno * sno) * tamEg(d).snabbhet;
 }
@@ -1184,8 +1184,18 @@ export function lastLage(s: State, sl: Sallskap, om: FartOm = {}) {
 }
 export function lastFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const { bar, vikt } = lastLage(s, sl, om);
+  return lastFartAv(bar, vikt);
+}
+// lastens fart ur bärförmågan och vikten (Farten i tal), för huvudbyns sällskap och världens färder (steg 16.3.310)
+export function lastFartAv(bar: number, vikt: number) {
   const x = bar > 0 ? vikt / bar : 1;
   return x <= RESA.lastFran ? 1 : Math.max(RESA.lastMin, 1 - (1 - RESA.lastMin) * (x - RESA.lastFran) / (1 - RESA.lastFran));
+}
+// en resas fart (Farten i tal, steg 16.3.310): den långsammaste av farterna (en frisk vuxen 1) gånger båren (bar), lastens,
+// snöns och orkens fart; ett ställe för huvudbyns sällskap (sallskapFart) och världens färder (fardFart i fardresa.ts)
+export function resFart(s: State, farter: number[], bar: number, last: number, sl: { behov?: ResBehov }, ork?: number) {
+  const lang = farter.length ? Math.min(...farter) : 1;
+  return lang * bar * last * (snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1) * orkFart(sl, ork);
 }
 export function sallskapFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const buren = om.buren ?? sl.buren ?? [], bars = new Set(buren.map(b => b[0]));
@@ -1194,8 +1204,7 @@ export function sallskapFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const farter = [...folk.map(p => { const h = ridHast(s, sl, p.id); return h ? ryttarFart(h) : Math.min(1, personFart(s, p)); }), ...djur.map(d => tamEg(d).snabbhet)];
   const dd = dragdjur(s, sl), f = vagnRad(sl);
   if (dd && f && sl.ruta !== undefined) farter.push(vagnFartPa(s, f, dd, sl.ruta)); // vagnen i sin fart på rutans underlag (steg 12.1.10)
-  const lang = farter.length ? Math.min(...farter) : 1;
-  return lang * (buren.some(b => b[1] === 'bar') ? RESA.barFart : 1) * lastFart(s, sl, om) * (snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1) * orkFart(sl, om.ork);
+  return resFart(s, farter, buren.some(b => b[1] === 'bar') ? RESA.barFart : 1, lastFart(s, sl, om), sl, om.ork);
 }
 // vägen bort till målet, eller hem igen från rutan där sällskapet står: målet kan vara borta och glömt (steg 12.1.246)
 function satVag(s: State, sl: Sallskap, bort: boolean) {

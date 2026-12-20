@@ -15,7 +15,7 @@ SCENARIER.samresa = {
     // en färd med ett bud från huvudbyns rad till samma by, på samma väg, som ger sig av samtidigt
     const f: SIM.RadFard = { id: 99999, fran: vl.huvud!, till: malBy, g: 'mat', n: 0, t0: s.now, t1: s.now + mal.dygn * SIM.DAY, besked: 'besked', gar: 'ut', vg: { ruta: x.sl.ruta, vag: { ...x.sl.vag! }, pos: 0, gang: 0 } };
     (vl.farder ??= []).push(f);
-    const fart = { sl: SIM.sallskapFart(s, x.sl), f: SIM.fardFart(s) };
+    const fart = { sl: SIM.sallskapFart(s, x.sl), f: SIM.fardFart(s, vl, f) };
     let natt = 0, nattStill = true, slFram = 0, fFram = 0, fNatt = true;
     utanHandelser(() => {
       for (let m = 0; m < 20 * 24 * 6 && (!slFram || !fFram); m++) {
@@ -36,7 +36,7 @@ SCENARIER.samresa = {
       SIM.radVaror(r)[g] = utan ? 0 : 50 * SIM.grundvarde('torrgras');
       const har = () => Math.floor(SIM.radHar(r, g) / SIM.grundvarde('torrgras') + 1e-9), fore = har();
       const f: SIM.RadFard = { id: 99991, fran: r.nr, till: yl.huvud!, g: 'mat', n: 0, t0: y.now, t1: y.now + SIM.DAY, handlare: true, last: { varor: [], silver: 0, sort: 'vandrande', djur: 'hast' }, folk: ['A'] };
-      (yl.farder ??= []).push(f); SIM.packaFard(y, yl, f, SIM.fardFart(y));
+      (yl.farder ??= []).push(f); SIM.packaFard(y, yl, f);
       const pack = f.pack?.torrgras ?? 0, efterPack = har();
       SIM.packaUr(r, f);
       return { nr: r.nr, fore, pack, efterPack, hem: har() };
