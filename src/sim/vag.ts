@@ -48,7 +48,10 @@ export function myrBroms(g: Ground, i: number) {
   return Math.min(1, myrFart(g) / (g.cover[i] >= HIGH ? GANG.fartHog : 1));
 }
 // kostnad att gå in på en ruta: man följer hellre en upptrampad stig än går över orörd mark
-const stepCost = (g: Ground, i: number) => (isSoil(g.tiles[i]) ? VAG.stigBas + VAG.stigTacke * g.cover[i] : 1) / speedAt(g, i) * (g.ang?.[i] ? VAG.ang : 1);
+// stigens kostnad att gå in på en ruta med marken t och marktäcket cover: på jord stigBas + stigTacke * marktäcket (en
+// upptrampad stig är billigare än orörd mark), annan mark 1. Vägsökningen (stepCost) och gångstråken (sokData i strak.ts)
+export const stigKost = (t: number, cover: number) => (isSoil(t) ? VAG.stigBas + VAG.stigTacke * cover : 1);
+const stepCost = (g: Ground, i: number) => stigKost(g.tiles[i], g.cover[i]) / speedAt(g, i) * (g.ang?.[i] ? VAG.ang : 1);
 
 // vatten, väggar och hyllor går man inte genom
 const stop = (g: Ground, i: number) => g.tiles[i] === T.Vatten || g.solid?.[i] === 1 || g.hinder?.[i] === 1;

@@ -8,7 +8,7 @@
 // Stråken räknas om när något byggs, flyttas eller rivs (samma nyckel som området, och fälten), och sparas per by.
 // Stråken läggs där folk redan går (steg 16.3.312): sökningen är den billigaste vägen, inte den med minst rutor, och en
 // ruta kostar som i vägsökningen (VAG.stigBas + VAG.stigTacke * marktäcket, vag.ts), så att trampad mark är billigare än
-// orörd. I mellanrummen mellan husen (en ruta intill ett hus) kostar marken som bar jord: där får inget annat plats, och
+// orörd (stigKost i vag.ts, samma funktion som vägsökningens stepCost). I mellanrummen mellan husen (en ruta intill ett hus) kostar marken som bar jord: där får inget annat plats, och
 // där går man redan. Det blir inte fler stråk, bara bättre placerade.
 //
 // Ur den långa kodkartan (steg 16.1.47):
@@ -28,9 +28,9 @@ import { groundOf } from './mark';
 import { faltAt } from './odling';
 import { omrade } from './omrade';
 import { STATIONER, StationDef, stationAt } from './stationer';
-import { H, State, T, W, inMap } from './typer';
+import { H, State, T, W, egen, inMap, tvaDelar, visning } from './typer';
 import { count } from './folk';
-import { Heap, VAG, isSoil } from './vag';
+import { Heap, stigKost } from './vag';
 
 export const STRAK = balans('strak', {
   omvag: 3, // ett stråk dras om runt ett nytt hus om omvägen blir högst så här många rutor; annars får huset inte stå där
@@ -50,7 +50,9 @@ export interface Straken {
   x0: number; y0: number; x1: number; y1: number; // sökrutan
 }
 
-const cache = new WeakMap<State, Straken>();
+// stråken beror på marktäcket när de räknas, inte bara på nyckeln: två delar (tvaDelar, regel 4), så att gränssnittet
+// (testläget, ui/omradebild.ts) läser simuleringens stråk när nyckeln stämmer men annars räknar i en egen del
+const cache = tvaDelar<Straken>();
 const nyckel = (s: State) => `${omrade(s).key}:${s.byggV ?? 0}:${s.falt?.length ?? 0}:${s.nextFalt ?? 0}`;
 
 // rutorna utanför husens dörrar: grannrutan till en öppning som inte är en del av något bygge
@@ -77,8 +79,8 @@ function eldRuta() {
 }
 
 // vilket mål är rutan i (-1 = inget), och kan man gå där? Målen nås men man går inte vidare genom dem
-// kost = vad det kostar att gå in på rutan (steg 16.3.312): som i vägsökningen, VAG.stigBas + VAG.stigTacke * marktäcket
-// (orörd mark 1, en upptrampad stig stigBas), och intill ett hus som bar jord
+// kost = vad det kostar att gå in på rutan (steg 16.3.312): stigens kostnad som i vägsökningen (stigKost i vag.ts, orörd
+// mark 1, en upptrampad stig VAG.stigBas), och intill ett hus som bar jord. Inte delat med farten: det som står i stråket röjs
 interface Sok { mal: Int8Array; gang: Uint8Array; kost: Float32Array; x0: number; y0: number; x1: number; y1: number }
 function sokData(s: State): Sok {
   const o = omrade(s), R = STRAK.sok, m = getMap(s.seed), g = gridOf(s), f = eldPlats(s);
@@ -92,7 +94,7 @@ function sokData(s: State): Sok {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * W + x, t = m.tiles[i];
     if (t === T.Vatten || t === T.Sten || g.at.has(i) && !MATERIAL[g.at.get(i)!.m].vag) continue; // på en väg går stråket som förut
-    kost[i] = VAG.stigBas + VAG.stigTacke * (intillHus(x, y) ? 0 : isSoil(t) ? cover[i] : 1);
+    kost[i] = stigKost(t, intillHus(x, y) ? 0 : cover[i]);
     // vägarna dras utan hänsyn till lagerplatserna (steg 9.2.15): lagret är ett mål, men stråken till de andra målen går
     // genom det, och en lagerplats som ett stråk går igenom flyttas (lagerIStraket)
     const lag = zs.some(z => z.hus === undefined && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
@@ -149,7 +151,9 @@ function vagarFran(d: Sok, dorr: number, hinder?: Rekt[]) {
 }
 
 export function straken(s: State): Straken {
-  const key = nyckel(s), c = cache.get(s);
+  const key = nyckel(s);
+  if (visning.pa) { const f = cache.sim.get(s); if (f?.key === key) return f; }
+  const m = egen(cache), c = m.get(s);
   if (c && c.key === key) return c;
   const d = sokData(s), ruta = new Uint8Array(W * H), vagar: Vag[] = [];
   for (const dorr of dorrar(s)) {
@@ -157,7 +161,7 @@ export function straken(s: State): Straken {
   }
   for (const v of vagar) ruta[v.dorr] = 2;
   const r: Straken = { key, ruta, vagar, x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, sok: d };
-  cache.set(s, r);
+  m.set(s, r);
   return r;
 }
 
