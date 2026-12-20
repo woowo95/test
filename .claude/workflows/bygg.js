@@ -1,11 +1,12 @@
 export const meta = {
   name: 'bygg',
-  description: 'Bygger steg ur Färdplanen ett i taget: en ny byggare per steg, en granskare som inte sett byggarens resonemang, högst tre varv, och steget bockas av först efter granskarens ja',
+  description: 'Bygger steg ur Färdplanen ett i taget: en ny byggare per steg, en granskare som inte sett byggarens resonemang, högst tre varv, och steget bockas av först efter granskarens ja. Ett steg som behöver Björn blir ett kort på Frågor och val, och kedjan går vidare',
   whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (CLAUDE.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
   phases: [
+    { title: 'Läget', detail: 'Björns svar på byggets kort tas in, och stegen som är avbockade eller väntar på ett kort hoppas över' },
     { title: 'Bygg', detail: 'en ny byggare per steg, och en ny efter varje nej från granskaren' },
     { title: 'Granska', detail: 'en granskare som bara får stegets nummer och ändringen svarar ja eller nej på fyra frågor' },
-    { title: 'Bocka av', detail: 'steget bockas av efter granskarens ja; annars skrivs det som är kvar i steget och kedjan stannar' },
+    { title: 'Bocka av', detail: 'steget bockas av efter granskarens ja; annars skrivs det som är kvar i steget, Björn får ett kort och kedjan går vidare' },
   ],
 }
 
@@ -17,6 +18,20 @@ if (!STEG.length) throw new Error('args.steg saknas: ge stegen som en lista, t.e
 const VARV = Math.max(1, Number(A.varv) || 3)
 const MODELL = roll => (A[roll] ? { model: A[roll] } : {})
 
+const FRAGOR = 'https://claude.ai/artifact/8DZNRDeXHmru6xCS9gkFg8'
+const KORT = {
+  type: 'object',
+  description: 'kortet till Björn när fraga inte är tom; annars tomma fält',
+  properties: {
+    fraga: { type: 'string', description: 'frågan, en mening' },
+    text: { type: 'string', description: 'bakgrunden på vanlig svenska utan kod: vad steget gör och varför det behövs ett svar' },
+    alt: {
+      type: 'array',
+      items: { type: 'object', properties: { k: { type: 'string', description: 'a, b, c …' }, namn: { type: 'string', description: 'kort namn; rekommendationen först och märkt "(rekommenderas)"' }, text: { type: 'string' } }, required: ['k', 'namn', 'text'] },
+    },
+  },
+  required: ['fraga', 'text', 'alt'],
+}
 const BYGGE = {
   type: 'object',
   properties: {
@@ -24,10 +39,14 @@ const BYGGE = {
     fran: { type: 'string', description: 'committen du stod på innan du började (git rev-parse HEAD före första ändringen), hela numret' },
     till: { type: 'string', description: 'committen efter din sista commit, hela numret' },
     scenario: { type: 'string', description: 'namnet på stegets scenario, som det körs med npm run scenario' },
-    fraga: { type: 'string', description: 'tom, eller frågan Björn måste svara på innan steget kan byggas (då byggs inget)' },
+    fraga: { type: 'string', description: 'tom, eller frågan Björn ska svara på (kortet står i kort)' },
+    fragaBygd: { type: 'boolean', description: 'true om frågan är liten och steget ändå är byggt efter rekommendationen; false om inget byggdes för att svaret behövs först' },
+    kort: KORT,
+    beroende: { type: 'string', description: 'tom, eller numret på det steg som inte är avbockat än och som det här steget bygger på (då byggs inget)' },
+    checkGront: { type: 'boolean', description: 'true om typkontrollen (npm run check) är grön på HEAD när du slutar' },
     kvar: { type: 'string', description: 'tom, eller det som inte blev klart och varför' },
   },
-  required: ['klar', 'fran', 'till', 'scenario', 'fraga', 'kvar'],
+  required: ['klar', 'fran', 'till', 'scenario', 'fraga', 'fragaBygd', 'kort', 'beroende', 'checkGront', 'kvar'],
 }
 const SVAR = { type: 'object', properties: { ja: { type: 'boolean' }, varfor: { type: 'string', description: 'det i koden eller dokumentet som visar det: fil och funktion, och vad dokumentet säger' } }, required: ['ja', 'varfor'] }
 const DOM = {
@@ -46,28 +65,80 @@ const DOM = {
   required: ['dokumentet', 'systemen', 'utanSarfall', 'scenariot', 'scenarioGront', 'undantagTal', 'nyaUndantag', 'punkter', 'tillBjorn'],
 }
 const BOCKAT = { type: 'object', properties: { gjort: { type: 'boolean' }, vad: { type: 'string' } }, required: ['gjort', 'vad'] }
+const LAGET = {
+  type: 'object',
+  properties: {
+    besvarade: { type: 'array', items: { type: 'string' }, description: 'byggets kort som Björn svarat på och som nu är genomförda och borttagna från sidan' },
+    nyaSteg: { type: 'array', items: { type: 'string' }, description: 'nya steg som kom till genom svaren' },
+    avbockade: { type: 'array', items: { type: 'string' }, description: 'stegen i listan som redan är avbockade' },
+    vantar: { type: 'array', items: { type: 'object', properties: { steg: { type: 'string' }, kort: { type: 'string' } }, required: ['steg', 'kort'] }, description: 'stegen i listan som fortfarande väntar på ett obesvarat kort' },
+  },
+  required: ['besvarade', 'nyaSteg', 'avbockade', 'vantar'],
+}
+const STOPPAT = {
+  type: 'object',
+  properties: {
+    kort: { type: 'string', description: 'id för kortet som lades på sidan, eller tom om inget kort behövdes' },
+    tillbaka: { type: 'boolean', description: 'true om stegets commits togs tillbaka med git revert' },
+    gront: { type: 'boolean', description: 'true om typkontrollen är grön på HEAD när du är klar' },
+    vad: { type: 'string' },
+  },
+  required: ['kort', 'tillbaka', 'gront', 'vad'],
+}
+const KORTLAGT = { type: 'object', properties: { kort: { type: 'string', description: 'kortets id, eller tom om det inte gick' }, vad: { type: 'string' } }, required: ['kort', 'vad'] }
+
+// korten från bygget står i systemet "bygg" på sidan Frågor och val
+const KORTREGLER = `Kortet läggs på sidan Frågor och val (${FRAGOR}): läs sidan (Artifact, action read), lägg kortet i systemet med id "bygg" i konstanten SYSTEM (skapa det om det saknas, med nr "Bygget", namnet "Frågor från bygget" och en kort sammanfattning), med samma fält som de andra korten (id, fraga, text, alt med k, namn och text; rekommendationen först, märkt "(rekommenderas)"), på vanlig svenska utan kod. Kortets id är "b" och stegets nummer med bindestreck (steg 16.3.184 ger b16-3-184; finns id redan, lägg till -2, -3 …). Systemets andra kort och sidans andra system rörs inte. Publicera med samma file_path och url, utan capabilities.`
+
+const lagetPrompt = steg => `${GEMENSAMT}
+
+1. Björns svar på byggets kort: läs sidan Frågor och val (${FRAGOR}, Artifact, action read) och korten i systemet med id "bygg". Läs Björns svar med ArtifactData (samlingen svar; dokumentets id är kortets id; val är bokstaven han valt, kommentar det han skrivit). För varje besvarat kort i systemet "bygg":
+   - Väntar ett steg på kortet (stegets text säger "Väntar på kortet <id>"): skriv om steget efter svaret i designdokumentet (länken i CLAUDE.md, Källor; fliken Färdplan) och ta bort meningen om kortet och meningen "Kvar efter …" om svaret gör den inaktuell. Blir steget onödigt tas det bort helt och stegen efter numreras om som CLAUDE.md säger.
+   - Säger kortet att steget byggdes efter rekommendationen: valde Björn rekommendationen och skrev inget som ändrar den, görs inget mer. Valde han något annat: lägg ett nytt steg som ändrar till hans svar, sist i rättningssystemet (fältet rattsystem i granskning/genomgang.json, nu 16.3), med "Läs:".
+   - Står det i avsnitten något som svaret ändrar: skriv om texten där den står.
+   Ta sedan bort de besvarade korten ur systemet "bygg" (tas systemets sista kort bort, tas systemet bort) och publicera sidan med samma file_path och url, utan capabilities. Rör inte obesvarade kort och inga andra system på sidan.
+2. Läs sedan stegen ${steg.join(', ')} i Färdplanen (sök på numren) och svara: vilka som är avbockade, och vilka som väntar på ett kort som fortfarande är obesvarat (stegets text säger "Väntar på kortet <id>").
+Ändra inga filer i koden.`
+
+const kortPrompt = (nr, kort, commit) => `${GEMENSAMT}
+
+Byggaren av steg ${nr} hade en fråga till Björn men byggde steget efter rekommendationen, och granskaren sa ja (commit ${String(commit).slice(0, 8)}). Lägg frågan som ett kort till Björn. Skriv först i kortets text, efter bakgrunden: "Steget är byggt efter rekommendationen. Väljer du något annat blir det ett nytt steg." ${KORTREGLER}
+Kortet: ${JSON.stringify(kort)}
+Ändra inget annat och inga filer.`
+
+const stoppPrompt = (nr, o) => `${GEMENSAMT}
+
+Steg ${nr} i Färdplanen blev inte klart: ${o.orsak}. Kedjan ska gå vidare med nästa steg, så steget ska vänta på Björn utan att lämna trasig kod efter sig.
+${o.fran ? `1. Stegets ändringar är commits från ${o.fran} till HEAD. Kör typkontrollen (npm run check)${o.scenario ? ` och stegets scenario (npm run scenario -- ${o.scenario})` : ''}. Är något rött: ta tillbaka stegets commits med git revert --no-edit ${o.fran}..HEAD, kör typkontrollen igen och pusha. Är allt grönt: låt koden stå kvar.` : '1. Inget byggdes. Ändra inga filer.'}
+2. Lägg till sist i stegets text i designdokumentet (länken i CLAUDE.md, Källor; fliken Färdplan; sök på numret) en mening som börjar "Kvar efter bygget${o.fran ? ` (${String(o.till || o.fran).slice(0, 8)})` : ''}:" och säger kort vad som återstår${o.fran ? ', och om ändringen togs tillbaka' : ''}. Bocka inte av steget.
+3. Lägg ett kort till Björn. ${o.kort && o.kort.fraga ? `Byggarens kort: ${JSON.stringify(o.kort)}` : `Skriv kortet själv: vad steget skulle göra, vad som hindrade det (punkterna nedan, på vanlig svenska) och 2–4 sätt att gå vidare, till exempel att bygga om efter punkterna, att dokumentet skrivs om till det som byggdes, eller att steget ändras eller tas bort; din rekommendation först.`} ${KORTREGLER}
+4. Lägg sedan till "Väntar på kortet <id> i Frågor och val." sist i stegets text.
+${o.punkter && o.punkter.length ? `Granskarens punkter:\n${o.punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n` : ''}${o.kvar ? `Byggarens anteckning: ${o.kvar}\n` : ''}Ändra inget annat i dokumentet.`
 
 const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (CLAUDE.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
 
-const byggPrompt = (nr, punkter, fran) => `${GEMENSAMT}
+const byggPrompt = (nr, punkter, fran, rek) => `${GEMENSAMT}
 
 Du är byggaren för steg ${nr} i Färdplanen. Bygg det steget och inget annat.
 
 1. Skriv först upp committen du står på (git rev-parse HEAD)${fran ? `; steget börjades på ${fran}, och det är den du anger som fran` : ''}.
 2. Gör "Innan du programmerar" i CLAUDE.md: läs steget i Färdplanen (sök på numret), avsnitten som "Läs:" pekar på, ARKITEKTUR.md och sedan bara filerna som berörs. Dokumentet gäller: bygg det som står där, inte en enklare variant.
-3. Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: bygg inget och svara med frågan i fraga.
+3. Bygger steget på ett annat steg som inte är avbockat än (steget säger det, eller koden det behöver finns inte): bygg inget och svara med det stegets nummer i beroende.
+   Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: skriv frågan i fraga och ett kort i kort (bakgrunden på vanlig svenska utan kod, 2–4 alternativ, din rekommendation först; inget alternativ som tvingar fram ett resultat). Är frågan liten och lätt att ändra senare (ett tal, ett namn, var något visas, en detalj i hur något räknas) och ändrar inte hur spelet fungerar: bygg steget efter rekommendationen och sätt fragaBygd=true. Annars: bygg inget och sätt fragaBygd=false. Kedjan stannar inte för frågan; Björn svarar på kortet senare.
 4. Bygg genom registren och systemen som finns (CLAUDE.md: Kärnan och Principer i koden). Skriv inget villkor som nämner en viss sak, art, handling eller station vid namn där en rad eller ett fält i registret kan säga samma sak, och inget som tvingar fram ett resultat. Scenariot prövar det dokumentet säger ska hända, inte bara att saken finns.
 5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot.
 6. Committa med stegets nummer först i meddelandet och pusha till grenen du står på.
 7. Bocka INTE av steget, ändra inte Färdplanen och rör inte "Läget just nu": det görs efter granskningen.
-${punkter && punkter.length ? `
+${rek ? `
+En tidigare byggare frågade Björn och byggde efter rekommendationen: ${rek}. Den gäller tills Björn svarat; fråga inte samma sak igen.
+` : ''}${punkter && punkter.length ? `
 En granskare har läst det förra bygget av steget och sagt nej. Det här ska rättas, allt:
 ${punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}
 Läs steget och avsnitten själv också; rätta i systemet, inte med ett särfall för just det granskaren pekade på. Håller du inte med om en punkt: bygg ändå efter dokumentet, och skriv i kvar vad du menar är fel i punkten.
 ` : ''}
-Svara med klar, fran, till, scenario, fraga och kvar.`
+Svara med klar, fran, till, scenario, fraga, fragaBygd, kort, beroende, checkGront och kvar.`
 
-const granskaPrompt = (nr, fran, tidigare) => `${GEMENSAMT}
+const granskaPrompt = (nr, fran, tidigare, rek) => `${GEMENSAMT}
 
 Du är granskaren för steg ${nr} i Färdplanen. En byggare har byggt steget; du har inte sett hur hen resonerade, och det ska du inte heller gissa. Din uppgift är att avgöra om det som byggdes är det designdokumentet säger. Ändra inga filer, committa inget och skriv inget i designdokumentet.
 
@@ -79,7 +150,8 @@ Du är granskaren för steg ${nr} i Färdplanen. En byggare har byggt steget; du
    - systemen: går det nya genom registren och systemen som finns (SAKER, ACTS, ARBETEN, STATIONER, TAMDJUR, TAKTER, förrådsmålen, projekten, värdet, ägandet och de andra i CLAUDE.md), så att det köps, ärvs, värderas, väljs och räknas som allt annat? En egen väg vid sidan av är ett nej.
    - utanSarfall: är ändringen fri från särfall? Ett särfall är ett villkor i logiken som nämner en viss sak, art, handling eller station vid namn (k === 'ved', art !== 'hund') där en rad eller ett fält i registret kunde säga samma sak, eller ett villkor som tvingar fram ett resultat (gaffatejp i CLAUDE.md). Att skilja slag åt inom en typ (vägg eller golv) är inget särfall. Lista varje nytt särfall i nyaUndantag.
    - scenariot: prövar scenariot det dokumentet säger ska hända (verkan), eller bara det som byggdes? Ett scenario som sätter upp resultatet själv och sedan läser av det prövar ingenting.
-5. Vid tvekan: nej. Ett ja betyder att du själv sett det i koden.
+5. Vid tvekan: nej. Ett ja betyder att du själv sett det i koden.${rek ? `
+   Byggaren frågade Björn om något dokumentet inte avgör och byggde efter rekommendationen: ${rek}. Räkna den som det dokumentet säger tills Björn svarat.` : ''}
 6. punkter: allt som måste rättas för ett ja, en sak per punkt, så konkret att en ny byggare kan rätta det utan att fråga: vad som är fel, var, och vad dokumentet säger.
 7. tillBjorn: en mening på vanlig svenska om vad steget gör i spelet nu eller vad som är fel. Björn läser inte kod.
 ${tidigare && tidigare.length ? `
@@ -106,40 +178,60 @@ const allaPunkter = d => [
   ...['dokumentet', 'systemen', 'utanSarfall', 'scenariot'].filter(k => !d[k].ja).map(k => `Nej på frågan "${DOM.properties[k].description}": ${d[k].varfor}`),
 ].filter((p, i, a) => a.indexOf(p) === i)
 
-const ut = []
+phase('Läget')
+const lage = await agent(lagetPrompt(STEG), { label: 'Björns svar och stegen', phase: 'Läget', schema: LAGET })
+if (!lage) throw new Error('läget gick inte att läsa')
+if (lage.besvarade.length) log(`Björn har svarat på ${lage.besvarade.join(', ')}${lage.nyaSteg.length ? `; nya steg: ${lage.nyaSteg.join(', ')}` : ''}`)
+
+const ut = [], kort = []
+let stopp = ''
+const vanta = async (nr, o) => {
+  const r = await agent(stoppPrompt(nr, o), { label: `kort för ${nr}`, phase: 'Bocka av', schema: STOPPAT })
+  if (r && r.kort) kort.push(r.kort)
+  log(`${nr}: ${o.orsak}; väntar på kortet ${r && r.kort ? r.kort : '(kortet lades inte)'}${r && r.tillbaka ? ', ändringen togs tillbaka' : ''}`)
+  if (!r || !r.gront) stopp = `typkontrollen är röd efter steg ${nr}${r ? ': ' + r.vad : ''}`
+  return { kort: r ? r.kort : '', tillbaka: !!(r && r.tillbaka) }
+}
 for (const nr of STEG) {
+  if (stopp) break
+  if (lage.avbockade.includes(nr)) { ut.push({ steg: nr, klart: true, redan: true }); continue }
+  const v = lage.vantar.find(x => x.steg === nr)
+  if (v) { ut.push({ steg: nr, klart: false, vantar: v.kort }); continue }
   let bygge = await agent(byggPrompt(nr), { label: `bygg ${nr}`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
-  if (!bygge) { ut.push({ steg: nr, klart: false, stopp: 'byggaren avbröts' }); break }
-  if (bygge.fraga) { log(`${nr}: byggaren behöver Björns svar`); ut.push({ steg: nr, klart: false, stopp: 'fråga till Björn', fraga: bygge.fraga }); break }
-  if (!bygge.klar) { log(`${nr}: bygget blev inte klart`); ut.push({ steg: nr, klart: false, stopp: 'bygget blev inte klart', kvar: bygge.kvar, commit: bygge.till }); break }
+  if (!bygge) { ut.push({ steg: nr, klart: false, stopp: 'byggaren avbröts' }); stopp = `byggaren av ${nr} avbröts`; break }
+  if (bygge.beroende) { log(`${nr}: väntar på steg ${bygge.beroende}`); ut.push({ steg: nr, klart: false, beroende: bygge.beroende }); continue }
+  const rek = bygge.fraga && bygge.fragaBygd ? `${bygge.fraga} Byggt som: ${(bygge.kort.alt[0] || {}).namn || ''}` : ''
+  if (bygge.fraga && !bygge.fragaBygd) { const k = await vanta(nr, { orsak: 'byggaren behöver Björns svar', kort: bygge.kort, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, fraga: bygge.fraga, ...k }); continue }
+  if (!bygge.klar) { const k = await vanta(nr, { orsak: 'bygget blev inte klart', fran: bygge.fran, till: bygge.till, scenario: bygge.scenario, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, kvar: bygge.kvar, ...k }); continue }
   const fran = bygge.fran
-  let dom = null, punkter = [], varv = 0, stopp = ''
+  let dom = null, punkter = [], varv = 0, hinder = ''
   while (varv < VARV) {
     varv++
-    dom = await agent(granskaPrompt(nr, fran, punkter), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
-    if (!dom) { stopp = 'granskaren avbröts'; break }
+    dom = await agent(granskaPrompt(nr, fran, punkter, rek), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
+    if (!dom) { hinder = 'granskaren avbröts'; break }
     if (godkant(dom)) break
     punkter = allaPunkter(dom)
     log(`${nr}: granskaren sa nej (varv ${varv} av ${VARV}), ${punkter.length} punkter`)
-    if (varv === VARV) { stopp = `granskaren sa nej ${VARV} gånger`; break }
-    const nytt = await agent(byggPrompt(nr, punkter, fran), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
-    if (!nytt) { stopp = 'byggaren avbröts'; break }
-    if (nytt.fraga) { stopp = 'fråga till Björn'; bygge = { ...bygge, fraga: nytt.fraga }; break }
+    if (varv === VARV) { hinder = `granskaren sa nej ${VARV} gånger`; break }
+    const nytt = await agent(byggPrompt(nr, punkter, fran, rek), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
+    if (!nytt) { hinder = 'byggaren avbröts'; break }
     bygge = { ...nytt, fran }
-    if (!nytt.klar) { stopp = 'rättningen blev inte klar'; break }
+    if (nytt.fraga && !nytt.fragaBygd) { hinder = 'byggaren behöver Björns svar'; break }
+    if (!nytt.klar) { hinder = 'rättningen blev inte klar'; break }
   }
   const rad = { steg: nr, varv, commit: bygge.till, scenario: bygge.scenario, undantag: dom ? dom.undantagTal : 'saknas', tillBjorn: dom ? dom.tillBjorn : '' }
-  if (!stopp && godkant(dom)) {
+  if (!hinder && godkant(dom)) {
     const b = await agent(bockaPrompt(nr, bygge.till, dom.tillBjorn), { label: `bocka av ${nr}`, phase: 'Bocka av', schema: BOCKAT, effort: 'low' })
     log(`${nr}: granskad med ja efter ${varv} varv${b && b.gjort ? '' : ' (steget blev inte avbockat i dokumentet)'}`)
-    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort) })
+    let rk = ''
+    if (rek) { const kl = await agent(kortPrompt(nr, bygge.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT }); rk = kl && kl.kort ? kl.kort : ''; if (rk) kort.push(rk) }
+    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk ? { kortEfterRek: rk } : {}) })
     continue
   }
-  if (punkter.length) await agent(kvarPrompt(nr, bygge.till, punkter), { label: `kvar i ${nr}`, phase: 'Bocka av', schema: BOCKAT, effort: 'low' })
-  ut.push({ ...rad, klart: false, stopp, punkter, ...(bygge.fraga ? { fraga: bygge.fraga } : {}), ...(bygge.kvar ? { kvar: bygge.kvar } : {}) })
-  break
+  const k = await vanta(nr, { orsak: hinder, fran, till: bygge.till, scenario: bygge.scenario, punkter, kvar: bygge.kvar, kort: bygge.fraga && !bygge.fragaBygd ? bygge.kort : null })
+  ut.push({ ...rad, klart: false, hinder, punkter, ...(bygge.fraga ? { fraga: bygge.fraga } : {}), ...(bygge.kvar ? { kvar: bygge.kvar } : {}), ...k })
 }
 const ejBorjade = STEG.slice(ut.length)
-if (ejBorjade.length) log(`Kedjan stannade; inte påbörjade: ${ejBorjade.join(', ')}`)
-// chatten som startade workflowet ger Björn en rad per steg: granskarens svar (tillBjorn) och talet för undantag, och vid stopp punkterna
-return { steg: ut, ejBorjade }
+if (stopp) log(`Kedjan stannade: ${stopp}${ejBorjade.length ? `; inte påbörjade: ${ejBorjade.join(', ')}` : ''}`)
+// chatten som startade workflowet ger Björn en rad per steg: granskarens svar (tillBjorn) och talet för undantag, de nya korten och, om kedjan stannade, varför
+return { steg: ut, kort, nyaSteg: lage.nyaSteg, besvarade: lage.besvarade, stopp, ejBorjade }
