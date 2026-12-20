@@ -140,7 +140,7 @@ export function flyttMal(vl: Varlden, v: VarldMark | undefined, r: VarldRad, d =
     const p = varldPlatsNr(vl, g.nr), m = radNr(vl, p?.by);
     if (!m || m.nr === r.nr || !BYSORTER[m.sort].folk || (m.tal.folk <= 0 && m.nr !== vl.huvud)) continue;
     if (m.nr === vl.huvud && !r.syn) continue; // till huvudbyn flyttar den som har en förbindelse dit
-    const vikt = byFlyttVikt(vl, v, r, m, g.dygn) * (s && p ? 1 - fardRisk(s, vl, r, p, 1, { hem: false, mat: false }).dod : 1);
+    const vikt = byFlyttVikt(vl, v, r, m, g.dygn) * (s && p ? 1 - fardRisk(s, vl, r, p, 1, { hem: false, mat: false, gang: flyttGang(r) }).dod : 1);
     if (vikt > 0) ut.push({ r: m, dygn: g.dygn, vikt });
   }
   // rövarlägren inom räckhåll (lägrets grannät går till byarna omkring), för den som flyttar för hunger, missnöje eller är utvisad
