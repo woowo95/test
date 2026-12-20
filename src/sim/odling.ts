@@ -1,4 +1,4 @@
-import { alltAv } from './recept';
+import { alltAv, RECEPT } from './recept';
 import { iHageRuta } from './hagruta';
 import { notis } from './notiser';
 import { stubbeOn } from './stubbar';
@@ -1047,7 +1047,8 @@ export function kravFaktor(s: State, f: Falt, k: number, g: GrodaSlag, temp: num
 // ---------- staketet (steg 9.7.10, Odlingen i detalj: Det som hotar fältet) ----------
 // En byggdel som djuren inte går över: en rad av pinnar och slanor av grenar på rutorna runt fältet. Folk kliver över den.
 // Den som kan tekniken Staket och har grenar sätter en ruta i taget (STAKET.min minuter) runt familjens fält, tills fältet är inhägnat
-export const STAKET = balans('staket', { min: 3, grenar: 2 });
+// materialet och minuterna är receptets (raden staket i RECEPT, steg 16.3.313), så att talen står på ett ställe
+export const STAKET = { min: RECEPT.staket.min, grenar: RECEPT.staket.av.grenar } as const;
 const staketSet = new WeakMap<State, { n: number; set: Set<number> }>();
 export const harStaket = (s: State, i: number) => { const l = s.staket ?? []; let c = staketSet.get(s); if (!c || c.n !== l.length) staketSet.set(s, c = { n: l.length, set: new Set(l) }); return c.set.has(i); };
 // rutorna runt fältet (utanför det, på land) som ska ha staket
@@ -1082,7 +1083,6 @@ export const SKADEDJUR = balans('skadedjur', {
   fagel: 0.004, // chansen i timmen att fåglarna tar fröna på en ruta som vuxit mindre än fro
   hare: 0.003, // chansen i timmen att hararna tar plantan på en ruta som vuxit mer, gånger viltet på platsen
   fro: 0.2, // så långt har grödan vuxit när den inte längre är frön för fåglarna
-  min: 10, // minuter för att sätta upp en fågelskrämma, av grenar och hö
 });
 export const harSkramma = (s: State, f: Falt) => (s.skramma ?? []).includes(f.id);
 function skadedjur(s: State, f: Falt, dt: number) {
@@ -1096,7 +1096,7 @@ function skadedjur(s: State, f: Falt, dt: number) {
   if (fagel.size) forlorad(s, f, 'faglar', fagel);
   if (hare.size) forlorad(s, f, 'harar', hare);
 }
-export const skrammaHar = { grenar: 2, torrgras: 2 }; // det fågelskrämman görs av
+export const skrammaHar = RECEPT.fagelskramma.av; // det fågelskrämman görs av: receptet (raden fagelskramma i RECEPT, steg 16.3.313)
 // fågelskrämman: den som kan tekniken sätter upp en vid familjens fält som saknar en
 export function skrammaVal(s: State, p: Person) {
   if (!knows(p, 'fagelskramma') || getable(s, p, 'grenar') < skrammaHar.grenar || getable(s, p, 'torrgras') < skrammaHar.torrgras || !isLight(s.now)) return undefined;

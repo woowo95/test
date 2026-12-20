@@ -9,6 +9,7 @@ import { amountOf, harTillHands, iHelaForradet, use } from './lager';
 import { SAKER, isTool, type SakDef } from './saker';
 import { STATIONER, TILLBEHOR, framFri, isKlar, stationerOf, vidStation } from './stationer';
 import { DORRAR, KLINA, MATERIAL } from './byggnad';
+import { RECEPT, type ReceptRad } from './recept';
 import { tingOf } from './agande';
 import { materialSak } from './klader';
 import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typer';
@@ -328,7 +329,8 @@ export const recept = (id: string): { av: Record<string, number>; verktyg: strin
   if (forst) return forst;
   if (Object.values(MATERIAL).some(d => d.klina === id)) return { av: { lera: KLINA.lera }, verktyg: [] }; // klinan på väggen (steg 16.3.11)
   const m = Object.values(MATERIAL).find(d => d.tek === id && d.item);
-  return m?.item ? { av: { [m.item]: m.n }, verktyg: [] } : undefined;
+  if (m?.item) return { av: { [m.item]: m.n }, verktyg: [] };
+  return ur((RECEPT as Record<string, ReceptRad>)[id]); // det tekniken gör har en egen rad i RECEPT och inget annat register (staketet och fågelskrämman, steg 16.3.313)
 };
 // det som behövs för att komma igång med saken k i receptet till tekniken id (steg 16.3.169, Kunskapsträdet): en sak som
 // skaffas med tekniken själv (skaffa.tek) finns inte i byn innan någon kommit på den, så i stället räknas det den görs av

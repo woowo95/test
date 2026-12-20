@@ -219,6 +219,8 @@ const DEF = {
   kvarnsten: { var: 'station', av: { huggen_sten: 2 }, min: 20, tek: 'kvarnsten' }, // kvarnstenen (steg 9.6.22): två huggna stenar som kornet mals mellan
   kokgrop: { var: 'station', av: { sten: 8 }, min: 10, tek: 'kokgrop' }, // kokgropen (steg 10.7.28)
   bryggkar: { var: 'station', av: { virke: 1 }, min: 15, tek: 'bryggkar', verktyg: { yxa: 'yxan' } }, // bryggkaret (steg 9.6.12)
+  staket: { var: 'sak', av: { grenar: 2 }, min: 3, slag: 'liten', tek: 'staket' }, // en ruta staket, pinnar och slanor av grenar runt fältet eller hagen (steg 9.7.10, 16.3.313; odling.ts)
+  fagelskramma: { var: 'station', av: { grenar: 2, torrgras: 2 }, min: 10, tek: 'fagelskramma' }, // fågelskrämman på fältet, en figur av grenar och hö (steg 9.7.11, 16.3.313; odling.ts)
   vattenho: { var: 'station', av: { virke: 1 }, min: 10, tek: 'staket', verktyg: { yxa: 'yxan' } }, // vattenhon i hagen (steg 10.10.30)
   rokeri: { var: 'station', av: { huggen_sten: 3, grenar: 4, lera: 2 }, min: 20, tek: 'rokeri' }, // rökeriet (steg 9.6.8): en låg ugn av huggen sten med ett tak av grenar och lera (steg 10.2.66)
   brasa: { var: 'station', av: { sten: RT.brasaSten }, min: RT.brasaMin },

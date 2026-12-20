@@ -6228,3 +6228,27 @@ SCENARIER.strakgang = {
     ];
   },
 };
+
+SCENARIER.staketrecept = {
+  text: 'Steg 16.3.313: staketet och fågelskrämman har sina recept i RECEPT (staket: 2 grenar och 3 minuter, fågelskrämman: 2 grenar och 2 hö och 10 minuter), och STAKET och skrammaHar i odling.ts läser receptet. Teknikerna kräver då sitt material: en by utan grenar har inte staketet öppet, en by med grenar har det, och en by utan hö har inte fågelskrämman öppen',
+  kor: () => {
+    const R = SIM.RECEPT, m = (id: string) => JSON.stringify(SIM.materialOf(SIM.TEK[id]!));
+    // en by med så mycket i förrådet, där det inte heller växer något av det nära byn: ingen skog (grenarna) och inget högt gräs
+    // (höet) på kartan, eftersom det som växer nära byn räknas som material byn har (harSak, NARA i fynd.ts)
+    const by = (satt: Record<string, number>) => {
+      const s = SIM.createState(7, START), g = SIM.groundOf(s);
+      g.trees.fill(0); g.cover.fill(0);
+      for (const [k, n] of Object.entries(satt)) SIM.setAmount(s, k, n);
+      return s;
+    };
+    const utanGrenar = by({ grenar: 0 }), medGrenar = by({ grenar: 10 }), utanHo = by({ grenar: 10, torrgras: 0 }), medHo = by({ grenar: 10, torrgras: 10 });
+    return [
+      [`staketets recept är 2 grenar och 3 minuter (${JSON.stringify(R.staket.av)}, ${R.staket.min}), och STAKET läser det (${SIM.STAKET.grenar} grenar, ${SIM.STAKET.min} minuter)`, R.staket.av.grenar === 2 && R.staket.min === 3 && SIM.STAKET.grenar === R.staket.av.grenar && SIM.STAKET.min === R.staket.min],
+      [`fågelskrämmans recept är 2 grenar och 2 hö och 10 minuter (${JSON.stringify(R.fagelskramma.av)}, ${R.fagelskramma.min}), och skrammaHar läser det (${JSON.stringify(SIM.skrammaHar)})`, R.fagelskramma.av.grenar === 2 && R.fagelskramma.av.torrgras === 2 && R.fagelskramma.min === 10 && SIM.skrammaHar === R.fagelskramma.av],
+      [`tekniken Staket kräver grenar (${m('staket')})`, SIM.materialOf(SIM.TEK.staket!).some(g => g.includes('grenar'))],
+      [`tekniken Fågelskrämma kräver grenar och hö (${m('fagelskramma')})`, ['grenar', 'torrgras'].every(k => SIM.materialOf(SIM.TEK.fagelskramma!).some(g => g.includes(k)))],
+      [`en by utan grenar har inte staketet öppet (${SIM.hasMaterial(utanGrenar, SIM.TEK.staket!)}), en by med grenar har det (${SIM.hasMaterial(medGrenar, SIM.TEK.staket!)})`, !SIM.hasMaterial(utanGrenar, SIM.TEK.staket!) && SIM.hasMaterial(medGrenar, SIM.TEK.staket!)],
+      [`en by med grenar men utan hö har inte fågelskrämman öppen (${SIM.hasMaterial(utanHo, SIM.TEK.fagelskramma!)}), en by med båda har det (${SIM.hasMaterial(medHo, SIM.TEK.fagelskramma!)})`, !SIM.hasMaterial(utanHo, SIM.TEK.fagelskramma!) && SIM.hasMaterial(medHo, SIM.TEK.fagelskramma!)],
+    ];
+  },
+};
