@@ -2149,7 +2149,7 @@ export function vagHandelser(s: State, sl: Sallskap, t: number, dt: number) {
 // RESA.letaOmTim:e timme. När maten tagit slut är utvägen att leta i MATSLUT samma letande med hela dagen (sl.letaHel).
 const LETA_ANDELAR = [0, 0.25, 0.5, 0.75, 1]; // hur stor del av dagen ledaren kan låta sällskapet leta
 export const letaFartAv = (a: number) => 1 - a * (1 - RESA.letaFart);
-export const letaNu = (sl: Sallskap, t: number) => (sl.letaHel ?? 0) > t ? 1 : sl.leta ?? 0;
+export const letaNu = (sl: { letaHel?: number; leta?: number }, t: number) => (sl.letaHel ?? 0) > t ? 1 : sl.leta ?? 0;
 const vidStrand = (v: VarldMark, i: number) => !!v.flod[i] || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const x = i % v.w + dx!, y = Math.floor(i / v.w) + dy!; return x >= 0 && y >= 0 && x < v.w && y < v.h && MARK_IDS[v.mark[y * v.w + x]] === 'sjo'; });
 // portionerna per timme när hela sällskapet letar på rutan där det står
 export const letaTakt = (s: State, sl: Sallskap, t = s.now) => letaTaktVid(s, sl.ruta, resenarer(s, sl).length, basta(s, sl, 'samla'), t);
@@ -2176,36 +2176,47 @@ export function torrKvar(s: State, sl: Sallskap) {
 }
 // det sällskapet väntar sig hitta per timme det letar: snittet över dagsljusets timmar det närmaste dygnet, där det står nu (ledaren
 // väger också på natten, men letar på dagen)
-export function letaDag(s: State, sl: Sallskap, t = s.now) {
+export const letaDag = (s: State, sl: Sallskap, t = s.now) => letaDagAv(t, u => letaTakt(s, sl, u));
+// snittet av takten över dagsljusets timmar det närmaste dygnet från t; också för världens färder (fardLetaVal i fardresa.ts)
+export function letaDagAv(t: number, takt: (u: number) => number) {
   let sum = 0, n = 0;
-  for (let h = 0; h < 24; h++) { const u = t + h * HOUR; if (isLight(u)) { sum += letaTakt(s, sl, u); n++; } }
+  for (let h = 0; h < 24; h++) { const u = t + h * HOUR; if (isLight(u)) { sum += takt(u); n++; } }
   return n ? sum / n : 0;
 }
 // poängen för varje del av dagen: det väntade fyndet mot de dygn resan blir längre, som också äter mat. Maten som saknas för resten
 // av resan väger RESA.behovVarde per portion, som när mat släpps, och dygnen RESA.tidKost per resenär. Tar den torra sträckan
 // längre tid än vätskan och vattensäckarna räcker kostar skadan av törsten resenärerna (vattenLangsVagen, i klocktid med nätterna och
 // läkningen): döden kostar som att lämna en (RESA.lamnaKost). Ledaren räknar farten med sin marginal, som maten i packningen
-export function letaVal(s: State, sl: Sallskap, t = s.now): { a: number; sc: number; fynd: number }[] {
-  const l = matLage(s, sl, t), takt = letaDag(s, sl, t), har = FOOD.reduce((x, k) => x + Math.floor(sl.pack[k] ?? 0), 0);
-  const gang = Math.max(0, l.kvar - (sl.skede === 'ute' ? stannarFor(sl) : 0)); // dygnen kvar i gång
-  const fart = Math.max(0.05, sallskapFart(s, sl));
+export function letaVal(s: State, sl: Sallskap, t = s.now): LetaAndel[] {
+  const l = matLage(s, sl, t), har = FOOD.reduce((x, k) => x + Math.floor(sl.pack[k] ?? 0), 0);
   // vattnet och hungern för resten av resan i klocktid med nätterna (vattenLangsVagen): härifrån längs vägen, och på väg ut tiden
   // framme och vägen hem, med vätskan och klunkarna sällskapet har nu, i samma fart som maten i bristen räknas med (hungern
   // räknas lika på hela resan; ledarens marginal hör till packningen, inte till valet att leta längs vägen)
   const r = vagenRutor(s, sl).slice(sl.pos ?? 0), b = sl.behov, halsa = Math.min(1, ...resenarer(s, sl).map(p => p.health));
   const fl = vagForlustLangs(s, r, l.n), utanTak = l.n ? Math.max(0, l.n - RESA.talt * Math.floor(sl.pack.talt ?? 0)) / l.n : 0;
   const vo = { rutor: r, t0: t, n: l.n, klunkar: b?.fulla ?? fullaKlunkar(sl.pack), vatska: b?.vatska ?? 1, halsa, stanna: sl.skede === 'ute' ? stannarFor(sl) * 24 : 0, hem: sl.skede === 'ute', fs: fardsatt(sl), ork: b?.ork ?? 1, utan: utanTak, forlust: fl.tim, matForlust: fl.mat };
-  return LETA_ANDELAR.map(a => {
-    const gangA = gang / letaFartAv(a), dygn = l.kvar - gang + gangA, fynd = a * RESA.dagTim * gangA * takt;
-    const brist = Math.max(0, l.n * matPerResenar() * dygn - har - fynd);
-    const torst = l.n * RESA.lamnaKost * (r.length ? vattenLangsVagen(s, { ...vo, fart: fart / orkFart(sl) * letaFartAv(a), mat: har + Math.floor(fynd) }).skada : 0); // skadan av törst och svält på resten av vägen
-    return { a, fynd, sc: -RESA.behovVarde * brist - torst - (dygn - l.kvar) * l.n * RESA.tidKost };
-  }).sort((x, y) => y.sc - x.sc || x.a - y.a);
+  return letaValAv(s, { n: l.n, kvar: l.kvar, gang: Math.max(0, l.kvar - (sl.skede === 'ute' ? stannarFor(sl) : 0)), takt: letaDag(s, sl, t), har, fart: Math.max(0.05, sallskapFart(s, sl)) / orkFart(sl), vo });
 }
+// läget ledaren väger letandet i, för huvudbyns sällskap (letaVal) och världens färder (fardLetaVal i fardresa.ts): n resenärer, kvar
+// dygn av resan och gang av dem i gång, takten de hittar i per timme de letar (letaDagAv), har portioner i packningen, farten utan
+// orken och resten av resan för vattenLangsVagen
+export interface LetaLage { n: number; kvar: number; gang: number; takt: number; har: number; fart: number; vo: Omit<VattenResa, 'fart' | 'mat'> }
+export interface LetaAndel { a: number; sc: number; fynd: number }
+export function letaValAv(s: State, x: LetaLage): LetaAndel[] {
+  const { n, kvar, gang, takt, har, fart, vo } = x;
+  return LETA_ANDELAR.map(a => {
+    const gangA = gang / letaFartAv(a), dygn = kvar - gang + gangA, fynd = a * RESA.dagTim * gangA * takt;
+    const brist = Math.max(0, n * matPerResenar() * dygn - har - fynd);
+    const torst = n * RESA.lamnaKost * (vo.rutor.length ? vattenLangsVagen(s, { ...vo, fart: fart * letaFartAv(a), mat: har + Math.floor(fynd) }).skada : 0); // skadan av törst och svält på resten av vägen
+    return { a, fynd, sc: -RESA.behovVarde * brist - torst - (dygn - kvar) * n * RESA.tidKost };
+  }).sort((p, q) => q.sc - p.sc || p.a - q.a);
+}
+// dagboken när sällskapet eller färden börjar leta
+export const letaText = (a: number) => a >= 1 ? 'Letar mat längs vägen hela dagen.' : `Letar mat längs vägen ${a >= 0.75 ? 'större delen' : a >= 0.5 ? 'halva' : 'en del'} av dagen.`;
 function letaVag(s: State, sl: Sallskap, t: number) {
   const a = letaVal(s, sl, t)[0]?.a ?? 0, fore = sl.leta ?? 0;
   sl.leta = a || undefined; sl.letaNasta = t + RESA.letaOmTim * HOUR;
-  if (a > 0 && !fore) dagbok(s, sl, 'mat', a >= 1 ? 'Letar mat längs vägen hela dagen.' : `Letar mat längs vägen ${a >= 0.75 ? 'större delen' : a >= 0.5 ? 'halva' : 'en del'} av dagen.`, t);
+  if (a > 0 && !fore) dagbok(s, sl, 'mat', letaText(a), t);
 }
 // en bit av dagen: det sällskapet letar fram läggs i packningen i hela portioner
 function letaBit(s: State, sl: Sallskap, t: number, dt: number) {
