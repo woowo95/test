@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
 const vuxna = (s: SIM.State) => living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen);
@@ -6010,6 +6010,34 @@ SCENARIER.varldbesked = {
       [`med en fridsam ledare sänder kyrkan i en by med krigisk tro ovänliga besked (${t(fridsamKrigisk)}), och byn utan tro färre (${t(fridsamUtan)})`, fridsamKrigisk.ovan > fridsamUtan.ovan && fridsamKrigisk.kyrkan > 0],
       [`kyrkan i en by med krigisk tro skickar fler ovänliga besked till en granne med annan tro (${t(kyrkAnnan)}) än till en med samma tro (${t(kyrkSamma)}), och fler vänliga till den med samma tro`, kyrkAnnan.ovan > kyrkSamma.ovan && kyrkSamma.van > kyrkAnnan.van],
       ['huvudbyns stat och kyrka står i samma register (BUDGIVARE) med sina personer, och beskedet räknas med samma funktion (huvudBudVal)', typeof SIM.BUDGIVARE.kyrkan.huvud === 'function' && typeof SIM.BUDGIVARE.staten.huvud === 'function'],
+    ];
+  },
+};
+
+SCENARIER.tidvakt = {
+  text: 'Steg 16.3.309: vakten för arbetstiderna (forLangtArbete i tider.ts) mäter en vanlig vuxens tid, receptets tid med redskap och station men utan personens takt (personTakt), mot slaget utan marginal. Den som är långsammare än en vanlig vuxen tar längre tid utan att vakten larmar, och ett recept som är för långt för sitt slag larmar',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s);
+    setItems(s, { flinta: 6, grenar: 6 });
+    const [p, q] = vuxna(s), sk = SIM.kunnaSkill('yxa');
+    for (const r of [p!, q!]) r.tek = { ...r.tek, yxa: 1 };
+    p!.skill[sk] = SIM.KUNTAL.mitt; // en vanlig vuxen
+    q!.skill[sk] = 0; q!.rest = 0.1; // ovan och trött: långsammare än en vanlig vuxen
+    const borja = (r: SIM.Person) => { const t = (r.task = { act: 'yxa', phase: 'do', tx: r.x, ty: r.y, until: s.now, carry: 0 } as SIM.Task); SIM.startWork(s, r, t); const min = (t.until - s.now) / SIM.MIN; return { t, min, larm: SIM.forLangtArbete(t, s.now, 0, SIM.personTakt(s, r, t)) }; };
+    const max = SIM.TIDSLAG[SIM.tidSlagAv('yxa') as SIM.TidSlag].max;
+    const vanlig = borja(p!); p!.task = undefined;
+    const langsam = borja(q!); q!.task = undefined;
+    const utanTakt = SIM.forLangtArbete(langsam.t, s.now);
+    // ett recept som är för långt för sitt slag: yxan tar en stund längre än en stor sak får ta
+    const fore = SIM.RECEPT.yxa.min!; let lang: ReturnType<typeof borja>;
+    for (const t of SIM.tingOf(s).filter(x => x.halv)) s.ting = SIM.tingOf(s).filter(x => x !== t); // börja om, så att det nya receptet gäller
+    try { SIM.RECEPT.yxa.min = max + 2; lang = borja(p!); p!.task = undefined; } finally { SIM.RECEPT.yxa.min = fore; }
+    return [
+      [`en vanlig vuxen gör en yxa på ${vanlig.min.toFixed(2)} minuter, receptets tid, och vakten larmar inte (slaget högst ${max})`, Math.abs(vanlig.min - fore) < 1e-6 && !vanlig.larm],
+      [`den ovane och trötte tar längre tid än slaget (${langsam.min.toFixed(2)} minuter, takten ${SIM.personTakt(s, q!, langsam.t).toFixed(2)})`, langsam.min > max + 0.1],
+      [`och vakten larmar inte för hen (${langsam.larm ?? 'inget larm'}), men hade larmat utan att räkna bort takten (${utanTakt ?? 'inget larm'})`, !langsam.larm && !!utanTakt],
+      [`ett recept på ${max + 2} minuter för en stor sak larmar för en vanlig vuxen (${lang!.larm ?? 'inget larm'})`, Math.abs(lang!.min - (max + 2)) < 1e-6 && !!lang!.larm],
+      ['ingen marginal: vakten jämför med slagets längsta tid', SIM.forLangtArbete({ act: 'yxa', until: s.now + (max + 0.01) * SIM.MIN }, s.now) !== undefined && SIM.forLangtArbete({ act: 'yxa', until: s.now + max * SIM.MIN }, s.now) === undefined],
     ];
   },
 };

@@ -8,7 +8,7 @@
 // och `kanin i vattnet` (kaniner och vargar på kartan) och `humör` (ändligt), sedan kodgenomgången 3.10.25.
 import '../sim'; // först: hela simuleringen i samma ordning som spelet, så att registren finns när systemen sätter sina rader
 import { trangtVidStation as SIM_TRANGT } from '../sim/stationer';
-import { forLangtArbete } from '../sim/tider';
+import { forLangtArbete, personTakt } from '../sim/tider';
 import { utanFardighet } from '../sim/kunna';
 import { utanBruk } from '../sim/behov';
 import { forLangaInstruktioner } from './instruktioner';
@@ -90,8 +90,8 @@ export function korBy(seed: number, dagar: number, varjeSteg?: (s: State) => voi
     // MALL eller ett kvarglömt delete på en person syns (folk.ts)
     if (steg % 288 === 0) { const uf = utanForm(living(s)); if (uf.length) larm('personens form', () => `${uf[0].name}: ${Object.keys(uf[0]).filter(k => !(k in MALL)).join(', ') || 'nycklarna i en annan ordning'}`); }
     if (steg % 12 === 0) { const tv = SIM_TRANGT(s); if (tv) larm('två vid en station', () => tv); } // en gång i timmen (steg 9.2.52)
-    // arbetstiderna (steg 9.2.63): ett arbete som börjar tar inte längre tid än sitt slag
-    for (const p of s.people) { const t = p.task; if (!t || t.phase !== 'do' || sedda.has(t)) continue; sedda.add(t); const f = forLangtArbete(t, s.now, t.act === 'vatten' ? halTidVid(s, p, t) : 0); if (f) larm('arbetstid', () => `${p.name}: ${f}`); }
+    // arbetstiderna (steg 9.2.63): ett arbete som börjar tar inte längre tid än sitt slag för en vanlig vuxen (steg 16.3.309)
+    for (const p of s.people) { const t = p.task; if (!t || t.phase !== 'do' || sedda.has(t)) continue; sedda.add(t); const f = forLangtArbete(t, s.now, t.act === 'vatten' ? halTidVid(s, p, t) : 0, personTakt(s, p, t)); if (f) larm('arbetstid', () => `${p.name}: ${f}`); }
     if (!(foodOf(s) >= 0) || !(amountOf(s, 'ved') >= 0)) larm('förråd', () => `mat ${foodOf(s)}, ved ${amountOf(s, 'ved')}`);
     for (const t of s.ting ?? []) if (!(t.c > 0 && t.c <= 1 + 1e-9) || [t.hos, t.lass, t.x].filter(v => v !== undefined).length > 1) larm('redskap', () => JSON.stringify(t));
     // saker i hela tal (steg 2.10.7): stackarna, det gömda och ägarnas delar, och det påbörjade under 1

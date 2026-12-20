@@ -13,13 +13,19 @@ import { HAGE } from './hage';
 import { REST } from './rester';
 import { STYCK } from './styckning';
 import { VINTER } from './slatter';
+import { harFardighet, kunnaFart } from './kunna';
+import { tingOf } from './agande';
+import { stationById } from './stationer';
+import type { Person, State, Task } from './typer';
 
 // ---------- arbetstiderna (steg 2.12.8) ----------
-// Riktlinjen för hur lång tid ett arbete får ta (Arbete, Arbetstider i designdokumentet). Spelet följer klockan, så det är
+// Riktlinjen för hur lång tid ett arbete får ta (Arbetstider (riktlinje) i fliken Människan). Spelet följer klockan, så det är
 // riktiga minuter (en minut är ungefär sex timmar i spelet). Varje tid i registren har sitt slag: sakerna på raden
 // (skaffa.slag i saker.ts), stationerna, möblerna, tillbehören och dörrarna är stationer, väggar och golv har slaget i k
-// (MATERIAL i byggnad.ts) och fältets steg är fältrutor. Scenariot tider larmar när en tid ligger utanför sitt slag.
-// Turerna när man samlar (en full börda på 10–20 minuter) väntar på Björns svar i steg 2.12.4 och står inte här än.
+// (MATERIAL i byggnad.ts) och fältets steg är fältrutor. Scenariot tider larmar när en tid ligger utanför sitt slag. Slaget
+// gäller en vanlig vuxens tid: receptets tid med redskap och station. Den som är långsammare eller fortare än en vanlig vuxen
+// tar längre eller kortare tid, och det kommer från personen, inte från arbetet (vakten nedan, steg 16.3.309). Turen när man
+// samlar är en stund och har ingen fast tid.
 export const TIDSLAG = {
   liten: { namn: 'Liten sak (rep, spjut, kniv)', min: 2, max: 4 },
   stor: { namn: 'Stor sak (yxa, kläder, säck)', min: 2, max: 5 },
@@ -56,8 +62,8 @@ export const tiderUtanfor = () => allaTider().filter(t => !t.slag || t.min < TID
 // Varje handling har ett slag som typkontrollen kräver: ett arbete i TIDSLAG, som inte får ta längre än slagets längsta tid,
 // eller en stund (det som inte är ett arbete med en tid: samlandet och de andra passen, vilan, samtalet, bygget per pass).
 // Vakten i npm test och npm run balans (forLangtArbete, kor.ts) larmar när ett arbete tar längre tid än sitt slag, också de
-// arbeten vars tid inte står i registren. Arbetet får ta TID_MARG gånger slagets längsta tid, för den som är långsam
-export const TID_MARG = 1.5;
+// arbeten vars tid inte står i registren. Den mäter en vanlig vuxens tid, utan marginal (steg 16.3.309): personens takt (personTakt)
+// räknas bort, så att den som är långsam inte larmar, och ett recept som är för långt för sitt slag rättas i receptet.
 // Slaget räknas för varje handling i ACTS: ett hantverk efter sakerna det gör (skaffa.slag i saker.ts, den längsta), en station, ett tillbehör och en dörr är en station, och resten en stund. En ny
 // handling får alltså alltid ett slag (en ny sak kräver redan sitt slag, steg 2.12.8)
 // att slakta, rensa, grilla och torka görs i omgångar (en hel fångst i ett pass, SLAKT i redskap.ts), så passet är en stund;
@@ -75,10 +81,19 @@ export function tidSlagAv(a: Act): TidSlag | 'stund' {
   return tidAkt[a] ?? 'stund';
 }
 // tar arbetet t, som börjar nu, längre tid än sitt slag? Svarar med vad som är fel, annars undefined. extra = minuter som
-// inte hör till arbetet (hålet i isen innan kärlet fylls, halMin i is.ts)
-export function forLangtArbete(t: { act: Act; until: number }, nu: number, extra = 0): string | undefined {
+// inte hör till arbetet (hålet i isen innan kärlet fylls, halMin i is.ts). takt = personens takt i arbetet (personTakt): tiden
+// gånger takten är en vanlig vuxens tid
+export function forLangtArbete(t: { act: Act; until: number }, nu: number, extra = 0, takt = 1): string | undefined {
   const slag = tidSlagAv(t.act);
   if (!slag || slag === 'stund') return undefined;
-  const min = (t.until - nu) / 60000 - extra, max = TIDSLAG[slag].max * TID_MARG;
-  return min > max + 1e-6 ? `${t.act} tar ${+min.toFixed(2)} minuter, slaget ${TIDSLAG[slag].namn.toLowerCase()} högst ${TIDSLAG[slag].max} (gånger ${TID_MARG})` : undefined;
+  const min = ((t.until - nu) / 60000 - extra) * takt, max = TIDSLAG[slag].max;
+  return min > max + 1e-6 ? `${t.act} tar ${+min.toFixed(2)} minuter för en vanlig vuxen, slaget ${TIDSLAG[slag].namn.toLowerCase()} högst ${max}` : undefined;
+}
+// personens takt i arbetet t (steg 16.3.309): skickligheten, som tiden delas med där den sätts för varje handling med en färdighet
+// (kunnaFart och harFardighet i kunna.ts; 1 för en vanlig vuxen). Saken som görs är som när tiden sattes: det påbörjade (GORS),
+// stationen (STATION_AKT) eller redskapet
+export function personTakt(s: State, p: Person, t: Task) {
+  if (!harFardighet(t.act)) return 1;
+  const k = (GORS[t.act] ? tingOf(s).find(x => x.id === t.ref && x.halv)?.halv?.gor : undefined) ?? (STATION_AKT.has(t.act) ? stationById(s, t.ref)?.k : undefined) ?? t.tool;
+  return kunnaFart(s, p, t.act, k);
 }
