@@ -16,15 +16,17 @@ import { rnd } from './slump';
 import { HOUR, Person, State } from './typer';
 import { ropaPaHjalp } from './halsa';
 
-export interface ForloppDef { namn: string; p: number; tim: number; mor: number; barn: number; text: string; tva?: true; fel?: true } // fel = det har gått fel: hjälpen brådskar som vid en blödning
+// mor och barn = risken att modern och barnet dör; morHalsa, morOrk och barnHalsa = den andel av moderns hälsa, moderns ork och barnets
+// hälsa som tas bort vid födseln (steg 16.3.307, forlossKropp). fel = det har gått fel: hjälpen brådskar som vid en blödning
+export interface ForloppDef { namn: string; p: number; tim: number; mor: number; barn: number; morHalsa: number; morOrk: number; barnHalsa: number; text: string; tva?: true; fel?: true }
 export const FORLOPP: Record<string, ForloppDef> = {
-  vanlig: { namn: 'Vanlig', p: 0.65, tim: 2, mor: 0.005, barn: 0.01, text: 'Förlossningen gick som den skulle.' },
-  lang: { namn: 'Lång', p: 0.12, tim: 6, mor: 0.02, barn: 0.05, text: 'Förlossningen var lång och tung.' },
-  fel: { namn: 'Barnet låg fel', p: 0.06, tim: 8, mor: 0.15, barn: 0.4, text: 'Barnet låg fel, och det var svårt att få ut det.', fel: true },
-  blodning: { namn: 'Blödning efteråt', p: 0.08, tim: 3, mor: 0.15, barn: 0, text: 'Modern blödde mycket efteråt.', fel: true },
-  tidigt: { namn: 'För tidigt', p: 0.05, tim: 2, mor: 0.01, barn: 0.4, text: 'Barnet kom för tidigt och var litet.' },
-  tvillingar: { namn: 'Tvillingar', p: 0.02, tim: 4, mor: 0.05, barn: 0.15, text: 'Det blev tvillingar.', tva: true },
-  dodfott: { namn: 'Dödfött', p: 0.02, tim: 3, mor: 0.02, barn: 1, text: 'Barnet var dött när det föddes.' },
+  vanlig: { namn: 'Vanlig', p: 0.65, tim: 2, mor: 0.005, barn: 0.01, morHalsa: 0.1, morOrk: 0.3, barnHalsa: 0, text: 'Förlossningen gick som den skulle.' },
+  lang: { namn: 'Lång', p: 0.12, tim: 6, mor: 0.02, barn: 0.05, morHalsa: 0.4, morOrk: 0.7, barnHalsa: 0.1, text: 'Förlossningen var lång och tung.' },
+  fel: { namn: 'Barnet låg fel', p: 0.06, tim: 8, mor: 0.15, barn: 0.4, morHalsa: 0.65, morOrk: 0.7, barnHalsa: 0.3, text: 'Barnet låg fel, och det var svårt att få ut det.', fel: true },
+  blodning: { namn: 'Blödning efteråt', p: 0.08, tim: 3, mor: 0.15, barn: 0, morHalsa: 0.65, morOrk: 0.5, barnHalsa: 0, text: 'Modern blödde mycket efteråt.', fel: true },
+  tidigt: { namn: 'För tidigt', p: 0.05, tim: 2, mor: 0.01, barn: 0.4, morHalsa: 0.1, morOrk: 0.3, barnHalsa: 0.5, text: 'Barnet kom för tidigt och var litet.' },
+  tvillingar: { namn: 'Tvillingar', p: 0.02, tim: 4, mor: 0.05, barn: 0.15, morHalsa: 0.45, morOrk: 0.7, barnHalsa: 0.2, text: 'Det blev tvillingar.', tva: true },
+  dodfott: { namn: 'Dödfött', p: 0.02, tim: 3, mor: 0.02, barn: 1, morHalsa: 0.2, morOrk: 0.4, barnHalsa: 0, text: 'Barnet var dött när det föddes.' },
 };
 export const FORLOPP_LIST = Object.keys(FORLOPP);
 export const FORL = balans('forlossning', {
@@ -58,3 +60,9 @@ export function forlossRisk(s: State, m: Person) {
 }
 // brådskan i vården (bradska i halsa.ts): när förloppet gått fel som en blödning (FORL.fel), annars som ett vanligt sår
 export const forlossBradska = (q: Person) => q.foder && FORLOPP[q.foder.f]?.fel ? FORL.fel : 1;
+// förlossningen märks på kroppen (steg 16.3.307, Efteråt): förloppet tar sin andel av moderns hälsa och ork och av barnens hälsa.
+// Ingen fast tid i sängen: vilan kommer ur systemen som redan får den svaga och trötta att vila
+export function forlossKropp(f: ForloppDef, mor: Person | undefined, barn: Person[] = []) {
+  if (mor) { mor.health = Math.max(0, mor.health * (1 - f.morHalsa)); mor.rest = Math.max(0, mor.rest * (1 - f.morOrk)); }
+  for (const b of barn) b.health = Math.max(0, b.health * (1 - f.barnHalsa));
+}

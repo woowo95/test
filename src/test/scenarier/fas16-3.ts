@@ -6382,3 +6382,38 @@ SCENARIER.festbud = {
     ];
   },
 };
+
+SCENARIER.forlossningkropp = {
+  lang: true,
+  text: 'Steg 16.3.307: förlossningen märks på kroppen. Förloppet tar sin andel av moderns hälsa och ork och av barnets hälsa (kolumnerna morHalsa, morOrk och barnHalsa i FORLOPP). Samma mödrar i samma by föder en gång lätt (vanlig) och en gång svårt (barnet låg fel): efter den svåra har de lägre hälsa och ork och vilar mer de närmaste tolv timmarna (ett halvt dygn i spelet), utan någon fast tid i sängen, och efter ett halvt dygn är de nära som vanligt igen. Ett för tidigt fött barn har lägre hälsa än ett som föds efter en vanlig förlossning',
+  kor: () => {
+    const frisk = (p: SIM.Person) => p.sex === 'k' && !p.sjuk && !p.skador?.length; // varken sjuk (också utan tecken) eller skadad: det är förlossningen som mäts
+    const bas = testBy(10, b => vuxna(b).filter(frisk).length >= 2);
+    klockan(bas, 8); setFood(bas, 5000);
+    const modrar = vuxna(bas).filter(frisk).slice(0, 3); // flera mödrar, så att det är förloppet och inte en enda dags val som mäts
+    // samma utgångsläge: utvilad och frisk. Ingen dör i provet, så att det är kroppen och inte sorgen som mäts
+    const spar = SIM.FORLOPP_LIST.map(k => [SIM.FORLOPP[k].mor, SIM.FORLOPP[k].barn] as const);
+    for (const k of SIM.FORLOPP_LIST) { SIM.FORLOPP[k].mor = 0; SIM.FORLOPP[k].barn = 0; }
+    const fod = (f: string, m0: SIM.Person, tim: number) => {
+      const s = SIM.cloneState(bas), m = s.people.find(p => p.id === m0.id)!;
+      m.health = 1; m.rest = 1; m.pregnantSince = s.now - 400 * SIM.DAY; m.pregnantBy = m.partner;
+      SIM.borjaForlossning(s, m); m.foder!.f = f; s.now += 2 * HOUR; m.foder!.till = m.task!.until = s.now; // barnet kommer vid samma tid på dagen i alla
+      const fore = new Set(s.people.map(p => p.id));
+      SIM.birth(s, m);
+      const barn = s.people.filter(p => !fore.has(p.id)), efter = { halsa: m.health, ork: m.rest, barn: barn[0]?.health ?? NaN };
+      let vila = 0;
+      for (const t1 = s.now + tim * HOUR; s.now < t1 && SIM.alive(m);) { const t0 = s.now; SIM.step(s, Math.min(SIM.nastaSteg(s), (t1 - s.now) / 1000)); if (m.task && SIM.ACTS[m.task.act]?.vila) vila += s.now - t0; }
+      return { ...efter, vila: vila / HOUR, halsa12: m.health, levde: SIM.alive(m) };
+    };
+    let latt: ReturnType<typeof fod>[], svar: ReturnType<typeof fod>[], tidigt: ReturnType<typeof fod>;
+    try { latt = modrar.map(m => fod('vanlig', m, 12)); svar = modrar.map(m => fod('fel', m, 12)); tidigt = fod('tidigt', modrar[0], 0); }
+    finally { SIM.FORLOPP_LIST.forEach((k, i) => { SIM.FORLOPP[k].mor = spar[i][0]; SIM.FORLOPP[k].barn = spar[i][1]; }); }
+    const f = (x: number) => x.toFixed(2), snitt = (a: ReturnType<typeof fod>[], k: 'halsa' | 'ork' | 'vila' | 'halsa12') => a.reduce((x, r) => x + r[k], 0) / a.length;
+    return [
+      [`efter den svåra förlossningen har modern lägre hälsa (${f(snitt(svar, 'halsa'))} mot ${f(snitt(latt, 'halsa'))}) och ork (${f(snitt(svar, 'ork'))} mot ${f(snitt(latt, 'ork'))}) än efter den lätta`, svar.every((r, i) => r.halsa < latt[i].halsa && r.ork < latt[i].ork)],
+      [`efter den svåra vilar mödrarna mer de närmaste tolv timmarna (${svar.map(r => f(r.vila)).join(', ')} timmar mot ${latt.map(r => f(r.vila)).join(', ')})`, [...svar, ...latt].every(r => r.levde) && snitt(svar, 'vila') > snitt(latt, 'vila')],
+      [`efter ett halvt dygn är de nära som vanligt igen (hälsan ${svar.map(r => f(r.halsa12)).join(', ')})`, snitt(svar, 'halsa12') >= 0.85],
+      [`ett för tidigt fött barn har lägre hälsa än ett efter en vanlig förlossning (${f(tidigt.barn)} mot ${f(latt[0].barn)})`, tidigt.barn < latt[0].barn],
+    ];
+  },
+};
