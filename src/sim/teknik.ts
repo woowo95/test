@@ -16,7 +16,7 @@ import { Act, HOUR, HOUR_S, MIN, Person, Skill, State, Task, inMap } from './typ
 import { balans } from './balans';
 import { naraByn } from './fynd';
 import { GRODOR } from './odling';
-import { ACTS, ACT_LIST, forsokVad } from './handlingar';
+import { ACTS, forsokVad, type ActDef } from './handlingar';
 import type { SamtalDef } from './samtal';
 import { lartUt } from './relationer';
 import { gudHandelse } from './religion';
@@ -425,17 +425,21 @@ export function antalSteg(s: State) {
   }
   for (const k in nu) forr[k] = nu[k];
 }
-// arbete för tankarna framåt mot det som hör till arbetet (omr). Hantverk (slag hantverk i handlingar.ts: att tvinna rep,
-// fläta en korg, göra ett redskap) räknas som hantverk, utom det som själv står i någon tekniks omr: att slakta och rensa
-// ger bara idéer till de tekniker som nämner dem (grillen och torkställningen). Andra handlingar ger inga idéer
+// arbete för tankarna framåt mot det som hör till arbetet (omr). Slagen i SLAG_OMR är områden (Teknikernas passiva sätt): allt
+// arbete av slaget hantverk (att tvinna rep, fläta en korg, göra ett redskap) räknas som hantverk, och allt fältarbete av slaget
+// odla (staket, fågelskrämma, plantera, slåtter, hagen och djurskötseln) som odla (steg 16.3.316). Med egna räknas en handling
+// som själv står i någon tekniks omr bara mot dem: att slakta och rensa ger bara idéer till de tekniker som nämner dem (grillen
+// och torkställningen). Andra handlingar ger inga idéer
 const OMR = new Set(TEKNIK.flatMap(t => t.omr));
-const HANTVERK = new Set(ACT_LIST.filter(a => ACTS[a].slag === 'hantverk'));
-const omrAv = (act: Act): Act => HANTVERK.has(act) ? 'hantverk' : act;
+const SLAG_OMR: { [k in NonNullable<ActDef['slag']>]?: { egna?: true } } = { hantverk: { egna: true }, odla: {} };
+// området handlingen hör till genom sitt slag (annars handlingen själv), och det den tänker mot (egna gäller)
+const omrAv = (act: Act): Act => { const sl = ACTS[act].slag; return sl && SLAG_OMR[sl] ? sl as Act : act; };
+const tankOmr = (act: Act): Act => { const sl = ACTS[act].slag; return OMR.has(act) && sl && SLAG_OMR[sl]?.egna ? act : omrAv(act); };
 const TANK_OMR: Record<string, Tek[]> = {};
 export function thinkWhileWorking(s: State, p: Person, act0: Act, dtSec: number) {
   // byns arbetstimmar i de handlingar som har redskap (steg 16.3.314): det ett redskap sparar räknas ur dem (redskapVikt i projekt.ts)
   if (!p.gast && ACTS[act0].redskap) { const ny = s.arbTimNy ??= {}; ny[act0] = (ny[act0] ?? 0) + dtSec / HOUR_S; }
-  const act = OMR.has(act0) ? act0 : omrAv(act0);
+  const act = tankOmr(act0);
   if (ageOf(p, s.now) < ALDER.uppfinner) return;
   // raderna med ett tid-sätt vars handlingar har act0 eller act (steg 16.2.9); räknas ut en gång per handling
   const lista = TANK_OMR[act0] ??= TEKNIK.filter(q => !!tidSatt(q) && (tidOmr(q).includes(act0) || tidOmr(q).includes(act)));
@@ -548,13 +552,13 @@ export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) 
 // eget tillfälle (nar) på nivå 4–5, som öl, mjöd och gödsel, lär sig den som fått kraven senare också som lärling (fynd 277)
 const BREDVID = TEKNIK.filter(t => t.niva >= 3 && (!tillfalle(t) || t.niva >= 4));
 const BREDVID_OMR: Record<string, Tek[]> = {};
-const arbetarMed = (q: Person, t: Tek) => q.task?.phase === 'do' && t.omr.includes(omrAv(q.task.act));
+const arbetarMed = (q: Person, t: Tek) => q.task?.phase === 'do' && (t.omr.includes(q.task.act) || t.omr.includes(omrAv(q.task.act)));
 const nara = (p: Person, q: Person) => Math.hypot(p.x - q.x, p.y - q.y) <= TEKTAL.bredvidAvst;
 export function arbetaBredvid(s: State, p: Person, tk: Task, dtSec: number) {
   if (tk.phase !== 'do' || ageOf(p, s.now) < ALDER.lar) return;
-  const act = OMR.has(tk.act) ? tk.act : omrAv(tk.act);
+  const act = tankOmr(tk.act);
   // lärlingen som sitter bredvid mästaren (lara) lär sig sin egen teknik, vilket område den än hör till (fynd 298)
-  const lista = tk.act === 'lara' && p.lar && BREDVID.includes(TEK[p.lar.tek]) ? [TEK[p.lar.tek]] : BREDVID_OMR[act] ??= BREDVID.filter(q => q.omr.includes(act));
+  const lista = tk.act === 'lara' && p.lar && BREDVID.includes(TEK[p.lar.tek]) ? [TEK[p.lar.tek]] : BREDVID_OMR[tk.act] ??= BREDVID.filter(q => q.omr.includes(tk.act) || q.omr.includes(act));
   for (const t of lista) { // teknikerna i området, uträknade en gång per område
     if (!canThink(p, t)) continue;
     const mastare = t.niva >= 4;
