@@ -54,7 +54,7 @@ export const KYRKA = balans('kyrka', {
   helgonRykte: 1, // så ryktbar bland de levande, med gott anseende, måste den döda vara för att bli helgon (steg 10.7.4); sätts efter räknaren helgon i balansen
   framPris: 2, // så många hela saker kyrkan betalar för ett framträdande (steg 10.7.18)
   fram: 0.12, // chansen per kväll att den som talar för tron lägger fram något (steg 10.3.2)
-  tillfalle: 2, // ett bröllop eller en födsel bland de troende lyfter fram budet i så här många dygn (år i spelet)
+  tillfalle: 2, // ett bröllop eller en födsel bland de troende lyfter fram budet i så här många dygn (år i spelet); högtiden efter en god skörd eller en svår tid avtar under lika lång tid (steg 16.3.301)
   nu: 0.5, // ... så här mycket före de andra förslagen
   nedrostat: 3, // ett förslag som röstats ned i trons krets tas inte upp igen på så här många dygn (år i spelet)
   valsigna: 0.15, // så mycket översteprästens välsignelse eller fördömelse är värd i legitimiteten
@@ -95,7 +95,7 @@ export interface BudDef { namn: string; sort: 'forbud' | 'krav' | 'offer'; storl
   varden?(s: State, tr: Tro): BudVarde[]; vardeNamn?(s: State, v: BudVarde): string
   kraver?: string; // budet kan bara föreslås när tron har det här (offret vid högtiden kräver en högtid)
   finns?(s: State): boolean; // budet kan bara föreslås när världen har det (offret i myren kräver en myr, steg 12.1.5)
-  nu?(s: State, tr: Tro): boolean; // budets tillfälle är nu: det lyfts fram bland trons förslag (steg 10.3.3)
+  nu?(s: State, tr: Tro): boolean | number; // budets tillfälle är nu: det lyfts fram bland trons förslag med KYRKA.nu gånger talet, 0–1 (sant är 1; steg 10.3.3, 16.3.301)
   om?(s: State, tr: Tro, b: AntagetBud): string // ritualbuden: när, vilka, var, vad som går åt (fliken Religion)
   och?: [NonNullable<BudDef['skala']>, 0 | 1]; // en andra skala som också ska stå på budets sida (skändningen: Krigisk och Sluten, steg 10.4.13)
   grupp?: string; // bud i samma grupp utesluter varandra: tron har högst ett av dem (steg 10.3.11)
@@ -120,6 +120,9 @@ export function kottAndel(s: State, art: string) {
 export const djurStorlek = (s: State, art: string) => { const a = kottAndel(s, art); return a < 1 / 20 ? 2 : a < 1 / 4 ? 3 : 4; };
 // begravningarnas tal för budens texter: grav.ts fyller i dem ur BEGRAVNINGAR (steg 12.1.120), så att texten följer koden
 export const BEGR_TAL = { balVed: 4, balMin: 2, vattenMin: 2, vakaTim: 4, gravolTim: 2 };
+// högtiden behövs efter en god skörd och efter en svår tid som tagit slut (tr.skord, tr.svar): 1 just då, sedan mindre tills
+// KYRKA.tillfalle dygn gått (steg 16.3.301)
+const festBehovs = (s: State, tr: Tro) => Math.max(0, ...[tr.skord, tr.svar].map(t => t === undefined ? 0 : 1 - (s.now - t) / (KYRKA.tillfalle * DAY)));
 export const BUD = {
   tacka: { namn: 'Tacka gudarna före maten', sort: 'krav', storlek: 1, skala: 'livet', sida: 0, text: 'Man tackar innan man äter' },
   tecken: { namn: 'Bära trons tecken', sort: 'krav', storlek: 1, skala: 'natur', sida: 0, text: 'De troende bär tecknet' },
@@ -246,7 +249,7 @@ export const BUD = {
     varden: (_s: State, tr: Tro): string[] => matVarden(tr, 'matKrav'), vardeNamn: (_s, v) => huvudNamn(v),
     om: (_s, _tr, b) => `Vid högtiden äter man ${huvudNamn(b.v).toLowerCase()} först, lagat före rått. Saknas det mår de som följer budet lite sämre.` },
   // ritualerna som bud (steg 10.3.3)
-  hogtid: { namn: 'Högtid', sort: 'krav', storlek: 1, ritual: 'hogtid', text: 'Tron firar en högtid i en tidsålder', varden: hogtidNu, vardeNamn: (_s, v) => hogtidNamn(v), nu: () => true,
+  hogtid: { namn: 'Högtid', sort: 'krav', storlek: 1, ritual: 'hogtid', text: 'Tron firar en högtid i en tidsålder', varden: hogtidNu, vardeNamn: (_s, v) => hogtidNamn(v), nu: festBehovs,
     om: (s, tr, b) => { const { ai, form } = hogtidAv(b.v); return `${['I istiden', 'I vårtiden', 'I sommartiden', 'I hösttiden'][ai]}, under ${spelTid(RITUALER.hogtid.tim * HOUR)}. De troende samlas ${helig(s, tr) ? 'vid den heliga platsen' : 'vid elden'}. ${form === 'fasta' ? 'Ingen mat: ett år utan mat.' : 'En hel mat per närvarande, ur kyrkans egendom först och annars ur den egna maten.'}`; } },
   offer: { namn: 'Offer vid högtiden', sort: 'offer', storlek: 2, kraver: 'hogtid', text: 'Var och en lägger en mat på den heliga platsen',
     om: (s, tr) => `Vid varje högtid. Var och en som följer budet lägger en måltid av den mat de äger mest av, ${helig(s, tr) ? 'på den heliga platsen' : 'vid elden'}, och den är borta.` },
@@ -448,7 +451,8 @@ export const TROS_UPP: { id: string; lista(s: State, tr: Tro, p: Person): LagFor
     .flatMap(id => budForslag(s, tr, id)).filter(b => rymsBud(s, tr, budStorlek(BDEF[b.id], b.v))).map(b => {
       const g = ersatter(s, tr, b); // ett byte: det nya mot det gamla (steg 10.3.13)
       const f = g ? forslag(s, p, 'bytBud', { tro: tr.id, id: b.id, v: b.v, gid: g.id, gv: g.v }) : forslag(s, p, 'nyttBud', { tro: tr.id, id: b.id, v: b.v });
-      return f.prio > 0 && BDEF[b.id].nu?.(s, tr) ? { ...f, prio: f.prio + KYRKA.nu } : f; // budet vars tillfälle är nu lyfts fram
+      const nu = Number(BDEF[b.id].nu?.(s, tr) ?? 0);
+      return f.prio > 0 && nu > 0 ? { ...f, prio: f.prio + KYRKA.nu * nu } : f; // budet vars tillfälle är nu lyfts fram, mer ju mer det behövs
     }) },
   // planen för trons hus, del för del (steg 10.3.18)
   { id: 'troshus', lista: (s, tr, p) => troshusForslag(s, tr).map(d => forslag(s, p, 'troshus', d)) },
@@ -527,6 +531,9 @@ let doda: (s: State, p: Person) => void = () => {};
 export const satOffrad = (f: typeof doda) => { doda = f; };
 function budDygn(s: State) {
   const dag = dagNr(s.now), fodda = (s.stat?.fodda ?? 0) + (s.stat?.doda ?? 0);
+  // den svåra tiden som tagit slut (steg 16.3.301): svält, kyla (farorNu) eller en motgång fanns vid förra dygnsräkningen men inte nu
+  const f = farorNu(s), faror = f.kyla || f.svalt || !!motgangNu(s);
+  for (const tr of s.tron ?? []) { if (tr.slut !== undefined) continue; if (tr.farorFor && !faror) tr.svar = s.now; tr.farorFor = faror; }
   for (const tr of s.tron ?? []) {
     if (tr.slut !== undefined || !tr.bud?.length) continue;
     const vuxna = troende(s, tr).filter(p => ageOf(p, s.now) >= ALDER.vuxen), med = (id: BudId) => budIn(tr, id) ? vuxna.filter(p => foljer(p, id)) : [];
@@ -776,4 +783,5 @@ export function valkomnaHandlare(s: State, h: Handlare) {
 import { specialHuvud } from './special';
 import { dagNr } from './tid';
 import { tanke } from './tankar';
+import { motgangNu } from './motgang';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy } from './syner';

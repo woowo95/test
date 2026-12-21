@@ -29,7 +29,7 @@ import { TORKA } from './torka';
 import { TILLVERKA } from './tillverka';
 import { iVattnetNu } from './sjo';
 import { dygnTillIstid, iIstiden, isLight, kalender } from './tid';
-import { tecken } from './religion';
+import { tecken, troOf } from './religion';
 import { forstaSkorden } from './kyrka';
 import { BIN, pollinerad } from './bin';
 
@@ -757,10 +757,13 @@ function forlorad(s: State, f: Falt, orsak: keyof typeof FORLUST, rutor?: Set<nu
   sammanfatta(f);
 }
 
-// odlaren och familjen som lever av fältet får tanken om skörden (steg 12.1.131)
+// odlaren och familjen som lever av fältet får tanken om skörden (steg 12.1.131), och deras tro minns den goda skörden (tr.skord)
 function skordTanke(s: State, f: Falt, odlare: Person | undefined, t: 'godSkord' | 'missvaxt') {
   const ag = byId(s, f.agare), fam = living(s).filter(q => q === odlare || !!ag && (q === ag || q.id === ag.partner || isParent(ag, q)));
-  for (const q of fam) tanke(q, t, s.now);
+  for (const q of fam) {
+    tanke(q, t, s.now);
+    if (t === 'godSkord') { const tr = troOf(s, q.tro); if (tr) tr.skord = s.now; } // den goda skörden lyfter fram högtiden i trons förslag (steg 16.3.301)
+  }
 }
 // grödan på fältet brann i en eldsvåda (brand.ts, steg 3.8.5)
 export function faltBrann(s: State, f: Falt) { forlorad(s, f, 'eld'); }

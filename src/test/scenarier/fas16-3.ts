@@ -6340,3 +6340,45 @@ SCENARIER.stridval = {
     ] as [string, boolean][];
   },
 };
+
+SCENARIER.festbud = {
+  text: 'Steg 16.3.301: festen efter skörden och den svåra tiden. Högtidens bud lyfts i talarens poäng när festen behövs: efter en god skörd bland de troende och efter en svår tid (svält, kyla eller en motgång) som just tagit slut, och tyngden avtar ju längre sedan det var. Efter en god skörd föreslår talaren festen före de andra buden; en tro utan skörd och utan svår tid lyfter inte festen; efter en svält som tagit slut lyfts den; ett dygn efter skörden väger den mindre än direkt efter',
+  kor: () => {
+    // kyrkans dygnsräkning går kl. KYRKA_TIMME (räknat som kyrkaDygn räknar timmen)
+    const dygnet = (s: SIM.State) => { s.now = Math.floor(s.now / SIM.DAY) * SIM.DAY + SIM.KYRKA_TIMME * HOUR; };
+    // talarens förslag till nya bud, högst först, och högtidens poäng bland dem
+    const forslag = (s: SIM.State, tr: SIM.Tro) => { const tal = SIM.trosTalare(s, tr)!; return SIM.TROS_UPP.filter(r => r.id === 'nyttBud').flatMap(r => r.lista(s, tr, tal)).filter(f => f.prio > 0).sort((a, b) => b.prio - a.prio); };
+    const fest = (s: SIM.State, tr: SIM.Tro) => forslag(s, tr).find(f => f.fr.d.id === 'hogtid')?.prio ?? 0;
+    // en tro utan skörd och utan svår tid: talarens egen röst, inget lyft
+    // tron har redan antagit det talaren vill mer än festen (den heliga platsen), så att festen har sin egen röst att stå på
+    const a = medTro(6, 2); dygnet(a.s);
+    for (let i = 0; i < 5; i++) { const t0 = SIM.trosTalare(a.s, a.tr)!, x = forslag(a.s, a.tr)[0]; if (!x || x.fr.d.id === 'hogtid' || x.prio < fest(a.s, a.tr) + SIM.KYRKA.nu - 1e-9) break; SIM.FRAGOR.nyttBud.gor(a.s, x.fr.d, t0); }
+    const tal = SIM.trosTalare(a.s, a.tr)!, hog = forslag(a.s, a.tr).find(f => f.fr.d.id === 'hogtid');
+    const egen = hog ? SIM.FRAGOR.nyttBud.rost(a.s, tal, hog.fr.d).v : NaN, fore = fest(a.s, a.tr);
+    const foreLista = forslag(a.s, a.tr);
+    // en god skörd: en troende odlare skördar en mogen ruta (rutaKlar), och tron minns skörden
+    const odlare = a.v.find(p => p !== tal) ?? a.v[0];
+    odlare.skill.odling = 100;
+    const f = { id: 1, x: 2, y: 2, w: 1, dir: 0, n: 1, agare: odlare.id, steg: 'mogen', klara: 0, kvar: 0, rord: a.s.now, r: [{ st: 'mogen', g: 'rovor', v: 1, m: a.s.now }] } as unknown as SIM.Falt;
+    SIM.rutaKlar(a.s, odlare, f, 0);
+    const minns = a.tr.skord === a.s.now, lista = forslag(a.s, a.tr), direkt = fest(a.s, a.tr);
+    a.s.now += SIM.DAY;
+    const dygnEfter = fest(a.s, a.tr);
+    // en svält som tar slut: kyrkans dygn med svält, sedan med mat
+    const b = medTro(6, 2); dygnet(b.s);
+    const utanMotgang = !SIM.motgangNu(b.s) && !SIM.motgangNu(b.s, b.s.now + SIM.DAY);
+    setFood(b.s, 0); const svalt = SIM.farorNu(b.s).svalt; SIM.kyrkaDygn(b.s);
+    const underSvalt = b.tr.svar === undefined, festUnder = fest(b.s, b.tr);
+    b.s.now += SIM.DAY; setFood(b.s, 500); const mat = !SIM.farorNu(b.s).svalt && !SIM.farorNu(b.s).kyla; SIM.kyrkaDygn(b.s);
+    const efterSvalt = fest(b.s, b.tr);
+    return [
+      [`utan skörd och utan svår tid väger festen bara talarens egen röst (${fore.toFixed(2)}, rösten ${egen.toFixed(2)})`, fore > 0 && Math.abs(fore - egen) < 1e-9],
+      [`före skörden går ett annat bud före festen (${foreLista.slice(0, 3).map(x => `${x.fr.d.id} ${x.prio.toFixed(2)}`).join(', ')})`, foreLista[0]?.fr.d.id !== 'hogtid'],
+      [`den goda skörden minns av tron (${odlare.name} fick tanken: ${SIM.harTanke(odlare, ['godSkord'], a.s.now - SIM.DAY)})`, minns],
+      [`efter en god skörd föreslår talaren festen före de andra buden (${lista.slice(0, 3).map(x => `${x.fr.d.id} ${x.prio.toFixed(2)}`).join(', ')})`, lista[0]?.fr.d.id === 'hogtid' && Math.abs(direkt - fore - SIM.KYRKA.nu) < 1e-9],
+      [`ett dygn efter skörden väger festen mindre än direkt efter (${direkt.toFixed(2)} → ${dygnEfter.toFixed(2)}), men mer än utan skörd`, dygnEfter < direkt && dygnEfter > fore],
+      [`under svälten lyfts festen inte (${svalt ? 'svält' : 'ingen svält'}, ${festUnder.toFixed(2)})`, svalt && underSvalt && Math.abs(festUnder - fore) < 1e-9 && utanMotgang],
+      [`när svälten tagit slut lyfts festen (${efterSvalt.toFixed(2)}, tron minns tiden: ${b.tr.svar === b.s.now})`, mat && b.tr.svar === b.s.now && efterSvalt > fore + SIM.KYRKA.nu / 2],
+    ];
+  },
+};
