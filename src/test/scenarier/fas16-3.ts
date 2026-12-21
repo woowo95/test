@@ -6254,7 +6254,7 @@ SCENARIER.staketrecept = {
 };
 
 SCENARIER.stridval = {
-  text: 'Steg 16.3.184: att väga striden. Före första slaget väger den som avgör om hen ska slåss: sin styrka mot motståndarens, hur många som är med på varje sida, sitt mod och det som står på spel. En svag person mot en stark drar sig undan och ropar på vänner, samma person med två vänner bredvid står kvar, och en lite svagare står kvar och slåss. Samma svaga person står kvar när hens barn står på spel, och stridens slag sätter det som står på spel (barnen och hemmet). I byn tar den som ropat rollen och handlingen hjälpare som vid ett larm och står bakom vännerna, vännerna som hör ropet går in i striden, och en vän som sover eller en som inte är vän kommer inte',
+  text: 'Steg 16.3.184: att väga striden. Före första slaget väger den som avgör om hen ska slåss: sin styrka mot motståndarens, hur många som är med på varje sida, sitt mod och det som står på spel. En svag person mot en stark drar sig undan och ropar på vänner, samma person med två vänner bredvid står kvar, och en lite svagare står kvar och slåss. Samma svaga person står kvar när hens barn står på spel, och stridens slag sätter det som står på spel (barnen, hemmet och förrådet). Samma svaga offer står kvar i rånet när det är hens förråd som tas, men drar sig undan i ett gräl där inget står på spel. I byn tar den som ropat rollen och handlingen hjälpare som vid ett larm och står bakom vännerna, vännerna som hör ropet går in i striden, och en vän som sover eller en som inte är vän kommer inte',
   kor: () => {
     type K = SIM.Uppstallning['kampar'][number];
     const m = (id: number, sida: 0 | 1, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen: 'kniv', klader: [], fart: 1, x: sida ? 12 : 9, y: 7, ...o });
@@ -6306,7 +6306,24 @@ SCENARIER.stridval = {
     const naraVarg = spel('varg', { avsikt: 'skada' }), naraRovare = spel('rovare', {});
     Object.assign(barn, { x: far.x + SIM.SPELTAL.barnR + 5 });
     const langtVarg = spel('varg', { avsikt: 'skada' }), langtRovare = spel('rovare', {});
+    // rånet (steg 3.7.17): samma svaga offer mot samma starka, när det är offrets förråd som tas (efter.typ 'ran') och i ett gräl
+    // där inget står på spel. Ingen annan är nära, så ingen hör ropet
+    const ranMot = (ran: boolean) => {
+      const s3 = SIM.createState(3, START); klockan(s3, 10);
+      const [r, o] = [nyInvanare(s3, 'm', 30), nyInvanare(s3, 'm', 30)];
+      for (const x of SIM.living(s3)) if (x !== r && x !== o) x.died = s3.now;
+      const e3 = SIM.eldPlats(s3); Object.assign(r, SIM.freeNear(s3, e3.x + 4, e3.y)); Object.assign(o, SIM.freeNear(s3, e3.x + 5, e3.y));
+      Object.assign(r.pot, { styrka: 16, mod: 10 }); Object.assign(o.pot, { styrka: 7, mod: 10 });
+      r.task = o.task = undefined;
+      const g3 = SIM.kartStridBorja(s3, 'slagsmal', [[r], [o]], ran ? `${r.name} ville ta mat av ${o.name}` : 'efter ett gräl', ran ? { typ: 'ran', p: r.id, offer: o.id, behov: 'mat' } : undefined);
+      const ko = g3.st.kampar.find(k => k.pid === o.id)!, kr = g3.st.kampar.find(k => k.pid === r.id)!;
+      for (let i = 0; i < 400 && !g3.st.slut; i++) { s3.now += SIM.STRID.tick * SIM.SEC; SIM.kartStridSteg(s3, SIM.STRID.tick); }
+      return { spel: ko.spel ?? 'inget', ranare: kr.spel ?? 'inget', drog: drog(g3.st, ko.id), slog: slag(g3.st, ko.id) };
+    };
+    const iRan = ranMot(true), iGral = ranMot(false);
     return [
+      [`i rånet står det offret har på spel (${iRan.spel}) och inget för den som rånar (${iRan.ranare}); i grälet inget (${iGral.spel})`, iRan.spel === 'forrad' && iRan.ranare === 'inget' && iGral.spel === 'inget'],
+      [`samma svaga offer står kvar och slåss när det är hens förråd som tas (${iRan.drog ? 'drog sig undan' : 'stod kvar'}, ${iRan.slog ? 'slog' : 'slog inte'}), men drar sig undan i ett gräl där inget står på spel (${iGral.drog ? 'drog sig undan' : 'stod kvar'})`, !iRan.drog && iRan.slog && iGral.drog],
       [`samma svaga person står kvar när hens barn står på spel (drog sig undan ${barnDrog} av 50, slog i ${barnSlog})`, barnDrog === 0 && barnSlog >= 45],
       [`stridens slag sätter det som står på spel: anfallen av vargar med sitt barn nära (${naraVarg}), mot rövarna med barnet nära (${naraRovare}), vargar utan barnet nära (${langtVarg}), rövare utan barnet nära (${langtRovare})`,
         naraVarg === 'barn' && naraRovare === 'barn' && langtVarg === 'inget' && langtRovare === 'hem'],

@@ -382,11 +382,14 @@ export const SPELTAL = balans('spel', {
   barnR: 20, // ... när ett eget barn är så här nära (rutor)
   hemVag: 0.2, // den som försvarar sitt hem och sin mat väger striden så här mycket högre ...
   byteVag: 0, // ... och den som kommit för ett byte så här mycket
+  forrad: 0.7, // den som försvarar sitt förråd mot den som vill ta det (rånet, steg 3.7.17) tappar så här stor del av modet ...
+  forradVag: 0.2, // ... och väger striden så här mycket högre (steg 16.3.184)
 });
 export const STRIDSPEL = {
   barn: { namn: 'Försvarar sina barn', fall: () => SPELTAL.barn, vag: () => SPELTAL.barnVag },
   hem: { namn: 'Försvarar sitt hem', fall: () => SPELTAL.hem, vag: () => SPELTAL.hemVag },
   byte: { namn: 'Har kommit för ett byte', fall: () => SPELTAL.byte, vag: () => SPELTAL.byteVag },
+  forrad: { namn: 'Försvarar sitt förråd', fall: () => SPELTAL.forrad, vag: () => SPELTAL.forradVag },
 } satisfies Record<string, { namn: string; fall: () => number; vag: () => number }>;
 export type Spel = keyof typeof STRIDSPEL;
 interface AvsiktDef { namn: string; text: string; gor: string; vapen: boolean; nere: boolean; modSlut: 'ge' | 'fly'; vana: number; /* stridsvanan striden ger (steg 15.5.4) */ lek?: true; sport?: true } // sport = brottningen (steg 9.2.92): svaga slag, ingen dör, och man är kvar i matchen

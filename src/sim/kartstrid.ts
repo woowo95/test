@@ -243,15 +243,15 @@ function ropaPaVanner(s: State, g: KartStrid, k: Kampe) {
 }
 
 // ---------- det som står på spel (steg B.23 och 16.3.184, Mod, hot och att ge upp) ----------
-// För den som försvarar sig mot ett hot: de egna barnen när något av dem är på kartan inom SPELTAL.barnR rutor, annars hemmet och
-// förrådet när hotet gäller byn (hem). Stridens slag frågar det i sin kolumn kampe (STRIDSLAG), och det väger i vägningen före
-// första slaget och i modfallen
-export function forsvarSpel(s: State, p: Person, hem: boolean): { spel?: Spel } {
+// För den som försvarar sig mot ett hot: de egna barnen när något av dem är på kartan inom SPELTAL.barnR rutor, annars det hotet
+// gäller (annars): hemmet när det gäller byn, förrådet när någon vill ta det hen har. Stridens slag frågar det i sin kolumn kampe
+// (STRIDSLAG), och det väger i vägningen före första slaget och i modfallen
+export function forsvarSpel(s: State, p: Person, annars?: Spel): { spel?: Spel } {
   if (living(s).some(q => isParent(p, q) && ageOf(q, s.now) < ALDER.vuxen && paKartan(q) && Math.hypot(q.x - p.x, q.y - p.y) <= SPELTAL.barnR)) return { spel: 'barn' };
-  return hem ? { spel: 'hem' } : {};
+  return annars ? { spel: annars } : {};
 }
 // striden med ett djur: den vars barn är nära försvarar dem
-export function djurSpel(s: State, p: Person): { spel?: Spel } { return forsvarSpel(s, p, false); }
+export function djurSpel(s: State, p: Person): { spel?: Spel } { return forsvarSpel(s, p); }
 
 // ---------- världen striden frågar ----------
 function varldAv(s: State, g: KartStrid): StridVarld {
@@ -288,7 +288,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
       if (p.gast) { gastKrok.dod?.(s, p, av); if (p.died === undefined) { p.died = s.now; p.cause = 'i en strid'; gastTingBort(s, p, true); } return; } // en gäst (rövaren): kroken i rovare.ts
       if (av?.gast) { av.gast.dodat = (av.gast.dodat ?? 0) + 1; if (av.gast.klan !== undefined) p.dodKlan = av.gast.klan; } // och klanen som dödade hen (rösten om fred, steg 15.4.16) // gästen som dödat en bybo (vad byn gör med fången, steg 11.12.7)
       const slag = g.efter ? STRIDSLAG[g.efter.typ] : undefined;
-      if (slag) { slag.dod?.(s, p); if (p.died === undefined) die(s, p, slag.orsak as Parameters<typeof die>[2]); return; }
+      if (slag?.orsak) { slag.dod?.(s, p); if (p.died === undefined) die(s, p, slag.orsak as Parameters<typeof die>[2]); return; }
       count(s, 'drap'); die(s, p, 'drap');
       for (const o of g.st.kampar) { const q = o.sida !== k.sida ? personAv(s, o) : undefined; if (q && alive(q)) upplev(s, q, 'dodade', p.name); } // den som dödade minns det (steg 4.1.1.2)
     },
@@ -493,6 +493,9 @@ export function testSlagsmal(s: State): { ok: boolean; text: string } {
 // rånet (steg 3.7.17, behov.ts): slagsmålet sker på kartan, och rånaren tar saken om hen vinner (ranEfter)
 setRanStrid((s, p, offer, orsak, behov) => { kartStridBorja(s, 'slagsmal', [[p], [offer]], orsak, { typ: 'ran', p: p.id, offer: offer.id, behov }); });
 EFTER.ran = (s, e, vinnare) => ranEfter(s, e.p as number, e.offer as number, e.behov as string, vinnare === 0);
+// det som står på spel i rånet (steg 16.3.184): offret försvarar sitt förråd (eller sina barn när de är nära), den som rånar har
+// inget på spel, och den som kommit till för någon av dem försvarar sina barn. Såren och döden heter som i ett slagsmål (ingen orsak)
+STRIDSLAG.ran = { kampe: (s, p, e) => p.id === e.p ? {} : forsvarSpel(s, p, p.id === e.offer ? 'forrad' : undefined) };
 // medan ett barn leker: kastlek ger träffsäkerhet, och ibland brottas hen med ett annat barn som leker nära
 export function lekSteg(s: State, p: Person, dtSec: number) {
   const h = dtSec / 3600;
@@ -508,4 +511,4 @@ export function djurIKartStrid(s: State, art: string, id?: number) {
   for (const g of kartStrider(s)) { const d = g.djur?.find(q => q.art === art && (id === undefined || q.id === id)); if (d) return { g, k: g.st.kampar.find(k => k.id === d.k)! }; }
   return undefined;
 }
-STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (s, p, e) => p.gast ? gastKrok.kampe?.(s, p, e) ?? { spel: 'byte' } : forsvarSpel(s, p, true) }; // byborna försvarar sina barn eller sitt hem (steg B.23 och 16.3.184), och rövarnas skäl ger deras avsikt (steg B.24, rovare.ts)
+STRIDSLAG.rovare = { orsak: 'rovare', text: 'i en strid med rövare', blodigt: true, dod: s => count(s, 'dodRovare'), kampe: (s, p, e) => p.gast ? gastKrok.kampe?.(s, p, e) ?? { spel: 'byte' } : forsvarSpel(s, p, 'hem') }; // byborna försvarar sina barn eller sitt hem (steg B.23 och 16.3.184), och rövarnas skäl ger deras avsikt (steg B.24, rovare.ts)
