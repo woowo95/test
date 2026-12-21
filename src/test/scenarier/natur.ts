@@ -2401,7 +2401,7 @@ SCENARIER.stridkronika = {
     while (barn.length < 2) barn.push(nyInvanare(s, 'm', 6));
     for (let i = 0; i < 20; i++) {
       const n0 = krn(s).length, st = stridIByn(s, 'lek', [[barn[0]], [barn[1]]], 'på lek');
-      if (krn(s).length > n0 && !st.kampar.some(k => SIM.svartSkadad(k))) lekar++;
+      if (krn(s).slice(n0).some(r => barn.slice(0, 2).some(b => r.includes(b.name))) && !st.kampar.some(k => SIM.svartSkadad(k))) lekar++; // som slagsmålen ovan: byn hinner skriva annat under tiden
       for (const x of barn) { x.skador = []; x.health = 1; x.blod = 1; x.task = undefined; }
     }
     // vargjakt: en rad efter varje jakt, och byns första fällda varg

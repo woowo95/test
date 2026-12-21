@@ -107,7 +107,7 @@ type K = SIM.Uppstallning['kampar'][number];
 const kampe = (id: number, sida: 0 | 1, x: number, y: number, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen: 'yxa', klader: [], fart: 1, x, y });
 
 SCENARIER.stridsvana = {
-  text: 'Steg 15.5.4: stridsvanan är ett tal per person från 0 till 1, som växer efter varje strid (kolumnen vana i AVSIKTER) och med träningen upp mot 0,4, bleknar (raden stridsvanan i TAKTER) och ger mer mod i början av striden och mindre modfall. En strid till döds ger mer än ett slagsmål och en lek nästan inget, den som tränar i 40 timmar kommer inte över 0,4, efter 40 dygn utan strid (40 år i spelet) är ungefär en tredjedel kvar, i arenan flyr den vane mer sällan mot en övermakt, och samma pass med slag på 1 och 2 sekunder ger samma vana (allt räknas per tid)',
+  text: 'Steg 15.5.4: stridsvanan är ett tal per person från 0 till 1, som växer efter varje strid (kolumnen vana i AVSIKTER) och med träningen upp mot 0,4, bleknar (raden stridsvanan i TAKTER) och ger mer mod i början av striden och mindre modfall. En strid till döds ger mer än ett slagsmål och en lek nästan inget, den som tränar i 40 timmar kommer inte över 0,4, efter 40 dygn utan strid (40 år i spelet) är ungefär en tredjedel kvar, i arenan flyr den vane mer sällan mot en övermakt (två), och samma pass med slag på 1 och 2 sekunder ger samma vana (allt räknas per tid)',
   kor: () => {
     const s = SIM.createState(6, START); klockan(s, 10);
     const [a, b, c] = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
@@ -122,11 +122,11 @@ SCENARIER.stridsvana = {
     a!.vana = 0.6;
     for (let i = 0; i < 40 * 6; i++) SIM.vanaBleknar(s, 4 * 3600);
     const kvar = (a!.vana ?? 0) / 0.6;
-    // arenan: en mot tre, med och utan vana
+    // arenan: en mot två, med och utan vana. Modet håller hen kvar före första slaget (steg 16.3.184: ensam mot tre drar man sig undan)
     const flyr = (vana: number) => {
       let n = 0;
       for (let i = 0; i < 150; i++) {
-        const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 10, kampar: [kampe(1, 0, 8, 5, { vana }), kampe(2, 1, 11, 4), kampe(3, 1, 11, 5), kampe(4, 1, 11, 6)] }, i * 7919 + 3));
+        const st = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 20, h: 10, kampar: [kampe(1, 0, 8, 5, { vana, mod: 20 }), kampe(2, 1, 11, 4), kampe(3, 1, 11, 6)] }, i * 7919 + 3));
         const k = st.kampar.find(x => x.id === 1)!;
         if (k.lage === 'flykt' || k.lage === 'borta' || k.lage === 'ger') n++;
       }
@@ -147,7 +147,7 @@ SCENARIER.stridsvana = {
       [`en strid till döds ger mer än ett slagsmål, och leken nästan inget (${vd.toFixed(3)}, ${vs.toFixed(3)}, ${vl.toFixed(3)})`, vd > vs && vs > vl && vl < 0.01],
       [`40 timmars träning kommer inte över 0,4 (${vTran.toFixed(3)})`, vTran > 0.2 && vTran <= 0.4],
       [`efter 40 dygn utan strid är ungefär en tredjedel kvar (${(kvar * 100).toFixed(0)} %)`, kvar > 0.3 && kvar < 0.4],
-      [`i arenan flyr eller ger den vane upp mer sällan mot tre (${flyrVan} mot ${flyrOvan} av 150)`, flyrVan < flyrOvan],
+      [`i arenan flyr eller ger den vane upp mer sällan mot två (${flyrVan} mot ${flyrOvan} av 150)`, flyrVan < flyrOvan],
       [`med slag på 1 och 2 sekunder blir vanan densamma (${v1.toFixed(4)} och ${v2.toFixed(4)}, bleknad ${b1.toFixed(4)} och ${b2.toFixed(4)})`, v2 > 0 && Math.abs(v1 - v2) < 1e-6 && Math.abs(b1 - b2) < 1e-6],
     ];
   },

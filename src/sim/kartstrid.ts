@@ -24,13 +24,13 @@
 // bilden, `stridProv.slut` kroken för `npm run strid`, `djurIKartStrid` djurets strid.
 import { gastTingBort, loggNamn } from './gast';
 import { balans } from './balans';
-import { ACTS } from './handlingar';
+import { ACTS, larmAvbryter, vaken } from './handlingar';
 import { KLOCKA, SLAGHINDER, nasTid } from './klocka';
 import { GANG } from './gang';
 import { blocked, freeNear } from './byggnad';
-import { ALDER, ageOf, alive, byId, count, gjort, living, log, relKey, stat, paKartan } from './folk';
+import { ALDER, REL, ageOf, alive, byId, count, gjort, living, log, relKey, stat, paKartan } from './folk';
 import { tanke } from './tankar';
-import { KROPPSDELAR, forlora, kanGa, skada, tryckPa } from './halsa';
+import { HALSA, KROPPSDELAR, forlora, kanGa, skada, tryckPa } from './halsa';
 import { tryckKrok } from './tryckkrok';
 import { blodas } from './blod';
 import { blodtorst } from './humor';
@@ -43,7 +43,7 @@ import { die } from './liv';
 import { lista, och } from './ord';
 import { handelse, larma } from './rykten';
 import { clamp, rnd } from './slump';
-import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, STRID, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass } from './strid';
+import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, STRID, VAGNING, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
 import { larmRollNu } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
@@ -213,6 +213,24 @@ function hjalparnaMed(s: State, g: KartStrid) {
   }
 }
 
+// ---------- ropet på vänner (steg 16.3.184, Mod, hot och att ge upp) ----------
+// Den som drog sig undan före första slaget ropar på vänner. Ropet hörs som ropet på hjälp i vården: inom HALSA.ropR rutor, av den
+// som är vaken och inte gör något som går före ett rop (larmAvbryter, 'rop' i fortsatter i ACTS). Vännerna (släkt och bästa vän,
+// isFamily, eller över REL.vanOrd) som hör väger striden med den som ropat och varandra på sin sida (vagningMed), och de som vågar
+// går in i den; den som inte hör kommer inte. Ett litet barn slåss inte på kartan (SLAGSMAL.smaBarn)
+function ropaPaVanner(s: State, g: KartStrid, k: Kampe) {
+  const q = personAv(s, k);
+  if (!q) return;
+  if (q.task) q.task.why = `Ropar på sina vänner och står bakom dem (${g.orsak})`;
+  const van = (p: Person) => isFamily(q, p) || (s.rels[relKey(p.id, q.id)]?.op ?? 0) > REL.vanOrd;
+  const hor = living(s).filter(p => p !== q && !g.st.kampar.some(o => o.pid === p.id) && !g.fri?.includes(p.id) && paKartan(p) && !p.svimmat && kanGa(p)
+    && ageOf(p, s.now) >= SLAGSMAL.smaBarn && (!p.task || vaken(p) && larmAvbryter(p.task.act, 'rop')) && Math.hypot(p.x - q.x, p.y - q.y) < HALSA.ropR && van(p));
+  count(s, 'stridRop');
+  if (!hor.length) return;
+  const v = vagningMed(g.st, k, hor.map(p => personKampe(s, p, 0, k.sida, p.x, p.y)));
+  hor.forEach((p, i) => { if (v[i] >= VAGNING.undan) { kartStridMed(s, g, p, k.sida); count(s, 'stridRopKom'); } });
+}
+
 // ---------- världen striden frågar ----------
 function varldAv(s: State, g: KartStrid): StridVarld {
   const lek = lekAv(g.st.avsikt), sport = sportAv(g.st.avsikt);
@@ -220,6 +238,7 @@ function varldAv(s: State, g: KartStrid): StridVarld {
   // byggs eller rivs medan slaget stegar striden, så svaret är detsamma
   const minne = new Map<number, boolean>();
   return {
+    ropar: k => ropaPaVanner(s, g, k),
     vagg: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return true; const i = Math.floor(y) * W + Math.floor(x); let v = minne.get(i); if (v === undefined) minne.set(i, v = blocked(s, x, y)); return v; },
     // såret sitter på personen när slaget träffar
     skada: (k, w, av) => {
@@ -426,8 +445,8 @@ export function gralBlirSlagsmal(s: State, a: Person, b: Person) {
   const storlek = (Math.min(va, vb) / Math.max(va, vb, 1e-9)) ** SLAGSMAL.storlek;
   const dras = rnd(s, 'strid', a), vilja = SLAGSMAL.gral * (1 + SLAGSMAL.gralTorst * blodtorst(s, a)) * storlek * pabudPoang(s, a, 'gralSlagsmal'); // Förbud mot fejd (steg 15.4.5)
   if (dras >= vilja) return;
-  // modet och hotet (steg B.53): den som skulle dra sig undan börjar inte slåss
-  const vagar = vagarSlass({ avsikt: 'slagsmal', w: W, h: H, kampar: [a, b].map((p, i) => ({ ...personKampe(s, p, i + 1, i as 0 | 1, p.x, p.y) })) });
+  // vägningen (steg B.53 och 16.3.184): den som skulle dra sig undan börjar inte slåss. Den andra väger själv före första slaget
+  const vagar = vagarSlass({ avsikt: 'slagsmal', w: W, h: H, kampar: [a, b].map((p, i) => ({ ...personKampe(s, p, i + 1, i as 0 | 1, p.x, p.y) })) }, [1]);
   if (dras >= vilja * Math.min(1, vagar * SLAGSMAL.gralMod)) { if (!vagar) count(s, 'gralRadd'); return; }
   if (budHindrar(s, a, 'ingenStrid')) { count(s, 'bud_ingenStrid'); return; } // den heliga dagen (steg 10.3.22)
   // ett litet barn slåss inte på kartan: det gråter i stället

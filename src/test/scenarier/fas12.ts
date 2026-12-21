@@ -1155,11 +1155,12 @@ SCENARIER.sjukvila = {
 
 // steg 12.1.47: åldern och storleken vägs in i viljan att slåss
 SCENARIER.barnslagsmal = {
-  text: 'Åldern i slagsmålen (steg 12.1.47): ett gräl mellan två vuxna blir oftare ett slagsmål än ett mellan en vuxen och ett barn på åtta år, och ett barn på fyra år slåss inte utan gråter',
+  text: 'Åldern i slagsmålen (steg 12.1.47 och 16.3.184): ett gräl mellan två jämnstarka vuxna blir oftare ett slagsmål än ett mellan en vuxen och ett barn på åtta år, och ett barn på fyra år slåss inte utan gråter. I slagsmålet väger barnet striden: ett barn mot en vuxen drar sig undan före första slaget och ropar, medan två jämnstarka barn slåss',
   kor: () => {
     const s = SIM.createState(1, START); klockan(s, 10);
     const vuxen = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
-    const [a, b] = vuxen, atta = nyInvanare(s, 'k', 8), fyra = nyInvanare(s, 'm', 4);
+    const [a, b] = vuxen, atta = nyInvanare(s, 'k', 8), fyra = nyInvanare(s, 'm', 4), atta2 = nyInvanare(s, 'k', 8);
+    for (const q of [a, b, atta, fyra, atta2]) Object.assign(q.pot, { styrka: 10, mod: 10 }); // jämnstarka när de är vuxna: barnen är mindre för sin ålder
     const t0 = s.now;
     const prov = (x: SIM.Person, y: SIM.Person) => {
       let n = 0;
@@ -1176,10 +1177,25 @@ SCENARIER.barnslagsmal = {
     const grat0 = s.stat?.gralGrat ?? 0;
     const vv = prov(a, b), vb = prov(a, atta), bv = prov(atta, a), v4 = prov(a, fyra);
     const grat = (s.stat?.gralGrat ?? 0) - grat0;
+    // slagsmålet där de står: barnet mot den vuxna, och två barn på åtta år
+    s.now = t0;
+    const slagsmal = (x: SIM.Person, y: SIM.Person) => {
+      s.kartStrider = []; for (const q of SIM.living(s)) q.task = undefined;
+      Object.assign(y, SIM.freeNear(s, x.x + 1, x.y));
+      const g = SIM.kartStridBorja(s, 'slagsmal', [[x], [y]], 'efter ett gräl');
+      for (let i = 0; i < 400 && !g.st.slut && !g.st.logg.some(r => r.h === 'traff' || r.h === 'miss'); i++) { s.now += SIM.STRID.tick * SIM.SEC; SIM.kartStridSteg(s, SIM.STRID.tick); }
+      const ky = g.st.kampar.find(k => k.pid === y.id)!, kx = g.st.kampar.find(k => k.pid === x.id)!;
+      const res = { drog: g.st.logg.some(r => r.h === 'avstar' && r.a === ky.id), hjalp: !!ky.hjalp, slogs: g.st.logg.some(r => (r.h === 'traff' || r.h === 'miss') && (r.a === kx.id || r.a === ky.id)), drogNagon: g.st.logg.some(r => r.h === 'avstar') };
+      s.kartStrider = [];
+      return res;
+    };
+    const barnVuxen = slagsmal(a, atta), barnBarn = slagsmal(atta2, atta);
     return [
-      [`två vuxna slåss ibland efter ett gräl (${vv} av 4000)`, vv > 20],
+      [`två jämnstarka vuxna slåss ibland efter ett gräl (${vv} av 4000)`, vv > 20],
       [`en vuxen och ett barn på åtta år mycket mer sällan (${vb} och ${bv} av 4000)`, vb + bv < (vv * 2) / 5],
       [`ett barn på fyra år slåss inte (${v4} av 4000)${grat ? `, och har gråtit ${grat} gånger` : ''}`, v4 === 0],
+      [`ett barn mot en vuxen drar sig undan före första slaget och ropar, och blir hjälpare (${barnVuxen.drog ? 'drog sig undan' : 'drog sig inte undan'}, ${barnVuxen.hjalp ? 'hjälpare' : 'inte hjälpare'})`, barnVuxen.drog && barnVuxen.hjalp],
+      [`två jämnstarka barn slåss (${barnBarn.slogs ? 'slogs' : 'slogs inte'}, ${barnBarn.drogNagon ? 'någon drog sig undan' : 'ingen drog sig undan'})`, barnBarn.slogs && !barnBarn.drogNagon],
     ];
   },
 };

@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.186 och 16.3.187).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6250,5 +6250,58 @@ SCENARIER.staketrecept = {
       [`en by utan grenar har inte staketet öppet (${SIM.hasMaterial(utanGrenar, SIM.TEK.staket!)}), en by med grenar har det (${SIM.hasMaterial(medGrenar, SIM.TEK.staket!)})`, !SIM.hasMaterial(utanGrenar, SIM.TEK.staket!) && SIM.hasMaterial(medGrenar, SIM.TEK.staket!)],
       [`en by med grenar men utan hö har inte fågelskrämman öppen (${SIM.hasMaterial(utanHo, SIM.TEK.fagelskramma!)}), en by med båda har det (${SIM.hasMaterial(medHo, SIM.TEK.fagelskramma!)})`, !SIM.hasMaterial(utanHo, SIM.TEK.fagelskramma!) && SIM.hasMaterial(medHo, SIM.TEK.fagelskramma!)],
     ];
+  },
+};
+
+SCENARIER.stridval = {
+  text: 'Steg 16.3.184: att väga striden. Före första slaget väger den som avgör om hen ska slåss: sin styrka mot motståndarens, hur många som är med på varje sida, sitt mod och det som står på spel. En svag person mot en stark drar sig undan och ropar på vänner, samma person med två vänner bredvid står kvar, och en lite svagare står kvar och slåss. I byn blir den som ropat hjälpare och står bakom vännerna, vännerna som hör ropet går in i striden, och en vän som sover eller en som inte är vän kommer inte',
+  kor: () => {
+    type K = SIM.Uppstallning['kampar'][number];
+    const m = (id: number, sida: 0 | 1, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen: 'kniv', klader: [], fart: 1, x: sida ? 12 : 9, y: 7, ...o });
+    const slag = (st: SIM.Strid, id: number) => st.logg.some(r => r.a === id && (r.h === 'traff' || r.h === 'miss' || r.h === 'tog' || r.h === 'knuff'));
+    const drog = (st: SIM.Strid, id: number) => st.logg.some(r => r.h === 'avstar' && r.a === id);
+    // i 50 strider var: ensam mot en stark, med två vänner bredvid, och lite svagare
+    let ensam = 0, hjalpare = 0, medVanner = 0, lite = 0, liteSlog = 0;
+    for (let i = 0; i < 50; i++) {
+      const a = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, {}, { styrka: 4 }), m(2, 1, {}, { styrka: 16 })] }, i * 7919 + 3));
+      if (drog(a, 1)) ensam++;
+      if (a.kampar[0].hjalp && !slag(a, 1)) hjalpare++;
+      const b = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, {}, { styrka: 4 }), m(3, 0, { y: 5.5 }), m(4, 0, { y: 8.5 }), m(2, 1, {}, { styrka: 16 })] }, i * 7919 + 3));
+      if (drog(b, 1)) medVanner++;
+      const c = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, {}, { styrka: 9 }), m(2, 1, {}, { styrka: 11 })] }, i * 7919 + 3));
+      if (drog(c, 1)) lite++;
+      if (slag(c, 1)) liteSlog++;
+    }
+    // i byn: en svag mot en stark efter ett gräl, två vänner nära, en vän som sover och en som inte är vän
+    const s = SIM.createState(1, START); klockan(s, 10);
+    const [p, q, v1, v2, sov, frammande] = Array.from({ length: 6 }, () => nyInvanare(s, 'm', 30));
+    const e = SIM.eldPlats(s), stall = (x: SIM.Person, dx: number, dy: number) => Object.assign(x, SIM.freeNear(s, e.x + dx, e.y + dy));
+    stall(p, 4, 0); stall(q, 5, 0); stall(v1, 1, -1); stall(v2, 1, 1); stall(sov, 0, 3); stall(frammande, 2, 2);
+    Object.assign(p.pot, { styrka: 3, mod: 10 }); Object.assign(q.pot, { styrka: 18, mod: 10 });
+    for (const v of [v1, v2]) Object.assign(v.pot, { styrka: 12, mod: 12 });
+    for (const v of [v1, v2, sov]) SIM.getRel(s, p, v).op = 50;
+    SIM.getRel(s, p, frammande).op = 0;
+    for (const x of SIM.living(s)) x.task = undefined;
+    sov.task = { act: 'sova', phase: 'do', tx: sov.x, ty: sov.y, until: s.now + 8 * HOUR, carry: 0 };
+    const g = SIM.kartStridBorja(s, 'slagsmal', [[p], [q]], 'efter ett gräl');
+    const kOf = (x: SIM.Person) => g.st.kampar.find(k => k.pid === x.id);
+    let bakom = 0, varv = 0;
+    for (let i = 0; i < 4000 && !g.st.slut; i++) {
+      s.now += SIM.STRID.tick * SIM.SEC; SIM.kartStridSteg(s, SIM.STRID.tick);
+      const kp = kOf(p), kq = kOf(q), van = [v1, v2].map(kOf).filter((k): k is SIM.Kampe => !!k && k.lage === 'strid');
+      if (kp && kq && kq.lage === 'strid' && van.length && i > 20) { varv++; if (Math.hypot(kp.x - kq.x, kp.y - kq.y) > Math.min(...van.map(k => Math.hypot(k.x - kq.x, k.y - kq.y)))) bakom++; }
+    }
+    const kp = kOf(p), kv = [v1, v2].map(kOf);
+    return [
+      [`en svag mot en stark drar sig undan före första slaget och ropar (${ensam} av 50)`, ensam === 50],
+      [`och blir hjälpare som inte slår (${hjalpare} av 50)`, hjalpare === 50],
+      [`samma person med två vänner bredvid står kvar (drog sig undan ${medVanner} av 50)`, medVanner === 0],
+      [`en lite svagare står kvar (drog sig undan ${lite} av 50) och slåss (slog i ${liteSlog})`, lite === 0 && liteSlog >= 45],
+      [`i byn drar den svaga sig undan och ropar, och står som hjälpare (${kp?.hjalp ? 'hjälpare' : 'inte hjälpare'}, ${drog(g.st, kp?.id ?? -1) ? 'ropade' : 'ropade inte'})`, !!kp?.hjalp && drog(g.st, kp.id)],
+      [`vännerna som hör går in i striden på hens sida (${kv.filter(k => k && k.sida === kp?.sida && !k.hjalp).length} av 2)`, kv.every(k => k && k.sida === kp?.sida && !k.hjalp)],
+      [`och slåss, medan den som ropat inte slår (vännerna slog ${kv.filter(k => k && slag(g.st, k.id)).length}, den som ropat ${kp && slag(g.st, kp.id) ? 'slog' : 'slog inte'})`, kv.some(k => k && slag(g.st, k.id)) && !!kp && !slag(g.st, kp.id)],
+      [`den som ropat står bakom vännerna (längre från motståndaren än den närmaste vännen ${bakom} av ${varv} stridssteg)`, varv > 0 && bakom >= varv * 0.8],
+      [`vännen som sover och den som inte är vän kommer inte (${kOf(sov) ? 'den som sov kom' : 'den som sov kom inte'}, ${kOf(frammande) ? 'den andra kom' : 'den andra kom inte'})`, !kOf(sov) && !kOf(frammande)],
+    ] as [string, boolean][];
   },
 };

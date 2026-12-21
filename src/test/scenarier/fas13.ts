@@ -3378,29 +3378,33 @@ SCENARIER.vaninod = {
 };
 
 SCENARIER.gralmod = {
-  text: 'Steg B.53: grälet blir slagsmål efter modet: en rädd bybo som grälar med en starkare slåss inte, två modiga kan göra det, och ingen som börjat drar sig undan före första slaget',
+  text: 'Steg B.53 och 16.3.184: grälet blir slagsmål efter vägningen. En rädd och svag bybo som grälar med en starkare börjar inte slåss, två modiga kan göra det, och den som bara är lite svagare står kvar före första slaget och flyr eller ger upp först för såren',
   kor: () => {
     const prov = (radd: boolean) => {
-      let n = 0, avstar = 0;
+      let n = 0, avstar = 0, gick = 0, efterSar = 0;
       for (let i = 0; i < 400; i++) {
         const s = rovarBy(11, 1 + i % 7), [a, b] = vuxnaI(s);
         s.rngs = {}; s.seed += i * 31;
-        a.pot.mod = radd ? 1 : 15; a.pot.styrka = radd ? 3 : 12; a.pot.aggression = 18; b.pot.mod = 15; b.pot.styrka = radd ? 18 : 12;
+        a.pot.mod = radd ? 1 : 15; a.pot.styrka = radd ? 3 : 12; a.pot.aggression = 18; b.pot.mod = radd ? 15 : 10; b.pot.styrka = radd ? 18 : 10;
         for (const p of [a, b]) p.task = undefined;
         Object.assign(b, { x: a.x + 1, y: a.y });
         for (let j = 0; j < 200 && !s.kartStrider?.length; j++) SIM.gralBlirSlagsmal(s, a, b);
         const g = s.kartStrider?.[0]; if (!g) { if (i > 14) break; continue; }
-        n++; for (let j = 0; j < 8 && !g.st.slut; j++) SIM.stridSteg(g.st);
+        n++; for (let j = 0; j < 4000 && !g.st.slut; j++) SIM.stridSteg(g.st);
+        const kb = g.st.kampar.find(k => k.pid === b.id)!;
         if (g.st.logg.some(r => r.h === 'avstar')) avstar++;
+        const ut = g.st.logg.find(r => r.a === kb.id && (r.h === 'ger' || r.h === 'flykt'));
+        if (ut) { gick++; if (g.st.logg.some(r => r.b === kb.id && (r.h === 'traff' || r.h === 'hugg') && r.t <= ut.t)) efterSar++; }
         if (n >= 10) break;
       }
-      return { n, avstar };
+      return { n, avstar, gick, efterSar };
     };
     const r = prov(true), m = prov(false);
     return [
-      [`den rädda slåss inte (${r.n} slagsmål)`, r.n === 0],
+      [`den rädda och svaga börjar inte slåss (${r.n} slagsmål)`, r.n === 0],
       [`de modiga kan (${m.n} slagsmål)`, m.n >= 3],
-      [`ingen drar sig undan före första slaget (${m.avstar})`, m.avstar === 0],
+      [`den lite svagare står kvar före första slaget (drog sig undan ${m.avstar} gånger)`, m.avstar === 0],
+      [`och flyr eller ger upp först för såren (${m.efterSar} av ${m.gick} gånger efter en träff)`, m.gick > 0 && m.efterSar === m.gick],
     ];
   },
 };

@@ -2883,6 +2883,7 @@ SCENARIER.spridning = {
       by.forEach((p, i) => Object.assign(p, SIM.freeNear(s, mal.x - 1 + (i % 2) * 0.7, mal.y + Math.floor(i / 2) * 0.7)));
       rov.forEach((r, i) => Object.assign(r, SIM.freeNear(s, mal.x + 3, mal.y - 3 + i * 2)));
       for (const p of [...by, ...rov]) { p.pot.mod = 20; p.blod = 1; }
+      for (const p of by) p.pot.styrka = Math.max(p.pot.styrka, 10); // fyra som står kvar: den tydligt svagare drar sig undan före första slaget (steg 16.3.184)
       const g = SIM.kartStridBorja(s, 'skada', [by, rov], 'för att pröva');
       let mal4 = new Set<number | undefined>(); // flest olika mål under de första sex sekunderna, innan någon fallit
       for (let i = 0; i < 12 && !g.st.kampar.some(k => k.lage !== 'strid'); i++) {
