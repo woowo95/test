@@ -117,17 +117,17 @@ SCENARIER.egethus = {
 };
 
 SCENARIER.vaktvarm = {
-  text: 'Steg 15.1.42: vakten som fryser värmer sig. Den som fryser på sitt vaktpass gör det värmen erbjuder i registret VARMA (tänder elden, lägger på ved eller går in en stund) i stället för att stå vid en slocknad eld, innan värmen blir farlig, och går sedan vakt igen',
+  text: 'Steg 15.1.42: vakten som fryser värmer sig. Den som fryser på sitt vaktpass gör det värmen erbjuder i registret VARMA (tänder elden, lägger på ved eller går in en stund) i stället för att stå vid en slocknad eld, innan värmen blir farlig. Posten står inte tom: hen går vakt igen när hen är varm, eller någon annan har tagit behovet hen lämnade (steg 16.3.317)',
   kor: () => {
     const s = SIM.createState(5, START); s.kal = SIM.nyKalender(s.now, SIM.HOST); klockan(s, 23); // en kall höstnatt
     Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined, ring: true }); tandOchFlinta(s); SIM.setAmount(s, 'ved', 40);
     const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, e = SIM.eldPlats(s);
     Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5, hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, health: 1, warm: SIM.KROPP.kallt - 0.03 });
     p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 6 * SIM.HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' };
-    p.guardDay = s.lastGuardDay = SIM.yearNo(s, s.now - SIM.VAL.vaktByte * SIM.HOUR); // nattens vakt
     const temp = SIM.temperature(s), gjorde: string[] = [];
-    let minVarm = p.warm, varmde = false;
+    let minVarm = p.warm, varmde = false, annan: string | undefined;
     kor(s, 3, () => {
+      if (!annan) annan = SIM.living(s).find(q => q !== p && q.task?.act === 'vakt')?.name;
       const k = p.task?.act ?? ''; if (gjorde.at(-1) !== k) gjorde.push(k);
       if (['tanda', 'elda', 'varma'].includes(k) || (k === 'vila' && SIM.roomAt(s, p.x, p.y))) varmde = true;
       minVarm = Math.min(minVarm, p.warm);
@@ -136,7 +136,7 @@ SCENARIER.vaktvarm = {
       [`det är kallt (${Math.round(temp)} °C) och elden är släckt när vakten börjar frysa`, temp < 5],
       [`vakten värmer sig som värmen erbjuder (${gjorde.join(' → ')})`, varmde],
       [`värmen blir aldrig farlig (lägst ${minVarm.toFixed(2)}, farligt under ${SIM.KROPP.farligt})`, minVarm >= SIM.KROPP.farligt],
-      [`vakten går vakt igen när hen är varm (${gjorde.join(' → ')})`, gjorde.lastIndexOf('vakt') > 0],
+      [`vakten går vakt igen när hen är varm, eller någon annan tar posten (${gjorde.join(' → ')}${annan ? `; ${annan} tog posten` : ''})`, gjorde.lastIndexOf('vakt') > 0 || !!annan],
       [`vakten står inte vid en slocknad eld och fryser (${s.fire.lit ? 'elden brinner' : 'elden är släckt'}, värmen ${p.warm.toFixed(2)})`, s.fire.lit || p.warm >= SIM.KROPP.kallt || !!SIM.roomAt(s, p.x, p.y)],
     ];
   },

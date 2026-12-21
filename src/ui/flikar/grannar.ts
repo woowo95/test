@@ -58,12 +58,11 @@ function raderHtml() {
   const rad = (namn: string, v: unknown) => `<dt>${namn}</dt><dd>${Number(v ?? 0)}</dd>`;
   return `${nu}<h4>Sedan byn grundades</h4><dl class="kv smal">${rad('Flockar som kommit', n)}${rad('Rövare som kommit', st.rovare)}${rad('Strider', st.rovarStrid)}${rad('Rövare som dött', st.rovarDoda)}${rad('Väckt av vakten', st.rovarVackt)}</dl><p>${kronikaLank('strid', 'Striderna i krönikan')}</p>`;
 }
-// byns försvar: vakten i natt, de som håller vakt nu och vapnen i förrådet (strid.ts VAPEN)
+// byns försvar: de som håller vakt nu och vapnen i förrådet (strid.ts VAPEN)
 function forsvarHtml() {
-  const vakter = living(s).filter(p => p.guardDay !== undefined && p.guardDay === s.lastGuardDay), nu = living(s).filter(p => p.task?.act === 'vakt');
+  const nu = living(s).filter(p => p.task?.act === 'vakt');
   const vapen = Object.keys(VAPEN).filter(k => k !== 'hand').map(k => [k, isTool(k) ? nTools(s, k) : Math.floor(amountOf(s, k) + 1e-9)] as const).filter(([, n]) => n > 0);
-  return `<dl class="kv smal"><dt>Vaktade i natt</dt><dd class="rader">${namnRad(vakter)}</dd>
-    <dt>Vaktar nu</dt><dd class="rader">${namnRad(nu)}</dd></dl>
+  return `<dl class="kv smal"><dt>Vaktar nu</dt><dd class="rader">${namnRad(nu)}</dd></dl>
     <h4>Vapnen</h4>${vapen.length ? `<ul class="bytt">${vapen.map(([k, n]) => `<li title="${esc(sakNamn(k))}">${iconImg(k, 12)} ${esc(sakNamn(k))} ${n}</li>`).join('')}</ul>` : '<p class="muted">Byn har inga vapen.</p>'}`;
 }
 

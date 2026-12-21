@@ -944,16 +944,17 @@ SCENARIER.ledare = {
     for (let n = 0; n < 6; n++) {
       const natt = (skam?: number) => {
         const v = SIM.cloneState(b.t);
-        v.now += n * DAY; v.lastGuardDay = undefined; klockan(v, 22);
-        for (const q of living(v)) { q.task = undefined; q.skam = undefined; q.warm = 0.9; q.guardDay = undefined; } // (också en vakt som valdes tidigare samma kväll)
+        v.now += n * DAY; klockan(v, 22);
+        for (const q of living(v)) { q.task = undefined; q.skam = undefined; q.warm = 0.9; }
         if (skam !== undefined) v.people.find(q => q.id === skam)!.skam = v.now + DAY;
-        for (const q of living(v)) SIM.chooseTask(v, q);
-        return { v, vakt: living(v).find(q => q.guardDay === v.lastGuardDay && q.task?.act === 'vakt') };
+        // nattvakten är ett jobb (steg 16.3.317): var och en väljer om tills någon tar vakten, som under en natt
+        for (let r = 0; r < 10 && !living(v).some(q => q.task?.act === 'vakt'); r++) for (const q of living(v)) { q.task = undefined; SIM.chooseTask(v, q); }
+        return { v, vakt: living(v).find(q => q.task?.act === 'vakt') };
       };
       const g = natt().vakt;
       if (!g) continue;
       const m = natt(g.id);
-      if (m.v.people.find(q => q.id === g.id)!.guardDay === m.v.lastGuardDay) vaktSkams++;
+      if (m.v.people.find(q => q.id === g.id)!.task?.act === 'vakt') vaktSkams++;
       if (!m.vakt) utanVakt++;
     }
     // ledaren dör: ingen annan kan tekniken, och påbuden upphör

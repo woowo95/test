@@ -240,8 +240,15 @@ SCENARIER.hird = {
     // en hungrig hirdman skaffar mat: plikten förbjuder inget annat arbete
     const hun = hm[0]; let hungrigGor = '';
     if (hun) { setMat(v.s, {}); Object.assign(hun, { hunger: 0.1, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); hun.task = undefined; SIM.chooseTask(v.s, hun); hungrigGor = (hun as { task?: SIM.Task }).task?.act ?? ''; setMat(v.s, { torrkott: 3000 }); }
-    klockan(v.s, 23); for (const p of v.vuxna) { p.task = undefined; p.guardDay = undefined; } SIM.nattVakter(v.s);
-    const vakter = v.vuxna.filter(p => p.guardDay !== undefined), hirdVakt = vakter.filter(p => p.hird).length;
+    // nattvakten är ett jobb (steg 16.3.317): plikten höjer hirdmannens poäng för vakten, så att hen tar passet oftare
+    klockan(v.s, 23); let vakter = 0, hirdVakt = 0;
+    for (let i = 0; i < 20; i++) {
+      for (const p of v.vuxna) { Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); p.task = undefined; }
+      const ordning = [...v.vuxna.slice(i % v.vuxna.length), ...v.vuxna.slice(0, i % v.vuxna.length)]; // var och en väljer först lika ofta
+      for (const p of ordning) SIM.chooseTask(v.s, p);
+      for (const p of v.vuxna) if ((p as { task?: SIM.Task }).task?.act === 'vakt') { vakter++; if (p.hird) hirdVakt++; }
+    }
+    const hirdAndel = hm.length / Math.max(1, v.vuxna.length);
     // ledarstriden: hirdmannen står med hersiren när eden och det hen tycker om hersiren väger mer än det hen tycker om den andra
     const ls = ny(1, 3000); SIM.hirdDygn(ls.s);
     const [a, b] = SIM.hirdmannen(ls.s), andra = ls.vuxna.find(p => p !== ls.h && p !== ls.l && !p.hird)!;
@@ -281,7 +288,7 @@ SCENARIER.hird = {
       [`den som blir ovän med hersiren lämnar (${ovan ? (ovan.hird ? 'stannade' : 'lämnade') : 'ingen med'}, värdet ${ovanV.toFixed(2)}, maten ${SIM.matVarde(ov.s, 1).toFixed(2)})`, !!ovan && !ovan.hird],
       [`hirdmännen tränar mer (${(tranaHird * 100).toFixed(0)} % mot ${(tranaEj * 100).toFixed(0)} %, lusten ${lustV.toFixed(2)}, ${stv} station)`, hm.length > 0 && tranaHird > tranaEj],
       [`en hungrig hirdman skaffar mat i stället för att träna (${hungrigGor})`, !!hungrigGor && hungrigGor !== 'trana' && hungrigGor !== 'vakt'],
-      [`hirdmännen väljs först till nattens vakt (${hirdVakt} av ${vakter.length})`, vakter.length > 0 && hirdVakt === Math.min(vakter.length, hm.length)],
+      [`hirdmännen tar nattens vakt oftare än andra (${hirdVakt} av ${vakter} pass på 20 nätter, de är ${Math.round(100 * hirdAndel)} % av de vuxna)`, vakter > 0 && hirdVakt / vakter > hirdAndel],
       [`i en ledarstrid står den som tycker om hersiren med hen, och den som går emot blir edsbrytare (${medH}, ${emot}, ${edsb})`, medH && emot && edsb],
       [`hersiren dör och överskottet tar slut: hirdmännen lämnar utan att någon ny hersir väljs (${slut.med} → ${slut.kvar})`, slut.med >= 1 && slut.kvar === 0 && !slut.hersir],
       [`med mycket mat stannar de som har värde över noll (${mycket.med} → ${mycket.kvar})`, mycket.kvar >= 1 && !mycket.hersir],

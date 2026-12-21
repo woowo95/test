@@ -33,7 +33,8 @@ export const VAKT = balans('vakt', {
 });
 
 // fryser vakten, som valet räknar det (val.ts sätter kroken: raden fryser i ARBETEN)
-export const vaktKrok = { fryser: (_s: State, _p: Person) => false, over: (_s: State, _p: Person) => false }; // over: den p tog posten efter står där igen (val.ts, steg 15.1.222)
+// räcker vaktens ork och värme för passet, som valet räknar det (val.ts sätter kroken: raderna fryser och trott i ARBETEN)
+export const vaktKrok = { orkar: (_s: State, _p: Person) => true };
 const mellan = (s: State, p: Person, [a, b]: readonly number[]) => (a + rnd(s, 'vakt', p) * (b - a)) * MIN;
 // stoppet nummer i längs rundan: en punkt på land strax utanför byns område, i riktningen från områdets mitt (närmare
 // om det är vatten där)
@@ -174,10 +175,10 @@ export function vaktSteg(s: State, p: Person, tk: Task) {
   if (tk.stopp === undefined) { tk.stopp = s.now + mellan(s, p, tk.vidEld ? VAKT.eldMin : VAKT.stoppMin); return; }
   if (s.now < tk.stopp) return;
   tk.stopp = undefined;
-  // fryser vakten lämnar hen passet här, och valet väljer som för vem som helst: värmen (raden fryser i ARBETEN, val.ts) går före
-  // vakten, som väljs igen när hen är varm. Inom passet går bara Fara och Nöd före det
-  if (vaktKrok.over(s, p)) { p.guardDay = p.vaktFor = undefined; p.task = undefined; return; } // den som gick in har tagit passet igen
-  if (vaktKrok.fryser(s, p)) { p.task = undefined; return; } // går hen in tar en ny vakt posten medan hen värmer sig (valjTask i val.ts, steg 15.1.222)
+  // fryser vakten eller räcker inte orken lämnar hen passet här (steg 16.3.317), och valet väljer som för vem som helst: värmen
+  // och sömnen (raderna fryser och trott i ARBETEN, val.ts) går före vakten. Behovet hen lämnar tar någon annan som väljer vakten.
+  // Inom passet går bara Fara och Nöd före det
+  if (!vaktKrok.orkar(s, p)) { p.task = undefined; return; }
   if (!tk.vidEld && ++tk.varv! % VAKT.eldVar === 0) {
     const e = eldPlats(s), at = glesPlats(s, p, () => { const v = rnd(s, 'vakt', p) * Math.PI * 2; return friUteNear(s, e.x + 0.5 + Math.cos(v) * ACTS.vakt.radie!, e.y + 0.5 + Math.sin(v) * ACTS.vakt.radie!); })!; // som första platsen (spotFor), men inte bland dem som vilar där (trängseln, steg B.21)
     tk.vidEld = true; tk.tx = at.x; tk.ty = at.y;

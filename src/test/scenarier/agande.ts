@@ -453,11 +453,11 @@ SCENARIER.arv = {
     bordan(s, d, 'sten', 30); leave(s, d);
     const flyttBar = allt(s, 'sten') > 0 && allt(s, 'sten') >= 30 - orkar - 1e-6 && !ownedAll(s, d.id).sten;
     ({ s, d, a, b, c, e } = ny()); setAmount(s, 'skinn', 0);
-    s.now = new Date(s.now).setHours(23, 0, 0, 0); s.lastGuardDay = -5; Object.assign(s.fire, { lit: true, fuel: 5 });
+    s.now = new Date(s.now).setHours(23, 0, 0, 0); Object.assign(s.fire, { lit: true, fuel: 5 });
     for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, warm: 1, toa: 1, torst: 1, health: 1 });
-    d.pot.mod = 100; bordan(s, d, 'skinn', 4); d.task!.act = 'vila'; a.task = undefined; // vakterna väljs bland de lediga: d vilar med bördan
-    chooseTask(s, a);
-    const vaktBar = d.guardDay !== undefined && !d.task && Math.abs(allt(s, 'skinn') - 4) < 1e-6;
+    d.pot.mod = 100; bordan(s, d, 'skinn', 4); d.task!.act = 'vila'; // nattvakten är ett jobb (steg 16.3.317): d vilar med bördan och väljer vakten
+    chooseTask(s, d);
+    const dt = d.task as SIM.Task | undefined, vaktBar = dt?.act === 'vakt' && !dt.items?.skinn && Math.abs(allt(s, 'skinn') - 4) < 1e-6;
     // barnets far är den hon blev gravid med, också om hon fått en ny partner sedan
     ({ s, d, a, b, c, e } = ny());
     c.pregnantSince = s.now; c.pregnantBy = d.id; c.partner = b.id; b.partner = c.id;
@@ -1120,8 +1120,8 @@ SCENARIER.handlare = {
     const kron = (s.hist?.kronika ?? []).filter(k => k[1].includes('första handlaren')).length === 1;
     // på kvällen väljer den som handlar för byn att gå till filten (night i val.ts)
     const kv = SIM.cloneState(s); if (kv.handlare && med) Object.assign(kv.handlare, structuredClone(med), { handlat: [] }); // med det hen kom med
-    kv.now = new Date(kv.now).setHours(20, 0, 0, 0); kv.lastGuardDay = SIM.yearNo(kv, kv.now - 7 * HOUR);
-    for (const q of living(kv)) Object.assign(q, { hunger: 1, rest: 1, warm: 1, toa: 1, torst: 1, health: 1, guardDay: undefined, task: undefined });
+    kv.now = new Date(kv.now).setHours(20, 0, 0, 0);
+    for (const q of living(kv)) Object.assign(q, { hunger: 1, rest: 1, warm: 1, toa: 1, torst: 1, health: 1, task: undefined });
     const kvVal = living(kv).filter(q => SIM.ageOf(q, kv.now) >= SIM.ALDER.vuxen).map(q => { SIM.chooseTask(kv, q); return q.task?.act; });
     // hen går hem efter några timmar, filten plockas ihop och nästa besök bestäms
     timmar(s, (h ? (h.gar - s.now) / HOUR : 0) + 1);

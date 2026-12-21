@@ -2129,8 +2129,7 @@ SCENARIER.varg = {
     let stal = 0;
     for (const seed of [1, 2, 3]) {
       const st = by(1, seed); st.fire.lit = false; setMat(st, { vilt: 6, bar: 10 });
-      for (const q of living(st)) { q.guardDay = undefined; q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: st.now + 5 * HOUR, carry: 0 } as SIM.Task; }
-      st.lastGuardDay = 1e9;
+      for (const q of living(st)) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: st.now + 5 * HOUR, carry: 0 } as SIM.Task; // alla sover: ingen väljer vakten
       flock(st, 3, 15, 0.9); kor(st, 4); stal += st.stat?.vargStal ?? 0;
     }
     // byn jagar en ensam varg i dagsljus när alla har spjut

@@ -60,24 +60,21 @@ SCENARIER.mittenstrid = {
 };
 
 SCENARIER.vaktbyte = {
-  text: 'Steg 15.1.222: en ny vakt när vakten fryser. När nattens enda vakt fryser och går in väljs en ny vakt bland de lediga, så byn står inte utan vakt; den som gick in tar passet igen när hen är varm, och rövarna syns innan de anfaller',
+  text: 'Steg 15.1.222 och 16.3.317: en ny vakt när vakten fryser. När nattens enda vakt fryser och går in lämnar hen ett behov som någon annan som väljer tar, så byn står inte länge utan vakt; när hen är varm står inte fler på posten än byn behöver, och rövarna syns innan de anfaller',
   kor: () => {
     const s = SIM.createState(5, START); s.kal = SIM.nyKalender(s.now, SIM.HOST); klockan(s, 23); // en kall höstnatt
     Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined, ring: true }); tandOchFlinta(s); SIM.setAmount(s, 'ved', 40);
     const vuxna = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen), p = vuxna[0]!, e = SIM.eldPlats(s);
-    for (const q of SIM.living(s)) if (q !== p) { Object.assign(q, { warm: 1, rest: 0.3 }); q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 7 * SIM.HOUR, carry: 0, dark: true, why: 'Sover' }; } // de andra sover: de är lediga
+    for (const q of SIM.living(s)) if (q !== p) { Object.assign(q, { warm: 1, rest: 0.6 }); q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + (10 + 5 * q.id % 40) * SIM.MIN, carry: 0, dark: true, paus: true, why: 'Mörkt, vilar' } as SIM.Task; } // de andra vilar och väljer igen när vilan är slut
     Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5, hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, health: 1, warm: SIM.KROPP.kallt - 0.03 });
     p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 6 * SIM.HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' };
-    p.guardDay = s.lastGuardDay = SIM.yearNo(s, s.now - SIM.VAL.vaktByte * SIM.HOUR); // nattens enda vakt
-    for (const q of vuxna) if (q !== p) q.guardDay = undefined;
-    const dag = p.guardDay;
-    let gick: number | undefined, ny: SIM.Person | undefined, utan = 0, tillbaka = false;
+    let gick: number | undefined, ny: SIM.Person | undefined, utan = 0, for_ = 0; // for_: slag med fler på posten än byn behöver
     kor(s, 3, () => {
       const pa = SIM.living(s).filter(q => q.task?.act === 'vakt');
       if (gick === undefined && p.task?.act !== 'vakt') gick = s.now;
-      if (gick !== undefined && !ny) ny = SIM.living(s).find(q => q !== p && q.guardDay === dag);
-      if (gick !== undefined && s.now - gick > 10 * SIM.MIN && !pa.length) utan++; // minuter utan vakt efter bytet
-      if (gick !== undefined && p.task?.act === 'vakt' && s.now - gick > SIM.MIN) tillbaka = true;
+      if (gick !== undefined && !ny) ny = pa.find(q => q !== p);
+      if (gick !== undefined && s.now - gick > 60 * SIM.MIN && !pa.length) utan++; // slag utan vakt sedan en timme efter att hen gick in
+      if (pa.length > SIM.vaktBehov(s)) for_++;
     });
     // rövarna kommer medan den nya vakten går: de syns innan de anfaller
     const z = SIM.zoneOf(s)!, f = rovarGang(s, 2, { x: Math.min(SIM.W - 3, z.x + z.w + 25), y: z.y + z.h / 2 });
@@ -85,9 +82,9 @@ SCENARIER.vaktbyte = {
     kor(s, 3, () => { if (sedd === undefined && f.sedd !== undefined) sedd = s.now; if (anfall === undefined && f.anfaller) anfall = s.now; });
     return [
       [`den första vakten fryser och går in (${gick !== undefined ? 'ja' : 'nej'})`, gick !== undefined],
-      [`en ny vakt väljs bland de lediga (${ny?.name ?? 'ingen'})`, !!ny],
-      [`byn står inte utan vakt efter bytet (${utan} slag utan vakt)`, utan === 0],
-      [`den som gick in tar passet igen när hen är varm (${tillbaka ? 'ja' : 'nej'})`, tillbaka],
+      [`någon annan tar posten (${ny?.name ?? 'ingen'})`, !!ny],
+      [`byn står inte utan vakt efter bytet (${utan} slag utan vakt från en timme efter att hen gick in)`, utan === 0],
+      [`fler än byn behöver står aldrig på posten (${for_} slag)`, for_ === 0],
       [`rövarna syns innan de anfaller (sedda ${sedd !== undefined ? 'ja' : 'nej'}, anfall ${anfall !== undefined ? 'ja' : 'nej'})`, sedd !== undefined && (anfall === undefined || sedd <= anfall)],
     ];
   },

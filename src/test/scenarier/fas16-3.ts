@@ -6468,3 +6468,61 @@ SCENARIER.redskapsvarde = {
     ];
   },
 };
+
+SCENARIER.vaktjobb = {
+  lang: true,
+  text: 'Steg 16.3.317: nattvakten är ett vanligt jobb. Var och en väger vakten mot sömnen i valet av arbete: raden vakt i ARBETEN har poängen byns behov av vakter (vaktHot) minus de som redan vaktar, gånger modet, orken och värmen (vaktPoang), och ingen delar ut passen. En by utan hot har ungefär en vakt per tio invånare, och efter ett rövaranfall vaktar fler. En mor som nyss fött barn efter en lång förlossning tar inte vakten när en utvilad och modig vuxen finns. Den som fryser och går in ersätts av någon annan på posten',
+  kor: () => {
+    // en by med folk friska vuxna en kväll, elden brinner och maten räcker; inget hot utöver det som ges
+    const by = (folk: number, seed: number, hot?: (h: SIM.State) => void) => {
+      const h = SIM.createState(seed, START); klockan(h, 19); tandEld(h, 20); setFood(h, 3000);
+      while (living(h).length < folk) nyInvanare(h, living(h).length % 2 ? 'm' : 'k', 30);
+      while (living(h).length > folk) h.people.splice(h.people.indexOf(living(h).at(-1)!), 1);
+      h.vargar = undefined; h.rovarVila = undefined;
+      for (const x of living(h)) { Object.assign(x, { health: 1, sjuk: undefined, skador: [], hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, varsel: undefined }); x.task = undefined; }
+      hot?.(h);
+      return h;
+    };
+    // vakterna mellan kl. 22 och 5: snittet och det största antalet
+    const natt = (h: SIM.State) => {
+      let n = 0, sum = 0, max = 0;
+      kor(h, 10, q => { const t = SIM.hourOf(q.now); if (t >= 22 || t < 5) { const v = living(q).filter(p => p.task?.act === 'vakt').length; n++; sum += v; max = Math.max(max, v); } });
+      return { snitt: sum / Math.max(1, n), max };
+    };
+    const tio = natt(by(10, 4)), tretti = natt(by(30, 4)), rovare = natt(by(30, 4, h => { h.rovarVila = h.now; }));
+    // modern och den utvilade modiga, lika modiga: samma kväll i tio byar. Modern har just fött efter en lång förlossning
+    // (FORLOPP.lang). Det som räknas är om hon tar vakten medan hon är trött (orken under hälften); när hon sovit är hon som andra
+    let mor = 0, modig = 0;
+    const morOrk: number[] = [];
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+      const h = by(8, seed), [m, b] = [living(h).find(p => p.sex === 'k')!, living(h).find(p => p.sex === 'm')!];
+      for (const x of living(h)) x.pot.mod = 8;
+      m.pot.mod = b.pot.mod = 16; m.rest = 1; b.rest = 1;
+      m.pregnantSince = h.now - 400 * SIM.DAY; m.pregnantBy = b.id;
+      SIM.borjaForlossning(h, m); m.foder!.f = 'lang'; m.foder!.till = m.task!.until = h.now;
+      SIM.birth(h, m); morOrk.push(m.rest); m.task = undefined;
+      let mv = false, bv = false;
+      kor(h, 8, () => { if (m.task?.act === 'vakt' && m.rest < 0.5) mv = true; if (b.task?.act === 'vakt') bv = true; });
+      if (mv) mor++; if (bv) modig++;
+    }
+    // den enda vakten fryser och går in en kall natt: någon annan tar posten
+    const k = by(8, 5); k.kal = SIM.nyKalender(k.now, SIM.HOST); klockan(k, 23);
+    Object.assign(k.fire, { lit: false, fuel: 0, emberUntil: undefined, ring: true }); tandOchFlinta(k); SIM.setAmount(k, 'ved', 40);
+    const e = SIM.eldPlats(k), p = living(k)[0]!;
+    Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5, warm: SIM.KROPP.kallt - 0.03 });
+    p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: k.now + 6 * HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' };
+    for (const q of living(k)) if (q !== p) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: k.now + (10 + 5 * q.id % 40) * SIM.MIN, carry: 0, dark: true, paus: true, why: 'Mörkt, vilar' } as SIM.Task;
+    let gick: number | undefined, ny: SIM.Person | undefined;
+    kor(k, 4, () => {
+      if (gick === undefined && p.task?.act !== 'vakt') gick = k.now;
+      if (gick !== undefined && !ny) ny = living(k).find(q => q !== p && q.task?.act === 'vakt');
+    });
+    const f = (x: number) => x.toFixed(1);
+    return [
+      [`en by med tio har ungefär en vakt (snitt ${f(tio.snitt)}, högst ${tio.max}) och en by med trettio ungefär tre (snitt ${f(tretti.snitt)}, högst ${tretti.max})`, Math.abs(tio.snitt - 1) <= 0.5 && tio.max <= 1 && Math.abs(tretti.snitt - 3) <= 0.6 && tretti.max <= 3],
+      [`efter ett rövaranfall vaktar fler (snitt ${f(rovare.snitt)} mot ${f(tretti.snitt)})`, rovare.snitt > tretti.snitt + 1],
+      [`modern som nyss fött (orken ${morOrk.map(f).join(', ')}) tar vakten medan hon är trött ${mor} av tio nätter, den utvilade modiga vaktar ${modig}`, mor <= 1 && modig >= 7],
+      [`den som fryser går in (${gick !== undefined ? 'ja' : 'nej'}) och någon annan tar posten (${ny?.name ?? 'ingen'})`, gick !== undefined && !!ny],
+    ];
+  },
+};

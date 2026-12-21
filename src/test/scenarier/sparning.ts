@@ -270,15 +270,14 @@ SCENARIER.slump = {
     spar.pa = false;
     for (let i = 0; i < 12 * 24; i++) step(e, BEAT);
     const inspelning = serialize(d) === serialize(e);
-    // nattens vakt väljs med ett slumptal per kandidat, inte i sorteringens jämförelser (då beror antalet slumptal på
-    // webbläsarens sorteringsalgoritm). Den som tänder elden väljer det själv i valet av aktivitet (sättet tanda i VARMA, steg 12.1.76),
+    // nattvakten är ett jobb (steg 16.3.317): den som tar vakten drar sin chans ur sin egen följd, inte ur byns. Den som tänder elden väljer det själv i valet av aktivitet (sättet tanda i VARMA, steg 12.1.76),
     // med sin egen följd: byns följd för elden rörs inte
     const g = createState(5, START), vuxna = () => living(g).filter(q => ageOf(q, g.now) >= ALDER.vaktFran && ageOf(q, g.now) < ALDER.vaktTill);
     while (vuxna().length < 4) g.people.push({ ...structuredClone(vuxna()[0]), id: g.nextId++, task: undefined, rngs: undefined });
     g.now = new Date(g.now).setHours(23, 0, 0, 0);
     for (const q of living(g)) Object.assign(q, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, task: undefined });
-    g.lastGuardDay = -999;
-    const vd = drag(g, 'val', () => chooseTask(g, vuxna()[0]));
+    vuxna()[0]!.pot.mod = 20; Object.assign(g.fire, { lit: true, fuel: 10 }); // så modig och utvilad att chansen är hel, och elden brinner
+    const vd = drag(g, 'val', () => chooseTask(g, vuxna()[0])), vaktAkt = vuxna()[0]!.task?.act;
     Object.assign(g.fire, { lit: false, fuel: 0, emberUntil: undefined, ring: true });
     setItems(g, { torrgras: 10, grenar: 10, flinta: 2 }); setAmount(g, 'ved', 10);
     for (const q of living(g)) { q.task = undefined; q.warm = SIM.KROPP.kallt - 0.05; } // elden tänds som ett sätt att bli varm (VARMA, varme.ts): de fryser
@@ -304,7 +303,7 @@ SCENARIER.slump = {
     const valen = ['promenad', 'strand', 'flinta', 'falla'];
     return [
       [`var en person går väljs med personens egen slumpföljd (${hd} tal ur byns, för ${valen.filter(a => sett.has(a)).join(', ')})`, hd === 0 && valen.every(a => sett.has(a))],
-      [`nattens vakt väljs med ett slumptal per vuxen (${vd} tal för ${vuxna().length} vuxna)`, vd === vuxna().length && living(g).some(q => q.guardDay !== undefined && q.guardDay === g.lastGuardDay)],
+      [`den som tar nattens vakt väljer det med sin egen följd (${vd} tal ur byns, ${vaktAkt ?? 'inget'})`, vd === 0 && vaktAkt === 'vakt'],
       [`den som tänder elden väljer det själv, med sin egen följd (${tande ? 'någon tänder' : 'ingen tänder'}, ${ed} tal ur byns följd för elden)`, tande && ed === 0],
       ['fler slumptal i ett system ändrar inte slumpen i de andra', lika],
       [`varje system och varje person får egna tal (${olika.size} olika av ${Object.keys(STROMMAR).length + living(c).length})`, olika.size === Object.keys(STROMMAR).length + living(c).length],

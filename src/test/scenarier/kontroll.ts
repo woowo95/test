@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // Scenarier. Kontroller av hela spelet: gränssnittet läser utan att ändra, ikoner, vakter och det som aldrig händer.
-import { Person, createState, step, living, serializeParts, serialize, isLight, ageOf, TEKNIK, FYND, FYND_IDS, GRUPPER, DJUR, tingOf, SEC, MATERIAL, ACTS, isSick, SAKER, slagIkon } from '../../sim';
+import { Person, createState, step, living, serializeParts, serialize, isLight, ageOf, TEKNIK, FYND, FYND_IDS, GRUPPER, DJUR, tingOf, SEC, MATERIAL, ACTS, SAKER, slagIkon } from '../../sim';
 import * as SIM from '../../sim';
 import { hasIcon, PAL } from '../../ikoner';
 import { FARGER, MORKARE, PALETT, iPaletten, kornPa, rasterSteg } from '../../palett';
@@ -14,7 +14,7 @@ import { anvandsKant, skaffasKant } from '../../ui/skaffas';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ANSIKTSORD, drag, glomArv, rovarSkapad, skapad, skonNiva } from '../../ui/utseende';
-import { Koll, kor, klockan, uiLas, testBy, SCENARIER, barGrenar, utanWebblasare } from './hjalp';
+import { Koll, kor, klockan, uiLas, testBy, SCENARIER, utanWebblasare } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { hallIhopText } from '../../ui/radbryt';
 import { sak as sakFlik } from '../../ui/flikar/sak';
@@ -725,49 +725,49 @@ SCENARIER.palett = {
 
 SCENARIER.vakt = {
   lang: true,
-  text: 'Nattvakten: varje natt håller en vuxen mellan 16 och 60 år vakt, den modigaste med lite slump bland dem som är lediga (vilar, sover eller inte gör något). Passet är ett pågående arbete som bara Fara och Nöd avbryter. Antalet vakter följer hotet (steg 10.1.20): fler när vargar setts och strax efter ett rövaranfall',
+  text: 'Nattvakten: varje natt håller en vuxen mellan 16 och 60 år vakt. Vakten är ett jobb (steg 16.3.317): var och en väger den mot sömnen efter byns behov, modet, orken och värmen. Passet är ett pågående arbete som bara Fara och Nöd avbryter, och det tar slut när orken eller värmen inte räcker. Antalet vakter följer hotet (steg 10.1.20): fler när vargar setts och strax efter ett rövaranfall',
   kor: () => {
-    const s = createState(2, START), natter = new Map<number, Set<number>>(), aldrar: number[] = [], sjuka = new Map<number, string>();
-    let over = 0, nattSlag = 0; // slagen på natten då fler står på posten än natten behöver (vid bytet, när en vakt som gått in tar passet igen, steg 15.1.222)
+    const s = createState(2, START), natter = new Map<number, Set<number>>(), aldrar: number[] = [];
+    let over = 0, nattSlag = 0; // slagen på natten då fler står på posten än natten behöver
     kor(s, 3 * 24, q => {
-      if (!isLight(q.now)) { nattSlag++; if (living(q).filter(p => p.task?.act === 'vakt').length > Math.max(1, Math.round(SIM.vaktHot(q)))) over++; }
+      if (!isLight(q.now)) { nattSlag++; if (living(q).filter(p => p.task?.act === 'vakt').length > SIM.vaktBehov(q)) over++; }
+      const natt = Math.floor((q.now - SIM.VAL.vaktByte * SIM.HOUR - q.founded) / SIM.DAY); // natten räknas från kl. 7 till kl. 7
       for (const p of living(q)) if (p.task?.act === 'vakt') {
-        const n = natter.get(p.guardDay ?? -1) ?? new Set<number>(); n.add(p.id); natter.set(p.guardDay ?? -1, n); aldrar.push(ageOf(p, q.now));
+        const n = natter.get(natt) ?? new Set<number>(); n.add(p.id); natter.set(natt, n); aldrar.push(ageOf(p, q.now));
       }
-      // nätter där den utsedda vakten är sjuk och sover: ingen annan tar vakten (val.ts night)
-      const gd = q.lastGuardDay ?? -1, g = gd >= 0 && !isLight(q.now) ? living(q).find(p => p.guardDay === gd) : undefined;
-      if (g && isSick(g, q.now) && g.task?.act !== 'vakt') sjuka.set(gd, g.name);
     });
-    for (const [d, namn] of sjuka) if (!natter.has(d)) console.log(`VARNING: vakt: natt ${d + 1} blev ${namn} sjuk efter att ha utsetts till vakt, och ingen annan höll vakt (night() i val.ts väljer ingen ny samma natt)`);
-    // i natt: nattens vakt väljs bland de lediga. Den modigaste bär två grenar och är inte ledig; den näst modigaste vilar och
-    // utses när en annan väljer, och slutar vila
-    const q = SIM.cloneState(s); klockan(q, 22); q.lastGuardDay = -1;
+    // i natt: den modiga och utvilade väljer vakten, och passet är ett pågående arbete
+    const q = SIM.cloneState(s); klockan(q, 22);
     const vuxna = living(q).filter(p => ageOf(p, q.now) >= SIM.ALDER.vaktFran && ageOf(p, q.now) < SIM.ALDER.vaktTill);
-    for (const p of vuxna) { p.pot.mod = 1; p.guardDay = undefined; /* en vakt från en tidigare natt i den sparade byn kan ha samma vaktdygn */ Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1, sjuk: undefined, skador: [] }); } // friska (sjukdomen i steg 9.5.1 står i p.sjuk)
-    const [h, g, p] = vuxna; h!.pot.mod = 30; g!.pot.mod = 20;
-    barGrenar(q, h!); g!.task = { act: 'vila', phase: 'do', tx: g!.x, ty: g!.y, until: q.now + SIM.HOUR, carry: 0, paus: true } as SIM.Task; p!.task = undefined;
-    const akt = (x: Person) => x.task?.act; // (en funktion, så att typkontrollen inte tror att uppgiften är tom)
-    SIM.chooseTask(q, p!);
-    const pAkt = akt(p!), utsedd = g!.guardDay === q.lastGuardDay && q.lastGuardDay !== -1 && g!.task === undefined, upptagen = h!.guardDay !== q.lastGuardDay && akt(h!) !== 'vakt'; // hen utses inte (bördan kan hen ha lagt ner för att lyssna, om den som valde började uppträda)
-    // utan ett tillfälle som pågår (ett kväde vid elden går före den som inte börjat vakta, nivå 3 Tillfälle): ingen annan håller på med något
+    for (const p of vuxna) { p.pot.mod = 1; Object.assign(p, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1, sjuk: undefined, skador: [] }); } // friska (sjukdomen i steg 9.5.1 står i p.sjuk)
+    const g = vuxna[0]!; g.pot.mod = 20;
     for (const x of living(q)) x.task = undefined;
-    SIM.chooseTask(q, g!);
-    const vaktar = akt(g!);
-    // passet är ett pågående arbete: den trötta vakten fortsätter (Grundbehov går inte före), den som fryser farligt går (Nöd)
-    g!.rest = 0.05; g!.task!.until = q.now; SIM.chooseTask(q, g!);
-    const trott = akt(g!);
-    g!.warm = SIM.KROPP.farligt / 2; g!.task = { ...g!.task!, act: 'vakt', until: q.now }; SIM.chooseTask(q, g!);
-    const fryser = akt(g!);
-    // antalet vakter följer hotet (steg 10.1.20): en by som sett vargar, eller nyss haft rövare, utser fler än en lugn natt
-    const antal = (hot: (h: SIM.State) => void) => { const h = SIM.cloneState(s); klockan(h, 22); h.lastGuardDay = -1; h.vargar = undefined; h.rovarVila = undefined; for (const x of living(h)) { x.guardDay = undefined; x.varsel = undefined; Object.assign(x, { health: 1, sjuk: undefined, skador: [] }); x.task = undefined; } hot(h); /* alla friska och lediga: annars kan de sjuka eller de som pratar vid elden göra att för få får vakta */ const y = living(h).find(x => ageOf(x, h.now) >= 18)!; Object.assign(y, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9 }); y.task = undefined; SIM.chooseTask(h, y); return { n: living(h).filter(x => x.guardDay === h.lastGuardDay).length, hot: SIM.vaktHot(h) }; };
-    const lugn = antal(() => undefined), medVarg = antal(h => { h.vargar = [{ id: 1, vargar: [1, 2, 3], x: 5, y: 5, mx: 5, my: 5, gar: h.now, hunger: 0.5, gor: 'stryker', sedd: h.now } as SIM.Vargflock]; }), efterRan = antal(h => { h.rovarVila = h.now; });
+    const akt = (x: Person) => x.task?.act; // (en funktion, så att typkontrollen inte tror att uppgiften är tom)
+    let vaktar: string | undefined;
+    for (let i = 0; i < 10 && vaktar !== 'vakt'; i++) { g.task = undefined; SIM.chooseTask(q, g); vaktar = akt(g); }
+    // passet fortsätter för den som är hungrig (Grundbehov går inte före), men tar slut när orken inte räcker och när hen fryser farligt (Nöd)
+    g.hunger = SIM.KROPP.hungrig - 0.05; g.task = { ...g.task!, act: 'vakt', until: q.now }; SIM.chooseTask(q, g);
+    const hungrig = akt(g); g.hunger = 0.9;
+    g.rest = 0.05; g.task = { ...g.task!, act: 'vakt', until: q.now }; SIM.chooseTask(q, g);
+    const trott = akt(g); g.rest = 0.9;
+    g.warm = SIM.KROPP.farligt / 2; g.task = { ...g.task!, act: 'vakt', until: q.now }; SIM.chooseTask(q, g);
+    const fryser = akt(g);
+    // antalet vakter följer hotet (steg 10.1.20): en by som sett vargar, eller nyss haft rövare, har fler på posten än en lugn natt
+    const antal = (hot: (h: SIM.State) => void) => {
+      const h = SIM.cloneState(s); klockan(h, 22); h.vargar = undefined; h.rovarVila = undefined;
+      for (const x of living(h)) { x.varsel = undefined; Object.assign(x, { health: 1, sjuk: undefined, skador: [], hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9 }); x.task = undefined; } // alla friska och lediga
+      hot(h);
+      const t = SIM.vaktHot(h);
+      let n = 0; kor(h, 4, k => { n = Math.max(n, living(k).filter(x => x.task?.act === 'vakt').length); });
+      return { n, hot: t };
+    };
+    const lugn = antal(() => undefined), medVarg = antal(h => { h.vargar = [{ id: 1, vargar: [1, 2, 3], x: 5, y: 5, mx: 5, my: 5, gar: h.now + 4 * SIM.HOUR, hunger: 0.5, gor: 'stryker', sedd: h.now } as SIM.Vargflock]; }), efterRan = antal(h => { h.rovarVila = h.now; });
     return [
       [`en lugn natt vaktar ${lugn.n} (hotet ${lugn.hot.toFixed(1)}), när vargar setts ${medVarg.n} (${medVarg.hot.toFixed(1)}) och strax efter ett rövaranfall ${efterRan.n} (${efterRan.hot.toFixed(1)})`, lugn.n === 1 && medVarg.hot > lugn.hot && medVarg.n >= lugn.n && efterRan.n > lugn.n],
-      [`${natter.size} nätter under tre dygn (tre år i spelet) hade en vakt, och fler på posten än natten behöver bara en kort stund vid bytet (${over} av ${nattSlag} slag på natten; vakter per natt ${[...natter.values()].map(n => n.size).join(', ')}, fler när en vakt frös och en ny tog posten, steg 15.1.222${sjuka.size ? `; ${[...sjuka.keys()].filter(d => !natter.has(d)).length} natt med en sjuk vakt` : ''})`, natter.size + [...sjuka.keys()].filter(d => !natter.has(d)).length >= 3 && over <= nattSlag * 0.02],
+      [`${natter.size} nätter under tre dygn (tre år i spelet) hade en vakt, och aldrig fler på posten än natten behöver (${over} av ${nattSlag} slag på natten; vakter per natt ${[...natter.values()].map(n => n.size).join(', ')})`, natter.size >= 3 && over === 0],
       [`vakterna var mellan ${Math.min(...aldrar).toFixed(0)} och ${Math.max(...aldrar).toFixed(0)} år`, aldrar.length > 0 && aldrar.every(a => a >= SIM.ALDER.vaktFran && a < SIM.ALDER.vaktTill)],
-      [`i natt (${isLight(q.now) ? 'ljust' : 'mörkt'}) utsågs ${g!.name}, som vilade, när ${p!.name} valde (${pAkt}), och slutade vila; ${h!.name}, som är modigare men bar grenar, utsågs inte${utsedd ? '' : ` (${g!.name}: vaktdag ${g!.guardDay} mot ${q.lastGuardDay}, ${akt(g!) ?? 'inget'})`}${upptagen ? '' : ` (${h!.name}: vaktdag ${h!.guardDay}, ${akt(h!) ?? 'inget'})`}`, !isLight(q.now) && utsedd && upptagen],
-      [`${g!.name} väljer sedan att hålla vakt (${vaktar})`, vaktar === 'vakt'],
-      [`vakten fortsätter passet trött (${trott}) men går när hen fryser farligt (${fryser})`, trott === 'vakt' && fryser !== 'vakt']
+      [`i natt (${isLight(q.now) ? 'ljust' : 'mörkt'}) väljer ${g.name}, modig och utvilad, att hålla vakt (${vaktar})`, !isLight(q.now) && vaktar === 'vakt'],
+      [`vakten fortsätter passet hungrig (${hungrig}), men går och sover när orken inte räcker (${trott}) och går när hen fryser farligt (${fryser})`, hungrig === 'vakt' && trott !== 'vakt' && fryser !== 'vakt'],
     ];
   },
 };
