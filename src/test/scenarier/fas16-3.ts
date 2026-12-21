@@ -6254,18 +6254,22 @@ SCENARIER.staketrecept = {
 };
 
 SCENARIER.stridval = {
-  text: 'Steg 16.3.184: att väga striden. Före första slaget väger den som avgör om hen ska slåss: sin styrka mot motståndarens, hur många som är med på varje sida, sitt mod och det som står på spel. En svag person mot en stark drar sig undan och ropar på vänner, samma person med två vänner bredvid står kvar, och en lite svagare står kvar och slåss. I byn blir den som ropat hjälpare och står bakom vännerna, vännerna som hör ropet går in i striden, och en vän som sover eller en som inte är vän kommer inte',
+  text: 'Steg 16.3.184: att väga striden. Före första slaget väger den som avgör om hen ska slåss: sin styrka mot motståndarens, hur många som är med på varje sida, sitt mod och det som står på spel. En svag person mot en stark drar sig undan och ropar på vänner, samma person med två vänner bredvid står kvar, och en lite svagare står kvar och slåss. Samma svaga person står kvar när hens barn står på spel, och stridens slag sätter det som står på spel (barnen och hemmet). I byn tar den som ropat rollen och handlingen hjälpare som vid ett larm och står bakom vännerna, vännerna som hör ropet går in i striden, och en vän som sover eller en som inte är vän kommer inte',
   kor: () => {
     type K = SIM.Uppstallning['kampar'][number];
     const m = (id: number, sida: 0 | 1, o: Partial<K> = {}, st: Partial<K['st']> = {}): K => ({ id, namn: `K${id}`, sida, st: { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10, ...st }, vapen: 'kniv', klader: [], fart: 1, x: sida ? 12 : 9, y: 7, ...o });
     const slag = (st: SIM.Strid, id: number) => st.logg.some(r => r.a === id && (r.h === 'traff' || r.h === 'miss' || r.h === 'tog' || r.h === 'knuff'));
     const drog = (st: SIM.Strid, id: number) => st.logg.some(r => r.h === 'avstar' && r.a === id);
     // i 50 strider var: ensam mot en stark, med två vänner bredvid, och lite svagare
-    let ensam = 0, hjalpare = 0, medVanner = 0, lite = 0, liteSlog = 0;
+    let ensam = 0, hjalpare = 0, medVanner = 0, lite = 0, liteSlog = 0, barnDrog = 0, barnSlog = 0;
     for (let i = 0; i < 50; i++) {
       const a = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, {}, { styrka: 4 }), m(2, 1, {}, { styrka: 16 })] }, i * 7919 + 3));
       if (drog(a, 1)) ensam++;
       if (a.kampar[0].hjalp && !slag(a, 1)) hjalpare++;
+      // samma svaga person när hens barn står på spel (STRIDSPEL.barn)
+      const d = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, { spel: 'barn' }, { styrka: 4 }), m(2, 1, {}, { styrka: 16 })] }, i * 7919 + 3));
+      if (drog(d, 1)) barnDrog++;
+      if (slag(d, 1)) barnSlog++;
       const b = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, {}, { styrka: 4 }), m(3, 0, { y: 5.5 }), m(4, 0, { y: 8.5 }), m(2, 1, {}, { styrka: 16 })] }, i * 7919 + 3));
       if (drog(b, 1)) medVanner++;
       const c = SIM.stridTillSlut(SIM.nyStrid({ avsikt: 'skada', w: 24, h: 14, kampar: [m(1, 0, {}, { styrka: 9 }), m(2, 1, {}, { styrka: 11 })] }, i * 7919 + 3));
@@ -6285,14 +6289,28 @@ SCENARIER.stridval = {
     sov.task = { act: 'sova', phase: 'do', tx: sov.x, ty: sov.y, until: s.now + 8 * HOUR, carry: 0 };
     const g = SIM.kartStridBorja(s, 'slagsmal', [[p], [q]], 'efter ett gräl');
     const kOf = (x: SIM.Person) => g.st.kampar.find(k => k.pid === x.id);
-    let bakom = 0, varv = 0;
+    let bakom = 0, varv = 0, hjalpAct = 0, hjalpSteg = 0;
     for (let i = 0; i < 4000 && !g.st.slut; i++) {
       s.now += SIM.STRID.tick * SIM.SEC; SIM.kartStridSteg(s, SIM.STRID.tick);
       const kp = kOf(p), kq = kOf(q), van = [v1, v2].map(kOf).filter((k): k is SIM.Kampe => !!k && k.lage === 'strid');
+      if (kp?.hjalp && kp.lage === 'strid') { hjalpSteg++; if (p.task?.act === SIM.ROLLACT.hjalpare) hjalpAct++; }
       if (kp && kq && kq.lage === 'strid' && van.length && i > 20) { varv++; if (Math.hypot(kp.x - kq.x, kp.y - kq.y) > Math.min(...van.map(k => Math.hypot(k.x - kq.x, k.y - kq.y)))) bakom++; }
     }
     const kp = kOf(p), kv = [v1, v2].map(kOf);
+    // det som står på spel i stridens slag (kolumnen kampe i STRIDSLAG): ett eget barn nära, och inget barn nära
+    const s2 = SIM.createState(2, START); klockan(s2, 10);
+    const [far, barn] = [nyInvanare(s2, 'm', 30), nyInvanare(s2, 'k', 6)];
+    barn.father = far.id;
+    const e2 = SIM.eldPlats(s2); Object.assign(far, SIM.freeNear(s2, e2.x + 2, e2.y)); Object.assign(barn, SIM.freeNear(s2, e2.x + 4, e2.y));
+    const spel = (typ: string, e: Record<string, string>) => SIM.STRIDSLAG[typ].kampe?.(s2, far, { typ, ...e })?.spel ?? 'inget';
+    const naraVarg = spel('varg', { avsikt: 'skada' }), naraRovare = spel('rovare', {});
+    Object.assign(barn, { x: far.x + SIM.SPELTAL.barnR + 5 });
+    const langtVarg = spel('varg', { avsikt: 'skada' }), langtRovare = spel('rovare', {});
     return [
+      [`samma svaga person står kvar när hens barn står på spel (drog sig undan ${barnDrog} av 50, slog i ${barnSlog})`, barnDrog === 0 && barnSlog >= 45],
+      [`stridens slag sätter det som står på spel: anfallen av vargar med sitt barn nära (${naraVarg}), mot rövarna med barnet nära (${naraRovare}), vargar utan barnet nära (${langtVarg}), rövare utan barnet nära (${langtRovare})`,
+        naraVarg === 'barn' && naraRovare === 'barn' && langtVarg === 'inget' && langtRovare === 'hem'],
+      [`den som ropat har rollen hjälpare som vid ett larm (${kp && SIM.larmRollNu(s, p)?.roll || 'ingen roll'}) och handlingen ${SIM.ROLLACT.hjalpare} (${p.task?.act ?? 'ingen'} när striden var slut, ${hjalpAct} av ${hjalpSteg} stridssteg)`, SIM.larmRollNu(s, p)?.roll === 'hjalpare' && hjalpSteg > 0 && hjalpAct === hjalpSteg],
       [`en svag mot en stark drar sig undan före första slaget och ropar (${ensam} av 50)`, ensam === 50],
       [`och blir hjälpare som inte slår (${hjalpare} av 50)`, hjalpare === 50],
       [`samma person med två vänner bredvid står kvar (drog sig undan ${medVanner} av 50)`, medVanner === 0],

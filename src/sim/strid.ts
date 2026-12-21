@@ -370,17 +370,21 @@ export const VANA = balans('vana', {
   mod: 0.2, // vanan gånger detta läggs till stridsmodet i början av striden ...
   fall: 0.4, // ... och varje modfall (skador, vänner som faller och de som ger upp) blir 1 − fall × vanan gånger så stort
 });
-// vad som står på spel (steg B.23, Modet hos människor): den som försvarar sitt hem, sina barn och sin mat står kvar längre än den
+// vad som står på spel (steg B.23, Modet hos människor): den som försvarar sina barn, sitt hem och sin mat står kvar längre än den
 // som kommit för ett byte, så rövare flyr oftare av sig själva. Varje modfall (sår, vänner som faller eller flyr, de som ger upp) blir
 // fall gånger så stort; den som inte har någon rad har 1. Stridens slag sätter raden för var och en (STRIDSLAG.kampe i efterstrid.ts)
 // vag = så mycket raden lägger till i vägningen före första slaget (VAGNING, steg 16.3.184)
 export const SPELTAL = balans('spel', {
-  hem: 0.7, // den som försvarar sitt hem tappar så här stor del av modet
+  barn: 0.6, // den som försvarar sina barn tappar så här stor del av modet ...
+  hem: 0.7, // den som försvarar sitt hem
   byte: 1, // den som kommit för ett byte
-  hemVag: 0.2, // den som försvarar sitt hem, sina barn och sin mat väger striden så här mycket högre (steg 16.3.184) ...
+  barnVag: 0.35, // den som försvarar sina barn väger striden så här mycket högre (steg 16.3.184) ...
+  barnR: 20, // ... när ett eget barn är så här nära (rutor)
+  hemVag: 0.2, // den som försvarar sitt hem och sin mat väger striden så här mycket högre ...
   byteVag: 0, // ... och den som kommit för ett byte så här mycket
 });
 export const STRIDSPEL = {
+  barn: { namn: 'Försvarar sina barn', fall: () => SPELTAL.barn, vag: () => SPELTAL.barnVag },
   hem: { namn: 'Försvarar sitt hem', fall: () => SPELTAL.hem, vag: () => SPELTAL.hemVag },
   byte: { namn: 'Har kommit för ett byte', fall: () => SPELTAL.byte, vag: () => SPELTAL.byteVag },
 } satisfies Record<string, { namn: string; fall: () => number; vag: () => number }>;

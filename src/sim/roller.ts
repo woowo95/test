@@ -43,5 +43,12 @@ export function larmGaller(s: State, p: Person, hot: string): Larm | undefined {
 }
 // hotet har gått: larmet har bleknat och gäller inte nästa flock som kommer
 export function larmBleknar(s: State, folk: Person[], hot: string) { for (const p of folk) { const l = p.larm?.[hot]; if (l && !l.slut && !larmGaller(s, p, hot)) l.slut = 1; } }
+// rollen tas utan valet ur viljan (steg 16.3.184, Mod, hot och att ge upp): den som drog sig undan före första slaget och ropar på
+// vänner blir hjälpare, som vid ett larm. hot = larmet rollen gäller (hotets rad i LARMHOT, eller larmet striden själv ropade).
+// Svarar med handlingen för rollen
+export function taRoll(s: State, p: Person, hot: string, roll: LarmRoll): Act {
+  p.larmRoll = { hot, roll, v: s.larmV ?? 0, t: s.now };
+  return ROLLACT[roll];
+}
 // rollen p har i ett larm som pågår nu (för kortet), annars undefined
 export const larmRollNu = (s: State, p: Person) => p.larmRoll && s.now - p.larmRoll.t < LARMROLL.giltig * HOUR ? p.larmRoll : undefined;

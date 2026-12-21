@@ -29,7 +29,7 @@ import { DJUR, type Djurart } from './redskap';
 import { vattenNu } from './sjo';
 import { avst, clamp, rnd, chansPer } from './slump';
 import { SLAGSMAL, VAPEN, Avsikt, djurKampe, personKampe, efterKampen, harSlagits } from './strid';
-import { DjurMed, KartStrid, kartStridBorja, kartStrider } from './kartstrid';
+import { DjurMed, KartStrid, djurSpel, kartStridBorja, kartStrider } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { kvarById } from './kvarlevor';
 import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
@@ -689,7 +689,7 @@ export function vargStrid(s: State, f: Vargflock, folk: Person[], avsikt: Avsikt
 export const vargIStrid = (s: State, f: Vargflock) => kartStrider(s).find(g => g.efter?.typ === 'varg' && g.efter.flock === f.id);
 // såren i striden med vargar: bettet skrämmer, och käftarna är blodiga (steg 15.1.105)
 STRIDSLAG.varg = {
-  orsak: 'varg', text: 'i en strid med vargar', blodigt: true, dod: s => count(s, 'dodVarg'),
+  orsak: 'varg', text: 'i en strid med vargar', blodigt: true, dod: s => count(s, 'dodVarg'), kampe: djurSpel, // det som står på spel (steg 16.3.184)
   sar: (s, p, w) => {
     if (w.k !== 'bett') return;
     livet(s, p, 'bett', true); upplev(s, p, 'vargbett'); if (w.g >= 0.5) tecken(s, p, 'overlevde', p.name); // rädd för vargar efteråt (steg 3.9.8, 4.1.1.2)

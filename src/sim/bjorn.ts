@@ -34,7 +34,7 @@ import { handelse, larma, larmNu } from './rykten';
 import { chansPer, clamp, rnd } from './slump';
 import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
 import { SLAGSMAL, VAPEN, Avsikt, personKampe, efterKampen, harSlagits } from './strid';
-import { DjurMed, KartStrid, djurIKartStrid, kartStridBorja, kartStridMed } from './kartstrid';
+import { DjurMed, KartStrid, djurIKartStrid, djurSpel, kartStridBorja, kartStridMed } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { upplev } from './uppvaxt';
@@ -248,7 +248,7 @@ export function bjornStrid(s: State, id: number, folk: Person[], medUngar: boole
   kartStridBorja(s, avsikt, [med, []], jakt ? 'På björnjakt' : rovarna ? BJORN_MOT_ROVARNA : 'Anfölls av en björn', { typ: 'bjorn', egen: true, djur: id, avsikt, ...(medUngar ? { ungar: true } : {}) }, [{ art: 'bjorn', id, k, blod: halsaOf(s, id).blod }]);
   count(s, 'djurStrid');
 }
-STRIDSLAG.bjorn = { orsak: 'bjorn', text: 'i en strid med en björn', blodigt: true, dod: s => count(s, 'dodBjorn') };
+STRIDSLAG.bjorn = { orsak: 'bjorn', text: 'i en strid med en björn', blodigt: true, dod: s => count(s, 'dodBjorn'), kampe: djurSpel }; // det som står på spel (steg 16.3.184)
 // striden med björnen är slut (EFTER.bjorn, kartstrid.ts)
 function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   const id = Number(efter.djur), avsikt = efter.avsikt as Avsikt, medUngar = !!efter.ungar, st = g.st;
