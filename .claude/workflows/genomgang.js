@@ -166,7 +166,7 @@ const ratta = async d => {
 
 const testa = d => agent(`${GEMENSAMT}
 
-Alla steg i genomgångens del "${d.namn}" är byggda (${d.steg.join(', ')}). Testa dem som ett system enligt CLAUDE.md (Tester: Testa i grupper, Testerna i bakgrunden, Testerna väntar på MacBooken): i molnet skrivs testerna in i vantande-tester.md och committas, på MacBooken körs de på den senaste committen. Rätta det som är rött som CLAUDE.md säger, i systemen och aldrig genom att försvaga ett test, committa och pusha varje rättning, och kör det som var rött igen. Balansera inget. Publicera inte.`, { label: `testa ${d.id}`, phase: 'Testa', schema: TEST })
+Alla steg i genomgångens del "${d.namn}" är byggda (${d.steg.join(', ')}). Testa dem som ett system enligt CLAUDE.md (Tester: Testa i grupper, Testerna i bakgrunden, Testerna väntar på MacBooken): i molnet skrivs testerna in i vantande-tester.md och committas, på MacBooken körs de på den senaste committen. Rätta det som är rött som CLAUDE.md säger, i systemen och aldrig genom att försvaga ett test, committa och pusha varje rättning, och kör det som var rött igen. Balansera inget. Publicera inte här: i molnet skrivs i vantande-tester.md att en ny omgång av spelet publiceras när testerna är gröna, och på MacBooken publiceras den enligt CLAUDE.md (Bygga och publicera) när allt är grönt.`, { label: `testa ${d.id}`, phase: 'Testa', schema: TEST })
 
 const aterkoll = d => agent(`${GEMENSAMT}
 

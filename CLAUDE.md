@@ -41,7 +41,7 @@ Björn säger "kör genomgången". Chatten som programmerar kör då workflowet 
 Ett varv:
 - **Björns svar:** korten genomgången ställt på Frågor och val läses. Ett besvarat kort genomförs i dokumentet, stegen som väntat på det skrivs om, och kortet tas bort från sidan.
 - **Rätta:** för varje del med steg kör genomgången `bygg` på stegen som inte är avbockade. `bygg` tar in Björns svar, hoppar över det som väntar och lägger nya frågor som kort.
-- **Testa:** när alla en dels steg är byggda testas delen som ett system, som reglerna under Tester säger (i molnet skrivs testerna in i `vantande-tester.md`).
+- **Testa:** när alla en dels steg är byggda testas delen som ett system, som reglerna under Tester säger (i molnet skrivs testerna in i `vantande-tester.md`). När testerna är gröna publiceras allt som är byggt (Bygga och publicera).
 - **Återkoll:** bara fynden som var fel prövas igen på den nya koden, med en prövare som försöker visa att de inte är rättade. Det som inte är rättat blir nya steg.
 - **Leta:** nästa del. Två läsare tar var sin halva av delens avsnitt och prövar ungefär tolv påståenden var mot koden; en prövare försöker fälla fynden. Var tredje varv tas i stället ett nytt stickprov av en del som redan är klar.
 - **Sortera:** är dokumentet gammalt (dokumentet självt visar det) rättas texten. Är koden fel blir det ett steg sist i rättningssystemet (`rattsystem` i läget, nu 16.3). Är det oklart blir det ett kort på Frågor och val, och ett steg som behövs oavsett svaret väntar på kortet.
@@ -104,6 +104,7 @@ Björn förklarar inte var fakta finns. Gör därför så här innan du skriver 
 
 - `npm install`, sedan `npm run build`. Det ger `samhallssimulatorn.html`, och i `publicera/` källkoden som .txt och fillistan `filer.json`.
 - Publicera när ett system i Färdplanen är klart och dess tester är gröna, inte efter varje steg.
+- Rättningssystemet (`rattsystem` i `granskning/genomgang.json`, nu 16.3) blir aldrig klart, eftersom genomgången hela tiden lägger nya steg sist i det. Det publiceras därför i omgångar: varje gång en genomgångsdels steg är byggda och testerna är gröna publiceras allt som är byggt, också steg i andra delar. Steg som inte är byggda eller väntar på ett kort följer med nästa omgång. Den första omgången är v548 (16.1 och det som är byggt i 16.3), så fort de röda scenarierna i `vantande-tester.md` är gröna och kedjan gått igenom på MacBooken.
 - Publicera alltid till samma artefakt-URL så att Björns sparade by och länk finns kvar: `file_path` = `samhallssimulatorn.html`, `url` = spelets URL och `files` = innehållet i `publicera/filer.json`.
 - Commiten som publiceras säger versionen inom parentes, t.ex. "(v44)", så att `jamfor --mot v44` hittar den.
 - Uppdatera "Läget just nu" när något nytt är byggt.
