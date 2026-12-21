@@ -6417,3 +6417,54 @@ SCENARIER.forlossningkropp = {
     ];
   },
 };
+
+SCENARIER.redskapsvarde = {
+  lang: true,
+  text: 'Steg 16.3.314: ett redskap är värt den tid det sparar. Byn mäter glidande hur många timmar om dygnet den lägger på varje handling med redskap (s.arbTim, räknat i thinkWhileWorking), och ett redskaps vikt i projekten är de timmarna gånger den andel av tiden det sparar mot det bästa redskap byn redan har, gånger PROJEKT_TAL.tidVarde (redskapVikt i projekt.ts). En ny by utan ved fäller och hugger, och mätningen följer tiden den lägger på det. I en by med smedja, kol, järn och stenyxor åt alla som vill ha en väger järnyxan (vikten gånger bristen, som i hur akut byn behöver arbete) minst hälften av byns mest behövda projekt när byn fäller tio timmar om dygnet, och nära noll (under en tiondel) när ingen fäller. En by med vävstol, nål och tråd men utan kläder väver: lintyget ärver vikten av plaggen som saknas och görs av det (projektSaknar), så att vävningen är mer värd än i samma by där alla har en tunika och en skjorta av lin',
+  kor: () => {
+    const TRA = ['falla', 'hugga', 'klyva'] as const;
+    const bas = SIM.createState(1, START); klockan(bas, 6); setFood(bas, 400);
+    for (const q of vuxna(bas)) q.tek = { ...q.tek, smedja: 1, yxa: 1, kniv: 1 };
+    medBank(bas, 'smedja');
+    // mätningen: en by utan ved fäller och hugger, och timmarna i s.arbTim följer tiden den lägger på det (BEAT sekunder per slag,
+    // som bleknar med en del per dygn)
+    const m = SIM.cloneState(bas); let sedd = 0;
+    kor(m, 24, x => { if (SIM.amountOf(x, 'ved') > 10) SIM.setAmount(x, 'ved', 0); if (SIM.amountOf(x, 'virke') > 0) SIM.setAmount(x, 'virke', 0); if (SIM.foodOf(x) < 200) setFood(x, 400); sedd *= 1 - BEAT / 86400; for (const q of SIM.living(x)) if (!q.gast && q.task && (TRA as readonly string[]).includes(q.task.act)) sedd += BEAT / 3600; });
+    const matt = TRA.reduce((a, k) => a + (m.arbTim?.[k] ?? 0) + (m.arbTimNy?.[k] ?? 0), 0);
+    // vikten: stenyxor åt alla som vill ha en, järn och kol vid smedjan, och tio timmar om dygnet i fällningen, huggningen och klyvningen eller inga
+    const vikt = (tim: Record<string, number>) => {
+      const s = SIM.cloneState(bas);
+      for (let i = SIM.nTools(s, 'yxa'); i < Math.max(1, SIM.villAv(s, 'yxa')); i++) SIM.addTool(s, 'yxa', vuxna(s)[0]);
+      SIM.setStock(s, { jarn: 6, kol: 6, grenar: 6 });
+      s.arbTim = { ...tim };
+      const b = SIM.bristAlla(s);
+      return { v: SIM.redskapVikt(s, 'jarnyxa'), sten: SIM.redskapVikt(s, 'yxa'), brist: b.jarnyxa ?? 0, j: SIM.projektAkut(s, { jarnyxa: b.jarnyxa ?? 0 }), topp: SIM.projektAkut(s, b) };
+    };
+    const mycket = vikt({ falla: 4, hugga: 4, klyva: 2 }), inget = vikt({});
+    // vävningen: vävstol, slöjdbänk med nål, tråd och inget tyg i förrådet; den ena byn saknar kläder, den andra har sina
+    const vav = (utan: boolean) => {
+      const s = SIM.cloneState(bas);
+      medBank(s, 'vavstol'); medBank(s, 'flatarbank');
+      for (const q of vuxna(s)) q.tek = { ...q.tek, slanda: 1, vavstol: 1, flatarbank: 1, skinnklader: 1 };
+      const nal = SIM.addTool(s, 'nal', vuxna(s)[0]); nal.bar = undefined; nal.hos = undefined; SIM.nyttVid(s, nal);
+      // utan kläder: inga plagg alls; med: alla har också en tunika och en skjorta av lin
+      if (utan) s.ting = (s.ting ?? []).filter(t => !(SIM.PLAGG_LIST as string[]).includes(SIM.gruppOf(t.k)));
+      else for (const q of SIM.living(s)) for (const k of ['tunika_lintyg', 'skjorta_lintyg']) { const t = SIM.addTool(s, k, q); t.bar = q.id; t.x = t.y = undefined; }
+      SIM.setStock(s, { lintyg: 0, ylle: 0, trad: 40, ulltrad: 40 });
+      SIM.projektSaknarRakna(s);
+      const varde = SIM.projektVarde(s, 'vava'), arv = s.projektSaknar?.lintyg?.v ?? 0;
+      let n = 0;
+      kor(s, 12, x => { if (SIM.amountOf(x, 'trad') < 20) SIM.setAmount(x, 'trad', 40); if (SIM.amountOf(x, 'ulltrad') < 20) SIM.setAmount(x, 'ulltrad', 40); if (SIM.foodOf(x) < 200) setFood(x, 400); for (const q of SIM.living(x)) if (q.task?.act === 'vava' || q.task?.act === 'vava_ull') n++; });
+      return { n, varde, arv };
+    };
+    const vavUtan = vav(true), vavMed = vav(false);
+    return [
+      [`byn utan ved fäller och hugger, och mätningen följer tiden (${matt.toFixed(2)} timmar mätta mot ${sedd.toFixed(2)} sedda)`, sedd > 0.1 && Math.abs(matt - sedd) <= 0.2 * sedd],
+      [`järnyxan väger efter timmarna den sparar: ${mycket.v.toFixed(2)} när byn fäller tio timmar om dygnet, ${inget.v.toFixed(2)} när ingen fäller; stenyxan sparar inget när alla har en (${mycket.sten.toFixed(2)})`, mycket.v > 2 && inget.v < 0.05 && mycket.sten < 1e-9],
+      [`byn saknar en järnyxa (${mycket.brist}) och när den fäller mycket väger den minst hälften av det mest behövda projektet (${mycket.j.toFixed(2)} mot ${mycket.topp.toFixed(2)})`, mycket.brist > 0 && mycket.topp > 0 && mycket.j >= 0.5 * mycket.topp],
+      [`när ingen fäller väger den nära noll (${inget.j.toFixed(3)} mot ${inget.topp.toFixed(2)})`, inget.topp > 0 && inget.j < 0.1 * inget.topp],
+      [`lintyget ärver vikten av plaggen som saknas (${vavUtan.arv.toFixed(2)} mot ${vavMed.arv.toFixed(2)} där alla har sina kläder), och vävningen är mer värd (${vavUtan.varde.toFixed(3)} mot ${vavMed.varde.toFixed(3)})`, vavUtan.arv > SIM.PROJEKT_TAL.tillverka && vavUtan.varde > vavMed.varde],
+      [`byn som saknar kläder väver (${vavUtan.n} slag vid vävstolen på tolv timmar, ${vavMed.n} där alla har sina kläder)`, vavUtan.n > 0],
+    ];
+  },
+};

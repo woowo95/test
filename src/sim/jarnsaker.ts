@@ -64,6 +64,7 @@ import { Person, State, Task } from './typer';
 import { addTool, nTools, skrotKrok } from './agande';
 import { addTo, put } from './lager';
 import { SAKER } from './saker';
+import { actsOf } from './handlingar';
 import { knows } from './teknik';
 import { kunnaVikt } from './kunna';
 import { isKlar, kvVid, nyttVid, stationerOf, vidStation } from './stationer';
@@ -80,7 +81,7 @@ import { handelse, vittnen } from './rykten';
 import { clamp } from './slump';
 
 export const JARNSAK = balans('jarnsak', {
-  ersatt: 0.6, // ett järnredskap som ersätter ett av sten är värt så här mycket av det som saknas i gruppen (projektets vikt)
+  ersatt: 0.6, // en järnsak som inte används i något arbete (ACTS.redskap) är värd så här mycket av det som saknas i gruppen (projektets vikt); de andra väger den tid de sparar (redskapVikt i projekt.ts, steg 16.3.314)
   lieFart: 3, // lien slår ängen så här många gånger fortare än skäran (slåttern har ingen redskapsrad)
   omSkrot: 2, // så många järnskrot smids om till ett järn (steg 12.2.7) ...
   omMin: 3, // ... på så här många minuter
@@ -137,7 +138,7 @@ export function smidaKlar(s: State, p: Person, tk: Task) {
 }
 // ett projekt per järnsak (projekt.ts): vid städet i smedjan
 laggTillProjekt(Object.fromEntries(Object.entries(JARNSAKER).map(([k, d]) => [k, {
-  namn: SAKER[k]!.namn, vikt: JARNSAK.ersatt,
+  namn: SAKER[k]!.namn, vikt: JARNSAK.ersatt, sparar: actsOf(k).length ? [k] : undefined, // ett järnredskap i ett arbete väger den tid det sparar (redskapVikt, steg 16.3.314)
   brist: (s: State) => jarnBrist(s, k),
   kostnad: () => grundvarde(k),
   kan: (s: State, p: Person) => kanSmida(s, p, k),

@@ -433,6 +433,8 @@ const HANTVERK = new Set(ACT_LIST.filter(a => ACTS[a].slag === 'hantverk'));
 const omrAv = (act: Act): Act => HANTVERK.has(act) ? 'hantverk' : act;
 const TANK_OMR: Record<string, Tek[]> = {};
 export function thinkWhileWorking(s: State, p: Person, act0: Act, dtSec: number) {
+  // byns arbetstimmar i de handlingar som har redskap (steg 16.3.314): det ett redskap sparar räknas ur dem (redskapVikt i projekt.ts)
+  if (!p.gast && ACTS[act0].redskap) { const ny = s.arbTimNy ??= {}; ny[act0] = (ny[act0] ?? 0) + dtSec / HOUR_S; }
   const act = OMR.has(act0) ? act0 : omrAv(act0);
   if (ageOf(p, s.now) < ALDER.uppfinner) return;
   // raderna med ett tid-sätt vars handlingar har act0 eller act (steg 16.2.9); räknas ut en gång per handling
