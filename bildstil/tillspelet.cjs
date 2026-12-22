@@ -31,6 +31,11 @@ const text = `// GENERERAD av bildstil/tillspelet.cjs ur bildstilens godkända b
 // Ändra inte här: rita om i bildstilen och kör node bildstil/tillspelet.cjs. En bild per id, 16 punkter per ruta, i sakens
 // naturliga storlek (beslut, Björn efter v272): w och h är punkter, rader och pal som PIX och PAL i ikoner.ts. ensam: ligger
 // en och en på en ruta (ingen hög).
+//
+// Ur den långa kodkartan (steg 16.1.47):
+// Ändra inte i filen: rita om i bildstilen och kör \`node bildstil/tillspelet.cjs\`. ikoner.ts lägger in varje bild som
+// \`kb_<id>\` (\`kartbild(k)\`, \`kartbildEnsam(k)\`); \`sakVid\` i ui/foremal.ts, \`hogRam\` i ui/hogram.ts och \`bar\` i ui/manniskor.ts
+// ritar dem i skala 1.
 export interface Kartbild { sort: string; w: number; h: number; rader: string[]; pal: Record<string, string>; ensam?: true }
 export const KARTBILDER: Record<string, Kartbild> = ${JSON.stringify(ut)};
 // emojierna i spelets texter och den symbol de byts mot (steg 5.3.2.1, symboler.ts), och symbolernas namn

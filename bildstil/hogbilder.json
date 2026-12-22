@@ -1,0 +1,42 @@
+{
+"byggsten": {
+"rader": [
+".oooooooooooo.",
+"ollllKllllKllo",
+"ollKlllllllllo",
+"oKKllllKKllllo",
+"ollllKKlllllKo",
+"ollKllllllKllo",
+"oKKKKKKKKKKKKo",
+"oKKkKKKKkKKKKo",
+"oKKKKKkKKKKkKo",
+"okKKKKKKKkkKKo",
+".oooooooooooo."
+],
+"pal": {"o":"#24201d","l":"#61767a","K":"#3e5156","k":"#233035"}
+},
+"kalke": {
+"rader": [
+"......oo......",
+".....ohho.....",
+"...oohoohoo...",
+".oohoo..oohoo.",
+"obbho....ohbbo",
+"obboooooooobbo",
+"obbccccccccbbo",
+"obbddddddddbbo",
+"obbddddddddbbo",
+"obbccccccccbbo",
+"obbddddddddbbo",
+"obbddddddddbbo",
+"obbccccccccbbo",
+"obbddddddddbbo",
+"obbddddddddbbo",
+"obbccccccccbbo",
+"obbbbbbbbbbbbo",
+"obboooooooobbo",
+".oo........oo."
+],
+"pal": {"o":"#24201d","h":"#906f0f","b":"#5e3c24","c":"#7d5b40","d":"#987e62"}
+}
+}

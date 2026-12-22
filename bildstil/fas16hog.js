@@ -1,0 +1,33 @@
+// fas 16: högbilderna som var större än rutan (steg 16.1.167), byggstenen och kälken, omritade så att de ryms: rutan är 16
+// punkter bred och en hög får nå högst 3 punkter över den (hogRam i src/ui/hogram.ts). De nya bilderna ligger i
+// hogbilder.json tills Björn sagt ja; då flyttar hogtillspelet.cjs dem till bilder/<id>.json och kortet försvinner. Varje bild visas på gräset i sin ruta (de ljusa
+// hörnen), och kälken också med fören åt höger, som när den dras österut.
+// Läses efter bilder/ (BILDFILER), för bilden som den är i dag
+(() => {
+  const { gras } = window.F7, RUTA = 16;
+  // P.av: färgen precis som i spelet
+  const lagg = (B, { rader, pal }, x0, y0) => rader.forEach((rad, y) => [...rad].forEach((ch, x) => { if (ch !== '.' && pal[ch]) B.satt(x0 + x, y0 + y, B.P.av(pal[ch])); }));
+  const medsols = ({ rader, pal }) => ({ pal, rader: Array.from({ length: rader[0].length }, (_, y) => Array.from({ length: rader.length }, (_, x) => rader[rader.length - 1 - x][y]).join('')) });
+  // rutans hörn, och bilden där spelet lägger den i rutan: mitt i, med 3 punkter över rutan att nå upp i
+  const iRuta = (B, b, x0, y0) => {
+    const n = RUTA - 1; for (const [x, y] of [[0, 0], [n, 0], [0, n], [n, n]]) B.satt(x0 + x, y0 + y, B.P.i('ben', 3));
+    const w = b.rader[0].length, h = b.rader.length, ryms = w <= RUTA && h <= RUTA + 3; // en som inte ryms läggs mitt i rutan, som i spelet
+    lagg(B, b, x0 + ((RUTA - w) >> 1), y0 + ((RUTA - (ryms ? 3 : 0) - h) >> 1));
+  };
+  // scenen i spelets storlek: bilden i sin ruta, kälken också dragen åt höger, en kolonist och godkända saker bredvid
+  const FOT = 28, SAKER = ['huggen_sten', 'ved', 'yxa'];
+  const scen = (b, vriden) => ({ w: 86, h: 34, rita: B => {
+    gras(B); iRuta(B, b, 6, FOT - RUTA); let x = 30;
+    if (vriden) { const v = medsols(b); lagg(B, v, x, FOT - v.rader.length); x += v.rader[0].length + 4; }
+    const F = window.BYBO(1, 'fram', 'sta', 'hanga', null);
+    for (let yy = 0; yy < F.h; yy++) for (let xx = 0; xx < F.w; xx++) { const c = F.px[yy * F.w + xx]; if (c >= 0) B.satt(x + xx, FOT - F.h + yy, c); }
+    x += F.w + 3;
+    for (const id of vriden ? SAKER.slice(0, 1) : SAKER) { const o = BILDFILER[id]; if (x + o.rader[0].length > B.w - 1) break; lagg(B, o, x, FOT - o.rader.length); x += o.rader[0].length + 3; }
+  } });
+  const kort = (id, namn, vad, idag, text, vriden) => HOGBILDER[id] && VAL.push({ id: 'f16_hog_' + id, namn, typ: 'janej', slag: [], vad, idagText: idag,
+    idag: scen(BILDFILER[id], vriden), versioner: [{ text, ...scen(HOGBILDER[id], vriden) }] });
+  kort('byggsten', 'Byggstenen, så att den ryms i rutan', 'Steg 16.1.167: byggstenen är bredare än sin ruta (18 punkter mot rutans 16) och går in över grannrutorna. Den är omritad i 14 × 11 punkter: samma huggna block med ljus ovansida och mörkare framsida, men mindre och med färre mejselmärken. De ljusa hörnen visar rutan. Bredvid står en kolonist, den huggna stenen och ved.',
+    '18 × 14 punkter, går ut på båda sidorna.', '14 × 11 punkter, ryms i rutan.', false);
+  kort('kalke', 'Kälken, så att den ryms i rutan', 'Steg 16.1.167: kälken är för lång för sin ruta (22 punkter, och högst 19 ryms). Den är omritad i 14 × 19 punkter: lika bred, med samma medar, tvärslåar och dragrep, men med kortare flak och kortare rep. De ljusa hörnen visar rutan. Bredvid är samma kälke när den dras åt höger, en kolonist och den huggna stenen.',
+    '14 × 22 punkter, går ut nedanför rutan.', '14 × 19 punkter, ryms i rutan.', true);
+})();
