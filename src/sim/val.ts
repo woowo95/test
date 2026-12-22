@@ -1266,7 +1266,7 @@ function valjTask(s: State, p: Person) {
           const slag = w.chans && !(pass && w.pass === pass) ? k.slag ??= rnd(s, 'val', p) : -1;
           if (!(slag < k.sc)) continue;
           if (k.v) aterVal(v, k.v); else if (!prova(w)) continue;
-          const f = k.v || w.niva <= 2 ? 1 : omvagVikt(c); // omvägen till facklan (steg 16.3.206); i Fara och Nöd går man utan
+          const f = k.v ? 1 : omvagVikt(c); // omvägen till facklan (steg 16.3.206)
           if (f < 1) { // raden vägs om bland dem som är kvar
             k.x *= f; k.sc *= f; k.v = { ...v };
             if (!(slag < k.sc) || ko.length && ko[0]!.x > k.x) { aterVal(v, v0); const i = ko.findIndex(q => q.x <= k.x); ko.splice(i < 0 ? ko.length : i, 0, k); continue; }
@@ -1279,7 +1279,7 @@ function valjTask(s: State, p: Person) {
       const v0 = { ...v };
       if (!prova(r)) continue;
       // en rad utan poäng tas alltid, och med omvägen till facklan med chansen omvagVikt; fritiden har vägt sina rader själv
-      const f = r.niva <= 2 || r.vager ? 1 : omvagVikt(c);
+      const f = r.vager ? 1 : omvagVikt(c);
       if (f < 1 && rnd(s, 'val', p) >= f) { aterVal(v, v0); continue; }
       rad = r; return true;
     }
@@ -1326,7 +1326,7 @@ function valjTask(s: State, p: Person) {
   if (v.fordon === undefined && v.act === 'odla' && v.tool === 'bereda') { const r = beredRedskap(s, p); if (r?.djur !== undefined) { v.fordon = r.ting; v.dragdjur = r.djur; } } // plogen och djuret, när de går fortast (steg 13.7.2)
   if (v.fordon !== undefined) taFordon(s, p, p.task, v.fordon, v.dragdjur); // kälken följer med i bördan
   seleVal(s, p); // barnet i bärselen följer med till arbetet (steg 13.2.3, barsele.ts)
-  facklaVal(s, p, !rad || rad.niva > 2); // den som går ut i mörkret går först och tänder en fackla vid elden, inte i Fara och Nöd, och den som inte behöver sin släcker den (ljus.ts)
+  facklaVal(s, p); // den som går ut i mörkret går först och tänder en fackla vid elden, och den som inte behöver sin släcker den (ljus.ts)
 }
 
 // ett utbrott som väntar (steg 3.2.2, humor.ts), när grundbehoven är klara: den som är hungrig, törstig, fryser eller är

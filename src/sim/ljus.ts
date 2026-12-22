@@ -18,6 +18,7 @@ import { roomAt } from './byggnad';
 import { ACTS, vaken } from './handlingar';
 import { lightLevel } from './tid';
 import { DAY, HOUR, Person, SEC, State, TalgLjus, Task, Uppsatt, W } from './typer';
+import { ledigRuta } from './lager';
 import { isKlar, ledig, sittAt, stationById, stationDef, stationRutor, stationerOf } from './stationer';
 import { omrade } from './omrade';
 import { tileOf } from './mark';
@@ -159,7 +160,7 @@ function behoverLjus(s: State, p: Person) {
 const morktDit = (s: State, at: { x: number; y: number }) => lightLevel(s.now) <= 0 && !roomAt(s, Math.floor(at.x), Math.floor(at.y)) && ljusAt(s, at.x, at.y) <= 0;
 const saknarLjus = (s: State, q: Person) => behoverLjus(s, q) && (!!facklaHos(s, q) || morktDit(s, { x: q.task!.tx, y: q.task!.ty }));
 // kan p lysa upp mörkret där hen går: hen bär en tänd fackla, eller det finns en ledig fackla och en eld att tända den vid (steg 16.1.3)
-export const kanLysa = (s: State, p: Person) => !!facklaHos(s, p) || (nagonEld(s) && !!friFackla(s));
+export const kanLysa = (s: State, p: Person) => !!facklaHos(s, p) || (nagonEld(s) && !!friFackla(s, p));
 // vägen till en tänd fackla (steg 16.3.206): den lediga facklan som ligger närmast (eller den p redan bär otänd) och elden som
 // brinner närmast den, och hur många sekunder längre det är dit p ska den vägen än raka vägen
 type Plats = { x: number; y: number };
@@ -174,34 +175,35 @@ const bars = (t: Ting, p: Person) => t.bokad === p.id && t.x === undefined; // p
 const tandEldNara = (s: State, at: Plats) => narmast(eldarOf(s).filter(f => f.lit), at, f => mitt(eldXY(s, f)));
 function facklaVag(s: State, p: Person, till: Plats) {
   if (!nagonEld(s)) return undefined;
-  const plats = (t: Ting): Plats => bars(t, p) ? p : mitt({ x: t.x!, y: t.y! });
-  const t = narmast(tingOf(s).filter(q => arFackla(q) && (bars(q, p) || arFri(q) && q.x !== undefined && q.y !== undefined)), p, plats);
+  // en ledig fackla som ingen ruta har än (nyss släckt, släppt eller gjord) hämtas på den ruta den läggs på (ledigRuta i lager.ts)
+  const plats = (t: Ting): Plats => bars(t, p) ? p : mitt(ledigRuta(s, t));
+  const t = narmast(tingOf(s).filter(q => arFri(s, q, p)), p, plats);
   if (!t) return undefined;
   const at = plats(t), e = mitt(eldXY(s, tandEldNara(s, at)!));
   return { t, at, sek: Math.max(0, avst(p, at) + avst(at, e) + avst(e, till) - avst(p, till)) / kroppFart(p, s.now) };
 }
 // sekunderna omvägen tar för den som ska till platsen till och behöver en fackla dit; 0 när hen inte behöver eller kan få någon
 export const facklaOmvag = (s: State, p: Person, till: Plats) => facklaHos(s, p) || !morktDit(s, till) ? 0 : facklaVag(s, p, till)?.sek ?? 0;
-// när p valt vad hen ska göra (chooseTask i val.ts): facklan släcks, eller p går och tänder en. hinner = false: den som är i fara
-// eller nöd går i mörkret hellre än omvägen
-export function facklaVal(s: State, p: Person, hinner = true) {
+// när p valt vad hen ska göra (chooseTask i val.ts): facklan släcks, eller p går och tänder en
+export function facklaVal(s: State, p: Person) {
   if (p.task && !ACTS[p.task.act]?.vila) {
     for (const u of s.uppsatta ?? []) if (behoverUppsatt(s, u, p)) tand(s, u); // de uppsatta där det är mörkt dit hen går
     for (const l of s.ljus ?? []) if (iRummet(s, l, p.task)) tand(s, l); // och ljuset i rummet dit hen går
   }
   const t = facklaHos(s, p), tk = p.task, behov = saknarLjus(s, p);
   if (t) { if (!behov) slack(s, t); return; }
-  const v = tk && behov && hinner ? facklaVag(s, p, { x: tk.tx, y: tk.ty }) : undefined;
+  const v = tk && behov ? facklaVag(s, p, { x: tk.tx, y: tk.ty }) : undefined;
   for (const o of tingOf(s)) if (arFackla(o) && o.bokad === p.id && o !== v?.t) o.bokad = undefined; // den hen var på väg efter förut
   if (tk) tk.fackla = undefined;
-  if (!v) { if (behov && hinner && nagonEld(s)) facklaSaknas(s); return; }
+  if (!v) { if (behov && nagonEld(s)) facklaSaknas(s); return; }
+  if (!bars(v.t, p)) Object.assign(v.t, ledigRuta(s, v.t)); // den ligger där hen hämtar den
   v.t.bokad = p.id; tk!.fackla = { ting: v.t.id, x: v.at.x, y: v.at.y };
   tk!.until += v.sek * SEC; // omvägen är en del av uppgiftens tid
 }
 // framme vid facklan eller elden (arrive och turSteg i steg.ts, steg 16.3.206). Vid facklan tas den med till den närmaste elden som
 // brinner, och där tänds den. Behövs den inte längre, är den borta eller brinner ingen eld går hen vidare utan
 export function facklaFramme(s: State, p: Person, tk: Task) {
-  const t = tingOf(s).find(o => o.id === tk.fackla!.ting && o.bokad === p.id), e = t && saknarLjus(s, p) ? tandEldNara(s, p) : undefined;
+  const t = tingOf(s).find(o => o.id === tk.fackla!.ting && o.bokad === p.id && arFri(s, o, p)), e = t && saknarLjus(s, p) ? tandEldNara(s, p) : undefined;
   if (!t || !e) { facklaSlut(s, p, tk); return; }
   if (!bars(t, p)) t.x = t.y = undefined;
   else if (avst(mitt(eldXY(s, e)), p) < FACKLA.tandR) {
@@ -315,9 +317,12 @@ export function morkaPlatser(s: State) {
   return ut;
 }
 const byMorkt = (s: State) => morkaPlatser(s)[0];
-// en fackla som ingen bär eller är på väg efter och som inte är påbörjad
-const arFri = (t: Ting) => t.tand === undefined && t.hos === undefined && t.bokad === undefined && !t.halv;
-export const friFackla = (s: State) => tingOf(s).find(t => arFackla(t) && arFri(t));
+// en ledig fackla: ingen bär den, har den i bördan eller är på väg efter den, och den är inte påbörjad. För p är också den hen själv
+// är på väg efter eller bär otänd ledig. En bokning gäller bara så länge den som bokade går vägen (Task.fackla): har hen avbrutit den är
+// facklan ledig genast. kanLysa, facklaVag (facklaOmvag och facklaVal) och projektet uppsatt frågar alla här
+const arFri = (s: State, t: Ting, p?: Person) => arFackla(t) && t.tand === undefined && t.hos === undefined && t.lass === undefined && !t.halv
+  && (t.bokad === undefined || t.bokad === p?.id || byId(s, t.bokad)?.task?.fackla?.ting !== t.id);
+export const friFackla = (s: State, p?: Person) => tingOf(s).find(t => arFri(s, t, p));
 // när arbetet är klart (KLAR.uppsatt i steg.ts): facklan sätts upp på rutan, på väggen om en vägg finns intill
 export function finishUppsatt(s: State, p: Person, tk: { tx: number; ty: number }) {
   const t = friFackla(s), x = Math.floor(tk.tx), y = Math.floor(tk.ty);

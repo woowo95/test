@@ -655,6 +655,12 @@ const utanRuta = (t: Ting) => t.tand === undefined && t.bokad === undefined && t
 function platsFor(s: State, k: string, occ: Occ, at?: { x: number; y: number }, ag?: Del, n = 0) {
   return at && isStored(s, at.x, at.y) && usable(s, at.x, at.y) && roomIn(s, occ, at.x, at.y, k) ? at : zoneSpot(s, k, -Infinity, occ, ag, n) ?? besideSpot(s, k, occ);
 }
+// rutan där tinget t ligger, eller, när det inte har någon ruta än, den i förrådet där det läggs (placeTools)
+export function ledigRuta(s: State, t: Ting) {
+  if (t.x !== undefined && t.y !== undefined) return { x: t.x, y: t.y };
+  const q = platsFor(s, t.k, occupancy(s));
+  return { x: q.x, y: q.y };
+}
 function placeOn(s: State, ts: Ting[]) {
   for (const t of ts) {
     if (!utanRuta(t) || tillbakaVid(s, t)) continue; // stationens kniv läggs tillbaka vid stationen
