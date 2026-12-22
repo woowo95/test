@@ -6738,3 +6738,54 @@ SCENARIER.egenvarme = {
     ];
   },
 };
+
+// steg 16.3.208: krukan slits mest i elden (iElden, eldTid och stepKrukor i kruka.ts). Namnet krukeld hör till steg 16.3.99
+SCENARIER.krukslit = {
+  text: 'Steg 16.3.208: lerkrukan slits mest i elden. Av två lika krukor står den ena på en eld som brinner med en gryta i 10 timmar och den andra i förrådet lika länge, och den på elden slits KRUKA.eldSlits gånger så mycket, också när grytorna är korta. En kruka med buljong eller snö vid elden slits likadant. Där elden är släckt, det syras eller järngrytan kokar slits kärlet som i förrådet. En kruka som slits ut i elden är borta och räknas som förbrukad',
+  kor: () => {
+    const { KRUKA } = SIM, GRYTA = SIM.KATEGORIER.gryta.passiv * SIM.MIN;
+    // två lika kärl av sorten k på samma sorts plats i förrådet: det ena ställs i läget satt, det andra står tomt. Byns system räknar
+    // (TAKTER) i tim timmar. Ger det kärlen slitits
+    const par = (k: string, satt: (s: SIM.State, t: SIM.Ting) => void, lit: boolean, tim = 10, skick = 1) => {
+      const s = SIM.createState(1, START), p = vuxna(s)[0];
+      s.fire.lit = lit; s.fire.fuel = lit ? 1000 : 0; setMat(s, {});
+      const [a, b] = [0, 1].map(() => Object.assign(SIM.addTool(s, k, p), { q: SIM.NORMAL, c: skick, hos: undefined, x: undefined, y: undefined }) as SIM.Ting);
+      SIM.placeTools(s);
+      const lika = SIM.slitageNu(s, a, a).per === SIM.slitageNu(s, b, b).per;
+      for (let m = 0; m < tim * 60; m++) {
+        satt(s, a);
+        SIM.wearStore(s, 60); SIM.stepKok(s, 60);
+        if (m % 60 === 59) SIM.stepKrukor(s, 3600);
+        s.now += SIM.MIN;
+      }
+      SIM.wearStore(s, 60); // det utslitna tas bort i nästa slag av förrådets slitage
+      return { s, a, b, lika, elden: skick - a.c, lager: skick - b.c, ggr: (skick - a.c) / (skick - b.c), sl: SIM.slitageNu(s, a, a), sb: SIM.slitageNu(s, b, b) };
+    };
+    // en gryta (r) som kokar, och en ny så fort den är klar
+    const gryta = (extra: object = {}, kvar = GRYTA) => (_s: SIM.State, t: SIM.Ting) => { t.kok ??= { r: SIM.RATT_SAKER[0], n: 0, kvar, ag: {}, ...extra }; };
+    const M = 'lerkruka_mellan';
+    const lang = par(M, gryta({}, 11 * HOUR), true), korta = par(M, gryta(), true), slackt = par(M, gryta(), false);
+    // en gryta på 10 minuter i timmen, som är klar långt innan krukorna räknas
+    const glest = par(M, (s, t) => { if (Math.round(s.now / SIM.MIN) % 60 === 5) gryta()(s, t); }, true);
+    const buljong = par(M, gryta({ r: 'buljong', vatska: 1 }, 11 * HOUR), true);
+    const sno = par(M, (s, t) => { t.inne = { v: 'sno', n: 1, t: s.now }; }, true), snoSlackt = par(M, (s, t) => { t.inne = { v: 'sno', n: 1, t: s.now }; }, false);
+    const syras = par('lerkruka_stor', gryta({ r: 'surkal', syr: 1 }, 11 * HOUR), true), jarn = par('jarngryta', gryta({}, 11 * HOUR), true);
+    const slut = par(M, gryta({}, 11 * HOUR), true, 10, lang.elden / 2), finns = (r: typeof slut, t: SIM.Ting) => SIM.tingOf(r.s).includes(t);
+    const ggr = (x: number) => `${x.toFixed(1)} gånger`, pct = (x: number) => `${(x * 100).toFixed(1)} %`, nara = (x: number, y: number) => Math.abs(x - y) < 0.05 * y;
+    // samma sak i den levande byn: en kruka på elden mot en i förrådet, i det vanliga steget
+    const y = SIM.createState(1, START), yp = vuxna(y)[0], [ya, yb] = [0, 1].map(() => Object.assign(SIM.addTool(y, 'lerkruka_stor', yp), { q: SIM.NORMAL, hos: undefined }) as SIM.Ting);
+    SIM.placeTools(y); ya.kok = { r: SIM.RATT_SAKER[0], n: 0, kvar: 30 * HOUR, ag: {} };
+    kor(y, 10, s2 => { s2.fire.lit = true; s2.fire.fuel = Math.max(s2.fire.fuel, 20); });
+    return [
+      [`efter 10 timmar på elden har krukan slitits ${pct(lang.elden)}, den lika krukan i förrådet ${pct(lang.lager)}: ${ggr(lang.ggr)} så mycket (KRUKA.eldSlits ${KRUKA.eldSlits})`, lang.lika && lang.elden > lang.lager && nara(lang.ggr, KRUKA.eldSlits)],
+      [`i den levande byn likadant (${pct(1 - ya.c)} mot ${pct(1 - yb.c)})`, 1 - ya.c > (1 - yb.c) * 2],
+      [`korta grytor efter varandra sliter lika mycket som en lång (${ggr(korta.ggr)})`, nara(korta.ggr, KRUKA.eldSlits)],
+      [`tio minuter i timmen på elden sliter för tio minuter (${ggr(glest.ggr)})`, Math.abs(glest.ggr - (1 + (KRUKA.eldSlits - 1) / 6)) < 0.2],
+      [`buljongen (${ggr(buljong.ggr)}) och snön (${ggr(sno.ggr)}) vid elden sliter krukan som grytan`, nara(buljong.ggr, KRUKA.eldSlits) && nara(sno.ggr, KRUKA.eldSlits)],
+      [`när elden är släckt slits krukan som i förrådet (grytan ${ggr(slackt.ggr)}, snön ${ggr(snoSlackt.ggr)})`, nara(slackt.ggr, 1) && nara(snoSlackt.ggr, 1)],
+      [`krukan där det syras utan eld (${ggr(syras.ggr)}) och järngrytan på elden (${ggr(jarn.ggr)}) slits som i förrådet`, nara(syras.ggr, 1) && nara(jarn.ggr, 1)],
+      [`inforutan säger att krukan slits av elden (${lang.sl.orsak}, i förrådet ${lang.sb.orsak}), i samma takt`, lang.sl.orsak === 'elden' && lang.sb.orsak !== 'elden' && nara(lang.sl.per / lang.sb.per, KRUKA.eldSlits)],
+      [`en sliten kruka går sönder på elden och är borta (${finns(slut, slut.a) ? 'finns kvar' : 'borta'}), den i förrådet finns kvar (${finns(slut, slut.b)}), och den räknas som förbrukad (${slut.s.forbruk?.['@lerkruka'] ?? 0})`, !finns(slut, slut.a) && finns(slut, slut.b) && (slut.s.forbruk?.['@lerkruka'] ?? 0) >= 1],
+    ] as [string, boolean][];
+  },
+};

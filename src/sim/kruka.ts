@@ -1,6 +1,6 @@
 import { han, hans } from './ord';
 import { TIMMINNEN } from './timminne';
-import { eldXY, eldarOf, narmasteEld } from './eld';
+import { eldById, eldXY, eldarOf, narmasteEld } from './eld';
 import { ELDARBETEN } from './eldarbeten';
 // Lerkrukan (steg 9.4.11, Arbetsstationer och möbler: Leran och lerkrukan, Tre storlekar): ett ting med kvalitet, skick och
 // ägare, inte en möbel, i tre storlekar som är rader i registret KRUKOR. Den byggs upp för hand av lera med sand i (1, 2 eller 4
@@ -8,6 +8,7 @@ import { ELDARBETEN } from './eldarbeten';
 // bränningen är väntan och inget arbete. När den är torr bärs den till elden (krukaBranna, steg 16.3.294) och bränns där medan
 // elden brinner (KRUKA.brannTim); en torr kruka långt från elden bränns inte. Om krukan spricker avgör kvaliteten, och oftare om
 // elden slocknade under bränningen (KRUKA.slocknad); en sprucken kruka är borta.
+// Den slits mest i elden (iElden, steg 16.3.208).
 // Medan den torkar och bränns (t.ler: 0–1 torkar, 1–2 bränns) är den inte färdig och går inte att använda
 import { balans } from './balans';
 import { tingOf, Ting, ingenHar } from './agande';
@@ -36,6 +37,7 @@ export const KRUKA = balans('kruka', {
   spricka: [0.6, 0.3, 0.1, 0.05, 0.02, 0], // chansen att den spricker i bränningen, per kvalitet (usel till ★) ...
   slocknad: 3, // ... gånger så här mycket om elden slocknade medan den brändes (steg 16.3.294)
   brannTim: 3, // bränningen tar så här många timmar medan elden brinner (en öppen bränning, steg 16.3.294)
+  eldSlits: 10, // en kruka i en eld som brinner slits så här många gånger så mycket som det vanliga slitaget där den är (steg 16.3.208)
   nara: 1.5, // krukan bränns när den står inom så här många rutor från en eld som brinner
 });
 // krukan är formad: den är rå och ska torka
@@ -50,6 +52,7 @@ const vidBrinnande = (s: State, t: Ting) => paRuta(t) && !!eldVid(s, t.x!, t.y!)
 // brinner (KRUKA.brannTim); slocknar elden under den, eller krukan står utan eld, står den still och spricker sedan oftare
 // dt: sekunderna sedan sist (steg 12.1.107)
 export function stepKrukor(s: State, dt = 3600) {
+  for (const t of tingOf(s)) if (t.eldT) { t.c -= Math.min(t.c, tingSlit(s, t, t.eldT / 3600 * (KRUKA.eldSlits - 1))); t.eldT = undefined; } // slitaget i elden sedan sist, utöver det vanliga (steg 16.3.208); den utslitna är borta i wearStore, som andra saker
   const torka = Math.max(0.1, 1 + KRUKA.varm * (temperature(s) - 10)) * (vaderNu(s).nb > 0 ? KRUKA.regn : 1) / KRUKA.torkTim * dt / 3600;
   for (const t of [...tingOf(s)]) {
     if (t.ler === undefined) continue;
@@ -72,6 +75,18 @@ export function stepKrukor(s: State, dt = 3600) {
     if (forstaGang(s, 'krukaBrandForsta')) log(s, 'Den första lerkrukan brändes i elden och är färdig.', 'world');
   }
 }
+// ---------- krukan slits mest i elden (steg 16.3.208, En kruka till allt) ----------
+// lerkrukan t står i en eld som brinner: med en rätt eller något annat som kokar i den eld kokningen valde (Ting.kok.eld), eller med
+// en vätska som står vid elden (vatskaVidEld, som vatskor.ts sätter ur fältet vidEld i VATSKOR: snön som smälter)
+export const vatskaVidEld = { f: (_s: State, _t: Ting): boolean => false };
+export function iElden(s: State, t: Ting) {
+  if (!krukaAv(t.k)) return false;
+  if (t.kok) return !t.kok.klar && !t.kok.syr && !!eldById(s, t.kok.eld)?.lit;
+  return vatskaVidEld.f(s, t);
+}
+// tiden i elden mäts när kokningen räknas (stepKok, varje minut), eftersom en gryta kokar kortare tid än det går mellan gångerna
+// krukorna räknas; stepKrukor tar slitaget för den tiden
+export function eldTid(s: State, dt: number) { for (const t of tingOf(s)) if (iElden(s, t)) t.eldT = (t.eldT ?? 0) + dt; }
 // ---------- krukan bärs till elden (steg 16.3.294) ----------
 // Den torra krukan (och det andra som formats av lera, oljelampan) bärs av sin ägare, eller av vem som helst när den är byns,
 // till den närmaste elden (ELDARBETEN: elden tänds eller får ved först, så att den brinner bränningen ut) och ställs på en fri
@@ -266,6 +281,6 @@ export function ortSattaKlar(s: State, p: Person, ref?: number) {
 }
 import { GRODOR, GrodaDef, GrodaSlag, ODLING } from './odling';
 import { blocked, roomAt } from './byggnad';
-import { eldRutor, amountOf, put } from './lager';
+import { eldRutor, amountOf, put, tingSlit } from './lager';
 import { getable, takeMaterial } from './behov';
 import { knows } from './teknik';

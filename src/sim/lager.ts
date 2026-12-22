@@ -30,7 +30,7 @@ import { FLOD } from './flod';
 import { actForbrukat, forbrukat, overTaket } from './forradsmal';
 import { strakI } from './strak';
 import { slappPlanta } from './skogsvard';
-import { slappKruka } from './kruka';
+import { KRUKA, iElden, slappKruka } from './kruka';
 import { SAK_ART, farorNu, heligRuta, heligtFor, matAvstar } from './kultlatt';
 
 // ---------- balanstal (regel 8) ----------
@@ -1235,7 +1235,7 @@ export const wearMult = (s: State, x: number, y: number) => {
 // vad som sliter på en sak just nu och hur mycket av skicket det tar per timme (inforutan, steg 2.3.5). Samma tal som
 // wearStore och wearUsed (redskap.ts) räknar med. I handen slits redskapet dessutom per gång (steg 2.3.12): gang = så mycket av
 // skicket varje träd, kanin, fiskeförsök eller djur tar, och enhet vad det är (ACTS.slits)
-export type Slitage = { orsak: 'ruttnar' | 'vadret' | 'lagret' | 'tak' | 'kista' | 'pasig' | 'anvands' | 'handen' | 'bars' | 'inget'; per: number; gang?: number; enhet?: string; smuts?: true }; // smuts: ligger i blod eller toa-smuts (steg 3.6.10)
+export type Slitage = { orsak: 'ruttnar' | 'vadret' | 'lagret' | 'tak' | 'kista' | 'pasig' | 'anvands' | 'handen' | 'bars' | 'elden' | 'inget'; per: number; gang?: number; enhet?: string; smuts?: true }; // smuts: ligger i blod eller toa-smuts (steg 3.6.10)
 export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?: Ting): Slitage {
   const temp = temperature(s), kl = t?.bar !== undefined ? SAKER[a.k]?.klad : undefined;
   const hq = kvHaller(t) / (t ? tjarFaktor(s, t.tj) : 1); // ett bättre ting håller längre (kvalitet.ts), och det tjärade (steg 13.5.1); en stack har ingen kvalitet
@@ -1251,6 +1251,7 @@ export function slitageNu(s: State, a: { k: string; x?: number; y?: number }, t?
   const per = wearAt(a.k, a.x !== undefined ? wearMult(s, a.x, a.y!) : 1, true, temp) / hq * smuts;
   if (per <= 0) return { orsak: 'inget', per: 0 };
   if (SAKER[a.k]?.haller !== undefined) return { orsak: 'ruttnar', per, ...(smuts > 1 ? { smuts: true } : {}) };
+  if (t && iElden(s, t)) return { orsak: 'elden', per: per * KRUKA.eldSlits }; // lerkrukan i elden (steg 16.3.208)
   return { orsak: a.x === undefined ? 'lagret' : forvarAt(s, a.x, a.y!)?.tak ? 'kista' : roofed(s, a.x, a.y!) ? 'tak' : zoneAt(s, a.x, a.y!) >= 0 ? 'lagret' : 'vadret', per };
 }
 // hur mycket av maten i förrådet som hinner ätas innan den ruttnar (steg 3.10.9), när byn äter perTim portioner i timmen och
@@ -1283,6 +1284,11 @@ export function timKvar(s: State, pass: (a: Stack) => boolean) {
   }
   return min;
 }
+// det vanliga slitaget på ett ting som ingen har på sig under h timmar, efter var det är: skicket det tar
+export function tingSlit(s: State, t: Ting, h: number, temp = temperature(s)) {
+  const nere = t.hos === undefined && t.lass === undefined && t.krok === undefined; // på marken, vid en station eller i förrådet (utan plats än)
+  return wearAt(t.k, nere && t.x !== undefined ? wearMult(s, t.x, t.y!) : 1, nere, temp) * h / kvHaller(t) * tjarFaktor(s, t.tj); // det tjärade slits hälften så mycket (steg 13.5.1)
+}
 export function wearStore(s: State, dtSec: number) {
   const h = dtSec / HOUR_S, temp = temperature(s), bort: Record<string, number> = {};
   for (const a of stacksOf(s)) {
@@ -1307,8 +1313,7 @@ export function wearStore(s: State, dtSec: number) {
   for (const t of tingOf(s)) {
     const kl = t.bar !== undefined ? SAKER[t.k]?.klad : undefined;
     if (kl) { t.c -= Math.min(t.c, h / (kl.dygn * 24) / kvHaller(t)); if (t.c <= 1e-6) count(s, 'kladerSlitna'); continue; }
-    const nere = t.hos === undefined && t.lass === undefined && t.krok === undefined; // på marken, vid en station eller i förrådet (utan plats än)
-    t.c -= Math.min(t.c, wearAt(t.k, nere && t.x !== undefined ? wearMult(s, t.x, t.y!) : 1, nere, temp) * h / kvHaller(t) * tjarFaktor(s, t.tj)); // det tjärade slits hälften så mycket (steg 13.5.1)
+    t.c -= Math.min(t.c, tingSlit(s, t, h, temp));
   }
   for (const t of tingOf(s)) if (t.c <= 1e-6 && !t.halv) redskapSlitet(s, t.k); // det utslitna räknas som förbrukat (steg 10.11.9)
   s.ting = tingOf(s).filter(t => t.c > 1e-6);

@@ -5,7 +5,7 @@
 // när det används blir den tomma behållaren kvar där den stod. Bilden: behållaren med en yta i vätskans färg (ui/foremal.ts)
 import { tingOf, Ting, ingenHar } from './agande';
 import { BYN } from './egendom';
-import { krukaAv } from './kruka';
+import { krukaAv, vatskaVidEld } from './kruka';
 import { DAY, HOUR, MIN, Person, State } from './typer';
 import { balans } from './balans';
 import { ALDER, KROPP, ageOf, count, forstaGang, log } from './folk';
@@ -74,7 +74,7 @@ export const DRYCK = balans('dryck', {
 // kvall = hur gärna den tas på kvällen, alkohol = hur mycket rus en del ger (rus.ts), mat = näringen en del fyller, tanke = tanken
 // av att dricka den och hur länge (timmar), stat = det som räknas, forsta = raden i loggen första gången ({namn} dricker)
 export interface DryckDef { slacker: number; ren?: true; varm?: number; torst?: number; kvall?: number; alkohol?: number; syn?: number; synAv?: string; /* raden i RUSMEDEL vars syner drycken ger (steg 16.1.86) */ mat?: { protein?: number; fett?: number }; tanke?: [string, number, number]; stat: string; forsta?: string }
-export interface VatskaDef { namn: string; farg: number; i: string[]; haller?: number; dryck?: DryckDef; sar?: 'kokt' | 'vatten' | 'sprit' } // sar = balanstalet i HALSA för hur länge ett sår tvättat med den håller sig rent // haller = så många dygn den håller i krukan; sedan hälls den ut (saften blir sur)
+export interface VatskaDef { namn: string; farg: number; i: string[]; haller?: number; vidEld?: true; /* krukan med den står vid elden, och slits där (iElden i kruka.ts, steg 16.3.208) */ dryck?: DryckDef; sar?: 'kokt' | 'vatten' | 'sprit' } // sar = balanstalet i HALSA för hur länge ett sår tvättat med den håller sig rent // haller = så många dygn den håller i krukan; sedan hälls den ut (saften blir sur)
 export const VATSKOR = {
   vatten: { namn: 'Vatten', farg: 0x3b6ea5, i: ['vattensack', 'lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor', 'tunna'], dryck: { slacker: 1, torst: DRYCK.vattenVarde, stat: 'krukvattenDrucket' }, sar: 'vatten' }, // som dryck bara i en lerkruka (dryckKarl)
   tjara: { namn: 'Tjära', farg: 0x24201d, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] },
@@ -97,7 +97,7 @@ export const VATSKOR = {
   bolmortsol: { namn: 'Bolmörtsöl', farg: 0x6f6a20, i: ['lerkruka_stor', 'tunna'], haller: 6, dryck: { slacker: DRYCK.olSlacker, torst: DRYCK.olVarde, kvall: DRYCK.olKvall, alkohol: 0.25, syn: 0.25, synAv: 'bolmort', stat: 'drack_bolmortsol' } }, // ölet med bolmört (steg 15.6.2): ger syner utöver ruset
   brannolja: { namn: 'Brännolja', farg: 0xd8b25f, i: ['oljelampa', 'lerkruka_liten'] }, // kokas i örtköket (steg 12.4.2, ljus.ts): står i oljelampan eller i en liten kruka
   latrin: { namn: 'Latrin', farg: 0x5a4a2a, i: ['lerkruka_stor'] }, // fångens kruka i fängelset (steg 16.1.155): töms i latrinen eller komposten
-  sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'] }, // snön som smälts i en kruka vid elden (steg 10.2.50, torst.ts): blir vatten // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
+  sno: { namn: 'Snö', farg: 0xdad0bb, i: ['lerkruka_liten', 'lerkruka_mellan', 'lerkruka_stor'], vidEld: true }, // snön som smälts i en kruka vid elden (steg 10.2.50, torst.ts): blir vatten // örtteet av rölleka (steg 9.5.8): kokas och står kvar i den lilla krukan
 } satisfies Record<string, VatskaDef>;
 export type VatskaId = keyof typeof VATSKOR;
 export const ar_vatska = (k: string): k is VatskaId => k in VATSKOR;
@@ -199,6 +199,8 @@ export function kvallsVal(s: State, p: Person): VatskaId | undefined {
 }
 // vattnet i en lerkruka (av snön, steg 10.2.50); vattnet i säckarna bärs till fälten och till den som inte kan gå (torst.ts)
 const vattenKruka = (s: State) => tingOf(s).find(t => t.inne?.v === 'vatten' && t.inne.n > 0 && !!krukaAv(t.k));
+// en vätska med fältet vidEld (snön) står vid elden, medan någon eld brinner som i snoSmalt nedan (iElden i kruka.ts, steg 16.3.208)
+vatskaVidEld.f = (s, t) => !!t.inne && !!(VATSKOR[t.inne.v] as VatskaDef).vidEld && nagonEld(s);
 torstDryck.finns = s => DRYCKER.some(k => dryckAv(k)!.torst !== undefined && !!dryckKarl(s, k));
 torstDryck.drick = (s, p, k) => drickHemma(s, p, k);
 // snön smälts i en lerkruka vid elden (steg 10.2.50): framme fylls en ledig kruka med snö och ställs vid elden. När snön stått
