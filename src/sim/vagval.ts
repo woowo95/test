@@ -99,7 +99,7 @@ export const malKostnad = (vl: Varlden, v: VarldMark, i: number, fs: Fardsatt, f
 const malKarta = (vl: Varlden, v: VarldMark, fs: Fardsatt, mal: Iterable<number>) => { const m = new Map<number, number>(); for (const i of mal) m.set(i, malKostnad(vl, v, i, fs)); return m; };
 // km: målens kostnad (malKostnad), som gäller bara när vägen slutar där (steg 16.3.45): att komma fram till ett mål är ett eget
 // läge (det sista lagret, NB), som sökningen stannar i och inte går vidare från, och klar frågas bara där. Den som går förbi
-// ett mål, som en annan by på floden mitt på vägen, betalar rutans kostnad k[j] med vadet. Utan km är varje läge en ankomst
+// ett mål, som en annan by på floden mitt på vägen, betalar rutans kostnad k[j] med vadet
 // Sökningens listor återanvänds mellan sökningarna (steg 16.3.415): g är Infinity för ett läge ingen nått och -Infinity för ett som
 // är klart, och lägena som nåtts (nadda) ställs tillbaka när sökningen är slut. Högen är binär med (f, läge)
 let bG = new Float64Array(0), bFran = new Int32Array(0), bNadda = new Int32Array(0), hF = new Float64Array(4096), hI = new Int32Array(4096);
@@ -198,7 +198,7 @@ const spara = (fran: Int32Array, b: number, NB: number) => { const r: number[] =
 // som byts när en plats eller en led ändras (kostnader). Målets kostnad (malKostnad) jämförs, och vattnet med dess tabell
 interface Vagsvar { mal: number; vat: Uint8Array; svar: { rutor: number[]; kostnad: number } | undefined }
 const sokta = new WeakMap<Float32Array, Map<number, Vagsvar>>();
-// scenariot varldtid: sok räknar sökningarna, och utan räknar allt på nytt varje gång, så att det sparade går att jämföra med det
+// scenariot varldtid: sok räknar sökningarna, och utan räknar vägsvaren, resans timmar, temperaturen och de färder som inte kan bli valda på nytt varje gång, så att det sparade går att jämföra med det
 export const VAGPROV: { sok?: (vl: Varlden, fs: Fardsatt, a: number, b: number) => void; utan?: boolean } = {};
 export function billigasteVag(vl: Varlden, v: VarldMark, a: number, b: number, fs: Fardsatt): { rutor: number[]; kostnad: number } | undefined {
   const k = kostnader(vl, v, fs);

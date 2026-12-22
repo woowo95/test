@@ -618,7 +618,7 @@ const MATNR = new Map(FOOD.map((k, i) => [k, i]));
 const tempMinne = new WeakMap<State, { t: number; kal: State['kal']; founded: number; seed: number; temp: number }>();
 function tempVid(s: State, t: number) {
   const m = tempMinne.get(s);
-  if (m && m.t === t && m.kal === s.kal && m.founded === s.founded && m.seed === s.seed) return m.temp;
+  if (m && !VAGPROV.utan && m.t === t && m.kal === s.kal && m.founded === s.founded && m.seed === s.seed) return m.temp;
   const temp = temperature(s, t);
   tempMinne.set(s, { t, kal: s.kal, founded: s.founded, seed: s.seed, temp });
   return temp;

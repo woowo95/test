@@ -6529,7 +6529,7 @@ SCENARIER.vaktjobb = {
 };
 
 SCENARIER.varldtid = {
-  text: 'Steg 16.3.415: förhistorien räknar inte om det den redan vet. En värld med 50 års förhistoria skapas två gånger ur samma frö: som i spelet, där vägarna, resans timmar och färder som inte kan bli valda räknas högst en gång, och med allt räknat på nytt varje gång (VAGPROV.utan). Krönikan, byarna, vägarna och lederna ska bli exakt lika, och i spelet söks ingen väg två gånger medan platserna, lederna och isen är oförändrade',
+  text: 'Steg 16.3.415: förhistorien räknar inte om det den redan vet. En värld med 50 års förhistoria skapas två gånger ur samma frö: som i spelet, där vägarna, resans timmar och färder som inte kan bli valda räknas högst en gång, och med dem räknade på nytt varje gång (VAGPROV.utan). Krönikan, byarna, vägarna och lederna ska bli exakt lika, och i spelet söks ingen väg två gånger medan platserna, lederna och isen är oförändrade',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,forhist.ar=50' },
   kor: () => {
@@ -6545,6 +6545,44 @@ SCENARIER.varldtid = {
     const fore = med.vl.kronika ?? [];
     // kostnaderna som bara räknat om rutorna med platser och leder är de samma som när varje ruta räknas
     const vl = med.vl, v = SIM.varldMark({ varld: vl } as SIM.State)!, fel = (['fots', 'packdjur', 'vagn'] as const).reduce((x, fs) => x + [...SIM.kostnader(vl, v, fs)].filter((c, i) => c !== Math.fround(SIM.rutKostnad(vl, v, i, fs) / SIM.ledFart(vl, i))).length, 0);
+    // sökningen mot en enkel sökning utan hög och uppskattning (minsta öppna läget i taget): vägen ska vara lika billig med vattnets vikt
+    const vatten = SIM.vattenVid(v), sist = Math.max(1, Math.ceil(SIM.VATTENKROK.dygn!() * SIM.VARLD.gangPerDygn)), S = sist + 1, vikt = 1 + SIM.VAGVAL.vatten;
+    const in_ = (torr: number, j: number, c: number): [number, number] => { const nb = vatten[j] ? 0 : Math.min(sist, torr + Math.max(1, Math.round(c))); return [nb, nb === sist ? c * vikt : c]; };
+    const enkel = (k: Float32Array, a: number, mal: number, mk: number) => {
+      const d = new Map<number, number>([[a * S, 0]]), klara = new Set<number>();
+      let bast = Infinity;
+      for (;;) {
+        let li = -1, dl = Infinity;
+        for (const [l, x] of d) if (x < dl) { li = l; dl = x; }
+        if (li < 0 || dl >= bast) return bast;
+        d.delete(li); klara.add(li);
+        const i = Math.floor(li / S), x = i % v.w, y = Math.floor(i / v.w);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy, j = ny * v.w + nx, f = dx && dy ? Math.SQRT2 : 1;
+          if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= v.w || ny >= v.h || (dx && dy && (k[y * v.w + nx] === Infinity || k[ny * v.w + x] === Infinity))) continue;
+          if (j === mal) bast = Math.min(bast, dl + in_(li % S, j, mk * f)[1]);
+          if (k[j] === Infinity) continue;
+          const [nb, c] = in_(li % S, j, k[j]! * f), lj = j * S + nb;
+          if (!klara.has(lj) && dl + c < (d.get(lj) ?? Infinity)) d.set(lj, dl + c);
+        }
+      }
+    };
+    const orter = (vl.platser ?? []).filter(p => p.k === 'by').map(p => p.y * v.w + p.x);
+    let par = 0, fel2 = 0;
+    for (const fs of ['fots', 'packdjur', 'vagn'] as const) for (let n = 0; n < 6; n++) {
+      const a = orter[n % orter.length]!, b = orter[(n * 5 + 3) % orter.length]!, k = SIM.kostnader(vl, v, fs), mk = SIM.malKostnad(vl, v, b, fs);
+      if (a === b) continue;
+      const r = SIM.billigasteVag(vl, v, a, b, fs), ratt = enkel(k, a, b, mk);
+      let torr = 0, sum = r ? 0 : Infinity;
+      r?.rutor.forEach((j, m) => { if (!m) return; const i = r.rutor[m - 1]!, f = i % v.w !== j % v.w && Math.floor(i / v.w) !== Math.floor(j / v.w) ? Math.SQRT2 : 1, [nb, c] = in_(torr, j, (m === r.rutor.length - 1 ? mk : k[j]!) * f); torr = nb; sum += c; });
+      par++; if (sum !== ratt && !(Math.abs(sum - ratt) < 1e-6)) fel2++;
+    }
+    // de andra minnena mot en ny uträkning: kalendern (flera dagar huller om buller), teknikerna per array och vägarnas rutor
+    const s1 = SIM.createState(3, Date.UTC(2026, 0, 1)), teks = (vl.rader ?? []).map(r => r.tek), saker = Object.keys(SIM.SAKER);
+    let fel3 = 0;
+    for (let n = 0; n < 2000; n++) { const t = s1.founded + (n * 37 % 211) * SIM.DAY + n * 1e6; if (JSON.stringify(SIM.kalender(s1, t)) !== JSON.stringify(SIM.kalender({ ...s1 }, t))) fel3++; }
+    for (const t of teks) { const ny = [...t]; for (const q of saker) SIM.byKanGora(t, q); if (SIM.vattenSakFor(t) !== SIM.vattenSakFor(ny) || saker.some(q => SIM.byKanGora(t, q) !== SIM.byKanGora(ny, q))) fel3++; }
+    for (const g of vl.vagar ?? []) if (SIM.vagRutor(g, v.w).join() !== SIM.vagRutor({ ...g }, v.w).join()) fel3++;
     // en by som havet skurit av: att ingen väg finns dit söks en gång
     const byar = (vl.platser ?? []).filter(p => p.k === 'by' && p.x > 2 && p.y > 2 && p.x < v.w - 3 && p.y < v.h - 3), b = byar[0]!, a = [...byar].sort((p, q) => Math.hypot(q.x - b.x, q.y - b.y) - Math.hypot(p.x - b.x, p.y - b.y))[0]!, hav = SIM.MARK_IDS.indexOf('hav');
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) v.mark[(b.y + dy) * v.w + b.x + dx] = hav;
@@ -6557,6 +6595,8 @@ SCENARIER.varldtid = {
       [`byarna, vägarna och lederna är exakt lika (${med.vl.rader?.length} byar, ${nv} vägar)`, nv > 20 && allt],
       [`ingen väg söks två gånger när inget ändrats (${med.n} sökningar, ${med.om} upprepade; till en by som havet skurit av ${dit} sökning på fem frågor, ${fann} vägar)`, med.n > 100 && med.om === 0 && dit === 1 && fann === 0],
       [`kostnaderna för varje ruta är de rätta (${fel} fel)`, fel === 0],
+      [`sökningen hittar lika billiga vägar som en enkel sökning (${par} par, ${fel2} fel)`, par > 10 && fel2 === 0],
+      [`kalendern, teknikerna och vägarnas rutor är de samma som när de räknas på nytt (${fel3} fel)`, fel3 === 0],
       [`världen skapas fortare än när allt räknas på nytt (${med.sek.toFixed(1)} s mot ${utan.sek.toFixed(1)} s datortid)`, med.sek < utan.sek],
     ];
   },
