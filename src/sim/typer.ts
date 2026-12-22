@@ -364,7 +364,7 @@ export interface Person {
   sedTal?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // det avvikarna fått personen att dra sederna åt, och när det sist ändrades (steg 13.9.4, seder.ts)
   foljd?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // följderna personen varit med om, som drar sederna tillbaka och bleknar, och när de sist ändrades (steg 15.1.123, seder.ts)
   sedAgg?: number; // missnöjet över sederna (0–1), som bleknar långsamt och inte nollas när ledaren byts (steg 15.1.128, rost.ts)
-  motT?: Partial<Record<import('./uppvaxt').UpplevelseTyp, number>>; // när varje slags motgång senast började för hen (band i UPPLEVELSER, steg 16.3.343)
+  motT?: Record<string, number>; // när varje slags motgång senast började för hen (band i UPPLEVELSER, steg 16.3.343)
   uppNu?: string[]; // de tillstånd i UPPLEVELSER som pågår just nu (nära döden, överflöd): troUpplev och följden räknas bara när de börjar (steg 15.1.123–15.1.124, uppvaxt.ts)
   sedArv?: Partial<Record<keyof Seder['v'], number>>; // byns sed som personen tagit till sig, mest under uppväxten (steg 13.9.2, seder.ts)
   intryck?: import('./rykten').Intryck[]; // det personen tycker att andra är, och varför (steg 3.3, rykten.ts)
@@ -388,7 +388,7 @@ export interface Lardom { k: import('./minne').LKind; a: number; sl?: string; v:
 
 // flags: 1 = nära vänner loggat, 2 = ovänner loggat, 4 = rivaler loggat, 8 = bästa vänner loggat (relationer.ts).
 // par: när de blev ett par, gift: när de gifte sig, lart: hur många gånger den äldre lärt den yngre något (steg 3.1.1)
-export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number; delatT?: Partial<Record<import('./uppvaxt').UpplevelseTyp, number>> } // gralT: när de senast grälade (steg 16.1.178); delatT: när de senast gick igenom varje slags motgång ihop (steg 16.3.343, uppvaxt.ts)
+export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number; delatT?: Record<string, number> } // gralT: när de senast grälade (steg 16.1.178); delatT: när de senast gick igenom varje slags motgång ihop (steg 16.3.343, uppvaxt.ts)
 // det två har varit med om tillsammans (steg 3.9.6): gräl, slagsmål, lekslagsmål, strider sida vid sida och gåvor åt båda
 // hållen (gav[0] är gåvorna från den med lägst id)
 export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; tranat?: number; ed?: number; forson?: number; delat?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1)
