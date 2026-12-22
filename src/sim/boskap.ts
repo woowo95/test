@@ -29,6 +29,7 @@ import { HAGE, betesTal, djurIHagen, hageDygn, hageHel, hageKrok, hagarOf } from
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
 import { fyllVatska, karRymmer, ledigFor, ledigaFor } from './vatskor';
+import { djurDodat } from './seder';
 import { GAMMAL_FRAN, HUND, TAM, TAMDJUR, TamArtId, Tamdjur, arHona, dorAvAlderTim, nyttTamdjur, tamAlder, tamArt, tamdjurOf } from './tamdjur';
 
 export const BOSKAP = balans('boskap', {
@@ -306,6 +307,7 @@ export function avlivaKlar(s: State, p: Person, ref?: number) {
   const orsak = slaktOrsak(s, d, p);
   if (!orsak) return;
   d.dog = s.now; s.tamdjur = (s.tamdjur ?? []).filter(q => q !== d);
+  djurDodat(s, [p], tamArt(d.art).slaktas, { ord: tamArt(d.art).ord }); // den som drar åt Värna (steg 16.3.322)
   const agare = d.agare !== undefined ? byId(s, d.agare) : undefined;
   put(s, tamArt(d.art).slaktas!, 1, orsak === 'stold' ? { [p.id]: 1 } : d.agare !== undefined ? { [d.agare]: 1 } : undefined);
   // boskapsstölden: ägaren saknar djuret och vet vem som tog det (rykten.ts), och lagen mot boskapsstöld kan döma (lagar.ts)

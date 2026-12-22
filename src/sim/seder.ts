@@ -16,7 +16,10 @@ import { INTRYCK, intryckStyrka } from './rykten';
 import { byId } from './folk';
 import { notis } from './notiser';
 import { kronikaBer, personFalt } from './berattelser';
-import { ganger } from './ord';
+import { ganger, stor } from './ord';
+import { DJURARTER } from './redskap';
+import { kampeSort } from './kampar';
+import { viktOf } from './saker';
 
 // ---------- balanstal (regel 8) ----------
 // Sederna (arbete, gemenskap, barn, nyfikenhet, försiktighet, rang, från -1 till 1) rör sig långsamt mot det invånarna drar åt:
@@ -27,7 +30,8 @@ export const SED = balans('seder', {
   naturFlit: 0.5, naturEmp: 0.5, // Bruka: fliten drar åt Bruka, empatin åt Värna
   rusFlit: 0.5, rusNyfiken: 0.5, // Droger och rus (steg 15.6.5): fliten drar åt Sträng, nyfikenheten åt Fri
   pratDra: 0.5, pratEmp: 0.5, // Pratsamhet: nyfikenheten och karisman drar åt Pratsamhet, empatin åt Förtegenhet
-  varnaFran: -0.2, varnaTanke: 0.05, // den som drar mer åt Värna än så här blir ledsen, så här mycket per steg
+  varnaFran: -0.2, varnaTanke: 0.05, // den som drar mer åt Värna än så här blir ledsen av ett fällt träd, så här mycket per steg
+  varnaDjur: 0.08, varnaHalv: 20, // ... och av ett dödat djur högst så här mycket per steg: hälften när djuret väger varnaHalv kg, mindre ju lättare det är (steg 16.3.322)
   mitt: 10, // en vanlig människas egenskap (egenskaper går från 1 till 20) ...
   spann: 6, // ... och så mycket över eller under är ett helt steg åt ena hållet
   // åt vilket håll personen drar sederna, efter sin personlighet
@@ -319,10 +323,26 @@ export function pliktDelar(s: State, p: Person) {
   return { bas: SED.pliktBas, flit: (p.pot.flit - SED.mitt) * SED.pliktFlit, empati: (p.pot.empati - SED.mitt) * SED.pliktEmpati, sed: s.seder.v.arbete * SED.pliktSed, lag };
 }
 export const VANA_AR = SED.vanaDygn; // vanorna bleknar på så här många dygn (år i spelet), tårtan i personens Tiden (steg 11.1.46)
-// Värna – Bruka (steg 8.4.13): fällda träd och dödade djur ger sämre humör för dem som drar åt Värna, mer ju starkare de tycker
-export function naturTanke(s: State, t: 'tradFalldes') {
+// Värna – Bruka (steg 8.4.13): fällda träd och dödade djur ger sämre humör för dem som drar åt Värna, mer ju starkare de tycker.
+// v = styrkan per steg åt Värna, djur = djurets ord i tanken, folk = de som får veta det (byn om inget sägs)
+export function naturTanke(s: State, t: 'tradFalldes' | 'djurDodades', o: { v?: number; djur?: string; folk?: Person[]; now?: number } = {}) {
   if (!s.styre?.oppna?.includes('natur')) return;
-  for (const p of living(s)) { const d = drarSed(s, p, 'natur'); if (d < SED.varnaFran) tanke(p, t, s.now, { v: SED.varnaTanke * d }); }
+  const { v = SED.varnaTanke, djur = 'Ett djur', now = s.now } = o;
+  for (const p of o.folk ?? living(s)) { const d = drarSed(s, p, 'natur'); if (d < SED.varnaFran) { const x = { v: v * d, djur }; tanke(p, t, now, x); } }
+}
+// ett träd fälldes: skogen räknas netto (steg 16.3.322), så varje planta byn satt räknar av ett fällt träd (s.satta, plantaSatt i skogsvard.ts)
+export function tradFallt(s: State) {
+  if (s.satta) { s.satta--; return; }
+  naturTanke(s, 'tradFalldes');
+}
+// människorna av dödade ett djur (steg 16.3.322): i jakten, i en fälla, i en strid eller när ett tamdjur slaktas. sak = det djuret blir i
+// förrådet, vars rad i DJUR säger arten (fisken har ingen art och det som fångas levande ingen rad) och vars vikt säger hur stort det
+// är; ord = tamdjurets ord (TAMDJUR). Det bara gäster dödat (rövarna) har byn inte tagit
+export function djurDodat(s: State, av: readonly Person[], sak: string | undefined, o: { ord?: readonly string[]; folk?: Person[]; now?: number } = {}) {
+  const art = DJURARTER.find(d => d.sak === sak)?.art;
+  if (!sak || !art || av.every(p => p.gast)) return;
+  const k = kampeSort(art), kg = viktOf(sak), [en, namn] = o.ord ?? [k.namn.endsWith('t') ? 'ett' : 'en', k.art.toLowerCase()];
+  naturTanke(s, 'djurDodades', { v: SED.varnaDjur * kg / (kg + SED.varnaHalv), djur: stor(`${en} ${namn}`), folk: o.folk, now: o.now });
 }
 // tid räknas mot yrkestaggar och bleknar, så att de senaste åren väger mest
 export const HABIT_FADE = SED.vanaDygn * DAY;

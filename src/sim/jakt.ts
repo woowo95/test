@@ -2,6 +2,7 @@ import { honom } from './ord';
 import { doljISno } from './utrustning';
 import { farorNu } from './kult';
 import { heligtAvstar } from './kultlatt';
+import { djurDodat } from './seder';
 import { stridBild } from './kartstrid';
 import { grundvarde } from './varde';
 import { utanforByn } from './omrade';
@@ -323,7 +324,7 @@ export function jaktKlar(s: State, p: Person, tk: Task) {
   const fl = flockArtAv(f.id);
   if (f.ut === 'fangad' && fl) { // rådjuret (steg 6.6.2) och vildsvinet (steg 10.10.4): bärs hem helt, eller styckas där det föll
     count(s, `${fl.art}Fangst`); gjort(s, p, fl.art);
-    dodaDjur(s, f.id);
+    dodaDjur(s, f.id); djurDodat(s, [p], fl.sak);
     if (forstaGang(s, fl.art)) log(s, `${p.name} fällde byns första ${fl.namn} med spjutet.`, 'world', [p.id]);
     tk.items = { ...(tk.items ?? {}), [fl.sak]: (tk.items?.[fl.sak] ?? 0) + 1 };
     styckaFallt(s, p, tk, fl.sak);
@@ -331,7 +332,7 @@ export function jaktKlar(s: State, p: Person, tk: Task) {
     ova(s, p, 'traff', SLAGSMAL.jakt);
   } else if (f.ut === 'fangad' && arFagel(f.id)) { // fågeln (steg 6.6.3): bärs hem
     count(s, 'fagelFangst'); gjort(s, p, 'fagel');
-    dodaDjur(s, f.id);
+    dodaDjur(s, f.id); djurDodat(s, [p], DJUR.fagel.sak);
     if (forstaGang(s, 'fagel')) log(s, `${p.name} fällde byns första fågel.`, 'world', [p.id]);
     tk.items = { ...(tk.items ?? {}), fagel: (tk.items?.fagel ?? 0) + 1 };
     blodas(s, f.x, f.y, 'jakt', 1);
@@ -339,7 +340,7 @@ export function jaktKlar(s: State, p: Person, tk: Task) {
   } else if (f.ut === 'fangad') {
     count(s, 'jaktFangst'); gjort(s, p, 'kanin');
     if (f.hand) tecken(s, p, 'jakt'); // en hare med bara händerna: det oförklarliga (steg 4.1.2.1)
-    dodaDjur(s, f.id); // haren är borta ur gruppen, och beståndet minskar (steg 15.1.200)
+    dodaDjur(s, f.id); djurDodat(s, [p], DJUR.kanin.sak); // haren är borta ur gruppen, och beståndet minskar (steg 15.1.200)
     if (forstaGang(s, 'kaniner')) log(s, `${p.name} fångade byns första hare och bar hem den hel.`, 'world', [p.id]);
     tk.carry += KANIN;
     blodas(s, f.x, f.y, 'jakt', 1); // där kaninen fångades
@@ -363,9 +364,9 @@ function vildsvinAnfaller(s: State, p: Person, f: Jaktforsok) {
 STRIDSLAG.vildsvin = { orsak: 'jakt', text: 'i en strid med ett vildsvin', blodigt: true, dod: s => count(s, 'dodVildsvin'), kampe: djurSpel }; // det som står på spel (steg 16.3.184)
 function vildsvinSlut(s: State, efter: Efter, g: KartStrid) {
   const id = Number(efter.djur), st = g.st, vk = st.kampar.find(k => k.djur === 'vildsvin'), falld = vk?.lage === 'dod';
-  const folk = st.kampar.filter(k => k.pid !== undefined).map(k => byId(s, k.pid!)).filter((q): q is Person => !!q && alive(q));
+  const alla = st.kampar.filter(k => k.pid !== undefined).map(k => byId(s, k.pid!)).filter((q): q is Person => !!q), folk = alla.filter(alive);
   count(s, 'vildsvinStrid');
-  if (falld) { dodaDjur(s, id); count(s, 'vildsvinFangst'); count(s, 'vildsvinIStrid'); }
+  if (falld) { dodaDjur(s, id); djurDodat(s, alla, DJUR.vildsvin.sak); count(s, 'vildsvinFangst'); count(s, 'vildsvinIStrid'); }
   else if (vk) satDjurHalsa(s, id, vk.blod, halsaOf(s, id).sar + vk.skador.reduce((a, w) => a + w.g, 0));
   let bar = false;
   for (const q of folk) {

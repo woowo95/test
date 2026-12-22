@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { jaktFran, slutStrider, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -6805,6 +6805,87 @@ SCENARIER.ledarplats = {
       [`med samma mod går den som själv drar åt Dagens behov (${dn.toFixed(2)}) först (${nu}), och den som drar åt Förutseende (${ds.toFixed(2)}) leder bakifrån (${sparar})`, dn < 0 && ds > 0 && nu === 'fram' && sparar === 'bak'],
       [`byns sed Förutseende ändrar inte platsen (${fram.join(' ')} och ${bak.join(' ')})`, fram.every(x => x === 'fram') && bak.every(x => x === 'bak')],
       [`försiktigheten (${dg.toFixed(2)}) räknas högst till 1: i en by helt åt Fejd går ledaren ändå först (${grans})`, dg > 2 && grans === 'fram'],
+    ];
+  },
+};
+
+SCENARIER.varnatanke = {
+  text: 'Steg 16.3.322: den som drar åt Värna blir ledsen när en människa dödar ett djur (jakten, fällan, slakten, striden), mer av ett stort djur än av ett litet och mer ju starkare hen drar, men inte av djur som vargen tar eller rövare fäller. Den som drar åt Bruka bryr sig inte. Skogen räknas netto: efter två satta plantor ger de två nästa fällda träden ingen tanke, men det tredje',
+  kor: () => {
+    const s0 = SIM.createState(6, START); klockan(s0, 12); SIM.oppnaSed(s0, 'natur');
+    const [v0, m0, b0, j0] = vuxna(s0) as [SIM.Person, SIM.Person, SIM.Person, SIM.Person];
+    const drag = (p: SIM.Person, natur: number) => { for (const k in p.pot) p.pot[k as keyof typeof p.pot] = 10; p.upp = undefined; p.intryck = undefined; p.foljd = { v: { natur }, t: s0.now }; };
+    drag(v0, -1); drag(m0, -0.5); drag(b0, 1);
+    for (const p of [v0, m0, b0, j0]) p.tek = { ...p.tek, kniv: 1, yxa: 1 };
+    for (const p of s0.people) p.thoughts = [];
+    // tankarna av rätt slag hos den som drar mycket åt Värna, lite åt Värna och åt Bruka, efter att gor hänt i en kopia av byn
+    type Ut = { hande: boolean; text: string; v: number; m: number; b: number };
+    const prova = (k: 'djurDodades' | 'tradFalldes', gor: (s: SIM.State, j: SIM.Person) => boolean): Ut => {
+      const s = SIM.cloneState(s0), hande = gor(s, SIM.byId(s, j0.id)!);
+      const av = (id: number) => SIM.byId(s, id)!.thoughts.find(t => t.k === k);
+      return { hande, text: av(v0.id)?.text ?? 'ingen', v: av(v0.id)?.v ?? 0, m: av(m0.id)?.v ?? 0, b: av(b0.id)?.v ?? 0 };
+    };
+    // jakten: försök efter försök tills djuret är fällt
+    const jakt = (verktyg: string | undefined, mal: (s: SIM.State) => { x: number; y: number }, fick: (t: SIM.Task) => boolean) => prova('djurDodades', (s, j) => {
+      const at = mal(s);
+      for (let i = 0; i < 400; i++) {
+        const tk = jaktFran(s, j, verktyg, at, { stackar: [] }); j.x = at.x - 3; j.y = at.y;
+        SIM.jaktForsok(s, j, tk); if (tk.jf) SIM.jaktKlar(s, j, tk);
+        j.skador = []; j.blod = 1; j.health = 1; s.kartStrider = undefined;
+        if (fick(tk)) return true;
+        for (const p of s.people) p.thoughts = [];
+      }
+      return false;
+    });
+    const hjort = jakt('flintspjut', s => SIM.radjurOf(s)[0]!, t => !!t.items?.radjur || !!t.items?.radjurdel), hare = jakt(undefined, s => SIM.djurOf(s)[0]!, t => t.carry > 0);
+    // vargen tar en hare eller ett rådjur
+    const varg = prova('djurDodades', s => {
+      const g = SIM.grupperOf(s)[0]!;
+      for (let i = 0; i < 60 && !(s.stat?.vargKanin || s.stat?.vargRadjur); i++) {
+        s.vargar = [{ id: 1, vargar: [10_000_008], x: g.x, y: g.y, mx: g.x, my: g.y, gar: s.now + 48 * HOUR, hunger: 0.9, gor: 'stryker' }];
+        s.now += HOUR; SIM.vargSteg(s, 3600);
+      }
+      return !!(s.stat?.vargKanin || s.stat?.vargRadjur) && !!s.djurDoda?.length;
+    });
+    // fällorna: snaran dödar, men mjärden tar bara fisk och buren fångar levande
+    const falla = (k: string) => prova('djurDodades', (s, j) => { const m = SIM.sattUt(s, j, k); for (let i = 0; m && i < 3000 && !m.n; i++) SIM.stepMjardar(s, 3600); return !!m?.n; });
+    const snara = falla('snara'), mjarde = falla('mjarde'), bur = falla('bur');
+    const slakt = prova('djurDodades', (s, j) => { const d = SIM.nyttTamdjur(s, 'far', j.x + 1, j.y, undefined, s.now - 9.5 * SIM.DAY); SIM.avlivaKlar(s, j, d.id); return !!s.stat?.tamDog_slaktad; });
+    const alder = prova('djurDodades', s => { const d = SIM.nyttTamdjur(s, 'far', j0.x + 1, j0.y); SIM.tamDor(s, d, 'alder'); return !SIM.tamdjurOf(s).includes(d); });
+    // en varg som dör i strid med byn, och en som dör i strid med rövare
+    const strid = (folk: (s: SIM.State) => SIM.Person[]) => prova('djurDodades', s => {
+      for (let i = 0; i < 60; i++) {
+        const med = folk(s), at = med[0]!, f: SIM.Vargflock = { id: 50 + i, vargar: [10_000_000 + (50 + i) * 8], x: at.x + 2, y: at.y, mx: at.x, my: at.y, gar: s.now + 48 * HOUR, hunger: 0.5, gor: 'stryker' };
+        s.vargar = [f];
+        for (const p of med) { p.skador = []; p.blod = 1; p.health = 1; p.task = undefined; SIM.addTool(s, 'flintspjut', p); }
+        SIM.vargStrid(s, f, med, 'doda', 'på prov'); slutStrider(s);
+        if (!f.vargar.length) return true;
+      }
+      return false;
+    });
+    const byStrid = strid(s => vuxna(s).slice(3, 7)), rovStrid = strid(s => { if (!s.rovare) SIM.rovarnaKommer(s, 4, true); return SIM.rovarna(s, s.rovare!); });
+    // skogen: ett träd utan plantor, och tre träd efter två satta plantor
+    const skog = (plantor: number, trad: number) => prova('tradFalldes', (s, j) => {
+      const g = SIM.groundOf(s), fria: number[] = [], stora: number[] = [];
+      for (let i = 0; i < g.trees.length; i++) { if (g.trees[i]! >= 1) stora.push(i); else if (!g.trees[i] && SIM.isSoil(g.tiles[i]!) && !g.built?.[i]) fria.push(i); }
+      const xy = (i: number) => ({ x: i % SIM.W + 0.5, y: Math.floor(i / SIM.W) + 0.5 });
+      for (let n = 0; n < plantor; n++) { const a = xy(fria[n * 7]!); SIM.plantaSatt(s, j, { act: 'plantera', phase: 'back', tx: a.x, ty: a.y, until: s.now, carry: 0, prog: 0.2, ref: 0 } as SIM.Task); }
+      const f0 = s.fallda ?? 0;
+      for (let n = 0; n < trad; n++) { const a = xy(stora[n * 5]!); SIM.fellTree(s, j, a.x, a.y); }
+      return (s.fallda ?? 0) - f0 === trad && (s.stat?.plantorFlyttade ?? 0) === plantor;
+    });
+    const utan = skog(0, 1), ett = skog(2, 1), tva = skog(2, 2), tre = skog(2, 3);
+    const visa = (u: Ut) => `${u.text}, ${u.v.toFixed(3)}`, ingen = (u: Ut) => u.hande && !u.v && !u.m && !u.b;
+    return [
+      [`den som drar åt Värna får en tanke av ett fällt rådjur (${visa(hjort)}) och en mindre av en hare (${visa(hare)})`, hjort.hande && hare.hande && hjort.v < hare.v && hare.v < 0],
+      [`tanken är starkare ju mer hen drar åt Värna (${hjort.v.toFixed(3)} och ${hjort.m.toFixed(3)})`, hjort.v < hjort.m && hjort.m < 0],
+      [`den som drar åt Bruka får ingen (${hjort.b}, ${hare.b}, ${utan.b})`, !hjort.b && !hare.b && !utan.b],
+      [`djuret som vargen tog ger ingen tanke (${visa(varg)})`, ingen(varg)],
+      [`snaran ger tanken (${visa(snara)}), men inte fisken i mjärden (${visa(mjarde)}) eller kultingen som fångas levande (${visa(bur)})`, snara.hande && snara.v < 0 && ingen(mjarde) && ingen(bur)],
+      [`slakten av ett får ger tanken (${visa(slakt)}), men inte fåret som dör av ålder (${visa(alder)})`, slakt.hande && slakt.v < 0 && ingen(alder)],
+      [`vargen som dör i strid mot byn ger tanken (${visa(byStrid)}), men inte den som rövarna fäller (${visa(rovStrid)})`, byStrid.hande && byStrid.v < 0 && ingen(rovStrid)],
+      [`ett fällt träd utan satta plantor ger tanken (${visa(utan)})`, utan.hande && utan.v < 0],
+      [`efter två satta plantor ger det första (${visa(ett)}) och det andra trädet (${visa(tva)}) ingen tanke, men det tredje (${visa(tre)})`, ingen(ett) && ingen(tva) && tre.hande && tre.v < 0],
     ];
   },
 };

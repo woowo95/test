@@ -22,7 +22,7 @@ import { stubbeOn, stubbRutor } from './stubbar';
 import { arBuske, tabortBuske } from './buskar';
 import { heligRuta } from './kultlatt';
 import { LAG_SKOG, lagGaller } from './lagar';
-import { naturTanke } from './seder';
+import { tradFallt } from './seder';
 import { storlekAv } from './stationer';
 export { stubbeOn, stubbRutor };
 
@@ -249,7 +249,7 @@ export function fellTree(s: State, p: Person, x: number, y: number) {
   const k: Stock = { id: (s.nextStock = (s.nextStock ?? 0) + 1), x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5, ...stam, av: p.id }; // den som fällde hugger helst själv (steg 9.2.87)
   stocks(s).push(k);
   nyStubbe(s, Math.floor(x), Math.floor(y), stam.ved); // stubben blir alltid kvar, också där ett hus ska stå (steg 6.5.7)
-  s.fallda = (s.fallda ?? 0) + 1; gjort(s, p, 'trad'); naturTanke(s, 'tradFalldes');
+  s.fallda = (s.fallda ?? 0) + 1; gjort(s, p, 'trad'); tradFallt(s);
   if (s.fallda === 1) {
     log(s, `${p.name} fällde byns första träd med flintyxan.`, 'world', [p.id]);
     p.fame.push('Fällde byns första träd');

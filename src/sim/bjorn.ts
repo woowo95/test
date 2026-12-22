@@ -36,6 +36,8 @@ import { tamArt, tamDor, tamUte, vaktat } from './tamdjur';
 import { SLAGSMAL, VAPEN, Avsikt, personKampe, efterKampen, harSlagits } from './strid';
 import { DjurMed, KartStrid, djurIKartStrid, djurSpel, kartStridBorja, kartStridMed } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
+import { DJUR } from './redskap';
+import { djurDodat } from './seder';
 import { lamnaFallt, styckaFallt } from './styckning';
 import { upplev } from './uppvaxt';
 import { tecken } from './religion';
@@ -258,7 +260,7 @@ function bjornSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
   count(s, 'bjornstrid');
   const bk = st.kampar.find(k => k.djur === 'bjorn')!, falld = bk.lage === 'dod';
   if (falld) {
-    dodaDjur(s, id); s.bjornFalld = yearNo(s, s.now); count(s, 'bjornDodadIStrid');
+    dodaDjur(s, id); djurDodat(s, alla, DJUR.bjorn.sak); s.bjornFalld = yearNo(s, s.now); count(s, 'bjornDodadIStrid');
     const r = [...st.logg].reverse().find(x => x.h === 'traff' && x.b === bk.id), fk = r && st.kampar.find(k => k.id === r.a), fallde = fk?.pid !== undefined ? byId(s, fk.pid) : undefined;
     const forsta = !fallde?.gast && forstaGang(s, 'bjornDodad'); // räknar också; rövarens byte är inte byns (steg B.18)
     if (fallde) {
