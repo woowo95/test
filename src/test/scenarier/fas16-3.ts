@@ -24,6 +24,9 @@ import { grannar as grannarFlik } from '../../ui/flikar/grannar';
 import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { setByn, ui } from '../../ui/lage';
+import { LAG, lagstBehov, lagstTecken } from '../../ui/hjalp';
+import { tipHtml } from '../../ui/portrattip';
+import { symDelar } from '../../ui/symboler';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
@@ -6602,5 +6605,27 @@ SCENARIER.bakatval = {
       Object.assign(kronikaVal, { ar: undefined, kat: undefined, forkl: undefined }, fore.kron); Object.assign(ui, fore.ui); teknikFlik.valSatt!(tekFore); talFlik.valSatt!(talFore);
       setByn(s);
     }
+  },
+};
+
+SCENARIER.lagstbehov = {
+  text: 'Steg 16.3.332: porträttraden visar den som håller på att törsta ihjäl. Den som är farligt törstig men mätt, varm, frisk och glad får vätskans symbol, den som bara är lite törstig får ingen, och den som är både lite hungrig och farligt törstig får vätskans',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, farligt = SIM.TORST.farligt * 0.3, lite = (SIM.TORST.farligt + SIM.TORST.torstig) / 2;
+    const med = (torst: number, hunger = 1) => {
+      Object.assign(p, { torst, hunger, warm: 0.9, health: 1, rest: 1, social: 1, toa: 1, skador: [], sjuk: undefined, thoughts: [{ text: 'Gott humör', v: 0.3, until: s.now + HOUR }] });
+      return lagstBehov(p);
+    };
+    const nojd = med(1), torstig = med(farligt), ruta = tipHtml(p), litet = med(lite), hungrig = med(1, LAG.hunger * 0.9), bada = med(farligt, LAG.hunger * 0.9);
+    return [
+      ['den som inte saknar något får ingen symbol', nojd === undefined],
+      [`farligt törstig (${Math.round(farligt * 100)} % vätska) men mätt, varm, frisk och glad: ${torstig?.namn ?? 'ingen'} (${torstig?.ikon})`, torstig?.ikon === 'sym_droppe'],
+      ['symbolen är en bild i porträttraden', !!torstig && symDelar(lagstTecken(torstig)).some(x => typeof x !== 'string' && x.id === 'sym_droppe')],
+      ['rutan över porträttet säger det också', ruta.includes('Lägst just nu: mycket törstig')],
+      [`lite törstig (${Math.round(lite * 100)} %), så att hen går och dricker: ${litet?.namn ?? 'ingen'}`, lite < SIM.TORST.torstig && litet === undefined],
+      [`bara lite hungrig: ${hungrig?.namn ?? 'ingen'}`, hungrig?.ikon === 's_mat'],
+      [`både lite hungrig och farligt törstig: ${bada?.namn ?? 'ingen'}`, bada?.ikon === 'sym_droppe'],
+    ];
   },
 };
