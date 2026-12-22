@@ -625,7 +625,7 @@ export function handlarVantarTimme(s: State) {
   if (s.handlare || !s.handlarVantar?.length || iIstiden(ageIndex(s)) && !s.infart?.klar) return;
   const rad = s.handlarVantar.shift()!;
   if (!s.handlarVantar.length) delete s.handlarVantar;
-  if (!kommer(s, false, rad)) handlarHem(s, rad); // byn finns inte längre bland grannarna: hen går hem
+  if (!kommer(s, false, rad)) handlarHem(s, rad); // byn finns inte längre bland grannarna, eller alla därifrån är redan här (steg 16.3.246): hen går hem
 }
 export function handelSteg(s: State, _dtSec: number) {
   const h = s.handlare;

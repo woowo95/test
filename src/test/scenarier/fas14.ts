@@ -699,7 +699,7 @@ SCENARIER.kopabuffert = {
 };
 
 SCENARIER.grannfolk = {
-  text: 'Steg 14.2.6: en grannby har inte fler personer än sitt folk. När huvudbyn känner lika många därifrån som byn har, är nästa kund, handlare och rövare därifrån en som kommer igen, och världens del av sparfilen växer inte med tiden',
+  text: 'Steg 14.2.6: en grannby har inte fler personer än sitt folk. När huvudbyn känner lika många därifrån som byn har, är nästa kund, handlare och rövare därifrån en som kommer igen, och världens del av sparfilen växer inte med tiden. Steg 16.3.246: är alla därifrån redan i byn kommer ingen fler. En marknad som lockar tolv gäster från en by med sex invånare får högst sex därifrån, ingen två gånger, och sina andra gäster från en annan by; ett företag får då ingen gäst därifrån. Marknad efter marknad känner huvudbyn aldrig fler än byns folk',
   kor: () => {
     const { s, f } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
     for (const q of SIM.living(s)) q.task = undefined;
@@ -714,11 +714,39 @@ SCENARIER.grannfolk = {
     const kanda = new Set(k.personer.map(q => q.namn)), n0 = k.personer.length;
     const kunder: string[] = [];
     for (let i = 0; i < 20; i++) { const g = SIM.nyForetagsgast(s, f, k, 'vanlig'); if (g) { kunder.push(g.name); SIM.gastHemIgen(s, g); } }
-    const handlare = Array.from({ length: 10 }, () => SIM.klanHandlare(s, k).person.namn);
+    const handlare = Array.from({ length: 10 }, () => SIM.klanHandlare(s, k)?.person.namn ?? 'ingen');
     const rovNr = SIM.living(s).length;
     SIM.rovarnaKommer(s, 4, true, k.id);
     const rovare = s.people.filter(q => q.gast?.sort === 'rovare').map(q => q.name);
+    // en marknad lockar fler från den lilla byn än den har folk, och två från en annan by; samma sak fem marknader i rad
+    const b = foretagBy(), t = b.s, [lit, stor] = SIM.klanerOf(t).filter(q => q.rad !== undefined && SIM.marknadAvfard(t, { x: 0, y: 0, t: 0, slut: 0, lust: {}, byten: 0 }, q) !== undefined), c = SIM.bynsMitt(t);
+    const FOLK = 6;
+    lit.personer = lit.personer.slice(0, 2); delete lit.doda; lit.folk = FOLK; stor.folk = Math.max(stor.folk, stor.personer.length + 20);
+    t.varld!.farder = (t.varld!.farder ?? []).filter(q => q.fran !== lit.rad); // alla i den lilla byn är hemma
+    const fran = (kl: SIM.Klan) => t.people.filter(q => q.gast?.klan === kl.id && q.died === undefined);
+    const marknader = Array.from({ length: 5 }, () => {
+      t.marknad = { x: c.x, y: c.y, t: t.now, slut: t.now + SIM.HOUR, lust: {}, byten: 0, gaster: { [lit.id]: 12, [stor.id]: 2 } };
+      SIM.marknadsgasterKommer(t);
+      const l = fran(lit), st = fran(stor), foretag = SIM.nyForetagsgast(t, b.f, lit, 'vanlig'), rik = SIM.nyForetagsgast(t, b.f, lit, 'hovding'), handl = SIM.klanHandlare(t, lit), annan = SIM.nyForetagsgast(t, b.f, stor, 'vanlig');
+      const ut = { lit: l.length, olika: new Set(l.map(q => q.name)).size, stor: st.length, ingen: !foretag && !rik && !handl, annan: annan?.gast?.klan === stor.id, kanda: new Set([...lit.personer, ...l.map(q => ({ namn: q.name }))].map(q => q.namn)).size, fria: 0 };
+      // en går hem: då kan en komma igen, och det är hen
+      SIM.gastHemIgen(t, l[0]!); const igen = SIM.nyForetagsgast(t, b.f, lit, 'vanlig'); ut.fria = igen?.name === l[0]!.name && !SIM.nyForetagsgast(t, b.f, lit, 'vanlig') ? 1 : 0;
+      for (const g of [...fran(lit), ...fran(stor)]) SIM.gastHemIgen(t, g);
+      ut.kanda = Math.max(ut.kanda, lit.personer.length); t.marknad = undefined;
+      return ut;
+    });
+    // två av dem är på färd: de är inte hemma och kan inte komma
+    t.varld!.farder.push({ id: -1, fran: lit.rad!, till: lit.rad!, g: 'mat', n: 0, t0: t.now, t1: t.now + SIM.DAY, folk: lit.personer.slice(0, 2).map(q => q.namn) } as SIM.RadFard);
+    let paFard = 0; while (SIM.nyForetagsgast(t, b.f, lit, 'vanlig')) paFard++;
+    const alla = (v: (m: typeof marknader[number]) => boolean) => marknader.every(v), rad = (v: (m: typeof marknader[number]) => number) => marknader.map(v).join(', ');
     return [
+      [`fem marknader som lockar 12 från en by med ${FOLK} invånare: ${rad(m => m.lit)} kommer`, alla(m => m.lit === FOLK)],
+      [`ingen därifrån är där två gånger (${rad(m => m.olika)} olika)`, alla(m => m.olika === m.lit)],
+      [`huvudbyn känner aldrig fler därifrån än byns folk (${rad(m => m.kanda)})`, alla(m => m.kanda <= FOLK)],
+      [`marknaden har också gäster från en annan by (${rad(m => m.stor)})`, alla(m => m.stor === 2)],
+      ['medan alla därifrån är i byn kommer ingen till företaget och ingen handlare, men företaget får en gäst från den andra byn', alla(m => m.ingen && m.annan)],
+      [`med två av byns ${FOLK} på färd kommer högst ${FOLK - 2} (${paFard})`, paFard === FOLK - 2 && !fran(lit).some(g => lit.personer.slice(0, 2).some(q => q.namn === g.name))],
+      ['när en gått hem är det hen som kan komma igen', alla(m => m.fria === 1)],
       [`innan grannbyn är full kommer nya personer därifrån (${fore} → ${n0})`, vaxte],
       [`när alla är kända är kunderna sådana man känner (${kunder.filter(n => kanda.has(n)).length} av ${kunder.length})`, kunder.length > 0 && kunder.every(n => kanda.has(n))],
       [`och handlarna (${handlare.filter(n => kanda.has(n)).length} av ${handlare.length})`, handlare.every(n => kanda.has(n))],

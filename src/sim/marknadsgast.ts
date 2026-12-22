@@ -204,6 +204,7 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
   if (!r || !ut) return undefined;
   const nr = (s.gastNr ?? 0) * 7919 + k.id, u = (i: number) => hash3(s.seed, nr, i, 0x6d63);
   const kp = kandIgen(s, k, q => q.roll === 'torg', u(0)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
+  if (kp === null) return undefined; // alla därifrån är redan här (steg 16.3.246)
   const sex = kp?.sex ?? (u(1) < 0.5 ? 'm' as const : 'k' as const);
   const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(2) * 30) * DAY, rad: { sort: 'torg', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer' }, x: ut.x, y: ut.y, nyckel: nr });
   gastKommer(s, p);
