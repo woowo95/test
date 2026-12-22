@@ -26,6 +26,7 @@ import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/fl
 import { grannar as grannarFlik } from '../../ui/flikar/grannar';
 import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
+import { person as personFlik } from '../../ui/flikar/person';
 import { setByn, ui } from '../../ui/lage';
 import { LAG, lagstBehov, lagstTecken } from '../../ui/hjalp';
 import { tipHtml } from '../../ui/portrattip';
@@ -6706,5 +6707,34 @@ SCENARIER.kronikavikt = {
       [`varje slag som skrivs i koden har en vikt (${kod.n} slag${kod.saknas.length ? `, saknas: ${kod.saknas.join(', ')}` : ''}${kod.oklart.length ? `, oklart: ${kod.oklart.join(', ')}` : ''})`, kod.n > 50 && !kod.saknas.length && !kod.oklart.length],
       [`kontrollen larmar för ett slag utan vikt och en rad utan slag (${[...prov.saknas, ...prov.oklart].join(', ')})`, prov.saknas.length === 2 && prov.oklart.length === 2],
     ];
+  },
+};
+
+SCENARIER.tidhandel = {
+  text: 'Steg 16.3.334: all handel räknas i skivan Handel i tårtan över personens tid. En person med tid i vart och ett av handelns åtta arbeten får allt i Handel och inget i Umgås, den som bara samtalar får Umgås, och den som gör båda får båda',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, fore = { selected: ui.selected, del: ui.personDel, tid: ui.personFall['tid'] };
+    const HANDEL: SIM.Act[] = ['handla', 'koa', 'bytHos', 'marknad', 'koaDisk', 'betjana', 'stallaFram', 'gastMarknad'];
+    // skivorna som panelen visar dem: namnet och procenten i listan bredvid tårtan
+    const tarta = (acts: SIM.Act[]) => {
+      p.habit = {}; for (const a of acts) SIM.addHabit(p, a, 1, 3);
+      return Object.fromEntries([...personFlik.html().matchAll(/<span class="namn">([^<]*)<\/span><span class="pc">(\d+) %<\/span>/g)].map(m => [m[1]!, +m[2]!]));
+    };
+    const txt = (t: Record<string, number>) => Object.entries(t).map(([k, v]) => `${k} ${v} %`).join(', ') || 'tom', bara = (t: Record<string, number>, namn: string) => t[namn] === 100 && Object.keys(t).length === 1;
+    try {
+      ui.selected = p.id; ui.personDel = 'behov'; ui.personFall['tid'] = true;
+      const alla = tarta(HANDEL), var_ = HANDEL.map(a => [a, tarta([a])] as const), fel = var_.filter(([, t]) => !bara(t, 'Handel')), filt = tarta(['gastHandla']), prat = tarta(['samtal']), bada = tarta(['handla', 'samtal']);
+      return [
+        [`tid i alla åtta arbetena: ${txt(alla)}`, bara(alla, 'Handel')],
+        [`vart och ett för sig ger bara Handel${fel.length ? ` (fel: ${fel.map(([a, t]) => `${a} ${txt(t)}`).join('; ')})` : ''}`, !fel.length],
+        [`handlaren vid sin egen filt handlar också: ${txt(filt)}`, bara(filt, 'Handel')],
+        [`den som bara samtalar: ${txt(prat)}`, bara(prat, 'Umgås')],
+        [`lika mycket handel som samtal: ${txt(bada)}`, bada['Handel'] === 50 && bada['Umgås'] === 50],
+        ['samtalet i handeln är kvar: slaget är prata för alla utom den som ställer fram varor', HANDEL.every(a => SIM.ACTS[a].slag === (a === 'stallaFram' ? 'hantverk' : 'prata'))],
+      ];
+    } finally {
+      ui.selected = fore.selected; ui.personDel = fore.del; ui.personFall['tid'] = fore.tid as boolean;
+    }
   },
 };
