@@ -3028,6 +3028,11 @@ SCENARIER.ovrigtbruk = {
     // g har bara krukan i rummet: den behåller hon
     for (let i = 0; i < 20 && !harA(); i++) { a.bruk = undefined; askForGift(s, a, g); }
     const behollEn = hem.agare === g.id && !harA();
+    // en obränd kruka är inte färdig: g har den inte över, och den byts inte bort som pynt
+    const ra = newTing(s, kruka, 1, g.id); ra.ler = 1;
+    for (let i = 0; i < 20 && !harA(); i++) { a.bruk = undefined; askForGift(s, a, g); }
+    const raKvar = ra.agare === g.id && !harA();
+    s.ting = s.ting.filter(t => t !== ra);
     // med en kruka till i förrådet får a den, och g behåller pyntet i rummet
     newTing(s, kruka, 1, g.id);
     for (let i = 0; i < 20 && !harA(); i++) { a.bruk = undefined; askForGift(s, a, g); }
@@ -3059,6 +3064,7 @@ SCENARIER.ovrigtbruk = {
       [`krukan är både redskap och pynt (sättet att byta: ${rader})`, pyntRad],
       [`den som sover inne utan pynt saknar en lerkruka (${saknar ? 'ja' : 'nej'}, värd ${varde.toFixed(1)} för hen)`, saknar && varde === DELA.saknar],
       [`den som bara har sin kruka i rummet behåller den`, behollEn],
+      [`en obränd kruka byts inte bort som pynt (${raKvar ? 'kvar hos ägaren' : 'bytt'})`, raKvar],
       [`med en kruka till byter den som saknar pynt till sig en (${fick ? 'ja' : 'nej'}), och pyntet i rummet blir kvar (${kvar ? 'ja' : 'nej'})`, fick && kvar],
       [`den som fått en kruka saknar ingen mer`, mett],
       [`föräldern saknar en leksak när byn inte har någon (${lekUtan ? 'ja' : 'nej'}), men inte när det finns en (${lekMed ? 'ja' : 'nej'})`, lekUtan && !lekMed],
