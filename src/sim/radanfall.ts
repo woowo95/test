@@ -82,10 +82,12 @@ export function utrustningFor(tek: readonly string[], budget: number): RadUtr {
   for (const v of MANNISKOVAPEN) if (v !== 'hand' && byKanGora(tek, v) && grundvarde(v) <= b && sv({ ...u, vapen: v }) > sv(u)) u = { ...u, vapen: v };
   kvar -= u.vapen === 'hand' ? 0 : grundvarde(u.vapen);
   const plats = (k: string) => { const r = kladAv(k); return r ? (PLAGG as Record<string, { plats: string }>)[r.plagg]?.plats : k; };
+  const skydd = Object.keys(SKYDD).filter(k => byKanGora(tek, k)); // det byn kan göra, frågat en gång (steg 16.3.415)
   for (;;) {
     let bast: RadUtr | undefined, bv = 0, kost = 0;
-    const prova = (n: RadUtr, k: string) => { const g = grundvarde(k), d = (sv(n) - sv(u)) / Math.max(1, g); if (g <= kvar && d > bv) { bv = d; bast = n; kost = g; } };
-    for (const k of Object.keys(SKYDD)) if (!u.klader.includes(k) && byKanGora(tek, k)) prova({ ...u, klader: [...u.klader.filter(q => plats(q) !== plats(k)), k] }, k);
+    const nu = sv(u);
+    const prova = (n: RadUtr, k: string) => { const g = grundvarde(k); if (g > kvar) return; const d = (sv(n) - nu) / Math.max(1, g); if (d > bv) { bv = d; bast = n; kost = g; } };
+    for (const k of skydd) if (!u.klader.includes(k)) prova({ ...u, klader: [...u.klader.filter(q => plats(q) !== plats(k)), k] }, k);
     if (!u.skold && !TVA_HAND.has(u.vapen)) for (const k of SKOLDAR) if (byKanGora(tek, k) && (k !== 'jarnskold' || byKanGora(tek, 'jarn'))) prova({ ...u, skold: true, ...(k === 'jarnskold' ? { skoldJarn: true } : {}) }, k);
     if (!bast) break;
     u = bast; kvar -= kost;

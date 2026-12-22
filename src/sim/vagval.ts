@@ -100,78 +100,96 @@ const malKarta = (vl: Varlden, v: VarldMark, fs: Fardsatt, mal: Iterable<number>
 // km: målens kostnad (malKostnad), som gäller bara när vägen slutar där (steg 16.3.45): att komma fram till ett mål är ett eget
 // läge (det sista lagret, NB), som sökningen stannar i och inte går vidare från, och klar frågas bara där. Den som går förbi
 // ett mål, som en annan by på floden mitt på vägen, betalar rutans kostnad k[j] med vadet. Utan km är varje läge en ankomst
-// Sökningens listor återanvänds mellan sökningarna (steg 16.3.415): last säger vilken sökning som skrev läget (2 gånger numret, och
-// ett till när läget är klart), så att de inte töms varje gång. Högen är binär med (f, läge)
-let bG = new Float64Array(0), bFran = new Int32Array(0), bLast = new Int32Array(0), bMal = new Int32Array(0), hF = new Float64Array(4096), hI = new Int32Array(4096), sokNr = 0;
+// Sökningens listor återanvänds mellan sökningarna (steg 16.3.415): g är Infinity för ett läge ingen nått och -Infinity för ett som
+// är klart, och lägena som nåtts (nadda) ställs tillbaka när sökningen är slut. Högen är binär med (f, läge)
+let bG = new Float64Array(0), bFran = new Int32Array(0), bNadda = new Int32Array(0), hF = new Float64Array(4096), hI = new Int32Array(4096);
 // det som är lika för alla sökningar med samma kostnader: riktningarna man kan gå åt från varje ruta (inte ut ur världen och inte
 // snett förbi ett hörn), och hur mycket torrare vägen blir av ett steg in på rutan, rakt och snett
 interface Stegnat { at: Uint8Array; rakt: Uint8Array; snett: Uint8Array }
 const stegnat = new WeakMap<Float32Array, Stegnat>();
+const torrare = (c: number) => Math.min(255, Math.max(1, Math.round(c)));
 function stegnatFor(k: Float32Array, w: number, h: number): Stegnat {
   let r = stegnat.get(k);
   if (r) return r;
-  const n = w * h, at = new Uint8Array(n), rakt = new Uint8Array(n), snett = new Uint8Array(n), torrare = (c: number) => Math.min(255, Math.max(1, Math.round(c)));
+  const n = w * h, at = new Uint8Array(n), rakt = new Uint8Array(n), snett = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
+    const x = i % w, y = (i - x) / w, o = x < w - 1, v = x > 0, s = y < h - 1, u = y > 0;
     rakt[i] = torrare(k[i]); snett[i] = torrare(k[i] * S2);
-    const x = i % w, y = Math.floor(i / w);
-    let m = 0;
-    GRANNAR.forEach(([dx, dy], q) => { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && !(dx && dy && (k[y * w + nx] === Infinity || k[ny * w + x] === Infinity))) m |= 1 << q; });
-    at[i] = m;
+    const ko = o && k[i + 1] !== Infinity, kv = v && k[i - 1] !== Infinity, ks = s && k[i + w] !== Infinity, ku = u && k[i - w] !== Infinity; // riktningarna i GRANNAR:s ordning
+    at[i] = +o | +v << 1 | +s << 2 | +u << 3 | +(ko && ks) << 4 | +(ko && ku) << 5 | +(kv && ks) << 6 | +(kv && ku) << 7;
   }
   stegnat.set(k, r = { at, rakt, snett });
   return r;
 }
-// mot: ankomsten sökningen siktar mot (uppskattningen är fågelvägen på den snabbaste leden, mf), eller -1 när flera mål söks
+// uppskattningen: fågelvägen på den snabbaste leden (mf), som en tabell över avståndet i sidled och höjdled från målet i mitten;
+// ingen ruta kostar under 1 delat med den snabbaste leden
+let fagel = { w: 0, h: 0, mf: 0, tab: new Float64Array(0), noll: new Float64Array(0) };
+function fagelvag(w: number, h: number) {
+  const mf = maxFart(); // en gång per sökning (steg 12.1.104)
+  if (fagel.w === w && fagel.h === h && fagel.mf === mf) return fagel;
+  const tab = new Float64Array(4 * w * h);
+  for (let i = 0; i < tab.length; i++) { const dx = Math.abs(i % (2 * w) - w), dy = Math.abs(Math.floor(i / (2 * w)) - h); tab[i] = (Math.max(dx, dy) + (S2 - 1) * Math.min(dx, dy)) / mf; }
+  return fagel = { w, h, mf, tab, noll: new Float64Array(4 * w * h) };
+}
+// mot: rutan sökningen siktar mot, eller -1 när flera mål söks (då utan uppskattning)
 function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, mot: number, klar: (i: number, li: number) => boolean, km: Map<number, number>) {
-  const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten, S = NB + 1, mf = maxFart(); // S: lägena per ruta, torrheten och ankomsten
-  if (bG.length < w * h * S || bMal.length < w * h) { bG = new Float64Array(w * h * S); bFran = new Int32Array(w * h * S); bLast = new Int32Array(w * h * S); bMal = new Int32Array(w * h); sokNr = 0; }
-  if (++sokNr > 1e9) { bLast.fill(0); bMal.fill(0); sokNr = 1; }
-  const g = bG, fran = bFran, last = bLast, arMal = bMal, oppen = 2 * sokNr, stangd = oppen + 1, { at, rakt, snett } = stegnatFor(k, w, h);
-  const bx = mot < 0 ? 0 : mot % w, by = mot < 0 ? 0 : Math.floor(mot / w), dj = GRANNAR.map(([dx, dy]) => dy * w + dx);
-  for (const [i, c] of km) if (c !== Infinity) arMal[i] = sokNr;
-  let fH = hF, iH = hI, antal = 1;
+  const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten, S = NB + 1, n0 = w * h * S; // S: lägena per ruta, torrheten och ankomsten
+  if (bG.length < n0) { bG = new Float64Array(n0).fill(Infinity); bFran = new Int32Array(n0); bNadda = new Int32Array(n0); }
+  const g = bG, fran = bFran, nadda = bNadda, { at, rakt, snett } = stegnatFor(k, w, h), W2 = 2 * w, f0 = fagelvag(w, h), est = mot < 0 ? f0.noll : f0.tab;
+  const bx = mot < 0 ? 0 : mot % w, by = mot < 0 ? 0 : Math.floor(mot / w), dj = GRANNAR.map(([dx, dy]) => dy * w + dx), de = GRANNAR.map(([dx, dy]) => dy * W2 + dx);
+  let fH = hF, iH = hI, antal = 1, nr = 1, mal = -1;
   const a0 = a * S;
-  g[a0] = 0; fran[a0] = -1; last[a0] = oppen; fH[0] = 0; iH[0] = a0; // ensam i högen: uppskattningen spelar ingen roll
-  let mal = -1;
+  g[a0] = 0; fran[a0] = -1; nadda[0] = a0; fH[0] = 0; iH[0] = a0; // ensam i högen: uppskattningen spelar ingen roll
   while (antal) {
     const li = iH[0];
-    if (--antal) { // det sista flyttas till toppen och sjunker
+    if (--antal) { // det sista flyttas till toppen: hålet sjunker till botten längs de minsta, och det sista stiger dit det hör hemma
       const lf = fH[antal], l = iH[antal];
-      let n = 0;
-      for (;;) { let c = 2 * n + 1; if (c >= antal) break; if (c + 1 < antal && fH[c + 1] < fH[c]) c++; if (fH[c] >= lf) break; fH[n] = fH[c]; iH[n] = iH[c]; n = c; }
+      let n = 0, c = 1;
+      while (c + 1 < antal) { if (fH[c + 1] < fH[c]) c++; fH[n] = fH[c]; iH[n] = iH[c]; n = c; c = 2 * n + 1; }
+      if (c < antal) { fH[n] = fH[c]; iH[n] = iH[c]; n = c; }
+      while (n > 0) { const p = (n - 1) >> 1; if (fH[p] < lf) break; fH[n] = fH[p]; iH[n] = iH[p]; n = p; }
       fH[n] = lf; iH[n] = l;
     }
-    if (last[li] === stangd) continue;
-    last[li] = stangd;
+    const gi = g[li];
+    if (gi === -Infinity) continue; // redan klart
+    g[li] = -Infinity;
     const i = (li / S) | 0, b = li - i * S;
     if (b === NB) { if (klar(i, li)) { mal = li; break; } continue; } // vägen slutade här
     if (antal + 16 > fH.length) { hF = new Float64Array(2 * fH.length); hF.set(fH); hI = new Int32Array(2 * iH.length); hI.set(iH); fH = hF; iH = hI; }
-    const gi = g[li], m = at[i], y0 = (i / w) | 0, x0 = i - y0 * w;
+    const m = at[i], y0 = (i / w) | 0, e0 = mot < 0 ? W2 + 1 : (y0 - by + h) * W2 + i - y0 * w - bx + w;
     for (let q = 0; q < 8; q++) {
       if (!(m & (1 << q))) continue;
-      const j = i + dj[q], sn = q > 3, ank = arMal[j] === sokNr;
-      let kj = k[j];
+      const j = i + dj[q], kj = k[j], sn = q > 3;
       // steget in på rutan, och till ett mål också ankomsten dit med målets kostnad
-      for (let fram = 0; fram <= (ank ? 1 : 0); fram++) {
-        let nb: number;
-        if (fram) { kj = km.get(j)!; const c = sn ? kj * S2 : kj; nb = vat[j] ? 0 : Math.min(sist, b + Math.max(1, Math.round(c))); }
-        else { if (kj === Infinity) continue; nb = vat[j] ? 0 : b + (sn ? snett[j] : rakt[j]); if (nb > sist) nb = sist; }
-        const lj = j * S + (fram ? NB : nb), var_ = last[lj];
-        if (var_ === stangd) continue;
-        const c = sn ? kj * S2 : kj, ng = gi + (nb === sist ? c * extra : c);
-        if (var_ === oppen && ng >= g[lj]) continue;
-        g[lj] = ng; fran[lj] = li; last[lj] = oppen;
-        let f = ng;
-        if (mot >= 0) { let dx = x0 + GX[q] - bx, dy = y0 + GY[q] - by; if (dx < 0) dx = -dx; if (dy < 0) dy = -dy; f += (dx > dy ? dx + (S2 - 1) * dy : dy + (S2 - 1) * dx) / mf; } // ingen ruta kostar under 1 delat med den snabbaste leden
-        let n = antal++;
-        while (n > 0) { const p = (n - 1) >> 1; if (fH[p] <= f) break; fH[n] = fH[p]; iH[n] = iH[p]; n = p; }
-        fH[n] = f; iH[n] = lj;
+      let c = 0, lj = -1;
+      if (kj !== Infinity) {
+        let nb = vat[j] ? 0 : b + (sn ? snett[j] : rakt[j]);
+        c = sn ? kj * S2 : kj;
+        if (nb >= sist) { nb = sist; c *= extra; }
+        lj = j * S + nb;
+      }
+      let mk = mot < 0 || mot === j ? km.get(j) ?? Infinity : Infinity;
+      for (;;) {
+        if (lj >= 0) {
+          const ng = gi + c, go = g[lj];
+          if (ng < go) {
+            if (go === Infinity) nadda[nr++] = lj;
+            g[lj] = ng; fran[lj] = li;
+            const f = ng + est[e0 + de[q]];
+            let n = antal++;
+            while (n > 0) { const p = (n - 1) >> 1; if (fH[p] <= f) break; fH[n] = fH[p]; iH[n] = iH[p]; n = p; }
+            fH[n] = f; iH[n] = lj;
+          }
+        }
+        if (mk === Infinity) break;
+        c = sn ? mk * S2 : mk; lj = j * S + NB; mk = Infinity; // ankomsten
+        if (!vat[j] && b + torrare(c) >= sist) c *= extra;
       }
     }
   }
+  for (let x = 0; x < nr; x++) g[nadda[x]] = Infinity;
   return { fran, NB: S, mal };
 }
-const GX = GRANNAR.map(q => q[0]), GY = GRANNAR.map(q => q[1]);
 const spara = (fran: Int32Array, b: number, NB: number) => { const r: number[] = []; for (let i = b; i !== -1; i = fran[i]) r.push(Math.floor(i / NB)); return r.reverse(); };
 
 // den billigaste vägen från ruta a till ruta b (index i rutnätet), eller undefined om färdsättet inte kommer fram
