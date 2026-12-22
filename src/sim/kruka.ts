@@ -87,6 +87,9 @@ export function iElden(s: State, t: Ting) {
 // tiden i elden mäts när kokningen räknas (stepKok, varje minut), eftersom en gryta kokar kortare tid än det går mellan gångerna
 // krukorna räknas; stepKrukor tar slitaget för den tiden
 export function eldTid(s: State, dt: number) { for (const t of tingOf(s)) if (iElden(s, t)) t.eldT = (t.eldT ?? 0) + dt; }
+// det som kokas medan någon arbetar vid elden (vattnet, teet, tjäran: fälten eld och kokas i TILLVERKA) får sin kruka först när det
+// är klart (KLAR i steg.ts), och krukan har då stått i elden så länge arbetet tog, i minuter
+export function kokadI(t: Ting, min: number) { if (krukaAv(t.k)) t.eldT = (t.eldT ?? 0) + min * 60; }
 // ---------- krukan bärs till elden (steg 16.3.294) ----------
 // Den torra krukan (och det andra som formats av lera, oljelampan) bärs av sin ägare, eller av vem som helst när den är byns,
 // till den närmaste elden (ELDARBETEN: elden tänds eller får ved först, så att den brinner bränningen ut) och ställs på en fri
