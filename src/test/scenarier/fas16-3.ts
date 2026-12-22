@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197 och 16.3.198).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197, 16.3.198 och 16.3.199).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, harHamtat, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -6838,8 +6838,8 @@ SCENARIER.faltarbetstid = {
       const tk = p.task = { act: 'vatten', phase: 'go', tx: v.spot.x, ty: v.spot.y, until: s.now + SIM.HOUR, carry: 0, falt: v.falt, ref: v.ref, tool: v.karl, why: v.why } as SIM.Task;
       const vata = () => f.r!.filter(r => (r.fu ?? 0) > 0.3).length;
       let fram = 0, forsta = 0, vidFram = -1, halv = -1;
-      for (let i = 0; i < 6 * 3600 && p.task === tk; i++) {
-        mar(p); SIM.step(s, BEAT);
+      for (let i = 0; i < 3 * 3600 && p.task === tk; i++) {
+        mar(p); SIM.step(s, SIM.KLOCKA.slag);
         if (!fram && tk.vattnar) { fram = s.now; vidFram = vata(); }
         if (fram && !forsta && vata()) forsta = s.now;
         if (fram && halv < 0 && s.now - fram >= 7.5 * MIN) halv = vata();
@@ -6852,13 +6852,12 @@ SCENARIER.faltarbetstid = {
     const bereda = (kompost: boolean, spade: boolean) => {
       const { s, p } = bas(), f = falt(s, p, 4, () => ({ st: 'sa' })), i = SIM.faltRuta(f, 0);
       f.r![0] = { st: 'bereda' }; SIM.sammanfatta(f); s.bord = { [i]: 0.4 };
-      if (kompost) SIM.setAmount(s, 'kompost', 1);
-      if (spade) SIM.addTool(s, 'benspade', p);
+      if (spade) for (const q of vuxna(s)) SIM.addTool(s, 'benspade', q); // alla har en, så att ingen lånar hens
       const tk = p.task = { act: 'odla', tool: 'bereda', phase: 'do', ref: f.id, fr: 0, tx: i % SIM.W + 0.5, ty: Math.floor(i / SIM.W) + 0.5, until: s.now, carry: 0 } as SIM.Task;
-      if (kompost) harHamtat(s, p, 'odla', { kompost: 1 });
-      p.x = tk.tx; p.y = tk.ty; SIM.startOdla(s, p, tk);
+      if (kompost) { tk.items = { kompost: 1 }; tk.ag = { kompost: { 0: 1 } }; tk.hamtad = 1; } // hen har burit dit den
+      p.x = tk.tx; p.y = tk.ty; SIM.iRackhall(p.x, p.y, () => SIM.startOdla(s, p, tk));
       const t0 = s.now, plan = (tk.until - s.now) / MIN;
-      for (let n = 0; n < 3600 && f.r![0].st === 'bereda'; n++) { mar(p); SIM.step(s, BEAT); }
+      for (let n = 0; n < 3600 && f.r![0].st === 'bereda'; n++) { mar(p); SIM.step(s, SIM.KLOCKA.slag); }
       return { tid: (s.now - t0) / MIN, plan, bord: SIM.bordighet(s, i), klar: f.r![0].st === 'sa' };
     };
     const utan = bereda(false, false), med = bereda(true, false), utanS = bereda(false, true), medS = bereda(true, true);
