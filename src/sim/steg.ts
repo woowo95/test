@@ -88,7 +88,7 @@ import { RELT, stepRelationer } from './relationer';
 import { MINNE, turKrok, areaOf, fearPlace, forget, tillitVaxer, lookAround, observe, plockad, radslaVid, sees, sightOf, trorOm } from './minne';
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
-import { VAR, ageIndex, hourOf, isLight } from './tid';
+import { VAR, ageIndex, hourOf, isLight, klSlaget } from './tid';
 import { ACTS, redskapTal, toolRow } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
@@ -550,10 +550,11 @@ const rumAntal = (s: State, c: Slag) => {
   return c.inRum;
 };
 // Registret över byns system och hur ofta de räknas (steg 10.2.14). sek = hur ofta i sekunder (0 = varje slag), fas = var i
-// perioden (0–1; utspritt så att inte allt räknas i samma slag). fn får tiden sedan systemet räknades sist (dt sekunder).
+// perioden (0–1; utspritt så att inte allt räknas i samma slag). kl = timmen (lokal tid, som klockan i spelet) för det som hör
+// till ett klockslag och räknas en gång per dygn, i det slag då timmen börjar (steg 16.3.380). fn får tiden sedan systemet räknades sist (dt sekunder).
 // Slaget anropar systemen bara härifrån, i den här ordningen; ett nytt system får en rad här, satt efter hur fort det
 // ändras på riktigt. npm run kostnad visar datortiden per rad
-type Takt = { namn: string; sek: number; fas?: number; fn: (s: State, dt: number, c: Slag) => void };
+type Takt = { namn: string; sek: number; fas?: number; kl?: number; fn: (s: State, dt: number, c: Slag) => void };
 export const TAKTER: Takt[] = [
   { namn: 'kartan', sek: 0, fn: s => { gridOf(s); stationRutor(s); sakerPaGolvet(s); angMark(s); } }, // väggarna och rummen, hyllorna och sakerna på golvet (steg 2.3.6), så att vägsökningen vet var de står
   { namn: 'rummens plus', sek: 3600, fn: s => rumPlusTimme(s) }, // det som passar bra ihop i rummen, räknat vid timmens början (rum.ts, steg 12.1.210)
@@ -633,10 +634,10 @@ export const TAKTER: Takt[] = [
   { namn: 'stepRykten', sek: 3600, fn: (s, dt) => { stepRykten(s, moodOf, dt / HOUR_S); } },
   { namn: 'glomRykten', sek: 14400, fn: (s, dt) => { glomRykten(s, dt / HOUR_S); } },
   { namn: 'stepBerattelser', sek: 3600, fn: s => { stepBerattelser(s); } },
-  { namn: 'kvällen före styret', sek: 86400, fas: STR.timme / 24, fn: s => { kvallForeStyret(s); } }, // trons krets och dopet (styre.ts)
+  { namn: 'kvällen före styret', sek: 86400, kl: STR.timme, fn: s => { kvallForeStyret(s); } }, // trons krets och dopet (styre.ts)
   { namn: 'stepStyre', sek: 3600, fn: (s, dt) => { stepStyre(s, dt / HOUR_S); } },
-  { namn: 'styrets kväll', sek: 86400, fas: STR.timme / 24, fn: s => { styretsKvall(s); } }, // domen, omröstningen och det som tas upp (styre.ts)
-  { namn: 'hirden', sek: 86400, fas: STR.timme / 24, fn: s => { hirdDygn(s); } }, // efter kvällens omröstning går man med i hirden eller lämnar den (hird.ts, steg 15.5.5)
+  { namn: 'styrets kväll', sek: 86400, kl: STR.timme, fn: s => { styretsKvall(s); } }, // domen, omröstningen och det som tas upp (styre.ts)
+  { namn: 'hirden', sek: 86400, kl: STR.timme, fn: s => { hirdDygn(s); } }, // efter kvällens omröstning går man med i hirden eller lämnar den (hird.ts, steg 15.5.5)
   { namn: 'rotStumps', sek: 3600, fn: s => { rotStumps(s); } },
   { namn: 'tidyStore', sek: 3600, fn: s => { tidyStore(s); } },
   { namn: 'vaggRensa', sek: 3600, fn: s => { vaggRensa(s); } },
@@ -644,21 +645,21 @@ export const TAKTER: Takt[] = [
   { namn: 'sällskapen på vägen', sek: 600, fn: (s, dt) => resaBehov(s, dt * SEC) }, // mättnaden, vätskan och orken (resa.ts, steg 11.5.6)
   { namn: 'världen', sek: 300, fn: s => { if (s.vackt === undefined && s.vacktPlats === undefined) varldSteg(s); } }, // världens perioder och kön, räknade mot klockan (varldslag.ts, steg 11.2.17)
   { namn: 'huvudbyns rad', sek: 3600, fn: s => { if (s.varld && s.vackt === undefined && s.vacktPlats === undefined) skrivHuvudRad(s); } }, // talen i huvudbyns rad i världen (radtal.ts, steg 11.2.9)
-  { namn: 'skatten', sek: 86400, fas: SKATT.timme / 24, fn: (s, dt) => { skattDygn(s, dt * SEC); } }, // skatten på rikedomen (skatt.ts, steg 10.5.3)
-  { namn: 'budgeten', sek: 86400, fas: SKATT.timme / 24, fn: s => { if (s.budget) budgetDygn(s); lonDygn(s); } }, // budgeten delar byns förråd, efter skatten (budget.ts, steg 10.5.7)
+  { namn: 'skatten', sek: 86400, kl: SKATT.timme, fn: (s, dt) => { skattDygn(s, dt * SEC); } }, // skatten på rikedomen (skatt.ts, steg 10.5.3)
+  { namn: 'budgeten', sek: 86400, kl: SKATT.timme, fn: s => { if (s.budget) budgetDygn(s); lonDygn(s); } }, // budgeten delar byns förråd, efter skatten (budget.ts, steg 10.5.7)
   { namn: 'kassan', sek: 30, fn: s => { if (s.foretag?.length) kassaTakt(s); } }, // den som kan betjäna kallas till disken (kassa.ts, steg 14.1.6)
   { namn: 'företagen', sek: 3600, fn: s => { foretagTimme(s); foretagMarknad(s); } }, // företagens hus och ägare (foretag.ts, steg 14.1.5)
-  { namn: 'marknaden', sek: 86400, fas: 19 / 24, fn: s => { marknadDygn(s); } }, // är det värt att mötas på torget i morgon? (marknad.ts, steg 14.1.14)
+  { namn: 'marknaden', sek: 86400, kl: 19, fn: s => { marknadDygn(s); } }, // är det värt att mötas på torget i morgon? (marknad.ts, steg 14.1.14)
   { namn: 'företagens gäster kommer', sek: 3600, fn: (s, dt) => foretagsgasterKommer(s, dt) }, // steg 14.1.11
   { namn: 'marknadens gäster kommer', sek: 60, fn: s => marknadsgasterKommer(s) }, // varje grannby när dess tid att ge sig av kommit (steg 15.2.15, 16.1.164)
-  { namn: 'företagens dygn', sek: 86400, fas: (SKATT.timme + 1) / 24, fn: s => { foretagDygn(s); } }, // nya företag, efter skatten och lönerna
-  { namn: 'rädslan', sek: 86400, fas: STR.timme / 24, fn: (s, dt) => { raddDygn(s, dt); } }, // rädslan för handlingar bleknar och berättas vidare, också i en by utan ledare (radsla.ts, steg 12.1.60 och 12.1.84)
+  { namn: 'företagens dygn', sek: 86400, kl: SKATT.timme + 1, fn: s => { foretagDygn(s); } }, // nya företag, efter skatten och lönerna
+  { namn: 'rädslan', sek: 86400, kl: STR.timme, fn: (s, dt) => { raddDygn(s, dt); } }, // rädslan för handlingar bleknar och berättas vidare, också i en by utan ledare (radsla.ts, steg 12.1.60 och 12.1.84)
   { namn: 'gravDygn', sek: 86400, fas: 0.37, fn: s => { gravDygn(s); } }, // gravarna som vuxit igen helt (steg 10.4.8)
   { namn: 'gudlös', sek: 86400, fas: 0.81, fn: s => { gudlosDygn(s); } }, // den som håller sig borta från tron (rykten.ts, steg 12.1.173)
   { namn: 'kultTimme', sek: 3600, fn: (s, dt) => { kultTimme(s, dt / HOUR_S); } },
   { namn: 'tvivlet', sek: 14400, fn: (s, dt) => { tvivelTimme(s, dt / HOUR_S); } }, // tvivlet bleknar, och den svaga tron lämnas (kult.ts, steg 15.1.125)
   { namn: 'kyrkaTimme', sek: 3600, fn: (s, dt) => { kyrkaTimme(s, dt / HOUR_S); } },
-  { namn: 'kyrkans dygn', sek: 86400, fas: KYRKA_TIMME / 24, fn: s => { kyrkaDygn(s); } }, // skatten, helgonen, kvädena, välsignelsen och buden (kyrka.ts)
+  { namn: 'kyrkans dygn', sek: 86400, kl: KYRKA_TIMME, fn: s => { kyrkaDygn(s); } }, // skatten, helgonen, kvädena, välsignelsen och buden (kyrka.ts)
   { namn: 'seden andlig', sek: 3600, fn: s => { andligTimme(s); } }, // seden Världslig – Andlig låses upp (kyrka.ts)
   { namn: 'wearBuild', sek: 21600, fn: (s, dt, c) => { wearBuild(s, dt / HOUR_S, c.ai); } },
   { namn: 'stepByggnader', sek: 3600, fn: s => { stepByggnader(s); } },
@@ -798,8 +799,17 @@ function nodAvbryter(p: Person, t: Task, a: number) {
 const TAKT_OFF: number[] = [];
 // radens förskjutning inom perioden ur namnet, så att en ny rad i TAKTER inte flyttar de andra
 const namnFas = (n: string) => { let h = 2166136261; for (let i = 0; i < n.length; i++) h = Math.imul(h ^ n.charCodeAt(i), 16777619); return (h >>> 0) / 2 ** 32; };
+// det som hör till ett klockslag (kl): räknas när klockan slagit kl sedan sist. Har den flyttats mer än ett dygn (ett prov) räknas
+// raden direkt, som i taktDt
+function klDt(s: State, t: Takt, kl: number, now: number, dtSec: number) {
+  const tk = s.takter ??= {}, sist = tk[t.namn], k = klSlaget(now, kl);
+  if (sist !== undefined && sist <= now && sist >= k.fran) return undefined;
+  tk[t.namn] = now;
+  return sist === undefined || sist > now || now - sist > k.fran - k.fore + dtSec * SEC ? dtSec : (now - sist) / SEC;
+}
 function taktDt(s: State, t: Takt, i: number, now: number, dtSec: number) {
   if (t.sek <= 0) return dtSec;
+  if (t.kl !== undefined) return klDt(s, t, t.kl, now, dtSec);
   // (det som räknas i hela timmar går vid timmens början, som klockan i spelet: motgångarna, vädret och dygnets händelser följer
   // timmen; det som räknas oftare sprids över perioden)
   const tk = s.takter ??= {}, P = t.sek * SEC, off = TAKT_OFF[i] ??= (t.fas ?? (t.sek % 3600 === 0 ? 0 : namnFas(t.namn))) * P; // radens förskjutning räknas en gång
