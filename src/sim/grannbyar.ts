@@ -13,21 +13,22 @@
 // rak linje från elden i grannbyns väderstreck når kanten, eller närmaste land längs kanten; handlaren (handel.ts),
 // främlingen (liv.ts) och rövarna (rovare.ts) kommer in och går hem där, och utan värld gäller den närmaste kanten
 // (`kanterna` i varg.ts). Den som flyr i en strid går mot närmaste kanten. Scenarierna `klanbort` och `rattkant`.
-import { ALDER, ageOf, count, log } from './folk';
+import { ALDER, ageOf, count, isKin, living, log, relKey } from './folk';
 import { kronika } from './historik';
 import { notis } from './notiser';
+import { relMed } from './gastrel';
 import { KLAN, Klan, KlanPerson, klanById, klanMellan, nyKlan } from './klaner';
 import { eldPlats, getMap } from './karta';
 import { streckAv } from './ord';
 import { nyaGrannar } from './grannat';
-import { hinder, laggPlats, VarldPlats } from './landmarken';
+import { byPlats, hinder, laggPlats, VarldPlats } from './landmarken';
 import { byRutor } from './placering';
 import { BYSORTER, radKrok, VarldRad } from './radtal';
 import { FORHIST, forhistoria } from './forhistoria';
 import { narmasteMal } from './vagval';
 import { varldHandelse } from './varldkronika';
 import { medVarld, varldMark } from './varlden';
-import { hemPlats } from './ort'; // byns egen plats (steg 12.1.64)
+import { hemPlats, larOrt, O_KANT } from './ort'; // byns egen plats (steg 12.1.64)
 import { MARK_IDS, VARLD, VARLDMARK, VarldMark } from './varldmark';
 import { H, Person, State, T, W } from './typer';
 
@@ -113,13 +114,16 @@ export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<
   if (pop < KLAN.utbrytFran || grupp.length < 2) return undefined;
   const vuxna = grupp.filter(p => ageOf(p, s.now) >= ALDER.vuxen), forst = vuxna[0] ?? grupp[0];
   const namn = `${forst.name}${/[sxz]$/.test(forst.name) ? '' : 's'} folk`;
-  const per = grupp.map(p => ({ namn: p.name, sex: p.sex, roll: vuxna.includes(p) ? 'grundare' : 'barn', id: p.id } as KlanPerson));
+  const per = grupp.map(p => ({ namn: p.name, sex: p.sex, roll: vuxna.includes(p) ? 'grundare' : 'barn', id: p.id, rel: relMed(s, p) } as KlanPerson));
   const k = nyGrannby(s, grupp.length, KLAN.utbrytInst, { namn, personer: per });
   k.utbrytare = true; k.grundad = s.now;
   k.styrka = Math.max(1, vuxna.length);
   const r = s.varld?.rader?.find(x => x.nr === k.rad);
   if (r) { r.grundad = s.now; r.fran = s.varld!.huvud; r.tal.styrka = k.styrka; varldHandelse(s.varld!, 'delad', s.now, { by: s.varld!.huvud, mot: r.nr }); }
   if (r && bar) radKrok.last(r, bar); // det de bar följer med till den nya byn (steg 15.1.192)
+  // de berättar för dem de känner i byn var de slår sig ner (steg 16.3.268)
+  const p = r && byPlats(s.varld!, r.nr);
+  if (p) for (const q of living(s)) { const av = grupp.find(g => isKin(g, q) || s.rels[relKey(g.id, q.id)]); if (av) larOrt(s, q, p.nr, O_KANT, 1, { src: av.id }); }
   count(s, 'utbrytning');
   const text = `${namn} är en ny by vid ${k.hem}: ${grupp.map(p => p.name).join(', ')} som lämnade byn.${forst.flyttSkal?.text ? ` ${forst.flyttSkal.text}` : ''}`; // skälet (B.42)
   log(s, text, 'world', grupp.map(p => p.id)); notis(s, 'utflytt', text, grupp.map(p => p.id));

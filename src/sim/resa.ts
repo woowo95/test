@@ -70,6 +70,7 @@ import type { Skill } from './typer';
 import { kommHem } from './ute';
 import { larOrt, O_BESOKT, O_KANT, radBesoker } from './ort';
 import { findL } from './minne';
+import { slaktRel } from './gastrel';
 import { BYSORTER, radNr, type VarldRad } from './radtal';
 import { byPaslag, gruppAv, radHar, radPaslag, radPrisAndras, radTar } from './priser';
 import { rnd } from './slump';
@@ -139,6 +140,7 @@ export const RESA = balans('resa', {
   // turnén (steg 11.8.18)
   turneGava: 30, // gåvan (i grundvärde, hela saker) en grannby ger den bästa, som hela byn talar om, efter ett framträdande; mindre för den mindre kända och skickliga
   turneVan: 10, // grannbyn måste tycka så här bra om byn (hållningen, -100 till 100) för att ta emot en turné
+  slaktVarde: 0.2, // det väntade värdet av att hälsa på släkt och nära vänner i en grannby, per poäng i relationen till dem (arbetstimmar; släkt har 25 från början, REL.slakt)
   seVarde: 15, // det väntade värdet av att se en plats man bara hört rykten om, för en medelmåttigt nyfiken (arbetstimmar)
   omvag: 1.5, // en väg ingen gått räknas som fågelvägen gånger så här mycket
   poangTim: 1, // så ofta (timmar i spelet) resans poäng för varje plats räknas om (steg 12.1.11)
@@ -361,7 +363,7 @@ export const RESMAL = {
   handel: { namn: 'Handel', resa: 'en handelsresa', mal: ['by', 'handelslager'], stannar: 1 },
   uppdrag: { namn: 'Uppdrag', resa: 'ett uppdrag', mal: ['by', 'ruin', 'helig', 'gravhog', 'runsten', 'fyndplats', 'utpost', 'rovarlager', 'gomma', 'karavanrest'], stannar: 1 },
   turne: { namn: 'Turné', resa: 'en turné', mal: ['by'], stannar: 1 },
-  slakt: { namn: 'Besök hos släkt', resa: 'ett besök hos släkten', mal: ['by'], stannar: 2 },
+  slakt: { namn: 'Besök hos släkt', resa: 'en släktresa', kort: 'en färd', syfte: ' för att hälsa på släkt och vänner', mal: ['by'], stannar: 2 },
   se: { namn: 'Se en plats', resa: 'en färd för att se platsen', kort: 'en färd', syfte: ' för att se platsen', mal: ['ruin', 'helig', 'gravhog', 'runsten', 'fyndplats', 'karavanrest', 'rastplats', 'by', 'handelslager', 'utpost'], stannar: 0.25 },
   sandebud: { namn: 'Sändebud', resa: 'en färd som sändebud', kort: 'en färd', syfte: ' som sändebud', mal: ['by'], stannar: 1 },
   budbarare: { namn: 'Budbärare', resa: 'en färd med ett bud', kort: 'en färd', syfte: ' med ett bud', mal: ['by'], stannar: 0.25 }, // den som utlyst ett uppdrag skickar det till en grannby (steg 11.8.13, utlysa.ts)
@@ -1642,6 +1644,11 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
     if (skal !== 'sandebud' && q.k === 'by' && r && BYSORTER[r.sort].folk && r.tal.folk > 0 && (r.syn?.inst ?? -100) >= RESA.turneVan) {
       const g = RESA.turneGava * turneKraft(s, p);
       if (g > varde) { skal = 'turne'; varde = g; varor = []; kop = []; }
+    }
+    // besöket hos släkten och de nära vännerna (steg 16.3.268): relationen till dem som bor där
+    if (skal !== 'sandebud' && q.k === 'by' && r?.syn && BYSORTER[r.sort].folk && r.tal.folk > 0) {
+      const g = RESA.slaktVarde * slaktRel(s, p, r.syn);
+      if (g > varde) { skal = 'slakt'; varde = g; varor = []; kop = []; }
     }
     // ett uppdrag personen tror på (steg 11.8.4): den trodda belöningen gånger tilltron, mot samma kostnad och risk som annat
     let uid: number | undefined;

@@ -2980,7 +2980,7 @@ const mulberry = (frö: number) => () => { frö = (frö + 0x6D2B79F5) | 0; let t
 
 SCENARIER.handelsresa = {
   text: 'Huvudbyns handelsresa (steg 11.6.11, resaVaror och resaPlan i resa.ts): byn reser för att sälja det den har över till den by där den tror att varorna är värda mest, efter prisminnena, och inte till en by den inget vet om. Det byn har brist på köps där det tros vara billigare än hemma, för byns silver, och tas hem',
-  env: { BALANS: 'resa.turneGava=0' }, // turnén (steg 11.8.18) prövas i scenariot turne
+  env: { BALANS: 'resa.turneGava=0,resa.slaktVarde=0' }, // turnén (steg 11.8.18) prövas i scenariot turne och besöket hos släkten (steg 16.3.268) i slaktbesok
   kor: () => {
     const s = SIM.cloneState(testBy(30, naraGranne)), vl = s.varld!, hem = SIM.byPlats(vl, vl.huvud!)!;
     vl.bud = undefined; // inget bud väntar på att skickas (sändebudet vinner annars)

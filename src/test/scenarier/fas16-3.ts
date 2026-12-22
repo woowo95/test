@@ -6570,3 +6570,39 @@ SCENARIER.ledfara = {
     return [...prov('obanad mark', trampad(andra!)), ...prov('rövarland', lager)];
   },
 };
+
+SCENARIER.slaktbesok = {
+  text: 'Steg 16.3.268: besöket hos släkten (RESMAL.slakt i resa.ts, slaktRel i gastrel.ts): en bybo vars föräldrar brutit sig ut och grundat en egen by reser ibland dit med skälet släkt, och en bybo som bara är bekant med dem gör det inte. En nära vän och den som själv kom från en by har också någon att besöka där',
+  kor: () => {
+    const s = SIM.cloneState(testBy(10)), vl = s.varld!; vl.bud = undefined; vl.uppdrag = undefined; vl.sallskap = [];
+    const [a, b, c] = vuxna(s).filter(q => SIM.ageOf(q, s.now) < 60 && SIM.kanGa(q) && !SIM.isSick(q, s.now)) as [SIM.Person, SIM.Person, SIM.Person];
+    // a:s föräldrar grundar en egen by. b är bekant med dem och c en nära vän till modern, och ingen vet något om andra platser
+    const m = nyInvanare(s, 'k', 50), f = nyInvanare(s, 'm', 52); m.partner = f.id; f.partner = m.id; a.mother = m.id; a.father = f.id;
+    for (const q of living(s)) { q.lardomar = (q.lardomar ?? []).filter(l => l.k !== 'ort'); q.skill.skaldskap = 0; q.bedrift = undefined; if (q !== m && q !== f) q.fran = undefined; } // (och ingen är en känd skald som hellre reser på turné)
+    for (const [q, vm, vf] of [[a, 55, 40], [b, 20, 20], [c, 70, 10]] as const) { SIM.getRel(s, q, m).op = vm; SIM.getRel(s, q, f).op = vf; Object.assign(q.pot, { nyfikenhet: 12, mod: 12 }); }
+    const k = SIM.utbrytning(s, [m, f], SIM.KLAN.utbrytFran, SIM.leave(s, m, f))!, plats = SIM.byPlats(vl, k.rad!)!;
+    const plan = (q: SIM.Person, st = s) => SIM.resaPlan(st, st.people.find(x => x.id === q.id)!, 99, 99), [pa, pb, pc] = [a, b, c].map(q => plan(q));
+    // valet av aktivitet, många gånger: hur ofta resan till släkten vinner över det andra på nivån Förbättra
+    const valt = (q: SIM.Person) => { const st = SIM.cloneState(s), x = st.people.find(y => y.id === q.id)!; let n = 0; for (let i = 0; i < 300; i++) if (SIM.forbattraKandidater(st, x).sort((u, v) => v.sc - u.sc)[0]?.id === 'samlaResa' && plan(q, st)?.skal === 'slakt') n++; return n; };
+    const na = valt(a), nb = valt(b);
+    // den som själv kom från byn: släkten där är inte namngiven
+    const s2 = SIM.cloneState(s), b2 = s2.people.find(q => q.id === b.id)!; b2.fran = k.id; const fran = SIM.slaktRel(s2, b2, k);
+    // modern och fadern är borta: då finns ingen att besöka
+    const s3 = SIM.cloneState(s), k3 = SIM.klanById(s3, k.id)!; k3.doda = k3.personer.map(q => ({ namn: q.namn, av: -1, t: s.now })); const doda = plan(a, s3)?.skal;
+    // a samlar till resan och går dit
+    const sl = pa && SIM.samlaResa(s, a, pa); if (sl) sl.krav = 0;
+    const framme = () => !!sl && sl.skede === 'framme';
+    korTills(s, framme, 12 * 3600);
+    const varit = SIM.kannerOrt(s, a, plats.nr) === SIM.O_BESOKT; if (sl) SIM.redogorelse(s, sl, s.now + 2 * SIM.DAY);
+    const rad = s.log.find(l => l.text.includes('släktresa'))?.text;
+    return [
+      [`${a.name} vill hälsa på sina föräldrar i ${k.namn} (${pa?.skal}, värde ${pa?.varde})`, pa?.skal === 'slakt' && pa.mal === plats.nr],
+      [`${b.name}, som bara är bekant med dem, har ingen att besöka (${pb?.skal ?? 'ingen resa'})`, SIM.kannerOrt(s, b, plats.nr) !== undefined && SIM.slaktRel(s, b, k) === 0 && pb?.skal !== 'slakt'],
+      [`${c.name} hälsar på sin nära vän, men det är värt mindre än båda föräldrarna (${pc?.skal}, värde ${pc?.varde})`, pc?.skal === 'slakt' && pc.varde < (pa?.varde ?? 0)],
+      [`i valet av aktivitet vinner resan ibland (${na} av 300), och för ${b.name} aldrig (${nb})`, na > 0 && na < 300 && nb === 0],
+      [`den som kom från byn har släkt där (relationen ${fran})`, fran === SIM.REL.slakt],
+      [`är föräldrarna döda finns ingen att besöka (${doda ?? 'ingen resa'})`, doda !== 'slakt'],
+      [`${a.name} kom fram till ${k.namn} och berättar hemma ("${rad ?? ''}")`, framme() && varit && !!rad?.includes(k.namn)],
+    ];
+  },
+};

@@ -164,6 +164,11 @@ export function gastHemOrt(s: State, g: Person): number | undefined {
   const vl = s.varld, rad = gastHemRad(s, g);
   return vl && rad !== undefined ? byPlats(vl, rad)?.nr : undefined;
 }
+// den som flyttat hit från byn med raden rad har bott där och minns var den ligger (steg 16.3.268)
+export function minnsHembyn(s: State, p: Person, rad: number | undefined) {
+  const nr = s.varld && rad !== undefined ? byPlats(s.varld, rad)?.nr : undefined;
+  if (nr !== undefined) larOrt(s, p, nr, O_BESOKT, 1);
+}
 // gästen g berättar för bybon p var hen bor: p känner platsen med säkerheten c
 export function horOmGast(s: State, p: Person, g: Person, c: number) {
   const nr = p.gast ? undefined : gastHemOrt(s, g);

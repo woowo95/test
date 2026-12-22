@@ -424,14 +424,14 @@ function egenHtml(p: Person) {
 function relHtml(p: Person) {
   return relInne(p) + utanforHtml(p);
 }
-// gästerna bybon har en relation till (steg 4.5.7.11): handlaren som är i byn står också i listan ovanför, märkt gäst, och alla
+// gästerna och de utflyttade bybon har en relation till (steg 4.5.7.11 och 16.3.268): handlaren som är i byn står också i listan ovanför, märkt gäst, och alla
 // under "Utanför byn" längst ner, hopfällt
 function utanforHtml(p: Person) {
   const g = gastRelationer(s, p);
   if (!g.length) return '';
   const id = `utanfor-${p.id}`, h = s.handlare;
   const rad = (x: (typeof g)[number]) => { const har = h && hp(s, h).name === x.q.namn && klanById(s, hp(s, h).gast!.klan)?.namn === x.klan; return gastRelRad(har ? `<button class="plink" data-id="${h!.id}" type="button">${esc(x.q.namn)}</button>` : `<span>${esc(x.q.namn)}</span>`, x.r, undefined, false, x.klan); };
-  return `<h3 class="klick falla" ${fallUt(id)} title="Gästerna hen känner">Utanför byn ${hjalpOppen(id) ? '▾' : '▸'}</h3>${hjalpOppen(id) ? `<ul class="rels">${g.map(rad).join('')}</ul>` : ''}`;
+  return `<h3 class="klick falla" ${fallUt(id)} title="De hen känner i andra byar">Utanför byn ${hjalpOppen(id) ? '▾' : '▸'}</h3>${hjalpOppen(id) ? `<ul class="rels">${g.map(rad).join('')}</ul>` : ''}`;
 }
 function relInne(p: Person) {
   const sarskild = (q: Person) => p.partner === q.id || p.bast === q.id || p.arke === q.id || p.mentor === q.id || q.mentor === p.id || !!p.rivaler?.includes(q.id);
