@@ -6527,3 +6527,62 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+// en väckt by i den gemensamma testvärlden för somnafasta: med eller utan förbindelse med huvudbyn
+function somnaBy(syn: boolean) {
+  const s = SIM.cloneState(testBy(3)), vl = s.varld!;
+  const r = (vl.rader ?? []).filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q) && q.tal.folk >= 6 && SIM.radLedare(q) && q.syn)[0];
+  if (!r) return undefined;
+  if (!syn) delete r.syn;
+  r.tal.folk = 20; r.tro = { namn: 'Åskan', andel: 30, krig: 40 };
+  if (r.syn) r.syn.krigisk = 40;
+  const tek = r.tek.find(k => SIM.TEK[k] && !r.tek.some(q => SIM.TEK[q]?.krav.includes(k)))!; // en teknik som ingen av de andra bygger på
+  return { s, vl, r, tek };
+}
+const troAndel = (b: SIM.State) => { const f = living(b), tr = b.tron?.[0]; return { namn: tr?.namn, n: f.filter(p => p.tro !== undefined && p.tro === tr?.id).length, av: f.length }; };
+SCENARIER.somnafasta = {
+  text: 'Steg 16.3.353: det en väckt by ändrat i teknikerna, tron och ledaren skrivs till raden när den somnar (somna i vacktsomna.ts). En by glömmer en teknik, får dubbelt så många troende och byter ledare; när den väckts igen kan ingen tekniken, andelen troende är den nya och den nya ledaren leder. En by som somnar utan att något ändrats har samma tro, ledare och tekniker som förut, och det världen ändrat i raden under tiden finns kvar',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    // utan ändring: raden är som förut, i en by huvudbyn känner och i en den inte känner
+    for (const syn of [true, false]) {
+      const o = somnaBy(syn), namn = syn ? 'känd by' : 'okänd by';
+      if (!o) return [['en by i världen med en ledare', false]];
+      const { s, r } = o, bild = () => JSON.stringify([r.tek, r.tro, r.ledare, r.fasta.map(f => [f.namn, f.roll, f.dor])]), fore = bild(), n0 = (o.vl.kronika ?? []).length;
+      const b = SIM.vackBy(s, r.nr)!;
+      ut.push([`${namn}: radens ledare leder den väckta byn (${SIM.ledareOf(b)?.name}, raden ${SIM.radLedare(r)!.namn})`, SIM.ledareOf(b)?.name === SIM.radLedare(r)!.namn]);
+      SIM.somna(s, b);
+      ut.push([`${namn}: utan ändring är tekniken, tron och ledaren som förut`, bild() === fore && (o.vl.kronika ?? []).length === n0]);
+    }
+    // med ändring; den gamla ledaren är död, eller lever kvar i byn
+    for (const [syn, dod] of [[true, true], [true, false], [false, true]] as const) {
+      const { s, vl, r, tek } = somnaBy(syn)!, namn = `${syn ? 'känd' : 'okänd'} by, den gamla ledaren ${dod ? 'dog' : 'lever'}`;
+      const b = SIM.vackBy(s, r.nr)!, folk = living(b), gammal = SIM.ledareOf(b)!, t0 = troAndel(b), n0 = (vl.kronika ?? []).length;
+      const kunde = folk.filter(p => SIM.knows(p, tek)).length;
+      b.now += 2 * HOUR; // byn har levt en stund
+      for (const p of folk) delete p.tek?.[tek];
+      const tro = b.tron![0].id;
+      for (const p of folk.filter(q => q.tro === undefined).slice(0, t0.n)) p.tro = tro;
+      const ny = folk.filter(p => p !== gammal && p.fastRoll === undefined && ageOf(p, b.now) >= ALDER.vuxen)[0];
+      if (dod) gammal.died = b.now;
+      SIM.ledareUrRad(b, ny, b.now - HOUR);
+      const t1 = troAndel(b);
+      r.tek = [...r.tek.filter(k => k !== 'varldsprov'), 'varldsprov']; // något världen lade till medan byn var väckt
+      SIM.somna(s, b);
+      const l = SIM.radLedare(r), rader = (vl.kronika ?? []).filter(h => h.k === 'nyLedare' && h.by === r.nr && h.t === b.now - HOUR);
+      const ko = (vl.ko ?? []).filter(k => k.typ === 'ledare' && k.sak === r.nr && k.data?.nyckel === l?.nyckel);
+      ut.push([`${namn}: tekniken ${tek} är borta ur raden (${kunde} kunde den) och det världen lade till är kvar`, kunde > 0 && !r.tek.includes(tek) && r.tek.includes('varldsprov')]);
+      ut.push([`${namn}: raden leds av ${l?.namn} (${ny.name}), med nyckel och en dödsdag i kön`, l?.namn === ny.name && l.kon === ny.sex && l.fodd === ny.born && l.nyckel !== undefined && l.dor! > b.now && ko.length === 1 && ko[0].t === l.dor]);
+      ut.push([`${namn}: världens krönika har en ny ledare från när hen började leda`, rader.length === 1 && (vl.kronika ?? []).length === n0 + 1]);
+      ut.push([`${namn}: den gamla ledaren är ${dod ? 'borta' : 'kvar men leder inte'} (${r.fasta.filter(f => f.namn === gammal.name).map(f => f.roll).join() || '–'})`, r.fasta.filter(f => f.roll === 'ledare').length === 1 && r.fasta.some(f => f.namn === gammal.name) === !dod]);
+      if (syn) ut.push([`${namn}: huvudbyn känner den nya som hövding`, r.syn!.personer.filter(q => q.roll === 'hovding').map(q => q.namn).join() === ny.name && r.syn!.personer.some(q => q.namn === gammal.name) === !dod]);
+      s.now = b.now;
+      r.tek = r.tek.filter(k => k !== 'varldsprov');
+      const c = SIM.vackBy(s, r.nr)!, t2 = troAndel(c), vet = living(c).filter(p => SIM.knows(p, tek)).length;
+      ut.push([`${namn}: vid nästa besök kan ingen tekniken (${vet})`, vet === 0]);
+      ut.push([`${namn}: ${t0.n} av ${t0.av} trodde, ${t1.n} av ${t1.av} när byn somnade och ${t2.n} av ${t2.av} vid nästa besök`, t0.n > 0 && t1.n === 2 * t0.n && t2.namn === t1.namn && Math.abs(t2.n / t2.av - t1.n / t1.av) <= 1 / t2.av]);
+      ut.push([`${namn}: den nya ledaren leder vid nästa besök (${SIM.ledareOf(c)?.name})`, SIM.ledareOf(c)?.name === ny.name]);
+    }
+    return ut;
+  },
+};

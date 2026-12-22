@@ -30,7 +30,7 @@ import { ACTS } from './handlingar';
 import { TEK } from './teknik';
 import { clamp } from './slump';
 import { byPlats } from './landmarken';
-import { lasRad, radNr, VarldRad } from './radtal';
+import { lasVackt, radNr, VarldRad } from './radtal';
 import { startSmak } from './rykten';
 import { byggSkog } from './vacktskog';
 import { newSeder, sederTarget } from './seder';
@@ -117,7 +117,7 @@ function vackKlar(s: State, b: State) {
   b.seder.v = sederTarget(b);
   stepDelning(b);
   b.vackFran = b.now; // (steg 11.13.24)
-  b.vackFore = lasRad(b); // det byn ändrar från och med nu läggs till raden när den somnar (steg 11.13.12)
+  b.vackFore = lasVackt(b); // det byn ändrar från och med nu läggs till raden när den somnar (steg 11.13.12)
   delete b.vackI; delete b.vackRad; // radens tal behövdes bara medan byn byggdes
   useMap(s);
 }

@@ -5,6 +5,7 @@
 // ledaren i världens krönika (ledareUrRad i styre.ts). Sederna kommer som i varje by ur folkets anlag, upplevelser och tro
 import { ALDER } from './folk';
 import { andlighet, troUrRad } from './religion';
+import { radLedare } from './radperson';
 import type { VarldRad } from './radtal';
 import { ledareUrRad } from './styre';
 import { DAY, Person, State } from './typer';
@@ -22,7 +23,7 @@ export function byggTro(b: State, r: VarldRad) {
   for (const h of b.heliga ?? []) if (h.tro === -1) h.tro = storsta ?? -1;
   if (storsta === undefined && b.heliga) b.heliga = b.heliga.filter(h => h.tro !== -1); // ingen tro kvar som platsen var helig för
   // ledaren
-  const l = folk.find(p => p.fastRoll === 'ledare');
+  const rl = radLedare(r), l = rl && folk.find(p => p.fastRoll !== undefined && p.name === rl.namn && p.sex === rl.kon); // (i en by huvudbyn känner har hen rollen i förbindelsen, hövdingen)
   if (!l) return;
   const ny = (b.varld?.kronika ?? []).filter(h => h.k === 'nyLedare' && h.by === r.nr && h.t <= b.now).at(-1)?.t;
   ledareUrRad(b, l, Math.min(b.now, Math.max(ny ?? r.grundad, vuxen(l))));
