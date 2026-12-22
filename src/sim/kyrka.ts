@@ -119,7 +119,7 @@ export function kottAndel(s: State, art: string) {
 // storleken: 2 när arten ger mindre än en tjugondel av köttet, 3 under en fjärdedel, annars 4
 export const djurStorlek = (s: State, art: string) => { const a = kottAndel(s, art); return a < 1 / 20 ? 2 : a < 1 / 4 ? 3 : 4; };
 // begravningarnas tal för budens texter: grav.ts fyller i dem ur BEGRAVNINGAR (steg 12.1.120), så att texten följer koden
-export const BEGR_TAL = { balVed: 4, balMin: 2, vattenMin: 2, vakaTim: 4, gravolTim: 2 };
+export const BEGR_TAL = { balVed: 4, balMin: 2, vattenMin: 2, gravolTim: 2 };
 // högtiden behövs efter en god skörd och efter en svår tid som tagit slut (tr.skord, tr.svar): 1 just då, sedan mindre tills
 // KYRKA.tillfalle dygn gått (steg 16.3.301)
 const festBehovs = (s: State, tr: Tro) => Math.max(0, ...[tr.skord, tr.svar].map(t => t === undefined ? 0 : 1 - (s.now - t) / (KYRKA.tillfalle * DAY)));
@@ -170,9 +170,9 @@ export const BUD = {
   vattenGrav: { namn: 'Vattnet', sort: 'krav', storlek: 1, skala: 'natur', sida: 0, grupp: 'vag', text: 'De döda sänks i sjön',
     om: () => `Kroppen bärs till trons plats vid stranden och sänks där, vilket tar ${spelTid(BEGR_TAL.vattenMin * MIN)}. Sjön minns de sänkta.` },
   tystBegr: { namn: 'Den tysta begravningen', sort: 'krav', storlek: 1, skala: 'fest', sida: 1, grupp: 'samling', text: 'Bara familjen samlas vid graven',
-    om: () => `Förälder, barn och partner samlas vid graven under ${spelTid(BEGR_TAL.vakaTim * HOUR)}. De får lite humör och tro.` },
+    om: () => `Förälder, barn och partner samlas vid graven under ${spelTid(RITUALER.begravning.tim * HOUR)}. De får lite humör och tro.` },
   vanligBegr: { namn: 'Begravningen', sort: 'krav', storlek: 2, grupp: 'samling', text: 'Trosfränderna samlas vid graven',
-    om: () => `Trosfränderna och familjen samlas vid graven under ${spelTid(BEGR_TAL.vakaTim * HOUR)}, och prästen leder när tron har en. De får humör och tro.` },
+    om: () => `Trosfränderna och familjen samlas vid graven under ${spelTid(RITUALER.begravning.tim * HOUR)}, och prästen leder när tron har en. De får humör och tro.` },
   // tilläggen till begravningen (steg 10.4.12): egna bud, en rad i BEGRAVNINGAR (grav.ts) var, som kan läggas till de andra formerna
   vaka: { namn: 'Vakan', sort: 'krav', storlek: 1, skala: 'natur', sida: 1, text: 'De nära sitter hos den döda kvällen efter',
     om: () => 'De som stod den döda nära sitter hos kroppen från kl. 20 kvällen efter dödsfallet till midnatt. Den som följer budet bär inte kroppen till graven före vakan.' },

@@ -16,6 +16,7 @@ import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kroni
 import { lagTalHtml, styre as styreFlik, valAndelar } from '../../ui/flikar/styre';
 import { seder as sederFlik } from '../../ui/flikar/seder';
 import { religion as religionFlik } from '../../ui/flikar/religion';
+import { hjalpKlick } from '../../ui/hjalp';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { tal as talFlik } from '../../ui/flikar/tal';
 import { grannar as grannarFlik } from '../../ui/flikar/grannar';
@@ -3485,6 +3486,34 @@ SCENARIER.brollopskvall = {
       [`gifter de sig närmare än så hålls bröllopet kvällen därpå (${nara.text})`, nara.ok && nara.dygn === 1 && nara.tim === tim],
       [`det går alltid minst ${brollopFore} timmar (${alla.map(b => b.efter).join(', ')})`, alla.every(b => b.efter >= brollopFore)],
       [`byn går till bröllopet när det börjar (${alla.map(b => `${b.med} av ${b.alla}`).join(', ')})`, alla.every(b => b.med > 2)],
+    ] as [string, boolean][];
+  },
+};
+
+// budens text i fliken Religion mot ritualen som hålls: från att trosfränderna samlas vid graven tills begravningen är slut
+SCENARIER.begrtext = {
+  text: 'Steg 16.3.222: fliken Religion säger hur länge begravningen varar. Texten till budet för den vanliga och den tysta begravningen har samma tid som ritualen vid graven, och inte vakans',
+  kor: () => {
+    const begr = (fest: number, id: SIM.BudId) => {
+      const { s, v, tr } = medTro(6, 2); tr.natur = 60; tr.sk = { ...tr.sk, fest }; setFood(s, 200); klockan(s, 10);
+      const b = begravHela(s, v[0], v[1]), nu = () => s.ritual as SIM.Ritual | undefined;
+      SIM.ritualTimme(s);
+      const r = nu(), start = s.now;
+      while (nu() && s.now < start + SIM.DAY) { s.now += SIM.MIN; SIM.ritualTimme(s); }
+      const varar = s.now - start;
+      setByn(s);
+      const i = (tr.bud ?? []).findIndex(x => x.id === id), hjalp = `bud-${tr.id}-${i}`;
+      const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp } }) } as unknown as HTMLElement); // trycket som fäller ut budets rad
+      tryck(); const rad = religionFlik.html().split('<li').find(x => x.includes(`"${hjalp}"`)) ?? ''; tryck();
+      const text = rad.replace(/^[^>]*>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), tid = text.match(/samlas vid graven under ([^.,]+)/)?.[1] ?? '';
+      return { ok: !!b.r && r?.k === 'begravning' && !nu() && i >= 0, tyst: !!r?.tyst, varar, tid, text };
+    };
+    const vanlig = begr(45, 'vanligBegr'), tyst = begr(85, 'tystBegr'), vakan = O.spelTid(SIM.RITUALER.vaka.tim * SIM.HOUR);
+    return [
+      [`den vanliga och den tysta begravningen hålls och tar slut (${vanlig.varar / SIM.HOUR} och ${tyst.varar / SIM.HOUR} timmar)`, vanlig.ok && !vanlig.tyst && tyst.ok && tyst.tyst],
+      [`den vanliga: texten säger ${vanlig.tid || 'ingen tid'} och ritualen varar ${O.spelTid(vanlig.varar)} ("${vanlig.text}")`, vanlig.tid === O.spelTid(vanlig.varar)],
+      [`den tysta: texten säger ${tyst.tid || 'ingen tid'} och ritualen varar ${O.spelTid(tyst.varar)} ("${tyst.text}")`, tyst.tid === O.spelTid(tyst.varar)],
+      [`tiden är inte vakans (${vakan})`, vanlig.tid !== vakan && tyst.tid !== vakan],
     ] as [string, boolean][];
   },
 };
