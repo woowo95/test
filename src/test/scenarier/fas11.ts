@@ -1937,7 +1937,7 @@ SCENARIER.resfart = {
     kor(vuxen, 2); if (medBarn) kor(medBarn, 2); kor(stig, 2);
     // hur stor del av vägen som är gången (rutorna och gången mot nästa)
     const del = (x: { s: SIM.State; sl: SIM.Sallskap }) => { const r = SIM.vagenRutor(x.s, x.sl), k = SIM.kostnader(x.s.varld!, SIM.varldMark(x.s)!, 'fots'), p = x.sl.pos!; return p >= r.length - 1 ? 1 : (p + x.sl.gang! / k[r[p + 1]]) / (r.length - 1); };
-    const tung = ny([vuxna[0]!.id, vuxna[1]!.id]); tung.sl.pack = { brod: 36 }; const fL = SIM.lastFart(tung.s, tung.sl);
+    const tung = ny([vuxna[0]!.id, vuxna[1]!.id]); tung.sl.pack = { malm: 12 }; /* 48 kg på två: vikten räknas i kilo (steg 16.3.295), och 36 bröd väger bara 14 */ const fL = SIM.lastFart(tung.s, tung.sl);
     // hela resan: fram, stanna och hem
     const hel = ny([vuxna[0]!.id, vuxna[1]!.id]), sett = new Set<string>();
     hel.sl.pack = { brod: 30, vattensack: 24 }; // mat för resan (utan mat går gästerna hem från grannbyn genast, vacktgast.ts), och vatten för de torra sträckorna (utan vatten törstar de ihjäl, steg 15.1.89)
