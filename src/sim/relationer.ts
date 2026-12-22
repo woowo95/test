@@ -2,7 +2,7 @@ import { honom } from './ord';
 import { personHand, personNara } from './personlogg';
 import { upplev } from './uppvaxt';
 import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, relKey } from './folk';
-import { DAY, HOUR, Person, Rel, SKILLS, Skill, State } from './typer';
+import { DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ACTS } from './handlingar';
@@ -97,6 +97,16 @@ export const skiljGrans = (r: Rel) => r.gift !== undefined ? RELT.skiljGift : RE
 export function minnsRel(s: State, a: Person, b: Person, k: 'gral' | 'slag' | 'lek' | 'sida' | 'tranat' | 'ed' | 'forson' | 'delat') { const r = s.rels[relKey(a.id, b.id)]; if (!r) return; const m = r.minns ??= {}; m[k] = (m[k] ?? 0) + 1; }
 // a och b har gjort något ihop som binder (tränat nära varandra, svurit samma ed, steg 16.1.132; gått igenom samma motgång, steg 16.3.343): relationen minns det och blir op bättre
 export function narmare(s: State, a: Person, b: Person, k: 'tranat' | 'ed' | 'delat', op: number) { const r = getRel(s, a, b); r.op = clamp(r.op + op, -100, 100); minnsRel(s, a, b, k); }
+// ett samtal till i relationens logg (steg 16.3.344): är den full tränger det nya undan det som ändrade tycket minst (också sig
+// själv), men det första samtalet står alltid kvar
+export function minnsSamtal(r: Rel, x: SamtalPost) {
+  const l = r.logg ??= [];
+  l.push(x);
+  if (l.length <= REL.loggMax) return;
+  let minst = 1;
+  for (let i = 2; i < l.length; i++) if (Math.abs(l[i].d) < Math.abs(l[minst].d)) minst = i;
+  l.splice(minst, 1);
+}
 export function minnsGava(s: State, g: Person, m: Person) { const r = s.rels[relKey(g.id, m.id)]; if (!r) return; const x = r.minns ??= {}; (x.gav ??= [0, 0])[g.id < m.id ? 0 : 1]++; }
 // den äldre lärde den yngre något i ett samtal (minne.ts och teknik.ts): räknas mot mentorskapet
 export function lartUt(s: State, a: Person, b: Person) { if (ageOf(a, s.now) > ageOf(b, s.now)) { const r = getRel(s, a, b); r.lart = (r.lart ?? 0) + 1; } }

@@ -10,7 +10,7 @@ import { skapad } from '../utseende';
 import { hasIcon, iconImg, kvSvg, tecknet } from '../../ikoner';
 import { framstegSvg, ringSvg, tartFarg, tartSvg, vagSvg } from '../framsteg';
 import { gravidDel, gravidKvar } from '../../sim/steg';
-import { LAG, byteKnapp, hallCirkel, kvOrd, clockTxt, ansStapel, ansTecken, fmtN, bar, cap, carryTxt, durTxt, esc, fallUt, hjalpKnapp, kvKnapp, hjalpOppen, hjalpText, moodWord, pLink, prickar, relWord, sickNow, tempBar, tempOrd, trend, trendD, opOrd, tioSkala, varorSym } from '../hjalp';
+import { LAG, amneIkon, byteKnapp, hallCirkel, kvOrd, clockTxt, ansStapel, ansTecken, fmtN, bar, cap, carryTxt, durTxt, esc, fallUt, hjalpKnapp, kvKnapp, hjalpOppen, hjalpText, moodWord, pLink, prickar, relWord, sickNow, tempBar, tempOrd, trend, trendD, opOrd, tioSkala, varorSym } from '../hjalp';
 import { s, ui, uppgiftVid } from '../lage';
 import { tekInfo } from './teknik';
 import { HANT_SKILLS, KUNNA, fartAv, hantSkill, pliktDelar, VANA_AR, ylleYtter } from '../../sim';
@@ -437,6 +437,16 @@ function utanforHtml(p: Person) {
   const fler = g.length > UTANFOR_VISAS, visas = fler && !hjalpOppen(id) ? g.slice(0, UTANFOR_VISAS) : g;
   return `<h3${fler ? ` class="klick falla" ${fallUt(id)}` : ''} title="Gästerna hen känner, de hen tycker mest och minst om först">Utanför byn (${g.length})</h3><ul class="rels">${visas.map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan)).join('')}</ul>`;
 }
+// samtalen som formade relationen (steg 16.3.344, minnsSamtal i relationer.ts), i tidsordning: ämnets symbol, en pil för om de
+// tyckte bättre eller sämre om varandra efteråt, slaget och ämnet, och när
+function samtalslogg(r: Rel) {
+  if (!r.logg?.length) return '';
+  return `<div class="relfork muted small samlogg">${r.logg.map(x => {
+    const amne = AMNEN[x.k], egen = amne.namn.toLowerCase() === x.slag, ik = [x.i, amneIkon(x), amne.ikon].find(k => k && hasIcon(k)) ?? 'a_prata';
+    const pil = x.d ? `<span class="trend ${x.d > 0 ? 'up' : 'down'}" title="De tyckte ${x.d > 0 ? 'bättre' : 'sämre'} om varandra efteråt (${x.d > 0 ? '+' : '−'}${Math.abs(x.d).toFixed(1).replace('.', ',')})">${x.d > 0 ? '▲' : '▼'}</span>` : '<span></span>';
+    return `<span title="${esc(amne.namn)}">${iconImg(ik, 16)}</span>${pil}<span>${esc(cap(x.slag))}${egen ? '' : `, ${esc(amne.namn.toLowerCase())}`}${x.o ? `: ${esc(x.o)}` : ''}</span><span>${timeLabel(s, x.t)}</span>`;
+  }).join('')}</div>`;
+}
 function relInne(p: Person) {
   const sarskild = (q: Person) => p.partner === q.id || p.bast === q.id || p.arke === q.id || p.mentor === q.id || q.mentor === p.id || !!p.rivaler?.includes(q.id);
   const rels = s.people.filter(q => q.id !== p.id && s.rels[relKey(p.id, q.id)] && alive(q)).map(q => ({ q, r: s.rels[relKey(p.id, q.id)], sv: sarskild(q) }))
@@ -449,7 +459,7 @@ function relInne(p: Person) {
     // ordet för relationen: ett tryck visar utförligt vad hen tycker om den andra och varför (steg 3.9.6)
     const ord = `<button type="button" class="rw klick ${r.op < REL.osams ? 'neg' : r.op > REL.vanOrd ? 'pos' : ''}" data-hjalp="${id('mer')}" data-hjalp-grupp="rt-${p.id}-${q.id}-" title="Vad ${esc(p.name)} tycker om ${esc(q.name)}">${relWord(p, q, r.op)}</button>`;
     // ett tryck var som helst på raden fäller ut allt (steg 11.1.51): vad hen tycker och varför varje typ gäller
-    const mer = utf ? `<p class="muted small relfork">${relationText(s, p, q, r).map(esc).join(' ')}${typer.map(t => `<br><b>${esc(t.namn)}</b>: ${esc(t.varfor(s, p, q, r))}`).join('')}</p>` : oppen ? `<p class="muted small relfork"><b>${esc(oppen.namn)}</b>: ${esc(oppen.varfor(s, p, q, r))}</p>` : '';
+    const mer = utf ? `<p class="muted small relfork">${relationText(s, p, q, r).map(esc).join(' ')}${typer.map(t => `<br><b>${esc(t.namn)}</b>: ${esc(t.varfor(s, p, q, r))}`).join('')}</p>${samtalslogg(r)}` : oppen ? `<p class="muted small relfork"><b>${esc(oppen.namn)}</b>: ${esc(oppen.varfor(s, p, q, r))}</p>` : '';
     return `<li class="klick falla" ${fallUt(id('mer'), `rt-${p.id}-${q.id}-`)} title="Tryck för allt om relationen">${pLink(q)}<span class="relsyms">${sym}</span>${ord}<span class="muted">${r.talks} samtal</span>${mer}</li>`;
   }).join('')}</ul>` : '<p class="muted">Inga relationer ännu.</p>';
 }

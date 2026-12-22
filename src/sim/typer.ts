@@ -388,7 +388,10 @@ export interface Lardom { k: import('./minne').LKind; a: number; sl?: string; v:
 
 // flags: 1 = nära vänner loggat, 2 = ovänner loggat, 4 = rivaler loggat, 8 = bästa vänner loggat (relationer.ts).
 // par: när de blev ett par, gift: när de gifte sig, lart: hur många gånger den äldre lärt den yngre något (steg 3.1.1)
-export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number; delatT?: Record<string, number> } // gralT: när de senast grälade (steg 16.1.178); delatT: när de senast gick igenom varje slags motgång ihop (steg 16.3.343, uppvaxt.ts)
+export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number; delatT?: Record<string, number>; logg?: SamtalPost[] } // logg: samtalen som formade relationen (steg 16.3.344, minnsSamtal i relationer.ts); gralT: när de senast grälade (steg 16.1.178); delatT: när de senast gick igenom varje slags motgång ihop (steg 16.3.343, uppvaxt.ts)
+// ett samtal relationen minns (steg 16.3.344): när, slaget, ämnet (k), vad det gällde (o), symbolen (i, när den inte är ämnets
+// vanliga) och hur mycket samtalet ändrade tycket (d). Bara för den som läser personrutan; inget i spelet läser den
+export interface SamtalPost { t: number; slag: import('./samtal').Samtalsslag; k: import('./berattelser').AmneId; o?: string; i?: string; d: number }
 // det två har varit med om tillsammans (steg 3.9.6): gräl, slagsmål, lekslagsmål, strider sida vid sida och gåvor åt båda
 // hållen (gav[0] är gåvorna från den med lägst id)
 export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; tranat?: number; ed?: number; forson?: number; delat?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1)

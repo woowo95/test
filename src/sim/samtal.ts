@@ -16,10 +16,10 @@ import { askForGift } from './behov';
 import { ACTS } from './handlingar';
 import { balans } from './balans';
 import { trangselVid } from './trangsel';
-import { RELT, arArke, arBast, arMentor, arRivaler, minnsRel, skiljGrans } from './relationer';
+import { RELT, arArke, arBast, arMentor, arRivaler, minnsRel, minnsSamtal, skiljGrans } from './relationer';
 import { tankePa } from './teknik';
 import { lonTankbar } from './lon';
-import { BERATT, loggBer, samtalAmne, samtalBorjar } from './berattelser';
+import { AMNEN, BERATT, loggBer, samtalAmne, samtalBorjar } from './berattelser';
 import { ganger } from './ord';
 import { predika, skalaV, troOf } from './religion';
 import { tystISporten } from './sport';
@@ -220,7 +220,7 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
   // välj samtalspartner viktad efter relation
   const b = pickViktat(s, others, others.map(o => valVikt(s, a, o)), 'samtal', a); // bästa vänner och mentorer (steg 3.1.1)
   fraktionSamtal(s, a, b); // viljan att byta ledare sprids (steg 8.3.11)
-  const r = getRel(s, a, b);
+  const r = getRel(s, a, b), op0 = r.op;
   const aa = ageOf(a, now), ba = ageOf(b, now);
   const mood = moodOf(a, now);
   let kind: Samtalsslag;
@@ -292,6 +292,8 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
   }
   r.op = clamp(r.op, -100, 100);
   r.talks++;
+  const am = a.prat; // ämnet samtalAmne nyss gav
+  if (am) minnsSamtal(r, { t: now, slag: kind, k: am.k, ...(am.o ? { o: am.o } : {}), ...(am.i && am.i !== AMNEN[am.k].ikon ? { i: am.i } : {}), d: r.op - op0 }); // steg 16.3.344
   a.social = clamp(a.social + SAMTAL.umgange, 0, 1); b.social = clamp(b.social + SAMTAL.umgange, 0, 1);
   events?.push({ a: a.id, b: b.id, kind, good: kind !== 'gräl' && out > 0, t: now, i: a.prat?.i });
 

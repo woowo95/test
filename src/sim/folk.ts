@@ -139,6 +139,7 @@ export const REL = balans('rel', {
   saknar: 40, // över detta saknar man den som dör eller flyttar
   naraVan: 60, // över detta är man nära vänner (loggas en gång)
   parRom: 70, // en relation med romans (rom) över detta, och goda vänner, blir ett par
+  loggMax: 8, // så många samtal minns relationen högst: det första och de som ändrade tycket mest (steg 16.3.344)
 });
 
 // ---------- namn ----------

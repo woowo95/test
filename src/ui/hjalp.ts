@@ -1,6 +1,6 @@
 import { och, spelTid, styck } from '../sim/ord';
 import { handPlatser } from '../sim/utrustning';
-import { iconImg, kvSvg, tecknet } from '../ikoner';
+import { hasIcon, iconImg, kvSvg, tecknet } from '../ikoner';
 import { framstegSvg } from './framsteg';
 import { halsa, moodOf, kalender, NORMAL, kvEffekt, kvHaller, kvNamn, kvOf, kvVarde, viktOf, HOUR, KROPP, LogEntry, MIN, Person, REL, byId, capacity, carryKind, clamp, isParent, isSick, ledareOf, load, num, anseende, sak, sakNamn, skadeLista, timeLabel, egetNamn } from '../sim';
 import { s, ui, uppgiftVid, vidNyBy } from './lage';
@@ -28,6 +28,13 @@ export function tidForklaring(t: number) {
   return `${timeLabel(s, t)}, dag ${k.dag} av ${k.av}, ${klSlag(t)}.\nEtt år i spelet är ett dygn i verkligheten, och en tidsålder är en vecka.`;
 }
 export function clockTxt(t: number) { return `${timeLabel(s, t)}, ${klSlag(t)}`; }
+
+// ämnets symbol i 8 punkter (steg 9.2.10): en per ämne i AMNEN, vädret efter sin sort
+export function amneIkon(x: { k: string; i?: string } | undefined) {
+  if (!x) return undefined;
+  const k = x.k === 'vader' ? 'amne_vader_' + (x.i?.replace('vader_', '') ?? 'klart') : 'amne_' + x.k;
+  return hasIcon(k) ? k : undefined;
+}
 
 // färger
 export function hsl(h: number, sat: number, l: number) {

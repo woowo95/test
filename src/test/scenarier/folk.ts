@@ -13,6 +13,7 @@ import { type BildSteg, bildSteg, garNu, simPlats, stalle, sittande, vidArbetet,
 import { styre as styreFlikF } from '../../ui/flikar/styre';
 import { setByn, ui as uiLage } from '../../ui/lage';
 import { hjalpKlick } from '../../ui/hjalp';
+import { person as personFlik } from '../../ui/flikar/person';
 
 // by 4 efter den första timmen (timmar), innan rövarna skickas
 const rovarBy = (timmar = 1) => { const s = createState(4, START); for (let i = 0; i < timmar * 12; i++) step(s, 300); return s; };
@@ -246,6 +247,51 @@ SCENARIER.flirtkarisma = {
       [`den med karisma 17 flirtar oftare än den med karisma 4 (${hog.flirt} mot ${lag.flirt} av ${N} samtal)`, hog.flirt > lag.flirt * 1.3],
       [`den med karisma 10 flirtar mer än den med 4 och mindre än den med 17 (${mitt.flirt})`, mitt.flirt > lag.flirt && mitt.flirt < hog.flirt],
       [`den som har en partner flirtar inte med någon annan (${gift.flirt})`, gift.flirt === 0],
+    ];
+  },
+};
+
+SCENARIER.samtalslogg = {
+  text: 'Relationen minns samtalen som formade den (steg 16.3.344): efter många småprat, ett stort gräl och en försoning finns det första samtalet, grälet och försoningen kvar, resten är de som ändrade tycket mest, och listan är aldrig längre än taket. Ett tryck på relationen i relationsfliken visar dem i tidsordning med ämnets symbol och en pil upp eller ner. I en by som lever av sig själv får de som pratat med varandra sin lista',
+  kor: () => {
+    utanWebblasare();
+    const s = createState(3, START); klockan(s, 12); setByn(s);
+    const a = nyInvanare(s, 'm', 25), b = nyInvanare(s, 'm', 30), r = getRel(s, a, b);
+    r.chem = 0; r.op = 0;
+    // varje samtal skrivs upp här bredvid: listan ska vara det första och de som ändrade mest av just dem
+    const alla: { t: number; slag: string; d: number }[] = []; let langst = 0;
+    const prata = (op: number) => {
+      for (const p of [a, b]) p.hunger = p.warm = p.health = p.rest = 1;
+      s.now += 10 * SIM.MIN; r.op = op;
+      const ev: SIM.TalkEvent[] = []; SIM.converse(s, a, [b], ev);
+      alla.push({ t: s.now, slag: ev[0].kind, d: r.op - op }); langst = Math.max(langst, r.logg!.length);
+      return ev[0].kind;
+    };
+    const till = (slag: string, op: number) => { for (let i = 0; i < 3000; i++) if (prata(op) === slag) return alla[alla.length - 1]; return undefined; };
+    prata(0); const forst = alla[0];
+    for (let i = 0; i < 60; i++) prata(0);
+    const gral = till('gräl', -60);
+    const forson = till('försoning', -30);
+    for (let i = 0; i < 60; i++) prata(0);
+    const logg = r.logg!, finns = (x?: { t: number; slag: string }) => !!x && logg.some(l => l.t === x.t && l.slag === x.slag);
+    const kvar = alla.slice(1).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, SIM.REL.loggMax - 1), minst = Math.min(...logg.slice(1).map(l => Math.abs(l.d)));
+    // rutan: stängd visar den inget, och ett tryck visar posterna
+    uiLage.selected = a.id; uiLage.personDel = 'rel';
+    const del = () => /<div class="[^"]*samlogg">.*?<\/div>/s.exec(personFlik.html())?.[0] ?? '', stangd = del();
+    hjalpKlick({ closest: () => ({ dataset: { hjalp: `rt-${a.id}-${b.id}-mer` } }) } as unknown as HTMLElement);
+    const oppen = del(), pilar = [...oppen.matchAll(/class="trend (up|down)"/g)].map(x => x[1]), ord = [...oppen.matchAll(/<span>([^<,]+)[^<]*<\/span><span>År/g)].map(x => x[1].toLowerCase());
+    // en by som lever av sig själv i ett halvt dygn
+    const by = createState(6, START); kor(by, 12);
+    const pratat = Object.entries(by.rels).filter(([k, x]) => x.talks > 0 && !k.startsWith('-')).map(([, x]) => x), med = pratat.filter(x => { const n = x.logg?.length ?? 0; return n > 0 && n <= Math.min(x.talks, SIM.REL.loggMax); }); // gästerna har negativa id
+    return [
+      [`efter ${alla.length} samtal finns det första kvar, fast det bara ändrade ${forst.d.toFixed(2)} (${logg[0].slag})`, logg[0].t === forst.t && logg[0].slag === forst.slag],
+      [`det stora grälet (${gral?.d.toFixed(1)}) och försoningen (${forson?.d.toFixed(1)}) finns kvar`, finns(gral) && finns(forson) && gral!.d < 0 && forson!.d > 0],
+      [`resten är de som ändrade tycket mest: det minsta som är kvar ändrade ${minst.toFixed(2)}, och alla ${kvar.length} största finns`, kvar.length === SIM.REL.loggMax - 1 && kvar.every(finns)],
+      [`varje post har tiden, slaget, ämnet och ändringen, i tidsordning`, logg.every((l, i) => !!SIM.AMNEN[l.k] && alla.some(x => x.t === l.t && x.slag === l.slag && x.d === l.d) && (!i || l.t > logg[i - 1].t))],
+      [`listan är aldrig längre än taket (${langst} av ${SIM.REL.loggMax})`, langst === SIM.REL.loggMax],
+      [`stängd visar relationen inga samtal, och ett tryck visar alla i ordning (${ord.join(', ')})`, stangd === '' && ord.join() === logg.map(l => l.slag).join()],
+      [`med ämnets symbol och en pil åt rätt håll (${pilar.map(x => x === 'up' ? '▲' : '▼').join('')})`, (oppen.match(/<img class="ikon"/g) ?? []).length === logg.length && pilar.join() === logg.map(l => l.d > 0 ? 'up' : 'down').join()],
+      [`i en by som lever av sig själv har de som pratat sin lista (${med.length} av ${pratat.length} par)`, pratat.length > 0 && med.length === pratat.length],
     ];
   },
 };
