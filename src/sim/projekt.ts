@@ -292,11 +292,11 @@ export const PROJEKT: Record<string, ProjektDef> = {
       brist: s => { const v = mjardarVill(s); return v > 0 ? clamp((v - fallorAv(s, k).length) / v, 0, 1) : 0; },
       ko: { act: k as Act, min: r.min, saknas: s => Math.max(0, mjardarVill(s) - fallorAv(s, k).length) }, // fällorna som saknas, vid fångstbänken (steg 16.3.159)
       kostnad: () => receptKostnad(r),
-      arbete: { act: k as Act, k, min: r.min },
+      arbete: { act: k as Act, min: r.min },
       kan: (s, p) => kan(s, p) && Object.entries(r.av).every(([q, n]) => getable(s, p, q) >= n),
       recept: (s, p) => kan(s, p) ? { av: r.av } : undefined,
       uppgift: (s, p) => {
-        const min = r.min / kunnaFart(s, p, k as Act, k); // skickligheten (steg 16.3.227)
+        const min = r.min / kunnaFart(s, p, k as Act); // skickligheten (steg 16.3.227), med samma nivå som kvaliteten (KLAR i steg.ts)
         if (!grav) return { act: k as Act, text: `${ACTS[k as Act].namn}.`, min };
         const at = fallPlats(s, p, k);
         return at && { act: k as Act, text: `${ACTS[k as Act].namn} i skogen, där viltet går.`, min, tool: 'benspade', spot: { x: at.x + 0.5, y: at.y + 0.5 } };
