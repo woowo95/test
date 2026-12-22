@@ -14,6 +14,7 @@ import { personHand } from './personlogg';
 import { tatKrok } from './uppvaxt';
 import { tanke } from './tankar';
 import { klanTatKrok } from './tatkrok';
+import { kunnaFart } from './kunna';
 
 export type TatPlats = 'panna' | 'kind' | 'hals';
 export interface TatDef { namn: string; plats: TatPlats; sed: Sed; text: string }
@@ -72,7 +73,7 @@ export function tatVal(s: State, g: Person) {
   }
   if (!bast) return undefined;
   const h = 1 - TATU.hantverk + TATU.hantverk * g.skill.hantverk / 10;
-  return { q: bast.q, m: bast.v.m, dur: TATU.min * MIN, sc: bast.l * h }; // sc: lusten gånger hantverket, poängen i valet (raden tatuera i FORBATTRA, val.ts)
+  return { q: bast.q, m: bast.v.m, dur: TATU.min * MIN / kunnaFart(s, g, 'tatuera'), sc: bast.l * h }; // sc: lusten gånger hantverket, poängen i valet (raden tatuera i FORBATTRA, val.ts)
 }
 // när arbetet är klart: den som tatueras får märket, om hen är kvar intill
 export function tatKlar(s: State, g: Person, ref?: number) {

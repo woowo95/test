@@ -292,12 +292,14 @@ export const PROJEKT: Record<string, ProjektDef> = {
       brist: s => { const v = mjardarVill(s); return v > 0 ? clamp((v - fallorAv(s, k).length) / v, 0, 1) : 0; },
       ko: { act: k as Act, min: r.min, saknas: s => Math.max(0, mjardarVill(s) - fallorAv(s, k).length) }, // fällorna som saknas, vid fångstbänken (steg 16.3.159)
       kostnad: () => receptKostnad(r),
+      arbete: { act: k as Act, k, min: r.min },
       kan: (s, p) => kan(s, p) && Object.entries(r.av).every(([q, n]) => getable(s, p, q) >= n),
       recept: (s, p) => kan(s, p) ? { av: r.av } : undefined,
       uppgift: (s, p) => {
-        if (!grav) return { act: k as Act, text: `${ACTS[k as Act].namn}.`, min: r.min };
+        const min = r.min / kunnaFart(s, p, k as Act, k); // skickligheten (steg 16.3.227)
+        if (!grav) return { act: k as Act, text: `${ACTS[k as Act].namn}.`, min };
         const at = fallPlats(s, p, k);
-        return at && { act: k as Act, text: `${ACTS[k as Act].namn} i skogen, där viltet går.`, min: r.min, tool: 'benspade', spot: { x: at.x + 0.5, y: at.y + 0.5 } };
+        return at && { act: k as Act, text: `${ACTS[k as Act].namn} i skogen, där viltet går.`, min, tool: 'benspade', spot: { x: at.x + 0.5, y: at.y + 0.5 } };
       },
     };
   })()])),
@@ -407,7 +409,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
       const t = freeTools(s, p, 'yxa') > 0 ? rojSpot(s, p) : undefined;
       if (t) return { act: 'falla', text: 'Fäller ett träd där byn ska ha lager, fält eller ett stråk.', min: fallTid(s, t.i) / 60000, tool: 'yxa', spot: { x: t.x, y: t.y } };
       const b = slySpot(s, p); // slyet i ett stråk röjs med händerna, på lika lång tid som en fältruta (steg 13.8.16)
-      return b && { act: 'rojaSly', text: 'Röjer sly som växer i ett gångstråk.', min: ODLING.rojaMin, spot: { x: b.x, y: b.y } };
+      return b && { act: 'rojaSly', text: 'Röjer sly som växer i ett gångstråk.', min: ODLING.rojaMin / kunnaFart(s, p, 'rojaSly'), spot: { x: b.x, y: b.y } };
     },
   },
   // stubbarna där något ska stå grävs bort först (steg 6.5.7, skog.ts)
@@ -481,6 +483,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     namn: 'Hage', vikt: PROJEKT_TAL.hage,
     brist: s => hageBrist(s),
     kostnad: () => varuVarde({ grenar: STAKET.grenar * 28 }, 28 * STAKET.min / 60 * ARBETE), // staketet runt en hage för några djur
+    arbete: { act: 'hage', min: 28 * STAKET.min },
     kan: (s, p) => !!hageUppgift(s, p),
     uppgift: (s, p) => hageUppgift(s, p),
   },
@@ -489,6 +492,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     namn: 'Slåtteräng', vikt: PROJEKT_TAL.ang,
     brist: s => angBrist(s),
     kostnad: () => VINTER.angMatMin / 60 * ARBETE + VINTER.ho * grundvarde('torrgras'),
+    arbete: { act: 'ang', min: VINTER.angMatMin },
     kan: (s, p) => !!angUppgift(s, p),
     uppgift: (s, p) => angUppgift(s, p),
   },

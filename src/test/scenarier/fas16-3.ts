@@ -6526,3 +6526,60 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+// Steg 16.3.227: de äldre arbetena har sin färdighet, och namnlistan FORE_KUNNA är borta. Varje arbete väljs genom sin egen rad i
+// spelet (ARBETEN, FORBATTRA eller PROJEKT) och görs sedan i byn tills det är klart, av samma person med 18 och med 4 i färdigheten
+SCENARIER.forekunna = {
+  lang: true,
+  text: 'Steg 16.3.227: vakten för skickligheten (utanFardighet) är tom utan någon namnlista, och de tretton äldre arbetena går fortare för den skickliga: fångstgropen, att vittja, fågelskrämman, örten i krukan (plocka och sätta), tatueringen, hagens och fältets staket, ängen, slyet, latrinen, fjäderpennan och tillsynen vid milan. Varje arbete väljs genom sin rad i valet och görs i byn tills det är klart: samma person med 18 i färdigheten är klar på högst nio tiondelar av tiden med 4, och arbetet har gjort det det ska. Den som bara bär något (barBara i ACTS: krukorna och resterna) har ingen färdighet för fart',
+  kor: () => {
+    type Prov = { fro?: number; fore?: (s: SIM.State, p: SIM.Person) => void; val: (s: SIM.State, p: SIM.Person) => Partial<SIM.Val> | undefined; gjort: (s: SIM.State, p: SIM.Person) => number };
+    const rad = (id: string) => (s: SIM.State, p: SIM.Person) => { const v = { act: 'vila', why: '', dur: 0 } as SIM.Val; return SIM.ARBETEN.find(r => r.id === id)!.prova({ s, p, v, a: ageOf(p, s.now), lazy: 0, light: true } as never) ? v : undefined; };
+    const forb = (id: string) => (s: SIM.State, p: SIM.Person) => SIM.forbattraKandidater(s, p).find(k => k.id === id)?.gor();
+    const proj = (id: string) => (s: SIM.State, p: SIM.Person) => { const u = SIM.PROJEKT[id]!.uppgift(s, p); return u && { act: u.act, dur: (u.min ?? 0) * SIM.MIN, spot: u.spot, ref: u.ref, tool: u.tool }; };
+    const lar = (p: SIM.Person, ...tek: string[]) => { p.tek = { ...p.tek, ...Object.fromEntries(tek.map(t => [t, 1])) }; };
+    const falt = (s: SIM.State, p: SIM.Person) => { const f = { id: 991, x: Math.floor(p.x) + 3, y: Math.floor(p.y) + 3, w: 3, dir: 1, n: 6, agare: p.id, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: 6 }, () => ({ st: 'vaxer', g: 'rovor', v: 0.1 })) } as unknown as SIM.Falt; s.falt = [f]; SIM.sammanfatta(f); };
+    const kruka = (s: SIM.State, p: SIM.Person) => { const k = SIM.addTool(s, 'lerkruka_liten', p); k.hos = undefined; k.x = Math.floor(p.x); k.y = Math.floor(p.y); return k; };
+    const djur = (s: SIM.State) => { const m = SIM.bynsMitt(s); for (let k = 0; k < 4; k++) SIM.nyttTamdjur(s, k < 3 ? 'far' : 'get', m.x + (k % 2), m.y + (k >> 1), undefined, s.now - 3 * SIM.DAY); };
+    const PROV: Record<string, Prov> = {
+      grop: { fro: 4, fore: (s, p) => { lar(p, 'grop', 'fangstbank', 'benspade'); SIM.addTool(s, 'benspade', p); }, val: proj('grop'), gjort: s => SIM.mjardarOf(s).length },
+      vittja: { fore: (s, p) => { const m = SIM.sattUt(s, p, 'snara')!; m.fisk = { vilt: 1 }; m.n = 1; }, val: rad('vittjaMat'), gjort: s => s.stat?.mjardeVittjad ?? 0 },
+      skramma: { fore: (s, p) => { lar(p, 'odling', 'fagelskramma'); falt(s, p); SIM.setAmount(s, 'grenar', 20); SIM.setAmount(s, 'torrgras', 20); }, val: forb('skramma'), gjort: s => s.skramma?.length ?? 0 },
+      ortPlocka: { fore: (s, p) => { lar(p, 'odling'); kruka(s, p).vaxt = { g: 'rolleka', v: 1 }; }, val: rad('ortPlocka'), gjort: s => s.stat?.ortKruka ?? 0 },
+      ortSatta: { fore: (s, p) => { lar(p, 'odling'); kruka(s, p); SIM.setAmount(s, 'rolleka', 1); }, val: forb('ortSatta'), gjort: s => s.stat?.ortSatt ?? 0 },
+      tatuera: { fore: (s, p) => { const q = vuxna(s).find(o => o !== p)!; s.seder.v.krig = 1; SIM.tatHandelse(s, q, 'strid'); SIM.addTool(s, 'nal', p); SIM.setAmount(s, 'kol', 3); q.x = p.x + 0.5; q.y = p.y; q.task = { ...q.task!, tx: q.x, ty: q.y }; }, val: forb('tatuera'), gjort: s => s.stat?.tatuering ?? 0 },
+      hage: { fore: (s, p) => { lar(p, 'staket'); SIM.setAmount(s, 'grenar', 400); djur(s); SIM.hageKlar(s, p, -1); }, val: proj('hage'), gjort: s => s.staket?.length ?? 0 },
+      ang: { fore: (s, p) => { lar(p, 'staket'); SIM.setAmount(s, 'grenar', 800); djur(s); SIM.hageKlar(s, p, -1); for (let v = SIM.hageVal(s, p), n = 0; v && n < 400; v = SIM.hageVal(s, p), n++) SIM.hageKlar(s, p, v.i); }, val: proj('ang'), gjort: s => SIM.angarOf(s).length },
+      staket: { fore: (s, p) => { lar(p, 'odling', 'staket'); falt(s, p); SIM.setAmount(s, 'grenar', 100); }, val: forb('staket'), gjort: s => s.staket?.length ?? 0 },
+      rojaSly: { fore: s => { SIM.planBuild(s); medHus(s); const st = SIM.straken(s), g = SIM.groundOf(s); for (const v of st.vagar) for (const i of v.rutor) if (g.trees[i] < SIM.FOREST) { g.buske![i] = SIM.BUSKE; g.cover[i] = 1; } s.ting = SIM.tingOf(s).filter(t => t.k !== 'yxa'); }, val: proj('rojning'), gjort: s => s.stat?.slyRojt ?? 0 },
+      tomma_latrin: { fore: s => { const m = SIM.bynsMitt(s); medBank(s, 'kompost'); s.stationer!.push({ id: 989, k: 'latrin', x: Math.floor(m.x) + 6, y: Math.floor(m.y), kvar: 0, fyllt: 1 } as SIM.Station); SIM.touch(s); }, val: rad('tomma_latrin'), gjort: s => SIM.komposten(s)?.kompost?.rest ?? 0 },
+      penna: { fore: (s, p) => { lar(p, 'pergament'); SIM.setAmount(s, 'fjadrar', 2); SIM.addTool(s, 'kniv', p); }, val: proj('penna'), gjort: s => s.stat?.pennorGjorda ?? 0 },
+      passa: { fore: (s, p) => { lar(p, 'kolmila'); const t = medBank(s, 'kolmila'); SIM.setStock(s, { ved: 40 }); SIM.branningKlar(s, p, { act: 'kola', phase: 'do', tx: t.x, ty: t.y, until: s.now, carry: 0, why: '', ref: t.id } as SIM.Task); s.now = SIM.branningI(s, t)!.t0 + SIM.BRANNINGAR.kolmila.tillsyn[0]! * HOUR; }, val: rad('passa'), gjort: s => s.stat?.tillsyn_kolmila ?? 0 },
+    };
+    // minuterna från framkomsten tills arbetet act är gjort, för samma person i samma by med färdigheten sk
+    const matt = (act: string, sk: number) => {
+      const s = SIM.createState(PROV[act]!.fro ?? 5, START), d = PROV[act]!; klockan(s, 10); tandEld(s, 20); setFood(s, 400);
+      const p = vuxna(s)[0]!;
+      for (const q of living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * HOUR, carry: 0, why: '' } as SIM.Task;
+      p.task = undefined; d.fore?.(s, p);
+      p.skill[SIM.kunnaSkill(act as SIM.Act)] = sk;
+      const v = d.val(s, p);
+      if (!v || v.act !== act || !v.spot && act !== 'penna') return { min: NaN, vald: v?.act };
+      const at = v.spot ?? { x: p.x, y: p.y };
+      Object.assign(p, { x: at.x, y: at.y, hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1 });
+      const tk = p.task = { act, phase: 'go', tx: at.x, ty: at.y, until: s.now + v.dur! + (SIM.startsOnArrival(act as SIM.Act) ? HOUR : 0), carry: 0, why: '', ref: v.ref, tool: v.tool, ...(SIM.ACTS[act as SIM.Act].framme ? { arbTid: v.dur } : {}) } as SIM.Task;
+      const t0 = s.now, n0 = d.gjort(s, p);
+      while (p.task === tk && d.gjort(s, p) === n0 && s.now - t0 < 30 * SIM.MIN) SIM.step(s, 2);
+      return { min: d.gjort(s, p) > n0 ? (s.now - t0) / SIM.MIN : NaN, vald: v.act };
+    };
+    const larm = SIM.utanFardighet(), bar = (Object.keys(SIM.ACTS) as SIM.Act[]).filter(a => SIM.ACTS[a].barBara);
+    return [
+      [`vakten för skickligheten larmar inte för någon handling (${larm.join('; ') || 'inget'}), och ingen namnlista finns`, larm.length === 0 && !('FORE_KUNNA' in SIM)],
+      ...Object.keys(PROV).map((act): [string, boolean] => {
+        const bra = matt(act, 18), ny = matt(act, 4);
+        return [`${SIM.ACTS[act as SIM.Act].namn} (${act}): ${bra.min.toFixed(2)} minuter med 18 i ${SIM.kunnaSkill(act as SIM.Act)}, ${ny.min.toFixed(2)} med 4${bra.vald === act ? '' : ` (valde ${bra.vald ?? 'inget'})`}`, SIM.harFardighet(act as SIM.Act) && bra.min > 0 && bra.min <= ny.min * 0.9];
+      }),
+      [`den som bara bär något har ingen färdighet för fart (${bar.join(', ')})`, ['krukaHem', 'krukaBranna', 'sopor'].every(a => bar.includes(a as SIM.Act)) && bar.every(a => !SIM.harFardighet(a))],
+    ];
+  },
+};

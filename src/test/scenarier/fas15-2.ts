@@ -36,13 +36,13 @@ SCENARIER.skicklighetvakt = {
     const stada = utan('stada'), betj = utan('betjana'), stall = utan('stallaFram');
     const ny = SIM.utanFardighet({ ...A, provarbete: { namn: 'Prövar', slag: 'hantverk', verb: 'prövar' } as SIM.ActDef });
     const vila = SIM.utanFardighet({ ...A, provvila: { namn: 'Vilar', vila: true } as SIM.ActDef });
-    const aldre = [...SIM.FORE_KUNNA].filter(a => !A[a] || A[a].kunna !== undefined);
+    const bar = SIM.utanFardighet({ ...A, provbar: { namn: 'Prövar', slag: 'hantverk', verb: 'bär', barBara: true } as SIM.ActDef }); // den som bara bär gör ingen sak (steg 16.3.227)
     return [
       [`i dag larmar vakten inte (${nu.join('; ') || 'inget'})`, nu.length === 0],
       [`utan sin nivå larmar städa, betjäna och ställa fram (${[...stada, ...betj, ...stall].length})`, stada.some(t => t.startsWith('stada:')) && betj.some(t => t.startsWith('betjana:')) && stall.some(t => t.startsWith('stallaFram:'))],
       [`ett nytt arbete på en plats utan färdighet larmar (${ny.join('; ')})`, ny.some(t => t.startsWith('provarbete:'))],
       [`en handling som inte gör något larmar inte`, !vila.some(t => t.startsWith('provvila:'))],
-      [`de äldre arbetena utan skickligheten i sin tid finns och saknar nivå (${aldre.join(', ') || 'alla'})`, aldre.length === 0],
+      ['en handling som bara bär något (barBara i ACTS) larmar inte', !bar.some(t => t.startsWith('provbar:'))],
     ];
   },
 };
