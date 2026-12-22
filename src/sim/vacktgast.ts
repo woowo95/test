@@ -10,6 +10,7 @@ import { SEC, useMap } from './typer';
 import { balans } from './balans';
 import { BESOKET, gastAv, gastGar, nyttGastId } from './gast';
 import { gastSack } from './gastvardag';
+import { gastHemma, gastKommer } from './ort';
 import { skrivVanor } from './vanor';
 import { kantMotBy } from './grannbyar';
 import { eldPlats } from './karta';
@@ -51,7 +52,7 @@ export function besokIn(s: State, sl: Sallskap) {
     g.ute = undefined; g.dodVag = undefined;
     g.id = nyttGastId(b); g.x = kant.x; g.y = kant.y;
     g.gast = { sort: 'besok', hemRad: vl.huvud, fas: 'kommer', mat: per, vatten: gastSack(), ...(sl.hjalp ? { hjalp: 1 as const } : {}) };
-    b.people.push(g);
+    gastKommer(b, g); // hembyn som besökt, som andra gäster (steg 16.3.245)
     // det hen bär följer med som gästens ting
     for (const t of s.ting ?? []) if (t.bar === p.id) (b.gastTing ??= []).push({ ...JSON.parse(JSON.stringify(t)), agare: g.id, bar: g.id });
     sl.gaster.push([p.id, g.id]);
@@ -83,6 +84,7 @@ export function besokUt(s: State, sl: Sallskap, t: number) {
       const kropp = JSON.parse(JSON.stringify(g)) as Record<string, unknown>;
       for (const f of [...BESOKET, 'fran', ...HEMMA]) delete kropp[f];
       Object.assign(p, kropp);
+      gastHemma(s, p);
     }
     if (b) { b.gastTing = b.gastTing?.filter(x => x.agare !== gid); if (!b.gastTing?.length) delete b.gastTing; if (g.died === undefined) gastGar(b, gid); }
   }

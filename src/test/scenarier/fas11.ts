@@ -1638,7 +1638,7 @@ SCENARIER.radort = {
 };
 
 SCENARIER.gastort = {
-  text: 'Gästernas platser (steg 11.4.11 och 16.3.245, gastKommer i ort.ts): varje gäst från en by i världen (handlaren och följet, främlingen, sändebudet, marknadsgästen, företagets gäst och rövaren) har sin hemby som besökt och känner det hens by känner, också när hen kommer igen, så att byn i samtalen hör om platser den inte sett',
+  text: 'Gästernas platser (steg 11.4.11 och 16.3.245, gastKommer i ort.ts): varje gäst från en by i världen (handlaren och följet, främlingen, sändebudet, marknadsgästen, företagets gäst, rövaren och huvudbyns bybo på besök i en väckt by) har sin hemby som besökt och känner det hens by känner, också när hen kommer igen, så att byn i samtalen hör om platser den inte sett',
   kor: () => {
     const s = SIM.cloneState(testBy(3, x => !x.handlare)), vl = s.varld!; // ingen handlare är där redan
     SIM.skickaHandlare(s);
@@ -1684,13 +1684,44 @@ SCENARIER.gastort = {
         return SIM.gastIgen(igen) && SIM.ortNiva(igen, nytt) === SIM.O_BESOKT ? igen : undefined;
       }),
     ];
+    // huvudbyns bybor på besök i en väckt by: en som inget platsminne har, och en med ett gammalt rykte om sin egen by och en
+    // plats hen känner. Det byn känner är deras egna minnen, så inget annat än hembyn läggs till
+    const besok = (() => {
+      const h = SIM.cloneState(bas), vl = h.varld!, hb = SIM.byPlats(vl, vl.huvud!)!, mal = grannby(vl, hb, 1);
+      const bv = SIM.vackTest(h, mal.by!)!, par = SIM.living(h).filter(q => SIM.ageOf(q, h.now) >= 18).slice(0, 2);
+      for (const p of par) p.lardomar = p.lardomar?.filter(l => l.k !== 'ort');
+      const langt = vl.platser!.find(q => q.nr !== hb.nr && q.nr !== mal.nr && !hb.grannar!.some(g => g.nr === q.nr))!.nr;
+      SIM.larOrt(h, par[1]!, hb.nr, SIM.O_RYKTE, 0.5, { t: h.now - 5 * SIM.DAY, src: par[0]!.id });
+      SIM.larOrt(h, par[1]!, langt, SIM.O_KANT, 0.8);
+      const sl = SIM.nyttSallskap(h, par[0]!, mal.nr, 'handel')!; SIM.foljMed(vl, sl, par[1]!);
+      sl.pack = {}; sl.skede = 'framme'; sl.framme = h.now;
+      for (const p of par) SIM.gaBort(h, p);
+      SIM.besokIn(h, sl);
+      const orter = (p?: SIM.Person) => (p?.lardomar ?? []).filter(l => l.k === 'ort'), nrs = (p?: SIM.Person) => orter(p).map(l => l.a).sort((a, c) => a! - c!).join();
+      const g = par.map(p => bv.people.find(q => q.id === sl.gaster!.find(([m]) => m === p.id)![1])!);
+      const hemma = g.map(q => orter(q).find(l => l.a === hb.nr)), inget = nrs(g[0]) === `${hb.nr}` && nrs(g[1]) === [hb.nr, langt].sort((a, c) => a - c).join();
+      const q = SIM.living(bv).find(x => SIM.ageOf(x, bv.now) >= 18)!;
+      q.lardomar = q.lardomar?.filter(l => l.k !== 'ort');
+      let n = 0;
+      SIM.useMap(bv);
+      for (; n < 600 && SIM.ortNiva(q, hb.nr) === undefined; n++) SIM.converse(bv, g[0]!, [q]);
+      SIM.useMap(h);
+      const l = orter(q).find(x => x.a === hb.nr), bas0 = g.map(x => orter(x).map(y => y.a).filter(a => a !== hb.nr).join());
+      SIM.besokUt(h, sl, h.now);
+      return [
+        [`besökarna från huvudbyn har hembyn som besökt med uppgifter från i dag, också den som bara hade ett rykte (${hemma.map(x => x?.v ?? 'okänd').join(', ')})`, hemma.every(x => x?.v === SIM.O_BESOKT && x.t === bv.now && x.src === undefined)],
+        [`och får inga av byns grannar de inte kände till (${g.map(x => orter(x).length).join(' och ')} platser)`, inget && hb.grannar!.length > 0],
+        [`en bybo i den väckta byn får veta var huvudbyn ligger efter ${n} samtal`, l?.v === SIM.O_KANT && l.src === g[0]!.id],
+        ['hemma igen minns de platserna från resan, och den egna byn sparas inte', par.every((p, i) => orter(p).map(y => y.a).join() === bas0[i])],
+      ] as [string, boolean][];
+    })();
     return [
       [`handlaren har sin hemby som besökt (${r?.namn})`, !!hem && SIM.ortNiva(h!, hem.nr) === SIM.O_BESOKT],
       [`och känner det hens by känner (${ortL.length} platser, högst ${SIM.ORT.max})`, ortL.length > 1 && ortL.length <= SIM.ORT.max && somByn],
       ['uppgifterna är från i dag', ortL.every(l => l.t === s.now)],
       [`en bybo hör om en plats hen inte sett (${ny ? SIM.ortNiva(b, ny.a) : 'ingen'})`, !!ny && SIM.ortNiva(b, ny.a) !== undefined],
       [`en främling känner också sin bys platser (${fOrt.length})`, !!f && fOrt.length > 0],
-      ...sorter,
+      ...sorter, ...besok,
     ];
   },
 };
