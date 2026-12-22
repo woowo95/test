@@ -40,8 +40,9 @@ import { DAY, HOUR, Person, State, useMap } from './typer';
 import { byggLiven } from './vacktliv';
 import { byggRelationer } from './vacktrel';
 import { byggTro } from './vacktro';
-import { byggFalt } from './vacktfalt';
-import { GRODOR } from './odling';
+import { byggFalt, faltFron, VACKTDJUR } from './vacktfalt';
+import { faltOf } from './odling';
+import { djurVarde } from './tamdjur';
 import { byggKronika } from './vacktkronika';
 import { count } from './folk';
 import { KOHANDELSER, laggIKo, PERIODRADER } from './varldslag';
@@ -124,17 +125,21 @@ export const VACKTVAKT = balans('vacktvakt', {
   rikedom: 0.15, // rikedomen får skilja sig från radens med högst så stor del av den
   mat: 0.1, // maten får vara så stor del mindre än radens, aldrig mer
 });
+// värdet av det byn måste ha hur liten radens rikedom än är: husen, fröna till fälten, radens silver, djuren ur sin andel av rikedomen
+// och radens mat i den billigaste sorten byn kan göra. Räknat ur raden, husen och fälten, inte ur de saker som ligger i förrådet
+export function masteHa(b: State, r: VarldRad) {
+  const fron = faltOf(b).map(f => faltFron(b, f)), sorter = matSorter(r);
+  const mat = Math.max(0, r.tal.mat - fron.reduce((a, q) => a + (isFood(q.k) ? q.n : 0), 0)); // frön som är mat är en del av radens mat
+  return rikedomDelar(b).hus + fron.reduce((a, q) => a + q.n * grundvarde(q.k), 0) + Math.floor(r.tal.silver) * grundvarde('silver')
+    + Math.min(djurVarde(b), r.tal.rikedom * VACKTDJUR.andel) + mat * (sorter.length ? Math.min(...sorter.map(grundvarde)) : 0);
+}
 const delad = (v: number | undefined) => v !== undefined && !Number.isInteger(v);
 export const VACKTVAKTER: { typ: string; fel: (b: State, r: VarldRad, tal: Record<string, number>) => string | undefined }[] = [
   { typ: 'invånarna', fel: (_b, r, tal) => tal.folk !== Math.max(1, Math.round(r.tal.folk)) ? `${tal.folk} invånare, raden har ${r.tal.folk}` : undefined },
-  // Rikedomen räknar också maten, husen och utsädet, och dem har byn efter radens mat och folk. I en ung rad kan de vara värda mer
-  // än hela rikedomen, också med den billigaste maten: då får byn vara värd det, men aldrig ha mer av allt annat än radens rikedom
+  // räcker radens rikedom inte till det byn måste ha (masteHa) är byn värd det i stället, och inget mer. Marginalen är alltid av raden
   { typ: 'rikedomen', fel: (b, r, tal) => {
-    const m = VACKTVAKT.rikedom, rad = r.tal.rikedom, sorter = matSorter(r), hus = rikedomDelar(b).hus, fro = new Set<string>(Object.values(GRODOR).map(g => g.fro));
-    const varde = (ar: (k: string) => boolean) => SAK_LIST.reduce((a, k) => a + (ar(k) ? amountOf(b, k) * grundvarde(k) : 0), 0);
-    const utan = hus + varde(k => fro.has(k) && !isFood(k)), annat = tal.rikedom - utan - varde(isFood);
-    const minst = annat + utan + r.tal.mat * (sorter.length ? Math.min(...sorter.map(grundvarde)) : 0);
-    return tal.rikedom < rad * (1 - m) || tal.rikedom > Math.max(rad, minst) * (1 + m) || annat > rad * (1 + m) ? `rikedom ${tal.rikedom}, raden har ${rad}` : undefined;
+    const rad = r.tal.rikedom, mal = Math.max(rad, masteHa(b, r));
+    return Math.abs(tal.rikedom - mal) > rad * VACKTVAKT.rikedom ? `rikedom ${tal.rikedom}, raden har ${rad}${mal > rad ? ` och det byn måste ha är värt ${Math.round(mal)}` : ''}` : undefined;
   } },
   { typ: 'maten', fel: (_b, r, tal) => tal.mat > r.tal.mat || tal.mat < Math.floor(r.tal.mat * (1 - VACKTVAKT.mat)) ? `${tal.mat} portioner, raden har ${r.tal.mat}` : undefined },
   { typ: 'hemmen', fel: b => { const utan = kanTimra(b) ? utanHem(b) : []; return utan.length ? `${utan.length} av ${b.people.length} utan hem: ${utan.map(p => p.name).join(', ')}` : undefined; } },
@@ -378,7 +383,7 @@ function stallStation(b: State, p: Person, k: StationSlag, at: { x: number; y: n
 // delas på varianterna, så att en sort väger som en sak och rätternas många rader i registret inte tränger undan råvarorna (steg 15.2.12)
 const gorsMed = (k: string) => { const r = rattInfo(k); return r ? Object.values(TILLAGNING).find(t => (t.kategorier as readonly string[]).includes(r.kat))?.tek : SAKER[k]?.skaffa?.tek; };
 const matSort = (k: string) => { const r = rattInfo(k); return r ? `r_${r.huvud}_${r.kat}_${r.niva}` : k; };
-const VACKSAK = (k: string, tek: Set<string>) => { const d = SAKER[k], t = gorsMed(k); return !!d && !d.mark && !d.dold && !d.i && !d.fordon && !ar_vatska(k) && k !== 'silver' && (!t || tek.has(t)); };
+export const VACKSAK = (k: string, tek: Set<string>) => { const d = SAKER[k], t = gorsMed(k); return !!d && !d.mark && !d.dold && !d.i && !d.fordon && !ar_vatska(k) && k !== 'silver' && (!t || tek.has(t)); };
 // vikterna vikt(k) för sorterna l, lagda så att en portion i snitt är värd högst snitt: en sort väger mindre ju dyrare den är,
 // bara så mycket som behövs. Räcker snittet till det som drogs ändå är vikterna oförändrade
 function matVikt(l: string[], vikt: (k: string) => number, snitt: number): (k: string) => number {
