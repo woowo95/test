@@ -1,10 +1,10 @@
 import { gen } from './ord';
-// Bönen, de heliga platserna, ritualerna, prästen och profeten (system 8.5). Tre register: BONER (en rad per sorts bön), HELIGA_PLATSER (en rad
-// per sort) och RITUALER (en rad per ritual). Graven och kroppen står i kvarlevor.ts, tron i religion.ts. Bön och offer påverkar nästan bara
+// Bönen, de heliga platserna, ritualerna, prästen och profeten (system 8.5). Fyra register: BONER (en rad per sorts bön), HELIGA_PLATSER (en rad
+// per sort) RITUALER (en rad per ritual) och PROFETSYN (lägena där profetens syn kommer). Graven och kroppen står i kvarlevor.ts, tron i religion.ts. Bön och offer påverkar nästan bara
 // humöret och tron, och går aldrig före maten eller veden.
 import { troshusPlats, troshusRum } from './troshus';
 import { personHand } from './personlogg';
-import { DAY, HOUR, MIN, Person, State, T, W, inMap } from './typer';
+import { DAY, HOUR, HOUR_S, MIN, Person, State, T, W, inMap } from './typer';
 import { balans } from './balans';
 import { chansTid, clamp, rnd } from './slump';
 import { ALDER, KROPP, ageOf, alive, byId, count, gjort, isParent, livet, living, log, stat } from './folk';
@@ -39,6 +39,8 @@ satGravVarde(t => (SAKER[t.k]?.gravgava ? GRAVGAVA_FORST : 0) + tingVarde(t)); /
 const GRAVGAVA_FORST = 1e6;
 satEgendomVarde(o => varuVarde(o) / grundvarde('ved')); // kyrkans egendom i trons tyngd (steg 10.3.8)
 import { isSick } from './sjukdom';
+import { harFeber } from './halsa';
+import { vaken } from './handlingar';
 import { prastMinns, handelse } from './rykten';
 
 export { farorNu, satFaror } from './kultlatt'; // farorna över byn (steg 10.11.18: i kultlatt.ts, så att förrådet också kan läsa dem)
@@ -58,7 +60,7 @@ export const KULT = balans('kult', {
   offerSvekDygn: 2, // ... och den som offrat och får en motgång inom så här många dygn tvivlar (steg 15.1.125)
   hjalpDygn: 2, // går faran över inom så här många dygn (år i spelet) hjälpte bönen
   prastAnde: 55, // så andlig ska den som blir präst vara
-  profetAnde: 88, profetKarisma: 13, profetChans: 0.0008, // profeten: andlighet, karisma och chansen per timme att få en syn
+  profetAnde: 88, profetKarisma: 13, profetChans: 0.016, // profeten: andlighet, karisma och chansen per timme i dröm, feber eller svält att få en syn (steg 16.3.217: en vuxen är i ett sådant läge 0,7 till 2,2 timmar på klockan per dygn, mest i sömnen, så chansen är 20 gånger den som räknades varje timme, 0,0008: ungefär en syn på 50 dygn)
   nyTro: 0.3, // chansen att profeten grundar en ny tro i stället för att ändra den
   profetSkala: 18, // så mycket en syn flyttar trons skalor
   vanhelgaChans: 0.01, // chansen per dygn att en sluten tro vanhelgar en annan tros plats
@@ -243,20 +245,32 @@ function prastSteg(s: State, tr: Tro, folk: Person[]) {
 // ---------- profeten (steg 8.5.10) ----------
 // chansen att profetens syn grundar en ny tro och hur mycket den annars flyttar en skala
 export const profetTal = (tr: Tro) => ({ nyTro: KULT.nyTro * (tr.skrift ? SKRIFT.heligNyTro : 1), skala: KULT.profetSkala * (tr.skrift ? SKRIFT.heligTrog : 1) });
-function profetSteg(s: State, p: Person, h = 1) {
-  if (p.profet || p.tro === undefined || andlighet(s, p) < KULT.profetAnde || stat(p, 'karisma', s.now) < KULT.profetKarisma || rnd(s, 'tro', p) >= chansTid(KULT.profetChans, 1, h)) return;
+// synen kommer i ett läge där kroppen eller sömnen släpper taget (steg 16.3.217): en rad per läge, med när det gäller och hur
+// krönikan säger det. Gäller flera står den första, så att den som ligger med feber och sover fick synen i febern
+export const PROFETSYN = {
+  feber: { nar: p => harFeber(p), i: 'i febern' },
+  svalt: { nar: p => p.hunger <= 0, i: 'i svälten' }, // hungern är slut och tär på hälsan (halsaLage i steg.ts)
+  drom: { nar: p => !vaken(p), i: 'i en dröm' },
+} satisfies Record<string, { nar: (p: Person) => boolean; i: string }>;
+export const profetLage = (p: Person): { i: string } | undefined => Object.values(PROFETSYN).find(l => l.nar(p));
+// chansen KULT.profetChans räknas bara för tiden i ett sådant läge, med dtSec sekunder sedan sist (behoven i steg.ts), som drömmen i dromTecken
+export function profetSteg(s: State, p: Person, dtSec: number) {
+  if (p.profet || p.tro === undefined || andlighet(s, p) < KULT.profetAnde || stat(p, 'karisma', s.now) < KULT.profetKarisma) return;
+  const lage = profetLage(p);
+  if (!lage || rnd(s, 'tro', p) >= chansTid(KULT.profetChans, HOUR_S, dtSec)) return;
   const tr = troOf(s, p.tro);
   if (!tr) return;
   p.profet = true; count(s, 'profet'); p.fame.push('Fick en syn');
   // en tro med en helig skrift (steg 10.6.3): profeten grundar oftare en ny tro, på en ny tolkning av kvädena, och synen flyttar skalorna mindre
   if (rnd(s, 'tro', p) < profetTal(tr).nyTro) { // inget tak för antalet troslärer (steg 16.1.10)
-    const t = `${p.name} fick en syn och lämnade ${troNamn(tr, s).toLowerCase()} för något nytt.`;
+    const t = `${p.name} fick en syn ${lage.i} och lämnade ${troNamn(tr, s).toLowerCase()} för något nytt.`;
     log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
-    p.tro = undefined; grunda(s, p, tr.skrift ? 'tolkning' : 'drom'); return;
+    p.tro = undefined; if (tr.skrift) grunda(s, p, 'tolkning'); else grunda(s, p, 'drom', lage.i);
+    return;
   }
   const skala = (['natur', 'manga'] as const)[Math.floor(rnd(s, 'tro', p) * 2)], d = (rnd(s, 'tro', p) < 0.5 ? -1 : 1) * profetTal(tr).skala;
   tr[skala] = clamp(tr[skala] + d, 0, 100);
-  const t = `${p.name} fick en syn, och ${troNamn(tr, s).toLowerCase()} blev inte sig lik.`;
+  const t = `${p.name} fick en syn ${lage.i}, och ${troNamn(tr, s).toLowerCase()} blev inte sig lik.`;
   log(s, t, 'rel', [p.id]); kronika(s, t, 'tro');
   (tr.profeter ??= []).push(p.id);
 }
@@ -589,8 +603,8 @@ function lamnaTron(s: State, p: Person) {
 }
 // en motgång börjar: de troende som offrat de senaste dygnen tvivlar (steg 15.1.125)
 svikKrok.motgang = s => { for (const p of living(s)) if (p.tro !== undefined && p.offrade !== undefined && s.now - p.offrade < KULT.offerSvekDygn * DAY) tvivla(p, 1); };
-export function kultTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
-  for (const p of living(s)) { bonSvar(s, p); profetSteg(s, p, h); }
+export function kultTimme(s: State) {
+  for (const p of living(s)) bonSvar(s, p);
   livsRiter(s);
   for (const tr of levande(s)) {
     const folk = troende(s, tr);

@@ -6620,3 +6620,60 @@ SCENARIER.ingendog = {
     ];
   }),
 };
+
+SCENARIER.profetsyn = {
+  lang: true,
+  text: 'Steg 16.3.217: profetens syn kommer i dröm, feber eller svält. En troende med hög andlighet och karisma som är vaken, frisk och mätt får ingen syn på 20 dygn (20 år i spelet), men samma person som sover, har feber (av en sjukdom eller ett sår) eller svälter får det, och krönikan säger vilket. I byn, genom spelets steg, kommer synerna bara i de lägena, och ungefär lika ofta per vuxen och dygn som när chansen räknades hela tiden (0,0008 i timmen)',
+  kor: () => {
+    const DYGN20 = 20 * 24 * 3600, dt = 30;
+    const s0 = medTro(6, 2).s;
+    // en person i ett läge i 20 dygn, i behovens steg
+    const prova = (satt: (p: SIM.Person, s: SIM.State) => void) => {
+      const s = SIM.cloneState(s0), p = vuxna(s).find(q => q.tro === 1 && !q.profet)!;
+      p.andlig = 100; p.pot.karisma = 20; p.task = undefined; p.hunger = 1; p.sjuk = undefined; p.skador = undefined;
+      satt(p, s);
+      const n = s.hist?.kronika.length ?? 0; let t = 0;
+      for (; t < DYGN20 && !p.profet; t += dt) SIM.profetSteg(s, p, dt);
+      const rader = (s.hist?.kronika ?? []).slice(n).map(k => k[1]);
+      return { p, s, syn: !!p.profet, t: t / 3600, rad: rader.find(r => r.startsWith(p.name) && r.includes('fick en syn')) ?? '', rader };
+    };
+    const sov = (p: SIM.Person, s: SIM.State) => { p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + SIM.DAY, carry: 0, why: '' } as SIM.Task; };
+    const sjuk = (p: SIM.Person, s: SIM.State) => { SIM.insjukna(s, p, 'lunginflammation'); p.sjuk!.st = 0; p.sjuk!.tecken = s.now - 1; };
+    const sar = (inf: number) => (p: SIM.Person) => { p.skador = [{ k: 'skar', d: 'armV', g: 0.3, t: 0, inf } as unknown as SIM.Skada]; };
+    const vaken = prova(() => {}), dromd = prova(sov), feber = prova(sjuk), infekterad = prova(sar(0.5)), rodnad = prova(sar(0.1)), svalt = prova(p => { p.hunger = 0; }), hungrig = prova(p => { p.hunger = 0.1; });
+    // byn genom spelets steg i fyra dygn: hur länge de vuxna är i ett läge, och var synerna kommer när alla vuxna är troende med
+    // hög andlighet och karisma (den som fått en syn kan få en till, så att de hinner bli flera)
+    const by = testBy(20, b => vuxna(b).length >= 10);
+    SIM.grunda(by, vuxna(by)[0]!, 'drom');
+    const redo = () => { for (const p of vuxna(by)) { p.tro ??= by.tron!.at(-1)!.id; p.andlig = 100; p.pot.karisma = 20; p.profet = undefined; } };
+    redo();
+    let vuxenS = 0, lageS = 0, ratt = 0, fel = 0;
+    const fore = new Set<number>();
+    kor(by, 4 * 24, () => {
+      for (const p of vuxna(by)) {
+        const nu = !!SIM.profetLage(p);
+        vuxenS += BEAT; if (nu) lageS += BEAT;
+        if (p.profet) { if (nu || fore.has(p.id)) ratt++; else fel++; }
+        if (nu) fore.add(p.id); else fore.delete(p.id);
+      }
+      redo();
+    });
+    const perDygn = SIM.KULT.profetChans * 24 * lageS / vuxenS, forr = 0.0008 * 24;
+    // en syn som grundar en ny tro (KULT.nyTro): samma person med nya slumptal tills det händer
+    let nyTro = feber;
+    for (let i = 1; i <= 40 && nyTro.s.tron!.length === s0.tron!.length; i++) nyTro = prova((p, s) => { for (let k = 0; k < i; k++) SIM.rnd(s, 'tro', p); sjuk(p, s); });
+    const ny = nyTro.s.tron!.at(-1)!;
+    return [
+      [`vaken, frisk och mätt: ingen syn på 20 dygn (${vaken.syn ? 'syn' : 'ingen'})`, !vaken.syn && !SIM.profetLage(vaken.p)],
+      [`samma person som sover får den (efter ${dromd.t.toFixed(0)} sovtimmar): ${dromd.rad}`, dromd.syn && dromd.rad.includes('i en dröm')],
+      [`den som har feber av en sjukdom får den (efter ${feber.t.toFixed(0)} timmar): ${feber.rad}`, feber.syn && feber.rad.includes('i febern')],
+      [`den vars sår gett feber får den: ${infekterad.rad}`, infekterad.syn && infekterad.rad.includes('i febern')],
+      ['den vars sår bara är rött får den inte', !rodnad.syn],
+      [`den som svälter får den (efter ${svalt.t.toFixed(0)} timmar): ${svalt.rad}`, svalt.syn && svalt.rad.includes('i svälten')],
+      ['den som bara är hungrig får den inte', !hungrig.syn],
+      [`grundar synen en ny tro säger den samma sak (${SIM.teckenText(ny.k, ny.om)})`, nyTro.syn && ny.grundare === nyTro.p.id && SIM.teckenText(ny.k, ny.om) === 'en syn i febern' && nyTro.rader.some(r => r !== nyTro.rad && r.includes('en syn i febern'))],
+      [`i byn kommer synerna bara i de lägena (${ratt} syner i dem, ${fel} utanför)`, ratt > 0 && fel === 0],
+      [`en profet kommer ungefär lika ofta som förut (${perDygn.toFixed(4)} per vuxen och dygn mot ${forr.toFixed(4)}; ${(24 * lageS / vuxenS).toFixed(2)} timmar per dygn i ett läge)`, perDygn > forr / 2 && perDygn < forr * 2],
+    ];
+  },
+};

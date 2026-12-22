@@ -120,7 +120,7 @@ SCENARIER.tvivel = {
     c.bonVan = { t: s.now, o: 'nara', vem: sjuk.id };
     SIM.die(s, sjuk, 'sjukdom');
     const tc = c.tvivel ?? 0;
-    SIM.kultTimme(s, 1);
+    SIM.kultTimme(s);
     const styrka = c.troStyrka ?? 0, tc2 = c.tvivel ?? 0;
     SIM.tvivelTimme(s, 4);
     const lamnat = c.tro === undefined, stat = s.stat?.lamnade_tron ?? 0;

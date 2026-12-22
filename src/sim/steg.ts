@@ -141,7 +141,7 @@ import { kvarTimme } from './kvarlevor';
 import { lasKlar, runstenBorja, runstenKlar, runstenTimme, skrivKlar } from './skrift';
 import { fangeOde } from './fangeval';
 import { avrustaKlar, gravDygn, gravKlar, gravaMedan, gravbesokKlar, gravvardBorja, gravvardKlar, kroppUpp } from './grav';
-import { bonKlar, farorNu, kultTimme, tvivelTimme } from './kult';
+import { bonKlar, farorNu, kultTimme, profetSteg, tvivelTimme } from './kult';
 import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudHandelse, satOffrad } from './kyrka';
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
@@ -655,7 +655,7 @@ export const TAKTER: Takt[] = [
   { namn: 'rädslan', sek: 86400, fas: STR.timme / 24, fn: (s, dt) => { raddDygn(s, dt); } }, // rädslan för handlingar bleknar och berättas vidare, också i en by utan ledare (radsla.ts, steg 12.1.60 och 12.1.84)
   { namn: 'gravDygn', sek: 86400, fas: 0.37, fn: s => { gravDygn(s); } }, // gravarna som vuxit igen helt (steg 10.4.8)
   { namn: 'gudlös', sek: 86400, fas: 0.81, fn: s => { gudlosDygn(s); } }, // den som håller sig borta från tron (rykten.ts, steg 12.1.173)
-  { namn: 'kultTimme', sek: 3600, fn: (s, dt) => { kultTimme(s, dt / HOUR_S); } },
+  { namn: 'kultTimme', sek: 3600, fn: s => { kultTimme(s); } },
   { namn: 'tvivlet', sek: 14400, fn: (s, dt) => { tvivelTimme(s, dt / HOUR_S); } }, // tvivlet bleknar, och den svaga tron lämnas (kult.ts, steg 15.1.125)
   { namn: 'kyrkaTimme', sek: 3600, fn: (s, dt) => { kyrkaTimme(s, dt / HOUR_S); } },
   { namn: 'kyrkans dygn', sek: 86400, fas: KYRKA_TIMME / 24, fn: s => { kyrkaDygn(s); } }, // skatten, helgonen, kvädena, välsignelsen och buden (kyrka.ts)
@@ -710,6 +710,7 @@ export const TAKTER: Takt[] = [
       const a = ageOf(p, c.now);
       needsStep(s, p, a, dt, coldRate, inRum, temp);
       dromTecken(s, p, dt); // den som sover kan drömma något hen inte kan förklara, ett tecken (religion.ts, steg 16.3.172)
+      profetSteg(s, p, dt); // och den mycket andliga och karismatiska kan få en syn i dröm, feber eller svält (kult.ts, steg 16.3.217)
       if (p.task?.act !== 'strid') needLadder(s, p, dt); // äta: sitt eget, byns, och i yttersta nöd andras (behov.ts). Inte mitt i en strid (strid.ts)
       if (healthStep(s, p, a, c.ai, dt)) continue; // dog
       pregnancy(s, p, a, c.ppl.length, dt);

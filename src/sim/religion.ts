@@ -264,7 +264,7 @@ const gudPerson = (s: State, tr: Tro) => s.people.find(q => q.id === tr.grundare
 // skalan Natur – Människa (0 = andar i djur, väder och platser, 100 = förfäder och helgon). bakom, vill och svek: tolkningen,
 // en av varje slumpas: vem eller vad som står bakom, vad den vill och vad som händer om man sviker den. sym: symbolen (ikoner.ts) och
 // namn: namnen tron kan få när den delas av TRO.namn (steg 4.1.2.3). omr: gudens område (steg 4.1.5)
-interface TeckenDef { text: string; natur: number; omr: GudOmr; sym: string; namn: string[]; bakom: string[]; vill: string[]; svek: string[]; i?: string[] } // i = där anden som tecknet föder kan bo, i stället för områdets (steg 13.1.9)
+interface TeckenDef { text: string; medOm?: string; natur: number; omr: GudOmr; sym: string; namn: string[]; bakom: string[]; vill: string[]; svek: string[]; i?: string[] } // i = där anden som tecknet föder kan bo, i stället för områdets (steg 13.1.9)
 export const TECKEN = {
   blixt: { text: 'blixten som slog ner', natur: 15, omr: 'aska', sym: 'tro_blixt', namn: ['Åskans tro', 'Hammarens folk', 'Tordönets väg'],
     bakom: ['Den som bor i åskmolnen', 'Himlens hammare', 'Den stora fågeln vars vingar dånar'],
@@ -294,7 +294,7 @@ export const TECKEN = {
     bakom: ['De döda som vakar över barnen', 'Den gamla modern', 'Förfäderna'],
     vill: ['att man talar om de döda vid elden', 'att barnen får äta först', 'att ingen glöms'],
     svek: ['sjukdomen kommer tillbaka', 'barnen blir sjuka', 'de döda vänder sig bort'] },
-  drom: { text: 'en dröm', natur: 65, omr: 'doden', sym: 'tro_drom', namn: ['Drömmarnas tro', 'Nattens folk', 'Rösternas väg'],
+  drom: { text: 'en dröm', medOm: 'en syn {om}', natur: 65, omr: 'doden', sym: 'tro_drom', namn: ['Drömmarnas tro', 'Nattens folk', 'Rösternas väg'],
     bakom: ['Den som talar i sömnen', 'Förfäderna', 'Rösten i mörkret'],
     vill: ['att man berättar sina drömmar', 'att man sover med huvudet mot elden', 'att man lyssnar på de gamla'],
     svek: ['drömmarna blir mardrömmar', 'man går vilse i skogen', 'de döda kommer tillbaka'] },
@@ -358,7 +358,8 @@ export const TECKENTAL = balans('tecken', {
   tornado: 0.25, brandStopp: 0.2, overlevde: 0.2, sagOverleva: 0.1, barnAska: 0.2, ingenDog: 0.1, skord: 0.1, dubbelt: 0.15, fynd: 0.1, svampsyn: 0.25, bolmortsyn: 0.25, dodDrom: 0.15, frosjo: 0.1, bonSvar: 0.2,
   tvillingar: 0.2, bjornVande: 0.1, jarn: 0.3, jarnsak: 0.2, tolkning: 0, // tolkningen tolkas inte ur ett tecken: profeten grundar tron direkt (kult.ts)
 } satisfies Record<TeckenTyp, number>);
-export const teckenText = (k: TeckenTyp, om?: string) => TDEF[k].text.replace('{om}', om ?? '');
+// medOm: texten när tecknet har ett om men också finns utan (profetens syn, som kom i en dröm, i febern eller i svälten, PROFETSYN i kult.ts)
+export const teckenText = (k: TeckenTyp, om?: string) => (om && (TDEF[k] as { medOm?: string }).medOm || TDEF[k].text).replace('{om}', om ?? '');
 
 // ---------- tron ----------
 // en tro (steg 4.1.2): vem som grundade den (id och namn), när, tecknet den kom ur och tolkningen. natur och manga är de två
