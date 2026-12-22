@@ -6526,3 +6526,69 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+SCENARIER.facklaeld = {
+  text: 'Steg 16.3.206: facklan tänds vid elden. Den som står i mörkret 20 rutor från elden och ska vidare ut i mörkret går först till facklan i förrådet, sedan till elden, där facklan tänds, och därifrån dit hen skulle; facklan brinner först när hen varit vid elden. Brinner ingen eld tänds ingen fackla, och hen går raka vägen. Omvägen räknas i uppgiftens tid och väger i valet: den som står långt från elden väljer mer sällan ett arbete i mörkret än när hen redan har en tänd fackla',
+  kor: () => {
+    const med = (s = SIM.createState(3, START)) => {
+      s.uppsatta = undefined; s.ljus = undefined; s.handlare = undefined; klockan(s, 23); tandEld(s, 20);
+      s.ting = (s.ting ?? []).filter(t => t.k !== 'fackla');
+      const f = SIM.newTing(s, 'fackla', 1, SIM.BYN); SIM.placeTools(s);
+      const p = vuxna(s)[0]!;
+      for (const q of living(s)) { Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, health: 1 }); if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 12 * HOUR, carry: 0, dark: true }; }
+      return { s, f, p, e: SIM.eldXY(s, s.fire) };
+    };
+    // en plats i mörkret på d rutor från elden åt hållet v, på mark man kan gå på
+    const plats = (s: SIM.State, e: { x: number; y: number }, d: number, v: number) => SIM.freeNear(s, e.x + Math.cos(v) * d, e.y + Math.sin(v) * d);
+    // en tur från 20 rutor till en plats i mörkret: det som hände på vägen
+    const tur = (brinner: boolean) => {
+      const { s, f, p, e } = med();
+      if (!brinner) Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined });
+      const fri = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4).filter(v => { const q = plats(s, e, 20, v); return Math.abs(Math.hypot(q.x - e.x, q.y - e.y) - 20) < 2; });
+      const fran = plats(s, e, 20, fri[0]!), till = plats(s, e, 20, fri[1]!), lager = { x: f.x!, y: f.y! };
+      p.x = fran.x; p.y = fran.y;
+      p.task = { act: 'promenad', phase: 'go', tx: till.x, ty: till.y, until: s.now + HOUR, carry: 0, dark: true };
+      const tk = p.task, until0 = tk.until; SIM.facklaVal(s, p);
+      const langre = (tk.until - until0) / SIM.SEC, start = s.now;
+      let tog: number | undefined, tande: number | undefined, avst = Infinity, togAvst = Infinity, fore = false, vidMal = false, brinnerDa = false; // (steget räknas i slag om ett par sekunder, så avstånden får vara några rutor)
+      for (let t = 0; t < 600 && !vidMal; t++) {
+        SIM.step(s, 1);
+        if (tog === undefined && f.x === undefined) { tog = s.now; togAvst = Math.hypot(p.x - lager.x - 0.5, p.y - lager.y - 0.5); }
+        const de = Math.hypot(p.x - e.x - 0.5, p.y - e.y - 0.5);
+        if (tande === undefined && f.tand !== undefined) { tande = s.now; avst = de; }
+        if (Math.hypot(p.x - till.x, p.y - till.y) < 3.5) { vidMal = true; fore = tande === undefined; brinnerDa = f.tand === p.id; }
+        if (p.task !== tk) break;
+      }
+      return { langre, tog, togAvst, tande, avst, fore, vidMal, brinnerDa, tid: (s.now - start) / SIM.SEC, ljus: SIM.ljusAt(s, till.x, till.y) };
+    };
+    const ja = tur(true), nej = tur(false);
+    // valet på natten i en by där lägerelden är släckt och den enda elden som brinner ligger 45 rutor bort: byn är mörk, och den vill
+    // sätta upp en fackla där hen står (projektet uppsatt). tand = hen har redan en tänd fackla i handen, och behöver ingen omväg
+    const val = (tand: boolean) => {
+      const { s, f, p, e } = med(SIM.cloneState(testBy(10))), at = plats(s, e, 3, 0), mal = plats(s, e, 4, 0), bort = plats(s, e, 45, 0);
+      s.eldar = [{ ...s.fire, id: 901, at: { x: Math.floor(bort.x), y: Math.floor(bort.y) } } as SIM.Fire]; Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined });
+      SIM.newTing(s, 'fackla', 1, SIM.BYN); s.morkPlats = { [Math.floor(mal.y) * SIM.W + Math.floor(mal.x)]: 50 };
+      let n = 0, vag = 0;
+      const alla = 500;
+      for (let i = 0; i < alla; i++) {
+        p.x = at.x; p.y = at.y; p.task = undefined;
+        for (const t of s.ting ?? []) if (t.k === 'fackla') { t.bokad = t.tand = undefined; }
+        if (tand) { f.tand = p.id; f.tandT = s.now; f.x = f.y = undefined; }
+        SIM.placeTools(s); SIM.chooseTask(s, p);
+        const t = p.task as SIM.Task | undefined;
+        if (t?.act === 'uppsatt') { n++; if (t.fackla) vag++; }
+      }
+      return { n, alla, vag };
+    };
+    const utan = val(false), har = val(true);
+    return [
+      [`den som står i mörkret 20 rutor från elden går först till facklan (${ja.togAvst.toFixed(1)} rutor från den när hen tar den)`, ja.tog !== undefined && ja.togAvst < 3.5],
+      [`facklan brinner först när hen varit vid elden (tänds ${ja.avst.toFixed(1)} rutor från elden, efter att hen tagit den)`, ja.tande !== undefined && ja.tog !== undefined && ja.tande > ja.tog && ja.avst < 3.5],
+      [`sedan går hen dit hen skulle med den tända facklan (${ja.tid.toFixed(0)} s)`, ja.vidMal && !ja.fore && ja.brinnerDa],
+      [`omvägen räknas i uppgiftens tid (${ja.langre.toFixed(0)} s längre)`, ja.langre > 5],
+      [`när ingen eld brinner tänds ingen fackla och hen går raka vägen (${nej.tid.toFixed(0)} s)`, nej.tande === undefined && nej.tog === undefined && nej.vidMal && nej.langre === 0],
+      [`den som har långt till elden väljer mer sällan att sätta upp en fackla i den mörka byn (${utan.n} av ${utan.alla}) än när hen redan har en tänd fackla (${har.n})`, utan.n < har.n * 0.9],
+      [`och den som ändå väljer det går först efter facklan (${utan.vag} av ${utan.n}, med en tänd fackla ${har.vag})`, utan.n > 0 && utan.vag === utan.n && har.vag === 0],
+    ];
+  },
+};

@@ -95,7 +95,7 @@ import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAME
 import { FOREST, findPath, wear } from './vag';
 import { barKropp, gangVakt, kroppFart, leraFor, rutFart, smidig, snoFart, vaderFart, vagSparar } from './gang';
 import { nyttaLagg } from './vagnytta';
-import { LJUS, UPPSATT, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
+import { LJUS, UPPSATT, facklaFramme, facklaSlut, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
 import { vargSteg, vargjaktSteg } from './varg';
@@ -1117,6 +1117,7 @@ function pathFor(s: State, g: ReturnType<typeof groundOf>, x0: number, y0: numbe
 // hängs från rutan utanför dörröppningen och byggrutan byggs från en granne. Målet blir den grannruta man kan stå på som ligger
 // närmast, och arbetet gäller fortfarande rutan (tx, ty)
 function malFor(s: State, p: Person, tk: Task): { x: number; y: number } {
+  if (tk.fackla) return tk.fackla; // först till facklan och elden (steg 16.3.206)
   if (!ACTS[tk.act]?.framfor || tk.phase !== 'go' || tk.site) return { x: tk.tx, y: tk.ty };
   // bygget: grannrutan till själva byggrutan, inte till platsen intill den (siteOf), så att man står intill väggen (steg 9.2.90)
   const bb = tk.act === 'bygga' ? bitById(s, tk.ref) : undefined;
@@ -1138,12 +1139,14 @@ export function walk(s: State, p: Person, tk: Task, left: number) { // exportera
   // (nyckeln byggs bara om när målet eller byggversionen har ändrats: den frågas i varje steg av varje som går)
   const bv = (s.byggV ?? 0) * 8 + isNiva(s); // och isen: när den lägger sig, byter nivå eller går upp söks vägen om (steg 12.1.209)
   let nk = vagNycklar.get(tk);
-  if (!nk || nk.x !== tk.tx || nk.y !== tk.ty || nk.v !== bv) vagNycklar.set(tk, nk = { x: tk.tx, y: tk.ty, v: bv, key: `${tk.tx.toFixed(2)},${tk.ty.toFixed(2)},${bv}` }); // en ny vägg kan stänga vägen
+  const x1 = tk.fackla?.x ?? tk.tx, y1 = tk.fackla?.y ?? tk.ty;
+  if (!nk || nk.x !== x1 || nk.y !== y1 || nk.v !== bv) vagNycklar.set(tk, nk = { x: x1, y: y1, v: bv, key: `${x1.toFixed(2)},${y1.toFixed(2)},${bv}` }); // en ny vägg kan stänga vägen
   const key = nk.key;
   if (tk.pk !== key) {
     tk.pk = key;
     const m = malFor(s, p, tk); tk.mx = m.x; tk.my = m.y;
     const v = pathFor(s, g, p.x, p.y, m.x, m.y), f = eldPlats(s);
+    if (!v && tk.fackla) { facklaSlut(s, p, tk); return { used: Math.min(left, BIT), framme: false }; } // facklan eller elden går inte att nå: hen går utan (steg 16.3.206)
     // målet går inte att nå (en ö, ett förråd bakom en översvämning): man lägger ner det man bär och väljer något annat. Bara
     // den som själv är avskuren från lägret går rakt över. Den som bär en skadad eller vatten till någon går inte ifrån det
     const bara = tk.phase === 'back' && !LAMNA[tk.act];
@@ -1183,6 +1186,7 @@ function turSteg(s: State, p: Person, tk: Task, left: number, n = 0): number {
   if (tk.hopp) {
     const w = walk(s, p, tk, Math.min(left, Math.max(slut, 1e-3))), used = Math.max(w.used, 1e-3);
     if (p.task !== tk || !w.framme) return used;
+    if (tk.fackla) { facklaFramme(s, p, tk); return used; } // vid facklan eller elden: sedan till punkten (steg 16.3.206)
     tk.hopp = undefined;
     // vid en del av punkterna ser man sig omkring, utan att stanna: promenaden stannar aldrig på vägen (steg 10.2.80)
     if (hash3(p.id, tileOf(tk.tx, tk.ty), Math.floor(now / SEC)) < r.se) lookAround(s, p, tk.tx, tk.ty);
@@ -1251,6 +1255,7 @@ function passetKlart(s: State, p: Person, tk: Task) {
 // framme vid målet: vid förrådet, vid bygget, hemma med bördan eller på platsen där arbetet görs
 function arrive(s: State, p: Person, tk: Task) {
   const now = s.now;
+  if (tk.fackla) { facklaFramme(s, p, tk); return; } // vid facklan eller elden, före allt annat (steg 16.3.206, ljus.ts)
   if (tk.act === 'tanda' && tk.brand && tk.phase === 'go' && !(tk.hamta && tk.site)) { // (vid stacken hämtas först, nedan)
     // eld från en eld som brinner (steg 10.6.12): vid elden som brinner tänds 1 gren, och vid eldstaden tar den fyr direkt
     const f = eldById(s, tk.ref);
