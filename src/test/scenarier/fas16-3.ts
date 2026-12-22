@@ -6655,7 +6655,7 @@ SCENARIER.kvallklocka = {
         Object.assign(st, { roster: [], ratt: [], domt: [], fragor: [] }); tr.roster = [];
         SIM.laggFram(s, 'hanforbud', { led: l.id }, l);
         l.intryck = [{ om: q.id, namn: q.name, k: SIM.HANDELSER.stold.i, v: 1, c: 1, t: s.now, bev: [{ h: 'stold', t: s.now, mot: l.id, motNamn: l.name, sak: 'en yxa', sett: true }] }];
-        while (s.now < midnatt(1) + 20.5 * HOUR) step(s, BEAT);
+        while (s.now < midnatt(1) + 20.5 * HOUR) SIM.step(s, BEAT);
         const fraga = st.roster?.find(r => r.f === 'hanforbud')?.t, dom = st.ratt?.[0]?.t, krets = tr.roster?.[0]?.t, kvade = tr.kvade?.t;
         till(midnatt(2) - 1);
         const fel = [-1, 0, 1].flatMap(n => rader.filter(t => { const d = gick.filter(g => g.namn === t.namn && g.t >= midnatt(n) && g.t < midnatt(n + 1)); return d.length !== 1 || Math.abs(kl(d[0]!.t) - t.kl!) > 1e-9; }).map(t => `${t.namn} dygn ${n}`));
