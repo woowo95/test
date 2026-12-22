@@ -6540,7 +6540,7 @@ SCENARIER.bakatval = {
     const s = SIM.createState(6, START); s.handlarNr = 1;
     const nu = SIM.kalender(s, s.now).ar, D = SIM.DAY;
     s.now += 3 * D;
-const slag = (k: string) => SIM.KRONIKA_KAT.find(x => x.id === k)!.slag[0]!;
+    const slag = (k: string) => SIM.KRONIKA_KAT.find(x => x.id === k)!.slag[0]!;
     SIM.kronikaVid(s, s.now - 3 * D, 'Ett barn föddes.', slag('liv')); SIM.kronikaVid(s, s.now - D, 'Ett barn till föddes.', slag('liv')); SIM.kronikaVid(s, s.now, 'En handlare kom.', slag('grannar'));
     setByn(s);
     const fore = { kron: { ...kronikaVal }, ui: { hoger: ui.hoger, omvDel: ui.omvDel } }, tekFore = teknikFlik.valNu!(), talFore = talFlik.valNu!();
