@@ -2775,6 +2775,43 @@ SCENARIER.helgonminne = {
     ];
   },
 };
+SCENARIER.helgonlank = {
+  text: 'Steg 16.3.327: helgonet i fliken Tro går att trycka på. Namnet är en länk till personen, och raden fälls ut med krönikan, myten och de levande som bär minnet vidare, det starkaste minnet först; fem står med namn och resten som ett antal, och den som dör försvinner ur listan',
+  kor: () => {
+    const s = rikDag(3), v = vuxna(s), [u, d] = v;
+    blixtTro(s, u);
+    d.tro = 1; d.died = s.now - (SIM.KYRKA.helgonDygn + 1) * SIM.DAY; d.fame = ['Dödade tre vargar']; d.intryck = undefined;
+    for (const k of Object.keys(s.rels)) if (k.split('-').map(Number).includes(d.id)) delete s.rels[k];
+    const lev = SIM.living(s), bar = lev.slice(0, 3), minne = (st: number, k: SIM.IntryckTyp = 'generos') => ({ om: d.id, namn: d.name, k, v: st, c: 1, t: s.now });
+    for (const p of lev) p.intryck = [];
+    // den andra har två svagare intryck som tillsammans är starkast
+    bar[0].intryck = [minne(0.4)]; bar[1].intryck = [minne(0.6), minne(0.6, 'hjalpsam')]; bar[2].intryck = [minne(0.8)];
+    SIM.helgonDygn(s);
+    const tr = s.tron![0], h = tr.helgon?.[0], id = `helgon-${tr.id}-${d.id}`;
+    utanWebblasare(); setByn(s);
+    const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: id } }) } as unknown as HTMLElement);
+    const rad = () => religionFlik.html!().split('<li').find(x => x.includes(`data-hjalp="${id}"`)) ?? '', lank = (x: string) => [...x.matchAll(/class="plink" data-id="(\d+)"/g)].map(m => +m[1]);
+    const synlig = (x: string) => x.replace(/title="[^"]*"/, '');
+    const stangd = rad(); tryck(); const oppen = rad(), ids = lank(oppen);
+    const summa = SIM.minnsAv(s, d.id).reduce((n, x) => n + x.v, 0), r = SIM.ryktbarhet(s, d.id).r;
+    SIM.die(s, bar[1], 'alderdom'); const efter = lank(rad());
+    for (const p of SIM.living(s)) p.intryck = []; const ingen = rad();
+    const sju = [...SIM.living(s), ...Array.from({ length: 7 }, () => nyInvanare(s, 'k', 30))].slice(0, 7);
+    sju.forEach((p, i) => { p.intryck = [minne(0.3 + i * 0.1)]; }); const manga = rad();
+    s.people = s.people.filter(p => p !== d); const glomd = rad();
+    tryck();
+    return [
+      [`${h?.namn} är helgon, och raden är hopfälld med en länk till personen`, h?.id === d.id && lank(stangd).join() === `${d.id}` && !synlig(stangd).includes('Myten:') && stangd.includes('aria-expanded="false"')],
+      ['ett tryck fäller ut krönikan och myten', !!h && synlig(oppen).includes(`Krönikan: ${esc(h.krönika)}`) && synlig(oppen).includes(`Myten: ${esc(h.myt)}`) && h.krönika.includes('tre vargar')],
+      [`de tre som bär minnet står med länk, det starkaste minnet först (${ids.slice(1).join(', ')})`, ids.join() === [d, bar[1], bar[2], bar[0]].map(p => p.id).join()],
+      [`minnena är samma intryck som ryktbarheten räknar (${summa.toFixed(2)} och ${r.toFixed(2)})`, Math.abs(summa - r) < 1e-9 && r > 0],
+      [`när en av dem dör står två (${efter.slice(1).join(', ')})`, efter.join() === [d, bar[2], bar[0]].map(p => p.id).join()],
+      ['när ingen levande minns hen säger raden det', lank(ingen).length === 1 && ingen.includes('Ingen som lever bär minnet vidare')],
+      ['av sju står de fem starkaste med länk och resten som ett antal', lank(manga).slice(1).join() === sju.slice(2).reverse().map(p => p.id).join() && manga.includes(' och 2 till')],
+      ['finns personen inte kvar i byns minne står namnet utan länk', !lank(glomd).includes(d.id) && glomd.includes(`Helgonet ${esc(d.name)}`)],
+    ];
+  },
+};
 
 SCENARIER.kyrkan = {
   text: 'Steg 8.6: seden Världslig – Andlig, kyrkans förråd, trons hus (steg 10.3.19), buden med trons krets, att bryta ett bud ger skuld, ett bud kan bli lag, helgon, kväden och översteprästen',

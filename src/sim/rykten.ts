@@ -627,6 +627,13 @@ export function ryktbarhet(s: State, om: number) {
   a += prydnadAnseende(s, om);
   return { r, a };
 }
+// de levande som bär minnet av personen: de som har ett intryck av hen, den med starkast minne först. Samma intryck som
+// ryktbarheten räknar, här per person (helgonet i fliken Tro, steg 16.3.327)
+export function minnsAv(s: State, om: number) {
+  const ut: { p: Person; v: number }[] = [];
+  for (const p of living(s)) { const e = (p.intryck ?? []).filter(x => x.om === om); if (e.length) ut.push({ p, v: e.reduce((n, x) => n + vikt(x), 0) }); }
+  return ut.sort((x, y) => y.v - x.v || x.p.id - y.p.id);
+}
 // arvet (steg 10.8.5): en del av det byn tycker om mor och far, de intryck av föräldern som har en händelse bakom sig (bevis),
 // också när föräldern är död. Delen är RYKTE.arv × (1 + seden Härkomst och Förtjänst): hälften vid full Härkomst, inget vid
 // full Förtjänst. Ett led; inget sparas, så arvet bleknar med förälderns rykte
