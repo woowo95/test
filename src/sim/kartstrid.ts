@@ -33,7 +33,7 @@ import { tanke } from './tankar';
 import { HALSA, KROPPSDELAR, forlora, kanGa, skada, tryckPa } from './halsa';
 import { tryckKrok } from './tryckkrok';
 import { blodas } from './blod';
-import { blodtorst } from './humor';
+import { blodtorst, kanGaFram } from './humor';
 import { isFamily, ranEfter, setRanStrid } from './behov';
 import { EFTER, Efter, FAROR, MED, STRIDSLAG, gastKrok } from './efterstrid';
 import { ova } from './folk';
@@ -227,15 +227,16 @@ function hjalparnaMed(s: State, g: KartStrid) {
 // Den som drog sig undan före första slaget ropar på vänner. Ropet hörs som ropet på hjälp i vården: inom HALSA.ropR rutor, av den
 // som är vaken och inte gör något som går före ett rop (larmAvbryter, 'rop' i fortsatter i ACTS). Vännerna (släkt och bästa vän,
 // isFamily, eller över REL.vanOrd) som hör väger striden med den som ropat och varandra på sin sida (vagningMed), och de som vågar
-// går in i den; den som inte hör kommer inte. Ett litet barn slåss inte på kartan (SLAGSMAL.smaBarn)
+// går in i den; den som inte hör eller inte kan gå fram dit (kanGaFram) kommer inte. Ett litet barn slåss inte på kartan (SLAGSMAL.smaBarn)
 function ropaPaVanner(s: State, g: KartStrid, k: Kampe) {
   const q = personAv(s, k);
   if (!q) return;
   // hen tar rollen hjälpare, som vid ett larm (taRoll i roller.ts): mot ett hot med en rad i LARMHOT gäller rollen det hotet, annars stridens eget larm
   avbryt(s, q); stridsUppgift(s, q, g, stridsWhy(g, q, k), taRoll(s, q, g.efter && LARMHOT[g.efter.typ] ? g.efter.typ : STRIDLARM, 'hjalpare'));
   const van = (p: Person) => isFamily(q, p) || (s.rels[relKey(p.id, q.id)]?.op ?? 0) > REL.vanOrd;
+  const nar = kanGaFram(s, q); // den som är inlåst eller inte kan gå fram till den som ropar kommer inte (humor.ts)
   const hor = living(s).filter(p => p !== q && !g.st.kampar.some(o => o.pid === p.id) && !g.fri?.includes(p.id) && paKartan(p) && !p.svimmat && kanGa(p)
-    && ageOf(p, s.now) >= SLAGSMAL.smaBarn && (!p.task || vaken(p) && larmAvbryter(p.task.act, 'rop')) && Math.hypot(p.x - q.x, p.y - q.y) < HALSA.ropR && van(p));
+    && ageOf(p, s.now) >= SLAGSMAL.smaBarn && (!p.task || vaken(p) && larmAvbryter(p.task.act, 'rop')) && Math.hypot(p.x - q.x, p.y - q.y) < HALSA.ropR && van(p) && nar(p));
   count(s, 'stridRop');
   if (!hor.length) return;
   const v = vagningMed(g.st, k, hor.map(p => ({ ...personKampe(s, p, 0, k.sida, p.x, p.y), ...slagGer(s, p, g.efter) }))); // det som står på spel för var och en (STRIDSLAG.kampe)
