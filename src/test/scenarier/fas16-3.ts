@@ -6526,3 +6526,59 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+SCENARIER.gasttro = {
+  text: 'Steg 16.3.241: gäster som kommer igen sprider sin hembys tro (Tron kommer utifrån). I en världslig by talar handlaren, marknadsgästen och företagets gäst från en by med tro med byborna, så som de gör i spelet (småpratet vid filten, fritiden på marknaden, sällskapet vid bordet). Första besöket sprider ingen av dem någon tro, hur mycket de än pratar. Samma person som gått hem och kommit igen får någon att börja tro som i hembyn (räknaren tro_gast), och tron finns då i byn. Kommer hen igen från en by utan tro sprids ingen',
+  kor: () => {
+    const TRON = { namn: 'Provtron', andel: 80, krig: 50 }, GANGER = 6000;
+    // byn är världslig: ingen tro finns och ingen är andlig nog att grunda en
+    const varldslig = (s: SIM.State) => { s.tron = []; for (const q of living(s)) { q.tro = undefined; q.troStyrka = undefined; q.andlig = SIM.TRO.grunda - 5; } };
+    const n = (s: SIM.State) => s.stat?.tro_gast ?? 0;
+    const lyss = (s: SIM.State) => vuxna(s).slice(0, 6);
+    // de vuxna står lediga hos gästen
+    const samla = (s: SIM.State, g: SIM.Person) => { for (const [i, q] of lyss(s).entries()) { q.x = g.x + 0.3 + i * 0.05; q.y = g.y; q.task = { act: 'samtal', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; } };
+    // prata: gästen g talar med byborna GANGER gånger, eller tills någon börjat tro. Svaret är hur många som började tro
+    const prata = (s: SIM.State, g: SIM.Person, slag: (i: number) => void) => { const f = n(s); samla(s, g); for (let i = 0; i < GANGER && n(s) === f; i++) slag(i); return n(s) - f; };
+    const rader: [string, boolean][] = [];
+    // besöken: första gången från en by med tro, igen från en by utan tro, och igen från en by med tro
+    const prov = (namn: string, s: SIM.State, rad: SIM.VarldRad, kommer: () => SIM.Person, slag: (g: SIM.Person) => (i: number) => void, gar: (g: SIM.Person) => void, samtal: () => number) => {
+      varldslig(s); rad.tro = { ...TRON };
+      const besok = () => { const g = kommer(), c0 = samtal(), v = prata(s, g, slag(g)); return { g, v, c: samtal() - c0 }; };
+      const a = besok(); gar(a.g);
+      delete rad.tro; const b = besok(); gar(b.g);
+      rad.tro = { ...TRON }; const c = besok(), tr = (s.tron ?? []).find(t => t.namn === TRON.namn);
+      const ny = living(s).filter(q => q.tro !== undefined), rubrik = s.log.map(l => l.text).filter(t => t.includes(TRON.namn.toLowerCase()) && t.includes('finns nu i byn'));
+      rader.push(
+        [`${namn} ${a.g.name}: samma person alla tre gångerna`, b.g.name === a.g.name && c.g.name === a.g.name],
+        [`första besöket, ${a.c} samtal: ingen börjar tro (${a.v})`, a.c > 1000 && a.v === 0],
+        [`igen från en by utan tro, ${b.c} samtal: ingen börjar tro (${b.v})`, b.c > 1000 && b.v === 0],
+        [`igen från en by med tro, ${c.c} samtal: ${ny.map(q => q.name).join(', ') || 'ingen'} börjar tro på ${tr?.namn ?? 'inget'}`, c.v === 1 && !!tr && ny.length === 1 && ny[0]!.tro === tr.id],
+        [`loggen säger att gästen kom med tron (${rubrik.at(-1) ?? 'inget'})`, !!rubrik.at(-1)?.startsWith(`${c.g.name} kom från ${rad.namn} `)],
+      );
+    };
+    { // handlaren småpratar vid filten
+      const s = SIM.createState(6, START), kl = (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+      klockan(s, 10); setFood(s, 200); let vem: string | undefined;
+      const gar = (g: SIM.Person) => { SIM.gastGar(s, g.id, true); s.handlare = undefined; };
+      const kommer = () => {
+        for (let i = 0; i < 40; i++) { SIM.handlarFram(s, kl.rad!); SIM.handlarVantarTimme(s); const g = SIM.hp(s, s.handlare!); if (vem === undefined || g.name === vem) { vem = g.name; s.handlare!.fas = 'vantar'; return g; } gar(g); }
+        throw new Error('handlaren kom inte igen');
+      };
+      prov('handlaren', s, rad, kommer, () => () => SIM.pratMedHandlare(s, SIM.HANDEL.pratSek), gar, () => s.stat?.handlarPrat ?? 0);
+    }
+    { // marknadsgästen har fritid på marknaden och samtalar
+      const s = SIM.createState(6, START), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+      klockan(s, 10); const c = SIM.bynsMitt(s), m = { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 };
+      const kommer = () => { const g = SIM.nyMarknadsgast(s, kl, m)!; kl.folk = kl.personer.length; g.x = m.x; g.y = m.y; g.gast!.fas = 'pratar'; return g; }; // hela grannbyn är känd: samma folk kommer igen
+      const slag = (g: SIM.Person) => (i: number) => { const v = lyss(s), q = v[i % v.length]!; g.gast!.fri = { k: 'samtal', x: q.x, y: q.y, med: q.id, till: s.now + HOUR, fas: 'pratar' }; SIM.gastFritidSteg(s, g, m, true, SIM.GASTVARD.pratSek, s.now); };
+      prov('marknadsgästen', s, rad, kommer, slag, g => { SIM.gastGar(s, g.id, true); kl.folk = kl.personer.length; }, () => s.stat?.gastSamtal ?? 0);
+    }
+    { // företagets gäst sitter vid bordet och samtalar med dem som är där
+      const { s, f, disk } = foretagBy(), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!, o = SIM.koPlats(s, disk);
+      kl.personer = kl.personer.filter(q => q.roll !== 'kund');
+      const kommer = () => { const g = SIM.nyForetagsgast(s, f, kl, 'vanlig')!; kl.folk = kl.personer.length; g.x = o.x; g.y = o.y; Object.assign(g.gast!, { fas: 'pratar', gor: 'ater', till: s.now + HOUR, vx: g.x, vy: g.y }); g.task = { act: 'maltid', phase: 'do', tx: g.x, ty: g.y, until: s.now + HOUR, carry: 0, why: '' } as SIM.Task; return g; };
+      prov('företagets gäst', s, rad, kommer, () => () => SIM.foretagsgastSteg(s, SIM.GASTVARD.pratSek), g => { SIM.gastGar(s, g.id, true); kl.folk = kl.personer.length; }, () => s.stat?.gastSamtal ?? 0);
+    }
+    return rader;
+  },
+};

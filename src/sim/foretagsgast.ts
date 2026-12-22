@@ -20,6 +20,7 @@ import { diskarAv, erbjudandet, gastKund, KASSA, koaKlar, koPlats, omdome, stall
 import { foretagOf, gastFlode, oppna, VERKSAMHETER, type Foretag } from './foretag';
 import { FRYKTE, ryktetI, omdomeAv } from './foretagsrykte';
 import { FORVANTAN } from './forvantan';
+import { gastSallskap } from './gastvardag';
 import { radOverskott, radPaslag, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
@@ -186,6 +187,7 @@ export function foretagsgastSteg(s: State, dtSec: number) {
       else if (kvar < FGAST.nara) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; }
     } else if (g.fas === 'pratar') {
       if (g.sover) continue;
+      gastSallskap(s, p, dtSec); // i kön och vid bordet pratar man (steg 16.3.241)
       if (g.gor === 'ko') {
         const r = f!.ko?.find(q => q.p === p.id);
         if (!r) g.gor = undefined; // kön tömdes utan att hen fick något

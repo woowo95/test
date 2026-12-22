@@ -20,7 +20,7 @@ import { freeNear } from './byggnad';
 import { platsIByn } from './omrade';
 import { vilPlats } from './mobler';
 import { eldPlats } from './karta';
-import { converse } from './samtal';
+import { converse, horHar, kanPrata, SAMTAL } from './samtal';
 import { FRITID } from './val';
 import { SPORT_AV } from './sport';
 import { framOppen } from './framtradande';
@@ -206,13 +206,25 @@ export const GASTFRITID: readonly GastFriRad[] = [
   { id: 'titta', akt: 'gastTitta', vikt: c => { const q = pagar(c.s); return q && naraMitt(c, q) ? GASTVARD.friTitta : 0; },
     val: c => { const q = pagar(c.s); if (!q) return undefined; const a = rnd(c.s, 'val', c.p) * Math.PI * 2; return freeNear(c.s, q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r); } },
 ];
-// de gästen kan samtala med: bybor och andra gäster nära (inom radien medan marknaden är öppen) som inte arbetar eller sover
+// de gästen kan samtala med: bybor och andra gäster inom r rutor från ref (på marknaden medan den är öppen, annars nära gästen)
+// som inte arbetar eller sover
 let friAkter: Set<string> | undefined;
-function ledigaNara(s: State, p: Person, m: Marknad, oppen: boolean) {
+function ledigaNara(s: State, p: Person, ref: { x: number; y: number }, r: number) {
   friAkter ??= new Set<string>([...FRITID.flatMap(f => f.akt), 'marknad', 'gastMarknad', 'gastSamtal', 'gastPromenad', 'gastVila', 'gastTitta', 'gastVantar']);
-  const ref = oppen ? m : p, r = oppen ? MARKNAD.radie : GASTVARD.friSokR;
   return s.people.filter(q => q !== p && q.died === undefined && q.left === undefined && Math.hypot(q.x - ref.x, q.y - ref.y) <= r
     && (q.gast ? q.gast.sort === 'torg' && (q.gast.fas === 'pratar' || q.gast.fas === 'vantar') && !q.gast.sover : !!q.task && friAkter!.has(q.task.act) && q.task.act !== 'sova'));
+}
+// gästen p samtalar med q, som står hos hen, ungefär en gång på GASTVARD.pratSek sekunder: samma samtal som byborna har
+function gastSamtalar(s: State, p: Person, q: () => Person | undefined, dtSec: number) {
+  if (rnd(s, 'samtal', p) >= dtSec / GASTVARD.pratSek) return;
+  const med = q();
+  if (med) { converse(s, p, [med]); count(s, 'gastSamtal'); }
+}
+// gästen som gör något där man pratar (social i ACTS: väntar vid disken, sitter vid bordet) samtalar med någon ledig som hör hen,
+// som byborna gör där (samtalen i steg.ts, steg 16.3.241)
+export function gastSallskap(s: State, p: Person, dtSec: number) {
+  if (!kanPrata(s, p)) return;
+  gastSamtalar(s, p, () => { const v = ledigaNara(s, p, p, SAMTAL.radie).filter(q => horHar(s, p, q)); return v[Math.floor(rnd(s, 'samtal', p) * v.length)]; }, dtSec);
 }
 // det gästen har kvar att byta (0–1): varorna, silvret bland dem (steg 16.3.121), mot det hen kan bära
 const kvarAtt = (g: NonNullable<Person['gast']>) => Math.min(1, Object.values(g.varor ?? {}).reduce((a, n) => a + n, 0) / 10);
@@ -223,7 +235,7 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
   const med = g.fri?.med !== undefined ? s.people.find(q => q.id === g.fri!.med) : undefined;
   if (!g.fri || s.now >= g.fri.till || g.fri.fas !== g.fas || (g.fri.med !== undefined && (!med || med.died !== undefined || med.left !== undefined))) {
     const bybor = paMarknaden(s, m).filter(q => !q.gast).length;
-    const c: GastFriC = { s, p, m, oppen, kvar: kvarAtt(g), bybor, med: ledigaNara(s, p, m, oppen) };
+    const c: GastFriC = { s, p, m, oppen, kvar: kvarAtt(g), bybor, med: oppen ? ledigaNara(s, p, m, MARKNAD.radie) : ledigaNara(s, p, p, GASTVARD.friSokR) };
     const w = GASTFRITID.map(r => Math.max(0, r.vikt(c)));
     let val: { x: number; y: number; med?: number } | undefined, rad: GastFriRad | undefined;
     for (let k = 0; k < GASTFRITID.length && !val; k++) {
@@ -240,7 +252,7 @@ export function gastFritidSteg(s: State, p: Person, m: Marknad, oppen: boolean, 
   const f = g.fri, q = f.med !== undefined ? s.people.find(x => x.id === f.med) : undefined;
   if (q) { // den hen samtalar med kan gå: gästen följer, och pratar när de står nära
     if (Math.hypot(q.x - p.x, q.y - p.y) > GASTVARD.friNara) { if (gaMot(s, p, q.x + 0.8, q.y, dtSec, t0) < 0) f.till = s.now; return; }
-    if (rnd(s, 'samtal', p) < dtSec / GASTVARD.pratSek) { converse(s, p, [q]); count(s, 'gastSamtal'); }
+    gastSamtalar(s, p, () => q, dtSec);
     return;
   }
   if (Math.hypot(f.x - p.x, f.y - p.y) > 0.3 && gaMot(s, p, f.x, f.y, dtSec, t0) < 0) f.till = s.now; // ingen väg dit: hen väljer om
