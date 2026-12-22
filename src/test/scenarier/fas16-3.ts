@@ -6529,7 +6529,7 @@ SCENARIER.vaktjobb = {
 };
 
 SCENARIER.varldtid = {
-  text: 'Steg 16.3.415: förhistorien räknar inte om det den redan vet. En värld med 50 års förhistoria skapas två gånger ur samma frö: som i spelet, där vägarna, resans timmar och färder som inte kan bli valda räknas högst en gång, och med dem räknade på nytt varje gång (VAGPROV.utan). Krönikan, byarna, vägarna och lederna ska bli exakt lika, och i spelet söks ingen väg två gånger medan platserna, lederna och isen är oförändrade',
+  text: 'Steg 16.3.415: förhistorien räknar inte om det den redan vet. En värld med 50 års förhistoria skapas två gånger ur samma frö: som i spelet, där vägarna, resans timmar, temperaturen och färder som inte kan bli valda räknas högst en gång, och med dem räknade på nytt varje gång (VAGPROV.utan). Krönikan, byarna, vägarna och lederna ska bli exakt lika, och i spelet söks ingen väg två gånger medan platserna, lederna och isen är oförändrade. Sökningen prövas också mot en enkel sökning utan hög och uppskattning, och kalendern, teknikerna och vägarnas rutor mot en ny uträkning',
   lang: true,
   env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,forhist.ar=50' },
   kor: () => {
@@ -6581,7 +6581,8 @@ SCENARIER.varldtid = {
     const s1 = SIM.createState(3, Date.UTC(2026, 0, 1)), teks = (vl.rader ?? []).map(r => r.tek), saker = Object.keys(SIM.SAKER);
     let fel3 = 0;
     for (let n = 0; n < 2000; n++) { const t = s1.founded + (n * 37 % 211) * SIM.DAY + n * 1e6; if (JSON.stringify(SIM.kalender(s1, t)) !== JSON.stringify(SIM.kalender({ ...s1 }, t))) fel3++; }
-    for (const t of teks) { const ny = [...t]; for (const q of saker) SIM.byKanGora(t, q); if (SIM.vattenSakFor(t) !== SIM.vattenSakFor(ny) || saker.some(q => SIM.byKanGora(t, q) !== SIM.byKanGora(ny, q))) fel3++; }
+    teks.push([], Object.keys(SIM.TEK)); // och byar som kan mycket olika
+    for (let varv = 0; varv < 2; varv++) for (const t of teks) if (SIM.vattenSakFor(t) !== SIM.vattenSak(k => { const q = SIM.SAKER[k]?.skaffa?.tek; return !q || t.includes(q); }) || saker.some(q => SIM.byKanGora(t, q) !== SIM.kanGoraAv(t, q))) fel3++; // mot uträkningen utan minnet
     for (const g of vl.vagar ?? []) if (SIM.vagRutor(g, v.w).join() !== SIM.vagRutor({ ...g }, v.w).join()) fel3++;
     // en by som havet skurit av: att ingen väg finns dit söks en gång
     const byar = (vl.platser ?? []).filter(p => p.k === 'by' && p.x > 2 && p.y > 2 && p.x < v.w - 3 && p.y < v.h - 3), b = byar[0]!, a = [...byar].sort((p, q) => Math.hypot(q.x - b.x, q.y - b.y) - Math.hypot(p.x - b.x, p.y - b.y))[0]!, hav = SIM.MARK_IDS.indexOf('hav');

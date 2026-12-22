@@ -57,7 +57,8 @@ export function byKanGora(tek: readonly string[], k: string): boolean {
   if (v === undefined) m.set(k, v = kanGoraAv(tek, k));
   return v;
 }
-function kanGoraAv(tek: readonly string[], k: string, djup = 0): boolean {
+// utan minnet: samma svar (scenariot varldtid)
+export function kanGoraAv(tek: readonly string[], k: string, djup = 0): boolean {
   const sk = SAKER[k]?.skaffa;
   if (!sk) return false;
   if (sk.tek && !tek.includes(sk.tek)) return false;
