@@ -309,6 +309,7 @@ const DEF = {
   kappa: { namn: 'Syr en kappa', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, sjal: { namn: 'Syr en sjal', slag: 'hantverk', hantverk: true, stilla: true, verb: 'syr', plats: 'station' }, // ullens plagg (steg 9.8.15)
   skjorta: { namn: 'Syr en skjorta', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' },
   hatt: { namn: 'Flätar en hatt', slag: 'hantverk', hantverk: true, stilla: true, verb: 'flätar', plats: 'station' }, // halmhatten (steg 12.1.34)
+  satt_falla: { namn: 'Sätter ut en fälla', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // en färdig fälla ur förrådet; task.tool = sorten, och fällorna i FALLOR lägger sina rader i redskap (fisk.ts, steg 16.3.195)
   mjarde: { namn: 'Flätar en mjärde', slag: 'hantverk', hantverk: true, verb: 'flätar', plats: 'station' }, // bara vid fångstbänken (stationer.ts, steg 7.4.2)
   vittja: { namn: 'Vittjar mjärden', slag: 'fiska', verb: 'vittjar', behov: 'mat', plats: 'skog' }, // fällan ger mat (det köpet vägs mot, kopbuffert.ts, steg 16.3.153)
   korg: { namn: 'Flätar en korg av hö', slag: 'hantverk', hantverk: true, verb: 'flätar', plats: 'station' }, // bara vid slöjdbänken (stationer.ts)

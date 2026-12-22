@@ -33,7 +33,7 @@ import { hoRegn } from './vattenho';
 import { djurTorstSteg } from './djurtorst';
 import { RUM, finhetTimme, rumPlus, rumPlusTanke, rumPlusTimme, rumVila } from './rum';
 import { PLAN, planBuild, stepByggplan } from './byggplan';
-import { FALLOR, FISKAR, MJARDE, mjardarOf, sattUt, sattVid, stepMjardar, valjFisk, vittja } from './fisk';
+import { FALLOR, FISKAR, MJARDE, mjardarOf, sattFallaKlar, sattUt, sattVid, stepMjardar, valjFisk, vittja } from './fisk';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { fargKrok } from './fargkrok';
 import { addDel } from './egendom';
@@ -351,6 +351,7 @@ for (const act of DRICKA_ACTS) MEDAN[act] = (s, p, t) => { if (t.prog === undefi
 MEDAN.smalta = () => undefined;
 KLAR.smalta = (s, p, t) => drick(s, p, t);
 // slakt och rensning: den första arten med arbetet som finns i förrådet (kaninen före vargen, steg 3.7.14)
+KLAR.satt_falla = sattFallaKlar; // en färdig fälla ur förrådet sätts ut (fisk.ts, steg 16.3.195)
 // mjärden är klar: materialet tas, och den sätts ut på närmaste strand (steg 7.4.2)
 for (const k of Object.keys(FALLOR)) KLAR[k as Act] = (s, p, t) => {
   for (const [q, n] of Object.entries((RECEPT as Record<string, { av?: Record<string, number> }>)[k].av!)) takeMaterial(s, p, q, n);

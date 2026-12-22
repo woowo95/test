@@ -13,7 +13,7 @@ import { omtanke } from './omtanke';
 import { clamp } from './slump';
 import { amountOf, capacity } from './lager';
 import { REDSKAPMAL, arMaterial, foretagBrist, koKrok, materialBuffert, materialPaVag, stationBrist, tillverkVill, villAv, villHaAv, type Materialslag } from './forradsmal';
-import { SAKER, gruppOf } from './saker';
+import { SAKER, gruppOf, isTool } from './saker';
 import { iBorda } from './utrustning';
 import { KLADER, NAKEN_PLATS, PLAGG, PLAGG_LIST, plaggVarmer } from './klader';
 import { coldOf, temperature } from './vader';
@@ -30,13 +30,13 @@ import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
 import { SKOG, stamTill, fallTid, fellingTiles, klyvStam, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, treeSpot } from './skog';
-import { freeTools, harReceptVatten, tingOf } from './agande';
+import { freeTools, harReceptVatten, ledigaRedskap, tingOf } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer } from './mattimme';
 import { tileOf } from './mark';
 import { Recept, bynsDel, getable, saknatAv } from './behov';
 import { BUDGET, budgetAndel, budgetNu } from './budget';
-import { FALLOR, fallPlats, fallorAv, mjardarVill } from './fisk';
+import { FALLOR, MJARDE, fallPlats, fallorHemma, fallorUte, mjardarVill } from './fisk';
 import { KO } from './stationfalt';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT, ettAv, type Eller } from './recept';
@@ -281,16 +281,17 @@ export const PROJEKT: Record<string, ProjektDef> = {
   ...Object.fromEntries(STATION_LIST.filter(k => !(STATIONER[k] as StationDef).vrak).map(k => [k, station(k)])), // ett vrak (grundarnas trasiga vagn) byggs inte, och dess namn är redskapets (vagnen, steg 13.7.3)
   ...Object.fromEntries(TILLBEHOR_LIST.map(k => [k, tillbehor(k)])),
   ...Object.fromEntries(DORR_LIST.map(k => [k, dorr(k)])),
-  // fällorna (steg 7.4.2, 7.5.10 och 7.5.11): görs vid fångstbänken och sätts ut. Byn vill ha några för varje den som fångar
+  // fällorna (steg 7.4.2, 7.5.10 och 7.5.11): görs vid fångstbänken och sätts ut. Byn vill ha några för varje den som fångar, och
+  // en ny görs bara när de som är ute och de som ligger färdiga i förrådet inte räcker (steg 16.3.195)
   ...Object.fromEntries(Object.keys(FALLOR).map(k => [k, ((): ProjektDef => {
     const r = RECEPT[k as keyof typeof RECEPT] as { av: Record<string, number>; min: number };
     // fångstgropen (steg 10.2.84) grävs med benspaden där viltet går, och den som gräver behöver en plats i skogen
-    const grav = FALLOR[k].gravs, kan = (s: State, p: Person) => knows(p, k) && fallorAv(s, k).length < mjardarVill(s) && kanGoras(s, k as Act, p)
+    const grav = FALLOR[k].gravs, kan = (s: State, p: Person) => knows(p, k) && fallorUte(s, k) + ledigaRedskap(s, p, k) < mjardarVill(s) && kanGoras(s, k as Act, p)
       && (!grav || (freeTools(s, p, 'benspade') > 0 && !!fallPlats(s, p, k)));
     return {
       namn: SAKER[k]!.namn, vikt: viktAv(k, 0.5),
-      brist: s => { const v = mjardarVill(s); return v > 0 ? clamp((v - fallorAv(s, k).length) / v, 0, 1) : 0; },
-      ko: { act: k as Act, min: r.min, saknas: s => Math.max(0, mjardarVill(s) - fallorAv(s, k).length) }, // fällorna som saknas, vid fångstbänken (steg 16.3.159)
+      brist: s => { const v = mjardarVill(s); return v > 0 ? clamp((v - fallorUte(s, k) - fallorHemma(s, k)) / v, 0, 1) : 0; },
+      ko: { act: k as Act, min: r.min, saknas: s => Math.max(0, mjardarVill(s) - fallorUte(s, k) - fallorHemma(s, k)) }, // fällorna som saknas, vid fångstbänken (steg 16.3.159)
       kostnad: () => receptKostnad(r),
       kan: (s, p) => kan(s, p) && Object.entries(r.av).every(([q, n]) => getable(s, p, q) >= n),
       recept: (s, p) => kan(s, p) ? { av: r.av } : undefined,
@@ -301,6 +302,16 @@ export const PROJEKT: Record<string, ProjektDef> = {
       },
     };
   })()])),
+  // en färdig fälla som ligger i förrådet (burits hem efter tornadon, köpts) sätts ut när byn vill ha fler ute (steg 16.3.195). Den
+  // väger som fällan, kostar bara arbetet att sätta ut den, och tas som andra redskap: sin egen, byns, sist lånad
+  ...Object.fromEntries(Object.keys(FALLOR).filter(isTool).map(k => [`ut_${k}`, ((): ProjektDef => ({
+    namn: FALLOR[k].namn, vikt: viktAv(k, 0.5), skal: `${FALLOR[k].namnDen} ligger i förrådet och fångar inget`,
+    brist: s => { const v = mjardarVill(s); return v > 0 ? clamp(Math.min(fallorHemma(s, k), v - fallorUte(s, k)) / v, 0, 1) : 0; },
+    kostnad: () => MJARDE.sattMin / 60 * ARBETE,
+    arbete: { act: 'satt_falla', min: MJARDE.sattMin },
+    kan: (s, p) => knows(p, k) && fallorHemma(s, k) > 0 && fallorUte(s, k) < mjardarVill(s) && ledigaRedskap(s, p, k) > 0,
+    uppgift: (s, p) => { const at = fallPlats(s, p, k); return at && { act: 'satt_falla', text: `Sätter ut ${FALLOR[k].namnDen.toLowerCase()} igen.`, min: MJARDE.sattMin, tool: k, spot: { x: at.x + 0.5, y: at.y + 0.5 } }; },
+  }))()])),
   rep: {
     namn: SAKER.rep!.namn, vikt: PROJEKT_TAL.rep,
     brist: s => { const v = villHaAv(s, 'rep'); return v > 0 ? clamp(1 - amountOf(s, 'rep') / v, 0, 1) : 0; }, // det projekten saknar (steg 13.8.4)
@@ -499,6 +510,8 @@ export const SPEL: Record<string, (s: State) => number> = {
   skara: hoFattas, // höet som saknas till vintern när byn har en äng (slatter.ts)
 };
 for (const k in SPEL) if (PROJEKT[k]) PROJEKT[k].spel = SPEL[k];
+// de färdiga fällorna byn behåller i förrådet: de som fattas ute, resten är över och säljs som andra redskap (steg 16.3.195)
+for (const k of Object.keys(FALLOR).filter(isTool)) REDSKAPMAL[k] = s => Math.max(0, mjardarVill(s) - fallorUte(s, k));
 export const PROJEKT_LIST = Object.keys(PROJEKT);
 // arbetet som väntar vid stationen k (steg 12.1.150, koKrok i forradsmal.ts): för varje sak som görs där, bristen i projektet gånger
 // receptets minuter

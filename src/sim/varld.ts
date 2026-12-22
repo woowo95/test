@@ -9,6 +9,8 @@ import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
 import { kyrkaId } from './egendom';
 import { newTing } from './agande';
+import { BYN } from './egendom';
+import { isTool } from './saker';
 import { MATERIAL, isWall } from './byggnad';
 import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
@@ -371,6 +373,15 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [82, 'nattvakten är ett jobb (steg 16.3.317): ingen utses till nattens vakt, så dygnet personen valdes (guardDay), vakten hen tog posten efter (vaktFor) och byns senaste vaktdygn (lastGuardDay) tas bort', s => {
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
+  }],
+  [83, 'fällorna som går att bära är ting (steg 16.3.195): högarna av dem på marken och i förrådet, i bördorna och hos handlaren blir en sak var, med skicket och ägaren', s => {
+    const ny = (k: string, c: number, n: number, ag: Record<number, number> | undefined, at?: { x: number; y: number }) => {
+      const agare = Object.entries(ag ?? {}).flatMap(([o, m]) => Array<number>(Math.floor(m + 1e-9)).fill(+o));
+      for (let i = 0; i < Math.floor(n + 1e-9); i++) { const t = newTing(s, k, c, agare[i] ?? BYN); if (at && !i) { t.x = Math.floor(at.x); t.y = Math.floor(at.y); } } // de andra får en egen ruta i förrådet
+    };
+    s.stackar = s.stackar?.filter(a => { if (!isTool(a.k)) return true; ny(a.k, a.c, a.n, a.ag, a); return false; });
+    for (const p of s.people) { const t = p.task; for (const k of Object.keys(t?.items ?? {})) if (isTool(k)) { ny(k, t!.cond?.[k] ?? 1, t!.items![k], t!.ag?.[k], p); delete t!.items![k]; delete t!.cond?.[k]; delete t!.ag?.[k]; } }
+    const h = s.handlare; if (h) h.varor = h.varor.flatMap(w => isTool(w.k) && w.n > 1 ? Array.from({ length: Math.floor(w.n) }, () => ({ ...w, n: 1 })) : [w]);
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

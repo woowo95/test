@@ -1,6 +1,6 @@
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
-import { fallaTillHog, slitLossFallor } from './fisk';
+import { fallaTillSak, slitLossFallor } from './fisk';
 import { KLOCKA, SLAGHINDER } from './klocka';
 import { hp } from './gast';
 import { rasar } from './bygg';
@@ -10,7 +10,7 @@ import { drabbadHus, upplev } from './uppvaxt';
 import { kanGa, skada, Kroppsdel } from './halsa';
 import { bynsMitt } from './omrade';
 import { streckAv, tal as antal } from './ord';
-import { avbryt, eldRutor, minska, nagotPa, stacksOf, tidy } from './lager';
+import { avbryt, eldRutor, lying, minska, nagotPa, stacksOf, tidy } from './lager';
 import { die } from './liv';
 import { groundOf } from './mark';
 import { motgangNu, motgangTal } from './motgang';
@@ -426,7 +426,7 @@ function eldarna(s: State, t: Tornado, rutor: Set<number>) {
 function lyft(s: State, t: Tornado, nara: Set<number>, utkant: Set<number>) {
   const L = t.L || 1;
   let flytt = false;
-  for (const m of slitLossFallor(s, new Set([...nara, ...utkant]))) { fallaTillHog(s, m); count(s, 'tornado falla'); } // fällorna och det som sitter i dem blir högar som lyfts som de andra (steg 16.3.195)
+  for (const m of slitLossFallor(s, new Set([...nara, ...utkant]))) { fallaTillSak(s, m); count(s, 'tornado falla'); } // fällorna och det som sitter i dem ligger löst och lyfts som det andra (steg 16.3.195)
   for (const st of stacksOf(s)) {
     const i = st.y * W + st.x, zon = nara.has(i) ? 1 : utkant.has(i) ? 2 : 0;
     if (!zon || st.n < 1 || st.gor || SAKER[st.k]?.mark || forvarAt(s, st.x, st.y) || roofed(s, st.x, st.y) || t.lyftRutor?.includes(i)) continue;
@@ -439,6 +439,18 @@ function lyft(s: State, t: Tornado, nara: Set<number>, utkant: Set<number>) {
     if (p) { flog(s, t, st.k, st.x + 0.5, st.y + 0.5, p.x + 0.5, p.y + 0.5); st.x = p.x; st.y = p.y; }
     (t.lyftRutor ??= []).push(st.y * W + st.x);
   }
+  // redskapen och de andra tingen som ligger löst flyger och går sönder som högarna: ett ting är en sak på rutan
+  const sonderTing = new Set<number>();
+  for (const g of lying(s)) {
+    const x = g.x!, y = g.y!, i = y * W + x, zon = nara.has(i) ? 1 : utkant.has(i) ? 2 : 0;
+    if (!zon || g.helig !== undefined || forvarAt(s, x, y) || roofed(s, x, y) || t.lyftRutor?.includes(i)) continue;
+    t.lyft++; count(s, 'tornado lyft');
+    if (ur(s, t, 20000 + g.id, 3827) < (zon === 1 ? TORNADO.sonder : TORNADO.sonderUtkant)) { sonderTing.add(g.id); t.sonder++; count(s, 'tornado sonder'); continue; }
+    const p = landar(s, t, x + 0.5, y + 0.5, 20000 + g.id, zon, L);
+    if (p) { flog(s, t, g.k, x + 0.5, y + 0.5, p.x + 0.5, p.y + 0.5); g.x = p.x; g.y = p.y; }
+    (t.lyftRutor ??= []).push(g.y! * W + g.x!);
+  }
+  if (sonderTing.size) s.ting = tingOf(s).filter(q => !sonderTing.has(q.id));
   if (flytt) tidy(s);
 }
 // var något som flyger från (x, y) landar: åt sidan om banan, på samma sida, långt nära och kortare i utkanten, och en bit
