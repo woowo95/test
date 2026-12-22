@@ -363,14 +363,15 @@ export const HABIT_FADE = SED.vanaDygn * DAY;
 import { habitShare, habitTotal } from './vanor';
 import { tanke } from './tankar';
 export { addHabit, habitShare, habitTotal, skrivVanor, vana, vanaSumma } from './vanor';
-// yrkestaggarna, i den ordning de prövas, med den minsta andel av tiden som ger taggen. Vilka handlingar som räknas till ett
+// yrkestaggarna, med den minsta andel av tiden som ger taggen. Yrket blir det vars andel är flest gånger större än den gränsen
+// (updateTags, steg 16.3.399), och ordningen här betyder inget. Ett snävt yrke (steg 7.5.5–7.5.8) har en låg gräns: den som mest
+// slaktar är slaktare och inte jägare, den som mest brygger bryggare och inte kock. Vilka handlingar som räknas till ett
 // yrke står i handlingens rad (yrke i handlingar.ts). Ett nytt yrke blir en rad här och ett yrke på handlingarna
 const YRKEN: Record<string, number> = {
   Mästare: 0.04, // den som prövar sig fram mycket (handlingen forsok, steg 4.2.2.3): försöken är få, så en liten andel räcker
-  // de snävare yrkena (steg 7.5.5–7.5.8) går före de breda: den som mest slaktar är slaktare och inte jägare
   Slaktare: 0.1, Korgmakare: 0.06, Snickare: 0.1, Spjutmakare: 0.05, Skinnsömmare: 0.08, Garvare: 0.06, Stenhuggare: 0.08, Odlare: 0.15, Kock: 0.1, Vattenbärare: 0.06, Läkekunnig: 0.05,
   Lärare: 0.04, Vargjägare: 0.03, Soldat: 0.12, Kämpe: 0.03, Handlare: 0.05, Värd: 0.05, // Soldat: den som mest tränar och vaktar, hirdmannen (steg 15.5.5); Värd: den som mest betjänar vid disken (steg 15.3.6)
-  // yrkena från de nya systemen (steg 12.1.139): snäva, så att den som mest brygger är bryggare och inte kock
+  // yrkena från de nya systemen (steg 12.1.139)
   Skald: 0.05, Skrivare: 0.04, Bryggare: 0.06, Vävare: 0.08, Krukmakare: 0.04, // trons präst heter efter ämbetet, inte efter timmarna (yrkeNamn i styre.ts, steg 12.1.213)
   Herde: 0.08, Biodlare: 0.02, // den som mest vallar, mjölkar, klipper och matar djuren, och den som sköter bina (steg 12.1.32; handlingarnas yrke i handlingar.ts)
   Kolare: 0.04, // den som kolar och ser till milan (steg 12.2.2)
@@ -378,7 +379,8 @@ const YRKEN: Record<string, number> = {
   Jägare: 0.2, Fiskare: 0.2, Samlare: 0.2, Trähuggare: 0.15, Hantverkare: 0.15, Byggare: 0.12, Berättare: 0.06, Eldvaktare: 0.02, Väktare: 0.08, Dagdrivare: 0.3,
 };
 export const TAGS = Object.entries(YRKEN).map(([tag, min]) => ({ tag, min, acts: ACT_LIST.filter(a => harYrke(a, tag)) }));
-// taggen går till den som gör något klart mer än andra i byn; den som redan har en tagg behåller den lättare
+// taggen går till den som gör något klart mer än andra i byn. Bland de yrken man gör så mycket av blir det det vars andel är flest
+// gånger större än yrkets egen gräns (steg 16.3.399). Den som redan har en tagg behåller den lättare
 export function updateTags(s: State) {
   const ppl = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
   const tot = new Map(ppl.map(p => [p, habitTotal(p)]));
@@ -391,7 +393,8 @@ export function updateTags(s: State) {
     if (tot.get(p)! >= SED.taggMinTim) TAGS.forEach((t, i) => {
       const sh = habitShare(p, t.acts, tot.get(p)), keep = p.tag === t.tag, r = sh / (avg[i] || 1e-9);
       const many = 1 + (keep ? SED.taggMangaBehall : SED.taggMangaNy) * ((holders.get(t.tag) ?? 0) - (keep ? 1 : 0));
-      if (sh >= t.min * (keep ? SED.taggBehallMin : 1) && r >= (keep ? SED.taggKvotBehall : SED.taggKvot) * many && r * (keep ? SED.taggPoangBehall : 1) / many > br) { best = t.tag; br = r * (keep ? SED.taggPoangBehall : 1) / many; }
+      const poang = sh / t.min * (keep ? SED.taggPoangBehall : 1) / many;
+      if (sh >= t.min * (keep ? SED.taggBehallMin : 1) && r >= (keep ? SED.taggKvotBehall : SED.taggKvot) * many && poang > br) { best = t.tag; br = poang; }
     });
     if (best !== p.tag) {
       if (p.tag) holders.set(p.tag, holders.get(p.tag)! - 1);

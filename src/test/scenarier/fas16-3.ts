@@ -6961,3 +6961,41 @@ SCENARIER.varnaval = {
     ];
   },
 };
+
+SCENARIER.yrkesgrans = {
+  text: 'Steg 16.3.399: yrket är det man gör flest gånger över yrkets egen gräns, bland dem man gör klart mer än byns snitt. Den som jagar 80 % av tiden och gör spjut 5 % är Jägare fast nästan ingen annan gör spjut, och den som brygger 20 % och lagar mat 15 % är Bryggare fast de andra lagar ännu mindre mat. Den som ligger över gränsen men inte över byns snitt får inget yrke. Den som har ett yrke behåller det lättare, och ett yrke som någon redan har är svårare att få',
+  kor: () => {
+    const TAGS = SIM.TAGS, grans = (y: string) => TAGS.find(t => t.tag === y)!.min;
+    // vanorna är procent av tiden; den första vuxna prövas och de andra lever som andra säger. Taggarna är borta, utom dem som anges
+    const prov = (forst: Record<string, number>, andra: Record<string, number>, tag?: string, andrasTag?: string) => {
+      const s = SIM.cloneState(testBy(3)), [p, ...ovriga] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen);
+      for (const q of ovriga) { q.tag = undefined; q.kallad = undefined; q.habit = { ...andra }; }
+      p!.tag = tag; p!.kallad = undefined; p!.habit = { ...forst };
+      if (andrasTag) ovriga[0]!.tag = andrasTag;
+      // hur många gånger mer än byns snitt en handling är, innan yrkena räknas
+      const alla = [p!, ...ovriga], del = (q: SIM.Person, y: string) => SIM.habitShare(q, TAGS.find(t => t.tag === y)!.acts, SIM.habitTotal(q));
+      const motSnitt = (y: string) => del(p!, y) / (alla.reduce((a, q) => a + del(q, y), 0) / alla.length), over = (y: string) => del(p!, y) / grans(y);
+      const m = (...y: string[]) => y.map(k => ({ snitt: motSnitt(k), over: over(k) }));
+      return { m, slut: () => { SIM.updateTags(s); return { ny: p!.tag, andra: ovriga.map(q => q.tag) }; } };
+    };
+    const mata = (r: ReturnType<typeof prov>, ...y: string[]) => { const m = r.m(...y); return { m, ...r.slut() }; };
+    const visa = (x: { m: { snitt: number; over: number }[] }, ...y: string[]) => y.map((k, i) => `${k} ${x.m[i]!.over.toFixed(1)} gånger gränsen och ${x.m[i]!.snitt.toFixed(1)} gånger snittet`).join(', ');
+    const jagare = mata(prov({ jakt: 80, spjut: 5, vila: 15 }, { jakt: 15, samla: 40, ved: 25, vila: 20 }), 'Jägare', 'Spjutmakare');
+    const bryggare = mata(prov({ brygga: 20, koka_mat: 15, samla: 35, ved: 15, vila: 15 }, { brygga: 5, samla: 45, ved: 25, vila: 25 }), 'Bryggare', 'Kock');
+    const lika = mata(prov({ fiske: 45, samla: 30, vila: 25 }, { fiske: 40, samla: 35, vila: 25 }), 'Fiskare');
+    // maten ligger lite längre över sin gräns än bryggningen: ny blir hen Kock, men den som redan är Bryggare förblir det
+    const vana = { brygga: 12, koka_mat: 22, samla: 36, vila: 30 }, by = { samla: 50, ved: 25, vila: 25 };
+    const ny = mata(prov(vana, by), 'Bryggare', 'Kock'), har = prov(vana, by, 'Bryggare').slut().ny;
+    // jakten ligger längst över sin gräns, men när en annan redan är Jägare blir det maten
+    const dubbel = { jakt: 40, koka_mat: 18, samla: 22, vila: 20 }, ensam = prov(dubbel, by).slut().ny, upptaget = prov(dubbel, { ...by, jakt: 10 }, undefined, 'Jägare').slut().ny;
+    // det första yrket ligger längst över sin gräns, men det andra längst över byns snitt: exemplet skiljer de två sätten att räkna
+    const skiljer = (x: { m: { snitt: number; over: number }[] }) => x.m[0]!.over > x.m[1]!.over && x.m[0]!.snitt < x.m[1]!.snitt && x.m[1]!.snitt >= SIM.SED.taggKvot;
+    return [
+      [`den som jagar 80 % och gör spjut 5 % kallas ${jagare.ny ?? 'inget'} (${visa(jagare, 'Jägare', 'Spjutmakare')})`, jagare.ny === 'Jägare' && skiljer(jagare)],
+      [`den som brygger 20 % och lagar mat 15 % kallas ${bryggare.ny ?? 'inget'} (${visa(bryggare, 'Bryggare', 'Kock')})`, bryggare.ny === 'Bryggare' && skiljer(bryggare)],
+      [`i en by där alla fiskar nästan lika mycket får ingen något yrke (${visa(lika, 'Fiskare')}; ${[lika.ny, ...lika.andra].map(x => x ?? 'inget').join(', ')})`, lika.m[0]!.over > 1 && lika.m[0]!.snitt < SIM.SED.taggKvot && !lika.ny && !lika.andra.some(Boolean)],
+      [`den vars mat ligger lite längre över gränsen än bryggningen kallas ${ny.ny ?? 'inget'}, men den som redan är Bryggare förblir ${har ?? 'inget'} (${visa(ny, 'Bryggare', 'Kock')})`, ny.ny === 'Kock' && har === 'Bryggare'],
+      [`den som jagar 40 % och lagar mat 18 % kallas ${ensam ?? 'inget'}, men ${upptaget ?? 'inget'} när någon annan redan är Jägare`, ensam === 'Jägare' && upptaget === 'Kock'],
+    ];
+  },
+};
