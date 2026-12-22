@@ -66,10 +66,10 @@ function troHtml(tr: Tro, storst = false) {
   const fid = storst ? `troihop-${tr.id}` : `troupp-${tr.id}`, ut = storst ? !hjalpOppen(fid) : hjalpOppen(fid);
   // trons namn till vänster som resten av fliken, och berättelsens knapp sist på raden (steg 15.1.51)
   const huvud = `<div class="trorad klick falla" data-hjalp="${fid}" aria-expanded="${ut}" tabindex="0" role="button" title="${ut ? 'Tryck för att fälla ihop' : 'Tryck för att fälla ut'}">${tr.sym ? tecknet(tr.sym, '✨', 24) : '✨'} <b>${esc(troNamn(tr, s))}</b> <span class="ihop" title="Så många tror">${tecknet('sym_troende', '👥')} ${folk.length}</span> ${berattelseKnapp(id, 'Berättelsen om tron')}</div>`;
-  if (!ut) return huvud + hjalpText(id, `<p class="muted">${esc(trosBerattelse(s, tr))}</p>`);
+  if (!ut) return huvud + hjalpText(id, `<p class="muted">${esc(trosBerattelse(tr))}</p>`);
   return `${huvud}
     <p class="small" title="${esc(`${troEtikett(s, tr).text} Tyngd ${kortTyngd(tyngd(s, tr))}: ` + tyngdDelar(s, tr).map(d => `${d.namn} ${kortTyngd(d.v)}`).join(', ') + '.')}"><b>${esc(troEtikett(s, tr).namn)}</b></p>
-    ${hjalpText(id, `<p class="muted">${esc(trosBerattelse(s, tr))}</p>`)}
+    ${hjalpText(id, `<p class="muted">${esc(trosBerattelse(tr))}</p>`)}
     <p class="small">Grundare: ${grundare}, år ${tr.ar}</p>
     ${skalaHtml(tr)}
     ${gudarHtml(tr)}

@@ -19,6 +19,7 @@ import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap, type Act, type Task } from './typer';
 import { startSmak } from './rykten';
+import { skrivStycken } from './trotext';
 import { hogtidForm, hogtidVarde, hogtider } from './kult';
 import { newFire } from './eld';
 import { laggGruvor } from './gruva';
@@ -371,6 +372,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [82, 'nattvakten är ett jobb (steg 16.3.317): ingen utses till nattens vakt, så dygnet personen valdes (guardDay), vakten hen tog posten efter (vaktFor) och byns senaste vaktdygn (lastGuardDay) tas bort', s => {
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
+  }],
+  [83, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
+    for (const tr of s.tron ?? []) skrivStycken(s, tr);
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
