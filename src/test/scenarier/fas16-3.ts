@@ -6645,11 +6645,12 @@ SCENARIER.kvallklocka = {
     // tre dygn: dygnet före, dygnet dag (då klockan ställs om) och dygnet efter; den sista kvällen räknas hela byn, slag för slag
     const prov = (ar: number, man: number, dag: number) => {
       const midnatt = (n: number) => new Date(ar, man, dag + n).getTime();
-      const { s, v, l, tr } = medTro(6, 2, midnatt(-1) + 5 * SIM.MIN), gick: { namn: string; t: number }[] = [], fn = rader.map(t => t.fn);
+      const { s, v, l, tr } = medTro(6, 2, midnatt(-1) + 5 * SIM.MIN), gick: { namn: string; t: number; fran: number }[] = [], fn = rader.map(t => t.fn);
       const till = (t: number) => { while (s.now < t) SIM.taktRader(s, namn, Math.min(BEAT, (t - s.now) / SIM.SEC)); };
       SIM.taktRader(s, namn, 1); // den nya byns första räkning går direkt
-      rader.forEach((t, i) => { t.fn = (b, dt, c) => { gick.push({ namn: t.namn, t: b.now }); fn[i]!(b, dt, c); }; });
+      rader.forEach((t, i) => { t.fn = (b, dt, c) => { gick.push({ namn: t.namn, t: b.now, fran: c.t0 }); fn[i]!(b, dt, c); }; });
       try {
+        till(midnatt(1)); tr.prast = l.id; // prästen utses i kultTimme, som inte är med här; hen diktar sitt första kväde vid kyrkans nästa dygn
         till(midnatt(1) + 19.8 * HOUR); // dygnet efter omställningen är 24 timmar, så klockan är tolv minuter i åtta
         const q = v.find(p => p !== l)!, st = s.styre!, fore = s.now;
         Object.assign(st, { roster: [], ratt: [], domt: [], fragor: [] }); tr.roster = [];
@@ -6658,7 +6659,7 @@ SCENARIER.kvallklocka = {
         while (s.now < midnatt(1) + 20.5 * HOUR) SIM.step(s, BEAT);
         const fraga = st.roster?.find(r => r.f === 'hanforbud')?.t, dom = st.ratt?.[0]?.t, krets = tr.roster?.[0]?.t, kvade = tr.kvade?.t;
         till(midnatt(2) - 1);
-        const fel = [-1, 0, 1].flatMap(n => rader.filter(t => { const d = gick.filter(g => g.namn === t.namn && g.t >= midnatt(n) && g.t < midnatt(n + 1)); return d.length !== 1 || Math.abs(kl(d[0]!.t) - t.kl!) > 1e-9; }).map(t => `${t.namn} dygn ${n}`));
+        const fel = [-1, 0, 1].flatMap(n => rader.filter(t => { const d = gick.filter(g => g.namn === t.namn && g.t >= midnatt(n) && g.t < midnatt(n + 1)); return d.length !== 1 || Math.floor(kl(d[0]!.t)) !== t.kl || Math.floor(kl(d[0]!.fran)) === t.kl; }).map(t => `${t.namn} dygn ${n}`));
         return { fore, fraga, dom, krets, kvade, fel, timmar: (midnatt(1) - midnatt(0)) / HOUR };
       } finally { rader.forEach((t, i) => { t.fn = fn[i]!; }); }
     };
@@ -6670,7 +6671,7 @@ SCENARIER.kvallklocka = {
         [`${nar} (ett dygn på ${r.timmar} timmar): den väntande frågan avgörs klockan ${SIM.STR.timme} (${visa(r.fraga)})`, r.timmar === tim && i(r.fraga, SIM.STR.timme)],
         [`${nar}: domen faller samma timme (${visa(r.dom)})`, i(r.dom, SIM.STR.timme)],
         [`${nar}: trons krets möts samma timme (${visa(r.krets)}), och kyrkans dygn räknas klockan ${SIM.KYRKA_TIMME} (kvädet ${visa(r.kvade)})`, i(r.krets, SIM.STR.timme) && i(r.kvade, SIM.KYRKA_TIMME)],
-        [`${nar}: varje rad med kl räknas exakt en gång per dygn, när timmen börjar${r.fel.length ? ` (fel: ${r.fel.join(', ')})` : ''}`, !r.fel.length],
+        [`${nar}: varje rad med kl räknas exakt en gång per dygn, i slaget då timmen börjar${r.fel.length ? ` (fel: ${r.fel.join(', ')})` : ''}`, !r.fel.length],
       ]),
     ];
   },
