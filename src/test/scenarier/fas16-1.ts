@@ -224,8 +224,8 @@ SCENARIER.tromang = {
 // körd från kl. 17 en natt till morgonen: hur många uppsatta facklor den har sedan och i snitt medan det är mörkt. Platserna
 // ligger inom byns område (ett ytterlager vid var och en, som i fackelplats): förrådsmålet räknar de mörka platserna i byn
 // (morkaPlatser, steg 16.1.142), och på natten arbetar man inne i byn (steg 16.1.4)
-export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?: (s: SIM.State) => void) {
-  const s = createState(2, START); klockan(s, 17); tandEld(s, 40);
+export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?: (s: SIM.State) => void, fro = 2) {
+  const s = createState(fro, START); klockan(s, 17); tandEld(s, 40);
   while (living(s).length < 26) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 25);
   for (const q of living(s)) q.tek = { ...q.tek, fackla: 1 };
   for (const [k, n] of Object.entries({ grenar: 40, ved: 60, ...m })) SIM.setAmount(s, k, n);
@@ -240,9 +240,10 @@ export function fackelNatt(m: Record<string, number>, andra?: () => void, varje?
   }
   SIM.touch(s);
   const gor = { ...SIM.RECEPT.fackla }, mal = SIM.REDSKAPMAL.fackla;
-  let morka = 0, summa = 0;
-  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; } }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
-  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), gjorda: s.stat?.facklorGjorda ?? 0, platser: n };
+  let morka = 0, summa = 0, forsta = 0, nForsta = 0; const t0 = s.now;
+  try { andra?.(); kor(s, 16, () => { varje?.(s); if (SIM.lightLevel(s.now) <= 0) { morka++; summa += (s.uppsatta ?? []).length; }
+    if (s.now - t0 > 1.5 * HOUR && s.now - t0 <= 2.5 * HOUR) { nForsta++; forsta += (s.uppsatta ?? []).length; } /* skymningen, runt klockan 19 */ }); } finally { Object.assign(SIM.RECEPT.fackla, gor); SIM.REDSKAPMAL.fackla = mal; }
+  return { upp: (s.uppsatta ?? []).length, natt: summa / Math.max(1, morka), skymning: forsta / Math.max(1, nForsta), gjorda: s.stat?.facklorGjorda ?? 0, platser: n };
 }
 
 // steg 16.3.57: en by där elden lyser upp hela området (inga mörka platser, förrådsmålet en fackla) och en fackla i förrådet.
@@ -268,10 +269,12 @@ SCENARIER.fackelmal = {
   lang: true,
   text: 'Steg 16.1.5: facklornas förrådsmål kommer ur förbrukningen: de som brunnit ut (i redskapens glidande medel), de uppsatta byn saknar (morkaPlatser, steg 16.1.142) och en till den som går ut i mörkret. En by med grenar och näver och 13 platser som saknar fackla har under natten fler uppsatta facklor än med målet en fackla. Steg 16.3.57: målet är minst så många som samtidigt behövde en fackla det senaste dygnet och inte fick någon (facklaBehov): när tre går ut i mörkret samtidigt och bara en får byns fackla blir målet minst tre',
   kor: () => {
-    const ny = fackelNatt({ naver: 20 }), gammal = fackelNatt({ naver: 20 }, () => { SIM.REDSKAPMAL.fackla = () => 1; });
+    // i skymningen: när det blivit natt har båda målen fyllt alla platser, och det som skiljer är hur fort de tänds. Två byar
+    const natter = (andra?: () => void) => [2, 5].map(fro => fackelNatt({ naver: 20 }, andra, undefined, fro)).reduce((a, b) => ({ skymning: a.skymning + b.skymning / 2, platser: b.platser, gjorda: a.gjorda + b.gjorda }), { skymning: 0, platser: 0, gjorda: 0 });
+    const ny = natter(), gammal = natter(() => { SIM.REDSKAPMAL.fackla = () => 1; });
     const tre = treIMorkret();
     return [
-      [`i mörkret står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.natt.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.natt.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.natt > gammal.natt],
+      [`när mörkret faller står fler uppsatta facklor med förrådsmålet ur förbrukningen (i snitt ${ny.skymning.toFixed(1)} av ${ny.platser}, ${ny.gjorda} gjorda) än med målet en fackla (${gammal.skymning.toFixed(1)}, ${gammal.gjorda} gjorda)`, ny.skymning > gammal.skymning],
       [`steg 16.3.57: tre går ut i mörkret samtidigt i en by där elden lyser upp hela området (förrådsmålet ${tre.fore} innan) och ${tre.fick} får byns enda fackla: målet blir minst tre (${tre.mal})`, tre.fore === 1 && tre.fick === 1 && tre.mal >= 3],
     ];
   },
