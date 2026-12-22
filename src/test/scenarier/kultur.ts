@@ -1257,6 +1257,10 @@ SCENARIER.sedlista = {
     const oppen = sederFlik.html(), lista = oppen.match(/<div class="sedlista">([\s\S]*?)<\/div>/)?.[1] ?? '';
     const namn = SIM.upplevelseKort('svalt'), mot = SIM.sedDrag(s).find(r => r.k === 'svalt')!.d[k] > 0 ? SIM.SEDER[k].pos : SIM.SEDER[k].neg;
     const alla = v.every(p => lista.includes(`data-id="${p.id}"`));
+    // förklaringen bakom ?-knappen (steg 16.3.328): det sista stycket beskriver raderna under vågen
+    tryck('seder');
+    const omRaderna = sederFlik.html().match(/<p class="muted small">(Under vågen[^<]*)<\/p>/)?.[1] ?? '', [omTalet, omTrycket] = omRaderna.split('Tryck på en sed');
+    tryck('seder');
     // vågskålen Rang i Styre går också att trycka på
     tryck('sed-rang');
     const styreH = styreFlik.html(), iStyre = /data-hjalp="sed-rang"[^>]*>[\s\S]*?<div class="sedlista">/.test(styreH);
@@ -1279,6 +1283,7 @@ SCENARIER.sedlista = {
       ['vågskålen i Styre öppnar samma lista, och ett tryck till stänger', iStyre && !igen],
       // steg 11.1.11: läggningen är en egen rad, och raderna under en sed summerar till byns mål för seden
       (() => { const m = motH.match(/class="sedupp" title="[^"]*\((\d+) av 100\)[^"]*">.*?<span class="muted">(\d+)<\/span>/); return [`talet efter pilarna är styrkan, inte antalet (${m ? `${m[2]} av ${m[1]}` : 'ingen rad'}; steg 16.1.39)`, !!m && m[1] === m[2]] as [string, boolean]; })(),
+      [`?-texten säger att talet på raderna är styrkan, och att antalet som minns syns vid ett tryck ("${omRaderna}"; steg 16.3.328)`, /ett tal för hur starkt det drar, av 100/.test(omTalet ?? '') && !/minns/.test(omTalet ?? '') && /hur många som minns/.test(omTrycket ?? '')],
       [`ingen pil vid vågen, och alla ${radAntal} rader som drar seden står under den utan tryck (${under}, steg 12.1.28)`, ingenPil && under === radAntal],
       ['rubrikerna heter Störst inflytande i Seder och Maktens seder i Styre, med en länk till fliken Seder (steg 11.1.15)', sederFlik.html().includes('<h3>Störst inflytande</h3>') && !sederFlik.html().includes('Tyngsta röster') && /<h3>Maktens seder<\/h3><\/div><button type="button" class="lank" data-visa="seder">/.test(styreH) && !styreH.includes('Vågskålar')],
       [`en sed som inte är upplåst står sist som en grå rad med frågetecken och namnet, i Seder och Styre, utan att säga när den kommer`, lastSist(sederFlik.html()) && lastSist(styreH) && !/Kommer senare/.test(sederFlik.html() + styreH)],
