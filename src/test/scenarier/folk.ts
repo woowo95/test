@@ -113,7 +113,8 @@ SCENARIER.seder = {
     const inom = (q: State) => Object.values(q.seder.v).every(v => v >= -1 && v <= 1);
     const vuxna = (q: State) => living(q).filter(p => ageOf(p, q.now) >= SIM.ALDER.vuxen);
     // två kopior av byn där alla är flitiga (flit 20) eller lata (1). Sederna rör sig i två dygn (två år i spelet)
-    const med = (flit: number) => { const q = SIM.cloneState(s); for (const p of living(q)) p.pot.flit = flit; return q; };
+    // följderna av det byn redan upplevt (överflödet drar mot Vila, steg 16.3.319) tas bort i båda, så att bara fliten mäts
+    const med = (flit: number) => { const q = SIM.cloneState(s); for (const p of living(q)) { p.pot.flit = flit; p.foljd = undefined; } return q; };
     const fl = med(20), la = med(1), mal = (q: State) => SIM.sederTarget(q).arbete;
     const fore = [fl, la].map(q => ({ v: q.seder.v.arbete, mal: mal(q) }));
     for (const q of [fl, la]) { SIM.stepSeder(q); q.now += 2 * DAY; SIM.stepSeder(q); }
