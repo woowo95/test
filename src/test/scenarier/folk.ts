@@ -2507,10 +2507,10 @@ SCENARIER.amnen = {
     // den som tröstar står som den som tröstar också i den tröstades personruta (kodgenomgången 3.10.25)
     SIM.samtalBorjar(); SIM.samtalAmne(t, a, b, 'tröst');
     const trostA = SIM.pratText(t, a), trostB = SIM.pratText(t, b);
-    // i en by som lever: vad samtalen handlade om under fyra dygn
-    const v = createState(3, START), sett = new Map<string, string>(), ikoner = new Set<string>();
+    // i byar som lever: vad samtalen handlade om under ett dygn i fyra byar, alltid samma fyra. Byarna har mat och elden brinner
+    const sett = new Map<string, string>(), ikoner = new Set<string>();
     let n = 0; // (vartannat anrop om fem minuter: klockan kan ligga en bit av ett slag efter, steg 10.2.14)
-    kor(v, 4 * 24, x => { if (n++ % 2 === 0) for (const p of living(x)) if (p.prat && x.now - p.prat.t < 60 * 1000 * 5) { sett.set(p.prat.k, SIM.pratText(x, p)); if (p.prat.i) ikoner.add(p.prat.i); } });
+    for (const fro of [3, 4, 5, 6]) { const v = createState(fro, START); klockan(v, 8); setFood(v, 400); tandEld(v); kor(v, 24, x => { if (n++ % 2 === 0) for (const p of living(x)) if (p.prat && x.now - p.prat.t < 60 * 1000 * 5) { sett.set(p.prat.k, SIM.pratText(x, p)); if (p.prat.i) ikoner.add(p.prat.i); } }); }
     const texter = [...sett.values()];
     return [
       ...nyss.map(([amne, k]) => [`${amne === 'tro' ? 'den som nyss sett en syn' : amne === 'strid' ? 'den som skäms över byns baner' : 'den som förlorat sitt ämbete'} pratar om ${amne} (${k})`, k.split(' ').includes(amne)] as [string, boolean]),

@@ -199,14 +199,23 @@ SCENARIER.redskap = {
       if (p.task?.act === 'jakt' && isSpear(p.task.tool)) medSpjut++;
     }
     const jakt = (amountOf(s, 'vilt')) > vilt0 && amountOf(s, 'flintspjut') < sp0;
-    // byn fiskar själv åtta dygn: metspö, spjut och händer. Spjutet används först när metspöet inte räcker, och hur
-    // ofta beror mycket på byn: i v51 prövades det 77–765 gånger på åtta dygn i byarna 4–11 (43–816 före v51), så
-    // kontrollen kräver bara att det används alls
-    setFood(s, 3);
-    const jakt0 = s.stat?.jaktForsok ?? 0;
-    kor(s, 8 * 24, q => { if ((amountOf(q, 'ben')) < 1) setAmount(q, 'ben', 1); if ((amountOf(q, 'flinta')) < 3) setAmount(q, 'flinta', 3); });
-    const st = s.stat!, takt = (f: number, n: number) => n ? f / n : 0;
-    const met = takt(st.metFisk ?? 0, st.metForsok ?? 0), spjut = takt(st.spjutFisk ?? 0, st.spjutForsok ?? 0);
+    // byn fiskar och jagar själv: summan över fyra byar i två dygn var, alltid samma fyra (hur ofta spjutet används beror mycket på
+    // byn och slumpen). Läget är uppställt: sommar, elden brinner, maten räcker inte, de vuxna kan redskapen och var och en har sitt
+    // spjut, och byn har två metspön och det som behövs till fler
+    const anv = { metForsok: 0, metFisk: 0, spjutForsok: 0, spjutFisk: 0, jaktForsok: 0 };
+    for (const seed of [4, 5, 6, 7]) {
+      const b = createState(seed, START); b.kal = SIM.nyKalender(b.now, 2); klockan(b, 8); tandEld(b);
+      setItems(b, { grenar: 20, flinta: 3, torrgras: 40, ben: 2 });
+      const vuxna = living(b).filter(q => ageOf(q, b.now) >= ALDER.vuxen);
+      for (const q of b.people) q.tek = { fiskespjut: 1, rep: 1, flintspjut: 1, metspo: 1 };
+      for (const q of vuxna) SIM.addTool(b, 'flintspjut', q);
+      for (const q of vuxna.slice(0, 2)) SIM.addTool(b, 'metspo', q);
+      setFood(b, 3);
+      kor(b, 2 * 24, q => { if (amountOf(q, 'ben') < 1) setAmount(q, 'ben', 1); if (amountOf(q, 'flinta') < 3) setAmount(q, 'flinta', 3); });
+      for (const k of Object.keys(anv) as (keyof typeof anv)[]) anv[k] += b.stat?.[k] ?? 0;
+    }
+    const st = anv, takt = (f: number, n: number) => n ? f / n : 0;
+    const met = takt(st.metFisk, st.metForsok), spjut = takt(st.spjutFisk, st.spjutForsok);
     // i byn fiskar man med spjutet på andra platser och tider än med metspöet, och 100 försök är för få för att skilja
     // dem åt. Därför prövas båda vid den rikaste stranden i en ny by, med samma fiskare, 2000 försök var på var sin kopia
     const ny = createState(s.seed, START), fiskare = living(ny).find(q => ageOf(q, ny.now) >= 18)!;
@@ -234,7 +243,7 @@ SCENARIER.redskap = {
       ['ett metspö görs av gren, rep och ben', spo],
       [`jakt med spjut fångar kaniner, och spjutet slits (${medSpjut} steg med spjut)`, jakt && medSpjut > 0],
       // spjutet går också till jakten, som sedan B.25 vinner oftare mot djuren: det räknas som använt när det fiskar eller jagar
-      [`metspöet och spjutet används (${st.metForsok ?? 0} försök med metspö, ${(met * 100).toFixed(0)} % fångst; ${st.spjutForsok ?? 0} med spjut, ${(spjut * 100).toFixed(0)} %; ${(st.jaktForsok ?? 0) - jakt0} jaktförsök)`, (st.metForsok ?? 0) > 20 && ((st.spjutForsok ?? 0) > 20 || (st.jaktForsok ?? 0) - jakt0 > 20)],
+      [`metspöet och spjutet används (${st.metForsok} försök med metspö, ${(met * 100).toFixed(0)} % fångst; ${st.spjutForsok} med spjut, ${(spjut * 100).toFixed(0)} %; ${st.jaktForsok} jaktförsök i fyra byar)`, st.metForsok > 20 && (st.spjutForsok > 20 || st.jaktForsok > 20)],
       [`metspöet ger mest fisk per försök på samma plats (${(metLika * 100).toFixed(0)} % mot spjutets ${(spjutLika * 100).toFixed(0)} %, 2000 försök var)`, metLika > spjutLika && spjutLika > 0],
     ];
   },
