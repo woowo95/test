@@ -196,7 +196,7 @@ export function drarSed(s: State, p: Person, k: Sed) {
   return v + foljdNu(s, p, k);
 }
 // det följderna drar personen i sed k, bleknat sedan det sist ändrades (steg 15.1.123)
-const foljdNu = (s: State, p: Person, k: Sed) => { const f = p.foljd, v = f?.v[k]; return v ? v * Math.exp(-(s.now - f!.t) / (SED.foljdDygn * DAY)) : 0; };
+export const foljdNu = (s: State, p: Person, k: Sed) => { const f = p.foljd, v = f?.v[k]; return v ? v * Math.exp(-(s.now - f!.t) / (SED.foljdDygn * DAY)) : 0; };
 // upplevelserna som är följder för någon sed (foljder i SEDER)
 let FOLJDER: Set<string> | undefined;
 export const arFoljd = (k: string) => (FOLJDER ??= new Set(SED_LIST.flatMap(x => SEDER[x].foljder ?? []))).has(k);
@@ -244,8 +244,9 @@ export function roster(s: State) {
 // sederTarget, och hur många som minns den. Störst först
 export function sedDrag(s: State) {
   const ppl = roster(s), tw = ppl.reduce((a, x) => a + x.w, 0);
-  // en rad per slags upplevelse, och en per död som någon minns (om: hen, med intrycket som väger mest, steg 10.4.9)
-  type Rad = { k?: UpplevelseTyp; om?: { id: number; namn: string; i: string }; n: Set<number>; d: Record<Sed, number> };
+  // en rad per slags upplevelse, en per död som någon minns (om: hen, med intrycket som väger mest, steg 10.4.9) och en för det
+  // som nyss hänt i byn (nyss: följderna som ännu drar i var och en, steg 16.3.324)
+  type Rad = { nyss?: true; k?: UpplevelseTyp; om?: { id: number; namn: string; i: string }; n: Set<number>; d: Record<Sed, number> };
   const m = new Map<string, Rad>();
   for (const { p, w } of ppl) {
     for (const u of p.upp ?? []) {
@@ -259,9 +260,14 @@ export function sedDrag(s: State) {
       r.n.add(p.id);
       for (const k in mi.d) if (sedOppen(s, k as Sed)) r.d[k as Sed] += mi.d[k as Sed]! * w / tw * SED.snittVikt;
     }
+    if (p.foljd) {
+      let r = m.get('nyss'); if (!r) m.set('nyss', r = { nyss: true, n: new Set(), d: nollor() });
+      r.n.add(p.id);
+      for (const k in p.foljd.v) if (sedOppen(s, k as Sed)) r.d[k as Sed] += foljdNu(s, p, k as Sed) * w / tw * SED.snittVikt;
+    }
   }
   const storst = (r: { d: Record<Sed, number> }) => Math.max(...SED_LIST.map(k => Math.abs(r.d[k])));
-  return [...m.values()].map(r => ({ k: r.k, om: r.om, n: r.n.size, vem: [...r.n], d: r.d })).filter(r => storst(r) > 0).sort((a, b) => storst(b) - storst(a));
+  return [...m.values()].map(r => ({ nyss: r.nyss, k: r.k, om: r.om, n: r.n.size, vem: [...r.n], d: r.d })).filter(r => storst(r) > 0).sort((a, b) => storst(b) - storst(a));
 }
 // invånarnas läggning (steg 11.1.11, bara för fliken Seder): det personligheten, föräldraskapet och andligheten drar varje sed,
 // vägt som i sederTarget. Tillsammans med raderna i sedDrag är det byns mål för seden (innan det hålls inom −1 till 1)

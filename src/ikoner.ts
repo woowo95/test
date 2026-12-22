@@ -4552,3 +4552,7 @@ PIX.bolmort = [
   '.....zzoozz.....',
   '................',
 ];
+
+// det som nyss hänt i byn, raden i Seder (steg 16.3.324, platshållare tills Björn valt i bildstilen): ett timglas där sanden nyss börjat rinna
+PIX.sym_nyss = ['................', '...kkkkkkkkkk...', '...kjjjjjjjjk...', '....kwyyyywk....', '....kyyyyyyk....', '....kyyyyyyk....', '.....kyyyyk.....', '......kyyk......', '......kwyk......', '.....kwywwk.....', '....kwwywwwk....', '....kwwywwwk....', '....kwyyywwk....', '...kjjjjjjjjk...', '...kkkkkkkkkk...', '................'];
+PAL.sym_nyss = { k: '#24201d', j: '#7d5b40', w: '#dad0bb', y: '#d8b25f' };

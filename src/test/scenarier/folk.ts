@@ -129,7 +129,8 @@ SCENARIER.seder = {
     SIM.updateTags(t);
     // sederna formas av upplevelserna (steg 4.5.4.9): alla vuxna minns att de var nära att svälta, och när de dör är det borta
     // det byn redan upplevt de tre dygnen (egna tekniker) tas bort först, så att bara svälten mäts
-    const svalt = SIM.cloneState(s); for (const x of living(svalt)) x.upp = [];
+    // (och följderna av det, som sedan steg 16.3.324 är en egen rad)
+    const svalt = SIM.cloneState(s); for (const x of living(svalt)) { x.upp = []; x.foljd = undefined; }
     const svaltFore = SIM.sederTarget(svalt).forsiktighet;
     for (const x of vuxna(svalt)) x.upp = [{ k: 'svalt', a: 20, e: {}, v: 1, t: svalt.now }];
     const svaltEfter = SIM.sederTarget(svalt), drag = SIM.sedDrag(svalt)[0];
