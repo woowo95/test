@@ -40,7 +40,6 @@ Kvar röda, och varför:
 - tekniktimmar: steg 16.3.190.
 - hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
 - tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
-- sparning körs om med den kortade CLAUDE.md.
 
 Kvar från 16.1:
 - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
