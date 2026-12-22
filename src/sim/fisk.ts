@@ -33,7 +33,6 @@ export const FISKAR: Record<string, FiskDef> = {
   braxen: { namn: 'Braxen', sak: 'braxen', sasong: [0.05, 0.08, 0.1, 0.06], slit: 1, ute: 2, nat: 12 }, // steg 9.6.17: nästan bara i nätet
   sik: { namn: 'Sik', sak: 'sik', sasong: [0.08, 0.05, 0.04, 0.1], slit: 1, ute: 2, nat: 12 },
 };
-const FISK_LIST = Object.keys(FISKAR);
 export const MJARDE = balans('mjarde', {
   snaraFangst: 0.03, snaraFagel: 0.3, snaraSlit: 0.25, // snaran: chansen per timme, hur ofta det blir en fågel, och hur mycket den slits per fångst (steg 7.5.10)
   gropFangst: 0.05, // fångstgropen (steg 7.5.11): chansen per timme för varje rådjur som går inom RADJUR.vagR rutor (steg 13.4.3)
@@ -61,7 +60,7 @@ export function franLand(s: State, x: number, y: number) {
 }
 // vilken fisk det blev på platsen (x, y): med metspö, spjut, nät eller händerna efter årstiden och avståndet från land; mörten bara i mjärden
 export function valjFisk(s: State, p: Person, x: number, y: number, iMjarde = false, nat = false) {
-  const ai = ageIndex(s), kand = FISK_LIST.filter(k => iMjarde ? FISKAR[k].mjarde : !FISKAR[k].mjarde), ut = franLand(s, x, y) / MJARDE.uteRutor;
+  const ai = ageIndex(s), kand = Object.keys(FISKAR).filter(k => iMjarde ? FISKAR[k].mjarde : !FISKAR[k].mjarde), ut = franLand(s, x, y) / MJARDE.uteRutor;
   const v = (k: string) => FISKAR[k].sasong[ai] * (nat ? FISKAR[k].nat ?? 1 : 1) * (1 + (FISKAR[k].ute - 1) * ut); // braxen och sik nästan bara i nätet (steg 9.6.17), och arterna nappar olika gärna långt ut (steg 16.3.292)
   let sum = 0;
   for (const k of kand) sum += v(k);

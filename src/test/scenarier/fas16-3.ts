@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192 och 16.3.194).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194 och 16.3.197).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6715,5 +6715,53 @@ SCENARIER.tornadofalla = {
       [`ingen ny snara görs före den, och inget rep, inga grenar och inget ben går åt (${ut?.fore} blir ${ut?.efter})`, !!ut && ut.nya === 0 && ut.fore === ut.efter],
       [`yxan på marken flyger eller går sönder som de andra sakerna (${f1(yx)})`, yx.length === 6 && inom(yx, TORNADO.flygNara)],
     ];
+  },
+};
+
+SCENARIER.fiskart = {
+  text: 'Steg 16.3.197: fångsten i fisket läggs i bördan på samma sätt för alla arter. En fiskare med spjut som får abborre, en som får gädda och en som får en tillfällig art (en rad i FISKAR och en i SAKER, ingen annan ändring) fångar tre fiskar var och bär hem dem. Fångsten räknas som fisk_<art>, och spjutet slits så mycket som artens rad säger. Varje hand tar ett slag: fångar hen tre arter bär hen de två första, och den tredje ligger kvar på stranden och är hens, vilken art det än är',
+  kor: () => {
+    const { FISKAR, SAKER } = SIM, rad = SIM.ACTS.fiske.redskap!.jarnspjut!;
+    const abborre = { ...FISKAR.abborre }, ordning = Object.fromEntries(Object.entries(FISKAR).map(([k, d]) => [k, d.sasong])), tal = { napp: rad.napp, hall: rad.hall };
+    const nappar = (k: string) => { for (const q in FISKAR) FISKAR[q].sasong = q === k ? [1, 1, 1, 1] : [0, 0, 0, 0]; }; // bara arten k finns i vattnet
+    // en vuxen med ett järnspjut vid den rikaste stranden; arter = det som nappar för fisk ett, två, tre
+    const fiska = (arter: string[]) => {
+      const s = SIM.createState(1, START); klockan(s, 10); setFood(s, 200);
+      const p = vuxna(s)[0], sh = SIM.strandNu(s), spjut = SIM.newTing(s, 'jarnspjut', 1, p.id);
+      const { W, H } = SIM; // kartans storlek först när byn finns
+      let fi = -1, fr = 0;
+      for (let i = 0; i < W * H; i++) if (sh[i]) { const r = SIM.richness(s, 'fiske', i % W + 0.5, Math.floor(i / W) + 0.5); if (r > fr) { fr = r; fi = i; } }
+      const x = fi % W + 0.5, y = Math.floor(fi / W) + 0.5;
+      p.x = x; p.y = y; p.hunger = 0; spjut.bar = p.id; spjut.x = spjut.y = undefined;
+      const tk: SIM.Task = { act: 'fiske', phase: 'do', tx: x, ty: y, until: s.now + 6 * HOUR, carry: 0, why: 'prov', tool: 'jarnspjut', dark: false };
+      p.task = tk;
+      const n = () => p.fiske?.k ?? 0, slag = [...new Set(arter)], f0 = p.fiske?.f ?? 0;
+      for (let i = 0; i < 2000 && p.task === tk && n() < arter.length; i++) { nappar(arter[n()]); SIM.step(s, 10); }
+      const forsok = (p.fiske?.f ?? 0) - f0, slitit = Math.round((1 - spjut.c) * rad.haller! * SIM.kvHaller(spjut));
+      const borda = { ...(tk.items ?? {}) }, carry = tk.carry, raknat = Object.fromEntries(slag.map(k => [k, s.stat?.['fisk_' + k] ?? 0]));
+      const mark = Object.fromEntries(slag.map(k => [k, SIM.stacksOf(s).filter(a => a.k === k && Math.hypot(a.x + 0.5 - x, a.y + 0.5 - y) < 5 && (a.ag?.[p.id] ?? 0) === a.n).reduce((a, q) => a + q.n, 0)]));
+      // turen är slut: hen bär hem fisken själv
+      tk.until = s.now; const gick = p.task === tk; let hemma = 0;
+      for (let i = 0; i < 2000 && p.task === tk; i++) { const fore = SIM.amountOf(s, slag[0]); SIM.step(s, 10); if (p.task !== tk) hemma = SIM.amountOf(s, slag[0]) - fore; }
+      return { fangade: n(), forsok, slitit, borda, carry, raknat, mark, gick, hemma };
+    };
+    const tre = (k: string) => fiska([k, k, k]);
+    let a: ReturnType<typeof fiska>, g: typeof a, ny: typeof a, ag: typeof a, ga: typeof a;
+    try {
+      rad.napp = 1; rad.hall = 1;
+      a = tre('abborre'); g = tre('gadda'); ag = fiska(['abborre', 'sik', 'gadda']); ga = fiska(['gadda', 'sik', 'abborre']);
+      SAKER.testfisk = { ...SAKER.abborre!, namn: 'Testfisk' }; FISKAR.testfisk = { ...abborre, namn: 'Testfisk', sak: 'testfisk', slit: 3 };
+      ny = tre('testfisk');
+    } finally {
+      delete FISKAR.testfisk; delete SAKER.testfisk; Object.assign(rad, tal);
+      for (const k in ordning) FISKAR[k].sasong = ordning[k];
+    }
+    const rader = ([['abborre', a, FISKAR.abborre.slit], ['gadda', g, FISKAR.gadda.slit], ['testfisk', ny, 3]] as const).flatMap(([k, r, slit]) => [
+      [`${k}: tre fångade ligger som hela fiskar i bördan (${JSON.stringify(r.borda)}) och räknas (fisk_${k} ${r.raknat[k]})`, r.fangade === 3 && r.borda[k] === 3 && r.carry === 0 && r.raknat[k] === 3],
+      [`${k}: fiskaren bär själv hem dem till förrådet (${r.hemma})`, r.gick && r.hemma === 3],
+      [`${k}: spjutet slits ${slit} per fisk och 1 för de andra försöken (${r.slitit} på ${r.forsok} försök)`, r.slitit === r.forsok - 3 + 3 * slit],
+    ] as [string, boolean][]);
+    const tva = (r: typeof a, i: string, m: string): [string, boolean] => [`tre arter: ${i} och sik först, sedan ${m}. Hen bär ${JSON.stringify(r.borda)}, och på stranden ligger ${r.mark[m]} ${m} som är hens`, r.fangade === 3 && r.borda[i] === 1 && r.borda.sik === 1 && !r.borda[m] && r.mark[m] === 1 && r.raknat[i] === 1 && r.raknat[m] === 1];
+    return [...rader, tva(ag, 'abborre', 'gadda'), tva(ga, 'gadda', 'abborre')];
   },
 };

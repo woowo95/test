@@ -1323,7 +1323,7 @@ function besokFramme(s: State, p: Person, tk: Task) {
 // det ett arbete för byn ger, per handling. y = det platsen gav den här biten (takten gånger platsens värde rich), rd = redskapet
 // i handen, a = åldern, bar = lägg något bredvid bördan (grenar, rötter, svamp). Svarar raden true har den själv lagt det i bördan
 // delar = platsens värde per lager före uttaget (richnessDelar), när arbetet tar ur flera lager
-interface Arbetsbit { y: number; rich: number; delar?: number[]; rd: ReturnType<typeof toolRow>; dtSec: number; a: number; bar: (k: string, n: number, plockat?: true) => void; slag?: string } // plockat = det rundan plockade, det turen gäller (steg 15.1.44)
+interface Arbetsbit { y: number; rich: number; delar?: number[]; rd: ReturnType<typeof toolRow>; dtSec: number; a: number; bar: (k: string, n: number, plockat?: true) => boolean; slag?: string } // plockat = det rundan plockade eller fisken som nappade, det turen gäller (steg 15.1.44); bar säger om det rymdes
 const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) => boolean | void>> = {
   // fiske med händerna, spjut eller metspö: ett försök i taget, och fiskaren går hem med varje fångst
   fiske: (s, p, tk, { rd, dtSec, a, bar }) => {
@@ -1344,13 +1344,14 @@ const UTFALL: Partial<Record<Act, (s: State, p: Person, tk: Task, b: Arbetsbit) 
       if (rd?.bete && (tk.mask ?? 0) < 1) { tk.mask = (tk.mask ?? 0) + REDSKAP.maskPerGrav; continue; } // gräver fram mask först
       const napp = p.fiske?.n ?? 0;
       const fick = handFish(s, p, tk.tx, tk.ty, ageF * (tk.mortBete ? MJARDE.beteNapp : 1), rd);
-      if (fick) { // arten efter årstiden (steg 7.4.3): gäddan sliter dubbelt så mycket på redskapet
+      let slit = 1; // ett försök, eller det arten sliter när den fångas (steg 7.4.3)
+      if (fick) { // arten efter årstiden, och alla arter bärs, räknas och sliter likadant ur sin rad i FISKAR (steg 16.3.197)
         const k = valjFisk(s, p, tk.tx, tk.ty, false, rd?.don === 'nat'); // och avståndet från land där hen fiskar (steg 16.3.292)
-        if (k === 'abborre') tk.carry += fick;
-        else { bar(k, fick); count(s, 'fisk_' + k); if (rd) wearUsed(s, p, FISKAR[k].slit - 1); }
+        if (!bar(k, fick, true)) laggPaRutan(s, k, fick, p.x, p.y, { [p.id]: fick }); // en fisk som inte ryms i händerna ligger kvar på stranden och är fiskarens
+        count(s, 'fisk_' + k, fick); slit = FISKAR[k].slit;
       }
       if (rd?.bete && (p.fiske?.n ?? 0) > napp) tk.mask!--; // varje napp tar en mask
-      if (rd) wearUsed(s, p, 1);
+      if (rd) wearUsed(s, p, slit);
     }
     // stranden är utfiskad (steg 2.12.4): fiskaren ser det, minns det och går till en annan plats vid vattnet. Finns ingen bättre slutar hen
     // (hen ser det först när hen fiskat en stund där, en bit om BIT sekunder, hur korta byns steg än är)
@@ -1901,21 +1902,22 @@ function workStep(s: State, p: Person, tk: Task, dtSec: number, a: number, learn
   // det arbetet ger läggs i bördan; något annat än det arbetet ger tas bara med om det ryms i händerna (steg 6.1.8),
   // utom ett sällsynt fynd (flintan), som man inte lämnar
   const smt = res === 'samla' && s.flackar?.length ? toaNara(s, tileOf(tk.tx, tk.ty)) : 0; // plockat där det är toa-smuts (steg 10.11.14)
-  const bar = (k: string, n: number, plockat?: true) => {
-    if (!(n > 0)) return;
+  const bar = (k: string, n: number, plockat?: true): boolean => {
+    if (!(n > 0)) return true;
     if (plockat && !tk.plockat?.includes(k)) (tk.plockat ??= []).push(k); // det turen gäller (fullBorda)
     // platsen i händerna prövas först när det blir en hel sak till: arbetet mot nästa sak (p.delar) tar ingen plats. Förut föll
     // varje liten del bort när händerna var fulla, så att ägg, mossa och frön nästan aldrig hittades (steg 9.9.5)
     const fore = (tk.items?.[k] ?? 0) + (p.delar?.[k] ?? 0), nyHel = Math.floor(fore + n + 1e-9) > Math.floor(fore + 1e-9);
     // det som plockas i förbifarten (inte turens mål eller det som plockades) tas bara med om en sak till av turens mål ryms
     // efteråt: det tränger inte undan det turen gäller (steg 15.1.44, rymsTurMer i utrustning.ts)
-    if (nyHel && k !== carryKind(tk.act) && !SAKER[k]?.skaffa?.sallsynt) {
+    if (nyHel && (plockat || k !== carryKind(tk.act)) && !SAKER[k]?.skaffa?.sallsynt) {
       const b = bordSlag(tk), w = viktOf(k), ny = { ...b, [k]: Math.ceil((b[k] ?? 0) / w + n - 1e-9) * w };
       const forbi = !plockat && !rundMal(tk)?.includes(k);
-      if (forbi ? !rymsTurMer(s, p, tk, ny) : !ryms(s, p)(ny)) return; // bördan blir hela saker (helaIBordan)
+      if (forbi ? !rymsTurMer(s, p, tk, ny) : !ryms(s, p)(ny)) return false; // bördan blir hela saker (helaIBordan)
     }
     tk.items ??= {}; tk.items[k] = (tk.items[k] ?? 0) + n;
     if (smt) smutsigtPlock(s, k, n, smt); // (bara det som ryms och bärs hem)
+    return true;
   };
   // det arbetet ger (UTFALL ovan); utan egen rad, eller om raden inte tagit hand om det, läggs det platsen gav i bördan
   const u = UTFALL[tk.act];
