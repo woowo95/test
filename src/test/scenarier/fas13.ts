@@ -2497,7 +2497,7 @@ SCENARIER.overraskning = {
     const tal = { o: 0, n: 0 };
     const prov = (snabbt: boolean, n: number) => {
       const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
-      s.seed = (s.seed ?? 0) + n * 7; s.kartStridNr = n;
+      (s.rngs ??= {}).strid = 7919 * (n + 1); // stridens följd ligger sparad i byn, så var strid får sin egen
       const m = SIM.malet(s), de = SIM.living(s).filter(p => !p.gast && SIM.vuxenKan(s, p)).slice(0, 4);
       const f = rovarGang(s, 4, { x: m.x, y: m.y }, { anfaller: true }); f.anfallT = s.now; if (s.rovareFler?.length) { s.rovareFler = undefined; s.rovare = f; }
       const rov = SIM.rovarna(s, f);
