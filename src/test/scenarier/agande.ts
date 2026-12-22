@@ -1706,9 +1706,7 @@ SCENARIER.handlarrel = {
     // sparas med byn
     const sp = JSON.parse(JSON.stringify(s)) as State, sparas = SIM.klanById(sp, SIM.hp(s, h).gast!.klan)?.personer.find(q => q.namn === SIM.hp(s, h).name)?.rel?.[a.id]?.lurad === 1;
     // flikarna
-    ui.selected = a.id; ui.personDel = 'rel'; const stangd = person.html();
-    hjalpKlick({ closest: () => ({ dataset: { hjalp: `utanfor-${a.id}` } }) } as unknown as HTMLElement);
-    const oppen = person.html();
+    ui.selected = a.id; ui.personDel = 'rel'; const [lista, ute = ''] = person.html().split('Utanför byn');
     ui.selected = h.id; const hos = person.html();
     return [
       [`kemin (${r?.chem.toFixed(2)}) räknas ur fröet, likadant i en kopia, och ingen slump dras`, fro],
@@ -1721,8 +1719,8 @@ SCENARIER.handlarrel = {
       ['i förhandlingen ger dåliga bud från en bybo hen inte gillar nej och irritation', viaSvar],
       [`när handlaren går hem finns ${Math.round(SIM.GASTREL.kvar * 100)} % av irritationen kvar`, kvar],
       ['relationen sparas med byn', sparas],
-      ['bybons relationsflik: handlaren i listan märkt gäst, och Utanför byn hopfällt', stangd.includes(SIM.hp(s, h).name) && stangd.includes('gäst') && stangd.includes('Utanför byn') && !/affär.*affär/.test(stangd.replace(/\n/g, ''))],
-      ['Utanför byn visar handlaren med klanen när man trycker', oppen.split(SIM.hp(s, h).name).length > stangd.split(SIM.hp(s, h).name).length && oppen.includes(SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.namn)],
+      ['bybons relationsflik: handlaren i listan märkt gäst', lista.includes(SIM.hp(s, h).name) && lista.includes('>gäst<')],
+      ['och under Utanför byn med klanen', ute.includes(SIM.hp(s, h).name) && ute.includes(SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.namn)],
       ['handlarens relationsflik visar bybon under Affärerna i byn', hos.includes('Affärerna i byn') && hos.includes(a.name) && hos.includes('lurade bybon 1 gång')],
     ];
   },
@@ -1747,10 +1745,8 @@ SCENARIER.gastminne = {
     const gick = !s.people.includes(g);
     for (let i = 0; i < 13; i++) step(s, 300);
     const hemma = gick && !Object.keys(s.rels).some(x => x.startsWith(`${id}-`)) && SIM.gastRelationer(s, a).some(x => x.namn === namn && x.klan === k.namn && !x.gast && JSON.stringify(x.r) === fore);
-    const stangd = flik();
     if (!SIM.gastRelationer(s, a).length) return [['relationen finns hos klanen', false]];
-    hjalpKlick({ closest: () => ({ dataset: { hjalp: `utanfor-${a.id}` } }) } as unknown as HTMLElement);
-    const oppen = flik(), syns = stangd.includes('Utanför byn') && !stangd.includes(namn) && oppen.includes(namn) && oppen.includes(k.namn);
+    const [lista, ute = ''] = flik().split('Utanför byn'), syns = !lista.includes(namn) && ute.includes(namn) && ute.includes(k.namn);
     // byn känner så många därifrån som grannbyn har: den som visats bort kommer igen (steg 14.2.6)
     k.folk = k.personer.length;
     const g2 = SIM.framling(s, { ja: true }, k.rad)!, samma = g2.name === namn && g2.id !== id && JSON.stringify(s.rels[nyckel(g2)]) === fore;
@@ -1798,6 +1794,42 @@ SCENARIER.gastminne = {
       [`och en affär ändrar samma tal (→ ${r.op.toFixed(2)}), som gör att hen gillar bybon mer eller mindre`, byte],
       ['en sparad by behåller handlarens gamla tal medan hen är i byn', gammal],
       ['och medan hen är hemma', gammalUte],
+    ];
+  },
+};
+
+SCENARIER.utanforlista = {
+  text: 'Utanför byn visar det viktigaste hopfällt (steg 16.3.340, ui/flikar/person.ts): en bybo med fem gästrelationer av olika styrka ser antalet och de tre starkaste (de hen tycker mest och minst om), och ett tryck visar alla fem i ordning med var de bor. Den som inte har fler än tre ser alla direkt',
+  kor: () => {
+    utanWebblasare();
+    const s = createState(6, START); setByn(s);
+    const [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const rel = (op: number): SIM.Rel => ({ chem: 0, op, rom: 0, talks: 3, flags: 0 });
+    // en gäst som är i byn nu, och fyra som är hemma i sina klaner; styrkan följer inte klanernas ordning
+    const g = SIM.framling(s, { ja: false })!; s.rels[SIM.relKey(g.id, a.id)] = rel(20);
+    const alla = SIM.klanerOf(s).flatMap(k => k.personer.map(q => ({ q, k: k.namn })));
+    const olika = alla.filter(x => x.q.namn !== g.name && alla.filter(y => y.q.namn === x.q.namn).length === 1);
+    const hemma = [olika[0], olika[1], olika[olika.length - 2], olika[olika.length - 1]], op = [5, -60, 80, -35];
+    hemma.forEach((x, i) => { (x.q.rels ??= {})[a.id] = rel(op[i]); if (i < 2) x.q.rels[b.id] = rel(op[i]); });
+    const ordning = [hemma[2], hemma[1], hemma[3], { q: { namn: g.name }, k: SIM.klanById(s, g.gast!.klan)!.namn }, hemma[0]]; // 80, −60, −35, 20, 5
+    // raderna i delen, som namn och klan
+    const del = (p: Person) => {
+      ui.selected = p.id; ui.personDel = 'rel';
+      const h = person.html(), i = h.indexOf('Utanför byn'), d = h.slice(i, h.indexOf('</ul>', i));
+      return { antal: +(/^Utanför byn \((\d+)\)/.exec(d)?.[1] ?? 0), klick: h.includes(`data-hjalp="utanfor-${p.id}"`), rader: d.split('<li').slice(1).map(r => ({ namn: ordning.find(x => r.includes(`>${x.q.namn}<`))?.q.namn, bor: ordning.some(x => r.includes(`>${x.q.namn}<`) && r.includes(`>${x.k}<`)) })) };
+    };
+    const lika = (r: { namn?: string }[], n: number) => r.length === n && r.every((x, i) => x.namn === ordning[i].q.namn);
+    const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: `utanfor-${a.id}` } }) } as unknown as HTMLElement);
+    const stangd = del(a); tryck();
+    const oppen = del(a); tryck();
+    const igen = del(a), fa = del(b);
+    return [
+      [`rubriken visar antalet (${stangd.antal})`, stangd.antal === 5 && oppen.antal === 5],
+      [`hopfälld visar den de tre starkaste, åt båda hållen (${stangd.rader.map(x => x.namn).join(', ')})`, stangd.klick && lika(stangd.rader, 3)],
+      [`utfälld visar den alla fem i ordning (${oppen.rader.map(x => x.namn).join(', ')})`, lika(oppen.rader, 5)],
+      ['med var var och en bor', oppen.rader.every(x => x.bor)],
+      ['ett tryck till fäller ihop den igen', lika(igen.rader, 3)],
+      [`den som bara känner två ser båda, och har inget att fälla ut (${fa.antal})`, fa.antal === 2 && !fa.klick && fa.rader.length === 2 && fa.rader[0].namn === ordning[1].q.namn],
     ];
   },
 };

@@ -426,14 +426,16 @@ function relHtml(p: Person) {
   return relInne(p) + utanforHtml(p);
 }
 // gästerna bybon har en relation till (steg 4.5.7.11 och 16.3.339): de som är i byn nu står också i listan ovanför, märkta gäst,
-// och alla under "Utanför byn" längst ner, hopfällt
+// och alla under "Utanför byn" längst ner. Hopfälld visar den antalet och de starkaste (de hen tycker mest och minst om), och ett
+// tryck på rubriken fäller ut resten (steg 16.3.340). gastRelationer ger dem med den starkaste relationen först
+const UTANFOR_VISAS = 3;
 const gastNamn = (x: { namn: string; gast?: Person }) => x.gast ? `<button class="plink" data-id="${x.gast.id}" type="button">${esc(x.namn)}</button>` : `<span>${esc(x.namn)}</span>`;
 function utanforHtml(p: Person) {
   const g = gastRelationer(s, p);
   if (!g.length) return '';
   const id = `utanfor-${p.id}`;
-  const rad = (x: (typeof g)[number]) => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan);
-  return `<h3 class="klick falla" ${fallUt(id)} title="Gästerna hen känner">Utanför byn (${g.length}) ${hjalpOppen(id) ? '▾' : '▸'}</h3>${hjalpOppen(id) ? `<ul class="rels">${g.map(rad).join('')}</ul>` : ''}`;
+  const fler = g.length > UTANFOR_VISAS, visas = fler && !hjalpOppen(id) ? g.slice(0, UTANFOR_VISAS) : g;
+  return `<h3${fler ? ` class="klick falla" ${fallUt(id)}` : ''} title="Gästerna hen känner, de hen tycker mest och minst om först">Utanför byn (${g.length})</h3><ul class="rels">${visas.map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan)).join('')}</ul>`;
 }
 function relInne(p: Person) {
   const sarskild = (q: Person) => p.partner === q.id || p.bast === q.id || p.arke === q.id || p.mentor === q.id || q.mentor === p.id || !!p.rivaler?.includes(q.id);
