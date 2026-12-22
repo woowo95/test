@@ -6580,3 +6580,41 @@ SCENARIER.sedfoljder2 = {
     ];
   },
 };
+
+SCENARIER.overflodfoljd = {
+  lang: true,
+  text: 'Steg 16.3.319: överflödet drar mot vilan varje gång det kommer. I en by med 20 vuxna där maten går från knapp till överflöd får ungefär hälften följden den timmen, ingen får den igen medan överflödet varar, och några får den på nytt när ett nytt överflöd börjar. Upplevelsen behåller sin chans per timme. Prövas i tre byar',
+  kor: () => {
+    const enBy = (fro: number) => {
+      const s = SIM.createState(fro, START); klockan(s, 8);
+      while (vuxna(s).length < 20) nyInvanare(s, vuxna(s).length % 2 ? 'm' : 'k', 25);
+      const v = vuxna(s), drag = (p: SIM.Person) => p.foljd?.v.arbete ?? 0;
+      // h timmar med mat för så många dygn. Ger vilka vuxna som fick följden: dragningen mot Vila blev tydligt starkare
+      const timmar = (h: number, dygn: number) => {
+        const fick = new Set<SIM.Person>(), fel = { dygn: 0 };
+        for (let i = 0; i < h; i++) {
+          setMat(s, { torrkott: Math.ceil(SIM.matPerDygn(s) * dygn) }); // torkat kött håller: annan mat ruttnar innan den hinner bli ett överflöd
+          const fore = v.map(drag);
+          kor(s, 1, () => { for (const p of v) Object.assign(p, { hunger: 0.9, torst: 0.9, warm: 0.9, health: 1 }); });
+          v.forEach((p, j) => { if (drag(p) < fore[j]! - 0.1) fick.add(p); });
+          if ((SIM.foodDays(s) > SIM.UPPV.overflodDygn) !== (dygn > SIM.UPPV.overflodDygn)) fel.dygn++;
+        }
+        return { fick, fel: fel.dygn };
+      };
+      const knapp = timmar(2, 2), kom = timmar(1, 20), varar = timmar(12, 20), slut = timmar(2, 2), nytt = timmar(1, 20);
+      return {
+        vuxna: v.length, knapp: knapp.fick.size, kom: kom.fick.size, varar: varar.fick.size, slut: slut.fick.size, nytt: nytt.fick.size,
+        igen: [...nytt.fick].filter(p => kom.fick.has(p)).length, minns: v.filter(p => p.upp?.some(u => u.k === 'overflod')).length,
+        fel: [knapp, kom, varar, slut, nytt].reduce((a, x) => a + x.fel, 0),
+      };
+    };
+    const byar = [5, 6, 7].map(enBy), alla = (f: (b: typeof byar[number]) => number) => byar.map(f).join(', '), sum = (f: (b: typeof byar[number]) => number) => byar.reduce((a, b) => a + f(b), 0);
+    return [
+      [`maten är knapp och i överflöd när den ska vara det (fel timmar: ${alla(b => b.fel)}), med ${alla(b => b.vuxna)} vuxna`, byar.every(b => !b.fel && b.vuxna === 20)],
+      [`ungefär hälften får följden den timme överflödet kommer (${alla(b => b.kom)} av 20), ingen medan maten är knapp (${alla(b => b.knapp + b.slut)})`, byar.every(b => b.kom >= 5 && b.kom <= 15 && !b.knapp && !b.slut) && Math.abs(sum(b => b.kom) / 60 - 0.5) <= 0.15],
+      [`ingen får den igen under tolv timmar till av samma överflöd (${alla(b => b.varar)})`, byar.every(b => !b.varar)],
+      [`när ett nytt överflöd kommer får några den på nytt (${alla(b => b.igen)}, av ${alla(b => b.nytt)} som får den)`, byar.every(b => b.igen > 0)],
+      [`upplevelsen fastnar fortfarande sällan, med sin chans per timme (${alla(b => b.minns)} av 20 minns överflödet efter fjorton timmar)`, sum(b => b.minns) < 60 * 0.3],
+    ];
+  },
+};

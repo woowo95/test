@@ -66,7 +66,7 @@ export const UPPV = balans('uppvaxt', {
 
 // ---------- upplevelserna (registret) ----------
 // text: raden i personrutan ({om} = vad eller vem det gällde), chans: att det fastnar när det händer (för det som prövas
-// varje timme: chansen per timme), e: vad det kan göra med egenskaperna, ett av alternativen slumpas, tidig: formar också
+// varje timme: chansen per timme; följden i sederna, som händer en gång när det börjar, får då sin egen chans i foljdChans), e: vad det kan göra med egenskaperna, ett av alternativen slumpas, tidig: formar också
 // den som är yngre än UPPV.fran. vem (steg 4.1.1.2): om raden gäller barn, vuxna eller båda. Talen gäller ett barn; en vuxen
 // får chansen gånger UPPV.vuxenChans och effekten gånger UPPV.vuxenEffekt (minst 1). vuxenTal: talen gäller i stället en
 // vuxen, och ett barn får tre gånger chansen och dubbla effekten (raderna som kom med steg 4.1.1.2)
@@ -74,7 +74,7 @@ export const UPPV = balans('uppvaxt', {
 // hälften så fort i vuxenlivet
 // sed (steg 4.5.4.9): åt vilket håll upplevelsen drar personens hållning i sederna, 1 = lite, 2 = tydligt, 3 = mycket (negativt =
 // sedens andra sida); ett steg är SED.uppSteg (seder.ts). kort: namnet på upplevelsen utan {om} (fliken Seder)
-interface UpplevelseDef { ikon: string; /* symbolen i Sederna (steg 16.1.20): en ny upplevelse utan symbol är ett typfel */ nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ foralder?: string; /* raden i UPPLEVELSER som föräldrarna är med om när det här börjar för deras barn (steg 16.3.318) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string }
+interface UpplevelseDef { ikon: string; /* symbolen i Sederna (steg 16.1.20): en ny upplevelse utan symbol är ett typfel */ nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ foralder?: string; /* raden i UPPLEVELSER som föräldrarna är med om när det här börjar för deras barn (steg 16.3.318) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; foljdChans?: number; /* följdens chans per händelse, när chans gäller per timme (steg 16.3.319) */ e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string }
 export const UPPLEVELSER = {
   skadad: { ikon: 's_skarsar', text: 'Skadades svårt: {om}', chans: 0.6, e: [{ mod: -2 }, { uthallighet: 2 }, { mod: -1, uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, ande: true },
   svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', chans: 0.3, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true, foralder: 'barnSvalt' },
@@ -134,7 +134,7 @@ export const UPPLEVELSER = {
   // de som formar sederna i stället för de gamla händelserna (steg 4.5.4.9)
   byggdeHus: { ikon: 'a_bygga', text: 'Byggde {om} tillsammans med andra', chans: 0.5, e: [{ empati: 1 }, { flit: 1 }], vem: 'bada', vuxenTal: true, sed: { gemenskap: 1 }, kort: 'Byggde ett hus tillsammans med andra' },
   forstaMastare: { ikon: 'i_skicklig', text: 'Såg {om} bli byns första mästare', chans: 0.3, e: [{ nyfikenhet: 1 }, { flit: 1 }], vem: 'bada', vuxenTal: true, sed: { nyfikenhet: 1 }, kort: 'Såg någon bli byns första mästare' },
-  overflod: { ikon: 'a_gott', text: 'Levde i överflöd', chans: 0.01, e: [{ flit: -1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true, sed: { arbete: -2 } }, // drar starkare mot vilan (steg 15.1.159)
+  overflod: { ikon: 'a_gott', text: 'Levde i överflöd', chans: 0.01, foljdChans: 0.5, e: [{ flit: -1 }, { karisma: 1 }], vem: 'bada', vuxenTal: true, sed: { arbete: -2 } }, // drar starkare mot vilan (steg 15.1.159), varje gång överflödet kommer (steg 16.3.319)
   fangelse: { ikon: 'fangelse', text: 'Satt i fängelset {om}', kort: 'Satt i fängelset', chans: 1, e: [{ mod: -1 }, { aggression: 1, empati: -1 }, { flit: 1 }, { mod: -1, karisma: -1 }], vem: 'bada', sed: { forsiktighet: 1, rang: -1 }, vuxenTal: true, ande: true, tung: true }, // tiden inne när fången släpps (steg 11.12.4, fangelse.ts): en kan bli försiktigare, en annan bittrare
   sorjde: { ikon: 's_dod', text: 'Sörjde {om}', chans: 0.5, e: [{ empati: 1 }, { mod: -1 }], vem: 'bada', vuxenTal: true, ande: true, sed: { forsiktighet: 1 }, kort: 'Sörjde någon' },
   // barndomen i de nya systemen (steg 12.1.133)
@@ -202,9 +202,9 @@ function raknaPot(p: Person) {
   for (const k of STATS) p.pot[k] = Math.max(1, Math.min(20, p.anlag![k] + uppEffekt(p, k)));
 }
 // chansen och effekten för ett barn eller en vuxen (steg 4.1.1.2)
-function chansFor(d: UpplevelseDef, vuxen: boolean) {
-  if (d.vuxenTal) return vuxen ? d.chans : Math.min(1, d.chans / UPPV.vuxenChans);
-  return vuxen ? d.chans * UPPV.vuxenChans : d.chans;
+function chansFor(d: UpplevelseDef, vuxen: boolean, chans = d.chans) {
+  if (d.vuxenTal) return vuxen ? chans : Math.min(1, chans / UPPV.vuxenChans);
+  return vuxen ? chans * UPPV.vuxenChans : chans;
 }
 function effektFor(d: UpplevelseDef, e: Partial<Record<Stat, number>>, vuxen: boolean) {
   const ut: Partial<Record<Stat, number>> = {};
@@ -226,7 +226,7 @@ export function upplev(s: State, p: Person, k: UpplevelseTyp, om?: string, ggr =
   if (!alive(p)) return;
   const vuxen = !formas(s, p);
   if (borjar) {
-    if (arFoljd(k)) foljdHande(s, p, k, chansFor(d, vuxen)); // följderna minns (steg 15.1.123, seder.ts)
+    if (arFoljd(k)) foljdHande(s, p, k, chansFor(d, vuxen, d.foljdChans)); // följderna minns (steg 15.1.123, seder.ts), med chansen per händelse (steg 16.3.319)
     troUpplev(s, p, k, chansFor(d, vuxen)); // trons skalor rör sig efter det de troende varit med om, per händelse (steg 13.9.5, 15.1.124)
   }
   if (d.vem === (vuxen ? 'barn' : 'vuxen') || (!vuxen && !d.tidig && ageOf(p, s.now) < UPPV.fran) || p.upp?.some(u => u.k === k && vuxenUpp(u) === vuxen)) return;
