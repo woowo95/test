@@ -414,11 +414,10 @@ export function framlingBeslut(s: State, p: Person) {
   // den bybo som talat med främlingen avgör efter sin egen lydnad: Gäster och främlingar (steg 15.4.8) och Sjuka gäster (steg 15.4.6, 16.1.77)
   const m = g.prat === undefined ? undefined : byId(s, g.prat), mot = m && alive(m) ? m : undefined, sjuk = isSick(p, s.now);
   const tek = g.tek, v = (taEmotVilja(s, k, tek) + PAB.gasterIn * pabud(s, 'gaster')) * (mot ? pabudPoang(s, mot, 'framlingIn') * (sjuk ? pabudPoang(s, mot, 'sjukFramling') : 1) : 1);
-  const ja = g.ja ?? rnd(s, 'klan') < v;
+  const ja = g.ja ?? rnd(s, 'klan') < v, hem = g.hemRad === undefined ? undefined : s.varld?.rader?.find(r => r.nr === g.hemRad); // byn hen flyttade från
   const l = ledarenNu(s), vem = l ? l.name : 'Byn', tekNamn = tek && TEK[tek] ? goraUtan(TEK[tek]!) : ''; // ett verb efter kunde (steg 15.1.118)
   if (!ja) {
     klanHandelse(s.varld, k, 'bortvisad'); count(s, 'framlingNej');
-    const hem = g.hemRad === undefined ? undefined : s.varld?.rader?.find(r => r.nr === g.hemRad);
     if (hem && hem.tal.folk >= 0 && hem.sort === 'by') hem.tal.folk += 1; // den som flyttat hit går hem igen (byflytt.ts)
     g.fas = 'gar'; g.path = undefined; g.pk = undefined;
     log(s, `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}` : ''}. ${vem} ville inte att ${honom(p)} skulle stanna, och ${p.sex === 'k' ? 'hon' : 'han'} går vidare.`, 'move', [p.id]);
@@ -436,6 +435,7 @@ export function framlingBeslut(s: State, p: Person) {
   const text = `${p.name} från ${k.namn} kom till byn${tek ? ` och kunde ${tekNamn}, något ingen i byn kunde` : ''}. ${vem} lät ${honom(p)} stanna.`;
   log(s, text, 'move', [p.id]); notis(s, 'inflytt', text, [p.id]);
   if (tek) kronika(s, text, 'flytt');
+  if (hem) inflyttadTro(s, p, hem); // hembyns tro följer med, som för nybyggaren (steg 15.1.160, 16.3.242)
   return p;
 }
 // en nybyggare (ibland ett par) kommer vandrande och slår sig ner, med lite rötter (ungefär ett dygns mat, ett år i spelet)

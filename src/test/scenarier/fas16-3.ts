@@ -6582,3 +6582,42 @@ SCENARIER.gasttro = {
     return rader;
   },
 };
+
+SCENARIER.framlingtro = {
+  text: 'Steg 16.3.242: en främling som får stanna bär sin hembys tro (Tron kommer utifrån). I en världslig by kommer främlingen med flytten från en by där alla tror, går till ledaren och pratar. Så länge hen är gäst har hen ingen tro; när hen får stanna har hen hembyns tro, tron finns i byn och tro_inflyttad räknas. Sedan samtalar hen med byborna och får någon att börja tro, och det går lättare så länge tron är ny. Den som visas bort lämnar ingen tro efter sig, och den som kommer från en by utan tro får ingen',
+  kor: () => {
+    const TRON = { namn: 'Provtron', andel: 100, krig: 50 };
+    const n = (s: SIM.State, k: string) => s.stat?.[k] ?? 0;
+    // en främling flyttar från grannbyn, med eller utan tro, och byn låter hen stanna eller inte
+    const besok = (tro: boolean, ja: boolean) => {
+      const s = SIM.createState(6, START), vl = s.varld!, rad = vl.rader!.find(r => r.nr === SIM.klanerOf(s).find(k => k.rad !== undefined)!.rad)!;
+      klockan(s, 10); setFood(s, 200); s.tron = [];
+      for (const q of living(s)) { q.tro = undefined; q.troStyrka = undefined; q.andlig = SIM.TRO.grunda - 5; } // ingen är andlig nog att grunda en tro
+      if (tro) rad.tro = { ...TRON }; else delete rad.tro;
+      vl.tillHuvud = [rad.nr]; SIM.regulate(s, 1);
+      const p = s.people.find(q => q.gast?.sort === 'framling' && q.gast.hemRad === rad.nr)!, namn = p.name;
+      p.gast!.ja = ja;
+      let gastTro = false, i = 0;
+      for (; i < 20000 && p.gast && p.gast.fas !== 'gar'; i++) { gastTro ||= p.tro !== undefined || !!s.tron?.length; s.now += 5 * SIM.SEC; SIM.framlingSteg(s, 5); }
+      return { s, p, rad, namn, gastTro, bybo: !p.gast && living(s).includes(p) };
+    };
+    const a = besok(true, true), tr = (a.s.tron ?? []).find(t => t.namn === TRON.namn), inflyttade = n(a.s, 'tro_inflyttad');
+    const start = a.s.log.map(l => l.text).find(t => t.includes(TRON.namn.toLowerCase()) && t.includes('finns nu i byn'));
+    const nej = besok(true, false), utan = besok(false, true);
+    // den nya bybon samtalar med de vuxna tills någon börjat tro, och en bybo utan tro gör likadant i den andra byn
+    const prata = (s: SIM.State, p: SIM.Person) => { const v = vuxna(s).filter(q => q !== p).slice(0, 6); let i = 0; for (; i < 6000 && !v.some(q => q.tro !== undefined); i++) SIM.converse(s, p, v); return { i, nya: v.filter(q => q.tro !== undefined) }; };
+    const lyss = vuxna(a.s).find(q => q !== a.p)!, chans = (t: number) => { const nu = a.s.now; a.s.now = t; const c = tr ? SIM.spridChans(a.s, tr, a.p, lyss, { op: 0 } as SIM.Rel, 1) : 0; a.s.now = nu; return c; };
+    const ny = chans(a.s.now), sen = chans(a.s.now + (SIM.TRO.bekrTid + 0.1) * SIM.DAY);
+    const pa = prata(a.s, a.p), pu = prata(utan.s, utan.p);
+    return [
+      [`${a.namn} från ${a.rad.namn} får stanna och är bybo`, a.bybo],
+      ['så länge hen är gäst har hen ingen tro, och ingen tro finns i byn', !a.gastTro],
+      [`som bybo tror hen på ${tr?.namn ?? 'inget'} (styrka ${a.p.troStyrka}), och tro_inflyttad är ${inflyttade}`, !!tr && a.p.tro === tr.id && inflyttade === 1],
+      [`loggen säger att hen kom med tron (${start ?? 'inget'})`, !!start?.startsWith(`${a.namn} kom från ${a.rad.namn} `)],
+      [`hen får ${pa.nya.map(q => q.name).join(', ') || 'ingen'} att börja tro i samtal (efter ${pa.i})`, !!tr && pa.nya.length === 1 && pa.nya[0]!.tro === tr.id],
+      [`tron sprids lättare så länge den är ny i byn (${ny.toFixed(4)} mot ${sen.toFixed(4)})`, ny > sen && sen > 0],
+      [`${nej.namn} visas bort: ingen tro finns i byn (${nej.s.tron?.length ?? 0}), och tro_inflyttad är ${n(nej.s, 'tro_inflyttad')}`, !nej.bybo && !nej.s.tron?.length && nej.p.tro === undefined && n(nej.s, 'tro_inflyttad') === 0],
+      [`${utan.namn} från en by utan tro får stanna och har ingen tro, inte heller efter ${pu.i} samtal`, utan.bybo && utan.p.tro === undefined && !utan.s.tron?.length && n(utan.s, 'tro_inflyttad') === 0 && pu.nya.length === 0],
+    ];
+  },
+};
