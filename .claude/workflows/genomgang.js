@@ -1,7 +1,7 @@
 export const meta = {
   name: 'genomgang',
   description: 'Genomgången av koden mot designdokumentet, del för del: leta, sortera, rätta med bygg, testa och återkolla, varv efter varv tills något behöver Björn',
-  whenToUse: 'När Björn säger "kör genomgången" (CLAUDE.md, Genomgången). Inga args behövs; läget står i granskning/genomgang.json',
+  whenToUse: 'När Björn säger "kör genomgången" (WORKFLOWS.md, Genomgången). Inga args behövs; läget står i granskning/genomgang.json',
   phases: [
     { title: 'Läget', detail: 'läser granskning/genomgang.json och Björns svar på genomgångens kort' },
     { title: 'Rätta', detail: 'workflowet bygg för delens steg; det som behöver Björn blir kort, och resten byggs' },
@@ -19,7 +19,7 @@ const A = args || {}
 const MAXVARV = Number(A.varv) || 1000
 const FIL = 'granskning/genomgang.json'
 const FRAGOR = 'https://claude.ai/artifact/8DZNRDeXHmru6xCS9gkFg8'
-const GEMENSAMT = 'Du arbetar i workflowet genomgang i Samhällssimulatorn (CLAUDE.md, Genomgången). Du är INNE i workflowet: starta inga workflows och lämna inte uppgiften vidare. Svara på svenska.'
+const GEMENSAMT = 'Du arbetar i workflowet genomgang i Samhällssimulatorn (WORKFLOWS.md, Genomgången). Du är INNE i workflowet: starta inga workflows och lämna inte uppgiften vidare. Svara på svenska.'
 
 const DEL = {
   type: 'object',
@@ -202,7 +202,8 @@ Genomgången av ${delText(d)} har ${fynd.length} fynd som höll mot en prövare:
 ${fynd.map(f => `${f.id} (${f.slag}, ${f.vikt}): ${f.fynd}\n   Dokumentet: ${f.ordagrant}\n   Kod: ${f.kod}`).join('\n')}
 
 Sortera vart och ett. Dokumentet gäller (CLAUDE.md): det som står där är det Björn vill.
-1. Dokumentet är gammalt: bara när dokumentet självt visar det (ett byggt steg i Färdplanen som ändrade saken, eller två ställen i dokumentet där det ena är skrivet om och det andra inte). Rätta texten där den står, enligt reglerna för designdokumentet i CLAUDE.md.
+Pröva först om rättningen är rimlig, innan den blir ett steg: märker spelaren skillnaden? Är dokumentets lösning bättre än spelets, eller bara annorlunda? Är vinsten värd koden, balanstalen och datortiden? Ett rent fel rättas alltid, och ett särfall som gör koden krångligare likaså. Är spelets lösning minst lika bra och du är säker: skriv om dokumentets text efter spelet (som i 1) och skriv skälet i fyndfilen. Har båda något för sig, eller verkar texten vara något Björn uttryckligen bestämt: ett kort (3).
+1. Dokumentet är gammalt, eller spelets lösning är minst lika bra (rimligheten ovan). Gammalt är det bara när dokumentet självt visar det (ett byggt steg i Färdplanen som ändrade saken, eller två ställen i dokumentet där det ena är skrivet om och det andra inte). Rätta texten där den står, enligt reglerna för designdokumentet i CLAUDE.md.
 2. Koden är fel: ett steg sist i systemet ${lage.rattsystem} i Färdplanen, nästa lediga nummer, en sak per steg (flera fynd i samma funktion får dela steg), skrivet som CLAUDE.md säger (Färdplanen): vad som ska göras i en eller två meningar, scenariot som prövar verkan, och "Läs:". Ett särfall rättas genom registret eller systemet.
 3. Oklart (dokumentet säger inget, säger emot sig självt, eller rättningen ändrar hur spelet fungerar på ett sätt Björn bör välja): ett kort till Björn på Frågor och val (${FRAGOR}). Läs sidan (Artifact, action read), lägg kortet i systemet med id "bygg" i konstanten SYSTEM (skapa det om det saknas, med nr "Bygget", namnet "Väntar på ditt svar" och en kort sammanfattning; alla frågor till Björn står i det systemet, gör aldrig ett nytt system), och börja kortets text med vilken del av genomgången det kommer från, med samma fält som de andra korten (id, fraga, text, alt med k, namn och text; din rekommendation först, märkt "(rekommenderas)"), på vanlig svenska utan kod. Publicera med samma file_path och url, utan capabilities. Behövs ett steg oavsett svaret: skriv steget som i 2 och lägg till "Väntar på kortet <id> i Frågor och val." sist i stegets text.
 Skriv sedan fynden i ${d.fyndfil || `granskning/genomgang/${d.id}.md`} (${sort === 'stickprov' ? 'lägg till ett avsnitt "Stickprov ' + (d.stickprov + 1) + '" sist' : sort === 'återkoll' ? 'lägg till ett avsnitt "Återkoll" sist; fynden har samma id som förut' : 'en ny fil'}): för varje fynd id, slag och vikt, dokumentets mening, koden, fyndet och vart det tog vägen (dokumentet, steg nr eller kort id). Committa och pusha till grenen du står på. Ändra ingen kod.`, { label: `sortera ${d.id}`, phase: 'Sortera', schema: SORT })
@@ -275,5 +276,5 @@ for (let v = 0; v < MAXVARV && !ut.stopp; v++) {
   ut.varv.push(rad)
 }
 if (!ut.stopp) ut.stopp = `körningen nådde ${MAXVARV} varv; starta den igen`
-// chatten som startade workflowet säger till Björn vad som gjordes och varför det stannade (CLAUDE.md, Genomgången)
+// chatten som startade workflowet säger till Björn vad som gjordes och varför det stannade (WORKFLOWS.md, Genomgången)
 return { ...ut, lage: lage.delar.map(d => `${d.id}: ${d.status}${d.kort && d.kort.length ? ` (kort ${d.kort.join(', ')})` : ''}`) }
