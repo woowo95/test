@@ -297,6 +297,9 @@ function nalTill(s: State, p: Person, k: string) {
 }
 // det slag i en grupp som byn saknar just nu, när bristen gäller ett visst slag (fängelsets stora kruka, steg 16.1.155); sätts i steg.ts
 export const SLAGVILL: Record<string, (s: State) => string | undefined> = {};
+// slagen i gruppen g som p gör nu: det byn saknar när p kan tekniken till det, annars alla. Saknas materialet till det slaget hämtas
+// det (receptTill), och inget annat slag, som inte hjälper, görs i stället (steg 16.3.209)
+const slagNu = (s: State, p: Person, g: string) => { const v = SLAGVILL[g]?.(s), tek = v && SAKER[v]!.skaffa!.tek; return v && (!tek || knows(p, tek)) ? [v] : GORS[g]; };
 // det slag i gruppen g som p gör: det hen redan har påbörjat, annars det bästa hen kan göra (ett plagg: det material hen
 // väljer, materialVal), annars det enklaste
 export const kindFor = (s: State, p: Person, g: string) => {
@@ -348,7 +351,7 @@ export function handelTask(s: State, p: Person, k: string) {
 // görs vid en station (korgen vid slöjdbänken, stationer.ts) görs inte förrän byn har den
 export const wantsTool = (s: State, p: Person, g: string, spar = 0) => {
   const ks = GORS[g];
-  return kanGoras(s, g as Act, p) && (!!halvOf(s, p, ks) || ks.some(k => canMake(s, p, k) && (!av(k).torrgras || amountOf(s, 'torrgras') >= spar)))
+  return kanGoras(s, g as Act, p) && (!!halvOf(s, p, ks) || slagNu(s, p, g).some(k => canMake(s, p, k) && (!av(k).torrgras || amountOf(s, 'torrgras') >= spar)))
     && (harAv(s, g) < takAv(s, g) && villAv(s, g) > 0 || foretagBrist(s, p.id, ks) > 0) && enTill(s, g as Act, p); // också över bufferten, upp till taket (steg 10.2.74), och det ägarens affär säljer (steg 15.1.97)
 };
 // underhållet (steg 6.2.12, nivån Förbättra i val.ts): en grupp där byn har så många den vill, men några av dem är slitna
@@ -372,7 +375,7 @@ export function receptTill(s: State, p: Person, g: string): Recept | undefined {
   const vid = kanGoras(s, g as Act, p) ? undefined : saknasVid(s, g as Act, p);
   if (!kanGoras(s, g as Act, p) && !vid || harAv(s, g) >= villAv(s, g) || !enTill(s, g as Act, p) || halvOf(s, p, ks)) return undefined;
   // det slag p kan göra, helst ett vars material finns (rocken av rådjursskinn när det finns rådjursskinn men inga kaninskinn)
-  const kan = ks.filter(k => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, k)); });
+  const kan = slagNu(s, p, g).filter(k => { const tek = SAKER[k]!.skaffa!.tek; return (!tek || knows(p, tek)) && (!SAKER[k]!.skaffa!.verktyg || !!verktygFor(s, k)); });
   const k = kan.find(k => !saknatAv(s, p, av(k))) ?? kan[0];
   return k ? { av: av(k), spar: m => eldReserv(s, m), ...(vid ? { verktyg: vid } : {}) } : undefined;
 }

@@ -79,6 +79,10 @@ export const TORST = balans('torst', {
   barnNara: 8, // det lilla barnet får dricka byns drycker av en vuxen i familjen som är högst så här många rutor bort
 });
 
+// p kan smälta snö om det finns en ledig kruka (steg 16.3.209): isen ligger, ingen brunn finns och elden är klar för det
+const kanSmalta = (s: State, p: Person) => islagt(s) && !brunnFinns(s) && eldForst(s, p, 'smalta').ok;
+// den törstige p (också den late, som dricker tidigast) skulle smälta snö nu: hen har ingen dryck hemma och kan gå till elden
+export const villSmalta = (s: State, p: Person) => torstig(p, 1) && kanGa(p) && !dryckKrok.finns(s) && kanSmalta(s, p);
 // sätten att dricka (registret): handlingen, platsen den görs på, när den väljs och skälet
 interface DrickaDef { act: Act; why: string; min: () => number; nar: (s: State, p: Person) => boolean }
 export const DRICKA: DrickaDef[] = [
@@ -86,7 +90,7 @@ export const DRICKA: DrickaDef[] = [
   // en dryck hemma (steg 10.2.34): mjölk, saft eller kokt vatten ur byns krukor, en vald handling som tar en stund
   { act: 'dryck', why: 'Är törstig och dricker hemma', min: () => TORST.drickMin, nar: (s, p) => kanGa(p) && hemma(s, p) && !!dryckKrok.finns(s) },
   // isen ligger på sjön: den som kan smälter snö i en lerkruka vid en brinnande eld (steg 10.2.50), annars hugger man upp ett hål i isen
-  { act: 'smalta', why: 'Är törstig och smälter snö i en kruka vid elden', min: () => TORST.snoMin, nar: (s, p) => islagt(s) && !brunnFinns(s) && eldForst(s, p, 'smalta').ok && dryckKrok.snoKruka(s) }, // brunnens vatten fryser inte (steg 12.4.8)
+  { act: 'smalta', why: 'Är törstig och smälter snö i en kruka vid elden', min: () => TORST.snoMin, nar: (s, p) => kanSmalta(s, p) && dryckKrok.snoKruka(s) }, // brunnens vatten fryser inte (steg 12.4.8)
   { act: 'dricka', why: 'Är törstig och går och dricker vid vattnet', min: () => TORST.drickMin, nar: () => true },
   // snön (steg 9.6.18): väljs bara när inget bättre finns nära (drickVal), sämst av sätten att dricka
   { act: 'ata_sno', why: 'Är törstig och äter snö', min: () => TORST.snoAtMin, nar: () => false },
@@ -96,7 +100,7 @@ ELDARBETEN.smalta = { eld: (s, p) => narmasteEld(s, p), tim: () => TORST.snoMin 
 export const DRICKA_ACTS = new Set<Act>(DRICKA.map(d => d.act));
 // drycken hemma (vatskor.ts, satt där): finns någon, och att dricka den
 // snön i en lerkruka (steg 10.2.50, vatskor.ts): finns en ledig kruka, fyll den med snö vid elden (ger krukans id), och drick ur den när snön smält
-export const dryckKrok: { finns: (s: State) => boolean; drick: (s: State, p: Person, k?: string) => void; snoKruka: (s: State) => boolean; snoIn: (s: State, p: Person) => number | undefined; snoDrick: (s: State, id: number) => boolean } = { finns: () => false, drick: () => undefined, snoKruka: () => false, snoIn: () => undefined, snoDrick: () => false };
+export const dryckKrok: { finns: (s: State) => boolean; drick: (s: State, p: Person, k?: string) => void; snoKruka: (s: State) => boolean; krukSaknas: (s: State) => void; /* ingen kruka var ledig (steg 16.3.209) */ snoIn: (s: State, p: Person) => number | undefined; snoDrick: (s: State, id: number) => boolean } = { finns: () => false, drick: () => undefined, snoKruka: () => false, krukSaknas: () => undefined, snoIn: () => undefined, snoDrick: () => false };
 // framme vid elden (paborjat.ts): en ledig lerkruka fylls med snö och ställs vid elden (steg 10.2.50)
 // så många minuter man dricker när man kommit fram (paborjat.ts: tiden räknas från framkomsten), med hålet i isen
 export const drickMin = (s: State, p: Person, act: Act) => (DRICKA.find(d => d.act === act)?.min() ?? 0) + (act === 'dricka' && p.task ? halMin(s, p, p.task.tx, p.task.ty) : 0); // vid brunnen inget hål (steg 12.4.8)
@@ -228,6 +232,7 @@ export function drickVal(s: State, p: Person) {
   if (!kanGa(p) && hemma(s, p)) return undefined; // väntar på den som bär vatten dit (vattenVal)
   if (d.act === 'smalta') return { act: d.act as Act, why: d.why, min: d.min(), spot: undefined as { x: number; y: number } | undefined };
   if (d.act === 'dryck') return { act: d.act, why: d.why, min: d.min(), spot: { x: p.x, y: p.y } };
+  if (!dryckKrok.snoKruka(s) && villSmalta(s, p)) dryckKrok.krukSaknas(s); // hen hade smält snö om en kruka varit ledig (steg 16.3.209)
   const h = halVal(s, p), sp = snoPlats(s, p), sno = !!sp; // den närmaste snön; vid elden har den smält (steg 10.2.51)
   const snon = () => ({ act: 'ata_sno' as Act, why: 'Är törstig och äter snö', min: TORST.snoAtMin, spot: sp! }); // steg 9.6.18
   if (islagt(s) && !h && !brunnFinns(s) && !vakNabar(s, p)) return sno ? snon() : undefined; // isen är för tjock för det man har: snön, om den ligger

@@ -8,12 +8,13 @@ import { BYN } from './egendom';
 import { krukaAv, vatskaVidEld } from './kruka';
 import { DAY, HOUR, MIN, Person, State } from './typer';
 import { balans } from './balans';
-import { ALDER, KROPP, ageOf, count, forstaGang, log } from './folk';
+import { ALDER, KROPP, ageOf, count, forstaGang, living, log } from './folk';
 import { isSick, SJUK } from './sjukdom';
 import { HALSA, hemma, teKrok, vardVatska, vattenKrok } from './halsa';
 import { teVarme, varm } from './varme';
 import { KATEGORIER } from './ratter';
-import { karRymmerAv } from './saker';
+import { gruppOf, karRymmerAv } from './saker';
+import { krukGrund, vatskeKrukKrok } from './forradsmal';
 
 // örtteet (steg 9.5.8, Hälsosystemet i detalj: Teet och salvan): den som fryser eller är sjuk och är i byn dricker en del ur en
 // kruka med te. Det värmer, och den sjuke står emot bättre en stund (SJUK.lakeort i sjukdom.ts), mer ju bättre teet är, men
@@ -206,7 +207,7 @@ torstDryck.drick = (s, p, k) => drickHemma(s, p, k);
 // snön smälts i en lerkruka vid elden (steg 10.2.50): framme fylls en ledig kruka med snö och ställs vid elden. När snön stått
 // där så länge det tar att smälta den (TORST.snoMin, medan en eld brinner) är den vatten. Den som väntat vid krukan dricker,
 // och resten av vattnet blir kvar i krukan
-torstDryck.snoKruka = s => !!ledigFor(s, 'sno');
+torstDryck.snoKruka = s => !!ledigFor(s, 'sno'); torstDryck.krukSaknas = s => krukSaknas(s);
 torstDryck.snoIn = (s, p) => { const t = ledigFor(s, 'sno'); if (!t) return undefined; t.inne = { v: 'sno', n: karRymmer(t), t: s.now }; if (forstaGang(s, 'snoKruka')) log(s, `${p.name} fyllde en lerkruka med snö och ställde den vid elden.`, 'world', [p.id]); return t.id; };
 torstDryck.snoDrick = (s, id) => { const t = tingOf(s).find(q => q.id === id); if (!t?.inne || t.inne.v !== 'sno' && t.inne.v !== 'vatten') return false; t.inne = { v: 'vatten', n: t.inne.n, t: s.now }; t.inne.n -= 1; if (t.inne.n <= 0) t.inne = undefined; return true; };
 // snön i krukan t har smält: den har stått vid en eld som brinner så länge det tar (räknas vid den tiden, en gång i timmen)
@@ -215,7 +216,7 @@ function snoSmalt(s: State, t: Ting) {
   t.inne = { v: 'vatten', n: t.inne.n, t: s.now };
   return true;
 }
-import { TORST, dryckKrok as torstDryck, karKrok } from './torst';
+import { TORST, dryckKrok as torstDryck, karKrok, villSmalta } from './torst';
 karKrok.rymmer = karRymmer; // kärlet vattnet hämtas i till recepten fylls upp till det det rymmer (steg 16.3.100)
 import { nagonEld } from './eld';
 import { mattnad, naringOf } from './naring';
@@ -241,6 +242,52 @@ export function fyllLampa(s: State, p: Person, tk: { ref?: number }) {
 }
 import { LJUSSORTER, ljusSort } from './ljus';
 import { mognarI } from './tunna';
+// ---------- lerkrukorna byn vill ha (steg 16.3.209, Arbetsstationer och möbler: En kruka till allt) ----------
+// En vätska hör till den behållare som står först i dess rad (i): salvan till näveraskan, vinet till lerkrukan. slagFor ger det
+// minsta slaget av den behållaren som rymmer n av vätskan, annars det största
+export function slagFor(v: VatskaId, n = 1) {
+  const i = VATSKOR[v].i as string[], hem = i.filter(k => gruppOf(k) === gruppOf(i[0])).sort((a, b) => karRymmerAv(a) - karRymmerAv(b));
+  return hem.find(k => karRymmerAv(k) >= n) ?? hem[hem.length - 1];
+}
+// vätskorna byn gör, en rad per vätska i VATSKOR som den fyller i en behållare åt gången: per = så mycket en omgång ger, vill = så
+// mycket byn vill ha i förrådet (0 när ingen kan göra den). Raderna sätts där vätskan görs (TILLVERKA i projekt.ts, bryggden i brygg.ts)
+export const VATSKEMAL: Partial<Record<VatskaId, { per: number; vill: (s: State) => number }>> = {};
+// lerkrukorna till vätskorna byn vill ha i förrådet: en per omgång, eller fler när omgången inte ryms i en. Det som redan ligger i
+// andra behållare (vinet i tunnan) behöver ingen kruka
+vatskeKrukKrok.krukor = s => {
+  let n = 0;
+  for (const v of Object.keys(VATSKEMAL) as VatskaId[]) {
+    const m = VATSKEMAL[v]!, k = slagFor(v, m.per), mal = krukaAv(k) ? m.vill(s) : 0;
+    if (mal <= 0) continue;
+    const annat = tingOf(s).reduce((a, t) => a + (t.inne?.v === v && !krukaAv(t.k) ? t.inne.n : 0), 0);
+    n += Math.max(0, Math.ceil((mal - annat) / Math.min(m.per, karRymmerAv(k)) - 1e-9));
+  }
+  return n;
+};
+// arbetena som väntar just nu bara för att ingen behållare är ledig, en rad per sorts arbete: slaget som fattas och hur många arbeten
+// (recepten i projekt.ts, mjölkningen i boskap.ts och snön här)
+export const KARARBETEN: Record<string, (s: State) => { k: string; n: number }[]> = {
+  sno: s => { const n = ledigFor(s, 'sno') ? 0 : living(s).filter(p => !p.gast && villSmalta(s, p)).length; return n ? [{ k: slagFor('sno'), n }] : []; },
+};
+// byn minns behovet när ett arbete inte hittar någon ledig kruka, som facklorna (facklaSaknas i ljus.ts): de färdiga krukorna den har,
+// som alla är upptagna eller av fel slag, utöver dem förrådsmålet redan räknar (krukGrund), och en till varje arbete som väntar.
+// Räknas en gång i timmen (TAKTER) och när någon som är törstig inte har någon kruka att smälta snö i (drickVal i torst.ts)
+export function krukSaknas(s: State) {
+  if (s.krukBehov?.some(b => b[0] === s.now)) return; // räknat i samma ögonblick
+  const slag: Record<string, number> = {};
+  let n = 0;
+  for (const r in KARARBETEN) for (const a of KARARBETEN[r](s)) if (krukaAv(a.k)) { slag[a.k] = (slag[a.k] ?? 0) + a.n; n += a.n; }
+  if (n <= 0) return;
+  const behov = Math.max(0, tingOf(s).filter(t => krukaAv(t.k) && t.ler === undefined).length - krukGrund(s)) + n;
+  const mest = Object.keys(slag).sort((a, b) => slag[b] - slag[a] || (a < b ? -1 : 1))[0];
+  (s.krukBehov = (s.krukBehov ?? []).filter(([t, m]) => t > s.now - DAY && m > behov)).push([s.now, behov, mest]);
+  count(s, 'krukaSaknad', n);
+}
+// slaget byn saknar (SLAGVILL i redskap.ts): det flest arbeten väntade på senast, tills en sådan är ledig eller på väg att bli färdig
+export function krukSlag(s: State) {
+  const b = s.krukBehov?.[s.krukBehov.length - 1];
+  return b && b[0] > s.now - DAY && !tingOf(s).some(t => t.k === b[2] && !t.inne && !t.vaxt && !t.kok && ingenHar(t)) ? b[2] : undefined;
+}
 // ---------- osten (steg 12.4.7) ----------
 // mjölken som annars skulle surna: den del av en vätska med hållbarhet som stått mer än OSTEN.surnar av sin tid
 export const OSTEN = balans('osten', { surnar: 0.5 });
