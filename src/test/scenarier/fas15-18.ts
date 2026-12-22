@@ -40,7 +40,7 @@ SCENARIER.gastutan = {
   text: 'Steg 15.1.172: en gäst som inget lockade är inte illa bemött. Hen sänker relationen till hembyn hälften så mycket som en gäst som fått dåliga varor, med samma tal som ryktet (FRYKTE.utan)',
   kor: () => {
     const { s, f } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!;
-    if (!k.personer.some(q => /hövding/i.test(q.roll))) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hövding' }); // hövdingen väger mest, så att skillnaden syns i heltalen
+    if (!k.personer.some(q => q.roll === 'hovding')) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hovding' }); // hövdingen väger mest, så att skillnaden syns i heltalen
     const besok = (dalig: boolean) => {
       k.inst = 0; const g = SIM.nyForetagsgast(s, f, k, 'hovding')!;
       if (dalig) g.gast!.bemott = { v: -1, n: 1 }; else for (const o of SIM.omdome) o(s, g, f); // de sämsta varorna ger omdömet −1

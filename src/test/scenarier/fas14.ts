@@ -455,7 +455,7 @@ SCENARIER.foretagsrykte = {
 };
 
 SCENARIER.foretagsgast = {
-  text: 'Steg 14.1.11: grannbyarnas folk kommer till företagen efter relationen och ryktet (finare med gott rykte, aldrig från en ovän), köper vid disken som kunder, och hur de blev bemötta ändrar relationen',
+  text: 'Steg 14.1.11: grannbyarnas folk kommer till företagen efter relationen och ryktet (finare med gott rykte, aldrig från en ovän), köper vid disken som kunder, och hur de blev bemötta ändrar relationen. Steg 16.3.249: med ett gott rykte kommer också hövdingen från en grannby, med hövdingens rang och silver',
   kor: () => {
     const { s, p, f, r, disk, fin } = foretagBy(), k = SIM.klanerOf(s).find(q => q.rad !== undefined)!, rad = s.varld!.rader!.find(q => q.nr === k.rad)!;
     for (const q of SIM.living(s)) q.task = undefined;
@@ -477,10 +477,24 @@ SCENARIER.foretagsgast = {
     const betalt = medSig - (g.gast!.varor?.silver ?? 0), fick = SIM.ownsAmount(s, p, 'silver') - agSilver0, ater = g.gast!.gor, bem = g.gast!.bemott?.v ?? 0;
     const inst0 = k.inst; SIM.gastHemIgen(s, g); const instG = k.inst, kvarS = rad.tal.silver, borta = !s.people.includes(g), ryktG = SIM.ryktetI(f, k.rad!);
     // den som får vänta förgäves går missnöjd; hövdingens dåliga bemötande väger mest
-    const missnojd = (rang: 'vanlig' | 'hovding') => { if (!k.personer.some(q => /hövding/i.test(q.roll))) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hövding' }); k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, rang)!; h.gast!.bemott = { v: -1, n: 1 }; SIM.gastHemIgen(s, h); return k.inst; };
+    const missnojd = (rang: 'vanlig' | 'hovding') => { if (!k.personer.some(q => q.roll === 'hovding')) k.personer.push({ namn: 'Alvhild', sex: 'k', roll: 'hovding' }); k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, rang)!; h.gast!.bemott = { v: -1, n: 1 }; SIM.gastHemIgen(s, h); return k.inst; };
     const v1 = missnojd('vanlig'), v2 = missnojd('hovding');
     k.inst = 0; const h = SIM.nyForetagsgast(s, f, k, 'vanlig')!; h.x = o.x; h.y = o.y; for (let i = 0; i < 5 && h.gast!.gor !== 'ko'; i++) SIM.foretagsgastSteg(s, 1);
     s.now += SIM.KASSA.tal * 60000 + 1000; SIM.foretagsgastSteg(s, 1); const gick = h.gast!.fas === 'gar', miss = h.gast!.bemott?.v ?? 0;
+    // hövdingen (steg 16.3.249): med ett gott rykte kommer hen själv, i timmens takt, utan att scenariot ber om rangen
+    for (const x of s.people.filter(q => q.gast?.sort === 'kund')) SIM.gastHemIgen(s, x);
+    k.inst = 60; f.byar = { [k.rad!]: { v: 1 } }; rad.tal.silver = 200;
+    const hv = k.personer.find(q => q.roll === 'hovding')!, per = rad.tal.silver / rad.tal.folk;
+    let hog: ReturnType<typeof SIM.nyForetagsgast>, hogUr = 0, timmar = 0;
+    for (; timmar < 1000 && !hog; timmar++) {
+      s.now += SIM.HOUR; const fore = rad.tal.silver; SIM.foretagsgasterKommer(s, 3600);
+      const nya = s.people.filter(q => q.gast?.sort === 'kund'); hog = nya.find(q => q.gast!.klan === k.id && q.gast!.rang === 'hovding');
+      if (hog) hogUr = fore - rad.tal.silver;
+      for (const x of nya) if (x !== hog) SIM.gastHemIgen(s, x); // en som redan är här kommer inte en gång till
+    }
+    const hogSilver = hog?.gast!.varor?.silver ?? 0, vantat = Math.min(200, Math.max(SIM.RANG.hovding.minst, Math.floor(per * SIM.RANG.hovding.silver)));
+    const medan = SIM.nyForetagsgast(s, f, k, 'hovding'), medanRang = medan?.gast!.rang, medanNamn = medan?.name; if (medan) SIM.gastHemIgen(s, medan);
+    if (hog) SIM.gastHemIgen(s, hog); const hemma = k.personer.filter(q => q.namn === hv.namn && q.roll === 'hovding').length;
     // utan företag kommer ingen
     const n0 = s.people.length; s.foretag = []; for (let i = 0; i < 100; i++) SIM.foretagsgasterKommer(s, 3600); const inga = s.people.length === n0;
     return [
@@ -493,6 +507,9 @@ SCENARIER.foretagsgast = {
       [`hemma igen: silvret som blev över i raden (${kvarS}), relationen upp (${inst0} → ${instG}) efter bemötandet (${bem.toFixed(2)}), och byn hör (${ryktG.toFixed(2)})`, borta && kvarS === s0 - betalt && instG > inst0 && bem > 0 && ryktG > 0],
       [`hövdingens dåliga bemötande sänker mer (${v2}) än den vanliga gästens (${v1})`, v1 < 0 && v2 < v1],
       [`den som fått vänta för länge går missnöjd (${miss})`, gick && miss < 0],
+      [`med gott rykte kommer hövdingen ${hv.namn} från ${k.namn} som gäst efter ${timmar} timmar (${hog?.name}), med hövdingens rang`, !!hog && hog.name === hv.namn && hog.sex === hv.sex],
+      [`hövdingen har hövdingens silver (${hogSilver}, väntat ${vantat}), mer än den rika gästens minsta (${SIM.RANG.rik.minst}), och det kommer ur hembyn (${hogUr})`, hogSilver === vantat && hogSilver > SIM.RANG.rik.minst && hogUr >= hogSilver],
+      [`medan hövdingen är här kommer en rik gäst i stället (${medanNamn}, ${medanRang}), och hemma igen är hen fortfarande byns hövding (${hemma})`, medanRang === 'rik' && medanNamn !== hv.namn && hemma === 1],
       ['utan företag kommer ingen', inga],
     ];
   },

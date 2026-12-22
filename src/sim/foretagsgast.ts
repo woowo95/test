@@ -52,13 +52,13 @@ export const FGAST = balans('foretagsgast', {
   varor: 0.5, // så stor del av det gästen orkar bära packas med varor ur hembyns överskott att betala med (steg 15.1.11)
 });
 // vem gästen är. silver = så stor del av silvret per person hemma hen tar med (och lägst), kg = det hen kan bära, forv = finheten hen väntar sig
-// utöver den vanliga, vikt = hur mycket hembyn lyssnar på hur hen blev bemött
-export interface Rang { namn: string; titel: string; silver: number; minst: number; kg: number; forv: number; vikt: number; fin?: true; roll?: RegExp }
+// utöver den vanliga, vikt = hur mycket hembyn lyssnar på hur hen blev bemött, roll = rollen i hembyn (KLAN_ROLLER) som ger rangen
+export interface Rang { namn: string; titel: string; silver: number; minst: number; kg: number; forv: number; vikt: number; fin?: true; roll?: string }
 export const RANG = {
   vanlig: { namn: 'Gäst', titel: 'Gästen', silver: 0.5, minst: 3, kg: 8, forv: 0, vikt: 1 },
   rik: { namn: 'Rik gäst', titel: 'Den rika gästen', silver: 2, minst: 12, kg: 14, forv: FORVANTAN.rik * 2, vikt: 1.5, fin: true },
   prast: { namn: 'Präst', titel: 'Prästen', silver: 1.5, minst: 10, kg: 12, forv: FORVANTAN.prast + FORVANTAN.rik, vikt: 2.5, fin: true },
-  hovding: { namn: 'Hövding', titel: 'Hövdingen', silver: 3, minst: 20, kg: 18, forv: FORVANTAN.ledare + FORVANTAN.rik * 2, vikt: 4, fin: true, roll: /hövding/i },
+  hovding: { namn: 'Hövding', titel: 'Hövdingen', silver: 3, minst: 20, kg: 18, forv: FORVANTAN.ledare + FORVANTAN.rik * 2, vikt: 4, fin: true, roll: 'hovding' },
 } as const satisfies Record<string, Rang>;
 export type RangId = keyof typeof RANG;
 const RANGER = Object.keys(RANG) as RangId[], FINA = RANGER.filter(x => (RANG[x] as Rang).fin);
@@ -102,7 +102,7 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
   let id = rang ?? (u(0) < finChans(f, k) ? FINA[Math.floor(u(1) * FINA.length)] : 'vanlig');
   if (id === 'prast' && !r?.tro) id = 'rik'; // en by utan tro har ingen präst
   // en rang som är en viss roll i byn (hövdingen) har bara den som är hemma och har rollen; annars kommer en rik gäst
-  const hemma = kandaHemma(s, k), medRoll = (r?: RegExp) => hemma.filter(q => r ? r.test(q.roll) : q.roll === 'kund' && q.kropp);
+  const hemma = kandaHemma(s, k), medRoll = (r?: string) => hemma.filter(q => r ? q.roll === r : q.roll === 'kund' && q.kropp);
   if ((RANG[id] as Rang).roll && !medRoll((RANG[id] as Rang).roll).length) id = 'rik';
   const roll = (RANG[id] as Rang).roll, har = medRoll(roll);
   const kp = har.length && (roll || u(2) < FGAST.igen) ? har[Math.floor(u(3) * har.length)] : kandIgen(s, k, q => q.roll === 'kund', u(7)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
