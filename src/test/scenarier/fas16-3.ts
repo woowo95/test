@@ -6823,7 +6823,7 @@ SCENARIER.krukbehov = {
     const tom = (s: SIM.State, k: string) => Object.assign(SIM.addTool(s, k, vuxna(s)[0]!), { hos: undefined }) as SIM.Ting;
     // en by med två kor som har mjölk, där ingen kan göra någon vätska: med eller utan lediga krukor
     const kor2 = (lediga: number) => {
-      const s = SIM.createState(4, START); klockan(s, 10); setFood(s, 5000); SIM.setAmount(s, 'ved', 300); tandEld(s, 20);
+      const s = SIM.createState(4, START); klockan(s, 10); setFood(s, 30); SIM.setAmount(s, 'ved', 300); tandEld(s, 20); medHus(s);
       for (const q of living(s)) q.tek = {};
       SIM.setAmount(s, 'levko', 2); SIM.stepBoskap(s);
       const kor = SIM.tamdjurOf(s).filter(d => d.art === 'ko'), p = vuxna(s)[0]!;
@@ -6834,13 +6834,14 @@ SCENARIER.krukbehov = {
     };
     const utan = kor2(0), med = kor2(6);
     let mest = 0, fler = false;
-    kor(utan.s, 2, utan.mata); kor(med.s, 2, () => { med.mata(); mest = Math.max(mest, krukaVill(med.s)); if (krukaVill(med.s) > pynt(med.s)) fler = true; });
+    kor(utan.s, 4, utan.mata); kor(med.s, 4, () => { med.mata(); mest = Math.max(mest, krukaVill(med.s)); if (krukaVill(med.s) > pynt(med.s)) fler = true; });
     const mjolkat = (s: SIM.State) => s.stat?.mjolkat ?? 0, inget = mjolkat(utan.s), vill = krukaVill(utan.s), brist = SIM.PROJEKT.lerkruka!.brist(utan.s), minne = SIM.cloneState(utan.s);
-    // en av dem lär sig göra krukor och byn har lera: krukorna görs, bränns och korna mjölkas
+    // de vuxna kan göra krukor och byn har lera: krukorna görs. Torkningen och bränningen prövas i scenariot för krukan i elden (steg
+    // 16.3.294), så här är de färdiga när de är formade, och korna mjölkas i dem
     const v = SIM.cloneState(utan.s), vk = SIM.tamdjurOf(v).filter(d => d.art === 'ko'); let tim = 0;
     for (const q of vuxna(v)) (q.tek ??= {}).kruka = 1;
     SIM.setAmount(v, 'lera', 40);
-    while (!mjolkat(v) && tim < 96) { kor(v, 1, () => { for (const d of vk) { d.hona = true; d.hunger = 0; d.torstTim = undefined; } v.fire.lit = true; v.fire.fuel = Math.max(v.fire.fuel, 10); setFood(v, 5000); }); tim++; }
+    while (!mjolkat(v) && tim < 30) { kor(v, 1, () => { for (const d of vk) { d.hona = true; d.hunger = 0; d.torstTim = undefined; } for (const t of krukor(v)) t.ler = undefined; }); tim++; }
     // behovet glöms när ingen saknat en kruka på ett dygn
     for (const d of SIM.tamdjurOf(minne)) d.mjolk = 0;
     const dagen = krukaVill(minne); minne.now += 24 * HOUR + 1; const glomt = krukaVill(minne);
@@ -6871,7 +6872,7 @@ SCENARIER.krukbehov = {
     return [
       [`utan ledig kruka mjölkas inte korna (${inget}), byn minns det (${JSON.stringify(utan.s.krukBehov?.map(b => b.slice(1)))}) och vill ha fler krukor (${utan.fore} till ${vill}, brist ${brist.toFixed(2)})`, inget === 0 && vill >= utan.fore + 2 && brist > 0],
       [`krukmakaren gör krukor, och efter ${tim} timmar har korna mjölkats (${mjolkat(v)}; ${krukor(v).length} krukor)`, mjolkat(v) >= 1],
-      [`där krukorna räcker mjölkas korna (${mjolkat(med.s)}) och byn vill inte ha fler än pyntet säger (högst ${mest}, pyntet ${pynt(med.s)})`, mjolkat(med.s) >= 1 && !fler && !med.s.krukBehov],
+      [`där krukorna räcker mjölkas korna (${mjolkat(med.s)}) och byn vill inte ha fler än pyntet säger (högst ${mest}, pyntet ${pynt(med.s)})`, mjolkat(med.s) >= 1 && pynt(med.s) > 0 && !fler && !med.s.krukBehov],
       [`behovet glöms efter ett dygn (${dagen} till ${glomt})`, dagen > glomt && glomt === krukGrund(minne)],
       [`saften som inte får någon kruka: projektet saknar en mellanstor (${JSON.stringify(saknas)}) och byn vill ha fler än den har (${saftFore} till ${saft}, har ${har})`, (saknas?.n ?? 0) === 1 && saft > saftFore && saft > har],
       [`den som gör en kruka gör det slag som fattas (${slag}) och hämtar leran till det (${hamtar}), inte en liten i stället (${litenGors})`, slag === 'lerkruka_mellan' && hamtar === 2 && !litenGors],
@@ -6881,3 +6882,4 @@ SCENARIER.krukbehov = {
     ] as [string, boolean][];
   },
 };
+
