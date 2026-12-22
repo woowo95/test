@@ -201,22 +201,27 @@ for (const nr of STEG) {
   let bygge = await agent(byggPrompt(nr), { label: `bygg ${nr}`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
   if (!bygge) { ut.push({ steg: nr, klart: false, stopp: 'byggaren avbröts' }); stopp = `byggaren av ${nr} avbröts`; break }
   if (bygge.beroende) { log(`${nr}: väntar på steg ${bygge.beroende}`); ut.push({ steg: nr, klart: false, beroende: bygge.beroende }); continue }
-  const rek = bygge.fraga && bygge.fragaBygd ? `${bygge.fraga} Byggt som: ${(bygge.kort.alt[0] || {}).namn || ''}` : ''
+  // frågorna byggaren byggt efter rekommendationen, från alla varv: granskaren får veta dem och var och en blir ett kort
+  const rekFragor = []
+  const taFraga = b => { if (b.fraga && b.fragaBygd && b.kort && !rekFragor.some(x => x.fraga === b.fraga || x.kort.fraga === b.kort.fraga)) rekFragor.push({ fraga: b.fraga, kort: b.kort }) }
+  const rek = () => rekFragor.map(x => `${x.fraga} Byggt som: ${(x.kort.alt[0] || {}).namn || ''}`).join(' ')
+  taFraga(bygge)
   if (bygge.fraga && !bygge.fragaBygd) { const k = await vanta(nr, { orsak: 'byggaren behöver Björns svar', kort: bygge.kort, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, fraga: bygge.fraga, ...k }); continue }
   if (!bygge.klar) { const k = await vanta(nr, { orsak: 'bygget blev inte klart', fran: bygge.fran, till: bygge.till, scenario: bygge.scenario, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, kvar: bygge.kvar, ...k }); continue }
   const fran = bygge.fran
   let dom = null, punkter = [], varv = 0, hinder = ''
   while (varv < VARV) {
     varv++
-    dom = await agent(granskaPrompt(nr, fran, punkter, rek), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
+    dom = await agent(granskaPrompt(nr, fran, punkter, rek()), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
     if (!dom) { hinder = 'granskaren avbröts'; break }
     if (godkant(dom)) break
     punkter = allaPunkter(dom)
     log(`${nr}: granskaren sa nej (varv ${varv} av ${VARV}), ${punkter.length} punkter`)
     if (varv === VARV) { hinder = `granskaren sa nej ${VARV} gånger`; break }
-    const nytt = await agent(byggPrompt(nr, punkter, fran, rek), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
+    const nytt = await agent(byggPrompt(nr, punkter, fran, rek()), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
     if (!nytt) { hinder = 'byggaren avbröts'; break }
     bygge = { ...nytt, fran }
+    taFraga(nytt)
     if (nytt.fraga && !nytt.fragaBygd) { hinder = 'byggaren behöver Björns svar'; break }
     if (!nytt.klar) { hinder = 'rättningen blev inte klar'; break }
   }
@@ -224,9 +229,9 @@ for (const nr of STEG) {
   if (!hinder && godkant(dom)) {
     const b = await agent(bockaPrompt(nr, bygge.till, dom.tillBjorn), { label: `bocka av ${nr}`, phase: 'Bocka av', schema: BOCKAT, effort: 'low' })
     log(`${nr}: granskad med ja efter ${varv} varv${b && b.gjort ? '' : ' (steget blev inte avbockat i dokumentet)'}`)
-    let rk = ''
-    if (rek) { const kl = await agent(kortPrompt(nr, bygge.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT }); rk = kl && kl.kort ? kl.kort : ''; if (rk) kort.push(rk) }
-    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk ? { kortEfterRek: rk } : {}) })
+    const rk = []
+    for (const x of rekFragor) { const kl = await agent(kortPrompt(nr, x.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT }); if (kl && kl.kort) { rk.push(kl.kort); kort.push(kl.kort) } else log(`${nr}: kortet för frågan "${x.fraga}" lades inte`) }
+    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk.length ? { kortEfterRek: rk } : {}) })
     continue
   }
   const k = await vanta(nr, { orsak: hinder, fran, till: bygge.till, scenario: bygge.scenario, punkter, kvar: bygge.kvar, kort: bygge.fraga && !bygge.fragaBygd ? bygge.kort : null })
