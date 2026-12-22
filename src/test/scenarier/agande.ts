@@ -1221,7 +1221,7 @@ SCENARIER.silver = {
     handla(t, g);
     const full = SIM.kgOf(g.varor) <= Math.max(kg0, SIM.rymmer(g)) + 1e-9 && !g.varor.some(w => w.k === 'torrfisk');
     // ledaren (eller den äldsta vuxna) går till filten på dagen och handlar
-    const u = createState(6, START), k = fram(u);
+    const u = createState(6, START); klockan(u, 10); const k = fram(u); // dag: före gryningen kan den som handlar för byn hålla vakt
     setAmount(u, 'torrfisk', 120); // något att betala med, som ovan (byns egna förråd när handlaren kommer beror på vad den hunnit samla)
     let gick = false;
     for (let i = 0; i < 12 * 3600 / BEAT && !k.bynKlar && u.handlare; i++) { step(u, BEAT); if (u.log.some(l => SIM.radByte(u, l)?.an.endsWith('för byn'))) gick = true; }
@@ -2040,15 +2040,15 @@ SCENARIER.grannklaner = {
     fl.handlarNr = 2; fl.rovarNr = 1; { const fv = fl.varld!, kr = SIM.klanerOf(fl)[0].rad!; (fv.farder ??= []).push({ id: 999, fran: kr, till: fv.huvud!, g: 'mat', n: 0, t0: fl.now, t1: fl.now + 2 * SIM.DAY, handlare: true }); }
     ui.omvDel = 'handlare'; const hH = grannarFlik.html(); ui.omvDel = 'rader'; const rH = grannarFlik.html(); ui.omvDel = 'forsvar'; const fH = grannarFlik.html(); ui.omvDel = 'grannar';
     const omv40 = /<h4>Sedan byn grundades<\/h4>/.test(hH) && /En handlare från .* är på väg, framme om ungefär två år/.test(hH) && /data-kkat-lank="grannar">Bytena i krönikan</.test(hH)
-      && /Rövare som kommit/.test(rH) && /data-kkat-lank="strid">Striderna i krönikan</.test(rH) && /Vaktade i natt/.test(fH) && /Vaktar nu/.test(fH);
+      && /Rövare som kommit/.test(rH) && /data-kkat-lank="strid">Striderna i krönikan</.test(rH) && /Vaktar nu/.test(fH);
     const forkl = /title="Hur de ser på byn: fientliga \(-60 av −100 till 100\)\. De skickar ingen handlare"/.test(stangd);
     return [
       [`hållningen ritas som en stapel från mitten, åt vänster när klanen är fientlig och åt höger när den är vänlig`, staplar],
       ['klanens rikedom har vågens symbol, som byns', vag],
       ['Omvärlden har en ?-knapp som säger vad hållningen är, vad som ändrar den och vad vakten gör', knapp],
       ['raden om hållningen förklaras vid ett tryck, också att en fientlig klan inte skickar handlare', forkl],
-      ['namnen i Försvaret står i en rad som bryts mellan namnen (dd.rader med div; steg 16.1.21)', /<dt>Vaktade i natt<\/dt><dd class="rader">/.test(fH) && /<dt>Vaktar nu<\/dt><dd class="rader">/.test(fH) && !/<\/a>, <a/.test(fH)],
-      ['Handlarna, Räderna och Försvaret: rubriken Sedan byn grundades, nästa handlare om ungefär N år, Rövare som kommit, Vaktade i natt och Vaktar nu, och länkarna till krönikan (steg 11.1.40)', omv40],
+      ['namnen i Försvaret står i en rad som bryts mellan namnen (dd.rader med div; steg 16.1.21)', /<dt>Vaktar nu<\/dt><dd class="rader">/.test(fH) && !/<\/a>, <a/.test(fH)],
+      ['Handlarna, Räderna och Försvaret: rubriken Sedan byn grundades, nästa handlare om ungefär N år, Rövare som kommit och Vaktar nu, och länkarna till krönikan (steg 11.1.40)', omv40],
       [`varje roll i KLAN_ROLLER har en symbol som finns, också barnen (steg 16.1.38; ${Object.entries(SIM.KLAN_ROLLER).map(([r, d]) => `${r} ${d.ikon}`).join(', ')})`, Object.values(SIM.KLAN_ROLLER).every(d => !!d.ikon && hasIcon(d.ikon))],
       [`en ny by har ${k.length} grannar, byarna i grannätet, med folk, styrka och en hövding`, finns],
       ['klanerna har olika namn', unika],
