@@ -108,13 +108,16 @@
     bild_isborr: { spel: { isborr: true } },
     bild_jarnhacka: { spel: { jarnhacka: true } },
     bild_jarnkniv: { spel: { jarnkniv: true } },
+    bild_jarngryta: { spel: { jarngryta: true } }, // Björns egen ritning, liksom järnspjutet och svärdet
     bild_jarnnal: { spel: { jarnnal: true } },
     bild_jarnskrot: { spel: { jarnskrot: true } },
+    bild_jarnspjut: { spel: { jarnspjut: true } },
     bild_las: { spel: { las: true } },
     bild_lie: { spel: { lie: true } },
     bild_malm: { spel: { malm: true } },
     bild_penna: { spel: { penna: true } },
     bild_spanne_jarn: { spel: { spanne_jarn: true } },
+    bild_svard: { spel: { svard: true } },
     bild_torv: { spel: { torv: true } },
     f8_bage: { spel: { bage: 'f8_bage' } },
     f7_snoskor: { val: 2, spel: { snoskor_vargskinn: true } }, // Björns ja gällde kortet med bara version 2 (steg 16.1.42)
@@ -178,6 +181,8 @@
     f10_gris: { spel: { tam_gris_1: 'gris_sida_brun_borst', tam_gris_2: 'gris_sida_ljus_gles', tam_gris_3: 'gris_sida_flackig' } },
     f10_ko: { spel: { tam_ko_1: 'f10_ko_v3a_brun', tam_ko_2: 'f10_ko_v3b_rodbrun', tam_ko_3: 'f10_ko_v3c_ljus_med_flack', tam_ko_4: 'f10_ko_v3d_morkbrun_balte' } },
     f10_vildsvin: { spel: { vildsvin_1: 'vildsvin_sida_1', vildsvin_2: 'vildsvin_sida_2', vildsvin_3: 'vildsvin_sida_3' } },
+    f9_far: { spel: { tam_far_1: 1, tam_far_2: 2, tam_far_3: 3 } }, // Björn: ”Använd alla som variationer”, också för geten
+    f9_get: { spel: { tam_get_1: 1, tam_get_2: 2, tam_get_3: 3 } },
     f9_hons: { spel: { hons: 'f9_hons' } },
     // ---------- symbolerna och gränssnittet ----------
     f10_tamhet: { spel: { tamhet: 'symbol_tamhet' } },

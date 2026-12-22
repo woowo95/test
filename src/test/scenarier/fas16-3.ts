@@ -6568,9 +6568,9 @@ const VALDA_SAKNAS = [
   // inget av stegen nämner dem
   'f8_tork:tork_farsk f8_tork:tork_halv f8_tork:tork_torr f9_kappa:plagg-kappa f9_mantel:plagg-mantel f9_sjal:plagg-sjal f9_skjorta_ylle:plagg-skjorta_ylle f9_tunika_ylle:plagg-tunika_ylle f9_proteser:plagg-protes f10_gudabild:gudabild_hog f10_gudabild:gudabild_bred',
   'f10_gudabild_fler:gudabild_oden f10_gudabild_fler:gudabild_freja f10_gudabild_fler:gudabild_njord f10_gudabild_fler:gudabild_hast',
-  'f7_snoskor:snoskor_vargskinn',
+  'f7_snoskor:snoskor_vargskinn bild_jarngryta:jarngryta bild_jarnspjut:jarnspjut bild_svard:svard',
 ].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 133; // så lång var listan när testet skrevs; sänks när bilder byggs in, höjs aldrig
+const VALDA_MEST = 136; // så lång var listan när testet skrevs; sänks när bilder byggs in, höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {

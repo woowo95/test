@@ -41,8 +41,8 @@ function valda() {
       rader: Object.entries(BESLUT).map(([id, b]) => { const { val, spel, ej, del, bars, utan, vantar } = b;
         const nr = [...new Set([val, ...Object.values(spel ?? {}).map(x => Array.isArray(x) ? x[0] : x).filter(x => typeof x === 'number')])];
         return { id, val, spel, ej, del, bars, utan, vantar, versioner: Object.fromEntries(nr.map(n => [n, version(id, n)])), buret: bars ? buret(id, val) : [] }; }),
-      // korten Björn valt (ja eller ett nummer) vars ritning finns kvar i bildstilen
-      svar: Object.entries(FORRA).filter(([id, f]) => (f.svar === 'ja' || +f.svar > 0) && ritning(id)).map(([id]) => id),
+      // korten Björn svarat på med något annat än nej (ja, ett nummer eller bara en kommentar, ”använd min version”) vars ritning finns kvar
+      svar: Object.entries(FORRA).filter(([id, f]) => f.svar !== 'nej' && (f.svar || f.kommentar?.trim()) && ritning(id)).map(([id]) => id),
       delar: Object.fromEntries(Object.entries(DELAR).map(([id, d]) => [id, Object.entries(d.bilder ?? {}).map(([n, x]) => rader(n, x.rader))])),
       okanda: [...okanda],
     };
