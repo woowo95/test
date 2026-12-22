@@ -6966,3 +6966,89 @@ SCENARIER.buskbygge = {
     ];
   },
 };
+
+SCENARIER.bjornlarm = {
+  text: 'Steg 16.3.191: rollerna när björnen är riktigt nära. Med björnen 20 rutor utanför byn hörs ropet, men ingen gömmer sig eller tar vapen, och en björnjakt kan börja. Kommer den inom BJORNMOTE.hotNara rutor från husen, eller från ett tamdjur på bete, gömmer sig ett barn och en svag vuxen för björnen, och en modig vuxen väntar med vapen. När björnen har gått går alla tillbaka till vardagen; de som minns ropet tar sin roll igen om den kommer tillbaka, men inte den som glömt det',
+  lang: true,
+  kor: () => {
+    const { BJORNMOTE, LARM } = SIM;
+    // björnen står på platsen q resten av dygnet (dess väg i dag är sparad i byn)
+    const stall = (s: SIM.State, q: { x: number; y: number }) => { s.bjornVag = { t0: SIM.dygnStart(s.now), v: [{ x: q.x, y: q.y, fram: 0, gar: s.now + 100 * HOUR, bar: false }] }; };
+    const s = SIM.createState(6, START); s.kal = SIM.nyKalender(s.now, SIM.SOMMAR); klockan(s, 9); tandEld(s, 20); setFood(s, 3000);
+    const folk: SIM.Person[] = [];
+    for (const [k, a] of [['m', 30], ['k', 28], ['m', 35], ['k', 24], ['m', 40], ['k', 33], ['m', 31]] as const) folk.push(nyInvanare(s, k, a));
+    const barn = nyInvanare(s, 'k', 7), [modig, svag] = folk;
+    modig.pot.mod = 20; svag.pot.mod = 4;
+    for (const p of folk) if (p !== svag) { SIM.addTool(s, 'flintspjut', p).hos = p.id; p.pot.styrka = 16; }
+    const vt = SIM.vattenNu(s), m = SIM.bynsMitt(s);
+    // en plats på land så här långt utanför byns område
+    const plats = (ut: number) => {
+      for (let v = 0; v < 48; v++) for (let r = 4; r < 80; r++) {
+        const q = { x: Math.floor(m.x + Math.cos(v * Math.PI / 24) * r) + 0.5, y: Math.floor(m.y + Math.sin(v * Math.PI / 24) * r) + 0.5 };
+        if (q.x < 3 || q.y < 3 || q.x > SIM.W - 3 || q.y > SIM.H - 3 || vt[SIM.tileOf(q.x, q.y)] === SIM.T.Vatten) continue;
+        if (Math.abs(SIM.utanforByn(s, q.x, q.y) - ut) < 0.7) return q;
+      }
+      return undefined;
+    };
+    const langt = plats(20), nara = plats(BJORNMOTE.hotNara - 2), bete = plats(30);
+    if (!langt || !nara || !bete) return [['platser 20, 6 och 30 rutor utanför byn', false]];
+    const hemma = living(s).map(p => ({ p, x: p.x, y: p.y }));
+    // ropet: alla är en bit från björnen när den modiga möter den, och går sedan hem
+    stall(s, langt);
+    for (const p of living(s)) { p.x = langt.x + 5; p.y = langt.y; p.task = undefined; p.larm = undefined; }
+    modig.x = langt.x + 1; modig.y = langt.y;
+    SIM.bjornSteg(s);
+    const horde = living(s).filter(p => p.larm?.bjorn).length, n = living(s).length, slass = !!s.kartStrider?.length;
+    for (const h of hemma) { h.p.x = h.x; h.p.y = h.y; h.p.task = undefined; }
+    s.bjornMott!.ids = living(s).map(p => p.id); // ingen möter den igen i år: bara avståndet prövas
+    const jakten = SIM.cloneState(s); // björnjakten prövas i en egen kopia
+    s.bjornJakt = undefined;
+
+    const roll = (p: SIM.Person) => p.task?.hot === 'bjorn' ? p.task.act : undefined;
+    const iRoll = (b: SIM.State) => living(b).filter(p => roll(p)).length;
+    const id = (b: SIM.State, p: SIM.Person) => living(b).find(q => q.id === p.id)!;
+    // björnen på platsen q i så här många minuter: hur många som mest hade en roll, och rollerna på slutet
+    const prov = (b: SIM.State, q: { x: number; y: number } | undefined, min: number, varje?: () => void) => {
+      if (q) stall(b, q);
+      let flest = 0, namn = '', barnRoll = '', svagRoll = '', modigRoll = '', vapen = false;
+      const slag = Math.round(min * 60 / SIM.KLOCKA.slag);
+      for (let i = 0; i < slag; i++) {
+        varje?.(); id(b, svag).health = 0.3; // för svag för att slåss (vuxenKan)
+        SIM.step(b, SIM.KLOCKA.slag); flest = Math.max(flest, iRoll(b));
+        if (i !== slag - 1) continue;
+        barnRoll = roll(id(b, barn)) ?? '-'; svagRoll = roll(id(b, svag)) ?? '-'; modigRoll = roll(id(b, modig)) ?? '-';
+        namn = id(b, barn).task ? SIM.taskName(id(b, barn).task!) : ''; vapen = SIM.tingOf(b).some(t => t.hos === modig.id && t.k === 'flintspjut');
+      }
+      return { flest, kvar: iRoll(b), namn, barnRoll, svagRoll, modigRoll, vapen };
+    };
+    const rollerna = (r: ReturnType<typeof prov>) => r.barnRoll === 'gomma' && r.svagRoll === 'gomma' && r.modigRoll === 'forsvar';
+    const vid20 = prov(s, langt, 20);
+    // vid husen
+    const hus = SIM.cloneState(s), husNara = prov(hus, nara, 2), husBort = prov(hus, langt, 10), husLugn = prov(hus, langt, 30), husIgen = prov(hus, nara, 2);
+    // den som glömt ropet: björnen har hållit sig borta i LARM.tim timmar
+    prov(hus, langt, 10); const glomt = prov(hus, langt, LARM.tim * 60), minns = living(hus).filter(p => p.larm?.bjorn && !p.larm.bjorn.slut).length, sen = prov(hus, nara, 2);
+    // vid ett får på bete långt utanför byn
+    const djur = SIM.cloneState(s), far = SIM.nyttTamdjur(djur, 'far', bete.x, bete.y), star = () => { far.x = bete.x; far.y = bete.y; };
+    const vidDjuret = { x: bete.x + 3, y: bete.y }, utan = SIM.cloneState(s);
+    const djurNara = prov(djur, vidDjuret, 2, star), djurBort = prov(djur, langt, 10, star), utanDjur = prov(utan, vidDjuret, 5);
+    // jakten: ropet räcker
+    let forsok = 0; for (; forsok < 40 && !jakten.bjornJakt?.jagare; forsok++) { jakten.bjornJakt!.timme = undefined; SIM.bjornSteg(jakten); }
+    const jagare = jakten.bjornJakt?.jagare ?? [];
+    // de som kallats till jakten går till björnen också när den är nära, i stället för att vänta på den vid elden
+    stall(jakten, nara); let gar = 0;
+    for (let i = 0; i < 60 && !jakten.kartStrider?.length; i++) { SIM.step(jakten, SIM.KLOCKA.slag); gar = Math.max(gar, living(jakten).filter(p => jagare.includes(p.id) && p.task?.act === 'bjornjakt').length); }
+
+    return [
+      [`björnen 20 rutor utanför byn: ropet hörs (${horde} av ${n}), utan strid`, horde >= 6 && !slass && [modig, svag, barn].every(p => p.larm?.bjorn)],
+      [`ingen gömmer sig eller tar vapen på 20 minuter (${vid20.flest})`, vid20.flest === 0],
+      [`en björnjakt kan börja (${jagare.length} jägare), och de går dit också när björnen är nära (${gar})`, jagare.length >= 2 && gar === jagare.length],
+      [`${BJORNMOTE.hotNara - 2} rutor från byn: barnet ${husNara.barnRoll}, den svaga ${husNara.svagRoll}, den modiga ${husNara.modigRoll} med spjutet (${husNara.vapen})`, rollerna(husNara) && husNara.vapen],
+      [`barnets handling heter "${husNara.namn}"`, husNara.namn === 'Gömmer sig för björnen'],
+      [`när björnen har gått är alla tillbaka i vardagen efter tio minuter (${husBort.kvar}) och stannar där (${husLugn.flest})`, husBort.flest > 0 && husBort.kvar === 0 && husLugn.flest === 0],
+      [`kommer den tillbaka tar de sin roll igen (${husIgen.barnRoll}, ${husIgen.svagRoll}, ${husIgen.modigRoll})`, rollerna(husIgen)],
+      [`efter ${LARM.tim} timmar utan björnen är ropet glömt (${minns} minns det), och då ger den inga roller (${sen.flest})`, glomt.kvar === 0 && minns === 0 && sen.flest === 0],
+      [`tre rutor från ett får på bete 30 rutor utanför byn: barnet ${djurNara.barnRoll}, den svaga ${djurNara.svagRoll}, den modiga ${djurNara.modigRoll}`, rollerna(djurNara)],
+      [`efter det går alla tillbaka (${djurBort.kvar}), och utan fåret ger samma plats inga roller (${utanDjur.flest})`, djurBort.kvar === 0 && utanDjur.flest === 0],
+    ];
+  },
+};
