@@ -6567,3 +6567,60 @@ SCENARIER.omradeeld = {
     ];
   },
 };
+
+SCENARIER.tradplats = {
+  lang: true,
+  text: 'Steg 16.3.275: bara latrinen söker en plats utan träd. I en by med yxa och skog runt om, med några små gläntor, får komposten, utedasset, kolmilan och blästerugnen en plats bland träden, och träden där fälls när de byggs. Latrinen väljer en plats utan träd. Utan yxa undviker alla träden, och raden framför en station där någon arbetar är fri från träd',
+  kor: () => {
+    const { T, FOREST, utanforByn, stationSite, groundOf } = SIM, TILL = 18;
+    const skogs = ['kompost', 'utedass', 'kolmila', 'blasterugn'], sorter = [...skogs, 'latrin'];
+    const runt = (s: SIM.State) => { const ut: number[] = []; for (let i = 0; i < SIM.W * SIM.H; i++) { const d = utanforByn(s, i % SIM.W, Math.floor(i / SIM.W)); if (d > 0 && d <= TILL) ut.push(i); } return ut; };
+    const s = SIM.createState(1, START);
+    const W = SIM.W, tiles = SIM.getMap(s.seed).tiles, g = groundOf(s), land = (i: number) => tiles[i] === T.Gras || tiles[i] === T.Skog || tiles[i] === T.Sand;
+    for (const i of runt(s)) if (land(i)) g.trees[i] = 1; // skogen står tät in till byn, också på stranden
+    // gläntorna: två rutor i bredd (raden framför en station), och två på höjden längre ut än utedasset får stå, där latrinen
+    // och den som gräver den får plats. Ingen av dem ligger där komposten eller utedasset helst står
+    for (const i of runt(s)) {
+      const x = i % W, y = Math.floor(i / W), d = utanforByn(s, x, y);
+      if (y % 5 === 0 && x % 6 < 2 && [SIM.STATION.latrinMal, SIM.STATION.dassAvst].every(m => Math.abs(d - m) > 0.7)) g.trees[i] = 0;
+      if (d > SIM.STATION.latrinMal + 0.7 && x % 6 === 4 && y % 5 < 2) g.trees[i] = 0;
+    }
+    SIM.touch(s);
+    klockan(s, 8); tandEld(s, 8); setFood(s, 400);
+    const vux = vuxna(s);
+    for (const q of vux) q.tek = { ...q.tek, yxa: 1, benspade: 1, latrin: 1, kompost: 1, utedass: 1, kolmila: 1 };
+    const rutor = (k: string, a: { x: number; y: number; rot?: 1 }) => { const { w, h } = SIM.storlek(k, a.rot ?? 0); return { w, h, pa: Array.from({ length: w * h }, (_, j) => (a.y + Math.floor(j / w)) * W + a.x + j % w), fram: Array.from({ length: w }, (_, j) => (a.y + h) * W + a.x + j) }; };
+    const trad = (r: number[]) => r.filter(i => g.trees[i] >= FOREST).length;
+    const plats = (k: string) => { const a = stationSite(s, k), r = a && rutor(k, a); return { a, pa: r ? trad(r.pa) : -1, fram: r ? trad(r.fram) : -1 }; };
+    // utan yxa kan ingen fälla träden: ingen station i utkanten står på ett träd
+    s.ting = (s.ting ?? []).filter(t => t.k !== 'yxa'); SIM.touch(s);
+    const yxor = SIM.nTools(s, 'yxa'), utan = sorter.map(k => ({ k, ...plats(k) }));
+    for (let n = 0; n < 3; n++) SIM.addTool(s, 'yxa', vux[n]); for (let n = 0; n < 2; n++) SIM.addTool(s, 'benspade', vux[n]);
+    s.byggV = (s.byggV ?? 0) + 1; SIM.touch(s);
+    const med = sorter.map(k => ({ k, ...plats(k) }));
+    // byn bygger dem: en av dem går dit och bygger som i spelet, och sedan väljer byn själv att röja träden där. Alla är mätta
+    // och utvilade, så att det är valet mellan arbetena som prövas
+    SIM.setAmount(s, 'virke', 10); SIM.setAmount(s, 'plankor', 10); SIM.setAmount(s, 'ved', 60); tandOchFlinta(s); SIM.placeTools(s);
+    const bra = () => { for (const q of living(s)) Object.assign(q, { hunger: 1, rest: 1, social: 1, toa: 1, torst: 1, warm: 1, health: 1 }); };
+    const byggda: { k: string; fore: number; pa: number[] }[] = [];
+    for (const k of skogs.slice(0, 3)) {
+      const u = SIM.PROJEKT[k]!.uppgift(s, vux[0]), a = stationSite(s, k);
+      if (!u || !a) continue;
+      vux[0].task = { act: u.act, tool: k, tx: u.spot!.x, ty: u.spot!.y, phase: 'go', until: s.now + 2 * HOUR, carry: 0, dark: false, why: u.text } as unknown as SIM.Task;
+      const pa = rutor(k, a).pa, fore = trad(pa);
+      kor(s, 2, bra);
+      if (SIM.stationerOf(s).some(t => t.k === k && t.x === a.x && t.y === a.y && SIM.isKlar(t))) byggda.push({ k, fore, pa });
+    }
+    let tim = 0;
+    while (tim < 24 && byggda.some(b => trad(b.pa))) { kor(s, 1, bra); tim++; }
+    const namn = (k: string) => SIM.stationDef(k)!.namn.toLowerCase(), visa = (l: typeof med) => l.map(q => `${namn(q.k)} ${q.a ? q.pa : 'ingen plats'}`).join(', '), hos = (k: string) => med.find(q => q.k === k)!;
+    return [
+      [`utan yxa (${yxor}) står ingen station i utkanten på ett träd (träd på platsen: ${visa(utan)})`, yxor === 0 && utan.every(q => q.pa <= 0) && ['kompost', 'latrin'].every(k => !!utan.find(q => q.k === k)?.a)],
+      [`med yxa får ${skogs.map(namn).join(', ')} en plats bland träden (träd på platsen: ${visa(med)})`, skogs.every(k => hos(k).pa > 0)],
+      ['latrinen väljer en plats utan träd', hos('latrin').pa === 0],
+      ['raden framför stationerna där någon arbetar är fri från träd', med.every(q => !SIM.stationDef(q.k)!.gor.length || q.fram === 0)],
+      [`byn bygger komposten, utedasset och kolmilan bland träden (${byggda.map(b => `${namn(b.k)} ${b.fore}`).join(', ')} träd)`, byggda.length === 3 && byggda.every(b => b.fore > 0)],
+      [`och träden på platserna är fällda ${tim} timmar efter att den sista byggdes (kvar: ${byggda.map(b => trad(b.pa)).join(', ')})`, byggda.length === 3 && byggda.every(b => trad(b.pa) === 0)],
+    ];
+  },
+};
