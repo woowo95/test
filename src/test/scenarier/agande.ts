@@ -704,6 +704,45 @@ SCENARIER.axelrem = {
   },
 };
 
+SCENARIER.bagaxel = {
+  text: 'Steg 16.3.263: pilbågen hänger på axeln och tar båda händerna. Jägaren med axelrem har bågen på axeln och båda händerna fria för bytet, så rådjuret bärs hem helt. Utan axelrem tar bågen båda händerna, hur stark jägaren än är, också för den som har ett bälte: rådjuret måste styckas där det föll, och bågen går inte att hålla tillsammans med en sköld',
+  kor: () => {
+    const s0 = createState(3, START), id = living(s0).find(q => SIM.ageOf(q, s0.now) >= SIM.ALDER.ansvar)!.id;
+    SIM.addTool(s0, 'kniv', byId(s0, id)!); // byn har en kniv att stycka med
+    // en stark jägare med ett bälte som fällt ett rådjur, med redskapet k i handen, med eller utan axelrem
+    const jagare = (k: string | undefined, rem: boolean) => {
+      const s = SIM.cloneState(s0), p = byId(s, id)!;
+      for (const t of tingOf(s)) { if (t.hos === id) t.hos = undefined; if (t.bar === id) t.bar = undefined; }
+      p.pot = { ...p.pot, styrka: 20 }; p.tek = { ...p.tek, kniv: 1 };
+      addTool(s, 'balte_rep', p).bar = id;
+      if (rem) addTool(s, 'axelrem_kaninskinn', p).bar = id;
+      const ting = k ? addTool(s, k, p) : undefined;
+      if (k) take(s, p, k);
+      const u = utrustning(s, p, true), plats = bordPlats(s, p);
+      const t = p.task = { act: 'jakt', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, items: { radjur: 1 }, why: 'Bär hem bytet' } as Task;
+      SIM.styckaFallt(s, p, t, 'radjur');
+      return { s, p, ting, u, plats, hel: t.items?.radjur === 1, delar: t.items?.radjurdel ?? 0 };
+    };
+    const tom = jagare(undefined, true), med = jagare('bage', true), utan = jagare('bage', false);
+    // samma jägare i striden med en sköld: med kniven i ena handen har hen skölden i den andra, med bågen (och pilar) ingen
+    const strid = (k: string) => {
+      const { s, p } = jagare(k, false);
+      addTool(s, 'skold', p); p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } };
+      const r = SIM.personKampe(s, p, 1, 0, 1, 1);
+      return { vapen: r.vapen, skold: !!r.skold };
+    };
+    const bagen = strid('bage'), kniven = strid('kniv');
+    return [
+      ['med axelrem hänger bågen på axeln, inte i bältet, och bördan är i båda händerna', med.u.axel.ting === med.ting && !med.u.krok.ting && !med.u.hoger.ting && !med.u.vanster.ting && med.u.hoger.borda === true && med.u.vanster.borda === true],
+      [`med bågen på axeln bär jägaren lika mycket som med tomma händer (${med.plats.toFixed(0)} kg mot ${tom.plats.toFixed(0)})`, tom.plats > 0 && Math.abs(med.plats - tom.plats) < 1e-9],
+      [`... och bär rådjuret (${SIM.viktOf('radjur')} kg) helt`, med.hel && !med.delar],
+      ['utan axelrem tar bågen båda händerna, också för den starka med bälte', utan.u.hoger.ting === utan.ting && utan.u.vanster.ting === utan.ting && utan.plats === 0],
+      [`... och rådjuret måste styckas där det föll (bär ${utan.delar} del)`, !utan.hel && utan.delar === 1],
+      [`bågen går inte att hålla tillsammans med en sköld (${bagen.vapen}, sköld: ${bagen.skold ? 'ja' : 'nej'}), kniven gör det (${kniven.vapen}, sköld: ${kniven.skold ? 'ja' : 'nej'})`, bagen.vapen === 'bage' && !bagen.skold && kniven.vapen === 'kniv' && kniven.skold],
+    ];
+  },
+};
+
 SCENARIER.ryggsack = {
   lang: true,
   text: 'Steg 7.1.3: ryggsäcken sys av tre skinn och ett rep vid slöjdbänken med bensylen av den som kan tekniken, och den som saknar en tar på sig en. Den sitter på ryggen, lämnar båda händerna fria och rymmer 20 i vikt, lika för alla, så en vuxen bär ungefär dubbelt så mycket. Den som samlar med ryggsäcken tar ingen korg utan plockar rakt ner i den, och säcken slits av det som samlas. Den går att ha på sig tillsammans med axelremmen',
