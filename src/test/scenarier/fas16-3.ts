@@ -6773,3 +6773,38 @@ SCENARIER.rivalyrke = {
     ];
   },
 };
+
+SCENARIER.ledarplats = {
+  text: 'Steg 16.3.321: ledarens plats i striden följer byns sed Förlikning – Fejd och ledarens egen försiktighet. En ledare med vanligt mod går först i en by med Fejd och leder bakifrån i en by med Förlikning. En försiktig ledare leder bakifrån där en orädd går först, också när modet är detsamma, och byns sed Förutseende ändrar inte platsen',
+  kor: () => {
+    const s = SIM.createState(11, START), l = vuxna(s)[0]!;
+    s.styre = { ledare: l.id, historia: [], oppna: [] } as unknown as typeof s.styre;
+    // ledaren med sin läggning i en by med sederna; platsen läses på kämpen som ställs upp i striden
+    type Lagg = { mod?: number; arv?: number; foljd?: number };
+    const stall = (seder: Partial<Record<SIM.Sed, number>>, o: Lagg = {}) => {
+      for (const k of SIM.SED_LIST) s.seder.v[k] = seder[k] ?? 0;
+      for (const k in l.pot) l.pot[k as keyof typeof l.pot] = 10;
+      l.pot.mod = o.mod ?? 10;
+      l.upp = undefined; l.intryck = undefined; l.sedTal = undefined;
+      l.sedArv = o.arv ? { forsiktighet: o.arv } : undefined;
+      l.foljd = o.foljd ? { v: { forsiktighet: o.foljd }, t: s.now } : undefined;
+    };
+    const plats = (seder: Partial<Record<SIM.Sed, number>>, o: Lagg = {}) => { stall(seder, o); return SIM.personKampe(s, l, 1, 0, 0, 0).ledare; };
+    const drag = (o: Lagg) => { stall({}, o); return SIM.drarSed(s, l, 'forsiktighet'); };
+    const fejd = plats({ fejd: 0.5 }), forlik = plats({ fejd: -0.5 });
+    const oradd = plats({}, { mod: 16 }), forsiktig = plats({}, { mod: 5 });
+    // samma mod: bara det ledaren själv tagit till sig skiljer
+    const nu = plats({ fejd: 0.1 }, { arv: -1 }), sparar = plats({ fejd: 0.1 }, { arv: 1 }), dn = drag({ arv: -1 }), ds = drag({ arv: 1 });
+    // byns sed Förutseende från ena änden till den andra, för ledare nära gränsen åt båda håll
+    const niva = [-1, -0.5, 0, 0.5, 1], fram = niva.map(v => plats({ fejd: 0.1, forsiktighet: v })), bak = niva.map(v => plats({ fejd: -0.1, forsiktighet: v }));
+    // försiktigheten räknas högst till 1, så en by helt åt Fejd har ledaren först hur försiktig hen än är
+    const grans = plats({ fejd: 1 }, { arv: 1, foljd: 5 }), dg = drag({ arv: 1, foljd: 5 });
+    return [
+      [`en ledare med vanligt mod går först i en by med Fejd (${fejd}) och leder bakifrån i en by med Förlikning (${forlik})`, fejd === 'fram' && forlik === 'bak'],
+      [`en orädd ledare går först (${oradd}) där en försiktig leder bakifrån (${forsiktig})`, oradd === 'fram' && forsiktig === 'bak'],
+      [`med samma mod går den som själv drar åt Dagens behov (${dn.toFixed(2)}) först (${nu}), och den som drar åt Förutseende (${ds.toFixed(2)}) leder bakifrån (${sparar})`, dn < 0 && ds > 0 && nu === 'fram' && sparar === 'bak'],
+      [`byns sed Förutseende ändrar inte platsen (${fram.join(' ')} och ${bak.join(' ')})`, fram.every(x => x === 'fram') && bak.every(x => x === 'bak')],
+      [`försiktigheten (${dg.toFixed(2)}) räknas högst till 1: i en by helt åt Fejd går ledaren ändå först (${grans})`, dg > 2 && grans === 'fram'],
+    ];
+  },
+};
