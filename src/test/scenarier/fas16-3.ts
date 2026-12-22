@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medTal, medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, slutStrider } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -6525,4 +6525,49 @@ SCENARIER.vaktjobb = {
       [`den som fryser går in (${gick !== undefined ? 'ja' : 'nej'}) och någon annan tar posten (${ny?.name ?? 'ingen'})`, gick !== undefined && !!ny],
     ];
   },
+};
+
+SCENARIER.overlevtecken = {
+  lang: true,
+  text: 'Steg 16.3.213: tecknet för den som överlevde ett rovdjur. Den som blir svårt skadad av björnen eller vargen och lever när striden är slut är med om tecknet overlevde, en bybo som stod bredvid och såg det är med om det svagare sagOverleva, och den som är för långt bort eller sover är inte med om något. Den som dör eller klarar sig utan sår ger inget tecken',
+  kor: () => medTal(SIM.UPPLEVELSER, 'chans', 3, () => { // allt fastnar, så att provet inte beror på slumpen
+    const har = (p: SIM.Person, k: SIM.TeckenTyp, om: string) => !!p.upp?.some(u => u.k === 'tecken' && u.om === SIM.teckenText(k, om));
+    const nagot = (p: SIM.Person) => !!p.upp?.some(u => u.k === 'tecken');
+    // en strid mellan en vuxen och djuret (björnen eller en ensam varg), i en ny by varje gång: en bybo vaken bredvid (utanför striden), en som sover bredvid och en långt bort
+    const prova = (djur: 'bjorn' | 'varg', i: number) => {
+      const s = SIM.createState(1 + i % 8, START); klockan(s, 12);
+      for (let r = 0; r < i * 7; r++) SIM.rnd(s, 'strid');
+      const v = vuxna(s), [p, bredvid, borta] = v as [SIM.Person, SIM.Person, SIM.Person], sover = nyInvanare(s, 'k', 30), e = SIM.freeNear(s, p.x, p.y);
+      for (const q of living(s)) { q.x = 2; q.y = 2; q.upp = undefined; q.task = undefined; }
+      Object.assign(p, e); Object.assign(bredvid, SIM.freeNear(s, e.x + 5, e.y)); Object.assign(sover, SIM.freeNear(s, e.x, e.y + 5));
+      Object.assign(borta, SIM.freeNear(s, e.x > SIM.W / 2 ? e.x - 3 * SIM.RYKTE.syn : e.x + 3 * SIM.RYKTE.syn, e.y));
+      sover.task = { act: 'sova', phase: 'do', tx: sover.x, ty: sover.y, until: s.now + 8 * HOUR, carry: 0 };
+      if (djur === 'bjorn') SIM.bjornStrid(s, 999, [p], false, 'skada');
+      else {
+        const f = { id: s.vargNr = 1, vargar: [10_000_008], x: e.x + 1, y: e.y, mx: e.x + 1, my: e.y, gar: s.now + 48 * HOUR, hunger: 0.3, gor: 'stryker' } as SIM.Vargflock;
+        s.vargar = [f]; SIM.vargStrid(s, f, [p], 'skada', 'vid eken', true);
+      }
+      const g = s.kartStrider![s.kartStrider!.length - 1]!;
+      slutStrider(s);
+      const sar = SIM.svartSkadad(g.st.kampar.find(k => k.pid === p.id)!), med = g.st.kampar.some(k => k.pid === bredvid.id);
+      return { p, bredvid, borta, sover, sar, lever: SIM.alive(p), med };
+    };
+    const ut: [string, boolean][] = [];
+    for (const djur of ['bjorn', 'varg'] as const) {
+      const alla = Array.from({ length: 60 }, (_, i) => prova(djur, i)).filter(r => !r.med), namn = djur === 'bjorn' ? 'björnen' : 'vargen';
+      const biten = alla.filter(r => r.lever && r.sar), inte = alla.filter(r => !r.lever || !r.sar);
+      const n = (l: typeof alla, f: (r: (typeof alla)[number]) => boolean) => l.filter(f).length;
+      const sj = n(biten, r => har(r.p, 'overlevde', r.p.name)), sag = n(biten, r => har(r.bredvid, 'sagOverleva', r.p.name)), fel = n(biten, r => har(r.p, 'sagOverleva', r.p.name) || har(r.bredvid, 'overlevde', r.p.name));
+      ut.push([`den som biten överlevde ${namn} får tecknet overlevde (${sj} av ${biten.length} strider)`, biten.length > 0 && sj === biten.length]);
+      ut.push([`den som stod bredvid får sagOverleva (${sag} av ${biten.length}), och ingen får den andres tecken (${fel})`, biten.length > 0 && sag === biten.length && fel === 0]);
+      ut.push([`den som är för långt bort (${n(biten, r => nagot(r.borta))}) och den som sover (${n(biten, r => nagot(r.sover))}) får inget`, biten.every(r => !nagot(r.borta) && !nagot(r.sover))]);
+      ut.push([`den som dog eller inte fick något svårt sår ger inget tecken åt någon (${n(inte, r => nagot(r.p) || nagot(r.bredvid))} av ${inte.length} strider)`, inte.length > 0 && inte.every(r => !nagot(r.p) && !nagot(r.bredvid))]);
+    }
+    // den som såg det tolkar det till en egen tro mer sällan än den som själv överlevde
+    const s = SIM.createState(9, START);
+    const tolkar = (k: SIM.TeckenTyp) => Array.from({ length: 300 }, (_, i) => { s.now += 25 * HOUR; const p = nyInvanare(s, 'k', 30); p.andlig = 100; SIM.tecken(s, p, k, 'Prov' + i); return p.tro !== undefined; }).filter(Boolean).length;
+    const sjalv = tolkar('overlevde'), sett = tolkar('sagOverleva');
+    ut.push([`den som såg det tolkar det till en egen tro mer sällan (${sett} av 300) än den som själv överlevde (${sjalv} av 300)`, sett > 0 && sett < sjalv]);
+    return ut;
+  }),
 };

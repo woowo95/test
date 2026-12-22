@@ -310,6 +310,9 @@ export const TECKEN = {
     bakom: ["Den som höll elden tillbaka", "Eldens herre", "Den som säger stopp"], vill: ["att man lämnar ett bränt träd stå", "att ingen eldar nära gränsen", "att man tackar elden"], svek: ["elden går över gränsen", "skogen brinner igen", "lågorna tar byn"] },
   overlevde: { text: "att {om} överlevde", natur: 70, omr: 'jakt', sym: 'tro_hare', namn: ["Överlevarnas tro", "Ärrens folk", "Rovdjurets väg"],
     bakom: ["Den som skonade", "Rovdjurets moder", "Den som höll tillbaka bettet"], vill: ["att man bär ett ben från bytet", "att man inte skrattar åt rovdjuren", "att man berättar vad som hände"], svek: ["rovdjuret kommer tillbaka", "såret går upp", "man går ensam i skogen en gång för mycket"] },
+  // den som såg det (steg 16.3.213): svagare än för den som själv överlevde
+  sagOverleva: { text: "att {om} kom undan rovdjuret med livet", natur: 55, omr: 'jakt', sym: 'tro_hare', namn: ["Vittnenas tro", "Skogsbrynets folk", "Det vikande rovdjurets väg"],
+    bakom: ["Den som valde vem som fick leva", "Rovdjurens herre", "Den som ser på från skogsbrynet"], vill: ["att man går till hjälp när någon ropar", "att den som överlevt får berätta först", "att ingen går ensam i skogen"], svek: ["ingen kommer undan nästa gång", "rovdjuret väljer någon annan", "ingen hör när man ropar"] },
   barnAska: { text: "barnet som föddes i åskan", natur: 40, omr: 'aska', sym: 'tro_blixt', namn: ["Åskbarnets tro", "De födda under himlens folk", "Dånets barn"],
     bakom: ["Den som dånade när barnet kom", "Himlens fader", "Blixtens moder"], vill: ["att barnet får ett särskilt namn", "att man lyssnar på barnet", "att ingen slår ett åskbarn"], svek: ["barnet blir sjukt", "åskan slår ner vid huset", "det blir inga fler barn"] },
   ingenDog: { text: "vintern där ingen frös eller svalt ihjäl", natur: 60, omr: 'vintern', sym: 'tro_vinter', namn: ["Den milda vinterns tro", "De levandes folk", "De skonades väg"],
@@ -352,7 +355,7 @@ const TDEF: Record<TeckenTyp, TeckenDef> = TECKEN;
 export const TRONAMN: readonly string[] = Object.values(TECKEN).flatMap(d => (d as TeckenDef).namn);
 export const TECKENTAL = balans('tecken', {
   blixt: 0.3, brand: 0.3, vinterSlut: 0.3, torkaSlut: 0.3, flodSlut: 0.3, jakt: 0.3, barnFrisk: 0.3, drom: 0.3,
-  tornado: 0.25, brandStopp: 0.2, overlevde: 0.2, barnAska: 0.2, ingenDog: 0.1, skord: 0.1, dubbelt: 0.15, fynd: 0.1, svampsyn: 0.25, bolmortsyn: 0.25, dodDrom: 0.15, frosjo: 0.1, bonSvar: 0.2,
+  tornado: 0.25, brandStopp: 0.2, overlevde: 0.2, sagOverleva: 0.1, barnAska: 0.2, ingenDog: 0.1, skord: 0.1, dubbelt: 0.15, fynd: 0.1, svampsyn: 0.25, bolmortsyn: 0.25, dodDrom: 0.15, frosjo: 0.1, bonSvar: 0.2,
   tvillingar: 0.2, bjornVande: 0.1, jarn: 0.3, jarnsak: 0.2, tolkning: 0, // tolkningen tolkas inte ur ett tecken: profeten grundar tron direkt (kult.ts)
 } satisfies Record<TeckenTyp, number>);
 export const teckenText = (k: TeckenTyp, om?: string) => TDEF[k].text.replace('{om}', om ?? '');
