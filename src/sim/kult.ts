@@ -29,7 +29,7 @@ import { kvarById, nara } from './kvarlevor';
 import { FOOD, SAKER } from './saker';
 import { takeMaterial } from './behov';
 import { PLAGG, kladAv, type PlaggRoll } from './klader';
-import { BYTA, FEST, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
+import { BYTA, festKvall, svikKrok, tvivla, farorNu, heligtDjurAv, matAvstar, nyRitual, satEgendomVarde, satGravVarde, vanhelgaPlats } from './kultlatt';
 import { tamdjurOf } from './tamdjur';
 import { grundvarde, tingVarde, varuVarde } from './varde';
 import { och, sakOrd, stor, tal } from './ord';
@@ -471,8 +471,7 @@ function hogtidSteg(s: State, tr: Tro) {
   tr.hogtid = st; tr.hogtidDag = dagNr(s.now); // dygnet är heligt (steg 10.3.16)
   const form = hogtidAv(b.v).form, namn = hogtidNamn(b.v);
   if (form === 'fasta') { nyRitual(s, 'hogtid', { tro: tr.id, namn, form }); return; }
-  // gillet börjar klockan FEST.tim (steg 10.7.19), i dag eller i morgon om den tiden har gått; den dagen är festdagen
-  const idag = dygnStart(s.now), fran = idag + FEST.tim * HOUR >= s.now ? idag + FEST.tim * HOUR : dygnStart(idag + DAY + 2 * HOUR) + FEST.tim * HOUR; // midnatt lokal tid (steg 12.1.64)
+  const fran = festKvall(s.now); // gillet börjar på kvällen (steg 10.7.19), och den dagen är festdagen
   const r = { tro: tr.id, namn, form, fran };
   nyRitual(s, 'hogtid', r);
   const at = RDEF.hogtid.plats(s, { k: 'hogtid', start: s.now, slut: 0, x: 0, y: 0, ...r });

@@ -3460,6 +3460,35 @@ SCENARIER.brollopsfamilj = {
   },
 };
 
+// samma väg som i brollopsfamilj: paret gifter sig i stepRelationer, och sedan går timmarna (ritualTimme) tills bröllopet hålls
+SCENARIER.brollopskvall = {
+  text: 'Steg 16.3.221: bröllopet hålls på kvällen, vid samma timme som högtidens gille och minst FEST.brollopFore timmar efter giftermålet. Ett par som gifter sig på förmiddagen får sitt bröllop samma kväll, och ett par som gifter sig sent på kvällen får det kvällen därpå',
+  kor: () => {
+    const brollop = (tim: number, min = 0) => {
+      const { s } = medTro(); setFood(s, 200); klockan(s, tim); s.now += min * SIM.MIN; tandEld(s);
+      const brud = nyInvanare(s, 'k', 22), brudgum = nyInvanare(s, 'm', 23), gift = s.now;
+      SIM.pair(s, brud, brudgum); SIM.getRel(s, brud, brudgum).par = s.now - (SIM.RELT.giftDygn + 1) * SIM.DAY;
+      s.ritualKo = []; s.ritual = undefined;
+      SIM.stepRelationer(s);
+      s.ritualKo = (s.ritualKo ?? []).filter(r => r.k === 'brollop' && r.om?.includes(brud.id) && r.om.includes(brudgum.id));
+      const nu = () => s.ritual as SIM.Ritual | undefined;
+      for (let h = 0; h <= 48 && !nu(); h++) { SIM.ritualTimme(s); if (!nu()) s.now += SIM.HOUR; }
+      const r = nu(), d = r && new Date(r.start), dygn = r ? SIM.dagNr(r.start) - SIM.dagNr(gift) : -1;
+      const med = r ? SIM.living(s).filter(p => SIM.ritualVal(s, p)).length : 0;
+      return { ok: r?.k === 'brollop', tim: d?.getHours() ?? -1, dygn, efter: r ? (r.start - gift) / SIM.HOUR : 0, med, alla: SIM.living(s).length, text: d ? `kl. ${d.getHours()}.${String(d.getMinutes()).padStart(2, '0')}, ${dygn ? dygn + ' dygn senare' : 'samma dygn'}` : 'inget bröllop' };
+    };
+    const { tim, brollopFore } = SIM.FEST, fm = brollop(10), precis = brollop(tim - brollopFore), nara = brollop(tim - brollopFore, 30), sent = brollop(22), alla = [fm, precis, nara, sent];
+    return [
+      [`gifter de sig kl. 10 hålls bröllopet samma kväll (${fm.text})`, fm.ok && fm.dygn === 0 && fm.tim === tim],
+      [`gifter de sig kl. 22 hålls bröllopet kvällen därpå (${sent.text})`, sent.ok && sent.dygn === 1 && sent.tim === tim],
+      [`gifter de sig ${brollopFore} timmar före festens timme hinner de samma kväll (${precis.text})`, precis.ok && precis.dygn === 0 && precis.tim === tim],
+      [`gifter de sig närmare än så hålls bröllopet kvällen därpå (${nara.text})`, nara.ok && nara.dygn === 1 && nara.tim === tim],
+      [`det går alltid minst ${brollopFore} timmar (${alla.map(b => b.efter).join(', ')})`, alla.every(b => b.efter >= brollopFore)],
+      [`byn går till bröllopet när det börjar (${alla.map(b => `${b.med} av ${b.alla}`).join(', ')})`, alla.every(b => b.med > 2)],
+    ] as [string, boolean][];
+  },
+};
+
 SCENARIER.troshusplan = {
   text: 'Steg 10.3.18: planen för trons hus bestäms del för del i trons krets ur TROSHUS_DELAR (storleken, formen, väggarna när byn kan bygga flera slags, och en fråga per möbel). Skalorna avgör vilket val som läggs fram, ett nej ger ett annat val en annan kväll, och namnet är den första raden i TROSHUSNAMN som passar',
   kor: () => {
@@ -4142,7 +4171,7 @@ SCENARIER.spritvard = {
   },
 };
 SCENARIER.festmaltid = {
-  text: 'Festmåltid i kokgropen (steg 10.7.28): kokgropen lagar en stor sats med minst fyra grupper, tre gånger krukans mängder till 12 portioner, när en ritual med mat väntar. Bröllopet utlyses två timmar i förväg; satsen ligger i gropen tills bröllopet och äts när det är slut av alla som var med, som en måltid på nivån Fest. Blir ingen ritual av läggs satsen i förrådet',
+  text: 'Festmåltid i kokgropen (steg 10.7.28): kokgropen lagar en stor sats med minst fyra grupper, tre gånger krukans mängder till 12 portioner, när en ritual med mat väntar. Bröllopet utlyses minst två timmar i förväg; satsen ligger i gropen tills bröllopet och äts när det är slut av alla som var med, som en måltid på nivån Fest. Blir ingen ritual av läggs satsen i förrådet',
   kor: () => {
     const sats = (s: SIM.State) => {
       const p = vuxna(s)[0]!;

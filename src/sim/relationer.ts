@@ -2,13 +2,13 @@ import { honom } from './ord';
 import { personHand, personNara } from './personlogg';
 import { upplev } from './uppvaxt';
 import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, relKey } from './folk';
-import { DAY, HOUR, Person, Rel, SKILLS, Skill, State } from './typer';
+import { DAY, Person, Rel, SKILLS, Skill, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ACTS } from './handlingar';
 import { notis } from './notiser';
 import { kronikaBer, loggBer } from './berattelser';
-import { FEST, nyRitual } from './kultlatt';
+import { FEST, festKvall, nyRitual } from './kultlatt';
 import { dampning } from './rykten';
 import { tanke } from './tankar';
 
@@ -169,7 +169,7 @@ export function stepRelationer(s: State) {
       log(s, `${p.name} och ${q.name} har gift sig.`, 'rel', [p.id, q.id]); notis(s, 'par', `${p.name} och ${q.name} har gift sig.`, [p.id, q.id], undefined, { ton: 'gott' });
       personNara(s, p, `${p.name} och ${q.name} har gift sig.`, [q.id], 'gott'); personNara(s, q, `${p.name} och ${q.name} har gift sig.`, [p.id], 'gott'); // steg 9.2.107
       kronikaBer(s, 'k_gift', p.id, { a: p.name, b: q.name }); // till berättelsen om tiden borta (steg 5.4.4)
-      nyRitual(s, 'brollop', { om: [p.id, q.id], namn: `Bröllopet mellan ${p.name} och ${q.name}`, fran: s.now + FEST.brollopFore * HOUR }); // steg 8.5.13; utlyst i förväg (steg 10.7.28)
+      nyRitual(s, 'brollop', { om: [p.id, q.id], namn: `Bröllopet mellan ${p.name} och ${q.name}`, fran: festKvall(s.now, FEST.brollopFore) }); // på kvällen (steg 8.5.13), utlyst i förväg (steg 10.7.28)
       tanke(p, 'gifte', s.now, { namn: q.name }); tanke(q, 'gifte', s.now, { namn: p.name });
     }
   }
