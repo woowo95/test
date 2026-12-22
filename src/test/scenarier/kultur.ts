@@ -4420,7 +4420,7 @@ SCENARIER.dopet = {
     return [
       [`innan byn slagit sig ner tas inget namn upp (${forNer})`, forNer === 'Nybygget'],
       [`med ett färdigt hus döper byn sig utan ledare: ${namn}`, namn !== 'Nybygget' && !!s.bynamn],
-      [`en rad i krönikan under Styre (${krona?.[1]}) och en notis (${not?.rader[0]})`, !!krona && /^Byn kallar sig nu /.test(krona[1]) && !!not && SIM.KRONIKA_KAT.find(k => k.id === 'styre')!.slag.includes('bynamn')],
+      [`en rad i krönikan under Styre (${krona?.[1]}) och en notis (${not?.rader[0]})`, !!krona && /^Byn kallar sig nu /.test(krona[1]) && !!not && SIM.kronikaKat('bynamn') === 'styre'],
       [`utan ledare skapas inget styre (${!!s.styre}) och ingen blir missnöjd (${miss})`, !s.styre && !miss],
       [`med ledare lägger ledaren fram ett namn (${forslag[0]?.varfor}, prioritet ${forslag[0]?.prio.toFixed(2)})`, forslag.length === 1 && forslag[0].prio >= SIM.LAG.troskel],
       [`ett nej: namnet tas inte upp på ${SIM.BYNT.nejDygn} dygn (${blockerad}), men sedan (${igen})`, blockerad && igen],

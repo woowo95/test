@@ -1,9 +1,11 @@
 // Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type TS from 'typescript';
 import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
@@ -19,6 +21,7 @@ import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
 import { bakatMinne } from '../../ui/bakat';
+import { bortaBerattelse } from '../../ui/borta';
 import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
 import { grannar as grannarFlik } from '../../ui/flikar/grannar';
 import { tal as talFlik } from '../../ui/flikar/tal';
@@ -6543,7 +6546,7 @@ SCENARIER.bakatval = {
     const s = SIM.createState(6, START); s.handlarNr = 1;
     const nu = SIM.kalender(s, s.now).ar, D = SIM.DAY;
     s.now += 3 * D;
-    const slag = (k: string) => SIM.KRONIKA_KAT.find(x => x.id === k)!.slag[0]!;
+    const slag = (k: string) => Object.keys(SIM.KRONIKA_KAT.find(x => x.id === k)!.slag)[0]!;
     SIM.kronikaVid(s, s.now - 3 * D, 'Ett barn föddes.', slag('liv')); SIM.kronikaVid(s, s.now - D, 'Ett barn till föddes.', slag('liv')); SIM.kronikaVid(s, s.now, 'En handlare kom.', slag('grannar'));
     setByn(s);
     const fore = { kron: { ...kronikaVal }, ui: { hoger: ui.hoger, omvDel: ui.omvDel } }, tekFore = teknikFlik.valNu!(), talFore = talFlik.valNu!();
@@ -6626,6 +6629,82 @@ SCENARIER.lagstbehov = {
       [`lite törstig (${Math.round(lite * 100)} %), så att hen går och dricker: ${litet?.namn ?? 'ingen'}`, lite < SIM.TORST.torstig && litet === undefined],
       [`bara lite hungrig: ${hungrig?.namn ?? 'ingen'}`, hungrig?.ikon === 's_mat'],
       [`både lite hungrig och farligt törstig: ${bada?.namn ?? 'ingen'}`, bada?.ikon === 'sym_droppe'],
+    ];
+  },
+};
+
+// slagen som skrivs i krönikan, lästa ur koden: varje anrop av kronika, kronikaVid och kronikaBer, med var det står. Ett slag som
+// väljs (a ? 'x' : 'y'), står i en rad i ett register (d.kronika) eller i en lista med rader följs dit; oklart: det som inte gick
+// att följa, så att ett nytt sätt att skriva inte smiter förbi
+function kronikansSlag(filer: [string, string][]) {
+  const ts = createRequire(import.meta.url)('typescript') as typeof TS;
+  const trad = filer.map(([namn, kod]) => ts.createSourceFile(namn, kod, ts.ScriptTarget.Latest, true));
+  const alla = (rot: TS.Node, f: (n: TS.Node) => void) => { const g = (n: TS.Node) => { f(n); ts.forEachChild(n, g); }; g(rot); };
+  const slag = new Map<string, string>(), oklart: string[] = [];
+  const falt = new Map<string, Set<string>>(); // fält i registren med en text som värde
+  for (const t of trad) alla(t, n => { if (ts.isPropertyAssignment(n) && ts.isStringLiteral(n.initializer)) { const k = n.name.getText(); falt.set(k, (falt.get(k) ?? new Set()).add(n.initializer.text)); } });
+  const arParam = (id: TS.Identifier) => { for (let n: TS.Node = id; n; n = n.parent) if (ts.isFunctionLike(n) && n.parameters.some(p => p.name.getText() === id.text)) return true; return false; };
+  const folj = (e: TS.Expression | undefined, var_: string, t: TS.SourceFile): void => {
+    if (!e) oklart.push(`${var_}: inget slag`);
+    else if (ts.isStringLiteral(e)) slag.set(e.text, var_);
+    else if (ts.isConditionalExpression(e)) { folj(e.whenTrue, var_, t); folj(e.whenFalse, var_, t); }
+    else if (ts.isBinaryExpression(e)) { folj(e.left, var_, t); folj(e.right, var_, t); }
+    else if (ts.isPropertyAccessExpression(e) && falt.has(e.name.text)) for (const x of falt.get(e.name.text)!) slag.set(x, var_);
+    else if (ts.isElementAccessExpression(e)) { // ett register i filen: SLAG[h.k]
+      let hittat = false;
+      alla(t, n => { if (ts.isVariableDeclaration(n) && n.name.getText() === e.expression.getText() && n.initializer && ts.isObjectLiteralExpression(n.initializer)) { hittat = true; for (const p of n.initializer.properties) if (ts.isPropertyAssignment(p)) folj(p.initializer, var_, t); } });
+      if (!hittat) oklart.push(`${var_}: ${e.getText()}`);
+    } else if (ts.isIdentifier(e)) {
+      if (arParam(e)) return; // skrivs vidare: anropen av den funktionen läses själva
+      let hittat = false; // rader som samlas i filen: [tid, text, slag]
+      alla(t, n => { if (ts.isArrayLiteralExpression(n) && n.elements.length === 3 && ts.isCallExpression(n.parent)) { hittat = true; folj(n.elements[2], var_, t); } });
+      if (!hittat) oklart.push(`${var_}: ${e.text}`);
+    } else oklart.push(`${var_}: ${e.getText()}`);
+  };
+  const SLAGARG: Record<string, number> = { kronika: 2, kronikaVid: 3, kronikaBer: 1 };
+  for (const t of trad) alla(t, n => {
+    if (!ts.isCallExpression(n) || !ts.isIdentifier(n.expression) || !(n.expression.text in SLAGARG)) return;
+    const var_ = `${t.fileName}:${t.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+    folj(n.arguments[SLAGARG[n.expression.text]!], var_, t);
+    if (n.expression.text === 'kronikaBer' && n.arguments[5]) folj(n.arguments[5], var_, t); // ett eget slag i stället för mallens
+  });
+  return { slag, oklart };
+}
+
+SCENARIER.kronikavikt = {
+  text: 'Steg 16.3.333: varje slag av rad i krönikan har sin vikt i KRONIKA_KAT. En by med en brand, en epidemi och tio byten strax över BYTE.stort får branden och epidemin i sammanfattningen, och ett byte med mycket högt värde kommer också med. Varje slag som skrivs i koden har en vikt',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.createState(6, START); rikBy(s); setByn(s);
+    const fran = (s.now += HOUR), [a, b] = vuxna(s) as [SIM.Person, SIM.Person], A = SIM.personPart(s, a), B = SIM.personPart(s, b);
+    const rader = () => s.hist!.kronika.filter(k => k[0] >= fran), hittar = (slag: string) => rader().filter(k => k[2] === slag);
+    // branden brinner ut och epidemin tar slut, som spelet skriver dem; bytena görs först, så att de inte vinner på att stå sist
+    const sma = Math.ceil(SIM.BYTE.stort * 1.1 / 2 / SIM.byteVarde([{ k: 'ved', n: 1 }]));
+    for (let i = 0; i < 10; i++) { s.now += SIM.MIN; SIM.byteKlart(s, A, B, [{ k: 'ved', n: sma }], [{ k: 'ved', n: sma }]); }
+    s.now += SIM.MIN; s.brand = { t: s.now, x: 5, y: 5, kalla: 'blixt', r: [], ut: Array.from({ length: SIM.BRAND.stor + 5 }, (_, i) => i), n: SIM.BRAND.stor + 5, trad: 3, vagg: 0, saker: 0, skadade: 0, slackt: 0 };
+    SIM.brandSteg(s, 1);
+    s.now += SIM.MIN; for (const p of living(s)) p.sjuk = undefined;
+    s.epidemi = { k: 'magsjuka', ids: [a.id, -1, -2, -3], skriven: 1 }; SIM.smittaTimme(s);
+    const borta = () => bortaBerattelse(s, { fran, fodda: 0, doda: 0 } as SIM.Borta).join('\n').toLowerCase(), utan = borta();
+    s.now += SIM.MIN; SIM.byteKlart(s, A, B, [{ k: 'hus', n: 1, hus: 1, varde: 200 }], [{ k: 'silver', n: 200 }]);
+    const med = borta(), byten = hittar('k_handel'), dyrt = byten.pop(), brand = hittar('k_brand')[0], epi = hittar('k_epidemi')[0];
+    const syns = (text: string, rad?: NonNullable<SIM.State['hist']>['kronika'][number]) => !!rad && text.includes(rad[1].toLowerCase());
+    const smaSyns = byten.filter(r => syns(med, r)).length;
+    // vikterna steget säger
+    const vill: Record<string, number> = { k_brand: 6, k_tornado: 6, k_flod: 6, k_epidemi: 6, sjukdom: 6, motgang: 6, strid: 5, anfall: 5, utflytt: 3, utbrytning: 3, flytt: 3, tro: 4, k_tro: 4, k_dog: 10, k_uppfann: 2 };
+    const fel = Object.entries(vill).filter(([k, v]) => SIM.kronikaVikt(k) !== v).map(([k]) => k);
+    // varje slag i koden
+    const mapp = new URL('../../sim/', import.meta.url), filer = readdirSync(mapp).filter(f => f.endsWith('.ts')).map((f): [string, string] => [f, readFileSync(new URL(f, mapp), 'utf8')]);
+    const vikter = new Map(SIM.KRONIKA_KAT.flatMap(k => Object.entries(k.slag))), utanVikt = (f: [string, string][]) => { const r = kronikansSlag(f); return { n: r.slag.size, saknas: [...r.slag].filter(([k]) => !(vikter.get(k)! > 0)).map(([k, v]) => `${k} (${v})`), oklart: r.oklart }; };
+    const kod = utanVikt(filer), prov = utanVikt([['prov.ts', "kronika(s, 'En rad.', x ? 'tro' : 'paahittat'); kronikaBer(s, 'k_paahittad', 1, {}); kronika(s, 'Utan slag.'); kronika(s, 'x', gissa());"]]);
+    return [
+      [`tio byten strax över BYTE.stort ger tio rader med sin egen vikt efter värdet (${byten.length}, vikt ${byten[0]?.[3]})`, byten.length === 10 && byten.every(r => r[3]! > 1 && r[3]! < 2)],
+      [`branden står i sammanfattningen (${brand?.[1]})`, syns(utan, brand) && syns(med, brand)],
+      [`epidemin står i sammanfattningen (${epi?.[1]})`, syns(utan, epi) && syns(med, epi)],
+      [`det mycket dyra bytet kommer också med (vikt ${dyrt?.[3]}), de tio andra inte (${smaSyns})`, syns(med, dyrt) && smaSyns === 0],
+      [`motgångarna väger 6, striderna 5, tron 4 och flyttarna 3, och de som hade en vikt har kvar den${fel.length ? ` (fel: ${fel.join(', ')})` : ''}`, !fel.length],
+      [`varje slag som skrivs i koden har en vikt (${kod.n} slag${kod.saknas.length ? `, saknas: ${kod.saknas.join(', ')}` : ''}${kod.oklart.length ? `, oklart: ${kod.oklart.join(', ')}` : ''})`, kod.n > 50 && !kod.saknas.length && !kod.oklart.length],
+      [`kontrollen larmar för ett slag utan vikt och en rad utan slag (${[...prov.saknas, ...prov.oklart].join(', ')})`, prov.saknas.length === 2 && prov.oklart.length === 2],
     ];
   },
 };

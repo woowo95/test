@@ -95,7 +95,7 @@ SCENARIER.jarnkronika = {
     const t = medBank(s, 'smedja'); SIM.setStock(s, { jarn: 6, grenar: 6, kol: 4 });
     const smid = (k: string) => { const tk = { act: 'smida', phase: 'do', tx: t.x, ty: t.y, until: s.now, carry: 0, why: '', tool: k, ref: t.id } as SIM.Task; p.task = tk; SIM.smidaKlar(s, p, tk); p.task = undefined; };
     smid('jarnyxa'); const yxa1 = rader('k_forstaJarnyxa').length; smid('jarnyxa'); const yxa2 = rader('k_forstaJarnyxa');
-    const B = SIM.BERATTELSER as Record<string, unknown[]>, bygge = SIM.KRONIKA_KAT.find(c => c.id === 'bygge')?.slag ?? [];
+    const B = SIM.BERATTELSER as Record<string, unknown[]>, bygge = SIM.KRONIKA_KAT.find(c => c.id === 'bygge')?.slag ?? {};
     return [
       [`det första järnet står i krönikan`, forsta === 1],
       ['en blåsning som sågs till står inte där som misslyckad', miss0 === 0],
@@ -103,7 +103,7 @@ SCENARIER.jarnkronika = {
       [`en blåsning med tre missade tillsyner står där (${tre[0]?.[1] ?? 'inget'})`, tre.length === 1 && !/[{}]|undefined/.test(tre[0]![1])],
       [`byns första järnyxa står i krönikan (${yxa2[0]?.[1] ?? 'inget'}), och nästa gör det inte`, yxa1 === 1 && yxa2.length === 1],
       ['mallarna har åtta varianter var', ['k_forstaJarnyxa', 'k_blasningMiss'].every(k => (B[k]?.length ?? 0) >= 8)],
-      ['raderna hör till Bygge och uppfinningar', ['k_forstaJarnyxa', 'k_blasningMiss'].every(k => bygge.includes(k))],
+      ['raderna hör till Bygge och uppfinningar', ['k_forstaJarnyxa', 'k_blasningMiss'].every(k => k in bygge)],
     ];
   },
 };
@@ -195,7 +195,7 @@ SCENARIER.avvikarrad = {
       [`en rad när byns sed gått över till avvikarens sida, innan hen slutar tala (${text})`, efter.length === 1 && text.includes(a.name) && !/[{}]|undefined/.test(text)],
       ['raden står bara en gång', igen === 1],
       [`den som bara talat en gång får ingen rad (${kortN} gång)`, kortN === 1 && !rader().some(r => r[1].includes(kort.name))],
-      ['raden hör till Styre', !!SIM.KRONIKA_KAT.find(c => c.id === 'styre')?.slag.includes('k_avvikare')],
+      ['raden hör till Styre', !!SIM.KRONIKA_KAT.find(c => c.id === 'styre')?.slag.k_avvikare],
       ['mallen har åtta varianter', (SIM.BERATTELSER as Record<string, unknown[]>).k_avvikare!.length >= 8],
     ];
   },
