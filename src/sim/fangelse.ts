@@ -124,7 +124,8 @@ export function utVilja(s: State, p: Person) {
 export function fangeVal(s: State, p: Person): boolean {
   const f = p.fange;
   if (!f) return false;
-  if (fangelseKrok.iStrid(s, p)) return true; // den som slåss är upptagen av striden och behåller uppgiften tills den är slut (steg 16.3.180)
+  if (p.svimmat) return false; // den medvetslösa väljer inget: kroppen avgör, som för alla andra (valjTask i val.ts)
+  if (p.task && fangelseKrok.iStrid(s, p)) return true; // den som slåss är upptagen av striden och behåller uppgiften tills den är slut (steg 16.3.180); den som vaknat ur svimningen har ingen och väljer
   const h = husById(s, f.hus), dorr = h && fangelseDorr(s, h);
   if (!h || !dorr || !dorrDef(dorr.dorr)?.stanger) { slapps(s, p); count(s, 'fangelse_ut_oppet'); return false; }
   if (f.till !== undefined && s.now >= f.till) { slapps(s, p); count(s, 'fangelse_slappt'); log(s, `${p.name} släpptes ur fängelset.`, 'world', [p.id]); return false; }
