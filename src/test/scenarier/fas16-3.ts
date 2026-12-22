@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.192).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6523,6 +6523,78 @@ SCENARIER.vaktjobb = {
       [`efter ett rövaranfall vaktar fler (snitt ${f(rovare.snitt)} mot ${f(tretti.snitt)})`, rovare.snitt > tretti.snitt + 1],
       [`modern som nyss fött (orken ${morOrk.map(f).join(', ')}) tar vakten medan hon är trött ${mor} av tio nätter, den utvilade modiga vaktar ${modig}`, mor <= 1 && modig >= 7],
       [`den som fryser går in (${gick !== undefined ? 'ja' : 'nej'}) och någon annan tar posten (${ny?.name ?? 'ingen'})`, gick !== undefined && !!ny],
+    ];
+  },
+};
+
+SCENARIER.tornadoflykt = {
+  text: 'Steg 16.3.192: tamdjuren flyr för tornadon. En tornado drar förbi en hage där ett modigt och ett räddhågat får står lika långt bort: det räddhågade börjar fly först och hamnar längre från banan, båda innan tornadon är nära dem. De flesta får som står fria mitt på banan hinner undan och lever. En oxe som flyr för tornadon sliter sig från släden, som står kvar med lasset',
+  kor: () => {
+    const { tamEg, nyttTamdjur, skickaTornado, tornadoPos, zonerOf, inMap, blocked, tamdjurOf, DAY, W } = SIM;
+    const medan = (s: SIM.State, varje: () => void, fore?: () => void) => { for (let k = 0; k < 4000 && s.tornado; k++) { fore?.(); SIM.step(s, 1); varje(); } };
+    const franBana = (t: SIM.Tornado, x: number, y: number) => { let m = Infinity; for (let u = 0; u <= 1; u += 0.2 / t.L) { const p = tornadoPos(t, u); m = Math.min(m, Math.hypot(p.x - x, p.y - y)); } return m; };
+    // det räddaste och det modigaste av många får
+    const par = (s: SIM.State, art: 'far' | 'oxe', x: number, y: number) => {
+      const l = Array.from({ length: 12 }, () => nyttTamdjur(s, art, x, y, undefined, s.now - 4 * DAY)).sort((a, b) => tamEg(a).mod - tamEg(b).mod);
+      const ut = [l[0], l[l.length - 1]]; s.tamdjur = tamdjurOf(s).filter(d => !l.includes(d) || ut.includes(d)); return ut;
+    };
+    // en tornado och en rak bit av banan med fri mark: a är platsen på banan, (nx, ny) rakt åt sidan
+    const plats = (ok: (s: SIM.State, a: { x: number; y: number }, nx: number, ny: number) => boolean) => {
+      for (let seed = 3; seed < 30; seed++) {
+        const s = SIM.createState(seed, START); klockan(s, 10); skickaTornado(s, 'medel');
+        const t = s.tornado!, m = SIM.bynsMitt(s);
+        for (let u = 0.25; u < 0.75; u += 1 / t.L) {
+          const a = tornadoPos(t, u), f = tornadoPos(t, u - 12 / t.L), b = tornadoPos(t, u + 12 / t.L), l = Math.hypot(b.x - f.x, b.y - f.y);
+          if (l < 23.9 || Math.hypot(a.x - m.x, a.y - m.y) < 25) continue; // rakt, och en bit från husen
+          for (const sid of [1, -1]) { const nx = -(b.y - f.y) / l * sid, ny = (b.x - f.x) / l * sid; if (ok(s, a, nx, ny)) return { s, t, a, nx, ny, dx: (b.x - f.x) / l, dy: (b.y - f.y) / l }; }
+        }
+      }
+    };
+    const fri = (s: SIM.State, x: number, y: number) => inMap(Math.floor(x), Math.floor(y)) && SIM.vattenNu(s)[Math.floor(y) * W + Math.floor(x)] !== SIM.T.Vatten && !blocked(s, x, y);
+    // hagen, 16 rutor i sida, med mitten 9 rutor från banan
+    const h = { id: 77, x: 0, y: 0, w: 16, h: 16 };
+    const p1 = plats((s, a, nx, ny) => {
+      h.x = Math.round(a.x + nx * 9) - 8; h.y = Math.round(a.y + ny * 9) - 8;
+      for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) if (!fri(s, x + 0.5, y + 0.5)) return false;
+      return true;
+    });
+    if (!p1) return [['en hage på fri mark intill banan', false]];
+    const { s, t } = p1, x0 = h.x + 8, y0 = h.y + 8, d0 = franBana(t, x0, y0), nara = zonerOf(t)[1] + 0.5;
+    (s.hagar ??= []).push(h);
+    const djur = par(s, 'far', x0, y0), [radd, modig] = djur.map(d => { d.hage = h.id; return { d, fly: Infinity, bort: 0, till: 0 }; });
+    medan(s, () => {
+      const p = tornadoPos(t, t.u);
+      for (const r of [radd, modig]) {
+        if ((r.d.x !== x0 || r.d.y !== y0) && !r.d.mal && r.fly === Infinity) { r.fly = s.now; r.till = Math.hypot(p.x - x0, p.y - y0); }
+        r.bort = Math.max(r.bort, franBana(t, r.d.x, r.d.y));
+      }
+    }, () => { for (const r of [radd, modig]) if (r.fly === Infinity) { r.d.mal = undefined; r.d.x = x0; r.d.y = y0; } }); // betet flyttar dem inte före flykten
+    const lever = [radd, modig].map(r => tamdjurOf(s).includes(r.d));
+    // fria får mitt på banan
+    const p2 = plats((q, a) => fri(q, a.x, a.y))!;
+    const fria = Array.from({ length: 10 }, () => nyttTamdjur(p2.s, 'far', p2.a.x, p2.a.y, undefined, p2.s.now - 4 * DAY));
+    medan(p2.s, () => {});
+    const kvar = fria.filter(d => tamdjurOf(p2.s).includes(d)).length;
+    // oxen för släden: den räddaste och den modigaste lika långt från tornadon, mellan deras gränser
+    const o = SIM.createState(4, START); klockan(o, 10); skickaTornado(o, 'medel');
+    const m = SIM.bynsMitt(o), [ro, mo] = par(o, 'oxe', m.x, m.y), gr = (d: SIM.Tamdjur) => SIM.TAMFLYKT.r * (1.5 - tamEg(d).mod) * (zonerOf(o.tornado!)[1] + 0.5), L = (gr(ro) + gr(mo)) / 2;
+    const kuskar = vuxna(o).slice(0, 2), ot = o.tornado!;
+    ot.u = 0.5; o.now = ot.fran + (ot.till - ot.fran) / 2;
+    const mitt = tornadoPos(ot, 0.5), spann = [ro, mo].map((d, i) => {
+      const p = kuskar[i], v = [0, 1, 2, 3, 4, 5, 6, 7].map(k => k * Math.PI / 4).find(k => fri(o, mitt.x + Math.cos(k) * L, mitt.y + Math.sin(k) * L) && fri(o, mitt.x + Math.cos(k) * (L + 1), mitt.y + Math.sin(k) * (L + 1))) ?? 0;
+      d.x = p.x = mitt.x + Math.cos(v) * L; d.y = p.y = mitt.y + Math.sin(v) * L;
+      p.task = { act: 'bara', phase: 'back', tx: 0, ty: 0, until: o.now + HOUR, carry: 0, items: { virke: 2 } };
+      const g = SIM.newTing(o, 'slade', 1, SIM.BYN); SIM.taFordon(o, p, p.task!, g.id, d.id); return { p, g };
+    });
+    SIM.tamFaraSteg(o, 1);
+    const slet = spann[0].g.djur === undefined && spann[0].g.lass === undefined && spann[0].g.x !== undefined && spann[0].p.task === undefined, kvarSpand = spann[1].g.djur === mo.id && spann[1].g.lass === spann[1].p.id;
+    const f = (n: number) => n.toFixed(1);
+    return [
+      [`det räddhågade fåret (mod ${tamEg(radd.d).mod.toFixed(2)}) flyr när tornadon är ${f(radd.till)} rutor bort, det modiga (${tamEg(modig.d).mod.toFixed(2)}) när den är ${f(modig.till)} rutor bort`, radd.fly < modig.fly && modig.fly < Infinity],
+      [`båda börjar fly innan tornadon är nära dem (${f(nara)} rutor) och lever (${lever.join(', ')})`, modig.till > nara && radd.till > nara && lever.every(Boolean)],
+      [`det räddhågade hamnar längre från banan (${f(radd.bort)} mot ${f(modig.bort)} rutor, båda började ${f(d0)} bort)`, radd.bort > modig.bort && modig.bort > d0],
+      [`de flesta får som står fria mitt på banan, där kärnan dödar alla som står kvar, hinner undan (${kvar} av 10 lever)`, kvar > 5],
+      [`den räddhågade oxen sliter sig från släden, som står kvar med lasset (${slet}); den modiga lika långt bort är kvar förspänd (${kvarSpand})`, slet && kvarSpand],
     ];
   },
 };
