@@ -242,6 +242,7 @@ export interface Jaktforsok {
 export interface Person {
   smutsH?: number; // smutsiga händer sedan den tiden (steg 16.3.104): efter en handling som smutsar (smutsar i ACTS), tills hen badat eller sköljt dem (halsa.ts)
   hird?: { ed?: number; t: number }; // med i hirden (hird.ts, steg 15.5.5): hersiren hen svurit trohet och när
+  vaktT?: number; // när hen senast stod på post (vaktSteg i vakt.ts, steg 16.3.329): läses bara av fliken Omvärlden
   vapenHamta?: number; // vapnet p ska hämta innan hen går till platsen (vakt.ts, steg 15.5.2)
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
   tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): timmar tränade, timmar räknade, färdigheten och hersirens fart

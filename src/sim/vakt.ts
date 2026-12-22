@@ -171,6 +171,7 @@ export function bokadeVapen(s: State) {
 }
 // medan vakten står vid elden eller vid ett stopp (MEDAN i steg.ts): när stoppet är slut går hen vidare
 export function vaktSteg(s: State, p: Person, tk: Task) {
+  p.vaktT = s.now; // på post (steg 16.3.329)
   if (tk.runda === undefined) { tk.runda = Math.floor(rnd(s, 'vakt', p) * VAKT.punkter); tk.vidEld = true; taVapen(s, p); vapenForst(s, p, tk); } // vakten hämtar vapnet där det ligger (steg 15.5.2)
   if (tk.stopp === undefined) { tk.stopp = s.now + mellan(s, p, tk.vidEld ? VAKT.eldMin : VAKT.stoppMin); return; }
   if (s.now < tk.stopp) return;
