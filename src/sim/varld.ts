@@ -12,6 +12,7 @@ import { newTing } from './agande';
 import { BYN } from './egendom';
 import { isTool } from './saker';
 import { MATERIAL, isWall } from './byggnad';
+import { utanBuskar } from './mark';
 import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
 import { KARTA, behoverStorreKarta, storreKarta } from './kartflytt';
@@ -64,6 +65,7 @@ function skapaBy(seed: number, now: number, storlek: { W: number; H: number }): 
   const s = tomBy(seed, now, now, storlek);
   setStock(s, { bar: 30, grenar: 20 });
   stallVagn(s);
+  utanBuskar(s); // de slog läger där det var fritt (steg 16.3.202)
   const adults: [string, number][] = [['m', 30], ['k', 27], ['m', 23], ['k', 21]];
   for (const [sex, age] of adults) s.people.push(newPerson(s, sex as 'm' | 'k', now - (age + rnd(s, 'folk')) * DAY));
   const [a, b, c, d] = s.people;
@@ -383,6 +385,7 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const t = p.task; for (const k of Object.keys(t?.items ?? {})) if (isTool(k)) { ny(k, t!.cond?.[k] ?? 1, t!.items![k], t!.ag?.[k], p); delete t!.items![k]; delete t!.cond?.[k]; delete t!.ag?.[k]; } }
     const h = s.handlare; if (h) h.varor = h.varor.flatMap(w => isTool(w.k) && w.n > 1 ? Array.from({ length: Math.floor(w.n) }, () => ({ ...w, n: 1 })) : [w]);
   }],
+  [84, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

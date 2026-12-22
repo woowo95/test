@@ -7,8 +7,9 @@ import { hash } from './karta';
 // Högt gräs som ingen gått på på länge kan bli en buske, och sedan växer skogen in genom buskarna. Buskar blir oftast i
 // skogsbrynet, i gläntorna och på öppen mark: chansen är mindre ju fler stora träd som står runt rutan (trängseln, mark.ts).
 // En buske är ett slags mark (markslag i mark.ts), inte en sak: den gör gången långsammare som ungskog, ger grenar åt den som
-// samlar där, brinner lätt (BRAND.buske), och kaninerna trivs i den (fynd.ts). Där något byggs, ett fält röjs eller en stig
-// trampas upp försvinner busken, och när ett träd växt till skog tar skogen över.
+// samlar där, brinner lätt (BRAND.buske), och kaninerna trivs i den (fynd.ts). Där ett fält röjs eller en stig trampas upp
+// försvinner busken, och när ett träd växt till skog tar skogen över. Där ett hus byggs eller ett lager ligger står den kvar tills
+// någon röjt den (projektet Röjning, buskHinder i skog.ts, steg 16.3.202), och den som ställer en station eller en eld röjer den.
 // Lagret g.buske (en byte per ruta, sparat i s.buskar): 0 till ORORD = hur många timmar det höga gräset stått orört, och
 // BUSKE + raden i BUSKAR = en buske av den sorten
 export const BUSKTAL = balans('buskar', {
@@ -53,7 +54,7 @@ export function grenFaktor(g: Ground, i: number) {
 // bären (fynd.ts, som importerar den här filen): om bär växer på rutan i dag (bärens mönster), och att bärbuskarna sås ut
 // när byn grundas (eller i en sparfil från före steg 6.5.4), där bären växer. fynd.ts sätter dem när den läses in
 export const barKrok = { vaxer: (_s: State, _i: number) => false, saUt: (_s: State, _g: Ground) => {} };
-// busken tas bort (rutan byggs på, röjs eller brinner)
+// busken tas bort (den röjs eller brinner)
 export function tabortBuske(g: Ground, i: number) { if (g.buske) g.buske[i] = 0; }
 export const nyaBuskar = () => new Uint8Array(W * H);
 // för scenariot: antalet buskar på kartan

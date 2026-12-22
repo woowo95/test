@@ -11,7 +11,7 @@ import { FOREST, Ground } from './vag';
 import { stadium, stadiumAv } from './trad';
 import { pickNarmaste } from './slump';
 import { Act, DAY, H, HOUR, HOUR_S, Person, SEC, State, Stock, Task, W, inMap } from './typer';
-import { bitAt, housesOf, iHusRek, type Rek } from './byggnad';
+import { bitAt, bitsOf, housesOf, iHusRek, type Rek } from './byggnad';
 import { ACTS, SNABBARE, redskapTal } from './handlingar';
 import { workRate } from './ekonomi';
 import { kroppFart } from './gang';
@@ -103,8 +103,33 @@ export function rojSpot(s: State, p: Person) {
 // slyet i gångstråken (steg 13.8.16): en buske, en planta eller ett ungträd som står i ett stråk röjs av projektet Röjning som träden
 // där (9.2.35), utan yxa och på lika lång tid som en fältruta. Först framför dörrarna, sedan närmast byn
 export const arSly = (g: Ground, i: number) => (g.trees[i] > 0 && g.trees[i] < FOREST) || arBuske(g, i);
-export function slySpot(s: State, p: Person) {
-  const g = groundOf(s), st = straken(s), taken = new Set(living(s).filter(q => q !== p && q.task?.act === 'rojaSly').map(q => tileOf(q.task!.tx, q.task!.ty)));
+// buskarna där något ska stå (steg 16.3.202): på en husplats (eller en annan ruta som byggs) väger busken som bygget den står i
+// vägen för, som stubben (stubbHinder), och i en lagerplats som träden där (rojBrist), efter hur stor del av platsen som har buskar.
+// Under en station tar den som ställer dit den bort busken (stationPaMarken i mark.ts), och på ett fält röjs den med fältet
+export function buskHinder(s: State): Map<number, number> {
+  const g = groundOf(s), ut = new Map<number, number>();
+  for (const q of bitsOf(s)) { const i = q.y * W + q.x; if (arBuske(g, i)) ut.set(i, 1); }
+  for (const z of s.lagren ?? []) {
+    const b: number[] = [];
+    for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (inMap(x, y) && arBuske(g, y * W + x)) b.push(y * W + x);
+    for (const i of b) ut.set(i, Math.max(ut.get(i) ?? 0, b.length / (z.w * z.h)));
+  }
+  return ut;
+}
+export const buskBrist = (s: State) => { let b = 0; for (const v of buskHinder(s).values()) b = Math.max(b, v); return b; };
+// slyet att röja: en buske där något ska stå när den bristen är störst (den med kortast väg per brist), annars slyet i stråken
+export function slySpot(s: State, p: Person): { x: number; y: number; i: number; hinder?: true } | undefined {
+  const buskar = buskHinder(s), strak = () => strakSly(s, p);
+  if (!buskar.size) return strak();
+  const taken = rojs(s, p); let best = -1, bd = Infinity, bb = 0;
+  for (const [i, b] of buskar) { bb = Math.max(bb, b); if (taken.has(i)) continue; const d = utanforByn(s, i % W, Math.floor(i / W)) / b; if (d < bd) { bd = d; best = i; } }
+  const hinder = best < 0 ? undefined : { x: (best % W) + 0.5, y: Math.floor(best / W) + 0.5, i: best, hinder: true as const };
+  return bb >= slyBrist(s) ? hinder ?? strak() : strak() ?? hinder;
+}
+// rutorna där någon annan än utom håller på att röja sly
+const rojs = (s: State, utom: Person) => new Set(living(s).filter(q => q !== utom && q.task?.act === 'rojaSly').map(q => tileOf(q.task!.tx, q.task!.ty)));
+function strakSly(s: State, p: Person) {
+  const g = groundOf(s), st = straken(s), taken = rojs(s, p);
   let best = -1, bd = Infinity;
   for (const v of st.vagar) for (const i of v.rutor) {
     if (!arSly(g, i) || taken.has(i)) continue;

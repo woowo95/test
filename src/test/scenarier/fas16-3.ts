@@ -6877,3 +6877,92 @@ SCENARIER.faltarbetstid = {
     ];
   },
 };
+
+SCENARIER.buskbygge = {
+  text: 'Steg 16.3.202: buskarna röjs innan något byggs på dem. Ett hus planerat på rutor med buskar byggs där först när projektet Röjning har tagit bort dem, på 3 minuter var och utan yxa, och i en lagerplats läggs inget på en buske. Busken försvinner inte av sig själv. Där en station, en lägereld eller byns eld ställs tas busken bort, och där växer ingen ny',
+  kor: () => {
+    const { W, MIN, ODLING } = SIM;
+    const xy = (i: number) => `${i % W},${Math.floor(i / W)}`;
+    const busk = (s: SIM.State, i: number) => { const g = SIM.groundOf(s); g.trees[i] = 0; g.cover[i] = 1; g.buske![i] = SIM.BUSKE; s.stubbar = s.stubbar?.filter(k => k.y * W + k.x !== i); };
+    const ny = () => { const s = SIM.createState(3, START); klockan(s, 8); tandEld(s, 20); setFood(s, 3000); for (const k of ['ved', 'virke', 'plankor', 'lera', 'sten', 'grenar', 'rep']) SIM.setAmount(s, k, 60); return s; };
+
+    // huset: fyra buskar på platsen. Ingen har någon yxa ledig, så att det är händerna som röjer
+    const s = ny(); byggare(s); s.byggSok = undefined; SIM.planBuild(s);
+    const h = housesOf(s)[0];
+    if (!h) return [['byn planerar ett hus', false]];
+    const g = SIM.groundOf(s), bitar = bitsOf(s).filter(b => b.hus === h.id && b.b < 1), pa = [0, 1, 2, 3].map(k => bitar[Math.floor(k * bitar.length / 4)]), rutor = pa.map(b => b.y * W + b.x);
+    for (const b of bitar) g.trees[b.y * W + b.x] = 0;
+    for (const i of rutor) busk(s, i);
+    // bara marken växer, ingen är där: buskarna står kvar
+    const c = SIM.cloneState(s); SIM.gridOf(c);
+    for (let t = 0; t < 48; t++) { c.now += HOUR; SIM.growGround(c, 1, 2); }
+    const orord = rutor.filter(i => SIM.arBuske(SIM.groundOf(c), i)).length;
+    const brist = SIM.buskBrist(s), fria = pa.filter(b => SIM.bitFri(s, b)).length;
+    let forTidigt = 0, medTool = false, utanArbete = 0, byggdUnder = 0, tim = 0;
+    const tider: number[] = [], start = new Map<SIM.Task, number>();
+    let fore = new Set(rutor), rojda = 0;
+    const klara = () => pa.every(b => b.b >= 1);
+    for (; tim < 5 * 24 && !klara(); tim++) kor(s, 1, v => {
+      for (const p of living(v)) { const t = p.task; if (t?.act === 'rojaSly' && t.phase === 'do' && !start.has(t)) { start.set(t, v.now); tider.push((t.until - v.now) / MIN); medTool ||= !!t.tool; } }
+      for (const b of pa) if (SIM.arBuske(g, b.y * W + b.x) && b.b > 0) forTidigt++;
+      if (fore.size && bitar.some(b => b.b > 0)) byggdUnder++;
+      const nu = new Set(rutor.filter(i => SIM.arBuske(g, i))), borta = fore.size - nu.size, n = v.stat?.slyRojt ?? 0;
+      if (borta > n - rojda) utanArbete += borta - (n - rojda);
+      rojda = n; fore = nu;
+    });
+
+    // lagerplatsen: en buske på en tom ruta. Rutan rymmer inget förrän den är röjd
+    const l = ny(), z = SIM.zonesOf(l)[0], lg = SIM.groundOf(l);
+    let li = -1;
+    for (let y = z.y; y < z.y + z.h && li < 0; y++) for (let x = z.x; x < z.x + z.w && li < 0; x++) if (!SIM.stationAt(l, x, y) && !SIM.isStored(l, x, y) && !(l.stackar ?? []).some(a => a.x === x && a.y === y)) li = y * W + x;
+    if (li < 0) { const a = l.stackar!.find(q => SIM.inZone(z, q.x, q.y) && !SIM.stationAt(l, q.x, q.y))!; li = a.y * W + a.x; l.stackar = l.stackar!.filter(q => q !== a); SIM.changed(l); }
+    busk(l, li);
+    const lagerBrist = SIM.buskBrist(l), paBusken = () => (l.stackar ?? []).some(a => a.y * W + a.x === li);
+    for (let n = 0; n < 60; n++) SIM.put(l, 'sten', 20); // mer än lagret rymmer
+    const iBusken = paBusken();
+    let lt = 0; for (; lt < 3 * 24 && SIM.arBuske(lg, li); lt++) kor(l, 1);
+    const lagerRojd = !SIM.arBuske(lg, li) && (l.stat?.slyRojt ?? 0) >= 1;
+
+    // stationen och lägerelden: den som ställer dit dem tar bort busken, och ingen ny växer där
+    const stalld = (k: string) => {
+      const b = ny(), p = vuxna(b)[0]; byggare(b); p.tek = { ...p.tek, ...Object.fromEntries((SIM.stationDef(k)?.tek ?? []).map(t => [t, 1])) };
+      if (k === 'brasa') b.brasa = { x: SIM.eldPlats(b).x + 5, y: SIM.eldPlats(b).y + 4, vill: 1 } as SIM.State['brasa'];
+      for (const [m, n] of Object.entries(SIM.stationDef(k)!.av)) SIM.setAmount(b, m, n + 5);
+      const at = SIM.stationSite(b, k, p); if (!at) return undefined;
+      const { w, h: hh } = SIM.storlek(k, at.rot), r: number[] = [];
+      for (let y = at.y; y < at.y + hh; y++) for (let x = at.x; x < at.x + w; x++) { r.push(y * W + x); busk(b, y * W + x); }
+      const tk = p.task = { act: 'station', tool: k, phase: 'do', tx: at.x + 0.5, ty: at.y + 0.5, until: b.now, carry: 0, why: '' } as SIM.Task;
+      SIM.startStation(b, p, tk);
+      const t = SIM.stationerOf(b).find(q => q.k === k), q0 = r.filter(i => SIM.arBuske(SIM.groundOf(b), i)).length;
+      if (!t) return undefined;
+      if (k === 'brasa') { t.kvar = 0; SIM.nyEld(b, t); } else t.kvar = 0;
+      SIM.touch(b);
+      const bg = SIM.groundOf(b), intill = [r[0] - 3, r[0] + 3 * W, r[0] - 3 * W];
+      let vaxt = 0, bredvid = 0;
+      for (let d = 0; d < 400 * 24; d += 24) { b.now += 24 * HOUR; for (const i of [...r, ...intill]) { bg.trees[i] = 0; bg.cover[i] = 1; } SIM.growGround(b, 24, 2); vaxt += r.filter(i => SIM.arBuske(bg, i)).length; bredvid = Math.max(bredvid, intill.filter(i => SIM.arBuske(bg, i)).length); }
+      return { rutor: r.length, kvar: q0, vaxt, bredvid, eld: b.eldar?.length ?? 0 };
+    };
+    const bank = stalld('slaktbank'), brasa = stalld('brasa');
+    // byns eld flyttas till en plats med buskar
+    const e = ny(), p = vuxna(e)[0], f0 = SIM.eldPlats(e); let mal: { x: number; y: number } | undefined;
+    for (let r = 4; r < 14 && !mal; r++) for (let dy = -r; dy <= r && !mal; dy++) for (let dx = -r; dx <= r && !mal; dx++) if (SIM.eldKanSta(e, f0.x + dx, f0.y + dy)) mal = { x: f0.x + dx, y: f0.y + dy };
+    const eldBuskar = () => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (SIM.arBuske(SIM.groundOf(e), (mal!.y + dy) * W + mal!.x + dx)) n++; return n; };
+    if (mal) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) busk(e, (mal.y + dy) * W + mal.x + dx);
+    const eldFore = mal ? eldBuskar() : 0;
+    if (mal) { e.fire.flytt = { ...mal, varfor: 'vuxit' }; SIM.flyttaElden(e, p); }
+    const eldEfter = mal ? eldBuskar() : -1;
+
+    return [
+      [`fyra buskar på husets plats (${rutor.map(xy).join(' ')}) står kvar efter två dygn när ingen röjer (${orord})`, orord === 4],
+      [`de spärrar sina rutor (${fria} fria), och projektet Röjning får husets brist (${brist})`, fria === 0 && brist === 1],
+      [`inget byggs på en ruta med en buske (${forTidigt}), men husets andra rutor väntar inte (${byggdUnder})`, forTidigt === 0],
+      [`alla buskar försvann genom arbete (${utanArbete} utan, ${s.stat?.slyRojt ?? 0} röjda)`, utanArbete === 0 && (s.stat?.slyRojt ?? 0) >= 4],
+      [`röjningen tar ${tider.map(t => t.toFixed(1)).join(', ')} minuter, utan yxa (${!medTool})`, tider.length >= 4 && tider.every(t => t > 0.5 && t <= ODLING.rojaMin + 0.1) && !medTool],
+      [`rutorna är byggda när buskarna är borta (efter ${tim} timmar)`, klara()],
+      [`en buske i lagret ger en brist efter sin del av platsen (${lagerBrist.toFixed(3)}), inget läggs på den (${iBusken}) och den röjs (efter ${lt} timmar)`, Math.abs(lagerBrist - 1 / (z.w * z.h)) < 1e-9 && !iBusken && lagerRojd],
+      [`en station på ${bank?.rutor} rutor med buskar: ${bank?.kvar} kvar när den ställs, och ${bank?.vaxt} växer där på 400 dygn (400 år i spelet), men ${bank?.bredvid} en bit bort`, !!bank && bank.bredvid > 0 && bank.kvar === 0 && bank.vaxt === 0],
+      [`en lägereld till: ${brasa?.kvar} kvar, och ${brasa?.vaxt} växer där, men ${brasa?.bredvid} en bit bort`, !!brasa && brasa.bredvid > 0 && brasa.eld === 1 && brasa.kvar === 0 && brasa.vaxt === 0],
+      [`byns eld flyttas till en plats med ${eldFore} buskar: ${eldEfter} kvar`, eldFore === 9 && eldEfter === 0],
+    ];
+  },
+};

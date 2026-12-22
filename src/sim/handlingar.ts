@@ -379,7 +379,7 @@ const DEF = {
   ang: { namn: 'Märker ut en slåtteräng', slag: 'odla', verb: 'märker ut en äng' }, // slatter.ts (steg 10.2.36)
   valla: { namn: 'Vallar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'vallar', yrke: 'Herde', foljer: { fas: 'go', djur: true }, framme: true }, // tamdjur.ts (steg 9.8.4)
   staket: { namn: 'Sätter staket runt fältet', slag: 'odla', verb: 'sätter staket', tungt: true }, // odling.ts (steg 9.7.10)
-  rojaSly: { namn: 'Röjer sly i ett stråk', vidRutan: true, slag: 'tra', verb: 'röjer sly', stilla: true }, // en buske, planta eller ett ungträd i ett gångstråk, utan yxa (skog.ts, steg 13.8.16)
+  rojaSly: { namn: 'Röjer sly', vidRutan: true, slag: 'tra', verb: 'röjer sly', stilla: true }, // en buske, planta eller ett ungträd i ett gångstråk, eller en buske där något ska byggas, utan yxa (skog.ts, steg 13.8.16 och 16.3.202)
   stada: { namn: 'Städar', slag: 'hantverk', verb: 'städar', framme: true, stilla: true, fardighet: 'hantverk', kunna: 0.2 }, // torkar golvet ruta för ruta (stada.ts, steg 14.1.2)
   sopor: { namn: 'Bär resterna till sophögen', slag: 'hantverk', verb: 'bär bort resterna' }, // rester.ts (steg 9.7.5)
   tomma_latrin: { smutsar: true, namn: 'Tömmer latrinen i komposten', slag: 'hantverk', verb: 'tömmer latrinen', tungt: true, framme: true }, // framme: krukan från fängelset räknas från framkomsten (steg 16.1.155) // rester.ts (steg 9.7.6)

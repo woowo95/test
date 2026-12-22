@@ -2156,7 +2156,7 @@ SCENARIER.skogsvard = {
 };
 
 SCENARIER.buskar = {
-  text: 'Steg 6.5.3: buskarna. Högt gräs som ingen gått på på tio dygn kan bli en buske, oftast där få stora träd står runt. En buske är tung att gå igenom, ger grenar, brinner lätt, försvinner där något byggs och sparas med byn',
+  text: 'Steg 6.5.3: buskarna. Högt gräs som ingen gått på på tio dygn kan bli en buske, oftast där få stora träd står runt. En buske är tung att gå igenom, ger grenar, brinner lätt, röjs där något byggs och sparas med byn',
   kor: () => {
     const s = createState(3, START), g = groundOf(s);
     // den öppna marken utanför byn: helt uppvuxet gräs, och ingen går där (bara marken växer, ingen tar steg)
@@ -2179,9 +2179,11 @@ SCENARIER.buskar = {
     const gren = b >= 0 ? SIM.grenFaktor(g, b) : 0, grenUtan = SIM.grenFaktor(g, glest.find(i => !SIM.arBuske(g, i) && SIM.grenFaktor(g, i) === 1) ?? 0);
     // sparas med byn
     const c = cloneState(s), lika = SIM.antalBuskar(groundOf(c)) === SIM.antalBuskar(g) && SIM.arBuske(groundOf(c), b);
-    // där något byggs försvinner busken
+    // där något byggs står busken kvar tills någon röjt den (steg 16.3.202)
     const fore2 = g.built; g.built = new Uint8Array(W * W); if (b >= 0) g.built[b] = 1;
     growGround(s, 1, 2);
+    const kvarBygge = b >= 0 && SIM.arBuske(g, b);
+    if (b >= 0) SIM.slyRojt(s, b % W + 0.5, Math.floor(b / W) + 0.5);
     const bort = b >= 0 && !SIM.arBuske(g, b); g.built = fore2;
     const pc = (v: number) => `${Math.round(v * 100)} %`;
     return [
@@ -2194,7 +2196,7 @@ SCENARIER.buskar = {
       [`den som samlar vid en buske hittar fler grenar (${gren} mot ${grenUtan})`, gren > 1 && grenUtan === 1],
       ['en buske brinner lätt', SIM.BRAND.buske[0] >= SIM.BRAND.hog[0]],
       ['buskarna sparas med byn', lika],
-      ['där något byggs försvinner busken', bort],
+      ['där något byggs står busken kvar tills den röjs', kvarBygge && bort],
     ];
   },
 };

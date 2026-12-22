@@ -175,9 +175,9 @@ export function byggKlart(s: State, h0?: SIM.Hus) {
   s.stackar = (s.stackar ?? []).filter(a => !inne.includes(a));
   for (const a of inne) SIM.put(s, a.k, a.n, a.ag, a.c);
   SIM.changed(s); h.barUt = undefined;
-  // träden på platsen är fällda och stubbarna bortgrävda (steg 8.1.14: husen tar ingen hänsyn till träden)
+  // träden på platsen är fällda, buskarna röjda och stubbarna bortgrävda (steg 8.1.14: husen tar ingen hänsyn till träden)
   const g = SIM.groundOf(s);
-  for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) g.trees[y * SIM.W + x] = 0;
+  for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) { g.trees[y * SIM.W + x] = 0; SIM.tabortBuske(g, y * SIM.W + x); }
   s.stubbar = s.stubbar?.filter(k => !(k.x >= h.x && k.y >= h.y && k.x < h.x + h.w && k.y < h.y + h.h)); SIM.touch(s);
   return h;
 }

@@ -20,6 +20,7 @@ import { BYN, Del, kyrkaId, sumOf } from './egendom';
 import { budgetAv, budgetFor, budgetId } from './budget';
 import { fellingTiles, kronaOver } from './skog';
 import { stubbeOn } from './stubbar';
+import { arBuske } from './buskar';
 import { FOREST } from './vag';
 import { husIText, HUS, bedTile, familjOf, flyttRumFn, fnOf, husKlar, husSovPersoner } from './byggnader';
 import { GRANNAR4, HOUR_S, Person, State, Task, W, inMap } from './typer';
@@ -162,9 +163,9 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
 }
 // materialet en lagning kräver: en del av det nya, i hela saker och minst en (steg 3.6.13: inga resurser i decimaler)
 export const lagKostnad = (M: { n: number }) => M.n > 0 ? Math.max(1, Math.floor(M.n / BYGG.lagMatDiv)) : 0;
-// är platsen fri att bygga på (steg 13.10.28): inget träd, ingen stubbe, ingen eld (den flyttas, eldflytt.ts) och för en vägg
+// är platsen fri att bygga på (steg 13.10.28): inget träd, ingen buske (den röjs först, steg 16.3.202), ingen stubbe, ingen eld (den flyttas, eldflytt.ts) och för en vägg
 // ingen stock (steg 8.1.13)
-export const bitFri = (s: State, b: Bit) => b.b >= 1 || !(treeOn(s, b) || stubbeOn(s, b.x, b.y) || vidElden(s, b.x, b.y) || (b.k === 'vagg' && (s.stockar ?? []).some(k => Math.floor(k.x) === b.x && Math.floor(k.y) === b.y)));
+export const bitFri = (s: State, b: Bit) => b.b >= 1 || !(treeOn(s, b) || arBuske(groundOf(s), b.y * W + b.x) || stubbeOn(s, b.x, b.y) || vidElden(s, b.x, b.y) || (b.k === 'vagg' && (s.stockar ?? []).some(k => Math.floor(k.x) === b.x && Math.floor(k.y) === b.y)));
 // material som fattas på bygget eller lagningen
 export function needOf(b: Bit) {
   const M = MATERIAL[b.m];
