@@ -28,6 +28,8 @@ export const BYREL = balans('byrel', {
   // verkan av handlingarna i BYHANDELSER
   handel: 2, gava: 1, turne: 5, besked: 3, ovanligt: 6, mottagen: 3, bortvisad: 6, bemott: 2, illaBemott: 3,
   lurad: 10, ingenAffar: 10, fredslut: 30, ran: 10, plundring: 20, dodade: 15, skandad: 5, bruten: 25, slappt: 6, avrattad: 20, banerTaget: 15,
+  dodGlom: 0.1, // minnet av dem en annan by dödat bleknar så mycket per dygn (hämnden, steg 16.3.271) ...
+  dodGlomt: 0.1, // ... och när det är mindre än så är det glömt
   turneMinns: 6, // en by minns den från huvudbyn som uppträtt där så många dygn (år i spelet), och dess handlare talar om hen så länge (steg 11.8.18)
 });
 type Tal = keyof typeof BYREL;
@@ -119,6 +121,15 @@ export function klanHandelse(vl: Varlden | undefined, k: Klan, id: ByHandelseId,
   if (vl && vl.huvud !== undefined && k.rad !== undefined) byHandelse(vl, id, vl.huvud, k.rad, mangd);
   else { const h: ByHandelse = BYHANDELSER[id]; andraInst(k, h.tecken * BYREL[h.tal] * mangd); }
 }
+// ---------- de dödade (steg 16.3.271, Striden i detalj: Anfallarna) ----------
+// En by minns hur många av dess folk en annan by har dödat (vl.dodade, nyckeln "a>b": a:s döda för b:s hand). Talet bleknar med
+// BYREL.dodGlom per dygn (ett år i spelet), så att det säger både hur många och hur nyligen, och hämnden väljs ur det
+// (byhandling.ts). De som huvudbyn dödat minns byn med namn (Klan.doda, rader.ts), och de bleknar lika fort (dodVikt)
+export const dodVikt = (n: number, dygn: number) => n * (1 - BYREL.dodGlom) ** Math.max(0, dygn);
+export const dodadeAv = (vl: Varlden, a: number, b: number) => vl.dodade?.[nyckel(a, b)] ?? 0;
+export function minnsDodade(vl: Varlden, a: number, b: number, n: number) { if (n > 0) (vl.dodade ??= {})[nyckel(a, b)] = dodadeAv(vl, a, b) + n; }
+// hämnden är tagen: byn a glömmer dem som b dödat
+export function hamndTagen(vl: Varlden, a: number, b: number) { if (vl.dodade) delete vl.dodade[nyckel(a, b)]; }
 // en gång om dygnet (ett år i spelet): varje relation glöms mot grundläget, minst ett steg
 const glom = (v: number, mal: number) => v === mal ? v : v - Math.sign(v - mal) * Math.min(Math.abs(v - mal), Math.max(1, Math.round(Math.abs(v - mal) * BYREL.glom)));
 export function relGlom(vl: Varlden) {
@@ -127,6 +138,7 @@ export function relGlom(vl: Varlden) {
     vl.rel![k] = glom(vl.rel![k], grundlage(vl, a, b));
   }
   if (vl.huvud !== undefined) for (const r of vl.rader ?? []) if (r.syn) r.syn.inst = glom(r.syn.inst, grundlage(vl, r.nr, vl.huvud));
+  for (const k of Object.keys(vl.dodade ?? {})) { const v = dodVikt(vl.dodade![k], 1); if (v < BYREL.dodGlomt) delete vl.dodade![k]; else vl.dodade![k] = v; }
   // minnet av en fientlig handling (det ovänliga beskedet och anfallet, vl.ovanligt) bleknar på samma sätt, och när det nått
   // grundläget är det glömt (steg 15.1.74)
   for (const k of Object.keys(vl.ovanligt ?? {})) {

@@ -11,7 +11,7 @@
 // Ur den långa kodkartan (steg 16.1.47):
 // `BYANFALL` (balanstal), `anfallUtr` (teknikernas styrka och rikedomen), `forsvarare`, `flockStorlek`, `vinstChans`
 // (kraften i kvadrat; försvararna slåss hemma) och `anfallUtfall` (hela döda på båda sidor och hela saker som byte, med
-// världens slump). Vem som anfaller står i BYHANDLINGAR (raden `plundra` i byhandling.ts: fejden eller svälten, ledarens
+// världens slump). Vem som anfaller står i BYHANDLINGAR (raderna `plundra`, `hamnas` och `heligt` i byhandling.ts: viljan, ledarens
 // aggression och trons krigiskhet), och flocken är en färd med `anfall` som avgörs i `anfallFram`.
 import { balans } from './balans';
 import { lever } from './rad';

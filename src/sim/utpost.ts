@@ -200,12 +200,12 @@ export function overge(s: State, vl: Varlden, u: VarldRad, t: number) {
   if (p) glomsPlats(s, vl, p);
   varldHandelse(vl, 'upplost', t, { by: u.nr });
 }
-// raden tas bort ur världen (steg 12.1.146): krönikan behåller namnet, och byarnas relationer, lägen och släktband med den glöms
+// raden tas bort ur världen (steg 12.1.146): krönikan behåller namnet, och byarnas relationer, lägen, släktband och döda med den glöms
 export function glomRad(vl: Varlden, r: VarldRad) {
   vl.rader = (vl.rader ?? []).filter(q => q !== r);
   for (const h of vl.kronika ?? []) { if (h.by === r.nr) h.byNamn = r.namn; if (h.mot === r.nr) h.motNamn = r.namn; }
   const med = (k: string) => k.split(/[>-]/).map(Number).includes(r.nr);
-  for (const m of [vl.rel, vl.lage, vl.ovanligt, vl.slakt]) if (m) for (const k of Object.keys(m)) if (med(k)) delete m[k];
+  for (const m of [vl.rel, vl.lage, vl.ovanligt, vl.slakt, vl.dodade]) if (m) for (const k of Object.keys(m)) if (med(k)) delete m[k];
 }
 // de som går hem kommer fram med det de bär
 KOHANDELSER.hemTill = (_s, vl, p) => {
