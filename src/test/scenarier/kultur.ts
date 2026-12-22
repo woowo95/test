@@ -3428,6 +3428,38 @@ SCENARIER.troshusut = {
   },
 };
 
+// bröllopet hålls som i spelet: paret har varit tillsammans länge nog och gifter sig (stepRelationer), bröllopet står i kön och
+// hålls när dess tid kommer (ritualTimme)
+SCENARIER.brollopsfamilj = {
+  text: 'Steg 16.3.220: bröllopet för familjerna närmare varandra. När bröllopet är slut är relationen bättre mellan brudens och brudgummens föräldrar och syskon, var och en i den ena familjen med var och en i den andra, och relationen minns bröllopet. Inom familjen och till dem utanför ändras inget, och inget händer förrän bröllopet är slut',
+  kor: () => {
+    const { s } = medTro(); setFood(s, 200); klockan(s, 16); tandEld(s);
+    const [brud, brudgum, mor, bror, svarfar, svagerska, utanfor] = (['k', 'm', 'k', 'm', 'm', 'k', 'm'] as const).map((k, i) => nyInvanare(s, k, [22, 23, 50, 25, 52, 26, 40][i]!)) as [SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person, SIM.Person];
+    brud.mother = bror.mother = mor.id; brudgum.father = svagerska.father = svarfar.id;
+    const op = (a: SIM.Person, b: SIM.Person) => SIM.getRel(s, a, b).op;
+    const mellan = [[mor, svarfar], [mor, svagerska], [bror, svarfar], [bror, svagerska]] as const, andra = [[mor, bror], [svarfar, svagerska], [mor, utanfor], [svarfar, utanfor], [bror, utanfor], [mor, brudgum]] as const;
+    for (const [a, b] of [...mellan, ...andra]) SIM.getRel(s, a, b).op = 5;
+    SIM.pair(s, brud, brudgum); SIM.getRel(s, brud, brudgum).par = s.now - (SIM.RELT.giftDygn + 1) * SIM.DAY;
+    SIM.stepRelationer(s);
+    const k = s.ritualKo?.find(r => r.k === 'brollop'), utlyst = !!k?.om?.includes(brud.id) && !!k.om.includes(brudgum.id);
+    s.ritualKo = k ? [k] : []; s.ritual = undefined;
+    if (k?.fran) s.now = Math.max(s.now, k.fran);
+    SIM.ritualTimme(s);
+    const r = s.ritual as SIM.Ritual | undefined, under = mellan.map(([a, b]) => op(a, b));
+    if (r) { ritualMed(s, r, SIM.living(s)); s.now = r.slut; SIM.ritualTimme(s); }
+    const efter = mellan.map(([a, b]) => op(a, b)), ovriga = andra.map(([a, b]) => op(a, b));
+    const text = SIM.relationText(s, mor, svarfar, SIM.getRel(s, mor, svarfar)).join(' '), utan = SIM.relationText(s, mor, utanfor, SIM.getRel(s, mor, utanfor)).join(' ');
+    return [
+      [`paret gifter sig och bröllopet hålls (${r?.namn ?? 'inget bröllop'})`, utlyst && r?.k === 'brollop'],
+      [`medan bröllopet pågår är relationen mellan familjerna som förut (${under.join(', ')})`, under.every(x => x === 5)],
+      [`efter bröllopet är relationen mellan brudens mor och brudgummens far bättre än före (5 → ${efter[0]})`, efter[0]! > 5],
+      [`också syskonen har kommit närmare den andra familjen (${efter.slice(1).join(', ')})`, efter.slice(1).every(x => x > 5)],
+      [`inom familjen, till den utanför och mellan svärmor och brudgum är relationen som förut (${ovriga.join(', ')})`, ovriga.every(x => x === 5)],
+      [`relationen minns bröllopet: "${text}"`, text.includes('bröllop') && !utan.includes('bröllop')],
+    ];
+  },
+};
+
 SCENARIER.troshusplan = {
   text: 'Steg 10.3.18: planen för trons hus bestäms del för del i trons krets ur TROSHUS_DELAR (storleken, formen, väggarna när byn kan bygga flera slags, och en fråga per möbel). Skalorna avgör vilket val som läggs fram, ett nej ger ett annat val en annan kväll, och namnet är den första raden i TROSHUSNAMN som passar',
   kor: () => {
