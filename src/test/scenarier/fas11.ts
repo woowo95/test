@@ -4899,10 +4899,14 @@ SCENARIER.fangar = {
     // gängets skäl ger den)
     const a = SIM.createState(6, START), [p0, p1] = SIM.living(a).filter(q => SIM.ageOf(q, a.now) >= SIM.ALDER.vuxen) as [SIM.Person, SIM.Person];
     const arena = (avsikt: SIM.Avsikt, svag: 0 | 1) => {
-      const k = [SIM.personKampe(a, p0, 1, 0, 3, 4), { ...SIM.personKampe(a, p1, 2, 1, 5, 4), avsikt: 'skada' as const }];
-      const st0 = SIM.nyStrid({ avsikt, w: 10, h: 8, kampar: k }, 7); st0.kampar[svag].modNu = 0.001; // den svaga har inget mod kvar
-      const st = SIM.stridTillSlut(st0);
-      return st.kampar[svag].lage;
+      // två jämnstarka: den tydligt svagare drar sig undan före första slaget i stället för att slåss (steg 16.3.184, scenariot hot)
+      const st = { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10 };
+      const k = [{ ...SIM.personKampe(a, p0, 1, 0, 3, 4), st }, { ...SIM.personKampe(a, p1, 2, 1, 5, 4), st, avsikt: 'skada' as const }];
+      const st0 = SIM.nyStrid({ avsikt, w: 10, h: 8, kampar: k }, 7);
+      while (!st0.slut && !st0.logg.some(r => r.h === 'traff' || r.h === 'miss')) SIM.stridSteg(st0); // striden har börjat
+      st0.kampar[svag].modNu = 0.001; // och sedan tar modet slut för den svaga
+      SIM.stridTillSlut(st0);
+      return st0.kampar[svag].lage;
     };
     const rovGer = arena('kuva', 1), byFly = arena('kuva', 0), skadaFly = arena('skada', 1);
     // byn med ett fängelse och seden Förlikning, och en rövare som anfaller
