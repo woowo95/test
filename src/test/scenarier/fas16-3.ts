@@ -6598,9 +6598,11 @@ SCENARIER.facklaeld = {
       return { kan, pa, brist, tand };
     };
     const sl = nasta('slack'), av = nasta('avbrot');
-    // den som måste gå på toa genast (Nöden) går också först efter facklan
+    // den som måste gå på toa genast (Nöden), till latrinen i mörkret, går också först efter facklan
     const nod = (() => {
-      const { s, f, p, e } = med(); Object.assign(p, plats(s, e, 20, 0)); p.toa = 0.01; p.task = undefined; SIM.chooseTask(s, p);
+      const { s, f, p, e } = med(), l = plats(s, e, 20, Math.PI / 4); Object.assign(p, plats(s, e, 20, 0)); p.toa = 0.01;
+      (s.stationer ??= []).push({ id: s.nextStation = (s.nextStation ?? 0) + 1, k: 'latrin', x: Math.floor(l.x), y: Math.floor(l.y), kvar: 0 } as SIM.Station); SIM.touch(s); // byns latrin ligger i mörkret
+      p.task = undefined; SIM.chooseTask(s, p);
       const tk = p.task as SIM.Task | undefined, pa = tk?.fackla?.ting === f.id, why = tk?.why ?? '';
       let tand = false;
       for (let t = 0; t < 600 && !tand && p.task === tk; t++) { SIM.step(s, 1); tand = f.tand === p.id; }
