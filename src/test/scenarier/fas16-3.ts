@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194 och 16.3.197).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192, 16.3.194, 16.3.197 och 16.3.198).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6763,5 +6763,53 @@ SCENARIER.fiskart = {
     ] as [string, boolean][]);
     const tva = (r: typeof a, i: string, m: string): [string, boolean] => [`tre arter: ${i} och sik först, sedan ${m}. Hen bär ${JSON.stringify(r.borda)}, och på stranden ligger ${r.mark[m]} ${m} som är hens`, r.fangade === 3 && r.borda[i] === 1 && r.borda.sik === 1 && !r.borda[m] && r.mark[m] === 1 && r.raknat[i] === 1 && r.raknat[m] === 1];
     return [...rader, tva(ag, 'abborre', 'gadda'), tva(ga, 'gadda', 'abborre')];
+  },
+};
+
+SCENARIER.kalfrost = {
+  text: 'Steg 16.3.198: istiden har ingen egen regel på fältet, bara temperaturen. Istiden börjar och det är −5 grader på ett fält med kål, bönor och jordgubbar: bönorna dör, och kålen står kvar och skördas av invånarna. Under kålens frostgräns dör också kålen, och jordgubbarna vilar. En mild timme i istiden (över ODLING.vaxGrad) växer kålen, en kall växer inget',
+  kor: () => {
+    const { GRODOR, ODLING } = SIM;
+    // första morgonen då istiden kan börja med fem minusgrader, utan att det blir kallare än kålen tål före kvällen
+    const s = SIM.createState(1, START); setFood(s, 5000); tandEld(s);
+    const grad = () => SIM.temperature(s);
+    let dag = 0;
+    for (klockan(s, 9); dag < 60; dag++, s.now += SIM.DAY) {
+      s.kal = SIM.nyKalender(s.now, SIM.ISTID);
+      if (Math.abs(grad() + 5) < 0.6 && Array.from({ length: 10 }, (_, h) => SIM.temperature(s, s.now + h * HOUR)).every(c => c > GRODOR.kal.frost)) break;
+    }
+    for (const q of vuxna(s)) q.tek = { ...q.tek, odling: 1 };
+    const p = vuxna(s)[0], plats = SIM.faltSite(s, 4, 16)!, start = grad(), iIs = SIM.kalender(s).ai === SIM.ISTID;
+    const rad = [{ st: 'mogen', g: 'kal' }, { st: 'vaxer', g: 'kal' }, { st: 'vaxer', g: 'bonor' }, { st: 'vaxer', g: 'jordgubbar' }] as const;
+    const f: SIM.Falt = { id: 1, x: plats.x, y: plats.y, w: 4, dir: SIM.faltRiktning(s, plats.y), n: 16, agare: p.id, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: 16 }, (_, k) => { const r = rad[Math.floor(k / 4)]; return r.st === 'mogen' ? { ...r, m: s.now } : { ...r, v: 0.5 }; }) };
+    s.falt = [f]; SIM.sammanfatta(f); s.staket = SIM.staketRutor(s, f); s.skramma = [f.id]; // hararna och fåglarna håller sig borta
+    const antal = (v: SIM.State, g: string, st?: string) => v.falt![0].r!.filter(r => r.g === g && (!st || r.st === st)).length;
+    const v0 = (v: SIM.State, g: string) => v.falt![0].r!.find(r => r.g === g && r.st === 'vaxer')?.v ?? NaN;
+    // en timme på fältet vid den första tiden i samma istid då temperaturen är som villkoret säger
+    const timme = (ok: (c: number) => boolean) => {
+      const v = SIM.cloneState(s), slut = SIM.kalender(v).slut;
+      while (v.now < slut && !ok(SIM.temperature(v))) v.now += HOUR;
+      for (const r of v.falt![0].r!) { r.fu = GRODOR.kal.fukt; if (r.st === 'mogen') r.m = v.now; }
+      const c = SIM.temperature(v), i = SIM.kalender(v).ai === SIM.ISTID, kf = v0(v, 'kal'), jf = v0(v, 'jordgubbar');
+      SIM.stepOdling(v);
+      return { c, i, kal: antal(v, 'kal'), kv: v0(v, 'kal') - kf, jord: antal(v, 'jordgubbar'), jv: v0(v, 'jordgubbar') - jf };
+    };
+    const bistert = timme(c => c < GRODOR.kal.frost), milt = timme(c => c > ODLING.vaxGrad), kallt = timme(c => c < 0 && c > GRODOR.kal.frost);
+    // spelet går: en timme senare har frosten tagit bönorna, och invånarna skördar kålen själva före kvällen
+    kor(s, 1);
+    const bonor = antal(s, 'bonor'), kal = antal(s, 'kal'), jord = antal(s, 'jordgubbar'), kvar = v0(s, 'kal');
+    let tim = 1;
+    while (tim < 9 && antal(s, 'kal', 'mogen')) { kor(s, 1); tim++; }
+    const skord = s.stat?.skord ?? 0, tagna = 4 - antal(s, 'kal', 'mogen'), vaxer = antal(s, 'kal', 'vaxer'), kallast = Array.from({ length: tim + 1 }, (_, h) => SIM.temperature(s, s.now - h * HOUR)).reduce((a, b) => Math.min(a, b));
+    return [
+      [`istiden börjar med ${start.toFixed(1)} grader: bönorna tål ${GRODOR.bonor.frost} och kålen ${GRODOR.kal.frost}`, iIs && start < GRODOR.bonor.frost && start > GRODOR.kal.frost],
+      [`efter en timme är bönorna döda (${bonor} av 4 rutor kvar)`, bonor === 0 && (s.stat?.frostdod ?? 0) === 1],
+      [`kålen står kvar (${kal} av 8 rutor) och växer inte i kylan (${kvar.toFixed(3)})`, kal >= 8 - tagna && vaxer === 4 && kvar === 0.5],
+      [`invånarna skördar den mogna kålen (${tagna} av 4 rutor efter ${tim} timmar, som kallast ${kallast.toFixed(1)} grader; ${skord.toFixed(1)} kål)`, tagna === 4 && skord >= 4 * GRODOR.kal.perRuta],
+      [`jordgubbarna vilar (${jord} av 4 rutor)`, jord === 4],
+      [`i ${bistert.c.toFixed(1)} grader dör också kålen (${bistert.kal} rutor), och jordgubbarna vilar (${bistert.jord})`, bistert.i && bistert.c < GRODOR.kal.frost && bistert.kal === 0 && bistert.jord === 4 && bistert.jv === 0],
+      [`en mild timme i istiden (${milt.c.toFixed(1)} grader) växer kålen (${milt.kv.toFixed(4)}) och jordgubbarna (${milt.jv.toFixed(4)})`, milt.i && milt.c > ODLING.vaxGrad && milt.kv > 0 && milt.jv > 0],
+      [`en kall timme (${kallt.c.toFixed(1)} grader) växer inget (${kallt.kv}, ${kallt.jv})`, kallt.i && kallt.kal === 8 && kallt.kv === 0 && kallt.jv === 0],
+    ];
   },
 };

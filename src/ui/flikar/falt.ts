@@ -1,5 +1,5 @@
 import { genS, styck } from '../../sim/ord';
-import { DAY, FALT_STEG, GRODOR, MARK_FORE, ODLING, VAXTSJUK, byId, bordSkord, bordighet, faltById, faltKlar, faltRuta, froTillbaka, fuktAv, fuktFaktor, grodaPa, iIstiden, kalender, kravFaktor, living, rutorAv, skordAndel, temperature, vaxtFaktor } from '../../sim';
+import { DAY, FALT_STEG, GRODOR, MARK_FORE, ODLING, VAXTSJUK, byId, bordSkord, bordighet, faltById, faltKlar, faltRuta, froTillbaka, fuktAv, fuktFaktor, grodaPa, kravFaktor, living, rutorAv, skordAndel, temperature, vaxtFaktor } from '../../sim';
 import type { GrodaDef } from '../../sim';
 import { iconImg } from '../../ikoner';
 import { bar, durTxt, esc, fmtN, hjalpKnapp, hjalpText, pLink } from '../hjalp';
@@ -54,11 +54,11 @@ function rutaHtml() {
     <p class="muted">${vid} · ruta ${k + 1} av ${f.n}</p>
     <p class="muted">${ru?.st === 'sa' ? 'Inget är sått här.' : 'Här växer inget.'}</p>${markHtml(f, k)}`;
   const d = GRODOR[ru.g], mogen = ru.st === 'mogen', a = mogen ? skordAndel(s, f, k) : 1, vuxit = ru.v ?? 0; // rutans egen gröda (steg 9.7.1)
-  // mogen om: som stepOdling i odling.ts: grödan växer vaxtFaktor × fuktFaktor × kravFaktor delat med d.dygn × 24 i timmen, när det är varmt nog och inte istid, och inte alls när den är sjuk
-  const flerarig = !!(d as GrodaDef).flerarig, temp = temperature(s), istid = iIstiden(kalender(s).ai), sjuk = ru.sj !== undefined;
+  // mogen om: som stepOdling i odling.ts: grödan växer vaxtFaktor × fuktFaktor × kravFaktor delat med d.dygn × 24 i timmen, när det är varmt nog, och inte alls när den är sjuk
+  const flerarig = !!(d as GrodaDef).flerarig, temp = temperature(s), sjuk = ru.sj !== undefined;
   const takt = vaxtFaktor(s) * fuktFaktor(ru.fu, d.fukt) * kravFaktor(s, f, k, ru.g, temp);
   const mogenOm = sjuk ? `växer inte: plantan är sjuk och dör om ${durTxt(Math.max(0, VAXTSJUK.dygn * DAY - (s.now - ru.sj!)))}`
-    : istid || temp <= ODLING.vaxGrad ? 'växer inte nu: det är för kallt'
+    : temp <= ODLING.vaxGrad ? 'växer inte nu: det är för kallt'
     : takt <= 0 ? 'växer inte nu: jorden är för mager eller det är för kallt eller varmt för grödan'
     : `om ungefär ${durTxt((1 - vuxit) * d.dygn * DAY / takt)} med dagens väder, jord och fukt`;
   const over = mogen && ru.m !== undefined ? ODLING.overDygn * DAY - (s.now - ru.m) : 0;
@@ -71,6 +71,6 @@ function rutaHtml() {
         : `<dt>Mognar</dt><dd>${mogenOm}</dd>`}
       ${sjuk ? `<dt>Sjuk</dt><dd>sjukdomen sprider sig till grannrutorna</dd>` : ''}
       <dt>Ger</dt><dd title="Mer av en skicklig odlare">${iconImg(d.sak, 14)} ${fmtN(d.perRuta * a * bordSkord(s, faltRuta(f, k)))} och ${iconImg(d.fro, 14)} ${styck((mogen ? froTillbaka(s, f, k, d, ru.m) : d.fron) * a, d.fro, fmtN)}</dd>
-      <dt>Frosten</dt><dd>${flerarig ? 'dör inte av frosten: vilar i kylan och i istiden, och växer igen efter skörden' : 'dör när det blir kallare än ' + d.frost + ' °C, och i istiden'}</dd>
+      <dt>Frosten</dt><dd>${flerarig ? 'dör inte av frosten: vilar i kylan och växer igen efter skörden' : 'dör när det blir kallare än ' + d.frost + ' °C'}</dd>
     </dl>${markHtml(f, k)}`;
 }

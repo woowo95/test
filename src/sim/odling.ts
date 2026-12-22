@@ -28,7 +28,7 @@ import { temperature, vaxtFaktor } from './vader';
 import { TORKA } from './torka';
 import { TILLVERKA } from './tillverka';
 import { iVattnetNu } from './sjo';
-import { dygnTillIstid, iIstiden, isLight, kalender } from './tid';
+import { dygnTillIstid, isLight } from './tid';
 import { tecken, troOf } from './religion';
 import { forstaSkorden } from './kyrka';
 import { BIN, pollinerad } from './bin';
@@ -46,7 +46,7 @@ import { BIN, pollinerad } from './bin';
 // för varje fält (bredder), så att fälten får olika form med sidorna sidaMin–sidaMax rutor. Sedan
 // grävs jorden upp, fortare med benspaden, och fröna sås. Man röjer, gräver, sår och skördar en ruta i taget, men gör klart
 // hela fältet i ett steg innan nästa börjar; varje ruta tar kort tid, så att en stor by kan ha stora fält. Grödan (GRODOR)
-// växer när det är varmt nog, och frost dödar den: mest tål rovorna. Inget växer i istiden. Den mogna grödan skördas av den
+// växer när det är varmt nog, och frost dödar den: mest tål rovorna. Istiden har ingen egen regel (steg 16.3.198). Den mogna grödan skördas av den
 // som äger fältet, och det går före förbättringar i valet (val.ts), för den blir övermogen och ruttnar om den står för länge.
 // Skörden är mat och nya frön; sedan växer fältet om ägaren behöver och har frön till fler rutor, och jorden grävs upp igen.
 // Bara en person sköter ett fält och äger både fältet och skörden (ägandet, beslut), och en familj har ett fält; dör hen
@@ -75,7 +75,7 @@ import { BIN, pollinerad } from './bin';
 // tar fröna, `workOdla`/`finishOdla` (MEDAN/KLAR i steg.ts). `faltNu` (val.ts, day): skörden går före förbättringar, och
 // den som börjat på sitt fält arbetar vidare när ingen fara går före. Fröna (saker.ts) har `haller` som maten, så att de
 // nästan inte förstörs i kylan och klarar istiden. `stepOdling` (varje timme): växer över `vaxGrad` grader, frost
-// (`frost` i GRODOR eller istiden) och röta (`overDygn` + `ruttDygn`) gör att fältet ska sås igen, och ett fält som
+// (`frost` i GRODOR) och röta (`overDygn` + `ruttDygn`) gör att fältet ska sås igen, och ett fält som
 // ingen rört på `grasDygn` blir gräs. `usable` i lager.ts lägger inget lager på ett fält. Scenariot `falt`, vakten i
 // kor.ts
 export const ODLING = balans('odling', {
@@ -780,14 +780,14 @@ export function stepOdling(s: State, dt = 3600) {
   kornUpptackt(s);
   jordTimme(s, tim); // bördigheten och fukten (steg 9.7.2)
   if (!s.falt?.length) return;
-  const temp = temperature(s), istid = iIstiden(kalender(s).ai), g = groundOf(s);
+  const temp = temperature(s), g = groundOf(s);
   for (const f of [...s.falt]) {
     const r = rutorAv(f);
     for (let k = 0; k < f.n; k++) if (r[k].st !== 'roja') { const i = faltRuta(f, k); g.trees[i] = 0; g.cover[i] = 0; }
     const grodor = r.some(x => x.st === 'vaxer' || x.st === 'mogen');
     if (grodor) {
       const frost = new Set<number>();
-      for (let k = 0; k < f.n; k++) if ((r[k].st === 'vaxer' || r[k].st === 'mogen') && !(GRODOR[r[k].g!] as GrodaDef).flerarig && (istid || temp < GRODOR[r[k].g!].frost)) frost.add(faltRuta(f, k)); // den fleråriga vilar i stället (steg 9.7.9)
+      for (let k = 0; k < f.n; k++) if ((r[k].st === 'vaxer' || r[k].st === 'mogen') && !(GRODOR[r[k].g!] as GrodaDef).flerarig && temp < GRODOR[r[k].g!].frost) frost.add(faltRuta(f, k)); // bara grödans egen frostgräns, också i istiden (steg 16.3.198); den fleråriga vilar i stället (steg 9.7.9)
       if (frost.size) forlorad(s, f, 'frost', frost);
       if (s.flod) { const fl = new Set(faltRutor(f).filter(i => iVattnetNu(s, i))); if (fl.size) forlorad(s, f, 'flod', fl); } // steg 3.8.3 (flod.ts)
       skadedjur(s, f, dt); // fåglarna och hararna (steg 9.7.11)
@@ -799,7 +799,7 @@ export function stepOdling(s: State, dt = 3600) {
       const torr = new Set<number>();
       for (let k = 0; k < f.n; k++) if (r[k].st === 'vaxer' && (r[k].fu ?? 1) <= 0) torr.add(faltRuta(f, k));
       if (torr.size) forlorad(s, f, 'torka', torr);
-      if (temp > ODLING.vaxGrad && !istid) for (const x of r) if (x.st === 'vaxer' && x.sj === undefined) { /* en sjuk planta växer inte (steg 9.7.12) */ x.v = Math.min(1, (x.v ?? 0) + vaxtFaktor(s) * fuktFaktor(x.fu, GRODOR[x.g!].fukt) * kravFaktor(s, f, r.indexOf(x), x.g!, temp) * tim / (GRODOR[x.g!].dygn * 24)); if (x.v >= 1) { x.st = 'mogen'; x.m = s.now; x.v = undefined; } } // fortare i blöt mark (steg 2.11.1)
+      if (temp > ODLING.vaxGrad) for (const x of r) if (x.st === 'vaxer' && x.sj === undefined) { /* en sjuk planta växer inte (steg 9.7.12) */ x.v = Math.min(1, (x.v ?? 0) + vaxtFaktor(s) * fuktFaktor(x.fu, GRODOR[x.g!].fukt) * kravFaktor(s, f, r.indexOf(x), x.g!, temp) * tim / (GRODOR[x.g!].dygn * 24)); if (x.v >= 1) { x.st = 'mogen'; x.m = s.now; x.v = undefined; } } // fortare i blöt mark (steg 2.11.1)
       sammanfatta(f);
       continue;
     }
