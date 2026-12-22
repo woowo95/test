@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { froPlock, rovarGang, medVatska, SCENARIER, kor, klockan, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
+import { froPlock, rovarGang, medVatska, SCENARIER, kor, klockan, korTills, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
 import { falt as faltFlik } from '../../ui/flikar/falt';
 import { setByn, ui } from '../../ui/lage';
 
@@ -710,12 +710,21 @@ SCENARIER.forlossning = {
     const fore = s.people.length;
     s.now = m.foder!.till; birth(s, m);
     const fodd = s.people.length > fore || (s.stat?.dodfodda ?? 0) > 0;
+    // hur länge var och ett av förloppen tar i spelets egna slag (steg 16.3.250): samma mor i samma by, tills förloppet dras
+    const tider = Object.fromEntries(FORLOPP_LIST.map(k => {
+      const c = createState(1, START), mm = c.people.find(r => r.id === m.id)!;
+      for (let i = 0; i < 5000 && mm.foder?.f !== k; i++) { mm.pregnantSince = c.now - 400 * SIM.DAY; mm.pregnantBy = mm.partner; borjaForlossning(c, mm); }
+      return [k, mm.foder?.f === k ? korTills(c, () => !mm.foder, 3600) / 60 : Infinity];
+    }));
+    const slag = SIM.KLOCKA.slag / 60 + 1e-9;
     return [
       [`förloppen är rader med sannolikheter som blir 1 (${FORLOPP_LIST.join(', ')})`, Math.abs(summa - 1) < 1e-9],
       [`modern lägger sig och föder (${foder ? 'ja' : 'nej'}), och ingen tvingas dit (${tvingad ? 'nej' : 'ja'})`, foder && !tvingad],
       [`den som är nära väljer att hjälpa (${val?.why ?? 'inget val'}) och stannar tills barnet kommit (${hjalper ? 'ja' : 'nej'})`, val?.ref === m.id && hjalper],
       [`en skicklig hjälpare sänker risken för modern när barnet ligger fel (${(utan * 100).toFixed(1)} % → ${(med * 100).toFixed(1)} %, vården ${vardKvalitet(s, g, m).toFixed(2)})`, med < utan],
       [`när tiden gått föds barnet (${fodd ? 'ja' : 'nej'})`, fodd && !m.foder],
+      [`en vanlig förlossning är klar efter 2 minuter (${tider.vanlig.toFixed(2)})`, Math.abs(tider.vanlig - 2) <= slag],
+      [`ingen förlossning tar mer än 5 minuter, och en lång tar längre än en vanlig (${FORLOPP_LIST.map(k => `${k} ${tider[k].toFixed(2)}`).join(', ')})`, Math.max(...Object.values(tider)) <= 5 + slag && tider.lang > tider.vanlig],
     ];
   },
 };

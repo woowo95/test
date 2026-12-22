@@ -165,7 +165,7 @@ import { protesTimme } from './protes';
 import { halsoNotiser } from './halsonotiser';
 import { kost, kostStart } from './kostnad';
 import { KLOCKA } from './klocka';
-import { borjaForlossning } from './forlossning';
+import { borjaForlossning, forlossKlar } from './forlossning';
 
 // Simuleringen går i slag om KLOCKA.slag sekunder (BEAT, kortare vid fara och längre när alla sover), i spelet och vid ikappräkning likadant. Inom ett slag går tiden åt
 // till det som händer i tur och ordning (taskStep). Arbetet görs i bitar om högst BIT sekunder, och man bär aldrig mer
@@ -716,6 +716,8 @@ export const TAKTER: Takt[] = [
       if (p.thoughts.some(x => x.until <= c.now)) p.thoughts = p.thoughts.filter(x => x.until > c.now);
     }
   } },
+  // förlossningen tar några minuter (FORLOPP), så barnet kommer i det slag då tiden är ute, före det var och en gör (steg 16.3.250)
+  { namn: 'förlossningarna', sek: 0, fn: (s, _dt, c) => { for (const p of c.ppl) if (alive(p) && forlossKlar(s, p)) birth(s, p); } },
   // det var och en gör: alla en bit i taget, sida vid sida. Den som står still vid ett arbete räknas inte förrän arbetet är
   // klart, KLOCKA.arbetsBit sekunder gått eller något nytt händer (vantar, steg 10.2.21); då räknas hela tiden på en gång
   { namn: 'aktiviteterna', sek: 0, fn: (s, dt, c) => {
@@ -1000,9 +1002,7 @@ function foderSteg(s: State, p: Person) {
 }
 function pregnancy(s: State, p: Person, a: number, pop: number, dtSec: number) {
   const now = s.now;
-  if (p.foder) { // förlossningen tar tid (steg 9.5.29)
-    if (now >= p.foder.till) birth(s, p); else foderSteg(s, p);
-  }
+  if (p.foder) foderSteg(s, p); // förlossningen tar tid (steg 9.5.29), och barnet kommer i raden förlossningarna i TAKTER
   else if (p.pregnantSince !== undefined) { if (now - p.pregnantSince > STEG.dragtid * DAY) borjaForlossning(s, p); }
   else if (p.sex === 'k' && p.partner !== undefined && a >= ALDER.gravFran && a <= ALDER.gravTill && (!p.lastBirth || now - p.lastBirth > STEG.mellanFodslar * DAY)) {
     const f = fodVilja(pop, foodDays(s), barnMat(s, pop), s.seder.v.barn);

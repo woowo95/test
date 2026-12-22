@@ -3056,7 +3056,7 @@ SCENARIER.flintatand = {
 };
 
 SCENARIER.langforlossning = {
-  text: 'Steg 13.10.29: under en lång förlossning dricker modern byns drycker, någon bär vatten eller mat till henne, och hjälpen räknas bara medan hjälparen står kvar',
+  text: 'Steg 13.10.29: under en lång förlossning (5 minuter, steg 16.3.250) dricker modern byns drycker, någon bär vatten eller mat till henne, och hjälpen räknas bara medan hjälparen står kvar',
   kor: () => {
     const s = SIM.createState(1, START);
     klockan(s);
@@ -3066,7 +3066,7 @@ SCENARIER.langforlossning = {
     m.x = f.x + 2; m.y = f.y; g.x = m.x + 1; g.y = m.y;
     m.pregnantSince = s.now - 400 * SIM.DAY; m.pregnantBy = m.partner;
     SIM.borjaForlossning(s, m);
-    m.foder = { f: 'fel', till: s.now + 8 * SIM.HOUR };
+    m.foder = { f: 'fel', till: s.now + SIM.FORLOPP.fel.min * SIM.MIN }; // 5 minuter (steg 16.3.250)
     m.task = { act: 'foder', phase: 'do', tx: m.x, ty: m.y, until: m.foder.till, carry: 0, why: 'Föder barn' };
     m.torst = 0.2; m.hunger = 0.2;
     const vv = SIM.vattenVal(s, q), mat = (setMat(s, { bar: 30 }), SIM.matTillFange(s, q));
@@ -3078,12 +3078,14 @@ SCENARIER.langforlossning = {
     // en kruka med kokt vatten hemma: modern dricker under förlossningen
     const kr = SIM.addTool(s, 'lerkruka_mellan', g); kr.inne = { v: 'kokt', n: 4, t: s.now };
     m.torst = 0.2; let drack = false, min = 1;
-    for (let i = 0; i < 8 * 60 && m.foder; i++) { SIM.step(s, 60); min = Math.min(min, m.torst); drack ||= m.torst > 0.6; }
+    const t0 = s.now;
+    for (let i = 0; i < 600 && m.foder; i++) { SIM.step(s, SIM.KLOCKA.slag); min = Math.min(min, m.torst); drack ||= m.torst > 0.6; }
     return [
       [`någon vill bära vatten till henne (${vv?.why ?? 'inget val'})`, vv?.ref === m.id],
       [`någon vill bära mat till henne (${mat?.why ?? 'inget val'})`, mat?.ref === m.id],
       [`hjälpen räknas medan hjälparen står kvar (${star}) och inte när hen gått (${gick})`, star && gick],
       [`modern dricker under förlossningen (${s.stat?.foderDrack ?? 0} gånger ur byns drycker, lägst törst ${min.toFixed(2)})`, drack],
+      [`barnet har kommit när tiden är ute (${((s.now - t0) / 60e3).toFixed(1)} minuter)`, !m.foder && s.now - t0 <= 5 * SIM.MIN],
     ];
   },
 };
