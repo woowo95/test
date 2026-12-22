@@ -1,7 +1,7 @@
 import { balans } from './balans';
 import { forstaGang, count, living, log } from './folk';
 import { Lager, richness, takeFrom } from './fynd';
-import { arbetetGav, put } from './lager';
+import { arbetetGav, laggPaRutan, put } from './lager';
 import { ageIndex } from './tid';
 import { chansPer, rnd } from './slump';
 import { H, Person, State, T, W, inMap } from './typer';
@@ -145,6 +145,19 @@ export function vittja(s: State, p: Person, m: Mjarde) {
   m.fisk = {}; m.n = 0;
   if (trasig(m)) s.mjardar = s.mjardar?.filter(q => q !== m);
   count(s, 'mjardeVittjad');
+}
+// fällorna på rutorna slits loss och tas ur sina platser, och svaret är de som togs. En grävd fälla är ett hål i marken och
+// kan inte slitas loss (steg 16.3.195, tornado.ts)
+export function slitLossFallor(s: State, rutor: Set<number>): Mjarde[] {
+  const los = (s.mjardar ?? []).filter(m => !FALLOR[m.k ?? 'mjarde'].gravs && rutor.has(m.y * W + m.x));
+  if (los.length) s.mjardar = mjardarOf(s).filter(m => !los.includes(m));
+  return los;
+}
+// en fälla som slitits loss blir en hög av sin sak på rutan, med skicket den hade och den som satte ut den som ägare, och det som
+// satt i den blir högar bredvid, som ingen hunnit ta. En utsliten fälla är ingen sak längre: bara det som satt i den är kvar
+export function fallaTillHog(s: State, m: Mjarde) {
+  if (!trasig(m)) laggPaRutan(s, m.k ?? 'mjarde', 1, m.x, m.y, living(s).some(p => p.id === m.ag) ? { [m.ag]: 1 } : undefined, m.c ?? 1);
+  for (const k in m.fisk) laggPaRutan(s, k, m.fisk[k], m.x, m.y);
 }
 // så många fällor av varje sort byn vill ha: några för varje som fångar
 // så många fällor av varje sort byn vill ha (steg 10.2.12): så att de ger andelen MJARDE.andel av den mat byn äter (matPerDygn),

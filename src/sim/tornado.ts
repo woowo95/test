@@ -1,5 +1,6 @@
 import { balans } from './balans';
 import { rovarFlockar } from './rovare';
+import { fallaTillHog, slitLossFallor } from './fisk';
 import { KLOCKA, SLAGHINDER } from './klocka';
 import { hp } from './gast';
 import { rasar } from './bygg';
@@ -420,11 +421,12 @@ function eldarna(s: State, t: Tornado, rutor: Set<number>) {
     if (inMap(nx, ny) && ur(s, t, i, 3851) < TORNADO.glod) { tand(s, ny * W + nx, 'gnista', ur(s, t, i, 3852)); if (brinner(s, ny * W + nx)) count(s, 'tornado glod'); }
   }
 }
-// det som ligger lösa (högarna, lagren, det som låg i en station som gått sönder) lyfts och hamnar en bit från banan: långt
+// det som ligger löst (högarna, lagren, det som låg i en station som gått sönder, och fällorna som slits loss) lyfts och hamnar en bit från banan: långt
 // nära och kortare i utkanten. En del går sönder när det landar. Det i kistor och på hyllor och under tak som håller klarar sig
 function lyft(s: State, t: Tornado, nara: Set<number>, utkant: Set<number>) {
   const L = t.L || 1;
   let flytt = false;
+  for (const m of slitLossFallor(s, new Set([...nara, ...utkant]))) { fallaTillHog(s, m); count(s, 'tornado falla'); } // fällorna och det som sitter i dem blir högar som lyfts som de andra (steg 16.3.195)
   for (const st of stacksOf(s)) {
     const i = st.y * W + st.x, zon = nara.has(i) ? 1 : utkant.has(i) ? 2 : 0;
     if (!zon || st.n < 1 || st.gor || SAKER[st.k]?.mark || forvarAt(s, st.x, st.y) || roofed(s, st.x, st.y) || t.lyftRutor?.includes(i)) continue;
@@ -500,6 +502,8 @@ function karnan(s: State, t: Tornado, rutor: number[]) {
     const st = s.stationer?.length ? stationAt(s, x, y) : undefined;
     if (st) { s.ting = tingOf(s).filter(q => !(q.vid === st.id && q.hos === undefined && q.lass === undefined)); taBort(s, st); borta(); flytt = true; }
   }
+  const fallor = slitLossFallor(s, set).length; // mjärdarna, snarorna och burarna med det som sitter i dem (steg 16.3.195)
+  if (fallor) borta(fallor);
   // redskapen på marken och alla saker på rutorna
   const ting = tingOf(s), kvarTing = ting.filter(k => k.hos !== undefined || k.lass !== undefined || k.x === undefined || k.y === undefined || !pa(k.x, k.y));
   if (kvarTing.length < ting.length) { borta(ting.length - kvarTing.length); s.ting = kvarTing; }

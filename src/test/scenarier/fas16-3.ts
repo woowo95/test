@@ -6655,3 +6655,51 @@ SCENARIER.tornadodjur = {
     ];
   },
 };
+
+SCENARIER.tornadofalla = {
+  text: 'Steg 16.3.195: tornadon tar fällorna som lösa saker. En mjärde i kärnan är borta med fisken i. En snara nära slits loss: den ligger som en hög fem till tio rutor bort eller har gått sönder, och över många byar händer båda; det som satt i den flyger som egna högar. En bur i utkanten hamnar två till fyra rutor bort med skicket och ägaren kvar. Av en utsliten snara blir bara fångsten kvar. En fångstgrop i kärnan och nära är ett hål som står kvar. Invånarna bär hem snaran',
+  kor: () => {
+    const { W, H, T, SEC, TORNADO } = SIM;
+    // en fälla av sorten k på fri mark en bit från byns mitt, och en tornado (medel) på en kort rak bana som går avst rutor bredvid den
+    const drar = (seed: number, k: string, avst: number, fangst: Record<string, number>, c?: number) => {
+      const s = SIM.createState(seed, START); klockan(s, 10);
+      const e = SIM.bynsMitt(s), p = vuxna(s)[0];
+      const fri = (x: number, y: number) => x > 2 && y > 2 && x < W - 2 && y < H - 2 && SIM.vattenNu(s)[Math.floor(y) * W + Math.floor(x)] !== T.Vatten && !SIM.blocked(s, x, y) && !SIM.stationAt(s, Math.floor(x), Math.floor(y)) && !SIM.nagotPa(s, Math.floor(x), Math.floor(y));
+      for (let r = 14; r < 30; r += 4) for (let j = 0; j < 12; j++) {
+        const x = Math.floor(e.x + Math.cos(j * Math.PI / 6) * r), y = Math.floor(e.y + Math.sin(j * Math.PI / 6) * r), v = j * Math.PI / 6 - Math.PI / 2, ux = Math.cos(v), uy = Math.sin(v);
+        const nat = () => { for (let a = -5; a <= 9; a++) for (let b = 0; b <= 12; b++) if (!fri(x + 0.5 + ux * a - uy * b, y + 0.5 + uy * a + ux * b)) return false; return true; };
+        if (!nat()) continue;
+        const m = SIM.sattVid(s, p, k, x, y); m.fisk = { ...fangst }; m.n = Object.values(fangst).reduce((a, b) => a + b, 0); if (c !== undefined) m.c = c;
+        const mx = x + 0.5 + uy * avst, my = y + 0.5 - ux * avst;
+        SIM.skickaTornado(s, 'medel');
+        const t = s.tornado!;
+        t.bana = [mx - ux, my - uy, mx + ux * 9, my + uy * 9]; t.L = 10; t.till = t.fran + 10 * TORNADO.fart * SEC;
+        const fore = new Map(Object.keys({ [k]: 1, ...fangst }).map(q => [q, SIM.amountOf(s, q)]));
+        for (let i = 0; i < 60 && s.tornado; i++) SIM.step(s, 1);
+        const hog = (q: string) => SIM.stacksOf(s).find(a => a.k === q && a.n >= 1 && Math.hypot(a.x - x, a.y - y) < 20);
+        const lat = (q: string) => { const h = hog(q); return h && (h.x - x) * -uy + (h.y - y) * ux; }; // hur långt åt sidan, bort från banan
+        return { s, p, m, kvar: SIM.mjardarOf(s).includes(m), hog, lat, fore };
+      }
+      return undefined;
+    };
+    const pa = (n: number, k: string, avst: number, fangst: Record<string, number>, c?: number) => { const ut: NonNullable<ReturnType<typeof drar>>[] = []; for (let seed = 1; seed < 90 && ut.length < n; seed++) { const r = drar(seed, k, avst, fangst, c); if (r) ut.push(r); } return ut; };
+    const inom = (l: (number | undefined)[], a: readonly number[]) => { const v = l.filter((x): x is number => x !== undefined); return v.length > 0 && v.every(x => x >= a[0] - 1 && x <= a[1] + 1); }; // hela rutor
+    const f1 = (l: (number | undefined)[]) => l.map(x => x === undefined ? 'sönder' : x.toFixed(1)).join(', ');
+    const mk = pa(3, 'mjarde', 0, { mort: 2 }), sn = pa(12, 'snara', 2.5, { vilt: 2 }), bu = pa(6, 'bur', 5, {}, 0.5), us = pa(3, 'snara', 5, { vilt: 3 }, 0);
+    const gr = [...pa(2, 'grop', 0, { radjur: 1 }), ...pa(2, 'grop', 2.5, { radjur: 1 })];
+    const sl = sn.map(r => r.lat('snara')), vl = sn.map(r => r.lat('vilt')), bl = bu.map(r => r.lat('bur')), hela = bu.filter(r => r.hog('bur'));
+    // invånarna bär hem en snara som landat
+    const l = sn.find(r => r.hog('snara')), hemma = () => !!l && SIM.stacksOf(l.s).some(a => a.k === 'snara' && a.n >= 1 && SIM.isStored(l.s, a.x, a.y));
+    const ute0 = !!l && !hemma(); let tim = 0;
+    for (; l && tim < 48 && !hemma(); tim++) SIM.step(l.s, 3600);
+    return [
+      [`mjärden i kärnan är borta med fisken (${mk.map(r => r.kvar ? 'kvar' : 'borta').join(', ')})`, mk.length === 3 && mk.every(r => !r.kvar && !r.hog('mjarde') && SIM.amountOf(r.s, 'mort') <= r.fore.get('mort')!)],
+      [`snaran nära sitter inte kvar, och den ligger som en hög fem till tio rutor bort eller har gått sönder (${f1(sl)})`, sn.length === 12 && sn.every(r => !r.kvar) && inom(sl, TORNADO.flygNara) && sl.some(x => x === undefined)],
+      [`haren som satt i den ligger som en egen hög lika långt bort (${f1(vl)})`, vl.filter(x => x !== undefined).length >= 8 && inom(vl, TORNADO.flygNara)],
+      [`buren i utkanten hamnar två till fyra rutor bort (${f1(bl)}) med skicket och ägaren kvar`, bu.length === 6 && bu.every(r => !r.kvar) && inom(bl, TORNADO.flygUtkant) && hela.every(r => Math.abs(r.hog('bur')!.c - 0.5) < 0.01 && r.hog('bur')!.ag?.[r.p.id] === 1)],
+      [`av den utslitna snaran är bara fångsten kvar (${us.map(r => `${r.hog('snara') ? 'snara' : 'ingen snara'} och ${r.hog('vilt')?.n ?? 0} harar`).join(', ')})`, us.length === 3 && us.every(r => !r.kvar && !r.hog('snara') && (r.hog('vilt')?.n ?? 0) >= 2)],
+      [`fångstgropen i kärnan och nära står kvar med rådjuret i (${gr.filter(r => r.kvar).length} av ${gr.length})`, gr.length === 4 && gr.every(r => r.kvar && r.m.n === 1)],
+      [`invånarna bär hem snaran som landat (${ute0 ? 'ute' : 'inne'} först, i lagret efter ${tim} timmar)`, ute0 && hemma()],
+    ];
+  },
+};
