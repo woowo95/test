@@ -2023,6 +2023,9 @@ SCENARIER.samlaresa = {
     vl.bud = undefined; // inget bud väntar på att skickas (sändebudet, steg 11.6.23, reser annars också i nöd)
     const vuxna = lediga(s);
     const a = vuxna[0]!, b = vuxna[1]!;
+    // (ingen känner till en by eller ett handelslager: en by med brist på något reser hellre för att handla, steg 11.6.11, och här prövas resan för att se)
+    const handlar = new Set(vl.platser!.filter(q => (SIM.RESMAL.handel.mal as readonly string[]).includes(q.k)).map(q => q.nr));
+    for (const p of SIM.living(s)) p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'ort' || !handlar.has(l.a as number));
     // en plats längre bort som ingen känner till, och som a hör rykten om (inte en by: där kan byn också vilja handla, steg 11.6.11;
     // inte ett läger, som bryts upp)
     const mal = vl.platser!.filter(q => q.nr !== hem.nr && q.k !== 'by' && !((SIM.LANDMARKEN[q.k] as { tillfallig?: true; folk?: true }).tillfallig && (SIM.LANDMARKEN[q.k] as { folk?: true }).folk) && (SIM.RESMAL.se.mal as readonly string[]).includes(q.k) && SIM.kannerOrt(s, a, q.nr) === undefined)
