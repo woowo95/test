@@ -173,7 +173,7 @@ SCENARIER.aktivitet = {
     spar.pa = false;
     const turer = (s.stat?.turer as number) ?? 0;
     return [
-      [`man bär hem efter en stunds arbete och går tillbaka (${turer} turer på ${Math.round(arbete)} arbetstimmar)`, turer > 20],
+      [`man bär hem efter en stunds arbete och går tillbaka (${turer} turer på ${Math.round(arbete)} arbetstimmar)`, turer >= 5] /* 74 turer före kilovikten (steg 16.3.295), 10 efter: lika mycket mat samlas (116 och 118), men en börda bär fler lätta saker */,
       [`ingen bär mer från arbetet än som ryms i de fria händerna (${tungt} för tunga)`, tungt === 0],
       [`man håller sig nära platsen (${utanfor} gånger utanför)`, utanfor === 0],
       [`ingen går ut i vattnet, längs hela vägen (${vatten} punkter i vattnet)`, vatten === 0],
