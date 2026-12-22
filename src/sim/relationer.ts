@@ -100,7 +100,7 @@ export function minnsRel(s: State, a: Person, b: Person, k: 'gral' | 'slag' | 'l
 export function narmare(s: State, a: Person, b: Person, k: 'tranat' | 'ed' | 'brollop', op: number) { const r = getRel(s, a, b); r.op = clamp(r.op + op, -100, 100); minnsRel(s, a, b, k); }
 // bröllopet mellan a och b är slut (kult.ts): deras familjer, föräldrarna och syskonen som lever i byn, kommer varandra närmare
 export function familjerNarmare(s: State, a: Person, b: Person) {
-  const fam = (p: Person) => living(s).filter(q => isKin(p, q) && !isParent(p, q));
+  const fam = (p: Person) => living(s).filter(q => q !== p && isKin(p, q) && !isParent(p, q));
   const fa = fam(a), fb = fam(b).filter(q => !fa.includes(q)); // den som är släkt med båda hör redan till båda familjerna
   for (const p of fa) for (const q of fb) narmare(s, p, q, 'brollop', RELT.brollopOp);
 }
