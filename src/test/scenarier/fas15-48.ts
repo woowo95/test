@@ -234,7 +234,9 @@ SCENARIER.rusigen = {
     const kvall = (q: SIM.Person, syn: number | undefined) => {
       Object.assign(q, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, syn, synK: syn ? 'bolmort' : undefined, sjuk: undefined, health: 1 });
       if (q.ber?.bolmort) q.ber.bolmort.t = b.now;
-      for (const o of SIM.living(b)) o.task = undefined; // ingen annan berättar eller vaktar just nu
+      for (const o of SIM.living(b)) o.task = undefined; // ingen annan berättar just nu
+      const vakten = SIM.living(b).filter(o => o !== q && SIM.ageOf(o, b.now) >= SIM.ALDER.vuxen).pop(); // en annan håller vakt: annars väger byns behov av en vakt tyngre än lusten (steg 16.3.317)
+      if (vakten) vakten.task = { act: 'vakt', phase: 'do', tx: vakten.x, ty: vakten.y, until: b.now + SIM.HOUR, carry: 0, why: '' };
       SIM.fyllVatska(b, 'bolmortsdryck', 1, kruka); SIM.chooseTask(b, q);
       return (q.task as SIM.Task | undefined)?.act;
     };
