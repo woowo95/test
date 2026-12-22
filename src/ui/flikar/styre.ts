@@ -1,6 +1,6 @@
-import { talAnvands, BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, bynsFortroende, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
+import { talAnvands, BUDGET, budgetAndel, budgetNu, sakNamn, type Omrostning, type Rost, type Lag, type LagHandelse, kalender, kronikaKat, titelOm, LAG, LAGAR, efterlevs, lagTak, lagTakDelar, lagarNu, skrivenVar, MINISTRAR, TRONFOLJD_TEXT, tronfoljd, DAY, LED, PABUD, PABUD_FRAGOR, Pabud, Rattegang, SEDER, STR, STRAFF_NAMN, VAGSKALAR, byId, lagerAv, legitimitet, ledareOf, onskatDygn, pabud, pabudAndel, pabudLage, pabudMin, bynsFortroende, rattegang, styrelseform, timeLabel, torkAndel } from '../../sim';
 import { iconImg } from '../../ikoner';
-import { bar, delRad, esc, fallUt, flikLank, hjalpKnapp, hjalpText, num, pLink } from '../hjalp';
+import { bar, delRad, esc, fallUt, flikLank, hjalpKnapp, hjalpText, kronikaLank, linkify, num, pLink, vemLank } from '../hjalp';
 import { s, ui } from '../lage';
 import { lastSed, sedFormat, sedKlick, sedLista, sedRader, sedVag } from './seder';
 import type { Flik } from '../panel';
@@ -127,7 +127,9 @@ function lagarDel() {
   const td = lagTakDelar(s), takText = `Taket: ${td.minne} som byn minns, ${td.ministrar} för ministrarna och ${td.skrivna} för de skrivna lagarna${td.minne + td.ministrar + td.skrivna > LAG.takVisas ? `, aldrig fler än ${LAG.takVisas}` : ''}.`;
   // skriftens symbol vid en skriven lag (steg 10.6.10): ett tryck säger var den står och hur taket är sammansatt
   const skrift = (l: Lag) => { const v = skrivenVar(s, l); return v.length ? ` <span class="lagskrift" title="${esc(`Står skriven ${v.join(' och ')}, så byn behöver inte minnas den. ${takText}`)}">${iconImg('pergament', 12)}</span>` : ''; };
-  const kortLag = (l: Lag) => { const d = LAGAR[l.id], av = byId(s, l.av); return kort(`kort-lag-${l.id}`, d.namn, 'lag', `${esc(d.text)}${lagTalHtml(l)}`, `Straffet: ${esc(STRAFF_NAMN[l.straff].toLowerCase())}. ${av ? `${esc(av.name)} lade fram den` : 'Lagd fram av någon som inte finns i byn längre'}${d.om ? `, efter ${esc(d.om)}` : ''}, ${esc(timeLabel(s, l.t))}.`, skrift(l)); };
+  // händelsen lagen kom ur (steg 16.3.326): ett brott länkar till dem det gällde, och en rad i krönikan till sitt år där
+  const ur = (h: LagHandelse) => `<br>${h.ids ? linkify({ t: h.t, text: h.text, kind: 'rel', ids: h.ids }) : kronikaLank(kronikaKat(h.slag) ?? '', h.text, kalender(s, h.t).ar)} <span class="when">${esc(timeLabel(s, h.t))}</span>`;
+  const kortLag = (l: Lag) => { const d = LAGAR[l.id], av = byId(s, l.av)?.name ?? l.avNamn; return kort(`kort-lag-${l.id}`, d.namn, 'lag', `${esc(d.text)}${lagTalHtml(l)}`, `Straffet: ${esc(STRAFF_NAMN[l.straff].toLowerCase())}. ${av ? `${vemLank(l.av, av)} lade fram den` : 'Lagd fram av någon som inte finns i byn längre'}${d.om ? `, efter ${esc(d.om)}` : ''}, ${esc(timeLabel(s, l.t))}.${l.ur ? ur(l.ur) : ''}`, skrift(l)); };
   return { rubrik: `<p class="muted small" title="${esc(`Byn orkar minnas ${lagTak(s)} lagar på en gång. ${takText}`)}">${lagar.length} av ${lagTak(s)} lagar · efterlevs ${Math.round(efterlevs(s) * 100)} %</p>`, kort: lagar.slice(0, LAG.takVisas).map(kortLag).join('') };
 }
 // budgeten (steg 10.5.7): en symbol per del med sin procent, ritade som påbuden; texten och det delen fick i år vid ett tryck

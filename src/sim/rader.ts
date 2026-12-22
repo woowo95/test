@@ -215,7 +215,7 @@ export function tandaHus(s: State, f: Rovarflock) {
   const h = housesOf(s).find(q => q.klar);
   if (!h) return;
   f.tant = true; count(s, 'hus_tant');
-  log(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'world'); kronika(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'rovare');
+  log(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'world'); kronika(s, `Anfallarna tände eld på ${husIMening(h.namn)}.`, 'anfall');
   tand(s, h.y * W + h.x, 'rovare' as never, 1);
 }
 export const storRad = (f: Rovarflock | undefined) => !!f?.rad && f.folk.length >= RADER.storStrid;

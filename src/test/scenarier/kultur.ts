@@ -1639,7 +1639,7 @@ SCENARIER.lagar = {
     const lagKort = /<ul class="lagkortlista">(?:(?!<\/ul>)[\s\S])*class="kortsort">lag<(?:(?!<\/ul>)[\s\S])*class="kortsort">påbud</.test(lagH) && !/[▲▼]/.test(lagH.replace(/title="[^"]*"/g, ''));
     const kid = lagH.match(/data-hjalp="(kort-lag-[^"]+)"/)?.[1] ?? '';
     hjalpKlick({ closest: () => ({ dataset: { hjalp: kid, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement); ui.styreDel = 'pabud'; const kortUt = styreFlik.html(); hjalpKlick({ closest: () => ({ dataset: { hjalp: kid, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement); ui.styreDel = 'styre';
-    const kortMer = /class="small muted kortmer">Straffet: [^<]*lade fram den|class="small muted kortmer">Straffet: [^<]*Lagd fram/.test(kortUt);
+    const kortMer = /class="small muted kortmer">Straffet: [^<]*<button class="plink"[^>]*>[^<]*<\/button> lade fram den|class="small muted kortmer">Straffet: [^<]*Lagd fram/.test(kortUt);
     const ord = /[Ss]katt \d+ %/.test(lagH) && /från \d+ år/.test(lagH) && /väger \d+ %/.test(styH) && /title="Byn orkar minnas \d+ lagar på en gång\./.test(lagH);
     return [
       [`skattelagen går att läsa: inget 'ingen' när ribborna är 0, bara de använda talen med · emellan (${lagTalHtml({ id: 'skatt', tal: { procent: 0.05, alder: 18, undre: 0, ovre: 0 } } as unknown as SIM.Lag).replace(/<[^>]+>/g, '')}; steg 16.1.19)`, (() => { const x = lagTalHtml({ id: 'skatt', tal: { procent: 0.05, alder: 18, undre: 0, ovre: 0 } } as unknown as SIM.Lag).replace(/<[^>]+>/g, ''); return !x.includes('ingen') && x === '. Skatt 5 % · från 18 år'; })()],
@@ -1650,6 +1650,51 @@ SCENARIER.lagar = {
       [`straffet står i lagen (${straff === undefined ? '-' : SIM.STRAFF_NAMN[straff]})`, straff !== undefined],
       ['en lag kan ta rösten från kvinnorna', utan && med],
       [`över taket efterlevs alla lagar sämre (${e0.toFixed(2)} → ${e1.toFixed(2)})`, e1 < e0],
+    ];
+  },
+};
+SCENARIER.lagorsak = {
+  text: 'Steg 16.3.326: en lag minns händelsen som orsakade den. En stöld av en viss person följs av Förbud mot stöld, och kortet har länkar till tjuven och till den som lade fram lagen, också när hen är död; arbetsplikten efter svälten har en länk till sitt år i krönikan; en lag ur ledarens vilja har ingen länk till någon händelse',
+  kor: () => {
+    const { s, v, l } = medLedare(), tjuv = v[1], tidig = v[2], offer = v[3];
+    s.seder.v.rang = 1; l.pot.empati = 16; // ledaren väger allt, så att frågan går igenom
+    utanWebblasare();
+    // kortet för lagen id, utfällt som när spelaren trycker på det
+    const kort = (id: string) => {
+      const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: `kort-lag-${id}`, hjalpGrupp: 'kort-' } }) } as unknown as HTMLElement);
+      setByn(s); ui.styreDel = 'pabud'; tryck(); const h = styreFlik.html(); tryck(); ui.styreDel = 'styre';
+      return h.split('<li ').find(x => x.includes(`data-hjalp="kort-lag-${id}"`)) ?? '';
+    };
+    const till = (h: string, id: number) => h.includes(`class="plink" data-id="${id}"`), kron = (h: string) => /data-visa="kronika"/.test(h);
+    // stölderna: en tidig stöld av en annan, och den senaste av tjuven
+    for (let i = 0; i < 6; i++) SIM.handelse(s, tidig, 'stold', offer, 'mat', offer);
+    s.now += SIM.HOUR;
+    SIM.handelse(s, tjuv, 'stold', offer, 'mat', offer); const nar = s.now;
+    s.now += SIM.HOUR;
+    for (const p of s.people) p.intryck = []; // lagen minns händelsen också när ingen har den i minnet längre
+    for (let i = 0; i < 8 && !SIM.lagGaller(s, 'stoldforbud'); i++) SIM.tasUppKvall(s);
+    const lag = SIM.lagarNu(s).find(x => x.id === 'stoldforbud'), k1 = kort('stoldforbud');
+    // ett brott av varje slag som en lag räknar minns byn
+    const saknas = Object.values(SIM.LAGAR).filter(d => d.handelser === 'brott').flatMap(d => d.brott ?? []).filter(h => { SIM.handelse(s, tidig, h, offer, 'mat', offer); return s.senasteBrott?.[h]?.t !== s.now; });
+    // den som dör av svält, och en annan död senare: arbetsplikten kommer ur svälten
+    const svalt = SIM.living(s).find(p => ![l, tjuv, tidig, offer].includes(p))!;
+    SIM.die(s, svalt, 'svalt'); s.now += SIM.HOUR; SIM.die(s, tidig, 'olycka');
+    SIM.FRAGOR.nylag.gor(s, { id: 'arbetsplikt' }, l);
+    const plikt = SIM.lagarNu(s).find(x => x.id === 'arbetsplikt')?.ur, k2 = kort('arbetsplikt');
+    // ledarens vilja är ingen händelse
+    SIM.FRAGOR.nylag.gor(s, { id: 'rostKvinnor' }, l);
+    const k3 = kort('rostKvinnor'), utan = SIM.lagarNu(s).find(x => x.id === 'rostKvinnor');
+    // den som lade fram lagen dör, och till sist finns hen inte kvar i byns minne
+    SIM.die(s, l, 'alderdom'); const k4 = kort('stoldforbud');
+    s.people = s.people.filter(p => p !== l); const k5 = kort('stoldforbud');
+    return [
+      [`stölden följs av lagen, som minns den senaste: "${lag?.ur?.text}"`, !!lag?.ur && lag.ur.t === nar && lag.ur.ids?.[0] === tjuv.id && lag.ur.text.startsWith(tjuv.name)],
+      ['kortet har länkar till tjuven och till den som lade fram lagen, och ingen till den tidiga tjuven', till(k1, tjuv.id) && till(k1, l.id) && !till(k1, tidig.id)],
+      [`arbetsplikten minns svälten och inte det senare dödsfallet: "${plikt?.text}"`, !!plikt && plikt.text.includes(svalt.name) && plikt.slag === 'k_svalt'],
+      ['kortet länkar till händelsens år i Krönikan', kron(k2) && k2.includes(`data-kar-lank="${SIM.kalender(s, plikt?.t ?? 0).ar}"`)],
+      ['lagen ur ledarens vilja har ingen länk till någon händelse, bara till den som lade fram den', !!utan && !utan.ur && !kron(k3) && (k3.match(/class="plink"/g) ?? []).length === 1 && till(k3, l.id) && k3.includes('ledarens vilja')],
+      [`byn minns varje slag av brott som en lag räknar (${saknas.join(', ') || 'alla'})`, saknas.length === 0],
+      ['länken till den som lade fram lagen finns kvar när hen är död, och namnet när byn glömt hen', till(k4, l.id) && !till(k5, l.id) && k5.includes(`${l.name} lade fram den`)],
     ];
   },
 };

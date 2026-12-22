@@ -20,12 +20,12 @@ import { s } from './lage';
 // Ordningen följer designdokumentet: döda, födda, par, ledare, motgångar, strider och vargar, rättegångar, flyttar, nya
 // tekniker och byggnader och det som hände för första gången. Ett slag som inte står här är en småsak (vikt 1)
 export const BORTA_VIKT: Record<string, number> = {
-  k_dog: 10, k_dogSpad: 10, k_atergrundad: 10,
+  k_dog: 10, k_dogSpad: 10, k_svalt: 10, k_atergrundad: 10,
   k_fodd: 9,
   k_gift: 8,
   k_forstaLedare: 7, k_ledare: 7, ledare: 7,
   motgang: 6,
-  rovare: 5, k_vargAnfall: 5, k_bjornAnfall: 5, k_bjornjakt: 5, k_bjornjaktMiss: 5, k_bjornSprang: 5, k_forstaBjorn: 5, k_vargjakt: 5, k_vargSprang: 5, k_forstaVarg: 5,
+  anfall: 5, rovare: 5, k_vargAnfall: 5, k_bjornAnfall: 5, k_bjornjakt: 5, k_bjornjaktMiss: 5, k_bjornSprang: 5, k_forstaBjorn: 5, k_vargjakt: 5, k_vargSprang: 5, k_forstaVarg: 5,
   k_utvisad: 4,
   flytt: 3, k_flytt: 3, k_rovlager: 3,
   k_uppfann: 2, episk: 2, k_husKlar: 2, forlust: 2, k_forstaEld: 2, handel: 2,
@@ -43,7 +43,7 @@ export const BORTA_LANGD: { till: number; dela: 'en' | 'ar' | 'alder'; max: numb
 type Rad = { t: number; text: string; v: number; i: number; slag?: string };
 const vikt = (slag?: string) => (slag && BORTA_VIKT[slag]) || 1;
 // döda och födda efter krönikans slag (inte vikten: en återgrundad by väger lika mycket som en död)
-const isDod = (r: Rad) => r.slag === 'k_dog' || r.slag === 'k_dogSpad', isFodd = (r: Rad) => r.slag === 'k_fodd';
+const isDod = (r: Rad) => r.slag === 'k_dog' || r.slag === 'k_dogSpad' || r.slag === 'k_svalt', isFodd = (r: Rad) => r.slag === 'k_fodd';
 // "År 5: Torkan kom." blir "Torkan kom." när stycket redan säger året
 const utanAr = (text: string) => { const t = text.replace(/^År \d+: /, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 

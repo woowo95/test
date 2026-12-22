@@ -118,7 +118,7 @@ export function titta(s: State) {
     const fran = s.now - d * DAY;
     if (fran <= s.founded) continue;
     const sedan = (slag: string) => kr.filter(k => k[0] >= fran && k[2] === slag).length; // födda och döda sedan dess, ur krönikan
-    bortaBerattelse(s, { fran, fodda: (s.stat?.fodda ?? 0) - sedan('k_fodd'), doda: (s.stat?.doda ?? 0) - sedan('k_dog') - sedan('k_dogSpad') });
+    bortaBerattelse(s, { fran, fodda: (s.stat?.fodda ?? 0) - sedan('k_fodd'), doda: (s.stat?.doda ?? 0) - sedan('k_dog') - sedan('k_dogSpad') - sedan('k_svalt') });
   }
 }
 

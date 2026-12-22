@@ -421,6 +421,8 @@ export function handelse(s: State, p: Person, h: HandelseTyp, offer?: Person, sa
   if (offer && !bara) fargKrok.handelse(s, p, h, offer); // offret minns färgen den våldsamme bar (steg 13.3.5)
   const b: Bevis = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}), sett: true };
   count(s, 'rykte_' + h);
+  // den senaste dåliga gärningen av varje slag: lagen som kommer ur den minns den, också när intrycken har bleknat (steg 16.3.326, lagar.ts)
+  if (INTRYCK[d.i].tecken < 0 && (s.senasteBrott?.[h]?.t ?? -Infinity) <= s.now) (s.senasteBrott ??= {})[h] = { t: s.now, text: bevisText(b, p.name), ids: [p.id, ...(offer ? [offer.id] : [])] };
   // en egen bedrift (steg 10.6.1): den största av de senaste blir kvar, och stoltheten över den ger lust att resa en runsten (skrift.ts)
   if (d.bedrift && (!p.bedrift || d.vikt >= HANDELSER[p.bedrift.h].vikt || s.now - p.bedrift.t > RYKTE.bedriftDygn * DAY)) p.bedrift = { h, t: s.now, ...(offer ? { mot: offer.id, motNamn: offer.name } : {}), ...(sak ? { sak } : {}) };
   for (const q of bara ? [bara] : vittnen(s, p, offer)) intryck(s, q, p, d.i, d.vikt * ganger, q === offer ? RYKTE.offerSaker : RYKTE.sjalvSaker, { ...b }, undefined, 0, q === offer, !!d.prestation);
