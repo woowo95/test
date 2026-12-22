@@ -1,7 +1,7 @@
 import { DAY, H, HOUR, Lardom, MIN, Person, Skill, State, Task, W } from './typer';
 import { SKRIFT } from './skriftTal';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, relKey, stat } from './folk';
-import { TEK, TEKTAL, knows, learn } from './teknik';
+import { TEK, knows, larTakt, learn } from './teknik';
 import { getable, takeMaterial } from './behov';
 import { usable } from './lager';
 import { bitAt, roomAt } from './byggnad';
@@ -544,7 +544,7 @@ export function lasKlar(s: State, q: Person, t: Task) {
   upplev(s, q, 'lasaBarn'); // barnet som läser (steg 12.1.133)
   const nar = narAv(k);
   if (k.tek) { // handboken: tekniken lärs utan lärare, långsammare än av en mästare, och ur en dålig bara en del av vägen
-    const tk = TEK[k.tek]!, d = SKRIFT.bokLar * (TEKTAL.larBas + stat(q, 'intelligens', s.now) / 20);
+    const tk = TEK[k.tek]!, d = SKRIFT.bokLar * larTakt(s, q);
     q.tek ??= {}; q.tek[tk.id] = Math.max(q.tek[tk.id] ?? 0, Math.min(nar, (q.tek[tk.id] ?? 0) + d));
     if (q.tek[tk.id]! >= 1) { q.tek[tk.id] = 0; learn(s, q, tk, s.people.find(x => x.id === k.av.id), 'bok'); log(s, `${q.name} lärde sig ${tk.namn.toLowerCase()} ur ${gen(k.av.namn)} bok.`, 'skill', [q.id]); count(s, 'bokLart'); }
   }

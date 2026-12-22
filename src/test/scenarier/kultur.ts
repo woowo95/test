@@ -380,7 +380,8 @@ SCENARIER.forelasning = {
   kor: () => {
     const { s, v } = kvall(), p = v[0]!, pub = v.slice(1, 5);
     const lika = (x: Person) => { for (const k of SIM.SKILLS) x.skill[k] = 5; };
-    for (const q of s.people) lika(q);
+    const klok = (st: State, x: Person, v: number) => { x.pot.intelligens = v; x.pot.intelligens = v * v / SIM.stat(x, 'intelligens', st.now); }; // v i intelligens nu, vad åldern än gör
+    for (const q of s.people) { lika(q); klok(s, q, 10); }
     // en teknik på nivå 2 som bara p kan, och vars krav alla kan
     const t2 = TEKNIK.find(t => t.niva === 2 && t.krav.length > 0)!, t3 = TEKNIK.find(t => t.niva === 3)!;
     for (const q of s.people) { q.tek ??= {}; for (const k of [...t2.krav, ...t3.krav]) q.tek[k] = 1; delete q.tek[t2.id]; delete q.tek[t3.id]; }
@@ -408,7 +409,27 @@ SCENARIER.forelasning = {
     mp.task = { act: 'upptrada', phase: 'do', tx: mp.x, ty: mp.y, until: m.s.now, carry: 0, why: '', ref: m.s.now, tool: 'forelasning' };
     SIM.upptradaKlar(m.s, mp, mp.task);
     const titel = `Mästare i ${SIM.SKILL_NAMES[sk].toLowerCase()}`, mNotis = (m.s.notiser?.lista ?? []).some(n => n.id === 'mastare' && n.rader.some(r => r.includes(mb.name)));
+    // steg 16.3.226: föreläsningen ger lika mycket som FRAM.lar lyckade samtal per timme, gånger intelligensen som i samtalen.
+    // Kvaliteten är 1 (skaldskapet och karisman är 20 tillsammans); samtalen är teach med en chans som alltid lyckas
+    const grund = kvall(70), lart = (iq: number, tim: number, samtal: boolean) => {
+      const k = { s: SIM.cloneState(grund.s) }, a = SIM.byId(k.s, grund.v[0]!.id)!, b = SIM.byId(k.s, grund.v[1]!.id)!;
+      for (const x of [a, b]) { lika(x); x.tek = {}; for (const y of t2.krav) x.tek[y] = 1; }
+      a.tek![t2.id] = 1; klok(k.s, b, iq);
+      a.pot.karisma = 10; a.skill[SIM.FRAM_SKILL] = (20 - SIM.stat(a, 'karisma', k.s.now)) / (a.sinnen ?? 1);
+      if (samtal) for (let i = 0; i < SIM.FRAM.lar * tim; i++) SIM.teach(k.s, a, b, { v: 1 }, 1e9);
+      else {
+        k.s.fram = { lar: { tek: t2.id }, k: 'forelasning', p: a.id, start: k.s.now, slut: k.s.now + tim * SIM.HOUR, publik: [b.id], text: 'x', da: 'x', amne: 'x' };
+        a.task = { act: 'upptrada', phase: 'do', tx: a.x, ty: a.y, until: k.s.now, carry: 0, why: '', ref: k.s.now, tool: 'forelasning' };
+        SIM.upptradaKlar(k.s, a, a.task);
+      }
+      return b.tek![t2.id] ?? 0;
+    };
+    const [f10, s10, f16, f16h, s16h, f10h] = [lart(10, 1, false), lart(10, 1, true), lart(16, 1, false), lart(16, 0.5, false), lart(16, 0.5, true), lart(10, 0.5, false)];
+    const nastan = (x: number, y: number) => x > 0 && Math.abs(x - y) < 1e-6;
     return [
+      [`en timme föreläsning med kvaliteten 1 ger den med 10 i intelligens lika mycket som ${SIM.FRAM.lar} lyckade samtal (${f10.toFixed(3)} mot ${s10.toFixed(3)})`, nastan(f10, s10) && f10 < 1],
+      [`den med 16 i intelligens kommer längre på samma timme (${f16.toFixed(3)} mot ${f10.toFixed(3)})`, f16 > f10],
+      [`också på en halvtimme (${f16h.toFixed(3)} mot ${f10h.toFixed(3)}), och lika långt som av samtalen (${s16h.toFixed(3)})`, f16h > f10h && nastan(f16h, s16h) && f16h < 1],
       [`åhöraren lyfts från 15 över 16, inte förbi föreläsaren minus kunskapGap (${mb.skill[sk].toFixed(2)})`, mb.skill[sk] >= 16 && mb.skill[sk] <= 19 - SIM.FRAM.kunskapGap + 1e-9],
       [`och blir ${titel.toLowerCase()} (${mb.fame.includes(titel) ? 'ja' : 'nej'})`, mb.fame.includes(titel)],
       [`med notis (${mNotis ? 'ja' : 'nej'})`, mNotis],

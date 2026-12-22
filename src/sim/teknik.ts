@@ -530,6 +530,10 @@ export function tekArbete(s: State, p: Person, ok: (a: Act) => boolean): { act: 
   return bast;
 }
 
+// hur fort p lär sig av någon annan eller ur en bok: larBas + intelligens / 20. Samma tal i samtalet, bredvid, som lärling, på
+// föreläsningen (framtradande.ts) och ur handboken (skrift.ts)
+export const larTakt = (s: State, p: Person) => TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20;
+
 // i samtal lär den som kan något ut det, och den som lyssnar lär sig fortare ju intelligentare hen är
 export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) { // mer: mentorn lär ut mer (relationer.ts)
   if (!a.tek || ageOf(b, s.now) < ALDER.lar) return;
@@ -539,7 +543,7 @@ export function teach(s: State, a: Person, b: Person, slag: SamtalDef, mer = 1) 
     lartUt(s, a, b);
     delade('teknik', t.id, goraUtan(t)); // vad man gör med tekniken: "göra flintspjut", "stifta lagar" (steg 12.1.118) // samtalets ämne (steg 3.9.5)
     b.tek ??= {};
-    const d = Math.min(1 - (b.tek[t.id] ?? 0), TEKTAL.larFramsteg * (TEKTAL.larBas + stat(b, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (b.tek[t.id] ?? 0), TEKTAL.larFramsteg * larTakt(s, b));
     b.tek[t.id] = (b.tek[t.id] ?? 0) + d; count(s, 'tekLart', d);
     if (b.tek[t.id] >= 1) learn(s, b, t, a, 'samtal');
   }
@@ -568,7 +572,7 @@ export function arbetaBredvid(s: State, p: Person, tk: Task, dtSec: number) {
       : s.people.find(q => q !== p && paKartan(q) && knows(q, t.id) && arbetarMed(q, t) && nara(p, q));
     if (!vid) continue;
     p.tek ??= {};
-    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * (TEKTAL.larBas + stat(p, 'intelligens', s.now) / 20));
+    const d = Math.min(1 - (p.tek[t.id] ?? 0), dtSec / HOUR_S / (mastare ? TEKTAL.larlingTim : TEKTAL.bredvidTim) * larTakt(s, p));
     p.tek[t.id] = (p.tek[t.id] ?? 0) + d; count(s, mastare ? 'tekLarling' : 'tekBredvid', d);
     if (p.tek[t.id] >= 1) { learn(s, p, t, vid, mastare ? 'larling' : 'bredvid'); if (mastare) count(s, 'larlingKlar'); }
   }
