@@ -6628,8 +6628,8 @@ SCENARIER.profetsyn = {
     const DYGN20 = 20 * 24 * 3600, dt = 30;
     const s0 = medTro(6, 2).s;
     // en person i ett läge i 20 dygn, i behovens steg
-    const prova = (satt: (p: SIM.Person, s: SIM.State) => void) => {
-      const s = SIM.cloneState(s0), p = vuxna(s).find(q => q.tro === 1 && !q.profet)!;
+    const prova = (satt: (p: SIM.Person, s: SIM.State) => void, nr = 0) => {
+      const s = SIM.cloneState(s0), p = vuxna(s).filter(q => q.tro === 1 && !q.profet)[nr]!;
       p.andlig = 100; p.pot.karisma = 20; p.task = undefined; p.hunger = 1; p.sjuk = undefined; p.skador = undefined;
       satt(p, s);
       const n = s.hist?.kronika.length ?? 0; let t = 0;
@@ -6659,9 +6659,10 @@ SCENARIER.profetsyn = {
       redo();
     });
     const perDygn = SIM.KULT.profetChans * 24 * lageS / vuxenS, forr = 0.0008 * 24;
-    // en syn som grundar en ny tro (KULT.nyTro): samma person med nya slumptal tills det händer
+    // en syn som grundar en ny tro (KULT.nyTro): en troende i taget, med sin egen slump, tills det händer
     let nyTro = feber;
-    for (let i = 1; i <= 40 && nyTro.s.tron!.length === s0.tron!.length; i++) nyTro = prova((p, s) => { for (let k = 0; k < i; k++) SIM.rnd(s, 'tro', p); sjuk(p, s); });
+    const troende = vuxna(s0).filter(q => q.tro === 1 && !q.profet).length;
+    for (let i = 1; i < troende && nyTro.s.tron!.length === s0.tron!.length; i++) nyTro = prova(sjuk, i);
     const ny = nyTro.s.tron!.at(-1)!;
     return [
       [`vaken, frisk och mätt: ingen syn på 20 dygn (${vaken.syn ? 'syn' : 'ingen'})`, !vaken.syn && !SIM.profetLage(vaken.p)],
