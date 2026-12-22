@@ -72,7 +72,7 @@ const overHusUppgift = (s: State, p?: Person): Uppgift | undefined => {
 export const PROJEKT_TAL = balans('projekt', {
   overBuffert: 0.3, // ett redskap, vapen eller plagg över det byn behöver väger så här mycket när det är långt till taket (steg 10.2.74)
   bensyl: 1, rock: 1, balte: 0.6, // rock: plaggen som värmer väger som rocken gånger sin värme mot rockens (plaggVikt)
-  axelrem: 0.4, ryggsack: 0.5, barsele: 0.4, bagborr: 0.6, kalke: 0.6, slade: 0.6, vagn: 0.6, plog: 0.6, talgljus: 0.3, boll: 0.3, slagtra: 0.3, mal: 0.3, trumma: 0.3, benflojt: 0.3, lyra: 0.3, bok: 0.3, // hur mycket varje sak väger när byn saknar alla den vill ha. Redskapen i ett arbete (ACTS.redskap) väger den tid de sparar (redskapVikt, steg 16.3.314)
+  axelrem: 0.4, ryggsack: 0.5, barsele: 0.4, bagborr: 0.6, kalke: 0.6, slade: 0.6, vagn: 0.6, plog: 0.6, fackla: 0.4, talgljus: 0.3, boll: 0.3, slagtra: 0.3, mal: 0.3, trumma: 0.3, benflojt: 0.3, lyra: 0.3, bok: 0.3, // hur mycket varje sak väger när byn saknar alla den vill ha. Redskapen i ett arbete (ACTS.redskap) väger den tid de sparar (redskapVikt, steg 16.3.314), utom de som har en rad här för att de mest är något annat: facklan ger ljus
   varubord: 0.6, // ... varubordet när affärens rum saknar ett (steg 14.1.8)
   disk: 3, // ... disken när ett företags rum saknar en (steg 14.1.6): utan den säljer företaget ingenting
   slaktbank: 1, flatarbank: 0.6, scen: 0.3, // ... varje station när byn saknar den
@@ -180,8 +180,8 @@ const redskap = (g: string): ProjektDef => {
   return {
     // ett plagg som klär en kroppsdel som annars är naken väger också för tanken det tar bort (KLADER.humorVarde, steg 10.2.72)
     // en grupp där allt används i ett arbete (ACTS.redskap) väger den tid det sparar (steg 16.3.314); en grupp med saker som också
-    // är något annat (lerkrukorna är pynt och kärl) väger sin rad i PROJEKT_TAL
-    sparar: GORS[g].every(j => actsOf(j).length) ? GORS[g] : undefined,
+    // är något annat (lerkrukorna är pynt och kärl, facklan ljus) väger sin rad i PROJEKT_TAL
+    sparar: !(g in PROJEKT_TAL) && GORS[g].every(j => actsOf(j).length) ? GORS[g] : undefined,
     namn: NAMN[g] ?? SAKER[GORS[g][0]]!.namn, vikt: plaggVikt(g) * (NAKEN_PLATS[(PLAGG as Record<string, { plats?: string }>)[g]?.plats ?? ''] ? 1 - KLADER.humorVarde * KLADER.nakenDel : 1), ...(plaggVarmer(g) ? { motKyla: true as const } : {}), ...(GORS[g].some(arVapen) ? { vapen: true as const } : {}), // de svala plaggen skyddar inte mot kylan (steg 12.1.34)
     // under bufferten: hur stor del som saknas. Över den, upp till taket (steg 10.2.74): ett till är värt mindre ju närmare taket,
     // och det som kan ersättas av ett bättre är också värt något; vägs med poäng mot att fylla förråden
