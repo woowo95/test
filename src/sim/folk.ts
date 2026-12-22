@@ -255,6 +255,8 @@ export function enTillDar(s: State, act: Act, p: Person, ar: (t: Task) => boolea
 }
 // byns vuxna (de som lever i byn, gästerna med)
 export const vuxnaOf = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
+// hur många som svultit eller frusit ihjäl i byn sedan den grundades (vintern där ingen dog, religion.ts, och ledarens tid, styre.ts)
+export const nodDod = (s: State) => (s.stat?.['dog av svält'] ?? 0) + (s.stat?.['dog av kyla'] ?? 0);
 // är målet upptaget för p (steg 16.3.148): så många andra som handlingens perMal i ACTS (1 utan fältet) gör den redan mot
 // samma mål. acts är handlingen som väljs, eller den och de handlingar samma uppgift blir mot samma mål (kroppen som bärs blir
 // graven som grävs); perMal läses på den första. mal är målets id (task.ref), eller det som säger att en annans uppgift har samma

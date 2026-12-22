@@ -13,8 +13,8 @@ import { MATERIAL, isWall } from './byggnad';
 import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
 import { KARTA, behoverStorreKarta, storreKarta } from './kartflytt';
-import { VAR, nyKalender } from './tid';
-import { ageOf, getRel, iMallen, log, newPerson, startSkills } from './folk';
+import { VAR, iIstiden, kalender, nyKalender } from './tid';
+import { ageOf, getRel, iMallen, log, newPerson, nodDod, startSkills } from './folk';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
 import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap, type Act, type Task } from './typer';
@@ -371,6 +371,10 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [82, 'nattvakten är ett jobb (steg 16.3.317): ingen utses till nattens vakt, så dygnet personen valdes (guardDay), vakten hen tog posten efter (vaktFor) och byns senaste vaktdygn (lastGuardDay) tas bort', s => {
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
+  }],
+  [83, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
+    const k = kalender(s);
+    if (iIstiden(k.ai)) s.vinterDog = nodDod(s) - s.people.filter(p => p.died !== undefined && p.died >= k.start && /^av (svält|kyla)/.test(p.cause ?? '')).length;
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

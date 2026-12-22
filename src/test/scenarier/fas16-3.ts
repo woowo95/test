@@ -6571,3 +6571,52 @@ SCENARIER.overlevtecken = {
     return ut;
   }),
 };
+
+SCENARIER.ingendog = {
+  lang: true,
+  text: 'Steg 16.3.214: vintern där ingen dog är en naturhändelse. En by utan ledare, och utan någon som kan ledarskap, där ingen svalt eller frös ihjäl under istiden ger tecknet ingenDog till alla vuxna, och bara dem, en gång när istiden slutar. Dog någon av svält eller kyla under istiden kommer inget tecken; den som dog före istiden eller av något annat hindrar det inte. En by med ledare får det också',
+  kor: () => medTal(SIM.UPPLEVELSER, 'chans', 3, () => { // allt fastnar, så att provet inte beror på slumpen
+    const dogn = (t: number) => SIM.dagNr(t);
+    // hösten slutar vid midnatt; byn går genom gränsen, istiden kortas till nästa midnatt och byn går genom den gränsen
+    const prova = (o: { fore?: SIM.Dodsorsak; under?: SIM.Dodsorsak; ledare?: true }) => {
+      const s = SIM.createState(5, START), foreMidnatt = () => { klockan(s, 23); s.now += 45 * 60_000; };
+      foreMidnatt();
+      if (o.ledare) { const l = vuxna(s)[0]!; s.styre = { historia: [{ id: l.id, namn: l.name, titel: 'Ålderman', fran: s.now }], oppna: [], ledare: l.id, sedan: s.now, titel: 'Ålderman', satt: 1, vintrar: 0, vunna: 0, forlorade: 0, folk0: living(s).length } as never; }
+      const offer = [nyInvanare(s, 'm', 40), nyInvanare(s, 'k', 40)] as const, barn = nyInvanare(s, 'k', 8);
+      s.kal = { t0: s.now - 5 * SIM.DAY, a0: SIM.HOST, b0: dogn(s.now) + 1 };
+      if (o.fore) SIM.die(s, offer[0], o.fore);
+      kor(s, 1.5);
+      const istid = SIM.ageIndex(s) === SIM.ISTID;
+      s.kal = { t0: s.now - 2 * HOUR, a0: SIM.ISTID, b0: dogn(s.now) + 1 };
+      if (o.under) SIM.die(s, offer[1], o.under);
+      foreMidnatt();
+      const innan = s.stat?.tecken_ingenDog ?? 0, sedda = vuxna(s);
+      kor(s, 1.5);
+      const n = s.stat?.tecken_ingenDog ?? 0; if (!o.under && !o.ledare) kor(s, 1.5);
+      const text = SIM.teckenText('ingenDog'), har = (p: SIM.Person) => !!p.upp?.some(u => u.k === 'tecken' && u.om === text);
+      const kvar = sedda.filter(p => SIM.paKartan(p));
+      return { ratt: istid && SIM.ageIndex(s) !== SIM.ISTID && innan === 0, ledare: s.styre?.ledare !== undefined || living(s).some(p => SIM.knows(p, 'ledarskap')), alla: kvar.length > 0 && kvar.every(har), fick: kvar.filter(har).length, vuxna: kvar.length, barn: har(barn), n, igen: (s.stat?.tecken_ingenDog ?? 0) - n };
+    };
+    const lugn = prova({}), svalt = prova({ under: 'svalt' }), kyla = prova({ under: 'kyla' }), annat = prova({ fore: 'svalt', under: 'alderdom' }), led = prova({ ledare: true });
+    // en sparad by mitt i istiden, från före steget: den som redan svultit ihjäl den här istiden räknas
+    const gammal = (dod: boolean) => {
+      const s = SIM.createState(5, START), p = nyInvanare(s, 'm', 40), q = nyInvanare(s, 'k', 40);
+      s.kal = { t0: s.now - 2 * SIM.DAY, a0: SIM.ISTID, b0: dogn(s.now) + 1 };
+      SIM.die(s, q, 'svalt'); q.died = s.now - 5 * SIM.DAY; // dog före istiden
+      if (dod) SIM.die(s, p, 'svalt');
+      s.v = 82; delete s.vinterDog; const b = SIM.migrate(SIM.cloneState(s)); SIM.stepReligion(b);
+      b.now += SIM.DAY; SIM.stepReligion(b); return b.stat?.tecken_ingenDog ?? 0;
+    };
+    const g0 = gammal(false), g1 = gammal(true);
+    return [
+      ['byarna går in i istiden och ut ur den, och ingen har fått tecknet innan den är slut', [lugn, svalt, kyla, annat, led].every(r => r.ratt)],
+      ['byn i provet har ingen ledare och ingen som kan ledarskap', !lugn.ledare && !svalt.ledare],
+      [`utan ledare: alla vuxna är med om vintern där ingen dog (${lugn.fick} av ${lugn.vuxna}), och barnen inte`, lugn.alla && !lugn.barn],
+      [`tecknet kommer en gång per istid (${lugn.igen} till timmarna efter)`, lugn.n > 0 && lugn.igen === 0],
+      [`svalt någon ihjäl under istiden kommer inget tecken (${svalt.n}), och inte heller när någon frös ihjäl (${kyla.n})`, svalt.n === 0 && kyla.n === 0],
+      [`dog någon av svält före istiden och någon av ålderdom under den kommer tecknet ändå (${annat.fick} av ${annat.vuxna})`, annat.alla],
+      [`en by med ledare får det också (${led.fick} av ${led.vuxna}), en gång var (${led.n})`, led.ledare && led.alla && led.n === led.vuxna],
+      [`en by sparad mitt i istiden får tecknet när ingen dött (${g0}) men inte när någon redan svultit ihjäl den här istiden (${g1})`, g0 > 0 && g1 === 0],
+    ];
+  }),
+};

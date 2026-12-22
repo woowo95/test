@@ -6,10 +6,10 @@ import { troshusKlart } from './troshus';
 import { DAY, HOUR, HOUR_S, Person, Rel, State } from './typer';
 import { vaken } from './handlingar';
 import { balans } from './balans';
-import { ALDER, ageOf, alive, count, isParent, living, log, relKey, stat } from './folk';
+import { ALDER, ageOf, alive, count, isParent, living, log, nodDod, relKey, stat, vuxnaOf } from './folk';
 import { influence, vagSida } from './seder';
 import { UPPV, formas, upplev } from './uppvaxt';
-import { yearNo } from './tid';
+import { ageIndex, iIstiden, yearNo } from './tid';
 import { kronika } from './historik';
 import { bytaChans, egendomIVed } from './kultlatt';
 import type { IntryckTyp } from './rykten';
@@ -30,7 +30,7 @@ import { kronikaBer } from './berattelser';
 // först när den första tron finns (`andligSyns`). Barnet föds in i föräldrarnas tro, oftare den starkare om de tror
 // olika (`fodTro` i newPerson, steg 12.1.22; scenariot `barntro`). Den första tron (steg 4.1.2): registret `TECKEN` (det
 // oförklarliga: blixten och elden i brand.ts, haren med bara händerna i jakt.ts, slutet på hård vinter, torka och
-// översvämning i motgang.ts, barnet som blev friskt i `stepReligion`, och drömmen per tid man sover i `dromTecken`; tolkningen bakom/vill/svek, skalan
+// översvämning i motgang.ts, barnet som blev friskt i `stepReligion`, vintern där ingen dog i `vinterSlut`, och drömmen per tid man sover i `dromTecken`; tolkningen bakom/vill/svek, skalan
 // Natur – Människa, symbolen och namnen). `predika` (samtal.ts) sprider den; när `TRO.namn` tror får den namn, symbol
 // och berättelse (`namnge`). Lärdomen fara har `kat: 'tro'` (minne.ts) och står under Tro i personrutan. Nivåerna (steg
 // 4.1.4): registret `NIVAER` (personlig tro, delad tro, seder, präst, kyrka, som väntar på hovet i 7.2.10; blocket
@@ -612,8 +612,17 @@ export function dromTecken(s: State, p: Person, dtSec: number) {
 }
 
 // ---------- varje timme (steg.ts) ----------
-// barnet som blev friskt, tron som fick sitt namn och tron som dog med sin sista troende
+// vintern där ingen dog (steg 8.5.18 och 16.3.214): vintern är en naturhändelse, så varje by räknar den, med eller utan ledare.
+// När istiden börjar minns byn hur många som svultit och frusit ihjäl, och är de lika många när den är slut är det ett tecken för alla vuxna
+function vinterSlut(s: State) {
+  if (iIstiden(ageIndex(s))) { s.vinterDog ??= nodDod(s); return; }
+  if (s.vinterDog === undefined) return;
+  if (nodDod(s) === s.vinterDog) for (const p of vuxnaOf(s)) tecken(s, p, 'ingenDog');
+  delete s.vinterDog;
+}
+// barnet som blev friskt, vintern där ingen dog, tron som fick sitt namn och tron som dog med sin sista troende
 export function stepReligion(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
+  vinterSlut(s);
   for (const p of living(s)) {
     if (p.svartSjuk && !isSick(p, s.now)) {
       p.svartSjuk = undefined;
