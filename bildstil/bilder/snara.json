@@ -1,0 +1,28 @@
+{
+ "id": "snara",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f7_snara, steg 16.3.411)",
+ "w": 9,
+ "h": 15,
+ "rader": [
+  "....kk...",
+  "...kq....",
+  "....qk...",
+  "....qk...",
+  "....qk...",
+  "...kqk...",
+  "..kkqkk..",
+  "..qqqqqk.",
+  ".kqkkkqk.",
+  ".qqk.kqqk",
+  "kqk...kqk",
+  "kqqk.kqqk",
+  ".kqqkqqk.",
+  "..kqqqk..",
+  "...kkk..."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "q": "#bdb39b"
+ }
+}

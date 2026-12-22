@@ -18,31 +18,15 @@
  "ritad": 1,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "l": "#2f261d",
   "o": "#7e7362",
-  "p": "#a0947d",
+  "w": "#dad0bb",
+  "G": "#7d5b40",
   "q": "#bdb39b",
-  "w": "#dad0bb"
+  "p": "#a0947d",
+  "F": "#5e3c24",
+  "E": "#3f2415",
+  "l": "#2f261d"
  },
  "om": "Strimmad fjäder med kort fan och lång spole: den nedre halvan av diagonalen är en bar, rak spole i ben2 och ben1 med en tydlig snedskuren, mörkare spets (jord0 och kol1 som torkat bläck i yttersta punkten), och den övre halvan är ett kort, brett och flikigt fan. Fanet är ljust i ben3 och ben2 men har två eller tre tvärstrimmor i jord2 och G-toner som på en vild fågelfjäder (höna eller vråk), konturen i ben0 längs fanet och jord1 runt spolen. Silhuetten blir en fjäderviska på ett skaft, lätt att skilja från en kniv eller ett spö i liten storlek. Fjäderpennan går snett från nedre vänstra till övre högra hörnet. Den nedre halvan är en bar, rak spole med en ljus kärna i ben2 och ben1 och kontur i jord1. Spetsen är snedskuren och mörk: jord0 och längst ut kol1, som torkat bläck. Den övre halvan är ett kort, brett fan i ben3 och ben2 med kontur i ben0. Fanet har en flik som sticker ut åt nedre högra kanten och två tvärstrimmor i jord2 tvärs över fanet, som på en vild fågelfjäder. Ljuset kommer uppifrån vänster, så fanets övre vänstra sida är ljusast. Granskningen: Ritningen följer i stort reglerna och idén. Storleken är 11 × 11 och passar som sak bredvid kolonisten. Spolen är rak och diagonal, i ben2 och ben1 med kontur i jord1. Spetsen är snedskuren och mörk (jord0, kol1 ytterst som bläck). Fanet är ljust med två tvärstrimmor i jord2, och ljuset faller uppifrån vänster: w och q uppe till vänster, p nere till höger. Konturen i ben0 och jord1 skiljer den från gräset. En fjäder är inte spegelsymmetrisk, så det sneda fanet får vara. En sak rättade jag: fanets högra kant var en rak lodrät linje av ben0 i fem rader, vilket gjorde fanet blockigt i stället för flikigt. Jag tog bort hörnpunkten på rad 5 (längst till höger) och flyttade konturen ett steg in (p blev o). Det ger en liten flik i kanten, som idén beskriver, och en mer fjäderlik silhuett. Allt annat är oförändrat.",
- "vald": 3,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   ".......ooo.",
-   "......owwpo",
-   ".....owqwpo",
-   "....owqwpo.",
-   "...oqwwpo..",
-   "..oqwwpo...",
-   "..oqwpo....",
-   "..owpo.....",
-   ".oqo.......",
-   "oqo........",
-   "Fo........."
-  ]
- }
+ "vald": 3
 }

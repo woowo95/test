@@ -1,0 +1,26 @@
+{
+ "id": "trafigur",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f7_trafigur, steg 16.3.411)",
+ "w": 9,
+ "h": 11,
+ "rader": [
+  "...kk....",
+  "..kHHk...",
+  "..kHGGk..",
+  ".kkkGkkk.",
+  "kHHHHGGFk",
+  ".kkHGGkk.",
+  "..kHGGk..",
+  "..kHGGk..",
+  "..kHkGk..",
+  "..kHkFk..",
+  "...k.k..."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "H": "#987e62",
+  "G": "#7d5b40",
+  "F": "#5e3c24"
+ }
+}

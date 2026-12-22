@@ -1,0 +1,34 @@
+{
+ "id": "dryckeshorn",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f13_dryckeshorn, steg 16.3.411)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  "...........k....",
+  ".........kkwkk..",
+  "........kwwwwwk.",
+  "........kEEEEEk.",
+  ".......kEElllEEk",
+  "........kEEEEEk.",
+  "........kwwwwwk.",
+  "........kwwwwpk.",
+  ".......kwwwwppk.",
+  ".......kqqqppk..",
+  ".......kqqqppk..",
+  "......kqqqqpk...",
+  "...kkkoqqqqk....",
+  ".kkEoooqqqk.....",
+  "kEEEoooqkk......",
+  ".kkkkkkk........"
+ ],
+ "pal": {
+  "k": "#24201d",
+  "w": "#dad0bb",
+  "E": "#3f2415",
+  "l": "#2f261d",
+  "p": "#a0947d",
+  "q": "#bdb39b",
+  "o": "#7e7362"
+ }
+}

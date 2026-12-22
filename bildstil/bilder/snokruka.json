@@ -1,0 +1,41 @@
+{
+ "id": "snokruka",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_snokruka, steg 16.3.411)",
+ "w": 11,
+ "h": 18,
+ "rader": [
+  ".....S.....",
+  "....SwS....",
+  "...SwwqS...",
+  "...SwqTS...",
+  "..SwqwTTS..",
+  "..SqwqTTS..",
+  ".SqwqqTTSS.",
+  ".SqqqTTTSS.",
+  "..rutttsTS.",
+  "...rtssrS..",
+  ".rtuttsssr.",
+  "rtuuttssssr",
+  "rKLKKKJJJIr",
+  "rttttsssssr",
+  "rJKJJJIIIIr",
+  ".rttsssssr.",
+  "..rtssssr..",
+  "...rrrrr..."
+ ],
+ "pal": {
+  "S": "#61767a",
+  "w": "#dad0bb",
+  "q": "#bdb39b",
+  "T": "#8a9c9e",
+  "r": "#521100",
+  "u": "#bd753e",
+  "t": "#a14808",
+  "s": "#742a01",
+  "K": "#b2921b",
+  "L": "#d8b25f",
+  "J": "#906f0f",
+  "I": "#694902"
+ }
+}

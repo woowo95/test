@@ -88,9 +88,6 @@ export const PAL: Record<string, Record<string, string>> = {
   stall_karta: { W: '#7d5b40', L: '#987e62', w: '#372f25', x: 'rgba(36,32,29,.30)' },
   // skinnfällen i halmbädden (steg 2.2.14; Björn valde kartbilden efter v89)
   skinnfall_karta: { z: '#474138', S: '#987e62', s: '#7d5b40', f: '#474138' },
-  ylletacke_karta: { z: '#474138', S: '#bdb39b', s: '#a0947d', f: '#7e7362' }, ylletacke_karta_v: { z: '#474138', S: '#bdb39b', s: '#a0947d', f: '#7e7362' }, // ylletäcket och kudden (steg 13.3.1), platshållare
-  kudde_karta: { z: '#7e7362', w: '#dad0bb', q: '#bdb39b' }, kudde_karta_v: { z: '#7e7362', w: '#dad0bb', q: '#bdb39b' },
-  ylletacke: { z: '#474138', S: '#bdb39b', s: '#a0947d', f: '#7e7362' }, kudde: { z: '#7e7362', w: '#dad0bb', q: '#bdb39b' },
   // skinndörren i dörröppningen (steg 2.2.16; Björn valde kartbilden efter v89)
   tradorr: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', W: '#987e62', k: '#24201d' },
   tradorr_karta: { o: '#24201d', J: '#7d5b40', j: '#5e3c24', W: '#987e62', k: '#24201d' },
@@ -103,7 +100,6 @@ export const PAL: Record<string, Record<string, string>> = {
   // steg 10.10.3, platshållare (också tekniken Släde)
   bagborr: { o: '#24201d', a: '#5e3c24', b: '#987e62', r: '#bdb39b', z: 'rgba(36,32,29,.30)' }, // steg 10.6.13, platshållare
   bisymbol: { o: '#24201d', y: '#b2921b' }, // steg 10.10.25, platshållare: ett bi på fältrutan
-  bivax: { o: '#24201d', h: '#d8b25f', H: '#b2921b', d: '#906f0f', z: 'rgba(36,32,29,.30)' }, // steg 10.10.20, platshållare
   bikupa: { o: '#24201d', h: '#d8b25f', H: '#b2921b', d: '#906f0f', g: '#5e3c24', z: 'rgba(36,32,29,.30)' }, // steg 10.10.16, platshållare
   honung: { o: '#24201d', h: '#b2921b', H: '#d8b25f', d: '#906f0f', v: '#694902', z: 'rgba(36,32,29,.30)' }, // steg 10.7.25, platshållare
   blomma: { o: '#24201d', g: '#647025', l: '#898b4c', y: '#d8b25f', c: '#bd753e', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.7.3, platshållare
@@ -243,7 +239,6 @@ export const PAL: Record<string, Record<string, string>> = {
   s_ren: { a: '#8a9c9e', f: '#dad0bb', F: '#dad0bb', A: '#dad0bb', c: '#3e5156' },
   s_kall: { g: '#233035', G: '#3e5156', q: '#24201d' },
   fangelse: { a: '#474138', b: '#7d5b40', c: '#a0947d' }, // platshållare: gallret (steg 11.12.1)
-  konstigt: { a: '#474138', b: '#a0947d' }, // platshållare: förstoringsglaset för Det här är konstigt (steg 12.1.41)
   n_energi: { A: '#dad0bb', a: '#d8b25f', D: '#7d5b40' },
   b_energi: { D: '#7d5b40', a: '#d8b25f' },
   n_protein: { A: '#a0947d', a: '#a14808', D: '#742a01' },
@@ -1034,14 +1029,6 @@ export const PIX: Record<string, string[]> = {
     '........',
     '........',
   ],
-  // ylletäcket (steg 13.3.1, platshållare): som fällen men tvärrandigt av vävt tyg, över bädden utom huvudänden
-  ylletacke_karta: ['................','.......zzzzzzzz.','......zSsSsSsSz.','......zffffffffz','......zSsSsSsSz','......zffffffffz','......zSsSsSsSz.','.......zzzzzzzz.','................','................'],
-  ylletacke_karta_v: ['........','........','........','........','........','........','.zzzzzz.','zSSSSSSz','zssssssz','zffffffz','zSSSSSSz','zssssssz','zffffffz','zSSSSSSz','zssssssz','.zzzzzz.','........','........'],
-  ylletacke: ['.zzzzzzzzzz.','zSsSsSsSsSsz','zffffffffffz','zSsSsSsSsSsz','zffffffffffz','zSsSsSsSsSsz','.zzzzzzzzzz.'],
-  // fjäderkudden (steg 13.3.1, platshållare): en ljus kudde i huvudänden, under huvudet på den som sover
-  kudde_karta: ['................','................','.zzzz...........','zwwwqz..........','zwwwqz..........','zwwqqz..........','.zzzz...........','................','................','................'],
-  kudde_karta_v: ['........','.zzzzzz.','zwwwwwqz','zwwwwqqz','.zzzzzz.','........','........','........','........','........','........','........','........','........','........','........','........','........'],
-  kudde: ['.zzzzzzzz.','zwwwwwwwqz','zwwwwwwqqz','zwwwwwqqqz','.zzzzzzzz.'],
   // trädörren: plankor med en Z-regel (Björn valde version 2 efter v193, steg 3.10.13)
   tradorr: PIX_TRADORR,
   // trädörren på kartan: samma Z-dörr i dörröppningen (Björn valde version 2 efter v193, steg 3.10.13)
@@ -1901,24 +1888,6 @@ export const PIX: Record<string, string[]> = {
     '.......oaaaaaao.',
     '.......oooooooo.',
     '........zzzzzz..',
-  ],
-  bivax: [ // platshållare (steg 10.10.20): en rund kaka av ljust bivax, smält och stelnad
-    '................',
-    '................',
-    '................',
-    '.....oooooo.....',
-    '...ooHHHHHHoo...',
-    '..oHHhhhhhhHHo..',
-    '..oHhhhhhhhhHo..',
-    '..ohhhhhhhhhho..',
-    '..ohhhhhhhhhdo..',
-    '..odhhhhhhhddo..',
-    '...ooddddddoo...',
-    '.....oooooo.....',
-    '....zzzzzzzz....',
-    '................',
-    '................',
-    '................',
   ],
   bisymbol: ['.oo.', 'oyyo', '.oo.'], // platshållare (steg 10.10.25): ett bi
   bikupa: [ // platshållare (steg 10.10.16): en halmkupa i ringar av flätat hö, med flustret nere vid foten, på en stubbe av grenar
@@ -3590,16 +3559,6 @@ export const PIX: Record<string, string[]> = {
     '..ccc...',
   ],
   // kallbrand: samma klump som infektionen, lila och mörkare (Björn efter v89)
-  konstigt: [ // platshållare: ett förstoringsglas (steg 12.1.41, ui/konstigt.ts)
-    '..aaa...',
-    '.abbba..',
-    'abb.bba.',
-    'ab...ba.',
-    'abb.bba.',
-    '.abbbaa.',
-    '..aaa.aa',
-    '.......a',
-  ],
   fangelse: [ // platshållare: dörr med galler (steg 11.12.1)
     'bbbbbbbb',
     'bcacacab',
@@ -4120,7 +4079,6 @@ PAL.hus = { a: '#24201d', b: '#7d5b40', c: '#987e62', d: '#5e3c24', e: '#2f261d'
 PIX.rustning = PIX.ledarskap; PAL.rustning = PAL.ledarskap; PIX.lag = PIX.ledarskap; PAL.lag = PAL.ledarskap; PIX.i_arrig = PIX.i_stark; PAL.i_arrig = PAL.i_stark; // platshållare
 PIX.i_hirdman = PIX.i_forsvarare; PAL.i_hirdman = PAL.i_forsvarare; PIX.i_edsbrytare = PIX.i_hycklare; PAL.i_edsbrytare = PAL.i_hycklare; // platshållare (steg 15.5.5): hirdmannen som försvararen, edsbrytaren som hycklaren
 PIX.lon = PIX.silver; PAL.lon = PAL.silver; PIX.i_tigger = PIX.i_fattig; PAL.i_tigger = PAL.i_fattig; // platshållare (steg 10.5.9 och 10.5.11): lönen som silvret, tiggaren som den fattige
-for (const k of ['slunga', 'horn', 'dryckeshorn']) { PIX[k] = PIX.benspade; PAL[k] = PAL.benspade; } // platshållare (system 8.7)
 for (const pl of ['rustning', 'hjalm', 'prastdrakt', 'tecken', 'mask', 'mantel', 'byxor', 'mossa', 'tunika', 'skjorta', 'kappa', 'sjal', 'halsband']) for (const m of ['kaninskinn', 'vargskinn', 'bjornskinn', 'farskinn', 'getskinn', 'radjursskinn', 'kohud', 'svinskinn', 'lader', 'lintyg', 'ylle', 'benband', 'tandband', 'fjaderband']) if (!KARTBILDER[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
 for (const pl of ['prastdrakt', 'mask', 'mantel', 'byxor', 'mossa']) { PIX[`${pl}_vitskinn`] = PIX.rock_vitskinn; PAL[`${pl}_vitskinn`] = PAL.rock_vitskinn; } // de andra skinnplaggen av vitt harskinn i vitt (steg 10.7.22), platshållare
 for (const m of ['lader', 'lintyg', 'ylle']) for (const pl of ['rock', 'skor']) if (!PIX[`${pl}_${m}`]) { PIX[`${pl}_${m}`] = PIX.rock_kaninskinn; PAL[`${pl}_${m}`] = PAL.rock_kaninskinn; }
@@ -4152,7 +4110,7 @@ PAL.fargning = { z: '#372f25', b: '#2e4a71', B: '#4d6b98', y: '#d8b25f', k: '#74
 PIX.fargning = ['....yyy.....', '...yybyy....', '...ybBby....', '....bBb.....', '.zzzbbbzzz..', 'zKBBBBBBBKz.', 'zkKbBbBbKkz.', '.zkkKKKkkz..', '..zkkkkkz...', '...zzzzz....'];
 PAL.krapp = { z: '#3f2415', r: '#a14808', R: '#742a01', l: '#bd753e' };
 PIX.krapp = ['............', '..zz........', '.zlrz.......', '..zrRz......', '...zrRzz....', '....zRrlz...', '.....zzrRz..', '.......zrz..', '........z...'];
-for (const k of ['rokelse', 'brannolja', 'vittja', 'snara', 'grop', 'leksak', 'salva', 'lin', 'ratlin']) { PIX[k] = PIX.korg; PAL[k] = PAL.korg; }
+for (const k of ['rokelse', 'brannolja', 'vittja', 'grop', 'ratlin']) { PIX[k] = PIX.korg; PAL[k] = PAL.korg; }
 // den målade skölden (steg 10.7.1, platshållare): skölden med en målad figur mitt på
 { const b = PIX.skold, mx = 8, my = 8; PIX.skold_malad = b.map((rad, y) => [...rad].map((c, x) => c !== '.' && Math.abs(x - mx + 0.5) <= 1.5 && Math.abs(y - my + 0.5) <= 2.5 && ((x + y) % 2 === 0 || y === my - 2) ? 'Ä' : c).join('')); PAL.skold_malad = { ...PAL.skold, 'Ä': '#a14808' }; }
 for (const [m, c, d, f] of [['vargskinn', '#8a9c9e', '#61767a', '#3e5156'], ['bjornskinn', '#987e62', '#7d5b40', '#5e3c24']]) { PIX['ryggsack_' + m] = PIX.ryggsack_kaninskinn; PAL['ryggsack_' + m] = { ...PAL.ryggsack_kaninskinn, c, d, f }; } // Björns ryggsäck i vargens och björnens skinn
@@ -4234,6 +4192,8 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
     // de som heter något annat i bildstilen (de andra får sin kartbild av regeln i iRutan)
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
     ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
+    ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
+    ['lin', 'lin_hel'], ['salva', 'salva_hel'], ['horn', 'horn_hel'], // större än rutan (steg 16.3.411): bara symbolen, tills de ritats om så att en hög ryms
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
   // de som ritas i sin egen storlek: lerkrukorna (i förrådet, kruka.ts), bisymbolen på fältet och krönikans strid (24 punkter)
@@ -4339,7 +4299,8 @@ export function djurBild(art: 'varg' | 'kanin' | 'radjur' | 'vildsvin' | 'bjorn'
   const v = idTal(id, 0x51a7) % DJURBILDER.ritningar[art].length, p = idTal(id, 0x9e37) % DJURBILDER.pals[art].length;
   return `djur_${art}_${v}_${vit && art === 'kanin' ? 'vit' : p}_${hall}`;
 }
-export const kartbild = (k: string) => KARTBILDER[k] ? 'kb_' + k : undefined;
+const KARTNAMN: Record<string, string> = { leksak: 'trafigur' }; // saken vars kartbild heter något annat (i en hög väljer hogBild i ui/hogram.ts)
+export const kartbild = (k: string) => { const id = KARTNAMN[k] ?? k; return KARTBILDER[id] ? 'kb_' + id : undefined; };
 export const kartbildEnsam = (k: string) => !!KARTBILDER[k]?.ensam;
 
 // den vävda mattan (steg 10.7.6, platshållare tills Björn valt i bildstilen): 16 punkter per ruta, en kant, ränder i tvären och

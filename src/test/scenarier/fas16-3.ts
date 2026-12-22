@@ -6539,14 +6539,11 @@ type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true }
 type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
 type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
 // De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
-// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.411–16.3.414 bygger in dem
+// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.412–16.3.414 bygger in dem
 const VALDA_SAKNAS = [
-  // steg 16.3.411
-  'f7_halmdocka:halmdocka f7_lin:lin f7_salva:salva f7_snara:snara f7_trafigur:trafigur f8_slunga:slunga f8_trumma:trumma f8_horn:horn f10_bivax:bivax',
-  'f10_snokruka:snokruka f12_konstigt:konstigt bild_jarn:jarn bild_jarnhjalm_jarn:jarnhjalm_jarn bild_kudde:kudde bild_ylletacke:ylletacke',
-  'f13_dryckeshorn:dryckeshorn bild_jarnskold:jarnskold bild_oljelampa:oljelampa bild_ullsax:ullsax bild_sag:sag bild_blottorv:blottorv',
-  'bild_eldstal:eldstal bild_isborr:isborr bild_jarnhacka:jarnhacka bild_jarnkniv:jarnkniv bild_jarnnal:jarnnal bild_jarnskrot:jarnskrot bild_las:las',
-  'bild_lie:lie bild_malm:malm bild_penna:penna bild_spanne_jarn:spanne_jarn bild_torv:torv',
+  // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
+  // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
+  'f7_lin:lin f7_salva:salva f8_horn:horn',
   // steg 16.3.412
   'f10_kott_radjur:radjurkott f9_korn_stack:korn f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f10_kott_bjorn:bjornkott f10_kott_fagel:fagelkott',
   'f10_kott_far:farkott f10_kott_get:getkott f13_surfisk:surfisk f13_torrappel:torrappel f13_torrrolleka:torrrolleka f13_torrsvamp:torrsvamp bild_ost:ost',
@@ -6565,7 +6562,7 @@ const VALDA_SAKNAS = [
   'f10_gudabild_fler:gudabild_oden f10_gudabild_fler:gudabild_freja f10_gudabild_fler:gudabild_njord f10_gudabild_fler:gudabild_hast',
   'f7_snoskor:snoskor_vargskinn bild_jarngryta:jarngryta bild_jarnspjut:jarnspjut bild_svard:svard',
 ].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 109; // så lång är listan efter steg 16.3.410 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
+const VALDA_MEST = 79; // så lång är listan efter steg 16.3.411 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {

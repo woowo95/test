@@ -1,0 +1,38 @@
+{
+ "id": "snara_satt",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f7_snara, steg 16.3.411)",
+ "w": 37,
+ "h": 22,
+ "rader": [
+  "......................kk.............",
+  ".....................kqGk............",
+  "....................kGqk.............",
+  "....................kGqk.............",
+  "...................kGGqk.............",
+  "..................kGGkqk.............",
+  "..................kGkkqkk............",
+  ".................kGGqqqqqk...........",
+  ".........k.......kGkqkkkqk...........",
+  "........kGk.....kGGqqk.kqqk..........",
+  "..k.....kGk....kGGkqk...kqk.....k.k..",
+  ".kGk....kGFk...kGkkqqk.kqqk....kGkGk.",
+  ".kGFk...kGk...kGGk.kqqkqqk....kFGkGk.",
+  ".kGFk...kGk..kGGk...kqqqk.....kFGkGk.",
+  ".kGk...kFGk..kGk.....kkk.....kFFkkGk.",
+  ".kGk...kFk..kGGk.............kFGFkGk.",
+  ".kkk..kFGk..kGk.............kFkGFkkk.",
+  "kFkGk.kFGk.kEEk.............kFkGFkkGk",
+  "kFkGkkFkGkkEEk.............kFkGkFkkGk",
+  ".kkGkkFkGFFFFFk............kFkGkk.kGk",
+  "...k..k.kkFFFk..............k.k....k.",
+  "..........kkk........................"
+ ],
+ "pal": {
+  "k": "#24201d",
+  "q": "#bdb39b",
+  "G": "#7d5b40",
+  "F": "#5e3c24",
+  "E": "#3f2415"
+ }
+}

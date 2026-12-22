@@ -14,27 +14,11 @@
  "ritad": 2,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
-  "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
-  "H": "#987e62",
   "Q": "#233035",
-  "R": "#3e5156",
+  "T": "#8a9c9e",
   "S": "#61767a",
-  "T": "#8a9c9e"
+  "R": "#3e5156"
  },
  "om": "C-format stål: ett platt smitt band som bildar ett brett C med öppningen uppåt. Slagkanten är en rak, 2 punkter tjock bas över nästan hela bredden (9 punkter), och de två armarna böjer sig upp på sidorna och rullar in mot mitten till var sin liten snäcka på 2–3 punkter, så att formen är spegelsymmetrisk med ett genomskinligt hål i mitten. Stålet ritas i skiffertoner med skiffer0 som kontur, skiffer3 överst till vänster på bågarna, och en smal, mörkare framkant (skiffer1) längs basens underkant så att den ses lite uppifrån. Ingen glans utom en enda skiffer3-punkt på vänstra snäckan. Eldstålet är ritat som ett spegelsymmetriskt C med öppningen uppåt, 9 × 7 punkter. De två armarna går upp på sidorna och rullar in mot mitten till var sin liten snäcka. Mellan snäckorna finns ett genomskinligt hål. Basen är slagkanten och går över hela bredden: en rad yta i skiffer2 med lite skiffer1 som korn, och under den en smal framkant i skiffer1. Konturen runt allt är skiffer0. Ljuset kommer från vänster, med den enda skiffer3-glansen på vänstra snäckan, medan högra armen och högra kanten är mörkare i skiffer1. Granskningen: Storleken (9 × 7) är rimlig mot kolonisten. Vinkeln stämmer: basen ses lite uppifrån med ett smalt skiffer1-band som framkant. Formen är spegelsymmetrisk, och skifferkonturen syns mot det oliva gräset. Jag rättade två saker. Hålet i mitten var bara två punkter och fyllt med kontur, så C-formen lästes som en mörk klump. Jag öppnade rad 2 till '...' så att snäckorna rullar in ovanför ett tydligare genomskinligt hål; formen är fortfarande symmetrisk. Den ensamma mörka skiffer1-pricken mitt på basens ovansida (rad 4) blev skiffer2, och mörkret lades i stället mot höger kant (SSSSSRR) så att ljuset går från vänster till höger. Den enda skiffer3-glansen på vänstra snäckan är kvar.",
- "vald": 1,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "......QQ.",
-   ".....QS.Q",
-   "....QSRRQ",
-   "..QTSRQ..",
-   "QSSRQ....",
-   "Q.RQ.....",
-   ".QQ......"
-  ]
- }
+ "vald": 1
 }

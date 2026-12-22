@@ -1,0 +1,32 @@
+{
+ "id": "konstigt",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f12_konstigt, steg 16.3.411)",
+ "w": 14,
+ "h": 14,
+ "rader": [
+  "..kkkkkk......",
+  ".kTwwwSSk.....",
+  "kTwwwSSSS.k...",
+  "kTwwSSSSSk....",
+  "kSwSSSSSSkk...",
+  "kSSSSSSSSk....",
+  "kSSSSSSSSk....",
+  ".kSSSSSSk.....",
+  "..kkkkkkFk....",
+  "........kFGk..",
+  ".........kFGk.",
+  "..........kFGk",
+  "...........kHk",
+  "............k."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "T": "#8a9c9e",
+  "w": "#dad0bb",
+  "S": "#61767a",
+  "F": "#5e3c24",
+  "G": "#7d5b40",
+  "H": "#987e62"
+ }
+}

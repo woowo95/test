@@ -91,7 +91,7 @@
     f7_trafigur: { spel: { trafigur: true } },
     f7_lin: { spel: { lin: true } },
     f7_salva: { spel: { salva: true } },
-    f7_snara: { spel: { snara: true } },
+    f7_snara: { spel: { snara_satt: true, snara: true } }, // utsatt i skogen, och öglan ur samma bild i förrådet
     f10_bivax: { spel: { bivax: 'f10_bivax' } },
     f10_snokruka: { spel: { snokruka: 'f10_snokruka_mellan' } },
     f12_konstigt: { spel: { konstigt: true } },

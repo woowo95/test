@@ -16,23 +16,10 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
+  "T": "#8a9c9e",
   "S": "#61767a",
-  "T": "#8a9c9e"
+  "R": "#3e5156"
  },
  "om": "Ett bågspänne som liknar en säkerhetsnål och ligger snett från nedre vänstra till övre högra hörnet, nästan diagonalen ut i hela 8×8-rutan: en tjock välvd båge som ett 2–3 punkter brett band, en tät spiralfjäder som en liten rulle på 3×3 punkter i övre högra änden och en platt hake som en kort trekant i nedre vänstra änden. Nålen syns som en tunn rak linje 1 punkt under bågen, parallell med den, från fjädern till haken. Bågens översida är ljusast (skiffer3–skiffer2), dess nedre kant och nålen mörkare (skiffer1), och allt har kontur i skiffer0. Bågspänne av järn, snett från nedre vänstra till övre högra hörnet. Den välvda bågen är ett band som går från fjädern uppe till höger, över övre vänstra delen och ner till haken nere till vänster; översidan är ljusast (skiffer3–skiffer2) och den nedre kanten mörkare (skiffer1). Fjädern är en randig rulle på 3×3 punkter i övre högra hörnet, och haken en liten trekant nere till vänster. Nålen är en rak linje i skiffer1 från fjädern ner till haken, med en rad kontur mellan den och bågen. Allt har kontur i skiffer0. Granskningen: Storleken (8×8 mot kolonisten 14×20) och färgerna i skiffer, ljusare än gräset, stämde. Formen följde däremot inte idén. Den gamla bilden var en böjd klump längs vänster- och överkanten. Nålen syntes knappt, och fjädern och haken gick inte att skilja från bågen. Jag ritade om spännet längs diagonalen från nedre vänstra till övre högra hörnet. Bågen är ett välvt band 2–3 punkter brett, buktande mot det övre vänstra hörnet. Den har kontur i skiffer0 överst, skiffer3–skiffer2 på översidan och skiffer2–skiffer1 mot underkanten. Fjädern är en rulle på 3×3 punkter uppe till höger, randig i skiffer3/skiffer2 och skiffer0/skiffer1, med kontur. Haken är en liten platta nere till vänster. Nålen är en tunn linje i skiffer1 från fjädern ner till haken, parallell med bågen och skild från den av en genomskinlig punkt i mitten. Ljuset kommer uppifrån vänster och ingen glans är vit.",
- "vald": 2,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "..QQQQQ.",
-   ".QTSRSSQ",
-   "QSR..SRQ",
-   "QS..S.RQ",
-   "QR.S.QSQ",
-   ".QSRS.Q.",
-   ".SQQQ...",
-   "S......."
-  ]
- }
+ "vald": 2
 }

@@ -1,0 +1,30 @@
+{
+ "id": "bivax",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_bivax, steg 16.3.411)",
+ "w": 12,
+ "h": 14,
+ "rader": [
+  "IIIIIIIIIIII",
+  "ILLLLLLKLKKI",
+  "IJLwJJLJJJKI",
+  "IJLJJJLJJJKI",
+  "ILLLLLKKKKKI",
+  "IJJJLJJJKJJI",
+  "IJJJLJJJKJJI",
+  "ILLLLKKKKKKI",
+  "IJLJJJKJJJKI",
+  "IJLJJJKJJJKI",
+  "ILKKKKKKKKKI",
+  ".IJJKJJJKJI.",
+  "..IJKJJJKI..",
+  "...IIIIII..."
+ ],
+ "pal": {
+  "I": "#694902",
+  "L": "#d8b25f",
+  "K": "#b2921b",
+  "J": "#906f0f",
+  "w": "#dad0bb"
+ }
+}

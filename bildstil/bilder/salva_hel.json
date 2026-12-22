@@ -1,0 +1,33 @@
+{
+ "id": "salva_hel",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f7_salva, steg 16.3.411)",
+ "w": 25,
+ "h": 11,
+ "rader": [
+  "......kkkkkkkkkk.....kkk.",
+  "....kkTTTTTTTTTTkk..kwwqk",
+  "..kkTTTTRRRRRSSSSSkkkwwqk",
+  ".kTTTTPPPPPPPPOSSSSSkkVk.",
+  "kTTTTPPwwwPPPPOOSSSSSVk..",
+  "kTTSRRPPPPPPPPOSSSRRWk...",
+  "kSSSSSSOOOOOOOSRRRRVWWk..",
+  ".kSSSSSRSSSRRRRRRRVVkWk..",
+  "..kkSRSSRRRRRRQQQVVk.k...",
+  "....kkRRRRRQRQQQkkk......",
+  "......kkkkkkkkkk........."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "T": "#8a9c9e",
+  "w": "#dad0bb",
+  "q": "#bdb39b",
+  "R": "#3e5156",
+  "S": "#61767a",
+  "P": "#898b4c",
+  "O": "#647025",
+  "V": "#21310e",
+  "W": "#324726",
+  "Q": "#233035"
+ }
+}

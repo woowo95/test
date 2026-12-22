@@ -23,34 +23,14 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "E": "#3f2415",
-  "F": "#5e3c24",
-  "G": "#7d5b40",
   "H": "#987e62",
+  "G": "#7d5b40",
   "Q": "#233035",
-  "R": "#3e5156",
   "S": "#61767a",
+  "R": "#3e5156",
+  "F": "#5e3c24",
   "T": "#8a9c9e"
  },
  "om": "Smal T-borr: ett järnskaft på 2–3 punkters bredd går snett från nedre vänstra hörnet till övre högra, med en tät spiral ritad som omväxlande sneda band i skiffer2 och skiffer1 med skiffer0 som kontur, och längst ned till vänster en kort spets i skiffer3 och skiffer2. Överst till höger sitter ett rakt tvärhandtag av trä, cirka 7 punkter långt och 2 punkter tjockt, vinkelrätt mot skaftet (alltså från övre vänstra mot nedre högra), i jord3 och jord2 med kontur i jord0 och lika långt ut åt båda sidor om skaftet. Ljuset faller på skaftets och handtagets övre vänstra kanter, med högst en glanspunkt i skiffer3 på spiralen. Smal T-borr i 12×15 punkter. Järnskaftet är 2 punkter brett med kontur i skiffer0 och går brant från spetsen nere till vänster upp mot handtaget. Spiralen är omväxlande band i skiffer2 och skiffer1, med en enda glanspunkt i skiffer3 mitt på skaftet. Spetsen längst ned är i skiffer3 och skiffer2. Tvärhandtaget av trä (jord3 och jord2, en punkt jord1 nere till höger, kontur i jord0) går vinkelrätt från övre vänstra mot nedre högra hörnet. Det är cirka 7 punkter långt och sticker ut lika långt åt båda håll från skaftets topp, så att skaftet försvinner in under det. Granskningen: Tvärhandtaget satt snett: det stack ut ungefär fyra punkter uppåt-vänster men bara två nedåt-höger om skaftet, fast idén säger lika långt åt båda sidor. Jag ritade om det som ett flackare trappsteg (två punkter per rad), så att det står vinkelrätt mot det branta skaftet. Nu sträcker det sig lika långt åt båda sidor om skaftets topp (kolumn 2–11 med skaftet i mitten): jord3 längs den övre kanten, jord2 under, jord1 längst ned till höger och kontur i jord0. Spiralen hade två glanspunkter i skiffer3; jag tog bort den nedre så att bara en finns kvar, på skaftets övre vänstra kant. Spetsen längst ned till vänster har nu skiffer3 och skiffer2 som i idén, med kontur i skiffer0. Storleken (12 × 15), vinkeln och de omväxlande spiralbanden i skiffer2 och skiffer1 är oförändrade. Borren syns fortfarande på gräset tack vare konturen och de ljusa tonerna i handtaget.",
- "vald": 1,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   "...EE.......",
-   "..EHHEE.....",
-   "..EGGHHEE...",
-   "...EEGGHHEE.",
-   "....QSQGGHHE",
-   "...QRRQEEGFE",
-   "...QSSQ..EE.",
-   "..QRRQ......",
-   "..QTSQ......",
-   ".QRRQ.......",
-   ".QSSQ.......",
-   "QRRQ........",
-   "QSSQ........",
-   "QTQ.........",
-   "QQ.........."
-  ]
- }
+ "vald": 1
 }
