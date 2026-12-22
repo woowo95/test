@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack, STOCKHOLM } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -6633,6 +6633,45 @@ SCENARIER.varldtid = {
       [`sökningen hittar lika billiga vägar som en enkel sökning (${par} par, ${fel2} fel)`, par > 10 && fel2 === 0],
       [`kalendern, teknikerna och vägarnas rutor är de samma som när de räknas på nytt (${fel3} fel)`, fel3 === 0],
       [`världen skapas fortare än när allt räknas på nytt (${med.sek.toFixed(1)} s mot ${utan.sek.toFixed(1)} s datortid)`, med.sek < utan.sek],
+    ];
+  },
+};
+
+SCENARIER.kvallklocka = {
+  env: { ...STOCKHOLM, BALANS: 'kyrka.fram=1' }, // trons krets möts varje kväll (chansen prövas i troskrets)
+  text: 'Steg 16.3.380: det som hör till ett klockslag går efter byns klocka. I svensk tid, på vintern, på sommaren och dygnen kring att klockan ställs om till sommartid och till vintertid, avgörs en väntande fråga klockan 20, domen faller samma timme, trons krets möts, kyrkans dygn räknas klockan 12, och varje rad i TAKTER med kl räknas exakt en gång per dygn, när timmen börjar',
+  kor: () => {
+    const rader = SIM.TAKTER.filter(t => t.kl !== undefined), namn = rader.map(t => t.namn), kl = (t: number) => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
+    // tre dygn: dygnet före, dygnet dag (då klockan ställs om) och dygnet efter; den sista kvällen räknas hela byn, slag för slag
+    const prov = (ar: number, man: number, dag: number) => {
+      const midnatt = (n: number) => new Date(ar, man, dag + n).getTime();
+      const { s, v, l, tr } = medTro(6, 2, midnatt(-1) + 5 * SIM.MIN), gick: { namn: string; t: number }[] = [], fn = rader.map(t => t.fn);
+      const till = (t: number) => { while (s.now < t) SIM.taktRader(s, namn, Math.min(BEAT, (t - s.now) / SIM.SEC)); };
+      SIM.taktRader(s, namn, 1); // den nya byns första räkning går direkt
+      rader.forEach((t, i) => { t.fn = (b, dt, c) => { gick.push({ namn: t.namn, t: b.now }); fn[i]!(b, dt, c); }; });
+      try {
+        till(midnatt(1) + 19.8 * HOUR); // dygnet efter omställningen är 24 timmar, så klockan är tolv minuter i åtta
+        const q = v.find(p => p !== l)!, st = s.styre!, fore = s.now;
+        Object.assign(st, { roster: [], ratt: [], domt: [], fragor: [] }); tr.roster = [];
+        SIM.laggFram(s, 'hanforbud', { led: l.id }, l);
+        l.intryck = [{ om: q.id, namn: q.name, k: SIM.HANDELSER.stold.i, v: 1, c: 1, t: s.now, bev: [{ h: 'stold', t: s.now, mot: l.id, motNamn: l.name, sak: 'en yxa', sett: true }] }];
+        while (s.now < midnatt(1) + 20.5 * HOUR) step(s, BEAT);
+        const fraga = st.roster?.find(r => r.f === 'hanforbud')?.t, dom = st.ratt?.[0]?.t, krets = tr.roster?.[0]?.t, kvade = tr.kvade?.t;
+        till(midnatt(2) - 1);
+        const fel = [-1, 0, 1].flatMap(n => rader.filter(t => { const d = gick.filter(g => g.namn === t.namn && g.t >= midnatt(n) && g.t < midnatt(n + 1)); return d.length !== 1 || Math.abs(kl(d[0]!.t) - t.kl!) > 1e-9; }).map(t => `${t.namn} dygn ${n}`));
+        return { fore, fraga, dom, krets, kvade, fel, timmar: (midnatt(1) - midnatt(0)) / HOUR };
+      } finally { rader.forEach((t, i) => { t.fn = fn[i]!; }); }
+    };
+    const visa = (t?: number) => t === undefined ? 'aldrig' : new Date(t).toTimeString().slice(0, 8), i = (t: number | undefined, h: number) => t !== undefined && Math.floor(kl(t)) === h;
+    const fall = [['på vintern', prov(2026, 0, 14), 24], ['på sommaren', prov(2026, 6, 15), 24], ['när sommartiden börjat', prov(2026, 2, 29), 23], ['när vintertiden börjat', prov(2026, 9, 25), 25]] as const;
+    return [
+      ['raderna för kvällen, skatten, budgeten, företagen, marknaden och kyrkan har kl', ['kvällen före styret', 'styrets kväll', 'hirden', 'rädslan', 'skatten', 'budgeten', 'företagens dygn', 'marknaden', 'kyrkans dygn'].every(n => namn.includes(n))],
+      ...fall.flatMap(([nar, r, tim]): [string, boolean][] => [
+        [`${nar} (ett dygn på ${r.timmar} timmar): den väntande frågan avgörs klockan ${SIM.STR.timme} (${visa(r.fraga)})`, r.timmar === tim && i(r.fraga, SIM.STR.timme)],
+        [`${nar}: domen faller samma timme (${visa(r.dom)})`, i(r.dom, SIM.STR.timme)],
+        [`${nar}: trons krets möts samma timme (${visa(r.krets)}), och kyrkans dygn räknas klockan ${SIM.KYRKA_TIMME} (kvädet ${visa(r.kvade)})`, i(r.krets, SIM.STR.timme) && i(r.kvade, SIM.KYRKA_TIMME)],
+        [`${nar}: varje rad med kl räknas exakt en gång per dygn, när timmen börjar${r.fel.length ? ` (fel: ${r.fel.join(', ')})` : ''}`, !r.fel.length],
+      ]),
     ];
   },
 };
