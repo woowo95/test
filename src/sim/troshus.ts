@@ -56,8 +56,8 @@ export const STORLEKAR: Record<string, { namn: string; per: number }> = {
   rymligt: { namn: 'rymligt', per: 2 },
 };
 export const TROSHUS_DELAR: Record<TrosDel, TrosDelDef> = {
-  // Fest vill ha rymligt, Försakelse trångt
-  storlek: { namn: 'Storleken', val: () => Object.keys(STORLEKAR), text: v => STORLEKAR[v]?.namn ?? v, passar: (_s, tr, v) => { const mal = 1 + sida0(tr, 'fest'), i = Object.keys(STORLEKAR).indexOf(v); return 1 - Math.abs(i - mal); } },
+  // Fest vill ha rymligt och Försakelse trångt. Sprider sig vill ha plats för nya följare; en tro som ärvs drar inte åt något håll (steg 16.3.219)
+  storlek: { namn: 'Storleken', val: () => Object.keys(STORLEKAR), text: v => STORLEKAR[v]?.namn ?? v, passar: (_s, tr, v) => { const mal = clamp(1 + sida0(tr, 'fest') + Math.max(0, sida0(tr, 'sprid')), 0, 2), i = Object.keys(STORLEKAR).indexOf(v); return 1 - Math.abs(i - mal); } },
   // prästerna vill ha ett avlångt hus med altaret längst in, var och en ett kvadratiskt där alla står runt
   form: { namn: 'Formen', val: () => ['kvadrat', 'avlang'], text: v => v === 'avlang' ? 'avlångt' : 'kvadratiskt', passar: (_s, tr, v) => (v === 'kvadrat' ? 1 : -1) * sida0(tr, 'prast') },
   // väggarna: Människa vill ha det som håller längst, Natur det som slits fortast tillbaka

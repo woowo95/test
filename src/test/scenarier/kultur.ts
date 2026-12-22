@@ -3448,11 +3448,20 @@ SCENARIER.troshusplan = {
       for (const k of Object.keys(tr.plan ?? {})) if (!ordning.includes(k)) ordning.push(k);
     }
     const iOrdning = ordning.join(',') === 'storlek,form,altare,gudabild,bank';
+    // storleken som läggs fram först efter skalorna Fest – Försakelse och Sprider sig – Ärvs (steg 16.3.219)
+    const storlek = (fest: number, sprid: number) => {
+      const b = medTro(6, 3); b.tr.bud = [{ id: 'prast', t: b.s.now }]; b.tr.sk = { ...b.tr.sk, fest, sprid };
+      const f = SIM.TROS_UPP.find(r => r.id === 'troshus')!.lista(b.s, b.tr, SIM.trosTalare(b.s, b.tr)!).filter(x => x.prio > 0).sort((x, y) => y.prio - x.prio)[0]?.fr.d;
+      return f?.del === 'storlek' ? f.v : undefined;
+    };
+    const sprider = storlek(50, 10), arvs = storlek(50, 90), forsakar = storlek(90, 50), bada = storlek(90, 10), festSprid = storlek(10, 10);
     const namn = SIM.troshusNamn(s, tr);
     tr.manga = 20; tr.natur = 20; const helgedom = SIM.troshusNamn(s, tr);
     tr.natur = 60; tr.plan = { ...tr.plan, storlek: 'trangt' }; const ve = SIM.troshusNamn(s, tr);
     return [
       [`Fest lägger fram rymligt först (${forst?.v}), och efter ett nej något annat (${sedan?.v})`, forst?.del === 'storlek' && forst.v === 'rymligt' && sedan?.del === 'storlek' && sedan.v !== 'rymligt'],
+      [`Sprider sig, mitt emellan Fest och Försakelse, lägger fram rymligt (${sprider}), också ihop med Fest (${festSprid})`, sprider === 'rymligt' && festSprid === 'rymligt'],
+      [`Ärvs ger lagom (${arvs}), Försakelse trångt (${forsakar}), och Försakelse som sprider sig lagom (${bada})`, arvs === 'lagom' && forsakar === 'trangt' && bada === 'lagom'],
       [`frågorna kommer i ordning, och väggarna frågas inte när byn bara kan bygga ett slags (${ordning.join(', ')})`, iOrdning],
       [`planen blir klar och sparas på tron (${SIM.planText(s, tr)})`, SIM.planKlar(s, tr) && tr.plan?.form === 'avlang'],
       [`namnet följer skalorna: en enda gud och präster ger ${namn}, naturens andar ${helgedom}, ett trångt hus ${ve}`, namn === 'Kyrka' && helgedom === 'Helgedom' && ve === 'Vé'],
