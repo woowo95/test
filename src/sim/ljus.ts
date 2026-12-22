@@ -41,6 +41,8 @@ export const FACKLA = balans('fackla', {
   brinnTim: 5, // en fackla brinner så här många timmar innan den brunnit ut
   r: 12, // ... och lyser så här många rutor bort, nästan som elden (steg 12.1.176)
   tandR: 2.5, // den tänds när man står så här nära (rutor) en eld som brinner (steg 16.3.206)
+  intill: 2, // den som gör något så här nära (rutor) där hen redan står går inte ut i mörkret, och hämtar ingen fackla
+  paVagen: 3, // den som springer till en fara tar facklan bara när omvägen om den och elden är högst så här många sekunder
 });
 
 // de uppsatta facklorna (steg 6.3.7)
@@ -132,7 +134,8 @@ export function morkHumor(s: State, p: Person, h: number) {
 // Facklan är ett redskap (saker.ts) som görs av en gren och näver (RECEPT.fackla). Den som går ut i mörkret utanför ljuset
 // (till latrinen, vakten, den som arbetar ute på natten) tänder en vid elden, om byn har en fackla och en eld brinner: när hen valt
 // vad hen ska göra går hen först till facklan där den ligger, sedan till den närmaste elden som brinner, där den tänds, och
-// därifrån dit hen ska (Task.fackla, steg 16.3.206). Omvägen räknas i uppgiftens tid och väger i valet (facklaOmvag, omvagVikt i
+// därifrån dit hen ska (Task.fackla, steg 16.3.206). Den som gör något där hen redan står går inte ut (gorUt), och den som springer
+// till en fara (Task.genast) går bara om facklan och elden när de ligger på vägen (FACKLA.paVagen). Omvägen räknas i uppgiftens tid och väger i valet (facklaOmvag, omvagVikt i
 // val.ts). Hen bär den i en hand (Ting.tand) och den lyser där hen går (raden fackla i LJUSKALLOR). Den slits
 // medan den brinner och är borta när den brunnit FACKLA.brinnTim timmar. Den som inte behöver ljuset längre (nästa uppgift är
 // inne, i ljuset eller i sömnen, eller dagen har kommit) släcker den, och tänder den igen nästa gång
@@ -158,7 +161,10 @@ function behoverLjus(s: State, p: Person) {
 }
 // den som ingen fackla har får den tänd först vid elden, i ljuset (steg 16.3.206): då behövs den bara när det är mörkt dit hen ska
 const morktDit = (s: State, at: { x: number; y: number }) => lightLevel(s.now) <= 0 && !roomAt(s, Math.floor(at.x), Math.floor(at.y)) && ljusAt(s, at.x, at.y) <= 0;
-const saknarLjus = (s: State, q: Person) => behoverLjus(s, q) && (!!facklaHos(s, q) || morktDit(s, { x: q.task!.tx, y: q.task!.ty }));
+// ... och hen går dit: det hen gör där hen redan står (släcker elden i kläderna, trycker på sitt sår) är inte att gå ut i mörkret
+const gorUt = (s: State, p: Person, till: Plats) => avst(p, till) > FACKLA.intill && morktDit(s, till);
+// Task.utanFackla = när uppgiften valdes gick hen inte ut i mörkret, eller hade för bråttom till en fara (facklaVal)
+const saknarLjus = (s: State, q: Person) => behoverLjus(s, q) && (!!facklaHos(s, q) || !q.task!.utanFackla && morktDit(s, { x: q.task!.tx, y: q.task!.ty }));
 // kan p lysa upp mörkret där hen går: hen bär en tänd fackla, eller det finns en ledig fackla och en eld att tända den vid (steg 16.1.3)
 export const kanLysa = (s: State, p: Person) => !!facklaHos(s, p) || (nagonEld(s) && !!friFackla(s, p));
 // vägen till en tänd fackla (steg 16.3.206): den lediga facklan som ligger närmast (eller den p redan bär otänd) och elden som
@@ -183,16 +189,18 @@ function facklaVag(s: State, p: Person, till: Plats) {
   return { t, at, sek: Math.max(0, avst(p, at) + avst(at, e) + avst(e, till) - avst(p, till)) / kroppFart(p, s.now) };
 }
 // sekunderna omvägen tar för den som ska till platsen till och behöver en fackla dit; 0 när hen inte behöver eller kan få någon
-export const facklaOmvag = (s: State, p: Person, till: Plats) => facklaHos(s, p) || !morktDit(s, till) ? 0 : facklaVag(s, p, till)?.sek ?? 0;
+export const facklaOmvag = (s: State, p: Person, till: Plats) => facklaHos(s, p) || !gorUt(s, p, till) ? 0 : facklaVag(s, p, till)?.sek ?? 0;
 // när p valt vad hen ska göra (chooseTask i val.ts): facklan släcks, eller p går och tänder en
 export function facklaVal(s: State, p: Person) {
   if (p.task && !ACTS[p.task.act]?.vila) {
     for (const u of s.uppsatta ?? []) if (behoverUppsatt(s, u, p)) tand(s, u); // de uppsatta där det är mörkt dit hen går
     for (const l of s.ljus ?? []) if (iRummet(s, l, p.task)) tand(s, l); // och ljuset i rummet dit hen går
   }
-  const t = facklaHos(s, p), tk = p.task, behov = saknarLjus(s, p);
-  if (t) { if (!behov) slack(s, t); return; }
-  const v = tk && behov ? facklaVag(s, p, { x: tk.tx, y: tk.ty }) : undefined;
+  const t = facklaHos(s, p), tk = p.task;
+  if (t) { if (!saknarLjus(s, p)) slack(s, t); return; }
+  const till = tk && { x: tk.tx, y: tk.ty }, ut = !!till && gorUt(s, p, till), vag = ut && behoverLjus(s, p) ? facklaVag(s, p, till) : undefined;
+  if (tk) tk.utanFackla = !ut || tk.genast && !(vag && vag.sek <= FACKLA.paVagen) ? 1 : undefined; // till en fara springer hen direkt, om inte facklan och elden ligger på vägen
+  const behov = saknarLjus(s, p), v = behov ? vag : undefined;
   for (const o of tingOf(s)) if (arFackla(o) && o.bokad === p.id && o !== v?.t) o.bokad = undefined; // den hen var på väg efter förut
   if (tk) tk.fackla = undefined;
   if (!v) { if (behov && nagonEld(s)) facklaSaknas(s); return; }

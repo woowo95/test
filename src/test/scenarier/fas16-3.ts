@@ -6528,7 +6528,7 @@ SCENARIER.vaktjobb = {
 };
 
 SCENARIER.facklaeld = {
-  text: 'Steg 16.3.206: facklan tänds vid elden. Den som står i mörkret 20 rutor från elden och ska vidare ut i mörkret går först till facklan i förrådet, sedan till elden, där facklan tänds, och därifrån dit hen skulle; facklan brinner först när hen varit vid elden. Brinner ingen eld tänds ingen fackla, och hen går raka vägen. Omvägen räknas i uppgiftens tid och väger i valet: den som står långt från elden väljer mer sällan ett arbete i mörkret än när hen redan har en tänd fackla. En fackla som någon nyss släckt eller släppt är ledig genast, och den som är i nöd går samma väg som andra',
+  text: 'Steg 16.3.206: facklan tänds vid elden. Den som står i mörkret 20 rutor från elden och ska vidare ut i mörkret går först till facklan i förrådet, sedan till elden, där facklan tänds, och därifrån dit hen skulle; facklan brinner först när hen varit vid elden. Brinner ingen eld tänds ingen fackla, och hen går raka vägen. Omvägen räknas i uppgiftens tid och väger i valet: den som står långt från elden väljer mer sällan ett arbete i mörkret än när hen redan har en tänd fackla. En fackla som någon nyss släckt eller släppt är ledig genast, och den som är i nöd går samma väg som andra. Den som brinner eller blöder tar hand om det där hen står, och den som springer till en fara tar facklan bara när den och elden ligger på vägen; en fara väljs alltid',
   kor: () => {
     const med = (s = SIM.createState(3, START)) => {
       s.uppsatta = undefined; s.ljus = undefined; s.handlare = undefined; klockan(s, 23); tandEld(s, 20);
@@ -6608,10 +6608,54 @@ SCENARIER.facklaeld = {
       for (let t = 0; t < 600 && !tand && p.task === tk; t++) { SIM.step(s, 1); tand = f.tand === p.id; }
       return { act: tk?.act, why, pa, tand };
     })();
+    // en fara i mörkret 34 rutor från elden, där byn har en ledig fackla eller ingen: många val med olika slump, och sedan hur lång
+    // tid det tar. brinner och blodar gäller hen själv, där hen står; hjalpa = någon sex rutor längre bort brinner
+    type Fara = 'brinner' | 'blodar' | 'hjalpa';
+    const fara = (hur: Fara, fackla: boolean) => {
+      const { s, f, p, e } = med(SIM.cloneState(testBy(10))), q = vuxna(s)[1]!;
+      const v = [...Array(16).keys()].map(i => i * Math.PI / 8).find(w => [34, 40].every(d => { const o = plats(s, e, d, w); return Math.abs(Math.hypot(o.x - e.x, o.y - e.y) - d) < 2; }) && !SIM.naVattnet(s, Object.assign({}, p, plats(s, e, 34, w))))!;
+      const at = plats(s, e, 34, v), bort = plats(s, e, 40, v);
+      if (!fackla) s.ting = (s.ting ?? []).filter(t => t !== f);
+      const staller = () => { Object.assign(p, at); p.task = undefined; for (const t of s.ting ?? []) if (t === f) t.bokad = undefined; };
+      staller();
+      if (hur === 'blodar') SIM.skada(s, p, 'benV', 'skarsar', 0.5, 'olycka', '');
+      else (hur === 'hjalpa' ? q : p).brinner = s.now;
+      if (hur === 'hjalpa') { Object.assign(q, bort); q.task = { act: 'slackaSig', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, dark: true }; }
+      const val: Record<Fara, SIM.Act> = { brinner: 'slackaSig', blodar: 'varda', hjalpa: 'hjalpaBrinnande' };
+      const mork = SIM.iMorker(s, p.x, p.y), alla = 200; // (den som brinner lyser inte)
+      let ratt = 0, vag = 0;
+      for (let i = 0; i < alla; i++) {
+        staller(); SIM.chooseTask(s, p);
+        const t = p.task as SIM.Task | undefined;
+        if (t?.act === val[hur]) ratt++;
+        if (t?.fackla) vag++;
+      }
+      // framme = när hen släckt elden, eller börjat trycka på såret
+      const start = s.now, klar = () => hur === 'blodar' ? p.task?.act === 'varda' && p.task.phase === 'do' : (hur === 'hjalpa' ? q : p).brinner === undefined;
+      let gick = 0;
+      for (let t = 0; t < 300 && !klar(); t++) { SIM.step(s, 1); gick = Math.max(gick, Math.hypot(p.x - at.x, p.y - at.y)); }
+      return { mork, ratt, vag, alla, tid: klar() ? (s.now - start) / SIM.SEC : Infinity, gick };
+    };
+    const farorna = (['brinner', 'blodar', 'hjalpa'] as const).map(h => ({ h, med: fara(h, true), utan: fara(h, false) }));
+    const [br, bl, hj] = farorna as [typeof farorna[0], typeof farorna[0], typeof farorna[0]];
+    // men ligger facklan och elden på vägen till faran tar hen den med sig: den som brinner är på andra sidan elden
+    const paVag = (() => {
+      const { s, f, p, e } = med(), q = vuxna(s)[1]!, mal = plats(s, e, 20, 0);
+      Object.assign(p, { x: e.x - 3.5, y: e.y + 0.5 }); f.x = Math.floor(e.x - 2); f.y = Math.floor(e.y);
+      Object.assign(q, mal); q.brinner = s.now; q.task = { act: 'slackaSig', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, dark: true };
+      p.task = undefined; SIM.chooseTask(s, p);
+      const tk = p.task as SIM.Task | undefined;
+      return { act: tk?.act, pa: tk?.fackla?.ting === f.id };
+    })();
     return [
       ['facklan som någon släckte i samma ögonblick räknas som ledig, och nästa person hämtar och tänder just den, utan att byn räknar en brist', sl.kan && sl.pa && sl.tand && !sl.brist],
       ['facklan som någon bar otänd när hen lämnade vägen är ledig på samma sätt', av.kan && av.pa && av.tand && !av.brist],
       [`den som måste på toa genast går också om facklan och elden (${nod.act}: ${nod.why})`, nod.act === 'toa' && nod.why.startsWith('Måste gå på toa genast') && nod.pa && nod.tand],
+      [`den som brinner i mörkret långt från elden släcker sig lika fort när byn har en ledig fackla (${br.med.tid.toFixed(0)} s) som när den inte har någon (${br.utan.tid.toFixed(0)} s)`, br.med.mork && br.med.tid < Infinity && br.med.tid <= br.utan.tid],
+      [`den som blöder i mörkret trycker på sitt sår där hen står (gick ${bl.med.gick.toFixed(1)} rutor), utan att gå om facklan`, bl.med.mork && bl.med.tid <= bl.utan.tid && bl.med.gick < 1 && bl.med.vag === 0],
+      [`faran väljs alltid, vad slumpen än är: släcker sig ${br.med.ratt}, trycker på såret ${bl.med.ratt}, hjälper den som brinner ${hj.med.ratt} av ${br.med.alla}`, farorna.every(x => x.med.ratt === x.med.alla && x.med.vag === 0)],
+      [`den som hjälper någon som brinner springer direkt dit (${hj.med.tid.toFixed(0)} s med en ledig fackla i byn, ${hj.utan.tid.toFixed(0)} s utan)`, hj.med.mork && hj.med.tid < Infinity && hj.med.tid <= hj.utan.tid],
+      [`men tar facklan när den och elden ligger på vägen (${paVag.act})`, paVag.act === 'hjalpaBrinnande' && paVag.pa],
       [`den som står i mörkret 20 rutor från elden går först till facklan (${ja.togAvst.toFixed(1)} rutor från den när hen tar den)`, ja.tog !== undefined && ja.togAvst < 3.5],
       [`facklan brinner först när hen varit vid elden (tänds ${ja.avst.toFixed(1)} rutor från elden, efter att hen tagit den)`, ja.tande !== undefined && ja.tog !== undefined && ja.tande > ja.tog && ja.avst < 3.5],
       [`sedan går hen dit hen skulle med den tända facklan (${ja.tid.toFixed(0)} s)`, ja.vidMal && !ja.fore && ja.brinnerDa],
