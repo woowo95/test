@@ -4,7 +4,7 @@ import { vidArbetet } from '../../ui/stalle';
 import { createState, step, living, W, H, inMap, takenOf, bynsMitt, getMap, T, areaOf, type State, type Person } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER } from './hjalp';
+import { SCENARIER, klockan, samlarTur, setFood, tandEld } from './hjalp';
 
 // det samlaren bär i hela saker (bördan är alltid hela saker, helaIBordan)
 const bars = (p: Person) => (p.task?.carry ?? 0) + Object.values(p.task?.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0);
@@ -22,8 +22,8 @@ SCENARIER.rutsaker = {
       // samlarna följs i steg om två sekunder i sex timmar: varje gång bördan växer var rutan hen stod på inte tom, och den fick en mindre
       for (let i = 0; i < 6 * 1800; i++) {
         // det som ligger på rutan för den som plockar: turens mål (tändmaterialet), annars det bilden visar, och för bärplockaren
-        // tändmaterialet som kan tas i förbifarten
-        const pa = (t: SIM.Task, x: number, y: number) => (SIM.turMal(t) ? 0 : SIM.sakerPaMarken(s, t.act === 'samla' ? 'samla' : 'grenar', x, y).reduce((a, q) => a + q.n, 0)) + (t.act === 'samla' ? (SIM.turMal(t) ?? SIM.tandSlag()).reduce((a, k) => a + SIM.tandPaRutan(s, k, x, y), 0) : 0);
+        // tändmaterialet och de vilda örterna (steg 16.3.262) som kan tas i förbifarten
+        const pa = (t: SIM.Task, x: number, y: number) => (SIM.turMal(t) ? 0 : SIM.sakerPaMarken(s, t.act === 'samla' ? 'samla' : 'grenar', x, y).reduce((a, q) => a + q.n, 0)) + (t.act === 'samla' ? (SIM.turMal(t) ?? SIM.tandSlag()).reduce((a, k) => a + SIM.tandPaRutan(s, k, x, y), 0) + (SIM.turMal(t) ? 0 : SIM.VILDA_ORTER.reduce((a, v) => a + SIM.ortPaRutan(s, v, x, y), 0)) : 0);
         const fore = new Map<number, { x: number; y: number; t: SIM.Task; c: number; b: number }>();
         for (const p of living(s)) {
           const t = p.task;
@@ -197,5 +197,67 @@ SCENARIER.samlarklunga = {
       [`ingen står kvar på en tom ruta (${tomStill} sekunder längre än 3 s, som längst ${langstTom} s)`, tomStill < samSek * 0.01],
       ['den som står på samma ruta som en annan ritas bredvid', !!a && !!b && (a.x !== b.x || a.y !== b.y) && /vidArbetet\([^)]*samRuta\)/.test(kod)],
     ];
+  },
+};
+
+SCENARIER.samlarfynd = {
+  lang: true,
+  text: 'Steg 16.3.262: örterna, fröna och äggen räknas per plock. Två samlare med lika många plock hittar i snitt lika många frön, fast den ena har gått dubbelt så långt. Den som hämtar rölleka plockar den som saker på rutan, en i taget, och kommer hem med hela knippen. Den som samlar bär och rötter tar röllekan på rutan i förbifarten, och äggen på våren hittas när hen plockar, aldrig medan hen går',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const by = (alder: number) => { const s = createState(4, START); s.kal = SIM.nyKalender(s.now, alder); klockan(s, 9); setFood(s, 400); tandEld(s); for (const k of SIM.tandSlag()) SIM.setAmount(s, k, 400); SIM.touch(s); return s; };
+    const vuxen = (s: State) => living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    // fröna: hen går till samma rika ruta från två ställen, det ena dubbelt så långt bort, och gör lika många plock där
+    const s = by(2), N = 6, PROV = 60;
+    for (const q of living(s)) q.tek = { ...q.tek, odling: 1 };
+    for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
+    SIM.touch(s);
+    const at = SIM.vildFronPlats(s), p0 = vuxen(s), m = getMap(s.seed), vag = (r: number) => { // ett ställe r rutor bort med land hela den raka vägen dit
+      for (let v = 0; at && v < 64; v++) {
+        const pa = (d: number) => ({ x: Math.floor(at.x + Math.cos(v / 64 * 6.283) * d) + 0.5, y: Math.floor(at.y + Math.sin(v / 64 * 6.283) * d) + 0.5 });
+        let fri = true;
+        for (let d = 1; d <= r && fri; d++) { const q = pa(d), x = Math.floor(q.x), y = Math.floor(q.y); fri = inMap(x, y) && m.tiles[y * W + x] !== T.Vatten && !SIM.blocked(s, q.x, q.y); }
+        if (fri) return pa(r);
+      }
+      return undefined;
+    };
+    const prov = (fran: { x: number; y: number } | undefined) => {
+      let fron = 0, gang = 0, plock = 0;
+      for (let n = 0; fran && n < PROV; n++) {
+        const b = SIM.cloneState(s), p = living(b).find(q => q.id === p0.id)!;
+        for (const q of living(b)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: b.now + 5 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+        Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, x: fran.x, y: fran.y });
+        p.rngs = { ...p.rngs, arbete: Math.imul(n * 2 + (fran === lang ? 1 : 0) + 1, 0x9e3779b1) | 0 }; // en egen slump i varje prov
+        const t = p.task = { act: 'samla', phase: 'do', hopp: true, fron: true, tx: at!.x, ty: at!.y, until: b.now + 90 * SIM.MIN, carry: 0, why: 'Provet', dark: false } as SIM.Task;
+        const st = (k: string) => (b.stat?.[k] ?? 0) as number, pl = st('runda_plock_fron'), g = st('runda_gang_fron');
+        for (let i = 0; i < 300 && p.task === t && st('runda_plock_fron') - pl < N * SIM.RUNDA.plock - 1e-6; i++) step(b, 1);
+        for (const k of SIM.vildaFro()) fron += t.items?.[k] ?? 0;
+        plock += (st('runda_plock_fron') - pl) / SIM.RUNDA.plock; gang += st('runda_gang_fron') - g;
+      }
+      return { fron: fron / PROV, gang: gang / PROV, plock: plock / PROV };
+    };
+    const kort = vag(9), lang = vag(18), a = prov(kort), b = prov(lang);
+    ut.push([`den ena har gått dubbelt så långt (${a.gang.toFixed(1)} mot ${b.gang.toFixed(1)} sekunder) och plockat lika mycket (${a.plock.toFixed(1)} mot ${b.plock.toFixed(1)} plock)`, a.gang > 0 && b.gang > a.gang * 1.8 && Math.abs(a.plock - b.plock) < a.plock * 0.05 && a.plock >= N - 0.01]);
+    ut.push([`de hittar i snitt lika många frön (${a.fron.toFixed(2)} mot ${b.fron.toFixed(2)}, ${(a.fron / a.plock).toFixed(2)} mot ${(b.fron / b.plock).toFixed(2)} per plock)`, a.fron > 0.5 && Math.abs(a.fron / a.plock - b.fron / b.plock) < a.fron / a.plock * 0.2]);
+    // röllekan: saker på rutan, en per plock, och hela knippen hem
+    const r = by(2), rp = vuxen(r), rolleka = SIM.VILDA_ORTER.find(v => v.k === 'rolleka')!, ra = SIM.malStalle(r, rp, { act: 'samla', hamtar: 'rolleka' }, 60);
+    const h = ra && samlarTur(r, rp.id, { hamtar: 'rolleka' }, 1800, ra), hn = h?.med.rolleka ?? 0;
+    ut.push([`den som hämtar rölleka kommer hem med hela knippen och inget annat (${JSON.stringify(h?.med)})`, hn >= 2 && Number.isInteger(hn) && Object.keys(h!.med).filter(k => h!.med[k] > 0).length === 1]);
+    ut.push([`varje knippe kommer efter ett plock (${h?.plock.toFixed(1)} sekunders plockande), inget under gången (${h?.underGang} på ${h?.gang.toFixed(0)} sekunder)`, !!h && Math.abs(h.plock - hn * SIM.RUNDA.plock) < SIM.RUNDA.plock && h.gang > 0 && h.underGang === 0]);
+    // i förbifarten: den som samlar bär och rötter på en ruta där röllekan står
+    let bade: { x: number; y: number } | undefined;
+    for (let y = 0; y < H && !bade; y++) for (let x = 0; x < W && !bade; x++) if (SIM.ortPaRutan(r, rolleka, x, y) > 0 && SIM.sakerPaMarken(r, 'samla', x, y).some(q => q.n > 0 && q.k !== 'honung')) bade = { x: x + 0.5, y: y + 0.5 };
+    const f = bade && samlarTur(r, rp.id, {}, 60, bade);
+    ut.push([`den som samlar bär och rötter tar röllekan på rutan i förbifarten, också den med ett plock (${JSON.stringify(f?.med)}, ${f?.underGang} under gången)`, !!f && (f.med.rolleka ?? 0) >= 1 && f.underGang === 0]);
+    // äggen: några på många turer, efter antalet plock, och inget medan hen går
+    const v = by(1), vp = vuxen(v), sum = { agg: 0, plock: 0, gang: 0, underGang: 0 };
+    for (let n = 0; n < 40; n++) {
+      vp.rngs = { ...vp.rngs, arbete: Math.imul(n + 1, 0x9e3779b1) | 0 };
+      const g = samlarTur(v, vp.id, {}, 300);
+      sum.agg += g.med.agg ?? 0; sum.plock += g.plock / SIM.RUNDA.plock; sum.gang += g.gang; sum.underGang += g.underGang;
+    }
+    const vant = sum.plock * SIM.FAGEL.agg;
+    ut.push([`äggen hittas per plock: ${sum.agg} hela ägg på ${sum.plock.toFixed(0)} plock (väntat ${vant.toFixed(1)}), och ${sum.underGang} saker under ${sum.gang.toFixed(0)} sekunders gång`, sum.agg > 0 && Number.isInteger(sum.agg) && sum.agg < vant * 2.5 && sum.agg > vant / 2.5 && sum.gang > 0 && sum.underGang === 0]);
+    return ut;
   },
 };

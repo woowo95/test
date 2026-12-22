@@ -101,15 +101,15 @@ export const varldEfter = (minDygn: number, dygn: number): State => {
 export const kor = (s: State, timmar: number, varje?: (s: State) => void) => { for (let i = 0; i < timmar * STEG_TIM; i++) { step(s, BEAT); varje?.(s); } };
 // klockan h samma dag, i testernas tidszon (UTC, se utc.ts; ett scenario med env: STOCKHOLM får svensk tid)
 export const klockan = (s: State, h = 10) => { s.now = new Date(s.now).setHours(h, 0, 0, 0); };
-// en samlartur i en kopia av byn (steg 16.3.261): p börjar på närmaste rutan där det ligger både bär eller rötter, hö och kvistar, alla
+// en samlartur i en kopia av byn (steg 16.3.261): p börjar på plats, eller på närmaste rutan där det ligger både bär eller rötter, hö och kvistar, alla
 // andra sover, och turen går tills den är slut eller sek sekunder gått. Svarar med bördan, sekunderna hen plockat och gått (byns
 // statistik), hur många saker som kom i bördan i slag där hen bara gick, och om händerna blev fulla
-export function samlarTur(s0: State, id: number, extra: Partial<SIM.Task> = {}, sek = 1800) {
+export function samlarTur(s0: State, id: number, extra: Partial<SIM.Task> = {}, sek = 1800, plats?: { x: number; y: number }) {
   const s = SIM.cloneState(s0), p = SIM.living(s).find(q => q.id === id)!;
   for (const q of SIM.living(s)) if (q !== p) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 5 * SIM.HOUR, carry: 0, why: '' } as SIM.Task;
   Object.assign(p, { rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1 });
-  let at: { x: number; y: number } | undefined, bd = Infinity;
-  for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) {
+  let at = plats, bd = Infinity;
+  if (!plats) for (let y = 0; y < SIM.H; y++) for (let x = 0; x < SIM.W; x++) {
     const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
     if (d < bd && SIM.tandSlag().every(k => SIM.tandPaRutan(s, k, x, y) > 0) && SIM.sakerPaMarken(s, 'samla', x, y).some(q => q.n > 0)) { bd = d; at = { x: x + 0.5, y: y + 0.5 }; }
   }
@@ -129,6 +129,8 @@ export function samlarTur(s0: State, id: number, extra: Partial<SIM.Task> = {}, 
   }
   return { med: antalPer(), plock: tid('plock') - p0, gang: tid('gang') - g0, underGang, full };
 }
+// det n plock ger av de vilda grödorna där p samlar (froFynd, steg 16.3.262), räknat per sak
+export const froPlock = (s: State, p: Person, tk: SIM.Task, n: number) => { const ut: Record<string, number> = {}; for (let i = 0; i < n; i++) for (const [k, v] of Object.entries(SIM.froFynd(s, p, tk))) ut[k] = (ut[k] ?? 0) + v; return ut; };
 // elden brinner (med en stenring), så att ingen behöver leta stenar och flinta för att tända den
 export const tandEld = (s: State, fuel = 4, ring = true) => { Object.assign(s.fire, ring ? { lit: true, fuel, ring: true } : { lit: true, fuel }); };
 // en färdig station av sorten k, slaktbänken om inget annat sägs (stationer.ts); en som står inne (slöjdbänken, halmbädden)
