@@ -49,7 +49,7 @@ export const ledKlass = (vl: Varlden, i: number): LedId => LED_IDS[vl.leder?.[i]
 export const ledFart = (vl: Varlden, i: number) => LEDER[ledKlass(vl, i)].fart;
 
 // ett sällskap lämnar rutorna: tyngden läggs till varje ruta (inte den sista, dit det kom)
-export function trampa(vl: Varlden, rutor: number[], tyngd: number, t: number) {
+export function trampa(vl: Varlden, rutor: readonly number[], tyngd: number, t: number) {
   const l = vl.leder ??= {};
   for (let n = 0; n < rutor.length - 1; n++) {
     const i = rutor[n], e = l[i];

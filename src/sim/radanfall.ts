@@ -48,11 +48,20 @@ export const BYANFALL = balans('byanfall', {
 // tekniker kan göra och byns rikedom per person räcker till (STRIDSVARDE i strid.ts). En flocks styrka är värdet per person gånger
 // antalet upphöjt till BYANFALL.antalVikt, och chansen att vinna är den egna styrkan i kvadrat delad med båda sidornas
 // kan byn göra saken k: tekniken finns, och det den görs av kan byn också göra (eller samla utan teknik)
-export function byKanGora(tek: readonly string[], k: string, djup = 0): boolean {
+// svaret minns per array av tekniker, som utrustningen (utrMinne, steg 16.3.415)
+const kanMinne = new WeakMap<readonly string[], Map<string, boolean>>();
+export function byKanGora(tek: readonly string[], k: string): boolean {
+  let m = kanMinne.get(tek);
+  if (!m) kanMinne.set(tek, m = new Map());
+  let v = m.get(k);
+  if (v === undefined) m.set(k, v = kanGoraAv(tek, k));
+  return v;
+}
+function kanGoraAv(tek: readonly string[], k: string, djup = 0): boolean {
   const sk = SAKER[k]?.skaffa;
   if (!sk) return false;
   if (sk.tek && !tek.includes(sk.tek)) return false;
-  const kan = (m: string) => !SAKER[m]?.skaffa || byKanGora(tek, m, djup + 1);
+  const kan = (m: string) => !SAKER[m]?.skaffa || kanGoraAv(tek, m, djup + 1);
   return djup > 4 || (Object.keys(sk.av ?? {}).every(kan) && (!sk.eller || sk.eller.av.some(kan))); // eller: ett av dem räcker (steg 16.3.163)
 }
 export interface RadUtr { vapen: Vapen; klader: string[]; skold?: true; skoldJarn?: true }

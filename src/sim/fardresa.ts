@@ -153,6 +153,11 @@ export const FARDMATT: { risk?: (s: State, o: Parameters<typeof vagSkada>[1], fl
 // törstar de ihjäl, och en död kostar RESA.lamnaKost. Den mat som håller till dagen den äts (packaMat) mot det de äter på
 // dygnen dit och hem: dagarna utan mat kostar RESA.hungerKost per resenär och dygn, och svälten ihjäl lika mycket som törsten.
 // Svarar med kostnaden i grundvärde och andelen av dem som väntas dö.
+// vägarna en färd skulle gå, som fardPlan frågar efter dem: dit och, när den går hem, tillbaka när den väntas vända
+export function fardVagar(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y: number }, o: { nere?: number; hem?: boolean; gang?: number; fs?: Fardsatt } = {}) {
+  const v = varldMark(s), a = byPlats(vl, r.nr), vd = v && a && vagDygn(s, a.y * v.w + a.x, mal.y * v.w + mal.x, o.fs ?? 'fots', s.now);
+  if (v && a && vd) ditOchHem(s, v, a, mal, vd.dygn, s.now, resFart(s, [o.gang ?? 1], 1, 1, {}), o.nere ?? 0, o.hem ?? true, o.fs);
+}
 export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y: number }, n: number, o: { nere?: number; hem?: boolean; marg?: number; mat?: false; gang?: number; fs?: Fardsatt } = {}): { kost: number; dod: number } {
   const v = varldMark(s), a = byPlats(vl, r.nr);
   if (!v || !a || n <= 0) return { kost: 0, dod: 0 };
