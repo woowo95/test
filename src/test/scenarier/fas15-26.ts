@@ -5,12 +5,13 @@ import { SCENARIER, klockan, kor, medBank, medVatska, tandEld, testBy } from './
 
 SCENARIER.utsadesbruk = {
   lang: true,
+  env: { BALANS: 'bjorn.chans=0' }, // ingen björn: den dödade familjen innan fältet var lagt (björnen prövas i sina egna scenarier)
   text: 'Steg 15.1.210: utsädet räcker till ett fält och säljs inte. Fröna till fälten har sin rad i BRUK, och en familj utan fält behåller ett minsta fält av sin sort. En familj med 16 ärtfrön byter inte bort dem och lägger ett fält',
   kor: () => {
     const s = SIM.createState(6, START); s.kal = SIM.nyKalender(s.now, 1); klockan(s, 7); tandEld(s);
-    for (const q of SIM.living(s)) q.tek = { ...q.tek, odling: 1 };
     for (const k of SIM.FALTFRO) SIM.setAmount(s, k, 0);
     const p = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    for (const q of SIM.familjOf(s, p.id)) q.tek = { ...q.tek, odling: 1 }; // bara familjen kan odla: en granne som kan stjäl annars fröna till sitt eget fält
     SIM.put(s, 'artfron', 16, { [p.id]: 16 });
     const rad = SIM.brukAv('artfron').id, behall = SIM.utsadeBehall(s, p, 'artfron'), betalar = SIM.payable(s, p, []).some(v => v.k === 'artfron');
     const vill = SIM.utsade(s, 'artfron'), krukan = SIM.utsade(s, 'rolleka'), brist = SIM.froBrist(s);
