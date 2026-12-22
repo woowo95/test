@@ -6587,3 +6587,62 @@ SCENARIER.somnafasta = {
     return ut;
   },
 };
+
+SCENARIER.vacktdod = {
+  lang: true,
+  text: 'Steg 16.3.354: den som dött i en väckt by är död också i raden (fastaBorta i vacktfasta.ts). Ledaren, en handlare och en person besökarna mött dör och en fast flyttar: när byn somnat finns ingen av dem bland de fasta, raden har inte kvar den döda som ledare, och ingen av dem finns i byn vid nästa väckning. De fasta som levde finns kvar, den som inte byggdes in och den som är gäst i huvudbyn rörs inte, och i en by huvudbyn inte känner pekar raden rätt på ledaren när listan blir kortare',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    { // en by huvudbyn känner
+      const { s, vl, r } = somnaBy(true)!, k = r.syn!, a = vuxna(s)[0];
+      const kand = (namn: string, roll: string, o: Partial<SIM.KlanPerson> = {}) => { k.personer.push({ namn, sex: 'k', roll, fodd: s.now - 30 * SIM.DAY, ...o }); return namn; };
+      const handlare = kand('Provhandlaren', 'handlare'), flyttar = kand('Provflyttaren', 'aldste'), gast = kand('Provgästen', 'aldste'), lever = kand('Provlevande', 'jagare');
+      const inteIn = kand('Provfrånvarande', 'jagare', { borta: s.now }); // byggs inte in i byn
+      // första besöket: någon i byn pratar med en besökare och blir fast
+      const vack = () => { const b = SIM.vackBy(s, r.nr)!; b.now = Math.max(b.now, s.now); return b; };
+      const b1 = vack(), mp = living(b1).find(p => p.fastRoll === undefined && ageOf(p, b1.now) >= ALDER.vuxen)!, mott = mp.name;
+      (b1.besokare ??= {})[-7] = a.id;
+      b1.rels[SIM.relKey(mp.id, -7)] = { chem: 0.5, op: 0.6, rom: 0, talks: 3, flags: 0 };
+      SIM.somna(s, b1);
+      const ledare = SIM.radLedare(r)!.namn, namn0 = SIM.fastaI(r, s.now).map(q => q.namn);
+      ut.push([`före: ledaren ${ledare}, handlaren och ${mott}, som besökaren mött, är fasta`, [ledare, handlare, mott, flyttar, gast, lever].every(n => namn0.includes(n))]);
+      // andra besöket: de dör eller flyttar
+      const b2 = vack(), i2 = (n: string) => b2.people.find(p => p.name === n && p.fastRoll !== undefined)!;
+      ut.push(['alla utom den frånvarande byggdes in', [ledare, handlare, mott, flyttar, gast, lever].every(n => !!i2(n)) && !i2(inteIn)]);
+      b2.now += HOUR;
+      SIM.useMap(b2);
+      const doda = [ledare, handlare, mott], bortaNu = [...doda, flyttar];
+      for (const n of [...doda, gast]) SIM.die(b2, i2(n), 'sjukdom');
+      i2(flyttar).left = b2.now;
+      SIM.useMap(s);
+      const g = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: gast, sex: 'k', fodd: s.now - 30 * SIM.DAY, rad: { sort: 'handlare', klan: k.id } as SIM.Person['gast'] & object, x: 5, y: 5, nyckel: 354 });
+      s.people.push(g);
+      const levde = SIM.fastaI(r, b2.now).map(q => q.namn).filter(n => !bortaNu.includes(n));
+      SIM.somna(s, b2); s.now = b2.now;
+      const efter = SIM.fastaI(r, s.now).map(q => q.namn);
+      ut.push([`när byn somnat är ingen av dem fast (${bortaNu.filter(n => efter.includes(n)).join() || 'ingen'})`, !bortaNu.some(n => efter.includes(n))]);
+      ut.push(['de har sin tid i förbindelsens döda', bortaNu.every(n => k.doda!.filter(d => d.namn === n && d.t === b2.now).length === 1)]);
+      ut.push([`den döda leder inte raden (${SIM.radLedare(r)?.namn ?? 'ingen'})`, SIM.radLedare(r)?.namn !== ledare && !r.fasta.some(f => f.namn === ledare)]);
+      ut.push([`de som levde finns kvar (${levde.length}), också gästen i huvudbyn`, levde.includes(lever) && levde.includes(gast) && levde.every(n => efter.includes(n))]);
+      ut.push(['den som inte byggdes in är orörd', k.personer.some(q => q.namn === inteIn && q.borta !== undefined) && !k.doda!.some(d => d.namn === inteIn)]);
+      // världens nästa timme: raden får en levande ledare, och ingen av dem som levde försvinner för dem som redan dött med namn
+      for (const p of SIM.PERIODRADER) if (p.namn === 'radens ledare') p.fn(s, vl, Math.floor(s.now / HOUR));
+      for (const f of SIM.EFTERSTEG) f(s, vl);
+      const l = SIM.radLedare(r), nu = SIM.fastaI(r, s.now).map(q => q.namn);
+      ut.push([`raden får en ny ledare (${l?.namn}), som är byns enda hövding`, !!l && !bortaNu.includes(l.namn) && k.personer.filter(q => q.roll === 'hovding').map(q => q.namn).join() === l.namn]);
+      ut.push(['de som levde finns kvar också efter världens nästa timme', levde.every(n => nu.includes(n))]);
+      const b3 = vack();
+      ut.push(['vid nästa väckning finns ingen av de döda eller den som flyttat i byn, men den som levde', !b3.people.some(p => p.fastRoll !== undefined && bortaNu.includes(p.name)) && b3.people.some(p => p.name === lever && p.fastRoll !== undefined)]);
+    }
+    { // en by huvudbyn inte känner: listan blir kortare före ledaren, och sedan dör ledaren
+      const { s, r } = somnaBy(false)!, l0 = SIM.radLedare(r)!, prov = (namn: string): SIM.FastPerson => ({ namn, kon: 'm', fodd: s.now - 30 * SIM.DAY, roll: 'mott' });
+      r.fasta = [prov('Provdöde'), l0, prov('Provlevande')]; r.ledare = 1;
+      const dor = (namn: string) => { const b = SIM.vackBy(s, r.nr)!; b.now += HOUR; SIM.useMap(b); SIM.die(b, b.people.find(p => p.name === namn && p.fastRoll !== undefined)!, 'sjukdom'); SIM.useMap(s); SIM.somna(s, b); s.now = b.now; };
+      dor('Provdöde');
+      ut.push([`okänd by: den döda är borta och ledaren är densamma (${SIM.radLedare(r)?.namn})`, r.fasta.map(f => f.namn).join() === [l0.namn, 'Provlevande'].join() && SIM.radLedare(r) === l0]);
+      dor(l0.namn);
+      ut.push(['okänd by: den döda ledaren är borta, raden har ingen ledare och den som levde finns kvar', r.ledare === undefined && r.fasta.map(f => f.namn).join() === 'Provlevande']);
+    }
+    return ut;
+  },
+};

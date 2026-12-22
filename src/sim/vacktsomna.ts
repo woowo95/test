@@ -13,6 +13,7 @@ import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from
 import { alive, count } from './folk';
 import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadTro, type VarldRad } from './radtal';
 import { nyLedareUrBy } from './radperson';
+import { iHuvudbyn } from './klaner';
 import { clamp } from './slump';
 import { State, useMap } from './typer';
 import { faltOf, faltRutor, sammanfatta, type Falt, type Ruta } from './odling';
@@ -65,11 +66,12 @@ function skrivTro(r: VarldRad, fore: RadTro | undefined, nu: RadTro | undefined)
   if (forsta && r.syn) r.syn.krigisk = forsta.krig; // som i radTro (rad.ts)
 }
 // ledaren: har byn bytt ledare blir den nya radens
-function skrivLedare(b: State, vl: NonNullable<State['varld']>, r: VarldRad, fore: RadLast, nu: RadLast) {
+function skrivLedare(s: State, b: State, vl: NonNullable<State['varld']>, r: VarldRad, fore: RadLast, nu: RadLast) {
   const p = nu.ledare === fore.ledare ? undefined : b.people.find(q => q.id === nu.ledare);
   if (!p) return;
   const lever = (namn: string, kon: 'm' | 'k') => b.people.some(q => alive(q) && q.fastRoll !== undefined && q.name === namn && q.sex === kon)
-    || !!r.syn?.personer.some(q => q.borta !== undefined && q.namn === namn && q.sex === kon); // (gäst i huvudbyn)
+    || !!r.syn?.personer.some(q => q.borta !== undefined && q.namn === namn && q.sex === kon)
+    || !!r.syn && iHuvudbyn(s, r.syn, namn, kon); // (gäst i huvudbyn)
   nyLedareUrBy(vl, r, p, b.now, clamp(b.styre?.sedan ?? b.now, b.vackFran ?? b.now, b.now), l => lever(l.namn, l.kon));
 }
 // byn somnar: det byn ändrat läggs till raden, och minnesbilden sparas
@@ -83,8 +85,8 @@ export function somna(s: State, b: State) {
   const nya = [...kan].sort().filter(id => !r.tek.includes(id));
   if (nya.length || r.tek.some(id => glomda.has(id))) r.tek = [...r.tek.filter(id => !glomda.has(id)), ...nya]; // en ny array, som radKunskap (rad.ts): utrustningen minns per array (utrMinne i radanfall.ts, steg 16.1.58)
   delete r.varor; delete r.hus; // tillgången räknas om ur rikedomen (radVaror i priser.ts)
-  nyaFasta(b, r); // de besökarna mött blir fasta (steg 11.13.14)
-  if (fore?.tek) { skrivTro(r, fore.tro, nu.tro); skrivLedare(b, s.varld!, r, fore, nu); }
+  nyaFasta(s, b, r); // de fasta som dött eller flyttat är borta (steg 16.3.354), och de besökarna mött blir fasta (steg 11.13.14)
+  if (fore?.tek) { skrivTro(r, fore.tro, nu.tro); skrivLedare(s, b, s.varld!, r, fore, nu); }
   r.minne = minnesbild(b);
   r.t = b.now;
   delete r.vaken;

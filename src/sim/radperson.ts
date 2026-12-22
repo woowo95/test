@@ -49,16 +49,19 @@ export const fastEgenskaper = (f: FastPerson): Record<Stat, number> | undefined 
 export const fastPot = (r: VarldRad | undefined, kp: { namn: string; sex: 'm' | 'k' } | undefined) => { const f = kp && r?.fasta.find(q => q.namn === kp.namn && q.kon === kp.sex); return f ? fastEgenskaper(f) : undefined; };
 export const radLedare = (r: VarldRad): FastPerson | undefined => r.ledare === undefined ? undefined : r.fasta[r.ledare];
 
-// huvudbyns förbindelse får den nya ledaren som hövding, och den döda försvinner ur den
+// den kända personen har dött eller flyttat (förbindelsens döda)
+const borta = (r: VarldRad, q: { namn: string }) => !!r.syn?.doda?.some(d => d.namn === q.namn);
+// huvudbyns förbindelse får den nya ledaren som hövding, och den döda försvinner ur den, också en hövding som dog medan byn var väckt (steg 16.3.354)
 function synLedare(r: VarldRad, f: FastPerson, gammal?: FastPerson) {
   const k = r.syn;
   if (!k) return;
   if (gammal) k.personer = k.personer.filter(q => !(q.namn === gammal.namn && q.sex === gammal.kon && (q.roll === 'hovding' || q.roll === 'grundare')));
+  k.personer = k.personer.filter(q => q.roll !== 'hovding' || !borta(r, q));
   if (!k.personer.some(q => q.namn === f.namn && q.sex === f.kon)) k.personer.unshift({ namn: f.namn, sex: f.kon, roll: 'hovding', fodd: f.fodd });
 }
 // en ny ledare tillsätts vid tiden t, och hens död läggs i kön; vem: den byn själv valt medan den var väckt
 export function tillsatt(vl: Varlden, r: VarldRad, t: number, forsta = false, vem?: { namn: string; kon: 'm' | 'k'; fodd: number }): FastPerson {
-  const kand = forsta ? r.syn?.personer.find(q => q.roll === 'hovding') ?? r.syn?.personer.find(q => q.roll === 'grundare') : undefined;
+  const kand = forsta ? ['hovding', 'grundare'].map(roll => r.syn?.personer.find(q => q.roll === roll && !borta(r, q))).find(q => q) : undefined; // (en död leder inte)
   const nyckel = Math.floor(hash3(vl.fro, r.nr, Math.floor(t / SEC), 0x4c454452) * 2 ** 31);
   const f = fastUr(nyckel, t, 'ledare', vem ?? (kand ? { namn: kand.namn, kon: kand.sex } : {}));
   r.fasta.push(f); r.ledare = r.fasta.length - 1;

@@ -5,10 +5,10 @@
 // nyckel (fastEgenskaper). Den som är borta (i huvudbyn som gäst) eller död är inte där. När bybor från huvudbyn kommer på
 // besök har de sina relationer med de fasta (KlanPerson.rel, gastrel.ts), och när de går hem följer det som hänt med tillbaka
 import type { GastRel } from './gastrel';
-import type { KlanPerson } from './klaner';
+import { iHuvudbyn, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
-import { newPerson, nyPerson, relKey } from './folk';
+import { alive, newPerson, nyPerson, relKey } from './folk';
 import { freeNear } from './byggnad';
 import { eldPlats } from './karta';
 import { DAY, Person, State } from './typer';
@@ -82,15 +82,31 @@ export function fastaRelUt(b: State, r: VarldRad | undefined, par: [number, numb
   }
 }
 
+// de fasta som dött i byn eller flyttat därifrån medan den var väckt är borta också i raden (steg 16.3.354): den huvudbyn känner får
+// sin tid i förbindelsens döda, som när en by krymper (kandaKrymper i rad.ts), och ingen av dem är kvar bland radens fasta. Var hen
+// ledare har raden ingen, tills byns nya skrivs (skrivLedare i vacktsomna.ts) eller raden får en som andra byar (radperson.ts).
+// Den som inte byggdes in i byn, eller är på besök i huvudbyn, rörs inte
+function fastaBorta(s: State, b: State, r: VarldRad) {
+  const k = r.syn, led = radLedare(r);
+  for (const p of b.people) {
+    if (p.fastRoll === undefined || alive(p) || k && iHuvudbyn(s, k, p.name, p.sex)) continue;
+    if (k?.personer.some(q => q.namn === p.name && q.sex === p.sex) && !k.doda?.some(d => d.namn === p.name)) (k.doda ??= []).push({ namn: p.name, av: -1, t: p.died ?? p.left! });
+    r.fasta = r.fasta.filter(f => f.namn !== p.name || f.kon !== p.sex);
+  }
+  const i = led ? r.fasta.indexOf(led) : -1; // listan kan ha blivit kortare
+  if (i >= 0) r.ledare = i; else delete r.ledare;
+  if (k) k.folk = r.tal.folk; // de som dog i byn är redan borta med namn: kandaKrymper drar inte lika många till bland dem som lever
+}
 // ---------- nya fasta personer (steg 11.13.14) ----------
 // När byn somnar blir de som besökarna mött (pratat med) fasta personer i förbindelsen, med hela sin person och sina relationer
 // med huvudbyns folk, så att de finns där nästa gång och kan komma på besök själva. De fasta som redan fanns sparas som de är nu
 const kroppAv = (p: Person) => { const k = JSON.parse(JSON.stringify(p)) as Record<string, unknown>; for (const f of ['id', 'x', 'y', 'task', 'gast', 'fastRoll', 'path', 'pk']) delete k[f]; return k as KlanPerson['kropp']; };
-export function nyaFasta(b: State, r: VarldRad) {
+export function nyaFasta(s: State, b: State, r: VarldRad) {
+  fastaBorta(s, b, r);
   const bes = b.besokare ?? {}, gids = Object.keys(bes).map(Number);
   if (!gids.length && !r.syn) return;
   for (const p of b.people) {
-    if (p.gast || p.died !== undefined) continue;
+    if (!alive(p)) continue; // de döda, de som flyttat och besökarna själva
     const rel: Record<number, GastRel> = {};
     for (const gid of gids) { const q = b.rels[relKey(p.id, gid)]; if (q && q.talks > 0) rel[bes[gid]] = { chem: q.chem, op: q.op, irr: 0, n: q.talks }; }
     const kp = r.syn?.personer.find(q => q.namn === p.name && p.fastRoll !== undefined);
