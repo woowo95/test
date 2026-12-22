@@ -6,7 +6,7 @@ import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
 import { State, Person, HOUR, DAY, MIN } from './typer';
 import { ERSATT, FOOD, REDSKAP_SLAG, SAKER, SAK_LIST, arPengar, basta, pengarSlag, gruppOf, isTool, maltidsNiva, viktOf } from './saker';
-import { ACTS, actsOf, usesTool } from './handlingar';
+import { ACTS, actsOf } from './handlingar';
 import { atBrott, ledareOf, ransonGrans } from './styre';
 import { ALDER, KROPP, REL, ageOf, alive, byId, count, getRel, gjort, isKin, isParent, familjOf, livet, living, log, ova, relKey, stat } from './folk';
 import { forsorjAlder } from './skatt';
@@ -573,12 +573,14 @@ const ensam = (s: State, k: string) => kravs(k) && tingOf(s).filter(t => t.k ===
 // ett redskap p har över: hen har fler av slaget, eller arbetar knappt med det och det är inte byns enda av ett slag som ett
 // arbete inte går utan (steg 4.5.4.16). Inte det hen arbetar med just nu eller har på sig.
 // Det i bäst skick, och av dem det första bland tingen
+// en sak som går att lämna ifrån sig är färdig, tom och inte i någons hand (steg 16.3.418): en obränd kruka, ett halvt arbete,
+// en kruka med något i och det någon bär är upptagna. Alla vägar bort från ägaren (redskapen, det övriga och byns egna) frågar den
+const garAttGe = (t: Ting) => t.hos === undefined && t.bar === undefined && t.ler === undefined && t.inne === undefined && t.kok === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined;
 function spare(s: State, p: Person, k: string, tot = habitTotal(p)) {
   if ((habitShare(p, actsOf(k), tot) >= 0.03 || ensam(s, k)) && ownedKind(s, p, k) < 2) return;
   if (VATTENKARL.includes(k) && bynsKarl(s) <= karlBehov(s)) return; // byn behöver kärlen till djurens vatten (steg 15.1.198)
-  const iHanden = usesTool(p.task) === k;
   let best: Ting | undefined;
-  for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && !(t.hos === p.id && iHanden) && t.bar === undefined && (!best || t.c > best.c)) best = t;
+  for (const t of tingOf(s)) if (t.agare === p.id && t.k === k && garAttGe(t) && (!best || t.c > best.c)) best = t;
   return best;
 }
 function give(t: Ting, g: Person, m: Person) {
@@ -702,7 +704,7 @@ export const ovrigtKrok = {
   ledig: (_s: State, _v: string) => true, // byn har en ledig behållare för vätskan v
 };
 // ett ting av slaget k som g äger och kan lämna ifrån sig: färdigt, tomt, inte i någons hand och inte det g behåller (utom)
-const ledigtTing = (s: State, g: Person, k: string, utom: readonly (Ting | undefined)[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && t.ler === undefined && t.inne === undefined && t.kok === undefined && t.hos === undefined && t.halv === undefined && t.helig === undefined && t.lass === undefined && t.bar === undefined).sort((a, b) => b.c - a.c)[0];
+const ledigtTing = (s: State, g: Person, k: string, utom: readonly (Ting | undefined)[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && garAttGe(t)).sort((a, b) => b.c - a.c)[0];
 const sakerSom = (ar: (k: string) => boolean) => { let l: string[] | undefined; return () => l ??= SAK_LIST.filter(ar); };
 // pyntet (pynt.ts): den vuxna som sover inne och inte har något pynt saknar ett, och behåller det hen har
 const pyntSaker = sakerSom(k => ovrigtKrok.pynt(k));
@@ -956,7 +958,7 @@ function bynBuffert(s: State, b: Behov) {
 // redskapen i gruppen g som byn har, och hur många den vill ha
 const iGruppen = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.halv === undefined);
 // byns egna redskap i gruppen som inte används eller är utlånade
-const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && t.halv === undefined && t.hos === undefined && t.bar === undefined && t.krok === undefined);
+const byFria = (s: State, g: string) => tingOf(s).filter(t => gruppOf(t.k) === g && t.agare === BYN && garAttGe(t) && t.krok === undefined);
 // de bybor som saknar ett redskap i gruppen g (BRUK_REDSKAP.saknar, ur p.bruk) och inte äger något i den, räknat en gång i timmen
 const saknasCache = new WeakMap<State, { t: number; m: Map<string, number> }>();
 function saknarGrupp(s: State, g: string) {

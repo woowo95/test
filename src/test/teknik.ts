@@ -62,8 +62,9 @@ export function utanTimmar(byar: By[]): { id: string; byar: string[] }[] {
 // Varje teknik för sig (steg 16.3.190): scenariot tekniktimmar ställer själv upp läget det prövar, en testby där tekniken är
 // öppen med materialet från början, i stället för att vänta på att det händer i en by. Byn (det första fröet i PROV_FRON) börjar på våren,
 // med mat (PROV_MAT) och tänd eld; alla som är gamla nog att komma på något kan teknikens krav och allt de i sin tur kräver,
-// sakerna i haft har byn haft, och materialet (materialOf, ett av varje grupp) finns i byn och fylls på varje timme när det
-// tagit slut, så att tekniken är öppen hela tiden. Byn går målet för nivån (TEKTAL.nivaDygn, i dygn) och slutar när någon kommit
+// sakerna i haft har byn haft, och materialet (materialOf, ett av varje grupp) finns i byn och fylls på i varje slag när det
+// tagit slut, så att tekniken är öppen hela tiden: fylldes det bara på en gång i timmen tog det som byggs virket direkt, och
+// resten av timmens arbete räknades inte. Byn går målet för nivån (TEKTAL.nivaDygn, i dygn) och slutar när någon kommit
 // på tekniken eller arbetet gett radens tid i timmar (tekTim_). En teknik vars arbete bara kan göras under istiden
 // (ISTIDSARBETE) börjar på hösten, och dygnen fram till istiden läggs till målet (jämför steg 16.3.170)
 const PROV_MAT = { torkat: 60, bar: 40 };
@@ -106,10 +107,13 @@ function provIBy(id: string, fro: number): Prov {
   const tim = () => (s.stat?.['tekTim_' + t.id] as number) ?? 0;
   for (; h < timmar && pa === undefined && tim() < t.tid; h++) {
     if (host && !iIstiden(kalender(s).ai)) timmar = h + 1 + mal; // målet räknas från när istiden börjar
-    fyll();
-    const vuxna = living(s).filter(p => ageOf(p, s.now) >= ALDER.uppfinner);
-    if (tekOppen(s, t) && hasMaterial(s, t) && vuxna.some(p => canThink(p, t))) mat++;
-    for (let i = 0; i < STEG_TIM; i++) step(s, BEAT);
+    let oppen = true; // tekniken är öppen med materialet i varje slag under timmen
+    for (let i = 0; i < STEG_TIM && oppen; i++) {
+      fyll();
+      oppen = tekOppen(s, t) && hasMaterial(s, t) && living(s).some(p => ageOf(p, s.now) >= ALDER.uppfinner && (canThink(p, t) || knows(p, t.id)));
+      step(s, BEAT);
+    }
+    if (oppen) mat++; else { h++; break; } // alla som kunde komma på den är döda: nästa by (provTeknik)
     if (living(s).some(p => knows(p, t.id))) pa = Math.round((s.now - fore) / 36e5 * 10) / 10;
   }
   return { id, fro, tid: t.tid, tim: Math.round(tim() * 10) / 10, pa, mat, timmar: h, host, borjan };
