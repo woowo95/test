@@ -1,7 +1,7 @@
 export const meta = {
   name: 'bygg',
   description: 'Bygger steg ur Färdplanen ett i taget: en ny byggare per steg, en granskare som inte sett byggarens resonemang, högst tre varv, och steget bockas av först efter granskarens ja. Ett steg som behöver Björn blir ett kort på Frågor och val, och kedjan går vidare',
-  whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (CLAUDE.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
+  whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (WORKFLOWS.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
   phases: [
     { title: 'Läget', detail: 'Björns svar på byggets kort tas in, och stegen som är avbockade eller väntar på ett kort hoppas över' },
     { title: 'Bygg', detail: 'en ny byggare per steg, och en ny efter varje nej från granskaren' },
@@ -116,7 +116,7 @@ ${o.fran ? `1. Stegets ändringar är commits från ${o.fran} till HEAD. Kör ty
 4. Lägg sedan till "Väntar på kortet <id> i Frågor och val." sist i stegets text.
 ${o.punkter && o.punkter.length ? `Granskarens punkter:\n${o.punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n` : ''}${o.kvar ? `Byggarens anteckning: ${o.kvar}\n` : ''}Ändra inget annat i dokumentet.`
 
-const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (CLAUDE.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
+const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (WORKFLOWS.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
 
 const byggPrompt = (nr, punkter, fran, rek) => `${GEMENSAMT}
 
@@ -127,7 +127,7 @@ Du är byggaren för steg ${nr} i Färdplanen. Bygg det steget och inget annat.
 3. Bygger steget på ett annat steg som inte är avbockat än (steget säger det, eller koden det behöver finns inte): bygg inget och svara med det stegets nummer i beroende.
    Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: skriv frågan i fraga och ett kort i kort (bakgrunden på vanlig svenska utan kod, 2–4 alternativ, din rekommendation först; inget alternativ som tvingar fram ett resultat). Är frågan liten och lätt att ändra senare (ett tal, ett namn, var något visas, en detalj i hur något räknas) och ändrar inte hur spelet fungerar: bygg steget efter rekommendationen och sätt fragaBygd=true. Annars: bygg inget och sätt fragaBygd=false. Kedjan stannar inte för frågan; Björn svarar på kortet senare.
 4. Bygg genom registren och systemen som finns (CLAUDE.md: Kärnan och Principer i koden). Skriv inget villkor som nämner en viss sak, art, handling eller station vid namn där en rad eller ett fält i registret kan säga samma sak, och inget som tvingar fram ett resultat. Scenariot prövar det dokumentet säger ska hända, inte bara att saken finns.
-5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot.
+5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
 6. Committa med stegets nummer först i meddelandet och pusha till grenen du står på.
 7. Bocka INTE av steget, ändra inte Färdplanen och rör inte "Läget just nu": det görs efter granskningen.
 ${rek ? `
@@ -201,22 +201,27 @@ for (const nr of STEG) {
   let bygge = await agent(byggPrompt(nr), { label: `bygg ${nr}`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
   if (!bygge) { ut.push({ steg: nr, klart: false, stopp: 'byggaren avbröts' }); stopp = `byggaren av ${nr} avbröts`; break }
   if (bygge.beroende) { log(`${nr}: väntar på steg ${bygge.beroende}`); ut.push({ steg: nr, klart: false, beroende: bygge.beroende }); continue }
-  const rek = bygge.fraga && bygge.fragaBygd ? `${bygge.fraga} Byggt som: ${(bygge.kort.alt[0] || {}).namn || ''}` : ''
+  // frågorna byggaren byggt efter rekommendationen, från alla varv: granskaren får veta dem och var och en blir ett kort
+  const rekFragor = []
+  const taFraga = b => { if (b.fraga && b.fragaBygd && b.kort && !rekFragor.some(x => x.fraga === b.fraga || x.kort.fraga === b.kort.fraga)) rekFragor.push({ fraga: b.fraga, kort: b.kort }) }
+  const rek = () => rekFragor.map(x => `${x.fraga} Byggt som: ${(x.kort.alt[0] || {}).namn || ''}`).join(' ')
+  taFraga(bygge)
   if (bygge.fraga && !bygge.fragaBygd) { const k = await vanta(nr, { orsak: 'byggaren behöver Björns svar', kort: bygge.kort, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, fraga: bygge.fraga, ...k }); continue }
   if (!bygge.klar) { const k = await vanta(nr, { orsak: 'bygget blev inte klart', fran: bygge.fran, till: bygge.till, scenario: bygge.scenario, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, kvar: bygge.kvar, ...k }); continue }
   const fran = bygge.fran
   let dom = null, punkter = [], varv = 0, hinder = ''
   while (varv < VARV) {
     varv++
-    dom = await agent(granskaPrompt(nr, fran, punkter, rek), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
+    dom = await agent(granskaPrompt(nr, fran, punkter, rek()), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
     if (!dom) { hinder = 'granskaren avbröts'; break }
     if (godkant(dom)) break
     punkter = allaPunkter(dom)
     log(`${nr}: granskaren sa nej (varv ${varv} av ${VARV}), ${punkter.length} punkter`)
     if (varv === VARV) { hinder = `granskaren sa nej ${VARV} gånger`; break }
-    const nytt = await agent(byggPrompt(nr, punkter, fran, rek), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
+    const nytt = await agent(byggPrompt(nr, punkter, fran, rek()), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
     if (!nytt) { hinder = 'byggaren avbröts'; break }
     bygge = { ...nytt, fran }
+    taFraga(nytt)
     if (nytt.fraga && !nytt.fragaBygd) { hinder = 'byggaren behöver Björns svar'; break }
     if (!nytt.klar) { hinder = 'rättningen blev inte klar'; break }
   }
@@ -224,9 +229,9 @@ for (const nr of STEG) {
   if (!hinder && godkant(dom)) {
     const b = await agent(bockaPrompt(nr, bygge.till, dom.tillBjorn), { label: `bocka av ${nr}`, phase: 'Bocka av', schema: BOCKAT, effort: 'low' })
     log(`${nr}: granskad med ja efter ${varv} varv${b && b.gjort ? '' : ' (steget blev inte avbockat i dokumentet)'}`)
-    let rk = ''
-    if (rek) { const kl = await agent(kortPrompt(nr, bygge.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT }); rk = kl && kl.kort ? kl.kort : ''; if (rk) kort.push(rk) }
-    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk ? { kortEfterRek: rk } : {}) })
+    const rk = []
+    for (const x of rekFragor) { const kl = await agent(kortPrompt(nr, x.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT }); if (kl && kl.kort) { rk.push(kl.kort); kort.push(kl.kort) } else log(`${nr}: kortet för frågan "${x.fraga}" lades inte`) }
+    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk.length ? { kortEfterRek: rk } : {}) })
     continue
   }
   const k = await vanta(nr, { orsak: hinder, fran, till: bygge.till, scenario: bygge.scenario, punkter, kvar: bygge.kvar, kort: bygge.fraga && !bygge.fragaBygd ? bygge.kort : null })
