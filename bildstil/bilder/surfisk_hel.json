@@ -1,0 +1,32 @@
+{
+ "id": "surfisk_hel",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f13_surfisk, steg 16.3.412)",
+ "w": 21,
+ "h": 14,
+ "rader": [
+  ".......kkkkk.........",
+  "....kkkwwwwwkkk....k.",
+  "...kwwwwwwwwwwwk..kSk",
+  "..kwwwowwowwowwokkSSk",
+  "..kwwowwowwowwowkSSSk",
+  ".kppwwwwwwwwwwwkSSSk.",
+  "kpkppuuuuuuuuuuuuuk..",
+  "kppppuuuuuuuuuuuuuk..",
+  ".kppqqqqqqqqqqqkSSSk.",
+  "..kqqoqqoqqoqqoqkSSSk",
+  "..kqqqoqqoqqoqqokkSSk",
+  "...kqqqqqqqqqqqk..kSk",
+  "....kkkqqqqqkkk....k.",
+  ".......kkkkk........."
+ ],
+ "pal": {
+  "k": "#24201d",
+  "w": "#dad0bb",
+  "S": "#61767a",
+  "o": "#7e7362",
+  "p": "#a0947d",
+  "u": "#bd753e",
+  "q": "#bdb39b"
+ }
+}

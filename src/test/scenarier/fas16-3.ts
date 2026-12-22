@@ -6544,10 +6544,9 @@ const VALDA_SAKNAS = [
   // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
   // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
   'f7_lin:lin f7_salva:salva f8_horn:horn',
-  // steg 16.3.412
-  'f10_kott_radjur:radjurkott f9_korn_stack:korn f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f10_kott_bjorn:bjornkott f10_kott_fagel:fagelkott',
-  'f10_kott_far:farkott f10_kott_get:getkott f13_surfisk:surfisk f13_torrappel:torrappel f13_torrrolleka:torrrolleka f13_torrsvamp:torrsvamp bild_ost:ost',
-  'f13_cider:vatska_cider f13_surkal:surkal',
+  // steg 16.3.412: på samma sätt större än rutan (kornets tre och sex kärvar 20 × 19 och 30 × 24, surfisken 21 × 14, svampen 20 × 12, äpplet 18 × 18
+  // och röllekan 15 × 21 punkter). Listorna och högen visar surfisken och det torkade i rutans storlek (surfisk_hel, torrsvamp_hel …)
+  'f9_korn_stack:korn_nagra f9_korn_stack:korn_manga f13_surfisk:surfisk f13_torrsvamp:torrsvamp f13_torrappel:torrappel f13_torrrolleka:torrrolleka',
   // steg 16.3.413
   'f7_axelrem:plagg-axelrem f8_kropp:dodkropp f8_kroppsdel:kroppsdel_hand f8_kroppsdel:kroppsdel_ben f8_kroppsdel:kroppsdel f8_slunga:plagg-slunga',
   'f8_trumma:plagg-trumma f7_skjorta:skjorta_lintyg f7_skjorta:plagg-skjorta f8_horn:plagg-horn f10_oxe:kb_tam_oxe_1_sida f10_oxe:kb_tam_oxe_2_sida',

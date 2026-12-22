@@ -3840,8 +3840,7 @@ PIX.sadesodling = PIX.artfron; PAL.sadesodling = PAL.artfron; // platshållare f
 // platshållare för nätet (steg 9.6.16) tills Björn valt i bildstilen
 
 for (const k of ['braxkott', 'sikkott']) { PIX[k] = PIX.gaddkott ?? PIX.fisk; PAL[k] = PAL.gaddkott ?? PAL.fisk; } // platshållare för braxens och sikens kött (steg 9.6.17) tills Björn valt i bildstilen
-for (const [k, f] of [['torrsvamp', 'svamp'], ['torrappel', 'appel'], ['torrrolleka', 'rolleka']]) { PIX[k] = PIX[f]; PAL[k] = PAL[f]; } // platshållare för det torkade (steg 13.6.1) tills Björn valt i bildstilen
-PIX.surkal = PIX.kal; PAL.surkal = PAL.kal; PIX.surfisk = PIX.torrfisk; PAL.surfisk = PAL.torrfisk; PIX.syrning = PIX.lerkruka_stor; PAL.syrning = PAL.lerkruka_stor; // platshållare för syrningen (steg 13.6.2) tills Björn valt i bildstilen
+PIX.syrning = PIX.lerkruka_stor; PAL.syrning = PAL.lerkruka_stor; // platshållare för tekniken Syrning (steg 13.6.2) tills Björn valt i bildstilen
 PIX.saltfisk = PIX.torrfisk; PAL.saltfisk = PAL.torrfisk; PIX.saltkott = PIX.torrkott; PAL.saltkott = PAL.torrkott; // platshållare för den saltade fisken och köttet (steg 9.6.19)
 PIX.vildlok = PIX.vildrova ?? PIX.rotter; PAL.vildlok = PAL.vildrova ?? PAL.rotter; // platshållare för löken (steg 9.6.20) tills Björn valt i bildstilen
 // platshållare för stekhällen (steg 9.6.21) tills Björn valt i bildstilen
@@ -4179,7 +4178,7 @@ PIX.ridning = ['................', '......kk........', '.....kFFk.......', '....
 { const ring = KARTBILDER.lagereld_ring, ny = KARTBILDER.lagereld_ny;
   PIX.lagereld = ring.rader.map((r, y) => [...r].map((c, x) => ny.rader[y][x] !== '.' ? ny.rader[y][x] : c).join('')); PAL.lagereld = { ...ring.pal, ...ny.pal }; }
 PIX.slaktfar = PIX.radjur; PAL.slaktfar = PAL.radjur; PIX.slaktget = PIX.radjur; PAL.slaktget = PAL.radjur; // platshållare (steg 9.8.7)
-for (const k of ['radjurkott', 'farkott', 'getkott', 'kokott', 'svinkott', 'fagelkott', 'bjornkott']) { PIX[k] = PIX.vargkott; PAL[k] = PAL.vargkott; } PIX.vildsvindel = PIX.radjurdel; PAL.vildsvindel = PAL.radjurdel; // platshållare (steg 10.10.4)
+for (const k of ['kokott', 'svinkott']) { PIX[k] = PIX.vargkott; PAL[k] = PAL.vargkott; } PIX.vildsvindel = PIX.radjurdel; PAL.vildsvindel = PAL.radjurdel; // platshållare (steg 10.10.4)
 for (const k of ['kohud', 'svinskinn']) { PIX[k] = PIX.radjursskinn; PAL[k] = PAL.radjursskinn; } // platshållare (steg 10.3.14)
 PIX.vitskinn = PIX.skinn; PAL.vitskinn = { ...PAL.skinn, F: '#a0947d', G: '#bdb39b', H: '#dad0bb', p: '#dad0bb', q: '#dad0bb' }; // harens vinterpäls (steg 10.7.22), platshållare
  PIX.levfar = PIX.radjur; PAL.levfar = PAL.radjur; PIX.levget = PIX.radjur; PAL.levget = PAL.radjur; PIX.levko = PIX.radjur; PAL.levko = PAL.radjur; PIX.levoxe = PIX.radjur; PAL.levoxe = PAL.radjur; PIX.levhast = PIX.radjur; PAL.levhast = PAL.radjur; PIX.slaktko = PIX.radjur; PAL.slaktko = PAL.radjur; PIX.levhons = PIX.fagel; PAL.levhons = PAL.fagel; // platshållare (steg 9.8.5, 9.8.10)
@@ -4193,7 +4192,7 @@ PIX.far = PIX.radjur; PAL.far = PAL.radjur; PIX.get = PIX.radjur; PAL.get = PAL.
     ['appelplanta', 'appeltrad'], ['far', 'tam_far_1'], ['get', 'tam_get_1'], ['levfar', 'tam_far_1'], ['levget', 'tam_get_1'],
     ['hund', 'tam_hund_1_sida'], ['foder', 'sym_foder'], ['skatta', 'sym_skatta'], ['s_bistick', 'sym_bistick'], ['heligt', 'sym_gnistor'], ['stol', 'stol_fram'],
     ['leksak', 'trafigur'], // leksaken är en träfigur eller en halmdocka (KARTNAMN och hogBild)
-    ['lin', 'lin_hel'], ['salva', 'salva_hel'], ['horn', 'horn_hel'], // större än rutan (steg 16.3.411): bara symbolen, tills de ritats om så att en hög ryms
+    ['lin', 'lin_hel'], ['salva', 'salva_hel'], ['horn', 'horn_hel'], ['surfisk', 'surfisk_hel'], ['torrsvamp', 'torrsvamp_hel'], ['torrappel', 'torrappel_hel'], ['torrrolleka', 'torrrolleka_hel'], // större än rutan (steg 16.3.411 och 16.3.412): bara symbolen, tills de ritats om så att en hög ryms
   ];
   for (const [k, id] of LISTA) { const b = KARTBILDER[id]; if (b) { PIX[k] = iRutan(b); PAL[k] = b.pal; } }
   // de som ritas i sin egen storlek: lerkrukorna (i förrådet, kruka.ts), bisymbolen på fältet och krönikans strid (24 punkter)

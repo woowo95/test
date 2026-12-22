@@ -17,13 +17,6 @@ const BILDER: Record<string, { pix: string[]; pal: Record<string, string> }> = {
     '.....kkJJjjJJk..', '.......kJJkkJk..', '.......kJk..kk..', '......kJJk......',
     '......kJk.......', '.....kJJk.......', '.....kkk........', '................'],
     pal: { ...TRA } },
-  // osten (steg 12.4.7): en rund ost av ljus ostmassa med en skuren kil
-  ost: { pix: [
-    '................', '................', '................', '................',
-    '.....kkkkkk.....', '...kkYYYYYYkk...', '..kYYYyYYYYYYk..', '..kYYYYYYYkkkk..',
-    '..kyYYYYYYkYYk..', '..kyyYYYYYkyYk..', '...kyyyyyykyk...', '....kkkkkkkk....',
-    '................', '................', '................', '................'],
-    pal: { k: '#24201d', Y: '#d8b25f', y: '#b2921b' } },
   // kubben (steg 16.1.139): en kort stock på högkant vid elden, den ljusa snittytan med årsringar överst och barken runt
   kubbe: { pix: [
     '................', '................', '................', '.....kkkkkk.....',

@@ -1,0 +1,32 @@
+{
+ "id": "radjurkott",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_kott_radjur, steg 16.3.412)",
+ "w": 7,
+ "h": 14,
+ "rader": [
+  ".....oo",
+  ".....wo",
+  "....qo.",
+  "....qo.",
+  "...qo..",
+  "...qo..",
+  "..rsr..",
+  ".rtsr..",
+  ".rtssr.",
+  "rutssr.",
+  "rtstssr",
+  "rsstssr",
+  ".rsssr.",
+  "..rrr.."
+ ],
+ "pal": {
+  "o": "#7e7362",
+  "w": "#dad0bb",
+  "q": "#bdb39b",
+  "r": "#521100",
+  "s": "#742a01",
+  "t": "#a14808",
+  "u": "#bd753e"
+ }
+}

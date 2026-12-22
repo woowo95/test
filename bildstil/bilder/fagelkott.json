@@ -1,0 +1,31 @@
+{
+ "id": "fagelkott",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_kott_fagel, steg 16.3.412)",
+ "w": 14,
+ "h": 14,
+ "rader": [
+  "..........oo..",
+  ".........owwo.",
+  ".........owqqo",
+  ".........oqqqo",
+  "........owooo.",
+  "..sssssoqo....",
+  ".sqwqquuo.....",
+  "sqwqpqqus.....",
+  "sqqpqqpqs.....",
+  "sqpqqpqps.....",
+  "spqqpqpps.....",
+  "sqpqppqps.....",
+  ".spqppps......",
+  "..sssss......."
+ ],
+ "pal": {
+  "o": "#7e7362",
+  "w": "#dad0bb",
+  "q": "#bdb39b",
+  "s": "#742a01",
+  "u": "#bd753e",
+  "p": "#a0947d"
+ }
+}
