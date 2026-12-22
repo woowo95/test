@@ -41,7 +41,15 @@
     ['jarnpilar', 'Järnpilen', 'Samma pil med brett blad av järn, med kortare skaft. Bredvid ligger flintpilen, omritad på samma sätt.', 'pilar'],
     ['malt', 'Maltet', 'Samma korg full av gyllene korn, men mindre.'],
     ['ull', 'Ullen', 'Samma lockiga fäll med tofsar i hörnen, men mindre.'],
+    ['lok_nagra', 'Löken, några', 'Samma tre rödbruna lökar med grön blast och ljusa rötter, men mindre och tätare.', 'lok'],
+    ['lok_manga', 'Löken, många', 'Samma pyramid av sex rödbruna lökar med grön blast, men mindre och tätare.', 'lok'],
+    ['pilar_nagra', 'Pilarna, några', 'Samma knippe med tre pilar, den mittersta högst, men med mindre spetsar och fjädrar. Bredvid ligger en ensam pil.', 'pilar'],
+    ['pilar_manga', 'Pilarna, många', 'Samma bild som några pilar, som du valde förut, men med mindre spetsar och fjädrar. Bredvid ligger en ensam pil.', 'pilar'],
+    ['torrgras_manga', 'Höstacken', 'Samma stack med en stör i toppen, men två punkter lägre.'],
+    ['fjadrar', 'Fjädern', 'Samma vita fjäder med svart spets, med lite kortare skaft.'],
+    ['tjara', 'Tjäran', 'Samma kagge av stavar med vidjeband, men två punkter lägre.'],
+    ['ylle', 'Ylletyget', 'Samma rullade gula tyg, men tre punkter lägre.'],
     ['notter', 'Nötterna', 'Samma hasselnötter i en hög med ett blad bredvid, men sex nötter i stället för åtta.'],
-  ]) if (HOGBILDER[id]) kort(id, namn + `, så att ${id === 'notter' ? 'de' : /et$/.test(namn) ? 'det' : 'den'} ryms i rutan`, `Steg 16.1.167: bilden är större än sin ruta och går in över grannrutorna. ${vad} De ljusa hörnen visar rutan.`,
+  ]) if (HOGBILDER[id]) kort(id, namn + `, så att ${/^(notter|pilar_.*)$/.test(id) ? 'de' : /et$/.test(namn) ? 'det' : 'den'} ryms i rutan`, `Steg 16.1.167: bilden är större än sin ruta och går in över grannrutorna. ${vad} De ljusa hörnen visar rutan.`,
     `${matt(BILDFILER[id])} punkter, går ut ur rutan.`, `${matt(HOGBILDER[id])} punkter, ryms i rutan.`, false, syskon);
 })();
