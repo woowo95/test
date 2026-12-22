@@ -94,9 +94,9 @@ export const arMentor = (m: Person, ung: Person) => ung.mentor === m.id;
 export const skiljGrans = (r: Rel) => r.gift !== undefined ? RELT.skiljGift : REL.gral;
 // det relationen minns (steg 3.9.6), som berättas när man trycker på relationen i personrutan (relationText i berattelser.ts)
 // bara en relation som finns: att skapa en ny drar ur slumpen (getRel) och skulle ändra byns utveckling
-export function minnsRel(s: State, a: Person, b: Person, k: 'gral' | 'slag' | 'lek' | 'sida' | 'tranat' | 'ed' | 'forson') { const r = s.rels[relKey(a.id, b.id)]; if (!r) return; const m = r.minns ??= {}; m[k] = (m[k] ?? 0) + 1; }
-// a och b har gjort något ihop som binder (tränat nära varandra, svurit samma ed; steg 16.1.132): relationen minns det och blir op bättre
-export function narmare(s: State, a: Person, b: Person, k: 'tranat' | 'ed', op: number) { const r = getRel(s, a, b); r.op = clamp(r.op + op, -100, 100); minnsRel(s, a, b, k); }
+export function minnsRel(s: State, a: Person, b: Person, k: 'gral' | 'slag' | 'lek' | 'sida' | 'tranat' | 'ed' | 'forson' | 'delat') { const r = s.rels[relKey(a.id, b.id)]; if (!r) return; const m = r.minns ??= {}; m[k] = (m[k] ?? 0) + 1; }
+// a och b har gjort något ihop som binder (tränat nära varandra, svurit samma ed, steg 16.1.132; gått igenom samma motgång, steg 16.3.343): relationen minns det och blir op bättre
+export function narmare(s: State, a: Person, b: Person, k: 'tranat' | 'ed' | 'delat', op: number) { const r = getRel(s, a, b); r.op = clamp(r.op + op, -100, 100); minnsRel(s, a, b, k); }
 export function minnsGava(s: State, g: Person, m: Person) { const r = s.rels[relKey(g.id, m.id)]; if (!r) return; const x = r.minns ??= {}; (x.gav ??= [0, 0])[g.id < m.id ? 0 : 1]++; }
 // den äldre lärde den yngre något i ett samtal (minne.ts och teknik.ts): räknas mot mentorskapet
 export function lartUt(s: State, a: Person, b: Person) { if (ageOf(a, s.now) > ageOf(b, s.now)) { const r = getRel(s, a, b); r.lart = (r.lart ?? 0) + 1; } }

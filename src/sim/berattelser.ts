@@ -37,7 +37,7 @@ import { Hus, housesOf, husById, roomAt } from './byggnad';
 import { bedTile, fnId } from './byggnader';
 import { bynsMitt } from './omrade';
 import { DAY, HOUR, LogEntry, MIN, Person, W, Rel, SKILLS, SKILL_NAMES, STATS, Skill, Stat, State, Upplevelse } from './typer';
-import { type UpplevelseTyp, upplev, upplevelseText } from './uppvaxt';
+import { type UpplevelseTyp, gattIgenom, upplev, upplevelseText } from './uppvaxt';
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
@@ -3628,6 +3628,8 @@ export function relationText(s: State, p: Person, q: Person, r: Rel): string[] {
   if (m.gral) gjort.push(`grälat ${ggr(m.gral)}`);
   if (m.slag) gjort.push(`slagits mot varandra ${ggr(m.slag)}`);
   if (gjort.length) ut.push(`De har ${och(gjort)}.`);
+  const mot = gattIgenom(r); // steg 16.3.343
+  if (mot.length) ut.push(`De har gått igenom ${och(mot)} ihop.`);
   const barn = s.people.filter(c => (c.mother === p.id && c.father === q.id) || (c.mother === q.id && c.father === p.id)).length;
   if (barn) ut.push(`De har ${barn === 1 ? 'ett' : talOrd(barn)} barn tillsammans.`);
   if (r.lart) ut.push(`De har lärt varandra något ${ggr(r.lart)}.`); // lart räknas åt båda hållen (steg 15.1.117)

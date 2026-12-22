@@ -250,6 +250,55 @@ SCENARIER.flirtkarisma = {
   },
 };
 
+SCENARIER.deladnod = {
+  text: 'De som gått igenom något svårt ihop kommer varandra närmare (steg 16.3.343): två som båda svalt samma vinter har bättre relation efteråt än samma två i en by där bara den ena svalt, också när svälten inte fastnade som en upplevelse. Samma svält räknas en gång per par, en ny svält långt senare räknas igen, och två som svalt med flera år emellan har inte gått igenom den ihop. En hård vinter binder hälften så mycket, och en händelse som inte är en motgång inget alls. Relationens text berättar vad de gått igenom',
+  kor: () => {
+    const by = createState(1, START); klockan(by, 12);
+    const a0 = nyInvanare(by, 'm', 25), b0 = nyInvanare(by, 'k', 25), barn0 = nyInvanare(by, 'k', 1);
+    for (const p of living(by)) p.hunger = p.warm = p.health = 1;
+    { const r = getRel(by, a0, b0); r.chem = 0; r.op = 0; }
+    SIM.stepUppvaxt(by);
+    // samma by varje gång; det enda som skiljer är vem som svälter, och när
+    const prova = () => {
+      const s = SIM.cloneState(by), a = byId(s, a0.id)!, b = byId(s, b0.id)!, r = getRel(s, a, b);
+      const timme = (h = 1) => { s.now += h * HOUR; SIM.stepUppvaxt(s); };
+      const svalt = (p: Person, h = 1) => { p.hunger = 0; p.health = SIM.UPPV.naraHalsa - 0.1; timme(h); p.hunger = p.health = 1; timme(); };
+      return { s, a, b, r, svalt, text: () => SIM.relationText(s, a, b, r).join(' ') };
+    };
+    const ihop = prova(), ensam = prova(), isar = prova(), DYGN = DAY / HOUR;
+    ihop.svalt(ihop.a); ihop.svalt(ihop.b);
+    ensam.svalt(ensam.a); ensam.svalt(ensam.a);
+    const op1 = ihop.r.op, minne = [ihop.a, ihop.b].filter(p => p.upp?.some(u => u.k === 'svalt')).length;
+    // samma svält slår till igen, för båda och två gånger
+    ihop.svalt(ihop.a, 6); ihop.svalt(ihop.b, 6); ihop.svalt(ihop.a, 6);
+    const op2 = ihop.r.op, n2 = ihop.r.minns?.delat;
+    // en ny svält många år senare
+    ihop.svalt(ihop.a, (SIM.UPPV.bandDygn + 3) * DYGN); const op3a = ihop.r.op; ihop.svalt(ihop.b); const op3 = ihop.r.op;
+    isar.svalt(isar.a); isar.svalt(isar.b, (SIM.UPPV.bandDygn + 1) * DYGN);
+    // i tjugo byar med olika slump: de som ingen av dem minns som en upplevelse kommer ändå närmare
+    let glomda = 0, narmareGlomda = 0;
+    for (let i = 0; i < 20; i++) {
+      const x = prova(); x.a.rngs = { uppvaxt: i * 7919 }; x.b.rngs = { uppvaxt: i * 104729 };
+      x.svalt(x.a); x.svalt(x.b);
+      if (![x.a, x.b].some(p => p.upp?.some(u => u.k === 'svalt'))) { glomda++; if (x.r.op === op1) narmareGlomda++; }
+    }
+    // hela byn är med om en hård vinter, som när motgången börjar (motgang.ts); och om något som inte är en motgång
+    const vinter = prova(), teknik = prova(), relBarn = () => vinter.s.rels[SIM.relKey(vinter.a.id, barn0.id)]?.minns?.delat ?? 0;
+    SIM.allaBarn(vinter.s, 'hardVinter'); SIM.allaBarn(teknik.s, 'uppfinning', 'lärde sig fläta korgar');
+    const opV = vinter.r.op; vinter.svalt(vinter.a); vinter.svalt(vinter.b);
+    return [
+      [`två som svalt samma vinter står varandra närmare än samma två när bara den ena svalt (${op1} mot ${ensam.r.op})`, op1 > ensam.r.op && ensam.r.op === 0],
+      [`samma svält räknas en gång per par, också när de svälter flera gånger under den (${op2}, ${n2} gång)`, op2 === op1 && n2 === 1],
+      [`en ny svält senare räknas först när båda svälter (${op3a}), och då en gång till (${op3})`, op3a === op1 && op3 > op1 && ihop.r.minns?.delat === 2],
+      [`två som svalt med ${SIM.UPPV.bandDygn + 1} år emellan har inte gått igenom det ihop (${isar.r.op})`, isar.r.op === 0],
+      [`de kommer närmare också när svälten inte fastnade hos någon av dem (${narmareGlomda} av ${glomda} par; i den första byn minns ${minne} av 2 den)`, glomda > 0 && narmareGlomda === glomda],
+      [`en hård vinter binder hälften så mycket som svälten (${opV} mot ${op1}), och den som är för liten för att minnas den binds inte`, opV * 2 === op1 && relBarn() === 0],
+      [`något som inte är en motgång binder ingen (${teknik.r.op})`, teknik.r.op === 0],
+      [`relationens text säger vad de gått igenom: "${/De har gått[^.]*\./.exec(vinter.text())?.[0] ?? ''}", och inget för de andra`, vinter.text().includes('De har gått igenom en hård vinter och en svält ihop.') && !ensam.text().includes('gått igenom')],
+    ];
+  },
+};
+
 SCENARIER.liv = {
   lang: true,
   text: 'Födsel och åldrande: ett par får ett barn med rätt mor och far, barnets far är den hon blev gravid med, en mor som dör i barnsäng gör inget mer, och styrkan växer upp i åren och avtar på äldre dagar (att trängsel leder till flytt prövas i utflyttning)',
