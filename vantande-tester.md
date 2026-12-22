@@ -31,34 +31,20 @@
 
 ## Före v548 (system 16.1 och 16.3): röda scenarier
 
-Granskaren har gått igenom 16.3 och fynden är rättade. Ett 60-tal scenarier var röda, de flesta sedan fas 16 och några redan vid v547. Över 40 är rättade nu, ett per commit. v548 publiceras inte förrän de här är gröna och kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` gått igenom på den senaste committen. Därefter körs `npm run hus` för 16.3.9, 16.3.16 och 16.3.25. 16.3.10 och 16.3.26 väntar på att 16.3.9 är grön.
-
-Körda lokalt på 2be0bd2e (koll) och rättade efter det. Allt som inte väntar på Björn är grönt, utom det under Väntar på annat.
+v548 publiceras inte förrän alla scenarier är gröna och testrundan (scenarierna, likheten, facit med typkontrollen och undantagen, hus, radmatt och varldgranska) gått igenom på den senaste committen. Den här omgången körs i molnet, delad på flera chattar. Alla frågekort v548a–v548y är besvarade.
 
 Kvar röda, och varför:
-- **Väntar på Björns svar (frågekorten v548k–v548y på sidan Frågor och val):**
-  - fiskespjut, redskap, sjo, fiskbyte och abborre (v548k): samlandet ger alltid mer mat i timmen än fisket.
-  - stenfot (v548l): timmer blir alltid billigast per år.
-  - nattsomn (v548m): den som är utvilad när mörkret kommer lägger sig aldrig.
-  - barnnatt (v548o): tre byten på en natt i 3–5 av 40 körningar.
-  - overtal och hjalpavstand (v548p): få strider, precis vid gränserna.
-  - hovarde (v548q): skäran görs fort men står på plats 14.
-  - aterbygge (v548r): ett hus byggs ut just när byn väcks.
-  - blaster (v548s): en liten by som delar allt gräver ingen malm.
-  - troutifran (v548t): testbyn dör ut.
-  - stenring (v548u): två stenar över när ringen läggs.
-  - rovarflyr (v548v): gänget räknas som hot igen när en björn anfaller det.
-  - radmat (v548w): testbyn plundras ner till tre.
-  - hararna (v548x): på kartor i scenariernas och spelets storlek når alla kartor taket åtta grupper.
-  - anfallet (v548y): gänget rör sig i 22 av 79 prov; striden är längre i den nya testbyn.
-- Körda: `npm run likhet` (4 av 4 byar exakt lika i 30 dygn), radregler och radhandel (inga fel; raden ligger långt från facit i folk, mat och rikedom, vilket hör till fasens Balans) och `npm run hus` (två textvakter rättade i 971ddb17).
-- Kvar att köra: `npm run varldgranska`, radmatt och fas 15:s resescenarier. Kedjan med koll körs när frågekorten är besvarade, på MacBooken: i molnet (fyra kärnor) blev `npm run koll` inte klart på två timmar på 8a2ba454 (16.3.119). Stegen 16.3.100–119 är byggda sedan den senaste kedjan; 16.3.105, 110 och 118 väntar på frågekorten sp8–sp10.
-- **Väntar på annat:**
-  - hogruta: högbilderna ritas om i bildstilen.
-  - tidsord: facit sparas om när allt är grönt.
-- **Kvar från 16.1:**
-  - Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
-  - Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
+- nattsomn och dromtecken: de vuxna sover för lite. Svaret på v548m (att vara vaken tröttar) byggs i steg 16.1.140.
+- fiskespjut, fiskbyte, sjo och abborre: svaret på v548k byggs i steg 16.3.403.
+- barnnatt, stenring, aterbygge och troutifran: scenarierna skrivs om efter svaren i steg 16.3.406.
+- tekniktimmar: steg 16.3.190.
+- hogruta: byggstenen (18 × 14 punkter) och kalken (14 × 22) är större än rutan också en och en. De ritas om i bildstilen, och Björn säger ja eller nej (steg 16.1.167).
+- tidsord: den gamla texten står i den sparade testbyn, och facit sparas om när allt annat är grönt.
+- overraskning, sparning och kloka körs om på den rättade koden.
+
+Kvar från 16.1:
+- Skylten vid lagret (16.1.170, f16_lagerskylt) publiceras med bildstilen.
+- Skärmbilder med `npm run utseende` för 16.1.103, 105–107, 116, 117, 136, 144, 145, 146 och 148.
 
 ## Steg 16.3.72 Värdet i .thoughts behåller sin bredd (bara gränssnittet)
 
