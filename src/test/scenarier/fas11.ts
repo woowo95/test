@@ -4821,8 +4821,8 @@ SCENARIER.karavanattack = {
       const h = s.handlare!; h.fas = 'handlar'; h.gar = s.now + 20 * SIM.HOUR; h.affar = undefined; h.ko = [];
       const P = SIM.gastAv(s, h.id)!, filt = SIM.handlarPlats(s, h, s.now); P.x = filt.x; P.y = filt.y;
       for (const p of SIM.living(s)) { if (p.gast) continue; Object.assign(p, SIM.freeNear(s, filt.x + 40, filt.y + 40)); p.task = { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 20 * SIM.HOUR, carry: 0 }; }
-      // det dyraste per vikt finns bara i handlarens last
-      const k = SIM.SAK_LIST.filter(q => !SIM.SAKER[q]!.redskap && !SIM.SAKER[q]!.klad && !SIM.SAKER[q]!.levande && SIM.grundvarde(q) > 0).sort((a, b) => SIM.grundvarde(b) / Math.max(0.1, SIM.viktOf(b)) - SIM.grundvarde(a) / Math.max(0.1, SIM.viktOf(a)))[0];
+      // det dyraste per vikt finns bara i handlarens last, av det byn vill ha mer av: det som är över förrådets tak bärs inte in (steg 15.1.45)
+      const k = SIM.SAK_LIST.filter(q => !SIM.overTaket(s, q) && !SIM.SAKER[q]!.redskap && !SIM.SAKER[q]!.klad && !SIM.SAKER[q]!.levande && SIM.grundvarde(q) > 0).sort((a, b) => SIM.grundvarde(b) / Math.max(0.1, SIM.viktOf(b)) - SIM.grundvarde(a) / Math.max(0.1, SIM.viktOf(a)))[0];
       SIM.setAmount(s, k, 0); h.varor.push({ k, n: 6 });
       return { s, h, P, k, djur0: JSON.stringify((s.tamdjur ?? []).map(d => d.id)) };
     };
@@ -4899,10 +4899,14 @@ SCENARIER.fangar = {
     // gängets skäl ger den)
     const a = SIM.createState(6, START), [p0, p1] = SIM.living(a).filter(q => SIM.ageOf(q, a.now) >= SIM.ALDER.vuxen) as [SIM.Person, SIM.Person];
     const arena = (avsikt: SIM.Avsikt, svag: 0 | 1) => {
-      const k = [SIM.personKampe(a, p0, 1, 0, 3, 4), { ...SIM.personKampe(a, p1, 2, 1, 5, 4), avsikt: 'skada' as const }];
-      const st0 = SIM.nyStrid({ avsikt, w: 10, h: 8, kampar: k }, 7); st0.kampar[svag].modNu = 0.001; // den svaga har inget mod kvar
-      const st = SIM.stridTillSlut(st0);
-      return st.kampar[svag].lage;
+      // två jämnstarka: den tydligt svagare drar sig undan före första slaget i stället för att slåss (steg 16.3.184, scenariot hot)
+      const st = { styrka: 10, uthallighet: 10, mod: 10, smidighet: 10, skicklighet: 10 };
+      const k = [{ ...SIM.personKampe(a, p0, 1, 0, 3, 4), st }, { ...SIM.personKampe(a, p1, 2, 1, 5, 4), st, avsikt: 'skada' as const }];
+      const st0 = SIM.nyStrid({ avsikt, w: 10, h: 8, kampar: k }, 7);
+      while (!st0.slut && !st0.logg.some(r => r.h === 'traff' || r.h === 'miss')) SIM.stridSteg(st0); // striden har börjat
+      st0.kampar[svag].modNu = 0.001; // och sedan tar modet slut för den svaga
+      SIM.stridTillSlut(st0);
+      return st0.kampar[svag].lage;
     };
     const rovGer = arena('kuva', 1), byFly = arena('kuva', 0), skadaFly = arena('skada', 1);
     // byn med ett fängelse och seden Förlikning, och en rövare som anfaller

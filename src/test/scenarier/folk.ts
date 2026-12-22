@@ -3049,23 +3049,25 @@ SCENARIER.anfallet = {
   text: 'Hela anfallet från testknappen till slutet (steg 10.2.31): gänget syns komma, rör sig och pratar på rastplatsen, någon ser dem och varnar, försvararna gör sig redo och möter dem, striden eller plundringen syns, och gänget går hem eller dör',
   kor: () => {
     const s = rovarBy(2);
-    // två rövare: byn har fyra vuxna utan vapen, och mot fyra rövare (stridsvärde runt 9 var mot byns 2–6) är gänget en övermakt och byn gömmer sig (steg B.32)
+    for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= SIM.ALDER.vuxen) SIM.addTool(s, 'flintspjut', p); // byn har vapen: obeväpnade väger sig svagare än gänget och gömmer sig, och här prövas försvaret
+    // två rövare: byn har fyra vuxna, och mot fyra rövare (stridsvärde runt 9 var mot byns 2–6) är gänget en övermakt och byn gömmer sig (steg B.32)
     const ok = SIM.skickaRovare(s, 2).ok, f = s.rovare!;
     const st = (k: string) => (s.stat?.[k] as number | undefined) ?? 0, fore = { ...s.stat };
     const ny = (k: string) => st(k) - ((fore[k] as number | undefined) ?? 0);
-    let rorde = 0, redo = 0, prov = 0;
+    let rorde = 0, gick = 0, redo = 0, prov = 0;
     let forra = SIM.rovarna(s, f).map(r => ({ x: r.x!, y: r.y! }));
     for (let i = 0; i < 3600 && s.rovare === f; i++) {
       step(s, SIM.nastaSteg(s));
       if (i % 15 === 0) {
         const nu = SIM.rovarna(s, f).map(r => ({ x: r.x!, y: r.y! }));
-        prov++; if (nu.some((p, j) => forra[j] && Math.hypot(p.x - forra[j].x, p.y - forra[j].y) > 0.5)) rorde++;
+        prov++; const star = f.gor === 'vantar'; if (!star) gick++; // rörelsen mäts när gänget går, inte på rastplatsen (v548y)
+        if (!star && nu.some((p, j) => forra[j] && Math.hypot(p.x - forra[j].x, p.y - forra[j].y) > 0.5)) rorde++;
         forra = nu;
         if (living(s).some(p => p.task?.act === 'forsvar' || p.task?.act === 'strid')) redo++;
       }
     }
     return [
-      [`gänget kom (${ok}) och syntes röra sig (${rorde} av ${prov} prov)`, ok && rorde > prov * 0.3],
+      [`gänget kom (${ok}) och syntes röra sig när det gick (${rorde} av ${gick} prov)`, ok && gick > 0 && rorde > gick * 0.3],
       [`de pratade på rastplatsen (${ny('rovarPrat')} samtal)`, ny('rovarPrat') > 0],
       [`någon såg dem och varnade (${ny('rovarVarnar')} varningar)`, ny('rovarVarnar') > 0],
       [`försvararna gjorde sig redo och mötte dem (${redo} prov)`, redo > 0],
