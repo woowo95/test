@@ -28,7 +28,8 @@ import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { person as personFlik } from '../../ui/flikar/person';
 import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
-import { tamMattnadRad } from '../../ui/djurskala';
+import { VILDBILD, tamMattnadRad, vildPortratt } from '../../ui/djurskala';
+import { DJUR_HALL, hasIcon, iconCanvas } from '../../ikoner';
 import { setByn, ui } from '../../ui/lage';
 import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
 import { tipHtml } from '../../ui/portrattip';
@@ -6821,5 +6822,54 @@ SCENARIER.hagmattnad = {
         ['ordet hunger finns inte i hagens ruta', ruta.includes('phead') && !/hunger/i.test(ruta)],
       ];
     } finally { ui.sak = fore; }
+  },
+};
+
+SCENARIER.levandekort = {
+  text: 'Steg 16.3.337: kortet för varje vild art i spelet visar det levande djuret, samma bild som kartan från sidan, och aldrig bilden av den fällda. Fågeln har platsens utseende (orre, ripa eller skogsduva), och haren är vit i istiden',
+  kor: () => {
+    utanWebblasare();
+    const nuFore = ui.nu;
+    // de vilda djuren som simuleringen själv har på kartan, år efter år i några byar, tills varje art och utseende har setts
+    const sedda = new Map<string, { s: SIM.State; t: number; d: SIM.Djur }>(), slag = (s: SIM.State, t: number, d: SIM.Djur) => d.art === 'fagel' ? `fagel ${d.u}` : d.art === 'kanin' && SIM.iIstiden(SIM.ageIndex(s, t)) ? 'kanin vit' : d.art;
+    const alla = [...Object.keys(VILDBILD).filter(a => a !== 'fagel'), 'fagel 0', 'fagel 1', 'fagel 2', 'kanin vit'];
+    for (let fro = 1; fro <= 8 && alla.some(k => !sedda.has(k)); fro++) {
+      const s = SIM.createState(fro, START), b = vuxna(s)[0]!;
+      s.vargar = [{ id: 1, vargar: [7001], x: b.x, y: b.y, mx: b.x, my: b.y, gar: 0, hunger: 0, gor: 'stryker' } as SIM.Vargflock];
+      for (let n = 0; n < 30 && alla.some(k => !sedda.has(k)); n++) {
+        const t = START + n * 24 * HOUR;
+        for (const d of [...SIM.djurOf(s, t), ...SIM.flockdjurOf(s, t), ...SIM.faglarOf(s, t), ...SIM.bjornarOf(s, t), ...SIM.vargarOf(s)]) if (!sedda.has(slag(s, t, d))) sedda.set(slag(s, t, d), { s, t, d });
+      }
+    }
+    // utan webbläsare har canvasen inga punkter: varje bild svarar i stället med sitt namn, så att porträttet säger vilken det visar
+    const FALLDA = ['kanin', 'kanin_dod', 'varg', 'radjur', 'vildsvin', 'fagel', 'bjorn', 'bjornunge', 'kb_radjur', 'kb_fagel', 'kb_fagel_orre', 'kb_fagel_duva'].filter(hasIcon);
+    const markta: [HTMLCanvasElement, HTMLCanvasElement['toDataURL']][] = [];
+    const mark = (k: string) => { const c = iconCanvas(k); markta.push([c, c.toDataURL]); c.toDataURL = () => `data:${k}`; };
+    const kort = new Map<string, string>(), karta = new Map<string, string>(), saknas: string[] = [];
+    try {
+      for (const k of FALLDA) mark(k);
+      for (const [namn, { s, t, d }] of sedda) {
+        setByn(s); ui.nu = t;
+        const istid = SIM.iIstiden(SIM.ageIndex(s, t));
+        for (const h of DJUR_HALL) if (!hasIcon(VILDBILD[d.art](d, h, istid))) saknas.push(`${namn} ${h}`);
+        const k = VILDBILD[d.art](d, 'sida', istid);
+        mark(k); karta.set(namn, k);
+        kort.set(namn, vildPortratt(d).match(/src="data:([^"]*)"/)?.[1] ?? '');
+      }
+    } finally { ui.nu = nuFore; for (const [c, f] of markta.reverse()) c.toDataURL = f; }
+    const fel = (l: string[]) => l.length ? ` (fel: ${l.join(', ')})` : '', namnen = [...sedda.keys()];
+    const olika = namnen.filter(k => !kort.get(k) || kort.get(k) !== karta.get(k)), fallda = namnen.filter(k => FALLDA.includes(kort.get(k)!)), ej = alla.filter(k => !sedda.has(k));
+    // kartan och kortets ruta ritas med PixiJS och går inte att köra här: källan visar att båda frågar samma funktion
+    const kalla = (f: string) => readFileSync(new URL(`../../ui/${f}`, import.meta.url), 'utf8'), vaxter = kalla('vaxter.ts'), rita = vaxter.slice(vaxter.indexOf('function ritaDjur'), vaxter.indexOf('const lador')), flik = kalla('flikar/djur.ts'), vild = flik.slice(flik.indexOf('function djurHtml'));
+    return [
+      [`varje vild art har setts på kartan, fågeln i alla tre utseendena och haren i vinterpäls: ${namnen.join(', ')}${fel(ej)}`, !ej.length && namnen.every(k => alla.includes(k))],
+      [`varje art har en bild från alla fyra hållen${fel(saknas)}`, !saknas.length],
+      [`kortet visar samma bild som kartan från sidan${fel(olika)}`, !olika.length],
+      [`kortet visar aldrig den fällda${fel(fallda)}`, !fallda.length],
+      [`orren, ripan och skogsduvan har var sin bild: ${[0, 1, 2].map(u => kort.get(`fagel ${u}`)).join(', ')}`, [0, 1, 2].every(u => kort.get(`fagel ${u}`) === `djur_fagel_${u}_${u}_sida`)],
+      [`haren är vit på kortet i istiden: ${kort.get('kanin vit')}`, /_vit_sida$/.test(kort.get('kanin vit') ?? '')],
+      ['kartan ritar djuren med vildBild och väljer ingen egen bild per art', rita.includes('vildBild({ art, id, u }, h)') && !/djurBild|fagelBild/.test(vaxter)],
+      ['djurets kort visar det porträttet och har ingen egen lista över arter', vild.includes('${vildPortratt(d)}') && !/iconImg\(d\.art|djurBild/.test(vild)],
+    ];
   },
 };

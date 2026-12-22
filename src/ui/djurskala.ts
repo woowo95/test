@@ -1,8 +1,27 @@
-// raderna med staplar i djurens rutor: andelen av artens bästa för ett tamdjurs egenskaper (steg 16.1.27) och tamdjurets mättnad
-// (steg 16.3.336), utan DOM så att scenarierna kan läsa dem.
-import { INDIVID, TamArtId, tamArt } from '../sim';
-import { hasIcon, iconImg } from '../ikoner';
+// det gemensamma för djurens rutor och kartan: det vilda djurets bild och porträttet (steg 16.3.337), andelen av artens bästa för ett
+// tamdjurs egenskaper (steg 16.1.27) och tamdjurets mättnad (steg 16.3.336), utan PixiJS så att scenarierna kan läsa dem.
+import { type Djur, INDIVID, TamArtId, ageIndex, iIstiden, tamArt } from '../sim';
+import { type DjurHall, djurBild, fagelBild, hasIcon, iconCanvas, iconImg } from '../ikoner';
 import { bar, condBar, esc } from './hjalp';
+import { s, ui } from './lage';
+
+// det levande vilda djurets bild från ett håll, på ett ställe för kartan (ritaDjur i vaxter.ts) och kortet (flikar/djur.ts): en rad
+// per art, så att en ny art inte kan sakna bild. De flesta får ritning och päls ur sitt id (djurBild), fågeln platsens utseende
+// (u, steg 6.6.3): orre, ripa eller skogsduva
+type VildtDjur = Pick<Djur, 'art' | 'id' | 'u'>;
+const urId = (art: Parameters<typeof djurBild>[0]) => (d: VildtDjur, hall: DjurHall, istid: boolean) => djurBild(art, d.id, hall, istid);
+export const VILDBILD: Record<Djur['art'], (d: VildtDjur, hall: DjurHall, istid: boolean) => string> = {
+  kanin: urId('kanin'), varg: urId('varg'), radjur: urId('radjur'), vildsvin: urId('vildsvin'), bjorn: urId('bjorn'), bjornunge: urId('bjornunge'),
+  fagel: (d, hall) => fagelBild(d.u ?? 1, hall),
+};
+export const vildBild = (d: VildtDjur, hall: DjurHall) => VILDBILD[d.art](d, hall, iIstiden(ageIndex(s, ui.nu)));
+// porträttet på kortet (steg 9.2.51): bilden på kartan, helt och i sina egna proportioner, i hela gånger och högst 64 punkter
+export function portrattAv(k: string) {
+  const c = iconCanvas(k), sk = Math.max(1, Math.min(4, Math.floor(64 / Math.max(c.width, c.height))));
+  return `<img class="ikon" src="${c.toDataURL()}" width="${c.width * sk}" height="${c.height * sk}" alt="" style="image-rendering: pixelated">`;
+}
+// det vilda djurets porträtt: det levande djuret från sidan, aldrig den fällda bilden, som bara är kadavret på kartan
+export const vildPortratt = (d: VildtDjur) => portrattAv(vildBild(d, 'sida'));
 
 // djurets egenskaper mot artens bästa (steg 16.1.27): min(1, värdet / artens bästa), där artens bästa mod är högst 1 (tamEg
 // begränsar modet till 1). Utan DOM här, så att scenariot kan pröva skalan

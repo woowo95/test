@@ -1,6 +1,6 @@
-import { egAndel, pr, rad, tamMattnadRad } from '../djurskala';
+import { egAndel, portrattAv, pr, rad, tamMattnadRad, vildPortratt } from '../djurskala';
 import { DAY, HONS, HOUR, INDIVID, byId, tamArt, fahusOf, hageById, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
-import { djurBild, hasIcon, iconCanvas, iconImg } from '../../ikoner';
+import { iconImg } from '../../ikoner';
 import { esc, pLink } from '../hjalp';
 import { arTamt, djurSynliga, tamBild } from '../vaxter';
 import { s, ui } from '../lage';
@@ -9,20 +9,10 @@ import type { Flik } from '../panel';
 // ett djur (steg 3.7.13): öppnas genom att trycka på det på kartan. Egenskaperna som staplar, som människornas (Björn efter
 // v159): namnet, stapeln och talet, och texten syns när man håller musen över raden. Stapeln för styrka och snabbhet är full
 // för den starkaste och snabbaste av arten (artens värde plus spannet mellan individerna, INDIVID.spann)
-// porträttet på kortet (steg 9.2.51): det levande djuret från sidan, helt och i sina egna proportioner (bilden på kartan), aldrig
-// den döda bilden, som bara är kadavret på kartan. Gånger två, högst 64 punkter brett
-function levande(d: { art: string; id: number }) {
-  const art = d.art as 'varg' | 'kanin' | 'radjur' | 'vildsvin' | 'bjorn' | 'bjornunge', k = ['varg', 'kanin', 'radjur', 'vildsvin', 'bjorn', 'bjornunge'].includes(art) ? djurBild(art, d.id, 'sida', iIstiden(kalender(s, ui.nu).ai)) : undefined;
-  if (!k || !hasIcon(k)) return iconImg(d.art, 32);
-  const c = iconCanvas(k), sk = Math.max(1, Math.min(4, Math.floor(64 / Math.max(c.width, c.height))));
-  return `<img class="ikon" src="${c.toDataURL()}" width="${c.width * sk}" height="${c.height * sk}" alt="" style="image-rendering: pixelated">`;
-}
 // det tama djurets porträtt (steg 15.1.150): artens egen bild från sidan (tamBild, samma som på kartan), annars dess symbol
 function tamPortratt(d: { id: number; art: string; born: number }) {
   const k = tamBild(d)('sida');
-  if (!k) return iconImg(d.art, 32);
-  const c = iconCanvas(k), sk = Math.max(1, Math.min(4, Math.floor(64 / Math.max(c.width, c.height))));
-  return `<img class="ikon" src="${c.toDataURL()}" width="${c.width * sk}" height="${c.height * sk}" alt="" style="image-rendering: pixelated">`;
+  return k ? portrattAv(k) : iconImg(d.art, 32);
 }
 // rutornas rader: symbolen och värdet med texten när musen är över, jämförelsen med de flesta av arten och procenten
 const rd = (sym: string, text: string, inre: string) => `<dt title="${esc(text)}">${sym}</dt><dd title="${esc(text)}">${inre}</dd>`;
@@ -67,7 +57,7 @@ function djurHtml() {
   const art = stridOf(d.art), drag = dragOf(d.art, d.id), h = halsaOf(s, d.id), g = d.art === 'kanin' ? grupperOf(s, ui.nu).find(x => x.id === d.grupp) : FLOCKARTER[d.art] ? flockGrupper(s, FLOCKARTER[d.art], ui.nu).find(x => x.id === d.grupp) : d.art === 'fagel' ? fagelFlockar(s, ui.nu).find(x => x.id === d.grupp) : undefined;
   const f = d.art === 'varg' ? s.vargar?.find(x => x.id === d.grupp) : undefined, topp = 1 + INDIVID.spann;
   return `
-    <div class="phead">${levande(d)}<div><h2 class="rutrub" data-passa="12">${esc(art.art)}</h2></div></div>
+    <div class="phead">${vildPortratt(d)}<div><h2 class="rutrub" data-passa="12">${esc(art.art)}</h2></div></div>
     <dl class="kv">
       ${rad('Ålder', drag.alder / art.alder, `${drag.alder} år`, `${drag.alder} år gammal. Arten blir högst ${art.alder} år.`)}
       ${rad('Styrka', Math.min(1, drag.styrka / (art.styrka * topp)), pr(Math.min(1, drag.styrka / (art.styrka * topp))), `Styrka ${kortTal(drag.styrka)}, ${jfr(drag.styrka, art.styrka)}. ${pr(Math.min(1, drag.styrka / (art.styrka * topp)))} av artens bästa`)}
