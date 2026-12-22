@@ -6997,6 +6997,7 @@ SCENARIER.bjornlarm = {
     stall(s, langt);
     for (const p of living(s)) { p.x = langt.x + 5; p.y = langt.y; p.task = undefined; p.larm = undefined; }
     modig.x = langt.x + 1; modig.y = langt.y;
+    for (let i = 0; i < 60; i++) { const k = SIM.cloneState(s); SIM.bjornSteg(k); if (!k.kartStrider?.length) break; SIM.rnd(s, 'bjorn'); } // ett möte där björnen inte anfaller
     SIM.bjornSteg(s);
     const horde = living(s).filter(p => p.larm?.bjorn).length, n = living(s).length, slass = !!s.kartStrider?.length;
     for (const h of hemma) { h.p.x = h.x; h.p.y = h.y; h.p.task = undefined; }
@@ -7032,6 +7033,7 @@ SCENARIER.bjornlarm = {
     const vidDjuret = { x: bete.x + 3, y: bete.y }, utan = SIM.cloneState(s);
     const djurNara = prov(djur, vidDjuret, 2, star), djurBort = prov(djur, langt, 10, star), utanDjur = prov(utan, vidDjuret, 5);
     // jakten: ropet räcker
+    for (const p of folk) { const q = id(jakten, p); q.pot.mod = 18; } // en by som vågar jaga (som i scenariot bjornjakt)
     let forsok = 0; for (; forsok < 40 && !jakten.bjornJakt?.jagare; forsok++) { jakten.bjornJakt!.timme = undefined; SIM.bjornSteg(jakten); }
     const jagare = jakten.bjornJakt?.jagare ?? [];
     // de som kallats till jakten går till björnen också när den är nära, i stället för att vänta på den vid elden
