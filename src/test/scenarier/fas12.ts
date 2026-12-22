@@ -1109,7 +1109,7 @@ SCENARIER.sjukvila = {
     SIM.insjukna(s, sjuk, 'magsjuka'); sjuk.sjuk!.tecken = s.now; sjuk.sjuk!.st = 0; sjuk.sjuk!.grad = SIM.SJUK.vilaFran + 0.05;
     Object.assign(sjuk, { hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, task: undefined });
     SIM.chooseTask(s, sjuk);
-    const varfor = sjuk.task?.why ?? '';
+    const varfor = sjuk.task?.why ?? '', valde = sjuk.task?.act; // valet nu: de sårade nedan ropar på hjälp, och då kan också den sjuke resa sig
     // såren efter den sjukes val, så att ingen vård går före vilan
     SIM.skada(s, latt, 'armV', 'skarsar', 0.15, 'olycka', 'i skogen');
     SIM.skada(s, svar, 'bal', 'skarsar', 0.9, 'olycka', 'i skogen'); SIM.skada(s, svar, 'benV', 'skarsar', 0.9, 'olycka', 'i skogen');
@@ -1146,7 +1146,7 @@ SCENARIER.sjukvila = {
       [`den friska vill fullt ut (${kl(frisk).toFixed(2)})`, kl(frisk) === 1],
       [`den lätt skadade vill mindre (${kl(latt).toFixed(2)}), och sporten lockar mindre (${sv(latt).toFixed(3)} mot ${sv(frisk).toFixed(3)})`, kl(latt) > 0 && kl(latt) < 1 && sv(latt) <= sv(frisk)],
       [`den svårt skadade vill inte alls (${kl(svar).toFixed(2)}) och spelar inte (${sv(svar)})`, kl(svar) === 0 && sv(svar) === 0],
-      [`den sjuke vilar och står som sjuk: "${varfor}"`, sjuk.task?.act === 'vila' && varfor === 'Är sjuk och vilar'],
+      [`den sjuke vilar och står som sjuk: "${varfor}"`, valde === 'vila' && varfor === 'Är sjuk och vilar'],
       [`"svårt sjuk" först när den sjuke lägger sig (grad ${SIM.SJUK.vilaFran + 0.05}: ${halvt}, grad ${SIM.SJUK.ligga}: ${helt})`, !halvt && helt],
       [`utan feber står det inget om feber (${feberText} av 200, t.ex. ${JSON.stringify(feberUtan)})`, feberText === 0],
     ];
