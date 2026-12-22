@@ -1,6 +1,6 @@
 import { antal, heltOrd, lista, och, sakOrd, stor, tal } from './ord';
 import { arRustning, kladAv, PLAGG } from './klader';
-import { kartaBorta, larOrt, rovareSedda, gastensPlatser } from './ort';
+import { kartaBorta, larOrt, rovareSedda, gastKommer } from './ort';
 import { SKRIFT } from './skriftTal';
 import { runtByn, utanforByn } from './omrade';
 import { balans } from './balans';
@@ -32,7 +32,7 @@ import { grundvarde } from './varde';
 import { gomSig, iHus, kanterna, setRovarVal, vargIStrid, vargStrid } from './varg';
 import { bastaVapen, taVapen } from './vakt';
 import { foddNar, gastNyckel } from './gastliv';
-import { gastAv, gastAvvapna, gastGar, gastTillbaka, gastTingOf, LAGERKROK, gasterNu, nyGast, nyttGastId } from './gast';
+import { gastAv, gastAvvapna, gastGar, gastTingOf, LAGERKROK, gasterNu, nyGast, nyttGastId } from './gast';
 import { brytKlar, fangeTagen, fangeVal, fangelseDorr, fangelseLedigt, satt as sattIFangelset } from './fangelse';
 import { notis } from './notiser';
 import type { TalkEvent } from './samtal';
@@ -202,9 +202,7 @@ export function rovarnaKommer(s: State, tvinga: number, direkt?: boolean, klan?:
     const styrka = mellan(s, ROVARE.styrka), uthallighet = mellan(s, ROVARE.uthallighet), mod = mellan(s, ROVARE.mod), smidighet = mellan(s, ROVARE.smidighet), skick = mellan(s, ROVARE.skicklighet);
     const ov = Math.max(0, (skick - 5) * 2); // skickligheten i striden är 5 + färdigheten / 2, som hos en bybo (personKampe)
     const p = nyGast(s, { id: nyttGastId(s), namn, sex: hem?.sex ?? sex, fodd: foddNar(s.seed, gastNyckel(k?.id, namn), 'rovare', s.now), rad: { sort: 'rovare', klan: k?.id }, x, y, nyckel: gastNyckel(k?.id, namn), pot: { styrka, uthallighet, mod, smidighet }, skill: { narstrid: ov, traff: ov } }); // drar ingen slump
-    gastTillbaka(s, p);
-    gastensPlatser(s, p); // det hens by känner (steg 11.4.11)
-    s.people.push(p);
+    gastKommer(s, p);
     return p.id;
   });
   // lägrets egna vapen och skydd (steg B.70); ett gäng från en by i världen rustas efter hembyn (steg 15.1.153): byn som skickade det,

@@ -1,7 +1,7 @@
 import { gen, goraUtan } from './ord';
 import { foljdKrok } from './foljdkrok';
 import { antal, honom, och, tal, talOrd } from './ord';
-import { gastensPlatser, horOmGast, raknaBynVet } from './ort';
+import { gastKommer, horOmGast, raknaBynVet } from './ort';
 import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
@@ -309,7 +309,7 @@ export function sandebud(s: State, fran: number, ton: import('./byhandling').Bes
   const sex0 = rnd(s, 'klan') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'klan'), sex = vem?.sex ?? sex0, namn = vem?.namn ?? namn0, age = 25 + rnd(s, 'klan') * 20;
   const id = nyttGastId(s), ut = kantMot(s, k.id) ?? kanten(s, W / 2, 0);
   const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
-  s.people.push(p);
+  gastKommer(s, p);
   if (gava) gastBar(s, p, gava); // budets ting i bördan (steg 16.3.243)
   count(s, 'sandebudKommer');
   log(s, `Ett sändebud från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
@@ -350,14 +350,13 @@ export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran
   const age = LIV.nybyggareAlder + rnd(s, 'folk') * LIV.nybyggareAlderSpann, p = newPerson(s, sex, s.now - age * DAY);
   startSkills(s, p, age); startSmak(s, p);
   p.fran = k.id;
-  if (tek) { const lar = (id: string) => { if (knows(p, id)) return; (p.tek ??= {})[id] = 1; for (const x of TEK[id]?.krav ?? []) lar(x); }; lar(tek); }
   // gästen: id som en gäst, och bybons id väntar tills hen får stanna
   const blir = p.id, ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
   p.id = nyttGastId(s); p.x = ut.x; p.y = ut.y;
   p.gast = { sort: 'framling', klan: k.id, hem: k.hem, blir, fas: 'kommer', ...(tek ? { tek } : {}), ...(tvinga?.ja !== undefined ? { ja: tvinga.ja } : {}), ...(egen ? { hemRad: fran } : {}) };
-  gastensPlatser(s, p); // det hens by känner (steg 11.4.11)
+  gastKommer(s, p);
+  if (tek) { const lar = (id: string) => { if (knows(p, id)) return; (p.tek ??= {})[id] = 1; for (const x of TEK[id]?.krav ?? []) lar(x); }; lar(tek); }
   { let i = 0; klanTatKrok.klan(s, p, k.id, () => hash3(s.seed, blir, i++, 0x7a71e5)); } // klanens märken, ur hens egen slump (steg 12.1.165)
-  s.people.push(p);
   count(s, 'framlingKommer');
   log(s, `En främling från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
   return p;

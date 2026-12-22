@@ -1638,7 +1638,7 @@ SCENARIER.radort = {
 };
 
 SCENARIER.gastort = {
-  text: 'Gästernas platser (steg 11.4.11, gastensPlatser i ort.ts): handlare och andra besökare har sin hemby som besökt och känner det deras by känner, så att byn i samtalen hör om platser den inte sett',
+  text: 'Gästernas platser (steg 11.4.11 och 16.3.245, gastKommer i ort.ts): varje gäst från en by i världen (handlaren och följet, främlingen, sändebudet, marknadsgästen, företagets gäst och rövaren) har sin hemby som besökt och känner det hens by känner, också när hen kommer igen, så att byn i samtalen hör om platser den inte sett',
   kor: () => {
     const s = SIM.cloneState(testBy(3, x => !x.handlare)), vl = s.varld!; // ingen handlare är där redan
     SIM.skickaHandlare(s);
@@ -1649,12 +1649,48 @@ SCENARIER.gastort = {
     const b = SIM.living(s).find(q => SIM.ageOf(q, s.now) >= 18)!, ny = ortL.find(l => l.a !== hem?.nr && SIM.kannerOrt(s, b, l.a) === undefined);
     if (ny && h) SIM.berattaOrt(s, h, b, ny, SIM.getRel(s, h, b));
     const f = SIM.framling(s), fOrt = (f?.lardomar ?? []).filter(l => l.k === 'ort');
+    // varje sort i en egen kopia av byn (steg 16.3.245): vad hen känner när hen kommer, och om en bybo får höra om hembyn av hen
+    const bas = testBy(3, x => friskaVuxna(x) && !x.handlare && !x.people.some(p => p.gast && p.died === undefined));
+    const sort = (namn: string, ny: (b: SIM.State, k: SIM.Klan) => SIM.Person | undefined) => {
+      const b = SIM.cloneState(bas), k = SIM.klanerOf(b).find(q => q.rad !== undefined && SIM.byPlats(b.varld!, q.rad))!;
+      const g = ny(b, k), nr = SIM.byPlats(b.varld!, k.rad!)!.nr, rad = SIM.radNr(b.varld!, k.rad)!;
+      const vet = (g?.lardomar ?? []).filter(l => l.k === 'ort'), hemma = !!g && SIM.ortNiva(g, nr) === SIM.O_BESOKT;
+      const ratt = vet.length > 1 && vet.length <= SIM.ORT.max && vet.every(l => SIM.radKanner(b.varld!, rad, l.a) === l.v && l.t === b.now);
+      const q = SIM.living(b).find(x => SIM.ageOf(x, b.now) >= 18);
+      if (q) q.lardomar = q.lardomar?.filter(l => l.k !== 'ort'); // en bybo som inte hört talas om någon by i världen
+      let n = 0;
+      if (g && q) for (; n < 600 && SIM.ortNiva(q, nr) === undefined; n++) SIM.converse(b, g, [q]);
+      const l = q?.lardomar?.find(x => x.k === 'ort' && x.a === nr), hort = !!l && l.src === g?.id && l.v === SIM.O_KANT;
+      return [`${namn}: ${g?.gast?.sort ?? 'kom inte'}, ${vet.length} platser, hembyn ${hemma ? 'besökt' : 'okänd'}, en bybo ${hort ? `hör om hembyn efter ${n} samtal` : 'hör inget om hembyn'}`, hemma && ratt && hort] as [string, boolean];
+    };
+    const marknad = (b: SIM.State) => { const c = SIM.bynsMitt(b); return { x: c.x, y: c.y, t: b.now, slut: b.now + SIM.DAY, lust: {}, byten: 0 }; };
+    const foretag = (b: SIM.State) => ({ id: 1, namn: 'Krogen', ag: SIM.living(b)[0]!.id }) as unknown as SIM.Foretag;
+    const sorter = [
+      sort('sändebudet', (b, k) => SIM.sandebud(b, k.rad!, 'besked')),
+      sort('marknadsgästen', (b, k) => SIM.nyMarknadsgast(b, k, marknad(b))),
+      sort('företagets gäst', (b, k) => SIM.nyForetagsgast(b, foretag(b), k, 'vanlig')),
+      sort('karavanens följe', (b, k) => {
+        handlarenKommer(b, k.rad!, { varor: [], silver: 0, sort: 'vagn', djur: 'oxe', vagnar: 1, folk: 3 });
+        return b.people.find(p => p.gast?.sort === 'folje');
+      }),
+      sort('rövaren', (b, k) => { SIM.rovarnaKommer(b, 1, undefined, k.id); return b.people.find(p => p.gast?.sort === 'rovare'); }),
+      sort('främlingen', (b, k) => SIM.framling(b, undefined, k.rad)),
+      // sändebudet som varit här förut är samma person, och byn hemma har hunnit besöka en plats till sedan dess
+      sort('sändebudet som kommer igen', (b, k) => {
+        const vem = { namn: 'Ragnvald', sex: 'm' as const }, g = SIM.sandebud(b, k.rad!, 'besked', undefined, vem)!;
+        const rad = SIM.radNr(b.varld!, k.rad)!, nytt = b.varld!.platser!.find(q => SIM.radKanner(b.varld!, rad, q.nr) === undefined)!.nr;
+        SIM.gastGar(b, g.id, true); SIM.radBesoker(b.varld!, k.rad, nytt);
+        const igen = SIM.sandebud(b, k.rad!, 'besked', undefined, vem)!;
+        return SIM.gastIgen(igen) && SIM.ortNiva(igen, nytt) === SIM.O_BESOKT ? igen : undefined;
+      }),
+    ];
     return [
       [`handlaren har sin hemby som besökt (${r?.namn})`, !!hem && SIM.ortNiva(h!, hem.nr) === SIM.O_BESOKT],
       [`och känner det hens by känner (${ortL.length} platser, högst ${SIM.ORT.max})`, ortL.length > 1 && ortL.length <= SIM.ORT.max && somByn],
       ['uppgifterna är från i dag', ortL.every(l => l.t === s.now)],
       [`en bybo hör om en plats hen inte sett (${ny ? SIM.ortNiva(b, ny.a) : 'ingen'})`, !!ny && SIM.ortNiva(b, ny.a) !== undefined],
       [`en främling känner också sin bys platser (${fOrt.length})`, !!f && fOrt.length > 0],
+      ...sorter,
     ];
   },
 };

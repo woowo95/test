@@ -21,7 +21,7 @@
 // (`twineRope` med `vill`) eller göra ett redskap av slaget (`handelTask` i redskap.ts; `Task.handel`, så att
 // `borjaTool` gör just det slaget). Scenariot `handelsvaror`
 import { bestamd, han, heltOrd, honom, stor, tal } from './ord';
-import { gastensPlatser, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
+import { gastKommer, horOmGast, kannerOrt, kartaBorta, O_KANT, ORT, radBesoker, radHor } from './ort';
 import { SKRIFT } from './skriftTal';
 import { NORMAL } from './kvalitet';
 import { byPlats } from './landmarken';
@@ -69,7 +69,7 @@ import { affarMed, gastRel, gillar, glomIrritation, kravMax, kravRel, luradMed, 
 import { handelsArg } from './handelsber';
 import { notis } from './notiser';
 import { barSmitta } from './sjukdom';
-import { gastAv, gastGar, gastTillbaka, hp, nyGast, nyttGastId } from './gast';
+import { gastAv, gastGar, hp, nyGast, nyttGastId } from './gast';
 import { valkomnaHandlare, valkomnas } from './kyrka';
 import { FORDON, lassAv } from './fordon';
 import { tamArt, type TamArtId } from './tamdjur';
@@ -400,11 +400,9 @@ function kommer(s: State, tvinga?: boolean, rad?: number) {
   const nyckel = gastNyckel(kh.klan.id, kh.person.namn), fodd = kh.person.fodd ??= foddNar(s.seed, nyckel, 'handlare', s.now); // samma person varje gång, drar ingen slump
   // handlaren är en person bland folket (steg 9.2.111, gast.ts), med samma id som i bytena
   const hpers = nyGast(s, { id: h.id, namn: kh.person.namn, sex, fodd, rad: { sort: 'handlare', klan: kh.klan.id, hem: kh.klan.hem }, x: ut.x, y: ut.y, nyckel, skill: { handel: heltMellan(s, HANDEL.handel) } });
-  s.people.push(hpers);
-  gastTillbaka(s, hpers); // samma person som förra gången, om hen varit här (steg 9.2.114)
-  if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   if (s.varld?.huvud !== undefined) { const hb = byPlats(s.varld, s.varld.huvud); if (hb) radBesoker(s.varld, kh.klan.rad, hb.nr); { const hr = radNr(s.varld, kh.klan.rad), hv = radNr(s.varld, s.varld.huvud); if (hr && hv) radHor(s.varld, hr, hv); } trampaFard(s, kh.klan.rad, s.varld.huvud, sallskapTyngd(last?.folk ?? 1)); } // handlarens by har besökt huvudbyn (steg 11.4.10), och hen trampade vägen (steg 11.5.1)
-  gastensPlatser(s, hpers); // det hens by känner (steg 11.4.11); handlaren själv, inte den sista i följet (steg 12.1.64)
+  gastKommer(s, hpers); // samma person som förra gången, om hen varit här (steg 9.2.114), med det hens by känner, också från färden hit
+  if (h.vagnar) karavanFolje(s, h, kh.klan.id, kh.klan.hem, (last?.folk ?? 1) - 1, mal, ut, i => fard && handlarKrok.person(s, fard, i + 1)); // följet och lägret (steg 11.11.6)
   sattAntal(h.varor, 'silver', last ? last.silver : heltMellan(s, HANDLARSORTER[sort].silver)); // silvret ligger bland varorna i packningen (steg 16.3.121)
   h.varor.push(...last ? last.varor : packa(s, ledigt(h)));
   handlarKarta(s, h); // ibland en karta över det hens by känner (steg 11.7.5)
@@ -424,7 +422,7 @@ export function turnePrat(s: State, rad: number | undefined, h: Person) {
   handelse(s, p, 'turne', undefined, r.namn, h);
 }
 // handlarens karta (steg 11.7.5): med chansen HANDEL.karta per besök bär hen en karta, ritad i hens by, över platserna hen känner
-// (gastensPlatser), högst SKRIFT.kartMax, de säkraste först, i vanlig kvalitet
+// (gastKommer), högst SKRIFT.kartMax, de säkraste först, i vanlig kvalitet
 function handlarKarta(s: State, h: Handlare) {
   if (!s.varld || rnd(s, 'handel') >= HANDEL.karta) return;
   const p = hp(s, h), egen = s.varld.huvud !== undefined ? byPlats(s.varld, s.varld.huvud)?.nr : undefined;
@@ -559,7 +557,7 @@ function karavanFolje(s: State, h: Handlare, klan: number, hem: string, n: numbe
   for (let i = 0; i < n; i++) {
     const v = vem(i), sex0 = rnd(s, 'handel') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'handel'), sex = v?.sex ?? sex0, namn = v?.namn ?? namn0, age = 18 + rnd(s, 'handel') * 30;
     const id = nyttGastId(s), p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'folje', klan, hem }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + i });
-    s.people.push(p); h.folj.push(id);
+    gastKommer(s, p); h.folj.push(id);
   }
   count(s, 'karavan_kom'); count(s, 'karavan_folje', n);
 }

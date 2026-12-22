@@ -9,7 +9,8 @@ import { DAY, HOUR, HOUR_S, MIN, SEC, W } from './typer';
 import { balans } from './balans';
 import { clamp, hash3 } from './slump';
 import { ALDER, count, log, makeName } from './folk';
-import { gastGar, gastLever, gastTillbaka, nyGast, nyttGastId } from './gast';
+import { gastGar, gastLever, nyGast, nyttGastId } from './gast';
+import { gastKommer } from './ort';
 import { gastRad, kandIgen, klanById, klanerOf, KLAN, narhet, type Klan } from './klaner';
 import { kantMot } from './grannbyar';
 import { klanHandelse } from './byrel';
@@ -106,7 +107,7 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
     ?? (roll ? undefined : kandIgen(s, k, q => q.roll === 'kund', u(7))); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
   const sex = kp?.sex ?? (u(4) < 0.5 ? 'm' as const : 'k' as const), ut = kantMot(s, k.id) ?? { x: W / 2, y: 0.5 };
   const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(5) * 30) * DAY, rad: { sort: 'kund', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer', rang: id, mal: f.id }, x: ut.x, y: ut.y, nyckel: nr, pot: fastPot(r, kp) });
-  if (kp?.kropp) gastTillbaka(s, p);
+  gastKommer(s, p);
   p.finForv = clamp(FORVANTAN.grund + R(p).forv, FORVANTAN.min, FORVANTAN.max);
   // silvret tas ur hembyn
   const sil = gastSilver(r, R(p));
@@ -116,7 +117,6 @@ export function nyForetagsgast(s: State, f: Foretag, k: Klan, rang?: RangId): Pe
   if (r) radTar(r, 'silver', -sil);
   // varorna ur hembyns överskott, packade som handlarens last (steg 15.1.11): gästen betalar med silvret och med dem
   if (r) { let i = 0; const l = packaRad(r, () => u(20 + i++), g => radOverskott(r, g), 'vandrande', undefined, false, { kg: R(p).kg * FGAST.varor, utanSilver: true }); if (l.varor.length) { const v: Record<string, number> = p.gast!.varor ??= {}; for (const w of l.varor) v[w.k] = (v[w.k] ?? 0) + w.n; } }
-  s.people.push(p);
   count(s, 'foretagsgast'); count(s, 'foretagsgast_' + id); if (R(p).fin) count(s, 'foretagsgastFin');
   log(s, `${R(p).titel} ${p.name} från ${k.namn} kommer för att besöka ${f.namn}.`, 'move', [p.id]);
   return p;
