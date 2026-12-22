@@ -6526,3 +6526,47 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+SCENARIER.ledfara = {
+  text: 'Steg 16.3.266: ledens fara räknas ur vägens rutor: risken för de händelser på vägen som kan skada en resenär (skadar i VAGHANDELSER), på varje ruta längs vägen. Av två lika långa resor ger den över obanad mark eller genom rövarland högre fara och högre krav på kraft än den på trampad led, och en försiktig ledare väljer den trampade',
+  kor: () => {
+    const s0 = SIM.cloneState(testBy(10)), vl0 = s0.varld!, w = vl0.mark.w, hem = SIM.byPlats(vl0, vl0.huvud!)!, BORT = 10; // utanför närområdet, där platserna är kända
+    vl0.bud = undefined; vl0.uppdrag = undefined; vl0.sallskap = []; vl0.leder = {};
+    for (const r of vl0.rader ?? []) if (r.sort === 'rovarlager') r.tal.folk = 0; // inga andra rövare än de som läggs dit
+    const a0 = vuxna(s0).find(q => SIM.ageOf(q, s0.now) < 50 && SIM.kanGa(q) && !SIM.isSick(q, s0.now))!;
+    // två platser lika långt från byn, åt var sitt håll, med var sin gången väg som är lika lång. a har hört rykten om båda
+    const [ena, andra] = vl0.platser!.filter(q => q.nr !== hem.nr && q.k !== 'by' && (SIM.RESMAL.se.mal as readonly string[]).includes(q.k));
+    const hall = hem.x + BORT < w && hem.x - BORT >= 0 ? [1, 0] : [0, 1];
+    ena!.x = hem.x + BORT * hall[0]!; ena!.y = hem.y + BORT * hall[1]!; andra!.x = hem.x - BORT * hall[0]!; andra!.y = hem.y - BORT * hall[1]!;
+    const rutor = (q: SIM.VarldPlats) => Array.from({ length: BORT + 1 }, (_, j) => (hem.y + (q.y - hem.y) / BORT * j) * w + hem.x + (q.x - hem.x) / BORT * j);
+    vl0.vagar = [ena!, andra!].map(q => ({ fran: hem.y * w + hem.x, till: q.y * w + q.x, fs: 'fots' as const, steg: SIM.packaVag(rutor(q), w), kostnad: BORT, t: s0.now }));
+    const led = SIM.LED_IDS.indexOf('led');
+    // resan till en av platserna eller den a väljer av båda, med modet och det som ställts i ordning
+    const plan = (kanda: SIM.VarldPlats[], mod: number, ordna: (s: SIM.State) => void) => {
+      const s = SIM.cloneState(s0), a = s.people.find(q => q.id === a0.id)!; ordna(s);
+      for (const p of living(s)) p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'ort');
+      for (const q of kanda) SIM.larOrt(s, a, q.nr, SIM.O_RYKTE, 1);
+      Object.assign(a.pot, { nyfikenhet: 18, mod });
+      return { s, a, p: SIM.resaPlan(s, a, 99, 99) };
+    };
+    const krav = (x: ReturnType<typeof plan>) => (x.p && SIM.samlaResa(x.s, x.a, x.p)?.krav) ?? NaN;
+    const trampad = (...till: SIM.VarldPlats[]) => (s: SIM.State) => { for (const q of till) for (const i of rutor(q)) (s.varld!.leder ??= {})[i] = [SIM.LEDER.led.fran, s.now, led]; };
+    const prov = (namn: string, ordna: (s: SIM.State) => void) => {
+      const farlig = plan([ena!], 3, ordna), trygg = plan([andra!], 3, ordna), kF = krav(farlig), kT = krav(trygg);
+      const val = plan([ena!, andra!], 3, ordna).p, oradd = plan([ena!, andra!], 20, ordna).p;
+      return [
+        [`${namn}: lika lång resa (${farlig.p?.dygn} och ${trygg.p?.dygn} dygn) men högre fara (${farlig.p?.fara} mot ${trygg.p?.fara})`, !!farlig.p && !!trygg.p && farlig.p.dygn === trygg.p.dygn && farlig.p.fara > trygg.p.fara && trygg.p.fara > 0],
+        [`${namn}: högre krav på kraft (${kF} mot ${kT})`, kF > kT],
+        [`${namn}: den försiktiga ledaren väljer den trampade vägen`, val?.mal === andra!.nr],
+        [`${namn}: den orädda bryr sig inte om faran (väljer den första av två lika)`, oradd?.mal === ena!.nr],
+      ] as [string, boolean][];
+    };
+    // ett rövarläger två rutor bortom den ena platsen, och båda vägarna trampade
+    const lager = (s: SIM.State) => {
+      trampad(ena!, andra!)(s);
+      const vl = s.varld!, r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!, L = SIM.nyttLager(s, vl, r, 10, s.now)!, lp = SIM.byPlats(vl, L.nr)!;
+      lp.x = ena!.x + 2 * hall[0]!; lp.y = ena!.y + 2 * hall[1]!;
+    };
+    return [...prov('obanad mark', trampad(andra!)), ...prov('rövarland', lager)];
+  },
+};
