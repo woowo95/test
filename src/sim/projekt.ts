@@ -29,6 +29,7 @@ import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
 import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
+import { varnaVikt } from './seder';
 import { SKOG, stamTill, fallTid, fellingTiles, klyvStam, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, treeSpot } from './skog';
 import { freeTools, harReceptVatten, tingOf } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
@@ -404,7 +405,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     kan: (s, p) => freeTools(s, p, 'yxa') > 0 && !!rojSpot(s, p) || ageOf(p, s.now) >= ALDER.hjalper && !!slySpot(s, p),
     uppgift: (s, p) => {
       const o = freeTools(s, p, 'yxa') > 0 ? overHusUppgift(s, p) : undefined; if (o) return o;
-      const t = freeTools(s, p, 'yxa') > 0 ? rojSpot(s, p) : undefined;
+      const t = freeTools(s, p, 'yxa') > 0 && varnaVikt(s, p, 'falla') > 0 ? rojSpot(s, p) : undefined;
       if (t) return { act: 'falla', text: 'Fäller ett träd där byn ska ha lager, fält eller ett stråk.', min: fallTid(s, t.i) / 60000, tool: 'yxa', spot: { x: t.x, y: t.y } };
       const b = slySpot(s, p); // slyet i ett stråk röjs med händerna, på lika lång tid som en fältruta (steg 13.8.16)
       return b && { act: 'rojaSly', text: 'Röjer sly som växer i ett gångstråk.', min: ODLING.rojaMin, spot: { x: b.x, y: b.y } };
@@ -729,12 +730,13 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
     // kan och uppgift frågar ofta om samma plats (stationerna): den söks en gång (medPlatsMinne)
     const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {
-      const vf = v * (u ? eldLockar(s, u.act) : 1); // mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132)
+      const vf = v * (u ? eldLockar(s, u.act) * varnaVikt(s, p, u.act) : 1); // mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132), och ett träd fälls ogärna av den som drar åt Värna (steg 16.3.323)
       if (u && !(best && vf <= best.varde)) best = { k, varde: vf, u };
       continue;
     }
     const m = egen ? undefined : fattas(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
-    if (a) best = { k, varde: v, ...a };
+    const va = v * (a?.u ? varnaVikt(s, p, a.u.act) : 1);
+    if (a && !(best && va <= best.varde)) best = { k, varde: va, ...a };
   }
   return best;
 }

@@ -118,6 +118,7 @@ export interface ActDef {
   mal?: Partial<Record<'tand' | 'torrgras' | 'grenar' | 'flinta' | 'sten' | 'fron' | 'rolleka' | 'blomma' | 'mara' | 'bolmort' | 'flugsvamp', { namn: string; leta: string; plock: string; skal?: string /* skälet för den som letar (letaSkal i eld.ts, steg 16.1.95) */ }>>;
   tur?: { r: number; se: number }; // promenaden (steg 6.2.8, turSteg i steg.ts): man går i vanlig fart mellan punkter på land inom r rutor från platsen man valt, och vid en del av dem (se, 0–1) ser man sig omkring
   vandra?: { r: number; h0: number; h1: number; v: number }; // rörelse på platsen (bara det som visas, och lite slitage): radie, stilla h0–h1 sekunder, fart
+  avSkog?: true; // tar ett träd av skogen: den som drar åt Värna gör det ogärna (varnaVikt i seder.ts, steg 16.3.323)
   tungt?: true; // tröttar mer än att bara vara vaken
   trott?: number; // tröttar så här många gånger så mycket som annat tungt arbete (träningen, steg 15.5.1)
   vila?: true; // man återhämtar sig
@@ -245,7 +246,7 @@ const DEF = {
   // vattensäcken (steg 2.10.1, torst.ts): fylls vid vattnet och bärs till den som inte kan gå. Den slits en gång per tur
   vatten: { namn: 'Hämtar vatten', yrke: 'Vattenbärare', tecken: '🫗', foljer: { fas: 'back' }, under: { go: 'fyller vattensäcken', back: 'bär vatten' }, redskap: { vattensack: { tar: 'Tar vattensäcken.', haller: 150, kravs: true }, lerkruka_mellan: { tar: 'Tar en lerkruka.', haller: 150 } }, slits: { enhet: 'turer med vatten', per: 'gang' }, framme: true }, // eller i en mellanstor lerkruka (steg 9.4.12)
   kol: { namn: 'Hämtar kol ur den slocknade elden', tecken: '⚫', plats: 'kol' },
-  falla: { namn: 'Fäller ett träd med yxa', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, fart: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd', per: 'gang' }, arbete: 'ved', takt: 0, tungt: true, framme: true },
+  falla: { namn: 'Fäller ett träd med yxa', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, fart: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd', per: 'gang' }, arbete: 'ved', takt: 0, avSkog: true, tungt: true, framme: true },
   hugga: { namn: 'Hugger ved av ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', ger: 'ved', takt: 20, tungt: true },
   // virket (steg 4.5.5.2): kluvna stockar ur en fälld stam, till stationerna och möblerna. Ett projekt (projekt.ts)
   klyva: { namn: 'Klyver virke ur ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', ger: 'virke', takt: 5, tungt: true },

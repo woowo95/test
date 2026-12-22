@@ -97,7 +97,7 @@ import { groundOf, isForest, punktIRuta, tileOf } from './mark';
 import { axeTask, egenStock, fallTid, fellingTiles, stamTill, stockOverHus, stocks } from './skog';
 import { GA_TID, startWork, startsOnArrival } from './paborjat';
 import { hamtaDirekt, hamtaForst } from './hamtning';
-import { duty, dygn, habitShare, habitTotal } from './seder';
+import { duty, dygn, habitShare, habitTotal, varnaVikt } from './seder';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
@@ -747,7 +747,7 @@ const tillPoang = (c: Ctx, skala: number, fonster: (s: State, p: Person) => Fons
 type ForbKand = { sc: number; gor: () => void; act?: Act };
 // inne och ute som på raderna i ARBETEN; natt: raden gäller också på natten (det som görs inne i byn, i ljuset)
 interface ForbRad { id: string; fylla?: true; vila?: true; inne?: true; ute?: true; natt?: true; kand: (c: Ctx, d: Dag) => ForbKand | undefined }
-const brus = (c: Ctx) => VAL.brusMin + rnd(c.s, 'val', c.p) * VAL.brusSpann;
+const brus = (c: { s: State; p: Person }) => VAL.brusMin + rnd(c.s, 'val', c.p) * VAL.brusSpann;
 // bryggningens poäng följer bristen (steg 15.1.215): 1 − det byn har av drycken mot det den vill ha, samma brist som bryggVal
 // sorterar efter (brygg.ts). Att tappa eller bränna en sats som redan finns är hela bristen
 export const bryggBrist = (s: State, b: NonNullable<ReturnType<typeof bryggVal>>) => { if (b.act === 'tappa' || b.act === 'branna') return 1; const m = villHaAv(s, b.v as Materialslag); return m > 0 ? clamp(1 - vatskaAv(s, b.v) / m, 0, 1) : 0; };
@@ -1390,14 +1390,14 @@ function byggHylla(c: Ctx) {
   return !!u;
 }
 function bygg(c: Ctx, job = dag(c).job!) {
-  if (!job.missing) { building(c.s, c.p, c.v, job); return true; }
+  if (!job.missing) return building(c.s, c.p, c.v, job);
   const it = job.item;
   // timret är virke (steg 10.2.70): det klyvs ur en fälld stam, eller ett träd fälls först (virkets uppgift i projekt.ts)
   if (it === 'virke') {
     // går inget virke att få (ingen stam och inget träd) väntar bygget, också för den som saknar yxa (steg 13.10.6)
     const u = PROJEKT.virke!.uppgift(c.s, c.p);
     if (!u) return false;
-    if (freeTools(c.s, c.p, 'yxa') > 0) { projektVal(c.v, u, 'Bygget behöver virke'); return true; }
+    if (freeTools(c.s, c.p, 'yxa') > 0) { if (!villTa(c.s, c.p, u.act)) return false; projektVal(c.v, u, 'Bygget behöver virke'); return true; }
     // utan en ledig yxa görs en yxa (som i withTools), annars väntar bygget, som det som görs vid en station (steg 12.1.56)
     const f = faror(c), uy = projektNu(c.s, c.p, 'yxa', f);
     if (uy) { projektVal(c.v, uy, 'Bygget behöver virke och en yxa att klyva det med'); return true; }
@@ -1647,7 +1647,9 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   return { best, burg, wBy, wEgen, wFood, egen: mj.egen, fdBy, malBy, wWood, wdBy: vj.by, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.egen, wTand, rad };
 }
 
-// att bygga eller laga en del av ett hus. Saknas material hämtar man det först
+// bygget väljs utan poäng: en handling som tar av skogen tas med chansen varnaVikt, som bygget dämpas (steg 16.3.323)
+const villTa = (s: State, p: Person, act: Act) => { const w = varnaVikt(s, p, act); return w >= 1 || rnd(s, 'val', p) < w; };
+// att bygga eller laga en del av ett hus. Saknas material hämtar man det först. false: p vill inte fälla trädet som står i vägen
 function building(s: State, p: Person, v: Val, job: NonNullable<ReturnType<typeof buildJob>>) {
   const b = job.bit, hh = s.hus?.find(h => h.id === b.hus), hus = (hh && husIText(hh)) ?? 'huset';
   const over = job.fell ? stockOverHus(s) ?? egenStock(s, p) : undefined; // en stam över ett färdigt hus, eller den p själv fällt, huggs före nästa fällning (steg 9.2.86, 9.2.87)
@@ -1656,31 +1658,33 @@ function building(s: State, p: Person, v: Val, job: NonNullable<ReturnType<typeo
     const act = stamTill(s, over);
     set(v, act, stockOverHus(s) === over ? `${act === 'klyva' ? 'Klyver virke ur' : 'Hugger'} en fälld stam som ligger över ett hus.` : `${act === 'klyva' ? 'Klyver virke ur' : 'Hugger'} stammen ${han(p)} fällde.`);
     v.ref = over.id; v.tool = 'yxa'; v.spot = { x: over.x + 0.3, y: over.y + 0.2 };
-    return;
+    return true;
   }
   if (job.fell) { // först fälls träden där huset ska stå
+    if (!villTa(s, p, 'falla')) return false;
     set(v, 'falla', `Fäller ett träd där ${hus} ska stå.`);
     v.dur = fallTid(s, b.y * W + b.x); v.spot = { x: b.x + 0.5, y: b.y + 0.5 }; // ett litet träd fälls fortare
     v.tool = 'yxa';
-    return;
+    return true;
   }
   if (job.hugg !== undefined) { // sedan huggs de fällda träden inne i huset, så att veden kan bäras ut (steg 8.1.13)
     const k = s.stockar?.find(q => q.id === job.hugg);
     const act = k ? stamTill(s, k) : 'hugga'; // saknar bygget virke klyvs det ur stammen på tomten (steg 13.10.26)
     set(v, act, act === 'klyva' ? `Klyver virke ur ett fällt träd inne i ${hus}.` : `Hugger ett fällt träd inne i ${hus}.`);
     v.ref = job.hugg; v.tool = 'yxa'; v.spot = k ? { x: k.x + 0.3, y: k.y + 0.2 } : { x: b.x + 0.5, y: b.y + 0.5 };
-    return;
+    return true;
   }
   if (klinas(b)) { // leran läggs på insidan av en timmervägg (steg 16.3.11)
     set(v, 'bygga', `Klinar en vägg i ${hus} med lera.`); v.tool = 'klina'; v.ref = b.id;
     v.dur = (VAL.byggMin + rnd(s, 'val', p) * VAL.byggSpann) * MIN * VAL.pass;
     const site = siteOf(s, b); v.spot = job.need > 0 ? fetchSpot(s, 'lera', p, () => avail(s, 'lera', p, b.hus, b)) : site; if (job.need > 0) v.site = site;
-    return;
+    return true;
   }
   set(v, 'bygga', fotas(b) ? `Lägger en stenfot under en vägg i ${hus}.` : job.repair ? (b.k === 'golv' ? `Golvet i ${hus} är slitet och behöver lagas.` : `En vägg i ${hus} är sliten och behöver lagas.`) : `${b.k === 'golv' ? 'Lägger golv i' : 'Bygger på'} ${hus}. ${homeless(s) > 0 && hh && arHem(hh) ? 'Alla har inte en sovplats under tak.' : ''}`.trim());
   v.tool = job.repair ? (b.k === 'golv' ? 'lagaGolv' : 'laga') : b.k === 'golv' ? 'golv' : 'vagg'; v.ref = b.id;
   v.dur = (VAL.byggMin + rnd(s, 'val', p) * VAL.byggSpann) * MIN * VAL.pass;
   const site = siteOf(s, b); v.spot = job.need > 0 ? fetchSpot(s, job.item!, p, () => avail(s, job.item!, p, b.hus, b)) : site; if (job.need > 0) v.site = site;
+  return true;
 }
 
 // Flinta och stenar till elden letas när byn saknar dem: raden leta väger mot maten, som väger mer ju hungrigare byn är (steg 2.12.3)
@@ -1694,7 +1698,11 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
     const fa = flintArea(p), fl = (fa !== undefined && flintSpot(s, p, (x, y) => areaOf(x, y) === fa)) || flintSpot(s, p);
     if (fl) { v.spot = fl; v.dur /= VAL.pass; v.sok = leta; v.why = `${v.why} ${letaVid(s, leta, fa !== undefined ? ` där ${han(p)} vet att det finns flinta` : '')}`; }
   }
-  const ax = best === 'ved' ? axeTask(s, p) : undefined; // med yxa fälls träd och huggs ved
+  // med yxa fälls träd och huggs ved. Den som drar åt Värna väger trädet mot grenarna (steg 16.3.323): bränslet per minut som torven
+  // vägs med (TORV), trädets gånger varnaVikt, och bruset som i de andra poängen. Med vikten 1 vinner trädet alltid
+  const yx = best === 'ved' ? axeTask(s, p) : undefined, vx = yx ? varnaVikt(s, p, yx.act) : 1;
+  const ax = vx >= 1 || TORV.vedFall * vx * brus({ s, p }) >= TORV.vedGrenar * brus({ s, p }) ? yx : undefined;
+  if (yx && !ax) v.why = `${v.why} Fäller ogärna träd.`;
   const tv = best === 'ved' ? torvHellre(s, p, !!ax) : undefined; // torven, när en tur ger mer bränsle per minut (steg 12.1.3, torv.ts)
   if (tv) {
     set(v, 'torv', `${what}. Gräver torv i myren.`);
@@ -1703,7 +1711,7 @@ function withTools(s: State, p: Person, v: Val, best: Act, what: string, fara: F
     set(v, ax.act, `${what}. ${ax.why}.`);
     if (ax.dur) v.dur = ax.dur;
     v.spot = { x: ax.x, y: ax.y }; v.tool = 'yxa'; v.ref = ax.ref;
-  } else if (best === 'ved') { // utan yxa görs en, som projekt (steg 6.2.17)
+  } else if (best === 'ved' && freeTools(s, p, 'yxa') < 1) { // utan yxa görs en, som projekt (steg 6.2.17)
     const u = projektNu(s, p, 'yxa', fara);
     if (u) projektVal(v, u, what);
   }

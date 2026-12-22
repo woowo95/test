@@ -4,10 +4,10 @@ import { personHand } from './personlogg';
 import { HOUR } from './typer';
 import { ALDER, ageOf, count, living, log } from './folk';
 import { clamp, rnd } from './slump';
-import { DAY, Person, Seder, State } from './typer';
+import { type Act, DAY, Person, Seder, State } from './typer';
 import { balans } from './balans';
 import { kortTal } from './format';
-import { ACT_LIST, harYrke } from './handlingar';
+import { ACTS, ACT_LIST, harYrke } from './handlingar';
 import { sedOppen } from './styre';
 import { vikter } from './rost';
 import { andlighet } from './religion';
@@ -32,6 +32,7 @@ export const SED = balans('seder', {
   pratDra: 0.5, pratEmp: 0.5, // Pratsamhet: nyfikenheten och karisman drar åt Pratsamhet, empatin åt Förtegenhet
   varnaFran: -0.2, varnaTanke: 0.05, // den som drar mer åt Värna än så här blir ledsen av ett fällt träd, så här mycket per steg
   varnaDjur: 0.08, varnaHalv: 20, // ... och av ett dödat djur högst så här mycket per steg: hälften när djuret väger varnaHalv kg, mindre ju lättare det är (steg 16.3.322)
+  varnaAldrig: -1, // den som drar så här långt åt Värna fäller aldrig träd, och den som inte drar åt Värna gör det som förut (steg 16.3.323)
   mitt: 10, // en vanlig människas egenskap (egenskaper går från 1 till 20) ...
   spann: 6, // ... och så mycket över eller under är ett helt steg åt ena hållet
   // åt vilket håll personen drar sederna, efter sin personlighet
@@ -329,6 +330,12 @@ export function naturTanke(s: State, t: 'tradFalldes' | 'djurDodades', o: { v?: 
   if (!s.styre?.oppna?.includes('natur')) return;
   const { v = SED.varnaTanke, djur = 'Ett djur', now = s.now } = o;
   for (const p of o.folk ?? living(s)) { const d = drarSed(s, p, 'natur'); if (d < SED.varnaFran) { const x = { v: v * d, djur }; tanke(p, t, now, x); } }
+}
+// Hur gärna p gör en handling som tar av skogen (avSkog i ACTS, steg 16.3.323), 0–1, som poängen gångras med när arbete väljs: 1 för den
+// som inte drar åt Värna, mindre ju mer hen gör det och 0 vid SED.varnaAldrig. Gäller först när seden är upplåst
+export function varnaVikt(s: State, p: Person, act: Act) {
+  if (!ACTS[act].avSkog || !sedOppen(s, 'natur')) return 1;
+  return clamp(1 - drarSed(s, p, 'natur') / SED.varnaAldrig, 0, 1);
 }
 // ett träd fälldes: skogen räknas netto (steg 16.3.322), så varje planta byn satt räknar av ett fällt träd (s.satta, plantaSatt i skogsvard.ts)
 export function tradFallt(s: State) {

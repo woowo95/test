@@ -26,6 +26,7 @@ import { GRANNAR4, HOUR_S, Person, State, Task, W, inMap } from './typer';
 import { iVattnetNu } from './sjo';
 import { FLOD } from './flod';
 import { balans } from './balans';
+import { varnaVikt } from './seder';
 import { vidElden } from './eldflytt';
 import { notis } from './notiser';
 import { tjarFaktor } from './tjarlatt';
@@ -124,7 +125,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
   if (freeTools(s, p, 'yxa') > 0) {
     const felling = fellingTiles(s, p);
     let fb: Bit | undefined, fs = Infinity;
-    for (const b of bitsOf(s)) {
+    if (varnaVikt(s, p, 'falla') > 0) for (const b of bitsOf(s)) { // (den som aldrig fäller bygger på det som är fritt, steg 16.3.323)
       if ((b.b >= 1 && b.k !== 'oppning') || !treeOn(s, b) || felling.has(b.y * W + b.x) || s.flod && iVattnetNu(s, b.y * W + b.x)) continue;
       const d = Math.hypot(b.x - p.x, b.y - p.y);
       if (d < fs) { fs = d; fb = b; }

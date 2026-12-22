@@ -6889,3 +6889,75 @@ SCENARIER.varnatanke = {
     ];
   },
 };
+
+SCENARIER.varnaval = {
+  lang: true,
+  text: 'Steg 16.3.323: den som drar åt Värna fäller ogärna träd. Samma person med yxa i en by som behöver ved, virke eller röjda platser väljer om och om igen: hen fäller träd när hen drar åt Bruka, mer sällan när hen drar lite åt Värna, och aldrig när hen drar längst åt Värna: då samlar hen grenar, hugger en stam som redan ligger och bygger på det som är fritt. Innan seden är upplåst fäller alla lika. Ett dygn i en by där alla drar längst åt Värna fälls inget träd, men veden hämtas ändå',
+  kor: () => {
+    const drag = (s: SIM.State, p: SIM.Person, natur: number) => { for (const k in p.pot) p.pot[k as keyof typeof p.pot] = 10; p.upp = undefined; p.intryck = undefined; p.sedArv = undefined; p.foljd = { v: { natur }, t: s.now }; };
+    const pigg = (p: SIM.Person) => { Object.assign(p, { hunger: 0.95, rest: 0.95, social: 0.95, toa: 0.95, torst: 0.95, warm: 0.95, health: 1, task: undefined }); };
+    // byn: gott om mat och tändmaterial, ingen ved, en yxa, och de andra är upptagna
+    const ny = (oppen = true) => {
+      const s = SIM.createState(1, START); klockan(s, 10); tandEld(s); setFood(s, 300); SIM.setAmount(s, 'torrgras', 30); SIM.setAmount(s, 'flinta', 10); SIM.setAmount(s, 'ved', 0); SIM.setAmount(s, 'grenar', 0);
+      const p = vuxna(s)[0]!; if (oppen) SIM.oppnaSed(s, 'natur');
+      SIM.addTool(s, 'yxa', p); s.stockar = []; s.halvfallt = {};
+      for (const q of living(s)) if (q !== p) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + 48 * HOUR, carry: 0, why: '' } as SIM.Task;
+      return { s, p };
+    };
+    // så många av n val som blir varje handling, när personen drar så mycket åt Bruka (+) eller Värna (−)
+    const val = (natur: number, o: { oppen?: boolean; till?: (s: SIM.State, p: SIM.Person) => void; n?: number } = {}) => {
+      const { s, p } = ny(o.oppen), r: Record<string, number> = {}; drag(s, p, natur); o.till?.(s, p); SIM.touch(s);
+      for (let i = 0; i < (o.n ?? 100); i++) { pigg(p); s.arbBehov = undefined; SIM.chooseTask(s, p); const a = (p.task as SIM.Task | undefined)?.act ?? 'inget'; r[a] = (r[a] ?? 0) + 1; }
+      return r;
+    };
+    const visa = (r: Record<string, number>) => Object.entries(r).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ');
+    const stam = (s: SIM.State) => { const m = SIM.bynsMitt(s); s.stockar = [{ id: 1, x: m.x + 20.5, y: m.y + 0.5, ved: 6, grenar: 5 }]; };
+    // ett fullt förråd, så att veden och maten inte är det som fattas
+    const fullt = (s: SIM.State) => { s.lagren = [{ ...SIM.zoneOf(s), w: 12, h: 12 }]; SIM.touch(s); for (const [k, n] of Object.entries({ ved: 300, virke: 100, grenar: 100, lera: 100, sten: 100, torrgras: 100, rep: 10 })) SIM.setAmount(s, k, n); };
+    // en lagerplats i skogen som ska röjas
+    const roja = (s: SIM.State) => {
+      fullt(s); const g = SIM.groundOf(s), m = SIM.bynsMitt(s), trad = (x: number, y: number) => [0, 1, 2, 3].flatMap(b => [0, 1, 2, 3].map(a => (g.trees[(y + b) * SIM.W + x + a] ?? 0) >= 0.95)).filter(Boolean).length;
+      let r = 14; while (r < 45 && trad(m.x + r, m.y) < 6) r++;
+      s.lagren!.push({ ...SIM.zoneOf(s), x: m.x + r, y: m.y, w: 4, h: 4, rojs: true });
+    };
+    // ett planerat hus med ett enda träd på tomten, och inga andra träd att röja runt det
+    const hus = (s: SIM.State) => {
+      byggare(s); s.byggSok = undefined; SIM.planBuild(s); fullt(s);
+      const g = SIM.groundOf(s), b = bitsOf(s).find(q => q.b < 1)!; for (const i of SIM.skaRojas(s)) g.trees[i] = 0; for (const q of bitsOf(s)) g.trees[q.y * SIM.W + q.x] = 0;
+      g.trees[b.y * SIM.W + b.x] = 1;
+    };
+    // huset saknar virket, och inget träd står i vägen
+    const virke = (s: SIM.State) => { hus(s); const g = SIM.groundOf(s); for (const q of bitsOf(s)) g.trees[q.y * SIM.W + q.x] = 0; SIM.setAmount(s, 'virke', 0); SIM.touch(s); SIM.projektSaknarRakna(s); };
+    // det mest värda projektet p kan göra i läget till, och vad projektet k skulle ge hen att göra
+    const projekt = (natur: number, till: (s: SIM.State) => void, k: string) => {
+      const { s, p } = ny(); drag(s, p, natur); till(s); SIM.touch(s); s.arbBehov = undefined;
+      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), u = SIM.PROJEKT[k]!.uppgift(s, p);
+      return { k: b?.k, act: b?.u?.act, v: b?.varde ?? 0, u: u?.act };
+    };
+    // ett dygn i en by där alla drar åt samma håll, också de som flyttar in, och de vuxna har var sin yxa
+    const dygn = (natur: number) => {
+      const s = SIM.createState(1, START); klockan(s, 8); tandEld(s); setFood(s, 300); SIM.setAmount(s, 'ved', 0); SIM.setAmount(s, 'grenar', 0); SIM.setAmount(s, 'torrgras', 30); SIM.oppnaSed(s, 'natur'); s.stockar = [];
+      for (const p of vuxna(s)) { drag(s, p, natur); SIM.addTool(s, 'yxa', p); }
+      let plockar = false;
+      kor(s, 24, () => { for (const p of living(s)) if (!p.foljd) drag(s, p, natur); if (living(s).some(p => p.task?.act === 'ved')) plockar = true; });
+      return { fallda: s.fallda ?? 0, plockar };
+    };
+    const tre = (till?: (s: SIM.State) => void, lite = -0.5) => [1, lite, -1].map(d => val(d, { till })) as [Record<string, number>, Record<string, number>, Record<string, number>];
+    const f = (r: Record<string, number>, k = 'falla') => r[k] ?? 0;
+    const ved = tre(), st = val(-1, { till: stam }), byg = tre(hus), vir = tre(virke, -0.9), stangd = val(-1, { oppen: false });
+    const r1 = projekt(1, roja, 'rojning'), r2 = projekt(-0.5, roja, 'rojning'), r3 = projekt(-1, roja, 'rojning');
+    const b = dygn(1), v = dygn(-3); // (dragningen bleknar under dygnet, så byn börjar en bit förbi gränsen)
+    return [
+      [`veden: den som drar åt Bruka fäller träd (${visa(ved[0])})`, f(ved[0]) > 0 && !f(ved[0], 'ved')],
+      [`den som drar lite åt Värna fäller mer sällan och samlar ibland grenar (${visa(ved[1])})`, f(ved[1]) > 0 && f(ved[1]) < f(ved[0]) && f(ved[1], 'ved') > 0],
+      [`den som drar längst åt Värna fäller aldrig och samlar grenar (${visa(ved[2])})`, !f(ved[2]) && f(ved[2], 'ved') > 0],
+      [`och hugger en stam som redan ligger (${visa(st)})`, !f(st) && f(st, 'hugga') > 0],
+      [`röjningen är värd ${r1.v.toFixed(2)} för den som drar åt Bruka (${r1.k}, ${r1.act}) och ${r2.v.toFixed(2)} för den som drar lite åt Värna (${r2.k}, ${r2.act})`, r1.k === 'rojning' && r1.act === 'falla' && r2.v < r1.v],
+      [`den som drar längst åt Värna fäller inget där (röjningen ger ${r3.u ?? 'inget'}) och gör något annat (${r3.k}, ${r3.act})`, r3.u !== 'falla' && r3.act !== 'falla' && !!r3.act],
+      [`trädet på hustomten: ${f(byg[0])} av 100 val fäller det, ${f(byg[1])} för den som drar lite åt Värna och ${f(byg[2])} för den som drar längst, som bygger på det som är fritt (${visa(byg[2])})`, f(byg[0]) > f(byg[1]) && f(byg[1]) > 0 && !f(byg[2]) && f(byg[2], 'bygga') > 0],
+      [`virket till huset: ${f(vir[0])} av 100 val fäller ett träd, ${f(vir[1])} för den som drar mycket åt Värna och ${f(vir[2])} för den som drar längst (${visa(vir[2])})`, f(vir[0]) > f(vir[1]) && f(vir[1]) > 0 && !f(vir[2])],
+      [`innan seden är upplåst fäller också den som drar åt Värna (${visa(stangd)})`, f(stangd) > 0 && !f(stangd, 'ved')],
+      [`på ett dygn fäller en by som drar åt Bruka ${b.fallda} träd, och en by som drar längst åt Värna ${v.fallda} och samlar grenar i stället (${v.plockar})`, b.fallda > 0 && v.fallda === 0 && v.plockar],
+    ];
+  },
+};
