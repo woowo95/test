@@ -7,7 +7,7 @@ import { clamp, rnd } from './slump';
 import { DAY, Person, Seder, State } from './typer';
 import { balans } from './balans';
 import { kortTal } from './format';
-import { ACTS, ACT_LIST, GARVA_ACTS } from './handlingar';
+import { ACT_LIST, harYrke } from './handlingar';
 import { sedOppen } from './styre';
 import { vikter } from './rost';
 import { andlighet } from './religion';
@@ -344,14 +344,7 @@ const YRKEN: Record<string, number> = {
   Smed: 0.04, // den som blåser järn och smider (steg 12.2.3 och 12.2.4)
   Jägare: 0.2, Fiskare: 0.2, Samlare: 0.2, Trähuggare: 0.15, Hantverkare: 0.15, Byggare: 0.12, Berättare: 0.06, Eldvaktare: 0.02, Väktare: 0.08, Dagdrivare: 0.3,
 };
-// de snävare yrkenas handlingar (steg 7.5.5–7.5.8). En rad med ett yrke vars handling inte finns ännu räknas inte
-const YRKE_AV: Partial<Record<string, string[]>> = {
-  Slaktare: ['slakta', 'rensa'], Korgmakare: ['korg', 'nat'], Snickare: ['station', 'tillbehor', 'klyva_plank', 'gor_leksak', 'slagtra', 'mal', 'trumma', 'metspo', 'slanda', 'gor_pilar', 'skold', 'bage', 'lyra', 'krycka', 'traben', 'krok', 'bagborr', 'kalke', 'slade', 'vagn', 'plog'], /* och träsakerna vid snickarbänken (steg 9.4.5) */ Spjutmakare: ['spjut'], Skinnsömmare: ['barsele', 'barnklader', 'rock', 'skor', 'byxor', 'mossa', 'snoskor'], Garvare: GARVA_ACTS,
-  Stenhuggare: ['hugga_sten'], Odlare: ['odla'], Kock: ['grilla', 'steka', 'koka_mat', 'gropa', 'koka_buljong', 'baka', 'torka', 'roka'], Vattenbärare: ['vatten'], Läkekunnig: ['varda'], Lärare: ['lara'], Vargjägare: ['vargjakt'], Soldat: ['trana', 'vakt'], Kämpe: ['strid', 'forsvar'], Handlare: ['handla'],
-  Skald: ['upptrada'], Skrivare: ['skriva', 'runsten', 'bok', 'gora_pergament', 'riva_black'], Bryggare: ['brygga', 'malta', 'tappa', 'branna'], // steg 12.1.139
-  Vävare: ['spinna', 'vava', 'spinna_ull', 'vava_ull'], Krukmakare: ['lerkruka', 'lera'],
-};
-export const TAGS = Object.entries(YRKEN).map(([tag, min]) => ({ tag, min, acts: ACT_LIST.filter(a => ACTS[a].yrke === tag || YRKE_AV[tag]?.includes(a)) }));
+export const TAGS = Object.entries(YRKEN).map(([tag, min]) => ({ tag, min, acts: ACT_LIST.filter(a => harYrke(a, tag)) }));
 // taggen går till den som gör något klart mer än andra i byn; den som redan har en tagg behåller den lättare
 export function updateTags(s: State) {
   const ppl = living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);

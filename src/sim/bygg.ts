@@ -9,7 +9,7 @@ import { berattelse, kronikaBer, personFalt } from './berattelser';
 import { bitAt, klarDirekt, vagBort, Bit, DORRAR, KLINA, DorrDef, DorrSlag, Hus, MATERIAL, bitById, dorrDef, dorrRang, bitsOf, blocked, freeNear, isWall, housesOf, husById, inneIHus, setRek, touch } from './byggnad';
 import { vaderSlit } from './vader';
 import { groundOf, nyttVatten } from './mark';
-import { kunnighet } from './ekonomi';
+import { kunnighet, rivalFlit } from './ekonomi';
 import { eldReserv } from './forradsmal';
 import { ARSTID, iIstiden } from './tid';
 import { knows } from './teknik';
@@ -221,7 +221,7 @@ export function komOf(h: Hus) {
 // en stunds arbete på en ruta. Ger true när rutan är klar
 // har = materialet som byggaren håller i händerna (steg 3.6.5): det läggs i bygget först när biten är klar
 export function workOn(s: State, p: Person, b: Bit, dtSec: number, har = 0) {
-  const M = MATERIAL[b.m], repair = b.b >= 1, fart = kunnighet(p.skill.hantverk) * (ageOf(p, s.now) < ALDER.byggFullt ? BYGG.ungFart : 1);
+  const M = MATERIAL[b.m], repair = b.b >= 1, fart = kunnighet(p.skill.hantverk) * rivalFlit(p, 'bygga') * (ageOf(p, s.now) < ALDER.byggFullt ? BYGG.ungFart : 1);
   const rate = dtSec / HOUR_S / (M.tim || 0.01) * fart;
   if (klinas(b)) { // leran läggs på insidan av väggen (steg 16.3.11)
     if ((b.klm ?? 0) + har < KLINA.lera - 1e-9) return false;

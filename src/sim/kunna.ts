@@ -35,14 +35,15 @@ const receptVar = new Set<string>(Object.values(RECEPT as Record<string, { var: 
 // Vakten prövar varje handling som tar tid och gör något (steg 15.1.53): en sak i GORS, ett hantverk, eller ett arbete på en plats
 // (verb i ACTS, som städa, betjäna och ställa fram). Regeln gäller handlingarna från steg 13.9.7; de äldre arbetena nedan har ännu
 // inte skickligheten i sin tid, och listan står här så att en ny handling inte hamnar bland dem utan att det syns
-export const FORE_KUNNA: ReadonlySet<string> = new Set(['grop', 'vittja', 'skramma', 'ortPlocka', 'ortSatta', 'krukaHem', 'krukaBranna', 'tatuera', 'hage', 'ang', 'staket', 'rojaSly', 'sopor', 'tomma_latrin', 'penna', 'passa']);
+export const FORE_KUNNA: ReadonlySet<string> = new Set(['grop', 'vittja', 'skramma', 'ortPlocka', 'ortSatta', 'krukaHem', 'krukaBranna', 'tatuera', 'hage', 'ang', 'staket', 'rojaSly', 'sopor', 'tomma_latrin', 'penna', 'passa',
+  'varda', 'skriva', 'runsten', 'vatten', 'handla', 'odla', 'strid', 'vargjakt']); // de sista har ett yrke men sin egen tid: färdigheten övas och räknas i sitt system (halsa.ts, odling.ts, handel.ts, strid.ts) eller finns inte (vattnet, skriften)
 const gorNagot = (d: ActDef, ks: string[]) => ks.length > 0 || !!d.hantverk || !!d.verb && !d.arbete; // arbetena för byn (arbete) får fart av färdigheten i det de ger
 export function utanFardighet(acts: Record<string, ActDef> = ACTS, gors: Record<string, string[]> = GORS, fore: ReadonlySet<string> = FORE_KUNNA): string[] {
   const ut: string[] = [];
   for (const a in acts) {
     const d = acts[a], ks = gors[a] ?? [];
-    // en handling med yrke övar sin färdighet (steg 15.1.145), utom rollerna som räknas i timmar (dygn: vila, berätta, vakta) och eldens arbeten
-    if (d.yrke && !d.fardighet && !d.arbete && !d.hantverk && !d.dygn && d.slag !== 'elda' && !fore.has(a)) { ut.push(`${a}: yrket ${d.yrke} utan färdighet`); continue; }
+    // en handling med yrke övar sin färdighet (steg 15.1.145), i sin tid eller vid sidan av (ovar), utom rollerna som räknas i timmar (dygn: vila, berätta, vakta), eldens arbeten och de äldre arbetena (fore)
+    if (d.yrke && !d.fardighet && !d.arbete && !d.hantverk && !d.dygn && !d.ovar && d.slag !== 'elda' && !fore.has(a)) { ut.push(`${a}: yrket ${d.yrke} utan färdighet`); continue; }
     if (!gorNagot(d, ks) || fore.has(a)) continue; // gör inget
     const sk = d.fardighet ?? d.arbete ?? 'hantverk';
     if (!(SKILLS as readonly string[]).includes(sk)) ut.push(`${a}: färdigheten ${sk} finns inte`);
