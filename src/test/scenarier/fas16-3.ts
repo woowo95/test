@@ -6586,7 +6586,7 @@ SCENARIER.overflodfoljd = {
   text: 'Steg 16.3.319: överflödet drar mot vilan varje gång det kommer. I en by med 20 vuxna där maten går från knapp till överflöd får ungefär hälften följden den timmen, ingen får den igen medan överflödet varar, och några får den på nytt när ett nytt överflöd börjar. Upplevelsen behåller sin chans per timme. Prövas i tre byar',
   kor: () => {
     const enBy = (fro: number) => {
-      const s = SIM.createState(fro, START); klockan(s, 8);
+      const s = SIM.createState(fro, START); klockan(s, 8); s.now += HOUR / 2; // mätningen börjar mitt i timmen: timslaget (stepUppvaxt) går vid hel timme och hamnar då säkert i den timme som mäts
       while (vuxna(s).length < 20) nyInvanare(s, vuxna(s).length % 2 ? 'm' : 'k', 25);
       const v = vuxna(s), drag = (p: SIM.Person) => p.foljd?.v.arbete ?? 0;
       // h timmar med mat för så många dygn. Ger vilka vuxna som fick följden: dragningen mot Vila blev tydligt starkare
