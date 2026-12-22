@@ -2167,7 +2167,7 @@ SCENARIER.hagvaxling = {
   lang: true,
   text: 'Steg 16.3.115: ängen och hagen byter plats mellan åren. En by på sommaren med tre får och en get i en hage som betats ner och en slåtteräng som slogs förra året och vuxit upp igen. Byn lever i ett dygn (ett år i spelet) och väljer själv: när djuren behöver en ny hage prövas den slagna ängen innan ny mark tas, och när ängen behövs blir den gamla hagen äng. Efter dygnet är förra årets hage äng och förra årets äng hage, djuren går i den, och ingen ny mark har tagits',
   kor: () => {
-    const s = SIM.createState(5, START); klockan(s, 10);
+    const s = SIM.createState(5, START); klockan(s, 5);
     s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
     SIM.setAmount(s, 'grenar', 400); SIM.setAmount(s, 'rep', 4); SIM.setAmount(s, 'virke', 20); setFood(s, 600);
     const v = vuxna(s); for (const q of v) (q.tek ??= {}).staket = 1;
