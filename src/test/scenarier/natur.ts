@@ -2241,6 +2241,7 @@ SCENARIER.patrull = {
     for (const t of SIM.tingOf(s)) if (t.hos === vakten?.id) t.hos = undefined;
     SIM.newTing(s, 'fiskespjut', 1, SIM.BYN);
     const annans = SIM.addTool(s, 'flintspjut', annan);
+    SIM.placeTools(s); // spjuten ligger i förrådet, där vakten kan hämta dem (steg 15.5.2)
     if (vakten) vakten.task!.runda = undefined;
     const e = SIM.eldPlats(s), stopp = new Set<string>();
     let vaktId: number | undefined, langt = 0, vidEld = 0, maxR = 0, haller = 0, tog = 0, slag = '', kv = '';
