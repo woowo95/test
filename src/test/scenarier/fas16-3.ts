@@ -28,6 +28,7 @@ import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { person as personFlik } from '../../ui/flikar/person';
 import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
+import { tamMattnadRad } from '../../ui/djurskala';
 import { setByn, ui } from '../../ui/lage';
 import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
 import { tipHtml } from '../../ui/portrattip';
@@ -6788,6 +6789,36 @@ SCENARIER.rutfraga = {
         [`ett tryck till döljer den${list(kvar)}`, !kvar.length],
         [`är saken borta finns ingen knapp${list(borta)}`, !borta.length],
         ['en vanlig sak och ett slag i förrådet har en ruta utan ?-knapp', sak.includes('phead') && forrad.includes('phead') && !knappar(sak).length && !knappar(forrad).length],
+      ];
+    } finally { ui.sak = fore; }
+  },
+};
+
+SCENARIER.hagmattnad = {
+  text: 'Steg 16.3.336: djuren i hagens ruta visar mättnad, där högt är bra, med samma tal som i djurets egen ruta. Ett djur som letar mat själv har inget tal i någon av dem',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, x = Math.floor(p.x), y = Math.floor(p.y), fore = ui.sak;
+    (s.hagar ??= []).push({ id: 1, x, y, w: 6, h: 5 });
+    const nytt = (art: SIM.TamArtId, hunger: number) => { const d = SIM.nyttTamdjur(s, art, x, y, p.id, s.now - 2 * SIM.DAY); d.hage = 1; d.hunger = hunger; return d; };
+    const djuren = [nytt('far', 0.3), nytt('far', 0), nytt('get', 1)], hona = nytt('hona', 0);
+    // djurets rad i hagens ruta, och mättnaden i raden i dess egen ruta (undefined: ingen rad).
+    // Djurets ruta har en bild från kartan och går inte att köra utan webbläsare, så raden körs, och källan visar att rutan använder den
+    const text = (h: string) => h.replace(/<[^>]*>/g, ' ');
+    try {
+      ui.sak = 'H:1';
+      const ruta = sakFlik.html(), rader = (ruta.match(/<dt>Djuren<\/dt><dd class="rader">(.*?)<\/dd>/s)?.[1] ?? '').split('<br>').map(text);
+      const iHagen = (i: number) => rader[i]?.match(/mättnad (\d+ %)/)?.[1];
+      const egen = (d: SIM.Tamdjur) => tamMattnadRad(d).match(/<dt[^>]*>Mättnad<\/dt><dd[^>]*>.*?<span>(\d+ %)<\/span><\/dd>/s)?.[1];
+      const par = djuren.map((d, i) => [iHagen(i), egen(d)] as const);
+      const kalla = readFileSync(new URL('../../ui/flikar/djur.ts', import.meta.url), 'utf8'), tam = kalla.slice(kalla.indexOf('function tamHtml'), kalla.indexOf('function egRader'));
+      return [
+        [`fåret med hungern 0,3: ${par[0]![0]} i hagens ruta och ${par[0]![1]} i sin egen`, par[0]!.every(v => v === '70 %')],
+        [`det mätta djuret har 100 % och det som svälter 0 % på båda ställena: ${par[1]!.join(' och ')}, ${par[2]!.join(' och ')}`, par[1]!.every(v => v === '100 %') && par[2]!.every(v => v === '0 %')],
+        [`hönan, som letar mat själv, står i hagens ruta utan tal: ${rader[3]?.trim()}`, rader.length === 4 && !/%|mättnad/i.test(rader[3]!)],
+        ['hönans egen ruta har ingen mättnad heller', tamMattnadRad(hona) === ''],
+        ['djurets egen ruta visar den raden och räknar inget eget tal ur hungern', tam.includes('${tamMattnadRad(d)}') && !tam.includes('d.hunger')],
+        ['ordet hunger finns inte i hagens ruta', ruta.includes('phead') && !/hunger/i.test(ruta)],
       ];
     } finally { ui.sak = fore; }
   },

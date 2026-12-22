@@ -1,7 +1,7 @@
-import { egAndel } from '../djurskala';
+import { egAndel, pr, rad, tamMattnadRad } from '../djurskala';
 import { DAY, HONS, HOUR, INDIVID, byId, tamArt, fahusOf, hageById, iIstiden, kalender, tamAlder, tamNamn, tamEg, HO, hoI, hageVidVatten, bjornarOf, stridOf, djurOf, dragOf, fagelFlockar, faglarOf, grupperOf, halsaOf, kortTal, FLOCKARTER, flockGrupper, flockdjurOf, vargarOf } from '../../sim';
 import { djurBild, hasIcon, iconCanvas, iconImg } from '../../ikoner';
-import { bar, condBar, esc, pLink } from '../hjalp';
+import { esc, pLink } from '../hjalp';
 import { arTamt, djurSynliga, tamBild } from '../vaxter';
 import { s, ui } from '../lage';
 import type { Flik } from '../panel';
@@ -9,10 +9,6 @@ import type { Flik } from '../panel';
 // ett djur (steg 3.7.13): öppnas genom att trycka på det på kartan. Egenskaperna som staplar, som människornas (Björn efter
 // v159): namnet, stapeln och talet, och texten syns när man håller musen över raden. Stapeln för styrka och snabbhet är full
 // för den starkaste och snabbaste av arten (artens värde plus spannet mellan individerna, INDIVID.spann)
-// egenskapernas symboler (steg 11.14.1): styrkan musklen, snabbheten tassen, tåligheten skölden, modet svärdet och tamheten sin egen
-const EG_SYM: Record<string, string> = { Styrka: 'kb_sym_muskel', Snabbhet: 'kb_sym_tass', Tålighet: 'kb_sym_skold', Mod: 'kb_sym_svard', Tamhet: 'tamhet' };
-const rad = (namn: string, andel: number, varde: string, text: string, cls = '', sym = false) =>
-  `<dt title="${esc(text)}">${sym ? namn : EG_SYM[namn] && hasIcon(EG_SYM[namn]) ? `<span aria-label="${esc(namn)}">${iconImg(EG_SYM[namn], 16)}</span>` : esc(namn)}</dt><dd title="${esc(text)}">${cls === 'cond' ? condBar(andel) : bar(andel, cls)}<span>${varde}</span></dd>`;
 // porträttet på kortet (steg 9.2.51): det levande djuret från sidan, helt och i sina egna proportioner (bilden på kartan), aldrig
 // den döda bilden, som bara är kadavret på kartan. Gånger två, högst 64 punkter brett
 function levande(d: { art: string; id: number }) {
@@ -31,7 +27,6 @@ function tamPortratt(d: { id: number; art: string; born: number }) {
 // rutornas rader: symbolen och värdet med texten när musen är över, jämförelsen med de flesta av arten och procenten
 const rd = (sym: string, text: string, inre: string) => `<dt title="${esc(text)}">${sym}</dt><dd title="${esc(text)}">${inre}</dd>`;
 const jfr = (v: number, bas: number) => v > bas * 1.08 ? 'mer än de flesta' : v < bas * 0.92 ? 'mindre än de flesta' : 'som de flesta';
-const pr = (v: number) => `${Math.round(v * 100)} %`;
 // ett tamt djur (hund, får eller get, steg 9.8.1): porträttet, och raderna med samma etiketter i ord som de vilda djuren (steg 11.1.59:
 // Ålder, Mättnad, Vätska, Ägare, och Lojalitet, Ull, Mjölk och Plats); texten kommer fram när man håller musen över raden.
 // Allt läses ur simuleringens värden (tamAlder, hagen och fähusen); inget räknas om här
@@ -45,7 +40,7 @@ function tamHtml() {
     <div class="phead">${tamPortratt(d)}<div><h2 class="rutrub" data-passa="12">${esc(tamNamn(d))}</h2></div></div>
     <dl class="kv">
       ${rd('Ålder', `${alder} år gammal. ${tamNamn(d)} lever högst ${a.liv} år`, `${alder} år`)}
-      ${a.sjalv ? '' : rad('Mättnad', 1 - d.hunger, pr(1 - d.hunger), d.hunger >= 1 ? 'Svälter' : d.hunger >= 0.5 ? 'Hungrig: behöver mat' : 'Mätt', d.hunger > 0.6 ? 'low' : '')}
+      ${tamMattnadRad(d)}
       ${a.sjalv ? rd('Föda', `Letar mat själv i byn, så ingen matar ${tamArt(d.art).ord[3]}`, 'Letar själv') : ''}
       ${a.varper ? rd('Ägg', iIstiden(kalender(s, ui.nu).ai) ? 'Inga ägg i istiden' : `Värper ${kortTal(HONS.agg * DAY / HOUR)} ägg om året, utom i istiden. Äggen blir ägarens`, `${iIstiden(kalender(s, ui.nu).ai) ? 0 : kortTal(HONS.agg * DAY / HOUR)} ägg/år`) : ''}
       ${a.dricker === 0 ? '' : rad('Vätska', 1 - (d.torst ?? 0), d.torstTim ? `${Math.floor(d.torstTim)} h utan` : pr(1 - (d.torst ?? 0)), d.torstTim ? `Har inte fått vatten på ${Math.floor(d.torstTim)} timmar och ger ingen mjölk` : 'Vätskan: djuret dricker när den är slut, vid stranden, ur vattenhon eller snö', d.torstTim ? 'low' : 'skill', true)}

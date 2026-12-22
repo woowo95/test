@@ -7,6 +7,7 @@ import type { Flik } from '../panel';
 import { tradBild, tradBildUrl } from '../trad';
 import { buskBild } from '../buske';
 import { skaffasRader } from '../skaffas';
+import { tamMattnad } from '../djurskala';
 
 // en sak eller en hög (steg 2.3.5): öppnas genom att trycka på den i lagret, en hög, personens utrustning eller en
 // stations redskapsplats. Symbolen och namnet, skicket, vad som sliter på den just nu och hur länge den håller i den
@@ -93,12 +94,12 @@ function stubbe(i: number): Ruta | string {
       <dt>Ruttnar bort</dt><dd>om ${durTxt(Math.max(0, STUBBE_LIV - (s.now - u.t)))}</dd>
     </dl>` };
 }
-// hagen (steg 9.8.4): storleken, betet som är kvar, hur länge det räcker, djuren och staketets skick
+// hagen (steg 9.8.4): storleken, betet som är kvar, hur länge det räcker, djuren (ålder, mättnad och ägare) och staketets skick
 function hage(id: number): Ruta | string {
   const h = hageById(s, id);
   if (!h) return 'Hagen finns inte längre.';
   const b = hageBete(s, h), dj = djurIHagen(s, h), kant = hageKant(s, h), hela = kant.filter(i => harStaket(s, i)).length, dygn = hageDygn(s, h);
-  const djur = dj.map(d => { const q = d.agare !== undefined ? byId(s, d.agare) : undefined; return `${iconImg(TAMDJUR[d.art].ikon, 12)} ${esc(TAMDJUR[d.art].namn)}, ${Math.floor(tamAlder(s, d))} år, hunger ${Math.round(d.hunger * 100)} %${q ? `, ${pLink(q)}` : ', byns'}`; }).join('<br>');
+  const djur = dj.map(d => { const q = d.agare !== undefined ? byId(s, d.agare) : undefined, m = tamMattnad(d); return `${iconImg(TAMDJUR[d.art].ikon, 12)} ${esc(TAMDJUR[d.art].namn)}, ${Math.floor(tamAlder(s, d))} år${m ? `, mättnad ${m.tal}` : ''}${q ? `, ${pLink(q)}` : ', byns'}`; }).join('<br>');
   return { bild: iconImg('hage', 32), namn: 'Hage', kropp: `
     <dl class="kv">
       <dt>Storlek</dt><dd>${h.w} × ${h.h} rutor</dd>
