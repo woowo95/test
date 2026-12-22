@@ -181,7 +181,7 @@ export function nyGast(s: State, o: { id: number; namn: string; sex: 'm' | 'k'; 
   for (const k of SKILLS) skill[k] = o.skill?.[k] ?? ((HANT_SKILLS as readonly Skill[]).includes(k) ? o.skill?.hantverk ?? 0 : 0); // hantverkets färdigheter av hantverket (steg 13.9.7)
   const p = nyPerson({
     id: o.id, name: o.namn, sex: o.sex, born: o.fodd, gast: o.rad,
-    pot, skill, hunger: 0.8, rest: 0.9, social: 0.7, health: 1, warm: 1, toa: 0.8, torst: 1, blod: 1, habit: {}, thoughts: [],
+    pot, skill, hunger: 0.8, rest: 0.9, somn: 1, social: 0.7, health: 1, warm: 1, toa: 0.8, torst: 1, blod: 1, habit: {}, thoughts: [],
     x: o.x, y: o.y, fame: [], hue: Math.floor(r() * 360),
   });
   if (o.rad.klan !== undefined) p.fran = o.rad.klan;
@@ -225,7 +225,7 @@ export function gastTillbaka(s: State, p: Person) {
   Object.assign(p, JSON.parse(JSON.stringify(kp.kropp)), { id, x, y, gast });
   if (fran !== undefined) p.fran = fran;
   // livet hemma, förenklat
-  Object.assign(p, { health: 1, blod: 1, hunger: Math.max(p.hunger, 0.8), rest: 0.9, warm: 1, torst: 1, toa: 0.8 });
+  Object.assign(p, { health: 1, blod: 1, hunger: Math.max(p.hunger, 0.8), rest: 0.9, somn: 1, warm: 1, torst: 1, toa: 0.8 });
   for (const f of ['blot', 'sjuk', 'skador', 'svimmat', 'brinner', 'sickWhy', 'poisonUntil', 'sorg'] as const) p[f] = undefined;
   p.thoughts = p.thoughts.filter(t => t.until > s.now);
   delete kp.kropp; delete kp.borta;

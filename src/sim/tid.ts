@@ -102,6 +102,11 @@ export function hourOf(t: number) {
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)
 export const DAG_BORJAR = 7, DAG_SLUTAR = 19;
 export function isLight(t: number) { const h = hourOf(t); return h >= DAG_BORJAR && h < DAG_SLUTAR; }
+// hur djup natten är: 0 på dagen, i skymningen och i gryningen, jämnt upp till 1 mitt i natten (steg 16.1.140)
+export function nattDjup(t: number) {
+  const langd = 24 - (DAG_SLUTAR - DAG_BORJAR), h = (hourOf(t) - DAG_SLUTAR + 24) % 24; // timmar sedan det blev mörkt
+  return h < langd ? 1 - Math.abs(2 * h / langd - 1) : 0;
+}
 export function lightLevel(t: number) {
   const h = hourOf(t);
   if (h >= 7.5 && h < 18.5) return 1;

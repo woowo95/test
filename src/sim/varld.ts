@@ -372,6 +372,9 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
   }],
+  [83, 'kroppen har ett sömnbehov vid sidan av vilan (steg 16.1.140): alla i en sparad by börjar utsövda, som i en ny by', s => {
+    for (const p of s.people) p.somn ??= 1;
+  }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)

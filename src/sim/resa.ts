@@ -1350,8 +1350,8 @@ function seLangs(s: State, sl: Sallskap, fran: number, t: number, dt: number) {
 // sällskapet är hemma: resenärerna kommer in vid kanten de gick ut från, och djuren med dem
 export function hemkomst(s: State, sl: Sallskap, t: number) {
   const in_ = sl.ut?.kant ?? bynsMitt(s), b = sl.behov;
-  // var och en tar med sig sällskapets mättnad, vätska och ork (steg 15.1.89)
-  if (b) for (const p of resenarer(s, sl)) if (ute(p)) { p.hunger = b.matt; p.torst = b.vatska; p.rest = b.ork; }
+  // var och en tar med sig sällskapets mättnad, vätska och ork (steg 15.1.89). Orken på resan kommer av nattens sömn, så den är också sömnbehovet (steg 16.1.140)
+  if (b) for (const p of resenarer(s, sl)) if (ute(p)) { p.hunger = b.matt; p.torst = b.vatska; p.rest = p.somn = b.ork; }
   for (const p of resenarer(s, sl)) if (ute(p)) { const borta = t - (p.ute ?? t); kommHem(s, p, in_.x, in_.y); tanke(p, 'komHem', t); upplev(s, p, 'resaBarn'); if (borta >= RYKTE.berestDygn * DAY) handelse(s, p, 'reste'); } // (steg 12.1.131)
   for (const d of s.tamdjur ?? []) if (sl.djur.includes(d.id) && d.ute !== undefined) { delete d.ute; d.x = in_.x; d.y = in_.y; }
   vagnHem(s, sl, in_.x, in_.y);
