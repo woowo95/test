@@ -6606,3 +6606,39 @@ SCENARIER.slaktbesok = {
     ];
   },
 };
+
+SCENARIER.utbrytkunskap = {
+  text: 'Steg 16.3.269: en ny by kan nivå 1 och det grundarna kan (nyRad och utbrytning i grannbyar.ts, nyBy i byflytt.ts): en familj som bryter sig ut ur huvudbyn grundar en by som kan nivå 1 och det familjen kan, men inte det som bara de kvarvarande kan. En by som delar sig i världen ger sin nya by nivå 1 också när den själv saknar den',
+  kor: () => {
+    const s = SIM.createState(6, START), vl = s.varld!;
+    const grund = SIM.startTek(), kan = (r: SIM.VarldRad, ids: string[]) => ids.filter(id => r.tek.includes(id)).length;
+    const forsta = vl.rader!.filter(r => r.sort === 'by' && r.nr !== vl.huvud); // byarna som finns från början
+    // tre kedjor av tekniker med kraven: en som modern kan, en som barnet kan och en som bara de som stannar kan
+    const kedja = (id: string): string[] => [...new Set([...SIM.TEK[id]!.krav.flatMap(kedja), id])];
+    const mor = kedja('korg'), barnets = kedja('metspo'), kvar = kedja('kruka');
+    const m = nyInvanare(s, 'k', 26), f = nyInvanare(s, 'm', 28), c = nyInvanare(s, 'k', 9); m.partner = f.id; f.partner = m.id; c.mother = m.id; c.father = f.id;
+    const lar = (p: SIM.Person, ids: string[]) => { p.tek = Object.fromEntries(ids.map(id => [id, 1])); };
+    lar(m, mor); lar(f, []); lar(c, barnets);
+    for (const q of living(s)) if (![m, f, c].includes(q)) lar(q, [...grund, ...mor, ...barnets, ...kvar]);
+    f.tek = { bark: 0.5 }; // påbörjat är inte kunnat
+    const bara = kvar.filter(id => ![...grund, ...mor, ...barnets].includes(id)), extra = [...new Set([...mor, ...barnets])].filter(id => !grund.includes(id));
+    // valet av familj är slump; här flyttar just den, på samma väg som i spelet (leave och utbrytning)
+    const k = SIM.utbrytning(s, [m, f, c], SIM.KLAN.utbrytFran, SIM.leave(s, m, f, c))!, ny = vl.rader!.find(r => r.nr === k.rad)!;
+    const ord = (r: SIM.VarldRad) => r.tek.every((id, i) => SIM.TEK[id]!.krav.every(q => { const j = r.tek.indexOf(q); return j >= 0 && j < i; }));
+    const utan = SIM.nyGrannby(s, 12, 0), rad2 = vl.rader!.find(r => r.nr === utan.rad)!;
+    // en by i världen som delar sig: nivå 1 och en del av resten
+    const t = SIM.createState(6, START), tv = t.varld!, mb = tv.rader!.find(x => SIM.lever(tv, x))!;
+    mb.tal.folk = 40; mb.tek = SIM.TEKNIK.filter(q => q.niva <= 4).map(q => q.id);
+    const hel = SIM.nyBy(t, tv, mb, 4, t.now)!, over = SIM.kravForst(mb.tek).filter(id => !grund.includes(id));
+    mb.tek = []; const tom = SIM.nyBy(t, tv, mb, 4, t.now)!;
+    return [
+      [`familjens by ${ny.namn} kan nivå 1 (${kan(ny, grund)} av ${grund.length})`, grund.length > 0 && kan(ny, grund) === grund.length],
+      [`och det familjen kan därutöver, också barnet (${extra.join(', ')})`, extra.length > 1 && kan(ny, extra) === extra.length && kan(ny, mor) === mor.length && kan(ny, barnets) === barnets.length],
+      [`men inte det bara de som stannade kan (${bara.join(', ')}), och inget annat`, bara.length > 0 && kan(ny, bara) === 0 && ny.tek.length === grund.length + extra.length],
+      ['kraven står först', ord(ny)],
+      [`byarna från början (${forsta.length}) och en ny grannby utan grundare härifrån kan nivå 1`, forsta.length > 0 && forsta.every(r => r.tek.length > 0) && kan(rad2, grund) === grund.length && rad2.tek.length === grund.length],
+      [`en by som delar sig: den nya kan nivå 1 och ${kan(hel, over)} av moderbyns ${over.length} övriga, med kraven först`, kan(hel, grund) === grund.length && kan(hel, over) > 0 && kan(hel, over) < over.length && ord(hel)],
+      [`kan moderbyn inget kan den nya ändå nivå 1, och inget mer (${tom.tek.length})`, kan(tom, grund) === grund.length && tom.tek.length === grund.length],
+    ];
+  },
+};

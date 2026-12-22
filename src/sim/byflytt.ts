@@ -9,7 +9,7 @@
 //
 // Nya byar (steg 11.3.7): en grupp som flyttar kan i stället grunda en egen by på den närmaste lediga byplatsen inom räckhåll.
 // Chansen (NYBY.chans) växer med gruppens storlek (fullt från NYBY.grupp) och moderbyns (fullt från NYBY.moder). Den nya byn
-// minns sin moderby (raden.fran, ett släktband i byrel.ts), tar med sig sin del av maten och kan en del av moderbyns tekniker
+// minns sin moderby (raden.fran, ett släktband i byrel.ts), tar med sig sin del av maten och kan nivå 1 (startTek) och en del av moderbyns övriga tekniker
 // (NYBY.tek av var och en, och bara det vars krav den kan). Världens krönika får raden Delad.
 // Splittringen (steg 11.3.12): andelen i moderbyn med en annan tro än byns höjer chansen (NYBY.tro); de som har den tron går
 // med gruppen och den nya byn får den, annars tar gruppen med sig moderbyns tro.
@@ -37,7 +37,7 @@ import { personFart } from './resa';
 import { mots, nyttSlaktband, relation, grundlage } from './byrel';
 import { emigrationRate, hungerFlyttAv, LIV, matGottAv } from './liv';
 import { barkraft, lever, matDygn, styrkaMal } from './rad';
-import { BYSORTER, BysortDef, FlyttDelar, radKrok, radNr, tomTal, VarldRad } from './radtal';
+import { BYSORTER, BysortDef, FlyttDelar, kravForst, radKrok, radNr, tomTal, VarldRad } from './radtal';
 import { clamp } from './slump';
 import { KOHANDELSER, PERIODRADER, antalUr, periodSlut, varldSlump } from './varldslag';
 import { Varlden, varldMark } from './varlden';
@@ -209,8 +209,9 @@ function utflytt(s: State, vl: Varlden, r: VarldRad, grupp: number, t: number, k
 }
 // gruppen grundar en ny by på den närmaste lediga byplatsen inom räckhåll; undefined om ingen finns
 export const nyBy = (s: State, vl: Varlden, r: VarldRad, grupp: number, t: number) => utflytt(s, vl, r, grupp, t, 'by', ny => {
-  // teknikerna: var och en med chansen NYBY.tek, och bara det vars krav den nya byn kan (i moderbyns ordning, kraven först)
-  r.tek.forEach((id, j) => { if (varldSlump(vl, ny.nr, j, A.tek) < NYBY.tek && (TEK[id]?.krav ?? []).every(k => ny.tek.includes(k))) ny.tek.push(id); });
+  // teknikerna: nivå 1 från början (steg 16.3.269), och av moderbyns övriga var och en med chansen NYBY.tek, och bara det vars krav den nya byn kan (kraven först, annars i moderbyns ordning)
+  ny.tek = radKrok.startTek();
+  kravForst(r.tek).forEach((id, j) => { if (!ny.tek.includes(id) && varldSlump(vl, ny.nr, j, A.tek) < NYBY.tek && (TEK[id]?.krav ?? []).every(k => ny.tek.includes(k))) ny.tek.push(id); });
   delaTro(r, ny, grupp);
 }, 'delad');
 // gruppen slår läger som rövare på den närmaste lediga platsen inom räckhåll; undefined om ingen finns

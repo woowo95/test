@@ -23,7 +23,7 @@ import { streckAv } from './ord';
 import { nyaGrannar } from './grannat';
 import { byPlats, hinder, laggPlats, VarldPlats } from './landmarken';
 import { byRutor } from './placering';
-import { BYSORTER, radKrok, VarldRad } from './radtal';
+import { BYSORTER, kravForst, radKrok, tekAvFolk, VarldRad } from './radtal';
 import { FORHIST, forhistoria } from './forhistoria';
 import { narmasteMal } from './vagval';
 import { varldHandelse } from './varldkronika';
@@ -38,12 +38,12 @@ function hemAv(v: VarldMark, h: VarldPlats | undefined, p: VarldPlats) {
   const r = h ? streckAv(Math.atan2(p.y - h.y, p.x - h.x)) : undefined;
   return { hem: r ? `${m.bestamd} i ${r}` : m.bestamd, sallsynt: [...m.sallsynt] };
 }
-// förbindelsen får sin rad i världen, på platsen
+// förbindelsen får sin rad i världen, på platsen; en ny by kan nivå 1 från början, som testbyarna (steg 16.3.269)
 function nyRad(s: State, k: Klan, p: VarldPlats | undefined): VarldRad {
   const vl = s.varld!;
   const r: VarldRad = {
     nr: vl.nastaRad = (vl.nastaRad ?? 0) + 1, sort: 'by', namn: k.namn, grundad: p?.fran ?? s.now, t: s.now,
-    tal: { folk: k.folk, mat: radKrok.startMat(k.folk), rikedom: k.resurser, silver: 0, styrka: k.styrka, kraft: 0 }, tek: [], fasta: [], syn: k,
+    tal: { folk: k.folk, mat: radKrok.startMat(k.folk), rikedom: k.resurser, silver: 0, styrka: k.styrka, kraft: 0 }, tek: radKrok.startTek(), fasta: [], syn: k,
     ...(p ? { x: p.x, y: p.y } : {}),
   };
   (vl.rader ??= []).push(r);
@@ -120,6 +120,7 @@ export function utbrytning(s: State, grupp: Person[], pop: number, bar?: Record<
   k.styrka = Math.max(1, vuxna.length);
   const r = s.varld?.rader?.find(x => x.nr === k.rad);
   if (r) { r.grundad = s.now; r.fran = s.varld!.huvud; r.tal.styrka = k.styrka; varldHandelse(s.varld!, 'delad', s.now, { by: s.varld!.huvud, mot: r.nr }); }
+  if (r) r.tek = [...new Set([...r.tek, ...kravForst(tekAvFolk(grupp))])]; // och det de som flyttade kan (steg 16.3.269)
   if (r && bar) radKrok.last(r, bar); // det de bar följer med till den nya byn (steg 15.1.192)
   // de berättar för dem de känner i byn var de slår sig ner (steg 16.3.268)
   const p = r && byPlats(s.varld!, r.nr);
