@@ -574,26 +574,28 @@ export function arbTimTimme(s: State, dtSec: number) {
   vikterCache.delete(s);
 }
 const redFart = (act: Act, k: string) => redskapTal(act, k).fart * redskapGer(act, k);
-// den andel av tiden i handlingen act som redskapet k sparar mot det bästa redskap i raden som byn redan har
-function sparadAndel(s: State, act: Act, k: string) {
+// den andel av tiden i handlingen act som redskapet k sparar mot det bästa redskap i raden som byn redan har, eller med fam mot det
+// bästa som någon av dem äger: familjens egen brist mäts mot familjens redskap, och kundens mot att inte ha något (tom lista)
+function sparadAndel(s: State, act: Act, k: string, fam?: readonly number[]) {
   const rad = ACTS[act].redskap!, fk = redFart(act, k);
   if (!(fk > 0)) return 0;
   const ks = Object.keys(rad), n: Record<string, number> = {};
-  for (const t of tingOf(s)) if (rad[t.k]) n[t.k] = (n[t.k] ?? 0) + 1;
+  for (const t of tingOf(s)) if (rad[t.k] && (!fam || t.agare !== undefined && fam.includes(t.agare))) n[t.k] = (n[t.k] ?? 0) + 1;
   let har = ks.some(j => rad[j].kravs) ? 0 : 1;
   for (const j of ks) {
     const g = gruppOf(j), f = redFart(act, j);
     if (f <= har) continue;
     const antal = ks.reduce((a, i) => a + (gruppOf(i) === g && redFart(act, i) >= f ? n[i] ?? 0 : 0), 0);
-    if (antal >= Math.max(1, REDSKAPMAL[g] ? villAv(s, g) : 0)) har = f;
+    if (antal >= Math.max(1, !fam && REDSKAPMAL[g] ? villAv(s, g) : 0)) har = f;
   }
   return Math.max(0, 1 - har / fk);
 }
 // redskapets vikt: timmarna om dygnet i handlingarna där det används gånger den andel av tiden det sparar, gånger tidVarde
-export const redskapVikt = (s: State, k: string) => actsOf(k).reduce((a, act) => a + (s.arbTim?.[act] ?? 0) * sparadAndel(s, act, k), 0) * PROJEKT_TAL.tidVarde;
+export const redskapVikt = (s: State, k: string, fam?: readonly number[]) => actsOf(k).reduce((a, act) => a + (s.arbTim?.[act] ?? 0) * sparadAndel(s, act, k, fam), 0) * PROJEKT_TAL.tidVarde;
 // vikterna räknas en gång i timmen, när arbetstimmarna räknats (TAKTER), eller när någon frågar första gången i timmen
 const vikterCache = new WeakMap<State, { h: number; v: Map<string, number> }>();
-function sparadVikt(s: State, ks: readonly string[]) {
+function sparadVikt(s: State, ks: readonly string[], fam?: readonly number[]) {
+  if (fam) return Math.max(0, ...ks.map(k => redskapVikt(s, k, fam))); // familjens räknas när den frågas, så att en laddad by räknar som den levande
   const h = Math.floor(s.now / HOUR);
   let c = vikterCache.get(s);
   if (!c || c.h !== h) vikterCache.set(s, c = { h, v: new Map() });
@@ -611,7 +613,7 @@ const arvdVikt = (s: State, d: ProjektDef) => { const x = d.arver ? s.projektSak
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-const viktNu = (s: State, d: ProjektDef) => (d.sparar ? sparadVikt(s, d.sparar) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+const viktNu = (s: State, d: ProjektDef, fam?: readonly number[]) => (d.sparar ? sparadVikt(s, d.sparar, fam) : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {
@@ -645,10 +647,13 @@ export const bristNu = (s: State, k: string) => {
 // det projektet k gör (redskapen i gruppen, det som tillverkas): ägarens förrådsmål för affären räknas som en egen brist (steg 15.1.97)
 const projektGer = (k: string): readonly string[] => GORS[k] ?? (TILLVERKA[k] ? [TILLVERKA[k].ger] : []);
 export function personVarde(s: State, k: string, fam: readonly Person[], om: number, p?: Person) {
-  const d = PROJEKT[k], e = Math.min(1, (d.egen ? d.egen(s, fam, p) : 0) + (p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0));
+  // det egna väger efter vad det sparar den som saknar det (steg 6.1.16 och 16.3.314): familjens brist mot det familjen äger, och det
+  // affären sålt mot kunden som inget har, också när byn i stort har nog
+  const d = PROJEKT[k], eg = Math.min(1, d.egen ? d.egen(s, fam, p) : 0), af = Math.min(1 - eg, p && s.foretag?.length ? foretagBrist(s, p.id, projektGer(k)) : 0);
   // det de andra redan är på väg att göra räknas med (steg 12.1.53)
   const b = om ? Math.max(0, bristNu(s, k) - paVagDel(s, d, p)) : 0;
-  return viktNu(s, d) * (b * om + e) / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
+  const v = (b * om ? viktNu(s, d) * b * om : 0) + (eg ? viktNu(s, d, fam.map(q => q.id)) * eg : 0) + (af ? viktNu(s, d, []) * af : 0);
+  return v / Math.max(PROJEKT_TAL.minKostnad, kostnadFor(s, d, p));
 }
 // kostnaden för p (steg 13.9.8): arbetet räknas i p:s egna timmar, så den skicklige ser mer värde per timme i det hen är bra på
 // Ett påbörjat projekt kostar bara det som är kvar (steg 15.1.218): det som redan lagts ner är gjort, som den fällda stammen

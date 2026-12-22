@@ -28,6 +28,7 @@ SCENARIER.arbetsam = {
     const t = testBy(10); byggare(t);
     t.ting = SIM.tingOf(t).filter(x => x.k !== 'yxa' && x.k !== 'jarnyxa');
     for (const p of living(t)) (p.tek ??= {}).vavstol = 1;
+    t.arbTim = { hugga: 4 }; // byn har arbetat med det: ett redskap är värt den tid det sparar (steg 16.3.314), och den nya byn har inga timmar ännu
     const p0 = SIM.projektAkut(t, {}), py = SIM.projektAkut(t, { yxa: 1 }), pk = SIM.projektAkut(t, { kudde: 1 });
     const { s, h } = byggBy();
     SIM.arbetsTimme(s);

@@ -71,6 +71,7 @@ SCENARIER.jaget = {
   kor: () => {
     const { personVarde, omtankeMed, familjOf, OMTANKE } = SIM;
     const s = by(4), p = vuxna(s)[0], fam = familjOf(s, p.id);
+    s.arbTim = Object.fromEntries(SIM.actsOf('kniv').map(a => [a, 2])); // byn har arbetat med det: ett redskap är värt den tid det sparar (steg 16.3.314), och den nya byn har inga timmar ännu
     // ingen i familjen har en kniv: det egna läggs till byns värde
     const by0 = projektVarde(s, 'kniv'), mitt = personVarde(s, 'kniv', fam, 1);
     // en annan familj äger knivar nog för byn: byn saknar ingen, men p:s familj saknar en
@@ -232,6 +233,7 @@ SCENARIER.omtanke = {
     // osams med byn: det egna går före byns. Byn saknar inga knivar men p:s familj saknar en
     const annan = vuxna(s).find(q => !fam.includes(q))!;
     for (let i = 0; i < 6; i++) addTool(s, 'kniv', annan);
+    s.arbTim = Object.fromEntries(SIM.actsOf('kniv').map(a => [a, 2])); // byn har arbetat med det: ett redskap är värt den tid det sparar (steg 16.3.314), och den nya byn har inga timmar ännu
     const f = dangers(s), vanligVal = bastaProjekt(s, p, f);
     for (const q of andra) if (!fam.includes(q)) SIM.getRel(s, p, q).op = -100;
     SIM.omtankeTimme(s); const osams = SIM.omtanke(s, p);
