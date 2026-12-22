@@ -10,7 +10,7 @@ import { SCENARIER } from './hjalp';
 const bars = (p: Person) => (p.task?.carry ?? 0) + Object.values(p.task?.items ?? {}).reduce((a, n) => a + Math.floor(n + 1e-9), 0);
 
 SCENARIER.rutsaker = {
-  text: 'Steg 9.2.53: varje ruta har ett helt antal saker, bilden visar det antalet (sakerPaMarken), och den som plockar tar en sak från en ruta som har saker, så att rutan får en mindre',
+  text: 'Steg 9.2.53: varje ruta har ett helt antal saker, bilden visar det antalet (sakerPaMarken), och den som plockar tar en sak från en ruta som har saker, så att rutan får en mindre. Tändmaterialet plockas likadant (steg 16.3.261): av den som gått ut efter det och i förbifarten bredvid bären, och räknas med',
   kor: () => {
     let hela = true, rutor = 0, medSaker = 0, plock = 0, franTom = 0, enMindre = 0;
     for (const seed of [42, 7]) {
@@ -21,12 +21,15 @@ SCENARIER.rutsaker = {
       }
       // samlarna följs i steg om två sekunder i sex timmar: varje gång bördan växer var rutan hen stod på inte tom, och den fick en mindre
       for (let i = 0; i < 6 * 1800; i++) {
-        const fore = new Map<number, { x: number; y: number; slag: 'samla' | 'grenar'; c: number; b: number }>();
+        // det som ligger på rutan för den som plockar: turens mål (tändmaterialet), annars det bilden visar, och för bärplockaren
+        // tändmaterialet som kan tas i förbifarten
+        const pa = (t: SIM.Task, x: number, y: number) => (SIM.turMal(t) ? 0 : SIM.sakerPaMarken(s, t.act === 'samla' ? 'samla' : 'grenar', x, y).reduce((a, q) => a + q.n, 0)) + (t.act === 'samla' ? (SIM.turMal(t) ?? SIM.tandSlag()).reduce((a, k) => a + SIM.tandPaRutan(s, k, x, y), 0) : 0);
+        const fore = new Map<number, { x: number; y: number; t: SIM.Task; c: number; b: number }>();
         for (const p of living(s)) {
           const t = p.task;
-          if (!t || t.phase !== 'do' || t.hopp || t.sok || t.tandmat || (t.act !== 'samla' && t.act !== 'ved')) continue;
-          const x = Math.floor(t.tx), y = Math.floor(t.ty), slag = t.act === 'samla' ? 'samla' : 'grenar';
-          fore.set(p.id, { x, y, slag, c: SIM.sakerPaMarken(s, slag, x, y).reduce((a, q) => a + q.n, 0), b: bars(p) });
+          if (!t || t.phase !== 'do' || t.hopp || t.sok || (t.act !== 'samla' && t.act !== 'ved')) continue;
+          const x = Math.floor(t.tx), y = Math.floor(t.ty);
+          fore.set(p.id, { x, y, t, c: pa(t, x, y), b: bars(p) });
         }
         const dag = Math.floor(s.now / SIM.DAY);
         step(s, 2);
@@ -35,7 +38,7 @@ SCENARIER.rutsaker = {
           if (!f || !p.task || bars(p) <= f.b) continue;
           plock++;
           if (f.c <= 0) franTom++;
-          if (Math.floor(s.now / SIM.DAY) === dag && SIM.sakerPaMarken(s, f.slag, f.x, f.y).reduce((a, q) => a + q.n, 0) < f.c) enMindre++;
+          if (Math.floor(s.now / SIM.DAY) === dag && pa(f.t, f.x, f.y) < f.c) enMindre++;
         }
       }
     }
@@ -140,6 +143,7 @@ SCENARIER.horsagatom = {
 // Orsaken till klungan: inom synvidden valde var och en sin sträcka (strackaFran) bara efter avståndet, utan att se vart de andra
 // gick, så alla fem gick samma väg och stod på samma ruta, buske för buske; bara nästa mål längre bort (nastaMal) räknade de andra
 SCENARIER.samlarklunga = {
+  lang: true,
   text: 'Samlare i klunga (steg 12.1.33, strackaFran i steg.ts och bilden i ui/manniskor.ts): fem samlare som börjar på samma ruta vid en strand med bärbuskar sprider sig, i stället för att stå på samma ruta, och ingen står kvar på en tom ruta; den som står på samma ruta som en annan ritas bredvid',
   kor: () => {
     let samSek = 0, delad = 0, tomStill = 0, langstTom = 0, fall = 0;
@@ -147,7 +151,7 @@ SCENARIER.samlarklunga = {
     // synhåll går alla dit. Här har en full ruta en hel sak, så att det finns rutor att sprida sig mellan
     const LAG = ['bar', 'rotter'] as const, saker0 = LAG.map(j => SIM.FYND[j].saker);
     for (const j of LAG) SIM.FYND[j].saker = 1;
-    try { for (const seed of [42, 7, 3]) {
+    try { for (const seed of [42, 7, 3, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12]) { // många stränder: på tre blev det bara ett par minuters plockande, och en enda klunga avgjorde
       const s = createState(seed, START), tiles = getMap(s.seed).tiles, m = bynsMitt(s);
       for (let k = 0; k < 24 * 60 && Math.floor(SIM.hourOf(s.now)) !== 9; k++) step(s, 60); // på förmiddagen
       // stranden närmast byn med flest bär och rötter inom tre rutor (det samlaren ser och plockar)

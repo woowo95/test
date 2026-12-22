@@ -233,15 +233,16 @@ export function slitRygg(s: State, t: Ting, y: number, haller: number) {
 }
 // ryms bördan b i p:s fria händer (och ryggsäcken)?
 export const ryms = (s: State, p: Person) => { const pl = handPlatser(s, p); return (b: Record<string, number>) => !!fordela(pl, b); };
+// ryms bördan b på turen t: på kälken om hen drar en (steg 10.10.2), annars i händerna?
+export const rymsPaTuren = (s: State, p: Person, t: Task) => { const fo = fordonI(s, t); return fo && !fo.f.falt ? rymsI(fo) : ryms(s, p); };
 // är bördan full: ryms inte en sak till av det arbetet ger (steg 6.1.8)?
 export const fullBorda = (s: State, p: Person, t: Task) => !rymsTurMer(s, p, t, bordSlag(t));
 // ryms en sak till av det turen gäller, ovanpå bördan b (slag → vikt)? Det är turens mål (hö, grenar, en vild ört, vilda frön: rundMal i steg.ts, steg 13.10.7), annars det
 // arbetet ger och det rundan plockat på turen (rötterna, svampen). Det man plockar i förbifarten tas bara med om det gör, så att
 // det inte tränger undan det turen gäller (steg 15.1.44)
 export function rymsTurMer(s: State, p: Person, t: Task, b: Record<string, number>) {
-  const till = rundMal(t) ?? [carryKind(t.act), ...(t.plockat ?? [])], fo = fordonI(s, t);
-  if (fo && !fo.f.falt) return till.some(k => rymsI(fo)({ ...b, [k]: (b[k] ?? 0) + viktOf(k) })); // kälken (steg 10.10.2)
-  return till.some(k => !!fordela(handPlatser(s, p), { ...b, [k]: (b[k] ?? 0) + viktOf(k) }));
+  const till = rundMal(t) ?? [carryKind(t.act), ...(t.plockat ?? [])], ny = rymsPaTuren(s, p, t);
+  return till.some(k => ny({ ...b, [k]: (b[k] ?? 0) + viktOf(k) }));
 }
 // hur mycket p kan bära i de fria händerna, i vikt (för texterna och testerna)
 export const bordPlats = (s: State, p: Person) => handPlatser(s, p).reduce((a, x) => a + x.kap, 0);

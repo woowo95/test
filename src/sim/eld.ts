@@ -12,7 +12,7 @@ import { tal } from './ord';
 import { allaBarn } from './uppvaxt';
 import { kronikaBer, personFalt } from './berattelser';
 import { addTo, amountOf, type Uttag, avbryt, fetchSpot, iBordan, iHelaForradet, ownsAmount, takeLimit, use, put, villageAmount } from './lager';
-import { type Materialslag, type TandRoll, materialBuffert, overOchUnder, tandBuffert, tandRoll, tandSlag } from './forradsmal';
+import { type Materialslag, type TandRoll, materialBuffert, tandBuffert, tandRoll, tandSlag } from './forradsmal';
 import { Behov, getable, isFamily, takeMaterial } from './behov';
 import { Del, addDel } from './egendom';
 import { coldOf, hardVinter, temperature, vaderNu, VADER } from './vader';
@@ -32,11 +32,10 @@ import { angAt } from './slatter';
 import { arBuske, grenFaktor } from './buskar';
 import { moodOf } from './humor';
 import { duty } from './seder';
-import { kunnighet } from './ekonomi';
 import { clamp, rnd } from './slump';
 import { BLOTVED, torrVed } from './blotved';
 import { ARSTID, ageIndex, iIstiden, isLight } from './tid';
-import { ACTS, type Act, SNABBARE } from './handlingar';
+import { ACTS, type Act } from './handlingar';
 import { ovaArbete } from './kunna';
 import { ELDARBETEN } from './eldarbeten';
 const ACT_NAMN = (a: Act) => ACTS[a].namn;
@@ -81,9 +80,6 @@ export const ELD = balans('eld', {
   naverChans: 1.5, // en näver i stället för höet gör chansen att lyckas så många gånger större (steg 6.3.3)
   flintSprack: 0.004, // chansen att det som slår eller slås mot (IGNITERS.slar) spricker vid ett misslyckat försök
   tandGlad: 0.15, tandGladDygn: 0.5, // glädjen över att tända elden och hur länge den varar (dygn)
-  // samla tändmaterial, stenar och flinta (forageItems): per arbetstimme gånger kunnigheten
-  hoTakt: 3, // hö (gånger tidsålderns ARSTID.hoPerTid)
-  grenarTakt: 3, // grenar (gånger ARSTID.grenarIstid i istiden)
   // tändmaterialet på rutan (steg 9.3.4, tandPaRutan): hö i gräset och kvistar på all mark, hela saker, efter årstiden
   kvistSaker: 6, // kvistar på en ruta (gånger ARSTID.grenarIstid i istiden och fler vid buskarna)
   tandAter: 16, // det som plockats av tändmaterialet växer tillbaka med så här många saker per dygn (år i spelet)
@@ -627,21 +623,6 @@ export function eldForst(s: State, p: Person, act: Act): { ok: boolean; gor?: { 
   const k = hamtaSlag(s, p);
   return { ok: true, gor: { act: 'elda', spot: fetchSpot(s, k, p, () => takeLimit(s, k, p)), dur: ELD.hamtaTim * HOUR, ref: f.id, why: why(`lägger ${han(p)} ved på elden`) } };
 }
-// samling hittar tändmaterial, sten och flinta när förrådet behöver det
-// fart: hö och grenar växer på platsen och hittas lika mycket fortare som det man samlar (steg 2.12.4); stenar och flinta letar man efter
-export function forageItems(s: State, p: Person, dtSec: number, fart = 1): Record<string, number> | undefined {
-  const ai = ageIndex(s), hrs = dtSec / HOUR_S * SNABBARE, vaxer = hrs * fart; // allt man skaffar går fortare sedan steg 1.5.13
-  const sk = kunnighet(p.skill.samla);
-  const got: Record<string, number> = {};
-  // under bufferten plockas materialet i förbifarten, och den som gått ut för att hämta det plockar en hel börda (FORRADSMAL, steg 6.2.14):
-  // över taket blir turerna allt mer sällsynta i valet (fylla_ på Förbättra), men de slutar inte tvärt (steg 13.8.4)
-  const mal = p.task && turMal(p.task), plocka = (k: Tand) => mal ? mal.includes(k) : p.task?.hamtar === k || overOchUnder(s, k, p.task?.items?.[k] ?? 0).under;
-  // tändmaterialet är hela saker på rutan (steg 9.3.4): arbetet mot nästa sak ligger hos personen, och en hel sak tas från rutan
-  // där hen är när arbetet räcker. Finns inget kvar där blir det inget, och arbetet väntar (högst en sak)
-  if (plocka('torrgras')) tandTa(s, p, got, 'torrgras', ELD.hoTakt * ARSTID.hoPerTid[ai] * sk * vaxer);
-  if (plocka('grenar')) tandTa(s, p, got, 'grenar', ELD.grenarTakt * (iIstiden(ai) ? ARSTID.grenarIstid : 1) * sk * vaxer * (p.task ? grenFaktor(groundOf(s), tileOf(p.task.tx, p.task.ty)) : 1)); // fler vid buskarna (steg 6.5.3)
-  return Object.keys(got).length ? got : undefined;
-}
 // turens mål (steg 13.10.7): det den som samlar gick ut efter och plockar tills händerna är fulla eller passet är slut. Hö och
 // kvistar åt den som hämtar tändmaterial, annars höet eller grenarna uppgiften hämtar till ett bygge, ett projekt eller förrådet
 // (tändmaterialet är raderna med fältet tand i MATERIALMAL, tandSlag i forradsmal.ts, steg 16.3.124)
@@ -695,16 +676,6 @@ export function tandPlocka(s: State, k: Tand, x: number, y: number) {
   if (k === 'torrgras') { const g = groundOf(s), i = y * W + x; g.cover[i] = Math.max(MARK.stubb, Math.min(1, g.cover[i]) - MARK.hoTacke); return; }
   const key = kvistKey(y * W + x);
   (s.plockat ??= {})[key] = { n: plockatKvar(s, key, ELD.tandAter) + 1, t: s.now };
-}
-// arbetet v mot tändmaterialet av slaget k: hela saker från rutan där p arbetar, så många som arbetet räcker till och rutan har
-function tandTa(s: State, p: Person, got: Record<string, number>, k: Tand, v: number) {
-  const x = Math.floor(p.task?.tx ?? p.x), y = Math.floor(p.task?.ty ?? p.y), d = (p.delar ??= {}), nyck = 'tand:' + k;
-  let t = (d[nyck] ?? 0) + v, n = 0;
-  while (t >= 1 - 1e-9 && tandPaRutan(s, k, x, y) > 0) { tandPlocka(s, k, x, y); t -= 1; n++; }
-  t = Math.min(t, 1 - 1e-6); // på en tom ruta väntar arbetet, högst en sak
-  if (t > 1e-9) d[nyck] = t; else delete d[nyck];
-  if (!Object.keys(d).length) p.delar = undefined;
-  if (n) got[k] = n;
 }
 // så många dygn bränslet i förrådet räcker
 export function woodDays(s: State) { return fuelStock(s) / vedPerDygn(s); }

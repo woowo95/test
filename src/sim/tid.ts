@@ -12,7 +12,6 @@ export const kallTid = (ai: number) => foreIstiden(ai) || iIstiden(ai); // infö
 export const ARSTID = balans('arstid', {
   // vad byn väljer (val.ts)
   // att skaffa och förvara
-  hoPerTid: [0.25, 0.6, 1, 1.3], // hur mycket hö det finns att samla, per tidsålder (istid, vår, sommar, höst)
   grenarIstid: 0.6, // grenar går att samla så här mycket i istiden (eld.ts)
   tandIstid: 0.6, // chansen att tända elden är så här mycket av den vanliga i istiden (eld.ts)
   slitIstid: 1.5, // husen slits så här mycket fortare i istiden (bygg.ts)
