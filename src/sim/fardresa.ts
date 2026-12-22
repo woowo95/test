@@ -15,14 +15,14 @@ import { ledEg } from './vacktfasta';
 import { radDoda } from './rad';
 import { gruppAv, radHar, radTaUr, radTar, sakerIGrupp } from './priser';
 import { DJUR } from './redskap';
-import { viktOf } from './saker';
+import { KLAD_SLAG, SAKER, viktOf } from './saker';
 import { grundvarde } from './varde';
 import { arHallbar } from './matlagning';
 import { enhet } from './radanfall';
 import type { VarugruppId } from './priser';
 import { tamArt, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv } from './fordon';
-import { lastFartAv, orkFart, resFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaDagAv, letaFartAv, letaNu, letaTaktVid, letaText, letaValAv, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
+import { lastFartAv, orkFart, resFart, resSnoFart, vagnFartPa, behovSteg, halsaPaVagen, karlFor, vagForlustLangs, vagSkada, vantadOrkFart, FARDVAG, fullaKlunkar, hallerDygn, klunkarAv, vattenSakFor, packaMat, vagHandelser, harNatt, letaDagAv, letaFartAv, letaNu, letaTaktVid, letaText, letaValAv, margAv, matPerResenar, MATSLUT, MATSLUT_IDS, RESA, vagDygn, type MatLage, type Sallskap } from './resa';
 import { varldMark, Varlden } from './varlden';
 import { byPlats, varldPlatsNr } from './landmarken';
 import { VARLD, type Fardsatt } from './varldmark';
@@ -82,12 +82,17 @@ function fardBar(vl: Varlden, f: RadFard) {
   const djur = art && djurAv(f) ? lassAv(FORDON.packsadel!, { art }) : 0, vagnar = fr && art ? (f.last!.vagnar ?? 0) * lassAv(fr, { art }) : 0;
   return fardAntal(f, BYHANDLING.barare) * (RESA.hander + (r?.tek.includes('ryggsack') ? RESA.rygg : 0)) + djur + vagnar;
 }
+// snöns fart för folk från en by med teknikerna tek (steg 16.3.272): kan byn göra ett plagg som tar bort snöns broms (snoTar i
+// klader.ts, snöskorna) går de med det på sig, annars bromsar snön dem som huvudbyns resenärer utan
+const snoTarFor = (tek: readonly string[]) => KLAD_SLAG.reduce((a, k) => { const t = SAKER[k]!.skaffa?.tek; return !t || tek.includes(t) ? Math.max(a, SAKER[k]!.klad?.snoTar ?? 0) : a; }, 0);
+export const fardSnoFart = (s: State, tek: readonly string[]) => resSnoFart(s, () => [snoTarFor(tek)]);
 // färdens fart nu; utanLast: när färden packar, före lasten och orken (som sällskapets i packbehov)
 export function fardFart(s: State, vl: Varlden, f: RadFard, o: { utanLast?: true } = {}) {
   const art = f.last?.djur, fr = fardFordon(f), farter = [f.gang ?? 1];
   if (art && djurAv(f)) farter.push(tamEg({ art }).snabbhet);
   if (fr && art && f.vg?.ruta !== undefined) farter.push(vagnFartPa(s, fr, { art }, f.vg.ruta));
-  return o.utanLast ? resFart(s, farter, 1, 1, {}) : resFart(s, farter, 1, lastFartAv(fardBar(vl, f), fardVikt(f)), f);
+  const sno = fardSnoFart(s, radNr(vl, f.fran)?.tek ?? []);
+  return o.utanLast ? resFart(farter, 1, 1, sno, {}) : resFart(farter, 1, lastFartAv(fardBar(vl, f), fardVikt(f)), sno, f);
 }
 // det en färd från byn r packar och väntas behöva (steg 16.1.61, ett ställe för packaFard och fardRisk): n personer går från a
 // till mal och ger sig av t0 i farten fart. Dygnen dit (och hem, när hem; de som flyttar går bara dit) och tiden nere i
@@ -159,7 +164,7 @@ export function fardRisk(s: State, vl: Varlden, r: VarldRad, mal: { x: number; y
   // i en flyttfärd, flyttGang) i snöns fart, på färdsättets väg (fs); dygnen, säckarna, bärförmågan och maten som när färden packar
   // (fardPlan, steg 16.1.61)
   const hem = o.hem ?? true, marg = o.marg ?? RESA.margMitt;
-  const plan = fardPlan(s, v, r, a, mal, { n, t0: s.now, fart: resFart(s, [o.gang ?? 1], 1, 1, {}), fs: o.fs, nere: o.nere, marg, hem });
+  const plan = fardPlan(s, v, r, a, mal, { n, t0: s.now, fart: resFart([o.gang ?? 1], 1, 1, fardSnoFart(s, r.tek), {}), fs: o.fs, nere: o.nere, marg, hem });
   if (!plan) return { kost: 0, dod: 0 };
   const { sackar, fl } = plan, pm = o.mat === false ? undefined : plan.pm;
   const saknas = pm ? pm.saknas : 0, utanMat = saknas / matPerResenar() / n; // dygn utan mat per resenär (mat: false för de som flyttar, som tar sin del av maten med sig)

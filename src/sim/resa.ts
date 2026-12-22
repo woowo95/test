@@ -54,6 +54,7 @@ import { Varlden, varldMark } from './varlden';
 import { LANDMARKEN, byPlats, kandPlats, varldPlatserPa, varldPlatsNr, type VarldPlats } from './landmarken';
 import { clamp } from './slump';
 import { ryggsack } from './utrustning';
+import { snoTarAv } from './gang';
 import { Tamdjur, tamArt, tamdjurOf, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv, lediga, taFordon, valjDragfordon, type FordonRad, type Underlag } from './fordon';
 import { ledigtTing, tingOf, type Ting } from './agande';
@@ -126,7 +127,7 @@ export const RESA = balans('resa', {
   // farten (steg 11.5.7)
   fartBarn: 0.75, fartGammal: 0.75, fartBen: 0.5, // barn och gamla, och den med skadade ben (ner till så här)
   lastFran: 0.5, lastMin: 0.8, // lasten bromsar över så stor del av bärförmågan, jämnt ner till lastMin vid full last
-  snoFran: 0.3, snoFart: 0.8, // så mycket snö på marken, och farten i den
+  snoFran: 0.3, snoFart: 0.8, // så mycket snö på marken, och farten i den för den som går utan snöskor (resSnoFart)
   dagTim: 12, // timmar i gång per dygn (dagsljuset, isLight)
   // besöket hos en rad (steg 11.5.8)
   besokInst: 2, // så mycket bättre blir inställningen hos byn som får besök
@@ -1192,11 +1193,19 @@ export function lastFartAv(bar: number, vikt: number) {
   const x = bar > 0 ? vikt / bar : 1;
   return x <= RESA.lastFran ? 1 : Math.max(RESA.lastMin, 1 - (1 - RESA.lastMin) * (x - RESA.lastFran) / (1 - RESA.lastFran));
 }
+// snöns fart på resan (Farten i tal, steg 16.3.272): snön bromsar till RESA.snoFart för dem som går utan snöskor, och snöskorna
+// tar bort samma del av bromsen som i byn (snoTar i klader.ts). tar = den del av bromsen som är borta för varje resenär;
+// sällskapets broms är snittet av dem, efter hur många som bär snöskor
+export function resSnoFart(s: State, tar: () => number[]) {
+  if (snoPaMarken(s) < RESA.snoFran) return 1;
+  const l = tar();
+  return 1 - (1 - RESA.snoFart) * (1 - (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0));
+}
 // en resas fart (Farten i tal, steg 16.3.310): den långsammaste av farterna (en frisk vuxen 1) gånger båren (bar), lastens,
-// snöns och orkens fart; ett ställe för huvudbyns sällskap (sallskapFart) och världens färder (fardFart i fardresa.ts)
-export function resFart(s: State, farter: number[], bar: number, last: number, sl: { behov?: ResBehov }, ork?: number) {
+// snöns (sno, resSnoFart) och orkens fart; ett ställe för huvudbyns sällskap (sallskapFart) och världens färder (fardFart i fardresa.ts)
+export function resFart(farter: number[], bar: number, last: number, sno: number, sl: { behov?: ResBehov }, ork?: number) {
   const lang = farter.length ? Math.min(...farter) : 1;
-  return lang * bar * last * (snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1) * orkFart(sl, ork);
+  return lang * bar * last * sno * orkFart(sl, ork);
 }
 export function sallskapFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const buren = om.buren ?? sl.buren ?? [], bars = new Set(buren.map(b => b[0]));
@@ -1205,7 +1214,9 @@ export function sallskapFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const farter = [...folk.map(p => { const h = ridHast(s, sl, p.id); return h ? ryttarFart(h) : Math.min(1, personFart(s, p)); }), ...djur.map(d => tamEg(d).snabbhet)];
   const dd = dragdjur(s, sl), f = vagnRad(sl);
   if (dd && f && sl.ruta !== undefined) farter.push(vagnFartPa(s, f, dd, sl.ruta)); // vagnen i sin fart på rutans underlag (steg 12.1.10)
-  return resFart(s, farter, buren.some(b => b[1] === 'bar') ? RESA.barFart : 1, lastFart(s, sl, om), sl, om.ork);
+  // snöskorna hjälper den som går; under ryttaren går hästen i snön
+  const sno = resSnoFart(s, () => folk.map(p => ridHast(s, sl, p.id) ? 0 : snoTarAv(s, p)));
+  return resFart(farter, buren.some(b => b[1] === 'bar') ? RESA.barFart : 1, lastFart(s, sl, om), sno, sl, om.ork);
 }
 // vägen bort till målet, eller hem igen från rutan där sällskapet står: målet kan vara borta och glömt (steg 12.1.246)
 function satVag(s: State, sl: Sallskap, bort: boolean) {

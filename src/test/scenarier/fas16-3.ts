@@ -6725,3 +6725,60 @@ SCENARIER.hamndval = {
     ];
   },
 };
+
+SCENARIER.snoresa = {
+  text: 'Steg 16.3.272: snöskorna gäller på resan. Snön bromsar till RESA.snoFart (0,8) bara för dem som går utan, och snöskorna tar bort samma del av bromsen som i byn (snoTar). Samma resa i snö, med snöskor som resenärerna själva tar på sig i byn (stepKlader): sällskapet där alla bär dem kommer fram före det där hälften gör det, som kommer fram före det utan; utan snö går alla lika fort. En färd från en by i världen som kan göra snöskor går som med dem och kommer fram före en från samma by utan tekniken, och byn väntar sig färre dygn på vägen',
+  kor: () => {
+    const s0 = SIM.cloneState(testBy(3)), vl0 = s0.varld!, v0 = SIM.varldMark(s0)!, dag0 = Math.floor(s0.now / SIM.DAY) * SIM.DAY + SIM.DAY + 7 * HOUR;
+    const sno = (s: SIM.State, x: number) => { s.vader = { ...s.vader!, sno: x }; };
+    const TAR = SIM.PLAGG.snoskor.snoTar!, fartAv = (andel: number) => 1 - (1 - SIM.RESA.snoFart) * (1 - TAR * andel);
+    // ---------- huvudbyns sällskap: två friska vuxna till samma grannby, antal av dem med snöskor ----------
+    const [a, b] = living(s0).filter(q => ageOf(q, s0.now) >= 20 && ageOf(q, s0.now) < 50 && SIM.personFart(s0, q) === 1);
+    const hb = SIM.byPlats(vl0, vl0.huvud!)!, rutaAv = (p: { x: number; y: number }) => p.y * v0.w + p.x;
+    const mal = hb.grannar!.map(g => SIM.varldPlatsNr(vl0, g.nr)!).filter(p => p && SIM.vagMellan(vl0, v0, rutaAv(hb), rutaAv(p), 'fots', dag0)).sort((p, q) => Math.hypot(p.x - hb.x, p.y - hb.y) - Math.hypot(q.x - hb.x, q.y - hb.y))[0]!;
+    const resa = (antal: number, medSno: boolean) => {
+      const s = SIM.cloneState(s0), folk = [a!, b!].map(p => s.people.find(q => q.id === p.id)!);
+      s.now = dag0; sno(s, medSno ? 1 : 0);
+      for (const t of SIM.tingOf(s)) if (SIM.SAKER[t.k]?.klad?.snoTar) t.bar = -99; // inga andra snöskor är fria
+      const par = folk.slice(0, antal).map(p => { const t = SIM.addTool(s, 'snoskor_kaninskinn', p); t.bar = undefined; return t; });
+      if (medSno) SIM.stepKlader(s); else par.forEach((t, i) => { t.bar = folk[i]!.id; }); // i snön tar de på sig dem själva; utan snö prövas bara farten
+      const bar = folk.filter(p => SIM.tingOf(s).some(t => t.bar === p.id && SIM.SAKER[t.k]?.klad?.snoTar)).length;
+      const sl = SIM.nyttSallskap(s, folk[0]!, mal.nr, 'handel')!; SIM.foljMed(s.varld!, sl, folk[1]!);
+      sl.ut = { samla: { x: 1, y: 1 }, kant: { x: 1, y: 1 } }; for (const p of folk) SIM.gaBort(s, p);
+      sl.pack = { torrkott: 20, vattensack: 4 }; sl.skede = 'ute'; sl.ruta = rutaAv(hb);
+      const vag = SIM.vagMellan(s.varld!, SIM.varldMark(s)!, sl.ruta, rutaAv(mal), 'fots', s.now)!;
+      sl.vag = { fran: vag.fran, till: vag.till, steg: vag.steg }; sl.pos = 0; sl.gang = 0;
+      const fart = SIM.sallskapFart(s, sl) / (SIM.lastFart(s, sl) * SIM.orkFart(sl)), t0 = s.now;
+      utanHandelser(() => { for (let m = 0; m < 30 * 24 * 6 && sl.skede === 'ute'; m++) { s.now += 10 * SIM.MIN; sno(s, medSno ? 1 : 0); SIM.resaBehov(s, 10 * SIM.MIN); } });
+      return { bar, fart, dygn: sl.framme !== undefined ? (sl.framme - t0) / SIM.DAY : Infinity };
+    };
+    const alla = resa(2, true), halva = resa(1, true), ingen = resa(0, true), barMed = resa(2, false), barUtan = resa(0, false);
+    // ---------- världens färder: samma by med och utan tekniken för snöskor, till samma granne ----------
+    const TEK = SIM.PLAGG.snoskor.tek;
+    const par = vl0.rader!.filter(q => q.nr !== vl0.huvud && SIM.lever(vl0, q)).flatMap(r => SIM.radGrannar(vl0, r).filter(g => g.nr !== vl0.huvud && SIM.lever(vl0, g)).map(g => ({ r, g, d: SIM.vagDygn(s0, rutaAv(SIM.byPlats(vl0, r.nr)!), rutaAv(SIM.byPlats(vl0, g.nr)!))?.dygn ?? 0 }))).filter(x => x.d >= 1).sort((x, y) => x.d - y.d)[0]!;
+    const fard = (kan: boolean, medSno: boolean) => {
+      const s = SIM.cloneState(s0), vl = s.varld!, x = medSno ? 1 : 0; s.now = dag0; SIM.varldTill(s, s.now); sno(s, x);
+      const r = SIM.radNr(vl, par.r.nr)!; r.tek = r.tek.filter(t => t !== TEK); if (kan) r.tek.push(TEK);
+      let o: Parameters<NonNullable<typeof SIM.FARDMATT.risk>>[1] | undefined;
+      SIM.FARDMATT.risk = (_s, q) => { o = q; };
+      try { SIM.fardRisk(s, vl, r, SIM.byPlats(vl, par.g.nr)!, 3); } finally { SIM.FARDMATT.risk = undefined; }
+      const f: SIM.RadFard = { id: 99831, fran: par.r.nr, till: par.g.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + par.d * SIM.DAY, folk: ['A', 'B', 'C'] };
+      (vl.farder ??= []).push(f); SIM.packaFard(s, vl, f); SIM.gaUt(s, vl, f, f.fran, f.till, 'ut');
+      const fart = SIM.fardFart(s, vl, f, { utanLast: true }), t0 = s.now;
+      utanHandelser(() => { for (let m = 0; m < 30 * 24 * 6 && f.gar === 'ut'; m++) { s.now += 10 * SIM.MIN; sno(s, x); SIM.varldTill(s, s.now); r.tek = r.tek.filter(t => t !== TEK); if (kan) r.tek.push(TEK); } });
+      return { fart, dygn: f.gar !== 'ut' ? (s.now - t0) / SIM.DAY : Infinity, vantat: o ? SIM.vattenLangsVagen(s, { ...o, forlust: 0, matForlust: 0 }).tim / 24 : 0 };
+    };
+    const fKan = fard(true, true), fUtan = fard(false, true), fKanBar = fard(true, false), fUtanBar = fard(false, false);
+    const d = (x: { fart: number; dygn: number }) => `fart ${x.fart.toFixed(2)}, framme efter ${x.dygn.toFixed(2)} dygn`, nara = (x: number, y: number) => Math.abs(x - y) < 1e-9;
+    return [
+      [`i snön tar resenärerna på sig snöskorna innan de går (${alla.bar}, ${halva.bar} och ${ingen.bar} av 2)`, alla.bar === 2 && halva.bar === 1 && ingen.bar === 0],
+      [`utan snöskor bromsar snön till RESA.snoFart (${d(ingen)})`, nara(ingen.fart, SIM.RESA.snoFart)],
+      [`med snöskor på alla tar de bort samma del av bromsen som i byn (${d(alla)}), och på hälften hälften (${d(halva)})`, nara(alla.fart, fartAv(1)) && nara(halva.fart, fartAv(0.5))],
+      ['samma resa i snö: alla med snöskor kommer fram först, sedan hälften med, sist ingen med', isFinite(ingen.dygn) && alla.dygn < halva.dygn && halva.dygn < ingen.dygn],
+      [`utan snö går de lika fort med (${d(barMed)}) och utan (${d(barUtan)})`, nara(barMed.fart, 1) && nara(barUtan.fart, 1) && barMed.dygn === barUtan.dygn && isFinite(barUtan.dygn)],
+      [`en färd i snö från en by som kan göra snöskor (${d(fKan)}) går som med snöskor och kommer fram före en utan tekniken (${d(fUtan)})`, nara(fKan.fart, alla.fart) && nara(fUtan.fart, ingen.fart) && fKan.dygn < fUtan.dygn && isFinite(fUtan.dygn)],
+      [`byn väntar sig färre dygn på vägen när den kan göra snöskor (${fKan.vantat.toFixed(2)} mot ${fUtan.vantat.toFixed(2)})`, fKan.vantat > 0 && fKan.vantat < fUtan.vantat],
+      [`utan snö gör tekniken ingen skillnad (${d(fKanBar)} och ${d(fUtanBar)})`, nara(fKanBar.fart, 1) && nara(fUtanBar.fart, 1) && fKanBar.dygn === fUtanBar.dygn && isFinite(fUtanBar.dygn)],
+    ];
+  },
+};

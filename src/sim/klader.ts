@@ -72,7 +72,7 @@ interface PlaggDef {
   // (barTecken). Ett plagg med en roll är värt att bära för den det passar (KLADER.valRoll i plaggPoang, steg 16.3.155)
   for?: PlaggFor; roll?: readonly PlaggRoll[];
   ersatter?: string; // ersatter = redskapsgruppen plagget gör samma arbete som när det bärs (ryggsäcken ersätter korgen, ersattAv i utrustning.ts, steg 16.3.150)
-  krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; tung?: true; snoTar?: number; // snoTar = så stor del av det snön bromsar som plagget tar bort (snöskorna, steg 7.7.3; snoFart i gang.ts)
+  krok?: number; axel?: number; rygg?: number; sele?: true; ocksa?: string[]; tung?: true; snoTar?: number; // snoTar = så stor del av det snön bromsar som plagget tar bort (snöskorna, steg 7.7.3; snoFart i gang.ts och resSnoFart i resa.ts)
   skydd?: { delar: Kroppsdel[]; tar: Partial<Record<Slag, number>> };
   station?: string; // stationen där plagget görs, när det inte görs vid slöjdbänken (hjälmen och brynjan smids i smedjan, steg 12.2.9)
   forsta: string; fame?: string; // loggen första gången ({namn} = den som gjorde det, {plagg} = plaggets namn i en mening) och det hen minns för

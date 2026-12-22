@@ -542,7 +542,7 @@ function vandHem(s: State, vl: Varlden, f: RadFard, tyngd: number) {
 }
 // ---------- färderna går (steg 15.1.85, Flera samhällen: Alla resor i ett system) ----------
 // En färd från en by i världen går som huvudbyns sällskap (gaLangs i resa.ts): ruta för ruta längs vägen i dagsljuset, i samma
-// fart (en frisk vuxen 1, i snö RESA.snoFart), och rastar på natten. Den kommer fram när gången når målet, inte vid en uträknad
+// fart (en frisk vuxen 1, i snö RESA.snoFart utan snöskor), och rastar på natten. Den kommer fram när gången når målet, inte vid en uträknad
 // tid. Varje timme i världen (PERIODRADER) går färderna i bitar om tio minuter, som sällskapen (TAKTER), från tiden de gav sig av
 const platsFor = (vl: Varlden, nr: number) => byPlats(vl, nr) ?? varldPlatsNr(vl, nr);
 export function gaUt(s: State, vl: Varlden, f: RadFard, fran: number, till: number, gar: 'ut' | 'hem'): boolean {
