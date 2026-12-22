@@ -74,10 +74,10 @@ export const UPPV = balans('uppvaxt', {
 // hälften så fort i vuxenlivet
 // sed (steg 4.5.4.9): åt vilket håll upplevelsen drar personens hållning i sederna, 1 = lite, 2 = tydligt, 3 = mycket (negativt =
 // sedens andra sida); ett steg är SED.uppSteg (seder.ts). kort: namnet på upplevelsen utan {om} (fliken Seder)
-interface UpplevelseDef { ikon: string; /* symbolen i Sederna (steg 16.1.20): en ny upplevelse utan symbol är ett typfel */ nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string }
+interface UpplevelseDef { ikon: string; /* symbolen i Sederna (steg 16.1.20): en ny upplevelse utan symbol är ett typfel */ nara?: () => readonly string[]; /* barnet är nära den som gör en av de här handlingarna (UPPV.smedjaNara, chansen per timme; steg 13.1.7, 15.3.1) */ lar?: Skill; /* färdigheten som blir lättare att lära (UPPV.lar, steg 13.1.7) */ foralder?: string; /* raden i UPPLEVELSER som föräldrarna är med om när det här börjar för deras barn (steg 16.3.318) */ rus?: number[]; /* utfallen på lusten till rus (steg 12.1.175) */ text: string; chans: number; e: Partial<Record<Stat, number>>[]; vem: 'barn' | 'vuxen' | 'bada'; tidig?: true; vuxenTal?: true; ande?: true; tung?: true; sed?: Partial<Record<Sed, number>>; kort?: string }
 export const UPPLEVELSER = {
   skadad: { ikon: 's_skarsar', text: 'Skadades svårt: {om}', chans: 0.6, e: [{ mod: -2 }, { uthallighet: 2 }, { mod: -1, uthallighet: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, ande: true },
-  svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', chans: 0.3, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true },
+  svalt: { ikon: 's_mat', text: 'Var nära att svälta ihjäl', chans: 0.3, e: [{ flit: 2 }, { flit: 1, empati: -1 }], vem: 'bada', sed: { forsiktighet: 2, arbete: 1 }, ande: true, foralder: 'barnSvalt' },
   frys: { ikon: 's_kall', text: 'Var nära att frysa ihjäl', chans: 0.3, e: [{ flit: 1, mod: -1 }, { uthallighet: 2 }], vem: 'bada', sed: { forsiktighet: 2 }, ande: true },
   svamp: { ikon: 'spindling', text: 'Blev förgiftad av svamp', chans: 0.6, e: [{ nyfikenhet: -2 }, { nyfikenhet: -1, minne: 1 }], vem: 'bada', sed: { nyfikenhet: -2, forsiktighet: 1 } },
   sjuk: { ikon: 's_inf', text: 'Var svårt sjuk', chans: 0.05, e: [{ styrka: -1, empati: 2 }, { styrka: -2 }], vem: 'bada', sed: { gemenskap: 1 }, ande: true },
@@ -126,8 +126,8 @@ export const UPPLEVELSER = {
   barnFott: { ikon: 's_barn', text: 'Fick ett barn, {om}', chans: 0.4, e: [{ empati: 1 }, { flit: 1 }, { uthallighet: 1 }], vem: 'vuxen', sed: { barn: 1 }, vuxenTal: true, ande: true },
   gammal: { ikon: 'i_legend', text: 'Blev gammal och såg alla jämnåriga dö', chans: 0.6, e: [{ empati: 1 }], vem: 'vuxen', sed: { nyfikenhet: -1 }, vuxenTal: true, ande: true },
   // det oförklarliga (steg 4.1.2.1, TECKEN i religion.ts): om = vad det var
-  bonHjalpte: { ikon: 'a_be', text: 'Fick svar på en bön i nöd', chans: 0.5, e: [{ mod: 1 }, { empati: 1 }], vem: 'bada', sed: { forsiktighet: 1 }, vuxenTal: true, ande: true }, // steg 8.5.4
-  bonInte: { ikon: 'a_be', text: 'Fick inget svar på en bön i nöd', chans: 0.5, e: [{ mod: -1 }, { nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 1 }, vuxenTal: true, ande: true },
+  bonHjalpte: { ikon: 'a_be', text: 'Fick svar på en bön i nöd', chans: 0.5, e: [{ mod: 1 }, { empati: 1 }], vem: 'bada', sed: { forsiktighet: 1, andlig: 2 }, vuxenTal: true, ande: true }, // steg 8.5.4; mot Andlig (steg 16.3.318)
+  bonInte: { ikon: 'a_be', text: 'Fick inget svar på en bön i nöd', chans: 0.5, e: [{ mod: -1 }, { nyfikenhet: 1 }], vem: 'bada', sed: { nyfikenhet: 1, andlig: -2 }, vuxenTal: true, ande: true }, // mot Världslig
   syn: { ikon: 'flugsvamp', text: 'Såg en syn i ruset av {om}', kort: 'Såg en syn i ruset', chans: 0.8, e: [{ nyfikenhet: 1 }, { mod: 1 }, { minne: 1 }], vem: 'bada', vuxenTal: true, ande: true, tung: true, sed: { rus: -1 } }, // och drar åt Fri (steg 15.6.5)
   sagBeroende: { ikon: 'mjod', text: 'Såg {om} bli beroende', kort: 'Såg någon bli beroende', chans: 0.5, e: [{ flit: 1 }, { empati: 1 }], vem: 'bada', vuxenTal: true, sed: { rus: 2 } }, // beroendet (steg 15.6.5, syner.ts): drar åt Sträng // synernas rus (steg 15.6.3, syner.ts): minns som en stor händelse
   tecken: { ikon: 'tro_blixt', text: 'Var med om något oförklarligt, {om}', chans: 0.5, e: [{ nyfikenhet: 1 }, { mod: -1 }, { minne: 1 }], vem: 'bada', sed: { forsiktighet: 1, nyfikenhet: -1 }, vuxenTal: true, ande: true },
@@ -174,6 +174,7 @@ export const UPPLEVELSER = {
   lognOmMig: { ikon: 'b_skam', text: 'Ertappade {om} med en lögn om sig själv', kort: 'Ertappade en lögn om sig själv', chans: 0.5, e: [{ empati: -1 }, { karisma: -1 }], vem: 'bada', vuxenTal: true, sed: { prat: -2 } }, // mot Förtegenhet
   ovardigArvinge: { ikon: 'ledarskap', text: 'Såg {om} ärva ledarskapet utan att duga till det', kort: 'Såg en oduglig arvinge ta över', chans: 0.5, e: [{ intelligens: 1 }, { aggression: 1 }], vem: 'bada', vuxenTal: true, sed: { fortjanst: -2 } }, // mot Förtjänst
   forbiSlakten: { ikon: 'ledarskap', text: 'Såg {om} gå förbi släkten och bli ledare', kort: 'Såg en duglig gå förbi släkten', chans: 0.5, e: [{ empati: 1 }, { karisma: -1 }], vem: 'bada', vuxenTal: true, sed: { fortjanst: 2 } }, // mot Härkomst
+  barnSvalt: { ikon: 'barnSvalt', text: 'Såg {om} nära att svälta ihjäl', kort: 'Såg sitt barn nära att svälta ihjäl', chans: 0.5, e: [{ flit: 1 }, { empati: 1 }, { mod: -1 }], vem: 'vuxen', vuxenTal: true, sed: { barn: -2 } }, // mot Få barn (steg 16.3.318): barnets rad svalt säger när (foralder)
   faltet: { ikon: 'a_odla', text: 'Hjälpte till på fältet', chans: 0.004, e: [{ flit: 2 }, { flit: 1, uthallighet: 1 }], vem: 'barn', sed: { arbete: 1 } }, // en timme i taget på fältet
 } satisfies Record<string, UpplevelseDef>;
 export type UpplevelseTyp = keyof typeof UPPLEVELSER;
@@ -260,6 +261,14 @@ export function barnTill(s: State, a: Person, b: Person | undefined, k: Upplevel
   for (const q of living(s)) if (isParent(a, q) || (b && isParent(b, q))) upplev(s, q, k, om);
 }
 
+// hur någon säger sitt barn: "sin dotter Ylva" (släktordet, steg 6.7.2)
+const sittBarn = (c: Person) => `sin ${c.sex === 'k' ? 'dotter' : 'son'} ${c.name}`;
+// det barnet är med om börjar nu, och föräldrarna som är i byn ser det (foralder på raden, steg 16.3.318)
+function foraldrarSer(s: State, p: Person, k: UpplevelseTyp) {
+  const f = DEF[k].foralder as UpplevelseTyp | undefined;
+  if (f && formas(s, p) && paKartan(p)) for (const q of living(s)) if (isParent(q, p)) upplev(s, q, f, sittBarn(p));
+}
+
 // när någon dör: den som miste en förälder (och blev föräldralös), ett barn, ett syskon, sin partner eller sin bästa vän, de som
 // såg det, och den gamla som var den sista av sina jämnåriga
 export function uppvaxtDod(s: State, p: Person) {
@@ -268,7 +277,7 @@ export function uppvaxtDod(s: State, p: Person) {
       upplev(s, q, 'foralder', `${p.sex === 'k' ? 'mor' : 'far'} ${p.name}`); // släktordet (steg 6.7.2)
       const annan = s.people.find(o => o !== p && isParent(o, q));
       if (!annan || !alive(annan)) upplev(s, q, 'foraldralos');
-    } else if (isParent(q, p)) upplev(s, q, 'barnDod', `sin ${p.sex === 'k' ? 'dotter' : 'son'} ${p.name}`);
+    } else if (isParent(q, p)) upplev(s, q, 'barnDod', sittBarn(p));
     else if ((q.mother !== undefined && q.mother === p.mother) || (q.father !== undefined && q.father === p.father)) upplev(s, q, 'syskon', `sin ${p.sex === 'k' ? 'syster' : 'bror'} ${p.name}`);
     else if (q.partner === p.id) upplev(s, q, 'syskon', `${p.sex === 'k' ? 'sin hustru' : 'sin man'} ${p.name}`); // gränssnittets ord står inte i berättande text (steg 15.1.119)
     else if (q.bast === p.id) upplev(s, q, 'syskon', `sin bästa vän ${p.name}`);
@@ -333,9 +342,12 @@ export function stepUppvaxt(s: State) {
   const overflod = foodDays(s) > UPPV.overflodDygn;
   for (const p of s.people) {
     if (paKartan(p)) for (const [k, nara] of NARA_DODEN) if (nara(p, s.now)) livet(s, p, k, true); // det hen överlevt (i byn; den som är borta, steg 11.2.4), i alla åldrar (steg 3.9.8)
-    if (!alive(p) || ageOf(p, s.now) < UPPV.fran) continue;
+    if (!alive(p)) continue;
+    // det som börjar nu, i alla åldrar: föräldrarna ser det också hos barnet som är för litet för att minnas det (steg 16.3.318)
+    const nara = NARA_DODEN.map(([k, f]) => { const nu = f(p, s.now), b = borjarNu(p, k, nu); if (b) foraldrarSer(s, p, k); return { k, nu, b }; });
+    if (ageOf(p, s.now) < UPPV.fran) continue;
     if (p.upp?.some(vuxenUpp)) blekna(s, p);
-    for (const [k, nara] of NARA_DODEN) { const nu = nara(p, s.now), b = borjarNu(p, k, nu); if (nu) upplev(s, p, k, undefined, 1, b); } // barn och vuxna (steg 4.1.1.2)
+    for (const { k, nu, b } of nara) if (nu) upplev(s, p, k, undefined, 1, b); // barn och vuxna (steg 4.1.1.2)
     { const b = borjarNu(p, 'overflod', overflod); if (overflod) upplev(s, p, 'overflod', undefined, 1, b); }
     if (!formas(s, p)) continue;
     if (p.task?.act === 'leka' && p.task.phase === 'do') upplev(s, p, 'lek');

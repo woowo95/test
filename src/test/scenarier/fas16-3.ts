@@ -6526,3 +6526,57 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+SCENARIER.sedfoljder2 = {
+  lang: true,
+  text: 'Steg 16.3.318: varje sed får följder åt båda hållen. Varje sed i SEDER har minst en följd åt varje håll. En by där flera föräldrar ser sina barn svälta rör sig mot Få barn, jämfört med samma by där barnen är mätta, och varje barns svält räknas en gång när den börjar. En by som får sitt baner taget rör sig mot Krig. En bön i nöd som får svar drar mot Andlig, och en som inte får det mot Världslig',
+  kor: () => {
+    const { SED_LIST, SEDER, upplevelseSed, sederTarget } = SIM;
+    const rader = SED_LIST.map(k => ({ k, f: SEDER[k].foljder ?? [], v: (SEDER[k].foljder ?? []).map(f => upplevelseSed(f as SIM.UpplevelseTyp)?.[k] ?? 0) }));
+    const ena = rader.filter(r => !r.v.some(v => v > 0) || !r.v.some(v => v < 0) || r.v.some(v => v === 0));
+    // sederna räknas fram dygn dygn utan resten av byn, vars slump annars skulle dölja skillnaden
+    const fram = (s: SIM.State, dygn: number) => { s.seder.at = s.now; s.now += dygn * SIM.DAY; SIM.stepSeder(s); };
+    // sex par med två barn var, det ena för litet för att minnas (yngre än UPPV.fran). Barnen svälter i tre timmar eller är mätta
+    const barnen = (svalter: boolean) => {
+      const s = SIM.createState(5, START); klockan(s, 12);
+      const par = [0, 1, 2, 3, 4, 5].map(() => [nyInvanare(s, 'm', 30), nyInvanare(s, 'k', 28)] as const);
+      const sma = par.flatMap(([f, m]) => [1, 6].map(a => { const c = nyInvanare(s, a > 1 ? 'k' : 'm', a); c.father = f.id; c.mother = m.id; return c; }));
+      const fore = s.seder.v.barn = sederTarget(s).barn; // byn står där invånarna vill ha den, så att den rör sig bara av det som händer
+      kor(s, 3, () => { for (const c of sma) Object.assign(c, { hunger: svalter ? 0 : 0.9, torst: 0.9, warm: 0.9, health: svalter ? SIM.UPPV.naraHalsa - 0.05 : 1 }); });
+      const foraldrar = par.flat(), sag = foraldrar.filter(p => (p.foljd?.v.barn ?? 0) < 0).length, andra = living(s).filter(p => !foraldrar.includes(p) && (p.foljd?.v.barn ?? 0) < 0).length;
+      const minns = foraldrar.flatMap(p => p.upp ?? []).find(u => u.k === 'barnSvalt');
+      const mal = sederTarget(s).barn, n = s.stat?.foljd_barnSvalt ?? 0, doda = sma.filter(c => c.died !== undefined).length;
+      fram(s, 3);
+      return { sag, andra, n, hogst: sma.length * 2, mal, flytt: (s.seder.v.barn ?? 0) - fore, minns: minns && SIM.upplevelseText(minns), doda };
+    };
+    const svalt = barnen(true), matt = barnen(false);
+    // banret: samma by med och utan att banret tas
+    const baner = (tas: boolean) => {
+      const s = SIM.createState(6, START); SIM.oppnaSed(s, 'krig');
+      while (living(s).length < 14) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 25);
+      const t = SIM.newTing(s, 'baner', 1, SIM.BYN), fore = s.seder.v.krig = sederTarget(s).krig;
+      if (tas) { s.ting = s.ting!.filter(x => x !== t); SIM.banerTaget(s, t, undefined); }
+      const mal = sederTarget(s).krig, sag = living(s).filter(p => (p.foljd?.v.krig ?? 0) > 0).length;
+      fram(s, 3);
+      return { sag, mal, flytt: (s.seder.v.krig ?? 0) - fore };
+    };
+    const taget = baner(true), kvar = baner(false);
+    // bönen i nöd: tolv vuxna får svar, eller inte
+    const bon = (k: SIM.UpplevelseTyp) => {
+      const s = SIM.createState(7, START); SIM.oppnaSed(s, 'andlig');
+      const v = Array.from({ length: 12 }, (_, i) => nyInvanare(s, i % 2 ? 'm' : 'k', 30));
+      for (const p of v) SIM.upplev(s, p, k);
+      return v.reduce((a, p) => a + (p.foljd?.v.andlig ?? 0), 0);
+    };
+    const svar = bon('bonHjalpte'), inget = bon('bonInte');
+    const f = (x: number) => x.toFixed(3);
+    return [
+      [`varje sed har minst en följd åt varje håll (${rader.map(r => `${r.k}: ${r.f.map((x, i) => `${x} ${r.v[i]! > 0 ? '+' : ''}${r.v[i]}`).join(', ')}`).join('; ')}${ena.length ? `; saknar: ${ena.map(r => r.k).join(', ')}` : ''})`, rader.length > 0 && !ena.length],
+      [`${svalt.sag} av tolv föräldrar som såg sina barn nära att svälta drar mot Få barn (minnet: ${svalt.minns ?? 'inget'}), ingen annan (${svalt.andra}), och ingen när barnen är mätta (${matt.sag})`, svalt.sag >= 3 && !!svalt.minns && !svalt.andra && !matt.sag && !svalt.doda],
+      [`varje barns svält räknas en gång per förälder, inte varje timme (${svalt.n} gånger, högst ${svalt.hogst})`, svalt.n > 0 && svalt.n <= svalt.hogst],
+      [`efter tre dygn (tre år i spelet) har byn rört sig mer mot Få barn (${f(svalt.flytt)} mot ${f(matt.flytt)}, målet ${f(svalt.mal)} mot ${f(matt.mal)})`, svalt.flytt < 0 && svalt.mal < matt.mal && svalt.flytt < matt.flytt],
+      [`byn vars baner togs har rört sig mer mot Krig (${f(taget.flytt)} mot ${f(kvar.flytt)}, målet ${f(taget.mal)} mot ${f(kvar.mal)}, ${taget.sag} bär skammen)`, taget.flytt > 0 && taget.sag > 0 && !kvar.sag && taget.mal > kvar.mal && taget.flytt > kvar.flytt],
+      [`bönen som fick svar drar mot Andlig (${f(svar)}) och den som inte fick det mot Världslig (${f(inget)})`, svar > 0 && inget < 0],
+    ];
+  },
+};
