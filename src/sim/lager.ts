@@ -5,7 +5,6 @@ import { TIMMINNEN, binIn, binUt } from './timminne';
 import { stubbeOn } from './stubbar';
 import { OMRADE, omrade, utanforByn } from './omrade';
 import { groundOf } from './mark';
-import { arBuske } from './buskar';
 import { FOREST, findPath, nasbara } from './vag';
 import { Ting, halvKlar, nTools, newTing, redskapSlitet, tingOf, ingenHar } from './agande';
 import { kvHaller } from './kvalitet';
@@ -1897,3 +1896,4 @@ import { bitarPerPortion } from './redskap';
 import { ageIndex } from './tid';
 import { angAt } from './slatter';
 import { tjarFaktor } from './tjarlatt';
+import { arBuske } from './buskar'; // sist: fynd.ts lägger sina rader i buskar.ts när den läses in, och laddas annars före den
