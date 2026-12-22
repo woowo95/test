@@ -5025,7 +5025,7 @@ SCENARIER.tekniktimmar = {
       [`varje sätt med tid pekar på handlingar som finns (${utanAct.join(', ') || 'alla finns'})`, utanAct.length === 0],
       [`${prov.length} tekniker med sättet tid prövas var för sig, ${prov.filter(r => r.host).length} av dem från hösten (${fel.length ? '' : 'alla gröna'})`, prov.length === ids.length && prov.length > 0],
       [`varje testby börjar på våren, eller på hösten för det som bara görs under istiden (${felVar.map(r => `${r.id}: ${ARSTID[r.borjan]}`).join(', ') || 'ja'})`, felVar.length === 0],
-      [`tekniken är öppen med materialet varje timme i sin testby (${stangd.map(r => `${r.id}: ${r.mat} av ${r.timmar} timmar i by ${r.fro}`).join(', ') || 'ja'})`, stangd.length === 0],
+      [`tekniken är öppen med materialet hela tiden i sin testby (${stangd.map(r => `${r.id}: ${r.mat} av ${r.timmar} timmar i by ${r.fro}`).join(', ') || 'ja'})`, stangd.length === 0],
       [`varje teknik kommer någon på, eller får radens tid i timmar i arbetet, inom målet för nivån (${fel.map(r => `${r.id}: ${r.tim} av ${r.tid} tim på ${r.timmar} timmar i by ${r.fro}`).join(' | ') || 'alla'})`, fel.length === 0],
     ];
   },
