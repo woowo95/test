@@ -653,7 +653,7 @@ SCENARIER.vagval = {
     const sparad = !!vag && SIM.vagMellan(vl, v, a, mal!.y * v.w + mal!.x, 'fots', s.now + 1) === vag && vl.vagar!.length === 1 && JSON.parse(JSON.stringify(vl)).vagar[0].steg === vag.steg;
     // steg 16.3.46: resans plan (vagDygn) räknar en målby på en flodruta som gången (gaLangs) gör, utan vadet på målrutan. En väg
     // rakt fram (inga sneda steg), så att bara målrutan prövas
-    const rak = (r: number[]) => r.every((i, n) => n === 0 || i % v.w === r[n - 1] % v.w || Math.floor(i / v.w) === Math.floor(r[n - 1] / v.w));
+    const rak = (r: readonly number[]) => r.every((i, n) => n === 0 || i % v.w === r[n - 1] % v.w || Math.floor(i / v.w) === Math.floor(r[n - 1] / v.w));
     let flod: { p: SIM.VarldPlats; fran: number; vd: SIM.VagDygn; vg: SIM.VarldVag } | undefined;
     for (const p of vl.platser!.filter(q => q.k === 'by')) {
       const m = p.y * v.w + p.x;
