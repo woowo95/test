@@ -1077,7 +1077,7 @@ SCENARIER.strak = {
     byggare(s); setAmount(s, 'yxa', 2);
     setFood(s, 600); setAmount(s, 'ved', 200); setAmount(s, 'grenar', 200); setAmount(s, 'flinta', 2); s.fire.ring = true;
     // varje steg: det som står på rutor som var stråk steget innan och som inte stod där då (på en hel timme hinner stråket flyttas innan något ställs där)
-    let paStrak = 0, husPa = 0, maxRutor = 0;
+    let stPa = s.stat?.stationPaStrak ?? 0, stationer = 0, paStrak = 0, husPa = 0, maxRutor = 0;
     const timmar = 120;
     const nyttPa: string[] = [];
     let dygnSedan = new Set<number>(), tradFore = 0; // stråken tre dygn före slutet och träden i dem: de har haft tre dygn på sig att fällas (vakthållningen kan ta ett helt dygn, och i kylan och när rövarna skadat folk görs få projekt)
@@ -1086,8 +1086,9 @@ SCENARIER.strak = {
       const fore = SIM.straken(s).ruta.slice();
       const st0 = new Set(SIM.stationerOf(s)), f0 = new Set(s.falt ?? []), h0 = new Set(housesOf(s));
       kor(s, 1 / STEG_TIM);
-      const pa = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (fore[j * W + i]) return true; return false; };
-      for (const st of SIM.stationerOf(s)) if (!st0.has(st) && !SIM.stationDef(st.k)?.inne && !SIM.stationDef(st.k)?.forvar) { const m = SIM.storlekAv(st); if (pa(st.x, st.y, m.w, m.h)) { paStrak++; nyttPa.push(st.k); } }
+      // stationerna räknas i spelet när de ställs ut (stationPaStrak): stråket kan flytta sig mellan två lika korta vägar i samma steg
+      stationer += SIM.stationerOf(s).filter(st => !st0.has(st)).length;
+      const paNu = s.stat?.stationPaStrak ?? 0; if (paNu > stPa) { paStrak += paNu - stPa; nyttPa.push(...SIM.stationerOf(s).filter(st => !st0.has(st)).map(st => st.k)); stPa = paNu; }
       // lagerplatserna prövas i en kopia varje timme: en ny plats och en större, mot stråken just då (i spelet hinner stråken flyttas i samma steg)
       if (t % STEG_TIM === 0) {
         const c = cloneState(s), ruta = SIM.straken(c).ruta.slice(), vagarNu = SIM.straken(c).vagar;
@@ -1131,7 +1132,7 @@ SCENARIER.strak = {
       ['röjningen tar ett träd i ett stråk före ett på en lagerplats', forst],
       [`efter 5 dygn (5 år i spelet) har husen dörrar med stråk (${hus.length} färdiga hus, ${dorrar.size} dörrar, som mest ${maxRutor} rutor stråk; ett hus som byggs har sin dörr och sitt stråk)`, dorrar.size > 0],
       [`från varje dörr går ett stråk till elden (${tillEld} av ${dorrar.size}) och till en lagerplats (${tillLager})`, tillEld === dorrar.size && tillLager === dorrar.size],
-      [`inget nytt ställs på ett stråk: ingen station, lagerplats eller fält (${paStrak} på ${timmar} timmar${nyttPa.length ? `: ${[...new Set(nyttPa)].join(', ')}` : ''})`, paStrak === 0],
+      [`inget nytt ställs på ett stråk: ingen station (av ${stationer}), lagerplats eller fält (${paStrak} på ${timmar} timmar${nyttPa.length ? `: ${[...new Set(nyttPa)].join(', ')}` : ''})`, paStrak === 0 && stationer > 0],
       [`inget nytt hus står på rutan framför en dörr (${husPa})`, husPa === 0],
       [`rutan framför en dörr står fast`, framfor === true],
       // steg 9.2.99: inget stråk slutar vid en latrin (rutan intill den)
