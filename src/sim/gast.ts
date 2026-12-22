@@ -21,7 +21,7 @@ import type { Person, State, Stat, Skill } from './typer';
 import { HANT_SKILLS, STATS, SKILLS } from './typer';
 import { hash3 } from './slump';
 import { klanTatKrok } from './tatkrok';
-import { EGENSKAP, count, nyPerson } from './folk';
+import { EGENSKAP, count, nyPerson, relKey, relKopia } from './folk';
 import { SAKER } from './saker';
 import { carryOff, ownedAll, releaseOwner } from './lager';
 import { BYN } from './egendom';
@@ -200,6 +200,10 @@ export function gastGar(s: State, id: number, hem?: boolean) {
 // hos sin klan som hela personen (kroppen, minnena, det hen kan och tänker), utom det som hör till besöket (id, platsen,
 // handlingen och gästraden). Hemma åldras hen (födelsen står kvar) och lever förenklat: skadorna läker, sjukdomen går över
 // och behoven är fyllda när hen kommer igen, och tankar som hunnit blekna är borta. Samma person kommer tillbaka (gastTillbaka)
+// Relationerna till byborna följer med (steg 16.3.339): medan gästen är i byn ligger de bland de andra (s.rels, under besökets
+// id), och medan hen är hemma hos hen i klanen (KlanPerson.rels, en per bybo)
+// gästen p i sin klan, om klanen har hen
+export const hemPerson = (s: State, p: Person): KlanPerson | undefined => klanById(s, p.gast?.klan)?.personer.find(q => q.namn === p.name && q.sex === p.sex);
 export const BESOKET = ['id', 'x', 'y', 'task', 'gast', 'died', 'cause', 'left'] as const;
 // det som händer när gästen kommer hem (foretagsrykte.ts)
 export const hemkrok: ((s: State, p: Person) => void)[] = [];
@@ -207,19 +211,21 @@ export function gastHem(s: State, p: Person) {
   const k = klanById(s, p.gast?.klan);
   if (!k || p.died !== undefined) return;
   for (const g of hemkrok) g(s, p);
-  let kp = k.personer.find(q => q.namn === p.name && q.sex === p.sex);
+  let kp = hemPerson(s, p);
   if (!kp) { if (p.gast!.sort === 'handlare') return; kp = { namn: p.name, sex: p.sex, roll: p.gast!.sort }; k.personer.push(kp); } // en rövare som flydde hem, en främling som visades bort
   skrivVanor(); // vanornas tal skrivs till vanobjektet innan personen kopieras (seder.ts)
   const kropp = JSON.parse(JSON.stringify(p)) as Record<string, unknown>;
   for (const f of BESOKET) delete kropp[f];
   kp.kropp = kropp as KlanPerson['kropp']; kp.borta = s.now; kp.fodd ??= p.born;
+  for (const q of s.people) { const r = q.gast ? undefined : s.rels[relKey(p.id, q.id)]; if (r) (kp.rels ??= {})[q.id] = relKopia(r); } // gästens id är alltid lägst, här och när hen kommer igen
   count(s, 'gast hem');
 }
 // gästen kommer igen (handel.ts, rovare.ts): den nya gästen blir den sparade personen, med besökets id, plats och gästrad
 // gästen har varit här förut: hens kropp är sparad hos klanen (steg 15.1.160)
-export const gastIgen = (s: State, p: Person) => !!klanById(s, p.gast?.klan)?.personer.some(q => q.namn === p.name && q.sex === p.sex && q.kropp);
+export const gastIgen = (s: State, p: Person) => !!hemPerson(s, p)?.kropp;
 export function gastTillbaka(s: State, p: Person) {
-  const kp = klanById(s, p.gast?.klan)?.personer.find(q => q.namn === p.name && q.sex === p.sex);
+  const kp = hemPerson(s, p);
+  if (kp?.rels) { for (const [id, r] of Object.entries(kp.rels)) s.rels[relKey(p.id, +id)] = relKopia(r); delete kp.rels; } // också den som bara träffat byborna hemma hos sig (vacktfasta.ts)
   if (!kp?.kropp) return false;
   const { id, x, y, gast, fran } = p;
   Object.assign(p, JSON.parse(JSON.stringify(kp.kropp)), { id, x, y, gast });

@@ -30,7 +30,7 @@ import { bynsMitt, utanforByn } from './omrade';
 import { ByteForsok, ByteMinne, DAY, H, HOUR, MIN, Person, SEC, State, T, Task, W, inMap } from './typer';
 import { balans } from './balans';
 import { ALDER, ageOf, alive, byId, count, forstaGang, living, log, makeName, stat, paKartan } from './folk';
-import { SAMTAL, TalkEvent, isSocial } from './samtal';
+import { SAMTAL, SAMTALSSLAG, TalkEvent, isSocial } from './samtal';
 import { kronika } from './historik';
 import { eldPlats, getMap, vaderstreck } from './karta';
 import { bitAt, blocked, freeNear } from './byggnad';
@@ -65,7 +65,7 @@ import { handelse } from './rykten';
 import { radNr } from './radtal';
 import { gastPredika } from './religion';
 import { foddNar, gastNyckel } from './gastliv';
-import { affarMed, gastRel, gillar, glomIrritation, kravMax, kravRel, luradMed, nejTill } from './gastrel';
+import { affarMed, affarRel, gastRel, gillar, glomIrritation, kravMax, kravRel, luradMed, nejTill } from './gastrel';
 import { handelsArg } from './handelsber';
 import { notis } from './notiser';
 import { barSmitta } from './sjukdom';
@@ -664,8 +664,9 @@ export function visaFiltar(s: State, h: Handlare) {
 }
 
 // småprat med handlaren (steg 4.5.4.15): medan hen är i byn kan byborna som är nära småprata med hen, som med en bybo
-// (samtalen i steg.ts, bubblan i ui/manniskor.ts), också de som inte handlar. Ingen kunskap eller information byts och
-// relationerna ändras inte: samtalet påverkar bara humöret (en tanke). Kunskap om världen kommer i steg 11.1.4
+// (samtalen i steg.ts, bubblan i ui/manniskor.ts), också de som inte handlar. Samtalet påverkar
+// humöret (en tanke) och relationen, som ett småprat mellan två bybor (steg 16.3.339): kemin är med i hur det går, och relationen
+// är den som affärerna ändrar (gastRel). Kunskap om världen kommer i steg 11.1.4
 export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
   const h = s.handlare;
   if (!h || (h.fas !== 'vantar' && h.fas !== 'handlar')) return;
@@ -675,8 +676,10 @@ export function pratMedHandlare(s: State, dtSec: number, events?: TalkEvent[]) {
     if (!paKartan(p) || ageOf(p, s.now) < ALDER.smabarn || Math.hypot(p.x - H.x, p.y - H.y) >= SAMTAL.radie) continue;
     if (!isSocial(p) || h.affar) continue; // den som handlar och handlaren pratar bara om affären (steg 4.5.7.5)
     if (rnd(s, 'handel', p) >= dtSec / HANDEL.pratSek) continue;
-    const out = (stat(p, 'empati', s.now) + H.skill.handel) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'handel', p) - 0.5) * SAMTAL.utBrus + (stat(p, 'karisma', s.now) - 8) / SAMTAL.charmDiv;
+    const r = gastRel(s, h, p);
+    const out = r.chem * SAMTAL.utKemi + (stat(p, 'empati', s.now) + H.skill.handel) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'handel', p) - 0.5) * SAMTAL.utBrus + (stat(p, 'karisma', s.now) - 8) / SAMTAL.charmDiv;
     tanke(p, out > 0 ? 'smaprat' : 'smapratTrogt', s.now, { namn: H.name, v: out > 0 ? HANDEL.pratTanke : -HANDEL.pratTanke, tid: HANDEL.pratTim * HOUR });
+    r.op = clamp(r.op + SAMTALSSLAG['småprat'].v * out, -100, 100); r.talks++; // charmen är redan med i out
     events?.push({ a: p.id, b: h.id, kind: 'småprat', good: out > 0, t: s.now });
     if (out > 0) { prisIPrat(s, p, H, h.varor.map(w => w.k)); horOmGast(s, p, H, ORT.prat); } // när det går bra berättar handlaren vad något kostar hemma (steg 10.5.15) och var hen bor (steg 11.4.2)
     if (out > 0 && hemTro && gastIgen(s, H)) gastPredika(s, H, p, hemTro, hemTro.fran, 'småprat'); // den som kommer igen kan sprida sin hembys tro (steg 15.1.160)
@@ -965,7 +968,7 @@ function affarStegLjust(s: State, h: Handlare, a: Affar) {
 function svar(s: State, h: Handlare, a: Affar, p: Person, M: Part) {
   const H_ = handlarPart(s, h), ger = gerFor(a.kop, H_), krav = ger * Math.max(HANDEL.kravMin, kravAv(s, h, M) * kravRel(s, h, p)), bud = vardFor(a.bud, H_, true);
   a.rel0 ??= relTal(s, h, p);
-  a.arg ??= handelsArg({ s, p, byn: !!a.byn, salj: !!a.salj, kop: a.kop, varde: M.varde, handel: M.handel ?? 0, hHandel: hp(s, h).skill.handel, rel: gastRel(s, h, p), gill: gillar(s, h, p) });
+  a.arg ??= handelsArg({ s, p, byn: !!a.byn, salj: !!a.salj, kop: a.kop, varde: M.varde, handel: M.handel ?? 0, hHandel: hp(s, h).skill.handel, rel: { chem: gastRel(s, h, p).chem, n: affarRel(s, h, p)?.n ?? 0 }, gill: gillar(s, h, p) });
   const hela = (v: Vara[]) => v.map(w => ({ k: w.k, n: Math.max(1, Math.round(w.n)) }));
   const f: ByteForsok = { vill: hela(a.kop), bud: hela(a.bud), krav: Math.max(1, Math.round(krav)), bjod: Math.max(1, Math.round(bud)), tro: Math.max(1, Math.round(vardFor(a.bud, trodd(s, h, p), true))) }; // tro = vad kunden trodde att budet var värt för handlaren (steg 10.5.16)
   (a.forsok ??= []).push(f);
@@ -982,9 +985,9 @@ function svar(s: State, h: Handlare, a: Affar, p: Person, M: Part) {
     if (m) { m.forsok = a.forsok; m.rel = [a.rel0, relTal(s, h, p)]; m.arg = a.arg; }
     return;
   }
-  const irr0 = gastRel(s, h, p)?.irr ?? 0;
+  const irr0 = affarRel(s, h, p)?.irr ?? 0;
   nejTill(s, h, p, krav > 0 ? bud / krav : 1);
-  if ((gastRel(s, h, p)?.irr ?? 0) > irr0 && !a.arg.includes('irriterad')) a.arg.push('irriterad');
+  if ((affarRel(s, h, p)?.irr ?? 0) > irr0 && !a.arg.includes('irriterad')) a.arg.push('irriterad');
   if (++a.nej >= HANDEL.nejMax || (a.f = Math.min(kravMax(), a.f + (kravMax() - HANDEL.forstaBud) / (HANDEL.nejMax - 1)), !budNu(s, h, a, M))) { slut(s, h, a, p); return; }
   nastaBud(s, h, a, p);
 }

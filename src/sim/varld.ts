@@ -14,10 +14,10 @@ import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
 import { KARTA, behoverStorreKarta, storreKarta } from './kartflytt';
 import { VAR, nyKalender } from './tid';
-import { ageOf, getRel, iMallen, log, newPerson, startSkills } from './folk';
+import { ageOf, getRel, iMallen, log, newPerson, relKey, startSkills } from './folk';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
-import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap, type Act, type Task } from './typer';
+import { DAY, HANT_SKILLS, MIN, Person, Rel, State, simulera, useMap, type Act, type Task } from './typer';
 import { startSmak } from './rykten';
 import { hogtidForm, hogtidVarde, hogtider } from './kult';
 import { newFire } from './eld';
@@ -371,6 +371,18 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [82, 'nattvakten är ett jobb (steg 16.3.317): ingen utses till nattens vakt, så dygnet personen valdes (guardDay), vakten hen tog posten efter (vaktFor) och byns senaste vaktdygn (lastGuardDay) tas bort', s => {
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
+  }],
+  [83, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
+    for (const r of s.varld?.rader ?? []) for (const q of r.syn?.personer ?? []) {
+      const g = s.people.find(p => p.gast?.klan === r.syn!.id && p.name === q.namn && p.sex === q.sex), handlare = q.roll === 'handlare';
+      for (const [id, a] of Object.entries(q.rel ?? {}) as [string, { chem?: number; op?: number; n: number }][]) {
+        if (a.chem === undefined) continue;
+        const har: Record<string, Rel | undefined> = g ? s.rels : q.rels ??= {}, k = g ? relKey(g.id, +id) : id;
+        har[k] = { rom: 0, talks: handlare ? 0 : a.n, flags: 0, ...har[k], chem: a.chem, op: a.op ?? 0 }; // de fasta personernas n var samtalen (vacktfasta.ts)
+        delete a.chem; delete a.op;
+      }
+      if (!handlare) delete q.rel;
+    }
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

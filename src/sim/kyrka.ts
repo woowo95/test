@@ -776,7 +776,7 @@ export const valkomnas = (s: State) => living(s).some(f => harBud(s, f, 'valkomn
 export function valkomnaHandlare(s: State, h: Handlare) {
   const folj = living(s).filter(f => harBud(s, f, 'valkomna'));
   if (!folj.length) return;
-  for (const f of folj) { const r = gastRel(s, h, f); if (r) r.op = Math.min(100, r.op + KYRKA.framlingRel); }
+  for (const f of folj) { const r = gastRel(s, h, f); r.op = Math.min(100, r.op + KYRKA.framlingRel); }
   const P = hp(s, h);
   if (iRackhall(P.x, P.y, () => MAT.anvand(s, P)) > 0) count(s, 'handlare_valkommen');
 }

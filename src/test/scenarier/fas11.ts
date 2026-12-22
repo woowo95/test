@@ -5372,7 +5372,7 @@ SCENARIER.fastaforst = {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!, [a] = SIM.living(s).filter(q => SIM.ageOf(q, s.now) >= 18);
     const mal = grannby(vl, hb, 2, r => !!r.syn);
     const r = SIM.radNr(vl, mal.by!)!, kp = r.syn!.personer[0]!;
-    kp.rel = { [a!.id]: { chem: 0.8, op: 0.9, irr: 0, n: 5 } };
+    kp.rels = { [a!.id]: { chem: 0.8, op: 0.9, rom: 0, talks: 5, flags: 0 } };
     const fasta = SIM.fastaI(r, s.now);
     const b = SIM.vackTest(s, r.nr)!;
     const finns = fasta.filter(q => b.people.some(p => p.name === q.namn && p.fastRoll === q.roll));
@@ -5392,7 +5392,7 @@ SCENARIER.fastaforst = {
       [`folket är radens antal (${SIM.living(b).filter(p => !p.gast).length} av ${r.tal.folk})`, SIM.living(b).filter(p => !p.gast).length === r.tal.folk],
       [`ledaren har egenskaperna ur sin nyckel (${led?.namn ?? 'ingen ledare'})`, !led || !eg || (!!lp && SIM.STATS.every(k => lp.pot[k] === eg[k]))],
       ['besökaren har sin relation med den fasta', relIn],
-      [`det som hänt följer med hem (${kp.rel?.[a!.id]?.chem})`, kp.rel?.[a!.id]?.chem === 0.2],
+      [`det som hänt följer med hem (${kp.rels?.[a!.id]?.chem})`, kp.rels?.[a!.id]?.chem === 0.2],
     ];
   },
 };
@@ -5419,7 +5419,7 @@ SCENARIER.nyafasta = {
     const c2 = b2.people.find(p => p.name === c.name && p.fastRoll === 'mott');
     return [
       [`den besökaren mött blir fast (${c.name})`, kp?.roll === 'mott' && !!kp.kropp],
-      ['med relationen till besökaren', kp?.rel?.[a!.id]?.n === 3 && kp.rel[a!.id]!.chem === 0.5],
+      ['med relationen till besökaren', kp?.rels?.[a!.id]?.talks === 3 && kp.rels[a!.id]!.chem === 0.5],
       [`den som inte mött någon blir inte fast (${ej.name})`, !r.syn!.personer.some(q => q.namn === ej.name)],
       ['nästa gång finns hen i byn som samma person', !!c2 && JSON.stringify(c2.pot) === pot],
     ];

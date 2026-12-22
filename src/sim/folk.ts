@@ -428,6 +428,17 @@ export function getRel(s: State, a: Person, b: Person): Rel {
   }
   return r;
 }
+// relationen när den ena får ett nytt id: gästen som går hem, kommer igen eller blir bybo, och resenären i en väckt by (steg 16.3.339).
+// byt = den med lägst id blir den med högst, så gåvorna åt båda hållen (minns.gav) byter plats
+export function relKopia(r: Rel, byt = false): Rel {
+  const q = JSON.parse(JSON.stringify(r)) as Rel;
+  if (byt && q.minns?.gav) q.minns.gav = [q.minns.gav[1], q.minns.gav[0]];
+  return q;
+}
+// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med
+export function relByterId(s: State, fran: number, p: Person) {
+  for (const q of s.people) { const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
+}
 // p är förälder till c, och p:s barn bland alla i byn (också döda och bortflyttade)
 export const isParent = (p: Person, c: Person) => c.mother === p.id || c.father === p.id;
 // familjen (steg 1.6.3): personen med id ag, partnern och de barn till dem som inte har egen partner. Den bor i samma hus

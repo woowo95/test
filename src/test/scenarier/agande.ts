@@ -1668,8 +1668,9 @@ SCENARIER.handlarrel = {
     // kemin ur fröet: samma i en kopia, och ingen slump dras
     const rng0 = JSON.stringify(s.rngs), c = cloneState(s);
     const r = SIM.gastRel(s, h, a)!, rc = SIM.gastRel(c, c.handlare!, byId(c, a.id)!)!;
-    const fro = !!r && r.chem === rc.chem && JSON.stringify(s.rngs) === rng0 && Math.abs(r.chem) <= 1;
-    const kp = SIM.handlarPerson(s, h), sparad = kp?.rel?.[a.id] === r;
+    const fro = r.chem === rc.chem && JSON.stringify(s.rngs) === rng0 && Math.abs(r.chem) <= 1;
+    const c2 = cloneState(s), hc = SIM.hp(c2, c2.handlare!); SIM.gastRel(c2, c2.handlare!, byId(c2, a.id)!).op = 12; SIM.gastHem(c2, hc);
+    const sparad = s.rels[SIM.relKey(h.id, a.id)] === r && SIM.hemPerson(c2, hc)?.rels?.[a.id]?.op === 12, x = SIM.affarRel(s, h, a)!;
     // samtalsdelarna: charmigare bybo gillas mer
     const g0 = SIM.gillar(s, h, a), k0 = a.pot.karisma, s0 = a.pot.skonhet;
     a.pot.karisma = 20; a.pot.skonhet = 20; const gCharm = SIM.gillar(s, h, a);
@@ -1677,11 +1678,11 @@ SCENARIER.handlarrel = {
     a.pot.karisma = k0; a.pot.skonhet = s0;
     const charm = gCharm > g0 && g0 > gFul && SIM.kravRel(s, h, a) === 1 - SIM.GASTREL.krav * g0;
     // ett alldeles för dåligt bud irriterar, ett nästan bra gör det inte
-    SIM.nejTill(s, h, a, 0.95); const lugn = r.irr === 0;
-    SIM.nejTill(s, h, a, 0.5); const irr = r.irr === SIM.GASTREL.irr && SIM.gillar(s, h, a) < g0 && SIM.kravRel(s, h, a) > SIM.kravRel(s, h, b);
+    SIM.nejTill(s, h, a, 0.95); const lugn = x.irr === 0;
+    SIM.nejTill(s, h, a, 0.5); const irr = x.irr === SIM.GASTREL.irr && SIM.gillar(s, h, a) < g0 && SIM.kravRel(s, h, a) > SIM.kravRel(s, h, b);
     // en affär gör relationen bättre; den som märkt att hen blivit lurad minns det
-    SIM.affarMed(s, h, a); const affar = r.n === 1 && r.op === SIM.GASTREL.byteOp;
-    SIM.luradMed(s, h, a, false); const lurad = r.lurad === 1 && r.op === SIM.GASTREL.byteOp - SIM.GASTREL.luradOp;
+    SIM.affarMed(s, h, a); const affar = x.n === 1 && r.op === SIM.GASTREL.byteOp;
+    SIM.luradMed(s, h, a, false); const lurad = x.lurad === 1 && r.op === SIM.GASTREL.byteOp - SIM.GASTREL.luradOp;
     // genom förhandlingen: ett dåligt bud från en bybo handlaren inte gillar ger nej och irritation
     const d = cloneState(s), dh = d.handlare!, da = byId(d, a.id)!;
     for (let i = 0; i < 40 && dh.fas !== 'handlar'; i++) { step(d, BEAT); utanVantan(d); }
@@ -1690,7 +1691,7 @@ SCENARIER.handlarrel = {
       dh.bynKlar = true; delete dh.affar;
       for (const p of living(d)) if (p.task?.act === 'handla') p.task = undefined;
       dh.varor = [{ k: 'torrkott', n: 2 }]; SIM.put(d, 'silver', 30, { [da.id]: 30 }); // silvret är värt lika mycket i byn och hos handlarens by (steg 11.6.3)
-      const dr = SIM.gastRel(d, dh, da)!; dr.irr = 0; dr.op = -100;
+      SIM.gastRel(d, dh, da).op = -100; const dr = SIM.affarRel(d, dh, da)!; dr.irr = 0;
       const upp = (v: Handla) => handlaUppgift(d, da, v);
       const n0 = d.stat?.handlarIrriterad ?? 0, aff = () => d.handlare?.affar;
       for (let i = 0; i < 40; i++) {
@@ -1701,7 +1702,7 @@ SCENARIER.handlarrel = {
       viaSvar = dr.irr > 0 && (d.stat?.handlarIrriterad ?? 0) > n0;
     }
     // irritationen när hen går hem: en liten del finns kvar
-    const fore = r.irr; SIM.glomIrritation(s, h); const kvar = Math.abs(r.irr - fore * SIM.GASTREL.kvar) < 1e-9 && r.irr > 0;
+    const fore = x.irr; SIM.glomIrritation(s, h); const kvar = Math.abs(x.irr - fore * SIM.GASTREL.kvar) < 1e-9 && x.irr > 0;
     // sparas med byn
     const sp = JSON.parse(JSON.stringify(s)) as State, sparas = SIM.klanById(sp, SIM.hp(s, h).gast!.klan)?.personer.find(q => q.namn === SIM.hp(s, h).name)?.rel?.[a.id]?.lurad === 1;
     // flikarna
@@ -1723,6 +1724,80 @@ SCENARIER.handlarrel = {
       ['bybons relationsflik: handlaren i listan märkt gäst, och Utanför byn hopfällt', stangd.includes(SIM.hp(s, h).name) && stangd.includes('gäst') && stangd.includes('Utanför byn') && !/affär.*affär/.test(stangd.replace(/\n/g, ''))],
       ['Utanför byn visar handlaren med klanen när man trycker', oppen.split(SIM.hp(s, h).name).length > stangd.split(SIM.hp(s, h).name).length && oppen.includes(SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.namn)],
       ['handlarens relationsflik visar bybon under Affärerna i byn', hos.includes('Affärerna i byn') && hos.includes(a.name) && hos.includes('lurade bybon 1 gång')],
+    ];
+  },
+};
+
+SCENARIER.gastminne = {
+  text: 'Relationen till en gäst finns kvar när gästen går hem (steg 16.3.339, gast.ts och gastrel.ts): en främling som samtalat med en bybo går hem, relationen sparas hos klanen och syns under Utanför byn medan hen är borta, och när hen kommer igen är den densamma. En rövare har också kvar sin. Får främlingen stanna följer relationen med. Samtalen och affärerna med handlaren ändrar samma relation, och en sparad by behåller handlarens gamla tal',
+  kor: () => {
+    utanWebblasare();
+    const s = createState(6, START);
+    rikBy(s); setByn(s);
+    const a = living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!, nyckel = (g: Person) => SIM.relKey(g.id, a.id);
+    const flik = () => { ui.selected = a.id; ui.personDel = 'rel'; return person.html(); };
+    // främlingen samtalar med en bybo och går hem igen: en timme senare är hen borta, och relationen med hen
+    const g = SIM.framling(s, { ja: false })!, namn = g.name, id = g.id, k = SIM.klanById(s, g.gast!.klan)!;
+    for (let i = 0; i < 25; i++) SIM.converse(s, a, [g]);
+    SIM.minnsGava(s, a, g); SIM.minnsGava(s, a, g); SIM.minnsGava(s, g, a);
+    const fore = JSON.stringify(s.rels[nyckel(g)]), op = s.rels[nyckel(g)].op, iByn = flik();
+    const markt = iByn.includes(namn) && iByn.includes('>gäst<');
+    const ut = SIM.kantMot(s, k.id)!; g.gast!.fas = 'gar'; g.x = ut.x; g.y = ut.y;
+    SIM.framlingSteg(s, 5);
+    const gick = !s.people.includes(g);
+    for (let i = 0; i < 13; i++) step(s, 300);
+    const hemma = gick && !Object.keys(s.rels).some(x => x.startsWith(`${id}-`)) && SIM.gastRelationer(s, a).some(x => x.namn === namn && x.klan === k.namn && !x.gast && JSON.stringify(x.r) === fore);
+    const stangd = flik();
+    if (!SIM.gastRelationer(s, a).length) return [['relationen finns hos klanen', false]];
+    hjalpKlick({ closest: () => ({ dataset: { hjalp: `utanfor-${a.id}` } }) } as unknown as HTMLElement);
+    const oppen = flik(), syns = stangd.includes('Utanför byn') && !stangd.includes(namn) && oppen.includes(namn) && oppen.includes(k.namn);
+    // byn känner så många därifrån som grannbyn har: den som visats bort kommer igen (steg 14.2.6)
+    k.folk = k.personer.length;
+    const g2 = SIM.framling(s, { ja: true }, k.rad)!, samma = g2.name === namn && g2.id !== id && JSON.stringify(s.rels[nyckel(g2)]) === fore;
+    const borta2 = !SIM.hemPerson(s, g2)?.rels;
+    // hen får stanna: relationen följer med till bybon, med gåvorna åt rätt håll
+    SIM.framlingBeslut(s, g2);
+    const r2 = s.rels[SIM.relKey(g2.id, a.id)], gav = r2?.minns?.gav, stannar = g2.id > 0 && r2?.op === op && gav?.[a.id < g2.id ? 0 : 1] === 2 && gav[a.id < g2.id ? 1 : 0] === 1 && !k.personer.some(q => q.namn === namn);
+    // rövaren
+    const rs = createState(7, START), rk = SIM.klanerOf(rs)[0]!, ra = living(rs)[0]!;
+    SIM.rovarnaKommer(rs, 1, true, rk.id);
+    const rov = SIM.gasterNu(rs, 'rovare')[0]!, rnamn = rov.name;
+    SIM.converse(rs, ra, [rov]); const rop = rs.rels[SIM.relKey(rov.id, ra.id)].op;
+    SIM.gastGar(rs, rov.id, true); rs.rovare = undefined;
+    SIM.rovarnaKommer(rs, 1, true, rk.id);
+    const rov2 = SIM.gasterNu(rs, 'rovare')[0]!, rovare = rov2.name === rnamn && rov2.id !== rov.id && rop !== 0 && rs.rels[SIM.relKey(rov2.id, ra.id)]?.op === rop;
+    // handlaren: ett samtal och en affär ändrar samma tal, det som gillar räknar med
+    SIM.skickaHandlare(s);
+    const h = s.handlare!, H = SIM.hp(s, h); h.fas = 'vantar'; h.kvall = s.now + SIM.DAY;
+    a.x = H.x + 0.5; a.y = H.y; a.task = { act: 'samtal', phase: 'do', tx: a.x, ty: a.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    const r = SIM.gastRel(s, h, a), g0 = SIM.gillar(s, h, a), op0 = r.op;
+    SIM.pratMedHandlare(s, 1e6);
+    const opPrat = r.op, prat = r.talks === 1 && opPrat !== op0 && s.rels[nyckel(H)] === r;
+    SIM.affarMed(s, h, a);
+    const byte = Math.abs(r.op - opPrat - SIM.GASTREL.byteOp) < 1e-9 && s.rels[nyckel(H)] === r && Math.abs(SIM.gillar(s, h, a) - g0 - (r.op - op0) / 100) < 1e-9;
+    // en sparad by från före steget: handlarens gamla tal finns kvar, i byn och hemma
+    const old = (ute: boolean) => {
+      const c = JSON.parse(JSON.stringify(s)) as State, C = SIM.hp(c, c.handlare!), kp = SIM.hemPerson(c, C)!;
+      delete c.rels[nyckel(H)]; c.v = 82;
+      (kp as unknown as { rel: unknown }).rel = { [a.id]: { chem: 0.4, op: 33, irr: 0.2, n: 7, lurad: 1 } };
+      if (ute) { c.people = c.people.filter(p => p.id !== C.id); c.handlare = undefined; }
+      SIM.migrate(c);
+      const x = ute ? kp.rels?.[a.id] : c.rels[nyckel(H)], y = kp.rel?.[a.id];
+      return x?.chem === 0.4 && x.op === 33 && y?.irr === 0.2 && y.n === 7 && y.lurad === 1 && !('op' in y);
+    };
+    const gammal = old(false), gammalUte = old(true);
+    return [
+      [`främlingen ${namn} står i bybons lista, märkt gäst, medan hen är i byn`, markt],
+      [`hen går hem, och relationen (${op.toFixed(1)}) sparas hos klanen`, hemma],
+      ['medan hen är borta syns relationen under Utanför byn, med var hen bor', syns],
+      ['hen kommer igen under ett nytt id med samma relation', samma],
+      ['som då ligger bland de andra, inte kvar hos klanen', borta2],
+      ['får hen stanna följer relationen med, med gåvorna åt rätt håll, och hen bor inte kvar i grannbyn', stannar],
+      [`rövaren ${rnamn} kommer igen med samma relation (${rop.toFixed(1)})`, rovare],
+      [`ett samtal med handlaren ändrar relationen (${op0.toFixed(2)} → ${opPrat.toFixed(2)})`, prat],
+      [`och en affär ändrar samma tal (→ ${r.op.toFixed(2)}), som gör att hen gillar bybon mer eller mindre`, byte],
+      ['en sparad by behåller handlarens gamla tal medan hen är i byn', gammal],
+      ['och medan hen är hemma', gammalUte],
     ];
   },
 };

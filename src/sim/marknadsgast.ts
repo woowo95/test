@@ -205,7 +205,7 @@ export function nyMarknadsgast(s: State, k: Klan, m: Marknad): Person | undefine
   const kp = kandIgen(s, k, q => q.roll === 'torg', u(0)); // grannbyn har inte fler personer än sitt folk (steg 14.2.6)
   const sex = kp?.sex ?? (u(1) < 0.5 ? 'm' as const : 'k' as const);
   const p = nyGast(s, { id: nyttGastId(s), namn: kp?.namn ?? makeName(s, sex, 'klan'), sex, fodd: kp?.fodd ?? s.now - (ALDER.vuxen + 2 + u(2) * 30) * DAY, rad: { sort: 'torg', klan: k.id, hem: k.hem, hemRad: k.rad, fas: 'kommer' }, x: ut.x, y: ut.y, nyckel: nr });
-  if (kp?.kropp) gastTillbaka(s, p);
+  if (kp) gastTillbaka(s, p);
   p.rest = Math.min(1, Math.max(0.1, p.rest - MGAST.vag * (k.dygn ?? 0))); // trött av vägen
   const g = p.gast!, sil = silverAv(r);
   let i = 0;

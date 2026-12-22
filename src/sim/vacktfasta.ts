@@ -3,15 +3,14 @@
 // som kommit därifrån) och radens fasta personer (r.fasta: ledaren och de sällskapet mött). Den som har hela sin person sparad
 // (kropp, gast.ts) kommer som den är; de andra byggs med sitt namn, kön och födelsedag, och ledaren med egenskaperna ur sin
 // nyckel (fastEgenskaper). Den som är borta (i huvudbyn som gäst) eller död är inte där. När bybor från huvudbyn kommer på
-// besök har de sina relationer med de fasta (KlanPerson.rel, gastrel.ts), och när de går hem följer det som hänt med tillbaka
-import type { GastRel } from './gastrel';
+// besök har de sina relationer med de fasta (KlanPerson.rels, gast.ts), och när de går hem följer det som hänt med tillbaka
 import type { KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
-import { newPerson, nyPerson, relKey } from './folk';
+import { newPerson, nyPerson, relKey, relKopia } from './folk';
 import { freeNear } from './byggnad';
 import { eldPlats } from './karta';
-import { DAY, Person, State } from './typer';
+import { DAY, Person, Rel, State } from './typer';
 import { balans } from './balans';
 
 const VACKTFASTA = balans('vacktfasta', {
@@ -61,10 +60,10 @@ const fastAv = (b: State, kp: KlanPerson) => b.people.find(p => p.fastRoll !== u
 export function fastaRelIn(b: State, r: VarldRad | undefined, par: [number, number][]) {
   for (const kp of r?.syn?.personer ?? []) {
     const f = fastAv(b, kp);
-    if (!f || !kp.rel) continue;
+    if (!f || !kp.rels) continue;
     for (const [mid, gid] of par) {
-      const g: GastRel | undefined = kp.rel[mid];
-      if (g) b.rels[relKey(f.id, gid)] = { chem: g.chem, op: g.op, rom: 0, talks: g.n, flags: 0 };
+      const r = kp.rels[mid];
+      if (r) b.rels[relKey(f.id, gid)] = relKopia(r, true); // här är besökaren gästen, med lägst id
     }
   }
 }
@@ -75,9 +74,7 @@ export function fastaRelUt(b: State, r: VarldRad | undefined, par: [number, numb
     if (!f) continue;
     for (const [mid, gid] of par) {
       const rel = b.rels[relKey(f.id, gid)];
-      if (!rel) continue;
-      const g = (kp.rel ??= {})[mid];
-      kp.rel[mid] = { ...(g ?? { irr: 0 }), chem: rel.chem, op: rel.op, n: rel.talks } as GastRel;
+      if (rel) (kp.rels ??= {})[mid] = relKopia(rel, true);
     }
   }
 }
@@ -91,12 +88,12 @@ export function nyaFasta(b: State, r: VarldRad) {
   if (!gids.length && !r.syn) return;
   for (const p of b.people) {
     if (p.gast || p.died !== undefined) continue;
-    const rel: Record<number, GastRel> = {};
-    for (const gid of gids) { const q = b.rels[relKey(p.id, gid)]; if (q && q.talks > 0) rel[bes[gid]] = { chem: q.chem, op: q.op, irr: 0, n: q.talks }; }
+    const rels: Record<number, Rel> = {};
+    for (const gid of gids) { const q = b.rels[relKey(p.id, gid)]; if (q && q.talks > 0) rels[bes[gid]] = relKopia(q, true); }
     const kp = r.syn?.personer.find(q => q.namn === p.name && p.fastRoll !== undefined);
-    if (kp) { kp.kropp = kroppAv(p); kp.fodd = p.born; for (const [m, g] of Object.entries(rel)) (kp.rel ??= {})[+m] = { ...(kp.rel?.[+m] ?? {}), ...g }; continue; }
-    if (!Object.keys(rel).length || p.fastRoll !== undefined) continue;
-    if (r.syn) r.syn.personer.push({ namn: p.name, sex: p.sex, roll: 'mott', fodd: p.born, rel, kropp: kroppAv(p) });
+    if (kp) { kp.kropp = kroppAv(p); kp.fodd = p.born; if (Object.keys(rels).length) kp.rels = { ...kp.rels, ...rels }; continue; }
+    if (!Object.keys(rels).length || p.fastRoll !== undefined) continue;
+    if (r.syn) r.syn.personer.push({ namn: p.name, sex: p.sex, roll: 'mott', fodd: p.born, rels, kropp: kroppAv(p) });
     else if (!r.fasta.some(q => q.namn === p.name)) r.fasta.push({ namn: p.name, kon: p.sex, fodd: p.born, roll: 'mott' });
     p.fastRoll = 'mott';
   }

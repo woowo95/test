@@ -6,7 +6,7 @@ import { personNara } from './personlogg';
 import { upplev, uppvaxtDod, uppvaxtFodd, type UpplevelseTyp } from './uppvaxt';
 import { berattelse, kronikaBer, personFalt } from './berattelser';
 import { kronika } from './historik';
-import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, dodKrok, isParent, living, log, makeName, paKartan, newPerson, raddAkt, relKey, startSkills, uppkalladLogg } from './folk';
+import { ALDER, REL, ageOf, alive, budTillfalle, byId, count, dodKrok, isParent, living, log, makeName, paKartan, newPerson, raddAkt, relByterId, relKey, startSkills, uppkalladLogg } from './folk';
 import { pair, stallVagn } from './varld';
 import { avgMood } from './humor';
 import { chance, clamp, hash3, pick, pickViktat, rnd } from './slump';
@@ -25,7 +25,7 @@ import { RELT } from './relationer';
 import { rykteDod, startSmak, handelse } from './rykten';
 import { tecken, GudOmr, gudHandelse, inflyttadTro } from './religion';
 import { TEK, TEKNIK, knows, kunskapDod } from './teknik';
-import { KLAN, klanById, klanerOf, narhet, type Klan } from './klaner';
+import { KLAN, kandIgen, klanById, klanerOf, narhet, type Klan } from './klaner';
 import { radKrok, type FlyttDelar, type VarldRad } from './radtal';
 import { BYREL, byHandelse, gavaRel, klanHandelse } from './byrel';
 import { kantMot, utbrytning } from './grannbyar';
@@ -34,7 +34,7 @@ import { gaMot } from './rovare';
 import { kanterna } from './varg';
 import { eldPlats, getMap } from './karta';
 import { freeNear, isWall } from './byggnad';
-import { GASTSORTER, GastSortDef, gastGar, nyGast, nyttGastId } from './gast';
+import { GASTSORTER, GastSortDef, gastGar, gastTillbaka, hemPerson, nyGast, nyttGastId } from './gast';
 import { laggIn } from './lager';
 import { grundvarde } from './varde';
 import { notis } from './notiser';
@@ -308,6 +308,7 @@ export function sandebud(s: State, fran: number, ton: import('./byhandling').Bes
   const sex0 = rnd(s, 'klan') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'klan'), sex = vem?.sex ?? sex0, namn = vem?.namn ?? namn0, age = 25 + rnd(s, 'klan') * 20;
   const id = nyttGastId(s), ut = kantMot(s, k.id) ?? kanten(s, W / 2, 0);
   const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran, ...gava?.length ? { gava } : {} }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
+  gastTillbaka(s, p); // samma person som förra gången, om hen varit här (steg 16.3.339)
   s.people.push(p);
   count(s, 'sandebudKommer');
   log(s, `Ett sändebud från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
@@ -350,13 +351,21 @@ export function framling(s: State, tvinga?: { tek?: string; ja?: boolean }, fran
   const age = LIV.nybyggareAlder + rnd(s, 'folk') * LIV.nybyggareAlderSpann, p = newPerson(s, sex, s.now - age * DAY);
   startSkills(s, p, age); startSmak(s, p);
   p.fran = k.id;
+  // grannbyn har inte fler personer än sitt folk (steg 14.2.6): känner byn så många därifrån kommer den som visats bort igen,
+  // med sin person och sina relationer (steg 16.3.339). u ur hash3, så att ingen slump dras
+  const igen = kandIgen(s, k, q => q.roll === 'framling', hash3(s.seed, s.gastNr ?? 0, k.id, 0x66726d)), kand = igen?.roll === 'framling' ? igen : undefined;
+  const blir = p.id;
+  if (kand) {
+    p.name = kand.namn; p.sex = kand.sex; p.id = nyttGastId(s); p.gast = { sort: 'framling', klan: k.id };
+    gastTillbaka(s, p);
+  } else p.id = nyttGastId(s);
   if (tek) { const lar = (id: string) => { if (knows(p, id)) return; (p.tek ??= {})[id] = 1; for (const x of TEK[id]?.krav ?? []) lar(x); }; lar(tek); }
-  // gästen: id som en gäst, och bybons id väntar tills hen får stanna
-  const blir = p.id, ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
-  p.id = nyttGastId(s); p.x = ut.x; p.y = ut.y;
+  // gästen: id som en gäst, och bybons id (blir) väntar tills hen får stanna
+  const ut = kantMot(s, k.id) ?? kanten(s, p.x, p.y);
+  p.x = ut.x; p.y = ut.y;
   p.gast = { sort: 'framling', klan: k.id, hem: k.hem, blir, fas: 'kommer', ...(tek ? { tek } : {}), ...(tvinga?.ja !== undefined ? { ja: tvinga.ja } : {}), ...(egen ? { hemRad: fran } : {}) };
   gastensPlatser(s, p); // det hens by känner (steg 11.4.11)
-  { let i = 0; klanTatKrok.klan(s, p, k.id, () => hash3(s.seed, blir, i++, 0x7a71e5)); } // klanens märken, ur hens egen slump (steg 12.1.165)
+  if (!kand) { let i = 0; klanTatKrok.klan(s, p, k.id, () => hash3(s.seed, blir, i++, 0x7a71e5)); } // klanens märken, ur hens egen slump (steg 12.1.165)
   s.people.push(p);
   count(s, 'framlingKommer');
   log(s, `En främling från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
@@ -401,6 +410,7 @@ budKrok.blirBybo = (s, p, k) => {
   for (const t of (s.gastTing ?? []).filter(t => t.agare === gid)) (s.ting ??= []).push({ id: s.nextTing = (s.nextTing ?? 0) + 1, k: t.k, c: t.c, agare: id, ...(t.bar !== undefined ? { bar: id } : {}), ...(t.hos !== undefined ? { hos: id } : {}), ...(t.q !== undefined ? { q: t.q } : {}), ...(t.ber ? { ber: t.ber } : {}) });
   s.gastTing = s.gastTing?.filter(t => t.agare !== gid); if (!s.gastTing?.length) delete s.gastTing;
   p.id = id; p.gast = undefined; p.task = undefined; p.fange = undefined; if (k) p.fran = k.id;
+  relByterId(s, gid, p);
   if (isWall(s, p.x, p.y) || vattenNu(s)[tileOf(p.x, p.y)] === T.Vatten) { const f = freeNear(s, Math.floor(p.x), Math.floor(p.y)); p.x = f.x + 0.5; p.y = f.y + 0.5; }
   upplev(s, p, 'flyttade');
   if (k) klanHandelse(s.varld, k, 'mottagen');
@@ -426,8 +436,10 @@ export function framlingBeslut(s: State, p: Person) {
   }
   if (mot) { pabudBrott(s, mot, 'framlingIn'); if (sjuk) pabudBrott(s, mot, 'sjukFramling'); } // tog emot främlingen trots påbudet (steg 15.4.8, 16.1.77)
   // hen blir bybo: samma person, med bybons id
-  const gid = p.id;
+  const gid = p.id, hemma = hemPerson(s, p);
+  if (hemma?.roll === g.sort) k.personer = k.personer.filter(q => q !== hemma); // hen bor inte kvar i grannbyn
   p.id = g.blir!; p.gast = undefined; p.task = undefined;
+  relByterId(s, gid, p);
   if (isWall(s, p.x, p.y) || vattenNu(s)[tileOf(p.x, p.y)] === T.Vatten) { const f = freeNear(s, Math.floor(p.x), Math.floor(p.y)); p.x = f.x + 0.5; p.y = f.y + 0.5; } // gästen gick sista biten rakt fram: bybon står aldrig i en vägg eller i vattnet
   for (const q of s.people) if (q.task?.med === gid) q.task.med = p.id;
   upplev(s, p, 'flyttade');

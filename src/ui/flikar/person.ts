@@ -1,8 +1,8 @@
 import { styck } from '../../sim/ord';
 import { gen } from '../../sim/ord';
-import { areaCenter, larmRollNu, LARMHOT, ROLLNAMN, blodSteg, BLODSTEG, tidKvar, VARD, vardNasta, hp, sjukText, personRader, PERSONLOGG, gastLever, varmeText, hallerOrd } from '../../sim';
+import { areaCenter, larmRollNu, LARMHOT, ROLLNAMN, blodSteg, BLODSTEG, tidKvar, VARD, vardNasta, sjukText, personRader, PERSONLOGG, gastLever, varmeText, hallerOrd } from '../../sim';
 import { kvOf, paSigVikt, klanById, FORMAGOR, gangDelar, HALSA, Kroppsdel, KROPPSDELAR, NARING, NARINGAR, NARINGBAL, NARINGFAKTORER, naringVillkor, bristGrad, bristerNu, frysFaktor, naringNu, sjunker, skorbjugg, vilaTim, TORST, blodning, delSkada, halsa, skadeLista, skadeText, smarta, torstDelar } from '../../sim';
-import { vana, pratText, relationText, beskrivning, binamnInfo, INTRYCK, Intryck, IntryckTyp, anseendeText, arvAnseende, intryckOm, LARDOMAR, LKind, anseendeSym, dodSymbol, intryckText, samlatIntryck, SKILL_STAT, gjortDygn, ACTS, ALDER, Act, DAY, Lardom, HUMOR, SKILL_GOR, STAT_GOR, Skill, Stat, coldOf, halsaLage, hearthOf, living, roomAt, temperature, varmeDelar, varmeRaknas, viloSlag, viloTak, takEffekt, SLAG, SLAG_TECKEN, Person, KUNSKAPER, SKILLS, SKILL_NAMES, STATS, STAT_NAMES, SEDER, SED_LIST, sedOppen, TEKNIK, BYN, formogenhetDelar, Ting, halvKlar, ageOf, alive, byId, childrenOf, drar, heldBy, ownedBy, PLATSER, PLATS_LIST, Plats, handOrkar, handPlatser, capacity, kvNamn, handerFor, load, utrustning, bordaIHander, type IHanden, viktOf, SAKER, ownedStock, sakNamn, slagIkon, tingNamn, STACK, describe, duty, habitShare, habitTotal, KROPP, kortTal, moodOf, REL, relKey, relTyper, stat, timeLabel, vidBordet, upplevelseText, uppEffekt, vuxenUpp, Upplevelse, yrkeNamn, andlighet, troOf, tolkning, teckenText, troNamn, pratarMed, gastRelationer, actIkon, utbIkon, AMNEN, type ByteMinne, type GastRel, type Slakting, stacksOf, grundvarde, tingVarde, housesOf, husVarde } from '../../sim';
+import { vana, pratText, relationText, beskrivning, binamnInfo, INTRYCK, Intryck, IntryckTyp, anseendeText, arvAnseende, intryckOm, LARDOMAR, LKind, anseendeSym, dodSymbol, intryckText, samlatIntryck, SKILL_STAT, gjortDygn, ACTS, ALDER, Act, DAY, Lardom, HUMOR, SKILL_GOR, STAT_GOR, Skill, Stat, coldOf, halsaLage, hearthOf, living, roomAt, temperature, varmeDelar, varmeRaknas, viloSlag, viloTak, takEffekt, SLAG, SLAG_TECKEN, Person, KUNSKAPER, SKILLS, SKILL_NAMES, STATS, STAT_NAMES, SEDER, SED_LIST, sedOppen, TEKNIK, BYN, formogenhetDelar, Ting, halvKlar, ageOf, alive, byId, childrenOf, drar, heldBy, ownedBy, PLATSER, PLATS_LIST, Plats, handOrkar, handPlatser, capacity, kvNamn, handerFor, load, utrustning, bordaIHander, type IHanden, viktOf, SAKER, ownedStock, sakNamn, slagIkon, tingNamn, STACK, describe, duty, habitShare, habitTotal, KROPP, kortTal, moodOf, REL, relKey, relTyper, stat, timeLabel, vidBordet, upplevelseText, uppEffekt, vuxenUpp, Upplevelse, yrkeNamn, andlighet, troOf, tolkning, teckenText, troNamn, pratarMed, gastRelationer, actIkon, utbIkon, AMNEN, type ByteMinne, type GastRel, type Rel, type Slakting, stacksOf, grundvarde, tingVarde, housesOf, husVarde } from '../../sim';
 import { gorText } from '../jakt';
 import { figurSvg, portrattImg } from '../folkbild';
 import { FARGER, farg } from '../../palett';
@@ -156,15 +156,16 @@ function bytenHtml(b: ByteMinne[] | undefined) {
 function gastRel(g: Gast) {
   const ORD: Record<Slakting['roll'], [string, string]> = { mor: ['Mor', 'Mor'], far: ['Far', 'Far'], syskon: ['Syster', 'Bror'], partner: ['Hustru', 'Man'], barn: ['Dotter', 'Son'] };
   const f = g.liv.familj.slice().sort((a, b) => +(a.dog !== undefined) - +(b.dog !== undefined));
-  const byn = (g.rel ?? []).filter(x => alive(x.p)).sort((a, b) => b.r.n - a.r.n || Math.abs(b.r.op) - Math.abs(a.r.op)).slice(0, 10);
-  return `${byn.length ? `<h3>Affärerna i byn</h3><ul class="rels">${byn.map(x => gastRelRad(pLink(x.p), x.r, x.g)).join('')}</ul>` : ''}<h3>I ${esc(g.fran ?? 'hemklanen')}</h3><ul class="rels">${f.map(q => `<li><span>${esc(q.namn)}</span><span class="muted">${ORD[q.roll][q.sex === 'k' ? 0 : 1]}${q.dog !== undefined ? ', död' : ''}</span></li>`).join('')}</ul>`;
+  const byn = (g.rel ?? []).filter(x => alive(x.p)).sort((a, b) => (b.a?.n ?? 0) - (a.a?.n ?? 0) || Math.abs(b.r.op) - Math.abs(a.r.op)).slice(0, 10);
+  return `${byn.length ? `<h3>Affärerna i byn</h3><ul class="rels">${byn.map(x => gastRelRad(pLink(x.p), x.r, x.a, x.g)).join('')}</ul>` : ''}<h3>I ${esc(g.fran ?? 'hemklanen')}</h3><ul class="rels">${f.map(q => `<li><span>${esc(q.namn)}</span><span class="muted">${ORD[q.roll][q.sex === 'k' ? 0 : 1]}${q.dog !== undefined ? ', död' : ''}</span></li>`).join('')}</ul>`;
 }
-// en relation mellan en gäst och en bybo (steg 4.5.7.11, gastrel.ts): ordet för vad de tycker, irritationen och lurendrejeriet,
-// och vid musen hur mycket handlaren gillar bybon
-function gastRelRad(namn: string, r: GastRel, g?: number, gast?: boolean, klan?: string) {
-  const mer = [r.irr > 0.05 ? 'irriterad' : '', r.lurad ? `lurade bybon ${r.lurad} ${r.lurad === 1 ? 'gång' : 'gånger'}` : '', r.lurat ? `blev lurad ${r.lurat} ${r.lurat === 1 ? 'gång' : 'gånger'}` : ''].filter(Boolean).join(', ');
+// en relation mellan en gäst och en bybo (steg 4.5.7.11, gastrel.ts): ordet för vad de tycker, samtalen, affärerna, irritationen
+// och lurendrejeriet, och vid musen hur mycket handlaren gillar bybon
+function gastRelRad(namn: string, r: Rel, a?: GastRel, g?: number, gast?: boolean, klan?: string) {
+  const irr = (a?.irr ?? 0) > 0.05, mer = [irr ? 'irriterad' : '', a?.lurad ? `lurade bybon ${a.lurad} ${a.lurad === 1 ? 'gång' : 'gånger'}` : '', a?.lurat ? `blev lurad ${a.lurat} ${a.lurat === 1 ? 'gång' : 'gånger'}` : ''].filter(Boolean).join(', ');
+  const antal = [a ? `${a.n} ${a.n === 1 ? 'affär' : 'affärer'}` : '', r.talks || !a ? `${r.talks} samtal` : '', mer ? esc(mer) : ''].filter(Boolean).join(' · ');
   const title = `${opOrd(r.op)}${g === undefined ? '' : `. Handlaren ${g > 0.25 ? 'gillar' : g < -0.25 ? 'ogillar' : 'har inget särskilt emot'} bybon${g > 0.25 ? ' och kräver lite mindre' : g < -0.25 ? ' och kräver mer' : ''}`}`;
-  return `<li>${namn}${gast ? ' <span class="muted small">gäst</span>' : ''}<span class="rw ${r.op < REL.osams || r.irr > 0.05 ? 'neg' : r.op > REL.vanOrd ? 'pos' : ''}" title="${esc(title)}">${opOrd(r.op)}</span><span class="muted">${r.n} ${r.n === 1 ? 'affär' : 'affärer'}${mer ? ` · ${esc(mer)}` : ''}</span>${klan ? `<span class="muted small">${esc(klan)}</span>` : ''}</li>`;
+  return `<li>${namn}${gast ? ' <span class="muted small">gäst</span>' : ''}<span class="rw ${r.op < REL.osams || irr ? 'neg' : r.op > REL.vanOrd ? 'pos' : ''}" title="${esc(title)}">${opOrd(r.op)}</span><span class="muted">${antal}</span>${klan ? `<span class="muted small">${esc(klan)}</span>` : ''}</li>`;
 }
 // bredvid porträttet (steg 9.2.95): kön, ålder och yrke, och partnern om det finns en ("med …")
 // raden bredvid porträttet: yrket och partnern. Kön och ålder står under Presentation (steg 10.2.53)
@@ -424,21 +425,21 @@ function egenHtml(p: Person) {
 function relHtml(p: Person) {
   return relInne(p) + utanforHtml(p);
 }
-// gästerna bybon har en relation till (steg 4.5.7.11): handlaren som är i byn står också i listan ovanför, märkt gäst, och alla
-// under "Utanför byn" längst ner, hopfällt
+// gästerna bybon har en relation till (steg 4.5.7.11 och 16.3.339): de som är i byn nu står också i listan ovanför, märkta gäst,
+// och alla under "Utanför byn" längst ner, hopfällt
+const gastNamn = (x: { namn: string; gast?: Person }) => x.gast ? `<button class="plink" data-id="${x.gast.id}" type="button">${esc(x.namn)}</button>` : `<span>${esc(x.namn)}</span>`;
 function utanforHtml(p: Person) {
   const g = gastRelationer(s, p);
   if (!g.length) return '';
-  const id = `utanfor-${p.id}`, h = s.handlare;
-  const rad = (x: (typeof g)[number]) => { const har = h && hp(s, h).name === x.q.namn && klanById(s, hp(s, h).gast!.klan)?.namn === x.klan; return gastRelRad(har ? `<button class="plink" data-id="${h!.id}" type="button">${esc(x.q.namn)}</button>` : `<span>${esc(x.q.namn)}</span>`, x.r, undefined, false, x.klan); };
-  return `<h3 class="klick falla" ${fallUt(id)} title="Gästerna hen känner">Utanför byn ${hjalpOppen(id) ? '▾' : '▸'}</h3>${hjalpOppen(id) ? `<ul class="rels">${g.map(rad).join('')}</ul>` : ''}`;
+  const id = `utanfor-${p.id}`;
+  const rad = (x: (typeof g)[number]) => gastRelRad(gastNamn(x), x.r, x.a, undefined, false, x.klan);
+  return `<h3 class="klick falla" ${fallUt(id)} title="Gästerna hen känner">Utanför byn (${g.length}) ${hjalpOppen(id) ? '▾' : '▸'}</h3>${hjalpOppen(id) ? `<ul class="rels">${g.map(rad).join('')}</ul>` : ''}`;
 }
 function relInne(p: Person) {
   const sarskild = (q: Person) => p.partner === q.id || p.bast === q.id || p.arke === q.id || p.mentor === q.id || q.mentor === p.id || !!p.rivaler?.includes(q.id);
   const rels = s.people.filter(q => q.id !== p.id && s.rels[relKey(p.id, q.id)] && alive(q)).map(q => ({ q, r: s.rels[relKey(p.id, q.id)], sv: sarskild(q) }))
     .sort((x, y) => +y.sv - +x.sv || Math.abs(y.r.op) - Math.abs(x.r.op)).slice(0, 10);
-  const h = s.handlare, hr = h ? gastRelationer(s, p).find(x => x.q.namn === hp(s, h).name && klanById(s, hp(s, h).gast!.klan)?.namn === x.klan) : undefined;
-  const gast = h && hr ? gastRelRad(`<button class="plink" data-id="${h.id}" type="button">${esc(hp(s, h).name)}</button>`, hr.r, undefined, true) : '';
+  const gast = gastRelationer(s, p).filter(x => x.gast).map(x => gastRelRad(gastNamn(x), x.r, x.a, undefined, true)).join('');
   return rels.length || gast ? `<ul class="rels">${gast}${rels.map(({ q, r }) => {
     const typer = relTyper(s, p, q), id = (k: string) => `rt-${p.id}-${q.id}-${k}`;
     const sym = typer.map(t => `<button type="button" class="relsym" data-hjalp="${id(t.id)}" data-hjalp-grupp="rt-${p.id}-${q.id}-" title="${esc(t.namn)}" aria-label="${esc(t.namn)}">${iconImg(t.ikon)}</button>`).join('');
