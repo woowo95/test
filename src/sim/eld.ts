@@ -255,8 +255,9 @@ export function eldFor(s: State, p: Person): Fire | undefined {
 export const nagonEld = (s: State) => eldarOf(s).some(f => f.lit);
 // någon eld brinner eller glöder
 export const nagonGlod = (s: State) => eldarOf(s).some(f => f.lit || emberOn(s, f));
-// ingen eld glöder och elden f går inte att tända för att tändmaterialet, tänddonet eller stenarna till dess ring fattas
-export const tinderNeeded = (s: State, f = s.fire) => !nagonGlod(s) && !canLight(s, undefined, f) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s, f));
+// elden f brinner eller glöder inte, och går varken att tända med tänddonet eller med en brand från en annan eld (kanTanda) för att
+// tändmaterialet, tänddonet eller stenarna till dess ring fattas
+export const tinderNeeded = (s: State, f = s.fire) => !f.lit && !emberOn(s, f) && !kanTanda(s, undefined, f) && (needTinder(s) || !igniterOf(s) || ringenSaknas(s, f));
 // p:s egen önskan om ved på elden f; vc = hur mycket byn fryser 0–1. vid = p sitter vid elden eller är på väg dit
 // det som är detsamma för alla (dagsljuset, kylan, sederna, har byn haft eld), räknat en gång per steg (steg 12.1.104)
 const eldLage = (s: State) => ({ light: isLight(s.now), cold: coldOf(temperature(s)), aldrig: !eldarOf(s).some(e => e.lightings) });
