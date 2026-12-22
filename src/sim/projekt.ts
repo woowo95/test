@@ -41,7 +41,7 @@ import { KO } from './stationfalt';
 import { TILLVERKA, TILLVERKA_LIST, tillverkAv } from './tillverka';
 import { RECEPT, ettAv, type Eller } from './recept';
 import { forsokSaknar, knows } from './teknik';
-import { foodDays } from './ekonomi';
+import { foodDays, rivalFlit } from './ekonomi';
 import { STATION, fartVid, redskapVidAct, kanGoras, stationSomFattas, stationDef, flyttBrist, flyttJobb, flyttStorst, FLYTTSKAL, stationFor, verktygVid, vidStation } from './stationer';
 import { bedTile, soverIBadd } from './byggnader';
 import { LJUS, LJUSSORTER, UPPSATT, friFackla, friLjus, ljusPlatser, morkStalle, tommaLampor } from './ljus';
@@ -375,7 +375,7 @@ export const PROJEKT: Record<string, ProjektDef> = {
     namn: 'Lera', vikt: PROJEKT_TAL.lera,
     brist: s => leraBrist(s),
     kostnad: () => grundvarde('lera') * LERA.perTur,
-    ger: { k: 'lera', acts: ['lera'], per: (s, q) => leraTur(s, q.task!) }, // det turen ger (steg 16.3.160)
+    ger: { k: 'lera', acts: ['lera'], per: (s, q) => leraTur(s, q.task!, rivalFlit(q, q.task!.act)) }, // det turen ger (steg 16.3.160)
     kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && leraBrist(s) > 0 && !!leraPlats(s),
     uppgift: (s, p) => { const at = leraPlats(s); return at && { act: 'lera', text: 'Gräver lera vid stranden.', min: LERA.max, tool: freeTools(s, p, 'benspade') > 0 ? 'benspade' : undefined, spot: at }; },
   },

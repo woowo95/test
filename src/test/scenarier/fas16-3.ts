@@ -6660,7 +6660,8 @@ const YRKENAS: Record<string, string> = {
   Dagdrivare: 'vila',
 };
 SCENARIER.rivalyrke = {
-  text: 'Steg 16.3.320: yrket står bara i handlingens rad (yrke i ACTS). Yrkena räknar samma handlingar som förut, varje yrke har minst en handling och varje yrke på en handling finns. Två rivaler som båda är snickare arbetar fortare med snickeriet än utan rivalen, men inte med annat, och det gäller i alla yrken',
+  lang: true,
+  text: 'Steg 16.3.320: yrket står bara i handlingens rad (yrke i ACTS). Yrkena räknar samma handlingar som förut, varje yrke har minst en handling och varje yrke på en handling finns. Två rivaler som båda är snickare arbetar fortare med snickeriet än utan rivalen, men inte med annat. Detsamma gäller i de andra yrkena, i hela arbetet: matlagningens båda delar, vårdens alla behandlingar, tändningen, affären med handlaren, försöken, läran och träningen. Vakten, vilan, berättandet, framträdandet, striden och turen efter ved till elden räknas bara i tid och har ingen takt att öka',
   kor: () => {
     const ord = (x: readonly string[]) => [...x].sort().join(' '), skiljer = SIM.TAGS.filter(t => ord(t.acts) !== ord((YRKENAS[t.tag] ?? '').split(' '))).map(t => t.tag);
     const yrkenPa = (a: SIM.Act) => [SIM.ACTS[a].yrke ?? []].flat() as string[];
@@ -6670,8 +6671,8 @@ SCENARIER.rivalyrke = {
     for (const o of living(s)) if (o !== p) SIM.getRel(s, p, o).op = 0;
     for (let i = 0; i < 300; i += BEAT) SIM.step(s, BEAT); // det som räknas i en ny bys första slag (yrkena ur vanorna) är gjort, så att yrkena som sätts här står kvar under provet
     // samma by med p i yrket, med och utan en rival i det
-    const by = (tag: string, rival: boolean) => {
-      const b = SIM.cloneState(s), x = living(b).find(o => o.id === p.id)!, y = living(b).find(o => o.id === q.id)!;
+    const by = (tag: string, rival: boolean, bas = s) => {
+      const b = SIM.cloneState(bas), x = living(b).find(o => o.id === p.id)!, y = living(b).find(o => o.id === q.id)!;
       for (const o of living(b)) o.tag = undefined;
       x.tag = tag; if (rival) y.tag = tag;
       SIM.stepRelationer(b);
@@ -6691,11 +6692,71 @@ SCENARIER.rivalyrke = {
     };
     const vatten = (b: SIM.State, x: SIM.Person) => { const tk = { act: 'vatten', phase: 'do', tx: x.x, ty: x.y, until: b.now, carry: 0, why: '', tool: 'vattensack' } as SIM.Task; SIM.startWork(b, x, tk); return SIM.MIN / (tk.until - b.now); };
     const hugg = (b: SIM.State, x: SIM.Person) => SIM.workRate(b, x, 'hugga'), falt = (b: SIM.State, x: SIM.Person) => SIM.faltPerTimme(b, x, 'korn');
-    const kvot = (tag: string, arb: (b: SIM.State, x: SIM.Person) => number) => { const m = by(tag, true), u = by(tag, false); return m.rivaler && !u.rivaler ? arb(m.b, m.x) / arb(u.b, u.x) : NaN; };
+    const kvot = (tag: string, arb: (b: SIM.State, x: SIM.Person) => number, bas = s) => { const m = by(tag, true, bas), u = by(tag, false, bas); return m.rivaler && !u.rivaler ? arb(m.b, m.x) / arb(u.b, u.x) : NaN; };
     const skold = SIM.GORS.skold[0]!, rock = SIM.GORS.rock[0]!, flit = 1 + SIM.RELT.rivalFlit;
     const snickeri = { skölden: kvot('Snickare', sak('skold', skold)), stationen: kvot('Snickare', station) };
     const annat = { rocken: kvot('Snickare', sak('rock', rock)), vattnet: kvot('Snickare', vatten), veden: kvot('Snickare', hugg), fältet: kvot('Snickare', falt) };
     const andra = { 'skinnsömmarens rock': kvot('Skinnsömmare', sak('rock', rock)), 'vattenbärarens vatten': kvot('Vattenbärare', vatten), 'trähuggarens ved': kvot('Trähuggare', hugg), 'odlarens fält': kvot('Odlare', falt) };
+    // hela matlagningen: den enda som kan koka väljer det själv, och tiden från att hen börjar tills krukan står i elden
+    const koket = (b: SIM.State, x: SIM.Person) => {
+      medVatten(b); const kr = SIM.addTool(b, 'lerkruka_mellan', x); kr.hos = undefined;
+      for (const o of living(b)) o.tek = { ...(o.tek ?? {}), kruka: o === x ? 1 : 0 };
+      x.skill.matlagning = SIM.MATLAG.brannFull;
+      const delar: number[] = []; let del = -1, t0 = 0, tid = NaN;
+      for (const slut = b.now + HOUR; b.now < slut && !(tid > 0);) {
+        b.fire.lit = true; b.fire.fuel = Math.max(b.fire.fuel, 4);
+        for (const k of SIM.RATT_SAKER) SIM.setAmount(b, k, 0);
+        SIM.setAmount(b, 'fisk', 8); SIM.setAmount(b, 'rotter', 8);
+        SIM.step(b, 0.5);
+        const tk = x.task, lagar = tk?.act === 'koka_mat' && tk.phase === 'do';
+        if (lagar && (tk.del ?? 0) !== del) { if (del >= 0) delar.push(b.now - t0); del = tk.del ?? 0; t0 = b.now; }
+        if (del >= 0 && !lagar) { delar.push(b.now - t0); tid = kr.kok ? delar.length : NaN; if (!kr.kok) break; }
+      }
+      return tid > 0 ? delar.map(d => 1 / d) : [NaN];
+    };
+    // vården, en behandling i taget: tiden för var och en
+    const varden = (b: SIM.State, x: SIM.Person) => {
+      const y = living(b).find(o => o.id === q.id)!; SIM.setAmount(b, 'mossa', 3); vidStack(b, x, 'mossa'); y.x = x.x + 1; y.y = x.y;
+      y.skador = [{ d: 'bal', k: 'sticksar', g: 0.9, g0: 0.9, b: 1 } as SIM.Skada]; y.blod = 1;
+      const tk = x.task = { act: 'varda', phase: 'do', tx: y.x, ty: y.y, until: b.now, carry: 0, ref: y.id, why: '' } as SIM.Task, tider: number[] = [];
+      for (SIM.startWork(b, x, tk); tk.until > b.now && tider.length < 9; SIM.vardKlar(b, x, tk)) { tider.push(tk.until - b.now); b.now = tk.until; }
+      return tider.map(d => 1 / d);
+    };
+    const kanSkinn = { rep: 1, kniv: 1, flatarbank: 1, bensyl: 1, skinnklader: 1, halmbadd: 1, garvning: 1 };
+    const forsoket = (b: SIM.State, x: SIM.Person) => {
+      medBank(b, 'flatarbank'); SIM.setAmount(b, 'skinn', 20); SIM.setAmount(b, 'rep', 10); vidStack(b, x, 'skinn'); x.tek = { ...kanSkinn };
+      SIM.forsokSteg(b, x, { act: 'forsok', phase: 'do', tx: x.x, ty: x.y, until: b.now + HOUR, carry: 0, tool: 'skinnfall' } as SIM.Task, 600); return x.tek.skinnfall ?? 0;
+    };
+    const laran = (b: SIM.State, x: SIM.Person) => {
+      const y = living(b).find(o => o.id === q.id)!; x.tek = { ...kanSkinn }; y.tek = { ...kanSkinn, skinnfall: 1 }; x.lar = { av: y.id, tek: 'skinnfall' }; y.x = x.x + 1; y.y = x.y;
+      y.task = { act: 'rock', phase: 'do', tx: y.x, ty: y.y, until: b.now + HOUR, carry: 0, why: '' } as SIM.Task;
+      x.task = { act: 'lara', phase: 'do', tx: x.x, ty: x.y, until: b.now + HOUR, carry: 0, why: '' } as SIM.Task;
+      SIM.arbetaBredvid(b, x, x.task, 600); return x.tek.skinnfall ?? 0;
+    };
+    const traningen = (b: SIM.State, x: SIM.Person) => {
+      const docka = medBank(b, 'docka'); x.skill.narstrid = 5; x.rest = 1;
+      const tk = x.task = { act: 'trana', phase: 'do', tx: x.x, ty: x.y, until: b.now + 30 * SIM.MIN, carry: 0, ref: docka.id, why: '' } as SIM.Task;
+      for (let i = 0; i < 1800; i += BEAT) SIM.tranaSteg(b, x, tk, BEAT);
+      SIM.tranaKlar(b, x); return x.skill.narstrid - 5;
+    };
+    const tandningen = (b: SIM.State, x: SIM.Person) => {
+      b.fire.lit = false; b.fire.fuel = 0; b.fire.tryProg = 0; const vid = SIM.eldPlats(b); x.x = vid.x + 1; x.y = vid.y;
+      for (const [k, n] of Object.entries({ torrgras: 30, grenar: 60, flinta: 10, ved: 10 })) (b.stackar ??= []).push({ k, n, c: 1, x: Math.floor(x.x), y: Math.floor(x.y) }); // tändmaterialet ligger vid elden
+      x.task = { act: 'tanda', phase: 'do', tx: x.x, ty: x.y, until: b.now + HOUR, carry: 0, ref: b.fire.id, why: '' } as SIM.Task;
+      SIM.step(b, 5); return b.fire.tryProg;
+    };
+    // affären med handlaren: hur lång tid det första steget tar. Handlaren är framme vid sin filt
+    const medHandlare = SIM.cloneState(s); rikBy(medHandlare); SIM.handlarFram(medHandlare, vanligBy(medHandlare, (SIM.handlarKlan(medHandlare) ?? SIM.handlarKlan(medHandlare, true))!.klan.rad!));
+    for (let i = 0; i < 2000 && medHandlare.handlare?.fas !== 'handlar'; i++) SIM.step(medHandlare, BEAT);
+    const affaren = (b: SIM.State, x: SIM.Person) => { b.handlare!.affar = { vem: x.id, namn: x.name, byn: true, fas: 'fraga', kop: [], bud: [], hamta: [], framme: [], nej: 0, f: SIM.HANDEL.forstaBud, t: b.now }; return 1 / (SIM.handlaVal(b, x)?.dur ?? NaN); };
+    // kvoten för varje del av ett arbete, med rivalen mot utan
+    const kvoter = (tag: string, namn: string, arb: (b: SIM.State, x: SIM.Person) => number[]) => {
+      const m = by(tag, true), u = by(tag, false), a = arb(m.b, m.x), o = arb(u.b, u.x);
+      return Object.fromEntries(a.map((v, i) => [`${namn} ${i + 1}`, m.rivaler && !u.rivaler && a.length === o.length ? v / o[i]! : NaN]));
+    };
+    const mat = kvoter('Kock', 'del', koket), vard = kvoter('Läkekunnig', 'behandling', varden);
+    const andraMat = { vården: kvot('Kock', (b, x) => varden(b, x)[1]!), träningen: kvot('Kock', traningen), försöket: kvot('Kock', forsoket) };
+    const larda = { 'mästarens försök': kvot('Mästare', forsoket), 'lärlingens lära': kvot('Lärare', laran), 'soldatens träning': kvot('Soldat', traningen), 'eldvaktarens tändning': kvot('Eldvaktare', tandningen), 'handlarens affär': kvot('Handlare', affaren, medHandlare) };
     const visa = (o: Record<string, number>) => Object.entries(o).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', '), alla = (o: Record<string, number>, v: number) => Object.values(o).every(x => Math.abs(x - v) < 0.005);
     const sold = by('Soldat', true).x, vakt = by('Väktare', true).x;
     return [
@@ -6704,6 +6765,10 @@ SCENARIER.rivalyrke = {
       [`den snickare som har en rival som också är snickare gör snickeriet fortare än utan rivalen (${visa(snickeri)} gånger så mycket)`, alla(snickeri, flit)],
       [`men inget annat (${visa(annat)})`, alla(annat, 1)],
       [`detsamma gäller i andra yrken (${visa(andra)})`, alla(andra, flit)],
+      [`kocken gör matlagningens båda delar fortare (${visa(mat)})`, Object.keys(mat).length === 2 && Object.values(mat).every(x => Math.abs(x - flit) < 0.02)],
+      [`den läkekunnige gör varje behandling fortare, också den andra och det sista (${visa(vard)})`, Object.keys(vard).length >= 2 && alla(vard, flit)],
+      [`mästaren kommer längre i försöken, lärlingen i läran, soldaten i träningen, eldvaktaren i tändningen och handlaren i affären på samma tid (${visa(larda)})`, alla(larda, flit)],
+      [`men kocken gör inte de andras arbeten fortare (${visa(andraMat)})`, alla(andraMat, 1)],
       [`vakten hör till både Väktare och Soldat (${yrkenPa('vakt').join(', ')})`, SIM.rivalFlit(sold, 'vakt') === flit && SIM.rivalFlit(vakt, 'vakt') === flit && SIM.rivalFlit(sold, 'trana') === flit && SIM.rivalFlit(vakt, 'trana') === 1],
     ];
   },

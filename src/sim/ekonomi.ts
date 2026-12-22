@@ -24,7 +24,9 @@ export const EKONOMI = balans('ekonomi', {
 });
 // flitens faktor i arbetet: den som har en rival i sitt yrke gör yrkets handlingar (fältet yrke i ACTS) lite fortare, allt annat
 // som vanligt (steg 3.1.1 och 16.3.320). Takten i arbetet gångras med den där takten räknas (workRate, bygget, fältet, fisket,
-// passen i MEDAN), och arbetstiden delas med den där tiden sätts (startWork, stationen, disken och projektets tid i val.ts)
+// passen i MEDAN, försöken, läran och träningen), och arbetstiden delas med den där tiden sätts (startWork, matlagningens och
+// vårdens nästa del, stationen, disken, affären med handlaren, flytten av elden och projektets tid i val.ts). Vakten, vilan,
+// berättandet, framträdandet, striden och turen efter ved till elden har varken takt eller arbetstid: de räknas bara i tid
 export const rivalFlit = (p: Person, act: Act) => p.rivalom && harYrke(act, p.rivalom) ? 1 + RELT.rivalFlit : 1;
 // enheter per arbetstimme. Grundtakten, årstiden och egenskapen som hjälper står i handlingar.ts; att fälla och hugga
 // är vedarbete och räknas som ved

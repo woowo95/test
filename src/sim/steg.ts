@@ -283,7 +283,7 @@ const MEDAN: Partial<Record<Act, Krok>> = {
     const f = eldById(s, t.ref); // lägerelden eller en lägereld till (task.ref, brasor.ts)
     if (!f) { p.task = undefined; return; }
     if (t.brand || !canLight(s, p, f)) return; // med en brand tänds elden när hen kommer fram (steg 10.6.12)
-    f.tryProg += dtSec;
+    f.tryProg += dtSec * rivalFlit(p, t.act);
     const per = igniterOf(s, p)!.minutes * 60;
     while (f.tryProg >= per && canLight(s, p, f) && !f.lit) { f.tryProg -= per; if (tryLight(s, p, f)) { t.until = s.now; break; } } // det som blev över bärs tillbaka
   },
@@ -435,17 +435,17 @@ KLAR.baka = (s, p) => bakaKlar(s, p); // bakugnen (matlagning.ts, steg 9.6.23) /
 KLAR.malta = (s, p, t) => maltaKlar(s, p, t.ref); KLAR.brygga = (s, p, t) => bryggKlar(s, p, t.ref); KLAR.tappa = (s, p, t) => bryggKlar(s, p, t.ref); KLAR.branna = (s, p, t) => brannKlar(s, p, t.ref); // bryggkaret (brygg.ts, steg 9.6.12) // rätten ställs på elden i lerkrukan (matlagning.ts, steg 9.6.3)
 // matlagningen är en följd av delar (steg 16.3.103, matDelar i ratter.ts): när en del är klar börjar nästa, med sin text och sin
 // tid, och den sista delen lagar maten (KLAR för handlingen). Gäller varje sätt att laga mat som har delar i TILLAGNING
-export function nastaMatDel(s: State, t: Task, delar: readonly MatDel[]) {
+export function nastaMatDel(s: State, p: Person, t: Task, delar: readonly MatDel[]) {
   const i = t.del ?? 0, f = delar[i], n = delar[i + 1];
   if (!n) return false;
-  t.del = i + 1; t.until = s.now + n.min * MIN;
+  t.del = i + 1; t.until = s.now + n.min * MIN / rivalFlit(p, t.act);
   t.why = t.why?.includes(f.text) ? t.why.replace(f.text, n.text) : n.text;
   return true;
 }
 for (const { act } of Object.values(TILLAGNING)) {
   const delar = matDelar(act), lagar = KLAR[act];
   if (!delar || delar.length < 2) continue;
-  KLAR[act] = (s, p, t, x) => { if (!nastaMatDel(s, t, delar)) lagar?.(s, p, t, x); };
+  KLAR[act] = (s, p, t, x) => { if (!nastaMatDel(s, p, t, delar)) lagar?.(s, p, t, x); };
 }
 MEDAN.torka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'torka')); // torkställningen (matlagning.ts)
 MEDAN.roka = (s, p, _t, dtSec) => torka(s, p, dtSec / HOUR_S * rivalFlit(p, 'roka'), 'rokeri'); // rökeriet (matlagning.ts, steg 9.6.8)
@@ -1305,7 +1305,7 @@ function arrive(s: State, p: Person, tk: Task) {
     if (hamtaForst(s, p, tk)) return; // materialet hämtas först (steg 11.1.74, hamtning.ts)
     tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p)); tk.until = now; }
     if (tk.act === 'besok' && !tk.skiljs) besokFramme(s, p, tk); // hos vännen: vännen samtalar med gästen (steg 16.1.141). Den som gått isär efter samtalet är inte framme igen
-    if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN; // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
+    if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN / rivalFlit(p, tk.act); // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
     iRackhall(p.x, p.y, () => startWork(s, p, tk)); // ett redskap eller ett träd: arbetet räknas härifrån, och det påbörjade fortsätter (med det som ligger inom räckhåll, steg 11.1.74)
   }
 }
