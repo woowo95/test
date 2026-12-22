@@ -6526,3 +6526,44 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+SCENARIER.omradeeld = {
+  text: 'Steg 16.3.274: lägereldarna hör till byns område. En brasa som byggs färdig vid byns kant ligger kvar innanför området när den blivit en lägereld, området krymper när lägerelden tas isär, och en härd räknas med sina två gånger två rutor, också i en kopia av byn',
+  kor: () => {
+    const s = SIM.createState(9, START), o0 = SIM.omrade(s), W = SIM.W, k = SIM.OMRADE.kant;
+    // en fri ruta strax utanför byn, med fyra fria rutor för härden
+    let at: { x: number; y: number } | undefined, langst = 0;
+    for (let y = 2; y < SIM.H - 3; y++) for (let x = 2; x < W - 3; x++) {
+      const d = SIM.utanforByn(s, x, y);
+      if (d > langst && d <= 4 && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => SIM.ledig(s, x + a, y + b))) { langst = d; at = { x, y }; }
+    }
+    const inne = (x: number, y: number) => SIM.omrade(s).inne[y * W + x] === 1, ute = !inne(at!.x, at!.y);
+    const ram = (b: number) => { for (let y = -k; y < b + k; y++) for (let x = -k; x < b + k; x++) if ((x >= 0 && x < b || y >= 0 && y < b) && !inne(at!.x + x, at!.y + y)) return false; return true; }; // rutorna den står på och kanten rakt ut från dem
+    const alla = () => Array.from(SIM.omrade(s).inne).join('');
+    const p = nyInvanare(s, 'm', 30);
+    const bygg = (slag: string, id: number) => { // ringen eller härden påbörjas och läggs färdig av den som bygger
+      (s.stationer ??= []).push({ id, k: slag, x: at!.x, y: at!.y, kvar: SIM.HOUR } as SIM.Station); s.byggV = (s.byggV ?? 0) + 1;
+      const under = alla(), n = SIM.omrade(s).n, tk = { act: 'mobel', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, ref: id, why: 'test', dark: false } as unknown as SIM.Task;
+      s.stationer.find(t => t.id === id)!.kvar = 0; SIM.finishStation(s, p, tk);
+      return { under, n };
+    };
+    const fore = alla(), b = bygg('brasa', 9001), f = s.eldar?.[0];
+    const blev = !!f && !SIM.stationerOf(s).some(t => t.id === 9001), kvar = ram(1), samma = alla() === b.under, nEld = SIM.omrade(s).n;
+    s.now += SIM.HOUR; const nasta = alla() === b.under; // också i nästa slag, när nyckeln räknas om
+    // ingen sover nära den och den står släckt: byn tar isär den efter tomDygn (stepBrasor)
+    s.now += SIM.BRASA.tomDygn * SIM.DAY; s.brasa = undefined; SIM.stepBrasor(s);
+    const borta = !s.eldar?.length, tillbaka = alla() === fore, nEfter = SIM.omrade(s).n;
+    // härden på två gånger två rutor
+    const h = bygg('harden', 9002), hard = s.eldar?.[0]?.hearth === 'hard', hardInne = ram(2), hardSamma = alla() === h.under;
+    const s2 = SIM.cloneState(s), last = Array.from(SIM.omrade(s2).inne).join('') === alla();
+    return [
+      [`platsen ligger utanför byn innan brasan byggs (${langst.toFixed(1)} rutor ut)`, ute],
+      [`den färdiga brasan är en lägereld och ingen station`, blev],
+      [`lägerelden och kanten runt den ligger innanför området (${o0.n} → ${nEld} rutor)`, kvar && nEld > o0.n],
+      [`området är detsamma som medan brasan byggdes (${b.n} rutor)`, samma && nasta],
+      [`området krymper till det det var när lägerelden tas isär (${nEld} → ${nEfter} rutor)`, borta && tillbaka && nEfter < nEld],
+      [`härden räknas med två gånger två rutor, som medan den byggdes`, hard && hardInne && hardSamma],
+      [`en kopia av byn har samma område`, last],
+    ];
+  },
+};
