@@ -224,7 +224,7 @@ SCENARIER.vardratt = {
     const syster: Person = { ...frammande, id: 99991, mother: p.mother ?? -5 };
     if (p.mother === undefined) p.mother = -5;
     const barn: Person = { ...frammande, id: 99992, born: s.now - 5 * DAY };
-    const sed = (k: string, v: number) => { for (const x of Object.keys(s.seder.v)) (s.seder.v as Record<string, number>)[x] = 0; (s.seder.v as Record<string, number>)[k] = v; };
+    const sed = (k: SIM.Sed, v: number) => { for (const x of SIM.SED_LIST) s.seder.v[x] = 0; s.seder.v[k] = v; };
     sed('gemenskap', 1); const lika = vardRatt(s, p, frammande) === 1 && vardRatt(s, p, syster) === 1;
     sed('gemenskap', -1); const egen = vardRatt(s, p, syster) > vardRatt(s, p, frammande);
     sed('barn', 1); const barnFore = vardRatt(s, p, barn) > vardRatt(s, p, frammande);
@@ -247,7 +247,7 @@ SCENARIER.vardratt = {
     slakting.x = g.x + 4; slakting.y = g.y; slakting.skador = [{ d: 'armV', k: 'skarsar', g: 0.2, b: 1 }];
     annan.x = g.x - 4; annan.y = g.y; annan.skador = [{ d: 'bal', k: 'sticksar', g: 0.6, b: 1 }];
     annan.blod = SIM.HALSA.blodDod + 0.5 * SIM.HALSA.kortTim * SIM.blodning(annan);
-    const sed2 = (v: number) => { for (const x of Object.keys(b.seder.v)) (b.seder.v as Record<string, number>)[x] = 0; b.seder.v.gemenskap = v; };
+    const sed2 = (v: number) => { for (const x of SIM.SED_LIST) b.seder.v[x] = 0; b.seder.v.gemenskap = v; };
     sed2(-1); const sjalvVal = SIM.vardVal(b, g, false);
     sed2(1); const samVal = SIM.vardVal(b, g, false);
     const namn = (v?: { ref: number }) => v ? SIM.byId(b, v.ref)?.name ?? '?' : 'ingen';
