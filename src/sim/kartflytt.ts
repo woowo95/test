@@ -128,6 +128,6 @@ export function storreKarta(s: State) {
     for (let i = 0; i < n0; i++) r[ny(i)] = r0[i];
     return [t, packaKarta(r)];
   });
-  s.brand = undefined; s.tornado = undefined; s.kaninStart = undefined; s.bjornVag = undefined; s.djurFlykt = undefined; s.djurSkramd = undefined;
+  s.brand = undefined; s.tornado = undefined; s.kaninStart = undefined; s.bjornVag = undefined; s.djurFlykt = undefined; s.djurKast = undefined; s.djurSkramd = undefined;
   s.byggV = (s.byggV ?? 0) + 1; // husen och stationerna räknas om
 }

@@ -43,7 +43,8 @@ import { die } from './liv';
 import { lista, och } from './ord';
 import { handelse, larma } from './rykten';
 import { clamp, rnd } from './slump';
-import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
+import { halsaOf } from './djur';
+import { AVSIKTER, Avsikt, Kampe, SLAGSMAL, SPELTAL, STRID, VAGNING, type Spel, laggTill, Strid, StridVarld, Uppstallning, efterStrid, foljet, iStrid, iVarlden, nyStrid, personKampe, skilj, slagen, harSlagits, slitKastat, starKvar, stridRad, stridSteg, vadretIStriden, vagarSlass, vagningMed } from './strid';
 import { ledareOf, pabudBrott, pabudPoang } from './styre';
 import { LARMHOT, ROLLACT, larmRollNu, taRoll } from './roller';
 import { Act, H, HOUR, Person, SEC, State, W } from './typer';
@@ -460,6 +461,16 @@ export function serStriden(s: State) {
   }
 }
 
+// ett djur som slåss på kartan när tornadon tar det lämnar striden, som rövarna (rovarTornado): där det landade och med blodet det har
+export function djurUrStrid(s: State, id: number, till?: { x: number; y: number }) {
+  for (const g of kartStrider(s)) for (const d of g.djur ?? []) {
+    const k = d.id === id ? g.st.kampar.find(q => q.id === d.k) : undefined;
+    if (!k) continue;
+    if (iStrid(k)) k.lage = 'ger';
+    if (till) { k.x = till.x; k.y = till.y; }
+    k.blod = Math.min(k.blod, halsaOf(s, id).blod);
+  }
+}
 // ett gräl (samtal.ts) kan bli ett slagsmål, oftare hos den blodtörstiga. Det börjar där de står och stegas sedan med byn
 export function gralBlirSlagsmal(s: State, a: Person, b: Person) {
   if (ageOf(a, s.now) < ALDER.smabarn || ageOf(b, s.now) < ALDER.smabarn || a.task?.act === 'strid' || b.task?.act === 'strid' || !alive(a) || !alive(b)) return;

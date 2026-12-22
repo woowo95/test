@@ -13,7 +13,7 @@ import { blodas } from './blod';
 import { bedFor } from './bygg';
 import { varmareInne } from './byggnader';
 import { Bit, Rum, bitAt, bitsOf, dorrDef, roomAt, freeNear, gridOf } from './byggnad';
-import { FLOCKARTER, dodaDjur, dragOf, djurOf, flockGrupper, flockOf, grupperOf, halsaOf, satDjurHalsa } from './djur';
+import { FLOCKARTER, VARG_ID, dodaDjur, dragOf, djurOf, saraDjur, flockGrupper, flockOf, grupperOf, halsaOf, satDjurHalsa } from './djur';
 import { upplev } from './uppvaxt';
 import { ALDER, ageOf, alive, byId, count, forstaGang, franMitt, livet, living, log, stat } from './folk';
 import { kanGa, kanSlass } from './halsa';
@@ -29,7 +29,7 @@ import { DJUR, type Djurart } from './redskap';
 import { vattenNu } from './sjo';
 import { avst, clamp, rnd, chansPer } from './slump';
 import { SLAGSMAL, VAPEN, Avsikt, djurKampe, personKampe, efterKampen, harSlagits } from './strid';
-import { DjurMed, KartStrid, djurSpel, kartStridBorja, kartStrider } from './kartstrid';
+import { DjurMed, KartStrid, djurSpel, djurUrStrid, kartStridBorja, kartStrider } from './kartstrid';
 import { EFTER, Efter, FAROR, STRIDSLAG } from './efterstrid';
 import { kvarById } from './kvarlevor';
 import { jaktFoljer, jaktKallare, jaktPlatsVid, jaktSamlas } from './rovdjursjakt';
@@ -246,7 +246,7 @@ function kommer(s: State) {
   const n = rnd(s, 'varg') < VARG.ensam ? 1 : 2 + Math.floor(rnd(s, 'varg') * (VARG.flockMax - 1));
   const nr = s.vargNr = (s.vargNr ?? 0) + 1;
   const f: Vargflock = {
-    id: nr, vargar: Array.from({ length: n }, (_, j) => 10_000_000 + nr * 8 + j), x, y, mx: x, my: y,
+    id: nr, vargar: Array.from({ length: n }, (_, j) => VARG_ID + nr * 8 + j), x, y, mx: x, my: y,
     gar: s.now + (VARG.stannarTim[0] + rnd(s, 'varg') * (VARG.stannarTim[1] - VARG.stannarTim[0])) * HOUR,
     hunger: Math.min(1, VARG.hunger0[0] + rnd(s, 'varg') * (VARG.hunger0[1] - VARG.hunger0[0]) + MOTGANG.hardHunger * hv), gor: 'stryker',
   };
@@ -756,6 +756,25 @@ function vargSlut(s: State, efter: Efter, vinnare: 0 | 1 | -1, g: KartStrid) {
 function efterSegern(s: State, f: Vargflock, alla: Person[], vinnare: 0 | 1 | -1) {
   const kropp = vinnare === 1 && f.hunger > 0 ? s.kvarlevor?.find(q => q.k !== 'del' && q.bars === undefined && alla.some(p => p.id === q.vem)) : undefined;
   if (kropp) { f.gor = 'ater'; f.kropp = kropp.id; count(s, 'vargAter'); } else { f.gor = 'flyr'; f.kropp = undefined; if (vinnare === 1) count(s, 'vargUndan'); }
+}
+// tornadon (steg 16.3.194): flocken drabbas som en grupp, som rövarflocken (rovarTornado). zon 0 (kärnan): alla dör; zon 1 (nära)
+// och 2 (utkanten): var och en dör (med chansen dod) eller skadas (grad, med chansen skadas), och flocken kastas till platsen
+// till, avbryter det den höll på med och stryker vidare därifrån. r(id, salt) är ett tal mellan 0 och 1 för vargen. Svarar hur
+// många som dog
+export function vargTornado(s: State, f: Vargflock, zon: number, dod: number, skadas: number, grad: readonly number[], r: (id: number, salt: number) => number, till?: { x: number; y: number }): number {
+  const fore = f.vargar.length;
+  for (const id of f.vargar) {
+    if (zon === 0 || r(id, 1) < dod) dodaDjur(s, id);
+    else if (r(id, 2) < skadas) saraDjur(s, id, grad[0] + r(id, 3) * (grad[1] - grad[0]));
+    djurUrStrid(s, id, till);
+  }
+  f.vargar = f.vargar.filter(id => !halsaOf(s, id).dod);
+  if (till) { f.x = till.x; f.y = till.y; }
+  f.vag = undefined;
+  if (f.vargar.length && f.gor !== 'flyr') { slutaVanta(f); f.gor = 'stryker'; f.byte = f.tam = f.kropp = undefined; nyttMal(s, f); }
+  s.vargar = s.vargar?.filter(q => q.vargar.length || vargIStrid(s, q)); // en tom flock är borta genast, så att ingen ser den
+  if (!s.vargar?.length) s.vargar = undefined;
+  return fore - f.vargar.length;
 }
 EFTER.varg = (s, efter, vinnare, g) => vargSlut(s, efter, vinnare, g as KartStrid);
 

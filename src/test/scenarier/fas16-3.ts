@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.192).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.192 och 16.3.194).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6595,6 +6595,63 @@ SCENARIER.tornadoflykt = {
       [`det räddhågade hamnar längre från banan (${f(radd.bort)} mot ${f(modig.bort)} rutor, båda började ${f(d0)} bort)`, radd.bort > modig.bort && modig.bort > d0],
       [`de flesta får som står fria mitt på banan, där kärnan dödar alla som står kvar, hinner undan (${kvar} av 10 lever)`, kvar > 5],
       [`den räddhågade oxen sliter sig från släden, som står kvar med lasset (${slet}); den modiga lika långt bort är kvar förspänd (${kvarSpand})`, slet && kvarSpand],
+    ];
+  },
+};
+
+SCENARIER.tornadodjur = {
+  lang: true,
+  text: 'Steg 16.3.194: tornadon tar de vilda djuren som människorna. En varg och ett rådjur i kärnan dör (och hararnas bestånd rörs inte av vargen). Ett rådjur nära flyttas fem till tio rutor åt sidan och är skadat eller dött, och över många byar händer båda. En hare, en fågel och en björn i utkanten flyttas två till fyra rutor och lever. En vargflock nära kastas som en grupp. Efter en timme är det kastade djuret tillbaka hos sin flock',
+  kor: () => {
+    const { W, H, T, SEC, halsaOf, TORNADO } = SIM;
+    type Pos = { x: number; y: number };
+    const by = (seed: number) => { const s = SIM.createState(seed, START); klockan(s, 10); return s; };
+    // en tornado (medel) på en kort rak bana som går avst rutor bredvid djuret, där det finns fri mark på den sida det kastas åt
+    const drar = (s: SIM.State, id: number, avst: number, var_: () => Pos | undefined) => {
+      const d0 = var_(); if (!d0) return undefined;
+      const fri = (x: number, y: number) => x > 2 && y > 2 && x < W - 2 && y < H - 2 && SIM.vattenNu(s)[Math.floor(y) * W + Math.floor(x)] !== T.Vatten && !SIM.blocked(s, x, y) && !SIM.stationAt(s, Math.floor(x), Math.floor(y));
+      const v = Array.from({ length: 16 }, (_, k) => k * Math.PI / 8).find(q => { for (let a = -5; a <= 9; a++) for (let b = 0; b <= 12; b++) if (!fri(d0.x + Math.cos(q) * a - Math.sin(q) * b, d0.y + Math.sin(q) * a + Math.cos(q) * b)) return false; return true; });
+      if (v === undefined) return undefined;
+      const ux = Math.cos(v), uy = Math.sin(v), mx = d0.x + uy * avst, my = d0.y - ux * avst;
+      SIM.skickaTornado(s, 'medel');
+      const t = s.tornado!;
+      t.bana = [mx - ux, my - uy, mx + ux * 9, my + uy * 9]; t.L = 10; t.till = t.fran + 10 * TORNADO.fart * SEC;
+      let fore = { x: d0.x, y: d0.y };
+      for (let k = 0; k < 60 && s.tornado; k++) {
+        const p = var_(); if (p) fore = { x: p.x, y: p.y };
+        SIM.step(s, 1);
+        if (t.traffDjur?.includes(id) || halsaOf(s, id).dod) break;
+      }
+      const e = var_() ?? fore, lat = (e.x - fore.x) * -uy + (e.y - fore.y) * ux; // hur långt åt sidan, bort från banan
+      return { lat, h: halsaOf(s, id), traff: !!t.traffDjur?.includes(id) };
+    };
+    const djuret = (l: (s: SIM.State) => { id: number; x: number; y: number }[]) => (s: SIM.State, avst: number) => { const d = l(s)[0]; return d ? { ...drar(s, d.id, avst, () => l(s).find(q => q.id === d.id)), id: d.id } : undefined; };
+    const flock = (s: SIM.State, x: number, y: number, n: number) => { const id = s.vargNr = (s.vargNr ?? 0) + 1, f: SIM.Vargflock = { id, vargar: Array.from({ length: n }, (_, j) => SIM.VARG_ID + id * 8 + j), x, y, mx: x, my: y, gar: s.now + 48 * HOUR, hunger: 0.2, gor: 'stryker' }; (s.vargar ??= []).push(f); return f; };
+    const vargPlats = (s: SIM.State) => SIM.radjurOf(s)[0]; // vargarna ställs där det finns rådjur: fri mark en bit från byn
+    // de första n byarna där det gick att pröva
+    const pa = <R extends { lat?: number }>(n: number, prova: (s: SIM.State) => R | undefined) => { const ut: (R & { s: SIM.State })[] = []; for (let seed = 1; seed < 90 && ut.length < n; seed++) { const s = by(seed), r = prova(s); if (r?.lat !== undefined) ut.push({ ...r, s }); } return ut; };
+    const rad = djuret(s => SIM.radjurOf(s)), f1 = (n: number) => n.toFixed(1), langd = (l: { lat?: number }[]) => l.map(r => f1(r.lat!)).join(', ');
+    // kärnan
+    const kr = pa(4, s => rad(s, 0));
+    const kv = pa(3, s => { const p = vargPlats(s); if (!p) return undefined; const f = flock(s, p.x, p.y, 3), b0 = SIM.viltBestand(s, 'kanin'); f.gor = 'stryker'; const ids = [...f.vargar], r = drar(s, ids[0], 0, () => f); return r && { ...r, doda: ids.filter(id => halsaOf(s, id).dod).length, borta: !s.vargar?.includes(f), best: SIM.viltBestand(s, 'kanin') >= b0 }; });
+    // nära
+    const nr = pa(10, s => rad(s, 2.5)), lever = nr.filter(r => !r.h!.dod);
+    const nv = pa(5, s => { const p = vargPlats(s); if (!p) return undefined; const f = flock(s, p.x, p.y, 3), ids = [...f.vargar], r = drar(s, ids[0], 2.5, () => f); return r && { ...r, ok: ids.every(id => halsaOf(s, id).dod || halsaOf(s, id).sar > 0), kvar: f.vargar.length }; });
+    // utkanten
+    const ua = ([['haren', djuret(s => SIM.djurOf(s))], ['fågeln', djuret(s => SIM.faglarOf(s))], ['björnen', djuret(s => SIM.bjornarOf(s).filter(d => d.art === 'bjorn'))]] as const).map(([namn, g]) => ({ namn, l: pa(namn === 'björnen' ? 2 : 5, s => g(s, 5)) }));
+    // tillbaka till flocken efter INDIVID.kastTim: djuret står där det skulle ha stått om det aldrig kastats
+    const l0 = lever[0], ls = l0?.s, plats = () => SIM.radjurOf(ls).find(d => d.id === l0.id), utan = () => { const k = ls.djurKast; ls.djurKast = undefined; const p = plats(); ls.djurKast = k; return p; };
+    const bort = () => { const a = plats(), b = utan(); return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : -1; };
+    const direkt = l0 ? bort() : -1; if (ls) ls.now += SIM.INDIVID.kastTim * HOUR; const sedan = l0 ? bort() : -1;
+    const inom = (l: { lat?: number }[], a: readonly number[]) => l.length > 0 && l.every(r => r.lat! >= a[0] - 1 && r.lat! <= a[1] + 1); // hela rutor
+    return [
+      [`rådjuret i kärnan dör (${kr.filter(r => r.h!.dod).length} av ${kr.length})`, kr.length === 4 && kr.every(r => r.h!.dod)],
+      [`vargflocken i kärnan dör och är borta (${kv.map(r => r.doda).join(', ')} av 3), och hararna blir inte färre av det`, kv.length === 3 && kv.every(r => r.doda === 3 && r.borta && r.best)],
+      [`rådjuret nära flyttas fem till tio rutor åt sidan (${langd(lever)})`, inom(lever, TORNADO.flygNara)],
+      [`och är skadat eller dött (${nr.length - lever.length} döda och ${lever.filter(r => r.h!.sar > 0 && r.h!.blod < 1).length} skadade av ${nr.length})`, nr.length === 10 && lever.length > 5 && lever.length < 10 && lever.every(r => r.h!.sar > 0 && r.h!.blod < 1)],
+      [`vargflocken nära kastas som en grupp (${langd(nv)}; ${nv.map(r => r.kvar).join(', ')} av 3 kvar) och alla är skadade eller döda`, nv.length === 5 && inom(nv.filter(r => r.kvar), TORNADO.flygNara) && nv.every(r => r.ok) && nv.some(r => r.kvar)],
+      ...ua.map(({ namn, l }): [string, boolean] => [`${namn} i utkanten flyttas två till fyra rutor (${langd(l)}) och lever`, inom(l, TORNADO.flygUtkant) && l.every(r => !r.h!.dod)]),
+      [`det kastade rådjuret går tillbaka till sin flock (${f1(direkt)} rutor från sin plats när det landat, ${f1(sedan)} en timme senare)`, direkt > 4 && sedan === 0],
     ];
   },
 };

@@ -26,7 +26,8 @@ import { FYND, UTTAG_IDS, tagits, takenOf } from './fynd';
 import { faltTornado, harStaket } from './odling';
 import { rivStaket } from './hage';
 import { tamDor, tamdjurOf } from './tamdjur';
-import { bjornarOf, djurOf, dodaDjur, faglarOf, flockdjurOf } from './djur';
+import { Djur, bjornarOf, djurOf, dodaDjur, faglarOf, flockdjurOf, kastaDjur, saraDjur } from './djur';
+import { djurUrStrid } from './kartstrid';
 import { isLight } from './tid';
 import { H, HOUR, MIN, SEC, Person, State, T, W, inMap } from './typer';
 import { larmAvbryter, vaken } from './handlingar';
@@ -72,13 +73,13 @@ export const TORNADO = balans('tornado', {
   stormTrad: 0.01, // stormen (steg 6.4.14): chansen att ett vuxet träd någonstans på kartan faller medan tornadon drar fram
   storm: [0.5, 1.5], // nära: en vägg förlorar så här mycket av sitt skick gånger materialets storm (slumpas mellan)
   trasig: 0.5, // nära: chansen att en dörr slits loss och att en station eller möbel går sönder
-  djurNara: 0.5, // nära: chansen att ett djur dör
+  djurNara: 0.5, // nära: chansen att ett tamdjur dör (de har ingen hälsa; de vilda djuren drabbas som människorna, steg 16.3.194)
   sonder: 0.3, // nära: så stor del av det som lyfts går sönder (hela saker) ...
   sonderUtkant: 0.1, // ... och i utkanten
   flygNara: [5, 10], // nära: det som lyfts (saker, människor, glöden) hamnar så här många rutor bort (slumpas mellan) ...
   flygUtkant: [2, 4], // ... och i utkanten
   glod: 0.5, // nära: chansen att glöden från en eld som släcks tänder där den landar
-  dodNara: 0.2, // nära: chansen att en människa som flyger dör direkt ...
+  dodNara: 0.2, // nära: chansen att en människa eller ett vilt djur som flyger dör direkt ...
   skadaNara: [0.6, 1], // ... annars skadas hen så här svårt (slumpas mellan)
   sikt: 25, // man ser den så här många rutor bort på dagen ...
   siktNatt: 0.4, // ... och så här stor del av det på natten
@@ -168,8 +169,8 @@ function nyBana(s: State, start: number, storlek = tornadoStorlek(s, start), mot
   const bana = tornadoBana(s, start, storlek, mot), fran = tornadoTid(s, start).fran, till = fran + Math.round(banLangd(bana) * TORNADO.fart) * SEC;
   return { start, storlek, fran, till, bana, L: banLangd(bana), u: 0, trad: 0, vagg: 0, lyft: 0, sonder: 0, skadade: 0 };
 }
-export interface Tornado { test?: 1; storlek?: TornadoStorlek; doda?: number; djur?: number; forstort?: number; start: number; fran: number; till: number; bana: number[]; L: number; u: number; trad: number; vagg: number; lyft: number; sonder: number; skadade: number; traff?: number[]; lyftRutor?: number[]; flyg?: Flygt[]; storm?: number[]; stormN?: number }
-// det som flyger (steg 6.4.13, bara för bilden): slaget (en sak, 'folk' eller 'glod'), varifrån, vart och när
+export interface Tornado { test?: 1; storlek?: TornadoStorlek; doda?: number; djur?: number; forstort?: number; start: number; fran: number; till: number; bana: number[]; L: number; u: number; trad: number; vagg: number; lyft: number; sonder: number; skadade: number; traff?: number[]; traffDjur?: number[]; lyftRutor?: number[]; flyg?: Flygt[]; storm?: number[]; stormN?: number }
+// det som flyger (steg 6.4.13, bara för bilden): slaget (en sak, ett djur, 'folk' eller 'glod'), varifrån, vart och när
 export interface Flygt { k: string; fx: number; fy: number; tx: number; ty: number; t: number }
 // så länge något syns flyga (spelets tid, ms)
 export const FLYGTID = 3 * SEC;
@@ -226,11 +227,12 @@ export function skickaTornado(s: State, storlek?: TornadoStorlek): { ok: boolean
 const ur = (s: State, t: Tornado, a: number, salt: number) => motgangTal(s, t.start + a * HOUR, salt);
 
 // ---------- varje steg (steg.ts) ----------
-// rövarnas och handlarens del (rovare.ts och handel.ts), som steg.ts skickar med (de kan inte importeras hit utan en cirkel)
+// rövarnas, handlarens och vargarnas del (rovare.ts, handel.ts och varg.ts), som steg.ts skickar med (de kan inte importeras hit utan en cirkel)
 export interface TornadoGaster {
   rovarTornado: typeof import('./rovare').rovarTornado;
   handlarTornado: typeof import('./handel').handlarTornado;
   handlarPlats: typeof import('./handel').handlarPlats;
+  vargTornado: typeof import('./varg').vargTornado;
 }
 export function tornadoSteg(s: State, gaster?: TornadoGaster) {
   const m = motgangNu(s);
@@ -287,12 +289,14 @@ function svep(s: State, t: Tornado, a: number, b: number, gaster?: TornadoGaster
     (t.traff ??= []).push(pp.id);
     flyger(s, t, pp, zon);
   }
-  // alla djuren på kartan som går att döda en och en: kaninerna, rådjuren, fåglarna och björnarna (vargflocken är en strid för sig)
+  // de vilda djuren som människorna (steg 16.3.194): i kärnan dör de, nära och i utkanten flyger de (en gång per tornado)
   for (const d of [...djurOf(s), ...flockdjurOf(s), ...faglarOf(s), ...bjornarOf(s)]) {
     const zon = zonVid(d.x, d.y);
-    if (zon === 0 || zon === 1 && ur(s, t, d.id, 3846) < TORNADO.djurNara) { dodaDjur(s, d.id); t.djur = (t.djur ?? 0) + 1; count(s, 'tornado djur'); }
+    if (zon < 0 || zon > 0 && t.traffDjur?.includes(d.id)) continue;
+    if (zon > 0) (t.traffDjur ??= []).push(d.id);
+    djuretFlyger(s, t, d, zon);
   }
-  // tamdjuren dör som de vilda (steg 10.10.10), också hönorna (steg 16.3.60)
+  // tamdjuren har ingen hälsa: i kärnan dör de, nära dör en del (steg 10.10.10), också hönorna (steg 16.3.60)
   for (const d of [...tamdjurOf(s)]) {
     const zon = zonVid(d.x, d.y);
     if (zon === 0 || zon === 1 && ur(s, t, d.id, 3846) < TORNADO.djurNara) { tamDor(s, d, 'i tornadon'); t.djur = (t.djur ?? 0) + 1; count(s, 'tornado djur'); }
@@ -319,9 +323,9 @@ function stormen(s: State, t: Tornado, b: number) {
   }
   t.stormN = n;
 }
-// rövarna och handlaren (steg 6.4.12) drabbas som byborna, en gång per tornado: i kärnan dör de, nära och i utkanten
+// rövarna, handlaren (steg 6.4.12) och vargflockarna (steg 16.3.194) drabbas som byborna, en gång per tornado: i kärnan dör de, nära och i utkanten
 // flyger de och kan dö eller skadas. Handlaren tappar en del av packningen och går hem, rövarna flyr
-function gasterna(s: State, t: Tornado, zonVid: (x: number, y: number) => number, L: number, { rovarTornado, handlarTornado, handlarPlats }: TornadoGaster) {
+function gasterna(s: State, t: Tornado, zonVid: (x: number, y: number) => number, L: number, { rovarTornado, handlarTornado, handlarPlats, vargTornado }: TornadoGaster) {
   for (const f of rovarFlockar(s)) { // alla flockar på kartan (steg 8.7.18)
     const fk = -1e6 - (f?.id ?? 0);
     if (!f || t.traff?.includes(fk)) continue;
@@ -331,6 +335,14 @@ function gasterna(s: State, t: Tornado, zonVid: (x: number, y: number) => number
     const till = zon > 0 ? landar(s, t, f.x, f.y, fk, zon, L, true) : undefined, doda0 = f.folk.length;
     rovarTornado(s, f, zon, zon === 1 ? TORNADO.dodNara : 0, zon === 1 ? 1 : TORNADO.skadas, zon === 1 ? TORNADO.skadaNara : TORNADO.skadaGrad, (j, salt) => ur(s, t, fk - j, 3855 + salt), till);
     t.doda = (t.doda ?? 0) + doda0 - f.folk.length;
+  }
+  for (const f of s.vargar ?? []) {
+    const nyckel = f.vargar[0], zon = zonVid(f.x, f.y);
+    if (nyckel === undefined || zon < 0 || zon > 0 && f.vargar.some(id => t.traffDjur?.includes(id))) continue;
+    (t.traffDjur ??= []).push(...f.vargar);
+    const p = zon > 0 ? landar(s, t, f.x, f.y, nyckel, zon, L, true) : undefined, till = p && { x: p.x + 0.5, y: p.y + 0.5 };
+    if (till) flog(s, t, 'varg', f.x, f.y, till.x, till.y);
+    djurDog(s, t, vargTornado(s, f, zon, zon === 1 ? TORNADO.dodNara : 0, zon === 1 ? 1 : TORNADO.skadas, zon === 1 ? TORNADO.skadaNara : TORNADO.skadaGrad, (id, salt) => ur(s, t, id, 3865 + salt), till));
   }
   const h = s.handlare;
   if (h && !t.traff?.includes(h.id)) {
@@ -453,6 +465,15 @@ function flyger(s: State, t: Tornado, pp: Person, zon: number) {
   t.skadade++; count(s, 'tornado skadad');
   const dod = skada(s, pp, d, k, grad, 'tornado', 'i tornadon');
   if (dod) die(s, pp, dod); else upplev(s, pp, 'drabbad', 'tornadon'); // steg 4.1.1.2
+}
+// ett vilt djur (steg 16.3.194): i kärnan dör det; nära och i utkanten flyger det som en människa, kan dö direkt nära och skadas annars
+const djurDog = (s: State, t: Tornado, n: number) => { if (n) { t.djur = (t.djur ?? 0) + n; count(s, 'tornado djur', n); } };
+function djuretFlyger(s: State, t: Tornado, d: Djur, zon: number) {
+  const p = zon > 0 ? landar(s, t, d.x, d.y, d.id, zon, t.L || 1, true) : undefined, till = p && { x: p.x + 0.5, y: p.y + 0.5 };
+  if (till) { flog(s, t, d.art, d.x, d.y, till.x, till.y); kastaDjur(s, d, till); count(s, 'tornado djurflog'); }
+  if (zon === 0 || zon === 1 && ur(s, t, d.id, 3853) < TORNADO.dodNara) { dodaDjur(s, d.id); djurDog(s, t, 1); }
+  else if (ur(s, t, d.id, 3840) < (zon === 1 ? 1 : TORNADO.skadas)) { const g = zon === 1 ? TORNADO.skadaNara : TORNADO.skadaGrad; saraDjur(s, d.id, g[0] + ur(s, t, d.id, 3844) * (g[1] - g[0])); }
+  djurUrStrid(s, d.id, till);
 }
 // kärnan (steg 6.4.9) förstör allt på rutorna: väggarna rasar, golven blir jord och dörrarna försvinner, stationerna och
 // möblerna med det som ligger i dem, alla saker, redskapen och de liggande stammarna. Träden välts till liggande stammar,
