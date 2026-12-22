@@ -1585,6 +1585,7 @@ SCENARIER.vapentycke = {
     p.smak = { ...p.smak, 'v:flintspjut': 1 };
     const efter = SIM.personKampe(t, p, 1, 0, 0, 0);
     p.smak = { ...p.smak, 'v:flintspjut': 0 };
+    q.pot.styrka = 18; q.pot.mod = 18; // stark och modig: annars drar den obeväpnade sig undan före första slaget (steg 16.3.184) och förlorar aldrig svårt
     // slagsmål med yxan mot händerna tills båda hänt: vinnaren gillar vapnet, den som förlorar svårt ogillar sitt
     let vann = false, ogillar = false;
     for (let i = 0; i < 30 && !(vann && ogillar); i++) {

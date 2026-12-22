@@ -5879,6 +5879,7 @@ SCENARIER.vaktatting = {
     const folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= 20 && SIM.ageOf(p, s.now) < 50).slice(0, 3);
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!;
     const L = SIM.nyttLager(s, vl, r, 10, s.now)!, lp = SIM.byPlats(vl, L.nr)!;
+    L.tal.rikedom = Math.round(r.tal.rikedom / Math.max(1, r.tal.folk) * L.tal.folk); // ett läger som funnits en tid och har vapen, som i vagran: ett nygrundat förlorar rånen
     const sl = SIM.nyttSallskap(s, folk[0]!, lp.nr, 'uppdrag')!; for (const q of folk.slice(1)) SIM.foljMed(vl, sl, q);
     sl.skede = 'ute'; sl.ruta = lp.y * w + lp.x;
     // rånet på vägen: det värdefulla går till lägrets stulna saker, resten till varorna
