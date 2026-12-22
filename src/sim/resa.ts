@@ -62,7 +62,7 @@ import { viktOf } from './saker';
 import { grundvarde } from './varde';
 import { GRUVSAK, SILVER, laggGruvor, silverKvar } from './gruva';
 import { VARLD, VARLDMARK, MARK_IDS, VarldMark } from './varldmark';
-import { kostnader, malKostnad, sparadVag, vagMellan, vagRutor, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
+import { kostnader, malKostnad, sparadVag, vagMellan, vagRutor, VAGPROV, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
 import { delFel, GADELAR } from './halsa';
 import { snoPaMarken } from './vader';
 import { ledKlass, sallskapTyngd, trampa } from './leder';
@@ -281,7 +281,7 @@ const resTimmar = new WeakMap<State, ResTimmar[]>();
 function timmarFran(s: State, t0: number, n: number): ResTimmar {
   let l = resTimmar.get(s);
   if (!l) resTimmar.set(s, l = []);
-  let r = l.find(x => x.t0 === t0 && x.kal === s.kal && x.founded === s.founded && x.seed === s.seed);
+  let r = VAGPROV.utan ? undefined : l.find(x => x.t0 === t0 && x.kal === s.kal && x.founded === s.founded && x.seed === s.seed);
   if (!r) { ageIndex(s, t0); /* kalendern finns */ l.unshift(r = { t0, kal: s.kal, founded: s.founded, seed: s.seed, slut: t0, t: [], ljus: [], frusen: [], natt: [], rutt: [], haller: new Map() }); if (l.length > RES_TIMMAR) l.pop(); }
   while (r.t.length < n) {
     const t = r.slut, ljus = isLight(t);
@@ -305,22 +305,24 @@ export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), of
   if (hall) mat = hall.reduce((x, h) => x + h.n, 0);
   let stot = o.stot, vanta = 0, tappat = 0; // tappat: klunkarna i säckarna som tappats, som inte fylls igen
   const taMat = (m: number) => { if (!hall) { mat = Math.max(0, mat - m); return; } for (const h of hall) { const x = Math.min(h.n, m); h.n -= x; m -= x; if (m <= 1e-9) break; } mat = 0; for (const h of hall) mat += h.n; };
+  // talen för en timme, uträknade en gång för hela resan
+  const torrDag = 1 / TORST.tim, torrNatt = TORST.somn / TORST.tim, torstig = TORST.torstig, hunger = 1 / KROPP.hungerTim, hungrig = KROPP.hungrig, laker = 1 / KROPP.lakerTim, svalt = 1 / KROPP.svaltTim, torstar = 1 / TORST.tomTim;
+  const orkGang = RESA.orkGang, orkVila = RESA.orkVila, orkSvalt = RESA.orkSvalt;
   const timme = (vatten: boolean, gar: boolean) => {
     const dag = T.ljus[h0]!, t = T.t[h0]!;
-    vatska = Math.max(0, vatska - (dag ? 1 : TORST.somn) / TORST.tim);
+    vatska = Math.max(0, vatska - (dag ? torrDag : torrNatt));
     if (vatten) { vatska = 1; klunk = Math.max(0, o.klunkar - tappat); }
-    else if (vatska < TORST.torstig && klunk >= n) { klunk -= n; vatska = 1; }
+    else if (vatska < torstig && klunk >= n) { klunk -= n; vatska = 1; }
     if (hall) { mat = 0; for (const h of hall) { if (h.slut <= t) h.n = 0; mat += h.n; } }
-    matt = Math.max(0, matt - 1 / KROPP.hungerTim); if (matFl) taMat(matFl);
-    if (matt < KROPP.hungrig && mat >= n) { taMat(n); matt = Math.min(1, matt + KROPP.mattar); }
+    matt = Math.max(0, matt - hunger); if (matFl) taMat(matFl);
+    if (matt < hungrig && mat >= n) { taMat(n); matt = Math.min(1, matt + KROPP.mattar); }
     // orken som på vägen (behovSteg): gången, nattens vila och kölden utan tak, och hungern och törsten som drar
-    if (dag && gar) ork -= RESA.orkGang; else if (!dag) ork += RESA.orkVila - utanTak * T.natt[h0]!;
-    if (matt <= 0) ork -= RESA.orkSvalt;
-    if (vatska <= 0) ork -= RESA.orkSvalt;
+    if (dag && gar) ork -= orkGang; else if (!dag) ork += orkVila - utanTak * T.natt[h0]!;
+    if (matt <= 0) ork -= orkSvalt;
+    if (vatska <= 0) { ork -= orkSvalt; utan++; }
     ork = clamp(ork, 0, 1);
-    if (vatska <= 0) utan++;
     const hl = halsaPaVagen(matt, vatska); // som kroppen på vägen (steg 16.1.62)
-    if (hl === 'laker') halsa = Math.min(1, halsa + 1 / KROPP.lakerTim); else if (hl) halsa -= 1 / (hl === 'svalt' ? KROPP.svaltTim : TORST.tomTim);
+    if (hl === 'laker') halsa = Math.min(1, halsa + laker); else if (hl) halsa -= hl === 'svalt' ? svalt : torstar;
     if (halsa < minH) minH = halsa;
     if (++h0 >= T.t.length) T = timmarFran(s, o.t0, 2 * h0);
   };

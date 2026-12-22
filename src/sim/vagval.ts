@@ -198,7 +198,8 @@ const spara = (fran: Int32Array, b: number, NB: number) => { const r: number[] =
 // som byts när en plats eller en led ändras (kostnader). Målets kostnad (malKostnad) jämförs, och vattnet med dess tabell
 interface Vagsvar { mal: number; vat: Uint8Array; svar: { rutor: number[]; kostnad: number } | undefined }
 const sokta = new WeakMap<Float32Array, Map<number, Vagsvar>>();
-export const VAGPROV: { sok?: (a: number, b: number, k: Float32Array) => void } = {}; // scenariot varldtid räknar sökningarna
+// scenariot varldtid: sok räknar sökningarna, och utan räknar allt på nytt varje gång, så att det sparade går att jämföra med det
+export const VAGPROV: { sok?: (vl: Varlden, fs: Fardsatt, a: number, b: number) => void; utan?: boolean } = {};
 export function billigasteVag(vl: Varlden, v: VarldMark, a: number, b: number, fs: Fardsatt): { rutor: number[]; kostnad: number } | undefined {
   const k = kostnader(vl, v, fs);
   if (a === b) return { rutor: [a], kostnad: 0 };
@@ -207,13 +208,13 @@ export function billigasteVag(vl: Varlden, v: VarldMark, a: number, b: number, f
   let m = sokta.get(k);
   if (!m) sokta.set(k, m = new Map());
   const nyckel = a * k.length + b, fanns = m.get(nyckel);
-  if (fanns && fanns.mal === mk && fanns.vat === vat) return fanns.svar;
+  if (fanns && fanns.mal === mk && fanns.vat === vat && !VAGPROV.utan) return fanns.svar;
+  VAGPROV.sok?.(vl, fs, a, b);
   const svar = sokVag(k, v, vat, a, b, km);
   m.set(nyckel, { mal: mk, vat, svar });
   return svar;
 }
 function sokVag(k: Float32Array, v: VarldMark, vat: Uint8Array, a: number, b: number, km: Map<number, number>) {
-  VAGPROV.sok?.(a, b, k);
   const w = v.w;
   const { fran, NB, mal } = sok(k, vat, w, v.h, a, b, () => true, km);
   if (mal < 0) return undefined;

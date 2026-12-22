@@ -10,7 +10,7 @@
 // startar bara likhet.ts
 import './utc';
 import { createHash } from 'node:crypto';
-import { createState, step, living, serialize, spar, State, foodOf, fuelStock, TalkEvent, ageOf, kanGa, byPlats, varldMark, vagDygn, samlaResa } from '../sim';
+import { cloneState, createState, step, living, serialize, spar, State, foodOf, fuelStock, TalkEvent, ageOf, kanGa, byPlats, varldMark, vagDygn, samlaResa } from '../sim';
 import { BEAT, START, STEG_TIM } from './kor';
 import { ALLVARLIGT, kanonisk, korJson, pool, sek } from './pool';
 import { matUnderTestet } from './matare';
@@ -34,7 +34,7 @@ const i = process.argv.indexOf('--by');
 if (i >= 0) { // en by i en egen process
   const seed = Number(process.argv[i + 1]), timmar = Number(process.argv[i + 2]), medResa = process.argv.includes('--resa');
   const hash = (s: State) => createHash('sha1').update(kanonisk(serialize(s))).digest('hex');
-  const spel = createState(seed, START), ikapp = createState(seed, START);
+  const ny = createState(seed, START), spel = cloneState(ny), ikapp = cloneState(ny); // världen räknas fram en gång och kopieras (steg 16.3.415)
   let olik = -1, resa: boolean | undefined;
   for (let h = 0; h < timmar && olik < 0; h++) {
     if (medResa && h === RESA_TIM) { resa = startaResa(spel); if (startaResa(ikapp) !== resa) olik = h; }

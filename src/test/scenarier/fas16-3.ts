@@ -6527,3 +6527,37 @@ SCENARIER.vaktjobb = {
     ];
   },
 };
+
+SCENARIER.varldtid = {
+  text: 'Steg 16.3.415: förhistorien räknar inte om det den redan vet. En värld med 50 års förhistoria skapas två gånger ur samma frö: som i spelet, där vägarna, resans timmar och färder som inte kan bli valda räknas högst en gång, och med allt räknat på nytt varje gång (VAGPROV.utan). Krönikan, byarna, vägarna och lederna ska bli exakt lika, och i spelet söks ingen väg två gånger medan platserna, lederna och isen är oförändrade',
+  lang: true,
+  env: { BALANS: 'karta.bredd=120,karta.hojd=120,start.klader=0,forhist.ar=50' },
+  kor: () => {
+    const skapa = (utan: boolean) => {
+      const sokta = new Set<string>();
+      let n = 0, om = 0;
+      SIM.VAGPROV.utan = utan;
+      SIM.VAGPROV.sok = (vl, fs, a, b) => { const k = [fs, a, b, !!vl.frusen, vl.ledVer ?? 0, vl.nastaPlats ?? 0, vl.platser?.length ?? 0].join(); n++; if (sokta.has(k)) om++; sokta.add(k); };
+      const t0 = performance.now();
+      try { const vl = SIM.createState(3, Date.UTC(2026, 0, 1)).varld!; return { vl, n, om, sek: (performance.now() - t0) / 1000 }; } finally { SIM.VAGPROV.utan = SIM.VAGPROV.sok = undefined; }
+    };
+    const med = skapa(false), utan = skapa(true), krLika = JSON.stringify(med.vl.kronika) === JSON.stringify(utan.vl.kronika), allt = JSON.stringify(med.vl) === JSON.stringify(utan.vl), nv = med.vl.vagar?.length ?? 0;
+    const fore = med.vl.kronika ?? [];
+    // kostnaderna som bara räknat om rutorna med platser och leder är de samma som när varje ruta räknas
+    const vl = med.vl, v = SIM.varldMark({ varld: vl } as SIM.State)!, fel = (['fots', 'packdjur', 'vagn'] as const).reduce((x, fs) => x + [...SIM.kostnader(vl, v, fs)].filter((c, i) => c !== Math.fround(SIM.rutKostnad(vl, v, i, fs) / SIM.ledFart(vl, i))).length, 0);
+    // en by som havet skurit av: att ingen väg finns dit söks en gång
+    const byar = (vl.platser ?? []).filter(p => p.k === 'by' && p.x > 2 && p.y > 2 && p.x < v.w - 3 && p.y < v.h - 3), b = byar[0]!, a = [...byar].sort((p, q) => Math.hypot(q.x - b.x, q.y - b.y) - Math.hypot(p.x - b.x, p.y - b.y))[0]!, hav = SIM.MARK_IDS.indexOf('hav');
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) v.mark[(b.y + dy) * v.w + b.x + dx] = hav;
+    delete vl.frusen; SIM.markAndrad(v); vl.ledVer = (vl.ledVer ?? 0) + 1;
+    let dit = 0, fann = 0;
+    SIM.VAGPROV.sok = () => { dit++; };
+    try { for (let n = 0; n < 5; n++) if (SIM.vagMellan(vl, v, a.y * v.w + a.x, b.y * v.w + b.x, 'packdjur', n)) fann++; } finally { SIM.VAGPROV.sok = undefined; }
+    return [
+      [`krönikan är exakt lika (${fore.length} händelser)`, fore.length > 20 && krLika],
+      [`byarna, vägarna och lederna är exakt lika (${med.vl.rader?.length} byar, ${nv} vägar)`, nv > 20 && allt],
+      [`ingen väg söks två gånger när inget ändrats (${med.n} sökningar, ${med.om} upprepade; till en by som havet skurit av ${dit} sökning på fem frågor, ${fann} vägar)`, med.n > 100 && med.om === 0 && dit === 1 && fann === 0],
+      [`kostnaderna för varje ruta är de rätta (${fel} fel)`, fel === 0],
+      [`världen skapas fortare än när allt räknas på nytt (${med.sek.toFixed(1)} s mot ${utan.sek.toFixed(1)} s datortid)`, med.sek < utan.sek],
+    ];
+  },
+};

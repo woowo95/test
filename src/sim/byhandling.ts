@@ -65,7 +65,7 @@ import { TAMDJUR, tamArt, type TamArtId } from './tamdjur';
 import { gaLangs, type Gang, type ResBehov } from './resa';
 import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar } from './fardresa';
 import { isLight } from './tid';
-import { vagMellan } from './vagval';
+import { vagMellan, VAGPROV } from './vagval';
 import { fardSlut, resStat } from './resstat';
 
 export const BYHANDLING = balans('byhandling', {
@@ -324,7 +324,7 @@ function medFard(c: ByCtx, id: ByHandlingId, p: number, slaget: number) {
   const n = nf(c), mal = id === 'gruva' ? c.gruva : byPlats(c.vl, c.mot.nr) ?? varldPlatsNr(c.vl, c.mot.nr);
   if (!n || !mal) return p;
   const marg = c.led ? margAv(c.led.flit, c.led.mod) : RESA.margMitt, nere = id === 'gruva' ? gruvAffar(c)?.nere ?? 0 : 0;
-  if (p <= slaget) { fardVagar(c.s, c.vl, c.r, mal, { nere }); return p; }
+  if (p <= slaget && !VAGPROV.utan) { fardVagar(c.s, c.vl, c.r, mal, { nere }); return p; }
   return p - fardRisk(c.s, c.vl, c.r, mal, n, { nere, marg }).kost / BYHANDLING.skala;
 }
 export function byVal(s: State, vl: Varlden, r: VarldRad, n: number): { id: ByHandlingId; c: ByCtx; poang: number } | undefined {
