@@ -136,7 +136,7 @@ function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, 
   const NB = torrSteg(), sist = NB - 1, extra = 1 + VAGVAL.vatten, S = NB + 1, n0 = w * h * S; // S: lägena per ruta, torrheten och ankomsten
   if (bG.length < n0) { bG = new Float64Array(n0).fill(Infinity); bFran = new Int32Array(n0); bNadda = new Int32Array(n0); }
   const g = bG, fran = bFran, nadda = bNadda, { at, rakt, snett } = stegnatFor(k, w, h), W2 = 2 * w, f0 = fagelvag(w, h), est = mot < 0 ? f0.noll : f0.tab;
-  const bx = mot < 0 ? 0 : mot % w, by = mot < 0 ? 0 : Math.floor(mot / w), dj = GRANNAR.map(([dx, dy]) => dy * w + dx), de = GRANNAR.map(([dx, dy]) => dy * W2 + dx);
+  const bx = mot < 0 ? 0 : mot % w, by = mot < 0 ? 0 : Math.floor(mot / w), dj = Int32Array.from(GRANNAR, ([dx, dy]) => dy * w + dx), de = Int32Array.from(GRANNAR, ([dx, dy]) => dy * W2 + dx);
   let fH = hF, iH = hI, antal = 1, nr = 1, mal = -1;
   const a0 = a * S;
   g[a0] = 0; fran[a0] = -1; nadda[0] = a0; fH[0] = 0; iH[0] = a0; // ensam i högen: uppskattningen spelar ingen roll
@@ -159,32 +159,33 @@ function sok(k: Float32Array, vat: Uint8Array, w: number, h: number, a: number, 
     const m = at[i], y0 = (i / w) | 0, e0 = mot < 0 ? W2 + 1 : (y0 - by + h) * W2 + i - y0 * w - bx + w;
     for (let q = 0; q < 8; q++) {
       if (!(m & (1 << q))) continue;
-      const j = i + dj[q], kj = k[j], sn = q > 3;
-      // steget in på rutan, och till ett mål också ankomsten dit med målets kostnad
-      let c = 0, lj = -1;
-      if (kj !== Infinity) {
-        let nb = vat[j] ? 0 : b + (sn ? snett[j] : rakt[j]);
-        c = sn ? kj * S2 : kj;
+      const j = i + dj[q], kj = k[j];
+      if (kj !== Infinity) { // steget in på rutan
+        let nb = vat[j] ? 0 : b + (q > 3 ? snett[j] : rakt[j]), c = q > 3 ? kj * S2 : kj;
         if (nb >= sist) { nb = sist; c *= extra; }
-        lj = j * S + nb;
-      }
-      let mk = mot < 0 || mot === j ? km.get(j) ?? Infinity : Infinity;
-      for (;;) {
-        if (lj >= 0) {
-          const ng = gi + c, go = g[lj];
-          if (ng < go) {
-            if (go === Infinity) nadda[nr++] = lj;
-            g[lj] = ng; fran[lj] = li;
-            const f = ng + est[e0 + de[q]];
-            let n = antal++;
-            while (n > 0) { const p = (n - 1) >> 1; if (fH[p] <= f) break; fH[n] = fH[p]; iH[n] = iH[p]; n = p; }
-            fH[n] = f; iH[n] = lj;
-          }
+        const lj = j * S + nb, ng = gi + c, go = g[lj];
+        if (ng < go) {
+          if (go === Infinity) nadda[nr++] = lj;
+          g[lj] = ng; fran[lj] = li;
+          const f = ng + est[e0 + de[q]];
+          let n = antal++;
+          while (n > 0) { const p = (n - 1) >> 1; if (fH[p] <= f) break; fH[n] = fH[p]; iH[n] = iH[p]; n = p; }
+          fH[n] = f; iH[n] = lj;
         }
-        if (mk === Infinity) break;
-        c = sn ? mk * S2 : mk; lj = j * S + NB; mk = Infinity; // ankomsten
-        if (!vat[j] && b + torrare(c) >= sist) c *= extra;
       }
+      if (mot >= 0 && mot !== j) continue;
+      const mk = km.get(j);
+      if (mk === undefined || mk === Infinity) continue;
+      let c = q > 3 ? mk * S2 : mk; // ankomsten till målet, med målets kostnad
+      if (!vat[j] && b + torrare(c) >= sist) c *= extra;
+      const lj = j * S + NB, ng = gi + c, go = g[lj];
+      if (ng >= go) continue;
+      if (go === Infinity) nadda[nr++] = lj;
+      g[lj] = ng; fran[lj] = li;
+      const f = ng + est[e0 + de[q]];
+      let n = antal++;
+      while (n > 0) { const p = (n - 1) >> 1; if (fH[p] <= f) break; fH[n] = fH[p]; iH[n] = iH[p]; n = p; }
+      fH[n] = f; iH[n] = lj;
     }
   }
   for (let x = 0; x < nr; x++) g[nadda[x]] = Infinity;
