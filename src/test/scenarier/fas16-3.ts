@@ -18,6 +18,12 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
+import { bakatMinne } from '../../ui/bakat';
+import { kronika as kronikaFlik, val as kronikaVal, valjLank } from '../../ui/flikar/kronika';
+import { grannar as grannarFlik } from '../../ui/flikar/grannar';
+import { tal as talFlik } from '../../ui/flikar/tal';
+import { teknik as teknikFlik } from '../../ui/flikar/teknik';
+import { setByn, ui } from '../../ui/lage';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
@@ -6524,5 +6530,77 @@ SCENARIER.vaktjobb = {
       [`modern som nyss fött (orken ${morOrk.map(f).join(', ')}) tar vakten medan hon är trött ${mor} av tio nätter, den utvilade modiga vaktar ${modig}`, mor <= 1 && modig >= 7],
       [`den som fryser går in (${gick !== undefined ? 'ja' : 'nej'}) och någon annan tar posten (${ny?.name ?? 'ingen'})`, gick !== undefined && !!ny],
     ];
+  },
+};
+
+SCENARIER.bakatval = {
+  text: 'Steg 16.3.330: bakåtknappen minns det man valt inne i en flik. Ett år och en kategori i Krönikan står kvar när man gått till Omvärlden, följt länken till bytena och gått bakåt två gånger, och detsamma gäller den valda tekniken och kartan i Byns tal. Ett år utan rader i kategorin ger inga steg av sig självt, och en ny flik följer med genom sin rad',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.createState(6, START); s.handlarNr = 1;
+    const nu = SIM.kalender(s, s.now).ar, D = SIM.DAY;
+    s.now += 3 * D;
+const slag = (k: string) => SIM.KRONIKA_KAT.find(x => x.id === k)!.slag[0]!;
+    SIM.kronikaVid(s, s.now - 3 * D, 'Ett barn föddes.', slag('liv')); SIM.kronikaVid(s, s.now - D, 'Ett barn till föddes.', slag('liv')); SIM.kronikaVid(s, s.now, 'En handlare kom.', slag('grannar'));
+    setByn(s);
+    const fore = { kron: { ...kronikaVal }, ui: { hoger: ui.hoger, omvDel: ui.omvDel } }, tekFore = teknikFlik.valNu!(), talFore = talFlik.valNu!();
+    Object.assign(ui, { hoger: undefined, tab: undefined, selected: undefined, omvDel: 'handlare' });
+    // en flik till med ett eget val, som panelen inte vet något om i förväg
+    let eget = 1;
+    const ny = { namn: 'Ny', html: () => '', valNu: () => eget, valSatt: (v: unknown) => { eget = v as number; } };
+    const flikar = { kronika: kronikaFlik, teknik: teknikFlik, tal: talFlik, grannar: grannarFlik, ny }, minne = bakatMinne(flikar);
+    // panelen ritas om vid varje tryck och ett par gånger i sekunden däremellan
+    const rita = () => { for (let i = 0; i < 3; i++) { minne.minns(); if (ui.hoger) flikar[ui.hoger as 'kronika'].html(); } };
+    // ett tryck på knappen med attributet i den öppna flikens sida, som panel.ts: en länk öppnar sin flik, annars tar fliken hand om det
+    const tryck = (attr: string) => {
+      const tagg = flikar[ui.hoger as 'kronika'].html().match(new RegExp(`<button[^>]*${attr}[^>]*>`))?.[0];
+      if (!tagg) return false;
+      const dataset: Record<string, string> = {};
+      for (const [, k, v] of tagg.matchAll(/data-([a-z-]+)="([^"]*)"/g)) dataset[k!.replace(/-(.)/g, (_, c: string) => c.toUpperCase())] = v!;
+      const el = { dataset, closest: (q: string) => q.split(',').some(x => tagg.includes(x.trim().slice(1, -1) + '=')) ? el : null } as unknown as HTMLElement;
+      if (dataset.visa) { valjLank(el.dataset); ui.hoger = dataset.visa as typeof ui.hoger; } else for (const f of Object.values(flikar)) if ((f as typeof kronikaFlik).klick?.(el)) break;
+      rita(); return true;
+    };
+    const oppna = (id: string) => { ui.hoger = id as typeof ui.hoger; rita(); };
+    const bakat = () => { const r = minne.tillbaka(); rita(); return r; };
+    const visar = () => `${ui.hoger} ${kronikaVal.del} ${kronikaVal.kat ?? '-'} ${kronikaVal.ar ?? 'alla'}`;
+    try {
+      Object.assign(kronikaVal, { del: 'handelser', viktigt: true, ar: undefined, kat: undefined, stad: undefined, skrift: undefined });
+      oppna('kronika');
+      const t1 = tryck('data-kkat="liv"') && tryck(`data-kar="${nu + 2}"`) && tryck(`data-kar="${nu}"`), valt = visar(), sida = kronikaFlik.html();
+      oppna('grannar');
+      const lank = tryck('data-kkat-lank="grannar"'), dar = visar();
+      bakat(); const ett = visar();
+      bakat(); const tva = visar(), samma = kronikaFlik.html().split('kblad')[1] === sida.split('kblad')[1]!.replace(/\s*<p class="muted small kforkl">.*?<\/p>/, '\n    ');
+      // ett år utan rader i kategorin (bytena står bara i det sista året): det närmaste visas, och sidan ger inga egna steg
+      tryck('data-kkat="grannar"'); const glest = kronikaFlik.html().includes(`>År ${nu + 3}</button>`);
+      for (let i = 0; i < 5; i++) rita();
+      bakat(); const tre = visar();
+      // tekniken: den valda, sedan en annan, sedan ingen
+      oppna('teknik');
+      const ids = [...teknikFlik.html().matchAll(/data-tek="([^"]+)"/g)].map(m => m[1]!), [a, b] = ids, vald = () => teknikFlik.html().match(/class="tnod[^"]* sel" data-tek="([^"]+)"/)?.[1];
+      if (vald()) tryck(`data-tek="${vald()}"`);
+      tryck(`data-tek="${a}"`); tryck(`data-tek="${b}"`); oppna('kronika'); oppna('teknik'); tryck(`data-tek="${b}"`);
+      const ingen = vald(), tek = [bakat() && vald(), bakat() && ui.hoger, bakat() && vald(), bakat() && vald(), bakat() && vald()];
+      // Byns tal: kartan
+      oppna('tal'); tryck('data-tvy="kartan"'); oppna('grannar'); oppna('tal'); tryck('data-tvy="grafer"');
+      const kartan = () => /data-tvy="kartan" aria-selected="true"/.test(talFlik.html()), graf = kartan();
+      bakat(); const karta = kartan(); bakat(); bakat(); const karta2 = kartan(); bakat(); const graf2 = kartan();
+      // en ny flik
+      oppna('ny'); eget = 2; rita(); bakat(); const nytt = eget;
+      return [
+        [`kategorin och året väljs (${valt})`, t1 && valt === `kronika handelser liv ${nu}`],
+        [`länken i Omvärlden öppnar bytena (${dar})`, lank && dar === 'kronika handelser grannar alla'],
+        [`ett steg bakåt är Omvärlden (${ett})`, ett.startsWith('grannar ')],
+        [`två steg bakåt är Krönikan med samma kategori och år (${tva}), och sidan visar samma rader`, tva === valt && samma],
+        [`ett år utan rader visar det närmaste, och ett steg bakåt räcker (${tre})`, glest && tre === valt],
+        [`tekniken: ${b} är vald igen, sedan Krönikan, ${b}, ${a} och ingen (${tek.map(x => x ?? 'ingen').join(', ')})`, !!a && !!b && ingen === undefined && tek[0] === b && tek[1] === 'kronika' && tek[2] === b && tek[3] === a && tek[4] === undefined],
+        ['kartan i Byns tal är vald igen, och före den graferna', !graf && karta && karta2 && !graf2],
+        [`en flik som anmäler sitt val följer med (${nytt})`, nytt === 1],
+      ];
+    } finally {
+      Object.assign(kronikaVal, { ar: undefined, kat: undefined, forkl: undefined }, fore.kron); Object.assign(ui, fore.ui); teknikFlik.valSatt!(tekFore); talFlik.valSatt!(talFore);
+      setByn(s);
+    }
   },
 };

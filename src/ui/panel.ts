@@ -5,7 +5,7 @@ import { FOLDERS, amountOf, grundvarde, isTool, kortTal, ownedSum, sakNamn, worn
 import { iconImg } from '../ikoner';
 import { eld } from './flikar/eld';
 import { forrad } from './flikar/forrad';
-import { kronika, val as kronikaVal } from './flikar/kronika';
+import { kronika, valjLank } from './flikar/kronika';
 import { hog, lager } from './flikar/lager';
 import { hus } from './flikar/hus';
 import { sjo } from './flikar/sjo';
@@ -27,7 +27,8 @@ import { tal } from './flikar/tal';
 import { $, hjalpKlick } from './hjalp';
 import { konstigHtml, konstigKlick } from './konstigt';
 import { OPPNAR, bubblaKlick } from './bubbla';
-import { piles, s, satRitaOm, ui, vidNyBy } from './lage';
+import { bakatMinne } from './bakat';
+import { piles, s, satRitaOm, ui } from './lage';
 import { renderPorts, startFollow, stopFollow } from './portratt';
 import { gaster } from './gaster';
 import { hallIhop, passa } from './radbryt';
@@ -74,6 +75,10 @@ export interface Flik {
   klick?(el: HTMLElement): boolean; // tryck i sidan som fliken tar hand om, även när den inte är öppen; true = klart
   syns?(): boolean; // annars är knappen en blek sten (grannarna när byn har grannar) ...
   krav?: string; // ... och ett tryck på den säger vad som krävs för att den ska öppnas (steg 11.1.8)
+  // flikens eget val (delen, kategorin, året …), om det inte ligger i ui: bakåtknappen sparar det valNu ger och lämnar tillbaka det
+  // till valSatt (bakat.ts). Valet ska gå att skriva som JSON, och bara ändras av det spelaren gör
+  valNu?(): unknown;
+  valSatt?(v: unknown): void;
   band?(): string; // bandet överst är en annan fliks (Byn visar den öppna delens band, steg 5.3.3.2)
 }
 // runstenarna uppifrån (steg 9.3.1–9.3.2, 11.1.17): Seder, Styre, Tro, Teknik, Krönika, Byns tal och Omvärlden
@@ -152,32 +157,17 @@ function skriv(sd: Sida, id: FlikId | undefined, force: boolean) {
   sd.html = html; sd.body.innerHTML = html; hallIhop(sd.body); passa(sd.body);
 }
 satRitaOm(() => renderPanel(true));
-// bakåtknappen (steg 6.9.5): panelerna minns vad man tittat på. Det som bestämmer vad panelerna visar sparas när det ändras,
-// och ← (bredvid krysset) går tillbaka ett steg, så att man kommer tillbaka till personen, fliken eller saken man såg
-const VY = ['tab', 'hoger', 'selected', 'styreDel', 'omvDel', 'personDel', 'eld', 'husId', 'stationId', 'sjoNr', 'faltId', 'faltRuta', 'hogAt', 'filtAt', 'framNr', 'matchNr', 'resaNr', 'byteNr', 'djurId', 'sak', 'lagerNr'] as const;
-const BAKAT_MAX = 30;
-const bakat: string[] = [];
-let vyNu = '';
-vidNyBy.push(() => { bakat.length = 0; vyNu = ''; }); // en ny by har inget att gå tillbaka till
-const vyAv = () => JSON.stringify(VY.map(k => ui[k]));
-function minnsVy() {
-  const v = vyAv();
-  if (v === vyNu) return;
-  if (vyNu) { bakat.push(vyNu); if (bakat.length > BAKAT_MAX) bakat.shift(); }
-  vyNu = v;
-}
+// bakåtknappen (steg 6.9.5, bakat.ts): ← går tillbaka till det man såg, med det man hade valt i fliken (steg 16.3.330)
+const minne = bakatMinne(ALLA);
 export function tillbaka() {
-  const v = bakat.pop();
-  if (!v) return;
-  const x = JSON.parse(v) as unknown[];
-  VY.forEach((k, i) => { (ui as Record<string, unknown>)[k] = x[i] ?? undefined; });
-  vyNu = v; flytta = ärRuta(ui.tab);
+  if (!minne.tillbaka()) return;
+  flytta = ärRuta(ui.tab);
   renderPanel(true); renderPorts();
 }
 export function renderPanel(force = false) {
   if (ui.hoger && (!ALLA[ui.hoger] || (ALLA[ui.hoger].syns?.() ?? true) === false)) ui.hoger = undefined; // också en flik som inte finns längre (Byn, steg 9.3.1)
-  minnsVy();
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.panel > .bakat')) b.hidden = !bakat.length;
+  minne.minns();
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.panel > .bakat')) b.hidden = !minne.finns();
   for (const b of nav.querySelectorAll<HTMLButtonElement>('button')) {
     const id = b.dataset.tab as FlikId;
     b.setAttribute('aria-selected', String(id === ui.hoger));
@@ -222,7 +212,7 @@ document.addEventListener('click', e => {
   if (fo) { const id = Number(fo.dataset.folj); if (ui.follow === id) stopFollow(); else startFollow(id, gaster().find(g => g.id === id)?.namn); renderPanel(true); return; }
   if (el.closest('[data-kvsort]')) { ui.kvSort = !ui.kvSort; renderPanel(true); return; } // stackarna efter kvalitet (steg 9.2.18)
   const lv = el.closest<HTMLElement>('[data-visa]'); // en länk till en annan flik (flikLank i hjalp.ts)
-  if (lv && (ALLA[lv.dataset.visa as FlikId]?.syns?.() ?? true)) { if (lv.dataset.kkatLank !== undefined) Object.assign(kronikaVal, { del: 'handelser', viktigt: false, kat: lv.dataset.kkatLank || undefined, ar: lv.dataset.karLank ? Number(lv.dataset.karLank) : undefined }); visa(lv.dataset.visa as FlikId); return; } // visa ritar panelen
+  if (lv && (ALLA[lv.dataset.visa as FlikId]?.syns?.() ?? true)) { valjLank(lv.dataset); visa(lv.dataset.visa as FlikId); return; } // visa ritar panelen
   for (const id of IDS) if (ALLA[id].klick?.(el)) { renderPanel(true); return; }
   const tb = el.closest<HTMLElement>('.tabs button');
   if (tb?.getAttribute('aria-disabled') === 'true') return; // en blek sten öppnar inget; bubblan har sagt vad som krävs

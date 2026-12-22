@@ -21,4 +21,6 @@ export const tal: Flik = {
     talVal.vy = b.dataset.tvy === 'kartan' ? 'kartan' : 'grafer';
     return true;
   },
+  valNu: () => talVal.vy,
+  valSatt(v) { talVal.vy = v as typeof talVal.vy; },
 };
