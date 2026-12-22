@@ -27,8 +27,9 @@ import { grannar as grannarFlik } from '../../ui/flikar/grannar';
 import { tal as talFlik } from '../../ui/flikar/tal';
 import { teknik as teknikFlik } from '../../ui/flikar/teknik';
 import { person as personFlik } from '../../ui/flikar/person';
+import { sak as sakFlik, SAK_SLAG } from '../../ui/flikar/sak';
 import { setByn, ui } from '../../ui/lage';
-import { LAG, lagstBehov, lagstTecken } from '../../ui/hjalp';
+import { LAG, hjalpKlick, lagstBehov, lagstTecken } from '../../ui/hjalp';
 import { tipHtml } from '../../ui/portrattip';
 import { symDelar } from '../../ui/symboler';
 import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
@@ -6736,5 +6737,58 @@ SCENARIER.tidhandel = {
     } finally {
       ui.selected = fore.selected; ui.personDel = fore.del; ui.personFall['tid'] = fore.tid as boolean;
     }
+  },
+};
+
+SCENARIER.rutfraga = {
+  text: 'Steg 16.3.335: rutorna för det på kartan har en ?-knapp. Varje rad i SAK_SLAG har en text på en eller två meningar, knappen står i huvudet, ett tryck på den visar texten och ett till döljer den. En vanlig sak, ett slag i förrådet och en ruta vars sak är borta har ingen knapp',
+  kor: () => {
+    const s = SIM.createState(3, START); utanWebblasare(); setByn(s);
+    const p = vuxna(s)[0]!, g = SIM.groundOf(s), fore = ui.sak, W = SIM.W;
+    const x = Math.floor(p.x), y = Math.floor(p.y), i = y * W + x, t = s.now;
+    const trad = g.trees.findIndex((_, j) => !!SIM.stadium(g, j)), busk = trad + 1, tom = g.trees.findIndex((_, j) => j !== i && j !== busk && !SIM.stadium(g, j)); // tom: en ruta (och ett id) där inget finns
+    g.buske![busk] = SIM.BUSKE + SIM.VANLIG;
+    // en av varje slag på kartan: det som står efter kolonet i ui.sak
+    const NYCKEL: Record<string, () => string | number> = {
+      f: () => ((s.flackar ??= []).push({ k: 'toa', i, n: 1, t, av: p.id }), i),
+      u: () => (SIM.nyStubbe(s, x, y, 10), i),
+      H: () => ((s.hagar ??= []).push({ id: 1, x, y, w: 6, h: 5 }), 1),
+      q: () => SIM.nyKvarleva(s, 'del', p, `${p.name}s arm`).id,
+      R: () => ((s.runstenar ??= []).push({ id: 1, x, y, t, slag: 'minne', av: { id: p.id, namn: p.name }, om: { id: p.id, namn: p.name }, text: 'Minns', runor: 'ᛘ' }), 1),
+      g: () => ((s.gravar ??= []).push({ x, y, t, vem: p.id, namn: p.name, stil: 'jord' }), i),
+      h: () => ((s.heliga ??= []).push({ x, y, k: 'sten', tro: 1, t, om: 'där elden tändes' }), i),
+      r: () => trad,
+      b: () => busk,
+      a: () => ((s.uppsatta ??= []).push({ x, y, c: 0.7 }), i),
+      v: () => ((s.stockar ??= []).push({ id: 1, x: x + 0.5, y: y + 0.5, ved: 8, grenar: 3 }), 1),
+    };
+    const knappar = (h: string) => [...h.matchAll(/class="hjalp" data-hjalp="([^"]+)"/g)].map(m => m[1]!);
+    const tryck = (id: string) => hjalpKlick({ closest: () => ({ dataset: { hjalp: id } }) } as unknown as HTMLElement);
+    const visa = (nyckel: string) => { ui.sak = nyckel; return sakFlik.html(); };
+    try {
+      const slag = Object.keys(SAK_SLAG), utanText: string[] = [], utanKnapp: string[] = [], fel: string[] = [], kvar: string[] = [], borta: string[] = [];
+      for (const k of slag) {
+        const text = SAK_SLAG[k]!.fraga, meningar = text.match(/[.!?](?= |$)/g)?.length ?? 0;
+        if (meningar < 1 || meningar > 2) utanText.push(k);
+        const nyckel = `${k}:${NYCKEL[k]?.() ?? -1}`, h = visa(nyckel), huvud = h.match(/<div class="phead">.*?<\/button><\/div>/s)?.[0] ?? '', ids = knappar(huvud);
+        if (ids.length !== 1 || knappar(h).length !== 1) { utanKnapp.push(k); continue; }
+        const fore = h.includes(text); tryck(ids[0]!);
+        if (fore || !visa(nyckel).includes(text)) fel.push(k);
+        tryck(ids[0]!);
+        if (visa(nyckel) !== h) kvar.push(k);
+        if (knappar(visa(`${k}:${tom}`)).length) borta.push(k);
+      }
+      const yxa = SIM.newTing(s, 'yxa', 0, p.id); yxa.hos = p.id;
+      const sak = visa(`t:${yxa.id}`), forrad = visa('k:ved'), list = (l: string[]) => l.length ? ` (fel: ${l.join(', ')})` : '';
+      return [
+        [`alla elva slag på kartan finns och går att visa: ${slag.join(' ')}`, slag.length === 11 && slag.every(k => k in NYCKEL)],
+        [`varje slag har en text på en eller två meningar${list(utanText)}`, !utanText.length],
+        [`varje ruta har en ?-knapp, i huvudet${list(utanKnapp)}`, !utanKnapp.length],
+        [`texten är dold först, och ett tryck på knappen visar den${list(fel)}`, !fel.length],
+        [`ett tryck till döljer den${list(kvar)}`, !kvar.length],
+        [`är saken borta finns ingen knapp${list(borta)}`, !borta.length],
+        ['en vanlig sak och ett slag i förrådet har en ruta utan ?-knapp', sak.includes('phead') && forrad.includes('phead') && !knappar(sak).length && !knappar(forrad).length],
+      ];
+    } finally { ui.sak = fore; }
   },
 };
