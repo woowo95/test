@@ -1570,6 +1570,7 @@ function nyStation(s: State, p: Person, k: string, at: NonNullable<ReturnType<ty
   if (tro !== undefined) t.tro = tro;
   if (forEget(s, p, k)) t.ag = p.id; // kistan och pyntet är hens när hen bygger dem åt sig själv (steg 2.10.18, 4.3.4, 16.3.130)
   if (gammal) moblerKrok.ersatt(s, gammal, t); // halmbädden tas isär, och sängen får dess ägare och skinnfäll (mobler.ts)
+  if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); if (rutorAv(t.x, t.y, w, h).some(q => paStrak(s, q.x, q.y))) count(s, 'stationPaStrak'); } // ska aldrig hända (ledig): räknas i stunden, eftersom stråket kan växla mellan två lika korta vägar
   (s.stationer ??= []).push(t);
   if (!t.inne && !d.forvar) { const { w, h } = storlekAv(t); for (const z of zonesOf(s).filter(z => z.hus === undefined && rutorAv(t.x, t.y, w, h).some(q => inZone(z, q.x, q.y)))) flyttaLager(s, z); } // lagret i vägen (steg 8.1.15)
   s.byggV = (s.byggV ?? 0) + 1; // en ny sak på kartan: vägarna och platserna räknas om

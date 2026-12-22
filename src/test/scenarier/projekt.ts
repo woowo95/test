@@ -29,11 +29,14 @@ function valjer(s: State, n: number) {
   return proj;
 }
 
+// byn har arbetat två timmar om dygnet i varje arbete som har redskap: ett redskap är värt den tid det sparar (steg 16.3.314), och en ny by
+// har inga timmar ännu
+const arbetat = (s: State) => { s.arbTim = Object.fromEntries(Object.entries(SIM.ACTS).filter(([, d]) => (d as { redskap?: unknown }).redskap).map(([a]) => [a, 2])); };
 SCENARIER.projekt = {
   text: 'Allt byn kan bygga eller göra av handarbete står i ett register med vad det väger och vad det kostar. Det byn saknar mest per arbete och material görs först, och tävlar med arbetet när ingen fara går före',
   kor: () => {
     const allt = Object.keys(GORS).every(g => PROJEKT[g]) && STATION_LIST.every(k => PROJEKT[k]) && !!PROJEKT.rep;
-    const s = by(4), lista = projekt(s);
+    const s = by(4); arbetat(s); const lista = projekt(s);
     const sorterad = lista.every((r, i) => i === 0 || lista[i - 1].varde >= r.varde);
     const p = vuxna(s)[0], b = bastaProjekt(s, p, dangers(s));
     const forsta = lista.find(r => PROJEKT[r.k].kan(s, p, dangers(s)));
@@ -97,7 +100,7 @@ SCENARIER.jaget = {
 SCENARIER.material = {
   text: 'Material som saknas (steg 6.1.17, "Arbetsordningen" i designdokumentet): projekten ligger på nivån Förbättra, och fattas ett material som går att hämta (skaffa.act i SAKER, hamtas i projekt.ts) blir hämtningen arbetet i stället för att projektet hoppas över, och det som saknas ärver nivån (steg 6.2.19)',
   kor: () => {
-    const s = by(4), p = vuxna(s)[0], f = dangers(s);
+    const s = by(4); arbetat(s); const p = vuxna(s)[0], f = dangers(s);
     const med = bastaProjekt(s, p, f);
     setItems(s, { flinta: 0, torrgras: 0, grenar: 0 }); setAmount(s, 'ved', 0); setAmount(s, 'lera', 50); // (leran till krukorna finns: den grävs utan material, steg 10.2.12)
     const utan = bastaProjekt(s, p, f), yxa = SIM.fattas(s, p, 'yxa', f);

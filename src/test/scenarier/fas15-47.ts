@@ -45,7 +45,7 @@ SCENARIER.flagga = {
     SIM.projektSaknarRakna(vb.s);
     const saknas = vb.s.projektSaknar?.vejde?.beh ?? 0;
     let skordat = 0;
-    const tim = korTills(vb.s, () => SIM.banerOf(vb.s).length > 0, 72 * 3600, () => { skordat = Math.max(skordat, SIM.amountOf(vb.s, 'vejde')); });
+    const tim = korTills(vb.s, () => SIM.banerOf(vb.s).length > 0, 72 * 3600, () => { skordat = Math.max(skordat, SIM.amountOf(vb.s, 'vejde')); utanVildaFarger(vb.s); for (const r of vb.s.stridRapporter ?? []) r.t = Math.max(r.t, vb.s.now - SIM.HOUR); }); // (hotet är kvar, som i baner)
     const vb1 = SIM.banerOf(vb.s)[0];
     // samma by utan någon som kan Färgning: växterna behövs inte, och banret vävs ofärgat
     for (const p of SIM.living(ingenFarg)) if (p.tek) delete p.tek.fargning;
@@ -85,8 +85,13 @@ const vejdeBy = () => {
   p.tek = { ...p.tek, fargning: 1 };
   const f = SIM.faltOf(s)[0];
   if (f) { f.r = SIM.rutorAv(f).map(() => ({ st: 'mogen' as const, g: 'vejde' as const, m: s.now })); SIM.sammanfatta(f); }
+  SIM.setAmount(s, 'ylle', 30); SIM.setAmount(s, 'virke', 30); // också till kläderna och husen som byn hellre gör
+  utanVildaFarger(s);
   return { s, f };
 };
+// de vilda färgväxterna nära byn är redan plockade: vejden på åkern är byns enda färg (annars får flaggan två av alla färgerna, och
+// banret väntar på växterna till dem alla)
+const utanVildaFarger = (s: SIM.State) => { for (const k of ['naver', 'bar', 'rolleka', 'mara', 'krapp'] as const) if (k in SIM.FYND) (SIM.takenOf(s) as Record<string, Float32Array>)[k]?.fill(1); };
 SCENARIER.baner = {
   lang: true,
   text: 'Steg 15.5.12: banret är byns flagga som en sak, vävd av ylle vid vävstolen och satt på en stång, ägt av byn, med ett värde i projekten som växer med hotet och seden Fejd. En hotad by med vävstol och ylle väver ett baner, och en fridfull by väver det sällan',

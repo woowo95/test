@@ -13,7 +13,7 @@ export const INSTRUKTIONER: Instruktion[] = [
   { fil: 'TESTER.md', grans: 4000, jobb: 'hur spelet testas och alla testkommandon' },
 ];
 
-/** orden i en text, som wc -w */
+/** orden i en text (allt mellan blanksteg; wc -w räknar inte ett ensamt tankstreck) */
 export const ordI = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 const ROT = fileURLToPath(new URL('../../', import.meta.url));

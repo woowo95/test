@@ -2123,7 +2123,9 @@ SCENARIER.varg = {
     const fa = flock(an, 4, 0, 1); fa.x = fa.mx = fl.x; fa.y = fa.my = fl.y;
     // den ensamma står kvar ute tills flocken är framme
     // (de andra håller sig vid elden, så att ingen annan går ut mot flocken och skrämmer den)
-    kor(an, 3, s => { if (!s.stat?.vargstrid) { ensam.x = ut.x; ensam.y = ut.y; ensam.task = { act: 'vila', phase: 'do', tx: ut.x, ty: ut.y, until: s.now + HOUR, carry: 0, dark: !SIM.isLight(s.now) } as SIM.Task; for (const q of living(s)) if (q !== ensam) { q.x = e.x + 0.5; q.y = e.y + 1.5; q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0 } as SIM.Task; } } });
+    const stall = (s: State) => { if (!s.stat?.vargstrid) { ensam.x = ut.x; ensam.y = ut.y; ensam.task = { act: 'vila', phase: 'do', tx: ut.x, ty: ut.y, until: s.now + HOUR, carry: 0, dark: !SIM.isLight(s.now) } as SIM.Task; for (const q of living(s)) if (q !== ensam) { q.x = e.x + 0.5; q.y = e.y + 1.5; q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0 } as SIM.Task; } } };
+    // i varje steg: nära en fara går byn i korta steg, och mellan två slag hann de annars springa till elden eller gå ut som grupp
+    for (const slut = an.now + 3 * HOUR; an.now < slut && !an.stat?.vargstrid;) { stall(an); step(an, SIM.nastaSteg(an)); }
     const anfall = an.stat?.vargAnfall ?? 0, stridAn = an.stat?.vargstrid ?? 0;
     // på natten, när elden slocknat och alla sover, stjäl de mat ur förrådet
     let stal = 0;

@@ -1348,7 +1348,7 @@ const vedUte = (s: SIM.State) => SIM.stacksOf(s).reduce((n, a) => n + (!SIM.isSt
 // för veden (en handling med behovet ved, inte grenar till ett bygge): veden i dygn då, och platsen och lyxmålet då (borjar)
 function levVed(b: ReturnType<typeof lagerBy>, timmar: number) {
   const s = b.s, sett = new Map<number, unknown>(), borjar: { wd: number; plats: number; mal: number }[] = [];
-  let hogst = 0, hogstWd = 0, ute = 0;
+  let hogst = 0, hogstWd = 0, ute = 0, forra = 0;
   for (let h = 0; h < timmar; h++) {
     kor(s, 1, () => {
       if (b.delar) s.delning = { andel: 1 }; // byn delar allt också när delningen räknas om varje timme
@@ -1357,7 +1357,7 @@ function levVed(b: ReturnType<typeof lagerBy>, timmar: number) {
         if (SIM.ACTS[tk.act]?.behov === 'ved' && !tk.hamtar) borjar.push({ wd: SIM.woodDays(s), plats: SIM.platsDygn(s, 'ved'), mal: SIM.lyxmal(s, 'ved') });
       }
     });
-    hogst = Math.max(hogst, SIM.woodDays(s) / SIM.platsDygn(s, 'ved')); hogstWd = Math.max(hogstWd, SIM.woodDays(s)); ute = Math.max(ute, vedUte(s));
+    hogst = Math.max(hogst, SIM.woodDays(s) / SIM.platsDygn(s, 'ved')); hogstWd = Math.max(hogstWd, SIM.woodDays(s)); const nu = vedUte(s); ute = Math.max(ute, Math.min(nu, forra)); forra = nu; // det som ligger kvar från en timme till nästa: en börda som läggs ner och plockas upp igen är inte lagd ute
   }
   return { hogst, hogstWd, ute, borjar, wd: SIM.woodDays(s), plats: SIM.platsDygn(s, 'ved'), mal: SIM.lyxmal(s, 'ved') };
 }
@@ -2167,7 +2167,7 @@ SCENARIER.hagvaxling = {
   lang: true,
   text: 'Steg 16.3.115: ängen och hagen byter plats mellan åren. En by på sommaren med tre får och en get i en hage som betats ner och en slåtteräng som slogs förra året och vuxit upp igen. Byn lever i ett dygn (ett år i spelet) och väljer själv: när djuren behöver en ny hage prövas den slagna ängen innan ny mark tas, och när ängen behövs blir den gamla hagen äng. Efter dygnet är förra årets hage äng och förra årets äng hage, djuren går i den, och ingen ny mark har tagits',
   kor: () => {
-    const s = SIM.createState(5, START); klockan(s, 10);
+    const s = SIM.createState(5, START); klockan(s, 5);
     s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
     SIM.setAmount(s, 'grenar', 400); SIM.setAmount(s, 'rep', 4); SIM.setAmount(s, 'virke', 20); setFood(s, 600);
     const v = vuxna(s); for (const q of v) (q.tek ??= {}).staket = 1;
@@ -5569,9 +5569,10 @@ SCENARIER.krukbranning = {
     const val = SIM.krukaBrannaVal(s, p);
     // ägaren väljer den: alla andra vuxna är upptagna, och hen har allt annat hen behöver
     for (const q2 of vuxna(s)) if (q2 !== p) q2.task = { act: 'vila', phase: 'do', tx: q2.x, ty: q2.y, until: s.now + 24 * HOUR, carry: 0, why: '' } as SIM.Task;
+    // (bärandet är kort och ryms ofta i ett steg: loggen säger också att det var hen som bar)
     let bar = false, vidElden = false, h = 0;
     for (; h < 24 && k.ler !== undefined && SIM.tingOf(s).includes(k); h++) {
-      kor(s, 1, s2 => { s2.fire.lit = true; s2.fire.fuel = Math.max(s2.fire.fuel, 50); if (p.task?.act === 'krukaBranna') bar = true; if (k.x !== undefined && Math.hypot(k.x - e.x, k.y! - e.y) <= KRUKA.nara) vidElden = true; });
+      kor(s, 1, s2 => { s2.fire.lit = true; s2.fire.fuel = Math.max(s2.fire.fuel, 50); if (p.task?.act === 'krukaBranna' || s2.log.some(l => l.ids?.includes(p.id) && l.text.includes('lerkruka till elden'))) bar = true; if (k.x !== undefined && Math.hypot(k.x - e.x, k.y! - e.y) <= KRUKA.nara) vidElden = true; });
     }
     const brand = !SIM.tingOf(s).includes(k) || k.ler === undefined;
     const pct = (x: number) => `${Math.round(x * 100)} %`;
