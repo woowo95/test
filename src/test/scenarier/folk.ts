@@ -542,6 +542,43 @@ SCENARIER.relationer = {
   },
 };
 
+SCENARIER.rivaltext = {
+  text: 'Rivalernas text säger rätt (steg 16.3.345): två rivaler i samma yrke får texten om att de arbetar lite hårdare, och de gör det. Två som är förälskade i samma person får den inte, varken när de har olika yrken, när de går utan arbete eller när en av dem har en annan rival i sitt yrke. Texten syns när man trycker på symbolen i relationsfliken',
+  kor: () => {
+    utanWebblasare();
+    const s = createState(9, START); setByn(s);
+    const ny = (sex: 'm' | 'k', tag?: string) => { const p = nyInvanare(s, sex, 25); p.tag = tag; for (const q of living(s)) if (q !== p) { const r = getRel(s, p, q); r.op = 0; r.rom = 0; } return p; };
+    for (const p of living(s)) p.tag = undefined;
+    const kara = (par: Person[], till: Person) => { for (const p of par) getRel(s, p, till).rom = SIM.RELT.rivalRom + 20; };
+    const [j1, j2] = [ny('m', 'Jägare'), ny('m', 'Jägare')]; // samma yrke
+    const [f1, h1] = [ny('m', 'Fiskare'), ny('m', 'Hantverkare')]; kara([f1, h1], ny('k')); // olika yrken, samma person
+    const [d1, d2] = [ny('m', 'Dagdrivare'), ny('m', 'Dagdrivare')]; kara([d1, d2], ny('k')); // utan arbete, samma person
+    const b = ny('m', 'Byggare'); kara([j1, b], ny('k')); // jägaren har en rival i yrket och en annan om en person
+    const par: [Person, Person][] = [[j1, j2], [f1, h1], [d1, d2], [j1, b]];
+    const flit = (p: Person, act: 'jakt' | 'fiske') => { const om = p.rivalom, med = SIM.workRate(s, p, act); p.rivalom = undefined; const utan = SIM.workRate(s, p, act); p.rivalom = om; return med / utan; };
+    SIM.stepRelationer(s);
+    // det spelaren läser när hen trycker på symbolen, från båda hållen
+    uiLage.personDel = 'rel';
+    const ruta = (p: Person, q: Person) => {
+      uiLage.selected = p.id; const id = `rt-${p.id}-${q.id}-rival`, tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: id } }) } as unknown as HTMLElement);
+      tryck(); const text = /<b>Rival<\/b>: ([^<]*)/.exec(personFlik.html())?.[1] ?? ''; tryck();
+      return text;
+    };
+    const texter = par.map(([p, q]) => [ruta(p, q), ruta(q, p)]);
+    const hardare = (i: number) => texter[i].every(t => t.includes('arbetar lite hårdare')), person = (i: number) => texter[i].every(t => t.startsWith('De vill ha samma person') && !t.includes('arbetar'));
+    return [
+      ['alla fyra paren är rivaler', par.every(([p, q]) => SIM.arRivaler(p, q) && SIM.arRivaler(q, p))],
+      [`två jägare får texten om arbetet: "${texter[0][0]}"`, hardare(0) && texter[0].every(t => t.startsWith('Båda är jägare'))],
+      [`och de jagar hårdare (${flit(j1, 'jakt').toFixed(2)} och ${flit(j2, 'jakt').toFixed(2)} gånger)`, [j1, j2].every(p => Math.abs(flit(p, 'jakt') - 1 - SIM.RELT.rivalFlit) < 1e-9)],
+      [`två som är förälskade i samma person får den inte: "${texter[1][0]}"`, person(1)],
+      [`och fiskaren av dem fiskar inte hårdare (${flit(f1, 'fiske').toFixed(2)} gånger)`, flit(f1, 'fiske') === 1],
+      [`två utan arbete som vill ha samma person tävlar inte i det: "${texter[2][0]}"`, person(2)],
+      [`jägaren och byggaren som vill ha samma person får den inte, fast jägaren har en rival i sitt yrke: "${texter[3][0]}"`, person(3)],
+      ['alla rivaler grälar oftare och ger varandra mindre', texter.flat().every(t => t.includes('grälar oftare och ger varandra mindre'))],
+    ];
+  },
+};
+
 SCENARIER.uppvaxt = {
   text: 'Uppväxten (steg 3.1.2): ett barn som mister sina föräldrar minns det och blir föräldralöst, en vuxen minns det också men blir inte föräldralös (steg 4.1.1.2), samma slag fastnar bara en gång, högst UPPV.max upplevelser och högst UPPV.tak åt varje håll, nära svält blir ett minne, egenskaperna är anlagen plus upplevelserna, och barnen ärver anlagen, inte det föräldrarna varit med om',
   kor: () => {

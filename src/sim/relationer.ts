@@ -76,7 +76,9 @@ export const RELATIONER: Record<string, RelTyp> = {
   van: { namn: 'Vän', ikon: 'r_van', har: (_s, p, q, r) => r.op > REL.vanOrd && r.op <= REL.naraVan && p.partner !== q.id, varfor: () => 'Vänner: de pratar gärna och hjälper varandra.' },
   mentor: { namn: 'Mentor', ikon: 'r_mentor', har: (_s, p, q) => q.mentor === p.id, varfor: (_s, p, q) => `${p.name} är mentor för ${q.name} i ${skillNamn(q.mentorSk)}: lär ut mer, och ${q.name} arbetar gärna bredvid och lär sig fortare där.` },
   larling: { namn: 'Lärling', ikon: 'r_larling', har: (_s, p, q) => p.mentor === q.id, varfor: (_s, p, q) => `${q.name} är mentor för ${p.name} i ${skillNamn(p.mentorSk)}, tills ${p.name} har kommit ikapp.` },
-  rival: { namn: 'Rival', ikon: 'r_rival', har: (_s, p, q) => !!p.rivaler?.includes(q.id), varfor: (_s, p, q) => `${p.tag && p.tag === q.tag ? `Båda är ${p.tag.toLowerCase()} och tävlar i det` : 'De vill ha samma person'}. De arbetar lite hårdare, grälar oftare och ger varandra mindre.` },
+  rival: { namn: 'Rival', ikon: 'r_rival', har: (_s, p, q) => !!p.rivaler?.includes(q.id), varfor: (_s, p, q) => p.rivalom && p.rivalom === q.tag // bara rivaler om yrket får fliten (rivalFlit)
+    ? `Båda är ${p.rivalom.toLowerCase()} och tävlar i det. De arbetar lite hårdare, grälar oftare och ger varandra mindre.`
+    : 'De vill ha samma person. De grälar oftare och ger varandra mindre.' },
   fiende: { namn: 'Ovän', ikon: 'r_fiende', har: (_s, p, q, r) => r.op < REL.ovan && p.arke !== q.id, varfor: () => 'Ovänner: de undviker att arbeta och sitta nära varandra och grälar när de möts.' },
   arke: { namn: 'Ärkefiende', ikon: 'r_arke', har: (_s, p, q) => p.arke === q.id, varfor: (_s, p, q) => `Den ${p.name} hatar mest. De grälar nästan varje gång de möts, ${p.name} ger ${q.name} aldrig något och tar hellre av ${honom(q)}.` },
 };
