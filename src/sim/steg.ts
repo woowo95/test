@@ -127,7 +127,7 @@ import { marknadDygn, marknadKlar } from './marknad';
 import { marknadsgasterKommer, marknadsgastSteg } from './marknadsgast';
 import { bytHosKlar, samlaTimme } from './kopbuffert';
 import { matTimme } from './mattimme';
-import { finishOdla, froFynd, startOdla, stepOdling, workOdla } from './odling';
+import { finishOdla, froFynd, startOdla, stepOdling, vattnaSteg, workOdla } from './odling';
 import { VILDA_ORTER, type VildOrtRad, malHar, rundMal, vildNara } from './rundmal';
 import { balans } from './balans';
 import { grilla, torka } from './matlagning';
@@ -485,6 +485,7 @@ KLAR.fyll_lampa = fyllLampa; // oljelampan fylls med brännolja (ljus.ts, steg 1
 KLAR.ljus = (s, p, t) => finishLjus(s, p, t); // ett talgljus på ett bord eller en hylla (ljus.ts, steg 6.3.8) // en uppsatt fackla (ljus.ts, steg 6.3.7)
 MEDAN.forsok = forsokSteg; KLAR.forsok = forsokKlar; // försöken mot en teknik på nivå 4–5 (teknik.ts, steg 4.2.1.1)
 MEDAN.odla = workOdla; KLAR.odla = finishOdla; // fälten (odling.ts)
+MEDAN.vatten = vattnaSteg; // framme vid fältet med vattnet: en ruta i taget (odling.ts, steg 16.3.199)
 MEDAN.slacka = slackaSteg; KLAR.slacka = slackaFylld; // att släcka en eldsvåda med händerna eller vattensäcken (brand.ts)
 KLAR.slackaSig = slackaSigKlar; KLAR.hjalpaBrinnande = hjalpaKlar; // den som brinner (brand.ts, steg 6.4.16)
 // de som bär till någon eller till elden, inte hem till förrådet: vad som görs framme, och att de inte lägger ner bördan när vägen är stängd (walk)

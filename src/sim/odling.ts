@@ -56,7 +56,7 @@ import { BIN, pollinerad } from './bin';
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Balanstalen i blocket `ODLING`. Jordens bördighet (`s.bord`, JORD) och fukten per ruta (steg 9.7.2–9.7.4,
-// `vattnaRutor` från torst.ts), färdigheten Odling (9.7.7), grödornas krav (`kravFaktor`), de fleråriga (jordgubbar,
+// `borjaVattna` från torst.ts, `vattnaSteg`), färdigheten Odling (9.7.7), grödornas krav (`kravFaktor`), de fleråriga (jordgubbar,
 // äppelträd, hassel), staketet (`s.staket`, STAKET), skadedjuren och fågelskrämman (`s.skramma`, SKADEDJUR) och
 // växtsjukdomen (VAXTSJUK) står här; örterna i krukor i kruka.ts (`stepOrtKrukor`). Scenarierna `rutan`, `jord`, `fukt`,
 // `vattning`, `odlare`, `grodor`, `flerarig`, `staket`, `skadedjur`, `vaxtsjuk`, `trad`, `rollekavild`, `ortkruka`. De
@@ -112,6 +112,8 @@ export const ODLING = balans('odling', {
   saMin: 1, // minuters arbete per ruta att så (2 före steg 3.10.23)
   froPerRuta: 1, // frön som sås per ruta (2 före steg 3.10.23.3)
   skordaMin: 2, // minuters arbete per ruta att skörda (3 före steg 3.10.23)
+  vattnaMin: 1.5, // minuters arbete per ruta att vattna, när vattnet är framme vid fältet (steg 16.3.199)
+  godslaMin: 1.5, // minuters arbete per ruta att lägga på komposten, utöver att gräva upp jorden (steg 16.3.199)
   pass: 90, // man arbetar på fältet högst så här många minuter åt gången
   vaxGrad: 4, // grödan växer bara när det är varmare än så här många grader
   overDygn: 1, // en mogen gröda står så här många dygn innan den börjar bli övermogen ...
@@ -162,7 +164,7 @@ export type FaltSteg = keyof typeof FALT_STEG;
 // många rutor som såddes, grödan, hur långt den vuxit (0–1), när den mognade och när någon senast arbetade där
 // r = rutorna (steg 9.7.1): varje ruta är en enhet med sitt eget steg, sin gröda, hur långt den vuxit, när den mognade och
 // arbetet som är kvar på den. Fältets steg, gröda, vuxit och mogen är en sammanfattning av rutorna (sammanfatta), för bilden
-export interface Ruta { st: FaltSteg; g?: GrodaSlag; v?: number; m?: number; kvar?: number; fu?: number; sj?: number } // sj = sjuk sedan den tiden (steg 9.7.12) // fu = fukten (steg 9.7.2)
+export interface Ruta { st: FaltSteg; g?: GrodaSlag; v?: number; m?: number; kvar?: number; fu?: number; sj?: number; god?: true } // sj = sjuk sedan den tiden (steg 9.7.12) // fu = fukten (steg 9.7.2) // god = jorden är uppgrävd och komposten läggs på: kvar är det arbetet (steg 16.3.199)
 export interface Falt { offrat?: number; r?: Ruta[]; id: number; x: number; y: number; w: number; dir: number; n: number; agare: number; steg: FaltSteg; klara: number; kvar: number; sadda?: number; groda?: GrodaSlag; vuxit?: number; mogen?: number; rord: number; fore?: number[]; bered?: number[]; skott?: number[]; gav?: [number, number] } // gav: skörden på fältet hittills och antalet skördar (gavDubbelt)
 // fore, bered och skott (steg 3.10.6, rutan i panelen) per ruta k: vad som växte där innan fältet (MARK_FORE), när den bereddes och
 // när någon sist arbetade på den
@@ -562,7 +564,12 @@ export const ROJA_REDSKAP = () => [
 export const rojRedskap = (s: State, p: Person): BeredRedskap | undefined => ROJA_REDSKAP().filter(r => ledigaRedskap(s, p, r.k)).sort((a, b) => b.fart - a.fart)[0];
 const stegRedskap = (s: State, p: Person, st: FaltSteg) => st === 'bereda' ? beredRedskap(s, p) : st === 'roja' ? rojRedskap(s, p) : undefined;
 // fart på fältet: att röja och gräva upp jorden går fortare med det snabbaste lediga redskapet, och allt fortare med färdigheten
-const fart = (s: State, p: Person, st: FaltSteg) => (stegRedskap(s, p, st)?.fart ?? 1) * (1 + (p.skill.odling ?? 0) / ODLING.skillFart); // färdigheten Odling (steg 9.7.7)
+const fart = (s: State, p: Person, st: FaltSteg) => (stegRedskap(s, p, st)?.fart ?? 1) * handFart(p);
+// farten utan redskap, efter färdigheten Odling (steg 9.7.7): så läggs komposten på och så vattnas rutorna (steg 16.3.199)
+const handFart = (p: Person) => 1 + (p.skill.odling ?? 0) / ODLING.skillFart;
+// jorden på ruta k är så mager att en kompost gör nytta, och p når en (steg 9.7.6)
+const mager = (s: State, f: Falt, k: number) => bordighet(s, faltRuta(f, k)) < 1 - REST.godsla / 2;
+const kanGodsla = (s: State, p: Person, f: Falt, k: number) => mager(s, f, k) && getable(s, p, 'kompost') >= 1;
 // vad en timme på fältet ger (steg 15.1.213, Försörjning): portionerna grödan g ger per ruta (andel av den fulla skörden),
 // delade med arbetstimmarna per ruta för alla steg fram till och med skörden, med p:s redskap och skicklighet. En gröda som
 // inte är mat räknas i bär efter värdet. Samma enhet som samlandets timme (mattimme.ts), så att raderna kan jämföras
@@ -587,11 +594,19 @@ export function faltFart(s: State, p: Person) {
   const hand = steg.reduce((a, st) => a + minPer(st), 0), med = steg.reduce((a, st) => a + minPer(st) / fart(s, p, st), 0);
   return med > 0 ? hand / med : 1;
 }
-// arbetet som är kvar på rutorna i steget st (ms), utan farten: på sådden bara så många rutor som det finns frön till
+// tiden som är kvar på rutorna i steget st för p (ms), med komposten på de magra rutorna så långt den räcker (steg 16.3.199): på sådden bara så många rutor som det finns frön till
 function kvarTid(s: State, p: Person, f: Falt, st: FaltSteg) {
-  let ms = 0, n = 0;
+  let ms = 0, n = 0, kompost = st === 'bereda' ? getable(s, p, 'kompost') : 0;
+  const v = fart(s, p, st), hand = handFart(p), rutor = rutorAv(f);
   const fro = st === 'sa' ? grodorNu(s).reduce((a, g) => a + froRutor(s, p, g), 0) : Infinity;
-  for (const r of rutorAv(f)) if (r.st === st && n < fro) { ms += r.kvar ?? minPer(st); n++; }
+  for (let k = 0; k < f.n; k++) {
+    const r = rutor[k];
+    if (r.st !== st || n >= fro) continue;
+    n++;
+    if (!r.god) ms += (r.kvar ?? minPer(st)) / v;
+    if (kompost >= 1 && mager(s, f, k)) { kompost--; ms += (r.god && r.kvar !== undefined ? r.kvar : ODLING.godslaMin * MIN) / hand; }
+    else if (r.god) ms += SEC; // komposten är slut: rutan är redan uppgrävd och blir klar när arbetet börjar (workOdla)
+  }
   return ms;
 }
 // nästa ruta i steget st på fältet, närmast ruta k (den som arbetar står kvar och tar rutorna i ordning)
@@ -635,18 +650,20 @@ export function startOdla(s: State, p: Person, tk: Task) {
   if (k < 0) { tk.ref = undefined; tk.until = s.now; return; }
   if (!agareLever(s, f)) f.agare = p.id;
   f.rord = s.now;
-  tk.ref = f.id; tk.fr = k; tk.until = s.now + Math.min(ODLING.pass * MIN, kvarTid(s, p, f, tk.tool as FaltSteg) / fart(s, p, tk.tool as FaltSteg));
+  tk.ref = f.id; tk.fr = k; tk.until = s.now + Math.min(ODLING.pass * MIN, kvarTid(s, p, f, tk.tool as FaltSteg));
 }
 // medan man arbetar: en ruta i taget i samma steg, närmast den förra. När inga rutor är kvar i steget, eller fröna tar slut, slutar arbetet
 export function workOdla(s: State, p: Person, tk: Task, dtSec: number) {
   const f = faltById(s, tk.ref), st = tk.tool as FaltSteg;
   if (!f || st === 'vaxer') { tk.until = s.now; return; }
-  let t = dtSec * SEC * fart(s, p, st), k = nastaI(s, p, f, st, tk.fr ?? 0);
+  let t = dtSec * SEC, k = nastaI(s, p, f, st, tk.fr ?? 0);
+  const gor = fart(s, p, st), hand = handFart(p);
   while (t > 0 && k >= 0) {
-    const r = rutorAv(f)[k];
+    const r = rutorAv(f)[k], v = r.god ? hand : gor; // komposten läggs på för hand, utan spaden eller plogen (steg 16.3.199)
+    if (r.god && !kanGodsla(s, p, f, k)) r.kvar = 0; // komposten är slut: rutan blir klar utan den
     r.kvar ??= minPer(st);
-    if (t < r.kvar - 1) { r.kvar -= t; break; } // en millisekund kvar räknas som klar (avrundningen)
-    t -= r.kvar; r.kvar = undefined;
+    if (t * v < r.kvar - 1) { r.kvar -= t * v; break; } // en millisekund kvar räknas som klar (avrundningen)
+    t -= r.kvar / v; r.kvar = undefined;
     rutaKlar(s, p, f, k);
     k = nastaI(s, p, f, st, k);
   }
@@ -660,15 +677,19 @@ export function workOdla(s: State, p: Person, tk: Task, dtSec: number) {
 export function odlaHamtas(s: State, p: Person, tk: Task) {
   const f = faltById(s, tk.ref), st = tk.tool as FaltSteg;
   if (!f || (st !== 'bereda' && st !== 'sa')) return undefined;
-  const hinner = Math.max(1, Math.ceil((tk.until - s.now) * fart(s, p, st) / minPer(st) - 1e-9));
-  if (st === 'bereda') { const n = Math.min(hinner, rutorAv(f).filter((r, k) => r.st === 'bereda' && bordighet(s, faltRuta(f, k)) < 1 - REST.godsla / 2).length); return n > 0 ? { kompost: n } : undefined; }
+  const perRuta = minPer(st) / fart(s, p, st) + (st === 'bereda' ? ODLING.godslaMin * MIN / handFart(p) : 0); // en ruta som gödslas tar längre tid (steg 16.3.199)
+  const hinner = Math.max(1, Math.ceil((tk.until - s.now) / perRuta - 1e-9));
+  if (st === 'bereda') { const n = Math.min(hinner, rutorAv(f).filter((r, k) => r.st === 'bereda' && mager(s, f, k)).length); return n > 0 ? { kompost: n } : undefined; }
   const g = grodaRuta(s, p), n = Math.min(hinner, rutorAv(f).filter(r => r.st === 'sa').length) * ODLING.froPerRuta;
   return g && n > 0 ? { [GRODOR[g].fro]: n } : undefined;
 }
-// ruta k är klar i sitt steg och går till nästa (steg 9.7.1)
+// ruta k är klar i sitt steg och går till nästa (steg 9.7.1). En mager ruta som grävts upp får först komposten, som är ett eget
+// arbete på samma ruta (ODLING.godslaMin, steg 16.3.199)
 export function rutaKlar(s: State, p: Person, f: Falt, k: number) {
+  const r = rutorAv(f)[k];
+  if (r.st === 'bereda' && !r.god && kanGodsla(s, p, f, k)) { r.god = true; r.kvar = ODLING.godslaMin * MIN; return; }
   gjort(s, p, 'odlat', 1);
-  const r = rutorAv(f)[k], nu = Math.round(s.now); (f.skott ??= [])[k] = nu; if (r.st === 'bereda') (f.bered ??= [])[k] = nu;
+  const nu = Math.round(s.now); (f.skott ??= [])[k] = nu; if (r.st === 'bereda') (f.bered ??= [])[k] = nu;
   if (r.st === 'roja') {
     const i = faltRuta(f, k), g = groundOf(s); g.trees[i] = 0; g.cover[i] = 0; tabortBuske(g, i); // gräs, buskar och ungskog är borta
     r.st = 'bereda';
@@ -679,8 +700,8 @@ export function rutaKlar(s: State, p: Person, f: Falt, k: number) {
     const rd = beredRedskap(s, p), pt = rd?.ting !== undefined ? tingOf(s).find(q => q.id === rd.ting) : undefined; // det snabbaste lediga redskapet slits (steg 13.7.1), plogen i bördan (13.7.2)
     if (rd && (pt ? slitTing(s, pt, rd.slit) : wearTool(s, p, rd.k, rd.slit))) { const tr = SAKER[rd.k]?.trasig; if (tr) count(s, tr.stat); }
     if (rd?.djur !== undefined) count(s, 'plojt');
-    const i = faltRuta(f, k); if (bordighet(s, i) < 1 - REST.godsla / 2 && getable(s, p, 'kompost') >= 1) { takeMaterial(s, p, 'kompost', 1); (s.bord ??= {})[i] = Math.min(1, bordighet(s, i) + REST.godsla); if (s.bord[i] >= 1) delete s.bord[i]; count(s, 'godslat'); } // den färdiga komposten (steg 9.7.6)
-    r.st = 'sa';
+    const i = faltRuta(f, k); if (r.god && kanGodsla(s, p, f, k)) { takeMaterial(s, p, 'kompost', 1); (s.bord ??= {})[i] = Math.min(1, bordighet(s, i) + REST.godsla); if (s.bord[i] >= 1) delete s.bord[i]; count(s, 'godslat'); } // den färdiga komposten (steg 9.7.6)
+    r.god = undefined; r.st = 'sa';
   } else if (r.st === 'sa') {
     const g = grodaRuta(s, p, faltRuta(f, k));
     if (!g) return;
@@ -1028,12 +1049,32 @@ export function torraRutor(f: Falt, p: Person) {
   for (let k = 0; k < f.n; k++) if (r[k].st === 'vaxer' && (r[k].fu ?? 0.5) < vattnaTill(p, r[k].g!) - JORD.vattnaMarg) ut.push(k);
   return ut.sort((a, b) => (r[a].fu ?? 0.5) - (r[b].fu ?? 0.5) || a - b);
 }
-// p vattnar n rutor med vattnet hen bar dit
-export function vattnaRutor(s: State, f: Falt, p: Person, n: number) {
-  const r = rutorAv(f), ks = torraRutor(f, p).slice(0, n);
-  for (const k of ks) r[k].fu = Math.max(r[k].fu ?? 0, vattnaTill(p, r[k].g!));
-  if (ks.length) count(s, 'vattnadeRutor', ks.length);
-  return ks.length;
+// p är framme med vatten till högst n rutor och vattnar en i taget, den torraste först (steg 16.3.199): ODLING.vattnaMin per ruta,
+// och rutan får fukten när den är klar. Den som avbryts har vattnat de rutor hen hann med
+export function borjaVattna(s: State, p: Person, tk: Task, n: number) {
+  const f = faltById(s, tk.ref);
+  tk.vattnar = { n: f ? Math.min(n, torraRutor(f, p).length) : 0 };
+  tk.phase = 'do'; vattnaTid(s, p, tk);
+}
+// uppgiften är slut när rutorna som är kvar är vattnade
+const vattnaTid = (s: State, p: Person, tk: Task) => { const v = tk.vattnar!; tk.until = s.now + (v.n > 0 ? ((v.kvar ?? ODLING.vattnaMin * MIN) + (v.n - 1) * ODLING.vattnaMin * MIN) / handFart(p) : 0); };
+export function vattnaSteg(s: State, p: Person, tk: Task, dtSec: number) {
+  const v = tk.vattnar, f = faltById(s, tk.ref);
+  if (!v) return;
+  let t = dtSec * SEC * handFart(p);
+  while (t > 0 && v.n > 0) {
+    const k = f && torraRutor(f, p)[0];
+    if (f === undefined || k === undefined) { v.n = 0; break; } // fältet är borta, eller regnet har vattnat resten
+    v.kvar ??= ODLING.vattnaMin * MIN;
+    if (t < v.kvar - 1) { v.kvar -= t; break; } // en millisekund kvar räknas som klar (avrundningen)
+    t -= v.kvar; v.kvar = undefined; v.n--; v.gjort = (v.gjort ?? 0) + 1;
+    const r = rutorAv(f)[k];
+    r.fu = Math.max(r.fu ?? 0, vattnaTill(p, r.g!));
+    (f.skott ??= [])[k] = Math.round(s.now); gjort(s, p, 'odlat', 1);
+    if (forstaGang(s, 'vattnadeRutor')) log(s, `${p.name} vattnade rutorna på fältet, så att grödan fick rätt fukt.`, 'world', [p.id]); // (forstaGang räknar varje ruta)
+  }
+  ova(s, p, 'odling', dtSec / HOUR_S * ODLING.skillOvning * (0.4 + stat(p, 'intelligens', s.now) / 20)); // som det andra arbetet på fältet
+  vattnaTid(s, p, tk);
 }
 import { REST } from './rester';
 import { paStrak } from './strak';

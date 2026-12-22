@@ -18,7 +18,7 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
-import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
+import { medLagar, setItems, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, harHamtat, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
 const { living, ageOf, ALDER, HOUR, housesOf, bitsOf } = SIM;
@@ -6810,6 +6810,71 @@ SCENARIER.kalfrost = {
       [`i ${bistert.c.toFixed(1)} grader dör också kålen (${bistert.kal} rutor), och jordgubbarna vilar (${bistert.jord})`, bistert.i && bistert.c < GRODOR.kal.frost && bistert.kal === 0 && bistert.jord === 4 && bistert.jv === 0],
       [`en mild timme i istiden (${milt.c.toFixed(1)} grader) växer kålen (${milt.kv.toFixed(4)}) och jordgubbarna (${milt.jv.toFixed(4)})`, milt.i && milt.c > ODLING.vaxGrad && milt.kv > 0 && milt.jv > 0],
       [`en kall timme (${kallt.c.toFixed(1)} grader) växer inget (${kallt.kv}, ${kallt.jv})`, kallt.i && kallt.kal === 8 && kallt.kv === 0 && kallt.jv === 0],
+    ];
+  },
+};
+
+SCENARIER.faltarbetstid = {
+  text: 'Steg 16.3.199: vattningen och gödslingen tar arbetstid. Den som kommer fram till fältet med en full vattensäck står kvar och vattnar en ruta i taget, ungefär 15 minuter för tio rutor, och den som avbryts har bara vattnat de rutor hen hann med. En mager ruta som bereds med kompost tar 1,5 minuter längre än en utan, också med spade',
+  kor: () => {
+    const { ODLING, TORKA, MIN } = SIM;
+    const bas = () => {
+      const s = SIM.createState(1, START); klockan(s, 10); setFood(s, 5000); tandEld(s);
+      const p = vuxna(s)[0]; p.tek = { ...p.tek, odling: 1 }; p.skill.odling = 0;
+      return { s, p };
+    };
+    const falt = (s: SIM.State, p: SIM.Person, n: number, ruta: () => SIM.Ruta) => {
+      const at = SIM.faltSite(s, 4, n)!, f: SIM.Falt = { id: 1, x: at.x, y: at.y, w: 4, dir: SIM.faltRiktning(s, at.y), n, agare: p.id, steg: 'vaxer', klara: 0, kvar: 0, rord: s.now, r: Array.from({ length: n }, ruta) };
+      s.falt = [f]; SIM.sammanfatta(f); return f;
+    };
+    // hen mår bra under hela provet, så att inget behov avbryter arbetet
+    const mar = (p: SIM.Person) => { p.hunger = 1; p.torst = 1; p.rest = 1; p.warm = 1; };
+    // en tur med vattensäcken till ett torrt fält på tolv rutor, från vattnet: när hen är framme, och när rutorna får fukten
+    const tur = (stopp?: number) => {
+      const { s, p } = bas(), f = falt(s, p, 12, () => ({ st: 'vaxer', g: 'rovor', v: 0.2, fu: 0.05 }));
+      SIM.addTool(s, 'vattensack', p);
+      const v = SIM.vattenVal(s, p, 'odla'); if (!v) return undefined;
+      p.x = v.spot.x; p.y = v.spot.y;
+      const tk = p.task = { act: 'vatten', phase: 'go', tx: v.spot.x, ty: v.spot.y, until: s.now + SIM.HOUR, carry: 0, falt: v.falt, ref: v.ref, tool: v.karl, why: v.why } as SIM.Task;
+      const vata = () => f.r!.filter(r => (r.fu ?? 0) > 0.3).length;
+      let fram = 0, forsta = 0, vidFram = -1, halv = -1;
+      for (let i = 0; i < 6 * 3600 && p.task === tk; i++) {
+        mar(p); SIM.step(s, BEAT);
+        if (!fram && tk.vattnar) { fram = s.now; vidFram = vata(); }
+        if (fram && !forsta && vata()) forsta = s.now;
+        if (fram && halv < 0 && s.now - fram >= 7.5 * MIN) halv = vata();
+        if (stopp && fram && s.now - fram >= stopp * MIN) { SIM.avbryt(s, p); break; }
+      }
+      return { fram, vidFram, halv, forsta: (forsta - fram) / MIN, tid: (s.now - fram) / MIN, vata: vata(), turer: s.stat?.vattnat ?? 0, slit: SIM.toolsOf(s, 'vattensack')[0]?.c ?? 0, karl: v.karl, ovat: p.skill.odling ?? 0 };
+    };
+    const hel = tur(), av = tur(5);
+    // en mager ruta grävs upp, med och utan kompost i bördan, för hand eller med spaden: minuterna tills den kan sås
+    const bereda = (kompost: boolean, spade: boolean) => {
+      const { s, p } = bas(), f = falt(s, p, 4, () => ({ st: 'sa' })), i = SIM.faltRuta(f, 0);
+      f.r![0] = { st: 'bereda' }; SIM.sammanfatta(f); s.bord = { [i]: 0.4 };
+      if (kompost) SIM.setAmount(s, 'kompost', 1);
+      if (spade) SIM.addTool(s, 'benspade', p);
+      const tk = p.task = { act: 'odla', tool: 'bereda', phase: 'do', ref: f.id, fr: 0, tx: i % SIM.W + 0.5, ty: Math.floor(i / SIM.W) + 0.5, until: s.now, carry: 0 } as SIM.Task;
+      if (kompost) harHamtat(s, p, 'odla', { kompost: 1 });
+      p.x = tk.tx; p.y = tk.ty; SIM.startOdla(s, p, tk);
+      const t0 = s.now, plan = (tk.until - s.now) / MIN;
+      for (let n = 0; n < 3600 && f.r![0].st === 'bereda'; n++) { mar(p); SIM.step(s, BEAT); }
+      return { tid: (s.now - t0) / MIN, plan, bord: SIM.bordighet(s, i), klar: f.r![0].st === 'sa' };
+    };
+    const utan = bereda(false, false), med = bereda(true, false), utanS = bereda(false, true), medS = bereda(true, true);
+    const nara = (a: number, b: number) => Math.abs(a - b) < 0.1; // klockan går i slag
+    const m = (x: number) => x.toFixed(2);
+    return [
+      [`hen går med säcken från vattnet till fältet (${hel?.karl}), och inget är vått när hen kommer fram (${hel?.vidFram} rutor)`, !!hel?.fram && hel.karl === 'vattensack' && hel.vidFram === 0],
+      [`den första rutan får fukten efter ${hel && m(hel.forsta)} minuter`, !!hel && nara(hel.forsta, ODLING.vattnaMin)],
+      [`efter halva tiden är hälften vattnade (${hel?.halv} av ${TORKA.sackRutor})`, !!hel && hel.halv >= 4 && hel.halv <= 6],
+      [`uppgiften är klar efter ${hel && m(hel.tid)} minuter, och då är ${hel?.vata} av 12 rutor vattnade`, !!hel && hel.tid > 14.5 && hel.tid < 15.2 && hel.vata === TORKA.sackRutor && hel.turer === 1],
+      [`hen har övat på att odla (${hel?.ovat.toFixed(4)})`, !!hel && hel.ovat > 0],
+      [`den som avbryts efter fem minuter har vattnat ${av?.vata} rutor`, !!av?.fram && av.vata === Math.floor(5 / ODLING.vattnaMin)],
+      [`en ruta med kompost tar ${m(med.tid)} minuter och en utan ${m(utan.tid)}`, med.klar && utan.klar && nara(utan.tid, ODLING.beredaMin) && nara(med.tid - utan.tid, ODLING.godslaMin)],
+      [`med spaden ${m(medS.tid)} och ${m(utanS.tid)}: spaden gräver fortare men lägger inte på komposten fortare`, medS.klar && utanS.klar && utanS.tid < utan.tid && nara(medS.tid - utanS.tid, ODLING.godslaMin)],
+      [`passet är planerat så långt (${m(med.plan)} och ${m(utan.plan)} minuter)`, nara(med.plan, med.tid) && nara(utan.plan, utan.tid)],
+      [`komposten höjer bördigheten (${m(med.bord)} mot ${m(utan.bord)})`, med.bord > utan.bord + 0.2],
     ];
   },
 };

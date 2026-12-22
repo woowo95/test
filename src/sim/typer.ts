@@ -156,6 +156,7 @@ export interface Task {
   eldFor?: Act; // tanda och elda: arbetet vid elden som elden tänds eller får ved för (ELDARBETEN i eld.ts)
   sele?: number; // barnet som modern bär i bärselen (steg 13.2.3, barsele.ts)
   paus?: true; // vilan är en paus när inget annat lockar, inte trötthet (steg 11.1.72)
+  vattnar?: { n: number; kvar?: number; gjort?: number }; // vatten: på fältet med vattnet: rutorna som är kvar att vattna, arbetet kvar på den som vattnas nu (ms) och de som är klara (steg 16.3.199, odling.ts)
   fr?: number; // odla: rutan på fältet man arbetar på (steg 9.7.1, odling.ts)
   bytt?: true; // bytHos: bytet hos grannen är prövat (kopbuffert.ts, steg 15.1.20)
   del?: number; // matlagningen: delen som görs nu, 0 = den första (matDelar i ratter.ts, steg 16.3.103)
