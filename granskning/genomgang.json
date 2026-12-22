@@ -61,10 +61,28 @@
    "namn": "Striden, vakten och rövarna",
    "filer": "strid, kampar, kartstrid, efterstrid, hird, lagervapen, vakt, vaktat, rovare, radanfall, jakt",
    "avsnitt": "Människan: hälsa och strid; Samhället: hären och försvaret; Världen: motgångar (rövare)",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.366",
+    "16.3.367",
+    "16.3.368",
+    "16.3.369",
+    "16.3.370",
+    "16.3.371",
+    "16.3.372",
+    "16.3.373",
+    "16.3.374",
+    "16.3.375",
+    "16.3.376",
+    "16.3.377",
+    "16.3.378",
+    "16.3.379"
+   ],
+   "kort": [
+    "gg30"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/strid.md"
   },
   {
    "id": "bestar",
@@ -256,10 +274,21 @@
    "namn": "Sederna, vanorna och omtanken",
    "filer": "seder, vanor, omtanke, forvantan",
    "avsnitt": "Människan: vilja och seder",
-   "status": "ny",
-   "steg": [],
-   "kort": [],
-   "stickprov": 0
+   "status": "steg",
+   "steg": [
+    "16.3.318",
+    "16.3.319",
+    "16.3.320",
+    "16.3.321",
+    "16.3.322",
+    "16.3.323",
+    "16.3.324"
+   ],
+   "kort": [
+    "gg29"
+   ],
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/sederna.md"
   },
   {
    "id": "styret",
@@ -276,10 +305,27 @@
    "namn": "Relationerna, samtalen och humöret",
    "filer": "relationer, samtal, rykten, humor, tankar, tankelage, giftermal, minne, timminne",
    "avsnitt": "Människan: relationer, humör, minne",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.338",
+    "16.3.339",
+    "16.3.340",
+    "16.3.341",
+    "16.3.342",
+    "16.3.343",
+    "16.3.344",
+    "16.3.345",
+    "16.3.346",
+    "16.3.347",
+    "16.3.348",
+    "16.3.349",
+    "16.3.350",
+    "16.3.351",
+    "16.3.352"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/relationerna.md"
   },
   {
    "id": "kunskapen",
@@ -391,10 +437,25 @@
    "namn": "Det väckta",
    "filer": "alla filer som börjar på vackt",
    "avsnitt": "sök på det i dokumentet",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.353",
+    "16.3.354",
+    "16.3.355",
+    "16.3.356",
+    "16.3.357",
+    "16.3.358",
+    "16.3.359",
+    "16.3.360",
+    "16.3.361",
+    "16.3.362",
+    "16.3.363",
+    "16.3.364",
+    "16.3.365"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/vackt.md"
   },
   {
    "id": "omradet",
@@ -442,30 +503,68 @@
    "namn": "Klockan, takterna och sparningen",
    "filer": "steg, tid, klocka, budget, kostnad, slump, balans, varld",
    "avsnitt": "Läget: Klockan och slagen, Teknisk plattform",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.380",
+    "16.3.381",
+    "16.3.382",
+    "16.3.383",
+    "16.3.384",
+    "16.3.385"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/motorn.md"
   },
   {
    "id": "kartbilden",
    "namn": "Kartbilden",
    "filer": "src/ui utom panel och flikar",
    "avsnitt": "Spelaren och bilden: det visuella och kartbilden",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.386",
+    "16.3.387",
+    "16.3.388",
+    "16.3.389",
+    "16.3.390",
+    "16.3.391",
+    "16.3.392",
+    "16.3.393",
+    "16.3.394",
+    "16.3.395",
+    "16.3.396",
+    "16.3.397",
+    "16.3.398"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/kartbilden.md"
   },
   {
    "id": "panelerna",
    "namn": "Panelerna och flikarna",
    "filer": "src/ui/panel.ts och src/ui/flikar",
    "avsnitt": "Spelaren och bilden: panelerna",
-   "status": "ny",
-   "steg": [],
+   "status": "steg",
+   "steg": [
+    "16.3.325",
+    "16.3.326",
+    "16.3.327",
+    "16.3.328",
+    "16.3.329",
+    "16.3.330",
+    "16.3.331",
+    "16.3.332",
+    "16.3.333",
+    "16.3.334",
+    "16.3.335",
+    "16.3.336",
+    "16.3.337"
+   ],
    "kort": [],
-   "stickprov": 0
+   "stickprov": 0,
+   "fyndfil": "granskning/genomgang/panelerna.md"
   }
  ]
 }

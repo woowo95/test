@@ -67,3 +67,15 @@ Kod: `src/test/koll.ts (korSkript('undantag.ts'))`
 Dokumentet: Läget, Testerna och deras tid (Så delas testerna på processer): "Det stora testet (npm run koll) startar tre saker på en gång: typkontrollen, testbyarna (npm test) och alla scenarier."  
 Fynd: koll startar fyra saker: också räknaren för särfall (undantag.ts mot test/undantag.json). Den måste vara grön för att facit ska sparas och ger annars felkod 1. Dokumentets beskrivning av testet nämner den inte.  
 Prövaren: koll.ts startar också undantag.ts, och gront och felkoden kräver att den är grön. Dokumentets avsnitt om testerna säger 'startar tre saker' och räknar inte upp den. Räknaren nämns i Arbetsgången, men inte som en del av koll. Bara en rättelse i texten.
+
+## Sorteringen
+
+- **motorn-1**: steg 16.3.380.
+- **motorn-3, motorn-2-1**: steg 16.3.381.
+- **motorn-4**: dokument. Rättat i fliken Läget, Teknisk plattform (Historik över lång tid): rikedomen och kartbilden per dygn är med, veckans bilder får ta högst 256 KB och glesas ut efter fyra veckor, veckorna räknas från grundandet, och en veckas del får vara 512 KB och delas på flera dokument över 80 000 tecken. Talet 35 KB per år är borta. De byggda stegen 5.4.5.2 (kartbilderna), 6.9.13 (rikedomen), 11.2.2 (gränserna) och 12.1.138 (fler tal) ändrade saken.
+- **motorn-5**: steg 16.3.382.
+- **motorn-6, motorn-2-5**: steg 16.3.383.
+- **motorn-2-2**: steg 16.3.384.
+- **motorn-2-3**: steg 16.3.385.
+- **motorn-2-7**: dokument. Rättat i fliken Läget, Testerna och deras tid (Så delas testerna på processer): testbyarna och scenarierna har var sin kö, och varje kö kör så många processer samtidigt som datorn har kärnor. Att fler processer än kärnor går samtidigt är redan löst i det byggda steget 9.2.64, där de korta jobben körs med lägre prioritet, och det står längre ner i samma stycke.
+- **motorn-2-8**: dokument. Rättat i fliken Läget, Testerna och deras tid (Så delas testerna på processer): det stora testet startar fyra saker, också räknaren för särfall (npm run undantag). Det byggda steget B.79 lade in den i koll.

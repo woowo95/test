@@ -91,3 +91,21 @@ Kod: `src/ui/flikar/djur.ts, levande`
 Dokumentet: Spelaren och bilden, Kartbilden och panelerna, Genomgången av bilden: "Djurets kort visar det levande djuret, helt (9.2.51)."  
 Fynd: Funktionen har en lista med sex arter skriven i koden (varg, kanin, radjur, vildsvin, bjorn, bjornunge). Fågeln står inte där och får iconImg('fagel'), som är bilden av saken "Fälld fågel", fast fagelBild i ikoner.ts har den levande bilden som kartan använder. En ny art får samma fel tills den skrivs in i listan.  
 Prövaren: levande() i djur.ts har en hårdkodad lista med sex arter utan fagel, så fågeln får iconImg('fagel'). Det är den fällda fågelns bild (FALLD i vaxter.ts använder samma nyckel). fagelBild i ikoner.ts har den levande bilden och används på kartan. Dokumentet säger att kortet visar det levande djuret.
+
+## Sorteringen
+
+- **panelerna-1**: steg 16.3.325.
+- **panelerna-2**: steg 16.3.326.
+- **panelerna-3**: steg 16.3.327.
+- **panelerna-4**: dokument. Rättat i Spelaren och bilden, Kartbilden och panelerna. I "Vågen i sederna, läsbarheten" står nu en till tre pilar, fler ju starkare det drar, och styrkan i hundradelar efter dem; hur många som minns upplevelsen kommer med musen över. I "Tydligare gränssnitt: Seder" har varje rad sin styrka efter pilarna, och listan som fälls ut säger "N av 100", hur många som minns och vilka. Grund: steg 16.1.39, som är byggt enligt kommentaren i sedFormat. Steget är inte avbockat i Färdplanen och ska bockas av när det publiceras.
+- **panelerna-4**: steg 16.3.328.
+- **panelerna-5**: dokument. Rättat i Spelaren och bilden, Kartbilden och panelerna, Tydligare gränssnitt: ramen. En blek sten säger vad som krävs för Tro och Styre, och Omvärlden är öppen från början eftersom världskartan är en del i den. Grund: steg 12.1.29 flyttade världskartan från sidhuvudet in i Omvärlden, och sedan 11.2.7 har varje by en värld, så kartan går bara att nå om stenen är öppen.
+- **panelerna-6**: steg 16.3.329.
+- **panelerna-7**: steg 16.3.330.
+- **panelerna-8**: steg 16.3.331.
+- **panelerna-9,panelerna-2-3**: steg 16.3.332.
+- **panelerna-2-1**: steg 16.3.333.
+- **panelerna-2-2**: steg 16.3.334.
+- **panelerna-2-4**: steg 16.3.335.
+- **panelerna-2-5**: steg 16.3.336.
+- **panelerna-2-7**: steg 16.3.337.

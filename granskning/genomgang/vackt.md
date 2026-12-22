@@ -133,3 +133,24 @@ Kod: `src/sim/vacktrester.ts byggRester`
 Dokumentet: "Allt som har en plats är en rad i registret LANDMARKEN." (Samhället, Flera samhällen, Världen i tal: landmärkena)  
 Fynd: Innehållet på kartan väljs med villkor på sortens namn (karavanrest, gravhog, rovarlager, ruin). De andra sorterna med karta (helig plats, runsten, fyndplats, gömma, rastplats) får en tom karta, och en ny sort kräver ett nytt villkor i stället för en uppgift på raden i LANDMARKEN.  
 Prövaren: byggRester väljer på p.k med fyra namn och returnerar annars. LANDMARKEN har karta: true men inget fält för kartans innehåll, så helig plats, runsten, fyndplats, gömma och rastplats får en karta utan något på. Dokumentmeningen kräver inte uttryckligen innehållet på raden, men särfallet finns.
+
+## Sorteringen
+
+- **vackt-1-1, vackt-2-3**: steg 16.3.353.
+- **vackt-1-2**: steg 16.3.354.
+- **vackt-1-3**: steg 16.3.355.
+- **vackt-1-4, vackt-2-2**: steg 16.3.356.
+- **vackt-1-5**: steg 16.3.357.
+- **vackt-1-6**: steg 16.3.358.
+- **vackt-1-7, vackt-2-8**: steg 16.3.359.
+- **vackt-1-8, vackt-2-12**: steg 16.3.360.
+- **vackt-1-9**: steg 16.3.361.
+- **vackt-2-1**: steg 16.3.362.
+- **vackt-2-4**: dokument. Samhället, Flera samhällen, Den väckta byn i tal. Texten säger nu att radens regler står still medan byn är väckt, att raden skrivs ur byn när den somnar, och att det världen gör (anfall, handel och gåvor från andra byar) tas emot av raden och inte syns i byn, så att båda delarna finns kvar. Det avbockade steget 11.13.12 och kommentaren överst i vacktsomna.ts säger detta.
+- **vackt-2-5**: finns. 16.3.273
+- **vackt-2-6**: dokument. Samhället, Flera samhällen, Den väckta byn i tal. Texten säger nu hem åt alla som i huvudbyn: ett eget familjehus åt varje familj på minst HUS.familjMin personer (3) och sovsalar åt de andra, och att en by som inte kan bygga timmerväggar inte har några hus. Meningen om vakten säger att alla har ett hem om byn kan bygga hus. Grunden är Byggnadsregistret i fliken Bygga, odla och äta och huvudbyns egen regel i byggnader.ts. Steg 16.3.273 bör få samma tillägg: alla har ett hem om byn kan bygga hus.
+- **vackt-2-7**: steg 16.3.363.
+- **vackt-2-9**: steg 16.3.364.
+- **vackt-2-10**: dokument. Samhället, Flera samhällen, Radens regler. Avsnittet Grannbyns folk är nyare och säger att varje gäst som går hem sparas som en hel person och att grannbyns personer inte är fler än byns folk. Taket finns i koden i kandaKrymper (rad.ts). Texten säger nu att de fasta sparas i liten form med egenskaperna ur nyckeln, att den som varit gäst eller som besökarna pratat med sparas som en hel person, och att de kända aldrig är fler än byns folk.
+- **vackt-2-11**: dokument. Samhället, Flera samhällen, Världens kostnad och lagringen. Avsnittet Grannbyns folk säger redan att världens del av sparfilen har samma gräns som folkets. Texten räknar nu upp delarna i SPARGRANS och säger att världen är en del med en gemensam gräns (1536 KB), där radernas tal, de fasta personerna, lederna och minnesbilderna ligger, och att en väckt bys delar har huvudbyns gränser.
+- **vackt-2-13**: steg 16.3.365.

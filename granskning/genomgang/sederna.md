@@ -103,3 +103,18 @@ Kod: `src/sim/strid.ts ledarPlats (rad 1723–1727)`
 Dokumentet: En modig och aggressiv ledare går först (👑, mer mod för sidan); en försiktig ledare leder bakifrån. (Människan, Striden: detaljerna, Ledaren i strid, v154)  
 Fynd: Koden läser byns sed Förutseende (s.seder.v.forsiktighet), inte ledarens egen dragning. Den läser också en sed 'strid' som inte finns i SEDER, genom en typomvandling, så den delen (STRID.ledSed) är alltid 0 fast sederna Fejd och Krig nu finns.  
 Prövaren: Koden läser byns s.seder.v.forsiktighet i stället för ledarens dragning, och seden 'strid' finns inte, så ledSed är alltid 0. Den första delen väger lätt: ledarens mod och aggression finns med, så en ledare med lite mod leder ändå bakifrån. Den andra delen är samma fel som 1-9.
+
+## Sorteringen
+
+- **sederna-1-1**: dokument. Fliken Människan, Vilja och seder, Byggt nu: seder. Knuffen på byns sed och de 2 dygnen är borta. Texten säger nu att händelserna drar i personerna (barndomen hela livet, vuxenlivet bleknar, följderna bleknar på ungefär 15 dygn) och att byns värde glider på ungefär 6 dygn. Stegen 4.5.4.9 (sedEvent borttaget), 13.9.2 (längre minne) och 15.1.123 (följderna) är byggda och ändrade saken.
+- **sederna-1-2**: finns. 16.3.203 (Förutseende håller glöden vid liv, fireWish i eld.ts)
+- **sederna-1-3,sederna-2-5**: steg 16.3.318.
+- **sederna-1-4**: steg 16.3.319.
+- **sederna-1-6,sederna-2-7**: kort gg29.
+- **sederna-1-7,sederna-2-6**: dokument. Fliken Människan, Vilja och seder, Yrken från de nya systemen. Präst är borttagen ur listan, som nu är fem yrkestaggar. Texten säger att trons präst kallas så efter ämbetet, som ledaren efter sin titel. Steg 12.1.213 är byggt och tog bort raden Präst ur yrkena som räknas ur timmarna.
+- **sederna-1-8,sederna-2-8**: steg 16.3.320.
+- **sederna-1-9,sederna-2-9**: steg 16.3.321.
+- **sederna-2-1**: steg 16.3.322.
+- **sederna-2-2**: steg 16.3.323.
+- **sederna-2-3**: steg 16.3.324.
+- **sederna-2-4**: dokument. Fliken Människan, Individer, Uppväxt. Texten säger nu att upplevelserna både flyttar egenskaperna och drar i sederna, att barnen tar mycket av byns sed under uppväxten och de vuxna lite, och att föräldrarna bara påverkar genom anlagen. Stegen 4.5.4.9 och 13.9.2 är byggda, och Kulturen förstärker sig själv i fliken Spelaren och bilden sade redan detta.

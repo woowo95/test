@@ -104,3 +104,22 @@ Dokumentet: Människan, Kunskap och lärdomar (Byggt): "Platslärdomar för bär
 Fynd: Ett område är 8 × 8 rutor. 8 × 5 områden gällde den gamla kartan på 64 × 40 rutor; kartan är nu 240 × 240 rutor, alltså 30 × 30 områden. Här är det dokumentet som är gammalt.  
 Prövaren: AREA är 8 rutor, och antalet områden räknas ur byns W och H. 8 × 5 gäller bara den gamla kartan på 64 × 40 rutor. Dokumentet är gammalt och koden är rätt. Kartans nya storlek på 240 × 240 har jag inte kontrollerat, men 8 × 5 gäller bara för den gamla storleken.
 
+## Sorteringen
+
+- **relationerna-1**: steg 16.3.338.
+- **relationerna-2**: steg 16.3.339.
+- **relationerna-3**: steg 16.3.340.
+- **relationerna-4**: steg 16.3.341.
+- **relationerna-5**: steg 16.3.342.
+- **relationerna-6**: steg 16.3.343.
+- **relationerna-7**: steg 16.3.344.
+- **relationerna-8**: dokument. dokument: 10.2.16 är byggt (v526) och gör arbete vid en station och strid tysta, och kommentaren vid tyst i handlingar.ts nämner steget. Listan i fliken Människan, Relationer och personkemi (Vem som kan prata, steg 9.2.100) är omskriven: den som slaktar, rensar fisk, tvinnar rep, grillar eller väntar med vapen pratar inte.
+- **relationerna-9**: steg 16.3.345.
+- **relationerna-10**: steg 16.3.346.
+- **relationerna-2-1**: steg 16.3.347.
+- **relationerna-2-2**: steg 16.3.348.
+- **relationerna-2-3**: steg 16.3.349.
+- **relationerna-2-4**: steg 16.3.350.
+- **relationerna-2-5**: steg 16.3.351.
+- **relationerna-2-6**: steg 16.3.352.
+- **relationerna-2-7**: dokument. dokument: kartan är 240 × 240 rutor sedan 9.1.8 (byggt, v512), och ett område är 8 × 8 rutor. Rättat i fliken Människan, Kunskap och lärdomar (Byggt, raden om platslärdomar): 30 × 30 områden.

@@ -97,3 +97,20 @@ Kod: `src/ui/natt.ts, stallNatt (folk.slice(0, MAX_FOLK), MAX_FOLK = 64); src/ui
 Dokumentet: "I mörkret har varje människa på kartan en liten, svag ljuscirkel runt sig, så att man ser var folk är." (Spelaren och bilden, Ljuset kring människorna)  
 Fynd: Högst 64 cirklar ritas, och de tas i listans ordning med byborna först och gästerna sist, utan att välja dem som syns på skärmen (ljuskällorna har ett sådant urval i ljusIVyn). I en by med 50 invånare och många gäster eller rövare blir de sista utan cirkel, också när de är mitt på skärmen.  
 Prövaren: stallNatt tar folk.slice(0, 64) ur listan [byborna, gästerna] som drawNight bygger utan urval efter skärmen; bara de som står vid en ljuskälla som bärs eller är uppsatt filtreras bort. Eldarna har ljusIVyn. Över 64 personer på kartan tappar de sista gästerna sin cirkel, fast dokumentet säger varje människa. Händer bara i stora byar med många gäster.
+
+## Sorteringen
+
+- **kartbilden-1**: steg 16.3.386.
+- **kartbilden-2,kartbilden-3**: steg 16.3.387.
+- **kartbilden-4**: steg 16.3.388.
+- **kartbilden-5,kartbilden-2-2**: steg 16.3.389.
+- **kartbilden-7**: dokument. Fliken Spelaren och bilden, Kartbilden och panelerna. I stycket Figurerna står nu att den som samtalar eller äter utan sittplats står, och att den som vilar utan sittplats ligger på marken (steg 10.2.76, avbockat). I stycket En källa för rörelsen står nu att den som vilar sitter på en sittplats eller ligger. Att koden nämner handlingen vila vid namn tas med i steget för kartbilden-2-7. Steg 16.1.12 är byggt i koden (liggBild i manniskor.ts) men är inte avbockat i Färdplanen.
+- **kartbilden-2-1**: steg 16.3.390.
+- **kartbilden-2-3**: steg 16.3.391.
+- **kartbilden-2-4**: steg 16.3.392.
+- **kartbilden-2-5**: steg 16.3.393.
+- **kartbilden-2-7**: steg 16.3.394.
+- **kartbilden-2-8**: steg 16.3.395.
+- **kartbilden-2-9**: steg 16.3.396.
+- **kartbilden-2-10**: steg 16.3.397.
+- **kartbilden-2-11**: steg 16.3.398.

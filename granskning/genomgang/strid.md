@@ -115,3 +115,25 @@ Kod: `src/sim/strid.ts STRID.kropp och STRID.flyTrang`
 Dokumentet: Människan, Striden: det som är byggt (Fiender blockerar vägen): "i striden kommer man aldrig närmare än STRID.kropp (0,6 rutor) till en fiende som står, utom den man går mot (man slår ändå på minst 0,8 rutor), och aldrig in i en vägg."  
 Fynd: STRID.kropp är 0,8 rutor. Den som flyr får dessutom tränga sig förbi på 0,5 rutor (flyTrang), ett undantag som meningen inte nämner.  
 Prövaren: STRID.kropp är 0,8 mot dokumentets 0,6, och jag hittade inget steg som anger 0,8. Undantaget flyTrang är däremot beslutat i B.45 (flykten förbi fienden) och saknas bara i meningen. Skillnaden är liten, och det räcker troligen att rätta texten.
+
+## Sorteringen
+
+- **strid-1-01**: steg 16.3.366.
+- **strid-1-02**: kort gg30.
+- **strid-1-03**: steg 16.3.367.
+- **strid-1-04**: steg 16.3.368.
+- **strid-1-05**: steg 16.3.369.
+- **strid-1-06**: steg 16.3.370.
+- **strid-1-07**: steg 16.3.371.
+- **strid-1-08**: steg 16.3.372.
+- **strid-1-09**: steg 16.3.373.
+- **strid-1-10**: steg 16.3.374.
+- **strid-2-6**: dokument. Fliken Människan, Viltet, björnen och rövarna, stycket som börjar Testknappen: den vanliga väntan är en till fem minuter i verkligheten (ROVARE.lurMin) i stället för 15 till 30, enligt det byggda steget B.27. Resten av fyndet, att testgänget väntar fyra minuter och inte en, är samma sak som strid-1-10 och rättas i det steget.
+- **strid-1-11**: steg 16.3.375.
+- **strid-1-12**: finns. täcks av steget Korta steg bara när hotet kan nå någon (motorn)
+- **strid-2-1**: steg 16.3.376.
+- **strid-2-2**: steg 16.3.377.
+- **strid-2-4**: dokument. Fliken Människan, Striden i detalj, Att ge upp i en räd: smittan är 0,03 (STRID.smitta), gäller i all strid och på båda sidor, mer för den rädda och mindre för den vana och den som har mycket som står på spel. Det byggda steget B.65 sänkte talet, och Modet hos människor säger redan att vännerna bara väger lite.
+- **strid-2-5**: steg 16.3.378.
+- **strid-2-10**: steg 16.3.379.
+- **strid-2-11**: dokument. Fliken Människan, Striden: det som är byggt, Fiender blockerar vägen: STRID.kropp är 0,8 rutor, och den som flyr utan friare väg får tränga sig förbi på 0,5 rutor (STRID.flyTrang). De byggda stegen B.19 och B.45 ändrade det. OBS till den som startat mig, inte om fyndet: ett skript jag körde skrev av misstag över en annan agents sparade sökresultat, tool-results/toolu_0173oTuXsrSwsMoAy7XBCABb.json (agent a22991d432562ce9b), mellan ungefär 15.15 och 15.16 UTC. Jag körde om exakt samma sökning och lade tillbaka svaret, men det är dokumentet som det såg ut då och inte den ursprungliga filen. Läste den agenten filen under den minuten bör dess svar kontrolleras.
