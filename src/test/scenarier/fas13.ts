@@ -2908,7 +2908,7 @@ export function matOvertal(fro: number[], vaggar: number[] = []) {
   const m = { steg: 0, vand: 0, borta: 0, fast: 0, slog: 0, kampar: 0, vantar: 0, byten: 0 };
   for (const fr of fro) {
     const k = (id: number, sida: 0 | 1, x: number, y: number, vapen: string) => ({ id, namn: `${sida ? 'R' : 'B'}${id}`, sida, vapen, klader: [], x, y, fart: 1, st: { styrka: 10, uthallighet: 10, mod: 20, skicklighet: 10, aggression: 10, smidighet: 10 }, fly: { x: sida ? 60 : 4, y: 20 } }) as unknown as SIM.Uppstallning['kampar'][number];
-    const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: SIM.W, h: SIM.H, kampar: [k(1, 0, 20, 20, 'fiskespjut'), k(2, 0, 20, 21, 'yxa'), ...[0, 1, 2, 3, 4].map(i => k(3 + i, 1, 27 + (vaggar.length ? 2 * (i >> 1) : i % 2), vaggar.length ? 19.2 + (i % 3) : 18 + i * 1.5, i % 2 ? 'kniv' : 'yxa'))] }, fr);
+    const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: SIM.W, h: SIM.H, kampar: [{ ...k(1, 0, 20, 20, 'fiskespjut'), spel: 'hem' as const }, { ...k(2, 0, 20, 21, 'yxa'), spel: 'hem' as const } /* byborna försvarar sitt hem: två mot fem utan något på spel drar sig undan före första slaget (steg 16.3.184) */, ...[0, 1, 2, 3, 4].map(i => k(3 + i, 1, 27 + (vaggar.length ? 2 * (i >> 1) : i % 2), vaggar.length ? 19.2 + (i % 3) : 18 + i * 1.5, i % 2 ? 'kniv' : 'yxa'))] }, fr);
     for (const q of st.kampar) q.blod = 1;
     SIM.iVarlden(SIM.provVarld(undefined, new Set(vaggar)), () => {
       const fore = new Map<number, { x: number; y: number; dx: number; dy: number; mal?: number; fast: number; vand: number[] }>(), slog = new Set<number>();
