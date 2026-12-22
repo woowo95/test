@@ -34,8 +34,7 @@ import { gaMot } from './rovare';
 import { kanterna } from './varg';
 import { eldPlats, getMap } from './karta';
 import { freeNear, isWall } from './byggnad';
-import { GASTSORTER, GastSortDef, gastGar, nyGast, nyttGastId } from './gast';
-import { laggIn } from './lager';
+import { GASTSORTER, GastSortDef, gastBar, gastGar, gastLamnar, gastTingBort, nyGast, nyttGastId } from './gast';
 import { grundvarde } from './varde';
 import { notis } from './notiser';
 import { vaderNu } from './vader';
@@ -196,6 +195,7 @@ export function die(s: State, p: Person, orsak: Dodsorsak) {
   const dodFarg = fargKrok.dodFarg(s, p); // färgen hen bar, innan kläderna ärvs (steg 13.3.5)
   inherit(s, p); // arvingarna får det hen ägde (arv.ts); efter dödsraden, så att orsaken står före verkan (steg 6.7.5)
   releaseOwner(s, p.id); // det som blev kvar blir byns
+  if (p.gast) gastTingBort(s, p, true); // det gästen bar ligger kvar där hen dog, som i gastDor (steg 16.3.243)
   gudHandelse(s, fd.gud ?? 'doden', `döden som tog ${p.name}`); // tron söker en gud för det (steg 4.1.5)
   if (a >= ALDER.hogAlder) p.fame.push(`Blev ${a} år gammal`);
   uppvaxtDod(s, p); // barnen som miste hen eller såg det (steg 3.1.2)
@@ -301,14 +301,16 @@ export function regulate(s: State, dtSec: number) {
 // ---------- sändebudet från en grannby (steg 11.6.23, Flera samhällen: Sändebudet) ----------
 // Budet går in på kartan från kanten mot grannbyn, går till ledaren (eller elden), pratar med hen en stund som främlingen gör,
 // och efter samtalet verkar beskedet: huvudbyns syn på grannbyn går upp (vänligt) eller ner (ovänligt). En gåva läggs i
-// förrådet, som hela saker. Dör budet eller går det innan samtalet är klart ändrar det inget. Sedan går hen hem igen
+// förrådet, som hela saker. Dör budet eller går det innan samtalet är klart ändrar det inget, och det den döda bar ligger kvar på
+// marken (gastTingBort). Sedan går hen hem igen
 export function sandebud(s: State, fran: number, ton: import('./byhandling').BeskedTon, gava?: import('./handel').HVara[], vem?: { namn: string; sex: 'm' | 'k' }) {
   const rad = s.varld?.rader?.find(r => r.nr === fran), k = rad?.syn;
   if (!k) return undefined;
   const sex0 = rnd(s, 'klan') < 0.5 ? 'm' as const : 'k' as const, namn0 = makeName(s, sex0, 'klan'), sex = vem?.sex ?? sex0, namn = vem?.namn ?? namn0, age = 25 + rnd(s, 'klan') * 20;
   const id = nyttGastId(s), ut = kantMot(s, k.id) ?? kanten(s, W / 2, 0);
-  const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran, ...gava?.length ? { gava } : {} }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
+  const p = nyGast(s, { id, namn, sex, fodd: s.now - age * DAY, rad: { sort: 'sandebud', klan: k.id, hem: k.hem, fas: 'kommer', besked: ton, hemRad: fran }, x: ut.x, y: ut.y, nyckel: (s.gastNr ?? 0) * 7919 + fran, skill: { handel: Math.round(5 + rnd(s, 'klan') * 10) } });
   s.people.push(p);
+  if (gava) gastBar(s, p, gava); // budets ting i bördan (steg 16.3.243)
   count(s, 'sandebudKommer');
   log(s, `Ett sändebud från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
   return p;
@@ -322,13 +324,11 @@ export function beskedVerkar(s: State, p: Person) {
   if (g.losenFor !== undefined) { budKrok.losen?.(s, p); return; }
   if (!vl || !r || vl.huvud === undefined || !g.besked) return;
   byHandelse(vl, g.besked, r.nr, vl.huvud);
-  let varde = 0;
-  for (const w of g.gava ?? []) { laggIn(s, w.k, w.n); varde += w.n * grundvarde(w.k); }
+  const gava = gastLamnar(s, p), varde = gava.reduce((a, w) => a + w.n * grundvarde(w.k), 0);
   if (varde > 0) byHandelse(vl, 'gava', r.nr, vl.huvud, gavaRel(varde) / BYREL.gava);
   const l = ledarenNu(s), vem = l ? l.name : 'byn', vanligt = g.besked === 'besked';
-  const gavaText = g.gava?.length ? `, och lämnade ${och(g.gava.map(w => antal(w.n, w.k)))} som gåva` : '';
+  const gavaText = gava.length ? `, och lämnade ${och(gava.map(w => antal(w.n, w.k)))} som gåva` : '';
   const text = `${p.name}, sändebud från ${k?.namn ?? 'en grannby'}, bar ${vanligt ? 'ett vänligt' : 'ett ovänligt'} besked till ${vem}${gavaText}.`;
-  g.gava = undefined;
   count(s, vanligt ? 'sandebudVanligt' : 'sandebudOvanligt');
   log(s, text, 'move', [p.id, ...l ? [l.id] : []]); notis(s, 'sandebud', text, [p.id]); kronika(s, text, 'sandebud');
 }

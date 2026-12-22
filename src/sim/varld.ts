@@ -3,7 +3,7 @@ import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
 import { delarAv, delarIRad, rivStation, stationAt, stationDef } from './stationer';
 import { nyaGrannbyar } from './grannbyar';
-import { gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
+import { gastBar, gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
 import { gastNyckel } from './gastliv';
 import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
@@ -371,6 +371,13 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
   [82, 'nattvakten är ett jobb (steg 16.3.317): ingen utses till nattens vakt, så dygnet personen valdes (guardDay), vakten hen tog posten efter (vaktFor) och byns senaste vaktdygn (lastGuardDay) tas bort', s => {
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
+  }],
+  [83, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
+    for (const p of s.people) {
+      const g = p.gast as (NonNullable<Person['gast']> & { gava?: import('./handel').HVara[] }) | undefined;
+      if (g?.gava && p.died === undefined) gastBar(s, p, g.gava);
+      delete g?.gava;
+    }
   }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod

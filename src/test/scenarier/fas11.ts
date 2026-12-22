@@ -4978,7 +4978,7 @@ SCENARIER.fangeval = {
     const l = forbered(), silver0 = SIM.amountOf(l.s, 'silver');
     const valdLosen = (l.s.stat?.fange_val_losen ?? 0) > 0;
     let bud: SIM.Person | undefined, bar: { k: string; n: number }[] = [];
-    korTills(l.s, () => !l.r.fange, 8 * 3600, () => { if (!bud) { bud = l.s.people.find(q => q.gast?.losenFor === l.r.id); bar = (bud?.gast?.gava ?? []).map(w => ({ ...w })); } });
+    korTills(l.s, () => !l.r.fange, 8 * 3600, () => { if (!bud) { bud = l.s.people.find(q => q.gast?.losenFor === l.r.id); bar = bud ? SIM.gastBorda(l.s, bud) : []; } });
     // lösen är det hembyn har (steg 15.1.26): silvret i den och varor, värt minst lösen, och silvret i förrådet är det som bars
     const barSilver = bar.find(w => w.k === 'silver')?.n ?? 0, barVarde = bar.reduce((a, w) => a + w.n * SIM.grundvarde(w.k), 0);
     const losen = !!bud && !l.r.fange && (l.s.stat?.fange_losen ?? 0) > 0 && barVarde >= SIM.FANGEVAL.losen - 1e-9 && Math.round(SIM.amountOf(l.s, 'silver') - silver0) === barSilver;

@@ -6621,3 +6621,63 @@ SCENARIER.framlingtro = {
     ];
   },
 };
+
+SCENARIER.sandebudgava = {
+  text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',
+  kor: () => {
+    const kar = SIM.HANDLARVAROR.find(v => v.inne)!;
+    const GAVA: SIM.HVara[] = [{ k: 'skinn', n: 3 }, { k: 'ved', n: 4 }, { k: 'yxa', n: 1, q: 4 }, { k: kar.k, n: 1, inne: { v: kar.inne!, n: 1 } }];
+    const ny = () => {
+      const s = SIM.createState(6, START), rad = s.varld!.rader!.find(r => r.nr === SIM.klanerOf(s).find(k => k.rad !== undefined)!.rad)!;
+      klockan(s, 10); setFood(s, 200);
+      const bud = SIM.sandebud(s, rad.nr, 'besked', GAVA.map(w => ({ ...w })))!;
+      return { s, rad, bud };
+    };
+    // allt av slaget k som finns i byn, var det än ligger (högarna och tingen), och det gästerna bär
+    const allt = (s: SIM.State, k: string) => (s.stackar ?? []).reduce((n, a) => a.k === k ? n + a.n : n, 0) + SIM.tingOf(s).filter(t => t.k === k).length;
+    const buret = (s: SIM.State) => (s.gastTing ?? []).filter(t => GAVA.some(w => w.k === t.k)).length;
+    // en torr ruta långt från lagret, utan något på
+    const tom = (s: SIM.State) => { const m = SIM.getMap(s.seed), b = SIM.eldPlats(s); for (let r = 14; r < 40; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const x = Math.floor(b.x) + dx, y = Math.floor(b.y) + dy; if (SIM.inMap(x, y) && m.tiles[y * SIM.W + x] === SIM.T.Gras && !SIM.blocked(s, x + 0.5, y + 0.5) && !SIM.isStored(s, x, y) && !(s.stackar ?? []).some(a => Math.hypot(a.x - x, a.y - y) < 4) && !SIM.tingOf(s).some(t => t.x === x && t.y === y)) return { x, y }; } return undefined; };
+    const dor = (hur: (s: SIM.State, p: SIM.Person) => void) => {
+      const { s, bud } = ny(), fran = tom(s)!, fore = GAVA.map(w => allt(s, w.k)), bar = buret(s);
+      bud.x = fran.x + 0.5; bud.y = fran.y + 0.5;
+      hur(s, bud);
+      const at = { x: Math.floor(bud.x), y: Math.floor(bud.y) }; // där hen dog
+      const pa = (k: string) => (s.stackar ?? []).reduce((n, a) => a.k === k && Math.hypot(a.x - at.x, a.y - at.y) <= 1.5 ? n + a.n : n, 0) + SIM.tingOf(s).filter(t => t.k === k && t.x === at.x && t.y === at.y && SIM.ingenHar(t)).length;
+      const ligger = GAVA.map(w => pa(w.k)), nya = GAVA.map((w, i) => allt(s, w.k) - fore[i]!);
+      return { s, bud, at, bar, ligger, nya, kvar: buret(s), ratt: bud.died !== undefined && GAVA.every((w, i) => ligger[i] === w.n && nya[i] === w.n) && buret(s) === 0 };
+    };
+    const strid = dor((s, p) => {
+      const a = vuxna(s)[0]!; a.x = p.x + 0.8; a.y = p.y;
+      a.pot.styrka = 20; a.pot.mod = 20; a.skill.narstrid = 20; SIM.addTool(s, 'flintspjut', a).hos = a.id; p.pot.mod = 20; p.blod = 0.3; // en stark bybo mot ett sårat bud som inte ger sig
+      SIM.kartStridBorja(s, 'doda', [[a], [p]], 'i scenariot');
+      for (let i = 0; i < 6000 && p.died === undefined; i++) { s.now += 200; SIM.kartStridSteg(s, 0.2); }
+    });
+    const sjuk = dor((s, p) => SIM.gastDor(s, p, 'av sjukdom')), brand = dor((s, p) => SIM.die(s, p, 'brand'));
+    const yxa = SIM.tingOf(sjuk.s).find(t => t.k === 'yxa' && t.x === sjuk.at.x && t.y === sjuk.at.y), karet = SIM.tingOf(sjuk.s).find(t => t.k === kar.k && t.x === sjuk.at.x && t.y === sjuk.at.y);
+    const jobb = SIM.haulJob(sjuk.s);
+    // budet som hinner tala
+    const tal = ny(), t = tal.s, l = SIM.ledarenNu(t) ?? SIM.eldPlats(t), fore = GAVA.map(w => SIM.amountOf(t, w.k));
+    tal.bud.x = l.x; tal.bud.y = l.y + 1; SIM.framlingSteg(t, 1);
+    const iPrat = GAVA.every((w, i) => SIM.amountOf(t, w.k) === fore[i]) && buret(t) === 9;
+    t.now = (tal.bud.gast!.till ?? t.now) + 1; SIM.framlingSteg(t, 1);
+    const fick = GAVA.map((w, i) => SIM.amountOf(t, w.k) - fore[i]!), logg = t.log.map(x => x.text).find(x => x.includes('som gåva')) ?? '';
+    const efter = GAVA.map(w => allt(t, w.k)); SIM.gastDor(t, tal.bud, 'av sjukdom');
+    // den sparade byn med gåvan i gästraden
+    const g = ny(); g.s.gastTing = g.s.gastTing!.filter(x => x.lass === undefined); (g.bud.gast as unknown as { gava: SIM.HVara[] }).gava = GAVA.map(w => ({ ...w })); g.s.v = 82; SIM.migrate(g.s);
+    const gb = g.s.people.find(p => p.id === g.bud.id)!, gammal = SIM.gastBorda(g.s, gb);
+    const vis = (n: number[]) => GAVA.map((w, i) => `${n[i]} ${w.k}`).join(', ');
+    return [
+      [`budet bär gåvan som ting (${sjuk.bar})`, sjuk.bar === 9],
+      [`dör i en strid: på rutan ligger ${vis(strid.ligger)}, budet har ${strid.kvar} kvar`, strid.ratt],
+      [`dör av sjukdom: på rutan ligger ${vis(sjuk.ligger)}, budet har ${sjuk.kvar} kvar`, sjuk.ratt],
+      [`dör i en brand: på rutan ligger ${vis(brand.ligger)}, budet har ${brand.kvar} kvar`, brand.ratt],
+      [`yxan har sin kvalitet (${yxa?.q}) och ${kar.k} sin vätska (${karet?.inne?.v})`, yxa?.q === 4 && karet?.inne?.v === kar.inne],
+      [`byn har något att bära in där (${jobb?.k})`, !!jobb && Math.hypot(jobb.x - sjuk.at.x, jobb.y - sjuk.at.y) <= 1.5 && GAVA.some(w => w.k === jobb.k)],
+      ['medan budet talar bär hen gåvan, och förrådet är oförändrat', iPrat],
+      [`när samtalet är slut ligger ${vis(fick)} i förrådet (${logg})`, GAVA.every((w, i) => fick[i] === w.n) && !!logg && buret(t) === 0],
+      ['dör budet på väg hem lämnar det ingen gåva till', GAVA.every((w, i) => allt(t, w.k) === efter[i])],
+      [`en sparad by får gåvan som ting (${gammal.map(w => `${w.n} ${w.k}`).join(', ')})`, GAVA.every(w => gammal.find(x => x.k === w.k)?.n === w.n) && !('gava' in gb.gast!)],
+    ];
+  },
+};
