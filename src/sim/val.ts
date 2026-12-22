@@ -1239,7 +1239,7 @@ function valjTask(s: State, p: Person) {
       if (r.poang) { // raderna med poäng på nivån vägs mot varandra en gång (steg 6.2.18)
         if (vagd === r.niva) continue;
         vagd = r.niva;
-        for (const { r: w, sc } of vinnare(c, POANGRADER[r.niva].filter(galler))) { if (w.vila) break; if (w.chans && w.pass !== pass && !(rnd(s, 'val', p) < sc)) continue; if (prova(w)) { rad = w; return true; } } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda), utom ett pass som pågår (steg 16.3.317)
+        for (const { r: w, sc } of vinnare(c, POANGRADER[r.niva].filter(galler))) { if (w.vila) break; if (w.chans && !(pass && w.pass === pass) && !(rnd(s, 'val', p) < sc)) continue; if (prova(w)) { rad = w; return true; } } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda), utom ett pass som pågår (steg 16.3.317)
         continue;
       }
       if ((r.arbetar || r.forb) && !dag(c).works || r.forb && !forbNu(c)) continue; // villkoren i den ordning raderna prövade dem
