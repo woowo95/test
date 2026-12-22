@@ -5510,7 +5510,7 @@ SCENARIER.fiskdjup = {
 SCENARIER.stockval = {
   text: 'Steg 16.3.293: stock och träd väger lika. Valet mellan att ta hand om en stock som redan ligger och att fälla ett träd räknas för båda som ved (eller virke) per timme, med gången dit och hem, fällningen och huggandet eller klyvningen, och den som ger mest per timme vinner. En vuxen med yxa vid byns mitt, ett vuxet träd och en stock av samma storlek: en stock 3 rutor bort väljs före ett träd 10 rutor bort, och ett träd 2 rutor bort väljs före en stock 25 rutor bort, när veden huggs (axeTask). Virket (projektet virke) väljs med samma poäng: stocken 3 rutor bort före trädet 10 rutor bort, och annars det som ger mest virke per timme',
   kor: () => {
-    const fall = (stock: number, trad: number) => {
+    const fall = (stock: number, trad: number, del = 1) => { // del = så mycket av stocken som är kvar
       const s = SIM.createState(1, START); klockan(s, 10);
       const g = SIM.groundOf(s), W = SIM.W, hem = SIM.bynsMitt(s);
       const p = vuxna(s)[0];
@@ -5519,7 +5519,7 @@ SCENARIER.stockval = {
       g.trees.fill(0); s.halvfallt = {}; s.stockar = []; // inga andra träd eller stockar
       const ti = hem.y * W + hem.x + trad; g.trees[ti] = 1; if (g.alder) g.alder[ti] = 0; // ett vuxet träd
       const { ved, grenar } = SIM.stamAv(g, ti);
-      s.stockar = [{ id: 1, x: hem.x - stock + 0.5, y: hem.y + 0.5, ved, grenar }]; // en stock av samma storlek åt andra hållet
+      s.stockar = [{ id: 1, x: hem.x - stock + 0.5, y: hem.y + 0.5, ved: Math.max(1, Math.round(ved * del)), grenar: Math.round(grenar * del) }]; // en stock av samma storlek åt andra hållet, eller det som är kvar av den
       SIM.touch(s);
       const ax = SIM.axeTask(s, p), vt = SIM.PROJEKT.virke.uppgift(s, p);
       const k = s.stockar[0], tx = hem.x + trad + 0.5, ty = hem.y + 0.5;
@@ -5528,11 +5528,11 @@ SCENARIER.stockval = {
       const h = takt('hugga'), v = takt('klyva');
       return { ax: ax?.act, vt: vt?.act, ved, hugg: tal(h), klyv: tal(v), virkeMest: v.stock >= v.trad ? 'klyva' : 'falla' };
     };
-    const a = fall(3, 10), b = fall(25, 2);
+    const a = fall(3, 10), b = fall(25, 2, 1 / 6); // sedan bördan räknas i kilo (steg 16.3.295) kostar gången lite, och en hel stock vinner på alla avstånd på kartan
     return [
       [`stocken 3 rutor bort, trädet 10 rutor bort (${a.ved} trä): veden huggs ur stocken (${a.ax}; ${a.hugg})`, a.ax === 'hugga'],
       [`... och virket klyvs ur stocken (${a.vt}; ${a.klyv})`, a.vt === 'klyva'],
-      [`trädet 2 rutor bort, stocken 25 rutor bort (${b.ved} trä): trädet fälls till ved (${b.ax}; ${b.hugg})`, b.ax === 'falla'],
+      [`trädet 2 rutor bort, 25 rutor bort bara en rest av en stock (trädet ${b.ved} trä): trädet fälls till ved (${b.ax}; ${b.hugg})`, b.ax === 'falla'],
       [`... och virket tas där det blir mest per timme (${b.vt}; ${b.klyv}; virket tar längre tid att klyva än veden att hugga, så gången väger mindre)`, b.vt === b.virkeMest],
     ] as [string, boolean][];
   },
