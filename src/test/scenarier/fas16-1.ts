@@ -163,6 +163,8 @@ SCENARIER.kvallsprom = {
       // en vuxen tar en promenad en timme i mörkret: varje punkt hen går till ligger inne i byn
       const p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
       for (const q of living(s)) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 10 * HOUR, carry: 0 };
+      const vakten = living(s).find(q => q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen); // en annan håller vakt i natt: annars behöver byn den som promenerar (steg 16.3.317)
+      if (vakten) vakten.task = { act: 'vakt', phase: 'do', tx: vakten.x, ty: vakten.y, until: s.now + 10 * HOUR, carry: 0 };
       const u = SIM.platsIByn(s, p, 'val');
       p.task = { act: 'promenad', phase: 'go', tx: u.x, ty: u.y, until: s.now + HOUR, carry: 0, dark: true };
       let sist = '';
