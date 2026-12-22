@@ -1,4 +1,4 @@
-// fas 16: högbilderna som var större än rutan (steg 16.1.167), byggstenen och kälken, omritade så att de ryms: rutan är 16
+// fas 16: högbilderna som var större än rutan (steg 16.1.167), omritade så att de ryms: rutan är 16
 // punkter bred och en hög får nå högst 3 punkter över den (hogRam i src/ui/hogram.ts). De nya bilderna ligger i
 // hogbilder.json tills Björn sagt ja; då flyttar hogtillspelet.cjs dem till bilder/<id>.json och kortet försvinner. Varje bild visas på gräset i sin ruta (de ljusa
 // hörnen), och kälken också med fören åt höger, som när den dras österut.
@@ -16,18 +16,32 @@
   };
   // scenen i spelets storlek: bilden i sin ruta, kälken också dragen åt höger, en kolonist och godkända saker bredvid
   const FOT = 28, SAKER = ['huggen_sten', 'ved', 'yxa'];
-  const scen = (b, vriden) => ({ w: 86, h: 34, rita: B => {
+  const scen = (b, vriden, bredvid) => ({ w: 86, h: 34, rita: B => {
     gras(B); iRuta(B, b, 6, FOT - RUTA); let x = 30;
     if (vriden) { const v = medsols(b); lagg(B, v, x, FOT - v.rader.length); x += v.rader[0].length + 4; }
     const F = window.BYBO(1, 'fram', 'sta', 'hanga', null);
     for (let yy = 0; yy < F.h; yy++) for (let xx = 0; xx < F.w; xx++) { const c = F.px[yy * F.w + xx]; if (c >= 0) B.satt(x + xx, FOT - F.h + yy, c); }
     x += F.w + 3;
-    for (const id of vriden ? SAKER.slice(0, 1) : SAKER) { const o = BILDFILER[id]; if (x + o.rader[0].length > B.w - 1) break; lagg(B, o, x, FOT - o.rader.length); x += o.rader[0].length + 3; }
+    for (const o of vriden ? SAKER.slice(0, 1).map(id => BILDFILER[id]) : bredvid || SAKER.map(id => BILDFILER[id])) { if (x + o.rader[0].length > B.w - 1) break; lagg(B, o, x, FOT - o.rader.length); x += o.rader[0].length + 3; }
   } });
-  const kort = (id, namn, vad, idag, text, vriden) => HOGBILDER[id] && VAL.push({ id: 'f16_hog_' + id, namn, typ: 'janej', slag: [], vad, idagText: idag,
-    idag: scen(BILDFILER[id], vriden), versioner: [{ text, ...scen(HOGBILDER[id], vriden) }] });
+  const kort = (id, namn, vad, idag, text, vriden, syskon) => HOGBILDER[id] && VAL.push({ id: 'f16_hog_' + id, namn, typ: 'janej', slag: [], vad, idagText: idag,
+    idag: scen(BILDFILER[id], vriden, syskon && [BILDFILER[syskon]]), versioner: [{ text, ...scen(HOGBILDER[id], vriden, syskon && [HOGBILDER[syskon] || BILDFILER[syskon]]) }] });
   kort('byggsten', 'Byggstenen, så att den ryms i rutan', 'Steg 16.1.167: byggstenen är bredare än sin ruta (18 punkter mot rutans 16) och går in över grannrutorna. Den är omritad i 14 × 11 punkter: samma huggna block med ljus ovansida och mörkare framsida, men mindre och med färre mejselmärken. De ljusa hörnen visar rutan. Bredvid står en kolonist, den huggna stenen och ved.',
     '18 × 14 punkter, går ut på båda sidorna.', '14 × 11 punkter, ryms i rutan.', false);
   kort('kalke', 'Kälken, så att den ryms i rutan', 'Steg 16.1.167: kälken är för lång för sin ruta (22 punkter, och högst 19 ryms). Den är omritad i 14 × 19 punkter: lika bred, med samma medar, tvärslåar och dragrep, men med kortare flak och kortare rep. De ljusa hörnen visar rutan. Bredvid är samma kälke när den dras åt höger, en kolonist och den huggna stenen.',
     '14 × 22 punkter, går ut nedanför rutan.', '14 × 19 punkter, ryms i rutan.', true);
+  // sakerna som ligger i högar: samma bild som förut, omritad i mindre storlek; pilarna visas bredvid sitt syskon
+  const matt = b => `${b.rader[0].length} × ${b.rader.length}`;
+  for (const [id, namn, vad, syskon] of [
+    ['bjornskinn', 'Björnskinnet', 'Samma utbredda fäll med huvudet och klorna kvar, men smalare.'],
+    ['gadda', 'Gäddan', 'Samma långa, prickiga fisk med röda fenor, men kortare.'],
+    ['benlim', 'Benlimmet', 'Samma breda, låga skål med en droppe över kanten, men mindre.'],
+    ['lintyg', 'Lintyget', 'Samma vikta tyger med det röda bandet om högen, men mindre: den vävda ovansidan och tre veck under.'],
+    ['pilar', 'Pilen', 'Samma pil med svart flintspets och röda fjädrar, med kortare skaft. Bredvid ligger järnpilen, omritad på samma sätt.', 'jarnpilar'],
+    ['jarnpilar', 'Järnpilen', 'Samma pil med brett blad av järn, med kortare skaft. Bredvid ligger flintpilen, omritad på samma sätt.', 'pilar'],
+    ['malt', 'Maltet', 'Samma korg full av gyllene korn, men mindre.'],
+    ['ull', 'Ullen', 'Samma lockiga fäll med tofsar i hörnen, men mindre.'],
+    ['notter', 'Nötterna', 'Samma hasselnötter i en hög med ett blad bredvid, men sex nötter i stället för åtta.'],
+  ]) if (HOGBILDER[id]) kort(id, namn + `, så att ${id === 'notter' ? 'de' : /et$/.test(namn) ? 'det' : 'den'} ryms i rutan`, `Steg 16.1.167: bilden är större än sin ruta och går in över grannrutorna. ${vad} De ljusa hörnen visar rutan.`,
+    `${matt(BILDFILER[id])} punkter, går ut ur rutan.`, `${matt(HOGBILDER[id])} punkter, ryms i rutan.`, false, syskon);
 })();
