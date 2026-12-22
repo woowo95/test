@@ -1,7 +1,7 @@
 export const meta = {
   name: 'genomgang',
   description: 'Genomgången av koden mot designdokumentet, del för del: leta, sortera, rätta med bygg, testa och återkolla, varv efter varv tills något behöver Björn',
-  whenToUse: 'När Björn säger "kör genomgången" (CLAUDE.md, Genomgången). Inga args behövs; läget står i granskning/genomgang.json',
+  whenToUse: 'När Björn säger "kör genomgången" (WORKFLOWS.md, Genomgången). Inga args behövs; läget står i granskning/genomgang.json',
   phases: [
     { title: 'Läget', detail: 'läser granskning/genomgang.json och Björns svar på genomgångens kort' },
     { title: 'Rätta', detail: 'workflowet bygg för delens steg; det som behöver Björn blir kort, och resten byggs' },
@@ -19,7 +19,7 @@ const A = args || {}
 const MAXVARV = Number(A.varv) || 1000
 const FIL = 'granskning/genomgang.json'
 const FRAGOR = 'https://claude.ai/artifact/8DZNRDeXHmru6xCS9gkFg8'
-const GEMENSAMT = 'Du arbetar i workflowet genomgang i Samhällssimulatorn (CLAUDE.md, Genomgången). Du är INNE i workflowet: starta inga workflows och lämna inte uppgiften vidare. Svara på svenska.'
+const GEMENSAMT = 'Du arbetar i workflowet genomgang i Samhällssimulatorn (WORKFLOWS.md, Genomgången). Du är INNE i workflowet: starta inga workflows och lämna inte uppgiften vidare. Svara på svenska.'
 
 const DEL = {
   type: 'object',
@@ -276,5 +276,5 @@ for (let v = 0; v < MAXVARV && !ut.stopp; v++) {
   ut.varv.push(rad)
 }
 if (!ut.stopp) ut.stopp = `körningen nådde ${MAXVARV} varv; starta den igen`
-// chatten som startade workflowet säger till Björn vad som gjordes och varför det stannade (CLAUDE.md, Genomgången)
+// chatten som startade workflowet säger till Björn vad som gjordes och varför det stannade (WORKFLOWS.md, Genomgången)
 return { ...ut, lage: lage.delar.map(d => `${d.id}: ${d.status}${d.kort && d.kort.length ? ` (kort ${d.kort.join(', ')})` : ''}`) }

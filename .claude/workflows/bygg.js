@@ -1,7 +1,7 @@
 export const meta = {
   name: 'bygg',
   description: 'Bygger steg ur Färdplanen ett i taget: en ny byggare per steg, en granskare som inte sett byggarens resonemang, högst tre varv, och steget bockas av först efter granskarens ja. Ett steg som behöver Björn blir ett kort på Frågor och val, och kedjan går vidare',
-  whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (CLAUDE.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
+  whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (WORKFLOWS.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
   phases: [
     { title: 'Läget', detail: 'Björns svar på byggets kort tas in, och stegen som är avbockade eller väntar på ett kort hoppas över' },
     { title: 'Bygg', detail: 'en ny byggare per steg, och en ny efter varje nej från granskaren' },
@@ -116,7 +116,7 @@ ${o.fran ? `1. Stegets ändringar är commits från ${o.fran} till HEAD. Kör ty
 4. Lägg sedan till "Väntar på kortet <id> i Frågor och val." sist i stegets text.
 ${o.punkter && o.punkter.length ? `Granskarens punkter:\n${o.punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n` : ''}${o.kvar ? `Byggarens anteckning: ${o.kvar}\n` : ''}Ändra inget annat i dokumentet.`
 
-const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (CLAUDE.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
+const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (WORKFLOWS.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
 
 const byggPrompt = (nr, punkter, fran, rek) => `${GEMENSAMT}
 
