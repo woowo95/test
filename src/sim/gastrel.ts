@@ -18,7 +18,7 @@ import { hp } from './gast';
 import type { Person, Stat, State } from './typer';
 import { balans } from './balans';
 import { count, stat } from './folk';
-import { SAMTAL } from './samtal';
+import { SAMTAL, vanCharm } from './samtal';
 import { clamp, hash3 } from './slump';
 import { gastNyckel } from './gastliv';
 import { KlanPerson, klanById, klanerOf } from './klaner';
@@ -63,8 +63,8 @@ export function gillar(s: State, h: Handlare, p: Person) {
   const now = s.now, g = hp(s, h); // handlarens egna egenskaper, de som står i personrutan (steg 12.1.83)
   let d = 0;
   for (const k of LIKHET) d += Math.abs(g.pot[k] - p.pot[k]);
-  const likhet = 1 - d / 40, charm = (stat(p, 'karisma', now) + stat(p, 'skonhet', now)) / 2;
-  const ut = r.chem * SAMTAL.utKemi + likhet * SAMTAL.utLikhet + (stat(g, 'empati', now) + stat(p, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (charm - 8) / SAMTAL.charmDiv;
+  const likhet = 1 - d / 40;
+  const ut = r.chem * SAMTAL.utKemi + likhet * SAMTAL.utLikhet + (stat(g, 'empati', now) + stat(p, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (vanCharm(p, now) - 8) / SAMTAL.charmDiv;
   return clamp(ut * GASTREL.ut + r.op / 100 - r.irr, -1, 1);
 }
 // det handlaren kräver gånger det här: mindre för den hen gillar, mer för den hen inte gillar

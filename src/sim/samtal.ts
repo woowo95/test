@@ -74,7 +74,11 @@ export const SAMTAL = balans('samtal', {
   utAvdrag: 0.55,
   utBrus: 1.4,
   slaktUt: 0.35, // släkt går det så här mycket bättre för
-  charmDiv: 15, // charmen hos den andra (karisma och skönhet, 0 till 20) ger (charm - 8) / charmDiv till vänskapen (like)
+  charmDiv: 15, // charmen hos den andra (vanCharm, 0 till 20) ger (charm - 8) / charmDiv till vänskapen (like)
+  // karisman och skönheten påverkar både vänskapen och förälskelsen, men olika mycket (steg 16.3.338): vikterna i var och en
+  // blir 1 tillsammans, så att den som har lika mycket av båda får just det talet
+  vanKarisma: 0.75, vanSkonhet: 0.25, // i vänskapen (vanCharm)
+  romKarisma: 0.25, romSkonhet: 0.75, // i förälskelsen (romCharm)
   // vad ett samtal ger: relationen ändras med vikten gånger (ut + like), där like är charmen. Vikten per slag (SAMTALSSLAG nedan):
   vSmaprat: 1,
   vSkamt: 1.6,
@@ -96,7 +100,7 @@ export const SAMTAL = balans('samtal', {
   berattaInt: 0.5,
   berattaDiv: 20,
   ledTanke: 240, // ett samtal (inte gräl) får den vuxna att tänka på ledarskap i så här många sekunder (steg 3.5.1, teknik.ts)
-  flirtAtt: 40, // attraktionen (skönhet och karisma hos den andra) är (skönhet + karisma) / flirtAtt, och romansen ökar med (ut + attraktion) * flirtRomOk
+  flirtAtt: 20, // attraktionen är den andras dragning (romCharm, 0 till 20) / flirtAtt, och romansen ökar med (ut + attraktion) * flirtRomOk
   flirtRomOk: 4,
   umgange: 0.06, // båda blir så här mycket mer sociala av ett samtal
   gavaMin: -0.5, // frågar man efter en gåva (mat, ved, redskap) om ut + like är över detta
@@ -205,6 +209,9 @@ export function forsonChans(s: State, a: Person, b: Person, r: Rel, mood = moodO
   const tr = troOf(s, a.tro), forlat = tr && (skalaV(tr, 'forlat') ?? 0) > 70;
   return stat(a, 'empati', s.now) / SAMTAL.forsonEmpati * Math.max(0, 1 - SAMTAL.forsonSed * clamp(s.seder?.v.fejd ?? 0, -1, 1)) * (forlat ? 1 + SAMTAL.forsonTro : 1);
 }
+// hur lätt andra fäster sig vid p, 0 till 20: som vän (karisman väger tyngst) och som förälskelse (skönheten väger tyngst)
+export const vanCharm = (p: Person, now: number) => stat(p, 'karisma', now) * SAMTAL.vanKarisma + stat(p, 'skonhet', now) * SAMTAL.vanSkonhet;
+export const romCharm = (p: Person, now: number) => stat(p, 'karisma', now) * SAMTAL.romKarisma + stat(p, 'skonhet', now) * SAMTAL.romSkonhet;
 export function converse(s: State, a: Person, others: Person[], events?: TalkEvent[]): Person | undefined {
   const now = s.now;
   if (!others.length) return;
@@ -231,10 +238,9 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
 
   // hur samtalet går: kemi, likhet och empati, och hur charmig och vacker den andra är. Den med låg karisma och
   // skönhet blir lättare illa omtyckt.
-  const charm = (stat(b, 'karisma', now) + stat(b, 'skonhet', now)) / 2;
   let out = r.chem * SAMTAL.utKemi + similarity(a, b) * SAMTAL.utLikhet + (stat(a, 'empati', now) + stat(b, 'empati', now)) / SAMTAL.utEmpati - SAMTAL.utAvdrag + (rnd(s, 'samtal', a) - 0.5) * SAMTAL.utBrus;
   // charmen påverkar vänskapen, inte förälskelsen (den har egen dragning), och inte mellan par och släkt
-  const like = a.partner === b.id || isKin(a, b) ? 0 : (charm - 8) / SAMTAL.charmDiv;
+  const like = a.partner === b.id || isKin(a, b) ? 0 : (vanCharm(b, now) - 8) / SAMTAL.charmDiv;
   if (isKin(a, b)) out += SAMTAL.slaktUt;
   if (kind === 'försoning') { // slagen och det onda den ena sagt om den andra sitter i (steg 16.1.180); går det illa blir det ett gräl
     out -= SAMTAL.forsonMinne * ((r.minns?.slag ?? 0) + (r.minns?.illa ?? 0));
@@ -262,7 +268,7 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
     if (kind === 'tröst' && out + like > SAMTAL.trostMin) tanke(b, 'troststes', now, { namn: a.name, v: SAMTAL.trostTanke, tid: SAMTAL.trostTim * HOUR });
     if (kind === 'berättelse') { a.skill.berattande = clamp(a.skill.berattande + SAMTAL.berattaLar * (SAMTAL.berattaInt + a.pot.intelligens / SAMTAL.berattaDiv), 0, 20); a.skill.skaldskap = clamp(a.skill.skaldskap + SAMTAL.skaldLar * SAMTAL.berattaLar * (SAMTAL.berattaInt + a.pot.intelligens / SAMTAL.berattaDiv), 0, 20); }
     if (kind === 'flirt') {
-      const att = (stat(b, 'skonhet', now) + stat(b, 'karisma', now)) / SAMTAL.flirtAtt;
+      const att = romCharm(b, now) / SAMTAL.flirtAtt;
       const d = out + att > 0 ? dampning(s, a, b.id, 'karlek') * dampning(s, b, a.id, 'karlek') : 1; // långsammare mot lögnaren och den våldsamma (steg 10.8.4)
       r.rom = clamp(r.rom + (out + att) * SAMTAL.flirtRomOk * d, 0, 100);
     }

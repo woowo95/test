@@ -191,6 +191,37 @@ SCENARIER.samtal = {
   },
 };
 
+SCENARIER.charmvikt = {
+  text: 'Karisman väger tyngst i vänskapen och skönheten i förälskelsen (steg 16.3.338): tre lika personer med samma kemi, likhet och empati pratar lika mycket med samma person. Den karismatiska (17 och 3) får den starkaste vänskapen och den vackra (3 och 17) den starkaste förälskelsen, och den som har 17 i båda ligger högst i båda. Handlaren tycker om dem med samma vikter som vänskapen',
+  kor: () => {
+    const SAMTAL_N = 25, BYAR = 60, van = [0, 0, 0], rom = [0, 0, 0], prat = [0, 0, 0];
+    const slag: [karisma: number, skonhet: number][] = [[17, 3], [3, 17], [17, 17]];
+    let par = 0;
+    for (let i = 0; i < BYAR; i++) slag.forEach(([karisma, skonhet], j) => {
+      // samma by, samma två och samma slump varje gång; bara den andras karisma och skönhet skiljer
+      const s = createState(1 + i, START); klockan(s, 12);
+      const a = nyInvanare(s, 'm', 25), b = nyInvanare(s, 'k', 25);
+      for (const p of [a, b]) for (const k of SIM.STATS) p.pot[k] = 10;
+      Object.assign(b.pot, { karisma, skonhet });
+      const r = getRel(s, a, b); r.chem = 0; r.op = 0; r.rom = 0;
+      for (let n = 0; n < SAMTAL_N; n++) SIM.converse(s, a, [b]);
+      van[j] += r.op / BYAR; rom[j] += r.rom / BYAR; prat[j] += r.talks;
+      if (a.partner !== undefined) par++;
+    });
+    // handlaren: samma bybo med de tre sorternas egenskaper
+    const s = createState(6, START); rikBy(s); SIM.skickaHandlare(s);
+    const h = s.handlare!, p = living(s).find(q => SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!;
+    const tycke = slag.map(([karisma, skonhet]) => { Object.assign(p.pot, { karisma, skonhet }); return SIM.gillar(s, h, p); });
+    const f = (l: number[], d = 1) => `karismatisk ${l[0].toFixed(d)}, vacker ${l[1].toFixed(d)}, båda ${l[2].toFixed(d)}`;
+    return [
+      [`alla har pratat lika mycket (${prat.join(', ')} samtal), och inga blev ett par under tiden (${par})`, prat.every(n => n === SAMTAL_N * BYAR) && par === 0],
+      [`den karismatiska har starkare vänskap än den vackra, och den med båda starkast (${f(van)})`, van[0] > van[1] && van[2] > van[0]],
+      [`den vackra har starkare förälskelse än den karismatiska, och den med båda starkast (${f(rom)})`, rom[1] > rom[0] && rom[2] > rom[1]],
+      [`handlaren tycker mer om den karismatiska än om den vackra, och mest om den med båda (${f(tycke, 2)})`, tycke[0] > tycke[1] && tycke[2] > tycke[0]],
+    ];
+  },
+};
+
 SCENARIER.liv = {
   lang: true,
   text: 'Födsel och åldrande: ett par får ett barn med rätt mor och far, barnets far är den hon blev gravid med, en mor som dör i barnsäng gör inget mer, och styrkan växer upp i åren och avtar på äldre dagar (att trängsel leder till flytt prövas i utflyttning)',
