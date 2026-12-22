@@ -19,13 +19,13 @@ export const VK = 16; // punkter per världsruta
 // tecknens färger, en bokstav per ton ur paletten (punkt = genomskinligt)
 export const TECKENPAL: Record<string, string> = {
   k: farg('kol', 0), K: farg('kol', 3),
-  j: farg('jord', 1), J: farg('jord', 2), l: farg('jord', 3),
+  E: farg('jord', 0), j: farg('jord', 1), J: farg('jord', 2), l: farg('jord', 3),
   y: farg('senap', 3), Y: farg('senap', 1),
   r: farg('rost', 2), R: farg('rost', 1),
   g: farg('oliv', 1), G: farg('oliv', 3),
   b: farg('barr', 1), B: farg('barr', 3),
   d: farg('skiffer', 1), s: farg('skiffer', 2), S: farg('skiffer', 3),
-  w: farg('ben', 3), W: farg('ben', 1),
+  w: farg('ben', 3), W: farg('ben', 1), v: farg('ben', 2),
 };
 // raderna fylls ut till 16 × 16 (det som saknas är genomskinligt)
 const t = (...r: string[]) => Array.from({ length: VK }, (_, i) => (r[i] ?? '').padEnd(VK, '.').slice(0, VK));
@@ -44,9 +44,9 @@ export const TECKEN: Record<string, string[]> = {
   sten: t('', '', '......y', '......kk', '.....kSSk', '.....kSdk', '.....kSdk', '.....kSdk', '.....kSdk', '....kkkkkk'),
   hog: t('', '', '', '', '', '.......kk', '.....kkGGkk', '....kGGGgggk', '...kGGGggggk', '..kGGgggggggk', '..kkkkkkkkkkk'),
   runsten: t('', '', '.....kkk', '....kSSSk', '....kSrSk', '....krSrk', '....kSrSk', '....kSrdk', '....kSSdk', '...kkkkkkk'),
-  kors: t('......kkkk', '......kllk', '......kJjk', '...kkkkJjkkkk', '...klllllllJk', '...kJlJJJJJjk', '...kkkkJjkkkk', '......kJjk', '......kJjk', '......kJjk', '......kJjk', '......kJjk', '....kJlJjjJk', '...kJJjJjJjjk', '....kkkkkkkk'),
+  kors: t('......EEEE', '......EllE', '......EJjE', '...EEEEJjEEEE', '...ElllllllJE', '...EJlJJJJJjE', '...EEEEJjEEEE', '......EJjE', '......EJjE', '......EJjE', '......EJjE', '......EJjE', '....EJlJjjJE', '...EJJjJjJjjE', '....EEEEEEEE'),
   vagn: t('', '', '', '', '', '....kkk.kkk', '...kwwWkwwWk', '...kWWWkWWWk', '.kkkkkkkkkkkkkkk', '.kJlJJJJJlJJk', '.kkkkkkkkkkk', '....kjJjk', '...kjJkJjk', '....kjJjk', '.....kkk'),
-  packning: t('', '', '', '', '', '.kkkkkkkkkkkkk', '.kllJlllJllJJk', '.klJllJlJllJJk', '.klJlJlJlJlJJk', '.kkkkklJJkkkkk', '.kJJjkJWJkjJjk', '.kjJjjkkkjJjjk', '.kJjjJjjjJjjjk', '.kjjjjjjjjjjjk', '.kkkkkkkkkkkkk'),
+  packning: t('', '', '', '', '', '.EEEEEEEEEEEEE', '.EllJlllJllJJE', '.ElJllJlJllJJE', '.ElJlJlJlJlJJE', '.EEEEElJJEEEEE', '.EJJjEJvJEjJjE', '.EjJjjEEEjJjjE', '.EJjjJjjjJjjjE', '.EjjjjjjjjjjjE', '.EEEEEEEEEEEEE'),
   bro: t('', '', '', '', '', '..kkkkkkkkkkkk', '..kJJJJJJJJJJk', '..kJkkkkkkkkJk', '..kJk......kJk', '..kk........kk'),
   spang: t('', '', '', '', '', '', '...kkkkkkkkkk', '...kJlJlJlJlk', '...kkkkkkkkkk'),
   stubbe: t('', '', '', '', '', '', '.....kkkk', '....klJlJk', '....kJJJJk', '....kjJJjk', '...kjkkkkjk'),

@@ -109,7 +109,7 @@ export const PAL: Record<string, Record<string, string>> = {
   honung: { o: '#24201d', h: '#b2921b', H: '#d8b25f', d: '#906f0f', v: '#694902', z: 'rgba(36,32,29,.30)' }, // steg 10.7.25, platshållare
   blomma: { o: '#24201d', g: '#647025', l: '#898b4c', y: '#d8b25f', c: '#bd753e', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.7.3, platshållare
   bildsten: { o: '#24201d', g: '#8a9c9e', m: '#61767a', r: '#a14808', b: '#3f2415', d: '#474138', y: '#d8b25f', z: 'rgba(36,32,29,.30)' }, // steg 10.7.1, platshållare
-  bokhylla: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', r: '#742a01', g: '#4b4f00', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.6.16, platshållare
+  bokhylla: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#7d5b40', r: '#742a01', g: '#4b4f00', n: '#474138', w: '#dad0bb', z: 'rgba(36,32,29,.30)' }, // steg 10.6.16, platshållare
   varubord: { o: '#24201d', a: '#3f2415', b: '#5e3c24', c: '#987e62', d: '#7d5b40' }, // steg 14.1.8
   vapenstall: { o: '#24201d', b: '#5e3c24', c: '#987e62', m: '#8a9c9e', g: '#61767a' }, // steg 15.5.3, platshållare: vapenstället
   rustningsstall: { o: '#24201d', b: '#5e3c24', l: '#7d5b40', L: '#987e62', m: '#8a9c9e' }, // steg 15.5.3, platshållare: rustningsstället
