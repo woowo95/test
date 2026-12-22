@@ -5569,9 +5569,10 @@ SCENARIER.krukbranning = {
     const val = SIM.krukaBrannaVal(s, p);
     // ägaren väljer den: alla andra vuxna är upptagna, och hen har allt annat hen behöver
     for (const q2 of vuxna(s)) if (q2 !== p) q2.task = { act: 'vila', phase: 'do', tx: q2.x, ty: q2.y, until: s.now + 24 * HOUR, carry: 0, why: '' } as SIM.Task;
+    // (bärandet är kort och ryms ofta i ett steg: loggen säger också att det var hen som bar)
     let bar = false, vidElden = false, h = 0;
     for (; h < 24 && k.ler !== undefined && SIM.tingOf(s).includes(k); h++) {
-      kor(s, 1, s2 => { s2.fire.lit = true; s2.fire.fuel = Math.max(s2.fire.fuel, 50); if (p.task?.act === 'krukaBranna') bar = true; if (k.x !== undefined && Math.hypot(k.x - e.x, k.y! - e.y) <= KRUKA.nara) vidElden = true; });
+      kor(s, 1, s2 => { s2.fire.lit = true; s2.fire.fuel = Math.max(s2.fire.fuel, 50); if (p.task?.act === 'krukaBranna' || s2.log.some(l => l.ids?.includes(p.id) && l.text.includes('lerkruka till elden'))) bar = true; if (k.x !== undefined && Math.hypot(k.x - e.x, k.y! - e.y) <= KRUKA.nara) vidElden = true; });
     }
     const brand = !SIM.tingOf(s).includes(k) || k.ler === undefined;
     const pct = (x: number) => `${Math.round(x * 100)} %`;
