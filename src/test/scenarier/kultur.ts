@@ -2919,7 +2919,7 @@ SCENARIER.buden = {
     for (const p of b2.v) delete p.tek!.ledarskap;
     const dag2 = b2.s.now - (b2.s.now % 86400000);
     const ettBud = () => b2.tr.roster?.find(o => o.f === 'nyttBud' || o.f === 'bytBud'); // planen för trons hus är inget bud och kan komma före
-    for (let d = 1; d <= 60 && !ettBud(); d++) { b2.s.now = dag2 + d * 86400000 + 20 * 3600000; SIM.kyrkaKvall(b2.s); }
+    for (let d = 1; d <= 60 && !ettBud(); d++) { b2.s.now = dag2 + d * 86400000 + 20 * 3600000; b2.tr.skord = b2.s.now; /* goda skördar: högtiden lyfts när festen behövs (steg 16.3.301) */ SIM.kyrkaKvall(b2.s); }
     const forstaBud = ettBud();
     // de nya förbuden (steg 10.3.22), i en egen by
     const b3 = medTro(6, 4), s3 = b3.s, tr3 = b3.tr;
