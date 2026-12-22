@@ -437,6 +437,9 @@ export function synsFor(s: State, k: Lager): (i: number) => number {
   };
 }
 const sasong = (s: State, k: FyndId) => (FYND[k].arstid?.[ageIndex(s)] ?? 1) * (s.sjoTorr?.pa ? FYND[k].torka ?? 1 : 1);
+// hur rik rutan är mot den rikaste orörda rutan just nu, 0 till 1 (steg 16.3.262): richness delad med toppen i den här årstiden (och
+// torkan), så att den som söker efter något som växer glest på våren går dit det finns mest av det. 0 när det inte växer alls
+export function rikNu(s: State, k: FyndId, x: number, y: number) { const t = FYND[k].topp * sasong(s, k); return t > 0 ? richness(s, k, x, y) / t : 0; }
 // var det växer just nu, med årstiden men utan uttaget: det man ser av buskar och spår även när det är plockat
 export const vaxerAt = (s: State, k: Lager, i: number) => iLagret(s, i) ? 0 : vaxerUte(s, k, i);
 function vaxerUte(s: State, k: Lager, i: number) {

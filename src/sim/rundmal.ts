@@ -1,7 +1,6 @@
 // Turens mål (steg 13.10.7; granskaren efter 16.3): det den som samlar gick ut efter och det enda hen tar med sig. Hö och grenar
 // (turMal i eld.ts), en vild ört som ett projekt eller förrådet hämtar (task.hamtar, VILDA_ORTER) eller de vilda grödornas frön
 // (task.fron). Här står också de vilda örterna som plockas på samlarrundan. Rundan och plocket står i steg.ts
-import { balans } from './balans';
 import { blocked } from './byggnad';
 import { tandStalle, turMal } from './eld';
 import { ACTS } from './handlingar';
@@ -9,13 +8,10 @@ import { amountOf } from './lager';
 import { blommaVill } from './kruka';
 import { underBuffert } from './forradsmal';
 import { FYND, helaSaker, richness } from './fynd';
-import { vildaFro, vildFronRik } from './odling';
+import { vildaFro, vildaFronVaxer } from './odling';
 import { HOST, SOMMAR, ageIndex } from './tid';
 import { DAY, type Person, type State, type Task, W, inMap } from './typer';
 
-export const RUNDMAL = balans('rundmal', {
-  rik: 0.3, // den som gått ut efter vilda frön plockar på en ruta där de växer minst så här rikt, räknat mot toppen (som ODLING.froLeta)
-});
 const VAXTAR = [1, 2]; // vår och sommar
 // de vilda växterna som plockas i förbifarten på samlarrundan, som saker på rutan där hen plockar (bredvidPa i steg.ts, steg
 // 16.3.262), i tidsåldrarna ar: röllekan alltid (steg 7.6.3 och 9.7.15), ängsblommorna när byn vill ha blommor till krukorna (steg 10.7.3) och måran när byn vill ha den till färgbadet (steg 13.3.2)
@@ -49,9 +45,9 @@ export function rundMal(tk: Pick<Task, 'act' | 'hamtar' | 'fron' | 'tandmat'>): 
   if (v) return [v.k];
   return tk.fron ? vildaFro() : undefined;
 }
-// finns målet på rutan för den som gått ut efter en vild ört (en sak att plocka) eller vilda frön (växer de rikt nog, RUNDMAL.rik)?
+// finns målet på rutan för den som gått ut efter en vild ört (en sak att plocka) eller vilda frön (växer de rikt nog, vildaFronVaxer)?
 export function malHar(s: State, tk: Pick<Task, 'hamtar' | 'fron' | 'items'>): ((x: number, y: number) => boolean) | undefined {
-  if (tk.fron) return (x, y) => vildFronRik(s, x, y, tk.items) >= RUNDMAL.rik;
+  if (tk.fron) return (x, y) => vildaFronVaxer(s, x, y, tk.items);
   const v = VILDA_ORTER.find(o => o.k === tk.hamtar);
   return v && ((x, y) => ortPaRutan(s, v, x, y) > 0);
 }
