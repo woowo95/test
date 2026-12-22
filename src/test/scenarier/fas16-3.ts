@@ -6539,7 +6539,7 @@ type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true }
 type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
 type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
 // De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
-// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.412–16.3.414 bygger in dem
+// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.413 och 16.3.414 bygger in resten
 const VALDA_SAKNAS = [
   // steg 16.3.411: större än rutan (39 × 15, 25 × 11 och 18 × 17 punkter), så en hög av dem ryms inte. Listorna visar dem i rutans storlek (lin_hel,
   // salva_hel och horn_hel) tills de ritats om, som bilderna i bildstil/hogbilder.json
@@ -6561,7 +6561,7 @@ const VALDA_SAKNAS = [
   'f10_gudabild_fler:gudabild_oden f10_gudabild_fler:gudabild_freja f10_gudabild_fler:gudabild_njord f10_gudabild_fler:gudabild_hast',
   'f7_snoskor:snoskor_vargskinn bild_jarngryta:jarngryta bild_jarnspjut:jarnspjut bild_svard:svard',
 ].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 79; // så lång är listan efter steg 16.3.411 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
+const VALDA_MEST = 70; // så lång är listan efter steg 16.3.412 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {
