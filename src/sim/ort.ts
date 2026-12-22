@@ -159,7 +159,7 @@ export function kannerOrt(s: State, p: Person, nr: number): number | undefined {
   return m === undefined ? n : n === undefined ? m : Math.max(m, n);
 }
 // platsen gästen g kommer ifrån: klanens by eller byn i världen hen flyttade ifrån
-const gastHemRad = (s: State, g: Person) => klanById(s, g.gast?.klan)?.rad ?? g.gast?.hemRad; // gästens hemby (fynd 252)
+export const gastHemRad = (s: State, g: Person) => klanById(s, g.gast?.klan)?.rad ?? g.gast?.hemRad; // gästens hemby (fynd 252)
 export function gastHemOrt(s: State, g: Person): number | undefined {
   const vl = s.varld, rad = gastHemRad(s, g);
   return vl && rad !== undefined ? byPlats(vl, rad)?.nr : undefined;

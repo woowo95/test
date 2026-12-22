@@ -6681,3 +6681,45 @@ SCENARIER.sandebudgava = {
     ];
   },
 };
+
+// ---------- gästen som dör i en strid (steg 16.3.244) ----------
+SCENARIER.gaststrid = {
+  text: 'En gäst som dör i en strid på kartan dör som andra gäster (steg 16.3.244, fall i kartstrid.ts och gastDor i gastvardag.ts): sändebudet och marknadsgästen som en bybo dödar i ett slagsmål får var sin kvarleva och en notis, och deras hembyar ser att byn dödat en av dem. Dödar en annan gäst budet ändras inte synen på byn. Handlaren som dör i en strid avslutar besöket. En rövare i en flock ligger kvar som en fallen fiende',
+  kor: () => {
+    const ny = () => {
+      const s = SIM.createState(6, START), kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!;
+      klockan(s, 10); setFood(s, 200); rad.syn!.inst = 0;
+      return { s, kl, rad };
+    };
+    const doden = (b: ReturnType<typeof ny>, p: SIM.Person, av: SIM.Person, efter?: SIM.Efter) => {
+      const { s, rad } = b;
+      av.x = p.x + 0.8; av.y = p.y; av.pot.styrka = 20; av.pot.mod = 20; av.skill.narstrid = 20; if (av.gast) SIM.gastVapenSatt(s, av, 'flintspjut'); else SIM.addTool(s, 'flintspjut', av).hos = av.id;
+      p.pot.mod = 20; p.pot.aggression = 20; p.skill.narstrid = 10; p.blod = 0.6; SIM.gastVapenSatt(s, p, 'flintspjut'); // en stark motståndare mot en sårad gäst som slår tillbaka
+      for (let n = 0; n < 5 && p.died === undefined; n++) { // hinner gästen undan eller ge upp kommer angriparen igen
+        if (n) { av.x = p.x + 0.8; av.y = p.y; av.blod = 1; }
+        SIM.kartStridBorja(s, 'doda', [[av], [p]], 'i scenariot', efter);
+        for (let i = 0; i < 6000 && p.died === undefined && s.kartStrider?.length; i++) { s.now += 200; SIM.kartStridSteg(s, 0.2); }
+      }
+      const kvar = (s.kvarlevor ?? []).filter(q => q.namn === p.name), notiser = (s.notiser?.lista ?? []).filter(n => n.id === 'gast' && n.ids.includes(p.id)).flatMap(n => n.rader).filter(x => x.includes(`${p.name} `) && x.includes(' dog '));
+      return { dog: p.died !== undefined, orsak: p.cause, kvar: kvar.map(q => q.k), dar: kvar.every(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)), notiser, syn: SIM.relation(s.varld!, rad.nr, s.varld!.huvud!) };
+    };
+    const bud = (b: ReturnType<typeof ny>) => SIM.sandebud(b.s, b.rad.nr, 'besked')!;
+    const torg = (b: ReturnType<typeof ny>) => { const c = SIM.bynsMitt(b.s), g = SIM.nyMarknadsgast(b.s, b.kl, { x: c.x, y: c.y, t: b.s.now, slut: b.s.now + SIM.DAY, lust: {}, byten: 0 })!; g.x = c.x; g.y = c.y; g.gast!.fas = 'pratar'; return g; };
+    const a = ny(), ra = doden(a, bud(a), vuxna(a.s)[0]!);
+    const m = ny(), rm = doden(m, torg(m), vuxna(m.s)[0]!);
+    const o = ny(), ro = doden(o, bud(o), torg(o));
+    const h = ny(); SIM.handlarFram(h.s, h.rad.nr); SIM.handlarVantarTimme(h.s);
+    const hand = SIM.hp(h.s, h.s.handlare!), rh = doden(h, hand, vuxna(h.s)[0]!);
+    const f = ny(); rovarGang(f.s, 1); const rov = f.s.people.find(p => p.gast?.sort === 'rovare')!, flock = SIM.rovarFlockar(f.s)[0]!, rf = doden(f, rov, vuxna(f.s)[0]!, { typ: 'rovare', egen: true, flock: flock.id });
+    const vis = (r: typeof ra) => `dog ${r.orsak}, kvarlevor ${r.kvar.join(', ') || 'inga'}, notis "${r.notiser.join(' / ')}", hembyns syn 0 → ${r.syn}`;
+    const ratt = (r: typeof ra) => r.dog && r.kvar.length === 1 && r.kvar[0] === 'framling' && r.dar && r.notiser.length === 1;
+    return [
+      [`sändebudet som en bybo dödar: ${vis(ra)}`, ratt(ra)],
+      [`budets hemby ser att byn dödat en av dem (${ra.syn})`, ra.syn === -SIM.BYREL.dodade],
+      [`marknadsgästen som en bybo dödar: ${vis(rm)}`, ratt(rm) && rm.syn === -SIM.BYREL.dodade],
+      [`sändebudet som en annan gäst dödar: ${vis(ro)}`, ratt(ro) && ro.syn === 0],
+      [`handlaren: ${vis(rh)}, besöket ${h.s.handlare ? 'pågår' : 'är slut'}`, ratt(rh) && h.s.handlare === undefined && rh.syn === -SIM.BYREL.dodade],
+      [`rövaren i en flock: kvarlevor ${rf.kvar.join(', ')}`, rf.dog && rf.kvar.length === 1 && rf.kvar[0] === 'fiende'],
+    ];
+  },
+};

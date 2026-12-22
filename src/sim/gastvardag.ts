@@ -38,6 +38,9 @@ import { notis } from './notiser';
 import { handlarenDog } from './handel';
 import { gastTingBort, gasterNu, type GastSort } from './gast';
 import { tanke } from './tankar';
+import { gastKrok } from './efterstrid';
+import { byHandelse } from './byrel';
+import { gastHemRad, hemRad } from './ort';
 
 export const GASTVARD = balans('gastvard', {
   matsack: 6, // portionerna i packningen när gästen kommer
@@ -163,17 +166,22 @@ export function gastVardag(s: State, dtSec: number, varme: (p: Person) => number
 }
 
 // gästen dör: kroppen ligger kvar så att byborna kan begrava den (kvarlevor.ts), handlarens besök tar slut och rövaren
-// lämnar flocken
-export function gastDor(s: State, p: Person, orsak: string) {
+// lämnar flocken. av = den som dödade hen i en strid (kartstrid.ts): är det en bybo ser gästens hemby det som att byn dödade
+// en av dem (raden dodade i BYHANDELSER, steg 16.3.244)
+export function gastDor(s: State, p: Person, orsak: string, av?: Person) {
   p.died = s.now; p.cause = orsak; p.task = undefined;
   gastTingBort(s, p, true); // det hen ägde ligger kvar där hen dog och blir byns
   count(s, 'gaster doda');
   nyKvarleva(s, 'framling', p, p.name); // en egen rad i KVARLEVOR (steg 10.4.13)
   if (p.gast!.sort === 'handlare' && s.handlare?.id === p.id) handlarenDog(s, s.handlare);
   for (const f of rovarFlockar(s)) if (f) f.folk = f.folk.filter(id => id !== p.id);
+  const vl = s.varld, byn = hemRad(s), hemby = gastHemRad(s, p);
+  if (av && !av.gast && vl && byn !== undefined && hemby !== undefined) byHandelse(vl, 'dodade', byn, hemby);
   const t = `${p.name}${p.gast!.hem ? ' från ' + p.gast!.hem : ''} dog ${orsak}.`;
   log(s, t, 'death', [p.id]); notis(s, 'gast', t, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) });
 }
+
+gastKrok.dor = gastDor; // en strid på kartan (kartstrid.ts, som inte importerar den här filen: cirkeln)
 
 // ---------- marknadsgästens fritid (steg 16.1.165): registret GASTFRITID ----------
 // Medan gästen väntar på att marknaden öppnar och när ingen byter med hen lever hen som folk gör: samtalar, går omkring, vilar,
