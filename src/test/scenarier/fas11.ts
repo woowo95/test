@@ -3570,7 +3570,7 @@ SCENARIER.bykrig = {
 
 SCENARIER.sandebud = {
   lang: true,
-  text: 'Sändebudet (steg 11.6.23): staten eller kyrkan i huvudbyn sänder en bybo med ett vänligt (+3) eller ovänligt (−6) besked till en granne, med eller utan gåva; beskedet verkar först när budet kommit fram. Grannbyarnas bud kommer ur världens kö som gäster och verkar efter samtalet med ledaren. Raden besked i BYHANDLINGAR, RESMAL.sandebud, GASTSORTER.sandebud',
+  text: 'Sändebudet (steg 11.6.23): staten eller kyrkan i huvudbyn sänder en bybo med ett vänligt (+3) eller ovänligt (−6) besked till en granne, med eller utan gåva; beskedet verkar först när budet kommit fram. Grannbyarnas bud kommer ur världens kö som gäster och verkar efter samtalet med ledaren, som då får en tanke efter tonen (steg 16.3.247). Raden besked i BYHANDLINGAR, RESMAL.sandebud, GASTSORTER.sandebud',
   kor: () => {
     const s0 = utanFarder(SIM.cloneState(testBy(3))), vl0 = s0.varld!, hb = SIM.byPlats(vl0, vl0.huvud!)!;
     const mal = grannby(vl0, hb, 0, r => !!r.syn);
@@ -3609,6 +3609,21 @@ SCENARIER.sandebud = {
     const prat = g.gast?.fas === 'pratar', rgPrat = (SIM.relation(vg, vg.huvud!, rnr) ?? 0) - rg0;
     sg.now = (g.gast!.till ?? sg.now) + 1; SIM.framlingSteg(sg, 1);
     const rgEfter = (SIM.relation(vg, vg.huvud!, rnr) ?? 0) - rg0, skinnIn = SIM.amountOf(sg, 'skinn') - skinn0;
+    // tanken efter tonen (steg 16.3.247): den som tog emot budet får den när samtalet är slut, inte förut
+    const tankeEfter = (ton: SIM.BeskedTon, dor = false) => {
+      const st = SIM.cloneState(s0), vt = st.varld!; SIM.mots(vt, rnr, vt.huvud!);
+      const led = SIM.ledarenNu(st) ?? SIM.living(st).find(q => SIM.ageOf(q, st.now) >= SIM.ALDER.vuxen)!; (st.styre ??= {} as NonNullable<typeof st.styre>).ledare = led.id;
+      const bt = SIM.sandebud(st, rnr, ton)!; bt.x = led.x; bt.y = led.y + 0.8;
+      const har = () => ({ god: SIM.harTanke(led, ['vanligtBesked'], st.now), dalig: SIM.harTanke(led, ['ovanligtBesked'], st.now), v: led.thoughts.filter(x => x.until > st.now && (x.k === 'vanligtBesked' || x.k === 'ovanligtBesked')).reduce((a, x) => a + x.v, 0) });
+      SIM.framlingSteg(st, 1);
+      const borjan = har(), pratar = bt.gast?.fas === 'pratar' && bt.gast.prat === led.id, till = bt.gast!.till!;
+      if (dor) SIM.die(st, bt, 'varg'); else { st.now = till - 1; SIM.framlingSteg(st, 1); }
+      const fore = har();
+      st.now = till + 1; SIM.framlingSteg(st, 1);
+      const andra = SIM.living(st).filter(q => q.id !== led.id && SIM.harTanke(q, ['vanligtBesked', 'ovanligtBesked'], st.now)).length;
+      return { pratar, tidigt: borjan.god || borjan.dalig || fore.god || fore.dalig, efter: har(), andra };
+    };
+    const tv = tankeEfter('besked'), to = tankeEfter('ovanligt'), td = tankeEfter('besked', true);
     // ett bud som dör innan samtalet ändrar inget
     const sd = SIM.cloneState(s0), vd = sd.varld!; SIM.mots(vd, rnr, vd.huvud!);
     const gd = SIM.sandebud(sd, rnr, 'besked')!, rd0 = SIM.relation(vd, vd.huvud!, rnr);
@@ -3636,6 +3651,8 @@ SCENARIER.sandebud = {
       [`budet väljs som en resa (${plan ? `värde ${plan.varde}` : 'ingen'}), budet är sänt och relationen är densamma medan det är på väg`, vagen],
       [`grannens bud i huvudbyn: ingen ändring när det kommit fram (${rgPrat}), ${rgEfter} efter samtalet`, prat && rgPrat === 0 && rgEfter < 0],
       [`gåvan från grannen kommer i hela saker i förrådet (${skinnIn} skinn)`, skinnIn === 3],
+      [`efter ett vänligt besked har ledaren den goda tanken (${tv.efter.v}) och efter ett ovänligt den dåliga (${to.efter.v}), och ingen annan har den`, tv.pratar && to.pratar && tv.efter.god && !tv.efter.dalig && tv.efter.v > 0 && to.efter.dalig && !to.efter.god && to.efter.v < 0 && tv.andra + to.andra === 0],
+      ['ingen av tankarna finns innan samtalet är slut, och dör budet under samtalet kommer ingen', !tv.tidigt && !to.tidigt && td.pratar && !td.tidigt && !td.efter.god && !td.efter.dalig],
       ['ett bud som dör innan samtalet ändrar inget', dod],
       [`i världen: tonen är ovänlig mot den byn ser ner på (${tonLag}) och vänlig annars (${tonHog}), ingen ändring på vägen (${wVag}), +${wFram} framme${f.gava ? ` med en gåva (${f.n} ${f.g})` : ''}`, tonLag === 'ovanligt' && tonHog === 'besked' && wVag === 0 && (f.gava ? wFram > SIM.BYREL.besked : wFram === SIM.BYREL.besked)],
       [`i en värld i 40 dygn: ${st.radbesked_ut ?? 0} bud ut, ${st.radbesked_fram ?? 0} framme, ${st.sandebudKommer ?? 0} till huvudbyn, huvudbyn ville sända ${(st.huvudbud_staten ?? 0) + (st.huvudbud_kyrkan ?? 0)}`, (st.radbesked_ut ?? 0) > 0 && (st.radbesked_fram ?? 0) > 0],

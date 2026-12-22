@@ -315,18 +315,20 @@ export function sandebud(s: State, fran: number, ton: import('./byhandling').Bes
   log(s, `Ett sändebud från ${k.namn} kommer gående mot byn.`, 'move', [p.id]);
   return p;
 }
-// samtalet är slut: sändebudets besked verkar, gåvan läggs i förrådet, och budet går hem
+// samtalet är slut: den som tog emot budet får en tanke efter tonen, beskedet verkar, gåvan läggs i förrådet, och budet går hem
 // budet med lösen för en fånge (steg 11.12.7): fangeval.ts sätter kroken
 export const budKrok: { losen?: (s: State, bud: Person) => void; blirBybo?: (s: State, p: Person, k?: Klan) => void } = {};
 export function beskedVerkar(s: State, p: Person) {
   const g = p.gast!, vl = s.varld, k = klanById(s, g.klan), r = vl?.rader?.find(x => x.nr === g.hemRad);
   g.fas = 'gar'; g.path = undefined; g.pk = undefined;
+  const mott = g.prat === undefined ? undefined : byId(s, g.prat), l = mott && alive(mott) ? mott : undefined; // den som tog emot budet (steg 16.3.247)
+  if (l && g.besked) tanke(l, g.besked === 'besked' ? 'vanligtBesked' : 'ovanligtBesked', s.now);
   if (g.losenFor !== undefined) { budKrok.losen?.(s, p); return; }
   if (!vl || !r || vl.huvud === undefined || !g.besked) return;
   byHandelse(vl, g.besked, r.nr, vl.huvud);
   const gava = gastLamnar(s, p), varde = gava.reduce((a, w) => a + w.n * grundvarde(w.k), 0);
   if (varde > 0) byHandelse(vl, 'gava', r.nr, vl.huvud, gavaRel(varde) / BYREL.gava);
-  const l = ledarenNu(s), vem = l ? l.name : 'byn', vanligt = g.besked === 'besked';
+  const vem = l ? l.name : 'byn', vanligt = g.besked === 'besked';
   const gavaText = gava.length ? `, och lämnade ${och(gava.map(w => antal(w.n, w.k)))} som gåva` : '';
   const text = `${p.name}, sändebud från ${k?.namn ?? 'en grannby'}, bar ${vanligt ? 'ett vänligt' : 'ett ovänligt'} besked till ${vem}${gavaText}.`;
   count(s, vanligt ? 'sandebudVanligt' : 'sandebudOvanligt');
@@ -378,7 +380,7 @@ export function framlingSteg(s: State, dtSec: number) {
       if (kvar <= KLAN.framlingNara) {
         g.fas = 'pratar'; g.till = s.now + KLAN.framlingPrat * MIN; g.path = undefined; g.pk = undefined;
         log(s, `${p.name} från ${klanById(s, g.klan)?.namn ?? 'en grannklan'} pratar med ${l ? l.name : 'byn'}.`, 'move', [p.id, ...(l ? [l.id] : [])]);
-        if (l) { g.prat = l.id; tanke(l, g.sort === 'sandebud' ? 'pratadeSandebud' : 'pratadeFramling', s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
+        if (l) { g.prat = l.id; const pratTanke = (GASTSORTER[g.sort] as GastSortDef).prat; if (pratTanke) tanke(l, pratTanke, s.now); prisIPrat(s, l, p); horOmGast(s, l, p, 1); } // främlingen berättar vad något kostar (steg 10.5.15) och var hen kommer ifrån (steg 11.4.2)
       }
     } else if (g.fas === 'pratar') {
       if (s.now >= (g.till ?? 0)) { if ((GASTSORTER[g.sort] as GastSortDef).efter === 'besked') beskedVerkar(s, p); else framlingBeslut(s, p); }
