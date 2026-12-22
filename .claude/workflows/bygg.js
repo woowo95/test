@@ -1,7 +1,7 @@
 export const meta = {
   name: 'bygg',
   description: 'Bygger steg ur Färdplanen ett i taget: en ny byggare per steg, en granskare som inte sett byggarens resonemang, högst tre varv, och steget bockas av först efter granskarens ja. Ett steg som behöver Björn blir ett kort på Frågor och val, och kedjan går vidare',
-  whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (CLAUDE.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
+  whenToUse: 'När Björn säger "gör 2.5.1", "gör 2.5" eller "gör till och med 2.6.2" (WORKFLOWS.md, Arbetsgången): args { steg: ["2.5.1", "2.5.2"] } i den ordning stegen står i Färdplanen',
   phases: [
     { title: 'Läget', detail: 'Björns svar på byggets kort tas in, och stegen som är avbockade eller väntar på ett kort hoppas över' },
     { title: 'Bygg', detail: 'en ny byggare per steg, och en ny efter varje nej från granskaren' },
@@ -116,7 +116,7 @@ ${o.fran ? `1. Stegets ändringar är commits från ${o.fran} till HEAD. Kör ty
 4. Lägg sedan till "Väntar på kortet <id> i Frågor och val." sist i stegets text.
 ${o.punkter && o.punkter.length ? `Granskarens punkter:\n${o.punkter.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n` : ''}${o.kvar ? `Byggarens anteckning: ${o.kvar}\n` : ''}Ändra inget annat i dokumentet.`
 
-const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (CLAUDE.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
+const GEMENSAMT = 'Du arbetar i workflowet bygg i Samhällssimulatorn (WORKFLOWS.md, Arbetsgången). Du är INNE i workflowet: starta det inte själv och lämna inte uppgiften vidare. Svara på svenska.'
 
 const byggPrompt = (nr, punkter, fran, rek) => `${GEMENSAMT}
 
@@ -127,7 +127,7 @@ Du är byggaren för steg ${nr} i Färdplanen. Bygg det steget och inget annat.
 3. Bygger steget på ett annat steg som inte är avbockat än (steget säger det, eller koden det behöver finns inte): bygg inget och svara med det stegets nummer i beroende.
    Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: skriv frågan i fraga och ett kort i kort (bakgrunden på vanlig svenska utan kod, 2–4 alternativ, din rekommendation först; inget alternativ som tvingar fram ett resultat). Är frågan liten och lätt att ändra senare (ett tal, ett namn, var något visas, en detalj i hur något räknas) och ändrar inte hur spelet fungerar: bygg steget efter rekommendationen och sätt fragaBygd=true. Annars: bygg inget och sätt fragaBygd=false. Kedjan stannar inte för frågan; Björn svarar på kortet senare.
 4. Bygg genom registren och systemen som finns (CLAUDE.md: Kärnan och Principer i koden). Skriv inget villkor som nämner en viss sak, art, handling eller station vid namn där en rad eller ett fält i registret kan säga samma sak, och inget som tvingar fram ett resultat. Scenariot prövar det dokumentet säger ska hända, inte bara att saken finns.
-5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot.
+5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
 6. Committa med stegets nummer först i meddelandet och pusha till grenen du står på.
 7. Bocka INTE av steget, ändra inte Färdplanen och rör inte "Läget just nu": det görs efter granskningen.
 ${rek ? `
