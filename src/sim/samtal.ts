@@ -63,6 +63,8 @@ export const SAMTAL = balans('samtal', {
   flirtRom: 250,
   flirtKemiGr: 0.3,
   flirtKemi: 0.08,
+  flirtKar: 0.5, // chansen att flirta gånger 1 + flirtKar × (karisman hos den som flirtar − 10) / 10, minst flirtMin (steg 16.3.342)
+  flirtMin: 0.3,
   trostHumor: 0.35, // den andra har lägre humör än så här: man tröstar med chansen empati / trostEmpati
   trostEmpati: 25,
   djuptChans: 0.3, // är man goda vänner (över REL.van) blir det ett djupt samtal med så här stor chans
@@ -227,10 +229,11 @@ export function converse(s: State, a: Person, others: Person[], events?: TalkEve
   // med sin ärkefiende grälar man nästan alltid, med en rival lite oftare (steg 3.1.1)
   const gralExtra = arArke(a, b) ? RELT.arkeGral : arRivaler(a, b) ? RELT.rivalGral : 0;
   const ag = Math.max(SAMTAL.gralAggMin, 1 + SAMTAL.gralAgg * franMitt(a, 'aggression', now)) * (1 + RUS.gral * rusAv(a)); // den aggressiva grälar oftare (steg 3.7.6), och den berusade (steg 9.6.15)
+  const fl = Math.max(SAMTAL.flirtMin, 1 + SAMTAL.flirtKar * franMitt(a, 'karisma', now)); // den karismatiska flirtar oftare (steg 16.3.342)
   if ((mood < SAMTAL.gralHumor && rnd(s, 'samtal', a) < SAMTAL.gralHumorChans * ag) || (r.op < REL.gral && rnd(s, 'samtal', a) < SAMTAL.gralOsamsChans * ag) || (gralExtra && rnd(s, 'samtal', a) < gralExtra * ag)) kind = 'gräl';
   else if (forsonChans(s, a, b, r, mood) > 0 && rnd(s, 'samtal', a) < forsonChans(s, a, b, r, mood)) kind = 'försoning';
   else if (a.task?.act === 'beratta') kind = 'berättelse';
-  else if (canFlirt && rnd(s, 'samtal', a) < SAMTAL.flirtBas + r.rom / SAMTAL.flirtRom + (r.chem > SAMTAL.flirtKemiGr ? SAMTAL.flirtKemi : 0) + RUS.flirt * rusAv(a)) kind = 'flirt';
+  else if (canFlirt && rnd(s, 'samtal', a) < (SAMTAL.flirtBas + r.rom / SAMTAL.flirtRom + (r.chem > SAMTAL.flirtKemiGr ? SAMTAL.flirtKemi : 0) + RUS.flirt * rusAv(a)) * fl) kind = 'flirt';
   else if (moodOf(b, now) < SAMTAL.trostHumor && rnd(s, 'samtal', a) < stat(a, 'empati', now) / SAMTAL.trostEmpati) kind = 'tröst';
   else if (r.op > REL.van && rnd(s, 'samtal', a) < SAMTAL.djuptChans) kind = 'djupt samtal';
   else if (rnd(s, 'samtal', a) < SAMTAL.skamtChans) kind = 'skämt';

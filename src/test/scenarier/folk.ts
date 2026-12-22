@@ -224,6 +224,32 @@ SCENARIER.charmvikt = {
   },
 };
 
+SCENARIER.flirtkarisma = {
+  text: 'Den karismatiska flirtar oftare (steg 16.3.342): två ensamma vuxna i samma by har samma kemi till samma person och pratar lika många gånger med hen. Den med karisma 17 flirtar oftare än den med karisma 4, och den med karisma 10 hamnar emellan. Den som redan har en partner flirtar inte med någon annan, hur karismatisk hen än är',
+  kor: () => {
+    const N = 1500, slag = [17, 10, 4], s = createState(1, START); klockan(s, 12);
+    const b = nyInvanare(s, 'k', 25), fru = nyInvanare(s, 'k', 25);
+    const prova = (karisma: number, partner?: Person) => {
+      const a = nyInvanare(s, 'm', 25), ev: TalkEvent[] = [];
+      for (const k of SIM.STATS) a.pot[k] = 10;
+      a.pot.karisma = karisma;
+      if (partner) { a.partner = partner.id; partner.partner = a.id; }
+      a.rngs = { samtal: 7919 }; // samma slump för alla
+      const r = getRel(s, a, b);
+      // varje samtal börjar från samma relation, så att det som räknas är valet och inte hur det gick förra gången
+      for (let n = 0; n < N; n++) { r.chem = 0.2; r.op = 0; r.rom = 0; SIM.converse(s, a, [b], ev); }
+      return { flirt: ev.filter(e => e.kind === 'flirt').length, prat: ev.length };
+    };
+    const [hog, mitt, lag] = slag.map(k => prova(k)), gift = prova(17, fru);
+    return [
+      [`alla har pratat lika mycket (${[hog, mitt, lag, gift].map(x => x.prat).join(', ')} samtal), och ingen blev ett par med henne`, [hog, mitt, lag, gift].every(x => x.prat === N) && b.partner === undefined],
+      [`den med karisma 17 flirtar oftare än den med karisma 4 (${hog.flirt} mot ${lag.flirt} av ${N} samtal)`, hog.flirt > lag.flirt * 1.3],
+      [`den med karisma 10 flirtar mer än den med 4 och mindre än den med 17 (${mitt.flirt})`, mitt.flirt > lag.flirt && mitt.flirt < hog.flirt],
+      [`den som har en partner flirtar inte med någon annan (${gift.flirt})`, gift.flirt === 0],
+    ];
+  },
+};
+
 SCENARIER.liv = {
   lang: true,
   text: 'Födsel och åldrande: ett par får ett barn med rätt mor och far, barnets far är den hon blev gravid med, en mor som dör i barnsäng gör inget mer, och styrkan växer upp i åren och avtar på äldre dagar (att trängsel leder till flytt prövas i utflyttning)',
