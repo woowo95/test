@@ -1,0 +1,36 @@
+{
+ "id": "varubord",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f14_varubord, steg 16.3.410)",
+ "w": 32,
+ "h": 21,
+ "rader": [
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbba",
+  "acccccccccccccccccccccccccccccca",
+  "acaaaaaacaaaaaaccaaaaaacaaaaaaca",
+  "acddddddcddddddccddddddcddddddca",
+  "acddddddcddddddccddddddcddddddca",
+  "acddddddcddddddccddddddcddddddca",
+  "acddddddcddddddccddddddcddddddca",
+  "acddddddcddddddccddddddcddddddca",
+  "acddddddcddddddccddddddcddddddca",
+  "acddddddcddddddccddddddcddddddca",
+  "acccccccccccccccccccccccccccccca",
+  "adddddddddddddddddddddddddddddda",
+  "acccccccccccccccccccccccccccccca",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "..acca....................acca..",
+  "..acca....................acca..",
+  "..acca....................acca..",
+  "..acca....................acca..",
+  "..acca....................acca..",
+  "..acca....................acca.."
+ ],
+ "pal": {
+  "a": "#3f2415",
+  "b": "#987e62",
+  "c": "#5e3c24",
+  "d": "#7d5b40"
+ }
+}

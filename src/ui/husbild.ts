@@ -5,7 +5,7 @@ import { aldradFarg, alderSteg, smutsGrad, smutsigFarg, tjaradFarg } from './sli
 import { KARTBILDER } from '../kartbilder';
 import { TS, husLayer } from './scen';
 import { takYtor, vaggSkuggor } from './skugga';
-import { ruinGrannar, ruinPunkter, vagg } from './timmerbild';
+import { ruinGrannar, ruinPunkter, stenvagg, vagg } from './timmerbild';
 
 // ---------- husets utseende: timmerväggen och golven som pixelbilder (steg 2.2.13, 16 punkter per ruta i steg 5.1.2.4) ----------
 // Varje ruta är 16 × 16 punkter (en världspixel per punkt). Bilderna är bildstilens godkända (5.2.4.4, kartbilder.ts): timmerväggen
@@ -19,6 +19,8 @@ import { ruinGrannar, ruinPunkter, vagg } from './timmerbild';
 // Timmerväggar och trägolv som pixelbilder, 8×8 punkter per ruta beroende på grannarna (steg 2.2.13), i lagret
 // `husLayer`. `ritaHus` säger vilka rutor den ritat; resten (ris, jord, det som inte är påbörjat) ritas i foremal.ts
 
+// väggens punkter efter materialet (Björns val: timmerväggen, och kallmuren i steg 16.3.410); risväggen ritas i foremal.ts
+const VAGGBILD: Record<string, typeof vagg> = { timmer: vagg, stenfot: vagg, sten: stenvagg };
 const GOLV: Record<string, string> = { tra: 'golv_tra', ho: 'golv_jord', lera: 'golv_lera' }; // jordgolvet är en stig inne (steg 7.3.2): marken syns, inget golv ritas
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 // platshållare för lergolvet och stengolvet (steg 16.3.13) tills Björn valt i bildstilen: 16 punkter per ruta, 4 × 4
@@ -86,7 +88,7 @@ function bild(s: State, b: Bit) {
   const hus = b.hus !== undefined ? housesOf(s).find(h => h.id === b.hus) : undefined;
   const klar = hus?.varKlar ?? hus?.klar, sg = klar !== undefined ? smutsGrad(s.now, klar) : 0, extra = egen === 'P' ? 1 : 0;
   // timret mörknar med åldern (steg 16.3.22): från när huset blev färdigt, eller när väggen byggdes upp igen eller lagades efter det
-  const ald = egen === 'W' ? alderSteg(s.now, klar === undefined ? undefined : Math.max(klar, b.ny ?? -Infinity)) : 0;
+  const ald = egen === 'W' && MATERIAL[b.m]?.tjaras ? alderSteg(s.now, klar === undefined ? undefined : Math.max(klar, b.ny ?? -Infinity)) : 0;
   const tj = egen === 'W' && (b.tj ?? 0) > s.now; // den tjärade väggen är mörkare (steg 13.5.1)
   const kl = egen === 'W' && b.kl ? (b.kl >= 0.5 ? 2 : 1) : 0; // den klinade väggen (steg 16.3.11): hel eller sliten
   const r = egen === 'G' ? roomAt(s, b.x, b.y) : undefined;
@@ -99,7 +101,7 @@ function bild(s: State, b: Bit) {
   const post = egen === 'W' ? [0, 1, 2, 3].filter(i => nb[i]?.pryd?.k === 'dorrpost').join('') : '', gavel = egen === 'W' && b.pryd?.k === 'gavel';
   const pm = egen !== 'W' ? '' : gavel ? malFarg(s, b.pryd!.mal) : malFarg(s, [0, 1, 2, 3].map(i => nb[i]?.pryd?.k === 'dorrpost' ? nb[i]!.pryd!.mal : undefined).find(m => m)); // den målade prydnaden (steg 16.3.21)
   const q = egen === 'G' && MATERIAL[b.m]?.monster && kvOf(b) >= FIN ? kvOf(b) : 0; // golvet i mönster (steg 16.3.15)
-  const key = `${b.x},${b.y},${egen},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm},${ald}`;
+  const key = `${b.x},${b.y},${egen}${egen === 'W' ? b.m : ''},${em},${n8},${m8.join('')},${sg},${tj},${kl},${rot},${q},${fot},${mal},${post},${gavel},${pm},${ald}`;
   let c = cache.get(key);
   if (c) return { key, c, m: formCache.get(key) ?? null };
   c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -108,7 +110,7 @@ function bild(s: State, b: Bit) {
   let m: HTMLCanvasElement | null = null, gm: CanvasRenderingContext2D | null = null;
   for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
     const gx = b.x * 16 + lx, gy = b.y * 16 + ly;
-    let col = egen === 'W' ? vagg(n8, lx, ly, gx, gy) : (q && monsterPx(em!, q, n8, lx, ly, gx, gy, rot)) || golvPx(em, gx, gy, rot), golv = egen !== 'W';
+    let col = egen === 'W' ? VAGGBILD[b.m]!(n8, lx, ly, gx, gy) : (q && monsterPx(em!, q, n8, lx, ly, gx, gy, rot)) || golvPx(em, gx, gy, rot), golv = egen !== 'W';
     if (col && !golv) {
       if (!gm) { m = document.createElement('canvas'); m.width = 16; m.height = 16; gm = m.getContext('2d')!; gm.fillStyle = '#fff'; }
       gm.fillRect(lx, ly, 1, 1);
@@ -166,7 +168,7 @@ export function ritaHus(s: State, bits: Bit[]) {
   let n = 0;
   const klara = new Set<number>(), former: { x: number; y: number; t: PIXI.Texture }[] = [], tak: { x: number; y: number; t: PIXI.Texture; form?: PIXI.Texture }[] = [];
   for (const b of bits) {
-    if (b.k === 'vagg' && ((b.m !== 'timmer' && b.m !== 'stenfot') || (b.b <= 0 && b.mat <= 0 && !b.fot))) continue; // stenfoten syns när den är lagd (steg 16.3.16)
+    if (b.k === 'vagg' && (!VAGGBILD[b.m] || (b.b <= 0 && b.mat <= 0 && !b.fot))) continue; // stenfoten syns när den är lagd (steg 16.3.16)
     const r = bildNu(s, b);
     if (!r) continue;
     let t = tex.get(r.key);

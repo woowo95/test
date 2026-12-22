@@ -642,8 +642,8 @@ SCENARIER.ikoner = {
       ['relationstyper', saknas(Object.values(SIM.RELATIONER).map(t => t.ikon))],
       // det som kan stå vridet har en stående bild (steg 3.10.7): stationer som inte är kvadratiska (grillen och elden står
       // alltid likadant), tillbehören till dem och dörrarna
-      ['stående bilder', saknas([...SIM.STATION_LIST.filter(k => SIM.STATIONER[k].w !== SIM.STATIONER[k].h && k !== 'grill' && !SIM.stationDef(k)?.eld).map(k => SIM.STATIONER[k].ikon + '_karta_v'),
-        ...Object.values(SIM.DORRAR).map(d => d.ikon + '_karta_v')])],
+      // (kb_<ikon>_v ur bildstilen, annars <ikon>_karta_v, som ui/foremal.ts väljer)
+      ['stående bilder', [...SIM.STATION_LIST.filter(k => SIM.STATIONER[k].w !== SIM.STATIONER[k].h && k !== 'grill' && !SIM.stationDef(k)?.eld).map(k => SIM.STATIONER[k].ikon), ...Object.values(SIM.DORRAR).map(d => d.ikon)].filter(k => !hasIcon(`kb_${k}_v`) && !hasIcon(k + '_karta_v'))],
       ['intryck', saknas(Object.keys(SIM.INTRYCK).map(k => 'i_' + k))], // pratbubblan och personrutan visar intrycket som pixelbild (steg 3.10.8)
     ];
     // tårtdiagrammet i personrutan: varje handling (utom sömnen) har slagets pixelbild, slagets tecken eller ett eget tecken

@@ -18,6 +18,7 @@ import { foretagBy } from './fas14';
 import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
+import { stenvagg } from '../../ui/timmerbild';
 import { FARGER } from '../../palett';
 import { iRutan, kartbild, PAL, PIX } from '../../ikoner';
 import { KARTBILDER } from '../../kartbilder';
@@ -6538,14 +6539,8 @@ type Ritning = { namn: string; w: number; h: number; px: string[]; scen?: true }
 type Vald = { id: string; val: number; spel?: Record<string, string | number | true | [number, string]>; ej?: string[]; del?: true; bars?: string; utan?: string; vantar?: string; versioner: Record<string, Ritning[]>; buret: Ritning[] };
 type Valda = { rader: Vald[]; svar: string[]; delar: Record<string, Ritning[]>; okanda: string[] };
 // De valda bilderna som ännu saknas i spelet, kort:bild. Listan får bara bli kortare (högst VALDA_MEST): testet är rött när en bild på listan har kommit
-// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.410–16.3.414 bygger in dem
+// in i spelet och står kvar, och när en bild som inte står här saknas. Steg 16.3.411–16.3.414 bygger in dem
 const VALDA_SAKNAS = [
-  // steg 16.3.410
-  'f7_harden:harden f7_stenhuggarplats:stenhuggarplats f10_bur:bur f10_stenvagg:stenvagg f9_bryggkar_drycker:bryggkar_vin f9_bryggkar_drycker:bryggkar_ol',
-  'f9_bryggkar_drycker:bryggkar_svagdricka f9_bryggkar_drycker:bryggkar_mjod bild_fyrfat:fyrfat bild_smedja:smedja f11_gravhog:gravhog f14_disk:disk',
-  'f14_varubord:varubord bild_stol:stol bild_brunn:brunn bild_sang:sang f11_vagnsvrak:vagnsvrak f13_fyrfat_eld:fyrfat_eld bild_drejskiva:drejskiva',
-  'bild_tunna:tunna bild_stol_sida:stol_sida bild_blasterugn:blasterugn bild_lasdorr:lasdorr bild_pall:pall bild_stockvag_myr:stockvag_myr',
-  'bild_utedass:utedass bild_vagga:vagga',
   // steg 16.3.411
   'f7_halmdocka:halmdocka f7_lin:lin f7_salva:salva f7_snara:snara f7_trafigur:trafigur f8_slunga:slunga f8_trumma:trumma f8_horn:horn f10_bivax:bivax',
   'f10_snokruka:snokruka f12_konstigt:konstigt bild_jarn:jarn bild_jarnhjalm_jarn:jarnhjalm_jarn bild_kudde:kudde bild_ylletacke:ylletacke',
@@ -6570,7 +6565,7 @@ const VALDA_SAKNAS = [
   'f10_gudabild_fler:gudabild_oden f10_gudabild_fler:gudabild_freja f10_gudabild_fler:gudabild_njord f10_gudabild_fler:gudabild_hast',
   'f7_snoskor:snoskor_vargskinn bild_jarngryta:jarngryta bild_jarnspjut:jarnspjut bild_svard:svard',
 ].join(' ').split(' ').filter(Boolean);
-const VALDA_MEST = 136; // så lång var listan när testet skrevs; sänks när bilder byggs in, höjs aldrig
+const VALDA_MEST = 109; // så lång är listan efter steg 16.3.410 (136 när testet skrevs); sänks när bilder byggs in, höjs aldrig
 
 // bilden utan den tomma kanten, som färger rad för rad ('' där inget är ritat)
 function trimmad(w: number, px: string[]) {
@@ -6647,6 +6642,18 @@ SCENARIER.valdabilder = {
     }).map(b => b.id);
     const hal = Object.keys(PIX).flatMap(k => { const t = [...new Set(PIX[k]!.join(''))].filter(c => c !== '.' && !PAL[k]?.[c]); return t.length ? [`${k} (${t.join('')})`] : []; });
     const visa = (a: string[]) => a.length ? ': ' + a.slice(0, 12).join(', ') + (a.length > 12 ? ' …' : '') : '';
+    // stenväggen (steg 16.3.410) ritas ruta för ruta: ett hus på 4 × 4 rutor med golv inuti ger mallens punkter, utom i dörrens rutor
+    const mall = KARTBILDER.stenvagg!, sten = new Set(['#233035', '#3e5156', '#61767a', '#8a9c9e']), murFel: string[] = [];
+    const rum = (x: number, y: number) => x < 0 || y < 0 || x > 3 || y > 3 ? '.' : x > 0 && y > 0 && x < 3 && y < 3 ? 'G' : 'W';
+    for (const [x, y] of [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [3, 1], [3, 2], [0, 3], [3, 3]] as const) {
+      const grannar = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => rum(x + dx!, y + dy!)).join('') + '....';
+      let lika = 0, alla = 0;
+      for (let i = 0; i < 256; i++) {
+        const lx = i % 16, ly = i >> 4, m = mall.pal[mall.rader[y * 16 + ly]![x * 16 + lx]!] ?? '', vill = sten.has(m) ? m : '', fick = stenvagg(grannar, lx, ly);
+        if (vill || fick) { alla++; if (vill === fick) lika++; }
+      }
+      if (lika < 0.9 * alla) murFel.push(`${x},${y} (${lika} av ${alla})`);
+    }
     // testet självt: en annan ritning, en bit av den valda och en bild med hål räknas inte som den valda
     const sax = rader.find(r => r.id === 'f9_brod')!.versioner[1]![0]!, brod = trimmad(sax.w, sax.px), halv = trimmad(sax.w, sax.px.slice(0, sax.w * (sax.h >> 1))), bytt = { ...brod, px: brod.px.map((f, i) => i === brod.px.findIndex(Boolean) ? '#000000' : f) }, halad = { ...brod, px: brod.px.map((f, i) => i === brod.px.findIndex(Boolean) ? '' : f) };
     return [
@@ -6656,6 +6663,7 @@ SCENARIER.valdabilder = {
       [`listan blir bara kortare (${VALDA_SAKNAS.length}, högst ${VALDA_MEST}) och har bara det som saknas; det här är inne och ska bort ur den${visa(inne)}`, VALDA_SAKNAS.length <= VALDA_MEST && !inne.length],
       [`bildstilens godkända bilder är de spelet har${visa(gamla)}`, !gamla.length],
       [`ingen bild i spelet har ett tecken utan färg${visa([...hal, ...okanda])}`, !hal.length && !okanda.length],
+      [`stenväggen på kartan är den valda kallmuren i alla fyra hörnen, väggarna åt alla håll och utan golvet i mallen${visa(murFel)}`, !murFel.length],
       ['jämförelsen skiljer den valda bilden från en bit av den, en med fel färg och en med hål', arRitningen(brod, sax) && !arRitningen(halv, sax) && !arRitningen(bytt, sax) && !arRitningen(halad, sax)],
     ];
   },

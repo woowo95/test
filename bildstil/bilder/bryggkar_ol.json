@@ -1,0 +1,40 @@
+{
+ "id": "bryggkar_ol",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f9_bryggkar_drycker, steg 16.3.410)",
+ "w": 48,
+ "h": 22,
+ "rader": [
+  ".........aaaa......................aaaa.........",
+  ".........abca......................abca.........",
+  ".........acda......................acda.........",
+  "....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa....",
+  "...abbcbbbcbbbbcbbbcbbbbcbbbcbbbbcbbcbbbcbcca...",
+  "...abcbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaccda...",
+  "...abbcaeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeaccda...",
+  "...abcbaefffgffffffffffffffffgffffffffffacdca...",
+  "...acbbaeffffffffffffgffffffffffffffffgfaccda...",
+  "...abccaeffffgffffffffffffffffgfffffffffadcda...",
+  "...acbcaefffffffffffffgffffffffffffffffgacdda...",
+  "...abccaefffffffffffffffffffffffffffffffadcda...",
+  "...acbcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacdda...",
+  "...acbccbcccbcccbccccbcccccbccccdcccdcccdcdda...",
+  "...adcdddcdddcdddcddddcddddcdddddcddddcddddda...",
+  "...addcdddddddddcddddcddcdddddddcddddddddcdda...",
+  "...addddcddddddddddddddddddddcdddddddddddddda...",
+  "....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa....",
+  ".........acda......................acda.........",
+  ".........adda......................adda.........",
+  ".........adda......................adda.........",
+  ".........aaaa......................aaaa........."
+ ],
+ "pal": {
+  "a": "#3f2415",
+  "b": "#987e62",
+  "c": "#7d5b40",
+  "d": "#5e3c24",
+  "e": "#694902",
+  "f": "#906f0f",
+  "g": "#dad0bb"
+ }
+}
