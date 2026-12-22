@@ -6782,3 +6782,65 @@ SCENARIER.snoresa = {
     ];
   },
 };
+
+// den väckta byns vakt (steg 16.3.273): grannbyn med mest folk väcks som olika rader, och sedan görs det fel som vakten ska se
+SCENARIER.vacktvakt = {
+  text: 'Steg 16.3.273: vakten för den väckta byn. När vackBy har byggt byn jämförs den med raden: invånarna är radens antal, rikedomen och maten ligger nära raden, alla har ett hem om byn kan bygga hus, och alla resurser är hela. En rätt byggd by larmar inte, inte heller en liten by med mycket mat och lite rikedom, en stor by med ett stort matförråd, en by som inte kan bygga hus eller en by som väcks igen med fler invånare. En by där ett hem tagits bort efter bygget larmar, och varje annat fel larmar för sig',
+  kor: () => {
+    const s = SIM.createState(6, Date.UTC(2026, 0, 1)), vl = s.varld!;
+    const r = vl.rader!.filter(q => q.sort === 'by' && q.nr !== vl.huvud && SIM.lever(vl, q)).sort((a, b) => b.tal.folk - a.tal.folk)[0];
+    const niva = (n: number) => Object.values(SIM.TEK).filter(t => t.niva <= n).map(t => t.id);
+    const hord: string[] = [], lyss0 = SIM.vacktLarm.lyss, raknat = () => s.stat?.vackt_larm ?? 0;
+    SIM.vacktLarm.lyss = typ => { hord.push(typ); };
+    const vack = (tal: Partial<typeof r.tal>, tek: string[]) => {
+      Object.assign(r.tal, tal); r.tek = tek; delete r.varor; delete r.hus; delete r.minne;
+      hord.length = 0;
+      const fore = raknat(), b = SIM.vackBy(s, r.nr)!, l = SIM.lasRad(b);
+      return { b, larm: [...hord], n: raknat() - fore, text: `${l.folk} av ${r.tal.folk} invånare, rikedom ${l.rikedom} av ${r.tal.rikedom}, mat ${l.mat} av ${r.tal.mat}, ${SIM.housesOf(b).length} hus` };
+    };
+    // ett fel i en kopia av talen eller i byn: vad vakten säger
+    const vakt = (b: SIM.State, tal = SIM.lasRad(b)) => SIM.vacktVakt(b, r, tal).map(([typ]) => typ.split(': ')[1]);
+    const rivHem = (b: SIM.State) => { // familjens hus, eller sovsalen, är borta
+      const h = SIM.housesOf(b).find(q => q.ag !== undefined) ?? SIM.housesOf(b).find(q => SIM.arHem(q))!;
+      SIM.rivHus(b, h);
+      return h;
+    };
+    try {
+      const egen = vack({}, r.tek), fattig = vack({ folk: 9, rikedom: 5400, mat: 2800, silver: 0 }, niva(3)), stor = vack({ folk: 33, rikedom: 15700, mat: 7200, silver: 60 }, niva(3));
+      const utanHus = vack({ folk: 6, rikedom: 600, mat: 120, silver: 0 }, SIM.startTek());
+      // byn somnar och väcks igen med fler invånare: husen ur minnesbilden räcker inte till alla
+      Object.assign(r.tal, { folk: 24, rikedom: 6000, mat: 1200, silver: 0 }); r.tek = niva(3); delete r.varor; delete r.hus; delete r.minne;
+      SIM.vackTest(s, r.nr); SIM.vackTest(s, r.nr); r.tal.folk = 30; hord.length = 0;
+      const igen = SIM.vackTest(s, r.nr)!, igenLarm = [...hord], igenHus = SIM.housesOf(igen).length, igenFolk = igen.people.length;
+      SIM.vackTest(s, r.nr);
+      const b = vack({ folk: 24, rikedom: 6000, mat: 1200, silver: 40 }, niva(3)).b;
+      SIM.useMap(b);
+      const ratt = vakt(b), tal = SIM.lasRad(b);
+      const andrat = (k: 'folk' | 'rikedom' | 'mat', n: number) => vakt(b, { ...tal, [k]: Math.round(n) });
+      const farre = andrat('folk', tal.folk - 1), rik = andrat('rikedom', r.tal.rikedom * 1.2), arm = andrat('rikedom', r.tal.rikedom * 0.8), svalt = andrat('mat', r.tal.mat * 0.8), over = andrat('mat', r.tal.mat + 1);
+      const st = b.stackar!.find(a => a.n >= 1 && !SIM.isFood(a.k))!; st.n += 0.5; SIM.changed(b);
+      const halv = vakt(b, tal); st.n -= 0.5; SIM.changed(b);
+      const hus = rivHem(b), utanHem = vakt(b), utan = SIM.living(b).filter(p => !SIM.bedFor(b, p)).length;
+      SIM.useMap(s);
+      // samma fel medan byn byggs: vackBy larmar själv, till den som lyssnar och i byns statistik
+      SIM.BYGGARE.push({ namn: 'prov', bygg: x => { rivHem(x); } });
+      let fel: ReturnType<typeof vack>;
+      try { fel = vack({}, r.tek); } finally { SIM.BYGGARE.pop(); }
+      const bara = (l: string[], typ: string) => l.length === 1 && l[0] === typ;
+      return [
+        [`byn som raden är, en ung by med mat för mer än hela sin rikedom, larmar inte (${egen.text}${egen.larm.length ? `; ${egen.larm.join(', ')}` : ''})`, !egen.larm.length && egen.n === 0],
+        [`en liten by med mycket mat och lite rikedom larmar inte (${fattig.text}${fattig.larm.length ? `; ${fattig.larm.join(', ')}` : ''})`, !fattig.larm.length],
+        [`en stor by med ett stort matförråd larmar inte (${stor.text}${stor.larm.length ? `; ${stor.larm.join(', ')}` : ''})`, !stor.larm.length],
+        [`en by som inte kan bygga hus larmar inte (${utanHus.text}${utanHus.larm.length ? `; ${utanHus.larm.join(', ')}` : ''})`, !utanHus.larm.length && SIM.housesOf(utanHus.b).length === 0],
+        [`en by som väcks igen med fler invånare än den hade larmar inte (${igenFolk} invånare, ${igenHus} hus${igenLarm.length ? `; ${igenLarm.join(', ')}` : ''})`, igenFolk === 30 && !igenLarm.length],
+        ['och inte heller byn som felen nedan görs i', !ratt.length],
+        [`ett hem borta efter bygget (${hus.namn}, ${utan} utan hem) larmar (${utanHem.join(', ')})`, utan > 0 && utanHem.includes('hemmen')],
+        [`en invånare för lite larmar (${farre.join(', ')})`, bara(farre, 'invånarna')],
+        [`för mycket och för lite rikedom larmar (${rik.join(', ')} och ${arm.join(', ')})`, bara(rik, 'rikedomen') && bara(arm, 'rikedomen')],
+        [`för lite och för mycket mat larmar (${svalt.join(', ')} och ${over.join(', ')})`, bara(svalt, 'maten') && bara(over, 'maten')],
+        [`en halv resurs larmar (${halv.join(', ')})`, bara(halv, 'hela resurser')],
+        [`vackBy larmar själv när ett hem försvinner i bygget (${fel.larm.join(', ')}, ${fel.n} i statistiken)`, fel.larm.some(t => t.endsWith('hemmen')) && fel.n === fel.larm.length],
+      ];
+    } finally { SIM.vacktLarm.lyss = lyss0; SIM.useMap(s); }
+  },
+};
