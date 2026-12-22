@@ -3398,6 +3398,7 @@ SCENARIER.vagran = {
     const fore = SIM.vagRisk(s, sl, 'ran');
     const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!;
     const L = SIM.nyttLager(s, vl, r, 10, s.now)!;
+    L.tal.rikedom = Math.round(r.tal.rikedom / Math.max(1, r.tal.folk) * L.tal.folk); // ett läger som funnits en tid: rövarna är lika rika var och en som byn de kommer från och har vapen (ett nygrundat läger har inget, slåss med händerna och förlorar)
     const lp = SIM.byPlats(vl, L.nr)!;
     sl.ruta = lp.y * w + lp.x; const nara = SIM.vagRisk(s, sl, 'ran');
     sl.ruta = (lp.y) * w + Math.min(w - 1, lp.x + 12); const langre = SIM.vagRisk(s, sl, 'ran');
@@ -6082,6 +6083,7 @@ function ranatSallskap(ins: boolean) {
   const folk = SIM.living(s).filter(p => SIM.ageOf(p, s.now) >= 20 && SIM.ageOf(p, s.now) < 50 && !p.gast).slice(0, 3);
   const r = vl.rader!.find(x => SIM.lever(vl, x) && x.sort === 'by' && SIM.byPlats(vl, x.nr)?.grannar?.length)!;
   const L = SIM.nyttLager(s, vl, r, 10, s.now)!, lp = SIM.byPlats(vl, L.nr)!;
+  L.tal.rikedom = Math.round(r.tal.rikedom / Math.max(1, r.tal.folk) * L.tal.folk); // ett läger som funnits en tid: rövarna är lika rika var och en som byn de kommer från och har vapen (ett nygrundat läger har inget, slåss med händerna och förlorar)
   const sl = SIM.nyttSallskap(s, folk[0]!, lp.nr, 'handel')!; for (const q of folk.slice(1)) SIM.foljMed(vl, sl, q);
   sl.skede = 'ute'; sl.ruta = lp.y * w + lp.x; sl.pack = { tunika_ylle: 1 };
   if (ins) sl.insatser.push({ agare: folk[1]!.id, sak: 'tunika_ylle', n: 1, varde: SIM.grundvarde('tunika_ylle') });
