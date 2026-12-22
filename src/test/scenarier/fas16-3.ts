@@ -6671,3 +6671,63 @@ SCENARIER.facklaeld = {
     ];
   },
 };
+
+SCENARIER.egenvarme = {
+  text: 'Steg 16.3.207: värmen räknas från den egna elden. Den som sover vid en härd långt från den första elden räknar värmen i raderna tandmat och ved (VARMA) från härden, var den första elden än ligger. Veden jämförs med vad härden rymmer, och stenarna letas efter när det är härdens ring som saknas. Utan ved i förrådet, med den första elden släckt, hämtar hen ved, får härden att brinna och blir varm',
+  kor: () => {
+    const LANGT = 38; // rutor mellan den första elden och härden
+    // istid. Härden är släckt, som den första elden, och p står sju rutor från den. hem = p sover vid härden, annars vid den första elden.
+    // Förrådet är tomt på det elden behöver, utom tänddonet. langt = så långt från härden den första elden ligger
+    const med = (hem: boolean, langt = LANGT) => {
+      const s = SIM.createState(16, START); s.now = SIM.ageStart(s, 0) + 3 * HOUR;
+      const e = SIM.eldPlats(s), mark = SIM.groundOf(s), solid = SIM.gridOf(s).solid;
+      const fri = (x: number, y: number) => SIM.inMap(x, y) && SIM.isSoil(mark.tiles[y * SIM.W + x]) && !solid[y * SIM.W + x];
+      const ledig = (x: number, y: number) => [...Array(9).keys()].every(dx => [0, 1, 2].every(dy => fri(x + dx, y + dy)));
+      const runt = (x: number, y: number, r: number) => [...Array(64).keys()].map(i => ({ x: Math.round(x + Math.cos(i * Math.PI / 32) * r), y: Math.round(y + Math.sin(i * Math.PI / 32) * r) }));
+      const at = runt(e.x, e.y, LANGT).find(q => ledig(q.x, q.y));
+      if (!at) throw new Error('ingen plats för härden');
+      const hard = { ...SIM.newFire(), id: 995, at, hearth: 'hard', ring: true, folk: [] } as SIM.Fire;
+      s.eldar = [hard]; s.fire.ring = true;
+      if (langt !== LANGT) { const q = runt(at.x, at.y, langt).find(r => fri(r.x, r.y)); if (!q) throw new Error('ingen plats för den första elden'); s.fire.at = q; }
+      for (const f of [s.fire, hard]) Object.assign(f, { lit: false, fuel: 0, emberUntil: undefined });
+      const p = vuxna(s)[0]!; Object.assign(p, { x: at.x + 7.5, y: at.y + 0.5, warm: 0.3 }); p.task = undefined;
+      if (hem) hard.folk = [p.id];
+      SIM.setStock(s, { ved: 0, grenar: 0, torrgras: 0, flinta: 5, sten: 0 }); setFood(s, 400); SIM.touch(s);
+      return { s, p, hard };
+    };
+    // värmen i raden rad för p (undefined: raden är inget sätt att bli varm)
+    const g = ({ s, p }: { s: SIM.State; p: SIM.Person }, rad: string) => { let r: number | undefined; SIM.iHelaForradet(() => { r = SIM.varmeSatt(s, p).satt.find(x => x.satt === rad)?.g; }); return r; };
+    const RADER = ['tandmat', 'ved'] as const;
+    // p sju rutor från härden, och femton rutor närmare den första elden. Den som sover vid den första elden är kvar i jämförelsen
+    const bort = (m: ReturnType<typeof med>) => { const e = SIM.eldPlats(m.s), d = Math.hypot(e.x - m.p.x, e.y - m.p.y); m.p.x += (e.x - m.p.x) / d * 15; m.p.y += (e.y - m.p.y) / d * 15; return m; };
+    const hemma = RADER.map(r => g(med(true), r)!), flyttad = RADER.map(r => g(med(true, 14), r)!), langre = RADER.map(r => g(bort(med(true)), r)!);
+    const forsta = RADER.map(r => g(med(false), r)!), forstaNara = RADER.map(r => g(bort(med(false)), r)!);
+    const visa = (v: number[]) => v.map((x, i) => `${RADER[i]} ${x?.toFixed(3)}`).join(', ');
+    // åtta ved räcker till en full lägereld men inte till en full härd
+    const [attaHard, attaForsta] = [true, false].map(hem => { const m = med(hem); SIM.setAmount(m.s, 'ved', 8); return g(m, 'ved') !== undefined; });
+    // allt till tändningen finns utom stenar, och bara härdens ring saknas
+    const ringen = (hem: boolean) => {
+      const { s, p, hard } = med(hem); hard.ring = undefined; SIM.setStock(s, { ved: 40, grenar: 80, torrgras: 80, flinta: 20, sten: 0 });
+      s.stackar = (s.stackar ?? []).filter(a => a.k !== 'sten'); s.arbBehov = undefined;
+      const rad = g({ s, p }, 'tandmat') !== undefined; SIM.chooseTask(s, p);
+      const t = p.task as SIM.Task | undefined;
+      return { rad, why: t?.why, sok: t?.sok, fattas: SIM.letaFattas(s, 'sten'), nu: t && SIM.letarNu(s, t) };
+    };
+    const rh = ringen(true), rf = ringen(false);
+    // härden glöder, den första elden är släckt, och i förrådet finns varken ved eller grenar: hen hämtar, blåser liv i härden och blir varm
+    const { s, p, hard } = med(true); hard.emberUntil = s.now + SIM.ELD.glodTim * HOUR;
+    SIM.chooseTask(s, p); const vald = p.task as SIM.Task | undefined, why = vald?.why, act = vald?.act, fran = p.warm, t0 = s.now;
+    let tand = Infinity, varm = 0;
+    for (let h = 0; h < 12 && !(varm > SIM.KROPP.fryser); h++) kor(s, 1, () => { hard.folk = [p.id]; if (hard.lit && tand === Infinity) tand = (s.now - t0) / HOUR; if (tand < Infinity) varm = Math.max(varm, p.warm); }); // (hen sover vid härden: brasor.ts räknar folk ur sovplatserna)
+    return [
+      [`den som sover vid härden räknar samma värme när den första elden ligger 14 rutor från härden (${visa(flyttad)}) som när den ligger ${LANGT} rutor bort (${visa(hemma)})`, hemma.every((x, i) => x !== undefined && Math.abs(x - flyttad[i]) < 1e-9)],
+      [`längre från härden är den mindre, fast hen då är närmare den första elden (${visa(langre)})`, langre.every((x, i) => x < hemma[i] - 1e-6)],
+      [`för den som sover vid den första elden är det tvärtom (${visa(forsta)}, närmare ${visa(forstaNara)})`, forstaNara.every((x, i) => x > forsta[i] + 1e-6)],
+      ['åtta ved räcker till en full lägereld men inte till en full härd: bara den som sover vid härden kan hämta mer', attaHard && !attaForsta],
+      [`saknar härden sin ring och byn stenar letar den som sover där efter dem (${rh.why}; byn vill ha ${rh.fattas})`, rh.rad && rh.sok === 'sten' && rh.nu === 'sten' && /ringen/.test(rh.why ?? '')],
+      [`den som sover vid den första elden, som har sin ring, hämtar inget för att tända den (${rf.why})`, !rf.rad && !/ringen/.test(rf.why ?? '')],
+      [`härden glöder, den första elden är släckt och ingen ved finns: den som sover vid härden hämtar ved (${act}: ${why})`, act === 'ved' && /utan ved blir det ingen eld/.test(why ?? '')],
+      [`och sedan brinner härden (efter ${tand.toFixed(1)} timmar) och hen är inte frusen längre (${fran} till ${varm.toFixed(2)})`, tand < 12 && varm > SIM.KROPP.fryser],
+    ];
+  },
+};

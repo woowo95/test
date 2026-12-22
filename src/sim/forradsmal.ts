@@ -211,7 +211,7 @@ const harNaver = (s: State) => amountOf(s, 'naver') >= TROSKEL.tandBrist || nToo
 export const MATERIALMAL = {
   grenar: { min: tand, buffert: true, tand: 'sticks' },
   torrgras: { min: s => harNaver(s) ? 0 : tand(s) * (kallt(s) || coldOf(temperature(s)) > 0 ? FORRAD.kyla : 1), buffert: true, tand: 'grass' }, // hö till elden och åt djuren; kylan höjer reserven till elden (steg 13.8.6) // med näver, eller ett blad och ved att tälja den ur, behövs inget hö till tändningen (steg 6.3.3)
-  sten: { min: s => (s.fire.ring ? 0 : ELD.ring) + brasaStenMal(s) }, // de stenar eldringarna byn planerar saknar (steg 10.11.4)
+  sten: { min: s => eldarOf(s).filter(f => !f.ring).length * ELD.ring + brasaStenMal(s) }, // de stenar eldringarna saknar, runt eldarna som finns och dem byn planerar (steg 10.11.4)
   flinta: { min: s => (nTools(s, 'bagborr') > 0 ? 0 : TROSKEL.flintaMinsta) + flintaKrok.verktyg(s) }, // med en bågborr behövs ingen flinta till elden (steg 10.6.13), // och flintan till de redskap byn vill ha och saknar (steg 10.2.12)
   // virket och leran har ingen buffert (steg 13.8.12): det projekten saknar (projektSaknar), och det husen saknar hämtas av bygget
   // när det byggs (bygg i val.ts). Byggstenen bryts för det Byggplanen planerat (steg 10.10.5): förrådsmålet räknar de planerade
