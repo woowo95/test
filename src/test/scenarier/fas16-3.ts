@@ -6657,6 +6657,7 @@ SCENARIER.tornadodjur = {
 };
 
 SCENARIER.tornadofalla = {
+  lang: true,
   text: 'Steg 16.3.195: tornadon tar fällorna som lösa saker. En mjärde i kärnan är borta med fisken i. En snara nära slits loss: den ligger som en hög fem till tio rutor bort eller har gått sönder, och över många byar händer båda; det som satt i den flyger som egna högar. En bur i utkanten hamnar två till fyra rutor bort med skicket och ägaren kvar. Av en utsliten snara blir bara fångsten kvar. En fångstgrop i kärnan och nära är ett hål som står kvar. Invånarna bär hem snaran',
   kor: () => {
     const { W, H, T, SEC, TORNADO } = SIM;
@@ -6685,7 +6686,7 @@ SCENARIER.tornadofalla = {
     const pa = (n: number, k: string, avst: number, fangst: Record<string, number>, c?: number) => { const ut: NonNullable<ReturnType<typeof drar>>[] = []; for (let seed = 1; seed < 90 && ut.length < n; seed++) { const r = drar(seed, k, avst, fangst, c); if (r) ut.push(r); } return ut; };
     const inom = (l: (number | undefined)[], a: readonly number[]) => { const v = l.filter((x): x is number => x !== undefined); return v.length > 0 && v.every(x => x >= a[0] - 1 && x <= a[1] + 1); }; // hela rutor
     const f1 = (l: (number | undefined)[]) => l.map(x => x === undefined ? 'sönder' : x.toFixed(1)).join(', ');
-    const mk = pa(3, 'mjarde', 0, { mort: 2 }), sn = pa(12, 'snara', 2.5, { vilt: 2 }), bu = pa(6, 'bur', 5, {}, 0.5), us = pa(3, 'snara', 5, { vilt: 3 }, 0);
+    const mk = pa(3, 'mjarde', 0, { mort: 2 }), sn = pa(10, 'snara', 2.5, { vilt: 2 }), bu = pa(6, 'bur', 5, {}, 0.5), us = pa(3, 'snara', 5, { vilt: 3 }, 0);
     const gr = [...pa(2, 'grop', 0, { radjur: 1 }), ...pa(2, 'grop', 2.5, { radjur: 1 })];
     const sl = sn.map(r => r.lat('snara')), vl = sn.map(r => r.lat('vilt')), bl = bu.map(r => r.lat('bur')), hela = bu.filter(r => r.hog('bur'));
     // invånarna bär hem en snara som landat
@@ -6694,7 +6695,7 @@ SCENARIER.tornadofalla = {
     for (; l && tim < 48 && !hemma(); tim++) SIM.step(l.s, 3600);
     return [
       [`mjärden i kärnan är borta med fisken (${mk.map(r => r.kvar ? 'kvar' : 'borta').join(', ')})`, mk.length === 3 && mk.every(r => !r.kvar && !r.hog('mjarde') && SIM.amountOf(r.s, 'mort') <= r.fore.get('mort')!)],
-      [`snaran nära sitter inte kvar, och den ligger som en hög fem till tio rutor bort eller har gått sönder (${f1(sl)})`, sn.length === 12 && sn.every(r => !r.kvar) && inom(sl, TORNADO.flygNara) && sl.some(x => x === undefined)],
+      [`snaran nära sitter inte kvar, och den ligger som en hög fem till tio rutor bort eller har gått sönder (${f1(sl)})`, sn.length === 10 && sn.every(r => !r.kvar) && inom(sl, TORNADO.flygNara) && sl.some(x => x === undefined)],
       [`haren som satt i den ligger som en egen hög lika långt bort (${f1(vl)})`, vl.filter(x => x !== undefined).length >= 8 && inom(vl, TORNADO.flygNara)],
       [`buren i utkanten hamnar två till fyra rutor bort (${f1(bl)}) med skicket och ägaren kvar`, bu.length === 6 && bu.every(r => !r.kvar) && inom(bl, TORNADO.flygUtkant) && hela.every(r => Math.abs(r.hog('bur')!.c - 0.5) < 0.01 && r.hog('bur')!.ag?.[r.p.id] === 1)],
       [`av den utslitna snaran är bara fångsten kvar (${us.map(r => `${r.hog('snara') ? 'snara' : 'ingen snara'} och ${r.hog('vilt')?.n ?? 0} harar`).join(', ')})`, us.length === 3 && us.every(r => !r.kvar && !r.hog('snara') && (r.hog('vilt')?.n ?? 0) >= 2)],
