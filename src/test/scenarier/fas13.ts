@@ -3075,10 +3075,10 @@ SCENARIER.langforlossning = {
     SIM.step(s, SIM.KLOCKA.slag); const star = m.foder?.hjalp === g.id;
     g.task = { act: 'vila', phase: 'go', tx: g.x + 5, ty: g.y, until: s.now + SIM.HOUR, carry: 0, why: '' };
     SIM.step(s, SIM.KLOCKA.slag); const gick = m.foder?.hjalp === undefined || SIM.byId(s, m.foder.hjalp)?.task?.act === 'forlossa';
-    // en kruka med kokt vatten hemma: modern dricker under förlossningen
+    // en kruka med kokt vatten hemma, och de andra vilar, så att ingen hinner före med vatten: modern dricker själv under förlossningen
     const kr = SIM.addTool(s, 'lerkruka_mellan', g); kr.inne = { v: 'kokt', n: 4, t: s.now };
-    m.torst = 0.2; let drack = false, min = 1;
-    const t0 = s.now;
+    for (const r of SIM.living(s)) if (r !== m) r.task = { act: 'vila', phase: 'do', tx: r.x, ty: r.y, until: s.now + SIM.HOUR, carry: 0, dark: !SIM.isLight(s.now), why: '' };
+    m.torst = 0.2; let drack = false, min = 1; const t0 = s.now;
     for (let i = 0; i < 600 && m.foder; i++) { SIM.step(s, SIM.KLOCKA.slag); min = Math.min(min, m.torst); drack ||= m.torst > 0.6; }
     return [
       [`någon vill bära vatten till henne (${vv?.why ?? 'inget val'})`, vv?.ref === m.id],
