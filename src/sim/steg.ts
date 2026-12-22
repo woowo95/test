@@ -1023,11 +1023,7 @@ grenarKrok.med = s => grenarAndel(s, 0);
 // den som tänder och fått slut på tändmaterialet behåller flintan och hämtar bara mer av det som fattas (steg 13.10.27). Finns
 // det inget mer i förrådet ger hen upp och bär hem flintan
 function merTandmaterial(s: State, p: Person, t: Task, f: Fire) {
-  const hamtad = t.hamtad;
-  t.hamtad = undefined;
-  if (iHelaForradet(() => canLight(s, p, f), p) && hamtaForst(s, p, t)) return true;
-  t.hamtad = hamtad;
-  return false;
+  return iHelaForradet(() => canLight(s, p, f), p) && hamtaForst(s, p, t, true);
 }
 // Uppgiften under ett steg. Tiden i steget går åt till det som händer i tur och ordning: att avsluta och välja, att gå
 // (tiden följer vägen), att arbeta i bitar och att bära hem. Det räknas likadant i spelet och vid ikappräkning; spelet
