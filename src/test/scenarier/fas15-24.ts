@@ -43,9 +43,9 @@ function jaktTur(b: SIM.State, timmar: number) {
   for (let i = 0; i < timmar * 3600 / 2 && p.task === tk; i++) {
     SIM.step(b, 2); behov();
     if (forsok < 0) langst = Math.max(langst, ut(p.x, p.y)); // så långt hen letade innan hen fann ett byte
-    if (forsok < 0 && (b.stat?.jaktForsok ?? 0) > f0) forsok = ut(tk.jf?.x ?? p.x, tk.jf?.y ?? p.y);
+    if (forsok < 0 && (b.stat?.jaktForsok ?? 0) > f0) forsok = ut(tk.smyg?.dx ?? p.x, tk.smyg?.dy ?? p.y);
     // det första försöket mot en hare (fåglarna nära byn är också byten, steg 6.6.3)
-    if (hare < 0 && tk.jf && !SIM.flockArtAv(tk.jf.id) && !SIM.arFagel(tk.jf.id)) hare = ut(tk.jf.x, tk.jf.y);
+    const sm = tk.smyg; if (hare < 0 && sm && !SIM.flockArtAv(sm.id) && !SIM.arFagel(sm.id)) hare = ut(sm.dx, sm.dy);
   }
   return { langst, forsok, hare, troNara };
 }
@@ -90,7 +90,7 @@ SCENARIER.barnjakt = {
         const s = SIM.cloneState(s0); s.now = pl.t;
         const p = SIM.byId(s, p0.id)!; p.born = s.now - alder * SIM.DAY; p.x = pl.x; p.y = pl.y;
         const tk = jaktFran(s, p, 'flintspjut', pl); SIM.jaktForsok(s, p, tk);
-        const art = tk.jf ? SIM.flockArtAv(tk.jf.id)?.art ?? (SIM.arFagel(tk.jf.id) ? 'fagel' : 'hare') : 'inget';
+        const art = tk.smyg ? SIM.flockArtAv(tk.smyg.id)?.art ?? (SIM.arFagel(tk.smyg.id) ? 'fagel' : 'hare') : 'inget';
         if (art === 'vildsvin') r.svin++; else if (art === 'hare') r.hare++; else r.annat++;
       }
       return r;

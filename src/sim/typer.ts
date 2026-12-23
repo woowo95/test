@@ -196,7 +196,8 @@ export interface Task {
   koll?: number; // sekunder arbetade sedan platsen senast bedömdes (fisket: är stranden utfiskad?), så att bedömningen inte följer stegens längd
   prog?: number; // fiske: sekunder arbete mot nästa försök
   styckTill?: number; // styckningen av ett fällt djur pågår till dess (styckning.ts, steg 6.6.2)
-  jf?: Jaktforsok; // jakten: försöket som pågår (jakt.ts, Björn efter v159)
+  smyg?: Smyg; // jakten: djuret hen smyger mot (jakt.ts, steg 16.3.400)
+  jf?: Jaktforsok; // jakten: kastet, sticket eller greppet som pågår (jakt.ts, Björn efter v159)
   mal?: string; // måltiden vid bordet: det som åts, som syns på bordet och i händerna (behov.ts, steg 3.10.3)
   leta?: 'grupp' | 'karta'; // jakten: hen går mot en grupp kaniner hen ser, eller letar dit kaninerna brukar vara (jakt.ts, steg 3.10.3)
   tool?: string; // redskapet som används, t.ex. fiskespjut, eller slaget av bygge eller hantverk (vagg, golv, laga, rep)
@@ -230,10 +231,18 @@ export interface Task {
   vatten?: number; // vattensäcken: rutan där den fylldes, vars smuts följer med vattnet (torst.ts, steg 2.10.1)
 }
 
-// ett jaktförsök (jakt.ts): planerat när det börjar och avgjort när det är slut, så att gränssnittet kan visa hur jägaren
-// smyger, siktar och kastar. t = när det började; kaninen (id) satt vid x, y och jägaren stod vid sx, sy. stopp = hur nära
-// kaninen jägaren smyger (rutor), kast = avståndet hen kastar från (−1 = inget kast), sett = kaninen såg jägaren innan hen
-// slog till, extra = sekunder efter smygandet (att hämta spjutet eller leta en ny sten). g och blod: träffens grad och
+// smyget mot djuret id (jakt.ts, steg 16.3.400): v = vapnet, stopp = så nära (rutor) hen tänker gå, nara = ända fram för att
+// sticka eller gripa, skramd = gruppen var redan skrämd, fart = del av gångfarten nu. runt = hen går först runt till
+// motvindssidan, r rutor från djuret åt hållet h (bytt = det andra hållet gick inte). mx, my = målet för sträckan hen går, vald
+// när djuret stod vid dx, dy och byn var byggd som i byggV; framme = sträckan mot djuret är slut. koll = nästa prövning av djuret
+export interface Smyg {
+  id: number; v: string; stopp: number; nara?: true; skramd?: true; fart: number; runt?: { r: number; h: number; bytt?: true };
+  mx?: number; my?: number; dx: number; dy: number; byggV?: number; framme?: true; koll: number;
+}
+// jaktens kast, stick eller grepp (jakt.ts): avgjort när jägaren är framme eller djuret sett hen, och det tar sin tid att sikta,
+// kasta och hämta, som gränssnittet visar. t = när det avgjordes; kaninen (id) satt vid x, y och jägaren stod vid sx, sy.
+// stopp = avståndet, kast = avståndet hen kastar från (−1 = inget kast), sett = kaninen såg jägaren innan hen
+// slog till, extra = sekunder efteråt (att hämta spjutet eller leta en ny sten). g och blod: träffens grad och
 // kaninens blod efter den
 export interface Jaktforsok {
   t: number; id: number; x: number; y: number; sx: number; sy: number; v: string;

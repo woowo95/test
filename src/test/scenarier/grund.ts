@@ -9,7 +9,7 @@ import { nyKalender } from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { eld as eldFlik } from '../../ui/flikar/eld';
 import { setByn, ui } from '../../ui/lage';
-import { testBy, hittaBy, medTal, jaktFran, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
+import { testBy, hittaBy, medTal, jaktFran, smygPlats, smygTill, setMat, slutStrider, Koll, kor, tandEld, logg, skogsandel, uttag, STOCKHOLM, SCENARIER, utanWebblasare, nyInvanare, klockan, medHus, slakteri, bearbetaVid } from './hjalp';
 
 SCENARIER.glanta = {
   lang: true,
@@ -2402,14 +2402,14 @@ SCENARIER.radjur = {
     const p0 = living(s0).find(q => SIM.ageOf(q, s0.now) >= 16)!;
     const prova = (verktyg: string | undefined, n: number, styrka?: number) => {
       const ut = { fallt: 0, radmal: 0, del: 0, hel: 0 };
-      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       if (styrka !== undefined) p.pot = { ...p.pot, styrka };
       p.tek = { ...p.tek, kniv: 1 }; SIM.newTing(s, 'kniv', 1, p.id);
       for (let i = 0; i < n; i++) {
+        s.now = t0;
         const tk = jaktFran(s, p, verktyg, r0, { stackar: [] });
-        p.x = r0.x - 8; p.y = r0.y;
-        SIM.jaktForsok(s, p, tk);
-        if (!tk.jf) continue;
+        Object.assign(p, smygPlats(s, r0, 8, Math.PI + i));
+        if (!smygTill(s, p, tk) || !tk.jf) continue;
         if (SIM.arRadjur(tk.jf.id)) ut.radmal++;
         SIM.jaktKlar(s, p, tk);
         if (tk.items?.radjur) { ut.fallt++; ut.hel++; }
@@ -2463,12 +2463,12 @@ SCENARIER.faglar = {
     const mal = SIM.faglarOf(s0, s0.now).find(d => !SIM.djurOf(s0, s0.now).some(k => Math.hypot(k.x - d.x, k.y - d.y) < 12) && !SIM.radjurOf(s0, s0.now).some(k => Math.hypot(k.x - d.x, k.y - d.y) < 30));
     const ut = { forsok: 0, fagel: 0, fallt: 0 };
     if (mal) {
-      const s = cloneState(s0), p = SIM.byId(s, p0.id)!;
+      const s = cloneState(s0), p = SIM.byId(s, p0.id)!, t0 = s.now;
       for (let i = 0; i < 200; i++) {
+        s.now = t0;
         const tk = jaktFran(s, p, 'flintspjut', mal, { faglarBorta: undefined, stackar: [] });
-        p.x = mal.x - 6; p.y = mal.y;
-        SIM.jaktForsok(s, p, tk);
-        if (!tk.jf) continue;
+        Object.assign(p, smygPlats(s, mal, 6, Math.PI + i));
+        if (!smygTill(s, p, tk) || !tk.jf) continue;
         ut.forsok++;
         if (SIM.arFagel(tk.jf.id)) ut.fagel++;
         SIM.jaktKlar(s, p, tk);

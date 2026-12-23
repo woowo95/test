@@ -5,7 +5,7 @@ import { FOREST, isSoil } from './vag';
 import { clamp } from './slump';
 import { count, living } from './folk';
 import { motgangNu } from './motgang';
-import { DAY, H, HOUR, SEC, State, T, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
+import { DAY, H, HOUR, SEC, State, T, Task, W, egen, inMap, mapKey, tvaDelar, visning } from './typer';
 import { vattenNu } from './sjo';
 import { balans } from './balans';
 import { busksort } from './buskar';
@@ -41,6 +41,10 @@ export interface Djur { id: number; art: 'kanin' | 'varg' | 'radjur' | 'vildsvin
 export interface Kaningrupp { id: number; x: number; y: number; n: number } // n: så många kaniner gruppen har just nu (steg 15.1.129)
 // Balanstal (regel 8): kaninernas grupper (antal, storlek, hur länge de stannar och hur långt de rör sig), hur de flyr
 // från folk och hur mycket jakten ger nära dem. Jaktens ursprungliga värde finns i viltlagret (FYND.jakt i fynd.ts)
+// de som djuren hoppar undan för när de kommer nära: alla utom jägaren som smyger, som djuret märker efter sina egna sinnen
+// (seddPa i jakt.ts, steg 16.3.400)
+export const smyger = (t?: Task) => !!(t?.smyg || t?.jf);
+export const skrammande = (s: State) => living(s).filter(p => !smyger(p.task));
 export const KANINER = balans('djur', {
   // hur många grupper kartan har följer harmarken (steg 16.2.4): en grupp per ytaPerGrupp rutor där en grupp får börja
   // (viltkartan över startMin), minst en och högst grupperMax (för datortiden)
@@ -213,7 +217,7 @@ setNarvaro('jakt', narvaroAt);
 // så långt (rutor) en kanin kan sitta från gruppens mitt: spridningen, skuttet, hoppen undan och vägen till land (landNara)
 export const KANIN_UT = KANINER.spridd + 0.6 * Math.SQRT2 + KANINER.hopp * KANINER.hoppMax + 5.5 * Math.SQRT2 + 1;
 export function djurOf(s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean): Djur[] {
-  const ppl = folk ?? living(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
+  const ppl = folk ?? skrammande(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
   const doda = new Set(s.djurDoda?.map(d => d.id));
   // gruppen har den storlek den fick ur beståndet när den kom; en fälld hare är borta ur den (steg 15.1.200)
   for (const g of grupperOf(s, t, kastSok(s, t, bara))) for (let j = 0; j < g.n; j++) {
@@ -424,7 +428,7 @@ export const flockUt = (f: FlockArt) => f.tal.spridd + 1 + f.tal.fly * f.tal.fly
 // artens djur vid tiden t: vart och ett betar kring flockens mitt och springer undan från folk som kommer nära (folk: var folket
 // syns, från gränssnittet). Ett fällt djur är borta
 export function flockOf(s: State, f: FlockArt, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean): Djur[] {
-  const ppl = folk ?? living(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
+  const ppl = folk ?? skrammande(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
   const doda = new Set(s.djurDoda?.map(d => d.id)), BETA = f.tal.betaSek * SEC, R = f.tal;
   for (const g of flockGrupper(s, f, t, kastSok(s, t, bara))) for (let j = 0; j < g.n; j++) {
     const id = g.id * 8 + j;
@@ -534,7 +538,7 @@ export const FAGEL_UT = FAGEL.spridd + 1 + FAGEL.fly + 1; // så långt (rutor) 
 // fåglarna vid tiden t: var och en pickar kring flockens mitt och flyger upp och landar en bit bort när någon kommer nära
 // (folk: var folket syns, från gränssnittet). En fälld fågel är borta
 export function faglarOf(s: State, t = s.now, folk?: readonly { x: number; y: number }[], bara?: (x: number, y: number) => boolean): Djur[] {
-  const ppl = folk ?? living(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
+  const ppl = folk ?? skrammande(s), out: Djur[] = [], vt = vattenNu(s), torr = (q: { x: number; y: number }) => vt[Math.floor(q.y) * W + Math.floor(q.x)] !== T.Vatten;
   const doda = new Set(s.djurDoda?.map(d => d.id)), PICK = FAGEL.pickSek * SEC;
   for (const g of fagelFlockar(s, t, kastSok(s, t, bara))) for (let j = 0; j < g.n; j++) {
     const id = g.id * 8 + j;

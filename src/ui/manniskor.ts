@@ -266,6 +266,7 @@ function markOf(p: Person): string | undefined {
   const j = jaktPlats(p);
   if (j) return j.mark ?? 'a_jaga'; // smyger, siktar eller jagar (jakt.ts)
   const t = uppgiftVid(p);
+  if (t?.phase === 'do' && t.smyg) return 'a_smyga'; // jägaren smyger på kartan (steg 16.3.400)
   return t?.phase === 'do' ? utbIkon(t) ?? actIkon(t.act) : undefined;
 }
 // pratbubblan (steg 3.10.3): samma ruta som arbetssymbolerna, med pratbubblan i pixlar eller ämnets symbol (ikon, steg 3.9.5).

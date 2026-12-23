@@ -124,6 +124,20 @@ export const jaktFran = (s: State, p: Person, verktyg: string | undefined, mal: 
   const m = typeof mal === 'function' ? mal() : mal;
   return { act: 'jakt', phase: 'do', tx: m.x, ty: m.y, until: s.now + HOUR, carry: 0, tool: verktyg } as Task;
 };
+// en plats r rutor från m som jägaren kan gå från fram till m, den första runt om från vinkeln v
+export const smygPlats = (s: State, m: { x: number; y: number }, r = 7, v = 0) => {
+  const fram = SIM.freeNear(s, m.x, m.y);
+  for (let k = 0; k < 24; k++) { const a = v + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12, q = { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r }; if (SIM.inMap(Math.floor(q.x), Math.floor(q.y)) && !SIM.blocked(s, q.x, q.y) && SIM.jaktKrok.vag(s, q, fram)) return q; }
+  return undefined;
+};
+// jägaren gör ett försök från där hen står, sekund för sekund som i spelet, tills det avgörs (tk.jf); undefined när det inte blev
+// något. Klockan går under tiden; varje = det som prövas medan hen smyger
+export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void) => {
+  p.task = tk;
+  if (SIM.jaktForsok(s, p, tk) < 0) return undefined;
+  for (let i = 0; i < 1200 && tk.smyg && !tk.jf; i++) { s.now += SIM.SEC * 2; SIM.jaktSteg(s, p, tk, 2); varje?.(); }
+  return tk.jf;
+};
 // den första platsen i ring runt mitten, varv för varv från radien rMin upp till rMax med n punkter per varv, där duger ger något
 export const iRing = <T>(mitt: { x: number; y: number }, rMin: number, rMax: number, n: number, duger: (x: number, y: number) => T | undefined | false): T | undefined => {
   for (let r = rMin; r < rMax; r++) for (let k = 0; k < n; k++) { const v = duger(Math.round(mitt.x + Math.cos(k / n * 6.283) * r), Math.round(mitt.y + Math.sin(k / n * 6.283) * r)); if (v) return v; }
