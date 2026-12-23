@@ -6453,6 +6453,50 @@ SCENARIER.forlossningkropp = {
   },
 };
 
+SCENARIER.bristmat = {
+  text: 'Steg 16.3.403: det kroppen saknar väger tungt. Den som bara ätit bär och saknar protein väljer fisket före bären, och den som ätit sig mätt på protein väljer bären igen. Maten är värd mer efter hur stor bristen är, också när man hört om den av någon annan',
+  kor: () => {
+    const s = SIM.createState(4, START); klockan(s, 9); tandEld(s); setMat(s, { bar: 5 }); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s); // bara maten fattas
+    const p = vuxna(s)[0]!, q = vuxna(s)[1]!, B = SIM.NARINGBAL;
+    p.tek = { ...p.tek, metspo: 1 }; SIM.addTool(s, 'metspo', p);
+    // hen lever av en mat ensam i så många dygn: hungern går timme för timme, och hen äter när mättnaden faller under hälften
+    const lev = (k: string, dygn: number) => { for (let h = 0; h < dygn * 24; h++) { SIM.naringSjunker(p, 1, SIM.KROPP.hungerTim); if (p.hunger < 0.5) SIM.ata(p, { [k]: 0.55 }); } };
+    // hur ofta p väljer fisket, jakten och bären av 200 val på samma dag
+    const val = () => {
+      const n: Record<string, number> = {}, bas = SIM.cloneState(s);
+      for (let i = 0; i < 200; i++) { const f = SIM.living(bas).find(r => r.id === p.id)!; f.task = undefined; Object.assign(f, { rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9 }); SIM.chooseTask(bas, f); const t = f.task as SIM.Task | undefined; if (t) n[SIM.matTur(t) ? t.act : 'annat'] = (n[SIM.matTur(t) ? t.act : 'annat'] ?? 0) + 1; }
+      return n;
+    };
+    const text = (n: Record<string, number>) => Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ');
+    p.naring = { energi: 0.9, protein: 0.9, fett: 0.9, vitamin: 0.9, mineral: 0.9 }; p.hunger = SIM.mattnad(p.naring);
+    lev('bar', 6);
+    const brist = SIM.bristGrad(p, 'protein'), saknar = val(), fisk1 = SIM.onskan(p, 'fiske', s.now), bar1 = SIM.onskan(p, 'samla', s.now);
+    lev('fisk', 1);
+    const matt = SIM.bristGrad(p, 'protein'), fylld = val();
+    // efter hur stor bristen är: halva bristen ger halva påslaget, och den som hört om den väger den lika
+    const satt = (r: SIM.Person, v: number) => { r.naring = { energi: 0.9, protein: v, fett: 0.9, vitamin: 0.9, mineral: 0.9 }; r.hunger = SIM.mattnad(r.naring); };
+    const extra = (r: SIM.Person) => SIM.onskan(r, 'fiske', s.now) - 1;
+    satt(q, 0.9); q.langtan = undefined; const inget = extra(q);
+    satt(p, 0); const full = extra(p); satt(p, B.brist / 2); const halv = extra(p);
+    SIM.berattaBrist(p, q, s.now); const hortHalv = extra(q);
+    satt(p, 0); SIM.berattaBrist(p, q, s.now); const hortFull = extra(q);
+    satt(p, B.brist / 2); SIM.berattaBrist(p, q, s.now); const kvar = extra(q);
+    // en sparad by från före steget minns bara till när: det räknas som en full brist
+    const g = SIM.cloneState(s); g.v = 83; (SIM.living(g).find(r => r.id === q.id)! as unknown as { langtan: Record<string, number> }).langtan = { protein: s.now + HOUR };
+    SIM.migrate(g); const gammal = extra(SIM.living(g).find(r => r.id === q.id)!);
+    const lika = (a: number, b: number) => Math.abs(a - b) < 1e-9, n = (r: Record<string, number>, k: string) => r[k] ?? 0;
+    return [
+      [`den som bara ätit bär i sex dygn saknar protein (bristen ${brist.toFixed(2)})`, brist > 0.8],
+      [`och väljer fisket före bären (${text(saknar)}; fisken är värd ${fisk1.toFixed(1)} gånger, bären ${bar1.toFixed(1)})`, n(saknar, 'fiske') > n(saknar, 'samla')],
+      [`den som ätit sig mätt på protein (bristen ${matt.toFixed(2)}) väljer bären igen (${text(fylld)})`, matt === 0 && n(fylld, 'samla') > n(fylld, 'fiske')],
+      [`full brist gör fisken värd ${(1 + full).toFixed(1)} gånger så mycket, halv brist ${(1 + halv).toFixed(1)}`, full > 3 && full <= 5 && lika(halv, full / 2)],
+      [`den som inte hört något väger inget extra, den som hört om en halv brist ${(1 + hortHalv).toFixed(1)}, om en full ${(1 + hortFull).toFixed(1)}`, inget === 0 && lika(hortHalv, halv) && lika(hortFull, full)],
+      ['den större bristen man hört om glöms inte för en mindre', lika(kvar, full)],
+      ['det en äldre sparad by minns räknas som en full brist', lika(gammal, full)],
+    ];
+  },
+};
+
 SCENARIER.redskapsvarde = {
   lang: true,
   text: 'Steg 16.3.314: ett redskap är värt den tid det sparar. Byn mäter glidande hur många timmar om dygnet den lägger på varje handling med redskap (s.arbTim, räknat i thinkWhileWorking), och ett redskaps vikt i projekten är de timmarna gånger den andel av tiden det sparar mot det bästa redskap byn redan har, gånger PROJEKT_TAL.tidVarde (redskapVikt i projekt.ts). En ny by utan ved fäller och hugger, och mätningen följer tiden den lägger på det. I en by med smedja, kol, järn och stenyxor åt alla som vill ha en väger järnyxan (vikten gånger bristen, som i hur akut byn behöver arbete) minst hälften av byns mest behövda projekt när byn fäller tio timmar om dygnet, och nära noll (under en tiondel) när ingen fäller. En by med vävstol, nål och tråd men utan kläder väver: lintyget ärver vikten av plaggen som saknas och görs av det (projektSaknar), så att vävningen är mer värd än i samma by där alla har en tunika och en skjorta av lin',

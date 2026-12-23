@@ -1636,7 +1636,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     const rt = d.behov === 'mat' && d.resurs ? redskapFor(s, p, w, fara) : undefined;
     const yieldR = !d.resurs ? 1 : clamp(har ?? prospectFor(s, p, w as Kind), VAL.prospektMin, VAL.prospektMax) * (d.vid === 'vatten' && !naSjon(s, p) ? 0 : 1) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara)); // genom isen bara med ett hål (is.ts)
     const yieldF = tinder ? 1 : yieldR, season = d.sasong![ai];
-    // maten som någon längtar efter är mer värd att hämta (steg 2.6.2)
+    // maten som har det p eller någon p pratat med saknar är mer värd att hämta, efter hur stor bristen är (onskan, steg 2.6.2, 16.3.403)
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
     // det arbetet ger är ett material med ett tak (grenarna): behovet gånger det mjuka taket för materialet (materialKvar)
     const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, p, w) : 1;

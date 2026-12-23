@@ -311,7 +311,7 @@ export interface Person {
   naring?: Record<import('./naring').Naring, number>; // näringsvärdena 0–1; mättnaden (hunger) är en sammanfattning av dem (steg 2.6.1, naring.ts)
   bruk?: { t: number; k: [number, string][] }; // det personen saknar (raden i BRUK och saken), räknat timmen t (steg 13.9.9, behov.ts)
   byteNej?: Record<number, number>; // den som sagt nej till ett byte, och till när man inte frågar hen igen (steg 10.2.102)
-  langtan?: Partial<Record<import('./naring').Naring, number>>; // vad andra berättat att de längtar efter, och till när man minns det (steg 2.6.2)
+  langtan?: Partial<Record<import('./naring').Naring, { t: number; g: number }>>; // vad andra berättat att de längtar efter: till när man minns det (t) och hur stor bristen var, 0–1 (g) (steg 2.6.2, 16.3.403)
   habit: Record<string, number>; // timmar per aktivitet, bleknar med tiden (ger yrkestaggar)
   fange?: { hus: number; t: number; varfor: string; till?: number; av?: number }; // sitter i fängelset (steg 11.12.1, fangelse.ts): huset, sedan när, varför, när hen släpps och vem som dömde (steg 11.12.4)
   paus?: number; // timmarna av vilan som var pauser när inget annat lockade, bleknar som vanorna (steg 11.1.72; resten av vilan är trötthet)

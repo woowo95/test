@@ -1006,10 +1006,10 @@ SCENARIER.brist = {
     satt(p, 'vitamin'); satt(q); q.langtan = undefined;
     const fore = onskan(q, 'samla', s.now) === 1;
     berattaBrist(p, q, s.now);
-    const minns = ((q as Person).langtan?.vitamin ?? 0) > s.now, samla = onskan(q, 'samla', s.now), jakt = onskan(q, 'jakt', s.now);
+    const minns = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now, samla = onskan(q, 'samla', s.now), jakt = onskan(q, 'jakt', s.now);
     const hellre = samla > jakt && samla > 1 && onskan(q, 'ved', s.now) === 1;
     q.langtan = undefined; let hort = false;
-    for (let i = 0; i < 20 && !hort; i++) { converse(s, p, [q]); hort = ((q as Person).langtan?.vitamin ?? 0) > s.now; }
+    for (let i = 0; i < 20 && !hort; i++) { converse(s, p, [q]); hort = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now; }
     const glomt = (() => { satt(q); bristSteg(q, s.now + (NARINGBAL.minns + 1) * HOUR); return (q as Person).langtan === undefined; })();
     // i byn: efter tre dygn (tre år i spelet) längtar någon efter något, och inget omöjligt har hänt
     const by = createState(3, START); kor(by, 72);
