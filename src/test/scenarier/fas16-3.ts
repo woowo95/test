@@ -6646,3 +6646,48 @@ SCENARIER.vacktdod = {
     return ut;
   },
 };
+
+SCENARIER.vacktledare = {
+  lang: true,
+  text: 'Steg 16.3.355: radens ledare byts inte medan byn är väckt (radperson.ts). Ledarens dödstid infaller medan byn är väckt: hen leder kvar i byn och i raden, och världens krönika får ingen rad om en ny ledare. När byn somnat ligger en ny dödstid i kön (nyDodsdag), och ledaren byts när den kommer. En rad utan ledare får ingen medan byn är väckt, men timmen efter att den somnat',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    for (const syn of [true, false]) {
+      const { s, vl, r } = somnaBy(syn)!, namn = syn ? 'känd by' : 'okänd by', l = SIM.radLedare(r)!, nyckel = l.nyckel;
+      const kron = () => (vl.kronika ?? []).filter(h => h.k === 'nyLedare' && h.by === r.nr).map(h => h.nr).join();
+      const poster = () => (vl.ko ?? []).filter(k => k.typ === 'ledare' && k.sak === r.nr && k.data?.nyckel === nyckel);
+      SIM.varldSteg(s); // världen är framme vid nu
+      // dödstiden infaller om en halvtimme
+      vl.ko = vl.ko!.filter(k => !poster().includes(k));
+      l.dor = s.now + 0.5 * HOUR; SIM.laggIKo(vl, l.dor, 'ledare', { sak: r.nr, data: { nyckel: nyckel! } });
+      const b = SIM.vackTest(s, r.nr)!, dodstid = l.dor, k0 = kron(), id = SIM.ledareOf(b)?.id;
+      s.now += 3 * HOUR; b.now = s.now;
+      SIM.varldSteg(s);
+      ut.push([`${namn}: dödstiden har passerat (posten är borta ur kön) och ${l.namn} leder kvar i byn och i raden`, dodstid < s.now && !poster().length && id !== undefined && SIM.ledareOf(b)?.id === id && SIM.ledareOf(b)!.name === l.namn && SIM.radLedare(r) === l]);
+      ut.push([`${namn}: världens krönika har ingen ny ledare`, kron() === k0]);
+      SIM.vackTest(s, r.nr); // byn somnar
+      const p = poster();
+      ut.push([`${namn}: när byn somnat leder samma ledare raden, och en ny dödstid ligger i kön (${((l.dor - s.now) / SIM.DAY).toFixed(1)} dygn bort, vid ${((l.dor - l.fodd) / SIM.DAY).toFixed(0)} år)`, !r.vaken && SIM.radLedare(r) === l && l.nyckel === nyckel && l.dor > s.now && p.length === 1 && p[0].t === l.dor && kron() === k0]);
+      // den nya dödstiden kommer: posten räknas, med folk kvar i byn
+      r.tal.folk = Math.max(r.tal.folk, 10); s.now = l.dor;
+      vl.ko = vl.ko!.filter(k => !p.includes(k)); SIM.koNu(s, vl, p[0]);
+      const ny = SIM.radLedare(r);
+      ut.push([`${namn}: ledaren byts när den nya dödstiden kommer (${l.namn} → ${ny?.namn}), och krönikan får en rad`, !!ny && ny.nyckel !== nyckel && kron() !== k0]);
+    }
+    { // en dödstid som inte passerat rörs inte, och en rad utan ledare
+      const { s, vl, r } = somnaBy(false)!;
+      SIM.varldSteg(s);
+      const l = SIM.radLedare(r)!, dor = l.dor = s.now + 5 * SIM.DAY;
+      vl.ko = vl.ko!.filter(k => !(k.typ === 'ledare' && k.sak === r.nr)); SIM.laggIKo(vl, dor, 'ledare', { sak: r.nr, data: { nyckel: l.nyckel! } });
+      SIM.vackTest(s, r.nr); SIM.vackTest(s, r.nr);
+      ut.push(['en dödstid som inte passerat är orörd när byn somnar', l.dor === dor && vl.ko.filter(k => k.typ === 'ledare' && k.sak === r.nr).length === 1]);
+      const b = SIM.vackTest(s, r.nr)!;
+      r.fasta = r.fasta.filter(f => f !== l); delete r.ledare;
+      s.now += HOUR; b.now = s.now; SIM.varldSteg(s);
+      const under = r.ledare;
+      SIM.vackTest(s, r.nr); s.now += HOUR; SIM.varldSteg(s);
+      ut.push([`en rad utan ledare får ingen medan byn är väckt, men timmen efter att den somnat (${SIM.radLedare(r)?.namn ?? 'ingen'})`, under === undefined && !!SIM.radLedare(r)]);
+    }
+    return ut;
+  },
+};

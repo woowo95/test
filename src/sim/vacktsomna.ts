@@ -12,7 +12,7 @@ import type { HeligSlag } from './kult';
 import { bitsOf, housesOf, Hus, iHusRek, nyBit, type Rek, rekNara, setRek } from './byggnad';
 import { alive, count } from './folk';
 import { lasVackt, type RadLast, radNr, RADTAL_IDS, type RadTro, type VarldRad } from './radtal';
-import { nyLedareUrBy } from './radperson';
+import { nyDodsdag, nyLedareUrBy } from './radperson';
 import { iHuvudbyn } from './klaner';
 import { clamp } from './slump';
 import { State, useMap } from './typer';
@@ -87,6 +87,7 @@ export function somna(s: State, b: State) {
   delete r.varor; delete r.hus; // tillgången räknas om ur rikedomen (radVaror i priser.ts)
   nyaFasta(s, b, r); // de fasta som dött eller flyttat är borta (steg 16.3.354), och de besökarna mött blir fasta (steg 11.13.14)
   if (fore?.tek) { skrivTro(r, fore.tro, nu.tro); skrivLedare(s, b, s.varld!, r, fore, nu); }
+  nyDodsdag(vl!, r, b.now); // ledaren som lever fast dödsdagen kom medan byn var väckt (steg 16.3.355)
   r.minne = minnesbild(b);
   r.t = b.now;
   delete r.vaken;

@@ -16,7 +16,7 @@ import { KROPP, egenskaperUr, namnUr } from './folk';
 import { lever } from './rad';
 import { BYSORTER, FastPerson, radNr, VarldRad } from './radtal';
 import { hash3 } from './slump';
-import { KOHANDELSER, PERIODRADER, laggIKo, periodSlut } from './varldslag';
+import { KOHANDELSER, type KoPost, PERIODRADER, laggIKo, periodSlut } from './varldslag';
 import { varldHandelse } from './varldkronika';
 import { Varlden } from './varlden';
 import { DAY, SEC, Stat, State } from './typer';
@@ -86,16 +86,29 @@ export function nyLedareUrBy(vl: Varlden, r: VarldRad, p: { name: string; sex: '
   varldHandelse(vl, 'nyLedare', sedan, { by: r.nr });
 }
 
-// ledaren dör vid sin tid: en ny tillsätts i en by som lever
+// byn har somnat (vacktsomna.ts, steg 16.3.355) och ledaren lever fast dödsdagen kom medan byn var väckt (posten i kön gjorde då
+// ingenting): en ny dödsdag räknas ur hens ålder nu, med samma risk som när hen tillsattes, och läggs i kön. Nyckeln, och därmed
+// egenskaperna, är densamma
+export function nyDodsdag(vl: Varlden, r: VarldRad, t: number) {
+  const l = radLedare(r);
+  if (!l) return;
+  const hens = (p: KoPost) => p.typ === 'ledare' && p.sak === r.nr && p.data?.nyckel === l.nyckel;
+  if (l.dor! > t && vl.ko?.some(hens)) return;
+  vl.ko = vl.ko?.filter(p => !hens(p)); // (en post som passerat i byns tid men inte räknats än i världens)
+  l.dor = Math.max(t + 1, Math.round(l.fodd + dodsAlder((t - l.fodd) / DAY, hash3(vl.fro, r.nr, Math.floor(t / SEC), 0x444f4453)) * DAY));
+  laggIKo(vl, l.dor, 'ledare', { sak: r.nr, data: { nyckel: l.nyckel! } });
+}
+
+// ledaren dör vid sin tid: en ny tillsätts i en by som lever. I en väckt by (r.vaken) avgör byn själv vem som lever och leder (steg 16.3.355)
 KOHANDELSER.ledare = (_s: State, vl: Varlden, p) => {
   const r = radNr(vl, p.sak), l = r && radLedare(r);
-  if (!r || !l || l.nyckel !== p.data?.nyckel) return;
+  if (!r || r.vaken || !l || l.nyckel !== p.data?.nyckel) return;
   r.fasta.splice(r.ledare!, 1); delete r.ledare;
   if (!lever(vl, r) || !BYSORTER[r.sort].ledare) return;
   synLedare(r, tillsatt(vl, r, p.t), l);
   varldHandelse(vl, 'nyLedare', p.t, { by: r.nr });
 };
-// varje timme: en by som lever efter radens regler och ska ha en ledare men saknar en får en
+// varje timme: en by som lever efter radens regler och ska ha en ledare men saknar en får en; en väckt by väljer själv
 PERIODRADER.push({ namn: 'radens ledare', period: 'timme', fn: (_s, vl, n) => {
-  for (const r of vl.rader ?? []) if (r.ledare === undefined && lever(vl, r) && BYSORTER[r.sort].ledare) synLedare(r, tillsatt(vl, r, periodSlut(vl, 'timme', n), true));
+  for (const r of vl.rader ?? []) if (r.ledare === undefined && lever(vl, r) && !r.vaken && BYSORTER[r.sort].ledare) synLedare(r, tillsatt(vl, r, periodSlut(vl, 'timme', n), true));
 } });
