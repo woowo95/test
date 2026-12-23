@@ -30,7 +30,7 @@ import { GRODOR, ODLING, STAKET, faltBrist, faltUppgift } from './odling';
 import { hageBrist, hageUppgift } from './hage';
 import { VINTER, angBrist, angUppgift, hoFattas } from './slatter';
 import { hoSpel } from './vattenho';
-import { SKOG, stamTill, fallTid, fellingTiles, klyvStam, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift, treeSpot } from './skog';
+import { SKOG, stamTill, fallTid, fellingTiles, finnsKlyvStam, finnsTrad, stockOverHus, egenStock, rojSpot, rojBrist, slyBrist, slySpot, stamEllerTrad, stubbBrist, stubbeSpot, stubbeUppgift } from './skog';
 import { freeTools, harReceptVatten, tingOf } from './agande';
 import { ACTS, actsOf, redskapTal } from './handlingar';
 import { redskapGer } from './mattimme';
@@ -280,6 +280,8 @@ const tillverk = (k: string): ProjektDef => {
     uppgift: (s, p) => { const t = stationFor(s, d.act); return { act: d.act, text: d.text, min: d.min / (t && stationDef(t.k)?.fart?.[d.act] || 1) / (redskapVidAct(s, d.act)?.fart ?? 1) /* sågen vid klyvplatsen (steg 12.5.1) */ / kunnaFart(s, p, d.act, d.ger) /* skickligheten (steg 13.9.8) */, tool: d.verktyg && !verktygVid(s, d.act, d.verktyg) ? d.verktyg : undefined }; },
   };
 };
+// en fälld stam, eller ett träd att fälla, som virket klyvs ur (utan att någon plats väljs, så ingen slump dras)
+const virkeFinns = (s: State, p: Person) => finnsKlyvStam(s) || finnsTrad(s, fellingTiles(s, p), p);
 export const PROJEKT: Record<string, ProjektDef> = {
   ...Object.fromEntries(TILLVERKA_LIST.map(k => [k, tillverk(k)])),
   ...Object.fromEntries(Object.keys(GORS).map(g => [g, redskap(g)])),
@@ -340,7 +342,8 @@ export const PROJEKT: Record<string, ProjektDef> = {
     // i de fällda stammarna som ligger i byn, lager på väg i förrådsmålet (steg 16.3.136); stammarna de andra redan klyver räknas en gång
     ger: { k: 'virke', acts: ['klyva'], per: (s, q) => Math.max(1, Math.floor(iBorda('virke', capacity(s, q)) + 1e-9)), ligger: (s, tas) => materialPaVag(s, 'virke', k => tas.has(k.id)) },
     kostnad: () => grundvarde('virke'),
-    kan: (s, p) => freeTools(s, p, 'yxa') > 0 && (!!klyvStam(s) || !!treeSpot(s, fellingTiles(s, p), p)),
+    kan: (s, p) => freeTools(s, p, 'yxa') > 0 && virkeFinns(s, p),
+    recept: (s, p) => virkeFinns(s, p) ? { av: {}, ...(freeTools(s, p, 'yxa') > 0 ? {} : { verktyg: 'yxa' }) } : undefined, // yxan när den fattas (steg 16.3.239)
     // finns ingen fälld stam fälls ett träd först (steg 6.2.19)
     uppgift: (s, p) => {
       const o = overHusUppgift(s, p);

@@ -19,7 +19,8 @@ import { clamp } from './slump';
 import { grundvarde } from './varde';
 import { iPlatsMinne } from './stationer';
 import { laggTillProjekt } from './projekt';
-import { villHaAv } from './forradsmal';
+import { fattasAv, villHaAv } from './forradsmal';
+import { agareFor } from './tjanst';
 
 export const MOSSA = balans('mossa', {
   perTur: 10, // högst så mycket mossa en tur ger ...
@@ -71,9 +72,9 @@ laggTillProjekt({
   mossplock: {
     namn: 'Mossa', vikt: 1,
     brist,
-    kostnad: () => grundvarde('mossa') * MOSSA.perTur,
+    kostnad: () => grundvarde('mossa') * MOSSA.perTur, antal: MOSSA.perTur,
     ger: { k: 'mossa', acts: ['plockaMossa'], per: (s, q) => mossaTur(s, q.task!) }, // det turen ger (steg 16.3.160)
-    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && brist(s) > 0 && !!mossaPlats(s),
+    kan: (s, p) => ageOf(p, s.now) >= ALDER.vuxen && fattasAv(s, agareFor(p), 'mossa', villHaAv(s, 'mossa')) > 0 && !!mossaPlats(s), // den fattas byn, eller ägaren hen arbetar åt (steg 16.3.239)
     uppgift: s => { const at = mossaPlats(s); return at && { act: 'plockaMossa', text: 'Plockar mossa i myren.', min: MOSSA.min, spot: at }; },
   },
 });
