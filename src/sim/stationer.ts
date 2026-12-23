@@ -661,12 +661,12 @@ export function delarAv(t: Station): DelRuta[] {
   if (!d?.delar || !t.delar?.length) { const { w, h } = storlek(t.k, t.rot); return [{ i: 0, x: t.x, y: t.y, w, h, rot: t.rot }]; }
   return d.delar.map((del, i) => { const at = t.delar![i] ?? { x: t.x, y: t.y }, w = at.rot ? del.h : del.w, h = at.rot ? del.w : del.h; return { i, x: at.x, y: at.y, w, h, rot: at.rot, del }; });
 }
-// delarna i en rad från (x, y), som stationen byggs (åt höger, eller nedåt när den står vriden)
+// delarna i en rad från (x, y), som stationen byggs (åt höger, eller nedåt när den står vriden: då är delens bredd dess djup)
 export function delarIRad(k: string, x: number, y: number, rot?: unknown): Station['delar'] {
   const d = stationDef(k);
   if (!d?.delar) return undefined;
   let o = 0;
-  return d.delar.map(del => { const at = rot ? { x, y: y + o, rot: 1 as const } : { x: x + o, y }; o += rot ? del.h : del.w; return at; });
+  return d.delar.map(del => { const at = rot ? { x, y: y + o, rot: 1 as const } : { x: x + o, y }; o += del.w; return at; });
 }
 // delarna fristående i rummet (steg 16.1.166): den första där stationSite valt, varje följande på den närmaste lediga platsen
 // i samma rum (eller ute, om stationen står ute) med minst en ruta golv mot de andra delarna. Delen man arbetar vid har en
@@ -906,7 +906,7 @@ const sokSite = (s: State, k: string, p?: Person) => (p && forEget(s, p, k) ? un
 // byns stationer, iVagen), det som står i utkanten där, och resten ute nära byn
 const allmanPlats = (s: State, k: string, p?: Person) => { const d = stationDef(k); return d?.utkant ? somUtanLager(() => siteUte(s, k, sokUtkant, 'utkant:' + k)) : d?.inne ? siteInne(s, k, undefined, h => farBygga(s, h, p) && h?.fn !== 'naringshus') : somUtanLager(() => siteUte(s, k)); };
 // stationen står inne efter den allmänna platsen: en rad utan fältet plats
-const allmanInne = (k: string) => { const d = stationDef(k); return !!d?.inne && !d.plats; };
+export const allmanInne = (k: string) => { const d = stationDef(k); return !!d?.inne && !d.plats; };
 // trons möbler (steg 10.3.19): i rummet i trons hus, för den troende p
 function siteTro(s: State, k: string, p?: Person) {
   const tr = p && troOf(s, p.tro), r = tr && troshusRum(s, tr);
@@ -2192,11 +2192,15 @@ export function taBortStation(s: State, t: Station) {
 // kan ligga (lager.ts), där ingen annan station och ingen sittplats står. Byns regler gäller sedan som vanligt (det som ska
 // stå inne bärs in, förvaringen utanför ett lager tas isär). false = den fick inte plats
 // en ruta där en station kan stå när den flyttas i testläget: ingen annan station eller sittplats där, och golv i ett rum eller fri mark
-function flyttRutaOk(s: State, x: number, y: number) {
-  if (!inMap(x, y) || stationAt(s, x, y) || sittAt(s, x, y)) return false;
+// (utomSitt: en sittplats hindrar inte)
+function flyttRutaOk(s: State, x: number, y: number, utomSitt = false) {
+  if (!inMap(x, y) || stationAt(s, x, y) || !utomSitt && sittAt(s, x, y)) return false;
   const b = bitAt(s, x, y);
-  return b ? b.k === 'golv' && !!roomAt(s, x, y) : usable(s, x, y, true);
+  return b ? b.k === 'golv' && !!roomAt(s, x, y) : usable(s, x, y, true, utomSitt);
 }
+// får stationen plats där den står: varje ruta ledig, och under tak om den hör till ett rum (inne). Dockan under hirdhusets
+// tak står kvar som ute, och en annan stations sittplats hindrar inte: de stod så förut (minnesbilden i den väckta byn, steg 16.3.453)
+export const stationRyms = (s: State, t: Station) => delarAv(t).every(q => rutorAv(q.x, q.y, q.w, q.h).every(o => flyttRutaOk(s, o.x, o.y, true) && (!t.inne || roofed(s, o.x, o.y))));
 export function flyttaStation(s: State, t: Station, x: number, y: number) {
   const rutor = delarAv(t).flatMap(q => rutorAv(q.x - t.x + x, q.y - t.y + y, q.w, q.h)); // alla delar flyttas lika långt (steg 9.4.1)
   const ok = utan(s, t, () => rutor.every(q => flyttRutaOk(s, q.x, q.y)));

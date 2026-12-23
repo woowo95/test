@@ -5842,7 +5842,7 @@ SCENARIER.vacktskog = {
 
 SCENARIER.aterbygge = {
   lang: true,
-  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök',
+  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Steg 16.3.453: stationerna minns också, så tre väckningar i rad utan tid emellan ger samma hus och samma stationer på samma platser, och en by som vuxit eller lärt sig en teknik får det nya medan det gamla står kvar',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!;
     const r = hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).filter(p => p?.k === 'by' && p.by !== undefined && SIM.radNr(vl, p.by)!.tal.folk > 0).map(p => SIM.radNr(vl, p!.by!)!).sort((a, c) => c.tek.length - a.tek.length)[0]!;
@@ -5874,6 +5874,36 @@ SCENARIER.aterbygge = {
     const lika = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
     // en lagerplats ligger kvar där den låg; den kan ha gjorts större åt vilket håll som helst när förråden inte fick plats, som när byn lever (steg 15.2.12)
     const kvar = (z: string, l: string[]) => { const [x, y, w, h] = z.split(',').map(Number); return l.some(q => { const [qx, qy, qw, qh] = q.split(',').map(Number); return qx <= x && qy <= y && qx + qw >= x + w && qy + qh >= y + h; }); };
+    // tre väckningar utan tid emellan i en rik by med många tekniker: samma hus, ruta för ruta, och samma stationer på samma platser (steg 16.3.453)
+    const rik = storstaRad({ folk: 24, niva: 4, rikedom: 6000, mat: 1200 }), rs = rik.s, rr = rik.r;
+    const staende = (b: SIM.State) => {
+      SIM.useMap(b);
+      const lager = SIM.staende(b), stk = lager.map(t => JSON.stringify(t)).sort();
+      const ut = { stk, spad: !!SIM.vaggaRum(b), slag: new Set(lager.map(t => t.k)), hus: SIM.housesOf(b).map(h => `${h.fn} ${h.rek.map(q => `${q.x},${q.y},${q.w},${q.h}`).join(' ')}`).sort(),
+        // inget hus står i vägen: varje station har alla sina rutor fria från väggar och utan en annan station
+        vagg: SIM.stationerOf(b).filter(t => SIM.delarAv(t).some(q => { for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (SIM.isWall(b, x, y)) return true; return false; })).map(t => t.k),
+        utan: SIM.living(b).filter(p => !SIM.bedFor(b, p)).length, klara: SIM.housesOf(b).every(h => h.klar !== undefined && !h.ut) };
+      SIM.useMap(rs);
+      return ut;
+    };
+    const vack = () => { const b = SIM.vackBy(rs, rr.nr)!, o = staende(b); SIM.somna(rs, b); return o; };
+    const v = [vack(), vack(), vack()], husLika = v.every(q => lika(q.hus, v[0].hus)), stLika = v.every(q => lika(q.stk, v[0].stk));
+    const skillnad = [...new Set(v.slice(1).flatMap((q, i) => [...q.stk.filter(t => !v[i].stk.includes(t)), ...v[i].stk.filter(t => !q.stk.includes(t))]))];
+    // de som fattades vid den första väckningen fast någon kunde bygga dem
+    const kan = (r: SIM.VarldRad, k: SIM.StationSlag) => (SIM.STATIONER[k] as SIM.StationDef).tek.some(t => r.tek.includes(t));
+    const fattades = (['fyrfat', 'bank', 'fangstbank', 'vagga', 'smedja'] as const).filter(k => kan(rr, k) && (k !== 'vagga' || v[0].slag.has(k) || v[0].spad)); // (vaggan bara när ett spädbarn saknar en)
+    // en ny teknik: dess station kommer till. Den tas bort ur en by för sig, så att den första väckningen är utan den
+    const nyTek = storstaRad({ folk: 24, niva: 4, rikedom: 6000, mat: 1200 }), larde = 'drejskiva';
+    const bygg2 = (o: typeof nyTek) => { const b = SIM.vackBy(o.s, o.r.nr)!, u = staende(b); SIM.useMap(o.s); SIM.somna(o.s, b); return u; };
+    const tekn = [...nyTek.r.tek]; nyTek.r.tek = tekn.filter(k => k !== larde);
+    const utanTek = bygg2(nyTek); nyTek.r.tek = tekn;
+    const medTek = bygg2(nyTek);
+    // fler invånare: fler sovplatser, och de gamla husen och stationerna står kvar
+    const folk0 = rr.tal.folk; rr.tal.folk = folk0 + 12;
+    const vuxen = vack(), rutorAv = (h: string) => h.split(' ').slice(1).map(q => q.split(',').map(Number));
+    const star = (g: string, l: string[]) => l.some(h => h.split(' ')[0] === g.split(' ')[0] && rutorAv(g).every(([x, y, w, hh]) => rutorAv(h).some(([a, b, c, d]) => a <= x && b <= y && a + c >= x + w && b + d >= y + hh))); // huset kan ha byggts ut
+    const yta = (l: string[]) => l.flatMap(rutorAv).reduce((n, q) => n + q[2] * q[3], 0), stKvar = v[2].stk.filter(t => vuxen.stk.includes(t)).length;
+    SIM.useMap(s);
     return [
       ['platsen är densamma', a.eld.x === c.eld.x && a.eld.y === c.eld.y],
       [`invånarna är radens antal (${c.folk} mot ${Math.round(r.tal.folk)})`, Math.abs(c.folk - Math.round(r.tal.folk)) <= 1],
@@ -5885,6 +5915,13 @@ SCENARIER.aterbygge = {
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
       [`de fasta personerna finns kvar (${fasta.length})`, fasta.every(n => c.namn.has(n))],
       [`inget nytt förrådshus vid varje besök (${a.forrad}, ${c.forrad}, ${d.forrad})`, c.forrad === a.forrad && d.forrad === a.forrad],
+      [`tre väckningar i rad ger samma hus, ruta för ruta (${v.map(q => q.hus.length).join(', ')})`, v[0].hus.length > 0 && husLika],
+      [`tre väckningar i rad ger samma stationer på samma platser (${v.map(q => q.stk.length).join(', ')}${skillnad.length ? '; skiljer: ' + skillnad.join(' ') : ''})`, v[0].stk.length > 0 && stLika],
+      [`redan den första väckningen har stationerna som hör hemma i hemmen och verkstaden (${fattades.map(k => `${k}${v[0].slag.has(k) ? '' : ' fattas'}`).join(', ')})`, fattades.length > 0 && fattades.every(k => v[0].slag.has(k))],
+      [`inget hus står över en station (${v[0].vagg.join(', ') || 'ingen'})`, v.every(q => !q.vagg.length)],
+      [`en ny teknik ger sin station (${larde}), och det gamla står kvar (${utanTek.stk.filter(t => medTek.stk.includes(t)).length} av ${utanTek.stk.length} stationer)`, !utanTek.slag.has(larde) && medTek.slag.has(larde) && utanTek.stk.every(t => medTek.stk.includes(t)) && utanTek.hus.every(h => star(h, medTek.hus))],
+      [`12 fler invånare får sovplatser under tak (${yta(v[2].hus)} till ${yta(vuxen.hus)} rutor hus, ${vuxen.utan} utan), och alla husen står kvar`, vuxen.utan === 0 && vuxen.klara && yta(vuxen.hus) > yta(v[2].hus) && v[2].hus.every(h => star(h, vuxen.hus))],
+      [`stationerna som inte stod där de nya husen byggdes står kvar (${stKvar} av ${v[2].stk.length}), och inget slag har försvunnit`, stKvar >= v[2].stk.length * 0.8 && [...v[2].slag].every(k => vuxen.slag.has(k))],
     ];
   },
 };
