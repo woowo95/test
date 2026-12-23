@@ -2,7 +2,7 @@
 import { createState, living, ageOf, ALDER, chooseTask, dangers, GORS, STATION_LIST, PROJEKT, PROJEKT_LIST, projekt, bastaProjekt, projektVarde, addTool, setAmount, State } from '../../sim';
 import * as SIM from '../../sim';
 import { START, STEG_TIM } from '../kor';
-import { setItems, setFood, SCENARIER, medBank, kor, byggKlart } from './hjalp';
+import { setItems, samlarTur, klockan, setFood, SCENARIER, medBank, kor, byggKlart } from './hjalp';
 import { setByn } from '../../ui/lage';
 import { pabudKort } from '../../ui/flikar/styre';
 
@@ -104,7 +104,7 @@ SCENARIER.material = {
     const med = bastaProjekt(s, p, f);
     setItems(s, { flinta: 0, torrgras: 0, grenar: 0 }); setAmount(s, 'ved', 0); setAmount(s, 'lera', 50); // (leran till krukorna finns: den grävs utan material, steg 10.2.12)
     const utan = bastaProjekt(s, p, f), yxa = SIM.fattas(s, p, 'yxa', f);
-    const ho = (hamtar?: string) => { const t = by(4), q = vuxna(t)[0]; setItems(t, { torrgras: Math.ceil(SIM.materialBuffert(t, 'torrgras')) + 1, grenar: 50 }); q.task = { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: t.now + SIM.HOUR, carry: 0, why: "test", dark: false, hamtar }; return SIM.forageItems(t, q, 3600)?.torrgras ?? 0; };
+    const ho = (hamtar?: string) => { const t = by(4), q = vuxna(t)[0]; setItems(t, { torrgras: Math.ceil(SIM.materialBuffert(t, 'torrgras')) + 1, grenar: 50 }); klockan(t, 10); return samlarTur(t, q.id, { hamtar }).med.torrgras ?? 0; };
     // höet ligger över bufferten men under taket (steg 6.2.14): över taket plockar ingen
     const hoFatt = ho('torrgras'), hoUtan = ho();
     return [

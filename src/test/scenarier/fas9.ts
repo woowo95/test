@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createState } from '../../sim';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { rovarGang, medVatska, SCENARIER, kor, klockan, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
+import { froPlock, rovarGang, medVatska, SCENARIER, kor, klockan, medBank, medHus, setMat, vardPa, setFood, tandEld, utanWebblasare, vidStack, bearbetaVid, harHamtat, medVatten } from './hjalp';
 import { falt as faltFlik } from '../../ui/flikar/falt';
 import { setByn, ui } from '../../ui/lage';
 
@@ -1227,12 +1227,12 @@ SCENARIER.salt = {
 SCENARIER.lok = {
   text: 'Steg 9.6.20: löken. Vildlök växer vid stranden och på ängarna som de andra vilda växterna, plockas när man samlar och hör till gruppen Smak, och lökar som sparas kan sättas på fältet som en ny gröda',
   kor: () => {
-    const { FYND, richness, froFynd, GRODOR, VILDA, grupperAv } = SIM;
+    const { FYND, richness, GRODOR, VILDA, grupperAv } = SIM;
     const s = createState(1, START), p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!;
     let tid = 0; let plats: { x: number; y: number } | undefined;
     while (!plats && tid++ < 30) { for (let i = 0; i < SIM.W * SIM.H && !plats; i += 3) if (richness(s, 'vildlok', i % SIM.W, Math.floor(i / SIM.W)) > 0.2) plats = { x: i % SIM.W, y: Math.floor(i / SIM.W) }; if (!plats) s.now += SIM.DAY; }
     const tk = { act: 'samla', phase: 'do', tx: plats?.x ?? 0, ty: plats?.y ?? 0, until: s.now, carry: 0, why: '' } as SIM.Task;
-    const fick = plats ? froFynd(s, p, tk, 3600) : {};
+    const fick = plats ? froPlock(s, p, tk, 60) : {};
     return [
       [`vildlöken är ett lager på kartan (${FYND.vildlok.namn}) och växer någonstans (${plats ? `${plats.x},${plats.y}` : 'ingenstans'})`, !!plats],
       [`den som samlar där får lök (${(fick.lok ?? 0).toFixed(2)})`, (fick.lok ?? 0) > 0],
@@ -1615,7 +1615,7 @@ SCENARIER.vaxtsjuk = {
 SCENARIER.trad = {
   text: 'Steg 9.7.13–9.7.14: fruktträd och nötträd. Äppelträdet och hasseln är fleråriga och långsamma: de bär först efter många år men sedan varje år; hasseln växer också vilt, och nötterna plockas på hösten och håller länge',
   kor: () => {
-    const { GRODOR, workOdla, sammanfatta, amountOf, FYND, SAKER, froFynd, richness, VILDA } = SIM;
+    const { GRODOR, workOdla, sammanfatta, amountOf, FYND, SAKER, richness, VILDA } = SIM;
     const s = createState(1, START); klockan(s, 10);
     const p = SIM.living(s).find(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen)!; p.tek = { ...(p.tek ?? {}), odling: 1 };
     const f = nyttFalt(s, p, 3, 0, 2, 2, 'mogen', [{ st: 'mogen', g: 'appeltrad', m: s.now }, { st: 'mogen', g: 'hassel', m: s.now }]);
@@ -1627,7 +1627,7 @@ SCENARIER.trad = {
     for (let i = 0; i < SIM.W * SIM.H && !plats; i += 2) if (richness(s, 'hassel', i % SIM.W, Math.floor(i / SIM.W)) > 0.2) plats = { x: i % SIM.W, y: Math.floor(i / SIM.W) };
     const appel = amountOf(s, 'appel'), notter0 = amountOf(s, 'notter');
     setMat(s, {}); // nötterna är mat och plockas när maten i förrådet inte räcker (steg 13.8.6)
-    const notter = plats ? froFynd(s, p, { act: 'samla', tx: plats.x, ty: plats.y } as unknown as SIM.Task, 3600).notter ?? 0 : 0;
+    const notter = plats ? froPlock(s, p, { act: 'samla', tx: plats.x, ty: plats.y } as unknown as SIM.Task, 60).notter ?? 0 : 0;
     return [
       [`träden bär först efter många år (äppelträdet ${GRODOR.appeltrad.dygn} dygn, hasseln ${GRODOR.hassel.dygn}, rovorna ${GRODOR.rovor.dygn})`, GRODOR.appeltrad.dygn >= 15 && GRODOR.hassel.dygn >= 10],
       [`efter skörden (${appel} äpplen, ${notter0} nötter) bär de snart igen (${igen ? 'ja' : 'nej'})`, appel > 0 && notter0 > 0 && igen],

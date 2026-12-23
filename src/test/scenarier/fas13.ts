@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as SIM from '../../sim';
 import { husPa } from './byggnader';
-import { tvaVarianter, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
+import { tvaVarianter, samlarTur, SCENARIER, byggare, klockan, kor, korTills, rovarGang, medBank, medHus, medVatska, naraGranne, nyInvanare, setFood, setMat, tandEld, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
 import { GRAFER, grafHtml } from '../../ui/graf';
 import { setByn } from '../../ui/lage';
 import { lasBy } from '../delby';
@@ -2136,7 +2136,7 @@ SCENARIER.virkeattfa = {
 };
 
 SCENARIER.turmal = {
-  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och turen slutar när händerna är fulla eller passet är slut, inte när förrådet räcker. Grenturen blir aldrig yxa eller torv',
+  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och turen slutar när händerna är fulla eller passet är slut, inte när förrådet räcker. Grenturen blir aldrig yxa eller torv. Steg 16.3.261: tändmaterialet plockas som andra saker, en sak per plock (RUNDA.plock sekunder) från rutan, inget läggs i bördan medan hen går, och den som hämtar kvistar kommer hem med händerna fulla. Den som samlar bär tar det som fattas i förrådet i förbifarten på samma sätt',
   kor: () => {
     const ut: [string, boolean][] = [];
     for (const [k, namn] of [['torrgras', 'Samlar hö'], ['grenar', 'Samlar grenar']] as const) {
@@ -2156,6 +2156,20 @@ SCENARIER.turmal = {
       ut.push([`${namn}: hen bär bara hem det (${JSON.stringify(med)})`, (med[k] ?? 0) > 0 && Object.entries(med).every(([q, n]) => q === k || !(n > 0))]);
       ut.push([`${namn}: turen slutar när händerna är fulla eller passet är slut (${Math.round((slut - start) / SIM.MIN)} min, fullt: ${full ? 'ja' : 'nej'}), fast förrådet har ${fore}`, full || slut - start >= 85 * SIM.MIN]);
     }
+    // en sak per plock, inget under gången (steg 16.3.261): plocktiden är RUNDA.plock sekunder per sak, och bördan växer aldrig i ett slag där hen bara går
+    const b = SIM.createState(4, START); klockan(b, 10); setFood(b, 400); tandEld(b); SIM.setAmount(b, 'ved', 300); SIM.arbetsTimme(b);
+    const vem = SIM.living(b).find(q => SIM.ageOf(q, b.now) >= SIM.ALDER.vuxen)!.id, sum = (m: Record<string, number>) => Object.values(m).reduce((a, n) => a + n, 0);
+    for (const [namn, extra, gods] of [['kvistarna', { hamtar: 'grenar' }, ['grenar']], ['höet', { hamtar: 'torrgras' }, ['torrgras']], ['tändmaterialet', { tandmat: true }, ['grenar', 'torrgras']]] as const) {
+      const t = samlarTur(b, vem, extra as Partial<SIM.Task>), n = sum(t.med);
+      ut.push([`den som hämtar ${namn} kommer hem med händerna fulla (${JSON.stringify(t.med)})`, t.full && gods.every(k => (t.med[k] ?? 0) > 0) && n === gods.reduce((a, k) => a + (t.med[k] ?? 0), 0)]);
+      ut.push([`${namn}: varje sak kommer efter ett plock (${n} saker, ${t.plock.toFixed(1)} sekunders plockande), och inget läggs i bördan under gången (${t.underGang} saker på ${t.gang.toFixed(0)} sekunder)`, n > 0 && Math.abs(t.plock - n * SIM.RUNDA.plock) < SIM.RUNDA.plock && t.underGang === 0]);
+    }
+    // den som samlar bär och rötter: hö och kvistar som fattas i förrådet tas också ett plock i taget, bredvid det hen letar efter
+    const brist = SIM.cloneState(b), nog = SIM.cloneState(b);
+    SIM.setAmount(brist, 'torrgras', 0); SIM.setAmount(brist, 'grenar', 0); SIM.setAmount(nog, 'torrgras', 400); SIM.setAmount(nog, 'grenar', 400);
+    const f = samlarTur(brist, vem), g = samlarTur(nog, vem), tandN = (m: Record<string, number>) => (m.torrgras ?? 0) + (m.grenar ?? 0);
+    ut.push([`den som samlar bär tar med hö och kvistar när de fattas (${JSON.stringify(f.med)}), högst en per plock av det hen letar efter, och inget när förrådet räcker (${JSON.stringify(g.med)})`, tandN(f.med) > 0 && tandN(f.med) <= sum(f.med) - tandN(f.med) && tandN(g.med) === 0]);
+    ut.push([`också de tas med plock: ${tandN(f.med)} saker, ${f.plock.toFixed(1)} sekunders plockande för ${sum(f.med)} saker, ${f.underGang} under gången`, f.plock >= tandN(f.med) * SIM.RUNDA.plock * 2 - 1e-6 && f.underGang === 0]);
     // grenarna till förrådet och byggena: alltid en samlartur, aldrig yxa eller torv
     ut.push(['grenar och hö är alltid turens mål, och veden aldrig', SIM.turMal({ act: 'samla', hamtar: 'grenar' } as SIM.Task)?.join() === 'grenar' && !SIM.turMal({ act: 'ved', hamtar: 'ved' } as SIM.Task)]);
     ut.push(['röllekan och de vilda fröna är också turens mål (rundMal)', SIM.rundMal({ act: 'samla', hamtar: 'rolleka' })?.join() === 'rolleka' && !!SIM.rundMal({ act: 'samla', fron: true })?.length]);

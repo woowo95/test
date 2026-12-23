@@ -5,7 +5,7 @@ import { materialBuffert } from '../../sim/forradsmal';
 import { BEAT, START } from '../kor';
 import { tekInfo } from '../../ui/flikar/teknik';
 import { setByn } from '../../ui/lage';
-import { setItems, setMat, setFood, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
+import { setItems, setMat, setFood, samlarTur, kor, klockan, tandEld, bastaJaktruta, SCENARIER, medBank, medHus, testBy, utanWebblasare, vidStack, egenVedDel } from './hjalp';
 
 SCENARIER.stenring = {
   lang: true,
@@ -722,7 +722,8 @@ SCENARIER.underhall = {
 SCENARIER.forradsmal = {
   text: 'Materialen i FORRADSMAL (steg 6.2.14): det som tas ur förrådet räknas som förbrukat (också grenarna som bränsle, steg 15.1.45), förbrukningen glöms långsamt, bufferten följer förbrukningen och det bygget och projekten väntar på, under bufferten plockas materialet i förbifarten, och den som gått ut för att hämta det plockar också över taket (steg 13.8.4: turerna dit blir allt mer sällsynta i valet). Virket har ingen buffert av förbrukningen, bara det projekten väntar på',
   kor: () => {
-    const s = createState(4, START), q = living(s).find(x => ageOf(x, s.now) >= ALDER.vuxen)!;
+    const s = createState(4, START); klockan(s, 10); // samlarturerna går på dagen
+    const q = living(s).find(x => ageOf(x, s.now) >= ALDER.vuxen)!;
     setItems(s, { grenar: 200, torrgras: 5, sten: 0, flinta: 0, virke: 0 });
     s.forbruk = {};
     SIM.use(s, q, 'grenar', 20);
@@ -736,15 +737,15 @@ SCENARIER.forradsmal = {
     SIM.arbetsTimme(s);
     const bGren = SIM.materialBuffert(s, 'grenar'), bHo = SIM.materialBuffert(s, 'torrgras'), tak = SIM.materialTak(s, 'grenar');
     // den som samlar: höet och grenarna är under bufferten och plockas
-    setItems(s, { grenar: 10 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
-    q.task = { act: 'samla', phase: 'do', tx: q.x, ty: q.y, until: s.now + HOUR, carry: 0, why: '' }; // där hen står: tändmaterialet ligger på rutan (steg 9.3.4)
-    const g1 = SIM.forageItems(s, q, 3600) ?? {};
+    setItems(s, { grenar: 10, torrgras: 200 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
+    const g1 = samlarTur(s, q.id).med; // en samlartur där det ligger bär, hö och kvistar (steg 16.3.261)
+    setItems(s, { grenar: 200, torrgras: 5 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
+    const h1 = samlarTur(s, q.id).med; // och höet när det fattas
     // över taket plockar ingen i förbifarten, men den som gått ut för att hämta grenar gör det (steg 13.8.4)
     setItems(s, { grenar: Math.ceil(tak) + 1 }); s.forbruk = { grenar: 60 }; SIM.arbetsTimme(s);
-    const g0 = SIM.forageItems(s, q, 3600) ?? {};
-    q.task.hamtar = 'grenar';
-    const g2 = SIM.forageItems(s, q, 3600) ?? {};
-    // sten och flinta plockas aldrig i forageItems, bara som saker på rundan (steg 12.1.55)
+    const g0 = samlarTur(s, q.id).med;
+    const g2 = samlarTur(s, q.id, { hamtar: 'grenar' }).med;
+    // sten och flinta plockas bara av den som letar dem (steg 12.1.55)
     const sten = (g1.sten ?? 0) + (g2.sten ?? 0) + (g1.flinta ?? 0) + (g2.flinta ?? 0);
     // virket: ingen buffert av förbrukningen (steg 13.8.4), bara det projekten väntar på
     s.forbruk = { virke: 6 }; SIM.arbetsTimme(s);
@@ -757,7 +758,7 @@ SCENARIER.forradsmal = {
       [`förbrukningen glöms långsamt (${glomt})`, glomt < brand && glomt > brand - 1],
       [`bufferten för grenar följer förbrukningen (${bGren}), för hö är den det tändmaterial byn vill ha, mer i kylan (${bHo}, steg 13.8.6)`, bGren === 40 && bHo === SIM.MATERIALMAL.torrgras.min(s) && bHo >= (s.fire.lit ? SIM.TROSKEL.tandVill : SIM.TROSKEL.tandVillSlocknad)],
       [`taket är högre än bufferten, högst så mycket lagret rymmer (${tak.toFixed(1)})`, tak > bGren && tak <= SIM.FORRAD.materialMatt * bGren],
-      [`under bufferten plockas hö och grenar (${Object.keys(g1).join(', ')})`, (g1.torrgras ?? 0) > 0 && (g1.grenar ?? 0) > 0],
+      [`under bufferten plockas grenar (${JSON.stringify(g1)}) och hö (${JSON.stringify(h1)}) i förbifarten, det som fattas och inte det andra`, (g1.grenar ?? 0) > 0 && !g1.torrgras && (h1.torrgras ?? 0) > 0 && !h1.grenar],
       [`över taket plockas inga grenar i förbifarten (${g0.grenar ?? 0}), men av den som hämtar dem (${g2.grenar ?? 0})`, !g0.grenar && (g2.grenar ?? 0) > 0],
       [`ingen sten eller flinta i det som hittas på rutan (${sten})`, sten === 0],
       [`virket har ingen buffert av förbrukningen (${bVirke0}), bara det projekten väntar på (${bVirke}), och då fattas det (${brist.toFixed(2)})`, bVirke0 < 4 / SIM.FORRAD.forbrukDygn * SIM.FORRAD.materialDygn && bVirke === 3 && brist === 1],

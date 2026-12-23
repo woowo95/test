@@ -15,7 +15,7 @@
 // som tas ur förrådet räknas som förbrukat (`forbrukat` i takeOwn i lager.ts; grenar som bränsle räknas bort i
 // takeFuel), `s.forbruk` glöms varje timme (`forbrukTimme` i timblocket), och `materialTimme` räknar bufferten och
 // lagrets plats en gång i timmen in i `s.arbBehov.mal`. `materialBuffert`, `materialTak`, `underBuffert` och `overTak`
-// frågas av samlandet (forageItems i eld.ts), tändmaterialet (tinderShort), flintan och stenarna (val.ts) och virkets
+// frågas av samlandet (bredvidPa i steg.ts), tändmaterialet (tinderShort), flintan och stenarna (val.ts) och virkets
 // projekt. Bufferten per jag (steg 6.2.20, bestWork i val.ts): matens buffert delas mellan byn och familjen efter
 // delningen (`s.delning.andel`, delning.ts). Byns rad `mat` mäter den mat byn äger (`bynsMatAndel` i behov.ts) mot
 // bufferten gånger andelen, och familjens rad `egenMat` den mat familjen äger (`familjMatDygn`, `familjOf`; den som
@@ -366,11 +366,6 @@ export const underBuffert = (s: State, k: Materialslag, extra = 0) => amountOf(s
 export const overTak = (s: State, k: Materialslag, extra = 0) => amountOf(s, k) + extra >= materialTak(s, k);
 // hur mycket av materialet k hela byns förråd har, räknat som målen räknar
 export const forradAv = (s: State, k: string) => amountOf(s, k);
-// båda svaren på en gång (overTak och underBuffert), med bufferten räknad en gång: för den som frågar båda i varje steg (forageItems i eld.ts)
-export function overOchUnder(s: State, k: Materialslag, extra = 0) {
-  const { b, tak } = takOch(s, k), har = amountOf(s, k) + extra;
-  return { over: har >= tak, under: har < b };
-}
 
 // ---------- redskapen och stationerna (steg 6.2.17) ----------
 // Bufferten för ett redskap är hur många byn vill ha av gruppen (GORS i redskap.ts). Under den är redskapet ett projekt
