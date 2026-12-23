@@ -617,12 +617,15 @@ export const redskapVikter = (s: State) => { for (const k of PROJEKT_LIST) { con
 // bristen (projektSaknar, en gång i timmen): ett tyg väger som plagget eller mattan som väntar på det när förrådet inte räcker
 // En station byn saknar väger minst det som bara går att göra vid den (s.stationsVikt, stationsvarde.ts, steg 16.3.456), tills en står färdig
 const arvdVikt = (s: State, d: ProjektDef) => { const v = d.station && s.stationsVikt?.[d.arbete!.k!]; if (v && v > d.vikt && !harStation(s, d.arbete!.k!)) return v; const x = d.arver ? s.projektSaknar?.[d.arver] : undefined; return x && x.n > 0 ? Math.max(d.vikt, x.v ?? 0) : d.vikt; };
+// Ett fordon byn saknar väger också det som bara det kan köra (s.fordonsVarde, stationsvarde.ts, steg 16.3.457): stenen är byns, så
+// familjens egen brist (fam) räknar den inte en gång till
+const fordonsTillagg = (s: State, d: ProjektDef, fam?: readonly number[]) => (!fam && d.ko && s.fordonsVarde?.[d.ko.act]) || 0;
 // värdet av projektet just nu: vikten gånger bristen, delat med kostnaden
 // det som skyddar mot kylan väger mer ju kallare det är (steg 10.2.71, KLADER.kylaVikt)
 const kylFaktor = (s: State, d: ProjektDef) => d.motKyla ? 1 + KLADER.kylaVikt * coldOf(temperature(s)) : 1;
 // vikten och det som står på spel (steg 15.1.165)
 // vapnen, sköldarna och rustningen väger efter hersirens påbud Vapenandelen (steg 15.4.2): järnet och arbetet ärver det av sig själva
-export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => (d.sparar ? sparadVikt(s, d.sparar, fam) : utanArv ? d.vikt : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0);
+export const viktNu = (s: State, d: ProjektDef, fam?: readonly number[], utanArv = false) => (d.sparar ? sparadVikt(s, d.sparar, fam) : utanArv ? d.vikt : arvdVikt(s, d)) * kylFaktor(s, d) * (d.vapen ? pabudGanger(s, 'vapen', PAB.vapen) : 1) * (d.station ? pabudGanger(s, 'bygg_station', PAB.byggSort) : 1) + (d.spel ? PROJEKT_TAL.spel * d.spel(s) : 0) + fordonsTillagg(s, d, fam);
 // hur akut byns projekt behöver arbete (steg 16.2.1): det största av vikten gånger bristen (högst 1) bland projekten i bristen
 // som någon vuxen kan göra nu, som i projektSaknarRakna
 export function projektAkut(s: State, brist: Record<string, number>) {

@@ -11,7 +11,7 @@ import { angAt } from './slatter';
 import { bynsMitt, omrade, tillHoljet } from './omrade';
 import { ALDER, EGENSKAP, OVNING, ageOf, byId, count, familjOf, forstaGang, getRel, living, log, stat } from './folk';
 import { type Bit, Hus, KLINA, MATERIAL, arBrygga, klarDirekt, nyBit, type Material, type Rek, type Rum, bitAt, roomAt, bitsOf, gridOf, housesOf, husById, husInne, iHusRek, rekNara, touch, vagBort } from './byggnad';
-import { stenFrakt, stenFraktKostnad } from './byggsten';
+import { bergPlats, medTanktLass, stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
@@ -226,6 +226,7 @@ interface AtgardDef {
   foresla: (s: State, b: ByggBehov, okAt: (i: number) => boolean) => Forslag[];
   // görs utan ritning, direkt när förslaget valts (steg 16.3.82): ingen ruta ändras, och kontrollen av ritningen behövs inte
   gor?: (s: State, f: Forslag, u: ByggBehov) => void;
+  sten?: true; // en förbättring som kan föreslå byggsten, och som inte ändrar något när den föreslår: räknas i stenensVarde (steg 16.3.457)
 }
 // vad ritningen kostar: materialet och arbetet (varde.ts)
 export function ritningKostnad(ritning: Andring[]) {
@@ -285,7 +286,7 @@ VAGGVAL.f = vaggFor;
 // en timmervägg byts till sten en ruta i taget (steg 10.10.7), den mest slitna först, när väggen i huset ska vara av sten och
 // ingen annan vägg i huset står öppen
 const stenVaggA: AtgardDef = {
-  namn: 'Stenvägg', steg: 0,
+  namn: 'Stenvägg', steg: 0, sten: true,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
     const ut: Forslag[] = [];
@@ -631,7 +632,7 @@ const golvByn = (s: State) => Object.keys(MATERIAL).filter(m => {
   return true;
 });
 const battreGolv: AtgardDef = {
-  namn: 'Byta material', steg: 0,
+  namn: 'Byta material', steg: 0, sten: true,
   foresla: (s, b) => {
     if (b.fn !== 'forbattra') return [];
     const golv = golvByn(s);
@@ -1170,7 +1171,7 @@ function vagLedig(s: State, i: number, m: string) {
 // det bästa vägmaterialet för en ruta: lägst kostnad per ruta (de sparar lika mycket tid)
 const bastaVag = (s: State) => VAGAR.filter(v => v.kan(s)).map(v => ({ v, k: vagKostnad(s, v, [{ x: 0, y: 0, m: v.m }]) })).sort((a, c) => a.k - c.k)[0]?.v;
 const stockvagA: AtgardDef = {
-  namn: 'Väg', steg: 0,
+  namn: 'Väg', steg: 0, sten: true,
   // ett förslag för varje vägmaterial byn kan lägga: på stråken och torget, där vägen sparar mest gångtid först (vägnyttans
   // minne, steg 16.3.25), och när de är belagda på den fria marken i byns område utom fälten; bara rutor där vägen gör nytta. På myren (steg 12.1.7) läggs stockvägen där folk trampat upp en stig, en ruta bred,
   // så att en by som ofta går till myren får en väg dit; inget annat byggs där
@@ -1466,6 +1467,25 @@ export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boole
 }
 // åtgärdens förslag för behovet u som kontrollen av ritningen godtar (för scenarierna, steg 16.3.81)
 export const godkandaForslag = (s: State, at: Atgard, u: ByggBehov, okAt = byggbart(s).okAt) => ATGARDER[at].foresla(s, u, okAt).filter(f => ritningOk(s, f, okAt));
+// vad det bästa stenförslaget vore värt om byn kunde köra lasset (steg 16.3.457, Hur akut byn behöver arbete): värdet (0 till 1, på
+// samma skala som vikten × bristen) av förbättringen med byggsten som har mest poäng, med frakten för det lasset. Noll utan någon som
+// kan bygga, utan tekniken eller berget, och när inget med sten lönar sig med den frakten, så att Byggplanen inte föreslår det (en väg
+// ska spara mer än den kostar, en vägg och ett golv ska vara bättre än det som står där och än de andra materialen). Inget planeras
+export function stenensVarde(s: State, lass: number): number {
+  if (!bergPlats(s) || !living(s).some(p => canBuildWalls(p, s)) || !Object.values(MATERIAL).some(M => vaggStenar(M) && M.tek && kanTek(s, M.tek))) return 0;
+  return medTanktLass(lass, () => {
+    const u = forbattring(), { okAt } = byggbart(s), avSten = (f: Forslag) => f.ritning.some(a => vaggStenar(MATERIAL[a.m]));
+    let bast: Forslag | undefined, bs = 0;
+    for (const k in ATGARDER) {
+      const d = ATGARDER[k];
+      if (!d.sten) continue;
+      for (const f of godkandaForslag(s, k as Atgard, u, okAt)) { const sc = forslagPoang(d, f); if (sc > bs && avSten(f)) { bast = f; bs = sc; } }
+    }
+    return bast?.varde ?? 0;
+  });
+}
+// förslagets poäng: värdet per kostnad, där varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
+const forslagPoang = (d: AtgardDef, f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * (1 + PLAN.stegPaslag * d.steg));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
 function valj(s: State, u: ByggBehov, okAt: (i: number) => boolean, utan: string[] = []) {
   return valjPoang(s, u, okAt, utan)?.f;
@@ -1478,8 +1498,7 @@ export function valjPoang(s: State, u: ByggBehov, okAt: (i: number) => boolean, 
     if (u.a.tro !== undefined && k !== 'nyttHus' && k !== 'byggaUt') continue; // trons hus byggs nytt eller byggs ut (steg 10.3.19)
     const d = ATGARDER[k];
     // förslagen får poäng först, och de PLAN.perBehov bästa prövas (steg 10.11.7): förut togs de första i den ordning åtgärden gav dem
-    const poang = (f: Forslag) => f.varde / (Math.max(PROJEKT_TAL.minKostnad, f.kostnad) * (1 + PLAN.stegPaslag * d.steg));
-    const fs = d.foresla(s, u, okAt).map(f => ({ f, sc: poang(f) })).sort((a, c) => c.sc - a.sc).slice(0, PLAN.perBehov);
+    const fs = d.foresla(s, u, okAt).map(f => ({ f, sc: forslagPoang(d, f) })).sort((a, c) => c.sc - a.sc).slice(0, PLAN.perBehov);
     for (const { f, sc } of fs) {
       if (!ritningOk(s, f, okAt)) continue;
       if (sc > bs) { bs = sc; bast = f; }

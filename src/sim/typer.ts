@@ -570,6 +570,7 @@ export interface State {
   rovare?: import('./rovare').Rovarflock; rovarNr?: number; rovarVila?: number; // rövarflocken på kartan, hur många som kommit och när nästa tidigast kommer (steg 4.4.5, rovare.ts)
   klaner?: import('./klaner').Klan[]; klanNr?: number; // klaner = grannklanerna i en sparad by från före v531, som blir världens byar (steg 11.2.15, grannbyar.ts); klanNr = nästa nummer för en grannbys förbindelse
   stationsVikt?: Record<string, number>; // det som väntar på varje station byn saknar, vikten × bristen, räknat en gång i timmen (steg 16.3.456, stationsvarde.ts)
+  fordonsVarde?: Record<string, number>; // vad stenen byn inte kan köra är värd, på fordonet som kan köra den, räknat en gång i timmen (steg 16.3.457, stationsvarde.ts)
   projektSaknar?: Record<string, import('./projekt').ProjektSaknar>; // det byns projekt saknar, per material, räknat en gång i timmen (steg 10.5.17, projekt.ts)
   handelsMal?: import('./handel').HandelsMal; // varorna byn gör att byta med handlaren, räknat en gång i timmen (steg 10.5.13, handel.ts)
   epidemi?: { k: import('./sjukdom').SjukId; ids: number[]; skriven?: 1 }; // utbrottet som pågår (steg 9.5.5, sjukdom.ts)

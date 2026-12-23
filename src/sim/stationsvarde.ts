@@ -6,9 +6,15 @@
 // tekniken och stationen för det projektet gör. Ett projekt räknas bara när det går att göra när stationen väl står: någon
 // vuxen kan tekniken, och varje material, redskapet arbetet kräver och behållarna till vattnet och till det som kokas finns i byn
 // eller går att skaffa med ett arbete eller ett projekt som någon kan.
+// Ett fordon är värt det som bara det kan köra (steg 16.3.457): när byn kan bygga med byggsten men inte har något att köra den på räknar
+// Byggplanen vad det bästa stenförslaget vore värt med det billigaste fordonet byn kan göra (stenensVarde i byggplan.ts), och det
+// läggs till fordonets vikt (s.fordonsVarde, viktNu i projekt.ts). Det räknas i samma timme och före stationerna, så att stationen
+// där fordonet görs räknar det med
 import { nTools } from './agande';
 import { BRANNINGAR } from './brann';
+import { stenensVarde } from './byggplan';
 import { DORRAR } from './byggnad';
+import { stenFordon } from './byggsten';
 import { fargKrok } from './fargkrok';
 import { FALLOR } from './fisk';
 import { ALDER, ageOf, living } from './folk';
@@ -48,16 +54,26 @@ const redskapTill = (a: string | undefined): Satt['av'] => {
   return [...(vid ? [[[vid], 1] as const] : []), ...(ks.length ? [[ks, 1] as const] : [])];
 };
 
+// svaret på en fråga om k sparas
+const minne = <T>(f: (k: string) => T) => { const m = new Map<string, T>(); return (k: string) => { let v = m.get(k); if (v === undefined) m.set(k, v = f(k)); return v; }; };
+
 // summorna för byn just nu, en gång i timmen, med tre decimaler som bristen
 export function stationsVardenRakna(s: State) {
-  const ut = Object.entries(stationsVantar(s)).map(([st, r]) => [st, Math.round(r.reduce((a, q) => a + q.v, 0) * 1000) / 1000] as const).filter(q => q[1] > 0);
+  const G = garAttGora(s);
+  s.fordonsVarde = fordonsVarden(s, G);
+  const ut = Object.entries(stationsVantar(s, G)).map(([st, r]) => [st, Math.round(r.reduce((a, q) => a + q.v, 0) * 1000) / 1000] as const).filter(q => q[1] > 0);
   s.stationsVikt = ut.length ? Object.fromEntries(ut) : undefined;
 }
-// projekten som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet
-export interface StationsVantar { k: string; v: number; led: 1 | 2 }
-export function stationsVantar(s: State): Record<string, StationsVantar[]> {
+// stenens värde på det billigaste fordon som kan köra den, som byn saknar och kan göra när materialet finns eller går att skaffa
+function fordonsVarden(s: State, { projektGar }: GarAttGora): Record<string, number> | undefined {
+  const f = stenFordon(s).map(q => ({ k: gruppOf(q.sak), lass: q.lass })).filter(q => PROJEKT[q.k]?.brist(s) > 0 && projektGar(q.k)).sort((a, b) => PROJEKT[a.k].kostnad(s) - PROJEKT[b.k].kostnad(s))[0];
+  const v = f ? Math.round(stenensVarde(s, f.lass) * 1000) / 1000 : 0;
+  return v > 0 ? { [f!.k]: v } : undefined;
+}
+// vad byn kan göra och skaffa just nu. Svaren gäller medan byn är som den är: en gång per räkning
+type GarAttGora = ReturnType<typeof garAttGora>;
+function garAttGora(s: State) {
   const vuxna = living(s).filter(p => !p.gast && ageOf(p, s.now) >= ALDER.vuxen), fara = { kyla: false, gras: 0 };
-  const minne = <T>(f: (k: string) => T) => { const m = new Map<string, T>(); return (k: string) => { let v = m.get(k); if (v === undefined) m.set(k, v = f(k)); return v; }; };
   const kanTeknik = minne(t => vuxna.some(p => knows(p, t)));
   const har = minne(m => ar_vatska(m) ? vatskaAv(s, m) : SAKER[m]?.redskap ? nTools(s, m) : amountOf(s, m));
   // act går att göra: ingen station krävs, byn har en färdig, eller någon kan bygga den (och den är inte utan)
@@ -124,6 +140,12 @@ export function stationsVantar(s: State): Record<string, StationsVantar[]> {
     if (PROJEKT[m] && !PROJEKT[m].recept) return vuxna.some(p => !!PROJEKT[m].uppgift(s, p));
     return r.av ? gar(sakSatt(m), utan, vag) : r.tid !== undefined;
   }
+  return { klar, kanByggas, satten, kan, projektGar };
+}
+// projekten som väntar på varje station byn saknar och någon vuxen kan bygga: projektets id, vikten × bristen och ledet
+export interface StationsVantar { k: string; v: number; led: 1 | 2 }
+export function stationsVantar(s: State, G = garAttGora(s)): Record<string, StationsVantar[]> {
+  const { klar, kanByggas, satten, kan, projektGar } = G;
   // projektets vikt utan det den ärver (det som väntar på det räknas självt) gånger bristen, och om det alls går att göra
   const varde = minne(k => { const d: ProjektDef = PROJEKT[k], b = d.brist(s); return b > 0 ? viktNu(s, d, undefined, true) * b : 0; });
   const garAlls = minne(k => projektGar(k));
