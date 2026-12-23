@@ -10802,7 +10802,12 @@ SCENARIER.vapenhot = {
       for (const p of vuxna(s)) p.tek = { ...p.tek, fiskespjut: 1, slunga: 1, bage: 1, yxa: 1, kniv: 1, rep: 1 };
       if (jagar) { (s.stat ??= {}).prod_jakt = 3; s.arbTim = { jakt: 3 }; } // tre timmars jakt om dygnet, som mätningen ger (steg 16.3.314)
       const lage = (x: SIM.State) => { // maten räcker, materialet finns, och hotet är kvar eller borta
-        setFood(x, 400);
+        // var och en har egen mat, och byns egen är långt över målet, så att ingen jagar eller fiskar för matens skull
+        const eget = (p: SIM.Person) => SIM.ownsAmount(x, p, 'bar');
+        for (const p of living(x)) if (eget(p) < 40) SIM.laggIn(x, 'bar', Math.ceil(40 - eget(p)), p.id);
+        setFood(x, 1200 + living(x).reduce((n, p) => n + eget(p), 0));
+        // och byn som inte jagar bor där det varken finns vilt eller fisk
+        if (!jagar) { const t = SIM.takenOf(x); for (const k of ['jakt', 'fiske'] as const) (t[k] ??= new Float32Array(SIM.W * SIM.H)).fill(1); for (const a of ['kanin', ...Object.keys(SIM.FLOCKARTER)]) ((x.vilt ??= {})[a] ??= { b: 0 }).b = 0; }
         SIM.setStock(x, Object.fromEntries(Object.entries({ grenar: 20, flinta: 8, rep: 8, skinn: 6, virke: 6 }).map(([k, n]) => [k, Math.max(n, SIM.amountOf(x, k))])));
         x.stridRapporter = hot ? [0, 1, 2].map(i => ({ t: x.now - i * HOUR, orsak: 'rovare', n: 4 })) : [];
         x.vargar = []; delete x.rovare; delete x.bjornJakt;

@@ -407,7 +407,8 @@ SCENARIER.banerfarger = {
       h.stackar = (h.stackar ?? []).filter(x => x.x !== q.x || x.y !== q.y);
       for (const x of SIM.tingOf(h)) if (x.x === q.x && x.y === q.y) { x.x = p.x; x.y = p.y; }
     }
-    for (const x of valda) SIM.setAmount(h, VAXT[x][0], VAXT[x][1]);
+    // växterna till baden är byns egna: en bybo kan ha skördat vejde på sitt fält medan banret vävdes, och den får ingen annan ta
+    for (const x of valda) { SIM.setAmount(h, VAXT[x][0], 0); SIM.setAmount(h, VAXT[x][0], VAXT[x][1]); }
     const bad = b ? badaBanret(h, p, ort, sack) : [];
     const lika = (x: readonly (string | undefined)[], y: readonly string[]) => x.length === y.length && y.every((q, i) => x[i] === q);
     return [
