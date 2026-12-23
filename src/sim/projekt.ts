@@ -759,8 +759,9 @@ export function arv(s: State, p: Person, m: string, f: ProjektFara, djup = 0): {
 }
 // det mest värda projekt p kan göra nu, med uppgiften och värdet (lika värde: registrets ordning). Är det mest värda ett som p
 // kunde göra om ett material som går att hämta inte fattades, kommer det i stället med materialet (sak) och utan uppgift
-// (steg 6.1.17). egen: bara det p och familjen saknar räknas, pyssel för ens egen skull på fritiden (craft i val.ts)
-export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) {
+// (steg 6.1.17). egen: bara det p och familjen saknar räknas, pyssel för ens egen skull på fritiden (craft i val.ts). plats: var
+// arbetet görs, eller inget när det inte går att göra där nu (natten i projektArbete i val.ts); då är nästa projekt det mest värda
+export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false, plats?: (act: Act, spot?: { x: number; y: number }) => { x: number; y: number } | undefined) {
   let best: { k: string; varde: number; u?: Uppgift; sak?: string } | undefined;
   const fam = familjOf(s, p.id), om = omtanke(s, p); // p, partnern och de ogifta barnen
   for (const k of PROJEKT_LIST) {
@@ -772,12 +773,16 @@ export function bastaProjekt(s: State, p: Person, f: ProjektFara, egen = false) 
     const u = medPlatsMinne(() => d.kan(s, p, f) ? d.uppgift(s, p) ?? null : undefined);
     if (u !== undefined) {
       const vf = v * (u ? eldLockar(s, u.act) * varnaVikt(s, p, u.act) : 1); // mer arbete vid en station vars eld brinner (steg 12.2.4, 16.3.132), och ett träd fälls ogärna av den som drar åt Värna (steg 16.3.323)
-      if (u && !(best && vf <= best.varde)) best = { k, varde: vf, u };
+      if (!u || best && vf <= best.varde) continue;
+      const spot = plats ? plats(u.act, u.spot) : u.spot;
+      if (!plats || spot) best = { k, varde: vf, u: spot ? { ...u, spot } : u };
       continue;
     }
     const m = egen ? undefined : fattas(s, p, k, f), a = m ? arv(s, p, m, f) : undefined;
     const va = v * (a?.u ? varnaVikt(s, p, a.u.act) : 1);
-    if (a && !(best && va <= best.varde)) best = { k, varde: va, ...a };
+    if (!a || best && va <= best.varde) continue;
+    const act = a.u?.act ?? hamtas(a.sak!)?.act;
+    if (!plats || act && plats(act, a.u?.spot)) best = { k, varde: va, ...a };
   }
   return best;
 }

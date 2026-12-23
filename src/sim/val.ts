@@ -1246,6 +1246,9 @@ function omvagVikt({ s, p, v }: { s: State; p: Person; v: Val }) {
   const tid = Math.hypot(at.x - p.x, at.y - p.y) / kroppFart(p, s.now) + Math.max(v.dur, MIN) / SEC; // minst en minut: det som räknas från framkomsten har ingen tid än
   return tid / (tid + om);
 }
+// kan p arbeta på platsen på natten? Den ligger i byn (steg 16.1.4), i ljuset eller utomhus med en fackla (steg 16.1.3); facklan
+// tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
+const nattPlats = (s: State, p: Person, at: { x: number; y: number }) => iByn(s, at.x, at.y) && (ljusAt(s, at.x, at.y) > 0 || kanLysa(s, p) && !roomAt(s, at.x, at.y));
 // den som väljer om medan hen bär en möbel (nöden, svimningen) ställer ner den först, som när hen avbryts (steg 16.1.159)
 export function chooseTask(s: State, p: Person) { if (p.task?.station) avbryt(s, p); iHelaForradet(() => valjTask(s, p)); } // valet ser hela förrådet (steg 11.1.74)
 function valjTask(s: State, p: Person) {
@@ -1263,7 +1266,7 @@ function valjTask(s: State, p: Person) {
     const v0 = { ...v };
     if (!r.prova(c)) return false;
     const sp = v.spot ?? spotFor(s, v.act, p);
-    if (iByn(s, sp.x, sp.y) && (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && !roomAt(s, sp.x, sp.y))) { v.spot = sp; return true; } // i ljuset, eller utomhus med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
+    if (nattPlats(s, p, sp)) { v.spot = sp; return true; }
     aterVal(v, v0); count(s, 'nattMorkt');
     return false;
   };
@@ -1497,7 +1500,10 @@ function hamtaSak(c: Ctx, sak: string, skal: string, till: string, job?: Job) {
 // projektet (Förbättra, steg 6.1.17): det mest värda projekt byn eller p saknar (projekt.ts). Fattas ett material som går att
 // hämta (hamtas i projekt.ts) hämtar man det; flintan letas bara av dem som raden leta ger plats åt, de andra går vidare på nivån
 function projektArbete(c: Ctx) {
-  const { s, p, v } = c, pr = bastaProjekt(s, p, faror(c));
+  const { s, p, v } = c;
+  // på natten är det mest värda projektet ett som går att göra då: ett träd som ska fällas i skogen väntar till dagen och står inte
+  // i vägen för krukan som formas vid elden (Natten i byn, steg 16.3.445)
+  const pr = bastaProjekt(s, p, faror(c), false, c.light ? undefined : (act, spot) => { const at = spot ?? spotFor(s, act, p); return nattPlats(s, p, at) ? at : undefined; });
   if (!forbNu(c)) return false; // kylan stoppar inte plaggen som värmer (steg 10.2.71)
   if (pr?.u) { projektVal(v, pr.u, PROJEKT[pr.k].skal ?? `Byn saknar ${PROJEKT[pr.k].namn.toLowerCase()}`); if (anstByn(p, 'byggen')) v.lon = 'byggen'; return true; }
   if (!pr?.sak) return false;
