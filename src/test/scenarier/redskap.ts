@@ -448,7 +448,7 @@ SCENARIER.sak = {
 
 // ett sovhus och ett förrådshus för material (det första förrådshuset byggs när maten ruttnar och är för mat; här görs
 // det till ett för material, som när förrådet blivit fullt; sort ger en annan av lagrens sorter, LAGERSORT). Ger lagerplatsen under dess tak
-export function materialForrad(v: State, sort: SIM.Zone['slag'] = 'material') {
+function materialForrad(v: State, sort: SIM.Zone['slag'] = 'material') {
   medHus(v);
   // förrådet fyller fler rutor än förrådshusen rymmer, så att nästa hus blir ett förrådshus (steg 10.2.67); sedan töms det igen
   const fyll = ['ved', 'grenar', 'sten', 'torrgras', 'bar', 'rotter', 'kantarell', 'abborre', 'flinta', 'kanin'], forut = fyll.map(k => SIM.amountOf(v, k));

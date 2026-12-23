@@ -8,7 +8,7 @@ import { PIX } from '../../ikoner';
 import { titta } from '../textkoll';
 import { TEKNIK } from '../../sim/teknik';
 import { LAGAR, straffNu, straffSteg } from '../../sim/lagar';
-import { medVatska, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, ritualMed, styreTimme, kyrkansTimme, medVatten } from './hjalp';
+import { medVatska, tandOchFlinta, SCENARIER, byggKlart, byggare, medTroshus, satKyrka, klockan, kor, korTills, medBank, medHus, nyInvanare, setFood, tandEld, tomtForrad, treVuxna, testBy, utanWebblasare, bearbetaVid, gravKlarMed, vidStack, hamtatSomISpelet, ritualMed, styreTimme, kyrkansTimme, medVatten } from './hjalp';
 import { setByn, ui } from '../../ui/lage';
 import { station as stationFlik } from '../../ui/flikar/station';
 import { person as personFlik } from '../../ui/flikar/person';
@@ -2112,8 +2112,31 @@ SCENARIER.skriva = {
 
 // r får intelligensen int (pot är vad hen kan nå, och åldern drar från den)
 const medInt = (s: State, r: Person, int: number) => { r.pot.intelligens = 1; r.pot.intelligens = int / SIM.stat(r, 'intelligens', s.now); };
+// en by med en handbok av en död, som ingen i byn hunnit läsa och där ingen kan tekniken (steg 16.3.228): byn lever som vanligt
+// tills någon lärt sig tekniken ur boken, högst dygn dygn. andel = så stor del av vägen som hens egen läsning gav (lästiden gånger
+// bokTakt); resten kom hen själv på i arbetet (tid i teknik.ts)
+function bokBy(seed: number, tek: string, dygn: number) {
+  const s = createState(seed, START), vuxna = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
+  tandEld(s); setFood(s, 300); SIM.setAmount(s, 'ved', 200); tandOchFlinta(s);
+  for (const r of vuxna) { r.tek = { ...(r.tek ?? {}), ...Object.fromEntries(SIM.TEK[tek]!.krav.map(k => [k, 1])) }; delete r.tek[tek]; }
+  const bok = SIM.newTing(s, 'bok', 1, vuxna[0]!.id);
+  bok.delar = [{ slag: 'kunskap', av: { id: 99999, namn: 'Hägg' }, t: s.now, titel: `Om ${SIM.TEK[tek]!.namn.toLowerCase()}`, text: '', tek, q: SIM.NORMAL }];
+  SIM.placeTools(s);
+  const t0 = s.now, last = new Map<number, { tim: number; del: number }>(), nu = new Map<number, SIM.Task>();
+  const rad = () => s.log.find(l => / ur Häggs bok/.test(l.text)), klar = () => !!s.stat?.bokLart;
+  while (!klar() && s.now - t0 < dygn * SIM.DAY) kor(s, 1, () => {
+    for (const r of SIM.living(s)) {
+      const f = nu.get(r.id);
+      if (f && f !== r.task && f.until <= s.now) { const a = last.get(r.id) ?? { tim: 0, del: 0 }, tim = (f.until - f.borjat!) / SIM.HOUR; last.set(r.id, { tim: a.tim + tim, del: a.del + tim * SIM.bokTakt(s, r) }); }
+      if (r.task?.act === 'lasa' && r.task.phase === 'do' && r.task.ref === bok.id) nu.set(r.id, r.task); else nu.delete(r.id);
+    }
+  });
+  const l = rad(), hen = l && s.people.find(r => r.id === l.ids?.[0]);
+  return { hen, kan: !!hen && SIM.knows(hen, tek), dygn: (s.now - t0) / SIM.DAY, ...(hen && last.get(hen.id) || { tim: 0, del: 0 }) };
+}
 SCENARIER.bok = {
-  text: 'Steg 10.6.6: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den',
+  lang: true,
+  text: 'Steg 10.6.6 och 16.3.228: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den. Läsningen räknas per tid, i pass om högst 10 minuter, och tar minst dubbelt så lång tid som att gå i lära; i en by som lever som vanligt väljer folk själva att läsa, och någon lär sig tekniken ur boken',
   kor: () => {
     const { skrivKlar, lasKlar, skrivLust, bokPlats, runstenTimme, setAmount, amountOf, tingOf, lightLevel, knows, STATIONER, SKRIFT } = SIM;
     const s = createState(1, START), v = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
@@ -2153,6 +2176,8 @@ SCENARIER.bok = {
     mast.tek = { [tek]: 1 }; elev.tek = Object.fromEntries(SIM.TEK[tek]!.krav.map(k => [k, 1])); elev.lar = { av: mast.id, tek };
     const vid: SIM.Task = { act: 'lara', phase: 'do', tx: elev.x, ty: elev.y, until: larl.now + SIM.HOUR, carry: 0 }; elev.task = vid;
     let larTim = 0; while (!knows(elev, tek) && larTim < 100) { SIM.arbetaBredvid(larl, elev, vid, 60); larTim += 1 / 60; }
+    let by = bokBy(6, 'garvning', 10); // hinner ingen i den första byn prövas en till
+    if (!by.kan) by = bokBy(3, 'garvning', 10);
     return [
       [`8 blad och 2 plankor ger boken vid snickarbänken, och bara där (${bok ? 'en bok' : 'ingen bok'}, ${amountOf(s, 'pergament')} blad och ${amountOf(s, 'plankor')} plankor kvar)`, !!bok && amountOf(s, 'pergament') === 0 && amountOf(s, 'plankor') === 0 && bara],
       [`den som ensam kan garvning skriver en del om tekniken i boken (${lust?.slag ?? 'ingen lust'}: ${del?.titel ?? 'ingen del'})`, del?.slag === 'kunskap' && del.tek === 'garvning' && (bok?.delar?.length ?? 0) <= SKRIFT.bokDelar],
@@ -2161,6 +2186,7 @@ SCENARIER.bok = {
       [`en annan läser och kan tekniken (${medel.kan ? `efter ${medel.n} pass` : 'kan den inte'}), i pass om högst ${SKRIFT.lasBokMin} minuter (det längsta ${medel.langst.toFixed(1)})`, medel.kan && medel.langst <= SKRIFT.lasBokMin + 1e-6 && medel.langst > SKRIFT.lasMin],
       [`en medelmåttig läsare behöver minst dubbelt så många timmar med boken (${medel.tim.toFixed(1)}) som en lärling hos mästaren (${larTim.toFixed(1)})`, medel.kan && knows(elev, tek) && medel.tim >= 2 * larTim - 0.05],
       [`en läsare med 16 i intelligens lär sig fortare (${klok.tim.toFixed(1)} timmar mot ${medel.tim.toFixed(1)})`, klok.kan && klok.tim < medel.tim],
+      [`i en by som lever som vanligt läser folk av sig själva, och någon lär sig garvningen, mest av vägen ur boken (${by.hen ? `${by.hen.name} efter ${by.dygn.toFixed(1)} dygn, ${by.tim.toFixed(1)} timmars läsning som gav ${Math.round(by.del * 100)} % av vägen` : `ingen på ${by.dygn.toFixed(1)} dygn`})`, by.kan && by.del > 0.5],
     ];
   },
 };
