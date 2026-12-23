@@ -681,10 +681,14 @@ const fryser = (c: Ctx) => fryserLat(c.p, c.lazy);
 const trottGrans = (lazy: number, light: boolean) => (light ? KROPP.trottDag : KROPP.trottNatt) + KROPP.latVila * lazy;
 // hur utsövd kroppen är på natten (steg 16.1.140): det som är minst av orken (vilan) och sömnbehovet. Sömnen i FRITID och vakten frågar den
 const utsovd = (p: Person) => Math.min(p.rest, p.somn);
-// den vuxnes vikt för att gå och lägga sig (steg 16.1.140): det minsta av orken och sömnbehovet mot VAL.nattVila. Kroppen har
-// en klocka: sömnbehovet känns inte på kvällen och starkast sent på natten (kroppsklocka i tid.ts), så den utslitna somnar tidigt
-// och den som bara varit vaken länge när natten är djup
-const sovVikt = (p: Person, now: number) => VAL.nattVilaVikt * Math.max(0, 1 - Math.min(p.rest, p.somn / Math.max(1e-9, kroppsklocka(now))) / VAL.nattVila);
+// hur utsövd kroppen känner sig nu (steg 16.1.140): det minsta av orken och sömnbehovet. Kroppen har en klocka: sömnbehovet känns
+// inte på kvällen och starkast sent på natten (kroppsklocka i tid.ts), så den utslitna somnar tidigt och den som bara varit
+// vaken länge när natten är djup
+const kannsUtsovd = (p: Person, now: number) => Math.min(p.rest, p.somn / Math.max(1e-9, kroppsklocka(now)));
+// den vuxnes vikt för att gå och lägga sig: hur långt under VAL.nattVila det är
+const sovVikt = (p: Person, now: number) => VAL.nattVilaVikt * Math.max(0, 1 - kannsUtsovd(p, now) / VAL.nattVila);
+// den som vilar för kroppens skull (sjuk, skadad eller slut) sover på natten när hen är sömnig, och vilar annars
+const vilaUt = ({ s, p, v, light }: Ctx, why: string) => !light && sovVikt(p, s.now) > 0 ? sovNatt(v, p, VAL.nattSomn, why) : set(v, 'vila', why);
 const trottLat = (p: Person, lazy: number, light: boolean) => p.rest < trottGrans(lazy, light);
 // den del av vägen från gränsen g upp till fullt som x ligger över (0 vid gränsen, där passet tar slut, och 1 när hen är full)
 const overGrans = (x: number, g: number) => clamp((x - g) / Math.max(1e-9, 1 - g), 0, 1);
@@ -990,8 +994,8 @@ export const ARBETEN: readonly Arbete[] = [
     if (utanforByn(s, Math.floor(p.x), Math.floor(p.y)) <= GANG.kravlaMax) return set(v, 'vila', 'Är skadad och kravlar hem');
     set(v, 'vila', 'Kan inte gå och väntar på att bäras hem'); v.spot = { x: p.x, y: p.y }; return true;
   } },
-  { id: 'vilaSkadad', niva: 4, poang: ({ p }) => vilaHellre(p) ? VAL.grundSkadad : 0, prova: ({ s, p, v }) => vilaHellre(p) && set(v, 'vila', forSig(s, p) ? FOR_SIG : vilaSkal(p, s.now)) }, // sjuk eller skadad (steg 12.1.46)
-  { id: 'trott', niva: 4, poang: ({ p, lazy, light }) => grund(VAL.grundVila, p.rest, (light ? KROPP.trottDag : KROPP.trottNatt) + KROPP.latVila * lazy), prova: ({ p, v, lazy, light }) => trottLat(p, lazy, light) && set(v, 'vila', 'Är trött') },
+  { id: 'vilaSkadad', niva: 4, poang: ({ p }) => vilaHellre(p) ? VAL.grundSkadad : 0, prova: c => vilaHellre(c.p) && vilaUt(c, forSig(c.s, c.p) ? FOR_SIG : vilaSkal(c.p, c.s.now)) }, // sjuk eller skadad (steg 12.1.46)
+  { id: 'trott', niva: 4, poang: ({ p, lazy, light }) => grund(VAL.grundVila, p.rest, (light ? KROPP.trottDag : KROPP.trottNatt) + KROPP.latVila * lazy), prova: c => trottLat(c.p, c.lazy, c.light) && vilaUt(c, 'Är trött') },
   // hungrig och det finns en ledig plats vid ett bord nära nog: man går dit och äter tillsammans med de andra (steg 2.2.15).
   // Bordet gör inte att man äter tidigare; det väger mer än maten där den ligger ju närmare det är (bordVikt, steg 13.8.10)
   { id: 'maltid', niva: 4, poang: c => matPoang(c) * bordVikt(c), prova: c => {
