@@ -11748,3 +11748,58 @@ SCENARIER.gasthemma = {
     return ut;
   },
 };
+
+SCENARIER.vacktledarbyte = {
+  lang: true,
+  text: 'Steg 16.3.434: ledaren byts inte medan en grannby byggs upp. Ett sällskap går till byn, som byggs i skeden under resan ur en kopia av raden, och ledarens dödstid infaller under tiden (före det första byggsteget eller mitt i bygget). Raden räknas som väckt från det att kopian tas (borjaVacka i vackt.ts): dess regler står still, världens krönika får ingen ny ledare, och byn och raden har samma ledare när sällskapet kommer fram. Vänder sällskapet innan byn är klar lever raden vidare efter sina regler med samma ledare, som får en ny dödstid. En ledare som på riktigt dött som gäst i huvudbyn får en efterträdare när sällskapet vänt',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    for (const syn of [true, false]) for (const vander of [false, true]) {
+      const { s, vl, r } = somnaBy(syn)!, namn = `${syn ? 'känd' : 'okänd'} by, ${vander ? 'sällskapet vänder' : 'sällskapet kommer fram'}`;
+      const l = SIM.radLedare(r)!, nyckel = l.nyckel, kron = () => (vl.kronika ?? []).filter(h => h.k === 'nyLedare' && h.by === r.nr).length;
+      const poster = () => (vl.ko ?? []).filter(k => k.typ === 'ledare' && k.sak === r.nr);
+      // sällskapet ger sig av längs den riktiga vägen, med mat och vatten
+      const p = living(s).find(q => !q.gast && ageOf(q, s.now) >= ALDER.vuxen)!, v = SIM.varldMark(s)!, hem = SIM.byPlats(vl, vl.huvud!)!, mal = SIM.byPlats(vl, r.nr)!;
+      const sl = SIM.nyttSallskap(s, p, mal.nr, 'handel')!;
+      SIM.gaBort(s, p);
+      sl.skede = 'ute'; sl.ut = undefined; sl.t = s.now; sl.ruta = hem.y * v.w + hem.x; sl.pos = 0; sl.gang = 0; sl.pack = { [SIM.FOOD.find(k => (SIM.SAKER[k]!.haller ?? 0) >= 30)!]: 40 }; SIM.satVag(s, sl, true);
+      const dygn = SIM.vagDygn(s, hem.y * v.w + hem.x, mal.y * v.w + mal.x)!;
+      const b = SIM.vackKrok.borja!(s, r.nr, s.now, dygn) as SIM.State, t0 = s.now, start = b.now;
+      // dödstiden: före de fasta byggs (det första byggsteget), eller mitt i bygget
+      vl.ko = vl.ko!.filter(k => !poster().includes(k));
+      l.dor = t0 + (start - t0) * (syn ? 0.5 / SIM.BYGGARE.length : 0.5); SIM.laggIKo(vl, l.dor, 'ledare', { sak: r.nr, data: { nyckel: nyckel! } });
+      const dodstid = l.dor, k0 = kron(), rt = r.t, mat = r.tal.mat, tek = r.tek.join();
+      let dog = false, halv = false;
+      for (let i = 0; i < 24 * 6 * 2 && sl.skede === 'ute'; i++) {
+        kor(s, 1 / 6);
+        if (b.vackI !== undefined && s.now > dodstid) { dog ||= !poster().length; halv = b.vackI > SIM.BYGGARE.length / 2; if (halv && vander) break; }
+      }
+      const iByn = b.people.filter(q => SIM.alive(q) && q.name === l.namn && q.sex === l.kon).length;
+      ut.push([`${namn}: dödstiden kom medan byn byggdes, ${l.namn} leder kvar i raden (${SIM.radLedare(r)?.namn}) och finns i byn, och krönikan har ingen ny ledare`, dog && SIM.radLedare(r) === l && iByn === 1 && kron() === k0]);
+      if (!vander) {
+        ut.push([`${namn} (${((s.now - t0) / SIM.DAY).toFixed(1)} dygn): sällskapet är i byn, som har samma ledare som raden (${SIM.ledareOf(b)?.name} och ${SIM.radLedare(r)?.namn})`, sl.skede as string === 'framme' && !!sl.gaster?.length && !!r.vaken && b.vackI === undefined && !!SIM.ledareOf(b) && SIM.ledareOf(b)!.name === SIM.radLedare(r)?.namn]);
+        continue;
+      }
+      ut.push([`${namn}: medan byn byggs står raden still (mat ${mat} och ${r.tal.mat})`, halv && r.t === rt && r.tal.mat === mat && r.tek.join() === tek]);
+      SIM.vandHem(s, sl);
+      kor(s, 3);
+      const ko = poster();
+      ut.push([`${namn}: byn är borta, och raden lever vidare efter sina regler med samma ledare (${SIM.radLedare(r)?.namn}) och en ny dödstid (${((l.dor - s.now) / SIM.DAY).toFixed(1)} dygn bort)`, !s.vackta?.includes(b) && !r.vaken && r.t > rt && SIM.radLedare(r) === l && l.nyckel === nyckel && l.dor > s.now && ko.length === 1 && ko[0].t === l.dor && kron() === k0]);
+      ut.push([`${namn}: ledaren räknas som levande i byn`, SIM.fastaI(r, s.now).some(q => q.namn === l.namn && q.kon === l.kon)]);
+    }
+    { // ledaren är gäst i huvudbyn och dör där medan byn byggs
+      const { s, vl, r } = somnaBy(true)!, l = SIM.radLedare(r)!;
+      const g = SIM.nyGast(s, { id: SIM.nyttGastId(s), namn: l.namn, sex: l.kon, fodd: l.fodd, rad: { sort: 'handlare', klan: r.syn!.id } as SIM.Person['gast'] & object, x: 5, y: 5, nyckel: 434 });
+      s.people.push(g);
+      const b = SIM.borjaVacka(s, r.nr, s.now, 1)!; b.vackHall = 1;
+      SIM.gastDor(s, g, 'av kyla');
+      kor(s, 2);
+      const iByn = b.people.some(q => q.name === l.namn && q.sex === l.kon), kvar = SIM.radLedare(r) === l;
+      delete b.vackHall; // ingen är på väg dit
+      kor(s, 3);
+      const ny = SIM.radLedare(r);
+      ut.push([`ledaren ${l.namn} dör som gäst i huvudbyn medan byn byggs: hen finns inte i byn, raden byter ingen ledare under bygget, och får en ny när bygget avbrutits (${ny?.namn})`, !iByn && kvar && !r.vaken && !!ny && ny !== l && !r.fasta.includes(l) && (vl.kronika ?? []).some(h => h.k === 'nyLedare' && h.by === r.nr && h.t >= s.now - 6 * HOUR)]);
+    }
+    return ut;
+  },
+};

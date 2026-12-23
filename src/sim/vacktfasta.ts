@@ -27,7 +27,7 @@ export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r
 // gått hem (KlanPerson.borta, tiden då hen gick) är en av dem (steg 16.3.425)
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
-  const dod = dodI(r.syn, r.fasta, t);
+  const dod = dodI(r.syn, r, t);
   for (const kp of r.syn?.personer ?? []) if (!dod(kp)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
   for (const fp of r.fasta) {
     if (dod({ namn: fp.namn, sex: fp.kon })) continue;

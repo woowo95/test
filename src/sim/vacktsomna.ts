@@ -1,6 +1,6 @@
 // ---------- den väckta byn somnar (steg 11.13.12, Flera samhällen: Den väckta byn i tal) ----------
 // Medan byn är väckt är byn sanningen: radens egna regler (maten, födda och döda, kunskapen och tron i rad.ts) står still för
-// raden (r.vaken), medan det världen gör mot byn (anfall, handel, gåvor) fortsätter att ändra raden. När byn somnar läggs det
+// raden (r.vaken) från det att den börjar byggas, medan det världen gör mot byn (anfall, handel, gåvor) fortsätter att ändra raden. När byn somnar läggs det
 // byn själv ändrat sedan den byggts (talen i byn nu mot talen när den var byggd, lasRad) till raden, så att båda delarna finns kvar, och
 // teknikerna, tron och ledaren likadant (lasVackt, steg 16.3.353): det byn lärt sig, glömt, börjat tro på och den som leder
 // skrivs till raden, och det byn inte ändrat rörs inte. Tillgången per varugrupp räknas om ur rikedomen (radVaror). Sist sparas en minnesbild:
@@ -77,7 +77,9 @@ function skrivLedare(s: State, b: State, vl: NonNullable<State['varld']>, r: Var
 // byn somnar: det byn ändrat läggs till raden, och minnesbilden sparas
 export function somna(s: State, b: State) {
   const vl = s.varld, r = vl && b.vackt !== undefined ? radNr(vl, b.vackt) : undefined;
-  if (!r || b.vackI !== undefined) return; // en by som inte byggts färdigt har inte ändrat något
+  if (!r) return;
+  // en by som inte byggts färdigt har inte ändrat något: raden lever vidare efter sina regler, med samma ledare (steg 16.3.434)
+  if (b.vackI !== undefined) { delete r.vaken; nyDodsdag(vl!, r, s.now); return; }
   useMap(b);
   const nu = lasVackt(b), fore = b.vackFore;
   for (const k of RADTAL_IDS) r.tal[k] = Math.max(0, Math.round((r.tal[k] ?? 0) + nu[k]! - (fore?.[k] ?? nu[k]!)));

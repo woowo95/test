@@ -164,10 +164,10 @@ function vackKlar(s: State, b: State) {
   useMap(s);
 }
 
-// byn går i slagen: raden står still för sina regler medan byn lever (steg 11.13.12)
-function vaknar(s: State, b: State) { const r = s.varld && radNr(s.varld, b.vackt); if (r) r.vaken = 1; }
+// raden står still för sina regler från det att byn byggs ur den tills den somnar (steg 11.13.12 och 16.3.434): bara en av dem ändras
+function vaknar(r: VarldRad) { r.vaken = 1; }
 // ---------- väckningen i skeden (steg 11.13.8) ----------
-// När ett sällskap ger sig av mot en by i världen börjar byn väckas: radens tal fryses (en kopia i byn), och varje rad i BYGGARE
+// När ett sällskap ger sig av mot en by i världen börjar byn väckas: radens tal fryses (en kopia i byn), raden räknas som väckt (vaknar), och varje rad i BYGGARE
 // räknas vid en känd tid under resan, jämnt fördelade från avfärden till starten. Starten är den väntade ankomsten (vägens dygn,
 // vagDygn) minus inkörningen (VACKT.inkorning), eller avfärden om resan är kortare. Sedan går byn i slagen med huvudbyn, så att
 // den har levt en stund när sällskapet kommer. Tiderna ligger i världens kö, så levande läge och ikappräkning ger samma by
@@ -176,6 +176,7 @@ export function borjaVacka(s: State, nr: number, t0: number, dygn: number) {
   if (!vl || !r || r.nr === vl.huvud || r.sort !== 'by' || !lever(vl, r) || r.tal.folk < 1 || s.vackta?.some(b => b.vackt === nr)) return undefined;
   const start = Math.max(t0, t0 + dygn * DAY - VACKT.inkorning * HOUR);
   const b = vacktGrund(s, r, start);
+  vaknar(r);
   b.vackI = 0; b.vackRad = JSON.parse(JSON.stringify(r));
   (s.vackta ??= []).push(b);
   useMap(s);
@@ -189,7 +190,7 @@ KOHANDELSER.vackSteg = (s, _vl, p) => {
   useMap(b);
   BYGGARE[b.vackI!].bygg(b, s, b.vackRad);
   b.vackI!++;
-  if (b.vackI! >= BYGGARE.length) { vackKlar(s, b); vaknar(s, b); count(s, 'vackt'); }
+  if (b.vackI! >= BYGGARE.length) { vackKlar(s, b); count(s, 'vackt'); }
   useMap(s);
 };
 // en väckt by somnar när inget sällskap längre är på väg dit eller där, och det byn ändrat skrivs till raden (somna i vacktsomna.ts)
@@ -212,8 +213,8 @@ PERIODRADER.push({ namn: 'väckta byar som somnar', period: 'timme', fn: s => va
 // testknappen: raden nr väcks genast och går i slagen med huvudbyn tills den somnar av sig själv eller testknappen trycks igen
 export function vackTest(s: State, nr: number) {
   if (s.vackta?.some(b => b.vackt === nr)) { for (const b of s.vackta.filter(x => x.vackt === nr)) somna(s, b); s.vackta = s.vackta.filter(b => b.vackt !== nr); if (!s.vackta.length) delete s.vackta; return undefined; }
-  const b = vackBy(s, nr);
-  if (b) { b.vackHall = 1; (s.vackta ??= []).push(b); vaknar(s, b); }
+  const b = vackBy(s, nr), r = s.varld && radNr(s.varld, nr);
+  if (b && r) { b.vackHall = 1; (s.vackta ??= []).push(b); vaknar(r); }
   return b;
 }
 

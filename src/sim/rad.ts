@@ -197,7 +197,7 @@ function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
   const k = r.syn!, fore = k.folk, nu = r.tal.folk, t = r.t;
   for (const q of k.personer) kandFodd(s.seed, k, r.fasta, q, t); // åldern räknas från att hen blev känd, inte från att byn krympte
   if (nu >= fore && k.personer.length <= nu) return;
-  const dod = dodI(k, r.fasta, t), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
+  const dod = dodI(k, r, t), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
   const hemma = k.personer.filter(hemmaI(s, r.nr, k, t)).filter(q => q.namn !== led);
   const levande = k.personer.filter(q => !dod(q)).length;
   if (!hemma.length) return;

@@ -102,7 +102,7 @@ import { vargSteg, vargTornado, vargjaktSteg } from './varg';
 import { bjornSteg, bjornjaktSteg } from './bjorn';
 import { resaSteg, resaBehov, ridBredvid } from './resa';
 import { rovarPrat, rovarSteg, rovarTornado, rovarFlockar } from './rovare';
-import { skrivHuvudRad } from './radtal';
+import { radNr, skrivHuvudRad } from './radtal';
 import { varldSteg } from './varldslag';
 import { arbTimTimme, projektSaknarRakna, redskapVikter, tillverkMin } from './projekt';
 import { handelSteg, handlarVantarTimme, handlaKlar, handelsMalRakna, handelsTill, handlarPlats, handlarTornado, pratMedHandlare, varaKrok } from './handel';
@@ -2107,6 +2107,7 @@ export function lasVackta(s: State, delar: Record<string, string>) {
     const namn = Object.keys(o).filter(d => d !== 'byn').sort();
     const b = migrate(JSON.parse(joinParts([o.byn, ...namn.map(d => o[d])])));
     if (s.varld) b.varld = s.varld;
+    const r = s.varld && radNr(s.varld, b.vackt); if (r) r.vaken = 1; // (en by sparad mitt i väckningen före steg 16.3.434 saknar det)
     (s.vackta ??= []).push(b);
   }
   useMap(s);
