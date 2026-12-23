@@ -315,7 +315,7 @@ SCENARIER.vargradjur = {
     for (let i = 0; i < 20 && !tog; i++) {
       const f: SIM.Vargflock = { id: k.vargNr = (k.vargNr ?? 0) + 1, vargar: [10_000_008, 10_000_009], x: g.x + 1, y: g.y, mx: g.x + 1, my: g.y, gar: k.now + 48 * SIM.HOUR, hunger: 0.9, gor: 'stryker' };
       k.vargar = [f];
-      k.now = Math.ceil(k.now / SIM.HOUR) * SIM.HOUR + SIM.SEC; SIM.vargSteg(k, 2);
+      k.now = Math.ceil(k.now / SIM.HOUR) * SIM.HOUR + SIM.SEC; SIM.vargTimme(k, 3600);
       tog = k.stat?.vargRadjur ?? 0;
     }
     return [

@@ -112,7 +112,7 @@ export function bjornSteg(s: State, dt = 0) {
     count(s, 'bjornmoten'); count(s, 'bjornmoteFolk', nya.length);
     const ropar = nya.filter(p => !larmNu(s, p, 'bjorn'));
     if (utanforByn(s, b.x, b.y) <= BJORNMOTE.larmNara && ropar.length) { larma(s, 'bjorn', 1 + ungar.length, ropar); count(s, 'bjorn larm'); } // den som ser björnen nära byn ropar (steg 12.1.142)
-    if (!s.bjornJakt?.jagare) s.bjornJakt = { ar, sedd: s.now, sag: nya[0].id, x: b.x, y: b.y, timme: s.bjornJakt?.timme }; // timmen behålls: chansen till jakt slås en gång i timmen, inte vid varje nytt möte (steg 12.1.59) // byn vet var björnen går (björnjakten, steg 6.6.6), och märket står där (steg 9.2.122)
+    if (!s.bjornJakt?.jagare) s.bjornJakt = { ar, sedd: s.now, sag: nya[0].id, x: b.x, y: b.y }; // byn vet var björnen går (björnjakten, steg 6.6.6), och märket står där (steg 9.2.122)
     const chans = (ungar.length ? BJORNMOTE.anfallUngar : BJORNMOTE.anfall) / (1 + BJORNMOTE.grupp * (nya.length - 1));
     if (rnd(s, 'bjorn') < chans) {
       const folk = living(s).filter(q => nya.includes(q) || ute(q) && nya.some(p => Math.hypot(q.x - p.x, q.y - p.y) <= BJORNMOTE.med));
@@ -129,15 +129,13 @@ export function bjornSteg(s: State, dt = 0) {
       log(s, `${p.name} kom nära en björn${ungar.length ? ' med ungar' : ''} och drog sig försiktigt undan.`, 'world', [p.id]);
     }
   }
-  // byns beslut om jakten tas en gång i timmen, med tiden sedan sist (steg 16.3.384): en timme när det togs förra timmen, annars (första
-  // gången, eller när björnen varit borta) bara slaget, som i TAKTER
-  const j = s.bjornJakt, tim = Math.floor(s.now / HOUR);
-  if (j && tim !== j.timme) { const dtJakt = j.timme === tim - 1 ? 3600 : dt; j.timme = tim; bjornjaktTimme(s, dtJakt); }
 }
-// byns beslut om björnjakten, när byn vet var björnen går. dt: sekunderna sedan sist
+// byns beslut om björnjakten, när byn vet var björnen går. Raden björnjakten i TAKTER säger hur ofta (steg 16.3.385), så
+// ett nytt möte ger ingen ny chans (steg 12.1.59). dt: sekunderna sedan sist
 export function bjornjaktTimme(s: State, dt: number) {
+  if (!s.bjornJakt || djurIKartStrid(s, 'bjorn')) return; // under striden på kartan tas inget beslut
   const b = denVuxna(s);
-  if (b && s.bjornJakt) jaktBeslut(s, b.x, b.y, dt);
+  if (b) jaktBeslut(s, b.x, b.y, dt);
 }
 
 // björnen tar grisar (steg 9.8.12 och 15.1.166): en gris som går lös nära björnen, utan någon vaken eller en vakthund bredvid,

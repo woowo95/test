@@ -516,7 +516,7 @@ export interface State {
   bjornMott?: { ar: number; ids: number[] }; // de som mött björnen i år (steg 6.6.5, bjorn.ts): var och en en gång per år
   bjornHundT?: number; // när vakthunden sist lyssnade efter björnen (steg 15.1.137, bjorn.ts): en gång per minut i spelet
   // björnjakten (steg 6.6.6, bjorn.ts): när och av vem björnen senast sågs, jägarna och den som kallade, och året björnen fälldes
-  bjornJakt?: { ar: number; sedd: number; sag: number; x?: number; y?: number; timme?: number; jagare?: number[]; kallare?: number; kallTill?: number; jaktTill?: number; samlas?: number };
+  bjornJakt?: { ar: number; sedd: number; sag: number; x?: number; y?: number; jagare?: number[]; kallare?: number; kallTill?: number; jaktTill?: number; samlas?: number };
   bjornFalld?: number;
   banerForlust?: { t: number; av?: number }; // när fienden senast tog byns baner, och byn som tog det (steg 15.5.14, baner.ts)
   flagga?: import('./flagga').Flagga; // byns flagga som den vävdes på det senaste banret (steg 15.5.11–15.5.12, flagga.ts)

@@ -763,7 +763,7 @@ function efterSegern(s: State, f: Vargflock, alla: Person[], vinnare: 0 | 1 | -1
 EFTER.varg = (s, efter, vinnare, g) => vargSlut(s, efter, vinnare, g as KartStrid);
 
 // vargarnas timme: om en flock kommer, hungern som växer, bytet de tar och byns beslut om jakten. dt: sekunderna sedan sist, så att
-// det blir lika mycket hur ofta det än räknas (steg 16.3.384)
+// det blir lika mycket hur ofta det än räknas (steg 16.3.384). Hur ofta säger raden vargarnas timme i TAKTER (steg 16.3.385)
 export function vargTimme(s: State, dt: number) {
   kommer(s, dt);
   if (!s.vargar?.length) return;
@@ -775,10 +775,8 @@ export function vargTimme(s: State, dt: number) {
     jaktBeslut(s, f, folk, dt);
   }
 }
-// varje slag (steg.ts): flockarna ser och ses, går och slåss, och varje timme räknas vargTimme
+// varje slag (raden vargarna i TAKTER): flockarna ser och ses, går och slåss. Timmen (vargTimme) är en egen rad, vargarnas timme
 export function vargSteg(s: State, dtSec: number) {
-  const timmar = Math.floor(s.now / HOUR) - Math.floor((s.now - dtSec * SEC) / HOUR); // timmarna som börjat under slaget
-  if (timmar > 0) vargTimme(s, timmar * 3600);
   if (!s.vargar?.length) return;
   const folk = living(s);
   larmBleknar(s, folk, 'varg');

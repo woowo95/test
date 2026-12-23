@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383 och 16.3.384).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.382, 16.3.383 och 16.3.384, 16.3.385).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import * as SIM from '../../sim';
 import { BEAT, START, STEG_TIM } from '../kor';
 import { helAffar, utanVantan, vanligBy } from './agande';
 import { findPath } from '../../sim/vag';
+import { jaktPlatsVid } from '../../sim/rovdjursjakt';
 import { START as VID_START } from '../../sim/paborjat';
 import { teknikUtanStart } from '../ihaligt';
 import { provAv } from '../teknik';
@@ -6839,7 +6840,7 @@ SCENARIER.farannara = {
 
 SCENARIER.chanstid = {
   lang: true,
-  text: 'Steg 16.3.384: de sista chanserna räknas per tid. Att en vargflock kommer, att den tar en kanin eller ett rådjur, jakten på vargarna och björnen, vanhelgandet, vindfällena och upptäckten av komposten händer ungefär lika många gånger under 200 timmar när raden räknas var tionde minut som en gång i timmen; vargarnas hunger växer lika mycket och regnet tvättar bort lika mycket. Björnjakten som räknas direkt när byn just fått veta om björnen har slagets chans, inte en hel timmes',
+  text: 'Steg 16.3.384: de sista chanserna räknas per tid. Att en vargflock kommer, att den tar en kanin eller ett rådjur, jakten på vargarna och björnen, vanhelgandet, vindfällena och upptäckten av komposten händer ungefär lika många gånger under 200 timmar när raden räknas var tionde minut som en gång i timmen; vargarnas hunger växer lika mycket och regnet tvättar bort lika mycket. Björnjakten som räknas första gången (raden björnjakten i TAKTER) har slagets chans, inte en hel timmes',
   kor: () => {
     const { MIN, DAY, SEC } = SIM, TIM = 200, DELAR = 6;
     const jn = (v: number) => v.toFixed(1);
@@ -6888,11 +6889,11 @@ SCENARIER.chanstid = {
       s.djurDoda = []; for (let i = 0; i < 6 * delar; i++) SIM.vargTimme(s, 3600 / delar); // under kaninHunger: inget byte tas
       return f.hunger;
     };
-    // ett slag i taget: vargSteg räknar timmen när den börjar, med timmen som gått
+    // ett slag i taget: raden vargarnas timme i TAKTER räknas när timmen börjar, med tiden sedan sist (steg 16.3.385)
     const hungerSlag = () => {
       const s = SIM.createState(1, START), f = flock(s, 1, 1, { hunger: 0 });
       s.now = Math.ceil(s.now / HOUR) * HOUR; f.gar = s.now + 48 * HOUR;
-      for (let i = 0; i < 6 * 6; i++) { s.now += 10 * MIN; SIM.vargSteg(s, 600); }
+      for (let i = 0; i < 6 * 6; i++) SIM.taktRader(s, ['vargarnas timme', 'vargarna'], 600);
       return f.hunger;
     };
     const jagare = (s: SIM.State) => {
@@ -6916,7 +6917,7 @@ SCENARIER.chanstid = {
       const s = SIM.createState(6, START);
       for (let i = 0; i < 60 * 72; i++, s.now += 20 * MIN) if (SIM.bjornarOf(s).length === 1 && SIM.isLight(s.now) && SIM.isLight(s.now + HOUR)) break;
       if (SIM.bjornarOf(s).length !== 1) return undefined;
-      const v = jagare(s), ny = (timme?: number) => { ledig(s); s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: v[0]!.id, timme }; };
+      const v = jagare(s), ny = () => { ledig(s); s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: v[0]!.id }; };
       ny();
       return { s, ny };
     };
@@ -6924,13 +6925,14 @@ SCENARIER.chanstid = {
       const b = bjornBy();
       return b && ((dt: number) => { SIM.bjornjaktTimme(b.s, dt); const blev = !!b.s.bjornJakt!.jagare; if (blev) b.ny(); return blev; });
     };
-    // byn har just fått veta om björnen: det första slaget har slagets chans, och slaget då nästa timme börjar timmens
-    const direkt = (timme: (nu: number) => number | undefined) => {
+    // raden björnjakten räknas första gången: slaget har slagets chans, och räknades den för en timme sedan har det timmens (sist: när)
+    const direkt = (sist?: (nu: number) => number) => {
       const b = bjornBy();
       if (!b) return -1;
       let n = 0;
       b.s.bjornMott = { ar: SIM.yearNo(b.s, b.s.now), ids: living(b.s).map(q => q.id) }; // ingen möter björnen på nytt
-      for (let i = 0; i < TIM; i++) { b.ny(timme(Math.floor(b.s.now / HOUR))); SIM.bjornSteg(b.s, 10); if (b.s.bjornJakt!.jagare) n++; }
+      const t0 = b.s.now;
+      for (let i = 0; i < TIM; i++) { b.s.now = t0; b.ny(); b.s.takter = sist ? { björnjakten: sist(t0) } : {}; SIM.taktRader(b.s, ['björnen', 'björnjakten'], 10); if (b.s.bjornJakt!.jagare) n++; }
       return n;
     };
 
@@ -6968,7 +6970,7 @@ SCENARIER.chanstid = {
     };
 
     const h1 = hunger(1), h6 = hunger(DELAR), hs = hungerSlag(), f1 = fallna(1), f6 = fallna(DELAR), r1 = regn(1), r6 = regn(DELAR);
-    const nyss = direkt(() => undefined), forra = direkt(nu => nu - 1);
+    const nyss = direkt(), forra = direkt(nu => nu + 10 * SEC - HOUR);
     return [
       lika('en vargflock kommer', 40, kommer),
       lika('flocken tar en kanin', 4, byte('vargKanin')),
@@ -6976,11 +6978,79 @@ SCENARIER.chanstid = {
       [`vargarnas hunger växer lika mycket på sex timmar (${h1.toFixed(3)} en gång i timmen, ${h6.toFixed(3)} var tionde minut, ${hs.toFixed(3)} slag för slag)`, h1 > 0 && Math.abs(h1 - 6 * SIM.VARG.hungerTim) < 1e-9 && Math.abs(h6 - h1) < 1e-9 && Math.abs(hs - h1) < 1e-9],
       lika('jakten på vargarna', 4, vargjakt),
       lika('jakten på björnen', 4, bjornjakt),
-      [`björnjakten i slaget då byn just fått veta om björnen: ${nyss} av ${TIM}, mot ${forra} av ${TIM} när en timme gått`, nyss >= 0 && nyss <= TIM * 0.03 && forra > TIM * 0.15],
+      [`björnjakten i det första slaget raden räknas: ${nyss} av ${TIM}, mot ${forra} av ${TIM} när en timme gått`, nyss >= 0 && nyss <= TIM * 0.03 && forra > TIM * 0.15],
       lika('en helig plats vanhelgas', 3000, vanhelgat),
       [`vindfällena: ${f1} träd på ${storm.length} timmar hård vind räknat en gång i timmen, ${f6} räknat var tionde minut`, storm.length === TIM && f1 >= 100 && Math.abs(f6 - f1) < 0.2 * f1],
       lika('komposten upptäcks', 100, kompost),
       [`regnet gör blodet ${jn(r1.blod)} timmar äldre på 200 timmar räknat en gång i timmen, ${jn(r6.blod)} räknat var tionde minut, och fläcken ${jn(r1.flack)} och ${jn(r6.flack)}`, r1.blod > 0 && r1.flack > 0 && Math.abs(r6.blod - r1.blod) < 0.05 * r1.blod && Math.abs(r6.flack - r1.flack) < 0.05 * r1.flack],
+    ];
+  },
+};
+
+SCENARIER.taktrader = {
+  env: { BALANS: 'kult.vanhelgaChans=1,bjornjakt.chans=1' }, // varje gång raden räknas händer det, så att gångerna går att räkna
+  text: 'Steg 16.3.385: inga dolda klockor i systemen. Vargarnas timme (hungern), björnjakten och vanhelgandet räknas så ofta som deras rad i TAKTER säger, en gång i timmen och en gång om dygnet, och med en annan period på raden ändras hur ofta de räknas, medan hungern växer lika mycket. Raderna vargarna, björnen och kultTimme räknar dem inte själva, och en sparad by läses in utan fältet timme',
+  kor: () => {
+    const { SEC } = SIM, rad = (namn: string) => SIM.TAKTER.find(t => t.namn === namn);
+    // raderna räknade slag för slag i tim timmar: gångerna hant såg att något hände. Den nya byns första räkning går direkt och räknas inte
+    const rakna = (s: SIM.State, namn: string[], tim: number, slag: number, hant: () => boolean) => {
+      SIM.taktRader(s, namn, slag); hant();
+      const till = s.now + tim * HOUR;
+      let n = 0;
+      while (s.now < till) { SIM.taktRader(s, namn, slag); if (hant()) n++; }
+      return n;
+    };
+    const varg = (namn: string[]) => {
+      const s = SIM.createState(1, START), f: SIM.Vargflock = { id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: 1, y: 1, mx: 1, my: 1, gar: s.now + 48 * HOUR, hunger: 0, gor: 'stryker' };
+      s.now = Math.ceil(s.now / (2 * HOUR)) * 2 * HOUR; s.vargar = [f];
+      let h = 0, h0: number | undefined; // timmarna är så få att hungern inte når kaninHunger: inget byte tas
+      const n = rakna(s, namn, 6, BEAT, () => { const vaxt = f.hunger !== h; h = f.hunger; h0 ??= h; return vaxt; });
+      return { n, vaxt: h - h0! };
+    };
+    // jägare med spjut och en björn som är här i fyra ljusa timmar, där jägarna kan nå den varje halvtimme; varje jakt som kallas nollställs
+    const bjorn = (namn: string[]) => {
+      const s = SIM.createState(6, START);
+      const har = (t: number) => { const b = SIM.bjornarOf({ ...s, now: t } as SIM.State); return b.length === 1 && SIM.isLight(t) && !!jaktPlatsVid(s, b[0]!.x, b[0]!.y); };
+      s.now = Math.ceil(s.now / (2 * HOUR)) * 2 * HOUR;
+      for (let i = 0; i < 24 * 60 && ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].every(k => har(s.now + k * HOUR / 2)); i++) s.now += 2 * HOUR;
+      for (const [x, a] of [['m', 30], ['k', 28], ['m', 35], ['k', 24], ['m', 40], ['k', 33]] as const) nyInvanare(s, x, a);
+      setMat(s, { vilt: 60, bar: 60 });
+      const v = vuxna(s).filter(q => ageOf(q, s.now) < 50);
+      for (const q of v) { SIM.addTool(s, 'flintspjut', q).hos = q.id; q.pot.mod = 18; q.pot.styrka = 16; }
+      s.bjornMott = { ar: SIM.yearNo(s, s.now), ids: living(s).map(q => q.id) }; // ingen möter björnen på nytt
+      const ny = () => { for (const q of living(s)) q.task = undefined; s.bjornJakt = { ar: SIM.yearNo(s, s.now), sedd: s.now, sag: v[0]!.id }; };
+      ny();
+      return rakna(s, namn, 4, BEAT, () => { const kallad = !!s.bjornJakt?.jagare; ny(); return kallad; });
+    };
+    const vanhelgat = (namn: string[]) => {
+      const { s, tr } = medTro();
+      s.tron = [{ ...tr, sk: { ...tr.sk, oppen: 100 } }, { ...tr, id: 2, namn: 'Den andra tron', sk: {} }];
+      const ny = () => { s.heliga = [{ x: 5, y: 5, k: Object.keys(SIM.HELIGA_PLATSER)[0] as SIM.HeligPlats['k'], tro: 2, t: s.now, om: '' }]; };
+      ny();
+      return rakna(s, namn, 8 * 24, 60, () => { const skandad = !!s.heliga![0]!.skandad; if (skandad) ny(); return skandad; });
+    };
+    // med en annan period på raden (faktorn f gånger den i registret)
+    const medPeriod = <T>(namn: string, f: number, gor: () => T): T => { const t = rad(namn)!, sek = t.sek; t.sek = sek * f; try { return gor(); } finally { t.sek = sek; } };
+    const NAMN = [['vargarnas timme', 3600], ['björnjakten', 3600], ['vanhelgandet', 86400]] as const;
+    const finns = NAMN.every(([n, sek]) => rad(n)?.sek === sek);
+    if (!finns) return [['vargarnas timme, björnjakten och vanhelgandet har egna rader i TAKTER med perioden en timme, en timme och ett dygn', false]];
+    const FAKTOR = [1, 0.5, 2] as const;
+    const v = FAKTOR.map(f => medPeriod('vargarnas timme', f, () => varg(['vargarnas timme', 'vargarna'])));
+    const b = FAKTOR.map(f => medPeriod('björnjakten', f, () => bjorn(['björnen', 'björnjakten'])));
+    const h = FAKTOR.map(f => medPeriod('vanhelgandet', f, () => vanhelgat(['kultTimme', 'vanhelgandet'])));
+    const utan = [varg(['vargarna']).n, bjorn(['björnen']), vanhelgat(['kultTimme'])];
+    // en by som sparats med björnjaktens gamla fält
+    const g = SIM.createState(1, START); g.bjornJakt = { ar: 1, sedd: g.now - 60 * SEC, sag: 1, x: 3, y: 4 };
+    const gammal = JSON.parse(JSON.stringify(g)); gammal.v = 82; gammal.bjornJakt.timme = Math.floor(g.now / HOUR);
+    const inlast = SIM.migrate(gammal).bjornJakt;
+    return [
+      ['vargarnas timme, björnjakten och vanhelgandet har egna rader i TAKTER med perioden en timme, en timme och ett dygn', finns],
+      [`vargarnas hunger växer ${v[0]!.n} gånger på sex timmar, ${v[1]!.n} med en halv timme på raden och ${v[2]!.n} med två`, v[0]!.n === 6 && v[1]!.n === 12 && v[2]!.n === 3],
+      [`och lika mycket vilken period raden än har (${v.map(x => x.vaxt.toFixed(3)).join(', ')})`, v.every(x => Math.abs(x.vaxt - 6 * SIM.VARG.hungerTim) < 1e-3)],
+      [`beslutet om björnjakten tas ${b[0]} gånger på fyra timmar, ${b[1]} med en halv timme på raden och ${b[2]} med två`, b[0] === 4 && b[1] === 8 && b[2] === 2],
+      [`vanhelgandet räknas ${h[0]} gånger på åtta dygn (åtta år i spelet), ${h[1]} med ett halvt dygn på raden och ${h[2]} med två`, h[0] === 8 && h[1] === 16 && h[2] === 4],
+      [`utan de raderna räknar raderna vargarna, björnen och kultTimme dem inte själva (${utan.join(', ')})`, utan.every(n => n === 0)],
+      ['en sparad by läses in utan fältet timme, och det byn vet om björnen är kvar', !!inlast && !('timme' in inlast) && inlast.x === 3 && inlast.sedd === g.bjornJakt.sedd],
     ];
   },
 };

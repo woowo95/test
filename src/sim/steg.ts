@@ -98,8 +98,8 @@ import { nyttaLagg } from './vagnytta';
 import { LJUS, UPPSATT, facklaVal, facklorTimme, finishLjus, finishUppsatt, kanLysa, ljusAt, morkFart, morkHumor } from './ljus';
 import { VAL, arbetsTimme, vakenHemma, chooseTask, tomtFor, eldOrd, farligaBehov, nastaRedskap, spotFor } from './val';
 import { FAGEL, djurSteg, viltSteg } from './djur';
-import { vargSteg, vargjaktSteg } from './varg';
-import { bjornSteg, bjornjaktSteg } from './bjorn';
+import { vargSteg, vargTimme, vargjaktSteg } from './varg';
+import { bjornSteg, bjornjaktSteg, bjornjaktTimme } from './bjorn';
 import { resaSteg, resaBehov, ridBredvid } from './resa';
 import { rovarPrat, rovarSteg, rovarTornado, rovarFlockar } from './rovare';
 import { skrivHuvudRad } from './radtal';
@@ -141,7 +141,7 @@ import { kvarTimme } from './kvarlevor';
 import { lasKlar, runstenBorja, runstenKlar, runstenTimme, skrivKlar } from './skrift';
 import { fangeOde } from './fangeval';
 import { avrustaKlar, gravDygn, gravKlar, gravaMedan, gravbesokKlar, gravvardBorja, gravvardKlar, kroppUpp } from './grav';
-import { bonKlar, farorNu, kultTimme, tvivelTimme } from './kult';
+import { bonKlar, farorNu, kultTimme, tvivelTimme, vanhelga } from './kult';
 import { KYRKA_TIMME, andligTimme, kyrkaDygn, kyrkaRegister, kyrkaTimme, satBudHandelse, satOffrad } from './kyrka';
 import { lagRegister } from './lagar';
 import { raddDygn, raddRegister } from './radsla';
@@ -565,8 +565,10 @@ export const TAKTER: Takt[] = [
   { namn: 'giftermålen', sek: 3600, fn: (s, dt) => giftSteg(s, dt) }, // med någon i en vänlig grannby (giftermal.ts, steg 11.3.6)
   { namn: 'handlaren som väntar', sek: 3600, fn: s => handlarVantarTimme(s) }, // en handlare som en by skickat går in (handel.ts, steg 12.1.107)
   { namn: 'handlaren', sek: 0, fn: (s, dt) => handelSteg(s, dt) }, // kommer, handlar och går (handel.ts, steg 4.4.1)
+  { namn: 'vargarnas timme', sek: 3600, fn: (s, dt) => vargTimme(s, dt) }, // en flock kommer, hungern, bytet och byns beslut om vargjakt (varg.ts, steg 16.3.385)
   { namn: 'vargarna', sek: 0, fn: (s, dt) => vargSteg(s, dt) }, // under istiden (varg.ts, steg 3.7.1)
   { namn: 'björnen', sek: 0, fn: (s, dt) => bjornSteg(s, dt) }, // den som kommer nära björnen (bjorn.ts, steg 6.6.5), och grisen den tar (steg 15.1.166)
+  { namn: 'björnjakten', sek: 3600, fn: (s, dt) => bjornjaktTimme(s, dt) }, // byns beslut om björnjakten (bjorn.ts, steg 16.3.385)
   { namn: 'rövarna', sek: 0, fn: (s, dt, c) => rovarSteg(s, dt, c.events) }, // rövarflocken (rovare.ts, steg 4.4.5)
   { namn: 'främlingen', sek: 0, fn: (s, dt) => framlingSteg(s, dt) }, // som kommer gående (liv.ts, steg 9.2.115)
   { namn: 'företagens gäster', sek: 0, fn: (s, dt) => foretagsgastSteg(s, dt) }, // går, köper och går hem (foretagsgast.ts, steg 14.1.11)
@@ -657,6 +659,7 @@ export const TAKTER: Takt[] = [
   { namn: 'gravDygn', sek: 86400, fas: 0.37, fn: s => { gravDygn(s); } }, // gravarna som vuxit igen helt (steg 10.4.8)
   { namn: 'gudlös', sek: 86400, fas: 0.81, fn: s => { gudlosDygn(s); } }, // den som håller sig borta från tron (rykten.ts, steg 12.1.173)
   { namn: 'kultTimme', sek: 3600, fn: (s, dt) => { kultTimme(s, dt / HOUR_S); } },
+  { namn: 'vanhelgandet', sek: 86400, fas: 0.59, fn: (s, dt) => { vanhelga(s, dt / HOUR_S); } }, // en sluten tro vanhelgar en annan tros plats (kult.ts, steg 16.3.385)
   { namn: 'tvivlet', sek: 14400, fn: (s, dt) => { tvivelTimme(s, dt / HOUR_S); } }, // tvivlet bleknar, och den svaga tron lämnas (kult.ts, steg 15.1.125)
   { namn: 'kyrkaTimme', sek: 3600, fn: (s, dt) => { kyrkaTimme(s, dt / HOUR_S); } },
   { namn: 'kyrkans dygn', sek: 86400, kl: KYRKA_TIMME, fn: s => { kyrkaDygn(s); } }, // skatten, helgonen, kvädena, välsignelsen och buden (kyrka.ts)
