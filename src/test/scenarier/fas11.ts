@@ -5128,6 +5128,29 @@ SCENARIER.vackthus = {
   },
 };
 
+SCENARIER.vacktstenfot = {
+  text: 'Husen i den väckta byn står färdiga också när väggarna är timmer på stenfot (steg 16.3.404, byggFardigt i vackt.ts och bitFardig i bygg.ts): foten är lagd i varje vägg, alla planerade hus är klara, och alla har en sovplats under tak.',
+  kor: () => {
+    const { s, r } = storstaRad({ folk: 24, niva: 3, rikedom: 3000 });
+    const b = SIM.vackBy(s, r.nr)!;
+    SIM.useMap(b);
+    // husen byggs en gång till, nu med väggar av timmer på stenfot, så att provet inte hänger på vad radens seder väljer
+    const klara = SIM.housesOf(b).filter(h => h.klar).length, alla = SIM.housesOf(b).length, fore = SIM.bitsOf(b).filter(q => q.m === 'stenfot').length;
+    const sov = b.people.every(p => SIM.bedFor(b, p));
+    for (const h of SIM.housesOf(b)) { for (const q of SIM.bitsOf(b)) if (q.hus === h.id && q.k === 'vagg') SIM.bytMaterial(q, 'stenfot'); h.klar = undefined; SIM.touch(b); SIM.byggFardigt(b, h); }
+    const vaggar = SIM.bitsOf(b).filter(q => q.m === 'stenfot'), nu = SIM.housesOf(b).filter(h => h.klar).length;
+    const utanFot = vaggar.filter(q => SIM.fotas(q) || q.fot !== 1).length, oklara = SIM.bitsOf(b).filter(q => q.hus !== undefined && q.b < 1).length, sovNu = b.people.every(p => SIM.bedFor(b, p));
+    SIM.useMap(s);
+    return [
+      [`alla hus i den väckta byn är färdiga (${klara} av ${alla}, ${fore} väggar på stenfot)`, alla > 0 && klara === alla],
+      ['alla har en sovplats under tak', sov],
+      [`med alla väggar på stenfot är lika många hus färdiga (${nu} av ${alla}, ${vaggar.length} väggar)`, vaggar.length > 0 && nu === alla],
+      [`foten är lagd i varje vägg (${utanFot} utan), och ingen del är obyggd (${oklara})`, utanFot === 0 && oklara === 0],
+      ['alla har fortfarande en sovplats under tak', sovNu],
+    ];
+  },
+};
+
 SCENARIER.vacktforrad = {
   text: 'Förråden och ägandet i den väckta byn (steg 11.13.7, byggForrad i vackt.ts): radens mat och rikedom blir hela saker i förrådet och hos ägare, bland det byn kan göra, som i ruinen och handlarens last. Rikedomen och maten ligger nära raden, allt är hela saker och har en ägare, och raden ändras inte',
   kor: () => {

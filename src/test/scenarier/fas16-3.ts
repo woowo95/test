@@ -2717,7 +2717,7 @@ SCENARIER.lhuskrona = {
     const krona = SIM.kronaOver(s, h);
     // huset byggs färdigt utan att träden fälls: alla bitar byggda
     const bs = bitsOf(s).filter(b => b.hus === h.id), p = living(s)[0];
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = 1; }
+    for (const b of bs) SIM.bitFardig(b);
     SIM.touch(s);
     SIM.husKlart(s, h, p);
     const klarMedNara = h.klar !== undefined;
@@ -5094,7 +5094,7 @@ SCENARIER.stubbhus = {
     const g = SIM.groundOf(s);
     for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
     for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === g0 ? 0 : 1; }
+    for (const b of bs) SIM.bitFardig(b, b === g0 ? 0 : 1);
     s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h, Math.floor(k.x), Math.floor(k.y)));
     s.stubbar = [{ x: g0.x, y: g0.y, t: s.now, v: 1 }];
     SIM.touch(s); SIM.gridOf(s); // rutnätet räknas om: g.built visar husets rutor
@@ -5504,7 +5504,7 @@ SCENARIER.stubbved = {
     const g = SIM.groundOf(s);
     for (const i of SIM.kronaOver(s, h)) g.trees[i] = 0;
     for (let y = h.y - 1; y <= h.y + h.h; y++) for (let x = h.x - 1; x <= h.x + h.w; x++) if (SIM.inMap(x, y)) g.trees[y * SIM.W + x] = 0;
-    for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === gb ? 0 : 1; }
+    for (const b of bs) SIM.bitFardig(b, b === gb ? 0 : 1);
     s.stockar = (s.stockar ?? []).filter(k => !SIM.iHusRek(h!, Math.floor(k.x), Math.floor(k.y)));
     s.stackar = (s.stackar ?? []).filter(q => !(Math.abs(q.x - gb.x) <= 1 && Math.abs(q.y - gb.y) <= 1));
     s.stubbar = [{ x: gb.x, y: gb.y, t: s.now, v: 2 }];
