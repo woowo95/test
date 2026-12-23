@@ -17,6 +17,9 @@ import { husIMening, sakOrd } from '../../sim/ord';
 import { foretagBy } from './fas14';
 import { myrBy, myrRutorI } from './fas12';
 import { husPa } from './byggnader';
+import { ARBETSRORELSER, REDSKAP, RORELSER, STRIDBILD, arbeteAv, arbetsBild } from '../../ui/arbetsbild';
+import { skapad } from '../../ui/utseende';
+import { KARNA } from '../../portrattkarna';
 import { foljdKrok } from '../../sim/foljdkrok';
 import { medTro } from './kultur';
 import { FARGER, MORKARE, PALETT } from '../../palett';
@@ -7088,6 +7091,48 @@ SCENARIER.nattpalett = {
       [`varje rad i MORKARE är lika lång som paletten (${MORKARE.map(m => m.length).join(', ')})`, MORKARE.length === 4 && MORKARE.every(m => m.length === N)],
       [`nattens filter får rätt färg för varje färg i alla fyra stegen${fel.length ? ' utom ' + fel.join(', ') : ''}`, fel.length === 0 && p.uPal.length === N * 4 && p.uM1.length === N * 4 && p.uM2.length === N * 4],
       [`och listorna tar ${rader} av de 224 platser varje grafikkort har`, rader <= 210],
+    ];
+  },
+};
+
+// Steg 16.3.387: arbetets rörelse kommer ur slaget av arbete eller fältet rorelse i ACTS. Bilden prövas med samma figur som kartan
+// ritar (kartFigur): under fyra slag i animationernas klocka ska armarna synas på mer än ett ställe
+SCENARIER.arbetsrorelse = {
+  text: 'Alla arbeten har en rörelse i bild (16.3.387): varje handling med ett slag av arbete ger en rörelse eller säger ingen, varje handling vid en station med sittplats ger en rörelse, armarna rör sig i bilden både på stolen med ryggen mot oss och stående, och ingen lista med handlingsnamn finns kvar i ui/arbetsbild.ts eller ui/manniskor.ts.',
+  kor: () => {
+    const acts = Object.entries(SIM.ACTS) as [string, SIM.ActDef][], rader = Object.keys(ARBETSRORELSER);
+    const arbeten = acts.filter(([, d]) => d.slag), sager = (d: SIM.ActDef) => d.rorelse ?? (d.slag && SIM.SLAG_RORELSE[d.slag]);
+    const utan = arbeten.filter(([a, d]) => !arbeteAv(a) && sager(d) !== 'ingen').map(([a]) => a);
+    const okand = [...Object.values(SIM.SLAG_RORELSE), ...acts.flatMap(([, d]) => d.rorelse ?? [])].filter(r => r !== 'ingen' && !rader.includes(r));
+    const slagUtan = Object.keys(SIM.SLAG).filter(k => !(k in SIM.SLAG_RORELSE));
+    // hantverket, träet, bygget och odlingen är arbete med händerna: den som är stilla där säger det på sin egen rad
+    const stilla = arbeten.filter(([, d]) => ['hantverk', 'tra', 'bygga', 'odla', 'samla', 'elda'].includes(d.slag!) && sager(d) === 'ingen');
+    const sittande = (Object.entries(SIM.STATIONER) as [string, SIM.StationDef][]).filter(([, d]) => d.sitt).flatMap(([k, d]) => d.gor.map(a => [k, a as string] as const));
+    // figuren i bilden: hur många olika bilder fyra slag ger, i en riktning och med benen som de står
+    const figur = SIM.createState(1, START).people.find(p => SIM.ageOf(p, START) >= SIM.ALDER.vuxen)!, by = SIM.createState(1, START), q = skapad(by, figur);
+    const bilder = (a: string, rikt: string, sitter: boolean) => {
+      const A = arbeteAv(a);
+      return A ? new Set([0, 1, 2, 3].map(i => { const b = arbetsBild(A, i); return JSON.stringify(Object.values(KARNA.kartFigur(q, rikt, sitter ? 'sitta' : b.ben, b.arm, {}))); })).size : 0;
+    };
+    const vidStol = sittande.filter(([, a]) => bilder(a, 'bak', true) < 2).map(([k, a]) => `${k}: ${a}`);
+    const staende = arbeten.filter(([a]) => arbeteAv(a) && ['fram', 'bak', 'sida', 'vast'].some(r => bilder(a, r, false) < 2)).map(([a]) => a);
+    const namnda = ['tvinna', 'tunika', 'skriva', 'lerkruka', 'tunna', 'smida', 'klippa', 'mjolka'], stillaNamnda = namnda.filter(a => bilder(a, 'sida', false) < 2);
+    // listor med handlingsnamn i källkoden: en rad i ett register eller två handlingar bredvid varandra i en lista
+    const kalla = (f: string) => readFileSync(new URL(`../../ui/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+    const andra = new Set([...rader, ...Object.keys(RORELSER), ...Object.keys(REDSKAP), ...Object.keys(STRIDBILD), 'pyssla']);
+    const egna = acts.map(([a]) => a).filter(a => !andra.has(a) && new RegExp(`'${a}'|[{,]\\s*${a}: `).test(kalla('arbetsbild.ts')));
+    const listor = [...kalla('manniskor.ts').matchAll(/\[('\w+'(?:, *'\w+')+)\]/g)].map(m => m[1]!.split(/, */).map(x => x.slice(1, -1))).filter(l => l.filter(x => x in SIM.ACTS).length > 1);
+    const smida = arbeteAv('smida');
+    return [
+      [`varje slag av arbete har en standard${slagUtan.length ? ' utom ' + slagUtan.join(', ') : ''}, och varje namn är en rad i ARBETSRORELSER${okand.length ? ' utom ' + okand.join(', ') : ''}`, slagUtan.length === 0 && okand.length === 0],
+      [`alla ${arbeten.length} handlingar med ett slag av arbete ger en rörelse eller säger ingen${utan.length ? ' utom ' + utan.join(', ') : ''}`, arbeten.length > 100 && utan.length === 0],
+      [`den som är stilla i ett arbete med händerna säger det på sin rad (${stilla.map(([a]) => a).join(', ')})`, stilla.every(([, d]) => d.rorelse === 'ingen')],
+      [`alla ${sittande.length} handlingar vid stationer med sittplats rör armarna i bilden, med ryggen mot oss på stolen${vidStol.length ? ' utom ' + vidStol.join(', ') : ''}`, sittande.length > 30 && vidStol.length === 0],
+      [`och den som arbetar stående rör armarna åt alla håll${staende.length ? ' utom ' + staende.join(', ') : ''}`, staende.length === 0],
+      [`den som tvinnar, syr, skriver, drejar, snickrar, smider, klipper och mjölkar rör armarna${stillaNamnda.length ? ' utom ' + stillaNamnda.join(', ') : ''}`, stillaNamnda.length === 0],
+      ['smeden slår med klubban så att det sprutar gnistor', smida?.rorelse === 'sla' && smida.redskap === 'klubba' && smida.effekt === 'splitter'],
+      [`ingen handling har en egen rad i ui/arbetsbild.ts${egna.length ? ' utom ' + egna.join(', ') : ''}`, egna.length === 0 && acts.every(([, d]) => !d.slag || !d.rorelse || rader.includes(d.rorelse) || d.rorelse === 'ingen')],
+      [`och ingen lista med handlingsnamn finns i ui/manniskor.ts${listor.length ? ' utom ' + listor.map(l => l.join(', ')).join(' och ') : ''}`, listor.length === 0 && !/\bSLA\b/.test(kalla('manniskor.ts'))],
     ];
   },
 };

@@ -27,7 +27,7 @@ import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex } from './folkbild';
-import { ARBETEN, STRIDBILD, arbetsBild, ritaArbete } from './arbetsbild';
+import { STRIDBILD, arbeteAv, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
 import { gaster } from './gaster';
 import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
@@ -342,7 +342,6 @@ function stridNu(p: Person): { vapen: string; mot?: { x: number; y: number }; ru
   if (kk) { const sl = slagAv(p.id, ui.nu); return { vapen: kk.k.vapen as string, mot: sl?.mot ?? kk.mot, ruta: sl ? Math.min(3, Math.floor(sl.andel * 4)) : 0 }; }
   return undefined;
 }
-const SLA = new Set(['falla', 'bygga', 'krossa', 'slakta', 'yxa', 'dorr']);
 const forra = new Map<number, BildSteg>(); // bildens steg per bildruta (bildSteg i ui/stalle.ts, steg 12.1.257)
 const GANG: [Ben, Arm][] = [['gang1', 'gang1'], ['sta', 'hanga'], ['gang2', 'gang2'], ['sta', 'hanga']];
 // figuren går bara när den flyttat sig sedan förra bilden (steg 10.2.55): den som står still går aldrig i bilden
@@ -447,13 +446,16 @@ export function drawPeople(t: number) {
     if (vidBank) { rikt = 'bak'; x = (bank!.x + storlekAv(bank!).w / 2) * TS; y = (bank!.y + storlekAv(bank!).h) * TS + TS / 2 - r * 0.9; }
     // arbetet i bild (steg 5.1.9.4, ui/arbetsbild.ts): rörelsen från sidan, en bild per slag, förskjutet per person
     const strid = gor === 'strid' && !liggBild && !kk?.bar ? stridNu(p) : undefined; // den som bär en fallen slåss inte (steg 12.1.87)
-    const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : !liggBild && (!sitter || vidBank) && gor && (gor === 'bygga' || !barNagot) ? ARBETEN[gor] : undefined; // byggaren har materialet i händerna medan hen bygger (steg 9.2.90)
+    // den som går till nästa ruta i arbetet går, och den som bär har händerna fulla, utom i arbetet som görs med materialet i
+    // händerna (medBorda, steg 9.2.90)
+    const arbR = !liggBild && gor && (vidBank || !sitter && st !== 'ga') ? arbeteAv(gor) : undefined;
+    const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : arbR && (arbR.medBorda || !barNagot) ? arbR : undefined;
     const ab = arb ? arbetsBild(arb, strid?.ruta ?? slag() + p.id) : undefined; // i striden på kartan styr slaget rörelsen, inte klockan
     if (strid?.mot) rikt = strid.mot.x < q.x ? 'vast' : 'sida'; // vänd mot motståndaren (steg 5.1.9.5)
     else if (ab && !vidBank && !vand && rikt !== 'sida' && rikt !== 'vast') rikt = p.id % 2 ? 'vast' : 'sida';
     const steg = st === 'ga' ? GANG[(slag() + p.id) % 4] : undefined;
     const ben: Ben = sitter ? 'sitta' : ab ? ab.ben : steg ? steg[0] : 'sta';
-    let arm: Arm = barNagot && gor !== 'bygga' ? 'bara' : gor && SLA.has(gor) ? 'sla' : gor === 'station' ? 'framfor' : 'hanga';
+    let arm: Arm = barNagot && !arb ? 'bara' : 'hanga';
     if (steg && arm === 'hanga') arm = steg[1];
     if (ab) arm = ab.arm;
     if (kk?.bar) arm = 'bara';

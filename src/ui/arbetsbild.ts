@@ -1,24 +1,26 @@
 // Arbetena i bild (steg 5.1.9.4): bildstilens rörelser, redskap och effekter (anim.js, steg 5.2.4.8), så att den som
 // hugger, gräver eller slår flinta syns göra det. Få och generella delar (Björn 2026-11-04: inte en animation per sak):
-//   RORELSER: kroppens rörelse i fyra bilder, som kartfigurens armlägen (slå och stöta)
+//   RORELSER: kroppens rörelse i fyra bilder, som kartfigurens armlägen (slå, stöta och pyssla)
 //   REDSKAP:  redskapet i handen som skaft och huvud, ritat ur handen i armens riktning (ett nytt redskap är en rad)
-//   MATERIAL: färgerna på splittret (trä, sten, jord och blod)
-//   ARBETEN:  en rad per handling i spelet: rörelsen, redskapet, effekten och materialet
+//   MATERIAL: färgerna på splittret (trä, sten, jord, blod och glöd)
+//   ARBETSRORELSER: en rad per sätt att arbeta (hugga, gräva, bygga, slå flinta, slakta, plocka, pyssla, smida): rörelsen,
+//             redskapet, effekten och materialet. Handlingen pekar på en rad (steg 16.3.387)
 // Bilden väljs efter animationernas klocka (ui/animation.ts), en bild per slag och förskjutet per person, så att byn rör sig
 // i samma rytm men inte i takt. Bara utseende: spelets räkning ändras inte.
 //
 // Ur den långa kodkartan (steg 16.1.47):
 // Arbetena i bild (steg 5.1.9.4): bildstilens rörelser, redskap och effekter (anim.js, steg 5.2.4.8) som register:
-// `RORELSER` (slå, stöta, plocka, pyssla, kasta; fyra bilder med kartfigurens arm och ben, redskapets riktning, träffen
-// och kroppens lutning), `REDSKAP` (skaft och huvud), `MATERIAL` (splittrets färger), `ARBETEN` (en rad per handling i
-// ACTS: rörelse, redskap, effekt, material, sak i handen). `arbetsBild(a, ruta)` ger bilden efter klockan (`slag()` +
+// `RORELSER` (slå, stöta, pyssla; fyra bilder med kartfigurens arm och ben, redskapets riktning, träffen
+// och kroppens lutning), `REDSKAP` (skaft och huvud), `MATERIAL` (splittrets färger), `ARBETSRORELSER` (en rad per sätt att
+// arbeta: rörelse, redskap, effekt, material) och `arbeteAv(gor)` (handlingens rad, ur slaget eller fältet rorelse i ACTS). `arbetsBild(a, ruta)` ger bilden efter klockan (`slag()` +
 // personens id, ui/animation.ts) och `ritaArbete` ritar redskapet och splittret ur handen (`figurHand`, ui/folkbild.ts)
-// i `peopleG`. Används i ui/manniskor.ts när någon arbetar utan börda. Ett nytt arbete i bild är en rad i `ARBETEN`.
+// i `peopleG`. Används i ui/manniskor.ts när någon arbetar utan börda. En ny handling får sitt slags rörelse.
 // Striden (steg 5.1.9.5): `STRIDBILD` ger rörelsen och redskapet efter vapnet (VAPEN i sim/strid.ts) med effekten träff;
 // ui/manniskor.ts (`stridNu`) hittar vapnet och den närmaste motståndaren i byns senaste strider (`s.strider`) och
 // vänder figuren mot hen.
 import * as PIXI from 'pixi.js';
 import { farg, fargTal } from '../palett';
+import { ACTS, SLAG_RORELSE, type ActDef, type ArbetsRorelse } from '../sim';
 import type { Arm, Ben } from './folkbild';
 
 type Ramp = 'kol' | 'jord' | 'senap' | 'rost' | 'oliv' | 'barr' | 'skiffer' | 'ben';
@@ -29,6 +31,7 @@ export interface RorelseBild { arm: Arm; ben?: Ben; r?: [number, number]; steg?:
 export const RORELSER: Record<string, { namn: string; bilder: RorelseBild[] }> = {
   sla: { namn: 'Slå', bilder: [{ arm: 'lyfta', r: [0, -1] }, { arm: 'lyfta', r: [-1, -1] }, { arm: 'sla', r: [1, 1], steg: 1 }, { arm: 'sla', r: [1, 1], steg: 2 }] },
   stota: { namn: 'Stöta', bilder: [{ arm: 'framfor', r: [1, 0] }, { arm: 'framfor', r: [1, 0], ut: -1 }, { arm: 'sla', r: [1, 0], ut: 1, steg: 1 }, { arm: 'sla', r: [1, 0], steg: 2 }] },
+  pyssla: { namn: 'Pyssla', bilder: [{ arm: 'framfor', r: [1, 1] }, { arm: 'gang1', r: [1, 1], steg: 1 }, { arm: 'framfor', r: [1, 1] }, { arm: 'gang1', r: [1, 1], steg: 1 }] },
 };
 // skaft: hur långt (punkter från handen), bak: hur långt bakom handen (spjutet hålls på mitten), huvud: formen i änden
 export const REDSKAP: Record<string, { skaft: number; bak?: number; huvud: string }> = {
@@ -38,24 +41,27 @@ export const REDSKAP: Record<string, { skaft: number; bak?: number; huvud: strin
 };
 export const MATERIAL: Record<string, [Ton, Ton]> = {
   tra: [['senap', 3], ['jord', 3]], sten: [['skiffer', 3], ['ben', 2]], jord: [['jord', 1], ['jord', 2]],
-  blod: [['rost', 1], ['rost', 2]],
+  blod: [['rost', 1], ['rost', 2]], glod: [['senap', 3], ['rost', 2]],
 };
-// en handling i spelet: rörelsen, redskapet, effekten (splitter), materialet och riktningen vid slaget
-export interface Arbete { rorelse: keyof typeof RORELSER; redskap?: string; effekt?: 'splitter' | 'traff'; material?: string; rSla?: [number, number] }
-const HUGGA: Arbete = { rorelse: 'sla', redskap: 'yxa', effekt: 'splitter', material: 'tra' };
-const GRAVA: Arbete = { rorelse: 'sla', redskap: 'spade', effekt: 'splitter', material: 'jord' };
-const BYGGA: Arbete = { rorelse: 'sla', redskap: 'klubba', effekt: 'splitter', material: 'tra' };
-const FLINTA: Arbete = { rorelse: 'sla', redskap: 'sten', effekt: 'splitter', material: 'sten' };
-export const ARBETEN: Record<string, Arbete> = {
-  falla: HUGGA, hugga: HUGGA, klyva: HUGGA,                        // hugga
-  krossa: FLINTA, yxa: FLINTA, kniv: FLINTA, spjut: FLINTA,          // slå flinta (och sten)
-  odla: GRAVA, // gräva
-  grava: GRAVA, stubbe: GRAVA, // graven och stubben grävs som latrinen och fältet (steg 9.2.48)
-  bygga: BYGGA, dorr: BYGGA, // dörren byggs som allt annat
+// ett arbete i bild: kroppens rörelse, redskapet, effekten (splitter), materialet och riktningen vid slaget
+export interface Arbete { rorelse: keyof typeof RORELSER; redskap?: string; effekt?: 'splitter' | 'traff'; material?: string; rSla?: [number, number]; medBorda?: true }
+// en rad per sätt att röra sig, aldrig per handling (steg 16.3.387): vilken en handling har säger slaget av arbete (SLAG_RORELSE)
+// eller fältet rorelse på dess rad i ACTS (sim/handlingar.ts). medBorda: görs också med materialet i händerna (steg 9.2.90)
+export const ARBETSRORELSER: Record<ArbetsRorelse, Arbete> = {
+  hugga: { rorelse: 'sla', redskap: 'yxa', effekt: 'splitter', material: 'tra' },
+  grava: { rorelse: 'sla', redskap: 'spade', effekt: 'splitter', material: 'jord' },
+  bygga: { rorelse: 'sla', redskap: 'klubba', effekt: 'splitter', material: 'tra', medBorda: true },
+  flinta: { rorelse: 'sla', redskap: 'sten', effekt: 'splitter', material: 'sten' }, // sten mot sten
+  smida: { rorelse: 'sla', redskap: 'klubba', effekt: 'splitter', material: 'glod' },
   slakta: { rorelse: 'stota', redskap: 'kniv', effekt: 'splitter', material: 'blod', rSla: [1, 1] },
-  samla: { rorelse: 'stota' }, // den som plockar från marken stöter med handen, utan redskap (steg 6.8.7)
-  ved: { rorelse: 'stota' },
+  plocka: { rorelse: 'stota' }, // handen sträcks ut och dras tillbaka med saken, utan redskap (steg 6.8.7)
+  pyssla: { rorelse: 'pyssla' }, // händerna arbetar framför kroppen: syr, tvinnar, skriver, drejar, snickrar, klipper, mjölkar
 };
+// handlingens rörelse: fältet på raden, annars slagets; ingen för den som är stilla, går eller bär
+export function arbeteAv(gor: string): Arbete | undefined {
+  const d: ActDef | undefined = (ACTS as Record<string, ActDef>)[gor], r = d && (d.rorelse ?? (d.slag && SLAG_RORELSE[d.slag]));
+  return r && r !== 'ingen' ? ARBETSRORELSER[r] : undefined;
+}
 // striden (steg 5.1.9.5): rörelsen och redskapet efter vapnet i striden (VAPEN i sim/strid.ts), och träffen i stället för splitter
 const SLASS = (redskap?: string): Arbete => ({ rorelse: 'sla', redskap, effekt: 'traff', rSla: [1, 0] });
 const STOTA = (redskap: string): Arbete => ({ rorelse: 'stota', redskap, effekt: 'traff' });
