@@ -167,7 +167,7 @@ export function byggKlart(s: State, h0?: SIM.Hus) {
   if (!h) return undefined;
   const bs = bitsOf(s).filter(b => b.hus === h.id && (!h.ut || b.b < 1)), p = living(s)[0];
   for (const i of SIM.kronaOver(s, h)) groundOf(s).trees[i] = 0; // träden vars krona når över huset fälls först (steg 9.2.49)
-  for (const b of bs) { b.mat = SIM.MATERIAL[b.m]?.n ?? 0; b.b = b === bs[bs.length - 1] ? 0.999 : 1; }
+  for (const b of bs) SIM.bitFardig(b, b === bs[bs.length - 1] ? 0.999 : 1);
   SIM.touch(s);
   SIM.workOn(s, p, bs[bs.length - 1], 3600);
   // låg en lagerplats i vägen (steg 8.1.15) är sakerna redan burna till den nya
@@ -431,10 +431,10 @@ export function satKyrka(s: SIM.State, tr: SIM.Tro, m: Record<string, number>) {
 // altare ställs ett färdigt altare i huset, så att huset är klart. Ger huset
 export function medTroshus(s: State, tr: SIM.Tro, altare = true) {
   tr.plan = { storlek: 'lagom', form: 'kvadrat', altare: 'ja', gudabild: 'ja', bank: 'nej', ...tr.plan };
-  if (SIM.TROSHUS_DELAR.vagg.fragas?.(s, tr)) tr.plan.vagg ??= SIM.vaggSorter(s)[0];
   tr.planRutor ??= SIM.TROSHUS.minRutor;
   const tek = s.people.map(p => p.tek && { ...p.tek });
   byggare(s); s.byggSok = undefined; SIM.stepBehov(s);
+  if (SIM.TROSHUS_DELAR.vagg.fragas?.(s, tr)) tr.plan.vagg ??= SIM.vaggSorter(s)[0]; // den som kan timmerväggen kan välja stenfot (steg 16.3.404)
   for (const k in s.byggBehov ?? {}) s.byggBehov![k] -= 24 * SIM.HOUR;
   SIM.planBuild(s);
   s.people.forEach((p, i) => { p.tek = tek[i]; });

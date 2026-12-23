@@ -57,9 +57,13 @@ export function inFas(s: State) {
 // om t0) så länge byns kalender och grundande är desamma. Byts tidszonen medan spelet går (en resa, datorns inställning)
 // gäller det sparade svaret den gamla zonens dag till dess midnatt, och sedan den nya zonens. Det godtas: kalendern följer
 // ändå den lokala tiden, och att fråga efter zonen vid varje anrop skulle kosta det som sparandet sparar.
-const memo = new WeakMap<State, { fran: number; till: number; kal: State['kal']; founded: number; k: Kal }>();
+// En resa frågar efter timmarna flera dygn framåt, så varje by har plats för flera dagars svar, ett per dag (steg 16.3.415)
+const KAL_DAGAR = 64;
+const memo = new WeakMap<State, ({ fran: number; till: number; kal: State['kal']; founded: number; k: Kal } | undefined)[]>();
 export function kalender(s: State, t = s.now): Kal {
-  const m = memo.get(s);
+  let l = memo.get(s);
+  if (!l) memo.set(s, l = []);
+  const plats = ((Math.floor(t / DAY) % KAL_DAGAR) + KAL_DAGAR) % KAL_DAGAR, m = l[plats];
   if (m && t >= m.fran && t < m.till && m.kal === s.kal && m.founded === s.founded) return m.k;
   const c = s.kal ??= inFas(s), d = dagNr(t), ar = d - dagNr(s.founded) + 1;
   let k: Kal;
@@ -70,7 +74,7 @@ export function kalender(s: State, t = s.now): Kal {
   }
   let fran = midnatt(d), till = midnatt(d + 1);
   if (c.t0 > fran && c.t0 < till) { if (t < c.t0) till = c.t0; else fran = c.t0; }
-  memo.set(s, { fran, till, kal: c, founded: s.founded, k });
+  l[plats] = { fran, till, kal: c, founded: s.founded, k };
   return k;
 }
 export const ageIndex = (s: State, t = s.now) => kalender(s, t).ai;
@@ -98,6 +102,10 @@ export function hourOf(t: number) {
 // dagen är ljus från DAG_BORJAR till DAG_SLUTAR (klockslag); sporten slutar när det blir mörkt (sport.ts)
 export const DAG_BORJAR = 7, DAG_SLUTAR = 19;
 export function isLight(t: number) { const h = hourOf(t); return h >= DAG_BORJAR && h < DAG_SLUTAR; }
+// kroppens klocka (steg 16.1.140): hur starkt kroppen vill sova av klockslaget, 0 till 1. Den följer ljuset med några timmars
+// fördröjning: noll hela dagen och kvällen till klockan 21, starkast klockan 3 (SOMN_TOPP), och den ebbar ut till klockan 9
+const SOMN_TOPP = 3;
+export function kroppsklocka(t: number) { return Math.max(0, Math.cos((hourOf(t) - SOMN_TOPP) / 24 * 2 * Math.PI)); }
 export function lightLevel(t: number) {
   const h = hourOf(t);
   if (h >= 7.5 && h < 18.5) return 1;

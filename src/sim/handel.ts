@@ -294,7 +294,7 @@ export interface Affar {
   kop: HVara[]; bud: Vara[]; salj?: true; andra?: true; // andra: byns andra affär under besöket, försäljningen efter köpet (steg 10.5.17)
   hamta: { x: number; y: number; k: string[] }[]; framme: string[];
   nej: number; f: number; t: number; dur?: number; byt?: number; hem?: { x: number; y: number };
-  forsok?: ByteForsok[]; rel0?: number; arg?: string[]; // buden, relationen före affären och argumenten (steg 5.4.6.1–5.4.6.2), för redogörelsen
+  forsok?: ByteForsok[]; rel0?: number; arg?: string[]; bad?: number; /* silvret säljaren bad om senast (budNu) */ // buden, relationen före affären och argumenten (steg 5.4.6.1–5.4.6.2), för redogörelsen
 }
 // vad handlaren gör just nu (inforutan, steg 4.5.7.4)
 export function handlarFas(h: Handlare) {
@@ -866,7 +866,8 @@ function budNu(s: State, h: Handlare, a: Affar, M: Part) {
   if (a.salj) {
     // handlaren betalar med samma betalaAv som kunden (steg 15.1.25): först silvret och sedan det av varorna som är värt minst för
     // hen och mest för kunden, i hela saker, tills det hen ger är värt det kunden ber om för handlaren (som silvret förut)
-    const mal = Math.max(1, Math.round(vardFor(a.bud, H_, true) * (2 - a.f)));
+    // (efter ett nej minst ett helt silver mindre, också när avrundningen annars gett samma tal igen)
+    const mal = a.bad = Math.max(1, Math.min(Math.round(vardFor(a.bud, H_, true) * (2 - a.f)), a.nej && a.bad !== undefined ? a.bad - 1 : Infinity));
     const varor = betalVaror(H_, M, a.bud.map(w => w.k)).map(w => ({ ...w, ut: w.in, inN: undefined })); // silvret först (steg 15.1.29)
     const b = betalaAv(varor, M, mal);
     // handlaren ger aldrig mer än kunden ber om: går det inte jämnt ut med hela saker ger hen mindre, som när silvret inte räcker

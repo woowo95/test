@@ -63,9 +63,9 @@ import { RECEPT } from './recept';
 import { HANDEL, HANDLARSORTER, HANDLARVAROR, handlarVaraAv, HANDLAR_UTR, HVara, HandlarLast, KARAVAN, handlarFram, handlarKrok, kgOf, utrVikt } from './handel';
 import { TAMDJUR, tamArt, type TamArtId } from './tamdjur';
 import { gaLangs, type Gang, type ResBehov } from './resa';
-import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardsattAv, packaFard, packaUr, radMatHar } from './fardresa';
+import { FARDKROK, fardBehov, fardFart, fardLetaFart, fardRisk, fardVagar, fardsattAv, packaFard, packaUr, radMatHar } from './fardresa';
 import { isLight } from './tid';
-import { vagMellan } from './vagval';
+import { vagMellan, VAGPROV } from './vagval';
 import { fardSlut, resStat } from './resstat';
 
 export const BYHANDLING = balans('byhandling', {
@@ -316,12 +316,15 @@ const FARD_N: Partial<Record<ByHandlingId, (c: ByCtx) => number>> = {
   gava: () => BYHANDLING.barare, handel: () => BYHANDLING.barare, uppdrag: () => BYHANDLING.barare, gruva: () => BYHANDLING.barare,
   besked: () => 1, plundra: c => c.r.nr === c.vl.huvud ? 0 : flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot),
 };
-function medFard(c: ByCtx, id: ByHandlingId, p: number) {
+// Den handling som redan är sämre än den bästa (slaget) kan inte bli vald, eftersom färden bara kostar: då tänker byn på vägen dit och
+// hem, som annars, men planerar inte färden i detalj (steg 16.3.415)
+function medFard(c: ByCtx, id: ByHandlingId, p: number, slaget: number) {
   const nf = FARD_N[id];
   if (p <= 0 || !nf || c.r.nr === c.vl.huvud) return p;
   const n = nf(c), mal = id === 'gruva' ? c.gruva : byPlats(c.vl, c.mot.nr) ?? varldPlatsNr(c.vl, c.mot.nr);
   if (!n || !mal) return p;
   const marg = c.led ? margAv(c.led.flit, c.led.mod) : RESA.margMitt, nere = id === 'gruva' ? gruvAffar(c)?.nere ?? 0 : 0;
+  if (p <= slaget && !VAGPROV.utan) { fardVagar(c.s, c.vl, c.r, mal, { nere }); return p; }
   return p - fardRisk(c.s, c.vl, c.r, mal, n, { nere, marg }).kost / BYHANDLING.skala;
 }
 export function byVal(s: State, vl: Varlden, r: VarldRad, n: number): { id: ByHandlingId; c: ByCtx; poang: number } | undefined {
@@ -330,19 +333,19 @@ export function byVal(s: State, vl: Varlden, r: VarldRad, n: number): { id: ByHa
   for (let i = 0; i < gr.length; i++) {
     const c = byCtx(s, vl, r, gr[i], t);
     BYHANDLING_IDS.forEach((id, j) => {
-      const p = medFard(c, id, DEF[id].poang(c) + (varldSlump(vl, r.nr, n, 0x4248 + i * 64 + j) - 0.5) * 2 * BYHANDLING.slump);
+      const p = medFard(c, id, DEF[id].poang(c) + (varldSlump(vl, r.nr, n, 0x4248 + i * 64 + j) - 0.5) * 2 * BYHANDLING.slump, bast?.poang ?? 0);
       if (p > 0 && (!bast || p > bast.poang)) bast = { id, c, poang: p };
     });
   }
   // ruinerna i grannätet: bara uppdraget (steg 11.8.9)
   const ruiner = (byPlats(vl, r.nr)?.grannar ?? []).map(g => varldPlatsNr(vl, g.nr)).map(q => q && ruinRad(vl, q.nr)).filter((x): x is VarldRad => !!x);
   ruiner.forEach((m, i) => {
-    const c = byCtx(s, vl, r, m, t), p = medFard(c, 'uppdrag', DEF.uppdrag.poang(c) + (varldSlump(vl, r.nr, n, 0x5255 + i) - 0.5) * 2 * BYHANDLING.slump);
+    const c = byCtx(s, vl, r, m, t), p = medFard(c, 'uppdrag', DEF.uppdrag.poang(c) + (varldSlump(vl, r.nr, n, 0x5255 + i) - 0.5) * 2 * BYHANDLING.slump, bast?.poang ?? 0);
     if (p > 0 && (!bast || p > bast.poang)) bast = { id: 'uppdrag', c, poang: p };
   });
   // silvergruvorna byn känner: bara gruvfärden (steg 15.1.28)
   kandaGruvor(vl, r).forEach((q, i) => {
-    const c = { ...byCtx(s, vl, r, r, t), gruva: q }, p = medFard(c, 'gruva', DEF.gruva.poang(c) + (varldSlump(vl, r.nr, n, 0x4752 + i) - 0.5) * 2 * BYHANDLING.slump);
+    const c = { ...byCtx(s, vl, r, r, t), gruva: q }, p = medFard(c, 'gruva', DEF.gruva.poang(c) + (varldSlump(vl, r.nr, n, 0x4752 + i) - 0.5) * 2 * BYHANDLING.slump, bast?.poang ?? 0);
     if (p > 0 && (!bast || p > bast.poang)) bast = { id: 'gruva', c, poang: p };
   });
   return bast;
@@ -796,7 +799,7 @@ const fardRutor = (vl: Varlden, w: number, a: number, b: number) => {
   const v = sparadVag(vl, 'fots', a, b);
   if (v) return vagRutor(v, w);
   const u = sparadVag(vl, 'fots', b, a);
-  return u ? vagRutor(u, w).reverse() : undefined;
+  return u ? [...vagRutor(u, w)].reverse() : undefined;
 };
 // rutorna färden går över mellan tiderna ta och tb, på vägen ut och hem (för mötena på vägen, steg 11.6.12)
 export function fardSpar(vl: Varlden, f: RadFard, ta: number, tb: number, w: number): number[] {

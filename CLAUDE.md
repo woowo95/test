@@ -99,7 +99,7 @@ Detaljerna och alla kommandon står i `TESTER.md`.
 
 - Efter varje steg: typkontrollen och stegets eget scenario (`npm run scenario -- [namn]`). Committa och pusha varje steg för sig.
 - Efter det sista steget i ett system körs kedjan `npm run kedja -- "npm run -s koll" "npm run -s likhet"` i bakgrunden i en egen kopia av koden, också i molnet; direkt efter ett steg som ändrar grunden (slump, förråd, tid, stegens ordning) körs det stora testet. Nästa system börjar inte, och inget publiceras, förrän kedjan är grön. Fasens Balans görs på MacBooken; det som väntar på den står i `vantande-tester.md`, som läses först vid varje prompt där.
-- **Granskaren efter varje system:** före publiceringen letar en hjälpare utan programmerarens sammanhang efter det som är ihåligt: något som finns men aldrig väljs, något som väljs men inte gör något, och en länk som saknas (värde, recept, teknik, bild). Fynden rättas först.
+- **Granskaren efter varje system:** före publiceringen letar en hjälpare utan programmerarens sammanhang efter ihåligheter: något som finns men aldrig väljs, något som väljs men inte gör något, och en länk som saknas (värde, recept, teknik, bild). Fynden rättas först.
 - **Ett rött scenario betyder att bygget inte är klart.** Ett scenario som prövar verkan görs aldrig om till information, försvagas eller tas bort för att bli grönt, utom när Björn sagt ja.
 - Balansera aldrig i ett vanligt steg. Vad som rättas direkt och vad som väntar på fasens Balans står i `TESTER.md`.
 

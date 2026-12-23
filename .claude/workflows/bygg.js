@@ -39,12 +39,12 @@ const BYGGE = {
     fran: { type: 'string', description: 'committen du stod på innan du började (git rev-parse HEAD före första ändringen), hela numret' },
     till: { type: 'string', description: 'committen efter din sista commit, hela numret' },
     scenario: { type: 'string', description: 'namnet på stegets scenario, som det körs med npm run scenario' },
-    fraga: { type: 'string', description: 'tom, eller frågan Björn ska svara på (kortet står i kort)' },
+    fraga: { type: 'string', description: 'tom sträng (""), eller frågan Björn ska svara på (kortet står i kort)' },
     fragaBygd: { type: 'boolean', description: 'true om frågan är liten och steget ändå är byggt efter rekommendationen; false om inget byggdes för att svaret behövs först' },
     kort: KORT,
-    beroende: { type: 'string', description: 'tom, eller numret på det steg som inte är avbockat än och som det här steget bygger på (då byggs inget)' },
+    beroende: { type: 'string', description: 'tom sträng (""), eller numret på det steg som inte är avbockat än och som det här steget bygger på (då byggs inget)' },
     checkGront: { type: 'boolean', description: 'true om typkontrollen (npm run check) är grön på HEAD när du slutar' },
-    kvar: { type: 'string', description: 'tom, eller det som inte blev klart och varför' },
+    kvar: { type: 'string', description: 'tom sträng (""), eller det som inte blev klart och varför' },
   },
   required: ['klar', 'fran', 'till', 'scenario', 'fraga', 'fragaBygd', 'kort', 'beroende', 'checkGront', 'kvar'],
 }
@@ -78,14 +78,14 @@ const LAGET = {
 const STOPPAT = {
   type: 'object',
   properties: {
-    kort: { type: 'string', description: 'id för kortet som lades på sidan, eller tom om inget kort behövdes' },
+    kort: { type: 'string', description: 'id för kortet som lades på sidan, eller tom sträng ("") om inget kort behövdes' },
     tillbaka: { type: 'boolean', description: 'true om stegets commits togs tillbaka med git revert' },
     gront: { type: 'boolean', description: 'true om typkontrollen är grön på HEAD när du är klar' },
     vad: { type: 'string' },
   },
   required: ['kort', 'tillbaka', 'gront', 'vad'],
 }
-const KORTLAGT = { type: 'object', properties: { kort: { type: 'string', description: 'kortets id, eller tom om det inte gick' }, vad: { type: 'string' } }, required: ['kort', 'vad'] }
+const KORTLAGT = { type: 'object', properties: { kort: { type: 'string', description: 'kortets id, eller tom sträng ("") om det inte gick' }, vad: { type: 'string' } }, required: ['kort', 'vad'] }
 
 // korten från bygget står i systemet "bygg" på sidan Frågor och val
 const KORTREGLER = `Kortet läggs på sidan Frågor och val (${FRAGOR}): läs sidan (Artifact, action read), lägg kortet i systemet med id "bygg" i konstanten SYSTEM (skapa det om det saknas, med nr "Bygget", namnet "Väntar på ditt svar" och en kort sammanfattning; alla frågor till Björn står i det systemet, gör aldrig ett nytt system för en fråga), med samma fält som de andra korten (id, fraga, text, alt med k, namn och text; rekommendationen först, märkt "(rekommenderas)"), på vanlig svenska utan kod. Kortets id är "b" och stegets nummer med bindestreck (steg 16.3.184 ger b16-3-184; finns id redan, lägg till -2, -3 …). Systemets andra kort och sidans andra system rörs inte. Publicera med samma file_path och url, utan capabilities.`
@@ -127,7 +127,7 @@ Du är byggaren för steg ${nr} i Färdplanen. Bygg det steget och inget annat.
 3. Bygger steget på ett annat steg som inte är avbockat än (steget säger det, eller koden det behöver finns inte): bygg inget och svara med det stegets nummer i beroende.
    Måste Björn avgöra något, säger dokumentet emot sig självt eller saknas något du behöver: skriv frågan i fraga och ett kort i kort (bakgrunden på vanlig svenska utan kod, 2–4 alternativ, din rekommendation först; inget alternativ som tvingar fram ett resultat). Är frågan liten och lätt att ändra senare (ett tal, ett namn, var något visas, en detalj i hur något räknas) och ändrar inte hur spelet fungerar: bygg steget efter rekommendationen och sätt fragaBygd=true. Annars: bygg inget och sätt fragaBygd=false. Kedjan stannar inte för frågan; Björn svarar på kortet senare.
 4. Bygg genom registren och systemen som finns (CLAUDE.md: Kärnan och Principer i koden). Skriv inget villkor som nämner en viss sak, art, handling eller station vid namn där en rad eller ett fält i registret kan säga samma sak, och inget som tvingar fram ett resultat. Scenariot prövar det dokumentet säger ska hända, inte bara att saken finns.
-5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot.
+5. Kör typkontrollen (npm run check), stegets scenario (npm run scenario -- namnet) och npm run undantag om kommandot finns. Ett rött scenario betyder att bygget inte är klart: rätta koden, försvaga aldrig scenariot. Kör dessutom högst fem andra scenarier, de som ändringen rör mest, och aldrig alla eller samma scenarier före och efter: det gör det stora testet när systemet är klart. Tar ett av de andra mer än fem minuter: avbryt det och skriv namnet i kvar. Committa och pusha arbetet innan du kör scenarierna.
 6. Committa med stegets nummer först i meddelandet och pusha till grenen du står på.
 7. Bocka INTE av steget, ändra inte Färdplanen och rör inte "Läget just nu": det görs efter granskningen.
 ${rek ? `
@@ -179,6 +179,11 @@ const allaPunkter = d => [
   ...['dokumentet', 'systemen', 'utanSarfall', 'scenariot'].filter(k => !d[k].ja).map(k => `Nej på frågan "${DOM.properties[k].description}": ${d[k].varfor}`),
 ].filter((p, i, a) => a.indexOf(p) === i)
 
+// en agent kan skriva ordet "tom" i ett fält som ska vara en tom sträng: det räknas som tomt, och beroende måste vara ett stegnummer
+const tomt = t => /^\W*(tom|tomt|tom sträng|inget|ingen|inga|nej|saknas)?\W*$/i.test(t || '') ? '' : t
+const stadat = b => b && { ...b, fraga: tomt(b.fraga), kvar: tomt(b.kvar), scenario: tomt(b.scenario), beroende: (/\d+(\.\d+)+/.exec(b.beroende || '') || [''])[0] }
+const stadatKort = r => r && { ...r, kort: tomt(r.kort) }
+
 phase('Läget')
 const lage = await agent(lagetPrompt(STEG), { label: 'Björns svar och stegen', phase: 'Läget', schema: LAGET })
 if (!lage) throw new Error('läget gick inte att läsa')
@@ -187,7 +192,7 @@ if (lage.besvarade.length) log(`Björn har svarat på ${lage.besvarade.join(', '
 const ut = [], kort = []
 let stopp = ''
 const vanta = async (nr, o) => {
-  const r = await agent(stoppPrompt(nr, o), { label: `kort för ${nr}`, phase: 'Bocka av', schema: STOPPAT })
+  const r = stadatKort(await agent(stoppPrompt(nr, o), { label: `kort för ${nr}`, phase: 'Bocka av', schema: STOPPAT }))
   if (r && r.kort) kort.push(r.kort)
   log(`${nr}: ${o.orsak}; väntar på kortet ${r && r.kort ? r.kort : '(kortet lades inte)'}${r && r.tillbaka ? ', ändringen togs tillbaka' : ''}`)
   if (!r || !r.gront) stopp = `typkontrollen är röd efter steg ${nr}${r ? ': ' + r.vad : ''}`
@@ -198,25 +203,30 @@ for (const nr of STEG) {
   if (lage.avbockade.includes(nr)) { ut.push({ steg: nr, klart: true, redan: true }); continue }
   const v = lage.vantar.find(x => x.steg === nr)
   if (v) { ut.push({ steg: nr, klart: false, vantar: v.kort }); continue }
-  let bygge = await agent(byggPrompt(nr), { label: `bygg ${nr}`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
+  let bygge = stadat(await agent(byggPrompt(nr), { label: `bygg ${nr}`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') }))
   if (!bygge) { ut.push({ steg: nr, klart: false, stopp: 'byggaren avbröts' }); stopp = `byggaren av ${nr} avbröts`; break }
   if (bygge.beroende) { log(`${nr}: väntar på steg ${bygge.beroende}`); ut.push({ steg: nr, klart: false, beroende: bygge.beroende }); continue }
-  const rek = bygge.fraga && bygge.fragaBygd ? `${bygge.fraga} Byggt som: ${(bygge.kort.alt[0] || {}).namn || ''}` : ''
+  // frågorna byggaren byggt efter rekommendationen, från alla varv: granskaren får veta dem och var och en blir ett kort
+  const rekFragor = []
+  const taFraga = b => { if (b.fraga && b.fragaBygd && b.kort && !rekFragor.some(x => x.fraga === b.fraga || x.kort.fraga === b.kort.fraga)) rekFragor.push({ fraga: b.fraga, kort: b.kort }) }
+  const rek = () => rekFragor.map(x => `${x.fraga} Byggt som: ${(x.kort.alt[0] || {}).namn || ''}`).join(' ')
+  taFraga(bygge)
   if (bygge.fraga && !bygge.fragaBygd) { const k = await vanta(nr, { orsak: 'byggaren behöver Björns svar', kort: bygge.kort, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, fraga: bygge.fraga, ...k }); continue }
   if (!bygge.klar) { const k = await vanta(nr, { orsak: 'bygget blev inte klart', fran: bygge.fran, till: bygge.till, scenario: bygge.scenario, kvar: bygge.kvar }); ut.push({ steg: nr, klart: false, kvar: bygge.kvar, ...k }); continue }
   const fran = bygge.fran
   let dom = null, punkter = [], varv = 0, hinder = ''
   while (varv < VARV) {
     varv++
-    dom = await agent(granskaPrompt(nr, fran, punkter, rek), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
+    dom = await agent(granskaPrompt(nr, fran, punkter, rek()), { label: `granska ${nr} (${varv})`, phase: 'Granska', schema: DOM, ...MODELL('granskare') })
     if (!dom) { hinder = 'granskaren avbröts'; break }
     if (godkant(dom)) break
     punkter = allaPunkter(dom)
     log(`${nr}: granskaren sa nej (varv ${varv} av ${VARV}), ${punkter.length} punkter`)
     if (varv === VARV) { hinder = `granskaren sa nej ${VARV} gånger`; break }
-    const nytt = await agent(byggPrompt(nr, punkter, fran, rek), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') })
+    const nytt = stadat(await agent(byggPrompt(nr, punkter, fran, rek()), { label: `rätta ${nr} (${varv})`, phase: 'Bygg', schema: BYGGE, ...MODELL('byggare') }))
     if (!nytt) { hinder = 'byggaren avbröts'; break }
     bygge = { ...nytt, fran }
+    taFraga(nytt)
     if (nytt.fraga && !nytt.fragaBygd) { hinder = 'byggaren behöver Björns svar'; break }
     if (!nytt.klar) { hinder = 'rättningen blev inte klar'; break }
   }
@@ -224,9 +234,9 @@ for (const nr of STEG) {
   if (!hinder && godkant(dom)) {
     const b = await agent(bockaPrompt(nr, bygge.till, dom.tillBjorn), { label: `bocka av ${nr}`, phase: 'Bocka av', schema: BOCKAT, effort: 'low' })
     log(`${nr}: granskad med ja efter ${varv} varv${b && b.gjort ? '' : ' (steget blev inte avbockat i dokumentet)'}`)
-    let rk = ''
-    if (rek) { const kl = await agent(kortPrompt(nr, bygge.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT }); rk = kl && kl.kort ? kl.kort : ''; if (rk) kort.push(rk) }
-    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk ? { kortEfterRek: rk } : {}) })
+    const rk = []
+    for (const x of rekFragor) { const kl = stadatKort(await agent(kortPrompt(nr, x.kort, bygge.till), { label: `kort för ${nr}`, phase: 'Bocka av', schema: KORTLAGT })); if (kl && kl.kort) { rk.push(kl.kort); kort.push(kl.kort) } else log(`${nr}: kortet för frågan "${x.fraga}" lades inte`) }
+    ut.push({ ...rad, klart: true, avbockat: !!(b && b.gjort), ...(rk.length ? { kortEfterRek: rk } : {}) })
     continue
   }
   const k = await vanta(nr, { orsak: hinder, fran, till: bygge.till, scenario: bygge.scenario, punkter, kvar: bygge.kvar, kort: bygge.fraga && !bygge.fragaBygd ? bygge.kort : null })

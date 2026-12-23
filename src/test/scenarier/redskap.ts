@@ -132,9 +132,10 @@ SCENARIER.fiskespjut = {
     y.stat = { ...(y.stat ?? {}), fiskeForsok: 1 };
     const sliten = wantsTool(y, yp, 'spjut') && makeTask(y, yp, 'spjut').text.includes('yxan');
     // om en by fiskar de första dygnen beror på mycket (vilt nära byn, vad folket längtar efter att äta, steg 15.1.212): byarna
-    // 4, 5 och 7 fiskar var sina fyra dygn, och försöken räknas ihop
+    // 3, 4, 5 och 7 fiskar var sina fyra dygn, och försöken räknas ihop (by 3 kom till med steg 16.3.403: den som saknar protein
+    // går också på jakt, och i 4, 5 och 7 tar jakten en stor del av turerna)
     const st: Record<string, number> = {};
-    for (const by of [4, 5, 7]) {
+    for (const by of [3, 4, 5, 7]) {
       const b = by === 4 ? s : createState(by, START);
       if (b !== s) { setItems(b, { grenar: 10, flinta: 1 }); tandEld(b); for (const q of b.people) q.tek = { fiskespjut: 1 }; makeTool(b, living(b)[0]!, 'spjut'); }
       b.stat = { ...(b.stat ?? {}), fiskeForsok: 1 };
@@ -143,6 +144,10 @@ SCENARIER.fiskespjut = {
       for (const k of ['fiskeForsok', 'spjutForsok', 'spjutFisk', 'fisk', 'spjutTrasiga', 'spjutGjorda']) st[k] = (st[k] ?? 0) + ((b.stat as Record<string, number>)[k] ?? 0) - (k === 'fiskeForsok' ? 1 : 0); // utan det försök byn fick från början
     }
     const hand = st.fiskeForsok - st.spjutForsok;
+    // slitaget för sig, utan att det beror på vad byn väljer: ett nytt spjut håller precis SPJUT_FORSOK försök
+    const sy = createState(4, START), sp = living(sy).find(q => ageOf(q, sy.now) >= 18)!;
+    addTool(sy, 'fiskespjut', sp); sp.task = { act: 'fiske', phase: 'do', tx: sp.x, ty: sp.y, until: sy.now + HOUR, carry: 0, tool: 'fiskespjut' } as SIM.Task;
+    let holl = 0; while (spears(sy) > 0 && holl < 1000) { wearUsed(sy, sp, 1); holl++; }
     // hur ofta byn fiskar med händerna beror på byn (den som har ett spjut tar det); därför prövas spjutet mot händerna vid den
     // rikaste stranden i en ny by, med samma fiskare, 2000 försök var på var sin kopia (som metspöet i scenariot redskap)
     const ny = createState(4, START), fiskare = living(ny).find(q => ageOf(q, ny.now) >= 18)!;
@@ -161,6 +166,7 @@ SCENARIER.fiskespjut = {
       ['en yxa i halvt skick räcker för att tälja ett spjut', sliten],
       [`spjutet används (${st.spjutForsok ?? 0} försök med spjut, ${hand} med händerna)`, (st.spjutForsok ?? 0) > 20],
       [`spjut ger mer fisk per försök på samma plats (${(spjutLika * 100).toFixed(1)} % mot händernas ${(handLika * 100).toFixed(1)} %, 2000 försök var)`, spjutLika > handLika],
+      [`ett nytt spjut går sönder vid försök ${holl} (${sy.stat?.spjutTrasiga ?? 0} trasigt)`, Math.abs(holl - SPJUT_FORSOK) <= 1 && sy.stat?.spjutTrasiga === 1],
       [`spjuten går sönder efter ${SPJUT_FORSOK} försök (${st.spjutTrasiga ?? 0} trasiga, ${st.spjutGjorda ?? 0} täljda)`, (st.spjutTrasiga ?? 0) >= 1 && (st.spjutGjorda ?? 0) >= 2],
     ];
   },

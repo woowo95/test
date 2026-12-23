@@ -282,6 +282,7 @@ export interface Person {
   pot: Record<Stat, number>; skill: Record<Skill, number>;
   delar?: Record<string, number>; // arbetet mot nästa hela sak, per slag (steg 2.10.7, lager.ts)
   hunger: number; rest: number; social: number; health: number;
+  somn: number; // sömnbehovet: 1 = utsövd, 0 = helt slut. Sjunker så länge man är vaken och stiger bara i sömnen (steg 16.1.140, needsStep i steg.ts)
   ovade?: Skill[]; // färdigheterna hen övat sedan rykten räknades senast (yrkesnamnen, steg 15.3.16, rykten.ts)
   naraDod?: 1; // blodet har varit nära döden sedan hen fick sina sår (seglivad, steg 15.3.16, halsa.ts)
   blot?: number; // hur blöt personen är av regnet, 0 till 1 (steg 2.11.1, vader.ts)
@@ -310,7 +311,7 @@ export interface Person {
   naring?: Record<import('./naring').Naring, number>; // näringsvärdena 0–1; mättnaden (hunger) är en sammanfattning av dem (steg 2.6.1, naring.ts)
   bruk?: { t: number; k: [number, string][] }; // det personen saknar (raden i BRUK och saken), räknat timmen t (steg 13.9.9, behov.ts)
   byteNej?: Record<number, number>; // den som sagt nej till ett byte, och till när man inte frågar hen igen (steg 10.2.102)
-  langtan?: Partial<Record<import('./naring').Naring, number>>; // vad andra berättat att de längtar efter, och till när man minns det (steg 2.6.2)
+  langtan?: Partial<Record<import('./naring').Naring, { t: number; g: number }>>; // vad andra berättat att de längtar efter: till när man minns det (t) och hur stor bristen var, 0–1 (g) (steg 2.6.2, 16.3.403)
   habit: Record<string, number>; // timmar per aktivitet, bleknar med tiden (ger yrkestaggar)
   fange?: { hus: number; t: number; varfor: string; till?: number; av?: number }; // sitter i fängelset (steg 11.12.1, fangelse.ts): huset, sedan när, varför, när hen släpps och vem som dömde (steg 11.12.4)
   paus?: number; // timmarna av vilan som var pauser när inget annat lockade, bleknar som vanorna (steg 11.1.72; resten av vilan är trötthet)
@@ -526,8 +527,8 @@ export interface State {
   foretagLart?: Record<string, number>; // så stor del av de väntade kunderna ett stängt företag fick (stangning.ts)
   hemburet?: Record<string, number>; // värdet (grundvärde) som burits hem i varje arbete sedan förra timmen (kopbuffert.ts, steg 15.1.19)
   samlaGer?: Record<string, { v: number; h: number }>; // det glidande medlet av värdet som burits hem och timmarna i arbetena, för maten och veden (kopbuffert.ts)
-  matHem?: Record<string, number>; // portionerna som burits hem i varje tur efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
-  matTimmar?: Record<string, { n: number; h: number }>; // det glidande medlet av portionerna och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
+  matHem?: Record<string, Record<string, number>>; // portionerna av varje matslag som burits hem i turerna efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
+  matTimmar?: Record<string, { n: number; h: number; av?: Record<string, number> }>; // det glidande medlet av portionerna (av: per matslag, steg 16.3.403) och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
   arbTim?: Record<string, number>; // byns arbetstimmar per dygn i varje handling som har redskap, glidande (steg 16.3.314, redskapVikt i projekt.ts)
   arbTimNy?: Record<string, number>; // arbetstimmarna i varje sådan handling sedan förra timmen (thinkWhileWorking i teknik.ts)
   husAffar?: { hus: number; ag: number; t: number }; // ett hus som ska byta ägare när köparen och säljaren möts (steg 7.2.12, byggplan.ts)

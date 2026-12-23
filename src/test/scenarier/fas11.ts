@@ -653,7 +653,7 @@ SCENARIER.vagval = {
     const sparad = !!vag && SIM.vagMellan(vl, v, a, mal!.y * v.w + mal!.x, 'fots', s.now + 1) === vag && vl.vagar!.length === 1 && JSON.parse(JSON.stringify(vl)).vagar[0].steg === vag.steg;
     // steg 16.3.46: resans plan (vagDygn) räknar en målby på en flodruta som gången (gaLangs) gör, utan vadet på målrutan. En väg
     // rakt fram (inga sneda steg), så att bara målrutan prövas
-    const rak = (r: number[]) => r.every((i, n) => n === 0 || i % v.w === r[n - 1] % v.w || Math.floor(i / v.w) === Math.floor(r[n - 1] / v.w));
+    const rak = (r: readonly number[]) => r.every((i, n) => n === 0 || i % v.w === r[n - 1] % v.w || Math.floor(i / v.w) === Math.floor(r[n - 1] / v.w));
     let flod: { p: SIM.VarldPlats; fran: number; vd: SIM.VagDygn; vg: SIM.VarldVag } | undefined;
     for (const p of vl.platser!.filter(q => q.k === 'by')) {
       const m = p.y * v.w + p.x;
@@ -2023,6 +2023,9 @@ SCENARIER.samlaresa = {
     vl.bud = undefined; // inget bud väntar på att skickas (sändebudet, steg 11.6.23, reser annars också i nöd)
     const vuxna = lediga(s);
     const a = vuxna[0]!, b = vuxna[1]!;
+    // (ingen känner till en by eller ett handelslager: en by med brist på något reser hellre för att handla, steg 11.6.11, och här prövas resan för att se)
+    const handlar = new Set(vl.platser!.filter(q => (SIM.RESMAL.handel.mal as readonly string[]).includes(q.k)).map(q => q.nr));
+    for (const p of SIM.living(s)) p.lardomar = (p.lardomar ?? []).filter(l => l.k !== 'ort' || !handlar.has(l.a as number));
     // en plats längre bort som ingen känner till, och som a hör rykten om (inte en by: där kan byn också vilja handla, steg 11.6.11;
     // inte ett läger, som bryts upp)
     const mal = vl.platser!.filter(q => q.nr !== hem.nr && q.k !== 'by' && !((SIM.LANDMARKEN[q.k] as { tillfallig?: true; folk?: true }).tillfallig && (SIM.LANDMARKEN[q.k] as { folk?: true }).folk) && (SIM.RESMAL.se.mal as readonly string[]).includes(q.k) && SIM.kannerOrt(s, a, q.nr) === undefined)
@@ -5121,6 +5124,29 @@ SCENARIER.vackthus = {
       ['de som står inne står under tak (' + inne.length + ')', inne.every(t => { SIM.useMap(b); const ok = SIM.roofed(b, t.x, t.y); SIM.useMap(s); return ok; })],
       ['en fattigare by har färre stationer (' + fattig + ' mot ' + rik + ')', fattig < rik && krc <= 100 * SIM.VACKT.stationer],
       ['alla har ändå en sovplats under tak', (() => { SIM.useMap(b); const ok = b.people.every(p => SIM.bedFor(b, p)); SIM.useMap(s); return ok; })()],
+    ];
+  },
+};
+
+SCENARIER.vacktstenfot = {
+  text: 'Husen i den väckta byn står färdiga också när väggarna är timmer på stenfot (steg 16.3.404, byggFardigt i vackt.ts och bitFardig i bygg.ts): foten är lagd i varje vägg, alla planerade hus är klara, och alla har en sovplats under tak.',
+  kor: () => {
+    const { s, r } = storstaRad({ folk: 24, niva: 3, rikedom: 3000 });
+    const b = SIM.vackBy(s, r.nr)!;
+    SIM.useMap(b);
+    // husen byggs en gång till, nu med väggar av timmer på stenfot, så att provet inte hänger på vad radens seder väljer
+    const klara = SIM.housesOf(b).filter(h => h.klar).length, alla = SIM.housesOf(b).length, fore = SIM.bitsOf(b).filter(q => q.m === 'stenfot').length;
+    const sov = b.people.every(p => SIM.bedFor(b, p));
+    for (const h of SIM.housesOf(b)) { for (const q of SIM.bitsOf(b)) if (q.hus === h.id && q.k === 'vagg') SIM.bytMaterial(q, 'stenfot'); h.klar = undefined; SIM.touch(b); SIM.byggFardigt(b, h); }
+    const vaggar = SIM.bitsOf(b).filter(q => q.m === 'stenfot'), nu = SIM.housesOf(b).filter(h => h.klar).length;
+    const utanFot = vaggar.filter(q => SIM.fotas(q) || q.fot !== 1).length, oklara = SIM.bitsOf(b).filter(q => q.hus !== undefined && q.b < 1).length, sovNu = b.people.every(p => SIM.bedFor(b, p));
+    SIM.useMap(s);
+    return [
+      [`alla hus i den väckta byn är färdiga (${klara} av ${alla}, ${fore} väggar på stenfot)`, alla > 0 && klara === alla],
+      ['alla har en sovplats under tak', sov],
+      [`med alla väggar på stenfot är lika många hus färdiga (${nu} av ${alla}, ${vaggar.length} väggar)`, vaggar.length > 0 && nu === alla],
+      [`foten är lagd i varje vägg (${utanFot} utan), och ingen del är obyggd (${oklara})`, utanFot === 0 && oklara === 0],
+      ['alla har fortfarande en sovplats under tak', sovNu],
     ];
   },
 };

@@ -62,7 +62,7 @@ import { viktOf } from './saker';
 import { grundvarde } from './varde';
 import { GRUVSAK, SILVER, laggGruvor, silverKvar } from './gruva';
 import { VARLD, VARLDMARK, MARK_IDS, VarldMark } from './varldmark';
-import { kostnader, malKostnad, sparadVag, vagMellan, vagRutor, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
+import { kostnader, malKostnad, sparadVag, vagMellan, vagRutor, VAGPROV, vattenVid as vattenVidRutor, VarldVag, VATTENKROK } from './vagval';
 import { delFel, GADELAR } from './halsa';
 import { snoPaMarken } from './vader';
 import { ledKlass, sallskapTyngd, trampa } from './leder';
@@ -214,7 +214,13 @@ export function vattenSak(har: (k: string) => boolean = () => true): string | un
   return b;
 }
 // den vattenbehållare en by i världen packar: bland dem den kan göra (tekniken i sakens recept; tek = byns tekniker)
-export const vattenSakFor = (tek: readonly string[]) => vattenSak(k => { const t = SAKER[k]?.skaffa?.tek; return !t || tek.includes(t); });
+// Svaret minns per array av tekniker, som utrustningen (utrMinne i radanfall.ts, steg 16.3.415)
+const vattenSakMinne = new WeakMap<readonly string[], { k: string | undefined }>();
+export function vattenSakFor(tek: readonly string[]): string | undefined {
+  let m = vattenSakMinne.get(tek);
+  if (!m) vattenSakMinne.set(tek, m = { k: vattenSak(k => { const t = SAKER[k]?.skaffa?.tek; return !t || tek.includes(t); }) });
+  return m.k;
+}
 // behållarna för vatten som finns (har: hur många av sorten k), i hela stycken: den som rymmer flest klunkar för sin vikt först
 export function resKarl(har: (k: string) => number): [string, number][] {
   return Object.keys(SAKER).filter(k => klunkarAv(k) > 0).map((k): [string, number] => [k, Math.floor(har(k) + 1e-9)]).filter(([, m]) => m >= 1)
@@ -245,7 +251,7 @@ export const packVatten = (n: number, torr: number, per: number) => torr > RESA.
 // hälsans läge på vägen ur mättnaden och vätskan (steg 16.1.62): svälten först, sedan törsten, och med mat och vatten nog läker
 // hälsan, i samma ordning som halsaLage i steg.ts. Prognosen (vattenLangsVagen), kroppBarResan och fardKropp (fardresa.ts) frågar den
 export const halsaPaVagen = (matt: number, vatska: number): 'svalt' | 'torst' | 'laker' | undefined => matt <= 0 ? 'svalt' : vatska <= 0 ? 'torst' : matt > KROPP.lakerMat && vatska > TORST.laker ? 'laker' : undefined;
-export const fullaKlunkar = (pack: Record<string, number>) => Object.entries(pack).reduce((a, [k, n]) => a + (klunkarAv(k) > 0 ? Math.floor(n ?? 0) * klunkarAv(k) : 0), 0);
+export const fullaKlunkar = (pack: Record<string, number>) => { let a = 0; for (const k in pack) { const kl = klunkarAv(k); if (kl > 0) a += Math.floor(pack[k] ?? 0) * kl; } return a; };
 // ---------- vattnet längs vägen i klocktid (Packningen i tal, Orken och tälten på resan) ----------
 // Resan räknas timme för timme som på vägen (behovSteg och kroppBarResan): i dagsljuset går resenärerna fart gånger
 // VARLD.gangPerDygn / RESA.dagTim av rutornas kostnad i timmen, och på natten står de. Vätskan sjunker som törsten (i sömnen
@@ -255,75 +261,111 @@ export const fullaKlunkar = (pack: Record<string, number>) => Object.entries(pac
 // samma väg tillbaka. Orken följer gången, natten och kölden utan tak, och hungern och törsten drar den som på vägen, och låg
 // ork sänker farten (orkFart). Maten i packningen äts som på vägen, och vägens händelser tar sina väntade timmar (vagForlust) och
 // vargarna sin väntade mat. Svarar med den största skadan av törst och svält (0 = ingen, 1 = döden) och timmarna utan vatten.
-export interface VattenResa { rutor: number[]; t0: number; fart: number; n: number; klunkar: number; vatska?: number; halsa?: number; stanna?: number; hem?: boolean; fs?: Fardsatt; mat?: number; matHall?: [number, number][]; utan?: number; ork?: number; forlust?: number; matForlust?: number; stot?: { t: number; tim: number; mat: number; klunkar?: number }; perKar?: number } // stot: en händelse på vägen vid t, som tar tim timmar och mat portioner på en gång (fardRisk, steg 15.2.14); mat: portionerna i packningen (utan: mat nog); matHall: portionerna och dygnen från t0 de håller (hallerDygn), som ruttnar på vägen (steg 15.2.14); utan: den del som inte ryms i tälten; forlust: väntade timmar per dygn som vägens händelser tar; matForlust: väntade portioner per dygn som vargarna tar; perKar: klunkarna i en av de behållare som packats, de som försvinner när en tappas (vagSkada)
-export function vattenLangsVagen(s: State, o: VattenResa): { skada: number; utanTim: number; tim: number } {
+export interface VattenResa { rutor: readonly number[]; t0: number; fart: number; n: number; klunkar: number; vatska?: number; halsa?: number; stanna?: number; hem?: boolean; fs?: Fardsatt; mat?: number; matHall?: [number, number][]; utan?: number; ork?: number; forlust?: number; matForlust?: number; stot?: { t: number; tim: number; mat: number; klunkar?: number }; perKar?: number } // stot: en händelse på vägen vid t, som tar tim timmar och mat portioner på en gång (fardRisk, steg 15.2.14); mat: portionerna i packningen (utan: mat nog); matHall: portionerna och dygnen från t0 de håller (hallerDygn), som ruttnar på vägen (steg 15.2.14); utan: den del som inte ryms i tälten; forlust: väntade timmar per dygn som vägens händelser tar; matForlust: väntade portioner per dygn som vargarna tar; perKar: klunkarna i en av de behållare som packats, de som försvinner när en tappas (vagSkada)
+// Det som är lika för alla prov av samma resa (steg 16.3.415): vattnet på vägen dit och hem och vägen hem. Den som provar en resa
+// flera gånger (karlFor, vagSkada, letaValAv) räknar det en gång (vagBas) och skickar med det
+export interface VagBas { hem?: readonly number[]; vatten: boolean[]; hemVatten: boolean[]; mal: boolean }
+export function vagBas(s: State, o: Pick<VattenResa, 'rutor' | 'hem' | 'fs' | 't0'>): VagBas | undefined {
   const vl = s.varld, v = varldMark(s);
-  if (!vl || !v || o.rutor.length < 1 || o.n <= 0) return { skada: 0, utanTim: 0, tim: 0 };
-  const vidM = new Map<number, boolean>(), vid = (i: number) => { let x = vidM.get(i); if (x === undefined) vidM.set(i, x = rutaVid(s, i).vatten); return x; };
-  const steg = (i: number) => { const k = kostnaderVid(s, vl, v, o.fs ?? 'fots', t)[i]!; return isFinite(k) ? k : 1; }; // marken som den är när de går där (steg 15.2.14)
+  if (!vl || !v || o.rutor.length < 1) return undefined;
   // vägen hem är den vägvalet ger från målet, som resan själv tar när den vänder (satVag och vandHem), inte samma väg baklänges
-  const fran = o.rutor[0]!, mal = o.rutor[o.rutor.length - 1]!, hemVag = o.hem && fran !== mal ? vagMellan(vl, v, mal, fran, o.fs ?? 'fots', o.t0) : undefined;
-  const tillbaka = o.hem ? (hemVag ? vagRutor(hemVag, v.w) : [...o.rutor].reverse()) : [];
+  const vid = (i: number) => rutaVid(s, i).vatten, fran = o.rutor[0]!, mal = o.rutor[o.rutor.length - 1]!, hemVag = o.hem && fran !== mal ? vagMellan(vl, v, mal, fran, o.fs ?? 'fots', o.t0) : undefined;
+  const hem = o.hem ? (hemVag ? vagRutor(hemVag, v.w) : [...o.rutor].reverse()) : undefined;
+  return { hem, vatten: o.rutor.map(vid), hemVatten: (hem ?? []).map(vid), mal: vid(mal) };
+}
+// Resans timmar från t0 (steg 16.3.415): dagsljuset, istiden och det väntade tappet i ork en natt utan tak (vantadNattTapp för hela
+// gruppen). De beror bara på tiden och byns kalender, och alla färder som vägs vid samma tid frågar efter samma timmar
+interface ResTimmar { t0: number; kal: State['kal']; founded: number; seed: number; slut: number; t: number[]; ljus: boolean[]; frusen: boolean[]; natt: number[]; rutt: number[]; haller: Map<number, number> }
+const RES_TIMMAR = 8; // så många tider sparas per by
+const resTimmar = new WeakMap<State, ResTimmar[]>();
+function timmarFran(s: State, t0: number, n: number): ResTimmar {
+  let l = resTimmar.get(s);
+  if (!l) resTimmar.set(s, l = []);
+  let r = VAGPROV.utan ? undefined : l.find(x => x.t0 === t0 && x.kal === s.kal && x.founded === s.founded && x.seed === s.seed);
+  if (!r) { ageIndex(s, t0); /* kalendern finns */ l.unshift(r = { t0, kal: s.kal, founded: s.founded, seed: s.seed, slut: t0, t: [], ljus: [], frusen: [], natt: [], rutt: [], haller: new Map() }); if (l.length > RES_TIMMAR) l.pop(); }
+  while (r.t.length < n) {
+    const t = r.slut, ljus = isLight(t);
+    r.t.push(t); r.ljus.push(ljus); r.frusen.push(iIstiden(ageIndex(s, t))); r.natt.push(ljus ? 0 : vantadNattTapp(s, 1, t)); r.slut = t + HOUR;
+  }
+  return r;
+}
+// bas: vagBas för samma väg; ofarlig: sluta räkna så fort resan ger någon skada (karlFor frågar bara om den gör det)
+export function vattenLangsVagen(s: State, o: VattenResa, bas = vagBas(s, o), ofarlig = false): { skada: number; utanTim: number; tim: number } {
+  const vl = s.varld, v = varldMark(s);
+  if (!vl || !v || !bas || o.rutor.length < 1 || o.n <= 0) return { skada: 0, utanTim: 0, tim: 0 };
+  // kostnaderna på marken som den är när de går där (steg 15.2.14): tinad och frusen
+  const fs = o.fs ?? 'fots', kost: (Float32Array | undefined)[] = [undefined, undefined];
   // farten är sällskapets utan orken, gånger orkFart av orken som räknas här, och de timmar vägens händelser väntas ta (stå still)
   const per = VARLD.gangPerDygn / RESA.dagTim * Math.max(0.05, o.fart) * Math.max(0.1, 1 - (o.forlust ?? 0) / RESA.dagTim);
-  let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, t = o.t0, ork = o.ork ?? 1, matt = 1, mat = o.mat ?? Infinity;
+  const n = o.n, utanTak = o.utan ?? 0, matFl = (o.matForlust ?? 0) / 24, stopp = ofarlig ? 1 - 1e-9 : 0;
+  let vatska = o.vatska ?? 1, halsa = o.halsa ?? 1, minH = halsa, klunk = o.klunkar, utan = 0, ork = o.ork ?? 1, matt = 1, mat = o.mat ?? Infinity;
+  let h0 = 0, T = timmarFran(s, o.t0, 48); // h0: timmen i resan
   // maten som ruttnar: varje slag håller sina dygn, och den som håller kortast äts först (kortastMat), som i packningen
-  const hall = o.matHall?.map(([n, d]) => ({ n, slut: o.t0 + d * DAY })).sort((a, b) => a.slut - b.slut);
+  const hall = o.matHall?.map(([m, d]) => ({ n: m, slut: o.t0 + d * DAY })).sort((a, b) => a.slut - b.slut);
   if (hall) mat = hall.reduce((x, h) => x + h.n, 0);
   let stot = o.stot, vanta = 0, tappat = 0; // tappat: klunkarna i säckarna som tappats, som inte fylls igen
-  const taMat = (m: number) => { if (!hall) { mat = Math.max(0, mat - m); return; } for (const h of hall) { const x = Math.min(h.n, m); h.n -= x; m -= x; if (m <= 1e-9) break; } mat = hall.reduce((x, h) => x + h.n, 0); };
+  const taMat = (m: number) => { if (!hall) { mat = Math.max(0, mat - m); return; } for (const h of hall) { const x = Math.min(h.n, m); h.n -= x; m -= x; if (m <= 1e-9) break; } mat = 0; for (const h of hall) mat += h.n; };
+  // talen för en timme, uträknade en gång för hela resan
+  const torrDag = 1 / TORST.tim, torrNatt = TORST.somn / TORST.tim, torstig = TORST.torstig, hunger = 1 / KROPP.hungerTim, hungrig = KROPP.hungrig, laker = 1 / KROPP.lakerTim, svalt = 1 / KROPP.svaltTim, torstar = 1 / TORST.tomTim;
+  const orkGang = RESA.orkGang, orkVila = RESA.orkVila, orkSvalt = RESA.orkSvalt;
   const timme = (vatten: boolean, gar: boolean) => {
-    const dag = isLight(t);
-    vatska = Math.max(0, vatska - (dag ? 1 : TORST.somn) / TORST.tim);
+    const dag = T.ljus[h0]!, t = T.t[h0]!;
+    vatska = Math.max(0, vatska - (dag ? torrDag : torrNatt));
     if (vatten) { vatska = 1; klunk = Math.max(0, o.klunkar - tappat); }
-    else if (vatska < TORST.torstig && klunk >= o.n) { klunk -= o.n; vatska = 1; }
-    if (hall) { for (const h of hall) if (h.slut <= t) h.n = 0; mat = hall.reduce((x, h) => x + h.n, 0); }
-    matt = Math.max(0, matt - 1 / KROPP.hungerTim); taMat((o.matForlust ?? 0) / 24);
-    if (matt < KROPP.hungrig && mat >= o.n) { taMat(o.n); matt = Math.min(1, matt + KROPP.mattar); }
+    else if (vatska < torstig && klunk >= n) { klunk -= n; vatska = 1; }
+    if (hall) { mat = 0; for (const h of hall) { if (h.slut <= t) h.n = 0; mat += h.n; } }
+    matt = Math.max(0, matt - hunger); if (matFl) taMat(matFl);
+    if (matt < hungrig && mat >= n) { taMat(n); matt = Math.min(1, matt + KROPP.mattar); }
     // orken som på vägen (behovSteg): gången, nattens vila och kölden utan tak, och hungern och törsten som drar
-    if (dag && gar) ork -= RESA.orkGang; else if (!dag) ork += RESA.orkVila - vantadNattTapp(s, o.utan ?? 0, t);
-    if (matt <= 0) ork -= RESA.orkSvalt;
-    if (vatska <= 0) ork -= RESA.orkSvalt;
+    if (dag && gar) ork -= orkGang; else if (!dag) ork += orkVila - utanTak * T.natt[h0]!;
+    if (matt <= 0) ork -= orkSvalt;
+    if (vatska <= 0) { ork -= orkSvalt; utan++; }
     ork = clamp(ork, 0, 1);
-    if (vatska <= 0) utan++;
     const hl = halsaPaVagen(matt, vatska); // som kroppen på vägen (steg 16.1.62)
-    if (hl === 'laker') halsa = Math.min(1, halsa + 1 / KROPP.lakerTim); else if (hl) halsa -= 1 / (hl === 'svalt' ? KROPP.svaltTim : TORST.tomTim);
-    minH = Math.min(minH, halsa); t += HOUR;
+    if (hl === 'laker') halsa = Math.min(1, halsa + laker); else if (hl) halsa -= hl === 'svalt' ? svalt : torstar;
+    if (halsa < minH) minH = halsa;
+    if (++h0 >= T.t.length) T = timmarFran(s, o.t0, 2 * h0);
   };
-  const ga = (l: number[]) => {
+  const ga = (l: readonly number[], vatten: boolean[]) => {
     let j = 0, gang = 0;
-    for (let h = 0; j < l.length - 1 && h < RESA.hallerMax * 24 && halsa > 0; h++) {
-      if (stot && t >= stot.t) { taMat(stot.mat); vanta += stot.tim; tappat += stot.klunkar ?? 0; klunk = Math.max(0, klunk - (stot.klunkar ?? 0)); stot = undefined; }
+    const sist = l.length - 1;
+    for (let h = 0; j < sist && h < RESA.hallerMax * 24 && halsa > 0 && !(minH < stopp); h++) {
+      if (stot && T.t[h0]! >= stot.t) { taMat(stot.mat); vanta += stot.tim; tappat += stot.klunkar ?? 0; klunk = Math.max(0, klunk - (stot.klunkar ?? 0)); stot = undefined; }
       if (vanta > 0) vanta--; // händelsen håller dem kvar
-      else if (isLight(t)) { gang += per * orkFart({}, ork); while (j < l.length - 1 && gang >= steg(l[j + 1]!) - 1e-9) { gang -= steg(l[j + 1]!); j++; } }
-      timme(vid(l[j]!), true);
+      else if (T.ljus[h0]) {
+        gang += per * orkFart(UTAN_BEHOV, ork);
+        const fr = T.frusen[h0]!, kk = kost[+fr] ??= kostnader(vl, v, fs, fr);
+        while (j < sist) { const k = kk[l[j + 1]!]!, c = isFinite(k) ? k : 1; if (gang < c - 1e-9) break; gang -= c; j++; }
+      }
+      timme(vatten[j]!, true);
     }
   };
-  ga(o.rutor);
-  for (let h = 0; h < (o.stanna ?? 0) && halsa > 0; h++) timme(vid(mal), false);
-  if (o.hem) ga(tillbaka);
-  return { skada: clamp(1 - minH, 0, 1), utanTim: utan, tim: (t - o.t0) / HOUR };
+  ga(o.rutor, bas.vatten);
+  for (let h = 0; h < (o.stanna ?? 0) && halsa > 0 && !(minH < stopp); h++) timme(bas.mal, false);
+  if (bas.hem) ga(bas.hem, bas.hemVatten);
+  return { skada: clamp(1 - minH, 0, 1), utanTim: utan, tim: (T.t[h0]! - o.t0) / HOUR };
 }
+const UTAN_BEHOV = {};
 // den väntade skadan av törst och svält med vägens händelser (fardRisk, steg 15.2.14): en händelse kommer på en gång och tar sina
 // timmar och sin mat (vargarna sex portioner, inte en bråkdel varje dygn). Resan räknas utan händelser, och för varje händelse
 // (VAGHANDELSER) med den som en stöt mitt på vägen, så många som väntas när den kommer (minst en). Den väntade skadan är resans
 // utan händelser och det varje händelse lägger till, vägt med chansen att den kommer under resan
 // En tappad sak är en vattensäck när färden bär sådana (klunkarna i den försvinner), annars inget som räknas här
-export function vagSkada(s: State, o: VattenResa, fl: { per: VagStot[] }) {
-  const bas = { ...o, forlust: 0, matForlust: 0 }, r0 = vattenLangsVagen(s, bas), sack = o.klunkar > 0 ? o.perKar ?? 0 : 0; // klunkarna i en av behållarna färden packat
+export function vagSkada(s: State, o: VattenResa, fl: { per: VagStot[] }, vb = vagBas(s, o)) {
+  const bas = { ...o, forlust: 0, matForlust: 0 }, r0 = vattenLangsVagen(s, bas, vb), sack = o.klunkar > 0 ? o.perKar ?? 0 : 0; // klunkarna i en av behållarna färden packat
   let skada = r0.skada;
   for (const h of fl.per) {
     const lam = h.dygn * r0.tim / 24;
     if (lam <= 1e-9) continue;
     const p = 1 - Math.exp(-lam), m = lam / p;
     if (!h.tim && !h.mat && !(h.sak && sack)) continue;
-    const r1 = vattenLangsVagen(s, { ...bas, stot: { t: o.t0 + r0.tim / 2 * HOUR, tim: m * h.tim, mat: m * h.mat, klunkar: Math.min(o.klunkar, m * h.sak * sack) } });
+    const r1 = vattenLangsVagen(s, { ...bas, stot: { t: o.t0 + r0.tim / 2 * HOUR, tim: m * h.tim, mat: m * h.mat, klunkar: Math.min(o.klunkar, m * h.sak * sack) } }, vb);
     skada += p * Math.max(0, r1.skada - r0.skada);
   }
   return clamp(skada, 0, 1);
 }
 // vägens väntade förluster längs rutorna (vagForlust, med risken där varje ruta ligger) för n resenärer, ett snitt över rutorna
-export function vagForlustLangs(s: State, rutor: number[], n: number) {
+export function vagForlustLangs(s: State, rutor: readonly number[], n: number) {
   if (!rutor.length) return { tim: 0, mat: 0, per: [] as VagStot[] };
   let tim = 0, mat = 0, m = 0;
   const per = new Map<string, VagStot>();
@@ -338,13 +380,13 @@ export function vagForlustLangs(s: State, rutor: number[], n: number) {
 // de behållare för vatten (sakerna med klunkar) som behövs för att resan inte ska ge någon skada av törst (vattenLangsVagen):
 // en i taget ur sorterna i deras ordning (resKarl: flest klunkar för vikten först, så många som finns av var), högst
 // RESA.sackar per resenär sammanlagt; räcker de inte, så många som går. Svarar med sorten och antalet
-export function karlFor(s: State, o: Omit<VattenResa, 'klunkar'>, sorter: [string, number][]) {
+export function karlFor(s: State, o: Omit<VattenResa, 'klunkar'>, sorter: [string, number][], vb = vagBas(s, o)) {
   const max = o.n * RESA.sackar, pack: Record<string, number> = {};
-  if (vattenLangsVagen(s, { ...o, klunkar: 0 }).skada <= 1e-9) return pack;
+  if (vattenLangsVagen(s, { ...o, klunkar: 0 }, vb, true).skada <= 1e-9) return pack;
   let m = 0, kl = 0;
   for (const [k, har] of sorter) for (let j = 0; j < har && m < max; j++) {
     pack[k] = (pack[k] ?? 0) + 1; m++; kl += klunkarAv(k);
-    if (vattenLangsVagen(s, { ...o, klunkar: kl }).skada <= 1e-9) return pack;
+    if (vattenLangsVagen(s, { ...o, klunkar: kl }, vb, true).skada <= 1e-9) return pack;
   }
   return pack;
 }
@@ -453,7 +495,7 @@ export function margAv(flit: number, mod: number) {
 const vattenVid = (v: VarldMark, i: number) => vattenVidRutor(v)[i] === 1;
 // vägen dit räknad i dygn: hela sträckan, den längsta sträckan utan vatten och dygnen där djuren inte kan beta (i en frisk
 // vuxens gångfart; farten kommer i steg 11.5.7)
-export interface VagDygn { rutor: number[]; dygn: number; torr: number; utanBete: number; slut: number } // slut: sträckan utan vatten fram till målet (0 när det finns vatten där), steg 15.1.88
+export interface VagDygn { rutor: readonly number[]; dygn: number; torr: number; utanBete: number; slut: number } // slut: sträckan utan vatten fram till målet (0 när det finns vatten där), steg 15.1.88
 // kostnaderna på rutorna som de är vid t: den frusna marken i istiden och den tinade efter (steg 15.2.14). En resa som ger sig av
 // på isen och kommer fram när den gått räknar varje ruta med marken som den är när den väntas gå där, som gången gör (gaLangs)
 export const kostnaderVid = (s: State, vl: Varlden, v: VarldMark, fs: Fardsatt, t: number) => kostnader(vl, v, fs, iIstiden(ageIndex(s, t)));
@@ -571,11 +613,25 @@ export function packbehov(s: State, sl: Sallskap): Packbehov | undefined {
 // gånger ruttTemp (fortare i värmen, nästan inte i frost). Det som kommer till packningen (letat, fällt, fått) är färskt och
 // drar upp skicket för sin sort efter hur många det är. När skicket är slut har sorten ruttnat och kastas.
 export const ruttPerTim = (k: string, temp: number) => { const h = SAKER[k]?.haller; return h === undefined ? 0 : ruttTemp(temp) / (h * 24); };
+const MATNR = new Map(FOOD.map((k, i) => [k, i]));
+// temperaturen vid t, räknad en gång för alla färder som går samma tio minuter (steg 16.3.415)
+const tempMinne = new WeakMap<State, { t: number; kal: State['kal']; founded: number; seed: number; temp: number }>();
+function tempVid(s: State, t: number) {
+  const m = tempMinne.get(s);
+  if (m && !VAGPROV.utan && m.t === t && m.kal === s.kal && m.founded === s.founded && m.seed === s.seed) return m.temp;
+  const temp = temperature(s, t);
+  tempMinne.set(s, { t, kal: s.kal, founded: s.founded, seed: s.seed, temp });
+  return temp;
+}
 function ruttna(s: State, h: BehovHall, t: number, tim: number) {
-  const temp = temperature(s, t), sk = h.skick ??= {};
-  for (const k of FOOD) {
-    const n = Math.floor(h.pack[k] ?? 0);
-    if (n < 1) { delete sk[k]; continue; }
+  const har: string[] = []; // maten i packningen, i FOOD:s ordning
+  for (const k in h.pack) if (h.pack[k]! >= 1 && MATNR.has(k)) har.push(k);
+  for (const k in h.skick) if (!((h.pack[k] ?? 0) >= 1)) delete h.skick[k];
+  if (!har.length) { if (h.skick) delete h.skick; return; }
+  if (har.length > 1) har.sort((a, b) => MATNR.get(a)! - MATNR.get(b)!);
+  const temp = tempVid(s, t), sk = h.skick ??= {};
+  for (const k of har) {
+    const n = Math.floor(h.pack[k]!);
     let [q, m] = sk[k] ?? [1, n];
     if (n > m) q = (q * m + (n - m)) / n; // det som kommit till är färskt
     q -= tim * ruttPerTim(k, temp);
@@ -586,9 +642,15 @@ function ruttna(s: State, h: BehovHall, t: number, tim: number) {
 }
 // dygnen maten k håller från t (med skicket q), med den väntade temperaturen på vägen efter årstiden; högst RESA.hallerMax
 export function hallerDygn(s: State, k: string, t = s.now, q = 1) {
-  if (SAKER[k]?.haller === undefined) return RESA.hallerMax;
-  let d = 0;
-  for (; q > 0 && d < RESA.hallerMax; d += 0.25) q -= 6 * ruttPerTim(k, vantadTemp(s, t + d * DAY));
+  const h = SAKER[k]?.haller;
+  if (h === undefined) return RESA.hallerMax;
+  // hur fort mat ruttnar var sjätte timme från t (ruttTemp av den väntade temperaturen) är lika för all mat, och färsk mat som
+  // håller lika länge ger samma svar (steg 16.3.415)
+  const T = timmarFran(s, t, 0), fardig = q === 1 ? T.haller.get(h) : undefined;
+  if (fardig !== undefined) return fardig;
+  let d = 0, kvar = q;
+  for (let i = 0; kvar > 0 && d < RESA.hallerMax; d += 0.25, i++) kvar -= 6 * ((T.rutt[i] ??= ruttTemp(vantadTemp(s, t + d * DAY))) / (h * 24));
+  if (q === 1) T.haller.set(h, d);
   return d;
 }
 // maten n resenärer kan packa för mat portioner: varje portion (den i:te äts på dygn i / (n · det en resenär äter per dygn))
@@ -933,11 +995,16 @@ const behovOf = (sl: Sallskap) => sl.behov ??= { matt: 1, vatska: 1, ork: 1, ful
 export function rutaVid(s: State, i: number | undefined) {
   const v = varldMark(s);
   if (!v || i === undefined) return { vatten: false, bete: true };
-  const by = varldPlatserPa(s.varld!, i % v.w, Math.floor(i / v.w)).some(p => p.k === 'by');
+  let by = false;
+  for (const p of varldPlatserPa(s.varld!, i % v.w, Math.floor(i / v.w))) if (p.k === 'by') by = true;
   return { vatten: vattenVid(v, i) || by, bete: by || !!VARLDMARK[MARK_IDS[v.mark[i]]].bete };
 }
 // den mat i packningen som håller kortast
-const kortastMat = (sl: { pack: Record<string, number> }) => FOOD.filter(k => (sl.pack[k] ?? 0) >= 1).sort((a, b) => (SAKER[a]!.haller ?? 99) - (SAKER[b]!.haller ?? 99))[0];
+const kortastMat = (sl: { pack: Record<string, number> }) => {
+  let b: string | undefined, bh = Infinity;
+  for (const k of FOOD) if ((sl.pack[k] ?? 0) >= 1) { const h = SAKER[k]!.haller ?? 99; if (h < bh) { b = k; bh = h; } }
+  return b;
+};
 export function tappa(sl: { pack: Record<string, number> }, k: string, n: number) { sl.pack[k] = (sl.pack[k] ?? 0) - n; if (sl.pack[k]! <= 0) delete sl.pack[k]; }
 // sällskapets fart efter orken (en faktor i Farten i tal)
 export const orkFart = (sl: { behov?: ResBehov }, ork?: number) => {
@@ -952,10 +1019,11 @@ export function vantadOrkFart(s: State, t0: number, dygn: number, utan: number) 
   for (let varv = 0; varv < 2; varv++) {
     let ork = 1, sum = 0, n = 0;
     const tim = Math.ceil(Math.min(RESA.hallerMax, dygn / fart) * 24);
+    const T = timmarFran(s, t0, tim);
     for (let h = 0; h < tim; h++) {
-      const t = t0 + h * HOUR, dag = isLight(t);
-      ork = clamp(ork + (dag ? -RESA.orkGang : RESA.orkVila - vantadNattTapp(s, utan, t)), 0, 1);
-      if (dag) { sum += orkFart({}, ork); n++; }
+      const dag = T.ljus[h]!;
+      ork = clamp(ork + (dag ? -RESA.orkGang : RESA.orkVila - utan * T.natt[h]!), 0, 1);
+      if (dag) { sum += orkFart(UTAN_BEHOV, ork); n++; }
     }
     fart = n ? sum / n : 1;
   }
@@ -969,7 +1037,7 @@ export const vantadNattTapp = (s: State, utan: number, t: number) => utan * (Mat
 export function nattTappFor(s: State, n: number, pack: Record<string, number>, t = s.now) {
   const talt = Math.floor(pack.talt ?? 0), utan = n ? Math.max(0, n - RESA.talt * talt) / n : 0;
   const v = vaderNu(s, t);
-  return utan * (Math.max(0, RESA.koldFran - temperature(s, t)) * RESA.orkKold + v.nb * RESA.orkBlot);
+  return utan * (Math.max(0, RESA.koldFran - tempVid(s, t)) * RESA.orkKold + v.nb * RESA.orkBlot);
 }
 // en bit av tiden (dt millisekunder, högst tio minuter) för ett sällskap på vägen
 function behovBit(s: State, sl: Sallskap, t: number, dt: number) {
@@ -1282,8 +1350,8 @@ function seLangs(s: State, sl: Sallskap, fran: number, t: number, dt: number) {
 // sällskapet är hemma: resenärerna kommer in vid kanten de gick ut från, och djuren med dem
 export function hemkomst(s: State, sl: Sallskap, t: number) {
   const in_ = sl.ut?.kant ?? bynsMitt(s), b = sl.behov;
-  // var och en tar med sig sällskapets mättnad, vätska och ork (steg 15.1.89)
-  if (b) for (const p of resenarer(s, sl)) if (ute(p)) { p.hunger = b.matt; p.torst = b.vatska; p.rest = b.ork; }
+  // var och en tar med sig sällskapets mättnad, vätska och ork (steg 15.1.89). Orken på resan kommer av nattens sömn, så den är också sömnbehovet (steg 16.1.140)
+  if (b) for (const p of resenarer(s, sl)) if (ute(p)) { p.hunger = b.matt; p.torst = b.vatska; p.rest = p.somn = b.ork; }
   for (const p of resenarer(s, sl)) if (ute(p)) { const borta = t - (p.ute ?? t); kommHem(s, p, in_.x, in_.y); tanke(p, 'komHem', t); upplev(s, p, 'resaBarn'); if (borta >= RYKTE.berestDygn * DAY) handelse(s, p, 'reste'); } // (steg 12.1.131)
   for (const d of s.tamdjur ?? []) if (sl.djur.includes(d.id) && d.ute !== undefined) { delete d.ute; d.x = in_.x; d.y = in_.y; }
   vagnHem(s, sl, in_.x, in_.y);
@@ -1939,12 +2007,15 @@ export const FARDVAG: { dor?: (s: State, sl: Sallskap, n: number, orsak: Dodsors
 // så många som går: färdens folk, eller sällskapets levande resenärer
 // slumpen på vägen: ett sällskap ur huvudbyn drar byns, och en färd ur världen (fardAv) världens, i ordning per färd, så att världen
 // inte rör byns slump (steg 11.2.17)
+let fardPlatsen = 0;
 export function resRnd(s: State, sl: Sallskap) {
   const vl = s.varld, fa = sl.fardAv;
   if (!vl || !fa) return rnd(s, 'resa');
   // färden som just tagit slut på vägen finns inte längre i världen, men det som händer resten av biten drar ändå ur världens slump
   // (med en egen räkning efter färdens)
-  const f: { rn?: number } = vl.farder?.find(x => x.id === fa.id) ?? fa;
+  const l = vl.farder;
+  if (l && l[fardPlatsen]?.id !== fa.id) fardPlatsen = Math.max(0, l.findIndex(x => x.id === fa.id)); // samma färd frågar flera gånger i rad
+  const f: { rn?: number } = l?.[fardPlatsen]?.id === fa.id ? l[fardPlatsen]! : fa;
   f.rn = (f.rn ?? (f === fa ? 1e6 : 0)) + 1;
   return varldSlump(vl, fa.id, f.rn, 0x52455341);
 }
@@ -2075,7 +2146,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
   // vattnet sjunkit eller ta en omväg runt den översvämmade rutan (floodVal)
   oversvamning: {
     namn: 'Översvämning', dygn: 0.5, tim: () => RESA.flodTim,
-    risk: (s, sl, t) => floodFram(s, sl) === undefined ? 0 : RESA.flodRegn * vaderNu(s, t).nb + (snoPaMarken(s) > 0 && temperature(s, t) > 0 ? RESA.flodSmalt : 0),
+    risk: (s, sl, t) => floodFram(s, sl) === undefined ? 0 : RESA.flodRegn * vaderNu(s, t).nb + (snoPaMarken(s) > 0 && tempVid(s, t) > 0 ? RESA.flodSmalt : 0),
     gor: (s, sl, t) => {
       const v = flodVal(s, sl)[0];
       if (!v) return;
@@ -2086,7 +2157,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
   },
   mat: {
     namn: 'Fynd av mat', dygn: 0.08, fardighet: 'samla', okar: true,
-    risk: (s, _sl, t) => temperature(s, t) >= RESA.fyndVarm ? 1 : RESA.fyndKall,
+    risk: (s, _sl, t) => tempVid(s, t) >= RESA.fyndVarm ? 1 : RESA.fyndKall,
     gor: (s, sl, t) => {
       const m = Math.max(1, Math.floor(folkPaVagen(s, sl) * RESA.fyndMat));
       sl.pack.bar = (sl.pack.bar ?? 0) + m; count(s, 'resa hittade mat', m);
@@ -2203,11 +2274,11 @@ export function letaVal(s: State, sl: Sallskap, t = s.now): LetaAndel[] {
 export interface LetaLage { n: number; kvar: number; gang: number; takt: number; har: number; fart: number; vo: Omit<VattenResa, 'fart' | 'mat'> }
 export interface LetaAndel { a: number; sc: number; fynd: number }
 export function letaValAv(s: State, x: LetaLage): LetaAndel[] {
-  const { n, kvar, gang, takt, har, fart, vo } = x;
+  const { n, kvar, gang, takt, har, fart, vo } = x, vb = vagBas(s, vo);
   return LETA_ANDELAR.map(a => {
     const gangA = gang / letaFartAv(a), dygn = kvar - gang + gangA, fynd = a * RESA.dagTim * gangA * takt;
     const brist = Math.max(0, n * matPerResenar() * dygn - har - fynd);
-    const torst = n * RESA.lamnaKost * (vo.rutor.length ? vattenLangsVagen(s, { ...vo, fart: fart * letaFartAv(a), mat: har + Math.floor(fynd) }).skada : 0); // skadan av törst och svält på resten av vägen
+    const torst = n * RESA.lamnaKost * (vo.rutor.length ? vattenLangsVagen(s, { ...vo, fart: fart * letaFartAv(a), mat: har + Math.floor(fynd) }, vb).skada : 0); // skadan av törst och svält på resten av vägen
     return { a, fynd, sc: -RESA.behovVarde * brist - torst - (dygn - kvar) * n * RESA.tidKost };
   }).sort((p, q) => q.sc - p.sc || p.a - q.a);
 }

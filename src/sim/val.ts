@@ -41,7 +41,7 @@ import { RELT, bredvidVikt } from './relationer';
 import { onskan } from './naring';
 import { VARDRATT, skoljForst, forbandHot, halsa, hemma, kanGa, kanSlass, kroppLust, vardBehov, vardVal, vilaHellre, vilaSkal } from './halsa';
 import { kopval, type Kopval } from './kopbuffert';
-import { matKvot, perTimme, redskapGer } from './mattimme';
+import { matFangst, matKvot, perTimme, redskapGer } from './mattimme';
 import { marknadVal, marknadVikt } from './marknad';
 import { DELA, MAT, brukKrok, ovrigtKrok, bynsMatAndel, getable, harMat, takeMaterial, vatskaMaterial } from './behov';
 import { type FyndId, Kind, SAMLADE_FYND, flintSpot, richness, richnessFor } from './fynd';
@@ -101,7 +101,7 @@ import { duty, dygn, habitShare, habitTotal } from './seder';
 import { clamp, pick, pickNarmaste, pickViktat, r3, rnd } from './slump';
 import { SAMTAL, kanPrata, samtalMed, valVikt } from './samtal';
 import { vilPlats } from './mobler';
-import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight } from './tid';
+import { type Fonster, ageIndex, fonsterVikt, hourOf, isLight, kroppsklocka } from './tid';
 import { Act, Fire, H, HOUR, MIN, Person, Skill, Stat, State, T, Task, W, inMap } from './typer';
 import { FOOD, SAKER, isFood, sakNamn, tingNamn, viktOf } from './saker';
 import { RECEPT, alltAv } from './recept';
@@ -221,7 +221,7 @@ export const VAL = balans('val', {
   vilaVikt: 2, vilaLat: 0.6, // vila: per saknad vila, plus för den lata ...
   vilaDag: 0.7, // ... och på dagen växer lusten lite i taget när vilan är under detta (steg 13.8.11): vikten är VilaVikt gånger (1 − vilan / VilaDag),
   // mindre än på kvällen (nattVilaVikt), så att den trötta vilar en stund på dagen innan hen är utmattad
-  nattVila: 0.6, nattVilaVikt: 6, // på natten vill den vars vila är under Vila vila ut: vikten är VilaVikt gånger (1 − vilan / Vila) (steg 2.3.10, 12.1.189)
+  nattVila: 0.6, nattVilaVikt: 6, // på natten vill den vars vila eller sömnbehov är under Vila sova ut: vikten är VilaVikt gånger (1 − det minsta av dem / Vila) (steg 2.3.10, 12.1.189, 16.1.140)
   hantSkill: 10, hantFlit: 20, // handarbete: färdigheten delad med Skill plus flit-anlaget delat med Flit
   hantLugn: 0.25, hantLugnVikt: 1.5, hantAkutVikt: 0.6, // ... gånger Lugn när u är under Lugn (byn har det gott ställt), annars Akut
   umgasVikt: 2, // umgänge: per saknat umgänge
@@ -245,7 +245,7 @@ export const VAL = balans('val', {
   nattVilaBarn: 1.5, // barnets sömnbehov, större än en full vila: på natten vill barnet sova med vikten nattVilaVikt gånger (1 − vilan / detta), och sover så länge vilan räcker upp till det (steg 15.1.46)
   nattBesok: 0.3, // vikten för att gå hem till en vän som är vaken i sitt hus, gånger vännens valVikt (steg 16.1.141)
   nattSamtal: 0.4, nattPaus: 0.1, // vikten för att umgås vid elden och för att bara vila där
-  nattSomn: 1, // den vuxne som är trött på natten går och lägger sig och sover tills vilan når detta (steg 16.1.140)
+  nattSomn: 1, // den vuxne som är trött på natten går och lägger sig och sover tills vilan och sömnbehovet når detta (steg 16.1.140)
   nattProm: 0.5, // promenaden på natten väger så här mycket av dagens (steg 16.1.3)
   nattLek: 0.4, // vikten för barnets lek vid elden på natten (steg 16.1.2)
   // borden (steg 2.2.15)
@@ -679,11 +679,21 @@ const fryserLat = (p: Person, lazy: number) => p.warm < kylGrans(lazy);
 const fryser = (c: Ctx) => fryserLat(c.p, c.lazy);
 // trött p (lazy = hur lat hen är)? Under gränsen tar sömnen över (raden trott); också vakten vars ork inte räcker (steg 16.3.317)
 const trottGrans = (lazy: number, light: boolean) => (light ? KROPP.trottDag : KROPP.trottNatt) + KROPP.latVila * lazy;
+// hur utsövd kroppen är på natten (steg 16.1.140): det som är minst av orken (vilan) och sömnbehovet. Sömnen i FRITID och vakten frågar den
+const utsovd = (p: Person) => Math.min(p.rest, p.somn);
+// hur utsövd kroppen känner sig nu (steg 16.1.140): det minsta av orken och sömnbehovet. Kroppen har en klocka: sömnbehovet känns
+// inte på kvällen och starkast sent på natten (kroppsklocka i tid.ts), så den utslitna somnar tidigt och den som bara varit
+// vaken länge när natten är djup
+const kannsUtsovd = (p: Person, now: number) => Math.min(p.rest, p.somn / Math.max(1e-9, kroppsklocka(now)));
+// den vuxnes vikt för att gå och lägga sig: hur långt under VAL.nattVila det är
+const sovVikt = (p: Person, now: number) => VAL.nattVilaVikt * Math.max(0, 1 - kannsUtsovd(p, now) / VAL.nattVila);
+// den som vilar för kroppens skull (sjuk, skadad eller slut) sover på natten när hen är sömnig, och vilar annars
+const vilaUt = ({ s, p, v, light }: Ctx, why: string) => !light && sovVikt(p, s.now) > 0 ? sovNatt(v, p, VAL.nattSomn, why) : set(v, 'vila', why);
 const trottLat = (p: Person, lazy: number, light: boolean) => p.rest < trottGrans(lazy, light);
 // den del av vägen från gränsen g upp till fullt som x ligger över (0 vid gränsen, där passet tar slut, och 1 när hen är full)
 const overGrans = (x: number, g: number) => clamp((x - g) / Math.max(1e-9, 1 - g), 0, 1);
 // räcker vaktens ork och värme för passet (vakt.ts, steg 15.1.42 och 16.3.317)? Lika lat som i valet (chooseTask)
-vaktKrok.orkar = (s, p) => { const lazy = 1 - duty(s, p); return !fryserLat(p, lazy) && !trottLat(p, lazy, isLight(s.now)); };
+vaktKrok.orkar = (s, p) => { const lazy = 1 - duty(s, p); return !fryserLat(p, lazy) && utsovd(p) >= trottGrans(lazy, isLight(s.now)); };
 // ett grundbehov i poäng (steg 13.8.10): vikten gånger hur långt under gränsen man är, noll över gränsen
 const grund = (vikt: number, x: number, grans: number) => x < grans ? vikt * nodUnder(x, grans) : 0;
 // hungern i poäng: den som behöver äta (MAT.behover) och har mat att ta
@@ -984,8 +994,8 @@ export const ARBETEN: readonly Arbete[] = [
     if (utanforByn(s, Math.floor(p.x), Math.floor(p.y)) <= GANG.kravlaMax) return set(v, 'vila', 'Är skadad och kravlar hem');
     set(v, 'vila', 'Kan inte gå och väntar på att bäras hem'); v.spot = { x: p.x, y: p.y }; return true;
   } },
-  { id: 'vilaSkadad', niva: 4, poang: ({ p }) => vilaHellre(p) ? VAL.grundSkadad : 0, prova: ({ s, p, v }) => vilaHellre(p) && set(v, 'vila', forSig(s, p) ? FOR_SIG : vilaSkal(p, s.now)) }, // sjuk eller skadad (steg 12.1.46)
-  { id: 'trott', niva: 4, poang: ({ p, lazy, light }) => grund(VAL.grundVila, p.rest, (light ? KROPP.trottDag : KROPP.trottNatt) + KROPP.latVila * lazy), prova: ({ p, v, lazy, light }) => trottLat(p, lazy, light) && set(v, 'vila', 'Är trött') },
+  { id: 'vilaSkadad', niva: 4, poang: ({ p }) => vilaHellre(p) ? VAL.grundSkadad : 0, prova: c => vilaHellre(c.p) && vilaUt(c, forSig(c.s, c.p) ? FOR_SIG : vilaSkal(c.p, c.s.now)) }, // sjuk eller skadad (steg 12.1.46)
+  { id: 'trott', niva: 4, poang: ({ p, lazy, light }) => grund(VAL.grundVila, p.rest, (light ? KROPP.trottDag : KROPP.trottNatt) + KROPP.latVila * lazy), prova: c => trottLat(c.p, c.lazy, c.light) && vilaUt(c, 'Är trött') },
   // hungrig och det finns en ledig plats vid ett bord nära nog: man går dit och äter tillsammans med de andra (steg 2.2.15).
   // Bordet gör inte att man äter tidigare; det väger mer än maten där den ligger ju närmare det är (bordVikt, steg 13.8.10)
   { id: 'maltid', niva: 4, poang: c => matPoang(c) * bordVikt(c), prova: c => {
@@ -1033,7 +1043,7 @@ export const ARBETEN: readonly Arbete[] = [
   // timmarna tills den måste vara lagd (gropKvar, steg 16.3.87)
   { id: 'gropa', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGropa(s, p) ? raddaPoang(gropKvar(s)) : 0, prova: ({ s, p, v, a }) => { if (!(a >= ALDER.grillar && kanGropa(s, p))) return false; const t = tomGrop(s, p)!; projektVal(v, { act: 'gropa', text: forstaDel('grop').text, min: forstaDel('grop').min, spot: vidStation(t), ref: t.id }, 'En fest väntar'); return true; } }, // steg 10.7.28
   { id: 'koka_mat', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanKoka(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => !!INGREDIENSER[k] && SAKER[k]?.haller !== undefined))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanKoka(s, p) && (projektVal(v, { act: 'koka_mat', text: forstaDel('koka').text, min: forstaDel('koka').min }, 'Det finns mat att laga'), true) }, // steg 9.6.3
-  { id: 'grilla', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGrilla(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => RATTER.some(r => r.ra === k)))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanGrilla(s, p) && (grillVal(s, v, 'Det finns rått kött och rå fisk att grilla'), true) },
+  { id: 'grilla', niva: 5, inne: true, chans: true, poang: ({ s, p, a }) => a >= ALDER.grillar && kanGrilla(s, p) ? raddaPoang(timKvar(s, lagrat(s, k => RATTER.some(r => r.ra === k)))) : 0, prova: ({ s, p, v, a }) => a >= ALDER.grillar && kanGrilla(s, p) && (grillVal(s, p, v, 'Det finns rått kött och rå fisk att grilla'), true) },
   // att vittja en mjärde med fisk i (steg 7.4.2; på Rädda som designdokumentet säger, steg 12.1.56), med timmarna tills den är full
   { id: 'vittja', niva: 5, ute: true, chans: true, poang: c => { const m = vittjaRad(c); return m ? raddaPoang(timTillFull(c.s, m)) : 0; }, prova: c => {
     const m = vittjaRad(c), { v } = c;
@@ -1221,13 +1231,14 @@ function valjTask(s: State, p: Person) {
   const c: Ctx = { s, p, v, a, lazy, light }, nar = light ? 'dag' : 'natt';
   let rad: Arbete | undefined, kortat = false, vagd = 0;
   const galler = (r: Arbete) => radGaller(s, r, a, nar); // villkoren på raden (steg 6.1.12)
-  // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde är ljus; annars är valet ogjort
+  // arbetet inne i byn på natten (steg 16.1.4): raden gäller bara när platsen den valde ligger i byn och är ljus; annars är valet
+  // ogjort. Skenet når ut i skogsbrynet, men ingen jagar eller hämtar ute på natten (Natten i byn, steg 16.1.140)
   const prova = (r: Arbete) => {
     if (light || !r.inne) return r.prova(c);
     const v0 = { ...v };
     if (!r.prova(c)) return false;
     const sp = v.spot ?? spotFor(s, v.act, p);
-    if (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && iByn(s, sp.x, sp.y) && !roomAt(s, sp.x, sp.y)) { v.spot = sp; return true; } // i ljuset, eller ute i byn med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
+    if (iByn(s, sp.x, sp.y) && (ljusAt(s, sp.x, sp.y) > 0 || kanLysa(s, p) && !roomAt(s, sp.x, sp.y))) { v.spot = sp; return true; } // i ljuset, eller utomhus med en fackla (steg 16.1.3); facklan tänds aldrig i ett rum, så där krävs en härd eller ett ljus (steg 16.3.35)
     for (const k in v) delete (v as unknown as Record<string, unknown>)[k];
     Object.assign(v, v0); count(s, 'nattMorkt');
     return false;
@@ -1625,11 +1636,13 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     const rt = d.behov === 'mat' && d.resurs ? redskapFor(s, p, w, fara) : undefined;
     const yieldR = !d.resurs ? 1 : clamp(har ?? prospectFor(s, p, w as Kind), VAL.prospektMin, VAL.prospektMax) * (d.vid === 'vatten' && !naSjon(s, p) ? 0 : 1) * (rt ? matKvot(s, p, w, rt.tool, rt.andel) : toolGain(s, p, w, fara)); // genom isen bara med ett hål (is.ts)
     const yieldF = tinder ? 1 : yieldR, season = d.sasong![ai];
-    // maten som någon längtar efter är mer värd att hämta (steg 2.6.2)
+    // maten som har det p eller någon p pratat med saknar är mer värd att hämta, efter hur stor bristen är (onskan, steg 2.6.2, 16.3.403)
+    // och efter all mat arbetet ger med redskapet hen tar (matFangst i mattimme.ts)
+    const onsk = rt ? onskan(p, matFangst(s, w, rt.tool), s.now) : 1;
     // tändmaterialet vägs efter det som fattas av det (wTand, steg 13.8.5), och arbetet efter det mest behövda av det och dess eget behov
     // det arbetet ger är ett material med ett tak (grenarna): behovet gånger det mjuka taket för materialet (materialKvar)
     const takF = d.ger && d.ger in MATERIALMAL ? varansKvar(s, p, w) : 1;
-    const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onskan(p, w, s.now)) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
+    const colEget = need * takF * (!d.resurs ? 1 : season * yieldF * onsk) * fullVikt(s, p, d.behov!); // raden som har sina arbetare väger en tredjedel (steg 6.1.13)
     // det matarbetet ger utöver maten (steg 16.2.8): skinnet, benen, talgen och repet, var och en efter vad byn saknar av det,
     // mätt i samlandets portioner som yieldR mäter maten. Det andra redan hämtar räknas med (paVagAv)
     let ext = 0;
@@ -1641,7 +1654,7 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
     burg = Math.max(burg, col);
     if (sc > bs) { bs = sc; best = w; }
     if (tinder) radBast('tand', w, like);
-    radBast(d.behov!, w, takF * (!d.resurs ? 1 : season * yieldR * onskan(p, w, s.now)) * like, ext * like);
+    radBast(d.behov!, w, takF * (!d.resurs ? 1 : season * yieldR * onsk) * like, ext * like);
   }
   return { best, burg, wBy, wEgen, wFood, egen: mj.egen, fdBy, malBy, wWood, wdBy: vj.by, vedMalBy: vj.malBy, wVedEgen, vedEgen: vj.egen, wTand, rad };
 }
@@ -1754,7 +1767,7 @@ function processTask(s: State, v: Val, art: Djurart, why: string) {
 // kommit fram till stationen (framme i ACTS, startWork i paborjat.ts; steg 13.10.12)
 function satsVal(v: Val, act: Act, why: string, tid: number) { v.dur = tid; return set(v, act, why); }
 // grilla det råa på grillställningen över elden (matlagning.ts), så länge det tar
-function grillVal(s: State, v: Val, why: string) { satsVal(v, 'grilla', why, grillTid(s)); }
+function grillVal(s: State, p: Person, v: Val, why: string) { satsVal(v, 'grilla', why, grillTid(s, p)); }
 // hänga upp kött och fisk på torkställningen och ta ner det som torkat (matlagning.ts), så länge det tar
 function torkVal(s: State, v: Val, why: string) { satsVal(v, 'torka', why, torkTid(s)); }
 // ett pass med redskap delas inte upp (steg 2.3.8): när ett är klart och passet inte är slut gör man ett till i samma grupp,
@@ -1837,8 +1850,9 @@ export interface FritidRad {
 const vuxen = (c: FritidC) => c.a >= ALDER.hjalper; // på kvällen sover barnen eller sitter med de vuxna
 // på natten bara där det är ljust: vid elden, ett talgljus eller en fackla (steg 10.2.49)
 const ljust = (c: FritidC, sp?: { x: number; y: number }) => isLight(c.s.now) || !sp || ljusAt(c.s, sp.x, sp.y) > 0;
-// sömnen på natten (steg 15.1.46 och 16.1.140): man går och lägger sig i sin bädd (platsFor) och sover tills vilan når mal
-const sovNatt = (v: Val, p: Person, mal: number, why: string) => { set(v, 'sova', why); v.dur = Math.max(0, mal - p.rest) / KROPP.restVila * HOUR; return true; };
+// sömnen på natten (steg 15.1.46 och 16.1.140): man går och lägger sig i sin bädd (platsFor) och sover tills både vilan och
+// sömnbehovet når mal
+const sovNatt = (v: Val, p: Person, mal: number, why: string) => { set(v, 'sova', why); v.dur = Math.max(0, mal - utsovd(p)) / KROPP.restVila * HOUR; return true; };
 const harSkrift = (s: State) => !!s.ting?.some(t => t.k === 'blad' || t.k === 'bok' || t.inne?.v === 'black'); // också böckerna läses (lasVal, steg 12.1.56)
 // en rad för handarbetet: vikten är lusten till handarbete gånger sakens eget värde (VAL.hant…)
 const hantRad = (id: string, vard: number, akt: readonly Act[], ger: string, gor: (c: FritidC) => boolean, kraver: string): FritidRad =>
@@ -1883,16 +1897,16 @@ export const FRITID: readonly FritidRad[] = [
     gor: c => { const la = c.la!; set(c.v, 'lasa', la.why); c.v.spot = la.spot; c.v.ref = la.ref; c.v.dur = SKRIFT.lasMin * MIN; return true; } },
   { id: 'vila', kraver: 'inget', ger: 'vila', drar: 'tröttheten och latheten', akt: ['vila', 'sova'],
     // på kvällen vill den trötta vila ut (steg 2.3.10); den skadade och sjuka vilar hellre (steg 12.1.46)
-    vikt: c => c.natt ? (vuxen(c) && c.p.rest < VAL.nattVila ? VAL.nattVilaVikt * (1 - c.p.rest / VAL.nattVila) : 0)
+    vikt: c => c.natt ? (vuxen(c) ? sovVikt(c.p, c.s.now) : 0)
       : Math.max(0, 1 - c.p.rest / VAL.vilaDag) * VAL.vilaVikt + c.lazy * VAL.vilaLat + (1 - kroppLust(c.p, c.s.now)) * VAL.vilaVikt,
     gor: c => c.natt ? sovNatt(c.v, c.p, VAL.nattSomn, 'Trött, går och lägger sig') : paus(c.v, c.lazy > 0.5 ? 'Har det bra och tar det lugnt' : 'Tar en paus') },
   { id: 'paus', nar: 'natt', kraver: 'inget', ger: 'vila', drar: 'inget annat lockar', akt: ['vila'],
     vikt: c => vuxen(c) ? VAL.nattPaus : 0,
     gor: c => viloSkal(c.v) && paus(c.v, 'Mörkt, vilar') },
-  // barnets sömn ur kroppen som de vuxnas vila (steg 15.1.46): vilan mot barnets större sömnbehov
+  // barnets sömn ur kroppen som de vuxnas (steg 15.1.46): vilan eller sömnbehovet mot barnets större sömnbehov
   { id: 'sova', nar: 'natt', kraver: 'att vara barn', ger: 'sömn', drar: 'tröttheten och barnets sömnbehov', akt: ['sova'],
-    vikt: c => !vuxen(c) && c.p.rest < VAL.nattVilaBarn ? VAL.nattVilaVikt * (1 - c.p.rest / VAL.nattVilaBarn) : 0,
-    gor: c => sovNatt(c.v, c.p, VAL.nattVilaBarn, 'Barn sover på natten') }, // så länge vilan räcker upp till sömnbehovet
+    vikt: c => !vuxen(c) && utsovd(c.p) < VAL.nattVilaBarn ? VAL.nattVilaVikt * (1 - utsovd(c.p) / VAL.nattVilaBarn) : 0,
+    gor: c => sovNatt(c.v, c.p, VAL.nattVilaBarn, 'Barn sover på natten') }, // tills vilan och sömnbehovet räcker upp till barnets mål
   { id: 'bara', nar: 'natt', kraver: 'något som ligger ute nära lägret', ger: 'saker i förrådet', drar: 'modet: de modiga går längre ut i mörkret', akt: ['bara'],
     vikt: c => c.a >= ALDER.ansvar && c.s.stackar?.length ? VAL.nattBara : 0,
     gor: c => {
@@ -1910,7 +1924,7 @@ export const FRITID: readonly FritidRad[] = [
   hantRad('slakta', VAL.hantSlakt, ['slakta'], 'kött, skinn och ben', c => { const vilt = slaktbart(c.s, c.p); if (!vilt) return false; processTask(c.s, c.v, vilt, `${c.why}. Slaktar viltet med kniven.`); return true; }, 'vilt och en kniv'),
   hantRad('rensa', VAL.hantRensa, ['rensa'], 'fisk att äta', c => { const ra = rensaArt(c.s, c.p); if (!ra) return false; processTask(c.s, c.v, ra, `${c.why}. Rensar fisken.`); return true; }, 'fisk och en kniv'),
   hantRad('torka', VAL.hantTorka, ['torka'], 'mat som håller', c => { if (c.a < ALDER.grillar || !kanTorka(c.s, c.p)) return false; torkVal(c.s, c.v, `${c.why}. Torkar kött och fisk.`); return true; }, 'kött eller fisk och en torkställning'),
-  hantRad('grilla', VAL.hantGrilla, ['grilla'], 'lagad mat', c => { if (c.a < ALDER.grillar || !kanGrilla(c.s, c.p)) return false; grillVal(c.s, c.v, `${c.why}. Grillar maten.`); return true; }, 'rått kött eller rå fisk och en grill'),
+  hantRad('grilla', VAL.hantGrilla, ['grilla'], 'lagad mat', c => { if (c.a < ALDER.grillar || !kanGrilla(c.s, c.p)) return false; grillVal(c.s, c.p, c.v, `${c.why}. Grillar maten.`); return true; }, 'rått kött eller rå fisk och en grill'),
   { ...hantRad('forsok', VAL.hantForsok, ['forsok'], 'tekniker', c => {
     const fv = forsokVal(c.s, c.p);
     if (!fv || !ljust(c, fv.spot)) return false;
@@ -2044,7 +2058,7 @@ export function vaktFara(s: State) {
 }
 byHotKrok.f = s => clamp(vaktFara(s) / VAL.vaktRovare, 0, 1); // hotet som bristen för hersirens påbud (steg 15.4.2): fullt strax efter ett rövaranfall
 // nattvakten är ett jobb (steg 16.3.317, Vakten i fliken Människan): byns behov av vakter (vaktHot) minus de som redan vaktar,
-// gånger personens värde av att vakta och hur utvilad och varm hen är: den del av orken och värmen som ligger över gränserna där
+// gånger personens värde av att vakta och hur utvilad och varm hen är: den del av orken (eller sömnbehovet, det minsta) och värmen som ligger över gränserna där
 // sömnen och värmen tar över och passet tar slut (raderna trott och fryser), så att den utmattade sover. Värdet är modet, och lönen för den som byn anställt och
 // hirdmannens plikt (steg 15.5.5) i samma skala (1–20). Den sjuka, svaga eller skadade, den som slåss och den som skäms vaktar inte.
 // Behovet faller när fler vaktar, och den som går in för att värma sig eller sova lämnar ett behov som någon annan tar
@@ -2056,7 +2070,7 @@ export function vaktPoang(s: State, p: Person) {
   if (behov <= 0) return 0;
   const varde = (stat(p, 'mod', s.now) + (anstByn(p, 'vakt') ? VAL.vaktLon : 0) + (p.hird ? HIRD.vakt : 0)) / 20;
   const lazy = 1 - duty(s, p);
-  return behov * varde * overGrans(p.rest, trottGrans(lazy, false)) * overGrans(p.warm, kylGrans(lazy));
+  return behov * varde * overGrans(utsovd(p), trottGrans(lazy, false)) * overGrans(p.warm, kylGrans(lazy));
 }
 // passet är en sträcka (steg 16.3.317): till morgonen (VAL.vaktByte), eller tills orken eller värmen inte räcker (vaktSteg i vakt.ts)
 function vaktVal(s: State, p: Person, v: Val) {

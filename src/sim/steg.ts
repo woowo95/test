@@ -89,7 +89,7 @@ import { MINNE, turKrok, areaOf, fearPlace, forget, tillitVaxer, lookAround, obs
 import { PLATS } from './plats';
 import { chance, clamp, hash3, r3, rnd } from './slump';
 import { VAR, ageIndex, hourOf, isLight } from './tid';
-import { ACTS, redskapTal, toolRow } from './handlingar';
+import { ACTS, redskapTal, toolRow, vaken } from './handlingar';
 import { kunnaVikt } from './kunna';
 import { AGES_BORJAR, Act, DAY, HOUR, HOUR_S, MIN, Fire, Person, SEC, SKILL_NAMES, State, Task, W, H, useMap, kartAv, Historik, simulera, T, inMap, GRANNAR4 } from './typer';
 import { FOREST, findPath, wear } from './vag';
@@ -914,6 +914,9 @@ function needsStep(s: State, p: Person, a: number, dtSec: number, coldRate: numb
   bristSteg(p, now);
   const vt = vilaTim(p, vs, a), kudde = tillbehorVila(s, p); // den som sover på en kudde vilar fortare (steg 13.3.1)
   p.rest = clamp(p.rest + dtSec / HOUR_S * vt * (vt > 0 ? kudde : 1), 0, 1);
+  // sömnbehovet (steg 16.1.140): sjunker så länge man är vaken, och stiger bara i sömnen, med samma tal som vilan (också bädden nedan). Den medvetslösa är inte vaken men vilar inte heller: då står det still
+  const sover = !vaken(p);
+  p.somn = clamp(p.somn + dtSec / HOUR_S * (sover ? Math.max(0, vt) * kudde : -KROPP.somnVaken), 0, 1);
   { // regnet blöter den som är ute; man torkar inne och vid elden (steg 2.11.1)
     const ute = !roofed(s, p.x, p.y) && !iDass(s, p); // inne i ett hus håller man sig torr, och i utedasset (steg 12.4.9)
     blotSteg(s, p, ute, ute && groundOf(s).trees[tileOf(p.x, p.y)] > KROPP.skugga, heatAt(s, p.x, p.y) > KROPP.eldNara, dtSec / HOUR_S);
@@ -924,7 +927,9 @@ function needsStep(s: State, p: Person, a: number, dtSec: number, coldRate: numb
   const tak = viloTak(s, p, v.rum);
   if (tak) { // man vilar bättre under tak, och bäst på ett golv
     const e = takEffekt(s, p, tak), bv = tak === 'restBadd' ? baddVila(s, p) : undefined; // sängen vilar bättre än halmbädden (steg 12.4.3)
-    p.rest = clamp(p.rest + dtSec / HOUR_S * (bv?.tim ?? KROPP[tak]) * e * kudde, 0, 1);
+    const till = dtSec / HOUR_S * (bv?.tim ?? KROPP[tak]) * e * kudde;
+    p.rest = clamp(p.rest + till, 0, 1);
+    if (sover) p.somn = clamp(p.somn + till, 0, 1);
     if (p.task!.act === 'sova') { if (bv) { tanke(p, bv.tanke, now, { v: bv.glad * e }); bredvidKaresta(s, p); } else tanke(p, VILOTANKE[tak], now, { f: e }); } // sängen och vaggan har sin egen tanke (steg 12.4.3)
   }
   p.rest = clamp(p.rest + dtSec / HOUR_S * sittVila(s, p), 0, 1); // den som sitter på en pall eller stol vilar mer (steg 12.4.4)

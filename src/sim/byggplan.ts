@@ -23,7 +23,7 @@ import { tingOf } from './agande';
 import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
-import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, rumGolv, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
+import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, husetsLager, rivTomt, rumNyckel, rumGolv, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
 import { kronika } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
@@ -258,8 +258,9 @@ export const rikOf = (s: State, ag: number) => { if (!byId(s, ag)) return false;
 // väljs. Poängen är en grund för värmen och hållbarheten, plus seden Förutseende (som väger hållbarheten), plus väggarna som
 // brunnit per dygn sedan byn grundades (för en vägg som inte brinner), minus frakten av byggstenarna i väggen. Allt mäts mot den
 // kallaste, mest slitna och mest brännbara väggen byn kan bygga, så den får 0 och en annan vägg väljs när dess poäng är över noll.
-// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten
-const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // väggen och foten
+// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten. Stenfotens stenar plockas från
+// marken nära byn (steg 16.3.404) och har ingen frakt
+const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // byggstenarna i väggen och foten
 const vaggarByn = (s: State) => {
   const alla = Object.keys(MATERIAL).filter(m => MATERIAL[m].k === 'vagg' && !MATERIAL[m].gammal);
   const kan = alla.filter(m => { const M = MATERIAL[m]; return (!M.tek || kanTek(s, M.tek)) && (!vaggStenar(M) || stenFrakt(s) < Infinity); });
@@ -954,7 +955,7 @@ export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { sal
   const betal = val.map(w => ({ k: w.k, n: w.n, t: w.t }));
   genomfor(s, M, G, [{ k: 'hus', n: 1, hus: h.id, varde: pris }], betal, 'hus');
   if (saljare?.skatteskuld) { const tx = `${saljare.name} sålde sitt hus för att betala skatten.`; log(s, tx, 'world', [saljare.id, kopare.id]); kronika(s, tx, 'byte'); count(s, 'husSkuld'); } // steg 10.5.5
-  h.ag = ag; h.fn = affar?.fn ?? 'familjehus'; h.tom = undefined; h.rumFn = rumFnKvar(h); h.namn = affar?.namn ?? husNamn(kopare.name); husNytt(s, h, 'ag', `Nyss köpt av ${kopare.name}.`); touch(s); count(s, 'husKopt');
+  h.ag = ag; h.fn = affar?.fn ?? 'familjehus'; h.tom = undefined; h.rumFn = rumFnKvar(h); h.namn = affar?.namn ?? husNamn(kopare.name); husNytt(s, h, 'ag', `Nyss köpt av ${kopare.name}.`); husetsLager(s, h); touch(s); count(s, 'husKopt');
   return true;
 }
 // ett hus byter ägare när köparen och säljaren möts (som i alla stora byten): varje timme tills de gör det, högst PLAN.husVanta dygn.
