@@ -135,6 +135,7 @@ export const STRID = balans('strid', {
   van: 1.3, // ... och inte närmare än så här till en på samma sida, i striden och på flykten (steg 9.2.78)
   isarSlack: 0.1, isarFart: 0.5, // den som ändå står närmare (den kom till där en annan redan stod) kliver isär, så här mycket närmare får man stå innan, med den här delen av farten (steg B.19)
   runtUt: 8, // på kartan söks vägen runt en vägg så här många rutor utanför de två (steg 10.1.4)
+  jagad: 10, // den som hämnas väljer den hen söker som om hen stod så här många rutor närmare (steg 16.3.376)
   flyBort: 6, // den som flyr mot en plats (Kampe.fly) har lämnat striden så här många rutor från närmaste fiende som står (steg 9.2.76)
   overraskSek: 3, // den som inte sett sin anfallare komma märker det efter så här många sekunder, eller av det första slaget, som hen inte värjer sig mot (steg B.30)
   flyHall: 1.6, // den som flyr väljer helst en väg som håller så här många rutor till fienderna, annars så nära som man går förbi dem (kropp) (steg B.31)
@@ -472,7 +473,7 @@ export interface Kampe {
   hjVan?: number; // vännen hjälparen står bakom (v548d): den närmaste när hen valdes, kvar tills vännen inte längre står i striden
   backaP?: { x: number; y: number; ser: string }; // platsen den som backar går till, och vilka som stod i striden när hen valde den (backaPlats, steg 16.3.187)
   bar?: number; // hjälparen bär den fallne med detta id till väntplatsen: går långsammare och kan inte värja sig (steg 12.1.87)
-  jagar?: number; // hämnden riktar sig mot just den personen (steg 8.8.5)
+  jagar?: number; // hämnden riktar sig mot just den personen: helst hen (STRID.jagad), och hen kan inte dra sig undan från den som jagar (steg 8.8.5 och 16.3.376)
   skold?: boolean; // håller en sköld (steg 8.7.3)
   skoldJarn?: true; // ... och den är av järn (steg 12.2.8)
   skoldNere?: number; // sekunder kvar som skölden är nerdragen av ett krokhugg och inte tar något (steg 15.5.6)
@@ -651,19 +652,22 @@ export function flyTid(st: Strid, k: Kampe) {
   const flocken = sortAv(k).flock ? st.kampar.filter(o => o.sida === k.sida && o.djur === k.djur) : [];
   return (flocken.length > 1 && flocken.filter(o => !iStrid(o)).length * 2 >= flocken.length ? STRID.flockHalv : 1) / takt;
 }
+// söker någon som står på andra sidan just k (Kampe.jagar)? Då följer de med in i huset, och tillflykten är ingen: hen är undan först när hen är så
+// långt bort som STRID.flyBort (steg 16.3.376)
+const jagarna = (st: Strid, k: Kampe) => k.pid === undefined ? [] : st.kampar.filter(o => o.jagar === k.pid && o.sida !== k.sida && iStrid(o));
 const slarNere = (st: Strid, k: Kampe) => avsiktAv(st, k).nere || (!AVS[st.avsikt].lek && (k.st.torst ?? 0) >= STRID.ruser);
 function valjMal(st: Strid, k: Kampe) {
-  if (k.jagar !== undefined) { const m = st.kampar.find(o => o.pid === k.jagar && iStrid(o)); if (m) return m; }
   if (k.vand !== undefined) { const m = st.kampar.find(o => o.id === k.vand && iStrid(o)); if (m) return m; } // vildsvinet vänder sig mot den som skadade det (steg B.25)
   const led = k.skyddar !== undefined ? st.kampar.find(o => o.id === k.skyddar && iStrid(o)) : undefined;
   const fri = !st.kampar.some(o => o.sida !== k.sida && iStrid(o) && o.mal === k.id); // ingen slår mot hen: hen står bakom eller är en av många kring samma fiende (steg B.50)
   let bast: Kampe | undefined, bd = Infinity;
   for (const m of st.kampar) {
-    if (m.sida === k.sida || (m.hjalp && dist(k, m) > STRID.hjalpNara) || !(iStrid(m) || ((m.lage === 'nere' || m.lage === 'flykt') && foljerEfter(st, k, m)))) continue; // djuren efter sin rad (KAMPAR.fly, steg B.25)
+    const jagas = k.jagar !== undefined && m.pid === k.jagar; // den hämnden gäller, också när hen håller sig bakom, ligger eller flyr (steg 16.3.376)
+    if (m.sida === k.sida || (m.hjalp && !jagas && dist(k, m) > STRID.hjalpNara) || !(iStrid(m) || ((m.lage === 'nere' || m.lage === 'flykt') && foljerEfter(st, k, m)))) continue; // djuren efter sin rad (KAMPAR.fly, steg B.25)
     const vanner = st.kampar.reduce((a, o) => a + (o !== k && o.sida === k.sida && iStrid(o) && o.mal === m.id ? 1 : 0), 0);
     const van = fri && iStrid(m) && m.mal !== undefined && m.mal !== k.id && !m.hjalp ? st.kampar.find(o => o.id === m.mal && o.sida === k.sida && iStrid(o)) : undefined; // vännen fienden slåss med
     const d = dist(k, m) - (van ? STRID.vanNod * nodAv(van) : 0) + (m.lage === 'nere' ? 2 : 0) - (iStrid(m) && m.mal !== undefined && m.mal !== k.id ? STRID.ringa : 0) + STRID.trangsel * vanner - (k.mal === m.id ? STRID.malKvar : 0) + (dist(k, m) < STRID.platsNara && !platsVid(st, k, m) ? STRID.utanPlats : 0) - (led && m.mal === led.id && dist(m, led) <= STRID.skyddVakt ? STRID.skyddMal : 0); // vännen går hellre mot den som anfaller ledaren (steg 3.7.12); // den som står är farligare än den som ligger, den som slåss med en annan lockar mindre, och den som redan har många mot sig väljs helst inte (steg B.6)
-    const dd = d - (m.baner !== undefined && m.baner === m.sida && iStrid(m) ? MODTAL.banerMal : 0); // banret är värt mest att fälla (steg 15.5.13)
+    const dd = d - (jagas ? STRID.jagad : 0) - (m.baner !== undefined && m.baner === m.sida && iStrid(m) ? MODTAL.banerMal : 0); // banret är värt mest att fälla (steg 15.5.13)
     if (dd < bd) { bd = dd; bast = m; }
   }
   return bast;
@@ -809,7 +813,8 @@ function hjalpGa(st: Strid, k: Kampe, mx: number, my: number, langd: number, fi:
 // som hinder att gå runt, och helst på avstånd från fienderna. Finns ingen väg springer hen bort från de närmaste fienderna
 function flyVal(st: Strid, k: Kampe) {
   const fi = st.kampar.filter(o => o.sida !== k.sida && iStrid(o)), van = st.kampar.filter(o => o !== k && o.sida === k.sida && iStrid(o));
-  const till = k.fly ? [k.fly, ...(k.flyAndra ?? [])] : [{ x: 0, y: k.y }, { x: st.w, y: k.y }, { x: k.x, y: 0 }, { x: k.x, y: st.h }].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y));
+  const jagare = jagarna(st, k);
+  const till = (k.fly ? [k.fly, ...(k.flyAndra ?? [])] : [{ x: 0, y: k.y }, { x: st.w, y: k.y }, { x: k.x, y: 0 }, { x: k.x, y: st.h }].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))).filter(m => !jagare.some(o => Math.hypot(o.x - m.x, o.y - m.y) < STRID.flyBort));
   for (const [f, v] of [[STRID.flyHall, STRID.van], [STRID.kropp, STRID.kropp], [STRID.flyTrang, STRID.flyTrang]]) { // helst på avstånd, annars tätt förbi, och sist trängande mellan dem (steg B.45)
     const hinder = [...fi.map(o => ({ o, r: f })), ...van.map(o => ({ o, r: v }))];
     for (const m of till) {
@@ -1453,7 +1458,7 @@ export function stridSteg(st: Strid) {
       const lang = farten(k) * dt;
       flySteg(st, k, lang); // till sin plats (hus eller eld) eller bort, och har lämnat striden en bit bort från fienderna (steg 9.2.76 och B.31)
       const kant = Math.min(k.x, st.w - k.x, k.y, st.h - k.y) <= 0.31, fi = k.fly ? st.kampar.filter(o => o.sida !== k.sida && iStrid(o)) : [], nara = fi.length ? Math.min(...fi.map(o => dist(k, o))) : Infinity;
-      if (kant || k.fly && (nara >= STRID.flyBort || [k.fly, ...(k.flyAndra ?? [])].some(m => Math.hypot(m.x - k.x, m.y - k.y) < 0.5))) { k.lage = 'borta'; st.logg.push({ t: st.t, h: 'borta', a: k.id }); }
+      if (kant || k.fly && (nara >= STRID.flyBort || !jagarna(st, k).length && [k.fly, ...(k.flyAndra ?? [])].some(m => Math.hypot(m.x - k.x, m.y - k.y) < 0.5))) { k.lage = 'borta'; st.logg.push({ t: st.t, h: 'borta', a: k.id }); }
       continue;
     }
     if (!iStrid(k)) continue;
@@ -1465,7 +1470,7 @@ export function stridSteg(st: Strid) {
     else {
       const ger = gerUpp(st, k); // efter vad motståndaren vill (steg B.24)
       // före första slaget väger hen striden (steg 16.3.184): den tydligt svagare drar sig undan, ropar på vänner och blir hjälpare
-      if (!avs.lek && !slagits && !k.hjalp && sortAv(k).avstar && vagning(k, hot) < VAGNING.undan) { k.hjalp = true; k.mal = undefined; st.logg.push({ t: st.t, h: 'avstar', a: k.id }); if (varld?.ropar) { const n = st.kampar.length; varld.ropar(k); if (st.kampar.length > n) hot = hotet(st); } continue; } // de som kom på ropet räknas med i hotet
+      if (!avs.lek && !slagits && !k.hjalp && sortAv(k).avstar && vagning(k, hot) < VAGNING.undan) { const jagad = jagarna(st, k).length > 0; if (!jagad) k.hjalp = true; k.mal = undefined; st.logg.push({ t: st.t, h: 'avstar', a: k.id }); if (varld?.ropar) { const n = st.kampar.length; varld.ropar(k); if (st.kampar.length > n) hot = hotet(st); } if (jagad) falla(st, k, 'flykt'); continue; } // de som kom på ropet räknas med i hotet. Den som jagas får inte dra sig undan i fred: hen ropar och springer (steg 16.3.376)
       if (mod <= 0) { falla(st, k, ger ? 'ger' : 'flykt'); continue; }
     }
     if (k.vant > 0) k.vant -= dt; else if (k.oppning) k.oppning = Math.max(0, k.oppning - dt);
@@ -1541,11 +1546,11 @@ export function stridSteg(st: Strid) {
     }
   }
   // striden pågår så länge båda sidor har någon som står, tills de som flyr har kommit undan och, om avsikten är att
-  // döda, tills de som ligger är döda
+  // döda, tills de som ligger är döda. Den som jagas släpps inte efter STRID.efterTid (steg 16.3.376)
   const kvar = [0, 1].map(sd => st.kampar.some(k => k.sida === sd && iStrid(k) && !k.hjalp)); // hjälparna slåss inte (steg 9.5.20)
   const ofardig = st.kampar.some(k => k.lage === 'flykt' || (k.lage === 'nere' && st.kampar.some(o => o.sida !== k.sida && iStrid(o) && !o.hjalp && foljerEfter(st, o, k))));
   if (kvar[0] && kvar[1]) st.avgjord = undefined; else st.avgjord ??= st.t; // när ena sidan inte längre har någon som slåss
-  if ((!kvar[0] || !kvar[1]) && (!ofardig || st.t - (st.avgjord ?? st.t) >= STRID.efterTid) || st.t >= STRID.maxTid) {
+  if ((!kvar[0] || !kvar[1]) && (!ofardig || st.t - (st.avgjord ?? st.t) >= STRID.efterTid && !st.kampar.some(k => (k.lage === 'flykt' || k.lage === 'nere') && jagarna(st, k).length > 0)) || st.t >= STRID.maxTid) {
     const vinnare = kvar[0] && !kvar[1] ? 0 : kvar[1] && !kvar[0] ? 1 : -1;
     st.slut = { t: st.t, vinnare };
     st.logg.push({ t: st.t, h: 'slut' });

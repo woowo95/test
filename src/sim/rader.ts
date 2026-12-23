@@ -9,7 +9,7 @@ import { MIN, Person, State, W } from './typer';
 import type { Avsikt, Spel } from './strid';
 import { balans } from './balans';
 import { chance, clamp, rnd } from './slump';
-import { ALDER, ageOf, alive, byId, count, isKin, living, log, paKartan } from './folk';
+import { ALDER, ageOf, alive, byId, count, isKin, living, log } from './folk';
 import { kronika } from './historik';
 import { notis } from './notiser';
 import { Klan, klanById } from './klaner';
@@ -21,7 +21,6 @@ import { andlighet, troNamn, troende } from './religion';
 import { rivStation, stationerOf } from './stationer';
 import { LARM, larma } from './rykten';
 import { horsel } from './halsa';
-import { die } from './liv';
 import { amountOf, addTo, ownsAmount } from './lager';
 import { SAKER, SAK_LIST } from './saker';
 import { tingOf } from './agande';
@@ -39,7 +38,7 @@ export const RADER = balans('rader', {
   ifarten: 0.7, // chansen per sekund att den som flyr griper en sak hen passerar (steg 10.2.15: per tid, inte per steg)
   anhorig: 0.7, // chansen att en till tre av anfallarna i en hämndräd är anhöriga till den döde
   hamndSaker: 2, // bytet i hämnd och heligt krig, saker per anfallare
-  hittaNara: 3, // hämnden: så nära (rutor) måste anfallarna komma för att hitta den de söker (steg 8.8.5)
+  hittaNara: 3, // hämnden: så nära (rutor) måste en anfallare komma för att hitta den de söker när hen gömt sig ute (steg 8.8.5 och 16.3.376)
   troTapp: 30, troNy: 40, utanTro: 50, // den som ger upp i ett heligt krig: tappar så mycket i tron, och får anfallarnas tro som en dragning
   skandad: 20, // de troende tappar så mycket när deras heliga plats skändas
   overtygelse: 0.5, // i ett heligt krig läggs andligheten gånger tron till modet, upp till så här mycket
@@ -99,35 +98,32 @@ export function klanMinns(s: State, f: Rovarflock, r: Person, av: number | undef
   if (av !== undefined) (k.doda ??= []).push({ namn: r.name, av, t: s.now });
   if (f.mal !== undefined) { const m = byId(s, f.mal); if (!m || !alive(m)) k.doda = k.doda?.filter(q => q.av !== f.mal); }
 }
-// flocken vann (steg 8.8.2, 8.8.5, 8.8.7): plundringen tar så mycket de bär, hämnden och det heliga kriget högst två saker per anfallare
+// flocken är framme och ingen står emot (steg 8.8.2 och 8.8.7): plundringen tar så mycket de bär, det heliga kriget högst två saker per anfallare.
+// Hämnden avgörs i strid (hamndSteg och letaSteg i rovare.ts)
 export function radSeger(s: State, f: Rovarflock): boolean {
   const k = klanById(s, f.klan);
-  if (f.skal === 'hamnd') {
-    const m = byId(s, f.mal);
-    if (m && alive(m) && (!paKartan(m) || Math.hypot(m.x - f.x, m.y - f.y) > RADER.hittaNara)) { if (f.letat) f.gor = 'letar'; else borjaLeta(s, f, m); return true; } // hen är inte här: hus för hus
-    hamndKlar(s, f, m, true);
-    return true;
-  }
   if (f.skal === 'heligt') { const tagna = taHeligaTing(s, f, k); riverHeligt(s, k); taMedSaker(s, f, undefined, tagna); return true; }
   return false;
 }
-// hämndens gång (steg 8.8.5): är den de söker inte på slagfältet letar flocken hus för hus, närmast först (letaSteg i rovare.ts)
-export function borjaLeta(s: State, f: Rovarflock, m: Person) {
-  f.letar = housesOf(s).filter(h => h.klar).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y)).map(h => h.id);
-  f.gor = 'letar'; f.letat = true; count(s, 'hamnd_letar');
-  log(s, `${gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna'} letar efter ${m.name}, hus för hus.`, 'world', [m.id]);
+// hämndens gång (steg 8.8.5 och 16.3.376): de som är över letar på platserna där folk brukar vara, byns mitt (BYMITT) och husen (letaSteg i
+// rovare.ts). f.letar är de som ingen letat igenom än
+export const BYMITT = -1;
+export function borjaLeta(s: State, f: Rovarflock, m: Person | undefined) {
+  f.letar = [BYMITT, ...housesOf(s).filter(h => h.klar).map(h => h.id)]; count(s, 'hamnd_letar');
+  log(s, `${gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna'} letar efter ${m?.name ?? 'den de söker'}, hus för hus.`, 'world', m ? [m.id] : []);
 }
-// hämnden är klar: den de sökte dör om de hittade hen, och de tar med sig högst två saker var, ur hens och familjens först
-export function hamndKlar(s: State, f: Rovarflock, m: Person | undefined, hittad: boolean) {
-  const k = klanById(s, f.klan);
-  if (m && alive(m) && hittad) { count(s, 'hamnd_doda'); log(s, `${gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna'} hittade ${m.name} och hämnades.`, 'world', [m.id]); die(s, m, 'rovare'); }
-  else if (m && alive(m)) { count(s, 'hamnd_miste'); log(s, `${gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna'} hittade inte ${m.name} och gav sig av.`, 'world', [m.id]); }
+// hämnden är över: den de sökte är död (motte = hen föll efter striden med dem), kom undan eller hittades inte. Ingen dör här: det gör hen i
+// striden (steg 16.3.376). De tar med sig högst två saker var, ur hens och familjens först
+export function hamndKlar(s: State, f: Rovarflock, m: Person | undefined, motte: boolean) {
+  const k = klanById(s, f.klan), vem = gastAv(s, f.folk[0] ?? 0)?.name ?? 'Anfallarna';
+  if (m && alive(m)) { count(s, 'hamnd_miste'); log(s, motte ? `${m.name} kom undan, och ${vem} gav sig av.` : `${vem} hittade inte ${m.name} och gav sig av.`, 'world', [m.id]); }
+  else if (m && motte) { count(s, 'hamnd_doda'); log(s, `${vem} hittade ${m.name} och hämnades.`, 'world', [m.id]); }
   if (k && (!m || !alive(m))) k.doda = k.doda?.filter(q => q.av !== f.mal); // klanen glömmer den döde när hämnden är tagen
   taMedSaker(s, f, m);
 }
 function taMedSaker(s: State, f: Rovarflock, m?: Person, tagna?: Map<number, number>) {
   const familj = m ? living(s).filter(p => isKin(p, m) || p.partner === m.id) : [];
-  for (const r of f.folk.map(id => gastAv(s, id)).filter(q => !!q) as Person[]) {
+  for (const r of f.folk.map(id => gastAv(s, id)).filter(q => !!q && !q.gast!.flytt) as Person[]) { // inte den som redan flyr
     let n = RADER.hamndSaker - (tagna?.get(r.id) ?? 0); // det heliga tinget räknas som en av sakerna
 
     for (const k of SAK_LIST.filter(q => !SAKER[q]!.redskap).sort((a, b) => grundvarde(b) - grundvarde(a))) {
@@ -181,8 +177,8 @@ export function iFarten(s: State, r: Person, dtSec: number) {
   if (a) { addTo(s, a.k, -1); r.gast!.bar = { [a.k]: 1 }; count(s, 'ifarten'); }
 }
 // ---------- dörrarna mot anfallare (system 8.9) ----------
-// plundrare går hellre till ett öppet hus eller förrådet (steg 8.9.2): en stängd trädörr huggs bara sönder om inget annat finns att ta, eller av den
-// som vill döda någon. Det tar tid, fortare med yxa och långsammare om den är bommad, och det larmar byn
+// plundrare går hellre till ett öppet hus eller förrådet (steg 8.9.2): en stängd trädörr huggs bara sönder om inget annat finns att ta, eller för att
+// komma åt den hämnden gäller. Det tar tid, fortare med yxa och långsammare om den är bommad, och det larmar byn
 const stangdDorrBit = (s: State) => bitsOf(s).find(b => b.dorr && (DORRAR as Record<string, { stanger?: boolean }>)[b.dorr]?.stanger);
 // en dörr är bommad när någon är inne i huset (steg 8.9.1): de som är inne bommar den. Att hålla emot dörren kommer i 11.4.18
 export const bommad = (s: State, b: Bit) => b.hus !== undefined && (!!dorrDef(b.dorr)?.last /* den låsta dörren också när huset är tomt (steg 12.5.6) */ || living(s).some(q => roomAt(s, q.x, q.y)?.hus === b.hus));
@@ -196,7 +192,7 @@ export function huggDorr(s: State, f: Rovarflock, folk: Person[], mal?: Bit) {
     f.hugger = undefined;
     return false;
   }
-  const vill = !!mal || f.skal === 'hamnd' || !SAK_LIST.some(k => SAKER[k]!.redskap ? tingOf(s).some(q => q.k === k && q.bar === undefined && q.hos === undefined && q.lass === undefined) : amountOf(s, k) >= 1); // inget ute att ta
+  const vill = !!mal || !SAK_LIST.some(k => SAKER[k]!.redskap ? tingOf(s).some(q => q.k === k && q.bar === undefined && q.hos === undefined && q.lass === undefined) : amountOf(s, k) >= 1); // inget ute att ta
   if (!vill) return false;
   const b = mal ?? stangdDorrBit(s);
   if (!b) return false;

@@ -190,6 +190,7 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   foljet(s, kampar);
   const st = nyStrid({ avsikt, w: W, h: H, ...vadretIStriden(s), kampar }, Math.floor(rnd(s, 'strid') * 2147483647));
   st.karta = true;
+  for (const k of st.kampar) ligger(s, st, k);
   const g: KartStrid = { id: s.kartStridNr = (s.kartStridNr ?? 0) + 1, st, orsak, t0: s.now, rest: 0, ...(efter ? { efter } : {}) };
   if (djur.length) { const n0 = kampar.length - djur.length; g.djur = djur.map((d, j) => ({ k: n0 + j + 1, art: d.art, id: d.id })); djur.forEach((d, j) => { if (d.blod !== undefined) st.kampar[n0 + j].blod = d.blod; }); }
   (s.kartStrider ??= []).push(g);
@@ -199,13 +200,18 @@ export function kartStridBorja(s: State, avsikt: Avsikt, sidor: [Person[], Perso
   return g;
 }
 
+// den som är avsvimmad när striden når hen ligger från början (steg 16.3.376)
+function ligger(s: State, st: Strid, k: Kampe) { if (personAv(s, k)?.svimmat) { k.lage = 'nere'; k.fallT = st.t; } }
+
 // en till ger sig in i en strid som pågår, där hen står (steg 10.1.14): den som kommer till när sidorna möts
 // hjalp = en hjälpare: slåss inte, väntar på avstånd och bär undan de fallna (steg 12.1.87)
-export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hjalp?: true) {
+// anfallen = striden kommer till hen: hen kan bli överraskad som den som anfalls när striden börjar (steg 16.3.376)
+export function kartStridMed(s: State, g: KartStrid, p: Person, sida: 0 | 1, hjalp?: true, anfallen?: true) {
   if (g.st.slut || g.st.kampar.some(k => k.pid === p.id && !g.fri?.includes(p.id))) return;
   if (g.fri?.includes(p.id)) return; // den som lämnat striden går inte in i den igen
   const id = Math.max(0, ...g.st.kampar.map(k => k.id)) + 1;
-  laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}) });
+  laggTill(g.st, { ...personKampe(s, p, id, sida, p.x, p.y), ...flyMal(s, p), ...slagGer(s, p, g.efter), ...(hjalp ? { hjalp } : {}), ...(anfallen ? overraskad(s, p, g.efter) : {}) });
+  ligger(s, g.st, g.st.kampar[g.st.kampar.length - 1]);
   if (g.efter && !hjalp) MED[g.efter.typ]?.(s, g.efter, g.st.kampar[g.st.kampar.length - 1], p); // det stridens slag ger den som kommer senare (steg 12.1.58)
   avbryt(s, p); const k = g.st.kampar[g.st.kampar.length - 1]; stridsUppgift(s, p, g, stridsWhy(g, p, k), stridsAct(k));
   count(s, hjalp ? 'kartStridHjalp' : 'kartStridMed');

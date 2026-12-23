@@ -3061,14 +3061,15 @@ SCENARIER.rader = {
     SIM.radDygn(s, 'hamnd', k);
     const f = s.rovare!, mal = f.mal === v[1].id, anh = SIM.rovarna(s, f).some(r => r.gast?.anhorig);
     const stor = SIM.storRad({ ...f, folk: [...f.folk, ...f.folk, ...f.folk, ...f.folk, ...f.folk] });
-    // långt bort: flocken letar hus för hus; byn har inga hus, så de ger sig av utan hen
-    f.x = v[1].x + 20; f.y = v[1].y;
-    SIM.radSeger(s, f); const letar = f.gor === 'letar';
-    f.vantat = true; f.anfaller = true; SIM.stallUpp(s, f, v[1].x - 20, v[1].y); for (const p of v) p.gavSig = s.now; /* ingen ställer sig i vägen */ korTills(s, () => ((s.stat?.hamnd_miste ?? 0) >= 1 && f.gor === 'flyr') || !s.rovare, 3600); /* de går till förrådet, finner inga hus att leta i och ger sig av */
-    const miste = (s.stat?.hamnd_miste ?? 0) === 1 && f.gor === 'flyr' && !v[1].died;
-    // nära: hämnden tas
-    f.x = v[1].x; f.y = v[1].y; f.letat = undefined;
-    const hamnd = SIM.radSeger(s, f), dod = !!v[1].died, glomt = !k.doda?.length;
+    // den de söker är inte på kartan: de letar (byn har inga hus, så bara byns mitt) och ger sig av utan hen
+    const gar = (g: SIM.Rovarflock, klart: () => boolean) => { g.vantat = true; g.anfaller = true; SIM.stallUpp(s, g, v[1].x - 12, v[1].y); g.rast = { x: g.x, y: g.y };
+      korTills(s, () => klart() || !s.rovare, 3600, () => { for (const p of v) p.gavSig = s.now; /* ingen ställer sig i vägen */ if (g.gor === 'letar') letar = true; }); };
+    let letar = false; v[1].ute = s.now; gar(f, () => !!s.stat?.hamnd_miste); v[1].ute = undefined;
+    const miste = s.stat?.hamnd_miste === 1 && !!f.klar && !v[1].died;
+    // hen är hemma: hämnden tas i en strid (steg 16.3.376). Hen orkar inte springa undan
+    s.rovare = undefined; s.kartStrider = undefined; v[1].pot.smidighet = 1; v[1].pot.mod = 20; v[1].task = undefined;
+    SIM.radDygn(s, 'hamnd', k); gar(s.rovare!, () => !!s.stat?.hamnd_doda || !!s.stat?.hamnd_miste && s.stat.hamnd_miste > 1);
+    const hamnd = !!s.stat?.hamnd_doda && !!v[1].skador?.length, dod = !!v[1].died, glomt = !k.doda?.length;
     s.rovare = undefined;
     // heligt krig
     (s.stationer ??= []).push({ id: 9001, k: 'altare', x: 3, y: 3, kvar: 0, klar: s.now, tro: tr.id }); const q = v[2]; q.troStyrka = 60;
