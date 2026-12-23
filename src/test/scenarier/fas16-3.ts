@@ -13518,6 +13518,18 @@ SCENARIER.tradrad = {
       }
     }
 
+    // vägen till det som ligger på marken leder först bort från det, längre bort än STRID.hamta: hen fullföljer den och går inte av och an mellan det och målet
+    for (const vad of ['baner', 'vapen'] as const) {
+      const steg = FRO.map(f => {
+        const st = SIM.nyStrid({ karta: true, avsikt: 'skada', w: W, h: H, kampar: [m(1, 0, 25.5, 40.5, { fart: 0 }), m(2, 1, 40.6, 40.5, vad === 'vapen' ? { vapen: 'hand' } : {})] }, f);
+        if (vad === 'baner') st.banret = [{ x: 44.4, y: 40.5, sida: 0 }]; else st.marken.push({ v: 'yxa', x: 44.4, y: 40.5, av: 1 });
+        let n = 0;
+        SIM.iVarlden({ vagg: (x, y) => Math.floor(x) === 42 && Math.abs(Math.floor(y) - 40) <= 4 }, () => { while (n < 240 && !st.slut && !st.logg.some(r => r.a === 2 && r.h === (vad === 'baner' ? 'banerTas' : 'plockar'))) { SIM.stridSteg(st); n++; } });
+        return n * SIM.STRID.tick;
+      });
+      ut.push([`${vad === 'baner' ? 'ett baner' : 'ett vapen'} bakom en vägg hämtas runt väggen, i åtta av åtta (senast efter ${Math.max(...steg)} s)`, steg.every(t => t <= 20)]);
+    }
+
     // gänget: rövarna och en försvarare med väggar åt alla håll. Striden tar slut utan slag, ingen ny börjar mellan dem, och gänget går vidare
     const by = () => {
       const s = lasBy('test/rovarby.json.gz'); klockan(s, 11); for (const c of SIM.klanerOf(s)) c.inst = -60;
