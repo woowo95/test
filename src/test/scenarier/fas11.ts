@@ -15,7 +15,7 @@ import * as LAGE from '../../ui/lage';
 import { grannar as grannarFlik } from '../../ui/flikar/grannar';
 
 // en by bland platsens grannar med fler än minFolk invånare (och det krav säger), att resa till
-const grannby = (vl: SIM.Varlden, hb: SIM.VarldPlats, minFolk: number, krav?: (r: SIM.VarldRad) => boolean) =>
+export const grannby = (vl: SIM.Varlden, hb: SIM.VarldPlats, minFolk: number, krav?: (r: SIM.VarldRad) => boolean) =>
   hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).find(p => p?.k === 'by' && p.by !== undefined && SIM.radNr(vl, p.by)!.tal.folk > minFolk && (!krav || krav(SIM.radNr(vl, p.by)!)))!;
 // en ny värld (frö 6) och dess största levande by, med det folk, de tekniker (till och med nivå niva), den rikedom och den mat som anges
 const storstaRad = (v: { fro?: number; t0?: number; dag?: number; folk?: number; niva?: number; rikedom?: number; mat?: number } = {}) => {
@@ -39,7 +39,7 @@ const utlysFor = (s: SIM.State, p: SIM.Person, k: SIM.UppdragId, q: SIM.VarldPla
   return u;
 };
 // en handlare från byn rad med lasten last kommer genom spelets egen väg in (handlarFram och handelSteg), förbi infarten
-const handlarenKommer = (s: SIM.State, rad: number, last: SIM.RadFard['last']) => {
+export const handlarenKommer = (s: SIM.State, rad: number, last: SIM.RadFard['last']) => {
   s.varld!.farder = s.varld!.farder?.filter(f => !(f.handlare && f.fran === rad)); // byns egen handlare är inte redan på väg
   (s.varld!.farder ??= []).push({ id: 99001, fran: rad, till: s.varld!.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now, handlare: true, last } as SIM.RadFard);
   delete s.handlare; (s as { infart?: unknown }).infart = { klar: true };

@@ -74,6 +74,14 @@ export const SLAG = {
   bara: 'Bär', elda: 'Sköter elden', odla: 'Odlar', vila: 'Vilar', prata: 'Pratar', leka: 'Leker',
 } as const;
 type Slag = keyof typeof SLAG;
+// arbetets rörelse i bilden (steg 16.3.387): raderna i ARBETSRORELSER (ui/arbetsbild.ts). Bara bilden: simuleringen läser den aldrig.
+// Varje slag av arbete har en som standard, och en handling som rör sig på ett annat sätt säger det i fältet rorelse på sin rad
+// i ACTS. 'ingen' = man är stilla, går eller bär
+export type ArbetsRorelse = 'hugga' | 'grava' | 'bygga' | 'flinta' | 'slakta' | 'plocka' | 'pyssla' | 'smida';
+export const SLAG_RORELSE: Record<Slag, ArbetsRorelse | 'ingen'> = {
+  samla: 'plocka', jaga: 'ingen', fiska: 'ingen', tra: 'hugga', bygga: 'bygga', hantverk: 'pyssla',
+  bara: 'ingen', elda: 'plocka', odla: 'grava', vila: 'ingen', prata: 'ingen', leka: 'ingen',
+};
 export const slagIkon = (k: Slag) => k === 'vila' ? 'zzz' : k === 'prata' ? undefined : 'a_' + k;
 // pixelsymbolen över huvudet: slagets, annars handlingens egen (ikon)
 export const actIkon = (a: Act) => { const sl = ACTS[a].slag; return ACTS[a].ikon ?? (sl ? slagIkon(sl) : undefined); }; // en egen symbol går före slagets (skattningen, steg 11.14.1)
@@ -93,9 +101,12 @@ export interface ActDef {
   syn?: true; // arbetet går sämre för den som ser dåligt (steg 8.2.2)
   yrke?: string | readonly string[]; // den som gör detta klart mer än andra kallas så (yrkestaggarna, YRKEN i seder.ts), och den som har en rival i yrket gör det flitigare (rivalFlit i ekonomi.ts). En handling som hör till två yrken har en lista
   slag?: Slag; // slaget av arbete, som syns som en symbol över huvudet medan den görs (SLAG)
+  rorelse?: ArbetsRorelse | 'ingen'; // arbetets rörelse i bilden när den är en annan än slagets (SLAG_RORELSE, steg 16.3.387)
   skiva?: keyof typeof SKIVOR; // skivan i tårtan över personens tid, när det inte är slagets (SKIVOR, steg 16.3.334): handeln är inget umgänge fast man pratar
   sitta?: true; // görs sittande när det finns en plats att sitta på (bilden, ui/stalle.ts); annars står man
-  vidRutan?: true; // arbetet görs på en ruta (ett träd, en stam, en stubbe): figuren står på en ruta intill, vänd mot den (ui/stalle.ts)
+  liggAnnars?: true; // utan sittplats ligger man på marken i stället för att stå (vilan, steg 10.2.76 och 16.3.394; ui/stalle.ts)
+  vidRutan?: true; // arbetet görs på en ruta (ett träd, en stam, en stubbe) eller på djuret som står där: figuren står på en ruta intill, vänd mot den (ui/stalle.ts)
+  hallerDjur?: true; // arbetet görs på tamdjuret task.ref, som hålls på plats så länge uppgiften är i fasen do (halls i hage.ts, steg 16.3.449)
   vaksam?: true; // den som gör det håller ögonen öppna och överraskas inte av en anfallare (steg B.52)
   ute?: true; // görs utomhus: platsen är den lediga rutan utan rum närmast den vanliga platsen (friUteNear, steg 15.1.61)
   ansikte?: 'arg' | 'lugn' | 'radd'; // ansiktet handlingen ger i striden (ui/stridansikte.ts): arg, allvarlig eller rädd
@@ -188,14 +199,14 @@ const DEF = {
   samla: { syn: true, namn: 'Samlar bär och rötter', yrke: 'Samlare', slag: 'samla', redskap: { korg: { namn: 'Samlar bär och rötter med korg', tar: 'Tar en korg.', ger: 1.9, haller: 32 }, benspade: { namn: 'Gräver rötter med spaden', tar: 'Tar benspaden.', rotter: 2, haller: 40 } }, slits: { enhet: 'bär och rötter', per: 'ger' }, arbete: 'samla', behov: 'mat', tand: true, bas: 0.4, sasong: [0.4, 1.0, 1.25, 1.4], egenskap: 'uthallighet', ger: 'bar', fangst: { rotter: 0.8, bar: 0.14, svamp: 0.06 }, resurs: 'samla', fart: 100, runda: { r: 3, leta: 'letar efter bär', plock: 'plockar bär' }, mal: { tand: { namn: 'Samlar tändmaterial', leta: 'letar efter hö och kvistar', plock: 'plockar hö och kvistar' }, torrgras: { namn: 'Samlar hö', leta: 'letar efter hö', plock: 'plockar hö' }, grenar: { namn: 'Samlar grenar', leta: 'letar efter grenar', plock: 'plockar grenar' }, flinta: { namn: 'Letar efter flinta', leta: 'letar efter flinta', plock: 'letar bland stenarna', skal: 'Byn behöver flinta' }, sten: { namn: 'Letar efter stenar', leta: 'letar efter stenar', plock: 'letar bland stenarna', skal: 'Byn behöver stenar' }, fron: { namn: 'Plockar vilda frön', leta: 'letar efter vilda grödor', plock: 'plockar frön' }, rolleka: { namn: 'Plockar rölleka', leta: 'letar efter rölleka', plock: 'plockar rölleka' }, blomma: { namn: 'Plockar blommor', leta: 'letar efter blommor', plock: 'plockar blommor' }, mara: { namn: 'Plockar måra', leta: 'letar efter måra', plock: 'plockar måra' }, bolmort: { namn: 'Plockar bolmört', leta: 'letar efter bolmört', plock: 'plockar bolmört' }, flugsvamp: { namn: 'Plockar flugsvamp', leta: 'letar efter flugsvamp', plock: 'plockar flugsvamp' } }, tungt: true, dygn: true, plats: 'ang' },
   jakt: { vaksam: true, syn: true, varjeSlag: true, namn: 'Jagar', yrke: 'Jägare', redskap: { bage: { namn: 'Jagar med pilbåge', tar: 'Tar pilbågen och pilarna.', ger: 2.5, haller: 80 }, jarnspjut: { namn: 'Jagar med spjut', tar: 'Tar ett järnspjut.', ger: 2.5, haller: 80 }, flintspjut: { namn: 'Jagar med spjut', tar: 'Tar ett flintspjut.', ger: 2.5, haller: 20 }, fiskespjut: { namn: 'Jagar med spjut', tar: 'Tar ett träspjut.', ger: 2.5, haller: 5 }, slunga: { namn: 'Jagar med slunga', tar: 'Tar slungan och stenar.', ger: 2, haller: 80 } }, slits: { enhet: 'harar', per: 'gang' }, slag: 'jaga', arbete: 'jakt', behov: 'mat', bas: 0.35, sasong: [0.7, 0.9, 1.0, 1.15], egenskap: 'mod', ger: 'vilt', takt: 0, resurs: 'jakt', vandra: { r: 3, h0: 3, h1: 10, v: 0.7 }, tungt: true, dygn: true, plats: 'ang' },
   fiske: { syn: true, namn: 'Fiskar med händerna', yrke: 'Fiskare', slag: 'fiska', hand: { napp: 0.06, hall: 0.15 }, redskap: { nat: { namn: 'Fiskar med nät', tar: 'Tar nätet.', don: 'nat', napp: 0.3, hall: 0.85, haller: 400 }, metspo: { namn: 'Metar', tar: 'Tar ett metspö och gräver fram mask.', don: 'metspo', bete: true, napp: 0.17, hall: 0.65, haller: 200 }, jarnspjut: { namn: 'Fiskar med spjut', tar: 'Tar ett järnspjut.', don: 'spjut', napp: 0.13, hall: 0.5, haller: 960 }, flintspjut: { namn: 'Fiskar med spjut', tar: 'Tar ett flintspjut.', don: 'spjut', napp: 0.13, hall: 0.5, haller: 240 }, fiskespjut: { namn: 'Fiskar med spjut', tar: 'Tar ett träspjut.', don: 'spjut', napp: 0.13, hall: 0.5, haller: 60 } }, slits: { enhet: 'fiskeförsök', per: 'gang' }, arbete: 'fiske', behov: 'mat', vid: 'vatten', bas: 0.4, sasong: [0.45, 1.0, 1.1, 1.0], egenskap: 'uthallighet', ger: 'abborre', takt: 0, resurs: 'fiske', tungt: true, dygn: true, plats: 'strand' },
-  ved: { namn: 'Samlar grenar', yrke: 'Trähuggare', slag: 'tra', arbete: 'ved', behov: 'ved', bas: 1.3, sasong: [0.9, 1, 1, 1], egenskap: 'styrka', ger: 'grenar', takt: 60, vandra: { r: 2, h0: 3, h1: 10, v: 0.6 }, runda: { r: 3, leta: 'letar efter grenar', plock: 'plockar grenar' }, tungt: true, dygn: true, plats: 'skog' },
+  ved: { rorelse: 'plocka', namn: 'Samlar grenar', yrke: 'Trähuggare', slag: 'tra', arbete: 'ved', behov: 'ved', bas: 1.3, sasong: [0.9, 1, 1, 1], egenskap: 'styrka', ger: 'grenar', takt: 60, vandra: { r: 2, h0: 3, h1: 10, v: 0.6 }, runda: { r: 3, leta: 'letar efter grenar', plock: 'plockar grenar' }, tungt: true, dygn: true, plats: 'skog' },
   leka: { namn: 'Leker', nara: true, slag: 'leka', vandra: { r: 2, h0: 2, h1: 6, v: 1.3 }, social: true, dygn: true, plats: 'lek' },
   // sporten (steg 4.3.1, sport.ts): på en plats i byn under fritiden; task.tool är sporten och task.ref matchens start
   // verktyg: namnen per sport står i SPORTER (sport.ts)
   sport: { namn: 'Spelar', nara: true, verktyg: {} as Record<string, string>, slag: 'leka', vandra: { r: 2, h0: 2, h1: 6, v: 1.3 }, social: true, dygn: true, plats: 'lek' },
   // publiken (steg 10.7.16, sport.ts): står i en ring runt matchen och hejar; task.tool är sporten och task.ref matchens start
   titta: { namn: 'Tittar på matchen', verktyg: {} as Record<string, string>, slag: 'prata', vila: true, lugn: true, social: true, dygn: true, stilla: true, plats: 'lek' },
-  vila: { namn: 'Vilar', sitta: true, yrke: 'Dagdrivare', slag: 'vila', vila: true, dygn: true, plats: 'sang' },
+  vila: { namn: 'Vilar', sitta: true, liggAnnars: true, yrke: 'Dagdrivare', slag: 'vila', vila: true, dygn: true, plats: 'sang' },
   samtal: { namn: 'Samtalar', nara: true, sitta: true, slag: 'prata', vila: true, lugn: true, social: true, tilltal: true, dygn: true, plats: 'elden', varjeSlag: true },
   ata: { namn: 'Äter vid förrådet', tecken: '🍽️', vila: true, lugn: true, dygn: true, stilla: true }, // den hungrige går till maten (steg 11.1.77)
   maltid: { namn: 'Äter vid bordet', nara: true, sitta: true, tecken: '🍽️', vila: true, lugn: true, social: true, skamfri: true, dygn: true, stilla: true, plats: 'bord' }, // steg 2.2.15
@@ -216,7 +227,7 @@ const DEF = {
   larmhjalp: { vaksam: true, namn: 'Håller sig bakom kämparna', ansikte: 'arg', tecken: '🤲', social: true, skamfri: true, dygn: true, stilla: true, nodFri: true, fortsatter: ['varg', 'rop'] as const }, // steg 9.2.116
   sova: { namn: 'Sover', sover: true, nara: true, slag: 'vila', under: { go: 'går och lägger sig' }, vila: true, stilla: true, plats: 'sang' },
   elda: { namn: 'Lägger ved på elden', yrke: 'Eldvaktare', slag: 'elda', under: { go: 'hämtar ved', back: 'bär ved till elden' }, ger: 'ved', behaller: 'borda' },
-  tanda: { namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true },
+  tanda: { rorelse: 'pyssla', namn: 'Försöker tända elden', yrke: 'Eldvaktare', slag: 'elda', varjeSlag: true },
   flyttaeld: { namn: 'Flyttar elden', yrke: 'Eldvaktare', slag: 'elda', tungt: true }, // steg 2.10.4: släcker elden och bär stenarna till en ny eldplats (eldflytt.ts)
   varma: { namn: 'Värmer sig vid elden', tecken: '♨️', vila: true, lugn: true, social: true, skamfri: true, plats: 'elden' },
   svalka: { namn: 'Svalkar sig', tecken: '🌳', vila: true, lugn: true, social: true, skamfri: true, dygn: true, stilla: true, plats: 'skugga' }, // steg 2.3.13
@@ -234,11 +245,11 @@ const DEF = {
   hosDod: { namn: 'Är hos den döda', tecken: '✨', ikon: 'a_be', under: { go: 'går till den döda' }, framme: true, stilla: true, skamfri: true, vidKropp: true, framfor: true }, // den som fått beskedet (steg 16.3.476, dodVal i liv.ts)
   ritual: { namn: 'Är med på en ritual', tecken: '✨', ikon: 'a_be', stilla: true, social: true, tyst: true, dygn: true },
   begrava: { smutsar: true, namn: 'Går för att ta hand om en död', tecken: '✨', ikon: 'a_be', framme: true, stilla: true },
-  skriva: { namn: 'Skriver', yrke: 'Skrivare', tecken: '📜', ikon: 'pergament', framme: true, stilla: true }, // ett blad på fritiden (steg 10.6.5, skrift.ts)
+  skriva: { rorelse: 'pyssla', namn: 'Skriver', yrke: 'Skrivare', tecken: '📜', ikon: 'pergament', framme: true, stilla: true }, // ett blad på fritiden (steg 10.6.5, skrift.ts)
   lasa: { namn: 'Läser', tecken: '📜', ikon: 'blad', framme: true, stilla: true }, // ett skrivet blad där det ligger
   runsten: { namn: 'Reser en sten', yrke: 'Skrivare', slag: 'bygga', framme: true, stilla: true }, // steg 10.6.1 (skrift.ts)
   gravvard: { namn: 'Gör vården på en grav', slag: 'bygga', framme: true, stilla: true }, // steg 10.4.2
-  grava: { namn: 'Gräver en grav', slag: 'bygga', tungt: true, framme: true, stilla: true, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'gravar', per: 'gang' }, framfor: true },
+  grava: { rorelse: 'grava', namn: 'Gräver en grav', slag: 'bygga', tungt: true, framme: true, stilla: true, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'gravar', per: 'gang' }, framfor: true },
   foder: { namn: 'Föder barn', nara: true, tecken: '🧒', ikon: 'foder', stilla: true, nodFri: true, fortsatter: ['brand', 'tornado', 'varg', 'rop'] as const }, // steg 9.5.29
   forlossa: { namn: 'Hjälper till vid en förlossning', nara: true, tecken: '🩹', stilla: true, hosModern: true }, // steg 9.5.29
   barmat: { namn: 'Bär mat till någon', tecken: '🍽️', under: { go: 'hämtar mat', back: 'bär mat' }, framme: true }, // steg 11.12.2 (fangelse.ts)
@@ -259,18 +270,18 @@ const DEF = {
   hugga: { namn: 'Hugger ved av ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', ger: 'ved', takt: 20, tungt: true },
   // virket (steg 4.5.5.2): kluvna stockar ur en fälld stam, till stationerna och möblerna. Ett projekt (projekt.ts)
   klyva: { namn: 'Klyver virke ur ett fällt träd', vidRutan: true, yrke: 'Trähuggare', slag: 'tra', redskap: { jarnyxa: { haller: 400, kravs: true, ger: 3 }, yxa: { haller: 85, kravs: true } }, slits: { enhet: 'träd' }, arbete: 'ved', ger: 'virke', takt: 5, tungt: true },
-  yxa: { namn: 'Gör en yxa av en pinne och flinta', slag: 'hantverk', hantverk: true, plats: 'station' },
-  spjut: { namn: 'Täljer ett spjut', yrke: 'Spjutmakare', verktyg: { flintspjut: 'Gör ett flintspjut' }, slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' },
+  yxa: { rorelse: 'flinta', namn: 'Gör en yxa av en pinne och flinta', slag: 'hantverk', hantverk: true, plats: 'station' },
+  spjut: { rorelse: 'flinta', namn: 'Täljer ett spjut', yrke: 'Spjutmakare', verktyg: { flintspjut: 'Gör ett flintspjut' }, slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' },
   nat: { namn: 'Knyter ett nät', yrke: 'Korgmakare', slag: 'hantverk', hantverk: true, plats: 'station' }, // bara vid slöjdbänken (steg 9.6.16)
   metspo: { namn: 'Gör ett metspö', yrke: 'Snickare', slag: 'hantverk', hantverk: true, plats: 'station' },
-  kniv: { namn: 'Gör en flintkniv', slag: 'hantverk', hantverk: true, plats: 'station' },
-  slakta: { smutsar: true, namn: 'Slaktar vilt med kniven', yrke: 'Slaktare', ikon: 'a_kniv', slag: 'hantverk', redskap: { jarnkniv: { haller: 1000, kravs: true, fart: 3, kvalitet: 1.5 }, kniv: { haller: 250, kravs: true } }, slits: { enhet: 'djur', per: 'gang' }, hantverk: true, social: true, tyst: true, stilla: true, framme: true, verb: 'slaktar', plats: 'station' },
+  kniv: { rorelse: 'flinta', namn: 'Gör en flintkniv', slag: 'hantverk', hantverk: true, plats: 'station' },
+  slakta: { rorelse: 'slakta', smutsar: true, namn: 'Slaktar vilt med kniven', yrke: 'Slaktare', ikon: 'a_kniv', slag: 'hantverk', redskap: { jarnkniv: { haller: 1000, kravs: true, fart: 3, kvalitet: 1.5 }, kniv: { haller: 250, kravs: true } }, slits: { enhet: 'djur', per: 'gang' }, hantverk: true, social: true, tyst: true, stilla: true, framme: true, verb: 'slaktar', plats: 'station' },
   promenad: { namn: 'Tar en promenad', tecken: '🚶', tur: { r: 10, se: 0.35 }, dygn: true },
   bada: { tvattar: true, namn: 'Badar i sjön', tecken: '🏊', dygn: true },
   bara: { namn: 'Bär in saker till lagret', slag: 'bara' },
   strand: { namn: 'Sitter vid stranden och ser ut över vattnet', tecken: '🌊', dygn: true },
-  hugga_sten: { namn: 'Hugger sten', yrke: 'Stenhuggare', slag: 'hantverk', hantverk: true, verb: 'hugger', plats: 'station' }, // vid stenhuggarplatsen (steg 7.5.1)
-  klyva_plank: { namn: 'Klyver plankor', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'klyver', plats: 'station', redskap: { sag: { haller: 300, fart: 3 } } }, // vid klyvplatsen; sågen som ligger där gör en planka på en tredjedel av tiden (steg 12.5.1)
+  hugga_sten: { rorelse: 'flinta', namn: 'Hugger sten', yrke: 'Stenhuggare', slag: 'hantverk', hantverk: true, verb: 'hugger', plats: 'station' }, // vid stenhuggarplatsen (steg 7.5.1)
+  klyva_plank: { rorelse: 'hugga', namn: 'Klyver plankor', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'klyver', plats: 'station', redskap: { sag: { haller: 300, fart: 3 } } }, // vid klyvplatsen; sågen som ligger där gör en planka på en tredjedel av tiden (steg 12.5.1)
   koka_vatten: { namn: 'Kokar vatten', slag: 'hantverk', hantverk: true, verb: 'kokar', plats: 'station' }, // i en lerkruka vid elden eller i örtköket (steg 9.5.25)
   ...saltas(), // fisken (steg 9.6.19) och varje köttslag (steg 10.3.14) saltas för sig, en rad i SALTAS var (steg 16.3.146)
   krossa_saft: { namn: 'Gör saft', slag: 'hantverk', hantverk: true, verb: 'krossar bär', plats: 'elden' }, // bär till saft i en lerkruka (steg 9.6.9)
@@ -301,7 +312,7 @@ const DEF = {
   gor_leksak: { namn: 'Täljer en leksak', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' }, // steg 7.5.4; vid snickarbänken om byn har en (steg 9.4.5), annars vid elden
   snara: { namn: 'Gör en snara', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // vid fångstbänken (steg 7.5.10)
   bur: { namn: 'Gör en bur', slag: 'hantverk', hantverk: true, verb: 'gör', plats: 'station' }, // vid fångstbänken (steg 10.10.13)
-  grop: { namn: 'Gräver en fångstgrop', slag: 'bygga', verb: 'gräver', redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'gropar', per: 'gang' }, tungt: true, framme: true, stilla: true }, // på plats i skogen, där viltet går (steg 7.5.11 och 10.2.84)
+  grop: { rorelse: 'grava', namn: 'Gräver en fångstgrop', slag: 'bygga', verb: 'gräver', redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'gropar', per: 'gang' }, tungt: true, framme: true, stilla: true }, // på plats i skogen, där viltet går (steg 7.5.11 och 10.2.84)
   byxor: { namn: 'Syr byxor', yrke: 'Skinnsömmare', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // steg 7.7
   mossa: { namn: 'Syr en mössa', yrke: 'Skinnsömmare', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' },
   snoskor: { namn: 'Gör snöskor', yrke: 'Skinnsömmare', slag: 'hantverk', hantverk: true, stilla: true, verb: 'gör', plats: 'station' },
@@ -321,7 +332,7 @@ const DEF = {
   hatt: { namn: 'Flätar en hatt', slag: 'hantverk', hantverk: true, stilla: true, verb: 'flätar', plats: 'station' }, // halmhatten (steg 12.1.34)
   satt_falla: { namn: 'Sätter ut en fälla', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // en färdig fälla ur förrådet; task.tool = sorten, och fällorna i FALLOR lägger sina rader i redskap (fisk.ts, steg 16.3.195)
   mjarde: { namn: 'Flätar en mjärde', slag: 'hantverk', hantverk: true, verb: 'flätar', plats: 'station' }, // bara vid fångstbänken (stationer.ts, steg 7.4.2)
-  vittja: { namn: 'Vittjar mjärden', slag: 'fiska', verb: 'vittjar', behov: 'mat', plats: 'skog' }, // fällan ger mat (det köpet vägs mot, kopbuffert.ts, steg 16.3.153)
+  vittja: { rorelse: 'plocka', namn: 'Vittjar mjärden', slag: 'fiska', verb: 'vittjar', behov: 'mat', plats: 'skog' }, // fällan ger mat (det köpet vägs mot, kopbuffert.ts, steg 16.3.153)
   korg: { namn: 'Flätar en korg av hö', yrke: 'Korgmakare', slag: 'hantverk', hantverk: true, verb: 'flätar', plats: 'station' }, // bara vid slöjdbänken (stationer.ts)
   bensyl: { namn: 'Slipar en bensyl', slag: 'hantverk', hantverk: true, verb: 'slipar', plats: 'station' }, // steg 2.3.2
   rock: { namn: 'Syr en rock', yrke: 'Skinnsömmare', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // bara vid slöjdbänken med bensylen (stationer.ts). Plaggen heter som i PLAGG (klader.ts, steg 3.10.12)
@@ -337,7 +348,7 @@ const DEF = {
   bytHos: { namn: 'Byter hos en granne', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true, dygn: true, fardighet: 'handel', foljer: { fas: 'go' }, framme: true }, // kopbuffert.ts, steg 14.1.15
   marknad: { namn: 'Handlar på marknaden', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true, dygn: true, fardighet: 'handel' }, // marknad.ts, steg 14.1.14
   koaDisk: { namn: 'Väntar vid disken', nara: true, slag: 'prata', skiva: 'handel', social: true, stilla: true }, // kunden (kassa.ts, steg 14.1.6): task.ref är företaget
-  stallaFram: { namn: 'Ställer fram varor', slag: 'hantverk', skiva: 'handel', verb: 'ställer fram varor', fardighet: 'handel', kunna: 0.2 }, // till varubordet (affar.ts, steg 14.1.8)
+  stallaFram: { rorelse: 'plocka', namn: 'Ställer fram varor', slag: 'hantverk', skiva: 'handel', verb: 'ställer fram varor', fardighet: 'handel', kunna: 0.2 }, // till varubordet (affar.ts, steg 14.1.8)
   betjana: { namn: 'Betjänar', yrke: 'Värd', nara: true, slag: 'prata', skiva: 'handel', verb: 'betjänar', fardighet: 'handel', kunna: 0.2, stilla: true, framme: true }, // vid disken (kassa.ts, steg 14.1.6)
   slagtra: { namn: 'Täljer ett slagträ', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' },
   skara_remsor: { namn: 'Skär remsor', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'elden' }, nal: { namn: 'Slipar en bennål', slag: 'hantverk', hantverk: true, verb: 'slipar', plats: 'station' }, // förbanden (steg 9.5.15)
@@ -358,13 +369,13 @@ const DEF = {
   lyra: { namn: 'Gör en lyra', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'täljer', plats: 'station' },
   mal: { namn: 'Binder ett mål', yrke: 'Snickare', slag: 'hantverk', hantverk: true, verb: 'binder', plats: 'station' },
   skara: { namn: 'Gör en skära', slag: 'hantverk', hantverk: true, plats: 'station' }, // till slåttern (steg 9.8.9)
-  slatter: { namn: 'Slår ängen', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'slår', yrke: 'Herde', tungt: true }, // slatter.ts (steg 9.8.9)
+  slatter: { rorelse: 'plocka', namn: 'Slår ängen', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'slår', yrke: 'Herde', tungt: true }, // slatter.ts (steg 9.8.9)
   benspade: { namn: 'Gör en benspade', slag: 'hantverk', hantverk: true, plats: 'station' }, // bara vid slöjdbänken (steg 2.7.2)
   vattensack: { namn: 'Syr en vattensäck', slag: 'hantverk', hantverk: true, fardighet: 'somnad', stilla: true, verb: 'syr', plats: 'station' }, // bara vid slöjdbänken med bensylen (steg 2.10.1)
   lara: { namn: 'Går i lära', yrke: 'Lärare', nara: true, slag: 'hantverk', hantverk: true, kunna: 0.05, stilla: true, verb: 'går i lära', plats: 'elden' }, // lärlingen arbetar bredvid sin mästare (teknik.ts, steg 4.2.3.3); platsen sätts i valet
   forsok: { namn: 'Prövar sig fram', yrke: 'Mästare', slag: 'hantverk', hantverk: true, kunna: 0.05, stilla: true, verb: 'prövar', plats: 'elden' }, // vid försöksplatsen för en teknik på nivå 4–5 (teknik.ts, steg 4.2.1.1); stationen sätts i valet
   tvinna: { namn: 'Tvinnar rep', yrke: 'Hantverkare', slag: 'hantverk', vila: true, lugn: true, hantverk: true, social: true, tyst: true, dygn: true, stilla: true, verb: 'tvinnar', plats: 'station' }, // vid slöjdbänken, annars för hand inne i byn (vid elden när det är kallt, steg 2.10.6)
-  rensa: { smutsar: true, namn: 'Rensar fisk', yrke: 'Slaktare', slag: 'hantverk', hantverk: true, social: true, tyst: true, stilla: true, framme: true, verb: 'rensar', plats: 'station' },
+  rensa: { rorelse: 'slakta', smutsar: true, namn: 'Rensar fisk', yrke: 'Slaktare', slag: 'hantverk', hantverk: true, social: true, tyst: true, stilla: true, framme: true, verb: 'rensar', plats: 'station' },
   brygga: { namn: 'Lägger en sats i bryggkaret', yrke: 'Bryggare', slag: 'hantverk', hantverk: true, ovar: 'matlagning', ikon: 'a_gott', verb: 'brygger', plats: 'station' }, // brygg.ts (steg 9.6.12)
   malta: { namn: 'Blöter korn till malt', yrke: 'Bryggare', slag: 'hantverk', hantverk: true, verb: 'blöter korn', plats: 'station' }, // kornet hängs på torkställningen (brygg.ts, steg 9.6.13)
   branna: { namn: 'Bränner sprit', yrke: 'Bryggare', slag: 'hantverk', hantverk: true, ovar: 'matlagning', ikon: 'a_gott', verb: 'bränner', plats: 'station' }, // vin eller öl i brännpannan (brygg.ts, steg 10.7.26)
@@ -373,26 +384,26 @@ const DEF = {
   baka: { namn: 'Bakar bröd', yrke: 'Kock', slag: 'hantverk', hantverk: true, ovar: 'matlagning', ikon: 'a_gott', verb: 'bakar', plats: 'station' }, // vid bakugnen (matlagning.ts, steg 9.6.23)
   mala_korn: { namn: 'Mal korn till mjöl', slag: 'hantverk', hantverk: true, verb: 'mal', plats: 'station' }, // vid kvarnstenen (steg 9.6.22)
   steka: { namn: 'Steker på stekhällen', yrke: 'Kock', slag: 'hantverk', hantverk: true, kunna: 0.05, ovar: 'matlagning', ikon: 'a_gott', social: true, tyst: true, stilla: true, framme: true, verb: 'steker', plats: 'hard', med: 'stekhall' }, // stekhällen på härden (steg 10.2.87) (matlagning.ts, steg 9.6.21)
-  skramma: { namn: 'Sätter upp en fågelskrämma', slag: 'odla', verb: 'sätter upp en fågelskrämma' }, // odling.ts (steg 9.7.11)
-  avliva: { smutsar: true, namn: 'Slaktar ett djur', ikon: 'a_kniv', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'avlivar', tungt: true }, // boskap.ts (steg 9.8.7)
-  ortPlocka: { namn: 'Plockar örten i krukan', slag: 'odla', verb: 'plockar örten' }, // kruka.ts (steg 10.10.11)
-  ortSatta: { namn: 'Sätter en växt i krukan', slag: 'odla', verb: 'sätter en växt i krukan' }, // kruka.ts (steg 10.10.11)
-  krukaHem: { bar: true, namn: 'Bär sin lerkruka hem', slag: 'hantverk', verb: 'bär krukan hem', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan' } }, // kruka.ts (steg 10.11.17)
-  krukaBranna: { namn: 'Bär en lerkruka till elden', bar: true, slag: 'hantverk', verb: 'bär krukan till elden', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan till elden' } }, // den torra krukan bränns vid elden (kruka.ts, steg 16.3.294)
-  mjolka: { namn: 'Mjölkar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'mjölkar', yrke: 'Herde' }, // boskap.ts (steg 9.8.8)
-  skatta: { namn: 'Skattar bikupan', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', ikon: 'skatta', verb: 'skattar bikupan', yrke: 'Biodlare', redskap: { fackla: { namn: 'Skattar bikupan med en rykande fackla', tar: 'Tar en fackla för röken.', haller: 40 } }, slits: { enhet: 'skattningar', per: 'gang' } }, // bin.ts (steg 10.10.20)
+  skramma: { rorelse: 'bygga', namn: 'Sätter upp en fågelskrämma', slag: 'odla', verb: 'sätter upp en fågelskrämma' }, // odling.ts (steg 9.7.11)
+  avliva: { rorelse: 'slakta', smutsar: true, namn: 'Slaktar ett djur', vidRutan: true, foljer: { fas: 'go', djur: true }, hallerDjur: true, ikon: 'a_kniv', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'avlivar', tungt: true }, // boskap.ts (steg 9.8.7)
+  ortPlocka: { rorelse: 'plocka', namn: 'Plockar örten i krukan', slag: 'odla', verb: 'plockar örten' }, // kruka.ts (steg 10.10.11)
+  ortSatta: { rorelse: 'pyssla', namn: 'Sätter en växt i krukan', slag: 'odla', verb: 'sätter en växt i krukan' }, // kruka.ts (steg 10.10.11)
+  krukaHem: { rorelse: 'plocka', bar: true, namn: 'Bär sin lerkruka hem', slag: 'hantverk', verb: 'bär krukan hem', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan' } }, // kruka.ts (steg 10.11.17)
+  krukaBranna: { rorelse: 'plocka', namn: 'Bär en lerkruka till elden', bar: true, slag: 'hantverk', verb: 'bär krukan till elden', under: { go: 'går till krukan', do: 'tar upp krukan', back: 'bär krukan till elden' } }, // den torra krukan bränns vid elden (kruka.ts, steg 16.3.294)
+  mjolka: { rorelse: 'pyssla', namn: 'Mjölkar djuren', vidRutan: true, foljer: { fas: 'go', djur: true }, hallerDjur: true, fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'mjölkar', yrke: 'Herde' }, // boskap.ts (steg 9.8.8)
+  skatta: { rorelse: 'plocka', namn: 'Skattar bikupan', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', ikon: 'skatta', verb: 'skattar bikupan', yrke: 'Biodlare', redskap: { fackla: { namn: 'Skattar bikupan med en rykande fackla', tar: 'Tar en fackla för röken.', haller: 40 } }, slits: { enhet: 'skattningar', per: 'gang' } }, // bin.ts (steg 10.10.20)
   tatuera: { namn: 'Tatuerar', slag: 'hantverk', verb: 'tatuerar', framme: true, stilla: true }, // tatuering.ts (steg 10.7.5)
-  klippa: { namn: 'Klipper fåren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'klipper', yrke: 'Herde', redskap: { ullsax: { haller: 400, fart: 3 } }, slits: { enhet: 'får', per: 'gang' } }, // boskap.ts (steg 9.8.5); ullsaxen klipper på en tredjedel av tiden mot kniven (steg 12.5.2)
-  hamla: { namn: 'Hamlar en björk', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'hamlar', yrke: 'Herde' }, // lövtäkten (steg 9.8.16, slatter.ts)
-  mata: { namn: 'Matar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'matar', yrke: 'Herde' }, // tamdjur.ts (steg 9.8.1)
-  hage: { namn: 'Sätter staket runt hagen', slag: 'odla', verb: 'sätter staket runt hagen', tungt: true }, // tamdjur.ts (steg 9.8.4); med ref −1 märks en ny hage ut (steg 10.2.36)
-  ang: { namn: 'Märker ut en slåtteräng', slag: 'odla', verb: 'märker ut en äng' }, // slatter.ts (steg 10.2.36)
-  valla: { namn: 'Vallar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'vallar', yrke: 'Herde', foljer: { fas: 'go', djur: true }, framme: true }, // tamdjur.ts (steg 9.8.4)
-  staket: { namn: 'Sätter staket runt fältet', slag: 'odla', verb: 'sätter staket', tungt: true }, // odling.ts (steg 9.7.10)
+  klippa: { rorelse: 'pyssla', namn: 'Klipper fåren', vidRutan: true, foljer: { fas: 'go', djur: true }, hallerDjur: true, fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'klipper', yrke: 'Herde', redskap: { ullsax: { haller: 400, fart: 3 } }, slits: { enhet: 'får', per: 'gang' } }, // boskap.ts (steg 9.8.5); ullsaxen klipper på en tredjedel av tiden mot kniven (steg 12.5.2)
+  hamla: { rorelse: 'hugga', namn: 'Hamlar en björk', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'hamlar', yrke: 'Herde' }, // lövtäkten (steg 9.8.16, slatter.ts)
+  mata: { rorelse: 'plocka', namn: 'Matar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'matar', yrke: 'Herde' }, // tamdjur.ts (steg 9.8.1)
+  hage: { rorelse: 'bygga', namn: 'Sätter staket runt hagen', slag: 'odla', verb: 'sätter staket runt hagen', tungt: true }, // tamdjur.ts (steg 9.8.4); med ref −1 märks en ny hage ut (steg 10.2.36)
+  ang: { rorelse: 'bygga', namn: 'Märker ut en slåtteräng', slag: 'odla', verb: 'märker ut en äng' }, // slatter.ts (steg 10.2.36)
+  valla: { rorelse: 'ingen', namn: 'Vallar djuren', fardighet: 'skotsel', kunna: 0.5, slag: 'odla', verb: 'vallar', yrke: 'Herde', foljer: { fas: 'go', djur: true }, framme: true }, // tamdjur.ts (steg 9.8.4)
+  staket: { rorelse: 'bygga', namn: 'Sätter staket runt fältet', slag: 'odla', verb: 'sätter staket', tungt: true }, // odling.ts (steg 9.7.10)
   rojaSly: { namn: 'Röjer sly', vidRutan: true, slag: 'tra', verb: 'röjer sly', stilla: true }, // en buske, planta eller ett ungträd i ett gångstråk, eller en buske där något ska byggas, utan yxa (skog.ts, steg 13.8.16 och 16.3.202)
   stada: { namn: 'Städar', slag: 'hantverk', verb: 'städar', framme: true, stilla: true, fardighet: 'hantverk', kunna: 0.2 }, // torkar golvet ruta för ruta (stada.ts, steg 14.1.2)
-  sopor: { namn: 'Bär resterna till sophögen', slag: 'hantverk', verb: 'bär bort resterna' }, // rester.ts (steg 9.7.5)
-  tomma_latrin: { smutsar: true, namn: 'Tömmer latrinen i komposten', slag: 'hantverk', verb: 'tömmer latrinen', tungt: true, framme: true }, // framme: krukan från fängelset räknas från framkomsten (steg 16.1.155) // rester.ts (steg 9.7.6)
+  sopor: { rorelse: 'plocka', namn: 'Bär resterna till sophögen', slag: 'hantverk', verb: 'bär bort resterna' }, // rester.ts (steg 9.7.5)
+  tomma_latrin: { rorelse: 'grava', smutsar: true, namn: 'Tömmer latrinen i komposten', slag: 'hantverk', verb: 'tömmer latrinen', tungt: true, framme: true }, // framme: krukan från fängelset räknas från framkomsten (steg 16.1.155) // rester.ts (steg 9.7.6)
   gropa: { namn: 'Lagar festmåltid', yrke: 'Kock', slag: 'hantverk', hantverk: true, ovar: 'matlagning', ikon: 'a_gott', social: true, verb: 'lagar festmåltid', plats: 'station' }, // laddar kokgropen inför en högtid eller ett bröllop (matlagning.ts, steg 10.7.28)
   koka_mat: { namn: 'Lagar mat i krukan', yrke: 'Kock', slag: 'hantverk', hantverk: true, kunna: 0.05, ovar: 'matlagning', ikon: 'a_gott', social: true, stilla: true, verb: 'lagar mat', plats: 'elden' }, // en rätt i lerkrukan, som sedan står på elden (matlagning.ts, steg 9.6.3)
   grilla: { namn: 'Grillar mat över elden', yrke: 'Kock', slag: 'hantverk', hantverk: true, ovar: 'matlagning', ikon: 'a_gott', social: true, tyst: true, stilla: true, framme: true, verb: 'grillar', plats: 'station' }, // bara på grillställningen när elden brinner (matlagning.ts, steg 2.8.1)
@@ -403,34 +414,34 @@ const DEF = {
   odla: { namn: 'Odlar', yrke: 'Odlare', slag: 'odla', verktyg: { roja: 'Röjer ett fält', bereda: 'Gräver upp jorden på fältet', sa: 'Sår', mogen: 'Skördar' }, tungt: true, stilla: true, framme: true },
   dorr: { namn: 'Hänger en dörr', slag: 'bygga', verktyg: { skinndorr: 'Hänger en hud i dörröppningen', tradorr: 'Hänger en dörr av trä i dörröppningen', lasdorr: 'Hänger en låst dörr i dörröppningen' }, hantverk: true, stilla: true, framme: true, framfor: true }, // i en öppning (DORRAR i byggnad.ts, steg 2.2.16); task.tool = sorten
   talgljus: { namn: 'Gör ett talgljus', verktyg: { vaxljus: 'Gör ett vaxljus' }, slag: 'hantverk', hantverk: true, verb: 'doppar', plats: 'station' },
-  ljus: { namn: 'Ställer fram ett ljus', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // på ett bord eller en hylla inne (ljus.ts, steg 6.3.8)
+  ljus: { rorelse: 'plocka', namn: 'Ställer fram ett ljus', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // på ett bord eller en hylla inne (ljus.ts, steg 6.3.8)
   dorrpost: { namn: 'Snider dörrposter', verktyg: { dorrposter: 'Snider dörrposter' }, slag: 'hantverk', hantverk: true, verb: 'snider', plats: 'station' }, // snideriet (steg 16.3.19)
   gavel: { namn: 'Snider ett gavelhuvud', verktyg: { gavelhuvud: 'Snider ett gavelhuvud' }, slag: 'hantverk', hantverk: true, verb: 'snider', plats: 'station' },
   sate: { namn: 'Gör en sittplats', verktyg: { pall: 'Gör en pall', stol: 'Gör en stol' }, slag: 'hantverk', hantverk: true, verb: 'fogar', plats: 'station' }, // pallen och stolen vid snickarbänken (steg 12.4.4, mobler.ts)
   pryda: { namn: 'Sätter upp en prydnad', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // dörrposterna och gavelhuvudet (prydnad.ts, steg 16.3.20)
-  satta: { namn: 'Ställer en sittplats vid bordet', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // pallen eller stolen i stället för stubben (steg 12.4.4, mobler.ts)
+  satta: { rorelse: 'plocka', namn: 'Ställer en sittplats vid bordet', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // pallen eller stolen i stället för stubben (steg 12.4.4, mobler.ts)
   ysta: { namn: 'Ystar ost', slag: 'hantverk', hantverk: true, verb: 'ystar', plats: 'elden' }, // mjölk i en kruka vid elden (steg 12.4.7, TILLVERKA)
-  fyrfat: { namn: 'Lägger kol i fyrfatet', slag: 'bygga', stilla: true, framme: true, plats: 'station', verb: 'lägger kol i fyrfatet' }, // fyrfatets glöd (steg 12.4.11, mobler.ts)
+  fyrfat: { rorelse: 'plocka', namn: 'Lägger kol i fyrfatet', slag: 'bygga', stilla: true, framme: true, plats: 'station', verb: 'lägger kol i fyrfatet' }, // fyrfatets glöd (steg 12.4.11, mobler.ts)
   penna: { namn: 'Skär en fjäderpenna', slag: 'hantverk', hantverk: true, verb: 'skär', plats: 'elden' }, // för hand (steg 12.4.14, skrift.ts)
   tunna: { namn: 'Laggar en tunna', slag: 'hantverk', hantverk: true, verb: 'laggar', plats: 'station' }, // vid snickarbänken (steg 12.4.6, tunna.ts)
   oljelampa: { namn: 'Formar en oljelampa', slag: 'hantverk', hantverk: true, fardighet: 'krukmakeri', verb: 'formar', plats: 'elden' }, // på drejskivan om byn har en, annars för hand (steg 12.4.2, ljus.ts)
-  fyll_lampa: { namn: 'Fyller oljelampan', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // med brännolja, på bordet eller hyllan (steg 12.4.2, ljus.ts)
+  fyll_lampa: { rorelse: 'pyssla', namn: 'Fyller oljelampan', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // med brännolja, på bordet eller hyllan (steg 12.4.2, ljus.ts)
   // skogsvården (steg 6.5.2, skogsvard.ts): en planta grävs upp och bärs dit byn vill ha skog
   plantera: { namn: 'Flyttar en planta', slag: 'odla', under: { go: 'går till plantan', do: 'gräver upp plantan', back: 'bär plantan' }, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'plantor', per: 'gang' }, tungt: true, framme: true },
-  lera: { namn: 'Gräver lera', yrke: 'Krukmakare', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // vid stranden (lera.ts, steg 9.4.10)
+  lera: { rorelse: 'grava', namn: 'Gräver lera', yrke: 'Krukmakare', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // vid stranden (lera.ts, steg 9.4.10)
   plockaMossa: { namn: 'Plockar mossa', slag: 'samla', arbete: 'samla', takt: 0, framme: true }, // i myren, för hand (mossa.ts, steg 12.1.6)
-  malm: { namn: 'Gräver malm', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren (malm.ts, steg 12.1.2)
-  torv: { namn: 'Gräver torv', slag: 'tra', arbete: 'ved', ger: 'blottorv', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren, när byn behöver ved (torv.ts, steg 12.1.3)
+  malm: { rorelse: 'grava', namn: 'Gräver malm', slag: 'samla', arbete: 'samla', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren (malm.ts, steg 12.1.2)
+  torv: { rorelse: 'grava', namn: 'Gräver torv', slag: 'tra', arbete: 'ved', ger: 'blottorv', takt: 0, redskap: { benspade: { tar: 'Tar benspaden.', haller: 40, kravs: true } }, slits: { enhet: 'turer', per: 'gang' }, tungt: true, framme: true }, // i myren, när byn behöver ved (torv.ts, steg 12.1.3)
   kola: { namn: 'Kolar', yrke: 'Kolare', slag: 'hantverk', fardighet: 'smide', tungt: true, plats: 'station', verb: 'kolar' }, // vid kolmilan (brann.ts, steg 12.2.1)
   blasa: { namn: 'Blåser järn', yrke: 'Smed', slag: 'hantverk', fardighet: 'smide', tungt: true, plats: 'station', verb: 'blåser' }, // vid blästerugnen (brann.ts, steg 12.2.3)
-  jarnhjalm: { namn: 'Smider en järnhjälm', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, ringbrynja: { namn: 'Smider en ringbrynja', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, // i smedjan (steg 12.2.9)
-  spanne: { namn: 'Smider ett spänne', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, // i smedjan (steg 12.2.10)
-  smida: { namn: 'Smider', yrke: 'Smed', slag: 'hantverk', hantverk: true, fardighet: 'smide', plats: 'station', verb: 'smider' }, smida_pilar: { namn: 'Smider pilar', slag: 'hantverk', hantverk: true, fardighet: 'smide', plats: 'station', verb: 'smider' }, // steg 13.4.2 // vid städet i smedjan (smedja.ts, steg 12.2.4)
+  jarnhjalm: { rorelse: 'smida', namn: 'Smider en järnhjälm', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, ringbrynja: { rorelse: 'smida', namn: 'Smider en ringbrynja', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, // i smedjan (steg 12.2.9)
+  spanne: { rorelse: 'smida', namn: 'Smider ett spänne', slag: 'hantverk', hantverk: true, fardighet: 'smide', verb: 'smider', plats: 'station' }, // i smedjan (steg 12.2.10)
+  smida: { rorelse: 'smida', namn: 'Smider', yrke: 'Smed', slag: 'hantverk', hantverk: true, fardighet: 'smide', plats: 'station', verb: 'smider' }, smida_pilar: { rorelse: 'smida', namn: 'Smider pilar', slag: 'hantverk', hantverk: true, fardighet: 'smide', plats: 'station', verb: 'smider' }, // steg 13.4.2 // vid städet i smedjan (smedja.ts, steg 12.2.4)
   passa: { namn: 'Ser till bränningen', yrke: 'Kolare', slag: 'hantverk', fardighet: 'smide', plats: 'station', verb: 'ser till' }, // tillsynen vid en bränning (brann.ts, steg 12.2.2)
-  bryta: { namn: 'Bryter sten vid berget', slag: 'bygga', tungt: true, framme: true, redskap: { jarnhacka: { haller: 150, fart: 3 } }, slits: { enhet: 'stenar', per: 'gang' } }, // en byggsten, som blir liggande där (byggsten.ts, steg 10.10.5); järnhackan bryter tre gånger så fort (steg 12.5.4)
+  bryta: { rorelse: 'flinta', namn: 'Bryter sten vid berget', slag: 'bygga', tungt: true, framme: true, redskap: { jarnhacka: { haller: 150, fart: 3 } }, slits: { enhet: 'stenar', per: 'gang' } }, // en byggsten, som blir liggande där (byggsten.ts, steg 10.10.5); järnhackan bryter tre gånger så fort (steg 12.5.4)
   stubbe: { namn: 'Gräver bort en stubbe', vidRutan: true, slag: 'odla', redskap: { benspade: { tar: 'Tar benspaden.', haller: 40 } }, slits: { enhet: 'stubbar', per: 'gang' }, tungt: true, framme: true, framfor: true }, // där något ska byggas (skog.ts, steg 6.5.7)
-  baraStation: { namn: 'Bär en möbel', slag: 'bygga', hantverk: true, kunna: 0.05, framme: true, tungt: true, verb: 'bär', under: { go: 'går till möbeln', back: 'bär möbeln' } }, // lyfter, bär och ställer ner en station (stationer.ts, steg 16.1.159)
-  taIsar: { namn: 'Plockar isär', slag: 'hantverk', hantverk: true, kunna: 0.05, stilla: true, framme: true, tungt: true, verb: 'plockar isär', plats: 'station' }, // en station som är för tung att bära (steg 16.1.159)
+  baraStation: { rorelse: 'ingen', namn: 'Bär en möbel', slag: 'bygga', hantverk: true, kunna: 0.05, framme: true, tungt: true, verb: 'bär', under: { go: 'går till möbeln', back: 'bär möbeln' } }, // lyfter, bär och ställer ner en station (stationer.ts, steg 16.1.159)
+  taIsar: { rorelse: 'plocka', namn: 'Plockar isär', slag: 'hantverk', hantverk: true, kunna: 0.05, stilla: true, framme: true, tungt: true, verb: 'plockar isär', plats: 'station' }, // en station som är för tung att bära (steg 16.1.159)
   uppsatt: { namn: 'Sätter upp en fackla', slag: 'bygga', hantverk: true, kunna: 0.05, stilla: true, framme: true }, // där folk ofta är vakna i mörker (ljus.ts, steg 6.3.7)
   tillbehor: { namn: 'Gör ett tillbehör', yrke: 'Snickare', slag: 'hantverk', verktyg: {}, hantverk: true, stilla: true, framme: true }, // till en station eller möbel (TILLBEHOR i stationer.ts); task.tool = sorten
   // utbrotten (steg 3.2.2, humor.ts): den som mår mycket dåligt brister ut. Platsen väljs i val.ts (utbrottVal). Symbolen är gradens
@@ -441,7 +452,7 @@ const DEF = {
   skams: { namn: 'Skäms och håller sig undan', tecken: '😔', dygn: true, stilla: true, plats: 'avsides' }, // straffet skam (steg 3.5.3, styre.ts)
   elak: { namn: 'Är elak mot någon', tecken: '😠', ikon: 'utb2', dygn: true, stilla: true },
   skvallra: { namn: 'Talar illa om någon', tecken: '🗣️', ikon: 'utb2', dygn: true, stilla: true }, // steg 3.3.3 (rykten.ts)
-  krossa: { namn: 'Slår sönder något', tecken: '💥', ikon: 'utb2', dygn: true, stilla: true },
+  krossa: { rorelse: 'flinta', namn: 'Slår sönder något', tecken: '💥', ikon: 'utb2', dygn: true, stilla: true },
   undan: { vaksam: true, namn: 'Går undan för tornadon', tecken: '🌪️', stilla: true, fortsatter: ['brand', 'tornado', 'rop'] as const }, // steg 3.8.4 (tornado.ts)
   // eldsvådorna (steg 3.8.5, brand.ts): de vuxna släcker en eld nära byn, med vattensäcken (fylls vid vattnet och töms över
   // elden) eller med händerna, och de andra går undan
@@ -471,7 +482,7 @@ const DEF = {
   // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
   gastSamtal: { namn: 'Samtalar', tecken: '💬', slag: 'prata', gast: ['torg'] as const },
   gastPromenad: { namn: 'Går omkring i byn', tecken: '🚶', gast: ['torg'] as const },
-  gastVila: { namn: 'Vilar', tecken: '🪑', gast: ['torg'] as const },
+  gastVila: { namn: 'Vilar', sitta: true, liggAnnars: true, tecken: '🪑', ikon: 'zzz', gast: ['torg'] as const },
   gastTitta: { namn: 'Ser på', tecken: '👁', gast: ['torg'] as const },
   plundra: { namn: 'Plundrar byn', tecken: '💰', gast: ['rovare'] as const },
   gastFly: { namn: 'Flyr från byn', tecken: '🏃', gast: ['rovare', 'framling'] as const },

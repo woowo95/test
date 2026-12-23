@@ -1,4 +1,4 @@
-import { type Brist, type PlatsRegel, stationRader } from './stationfalt';
+import { type Brist, type PlatsRegel, SATSER, type SatsVara, stationRader } from './stationfalt';
 import type { OlyckaDef } from './halsa';
 import { sittTrangsel } from './trangsel';
 import { bestamd, husIMening } from './ord';
@@ -17,7 +17,7 @@ import { Ting, newTing, freeTools, nTools, redskapSlitet, tingOf, wearTool, inge
 import { BYN, kyrkaId } from './egendom';
 import { troOf } from './religion';
 import { troshusRum, trosMobelBrist } from './troshus';
-import { agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
+import { agarFamilj, capacity, LAGER, Zone, amountOf, eldRutor, isStored, stacksOf, ingetIElden, bordanAv, flyttaLager, inZone, heltFordelat, laggPaRutan, ownsId, pilesInne, put, stallBorta, usable, use, zoneAt, zonesOf } from './lager';
 import { PLATS } from './plats';
 import { balans } from './balans';
 import { Hus, Rum, bitAt, blocked, freeNear, gridOf, housesOf, husById, roofed, roomAt, touch } from './byggnad';
@@ -757,7 +757,17 @@ export function mattaAt(s: State, x: number, y: number) {
 // är rutan en plats vid ett bord (en stubbe)?
 export const sittAt = (s: State, x: number, y: number) => !!s.stationer?.length && x >= 0 && y >= 0 && x < W && stationRutor(s).sitt.has(Math.floor(y) * W + Math.floor(x));
 // den färdiga station där handlingen görs, om byn har en. Med p: bara en station där det finns plats åt p (steg 4.5.3.6)
-export const stationFor = (s: State, act: Act, p?: Person) => stationerOf(s).find(t => isKlar(t) && helStation(s, t) && stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p))); // bara en hel station (steg 9.4.2)
+// Finns flera går hen till den där satsen väntar på att elden tänds igen, och sist till en som ska bort (steg 16.3.450)
+export function stationFor(s: State, act: Act, p?: Person) {
+  const kan = (t: Station) => isKlar(t) && helStation(s, t) && !!stationDef(t.k)?.gor.includes(act) && framFri(s, t) && (!p || !stationFull(s, t, p)); // bara en hel station (steg 9.4.2)
+  let b: Station | undefined, br = Infinity;
+  for (const t of stationerOf(s)) {
+    if (!stationDef(t.k)?.gor.includes(act)) continue;
+    const r = !t.eld?.lit && satsEld(s, t) > 0 ? 0 : skaBort(t) ? 2 : 1;
+    if (r < br && kan(t)) { b = t; br = r; if (!r) break; }
+  }
+  return b;
+}
 // hur många som kan arbeta vid stationen samtidigt (steg 4.5.3.6): registrets `samtidigt`, annars en vid en arbetsstation
 // (arbetsbänkarna) och hur många som helst vid de andra
 const samtidigt = (d?: StationDef) => d?.samtidigt ?? (arbetar(d) ? 1 : Infinity);
@@ -779,6 +789,29 @@ export function trangtVidStation(s: State): string | undefined {
     if (n > samtidigt(d)) return `${d?.namn ?? t.k} vid ${t.x},${t.y}: ${n} arbetar, plats för ${samtidigt(d)}`;
   }
   return undefined;
+}
+// arbetar någon annan än p vid stationen t, eller är på väg dit för att arbeta? (dar: bara den som står där och arbetar)
+export const nagonArbetar = (s: State, t: Station, p?: Person, dar = false) => living(s).some(q => q !== p && (!dar || q.task?.phase === 'do') && arbetarVid(t, q));
+// ---------- det som ligger i stationen (steg 16.3.450, registret SATSER i stationfalt.ts) ----------
+const SATSRADER = () => Object.values(SATSER);
+export const harSats = (s: State, t: Station) => SATSRADER().some(r => r.i(s, t));
+// så många timmar till stationens egen eld behöver brinna för det som ligger i den (degen, spriten, det som röks)
+export const satsEld = (s: State, t: Station) => SATSRADER().reduce((m, r) => r.eldTim && r.i(s, t) ? Math.max(m, r.eldTim(s, t)) : m, 0);
+// stationen t ska bäras undan eller plockas isär: då läggs ingen ny sats i den, så att väntan på den som ligger där tar slut
+export const skaBort = (t: Station) => !!t.flytt || !!t.isar;
+// stationen t finns inte längre: det som låg i den hamnar på marken där man stod och arbetade vid den, i hela saker. Brann
+// stationen upp (brann) är bara det kvar som inte brinner
+function satsUt(s: State, t: Station, brann = false) {
+  const ut: SatsVara[] = [];
+  for (const r of SATSRADER()) if (r.i(s, t)) { ut.push(...r.ut?.(s, t) ?? []); r.bort(s, t); count(s, 'satsUt'); }
+  const at = vidStation(t);
+  for (const v of ut) {
+    if (brann && !SAKER[v.k]?.brinnerInte) continue;
+    const n = Math.floor(v.n + 1e-9), ags = Object.keys(v.ag ?? {}).filter(o => { const q = byId(s, Number(o)); return !!q && alive(q); }), tot = Object.values(v.ag ?? {}).reduce((a, b) => a + b, 0) || 1;
+    const del = heltFordelat([...ags.map(o => v.ag![o]!), Math.max(0, tot - ags.reduce((a, o) => a + v.ag![o]!, 0))], n); // den sista delen är byns
+    const ag: Record<string, number> = {}; ags.forEach((o, i) => { if (del[i]! > 0) ag[o] = del[i]!; });
+    laggPaRutan(s, v.k, n, at.x, at.y, ag);
+  }
 }
 export const stationFull = (s: State, t: Station, p?: Person) => living(s).filter(q => q !== p && arbetarVid(t, q)).length >= samtidigt(stationDef(t.k));
 // rutorna framför en arbetsstation (steg 3.6.6): där står den som arbetar, och där får inget annat stå än sittplatsen.
@@ -1449,7 +1482,6 @@ function utanLager(s: State) {
   const borta = fv.filter(t => zoneAt(s, t.x, t.y) < 0 && !stationDef(t.k)?.hird /* hirdhusets ställ står utan lagerplats (steg 15.5.2) */ || (!s.flod && (stanger(t) || utom(t))) || iVag(t));
   if (!borta.length) return;
   s.stationer = stationerOf(s).filter(t => !borta.includes(t));
-  s.byggV = (s.byggV ?? 0) + 1;
   tomt(s, borta);
   for (const t of borta) { const d = stationDef(t.k)!, [best, den] = bestamd(d.namn, d.ett); log(s, `${stor(best)} togs isär ${zoneAt(s, t.x, t.y) < 0 ? 'när lagret flyttades' : utom(t) ? `eftersom ingen kom åt ${den}` : iVag(t) ? `eftersom ${den} stod där man arbetar vid en bänk` : `eftersom ${den} stängde in en del av lagret`}.`, 'world'); }
 }
@@ -1983,16 +2015,19 @@ function flytta(s: State, t: Station, at: { x: number; y: number; rot?: 1; inne?
   s.byggV = (s.byggV ?? 0) + 1; // stationen står på ett nytt ställe: vägarna och platserna räknas om
 }
 // stationerna som tagits bort: det som låg i dem (en kista, ett redskapsställ, stationens kniv) får en ny plats var, ett på
-// varje ruta, av placeTools i slutet av steget, så att inte flera saker blir liggande på samma ruta (vakten i kor.ts)
-function tomt(s: State, borta: Station[]) {
+// varje ruta, av placeTools i slutet av steget, så att inte flera saker blir liggande på samma ruta (vakten i kor.ts). Satserna
+// i dem hamnar på marken (satsUt, steg 16.3.450)
+function tomt(s: State, borta: Station[], brann = false) {
+  s.byggV = (s.byggV ?? 0) + 1; // rutorna där de stod är fria
+  for (const t of borta) satsUt(s, t, brann);
   for (const k of tingOf(s)) if (borta.some(t => t.id === k.vid)) { k.vid = undefined; if (k.hos === undefined && k.lass === undefined) k.x = k.y = undefined; }
   for (const t of borta) if (stationDef(t.k)?.forvar?.redskap) stallBorta(s, t.x, t.y);
 }
-// stationen t tas bort (också när den brunnit upp, brand.ts)
-export function taBort(s: State, t: Station) {
+// stationen t tas bort. brann = den har brunnit upp (brand.ts), och det som låg i den också
+export function taBort(s: State, t: Station, brann = false) {
   if (t.k === 'bikupa' && (t.bi ?? 0) > 0) retaBo(s, 'kupa', t.x + 0.5, t.y + 0.5, 0, undefined, Math.min(1, t.bi! / BIN.rymmer)); // kupan som välts, rivs eller blåser sönder (steg 10.10.27)
   s.stationer = stationerOf(s).filter(q => q !== t);
-  tomt(s, [t]);
+  tomt(s, [t], brann);
   touch(s);
 }
 // En möbel eller station som står framför en arbetsstation (på rutan där man står och arbetar), i ett hus ingång eller så att
@@ -2017,7 +2052,7 @@ function iVagen(s: State) {
     if (!d || !isKlar(t) || t.flytt || t.isar || d.eld || d.brasa || d.forvar && !iIngangen(s, t)) return false; // ett mål som redan finns står kvar (steg 16.1.159)
     const { w, h } = storlekAv(t), rutor = rutorAv(t.x, t.y, w, h);
     if (!rutor.some(q => fram.has(q.y * W + q.x)) && !iIngangen(s, t) && !(arbetar(d) && !framLand(s, t.x, t.y, w, h)) && !(t.inne && stangerGolv(s, t)) && !iForetag(s, t) && !utanforForetag(s, t)) return false;
-    return !living(s).some(q => arbetarVid(t, q)) && !living(s).some(p => rutor.some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)));
+    return !nagonArbetar(s, t) && !living(s).some(p => rutor.some(q => q.x === Math.floor(p.x) && q.y === Math.floor(p.y)));
   });
   if (!t) return;
   const at = utan(s, t, () => stationSite(s, t.k, byId(s, t.ag)));
@@ -2090,25 +2125,27 @@ export const flyttUrVagen = (s: State, t: Station) => stationMal(s, t, utan(s, t
 // värdet av ett mål (0 till 1); malVarde = värdet av stationens mål, att bäras eller plockas isär
 export const flyttVarde = (m: { skal: FlyttSkal; vinst?: number }) => m.skal === 'narmare' ? Math.min(1, (m.vinst ?? 0) / STATION.flyttFull) : FLYTTSKAL[m.skal].varde;
 const malVarde = (t: Station) => t.flytt ? flyttVarde(t.flytt) : t.isar ? flyttVarde({ skal: t.isar, vinst: t.isarVinst }) : 0;
+// den som vill ha bort stationen t vill att den töms först: tömningen ärver värdet av flytten (0 när den står kvar; steg 16.3.450)
+export const flyttArv = (t: Station) => malVarde(t);
 const tagen = (s: State, t: Station, p?: Person) => upptagen(s, p, ['baraStation', 'taIsar'], q => q.ref === t.id || q.station?.id === t.id);
 // det p kan göra: det mål som är värt mest, som ingen annan redan tagit och som p orkar bära
 export function flyttJobb(s: State, p: Person) {
   let b: { t: Station; isar: boolean; v: number } | undefined;
   const orkar = capacity(s, p);
   for (const t of stationerOf(s)) {
-    if (!t.flytt && !t.isar || !isKlar(t) || tagen(s, t, p) || living(s).some(q => q !== p && arbetarVid(t, q))) continue;
+    if (!t.flytt && !t.isar || !isKlar(t) || tagen(s, t, p) || nagonArbetar(s, t, p)) continue;
     if (t.flytt && viktAv(t) > orkar) continue;
-    if (vantar(t)) continue;
+    if (vantar(s, t)) continue;
     const v = malVarde(t);
     if (!b || v > b.v) b = { t, isar: !t.flytt, v };
   }
   return b;
 }
-// en station som ska plockas isär väntar tills det som jäser eller bränns i den är klart: satsen tappas och bränningen
-// hälls upp först (steg 16.1.161)
-const vantar = (t: Station) => !!t.isar && (!!t.sats || !!t.bran);
+// en station som ska plockas isär eller bäras väntar tills det som ligger i den är klart och uttaget och elden i den har slocknat
+// (SATSER, steg 16.3.450)
+const vantar = (s: State, t: Station) => skaBort(t) && harSats(s, t);
 // det mest värda målet som inte väntar: projektets brist och kostnad räknas på den (PROJEKT.flytta)
-export const flyttStorst = (s: State) => { let b: Station | undefined, bv = 0; for (const t of stationerOf(s)) { if (vantar(t) || !isKlar(t)) continue; const v = malVarde(t); if (v > bv) { bv = v; b = t; } } return b; };
+export const flyttStorst = (s: State) => { let b: Station | undefined, bv = 0; for (const t of stationerOf(s)) { if (vantar(s, t) || !isKlar(t)) continue; const v = malVarde(t); if (v > bv) { bv = v; b = t; } } return b; };
 // byns brist: det mest värda målet
 export const flyttBrist = (s: State) => { const t = flyttStorst(s); return t ? malVarde(t) : 0; };
 // framme vid stationen och lyftet är klart (KLAR för baraStation): det som ligger i den läggs på rutan, och den står inte längre på
@@ -2116,7 +2153,9 @@ export const flyttBrist = (s: State) => { const t = flyttStorst(s); return t ? m
 export function baraKlar(s: State, p: Person, tk: Task) {
   if (tk.station) { stallNer(s, p, tk); return; }
   const t = stationById(s, tk.ref);
-  if (!t?.flytt || !isKlar(t) || viktAv(t) > capacity(s, p)) { tk.until = s.now; return; }
+  if (!t?.flytt || !isKlar(t) || viktAv(t) > capacity(s, p) || vantar(s, t) || nagonArbetar(s, t, p, true)) { // något har lagts i den under tiden, eller någon arbetar där (steg 16.3.450)
+    tk.until = s.now; return;
+  }
   const kvar = tingOf(s).filter(k => k.vid === t.id && k.hos === undefined && k.lass === undefined && k.x !== undefined).map(k => [k, k.x, k.y] as const);
   taBort(s, t);
   for (const [k, x, y] of kvar) { k.x = x; k.y = y; }
@@ -2168,7 +2207,7 @@ export function slappStation(s: State, p: Person, t: Station) {
 // isärtagningen är klar (KLAR för taIsar): som rivStation, hälften av materialet kommer tillbaka
 export function isarKlar(s: State, p: Person, tk: Task) {
   const t = stationById(s, tk.ref);
-  if (!t?.isar) return;
+  if (!t?.isar || vantar(s, t) || nagonArbetar(s, t, p, true)) return; // något har lagts i den under tiden, eller någon arbetar där (steg 16.3.450)
   const d = stationDef(t.k)!, h = husById(s, stationRum(s, t)?.hus ?? -1), skal = FLYTTSKAL[t.isar];
   // tillbehören (brännpannan på bryggkaret, steg 16.1.161) lyfts av och ställs i förrådet: krukan och materialet
   for (const k of t.med ?? []) { const td = tillbehorDef(k); if (!td) continue; if (td.kar) newTing(s, td.kar, 1, t.ag ?? 0); for (const [m, n] of Object.entries(td.av)) put(s, m, n); }
@@ -2311,7 +2350,7 @@ export function rivScenen(s: State, text: string) { const t = stationerOf(s).fin
 function barIn(s: State) {
   for (const t of s.stationer ?? []) {
     const d = stationDef(t.k);
-    if (!d?.inne || t.inne || !isKlar(t) || t.flytt || t.isar || living(s).some(q => arbetarVid(t, q))) continue;
+    if (!d?.inne || t.inne || !isKlar(t) || t.flytt || t.isar || nagonArbetar(s, t)) continue;
     const at = siteInne(s, t.k);
     if (!at) continue;
     stationMal(s, t, { ...at, inne: 1 }, 'inne'); // någon bär in den, eller plockar isär den om den är för tung (steg 16.1.159)

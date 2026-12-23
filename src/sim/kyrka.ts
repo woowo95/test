@@ -634,7 +634,7 @@ export function kyrkaTimme(s: State, h = 1) { // h: timmarna sedan sist (TAKTER)
 // kyrkans dygn (raden kyrkans dygn i TAKTER, kl. KYRKA_TIMME; klockslaget frågas när raden räknas direkt efter en laddning)
 export const KYRKA_TIMME = 12;
 export function kyrkaDygn(s: State) {
-  if (Math.floor(s.now / HOUR) % 24 === KYRKA_TIMME) { skattDygn(s); helgonDygn(s); kvadeDygn(s); valsignaDygn(s); budDygn(s); }
+  if (Math.floor(hourOf(s.now)) === KYRKA_TIMME) { skattDygn(s); helgonDygn(s); kvadeDygn(s); valsignaDygn(s); budDygn(s); }
 }
 // varje timme, efter kyrkans dygn
 export function andligTimme(s: State) {
@@ -787,7 +787,7 @@ export function valkomnaHandlare(s: State, h: Handlare) {
   if (iRackhall(P.x, P.y, () => MAT.anvand(s, P)) > 0) count(s, 'handlare_valkommen');
 }
 import { specialHuvud } from './special';
-import { dagNr } from './tid';
+import { dagNr, hourOf } from './tid';
 import { tanke } from './tankar';
 import { motgangNu } from './motgang';
 import { RUSMEDEL_IDS, SYN, harRusmedelBy } from './syner';

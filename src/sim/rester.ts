@@ -12,7 +12,7 @@ import { count, forstaGang, log } from './folk';
 import { amountOf, harTillHands, use } from './lager';
 import { bynsMitt, utanforByn } from './omrade';
 import { stationDef, stationerOf } from './stationer';
-import { DAY, H, HOUR, Person, State, T, W, inMap } from './typer';
+import { DAY, H, HOUR, Person, SEC, State, T, W, inMap } from './typer';
 import type { Station } from './stationer';
 import { STATION } from './stationer';
 import { getMap } from './karta';
@@ -109,10 +109,10 @@ export function krukaTomd(s: State, n: number, ref?: number) {
   count(s, 'fange_kruka_tomd');
 }
 // en gång i timmen: den som odlar kan märka att det växer bättre där resterna legat (tekniken Gödsel) och komposten mognar
-// dt: sekunderna sedan sist (steg 12.1.107)
+// dt: sekunderna sedan sist (steg 12.1.107); slumpen kommer ur tidpunkten, så att samma tal inte dras två gånger (steg 16.3.384)
 export function stepKompost(s: State, dt = 3600) {
   const h = s.sophog;
-  if (h && h.n >= REST.upptack && hash(s.seed ^ 0x7c0, Math.floor(s.now / HOUR), 7) < REST.upptackTim) upptack(s, TEK.kompost, p => knows(p, 'odling'), 'godsel', p => `${p.name} märker att det växer bättre där resterna på sophögen har legat.`);
+  if (h && h.n >= REST.upptack && hash3(s.seed ^ 0x7c0, Math.round(s.now / SEC), 7) < chansTid(REST.upptackTim, 3600, dt)) upptack(s, TEK.kompost, p => knows(p, 'odling'), 'godsel', p => `${p.name} märker att det växer bättre där resterna på sophögen har legat.`);
   const ko = komposten(s);
   if (!ko) return;
   if (h?.n) { ko.kompost = { rest: (ko.kompost?.rest ?? 0) + Math.floor(h.n), mogna: ko.kompost?.mogna ?? 0 }; h.n = 0; } // sophögen blir komposten
@@ -126,7 +126,7 @@ export function stepKompost(s: State, dt = 3600) {
 }
 import { isKlar } from './stationer';
 import { TEK, knows, upptack } from './teknik';
-import { hash } from './karta';
+import { chansTid, hash3 } from './slump';
 import { temperature } from './vader';
 import { put } from './lager';
 import { fyllIgen, latrinFyllt } from './smuts';

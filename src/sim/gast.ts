@@ -18,7 +18,7 @@ import { KLOCKA, SLAGHINDER } from './klocka';
 // `personKampe`) läser båda listorna (`allaTing`). `gastVapen` och `gastTingOf` ger det en gäst bär, och `gastTingBort`
 // låter den döde tappa det hen höll i.
 import type { Person, State, Stat, Skill, Task } from './typer';
-import { HANT_SKILLS, STATS, SKILLS } from './typer';
+import { HANT_SKILLS, STATS, SKILLS, inMap } from './typer';
 import { hash3 } from './slump';
 import { klanTatKrok } from './tatkrok';
 import { EGENSKAP, count, nyPerson, relKey, relKopia } from './folk';
@@ -32,13 +32,16 @@ const klanById = (s: State, id: number | undefined) => id === undefined ? undefi
 
 // efter: det som händer när gästen pratat klart med ledaren (framlingSteg i liv.ts): byn avgör om främlingen får stanna
 // (beslut), och sändebudets besked verkar (besked, steg 11.6.23)
-export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; prat?: 'pratadeFramling' /* tanken (TANKAR) den som tar emot gästen får när samtalet börjar; beskedets tanke kommer när det är slut (beskedVerkar i liv.ts, steg 16.3.247) */; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62), och en stängd dörr är ett hinder tills den är sönderhuggen (gaMot i rovare.ts, steg 16.3.377) */ }
+export interface GastSortDef { namn: string; efter?: 'beslut' | 'besked'; prat?: 'pratadeFramling' /* tanken (TANKAR) den som tar emot gästen får när samtalet börjar; beskedets tanke kommer när det är slut (beskedVerkar i liv.ts, steg 16.3.247) */; titel?: string /* före namnet i loggen, så att det syns vem hen är (steg B.3) */; anfaller?: true /* sorten kommer för att anfalla byn: namnet på kartan har anfallarens färg (SIDOR i ui/namnskyltar.ts, steg 16.3.62), och en stängd dörr är ett hinder tills den är sönderhuggen (gaMot i rovare.ts, steg 16.3.377) */;
+  // hur sorten ser ut på kartan och i porträttet (steg 16.3.395, skapad i ui/utseende.ts). Utan fältet: personens egna drag och det hen bär,
+  // som en bybo. Med fältet slumpas utseendet ur namnet och byns frö: 'bart' visar då bara det hen bär, 'kladd' också kläderna ur slumpen
+  utseende?: 'bart' | 'kladd' }
 export const GASTSORTER = {
-  handlare: { namn: 'Handlare', titel: 'Handlaren' },
-  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true },
+  handlare: { namn: 'Handlare', titel: 'Handlaren', utseende: 'kladd' },
+  rovare: { namn: 'Rövare', titel: 'Rövaren', anfaller: true, utseende: 'bart' },
   framling: { namn: 'Främling', efter: 'beslut', prat: 'pratadeFramling', titel: 'Främlingen' },
   sandebud: { namn: 'Sändebud', efter: 'besked', titel: 'Sändebudet' },
-  fange: { namn: 'Fånge', titel: 'Fången' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
+  fange: { namn: 'Fånge', titel: 'Fången', utseende: 'bart' }, // en motståndare som gett upp eller låg kvar när byn kuvade (steg 11.12.6, fangeSteg i rovare.ts)
   folje: { namn: 'Följe' }, // karavanens följe, som sitter i lägret utanför byn (steg 11.11.6, handel.ts)
   kund: { namn: 'Gäst', titel: 'Gästen' }, // den som kommer till ett företag (steg 14.1.11, foretagsgast.ts)
   besok: { namn: 'Besökare' }, // huvudbyns resenärer i en väckt by, med hela sin person (steg 11.13.10, vacktgast.ts)
@@ -189,6 +192,8 @@ export function gastAvvapna(s: State, p: Person) {
 }
 // lever gästen och är kvar på kartan
 export const gastLever = (p: Person) => !!p.gast && p.died === undefined && p.left === undefined;
+// syns gästen på kartan: hen lever, är inte ute ur kartan och står på en ruta (steg 16.3.390, ui/gaster.ts)
+export const gastPaKartan = (p: Person) => gastLever(p) && p.ute === undefined && inMap(p.x, p.y);
 export const gasterNu = (s: State, sort?: GastSort) => s.people.filter(p => gastLever(p) && (!sort || p.gast!.sort === sort));
 export const gastAv = (s: State, id: number) => s.people.find(p => p.id === id && p.gast);
 // handlaren som person: namnet, hemmet, klanen, platsen och färdigheten Handel står där

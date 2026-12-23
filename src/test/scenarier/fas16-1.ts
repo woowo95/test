@@ -295,16 +295,16 @@ SCENARIER.fackellatt = {
 };
 
 SCENARIER.vilaligger = {
-  text: 'Steg 16.1.12: den som vilar utan sittplats ritas liggande. stalle() ger ligga för vilan utan sittplats, och bilden ritar figuren efter det (liggBild i manniskor.ts), så att figuren är bredare än hög. Fältet ligger styr stalle() och täcket som förut (scenariot liggande prövar stammarna)',
+  text: 'Steg 16.1.12: den som vilar utan sittplats ritas liggande. stalle() ger ligga för vilan utan sittplats, och bilden ritar figuren efter det (figurLage i stalle.ts, som manniskor.ts frågar), så att figuren är bredare än hög. Fältet ligger styr stalle() och täcket som förut (scenariot liggande prövar stammarna)',
   kor: () => {
     const s = createState(1, START), p = living(s)[0], x = p.x, y = p.y;
     const st = stalle(s, { ligger: false, gor: 'vila', x, y, vidBank: false, rorde: false });
     const q = skapad(s, p), F = KARNA.kartFigur(q, 'fram', 'sta', 'hanga', { ligga: st === 'ligga' });
-    const kod = readFileSync('src/ui/manniskor.ts', 'utf8');
+    const kod = readFileSync('src/ui/manniskor.ts', 'utf8'), lage = readFileSync('src/ui/stalle.ts', 'utf8');
     return [
       [`vilan utan sittplats ger ligga (${st})`, st === 'ligga'],
       [`figuren är bredare än hög (${F.w} × ${F.h})`, F.w > F.h],
-      ['bilden ritar efter liggBild = ligger || st === ligga', /const liggBild = ligger \|\| st === 'ligga'/.test(kod) && /ligga: liggBild/.test(kod)],
+      ['bilden ritar efter liggBild = ligger || st === ligga', /const liggBild = ligger \|\| st === 'ligga'/.test(lage) && /ligger: liggBild/.test(lage) && /ligger: liggBild[^\n]* = l,/.test(kod) && /ligga: liggBild/.test(kod)],
     ];
   },
 };
@@ -411,7 +411,7 @@ SCENARIER.namntacker = {
     const src = readFileSync(new URL('../../ui/manniskor.ts', import.meta.url), 'utf8');
     return [
       [`namnet syns när platsen är fri (${fri.size}) och göms under en symbol (${gomd.size})`, fri.has(1) && !gomd.has(1)],
-      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: x - 6, y: y0 - 6, w: 12, h: 15 \}\)/.test(src) && /symbolRutor\.push\(\{ x: x - 5, y: top - 6, w: 10, h: 11 \}\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
+      ['symbolerna och pratbubblorna läggs i upptaget före namnen', /symbolRutor\.push\(\{ x: q\.x, y: q\.y - 1, w: q\.w, h: q\.h \+ 1 \}\)/.test(src) && /stallSymbol\(id, 'prat'\)/.test(src) && /stallSymbol\(id, 'arbete'\)/.test(src) && /upptaget: \{[^}]*\}\[\] = \[\.\.\.symbolRutor\]/.test(src)],
     ];
   },
 };
@@ -1863,7 +1863,7 @@ SCENARIER.felrum = {
     const bankIsar = !!a.bank && !SIM.stationerOf(a.s).includes(a.bank);
     return [
       [`tre bäddar och en slöjdbänk i sovsalen (${a.baddar.length}, ${!!a.bank})`, a.baddar.length === 3 && !!a.bank],
-      [`bäddarna bärs till den andra sovsalen (${a.h2 ? a.h2.namn : 'ingen andra sovsal'}: ${a.iH2.length} av 3, ${a.kvar.length} kvar) och de som sover där får dem (${a.agda.length} ägda)`, a.iH2.length === 3 && a.agda.length >= 1],
+      [`bäddarna bärs till den andra sovsalen (${a.h2 ? a.h2.namn : 'ingen andra sovsal'}: ${a.iH2.length} av 3, ${a.kvar.length} kvar) och de som sover där får dem (${a.agda.length} ägda)`, a.iH2.length === 3 && a.agda.length === 3],
       [`slöjdbänken plockas isär (${bankIsar}); stationFelRum ${a.s.stat?.stationFelRum ?? 0}`, bankIsar && (a.s.stat?.stationFelRum ?? 0) >= 4],
       [`bordet, som står inne utan flaggan inne, lämnar förrådet (${a.bordUt})`, a.bordUt],
       [`utan någon annan sovsal plockas bäddarna isär (${b.kvar.length} kvar av ${b.baddar.length}, ${b.s.stat?.stationIsar ?? 0} isärtagna)`, b.baddar.length === 3 && b.kvar.length === 0 && (b.s.stat?.stationIsar ?? 0) >= 3],

@@ -471,7 +471,7 @@ function slocknar(s: State, b: Brand) {
     const st = s.stationer?.length ? stationAt(s, x, y) : undefined;
     if (upp && st && stationBrinner(st)) {
       for (const k of tingOf(s).filter(q => q.vid === st.id && q.hos === undefined && q.lass === undefined && !SAKER[q.k]?.brinnerInte)) { brann(b, SAKER[k.k]?.namn ?? k.k); s.ting = tingOf(s).filter(q => q !== k); kartaBorta(s, k); }
-      brann(b, stationDef(st.k)?.namn ?? st.k); count(s, 'brand station'); taBort(s, st); flytt = true;
+      brann(b, stationDef(st.k)?.namn ?? st.k); count(s, 'brand station'); taBort(s, st, true); flytt = true;
     }
     if (upp && s.staket?.length && harStaket(s, i)) { rivStaket(s, i); brann(b, 'Staket'); count(s, 'brand staket'); }
     if (upp) for (const k of tingPaMarken(s)) if (Math.floor(k.x!) === x && Math.floor(k.y!) === y) { brann(b, SAKER[k.k]?.namn ?? k.k); s.ting = tingOf(s).filter(q => q !== k); kartaBorta(s, k); count(s, 'brand redskap'); }

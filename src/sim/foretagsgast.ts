@@ -22,6 +22,7 @@ import { foretagOf, gastFlode, oppna, VERKSAMHETER, type Foretag } from './foret
 import { FRYKTE, ryktetI, omdomeAv } from './foretagsrykte';
 import { FORVANTAN } from './forvantan';
 import { gastSallskap } from './gastvardag';
+import type { TalkEvent } from './samtal';
 import { radOverskott, radPaslag, radTar } from './priser';
 import { packaRad } from './byhandling';
 import type { VarldRad } from './radtal';
@@ -178,7 +179,7 @@ const gaHem = (p: Person, s?: State, f?: Foretag) => {
   if (s && f && g.fas === 'pratar' && g.riddjur) { for (const o of omdome) o(s, p, f); count(s, 'riddjurUtanFoder'); }
   g.fas = 'gar'; g.gor = undefined; g.path = undefined; g.pk = undefined; p.task = undefined;
 };
-export function foretagsgastSteg(s: State, dtSec: number) {
+export function foretagsgastSteg(s: State, dtSec: number, events?: TalkEvent[]) {
   const t0 = s.now - dtSec * SEC;
   for (const p of s.people.filter(q => q.gast?.sort === 'kund' && gastLever(q))) {
     const g = p.gast!, f = foretagOf(s).find(q => q.id === g.mal), disk = f && oppna(s, f).length ? diskarAv(s, f)[0] : undefined;
@@ -189,7 +190,7 @@ export function foretagsgastSteg(s: State, dtSec: number) {
       else if (kvar < FGAST.nara) { g.fas = 'pratar'; g.path = undefined; g.pk = undefined; }
     } else if (g.fas === 'pratar') {
       if (g.sover) continue;
-      gastSallskap(s, p, dtSec); // i kön och vid bordet pratar man (steg 16.3.241)
+      gastSallskap(s, p, dtSec, events); // i kön och vid bordet pratar man (steg 16.3.241)
       if (g.gor === 'ko') {
         const r = f!.ko?.find(q => q.p === p.id);
         if (!r) g.gor = undefined; // kön tömdes utan att hen fick något

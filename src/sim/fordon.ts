@@ -17,6 +17,7 @@ import { snoPaMarken } from './vader';
 import { Person, State, Task, DAY, inMap } from './typer';
 import { balans } from './balans';
 import { count, familjOf } from './folk';
+import { halls } from './hage';
 import { Tamdjur, tamArt, tamEg, tamdjurOf } from './tamdjur';
 
 // underlaget fordonet går på: en lagd väg, en stig (gångstråket eller bar jord), terrängen, snö och is (steg 11.11.2)
@@ -87,7 +88,7 @@ export const fordonTar = (lass: number, k: string) => SAKER[k]?.lyft ? Math.floo
 // de vuxna dragdjur p får ta: hens egna, familjens och byns, som inte redan drar
 export function lediga(s: State, p: Person) {
   const fam = new Set(familjOf(s, p.id).map(q => q.id));
-  return tamdjurOf(s).filter(d => tamArt(d.art).styrka && (s.now - d.born) / DAY >= tamArt(d.art).vuxen && (d.agare === undefined || d.agare === p.id || fam.has(d.agare)) && !spand(s, d.id));
+  return tamdjurOf(s).filter(d => tamArt(d.art).styrka && (s.now - d.born) / DAY >= tamArt(d.art).vuxen && (d.agare === undefined || d.agare === p.id || fam.has(d.agare)) && !spand(s, d.id) && !halls(s, d)); // och inte det någon arbetar med (steg 16.3.449)
 }
 // p ska hämta saken k vid (x, y), och kan bära iHand av den i händerna: det lediga fordonet (och dragdjuret) som ger mest per tid
 // och mer än händerna, eller undefined. Turen fram och tillbaka går i fordonets fart, så det som ges per tid är antalet gånger farten

@@ -232,10 +232,10 @@ function nyttMal(s: State, f: Vargflock, bort?: { x: number; y: number }) {
   f.mx = bx; f.my = by;
 }
 
-// en flock kommer in från kanten under istiden, oftare och hungrigare i en hård vinter (steg 3.8.1, motgang.ts)
-function kommer(s: State) {
+// en flock kommer in från kanten under istiden, oftare och hungrigare i en hård vinter (steg 3.8.1, motgang.ts). dt: sekunderna sedan sist
+function kommer(s: State, dt: number) {
   const hv = hardVinter(s);
-  if (flockarna(s).length || !iIstiden(ageIndex(s)) || rnd(s, 'varg') >= VARG.kommer * (1 + (MOTGANG.hardVarg - 1) * hv)) return;
+  if (flockarna(s).length || !iIstiden(ageIndex(s)) || !chansPer(s, VARG.kommer * (1 + (MOTGANG.hardVarg - 1) * hv), 3600, dt, 'varg')) return;
   const m = getMap(s.seed);
   let x = 0, y = 0;
   for (let i = 0; i < 20; i++) {
@@ -257,11 +257,11 @@ function kommer(s: State) {
 }
 
 // en hungrig flock nära en kaningrupp tar en kanin, och nära en rådjursflock ett rådjur (steg 15.1.139): det närmaste bytet
-function bytesJakt(s: State, f: Vargflock) {
+function bytesJakt(s: State, f: Vargflock, dt: number) {
   if (f.hunger < VARG.kaninHunger) return;
   const g = grupperOf(s).find(q => q.n > 0 && avst(q, f) < VARG.kaninR), r = flockGrupper(s, FLOCKARTER.radjur).find(q => q.n > 0 && avst(q, f) < VARG.kaninR);
   const radjur = !!r && (!g || avst(r, f) < avst(g, f));
-  if (!(g || r) || rnd(s, 'varg') >= VARG.kaninChans) return;
+  if (!(g || r) || !chansPer(s, VARG.kaninChans, 3600, dt, 'varg')) return;
   const k = radjur ? flockOf(s, FLOCKARTER.radjur).find(d => d.grupp === r!.id) : djurOf(s).find(d => d.grupp === g!.id);
   if (!k) return;
   dodaDjur(s, k.id); blodas(s, k.x, k.y, 'jakt', 1);
@@ -387,6 +387,8 @@ function ensam(s: State, p: Person, folk: Person[]) {
   return !folk.some(q => q !== p && avst(q, p) < VARG.grupp);
 }
 
+// så fort flocken springer (rutor i sekunden): fortare när den anfaller
+const flockFart = (f: Vargflock) => VARG.flyFart * (f.gor === 'anfaller' ? VARG.anfallFart : 1);
 // vad flocken gör i det här slaget
 function flockSteg(s: State, f: Vargflock, folk: Person[], dtSec: number) {
   const e = eldPlats(s), eld = { x: e.x + 0.5, y: e.y + 0.5 };
@@ -420,7 +422,7 @@ function flockSteg(s: State, f: Vargflock, folk: Person[], dtSec: number) {
     const p = f.byte !== undefined ? byId(s, f.byte) : undefined;
     if (!p || p.health <= 0 || nere(p) || !ensam(s, p, folk)) { f.gor = 'stryker'; f.byte = undefined; nyttMal(s, f); return; }
     const m = vagIn(s, f, p); f.mx = m.x; f.my = m.y;
-    const kvar = ga(s, f, VARG.flyFart * VARG.anfallFart, dtSec);
+    const kvar = ga(s, f, flockFart(f), dtSec);
     if (kvar < 0) { f.gor = 'stryker'; f.byte = undefined; nyttMal(s, f); return; } // kommer inte fram
     if (m === p && kvar < 1) { f.gor = 'stryker'; f.byte = undefined; vargStrid(s, f, [p], 'skada', 'när vargarna anföll'); nyttMal(s, f, p); }
     return;
@@ -601,7 +603,8 @@ const jaktPlats = (s: State, f: Vargflock) => jaktPlatsVid(s, f.x, f.y);
 
 // när byn vet om flocken kallar den som såg den först till vargjakt om hen vågar, annars ledaren eller den modigaste som vågar
 // (steg 3.10.20). Hur många som följer beror också på gehöret för den som kallar
-export function jaktBeslut(s: State, f: Vargflock, folk: Person[]) {
+// dt: sekunderna sedan beslutet togs sist (steg 16.3.384)
+export function jaktBeslut(s: State, f: Vargflock, folk: Person[], dt = 3600) {
   if (f.jagare || f.gor === 'flyr' || !isLight(s.now) || f.sedd === undefined || s.now - f.sedd > VARG.jaktVet * HOUR) return;
   const kan = folk.filter(q => kanSlass(s, q) && !motFara(q) && !larmNu(s, q, 'fara')?.falskt);
   if (!kan.length) return;
@@ -614,7 +617,7 @@ export function jaktBeslut(s: State, f: Vargflock, folk: Person[]) {
   const vill = jaktFoljer(s, kan, kallar, VARG, VARG.foljSed * sed, nod, gehor, 'varg');
   const kraft = vill.reduce((a, q) => a + VARG.kraftBas + VARG.kraftSkada * VAPEN[personKampe(s, q, 0, 0, 0, 0).vapen].skada, 0);
   const kvot = kraft / (f.vargar.length * VARG.kraftVarg) * (1 + VARG.nod * nod) * (VARG.kallarBas + VARG.kallarMod * stat(kallar, 'mod', s.now) / 20);
-  if (kvot < VARG.jaktKvot || rnd(s, 'varg') >= VARG.jaktChans) return;
+  if (kvot < VARG.jaktKvot || !chansPer(s, VARG.jaktChans, 3600, dt, 'varg')) return;
   const sp = jaktPlats(s, f);
   if (!sp) return; // flocken står för långt ut på isen
   // den som kallar går genast; de som följer med avbryter det de gör och väljer igen, där vargjakten är ett Tillfälle i
@@ -780,19 +783,28 @@ export function vargTornado(s: State, f: Vargflock, zon: number, dod: number, sk
 }
 EFTER.varg = (s, efter, vinnare, g) => vargSlut(s, efter, vinnare, g as KartStrid);
 
-// varje slag (steg.ts): flockar kommer och går, ser och ses, jagar kaniner och bestämmer om jakten
+// vargarnas timme: om en flock kommer, hungern som växer, bytet de tar och byns beslut om jakten. dt: sekunderna sedan sist, så att
+// det blir lika mycket hur ofta det än räknas (steg 16.3.384). Hur ofta säger raden vargarnas timme i TAKTER (steg 16.3.385)
+export function vargTimme(s: State, dt: number) {
+  kommer(s, dt);
+  if (!s.vargar?.length) return;
+  const folk = living(s);
+  for (const f of s.vargar) {
+    if (vargIStrid(s, f)) continue;
+    f.hunger = Math.min(1, f.hunger + VARG.hungerTim * dt / 3600);
+    bytesJakt(s, f, dt);
+    jaktBeslut(s, f, folk, dt);
+  }
+}
+// varje slag (raden vargarna i TAKTER): flockarna ser och ses, går och slåss. Timmen (vargTimme) är en egen rad, vargarnas timme
 export function vargSteg(s: State, dtSec: number) {
-  const nyTimme = Math.floor(s.now / HOUR) !== Math.floor((s.now - dtSec * SEC) / HOUR);
-  if (nyTimme) kommer(s);
   if (!s.vargar?.length) return;
   const folk = living(s);
   larmBleknar(s, folk, 'varg');
   for (const f of s.vargar) {
     const strid = vargIStrid(s, f);
     if (strid) { const k = (strid.djur ?? []).map(d => strid.st.kampar.find(q => q.id === d.k)!).filter(q => q && q.lage !== 'dod' && q.lage !== 'borta'); if (k.length) { f.x = k.reduce((a, q) => a + q.x, 0) / k.length; f.y = k.reduce((a, q) => a + q.y, 0) / k.length; } continue; } // flocken slåss på kartan (steg 10.1.17): den står där vargarna står
-    if (nyTimme) { f.hunger = Math.min(1, f.hunger + VARG.hungerTim); bytesJakt(s, f); }
     ses(s, f, folk);
-    if (nyTimme) jaktBeslut(s, f, folk);
     if (f.vargar.length) flockSteg(s, f, folk, dtSec);
   }
   s.vargar = s.vargar.filter(f => f.vargar.length || vargIStrid(s, f));
@@ -802,5 +814,5 @@ import { VALP, hundSkaller, tamArt, tamDor, tamUte, vaktat, vargValp } from './t
 import { ambeteStrid, ledareOf } from './styre';
 // slaget hålls kort medan vargarna är på kartan (klocka.ts, steg 10.2.14)
 SLAGHINDER.push(s => s.vargar?.length ? KLOCKA.slag : undefined);
-// vargar och bybor som kan nå varandra under ett slag, plus synhållet, eller en flock som anfaller: byn går i korta steg (steg 10.2.18)
-FAROR.push(s => (s.vargar ?? []).some(f => f.vargar.length > 0 && (f.gor === 'anfaller' || living(s).some(q => kanNa(avst(q, f), VARG.flyFart, GANG.fart)))));
+// vargar och bybor som kan nå varandra under ett slag, plus synhållet: byn går i korta steg (steg 10.2.18 och 16.3.383)
+FAROR.push(s => (s.vargar ?? []).some(f => f.vargar.length > 0 && living(s).some(q => kanNa(avst(q, f), flockFart(f), GANG.fart))));

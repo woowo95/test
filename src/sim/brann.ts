@@ -28,7 +28,7 @@ import { gudHandelse, tecken } from './religion';
 import { ALDER, ageOf, alive, byId, count, forstaGang, livet, log, upptagen } from './folk';
 import { fonsterVikt, hourOf, isLight } from './tid';
 import { HOUR, Person, State, Task } from './typer';
-import { Station, isKlar, stationerOf, vidStation } from './stationer';
+import { Station, isKlar, skaBort, stationerOf, vidStation } from './stationer';
 import { knows } from './teknik';
 import { getable, takeMaterial } from './behov';
 import { torrVed } from './blotved';
@@ -36,7 +36,7 @@ import { amountOf, dropLoad, iBordan } from './lager';
 import { grundvarde, vardeUr } from './varde';
 import { laggTillProjekt } from './projekt';
 import { arMaterial, villHaAv } from './forradsmal';
-import { satKo } from './stationfalt';
+import { satKo, satSats } from './stationfalt';
 
 export const BRANN = balans('brann', {
   minUtfall: 0.1, // kolet och järnet som projekt: det väntade utfallet delar kostnaden, men räknas aldrig under så här mycket
@@ -89,6 +89,15 @@ for (const d of Object.values(BRANNINGAR)) for (const [k, n] of Object.entries(d
 export interface Branning { st: number; b: string; t0: number; slut: number; klar?: 1; sedd?: number; mi?: number; miss?: number; med?: number[] } // med: de som tände och såg till bränningen (steg 15.2.1, samtalen om järnet och kolningen); sedd och mi: tillsynerna som gjorts och missats (bitar), miss: hur många som missats (steg 12.2.2)
 export const branningarOf = (s: State) => s.branningar ?? [];
 export const branningI = (s: State, t: Station) => branningarOf(s).find(b => b.st === t.id);
+// en tom station som får en ny bränning: en som ska bort får ingen (steg 16.3.450)
+const tomFor = (s: State, t: Station) => !branningI(s, t) && !skaBort(t);
+const slutaBranna = (s: State, b: Branning) => { s.branningar = branningarOf(s).filter(x => x !== b); if (!s.branningar.length) delete s.branningar; };
+// bränningen är en sats i sin station (steg 16.3.450). Försvinner stationen ligger det som lades in kvar, eller det som kommit ut
+// när bränningen var klar
+satSats('branning', {
+  i: (s, t) => !!branningI(s, t), bort: (s, t) => slutaBranna(s, branningI(s, t)!),
+  ut: (s, t) => { const b = branningI(s, t)!, d = BRANNINGAR[b.b]; return Object.entries(b.slut <= s.now ? utfall(d, b.miss ?? 0) : d.in).map(([k, n]) => ({ k, n })); },
+});
 const defFor = (t: Station) => Object.entries(BRANNINGAR).find(([, d]) => d.station === t.k);
 // stationerna för bränningarna, byggda
 export const branningsStationer = (s: State, b?: string) => stationerOf(s).filter(t => isKlar(t) && defFor(t) && (!b || defFor(t)![0] === b));
@@ -112,10 +121,11 @@ satKo(Object.fromEntries(Object.entries(BRANNINGAR).map(([id, d]) => [d.act, (s:
 export function laddbar(s: State, p: Person, b: string) {
   const d = BRANNINGAR[b];
   if (!d || ageOf(p, s.now) < ALDER.vuxen || !knows(p, d.tek) || !harIn(s, p, d)) return undefined;
-  return branningsStationer(s, b).find(t => !branningI(s, t) && !upptagen(s, p, d.act, t.id)); // (den som någon annan redan går till väljs inte)
+  return branningsStationer(s, b).find(t => tomFor(s, t) && !upptagen(s, p, d.act, t.id)); // (den som någon annan redan går till väljs inte)
 }
-// en station vars bränning är klar och ska tömmas
-export const attTomma = (s: State) => branningsStationer(s).find(t => { const b = branningI(s, t); return !!b && b.slut <= s.now; });
+// stationerna vars bränning är klar och ska tömmas
+export const attTommas = (s: State) => branningsStationer(s).filter(t => { const b = branningI(s, t); return !!b && b.slut <= s.now; });
+export const attTomma = (s: State): Station | undefined => attTommas(s)[0];
 // det en bränning ger när stationen t töms (raden kolmila i FORBATTRA, val.ts, väger det efter vad byn saknar av det; steg 16.3.88)
 export const tommaGer = (t: Station): Readonly<Record<string, number>> => defFor(t)?.[1].ut ?? {};
 // uppgiften vid stationen t: ladda och tända, eller tömma
@@ -125,7 +135,7 @@ export function branningUppgift(s: State, t: Station) {
     : { act: d.act, text: d.ladda_text, min: d.ladda, spot: vidStation(t), ref: t.id };
 }
 // det som hämtas till stationen (HAMTAS i hamtning.ts): det som läggs in, när stationen är tom
-export const branningHamtas = (s: State, tk: Task) => { const t = stationerOf(s).find(x => x.id === tk.ref), d = t && defFor(t)?.[1]; return d && !branningI(s, t!) ? { ...d.in } : undefined; };
+export const branningHamtas = (s: State, tk: Task) => { const t = stationerOf(s).find(x => x.id === tk.ref), d = t && defFor(t)?.[1]; return d && tomFor(s, t!) ? { ...d.in } : undefined; };
 // det av det som hämtas som ska vara torrt (fältet torr i BRANNINGAR): hämtningen räknar och tar det bara ur de torra högarna,
 // som harIn räknar det (Hamtas.torr i hamtning.ts, steg 16.3.291)
 export const branningTorr = (s: State, tk: Task) => { const t = stationerOf(s).find(x => x.id === tk.ref); return t && defFor(t)?.[1].torr; };
@@ -135,7 +145,7 @@ export function branningKlar(s: State, p: Person, tk: Task) {
   if (!t || !e) return;
   const [id, d] = e, b = branningI(s, t);
   if (!b) { // (den som kom för att tömma och fann stationen tömd laddar bara om hen kan det, som laddbar)
-    if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, d.tek) || !harIn(s, p, d)) return;
+    if (ageOf(p, s.now) < ALDER.vuxen || !knows(p, d.tek) || skaBort(t) || !harIn(s, p, d)) return;
     for (const [k, n] of Object.entries(d.in)) takeMaterial(s, p, k, n);
     (s.branningar ??= []).push({ st: t.id, b: id, t0: s.now, slut: s.now + d.tim * HOUR, med: [p.id] });
     count(s, 'branning_' + id);
@@ -143,8 +153,7 @@ export function branningKlar(s: State, p: Person, tk: Task) {
     return;
   }
   if (b.slut > s.now) return;
-  s.branningar = branningarOf(s).filter(x => x !== b);
-  if (!s.branningar.length) delete s.branningar;
+  slutaBranna(s, b);
   tk.items = { ...(tk.items ?? {}) };
   const ut = utfall(d, b.miss ?? 0);
   for (const [k, n] of Object.entries(ut)) if (n > 0) tk.items[k] = (tk.items[k] ?? 0) + n;
@@ -247,8 +256,8 @@ export function branningSteg(s: State) {
     }
     if (!b.klar && b.slut <= s.now) { b.klar = 1; count(s, 'branningKlar_' + b.b); }
   }
-  // en bränning vars station är borta (riven, bränd) finns inte längre
-  if (s.branningar?.some(b => !stationerOf(s).some(t => t.id === b.st))) { s.branningar = s.branningar.filter(b => stationerOf(s).some(t => t.id === b.st)); if (!s.branningar.length) delete s.branningar; }
+  // en bränning vars station är borta finns inte (satserna tar bort den med stationen; det här är för byar som sparats före steg 16.3.450)
+  for (const b of branningarOf(s)) if (!stationerOf(s).some(t => t.id === b.st)) slutaBranna(s, b);
 }
 // en bränning av sorten b som brunnit klart och ska tömmas, för den vuxna p: att ta ut det som kommit ut är arbete för samma
 // projekt som att ladda, och har kolets eller järnets värde
@@ -260,7 +269,7 @@ laggTillProjekt({
     brist: () => 0,
     kostnad: s => grundvarde('kol') * BRANN.kolUt / Math.max(BRANN.minUtfall, vantatUtfall(BRANNINGAR.kolmila, s.now)), // hellre när tillsynen faller på dagen (steg 12.2.2): det väntade utfallet delar kostnaden
     kan: (s, p) => !!klarI(s, p, 'kolmila') || !!laddbar(s, p, 'kolmila'),
-    recept: (s, p) => klarI(s, p, 'kolmila') ? { av: {} } : knows(p, 'kolmila') && branningsStationer(s, 'kolmila').some(t => !branningI(s, t)) ? { av: { ...BRANNINGAR.kolmila.in } } : undefined,
+    recept: (s, p) => klarI(s, p, 'kolmila') ? { av: {} } : knows(p, 'kolmila') && branningsStationer(s, 'kolmila').some(t => tomFor(s, t)) ? { av: { ...BRANNINGAR.kolmila.in } } : undefined,
     uppgift: (s, p) => { const t = klarI(s, p, 'kolmila') ?? laddbar(s, p, 'kolmila'); return t && branningUppgift(s, t); },
   },
 });
@@ -271,7 +280,7 @@ laggTillProjekt({
     brist: () => 0,
     kostnad: s => grundvarde('jarn') * BRANN.ugnUt / Math.max(BRANN.minUtfall, vantatUtfall(BRANNINGAR.blasterugn, s.now)), // som kolet
     kan: (s, p) => !!klarI(s, p, 'blasterugn') || kanSmidaOm(s, p) || !!laddbar(s, p, 'blasterugn'), // järnskrotet smids om först (steg 12.2.7)
-    recept: (s, p) => klarI(s, p, 'blasterugn') ? { av: {} } : knows(p, 'blasterugn') && branningsStationer(s, 'blasterugn').some(t => !branningI(s, t)) ? { av: { ...BRANNINGAR.blasterugn.in } } : undefined,
+    recept: (s, p) => klarI(s, p, 'blasterugn') ? { av: {} } : knows(p, 'blasterugn') && branningsStationer(s, 'blasterugn').some(t => tomFor(s, t)) ? { av: { ...BRANNINGAR.blasterugn.in } } : undefined,
     uppgift: (s, p) => { const k = klarI(s, p, 'blasterugn'); if (k) return branningUppgift(s, k); if (kanSmidaOm(s, p)) return omsmidUppgift(s, p); const t = laddbar(s, p, 'blasterugn'); return t && branningUppgift(s, t); },
   },
 });
