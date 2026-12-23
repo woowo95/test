@@ -2,7 +2,7 @@
 // ja/nej-kort. Korten Stolen från sidan och Stolen bakifrån (bild_stol_sida, bild_stol_bak) ersätts av det här kortet
 (() => {
   const ids = ['stol', 'stol_sida', 'stol_bak'];
-  const rader = (id, n) => id === 'stol' ? BILDFILER.stol.versioner[0].rader : id === 'stol_sida' ? BILDFILER.stol_sida.versioner[0].rader : BILDFILER.stol_bak.versioner[n].rader;
+  const rader = (id, n) => id === 'stol' ? BILDFILER.stol_fram.rader : id === 'stol_sida' ? BILDFILER.stol_sida.rader : BILDFILER.stol_bak.versioner[n].rader; // framifrån och från sidan är inbyggda (steg 16.3.410)
   // Björn 2026-11-30: "den ser för hög ut bakifrån": en ny ritning bakifrån, lägre, på ett ja/nej-kort. Fötterna står på samma rad
   VAL.push({ id: 'bild_stol_hall', namn: 'Stolen från alla håll', typ: 'janej',
     vad: 'Ritad för hand: den valda stolen (version 1) framifrån till vänster och från sidan i mitten, som du sagt ja till, och bakifrån till höger, nu lägre: ryggbrädan är närmast när man ser stolen bakifrån, så den når inte lika högt upp i bilden som framifrån, och sitsens fäll syns bortom den. Din kommentar förra gången: ”den ser för hög ut bakifrån”',

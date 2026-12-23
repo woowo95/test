@@ -2,8 +2,8 @@ import { tecknet } from '../ikoner';
 import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
-import { ACTS, DAY, GASTSORTER, RANG, ROVARHANDLINGAR, type GastSort, type RovarGor, ageOf, byPlats, bynsNamn, childrenOf, foljePlats, gastPaKartan, hp, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
-import type { ByteMinne, GastLiv, GastRel, Person, Roll, State, Task } from '../sim';
+import { ACTS, DAY, GASTSORTER, RANG, ROVARHANDLINGAR, type GastSort, type RovarGor, ageOf, byPlats, bynsNamn, childrenOf, foljePlats, gastPaKartan, hp, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, relKey, alive, gastBorda, gillar, handlarPerson, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
+import type { ByteMinne, GastLiv, GastRel, Person, Rel, Roll, State, Task } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
 import { hem, hemifran, s, ui } from './lage';
@@ -29,7 +29,7 @@ export interface Gast {
   p: Person; // gästen själv (steg 9.2.114)
   byten?: ByteMinne[]; // bytena hen gjort med byn (steg 4.5.4.17)
   liv: GastLiv; // livet i hemklanen (steg 4.5.7.7, gastliv.ts): familjen, händelserna och det hen kan
-  rel?: { p: Person; r: GastRel; g: number }[]; // relationerna till byborna (handlaren, steg 4.5.7.11): g = hur mycket hen gillar bybon, −1 till 1
+  rel?: { p: Person; r: Rel; a?: GastRel; g: number }[]; // relationerna till byborna (handlaren, steg 4.5.7.11): a = irritationen och affärerna, g = hur mycket hen gillar bybon, −1 till 1
 }
 // handlarens pris i silver för en vara: det hen tar för sina egna (ger, handlarGer i handel.ts) eller ger för det hen får (handlarVarde)
 export const handlarPris = (k: string, q?: number, ger = true) => Math.max(1, Math.round(grundvarde(k) * (ger ? handlarGer : handlarVarde)(s, s.handlare!, k) * (q === undefined ? 1 : 0.6 + 0.2 * q)));
@@ -68,7 +68,7 @@ export const GASTER: Record<GastSort, GastDef> = {
       const h = handlarenAv(s, p)!;
       return {
         byten: (h.bytt ?? []).flatMap(b => b.m ? [b.m] : []),
-        rel: Object.entries(handlarPerson(s, h)?.rel ?? {}).flatMap(([id, r]) => { const q = byId(s, Number(id)); return q ? [{ p: q, r, g: gillar(s, h, q) }] : []; }),
+        rel: s.people.filter(alive).flatMap(q => { const r = s.rels[relKey(h.id, q.id)]; return r ? [{ p: q, r, a: handlarPerson(s, h)?.rel?.[q.id], g: gillar(s, h, q) }] : []; }),
       };
     },
   },
@@ -138,9 +138,9 @@ export const GASTER: Record<GastSort, GastDef> = {
   sandebud: {
     gor: (_s, p) => p.gast!.fas === 'pratar' ? 'Framför beskedet' : p.gast!.fas === 'gar' ? 'Går hem' : 'På väg mot byn',
     rader: (_s, p) => {
-      const g = p.gast!;
+      const g = p.gast!, borda = gastBorda(s, p);
       return [{ namn: 'Besked', varde: `${tecknet('sym_sandebud', '📜')} ${g.besked === 'ovanligt' ? 'Ovänligt' : 'Vänligt'}`, title: 'Beskedet budet bär; det verkar efter samtalet med ledaren' },
-        ...g.gava?.length ? [{ namn: 'Gåva', varde: esc(g.gava.map(w => styck(w.n, w.k)).join(', ')), title: 'Det budet bär som gåva' }] : []];
+        ...borda.length ? [{ namn: 'Gåva', varde: esc(borda.map(w => styck(w.n, w.k)).join(', ')), title: 'Det budet bär som gåva' }] : []];
     },
   },
   // huvudbyns resenär på besök i en väckt by (steg 11.13.10, vacktgast.ts): familjen är den hen har på riktigt hemma, aldrig påhittad

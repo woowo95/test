@@ -23,6 +23,7 @@ import { rumTaggar } from './rum';
 import { HOUR_S, MIN, Person, State, Task, type Skill } from './typer';
 import { ova } from './folk';
 import { RELT, narmare } from './relationer';
+import { rivalFlit } from './ekonomi';
 
 export const TRANA = balans('trana', {
   tim: 0.25, // så mycket färdighet en timme träning ger vid färdigheten 0 (mindre ju skickligare man är, ovning i folk.ts)
@@ -99,7 +100,7 @@ export function tranaSteg(s: State, p: Person, t: Task, dtSec: number) {
     t.prog = 0; p.tranaPass = { h: 0, r: 0, sk, f: hersirFakt(s, p, sk) };
   }
   t.prog += dtSec / HOUR_S;
-  if (p.tranaPass) p.tranaPass.h += dtSec / HOUR_S;
+  if (p.tranaPass) p.tranaPass.h += dtSec / HOUR_S * rivalFlit(p, t.act); // den som har en rival i yrket hinner mer på samma tid, och sliter och skjuter bort lika mycket mer (steg 16.3.320)
   if (p.rest <= TRANA.trott) t.until = s.now;
 }
 // räknar passet fram till nu: färdigheten, stridsvanan (steg 15.5.4), slitaget och pilarna

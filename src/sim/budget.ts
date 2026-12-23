@@ -7,14 +7,14 @@ import { antal, tal } from './ord';
 // bara delens arbeten tar av det; allt annat tar av det ingen del fått, som förut. Inget sparas: när nästa år delas blir det som är
 // kvar byns igen. Kyrkans del lämnas över till kyrkan och blir kyrkans (steg 10.3.17), och gåvorna ges direkt till dem som stöder
 // ledaren. När skattelagen införs finns inga delar; en del föreslås när det den gäller finns i byn, och varje vikt är en egen fråga.
-import { Person, State } from './typer';
+import { HOUR, Person, State } from './typer';
 import type { Bit } from './byggnad';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ageOf, ALDER, count, getRel, isParent, living, log, relKey } from './folk';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { MATERIAL, bitsOf, husById } from './byggnad';
-import { needOf } from './bygg';
+import { bitSaknar } from './bygg';
 import { troshusAv, troshusSaknar } from './troshus';
 import { kyrkaId } from './egendom';
 import { budgetMatKrok, fromByn, ownsId, releaseOwner } from './lager';
@@ -56,7 +56,7 @@ export interface BudgetDef {
   mat?: { vem(s: State, p: Person): boolean; behov(s: State): number }; // en matdel (steg 10.5.8): vem som äter ur den, och hur mycket den högst får
 }
 const lagg = (m: Record<string, number>, k: string, n: number) => { if (n > 0) m[k] = (m[k] ?? 0) + n; };
-const fran = (s: State, m: Record<string, number>, bitar: (b: Bit) => boolean) => { for (const b of bitsOf(s)) { const it = MATERIAL[b.m]?.item; if (it && bitar(b)) lagg(m, it, needOf(b)); } return m; };
+const fran = (s: State, m: Record<string, number>, bitar: (b: Bit) => boolean) => { for (const b of bitsOf(s)) if (bitar(b)) for (const [it, n] of bitSaknar(b)) lagg(m, it, n); return m; };
 // byns hus: inte en familjs och inte trons
 const bynsHus = (s: State, b: Bit) => { if (b.hus === undefined) return false; const h = husById(s, b.hus); return !!h && h.ag === undefined && h.tro === undefined; };
 const vag = (_s: State, b: Bit) => b.hus === undefined && !!MATERIAL[b.m]?.vag;
@@ -219,7 +219,7 @@ function matDygn(s: State, fick: Record<string, Record<string, number>>) {
   if (g >= 0 && fore[g] > 0 && kvar[g] <= 0) {
     b.fest = true; count(s, 'gastabud');
     for (const p of living(s)) if (!p.gast) { p.missnoje = clamp((p.missnoje ?? 0) - BUDG.festMiss, 0, 1); tanke(p, 'gastabud', s.now, { v: BUDG.festGlad }); upplev(s, p, 'fester'); }
-    const t = 'Byn höll gästabud.'; log(s, t, 'world'); kronika(s, t, 'ledare');
+    const t = 'Byn höll gästabud.'; log(s, t, 'world'); kronikaBer(s, 'k_gastabud', Math.floor(s.now / HOUR), {});
   }
 }
 export const bynsAv = (s: State, k: string) => { let n = 0; for (const a of s.stackar ?? []) if (a.k === k) { let o = 0; for (const id in a.ag ?? {}) o += a.ag![id]; n += Math.max(0, a.n - o); } return n; };
@@ -256,7 +256,7 @@ export function budgetRegister() {
       count(s, 'budget');
       const led = ledareOf(s), ensam = !!led && (vikter(s).find(v => v.p === led)?.andel ?? 0) > 0.5;
       const t = `${ensam ? `${led!.name} påbjöd` : 'Byn bestämde'} att ${andelOrd(s, id)} av det gemensamma silvret ska gå till ${BUDGET[id].namn.toLowerCase()}.`;
-      log(s, t, 'world', fram ? [fram.id] : []); kronika(s, t, 'ledare');
+      log(s, t, 'world', fram ? [fram.id] : []); kronikaBer(s, 'k_budget', fram?.id ?? 0, { andel: andelOrd(s, id), till: BUDGET[id].namn.toLowerCase(), ledare: ensam ? led!.name : undefined, fram: fram?.name });
     },
   };
 }

@@ -13,6 +13,7 @@ import { tingOf } from './agande';
 import { count, living, log } from './folk';
 import { tamArt, tamEg, tamdjurOf, Tamdjur } from './tamdjur';
 import { BIN } from './bin';
+import { tornadoAndel, tornadoPos, zonerOf } from './tornado';
 import { State, W, inMap } from './typer';
 import { SAKER } from './saker';
 import { bestamd } from './ord';
@@ -27,6 +28,8 @@ export const DJURFAROR: { namn: string; var: (s: State) => Fara[] }[] = [
   { namn: 'uppretade bin', var: s => (s.retade ?? []).map(b => ({ x: b.x, y: b.y, r: BIN.retadR / 2 })) },
   { namn: 'elden', var: s => brinnande(s).map(r => ({ x: r[0] % W + 0.5, y: Math.floor(r[0] / W) + 0.5, r: 1 })) },
   { namn: 'vargarna', var: s => (s.vargar ?? []).filter(f => f.vargar.length > 0).map(f => ({ x: f.x, y: f.y, r: 1.5 })) },
+  // kärnan och området nära den (zonen där djur dör, svep i tornado.ts), där tornadon är just nu (steg 16.3.192)
+  { namn: 'tornadon', var: s => s.tornado ? [{ ...tornadoPos(s.tornado, tornadoAndel(s.tornado, s.now)), r: zonerOf(s.tornado)[1] + 0.5 }] : [] },
 ];
 // faran närmast djuret, mätt i farans storlek, eller ingen
 function narmast(farar: Fara[], d: Tamdjur) {

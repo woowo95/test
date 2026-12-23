@@ -1,0 +1,35 @@
+{
+ "id": "gudabild_hog",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f10_gudabild, steg 16.3.414)",
+ "w": 14,
+ "h": 18,
+ "rader": [
+  ".EE........EE.",
+  ".EHE.EEEE.EFE.",
+  "..EHHGGGGFFE..",
+  "...EGLGFKFE...",
+  "...EGGHFFFE...",
+  "...EHGGGFFE...",
+  ".EEGHHGGFFFEE.",
+  ".EHGFGHGGFGFE.",
+  ".EGHFHGGFFGFE.",
+  ".EHGGFGGFGFFE.",
+  ".EHHGFGGFGGFE.",
+  ".EGGFFEEFFGFE.",
+  "EEHHHHHHHHHGEE",
+  "EHHGGGGGGGGHGE",
+  "EHGHGFFFFGHGFE",
+  "EEHHGGGGGGHGEE",
+  "EGFGFFFFFFFFFE",
+  ".EEEEEEEEEEEE."
+ ],
+ "pal": {
+  "E": "#3f2415",
+  "H": "#987e62",
+  "F": "#5e3c24",
+  "G": "#7d5b40",
+  "L": "#d8b25f",
+  "K": "#b2921b"
+ }
+}

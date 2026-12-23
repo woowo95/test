@@ -55,21 +55,21 @@ export function vidStationen(s: State, gor: string | undefined, x: number, y: nu
 export const mot = (dx: number, dy: number): Riktning => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'sida' : 'vast') : dy > 0 ? 'fram' : 'bak';
 
 // om figuren går i bilden vid tiden t (steg 12.1.13, Det visuella: En källa för rörelsen): simuleringens spår (forflyttar i
-// steg.ts), leken som går i gångfart mellan sina punkter (lekGang i gang.ts) och jägaren under de delar av försöket då hen går
-// (jaktPlats i ui/jakt.ts, ur jaktForlopp). Bilden jämför aldrig sina egna ritade platser: svängningen hos den som arbetar
+// steg.ts), leken som går i gångfart mellan sina punkter (lekGang i gang.ts) och gästens väg (gar i ui/gaster.ts).
+// Bilden jämför aldrig sina egna ritade platser: svängningen hos den som arbetar
 // är ingen gång. Samma funktion ger bilden och scenariot stalle sin indata
-export function garIBilden(s: State, p: Person, t: number, jakt?: { gar?: boolean }): boolean {
-  if (jakt) return !!jakt.gar;
+export function garIBilden(s: State, p: Person, t: number, gast?: { gar?: boolean }): boolean {
+  if (gast) return !!gast.gar;
   if (forflyttar(p, t)) return true;
   const tk = sparUppgift(p, t, s.now), d = tk?.phase === 'do' ? ACTS[tk.act] : undefined, w = d?.vandra;
   if (!tk || !d || !w || d.slag !== 'leka' || d.stilla || d.tur || tk.act === 'sport' && s.sport?.start === tk.ref) return false;
   return lekGang(p.id, w.r * 0.6, (w.h0 + w.h1) / 2, kroppFart(p, t), t).gar;
 }
 
-// platsen i simuleringen vid tiden t (steg 12.1.129): spåret (sparPlats), leken mellan sina punkter (lekGang), och jägaren
-// (jaktPlats i ui/jakt.ts) och gästen (ui/gaster.ts), som har sin plats och om de går med sig. Inget av det bilden själv lägger på (svängningen, knuffarna, arbetet bredvid rutan) räknas
-export function simPlats(s: State, p: Person, t: number, jakt?: { x: number; y: number }): { x: number; y: number } {
-  if (jakt) return { x: jakt.x, y: jakt.y };
+// platsen i simuleringen vid tiden t (steg 12.1.129): spåret (sparPlats), leken mellan sina punkter (lekGang) och gästen
+// (ui/gaster.ts), som har sin plats och om hen går med sig. Inget av det bilden själv lägger på (svängningen, knuffarna, arbetet bredvid rutan) räknas
+export function simPlats(s: State, p: Person, t: number, gast?: { x: number; y: number }): { x: number; y: number } {
+  if (gast) return { x: gast.x, y: gast.y };
   const sp = sparPlats(p, t), x = sp?.x ?? p.x, y = sp?.y ?? p.y;
   const tk = sparUppgift(p, t, s.now), d = tk?.phase === 'do' ? ACTS[tk.act] : undefined, w = d?.vandra;
   if (!tk || !d || !w || d.slag !== 'leka' || d.stilla || d.tur || !(sp?.still ?? true)) return { x, y };
@@ -80,10 +80,10 @@ export function simPlats(s: State, p: Person, t: number, jakt?: { x: number; y: 
 // simuleringen har ändrats sedan förra bilden, oavsett vad aktiviteten säger. Står bildens tid still, eller ligger den
 // utanför spåret, står figuren. forra = platserna i förra bilden, per person; bilden och scenariot stalle frågar samma funktion
 export const GANG_MIN = 1e-4; // så många rutor måste platsen ha flyttats för att det ska vara gång
-export function garNu(s: State, p: Person, t: number, forra: Map<number, { x: number; y: number }>, jakt?: { x: number; y: number; gar?: boolean }) {
-  const q = simPlats(s, p, t, jakt), f = forra.get(p.id);
+export function garNu(s: State, p: Person, t: number, forra: Map<number, { x: number; y: number }>, gast?: { x: number; y: number; gar?: boolean }) {
+  const q = simPlats(s, p, t, gast), f = forra.get(p.id);
   forra.set(p.id, q);
-  return !!f && Math.hypot(q.x - f.x, q.y - f.y) > GANG_MIN && garIBilden(s, p, t, jakt);
+  return !!f && Math.hypot(q.x - f.x, q.y - f.y) > GANG_MIN && garIBilden(s, p, t, gast);
 }
 
 // bildens steg per bildruta (steg 12.1.257): riktningen och om benen rör sig, ur platsen i bilden och förra bildens plats

@@ -393,8 +393,8 @@ SCENARIER.arv = {
     const partner = Math.abs(varde(s, a) - dVarde) < 1e-6 && varde(s, b) === 0 && yxor(s, a) === 1;
     const syns = s.log.some(l => l.text.startsWith(`${a.name} ärvde`) && l.text.includes('flintyxa') && l.text.includes(d.name));
     // krönikan (steg 9.2.127): det värdefullaste och resten som ett värde; loggen hela listan
-    const kr = (s.hist?.kronika ?? []).filter(r => r[2] === 'arv').map(r => r[1]).find(x => x.startsWith(`${a.name} ärvde`)) ?? '', helaRaden = s.log.find(l => l.text.startsWith(`${a.name} ärvde`))?.text ?? '';
-    const kort = / och saker värda .+ silver efter /.test(kr) && (helaRaden.match(/,/g) ?? []).length >= 1 && !kr.includes(',');
+    const kr = (s.hist?.kronika ?? []).filter(r => r[2] === 'k_arv').map(r => r[1]).find(x => x.includes(a.name) && x.includes(d.name)) ?? '', helaRaden = s.log.find(l => l.text.startsWith(`${a.name} ärvde`))?.text ?? '';
+    const kort = / och saker värda .+ silver /.test(kr) && (helaRaden.match(/,/g) ?? []).length >= 1 && !kr.includes(',');
     const arv1 = s.stat?.arv ?? 0;
     // den som inte äger något lämnar inget arv, också när hen har en partner (samhalle-123)
     ({ s, d, a, b, c, e } = ny());
@@ -700,6 +700,45 @@ SCENARIER.axelrem = {
       ['vattensäcken hänger också på axeln', vattensack],
       ['yxan hänger inte på axeln', yxaEj],
       ['med bälte och axelrem: spjutet på axeln, yxan i bältet och bördan i båda händerna', bada],
+    ];
+  },
+};
+
+SCENARIER.bagaxel = {
+  text: 'Steg 16.3.263: pilbågen hänger på axeln och tar båda händerna. Jägaren med axelrem har bågen på axeln och båda händerna fria för bytet, så rådjuret bärs hem helt. Utan axelrem tar bågen båda händerna, hur stark jägaren än är, också för den som har ett bälte: rådjuret måste styckas där det föll, och bågen går inte att hålla tillsammans med en sköld',
+  kor: () => {
+    const s0 = createState(3, START), id = living(s0).find(q => SIM.ageOf(q, s0.now) >= SIM.ALDER.ansvar)!.id;
+    SIM.addTool(s0, 'kniv', byId(s0, id)!); // byn har en kniv att stycka med
+    // en stark jägare med ett bälte som fällt ett rådjur, med redskapet k i handen, med eller utan axelrem
+    const jagare = (k: string | undefined, rem: boolean) => {
+      const s = SIM.cloneState(s0), p = byId(s, id)!;
+      for (const t of tingOf(s)) { if (t.hos === id) t.hos = undefined; if (t.bar === id) t.bar = undefined; }
+      p.pot = { ...p.pot, styrka: 20 }; p.tek = { ...p.tek, kniv: 1 };
+      addTool(s, 'balte_rep', p).bar = id;
+      if (rem) addTool(s, 'axelrem_kaninskinn', p).bar = id;
+      const ting = k ? addTool(s, k, p) : undefined;
+      if (k) take(s, p, k);
+      const u = utrustning(s, p, true), plats = bordPlats(s, p);
+      const t = p.task = { act: 'jakt', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, items: { radjur: 1 }, why: 'Bär hem bytet' } as Task;
+      SIM.styckaFallt(s, p, t, 'radjur');
+      return { s, p, ting, u, plats, hel: t.items?.radjur === 1, delar: t.items?.radjurdel ?? 0 };
+    };
+    const tom = jagare(undefined, true), med = jagare('bage', true), utan = jagare('bage', false);
+    // samma jägare i striden med en sköld: med kniven i ena handen har hen skölden i den andra, med bågen (och pilar) ingen
+    const strid = (k: string) => {
+      const { s, p } = jagare(k, false);
+      addTool(s, 'skold', p); p.ammo = { pilar: { n: 8, ag: { [p.id]: 8 } } };
+      const r = SIM.personKampe(s, p, 1, 0, 1, 1);
+      return { vapen: r.vapen, skold: !!r.skold };
+    };
+    const bagen = strid('bage'), kniven = strid('kniv');
+    return [
+      ['med axelrem hänger bågen på axeln, inte i bältet, och bördan är i båda händerna', med.u.axel.ting === med.ting && !med.u.krok.ting && !med.u.hoger.ting && !med.u.vanster.ting && med.u.hoger.borda === true && med.u.vanster.borda === true],
+      [`med bågen på axeln bär jägaren lika mycket som med tomma händer (${med.plats.toFixed(0)} kg mot ${tom.plats.toFixed(0)})`, tom.plats > 0 && Math.abs(med.plats - tom.plats) < 1e-9],
+      [`... och bär rådjuret (${SIM.viktOf('radjur')} kg) helt`, med.hel && !med.delar],
+      ['utan axelrem tar bågen båda händerna, också för den starka med bälte', utan.u.hoger.ting === utan.ting && utan.u.vanster.ting === utan.ting && utan.plats === 0],
+      [`... och rådjuret måste styckas där det föll (bär ${utan.delar} del)`, !utan.hel && utan.delar === 1],
+      [`bågen går inte att hålla tillsammans med en sköld (${bagen.vapen}, sköld: ${bagen.skold ? 'ja' : 'nej'}), kniven gör det (${kniven.vapen}, sköld: ${kniven.skold ? 'ja' : 'nej'})`, bagen.vapen === 'bage' && !bagen.skold && kniven.vapen === 'kniv' && kniven.skold],
     ];
   },
 };
@@ -1117,7 +1156,7 @@ SCENARIER.handlare = {
       && (h.ut.x < 1 || h.ut.y < 1 || h.ut.x > SIM.W - 1 || h.ut.y > SIM.H - 1);
     const filt = !!h && h.fas === 'handlar' && SIM.utanforByn(s, SIM.hp(s, h).x, SIM.hp(s, h).y) <= SIM.HANDEL.avstand + SIM.HANDEL.letaLangre + 1
       && (s.filtar ?? []).some(f => f.handlare === h.id && f.varor.length === 0); // varorna ligger i packningen (steg 4.5.7.4)
-    const kron = (s.hist?.kronika ?? []).filter(k => k[1].includes('första handlaren')).length === 1;
+    const kron = (s.hist?.kronika ?? []).filter(k => k[2] === 'k_forstaHandlare').length === 1;
     // på kvällen väljer den som handlar för byn att gå till filten (night i val.ts)
     const kv = SIM.cloneState(s); if (kv.handlare && med) Object.assign(kv.handlare, structuredClone(med), { handlat: [] }); // med det hen kom med
     kv.now = new Date(kv.now).setHours(20, 0, 0, 0);
@@ -1668,8 +1707,9 @@ SCENARIER.handlarrel = {
     // kemin ur fröet: samma i en kopia, och ingen slump dras
     const rng0 = JSON.stringify(s.rngs), c = cloneState(s);
     const r = SIM.gastRel(s, h, a)!, rc = SIM.gastRel(c, c.handlare!, byId(c, a.id)!)!;
-    const fro = !!r && r.chem === rc.chem && JSON.stringify(s.rngs) === rng0 && Math.abs(r.chem) <= 1;
-    const kp = SIM.handlarPerson(s, h), sparad = kp?.rel?.[a.id] === r;
+    const fro = r.chem === rc.chem && JSON.stringify(s.rngs) === rng0 && Math.abs(r.chem) <= 1;
+    const c2 = cloneState(s), hc = SIM.hp(c2, c2.handlare!); SIM.gastRel(c2, c2.handlare!, byId(c2, a.id)!).op = 12; SIM.gastHem(c2, hc);
+    const sparad = s.rels[SIM.relKey(h.id, a.id)] === r && SIM.hemPerson(c2, hc)?.rels?.[a.id]?.op === 12, x = SIM.affarRel(s, h, a)!;
     // samtalsdelarna: charmigare bybo gillas mer
     const g0 = SIM.gillar(s, h, a), k0 = a.pot.karisma, s0 = a.pot.skonhet;
     a.pot.karisma = 20; a.pot.skonhet = 20; const gCharm = SIM.gillar(s, h, a);
@@ -1677,11 +1717,11 @@ SCENARIER.handlarrel = {
     a.pot.karisma = k0; a.pot.skonhet = s0;
     const charm = gCharm > g0 && g0 > gFul && SIM.kravRel(s, h, a) === 1 - SIM.GASTREL.krav * g0;
     // ett alldeles för dåligt bud irriterar, ett nästan bra gör det inte
-    SIM.nejTill(s, h, a, 0.95); const lugn = r.irr === 0;
-    SIM.nejTill(s, h, a, 0.5); const irr = r.irr === SIM.GASTREL.irr && SIM.gillar(s, h, a) < g0 && SIM.kravRel(s, h, a) > SIM.kravRel(s, h, b);
+    SIM.nejTill(s, h, a, 0.95); const lugn = x.irr === 0;
+    SIM.nejTill(s, h, a, 0.5); const irr = x.irr === SIM.GASTREL.irr && SIM.gillar(s, h, a) < g0 && SIM.kravRel(s, h, a) > SIM.kravRel(s, h, b);
     // en affär gör relationen bättre; den som märkt att hen blivit lurad minns det
-    SIM.affarMed(s, h, a); const affar = r.n === 1 && r.op === SIM.GASTREL.byteOp;
-    SIM.luradMed(s, h, a, false); const lurad = r.lurad === 1 && r.op === SIM.GASTREL.byteOp - SIM.GASTREL.luradOp;
+    SIM.affarMed(s, h, a); const affar = x.n === 1 && r.op === SIM.GASTREL.byteOp;
+    SIM.luradMed(s, h, a, false); const lurad = x.lurad === 1 && r.op === SIM.GASTREL.byteOp - SIM.GASTREL.luradOp;
     // genom förhandlingen: ett dåligt bud från en bybo handlaren inte gillar ger nej och irritation
     const d = cloneState(s), dh = d.handlare!, da = byId(d, a.id)!;
     for (let i = 0; i < 40 && dh.fas !== 'handlar'; i++) { step(d, BEAT); utanVantan(d); }
@@ -1690,7 +1730,7 @@ SCENARIER.handlarrel = {
       dh.bynKlar = true; delete dh.affar;
       for (const p of living(d)) if (p.task?.act === 'handla') p.task = undefined;
       dh.varor = [{ k: 'torrkott', n: 2 }]; SIM.put(d, 'silver', 30, { [da.id]: 30 }); // silvret är värt lika mycket i byn och hos handlarens by (steg 11.6.3)
-      const dr = SIM.gastRel(d, dh, da)!; dr.irr = 0; dr.op = -100;
+      SIM.gastRel(d, dh, da).op = -100; const dr = SIM.affarRel(d, dh, da)!; dr.irr = 0;
       const upp = (v: Handla) => handlaUppgift(d, da, v);
       const n0 = d.stat?.handlarIrriterad ?? 0, aff = () => d.handlare?.affar;
       for (let i = 0; i < 40; i++) {
@@ -1701,13 +1741,11 @@ SCENARIER.handlarrel = {
       viaSvar = dr.irr > 0 && (d.stat?.handlarIrriterad ?? 0) > n0;
     }
     // irritationen när hen går hem: en liten del finns kvar
-    const fore = r.irr; SIM.glomIrritation(s, h); const kvar = Math.abs(r.irr - fore * SIM.GASTREL.kvar) < 1e-9 && r.irr > 0;
+    const fore = x.irr; SIM.glomIrritation(s, h); const kvar = Math.abs(x.irr - fore * SIM.GASTREL.kvar) < 1e-9 && x.irr > 0;
     // sparas med byn
     const sp = JSON.parse(JSON.stringify(s)) as State, sparas = SIM.klanById(sp, SIM.hp(s, h).gast!.klan)?.personer.find(q => q.namn === SIM.hp(s, h).name)?.rel?.[a.id]?.lurad === 1;
     // flikarna
-    ui.selected = a.id; ui.personDel = 'rel'; const stangd = person.html();
-    hjalpKlick({ closest: () => ({ dataset: { hjalp: `utanfor-${a.id}` } }) } as unknown as HTMLElement);
-    const oppen = person.html();
+    ui.selected = a.id; ui.personDel = 'rel'; const [lista, ute = ''] = person.html().split('Utanför byn');
     ui.selected = h.id; const hos = person.html();
     return [
       [`kemin (${r?.chem.toFixed(2)}) räknas ur fröet, likadant i en kopia, och ingen slump dras`, fro],
@@ -1720,9 +1758,117 @@ SCENARIER.handlarrel = {
       ['i förhandlingen ger dåliga bud från en bybo hen inte gillar nej och irritation', viaSvar],
       [`när handlaren går hem finns ${Math.round(SIM.GASTREL.kvar * 100)} % av irritationen kvar`, kvar],
       ['relationen sparas med byn', sparas],
-      ['bybons relationsflik: handlaren i listan märkt gäst, och Utanför byn hopfällt', stangd.includes(SIM.hp(s, h).name) && stangd.includes('gäst') && stangd.includes('Utanför byn') && !/affär.*affär/.test(stangd.replace(/\n/g, ''))],
-      ['Utanför byn visar handlaren med klanen när man trycker', oppen.split(SIM.hp(s, h).name).length > stangd.split(SIM.hp(s, h).name).length && oppen.includes(SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.namn)],
+      ['bybons relationsflik: handlaren i listan märkt gäst', lista.includes(SIM.hp(s, h).name) && lista.includes('>gäst<')],
+      ['och under Utanför byn med klanen', ute.includes(SIM.hp(s, h).name) && ute.includes(SIM.klanById(s, SIM.hp(s, h).gast!.klan)!.namn)],
       ['handlarens relationsflik visar bybon under Affärerna i byn', hos.includes('Affärerna i byn') && hos.includes(a.name) && hos.includes('lurade bybon 1 gång')],
+    ];
+  },
+};
+
+SCENARIER.gastminne = {
+  text: 'Relationen till en gäst finns kvar när gästen går hem (steg 16.3.339, gast.ts och gastrel.ts): en främling som samtalat med en bybo går hem, relationen sparas hos klanen och syns under Utanför byn medan hen är borta, och när hen kommer igen är den densamma. En rövare har också kvar sin. Får främlingen stanna följer relationen med. Samtalen och affärerna med handlaren ändrar samma relation, och en sparad by behåller handlarens gamla tal',
+  kor: () => {
+    utanWebblasare();
+    const s = createState(6, START);
+    rikBy(s); setByn(s);
+    const a = living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!, nyckel = (g: Person) => SIM.relKey(g.id, a.id);
+    const flik = () => { ui.selected = a.id; ui.personDel = 'rel'; return person.html(); };
+    // främlingen samtalar med en bybo och går hem igen: en timme senare är hen borta, och relationen med hen
+    const g = SIM.framling(s, { ja: false })!, namn = g.name, id = g.id, k = SIM.klanById(s, g.gast!.klan)!;
+    for (let i = 0; i < 25; i++) SIM.converse(s, a, [g]);
+    SIM.minnsGava(s, a, g); SIM.minnsGava(s, a, g); SIM.minnsGava(s, g, a);
+    const fore = JSON.stringify(s.rels[nyckel(g)]), op = s.rels[nyckel(g)].op, iByn = flik();
+    const markt = iByn.includes(namn) && iByn.includes('>gäst<');
+    const ut = SIM.kantMot(s, k.id)!; g.gast!.fas = 'gar'; g.x = ut.x; g.y = ut.y;
+    SIM.framlingSteg(s, 5);
+    const gick = !s.people.includes(g);
+    for (let i = 0; i < 13; i++) step(s, 300);
+    const hemma = gick && !Object.keys(s.rels).some(x => x.startsWith(`${id}-`)) && SIM.gastRelationer(s, a).some(x => x.namn === namn && x.klan === k.namn && !x.gast && JSON.stringify(x.r) === fore);
+    if (!SIM.gastRelationer(s, a).length) return [['relationen finns hos klanen', false]];
+    const [lista, ute = ''] = flik().split('Utanför byn'), syns = !lista.includes(namn) && ute.includes(namn) && ute.includes(k.namn);
+    // byn känner så många därifrån som grannbyn har: den som visats bort kommer igen (steg 14.2.6)
+    k.folk = k.personer.length;
+    const g2 = SIM.framling(s, { ja: true }, k.rad)!, samma = g2.name === namn && g2.id !== id && JSON.stringify(s.rels[nyckel(g2)]) === fore;
+    const borta2 = !SIM.hemPerson(s, g2)?.rels;
+    // hen får stanna: relationen följer med till bybon, med gåvorna åt rätt håll
+    SIM.framlingBeslut(s, g2);
+    const r2 = s.rels[SIM.relKey(g2.id, a.id)], gav = r2?.minns?.gav, stannar = g2.id > 0 && r2?.op === op && gav?.[a.id < g2.id ? 0 : 1] === 2 && gav[a.id < g2.id ? 1 : 0] === 1 && !k.personer.some(q => q.namn === namn);
+    // rövaren
+    const rs = createState(7, START), rk = SIM.klanerOf(rs)[0]!, ra = living(rs)[0]!;
+    SIM.rovarnaKommer(rs, 1, true, rk.id);
+    const rov = SIM.gasterNu(rs, 'rovare')[0]!, rnamn = rov.name;
+    SIM.converse(rs, ra, [rov]); const rop = rs.rels[SIM.relKey(rov.id, ra.id)].op;
+    SIM.gastGar(rs, rov.id, true); rs.rovare = undefined;
+    SIM.rovarnaKommer(rs, 1, true, rk.id);
+    const rov2 = SIM.gasterNu(rs, 'rovare')[0]!, rovare = rov2.name === rnamn && rov2.id !== rov.id && rop !== 0 && rs.rels[SIM.relKey(rov2.id, ra.id)]?.op === rop;
+    // handlaren: ett samtal och en affär ändrar samma tal, det som gillar räknar med
+    SIM.skickaHandlare(s);
+    const h = s.handlare!, H = SIM.hp(s, h); h.fas = 'vantar'; h.kvall = s.now + SIM.DAY;
+    a.x = H.x + 0.5; a.y = H.y; a.task = { act: 'samtal', phase: 'do', tx: a.x, ty: a.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+    const r = SIM.gastRel(s, h, a), g0 = SIM.gillar(s, h, a), op0 = r.op;
+    SIM.pratMedHandlare(s, 1e6);
+    const opPrat = r.op, prat = r.talks === 1 && opPrat !== op0 && s.rels[nyckel(H)] === r;
+    SIM.affarMed(s, h, a);
+    const byte = Math.abs(r.op - opPrat - SIM.GASTREL.byteOp) < 1e-9 && s.rels[nyckel(H)] === r && Math.abs(SIM.gillar(s, h, a) - g0 - (r.op - op0) / 100) < 1e-9;
+    // en sparad by från före steget: handlarens gamla tal finns kvar, i byn och hemma
+    const old = (ute: boolean) => {
+      const c = JSON.parse(JSON.stringify(s)) as State, C = SIM.hp(c, c.handlare!), kp = SIM.hemPerson(c, C)!;
+      delete c.rels[nyckel(H)]; c.v = 82;
+      (kp as unknown as { rel: unknown }).rel = { [a.id]: { chem: 0.4, op: 33, irr: 0.2, n: 7, lurad: 1 } };
+      if (ute) { c.people = c.people.filter(p => p.id !== C.id); c.handlare = undefined; }
+      SIM.migrate(c);
+      const x = ute ? kp.rels?.[a.id] : c.rels[nyckel(H)], y = kp.rel?.[a.id];
+      return x?.chem === 0.4 && x.op === 33 && y?.irr === 0.2 && y.n === 7 && y.lurad === 1 && !('op' in y);
+    };
+    const gammal = old(false), gammalUte = old(true);
+    return [
+      [`främlingen ${namn} står i bybons lista, märkt gäst, medan hen är i byn`, markt],
+      [`hen går hem, och relationen (${op.toFixed(1)}) sparas hos klanen`, hemma],
+      ['medan hen är borta syns relationen under Utanför byn, med var hen bor', syns],
+      ['hen kommer igen under ett nytt id med samma relation', samma],
+      ['som då ligger bland de andra, inte kvar hos klanen', borta2],
+      ['får hen stanna följer relationen med, med gåvorna åt rätt håll, och hen bor inte kvar i grannbyn', stannar],
+      [`rövaren ${rnamn} kommer igen med samma relation (${rop.toFixed(1)})`, rovare],
+      [`ett samtal med handlaren ändrar relationen (${op0.toFixed(2)} → ${opPrat.toFixed(2)})`, prat],
+      [`och en affär ändrar samma tal (→ ${r.op.toFixed(2)}), som gör att hen gillar bybon mer eller mindre`, byte],
+      ['en sparad by behåller handlarens gamla tal medan hen är i byn', gammal],
+      ['och medan hen är hemma', gammalUte],
+    ];
+  },
+};
+
+SCENARIER.utanforlista = {
+  text: 'Utanför byn visar det viktigaste hopfällt (steg 16.3.340, ui/flikar/person.ts): en bybo med fem gästrelationer av olika styrka ser antalet och de tre starkaste (de hen tycker mest och minst om), och ett tryck visar alla fem i ordning med var de bor. Den som inte har fler än tre ser alla direkt',
+  kor: () => {
+    utanWebblasare();
+    const s = createState(6, START); setByn(s);
+    const [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
+    const rel = (op: number): SIM.Rel => ({ chem: 0, op, rom: 0, talks: 3, flags: 0 });
+    // en gäst som är i byn nu, och fyra som är hemma i sina klaner; styrkan följer inte klanernas ordning
+    const g = SIM.framling(s, { ja: false })!; s.rels[SIM.relKey(g.id, a.id)] = rel(20);
+    const alla = SIM.klanerOf(s).flatMap(k => k.personer.map(q => ({ q, k: k.namn })));
+    const olika = alla.filter(x => x.q.namn !== g.name && alla.filter(y => y.q.namn === x.q.namn).length === 1);
+    const hemma = [olika[0], olika[1], olika[olika.length - 2], olika[olika.length - 1]], op = [5, -60, 80, -35];
+    hemma.forEach((x, i) => { (x.q.rels ??= {})[a.id] = rel(op[i]); if (i < 2) x.q.rels[b.id] = rel(op[i]); });
+    const ordning = [hemma[2], hemma[1], hemma[3], { q: { namn: g.name }, k: SIM.klanById(s, g.gast!.klan)!.namn }, hemma[0]]; // 80, −60, −35, 20, 5
+    // raderna i delen, som namn och klan
+    const del = (p: Person) => {
+      ui.selected = p.id; ui.personDel = 'rel';
+      const h = person.html(), i = h.indexOf('Utanför byn'), d = h.slice(i, h.indexOf('</ul>', i));
+      return { antal: +(/^Utanför byn \((\d+)\)/.exec(d)?.[1] ?? 0), klick: h.includes(`data-hjalp="utanfor-${p.id}"`), rader: d.split('<li').slice(1).map(r => ({ namn: ordning.find(x => r.includes(`>${x.q.namn}<`))?.q.namn, bor: ordning.some(x => r.includes(`>${x.q.namn}<`) && r.includes(`>${x.k}<`)) })) };
+    };
+    const lika = (r: { namn?: string }[], n: number) => r.length === n && r.every((x, i) => x.namn === ordning[i].q.namn);
+    const tryck = () => hjalpKlick({ closest: () => ({ dataset: { hjalp: `utanfor-${a.id}` } }) } as unknown as HTMLElement);
+    const stangd = del(a); tryck();
+    const oppen = del(a); tryck();
+    const igen = del(a), fa = del(b);
+    return [
+      [`rubriken visar antalet (${stangd.antal})`, stangd.antal === 5 && oppen.antal === 5],
+      [`hopfälld visar den de tre starkaste, åt båda hållen (${stangd.rader.map(x => x.namn).join(', ')})`, stangd.klick && lika(stangd.rader, 3)],
+      [`utfälld visar den alla fem i ordning (${oppen.rader.map(x => x.namn).join(', ')})`, lika(oppen.rader, 5)],
+      ['med var var och en bor', oppen.rader.every(x => x.bor)],
+      ['ett tryck till fäller ihop den igen', lika(igen.rader, 3)],
+      [`den som bara känner två ser båda, och har inget att fälla ut (${fa.antal})`, fa.antal === 2 && !fa.klick && fa.rader.length === 2 && fa.rader[0].namn === ordning[1].q.namn],
     ];
   },
 };
@@ -1834,7 +1980,7 @@ SCENARIER.overflod = {
 };
 
 SCENARIER.handlarprat = {
-  text: 'Småprat med handlaren (steg 4.5.4.15, handel.ts): medan handlaren är i byn småpratar byborna som är nära med hen, som med en bybo (samtalen, symbolen och pratbubblan), också de som inte handlar. Ingen kunskap byts och relationerna ändras inte: samtalet påverkar bara humöret.',
+  text: 'Småprat med handlaren (steg 4.5.4.15, handel.ts): medan handlaren är i byn småpratar byborna som är nära med hen, som med en bybo (samtalen, symbolen och pratbubblan), också de som inte handlar. Ingen kunskap byts och ingen annan relation ändras: samtalet påverkar humöret och relationen till handlaren, som ett småprat mellan två bybor (steg 16.3.339).',
   kor: () => {
     const s = createState(6, START);
     rikBy(s); tandEld(s); setAmount(s, 'ved', 40); setAmount(s, 'grenar', 30); setAmount(s, 'torrgras', 30); /* (ingen fara går före handeln) */ SIM.handlarFram(s, vanligBy(s, (SIM.handlarKlan(s) ?? SIM.handlarKlan(s, true))!.klan.rad!));
@@ -1842,12 +1988,13 @@ SCENARIER.handlarprat = {
     const h = s.handlare!, [a, b] = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen);
     const social = (p: Person, x: number, y: number) => { p.x = x; p.y = y; p.task = { act: 'samtal', phase: 'do', tx: x, ty: y, until: s.now + HOUR, carry: 0, dark: false, why: '' } as Task; };
     social(a, SIM.hp(s, h).x + 1, SIM.hp(s, h).y + 1); social(b, SIM.hp(s, h).x + 30, SIM.hp(s, h).y); // a är nära handlaren, b långt borta
-    const rels = JSON.stringify(s.rels), kan = JSON.stringify(a.tek ?? null), skill = JSON.stringify(a.skill);
+    const medH = SIM.relKey(h.id, a.id), rel = SIM.gastRel(s, h, a), op0 = rel.op, prat0 = rel.talks, andra = () => JSON.stringify(Object.entries(s.rels).filter(([k]) => k !== medH)), rels = andra(), kan = JSON.stringify(a.tek ?? null), skill = JSON.stringify(a.skill);
     const ev: SIM.TalkEvent[] = [];
     SIM.pratMedHandlare(s, SIM.HANDEL.pratSek * 2, ev); // så lång tid att hen säkert pratar
     const tanke = a.thoughts.some(x => x.text.includes(SIM.hp(s, h).name) && x.text.startsWith('Småprat')), ingenB = !b.thoughts.some(x => x.text.includes(SIM.hp(s, h).name));
     const handelse = ev.some(e => e.a === a.id && e.b === h.id && e.kind === 'småprat') && !ev.some(e => e.a === b.id);
-    const bara = JSON.stringify(s.rels) === rels && JSON.stringify(a.tek ?? null) === kan && JSON.stringify(a.skill) === skill;
+    const mott = rel.op !== op0 && rel.talks === prat0 + 1 && s.rels[medH] === rel;
+    const bara = andra() === rels && JSON.stringify(a.tek ?? null) === kan && JSON.stringify(a.skill) === skill;
     // medan någon handlar pratar varken hen eller handlaren med någon annan; den som står i kö får prata (steg 4.5.7.5)
     const c = living(s).filter(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)[2];
     h.affar = { vem: b.id, namn: b.name, fas: 'bud', kop: [], bud: [], hamta: [], framme: [], nej: 0, f: SIM.HANDEL.forstaBud, t: s.now };
@@ -1869,7 +2016,8 @@ SCENARIER.handlarprat = {
     return [
       ['den som sitter vid elden nära handlaren småpratar med hen och får en tanke om det', tanke],
       ['samtalet blir ett småprat med handlaren (bubblan), den som är långt borta pratar inte', handelse && ingenB],
-      ['ingen kunskap, färdighet eller relation ändras', bara],
+      ['ingen kunskap, färdighet eller annan relation ändras', bara],
+      [`relationen till handlaren ändras av pratet (${op0.toFixed(1)} till ${rel.op.toFixed(1)})`, mott],
       ['medan någon handlar pratar varken hen eller handlaren med någon annan, men den som står i kö får prata', tyst],
       [`i spelet småpratar byborna med handlaren medan hen är i byn (${t.stat?.handlarPrat ?? 0} gånger)`, (t.stat?.handlarPrat ?? 0) > 0],
     ];
@@ -2066,6 +2214,52 @@ SCENARIER.grannklaner = {
       ['samma frö ger samma priser', samma],
       ['handlaren betalar mer för och tar mer betalt för det som är dyrt hos hens klan', dyrt],
       ['en sparad by med de slumpade priserna laddas, och priset är radens', utan],
+    ];
+  },
+};
+
+SCENARIER.vaktadeinatt = {
+  lang: true,
+  text: 'Steg 16.3.329: Försvaret i Omvärlden visar vilka som vaktade i natt. Personen sparar när hen senast stod på post (vaktT i vaktSteg), och raden “Vaktade i natt” har dem vars senaste vakt var under den senaste natten, också den som gått in för att hen frös. Nästa natt är det den nattens vakter',
+  kor: () => {
+    const s = createState(5, START); klockan(s, 23); setFood(s, 3000); tandOchFlinta(s); SIM.setAmount(s, 'ved', 60);
+    while (living(s).length < 8) nyInvanare(s, living(s).length % 2 ? 'm' : 'k', 30);
+    s.kal = SIM.nyKalender(s.now, SIM.HOST); s.vargar = undefined; s.rovarVila = undefined;
+    for (const x of living(s)) Object.assign(x, { health: 1, sjuk: undefined, skador: [], hunger: 0.9, rest: 0.9, social: 0.9, toa: 0.9, torst: 0.9, warm: 0.9, varsel: undefined, task: undefined });
+    // två går vakt, och den ena fryser: hen lämnar passet i förtid. De andra vilar tills de väljer själva
+    const e = SIM.eldPlats(s), [kall, varm] = living(s);
+    [kall, varm].forEach((p, i) => {
+      Object.assign(p, { x: e.x + 1.5, y: e.y + 0.5 + i });
+      p.task = { act: 'vakt', phase: 'do', tx: p.x, ty: p.y, until: s.now + 8 * HOUR, carry: 0, dark: true, why: 'Håller vakt i natt' } as Task;
+    });
+    kall.warm = SIM.KROPP.kallt - 0.03;
+    for (const q of living(s)) if (q !== kall && q !== varm) q.task = { act: 'vila', phase: 'do', tx: q.x, ty: q.y, until: s.now + (10 + q.id % 8 * 5) * SIM.MIN, carry: 0, dark: true, paus: true, why: 'Mörkt, vilar' } as Task;
+    utanWebblasare();
+    // raden i fliken: de som står med länk efter rubriken
+    const rad = (rubrik: string) => { setByn(s); const forr = ui.omvDel; ui.omvDel = 'forsvar'; const h = grannarFlik.html(); ui.omvDel = forr; const dd = h.split(`<dt>${rubrik}</dt>`)[1]?.split('</dd>')[0]; return dd === undefined ? undefined : [...dd.matchAll(/class="plink" data-id="(\d+)"/g)].map(m => +m[1]).sort((a, b) => a - b); };
+    const ordning = () => { setByn(s); ui.omvDel = 'forsvar'; const h = grannarFlik.html(); ui.omvDel = 'grannar'; return h.indexOf('<dt>Vaktade i natt</dt>') >= 0 && h.indexOf('<dt>Vaktade i natt</dt>') < h.indexOf('<dt>Vaktar nu</dt>'); };
+    // de som scenariot självt ser på post, vid sidan av personens fält
+    let sedda = new Set<number>();
+    const till = (t: number, varje?: () => void) => korTills(s, () => s.now >= t, 48 * 3600, () => { for (const q of living(s)) if (q.task?.act === 'vakt' && q.task.phase === 'do') sedda.add(q.id); varje?.(); });
+    const lista = () => [...sedda].filter(id => s.people.some(p => p.id === id && SIM.alive(p))).sort((a, b) => a - b).join(), namn = (x?: number[]) => x?.map(id => SIM.byId(s, id)?.name).join(', ') || 'ingen';
+    const start = s.now;
+    let inne: { t: number; vaktade?: number[]; nu?: number[] } | undefined;
+    till(start + 5 * HOUR, () => { if (!inne && kall.task && kall.task.act !== 'vakt') inne = { t: s.now, vaktade: rad('Vaktade i natt'), nu: rad('Vaktar nu') }; });
+    till(start + 13 * HOUR); // klockan 12 dagen efter
+    const mitt = { kl: SIM.hourOf(s.now), vaktade: rad('Vaktade i natt'), nu: rad('Vaktar nu'), sedda: lista(), ordn: ordning() };
+    // nästa natt är de två straffade med skam och går inte vakt: andra gör det
+    kall.skam = varm.skam = s.now + 2 * SIM.DAY;
+    till(start + 19 * HOUR); // klockan 18, före natten: det är fortfarande förra nattens vakter
+    const kvall = rad('Vaktade i natt'); sedda = new Set();
+    till(start + 37 * HOUR); // klockan 12 dagen därpå
+    const nasta = { vaktade: rad('Vaktade i natt'), sedda: lista() };
+    const bada = (x?: number[]) => !!x && x.includes(kall.id) && x.includes(varm.id);
+    return [
+      [`${kall.name} fryser och går in efter ${inne ? ((inne.t - start) / HOUR).toFixed(1) : '–'} timmar, och står kvar under Vaktade i natt men inte under Vaktar nu`, !!inne && bada(inne.vaktade) && !inne.nu!.includes(kall.id) && inne.nu!.includes(varm.id)],
+      [`klockan ${mitt.kl.toFixed(0)} dagen efter står båda under Vaktade i natt (${namn(mitt.vaktade)}) och ingen under Vaktar nu (${namn(mitt.nu)})`, Math.floor(mitt.kl) === 12 && bada(mitt.vaktade) && mitt.nu?.length === 0],
+      ['raden har alla som stod på post den natten och inga andra, ovanför Vaktar nu', mitt.vaktade?.join() === mitt.sedda && mitt.ordn],
+      ['raden är densamma på kvällen, tills nästa natt börjar', kvall?.join() === mitt.vaktade?.join()],
+      [`nästa dygn är de borta, och de som vaktade då står där (${namn(nasta.vaktade)})`, !!nasta.vaktade?.length && !nasta.vaktade.includes(kall.id) && !nasta.vaktade.includes(varm.id) && nasta.vaktade.join() === nasta.sedda],
     ];
   },
 };
@@ -2802,7 +2996,7 @@ SCENARIER.rovarrop = {
       const f = rovarGang(s, 3, { x: m.x + 6, y: m.y }, { anfaller: true }); f.sedd = s.now;
       const rov = SIM.rovarna(s, f);
       for (const p of vuxna) p.pot.styrka = p.pot.uthallighet = 20;
-      for (const q of rov) { q.pot.styrka = q.pot.uthallighet = q.pot.smidighet = 3; q.pot.mod = 20; } // rövarna blir svårt skadade, så att det skrivs rader om dem
+      for (const q of rov) { q.pot.styrka = q.pot.uthallighet = q.pot.smidighet = 12; q.pot.mod = 20; } // rövarna är svagare och blir skadade, men inte så svaga att de ger sig före första slaget (steg 16.3.184)
       korTills(s, () => !!SIM.flockStrid(s, f), 900);
       const g = SIM.flockStrid(s, f); if (!g) continue;
       strider++;
@@ -3173,8 +3367,8 @@ SCENARIER.skriftlista = {
     s.ting = SIM.tingOf(s).filter(t => t !== b && t !== bok);
     SIM.runstenTimme(s);
     const hEfter = kronikaFlik.html(), K = s.hist?.kronika ?? [];
-    const bortRad = K.some(k => k[2] === 'skrift' && String(k[1]).includes('finns inte längre'));
-    const forsta = K.some(k => k[2] === 'skrift' && String(k[1]).includes('första delen'));
+    const bortRad = K.some(k => k[2] === 'k_skriftBorta');
+    const forsta = K.some(k => k[2] === 'k_bokBorjad');
     Object.assign(kronikaVal, { del: 'handelser', kat: undefined, stad: undefined, skrift: undefined });
     return [
       [`en sten, ett blad och en bok ger tre rader, nyast först (${ordning.join(', ')})`, rader(h) === 3 && ordning[0] === `ting-${bok.id}` && ordning[2] === 'sten-1'],
@@ -3458,7 +3652,10 @@ SCENARIER.gastvardag = {
 SCENARIER.handlarenIgen = {
   text: 'Borta och tillbaka (steg 9.2.114, gast.ts): handlaren som går hem sparas hos sin klan som hela personen, och när samma handlare kommer igen är det samma person med minnena, det hen lärt sig, tankarna och relationerna. Hemma har hen åldrats och levt förenklat: skadorna har läkt och behoven är fyllda. En rövare som flyr hem sparas också',
   kor: () => {
-    const s = createState(6, START); rikBy(s);
+    const gar = (g: State) => { const x = g.handlare!; x.fas = 'gar'; x.framme = g.now; x.fran = { x: 0.5, y: 0.5, t: g.now }; x.mx = 0.5; x.my = 0.5; step(g, 5); };
+    // handlaren lever kvar hemma i tre dygn: krymper hens by kan hen dö som de andra där (kandaKrymper i rad.ts, steg 16.3.425), och det prövas inte här
+    const lever = (fro: number) => { const v = createState(fro, START); rikBy(v); SIM.skickaHandlare(v); const q = v.people.find(x => x.id === v.handlare?.id); if (!q) return false; gar(v); v.now += 3 * SIM.DAY; step(v, 5); return !SIM.klanById(v, q.gast!.klan)?.doda?.some(d => d.namn === q.name); };
+    const s = createState(Array.from({ length: 15 }, (_, i) => 6 + i).find(lever) ?? 6, START); rikBy(s);
     SIM.skickaHandlare(s);
     const h = s.handlare!, p = s.people.find(q => q.id === h.id)!, namn = p.name, klan = p.gast!.klan;
     // det hen varit med om i byn
@@ -3466,14 +3663,13 @@ SCENARIER.handlarenIgen = {
     p.thoughts.push({ text: 'Minns byn', v: 0.2, until: s.now + 400 * SIM.DAY }, { text: 'Bleknar', v: 0.1, until: s.now + SIM.HOUR });
     p.health = 0.6; p.hunger = 0.2; p.skador = [{ d: 'armV', k: Object.keys(SIM.SKADOR)[0] as SIM.SkadaTyp, g: 0.3, b: 0 }];
     const handel = p.skill.handel, fodd = p.born;
-    const gar = (g: State) => { const x = g.handlare!; x.fas = 'gar'; x.framme = g.now; x.fran = { x: 0.5, y: 0.5, t: g.now }; x.mx = 0.5; x.my = 0.5; step(g, 5); };
     gar(s);
     const kp = SIM.klanById(s, klan)?.personer.find(q => q.namn === namn);
     const sparad = !!kp?.kropp && kp.borta !== undefined && !s.people.some(q => q.name === namn && q.gast);
     // dagar senare kommer handlare tills det är samma igen
     s.now += 3 * SIM.DAY;
     let igen: Person | undefined;
-    for (let i = 0; i < 40 && !igen; i++) {
+    for (let i = 0; i < 150 && !igen; i++) {
       s.handlare = undefined; SIM.skickaHandlare(s);
       const q = s.people.find(x => x.id === s.handlare?.id);
       if (q?.name === namn && q.gast?.klan === klan) igen = q; else gar(s);

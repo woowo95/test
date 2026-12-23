@@ -76,8 +76,8 @@ export const STAT_GOR: Record<Stat, string[]> = {
   uthallighet: ['Att fisken sitter kvar när den nappat'],
   intelligens: ['Hur fort man lär sig färdigheter, lärdomar och tekniker', 'Att tända elden', 'Att känna igen svamp', 'Att väljas till byggare'],
   nyfikenhet: ['Att komma på nya tekniker', 'Hur långt bort man går på promenad', 'Att lita på platser man inte känner', 'Att tända byns allra första eld'],
-  karisma: ['Att dela med sig av lärdomar i samtal', 'Hur charmig man är i samtal', 'Hur mycket rösten väger när byns seder ändras'],
-  skonhet: ['Hur charmig och attraktiv man är i samtal'],
+  karisma: ['Att dela med sig av lärdomar i samtal', 'Hur lätt man får vänner i samtal, och lite hur lätt andra blir förälskade', 'Hur mycket rösten väger när byns seder ändras'],
+  skonhet: ['Hur lätt andra blir förälskade i samtal, och lite hur lätt man får vänner'],
   flit: ['Pliktkänslan', 'Lusten att göra hantverk, också på kvällen', 'Att fylla på elden i rätt tid'],
   empati: ['Att trösta och ge gåvor', 'Att aldrig ta något utan lov, när den är hög', 'Att vilja ha eld när andra fryser', 'Hur ofta man pratar med andra', 'Pliktkänslan'],
   mod: ['Att väljas till nattvakt', 'Hur långt bort man vågar gå', 'Att inte låta rädslor styra'],
@@ -148,6 +148,9 @@ export interface Thought { text: string; v: number; until: number; k?: string } 
 // Det en person håller på med (p.task, sparas med personen). Fälten utan frågetecken finns alltid
 export interface Task {
   vapenTing?: number; vapenVarv?: number; // på väg till vapnet som ska hämtas först, och hur många gånger vägen gått om (vakt.ts, steg 15.5.2)
+  fackla?: { ting: number; x: number; y: number }; // på väg efter facklan (ting), och sedan med den till elden där den tänds: platsen hen går till först, före (tx, ty) (steg 16.3.206, ljus.ts)
+  genast?: 1; // valt på en nivå med fast ordning (Fara, NIVA_FAST i val.ts): hen springer direkt (steg 16.3.206)
+  utanFackla?: 1; // hen hämtar ingen fackla till det här: det görs där hen redan står, eller är en fara som inte väntar (facklaVal i ljus.ts)
   skolj?: 1; // varda: på väg till vattnet för att skölja händerna, före den skadade (steg 16.3.104, skoljForst i halsa.ts)
   stilla?: number; // står still på vägen till den tiden: ett moment vid en plats på vägen, som sköljningen vid vattnet (steg 16.3.104)
   vg?: string[]; // varda: behandlingarna som gjorts under vården, en i taget (steg 15.1.104, halsa.ts)
@@ -156,6 +159,7 @@ export interface Task {
   eldFor?: Act; // tanda och elda: arbetet vid elden som elden tänds eller får ved för (ELDARBETEN i eld.ts)
   sele?: number; // barnet som modern bär i bärselen (steg 13.2.3, barsele.ts)
   paus?: true; // vilan är en paus när inget annat lockar, inte trötthet (steg 11.1.72)
+  vattnar?: { n: number; kvar?: number; gjort?: number }; // vatten: på fältet med vattnet: rutorna som är kvar att vattna, arbetet kvar på den som vattnas nu (ms) och de som är klara (steg 16.3.199, odling.ts)
   fr?: number; // odla: rutan på fältet man arbetar på (steg 9.7.1, odling.ts)
   bytt?: true; // bytHos: bytet hos grannen är prövat (kopbuffert.ts, steg 15.1.20)
   del?: number; // matlagningen: delen som görs nu, 0 = den första (matDelar i ratter.ts, steg 16.3.103)
@@ -188,14 +192,15 @@ export interface Task {
   rikt?: number; // promenaden: riktningen man går åt (radianer, steg 9.2.84); nästa punkt väljs ungefär åt samma håll
   stanna?: boolean; // vårdaren hinner inte hämta förband utan går direkt och trycker (steg 9.5.16)
   hopp?: boolean; plock?: number; sett?: number[]; // rundan (steg 4.5.6.1, steg.ts): på väg till nästa ruta, sekunder kvar av stoppet, rutorna man nyss plockat på
-  letat?: number; // på rundan (steg 9.2.55): sekunder som gåtts sedan förra plocket; det man hittar under tiden (ägg, mossa, hö) räknas på dem
+  bredvid?: true; // samlaren har just plockat en sak av det hen letar efter och får ta med en vild ört eller en sak tändmaterial från samma ruta (steg 16.3.261, bredvidPa i steg.ts)
   pk?: string; // nyckeln som vägen gäller för: målet och byggversionen. Ändras den räknas vägen om
   station?: import('./stationer').Station; stationVikt?: number; // möbeln som bärs och vad den väger (baraStation, steg 16.1.159)
   ref?: number; // det arbetet gäller: stammen som huggs, biten som byggs eller huset som ett träd fälls för
   koll?: number; // sekunder arbetade sedan platsen senast bedömdes (fisket: är stranden utfiskad?), så att bedömningen inte följer stegens längd
   prog?: number; // fiske: sekunder arbete mot nästa försök
   styckTill?: number; // styckningen av ett fällt djur pågår till dess (styckning.ts, steg 6.6.2)
-  jf?: Jaktforsok; // jakten: försöket som pågår (jakt.ts, Björn efter v159)
+  smyg?: Smyg; // jakten: djuret hen smyger mot (jakt.ts, steg 16.3.400)
+  kast?: Jaktkast; // jakten: kastet, sticket eller greppet, och det hen hämtar efteråt (jakt.ts, steg 16.3.401)
   mal?: string; // måltiden vid bordet: det som åts, som syns på bordet och i händerna (behov.ts, steg 3.10.3)
   leta?: 'grupp' | 'karta'; // jakten: hen går mot en grupp kaniner hen ser, eller letar dit kaninerna brukar vara (jakt.ts, steg 3.10.3)
   tool?: string; // redskapet som används, t.ex. fiskespjut, eller slaget av bygge eller hantverk (vagg, golv, laga, rep)
@@ -218,7 +223,7 @@ export interface Task {
   hamtar?: string; // materialet uppgiften hämtar till ett projekt eller bygge (steg 6.1.17): samlandet ger det, också när förrådet har tändmaterial nog
   lon?: string; // arbetet för byn betalas ur den här budgetdelen, och det som bärs hem blir byns (steg 10.5.9, lon.ts)
   still?: number; // på rundan: sekunder hen stått still utan att gå eller plocka i ett svep (byns statistik, steg 12.1.38)
-  hot?: 'rovare' | 'varg'; // hotet den som gömmer sig, väntar med vapen, hjälper eller springer som bud gör det mot (taskName, steg 12.1.56 och 16.3.128)
+  hot?: 'rovare' | 'varg' | 'bjorn'; // hotet den som gömmer sig, väntar med vapen, hjälper eller springer som bud gör det mot (taskName, steg 12.1.56 och 16.3.128)
   fara?: number; // faran på platsen när den valdes (hotKrok.plats, steg 15.1.58): har den vuxit mycket väljer man om
   tandmat?: true; // samlar tändmaterial åt en släckt eld: blir platsen tom på bär fortsätter man tills tändmaterialet räcker (steg.ts, workStep)
   bar?: number; // vården: den skadade som bärs hem (halsa.ts, steg 2.5.2)
@@ -229,24 +234,32 @@ export interface Task {
   vatten?: number; // vattensäcken: rutan där den fylldes, vars smuts följer med vattnet (torst.ts, steg 2.10.1)
 }
 
-// ett jaktförsök (jakt.ts): planerat när det börjar och avgjort när det är slut, så att gränssnittet kan visa hur jägaren
-// smyger, siktar och kastar. t = när det började; kaninen (id) satt vid x, y och jägaren stod vid sx, sy. stopp = hur nära
-// kaninen jägaren smyger (rutor), kast = avståndet hen kastar från (−1 = inget kast), sett = kaninen såg jägaren innan hen
-// slog till, extra = sekunder efter smygandet (att hämta spjutet eller leta en ny sten). g och blod: träffens grad och
-// kaninens blod efter den
-export interface Jaktforsok {
-  t: number; id: number; x: number; y: number; sx: number; sy: number; v: string;
-  stopp: number; kast: number; sett: boolean; ut: 'fangad' | 'skadad' | 'miss' | 'flydde'; hand?: true; extra: number; g: number; blod: number; anfall?: true; // anfall: vildsvinet vänder sig mot jägaren (steg 10.10.4)
+// smyget mot djuret id (jakt.ts, steg 16.3.400): v = vapnet, stopp = så nära (rutor) hen tänker gå, nara = ända fram för att
+// sticka eller gripa, skramd = gruppen var redan skrämd, fart = del av gångfarten nu. runt = hen går först runt till
+// motvindssidan åt hållet h (r = så långt bort hen tror att djuret som mest kan märka hen utan vind ; bytt = det andra hållet gick inte). mx, my = målet för sträckan hen går, vald
+// när djuret stod vid dx, dy och byn var byggd som i byggV; framme = sträckan mot djuret är slut. koll = nästa prövning av djuret
+export interface Smyg {
+  id: number; v: string; stopp: number; nara?: true; skramd?: true; fart: number; runt?: { r: number; h: number; bytt?: true };
+  mx?: number; my?: number; dx: number; dy: number; byggV?: number; framme?: true; koll: number;
+}
+// jaktens kast, stick eller grepp (jakt.ts, steg 16.3.401): strid = det avgörs i striden på kartan med det numret (KartStrid.id). När den
+// är slut går jägaren till det hen ska hämta, i tur och ordning: det kastade (ting = spjutets id, annars en hög av slaget k) och det
+// fällda djuret (byte), där det ligger. plock = sekunder kvar att ta upp det. till = så länge står hen kvar tills djuren har lugnat
+// sig, eller tills hen hittat en ny sten
+export interface Jaktkast {
+  strid?: number; till: number; plock?: number;
+  hamta: { k: string; n: number; x: number; y: number; ting?: number; byte?: true }[];
 }
 
 export interface Person {
   smutsH?: number; // smutsiga händer sedan den tiden (steg 16.3.104): efter en handling som smutsar (smutsar i ACTS), tills hen badat eller sköljt dem (halsa.ts)
   hird?: { ed?: number; t: number }; // med i hirden (hird.ts, steg 15.5.5): hersiren hen svurit trohet och när
+  vaktT?: number; // när hen senast stod på post (vaktSteg i vakt.ts, steg 16.3.329): läses bara av fliken Omvärlden
   vapenHamta?: number; // vapnet p ska hämta innan hen går till platsen (vakt.ts, steg 15.5.2)
   vana?: number; // stridsvanan, 0–1 (strid.ts, steg 15.5.4)
-  tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): timmar tränade, timmar räknade, färdigheten och hersirens fart
+  tranaPass?: { h: number; r: number; sk: Skill; f: number }; // träningspasset (trana.ts, steg 15.5.1): arbetade timmar (tiden gånger fliten, rivalFlit), timmar räknade, färdigheten och hersirens fart
   te?: { till: number; q: number };
-  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts)
+  larmRoll?: { hot: string; roll: import('./roller').LarmRoll; v: number; t: number; vard?: number }; // rollen vid larmet och när den valdes (steg 9.5.19, roller.ts); vard = den fallne hen tog mod till sig för (steg 16.3.371)
   foder?: { f: string; till: number; hjalp?: number }; // förlossningen pågår: förloppet, när barnet föds och hjälparen (steg 9.5.29, forlossning.ts)
   stod?: string; // stödet hen bär för ett sår, en rad i PROTESER med skador (kryckan till ett brutet ben, steg 9.5.28 och 16.3.111, protes.ts)
   forbandMed?: number; ropT?: number; // remsorna i bältet och när hen senast ropade på hjälp (steg 9.5.16, halsa.ts)
@@ -267,7 +280,7 @@ export interface Person {
   fastRoll?: string; // en fast person i en väckt by: rollen i raden eller förbindelsen (hovding, handlare, ledare, mott …), steg 11.13.13
   forr?: import('./vacktliv').ForrLiv; // livet före besöket hos en invånare i en väckt by: de döda föräldrarna och händelserna (steg 11.13.16, vacktliv.ts)
   ledde?: true; // har varit byns ledare (steg 10.4.2, de stora får en gravhög)
-  gavSig?: number; // när hen flydde eller gav upp i en strid med rövare (steg 10.1.14): hen ställer sig inte i vägen igen på en stund (rovarSkydd)
+  gavSig?: number; // när hen flydde eller gav upp i en strid mot ett hot i LARMHOT (steg 10.1.14 och 16.3.372): hen vill mindre slåss igen en stund (gavSigAvdrag)
   framme?: number; // räknad fram till den här tiden: under de korta stegen tar den som inte är inblandad i faran sitt arbete en minutbit i förväg (steg 10.1.4, slag i steg.ts)
   gast?: import('./gast').GastRad; smitta?: import('./sjukdom').SjukId; // en gäst: handlaren, en rövare eller en främling (steg 9.2.111, gast.ts); id är då negativt; smitta: sjukdomen en gäst bär utan att någon ser det (steg 9.5.5)
   dodKlan?: number; // grannklanen vars folk dödade hen i en strid (rösten om fred, steg 15.4.16)
@@ -282,6 +295,7 @@ export interface Person {
   pot: Record<Stat, number>; skill: Record<Skill, number>;
   delar?: Record<string, number>; // arbetet mot nästa hela sak, per slag (steg 2.10.7, lager.ts)
   hunger: number; rest: number; social: number; health: number;
+  somn: number; // sömnbehovet: 1 = utsövd, 0 = helt slut. Sjunker så länge man är vaken och stiger bara i sömnen (steg 16.1.140, needsStep i steg.ts)
   ovade?: Skill[]; // färdigheterna hen övat sedan rykten räknades senast (yrkesnamnen, steg 15.3.16, rykten.ts)
   naraDod?: 1; // blodet har varit nära döden sedan hen fick sina sår (seglivad, steg 15.3.16, halsa.ts)
   blot?: number; // hur blöt personen är av regnet, 0 till 1 (steg 2.11.1, vader.ts)
@@ -308,9 +322,9 @@ export interface Person {
   pabudBrott?: { k: string; t: number }; // det senaste påbud hen bröt mot (steg 15.4.17)
   straffad?: boolean; utanRost?: boolean; utanVard?: number; tjanst?: number; brottsling?: boolean; // straffen (steg 8.4.8): straffad, förlorad röst, utan vård till (steg 9.5.30), samhällstjänsten till, avrättad
   naring?: Record<import('./naring').Naring, number>; // näringsvärdena 0–1; mättnaden (hunger) är en sammanfattning av dem (steg 2.6.1, naring.ts)
-  bruk?: { t: number; k: [number, string][] }; // det personen saknar (raden i BRUK och saken), räknat timmen t (steg 13.9.9, behov.ts)
+  bruk?: { t: number; k: [number, string][]; las?: Record<number, number> }; // det personen saknar (raden i BRUK och saken), räknat timmen t (steg 13.9.9, behov.ts); las = hur mycket hen vill behålla sina skrifter, efter tingets id (steg 16.3.441)
   byteNej?: Record<number, number>; // den som sagt nej till ett byte, och till när man inte frågar hen igen (steg 10.2.102)
-  langtan?: Partial<Record<import('./naring').Naring, number>>; // vad andra berättat att de längtar efter, och till när man minns det (steg 2.6.2)
+  langtan?: Partial<Record<import('./naring').Naring, { t: number; g: number }>>; // vad andra berättat att de längtar efter: till när man minns det (t) och hur stor bristen var, 0–1 (g) (steg 2.6.2, 16.3.403)
   habit: Record<string, number>; // timmar per aktivitet, bleknar med tiden (ger yrkestaggar)
   fange?: { hus: number; t: number; varfor: string; till?: number; av?: number }; // sitter i fängelset (steg 11.12.1, fangelse.ts): huset, sedan när, varför, när hen släpps och vem som dömde (steg 11.12.4)
   paus?: number; // timmarna av vilan som var pauser när inget annat lockade, bleknar som vanorna (steg 11.1.72; resten av vilan är trötthet)
@@ -364,6 +378,7 @@ export interface Person {
   sedTal?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // det avvikarna fått personen att dra sederna åt, och när det sist ändrades (steg 13.9.4, seder.ts)
   foljd?: { v: Partial<Record<keyof Seder['v'], number>>; t: number }; // följderna personen varit med om, som drar sederna tillbaka och bleknar, och när de sist ändrades (steg 15.1.123, seder.ts)
   sedAgg?: number; // missnöjet över sederna (0–1), som bleknar långsamt och inte nollas när ledaren byts (steg 15.1.128, rost.ts)
+  motT?: Record<string, number>; // när varje slags motgång senast började för hen (band i UPPLEVELSER, steg 16.3.343)
   uppNu?: string[]; // de tillstånd i UPPLEVELSER som pågår just nu (nära döden, överflöd): troUpplev och följden räknas bara när de börjar (steg 15.1.123–15.1.124, uppvaxt.ts)
   sedArv?: Partial<Record<keyof Seder['v'], number>>; // byns sed som personen tagit till sig, mest under uppväxten (steg 13.9.2, seder.ts)
   intryck?: import('./rykten').Intryck[]; // det personen tycker att andra är, och varför (steg 3.3, rykten.ts)
@@ -387,10 +402,13 @@ export interface Lardom { k: import('./minne').LKind; a: number; sl?: string; v:
 
 // flags: 1 = nära vänner loggat, 2 = ovänner loggat, 4 = rivaler loggat, 8 = bästa vänner loggat (relationer.ts).
 // par: när de blev ett par, gift: när de gifte sig, lart: hur många gånger den äldre lärt den yngre något (steg 3.1.1)
-export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number } // gralT: när de senast grälade (steg 16.1.178)
+export interface Rel { chem: number; op: number; rom: number; talks: number; flags: number; par?: number; gift?: number; lart?: number; minns?: RelMinne; gralT?: number; delatT?: Record<string, number>; logg?: SamtalPost[] } // logg: samtalen som formade relationen (steg 16.3.344, minnsSamtal i relationer.ts); gralT: när de senast grälade (steg 16.1.178); delatT: när de senast gick igenom varje slags motgång ihop (steg 16.3.343, uppvaxt.ts)
+// ett samtal relationen minns (steg 16.3.344): när, slaget, ämnet (k), vad det gällde (o), symbolen (i, när den inte är ämnets
+// vanliga) och hur mycket samtalet ändrade tycket (d). Bara för den som läser personrutan; inget i spelet läser den
+export interface SamtalPost { t: number; slag: import('./samtal').Samtalsslag; k: import('./berattelser').AmneId; o?: string; i?: string; d: number }
 // det två har varit med om tillsammans (steg 3.9.6): gräl, slagsmål, lekslagsmål, strider sida vid sida och gåvor åt båda
 // hållen (gav[0] är gåvorna från den med lägst id)
-export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; tranat?: number; ed?: number; forson?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132) // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1)
+export interface RelMinne { gral?: number; slag?: number; lek?: number; sida?: number; gav?: [number, number]; illa?: number; fortal?: [number[], number[]]; tranat?: number; ed?: number; forson?: number; delat?: number; brollop?: number } // tranat och ed: tränat ihop och svurit samma hersir trohet (steg 16.1.132); brollop: bröllop mellan deras familjer // illa = gånger den ena gjort den andra illa i ett utbrott (steg 10.8.1), eller talat illa om eller ljugit om den andra så att hen fått veta det (steg 16.3.351). fortal = tiderna för det prat som räknats (fortal[0] är det som den med lägst id sagt)
 // skulden (steg 10.8.1): vem det gällde, allvaret, när, relationen innan, texten ("slog") och styrkan nu (räknas om varje timme)
 export interface Anger { om: number; namn: string; allv: number; t: number; op0: number; text: string; v: number; bad?: number } // bad = när hen senast bad om förlåtelse (steg 10.8.2)
 
@@ -406,6 +424,9 @@ export interface ByteMinne { nr: number; t: number; a: number; an: string; b: nu
 // hen (i silver), och om hen sa ja
 export interface ByteForsok { vill: { k: string; n: number }[]; bud: { k: string; n: number }[]; krav: number; bjod: number; tro?: number; ja?: true } // tro = vad kunden trodde budet var värt för handlaren (steg 10.5.16)
 
+// lerkrukorna byn behövde när ett arbete inte hittade någon ledig (steg 16.3.209, krukSaknas i vatskor.ts): tiden, hur många byn
+// behövde i allt, slaget som fattades och hur många av det slaget byn behövde
+export type KrukBehov = [number, number, string, number];
 export interface State {
   pilSlit?: number; // pilarna som missat vid bågmålet, som slitage tills det blir en hel pil (trana.ts, steg 15.5.1)
   v: number; // numret på den senaste uppgraderingen av sparfilen (UPPGRADERINGAR i varld.ts)
@@ -415,7 +436,7 @@ export interface State {
   vackta?: State[]; // de väckta byarna, som går i samma slag som huvudbyn mot samma värld (steg 11.13.1, steg.ts)
   vackt?: number; // i en väckt by: radens nummer i världen; världens perioder räknas bara av huvudbyn
   besokare?: Record<number, number>; // en väckt by: besökarnas id i byn och deras id i huvudbyn, så att de de mött kan bli fasta (steg 11.13.14)
-  vackFore?: Record<string, number>; // en väckt by: talen när den var byggd, så att det byn ändrat sedan kan läggas till raden när den somnar (steg 11.13.12)
+  vackFore?: import('./radtal').RadLast; // en väckt by: talen, teknikerna, tron och ledaren när den var byggd, så att det byn ändrat sedan kan läggas till raden när den somnar (steg 11.13.12)
   vackI?: number; vackRad?: import('./radtal').VarldRad; // en by som väcks: nästa byggare i BYGGARE (byn går inte förrän den är byggd) och radens tal som de var när väckningen började (steg 11.13.8)
   rester?: import('./vacktrester').PlatsRest[]; // resterna på en liten karta: rasade murar och trasiga vagnar (steg 11.13.26)
   vacktPlats?: number; recept?: string; // en liten karta för platsen nr i världen, efter kartreceptet (steg 11.13.25, vacktplats.ts)
@@ -433,6 +454,7 @@ export interface State {
   lastAgeIdx: number;
   arbBehov?: { mat: number; ved: number; arb: Record<'mat' | 'ved' | 'bygga' | 'tand' | 'leta' | 'kol' | 'fron', number>; mal?: Record<string, { b: number; t: number }>; brist?: Record<string, number>; bv?: number; vantar?: number }; // vantar: hur akut allt annat arbete som väntar är (steg 16.2.1); byns behov för arbetsordningen och arbetarna för varje rad, räknat en gång i timmen (dygn mat och ved, val.ts steg 6.1.12–6.1.13; materialens buffert och lagrets plats, forradsmal.ts steg 6.2.14)
   resMatBehov?: [number, number][]; // portionerna mat som håller som resorna saknade när de vägdes, vägt efter resans värde (steg 15.1.94, resMatVill i matlagning.ts)
+  krukBehov?: KrukBehov[]; // lerkrukorna byn behövde när ett arbete inte hittade någon ledig (steg 16.3.209, krukSaknas i vatskor.ts)
   taltBehov?: [number, number][]; sadelBehov?: [number, number][]; facklaBehov?: [number, number][]; // facklaBehov: hur många som samtidigt behövde en fackla när någon inte fick någon (steg 16.3.57, facklaSaknas i ljus.ts); // tälten resorna med en natt på vägen behövde när de packades: tiden och antalet (steg 11.11.1, taltVill i forradsmal.ts)
   actForbruk?: Record<string, Record<string, number>>; // det varje handling tagit ur förrådet, glidande som forbruk (stationensHyllor, steg 16.1.171)
   forbruk?: Record<string, number>; // materialen som tagits ur förrådet, ett glidande medel över FORRAD.forbrukDygn (forradsmal.ts, steg 6.2.14)
@@ -471,7 +493,7 @@ export interface State {
   staPlats?: Record<number, number>; // ruta -> hur många timmar någon med en sittande handling stått där vid en brinnande lägereld utan sittplats, som avtar (kubbarna, ljus.ts, steg 16.1.139)
   kolnad?: number[]; // de kolnade stammarna efter en brand (steg 9.2.26, brand.ts): rutorna, torrakor tills de faller eller huggs
   stubbar?: { x: number; y: number; t: number; v?: number; kol?: 1 }[]; // stubbar efter fällda träd, t = när trädet fälldes, v = träet den ger när den grävs bort (steg 6.5.7)
-  nextStock?: number; fallda?: number; skogLangt?: 0 | 1; // skogen att fälla står långt från byn (steg 15.1.159, skogsvard.ts)
+  nextStock?: number; fallda?: number; satta?: number; /* plantorna byn satt som inte räknat av ett fällt träd än (steg 16.3.322, tradFallt i seder.ts) */ skogLangt?: 0 | 1; // skogen att fälla står långt från byn (steg 15.1.159, skogsvard.ts)
   matSnitt?: number; // maten i förrådet i dygn för alla, glidande snitt över ungefär ett år (liv.ts)
   halvfallt?: Record<number, number>; // träd som någon har börjat fälla: ruta -> hur länge (ms) man har arbetat med det (paborjat.ts)
   fynd?: string; // hur mycket som tagits ur varje plats (bär, vilt, fisk), packat
@@ -510,10 +532,12 @@ export interface State {
   hygien?: number; // hur mycket byn vet om att toa-smutsen gör vattnet sjukt (0–1, smuts.ts, steg 2.7.2)
   sankta?: { vem: number; namn: string; x: number; y: number; t: number; sjo: number; med?: string[]; gavor?: number; saker?: import('./kvarlevor').GravSak[] }[]; // de döda som sänkts i sjön (steg 10.4.5), och gåvorna vid stranden (steg 10.4.8)
   fangTagen?: number[]; // när byn tog fångar i strider de senaste FANG.domDygn dygnen (fangelsePlatser, steg 16.1.154)
+  senasteBrott?: Partial<Record<import('./rykten').HandelseTyp, import('./lagar').LagHandelse>>; // det senaste av varje slag av dålig gärning, som lagen som kommer ur det minns (steg 16.3.326, rykten.ts)
   styre?: import('./styre').Styre; // ledaren, påbuden, straffen och vågskålarna (steg 3.5, styre.ts)
   djurHalsa?: import('./djur').DjurHalsa[]; djurDoda?: { id: number; t: number }[]; // skadade och dödade djur (steg 3.7.13, djur.ts)
   vilt?: Record<string, { b: number; n?: Record<number, number> }>; // flockarternas bestånd kring byn (1 = som när byn grundades) och storleken på de flockar som syns nu, efter flockens id (steg 15.1.169, djur.ts)
   bjornMott?: { ar: number; ids: number[] }; // de som mött björnen i år (steg 6.6.5, bjorn.ts): var och en en gång per år
+  bjornNara?: { t: number; nu?: 1 }; // när björnen senast var så nära husen eller djuren att den är ett hot (BJORNMOTE.hotNara), och om den är det nu (steg 16.3.191, bjorn.ts)
   bjornHundT?: number; // när vakthunden sist lyssnade efter björnen (steg 15.1.137, bjorn.ts): en gång per minut i spelet
   // björnjakten (steg 6.6.6, bjorn.ts): när och av vem björnen senast sågs, jägarna och den som kallade, och året björnen fälldes
   bjornJakt?: { ar: number; sedd: number; sag: number; x?: number; y?: number; jagare?: number[]; kallare?: number; kallTill?: number; jaktTill?: number; samlas?: number };
@@ -526,8 +550,8 @@ export interface State {
   foretagLart?: Record<string, number>; // så stor del av de väntade kunderna ett stängt företag fick (stangning.ts)
   hemburet?: Record<string, number>; // värdet (grundvärde) som burits hem i varje arbete sedan förra timmen (kopbuffert.ts, steg 15.1.19)
   samlaGer?: Record<string, { v: number; h: number }>; // det glidande medlet av värdet som burits hem och timmarna i arbetena, för maten och veden (kopbuffert.ts)
-  matHem?: Record<string, number>; // portionerna som burits hem i varje tur efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
-  matTimmar?: Record<string, { n: number; h: number }>; // det glidande medlet av portionerna och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
+  matHem?: Record<string, Record<string, number>>; // portionerna av varje matslag som burits hem i turerna efter mat sedan förra timmen, per arbete och redskap (mattimme.ts, steg 15.1.212)
+  matTimmar?: Record<string, { n: number; h: number; av?: Record<string, number> }>; // det glidande medlet av portionerna (av: per matslag, steg 16.3.403) och timmarna i turerna efter mat, per arbete och redskap (mattimme.ts)
   arbTim?: Record<string, number>; // byns arbetstimmar per dygn i varje handling som har redskap, glidande (steg 16.3.314, redskapVikt i projekt.ts)
   arbTimNy?: Record<string, number>; // arbetstimmarna i varje sådan handling sedan förra timmen (thinkWhileWorking i teknik.ts)
   husAffar?: { hus: number; ag: number; t: number }; // ett hus som ska byta ägare när köparen och säljaren möts (steg 7.2.12, byggplan.ts)
@@ -543,7 +567,7 @@ export interface State {
   rumPlus?: Record<string, string[]>; // rummens plus per rum (nyckeln är rummets minsta ruta), räknade vid timmens början (rum.ts, steg 12.1.210)
   takter?: Record<string, number>; // när varje rad i TAKTER räknades sist (steg 10.2.14, steg.ts)
   bjornUndan?: { fran: number; till: number; x0: number; y0: number; x1: number; y1: number }; // björnen går bort efter en strid (steg 9.2.30)
-  larmV?: number; // ökar när något händer i ett larm (någon skadas eller dör), så att rollerna väljs om (steg 9.5.19, roller.ts)
+  larmV?: number; // ökar när något händer i ett larm (någon skadas, faller eller dör), så att rollerna väljs om (steg 9.5.19, roller.ts)
   utanPlats?: { v: number; f?: number; t: number }; // det som legat på marken utan plats i lagret och tar skada där, ett medel över de senaste dygnen: v högar och f grundvärde förlorat per timme (steg 12.1.18 och 16.3.123, lager.ts)
   plockat?: Record<string, { n: number; t: number }>; // det som plockats av grenar och stenar på en ruta och när (steg 9.2.53, steg.ts); det växer tillbaka
   testTorr?: 1; // testläget: marken är torkad helt (steg 9.2.24, brand.ts); bara i kopian av byn
@@ -554,8 +578,10 @@ export interface State {
   aska?: [number, number][]; // rutorna som brann nyss och när (steg 3.8.5, brand.ts): marken är svart en tid
   sjoTorr?: { niva: number; tomma: number[]; v: number; t: number; pa?: true; regn?: number }; // torkan (steg 3.8.2, torka.ts): så många rutor vid kanten som är torr sjöbotten, sjöarna som torkat ut, ändringsräknaren, när det senast ändrades, om torkan pågår och regnet sedan vattnet steg senast
   motgang?: { varslad?: number; klok?: number; pagar?: { k: import('./motgang').MotgangId; t: number; dog: number } }; // motgången som byn varslats om (när den börjar), den som den klokaste anat (steg 3.8.6) och den som pågår (steg 3.8.1, motgang.ts)
+  vinterDog?: number; // under istiden: hur många som svultit och frusit ihjäl i byn när den började (vinterSlut i religion.ts, steg 16.3.214)
   vargar?: Vargflock[]; vargNr?: number; // vargflockarna på kartan och hur många som kommit (steg 3.7.1, varg.ts)
   djurSkramd?: { g: number; t: number }[]; // kaningrupper som skrämts av en jägare, och när (steg 3.7.3, jakt.ts)
+  djurKast?: import('./djur').DjurKast[]; // vilda djur som tornadon kastat, tills de gått tillbaka till sin flock (steg 16.3.194, djur.ts)
   djurFlykt?: { g: number; t: number; dx: number; dy: number; sek?: number }[]; // kaningrupper som flytt från en jägare: från tiden t så här långt (steg 4.5.4.1, djur.ts)
   kaninStart?: Record<string, { x0: number; y0: number; x1: number; y1: number; n0: number } | null>; // där kaningrupperna dök upp och vart de glider, per grupp och tid (steg 6.6.8, djur.ts)
   bjornVag?: { t0: number; v: { x: number; y: number; fram: number; gar: number; bar: boolean }[] | null }; // björnens väg i dag, räknad när dygnet började och sparad i byn, så att den är densamma efter inläsning (steg 6.6.4, djur.ts)

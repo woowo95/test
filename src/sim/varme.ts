@@ -15,7 +15,7 @@ import { balans } from './balans';
 import { ALDER, KROPP, ageOf, living } from './folk';
 import { kroppFart, snoFart } from './gang';
 import { kanGa } from './halsa';
-import { ELD, brinnTakt, eldStyrka, eldXY, eldaVal, eldarOf, fuelStock, hearthOf, radieAv, ringenSaknas, tandaVal, tinderNeeded, tinderShort } from './eld';
+import { ELD, brinnTakt, eldStyrka, eldXY, eldaVal, eldarFor, eldarOf, fuelStock, hearthOf, radieAv, ringenSaknas, tandaVal, tinderNeeded, tinderShort } from './eld';
 import { Rum, roomAt } from './byggnad';
 import { bedTile, samlingRum } from './byggnader';
 import { kladSkydd, paSig, varmarePlagg } from './utrustning';
@@ -79,6 +79,13 @@ const rumRad = (l: VarmeLage, rum: Rum, badd?: number): VarmeSatt | undefined =>
 };
 const brannd = (s: State, id: number | undefined) => eldarOf(s).find(x => x.id === id) ?? s.fire;
 
+// av de eldar p hör till (eldarFor, som för raderna elda och tanda) som det fattas något till, den som ger mest värme när den tänds
+// om t timmar; ett sätt för raden, så att den som hämtar frågar efter en plats bland arbetarna en gång
+const tillElden = (l: VarmeLage, t: number, fattas: (f: Fire) => boolean): { f: Fire; g: number }[] => {
+  const e = eldarFor(l.s, l.p).filter(fattas).map(f => ({ f, g: l.ny(f, t, ELD.tandBransle) }));
+  return e.length ? [e.reduce((a, b) => b.g > a.g ? b : a)] : [];
+};
+
 // sätten att bli varm. satt(l) ger sättets möjligheter just nu (inga när det inte går)
 export const VARMA: { id: string; satt: (l: VarmeLage) => (VarmeSatt | undefined)[] }[] = [
   // stanna där man redan blir varmare (tätt intill elden eller i ett varmt hus)
@@ -104,16 +111,17 @@ export const VARMA: { id: string; satt: (l: VarmeLage) => (VarmeSatt | undefined
   // tända den släckta elden
   { id: 'tanda', satt: l => { const d = tandaVal(l.s, l.p); if (!d) return []; const f = brannd(l.s, d.ref);
     return [{ satt: 'tanda', g: l.ny(f, VARME.tanda, ELD.tandBransle), gor: h => { h.v.spot = d.spot; h.v.dur = d.dur; h.v.ref = d.ref; h.v.brand = d.brand; h.v.kalla = d.kalla; return h.satt('tanda', d.why); } }]; } },
-  // hämta det som fattas till tändningen (en vuxen)
-  { id: 'tandmat', satt: l => !l.vuxen || !tinderNeeded(l.s) ? [] : [{ satt: 'tandmat', g: l.ny(l.s.fire, VARME.tandmat + VARME.tanda, ELD.tandBransle), gor: h => {
+  // hämta det som fattas till tändningen av en eld hen hör till (en vuxen)
+  { id: 'tandmat', satt: l => !l.vuxen ? [] : tillElden(l, VARME.tandmat + VARME.tanda, f => tinderNeeded(l.s, f)).map(({ f, g }) => ({ satt: 'tandmat', g, gor: h => {
     if (tinderShort(l.s)) { if (!h.mjuk('tand')) return false; h.v.tandmat = true; return h.satt(h.tand(), `${h.why}, men utan tändmaterial blir det ingen eld`); }
-    return h.mjuk('leta') && h.arbeta('samla', `${h.why}, men utan ${ringenSaknas(l.s) ? 'stenar till ringen' : 'flinta'} blir det ingen eld`, ringenSaknas(l.s) ? 'sten' : 'flinta');
-  } }] },
+    const ring = ringenSaknas(l.s, f);
+    return h.mjuk('leta') && h.arbeta('samla', `${h.why}, men utan ${ring ? 'stenar till ringen' : 'flinta'} blir det ingen eld`, ring ? 'sten' : 'flinta');
+  } })) },
   // dricka örtte hemma: värmen det ger på en gång, utslagen över horisonten
   { id: 'te', satt: l => teVarme.kan(l.s, l.p) ? [{ satt: 'te', g: l.har + teVarme.varm / l.H, gor: h => { h.v.spot = { x: l.p.x, y: l.p.y }; h.v.dur = 0; h.v.tool = 'te'; return h.satt('dryck', `${h.why} och dricker örtte`); } }] : [] },
-  // hämta den ved elden behöver nu (en vuxen); veden till förrådet hämtas under Försörjning
-  { id: 'ved', satt: l => !l.vuxen || fuelStock(l.s) >= hearthOf(l.s.fire).maxFuel ? [] : [{ satt: 'ved', g: l.ny(l.s.fire, VARME.ved + VARME.tanda, ELD.tandBransle),
-    gor: h => h.mjuk('ved') && h.arbeta('ved', `${h.why}, men utan ved blir det ingen eld`) }] },
+  // hämta den ved en eld hen hör till behöver nu (en vuxen); veden till förrådet hämtas under Försörjning
+  { id: 'ved', satt: l => !l.vuxen ? [] : tillElden(l, VARME.ved + VARME.tanda, f => fuelStock(l.s) < hearthOf(f).maxFuel).map(({ g }) => ({ satt: 'ved', g,
+    gor: h => h.mjuk('ved') && h.arbeta('ved', `${h.why}, men utan ved blir det ingen eld`) })) },
 ];
 
 // horisonten för den som har värmen w: kort för den som är extremt kall, lång för den som just börjat frysa

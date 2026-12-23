@@ -38,6 +38,10 @@ ${skript('svar')}
 <script>const BILDER = ${fs.readFileSync(d + '/bilder.json', 'utf8')};</script>
 <script>const GAMLA = ${fs.existsSync(d + '/gamla.json') ? fs.readFileSync(d + '/gamla.json', 'utf8') : '{}'};</script>
 <script>const BILDFILER = ${jsonMapp('bilder', 'id')};</script>
+<script>const HOGBILDER = ${fs.readFileSync(d + '/hogbilder.json', 'utf8')};</script>
+<script>${fs.readFileSync(d + '/fas16hog.js', 'utf8')}</script>
+<script>const LAGENBILDER = ${fs.readFileSync(d + '/lagenbilder.json', 'utf8')};</script>
+<script>${fs.readFileSync(d + '/fas16lagen.js', 'utf8')}</script>
 <script>${fs.readFileSync(d + '/skapare.js', 'utf8')}</script>
 <script>const BESTDATA = ${jsonMapp('bestar', 'lager')};</script>
 <script>${fs.readFileSync(d + '/bestskapare.js', 'utf8')}</script>

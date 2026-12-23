@@ -1,16 +1,19 @@
 import { honom } from './ord';
 import { personHand, personNara } from './personlogg';
 import { upplev } from './uppvaxt';
-import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, relKey } from './folk';
-import { DAY, HOUR, Person, Rel, SKILLS, Skill, State } from './typer';
+import { ALDER, REL, ageOf, count, getRel, isKin, isParent, living, log, personLikhet, relKey } from './folk';
+import { Act, DAY, HOUR, Person, Rel, SKILLS, SamtalPost, Skill, State } from './typer';
 import { balans } from './balans';
 import { clamp } from './slump';
 import { ACTS } from './handlingar';
 import { notis } from './notiser';
 import { kronikaBer, loggBer } from './berattelser';
-import { FEST, nyRitual } from './kultlatt';
+import { FEST, festKvall, nyRitual } from './kultlatt';
 import { dampning } from './rykten';
 import { tanke } from './tankar';
+import { SED_LIST, drar, vana } from './seder';
+import { sedOppen } from './styre';
+import { TIMMINNEN } from './timminne';
 
 // ---------- balanstal (regel 8) ----------
 // Relationstyperna (steg 3.1.1, "Relationstyper" i designdokumentet). Relationen (op) går från -100 till 100; vän, nära vän,
@@ -30,6 +33,7 @@ import { tanke } from './tankar';
 // `relationer`
 export const RELT = balans('relationer', {
   tranaNara: 5, tranaOp: 0.5, edOp: 3, // de som tränar inom tranaNara rutor från varandra när ett pass är klart, och de som svurit samma hersir trohet, kommer varandra så mycket närmare (steg 16.1.132)
+  brollopOp: 10, // efter ett bröllop står brudens och brudgummens familjer (föräldrar och syskon) varandra så mycket närmare, var och en i den ena familjen med var och en i den andra
   bastaVan: 80, // bästa vän: den man står närmast utom partnern, om relationen är över detta och den andra har en tillbaka ...
   bastaSlut: 65, // ... och vänskapen håller så länge den är över detta
   arke: -80, // ärkefiende: den man hatar mest, om relationen är under detta ...
@@ -60,7 +64,62 @@ export const RELT = balans('relationer', {
   bastArbete: 1.15, mentorArbete: 1.2, ovanArbete: 0.85,
   bastSitt: 0.6, // vid elden sätter man sig bredvid sin bästa vän med den här chansen
   ovanAvstand: 1.5, // och inte närmare en ovän än så här (rutor)
+  // likheten (similarity, steg 16.3.346): vikterna för personligheten, värderingarna och intressena i snittet
+  likPerson: 0.5, likVarde: 0.3, likIntresse: 0.2,
+  likTro: 0.5, // tron är så stor del av värderingarna, sederna resten
+  likYrke: 0.5, // yrket är så stor del av intressena, fritidens vanor resten
+  likFritid: 1, // den som har minst så här många timmar av vanor på fritiden har intressen att jämföra
 });
+
+// ---------- likheten (steg 16.3.346) ----------
+// Hur lika två är, ett vägt snitt av tre delar på samma skala, från LIK_OLIKA (skiljer sig i allt) till 1 (lika): personligheten
+// (folk.ts), värderingarna (hur nära deras egen dragning ligger i sederna byn har öppna, och om de har samma tro) och
+// intressena (yrket och vad fritiden går till). Det en av dem saknar, som ett barns yrke eller tro, räknas inte in
+const LIK_OLIKA = -0.9;
+const lik = (del: number) => LIK_OLIKA + (1 - LIK_OLIKA) * del; // del: 0 = helt olika, 1 = lika
+// snittet av delarna som finns
+function snitt(delar: readonly (readonly [vikt: number, v: number | undefined])[]) {
+  let v = 0, tot = 0;
+  for (const [w, x] of delar) if (x !== undefined) { v += w * x; tot += w; }
+  return tot > 0 ? v / tot : undefined;
+}
+function sedLikhet(s: State, a: Person, b: Person) {
+  const da = drar(s, a), db = drar(s, b);
+  let d = 0, n = 0;
+  for (const k of SED_LIST) if (sedOppen(s, k)) { d += Math.abs(clamp(da[k], -1, 1) - clamp(db[k], -1, 1)); n++; }
+  return n ? lik(1 - d / (2 * n)) : undefined;
+}
+// det man gör på fritiden: handlingarna i raderna i FRITID, utom sömnen. val.ts fyller i raderna, för att filerna inte ska vänta på varandra när de läses in
+export const fritidKrok = { akt: (): readonly Act[] => [] };
+let fritidActs: Act[] | undefined;
+const fritidVanor = () => fritidActs ??= [...new Set(fritidKrok.akt())].filter(k => !ACTS[k].sover);
+// så stor del av fritiden de lägger på samma vanor
+function fritidLikhet(a: Person, b: Person) {
+  const va = fritidVanor().map(k => vana(a, k)), vb = fritidVanor().map(k => vana(b, k));
+  const ta = va.reduce((x, y) => x + y, 0), tb = vb.reduce((x, y) => x + y, 0);
+  if (ta < RELT.likFritid || tb < RELT.likFritid) return undefined;
+  return lik(va.reduce((x, v, i) => x + Math.min(v / ta, vb[i] / tb), 0));
+}
+const samma = (x: string | number | undefined, y: string | number | undefined) => x === undefined || y === undefined ? undefined : lik(x === y ? 1 : 0);
+export function likhetNu(s: State, a: Person, b: Person) {
+  return snitt([
+    [RELT.likPerson, personLikhet(a, b)],
+    [RELT.likVarde, snitt([[1 - RELT.likTro, sedLikhet(s, a, b)], [RELT.likTro, samma(a.tro, b.tro)]])],
+    [RELT.likIntresse, snitt([[RELT.likYrke, samma(a.tag, b.tag)], [1 - RELT.likYrke, fritidLikhet(a, b)]])],
+  ])!;
+}
+// likheten i samtalen, räknad högst en gång per timme och par. Bara simuleringen frågar här: gränssnittet frågar likhetNu, så att
+// det spelaren tittar på aldrig avgör när talet räknas
+const likMinne = new WeakMap<State, { h: number; m: Map<string, number> }>();
+TIMMINNEN.likhet = { ut: s => { const c = likMinne.get(s); return c && { h: c.h, m: [...c.m] }; }, in: (s, v) => { const o = v as { h: number; m: [string, number][] }; likMinne.set(s, { h: o.h, m: new Map(o.m) }); } };
+export function similarity(s: State, a: Person, b: Person) {
+  const h = Math.floor(s.now / HOUR), k = relKey(a.id, b.id);
+  let c = likMinne.get(s);
+  if (c?.h !== h) likMinne.set(s, c = { h, m: new Map() });
+  let v = c.m.get(k);
+  if (v === undefined) c.m.set(k, v = likhetNu(s, a, b));
+  return v;
+}
 
 // ---------- registret ----------
 // en rad per relationstyp: om p och q har den (en relation kan ha flera), varför (texten när man trycker på symbolen) och
@@ -76,7 +135,9 @@ export const RELATIONER: Record<string, RelTyp> = {
   van: { namn: 'Vän', ikon: 'r_van', har: (_s, p, q, r) => r.op > REL.vanOrd && r.op <= REL.naraVan && p.partner !== q.id, varfor: () => 'Vänner: de pratar gärna och hjälper varandra.' },
   mentor: { namn: 'Mentor', ikon: 'r_mentor', har: (_s, p, q) => q.mentor === p.id, varfor: (_s, p, q) => `${p.name} är mentor för ${q.name} i ${skillNamn(q.mentorSk)}: lär ut mer, och ${q.name} arbetar gärna bredvid och lär sig fortare där.` },
   larling: { namn: 'Lärling', ikon: 'r_larling', har: (_s, p, q) => p.mentor === q.id, varfor: (_s, p, q) => `${q.name} är mentor för ${p.name} i ${skillNamn(p.mentorSk)}, tills ${p.name} har kommit ikapp.` },
-  rival: { namn: 'Rival', ikon: 'r_rival', har: (_s, p, q) => !!p.rivaler?.includes(q.id), varfor: (_s, p, q) => `${p.tag && p.tag === q.tag ? `Båda är ${p.tag.toLowerCase()} och tävlar i det` : 'De vill ha samma person'}. De arbetar lite hårdare, grälar oftare och ger varandra mindre.` },
+  rival: { namn: 'Rival', ikon: 'r_rival', har: (_s, p, q) => !!p.rivaler?.includes(q.id), varfor: (_s, p, q) => p.rivalom && p.rivalom === q.tag // bara rivaler om yrket får fliten (rivalFlit)
+    ? `Båda är ${p.rivalom.toLowerCase()} och tävlar i det. De arbetar lite hårdare, grälar oftare och ger varandra mindre.`
+    : 'De vill ha samma person. De grälar oftare och ger varandra mindre.' },
   fiende: { namn: 'Ovän', ikon: 'r_fiende', har: (_s, p, q, r) => r.op < REL.ovan && p.arke !== q.id, varfor: () => 'Ovänner: de undviker att arbeta och sitta nära varandra och grälar när de möts.' },
   arke: { namn: 'Ärkefiende', ikon: 'r_arke', har: (_s, p, q) => p.arke === q.id, varfor: (_s, p, q) => `Den ${p.name} hatar mest. De grälar nästan varje gång de möts, ${p.name} ger ${q.name} aldrig något och tar hellre av ${honom(q)}.` },
 };
@@ -94,9 +155,25 @@ export const arMentor = (m: Person, ung: Person) => ung.mentor === m.id;
 export const skiljGrans = (r: Rel) => r.gift !== undefined ? RELT.skiljGift : REL.gral;
 // det relationen minns (steg 3.9.6), som berättas när man trycker på relationen i personrutan (relationText i berattelser.ts)
 // bara en relation som finns: att skapa en ny drar ur slumpen (getRel) och skulle ändra byns utveckling
-export function minnsRel(s: State, a: Person, b: Person, k: 'gral' | 'slag' | 'lek' | 'sida' | 'tranat' | 'ed' | 'forson') { const r = s.rels[relKey(a.id, b.id)]; if (!r) return; const m = r.minns ??= {}; m[k] = (m[k] ?? 0) + 1; }
-// a och b har gjort något ihop som binder (tränat nära varandra, svurit samma ed; steg 16.1.132): relationen minns det och blir op bättre
-export function narmare(s: State, a: Person, b: Person, k: 'tranat' | 'ed', op: number) { const r = getRel(s, a, b); r.op = clamp(r.op + op, -100, 100); minnsRel(s, a, b, k); }
+export function minnsRel(s: State, a: Person, b: Person, k: 'gral' | 'slag' | 'lek' | 'sida' | 'tranat' | 'ed' | 'forson' | 'delat' | 'brollop') { const r = s.rels[relKey(a.id, b.id)]; if (!r) return; const m = r.minns ??= {}; m[k] = (m[k] ?? 0) + 1; }
+// a och b har gjort något ihop som binder (tränat nära varandra, svurit samma ed, steg 16.1.132; gått igenom samma motgång, steg 16.3.343): relationen minns det och blir op bättre
+export function narmare(s: State, a: Person, b: Person, k: 'tranat' | 'ed' | 'delat' | 'brollop', op: number) { const r = getRel(s, a, b); r.op = clamp(r.op + op, -100, 100); minnsRel(s, a, b, k); }
+// ett samtal till i relationens logg (steg 16.3.344): är den full tränger det nya undan det som ändrade tycket minst (också sig
+// själv), men det första samtalet står alltid kvar
+export function minnsSamtal(r: Rel, x: SamtalPost) {
+  const l = r.logg ??= [];
+  l.push(x);
+  if (l.length <= REL.loggMax) return;
+  let minst = 1;
+  for (let i = 2; i < l.length; i++) if (Math.abs(l[i].d) < Math.abs(l[minst].d)) minst = i;
+  l.splice(minst, 1);
+}
+// bröllopet mellan a och b är slut (kult.ts): deras familjer, föräldrarna och syskonen som lever i byn, kommer varandra närmare
+export function familjerNarmare(s: State, a: Person, b: Person) {
+  const fam = (p: Person) => living(s).filter(q => q !== p && isKin(p, q) && !isParent(p, q));
+  const fa = fam(a), fb = fam(b).filter(q => !fa.includes(q)); // den som är släkt med båda hör redan till båda familjerna
+  for (const p of fa) for (const q of fb) narmare(s, p, q, 'brollop', RELT.brollopOp);
+}
 export function minnsGava(s: State, g: Person, m: Person) { const r = s.rels[relKey(g.id, m.id)]; if (!r) return; const x = r.minns ??= {}; (x.gav ??= [0, 0])[g.id < m.id ? 0 : 1]++; }
 // den äldre lärde den yngre något i ett samtal (minne.ts och teknik.ts): räknas mot mentorskapet
 export function lartUt(s: State, a: Person, b: Person) { if (ageOf(a, s.now) > ageOf(b, s.now)) { const r = getRel(s, a, b); r.lart = (r.lart ?? 0) + 1; } }
@@ -162,7 +239,7 @@ export function stepRelationer(s: State) {
       log(s, `${p.name} och ${q.name} har gift sig.`, 'rel', [p.id, q.id]); notis(s, 'par', `${p.name} och ${q.name} har gift sig.`, [p.id, q.id], undefined, { ton: 'gott' });
       personNara(s, p, `${p.name} och ${q.name} har gift sig.`, [q.id], 'gott'); personNara(s, q, `${p.name} och ${q.name} har gift sig.`, [p.id], 'gott'); // steg 9.2.107
       kronikaBer(s, 'k_gift', p.id, { a: p.name, b: q.name }); // till berättelsen om tiden borta (steg 5.4.4)
-      nyRitual(s, 'brollop', { om: [p.id, q.id], namn: `Bröllopet mellan ${p.name} och ${q.name}`, fran: s.now + FEST.brollopFore * HOUR }); // steg 8.5.13; utlyst i förväg (steg 10.7.28)
+      nyRitual(s, 'brollop', { om: [p.id, q.id], namn: `Bröllopet mellan ${p.name} och ${q.name}`, fran: festKvall(s.now, FEST.brollopFore) }); // på kvällen (steg 8.5.13), utlyst i förväg (steg 10.7.28)
       tanke(p, 'gifte', s.now, { namn: q.name }); tanke(q, 'gifte', s.now, { namn: p.name });
     }
   }

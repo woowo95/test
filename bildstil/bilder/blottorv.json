@@ -15,31 +15,13 @@
  "ritad": 2,
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
+  "k": "#24201d",
+  "T": "#8a9c9e",
+  "m": "#372f25",
   "E": "#3f2415",
   "F": "#5e3c24",
-  "G": "#7d5b40",
-  "S": "#61767a",
-  "T": "#8a9c9e",
-  "k": "#24201d",
-  "l": "#2f261d",
-  "m": "#372f25",
-  "n": "#474138",
-  "R": "#3e5156",
-  "Q": "#233035"
+  "l": "#2f261d"
  },
  "om": "Ett enda långt torvblock som ligger vågrätt, skuret med spade så att kanterna är raka men lite rundade och sviktande av vätan, omkring 12 punkter brett och 6–7 högt. Ovansidan syns snett uppifrån och tar ungefär fyra rader i kol2 och jord0 med korn av kol1 och några trådar av fibrer i jord1. Framkanten är ett mörkt band på två rader i kol1 och kol0. Konturen är kol0, eftersom den blöta torven verkligen är nästan svart, och en eller två punkter skiffer3 uppe till vänster på ovansidan blänker som vatten. Ett enda långt blött torvblock, 12×7 punkter, som ligger vågrätt. Ovansidan syns snett uppifrån på fyra rader i kol2 och jord0, med korn av kol1 och korta fibertrådar i jord1. Den mörknar mot nedre högra hörnet. Två punkter skiffer3 uppe till vänster blänker som vatten. Framkanten är ett band i kol1 över kol0, och de rundade hörnen ger blocket en mjuk, våt svikt. Konturen är kol0, eftersom den blöta torven verkligen är nästan svart. Formen följer torvens block så att de två hör ihop. Granskningen: Rättat: framkanten var bara en rad kol1 ovanför konturen, men idén och stilguiden kräver ett band på två till tre rader. Jag lade till en andra rad i kol1 och kol0 (mörkare mot höger) under den första. Blocket blir då 12 × 8 punkter och fyller rutan. Ovansidan tar fortfarande fyra rader och ses snett uppifrån.\n\nOförändrat: ovansidan är kol2 och jord0 med korn av kol1 och fibertrådar i jord1. De två blänkpunkterna i skiffer3 sitter uppe till vänster. Konturen är kol0, vilket är motiverat eftersom blöt torv verkligen är nästan svart. Formen är spegelsymmetrisk med rundade hörn. Mot gräset läses blocket på den mörka silhuetten och blänket. Storleken är rimlig mot kolonisten (14 × 20).",
- "vald": 1,
- "forra": {
-  "ritad": 2,
-  "rader": [
-   ".kkkkkkkkkk.",
-   "knSSSnnnmnmk",
-   "knTTmlmmlmlk",
-   "knmmlmEmlmlk",
-   "kmmlmmlmEllk",
-   "kllllllllllk",
-   "klllllllkkkk",
-   ".kkkkkkkkkk."
-  ]
- }
+ "vald": 1
 }

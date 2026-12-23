@@ -1,7 +1,7 @@
 // Scenarier. Behov och val: behov, ved, aktivitet och fritid.
 import { halsaKort } from '../../ui/flikar/person';
 import { setByn } from '../../ui/lage';
-import { Person, createState, getRel, step, living, temperature, nyKalender, amountOf, bordPlats, bordSlag, ryms, isLight, T, FOOD, ageOf, getMap, HOUR, W, tileOf, stat, bynsMitt, gain, takeFuel, ownsAmount, addTo, setAmount, needLadder, MAT, ownFor, takeMaterial, getable, fuelFor, DELA, spar, isWork, ACTS, groundOf, varmeDelar, nyVarme, varmeRaknas, addTool, chooseTask, iSkugga, KROPP, spotFor, shoreOf, torstDelar, drickPlats, areaOf, halsaLage, describe, halsaSteg, skada, blodning, halsa, rorlighet, workRate, OLYCKOR, Act, GANG, HALSA, kanGa, kroppFaktor, hemma, skadeLista, skadeText, delSkada, FORMAGOR, smarta, handighet, NARINGAR, NARING, naringOf, naringNu, naringSjunker, mattnad, sjunker, bristGrad, bristSteg, berattaBrist, onskan, matOrdning, takeFood, vilaTim, skorbjugg, NARINGBAL, DODSORSAKER, converse, Naring, STATIONER, TEKNIK, tingOf, vaderNu, type Task } from '../../sim';
+import { Person, createState, getRel, step, living, temperature, nyKalender, amountOf, bordPlats, bordSlag, ryms, isLight, T, FOOD, ageOf, getMap, HOUR, W, tileOf, stat, bynsMitt, gain, takeFuel, ownsAmount, addTo, setAmount, needLadder, MAT, ownFor, takeMaterial, getable, fuelFor, DELA, spar, isWork, ACTS, groundOf, varmeDelar, nyVarme, varmeRaknas, addTool, chooseTask, iSkugga, KROPP, spotFor, shoreOf, torstDelar, drickPlats, areaOf, halsaLage, describe, halsaSteg, skada, blodning, halsa, rorlighet, workRate, OLYCKOR, Act, GANG, HALSA, kanGa, kroppFaktor, hemma, skadeLista, skadeText, delSkada, FORMAGOR, smarta, handighet, NARINGAR, NARING, naringOf, naringNu, naringSjunker, mattnad, sjunker, bristGrad, bristSteg, berattaBrist, onskan, matFangst, matOrdning, takeFood, vilaTim, skorbjugg, NARINGBAL, DODSORSAKER, converse, Naring, STATIONER, TEKNIK, tingOf, vaderNu, type Task } from '../../sim';
 import { medvetande } from '../../sim/halsa';
 import { BIN } from '../../sim/bin';
 import { cloneState, stepIs, stepVader, isCm, vattenGrader, halVal, halMin, drickVal, iIstiden, ageIndex, tidyTools, vilaHellre } from '../../sim';
@@ -166,7 +166,8 @@ SCENARIER.aktivitet = {
         const r = t?.phase === 'do' && !ACTS[t.act].runda ? ACTS[t.act].vandra?.r : undefined; // hur långt från platsen man rör sig (handlingar.ts); rundan (steg 4.5.6.1) går från ruta till ruta
         // matchen och striden har ingen fast plats: knuffen trycker tillbaka och matchen vandrar med spelarna (steg 15.1.68)
         const iMatch = t?.act === 'sport' || t?.act === 'strid';
-        if (t && r && !iMatch && Math.hypot(p.x - t.tx, p.y - t.ty) > r + 0.6) utanfor++;
+        // jägaren som smyger är på väg mot djuret, en vanlig gång på kartan (steg 16.3.400), och jagar flera på samma pass (steg 16.3.432)
+        if (t && r && !iMatch && !t.smyg && Math.hypot(p.x - t.tx, p.y - t.ty) > r + 0.6) utanfor++;
         if (t?.phase === 'do' && isWork(t.act)) arbete += BEAT / 3600;
       }
     }
@@ -1004,12 +1005,12 @@ SCENARIER.brist = {
     const tar = takeFood(s, 0.3, p).per, tarBar = (tar.bar ?? 0) >= 0.3 - 1e-9;
     // man berättar om det, och den som vet hämtar hellre det
     satt(p, 'vitamin'); satt(q); q.langtan = undefined;
-    const fore = onskan(q, 'samla', s.now) === 1;
+    const fore = onskan(q, matFangst(s, 'samla'), s.now) === 1;
     berattaBrist(p, q, s.now);
-    const minns = ((q as Person).langtan?.vitamin ?? 0) > s.now, samla = onskan(q, 'samla', s.now), jakt = onskan(q, 'jakt', s.now);
-    const hellre = samla > jakt && samla > 1 && onskan(q, 'ved', s.now) === 1;
+    const minns = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now, samla = onskan(q, matFangst(s, 'samla'), s.now), jakt = onskan(q, matFangst(s, 'jakt'), s.now);
+    const hellre = samla > jakt && samla > 1 && onskan(q, matFangst(s, 'ved'), s.now) === 1;
     q.langtan = undefined; let hort = false;
-    for (let i = 0; i < 20 && !hort; i++) { converse(s, p, [q]); hort = ((q as Person).langtan?.vitamin ?? 0) > s.now; }
+    for (let i = 0; i < 20 && !hort; i++) { converse(s, p, [q]); hort = ((q as Person).langtan?.vitamin?.t ?? 0) > s.now; }
     const glomt = (() => { satt(q); bristSteg(q, s.now + (NARINGBAL.minns + 1) * HOUR); return (q as Person).langtan === undefined; })();
     // i byn: efter tre dygn (tre år i spelet) längtar någon efter något, och inget omöjligt har hänt
     const by = createState(3, START); kor(by, 72);

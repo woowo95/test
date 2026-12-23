@@ -14,7 +14,7 @@ import { ALDER, EGENSKAP, ageOf, alive, byId, count, familjOf, forstaGang, livin
 import { gridOf, housesOf, husById, type Hus, type Rum } from './byggnad';
 import { type Akut, foretagKrok, husKostnad, utanBadd } from './byggnader';
 import { BYN, kyrkaId } from './egendom';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { ledareOf } from './styre';
 import { prastOf } from './kult';
 import { behovAv, betalVarde, DELA, personPart, saknarNu } from './behov';
@@ -252,7 +252,7 @@ export function starta(s: State, ag: number, verk: string[]): Foretag {
   count(s, 'foretagStart'); for (const v of verk) count(s, 'foretagStart_' + v);
   const p = foretagare(s, ag);
   log(s, `${p?.name ?? 'Byn'} bestämde sig för att starta ett företag: ${f.namn}.`, 'world', p ? [p.id] : []);
-  if (forstaGang(s, 'foretag')) kronika(s, `Byns första företag: ${f.namn}.`, 'bygge');
+  if (forstaGang(s, 'foretag')) kronikaBer(s, 'k_forstaForetag', f.id, { foretag: f.namn, agare: ag > BYN ? p?.name : undefined, byns: ag === BYN });
   return f;
 }
 // ---------- huset ----------

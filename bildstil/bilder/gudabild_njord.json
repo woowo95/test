@@ -1,0 +1,31 @@
+{
+ "id": "gudabild_njord",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f10_gudabild_fler, steg 16.3.414)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  ".EEE........EEE.",
+  "EHEGE......EGEGE",
+  ".EHGE......EGFE.",
+  "..EGE......EFE..",
+  "..EHE......EFE..",
+  "..EHEEEEEEEEGE..",
+  ".EHHHGHHGHGGGFE.",
+  "EHGEEFEFEEFEEGFE",
+  "EHGFEFFEFFEFEGFE",
+  ".EGHHGHGHGGGGFE.",
+  ".EFFGFFFFGFFFFE.",
+  "..EFFFGFFFFFFE..",
+  "..EEEEEEEEEEEE..",
+  "...EGE....EGE...",
+  "...EFE....EFE...",
+  "...EEE....EEE..."
+ ],
+ "pal": {
+  "E": "#3f2415",
+  "H": "#987e62",
+  "G": "#7d5b40",
+  "F": "#5e3c24"
+ }
+}

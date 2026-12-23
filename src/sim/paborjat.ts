@@ -7,11 +7,12 @@ import { BYN } from './egendom';
 import { alive, byId, count, living } from './folk';
 import { put } from './lager';
 import { isForest, tileOf } from './mark';
-import { GORS, borjaTool, minOf, nalFart, slitNal, taNal, toolDone } from './redskap';
+import { BORJAD, GORS, borjaTool, minOf, nalFart, slitNal, taNal, toolDone } from './redskap';
 import { fartVid } from './stationer';
 import { harFardighet, kunnaFart } from './kunna';
 import { DRICKA_ACTS } from './torst';
 import { ACTS } from './handlingar';
+import { rivalFlit } from './ekonomi';
 import { balans } from './balans';
 
 // ---------- påbörjat arbete (steg 1.5.14) ----------
@@ -58,7 +59,7 @@ export type Start = (s: State, p: Person, tk: Task) => number | undefined;
 export const START: Partial<Record<Act, Start>> = {};
 function startWork0(s: State, p: Person, tk: Task) {
   const st = START[tk.act];
-  if (st) { const tid = st(s, p, tk); if (tid !== undefined) tk.until = s.now + (harFardighet(tk.act) ? tid / kunnaFart(s, p, tk.act, tk.tool) : tid); return; }
+  if (st) { const tid = st(s, p, tk); if (tid !== undefined) tk.until = s.now + (harFardighet(tk.act) ? tid / kunnaFart(s, p, tk.act, tk.tool) : tid) / rivalFlit(p, tk.act); return; }
   // framme: arbetet tar sin tid från framkomsten, inte det som blev över av tiden för vägen dit; den som redan stod där står inte
   // och väntar (steg 9.2.130)
   if (tk.arbTid !== undefined && ACTS[tk.act]?.framme) { tk.until = s.now + tk.arbTid; tk.arbTid = undefined; return; }
@@ -70,16 +71,17 @@ function startWork0(s: State, p: Person, tk: Task) {
     if (!k) { tk.ref = undefined; tk.until = s.now; return; }
     t = newTing(s, 'paborjat', 1, p.id);
     t.halv = { gor: k, av: takeRecipe(s, p, k), kvar: minOf(k) * MIN, ag: p.id };
+    BORJAD[k]?.(s, p, t);
   } else count(s, 'fortsatt'); // byns statistik: arbete som avbröts och togs upp igen
   taNal(s, p, tk.act); // järnnålen tas i handen (steg 12.1.239)
-  tk.ref = t.id; tk.until = s.now + t.halv!.kvar / fartVid(s, p, tk.act) / nalFart(s, p, tk.act) / kunnaFart(s, p, tk.act, t.halv!.gor); // och skickligheten (steg 13.9.8) // vid slöjdbänken lite fortare (stationer.ts), med järnnålen tre gånger så fort (steg 12.5.3)
+  tk.ref = t.id; tk.until = s.now + t.halv!.kvar / fartVid(s, p, tk.act) / nalFart(s, p, tk.act) / kunnaFart(s, p, tk.act, t.halv!.gor) / rivalFlit(p, tk.act); // och skickligheten (steg 13.9.8) // vid slöjdbänken lite fortare (stationer.ts), med järnnålen tre gånger så fort (steg 12.5.3)
 }
 // medan man arbetar: arbetet går framåt och det påbörjade slits inte
 export function workHalf(s: State, p: Person, tk: Task, dtSec: number) {
   if (tk.act === 'falla') { const i = tileOf(tk.tx, tk.ty), h = (s.halvfallt ??= {}); h[i] = (h[i] ?? 0) + dtSec * SEC; return; }
   const t = halvById(s, tk.ref);
   if (!t) return;
-  const f = fartVid(s, p, tk.act) * nalFart(s, p, tk.act) * kunnaFart(s, p, tk.act, t.halv!.gor); // skickligheten (steg 13.9.8)
+  const f = fartVid(s, p, tk.act) * nalFart(s, p, tk.act) * kunnaFart(s, p, tk.act, t.halv!.gor) * rivalFlit(p, tk.act); // skickligheten (steg 13.9.8)
   t.halv!.kvar = Math.max(0, t.halv!.kvar - dtSec * SEC * f); t.c = 1;
   tk.until = s.now + t.halv!.kvar / f; // sluttiden räknas ur farten just nu (steg 12.1.239)
 }
@@ -88,7 +90,7 @@ export function finishHalf(s: State, p: Person, tk: Task) {
   const t = halvById(s, tk.ref);
   if (!t || !GORS[tk.act] || t.halv!.kvar > MIN) return false; // (arbetet är klart när tiden är slut; annars ligger det kvar)
   s.ting = tingOf(s).filter(q => q !== t);
-  toolDone(s, p, t.halv!.gor);
+  toolDone(s, p, t.halv!.gor, t);
   slitNal(s, p, tk.act); // järnnålen slits per plagg (steg 12.1.239)
   return true;
 }

@@ -59,12 +59,16 @@ const utanSaker = (l: GangLage) => kanGa(l.p) ? markFart(l.g, l.i) || 1 : 1; // 
 const medSaker = (l: GangLage) => utanSaker(l) * (kanGa(l.p) && l.g.lost?.[l.i] ? GANG.fartSaker : 1);
 // snön på marken (steg 7.7.3): farten ute gånger detta, 1 när det inte ligger någon snö. Den som kravlar har redan sin fasta fart.
 // Snöskorna tar bort det mesta (snoTar på plagget). Räknas en gång per gångsträcka; taket frågas för rutan (snoPaRutan)
+// det bästa snöplagget p har på sig: så stor del av snöns broms det tar bort (snoTar i klader.ts, 0 utan), i byn och på resan
+export function snoTarAv(s: State, p: Person) {
+  let tar = 0;
+  for (const t of tingOf(s)) if (t.bar === p.id) tar = Math.max(tar, SAKER[t.k]?.klad?.snoTar ?? 0);
+  return tar;
+}
 export function snoFart(s: State, p: Person) {
   const sno = snoPaMarken(s);
   if (sno <= 0 || !kanGa(p)) return 1;
-  let tar = 0;
-  for (const t of tingOf(s)) if (t.bar === p.id) tar = Math.max(tar, SAKER[t.k]?.klad?.snoTar ?? 0);
-  return 1 - GANG.snoBroms * sno * (1 - tar);
+  return 1 - GANG.snoBroms * sno * (1 - snoTarAv(s, p));
 }
 // runt en eld och vid en brand har snön smält (steg 10.2.51): bromsen gånger det som är kvar av snön på rutan
 // farten av snön och leran på rutan i (steg 16.3.23), som om ingen väg låg där: snöbromsen utom där snön smält runt en eld, gånger
@@ -97,6 +101,7 @@ export const GANGFART = {
   yrsel: { namn: 'Yrsel (brist på mineraler)', tecken: '😵', kropp: true, varde: l => kanGa(l.p) ? yrselFaktor(l.p) : 1 },
   kryper: { namn: 'Kravlar: kan inte gå', tecken: '🐌', kropp: true, varde: l => kanGa(l.p) ? 1 : GANG.krypFart },
   bar: { namn: 'Bär någon', tecken: '🧍', kropp: true, varde: l => l.bar ? GANG.baraFart : 1 },
+  smyger: { namn: 'Smyger på ett djur', tecken: '👁', kropp: true, varde: l => l.p.task?.smyg?.fart ?? 1 }, // steg 16.3.400 (jakt.ts)
   mark: { namn: 'Marken', tecken: '🌲', varde: utanSaker, text: l => {
     const t = l.g.tiles[l.i];
     if (!isSoil(t)) return MARKNAMN[t] ?? 'Marken';

@@ -1,0 +1,66 @@
+{
+ "id": "plagg-mantel",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_mantel, version 1), inlagd i steg 16.3.414",
+ "om": "Manteln av ylle med bård och ringspänne vid axeln, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 2, "y": 6, "rader": [
+    "oqorrrrrrrr.",
+    "wtqKJKJKJKJr",
+    "oqoKJttststr",
+    "..rKJtstsstr",
+    "..rKJttststr",
+    "..rKJtsttssr",
+    "...rKJtstssr",
+    "...rKJttstsr",
+    "...rKJtsstsr",
+    "....rKJtstsr",
+    "....rKJstssr",
+    "....rKJKJKJr",
+    "....rrrrrrrr"
+  ] },
+  "sida framfor": { "x": 0, "y": 6, "rader": [
+    "....rrrrr.",
+    "...rKJKJr.",
+    "...rttsKJr",
+    "..rttstKJr",
+    "..rtstsKJr",
+    ".rttstsKJr",
+    ".rtstssKJr",
+    ".rttstsKJr",
+    ".rtsstsKJr",
+    "rttstssKJr",
+    "rtstsssKJr",
+    "rKJKJKJKJr",
+    "rrrrrrrrrr"
+  ] },
+  "bak framfor": { "x": 0, "y": 6, "rader": [
+    "..rrrrrrrrrr.",
+    ".rKJKJKJKJKJr",
+    ".rttsttstsKJr",
+    "rttstststsKJr",
+    "rtststsstsKJr",
+    "rttsstsstsKJr",
+    "rtstststssKJr",
+    "rttstssstsKJr",
+    "rtsttstsssKJr",
+    "rttststsssKJr",
+    "rtstssstssKJr",
+    "rKJKJKJKJKJKr",
+    "rrrrrrrrrrrrr"
+  ] },
+  "portratt framfor": { "x": 16, "y": 51, "rader": [
+    ".wqo.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.............",
+    "qtstoKJKJKJKJKJKJKJKJKJKJKJKJKJKJKJrrrrr........",
+    "qsrsoJIJIJIJIJIJIJIJIJIJIJIJIJIJIJIKJKJKrrr.....",
+    "ptstoKJttsttstttsttsttstssttstsstssJIJIJKJKrrr..",
+    ".ooorKJtsttsttsttsttststssttstsstsstsstsJIJKJK..",
+    ".....rKJttsttststtststtstsstsstssstsstsstsJIJ...",
+    ".......rKJtsttststtsststtssttsststsstssstssssts.",
+    "........rKJttstssststssttstsstsstsststssstssts..",
+    "..........rKJtstsstsstsstsstsstsssstssstssstsss.",
+    "...........rKJtsstsstsstsstssstssstsstssstsstsst",
+    "..............rJIstsssssstsssssstsssssstsssssst."
+  ] }
+ }
+}

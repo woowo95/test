@@ -25,7 +25,7 @@ import { sinHash as hash } from './pixel';
 import { ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
-import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
+import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltIkon, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
 import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, uppgiftIkon } from './symbolplats';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex, figurTomt } from './folkbild';
 import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
@@ -33,7 +33,7 @@ import { skapad } from './utseende';
 import { type Prat, pratNu } from './prat';
 import { gaster } from './gaster';
 import { fotSkugga, skuggFolk, skuggLangd } from './skugga';
-import { jaktPlats } from './jakt';
+import { jaktMark } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
 import { slag } from './animation';
 import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu } from './stalle';
@@ -43,8 +43,6 @@ import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
 // var personen syns vid tiden som visas: längs vägen hen gick under slaget (spar i steg.ts). På platsen rör man sig lite
 // för att det ska se levande ut, bara i bilden: från buske till buske, eller några steg hit och dit
 function platsAv(p: Person) {
-  const j = jaktPlats(p); // jägaren som smyger, siktar och hämtar (jakt.ts)
-  if (j) return { x: j.x, y: j.y, still: false };
   const t = ui.nu, sp = sparPlats(p, t);
   let x = sp?.x ?? p.x, y = sp?.y ?? p.y;
   const still = sp?.still ?? true;
@@ -243,8 +241,8 @@ export function posOf(p: Person) {
 }
 // symbolen över huvudet: slaget av arbete man gör på platsen (SLAG i handlingar.ts), eller handlingens egen (toa, steg 3.10.3)
 function markOf(p: Person, t = uppgiftVid(p)): string | undefined {
-  const j = jaktPlats(p);
-  if (j) return j.mark ?? 'a_jaga'; // smyger, siktar eller jagar (jakt.ts)
+  if (t?.phase === 'do' && t.smyg) return 'a_smyga'; // jägaren smyger på kartan (steg 16.3.400)
+  const jm = t?.phase === 'do' && jaktMark(t); if (jm) return jm; // ... och siktar och hämtar (jakt.ts)
   return uppgiftIkon(t);
 }
 // aktivitetens symbol över huvudet, byborna och gästerna
@@ -427,7 +425,7 @@ export function drawPeople(t: number) {
     // gå ligger ner (steg 3.7.19), under täcket när hen sover, och de minsta barnen har en egen, lägre mall i hel skala (steg 5.5.5)
     const sp = figurAv(p.id), kk = kartKampe(s, p), ligger = sleeping || !kanGa(p) || !!kk?.ligger, liten = a < ALDER.smabarn;
     const gor = tk?.phase === 'do' ? tk.act : undefined;
-    const vag = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra, jaktPlats(p))); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
+    const vag = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra)); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
     // sitter, ligger, står eller går, var och åt vilket håll (figurLage i ui/stalle.ts, steg 16.3.394); q är platsen i bilden (posOf)
     const l = figurLage(s, { x: q.x, y: q.y, rikt: vag, rorde: gar(p.id), gor, ligger, sover: sleeping }, samRuta), { st, ligger: liggBild, vand, iS } = l, vidBank = !!l.bank, sitter = st === 'sitta';
     const { x, y } = figurPlats(l, r);
@@ -541,7 +539,7 @@ export function drawPeople(t: number) {
     stora.add(p.id); upptaget.push({ x: f.x - tx.width / 2, y: tx.position.y - tx.height, w: tx.width, h: tx.height });
     const roll = rollAv(s, p); // rollens symbol till vänster om namnet (steg 12.1.157)
     { const st = skyltStil(sidaAv(s, p), nameStyle); if (tx.style !== st) tx.style = st; }
-    if (roll && hasIcon(roll.ikon)) rollIkoner.add(roll.ikon, Math.round(f.x - tx.width / 2 - SKYLT.ikon - 1), Math.round(tx.position.y - tx.height / 2 - SKYLT.ikon / 2), 1);
+    if (roll && hasIcon(roll.ikon)) { const i = skyltIkon(roll.ikon); rollIkoner.add(roll.ikon, Math.round(f.x - tx.width / 2 - i.plats), Math.round(tx.position.y - tx.height / 2 - i.h / 2), 1); }
   }
   for (; n < nameTags.length; n++) nameTags[n].visible = false;
   // namnen vid alla andra (steg 12.1.157, ui/namnskyltar.ts): i liten text under fötterna, med rollens symbol till vänster, och
@@ -563,9 +561,9 @@ export function drawPeople(t: number) {
     const tx = smaNamn.get(k.id)!;
     tx.visible = syns.has(k.id);
     if (!tx.visible) continue;
-    const iw = k.ikon ? SKYLT.ikon + 1 : 0, x0 = k.x - (k.w + iw) / 2;
+    const i = skyltIkon(k.ikon), iw = i.plats, x0 = k.x - (k.w + iw) / 2;
     tx.position.set(x0 + iw + k.w / 2, k.y);
-    if (k.ikon) rollIkoner.add(k.ikon, Math.round(x0), Math.round(k.y - SKYLT.ikon), 1);
+    if (k.ikon) rollIkoner.add(k.ikon, Math.round(x0), Math.round(k.y - SKYLT.hojd / 2 - i.h / 2), 1);
   }
   rollIkoner.end();
   for (const [id, tx] of smaNamn) if (!sedd.has(id) || stora.has(id)) { if (!sedd.has(id)) { tx.destroy(); smaNamn.delete(id); } else tx.visible = false; }

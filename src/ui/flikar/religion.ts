@@ -1,13 +1,19 @@
 import { styck } from '../../sim/ord';
 const kortTyngd = (v: number) => (Math.round(v * 10) / 10).toLocaleString('sv-SE');
-import { trosBerattelse, GUD_OMR, Gud, Person, troEtikett, tyngd, tyngdDelar, formNamn, gudarOf, SKALA_IDS, SKALOR, Tro, UPPV, skalaSyns, skalaV, ageOf, alive, andlighet, andligSyns, byId, living, timeLabel, troNamn, troende, upplevelseText } from '../../sim';
+import { trosBerattelse, GUD_OMR, Gud, Person, troEtikett, tyngd, tyngdDelar, formNamn, gudarOf, SKALA_IDS, SKALOR, Tro, UPPV, skalaSyns, skalaV, ageOf, alive, andlighet, andligSyns, byId, living, minnsAv, timeLabel, troNamn, troende, upplevelseText } from '../../sim';
 import { tecknet } from '../../ikoner';
-import { bar, berattelseKnapp, esc, fallUt, flikLank, num, hjalpKnapp, hjalpOppen, hjalpText, pLink } from '../hjalp';
+import { bar, berattelseKnapp, esc, fallUt, flikLank, num, hjalpKnapp, hjalpOppen, hjalpText, pLink, vemLank } from '../hjalp';
 import { s } from '../lage';
 import { sedBar } from './seder';
 import { omrostningar } from './styre';
 import type { Flik } from '../panel';
 import { BUD, HELIGA_PLATSER, RITUALER, budNamn, forradSum, hogtider, kyrkansForrad, planKlar, planText, troshusAv, troshusKlart, troshusNamn, prastOf, prastSort, heligaStenar } from '../../sim';
+
+const MINNS_MAX = 5; // så många av dem som bär minnet av ett helgon står med namn, de andra som ett antal
+function minnetHtml(om: number) {
+  const m = minnsAv(s, om), fler = m.length - MINNS_MAX;
+  return m.length ? `Bär minnet vidare: ${m.slice(0, MINNS_MAX).map(x => pLink(x.p)).join(', ')}${fler > 0 ? ` och ${fler} till` : ''}` : 'Ingen som lever bär minnet vidare';
+}
 
 // det tron har: prästen, de heliga platserna och högtiderna (system 8.5)
 function kultHtml(tr: Tro) {
@@ -24,7 +30,11 @@ function kultHtml(tr: Tro) {
   });
   if (tr.plan) rad.push(`<li title="${esc(planKlar(s, tr) ? 'Planen är klar' : 'Planen bestäms del för del i trons krets')}">${tecknet('sym_troshus', '📜')} Trons hus${planKlar(s, tr) ? ` (${esc(troshusNamn(s, tr))})` : ''}: ${esc(planText(s, tr))}${planKlar(s, tr) ? ` · ${troshusKlart(s, tr) ? 'står klart' : troshusAv(s, tr).length ? 'byggs' : 'väntar på kyrkans egendom'}` : ''}</li>`); // planen (steg 10.3.18)
   if (forradSum(s, tr)) rad.push(`<li title="${esc(Object.entries(kyrkansForrad(s, tr)).filter(([, n]) => n >= 1).map(([k, n]) => styck(Math.floor(n + 1e-9), k)).join(', '))}">${tecknet('sym_kyrkoforrad', '📜')} Kyrkans förråd: ${forradSum(s, tr)}</li>`);
-  for (const h of tr.helgon ?? []) rad.push(`<li title="${esc(`Krönikan: ${h.krönika} Myten: ${h.myt}`)}">${tecknet('sym_helgon', '✨')} Helgonet ${esc(h.namn)}</li>`);
+  // helgonet (steg 16.3.327): namnet leder till personen, och raden fälls ut med krönikan, myten och de levande som bär minnet vidare
+  for (const h of tr.helgon ?? []) {
+    const id = `helgon-${tr.id}-${h.id}`;
+    rad.push(`<li class="klick falla" ${fallUt(id)} title="${esc(`Krönikan: ${h.krönika} Myten: ${h.myt}`)}">${tecknet('sym_helgon', '✨')} Helgonet ${vemLank(h.id, h.namn)}${h.omr ? ` <small class="muted">${esc(GUD_OMR[h.omr].namn)}</small>` : ''}${hjalpOppen(id) ? `<p class="muted small">Krönikan: ${esc(h.krönika)}</p><p class="muted small">Myten: ${esc(h.myt)}</p><p class="small">${minnetHtml(h.id)}</p>` : ''}</li>`);
+  }
   const sten = heligaStenar(s, tr)[0]; // ristat på en sten (steg 10.6.2): stensymbolen, och den ristade texten vid tryck
   if (tr.kvade) rad.push(sten ? `<li title="${esc(`Ristat: ${sten.text}`)}" tabindex="0">${tecknet('sym_kvade', '📜')}🪨 Heliga kväden</li>` : `<li title="${esc(tr.kvade.text)}">${tecknet('sym_kvade', '📜')} Heliga kväden</li>`);
   if (s.ritual?.tro === tr.id) rad.push(`<li>Just nu: ${esc(s.ritual.namn ?? RITUALER[s.ritual.k].namn)}</li>`);
@@ -66,10 +76,10 @@ function troHtml(tr: Tro, storst = false) {
   const fid = storst ? `troihop-${tr.id}` : `troupp-${tr.id}`, ut = storst ? !hjalpOppen(fid) : hjalpOppen(fid);
   // trons namn till vänster som resten av fliken, och berättelsens knapp sist på raden (steg 15.1.51)
   const huvud = `<div class="trorad klick falla" data-hjalp="${fid}" aria-expanded="${ut}" tabindex="0" role="button" title="${ut ? 'Tryck för att fälla ihop' : 'Tryck för att fälla ut'}">${tr.sym ? tecknet(tr.sym, '✨', 24) : '✨'} <b>${esc(troNamn(tr, s))}</b> <span class="ihop" title="Så många tror">${tecknet('sym_troende', '👥')} ${folk.length}</span> ${berattelseKnapp(id, 'Berättelsen om tron')}</div>`;
-  if (!ut) return huvud + hjalpText(id, `<p class="muted">${esc(trosBerattelse(s, tr))}</p>`);
+  if (!ut) return huvud + hjalpText(id, `<p class="muted">${esc(trosBerattelse(tr))}</p>`);
   return `${huvud}
     <p class="small" title="${esc(`${troEtikett(s, tr).text} Tyngd ${kortTyngd(tyngd(s, tr))}: ` + tyngdDelar(s, tr).map(d => `${d.namn} ${kortTyngd(d.v)}`).join(', ') + '.')}"><b>${esc(troEtikett(s, tr).namn)}</b></p>
-    ${hjalpText(id, `<p class="muted">${esc(trosBerattelse(s, tr))}</p>`)}
+    ${hjalpText(id, `<p class="muted">${esc(trosBerattelse(tr))}</p>`)}
     <p class="small">Grundare: ${grundare}, år ${tr.ar}</p>
     ${skalaHtml(tr)}
     ${gudarHtml(tr)}

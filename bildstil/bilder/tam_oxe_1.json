@@ -1,0 +1,41 @@
+{
+ "id": "tam_oxe_1",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_oxe, steg 16.3.413)",
+ "w": 27,
+ "h": 21,
+ "rader": [
+  "q.......q..................",
+  ".qq...qq...................",
+  "..oEEEo....................",
+  "EFHHHGGFE..................",
+  ".EHHHGGEEEEEEEEEEEEEEEEEEE.",
+  ".EkHGkGFHHHHHHHHHHGHHHHGGEE",
+  ".EHGGGFFHHGHHHHHHGHHGHGGGEE",
+  ".EGGGFEFGHGGHHHGGGGHGGGGFEE",
+  ".EppppEFGGGGGHGGGGGGGGFGFEE",
+  ".EoppoEFFGGGGGGGFGGGGFGFFEE",
+  "..EEEE.EFFGFGGFGGFGFGFFFFEE",
+  ".......EFFFFGFFFFFFGFFFFFEF",
+  "........EFFFFFFFFFFFFFFFE.F",
+  "........EGFEFEEEEEEEFEGFE.F",
+  "........EGFEFE......FEGFE..",
+  "........EGFEFE......FEGFE..",
+  "........EGFEFE......FEGFE..",
+  "........EGFEFE......FEGFE..",
+  "........EGFEFE......FEGFE..",
+  "........EmmEmE......mEmmE..",
+  "........EEEEEE......EEEEE.."
+ ],
+ "pal": {
+  "q": "#bdb39b",
+  "o": "#7e7362",
+  "E": "#3f2415",
+  "F": "#5e3c24",
+  "H": "#987e62",
+  "G": "#7d5b40",
+  "k": "#24201d",
+  "p": "#a0947d",
+  "m": "#372f25"
+ }
+}

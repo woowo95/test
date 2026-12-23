@@ -24,7 +24,7 @@ import { BAR, findPath } from './vag';
 import { nyttaRutor } from './vagnytta';
 import { paMyr } from './myr';
 import { hogar, Akut, BYGGNADER, Byggnad, FN, Fn, HUS, antalLika, arHem, bytFn, fnId, husAnvand, rivTomt, rumNyckel, rumGolv, fnOf, husIText, husNamn, harArbete, husSovPersoner, rumFnId, rumFnKvar, rumFnOf, satKanKopa, sovHus, sovPersoner, sovRutorFor, sovplatser } from './byggnader';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { clamp } from './slump';
 import { ledareOf, pabud, rivTid } from './styre';
 import { PROJEKT_TAL, receptKostnad } from './projekt';
@@ -226,6 +226,7 @@ interface AtgardDef {
   foresla: (s: State, b: ByggBehov, okAt: (i: number) => boolean) => Forslag[];
   // görs utan ritning, direkt när förslaget valts (steg 16.3.82): ingen ruta ändras, och kontrollen av ritningen behövs inte
   gor?: (s: State, f: Forslag, u: ByggBehov) => void;
+  hus?: true; // ger ett nytt hus, eller ett som byggs ut, för behovet: det en väckt by kan få färdigt (planeraHus, steg 16.3.360)
 }
 // vad ritningen kostar: materialet och arbetet (varde.ts)
 export function ritningKostnad(ritning: Andring[]) {
@@ -258,8 +259,9 @@ export const rikOf = (s: State, ag: number) => { if (!byId(s, ag)) return false;
 // väljs. Poängen är en grund för värmen och hållbarheten, plus seden Förutseende (som väger hållbarheten), plus väggarna som
 // brunnit per dygn sedan byn grundades (för en vägg som inte brinner), minus frakten av byggstenarna i väggen. Allt mäts mot den
 // kallaste, mest slitna och mest brännbara väggen byn kan bygga, så den får 0 och en annan vägg väljs när dess poäng är över noll.
-// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten
-const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // väggen och foten
+// Utan berg inom räckhåll eller något att köra stenen på kan byn inte bygga en vägg med byggsten. Stenfotens stenar plockas från
+// marken nära byn (steg 16.3.404) och har ingen frakt
+const vaggStenar = (M: Material) => [{ item: M.item, n: M.n }, M.fot].reduce((a, d) => a + (d?.item === 'byggsten' ? d.n : 0), 0); // byggstenarna i väggen och foten
 const vaggarByn = (s: State) => {
   const alla = Object.keys(MATERIAL).filter(m => MATERIAL[m].k === 'vagg' && !MATERIAL[m].gammal);
   const kan = alla.filter(m => { const M = MATERIAL[m]; return (!M.tek || kanTek(s, M.tek)) && (!vaggStenar(M) || stenFrakt(s) < Infinity); });
@@ -337,7 +339,7 @@ function hyllPlanNu(s: State) {
 }
 const hyllaPaVag = (s: State) => !!s.hyllPlan || !!halvbyggd(s, 'hylla');
 const nyttHus: AtgardDef = {
-  namn: 'Nytt hus', steg: 3,
+  namn: 'Nytt hus', steg: 3, hus: true,
   foresla: (s, b, okAt) => {
     if (b.a.hus !== undefined || b.a.kop || b.fn === 'forbattra' || (BYGGNADER as Record<string, Byggnad>)[b.fn]?.omkring) return []; // kop: familjen har bara råd att köpa
     // storleken efter behovet; så nära kvadratiskt som möjligt
@@ -508,7 +510,7 @@ const yttreAv = (reks: Rek[]) => { const x = Math.min(...reks.map(r => r.x)), y 
 // bygga ut (steg 7.2.5): huset blir större åt ett håll och är fortfarande en rektangel. Den nya delen byggs klar först, och den
 // gamla väggen blir golv sist. Ligger dörren på den väggen flyttas den ut till den nya väggen
 const byggaUt: AtgardDef = {
-  namn: 'Bygga ut', steg: 1,
+  namn: 'Bygga ut', steg: 1, hus: true,
   foresla: (s, b, okAt) => {
     const hs = housesOf(s).filter(h => h.klar && !h.ut && !fnOf(h).omkring && (b.a.hus !== undefined ? h.id === b.a.hus : b.a.tro !== undefined ? h.tro === b.a.tro && fnId(h) === b.fn : b.a.ag !== undefined ? h.ag === b.a.ag && fnId(h) === b.fn : h.ag === undefined && h.tro === undefined && fnId(h) === b.fn && (!fnOf(h).lager || husInne(h) < HUS.forradMax))); // ett förrådshus byggs ut till sin största storlek (steg 12.1.18)
     const ut: Forslag[] = [], want = onskadPlats(s, b);
@@ -953,7 +955,7 @@ export function kopHus(s: State, h: Hus, ag: number, bud?: Person, affar?: { sal
   for (const w of val) if (w.m !== kopare) flytta(s, { k: w.k, n: w.n, t: w.t }, personPart(s, w.m), M);
   const betal = val.map(w => ({ k: w.k, n: w.n, t: w.t }));
   genomfor(s, M, G, [{ k: 'hus', n: 1, hus: h.id, varde: pris }], betal, 'hus');
-  if (saljare?.skatteskuld) { const tx = `${saljare.name} sålde sitt hus för att betala skatten.`; log(s, tx, 'world', [saljare.id, kopare.id]); kronika(s, tx, 'byte'); count(s, 'husSkuld'); } // steg 10.5.5
+  if (saljare?.skatteskuld) { const tx = `${saljare.name} sålde sitt hus för att betala skatten.`; log(s, tx, 'world', [saljare.id, kopare.id]); kronikaBer(s, 'k_husSkuld', saljare.id, { namn: saljare.name, kopare: kopare.name }); count(s, 'husSkuld'); } // steg 10.5.5
   h.ag = ag; h.fn = affar?.fn ?? 'familjehus'; h.tom = undefined; h.rumFn = rumFnKvar(h); h.namn = affar?.namn ?? husNamn(kopare.name); husNytt(s, h, 'ag', `Nyss köpt av ${kopare.name}.`); touch(s); count(s, 'husKopt');
   return true;
 }
@@ -1040,7 +1042,7 @@ export function rivOmTomt(s: State) {
     s.byggen = bitsOf(s).filter(b => b.hus !== h.id); s.hus = housesOf(s).filter(q => q !== h);
     const ved = tillbaka(s, h, mat); // till ägaren: virket och veden (steg 10.2.70)
     touch(s); changed(s); count(s, 'rivet');
-    log(s, `${namn} stod tomt och revs. ${stor(heltOrd(ved))} trä gick till ägaren.`, 'world'); kronika(s, `${namn} revs.`, 'bygge');
+    log(s, `${namn} stod tomt och revs. ${stor(heltOrd(ved))} trä gick till ägaren.`, 'world'); kronikaBer(s, 'k_rivet', h.id, { hus: husIMening(namn), eget: true });
     return;
   }
 }
@@ -1089,7 +1091,7 @@ function torgNu(s: State) {
       const d = Math.hypot(x + S / 2 - o.mitt.x, y + S / 2 - o.mitt.y);
       if (d < bd && torgFritt(s, x, y, S, S)) { bd = d; bast = { x, y }; }
     }
-    if (bast) { s.torg = { ...bast, w: S, h: S }; touch(s); count(s, 'torg'); log(s, 'Byn märker ut ett torg mitt i byn. Dit leder stigarna från och med nu.', 'world'); kronika(s, 'Byn fick ett torg.', 'bygge'); }
+    if (bast) { s.torg = { ...bast, w: S, h: S }; touch(s); count(s, 'torg'); log(s, 'Byn märker ut ett torg mitt i byn. Dit leder stigarna från och med nu.', 'world'); kronikaBer(s, 'k_torg', S, {}); }
     return;
   }
   // torget växer med byn, en rad åt gången
@@ -1110,7 +1112,7 @@ function torgFritt(s: State, x: number, y: number, w: number, h: number) {
 // veden. Väggarna står en ruta utanför det som ska under tak, och dörren vetter mot elden (dorrPlats). Lagerplatsen inne i huset
 // blir husets (bygg nedan), så att veden ligger kvar
 const omkringA: AtgardDef = {
-  namn: 'Hus runt', steg: 1,
+  namn: 'Hus runt', steg: 1, hus: true,
   foresla: (s, b) => {
     const r: Byggnad | undefined = (BYGGNADER as Record<string, Byggnad>)[b.fn];
     if (!r?.omkring) return [];
@@ -1458,11 +1460,13 @@ export function planeraHus(s: State, fn: Fn, a: Akut, har?: (i: number) => boole
   const ppl = living(s);
   if (!ppl.length) return undefined;
   const ok0 = byggbart(s).okAt, okAt = har ? (i: number) => har(i) && ok0(i) : ok0, u: ByggBehov = { fn, a, sc: 0 }, f = valj(s, u, okAt, ['hyllaA', ...Object.keys(ATGARDER).filter(k => ATGARDER[k].gor)]); // ett nytt hus: inte en åtgärd utan ritning (gor)
-  if (!f || (f.at !== 'nyttHus' && f.at !== 'byggaUt') || f.ny) return undefined; // ett nytt hus eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
+  if (!f || !ATGARDER[f.at].hus || f.ny) return undefined; // ett nytt hus, ett runt det som står ute (steg 16.3.360) eller ett hus som byggs ut (elden flyttas inte för en by som byggs)
   const n0 = housesOf(s).length;
   utfor(s, f, u, ppl.filter(p => canBuildWalls(p, s)), ppl);
   return f.at === 'byggaUt' ? f.hus : housesOf(s).length > n0 ? housesOf(s)[housesOf(s).length - 1] : undefined;
 }
+// platsen för ett hus med yttermåtten w×h runt något som inte ligger på ett gångstråk (den väckta byn, steg 16.3.360)
+export const platsRunt = (s: State, w: number, h: number) => { const ok = byggbart(s).okAt; return siteFor(s, [{ x: 0, y: 0, w, h }], i => ok(i) && !paStrak(s, i % W, Math.floor(i / W))); };
 // åtgärdens förslag för behovet u som kontrollen av ritningen godtar (för scenarierna, steg 16.3.81)
 export const godkandaForslag = (s: State, at: Atgard, u: ByggBehov, okAt = byggbart(s).okAt) => ATGARDER[at].foresla(s, u, okAt).filter(f => ritningOk(s, f, okAt));
 // förslaget med mest värde per kostnad; varje steg längre ner i ordningen kostar mer (Vägarna till mer plats)
@@ -1620,7 +1624,7 @@ const kanTragolv = (s: State) => living(s).some(p => knows(p, MATERIAL.tra.tek!)
 const golvNu = (s: State) => (s.byplan?.golv ?? 'tra') === 'tra' && kanTragolv(s) ? 'tra' : 'jord';
 // ledarens egenskap drar åt sitt håll från skalans mitt (EGENSKAP.mitt), −1 till 1 (steg 12.1.110)
 export function byplanNu(s: State): Byplan {
-  const led = ledareOf(s), v = s.seder?.v ?? ({} as Record<string, number>), egen = (k: 'empati' | 'nyfikenhet') => led ? (led.pot[k] - EGENSKAP.mitt) / EGENSKAP.mitt : 0;
+  const led = ledareOf(s), v: Partial<State['seder']['v']> = s.seder?.v ?? {}, egen = (k: 'empati' | 'nyfikenhet') => led ? (led.pot[k] - EGENSKAP.mitt) / EGENSKAP.mitt : 0;
   const tat = clamp((v.gemenskap ?? 0) * PLAN.tatSed + egen('empati') * PLAN.tatLedare, -1, 1);
   const form = (v.nyfikenhet ?? 0) + egen('nyfikenhet') > PLAN.raderFran ? 'rader' as const : 'ring' as const;
   const golv = (v.forsiktighet ?? 0) < PLAN.jordFran ? 'jord' as const : 'tra' as const;

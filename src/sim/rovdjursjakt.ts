@@ -2,11 +2,16 @@
 // Det som är lika i vargjakten (varg.ts) och björnjakten (bjorn.ts): platsen där jägarna möter djuret, vem som kallar, vem som
 // följer med och samlingen vid djuret. Hur stark gruppen måste vara, chansen att djuret går undan och texterna står hos djuret.
 //
+// Efter striden med ett rovdjur ger `rovdjurOverlevt` tecknen till dem som överlevde och dem som såg det.
+//
 // Ur den långa kodkartan (steg 16.1.47):
 // Det efter striden som är lika för rövarna och djuren är `efterKampen` i strid.ts.
 import { blocked, freeNear } from './byggnad';
-import { byId, getRel, stat } from './folk';
+import { alive, byId, getRel, stat } from './folk';
+import { tecken } from './religion';
+import { vittnen } from './rykten';
 import { avst, rnd, type Strom } from './slump';
+import { type Kampe, svartSkadad } from './strid';
 import { ledareOf } from './styre';
 import { HOUR, Person, State } from './typer';
 
@@ -35,4 +40,16 @@ export function jaktSamlas(s: State, p: Person, j: { jagare?: number[]; kallTill
   const alla = j.jagare!.map(id => byId(s, id)).filter((q): q is Person => !!q && q.health > 0 && (q.task?.act === act || s.now < (j.kallTill ?? 0)));
   const med = alla.filter(q => q.task?.act === act && avst(q, p) <= samlas);
   return { alla, med, vanta: med.length < alla.length && s.now - (j.samlas ??= s.now) < samlasTim * HOUR };
+}
+
+// striden med ett rovdjur är slut (vargSlut och bjornSlut, steg 16.3.213): den av byborna som lever och blev svårt skadad
+// (svartSkadad, samma mått som i krönikan) överlevde djuret, och de som såg det (vittnen: vakna och inom synhåll) är med om ett svagare tecken,
+// en gång per strid. Den som själv överlevde har sitt eget tecken och får inte de andras
+export function rovdjurOverlevt(s: State, kampar: readonly Kampe[]) {
+  const klarade = kampar.filter(k => svartSkadad(k)).map(k => byId(s, k.pid)).filter((p): p is Person => !!p && alive(p));
+  const fatt = new Set(klarade);
+  for (const p of klarade) {
+    tecken(s, p, 'overlevde', p.name);
+    for (const q of vittnen(s, p)) if (!fatt.has(q)) { fatt.add(q); tecken(s, q, 'sagOverleva', p.name); }
+  }
 }

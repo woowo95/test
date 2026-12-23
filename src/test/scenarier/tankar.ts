@@ -74,7 +74,7 @@ function nyaTankar(): [string, boolean][] {
 }
 
 SCENARIER.drommar = {
-  text: 'Drömmar på morgonen (steg 12.1.132, drommar.ts): den som sover drömmer ur det hen bär på (sorgen, faran, att ha det bra), registret DROMMAR, och den som vaknat har drömmen som tanke',
+  text: 'Drömmar på morgonen (steg 12.1.132, drommar.ts): den som sover drömmer ur det hen bär på (sorgen, faran, att ha det bra), registret DROMMAR, och den som vaknat har drömmen som tanke. Varje tanke med kolumnen fara i TANKAR, också den som blivit slagen, kan ge en mardröm (steg 16.3.352)',
   kor: () => {
     const bas = testBy(20);
     // en natt i taget: hen sover i åtta timmar och vaknar, tills drömmen kommit (högst 40 nätter)
@@ -92,11 +92,23 @@ SCENARIER.drommar = {
     };
     const sorg = natter((s, p) => { p.sorg = [{ namn: 'Ulv', vem: -5, ord: 'sin vän', v: -0.2, dygn: 5, t0: s.now }]; p.health = 0.3; });
     const fara = natter((s, p) => { SIM.tanke(p, 'anfollsVargar', s.now, { v: -0.2, tid: 400 * SIM.HOUR }); p.health = 0.3; });
+    // den som blivit slagen på riktigt (utbrottet i humor.ts), och bara bär på det
+    const slagen = natter((s, p) => {
+      SIM.utbrottBorjar(s, SIM.living(s).find(q => q !== p && SIM.ageOf(q, s.now) >= SIM.ALDER.vuxen)!, 'sla', p);
+      p.thoughts = p.thoughts.filter(t => t.k === 'slogMig'); for (const t of p.thoughts) t.until = s.now + 400 * SIM.HOUR; p.health = 0.3;
+    });
+    // varje rad med och utan kolumnen fara: raderna med den ger mardrömmen, en strid utan den gör det inte
+    const alla = Object.keys(SIM.TANKAR) as SIM.TankeId[], farlig = (k: SIM.TankeId) => !!(SIM.TANKAR[k] as SIM.TankeDef<any>).fara;
+    const med = (k: SIM.TankeId) => natter((s, p) => { SIM.tanke(p, k as 'slogMig', s.now, { namn: 'Ulv', v: -0.2, tid: 400 * SIM.HOUR }); p.health = 0.3; }).text;
+    const faror = alla.filter(farlig), utanDrom = faror.filter(k => med(k) !== 'Hade en mardröm'), ofarlig = med('falldeBjorn');
     const gott = natter((_s, p) => { for (const k of ['hunger', 'rest', 'social', 'health', 'warm', 'torst'] as const) p[k] = 1; p.thoughts = Array.from({ length: 6 }, (_, i) => ({ text: 'Glad ' + i, v: 0.3, until: Infinity })); });
     const inget = natter((_s, p) => { p.health = 0.3; p.hunger = 0.3; });
     return [
       [`den som sörjer drömmer om den döde (${sorg.text}, natt ${sorg.n})`, sorg.text === 'Drömde om Ulv'],
       [`den som nyss varit i fara får en mardröm (${fara.text}, natt ${fara.n})`, fara.text === 'Hade en mardröm'],
+      [`den som blivit slagen kan få en mardröm (${slagen.text || 'ingen dröm'}, natt ${slagen.n})`, slagen.text === 'Hade en mardröm'],
+      [`varje tanke med kolumnen fara ger mardrömmen (${faror.length} rader${utanDrom.length ? ', utan: ' + utanDrom.join(', ') : ''})`, faror.length > 0 && !utanDrom.length],
+      [`en tanke utan kolumnen fara ger ingen mardröm (${ofarlig || 'ingen dröm'})`, !farlig('falldeBjorn') && !ofarlig],
       [`den som har det bra drömmer gott (${gott.text}, natt ${gott.n})`, gott.text === 'Drömde något gott'],
       [`den som inte bär på något drömmer inte (${inget.text || 'ingen dröm'} på 40 nätter)`, !inget.text],
       ['drömmen blir en tanke först när hen vaknat, och sedan är den borta', !sorg.kvar && !fara.kvar],

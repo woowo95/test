@@ -16,7 +16,8 @@
 // `vagar`: från rutan utanför varje dörr (en öppning i ett hus) den billigaste vägen (steg 16.3.312, fyra grannar, inom
 // `STRAK.sok` rutor från området) till det närmaste av varje mål: elden (rutorna runt eldens ruta, som är så bred som
 // stationen som står på elden, steg 16.3.178), en lagerplats (dess första
-// ruta), latrinen och vattnet. Det som redan står i vägen (träd, buskar) tas inte bort ännu. I testläget ritas stråken
+// ruta), latrinen och vattnet. Det som redan står i vägen (träd, stubbar, sly) tas bort av
+// projekten, först framför dörrarna (skog.ts, steg 9.2.35, 13.8.16 och 16.3.278). I testläget ritas stråken
 // som en tunn linje (ui/omradebild.ts, platshållare tills Björn valt `f6_strak` i bildstilen). `siteFor` räknar i byns
 // statistik `strakSamre` (den bästa platsen hindrades av ett stråk), `strakOm` (ett stråk drogs om runt huset) och
 // `strakIngen` (ingen plats alls). Scenariot `strak` i src/test/scenarier/byggnader.ts.

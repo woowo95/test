@@ -59,6 +59,7 @@ export const KROPP = balans('kropp', {
   restLugn: 0.05, // ... när man sitter och gör något annat (samtal, berättelser, att lyssna, äta, handarbete): det vilar bara långsamt, och sängen vilar mycket bättre (steg 16.1.140)
   restArbete: -0.04, // ... när man arbetar hårt (-0,06 före steg 2.3.10)
   restVaken: -0.02, // ... annars (-0,03 före steg 2.3.10)
+  somnVaken: 0.04, // sömnbehovet (somn) sjunker så här mycket per timme så länge man är vaken, vad man än gör, och stiger bara i sömnen, lika fort som vilan (steg 16.1.140)
   gammalTrott: 1, gammalSpann: 20, // vilan sjunker så här mycket fortare för den gamla: noll vid ALDER.trottGammal och hela efter gammalSpann år till (steg 13.8.11)
   restGolv: 0.063, // extra vila per timme när man sover inomhus på golv (höjda i samma förhållande som restVila, steg 11.1.72)
   restTak: 0.042, // ... på bar mark under tak
@@ -139,6 +140,7 @@ export const REL = balans('rel', {
   saknar: 40, // över detta saknar man den som dör eller flyttar
   naraVan: 60, // över detta är man nära vänner (loggas en gång)
   parRom: 70, // en relation med romans (rom) över detta, och goda vänner, blir ett par
+  loggMax: 8, // så många samtal minns relationen högst: det första och de som ändrade tycket mest (steg 16.3.344)
 });
 
 // ---------- namn ----------
@@ -255,6 +257,8 @@ export function enTillDar(s: State, act: Act, p: Person, ar: (t: Task) => boolea
 }
 // byns vuxna (de som lever i byn, gästerna med)
 export const vuxnaOf = (s: State) => living(s).filter(p => ageOf(p, s.now) >= ALDER.vuxen);
+// hur många som svultit eller frusit ihjäl i byn sedan den grundades (vintern där ingen dog, religion.ts, och ledarens tid, styre.ts)
+export const nodDod = (s: State) => (s.stat?.['dog av svält'] ?? 0) + (s.stat?.['dog av kyla'] ?? 0);
 // är målet upptaget för p (steg 16.3.148): så många andra som handlingens perMal i ACTS (1 utan fältet) gör den redan mot
 // samma mål. acts är handlingen som väljs, eller den och de handlingar samma uppgift blir mot samma mål (kroppen som bärs blir
 // graven som grävs); perMal läses på den första. mal är målets id (task.ref), eller det som säger att en annans uppgift har samma
@@ -353,14 +357,14 @@ export const namnUr = (sex: 'm' | 'k', r: () => number) => { const p = <X>(l: X[
 // valfritt fält tas bort med p.f = undefined, aldrig med delete (som gör om personen till en ordbok). Ett nytt fält i
 // Person-typen får en rad här; vakten i testerna (formVakt) larmar annars
 export const MALL: Record<keyof Person, undefined> = {
-  smutsH: undefined, ovade: undefined, dodKlan: undefined, naraDod: undefined, tranaPass: undefined, vana: undefined, hird: undefined, vapenHamta: undefined, pabudBrott: undefined, ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, stod: undefined, forbandMed: undefined, ropT: undefined, rus: undefined, syn: undefined, synK: undefined, ber: undefined, abst: undefined,
+  smutsH: undefined, ovade: undefined, dodKlan: undefined, naraDod: undefined, tranaPass: undefined, vana: undefined, hird: undefined, vaktT: undefined, vapenHamta: undefined, pabudBrott: undefined, ammo: undefined, te: undefined, tval: undefined, smittNara: undefined, larmRoll: undefined, foder: undefined, stod: undefined, forbandMed: undefined, ropT: undefined, rus: undefined, syn: undefined, synK: undefined, ber: undefined, abst: undefined,
   supit: undefined, fylla: undefined, bak: undefined, protMinne: undefined, hn: undefined, hnBlodat: undefined,
   gift: undefined, blodNotis: undefined, bedrift: undefined, sorg: undefined, tat: undefined, tatV: undefined,
   gravBesok: undefined, paminnd: undefined, pratArbete: undefined, id: undefined, name: undefined, sex: undefined, uppkallad: undefined,
   fastRoll: undefined, forr: undefined, ledde: undefined, gavSig: undefined, framme: undefined, gast: undefined, smitta: undefined,
   born: undefined, died: undefined, cause: undefined, left: undefined, flyttSkal: undefined, ute: undefined, dodVag: undefined, fran: undefined,
   grundare: undefined, mother: undefined, father: undefined, partner: undefined, rngs: undefined, pot: undefined, skill: undefined,
-  delar: undefined, hunger: undefined, rest: undefined, social: undefined, health: undefined, blot: undefined, warm: undefined,
+  delar: undefined, hunger: undefined, rest: undefined, somn: undefined, social: undefined, health: undefined, blot: undefined, warm: undefined,
   toa: undefined, torst: undefined, brinner: undefined, blod: undefined, skador: undefined, saknas: undefined, protes: undefined,
   men: undefined, arr: undefined, sinnen: undefined, svimmat: undefined, omt: undefined, tiggde: undefined, anst: undefined, verk: undefined,
   lonFick: undefined, lonObetald: undefined, bonD: undefined, bonNodD: undefined, bonVan: undefined, tack: undefined, tvivel: undefined,
@@ -375,7 +379,7 @@ export const MALL: Record<keyof Person, undefined> = {
   anlag: undefined, andlig: undefined, tro: undefined, troStyrka: undefined, svartSjuk: undefined, prat: undefined, binamn: undefined,
   varsel: undefined, forv: undefined, finForv: undefined, omd: undefined, utb: undefined, ubr: undefined, angr: undefined, lekt: undefined, morkT: undefined, larm: undefined,
   intryck: undefined, sedArv: undefined, sedTal: undefined, avvik: undefined, smak: undefined, reservAlltid: undefined, liv: undefined, skam: undefined,
-  foljd: undefined, uppNu: undefined, offrade: undefined, sedAgg: undefined, // steg 15.1.123, 15.1.125, 15.1.128
+  foljd: undefined, motT: undefined, uppNu: undefined, offrade: undefined, sedAgg: undefined, // steg 15.1.123, 15.1.125, 15.1.128
 };
 export const nyPerson = (p: Person): Person => ({ ...MALL, ...p }) as unknown as Person;
 // en sparad person i mallens form: bara mallens fält, så att ett fält som tagits bort ur Person inte följer med från en äldre sparning
@@ -404,7 +408,7 @@ export function newPerson(s: State, sex: 'm' | 'k', born: number, mother?: Perso
   const f = eldPlats(s);
   const p = nyPerson({
     id: s.nextId++, name: '', sex, born, mother: mother?.id, father: father?.id,
-    pot, skill, hunger: 0.8, rest: 0.9, social: 0.7, health: 1, warm: 1, toa: 0.6 + rnd(s, 'folk') * 0.4, torst: 1, blod: 1, habit: {}, thoughts: [],
+    pot, skill, hunger: 0.8, rest: 0.9, somn: 1, social: 0.7, health: 1, warm: 1, toa: 0.6 + rnd(s, 'folk') * 0.4, torst: 1, blod: 1, habit: {}, thoughts: [],
     x: f.x + (rnd(s, 'folk') - 0.5) * 3, y: f.y + (rnd(s, 'folk') - 0.5) * 3, fame: [],
     hue: Math.floor(rnd(s, 'folk') * 360),
   });
@@ -427,6 +431,18 @@ export function getRel(s: State, a: Person, b: Person): Rel {
     s.rels[k] = r;
   }
   return r;
+}
+// relationen när den ena får ett nytt id: gästen som går hem, kommer igen eller blir bybo, och resenären i en väckt by (steg 16.3.339).
+// byt = den med lägst id blir den med högst, så det som räknas åt båda hållen (minns.gav och minns.fortal) byter plats
+export function relKopia(r: Rel, byt = false): Rel {
+  const q = JSON.parse(JSON.stringify(r)) as Rel;
+  if (byt && q.minns?.gav) q.minns.gav = [q.minns.gav[1], q.minns.gav[0]];
+  if (byt && q.minns?.fortal) q.minns.fortal = [q.minns.fortal[1], q.minns.fortal[0]];
+  return q;
+}
+// p har fått ett nytt id: relationerna hen hade under det gamla (fran) följer med
+export function relByterId(s: State, fran: number, p: Person) {
+  for (const q of s.people) { const k = relKey(fran, q.id), r = s.rels[k]; if (r && q !== p) { delete s.rels[k]; s.rels[relKey(p.id, q.id)] = relKopia(r, (fran < q.id) !== (p.id < q.id)); } }
 }
 // p är förälder till c, och p:s barn bland alla i byn (också döda och bortflyttade)
 export const isParent = (p: Person, c: Person) => c.mother === p.id || c.father === p.id;
@@ -451,7 +467,8 @@ export function isKin(a: Person, b: Person) {
   return isParent(b, a) || isParent(a, b) ||
     (a.mother !== undefined && a.mother === b.mother) || (a.father !== undefined && a.father === b.father);
 }
-export function similarity(a: Person, b: Person) {
+// hur lika två är i personligheten: en av de tre delarna i likheten (similarity i relationer.ts)
+export function personLikhet(a: Person, b: Person) {
   let d = 0;
   for (const k of ['nyfikenhet', 'flit', 'empati', 'mod'] as Stat[]) d += Math.abs(a.pot[k] - b.pot[k]);
   return 1 - d / 40; // -0,9 (helt olika) till 1 (lika)

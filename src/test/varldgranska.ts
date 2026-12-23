@@ -39,7 +39,7 @@ const PLAN = 30; // de sista så här många dygnen prövas talen för om de pla
 export { fardSort }; // spelets egen (byhandling.ts, steg 16.1.59)
 // byarnas handling och färden eller krönikans slag den syns som
 const HANDLING_SYNS: Record<string, { fard?: string[]; kronika?: string[] }> = {
-  gava: { fard: ['gava'], kronika: ['gava'] }, besked: { fard: ['besked'], kronika: ['ovanligt'] }, plundra: { fard: ['anfall'], kronika: ['rad'] },
+  gava: { fard: ['gava'], kronika: ['gava'] }, besked: { fard: ['besked'], kronika: ['ovanligt'] }, plundra: { fard: ['anfall'], kronika: ['rad'] }, hamnas: { fard: ['anfall'], kronika: ['rad'] }, heligt: { fard: ['anfall'], kronika: ['rad'] },
   krig: { fard: ['anfall'], kronika: ['krig'] }, fred: { kronika: ['fred'] }, handel: { fard: ['handel', 'handlare'], kronika: ['handelsfard'] },
   uppdrag: { fard: ['uppdrag'] }, gruva: { fard: ['gruva'] },
 };

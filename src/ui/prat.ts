@@ -2,9 +2,8 @@
 // ett svar för alla som pratar, både byborna och gästerna. Pratbubblan (ui/manniskor.ts), rutan i hörnet (ui/interaktion.ts) och
 // personsidan (ui/flikar/person.ts) frågar samma pratNu. Ingen ritning här, så att scenariot gastprat prövar samma regler som bilden
 import { PRATAR_SEK, REL, SEC, alive, byId, gastLever, horHar, kanPrata, living, relKey, soverNu, type Person, type State, type TalkEvent } from '../sim';
-import { hasIcon } from '../ikoner';
 import { gaster } from './gaster';
-import { esc, prickar } from './hjalp';
+import { amneIkon, esc, prickar } from './hjalp';
 import { gorText } from './jakt';
 import { s, ui, uppgiftVid, vidNyBy } from './lage';
 import { kartKampe } from './stridbild';
@@ -36,11 +35,6 @@ const lever = (p: Person) => p.gast ? gastLever(p) : alive(p);
 // är p kvar i samtalet med q? Två bybor så länge de gör något man pratar under (kanPrata, steg 2.3.7). Gästen talar med den hen
 // valt också när bybon börjat arbeta (gastFritidSteg i sim/gastvardag.ts), så där räcker det att vara vaken
 const kvarI = (s: State, p: Person, q: Person) => lever(p) && (p.gast?.sover || p.task && soverNu(p, p.task) ? false : !!(p.gast || q.gast) || kanPrata(s, p));
-// ämnets symbol i 8 punkter (steg 9.2.10): en per ämne i AMNEN, vädret efter sin sort
-function amneIkon(x: { k: string; i?: string }) {
-  const k = x.k === 'vader' ? 'amne_vader_' + (x.i?.replace('vader_', '') ?? 'klart') : 'amne_' + x.k;
-  return hasIcon(k) ? k : undefined;
-}
 // den p pratar med vid tiden t: samtalet hölls nyss, båda är kvar i det och hör varandra. kind = samtalets slag strax efter det
 // (kanten på bubblan), sort = relationen (kanten annars, och ordet i PRATORD), ikon = ämnets symbol
 export interface Prat { med: Person; kind?: string; sort: ReturnType<typeof pratSort>; ikon?: string }

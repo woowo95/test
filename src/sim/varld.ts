@@ -3,22 +3,26 @@ import { rovarFlockar } from './rovare';
 import { TROSHUS_DELAR, planRutor, vaggSorter, vuxnaTroende } from './troshus';
 import { delarAv, delarIRad, rivStation, stationAt, stationDef } from './stationer';
 import { nyaGrannbyar } from './grannbyar';
-import { gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
+import { gastBar, gastVapenSatt, gastAv, nyGast, nyttGastId } from './gast';
 import { gastNyckel } from './gastliv';
 import { stepDelning } from './delning';
 import { ingetIElden, inZone, put, setStock, zonesOf } from './lager';
 import { kyrkaId } from './egendom';
 import { newTing } from './agande';
+import { BYN } from './egendom';
+import { isTool } from './saker';
 import { MATERIAL, isWall } from './byggnad';
+import { utanBuskar } from './mark';
 import { enOrd, stor } from './ord';
 import { kladNyckel } from './klader';
 import { KARTA, behoverStorreKarta, storreKarta } from './kartflytt';
-import { VAR, nyKalender } from './tid';
-import { ageOf, getRel, iMallen, log, newPerson, startSkills } from './folk';
+import { VAR, iIstiden, kalender, nyKalender } from './tid';
+import { ageOf, getRel, iMallen, log, newPerson, nodDod, relKey, startSkills } from './folk';
 import { newSeder, sederTarget } from './seder';
 import { rnd } from './slump';
-import { DAY, HANT_SKILLS, MIN, Person, State, simulera, useMap, type Act, type Task } from './typer';
+import { DAY, HANT_SKILLS, MIN, Person, Rel, State, simulera, useMap, type Act, type Task } from './typer';
 import { startSmak } from './rykten';
+import { skrivStycken } from './trotext';
 import { hogtidForm, hogtidVarde, hogtider } from './kult';
 import { newFire } from './eld';
 import { laggGruvor } from './gruva';
@@ -62,6 +66,7 @@ function skapaBy(seed: number, now: number, storlek: { W: number; H: number }): 
   const s = tomBy(seed, now, now, storlek);
   setStock(s, { bar: 30, grenar: 20 });
   stallVagn(s);
+  utanBuskar(s); // de slog läger där det var fritt (steg 16.3.202)
   const adults: [string, number][] = [['m', 30], ['k', 27], ['m', 23], ['k', 21]];
   for (const [sex, age] of adults) s.people.push(newPerson(s, sex as 'm' | 'k', now - (age + rnd(s, 'folk')) * DAY));
   const [a, b, c, d] = s.people;
@@ -372,12 +377,59 @@ const UPPGRADERINGAR: [number, string, (s: State) => void][] = [
     for (const p of s.people) { const q = p as Person & { guardDay?: number; vaktFor?: number }; delete q.guardDay; delete q.vaktFor; }
     delete (s as State & { lastGuardDay?: number }).lastGuardDay;
   }],
-  [83, 'björnjakten har sin egen rad i TAKTER (steg 16.3.385): timmen då byn senast tog beslutet (bjornJakt.timme) tas bort', s => { delete (s.bjornJakt as { timme?: number } | undefined)?.timme; }],
+  [83, 'kroppen har ett sömnbehov vid sidan av vilan (steg 16.1.140): alla i en sparad by börjar utsövda, som i en ny by', s => {
+    for (const p of s.people) p.somn ??= 1;
+  }],
+  [84, 'det man hört att någon längtar efter har bristens grad (steg 16.3.403): det en sparad by minns räknas som en full brist, som förut. Maten som burits hem den senaste timmen har sitt slag: det arbetet är till för', s => {
+    const hem = s.matHem as Record<string, number | Record<string, number>> | undefined;
+    if (hem) for (const k in hem) { const n = hem[k], ger = ACTS[k.split(':')[0] as Act]?.ger; if (typeof n === 'number') hem[k] = ger ? { [ger]: n } : {}; }
+    for (const p of s.people) { const l = p.langtan as Record<string, number | { t: number; g: number }> | undefined; if (l) for (const k in l) { const v = l[k]; if (typeof v === 'number') l[k] = { t: v, g: 1 }; } }
+  }],
+  [85, 'vintern där ingen dog räknas i varje by (steg 16.3.214): en by mitt i istiden får talet från när den började, alltså de som svultit och frusit ihjäl utom de som gjort det den här istiden', s => {
+    const k = kalender(s);
+    if (iIstiden(k.ai)) s.vinterDog = nodDod(s) - s.people.filter(p => p.died !== undefined && p.died >= k.start && /^av (svält|kyla)/.test(p.cause ?? '')).length;
+  }],
+  [86, 'gästernas relationer (steg 16.3.339): kemin och tycket hos personerna i grannbyarna (KlanPerson.rel) blir vanliga relationer, hos den som är hemma i KlanPerson.rels och hos den som är i byn i s.rels; handlaren behåller irritationen, affärerna och luringarna', s => {
+    for (const r of s.varld?.rader ?? []) for (const q of r.syn?.personer ?? []) {
+      const g = s.people.find(p => p.gast?.klan === r.syn!.id && p.name === q.namn && p.sex === q.sex), handlare = q.roll === 'handlare';
+      for (const [id, a] of Object.entries(q.rel ?? {}) as [string, { chem?: number; op?: number; n: number }][]) {
+        if (a.chem === undefined) continue;
+        const har: Record<string, Rel | undefined> = g ? s.rels : q.rels ??= {}, k = g ? relKey(g.id, +id) : id;
+        har[k] = { rom: 0, talks: handlare ? 0 : a.n, flags: 0, ...har[k], chem: a.chem, op: a.op ?? 0 }; // de fasta personernas n var samtalen (vacktfasta.ts)
+        delete a.chem; delete a.op;
+      }
+      if (!handlare) delete q.rel;
+    }
+  }],
+  [87, 'trons berättelse sparas (steg 16.3.325): varje tro får styckena skrivna en gång ur det den har nu, och sedan står de kvar', s => {
+    for (const tr of s.tron ?? []) skrivStycken(s, tr);
+  }],
+  [88, 'det sändebudet bär är dess ting (steg 16.3.243): gåvan i gästraden (gast.gava) blir ting i budets börda', s => {
+    for (const p of s.people) {
+      const g = p.gast as (NonNullable<Person['gast']> & { gava?: import('./handel').HVara[] }) | undefined;
+      if (g?.gava && p.died === undefined) gastBar(s, p, g.gava);
+      delete g?.gava;
+    }
+  }],
+  [89, 'fällorna som går att bära är ting (steg 16.3.195): högarna av dem på marken och i förrådet, i bördorna och hos handlaren blir en sak var, med skicket och ägaren', s => {
+    const ny = (k: string, c: number, n: number, ag: Record<number, number> | undefined, at?: { x: number; y: number }) => {
+      const agare = Object.entries(ag ?? {}).flatMap(([o, m]) => Array<number>(Math.floor(m + 1e-9)).fill(+o));
+      for (let i = 0; i < Math.floor(n + 1e-9); i++) { const t = newTing(s, k, c, agare[i] ?? BYN); if (at && !i) { t.x = Math.floor(at.x); t.y = Math.floor(at.y); } } // de andra får en egen ruta i förrådet
+    };
+    s.stackar = s.stackar?.filter(a => { if (!isTool(a.k)) return true; ny(a.k, a.c, a.n, a.ag, a); return false; });
+    for (const p of s.people) { const t = p.task; for (const k of Object.keys(t?.items ?? {})) if (isTool(k)) { ny(k, t!.cond?.[k] ?? 1, t!.items![k], t!.ag?.[k], p); delete t!.items![k]; delete t!.cond?.[k]; delete t!.ag?.[k]; } }
+    const h = s.handlare; if (h) h.varor = h.varor.flatMap(w => isTool(w.k) && w.n > 1 ? Array.from({ length: Math.floor(w.n) }, () => ({ ...w, n: 1 })) : [w]);
+  }],
+  [90, 'buskarna röjs (steg 16.3.202): de som stod kvar under stationerna och lägereldarna i en äldre by är borta', s => utanBuskar(s)],
+  [91, 'jaktens kast avgörs på kartan (steg 16.3.401): ett försök som pågick börjar om', s => { for (const p of s.people) if (p.task) delete (p.task as { jf?: unknown }).jf; }],
+  [92, 'björnjakten har sin egen rad i TAKTER (steg 16.3.385): timmen då byn senast tog beslutet (bjornJakt.timme) tas bort', s => { delete (s.bjornJakt as { timme?: number } | undefined)?.timme; }],
 ];
 // huset som sina rektanglar (steg 16.3.4). Görs också före uppgraderingarna, eftersom de äldre räknar med dagens kod
 // (lagrets ordning läser husens rektanglar)
 function husRek(s: State) { for (const h of s.hus ?? []) { h.rek ??= [{ x: h.x, y: h.y, w: h.w, h: h.h }]; if (h.ut) h.ut.rek ??= [{ x: h.ut.x, y: h.ut.y, w: h.ut.w, h: h.ut.h }]; } }
 export const SPARVERSION = UPPGRADERINGAR[UPPGRADERINGAR.length - 1][0];
+// numren i ordning (scenariot sparning): två uppgraderingar med samma nummer, eller ett lägre efter ett högre, gör att en sparad by hoppar över en
+export const UPPGRADERING_NR: readonly number[] = UPPGRADERINGAR.map(([n]) => n);
 export function migrate(s: State) { return simulera(() => uppgradera(s)); }
 function uppgradera(s: State) {
   if ((s.v ?? 1) < ALDSTA_SPARNING) throw new ForGammalBy(s.v ?? 1);

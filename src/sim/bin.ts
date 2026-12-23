@@ -29,7 +29,7 @@ import type { Person } from './typer';
 import { blocked } from './byggnad';
 import { SKADOR, kanGa, retadStick } from './halsa';
 import { avbryt } from './lager';
-import { kartStrider } from './kartstrid';
+import { kartStrider, stridsArbete } from './kartstrid';
 import { tamArt, tamDor, tamEg, tamdjurOf } from './tamdjur';
 import { FAROR } from './efterstrid';
 import { KLOCKA, SLAGHINDER, kanNa } from './klocka';
@@ -303,7 +303,7 @@ const perTim = (b: Retat) => BIN.retadStick * 60 * b.st;
 // det uppretade boets takt (en rad i TAKTER, varje slag): strider intill ett bo retar upp det, och det uppretade boet sticker
 // människor och djur inom BIN.retadR rutor efter tiden sedan sist. Efter BIN.retadTid lugnar det sig
 export function retadeSteg(s: State, dt: number) {
-  for (const g of kartStrider(s)) for (const k of g.st.kampar) {
+  for (const g of kartStrider(s)) if (!stridsArbete(g)) for (const k of g.st.kampar) { // jakten är ett arbete, ingen strid (steg 16.3.401)
     if (k.lage !== 'strid') continue;
     for (const t of samhallen(s)) if ((t.bi ?? 0) > 0 && Math.hypot(t.x + 0.5 - k.x, t.y + 0.5 - k.y) <= BIN.retadR) retaBo(s, 'strid', t.x + 0.5, t.y + 0.5, dt, t.id);
     const cx = Math.floor(k.x), cy = Math.floor(k.y), r = BIN.retadR;

@@ -1,3 +1,4 @@
+import { rivalFlit } from './ekonomi'; // bara inne i funktioner: ekonomi.ts läser den här filen
 import { PROTESER, protesFor, protesPa, stodFel } from './protes'; // bara inne i funktioner: protes.ts läser den här filen
 import { gasterNu, gastLever, loggNamn } from './gast';
 import { han, honom, spelTid } from './ord';
@@ -576,7 +577,7 @@ export function forlora(s: State, p: Person, d: Kroppsdel, hur: string) {
   // stumpen blöder och gör ont på delen ovanför
   (p.skador ??= []).push({ d: (DEL[d].under as Kroppsdel | undefined) ?? STUMP[d] ?? 'bal', k: 'skarsar', g: 0.5, b: 1, g0: 0.5 });
   uppdateraSinnen(p);
-  if (p.ute === undefined) nyKvarleva(s, 'del', p, `${gen(p.name)} ${/^(vänstra|högra) /.test(DEL[d].i) ? DEL[d].i.replace(/(en|et|t)$/, '') : DEL[d].i}`); // "Häggs vänstra hand"
+  if (p.ute === undefined) nyKvarleva(s, 'del', p, `${gen(p.name)} ${/^(vänstra|högra) /.test(DEL[d].i) ? DEL[d].i.replace(/(en|et|t)$/, '') : DEL[d].i}`).del = d; // "Häggs vänstra hand"
   count(s, 'delar förlorade');
   const text = `${gen(p.name)} ${DEL[d].i} ${hur}.`;
   log(s, text, 'world', [p.id]); p.fame.push(`Förlorade ${DEL[d].i}`);
@@ -752,6 +753,8 @@ const alderMen = (now: number, p: Person) => ageOf(p, now) > ALDER.lakGammal ? H
 // infektionens tre stadier (steg 9.5.24): rodnad, feber och kallbrand, med en notis när det blir värre (en gång per stadium och sår)
 export const INFSTADIER = ['', 'Rodnad', 'Feber', 'Kallbrand'] as const;
 export const infStadium = (w: Skada) => w.inf === undefined ? 0 : w.inf < HALSA.feber ? 1 : w.inf < HALSA.kallbrand ? 2 : 3;
+// har p feber nu: av ett sår vars infektion gett feber, eller av en sjukdom med feber bland följderna (profetens syn, kult.ts)
+export const harFeber = (p: Person) => sjukFeber(p) > 0 || !!p.skador?.some(w => infStadium(w) >= 2);
 function infStadieNotis(s: State, p: Person, w: Skada) {
   const st = infStadium(w);
   if (st >= 2 && (w.infNotis ?? 0) < st) { w.infNotis = st; notis(s, 'infektion', `${gen(p.name)} sår i ${DEL[w.d].i} har ${st === 2 ? 'gett feber' : 'fått kallbrand'}${st === 2 ? ': det behöver sköljas och vila i värme' : ': delen behöver tas av'}.`, [p.id], { x: Math.floor(p.x), y: Math.floor(p.y) }); }
@@ -970,7 +973,7 @@ export function vardBehov(s: State, q: Person, g: Person) {
 }
 // den med kortast tid kvar till förblödning vårdas först (steg 9.5.18): avståndet räknas så här mycket kortare
 const bradska = (q: Person) => Math.min(Math.max(0.1, Math.min(1, tidKvar(q) / HALSA.kortTim)), q.foder?.hjalp === undefined && q.foder ? forlossBradska(q) : 1); // och modern som föder (steg 12.1.82)
-const vardas = (s: State, q: Person, g: Person) => upptagen(s, g, 'varda', (t, o) => o !== q && t.ref === q.id); // den som trycker på sitt eget sår stänger inte ute hjälpen (steg 15.1.104)
+export const vardas = (s: State, q: Person, g: Person) => upptagen(s, g, 'varda', (t, o) => o !== q && t.ref === q.id); // den som trycker på sitt eget sår stänger inte ute hjälpen (steg 15.1.104)
 // hinner eller vågar g inte gå om lagret efter ett förband åt q? Hotet på vägen dit gör omvägen längre (steg B.48)
 export const forbandHot = (s: State, g: Person) => { const l = g.larm?.rovare ? fetchSpot(s, 'remsa') ?? fetchSpot(s, 'mossa') : undefined; return l ? hotKrok.vag(s, g, l.x, l.y) : 0; };
 function stannaHos(s: State, g: Person, q: Person) {
@@ -993,6 +996,8 @@ function sjalvPlats(s: State, p: Person) {
   for (const at of platser) { const d = Math.hypot(at.x - p.x, at.y - p.y) + LARMROLL.hotVikt * Math.max(hotKrok.plats(s, p, at.x, at.y), hotKrok.vag(s, p, at.x, at.y)); if (d < bd) { bd = d; bast = at; } } // faran på platsen och på vägen dit, som för de gömda (steg 15.1.190)
   return { x: bast.x, y: bast.y };
 }
+// den som kan vårda någon annan: vuxen, kan gå och har händer som duger
+export const kanVarda = (s: State, p: Person) => ageOf(p, s.now) >= ALDER.vuxen && kanGa(p) && handighet(p) >= HALSA.vardHand;
 export function vardVal(s: State, p: Person, sjalv: boolean): { spot: { x: number; y: number }; ref: number; why: string; stanna?: boolean } | undefined {
   if (sjalv) {
     if (p.svimmat) return undefined; // den som svimmat kan inte trycka på sitt sår (steg 9.5.17)
@@ -1000,7 +1005,7 @@ export function vardVal(s: State, p: Person, sjalv: boolean): { spot: { x: numbe
     if (!b) return undefined;
     return { spot: sjalvPlats(s, p), ref: p.id, stanna: b.blod && stannaHos(s, p, p), why: b.blod ? 'Trycker på sitt sår så att det slutar blöda' : b.rengor ? 'Rengör sitt infekterade sår' : !(p.skador ?? []).length && b.tvatt ? 'Tvättar sig med tvål mot smittan' : b.te && !b.forband ? 'Dricker örtte av rölleka' : 'Lägger mossa på sitt sår' };
   }
-  if (ageOf(p, s.now) < ALDER.vuxen || !kanGa(p) || handighet(p) < HALSA.vardHand) return undefined;
+  if (!kanVarda(s, p)) return undefined;
   // rätten till vård (steg 9.5.9): den närmaste, men sederna och styret flyttar fram somliga (vardRatt)
   let best: Person | undefined, bd = Infinity;
   for (const q of [...living(s), ...gasterNu(s).filter(g => g.gast!.sort !== 'rovare')]) { // gästerna vårdas också, utom rövarna (steg 9.2.113)
@@ -1072,6 +1077,12 @@ export function vardMal(s: State, p: Person, tk: Task) {
   if (q && Math.hypot(q.x - tk.tx, q.y - tk.ty) > 1.5) { const f = freeNear(s, q.x, q.y); tk.tx = f.x; tk.ty = f.y; }
 }
 // klart (KLAR i steg.ts): såren trycks på, förband läggs och infekterade sår rengörs. Den som inte kan gå bärs sedan hem
+// övningen av att ha vårdat q: läkekonsten växer när man vårdar (steg 9.5.7), och den som vårdat en annan har det i sitt liv.
+// Efter behandlingarna (vardKlar) och när barnet fötts, för den som hjälpte (birth i liv.ts, steg 16.3.252)
+export function vardOvning(s: State, p: Person, q: Person) {
+  ova(s, p, 'lakekonst', HALSA.lakeOvning); gjort(s, p, 'vardat');
+  if (q !== p) livet(s, p, 'vardat');
+}
 export function vardKlar(s: State, p: Person, t: Task) {
   const q = byId(s, t.ref);
   if (!q || !(paKartan(q) || gastLever(q)) || Math.hypot(q.x - p.x, q.y - p.y) > 2) return;
@@ -1082,18 +1093,18 @@ export function vardKlar(s: State, p: Person, t: Task) {
   if (x) {
     (t.vg ??= []).push(vardNyckel(q, x));
     const v = VARD[x.k];
-    if (x.k === 'forlossa') { v.gor(s, p, q, undefined as unknown as Skada); Object.assign(t, { act: 'forlossa', phase: 'do', until: q.foder!.till, why: `Hjälper ${q.name} att föda` }); return; } // hjälparen stannar hos modern tills barnet kommit (steg 12.1.82)
+    if (x.k === 'forlossa') { v.gor(s, p, q, undefined as unknown as Skada); Object.assign(t, { act: 'forlossa', phase: 'do', until: q.foder!.till, why: `Hjälper ${q.name} att föda` }); return; } // hjälparen stannar hos modern tills barnet kommit (steg 12.1.82), och övningen kommer då (birth i liv.ts)
     if (x.w) vardGor(s, p, q, x.w, x.k); else v.gor(s, p, q, undefined as unknown as Skada); // behandlingen kan gå fel (steg 15.1.110)
     const n = vardTur(s, q, p, t);
-    if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN; return; }
+    if (n || (q.skador ?? []).some(w => w.inf !== undefined && w.inf < HALSA.kallbrand)) { t.until = s.now + (n ? VARD[n.k].tid : HALSA.vardSist) * MIN / rivalFlit(p, t.act); return; }
   }
   // listan är tom: sköljningen av alla infekterade sår, också det som redan är rent (det hålls rent längre), övningen och tankarna
   for (const w of q.skador ?? []) if (w.inf !== undefined && w.inf < HALSA.kallbrand) VARD.skolja.gor(s, p, q, w);
   count(s, 'vard');
-  ova(s, p, 'lakekonst', HALSA.lakeOvning); gjort(s, p, 'vardat'); // läkekonsten växer när man vårdar (steg 9.5.7)
+  vardOvning(s, p, q);
   if (q !== p && q.health < UPPV.naraHalsa) { upplev(s, p, 'raddade', q.name); upplev(s, q, 'raddad', p.name); } // nära döden (steg 4.1.1.2)
   vardatSjuk(s, p, q);
-  if (q !== p) { count(s, 'vard av andra'); livet(s, p, 'vardat'); tanke(q, 'togHandOm', s.now, { namn: p.name }); q.vardadAv = { id: p.id, t: s.now }; } // den som vårdade (steg 12.1.134)
+  if (q !== p) { count(s, 'vard av andra'); tanke(q, 'togHandOm', s.now, { namn: p.name }); q.vardadAv = { id: p.id, t: s.now }; } // den som vårdade (steg 12.1.134)
   if (b.bara) bara(s, p, q, t);
 }
 // att bära hem den som inte kan gå: till sovplatsen, annars vid elden, och fången till fängelset. Den skadade följer med (barMed)

@@ -10,9 +10,9 @@ import { KARNA } from '../../portrattkarna';
 import { stalle } from '../../ui/stalle';
 import { MAX_ELDAR, ljusIVyn } from '../../ui/ljusvy';
 import { nyFlikOverst, ovanforArket } from '../../ui/rulla';
-import { hogRam, ryms } from '../../ui/hogram';
+import { hogRam, VARIANTER, ryms } from '../../ui/hogram';
 import { KARTBILDER } from '../../kartbilder';
-import { PAL } from '../../ikoner';
+import { PAL, PIX } from '../../ikoner';
 import { GRAFER, axelTopp, grafHtml } from '../../ui/graf';
 import { antal } from '../../sim/ord';
 import { skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
@@ -26,7 +26,7 @@ import { forLangaInstruktioner, INSTRUKTIONER, ordI } from '../instruktioner';
 import { larmMot, registerNycklar, sankt, sarfallI, talPerNamn } from '../undantag';
 import { ihaligt, redskapUtanHandling, REDSKAP_MED_AVSIKT, STATIONER_MED_AVSIKT } from '../ihaligt';
 
-const { createState, living, HOUR } = SIM;
+const { createState, living, HOUR, KROPP } = SIM;
 
 // tio bybor vid samma eld (fler läggs till som kopior av den första): var och en står på sin plats vid elden
 export function tioVidElden(seed: number, timme = 23) {
@@ -253,7 +253,7 @@ function treIMorkret() {
   const s = createState(6, START); klockan(s, 23); tandEld(s);
   while (living(s).length < 3) nyInvanare(s, 'm', 25);
   s.ting = (s.ting ?? []).filter(t => t.k !== 'fackla');
-  SIM.newTing(s, 'fackla', 1, SIM.BYN);
+  SIM.newTing(s, 'fackla', 1, SIM.BYN); SIM.placeTools(s);
   const fore = SIM.REDSKAPMAL.fackla!(s), e = SIM.eldXY(s, s.fire), folk = living(s).slice(0, 3);
   folk.forEach((p, i) => {
     const [dx, dy] = [[25, 0], [-25, 0], [0, 25]][i]!;
@@ -261,7 +261,7 @@ function treIMorkret() {
     p.task = { act: 'samla', tx: e.x + dx! + 0.5, ty: e.y + dy! + 0.5 } as SIM.Task;
   });
   for (const p of folk) SIM.facklaVal(s, p);
-  const fick = SIM.tingOf(s).filter(t => t.k === 'fackla' && t.tand !== undefined).length;
+  const fick = SIM.tingOf(s).filter(t => t.k === 'fackla' && t.bokad !== undefined).length; // den är på väg efter facklan (steg 16.3.206)
   return { fore, fick, mal: SIM.REDSKAPMAL.fackla!(s) };
 }
 
@@ -922,27 +922,76 @@ SCENARIER.flodslinga = {
 };
 
 SCENARIER.nattsomn = {
-  text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Samtal, berättelser och att lyssna vilar bara långsamt (KROPP.restLugn), och sängen vilar mycket bättre. Klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',
+  lang: true,
+  text: 'Steg 16.1.140: de vuxna går och lägger sig i sin bädd när de är trötta. Att vara vaken tröttar: sömnbehovet (somn) sjunker vad man än gör och fylls bara av sömn, medan samtal, berättelser och att lyssna fyller långsamt på orken (KROPP.restLugn). Tre byar med bäddar lever själva i ett dygn och sedan två nätter till, utan att någon ställer in sömnbehovet eller klockan: klockan 21 är de flesta vuxna vakna, klockan 02 sover de flesta i sina bäddar, ingen är ute och jagar, och den som är utvilad lägger sig senare än den som arbetat hela dagen',
   kor: () => {
-    const vuxna = (b: SIM.State) => SIM.living(b).filter(p => SIM.ageOf(p, b.now) >= SIM.ALDER.vuxen);
-    const s = SIM.cloneState(testBy(10, b => vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
-    klockan(s, 18);
+    const vuxna = (b: SIM.State) => SIM.living(b).filter(p => !p.gast && SIM.ageOf(p, b.now) >= SIM.ALDER.vuxen);
     const sover = (b: SIM.State) => vuxna(b).filter(p => p.task?.act === 'sova' && p.task.phase === 'do');
     const iBadd = (b: SIM.State) => sover(b).filter(p => { const bd = SIM.bedFor(b, p); return !!bd && SIM.roomAt(b, p.x, p.y) === SIM.roomAt(b, bd.x, bd.y); });
-    kor(s, 3);
-    const kl21 = { vakna: vuxna(s).length - sover(s).length, alla: vuxna(s).length };
-    kor(s, 5);
-    const kl02 = { sover: sover(s).length, badd: iBadd(s).length, alla: vuxna(s).length };
-    // samma person på natten: trött efter dagens arbete eller utvilad efter en lugn kväll
-    const t = SIM.cloneState(s); klockan(t, 22);
-    const p = vuxna(t)[0]!, valj = (rest: number) => { Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest }); p.task = undefined; SIM.chooseTask(t, p); return (p.task as SIM.Task | undefined)?.act; };
-    let trott = 0, utvilad = 0;
-    for (let i = 0; i < 1000; i++) { if (valj(0.2) === 'sova') trott++; if (valj(0.9) === 'sova') utvilad++; }
+    // byn lever till nästa gång klockan är h
+    const till = (b: SIM.State, h: number) => { let t = new Date(b.now).setHours(h, 0, 0, 0); if (t <= b.now) t += SIM.DAY; while (b.now < t) SIM.step(b, SIM.BEAT); };
+    const kl21 = { vakna: 0, alla: 0 }, kl02 = { sover: 0, badd: 0, alla: 0, jagar: 0 }, rader: string[] = [], byar: SIM.State[] = [];
+    for (const fro of [1511, 4634, 1]) {
+      const s = SIM.cloneState(testBy(10, b => b.seed === fro && vuxna(b).length >= 3 && vuxna(b).every(p => !!SIM.bedFor(b, p))));
+      const forsta = s.now + SIM.DAY; // den sparade byn har inget sömnbehov (uppgraderingen ger 1), så det första dygnet räknas inte
+      while (s.now < forsta) SIM.step(s, SIM.BEAT);
+      let sov = 0, alla = 0;
+      for (let natt = 0; natt < 2; natt++) {
+        till(s, 21);
+        kl21.vakna += vuxna(s).length - sover(s).length; kl21.alla += vuxna(s).length;
+        till(s, 2);
+        sov += sover(s).length; alla += vuxna(s).length;
+        kl02.badd += iBadd(s).length; kl02.jagar += vuxna(s).filter(p => p.task?.act === 'jakt').length;
+      }
+      kl02.sover += sov; kl02.alla += alla; rader.push(`by ${fro}: ${sov} av ${alla}`); byar.push(s);
+    }
+    // vad de vuxna i byarna väljer på natten: var och en 100 gånger, medan de andra gör det de gjorde (också byns vakter).
+    // Arbetet i byn går före fritiden också på natten (steg 16.1.4), så andelen räknas av valen på fritiden, där sömnen vägs
+    // (FRITID), utan handlingarna som också är arbete (hantverk i ACTS): på en byggare syns inte om bygget är fritid eller arbete
+    // Gränsen nedan gäller alltså en del av valen: av alla val, med arbetet, var det 35 % som lade sig klockan 01 mot 0 % i skymningen
+    const fritid = new Set<SIM.Act | undefined>(SIM.FRITID.flatMap(x => x.akt).filter(x => !SIM.ACTS[x].hantverk));
+    const PROV = 100, pct = (x: number) => `${Math.round(x * 100)} %`;
+    const andelSover = (h: number, rest: number, somn: number) => {
+      let n = 0, alla = 0;
+      for (const by of byar) {
+        const t = SIM.cloneState(by); klockan(t, h);
+        for (const p of vuxna(t)) {
+          const forr = { ...p };
+          for (let i = 0; i < PROV; i++) {
+            Object.assign(p, { hunger: 0.95, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1, rest, somn }); p.task = undefined;
+            SIM.chooseTask(t, p);
+            const act = (p.task as SIM.Task | undefined)?.act;
+            if (fritid.has(act)) alla++;
+            if (act === 'sova') n++;
+          }
+          Object.assign(p, forr);
+        }
+      }
+      return n / alla;
+    };
+    // trött efter dagens arbete eller utvilad efter en lugn kväll
+    const trott = andelSover(22, 0.2, 0.8), utvilad = andelSover(22, 0.9, 0.8);
+    // den som pratat hela kvällen har full ork men har varit vaken länge
+    const skymning = andelSover(19, 1, 0.3), mittINatten = andelSover(1, 1, 0.3);
+    // behoven i en timme: samtalet fyller på orken men inte sömnbehovet, och sömnen fyller båda
+    const timme = (act: SIM.Act) => {
+      const b = SIM.cloneState(byar[0]!), q = vuxna(b)[0]!;
+      Object.assign(q, { rest: 0.5, somn: 0.5 }); q.task = { act, phase: 'do', tx: q.x, ty: q.y, until: b.now + 2 * HOUR, carry: 0 };
+      b.people = [q];
+      const c = { now: b.now, ai: SIM.ageIndex(b), ppl: [q] } as unknown as Parameters<(typeof SIM.TAKTER)[number]['fn']>[2];
+      SIM.TAKTER.find(x => x.namn === 'behoven')!.fn(b, 3600, c);
+      return { rest: q.rest - 0.5, somn: q.somn - 0.5 };
+    };
+    const prat = timme('samtal'), somnen = timme('sova'), svimmad = timme('medvetslos');
     return [
       [`klockan 21 är de flesta vuxna vakna (${kl21.vakna} av ${kl21.alla})`, kl21.vakna * 2 > kl21.alla],
-      [`klockan 02 sover de flesta (${kl02.sover} av ${kl02.alla}), och de sover i sina bäddar (${kl02.badd})`, kl02.sover * 2 > kl02.alla && kl02.badd * 2 > kl02.sover],
-      [`samtalet vilar långsammare än sängen (${SIM.KROPP.restLugn} mot ${SIM.KROPP.restVila + SIM.KROPP.restBadd} i timmen)`, SIM.KROPP.restLugn * 3 < SIM.KROPP.restVila + SIM.KROPP.restBadd],
-      [`den trötta lägger sig oftare än den utvilade (${trott} mot ${utvilad} av 1000 val klockan 22)`, trott > utvilad * 2],
+      [`klockan 02 sover de flesta (${kl02.sover} av ${kl02.alla}; ${rader.join(', ')}), och de sover i sina bäddar (${kl02.badd})`, kl02.sover * 2 > kl02.alla && kl02.badd * 2 > kl02.sover],
+      [`klockan 02 är ingen ute och jagar (${kl02.jagar})`, kl02.jagar === 0],
+      [`samtalet vilar långsammare än sängen (${KROPP.restLugn} mot ${KROPP.restVila + KROPP.restBadd} i timmen)`, KROPP.restLugn * 3 < KROPP.restVila + KROPP.restBadd],
+      [`en timmes samtal fyller på orken (${prat.rest.toFixed(2)}) men sömnbehovet sjunker (${prat.somn.toFixed(2)}), och en timmes sömn fyller båda (${somnen.rest.toFixed(2)} och ${somnen.somn.toFixed(2)})`, prat.rest > 0 && prat.somn < 0 && somnen.rest > 0 && somnen.somn > 0],
+      [`den medvetslösas sömnbehov sjunker inte (${svimmad.somn.toFixed(2)} på en timme)`, svimmad.somn >= 0],
+      [`den trötta lägger sig oftare än den utvilade (${pct(trott)} mot ${pct(utvilad)} av valen på fritiden klockan 22)`, trott > utvilad * 2],
+      [`den som har full ork men varit vaken länge lägger sig oftare mitt i natten än i skymningen (${pct(mittINatten)} mot ${pct(skymning)} av valen på fritiden)`, mittINatten > 0.5 && mittINatten > skymning * 2],
     ];
   },
 };
@@ -1087,19 +1136,23 @@ SCENARIER.betalframme = {
 };
 
 SCENARIER.kandakrymper = {
-  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner',
+  text: 'Steg 16.1.122: grannarnas ruta i Omvärlden visar bara de kända personer som finns kvar. En by med 20 kända personer som krymper till 5 visar högst 5 namn, och ingen som är i huvudbyn eller på färd försvinner. Steg 16.3.425: den som varit gäst och gått hem är hemma och kan försvinna som de andra',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), vl = s.varld!;
     const r = vl.rader!.find(x => x.syn && SIM.lever(vl, x) && x.nr !== vl.huvud && x.syn.personer.length);
     if (!r) return [['en grannby med kända personer', false]];
     const k = r.syn!, mall = k.personer[0]!;
-    k.personer = Array.from({ length: 20 }, (_, i) => ({ ...mall, namn: `Känd${i}`, roll: i === 0 ? 'hovding' : 'jagare', fodd: s.now - (15 + i * 3) * SIM.DAY, borta: undefined, kropp: undefined }));
-    k.personer[1]!.borta = s.now; // i huvudbyn
+    k.personer = Array.from({ length: 20 }, (_, i) => ({ ...mall, namn: `Känd${i}`, roll: i === 0 ? 'hovding' : 'jagare', fodd: s.now - (15 + i * 3) * SIM.DAY, borta: i > 2 && i % 2 ? s.now - SIM.DAY : undefined, kropp: undefined })); // var annan har varit gäst och gått hem (gastHem)
+    const hemkomna = k.personer.filter(q => q.borta !== undefined).map(q => q.namn), z = SIM.zoneOf(s)!;
+    const gast = SIM.gastAv(s, rovarGang(s, 1, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: k.id }).folk[0]!)!; // Känd1 är gäst i huvudbyn
+    gast.name = k.personer[1]!.namn; gast.sex = k.personer[1]!.sex;
     (vl.farder ??= []).push({ id: (vl.nastaFard = (vl.nastaFard ?? 0) + 1), fran: r.nr, till: r.nr, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, folk: ['Känd2'] } as SIM.RadFard); // på färd
     delete k.doda; k.folk = 20; r.tal.folk = 5;
     for (const f of SIM.EFTERSTEG) f(s, vl);
     const dd = (k as SIM.Klan).doda ?? [], doda = new Set(dd.map(d => d.namn)), kvar = SIM.fastaI(r, s.now).filter(p => p.kp);
+    const hemkomnaBorta = hemkomna.filter(n => doda.has(n)).length;
     return [
+      [`Känd1 är gäst i huvudbyn, och av de ${hemkomna.length} som gått hem därifrån försvann ${hemkomnaBorta}`, gast.gast?.klan === k.id && hemkomna.length === 9 && hemkomnaBorta > 0],
       [`av 20 kända visas ${kvar.length} när byn har ${r.tal.folk} invånare`, kvar.length <= 5],
       [`den i huvudbyn och den på färd finns kvar (${['Känd1', 'Känd2'].filter(n => doda.has(n)).length} försvann)`, !doda.has('Känd1') && !doda.has('Känd2')],
       [`de som försvann har en tid (${doda.size} st)`, dd.every(d => d.t > 0) && doda.size >= 13],
@@ -1189,7 +1242,7 @@ SCENARIER.nyminister = {
   text: 'Steg 16.1.129: den som får ett ämbete blir stolt, och det står i krönikan under Styre och som en notis. Samma sak när byn röstar fram en förvaltare, när ledaren vid Envälde utser en minister och när någon får posten efter en provning',
   kor: () => {
     const fick = (s: SIM.State, q: SIM.Person, n0: number, nn0: number) => {
-      const kron = (s.hist?.kronika ?? []).slice(n0).filter(k => k[2] === 'ledare' && k[1].includes(q.name));
+      const kron = (s.hist?.kronika ?? []).slice(n0).filter(k => k[2] === 'k_ambete' && SIM.kronikaKat(k[2]) === 'styre' && k[1].includes(q.name));
       const notis = JSON.stringify(s.notiser ?? {}).length > nn0 && JSON.stringify(s.notiser ?? {}).includes('ambete');
       return { tanke: SIM.harTanke(q, ['fickPost'], s.now), kron: kron.length > 0, notis, text: kron[0]?.[1] ?? '–' };
     };
@@ -1235,7 +1288,7 @@ SCENARIER.pabudkronika = {
       if (!fraga || fraga.tal.length > 1 || (v < 0 && SIM.pabudMin(SIM.PABUD[k as SIM.Pabud]) === 0)) continue;
       const fram = SIM.living(s).find(p => SIM.ageOf(p, s.now) >= SIM.ALDER.vuxen)!, n0 = s.hist?.kronika.length ?? 0;
       SIM.rostaOm(s, { f: 'pabud', d: { k: fraga.id, [k]: v }, fram: fram.id });
-      const r = SIM.styreAv(s).roster?.at(-1), nya = (s.hist?.kronika ?? []).slice(n0).filter(x => x[2] === 'ledare' && /påbudet|häver/.test(x[1]));
+      const r = SIM.styreAv(s).roster?.at(-1), nya = (s.hist?.kronika ?? []).slice(n0).filter(x => (x[2] === 'k_pabudAndrat' || x[2] === 'k_pabudHavt') && SIM.kronikaKat(x[2]) === 'styre');
       utfall.push({ k, v, gick: !!r?.gick, rad: nya[0]?.[1], notis: JSON.stringify(s.notiser ?? {}).includes('pabud') });
       if (utfall.some(u => u.gick) && utfall.some(u => !u.gick) && utfall.length >= 4) break ut;
     }
@@ -1955,7 +2008,7 @@ SCENARIER.marknadvantan = {
 
 SCENARIER.marknadsliv = {
   lang: true,
-  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
+  text: 'Steg 16.1.165: gästerna på marknaden lever som folk gör medan de väntar och när ingen byter med dem (GASTFRITID i gastvardag.ts). En marknad med fyra gäster följs från att de kommer fram tills den slutar: varje gäst gör minst tre olika saker, minst en samtalar med en bybo, ingen står på samma ruta mer än 20 minuter (fem dygn i spelet) utom när hen sover eller sitter och vilar, och medan marknaden är öppen är gästerna inom radien de flesta timmarna',
   kor: () => {
     const s = SIM.cloneState(testBy(25, b => naraGranne(b, 1.5)));
     s.marknad = undefined; klockan(s, 7);
@@ -1976,7 +2029,7 @@ SCENARIER.marknadsliv = {
         const med = g.fri?.med !== undefined ? s.people.find(x => x.id === g.fri!.med) : undefined;
         if (med && !med.gast && Math.hypot(med.x - q.x, med.y - q.y) <= SIM.GASTVARD.friNara + 0.5) medBybo++;
         const ruta = Math.floor(q.y) * SIM.W + Math.floor(q.x), l = still.get(q.id);
-        if (g.sover || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
+        if (g.sover || q.task?.act === 'gastVila' || !l || l.i !== ruta) still.set(q.id, { i: ruta, t: s.now });
         else langst = Math.max(langst, (s.now - l.t) / SIM.MIN);
         if (oppen && timme) { prov++; if (Math.hypot(q.x - s.marknad!.x, q.y - s.marknad!.y) <= SIM.MARKNAD.radie) inom++; }
       }
@@ -1986,7 +2039,7 @@ SCENARIER.marknadsliv = {
       [`fyra gäster kom fram (${gjort.size})`, gjort.size >= 4],
       [`varje gäst gör minst tre olika saker (${[...gjort.values()].map(v => [...v].join('/')).join(', ')})`, olika.length > 0 && olika.every(n => n >= 3)],
       [`minst en samtalar med en bybo (${medBybo} slag)`, medBybo > 0],
-      [`ingen står på samma ruta mer än 20 minuter utom när hen sover (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
+      [`ingen står på samma ruta mer än 20 minuter utom när hen sover eller sitter och vilar (längst ${langst.toFixed(0)} minuter)`, langst <= 20],
       [`medan marknaden är öppen är gästerna inom radien de flesta timmarna (${inom} av ${prov})`, prov > 0 && inom > prov / 2],
     ];
   },
@@ -1994,14 +2047,18 @@ SCENARIER.marknadsliv = {
 
 // steg 16.1.167: en hög ryms i sin ruta (hogRam i ui/hogram.ts), för en, några och en full stack av varje sak med kartbild
 SCENARIER.hogruta = {
-  text: 'Steg 16.1.167: högen ryms i sin ruta. För varje sak med kartbild ryms högen av en, några och en full stack inom rutan och högst 3 punkter ovanför, och ryms ingen bild som stacken vill ha ritas färre eller en ensam mitt i rutan',
+  text: 'Steg 16.1.167 och 16.3.411: högen ryms i sin ruta. För varje sak med kartbild ryms högen av en, några och en full stack inom rutan och högst 3 punkter ovanför, och ryms ingen bild som stacken vill ha ritas färre eller en ensam mitt i rutan',
   kor: () => {
     const fel: string[] = [];
     let n = 0;
     for (const k of SIM.SAK_LIST) {
-      if (!KARTBILDER[k]) continue;
       const st = SIM.STACK[k] ?? 1, ensam = st === 1 || !!KARTBILDER[k]?.ensam;
-      for (const f of [1 / st, 0.5, 1]) { n++; const r = hogRam(k, f, ensam); if (!r || !ryms(r)) fel.push(`${k} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${r ? `${r.bild} ${r.w} × ${r.h} vid ${r.x},${r.y}` : 'ingen ram'}`); }
+      // en sak med flera bilder (leksaken) prövas med var och en
+      for (const bild of (VARIANTER[k] ?? [k]).filter(b => KARTBILDER[b])) for (const f of [1 / st, 0.5, 1]) {
+        n++; const r = hogRam(k, f, ensam, bild);
+        if (!r || !ryms(r)) fel.push(`${bild} ${f === 1 ? 'full' : f === 0.5 ? 'några' : 'en'}: ${r ? `${r.bild} ${r.w} × ${r.h} vid ${r.x},${r.y}` : 'ingen ram'}`);
+        if (r?.vriden) { const v = PIX[`kb_${r.bild}_v`]; if (v?.length !== r.h || v[0]!.length !== r.w) fel.push(`${bild}: den vridna bilden saknas`); }
+      }
     }
     // lökens bild för många är större än rutan: högen ritas då med den vanliga bilden, som ryms
     const lok = hogRam('lok', 1);

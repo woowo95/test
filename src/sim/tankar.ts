@@ -19,6 +19,7 @@ export interface TankeDef<A = {}> {
   tid?: number; // hur länge tanken sitter i (ms); saknas den kommer den vid anropet
   nar: string; // händelsen som ger tanken
   grupp?: string; // tankar av samma slag (steg 16.1.176): raden själv om inget står. Tankarna i en grupp läggs inte ihop fullt (moodOf i humor.ts)
+  fara?: true; // tanken kommer av en fara: den som bär på den kan få mardrömmar (drommar.ts)
 }
 const rad = <A = {}>(d: TankeDef<A>) => d;
 export const PYNT_TANKE = 'Trivs med sitt pynt';
@@ -30,7 +31,7 @@ export const TANKAR = {
   vamsAvElden: rad({ text: 'Värms av elden', tid: HOUR, nar: 'nära en eld; styrkan är eldens värme (steg.ts)' }),
   blot: rad({ text: 'Blöt av regnet', v: -0.05, tid: HOUR, nar: 'blöt över VADER.blotTanke (steg.ts)' }),
   kissade: rad({ text: 'Kissade på sig', v: -0.12, tid: 4 * HOUR, nar: 'kom inte till toan i tid (steg.ts)' }),
-  svalter: rad({ text: 'Svälter', v: -0.25, tid: 3 * HOUR, nar: 'svälter (steg.ts)' }),
+  svalter: rad({ text: 'Svälter', v: -0.25, tid: 3 * HOUR, nar: 'svälter (steg.ts)', fara: true }),
   torstig: rad({ text: 'Är mycket törstig', v: -0.15, tid: HOUR, nar: 'törsten under TORST.farligt (torst.ts)' }),
   ontVatten: rad({ text: 'Fick ont i magen av vattnet', v: -0.1, tid: 6 * HOUR, nar: 'drack orent vatten (torst.ts)' }),
   langtar: rad({ text: (a: { vad: string }) => `Längtar efter ${a.vad}`, tid: HOUR, nar: 'brist på en näring (naring.ts)' }),
@@ -89,7 +90,8 @@ export const TANKAR = {
   // ---- arbetet och sakerna
   kvalitet: rad({ text: (a: { text: string }) => a.text, nar: 'gjorde något; texten i KVALITET (kvalitet.ts)' }),
   falldeTrad: rad({ text: 'Fällde ett träd', nar: 'första trädet (skog.ts)' }),
-  tradFalldes: rad({ text: 'Ett träd fälldes', tid: 2 * HOUR, nar: 'den som drar åt Värna när ett träd fälls (seder.ts)' }),
+  tradFalldes: rad({ text: 'Ett träd fälldes', tid: 2 * HOUR, nar: 'den som drar åt Värna när byn fällt fler träd än den planterat (seder.ts)' }),
+  djurDodades: rad({ text: (a: { djur: string }) => `${a.djur} dödades`, tid: 2 * HOUR, nar: 'den som drar åt Värna när en människa dödar ett djur; styrkan efter djurets vikt (djurDodat i seder.ts, steg 16.3.322)' }),
   sattePlanta: rad({ text: 'Satte en planta', nar: 'satte en planta (skogsvard.ts)' }),
   tandeElden: rad({ text: 'Tände elden', nar: 'tände elden (eld.ts)' }),
   flyttadeElden: rad({ text: 'Flyttade elden', nar: 'flyttade elden (eldflytt.ts)' }),
@@ -118,7 +120,7 @@ export const TANKAR = {
   avundsjuk: rad({ text: (a: { namn: string }) => `Avundsjuk på ${a.namn}`, nar: 'avund (rykten.ts)' }),
   ljugerOm: rad({ text: (a: { namn: string }) => `${a.namn} ljuger om mig`, nar: 'någon sprider lögner (rykten.ts)' }),
   hordeRop: rad({ text: (a: { vad: string }) => `Hörde rop: ${a.vad}`, nar: 'ett larm (rykten.ts, rovare.ts)' }),
-  slogMig: rad({ text: (a: { namn: string }) => `${a.namn} slog mig`, nar: 'blev slagen i ett utbrott (humor.ts)' }),
+  slogMig: rad({ text: (a: { namn: string }) => `${a.namn} slog mig`, nar: 'blev slagen i ett utbrott (humor.ts)', fara: true }),
   elakMot: rad({ text: (a: { namn: string }) => `${a.namn} var elak mot mig`, nar: 'någon var elak (humor.ts)' }),
   puttade: rad({ text: (a: { namn: string }) => `${a.namn} puttade mig`, nar: 'ett barn puttades (humor.ts)' }),
   brotVanskap: rad({ text: (a: { namn: string }) => `${a.namn} bröt vänskapen`, nar: 'vänskapen bröts (humor.ts)' }),
@@ -128,7 +130,9 @@ export const TANKAR = {
   forlat: rad({ text: (a: { namn: string }) => `${a.namn} förlät mig`, v: 0.05, tid: 12 * HOUR, nar: 'boten togs emot (skuld.ts)' }),
   togHandOm: rad({ text: (a: { namn: string }) => `${a.namn} tog hand om mig`, v: 0.1, tid: 12 * HOUR, nar: 'någon vårdade en (halsa.ts)' }),
   gavVatten: rad({ text: (a: { namn: string }) => `${a.namn} gav mig vatten`, v: 0.1, tid: 12 * HOUR, nar: 'någon bar vatten till en (torst.ts)' }),
-  pratadeSandebud: rad({ text: 'Pratade med ett sändebud', v: 0.05, tid: 6 * HOUR, nar: 'ledaren tog emot ett sändebud (liv.ts)' }),
+  // beskedet från en grannby (steg 16.3.247): ett hårt ord väger dubbelt mot ett vänligt, som i BYREL
+  vanligtBesked: rad({ text: 'Fick ett vänligt besked från en grannby', v: 0.05, tid: 6 * HOUR, nar: 'tog emot ett sändebud vars besked var vänligt, när samtalet är slut (beskedVerkar i liv.ts)' }),
+  ovanligtBesked: rad({ text: 'Fick ett ovänligt besked från en grannby', v: -0.1, tid: 6 * HOUR, nar: 'tog emot ett sändebud vars besked var ovänligt, när samtalet är slut (beskedVerkar i liv.ts)' }),
   pratadeFramling: rad({ text: 'Pratade med en främling', v: 0.05, tid: 6 * HOUR, nar: 'ledaren tog emot en främling (liv.ts)' }),
   // ---- livet och döden
   fickBarnet: rad({ text: (a: { namn: string }) => `Fick barnet ${a.namn}`, nar: 'ett barn föddes (liv.ts)' }),
@@ -150,19 +154,19 @@ export const TANKAR = {
   sagLigga: rad({ text: (a: { namn: string }) => `Såg ${a.namn} ligga där`, nar: 'såg en nära ligga död (kvarlevor.ts)' }),
   sagSkandas: rad({ text: (a: { namn: string }) => `Såg ${a.namn} skändas`, nar: 'såg en nära skändas (kvarlevor.ts)' }),
   // ---- faror och strid
-  klaradeVargar: rad({ text: 'Klarade sig mot vargarna', nar: 'vann mot vargarna (varg.ts)' }),
-  anfollsVargar: rad({ text: 'Anfölls av vargar', nar: 'förlorade mot vargarna (varg.ts)' }),
-  drevBortRovare: rad({ text: 'Drev bort rövarna', nar: 'vann mot rövarna (rovare.ts)' }),
-  slogsRovare: rad({ text: 'Slogs med rövare', nar: 'förlorade mot rövarna (rovare.ts)' }),
-  hotadRovare: rad({ text: 'Hotades av rövare', v: -0.15, tid: 6 * HOUR, nar: 'rövarna hotade (rovare.ts)' }),
-  sagBjorn: rad({ text: 'Såg en björn', nar: 'mötte en björn (bjorn.ts)' }),
-  sagBjornUngar: rad({ text: 'Såg en björn med ungar', nar: 'mötte en björn med ungar (bjorn.ts)' }),
+  klaradeVargar: rad({ text: 'Klarade sig mot vargarna', nar: 'vann mot vargarna (varg.ts)', fara: true }),
+  anfollsVargar: rad({ text: 'Anfölls av vargar', nar: 'förlorade mot vargarna (varg.ts)', fara: true }),
+  drevBortRovare: rad({ text: 'Drev bort rövarna', nar: 'vann mot rövarna (rovare.ts)', fara: true }),
+  slogsRovare: rad({ text: 'Slogs med rövare', nar: 'förlorade mot rövarna (rovare.ts)', fara: true }),
+  hotadRovare: rad({ text: 'Hotades av rövare', v: -0.15, tid: 6 * HOUR, nar: 'rövarna hotade (rovare.ts)', fara: true }),
+  sagBjorn: rad({ text: 'Såg en björn', nar: 'mötte en björn (bjorn.ts)', fara: true }),
+  sagBjornUngar: rad({ text: 'Såg en björn med ungar', nar: 'mötte en björn med ungar (bjorn.ts)', fara: true }),
   falldeBjorn: rad({ text: 'Fällde björnen på björnjakten', nar: 'björnjakten lyckades (bjorn.ts)' }),
   bjornUndan: rad({ text: 'Björnen kom undan', nar: 'björnjakten misslyckades (bjorn.ts)' }),
-  anfollsBjorn: rad({ text: 'Anfölls av en björn', nar: 'björnen anföll (bjorn.ts)' }),
-  sagBjornSlass: rad({ text: 'Såg en björn slåss med folk', nar: 'flydde från björnstriden (bjorn.ts)' }),
-  falldeVildsvin: rad({ text: 'Fällde ett vildsvin som anföll', nar: 'vann mot vildsvinet (jakt.ts)' }),
-  anfollsVildsvin: rad({ text: 'Anfölls av ett vildsvin', nar: 'förlorade mot vildsvinet (jakt.ts)' }),
+  anfollsBjorn: rad({ text: 'Anfölls av en björn', nar: 'björnen anföll (bjorn.ts)', fara: true }),
+  sagBjornSlass: rad({ text: 'Såg en björn slåss med folk', nar: 'flydde från björnstriden (bjorn.ts)', fara: true }),
+  falldeVildsvin: rad({ text: 'Fällde ett vildsvin som anföll', nar: 'vann mot vildsvinet (jakt.ts)', fara: true }),
+  anfollsVildsvin: rad({ text: 'Anfölls av ett vildsvin', nar: 'förlorade mot vildsvinet (jakt.ts)', fara: true }),
   vadaskott: rad({ text: (a: { namn: string }) => `Träffade ${a.namn} av misstag`, nar: 'ett vådaskott (strid.ts)' }),
   vannSlagsmal: rad({ text: (a: { namn: string }) => `Vann slagsmålet mot ${a.namn}`, nar: 'vann ett slagsmål (strid.ts)' }),
   forloradeSlagsmal: rad({ text: (a: { namn: string }) => `Förlorade slagsmålet mot ${a.namn}`, nar: 'förlorade ett slagsmål (strid.ts)' }),
@@ -231,7 +235,7 @@ export const TANKAR = {
   hemlangtan: rad({ text: 'Hemlängtan', v: -0.05, tid: 2 * HOUR, nar: 'har varit borta på en resa längre än TANKELAGE.hemDygn (tankelage.ts)' }),
   komHem: rad({ text: 'Kom hem', v: 0.08, tid: 12 * HOUR, nar: 'kom hem från en resa (resa.ts)' }),
   sagStort: rad({ text: 'Såg något stort', v: 0.06, tid: DAY, nar: 'kom fram till ett landmärke på resan (resa.ts)' }),
-  husetBrann: rad({ text: 'Huset brann', v: -0.15, tid: 2 * DAY, nar: 'de som bodde i ett hus vars väggar brann, när branden är slut (brand.ts)' }),
+  husetBrann: rad({ text: 'Huset brann', v: -0.15, tid: 2 * DAY, nar: 'de som bodde i ett hus vars väggar brann, när branden är slut (brand.ts)', fara: true }),
   forloradeAllt: rad({ text: 'Förlorade allt', v: -0.3, tid: 3 * DAY, nar: 'miste det mesta hen ägde i en brand, en översvämning eller ett rån (forlustEfter i tankelage.ts)' }),
   slackteElden: rad({ text: 'Vi släckte elden', v: 0.08, tid: 12 * HOUR, nar: 'de som var med och släckte, när branden är slut (brand.ts)' }),
   friskIgen: rad({ text: 'Frisk igen', v: 0.08, tid: 12 * HOUR, nar: 'blev frisk efter en sjukdom eller en svår skada (sjukdom.ts, halsa.ts)' }),

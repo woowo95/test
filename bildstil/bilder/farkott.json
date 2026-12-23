@@ -1,0 +1,33 @@
+{
+ "id": "farkott",
+ "ritad": 1,
+ "av": "Claude, ur Björns val i bildstilen (f10_kott_far, steg 16.3.412)",
+ "w": 14,
+ "h": 14,
+ "rader": [
+  "...oo.oo.oo.oo",
+  "...wo.qo.qo.qo",
+  "...qo.qo.po.qo",
+  "...qo.po.qo.po",
+  "..qo.qo.qo.qo.",
+  "..po.qo.po.qo.",
+  "..qo.po.qo.po.",
+  ".rporqorporqo.",
+  "rqqpqqpqpqppor",
+  "rututtuttuttsr",
+  "rtuttutttuttsr",
+  "rstssstssstssr",
+  "rsssssssssssrr",
+  ".rrrrrrrrrrrr."
+ ],
+ "pal": {
+  "o": "#7e7362",
+  "w": "#dad0bb",
+  "q": "#bdb39b",
+  "p": "#a0947d",
+  "r": "#521100",
+  "u": "#bd753e",
+  "t": "#a14808",
+  "s": "#742a01"
+ }
+}

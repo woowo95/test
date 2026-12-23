@@ -12,7 +12,7 @@
 // bristen gör är faktorer som de andra systemen läser: `trottFaktor` (vilan, `vilaTim` i steg.ts), `frysFaktor` (kylan i
 // varmeDelar), `styrkaFaktor` och `yrselFaktor` (händigheten och rörligheten i halsa.ts), `lakFaktor` (läkningen) och
 // `skorbjugg` (hälsan i healthStep, dödsorsaken `skorbjugg`). Scenarierna `naring` och `brist`
-import { Act, HOUR, Person } from './typer';
+import { HOUR, Person } from './typer';
 import { FOOD, SAKER } from './saker';
 import { clamp } from './slump';
 import { balans } from './balans';
@@ -38,7 +38,7 @@ export const NARINGBAL = balans('naring', {
   gravid: 0.3, // alla värden under graviditeten och amningen
   ammaTim: 24, // timmar efter födseln som modern ammar (ett barn under 1 år, Bärselen)
   minns: 24, // timmar man minns att någon längtar efter något
-  onskan: 0.5, // så mycket mer värt det är att hämta mat som har det man själv eller någon man pratat med längtar efter
+  onskan: 5, // så mycket mer värt det är att hämta och laga mat som har det man själv eller någon man pratat med saknar, när bristen är full (steg 16.3.403)
   tanke: 0.06, // humöret för den som längtar efter något
 });
 
@@ -138,23 +138,29 @@ export function matOrdning(p: Person) {
 // tankarna för den som har brist ("Längtar efter kött"), och att man glömmer vad andra längtat efter (needsStep i steg.ts)
 export function bristSteg(p: Person, now: number) {
   for (const k of NARINGAR) if (bristGrad(p, k) > 0) tanke(p, 'langtar', now, { vad: DEF[k].langtar, v: -NARINGBAL.tanke });
-  if (p.langtan) for (const k of NARINGAR) if ((p.langtan[k] ?? 0) <= now) delete p.langtan[k];
+  if (p.langtan) for (const k of NARINGAR) if ((p.langtan[k]?.t ?? 0) <= now) delete p.langtan[k];
   if (p.langtan && !Object.keys(p.langtan).length) p.langtan = undefined;
 }
-// a berättar för b vad a längtar efter (converse i samtal.ts); b minns det i NARINGBAL.minns timmar
+// a berättar för b vad a längtar efter (converse i samtal.ts); b minns det och hur stor bristen var i NARINGBAL.minns timmar. Har b
+// hört om en större brist på samma sak minns hen den tills den glöms (steg 16.3.403)
 export function berattaBrist(a: Person, b: Person, now: number) {
-  for (const k of bristerNu(a)) { (b.langtan ??= {})[k] = now + NARINGBAL.minns * HOUR; delade('langtan', undefined, NARING[k].langtar); } // samtalets ämne (steg 3.9.5)
+  for (const k of bristerNu(a)) { const g = bristGrad(a, k); if (g >= hortBrist(b, k, now)) (b.langtan ??= {})[k] = { t: now + NARINGBAL.minns * HOUR, g }; delade('langtan', undefined, NARING[k].langtar); } // samtalets ämne (steg 3.9.5)
 }
-// hur mycket mer värt det är för p att göra arbetet act (samla, jakt, fiske: bestWork i val.ts) för att maten det ger har det
-// som p själv eller någon p pratat med längtar efter. 1 = inget särskilt
-const basta = (x: Naring) => Math.max(...FOOD.map(k => naringI(k)[x]));
-export function onskan(p: Person, act: Act, now: number) {
-  const mat = FOOD.filter(k => SAKER[k]?.skaffa?.act === act);
-  if (!mat.length) return 1;
+// hur stor brist på k p har hört om och minns (0 = ingen)
+const hortBrist = (p: Person, k: Naring, now: number) => { const l = p.langtan?.[k]; return l && l.t > now ? l.g : 0; };
+// hur mycket mer värd maten är för p att hämta eller laga för att den har det som p själv eller någon p pratat med saknar:
+// 1 + NARINGBAL.onskan × bristens grad × hur mycket maten har av det mot den mat som har mest. 1 = inget särskilt. mat är maten
+// det gäller och hur stor del varje slag är: det ett arbete ger (matFangst i mattimme.ts, bestWork i val.ts) eller en enda råvara
+// (ravaraPoang i matlagning.ts). Det man sällan hittar (äggen) väger därför lite, och det man mest får väger mest (steg 16.3.403)
+let mest: { n: number; v: Record<Naring, number> } | undefined;
+const basta = (x: Naring) => (mest?.n === FOOD.length ? mest : mest = { n: FOOD.length, v: Object.fromEntries(NARINGAR.map(y => [y, Math.max(...FOOD.map(k => naringI(k)[y]))])) as Record<Naring, number> }).v[x];
+export function onskan(p: Person, mat: Readonly<Record<string, number>>, now: number) {
   let v = 0;
   for (const x of NARINGAR) {
-    const vill = Math.max(bristGrad(p, x), (p.langtan?.[x] ?? 0) > now ? 1 : 0);
-    if (vill > 0) v = Math.max(v, vill * Math.max(...mat.map(k => naringI(k)[x])) / basta(x));
+    const vill = Math.max(bristGrad(p, x), hortBrist(p, x, now));
+    if (vill <= 0) continue;
+    let del = 0; for (const k in mat) del += mat[k] * naringI(k)[x];
+    v = Math.max(v, vill * del / basta(x));
   }
   return 1 + NARINGBAL.onskan * v;
 }

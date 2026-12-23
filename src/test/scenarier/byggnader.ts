@@ -525,7 +525,7 @@ SCENARIER.bygg = {
     const uh = housesOf(u).find(x => !x.klar), ub = uh && bitsOf(u).find(x => x.hus === uh.id && x.k === 'vagg' && MATERIAL[x.m].item === 'virke');
     let iVaggen = 0, iHanden = 0, behov = 0;
     if (uh && ub) {
-      behov = MATERIAL[ub.m].n; ub.mat = 0; ub.b = 0.999; touch(u);
+      behov = MATERIAL[ub.m].n; ub.mat = 0; ub.b = 0.999; if (MATERIAL[ub.m].fot) ub.fot = 1; /* foten är lagd: provet gäller virket */ touch(u);
       const bp = living(u).find(x => ageOf(x, u.now) >= 18)!;
       bp.x = ub.x + 0.5; bp.y = ub.y + 1.5; bp.hunger = 0;
       bp.task = { act: 'bygga', phase: 'do', tx: bp.x, ty: bp.y, until: u.now + HOUR, carry: 0, ref: ub.id, items: { virke: behov } };
@@ -1874,7 +1874,7 @@ SCENARIER.skatteskuld = {
     put(s, 'silver', Math.ceil(pris) + 10, { [b.id]: Math.ceil(pris) + 10 });
     planBuild(s);
     for (let i = 0; i < 48 && h.ag !== a.id; i++) kor(s, 1);
-    const kopt = h.ag === a.id, salde = (s.hist?.kronika ?? []).some(k => k[1] === `${d.name} sålde sitt hus för att betala skatten.`);
+    const kopt = h.ag === a.id, salde = (s.hist?.kronika ?? []).some(k => k[2] === 'k_husSkuld' && k[1].includes(d.name));
     const skuldKopt = d.skatteskuld ?? 0, formD = SIM.formogenheter(s).egen.get(d.id) ?? 0;
     SIM.skattDygn(s, DAY);
     const betald = (d.skatteskuld ?? 0) < Math.max(skuldKopt, 1e-9) && (SIM.formogenheter(s).egen.get(d.id) ?? 0) < formD; // (med det som kommer närmast beloppet, silver eller en sak)
@@ -1927,7 +1927,7 @@ SCENARIER.arvsskatt = {
     die(s, a, 'drap');
     const tog = s.stat?.arvsskattVarde ?? 0, arv = ownsAmount(s, c, 'silver') - c0, femtedel = (tog + arv) / 5;
     const iTax = s.log.findIndex(e => e.text.startsWith('Byn tog saker värda') && e.text.includes(a.name)), iArv = s.log.findIndex(e => e.text.includes('ärvde') && e.text.includes(a.name));
-    const kron = (s.hist?.kronika ?? []).some(k => k[1] === `Byn tog saker värda ${antal(tog / SIM.grundvarde('silver'), 'silver')} i arvsskatt efter ${a.name}.` && k[2] === 'arv');
+    const kron = (s.hist?.kronika ?? []).some(k => k[2] === 'k_arvsskatt' && k[1].includes(`saker värda ${antal(tog / SIM.grundvarde('silver'), 'silver')}`) && k[1].includes(a.name));
     // ett dödsbo som bara är ett hus ger inget
     byggare(s); planBuild(s); byggKlart(s);
     const h = housesOf(s)[0]; h.ag = b.id; touch(s);

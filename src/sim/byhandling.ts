@@ -23,7 +23,7 @@
 // på huvudbyns karta (`radKommer`), färden väntar utan `t2` tills `flockKrok.slut` drar de döda ur byn och lägger det de
 // bar i `f.hem`; `anfallUte` är de som redan är ute i ett anfall.
 import { balans } from './balans';
-import { BYLAGEN, BYREL, byHandelse, byLage, gavaRel, lageSedan, relation, sattLage } from './byrel';
+import { dodadeAv, hamndTagen, minnsDodade, BYLAGEN, BYREL, byHandelse, byLage, gavaRel, lageSedan, relation, sattLage } from './byrel';
 import { count } from './folk';
 import { varldPlatsNr } from './landmarken';
 import { lever } from './rad';
@@ -52,7 +52,7 @@ import { gruvPlanFor, klunkarAv, vattenSakFor, margAv, RESA, sallskapNu, silverP
 import { anfallUtfall, BYANFALL, enhet, flockStorlek, forsvarare, lockVarde, radKraft, vinstChans } from './radanfall';
 import { varldHandelse } from './varldkronika';
 import { flockKrok } from './rovare';
-import { radKommer } from './rader';
+import { klanDodade, RADER, radKommer, skalAv, type RadSkal } from './rader';
 import { VAKTKROK } from './vagran';
 import { avslutaUppdrag, belonVarde, fyndId, ruinKvar, ruinRad, taRuin, uppdragDef, uppdragNr } from './uppdrag';
 import { fardAntal, fardDoda, fardPerson, namnFolk } from './fardfolk';
@@ -90,6 +90,7 @@ export const BYHANDLING = balans('byhandling', {
   plundraRik: 3, // avunden (steg B.66): en granne som är så många gånger rikare per person än byn själv, utöver lika rik, vill byn plundra fullt ut
   dodVarde: 20, // en död egen väger så mycket (i grundvärde) mot bytet
   plundraKostnad: 0.2, // det anfallet kostar i poäng (tiden, risken för hämnd)
+  hamndFull: 2, // hämnden (steg 16.3.271): så många nyligen dödade i byn, och byn vill hämnas fullt ut
   // kriget (steg 11.6.22)
   krigRel: 30, // byn vill gå i krig mot den den ser lägre på än minus så mycket ...
   krigFull: 50, // ... och vill det fullt ut vid minus så mycket mer
@@ -132,27 +133,13 @@ export const BYHANDLINGAR = {
   },
   // plundringen (steg 11.6.16): en flock ur byns styrka anfaller en granne den ser ner på (en fejd), eller som den inte är vän med
   // när den själv saknar mat (svälten) eller när grannen är mycket rikare per person (avunden, steg B.66), mer av en aggressiv ledare och en krigisk tro, när bytet väger mer än de döda man väntar sig; anfallet avgörs när flocken kommer fram (radanfall.ts)
-  plundra: {
-    namn: 'Plundring',
-    poang: c => {
-      const n = c.r.nr === c.vl.huvud ? 0 : flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot); // också mot huvudbyn: då kommer flocken som rövare (steg 11.6.20); så stor som bytet och försvaret drar (steg 12.1.21)
-      if (!n || restid(c.vl, c.r, c.mot) === undefined) return -1;
-      const fejd = Math.max(BYLAGEN[byLage(c.vl, c.r.nr, c.mot.nr)].fejd, clamp((-c.rel - BYHANDLING.plundraRel) / BYHANDLING.plundraFull, 0, 1)); // i krig vill byn plundra fullt ut
-      const svalt = c.rel < BYHANDLING.plundraVan ? clamp(1 - c.r.tal.mat / Math.max(1, radVill(c.r, 'mat', rikMal(c.r))), 0, 1) : 0;
-      const perP = (q: VarldRad) => q.tal.rikedom / Math.max(1, q.tal.folk);
-      const avund = c.rel < BYHANDLING.plundraVan ? clamp((perP(c.mot) / Math.max(1, perP(c.r)) - 1) / BYHANDLING.plundraRik, 0, 1) : 0; // rikedomen lockar också utan fejd (steg B.66), samma mått på båda sidor
-      const vilja = Math.max(fejd, svalt, avund) * (0.5 + ledDrag(c, 'aggression')) * (0.5 + c.krig);
-      const p = vinstChans(c.r, c.mot, n), byte = lockVarde(c.mot, n); // det som finns över bärbördan lockar ändå (steg 12.1.21)
-      const doda = n * (p * BYANFALL.dodVinnare + (1 - p) * BYANFALL.dod);
-      return vilja * (p * byte - doda * BYHANDLING.dodVarde) / BYHANDLING.skala - BYHANDLING.plundraKostnad;
-    },
-    gor: c => {
-      const n = flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot), dygn = restid(c.vl, c.r, c.mot);
-      if (!n || dygn === undefined) return;
-      skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.mot.nr, g: 'mat', n: 0, anfall: n, t0: c.t, t1: c.t + dygn * DAY }, n);
-      count(c.s, 'radanfall_ut');
-    },
-  },
+  plundra: anfallRad('Plundring', 'plundra', c => {
+    const fejd = Math.max(BYLAGEN[byLage(c.vl, c.r.nr, c.mot.nr)].fejd, clamp((-c.rel - BYHANDLING.plundraRel) / BYHANDLING.plundraFull, 0, 1)); // i krig vill byn plundra fullt ut
+    const svalt = c.rel < BYHANDLING.plundraVan ? clamp(1 - c.r.tal.mat / Math.max(1, radVill(c.r, 'mat', rikMal(c.r))), 0, 1) : 0;
+    const perP = (q: VarldRad) => q.tal.rikedom / Math.max(1, q.tal.folk);
+    const avund = c.rel < BYHANDLING.plundraVan ? clamp((perP(c.mot) / Math.max(1, perP(c.r)) - 1) / BYHANDLING.plundraRik, 0, 1) : 0; // rikedomen lockar också utan fejd (steg B.66), samma mått på båda sidor
+    return Math.max(fejd, svalt, avund);
+  }),
   // kriget (steg 11.6.22): en by går i krig mot en granne den ser långt ner på, mer av en aggressiv ledare och en krigisk tro och
   // när den själv är starkare. Kriget är ett läge mellan byarna (BYLAGEN i byrel.ts): de handlar inte och vill plundra varandra.
   // Det ovänliga beskedet är ett steg på vägen (steg 12.1.114): kriget går att välja mot en granne som fått beskedet, när
@@ -207,7 +194,36 @@ export const BYHANDLINGAR = {
       count(c.s, 'radgruva_ut');
     },
   },
+  // hämnden (steg 16.3.271): byn anfaller en granne som dödat dess folk, starkare ju fler och ju nyligare. Mot huvudbyn räknas de
+  // som någon som lever där har dödat (klanDodade i rader.ts), och flocken söker den personen
+  hamnas: anfallRad('Hämnd', 'hamnd', c => clamp((c.mot.nr === c.vl.huvud ? klanDodade(c.s, c.r.syn, c.t) : dodadeAv(c.vl, c.r.nr, c.mot.nr)) / BYHANDLING.hamndFull, 0, 1)),
+  // det heliga kriget (steg 16.3.271): en by med en krigisk tro anfaller en granne med en annan tro eller ingen
+  heligt: anfallRad('Heligt krig', 'heligt', c => !c.r.tro || c.mot.tro?.namn === c.r.tro.namn ? 0 : clamp((c.krig * 100 - RADER.krigiskFran) / (100 - RADER.krigiskFran), 0, 1)),
 } as const satisfies Record<string, ByHandlingDef>;
+// ---------- anfallen (steg 11.6.16 och 16.3.271): plundringen, hämnden och det heliga kriget ----------
+// så många går i ett anfall från c.r mot c.mot; huvudbyn anfaller inte så. Också mot huvudbyn: då kommer flocken som rövare (steg
+// 11.6.20); så stor som bytet och försvaret drar (steg 12.1.21)
+function anfallN(c: ByCtx) { return c.r.nr === c.vl.huvud ? 0 : flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot); }
+// raden för ett anfall: viljan (0–1) är skälets egen, och resten räknas lika för alla: ledarens aggression och trons Krigisk gör
+// viljan större, och bytet vägs mot de döda man väntar sig. Skälet följer med färden till flocken som kommer fram
+function anfallRad(namn: string, skal: RadSkal, vilja: (c: ByCtx) => number): ByHandlingDef {
+  return {
+    namn,
+    poang: c => {
+      const v = vilja(c), n = v > 0 ? anfallN(c) : 0;
+      if (!n || restid(c.vl, c.r, c.mot) === undefined) return -1;
+      const p = vinstChans(c.r, c.mot, n), byte = lockVarde(c.mot, n); // det som finns över bärbördan lockar ändå (steg 12.1.21)
+      const doda = n * (p * BYANFALL.dodVinnare + (1 - p) * BYANFALL.dod);
+      return v * (0.5 + ledDrag(c, 'aggression')) * (0.5 + c.krig) * (p * byte - doda * BYHANDLING.dodVarde) / BYHANDLING.skala - BYHANDLING.plundraKostnad;
+    },
+    gor: c => {
+      const n = anfallN(c), dygn = restid(c.vl, c.r, c.mot);
+      if (!n || dygn === undefined) return;
+      skicka(c.s, c.vl, { id: fardNr(c.vl), fran: c.r.nr, till: c.mot.nr, g: 'mat', n: 0, anfall: n, skal, t0: c.t, t1: c.t + dygn * DAY }, n);
+      count(c.s, 'radanfall_ut');
+    },
+  };
+}
 // ---------- gruvfärden (steg 15.1.28, Silvergruvan i tal i fliken Samhället) ----------
 // restiden från byn r till platsen q med vägvalet till fots, som i grannätet (narmasteMal); vägen sparas i världen
 function gruvRestid(s: State, vl: Varlden, r: VarldRad, q: VarldPlats): number | undefined {
@@ -314,7 +330,7 @@ export const byCtx = (s: State, vl: Varlden, r: VarldRad, mot: VarldRad, t = s.n
 // fardresa.ts, Alla resor i ett system): färdens folk, målet och tiden nere, med ledarens marginal. Bara när poängen annars bär
 const FARD_N: Partial<Record<ByHandlingId, (c: ByCtx) => number>> = {
   gava: () => BYHANDLING.barare, handel: () => BYHANDLING.barare, uppdrag: () => BYHANDLING.barare, gruva: () => BYHANDLING.barare,
-  besked: () => 1, plundra: c => c.r.nr === c.vl.huvud ? 0 : flockStorlek(c.r, radUte(c.vl, c.r.nr), c.mot),
+  besked: () => 1, plundra: anfallN, hamnas: anfallN, heligt: anfallN,
 };
 // Den handling som redan är sämre än den bästa (slaget) kan inte bli vald, eftersom färden bara kostar: då tänker byn på vägen dit och
 // hem, som annars, men planerar inte färden i detalj (steg 16.3.415)
@@ -367,7 +383,7 @@ export function byarnasHandlingar(s: State, vl: Varlden, n: number) {
 // mottagaren betalar med silver och, när silvret inte räcker, med det den själv har mest överflöd av. Betalningen bärs hem och
 // läggs i byns förråd när färden kommer hem. Färden trampar vägen åt båda håll och syns på världskartan. Huvudbyn som mål kommer
 // med handlaren (11.6.8).
-export interface RadFard { gruva?: true; vant?: number; nere?: number; /* gruvfärden (steg 15.1.28): till är gruvans plats, vant det väntade silvret och nere dygnen i gruvan; för uppdragsfärden det väntade värdet i grundvärde (steg 16.3.37) */ uppdrag?: number; /* uppdraget färden går mot (steg 11.8.9) */ besked?: BeskedTon; /* sändebudets besked (steg 11.6.23) */ gava?: true; anfall?: number; byte?: Partial<Record<VarugruppId, number>>; id: number; fran: number; till: number; g: VarugruppId; n: number; t0: number; t1: number; t2?: number; silver?: number; h?: VarugruppId; hn?: number; osald?: number /* det av lasten (g) mottagaren inte kunde betala, som bärs hem (steg 16.1.119) */; handlare?: true; last?: HandlarLast; hem?: HVara[]; mott?: string[]; folk?: string[] /* namnen på dem som går (steg B.39, fardfolk.ts) */; flytt?: number /* de som flyttar (steg 15.1.85) */; gang?: number /* den långsammaste gångfarten bland dem som flyttar: barn och gamla (steg 16.3.310, fardFart i fardresa.ts) */; gar?: 'ut' | 'hem' /* färden går dit eller hem (steg 15.1.85) */; vg?: Gang /* gången längs vägen, som huvudbyns sällskap (steg 15.1.85) */; pack?: Record<string, number>; behov?: ResBehov; matNasta?: number; halsa?: number; letaHel?: number; letaArb?: number /* packningen, behoven, maten som tar slut, hälsan och letandet (steg 15.1.86, fardresa.ts) */; leta?: number; letaNasta?: number /* den del av dagen färden letar mat och när ledaren väger igen (steg 16.3.311, fardLetaVag) */; dagbok?: [number, string, import('./resa').DagbokId?][] /* det som hänt på vägen (steg 15.1.87) */; skick?: Record<string, [number, number]> /* matens skick i packningen (steg 15.1.93) */; rn?: number /* hur många tal färden dragit ur världens slump på vägen (resRnd i resa.ts) */; } // mott: de sällskap färden mött på vägen (steg 11.6.12) // last: handlarens varor och silver på väg till huvudbyn; hem: det hen bär hem (steg 11.6.9) // handlare: färden är en handlare som går till huvudbyn (steg 11.6.8)
+export interface RadFard { gruva?: true; vant?: number; nere?: number; /* gruvfärden (steg 15.1.28): till är gruvans plats, vant det väntade silvret och nere dygnen i gruvan; för uppdragsfärden det väntade värdet i grundvärde (steg 16.3.37) */ uppdrag?: number; /* uppdraget färden går mot (steg 11.8.9) */ besked?: BeskedTon; /* sändebudets besked (steg 11.6.23) */ gava?: true; anfall?: number; skal?: RadSkal /* varför flocken går (steg 16.3.271, SKAL i rader.ts) */; byte?: Partial<Record<VarugruppId, number>>; id: number; fran: number; till: number; g: VarugruppId; n: number; t0: number; t1: number; t2?: number; silver?: number; h?: VarugruppId; hn?: number; osald?: number /* det av lasten (g) mottagaren inte kunde betala, som bärs hem (steg 16.1.119) */; handlare?: true; last?: HandlarLast; hem?: HVara[]; mott?: string[]; folk?: string[] /* namnen på dem som går (steg B.39, fardfolk.ts) */; flytt?: number /* de som flyttar (steg 15.1.85) */; gang?: number /* den långsammaste gångfarten bland dem som flyttar: barn och gamla (steg 16.3.310, fardFart i fardresa.ts) */; gar?: 'ut' | 'hem' /* färden går dit eller hem (steg 15.1.85) */; vg?: Gang /* gången längs vägen, som huvudbyns sällskap (steg 15.1.85) */; pack?: Record<string, number>; behov?: ResBehov; matNasta?: number; halsa?: number; letaHel?: number; letaArb?: number /* packningen, behoven, maten som tar slut, hälsan och letandet (steg 15.1.86, fardresa.ts) */; leta?: number; letaNasta?: number /* den del av dagen färden letar mat och när ledaren väger igen (steg 16.3.311, fardLetaVag) */; dagbok?: [number, string, import('./resa').DagbokId?][] /* det som hänt på vägen (steg 15.1.87) */; skick?: Record<string, [number, number]> /* matens skick i packningen (steg 15.1.93) */; rn?: number /* hur många tal färden dragit ur världens slump på vägen (resRnd i resa.ts) */; } // mott: de sällskap färden mött på vägen (steg 11.6.12) // last: handlarens varor och silver på väg till huvudbyn; hem: det hen bär hem (steg 11.6.9) // handlare: färden är en handlare som går till huvudbyn (steg 11.6.8)
 // tonen i beskedet och dess poäng: det vänliga eller det ovänliga, det som lönar sig mest (huvudbyns stat och kyrka väljer
 // likadant, sandebud.ts)
 // fejden (steg 12.1.114): ju längre ner byn ser på grannen under beskedRel, desto mindre vill den vara vänlig (gåvan och det
@@ -517,7 +533,7 @@ function skicka(s: State, vl: Varlden, f: RadFard, tyngd: number) {
   const d = Math.floor(varldSlump(vl, f.fran, f.id, 0x55545350) * DAY);
   f.t0 += d; f.t1 += d;
   (vl.farder ??= []).push(f);
-  namnFolk(vl, f, f.handlare ? f.last?.folk ?? 1 : tyngd);
+  namnFolk(s, vl, f, f.handlare ? f.last?.folk ?? 1 : tyngd);
   packaFard(s, vl, f); // maten, vattnet, tälten och fodret ur byns förråd (steg 15.1.86)
   if (!gaUt(s, vl, f, f.fran, f.till, 'ut')) { trampaFardDit(s, f, sallskapTyngd(tyngd), f.t0); laggIKo(vl, f.t1, 'fardFram', { sak: f.id }); } // utan väg: som förut, vid den väntade tiden
 }
@@ -529,7 +545,7 @@ function vandHem(s: State, vl: Varlden, f: RadFard, tyngd: number) {
 }
 // ---------- färderna går (steg 15.1.85, Flera samhällen: Alla resor i ett system) ----------
 // En färd från en by i världen går som huvudbyns sällskap (gaLangs i resa.ts): ruta för ruta längs vägen i dagsljuset, i samma
-// fart (en frisk vuxen 1, i snö RESA.snoFart), och rastar på natten. Den kommer fram när gången når målet, inte vid en uträknad
+// fart (en frisk vuxen 1, i snö RESA.snoFart utan snöskor), och rastar på natten. Den kommer fram när gången når målet, inte vid en uträknad
 // tid. Varje timme i världen (PERIODRADER) går färderna i bitar om tio minuter, som sällskapen (TAKTER), från tiden de gav sig av
 const platsFor = (vl: Varlden, nr: number) => byPlats(vl, nr) ?? varldPlatsNr(vl, nr);
 export function gaUt(s: State, vl: Varlden, f: RadFard, fran: number, till: number, gar: 'ut' | 'hem'): boolean {
@@ -754,15 +770,17 @@ function anfallFram(s: State, vl: Varlden, f: RadFard, r: VarldRad, mot: VarldRa
   f.byte = u.byte;
   plundradNod(mot, u.varde, hade, u.dodaF); // den plundrade byn får nöd, som driver folk ut (steg 15.1.76)
   fientlig(vl, r.nr, mot.nr); fientlig(vl, mot.nr, r.nr); // anfallet är en fientlig handling mellan byarna (steg 15.1.74)
+  if (u.dodaF && skalAv(f.skal).tas) hamndTagen(vl, r.nr, mot.nr);
+  minnsDodade(vl, r.nr, mot.nr, u.dodaA); minnsDodade(vl, mot.nr, r.nr, u.dodaF); // båda minns sina döda, och hämnden kan väljas (steg 16.3.271)
   byHandelse(vl, 'plundring', r.nr, mot.nr);
   if (u.dodaF) byHandelse(vl, 'dodade', r.nr, mot.nr, u.dodaF);
   varldHandelse(vl, 'rad', f.t1, { by: r.nr, mot: mot.nr });
   count(s, 'radanfall_fram'); if (u.vann) count(s, 'radanfall_vann'); count(s, 'radanfall_doda', u.dodaA + u.dodaF);
 }
 // flocken kommer till huvudbyn (steg 11.6.20): rövarna går in från kanten mot byn som skickade dem, så många som flocken är,
-// och skälet kommer ur klanens syn på huvudbyn (rader.ts). Färden väntar tills flocken lämnat kartan (flockKrok.slut)
+// och skälet är det byn valde (f.skal, rader.ts). Färden väntar tills flocken lämnat kartan (flockKrok.slut)
 function huvudAnfall(s: State, f: RadFard, r: VarldRad) {
-  const fl = radKommer(s, r.syn, f.anfall!, undefined, Array.from({ length: f.anfall! }, (_, i) => fardPerson(s.varld!, f, i)), r);
+  const fl = radKommer(s, r.syn, f.anfall!, f.skal, Array.from({ length: f.anfall! }, (_, i) => fardPerson(s.varld!, f, i)), r);
   fl.fard = f.id;
   const h = radNr(s.varld!, s.varld!.huvud); if (h) fl.chans = vinstChans(r, h, f.anfall!); // det världen räknade med, för npm run strid (steg 15.1.152)
   count(s, 'varldsanfall');

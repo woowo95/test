@@ -1,0 +1,35 @@
+{
+ "id": "plagg-slunga",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f8_slunga, version 1), inlagd i steg 16.3.413",
+ "om": "Slungan hängande ur handen, svingad över huvudet när armen är lyft och instucken i bältet bakifrån. Den syns inte i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 0, "y": 1, "rader": [
+    "q..",
+    "q.q",
+    "q.q",
+    "HGF",
+    ".F."
+  ] },
+  "sida framfor": { "x": 0, "y": 1, "rader": [
+    "q..",
+    "q.q",
+    "q.q",
+    "HGF",
+    ".F."
+  ] },
+  "sida lyfta framfor": { "x": 0, "y": -5, "rader": [
+    "....w.",
+    "...HG.",
+    "..qGF.",
+    ".qq..w",
+    "q....."
+  ] },
+  "bak framfor": { "fast": "hoft", "x": 12, "y": 11, "rader": [
+    "q.",
+    "qq",
+    "HG",
+    "FF"
+  ] }
+ }
+}

@@ -325,7 +325,7 @@ SCENARIER.motkraft = {
       const c = i ? nyInvanare(t, 'k', 6) : barn; c.mother = mor.id; c.father = far.id;
       mor.troStyrka = Math.max(mor.troStyrka ?? 0, SIM.KULT.nodTro); mor.bonNodD = undefined;
       mor.bonVan = { t: t.now, o: 'nara', vem: c.id, x: Math.floor(mor.x), y: Math.floor(mor.y) };
-      SIM.die(t, c, 'sjukdom'); t.now += SIM.HOUR; SIM.kultTimme(t, 1);
+      SIM.die(t, c, 'sjukdom'); t.now += SIM.HOUR; SIM.kultTimme(t);
     }
     const efter = SIM.living(t).filter(q => q.tro === tro).length;
     return [

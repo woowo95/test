@@ -54,6 +54,7 @@ import { Varlden, varldMark } from './varlden';
 import { LANDMARKEN, byPlats, kandPlats, varldPlatserPa, varldPlatsNr, type VarldPlats } from './landmarken';
 import { clamp } from './slump';
 import { ryggsack } from './utrustning';
+import { snoTarAv } from './gang';
 import { Tamdjur, tamArt, tamdjurOf, tamEg, tamVarde } from './tamdjur';
 import { FORDON, lassAv, lediga, taFordon, valjDragfordon, type FordonRad, type Underlag } from './fordon';
 import { ledigtTing, tingOf, type Ting } from './agande';
@@ -70,6 +71,7 @@ import type { Skill } from './typer';
 import { kommHem } from './ute';
 import { larOrt, O_BESOKT, O_KANT, radBesoker } from './ort';
 import { findL } from './minne';
+import { slaktRel } from './gastrel';
 import { BYSORTER, radNr, type VarldRad } from './radtal';
 import { byPaslag, gruppAv, radHar, radPaslag, radPrisAndras, radTar } from './priser';
 import { rnd } from './slump';
@@ -84,6 +86,7 @@ import { PAB, pabud } from './styre';
 import { avslutaUppdrag, kravPassar, ruinRad, saFynd, taRuin, uppdragDef, uppdragNr, uppdragVid, UPPDRAGTAL } from './uppdrag';
 import { handelse, ryktbarhet, RYKTE } from './rykten';
 import { DJUR } from './redskap';
+import { djurDodat } from './seder';
 import { handelsPris } from './handel';
 import { notis } from './notiser';
 import { ARMAR, BEN, FOTTER, HANDER, HALSA, VARD, halsaSteg, skada, vardGor, vardKalla, vardKan, type Kroppsdel, type SkadaTyp } from './halsa';
@@ -92,9 +95,9 @@ import { DODSORSAKER, die, type Dodsorsak } from './liv';
 import { GRODOR, rutorAv } from './odling';
 import { TORKA } from './torka';
 import { BYREL, byHandelse, gavaRel } from './byrel';
-import { kronika } from './historik';
+import { kronikaBer } from './historik';
 import { antal, han, heltOrd, hans, honom, horText, och, spelTid, stor, tal } from './ord';
-import { kronikaBer } from './berattelser';
+import { personFalt } from './berattelser';
 import { tanke } from './tankar';
 import { upplev } from './uppvaxt';
 import { SAMTAL } from './samtal';
@@ -125,7 +128,7 @@ export const RESA = balans('resa', {
   // farten (steg 11.5.7)
   fartBarn: 0.75, fartGammal: 0.75, fartBen: 0.5, // barn och gamla, och den med skadade ben (ner till så här)
   lastFran: 0.5, lastMin: 0.8, // lasten bromsar över så stor del av bärförmågan, jämnt ner till lastMin vid full last
-  snoFran: 0.3, snoFart: 0.8, // så mycket snö på marken, och farten i den
+  snoFran: 0.3, snoFart: 0.8, // så mycket snö på marken, och farten i den för den som går utan snöskor (resSnoFart)
   dagTim: 12, // timmar i gång per dygn (dagsljuset, isLight)
   // besöket hos en rad (steg 11.5.8)
   besokInst: 2, // så mycket bättre blir inställningen hos byn som får besök
@@ -139,10 +142,10 @@ export const RESA = balans('resa', {
   // turnén (steg 11.8.18)
   turneGava: 30, // gåvan (i grundvärde, hela saker) en grannby ger den bästa, som hela byn talar om, efter ett framträdande; mindre för den mindre kända och skickliga
   turneVan: 10, // grannbyn måste tycka så här bra om byn (hållningen, -100 till 100) för att ta emot en turné
+  slaktVarde: 0.2, // det väntade värdet av att hälsa på släkt och nära vänner i en grannby, per poäng i relationen till dem (arbetstimmar; släkt har 25 från början, REL.slakt)
   seVarde: 15, // det väntade värdet av att se en plats man bara hört rykten om, för en medelmåttigt nyfiken (arbetstimmar)
   omvag: 1.5, // en väg ingen gått räknas som fågelvägen gånger så här mycket
   poangTim: 1, // så ofta (timmar i spelet) resans poäng för varje plats räknas om (steg 12.1.11)
-  faraDygn: 0.04, // ledens fara per dygn på vägen i valet av resa: ett fast tal, inte räknat ur vägens händelser
   // kallelsen (steg 11.5.11)
   kraftPerFara: 15, // den kraft sällskapet behöver per del av ledens fara (en medelstark vuxen har kraften 1)
   foljMod: 0.4, foljTycke: 0.4, foljNyfiken: 0.3, foljSlump: 0.6, // viljan att följa med: modet, tycket om ledaren, nyfikenheten och slumpen ...
@@ -366,16 +369,16 @@ export function vagSkada(s: State, o: VattenResa, fl: { per: VagStot[] }, vb = v
 }
 // vägens väntade förluster längs rutorna (vagForlust, med risken där varje ruta ligger) för n resenärer, ett snitt över rutorna
 export function vagForlustLangs(s: State, rutor: readonly number[], n: number) {
-  if (!rutor.length) return { tim: 0, mat: 0, per: [] as VagStot[] };
-  let tim = 0, mat = 0, m = 0;
+  if (!rutor.length) return { tim: 0, mat: 0, fara: 0, per: [] as VagStot[] };
+  let tim = 0, mat = 0, fara = 0, m = 0;
   const per = new Map<string, VagStot>();
   const steg = Math.max(1, Math.floor(rutor.length / 12));
   for (let j = 0; j < rutor.length; j += steg) {
     const x = vagForlust(s, { id: -1, by: -1, ledare: -1, medl: [], djur: [], fordon: [], mal: -1, skal: 'handel', skede: 'ute', borjan: 0, t: 0, pack: {}, insatser: [], dagbok: [], fardAv: { id: -1, n }, ruta: rutor[j] });
-    tim += x.tim; mat += x.mat; m++;
+    tim += x.tim; mat += x.mat; fara += x.fara; m++;
     for (const h of x.per) { const e = per.get(h.id); if (e) e.dygn += h.dygn; else per.set(h.id, { ...h }); }
   }
-  return { tim: tim / m, mat: mat / m, per: [...per.values()].map(h => ({ ...h, dygn: h.dygn / m })) };
+  return { tim: tim / m, mat: mat / m, fara: fara / m, per: [...per.values()].map(h => ({ ...h, dygn: h.dygn / m })) };
 }
 // de behållare för vatten (sakerna med klunkar) som behövs för att resan inte ska ge någon skada av törst (vattenLangsVagen):
 // en i taget ur sorterna i deras ordning (resKarl: flest klunkar för vikten först, så många som finns av var), högst
@@ -404,7 +407,7 @@ export const RESMAL = {
   handel: { namn: 'Handel', resa: 'en handelsresa', mal: ['by', 'handelslager'], stannar: 1 },
   uppdrag: { namn: 'Uppdrag', resa: 'ett uppdrag', mal: ['by', 'ruin', 'helig', 'gravhog', 'runsten', 'fyndplats', 'utpost', 'rovarlager', 'gomma', 'karavanrest'], stannar: 1 },
   turne: { namn: 'Turné', resa: 'en turné', mal: ['by'], stannar: 1 },
-  slakt: { namn: 'Besök hos släkt', resa: 'ett besök hos släkten', mal: ['by'], stannar: 2 },
+  slakt: { namn: 'Besök hos släkt', resa: 'en släktresa', kort: 'en färd', syfte: ' för att hälsa på släkt och vänner', mal: ['by'], stannar: 2 },
   se: { namn: 'Se en plats', resa: 'en färd för att se platsen', kort: 'en färd', syfte: ' för att se platsen', mal: ['ruin', 'helig', 'gravhog', 'runsten', 'fyndplats', 'karavanrest', 'rastplats', 'by', 'handelslager', 'utpost'], stannar: 0.25 },
   sandebud: { namn: 'Sändebud', resa: 'en färd som sändebud', kort: 'en färd', syfte: ' som sändebud', mal: ['by'], stannar: 1 },
   budbarare: { namn: 'Budbärare', resa: 'en färd med ett bud', kort: 'en färd', syfte: ' med ett bud', mal: ['by'], stannar: 0.25 }, // den som utlyst ett uppdrag skickar det till en grannby (steg 11.8.13, utlysa.ts)
@@ -1259,11 +1262,19 @@ export function lastFartAv(bar: number, vikt: number) {
   const x = bar > 0 ? vikt / bar : 1;
   return x <= RESA.lastFran ? 1 : Math.max(RESA.lastMin, 1 - (1 - RESA.lastMin) * (x - RESA.lastFran) / (1 - RESA.lastFran));
 }
+// snöns fart på resan (Farten i tal, steg 16.3.272): snön bromsar till RESA.snoFart för dem som går utan snöskor, och snöskorna
+// tar bort samma del av bromsen som i byn (snoTar i klader.ts). tar = den del av bromsen som är borta för varje resenär;
+// sällskapets broms är snittet av dem, efter hur många som bär snöskor
+export function resSnoFart(s: State, tar: () => number[]) {
+  if (snoPaMarken(s) < RESA.snoFran) return 1;
+  const l = tar();
+  return 1 - (1 - RESA.snoFart) * (1 - (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0));
+}
 // en resas fart (Farten i tal, steg 16.3.310): den långsammaste av farterna (en frisk vuxen 1) gånger båren (bar), lastens,
-// snöns och orkens fart; ett ställe för huvudbyns sällskap (sallskapFart) och världens färder (fardFart i fardresa.ts)
-export function resFart(s: State, farter: number[], bar: number, last: number, sl: { behov?: ResBehov }, ork?: number) {
+// snöns (sno, resSnoFart) och orkens fart; ett ställe för huvudbyns sällskap (sallskapFart) och världens färder (fardFart i fardresa.ts)
+export function resFart(farter: number[], bar: number, last: number, sno: number, sl: { behov?: ResBehov }, ork?: number) {
   const lang = farter.length ? Math.min(...farter) : 1;
-  return lang * bar * last * (snoPaMarken(s) >= RESA.snoFran ? RESA.snoFart : 1) * orkFart(sl, ork);
+  return lang * bar * last * sno * orkFart(sl, ork);
 }
 export function sallskapFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const buren = om.buren ?? sl.buren ?? [], bars = new Set(buren.map(b => b[0]));
@@ -1272,7 +1283,9 @@ export function sallskapFart(s: State, sl: Sallskap, om: FartOm = {}) {
   const farter = [...folk.map(p => { const h = ridHast(s, sl, p.id); return h ? ryttarFart(h) : Math.min(1, personFart(s, p)); }), ...djur.map(d => tamEg(d).snabbhet)];
   const dd = dragdjur(s, sl), f = vagnRad(sl);
   if (dd && f && sl.ruta !== undefined) farter.push(vagnFartPa(s, f, dd, sl.ruta)); // vagnen i sin fart på rutans underlag (steg 12.1.10)
-  return resFart(s, farter, buren.some(b => b[1] === 'bar') ? RESA.barFart : 1, lastFart(s, sl, om), sl, om.ork);
+  // snöskorna hjälper den som går; under ryttaren går hästen i snön
+  const sno = resSnoFart(s, () => folk.map(p => ridHast(s, sl, p.id) ? 0 : snoTarAv(s, p)));
+  return resFart(farter, buren.some(b => b[1] === 'bar') ? RESA.barFart : 1, lastFart(s, sl, om), sno, sl, om.ork);
 }
 // vägen bort till målet, eller hem igen från rutan där sällskapet står: målet kan vara borta och glömt (steg 12.1.246)
 function satVag(s: State, sl: Sallskap, bort: boolean) {
@@ -1350,8 +1363,8 @@ function seLangs(s: State, sl: Sallskap, fran: number, t: number, dt: number) {
 // sällskapet är hemma: resenärerna kommer in vid kanten de gick ut från, och djuren med dem
 export function hemkomst(s: State, sl: Sallskap, t: number) {
   const in_ = sl.ut?.kant ?? bynsMitt(s), b = sl.behov;
-  // var och en tar med sig sällskapets mättnad, vätska och ork (steg 15.1.89)
-  if (b) for (const p of resenarer(s, sl)) if (ute(p)) { p.hunger = b.matt; p.torst = b.vatska; p.rest = b.ork; }
+  // var och en tar med sig sällskapets mättnad, vätska och ork (steg 15.1.89). Orken på resan kommer av nattens sömn, så den är också sömnbehovet (steg 16.1.140)
+  if (b) for (const p of resenarer(s, sl)) if (ute(p)) { p.hunger = b.matt; p.torst = b.vatska; p.rest = p.somn = b.ork; }
   for (const p of resenarer(s, sl)) if (ute(p)) { const borta = t - (p.ute ?? t); kommHem(s, p, in_.x, in_.y); tanke(p, 'komHem', t); upplev(s, p, 'resaBarn'); if (borta >= RYKTE.berestDygn * DAY) handelse(s, p, 'reste'); } // (steg 12.1.131)
   for (const d of s.tamdjur ?? []) if (sl.djur.includes(d.id) && d.ute !== undefined) { delete d.ute; d.x = in_.x; d.y = in_.y; }
   vagnHem(s, sl, in_.x, in_.y);
@@ -1385,7 +1398,7 @@ function budFram(s: State, sl: Sallskap, r: import('./radtal').VarldRad, t: numb
   const fran = sl.av === 'kyrkan' ? 'kyrkans' : 'byns';
   const text = `Bar ${fran} ${sl.ton === 'besked' ? 'vänliga' : 'ovänliga'} besked till ${r.namn}${gav.length ? ` och gav ${och(gav)}` : ''}.`;
   dagbok(s, sl, 'besked', text, t);
-  kronika(s, `Ett sändebud ${text.charAt(0).toLowerCase()}${text.slice(1)}`, 'sandebud');
+  kronikaBer(s, 'k_sandebudUt', sl.id, { fran, ton: sl.ton === 'besked' ? 'vänliga' : 'ovänliga', by: r.namn, gava: gav.length ? ` och gav ${och(gav)}` : '' });
   count(s, sl.ton === 'besked' ? 'sandebud ut vänligt' : 'sandebud ut ovänligt');
   sl.ton = undefined; // beskedet är framfört
 }
@@ -1480,8 +1493,9 @@ export function radBesok(s: State, sl: Sallskap, t: number) {
     }
   }
   // mötet: byn minns resenärerna som mött huvudbyn, och inställningen blir lite bättre
+  // (i en väckt by, r.vaken, blir de som besökarna verkligen pratat med fasta när byn somnar: nyaFasta i vacktfasta.ts, steg 16.3.357)
   const mott = r.fasta.filter(f => f.roll === 'mott').length;
-  if (mott < RESA.mott) {
+  if (!r.vaken && mott < RESA.mott) {
     const kon = rnd(s, 'resa') < 0.5 ? 'm' : 'k';
     r.fasta.push({ namn: makeName(s, kon, 'resa'), kon, fodd: Math.round(t - (18 + rnd(s, 'resa') * 30) * DAY), roll: 'mott' });
   }
@@ -1569,7 +1583,7 @@ function delaHemma(s: State, sl: Sallskap) {
 // hört rykten om (se). Värdet är vinsten byn tror på (det trodda priset hos byns klan minus handelspriset hemma, ett okänt pris
 // räknas som 1) eller nyfikenheten, delat med dygnen borta och resenärerna, gånger lusten (nyfikenhet och mod, färdigheten
 // Handel på en handelsresa), gånger hur väl förråden hemma räcker resan ut (bristen hemma), och ledens fara drar ner det för
-// den försiktiga. Dygnen är den sparade vägens, annars fågelvägen gånger omvag; ingen väg räknas i valet.
+// den försiktiga. Dygnen och faran är den sparade vägens, annars fågelvägens (dygnen gånger omvag); ingen väg räknas i valet.
 const ingenDod = (s: State, a: number | 'by') => { if (a === 'by') return undefined; const p = s.people.find(q => q.id === a); return p && alive(p) ? a : undefined; }; // den dödes del går till byn
 // resan ställs in: den som kör ställer vagnen där hen står (eller vid kanten, om den redan var ute), och den bärs till förrådet
 function vagnTillbaka(s: State, sl: Sallskap) {
@@ -1634,6 +1648,26 @@ function dygnDit(s: State, fran: { x: number; y: number }, till: { x: number; y:
   const sparad = sparadVag(vl, 'fots', a, b);
   return (sparad ? sparad.kostnad : Math.hypot(till.x - fran.x, till.y - fran.y) * RESA.omvag) / VARLD.gangPerDygn;
 }
+// rutorna dit som personen räknar dem: den sparade vägens, annars fågelvägens
+function rutorDit(s: State, fran: { x: number; y: number }, till: { x: number; y: number }) {
+  const vl = s.varld!, v = varldMark(s)!, sparad = sparadVag(vl, 'fots', fran.y * v.w + fran.x, till.y * v.w + till.x);
+  if (sparad) return vagRutor(sparad, v.w);
+  const dx = till.x - fran.x, dy = till.y - fran.y, n = Math.max(1, Math.abs(dx), Math.abs(dy));
+  return Array.from({ length: n + 1 }, (_, j) => Math.round(fran.y + dy * j / n) * v.w + Math.round(fran.x + dx * j / n));
+}
+// ledens fara per dygn på vägen från hemmet till en plats (steg 16.3.266, Lederna i tal): risken för vägens händelser som kan skada
+// en resenär (skadar i VAGHANDELSER), räknad på vägens rutor (vagForlustLangs): högre på obanad mark och nära ett rövarläger.
+// Den räknas en gång i timmen per plats och är densamma för alla som väger resan
+const ledFaraMinne = new WeakMap<State, { h: number; m: Map<number, number> }>();
+TIMMINNEN.ledFara = { ut: s => { const e = ledFaraMinne.get(s); return e && { h: e.h, m: [...e.m] }; }, in: (s, v) => { const o = v as { h: number; m: [number, number][] }; ledFaraMinne.set(s, { h: o.h, m: new Map(o.m) }); } };
+function ledFara(s: State, hem: VarldPlats, mal: VarldPlats) {
+  const h = Math.floor(s.now / (RESA.poangTim * HOUR));
+  let e = ledFaraMinne.get(s);
+  if (e?.h !== h) ledFaraMinne.set(s, e = { h, m: new Map() });
+  let f = e.m.get(mal.nr);
+  if (f === undefined) e.m.set(mal.nr, f = vagForlustLangs(s, rutorDit(s, hem, mal), 1).fara);
+  return f;
+}
 export interface ResPlan { mal: number; namn: string; skal: ResmalId; uppdrag?: number; varde: number; dygn: number; fara: number; sc: number; varor: [string, number][]; kop?: [string, number][] }
 // resans poäng för varje plats räknas en gång per RESA.poangTim timmar och person (steg 12.1.11): målen med poängen utan byns
 // förråd, som bara är en faktor. En resenär väljer alltså på poäng som kan vara en timme gammal (sex minuter i verkligheten)
@@ -1692,6 +1726,11 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
       const g = RESA.turneGava * turneKraft(s, p);
       if (g > varde) { skal = 'turne'; varde = g; varor = []; kop = []; }
     }
+    // besöket hos släkten och de nära vännerna (steg 16.3.268): relationen till dem som bor där
+    if (skal !== 'sandebud' && q.k === 'by' && r?.syn && BYSORTER[r.sort].folk && r.tal.folk > 0) {
+      const g = RESA.slaktVarde * slaktRel(s, p, r.syn);
+      if (g > varde) { skal = 'slakt'; varde = g; varor = []; kop = []; }
+    }
     // ett uppdrag personen tror på (steg 11.8.4): den trodda belöningen gånger tilltron, mot samma kostnad och risk som annat
     let uid: number | undefined;
     // budbäraren (steg 11.8.13): ett uppdrag som p:s hushåll eller styre utlyst, till en grannby som inte vet om det
@@ -1707,8 +1746,9 @@ function resMal(s: State, p: Person, vl: Varlden, hem: VarldPlats): ResMal[] {
     }
     if (!skal && niva === O_RYKTE && (RESMAL.se.mal as readonly string[]).includes(q.k)) { skal = 'se'; varde = RESA.seVarde * ny / 10; }
     if (!skal) continue;
-    const dygn = Math.max(RESA.minDygn, 2 * dygnDit(s, hem, q) + (nere ?? RESMAL[skal].stannar));
-    const fara = 1 - Math.exp(-RESA.faraDygn * dygn), forsiktig = clamp((20 - mod) / 10, 0, 2);
+    const vagen = 2 * dygnDit(s, hem, q), dygn = Math.max(RESA.minDygn, vagen + (nere ?? RESMAL[skal].stannar));
+    // faran gäller dygnen på vägen: framme händer inget av vägens händelser
+    const fara = 1 - Math.exp(-ledFara(s, hem, q) * vagen), forsiktig = clamp((20 - mod) / 10, 0, 2);
     const lust = (ny + mod) / 20, dygnR = Math.round(dygn * 100) / 100;
     // räcker inte den mat som håller är dagarna utan mat en kostnad, som när maten tar slut (steg 15.1.93)
     const saknas = matUtan(s, Math.ceil(matPerResenar() * dygn * marginal(p) - 1e-9)), utanMat = saknas / matPerResenar() * RESA.hungerKost;
@@ -1968,7 +2008,7 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   const upp = u ? u.hur === 'klart' ? ` Uppdraget ${un} klarades${sakLista(u.fick) ? `, och de fick ${sakLista(u.fick)}` : ''}.` : u.hur === 'tomt' ? ` Platsen för uppdraget ${un} var tom.` : ` Uppdraget ${un} gick inte att klara.` : '';
   log(s, text + upp, 'world', folk.map(p => p.id)).resa = sl.id; // minnet hos dem som var med (personens logg)
   notis(s, 'resa', text + upp, folk.map(p => p.id), undefined, { resa: sl.id });
-  if (u) { kronika(s, `${text}${upp}`, 'uppdrag'); count(s, 'uppdrag berättat'); } // uppdragets redogörelse (steg 11.8.7)
+  if (u) { kronikaBer(s, 'k_uppdrag', sl.id, { folk: och(folk.map(p => p.name)) || 'sällskapet', resa: RESMAL[sl.skal].resa, mal: malNamn(s, sl) ? ` till ${malNamn(s, sl)}` : '', borta: spelTid(dygn * DAY), uppdrag: upp }); count(s, 'uppdrag berättat'); } // uppdragets redogörelse (steg 11.8.7)
   // en vanlig resa (utan uppdrag och turné) står i krönikan med mallen k_resa (steg 12.1.233)
   else if (sl.turne === undefined && led) kronikaBer(s, 'k_resa', sl.id, { folk: och(folk.map(p => p.name)), resa: (RESMAL[sl.skal] as ResmalDef).kort ?? RESMAL[sl.skal].resa, syfte: (RESMAL[sl.skal] as ResmalDef).syfte ?? '', ranad: !!sl.forlust?.length, tom: sl.borta === 1, red: (sl.rider?.length ?? 0) >= sl.medl.length, mal: malNamn(s, sl) || 'grannbyn', borta: spelTid(dygn * DAY), De: folk.length > 1 ? 'De' : stor(han(led)) });
   // ryktet och upplevelsen (steg 11.8.17): de som ser sällskapet komma hem med ett klarat uppdrag får intrycket äventyrare om var
@@ -1976,7 +2016,7 @@ export function redogorelse(s: State, sl: Sallskap, t: number) {
   if (sl.turne !== undefined) { // turnén (steg 11.8.18): den som uppträdde får en bedrift, och krönikan en rad
     const p = folk.find(x => x.id === sl.ledare);
     const r = slMal(s, sl);
-    if (p) { handelse(s, p, 'turne', undefined, r?.namn ?? 'grannbyn'); kronika(s, `${p.name} kom hem från en turné till ${r?.namn ?? 'grannbyn'}${sl.turne ? ` med ${heltOrd(sl.turne, true)} silver i gåva` : ''}.`, 'grannar'); }
+    if (p) { handelse(s, p, 'turne', undefined, r?.namn ?? 'grannbyn'); kronikaBer(s, 'k_turne', p.id, { ...personFalt(p), by: r?.namn ?? 'grannbyn', gava: sl.turne ? ` med ${heltOrd(sl.turne, true)} silver i gåva` : '' }); }
   }
   if (u) for (const p of folk) {
     if (u.hur === 'klart') { handelse(s, p, 'uppdrag', undefined, u.namn.toLowerCase()); tanke(p, 'klaradeUppdrag', t, { namn: u.namn.toLowerCase(), v: UPPDRAGTAL.glad, tid: UPPDRAGTAL.tanke * DAY }); }
@@ -2001,7 +2041,7 @@ export function redogorelseAv(s: State, id: number): Redogorelse | undefined {
 // som ändrar den (den bästa resenärens, fardighet; ett fynd blir vanligare, det andra ovanligare) och utfallet (gor). Risken är
 // en chans per tid: under en bit på dt sekunder sker händelsen med chansen 1 − e^(−risk·dt/dygn). Händelserna sker på vägen
 // (inte framme) och skrivs i dagboken. Här finns de ofarliga raderna; sjukdom, olycka, rån och rovdjur kommer senare.
-export interface VagHandelseDef { namn: string; dygn: number; fardighet?: Skill; okar?: true; risk?: (s: State, sl: Sallskap, t: number) => number; gor: (s: State, sl: Sallskap, t: number) => void; fard?: (s: State, sl: Sallskap, t: number) => void; tim?: number | (() => number); matTar?: () => number; tappar?: number } // tim: timmarna händelsen tar; matTar: portionerna den tar ur packningen; tappar: de saker som inte är mat den tar ur packningen, en vattensäck när färden bär sådana (vagSkada, steg 15.2.14); fard: utfallet för en färd från en by i världen, i hela personer, när det skiljer sig (steg 15.1.87)
+export interface VagHandelseDef { namn: string; dygn: number; fardighet?: Skill; okar?: true; risk?: (s: State, sl: Sallskap, t: number) => number; gor: (s: State, sl: Sallskap, t: number) => void; fard?: (s: State, sl: Sallskap, t: number) => void; tim?: number | (() => number); matTar?: () => number; tappar?: number; skadar?: true } // skadar: händelsen kan skada eller döda en resenär, så risken för den är ledens fara (ledFara, steg 16.3.266); tim: timmarna händelsen tar; matTar: portionerna den tar ur packningen; tappar: de saker som inte är mat den tar ur packningen, en vattensäck när färden bär sådana (vagSkada, steg 15.2.14); fard: utfallet för en färd från en by i världen, i hela personer, när det skiljer sig (steg 15.1.87)
 // en färd från en by i världen som går genom vägens händelser (steg 15.1.87): fardresa.ts sätter krokarna (den importerar resa.ts)
 export const FARDVAG: { dor?: (s: State, sl: Sallskap, n: number, orsak: Dodsorsak, t: number) => void; skadad?: (s: State, sl: Sallskap, n: number) => void } = {};
 // så många som går: färdens folk, eller sällskapets levande resenärer
@@ -2025,16 +2065,17 @@ const FARD_FARDIGHET = 10;
 const basta = (s: State, sl: Sallskap, k: Skill) => sl.fardAv ? FARD_FARDIGHET : Math.max(0, ...resenarer(s, sl).map(p => p.skill[k] ?? 0));
 // de väntade timmarna per dygn på vägen som vägens händelser tar (chansen per dygn gånger timmarna, VagHandelseDef.tim), för
 // sällskapet sl där det står, eller med rutans grundrisk; och de väntade portionerna per dygn som vargarna tar (matTar)
+// fara: riskerna per dygn för de händelser som kan skada en resenär (skadar), sammanlagt (steg 16.3.266)
 // per: varje händelse som tar tid eller mat, med hur många som väntas per dygn och vad en tar (vagSkada, steg 15.2.14)
 export interface VagStot { id: string; dygn: number; tim: number; mat: number; sak: number }
-export function vagForlust(s: State, sl?: Sallskap): { tim: number; mat: number; per: VagStot[] } {
-  let tim = 0, mat = 0;
+export function vagForlust(s: State, sl?: Sallskap): { tim: number; mat: number; fara: number; per: VagStot[] } {
+  let tim = 0, mat = 0, fara = 0;
   const per: VagStot[] = [];
   for (const id of vagHandelseIds()) {
     const h = VAGHANDELSER[id]!, r = sl ? vagRisk(s, sl, id) : h.dygn, ht = typeof h.tim === 'function' ? h.tim() : h.tim ?? 0, hm = h.matTar?.() ?? 0, hs = h.tappar ?? 0;
-    tim += r * ht; mat += r * hm; if ((ht > 0 || hm > 0 || hs > 0) && r > 0) per.push({ id, dygn: r, tim: ht, mat: hm, sak: hs });
+    tim += r * ht; mat += r * hm; if (h.skadar) fara += r; if ((ht > 0 || hm > 0 || hs > 0) && r > 0) per.push({ id, dygn: r, tim: ht, mat: hm, sak: hs });
   }
-  return { tim, mat, per };
+  return { tim, mat, fara, per };
 }
 export const VAGHANDELSER: Record<string, VagHandelseDef> = {
   vilse: {
@@ -2066,7 +2107,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
   },
   // sjukdom och olycka (steg 11.5.16): en resenär får en riktig sjukdom eller skada, som vårdas med det sällskapet har med sig
   sjukdom: {
-    namn: 'Sjukdom', dygn: 0.03, fardighet: 'lakekonst',
+    namn: 'Sjukdom', dygn: 0.03, fardighet: 'lakekonst', skadar: true,
     gor: (s, sl, t) => {
       const folk = resenarer(s, sl).filter(p => !p.sjuk);
       if (!folk.length) return;
@@ -2086,7 +2127,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
     },
   },
   olycka: {
-    namn: 'Olycka', dygn: 0.02,
+    namn: 'Olycka', dygn: 0.02, skadar: true,
     risk: (s, sl) => { const vl = s.varld; return vl && sl.ruta !== undefined && ledKlass(vl, sl.ruta) === 'obanad' ? RESA.olyckaObanad : 1; },
     gor: (s, sl, t) => {
       const folk = resenarer(s, sl);
@@ -2115,6 +2156,7 @@ export const VAGHANDELSER: Record<string, VagHandelseDef> = {
       const chans = RESA.viltMin + (1 - RESA.viltMin) * basta(s, sl, 'jakt') / 20;
       if (resRnd(s, sl) < chans) {
         sl.pack.kott = (sl.pack.kott ?? 0) + RESA.viltKott; count(s, 'resa fällde vilt');
+        const med = resenarer(s, sl); djurDodat(s, med, DJUR.kanin.sak, { folk: med, now: t }); // viltet är en hare (viltKott), och de som är med vet om det (steg 16.3.322)
         dagbok(s, sl, 'vilt', `Fick syn på vilt och fällde det; ${antal(RESA.viltKott, 'kott')} i packningen.`, t);
       } else dagbok(s, sl, 'vilt', 'Fick syn på vilt, men det kom undan.', t);
     },
@@ -2334,6 +2376,7 @@ export const MATSLUT: Record<string, MatslutDef> = {
     gor: (s, sl, l, t) => {
       const d = (s.tamdjur ?? []).find(x => x.id === l.djur!.id);
       if (!d) return;
+      const med = resenarer(s, sl); djurDodat(s, med, tamArt(d.art).slaktas, { ord: tamArt(d.art).ord, folk: med, now: t }); // (steg 16.3.322)
       d.dog = t; sl.djur = sl.djur.filter(id => id !== d.id);
       sl.pack[l.djur!.kott] = (sl.pack[l.djur!.kott] ?? 0) + l.djur!.m;
       count(s, 'resa slaktade'); dagbok(s, sl, 'mat', `Maten tog slut; slaktade ${tamArt(d.art).ord[3]} och fick ${antal(l.djur!.m, l.djur!.kott)}.`, t);

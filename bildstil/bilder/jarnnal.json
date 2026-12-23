@@ -17,24 +17,10 @@
  "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
+  "T": "#8a9c9e",
   "S": "#61767a",
-  "T": "#8a9c9e"
+  "R": "#3e5156"
  },
  "om": "En rak, tunn nål som ligger snett från nedre vänstra hörnet till övre högra och fyller rutan på 6 gånger 9 punkter, med spetsen uppe till höger, där den pekar ut från handen när den hålls. Skaftet är en diagonal linje två punkter bred: överkanten i skiffer3 och skiffer2 med korn, underkanten i skiffer1 och en kontur i skiffer0 som smalnar av till en enda punkt i spetsen. Nere till vänster vidgas änden till en liten oval på tre gånger tre punkter, med en genomskinlig punkt i mitten som öga och en enda glanspunkt i skiffer3 på den övre vänstra kanten. Järnnålen är 6 × 9 punkter och ligger snett från nedre vänster till övre höger. Spetsen uppe till höger är en enda punkt i skiffer0. Skaftet är två punkter brett: ovansidan i skiffer3 och skiffer2 som byts av för kornets skull, undersidan i skiffer1 och konturen runt om i skiffer0. Nere till vänster vidgas änden till en oval på 3 × 3 punkter med en genomskinlig punkt i mitten som öga. Ovalen har en enda glanspunkt i skiffer3 uppe till vänster och skiffer1 på den skuggade högra och nedre sidan. Granskningen: Skaftet var tre till fyra punkter brett med kontur på båda sidor, så nålen läste som en kil eller ett blad. Nu är skaftet två punkter brett som idén säger: den ljusa övre kanten i skiffer3 och skiffer2 växlar punkt för punkt, och den mörka undre kanten i skiffer1 och skiffer0 ligger nere till höger, mot ljuset. Diagonalen går obruten från spetsen, en enda punkt i skiffer0 uppe till höger, ner till ögat nere till vänster. Ögat är en liten oval på tre gånger tre punkter med en genomskinlig punkt i mitten. Glanspunkten i skiffer3 sitter på ovalens övre vänstra kant, och den nedre högra kanten är tecknad i skiffer0. Den ljusa sidan har ingen egen kontur, så att nålen förblir tunn. De ljusa grå tonerna skiljer sig ändå tydligt från det olivgröna gräset. Bilden är fortfarande 6 × 9 punkter och fyller rutan, och den är liten och smal bredvid kolonisten.",
- "vald": 1,
- "forra": {
-  "ritad": 1,
-  "rader": [
-   ".....Q",
-   "....TQ",
-   "...SR.",
-   "...TQ.",
-   "..SR..",
-   "..TQ..",
-   ".TR...",
-   "S.Q...",
-   ".Q...."
-  ]
- }
+ "vald": 1
 }

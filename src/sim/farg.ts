@@ -115,7 +115,7 @@ function badbart(s: State, p: Person): Badbart[] {
 // (raden farga i FORBATTRA, val.ts). Bara den vuxna som kan Färgning, med ett örtkök, vatten och en ledig kruka. Mattan ger
 // inget anseende; den bärs till örtköket och badas hel, med samma växter som ett plagg
 export function fargVal(s: State, p: Person, utanVatten = false) {
-  if (!kanFarga(s, p) || !stationFor(s, 'farga', p) || !(utanVatten || harReceptVatten(s)) || !ledigKruka(s)) return undefined; // utanVatten: färgar hen om vattnet fanns (steg 15.1.214)
+  if (!kanFarga(s, p) || !stationFor(s, 'farga', p) || !(utanVatten || harReceptVatten(s)) || !ledigKruka(s, 0, p)) return undefined; // utanVatten: färgar hen om vattnet fanns (steg 15.1.214)
   const saker = badbart(s, p);
   if (!saker.length) return undefined;
   const hunger = byHunger(s);
@@ -166,7 +166,7 @@ export function fargaKlar(s: State, p: Person, tk: Task) {
   const t = matta ? undefined : allaTing(s).find(q => q.id === tk.ref && q.agare === p.id && (q.bar === undefined || q.bar === p.id) && tarFarg(q.k));
   if ((!t && !m) || !bad) return;
   const a = badAv(s, p, bad);
-  if (!a || !harReceptVatten(s) || !ledigKruka(s)) { count(s, 'fargMiste'); return; }
+  if (!a || !harReceptVatten(s) || !ledigKruka(s, 0, p)) { count(s, 'fargMiste'); return; }
   for (const [k, n] of Object.entries(a)) takeMaterial(s, p, k, n);
   taReceptVatten(s); // vattnet ur säcken; krukan står kvar tom
   const fore = (t ?? m)!.farg, blir = efterBad(fore, bad);
@@ -184,7 +184,7 @@ function banerBad(s: State, p: Person, ref: number | undefined, bad: string) {
   const b = banerAttFarga(s).find(q => q.id === ref);
   if (!b || b.fargMal![0] !== bad) return;
   const a = badAv(s, p, bad);
-  if (!a || !harReceptVatten(s) || !ledigKruka(s)) { count(s, 'fargMiste'); return; }
+  if (!a || !harReceptVatten(s) || !ledigKruka(s, 0, p)) { count(s, 'fargMiste'); return; }
   for (const [k, n] of Object.entries(a)) takeMaterial(s, p, k, n);
   taReceptVatten(s);
   const fl = { ...b.flagga! }; if (fl.f1 === undefined) fl.f1 = bad as FargId; else fl.f2 = bad as FargId;
