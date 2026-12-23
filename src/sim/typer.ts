@@ -233,7 +233,7 @@ export interface Task {
 
 // smyget mot djuret id (jakt.ts, steg 16.3.400): v = vapnet, stopp = så nära (rutor) hen tänker gå, nara = ända fram för att
 // sticka eller gripa, skramd = gruppen var redan skrämd, fart = del av gångfarten nu. runt = hen går först runt till
-// motvindssidan, r rutor från djuret åt hållet h (bytt = det andra hållet gick inte). mx, my = målet för sträckan hen går, vald
+// motvindssidan åt hållet h (r = så långt bort hen tror att djuret som mest kan märka hen utan vind ; bytt = det andra hållet gick inte). mx, my = målet för sträckan hen går, vald
 // när djuret stod vid dx, dy och byn var byggd som i byggV; framme = sträckan mot djuret är slut. koll = nästa prövning av djuret
 export interface Smyg {
   id: number; v: string; stopp: number; nara?: true; skramd?: true; fart: number; runt?: { r: number; h: number; bytt?: true };

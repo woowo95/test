@@ -131,11 +131,12 @@ export const smygPlats = (s: State, m: { x: number; y: number }, r = 7, v = 0) =
   return undefined;
 };
 // jägaren gör ett försök från där hen står, sekund för sekund som i spelet, tills det avgörs (tk.jf); undefined när det inte blev
-// något. Klockan går under tiden; varje = det som prövas medan hen smyger
-export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void) => {
-  p.task = tk;
+// något. Klockan går under tiden; varje = det som prövas medan hen smyger, vind = åt vilket håll det blåser hela tiden (med full styrka)
+export const smygTill = (s: State, p: Person, tk: Task, varje?: () => void, vind?: number) => {
+  const blas = () => { if (vind !== undefined) Object.assign(SIM.vaderNu(s), { vind: 1, rikt: vind }); }; // vädret sparas för en tid i taget, och steget räknas från tiden där det börjar
+  p.task = tk; blas();
   if (SIM.jaktForsok(s, p, tk) < 0) return undefined;
-  for (let i = 0; i < 1200 && tk.smyg && !tk.jf; i++) { s.now += SIM.SEC * 2; SIM.jaktSteg(s, p, tk, 2); varje?.(); }
+  for (let i = 0; i < 1200 && tk.smyg && !tk.jf; i++) { blas(); s.now += SIM.SEC * 2; SIM.jaktSteg(s, p, tk, 2); varje?.(); }
   return tk.jf;
 };
 // den första platsen i ring runt mitten, varv för varv från radien rMin upp till rMax med n punkter per varv, där duger ger något

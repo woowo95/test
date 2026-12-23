@@ -52,7 +52,7 @@ export const JAKT = balans('jakt', {
   narmaFart: 0.2, // ... och längre bort, där djuret inte ser hen, med så här stor del
   kollSek: 2, // så ofta (sekunder) prövas om djuret ser den som smyger, och om det flyttat sig ...
   foljR: 1, // ... så här långt (rutor): då väljer hen en ny väg till det
-  lugnSek: 60, // har djuren sett hen och flytt står hen stilla så här länge, tills de lugnat sig
+  lugnSek: 60, // när djuren har flytt står hen stilla så här länge, tills de lugnat sig
   letaR: 30, // finns ingen kanin nära jaktplatsen går jägaren till den närmaste gruppen inom så här många rutor ...
   letaMin: 8, letaMax: 16, // ... och ser hen ingen letar hen vidare: till en ruta så här långt bort där viltkartan är hög (steg 3.10.3) ...
   letaSlump: 0.5, // ... med så här mycket slump i valet, så att jägarna inte går till samma ruta
@@ -86,9 +86,9 @@ export const MOTVIND = balans('motvind', {
   lukt: 0.4, // med vinden rakt från jägaren mot djuret ser djuret hen så här mycket längre bort (gånger blåsten), i motvind kortare
   bas: 0.25, // ... och blåsten räknas som minst så här mycket (en svag bris bär också lukten)
   runtFart: 0.3, // hen går runt till motvindssidan med så här stor del av sin gångfart ...
-  runtR: 1.2, // ... så här många gånger längre bort än där hen tror att djuret känner lukten från sidan ...
+  runtR: 1.1, runtExtra: 1.5, // ... så här många gånger längre bort, och så många rutor till, än det längsta hen tror att djuret kan märka hen på med vinden åt det hållet ...
   runtSteg: 0.8, // ... i sträckor om högst så här stor del av cirkeln (radianer) ...
-  snett: 0.5, // ... tills vinden blåser så här nära (radianer) rakt från djuret mot hen
+  snett: 0.3, // ... tills vinden blåser så här nära (radianer) rakt från djuret mot hen
   lar: 0.03, // så mycket lär sig jägaren varje gång ett djur kände lukten och flydde
   kand: 0.6, // en kunskap över detta räknas som lärd (loggas)
 });
@@ -118,7 +118,7 @@ export function jaktForlopp(f: Jaktforsok) {
   // det jägaren hämtar: det som kastades (en bit bortom haren om det missade) eller den fångade haren
   const traffad = kanin(tI), G = kast ? (f.ut === 'miss' || f.ut === 'flydde' ? { x: traffad.x + ut.x, y: traffad.y + ut.y } : traffad) : f.ut === 'fangad' ? traffad : undefined;
   const tG = G ? tI + avst(P, G) / JAKTSYN.ga + JAKTSYN.plocka : tI;
-  const E = Math.max(tG + (G ? avst(P, G) / JAKTSYN.ga : 0) + 1, tI + Math.max(f.extra, f.sett && f.ut !== 'fangad' ? JAKT.lugnSek : 0));
+  const E = Math.max(tG + (G ? avst(P, G) / JAKTSYN.ga : 0) + 1, tI + Math.max(f.extra, f.ut !== 'fangad' ? JAKT.lugnSek : 0));
   return { tK, tI, tF, tFlock, tG, E, R, P, G, ut, kast, kanin, fly: FLY };
 }
 // gruppen skräms (s.djurSkramd: gruppens id och när)
@@ -160,8 +160,9 @@ function letaPlats(s: State, p: Person) {
 // efter den som flyr. Träffen faller med avståndet mot vapnets räckvidd, så det längre vapnet har råd med marginal och den med
 // spjutet smyger närmare. Att smyga ända fram (handens räckvidd nara) ger narChans när hen inte blir sedd. Svarar avståndet;
 // nara eller kortare betyder ända fram
+const ovisshet = (jakt: number) => Math.max(JAKT.oviss, JAKT.gissa * (1 - clamp(jakt / 20, 0, 1))); // så stor del av gissningen räknar hen med att den kan slå fel
 export function valjAvstand(tror: number, jakt: number, nara: number, rack: number, kast: (d: number, osedd: boolean) => number, narChans: number) {
-  const e = Math.max(JAKT.oviss, JAKT.gissa * (1 - clamp(jakt / 20, 0, 1))), w = Math.max(0.05, e * tror / 2);
+  const e = ovisshet(jakt), w = Math.max(0.05, e * tror / 2);
   const osedd = (d: number) => 1 / (1 + Math.exp(-(d - tror) / w)); // chansen att kaninen inte sett en på avståndet d
   const varde = (d: number) => { const p = osedd(d); return p * kast(d, true) + (1 - p) * kast(Math.max(d, tror) + w, false); };
   let bast = nara * 0.5, bv = osedd(nara) * narChans;
@@ -268,10 +269,16 @@ export function jaktForsok(s: State, p: Person, tk: Task): number {
   if (mv) useK(p, 'motvind', s.now);
   const tror = seddPa(s, p, m, mv ? -1 : 0, skr) * (1 + (k.r() * 2 - 1) * JAKT.gissa * (1 - clamp(jakt / 20, 0, 1)));
   const stopp = valjAvstand(tror, jakt, k.nar.rack, k.kv.rack, k.kastChans, k.narChans), nara = stopp <= k.nar.rack; // smyger ända fram
-  tk.smyg = { id: m.id, v, stopp: nara ? k.nar.rack : stopp, ...(nara ? { nara: true as const } : {}), ...(skr ? { skramd: true as const } : {}), ...(mv ? { runt: { r: tror / (1 - luktar) * MOTVIND.runtR, h: Math.sign(vinkel(vaderNu(s).rikt - riktTill(m, p))) || 1 } } : {}), fart: JAKT.narmaFart, koll: s.now, dx: m.x, dy: m.y };
+  tk.smyg = { id: m.id, v, stopp: nara ? k.nar.rack : stopp, ...(nara ? { nara: true as const } : {}), ...(skr ? { skramd: true as const } : {}), ...(mv ? { runt: { r: tror * (1 + ovisshet(jakt)) / (1 - luktar), h: Math.sign(vinkel(vaderNu(s).rikt - riktTill(m, p))) || 1 } } : {}), fart: JAKT.narmaFart, koll: s.now, dx: m.x, dy: m.y };
   return 0;
 }
 const riktTill = (fran: P, till: P) => Math.atan2(till.y - fran.y, till.x - fran.x), vinkel = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)); // −π till π
+// punkten åt hållet at från djuret, på väg dit från hållet fran: på så stort avstånd att djuret inte märker jägaren med vinden åt
+// något av hållen (r = så långt bort det som mest kan märka hen utan vind)
+function runtPunkt(s: State, m: P, r: number, fran: number, at: number): P {
+  const vag = (v: number) => vindMot(vaderNu(s).rikt, Math.cos(v), Math.sin(v), 0, 0), d = r * (1 + MOTVIND.lukt * blastNu(s) * Math.max(vag(fran), vag(at))) * MOTVIND.runtR + MOTVIND.runtExtra;
+  return { x: m.x + Math.cos(at) * d, y: m.y + Math.sin(at) * d };
+}
 // nästa sträcka mot djuret m: på väg runt till motvindssidan en bit längs cirkeln på betryggande avstånd, annars rakt mot djuret
 // (vägen dit går runt träd och vatten). Svarar false när det inte finns någon väg till det
 function smygStracka(s: State, p: Person, sm: Smyg, m: Djur): boolean {
@@ -280,7 +287,7 @@ function smygStracka(s: State, p: Person, sm: Smyg, m: Djur): boolean {
   while (sm.runt) {
     const har = riktTill(m, p), kvar = vinkel(vaderNu(s).rikt - har), r = sm.runt; // motvinden är på den sida dit vinden blåser från djuret
     if (Math.abs(kvar) > MOTVIND.snett) {
-      const at = har + r.h * Math.min(MOTVIND.runtSteg, r.h * kvar < 0 ? Infinity : Math.abs(kvar)), q = { x: m.x + Math.cos(at) * r.r, y: m.y + Math.sin(at) * r.r };
+      const at = har + r.h * Math.min(MOTVIND.runtSteg, r.h * kvar < 0 ? Infinity : Math.abs(kvar)), q = runtPunkt(s, m, r.r, har, at);
       if (inMap(Math.floor(q.x), Math.floor(q.y)) && !blocked(s, q.x, q.y) && sok(q)) return true;
       if (!r.bytt) { r.h = -r.h; r.bytt = true; continue; } // vatten eller kartans kant i vägen: åt andra hållet
     }
@@ -305,11 +312,12 @@ function jaktSmyg(s: State, p: Person, tk: Task, left: number): number {
     sm.fart = sm.runt ? MOTVIND.runtFart : d - sm.stopp > JAKT.smygR ? JAKT.narmaFart : JAKT.smygFart;
     sm.koll = s.now + JAKT.kollSek * SEC;
   }
-  // gången är som all annan gång: målet för sträckan är uppgiftens mål medan hen går
-  tk.tx = sm.mx!; tk.ty = sm.my!;
-  const w = jaktKrok.ga(s, p, tk, Math.min(left, (sm.koll - s.now) / SEC));
-  if (w.framme) { sm.mx = undefined; if (!sm.runt) sm.framme = true; sm.koll = s.now + w.used * SEC; } // sträckan är slut: nästa väljs, eller så avgörs försöket
-  return Math.max(w.used, 1e-3);
+  const tid = Math.min(left, (sm.koll - s.now) / SEC);
+  if (sm.mx !== undefined) { // gången är som all annan gång: målet för sträckan är uppgiftens mål medan hen går
+    tk.tx = sm.mx; tk.ty = sm.my!;
+    if (jaktKrok.ga(s, p, tk, tid).framme) { sm.mx = undefined; if (!sm.runt) sm.framme = true; } // sträckan är slut: vid nästa prövning väljs en ny, eller så avgörs försöket
+  }
+  return Math.max(tid, 1e-3);
 }
 // jägaren är framme, eller djuret såg hen på avståndet d: kastet, sticket eller greppet avgörs, och flocken flyr
 function avgor(s: State, p: Person, tk: Task, sm: Smyg, m: Djur, d: number, sett: boolean) {
