@@ -182,12 +182,11 @@ SCENARIER.hovarde = {
       return { b, h };
     };
     const SKARA_TIM = 4; // skäran görs inom några timmar (ett par månader i spelet); platsen i listan över projekt beror på allt annat byn saknar
-    const plats = (s: SIM.State, k: string) => SIM.projekt(s).findIndex(r => r.k === k) + 1;
     // vattenhon
     const { b, h } = hageBy();
     if (!h || SIM.hageVidVatten(b, h)) return [['en testby med får i en hage utan vatten', false]];
-    for (const d of SIM.tamdjurOf(b)) { d.torst = 1; d.torstTim = 6; }
-    const p0 = plats(b, 'vattenho'), spel0 = SIM.hoSpel(b);
+    const torst = (t: number, tim: number) => { for (const d of SIM.tamdjurOf(b)) { d.torst = t; d.torstTim = tim; } return SIM.hoSpel(b); };
+    const spelLite = torst(0.5, 0), spel0 = torst(1, 6);
     // testbyn bygger hus som tar virket (Faars hus), så att virke finns över till hon också medan de byggs
     SIM.setAmount(b, 'virke', Math.max(SIM.amountOf(b, 'virke'), 40));
     let tim = 0;
@@ -202,7 +201,7 @@ SCENARIER.hovarde = {
     let st = 0;
     for (; st < SKARA_TIM && !SIM.tingOf(s).some(t => SIM.GORS.skara?.includes(t.k)); st++) kor(s, 1);
     return [
-      [`vattenhon står på plats ${p0} av ${SIM.projekt(b).length} när fåren törstar (${SIM.kortTal(spel0)} silver på spel)`, p0 >= 1 && p0 <= 3],
+      [`fåren som törstar står på spel, mer ju törstigare de är (${SIM.kortTal(spelLite)} silver halvtörstiga, ${SIM.kortTal(spel0)} när de törstat i sex timmar)`, spelLite > 0 && spel0 > spelLite],
       [`vattenhon byggs inom ett dygn (${tim} timmar)`, SIM.hoarOf(b).some(SIM.isKlar) && tim < 24],
       [`höet som saknas med äng står på spel (${SIM.kortTal(spel)} silver)`, spel > 0],
       [`en skära görs inom några timmar (${st} av högst ${SKARA_TIM} timmar)`, SIM.tingOf(s).some(t => SIM.GORS.skara?.includes(t.k))],
