@@ -15,7 +15,7 @@ import { stenFrakt, stenFraktKostnad } from './byggsten';
 import { eldPlats, getMap } from './karta';
 import { groundOf } from './mark';
 import { PLATS, rektAvstand } from './plats';
-import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen } from './stationer';
+import { STATIONER, forvarAt, halvbyggd, isKlar, stationRum, hyllPlatser, type Station, delarAv, nyPlatsDel, rivDel, stangerIn, stationDef, stationRutor, stationerOf, uteStation, flyttUrVagen, harSats, nagonArbetar } from './stationer';
 import { arFlertal, artikel, heltOrd, stor, tal, husIMening } from './ord';
 import { harSak, knows } from './teknik';
 import { LAGER, isStored, stacksOf, matUtanPlats, utanForlustNu, utanPlatsSkadas, amountOf, changed, flyttaLager, inZone, lagerNy, overlaps, lagerStorre, ownedAll, usable, zonesOf, lagerUteKostnad, lagerVaxRutor } from './lager';
@@ -1554,9 +1554,10 @@ function lagerUrVagen(s: State, f: Forslag, hus: Hus) {
 }
 // stationerna, möblerna och eldarna ute som står där ett hus med yttermåtten w×h vid (x, y) ska stå (steg 10.2.77)
 // en station i delar där bara några delar står där huset ska stå (steg 12.1.17): de delarna rivs och byggs upp igen bredvid de
-// andra. true = stationen står kvar
+// andra. true = stationen står kvar. Ligger något i stationen eller arbetar någon där rivs ingen del: den får målet att flyttas
+// och väntar som de andra (steg 16.3.450)
 function rivUtanfor(s: State, t: Station, f: { x: number; y: number; w: number; h: number }) {
-  if (!t.delar?.length || !stationDef(t.k)?.delar) return false;
+  if (!t.delar?.length || !stationDef(t.k)?.delar || harSats(s, t) || nagonArbetar(s, t)) return false;
   const i = delarAv(t).filter(q => q.x < f.x + f.w && q.x + q.w > f.x && q.y < f.y + f.h && q.y + q.h > f.y).map(q => q.i);
   if (i.length >= t.delar.length) return false;
   const forr = t.delar.map(q => ({ ...q }));

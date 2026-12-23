@@ -31,7 +31,7 @@ import { varnaVikt } from './seder';
 import { vidElden } from './eldflytt';
 import { notis } from './notiser';
 import { tjarFaktor } from './tjarlatt';
-import { stationAt } from './stationer';
+import { framfor, skaBort, stationAt, stationerOf } from './stationer';
 import { ambete } from './styre';
 import { vittnen } from './rykten';
 
@@ -139,6 +139,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
       if (b && h && !h.klar && !hugger.has(k.id)) return { bit: b, repair: false, need: 0, missing: false, hugg: k.id };
     }
   }
+  const fram = new Set(stationerOf(s).filter(skaBort).flatMap(framfor).map(q => q.y * W + q.x)); // där man står för att tömma en station som ska bort (steg 16.3.450)
   let best: Job | undefined, bs = Infinity;
   for (const b of bitsOf(s)) {
     if (b.forb && !forb) continue; // en förbättring väntar till nivån Förbättra (steg 7.2.10)
@@ -146,7 +147,7 @@ export function buildJob(s: State, p: Person, forb = false): Job | undefined {
     if (lagerIVagen(s, b)) continue; // sakerna i den gamla lagerplatsen bärs ut först (steg 8.1.15)
     if (s.flod && iVattnetNu(s, b.y * W + b.x)) continue; // där vattnet står byggs och lagas inget förrän det sjunkit undan (flod.ts)
     if (taken.has(b.id) || b.k === 'oppning' || !bitFri(s, b)) continue;
-    { const st = stationAt(s, b.x, b.y); if (st && (st.flytt || st.isar)) continue; } // en station som ska bäras undan står kvar på rutan (steg 16.1.159)
+    { const st = stationAt(s, b.x, b.y); if (st && skaBort(st) || b.b < 1 && fram.has(b.y * W + b.x)) continue; } // en station som ska bäras undan står kvar på rutan (steg 16.1.159), och rutan framför den är fri tills den är borta
     const M = MATERIAL[b.m], repair = b.b >= 1, kli = klinas(b), item = bitItem(b);
     if (repair && b.c >= BYGG.laga && !kli) continue;
     if (M.tek && !knows(p, M.tek)) continue;
