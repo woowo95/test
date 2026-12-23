@@ -712,12 +712,14 @@ SCENARIER.vald = {
     utbrott(s4.t, s4.p, 'slut');
     const bruten = getRel(s4.t, s4.p, s4.q).op;
     // dråp: bara mot ärkefienden, för den med låg empati och flera utbrott nyss; annars misshandel
-    const s5 = by();
+    // (och med mycket lågt humör, steg 16.3.479: allt på en gång, annars misshandel)
+    const uselt = (t: State, p: Person) => SIM.think(p, 'Mår uselt', -1, t.now, DAY);
+    const s5 = by(); uselt(s5.t, s5.p);
     s5.p.arke = s5.q.id; s5.p.pot.empati = 2; s5.p.anlag = { ...s5.p.pot }; s5.p.utb = 3;
     const by5 = getRel(s5.t, s5.w, s5.p).op;
     utbrott(s5.t, s5.p, 'drap');
     const drap = s5.q.died !== undefined && s5.q.cause === SIM.DODSORSAKER.drap.text, by6 = getRel(s5.t, s5.w, s5.p).op;
-    const s6 = by();
+    const s6 = by(); uselt(s6.t, s6.p);
     s6.p.arke = s6.q.id; s6.p.pot.empati = 15; s6.p.anlag = { ...s6.p.pot }; s6.p.utb = 3;
     utbrott(s6.t, s6.p, 'drap');
     const miss = s6.q.died === undefined && (s6.q.skador?.length ?? 0) >= 1;

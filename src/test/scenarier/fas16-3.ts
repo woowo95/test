@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468 och 16.3.469).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.468, 16.3.469 och 16.3.479).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7033,5 +7033,77 @@ SCENARIER.husbytefn = {
       [`byn bygger eller bygger ut i stället (${nyaHus} nya hus, ${utbyggt} utbyggnader, ${yta} golvrutor till)`, nyaHus + utbyggt > 0 && yta > 0],
       [`en by med ett förrådshus den inte behöver (behovet saknar ${obehov.toFixed(1)} rutor utan det) och en station utan plats (${oSaknar ?? 'ingen'}) gör om det till verkstad (${oByten.map(b => b.join(' → ')).join('; ') || 'inga byten'}), inget nytt hus`, obehov === 0 && !!oSaknar && SIM.fnId(O) === 'verkstad' && housesOf(o.s).length === oHus && oByten.length === 1 && oByten[0]!.length === 2],
     ];
+  },
+};
+
+SCENARIER.tomd = {
+  text: 'Steg 16.3.479: ett allvarligt utbrott tömmer ilskan. Lättnaden växer med graden: gråten lättar lite och kort, en misshandel mycket och i flera dygn, och medan den varar är risken för ett nytt utbrott lägre i samma mån. Den som mår som sämst och just misshandlat någon får inget nytt allvarligt utbrott samma dygn, men kan få det igen några dygn senare om hen fortfarande mår lika dåligt. Dråpet kräver mycket låg empati, mycket lågt humör, många utbrott och en ärkefiende nära, allt på en gång',
+  lang: true,
+  kor: () => {
+    const UTB = SIM.UTBROTT as Record<string, { grad: number }>, slag = Object.keys(UTB) as SIM.Utbrott[];
+    // den som mår som sämst, utan behov som går före
+    const usel = (s: SIM.State, p: SIM.Person) => { SIM.think(p, 'Mår uselt', -2, s.now, SIM.DAY); p.hunger = p.rest = p.torst = p.warm = 0.9; p.social = 0.5; p.toa = 1; };
+    const by = (seed: number, medFler = false) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setFood(s, 300); tandEld(s); SIM.setAmount(s, 'ved', 200);
+      const p = nyInvanare(s, 'm', 30), q = nyInvanare(s, 'm', 30); if (medFler) nyInvanare(s, 'k', 30);
+      p.pot.empati = 10; p.pot.aggression = 10; q.x = p.x + 1; q.y = p.y; SIM.getRel(s, p, q).op = -60;
+      return { s, p, q };
+    };
+    // utbrottet k i spelet: hen går fram och det landar (kommer den andra undan, till exempel för att hen drar in den arge i en lek, försöker hen igen)
+    const brister = (s: SIM.State, p: SIM.Person, k: string) => {
+      for (let i = 0; i < 4 && !SIM.lattnadNu(p, s.now); i++) { usel(s, p); p.ubr = { k, t: s.now }; p.task = undefined; SIM.chooseTask(s, p); const tk = p.task as SIM.Task | undefined; korTills(s, () => p.task !== tk, 3600); }
+      return SIM.lattnadNu(p, s.now) > 0;
+    };
+    // lättnaden per slag: humöret och risken direkt efter mot utan den, och hur länge den varar
+    const per = slag.map(k => {
+      const { s, p } = by(6); usel(s, p); SIM.think(p, 'Mår uselt', -0.5, s.now, SIM.DAY); p.utb = 1; // under gränsen, men inte på botten, så att lättnaden syns i humöret
+      const r0 = SIM.utbrottChans(s, p), m0 = SIM.moodOf(p, s.now);
+      SIM.utbrottKlar(s, p, { act: 'tjura', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, tool: k } as SIM.Task);
+      const l = SIM.lattnadNu(p, s.now), t = p.thoughts.find(x => x.k === 'fickUr');
+      const m1 = SIM.moodOf(p, s.now), r1 = SIM.utbrottChans(s, p), lika = SIM.utbrottChans(s, p, m0);
+      return { k, grad: UTB[k].grad, l, dygn: t ? (t.until - s.now) / SIM.DAY : 0, m0, m1, r0, r1, man: lika / r0 };
+    });
+    const vaxer = per.every(a => per.every(b => a.grad >= b.grad || (a.l <= b.l && a.dygn < b.dygn)));
+    const grat = per.find(x => x.k === 'grata')!, miss = per.find(x => x.k === 'misshandel')!;
+    // en lindrigare lättnad tar inte bort en större
+    const m = by(6); usel(m.s, m.p); SIM.utbrottBorjar(m.s, m.p, 'misshandel', m.q); const fore = SIM.lattnadNu(m.p, m.s.now); SIM.utbrottBorjar(m.s, m.p, 'elak', m.q);
+    const kvar = SIM.lattnadNu(m.p, m.s.now);
+    // i spelet: tio byar, den som mår som sämst har just misshandlat någon. När får hen nästa allvarliga utbrott (grad 3 eller mer, eller lämnar byn)?
+    const nasta: number[] = []; let landade = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { s, p } = by(seed, true); usel(s, p);
+      if (brister(s, p, 'misshandel')) landade++;
+      const t0 = s.now; let ny = Infinity;
+      for (let h = 0; h < 8 * 24 && ny === Infinity; h++) {
+        s.now += HOUR; usel(s, p); p.task = undefined;
+        SIM.utbrottRisk(s, p, SIM.isLight(s.now));
+        const k = p.ubr?.k; p.ubr = undefined;
+        if (!living(s).includes(p) || (k && UTB[k].grad >= 3)) ny = (s.now - t0) / SIM.DAY;
+        else if (k) SIM.utbrottKlar(s, p, { act: 'tjura', phase: 'do', tx: p.x, ty: p.y, until: s.now, carry: 0, tool: k } as SIM.Task); // ett lindrigt utbrott på vägen
+      }
+      nasta.push(ny);
+    }
+    // hela spelet i fyra dygn, med samma dåliga humör: byn går som vanligt
+    const g = by(6, true); usel(g.s, g.p); const gOk = brister(g.s, g.p, 'misshandel'), g0 = g.s.now, allv: number[] = [];
+    let gTk: SIM.Task | undefined;
+    kor(g.s, 4 * 24, () => { usel(g.s, g.p); const t = g.p.task; if (t && t !== gTk && t.tool && UTB[t.tool]?.grad >= 3) allv.push((g.s.now - g0) / SIM.DAY); gTk = t; });
+    // dråpet: allt på en gång, annars misshandel
+    const drap = (fel?: 'empati' | 'humor' | 'utb' | 'arke') => {
+      const { s, p, q } = by(6); if (fel !== 'humor') usel(s, p); p.hunger = p.rest = p.torst = p.warm = 0.9;
+      p.pot.aggression = 20; p.pot.empati = fel === 'empati' ? 8 : 1; p.utb = fel === 'utb' ? 0.5 : 4; p.arke = fel === 'arke' ? undefined : q.id; p.ubr = { k: 'drap', t: s.now };
+      return SIM.utbrottNu(s, p)?.k;
+    };
+    const allt = drap(), utan = (['empati', 'humor', 'utb', 'arke'] as const).map(f => [f, drap(f)] as const);
+    const v = (n: number) => n === Infinity ? 'aldrig' : n.toFixed(1);
+    return [
+      [`lättnaden växer med graden: ${per.map(x => `${x.k} (${x.grad}) ${x.l.toFixed(2)} i ${x.dygn} dygn`).join(', ')}`, vaxer && per.every(x => x.l > 0)],
+      [`gråten lättar humöret ${(grat.m1 - grat.m0).toFixed(3)} i ${(grat.dygn * 24).toFixed(0)} timmar, misshandeln ${(miss.m1 - miss.m0).toFixed(3)} i ${miss.dygn} dygn`, grat.m1 > grat.m0 && miss.m1 - miss.m0 > 2 * (grat.m1 - grat.m0) && grat.dygn < 1 && miss.dygn >= 2],
+      ['medan lättnaden varar är risken för ett nytt utbrott lägre i samma mån, i varje slag', per.every(x => Math.abs(x.man - (1 - x.l)) < 1e-9 && x.r1 < x.r0)],
+      [`en lindrigare lättnad tar inte bort en större (${fore.toFixed(2)} → ${kvar.toFixed(2)})`, fore > 0 && kvar === fore],
+      [`misshandeln landade och lättade i ${landade} av 10 byar, och nästa allvarliga utbrott kom efter ${nasta.map(v).join(', ')} dygn: ingen samma dygn`, landade === 10 && nasta.every(n => n > 1)],
+      [`de flesta får det igen inom åtta dygn (${nasta.filter(n => n < Infinity).length} av 10)`, nasta.filter(n => n < Infinity).length >= 8],
+      [`i hela spelet kommer inget allvarligt utbrott det första dygnet (de kom efter ${allv.map(v).join(', ') || 'inga'} dygn av fyra)`, gOk && allv.every(n => n > 1)],
+      [`dråp när allt finns på en gång (${allt}), annars misshandel (utan ${utan.map(([f, k]) => `${f}: ${k}`).join(', ')})`, allt === 'drap' && utan.every(([, k]) => k === 'misshandel')],
+    ] as Koll[];
   },
 };
