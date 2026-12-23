@@ -813,25 +813,27 @@ function vagInom(st: Strid, k: Kampe, mx: number, my: number, fi: Kampe[], ut: n
   const mitt = (c: number): [number, number] => [ox + (c % W + 0.5) * RUT, oy + (Math.floor(c / W) + 0.5) * RUT];
   const fran = cell(k.x, k.y), till = cell(mx, my);
   // (rutornas väggar en gång för båda varven, och utan nya listor för varje ruta: vägen kostade mest i striden, steg 10.2.101)
-  const vagg = new Int8Array(W * H), ko = new Int32Array(W * H), prev = new Int32Array(W * H);
+  let varv = 0;
+  const vagg = new Int8Array(W * H), nara = new Int8Array(W * H), ko = new Int32Array(W * H), prev = new Int32Array(W * H), bak = new Int32Array(W * H), sedd = new Int8Array(W * H);
   const rad = (o: Kampe) => ({ o, r: STRID.kropp }), fasta = flykt ? [] : fallna(st, k); // de egna som fallit går hen runt, om det finns en väg
   for (const med of flykt ? [flykt] : fasta.length ? [[...fi.map(rad), ...fasta], fasta, []] : [fi.map(rad), []]) {
+    varv++;
+    for (const { o, r } of med) { // rutorna för nära någon märks en gång per varv. (Bort från den man redan står nära går alltid på flykten, och alltid från en vän som ligger)
+      const dk = flykt || o.lage === 'nere' ? dist(k, o) : Infinity, x0 = Math.max(0, Math.floor((o.x - r - ox) / RUT)), x1 = Math.min(W - 1, Math.floor((o.x + r - ox) / RUT)), y1 = Math.min(H - 1, Math.floor((o.y + r - oy) / RUT));
+      for (let cy = Math.max(0, Math.floor((o.y - r - oy) / RUT)); cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const d = Math.hypot(o.x - (ox + (cx + 0.5) * RUT), o.y - (oy + (cy + 0.5) * RUT)); if (d < r && d < dk) nara[cy * W + cx] = varv; }
+    }
     prev.fill(-1); ko[0] = fran; let n0 = 1;
     prev[fran] = fran;
-    for (let i = 0; i < n0 && prev[till] < 0; i++) {
-      const c = ko[i], cx = c % W, cy = Math.floor(c / W);
+    // (från målet söks det samtidigt bakåt, bara för att märka att det är instängt så fort ytan där är genomsökt)
+    const stangd1 = (n: number) => { if (!vagg[n]) vagg[n] = stangd(st, k, ox + (n % W + 0.5) * RUT, oy + (Math.floor(n / W) + 0.5) * RUT) ? 2 : 1; return vagg[n] === 2 || nara[n] === varv; };
+    let b0 = 1; bak[0] = till; sedd[till] = varv;
+    for (let i = 0; i < n0 && i < b0 && prev[till] < 0; i++) for (const h of [0, 1]) {
+      const c = h ? bak[i] : ko[i], cx = c % W, cy = Math.floor(c / W);
       for (const [ex, ey] of GRANNAR4) {
         const nx = cx + ex, ny = cy + ey, n = ny * W + nx;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev[n] >= 0) continue;
-        const px = ox + (nx + 0.5) * RUT, py = oy + (ny + 0.5) * RUT;
-        if (n !== till) {
-          if (!vagg[n]) vagg[n] = stangd(st, k, px, py) ? 2 : 1;
-          if (vagg[n] === 2) continue;
-          let nara = false;
-          for (const h of med) { const d = Math.hypot(h.o.x - px, h.o.y - py); if (d < h.r && !((flykt || h.o.lage === 'nere') && d >= dist(k, h.o))) { nara = true; break; } } // (bort från den man redan står nära går alltid på flykten)
-          if (nara) continue;
-        }
-        prev[n] = c; ko[n0++] = n;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || (h ? sedd[n] === varv : prev[n] >= 0)) continue;
+        if (n !== till && n !== fran && stangd1(n)) continue;
+        if (h) { sedd[n] = varv; bak[b0++] = n; } else { prev[n] = c; ko[n0++] = n; }
       }
     }
     if (prev[till] < 0) continue;
