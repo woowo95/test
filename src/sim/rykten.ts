@@ -94,6 +94,7 @@ export const RYKTE = balans('rykte', {
   dodGlom: 2, // minnet av en död bleknar så här många gånger långsammare, och mer ju ryktbarare hen var: + ryktbarhet / dodRykte
   dodRykte: 3,
   dodSlakt: 2, // släkten minns sina egna så här många gånger längre
+  barnGlom: 2, // det man hört som barn (Intryck.barn) bleknar så här många gånger långsammare, hela livet
   konstGlom: 3, // en död som en sak i byn visar (ristningar eller en målning, steg 4.3.3) minns så här många gånger längre
   avundEmp: 6, // den som har högst så här mycket empati, eller är rival, blir avundsjuk på en prestation i stället för imponerad
   avundTanke: 0.05, avundTim: 8,
@@ -346,8 +347,9 @@ export const HANDELSER: Record<HandelseTyp, HandelseDef> = HDEF;
 // ett bevis: händelsen, när, vem den gällde (mot, och namnet ifall hen glömts), saken, om man såg det själv (sett) och om det är påhittat
 export interface Bevis { h: HandelseTyp; t: number; mot?: number; motNamn?: string; sak?: string; sett?: true; falsk?: true; falt?: string } // falt: ministerns post (steg 15.4.9)
 // ett intryck om en annan: om = vem (och namnet, som finns kvar när hen glömts), k = intrycket, v = styrka, c = säkerhet,
-// t = senast stärkt, src = av vem man hörde det (saknas = såg det själv), led = led från den som såg det, bev = bevisen
-export interface Intryck { om: number; namn: string; k: IntryckTyp; v: number; c: number; t: number; src?: number; led?: number; bev?: Bevis[] }
+// t = senast stärkt, src = av vem man hörde det (saknas = såg det själv), led = led från den som såg det, bev = bevisen,
+// barn = man hörde det som barn (intryck), och då bleknar det långsammare (glomRykten)
+export interface Intryck { om: number; namn: string; k: IntryckTyp; v: number; c: number; t: number; src?: number; led?: number; bev?: Bevis[]; barn?: true }
 
 export const styrka = (e: Intryck) => e.v * e.c;
 const bevVikt = (b: Bevis) => HANDELSER[b.h].vikt * (b.falsk ? RYKTE.falskVikt : 1);
@@ -400,6 +402,7 @@ function intryck(s: State, p: Person, om: Person | { id: number; name: string },
     count(s, 'rykte_intryck');
     intryckKrok[k]?.(s, p, om.id); // det man fått veta om någon, sett eller hört, kan göra mer än relationen (steg 15.1.127)
   }
+  if (led && ageOf(p, s.now) < ALDER.vuxen) e.barn = true; // det man hört som barn sitter kvar längre, också när man hör det igen som vuxen (steg 16.3.349)
   if (b) addBevis(e, b);
   if (!utanOp) relEffekt(s, p, om.id, k, styrka(e) - fore, prestation);
   trim(s, p);
@@ -674,7 +677,7 @@ export function rykteDod(s: State, p: Person) {
     if (r >= RYKTE.legend) { p.fame.push(a >= 0 ? 'Blev en legend i byn' : 'Blev ökänd'); personHand(s, p, 'titel', a >= 0 ? 'Blev en legend i byn.' : 'Blev ökänd.', a >= 0 ? 'gott' : 'ont'); }
   }
 }
-// en gång i timmen: intrycken bleknar, de allvarliga långsammare, och minnet av en död långsammare ju ryktbarare hen var.
+// en gång i timmen: intrycken bleknar, de allvarliga och det man hört som barn långsammare, och minnet av en död långsammare ju ryktbarare hen var.
 // De dödas egna intryck försvinner med dem
 export function glomRykten(s: State, hours: number) {
   const rykt = new Map<number, number>();
@@ -693,6 +696,7 @@ export function glomRykten(s: State, hours: number) {
       const q = byId(s, e.om), dod = !q || !alive(q);
       if (INTRYCK[e.k].vardag) { if (dod) return false; return e.t >= s.now - hours * HOUR || styrka(e) >= RYKTE.glomGrans; } // det som ses nu glöms inte
       let t = tau * ((e.bev?.[0] && HANDELSER[e.bev[0].h].vikt >= RYKTE.tungVikt) ? RYKTE.glomTung : 1);
+      if (e.barn) t *= RYKTE.barnGlom; // hört som barn (steg 16.3.349)
       if (dod) t *= RYKTE.dodGlom + rOf(e.om) / RYKTE.dodRykte;
       if (dod && q && isKin(p, q)) t *= RYKTE.dodSlakt;
       if (dod && avbildad.has(e.om)) t *= RYKTE.konstGlom;

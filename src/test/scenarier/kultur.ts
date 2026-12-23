@@ -3959,6 +3959,51 @@ SCENARIER.paminnelse = {
   },
 };
 
+SCENARIER.barnminne = {
+  text: 'Steg 16.3.349: det man hört som barn sitter kvar längre. Ett barn och en vuxen med samma minnesförmåga hör samma berättelse om en död, och efter tio dygn (tio år i spelet) minns barnet den säkrare och har den kvar längre, också sedan hen blivit vuxen och hört den igen. Det gäller också berättelser om levande, men inte det en vuxen hört eller det barnet såg själv',
+  kor: () => {
+    const { s, v } = medTro(6, 2), [a, x] = v, D = 9001; // en död som inte längre finns i folket
+    const b = (h: string, t: number) => ({ h, t: s.now - t * SIM.HOUR, sett: true }) as SIM.Bevis;
+    const minne = (om: number, namn: string): SIM.Intryck => ({ om, namn, k: 'valdsam', v: 1, c: 1, t: s.now, bev: [b('drap', 4)] });
+    // a berättar för q om det enda hen minns, tills det blir av; relationen är densamma för alla som lyssnar
+    const hor = (q: Person, om: number, namn: string) => {
+      a.intryck = [minne(om, namn)]; const r = SIM.getRel(s, a, q); r.op = 0;
+      const n0 = s.stat?.rykte_berattat ?? 0;
+      for (let i = 0; i < 1000 && (s.stat?.rykte_berattat ?? 0) === n0; i++) SIM.skvaller(s, a, q, r, true);
+      a.intryck = undefined; // också så att bara lyssnarna minns den döda
+      return SIM.intryckOm(q, om, 'valdsam')!;
+    };
+    const ny = (alder: number) => { const q = nyInvanare(s, 'k', alder); q.intryck = undefined; q.mother = q.father = undefined; return q; };
+    // minnesförmågan växer med åren: hålls lika hos alla, så att bara åldern när hen hörde det skiljer
+    const alla: Person[] = [];
+    const lika = () => { for (const q of alla) { q.pot.minne = 10; q.pot.minne = 100 / SIM.stat(q, 'minne', s.now); } };
+    const dygn = (n: number) => { for (let i = 0; i < n * 6; i++) { s.now += 4 * SIM.HOUR; lika(); SIM.glomRykten(s, 4); } };
+    const barn = ny(8), vuxen = ny(30), sag = ny(8), igen = ny(8);
+    alla.push(barn, vuxen, sag, igen); lika();
+    const eb = hor(barn, D, 'Ulv'), ev = hor(vuxen, D, 'Ulv'), ei = hor(igen, D, 'Ulv');
+    const es = minne(D, 'Ulv'); es.c = eb.c; sag.intryck = [es]; // såg det själv, lika säker från början
+    const lb = hor(barn, x.id, x.name), lv = hor(vuxen, x.id, x.name);
+    const start = [eb.c, ev.c], lstart = [lb.c, lv.c], minnen = [barn, vuxen].map(q => SIM.stat(q, 'minne', s.now));
+    dygn(10);
+    const c10 = [eb.c, ev.c, es.c], l10 = [lb.c, lv.c], nuVuxen = SIM.ageOf(barn, s.now) >= SIM.ALDER.vuxen;
+    // den som hör det igen som vuxen har markeringen kvar, och den som bara hört det som vuxen får ingen
+    const e2 = hor(igen, D, 'Ulv'), v2 = hor(vuxen, D, 'Ulv'), c0 = [e2.c, v2.c], samma = e2 === ei;
+    dygn(10);
+    const kvar = [e2.c / c0[0], v2.c / c0[1]];
+    let n = 20, slutB = 0, slutV = 0;
+    for (; n < 1000 && (!slutB || !slutV); n++) { dygn(1); if (!slutB && !SIM.intryckOm(barn, D)) slutB = n; if (!slutV && !SIM.intryckOm(vuxen, D)) slutV = n; }
+    const f = (y: number) => y.toFixed(3);
+    return [
+      [`barnet och den vuxna har samma minnesförmåga (${minnen.map(f).join(' och ')}) och är lika säkra när de hört berättelsen (${start.map(f).join(' och ')})`, Math.abs(minnen[0] - minnen[1]) < 1e-9 && Math.abs(start[0] - start[1]) < 1e-9 && start[0] > 0.1],
+      [`efter tio dygn minns barnet den döda säkrare (${f(c10[0])} mot ${f(c10[1])})`, c10[0] > c10[1] * 1.03],
+      [`det barnet såg själv bleknar som hos den vuxna (${f(c10[2])})`, c10[2] < c10[0] && Math.abs(c10[2] / start[0] - c10[1] / start[1]) < 0.02],
+      [`detsamma för en berättelse om en levande (${f(l10[0])} mot ${f(l10[1])})`, Math.abs(lstart[0] - lstart[1]) < 1e-9 && l10[0] > l10[1] * 1.03],
+      [`den som hört det som barn och hör det igen som vuxen glömmer fortfarande långsammare (${f(kvar[0])} mot ${f(kvar[1])} av säkerheten kvar efter tio dygn till)`, nuVuxen && samma && kvar[0] > kvar[1] * 1.03],
+      [`barnets minne finns kvar längre, trots att den vuxna fick höra det en gång till (${slutB} mot ${slutV} dygn)`, slutB > slutV && slutV > 0],
+    ];
+  },
+};
+
 SCENARIER.vinterpals = {
   text: 'Vit vinterpäls (steg 10.7.22): en hare som slaktas under istiden ger ett vitt harskinn i stället för ett vanligt. Det syr kläder som är lite varmare, så kylan väljer det. I snön syns den som har vit rock och mössa mindre för bytet på jakten och för vargarna; på bar mark ingen skillnad',
   kor: () => {
