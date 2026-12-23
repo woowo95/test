@@ -1772,11 +1772,14 @@ export function haulJob(s: State, near?: number, baraMat = false) {
     if (!plats.has(q)) plats.set(q, !!zoneSpot(s, k, min, occ ??= occupancy(s)));
     return plats.get(q)!;
   };
+  // platsens värde nu, räknat som när bördan läggs (backSpot): hur ofta slaget hämtas ändras under timmen, och med värdet från när
+  // listan räknades lyftes samma hög och lades tillbaka om och om igen
+  const zs = zonesOf(s), minNu = (a: Bara) => { const z = a.min === -Infinity ? undefined : zs[zoneAt(s, a.x, a.y)]; return z ? zonVarde(s, z, a.k) + LAGER.flyttMarg : a.min!; };
   const ok = (a: Bara) => !(taken.has(key(a.x, a.y)) || near !== undefined && a.d > near || vidArbete(a))
     && !(s.flod && (iVattnetNu(s, key(a.x, a.y)) || !nasIFloden(s, key(a.x, a.y)))) // inte det som ligger i översvämningen eller bakom den (flod.ts)
     && !blocked(s, a.x, a.y) // det som ligger i vattnet eller i en vägg når ingen
     && finns(a.x, a.y, a.k) // det har burits sedan listan räknades
-    && (a.min === undefined || harPlats(a.k, a.min)); // lagret dit det skulle har fyllts sedan listan räknades: då läggs det bara tillbaka där det låg
+    && (a.min === undefined || harPlats(a.k, minNu(a))); // lagret dit det skulle har fyllts sedan listan räknades: då läggs det bara tillbaka där det låg
   const lista = barLista(s);
   if (!baraMat && lista.sorterad) { // listan i poängens ordning (lika poäng i listans ordning): den första som går att bära är den bästa
     for (const a of lista.sorterad) { if (!(a.sc < Infinity)) break; if (ok(a)) return { x: a.x + 0.5, y: a.y + 0.5, why: a.why, k: a.k }; }
@@ -1841,7 +1844,9 @@ function barLista(s: State) {
     const fam = a.ag ? agarFamilj(s, a.ag, a.n) : undefined;
     const iKista = hemma.get(a.y * W + a.x);
     if (iKista !== undefined && fam?.some(p => p.id === iKista)) continue; // familjens saker i familjens kista ligger hemma (steg 16.1.174)
-    if (fam && iKista === undefined && isStored(s, a.x, a.y)) { // en hög i byns lager som en familj äger helt bärs hem, om vägen dit sparas
+    // en hög i byns lager som en familj äger helt bärs hem, om vägen dit sparas. Redskapen och kläderna (a.id) tar kistan själv in
+    // så länge de ryms där (kistorna i stationer.ts, STATION.kistaTing): ryms de inte ligger de kvar i lagret
+    if (fam && a.id === undefined && iKista === undefined && isStored(s, a.x, a.y)) {
       const q = `${a.k}|${fam[0].id}`;
       if (!hemPlats.has(q)) hemPlats.set(q, hemSpot(s, a.k, a.ag!, a.n, occ));
       const hp = hemPlats.get(q);
