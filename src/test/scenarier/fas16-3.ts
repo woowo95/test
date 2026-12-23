@@ -8008,9 +8008,9 @@ SCENARIER.vacktvakt = {
       SIM.rivHus(b, h);
       return h;
     };
-    // saker som inte är mat och inget redskap, för andelen del av radens rikedom, läggs i byn (den dyraste sorten, så att de ryms i lagret)
+    // saker som inte är mat och inget redskap, för andelen del av radens rikedom, läggs i byn (den dyraste sorten, på en ny lagerplats, så att alla ligger i lagret och räknas)
     const dyrast = SIM.SAK_LIST.filter(k => SIM.VACKSAK(k, new Set(r.tek)) && !SIM.isFood(k) && !SIM.SAKER[k]!.redskap && SIM.grundvarde(k) < 50).sort((a, c) => SIM.grundvarde(c) - SIM.grundvarde(a))[0];
-    const merSaker = (b: SIM.State, del: number) => { SIM.laggIn(b, dyrast, Math.ceil(r.tal.rikedom * del / SIM.grundvarde(dyrast)), SIM.living(b)[0].id); SIM.changed(b); };
+    const merSaker = (b: SIM.State, del: number) => { SIM.lagerNy(b); SIM.laggIn(b, dyrast, Math.ceil(r.tal.rikedom * del / SIM.grundvarde(dyrast)), SIM.living(b)[0].id); SIM.changed(b); };
     // byn byggs med de här talen och får 20 och sedan 50 % av radens rikedom i saker för mycket, och byggs om med en byggare som lägger dit dem
     const forRik = (tal: Partial<typeof r.tal>, tek: string[]) => {
       const v = vack(tal, tek), rad = r.tal.rikedom, l = SIM.lasRad(v.b).rikedom;
