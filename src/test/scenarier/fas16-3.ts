@@ -7220,6 +7220,7 @@ SCENARIER.agarvaror = {
       const { s, p, f, vux } = foretagBy(verk, 0);
       { const ai = SIM.ageIndex(s); s.kal = { ...s.kal!, a0: (s.kal!.a0 + 1 - ai + 4) % 4 }; } // på sommaren, när örterna växer
       klockan(s, 9); setFood(s, 5000); for (const k of ['ved', 'grenar', 'torrgras', 'flinta', 'sten']) SIM.setAmount(s, k, 500);
+      for (const r of SIM.RATTER) SIM.setAmount(s, r.ra, 0); for (let i = 0; i < 8; i++) medVatten(s, 10); // inget rått väntar på grillen, och vattnet är hämtat
       if (!SIM.stationerOf(s).some(t => t.k === 'slojdbank' && SIM.isKlar(t))) medBank(s, 'slojdbank');
       s.angar = []; s.delning = { andel }; s.anst = []; s.projektSaknar = {}; f.saltVara = {}; p.omt = 0; p.tro = undefined;
       for (const x of living(s)) { x.task = undefined; x.anst = undefined; x.tek = { ...x.tek, yxa: 1, kniv: 1, kruka: 1 }; }
@@ -7238,23 +7239,26 @@ SCENARIER.agarvaror = {
       for (const k in SIM.SAKER.yxa!.skaffa!.av!) SIM.laggIn(s, k, 60, p.id);
       f.saltVara = salt ? { yxa: salt } : {}; undan(s);
       const varde = SIM.personVarde(s, 'yxa', fam, 0, p), anstalld = SIM.iTjanst(p, { ag: p.id, f: f.id, namn: f.namn, arbeten: ['projekt'] }, () => SIM.personVarde(s, 'yxa', fam, 0, p));
-      const t = valj(s, p, t => t.act === 'yxa'), id0 = s.nextTing ?? 0, why = t?.why;
+      const t = valj(s, p, t => t.act === 'yxa' && (!salt || !!t.why?.includes('Varorna i affären tar slut'))), id0 = s.nextTing ?? 0, why = t?.why;
       let gjord = false;
       if (t) utanHandelser(() => korTills(s, () => (gjord = s.ting!.some(x => x.id > id0 && SIM.iSlag(x.k, 'yxa') && x.av === p.id && x.agare === p.id && !x.halv)), 3 * 3600));
       return { varde, anstalld, why, gjord };
     };
     const yxa = yxan(8), yxaUtan = yxan(0), yxaNog = yxan(8, 60);
-    // varorna inget projekt ger: det mest värda för ägaren, och vad hen har efter ett dygn. mest = det mesta hen haft
-    const vara = (k: string, salt: number, har = 0, andel = 0) => {
-      const { s, p, f } = by(['affar'], andel); f.saltVara = salt ? { [k]: salt } : {};
-      for (const m of [k, 'vilt', 'radjur']) SIM.setAmount(s, m, 0);
-      SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, 60 + living(s).length, BYN); undan(s);
-      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = SIM.ownsId(s, p.id, k); let mest = fore, turer = 0, forra: SIM.Task | undefined;
-      const till = () => { if (p.task !== forra) { forra = p.task; if (forra?.why?.includes('Varorna i affären tar slut')) turer++; } mest = Math.max(mest, SIM.ownsId(s, p.id, k)); };
+    // varorna inget projekt ger: det mest värda för ägaren, och hur många fler hen haft av dem under ett dygn. En by med hens familj och
+    // tre till, så att dygnet går fort att räkna
+    const VAROR = ['flinta', 'rolleka', 'skinn'];
+    const vara = (salda: string[], har = 0, andel = 0) => {
+      const { s, p, f, vux, fam } = by(['affar'], andel); f.saltVara = Object.fromEntries(salda.map(k => [k, 8]));
+      { const kvar = new Set([...fam.map(x => x.id), p.id, ...vux.slice(0, 3).map(x => x.id)]); s.people = s.people.filter(x => kvar.has(x.id)); SIM.touch(s); }
+      for (const m of [...VAROR, 'vilt', 'radjur']) SIM.setAmount(s, m, 0);
+      for (const k of VAROR) { SIM.laggIn(s, k, har, p.id); SIM.laggIn(s, k, 60 + living(s).length, BYN); } undan(s);
+      const b = SIM.bastaProjekt(s, p, SIM.dangers(s)), fore = Object.fromEntries(VAROR.map(k => [k, SIM.ownsId(s, p.id, k)])), fler: Record<string, number> = { flinta: 0, rolleka: 0, skinn: 0 }; let turer = 0, forra: SIM.Task | undefined;
+      const till = () => { if (p.task !== forra) { forra = p.task; if (forra?.why?.includes('Varorna i affären tar slut')) turer++; } for (const k of VAROR) fler[k] = Math.max(fler[k]!, SIM.ownsId(s, p.id, k) - fore[k]!); };
       if (andel < 1) utanHandelser(() => { for (let i = 0; i < 48; i++) { matta(s); kor(s, 0.5, till); } });
-      return { k: b?.k, varde: b?.varde ?? 0, fler: mest - fore, turer };
+      return { k: b?.k, varde: b?.varde ?? 0, fler, turer };
     };
-    const varor = ['flinta', 'rolleka', 'skinn'].map(k => ({ k, salt: vara(k, 8), utan: vara(k, 0), nog: vara(k, 8, 200), delar: vara(k, 8, 0, 1) }));
+    const varor = VAROR.map(k => ({ k, salt: vara([k]), delar: vara([k], 0, 1) })), varUtan = vara([]), varNog = vara(VAROR, 200);
     // maten och veden som säljs: raderna egenMat och egenVed, när familjen själv har nog
     const forsorj = (k: string, ord: string, salt: number, har: number) => { const { s, p, f } = by(['affar']); SIM.laggIn(s, 'grillkott', 400, p.id); SIM.setAmount(s, k, 0); if (k === 'ved') SIM.laggIn(s, 'ved', 2000, BYN); SIM.laggIn(s, k, har, p.id); f.saltVara = salt ? { [k]: salt } : {}; undan(s); return valj(s, p, t => !!t.why?.includes(ord), 40)?.why; };
     const mat = [[8, 0], [0, 0], [8, 3000]].map(([a, b]) => forsorj('bar', 'mat att sälja', a!, b!)), ved = [[40, 0], [0, 0], [40, 3000]].map(([a, b]) => forsorj('ved', 'ved att sälja', a!, b!));
@@ -7292,7 +7296,8 @@ SCENARIER.agarvaror = {
       [`byn har nog av yxor och ägarens har sålt slut: projektet är värt ${n2(yxa.varde)} för hen, lika mycket som i arbetet som anställd (${n2(yxa.anstalld)})`, yxa.varde > 0 && Math.abs(yxa.varde - yxa.anstalld) < 1e-9],
       [`ägaren gör en yxa (${yxa.why ?? 'nej'}) som blir hens (${yxa.gjord ? 'ja' : 'nej'})`, yxa.gjord && !!yxa.why?.includes('Varorna i affären tar slut')],
       [`utan försäljning (${n2(yxaUtan.varde)}, ${yxaUtan.why ?? 'nej'}) eller med nog av yxor (${n2(yxaNog.varde)}, ${yxaNog.why ?? 'nej'}) gör hen ingen`, yxaUtan.varde === 0 && yxaNog.varde === 0 && !yxaUtan.why && !yxaNog.why],
-      ...varor.map(({ k, salt, utan, nog, delar }) => [`${k}: det mest värda för ägaren är ${salt.k ?? 'inget'} (${n2(salt.varde)}), och efter ett dygn har hen som mest ${salt.fler} fler (${salt.turer} turer); utan försäljning ${utan.k ?? 'inget'} (${utan.turer} turer, ${utan.fler} fler), och med nog ${nog.k ?? 'inget'} (${nog.turer} turer). Delar byn allt lönar det sig inte (${delar.k ?? 'inget'})`, salt.k === k && salt.turer > 0 && salt.fler > 0 && utan.k !== k && utan.turer === 0 && utan.fler < salt.fler && nog.k !== k && nog.turer === 0 && delar.k !== k] as [string, boolean]),
+      ...varor.map(({ k, salt, delar }) => [`${k}: det mest värda för ägaren är ${salt.k ?? 'inget'} (${n2(salt.varde)}), och efter ett dygn har hen haft som mest ${salt.fler[k]} fler (${salt.turer} turer), utan försäljning ${varUtan.fler[k]}. Delar byn allt lönar det sig inte (${delar.k ?? 'inget'})`, salt.k === k && salt.turer > 0 && salt.fler[k]! > varUtan.fler[k]! && delar.k !== k] as [string, boolean]),
+      [`utan försäljning hämtar hen dem inte (${varUtan.k ?? 'inget'}, ${varUtan.turer} turer), och inte heller när hen har nog (${varNog.k ?? 'inget'}, ${varNog.turer} turer)`, varUtan.turer === 0 && !VAROR.includes(varUtan.k!) && varNog.turer === 0 && !VAROR.includes(varNog.k!)],
       [`maten som sålt slut skaffar ägaren själv (${mat[0] ?? 'nej'}), men inte utan försäljning (${mat[1] ?? 'nej'}) eller med nog (${mat[2] ?? 'nej'})`, !!mat[0] && !mat[1] && !mat[2]],
       [`veden som sålt slut skaffar ägaren själv (${ved[0] ?? 'nej'}), men inte utan försäljning (${ved[1] ?? 'nej'}) eller med nog (${ved[2] ?? 'nej'})`, !!ved[0] && !ved[1] && !ved[2]],
       [`byn har nog av rätter och kunderna väntar: ägaren lagar (${lagar.t ?? 'nej'}) av sina råvaror, och rätten är hens (${lagar.hens}, andras ${lagar.andras})`, !!lagar.t && lagar.hens > 0 && lagar.andras === 0],
