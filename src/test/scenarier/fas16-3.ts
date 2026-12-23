@@ -2785,9 +2785,11 @@ SCENARIER.lhuskrona = {
     rb.b = 0; SIM.touch(s); SIM.gridOf(s);
     s.stubbar = [{ x: ruta % SIM.W, y: Math.floor(ruta / SIM.W), t: s.now, v: 1 }];
     const brist = SIM.stubbBrist(s);
-    // en stubbe i det tomma hörnet, inom den yttre rektangeln men utanför husets rutor
-    s.stubbar = [{ x: nara % SIM.W, y: Math.floor(nara / SIM.W), t: s.now, v: 1 }];
-    const hornBrist = SIM.stubbBrist(s), iYttre = nara % SIM.W >= h.x && nara % SIM.W < h.x + h.w && Math.floor(nara / SIM.W) >= h.y && Math.floor(nara / SIM.W) < y1;
+    // en stubbe i det tomma hörnet, inom den yttre rektangeln men utanför husets rutor, och inte i ett gångstråk (där är den i vägen för dem som går, steg 16.3.278)
+    let horn = -1;
+    for (let y = h.y; y < y1 && horn < 0; y++) for (let x = h.x; x < h.x + h.w && horn < 0; x++) if (!SIM.iHusRek(h, x, y) && !SIM.paStrak(s, x, y)) horn = y * SIM.W + x;
+    s.stubbar = horn < 0 ? [] : [{ x: horn % SIM.W, y: Math.floor(horn / SIM.W), t: s.now, v: 1 }];
+    const hornBrist = SIM.stubbBrist(s);
     const xy = (i: number) => `${i % SIM.W},${Math.floor(i / SIM.W)}`;
     return [
       [`ett L-hus (${JSON.stringify(h.rek)})`, arL(h.rek)],
@@ -2795,7 +2797,7 @@ SCENARIER.lhuskrona = {
       [`huset blir inte klart medan trädet över det står (${klarMedNara ? 'klart' : 'inte klart'})`, !klarMedNara],
       [`huset blir klart när det är fällt, och trädet under det tomma hörnet står kvar och ska inte röjas (${klar ? 'klart' : 'inte klart'}, ${star ? 'står' : 'borta'}, ${rojs ? 'röjs' : 'röjs inte'})`, klar && star && !rojs],
       [`en stubbe på en obyggd ruta i huset ärver husets brist (${brist.toFixed(4)}, väntat 1)`, brist === 1],
-      [`en stubbe i L:ets tomma hörn (${xy(nara)}, i den yttre rektangeln: ${iYttre ? 'ja' : 'nej'}) står inte i vägen för huset (${hornBrist.toFixed(4)})`, iYttre && hornBrist === 0],
+      [`en stubbe i L:ets tomma hörn (${horn < 0 ? 'ingen ruta' : xy(horn)}, utanför gångstråken) står inte i vägen för huset (${hornBrist.toFixed(4)})`, horn >= 0 && hornBrist === 0],
     ];
   },
 };

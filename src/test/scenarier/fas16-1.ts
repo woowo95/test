@@ -1855,6 +1855,7 @@ SCENARIER.felrum = {
       SIM.bytFn(s, h1, 'forrad' as SIM.Fn);
       const i = (t: SIM.Station) => SIM.roomAt(s, t.x, t.y)?.hus;
       korTills(s, () => baddar.every(t => !SIM.stationerOf(s).includes(t) || i(t) !== h1.id && !t.flytt) && !!bank && !SIM.stationerOf(s).includes(bank) && (!bord || !SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id && !bord.flytt), 5 * 24 * 3600);
+      if (tva) korTills(s, () => baddar.every(t => t.ag !== undefined && !!SIM.byId(s, t.ag)), 2 * 3600); // inredningen ger varje timme bädden åt den som sover i den
       const kvar = baddar.filter(t => SIM.stationerOf(s).includes(t));
       return { s, h1, h2, baddar, bank, kvar, iH2: kvar.filter(t => h2 && i(t) === h2.id), agda: kvar.filter(t => t.ag !== undefined && SIM.byId(s, t.ag)), tillbaka: av ? SIM.amountOf(s, av[0]) - fore : 0, av, bordUt: !!bord && (!SIM.stationerOf(s).includes(bord) || i(bord) !== h1.id) };
     };
@@ -1862,7 +1863,7 @@ SCENARIER.felrum = {
     const bankIsar = !!a.bank && !SIM.stationerOf(a.s).includes(a.bank);
     return [
       [`tre bäddar och en slöjdbänk i sovsalen (${a.baddar.length}, ${!!a.bank})`, a.baddar.length === 3 && !!a.bank],
-      [`bäddarna bärs till den andra sovsalen (${a.h2 ? a.h2.namn : 'ingen andra sovsal'}: ${a.iH2.length} av 3, ${a.kvar.length} kvar) och de som sover där får dem (${a.agda.length} ägda)`, a.iH2.length === 3 && a.agda.length >= 1],
+      [`bäddarna bärs till den andra sovsalen (${a.h2 ? a.h2.namn : 'ingen andra sovsal'}: ${a.iH2.length} av 3, ${a.kvar.length} kvar) och de som sover där får dem (${a.agda.length} ägda)`, a.iH2.length === 3 && a.agda.length === 3],
       [`slöjdbänken plockas isär (${bankIsar}); stationFelRum ${a.s.stat?.stationFelRum ?? 0}`, bankIsar && (a.s.stat?.stationFelRum ?? 0) >= 4],
       [`bordet, som står inne utan flaggan inne, lämnar förrådet (${a.bordUt})`, a.bordUt],
       [`utan någon annan sovsal plockas bäddarna isär (${b.kvar.length} kvar av ${b.baddar.length}, ${b.s.stat?.stationIsar ?? 0} isärtagna)`, b.baddar.length === 3 && b.kvar.length === 0 && (b.s.stat?.stationIsar ?? 0) >= 3],

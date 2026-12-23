@@ -284,10 +284,10 @@ export function byggPlatser(b: State, r: VarldRad) {
 export function byggFardigt(b: State, h: Hus) {
   const bs = bitsOf(b).filter(q => q.hus === h.id), p = living(b)[0];
   if (!bs.length || !p) return;
-  const g = groundOf(b);
-  for (const i of kronaOver(b, h)) g.trees[i] = 0;
-  for (const i of husRutor(h)) g.trees[i] = 0;
-  b.stubbar = b.stubbar?.filter(k => !iHusRek(h, k.x, k.y));
+  const g = groundOf(b), hel = h.ut ? { ...h, rek: h.ut.rek } : h; // ett hus som byggs ut: marken röjs för hela huset som det blir (slutUt i bygg.ts)
+  for (const i of kronaOver(b, hel)) g.trees[i] = 0;
+  for (const i of husRutor(hel)) g.trees[i] = 0;
+  b.stubbar = b.stubbar?.filter(k => !iHusRek(hel, k.x, k.y));
   for (const q of bs) bitFardig(q, q === bs[bs.length - 1] ? 0.999 : 1);
   touch(b);
   workOn(b, p, bs[bs.length - 1], 3600);
