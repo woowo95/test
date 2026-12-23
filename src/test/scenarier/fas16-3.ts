@@ -9294,6 +9294,18 @@ SCENARIER.krukihand = {
       return { namn, lika, val, kokt, n, saft: k2.inne?.v === 'saft', kvar: b.k.hos === b.p.id && !b.k.inne };
     });
 
+    // samma ordning där bara en stor kruka duger: brännpannans kruka, krukan till fängelset och mjölken
+    const L = 'lerkruka_stor', stora = ([['den egna', false], ['byns', true]] as const).map(([namn, byns]) => {
+      const ny = () => { const b = by(6), k1 = SIM.addTool(b.s, L, b.p) as SIM.Ting, k2 = SIM.addTool(b.s, L, b.q) as SIM.Ting; if (byns) k2.agare = SIM.BYN; b.s.ting = SIM.tingOf(b.s).filter(t => t !== b.k); SIM.take(b.s, b.p, L); SIM.placeTools(b.s); vilar(b.s, b.p); return { ...b, k1, k2, orord: () => k1.hos === b.p.id && !k1.inne && SIM.tingOf(b.s).includes(k1) }; };
+      const pa = ny(), kar = medBank(pa.s, 'bryggkar'); pa.s.lagren = [{ ...SIM.zoneOf(pa.s), w: 12, h: 12 }]; SIM.touch(pa.s); /* plats för stenen och leran */ pa.q.tek = { ...pa.q.tek, sprit: 1 }; for (const [m, n] of Object.entries(SIM.TILLBEHOR.brannpanna.av)) SIM.setAmount(pa.s, m, n);
+      SIM.finishTillbehor(pa.s, pa.q, { tool: 'brannpanna' } as SIM.Task);
+      const fa = ny(); medHus(fa.s); const h = SIM.housesOf(fa.s)[0]!; h.fn = 'fangelse'; SIM.fangelseDorr(fa.s, h)!.dorr = 'tradorr'; SIM.touch(fa.s);
+      const fange = nyInvanare(fa.s, 'm', 30); SIM.satt(fa.s, fange, h, 'Dömd i scenariot', fa.s.now + 5 * SIM.DAY); fa.q.x = fange.x; fa.q.y = fange.y;
+      SIM.matFram(fa.s, fa.q, { ref: fange.id } as SIM.Task);
+      const mj = ny(), ko = SIM.nyttTamdjur(mj.s, 'ko', mj.q.x + 1, mj.q.y); ko.mjolk = 1; SIM.mjolkaKlar(mj.s, mj.q, ko.id);
+      return { namn, panna: !!kar.med?.includes('brannpanna') && !SIM.tingOf(pa.s).includes(pa.k2) && pa.orord(), fangelse: fa.k2.fhus === h.id && fa.orord(), mjolk: mj.k2.inne?.v === 'mjolk' && mj.orord() };
+    });
+
     // ägaren har krukan kvar i handen och bär den hem därifrån som pynt, genom raden i FORBATTRA
     const h = by(6); medHus(h.s); h.p.task = h.q.task = undefined; SIM.take(h.s, h.p, M); mar(h.s);
     const iHanden = h.k.hos === h.p.id && h.k.x === undefined && !!SIM.sovrum(h.s, h.p), rad = SIM.forbattraKandidater(h.s, h.p).find(x => x.id === 'krukaHem'), hv = rad?.gor() as { act?: string; spot?: { x: number; y: number }; ref?: number; dur?: number } | undefined;
@@ -9303,6 +9315,7 @@ SCENARIER.krukihand = {
     const hemma = SIM.krukaHemma(h.s, h.p) === h.k;
     return [
       ...ordning.map(o => [`med ${o.namn} i förrådet tar den som behöver en kruka den, i samma ordning som redskapen (${o.val.join(', ')}), till saften (${o.n} saft: ${o.saft}) och maten (${o.kokt}), och den andra har sin kvar i handen (${o.kvar})`, o.lika && o.val.every(Boolean) && o.n === 5 && o.saft && o.kokt && o.kvar] as [string, boolean]),
+      ...stora.map(o => [`också den stora krukan tas ur förrådet när ${o.namn} står där, inte ur handen: till brännpannan (${o.panna}), fängelset (${o.fangelse}) och mjölken (${o.mjolk})`, o.panna && o.fangelse && o.mjolk] as [string, boolean]),
       [`ägaren med krukan kvar i handen (${iHanden}) kan välja att bära hem den (${hv?.act}) och börjar där hen är (${vidHen}), och den står sedan där hen sover (${hemma})`, iHanden && hv?.act === 'krukaHem' && hv.ref === h.k.id && vidHen && hemma],
       [`en kruka i förrådet är ledig för alla arbeten (${visa(fore)})`, alla(fore, true)],
       [`medan hen bär vatten med krukan och vattnar (${v.karl}, ${iHand} av ${prov} gånger i handen, ${vattnat} rutor vattnade) får ingen annan ta den (${tagen} gånger)`, v.karl === M && prov > 10 && iHand === prov && vattnat > 0 && tagen === 0],
