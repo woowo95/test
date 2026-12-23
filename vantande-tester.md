@@ -44,7 +44,15 @@ Kvar röda, och varför:
 - hyllautanplanka: en björn dödade två av fyra vuxna i provets by. Djuren tas bort ur provet, kravet är kvar. Görs efter steg 16.3.407.
 - hovarde: provet skrivs om i steg 16.3.406.
 
+Krav som ändrats i ett scenario och väntar på Björns ja:
+- marknadsliv (16.1.165): en gäst får stå på samma ruta mer än 20 minuter också när hen sitter och vilar, inte bara när hen sover. Den som står still räknas som förut.
+- profetsyn (16.3.217): krönikans rad om synen får vara vilken som helst av mallens varianter (16.3.282), inte bara den med orden "fick en syn". Läget (drömmen, febern, svälten) måste fortfarande stå där.
+
 Till fasens Balans, ur steg 16.3.417: svält, köld och svår sjukdom har nu chansen 0,5 per händelse (`foljdChans` i UPPLEVELSER) i stället för 0,3, som överflödet. Sederna rör sig därför lite oftare efter dem än förut, och trons skalor rör sig med samma chans. Se efter att byarnas seder inte dras för hårt åt ett håll av många svåra vintrar.
+
+Till fasens Balans, ur ihopslagningen på r163-relation:
+- `npm run strid` (24 byar, 35 dygn, 35 år i spelet): målet är att en del huggs av i ungefär var tjugonde strid med stenvapen (steg 16.3.367 och 16.3.369). Inte mätt: i molnet tog den första byn 22 minuter, och körningen avbröts.
+- knapphet: grönt i 4 av 6 slumpföljder, lika före och efter ihopslagningen. I en svalt någon ihjäl, och i de andra röda fångades inga harar.
 
 Till fasens Balans, ur mätningen av hyllautanplanka:
 - De vuxna promenerar, brottas och vilar på dagen fast ett projekt är öppet och materialet finns. Hyllan stod efter 18 timmar i alla sex slumpföljder före sömnen (16.1.140), eftersom den byggdes på natten när ingen sov. Efter sömnen tog den 98 till 211 timmar i fem av sex och blev inte klar på 240 (tio dygn, tio år i spelet) i den sjätte. Det är bara sett i en by med fyra vuxna. Mät i många byar: hur stor del av den vakna dagen som går till fritid medan ett projekt är öppet och materialet finns.
