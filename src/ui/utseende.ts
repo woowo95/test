@@ -3,7 +3,7 @@
 // födseln: ett barn ärver dem från mamman och pappan (barnAv), och de första i byn, nykomlingarna och personerna i byar
 // som sparats före porträtten får dem slumpade ur byns frö och personens nummer. Allt räknas ur numret och föräldrarna,
 // så att samma person alltid ser likadan ut och simuleringen inte märker något. Bara utseende.
-import { KROPPSDELAR, KVARLEVOR, FARGER, type FargId, gastTingOf, gastVapen, infStadium, blodSteg, ALDER, BERATT, BESK_ANSIKTE, KLADMATERIAL, KROPP, ageOf, blodSyns, byId, hash, isSick, kladAv, load, moodOf, utbrottNu, utrustning, tatDel } from '../sim';
+import { KROPPSDELAR, PROTESER, KVARLEVOR, FARGER, type FargId, gastTingOf, gastVapen, infStadium, blodSteg, ALDER, BERATT, BESK_ANSIKTE, KLADMATERIAL, KROPP, ageOf, blodSyns, byId, hash, isSick, kladAv, load, moodOf, utbrottNu, utrustning, tatDel } from '../sim';
 import type { Kvarleva, Person, State } from '../sim';
 import { KARNA } from '../portrattkarna';
 import { stridAnsikte } from './stridansikte';
@@ -13,7 +13,7 @@ import { s as visad, uppgiftVid } from './lage';
 export interface Skapad {
   kon: 'kvinna' | 'man'; alder: 'barn' | 'ung' | 'vuxen' | 'gammal'; del: Record<string, string | null>; hud: number; har: number; ogon: number;
   humor: string; skonhet: number; forband: string[]; ogonlapp: boolean; sjuk: boolean; kyla: boolean; blod: number; blodV?: number; // blodV: vilken version av blodet (steg 15.7.1)
-  klader: { rock: string | null; skor: boolean; balte: boolean; axelrem?: boolean; ryggsack?: boolean; krokar?: number; byxor?: string; skjorta?: string; lager?: [string, string | null][]; axel?: string }; lagen: Record<string, string>; lager: string[] | null; rynkor: number | null;
+  klader: { rock: string | null; skor: boolean; balte: boolean; axelrem?: boolean; ryggsack?: boolean; krokar?: number; byxor?: string; skjorta?: string; lager?: [string, string | null, boolean?][]; axel?: string }; lagen: Record<string, string>; lager: string[] | null; rynkor: number | null;
   spjala?: ('benV' | 'benH' | 'armV' | 'armH')[]; // spjälorna (steg B.36)
   anlag?: { skagg: string | null; frisyr: string | null };
 }
@@ -115,17 +115,27 @@ type Mat = keyof typeof KLADMATERIAL;
 // m = materialet i ritningen: materialets namn, eller färgens ramp (farg-<ramp>) när plagget är färgat (steg 13.3.2). Tunikan
 // ritas med rockens bild tills den fått en egen. Ett plagg med en egen bild åt varje håll (raden i PORTRATT har fast, steg
 // 16.3.413) läggs i lager med sitt material, och redskapet med en sådan bild likaså
-const BURET: { id: string; plagg?: string; sak?: string }[] = KARNA.PR.delar.filter((d: { fast?: string }) => d.fast);
+const BURET: { id: string; plagg?: string; sak?: string; bara?: string; protes?: string; sida?: 'V' | 'H' }[] = KARNA.PR.delar.filter((d: { fast?: string }) => d.fast);
 const BURET_SAK = new Map(BURET.flatMap(d => d.sak ? [[d.sak, d.id] as const] : []));
-const egetLager = (plagg: string) => BURET.find(d => d.plagg === plagg)?.id;
+// raden för plagget av materialet: den som bara gäller materialet (bara) går före den som gäller alla
+const egetLager = (plagg: string, mat: Mat) => BURET.find(d => d.plagg === plagg && d.bara === KLADMATERIAL[mat].namn) ?? BURET.find(d => d.plagg === plagg && !d.bara);
+// proteserna personen har på sig och kryckan som stöd för ett brutet ben (steg 16.3.414), på rätt sida: raden är ritad för sin sida
+// (sida) och speglas för den andra
+function protesLager(p: Person): NonNullable<Klader['lager']> {
+  const pa = new Map<string, [string, string | null, boolean]>();
+  const lagg = (k: string, d: string) => { const r = BURET.find(q => q.protes === k), sida = d.slice(-1); if (r) pa.set(r.id + sida, [r.id, null, sida !== r.sida]); };
+  for (const [d, k] of Object.entries(p.protes ?? {})) if (k) lagg(k, d);
+  if (p.stod) for (const w of p.skador ?? []) if (PROTESER[p.stod].skador?.includes(w.k) && PROTESER[p.stod].delar.includes(w.d)) lagg(p.stod, w.d);
+  return [...pa.values()];
+}
 const PLAGG_FALT: Partial<Record<string, (k: Klader, m: string) => void>> = {
   rock: (k, m) => { k.rock = m; }, mantel: (k, m) => { k.rock = m; }, kappa: (k, m) => { k.rock = m; }, tunika: (k, m) => { k.rock = m; },
   skor: k => { k.skor = true; }, byxor: (k, m) => { k.byxor = m; }, skjorta: (k, m) => { k.skjorta = m; },
   balte: k => { k.balte = true; }, axelrem: k => { k.axelrem = true; }, ryggsack: k => { k.ryggsack = true; },
 };
 function klada(k: Klader, a: { plagg: string; mat: Mat }, farg?: string) {
-  const m = farg && FARGER[farg as FargId] ? `farg-${FARGER[farg as FargId].ramp}` : KLADMATERIAL[a.mat].namn, falt = PLAGG_FALT[a.plagg], id = falt ? undefined : egetLager(a.plagg);
-  if (falt) falt(k, m); else if (id) k.lager = [...k.lager ?? [], [id, m]];
+  const m = farg && FARGER[farg as FargId] ? `farg-${FARGER[farg as FargId].ramp}` : KLADMATERIAL[a.mat].namn, rad = egetLager(a.plagg, a.mat), falt = rad?.bara ? undefined : PLAGG_FALT[a.plagg];
+  if (falt) falt(k, m); else if (rad) k.lager = [...k.lager ?? [], [rad.id, m]];
 }
 function utrustad(s: State, p: Person, u: Skapad) {
   const t = s === visad ? uppgiftVid(p) : p.task, r = utrustning(s, p, !!t && load(t, s) > 0); // vid tiden som visas, som kartan (steg 6.1.1); en by som inte visas (texterna i testerna): nu
@@ -142,6 +152,7 @@ function utrustad(s: State, p: Person, u: Skapad) {
   u.del.redskap = (h && REDSKAP.get(h.k)) ?? null;
   if (h && h === r.axel.ting && u.del.redskap) u.klader.axel = u.del.redskap; // det hänger i axelremmen, på ryggen
   const buret = h && BURET_SAK.get(h.k); if (buret) u.klader.lager = [...u.klader.lager ?? [], [buret, null]];
+  const pr = protesLager(p); if (pr.length) u.klader.lager = [...u.klader.lager ?? [], ...pr];
   u.klader.krokar = [r.krok.ting, r.krok2.ting].filter(t => t && t !== h).length; // redskapen som hänger i bältets krokar (steg 7.1.4)
 }
 

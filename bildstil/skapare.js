@@ -320,16 +320,19 @@
   // Raderna i registret med fast: plaggen i p.klader.lager ([delens id, plaggets material]), axelremmen och skjortan när inget är över
   // den. Delens bilder heter '<håll> framfor' (ovanpå figuren) och '<håll> bakom' (bara där figuren inte är), '<håll> <arm> framfor'
   // när armläget har en egen bild och 'portratt framfor'. x och y är punkter i figuren (14 × 20) och i porträttet (64 × 64), och från
-  // handen när bilden sitter i den. ramp: tonerna som får materialets färg när plagget är av ett annat än det ritade (material)
+  // handen när bilden sitter i den. bara: bilden gäller plagget av det materialet, under: plagget ligger närmast kroppen. En protes ritas
+  // för en sida (sida, V eller H) och speglas för den andra (lagrets tredje fält); star: bara när man står eller går, vila: bara när
+  // armen hänger. ramp: tonerna som får materialets färg när plagget är av ett annat än det ritade (material)
   const BURET = PR.delar.filter(d => d.fast);
   function buretAv(p) {
-    const k = p.klader, pa = new Map((k.lager || []).map(([id, m]) => [id, m]));
-    if (k.axelrem) pa.set('plagg-axelrem', null);
-    if (k.skjorta && !k.rock && !BURET.some(d => pa.has(d.id) && d.over)) pa.set('plagg-skjorta', skjortaAv(p));
-    return BURET.filter(d => pa.has(d.id) && DELAR[d.id]).map(d => {
-      const m = pa.get(d.id), byt = d.ramp && m && m !== d.material && MATERIAL[m];
-      return [d, v => byt && v.slice(0, -1) === d.ramp ? MATERIAL[m].toner[+v.slice(-1)] : v];
-    });
+    const k = p.klader, L = [...k.lager || []], finns = f => L.some(([id]) => f(DEL[id]));
+    if (k.axelrem) L.push(['plagg-axelrem', null]);
+    if (k.skjorta && !k.rock && !finns(d => d.over)) L.push(['plagg-skjorta', skjortaAv(p)]);
+    const tackt = !!k.rock || finns(d => d.over); // plagget närmast kroppen (under) syns inte under rocken eller tunikan
+    return BURET.flatMap(d => DELAR[d.id] && !(d.under && tackt) ? L.filter(([id]) => id === d.id).map(([, m, spegel]) => {
+      const byt = d.ramp && m && m !== d.material && MATERIAL[m];
+      return [d, v => byt && v.slice(0, -1) === d.ramp ? MATERIAL[m].toner[+v.slice(-1)] : v, !!spegel, d.arm && byt ? m : d.arm];
+    }) : []);
   }
   const varjePunkt = (b, f) => b.rader.forEach((rad, y) => [...rad].forEach((ch, x) => { const v = PR.tecken[ch]; if (v) f(b.x + x, b.y + y, v); }));
   // i porträttet: ritat på en mall, och på en annan flyttat till axlarnas höjd och bara där kroppen är
@@ -346,9 +349,10 @@
   function buretFigur(p, rikt, o) {
     const under = [], fram = [], bak = [], { K, ben, arm, hand, sitt, kt, zn, W, H } = o, vila = arm === 'hanga' || (rikt !== 'sida' && arm.startsWith('gang'));
     const vid = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1;
-    const lagg = (d, ton, b, L) => {
+    const lagg = (d, ton, b, L, spegel) => {
       const fast = b.fast || d.fast, R = MALL[d.mall || 'man'].karta;
-      const satt = (x, y, v) => L.push([x, y, ton(v), d.kontur]);
+      const vand = spegel && rikt !== 'sida', satt = (x, y, v) => L.push([vand ? W - 1 - x : x, y, ton(v), d.kontur]);
+      if ((d.star && ben === 'sitta') || (d.vila && !vila)) return;
       if (fast === 'hand') { if (hand) varjePunkt(b, (x, y, v) => { const i = vid(hand[0] + x, hand[1] + y); if (i < 0 || !kt[i] || (zn[i] && zn[i] !== 'huvud')) satt(hand[0] + x, hand[1] + y, v); }); return; }
       if (fast === 'huvud') { varjePunkt(b, (x, y, v) => satt(x, y + K.huvud + sitt - R.huvud, v)); return; }
       if (fast === 'rygg') { varjePunkt(b, (x, y, v) => satt(x, y + K.bal[0] + sitt - R.bal[0], v)); return; }
@@ -368,14 +372,14 @@
         satt(x, y, v);
       }
     };
-    for (const [d, ton] of buretAv(p)) {
+    for (const [d, ton, spegel] of buretAv(p)) {
       const B = DELAR[d.id].bilder;
       // det som hänger i plagget (bar: fältet i p.klader med redskapets del) ritas under det, med redskapets spets
       const hanger = d.bar && DEL[p.klader[d.bar]];
       for (const sak of hanger ? ['sak ', ''] : ['']) {
         const f = B[`${sak}${rikt} ${arm} framfor`] || B[`${sak}${rikt} framfor`], b = B[`${sak}${rikt} bakom`];
         const t = sak && !hanger.spets ? v => v.replace('skiffer', 'jord') : ton;
-        if (b) lagg(d, t, b, bak); if (f) lagg(d, t, f, d.kontur ? under : fram);
+        if (b) lagg(d, t, b, bak, spegel); if (f) lagg(d, t, f, d.kontur ? under : fram, spegel);
       }
     }
     return { under, fram, bak };
@@ -552,7 +556,7 @@
     const [x0, x1] = K.bredd, [aL, aR] = K.armar;
     // byxorna enfärgade i skinnets eller lädrets färg, och skjortan under rocken, rak nertill (Björns val f7_byxor och f7_skjorta, steg 9.2.58)
     // ett plagg med en egen bild (buretFigur) ger armarna sin färg (arm), så att de har den också när de lyfts
-    const arma = buretAv(p).find(([d]) => d.arm)?.[0].arm;
+    const arma = buretAv(p).find(q => q[3])?.[3];
     const rock = p.klader.rock, farg = z => arma && z === 'armar' ? arma : (rock && (z === 'bal' || z === 'armar')) ? rock : (p.klader.skjorta && (z === 'bal' || z === 'armar')) ? (typeof p.klader.skjorta === 'string' ? p.klader.skjorta : 'lin') : (z === 'ben' && p.klader.byxor) ? p.klader.byxor : (z === 'fotter' && p.klader.skor ? 'harskinn' : 'hud');
     const zon = (lista, z) => lista.forEach(([x, y, hand]) => satt(x, y, hand ? 'hud' : farg(z), hand ? 'hand' : z));
     let hand = null;

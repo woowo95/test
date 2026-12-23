@@ -1,0 +1,27 @@
+{
+ "id": "plagg-traben",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_proteser, version 3), inlagd i steg 16.3.414",
+ "om": "Knästödet med pinnen under det förlorade benet.",
+ "bilder": {
+  "fram framfor": { "x": 3, "y": 16, "rader": [
+    "rtsr",
+    "EHGE",
+    "EGE.",
+    "EFE."
+  ] },
+  "bak framfor": { "x": 7, "y": 16, "rader": [
+    "rtsr",
+    "kooF",
+    ".EGE",
+    ".EFE"
+  ] },
+  "sida framfor": { "x": 0, "y": 15, "rader": [
+    ".kkkk.....",
+    "kqqHHH....",
+    "koGGGF....",
+    ".kkkEHHGFE",
+    ".....kEGEk"
+  ] }
+ }
+}

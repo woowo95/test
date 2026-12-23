@@ -5,10 +5,11 @@
 //   val    versionen Björn valde (redan satt för korten som står under Valt)
 //   spel   spelets namn på bilden: vad den är på kortet. Namnet är sakens id i bilder.json (som kb_<id>) eller i ikoner.ts. Värdet är
 //          ritningens namn i forslag/<kort>.json, ett versionsnummer (eller [version, namn]) när flera versioner används, eller true
-//          för kortets enda ritning. karta:<tecken> är världskartans tecken (ui/varldbild.ts) och band:<flik> bandet överst i fliken
+//          för kortets enda ritning. karta:<tecken> är världskartans tecken (ui/varldbild.ts) och band:<flik> bandet överst i fliken, skylt:<flik> skylten med
+//          flikens namn och hang:<sak>:<steg> saken på torkställningen (färsk 0, halvtorr 1, torr 2)
 //   ej     ritningar på kortet som inte är en egen bild i spelet (jämförelsen bredvid, saken i sitt sammanhang)
 //   del    spelets bild är bara en del av ritningen (kortet visar två saker i samma bild)
-//   bars   det som bärs: delen i delar/ som ritar det på figuren
+//   bars   det som bärs: delen i delar/ som ritar det på figuren (flera när kortet visar flera saker på samma figur)
 //   utan   kortet ger ingen egen bild i spelet, och varför
 //   vantar kortet som väntar på Björns svar innan bilden byggs in
 (() => {
@@ -31,14 +32,14 @@
     f9_sjal: { spel: { sjal_ylle: 'sjal_hopvikt' }, ej: ['kolonist_linnetunika_med_sjal'], bars: 'plagg-sjal' },
     f9_skjorta_ylle: { spel: { skjorta_ylle: 'skjorta_ylle_hopvikt' }, ej: ['skjorta_lin_hopvikt'], bars: 'plagg-skjorta_ylle' },
     f9_tunika_ylle: { spel: { tunika_ylle: 'f9_tunika_ylle' }, ej: ['f9_tunika_lin'], bars: 'plagg-tunika_ylle' },
-    f9_proteser: { spel: { krycka: 'kryckan', traben: 'traebenet', krok: 'kroken', ogonlapp: [1, 'ogonlappen'] }, ej: ['oegonlappen'], bars: 'plagg-protes' }, // ögonlappen valde Björn ur version 1,
+    f9_proteser: { spel: { krycka: 'kryckan', traben: 'traebenet', krok: 'kroken', ogonlapp: [1, 'ogonlappen'] }, ej: ['oegonlappen', 'fram bakom', 'bak bakom', 'portratt bakom'], bars: ['plagg-krycka', 'plagg-traben', 'plagg-krok'] }, // ögonlappen valde Björn ur version 1, så den och dess band ur version 3 är inte med
     f9_forband: { spel: { remsa: 'f9_forband' }, del: true }, // remsan bärs inte; bennålen fanns redan
     f9_spjala: { utan: 'ersatt av Björns senare val (f13_spjala, version 3), som ritaSpjalor i ui/folkbild.ts ritar på figuren' },
     f13_farger: { utan: 'färgerna på kläderna, som figuren får av tygets färg; ingen egen bild' },
     // ---------- stationer, möbler och byggnader ----------
     f7_harden: { spel: { harden: true } },
     f7_stenhuggarplats: { spel: { stenhuggarplats: true } },
-    f8_tork: { spel: { tork_farsk: true, tork_halv: true, tork_torr: true } },
+    f8_tork: { spel: Object.fromEntries(['kott', 'fisk', 'abborre'].flatMap(k => [0, 1, 2].map(n => [`hang:${k}:${n}`, true]))), del: true },
     f10_stenvagg: { spel: { stenvagg: 'stenvagg_kallmur_hus' }, ej: ['stenvagg_huggen_hus', 'stenvagg_murad_hus'] },
     f10_bur: { spel: { bur: 'f10_bur' } },
     f9_bryggkar_drycker: { spel: { bryggkar_vin: 'bryggkar_vin', bryggkar_ol: 'bryggkar_ol', bryggkar_svagdricka: 'bryggkar_svagdricka', bryggkar_mjod: 'bryggkar_mjod' } },
@@ -189,7 +190,7 @@
     f11_sym_bud: { spel: { sym_bud: 'f11_sym_bud_runsten' } },
     f11_sym_troshus: { spel: { sym_troshus: 'f11_sym_troshus_gaveltak' }, ej: ['f11_sym_troshus_torn', 'f11_sym_troshus_absid'] },
     f11_pil_sidor: { spel: { sym_vanster_pil: true, sym_hoger_pil: true } },
-    f12_fliknamn: { spel: { fliknamn_kronika: 'f12_fliknamn_kronika', fliknamn_seder: 'f12_fliknamn_seder', fliknamn_forradet: 'f12_fliknamn_forradet' } },
+    f12_fliknamn: { spel: { 'skylt:kronika': 'f12_fliknamn_kronika', 'skylt:seder': 'f12_fliknamn_seder', 'skylt:forrad': 'f12_fliknamn_forradet' } },
     f12_roll_prast: { spel: { roll_prast: 'f12_roll_prast_tro' } },
     f12_roll_ledare: { spel: { roll_ledare: 'f12_roll_ledare_krona3' } },
     f13_roll_rovare: { spel: { roll_rovare: true } },

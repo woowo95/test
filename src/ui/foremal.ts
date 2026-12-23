@@ -1,6 +1,7 @@
 import { stationBrinner, FARGER, type FargId, HO, fallorAv, krukaBild, ljusSort, pollinerad, retadeOf, rutorAv, type Ting } from '../sim';
-import { BESOK, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd, lagerSkylt } from '../sim';
-import { hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikoner';
+import { BESOK, TORKAS, gravSkick, VATSKOR, delarAv, HELIGA_PLATSER, KVARLEVOR, clamp, living, handlarPlats, MASTERVERK, PERFEKT, GRODOR, faltById, faltKlar, faltOf, faltRuta, faltRutor, grodaPa, W, bordPlatser, sjoarna, stationById, MATERIAL, Pile, STUBBE_LIV, Station, bitAt, bitsOf, dorrDef, condOf, emberOn, eldById, eldXY, eldarOf, fireHeat, forvarAt, Fire, heatRadius, TORK, torrDel, isKlar, stationDef, stationKlar, stationerOf, storlekAv, tillbehorDef, tingOf, zonesOf, groundOf, snoPaMarken, ageIndex, tradArt, stockLangd, lagerSkylt } from '../sim';
+import { hangBild, hasIcon, iconCanvas, kartbild, kartbildEnsam } from '../ikoner';
+import type { HangSlag } from '../ikonervridna';
 import { KARTBILDER } from '../kartbilder';
 import { type HogRam, hogBild, hogRam } from './hogram';
 import { STUBBILDER } from '../stubbilder';
@@ -182,25 +183,39 @@ const YTA: Record<string, Yta & { v?: Yta }> = {
   smedja: { x: 33, y: 10, v: { x: 19, y: 18 } }, // på städet (steg 16.3.410)
   stenhuggarplats: { x: 26, y: 1, v: { x: 15, y: 1 } }, // på stenen på bocken
 };
-// maten som hänger på torkställningen (steg 2.8.2): köttet i remsor och fisken i stjärten under slån, åtta platser som fylls
-// efter hur mycket som hänger. Den byter färg från rött till mörkbrunt medan den torkar (torrDel). Bara utseende
+// maten som hänger på torkställningen (steg 2.8.2, Björns val f8_tork i steg 16.3.414): köttet och fisken är samma bilder som i lagret,
+// hängda under slån (hangBild i ikoner.ts), och byter färg mot det torra medan de torkar (torrDel). HANGSLAG: det torkade i registret
+// över råvarorna och hur det hänger. Det som inte har någon rad (linet, kornet och växterna) och det i rökeriet är strån och remsor,
+// åtta platser som fylls efter hur mycket som hänger. Bara utseende
+const HANGSLAG: Record<string, HangSlag> = { torrkott: 'kott', torrfisk: 'fisk', torrgadda: 'fisk', torrmort: 'fisk' };
+const hangSlag = (k: string) => HANGSLAG[TORKAS.find(r => r.ra === k)?.blir ?? ''];
 const tonPar = (a: string, i: number, b: string, j: number) => [fargTal(farg(a as 'jord', i as 0)), fargTal(farg(b as 'jord', j as 0))] as const;
 const TORK_KOTT = [tonPar('rost', 3, 'rost', 2), tonPar('rost', 2, 'rost', 1), tonPar('jord', 1, 'jord', 0)];
 const TORK_VAXT = [tonPar('ben', 1, 'jord', 3), tonPar('jord', 3, 'jord', 2), tonPar('jord', 2, 'jord', 1)]; // det rötade linet och det blötta kornet
 const TORK_FISK = [tonPar('ben', 1, 'skiffer', 2), tonPar('jord', 3, 'jord', 2), tonPar('jord', 2, 'jord', 1)];
+// bilderna under slån: x från ställningens vänstra klyka till den högra, och på den stående längs slån
+const HANGPLATS = { x0: 7, x1: 26, y: 8, v: { x: 8, y0: 9, y1: 34, steg: 5 } };
 function hangande(st: Station, x0: number, y0: number) {
-  const platser = 8, per = TORK.rymd / platser;
-  let i = 0;
+  const platser = 8, per = TORK.rymd / platser, ute = st.k !== 'rokeri', P = HANGPLATS;
+  let i = 0, plats = st.rot ? P.v.y0 : P.x0; // plats: var nästa bild hänger
   for (const q of st.tork!) {
-    const f = torrDel(s, q, st.k === 'rokeri' ? 'rokeri' : 'tork'), n = Math.max(1, Math.round(q.n / per)), vaxt = q.k === 'ratlin' || q.k === 'maltkorn', fisk = !vaxt && q.k !== 'kott' && q.k !== 'vargkott';
+    const slag = hangSlag(q.k), f = torrDel(s, q, ute ? 'tork' : 'rokeri'), n = Math.max(1, Math.round(q.n / per));
     // i pixlar och palettens färger (steg 8.1.9): ljusare och rödare färskt, mörkbrunt torrt; ljus sida till vänster
-    const steg = f < 0.34 ? 0 : f < 0.67 ? 1 : 2, [ljus, mork] = (vaxt ? TORK_VAXT : fisk ? TORK_FISK : TORK_KOTT)[steg];
+    const steg = f < 0.34 ? 0 : f < 0.67 ? 1 : 2, bild = ute && slag ? hangBild(q.k, slag, steg) : undefined;
+    const [ljus, mork] = (!slag ? TORK_VAXT : slag === 'fisk' ? TORK_FISK : TORK_KOTT)[steg];
     for (let j = 0; j < n && i < platser; j++, i++) {
+      if (bild) {
+        const { width: w } = iconCanvas(bild), x = st.rot ? x0 + P.v.x - (w >> 1) : x0 + plats, y = st.rot ? y0 + plats : y0 + P.y;
+        if (plats + (st.rot ? 0 : w) > (st.rot ? P.v.y1 : P.x1)) break; // slån är full
+        overG.beginFill(fargTal(farg('jord', 2))).drawRect(x + (w >> 1), y - 1, 1, 1).endFill(); // snöret
+        pileIcons.add(bild, x, y, 1); plats += st.rot ? P.v.steg : w + 1;
+        continue;
+      }
       const x = st.rot ? x0 + 8 : Math.round(x0 + 9 + i * 1.8), y = st.rot ? y0 + 4 + i * 3 : y0 + 3; // den stående: längs slån uppifrån och ner
-      if (fisk) { // stjärten i slån och kroppen under
+      if (slag === 'fisk') { // stjärten i slån och kroppen under
         overG.beginFill(mork).drawRect(x, y, 1, 2).drawRect(x, y + 6, 1, 1).endFill();
         overG.beginFill(ljus).drawRect(x, y + 2, 1, 4).endFill();
-      } else { // en köttremsa
+      } else { // en köttremsa eller ett strå
         const l = 7 - (i % 3);
         overG.beginFill(ljus).drawRect(x, y, 1, l - 1).endFill();
         overG.beginFill(mork).drawRect(x, y + l - 1, 1, 1).endFill();
@@ -417,12 +432,14 @@ function hardBild(f: Fire, e: { x: number; y: number }, lage: string) {
 // stubben att sitta på: bildstilens (steg 5.1.2.3) i en ruta
 const SITT = 'kb_sittplats';
 // En station vars ikon också är en sak har sin bild som <ikon>_station (komposten); de som har flera utseenden heter <id>_2 och
-// <id>_3 och väljs efter stationen (altaret, steg 11.14.1). Den stående bilden kan vara den liggande vriden i ikoner.ts (vattenhon)
+// <id>_3, eller har utseendeAv på bildens rad (gudabilderna, steg 16.3.414), och väljs efter stationen (altaret, steg 11.14.1). Den stående bilden kan vara den liggande vriden i ikoner.ts (vattenhon)
 const arStation = (k: string) => { const b = KARTBILDER[k] ?? KARTBILDER[k.replace(/_v$/, '')]; return !!b && (b.sort === 'kar-station' || b.sort === 'kar-mobel') && hasIcon('kb_' + k); };
+const UTSEENDEN = new Map<string, string[]>();
+for (const [id, b] of Object.entries(KARTBILDER)) if (b.utseendeAv) UTSEENDEN.set(b.utseendeAv, [...UTSEENDEN.get(b.utseendeAv) ?? [], id]);
 const stationBild = (ikon: string, v: string, id = 0) => {
   const k = [ikon + '_station' + v, ikon + v].find(arStation);
   if (!k) return undefined;
-  const alla = [k, k + '_2', k + '_3'].filter(arStation);
+  const alla = [k, k + '_2', k + '_3', ...UTSEENDEN.get(k) ?? []].filter(arStation);
   return alla[id % alla.length];
 };
 // vägens och bryggans bild: längs den längsta raden av samma material; en brygga med en granne åt sidan är en bro. Stockvägen över

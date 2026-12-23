@@ -1,32 +1,31 @@
 {
  "id": "sym_gaspa",
  "ritad": 1,
- "av": "programmeringschatten (platshållare, steg 12.1.192)",
- "om": "Ett runt ansikte som gäspar med halvslutna ögon och öppen mun.",
+ "av": "Björns val i bildstilen (f12_sym_gaspa, steg 16.3.414)",
  "w": 16,
  "h": 16,
  "rader": [
   "................",
   ".....kkkkkk.....",
-  "...kkbbbbbbkk...",
-  "..kbbbbbbbbbbk..",
-  ".kbbbbbbbbbbbbk.",
-  ".kbkkkbbbbkkkbk.",
-  "kbbbbbbbbbbbbbbk",
-  "kbbbbbbbbbbbbbbk",
-  "kbbbbbkkkkbbbbbk",
-  "kbbbbkRRRRkbbbbk",
-  ".kbbbkRrrRkbbbk.",
-  ".kbbbbkkkkbbbbk.",
-  "..kbbbbbbbbbbk..",
-  "...kkbbbbbbkk...",
+  "....kwwwwwwk....",
+  "...kwwwwwwwwk...",
+  ".ttkwwkwwkwwktt.",
+  "tttkwkwwwwkwkttt",
+  "tttkwwkwwkwwkttt",
+  ".ttkww.sswwwktt.",
+  "..kwww.sswwwwk..",
+  "..kwwwwwwwwwwk..",
+  "..kwwwkkkkwwwk..",
+  "..kwwkwwwwkwwk..",
+  "...kwwwwwwwwk...",
+  "....kwwwwwwk....",
   ".....kkkkkk.....",
   "................"
  ],
  "pal": {
-  "R": "#742a01",
-  "b": "#bdb39b",
   "k": "#24201d",
-  "r": "#a14808"
+  "w": "#dad0bb",
+  "t": "#a14808",
+  "s": "#742a01"
  }
 }

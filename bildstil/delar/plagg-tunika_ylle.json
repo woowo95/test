@@ -1,0 +1,58 @@
+{
+ "id": "plagg-tunika_ylle",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f9_tunika_ylle, version 3), inlagd i steg 16.3.414",
+ "om": "Tunikan av ylle med vävt band längs fållen, åt varje håll och i porträttet.",
+ "bilder": {
+  "fram framfor": { "x": 2, "y": 6, "rader": [
+    ".opqqppoo.",
+    "qppooooopo",
+    "ppopppopoo",
+    "p.pppopo.o",
+    "p.ppoppo.o",
+    "p........o",
+    "o.ppoppo.o",
+    ".pppoppoo.",
+    ".ppoppooo.",
+    ".GFGFGFGE."
+  ] },
+  "sida framfor": { "x": 5, "y": 6, "rader": [
+    ".pqppo",
+    "poppo.",
+    "popo..",
+    "ppoo..",
+    "popo..",
+    "......",
+    "ppoo..",
+    "po.oo.",
+    "GFGFF."
+  ] },
+  "bak framfor": { "x": 2, "y": 6, "rader": [
+    ".opqpppoo.",
+    "qppppppopo",
+    "ppppppopoo",
+    "p.pppopo.o",
+    "p.ppoppo.o",
+    "p........o",
+    "o.ppoppo.o",
+    ".pppoppoo.",
+    ".ppoppooo.",
+    ".GFGFGFGE."
+  ] },
+  "portratt framfor": { "x": 2, "y": 49, "rader": [
+    "..................opqqpqpppqpppppppoppopoo..................",
+    "............pqpqppoqqpqqpqppqpppppppppopooopppooo...........",
+    ".......pqpqqpqppqpopqpqpppqppppppppppppoooppoppooppoo.......",
+    "....pqpqqpqpqppqppooopooopooopooopooopooopppoppooppooopo....",
+    ".pqpqqpqppqpqppqpqppqpppqpppppppqppppoppopoppoopooopooooooo.",
+    "qpqppqpqpqppqpqpqppqpppqpppppqppppppqppppopoppopoopooopooooo",
+    "pqppqpqpppqpqppqppppppqppppqppppppqppppooppopoopoopoooopoooo",
+    "qpqppqpqpqppqpqpqppqpppqpppppqppppppqppppopoppopoopooopooooo",
+    "pqppqpqpppqpqppqppppppqppppqppppppqppppooppopoopoopoooopoooo",
+    "qpqppqpqpqppqpqpqppqpppqpppppqppppppqppppopoppopoopooopooooo",
+    "pqppqpqpppqpqppqppppppqppppqppppppqppppooppopoopoopoooopoooo",
+    "qpqppqpqpqppqpqpqppqpppqpppppqppppppqppppopoppopoopooopooooo",
+    "oopooooooooooooooooooopoooooooooooooooooopoooooooooooooooooo"
+  ] }
+ }
+}

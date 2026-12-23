@@ -60,5 +60,8 @@ export function bandHtml(flik: string) {
   if (!b0) return '';
   const b = fylldMedaljong(b0);
   const [bf, bk] = bandFarg(b0);
-  return `<div class="band" aria-hidden="true" style="--bf:${bf};--bk:${bk}"><img src="${url(b)}" width="${b.w * 2}" height="${b.h * 2}" alt="" draggable="false"></div>`;
+  // skylten med flikens namn hänger i sina kedjor under bandet, mitt under medaljongen (Björns val f12_fliknamn, steg 16.3.414)
+  const sk = GUI.skylt[STEN[flik]], x = sk ? Math.floor((b.w - sk.w) / 2) * 2 - b.w : 0, ned = sk ? Math.max(0, (sk.y + sk.h - b.h) * 2) : 0;
+  const skylt = sk ? `<img class="skylt" src="${url(sk)}" width="${sk.w * 2}" height="${sk.h * 2}" style="top:${sk.y * 2}px;left:calc(50% + ${x}px)" alt="" draggable="false">` : '';
+  return `<div class="band" aria-hidden="true" style="--bf:${bf};--bk:${bk};padding-bottom:${ned}px"><img src="${url(b)}" width="${b.w * 2}" height="${b.h * 2}" alt="" draggable="false">${skylt}</div>`;
 }

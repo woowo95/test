@@ -7,7 +7,7 @@ import { setByn } from '../../ui/lage';
 import { START, kronikaVakt } from '../kor';
 import { readdirSync, readFileSync } from 'node:fs';
 import { hasIcon } from '../../ikoner';
-import { ROLLSYMBOLER, SKYLT, SIDOR, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
+import { ROLLSYMBOLER, SKYLT, SIDOR, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltRam, skyltUnder, synligaSkyltar, type Skylt } from '../../ui/namnskyltar';
 
 SCENARIER.rovarskylt = {
   text: 'Steg B.62: en rövare i ett gäng som byn sett har rövarskylten (hotmärket och en egen färg) redan före striden; en osedd rövare, en handlare och en bybo har den inte',
@@ -39,7 +39,7 @@ SCENARIER.namnskyltar = {
     // tätt: alla på samma ruta och två rutor till
     const tata = alla.map((p, i) => skylt(p, 100 + (i % 3) * 3, 100 + (i % 2) * 2));
     const tat = synligaSkyltar(tata, 3);
-    const rekt = (k: Skylt) => { const w = k.w + (k.ikon ? SKYLT.ikon + 1 : 0); return { x: k.x - w / 2, y: k.y - SKYLT.hojd, w, h: SKYLT.hojd }; };
+    const rekt = (k: Skylt) => skyltRam(k, k.x, k.y);
     const synliga = tata.filter(k => tat.has(k.id)).map(rekt);
     const overlapp = synliga.some((a, i) => synliga.some((b, j) => i < j && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
     // den valda har sin stora skylt: namnen bredvid den göms

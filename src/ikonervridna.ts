@@ -17,6 +17,27 @@ function trimma(r: Rader): Rader {
   const y = r.flatMap((rad, i) => /[^.]/.test(rad) ? [i] : []), x0 = Math.min(...r.map(rad => (rad.search(/[^.]/) + 1 || 99) - 1)), x1 = Math.max(...r.map(rad => rad.replace(/\.+$/, '').length));
   return bit(r, x0, y[0]!, x1 - x0, y[y.length - 1]! - y[0]! + 1);
 }
+// det som hänger på torkställningen (Björns val f8_tork, steg 16.3.414): sakens egen bild ur lagret, hängd nedåt, köttet i ett snöre
+// och fisken i stjärten, och färgerna byts steg för steg mot det torra: färskt, halvtorrt och torrt. En rad per slag: vridningen och
+// färgbytet i vart steg
+const HALV: Record<string, string> = {
+  '#521100': '#3f2415', '#742a01': '#521100', '#a14808': '#5e3c24', '#bd753e': '#7d5b40', '#dad0bb': '#bdb39b', '#bdb39b': '#a0947d', '#a0947d': '#987e62', '#898b4c': '#647025', '#647025': '#4b4f00',
+};
+const TORR: Record<string, string> = {
+  '#521100': '#3f2415', '#742a01': '#3f2415', '#a14808': '#5e3c24', '#bd753e': '#7d5b40', '#dad0bb': '#bdb39b', '#bdb39b': '#987e62', '#a0947d': '#7e7362',
+  '#898b4c': '#987e62', '#647025': '#7d5b40', '#353204': '#5e3c24', '#21290d': '#3f2415',
+};
+const HANG = {
+  kott: { hoger: true, byt: [{}, HALV, { ...TORR, '#742a01': '#5e3c24', '#a14808': '#7d5b40', '#bd753e': '#987e62' }] }, // det torra köttet har det torkade köttets bruna färger i lagret
+  fisk: { hoger: false, byt: [{}, HALV, TORR] },
+};
+export type HangSlag = keyof typeof HANG;
+// bilden av saken k när den hänger: raderna och färgerna, eller undefined när saken inte har någon kartbild
+export function hangande(k: string, slag: HangSlag, steg: number): { rader: Rader; pal: Record<string, string> } | undefined {
+  const b = KARTBILDER[k]; if (!b) return undefined;
+  const { hoger, byt } = HANG[slag], r = b.rader, H = r.length, B = r[0]!.length;
+  return { rader: Array.from({ length: B }, (_, y) => Array.from({ length: H }, (_, x) => hoger ? r[H - 1 - x]![y] : r[x]![B - 1 - y]).join('')), pal: Object.fromEntries(Object.entries(b.pal).map(([c, f]) => [c, byt[steg]![f] ?? f])) };
+}
 const SLACKT: Record<string, string> = { '#906f0f': '#694902', '#b2921b': '#694902', '#d8b25f': '#906f0f', '#bd753e': '#906f0f' }; // lågan och skenet genom hornet i en släckt lykta
 export function laggTillVridna(PIX: Record<string, Rader>, PAL: Record<string, Record<string, string>>) {
   const lagg = (k: string, rader: Rader, pal: Record<string, string>) => { PIX['kb_' + k] = rader; PAL['kb_' + k] = pal; };

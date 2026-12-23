@@ -18,6 +18,12 @@ const LISTA: [string, string][] = [
 const EGEN: [string, string][] = [
   ['sym_helgon', 'sym_helgon'], ['sym_kvade', 'sym_kvade'], ['sym_kyrkoforrad', 'sym_kyrkoforrad'], ['sym_troende', 'sym_troende'], ['sym_sandebud', 'sym_sandebud'],
   ['kk_tro', 'sym_kk_tro'], ['amne_mat', 'sym_amne_mat'],
+  // de valda symbolerna (steg 16.3.414): trons bud och hus, graferna, pilarna åt sidorna, rollerna vid namnet på kartan och
+  // intrycken, som har samma symbol i personens ruta och i sederna som ryktets tecken i texterna
+  ['sym_bud', 'sym_bud'], ['sym_troshus', 'sym_troshus'], ['sym_graf', 'sym_graf'], ['sym_pil_vanster', 'sym_vanster_pil'], ['sym_pil_hoger', 'sym_hoger_pil'],
+  ['roll_ledare', 'roll_ledare'], ['roll_prast', 'roll_prast'], ['roll_rovare', 'roll_rovare'],
+  ['i_vittberest', 'sym_kompass'], ['i_botare', 'sym_ort'], ['i_scenBra', 'sym_scen'], ['i_yrkeSkaldskap', 'sym_scen'], ['i_scenDalig', 'sym_gaspa'], ['i_from', 'sym_ljus'], ['i_gudlos', 'sym_kedja'],
+  ['i_suput', 'sym_ol'], ['i_fangelsekund', 'sym_las'], ['i_lurendrejare', 'sym_rav'],
 ];
 const spegla = (r: readonly string[]) => r.map(x => [...x].reverse().join(''));
 
@@ -30,8 +36,6 @@ export function laggTillFas12(PIX: Pix, PAL: Pal, iRutan: (b: Bild) => string[])
   lagg('vaxljus', KARTBILDER.vaxljus);
   // bryggkaret är tre rutor långt och kan stå vridet: den stående bilden under det gamla namnet också (stationer utan kartbild, steg 3.10.7)
   lagg('bryggkar_karta', KARTBILDER.bryggkar); lagg('bryggkar_karta_v', KARTBILDER.bryggkar_v);
-  // gudabilden i två utseenden efter stationens id (stationBild i foremal.ts väljer bland <id>, <id>_2 och <id>_3): stavguden och Tor
-  lagg('kb_gudabild_2', KARTBILDER.gudabild_tor);
   // grisen och kon: ritade från sidan, och framåt och bakåt syns de från sidan som fåret och geten (tamBild i ui/vaxter.ts)
   for (const a of ['gris', 'ko']) for (let v = 1; v <= 4; v++) {
     const b = KARTBILDER[`tam_${a}_${v}`]; if (!b) continue;

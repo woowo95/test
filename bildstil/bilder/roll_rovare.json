@@ -1,0 +1,22 @@
+{
+ "id": "roll_rovare",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f13_roll_rovare, steg 16.3.414)",
+ "w": 8,
+ "h": 8,
+ "rader": [
+  "w......w",
+  "ww....ww",
+  ".ww..ww.",
+  "..wwww..",
+  "...ww...",
+  ".tw..wt.",
+  ".Gt..tG.",
+  "G......G"
+ ],
+ "pal": {
+  "w": "#dad0bb",
+  "t": "#a14808",
+  "G": "#7d5b40"
+ }
+}

@@ -1,5 +1,7 @@
 {
  "id": "jarnspjut",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (bild_jarnspjut, steg 16.3.414)",
  "w": 16,
  "h": 16,
  "rader": [
@@ -20,41 +22,16 @@
   "rtr.............",
   "rr.............."
  ],
- "ritad": 2,
- "av": "API:t (claude-opus-5-5), tre idéer",
  "pal": {
   "Q": "#233035",
-  "R": "#3e5156",
-  "S": "#61767a",
   "T": "#8a9c9e",
-  "U": "#7e7362",
-  "V": "#a0947d",
-  "W": "#bdb39b",
-  "r": "#3f2415",
-  "t": "#7d5b40",
-  "u": "#987e62"
- },
- "om": "Björns egen ritning: en smal spets av järn, en ljus surrning och ett skaft av trä.",
- "vald": "egen",
- "forra": {
-  "ritad": 2,
-  "rader": [
-   "..............QQ",
-   "............QQSQ",
-   "...........QTSQ.",
-   "..........QSSRQ.",
-   "..........QSSRQ.",
-   "..........QSRQ..",
-   "..........QQQ...",
-   ".......oqpo.....",
-   "......oooo......",
-   ".....oqpo.......",
-   "....EGFE........",
-   "...EGFE.........",
-   "..EGGE..........",
-   ".EGFE...........",
-   "EGFE............",
-   "EFE............."
-  ]
+  "S": "#61767a",
+  "R": "#3e5156",
+  "U": "#21290d",
+  "W": "#324726",
+  "V": "#21310e",
+  "r": "#521100",
+  "u": "#bd753e",
+  "t": "#a14808"
  }
 }

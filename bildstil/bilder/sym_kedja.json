@@ -1,31 +1,31 @@
 {
  "id": "sym_kedja",
  "ritad": 1,
- "av": "programmeringschatten (platshållare, steg 12.1.192)",
- "om": "Tre länkar i en rad snett över rutan.",
+ "av": "Björns val i bildstilen (f12_sym_kedja, steg 16.3.414)",
  "w": 16,
  "h": 16,
  "rader": [
   "................",
-  "..........kkkk..",
-  ".........kSSssk.",
-  ".........kSkksk.",
-  ".......kkkSkksk.",
-  "......kSSksssk..",
-  "......kSkkkkk...",
-  "....kkkSkksk....",
-  "...kSSksssk.....",
-  "...kSkkkkk......",
-  ".kkkSkksk.......",
-  "kSSksssk........",
-  "kSkkkk..........",
-  "kSkksk..........",
-  ".kssk...........",
-  "..kk............"
+  "................",
+  ".tr...kkk.......",
+  ".rtrk.kKk.kkk...",
+  "..rtrrkKkkkKk...",
+  "..krttrKKkKkk...",
+  ".kkkrrtrKKkkkk..",
+  ".kKKKKrtrKKKKk..",
+  ".kkkkKKrtrkkkk..",
+  "..kkKkKKrtrrk...",
+  "..kKkkkKkrttr...",
+  "..kkk.kKk.rrtr..",
+  "......kkk...rt..",
+  "................",
+  "................",
+  "................"
  ],
  "pal": {
-  "S": "#8a9c9e",
+  "t": "#a14808",
+  "r": "#521100",
   "k": "#24201d",
-  "s": "#61767a"
+  "K": "#b2921b"
  }
 }

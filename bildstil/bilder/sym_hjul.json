@@ -1,32 +1,31 @@
 {
  "id": "sym_hjul",
  "ritad": 1,
- "av": "programmeringschatten (platshållare, steg 12.1.192)",
- "om": "Ett trähjul med nav och ekrar, där en bit av fälgen saknas.",
+ "av": "Björns val i bildstilen (f12_sym_hjul, steg 16.3.414)",
  "w": 16,
  "h": 16,
  "rader": [
   "................",
-  ".....kkkkk......",
-  "...kkJJJJJkk....",
-  "..kJjkkJkkjJk...",
-  ".kJk..kJk..kJk..",
-  ".kJk..kJk...k...",
-  "kJk.k.kJk.k.....",
-  "kJkkJkklkkJkk...",
-  "kJJJJkllkkJJJJk.",
-  "kJkkJkklkkJkkJk.",
-  "kJk.k.kJk.k.kJk.",
-  ".kJk..kJk..kJk..",
-  ".kJk..kJk..kJk..",
-  "..kJjkkJkkjJk...",
-  "...kkJJJJJkk....",
-  ".....kkkkk......"
+  ".....kkkk.......",
+  "...kkGGGGkk.....",
+  "..kGFkkkkFGk....",
+  ".kGk.kGk..kGk...",
+  ".kGk.kGk..kGk...",
+  "kGkkkkHHkkkkGk..",
+  "kGGGkHHHHkGGGk..",
+  "kGkkkkHHkkkkGk..",
+  ".kGk.kGk..kGk...",
+  ".kGk.kGk..k.....",
+  "..kGFkkkk.......",
+  "...kkGGGk..kkk..",
+  ".....kkk..kGGGk.",
+  "...........kkk..",
+  "................"
  ],
  "pal": {
-  "J": "#7d5b40",
-  "j": "#5e3c24",
   "k": "#24201d",
-  "l": "#987e62"
+  "G": "#7d5b40",
+  "F": "#5e3c24",
+  "H": "#987e62"
  }
 }

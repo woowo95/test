@@ -1,0 +1,31 @@
+{
+ "id": "sym_hoger_pil",
+ "ritad": 1,
+ "av": "Björns val i bildstilen (f11_pil_sidor, steg 16.3.414)",
+ "w": 16,
+ "h": 16,
+ "rader": [
+  "QQ..............",
+  "QTQQ............",
+  "QSTTQQ..........",
+  "QRSSTTQQ........",
+  "QRSTSSTTQQ......",
+  "QRSSSTSSTTQQ....",
+  "QRSTSSSTSSTTQQ..",
+  "QRSSTSSSSTSSTTQQ",
+  "QRSSSTSSSSSTSSQQ",
+  "QRSSSSRSSSSRQQ..",
+  "QRRSSSSSSRQQ....",
+  "QRRSSSSRQQ......",
+  "QRRSRRQQ........",
+  "QRRRQQ..........",
+  "QRQQ............",
+  "QQ.............."
+ ],
+ "pal": {
+  "Q": "#233035",
+  "T": "#8a9c9e",
+  "S": "#61767a",
+  "R": "#3e5156"
+ }
+}

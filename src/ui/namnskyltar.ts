@@ -8,6 +8,7 @@
 // och `synligaSkyltar`, som säger vilka namn som syns: inga när texten blir mindre än `SKYLT.minSkarm` punkter på
 // skärmen, och annars inga som täcker ett annat namn, rollerna först.
 import { GASTSORTER, byId, kartStrider, ledareOf, living, prastOf, rovarFlockar, troOf, type GastSortDef, type Person, type State } from '../sim';
+import { PIX } from '../ikoner';
 
 // rollernas symboler, en rad per roll: har = om personen har rollen, ikon = bildens nyckel i ikoner.ts, namn = det som står
 // vid musen. En roll till är en rad till; den första raden personen har ger symbolen. Namnets färg kommer ur sidan (SIDOR)
@@ -58,13 +59,22 @@ export const SKYLT = {
   minSkarm: 9, // namnen syns bara när texten blir minst så här många punkter hög på skärmen; annars är kartan för utzoomad
   kvar: 60, // ett namn i en strid byter plats när den nya platsen täcker så här många kvadratpunkter mindre av figurerna
   luft: 1, // så många punkter i världen mellan två namn
-  ikon: 8, // rollsymbolens storlek i världens punkter: symbolerna är 8 × 8 och ritas i hel skala
   // platserna ett namn på den som slåss får stå på, i tur och ordning: åt sidan (-1 vänster, 1 höger om figuren, 0 mitt för) och
   // hur långt från platsen under fötterna (världens punkter): under, över huvudet, bredvid figuren och sedan snett bredvid
   flytt: [[0, 0], [0, -29], [-1, -8], [1, -8], [-1, -18], [1, -18], [-1, 2], [1, 2], [-1, -26], [1, -26], [0, 8], [0, -37]] as [number, number][],
   figur: [5, 18], // en figur som slåss: halva bredden och höjden, som namnen helst inte täcker
   avstand: 2, // så många punkter i världen mellan figuren och namnet, lika under fötterna som ovanför huvudet (steg 13.10.5)
 };
+// rollsymbolens storlek i världens punkter (steg 16.3.414): bildens egen, i hel skala, och en punkts luft till namnet (plats)
+export function skyltIkon(ikon: string | undefined): { w: number; h: number; plats: number } {
+  const r = ikon ? PIX[ikon] : undefined;
+  return r ? { w: r[0]!.length, h: r.length, plats: r[0]!.length + 1 } : { w: 0, h: 0, plats: 0 };
+}
+// skyltens ram när mitten av namnets nederkant står i (x, y): namnet och symbolen till vänster, mitt för namnet i höjd
+export function skyltRam(k: Pick<Skylt, 'w' | 'ikon'>, x: number, y: number) {
+  const i = skyltIkon(k.ikon), w = k.w + i.plats, h = Math.max(SKYLT.hojd, i.h);
+  return { x: x - w / 2, y: y - SKYLT.hojd / 2 - h / 2, w, h };
+}
 // var namnet står: nederkanten på namnet under figuren (fot = figurens nedersta punkt), och nederkanten på namnet ovanför den
 // valda (topp = det översta som ritas över hen: huvudet, det hen bär där eller symbolen över huvudet)
 export const skyltUnder = (fot: number) => fot + SKYLT.avstand + SKYLT.hojd;
@@ -84,7 +94,7 @@ export function synligaSkyltar(skyltar: Skylt[], skala: number, upptaget: { x: n
   // figurerna som slåss, där de står (innan namnen flyttas)
   const figurer = skyltar.filter(k => k.flytt).map(k => ({ id: k.id, x: k.x - fb, y: k.y - SKYLT.hojd - SKYLT.avstand - fh, w: 2 * fb, h: fh }));
   for (const k of [...skyltar].sort((a, b) => (b.forst ?? 0) - (a.forst ?? 0) || a.id - b.id)) {
-    const w = k.w + (k.ikon ? SKYLT.ikon + 1 : 0), ram = ([sida, dy]: [number, number]) => ({ x: k.x + sida * (w / 2 + fb + 1) - w / 2, y: k.y + dy - SKYLT.hojd, w, h: SKYLT.hojd });
+    const w = k.w + skyltIkon(k.ikon).plats, ram = ([sida, dy]: [number, number]) => skyltRam(k, k.x + sida * (w / 2 + fb + 1), k.y + dy);
     type Ram = ReturnType<typeof ram>;
     const krock = (r: Ram, o: Ram) => r.x < o.x + o.w + L && o.x < r.x + r.w + L && r.y < o.y + o.h + L && o.y < r.y + r.h + L;
     const fria = (k.flytt ?? [[0, 0] as [number, number]]).map((f, i) => ({ i, ...ram(f) })).filter(r => !tagna.some(o => krock(r, o)));
@@ -94,7 +104,7 @@ export function synligaSkyltar(skyltar: Skylt[], skala: number, upptaget: { x: n
     const bast = k.flytt ? fria.reduce((a, b) => (tackt(b) < tackt(a) ? b : a)) : fria[0], hade = k.flytt && forra ? fria.find(r => r.i === forra.get(k.id)) : undefined;
     const r = hade && tackt(hade) <= tackt(bast) + SKYLT.kvar ? hade : bast;
     if (k.flytt) forra?.set(k.id, r.i);
-    tagna.push(r); ut.add(k.id); k.x = r.x + w / 2; k.y = r.y + SKYLT.hojd;
+    tagna.push(r); ut.add(k.id); k.x = r.x + w / 2; k.y = r.y + r.h / 2 + SKYLT.hojd / 2;
   }
   return ut;
 }
