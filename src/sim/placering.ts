@@ -15,7 +15,7 @@ import { LANDMARK_IDS, LANDMARKEN, LandmarkDef, hinder, laggPlats, VarldPlats } 
 import { huvudRad } from './radtal';
 import { varldHandelse } from './varldkronika';
 import { State } from './typer';
-import { MARK_IDS, VARLDMARK, VarldMark } from './varldmark';
+import { MARK_IDS, MarkId, VARLDMARK, VarldMark } from './varldmark';
 import { Varlden, varldMark } from './varlden';
 
 export const BYPLATS = balans('byplats', {
@@ -27,10 +27,10 @@ export const BYPLATS = balans('byplats', {
 const sotvatten = (v: VarldMark, i: number) => v.flod[i] > 0 || (VARLDMARK[MARK_IDS[v.mark[i]]].vatten && MARK_IDS[v.mark[i]] !== 'hav');
 // rutorna där en by får ligga när marken och vattnet räknas (avståndet till andra platser prövar laggPlats)
 export function byRutor(v: VarldMark): number[] {
-  const r = BYPLATS.vattenAvst, ut: number[] = [];
+  const r = BYPLATS.vattenAvst, mark: readonly MarkId[] = LANDMARKEN.by.mark, ut: number[] = [];
   for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) {
-    const i = y * v.w + x, m = MARK_IDS[v.mark[i]];
-    if (m !== 'slatt' && m !== 'skog') continue;
+    const i = y * v.w + x;
+    if (!mark.includes(MARK_IDS[v.mark[i]])) continue;
     let nara = false;
     for (let dy = -r; dy <= r && !nara; dy++) for (let dx = -r; dx <= r && !nara; dx++) {
       const xx = x + dx, yy = y + dy;

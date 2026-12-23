@@ -397,18 +397,20 @@ SCENARIER.varldnamn = {
 };
 
 SCENARIER.byplats = {
-  text: 'Byarna placeras (steg 11.2.13): byplatserna efter mark och sötvatten med en täthet, och huvudbyn på en ledig plats med samma regler',
+  text: 'Byarna placeras (steg 11.2.13): byplatserna efter mark och sötvatten med en täthet, och huvudbyn på en ledig plats med samma regler. Marken är den som byns rad i LANDMARKEN tillåter (steg 16.3.276)',
   kor: () => {
     const s = SIM.cloneState(testBy(10)), rng = JSON.stringify(s.rngs);
     const vl = SIM.medVarld(s), v = SIM.varldMark(s)!, byar = (vl.platser ?? []).filter(p => p.k === 'by');
     const r = SIM.huvudRad(s)!, hem = byar.find(p => p.by === r.nr);
     const rutor = SIM.byRutor(v), lamplig = new Set(rutor), vantat = rutor.length * SIM.BYPLATS.byTathet;
     const m = (p: { x: number; y: number }) => SIM.MARK_IDS[v.mark[p.y * v.w + p.x]];
+    const radens = SIM.LANDMARKEN.by.mark as readonly SIM.MarkId[], pa = new Set(rutor.map(i => SIM.MARK_IDS[v.mark[i]]));
     const enPerRuta = new Set(byar.map(p => p.y * v.w + p.x)).size === byar.length;
     // samma värld en gång till: samma byar på samma ställen
     const t = SIM.cloneState(testBy(10)), igen = (SIM.medVarld(t).platser ?? []).filter(p => p.k === 'by');
     return [
       [`${byar.length} byar, väntat ${vantat.toFixed(0)} ur ${rutor.length} lämpliga rutor och tätheten ${SIM.BYPLATS.byTathet}`, Math.abs(byar.length - 1 - vantat) <= 4 * Math.sqrt(vantat) + 1 && byar.length > 5],
+      [`varje byruta har en marksort som står i byns rad i LANDMARKEN (${radens.join(', ')}), och varje sort i raden ger byrutor`, [...pa].every(k => radens.includes(k)) && radens.every(k => pa.has(k))],
       ['ingen by ligger i vatten eller på fel mark, och alla högst två rutor från sötvatten', byar.every(p => (m(p) === 'slatt' || m(p) === 'skog') && lamplig.has(p.y * v.w + p.x))],
       ['ingen by ligger på en annan bys karta', enPerRuta],
       [`huvudbyn ligger på en ledig byplats (${hem ? `${hem.x}, ${hem.y}` : 'ingen'})`, !!hem && r.x === hem.x && r.y === hem.y && lamplig.has(hem.y * v.w + hem.x) && hem.namn === r.namn],
