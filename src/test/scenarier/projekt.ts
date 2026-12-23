@@ -17,12 +17,12 @@ function by(seed: number) {
 }
 const vuxna = (s: State) => living(s).filter(q => ageOf(q, s.now) >= ALDER.vuxen);
 // de vuxna väljer på dagen n gånger, utan egna behov; räknar hur ofta ett projekt blir valt som arbete (inte på fritiden)
-function valjer(s: State, n: number) {
+function valjer(s: State, n: number, warm = 1) {
   const acts = new Set([...Object.keys(GORS), 'station', 'tvinna', 'lera']); // (leran till krukorna, steg 10.2.12)
   let proj = 0;
   for (let i = 0; i < n; i++) {
     const p = vuxna(s)[i % vuxna(s).length];
-    Object.assign(p, { toa: 1, torst: 1, warm: 1, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
+    Object.assign(p, { toa: 1, torst: 1, warm, rest: 1, health: 1, hunger: 1, social: 1, task: undefined });
     chooseTask(s, p); if (p.task && acts.has(p.task.act) && p.task.why?.startsWith('Byn saknar')) proj++;
   }
   for (const q of vuxna(s)) q.task = undefined; // valen står kvar under varven, så att raderna får sina arbetare (steg 13.8.6)
@@ -51,8 +51,8 @@ SCENARIER.projekt = {
     const svalt = valjer(h, 200);
     const k = by(5); setFood(k, 200); Object.assign(k.fire, { lit: false, fuel: 0, emberUntil: undefined });
     for (const q of k.people) q.warm = 0.1; // alla fryser och elden är släckt: kylan är en fara
-    const kyla = dangers(k).kyla, iKyla = bastaProjekt(k, vuxna(k)[0], dangers(k));
-    const bara = !iKyla || iKyla.u?.act === 'tvinna' || iKyla.u?.act === 'lera'; // (repet och leran är inga redskap eller stationer)
+    // kylan dämpar inget projekt (steg B.74): den som fryser värmer sig först, så att inget projekt görs. Det är valet som prövas
+    const kyla = dangers(k).kyla, iKyla = valjer(k, 200, 0.1);
     return [
       ['varje redskap, varje station och repet är ett projekt', allt],
       [`listan har det mest värda först (${lista.map(r => r.d.namn).join(', ')})`, lista.length >= 3 && sorterad],
@@ -61,7 +61,7 @@ SCENARIER.projekt = {
       [`när byn har knivar nog saknar den ingen (${knivFore.toFixed(2)} → ${knivEfter.toFixed(2)})`, knivFore > 0 && knivEfter === 0 && ejListad],
       ['när byn har en slaktbänk står den inte längre bland projekten', bank],
       [`på dagen görs projekt när maten räcker (${mett} av 200), inte när byn svälter (${svalt})`, mett > 0 && svalt === 0],
-      [`när kylan är en fara görs inga redskap eller stationer (${iKyla?.k ?? 'inget'})`, kyla && bara],
+      [`när kylan är en fara görs inga redskap eller stationer: den som fryser värmer sig först (${iKyla} av 200)`, kyla && iKyla === 0],
     ];
   },
 };
