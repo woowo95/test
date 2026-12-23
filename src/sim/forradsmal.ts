@@ -189,10 +189,36 @@ export const saljKrok = {
   servera: (_s: State, _ag: number, _k: string): { har: number; vill: number } => ({ har: 0, vill: 0 }),
 };
 export function foretagMal(s: State, ag: number, k: string) { return Math.round((saljKrok.salt(s, ag)[k] ?? 0) * FORRAD.materialDygn + 1e-9); }
-// så mycket av målet som fattas: det ägaren har av varan (högarna och tingen) räknas av
+// det ägaren har av slaget k: högarna och tingen
+const agarensAv = (s: State, ag: number, k: string) => iHelaForradet(() => ownsId(s, ag, k)) + tingOf(s).reduce((n, t) => n + (t.k === k && t.agare === ag ? 1 : 0), 0);
+// Materialet till varorna (steg 16.3.239): det som fattas av en vara görs av materialet i dess recept (skaffa i SAKER, annars raden i
+// TILLVERKA som ger den), och materialet av sitt i sin tur (korgen av hö, repet i en vara av hö). Alla slag en vara görs av, en gång per slag
+const receptFor = (k: string) => { const r = SAKER[k]?.skaffa; if (r?.av) return { av: r.av, ger: r.ger ?? 1 }; const t = Object.values(TILLVERKA).find(d => d.ger === k); return t?.av && { av: t.av, ger: t.n }; };
+const GORS_AV = new Map<string, Set<string>>();
+function gorsAv(k: string): Set<string> {
+  let v = GORS_AV.get(k);
+  if (!v) { v = new Set(); const ko = [k]; for (const q of ko) for (const m in receptFor(q)?.av ?? {}) if (!v.has(m)) { v.add(m); ko.push(m); } GORS_AV.set(k, v); }
+  return v;
+}
+// så mycket av k som går åt till n av g, när det ägaren redan har av det mellan dem (repet) räknats av
+function gorsAvAntal(s: State, ag: number, g: string, n: number, k: string, vag: readonly string[] = []): number {
+  const r = receptFor(g);
+  if (!r || n <= 0 || vag.includes(g)) return 0;
+  const ggr = Math.ceil(n / r.ger - 1e-9);
+  let b = 0;
+  for (const m in r.av) { const v = r.av[m]! * ggr; if (m === k) b += v; else if (gorsAv(m).has(k)) b += gorsAvAntal(s, ag, m, v + eldReserv(s, m) - agarensAv(s, ag, m), k, [...vag, g]); }
+  return b;
+}
+// så mycket ägaren vill ha av k: målet för varan, och materialet till de varor som fattas (med eldens del, som receptet lämnar kvar)
+function foretagBehov(s: State, ag: number, k: string) {
+  let b = 0;
+  for (const g in saljKrok.salt(s, ag)) if (gorsAv(g).has(k)) b += gorsAvAntal(s, ag, g, foretagMal(s, ag, g) - agarensAv(s, ag, g), k);
+  return foretagMal(s, ag, k) + (b > 0 ? b + eldReserv(s, k) : 0);
+}
+// så mycket som fattas ägaren av varan k, eller av k som material till varorna: det ägaren har räknas av
 export function foretagSaknar(s: State, ag: number, k: string) {
-  const m = foretagMal(s, ag, k);
-  return m > 0 ? Math.max(0, m - iHelaForradet(() => ownsId(s, ag, k)) - tingOf(s).filter(t => t.k === k && t.agare === ag).length) : 0;
+  const m = foretagBehov(s, ag, k);
+  return m > 0 ? Math.max(0, m - agarensAv(s, ag, k)) : 0;
 }
 // varorna ägaren har för lite av mot sina mål, och hur många k som fattas av viljan vill (byns mål) eller för den som ägaren ag
 export const foretagVaror = (s: State, ag: number) => Object.keys(saljKrok.salt(s, ag)).filter(k => foretagSaknar(s, ag, k) > 0);
@@ -204,8 +230,8 @@ export function varuBrist(s: State, ag: number, ks: readonly string[], per: (k: 
   for (const k of ks) { mal += foretagMal(s, ag, k) * per(k); har += ownsId(s, ag, k) * per(k); }
   return mal > 0 ? clamp(1 - har / mal, 0, 1) : 0;
 }
-// hur stor del av målet som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
-export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagMal(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);
+// hur stor del av det ägaren vill ha (varan, eller materialet till varorna) som fattas för det bästa av ks (0 till 1): projektets egen brist hos ägaren
+export const foretagBrist = (s: State, ag: number, ks: readonly string[]) => ks.reduce((b, k) => { const m = foretagBehov(s, ag, k); return m > 0 ? Math.max(b, foretagSaknar(s, ag, k) / m) : b; }, 0);
 
 // ---------- materialen (steg 6.2.14) ----------
 interface Materialmal {

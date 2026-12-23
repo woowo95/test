@@ -1474,12 +1474,13 @@ function projektGor(c: Ctx, pr: ReturnType<typeof bastaProjekt>, skal?: string) 
   const { p, v } = c;
   if (pr?.u) { projektVal(v, pr.u, skal ?? PROJEKT[pr.k].skal ?? `Byn saknar ${PROJEKT[pr.k].namn.toLowerCase()}`); if (!skal && anstByn(p, 'byggen')) v.lon = 'byggen'; return true; }
   if (!pr?.sak) return false;
-  if (skal && pr.k === pr.sak) { // varan själv hämtas: det som letas bland stenarna av den som arbetar åt ägaren, utöver byns (raden leta)
-    if (!letas(pr.sak)) return hamtaSak(c, pr.sak, skal, '');
+  // det som letas bland stenarna letar den som arbetar åt ägaren (skal) efter utöver byns (raden leta), vare sig det är varan själv eller materialet till den
+  if (skal && letas(pr.sak)) {
     if (!flintSpot(c.s, p)) return false;
     arbeta(c, 'samla', skal, { leta: pr.sak });
     return true;
   }
+  if (skal && pr.k === pr.sak) return hamtaSak(c, pr.sak, skal, ''); // varan själv hämtas
   const namn = PROJEKT[pr.k].namn;
   return hamtaSak(c, pr.sak, `${namn} behöver ${sakNamn(pr.sak).toLowerCase()}`, ` till ${namn.toLowerCase()}`);
 }

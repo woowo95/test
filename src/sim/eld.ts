@@ -295,7 +295,7 @@ export function letaMest(s: State): { k: LetaSak; brist: number } | undefined {
   return st <= 0 && fl <= 0 ? undefined : st >= fl ? { k: 'sten', brist: st } : { k: 'flinta', brist: fl };
 }
 // det den som letar letar efter nu: det hen gick ut efter så länge det fattas, annars det andra om det fattas
-// (i arbetet åt ett företag efter varan så länge den fattas i ägarens mål, med det hen redan bär, steg 16.3.239)
+// (i arbetet åt ett företag så länge varan, eller materialet till varorna, fattas ägaren, med det hen redan bär, steg 16.3.239)
 export const letarNu = (s: State, t: Task): LetaSak | undefined => t.at !== undefined ? (t.sok && t.sok !== true && foretagSaknar(s, t.at, t.sok) > (t.items?.[t.sok] ?? 0) ? t.sok : undefined) : t.sok && t.sok !== true && letaFattas(s, t.sok) > 0 ? t.sok : letaMest(s)?.k;
 // letas saken bland stenarna? Då har den ett mål i ACTS.samla.mal med ett skäl för den som letar
 export const letas = (k: string): k is LetaSak => !!(ACTS.samla.mal as Record<string, { skal?: string } | undefined>)[k]?.skal;
