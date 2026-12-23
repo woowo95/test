@@ -2139,7 +2139,7 @@ SCENARIER.virkeattfa = {
 };
 
 SCENARIER.turmal = {
-  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och turen slutar när händerna är fulla eller passet är slut, inte när förrådet räcker. Grenturen blir aldrig yxa eller torv. Steg 16.3.261: tändmaterialet plockas som andra saker, en sak per plock (RUNDA.plock sekunder) från rutan, inget läggs i bördan medan hen går, och den som hämtar kvistar kommer hem med händerna fulla. Den som samlar bär tar det som fattas i förrådet i förbifarten på samma sätt',
+  text: 'Steg 13.10.7: turens mål gäller allt man går ut efter: tändmaterialet, höet och grenarna, de vilda örterna och de vilda fröna (granskaren efter 16.3). Den som hämtar hö eller grenar säger det, går dit det finns, bär bara hem det, och bördan plockas tills händerna är fulla eller passet är slut, också när förrådet redan räcker (mellan bördorna frågas förrådet, provet turtak). Grenturen blir aldrig yxa eller torv. Steg 16.3.261: tändmaterialet plockas som andra saker, en sak per plock (RUNDA.plock sekunder) från rutan, inget läggs i bördan medan hen går, och den som hämtar kvistar kommer hem med händerna fulla. Den som samlar bär tar det som fattas i förrådet i förbifarten på samma sätt',
   kor: () => {
     const ut: [string, boolean][] = [];
     for (const [k, namn] of [['torrgras', 'Samlar hö'], ['grenar', 'Samlar grenar']] as const) {
@@ -2153,11 +2153,12 @@ SCENARIER.turmal = {
       p.task = { act: 'samla', phase: 'do', tx: at.x, ty: at.y, until: s.now + 90 * SIM.MIN, carry: 0, why: 'Bygget behöver det', hamtar: k, dark: false } as SIM.Task;
       const t0 = p.task, n0 = SIM.taskName(t0), fore = SIM.amountOf(s, k), start = s.now;
       let med: Record<string, number> = {}, slut = 0, full = false;
-      for (let i = 0; i < 600 && p.task === t0 && (t0.phase as string) !== 'back'; i++) { SIM.step(s, 10); if ((t0.phase as string) !== 'back') med = { ...t0.items }; slut = s.now; full = SIM.fullBorda(s, p, t0); }
+      // bördan läses medan den bärs, en sekund i taget: den kan lämnas strax efter att den blivit full
+      for (let i = 0; i < 6000 && p.task === t0 && (t0.phase as string) !== 'back'; i++) { SIM.step(s, 1); slut = s.now; if (SIM.isCarrying(t0)) { med = { ...t0.items }; full = SIM.fullBorda(s, p, t0); } }
       med = { ...med, ...(t0.items ?? {}) };
       ut.push([`${namn}: turen heter så (${n0})`, n0 === namn]);
       ut.push([`${namn}: hen bär bara hem det (${JSON.stringify(med)})`, (med[k] ?? 0) > 0 && Object.entries(med).every(([q, n]) => q === k || !(n > 0))]);
-      ut.push([`${namn}: turen slutar när händerna är fulla eller passet är slut (${Math.round((slut - start) / SIM.MIN)} min, fullt: ${full ? 'ja' : 'nej'}), fast förrådet har ${fore}`, full || slut - start >= 85 * SIM.MIN]);
+      ut.push([`${namn}: bördan plockas tills händerna är fulla eller passet är slut (${Math.round((slut - start) / SIM.MIN)} min, fullt: ${full ? 'ja' : 'nej'}), fast förrådet har ${fore}`, full || slut - start >= 85 * SIM.MIN]);
     }
     // en sak per plock, inget under gången (steg 16.3.261): plocktiden är RUNDA.plock sekunder per sak, och bördan växer aldrig i ett slag där hen bara går
     const b = SIM.createState(4, START); klockan(b, 10); setFood(b, 400); tandEld(b); SIM.setAmount(b, 'ved', 300); SIM.arbetsTimme(b);
