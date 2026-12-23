@@ -496,6 +496,7 @@ SCENARIER.utbrott = {
     p.ubr = { k: 'krossa', t: t.now };
     SIM.chooseTask(t, p);
     const krossa = p.task?.act === 'krossa' && p.task.ref === yxa.id;
+    p.thoughts = p.thoughts.filter(x => x.k !== 'fickUr'); // lättnaden efter det elaka utbrottet nyss, som kommer när det landat (steg 16.3.479): här mäts den efter det här utbrottet
     const m0 = SIM.moodOf(p, t.now);
     SIM.utbrottKlar(t, p, p.task!);
     const borta = !tingOf(t).includes(yxa), m1 = SIM.moodOf(p, t.now);
