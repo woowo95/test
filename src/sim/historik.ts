@@ -89,7 +89,7 @@ export const KRONIKA_KAT: KronikaKat[] = [
   { id: 'motgang', ord: 'motgångar', namn: 'Motgångar', ikon: 'kk_motgang', tecken: '⚡', slag: ['motgang', 'sjukdom', 'k_brand', 'k_tornado', 'k_flod', 'k_epidemi', 'k_motgangBorjar', 'k_motgangSlut', 'k_epidemiBorjar'] },
   { id: 'grannar', ord: 'handel och grannar', namn: 'Handel och grannar', ikon: 'kk_grannar', tecken: '🤝', slag: ['handel', 'k_handel', 'k_resa', 'byte', 'gava', 'utbrytning', 'nyhet', 'sandebud', 'uppdrag', 'grannar', 'k_forstaHandlare', 'k_foretagSalt', 'k_foretagStangt', 'k_husSkuld', 'k_nyhet', 'k_sandebudUt', 'k_sandebudIn', 'k_uppdrag', 'k_turne', 'k_nyBy'] },
   { id: 'skrift', ord: 'skrifter', namn: 'Skrifter', ikon: 'kk_skrift', tecken: '📜', slag: ['runsten', 'skrift', 'k_runsten', 'k_konstIBok', 'k_bokBorjad', 'k_skriftBorta'] }, // stenarna, bladen och böckerna (steg 10.6.8)
-  { id: 'fritid', ord: 'lek och fritid', namn: 'Fritid', ikon: 'kk_fritid', tecken: '🎲', slag: ['fritid', 'hedersnamn', 'oknamn', 'slaktnamn', 'k_skadadLek', 'k_tavling', 'k_bastISport'] },
+  { id: 'fritid', ord: 'lek och fritid', namn: 'Fritid', ikon: 'kk_fritid', tecken: '🎲', slag: ['fritid', 'hedersnamn', 'oknamn', 'slaktnamn', 'k_skadadLek', 'k_tavling', 'k_bastISport', 'k_masterverk'] },
 ];
 const KAT_AV = new Map(KRONIKA_KAT.flatMap(k => k.slag.map(sl => [sl, k.id] as const)));
 // kategorin för ett slag av krönikerad (undefined = ingen, t.ex. en rad i en gammal sparfil utan slag)

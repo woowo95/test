@@ -4,7 +4,8 @@ import { UPPV, upplev } from './uppvaxt';
 import { gauss } from './slump';
 import { HOUR, Person, Skill, State } from './typer';
 import { handelse } from './rykten';
-import { SakMinne, sakMinne } from './berattelser';
+import { SakMinne, sakMinne, verkFalt } from './berattelser';
+import { kronikaBer } from './historik';
 import { gudHandelse } from './religion';
 import { SAKER } from './saker';
 import { STATIONER } from './stationer';
@@ -80,16 +81,18 @@ export function rullaKvalitet(s: State, p: Person, station: number, skill: Skill
   while (q < KV.grans.length && v >= KV.grans[q]) q++;
   return q;
 }
-// saken t blev klar och fick sin kvalitet: görarens humör, byns statistik, loggen för mästerverken och berättelsen
-export function nyKvalitet(s: State, p: Person, t: { id: number; k: string; q?: number; ber?: SakMinne }, station: number, namn: string, skill: Skill = 'hantverk', vikt = 1) {
+// saken t blev klar och fick sin kvalitet: görarens humör, byns statistik, loggen och krönikan för mästerverken och berättelsen.
+// text = det är texten i en skrift som får kvaliteten, inte ett ting: den har titeln som namn och inget sakminne (ingen ristad bild)
+export function nyKvalitet(s: State, p: Person, t: { id: number; k: string; q?: number; ber?: SakMinne; text?: true }, station: number, namn: string, skill: Skill = 'hantverk', vikt = 1) {
   const q = t.q = rullaKvalitet(s, p, station, skill, vikt), k = KVALITET[q];
-  if (q >= MASTERVERK || q === 0 || (q >= FIN && SAKER[t.k]?.bildyta)) sakMinne(s, p, t); // det berättelsen om saken behöver (steg 3.9.4); en bildyta målas från fin (steg 10.7.1)
+  if (!t.text && (q >= MASTERVERK || q === 0 || (q >= FIN && SAKER[t.k]?.bildyta))) sakMinne(s, p, t); // det berättelsen om saken behöver (steg 3.9.4); en bildyta målas från fin (steg 10.7.1)
   count(s, 'kv_' + q);
   if (KV.glad[q]) tanke(p, 'kvalitet', s.now, { text: k.tanke, v: KV.glad[q], tid: KV.gladTim * HOUR });
   if (q >= MASTERVERK) {
     const ett = q === PERFEKT ? 'ett perfekt mästerverk' : 'ett mästerverk';
     notis(s, 'masterverk', `${p.name} gjorde ${ett}: ${namn}.`, [p.id]);
     log(s, `${p.name} gjorde ${ett}: ${namn}${t.ber?.namn ? `, som byn kallar ${t.ber.namn}` : ''}.`, 'world', [p.id]);
+    kronikaBer(s, 'k_masterverk', t.id, verkFalt(s, p, t, namn)); // byn minns det för alltid (steg 16.3.288)
     // de som ser det blir imponerade (eller avundsjuka) och skrattar åt det usla (steg 3.3.1, 3.4.3), och gudarna märker det (steg 4.1.5)
     handelse(s, p, q === PERFEKT ? 'perfekt' : 'masterverk', undefined, namn.toLowerCase()); gudHandelse(s, 'hantverk', `mästerverket som ${p.name} gjorde`);
   }

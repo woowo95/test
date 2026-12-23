@@ -514,7 +514,7 @@ export function skrivKlar(s: State, p: Person) {
   const l = skrivLust(s, p);
   if (!l || !harAtt(s) || skrivLjus(s, p.x, p.y) < SKRIFT.ljusMin) return;
   taVatska(s, 'black', 1);
-  const tx = skriv(s, p, l), kv = { id: l.bok?.id ?? 0, k: l.bok ? 'bok' : 'blad', q: undefined as number | undefined };
+  const tx = skriv(s, p, l), kv = { id: l.bok?.id ?? 0, k: l.bok ? 'bok' : 'blad', q: undefined as number | undefined, text: true as const };
   const penna = nTools(s, 'penna') > 0; // med en fjäderpenna, vid pulpeten eller vid elden (steg 12.4.14)
   if (penna) { wearTool(s, p, 'penna', 1 / SKRIFT.pennaBlad); count(s, 'skrivetMedPenna'); }
   nyKvalitet(s, p, kv, kvVid(s, p, 'skriva') + (penna ? SKRIFT.pennaKv : 0), tx.titel, SKRIFTER[l.slag].skill); // vid skrivpulpeten med stationens tillägg (steg 10.6.11) // kvaliteten ligger på skriften och rör inte bladets eller bokens hållbarhet (steg 10.6.7)

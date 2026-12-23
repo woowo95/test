@@ -42,14 +42,15 @@ import { type UpplevelseTyp, upplev, upplevelseText } from './uppvaxt';
 import { isLight, kalender } from './tid';
 import { temperature, vaderNu } from './vader';
 import { hash3 } from './slump';
-import { TEXTLYSS, type TextLyssnare, bestamd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, sakOrd, talOrd, heltNamn } from './ord';
+import { TEXTLYSS, type TextLyssnare, antal, bestamd, enOrd, ganger, gen, goraNamn, han, hans, heltOrd, honom, och, slaktOrd, spelTid, sakOrd, talOrd, heltNamn, personFalt } from './ord';
+import { STATIONER } from './stationer';
 export { bestamd, heltNamn, personFalt } from './ord';
 import { isSick, SJUKDOMAR } from './sjukdom';
 import { harTanke } from './tankar';
 import { tamArt } from './tamdjur';
 import { LED, legitimitet } from './styre';
 import { brinnerNara } from './eld';
-import { FIN, KVALITET, kvOf } from './kvalitet';
+import { FIN, KVALITET, MASTERVERK, PERFEKT, kvOf } from './kvalitet';
 import { type Ting } from './agande';
 import { paSig } from './utrustning';
 import { tingVarde } from './varde';
@@ -3203,6 +3204,20 @@ const MDEF = {
     { t: 'Byn hade aldrig kallat någon den bästa i {gren} förrän {namn} hade vunnit {antal} matcher.', om: f => !f.forra && f.forst === true },
     { t: 'Den som förut var bäst i {gren} fanns inte längre i byn. Nu var {namn} det.', om: f => !f.forra && !f.forst },
   ],
+  // mästerverken (kvalitet.ts, steg 16.3.288; fälten i verkFalt): {verk} = saken eller skriftens titel ('en flintkniv'), {saken} =
+  // bestämd form, {ett} = ett eller ett perfekt mästerverk, {motiv} = konsten på saken, {egen} = det egna namnet, {nara} = den som
+  // stod närmast, forst = det första mästerverket i byn, text = en skrift, som bara har fälten som gäller själva texten
+  k_masterverk: [
+    'Det var {arstid} när {namn} {gjorde} {ett}: {verk}.',
+    '{namn} såg stolt på det {hen} hade {gjort}. Det var {ett}: {verk}.',
+    { t: 'Ingen i byn hade {gjort} ett mästerverk förut. {namn} blev den första, med {verk}.', om: f => f.forst === true },
+    { t: '{nara} stod nära när {namn} {gjorde} {verk}, och det blev {ett}.', om: f => !!f.nara },
+    { t: '{namn} gjorde {verk} som skulle hålla längre än de flesta. Det var {ett}.', om: f => !f.text && !f.perfekt },
+    { t: 'Bättre än så går det inte att göra. {namn} {gjorde} {ett}: {verk}.', om: f => f.perfekt === true },
+    { t: '{egen} kallade byn {saken} som {namn} gjorde. Det var {ett}.', om: f => f.perfekt === true && !!f.egen },
+    { t: 'På {saken} {ristade} {namn} {motiv}. Det blev {ett}.', om: f => !!f.motiv },
+    { t: 'Byn fick {ett} av {namn}: {verk}. Bilden på {saken} visar {motiv}.', om: f => !!f.motiv },
+  ],
   // ---------- notiserna (steg 15.2.13, listan texter-73a4455/ovriga.md): mallarna för de notiser som förut skrevs i koden ----------
   // matchen (sport.ts): {vinnare}, {best} (sportens ord för att vinna), ensam = en vann, {forlorare} och antal, skrall och {bast}
   // (matchSkrall i matchber.ts), {publik} och nPub, {laget} = namnen i laget som vann, installd och {sport}
@@ -4012,6 +4027,19 @@ export function motivText(s: State, mo: Motiv) {
   if (mo.b) return 'hur ' + bevisText(mo.b, mo.namn).replace(/\.$/, '');
   const d = INTRYCK[mo.k], q = byId(s, mo.om);
   return `${mo.namn}, som ${q && alive(q) ? 'är' : 'var'} ${d.som ?? d.namn.toLowerCase()}`;
+}
+// fälten till krönikans rad om ett mästerverk (mallen k_masterverk, steg 16.3.288): verket (skriften, text, med sin titel), och ur
+// sakens minne bilden på den, det egna namnet och den som stod närmast
+export function verkFalt(s: State, p: Person, t: { k: string; q?: number; ber?: SakMinne; text?: true }, namn: string): Fyllning {
+  const d = SAKER[t.k], m = t.ber, perfekt = kvOf(t) >= PERFEKT;
+  const st = (STATIONER as Record<string, { ett?: boolean }>)[t.k] ?? {};
+  return {
+    ...personFalt(p), ett: perfekt ? 'ett perfekt mästerverk' : 'ett mästerverk', perfekt, text: t.text === true,
+    gjorde: t.text ? 'skrev' : 'gjorde', gjort: t.text ? 'skrivit' : 'gjort',
+    verk: t.text ? namn : d ? antal(1, t.k) : `${enOrd(st)} ${namn}`, saken: t.text ? undefined : bestamd(namn, d?.ett ?? st.ett)[0],
+    forst: (s.stat?.['kv_' + MASTERVERK] ?? 0) + (s.stat?.['kv_' + PERFEKT] ?? 0) === 1,
+    motiv: m?.mo && motivText(s, m.mo), ristade: m?.mo?.mal ? 'målade' : 'ristade', egen: m?.namn, nara: m?.nara !== undefined ? byId(s, m.nara)?.name : undefined,
+  };
 }
 // ett vapen med ett minne fällde en varg: det minns vem som gjorde det, och ett perfekt vapen döps om
 export function sakVarg(s: State, t: { id: number; k: string; q?: number; ber?: SakMinne } | undefined, vem: Person) {

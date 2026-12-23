@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.278 och 16.3.282).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187, 16.3.278, 16.3.282 och 16.3.288).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +20,8 @@ import { myrBy } from './fas12';
 import { medTro } from './kultur';
 import { BIT, FALT_GRAVD, FALT_ORJD, FALT_ROJD, rakna, stallMark } from '../../ui/mark';
 import { FARGER } from '../../palett';
+import { kronika as kronikaFlik, val as kronikaVal } from '../../ui/flikar/kronika';
+import { setByn } from '../../ui/lage';
 import { medLagar, setItems, styreTimme, SCENARIER, utanFarder, utanWebblasare, korTills, bearbetaVid, setMat, rikBy, byggKlart, byggare, flyttaKlart, klockan, kor, medBank, slakteri, medHus, nyInvanare, setFood, tandEld, tandOchFlinta, testBy, rovarGang, utanStartKlader, medVatten, medVatska, vidStack } from './hjalp';
 import { utanHandelser } from './fas15-11';
 
@@ -6893,5 +6895,58 @@ const KRONIKEFALT: Record<string, SIM.Fyllning> = {
   k_uppdrag: { ...AR, folk: 'sällskapet', resa: 'ett uppdrag', mal: ' till Hövik', borta: 'två år', uppdrag: ' Uppdraget hjälp med skörden klarades.' }, k_turne: { ...P, by: 'Hövik', gava: ' med tolv silver i gåva' }, k_nyBy: { hem: 'skogen i norr', by: 'Bos folk', folk: 'Bo och Ylva', skal: ' Det var trångt i byn.' },
   k_runsten: { namn: 'Bo', om: 'Ylva' }, k_konstIBok: { konst: 'garva', av: 'Bo' }, k_bokBorjad: { namn: 'Bo', titel: 'om garvning' }, k_skriftBorta: { titel: 'Handboken', bok: ': boken var förlorad' },
   k_tavling: { namn: 'Bo', gren: 'brottning', ledare: 'Ylva', honom: 'henne', sak: 'flintkniv', ...AR }, k_bastISport: { namn: 'Bo', gren: 'brottning', forra: 'Ask', antal: 'fem', foreAntal: 'fyra' },
+  k_masterverk: { ...P, ...AR, ett: 'ett mästerverk', gjorde: 'gjorde', gjort: 'gjort', verk: 'en flintkniv', saken: 'flintkniven', egen: 'Vintereggen', nara: 'Ylva', motiv: 'hur Åsa fällde en varg', ristade: 'ristade' },
 };
 const NYA_KRONIKEMALLAR = Object.keys(KRONIKEFALT);
+
+SCENARIER.masterverkrad = {
+  text: 'Steg 16.3.288: ett mästerverk står i krönikan. När en skicklig hantverkare gör ett mästerverk eller ett perfekt mästerverk (ett redskap, en möbel eller en skrift) skrivs en rad ur mallen k_masterverk, i kategorin Fritid, och raden syns i delen Fritid i Krönikan tillsammans med hedersnamnen och tävlingarna. En vanlig sak ger ingen rad, en bild nämns bara när saken har en, och texten drar ingen slump',
+  kor: () => {
+    utanWebblasare();
+    const s = SIM.cloneState(testBy(8)), v = vuxna(s), p = v[0]!, b = v[1]!;
+    klockan(s, 11); setByn(s);
+    const krona = () => s.hist?.kronika ?? [], verk = () => krona().filter(k => k[2] === 'k_masterverk');
+    const fritid = () => { Object.assign(kronikaVal, { del: 'fritid', viktigt: true, ar: undefined, kat: undefined }); const h = kronikaFlik.html(); kronikaVal.del = 'handelser'; return h.replace(/<[^>]+>/g, ''); };
+    // det p minns starkast om någon annan blir bilden på en del av mästerverken
+    p.intryck = [{ om: b.id, namn: b.name, k: 'vargdodare', v: 1, c: 1, t: s.now, bev: [{ h: 'vargdodare', t: s.now, sett: true }] }];
+    p.skill.hantverk = 20; p.task = undefined; // (utan uppgift räknas bara hantverket)
+    const fore = fritid().includes('mästerverk'), n0 = verk().length;
+    // yxor tills båda slagen har gjorts och en av dem har en bild: raderna ska vara lika många som mästerverken, och bara de
+    const rader: { q: number; text: string; mo: boolean; egen?: string }[] = []; let vanliga = 0, extra = 0, forsta = '';
+    const bild = () => rader.some(r => r.mo), sort = (q: number) => rader.some(r => r.q === q);
+    for (let i = 0; i < 400 && !(sort(SIM.MASTERVERK) && sort(SIM.PERFEKT) && bild() && vanliga && rader.length >= 25); i++) {
+      s.now += HOUR; p.skill.hantverk = [8, 20, 28][i % 3]!; // den vanliga, den skickliga och mästaren
+      const n = verk().length; SIM.toolDone(s, p, 'yxa');
+      const y = SIM.tingOf(s).filter(t => t.k === 'yxa').pop()!, nya = verk().slice(n);
+      if (SIM.kvOf(y) < SIM.MASTERVERK) { vanliga++; extra += nya.length; continue; }
+      if (nya.length !== 1) { extra++; continue; }
+      forsta ||= nya[0]![1];
+      rader.push({ q: SIM.kvOf(y), text: nya[0]![1], mo: !!y.ber?.mo, egen: y.ber?.namn });
+    }
+    const alla = rader.map(r => r.text), visas = fritid();
+    p.skill.hantverk = 20;
+    // en möbel, med artikeln ur stationens rad
+    let sang = ''; for (let i = 0; i < 200 && !sang; i++) { const n = verk().length; SIM.nyKvalitet(s, p, { id: 9000 + i, k: 'bord' }, 0, SIM.stationDef('bord')!.namn.toLowerCase()); sang = verk().slice(n)[0]?.[1] ?? ''; }
+    // en skrift: texten är verket, så ingen bild ristas och den får inget sakminne
+    const blad: string[] = []; let minne = false;
+    for (let i = 0; i < 300 && blad.length < 12; i++) { s.now += HOUR; const n = verk().length, kv = { id: 0, k: 'blad', text: true as const } as Parameters<typeof SIM.nyKvalitet>[2]; SIM.nyKvalitet(s, p, kv, 0, `Kvädet om ${b.name}`); minne ||= !!kv.ber; const r = verk().slice(n)[0]; if (r) blad.push(r[1]); }
+    // hedersnamnet och tävlingen står också där, och en födsel inte
+    SIM.kronika(s, `${b.name} kallas nu den modige.`, 'hedersnamn'); SIM.kronikaBer(s, 'k_bastISport', p.id, { namn: p.name, gren: 'brottning', antal: 'fem' });
+    const tavling = krona().at(-1)![1]; SIM.kronika(s, 'Ett barn föddes i provet.', 'k_fodd');
+    const sist = fritid();
+    // samma händelse i två kopior av byn: texten lägger inte till något slumptal
+    const u = SIM.cloneState(s), slump = JSON.stringify(u.rngs ?? {}); SIM.kronikaBer(u, 'k_masterverk', 1, { namn: 'Bo', hen: 'han', ett: 'ett mästerverk', gjorde: 'gjorde', gjort: 'gjort', verk: 'en yxa' });
+    const felBild = rader.filter(r => !r.mo && /ristade|målade|Bilden/.test(r.text)), felSort = rader.filter(r => r.text.includes('perfekt mästerverk') && r.q !== SIM.PERFEKT);
+    return [
+      [`ett mästerverk ger en rad i krönikan ("${forsta || 'ingen rad'}"), och slaget hör till Fritid (${SIM.kronikaKat('k_masterverk')})`, !!forsta && forsta.includes(p.name) && SIM.kronikaKat('k_masterverk') === 'fritid'],
+      [`varje mästerverk ger en rad (${rader.filter(r => r.q === SIM.MASTERVERK).length} mästerverk och ${rader.filter(r => r.q === SIM.PERFEKT).length} perfekta), och ${vanliga} vanliga yxor ingen (${extra} fel)`, sort(SIM.MASTERVERK) && sort(SIM.PERFEKT) && vanliga > 0 && extra === 0 && verk().length > n0],
+      [`raden syns i delen Fritid (${alla.filter(x => visas.includes(x)).length} av ${alla.length}), som inte hade något mästerverk förut`, !fore && alla.length > 0 && alla.every(x => visas.includes(x))],
+      [`berättelserna skiljer sig åt (${new Set(alla.map(x => x.split(p.name).join('…'))).size} olika av ${alla.length})`, new Set(alla).size >= 4],
+      [`bilden nämns när saken har en ("${rader.find(r => r.mo && /ristade|målade|Bilden/.test(r.text))?.text ?? 'aldrig'}") och aldrig annars (${felBild.length} fel), och perfekt sägs bara om det perfekta (${felSort.length} fel)`, bild() && rader.some(r => r.mo && /ristade|målade|Bilden/.test(r.text)) && !felBild.length && !felSort.length],
+      [`en möbel får sin rad ("${sang}")`, /ett litet bord|bordet/.test(sang)],
+      [`en skrift skrivs, och har ingen ristad bild ("${blad[0] ?? 'ingen rad'}")`, blad.length >= 12 && !minne && blad.every(x => /skrev|skrivit/.test(x) && x.includes(`Kvädet om ${b.name}`) && !/ristade|målade|Bilden/.test(x))],
+      ['hedersnamnet och tävlingen står i delen Fritid, men inte födseln', sist.includes(`${b.name} kallas nu den modige.`) && sist.includes(tavling) && !sist.includes('Ett barn föddes i provet.')],
+      ['texten drar ingen slump', JSON.stringify(u.rngs ?? {}) === slump],
+    ];
+  },
+};
