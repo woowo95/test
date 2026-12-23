@@ -3,7 +3,7 @@
 // aktivitetens symbol, pratbubblan och handslaget (ui/handel.ts). Symbolen växer uppåt därifrån (symbolRuta), så att ansiktet syns på
 // vuxna och barn hur hög symbolen än är. En ny symbol är en rad i SYMBOLER. Ingen ritning här, så att scenariot symbolhojd prövar samma
 // regler som bilden
-import { ALDER, BYTE, SEC, radByte, type State } from '../sim';
+import { ALDER, BYTE, SEC, actIkon, radByte, utbIkon, type State, type Task } from '../sim';
 import { vidNyBy } from './lage';
 
 export const SYMBOL_LUFT = 3; // så många av världens punkter mellan figurens översta punkt och symbolens nederkant
@@ -12,6 +12,9 @@ export const GUPP = 0.6; // så långt upp och ner symbolen gungar
 export const SYMBOLER = { arbete: { w: 10, h: 10 }, prat: { w: 12, h: 16 }, handslag: { w: 10, h: 10 } };
 export type Symbol = keyof typeof SYMBOLER;
 export type Ruta = { x: number; y: number; w: number; h: number };
+
+// aktivitetens symbol: utbrottets egen, annars handlingens (actIkon), medan man gör den på platsen. Samma för byborna och gästerna (steg 16.3.394)
+export const uppgiftIkon = (t: Task | undefined): string | undefined => t?.phase === 'do' ? utbIkon(t) ?? actIkon(t.act) : undefined;
 
 // figurernas mitt och översta punkt i bildrutan, av den som har en figur
 const figurer = new Map<number, { x: number; topp: number }>();

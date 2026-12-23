@@ -295,16 +295,16 @@ SCENARIER.fackellatt = {
 };
 
 SCENARIER.vilaligger = {
-  text: 'Steg 16.1.12: den som vilar utan sittplats ritas liggande. stalle() ger ligga för vilan utan sittplats, och bilden ritar figuren efter det (liggBild i manniskor.ts), så att figuren är bredare än hög. Fältet ligger styr stalle() och täcket som förut (scenariot liggande prövar stammarna)',
+  text: 'Steg 16.1.12: den som vilar utan sittplats ritas liggande. stalle() ger ligga för vilan utan sittplats, och bilden ritar figuren efter det (figurLage i stalle.ts, som manniskor.ts frågar), så att figuren är bredare än hög. Fältet ligger styr stalle() och täcket som förut (scenariot liggande prövar stammarna)',
   kor: () => {
     const s = createState(1, START), p = living(s)[0], x = p.x, y = p.y;
     const st = stalle(s, { ligger: false, gor: 'vila', x, y, vidBank: false, rorde: false });
     const q = skapad(s, p), F = KARNA.kartFigur(q, 'fram', 'sta', 'hanga', { ligga: st === 'ligga' });
-    const kod = readFileSync('src/ui/manniskor.ts', 'utf8');
+    const kod = readFileSync('src/ui/manniskor.ts', 'utf8'), lage = readFileSync('src/ui/stalle.ts', 'utf8');
     return [
       [`vilan utan sittplats ger ligga (${st})`, st === 'ligga'],
       [`figuren är bredare än hög (${F.w} × ${F.h})`, F.w > F.h],
-      ['bilden ritar efter liggBild = ligger || st === ligga', /const liggBild = ligger \|\| st === 'ligga'/.test(kod) && /ligga: liggBild/.test(kod)],
+      ['bilden ritar efter liggBild = ligger || st === ligga', /const liggBild = ligger \|\| st === 'ligga'/.test(lage) && /ligger: liggBild/.test(lage) && /ligger: liggBild[^\n]* = l,/.test(kod) && /ligga: liggBild/.test(kod)],
     ];
   },
 };

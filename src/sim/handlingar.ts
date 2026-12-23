@@ -100,6 +100,7 @@ export interface ActDef {
   slag?: Slag; // slaget av arbete, som syns som en symbol över huvudet medan den görs (SLAG)
   rorelse?: ArbetsRorelse | 'ingen'; // arbetets rörelse i bilden när den är en annan än slagets (SLAG_RORELSE, steg 16.3.387)
   sitta?: true; // görs sittande när det finns en plats att sitta på (bilden, ui/stalle.ts); annars står man
+  liggAnnars?: true; // utan sittplats ligger man på marken i stället för att stå (vilan, steg 10.2.76 och 16.3.394; ui/stalle.ts)
   vidRutan?: true; // arbetet görs på en ruta (ett träd, en stam, en stubbe) eller på djuret som står där: figuren står på en ruta intill, vänd mot den (ui/stalle.ts)
   vaksam?: true; // den som gör det håller ögonen öppna och överraskas inte av en anfallare (steg B.52)
   ute?: true; // görs utomhus: platsen är den lediga rutan utan rum närmast den vanliga platsen (friUteNear, steg 15.1.61)
@@ -195,7 +196,7 @@ const DEF = {
   sport: { namn: 'Spelar', nara: true, verktyg: {} as Record<string, string>, slag: 'leka', vandra: { r: 2, h0: 2, h1: 6, v: 1.3 }, social: true, dygn: true, plats: 'lek' },
   // publiken (steg 10.7.16, sport.ts): står i en ring runt matchen och hejar; task.tool är sporten och task.ref matchens start
   titta: { namn: 'Tittar på matchen', verktyg: {} as Record<string, string>, slag: 'prata', vila: true, lugn: true, social: true, dygn: true, stilla: true, plats: 'lek' },
-  vila: { namn: 'Vilar', sitta: true, yrke: 'Dagdrivare', slag: 'vila', vila: true, dygn: true, plats: 'sang' },
+  vila: { namn: 'Vilar', sitta: true, liggAnnars: true, yrke: 'Dagdrivare', slag: 'vila', vila: true, dygn: true, plats: 'sang' },
   samtal: { namn: 'Samtalar', nara: true, sitta: true, slag: 'prata', vila: true, lugn: true, social: true, tilltal: true, dygn: true, plats: 'elden', varjeSlag: true },
   ata: { namn: 'Äter vid förrådet', tecken: '🍽️', vila: true, lugn: true, dygn: true, stilla: true }, // den hungrige går till maten (steg 11.1.77)
   maltid: { namn: 'Äter vid bordet', nara: true, sitta: true, tecken: '🍽️', vila: true, lugn: true, social: true, skamfri: true, dygn: true, stilla: true, plats: 'bord' }, // steg 2.2.15
@@ -469,7 +470,7 @@ const DEF = {
   // marknadsgästens fritid (steg 16.1.165, GASTFRITID i gastvardag.ts): samtalar, går omkring, vilar och ser på det som händer
   gastSamtal: { namn: 'Samtalar', tecken: '💬', slag: 'prata', gast: ['torg'] as const },
   gastPromenad: { namn: 'Går omkring i byn', tecken: '🚶', gast: ['torg'] as const },
-  gastVila: { namn: 'Vilar', tecken: '🪑', gast: ['torg'] as const },
+  gastVila: { namn: 'Vilar', sitta: true, liggAnnars: true, tecken: '🪑', ikon: 'zzz', gast: ['torg'] as const },
   gastTitta: { namn: 'Ser på', tecken: '👁', gast: ['torg'] as const },
   plundra: { namn: 'Plundrar byn', tecken: '💰', gast: ['rovare'] as const },
   gastFly: { namn: 'Flyr från byn', tecken: '🏃', gast: ['rovare', 'framling'] as const },

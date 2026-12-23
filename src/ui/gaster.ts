@@ -3,10 +3,11 @@ import { styck } from '../sim/ord';
 import { rovarFlockar } from '../sim/rovare';
 import { kartKampe } from './stridbild';
 import { ACTS, DAY, GASTSORTER, RANG, ROVARHANDLINGAR, type GastSort, type RovarGor, ageOf, byPlats, bynsNamn, childrenOf, foljePlats, gastPaKartan, hp, gastTingOf, TEK, HANDEL, HANDLAR_UTR, byId, gillar, handlarPerson, gastLiv, gastNyckel, handlarFas, handlarPlats, rovarPlats, klanById, grundvarde, handlarGer, handlarVarde, kgOf, antalI, arPengar, kortTal, rymmer, sakNamn, taskName } from '../sim';
-import type { ByteMinne, GastLiv, GastRel, Person, Roll, State } from '../sim';
+import type { ByteMinne, GastLiv, GastRel, Person, Roll, State, Task } from '../sim';
 import { iconImg } from '../ikoner';
 import { esc } from './hjalp';
 import { hem, hemifran, s, ui } from './lage';
+import { gastUppgift } from './stalle';
 
 // gästerna (steg 4.5.4.12): de som syns på kartan utan att bo i byn. Gästen är en person (p, steg 9.2.111) och får samma sida
 // som en bybo med alla flikar (steg 9.2.114). `GASTER` har en rad för varje sort i GASTSORTER (sim/gast.ts, steg 16.3.390); en
@@ -21,6 +22,8 @@ export interface Gast {
   sort: string; // sortens namn, som yrket hos en bybo
   x: number; y: number; // där hen ritas vid tiden som visas
   gor: string; // vad hen gör just nu (som status hos en bybo)
+  gar: boolean; // om hen går vid tiden som visas, ur vägen i simuleringen (steg 16.3.394)
+  uppgift?: Task; // uppgiften vid tiden som visas, som uppgiftVid för en bybo: figuren och symbolen över huvudet frågar den
   fran?: string; // varifrån hen kommer
   rader: { namn: string; varde: string; title: string }[]; // det som är särskilt för sorten
   p: Person; // gästen själv (steg 9.2.114)
@@ -180,9 +183,10 @@ function gastPlats(p: Person, t: number) {
 }
 // en gäst på kartan: det som är lika för alla sorter, och sortens rad
 function gastAv(s: State, p: Person, t: number): Gast {
-  const d = GASTER[p.gast!.sort], { x, y } = d.plats?.(s, p, t) ?? gastPlats(p, t), fran = hembyn(s, p);
+  const d = GASTER[p.gast!.sort], vid = (t: number) => d.plats?.(s, p, t) ?? gastPlats(p, t), { x, y } = vid(t), fran = hembyn(s, p);
+  const f = vid(t - 1), gar = f.x !== x || f.y !== y; // går: vägen leder till en annan plats än ögonblicket före
   return {
-    id: p.id, namn: p.name, sex: p.sex, x, y, p, fran,
+    id: p.id, namn: p.name, sex: p.sex, x, y, p, fran, gar, uppgift: gastUppgift(p, gar),
     sort: d.sort?.(s, p) ?? GASTSORTER[p.gast!.sort].namn,
     gor: d.gor?.(s, p) ?? (p.task ? taskName(p.task) : ACTS.gastVantar.namn),
     rader: d.rader?.(s, p) ?? [],

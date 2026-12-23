@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, actIkon, utbIkon, SEC, TalkEvent, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, isSocial, pratarMed, kanGa, living, load, REL, relKey, sparPlats, storlekAv, handlarNu, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, isKlar, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
+import { fordonI, tidKvar, HALSA, ACTS, ALDER, Person, SEC, TalkEvent, ageOf, paKartan, bordVid, byId, homeKind, bordaIHander, utrustning, isSocial, pratarMed, kanGa, living, load, REL, relKey, sparPlats, storlekAv, handlarNu, Match, Task, dragLag, kastMal, SPORT, bakomFilt, blocked, stationAt, stationDef, soverNu, lekGang, kroppFart, festNu, SPORT_AV, type SportDef } from '../sim';
 // lågorna på den som brinner (steg 6.4.16, Björns val f6_brinner i steg 8.10.1): en låga med foten i (x, y) och längden l i
 // bilden f (0–3): ljus kärna, gul mitt och röd spets, en tunga vid sidan som byter sida, och ibland en lös flamma överst
 //
@@ -26,7 +26,7 @@ import { ejLig } from './hjalp';
 import { s, sakVar, ui, uppgiftVid, vidNyBy } from './lage';
 import { Ikoner, TS, bubbleG, figurLayer, labels, symbolLayer, peopleG, world } from './scen';
 import { SKYLT, figurRam, rollAv, sidaAv, skyltFolk, skyltForst, skyltOver, skyltUnder, synligaSkyltar, type Skylt } from './namnskyltar';
-import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer } from './symbolplats';
+import { GUPP, type Ruta, type Symbol, figurR, figurTopp, skakarHand, staTopp, stallFigur, symbolOver, symbolRuta, tomFigurer, uppgiftIkon } from './symbolplats';
 import { type Arm, type Ben, type Rikt, figurHand, figurTex, figurTomt } from './folkbild';
 import { STRIDBILD, arbeteNu, arbetsBild, ritaArbete } from './arbetsbild';
 import { rovarSkapad, handlarSkapad, skapad } from './utseende';
@@ -36,7 +36,7 @@ import { jaktPlats } from './jakt';
 import { kartKampe, slagAv } from './stridbild';
 import { stridAnsikte } from './stridansikte';
 import { slag } from './animation';
-import { type BildSteg, bildSteg, garNu, iSangen, stalle, vidArbetet, vidStationen } from './stalle';
+import { type BildSteg, type FigurLage, bildSteg, figurLage, garNu } from './stalle';
 import { hasIcon, iconCanvas, kartbild, ljusSymbol } from '../ikoner';
 
 // människorna på kartan: kroppen, det de bär, pratbubblor, symbolen för vad de gör och namnet
@@ -263,11 +263,17 @@ export function posOf(p: Person) {
   return { x, y };
 }
 // symbolen över huvudet: slaget av arbete man gör på platsen (SLAG i handlingar.ts), eller handlingens egen (toa, steg 3.10.3)
-function markOf(p: Person): string | undefined {
+function markOf(p: Person, t = uppgiftVid(p)): string | undefined {
   const j = jaktPlats(p);
   if (j) return j.mark ?? 'a_jaga'; // smyger, siktar eller jagar (jakt.ts)
-  const t = uppgiftVid(p);
-  return t?.phase === 'do' ? utbIkon(t) ?? actIkon(t.act) : undefined;
+  return uppgiftIkon(t);
+}
+// aktivitetens symbol över huvudet, byborna och gästerna
+function ritaMark(id: number, m: string | undefined, bob: number) {
+  const q = m ? stallSymbol(id, 'arbete') : undefined;
+  if (!m || !q) return;
+  bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(q.x, q.y + bob, q.w, q.h, 3).endFill();
+  markIcons.add(m, q.x + 1, q.y + 1 + bob, 8 / iconCanvas(m).width);
 }
 // pratbubblan (steg 3.10.3): samma ruta som arbetssymbolerna, med pratbubblan i pixlar eller ämnets symbol (ikon, steg 3.9.5).
 // Kanten följer samtalet och relationen: rött gräl, rosa flirt eller kärlek, guld berättelse, grönt vänner, mörkrött ovänner
@@ -358,8 +364,8 @@ const GANG: [Ben, Arm][] = [['gang1', 'gang1'], ['sta', 'hanga'], ['gang2', 'gan
 const gar = (id: number) => !!forra.get(id)?.rorde;
 const simForra = new Map<number, { x: number; y: number }>(); // platsen i simuleringen i förra bilden (garNu i ui/stalle.ts)
 vidNyBy.push(() => { forra.clear(); simForra.clear(); });
-// gar = om hen går (garNu i ui/stalle.ts), ur simuleringen och aldrig ur platserna i bilden; gästerna utan den frågan går när
-// platsen de fått från simuleringen (gaster.ts) flyttat sig. Steget per bildruta är bildSteg i ui/stalle.ts (steg 12.1.257)
+// gar = om hen går (garNu i ui/stalle.ts), ur simuleringen och aldrig ur platserna i bilden; gästernas plats och
+// om de går kommer ur deras väg (gaster.ts). Steget per bildruta är bildSteg i ui/stalle.ts (steg 12.1.257)
 const riktning = (id: number, x: number, y: number, gar?: boolean): Rikt => bildSteg(forra, id, x, y, gar).rikt;
 // gästerna (gaster.ts), en figur för var och en som är på kartan (steg 16.3.390): figurer ur skaparen som byborna (ui/utseende.ts), som går, slåss med sitt vapen mot
 // den de slår och ligger när de fallit, sover eller inte kan gå, som byborna. Arga i striden och rädda på flykten
@@ -367,29 +373,46 @@ const riktning = (id: number, x: number, y: number, gar?: boolean): Rikt => bild
 const markeradNu = () => ui.tab === undefined || ui.tab === 'person' ? ui.selected : undefined;
 // bytet rövaren bär syns på figuren (steg 10.2.28): det hen har mest av, vid handen
 const bytesIkoner = new Ikoner(figurLayer, true, true);
-function ritaGasterna(skugga: PIXI.Graphics) {
+// figurens plats i världens punkter, för en figur med måttet r: på stolen vid bänken (steg 6.8.6), annars där figurLage säger
+const figurPlats = (l: FigurLage, r: number) => l.bank ? { x: (l.bank.x + storlekAv(l.bank).w / 2) * TS, y: (l.bank.y + storlekAv(l.bank).h) * TS + TS / 2 - r * 0.9 } : { x: l.x * TS, y: l.y * TS };
+// i sängen (steg 6.8.5): mitt i den, med huvudet i bäddens huvudände (vänster i den liggande bädden, uppåt i den stående)
+function laggISangen(sp: PIXI.Sprite, { sang, staende }: NonNullable<FigurLage['iS']>) {
+  const { w, h } = storlekAv(sang);
+  sp.anchor.set(0.5); sp.position.set((sang.x + w / 2) * TS, (sang.y + h / 2) * TS - 2);
+  if (staende) sp.rotation = -Math.PI / 2; else sp.scale.x = -1;
+}
+// mitten och foten ur hur figuren ritas (figurRam i ui/namnskyltar.ts, steg 12.1.262): i sängen är ankaret mitten
+const ramAv = (sp: PIXI.Sprite) => figurRam({ x: sp.position.x, y: sp.position.y, ax: sp.anchor.x, ay: sp.anchor.y, rot: sp.rotation, sx: sp.scale.x, w: sp.texture.width, h: sp.texture.height });
+function ritaGasterna(skugga: PIXI.Graphics, samRuta: Set<number>) {
   bytesIkoner.start();
   for (const g of gaster()) {
     // i striden på kartan (steg 10.1.14): kämpen är personen, och armen gör slagets rörelse just när ett slag sker (ui/stridbild.ts)
     const gp = s.people.find(q => q.id === g.id && q.gast), kk = gp && kartKampe(s, gp), sl = kk ? slagAv(g.id, ui.nu) : undefined;
-    const r = g.rovare, sk = kk ? { k: kk.k, mot: sl?.mot ?? kk.mot } : undefined, ligger = !!kk?.ligger || !kanGa(g.p) || !!g.p.gast?.sover, x = g.x * TS, y = g.y * TS;
-    let rikt = riktning(g.id, g.x, g.y);
+    const r = g.rovare, sk = kk ? { k: kk.k, mot: sl?.mot ?? kk.mot } : undefined, tk = g.uppgift, sover = !!tk && soverNu(g.p, tk);
+    // sitter, ligger, står eller går ur samma funktioner som byborna, med gästens egen uppgift (steg 16.3.394)
+    const vag = riktning(g.id, g.x, g.y, garNu(s, g.p, ui.nu, simForra, g));
+    const l = figurLage(s, { x: g.x, y: g.y, rikt: vag, rorde: gar(g.id), gor: tk?.phase === 'do' && !kk ? tk.act : undefined, ligger: sover || !!kk?.ligger || !kanGa(g.p), sover }, samRuta);
+    const { ligger, iS } = l, { x, y } = figurPlats(l, 5);
+    let rikt = l.rikt;
     const strid = sk && !ligger ? STRIDBILD[sk.k.vapen as string] ?? STRIDBILD.hand : undefined, ab = strid ? arbetsBild(strid, kk ? (sl ? Math.min(3, Math.floor(sl.andel * 4)) : 0) : slag() - g.id) : undefined;
     if (sk?.mot) rikt = sk.mot.x < g.x ? 'vast' : 'sida';
-    const steg = !ligger && !ab && gar(g.id) ? GANG[(slag() - g.id) % 4] : undefined;
-    const ben: Ben = ab ? ab.ben : steg ? steg[0] : 'sta', arm: Arm = ab ? ab.arm : steg ? steg[1] : 'hanga';
+    const steg = l.st === 'ga' && !ab ? GANG[(slag() - g.id) % 4] : undefined;
+    const ben: Ben = ab ? ab.ben : l.st === 'sitta' ? 'sitta' : steg ? steg[0] : 'sta', arm: Arm = ab ? ab.arm : steg ? steg[1] : 'hanga';
     const humor = (gp && stridAnsikte(s, gp, gp.gast?.gor)) ?? (sk ? 'arg' : 'lugn'); // var och ens egen handling (steg 10.2.95)
     const sp = figurAv(g.id);
-    sp.texture = figurTex(r ? rovarSkapad(s, r, humor) : g.dragen ? handlarSkapad(s, g.namn, g.sex, g.p) : utseendeAv(g.p).q, { rikt, ben, arm, ligga: ligger }, g.id === markeradNu());
+    sp.texture = figurTex(r ? rovarSkapad(s, r, humor) : g.dragen ? handlarSkapad(s, g.namn, g.sex, g.p) : utseendeAv(g.p).q, { rikt, ben, arm, ligga: ligger, tacke: !!iS?.tacke }, g.id === markeradNu());
     const w = sp.texture.width, h = sp.texture.height;
-    if (ligger) sp.position.set(x - w / 2, y - h / 2);
+    sp.anchor.set(0); sp.rotation = 0; sp.scale.x = 1;
+    if (iS) laggISangen(sp, iS);
+    else if (ligger) sp.position.set(x - w / 2, y - h / 2);
     else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), staTopp(y, 5, h));
     const hand = ab && figurHand(sp.texture);
     if (strid && ab && hand) ritaArbete(peopleG, strid, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
     sp.zIndex = y + 5 * 0.9;
-    stallFigur(g.id, x, sp.position.y + figurTomt(sp.texture));
+    const ram = ramAv(sp);
+    stallFigur(g.id, iS ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture)));
     if (!ligger) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
-    sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x, y: Math.round(sp.zIndex) });
+    sp.visible = true; sedd.add(g.id); figurFot.set(g.id, { x: ram.x, y: iS ? ram.botten : Math.round(sp.zIndex) });
     // rövaren som pratar med en annan i gänget (steg 10.2.24): bubblan som byns
     const bb = r && !sk ? bubbles.find(q => q.id === r.id && q.until >= performance.now()) : undefined;
     if (bb) pratRuta(g.id, Math.sin(performance.now() / 500 + r!.id) * GUPP, bb.kind, 'neutral', bb.i);
@@ -430,30 +453,16 @@ export function drawPeople(t: number) {
     const a = ageOf(p, s.now);
     const r = figurR(a);
     const q = posOf(p);
-    let x = q.x * TS, y = q.y * TS;
     const tk = uppgiftVid(p), sleeping = !!tk && soverNu(p, tk), barNagot = !!tk && load(tk, s) > 0; // bär något, en gång per person (kodgenomgången 434) // den som går till sängen går upprätt och lägger sig först i bädden (steg 9.2.89)
     // figuren ur porträttgeneratorn (steg 5.2.3.2, ui/folkbild.ts) med fötterna under punkten; den som sover eller inte kan
     // gå ligger ner (steg 3.7.19), under täcket när hen sover, och de minsta barnen har en egen, lägre mall i hel skala (steg 5.5.5)
     const sp = figurAv(p.id), kk = kartKampe(s, p), ligger = sleeping || !kanGa(p) || !!kk?.ligger, liten = a < ALDER.smabarn;
     const gor = tk?.phase === 'do' ? tk.act : undefined;
-    // vid en bänk med stol (steg 6.8.6): den som arbetar på rutan framför sitter på stolen, vänd mot bänken, med arbetets
-    // rörelse i armarna
-    const bank = gor && !ligger ? stationAt(s, q.x, q.y - 1) : undefined, bd = bank && isKlar(bank) ? stationDef(bank.k) : undefined;
-    const vidBank = !!(bank && bd?.sitt && bd.gor.includes(gor as never) && Math.floor(q.y) === bank.y + storlekAv(bank).h);
-    let rikt = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra, jaktPlats(p))); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
-    // sitter bara på en sittplats, går bara när hen flyttat sig (steg 10.2.55, ui/stalle.ts)
-    const st = stalle(s, { ligger, gor, x: q.x, y: q.y, vidBank, rorde: gar(p.id) }), sitter = st === 'sitta'; // (platsen i bilden: q är posOf)
-    if (sitter && rikt === 'bak') rikt = 'fram';
-    const liggBild = ligger || st === 'ligga'; // den som vilar utan sittplats ligger på marken i bilden (steg 16.1.12); ligger styr stalle() och täcket
-    // stå vid arbetet (steg 10.2.78): på en ruta intill arbetsrutan och vänd mot den
-    const va = !liggBild ? vidArbetet(s, gor, q.x, q.y, samRuta) : undefined;
-    if (va) { x = va.x * TS; y = va.y * TS; rikt = va.rikt; }
-    // vänd mot bänken (steg 12.1.154): den som arbetar vid en station är vänd mot den, inte åt det håll hen gick, och
-    // arbetets rörelse vänder hen inte bort från rutan eller stationen
-    const vs = !liggBild && !vidBank && !va && st !== 'ga' ? vidStationen(s, gor, q.x, q.y) : undefined;
-    if (vs) rikt = vs.rikt;
-    const vand = !!(va || vs);
-    if (vidBank) { rikt = 'bak'; x = (bank!.x + storlekAv(bank!).w / 2) * TS; y = (bank!.y + storlekAv(bank!).h) * TS + TS / 2 - r * 0.9; }
+    const vag = riktning(p.id, q.x, q.y, garNu(s, p, ui.nu, simForra, jaktPlats(p))); // benen bara när platsen i simuleringen ändrats (steg 12.1.129)
+    // sitter, ligger, står eller går, var och åt vilket håll (figurLage i ui/stalle.ts, steg 16.3.394); q är platsen i bilden (posOf)
+    const l = figurLage(s, { x: q.x, y: q.y, rikt: vag, rorde: gar(p.id), gor, ligger, sover: sleeping }, samRuta), { st, ligger: liggBild, vand, iS } = l, vidBank = !!l.bank, sitter = st === 'sitta';
+    const { x, y } = figurPlats(l, r);
+    let rikt = l.rikt;
     // arbetet i bild (steg 5.1.9.4, ui/arbetsbild.ts): rörelsen från sidan, en bild per slag, förskjutet per person
     const strid = gor === 'strid' && !liggBild && !kk?.bar ? stridNu(p) : undefined; // den som bär en fallen slåss inte (steg 12.1.87)
     const arb = strid ? STRIDBILD[strid.vapen] ?? STRIDBILD.hand : arbeteNu(gor, { ligger: liggBild, vidBank, st });
@@ -466,28 +475,21 @@ export function drawPeople(t: number) {
     if (steg && arm === 'hanga') arm = steg[1];
     if (ab) arm = ab.arm;
     if (kk?.bar) arm = 'bara';
-    // sängen (steg 6.8.5): den som sover i en färdig säng ligger mitt i den med huvudet i bäddens huvudände (vänster i den
-    // liggande bädden, uppåt i den stående), och bara under ett byggt täcke (ett tillbehör i bädden, skinnfällen) har hen täcke
-    const iS = iSangen(s, q.x, q.y, sleeping), sang = iS?.sang; // (ui/stalle.ts, steg 12.1.14)
-    if (iS) rikt = iS.rikt;
+    // bara under ett byggt täcke (ett tillbehör i bädden, skinnfällen) har den som sover täcke (steg 6.8.5)
     const ut = utseendeAv(p);
     sp.texture = figurTex(ut.q, { rikt, ben, arm, ligga: liggBild, tacke: !!iS?.tacke, smabarn: liten || undefined }, p.id === markerad || p.id === harSaken, ut.k);
     const w = sp.texture.width, h = sp.texture.height;
     sp.anchor.set(0); sp.rotation = 0; sp.scale.x = 1;
-    if (sang) {
-      const { w: bw, h: bh } = storlekAv(sang);
-      sp.anchor.set(0.5); sp.position.set((sang.x + bw / 2) * TS, (sang.y + bh / 2) * TS - 2);
-      if (iS!.staende) sp.rotation = -Math.PI / 2; else sp.scale.x = -1;
-    } else if (kk?.buren) sp.position.set(x - w / 2, y - h / 2 - r * 1.4); // den som bärs ligger över bärarens axlar (steg 12.1.87)
+    if (iS) laggISangen(sp, iS);
+    else if (kk?.buren) sp.position.set(x - w / 2, y - h / 2 - r * 1.4); // den som bärs ligger över bärarens axlar (steg 12.1.87)
     else if (liggBild) sp.position.set(x - w / 2, y - h / 2);
     else sp.position.set(x - w / 2 + (ab?.b.ut ?? 0) * (rikt === 'vast' ? -1 : 1), staTopp(y, r, h));
     const hand = ab && figurHand(sp.texture);
     if (arb && ab && hand) ritaArbete(peopleG, arb, ab.b, sp.position.x + hand[0], sp.position.y + hand[1], rikt === 'vast' ? -1 : 1, 1);
     sp.zIndex = y + r * 0.9 + (kk?.buren ? 1 : 0); // fötterna (ordningen söderut, steg 5.1.4.5); den som bärs framför bäraren
-    // mitten och foten ur hur figuren ritas (figurRam i ui/namnskyltar.ts, steg 12.1.262): i sängen är ankaret mitten
-    const ram = figurRam({ x: sp.position.x, y: sp.position.y, ax: sp.anchor.x, ay: sp.anchor.y, rot: sp.rotation, sx: sp.scale.x, w, h });
-    stallFigur(p.id, sang ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture))); // i den stående sängen ligger bildens överkant åt sidan
-    figurFot.set(p.id, { x: ram.x, y: sang ? ram.botten : Math.round(sp.zIndex) });
+    const ram = ramAv(sp);
+    stallFigur(p.id, iS ? ram.x : x, ram.topp + (sp.rotation ? 0 : figurTomt(sp.texture))); // i den stående sängen ligger bildens överkant åt sidan
+    figurFot.set(p.id, { x: ram.x, y: iS ? ram.botten : Math.round(sp.zIndex) });
     if (!liggBild) fotSkugga(skugga, x - 4, Math.round(sp.zIndex) - 1, 4, 2, skuggLangd());
     sp.visible = true; sedd.add(p.id);
     // den som brinner (steg 6.4.16): Björns val i bildstilen (f6_brinner, den vänstra figuren, steg 8.10.1): sex lågor på
@@ -527,7 +529,7 @@ export function drawPeople(t: number) {
     }
   }
   symbolRutor.length = 0; symbolTopp.clear(); // bildens symboler och bubblor räknas från början
-  ritaGasterna(skugga);
+  ritaGasterna(skugga, samRuta);
   for (const [id, sp] of figurer) if (!sedd.has(id)) { sp.destroy(); figurer.delete(id); }
   // pågående samtal och symboler
   const flash = new Map<number, string>();
@@ -561,14 +563,10 @@ export function drawPeople(t: number) {
       pratRuta(s.handlare.id, Math.sin(t / 500) * GUPP, undefined, 'neutral', en(hn.handlare));
       continue;
     }
-    const m = markOf(p);
-    const q0 = m ? stallSymbol(p.id, 'arbete') : undefined;
-    if (m && q0) {
-      const bob = Math.sin(t / 500 + p.id) * GUPP;
-      bubbleG.beginFill(fargTal(farg('kol', 0))).drawRoundedRect(q0.x, q0.y + bob, q0.w, q0.h, 3).endFill();
-      markIcons.add(m, q0.x + 1, q0.y + 1 + bob, 8 / iconCanvas(m).width);
-    }
+    ritaMark(p.id, markOf(p), Math.sin(t / 500 + p.id) * GUPP);
   }
+  // gästens symbol, om hen inte slåss, pratar eller skakar hand (steg 16.3.394)
+  for (const g of gaster()) if (!symbolTopp.has(g.id) && !kartKampe(s, g.p)) ritaMark(g.id, markOf(g.p, g.uppgift), Math.sin(t / 500 + g.id) * GUPP);
   markIcons.end();
   let n = 0;
   const stora = new Set<number>(), upptaget: { x: number; y: number; w: number; h: number }[] = [...symbolRutor]; // namnen täcker inga symboler eller bubblor (steg 16.1.30)

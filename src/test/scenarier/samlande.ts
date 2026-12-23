@@ -191,7 +191,7 @@ SCENARIER.samlarklunga = {
     return [
       [`samlarna står var för sig (${(delad / Math.max(1, samSek) * 100).toFixed(0)} % av ${samSek} sekunder med en annan samlare på samma ruta, ${fall} stränder)`, fall >= 2 && samSek > 60 && delad < samSek * 0.25],
       [`ingen står kvar på en tom ruta (${tomStill} sekunder längre än 3 s, som längst ${langstTom} s)`, tomStill < samSek * 0.01],
-      ['den som står på samma ruta som en annan ritas bredvid', !!a && !!b && (a.x !== b.x || a.y !== b.y) && /vidArbetet\([^)]*samRuta\)/.test(kod)],
+      ['den som står på samma ruta som en annan ritas bredvid', !!a && !!b && (a.x !== b.x || a.y !== b.y) && /figurLage\([^)]*\)[^)]*samRuta\)/.test(kod) && /vidArbetet\([^)]*samRuta\)/.test(readFileSync(new URL('../../ui/stalle.ts', import.meta.url), 'utf8'))],
     ];
   },
 };

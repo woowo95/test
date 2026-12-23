@@ -1,17 +1,19 @@
 // hur figuren står i bilden (steg 10.2.55): sitter, går eller står. Ingen ritning här, så att testet (scenariot stalle) kan
 // gå igenom en by med samma regler som bilden. Sittanimationen visas bara på en sittplats (en stubbe eller stol vid ett bord,
 // stationRutor i stationer.ts) eller på stolen vid en bänk, och gåanimationen bara när figuren flyttat sig sedan förra bilden
-import { ACTS, STATION, W, arbetsDel, blocked, forflyttar, harStaket, isKlar, kroppFart, lekGang, sittAt, sparPlats, sparUppgift, stationAt, stationDef, stationerOf, storlekAv, tillbehorTacker, vidStation, type Person, type State, type Station } from '../sim';
+import { ACTS, STATION, W, arbetsDel, blocked, forflyttar, harStaket, isKlar, kroppFart, lekGang, sittAt, sparPlats, sparUppgift, stationAt, stationDef, stationerOf, storlekAv, tillbehorTacker, vidStation, type Person, type State, type Station, type Task } from '../sim';
 
 // handlingarna man gör sittande när det finns en plats att sitta på (fältet sitta i ACTS); annars står man
 export const sittande = (gor: string) => !!(ACTS as Record<string, { sitta?: true }>)[gor]?.sitta;
+// utan sittplats ligger man på marken i stället för att stå (fältet liggAnnars i ACTS)
+const liggAnnars = (gor: string) => !!(ACTS as Record<string, { liggAnnars?: true }>)[gor]?.liggAnnars;
 export type Stalle = 'sitta' | 'ga' | 'sta' | 'ligga';
 // gor = handlingen hen gör på platsen (fasen do), vidBank = hen arbetar på stolen vid en bänk, rorde = figuren har flyttat
 // sig sedan förra bilden
 export function stalle(s: State, l: { ligger: boolean; gor?: string; x: number; y: number; vidBank: boolean; rorde: boolean }): Stalle {
   if (l.ligger) return 'ligga';
   if (l.vidBank || l.gor && sittande(l.gor) && sittAt(s, l.x, l.y)) return 'sitta';
-  if (l.gor === 'vila') return 'ligga'; // vilan utan sittplats: man ligger på marken, aldrig stående (steg 10.2.76)
+  if (l.gor && liggAnnars(l.gor)) return 'ligga'; // vilan utan sittplats: man ligger på marken, aldrig stående (steg 10.2.76)
   return l.rorde ? 'ga' : 'sta';
 }
 
@@ -64,8 +66,8 @@ export function garIBilden(s: State, p: Person, t: number, jakt?: { gar?: boolea
   return lekGang(p.id, w.r * 0.6, (w.h0 + w.h1) / 2, kroppFart(p, t), t).gar;
 }
 
-// platsen i simuleringen vid tiden t (steg 12.1.129): spåret (sparPlats), leken mellan sina punkter (lekGang) och jägaren
-// (jaktPlats i ui/jakt.ts). Inget av det bilden själv lägger på (svängningen, knuffarna, arbetet bredvid rutan) räknas
+// platsen i simuleringen vid tiden t (steg 12.1.129): spåret (sparPlats), leken mellan sina punkter (lekGang), och jägaren
+// (jaktPlats i ui/jakt.ts) och gästen (ui/gaster.ts), som har sin plats och om de går med sig. Inget av det bilden själv lägger på (svängningen, knuffarna, arbetet bredvid rutan) räknas
 export function simPlats(s: State, p: Person, t: number, jakt?: { x: number; y: number }): { x: number; y: number } {
   if (jakt) return { x: jakt.x, y: jakt.y };
   const sp = sparPlats(p, t), x = sp?.x ?? p.x, y = sp?.y ?? p.y;
@@ -115,4 +117,44 @@ export function iSangen(s: State, x: number, y: number, sover: boolean): { sang:
   if (!b || !isKlar(b) || !stationDef(b.k)?.sover) return undefined;
   const { w, h } = storlekAv(b);
   return { sang: b, rikt: 'fram', tacke: tillbehorTacker(b), staende: h > w };
+}
+
+// hur figuren står, sitter eller ligger, var i bilden och åt vilket håll (steg 16.3.394): en väg genom funktionerna ovan för
+// alla figurer, byborna och gästerna (ui/manniskor.ts), med var och ens uppgift vid tiden som visas. x, y = platsen i bilden
+// (rutor), rikt och rorde = bildens steg (bildSteg), sover = hen sover på platsen, ligger = hen sover, har fallit eller kan inte gå
+export interface FigurLage {
+  st: Stalle; ligger: boolean; // ligger = ritas liggande: också den som vilar utan sittplats (steg 16.1.12)
+  x: number; y: number; rikt: Riktning;
+  bank?: Station; // stationen hen sitter vid och arbetar (steg 6.8.6)
+  vand: boolean; // vänd mot arbetet: rörelsen vänder hen inte bort från rutan eller stationen
+  iS?: ReturnType<typeof iSangen>; // sängen hen sover i (steg 6.8.5)
+}
+export function figurLage(s: State, l: { x: number; y: number; rikt: Riktning; rorde: boolean; gor?: string; ligger: boolean; sover: boolean }, samRuta?: Set<number>): FigurLage {
+  let { x, y, rikt } = l; const { gor, ligger } = l;
+  // vid en bänk med stol (steg 6.8.6): den som arbetar på rutan framför sitter på stolen, vänd mot bänken, med arbetets
+  // rörelse i armarna
+  const b = gor && !ligger ? stationAt(s, x, y - 1) : undefined, bd = b && isKlar(b) ? stationDef(b.k) : undefined;
+  const bank = b && bd?.sitt && bd.gor.includes(gor as never) && Math.floor(y) === b.y + storlekAv(b).h ? b : undefined;
+  // sitter bara på en sittplats, går bara när hen flyttat sig (steg 10.2.55)
+  const st = stalle(s, { ligger, gor, x, y, vidBank: !!bank, rorde: l.rorde });
+  if (st === 'sitta' && rikt === 'bak') rikt = 'fram';
+  const liggBild = ligger || st === 'ligga'; // den som vilar utan sittplats ligger på marken i bilden (steg 16.1.12)
+  // stå vid arbetet (steg 10.2.78): på en ruta intill arbetsrutan och vänd mot den
+  const va = !liggBild ? vidArbetet(s, gor, x, y, samRuta) : undefined;
+  // vänd mot bänken (steg 12.1.154): den som arbetar vid en station är vänd mot den, inte åt det håll hen gick
+  const vs = !liggBild && !bank && !va && st !== 'ga' ? vidStationen(s, gor, x, y) : undefined;
+  if (vs) rikt = vs.rikt;
+  const iS = iSangen(s, x, y, l.sover);
+  if (va) ({ x, y, rikt } = va);
+  if (bank) rikt = 'bak';
+  if (iS) rikt = iS.rikt;
+  return { st, ligger: liggBild, x, y, rikt, bank, vand: !!(va || vs), iS };
+}
+
+// gästens uppgift vid tiden som visas, som bilden frågar om (steg 16.3.394). Gästens egen uppgift säger alltid att hen är framme
+// (satt i sim/gastvardag.ts); den som går är på väg till platsen, som en bybo i fasen go. Den som sover gör det vad uppgiften än
+// säger (också fången, som behåller sin)
+export function gastUppgift(p: Person, gar: boolean): Task | undefined {
+  const tk = p.task && gar && p.task.phase === 'do' ? { ...p.task, phase: 'go' as const } : p.task;
+  return p.gast?.sover && !gar ? { until: 0, carry: 0, why: '', ...tk, act: 'sova', phase: 'do', tx: p.x, ty: p.y } : tk;
 }
