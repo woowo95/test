@@ -1,4 +1,4 @@
-// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186 och 16.3.187).
+// Scenarier för fas 16.3: rummen och husen (steg 16.3.1–16.3.29, 16.3.47, 16.3.53, 16.3.54, 16.3.55, 16.3.59, 16.3.84, 16.3.85, 16.3.105, 16.3.106, 16.3.107, 16.3.108, 16.3.109, 16.3.113, 16.3.114, 16.3.115, 16.3.116, 16.3.117, 16.3.118, 16.3.119, 16.3.120, 16.3.122, 16.3.124, 16.3.125, 16.3.126, 16.3.169, 16.3.127 16.3.96, 16.3.145, 16.3.146, 16.3.147, 16.3.148, 16.3.149, 16.3.150, 16.3.151, 16.3.152, 16.3.153 16.3.156, 16.3.157, 16.3.159, 16.3.168, 16.3.171, 16.3.172, 16.3.173, 16.3.174, 16.3.175, 16.3.184, 16.3.186, 16.3.187 och 16.3.468).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6825,6 +6825,77 @@ SCENARIER.egetbyns = {
       [`i en by som bara saknar bälten är avdraget noll (${bara.forlust('balte').toFixed(3)}, repet väntar på: ${radBara.map(r => r.k).join(', ')})`, radBara.length === 1 && radBara[0]!.k === 'balte' && bara.forlust('balte') === 0 && bara.val?.k === 'balte'],
       [`den som fryser gör sin rock fast hyllan väntar på repet (${kt.toFixed(0)} grader, avdraget ${fRock.toFixed(3)}, värdet ${vRock.toFixed(2)}, valet ${fryser.val?.k})`, fRock > 0 && fryser.val?.k === 'rock' && !!fryser.val.u],
       [`ett projekt som mister två material räknas en gång (${tvaMaterial.toFixed(2)}), och det som är värt minst blir utan först (${minst.toFixed(2)})`, Math.abs(tvaMaterial - 0.2) < 1e-9 && Math.abs(minst - 0.1) < 1e-9],
+    ];
+  },
+};
+
+SCENARIER.sarvatten = {
+  lang: true,
+  text: 'Steg 16.3.468: den som trycker på sitt sår får vatten av andra. En vuxen vid sjön med ett sår som blöder länge och törsten nära botten får vatten av en annan bybo innan hen svimmar, i minst nio av tio byar. Den som vårdar ger vatten ur ett kärl hen har hos sig, den törstigaste får vattnet först, och samma villkor gäller maten. Är hen ensam och blöder lite går hen och dricker när törsten är farligare än såret, och trycker sedan igen; blöder hen mycket stannar hen. Den som inget sår har, eller vars sår slutat blöda, får inget vatten buret till sig',
+  kor: () => {
+    const pigg = (q: SIM.Person) => Object.assign(q, { task: undefined, rest: 1, toa: 1, hunger: 1, social: 1, warm: 1, health: 1, torst: 1, blod: 1, skador: undefined, sjuk: undefined, svimmat: undefined });
+    // ett stort sår i bålen (hen kan gå), som inte går att sy eller snöra av, utan förband eller med ett som håller
+    const sara = (s: SIM.State, q: SIM.Person, forband?: 3) => { q.skador = [{ d: 'bal', k: 'skarsar', g: 0.65, g0: 0.65, b: 1, ...(forband ? { f: forband, fT: s.now } : {}) }]; };
+    const by = (seed: number) => {
+      const s = SIM.createState(seed, START); klockan(s, 10); setMat(s, { torkat: 60, bar: 40 });
+      for (let i = 0; i < 12; i++) SIM.step(s, BEAT); // byn är i gång en timme
+      SIM.setAmount(s, 'rep', 0);
+      return s;
+    };
+    const vidSjon = (s: SIM.State, q: SIM.Person) => { const v = SIM.drickPlats(s, q)!; q.x = v.x; q.y = v.y; };
+    // tio byar: törsten nära botten, ett sår som blöder länge
+    const prov = Array.from({ length: 10 }, (_, i) => {
+      const s = by(i + 1), q = vuxna(s).find(r => SIM.kanGa(r) && SIM.vaken(r))!;
+      pigg(q); vidSjon(s, q); q.torst = 0.05; sara(s, q);
+      for (let m = 1; m <= 360; m++) {
+        const fore = q.torst; SIM.step(s, 60);
+        if (q.svimmat || !SIM.alive(q)) return { fick: false, hur: `svimmade efter ${m} min` };
+        if (q.torst > fore + 0.2) return { fick: !SIM.DRICKA_ACTS.has(q.task?.act as SIM.Act) && (q.thoughts ?? []).some(t => t.k === 'gavVatten'), hur: `${m} min (${q.task?.act})` };
+      }
+      return { fick: false, hur: 'inget på sex timmar' };
+    });
+    const antal = prov.filter(r => r.fick).length;
+    // ensam i byn
+    const ensam = (forband?: 3) => {
+      const s = by(3), q = vuxna(s).find(r => SIM.kanGa(r))!;
+      s.people = [q]; pigg(q); sara(s, q, forband); q.torst = 0.1;
+      const kvar = SIM.tidKvar(q, false);
+      let drack = -1, tryckte = false;
+      for (let m = 1; m <= 60; m++) { const fore = q.torst; SIM.step(s, 60); if (drack < 0 && q.torst > fore + 0.2) drack = m; else if (drack >= 0 && q.task?.act === 'varda' && q.task.ref === q.id) tryckte = true; }
+      return { drack, tryckte, kvar, act: q.task?.act };
+    };
+    const lite = ensam(3), mycket = ensam();
+    // vem som får vatten och mat
+    const s = by(4), [a, b, c] = vuxna(s).filter(r => SIM.kanGa(r));
+    for (const r of living(s)) pigg(r);
+    const mitt = SIM.bynsMitt(s);
+    for (const [i, r] of [a, b, c].entries()) { r.x = mitt.x + 0.5 + 3 * i; r.y = mitt.y + 2.5; }
+    const halls = (q: SIM.Person) => { sara(s, q); q.task = { act: 'varda', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.MIN, carry: 0, ref: q.id, why: '' }; };
+    b.torst = 0.1; b.hunger = 0.02;
+    const helVatten = SIM.vattenVal(s, a)?.ref, helMat = SIM.matTillFange(s, a)?.ref;
+    halls(b); const sarVatten = SIM.vattenVal(s, a)?.ref, sarMat = SIM.matTillFange(s, a)?.ref;
+    b.skador![0]!.b = 0; const stannat = SIM.vattenVal(s, a)?.ref, stannatMat = SIM.matTillFange(s, a)?.ref;
+    halls(b); halls(c); b.torst = 0.3; c.torst = 0.1; const forst = SIM.vattenVal(s, a)?.ref; // c står längre bort men är törstigast
+    // kärlet hos den som vårdar
+    const vardar = (vatten: boolean) => {
+      const t = SIM.cloneState(s), g = SIM.byId(t, a.id)!, q = SIM.byId(t, b.id)!;
+      t.people = [g, q]; t.ting = SIM.tingOf(t).filter(x => !x.inne);
+      g.x = q.x + 1; g.y = q.y;
+      const k = SIM.newTing(t, 'lerkruka_mellan', 1, SIM.BYN); k.x = Math.floor(g.x); k.y = Math.floor(g.y); if (vatten) k.inne = { v: 'vatten', n: 1 };
+      g.task = { act: 'varda', phase: 'do', tx: q.x, ty: q.y, until: t.now + 5 * SIM.MIN, carry: 0, ref: q.id, why: '' };
+      SIM.step(t, 30);
+      return { torst: q.torst, tom: !k.inne, kvar: SIM.tingOf(t).includes(k) };
+    };
+    const med = vardar(true), utan = vardar(false);
+    return [
+      [`den som trycker på sitt sår får vatten av en annan innan hen svimmar (${antal} av 10: ${prov.map(r => r.hur).join(', ')})`, antal >= 9],
+      [`ensam och med ett sår som blöder lite (${lite.kvar.toFixed(1)} timmar kvar utan tryck) går hen och dricker (efter ${lite.drack} min) och trycker sedan igen (${lite.tryckte})`, lite.drack >= 0 && lite.tryckte],
+      [`ensam och med ett sår som blöder mycket (${mycket.kvar.toFixed(1)} timmar kvar utan tryck) stannar hen vid såret (${mycket.act})`, mycket.drack < 0],
+      [`den som inget sår har får varken vatten eller mat buret till sig, hur törstig och hungrig hen än är (${helVatten}, ${helMat})`, helVatten !== b.id && helMat !== b.id],
+      [`den som trycker på sitt sår får både vatten och mat (${sarVatten}, ${sarMat})`, sarVatten === b.id && sarMat === b.id],
+      [`när blodet stannat hämtar hen själv igen (${stannat}, ${stannatMat})`, stannat !== b.id && stannatMat !== b.id],
+      [`av två som hålls kvar får den törstigaste vattnet först, fast hen är längre bort (${forst})`, forst === c.id],
+      [`den som vårdar ger vatten ur kärlet hen har hos sig (törsten ${med.torst.toFixed(2)}), och det blir tomt men står kvar; utan vatten i kärlet blir det inget (${utan.torst.toFixed(2)})`, med.torst > 0.9 && med.tom && med.kvar && utan.torst < 0.35],
     ];
   },
 };
