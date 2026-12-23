@@ -2499,7 +2499,7 @@ SCENARIER.prastregel = {
       for (const t of SIM.tingOf(s)) if (t.bar === m.id) t.bar = undefined;
       if (bar) { const d = SIM.addTool(s, 'prastdrakt_kaninskinn', m); d.bar = m.id; d.x = d.y = undefined; }
       const q = v.find(p => p !== m && p !== k)!; q.troStyrka = 50;
-      q.task = { act: 'ritual', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      for (const p of [q, m]) p.task = { act: 'ritual', phase: 'do', tx: q.x, ty: q.y, until: s.now + SIM.HOUR, carry: 0, why: '' } as SIM.Task; // prästen är med och leder (steg 16.3.224)
       s.ritual = { k: 'leddBon', tro: tr.id, start: s.now - SIM.HOUR, slut: s.now, x: q.x, y: q.y }; SIM.ritualTimme(s);
       return q.troStyrka - 50;
     };
@@ -3514,6 +3514,42 @@ SCENARIER.begrtext = {
       [`den vanliga: texten säger ${vanlig.tid || 'ingen tid'} och ritualen varar ${O.spelTid(vanlig.varar)} ("${vanlig.text}")`, vanlig.tid === O.spelTid(vanlig.varar)],
       [`den tysta: texten säger ${tyst.tid || 'ingen tid'} och ritualen varar ${O.spelTid(tyst.varar)} ("${tyst.text}")`, tyst.tid === O.spelTid(tyst.varar)],
       [`tiden är inte vakans (${vakan})`, vanlig.tid !== vakan && tyst.tid !== vakan],
+    ] as [string, boolean][];
+  },
+};
+
+SCENARIER.prastnarvaro = {
+  text: 'Steg 16.3.224: prästen leder bara den ritual hen är med på. En högtid där prästen sover ger det en högtid utan präst ger, varken dräktens extra humör eller halverad tro, och samma högtid med prästen i dräkten ger mer',
+  kor: () => {
+    // samma by och samma högtid varje gång: finns prästen, är hen med eller sover, och bär hen dräkten
+    const hogtid = (prast: 'med' | 'sover' | 'ingen', bar: boolean) => {
+      const { s, v, tr } = medTro(6, 3), pr = v[v.length - 1]!, q = v[0]!;
+      setFood(s, 200);
+      tr.prast = prast === 'ingen' ? undefined : pr.id;
+      tr.bud = [{ id: 'drakt', t: s.now }];
+      for (const t of SIM.tingOf(s)) if (t.bar === pr.id) t.bar = undefined;
+      if (bar) { const d = SIM.addTool(s, 'prastdrakt_kaninskinn', pr); d.bar = pr.id; d.x = d.y = undefined; }
+      s.ritual = undefined; s.ritualKo = [];
+      SIM.nyRitual(s, 'hogtid', { tro: tr.id, form: 'gille', namn: 'Provfesten' }); s.ritualKo![0]!.fran = undefined;
+      SIM.ritualTimme(s);
+      const r = s.ritual as SIM.Ritual | undefined;
+      if (!r) return { holls: false, drakt: false, tro: 0, humor: 0 };
+      for (const p of SIM.living(s)) p.task = undefined;
+      ritualMed(s, r, v.filter(p => p !== pr));
+      if (prast === 'sover') pr.task = { act: 'sova', phase: 'do', tx: pr.x, ty: pr.y, until: r.slut + SIM.HOUR, carry: 0, why: '' } as SIM.Task;
+      else ritualMed(s, r, [pr]);
+      q.troStyrka = 50; q.thoughts = [];
+      s.now = r.slut; SIM.ritualTimme(s);
+      return { holls: s.stat?.ritual_hogtid === 1, drakt: SIM.barDrakt(s, pr), tro: q.troStyrka! - 50, humor: q.thoughts.find(t => t.k === 'ritual')?.v ?? 0 };
+    };
+    const ingen = hogtid('ingen', false), sover = hogtid('sover', true), soverUtan = hogtid('sover', false), med = hogtid('med', true), medUtan = hogtid('med', false);
+    const lika = (a: number, b: number) => Math.abs(a - b) < 1e-9, visa = (x: typeof med) => `tro ${x.tro.toFixed(2)}, humör ${x.humor.toFixed(3)}`;
+    return [
+      [`högtiden hålls varje gång och utan präst ger den ${visa(ingen)}`, [ingen, sover, soverUtan, med, medUtan].every(x => x.holls) && ingen.tro > 0 && ingen.humor > 0],
+      [`prästen sover i dräkten: inget extra (${visa(sover)})`, sover.drakt && lika(sover.tro, ingen.tro) && lika(sover.humor, ingen.humor)],
+      [`prästen sover och dräkten saknas: tron halveras inte (${visa(soverUtan)})`, !soverUtan.drakt && lika(soverUtan.tro, ingen.tro) && lika(soverUtan.humor, ingen.humor)],
+      [`prästen är med i dräkten: mer tro och bättre humör (${visa(med)})`, med.drakt && med.tro > ingen.tro && med.humor > ingen.humor],
+      [`prästen är med utan dräkten: hälften så mycket tro och inget extra humör (${visa(medUtan)})`, lika(medUtan.tro * 2, ingen.tro) && lika(medUtan.humor, ingen.humor)],
     ] as [string, boolean][];
   },
 };

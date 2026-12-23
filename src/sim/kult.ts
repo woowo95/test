@@ -348,9 +348,9 @@ export function ritualTimme(s: State) {
   const r = s.ritual;
   if (r && s.now >= r.slut) {
     const d = RDEF[r.k], med = living(s).filter(p => p.task?.act === 'ritual');
-    const tr = r.tro !== undefined ? troOf(s, r.tro) : undefined, pr = tr && prastOf(s, tr);
-    // prästen leder (steg 10.3.11): med budet om dräkten ger ritualen mer när prästen bär den och hälften så mycket tro och inget extra humör när den saknas
-    const drakt = !!tr && budInK(tr, 'drakt'), bar = !!pr && barDrakt(s, pr);
+    const tr = r.tro !== undefined ? troOf(s, r.tro) : undefined, prast = tr && prastOf(s, tr);
+    // prästen leder den ritual hen är med på (steg 16.3.224); annars hålls den som utan präst. Dräkten (steg 10.3.11): med budet om dräkten ger ritualen mer när prästen bär den och hälften så mycket tro och inget extra humör när den saknas
+    const pr = prast && med.includes(prast) ? prast : undefined, drakt = !!tr && budInK(tr, 'drakt'), bar = !!pr && barDrakt(s, pr);
     const offerF = r.k === 'myrOffer' && tr ? myrOffra(s, tr, r, med) : 1; // det mer värda offret ger mer tro (steg 12.1.5)
     const ledd = pr && (!drakt || bar) ? KULT.starkare : 1, troF = (!pr || !drakt ? 1 : bar ? KULT.starkare : 0.5) * offerF;
     for (const p of med) {
@@ -361,7 +361,7 @@ export function ritualTimme(s: State) {
     }
     if (r.k === 'vuxen') for (const id of r.om ?? []) { const q = med.find(o => o.id === id); if (q) tatKrok.vuxen(s, q); } // vuxenblivandet kan märkas i huden (steg 10.7.5)
     if (r.k === 'hogtid' && tr) hogtidSlut(s, tr, r, med);
-    if ((r.k === 'hogtid' || r.k === 'leddBon') && pr && med.includes(pr)) prastMinns(s, pr, med); // prästen berättar om en död (steg 10.6.14)
+    if ((r.k === 'hogtid' || r.k === 'leddBon') && pr) prastMinns(s, pr, med); // prästen berättar om en död (steg 10.6.14)
     if (r.k === 'begravning' && tr && r.om?.length) sorgkvade(s, tr, r.om[0]!, med);
     if (r.k === 'gravol' && tr) gravolSlut(s, tr, med);
     if (r.k === 'synrit' && tr) synritSlut(s, tr, med, pr); // prästen tar rusmedlet och ser det som kommer (steg 15.6.4)
