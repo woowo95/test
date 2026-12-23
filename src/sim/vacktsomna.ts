@@ -43,7 +43,9 @@ export interface VacktMinne {
   heliga: { x: number; y: number; k: HeligSlag; t: number; om: string }[];
   lager?: { x: number; y: number; w: number; h: number; namn?: string; slag?: 'mat' | 'bransle' | 'material' | 'redskap' | 'utlager'; prio?: number }[]; // lagerplatserna ute (steg 11.13.22)
   saker?: MinnesSak[]; // förrådets saker (steg 16.3.482); saknas i ett äldre minne: då dras allt ur radens tal
-  varor?: Partial<Record<string, number>>; // radens tillgång per varugrupp när byn somnade: skillnaden mot den vid nästa väckning är det byn använt och skaffat sedan dess
+  tal?: VarldRad['tal']; // radens tal när byn somnade ...
+  varde?: number; // ... vad byn själv var värd då (vakten i vackt.ts) ...
+  varor?: Partial<Record<string, number>>; // ... och dess tillgång per varugrupp: skillnaden mot dem vid nästa väckning är det byn använt och skaffat sedan dess
   falt?: { x: number; y: number; w: number; dir: number; n: number; agare?: string }[]; // fälten med ägarens namn, utan gröda (ett minne från före steg 16.3.453 saknar namnet)
   hagar?: { x: number; y: number; w: number; h: number }[];
   eld?: { x: number; y: number }; // elden, om den flyttats från där kartan lade den
@@ -125,6 +127,7 @@ export function somna(s: State, b: State) {
   nyDodsdag(vl!, r, b.now); // ledaren som lever fast dödsdagen kom medan byn var väckt (steg 16.3.355)
   r.minne = minnesbild(b, stationsKrok.staende(b));
   r.minne.varor = { ...radVaror({ ...r }) }; // (en kopia av raden: dess egen tillgång räknas när någon frågar)
+  r.minne.tal = { ...r.tal }; r.minne.varde = nu.rikedom;
   r.t = b.now;
   delete r.vaken;
   useMap(s);

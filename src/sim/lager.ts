@@ -834,6 +834,8 @@ function ringSpot(s: State, k: string, occ: Occ) {
 // längre ut, där det inte räknas (steg 15.1.45)
 // setAmount sätter förrådet: det som läggs då ligger alltid där det räknas (satter)
 let satter = false;
+// ... och det en väckt by minns att den hade i förrådet (minnetsForrad i vackt.ts, steg 16.3.482)
+export function iForradet(f: () => void) { const f0 = satter; satter = true; try { f(); } finally { satter = f0; } }
 function besideSpot(s: State, k: string, occ: Occ) {
   const r = overTaket(s, k) && !satter ? undefined : ringSpot(s, k, occ);
   if (r) return r;
