@@ -3370,7 +3370,7 @@ export function binamnInfo(p: Person) {
 
 // ---------- personen (steg 3.9.2) ----------
 // orden för en egenskap som sticker ut: [hög, låg]
-const DRAG: Record<Stat, [string, string]> = {
+export const DRAG: Record<Stat, [string, string]> = {
   styrka: ['stark', 'klen'], uthallighet: ['uthållig', 'snabbt trött'], intelligens: ['klok', 'trög i tanken'],
   nyfikenhet: ['nyfiken på allt', 'rädd för det nya'], karisma: ['talför', 'tystlåten'], skonhet: ['vacker', 'ful'],
   flit: ['arbetsam', 'lat'], empati: ['varmhjärtad', 'kall'], mod: ['modig', 'räddhågad'],
@@ -3527,8 +3527,8 @@ const IARSTID = ['under istiden', 'på våren', 'på sommaren', 'på hösten'];
 const VARAKTIG = new Set<string>(['lek', 'trygg', 'djur', 'fester', 'smedjan', 'milan', 'vaven', 'sommen', 'fargen', 'faltet', 'overflod', 'bastaVan']);
 const SVAR = new Set<string>(['svalt', 'frys', 'svamp', 'sjuk', 'foralder', 'syskon', 'sagDod', 'foraldralos', 'slagen', 'slagenIgen', 'hardVinter', 'torka', 'epidemi', 'rovarePlundring', 'skadad']);
 // vad upplevelsen gjorde med hen: jämförelseformen för egenskapen som ändrades mest ('mer' + DRAG ger 'mer klen')
-const BLEV: Record<Stat, [string, string]> = {
-  styrka: ['starkare', 'klenare'], uthallighet: ['segare', 'tröttare'], intelligens: ['klokare', 'trögare i tanken'], nyfikenhet: ['nyfiknare', 'räddare för det nya'],
+export const BLEV: Record<Stat, [string, string]> = {
+  styrka: ['starkare', 'klenare'], uthallighet: ['uthålligare', 'tröttare'], intelligens: ['klokare', 'trögare i tanken'], nyfikenhet: ['nyfiknare', 'räddare för det nya'],
   karisma: ['talförare', 'tystare'], skonhet: ['vackrare', 'fulare'], flit: ['flitigare', 'latare'], empati: ['varmare', 'kallare'], mod: ['modigare', 'räddare'],
   minne: ['minnesgodare', 'glömskare'], smidighet: ['vigare', 'klumpigare'], aggression: ['hetsigare', 'fridsammare'],
 };

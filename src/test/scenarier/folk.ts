@@ -2149,7 +2149,7 @@ SCENARIER.berattelser = {
 };
 
 SCENARIER.beskrivning = {
-  text: 'Steg 3.9.2: överst i Presentation står 2–4 meningar om vem personen är: egenskaperna som sticker ut och åldern, namnet byn gav, yrket och ryktet, partnern, vännen och ovännen, smaken och det starkaste minnet. Texten ur mallarna i BERATTELSER står kvar tills något i den ändras',
+  text: 'Steg 3.9.2: överst i Presentation står 2–4 meningar om vem personen är: egenskaperna som sticker ut och åldern, namnet byn gav, yrket och ryktet, partnern, vännen och ovännen, smaken och det starkaste minnet. Texten ur mallarna i BERATTELSER står kvar tills något i den ändras. Steg 16.3.286: ordet seg används inte, varken för egenskaperna (DRAG) eller för vad ett minne gjorde med hen (BLEV)',
   kor: () => {
     const t = createState(11, START);
     klockan(t, 12);
@@ -2167,6 +2167,11 @@ SCENARIER.beskrivning = {
     // alla i en by: ingen tom plats, ingen mall kvar, 2–4 meningar
     const alla = living(t).map(x => SIM.beskrivning(t, x));
     const hela = alla.every(x => !/[{}]|undefined|  | \.|^\s*$/.test(x) && meningar(x) >= 2 && meningar(x) <= 5);
+    // seg kan också betyda långsam (steg 16.3.286): inget ord för egenskaperna börjar på seg, och den som blev uthålligare av ett minne får det sagt så
+    const sega = [...Object.values(SIM.DRAG), ...Object.values(SIM.BLEV)].flat().filter(x => /(^|\s)seg/i.test(x));
+    const minnet = SIM.BESK_DELAR.find(d => d.id === 'minne')!, vis: SIM.Person = { ...o, upp: [{ k: 'frys', a: 12, e: { uthallighet: 2 }, t: t.now }] };
+    const minnen = Array.from({ length: 60 }, (_, n) => minnet.text({ s: t, p: vis, f: { hen: 'han', honom: 'honom', hans: 'hans' }, nyck: i => n * 8 + i, borjan: new Set() }));
+    const blev = minnen.find(x => /Efter det blev han /.test(x));
     // eftermälet (steg 6.7.4): den döda beskrivs i dåtid, med döden först och utan det som bara passar en levande
     SIM.die(t, p, 'sjukdom'); t.now += 2 * HOUR;
     const dod = SIM.beskrivning(t, p);
@@ -2176,6 +2181,8 @@ SCENARIER.beskrivning = {
       ['texten står kvar när tiden går', b1 === b2],
       [`namnet byn gav står med (${b3})`, b3.includes('Björnen')],
       [`alla i byn får en hel text (${alla[0]})`, hela],
+      [`inget ord i DRAG eller BLEV börjar på seg${sega.length ? ` (${sega.join(', ')})` : ''}`, !sega.length],
+      [`minnet säger att hen blev uthålligare (${blev ?? 'ingen text'})`, !!blev?.includes('Efter det blev han uthålligare.') && !minnen.some(x => /\bseg/i.test(x))],
       [`den döda beskrivs i dåtid, döden först (${dod})`, /^[^.]*dog\b[^.]*av sjukdom/.test(dod) && /\bvar\b/.test(dod) && !/\b(är|möter|gillar|tycker om)\b/.test(dod) && !/[{}]|undefined/.test(dod) && meningar(dod) >= 3],
     ];
   },
