@@ -9705,7 +9705,7 @@ SCENARIER.jakthem = {
 
 SCENARIER.gasthemma = {
   lang: true,
-  text: 'Steg 16.3.433: den som är gäst i huvudbyn finns inte samtidigt hemma (hemmaI i klaner.ts, frågad av byggFasta i vacktfasta.ts). En by väcks medan dess ledare är gäst i huvudbyn: hen finns bara i huvudbyn, och är fortfarande radens ledare när byn somnat. När hen gått hem och byn väcks igen finns hen bara där, som samma person, frisk och som ledare. Den som är på färd eller död finns inte heller i byn, vare sig hen är känd av huvudbyn eller en av radens fasta personer',
+  text: 'Steg 16.3.433: den som är gäst i huvudbyn finns inte samtidigt hemma (hemmaI i klaner.ts, frågad av byggFasta i vacktfasta.ts). En by väcks medan dess ledare är gäst i huvudbyn: hen finns bara i huvudbyn, och är fortfarande radens ledare när byn somnat. När hen gått hem och byn väcks igen finns hen bara där, som samma person, frisk och som ledare. Den som är på färd eller död finns inte heller i byn, vare sig hen är känd av huvudbyn eller en av radens fasta personer. Byns ruta på världskartan (byFlikar i ort.ts) visar alla som finns kvar, också den som gått hem från huvudbyn, men inte de döda',
   kor: () => {
     const { s, vl, r } = somnaBy(true)!, k = r.syn!, l = SIM.radLedare(r)!, ut: [string, boolean][] = [];
     const antal = (b: SIM.State, namn: string, kon: string) => b.people.filter(p => SIM.alive(p) && p.name === namn && p.sex === kon).length + (b === s ? s.people.filter(p => p.gast && p.died === undefined && !SIM.alive(p) && p.name === namn && p.sex === kon).length : 0);
@@ -9734,6 +9734,13 @@ SCENARIER.gasthemma = {
     const b2 = SIM.vackBy(s, r.nr)!, h = b2.people.find(p => p.name === l.namn && p.sex === l.kon);
     ut.push([`när hen gått hem finns hen bara hemma (huvudbyn ${antal(s, l.namn, l.kon)}, hemma ${antal(b2, l.namn, l.kon)})`, antal(s, l.namn, l.kon) === 0 && antal(b2, l.namn, l.kon) === 1]);
     ut.push(['hen är samma person som var gäst, leder byn och är frisk', !!h && h.fame.includes('provminne') && SIM.ledareOf(b2) === h && h.health === 1 && h.sickWhy === undefined && h.fran === undefined]);
+    // byns ruta på världskartan: byn känner platsen
+    const nr = vl.platser!.find(q => q.by === r.nr)!.nr;
+    SIM.larOrt(s, living(s).find(p => !p.gast)!, nr, SIM.O_KANT, 1); SIM.raknaBynVet(s);
+    const visas = new Set((SIM.byFlikar(s, nr)?.folket ?? []).map(p => p.namn)), kp = k.personer.find(q => q.namn === l.namn && q.sex === l.kon);
+    const gick = kand('Provhemgången'); k.personer.at(-1)!.borta = s.now; // bara känd av huvudbyn, och hemma efter ett besök
+    ut.push([`byns ruta visar den som gått hem från huvudbyn (${l.namn}, ${gick})`, kp?.borta !== undefined && visas.has(l.namn) && !!SIM.byFlikar(s, nr)?.folket?.some(p => p.namn === gick)]);
+    ut.push([`och de som är hemma och på färd, men inte de döda (${doda.filter(n => visas.has(n)).join(', ') || 'ingen död'})`, [...hemma, ...fard].every(n => visas.has(n)) && !doda.some(n => visas.has(n))]);
     return ut;
   },
 };

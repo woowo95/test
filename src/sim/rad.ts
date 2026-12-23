@@ -51,6 +51,7 @@ import { ageIndex, iIstiden } from './tid';
 import { EFTERSTEG, PERIODRADER, antalUr, periodSlut, varldSlump } from './varldslag';
 import { varldHandelse } from './varldkronika';
 import { relGlom } from './byrel';
+import { dodI, hemmaI } from './klaner';
 import { Varlden, varldMark } from './varlden';
 import { DAY, State } from './typer';
 import { RADPRIS, radRikedomUr, radVaror, radVill, VARUGRUPP_IDS, markGrupp } from './priser';
@@ -188,16 +189,15 @@ export function radHallbar(vl: Varlden, r: VarldRad, n: number, t: number) {
 // huvudbyns förbindelse med byn följer raden, när alla världens rader räknat
 EFTERSTEG.push((s, vl) => { for (const r of vl.rader ?? []) if (r.syn) { kandaKrymper(s, vl, r); r.syn.folk = r.tal.folk; r.syn.styrka = r.tal.styrka; r.syn.resurser = r.tal.rikedom; } });
 // de kända följer byn när den krymper (steg 16.1.122): har folket minskat med d sedan sist, försvinner var och en av de kända
-// som är hemma med chansen d delat med folket förut, viktad efter åldern som kroppens risk att dö (KROPP.dodTakt). Den som är
-// i huvudbyn, på färd eller leder byn försvinner inte så. Är de kända hemma ändå fler än folket, försvinner de äldsta tills
+// som är hemma (hemmaI i klaner.ts, också den som varit gäst i huvudbyn och gått hem) med chansen d delat med folket förut,
+// viktad efter åldern som kroppens risk att dö (KROPP.dodTakt). Den som är i huvudbyn, på färd eller leder byn försvinner inte så. Är de kända hemma ändå fler än folket, försvinner de äldsta tills
 // antalet stämmer. Den som försvinner får en tid i syn.doda (fastaI och kandIgen hoppar över hen)
 function kandaKrymper(s: State, vl: Varlden, r: VarldRad) {
   const k = r.syn!, fore = k.folk, nu = r.tal.folk, t = r.t;
   if (nu >= fore && k.personer.length <= nu) return;
-  const doda = new Set((k.doda ?? []).map(d => d.namn)), led = r.ledare !== undefined ? r.fasta[r.ledare]?.namn : undefined;
-  const ute = new Set((vl.farder ?? []).filter(f => f.fran === r.nr).flatMap(f => f.folk ?? []));
-  const hemma = k.personer.filter(q => !doda.has(q.namn) && q.borta === undefined && q.namn !== led && !ute.has(q.namn) && !s.people.some(p => p.gast?.klan === k.id && p.name === q.namn));
-  const levande = k.personer.filter(q => !doda.has(q.namn)).length;
+  const dod = dodI(k, r.fasta, s.now), ar = hemmaI(s, r.nr, k), led = r.ledare !== undefined ? r.fasta[r.ledare] : undefined;
+  const hemma = k.personer.filter(q => ar(q) && !(led && q.namn === led.namn && q.sex === led.kon));
+  const levande = k.personer.filter(q => !dod(q)).length;
   if (!hemma.length) return;
   const vikt = (q: typeof hemma[number]) => q.fodd !== undefined ? Math.exp(KROPP.dodTakt * Math.max(0, (t - q.fodd) / DAY)) : 1;
   const medel = hemma.reduce((a, q) => a + vikt(q), 0) / hemma.length, borta: typeof hemma = [];

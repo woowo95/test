@@ -80,9 +80,9 @@ export const iHuvudbyn = (s: State, k: Klan, namn: string, sex: 'm' | 'k') => s.
 // av dem som kommer igen, inte en ny (steg 14.2.6, Flera samhällen: Grannbyns folk). Den som redan är i byn kommer inte en gång
 // till; den som har sin kropp sparad och har samma roll väljs först. u är en slump 0–1 som den som frågar drar
 export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u: number): KlanPerson | undefined {
-  const doda = new Set((k.doda ?? []).map(d => d.namn)); // de som inte längre finns i byn (steg 16.1.122)
-  if (k.personer.filter(q => !doda.has(q.namn)).length < Math.max(1, Math.round(k.folk))) return undefined;
-  const borta = k.personer.filter(q => !doda.has(q.namn) && !iHuvudbyn(s, k, q.namn, q.sex));
+  const dod = dodI(k, s.varld?.rader?.find(r => r.nr === k.rad)?.fasta, s.now); // de som inte längre finns i byn (steg 16.1.122)
+  if (k.personer.filter(q => !dod(q)).length < Math.max(1, Math.round(k.folk))) return undefined;
+  const borta = k.personer.filter(q => !dod(q) && !iHuvudbyn(s, k, q.namn, q.sex));
   const v = [borta.filter(q => roll(q) && q.kropp), borta.filter(roll), borta.filter(q => q.kropp), borta].find(x => x.length);
   return v?.[Math.min(v.length - 1, Math.floor(u * v.length))];
 }
