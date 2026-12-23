@@ -1637,8 +1637,9 @@ function bestWork(s: State, p: Person, fd: number, wd: number, ai: number, tot: 
   let best: Act = 'samla', bs = -1, burg = 0;
   // det bästa arbetet för varje rad under Försörjning (steg 6.2.18) och dess poäng utan behovet: lusten, nyttan och bruset
   const rad: Dag['rad'] = { mat: { act: 'samla', sc: 0 }, ved: { act: 'ved', sc: 0 }, tand: { act: 'samla', sc: 0 } };
-  // matens rad väljer det matarbete som ger mest med det det ger utöver maten (ex, steg 16.2.8)
-  const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => { const r = rad[k]; if (k === 'mat' ? wFood * sc + ex > wFood * r.sc + (r.ex ?? 0) : sc > r.sc) rad[k] = ex ? { act, sc, ex } : { act, sc }; };
+  // matens rad väljer det matarbete som ger mest med det det ger utöver maten (ex, steg 16.2.8), och den som själv inte behöver någon
+  // mat (men arbetar åt en affär som säljer den) det som ger mest mat
+  const radBast = (k: keyof Dag['rad'], act: Act, sc: number, ex = 0) => { const r = rad[k]; const ny = wFood * sc + ex, fore = wFood * r.sc + (r.ex ?? 0); if (k === 'mat' && ny !== fore ? ny > fore : sc > r.sc) rad[k] = ex ? { act, sc, ex } : { act, sc }; };
   const samlaV = grundvarde(ACTS.samla.ger!);
   const ppl = living(s);
   for (const w of WORK) {
