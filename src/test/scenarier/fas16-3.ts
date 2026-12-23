@@ -9049,11 +9049,11 @@ SCENARIER.krukbehov = {
     const tom = (s: SIM.State, k: string) => Object.assign(SIM.addTool(s, k, vuxna(s)[0]!), { hos: undefined }) as SIM.Ting;
     // byn har en vuxen som kan göra krukor: dör eller flyttar hen tar en annan vuxen vid
     const kunnig = (s: SIM.State, tek: Record<string, number>) => { const v = vuxna(s).filter(q => !q.gast); if (v[0] && !v.some(q => q.tek?.kruka)) v[0].tek = { ...tek }; egenMat(s); };
-    // och den vuxnes familj äger mat för hela bufferten, så att hen inte samlar åt sig själv i en by som annars har nog
+    // och den vuxnes familj äger så mycket av maten i förrådet som bufferten säger, så att hen inte samlar åt sig själv i en by som har nog
     const egenMat = (s: SIM.State) => {
       const p = vuxna(s).find(q => q.tek?.kruka); if (!p) return;
-      const fam = SIM.familjOf(s, p.id); if (SIM.familjMatDygn(s, fam) >= SIM.buffert(s, 'mat') / 2) return;
-      while (SIM.familjMatDygn(s, fam) < SIM.buffert(s, 'mat')) SIM.laggIn(s, 'torrkott', 20, p.id);
+      const fam = SIM.familjOf(s, p.id), vill = SIM.buffert(s, 'mat'); if (SIM.familjMatDygn(s, fam) >= vill / 2) return;
+      for (const a of s.stackar ?? []) if (SIM.isFood(a.k) && SIM.isStored(s, a.x, a.y) && SIM.familjMatDygn(s, fam) < vill) a.ag = { [p.id]: a.n };
     };
     // en by med två kor som har mjölk, där ingen kan göra någon vätska: med eller utan lediga krukor
     const kor2 = (lediga: number, fro = 4) => {
