@@ -7008,6 +7008,13 @@ SCENARIER.bjornvard = {
       bort(b); SIM.vardMal(b.s, b.g, u.t);
       return [`också ${namn}: hen väntar ${u.d.toFixed(1)} rutor bort ("${skal}") och går fram när faran är borta (${!u.t.avvaktar})`, vantar && skal.includes(namn) && !u.t.avvaktar && langd({ x: u.t.tx, y: u.t.ty }, b.q) < 1.5] as [string, boolean];
     });
+    // två faror bredvid varandra (som björnen med sin unge), och vännen står för nära den ena, på andra sidan från den andra: hen går rakt ut
+    // till väntplatsen, aldrig förbi någon av dem
+    const par = by(8), A = par.fara, v2 = Math.atan2(par.q.y - A.y, par.q.x - A.x) + Math.PI / 2, B = { x: A.x + Math.cos(v2) * 2.5, y: A.y + Math.sin(v2) * 2.5 };
+    par.s.vargar = [A, B].map((f, i) => ({ id: i + 1, vargar: [10_000_008 + i], ...f, mx: f.x, my: f.y, gar: par.s.now + SIM.DAY, hunger: 0.3, gor: 'stryker' } as SIM.Vargflock));
+    Object.assign(par.g, { x: B.x + Math.cos(v2) * 2.5, y: B.y + Math.sin(v2) * 2.5 });
+    const g0 = { x: par.g.x, y: par.g.y }, nar = (at: { x: number; y: number }) => Math.min(langd(at, A), langd(at, B)), ut = uppgift(par).t;
+    const paVag = Math.min(...[...Array(21).keys()].map(i => nar({ x: g0.x + (ut.tx - g0.x) * i / 20, y: g0.y + (ut.ty - g0.y) * i / 20 }))), framme = nar({ x: ut.tx, y: ut.ty });
     const rad = (namn: string, r: ReturnType<typeof prova>): [string, boolean][] => [
       [`${namn} väntar medan björnen står ${r.lag.toFixed(1)} rutor från den svimmade: aldrig närmare björnen än ${r.narmast.toFixed(1)} rutor, står ${r.vantAvst.toFixed(1)} bort ("${r.skal}")`, r.vantade > 0 && r.narmast >= STRID.hjalpAvst - 0.3 && r.vantAvst < STRID.hjalpAvst + 1 && !r.vardFore],
       [`${namn} går fram när björnen gått, bär undan hen (${r.undan}), lägger om såret ${r.vardPlats?.toFixed(1) ?? '–'} rutor därifrån och bär hem hen (${r.hem})`, r.undan && (r.vardPlats ?? 0) > 1 && r.hem],
@@ -7016,6 +7023,7 @@ SCENARIER.bjornvard = {
       ...rad('den som sett björnen', sett), ...rad('den som hört larmet', hort),
       [`den som inte vet om björnen går mot den svimmade först (${ovetande.gickForst}) och väntar när hen ser den (${ovetande.vantade > 0})`, ovetande.gickForst && ovetande.vantade > 0],
       [`utan björn går vännen fram direkt (väntade ${vantUtan}, bar undan ${undanUtan}), vårdar på platsen (${fram}) och bär hem hen (${hemUtan})`, fram && !vantUtan && !undanUtan && hemUtan],
+      [`den som står ${nar(g0).toFixed(1)} rutor från två faror går rakt ut till ${framme.toFixed(1)} rutor och kommer aldrig närmare dem på vägen (${paVag.toFixed(1)})`, framme >= STRID.hjalpAvst - 1e-6 && paVag >= nar(g0) - 0.05],
       [`dör den skadade väntar ingen kvar (${vantDott} → ${!!dott.g.task?.avvaktar}, ${dott.g.task?.act})`, vantDott && !dott.g.task?.avvaktar],
       ...rader,
     ];

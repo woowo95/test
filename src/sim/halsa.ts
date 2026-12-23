@@ -135,6 +135,7 @@ export const HALSA = balans('halsa', {
   vardR: 30, // man går för att vårda den som är högst så här många rutor bort ...
   vardBort: 10, // den som vårdar sig själv när rövarna är nära prövar också platserna så här många rutor bort åt alla håll (steg 15.1.60)
   vantaMin: 5, // den som väntar på att faran ska gå från den skadade prövar så här ofta (minuter) om hen ännu väljer att vårda just den (steg 16.3.485)
+  vantaRum: 0.5, // ... och står kvar där hen är när hen är så här många rutor utanför väntavståndet
   ropR: 45, ropTim: 1, // ... och den som ropat på hjälp den senaste timmen hörs så här långt (steg 9.5.16)
   skoljMin: 0.5, // minuter det tar att skölja händerna vid vattnet på vägen till den skadade (steg 16.3.104)
   hamtaMarg: 1.5, hotTim: 3, /* hotet på vägen till lagret (0–1) väger så många timmars omväg (steg B.48) */ // vårdaren hämtar förband på vägen bara om tiden kvar räcker till vägen gånger detta (steg 9.5.16)
@@ -1072,14 +1073,21 @@ export function vardRatt(s: State, p: Person, q: Person) {
 // rutor från den, går fram när den är borta och bär den som ligger till väntplatsen innan såren läggs om. Den som är i samma rum som den
 // skadade har väggarna mellan sig och det som är utanför
 const avstTill = (l: { x: number; y: number }[], at: { x: number; y: number }) => l.reduce((d, f) => Math.min(d, Math.hypot(f.x - at.x, f.y - at.y)), Infinity);
-// väntplatsen: den närmaste p som är minst STRID.hjalpAvst från alla, prövad i ringar runt den fara som är närmast den skadade
-function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], q: { x: number; y: number }) {
-  const f = faror.reduce((a, b) => avstTill([b], q) < avstTill([a], q) ? b : a), kant = Math.atan2(p.y - f.y, p.x - f.x);
+// väntplatsen: den plats närmast p som är STRID.hjalpAvst från någon av farorna vid den skadade (vid) och minst så långt från alla faror p vet
+// om, prövad i en ring runt varje sådan fara och varje som är för nära p, och i större ringar när inget är fritt. Den som är längre bort går alltså fram till ringens kant på sin
+// egen sida, och den som är för nära går rakt ut, aldrig förbi en unge eller en annan i flocken. Den som redan står där står kvar
+function vantPlats(s: State, p: Person, faror: { x: number; y: number }[], vid: { x: number; y: number }[]) {
+  const nu = avstTill(faror, p);
+  if (nu >= STRID.hjalpAvst && nu < STRID.hjalpAvst + HALSA.vantaRum && avstTill(vid, p) === nu) return { x: p.x, y: p.y };
   for (let r = STRID.hjalpAvst; r <= STRID.hjalpAvst * 3; r += 0.5) {
     let bast: { x: number; y: number } | undefined, bd = Infinity;
-    for (let i = 0; i < 24; i++) {
-      const v = kant + i * Math.PI / 12, at = { x: f.x + Math.cos(v) * (r + 1e-6), y: f.y + Math.sin(v) * (r + 1e-6) }, d = avstTill([p], at);
-      if (d < bd && inMap(at.x, at.y) && !blocked(s, at.x, at.y) && avstTill(faror, at) >= STRID.hjalpAvst) { bd = d; bast = at; }
+    for (const f of faror) {
+      if (!vid.includes(f) && avstTill([f], p) >= STRID.hjalpAvst) continue;
+      const kant = Math.atan2(p.y - f.y, p.x - f.x);
+      for (let i = 0; i < 24; i++) {
+        const v = kant + i * Math.PI / 12, at = { x: f.x + Math.cos(v) * (r + 1e-6), y: f.y + Math.sin(v) * (r + 1e-6) }, d = avstTill([p], at);
+        if (d < bd && inMap(at.x, at.y) && !blocked(s, at.x, at.y) && avstTill(faror, at) >= STRID.hjalpAvst) { bd = d; bast = at; }
+      }
     }
     if (bast) return bast;
   }
@@ -1095,7 +1103,7 @@ function avvakta(s: State, p: Person, q: Person, t: Task) {
     return false;
   }
   if (!t.avvaktar) count(s, 'vardAvvaktar');
-  if (!t.avvaktar || avstTill(faror, { x: t.tx, y: t.ty }) < STRID.hjalpAvst) { t.vantplats = vantPlats(s, p, faror, q); t.tx = t.vantplats.x; t.ty = t.vantplats.y; }
+  if (!t.avvaktar || avstTill(faror, { x: t.tx, y: t.ty }) < STRID.hjalpAvst) { t.vantplats = vantPlats(s, p, faror, vid); t.tx = t.vantplats.x; t.ty = t.vantplats.y; }
   t.avvaktar = [...new Set(vid.map(f => f.k))]; t.why = `Väntar på avstånd tills ${vid[0].namn} är borta från ${q.name}`;
   return true;
 }
@@ -1115,7 +1123,7 @@ export function vardFramme(s: State, p: Person, t: Task) {
   const q = t.ref === p.id ? undefined : byId(s, t.ref);
   if (t.vantplats && q && alive(q) && !q.gast && !kanGa(q) && Math.hypot(q.x - p.x, q.y - p.y) <= 2) {
     const faror = farligaFor(s, p);
-    if (avstTill(faror, t.vantplats) < STRID.hjalpAvst) t.vantplats = vantPlats(s, p, faror, q);
+    if (avstTill(faror, t.vantplats) < STRID.hjalpAvst) t.vantplats = vantPlats(s, p, faror, faror);
     lyft(s, p, q, t, t.vantplats, `Bärs undan av ${p.name}`, `Bär undan ${q.name}`);
     count(s, 'vardBarUndan');
     return undefined;
