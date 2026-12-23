@@ -113,7 +113,7 @@ export { TRANGSEL, glesPlats } from './trangsel';
 import { SvalkaGor, VarmeGor, svalkaKrok, svalkaSatt, varmeSatt } from './varme';
 import { islagt, naSjon } from './is';
 import { seleVal } from './barsele';
-import { TORST, drickVal, torstig, tortarFarligt, vattenVal } from './torst';
+import { TORST, drickVal, torstVarre, torstig, tortarFarligt, vattenVal } from './torst';
 import { latrinFor } from './smuts';
 import { stationBrukad, bordenOf, ledigPlats, moblerKrok, sittAt, stationAt, stationDef, stationFor, storlekAv, vidStation } from './stationer';
 import { RATTER, TORKAS, grillTid, kanGrilla, kanTorka, torkTid } from './matlagning';
@@ -896,8 +896,9 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'brinner', niva: 1, prova: ({ s, p, v }) => { const m = slackaSigVal(s, p); if (!m) return false; set(v, m.act, m.why); v.skal = m.skal; v.spot = m.spot; v.dur = m.dur; v.ref = m.ref; return true; } },
   // sedan den som blir anfallen (steg 13.8.9): striden tar hand om den som slåss, och från ett uppretat bo flyr den som kan gå (steg 10.10.27, bin.ts)
   { id: 'binFly', niva: 1, prova: ({ s, p, v }) => { const b = retatNara(s, p.x, p.y); if (!b || !kanGa(p)) return false; set(v, 'flyBin', 'Bina sticker, springer undan'); v.spot = flyFranBin(s, p, b); v.dur = MIN; return true; } },
-  // sedan den som blöder: hen trycker på sitt sår före alla andra faror, eftersom ett sår som blöder dödar fort (steg 13.8.9; Själv eller andra)
-  { id: 'blodar', niva: 1, prova: ({ s, p, v }) => !p.svimmat && !!vardBehov(s, p, p)?.blod && varda(s, p, v, true) },
+  // sedan den som blöder: hen trycker på sitt sår före alla andra faror, eftersom ett sår som blöder dödar fort (steg 13.8.9; Själv eller andra).
+  // Blöder det så lite att törsten dödar före (torstVarre) vägs såret mot törsten på Nöd och vård i stället (steg 16.3.468)
+  { id: 'blodar', niva: 1, prova: ({ s, p, v }) => !p.svimmat && !!vardBehov(s, p, p)?.blod && !torstVarre(p) && varda(s, p, v, true) },
   // larmet rymning (steg 11.12.5, fangelse.ts): den som hört det och är modig nog går till fängelsets dörr
   { id: 'hjalpBrinnande', niva: 1, prova: ({ s, p, v }) => { const m = hjalpaVal(s, p); if (!m) return false; set(v, m.act, m.why); v.spot = m.spot; v.dur = m.dur; v.ref = m.ref; return true; } },
   // den som blöder trycker på sitt sår också när faran pågår, och hjälparna bakom kämparna vårdar den som blöder (steg 9.9.4):
@@ -938,7 +939,7 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'sjuk', niva: 2, poang: ({ s, p }) => ligger(p, s.now) ? VAL.nodVila : 0, prova: ({ s, p, v }) => ligger(p, s.now) && set(v, 'sova', forSig(s, p) ? FOR_SIG : 'Är sjuk') }, // med feber eller svårt sjuk lägger man sig (steg 9.5.1)
   { id: 'svag', niva: 2, poang: ({ p }) => halsa(p) < KROPP.svag ? VAL.nodVila : 0, prova: ({ p, v }) => halsa(p) < KROPP.svag && set(v, 'sova', 'Är för svag för att orka något') }, // också av blodförlust och smärta (halsa.ts)
   { id: 'varda', niva: 2, poang: () => VAL.nodVarda, prova: ({ s, p, v }) => varda(s, p, v, false) }, // en skadad är en fara: vården går före förbättringarna (steg 2.5.2)
-  { id: 'vatten', niva: 2, poang: () => VAL.nodVatten, prova: ({ s, p, v }) => hamtaVatten(s, p, v) }, // vatten i säcken åt den som inte kan gå (steg 2.10.1)
+  { id: 'vatten', niva: 2, poang: () => VAL.nodVatten, prova: ({ s, p, v }) => hamtaVatten(s, p, v) }, // vatten i säcken åt den som inte kan hämta själv (steg 2.10.1 och 16.3.468)
   { id: 'barmat', niva: 2, poang: () => VAL.nodBarmat, prova: ({ s, p, v }) => { const d = matTillFange(s, p); if (!d) return false; v.spot = d.spot; v.ref = d.ref; v.dur = MIN; if (d.ved) v.tool = 'ved'; return set(v, 'barmat', d.why); } }, // mat till fången och till den som inte kan gå (steg 11.12.2, fangelse.ts)
   // 3 Tillfälle (steg 6.1.14): det som går förlorat om ingen tar det nu. Den som ska följa med på vargjakten (varg.ts) går
   { id: 'vargjakt', niva: 3, poang: c => tillPoang(c, VAL.tillJakt, vargjaktFonster), prova: ({ s, p, v }) => {

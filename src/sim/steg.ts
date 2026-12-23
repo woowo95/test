@@ -136,7 +136,7 @@ import { iVattnetNu, sjoRakna, vattenNu } from './sjo';
 import { FANG, brytKlar, burenKruka, fangKrukorSaknas, fangKrukaSlag, fangEldBrinner, fangelseKrok, krukPlats, matFram, matTagen, stoppaFram, stoppaVal } from './fangelse';
 import { akel, golvSuger, latrinUpptagen, latrinerVaxerIgen, regnetTvattar, smutsigtPlock, smutsMatTimme, toaBesok, toaNara } from './smuts';
 import { iselenSteg, seleMed } from './barsele';
-import { DRICKA_ACTS, TORST, drickMin, dryckKrok, drick, torstig, torstSteg, vattenFram, vattenFylld } from './torst';
+import { DRICKA_ACTS, TORST, drickMin, dryckKrok, drick, torstig, torstSteg, vardVatten, vattenFram, vattenFylld } from './torst';
 import { kvarTimme } from './kvarlevor';
 import { lasKlar, runstenBorja, runstenKlar, runstenTimme, skrivKlar } from './skrift';
 import { fangeOde } from './fangeval';
@@ -344,6 +344,7 @@ fangelseKrok.upplev = (s, p, om, ggr) => upplev(s, p, 'fangelse', om, ggr); // t
 for (const a of UTBROTT_ACTS) KLAR[a] = utbrottKlar; // efter ett utbrott (humor.ts, steg 3.2.2)
 for (const a of UTBROTT_ACTS) if (ACTS[a].foljer) START[a] = utbrottFramme; // framme hos den hen slår: slaget landar (humor.ts, steg 16.3.186)
 MEDAN.iselen = iselenSteg; // barnet i bärselen (steg 13.2.3)
+MEDAN.varda = vardVatten; // den som vårdar ger den törstige vatten ur ett kärl hen har hos sig (torst.ts, steg 16.3.468)
 MEDAN.buren = burenSteg; // den som bärs hem väntar så länge någon bär hen
 // att dricka (torst.ts): en gång när man kommit fram, och törsten hålls släckt så länge man dricker
 for (const act of DRICKA_ACTS) MEDAN[act] = (s, p, t) => { if (t.prog === undefined) { t.prog = 0; drick(s, p, t); } else p.torst = 1; };
