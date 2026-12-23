@@ -2359,6 +2359,39 @@ SCENARIER.fullkista = {
   },
 };
 
+SCENARIER.fylltlager = {
+  text: 'Steg 10.2.44 och 12.1.190: lagret fylls medan bärlistan gäller. Kniven som ligger på marken ska bäras in när det finns plats, men inte när lagren och ringen runt dem har fyllts sedan listan räknades: då skulle den läggas tillbaka där den låg och lyftas igen, om och om igen. När det blir plats igen bärs den in',
+  kor: () => {
+    const s = createState(6, START); klockan(s); tandEld(s);
+    // kniven ligger alldeles utanför ringen runt lagret
+    const z0 = SIM.zonesOf(s)[0], ring = (z: SIM.Zone, x: number, y: number, r: number) => x >= z.x - r && x < z.x + z.w + r && y >= z.y - r && y < z.y + z.h + r;
+    let at: { x: number; y: number } | undefined;
+    for (let r = SIM.LAGER.bredvid + 1; r < 12 && !at; r++) for (let y = z0.y - r; y < z0.y + z0.h + r && !at; y++) for (let x = z0.x - r; x < z0.x + z0.w + r && !at; x++)
+      if (SIM.usable(s, x, y) && !SIM.isStored(s, x, y) && !SIM.nagotPa(s, x, y) && !SIM.zonesOf(s).some(z => ring(z, x, y, SIM.LAGER.bredvid))) at = { x, y };
+    if (!at) return [['en ledig ruta utanför lagret', false]];
+    const kniv = SIM.newTing(s, 'kniv', 1, SIM.BYN); kniv.x = at.x; kniv.y = at.y; SIM.changed(s);
+    for (const t of SIM.lying(s)) if (t !== kniv && !SIM.isStored(s, t.x!, t.y!)) t.x = t.y = undefined; // bara kniven ligger ute
+    SIM.placeTools(s);
+    const vill = () => { const h = SIM.haulJob(s); return !!h && Math.floor(h.x) === at!.x && Math.floor(h.y) === at!.y; };
+    const plats = vill();
+    // lagren och ringen fylls med sten inom samma timme: listan är densamma
+    const fyllt: { x: number; y: number }[] = [], r = SIM.LAGER.bredvid;
+    for (const z of SIM.zonesOf(s)) for (let y = z.y - r; y < z.y + z.h + r; y++) for (let x = z.x - r; x < z.x + z.w + r; x++)
+      if (!(x === at.x && y === at.y) && !SIM.nagotPa(s, x, y)) { SIM.stacksOf(s).push({ k: 'sten', n: SIM.rutaOf('sten'), c: 1, x, y }); fyllt.push({ x, y }); }
+    SIM.changed(s);
+    const fullt = vill(), p = living(s)[0], t = { act: 'bara', phase: 'back', tx: at.x + 0.5, ty: at.y + 0.5, until: s.now, carry: 0, why: '', ting: [kniv.id] } as SIM.Task;
+    kniv.x = kniv.y = undefined; kniv.lass = p.id; // lyft
+    const b = SIM.backSpot(s, t), dit = Math.hypot(Math.floor(b.x) - at.x, Math.floor(b.y) - at.y);
+    kniv.lass = undefined; kniv.x = at.x; kniv.y = at.y;
+    s.stackar = SIM.stacksOf(s).filter(a => !fyllt.some(q => q.x === a.x && q.y === a.y)); SIM.changed(s);
+    return [
+      ['kniven på marken ska bäras in när det finns plats', plats],
+      [`när lagret har fyllts bärs den inte: den skulle hamna ${dit.toFixed(0)} rutor från där den låg`, !fullt && dit <= SIM.LAGER.barFullt],
+      ['när det finns plats igen ska den bäras in', vill()],
+    ];
+  },
+};
+
 SCENARIER.utlager = {
   text: 'Steg 16.1.175: en by med fulla lager nära mitten, mat som äts varje dag och frön som sås en gång om året får ett utlager minst LAGER.utMin från mitten, och fröna ligger där medan maten ligger nära mitten',
   kor: () => {
