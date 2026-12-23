@@ -28,7 +28,7 @@ import { sorgTimme } from './liv';
 import { lagerIStraket } from './strak';
 import { lagerIHagen, stationKrok } from './lager';
 import { angIVagen, angMark } from './slatter';
-import { tamFaraSteg } from './djurflykt';
+import { kanHallas, tamFaraSteg } from './djurflykt';
 import { hoRegn } from './vattenho';
 import { djurTorstSteg } from './djurtorst';
 import { RUM, finhetTimme, rumPlus, rumPlusTanke, rumPlusTimme, rumVila } from './rum';
@@ -1062,6 +1062,7 @@ function taskStep(s: State, p: Person, a: number, t1: number, dtSec: number, lea
   for (let n = 0; left > 1e-6 && n < 80; n++) {
     if (!alive(p)) break; // dödad mitt i steget, i en strid hen själv började (en vargjakt hen kallade till); kodgenomgången 3.10.25
     s.now = t1 - left * SEC;
+    if (p.task?.phase === 'do' && ACTS[p.task.act].hallerDjur && !djuretKvar(s, p.task)) avbryt(s, p); // djuret hen arbetade med är borta (steg 16.3.449)
     const now = s.now, light = isLight(now), t = p.task;
     if (t) t.nod ??= farligaBehov(p); // uppgifter från andra system än valet (vedstölden, fången, måltiden) minns behoven från när de började (steg 16.1.50)
     if (t?.eldText && !brinnerNara(s, t.tx, t.ty, VAL.eldNara)) { t.why = eldOrd(s, t.why ?? '', t.tx, t.ty); t.eldText = undefined; } // elden har slocknat: texten säger var hen är (steg 15.1.5)
@@ -1337,6 +1338,7 @@ function arrive(s: State, p: Person, tk: Task) {
   else if (tk.phase === 'back') hemMedLast(s, p, tk);
   else {
     if (hamtaForst(s, p, tk)) return; // materialet hämtas först (steg 11.1.74, hamtning.ts)
+    if (ACTS[tk.act].hallerDjur) { const d = djuretKvar(s, tk); if (!d || !kanHallas(s, d)) { avbryt(s, p); return; } } // djuret går inte att hålla: någon leder det, eller det är skrämt (steg 16.3.449)
     tk.phase = 'do'; tk.hopp = undefined; tk.plock = undefined; if (tk.act === 'bara') { const fo = fordonI(s, tk); pickUp(s, p, tk, fo ? rymsI(fo) : ryms(s, p)); tk.until = now; }
     if (tk.act === 'besok' && !tk.skiljs) besokFramme(s, p, tk); // hos vännen: vännen samtalar med gästen (steg 16.1.141). Den som gått isär efter samtalet är inte framme igen
     if (tk.act === 'flyttaeld') tk.until = now + ELDFLYTT.min * MIN / rivalFlit(p, tk.act); // vid elden: släcka den och bära stenarna (eldflytt.ts); den som avbryts börjar om
@@ -2178,7 +2180,7 @@ import { krukaTomd, krukaTomStalle, latrinTomKlar, soporKlar, stepKompost, stepS
 import { skrammaKlar, staketKlar } from './odling';
 import { krukaBrannUpp, krukaNer, krukaUpp, ortPlockaKlar, ortSattaKlar, stepOrtKrukor } from './kruka';
 import { mataKlar, stepTamdjur } from './tamdjur';
-import { betesdjurSteg, hageKlar, ledMed, stepHagar, vallaFram, vallaLed, vallaTill } from './hage';
+import { betesdjurSteg, djuretKvar, hageKlar, ledMed, stepHagar, vallaFram, vallaLed, vallaTill } from './hage';
 import { avlivaKlar, djurUr, klippKlar, mjolkaKlar, stepBoskap } from './boskap';
 import { tatKlar } from './tatuering';
 import { barGillad, barOgillad, fargaKlar, FARG, stepFargsmak } from './farg';

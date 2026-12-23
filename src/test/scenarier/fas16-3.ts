@@ -12943,3 +12943,120 @@ SCENARIER.delaprojekt = {
     return ut;
   },
 };
+
+// Steg 16.3.449: djuret står still medan någon klipper, mjölkar eller slaktar det. Valet kommer ur raderna i ARBETEN, och byn går i
+// slag på två sekunder, så att varje slag är ett prov på var djuret och den som arbetar står
+SCENARIER.djurethalls = {
+  text: 'Djuret hålls på plats av den som arbetar med det (16.3.449): i byar med en hage där får klipps, getter mjölkas och gamla får slaktas är djuret på väg till en ny tuva när arbetet börjar. Den som ska arbeta går till rutan där djuret är nu, djuret står på samma ställe i varje prov tills arbetet är klart och personen är vänd mot det, det betar och dricker inte under tiden, och efteråt går det vidare. En varg, en eld eller en tornado skrämmer djuret: det sliter sig, arbetet avbryts och ingen tar i djuret förrän faran är borta. Djuren som ingen arbetar med rör sig som förut.',
+  kor: () => {
+    const ut: [string, boolean][] = [];
+    const sov = (s: SIM.State, utom?: SIM.Person) => { for (const q of living(s)) if (q !== utom) q.task = { act: 'sova', phase: 'do', tx: q.x, ty: q.y, until: s.now + 60 * SIM.HOUR, carry: 0, why: '' } as SIM.Task; };
+    // en by på sommaren med en hel hage, som p står utanför, och antal djur av arten
+    const by = (fro: number, art: SIM.TamArtId, dygn: number, antal: number) => {
+      const s = SIM.createState(fro, START); klockan(s, 9); s.kal = SIM.nyKalender(s.now, SIM.SOMMAR);
+      const p = vuxna(s)[0]!, pa = friPlats(s, 7, 7, []);
+      if (!pa) return undefined;
+      s.people = [p]; p.task = undefined; (p.tek ??= {}).kniv = 1; setFood(s, 200);
+      (s.stationer ??= []).push({ id: 9901, k: 'slaktbank', x: Math.floor(p.x) - 2, y: Math.floor(p.y), kvar: 0 });
+      const h = SIM.nyHage(s, pa), g = SIM.groundOf(s); for (const i of SIM.hageRutor(h)) g.cover[i] = 1;
+      SIM.touch(s);
+      const djur = Array.from({ length: antal }, (_, k) => { const d = SIM.nyttTamdjur(s, art, h.x + 1.5 + k % 5, h.y + 1.5 + Math.floor(k / 5), undefined, s.now - dygn * SIM.DAY); d.hage = h.id; d.hona = true; d.ull = 0; d.mjolk = 0; d.hunger = 0; return d; });
+      p.x = pa.x - 4; p.y = pa.y + 3.5; const fri = SIM.freeNear(s, p.x, p.y); p.x = fri.x; p.y = fri.y;
+      return { s, p, h, djur };
+    };
+    type By = NonNullable<ReturnType<typeof by>>;
+    // p väljer arbetet a genom raden i ARBETEN och går dit; kniven och krukan har hen med sig
+    const borja = ({ s, p }: By, a: SIM.Act, d: SIM.Tamdjur) => {
+      SIM.setAmount(s, 'kniv', 1); if (a === 'mjolka') SIM.addTool(s, 'lerkruka_mellan', p).hos = undefined;
+      if (a === 'klippa') d.ull = 1; if (a === 'mjolka') d.mjolk = 1;
+      const v = { act: 'vila', why: '', dur: 0 } as SIM.Val;
+      if (!SIM.ARBETEN.find(r => r.id === a)?.prova?.({ s, p, v, a: ageOf(p, s.now) } as never) || v.ref !== d.id) return false;
+      p.task = { act: v.act, phase: 'go', tx: v.spot!.x, ty: v.spot!.y, until: s.now + v.dur + 5 * SIM.MIN, carry: 0, why: v.why, ref: v.ref, tool: v.tool, dark: false } as SIM.Task;
+      return true;
+    };
+    // djuret är på väg till en tuva i hagens andra ände
+    const paVag = ({ h }: By, d: SIM.Tamdjur) => { d.mal = { x: d.x < h.x + h.w / 2 ? h.x + h.w - 0.5 : h.x + 0.5, y: d.y < h.y + h.h / 2 ? h.y + h.h - 0.5 : h.y + 0.5 }; };
+    const vand = (s: SIM.State, a: SIM.Act, p: SIM.Person, d: SIM.Tamdjur) => {
+      const v = vidArbetet(s, a, p.x, p.y); if (!v) return false;
+      const dx = Math.floor(d.x) - Math.floor(v.x), dy = Math.floor(d.y) - Math.floor(v.y);
+      return Math.abs(dx) + Math.abs(dy) === 1 && ({ sida: dx === 1, vast: dx === -1, fram: dy === 1, bak: dy === -1 } as Record<string, boolean>)[v.rikt]!;
+    };
+    const SLAG: [SIM.Act, SIM.TamArtId, number, string][] = [['klippa', 'far', 3, 'fåret som klipps'], ['mjolka', 'get', 3, 'geten som mjölkas'], ['avliva', 'far', 9.5, 'fåret som slaktas']];
+    for (const [a, art, dygn, namn] of SLAG) {
+      let prov = 0, annan = 0, langst = 0, vanda = 0, borjade = 0, klara = 0, flyttat = 0, vidare = 0, atit = 0;
+      for (const fro of [3, 5, 6, 8]) {
+        const b = by(fro, art, dygn, 1); if (!b) continue;
+        const { s, p, djur } = b, d = djur[0]!, vald = { x: d.x, y: d.y };
+        if (!borja(b, a, d)) continue;
+        paVag(b, d);
+        let start: { x: number; y: number } | undefined, k = 0;
+        for (; k < 600 && p.task?.act === a && p.task.ref === d.id; k++) {
+          SIM.step(s, 2);
+          if (p.task?.act !== a || p.task.phase !== 'do' || !SIM.tamdjurOf(s).includes(d)) continue;
+          if (!start) { // framme: djuret är hungrigt och törstigt, och hagarnas timme räknas medan arbetet pågår
+            start = { x: d.x, y: d.y }; borjade++; d.hunger = 0.6; d.torst = 1; if (Math.hypot(d.x - vald.x, d.y - vald.y) > 0.5) flyttat++;
+            paVag(b, d); SIM.stepHagar(s);
+          }
+          prov++; const l = Math.hypot(d.x - p.x, d.y - p.y); langst = Math.max(langst, l);
+          if (Math.floor(d.x) !== Math.floor(p.x) || Math.floor(d.y) !== Math.floor(p.y) || d.x !== start.x || d.y !== start.y) annan++;
+          if (vand(s, a, p, d)) vanda++;
+          if (d.hunger < 0.6 || d.torst! < 1) atit++;
+        }
+        const klar = a === 'klippa' ? d.ull === 0 : a === 'mjolka' ? d.mjolk === 0 : !SIM.tamdjurOf(s).includes(d);
+        if (klar) klara++;
+        if (a !== 'avliva' && start) { sov(s); for (let t = 0; t < 1800 && Math.hypot(d.x - start.x, d.y - start.y) < 1; t++) SIM.step(s, 2); if (Math.hypot(d.x - start.x, d.y - start.y) >= 1) vidare++; }
+      }
+      ut.push([`${namn} har gått vidare innan personen är framme, och hen går till platsen där det är nu (${flyttat} av ${borjade} i 4 byar)`, borjade === 4 && flyttat === 4]);
+      ut.push([`${namn} står på samma ställe tills arbetet är klart (på en annan plats än arbetet i ${annan} av ${prov} prov, som längst ${langst.toFixed(1)} rutor bort), och ${klara} av 4 arbeten blir klara`, prov > 50 && annan === 0 && klara === 4]);
+      ut.push([`personen är vänd mot djuret i varje prov (${vanda} av ${prov}), och det betar och dricker inte under tiden (${atit})`, prov > 0 && vanda === prov && atit === 0]);
+      if (a !== 'avliva') ut.push([`efteråt går djuret vidare (${vidare} av ${borjade})`, vidare === 4]);
+    }
+    // det skrämda djuret sliter sig, för varje arbete och varje fara
+    const FAROR: [string, (s: SIM.State, x: number, y: number) => () => void][] = [
+      ['en varg', (s, x, y) => { s.vargar = [{ id: 1, vargar: [10_000_008], x: x + 2, y, mx: x + 2, my: y, gar: s.now + 48 * HOUR, hunger: 0.3, gor: 'stryker' }] as SIM.Vargflock[]; return () => { s.vargar = []; }; }],
+      ['en eld', (s, x, y) => { s.brand = { r: [[Math.floor(y) * SIM.W + Math.floor(x) + 2, 0]] } as never; return () => { s.brand = undefined; }; }],
+      ['en tornado', (s, x, y) => { s.tornado = { start: s.now, fran: s.now, till: s.now + HOUR, bana: [x + 2, y, x + 2, y + 10], L: 10, u: 0, trad: 0, vagg: 0, lyft: 0, sonder: 0, skadade: 0 }; return () => { s.tornado = undefined; }; }],
+    ];
+    for (const [namn, fara] of FAROR) {
+      const rad = SLAG.map(([a, art, dygn, vad]) => {
+        const b = by(3, art, dygn, 1); if (!b || !borja(b, a, b.djur[0]!)) return { vad, ok: false };
+        const { s, p, djur } = b, d = djur[0]!;
+        for (let k = 0; k < 600 && p.task?.act === a && p.task.phase !== 'do'; k++) SIM.step(s, 2);
+        const arbetar = p.task?.act === a && p.task.phase === 'do', at = { x: d.x, y: d.y }, slut = fara(s, d.x, d.y);
+        SIM.tamFaraSteg(s, 2);
+        const slet = p.task === undefined && Math.hypot(d.x - at.x, d.y - at.y) > 0.5;
+        const kvar = a === 'klippa' ? d.ull === 1 : a === 'mjolka' ? d.mjolk === 1 : SIM.tamdjurOf(s).includes(d);
+        const nej = !borja(b, a, d); slut(); const ja = borja(b, a, d);
+        return { vad, ok: arbetar && slet && kvar && nej && ja };
+      });
+      ut.push([`${namn} skrämmer djuret, som sliter sig: arbetet avbryts utan att bli gjort, och ingen tar i djuret förrän faran är borta (${rad.map(r => `${r.vad}: ${r.ok ? 'ja' : 'nej'}`).join(', ')})`, rad.every(r => r.ok)]);
+    }
+    // en annan kan inte leda bort djuret någon arbetar med
+    {
+      const b = by(3, 'far', 3, 1)!, d = b.djur[0]!, q = nyInvanare(b.s, 'k', 28); SIM.setAmount(b.s, 'rep', 4); q.x = b.p.x; q.y = b.p.y;
+      d.hage = undefined; const fore = SIM.vallaVal(b.s, q) === d; // djuret går löst: q vill leda hem det
+      b.p.x = d.x; b.p.y = d.y; b.p.task = { act: 'klippa', phase: 'do', tx: d.x, ty: d.y, until: b.s.now + SIM.HOUR, carry: 0, why: '', ref: d.id } as SIM.Task;
+      const under = SIM.vallaVal(b.s, q); b.p.task = undefined;
+      ut.push([`ett löst får leds hem av en annan före och efter klippningen (${fore && SIM.vallaVal(b.s, q) === d ? 'ja' : 'nej'}), men inte medan det klipps (${under ? 'leds' : 'nej'})`, fore && !under && SIM.vallaVal(b.s, q) === d]);
+    }
+    // djuren som ingen arbetar med: hur långt de går på sex timmar i en hage där de andra klipps, mot en där ingen arbetar
+    const langd = (arbete: boolean) => {
+      let sum = 0, klippta = 0;
+      for (const fro of [3, 5, 6, 8]) {
+        const b = by(fro, 'far', 3, 8); if (!b) continue;
+        const { s, p, djur } = b, d = djur[0]!, andra = djur.slice(1); let sist = andra.map(q => ({ x: q.x, y: q.y }));
+        for (let t = 0; t < 6 * 3600; t += 10) {
+          for (const q of djur) { q.hunger = Math.min(q.hunger, 0.5); q.torst = 0; }
+          if (!arbete) p.task ??= { act: 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + 60 * HOUR, carry: 0, why: '' } as SIM.Task;
+          else if (p.task?.act !== 'klippa') { if (d.ull === 0) klippta++; if (!borja(b, 'klippa', d)) sov(s); }
+          SIM.step(s, 10);
+          sum += andra.reduce((n, q, i) => n + Math.hypot(q.x - sist[i]!.x, q.y - sist[i]!.y), 0); sist = andra.map(q => ({ x: q.x, y: q.y }));
+        }
+      }
+      return { sum: sum / (4 * 7), klippta };
+    };
+    const med = langd(true), utan = langd(false);
+    ut.push([`de andra fåren går lika långt på sex timmar medan ett klipps om och om igen (${med.sum.toFixed(1)} rutor var, ${med.klippta} klippningar) som när ingen arbetar (${utan.sum.toFixed(1)})`, med.klippta > 40 && utan.sum > 2 && Math.abs(med.sum / utan.sum - 1) < 0.2]);
+    return ut;
+  },
+};

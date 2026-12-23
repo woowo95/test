@@ -28,7 +28,7 @@ import { getMap } from './karta';
 import { gridOf, housesOf, Hus, husInne, husRutor, inneIHus } from './byggnad';
 import { rumTaggar } from './rum';
 import { komposten } from './rester';
-import { Hage, betesTal, betesdjurOf, djurIHagen, hageBrist, hageKant, hagarOf, lamnas, malHage, nyttId, rivStaket } from './hage';
+import { Hage, betesTal, betesdjurOf, djurIHagen, halls, hageBrist, hageKant, hagarOf, lamnas, malHage, nyttId, rivStaket } from './hage';
 import { Tamdjur, tamDor, tamEg, tamdjurOf, tamVarde } from './tamdjur';
 import { faltOf, faltRiktning, faltSite, staketRutor } from './odling';
 import { iByn } from './omrade';
@@ -198,6 +198,7 @@ export function stepVinter(s: State, dt = 3600) {
   let godsel = 0;
   for (const d of betesdjurOf(s)) {
     if (!istid) { d.fahus = undefined; d.kyla = 0; continue; }
+    if (halls(s, d)) continue; // djuret någon arbetar med ställs in efteråt (steg 16.3.449)
     const h = stallIn(s, d, inne);
     d.fahus = h?.id;
     if (h) { d.kyla = 0; godsel += VINTER.godsel * tim; continue; }
