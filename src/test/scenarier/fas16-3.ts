@@ -3114,6 +3114,61 @@ SCENARIER.ovrigtbruk = {
   },
 };
 
+SCENARIER.bokkvar = {
+  text: 'Steg 16.3.441: den som äger en bok eller ett blad behåller det så länge någon har nytta av att läsa det (BRUK_SKRIFT i behov.ts, lasVarde i skrift.ts). I en by där ingen kan tekniken i en handbok på nivå 5 har ägaren boken inte över, betalar inte med den, och en gäst på marknaden får den inte. Kan alla tekniken byts den bort till gästen. En ägare som själv kan tekniken behåller den när omtanken om byn är hög eller när partnern har nytta av den, och säljer den när omtanken är nära noll. Av tre skrifter där två är till nytta är bara den tredje över',
+  kor: () => {
+    const s = SIM.createState(6, START); klockan(s, 10);
+    const v = vuxna(s), [p, q] = v as [SIM.Person, SIM.Person], TEK5 = 'mjod', ANNAN = 'garvning';
+    for (const x of living(s)) { x.partner = undefined; x.mother = x.father = undefined; } // familjen är den scenariot säger
+    const krav = (id: string): string[] => SIM.TEK[id]!.krav.flatMap(k => [k, ...krav(k)]);
+    const kan = (x: SIM.Person, id: string, ja: boolean) => { x.tek ??= {}; if (ja) x.tek[id] = 1; else delete x.tek[id]; };
+    for (const x of v) { for (const k of [...krav(TEK5), ...krav(ANNAN)]) kan(x, k, true); kan(x, TEK5, false); kan(x, ANNAN, false); x.omt = 1; }
+    const handbok = (tek: string, c = 1) => { const t = SIM.newTing(s, 'bok', c, p.id); t.delar = [{ slag: 'kunskap', av: { id: -1, namn: 'En skrivare' }, t: s.now, titel: `Om ${tek}`, text: '', tek }]; return t; };
+    // marknadsgästen från en by som betalar bra för böcker, med gott om silver
+    const kl = SIM.klanerOf(s).find(k => k.rad !== undefined)!, rad = s.varld!.rader!.find(r => r.nr === kl.rad)!, c = SIM.bynsMitt(s);
+    const g = SIM.nyMarknadsgast(s, kl, { x: c.x, y: c.y, t: s.now, slut: s.now + SIM.DAY, lust: {}, byten: 0 })!;
+    g.gast!.varor = { silver: 500 }; g.gast!.kop = {};
+    const pris = () => { SIM.sattRadPris(s, rad, 'bok', 3); return SIM.radPaslag(s, rad, 'bok'); }, betalar = pris();
+    const over = (t: SIM.Ting) => SIM.payable(s, p, []).some(w => w.t === t), timme = () => SIM.brukTimme(s);
+    // p byter med gästen så länge det finns något att byta: såldes tinget t?
+    const saljs = (t: SIM.Ting) => { pris(); for (let i = 0; i < 40 && SIM.tingOf(s).includes(t) && SIM.marknadKrok.byt!(s, p, g); i++) g.gast!.kop = {}; return !SIM.tingOf(s).includes(t); };
+    // ingen kan tekniken
+    const bok = handbok(TEK5); timme();
+    const alla = { varde: SIM.lasVarde(s, p, bok), behall: SIM.brukAv('bok').behall(s, p, 'bok'), over: over(bok), sald: saljs(bok) };
+    // ägaren kan den, de andra inte: omtanken om byn avgör, och partnern
+    kan(p, TEK5, true);
+    p.omt = 1.8; timme(); const hog = { varde: SIM.lasVarde(s, p, bok), over: over(bok), sald: saljs(bok) };
+    p.omt = 0.05; p.partner = q.id; q.partner = p.id; timme(); const partner = { varde: SIM.lasVarde(s, p, bok), over: over(bok) };
+    p.partner = q.partner = undefined; const samma = over(bok); timme();
+    const lag = { varde: SIM.lasVarde(s, p, bok), over: over(bok), sald: saljs(bok) };
+    // alla kan den
+    p.omt = 1.8; for (const x of v) kan(x, TEK5, true);
+    const bok2 = handbok(TEK5); timme();
+    const last = { varde: SIM.lasVarde(s, p, bok2), over: over(bok2), sald: saljs(bok2) };
+    // tre skrifter, den i sämst skick är den ingen har nytta av
+    for (const x of v) kan(x, TEK5, false);
+    const nytta = [handbok(TEK5, 1), handbok(ANNAN, 0.9)], onodig = handbok('eld_fanns_inte', 0.5); timme();
+    const tre = SIM.payable(s, p, []).filter(w => w.k === 'bok').map(w => w.t), treSald = saljs(onodig), kvar = nytta.filter(t => SIM.tingOf(s).includes(t) && t.agare === p.id).length, efter = SIM.payable(s, p, []).some(w => w.k === 'bok');
+    // bladet följer samma rad
+    const blad = SIM.newTing(s, 'blad', 1, p.id); blad.skrift = { slag: 'lardom', av: { id: -1, namn: 'En skrivare' }, t: s.now, titel: 'Om faran', text: '', lar: { k: 'fara', a: 3, v: 1, c: 0.9, t: s.now, om: 'Ulv dog där' } as SIM.Lardom };
+    timme(); const bladKvar = !over(blad); blad.skrift.lar = undefined; timme(); const bladOver = over(blad);
+    const saknas = v.some(x => SIM.saknarNu(s, x).some(k => k === 'bok' || k === 'blad'));
+    const ja = (b: boolean) => b ? 'ja' : 'nej', tal = (x: number) => x.toFixed(2);
+    return [
+      [`handboken är om en teknik på nivå ${SIM.TEK[TEK5]!.niva}, och gästens by betalar ${tal(betalar)} gånger värdet för en bok`, SIM.TEK[TEK5]!.niva === 5 && betalar > 1],
+      [`ingen kan tekniken: boken är värd ${tal(alla.varde)} att läsa, ägaren behåller ${alla.behall}, betalar inte med den (${ja(alla.over)}) och gästen får den inte (${ja(alla.sald)})`, alla.varde >= SIM.SKRIFT.behall && alla.behall === 1 && !alla.over && !alla.sald],
+      [`ägaren kan den och har hög omtanke om byn: ${tal(hog.varde)}, över ${ja(hog.over)}, såld ${ja(hog.sald)}`, hog.varde >= SIM.SKRIFT.behall && !hog.over && !hog.sald],
+      [`ägaren kan den och har nästan ingen omtanke, men partnern vill läsa den: ${tal(partner.varde)}, över ${ja(partner.over)}`, partner.varde >= SIM.SKRIFT.behall && !partner.over],
+      [`talet räknas med bruket en gång i timmen: samma timme är boken kvar (över ${ja(samma)}), nästa är den över (${ja(lag.over)})`, !samma && lag.over],
+      [`ägaren kan den och har nästan ingen omtanke: ${tal(lag.varde)}, och boken säljs till gästen (${ja(lag.sald)})`, lag.varde < SIM.SKRIFT.behall && lag.sald],
+      [`alla kan tekniken: ${tal(last.varde)}, och boken byts bort (${ja(last.sald)})`, last.varde === 0 && last.over && last.sald],
+      [`av tre böcker där två är till nytta är bara den tredje över (${tre.length} över), den säljs (${ja(treSald)}) och de två andra blir kvar (${kvar}), ingen av dem över (${ja(efter)})`, tre.length === 1 && tre[0] === onodig && treSald && kvar === 2 && !efter],
+      [`det skrivna bladet följer samma regel: kvar när någon har nytta av det (${ja(bladKvar)}), annars över (${ja(bladOver)})`, bladKvar && bladOver],
+      [`ingen saknar en skrift i ett byte (${ja(saknas)})`, !saknas],
+    ];
+  },
+};
+
 SCENARIER.syfardighet = {
   text: 'Steg 16.3.105: bara den som kan lite Läkekonst syr ett sår. VARD.sy kräver HALSA.syLak i Läkekonst (fältet fardighet, som vardKan läser), och den skickligare syr bättre genom radens risk (risk × (1 − Läkekonst / HALSA.lakeRisk)). En vårdare utan Läkekonst får inte sömnaden bland det hen kan göra för ett stort sår, en med HALSA.syLak får det, och av 400 sydda sår misslyckas den med 8 i Läkekonst mer sällan än den med HALSA.syLak',
   kor: () => {

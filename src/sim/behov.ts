@@ -1,6 +1,7 @@
 import { skuldFaktor } from './skatt';
 import { SAK_ART, heligtBrutet, matBrutet } from './kultlatt';
 import { utsadeKrok } from './ratter';
+import { SKRIFT } from './skriftTal';
 import { hans, honom } from './ord';
 import { upplev } from './uppvaxt';
 import { loggBer } from './berattelser';
@@ -611,7 +612,7 @@ export interface BrukRad {
   saknar: (s: State, p: Person, k: string) => number; // så många av k som p saknar (0: inget)
   behall: (s: State, p: Person, k: string) => number; // så många av k som p vill ha kvar innan hen ger eller byter bort något
   over?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g har över (ting)
-  haller?: (s: State, g: Person, k: string) => Ting | undefined; // tinget g behåller för det här bruket (pyntet i rummet), som inte går bort för ett annat bruk
+  haller?: (s: State, g: Person, k: string) => readonly Ting[]; // tingen g behåller för det här bruket (pyntet i rummet, skrifterna någon har nytta av), som inte går bort för ett annat bruk
   djur?: (s: State, g: Person, k: string) => number | undefined; // djuret g har över av den levande varan k (id i tamdjuren, steg 15.1.164)
   byn?: (s: State, k: string) => Vara | undefined; // det byn har över av k och säljer till en bybo som saknar det (bynBruk)
   varde?: (s: State, p: Person, k: string) => number; // hur mycket p behöver en till av k, gånger grundvärdet (behovAv), när raden säger det själv
@@ -702,9 +703,10 @@ export const ovrigtKrok = {
   vatskorAv: (_s: State, _p: Person): readonly string[] => [], // vätskorna p gör i sitt arbete
   rymmer: (_v: string, _k: string) => false, // behållaren k rymmer vätskan v
   ledig: (_s: State, _v: string, _p: Person) => true, // byn har en ledig behållare för vätskan v
+  lasVarde: (_s: State, _p: Person, _t: Ting) => 0, // hur mycket p vill behålla skriften t, 0–1 (skrift.ts)
 };
 // ett ting av slaget k som g äger och kan lämna ifrån sig: färdigt, tomt, inte i någons hand och inte det g behåller (utom)
-const ledigtTing = (s: State, g: Person, k: string, utom: readonly (Ting | undefined)[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && garAttGe(t)).sort((a, b) => b.c - a.c)[0];
+const ledigtTing = (s: State, g: Person, k: string, utom: readonly Ting[]) => tingOf(s).filter(t => t.agare === g.id && t.k === k && !utom.includes(t) && garAttGe(t)).sort((a, b) => b.c - a.c)[0];
 const sakerSom = (ar: (k: string) => boolean) => { let l: string[] | undefined; return () => l ??= SAK_LIST.filter(ar); };
 // pyntet (pynt.ts): den vuxna som sover inne och inte har något pynt saknar ett, och behåller det hen har
 const pyntSaker = sakerSom(k => ovrigtKrok.pynt(k));
@@ -712,7 +714,7 @@ export const BRUK_PYNT: BrukRad = {
   id: 'pynt', namn: 'pynt', ar: k => ovrigtKrok.pynt(k), ting: true,
   saknar: (s, p) => ovrigtKrok.pyntVill(s, p) ? 1 : 0,
   behall: (s, p, k) => ovrigtKrok.pyntHar(s, p)?.k === k ? 1 : 0,
-  haller: (s, p, k) => { const t = ovrigtKrok.pyntHar(s, p); return t?.k === k ? t : undefined; },
+  haller: (s, p, k) => { const t = ovrigtKrok.pyntHar(s, p); return t?.k === k ? [t] : []; },
   kandidater: (s, p) => ovrigtKrok.pyntVill(s, p) ? pyntSaker() : [],
 };
 // leksakerna (humor.ts, steg 7.5.4): ett barn i en by med en leksak får färre utbrott. Föräldern till ett barn saknar en när byn
@@ -744,6 +746,17 @@ export const BRUK_BEHALLARE: BrukRad = {
   behall: (s, p, k) => ovrigtKrok.vatskorAv(s, p).some(v => ovrigtKrok.rymmer(v, k)) ? 1 : 0,
   kandidater: (s, p) => { const v = ovrigtKrok.vatskorAv(s, p).filter(q => !ovrigtKrok.ledig(s, q, p)); return v.length ? behallarna().filter(k => v.some(q => ovrigtKrok.rymmer(q, k))) : []; },
 };
+// skrifterna (steg 16.3.441, skrift.ts): den som äger ett blad eller en bok behåller den så länge hen själv, familjen eller, efter
+// omtanken om byn, de andra har nytta av att läsa den (lasVarde minst SKRIFT.behall). Ingen saknar en skrift i ett byte: alla i
+// byn läser den var den än ligger. Talet räknas med bruket varje timme (brukRakna); den skrift hen fått sedan dess räknas direkt
+const lasNu = (s: State, p: Person, t: Ting) => (brukFarskt(s, p) ? p.bruk!.las?.[t.id] : undefined) ?? ovrigtKrok.lasVarde(s, p, t);
+const skrifterAv = (s: State, p: Person) => tingOf(s).filter(t => t.agare === p.id && !!SAKER[t.k]?.skrift);
+export const BRUK_SKRIFT: BrukRad = {
+  id: 'skrift', namn: 'skrifter', ar: k => !!SAKER[k]?.skrift, ting: true, saknar: () => 0,
+  behall: (s, p, k) => BRUK_SKRIFT.haller!(s, p, k).length,
+  haller: (s, p, k) => skrifterAv(s, p).filter(t => t.k === k && lasNu(s, p, t) >= SKRIFT.behall),
+  kandidater: () => [],
+};
 // pengarna (steg 16.3.120, Stegen mot pengar): det man saknar är skatteskulden, inget behålls och allt är över. Ingen söker
 // pengar i samtalen (inga kandidater), men skulden gör dem mer värda för den som har den (skuldFaktor, steg 10.5.5)
 export const BRUK_SILVER: BrukRad = {
@@ -755,7 +768,7 @@ export const BRUK_SILVER: BrukRad = {
 };
 // det som inte har något av bruken: ingen saknar det, och ingen behöver behålla det
 export const BRUK_OVRIGT: BrukRad = { id: 'ovrigt', namn: 'saker', ar: () => true, saknar: () => 0, behall: () => 0, kandidater: () => [] };
-export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_PYNT, BRUK_LEKSAK, BRUK_INSTRUMENT, BRUK_BEHALLARE, BRUK_SILVER, BRUK_OVRIGT];
+export const BRUK: BrukRad[] = [behovRad(() => MAT), behovRad(() => VED), BRUK_UTSADE, BRUK_REDSKAP, BRUK_PLAGG, BRUK_DJUR, BRUK_MATERIAL, BRUK_PYNT, BRUK_LEKSAK, BRUK_INSTRUMENT, BRUK_BEHALLARE, BRUK_SKRIFT, BRUK_SILVER, BRUK_OVRIGT];
 const brukMinne = new Map<string, BrukRad>();
 // sakens bruk (steg 16.3.96): en sak kan ha flera bruk (lerkrukan är redskap, pynt och behållare), och det en person saknar och
 // vill behålla av den är det största av det raderna säger. Raden för sättet att byta (mat och ved efter behovet, djuren, ting
@@ -771,12 +784,12 @@ function brukRad(k: string): BrukRad {
     id: forst.id, namn: forst.namn, ar: forst.ar, ting: rader.some(r => r.ting) || undefined, byn: forst.byn, kandidater: forst.kandidater,
     saknar: (s, p, q) => Math.max(...rader.map(r => r.saknar(s, p, q))),
     behall,
-    haller: (s, p, q) => { for (const r of rader) { const t = r.haller?.(s, p, q); if (t) return t; } },
+    haller: (s, p, q) => rader.flatMap(r => r.haller?.(s, p, q) ?? []),
     // g har ett över när inget bruk vill behålla alla: det första ett bruk har över, eller ett annat ledigt, aldrig det ett bruk behåller
     over: (s, g, q) => {
       const n = ownedKind(s, g, q);
       if (n < 1 || behall(s, g, q) > n - 1) return;
-      const utom = rader.map(r => r.haller?.(s, g, q));
+      const utom = rader.flatMap(r => r.haller?.(s, g, q) ?? []);
       for (const r of rader) { const t = r.over?.(s, g, q); if (t && !utom.includes(t)) return t; }
       return ledigtTing(s, g, q, utom);
     },
@@ -790,11 +803,13 @@ export function brukTimme(s: State) { for (const p of living(s)) if (!p.gast) br
 function brukRakna(s: State, p: Person) {
   const ut: [number, string][] = [];
   BRUK.forEach((r, i) => { for (const k of r.kandidater(s, p)) if (r.saknar(s, p, k) > 0) ut.push([i, k]); });
-  p.bruk = { t: Math.floor(s.now / HOUR), k: ut };
+  const skr = skrifterAv(s, p);
+  p.bruk = { t: Math.floor(s.now / HOUR), k: ut, ...(skr.length ? { las: Object.fromEntries(skr.map(t => [t.id, ovrigtKrok.lasVarde(s, p, t)])) } : {}) };
   return ut;
 }
 export const saknarNu = (s: State, p: Person) => saknarLista(s, p).map(e => e[1]);
-const saknarLista = (s: State, p: Person) => p.bruk && p.bruk.t >= Math.floor(s.now / HOUR) - 1 ? p.bruk.k : brukRakna(s, p);
+const brukFarskt = (s: State, p: Person) => !!p.bruk && p.bruk.t >= Math.floor(s.now / HOUR) - 1;
+const saknarLista = (s: State, p: Person) => brukFarskt(s, p) ? p.bruk!.k : brukRakna(s, p);
 // a och b talar. Saknar någon av dem något (raderna i rader) som den andra har över? Då byter de, eller så ger den andra det.
 // Raderna prövas i registrets ordning, och för var och en den ena och sedan den andra. nu = det saknade räknas nu (askForTool)
 function brukByte(s: State, a: Person, b: Person, rader: readonly BrukRad[], nu = false): 'gåva' | 'byte' | undefined {

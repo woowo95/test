@@ -36,6 +36,7 @@ export interface SakDef {
   haller?: number; // mat och sådant som ruttnar som mat: hur många dygn (år i spelet) den håller i lagret i rumstemperatur och utan tak (LAGER i lager.ts)
   slits?: number; // det som försvinner av skicket per timme
   lek?: true; // en leksak: ett barn i en by med en får färre utbrott (humor.ts), och föräldern saknar en (BRUK_LEKSAK i behov.ts, steg 16.3.96)
+  skrift?: true; // saken kan bära en skrift (bladet, boken): ägaren behåller den så länge någon har nytta av att läsa den (BRUK_SKRIFT i behov.ts, steg 16.3.441)
   blir?: { k: string; per: number }; // det den faller sönder till när skicket är slut, och hur många av den per styck
   bildyta?: true; // en bildyta (steg 10.7.1): saken får ett målat motiv redan från fin kvalitet, andra saker först som mästerverk
   redskap?: true; // räknas styckvis; skicket är hur mycket som finns kvar av redskapet
@@ -188,9 +189,9 @@ const DEF = {
   benlim: { namn: 'Benlim', ett: true, skaffa: RECEPT.benlim, stack: 10, vikt: 0.3, mapp: 'Material' },
   rokelse: { namn: 'Rökelse', skaffa: RECEPT.rokelse, stack: 10, vikt: 0.2, mapp: 'Material' }, brannolja: { namn: 'Brännolja', skaffa: RECEPT.brannolja, stack: 10, vikt: 0.5, mapp: 'Material' }, // steg 8.5.16
   tval: { namn: 'Tvål', skaffa: RECEPT.tval, stack: 10, vikt: 0.2, mapp: 'Material' },
-  bok: { namn: 'Bok', skaffa: RECEPT.bok, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, trasig: { stat: 'bockerTrasiga', text: '{namn}s bok föll sönder.' }, // steg 10.6.6 (skrift.ts): fylls del för del
+  bok: { namn: 'Bok', skaffa: RECEPT.bok, vikt: 1, stack: 1, mapp: 'Redskap', slits: 0.0002, redskap: true, skrift: true, trasig: { stat: 'bockerTrasiga', text: '{namn}s bok föll sönder.' }, // steg 10.6.6 (skrift.ts): fylls del för del
     gors: { text: 'Binder 8 blad mellan 2 plankor till en bok.', stat: 'bockerBundna', forsta: '{namn} band byns första bok. Där kan det som annars glöms skrivas ner.' } },
-  blad: { namn: 'Skrivet blad', ett: true, vikt: 0.05, stack: 1, mapp: 'Redskap', slits: 0.0012, redskap: true }, // ett blad med en skrift (steg 10.6.5, skrift.ts): skrivarens, slits och brinner som pergamentet
+  blad: { namn: 'Skrivet blad', ett: true, vikt: 0.05, stack: 1, mapp: 'Redskap', slits: 0.0012, redskap: true, skrift: true }, // ett blad med en skrift (steg 10.6.5, skrift.ts): skrivarens, slits och brinner som pergamentet
   pergament: { namn: 'Pergament', ett: true, skaffa: RECEPT.pergament, stack: 20, vikt: 0.05, mapp: 'Material', slits: 0.0012 }, // ett tomt blad (steg 10.6.4): lätt, slits dubbelt så fort som skinn och brinner
   lader: { namn: 'Läder', ett: true, skaffa: RECEPT.lader, stack: 10, vikt: 1, mapp: 'Material' }, // steg 7.7.6
   ratlin: { namn: 'Rått lin', ett: true, skaffa: { tid: 0.25, tek: 'lin' }, stack: 25, vikt: 0.3, mapp: 'Material' }, // rötas på torkställningen innan det kan spinnas

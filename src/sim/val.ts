@@ -21,7 +21,7 @@ import { grundvarde } from './varde';
 import { narStridVal } from './kartstrid';
 import { facklaOmvag, facklaVal, kanLysa, ljusAt } from './ljus';
 import { OMRADE, bynsAvstand, bynsMitt, iByn, omrade, platsIByn, utanforByn } from './omrade';
-import { SKRIFT, lasVal, skrivPlats, skrivVal } from './skrift';
+import { SKRIFT, lasVal, lasVarde, skrivPlats, skrivVal } from './skrift';
 import { GANG, kroppFart } from './gang';
 import { iVattnetNu, sjoNamn, sjoVid, strandNu, vattenNu } from './sjo';
 import { freeTools, take, tingOf } from './agande';
@@ -545,7 +545,7 @@ Object.assign(brukKrok, {
   ravara: (k: string) => (ravaror ??= new Set([...Object.values(RECEPT as Record<string, { av?: Record<string, number> }>), ...Object.values(TILLVERKA), ...Object.values(SAKER).map(d => d!.skaffa ?? {})].flatMap(r => Object.keys(alltAv(r as { av?: Record<string, number> }))))).has(k),
 });
 // det övriga efter vad det används till (steg 16.3.96, behov.ts): pyntet ur villPynt och pyntOf (alla vuxna som sover inne tycker
-// om pynt, och krukan är pynt), instrumenten ur framträdandena och behållarna ur vätskorna man gör i sitt arbete (TILLVERKA)
+// om pynt, och krukan är pynt), instrumenten ur framträdandena, skrifterna ur läsningen (lasVarde) och behållarna ur vätskorna man gör i sitt arbete (TILLVERKA)
 const egenKruka = (s: State, p: Person) => tingOf(s).find(t => t.agare === p.id && !!krukaAv(t.k) && t.ler === undefined);
 let vatskaGors: typeof TILLVERKA[string][] | undefined; // raderna i TILLVERKA som gör en vätska, räknade första gången
 const vatskaRader = () => vatskaGors ??= TILLVERKA_LIST.map(a => TILLVERKA[a]).filter(d => ar_vatska(d.ger));
@@ -559,6 +559,7 @@ Object.assign(ovrigtKrok, {
   vatskorAv: (_s: State, p: Person) => { const tot = habitTotal(p); return vatskaRader().filter(d => habitShare(p, [d.act], tot) > DELA.yrke).map(d => d.ger); },
   rymmer: (v: string, k: string) => ar_vatska(v) && passarI(v).includes(k),
   ledig: (s: State, v: string, p: Person) => !!ledigFor(s, v as VatskaId, p),
+  lasVarde,
 });
 const receptMinne = new WeakMap<Person, { now: number; ut: Record<string, number>[] }>();
 let ravaror: Set<string> | undefined; // det som går åt i något recept, räknat när det frågas första gången
