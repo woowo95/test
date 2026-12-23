@@ -3047,7 +3047,7 @@ SCENARIER.rovardjur = {
 
 SCENARIER.anfallet = {
   lang: true,
-  text: 'Hela anfallet från testknappen till slutet (steg 10.2.31): gänget syns komma, rör sig och pratar på rastplatsen, någon ser dem och varnar, försvararna gör sig redo och möter dem, striden eller plundringen syns, och gänget går hem eller dör',
+  text: 'Hela anfallet från testknappen till slutet (steg 10.2.31): gänget syns komma, rör sig och pratar på rastplatsen, någon ser dem och varnar, försvararna gör sig redo och möter dem, striden eller plundringen syns, och gänget går hem eller dör. Gänget rör sig i minst nio av tio prov på väg in och på väg hem, och den som står still i striden är inom en ruta från sin motståndare',
   kor: () => {
     const s = rovarBy(2);
     for (const p of living(s)) if (!p.gast && ageOf(p, s.now) >= SIM.ALDER.vuxen) SIM.addTool(s, 'flintspjut', p); // byn har vapen: obeväpnade väger sig svagare än gänget och gömmer sig, och här prövas försvaret
@@ -3055,20 +3055,31 @@ SCENARIER.anfallet = {
     const ok = SIM.skickaRovare(s, 2).ok, f = s.rovare!;
     const st = (k: string) => (s.stat?.[k] as number | undefined) ?? 0, fore = { ...s.stat };
     const ny = (k: string) => st(k) - ((fore[k] as number | undefined) ?? 0);
-    let rorde = 0, gick = 0, redo = 0, prov = 0;
-    let forra = SIM.rovarna(s, f).map(r => ({ x: r.x!, y: r.y! }));
+    // ett prov var femte sekund: hur långt var och en gått sedan förra provet. På väg in och på väg hem ska gänget röra sig; på
+    // rastplatsen, vid förrådet och i striden får det stå, men den som står still i striden ska nå den hen slåss mot
+    const PROV = 5, RORT = 0.5, NARA = 1;
+    const vag = { in: { prov: 0, rorde: 0 }, hem: { prov: 0, rorde: 0 } }, still = { prov: 0, nara: 0, langst: 0 };
+    const vagAv = () => f.gor === 'kommer' ? 'in' : f.gor === 'flyr' ? 'hem' : undefined;
+    const platser = () => new Map(SIM.rovarna(s, f).map(r => [r.id, { x: r.x!, y: r.y! }]));
+    let redo = 0, forra = platser(), forraVag = vagAv(), provT = s.now;
     for (let i = 0; i < 3600 && s.rovare === f; i++) {
       step(s, SIM.nastaSteg(s));
-      if (i % 15 === 0) {
-        const nu = SIM.rovarna(s, f).map(r => ({ x: r.x!, y: r.y! }));
-        prov++; const star = f.gor === 'vantar'; if (!star) gick++; // rörelsen mäts när gänget går, inte på rastplatsen (v548y)
-        if (!star && nu.some((p, j) => forra[j] && Math.hypot(p.x - forra[j].x, p.y - forra[j].y) > 0.5)) rorde++;
-        forra = nu;
+      if (s.now - provT >= PROV * 1000) {
+        const nu = platser(), v = vagAv(), rort = (id: number) => { const a = forra.get(id), b = nu.get(id); return a && b ? Math.hypot(b.x - a.x, b.y - a.y) : Infinity; };
+        if (v && v === forraVag && nu.size) { vag[v].prov++; if ([...nu.keys()].some(id => rort(id) > RORT)) vag[v].rorde++; } // hela provet på väg
+        for (const { st: strid } of SIM.kartStrider(s)) for (const k of strid.kampar) {
+          const mot = strid.kampar.find(q => q.id === k.mal);
+          if (k.pid === undefined || !nu.has(k.pid) || k.lage !== 'strid' || mot?.lage !== 'strid' || rort(k.pid) > RORT) continue;
+          const d = Math.hypot(mot.x - k.x, mot.y - k.y); still.prov++; still.langst = Math.max(still.langst, d); if (d <= NARA) still.nara++;
+        }
+        forra = nu; forraVag = v; provT = s.now;
         if (living(s).some(p => p.task?.act === 'forsvar' || p.task?.act === 'strid')) redo++;
       }
     }
     return [
-      [`gänget kom (${ok}) och syntes röra sig när det gick (${rorde} av ${gick} prov)`, ok && gick > 0 && rorde > gick * 0.3],
+      [`gänget kom (${ok}) och rörde sig på väg in (${vag.in.rorde} av ${vag.in.prov} prov)`, ok && vag.in.prov > 0 && vag.in.rorde >= vag.in.prov * 0.9],
+      [`gänget rörde sig på väg hem (${vag.hem.rorde} av ${vag.hem.prov} prov)`, vag.hem.prov > 0 && vag.hem.rorde >= vag.hem.prov * 0.9],
+      [`den som stod still i striden var inom en ruta från sin motståndare (${still.nara} av ${still.prov} prov, som längst ${still.langst.toFixed(2)} rutor)`, still.prov > 0 && still.nara === still.prov],
       [`de pratade på rastplatsen (${ny('rovarPrat')} samtal)`, ny('rovarPrat') > 0],
       [`någon såg dem och varnade (${ny('rovarVarnar')} varningar)`, ny('rovarVarnar') > 0],
       [`försvararna gjorde sig redo och mötte dem (${redo} prov)`, redo > 0],

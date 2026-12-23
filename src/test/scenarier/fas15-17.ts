@@ -164,7 +164,7 @@ SCENARIER.stallfoder = {
 
 SCENARIER.hovarde = {
   lang: true,
-  text: 'Steg 15.1.165: vattenhon och skäran väger det som står på spel. Projektet ärver värdet av det som hänger på det (spel i ProjektDef, registret SPEL i projekt.ts): vattenhon djuren som väntar på vatten, mer ju törstigare de är, och skäran betesdjuren som inte klarar vintern utan höet som saknas. En by med törstiga får i en hage utan vatten bygger vattenhon inom ett dygn, och en by med äng och för lite hö gör en skära',
+  text: 'Steg 15.1.165: vattenhon och skäran väger det som står på spel. Projektet ärver värdet av det som hänger på det (spel i ProjektDef, registret SPEL i projekt.ts): vattenhon djuren som väntar på vatten, mer ju törstigare de är, och skäran betesdjuren som inte klarar vintern utan höet som saknas. En by med törstiga får i en hage utan vatten bygger vattenhon inom ett dygn, och en by med äng och för lite hö gör en skära inom några timmar',
   kor: () => {
     // en testby med får i en hage som inte når vattnet (som hageUtanVatten i fas10.ts, men i en by med alla sina projekt)
     const hageBy = () => {
@@ -181,6 +181,7 @@ SCENARIER.hovarde = {
       if (h) for (const d of SIM.tamdjurOf(b)) if (SIM.tamArt(d.art).bete) { d.hage = h.id; d.x = h.x + 1.5; d.y = h.y + 1.5; }
       return { b, h };
     };
+    const SKARA_TIM = 4; // skäran görs inom några timmar (ett par månader i spelet); platsen i listan över projekt beror på allt annat byn saknar
     const plats = (s: SIM.State, k: string) => SIM.projekt(s).findIndex(r => r.k === k) + 1;
     // vattenhon
     const { b, h } = hageBy();
@@ -197,14 +198,14 @@ SCENARIER.hovarde = {
     // ingen skära och ingen lie (järnsaken i samma grupp, som en sparad testby kan ha köpt)
     s.ting = SIM.tingOf(s).filter(t => SIM.gruppOf(t.k) !== 'skara'); SIM.setAmount(s, 'flinta', Math.max(SIM.amountOf(s, 'flinta'), 4));
     for (const q of SIM.living(s)) (q.tek ??= {}).kniv = 1;
-    const p1 = plats(s, 'skara'), spel = SIM.hoFattas(s);
+    const spel = SIM.hoFattas(s);
     let st = 0;
-    for (; st < 24 && !SIM.tingOf(s).some(t => SIM.GORS.skara?.includes(t.k)); st++) kor(s, 1);
+    for (; st < SKARA_TIM && !SIM.tingOf(s).some(t => SIM.GORS.skara?.includes(t.k)); st++) kor(s, 1);
     return [
       [`vattenhon står på plats ${p0} av ${SIM.projekt(b).length} när fåren törstar (${SIM.kortTal(spel0)} silver på spel)`, p0 >= 1 && p0 <= 3],
       [`vattenhon byggs inom ett dygn (${tim} timmar)`, SIM.hoarOf(b).some(SIM.isKlar) && tim < 24],
-      [`skäran står på plats ${p1} med äng och utan hö (${SIM.kortTal(spel)} silver på spel)`, p1 >= 1 && p1 <= 10 && spel > 0],
-      [`en skära görs inom ett dygn (${st} timmar)`, SIM.tingOf(s).some(t => SIM.GORS.skara?.includes(t.k))],
+      [`höet som saknas med äng står på spel (${SIM.kortTal(spel)} silver)`, spel > 0],
+      [`en skära görs inom några timmar (${st} av högst ${SKARA_TIM} timmar)`, SIM.tingOf(s).some(t => SIM.GORS.skara?.includes(t.k))],
     ];
   },
 };

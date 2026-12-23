@@ -3,32 +3,39 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as SIM from '../../sim';
 import { START } from '../kor';
-import { SCENARIER, byggKlart, byggare, klockan, kor, setMat, tandEld, tandOchFlinta, testBy } from './hjalp';
+import { SCENARIER, annanSlump, byggKlart, byggare, klockan, kor, setMat, tandEld, tandOchFlinta, testBy } from './hjalp';
 
 // barnen som har sin egen natt: över det lilla barnets ålder och under den som hjälper till
 const nattBarn = (s: SIM.State) => SIM.living(s).filter(p => { const a = SIM.ageOf(p, s.now); return a >= SIM.ALDER.smabarn && a < SIM.ALDER.hjalper; });
 
 SCENARIER.barnnatt = {
-  text: 'Steg 15.1.46: barnets natt kommer ur kroppen som de vuxnas: ett utvilat barn med fyllt umgänge går inte fram och tillbaka mellan sängen och elden, ett trött barn sover, och barnets samtal har en längd som de vuxnas',
+  text: 'Steg 15.1.46: barnets natt kommer ur kroppen som de vuxnas: ett utvilat barn med fyllt umgänge går inte fram och tillbaka mellan sängen och elden (av 40 nätter får högst var tionde ha tre byten eller fler), ett trött barn sover, och barnets samtal har en längd som de vuxnas',
   kor: () => {
-    const s = SIM.cloneState(testBy(10, b => nattBarn(b).length > 0)); klockan(s, 23);
-    const barn = nattBarn(s);
-    for (const p of barn) { Object.assign(p, { hunger: 0.95, rest: 1, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1 }); p.task = undefined; }
-    // hur ofta barnet byter mellan sängen (sova, vila) och elden (samtal) under fyra timmar
-    const plats = (p: SIM.Person) => { const a = p.task?.act; return a === 'samtal' ? 'elden' : a === 'sova' || a === 'vila' ? 'sangen' : undefined; };
-    const forra = new Map<number, string>(), byten = new Map<number, number>();
-    // barnen hålls utvilade och med fyllt umgänge hela tiden, som texten säger: umgänget sjunker annars under sömnen, och den
-    // som vaknar och saknar umgänge går med rätta till elden en stund
-    kor(s, 4, b => {
-      for (const p of nattBarn(b)) {
-        if (barn.includes(p)) p.social = 1;
-        const pl = plats(p); if (!pl) continue;
-        const f = forra.get(p.id);
-        if (f && f !== pl) byten.set(p.id, (byten.get(p.id) ?? 0) + 1);
-        forra.set(p.id, pl);
-      }
-    });
-    const mest = Math.max(0, ...byten.values());
+    const by = testBy(10, b => nattBarn(b).length > 0), barnen = nattBarn(by).length;
+    // en natt är slump: samma natt prövas 40 gånger med andra slumptal, och det mesta ett barn byter plats räknas per natt
+    const NATTER = 40, mest: number[] = [];
+    let s = by;
+    for (let n = 0; n < NATTER; n++) {
+      s = annanSlump(SIM.cloneState(by), n); klockan(s, 23);
+      const barn = nattBarn(s);
+      for (const p of barn) { Object.assign(p, { hunger: 0.95, rest: 1, social: 1, toa: 0.95, torst: 0.95, warm: 1, health: 1 }); p.task = undefined; }
+      // hur ofta barnet byter mellan sängen (sova, vila) och elden (samtal) under fyra timmar
+      const plats = (p: SIM.Person) => { const a = p.task?.act; return a === 'samtal' ? 'elden' : a === 'sova' || a === 'vila' ? 'sangen' : undefined; };
+      const forra = new Map<number, string>(), byten = new Map<number, number>();
+      // barnen hålls utvilade och med fyllt umgänge hela tiden, som texten säger: umgänget sjunker annars under sömnen, och den
+      // som vaknar och saknar umgänge går med rätta till elden en stund
+      kor(s, 4, b => {
+        for (const p of nattBarn(b)) {
+          if (barn.includes(p)) p.social = 1;
+          const pl = plats(p); if (!pl) continue;
+          const f = forra.get(p.id);
+          if (f && f !== pl) byten.set(p.id, (byten.get(p.id) ?? 0) + 1);
+          forra.set(p.id, pl);
+        }
+      });
+      mest.push(Math.max(0, ...byten.values()));
+    }
+    const oroliga = mest.filter(m => m >= 3).length;
     // ett trött barn väljer att sova, ett ensamt barn sitter med de vuxna en stund som de vuxna
     const t = SIM.cloneState(s); klockan(t, 23);
     const p = nattBarn(t)[0]!, valj = (x: Partial<SIM.Person>) => { Object.assign(p, x); p.task = undefined; SIM.chooseTask(t, p); return p.task as SIM.Task | undefined; };
@@ -40,8 +47,8 @@ SCENARIER.barnnatt = {
       if (k?.act === 'samtal') { prat++; const d = (k.until - t.now) / SIM.MIN; if (d > SIM.VAL.nattPrat + SIM.VAL.nattPratSpann + 5) pratLangd = false; }
     }
     return [
-      [`det finns barn med en egen natt (${barn.length})`, barn.length > 0],
-      [`ett utvilat barn går inte fram och tillbaka mellan sängen och elden (högst ${mest} byten på fyra timmar)`, mest <= 2],
+      [`det finns barn med en egen natt (${barnen})`, barnen > 0],
+      [`ett utvilat barn går inte fram och tillbaka mellan sängen och elden (${oroliga} av ${NATTER} nätter med tre byten eller fler på fyra timmar, som mest ${Math.max(...mest)})`, oroliga <= NATTER / 10],
       [`ett trött barn sover (${sover} av 1000)`, sover >= 750],
       [`ett barn som saknar umgänge sitter med de vuxna (${prat} av 1000)`, prat >= 500],
       ['barnets samtal har de vuxnas längd (VAL.nattPrat och nattPratSpann)', pratLangd],

@@ -15,8 +15,9 @@ SCENARIER.stenring = {
     let h = 0;
     // stenarna i förrådet när ringen lades (den läggs före det första försöket), mot det byn vill ha kvar när ringen är lagd:
     // stenarna går också till annat (kokgropen, nätets sänken, steg 10.11.4), och förrådsmålet räknar det
-    let kvar = Infinity, mal = 0;
-    while (!s.fire.lightings && h < 24 * 4 * 12) { kor(s, 1 / 12); h++; if (s.fire.ring && kvar === Infinity) { kvar = amountOf(s, 'sten'); mal = materialBuffert(s, 'sten'); } }
+    // den som samlar tar en full börda medan hen ändå är där, så en vändas börda får ligga över
+    let kvar = Infinity, mal = 0, borda = 0;
+    while (!s.fire.lightings && h < 24 * 4 * 12) { kor(s, 1 / 12); h++; if (s.fire.ring && kvar === Infinity) { kvar = amountOf(s, 'sten'); mal = materialBuffert(s, 'sten'); borda = Math.max(...living(s).map(p => SIM.bordaAv(s, p, 'sten'))); } }
     h /= 12;
     const tand = s.fire.lightings > 0, ring = !!s.fire.ring;
     Object.assign(s.fire, { lit: false, fuel: 0, emberUntil: undefined }); // elden slocknar
@@ -105,7 +106,7 @@ SCENARIER.stenring = {
       [`den som hämtar tändmaterial (${valt ? 'vald' : 'inte vald'}) fortsätter på en plats utan bär (${fortsatt ? 'ja' : 'nej'}) och slutar när det räcker (${slutat ? 'ja' : 'nej'})`, valt && fortsatt && slutat],
       [`flinta till en yxa letas inte när maten är knapp (${yxaSvalt} som samlar letar), men när den räcker (${yxaMat}); flinta till elden inte heller när byn svälter (${eldSvalt}), men när maten räcker (${eldMat}) (steg 2.12.3)`, yxaSvalt.startsWith('0 ') && !yxaMat.startsWith('0 ') && eldSvalt.startsWith('0 ') && !eldMat.startsWith('0 ')],
       [`stenar samlas och elden tänds (efter ${h} timmar)`, tand],
-      [`stenarna blir en ring runt elden (${kvar.toFixed(1)} stenar kvar i förrådet, byn vill ha ${mal} till annat)`, ring && kvar < Math.max(1, mal + 1)],
+      [`stenarna blir en ring runt elden (${kvar.toFixed(1)} stenar kvar i förrådet, byn vill ha ${mal} till annat, en vändas börda är ${borda.toFixed(0)})`, ring && kvar <= mal + borda + 1e-9],
       ['elden tänds med flinta, gniststen finns inte', s.fire.log.some(e => e.k === 'tänd') && !(s.stackar ?? []).some(a => a.k === 'gniststen')],
       ['ringen ligger kvar när elden slocknat', !!s.fire.ring],
     ];

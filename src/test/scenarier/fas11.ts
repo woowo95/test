@@ -5666,7 +5666,7 @@ SCENARIER.vacktskog = {
 
 SCENARIER.aterbygge = {
   lang: true,
-  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök',
+  text: 'Återbygget (steg 11.13.22, minnesbild och byggMinne i vacktsomna.ts): när byn väcks igen byggs den efter raden med minnesbilden som grund. Platsen, husen, gravarna, lagerplatserna, fälten och hagen är desamma, fälten får ägare bland hushållen som kan odla, de fasta personerna finns kvar och byn lägger inget nytt förrådshus vid varje besök. Byn jämförs direkt när den byggts upp, innan den hunnit göra något: det byn sedan bygger räknas inte',
   kor: () => {
     const s = SIM.cloneState(testBy(3)), vl = s.varld!, hb = SIM.byPlats(vl, vl.huvud!)!;
     const r = hb.grannar!.map(g => SIM.varldPlatsNr(vl, g.nr)).filter(p => p?.k === 'by' && p.by !== undefined && SIM.radNr(vl, p.by)!.tal.folk > 0).map(p => SIM.radNr(vl, p!.by!)!).sort((a, c) => c.tek.length - a.tek.length)[0]!;
@@ -5693,6 +5693,7 @@ SCENARIER.aterbygge = {
     const fasta = r.fasta.filter(f => f.dor === undefined).map(f => f.namn);
     const b2 = SIM.vackTest(s, r.nr)!, c = bild(b2);
     SIM.step(b2, 2 * 3600);
+    const c2 = bild(b2); // det byn själv byggt under besöket hör till den när den somnar
     SIM.vackTest(s, r.nr);
     const d = bild(SIM.vackTest(s, r.nr)!);
     const lika = (x: string[], y: string[]) => JSON.stringify(x) === JSON.stringify(y);
@@ -5708,7 +5709,7 @@ SCENARIER.aterbygge = {
       [`fälten har ägare som kan odla (${c.agda} av ${c.falt.length})`, c.agda > 0 && c.agare],
       ['hagen ligger kvar med staketet runt om', lika(a.hagar, c.hagar) && c.hel],
       [`de fasta personerna finns kvar (${fasta.length})`, fasta.every(n => c.namn.has(n))],
-      [`inget nytt förrådshus vid varje besök (${a.forrad}, ${c.forrad}, ${d.forrad})`, c.forrad === a.forrad && d.forrad === a.forrad],
+      [`inget nytt förrådshus när byn byggs upp igen (${a.forrad} blev ${c.forrad}, ${c2.forrad} blev ${d.forrad})`, c.forrad === a.forrad && d.forrad === c2.forrad],
     ];
   },
 };

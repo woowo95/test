@@ -98,6 +98,8 @@ export const varldEfter = (minDygn: number, dygn: number): State => {
   if (!VARLDAR.has(k)) { const w = SIM.cloneState(testBy(minDygn)); w.now += dygn * DAY; SIM.varldSteg(w); VARLDAR.set(k, w); }
   return SIM.cloneState(VARLDAR.get(k)!);
 };
+// samma by med andra slumptal: byns och folkets följder flyttas n steg, så att samma läge kan prövas många gånger (n = 0 är byn som den är)
+export const annanSlump = (s: State, n: number): State => { for (const r of [s.rngs, ...s.people.map(p => p.rngs)]) if (r) for (const k of Object.keys(r) as SIM.Strom[]) r[k] = (r[k]! + n * 7919) | 0; return s; };
 export const kor = (s: State, timmar: number, varje?: (s: State) => void) => { for (let i = 0; i < timmar * STEG_TIM; i++) { step(s, BEAT); varje?.(s); } };
 // klockan h samma dag, i testernas tidszon (UTC, se utc.ts; ett scenario med env: STOCKHOLM får svensk tid)
 export const klockan = (s: State, h = 10) => { s.now = new Date(s.now).setHours(h, 0, 0, 0); };
