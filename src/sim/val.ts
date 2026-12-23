@@ -88,7 +88,7 @@ const kanLyfta = (s: State, p: Person, k: string) => !SAKER[k]?.lyft || ryms(s, 
 // hur många av saken k p bär i händerna på en tur (det tunga: så många som ryms, steg 10.10.2)
 const iHandenAv = (s: State, p: Person, k: string) => { const r = ryms(s, p), w = viktOf(k); let n = 0; while (n < 20 && r({ [k]: (n + 1) * w })) n++; return n; };
 const stackPa = (s: State, x: number, y: number, k: string) => Math.floor((s.stackar ?? []).filter(q => q.x === Math.floor(x) && q.y === Math.floor(y) && q.k === k).reduce((a, q) => a + q.n, 0) + 1e-9);
-import { allows, amountOf, avbryt, carryKind, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf } from './lager';
+import { allows, amountOf, avbryt, carryKind, helt, iHelaForradet, iRackhall, narmasteMed, fetchSpot, flodUndan, haulJob, isStored, timKvar, zoneAt, zonesOf } from './lager';
 import { BYGG, avail, bedFor, bitItem, buildJob, fotas, klinas, lacks, siteOf } from './bygg';
 import { FALLOR, type Mjarde, kanVittja, timTillFull, trasig } from './fisk';
 import { arBrygga, bitAt, bitsOf, blocked, freeNear, friUteNear, husById, roomAt } from './byggnad';
@@ -665,8 +665,6 @@ const arbBehov = (s: State) => s.arbBehov ?? (arbetsTimme(s), s.arbBehov!);
 type Niva = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 // det valet vet om personen; farorna räknas första gången en rad frågar och gäller hela valet
 interface Ctx { stall?: ReturnType<typeof stallaVal>; betj?: ReturnType<typeof betjanVal>; kop?: Kopval; kopV?: Kopval; kunder?: Record<string, Erbjudande | undefined>; s: State; p: Person; v: Val; a: number; lazy: number; light: boolean; f?: Faror; d?: Dag; forb?: boolean; fb?: Record<string, { sc: number; gor: () => void } | undefined>; rd?: Record<string, unknown>; bord?: { x: number; y: number } | null }
-// så stor del av det var och en skaffar som blir ens eget (delning.ts)
-const egenDel = (s: State) => 1 - (s.delning?.andel ?? 1);
 const faror = (c: Ctx) => c.f ??= dangers(c.s);
 // Förbättra dämpas mjukt (steg 10.11.20): när hungern är en fara tas raderna på Förbättra och projekten med chansen VAL.projFara
 // (en dragning per val), som bygget dämpas (byggDampning). Kylan dämpar inget (steg B.74): den som fryser värmer sig först genom
@@ -733,8 +731,7 @@ export interface Arbete {
   poang?: (c: Ctx) => number; full?: (c: Ctx) => boolean;
   // poängen är också chansen att raden blir av (Rädda, steg 16.3.87): raderna prövas i poängens ordning, var och en med chansen
   // min(1, poängen), så att det som håller längre tas mer sällan
-  // Är chansen en egen funktion är poängen bara vikten mot de andra raderna på nivån (den egna maten och veden, steg 16.3.408)
-  chans?: true | ((c: Ctx) => number);
+  chans?: true;
   // ett pass (vaktpasset): den som har börjat göra handlingen pass håller på med den tills raden inte längre väljer den,
   // och bara Fara och Nöd (nivå 1–2) går före (fliken Människan, Nattvakten)
   pass?: Act;
@@ -1117,10 +1114,8 @@ export const ARBETEN: readonly Arbete[] = [
     full: c => radFull(c.s, c.p, 'mat') && !faror(c).svalt,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.mat.act, `Byn behöver mat, byns mat räcker ${dygn(d.fdBy)}${d.fd - d.fdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } }, // raden har poäng bara när byns egen mat är under målet, och skälet säger det talet (steg 15.1.1)
   // den egna maten är en rad för personen och familjen (Förråden, bufferten per jag), ingen spärr: den har inga arbetare att fylla
-  // raden väger efter den del av fångsten som går till familjen: wEgen gånger det byn inte delar (egenDel), och passet tas med den
-  // delen som chans (steg 16.3.408): resten av passet är mat till byn, och den vägs av raden mat och på Förbättra mot taket. Delar byn
-  // nästan allt fylls den egna bufferten knappt av ett pass, och utan chansen gick alla efter egen mat före bygget och projekten
-  { id: 'egenMat', niva: 6, nar: 'dag', chans: c => egenDel(c.s), poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * egenDel(c.s) * d.rad.mat.sc : 0; },
+  // raden väger efter den del av fångsten som går till familjen: wEgen gånger det byn inte delar (s.delning.andel)
+  { id: 'egenMat', niva: 6, nar: 'dag', poang: c => { const d = dag(c); return d.works && d.wEgen > 0 ? d.wEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.mat.sc : 0; },
     prova: c => { const d = dag(c); arbeta(c, d.rad.mat.act, `Behöver egen mat, har för ${dygn(d.egen)}`); return true; } },
   // skaffar genom byte (steg 14.1.15, kopbuffert.ts): samma behov som samlandet, gånger vad en timme köpande ger mot en timme samlande
   // affärsarbetet och kundens köp vägs mot det andra arbetet under Försörjning (steg 15.1.100): kroppens behov går före, och kön och väntetiden ger poängen
@@ -1136,8 +1131,8 @@ export const ARBETEN: readonly Arbete[] = [
   { id: 'ved', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wdBy < d.vedMalBy ? d.wWood * d.rad.ved.sc : 0; },
     full: c => radFull(c.s, c.p, 'ved') && !faror(c).kyla,
     prova: c => { const d = dag(c); forByn(c); arbeta(c, d.rad.ved.act, `Byn behöver ved, byns ved räcker ${dygn(d.wdBy)}${d.wd - d.wdBy >= 0.5 ? ', resten är familjernas' : ''}`); return true; } },
-  // den egna veden, som den egna maten: familjens ved under familjens del av bufferten, gånger det byn inte delar, och chansen som den egna maten
-  { id: 'egenVed', niva: 6, ute: true, chans: c => egenDel(c.s), poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * egenDel(c.s) * d.rad.ved.sc : 0; },
+  // den egna veden, som den egna maten: familjens ved under familjens del av bufferten, gånger det byn inte delar
+  { id: 'egenVed', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works && d.wVedEgen > 0 ? d.wVedEgen * (1 - (c.s.delning?.andel ?? 1)) * d.rad.ved.sc : 0; },
     prova: c => { const d = dag(c); arbeta(c, d.rad.ved.act, `Behöver egen ved, har för ${dygn(d.vedEgen)}`); return true; } },
   { id: 'tand', niva: 6, ute: true, poang: c => { const d = dag(c); return d.works ? d.wTand * d.rad.tand.sc : 0; }, // efter det som fattas (steg 13.8.5)
     full: c => radFull(c.s, c.p, 'tand'),
@@ -1244,7 +1239,7 @@ function valjTask(s: State, p: Person) {
       if (r.poang) { // raderna med poäng på nivån vägs mot varandra en gång (steg 6.2.18)
         if (vagd === r.niva) continue;
         vagd = r.niva;
-        for (const { r: w, sc } of vinnare(c, POANGRADER[r.niva].filter(galler))) { if (w.vila) break; if (w.chans && !(pass && w.pass === pass) && !(rnd(s, 'val', p) < (w.chans === true ? sc : w.chans(c)))) continue; if (prova(w)) { rad = w; return true; } } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda) eller sin egen, utom ett pass som pågår (steg 16.3.317)
+        for (const { r: w, sc } of vinnare(c, POANGRADER[r.niva].filter(galler))) { if (w.vila) break; if (w.chans && !(pass && w.pass === pass) && !(rnd(s, 'val', p) < sc)) continue; if (prova(w)) { rad = w; return true; } } // vinner fritiden görs inget sämre på nivån; en rad med chans tas med chansen poängen (Rädda), utom ett pass som pågår (steg 16.3.317)
         continue;
       }
       if ((r.arbetar || r.forb) && !dag(c).works || r.forb && !forbNu(c)) continue; // villkoren i den ordning raderna prövade dem
@@ -1574,7 +1569,10 @@ export function jagVikt(s: State, p: Person, k: Resurs, dygn: number, mer: numbe
   const by = dygn * R.bynsAndel(s), malBy = b * delas, takBy = lyxtak(s, k, mer) * delas;
   const under = (x: number, mal: number) => clamp(FORRAD.behovTomt - x / mal * (FORRAD.behovTomt - R.min), R.min, FORRAD.behovMax);
   const wBy = (malBy > 0 && by < malBy ? under(by, malBy) : R.min * resursKvar(k, by, malBy, takBy)) * omtanke(s, p);
-  const fam = R.famDygn(s, familjOf(s, p.id)), malFam = b * (1 - delas) * (R.egenFull ?? 1) + extraFam;
+  // i hela saker (steg 16.3.408): familjens del av det byn gör av med på ett dygn är per, och gränsen är så många hela saker. Delar byn
+  // nästan allt är gränsen mindre än en hel sak, och då finns inget eget förråd att fylla: det man skaffar blir byns, och byns rad väger det
+  const f = familjOf(s, p.id), per = R.perDygn(s) * Math.max(1, f.length) / Math.max(1, living(s).length);
+  const fam = R.famDygn(s, f), malFam = per > 0 ? helt((b * (1 - delas) * (R.egenFull ?? 1) + extraFam) * per) / per : 0;
   // personen sin för det egna (spärren, steg 13.9.6): den som själv har resursen (sin egen, byns och familjens, radens jagDygn) för
   // kortare tid än egenFull gånger bufferten arbetar för den, hur fullt byns förråd än är (steg 3.10.26, 13.8.6)
   const nod = b * (R.egenFull ?? 1), jag = R.jagDygn(s, p), wJag = jag < nod ? FORRAD.behovTomt - jag / nod * (FORRAD.behovTomt - R.min) : 0;
