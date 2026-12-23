@@ -6791,7 +6791,7 @@ SCENARIER.farannara = {
     const varg = () => {
       const s = ny(), m = mitt(s), p = ensam(s), ute = platsVid(s, m, 30), at = ute && platsVid(s, ute, AVST, q => Math.hypot(q.x - m.x, q.y - m.y) > 30);
       if (!ute || !at) return undefined;
-      sta(s, p, ute);
+      sta(s, p, ute, 'sova'); // hen sover ute och går inte undan
       s.vargar = [{ id: s.vargNr = 1, vargar: [10_000_008, 10_000_009], x: at.x, y: at.y, mx: ute.x, my: ute.y, gar: s.now + 48 * HOUR, hunger: 0.9, gor: 'anfaller', byte: p.id }];
       const f = s.vargar[0]!;
       return prov(s, () => f.gor === 'anfaller' ? [f] : []);
@@ -6801,7 +6801,7 @@ SCENARIER.farannara = {
       if (!at) return undefined;
       sta(s, p, m);
       s.retade = [{ x: at.x, y: at.y, slut: s.now + SIM.BIN.retadTid * SIM.MIN, st: 1 }];
-      p.task = { act: 'samla', phase: 'go', tx: at.x, ty: at.y, until: 0, carry: 0 } as SIM.Task; // hen går rakt mot boet
+      p.task = { act: 'promenad', phase: 'go', tx: at.x, ty: at.y, until: s.now + HOUR, carry: 0, dark: !SIM.isLight(s.now), why: 'prov' } as SIM.Task; // hen går rakt mot boet
       return prov(s, () => s.retade ?? []);
     };
     const hot = { 'gänget som väntar': rovare(false), 'gänget som anfaller': rovare(true), 'vargflocken som anfaller': varg(), 'det uppretade boet': bin() };
