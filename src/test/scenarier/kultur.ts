@@ -2136,7 +2136,7 @@ function bokBy(seed: number, tek: string, dygn: number) {
 }
 SCENARIER.bok = {
   lang: true,
-  text: 'Steg 10.6.6 och 16.3.228: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den. Läsningen räknas per tid, i pass om högst 10 minuter, och tar minst dubbelt så lång tid som att gå i lära; i en by som lever som vanligt väljer folk själva att läsa, och någon lär sig tekniken ur boken',
+  text: 'Steg 10.6.6, 16.3.228 och 16.3.230: böcker. Vid snickarbänken, och bara där, binds 8 blad mellan 2 plankor till en tom bok (5 minuter), som fylls del för del, högst 8 delar av samma slag. Den som kan en teknik skriver en handbok, helst om det få i byn kan, och den som läser den lär sig tekniken utan lärare, så att konsten inte dör med den sista som kunde den: krönikan säger att den står kvar i boken och inte att den dog, och den räknas inte som förlorad. Läsningen räknas per tid, i pass om högst 10 minuter, och tar minst dubbelt så lång tid som att gå i lära; i en by som lever som vanligt väljer folk själva att läsa, och någon lär sig tekniken ur boken',
   kor: () => {
     const { skrivKlar, lasKlar, skrivLust, bokPlats, runstenTimme, setAmount, amountOf, tingOf, lightLevel, knows, STATIONER, SKRIFT } = SIM;
     const s = createState(1, START), v = SIM.living(s).filter(r => SIM.ageOf(r, s.now) >= SIM.ALDER.vuxen);
@@ -2157,6 +2157,19 @@ SCENARIER.bok = {
     skrivKlar(s, p);
     const del = bok?.delar?.[0];
     const annat = bokPlats(s, 'poesi');
+    // samma död i två kopior av byn, med och utan boken (steg 16.3.230): vad krönikan får för rader och hur många tekniker som räknas som förlorade
+    const doden = (c: SIM.State, id: number) => {
+      const n = c.hist?.kronika.length ?? 0, f = c.stat?.tekForlorad ?? 0;
+      SIM.die(c, SIM.byId(c, id)!, 'alderdom'); runstenTimme(c);
+      const rader = (c.hist?.kronika ?? []).slice(n).map(k => String(k[1]));
+      return { dog: rader.some(r => /dog konst/.test(r)), kvar: rader.some(r => r.includes('konsten står kvar')), forlorade: (c.stat?.tekForlorad ?? 0) - f };
+    };
+    const medBok = SIM.cloneState(s), utanBok = SIM.cloneState(s);
+    utanBok.ting = tingOf(utanBok).filter(t => t.k !== 'bok');
+    const dodMed = doden(medBok, p.id), dodUtan = doden(utanBok, p.id);
+    const arvtagare = SIM.byId(medBok, q.id)!; arvtagare.tek = { ...(arvtagare.tek ?? {}), garvning: 1 }; runstenTimme(medBok); // nästa som lärt sig den ur boken dör också
+    const dodIgen = doden(medBok, q.id);
+    const dodRad = (d: typeof dodMed) => `${d.kvar ? 'står kvar i boken' : 'inget om boken'}, ${d.dog ? 'dog' : 'dog inte'}, ${d.forlorade} förlorade`;
     p.died = s.now; runstenTimme(s);
     const kr2 = !!s.hist?.kronika.some(k => String(k[1]).includes('konsten står kvar'));
     // läsaren (steg 16.3.228): passen är så långa som läslusten i valet ger (lasVal), mitt på dagen; i intelligens int
@@ -2183,6 +2196,9 @@ SCENARIER.bok = {
       [`den som ensam kan garvning skriver en del om tekniken i boken (${lust?.slag ?? 'ingen lust'}: ${del?.titel ?? 'ingen del'})`, del?.slag === 'kunskap' && del.tek === 'garvning' && (bok?.delar?.length ?? 0) <= SKRIFT.bokDelar],
       [`en del av ett annat slag tas inte emot (${annat ? 'tas emot' : 'tas inte emot'})`, !annat],
       [`hen dör, och krönikan säger att konsten står kvar i boken (${kr2 ? 'ja' : 'nej'})`, kr2],
+      [`när den sista som kan garvningen dör säger krönikan att den står kvar i boken men inte att konsten dog, och ingen teknik räknas som förlorad (${dodRad(dodMed)})`, dodMed.kvar && !dodMed.dog && dodMed.forlorade === 0],
+      [`samma död utan boken: konsten dog och räknas som förlorad (${dodRad(dodUtan)})`, !dodUtan.kvar && dodUtan.dog && dodUtan.forlorade === 1],
+      [`dör också nästa som kunde den skrivs raden om boken igen (${dodRad(dodIgen)})`, dodIgen.kvar && !dodIgen.dog && dodIgen.forlorade === 0],
       [`en annan läser och kan tekniken (${medel.kan ? `efter ${medel.n} pass` : 'kan den inte'}), i pass om högst ${SKRIFT.lasBokMin} minuter (det längsta ${medel.langst.toFixed(1)})`, medel.kan && medel.langst <= SKRIFT.lasBokMin + 1e-6 && medel.langst > SKRIFT.lasMin],
       [`en medelmåttig läsare behöver minst dubbelt så många timmar med boken (${medel.tim.toFixed(1)}) som en lärling hos mästaren (${larTim.toFixed(1)})`, medel.kan && knows(elev, tek) && medel.tim >= 2 * larTim - 0.05],
       [`en läsare med 16 i intelligens lär sig fortare (${klok.tim.toFixed(1)} timmar mot ${medel.tim.toFixed(1)})`, klok.kan && klok.tim < medel.tim],

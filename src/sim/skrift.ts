@@ -234,7 +234,9 @@ export function runstenTimme(s: State) {
   for (const tr of s.tron ?? []) { const har = heligaStenar(s, tr).length > 0 || bockerna(s).some(b => b.delar?.some(k => k.slag === 'helig' && k.tro === tr.id)); if (har) tr.skrift = true; else delete tr.skrift; } // om tron har en helig skrift (steg 10.6.3): en helig sten eller de heliga kvädena i en bok (steg 12.1.61)
   // handböckerna (steg 10.6.6): när den sista som kunde en teknik är borta säger krönikan att konsten står kvar i boken
   for (const b of bockerna(s)) for (const k of b.delar ?? []) {
-    if (!k.tek || k.ensam || living(s).some(q => !q.gast && knows(q, k.tek!))) continue;
+    if (!k.tek) continue;
+    if (living(s).some(q => !q.gast && knows(q, k.tek!))) { delete k.ensam; continue; } // någon har lärt sig den ur boken: dör också hen skrivs raden igen (steg 16.3.230)
+    if (k.ensam) continue;
     k.ensam = true;
     const rad = `Ingen i byn kan längre ${goraUtan(TEK[k.tek]!)}, men konsten står kvar i ${gen(k.av.namn)} bok.`;
     log(s, rad, 'skill', [k.av.id]); kronika(s, rad, 'runsten');
