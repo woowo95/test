@@ -8202,7 +8202,7 @@ SCENARIER.gastdod = {
 };
 
 SCENARIER.rutansfolk = {
-  text: 'Steg 16.3.427: fliken Folket i byns ruta på världskartan visar byns kända personer som lever och är hemma (Grannbyns folk). En gäst som gått hem står i fliken. Den som är gäst i huvudbyn eller på färd gör det inte förrän hen kommit hem, och den som dött gör det inte, vare sig hen är känd från ett besök, en av radens fasta personer eller båda',
+  text: 'Steg 16.3.427: fliken Folket i byns ruta på världskartan visar byns kända personer som lever och är hemma (Grannbyns folk). En gäst som gått hem står i fliken. Den som är gäst i huvudbyn eller på färd gör det inte förrän hen kommit hem, och den som dött gör det inte, vare sig hen är känd från ett besök, en av radens fasta personer eller båda, och vare sig hen dog i huvudbyn, på en färd eller av ålder; hen kommer inte tillbaka när byn glömt sina döda',
   kor: () => {
     const s = utanFarder(SIM.cloneState(testBy(10))), vl = s.varld!, fodd = s.now - 30 * SIM.DAY;
     const r = vl.rader!.find(x => x.syn && x.nr !== vl.huvud && SIM.lever(vl, x) && SIM.radLedare(x) && vl.platser!.some(q => q.by === x.nr));
@@ -8230,9 +8230,37 @@ SCENARIER.rutansfolk = {
       [`gästen som gått hem står i fliken, men inte den som är kvar som gäst, den på färd eller den döda (${sen.join(', ')})`, kp?.borta !== undefined && lika(sen, [led.namn, 'Hemma', 'Fasthemma', 'Hemkomne'])],
       [`när färden och den andra gästen kommit hem visas de också (${sist.join(', ')})`, lika(sist, [led.namn, 'Hemma', 'Fasthemma', 'Hemkomne', 'Gästen', 'Färdaren', 'Fastfärdaren'])],
       [`ledaren står som ledare (${rutan?.roll})`, rutan?.roll === 'Ledare'],
+      ...rutansdoda(s, r, folket),
     ];
   },
 };
+// tre ur byn som varit gäster och gått hem: två ur färdfolket (också radens fasta, med en dödsdag framåt) och en handlare som bara
+// är känd. En dör på en färd, en når sin dödsdag och handlaren dör på vägen
+function rutansdoda(s: SIM.State, r: SIM.VarldRad, folket: () => string[]): [string, boolean][] {
+  const vl = s.varld!, k = r.syn!, NAMN = ['Färddöd', 'Gammal', 'Köpman'], z = SIM.zoneOf(s)!, fodd = s.now - 40 * SIM.DAY;
+  const star = () => NAMN.filter(n => folket().includes(n)), fast = () => SIM.fastaI(r, s.now).filter(p => NAMN.includes(p.namn)).map(p => p.namn);
+  for (const [i, namn] of NAMN.slice(0, 2).entries()) r.fasta.push({ namn, kon: 'm', fodd, roll: 'fard', dor: s.now + (i ? 2 : 30) * SIM.DAY });
+  k.personer.push({ namn: 'Köpman', sex: 'm', roll: 'handlare', fodd });
+  const fl = rovarGang(s, 3, { x: z.x + z.w / 2 + 12, y: z.y + z.h / 2 }, { klan: k.id });
+  for (const [i, id] of fl.folk.entries()) { const p = SIM.gastAv(s, id)!; p.name = NAMN[i]!; p.sex = 'm'; p.born = fodd; }
+  const gaster = star();
+  for (const id of [...fl.folk]) SIM.gastGar(s, id, true);
+  const hemma = star(), kanda = NAMN.filter(n => k.personer.some(q => q.namn === n && q.borta !== undefined));
+  const f = { id: 990428, fran: r.nr, till: vl.huvud!, g: 'mat', n: 0, t0: s.now, t1: s.now + SIM.DAY, folk: ['Färddöd', 'Köpman'] } as SIM.RadFard;
+  vl.farder!.push(f); s.now += SIM.HOUR; SIM.fardDoda(vl, f, 2, s.now); vl.farder = vl.farder!.filter(x => x !== f);
+  const efterFard = star(), fastFard = fast();
+  s.now += 3 * SIM.DAY;
+  const efterAlder = star(), fastAlder = fast();
+  const ny = { ...f, id: 990429, t0: s.now, t1: s.now + SIM.DAY, folk: undefined } as SIM.RadFard; // nästa färd: byn glömmer de döda ur färdfolket
+  SIM.namnFolk(s, vl, ny, 2);
+  const glomda = !r.fasta.some(q => NAMN.includes(q.namn)), sist = star();
+  return [
+    [`tre till är gäster (${gaster.join(', ') || 'ingen'} i fliken) och går hem: de är kända (${kanda.join(', ')}) och står i fliken (${hemma.join(', ')})`, !gaster.length && kanda.length === 3 && hemma.length === 3],
+    [`de två som dog på en färd står inte i fliken, den som lever gör det (${efterFard.join(', ')}; i byn: ${fastFard.join(', ')})`, efterFard.join() === 'Gammal' && fastFard.join() === 'Gammal'],
+    [`när hens dödsdag passerat gör hen det inte heller (${efterAlder.join(', ') || 'ingen'}; i byn: ${fastAlder.join(', ') || 'ingen'})`, !efterAlder.length && !fastAlder.length],
+    [`och ingen av dem kommer tillbaka när byn glömt sina döda (${sist.join(', ') || 'ingen'}) eller går på nästa färd (${ny.folk?.join(', ')})`, glomda && !sist.length && ny.folk?.length === 2 && !ny.folk.some(n => NAMN.includes(n))],
+  ];
+}
 
 SCENARIER.sandebudgava = {
   text: 'Steg 16.3.243: det budet bär är budets ting (Grannbyns bud i huvudbyn). Ett bud med gåva (högar av skinn och ved, en yxa och en behållare med vätska i) går mot byn. Dör det före samtalet, i en strid, av sjukdom eller i en brand, ligger allt som hela saker på rutan där hen dog, inget försvinner eller blir till, och en bybo kan bära in det. Hinner det tala läggs allt i förrådet och loggen säger det. En sparad by med gåvan i gästraden får den som ting',

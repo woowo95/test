@@ -4,7 +4,7 @@
 // (kropp, gast.ts) kommer som den är; de andra byggs med sitt namn, kön och födelsedag, och ledaren med egenskaperna ur sin
 // nyckel (fastEgenskaper). Den som är död är inte där. När bybor från huvudbyn kommer på
 // besök har de sina relationer med de fasta (KlanPerson.rels, gast.ts), och när de går hem följer det som hänt med tillbaka
-import type { KlanPerson } from './klaner';
+import { dodI, type KlanPerson } from './klaner';
 import { fastEgenskaper, radLedare } from './radperson';
 import type { FastPerson, VarldRad } from './radtal';
 import { newPerson, nyPerson, relKey, relKopia } from './folk';
@@ -26,10 +26,10 @@ export function ledEg(r: VarldRad | undefined, t: number, namn = r ? radLedare(r
 }
 export function fastaI(r: VarldRad, t: number): { namn: string; kon: 'm' | 'k'; fodd?: number; roll: string; kp?: KlanPerson; fp?: FastPerson }[] {
   const ut: ReturnType<typeof fastaI> = [];
-  const doda = new Set((r.syn?.doda ?? []).map(d => d.namn));
-  for (const kp of r.syn?.personer ?? []) if (!doda.has(kp.namn)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
+  const dod = dodI(r.syn, r.fasta, t);
+  for (const kp of r.syn?.personer ?? []) if (!dod(kp)) ut.push({ namn: kp.namn, kon: kp.sex, fodd: kp.fodd, roll: kp.roll, kp });
   for (const fp of r.fasta) {
-    if (fp.dor !== undefined && fp.dor <= t) continue;
+    if (dod({ namn: fp.namn, sex: fp.kon })) continue;
     const q = ut.find(x => x.namn === fp.namn);
     if (q) q.fp = fp; // (hövdingen är radens ledare: egenskaperna ur nyckeln)
     else ut.push({ namn: fp.namn, kon: fp.kon, fodd: fp.fodd, roll: fp.roll, fp });

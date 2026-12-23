@@ -32,9 +32,12 @@ export function namnFolk(s: State, vl: Varlden, f: RadFard, n: number) {
   const r = radNr(vl, f.fran);
   if (!r) return;
   const ute = new Set([...(vl.farder ?? []).flatMap(x => x !== f && x.fran === f.fran ? x.folk ?? [] : []), ...r.syn ? iHuvudbyn(s, r.syn) : []]), led = radLedare(r)?.namn;
-  // de döda av radens färdfolk glöms, så att listan inte växer
+  // de döda av radens färdfolk glöms, så att listan inte växer: också bland de kända, annars levde den som varit gäst igen utan sin
+  // dödsdag (steg 16.3.427). Den som är ute (ute) glöms när hen är tillbaka
   const l = r.ledare === undefined ? undefined : r.fasta[r.ledare];
-  r.fasta = r.fasta.filter(p => p.roll !== 'fard' || p.dor === undefined || p.dor > f.t0);
+  const glom = r.fasta.filter(p => p.roll === 'fard' && p.dor !== undefined && p.dor <= f.t0 && !ute.has(p.namn));
+  r.fasta = r.fasta.filter(p => !glom.includes(p));
+  if (r.syn && glom.length) r.syn.personer = r.syn.personer.filter(q => !glom.some(p => p.namn === q.namn && p.kon === q.sex));
   if (l) r.ledare = r.fasta.indexOf(l);
   const pool = fastaI(r, f.t0).filter(p => p.namn !== led && p.roll !== 'hovding' && p.kp?.id === undefined && !ute.has(p.namn) && (p.fodd === undefined || f.t0 - p.fodd >= FARDFOLK.vuxen * DAY));
   const folk: string[] = [];
@@ -45,10 +48,10 @@ export function namnFolk(s: State, vl: Varlden, f: RadFard, n: number) {
   }
   const forst = f.anfall ? pool.filter(p => p.roll === 'rovare') : []; // de som rövat förut går på plundringen igen
   for (const p of [...forst, ...pool.filter(q => !forst.includes(q) && q.roll !== 'handlare' && q.roll !== 'rovare'), ...pool.filter(q => q.roll === 'handlare')]) if (folk.length < n && !folk.includes(p.namn)) folk.push(p.namn);
-  const tagna = new Set([...fastaI(r, f.t0).map(p => p.namn), ...ute, ...folk]);
+  const tagna = new Set([...fastaI(r, f.t0).map(p => p.namn), ...(r.syn?.doda ?? []).map(d => d.namn), ...r.fasta.map(p => p.namn), ...ute, ...folk]);
   for (let i = 0; folk.length < n && i < n + 40; i++) {
     const p = nyFast(vl, r, f, i);
-    if (tagna.has(p.namn)) continue; // två i samma by heter inte lika
+    if (tagna.has(p.namn)) continue; // två i samma by heter inte lika, och ingen ny som en av de döda
     tagna.add(p.namn); r.fasta.push(p); folk.push(p.namn);
   }
   if (folk.length) f.folk = folk;
@@ -65,7 +68,7 @@ export function fardDoda(vl: Varlden, f: RadFard, n: number, t: number) {
   if (!f.folk || !r) return;
   const doda = new Set((r.syn?.doda ?? []).filter(d => d.t >= f.t0).map(d => d.namn)), kanda = f.folk.filter(q => doda.has(q)).slice(0, n), rest = f.folk.filter(q => !kanda.includes(q));
   const ut = [...kanda, ...rest.splice(Math.max(0, rest.length - (n - kanda.length)))];
-  for (const namn of ut) { const p = r.fasta.find(q => q.namn === namn && q.roll !== 'ledare'); if (p) p.dor = Math.min(p.dor ?? t, t); else if (r.syn) r.syn.personer = r.syn.personer.filter(q => q.namn !== namn || q.roll === 'handlare'); }
+  for (const namn of ut) { const p = r.fasta.find(q => q.namn === namn && q.roll !== 'ledare'); if (p) p.dor = Math.min(p.dor ?? t, t); else if (r.syn) r.syn.personer = r.syn.personer.filter(q => q.namn !== namn); }
   f.folk = f.folk.filter(q => !ut.includes(q));
 }
 

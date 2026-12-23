@@ -86,18 +86,27 @@ export function kandIgen(s: State, k: Klan, roll: (q: KlanPerson) => boolean, u:
   const v = [hemma.filter(q => roll(q) && q.kropp), hemma.filter(roll), hemma.filter(q => q.kropp), hemma].find(x => x.length);
   return v ? v[Math.min(v.length - 1, Math.floor(u * v.length))] : null;
 }
+// vem som är död i byn vid tiden t, på ett ställe för de kända och radens fasta personer (steg 16.3.427): den som står bland byns
+// döda (Klan.doda: död i huvudbyn, eller borta när byn krympte) eller är en fast person vars dödsdag passerat (FastPerson.dor:
+// ålder, eller en färd). Frågas av hemmaI, kandaKvar, fastaI (vacktfasta.ts) och kandaKrymper (rad.ts)
+type Namnd = Pick<KlanPerson, 'namn' | 'sex'>;
+export function dodI(k: Klan | undefined, fasta: import('./radtal').FastPerson[] | undefined, t: number): (q: Namnd) => boolean {
+  const doda = new Set((k?.doda ?? []).map(d => d.namn)), fd = new Set((fasta ?? []).flatMap(f => f.dor !== undefined && f.dor <= t ? [f.kon + f.namn] : []));
+  return q => doda.has(q.namn) || fd.has(q.sex + q.namn);
+}
+const radFasta = (s: State, nr: number | undefined) => s.varld?.rader?.find(x => x.nr === nr)?.fasta;
 // de kända som lever: utom dem som inte längre finns i byn (steg 16.1.122)
-export const kandaKvar = (k: Klan) => { const doda = new Set((k.doda ?? []).map(d => d.namn)); return k.personer.filter(q => !doda.has(q.namn)); };
-const sammaGast = (k: Klan, q: Pick<KlanPerson, 'namn' | 'sex'>) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
+export const kandaKvar = (s: State, k: Klan) => { const dod = dodI(k, radFasta(s, k.rad), s.now); return k.personer.filter(q => !dod(q)); };
+const sammaGast = (k: Klan, q: Namnd) => (p: Person) => p.gast?.klan === k.id && p.name === q.namn && p.sex === q.sex;
 // så många från byn huvudbyn känner: de sparade, och gästerna som är här för första gången (de sparas när de går hem, gastHem)
-const kandaFran = (s: State, k: Klan) => kandaKvar(k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
+const kandaFran = (s: State, k: Klan) => kandaKvar(s, k).length + s.people.filter(p => p.gast?.klan === k.id && p.died === undefined && !k.personer.some(q => sammaGast(k, q)(p))).length;
 // namnen på dem från byn som är gäster i huvudbyn just nu (steg 16.3.425)
 export const iHuvudbyn = (s: State, k: Klan): string[] => s.people.flatMap(p => p.gast?.klan === k.id ? [p.name] : []);
 // vem som är hemma i byn med radnumret nr (förbindelsen k, om huvudbyn känner den): den som lever och varken är gäst i huvudbyn
 // eller på färd. Gäller de kända (kandaHemma) och radens fasta personer (byFlikar i ort.ts, steg 16.3.427)
-export function hemmaI(s: State, nr: number | undefined, k?: Klan): (q: Pick<KlanPerson, 'namn' | 'sex'>) => boolean {
-  const ute = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === nr ? f.folk ?? [] : [])), doda = new Set((k?.doda ?? []).map(d => d.namn));
-  return q => !doda.has(q.namn) && !ute.has(q.namn) && !(k && s.people.some(sammaGast(k, q)));
+export function hemmaI(s: State, nr: number | undefined, k?: Klan): (q: Namnd) => boolean {
+  const ute = new Set((s.varld?.farder ?? []).flatMap(f => f.fran === nr ? f.folk ?? [] : [])), dod = dodI(k, radFasta(s, nr), s.now);
+  return q => !dod(q) && !ute.has(q.namn) && !(k && s.people.some(sammaGast(k, q)));
 }
 // de kända som är hemma i sin by
 export const kandaHemma = (s: State, k: Klan): KlanPerson[] => k.personer.filter(hemmaI(s, k.rad, k));
