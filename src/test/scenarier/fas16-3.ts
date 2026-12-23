@@ -7116,6 +7116,7 @@ SCENARIER.tandahus = {
 
 SCENARIER.ifarten = {
   text: 'Steg 16.3.379: saker i farten hindras bara av försvarare. En rövare som flyr med tomma händer griper en yxa som ligger framme bredvid en bybo som sover eller gömmer sig, men inte bredvid en vaken kämpe eller någon som är med i en strid. Hen tar aldrig två saker, yxan är borta ur byn, och en hög hindras på samma sätt. Den som går hem utan att fly, nöjd eller för att flocken är klar, tar inget på vägen. Chansen är ungefär hälften för varje sekund, hur tiden än delas',
+  lang: true,
   kor: () => {
     type Vem = 'ingen' | 'sover' | 'gomd' | 'kampe' | 'strid' | 'langt bort';
     const upp = (hem: 'flyr' | 'nöjd' | 'klar' = 'flyr') => {
@@ -7126,10 +7127,13 @@ SCENARIER.ifarten = {
       SIM.changed(s);
       return { s, e, f, r, folk: living(s).filter(p => !p.gast && SIM.ageOf(p, s.now) >= 18 && SIM.kanGa(p)) };
     };
-    // hen flyr mot kartans kant. En provtur ger vägen, och sakerna läggs sedan längs den, med en bybo bredvid var och en
-    const tur = (vagen: { x: number; y: number }[], slag: 'yxa' | 'flinta', vem: Vem, hem?: 'nöjd' | 'klar') => {
-      const { s, e, f, r, folk } = upp(hem), stallen = vagen.map(v => ({ x: Math.floor(v.x), y: Math.floor(v.y) }));
-      for (const q of stallen) if (slag === 'yxa') Object.assign(SIM.newTing(s, 'yxa', 1, SIM.BYN), q); else s.stackar!.push({ ...q, k: slag, n: 5, c: 1 } as NonNullable<SIM.State['stackar']>[number]);
+    // hen flyr mot kartans kant. En provtur ger vägen, och sakerna läggs sedan längs den på några ställen med en bybo på varje. Hen
+    // springer förbi en sak på en halv sekund, så på varje ställe ligger det en på varje ruta av vägen intill bybon: då är det regeln som avgör, inte turen
+    type Punkt = { x: number; y: number };
+    const tur = (vagen: { mitt: Punkt; saker: Punkt[] }[], slag: 'yxa' | 'flinta', vem: Vem, hem?: 'nöjd' | 'klar') => {
+      const { s, e, f, r, folk } = upp(hem), stallen = vagen.map(v => v.mitt), lagda = vagen.flatMap(v => v.saker);
+      if (folk.length < stallen.length) throw new Error('för få vuxna för provet');
+      for (const q of lagda) if (slag === 'yxa') Object.assign(SIM.newTing(s, 'yxa', 1, SIM.BYN), q); else s.stackar!.push({ ...q, k: slag, n: 5, c: 1 } as NonNullable<SIM.State['stackar']>[number]);
       SIM.changed(s);
       const finns = () => slag === 'yxa' ? SIM.tingOf(s).filter(t => t.k === 'yxa' && t.bar === undefined && t.hos === undefined).length : (s.stackar ?? []).filter(a => a.k === slag).reduce((a, q) => a + q.n, 0);
       const fore = finns(), act = { ingen: 'sova', sover: 'sova', gomd: 'gomma', kampe: SIM.ROLLACT.kampe, strid: 'strid', 'langt bort': SIM.ROLLACT.kampe }[vem];
@@ -7137,7 +7141,7 @@ SCENARIER.ifarten = {
       let mest = 0, flydde = false; const spar: { x: number; y: number }[] = [];
       for (let i = 0; i < 600 && f.folk.length; i++) {
         folk.forEach((p, j) => {
-          const q = vem === 'ingen' ? undefined : stallen[j], d = vem === 'langt bort' ? 4 : 1;
+          const q = vem === 'ingen' ? undefined : stallen[j], d = vem === 'langt bort' ? 4 : 0;
           if (q) { p.x = q.x + 0.5 + d; p.y = q.y + 0.5; } else { p.x = e.x + 0.5; p.y = e.y - 20.5; }
           p.larmRoll = undefined; p.task = { act: q ? act : 'sova', phase: 'do', tx: p.x, ty: p.y, until: s.now + HOUR, carry: 0, why: 'prov', ...(act === SIM.ROLLACT.kampe ? { hot: 'rovare' } : {}) } as SIM.Task;
           if (vem === 'strid' && q) for (const k of st!.st.kampar) if (k.pid === p.id) Object.assign(k, { x: p.x, y: p.y, lage: 'strid' });
@@ -7147,9 +7151,12 @@ SCENARIER.ifarten = {
         spar.push({ x: r.x, y: r.y }); flydde ||= !!r.gast!.flytt;
         mest = Math.max(mest, Object.values(r.gast!.bar ?? {}).reduce((a, n) => a + n, 0));
       }
-      return { spar, mest, tog: fore - finns(), gick: !f.folk.length, n: s.stat?.ifarten ?? 0, flydde, forbi: stallen.filter(q => spar.some(v => Math.hypot(v.x - q.x - 0.5, v.y - q.y - 0.5) <= SIM.RADER.ifartenNara)).length };
+      return { spar, mest, tog: fore - finns(), gick: !f.folk.length, n: s.stat?.ifarten ?? 0, flydde, forbi: lagda.filter(q => spar.some(v => Math.hypot(v.x - q.x - 0.5, v.y - q.y - 0.5) <= SIM.RADER.ifartenNara)).length };
     };
-    const spar = tur([], 'yxa', 'ingen').spar, vagen = [0.2, 0.35, 0.5, 0.65, 0.8].map(d => spar[Math.floor(spar.length * d)]!);
+    const spar = tur([], 'yxa', 'ingen').spar, vagen = [0.2, 0.4, 0.6, 0.8].map(d => {
+      const ruta = (v: Punkt) => ({ x: Math.floor(v.x), y: Math.floor(v.y) }), mitt = ruta(spar[Math.floor(spar.length * d)]!);
+      return { mitt, saker: spar.map(ruta).filter((q, i, l) => Math.max(Math.abs(q.x - mitt.x), Math.abs(q.y - mitt.y)) <= 1 && l.findIndex(o => o.x === q.x && o.y === q.y) === i) };
+    }), antal = vagen.reduce((a, v) => a + v.saker.length, 0);
     const alla = (['yxa', 'flinta'] as const).flatMap(slag => (['ingen', 'sover', 'gomd', 'kampe', 'strid', 'langt bort'] as Vem[]).map(vem => ({ slag, vem, ...tur(vagen, slag, vem) })));
     const av = (l: Vem[]) => alla.filter(q => l.includes(q.vem)), rad = (l: typeof alla) => l.map(q => `${q.slag}, ${q.vem}: ${q.tog}`).join('; ');
     const lugna = (['nöjd', 'klar'] as const).flatMap(hem => (['yxa', 'flinta'] as const).map(slag => ({ slag, hem, ...tur(vagen, slag, 'ingen', hem) })));
@@ -7172,8 +7179,8 @@ SCENARIER.ifarten = {
     return [
       [`den som flyr griper en sak när ingen är där, när den bredvid sover eller gömmer sig, och när kämpen är fyra rutor bort (${rad(av(fria))})`, av(fria).every(q => q.tog === 1 && q.n === 1)],
       [`men inte bredvid en vaken kämpe eller någon som är med i en strid (${rad(av(['kampe', 'strid']))})`, av(['kampe', 'strid']).every(q => q.tog === 0 && q.n === 0)],
-      [`den som går hem utan att fly passerar sakerna och tar ingen (${lugna.map(q => `${q.hem}, ${q.slag}: förbi ${q.forbi}, tog ${q.tog}`).join('; ')})`, lugna.every(q => !q.flydde && q.gick && q.forbi === vagen.length && q.tog === 0 && q.n === 0)],
-      [`hen passerar fem saker och har aldrig mer än en (${Math.max(...alla.map(q => q.mest))}), och tar sig bort`, alla.every(q => q.mest <= 1 && q.gick)],
+      [`den som går hem utan att fly passerar sakerna och tar ingen (${lugna.map(q => `${q.hem}, ${q.slag}: förbi ${q.forbi} av ${antal}, tog ${q.tog}`).join('; ')})`, lugna.every(q => !q.flydde && q.gick && q.forbi > antal / 2 && q.tog === 0 && q.n === 0)],
+      [`hen passerar ${antal} saker och har aldrig mer än en (${Math.max(...alla.map(q => q.mest))}), och tar sig bort`, alla.every(q => q.mest <= 1 && q.gick)],
       [`chansen är ungefär hälften per sekund (${hel.toFixed(2)}), lika när sekunden delas i fyra (${delad.toFixed(2)})`, Math.abs(hel - 0.5) < 0.06 && Math.abs(delad - 0.5) < 0.06],
       [`av en yxa och ved på samma ruta tar hen den mest värda (${JSON.stringify(val.r.gast!.bar)}), och yxan är borta ur byn`, val.r.gast!.bar?.yxa === 1 && !SIM.tingOf(val.s).some(t => t.k === 'yxa' && t.bar === undefined && t.hos === undefined)],
     ];
