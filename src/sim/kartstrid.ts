@@ -93,7 +93,7 @@ const sportAv = (a: Avsikt) => !!(AVSIKTER[a] as { sport?: true }).sport;
 
 // ---------- slagen till bilden (steg 10.1.5, "Ett slag är en händelse") ----------
 // När spelet visas (stridBild.pa, som spar i steg.ts) läggs varje anfall här i samma ögonblick som det sker: när (spelets tid),
-// hur länge (vapnets takt), vem som anföll och vem det gällde (personernas id), var de stod, vapnet och hur det gick. Bilden
+// hur länge (vapnets takt), vem som anföll och vem det gällde (personernas id), var hen stod och vart slaget gick (till den det gällde, eller dit det kastade kom), vapnet och hur det gick. Bilden
 // (ui/stridbild.ts) tar emot dem och spelar just de slagen. Det här läses aldrig av simuleringen
 export interface SlagBild { strid: number; t: number; l: number; fran?: number; mot?: number; fx: number; fy: number; mx: number; my: number; v?: string; kast?: 1; utfall: string }
 // djuren i striderna, stridssteg för stridssteg: var de är och om de står, flyr eller har fallit (steg 16.3.401)
@@ -109,7 +109,7 @@ function tillBilden(g: KartStrid, n0: number) {
     const a = st.kampar.find(k => k.id === h.fran), b = alla.find(k => k.id === h.mot);
     if (!a || !b) continue;
     if (stridBild.slag.length > 400) stridBild.slag.shift(); // ingen tar emot dem (ikappräkningen): de äldsta faller bort
-    stridBild.slag.push({ strid: g.id, t: g.t0 + h.t * SEC, l: h.l * SEC, fran: a.pid, mot: b.pid, fx: a.x, fy: a.y, mx: b.x, my: b.y, v: h.v ?? a.vapen, kast: h.kast, utfall: h.utfall });
+    stridBild.slag.push({ strid: g.id, t: g.t0 + h.t * SEC, l: h.l * SEC, fran: a.pid, mot: b.pid, fx: a.x, fy: a.y, mx: h.nx ?? b.x, my: h.ny ?? b.y, v: h.v ?? a.vapen, kast: h.kast, utfall: h.utfall });
   }
 }
 
@@ -432,8 +432,8 @@ function kartStridSlut(s: State, g: KartStrid) {
     const mot = sidor[1 - k.sida];
     gjort(s, p, 'slagsmal'); if (vinnare === k.sida) gjort(s, p, 'vann');
     if (st.avsikt === 'slagsmal' && k.skador.some(w => w.g > 0) && mot[0]) upplev(s, p, 'skadadSlagsmal', mot[0].name); // den som skadas drar mot Förlikning (steg 15.1.159)
-    const kast = st.logg.filter(r => r.a === k.id && r.kast), vada = st.logg.filter(r => r.a === k.id && r.h === 'vada').length;
-    if (kast.length) { gjort(s, p, 'kast', kast.length); const tr = kast.filter(r => r.h !== 'miss').length - vada; if (tr > 0) gjort(s, p, 'kastTraff', tr); }
+    const kast = st.logg.filter(r => r.a === k.id && r.kast && r.sl); // ett kast är en händelse, också när det träffar någon annan (vada)
+    if (kast.length) { gjort(s, p, 'kast', kast.length); const tr = kast.filter(r => r.h === 'traff' || r.h === 'tog').length; if (tr > 0) gjort(s, p, 'kastTraff', tr); }
     slitKastat(s, p, st, k);
     if (k.kryper) blodas(s, p.x, p.y, 'kryp', k.kryper * STRID.krypBlod); // släpspåret efter den som kröp undan (steg 3.7.19)
     efterStrid(s, st, k, p, mot, sidor[k.sida], o => personAv(s, o), lek, vinnare);

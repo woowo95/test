@@ -75,10 +75,11 @@ export const JAKT = balans('jakt', {
   smyg: 1.2, // chansen att träffa en kanin som inte sett en, gånger detta
   flyr: 0.4, // ett kast efter en kanin som just såg en och springer, gånger detta
   marker: 12, // en kanin som inte sett jägaren sitter kvar så många sekunder medan hen siktar, och märker hen sedan
-  sten: 0.6, // stenen träffar sämre än spjutet ...
+  sten: 0.7, // stenen träffar sämre än spjutet ...
   stenSek: 120, // ... och tappas oftast bort (KAST.stenBorta), och då tar det så här länge att hitta en ny
   hamtaSek: 40, // jägaren håller på minst så här länge till för att hämta det kastade och det fällda djuret
-  dod: 0.2, // en kanin dör av träffar (och gamla sår) av den här graden sammanlagt; en svagare träff och den springer skadad
+  latt: 0.1, latthet: 0.4, // träffens tyngd mot ett djur som jagas: latt + (1 − latt) × slumpen upphöjd till latthet, oftast full men ibland snuddar den bara (steg 16.3.401)
+  dod: 0.14, // en kanin dör av träffar (och gamla sår) av den här graden sammanlagt; en svagare träff och den springer skadad
   bett: 0.15, bettGrad: 0.06, // den som griper en kanin med händerna blir biten med den här chansen och graden
   bytesNara: 4, // bytets värde i valet delas med 1 + avståndet (rutor) delat med detta (steg 10.2.37)
   fly: 6, // så långt (rutor) flyr gruppen bort från jägaren när den skräms (steg 4.5.4.1), och då får jägaren smyga sig nära igen
@@ -229,7 +230,7 @@ function jagarKampe(s: State, p: Person, v: Vapen) {
 }
 function bytesKampe(s: State, m: Djur, kast: boolean, v: Vapen): Uppstallning['kampar'][number] {
   const drag = dragOf(m.art, m.id), tal = byteTal(m), k = djurKampe(m.art, 2, 1, m.x, m.y);
-  return { ...k, fart: drag.snabbhet, st: { ...k.st, styrka: drag.styrka }, byte: { traff: tal.traff * (kast && vapenRad(v).kast?.mark ? JAKT.sten : 1), osedd: JAKT.smyg, flyr: JAKT.flyr, dod: Math.max(0.01, tal.dod - halsaOf(s, m.id).sar), skygg: 1 - (FLOCKARTER[m.art]?.tal.anfall ?? 0) } };
+  return { ...k, fart: drag.snabbhet, st: { ...k.st, styrka: drag.styrka }, byte: { traff: tal.traff * (kast && vapenRad(v).kast?.mark ? JAKT.sten : 1), osedd: JAKT.smyg, flyr: JAKT.flyr, dod: Math.max(0.01, tal.dod - halsaOf(s, m.id).sar), skygg: 1 - (FLOCKARTER[m.art]?.tal.anfall ?? 0), latt: JAKT.latt, latthet: JAKT.latthet } };
 }
 // träffchanserna jägaren räknar med när hen väljer avståndet, som striden räknar dem
 function jaktChanser(s: State, p: Person, m: Djur, v: Vapen) {
@@ -362,9 +363,11 @@ const FALLT: Record<string, { rakna: string; gjort: string; forsta: string; text
   fagel: { rakna: 'fagelFangst', gjort: 'fagel', forsta: 'fagel', text: p => `${p.name} fällde byns första fågel.`, blod: 1 },
   ...Object.fromEntries(Object.values(FLOCKARTER).map(f => [f.art, { rakna: `${f.art}Fangst`, gjort: f.art, forsta: f.art, text: (p: Person, v: string) => `${p.name} fällde byns första ${f.namn} med ${v}.`, blod: 2 }])),
 };
+// arterna jakten fäller, som bilden visar här (ui/jakt.ts): de andra djuren i striderna, vargarna och björnen, har sin egen bild
+export const arVilt = (art: string) => art in FALLT;
 // en rad i stridens logg: det som händer i världen i samma ögonblick
 function jaktRad(s: State, g: KartStrid, r: StridRad) {
-  const e = g.efter!, [a, b] = g.st.kampar, id = Number(e.djur), p = byId(s, a.pid!), k = kastAv(s, g), t = g.t0 + r.t * SEC, kastad = !!r.kast || r.h === 'vada';
+  const e = g.efter!, [a, b] = g.st.kampar, id = Number(e.djur), p = byId(s, a.pid!), k = kastAv(s, g), t = g.t0 + r.t * SEC, kastad = !!r.kast;
   if (!p) return;
   if (r.sl) { // kastet, skottet, sticket eller greppet
     if (kastad) { count(s, 'jaktKast'); gjort(s, p, 'kast'); if (r.h === 'traff') gjort(s, p, 'kastTraff'); } else count(s, 'jaktSmyg');

@@ -468,8 +468,9 @@ export interface KampeStats { styrka: number; uthallighet: number; mod: number; 
 export type KampeLage = 'strid' | 'nere' | 'ger' | 'flykt' | 'borta' | 'dod';
 // ett djur som är ett byte (jakten, steg 16.3.401, jakt.ts): traff = hur lätt det är att träffa mot en hare, osedd och flyr = gånger
 // detta när det inte har märkt jägaren och när det har det, dod = det dör av sår av den här graden sammanlagt, skygg = chansen
-// att det flyr när det märker jägaren (annars vänder det sig mot hen och är inget byte längre)
-export interface Byte { traff: number; osedd: number; flyr: number; dod: number; skygg: number }
+// att det flyr när det märker jägaren (annars vänder det sig mot hen och är inget byte längre), latt och latthet = träffens tyngd,
+// som STRID.latt och latthet mot den som slåss: från en träff som bara snuddar till en full
+export interface Byte { traff: number; osedd: number; flyr: number; dod: number; skygg: number; latt: number; latthet: number }
 export interface Kampe {
   byte?: Byte;
   fara?: number; // hur stor faran ser ut för hen när hen väger striden (fiendernas styrka och modfallen), 1 = som den är: den berusade ser den mindre (rusFara, steg 16.3.185)
@@ -513,7 +514,7 @@ export interface Kampe {
 // ett kast eller en knuff) är raden med sl: hur det gick (träff, kläderna tog det, miss, parerat, duckat, vådaträff, knuff, omkull),
 // och l är hur länge det tar på klockan (vapnets takt: tiden till samma kämpes nästa anfall). Bilden, loggen, krönikan och
 // rapporten läser de här raderna (slagen nedan), så att ett slag i koden är ett slag i bilden
-export interface StridRad { t: number; h: Handelse; a?: number; b?: number; d?: Kroppsdel; k?: SkadaTyp; g?: number; v?: Vapen; kl?: string; kast?: 1; sl?: 1; l?: number; nx?: number; ny?: number; ner?: 1 | 'borta' | 'trasig' } // ner = det kastade har landat i världen (landar i StridVarld) på nx, ny, och om det försvann eller gick sönder
+export interface StridRad { t: number; h: Handelse; a?: number; b?: number; d?: Kroppsdel; k?: SkadaTyp; g?: number; v?: Vapen; kl?: string; kast?: 1; sl?: 1; l?: number; nx?: number; ny?: number; ner?: 1 | 'borta' | 'trasig' } // nx, ny = dit det kastade kom (bilden ritar det dit), och ner = det har landat i världen där (landar i StridVarld), och om det försvann eller gick sönder
 export interface Strid {
   avsikt: Avsikt; t: number; w: number; h: number; r: number; vind: number; dimma: number; // vind = blåsten 0–1 och dimma = dimman 0–1 (vädret)
   halt: number; marken: { v: Vapen; x: number; y: number; av: number }[]; // halkan 0–1 och vapnen som tappats (steg 3.7.8)
@@ -946,7 +947,8 @@ export const starKvar = (k: Kampe) => iStrid(k);
 // stridens takt (steg B.7): så mycket av det som går per sekund (blödningen) som hinner gå per sekund på klockan
 // slagets tyngd mot den som står och slåss (steg B.10): i snitt, och för ett slag
 const tyngdSnitt = () => STRID.latt + (1 - STRID.latt) / (STRID.latthet + 1);
-const tyngd = (st: Strid, b: Kampe) => utsatt(b) || b.byte ? 1 : STRID.latt + (1 - STRID.latt) * Math.pow(slump(st), STRID.latthet);
+// bytet på jakten har egna tal (Byte, steg 16.3.401): också kastet kan bara snudda vid det
+const tyngd = (st: Strid, b: Kampe) => { const t = b.byte ?? (utsatt(b) ? undefined : STRID); return t ? t.latt + (1 - t.latt) * Math.pow(slump(st), t.latthet) : 1; };
 export const stridTakt = () => tyngdSnitt() / STRID.glesare;
 const slar = (a: Kampe) => { a.slag++; }; // ett anfall till, för rapporten
 // ---------- slaget som händelse (steg 10.1.3) ----------
@@ -957,7 +959,7 @@ function markSlag(st: Strid, n0: number, vant: number) {
   for (let i = n0; i < st.logg.length; i++) if (UTFALL.has(st.logg[i].h)) { st.logg[i].sl = 1; st.logg[i].l = Math.round(vant * 1000) / 1000; return; }
 }
 // ett anfall som händelse: när, hur länge, vem som anföll (fran) och vem det gällde (mot), vapnet, om det kastades och hur det gick
-export interface SlagHandelse { t: number; l: number; fran: number; mot: number; v?: Vapen; kast?: 1; utfall: Handelse; rad: number }
+export interface SlagHandelse { t: number; l: number; fran: number; mot: number; v?: Vapen; kast?: 1; nx?: number; ny?: number; utfall: Handelse; rad: number }
 // fran: raderna före den hoppas över (bilden tar bara det nya efter varje stridssteg, steg 12.1.104)
 // har någon slagit ett slag? En strid utan slag skrivs inte som en strid i byns logg och krönika (steg B.18, "Larmet" i fliken Människan)
 export const harSlagits = (st: Strid) => st.logg.some(r => r.sl);
@@ -967,7 +969,7 @@ export function slagen(st: Strid, fran = 0): SlagHandelse[] {
     const r = st.logg[rad];
     if (!r.sl) continue;
     const forsvar = r.h === 'parera' || r.h === 'duck';
-    ut.push({ t: r.t, l: r.l ?? 0, fran: (forsvar ? r.b : r.a)!, mot: (forsvar ? r.a : r.b)!, v: forsvar ? undefined : r.v, kast: r.kast, utfall: r.h, rad });
+    ut.push({ t: r.t, l: r.l ?? 0, fran: (forsvar ? r.b : r.a)!, mot: (forsvar ? r.a : r.b)!, v: forsvar ? undefined : r.v, kast: r.kast, nx: r.nx, ny: r.ny, utfall: r.h, rad });
   }
   return ut;
 }
@@ -1129,7 +1131,7 @@ export function kasta(st: Strid, a: Kampe, b: Kampe) {
   const o = st.kampar.filter(k => k.overraskad && k.sida !== a.sida), n = st.logg.length, v = a.vapen, fran = { x: a.x, y: a.y }, till = kasta0(st, a, b);
   markt(st, o, n);
   const ner = varld?.landar?.(a, v, till.x, till.y, Math.hypot(till.x - fran.x, till.y - fran.y));
-  if (varld?.landar) for (const r of st.logg.slice(n)) if (r.kast) { r.ner = ner ?? 1; r.nx = till.x; r.ny = till.y; }
+  for (const r of st.logg.slice(n)) if (r.kast) { r.nx = till.x; r.ny = till.y; if (varld?.landar) r.ner = ner ?? 1; }
 }
 // ett kast mot b; svarar var det kastade landade
 function kasta0(st: Strid, a: Kampe, b: Kampe): { x: number; y: number } {
@@ -1144,7 +1146,7 @@ function kasta0(st: Strid, a: Kampe, b: Kampe): { x: number; y: number } {
   const vem = varld?.ivagen?.(a, b);
   if (vem && !(bakom && dist(a, skydd as Kampe) < dist(a, vem)) && slump(st) < STRID.iVagen) {
     (st.utanfor ??= []).push(vem);
-    st.logg.push({ t: st.t, h: 'vada', a: a.id, b: vem.id, v: a.vapen });
+    st.logg.push({ t: st.t, h: 'vada', a: a.id, b: vem.id, v: a.vapen, kast: 1 });
     traffa(st, a, vem, kv.skada, kv.slag ?? v.slag, true);
     if (kv.reserv || !a.skott) byt(st, a);
     return { x: vem.x, y: vem.y };
@@ -1156,10 +1158,10 @@ function kasta0(st: Strid, a: Kampe, b: Kampe): { x: number; y: number } {
   let till = hos;
   if (!traff && van && slump(st) < STRID.vada) {
     a.vada = (a.vada ?? 0) + 1;
-    st.logg.push({ t: st.t, h: 'vada', a: a.id, b: van.id, v: a.vapen });
+    st.logg.push({ t: st.t, h: 'vada', a: a.id, b: van.id, v: a.vapen, kast: 1 });
     till = { x: van.x, y: van.y };
     traffa(st, a, van, kv.skada, kv.slag ?? v.slag, true);
-  } else if (traff) traffa(st, a, b, kv.skada, kv.slag ?? v.slag, true);
+  } else if (traff) traffa(st, a, b, kv.skada * (b.byte ? tyngd(st, b) : 1), kv.slag ?? v.slag, true);
   else {
     st.logg.push({ t: st.t, h: 'miss', a: a.id, b: b.id, v: a.vapen, kast: 1 });
     till = { x: clamp(b.x + (b.x - a.x) / (langd || 1) * STRID.forbi, 0, st.w - 0.01), y: clamp(b.y + (b.y - a.y) / (langd || 1) * STRID.forbi, 0, st.h - 0.01) };
@@ -1862,7 +1864,7 @@ export function kastLandar(s: State, p: Person, v: Vapen, x: number, y: number, 
 export function slitKastat(s: State, p: Person, st: Strid, k: Kampe) {
   if (k.skold) { const t = toolsOf(s, 'skold').find(q => q.agare === p.id) ; if (t) wearTool(s, p, 'skold', st.logg.filter(r => r.a === k.id && r.h === 'parera').length * 0.05); } // skölden slits (steg 8.7.3)
   let skott = 0;
-  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && !r.ner) { const am = VAP[r.v].kast!.ammo; if (am) { if (VAP[r.v].kast!.pil) skott++; continue; } if (r.v === 'sten') { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
+  for (const r of st.logg) if (r.a === k.id && r.v && r.kast && r.h !== 'vada' && !r.ner) { const am = VAP[r.v].kast!.ammo; if (am) { if (VAP[r.v].kast!.pil) skott++; continue; } if (r.v === 'sten') { stenLandar(s, p, st, r); continue; } kastat(s, p, r.v, VAP[r.v].kast!.rack / 2, p.x, p.y, () => rnd(s, 'strid')); }
   if (!p.gast) skjutnaPilar(s, p, k.pil ?? 'pilar', skott, VAP.bage.kast!.rack);
 }
 // ett skott på jakt (steg 15.1.133): en pil eller sten med vapnet v (bågen, slungan) tas ur det hen bär och landar på (x, y), d rutor

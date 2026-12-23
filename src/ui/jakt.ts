@@ -1,4 +1,4 @@
-import { Djur, DjurBild, JAKTSYN, Person, SEC, SAKER, Task, VAPEN, arFagel, bestamd, flockArtAv, fagelUtseende, stridBild, taskName, taskText } from '../sim';
+import { Djur, DjurBild, JAKTSYN, Person, SEC, SAKER, Task, VAPEN, arFagel, arVilt, bestamd, flockArtAv, fagelUtseende, stridBild, taskName, taskText } from '../sim';
 import { s, ui, vidNyBy } from './lage';
 import { kastNu } from './stridbild';
 
@@ -17,7 +17,7 @@ const LARM_S = 2.5, KVAR_S = 0.5; // så länge syns utropstecknet, och så län
 
 // varje bildruta: lägena som simuleringen lagt till tas emot, och de som visats klart tas bort
 export function samlaJakt() {
-  for (const d of stridBild.djur.splice(0)) { const l = lagen.get(d.id); if (l) l.push(d); else lagen.set(d.id, [d]); }
+  for (const d of stridBild.djur.splice(0)) if (arVilt(d.art)) { const l = lagen.get(d.id); if (l) l.push(d); else lagen.set(d.id, [d]); }
   for (const [id, l] of lagen) {
     while (l.length > 1 && l[1].t <= ui.nu && (l[0].lage !== 'flykt' || l[0].t < ui.nu - LARM_S * SEC)) l.shift();
     if (l[l.length - 1].t < ui.nu - KVAR_S * SEC) lagen.delete(id);
@@ -49,7 +49,7 @@ export function jagade(): { kaniner: JagadKanin[]; kast: { fran: P; till: P; k: 
   for (const [id, l] of lagen) {
     let i = l.length - 1; while (i > 0 && l[i].t > ui.nu) i--;
     const a = l[i], b = l[i + 1] ?? a;
-    if (a.art === 'varg' || a.art === 'bjorn' || a.t > ui.nu || a.lage === 'borta') continue;
+    if (a.t > ui.nu || a.lage === 'borta') continue;
     const u = b === a ? 0 : (ui.nu - a.t) / (b.t - a.t), flydde = l.find(d => d.lage === 'flykt');
     kaniner.push({ id, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, ligger: a.lage === 'dod' || a.lage === 'nere', larm: !!flydde && flydde.t <= ui.nu && ui.nu < flydde.t + LARM_S * SEC, art: a.art as Djur['art'], ...(arFagel(id) ? { u: fagelUtseende(s, id, a.t) } : {}) });
   }

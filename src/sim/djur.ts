@@ -286,8 +286,8 @@ export const RADJUR = balans('radjur', {
   flyMax: 2, // ... och högst så här många gånger i rad
   flyJakt: 12, // så långt flyr gruppen när en jägare skrämt den (kaninerna: JAKT.fly)
   upptack: 1.8, // rådjuret ser jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
-  traff: 1.6, // det är stort och därför så här mycket lättare att träffa än en kanin (träden i skogskanten tar många kast, steg 16.3.401)
-  dod: 0.45, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
+  traff: 1.4, // det är stort och därför så här mycket lättare att träffa än en kanin (träden i skogskanten tar många kast, steg 16.3.401)
+  dod: 0.35, // ett rådjur dör av träffar av den här graden sammanlagt (kaninen: JAKT.dod)
   jaktR: 14, // en jägare med spjut går hellre mot ett rådjur än en kanin om det finns ett inom så här många rutor
   anfall: 0, // rådjuret vänder sig aldrig mot jägaren
   vagR: 5, // rådjur inom så här många rutor från fångstgropen kan falla i den (steg 13.4.3)
@@ -308,8 +308,8 @@ export const VILDSVIN = balans('vildsvin', {
   flyMax: 2, // ... och högst så här många gånger i rad
   flyJakt: 10, // så långt flyr flocken när en jägare skrämt den
   upptack: 1.4, // vildsvinet märker jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
-  traff: 1, // lika svårt att träffa som en kanin: stort, men i tät skog
-  dod: 0.75, // ett vildsvin dör av träffar av den här graden sammanlagt (det tål mer än rådjuret)
+  traff: 1.2, // lite lättare att träffa än en kanin: stort, men i tät skog
+  dod: 0.62, // ett vildsvin dör av träffar av den här graden sammanlagt (det tål mer än rådjuret)
   jaktR: 14, // en jägare med spjut går mot ett vildsvin inom så här många rutor, som mot rådjuret
   anfall: 0.3, // det vildsvin som märkt jägaren eller blivit skadat vänder sig mot hen med den här chansen, annars flyr det
 });
@@ -494,7 +494,7 @@ export const FAGEL = balans('fagel', {
   fly: 4, // ... och landar så här långt bort
   bort: 6, // en miss eller en fälld fågel: alla fåglar inom så här många rutor flyger bort från kartan ...
   aterTim: 6, // ... och nya kommer tillbaka efter så här många timmar
-  traff: 0.25, // spjutet (eller stenen) träffar en fågel så här mycket sämre än en kanin
+  traff: 0.31, // spjutet (eller stenen) träffar en fågel så här mycket sämre än en kanin
   upptack: 1.2, // fågeln ser jägaren så här mycket längre bort än en kanin med samma skygghet (jakt.ts)
   dod: 0.05, // en fågel dör av träffar av den här graden sammanlagt
   kant: 2, // orren: en öppen ruta med skog inom så här många rutor
