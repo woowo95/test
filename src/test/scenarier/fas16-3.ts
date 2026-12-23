@@ -11947,3 +11947,72 @@ SCENARIER.slungstenar = {
     return ut;
   },
 };
+
+SCENARIER.smabett = {
+  text: 'Steg 16.3.437: små djurs bett når den som står. Ett trängt djur som biter (varje art i KAMPAR med tänderna som vapen) träffar ibland en jägare som står stilla, och ibland inte. I byn får jägaren ett bett på kroppen av ett rådjur som vänder sig mot hen. Samma prov går igenom alla vapen i registret: vart och ett når en fiende som står, utan att den som slår kommer närmare än STRID.kropp. Provet självt ser ett vapen som är för kort',
+  kor: () => {
+    type K = SIM.Uppstallning['kampar'][number];
+    const ut: [string, boolean][] = [], N = 40;
+    const sorter = SIM.KAMPAR as Record<string, SIM.KampeSort>;
+    const seg = { styrka: 10, uthallighet: 20, mod: 20, smidighet: 10, skicklighet: 10 };
+    // jägaren står stilla (fart 0) med knytnävarna, och den andra kommer gående till hen, många strider: närstridens slag och träffar,
+    // och hur nära den som slår någonsin är
+    const mot = (a: K) => {
+      let slag = 0, traff = 0, narmast = Infinity;
+      for (let i = 0; i < N; i++) {
+        const st = SIM.nyStrid({ avsikt: 'skada', w: 20, h: 14, kampar: [{ id: 1, namn: 'Ask', sida: 0, vapen: 'hand', klader: [], fart: 0, x: 8, y: 7, st: seg }, a] }, i), [m, k] = st.kampar as [SIM.Kampe, SIM.Kampe];
+        while (!st.slut && st.t < 60) {
+          const n = st.logg.length, stod = m.lage === 'strid' && !m.ligger;
+          SIM.stridSteg(st);
+          if (!stod) break; // bara den som står
+          const d = Math.hypot(k.x - m.x, k.y - m.y); if (k.lage === 'strid') narmast = Math.min(narmast, d);
+          for (const r of SIM.slagen(st, n)) if (r.fran === k.id && !r.kast) { slag++; if (r.utfall === 'traff') traff++; }
+        }
+      }
+      return { slag, traff, narmast };
+    };
+    // ett djur som är trängt: det kan inte fly, så raden säger att det står kvar
+    const trangt = (art: string) => {
+      const rad = sorter[art]!;
+      sorter[art] = { ...rad, fly: { ...rad.fly!, hel: Infinity, skadad: Infinity } };
+      try { return mot(SIM.djurKampe(art, 2, 1, 12, 7)); } finally { sorter[art] = rad; }
+    };
+    const rad = (r: ReturnType<typeof mot>) => `${r.slag} slag, ${r.traff} träffar, som närmast ${r.narmast.toFixed(2)} rutor`;
+    const nar = (r: ReturnType<typeof mot>) => r.traff > 0 && r.traff < r.slag && r.narmast >= SIM.STRID.kropp - 1e-6;
+    const biter = Object.keys(sorter).filter(a => 'bett' in sorter[a]!.vapen);
+    ut.push([`arterna som biter med tänderna: ${biter.join(', ')}`, ['kanin', 'radjur', 'fagel'].every(a => biter.includes(a))]);
+    for (const art of biter) { const r = trangt(art); ut.push([`${sorter[art]!.namn} trängs, biter jägaren som står och träffar ibland (${rad(r)})`, nar(r)]); }
+    // varje vapen i registret i handen på en människa, utan skott och utan reserv, så att det är vapnet självt som når
+    const med = (v: SIM.Vapen) => mot({ id: 2, namn: 'Bo', sida: 1, vapen: v, klader: [], fart: 1, x: 12, y: 7, st: seg, ammo: {} });
+    for (const v of SIM.VAPEN_LIST) { const r = med(v); ut.push([`${SIM.VAPEN[v].namn} (räcker ${SIM.VAPEN[v].rack}) når en fiende som står (${rad(r)})`, nar(r)]); }
+    // provet ser ett vapen som är för kort: ett som räcker en bit kortare än man kommer nära når aldrig
+    {
+      const V = SIM.VAPEN.bett as { rack: number }, forr = V.rack; let r: ReturnType<typeof mot>;
+      V.rack = SIM.STRID.kropp - 0.1;
+      try { r = trangt('kanin'); } finally { V.rack = forr; }
+      ut.push([`ett bett som räcker kortare än STRID.kropp når aldrig den som står (${r.slag} slag)`, r.slag === 0]);
+    }
+    // i byn: rådjuret som vänder sig mot jägaren, med sin egen rad (det flyr efter i snitt två sekunder), tills striden är slut
+    {
+      const s0 = SIM.createState(6, START); klockan(s0);
+      const arter = SIM.FLOCKARTER as Record<string, SIM.FlockArt>, forr = arter.radjur!, flock = SIM.flockOf(s0, SIM.FLOCKARTER.radjur!)[0]!, s = SIM.cloneState(s0), p = vuxna(s)[0]!, t0 = s.now;
+      const r = { vander: 0, slag: 0, traff: 0, sar: 0 };
+      arter.radjur = { ...forr, tal: { ...forr.tal, anfall: 1 } }; // det är trängt: det vänder sig mot hen i stället för att fly
+      try {
+        for (let i = 0; i < 200; i++) {
+          const tk = jaktFran(s, p, 'flintspjut', flock, { stackar: [], stat: {} });
+          s.now = t0; Object.assign(p, smygPlats(s, flock, 9, Math.PI + i)); p.skador?.splice(0); p.svimmat = undefined; p.blod = 1; p.health = 1; p.died = undefined;
+          const f = smygTill(s, p, tk), g = SIM.kartStrider(s).find(q => q.st === f?.st);
+          if (!f?.anfall || !g) continue;
+          r.vander++;
+          const b = g.st.kampar.find(q => q.djur === 'radjur')!;
+          for (let n = 0; n < 2000 && SIM.kartStrider(s).includes(g); n++) { s.now += SIM.STRID.tick * SIM.SEC; SIM.kartStridSteg(s, SIM.STRID.tick); }
+          for (const q of SIM.slagen(g.st)) if (q.fran === b.id) { r.slag++; if (q.utfall === 'traff') r.traff++; }
+          r.sar += (p.skador ?? []).filter(w => w.k === 'bett').length;
+        }
+      } finally { arter.radjur = forr; }
+      ut.push([`i byn: rådjuret vänder sig mot jägaren ${r.vander} gånger, biter ${r.slag} gånger och träffar ${r.traff}, och jägaren har fått ${r.sar} bett`, r.vander >= 10 && r.traff > 0 && r.traff < r.slag && r.sar > 0]);
+    }
+    return ut;
+  },
+};
